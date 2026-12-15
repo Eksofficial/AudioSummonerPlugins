@@ -22,6 +22,7 @@ private:
     static constexpr int trailLen = 10;
 
     void tick() override;
+    void paintPlot (juce::Graphics& g);
     juce::Point<float> centre() const;
     juce::Point<float> toScreen (float xm, float ym) const;
     void drawBeast (juce::Graphics& g, int i, juce::Point<float> p, float scale, float act, float alpha);

@@ -135,6 +135,32 @@ void BeastMap::drawBeast (juce::Graphics& g, int i, juce::Point<float> p, float 
 void BeastMap::paint (juce::Graphics& g)
 {
     beginClip (g);
+    if (sk::access::on())   // the accessible look: the plate is light, and the plot is a dark screen in the middle, in the plugin's own colours (the lists stand on the light plate)
+    {
+        const juce::Rectangle<float> scr (232.0f, 3.0f, (float) getWidth() - 464.0f, (float) getHeight() - 6.0f);
+        {
+            juce::Graphics::ScopedSaveState ss (g);
+            juce::Path clip; clip.addRoundedRectangle (scr, 12.0f);
+            g.reduceClipRegion (clip);
+            skc::ScreenScope screenColours;
+            g.setColour (skc::ScreenScope::screenGround()); g.fillRect (scr);
+            paintPlot (g);
+        }
+        g.setColour (skc::line); g.drawRoundedRectangle (scr.reduced (1.0f), 12.0f, 2.0f);
+        const int n = juce::roundToInt (param (pPack));
+        g.setColour (skc::text);
+        g.setFont (grimoire::on() ? grimoire::display (sk::access::text (12.5f)) : skc::sans (10.5f));
+        g.drawFittedText (juce::String (n) + (n == 1 ? " creature, " : " creatures, ") + juce::String (kFormations[juce::jlimit (0, 5, juce::roundToInt (param (pFormation)))]).toLowerCase()
+                              + ", " + juce::String (param (pDistance), 1) + " m away", juce::Rectangle<int> (20, getHeight() - 52, 200, 40), juce::Justification::bottomLeft, 2, 0.8f);
+        endClip (g);
+        return;
+    }
+    paintPlot (g);
+    endClip (g);
+}
+
+void BeastMap::paintPlot (juce::Graphics& g)
+{
     const auto c = centre();
     const bool brood = view.formation == 4;
 
@@ -168,7 +194,7 @@ void BeastMap::paint (juce::Graphics& g)
     }
     g.setColour (acc ? skc::brass : skc::brass.withAlpha (0.5f));
     g.setFont (grimoire::on() ? grimoire::display (sk::access::text (11.0f)) : skc::title (9.5f));
-    g.drawText ("FRONT", juce::Rectangle<float> (c.x - 40.0f, 3.0f, 80.0f, 18.0f), juce::Justification::centred, false);
+    g.drawText ("FRONT", juce::Rectangle<float> (c.x - 40.0f, 5.0f, 80.0f, 16.0f), juce::Justification::centred, false);
 
     // overhead: the flyers keep to an arch above you
     if (brood)
@@ -246,7 +272,8 @@ void BeastMap::paint (juce::Graphics& g)
     g.setColour (skc::text);
     g.fillEllipse (c.x - 5.0f, c.y - 5.0f, 10.0f, 10.0f);
 
-    // the read-out, bottom left
+    // the read-out, bottom left (the accessible look draws it on the light plate, outside the screen)
+    if (! sk::access::on())
     {
         const int n = juce::roundToInt (param (pPack));
         const juce::String line = juce::String (n) + (n == 1 ? " creature, " : " creatures, ")
@@ -265,8 +292,6 @@ void BeastMap::paint (juce::Graphics& g)
 
     if (! haveView || proc.getEnvFrameCount() == 0)
         infoBox (g, { c.x - 130.0f, 26.0f, 260.0f, 22.0f }, "Feed it a growl, roar or screech");
-
-    endClip (g);
 }
 
 void BeastMap::mouseDown (const juce::MouseEvent& e) { dragStart = e.position; dragBegin (pDistance, pProwl); }

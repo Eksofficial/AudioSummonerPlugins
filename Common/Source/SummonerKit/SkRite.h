@@ -30,10 +30,19 @@ namespace sk::rite
 
     // Opt-in accessibility (SkAccess.h): a plugin calls this last in its palette function. With the person's "Accessible look" on it swaps
     // the palette for the light, high-contrast one (the plugin's accent kept, darkened as far as 7:1 needs); with it off nothing changes.
+    // The plugin's own palette, kept for its dark screens (the stage): lifted to 7:1 text and 3:1 lines on its own ground.
+    inline Palette& screenPal() { static Palette p; return p; }
     inline void applyAccess()
     {
         if (! sk::access::on()) return;
         auto& P = pal();
+        {
+            auto S = P;
+            S.dim = sk::access::ensure (S.dim, S.bg, sk::access::kText);       S.ink = sk::access::ensure (S.ink, S.bg, sk::access::kText);
+            S.accent = sk::access::ensure (S.accent, S.bg, sk::access::kText); S.accent2 = sk::access::ensure (S.accent2, S.bg, sk::access::kText);
+            S.line = sk::access::ensure (S.line, S.bg, sk::access::kGraphic);
+            screenPal() = S;
+        }
         const auto L = sk::access::light (P.accent);
         P.bg = L.paper; P.panel = L.panel; P.line = L.line; P.ink = L.ink; P.dim = L.dim;
         P.accent = L.accent; P.accent2 = L.accent2; P.glow = L.glow;
@@ -219,6 +228,12 @@ namespace sk::rite
                 g.drawText (txt, juce::Rectangle<float> (c.x - 22.0f, c.y - 7.0f + vtick.offset(), 44.0f, 14.0f), juce::Justification::centred, false);
             }
 
+            if (acc)   // the label stands on a small light tab: the dial may sit over a dark screen
+            {
+                const auto lb = juce::Rectangle<float> (b.getCentreX() - 38.0f, 63.0f, 76.0f, 17.0f);
+                g.setColour (P.panel); g.fillRoundedRectangle (lb, 4.0f);
+                g.setColour (P.line); g.drawRoundedRectangle (lb, 4.0f, 1.5f);
+            }
             g.setColour (hot || acc ? P.ink : P.dim);   // (the accessible look has no dim labels)
             g.setFont (cinzel (sk::access::text (10.0f)).withExtraKerningFactor (0.1f));
             g.drawFittedText ((labelFn ? labelFn() : name).toUpperCase(), juce::Rectangle<float> (0.0f, 64.0f, b.getWidth(), 14.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
@@ -715,7 +730,25 @@ namespace sk::rite
         void paint (juce::Graphics& g) override
         {
             drawBase (g);
-            draw (g);
+            if (sk::access::on())   // the accessible look: the serpent's ring (the stage) stays a dark screen in the plugin's own colours, set into the light window
+            {
+                const auto c0 = centre();
+                const float R0 = kRing + 4.0f;
+                {
+                    juce::Graphics::ScopedSaveState ss (g);
+                    juce::Path clip; clip.addEllipse (c0.x - R0, c0.y - R0, R0 * 2.0f, R0 * 2.0f);
+                    g.reduceClipRegion (clip);
+                    g.setColour (screenPal().bg); g.fillRect (getLocalBounds());
+                    const Palette light = pal();
+                    pal() = screenPal();
+                    draw (g);
+                    pal() = light;
+                }
+                g.setColour (pal().ink);
+                g.drawEllipse (c0.x - R0, c0.y - R0, R0 * 2.0f, R0 * 2.0f, 3.0f);
+            }
+            else
+                draw (g);
             // the rune ring (replaces the meter embers): 24 carved runes all round the circle. They wake clockwise from the top as the output
             // gets louder, the leading rune burns brightest, and the ones asleep flicker slowly in the plugin's own colours.
             const auto& P = pal();

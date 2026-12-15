@@ -7,7 +7,10 @@
 //   - text is at least 7:1 against what it stands on (WCAG AAA); labels that were dim are never below 7:1;
 //   - lines, rings, dial tracks and the edges of controls are at least 3:1 (WCAG 1.4.11), and drawn at least 2 px wide;
 //   - an on / off or lit / unlit state is never shown by colour alone: it also changes the shape, weight or a word;
-//   - no glow, ember, fog, texture, rune or breathing animation (they lower contrast and move);
+//   - the plugin keeps its identity: the body is light, but its graph screens and pictures stay DARK in the plugin's own colours (the way a
+//     light plugin skin keeps a dark display), with the same text and line promises measured on the screen; the accent on the light body is
+//     the same hue, deepened only as far as 7:1 needs;
+//   - no glow, ember, fog, texture, rune or breathing animation on the body (they lower contrast and move);
 //   - small text is raised to a floor (kMinText).
 // Nothing changes for a plugin that does not call it, or while the setting is off.
 //
@@ -50,7 +53,9 @@ namespace sk::access
         flag() = t.contains ("light=1");
     }
     // the look to draw in; reads the file on first use
-    inline bool on() { if (! loaded()) load(); return flag(); }
+    // (suspended() > 0: a palette is being computed in its original, non-accessible form, for the dark screens; see skc::ScreenScope)
+    inline int& suspended() { static int n = 0; return n; }
+    inline bool on() { if (! loaded()) load(); return flag() && suspended() == 0; }
     inline void set (bool v)
     {
         loaded() = true;

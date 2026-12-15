@@ -90,13 +90,13 @@ namespace skc
         if (sk::access::on())   // the person's Accessible look (SkAccess.h): light, 7:1 text, 3:1 lines; the plugin's own accent, darkened as far as that needs
         {
             const auto L = sk::access::light (grimoireAccent().accent);
-            bg = L.paper; panel = L.panel; mapBg = L.paper; border = L.line; line = L.line; text = L.ink; dim = L.dim;
+            bg = L.paper; panel = L.panel; mapBg = L.panel; border = L.line; line = L.line; text = L.ink; dim = L.dim;
             brass = L.accent; alert = L.accent2; steel = L.accent2; rust = L.danger; tree = L.line; spark = L.ink;
             menuBg = L.panel; menuHi = juce::Colour (0xffc2bcab);
             grimoire::creditInk() = L.dim;
             return;
         }
-        grimoire::creditInk() = juce::Colours::transparentBlack;
+        if (sk::access::suspended() == 0) grimoire::creditInk() = juce::Colours::transparentBlack;
         if (soft && softTheme == 1)
         {
             bg = juce::Colour (0xff131519); panel = juce::Colour (0xff1f2328); mapBg = juce::Colour (0xff1f2328); border = juce::Colour (0xff2e343b);
@@ -133,6 +133,39 @@ namespace skc
             menuBg = p.menuBg; menuHi = p.menuHi;
         }
     }
+
+    // The accessible look keeps the plugin's dark screens (graphs, pictures, the plate's plot) in its own colours: inside a ScreenScope the colour tokens
+    // are the plugin's ORIGINAL palette, with dim text lifted to 7:1 and lines to 3:1 on the screen's own ground. Nothing happens with the look off.
+    struct ScreenScope
+    {
+        static inline juce::Colour screenGround() { return juce::Colour (0xff15171b); }
+        ScreenScope()
+        {
+            if (! sk::access::on()) return;
+            act = true;
+            juce::Colour* t[] = { &bg, &panel, &mapBg, &border, &line, &text, &dim, &brass, &steel, &rust, &tree, &spark, &alert, &menuBg, &menuHi };
+            for (int i = 0; i < 15; ++i) saved[i] = *t[i];
+            sk::access::suspended()++;
+            applyStyle();
+            sk::access::suspended()--;
+            const auto g0 = screenGround();
+            text = sk::access::ensure (text, g0, sk::access::kText);     dim = sk::access::ensure (dim, g0, sk::access::kText);
+            brass = sk::access::ensure (brass, g0, sk::access::kText);   steel = sk::access::ensure (steel, g0, sk::access::kText);
+            rust = sk::access::ensure (rust, g0, sk::access::kGraphic);  spark = sk::access::ensure (spark, g0, sk::access::kText);
+            line = sk::access::ensure (line, g0, sk::access::kGraphic);  border = sk::access::ensure (border, g0, sk::access::kGraphic);
+        }
+        ~ScreenScope()
+        {
+            if (! act) return;
+            juce::Colour* t[] = { &bg, &panel, &mapBg, &border, &line, &text, &dim, &brass, &steel, &rust, &tree, &spark, &alert, &menuBg, &menuHi };
+            for (int i = 0; i < 15; ++i) *t[i] = saved[i];
+        }
+        ScreenScope (const ScreenScope&) = delete;
+        ScreenScope& operator= (const ScreenScope&) = delete;
+    private:
+        bool act = false;
+        juce::Colour saved[15];
+    };
 
     // One line for a plugin's createEditor: the soft skin in the plugin's own accent (call after its palette is set).
     inline void useSoftSkin() { soft = true; softTheme = 1; softRadius = 10.0f; softPlate = true; softBackTint = true; }
@@ -276,7 +309,7 @@ namespace skc
     }
     inline void softInset (juce::Graphics& g, juce::Rectangle<float> r, float rad = 16.0f)
     {
-        if (sk::access::on()) { g.setColour (bg); g.fillRoundedRectangle (r, rad); g.setColour (line); g.drawRoundedRectangle (r.reduced (1.0f), rad, 2.0f); return; }
+        if (sk::access::on()) { g.setColour (ScreenScope::screenGround()); g.fillRoundedRectangle (r, rad); g.setColour (line); g.drawRoundedRectangle (r.reduced (1.0f), rad, 2.0f); return; }   // (a screen stays dark)
         g.setColour (softTheme == 1 ? juce::Colour (0xff15171b) : juce::Colour (0xff131416)); g.fillRoundedRectangle (r, rad);
         g.setColour (juce::Colours::black.withAlpha (0.5f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.2f);
         g.setColour (juce::Colours::white.withAlpha (0.05f)); g.drawRoundedRectangle (r.expanded (0.5f), rad + 0.5f, 1.0f);
@@ -1933,8 +1966,9 @@ namespace sk::ui
             g.reduceClipRegion (clip);
             if (skc::softPlate) skc::softTexture (g, box, skc::bookNo);
             // the picture glows a little (a soft bloom in the accent): drawn off screen at 2x, blurred and laid over itself
-            if (sk::access::on())   // no bloom: the picture is drawn once, plain
+            if (sk::access::on())   // no bloom: the picture is drawn once, on its dark screen, in the plugin's own colours
             {
+                skc::ScreenScope screenColours;
                 g.addTransform (juce::AffineTransform::translation (box.getX(), box.getY()));
                 art (g, juce::Rectangle<float> (0.0f, 0.0f, box.getWidth(), box.getHeight()));
                 return;
@@ -2109,6 +2143,7 @@ namespace sk::ui
                 // the picture glows a little (a soft bloom in the accent): drawn off screen at 2x, blurred and laid over itself
                 if (sk::access::on())
                 {
+                    skc::ScreenScope screenColours;
                     g.addTransform (juce::AffineTransform::translation (box.getX(), box.getY()));
                     c.art (g, juce::Rectangle<float> (0.0f, 0.0f, box.getWidth(), box.getHeight()));
                     return;
