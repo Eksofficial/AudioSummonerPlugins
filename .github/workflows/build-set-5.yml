@@ -1,6 +1,6 @@
-name: Build Set 5 (plugins 87-88)
+name: Build Set 5 (plugins 87-90)
 
-# Plugins 87 to 88, oldest first. Builds only when you ask: Actions tab >
+# Plugins 87 to 90, oldest first. Builds only when you ask: Actions tab >
 # "Build Set 5" > Run workflow, tick the plugins you want (Windows always builds), and optionally
 # macOS / Linux. Each ticked plugin is its own job with its own download.
 # Added by hand like Set 4's later entries (two more in Set 4 would pass GitHub's limit of 25 inputs). workflow_dispatch only.
@@ -14,6 +14,14 @@ on:
         default: false
       carrion:
         description: '88. Carrion'
+        type: boolean
+        default: false
+      blinkstep:
+        description: '89. Blinkstep'
+        type: boolean
+        default: false
+      crema:
+        description: '90. Crema'
         type: boolean
         default: false
       mac:
@@ -39,5 +47,21 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Carrion
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  blinkstep:
+    if: ${{ inputs.blinkstep }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Blinkstep
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  crema:
+    if: ${{ inputs.crema }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Crema
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

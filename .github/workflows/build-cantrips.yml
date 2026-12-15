@@ -43,6 +43,10 @@ on:
         description: 'Hallmark'
         type: boolean
         default: false
+      crema:
+        description: 'Crema'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -122,5 +126,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Hallmark
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  crema:
+    if: ${{ inputs.crema }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Crema
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

@@ -104,6 +104,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
 | | | Carrion | 0.7.0 |
+| | | Blinkstep | 0.1.0 |
+| | | Crema | 1.0.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.12.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -115,6 +117,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Blinkstep 0.1.0 and Crema 1.0.0 (2026-12-15): two new free plugins
+- **Blinkstep 0.1.0** (`cantrips3`, a Rite on the wide Hand layout like Reaver; `docs/BLINKSTEP.md`): a stutter and gate auto-panner for game and cinematic sounds.
+  One mode at a time: Stutter (Trigger Grid, Free, Hits, MIDI or Hand; Every, Slice, Repeats, Roll, Tail, Chance, Build, Pitch Step and Pitch Mode,
+  Fade, Reverse, Edges, colours Clean / Tape / Digital / Filter Step / Ring) or Gate (six patterns, 8 to 32 steps, Gate Rate, Depth, Attack, Release, Drop and Add,
+  Follow the input level); every repeat or step lands at a new place on a path (Ping-pong, Circle, Random Jump, Scatter, Sweep, Fly-by, Spiral) round the
+  listener in stereo, 5.1 or 7.1, with Width, Glide, Auto-Pan and Air. Game takes from a dropped sound: Takes (one per seed) or an Intensity ladder, Keep Length or Loop (crossfaded seam), Stereo, Mono or
+  both, matched to -23, -18, -16 or -14 LUFS. 31 presets. Takes MIDI notes (Trigger MIDI). Engine and exports tested offline with synthetic signals (silence,
+  block sizes 1 to 2048, 44.1 to 192 kHz, Roll keeps the stutter's length, gate step counts, loudness matched within 0.00 LU, loop seam).
+  Not in 0.1.0: a drawn path, per-step gate levels, a Build curve setting, Auto-pan sync and shape, true one-channel mono files (Mono is the same signal on both channels).
+- **Crema 1.0.0** (`cantrips`, a pixel Cantrip; `docs/CANTRIPS.md` "Crema"): three-band upward and downward compression with Pull, PULL A SHOT and Level
+  match; a lever espresso press whose lever is Pull. 13 presets. Mono, stereo, 5.1, 7.1; 1.5 ms latency. Engine tested offline with synthetic signals
+  (Pull 0 within 0.0002 dB of the input, 20:1 and 4:1 within 0.2 dB, Floor, attack and release within 2 % of Time's, Level match within 0.06 dB).
+- **Kit (opt-in)**: an effect's Traits can set `kMidiInput = true` (with `set(SUMMONER_MIDI_IN_<Name> TRUE)` before `summoner_add_plugin`) to take MIDI
+  like an instrument; only Blinkstep sets it, so every other plugin is unchanged.
+- In `CMakeLists.txt`, `build-cantrips3.yml` (Blinkstep), `build-cantrips.yml` (Crema) and Build Set 5 (89 and 90, by hand).
 
 ### Sanctum 0.11.0 (2026-12-15): a rendered 3D rack
 - **The rack around the bays is a Blender render** (Kristoff: a 3D rack instead of the flat look): walnut cheeks with brass slotted screws, a brass top rail with the tapped holes over each bay's screws and a dark slot for the engraving, leather behind the bays with iron mounting rails in the gaps, an iron footer plate under a brass lip. `Assets/rack_frame.jpg` (2804 x 1216, for the 1402 x 608 window) from `art/blender/rack_frame.py`. Layout and sizes unchanged; the drawn case stays as a fallback.
