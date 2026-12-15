@@ -105,7 +105,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Pestilence | 0.5.0 |
 | | | Carrion | 0.7.0 |
 | | | Blinkstep | 0.1.0 |
-| | | Crema | 1.0.0 |
+| | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.12.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -117,6 +117,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Crema 1.0.1 (2026-12-15): builds
+- `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.
 
 ### Blinkstep 0.1.0 and Crema 1.0.0 (2026-12-15): two new free plugins
 - **Blinkstep 0.1.0** (`cantrips3`, a Rite on the wide Hand layout like Reaver; `docs/BLINKSTEP.md`): a stutter and gate auto-panner for game and cinematic sounds.
