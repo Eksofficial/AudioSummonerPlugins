@@ -20,10 +20,6 @@ on:
         description: '43. Pan71'
         type: boolean
         default: false
-      penrose:
-        description: '44. Penrose'
-        type: boolean
-        default: false
       puppeteer:
         description: '47. Puppeteer'
         type: boolean
@@ -99,14 +95,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Pan71
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  penrose:
-    if: ${{ inputs.penrose }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Penrose
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
