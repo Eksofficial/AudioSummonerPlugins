@@ -19,6 +19,7 @@ namespace
         P.accent = juce::Colour (0xff7fd08a);
         P.accent2 = juce::Colour (0xffe4f5d0);
         P.glow = juce::Colour (0xff8be89a);
+        sk::rite::applyAccess();   // the person's Accessible look (SkAccess.h), if on: light, 7:1 text, heavier lines
     }
 
     // the little serpent ring beside the title
@@ -80,10 +81,11 @@ void OuroborosStage::draw (juce::Graphics& g)
     const float R = 112.0f;
     const bool has = ! wave.empty();
     const int nb = (int) wave.size();
+    const bool acc = sk::access::on();   // the accessible look: solid strokes at least 2 px, no glows, letters at the loop's ends, words not only colour
 
     // the ring the serpent lies on
-    g.setColour (P.line.withAlpha (0.6f));
-    g.drawEllipse (c.x - R, c.y - R, R * 2.0f, R * 2.0f, 0.8f);
+    g.setColour (acc ? P.line : P.line.withAlpha (0.6f));
+    g.drawEllipse (c.x - R, c.y - R, R * 2.0f, R * 2.0f, acc ? 2.0f : 0.8f);
 
     // the sound, round the ring: the part that becomes the loop is lit
     if (has)
@@ -103,8 +105,8 @@ void OuroborosStage::draw (juce::Graphics& g)
                 p.startNewSubPath (in);
                 p.lineTo (o);
             }
-            g.setColour (pass == 0 ? P.dim.withAlpha (0.35f) : P.accent.withAlpha (0.85f));
-            g.strokePath (p, juce::PathStrokeType (pass == 0 ? 1.4f : 1.8f));
+            g.setColour (acc ? (pass == 0 ? P.line : P.accent) : (pass == 0 ? P.dim.withAlpha (0.35f) : P.accent.withAlpha (0.85f)));
+            g.strokePath (p, juce::PathStrokeType (acc ? (pass == 0 ? 2.0f : 3.2f) : (pass == 0 ? 1.4f : 1.8f)));
         }
     }
     else
@@ -117,8 +119,8 @@ void OuroborosStage::draw (juce::Graphics& g)
             const auto q = onCircle (c, R + 2.5f * std::sin (a * 7.0f + t * 1.4f), a);
             if (i == 0) p.startNewSubPath (q); else p.lineTo (q);
         }
-        g.setColour (P.line.withAlpha (0.8f));
-        g.strokePath (p, juce::PathStrokeType (1.2f));
+        g.setColour (acc ? P.line : P.line.withAlpha (0.8f));
+        g.strokePath (p, juce::PathStrokeType (acc ? 2.0f : 1.2f));
     }
 
     // the join: where the end of the loop (its tail) reaches back to its start (its head)
@@ -127,14 +129,30 @@ void OuroborosStage::draw (juce::Graphics& g)
         const float aHead = startSm * kTwoPi, aTail = juce::jmax (startSm, endSm - seamSm) * kTwoPi;
         const float j = juce::jlimit (0.0f, 1.0f, joinSm);
         const auto h = onCircle (c, R, aHead), tl = onCircle (c, R, aTail);
-        arc (g, c, R + 7.0f, aHead, aHead + seamSm * kTwoPi, P.accent2.withAlpha (0.3f + 0.5f * j), 3.0f);
-        arc (g, c, R + 7.0f, aTail, aTail + seamSm * kTwoPi, P.accent2.withAlpha (0.3f + 0.5f * j), 3.0f);
+        arc (g, c, R + 7.0f, aHead, aHead + seamSm * kTwoPi, acc ? P.accent2 : P.accent2.withAlpha (0.3f + 0.5f * j), acc ? 4.0f : 3.0f);
+        arc (g, c, R + 7.0f, aTail, aTail + seamSm * kTwoPi, acc ? P.accent2 : P.accent2.withAlpha (0.3f + 0.5f * j), acc ? 4.0f : 3.0f);
+        if (acc)   // the loop's two ends are named, so they do not rest on a colour: a tick through the ring and a lettered tab inside it (S start, E end)
+        {
+            g.setFont (cinzel (sk::access::text (12.0f)));
+            for (int k = 0; k < 2; ++k)
+            {
+                const float a = k == 0 ? startSm * kTwoPi : endSm * kTwoPi;
+                const auto q = onCircle (c, R - 68.0f, a);
+                g.setColour (P.ink);
+                g.drawLine (juce::Line<float> (onCircle (c, R - 58.0f, a), onCircle (c, R + 36.0f, a)), 2.0f);
+                g.setColour (P.bg);
+                g.fillEllipse (q.x - 10.0f, q.y - 10.0f, 20.0f, 20.0f);
+                g.setColour (P.ink);
+                g.drawEllipse (q.x - 10.0f, q.y - 10.0f, 20.0f, 20.0f, 2.0f);
+                g.drawText (k == 0 ? "S" : "E", juce::Rectangle<float> (q.x - 10.0f, q.y - 10.0f, 20.0f, 20.0f), juce::Justification::centred, false);
+            }
+        }
         juce::Path bite;
         bite.startNewSubPath (tl);
         bite.quadraticTo (c.x + (h.x + tl.x - 2.0f * c.x) * 0.1f, c.y + (h.y + tl.y - 2.0f * c.y) * 0.1f, h.x, h.y);
-        g.setColour (P.accent.withAlpha (0.35f + 0.5f * j));
-        g.strokePath (bite, juce::PathStrokeType (1.0f + 1.5f * j));
-        glow (g, h, 16.0f, P.glow, 0.15f + 0.5f * j);
+        g.setColour (acc ? P.accent : P.accent.withAlpha (0.35f + 0.5f * j));
+        g.strokePath (bite, juce::PathStrokeType (acc ? 2.0f + 1.5f * j : 1.0f + 1.5f * j));
+        if (! acc) glow (g, h, 16.0f, P.glow, 0.15f + 0.5f * j);
         juce::Path tri;
         tri.addTriangle (h.x - 5.0f, h.y - 5.0f, h.x + 5.0f, h.y - 3.0f, h.x - 1.0f, h.y + 6.0f);
         g.setColour (P.accent2);
@@ -144,9 +162,9 @@ void OuroborosStage::draw (juce::Graphics& g)
     // building: a spark runs round while the search works
     if (haveView && view.build < 0.999f)
     {
-        arc (g, c, R + 22.0f, 0.0f, kTwoPi * view.build, P.accent.withAlpha (0.8f), 2.0f);
+        arc (g, c, R + 22.0f, 0.0f, kTwoPi * view.build, acc ? P.accent : P.accent.withAlpha (0.8f), acc ? 3.0f : 2.0f);
         const auto sp = onCircle (c, R + 22.0f, kTwoPi * view.build);
-        glow (g, sp, 10.0f, P.glow, 0.8f);
+        if (! acc) glow (g, sp, 10.0f, P.glow, 0.8f);
     }
 
     // the auditioning spark, running round the loop
@@ -154,20 +172,20 @@ void OuroborosStage::draw (juce::Graphics& g)
     {
         const float u = startSm + (endSm - startSm) * headSm;
         const auto sp = onCircle (c, R, u * kTwoPi);
-        glow (g, sp, 18.0f, P.glow, 0.8f);
+        if (! acc) glow (g, sp, 18.0f, P.glow, 0.8f);
         g.setColour (P.accent2);
-        g.fillEllipse (sp.x - 3.5f, sp.y - 3.5f, 7.0f, 7.0f);
+        g.fillEllipse (sp.x - (acc ? 5.0f : 3.5f), sp.y - (acc ? 5.0f : 3.5f), acc ? 10.0f : 7.0f, acc ? 10.0f : 7.0f);
     }
 
     // the middle
     {
-        glow (g, c, 60.0f, P.glow, 0.05f + 0.35f * levelSm);
+        if (! acc) glow (g, c, 60.0f, P.glow, 0.05f + 0.35f * levelSm);
         g.setColour (P.ink);
         g.setFont (cinzel (24.0f).withExtraKerningFactor (0.06f));
         g.drawText (view.hasLoop ? juce::String (view.loopSec, view.loopSec < 10.0f ? 2 : 1) + " s" : juce::String ("--"),
                     juce::Rectangle<float> (c.x - 70.0f, c.y - 24.0f, 140.0f, 28.0f), juce::Justification::centred, false);
         g.setColour (P.accent);
-        g.setFont (cinzel (10.5f).withExtraKerningFactor (0.3f));
+        g.setFont (cinzel (sk::access::text (10.5f)).withExtraKerningFactor (acc ? 0.1f : 0.3f));
         juce::String q = "NO SOUND";
         if (view.hasLoop)
         {
@@ -175,12 +193,25 @@ void OuroborosStage::draw (juce::Graphics& g)
             q = "JOIN " + juce::String (juce::roundToInt (j * 100.0f)) + "%  " + (j > 0.9f ? "SEAMLESS" : (j > 0.6f ? "GOOD" : (j > 0.3f ? "SMEARED" : "HIDDEN BY BLUR")));
         }
         else if (view.hasSound) q = "BINDING THE LOOP";
-        g.drawText (q, juce::Rectangle<float> (c.x - 100.0f, c.y + 6.0f, 200.0f, 14.0f), juce::Justification::centred, false);
+        if (acc && view.hasLoop)   // two short lines instead of one long one: the number, then the word
+        {
+            g.drawText (q.upToFirstOccurrenceOf ("%", true, false), juce::Rectangle<float> (c.x - 100.0f, c.y + 6.0f, 200.0f, 17.0f), juce::Justification::centred, false);
+            g.drawText (q.fromFirstOccurrenceOf ("%", false, false).trim(), juce::Rectangle<float> (c.x - 100.0f, c.y + 23.0f, 200.0f, 17.0f), juce::Justification::centred, false);
+        }
+        else
+            g.drawText (q, juce::Rectangle<float> (c.x - 100.0f, c.y + 6.0f, 200.0f, acc ? 17.0f : 14.0f), juce::Justification::centred, false);
         const int breathe = juce::roundToInt (param (pBreathe)), ghost = juce::roundToInt (param (pGhost));
         if ((breathe != 0 || ghost != 0) && view.hasLoop)
         {
-            g.setColour (P.accent2.withAlpha (0.85f));
-            g.setFont (cinzel (9.5f).withExtraKerningFactor (0.25f));
+            g.setColour (acc ? P.ink : P.accent2.withAlpha (0.85f));
+            g.setFont (cinzel (sk::access::text (9.5f)).withExtraKerningFactor (acc ? 0.1f : 0.25f));
+            if (acc)
+            {
+                float y = c.y + 43.0f;
+                if (breathe != 0) { g.drawText ("BREATHES " + juce::String (breathe) + "%", juce::Rectangle<float> (c.x - 90.0f, y, 180.0f, 16.0f), juce::Justification::centred, false); y += 15.0f; }
+                if (ghost != 0)   g.drawText ("GHOST " + juce::String (ghost) + "%", juce::Rectangle<float> (c.x - 90.0f, y, 180.0f, 16.0f), juce::Justification::centred, false);
+            }
+            else
             g.drawText (juce::String (breathe != 0 ? "BREATHES " + juce::String (breathe) + "%" : juce::String()) + (breathe != 0 && ghost != 0 ? "  -  " : "") + (ghost != 0 ? "GHOST " + juce::String (ghost) + "%" : juce::String()),
                         juce::Rectangle<float> (c.x - 110.0f, c.y + 22.0f, 220.0f, 14.0f), juce::Justification::centred, false);
         }
@@ -188,9 +219,10 @@ void OuroborosStage::draw (juce::Graphics& g)
 
     if (dropping)
     {
-        g.setColour (P.accent.withAlpha (0.18f));
+        g.setColour (acc ? P.panel : P.accent.withAlpha (0.18f));
         g.fillEllipse (c.x - 150.0f, c.y - 150.0f, 300.0f, 300.0f);
-        g.setColour (P.accent2);
+        if (acc) { g.setColour (P.ink); g.drawEllipse (c.x - 150.0f, c.y - 150.0f, 300.0f, 300.0f, 3.0f); }
+        g.setColour (acc ? P.ink : P.accent2);
         g.setFont (cinzel (13.0f).withExtraKerningFactor (0.2f));
         g.drawText ("DROP TO FEED THE SERPENT", juce::Rectangle<float> (c.x - 150.0f, c.y + 34.0f, 300.0f, 20.0f), juce::Justification::centred, false);
     }
@@ -255,6 +287,7 @@ OuroborosEditor::OuroborosEditor (OuroborosProcessor& p)
         msgTicks = 30;
     };
 
+    enableAccess (ouroborosPalette);   // the Accessible look switch, first in the settings
     setting (pGhost, "Ghost");
     setting (pPass, "Pass input");
     setting (pOutput, "Output");

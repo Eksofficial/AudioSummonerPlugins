@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.6.0 | Castbound | 1.19.0 |
 | Matterize | 1.11.0 | Leviathan | 1.14.0 |
 | Warband | 1.20.0 | Loot | 2.9.0 |
-| Beastiary | 1.32.0 | Lich | 3.7.0 |
+| Beastiary | 1.33.0 | Lich | 3.7.0 |
 | Siegecraft | 2.12.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.13.0 |
@@ -45,7 +45,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Liturgy | 1.18.0 | Ono | 1.12.0 |
 | Harbinger | 1.23.0 | Grindstone | 1.15.0 |
 | | | Tongues | 1.13.0 |
-| | | Ouroboros | 1.16.0 |
+| | | Ouroboros | 1.17.0 |
 | | | Farcall | 3.3.0 |
 | | | Changeling | 1.16.0 |
 | | | Wayfarer | 1.12.0 |
@@ -115,6 +115,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Accessible look: Beastiary 1.33.0, Ouroboros 1.17.0 (2026-12-15): a light, high-contrast look; the start of an accessibility kit
+- **What it is**: one setting for the person, not the session (`AudioSummoner/accessibility.txt`, `light=1`), shared by every plugin that opts in. A soft, warm light grey (like the consoles' light skin, not white), near-black ink, the plugin's own accent darkened only as far as needed. Beastiary has an "Aa" key in the header (left of "?"); Ouroboros has an "Accessible look" switch first in its settings. Off by default: with it off both windows are drawn exactly as before.
+- **Promises** (`Common/Source/SummonerKit/SkAccess.h`): text at least 7:1 on its ground (the dim labels too: no grey-on-grey), lines, rings, tracks and control edges at least 3:1 and at least 2 px, small text raised to a floor of 12, no glow, ember, fog, texture, rune, bloom or drifting motes, and no state shown by colour alone (an on button is a solid ink face, a chosen choice has a ring, an on switch is a filled pill, a loud creature wears a ring, the loop's ends are lettered S and E, the rune ring is a plain 24-bar level meter).
+- **Kit** (opt-in, nothing changes for a plugin that does not call it): `SkAccess.h` (the setting, WCAG `contrast`, `ensure`, `light`, `audit`); `sk::rite::applyAccess()` and `Editor::enableAccess (palette)` for Rite windows; `Editor::enableAccess()` and an access branch in `skc::applyStyle()` and the soft panels, dials, sliders, buttons, switches, lists and picture boxes of the Hand windows; `grimoire::creditInk()`. Adding it to another plugin is one call (plus its own custom drawing: see Beastiary's map and `drawArt`, Ouroboros's stage).
+- **Tested**: `Common/tests/t_access.cpp` (160 checks, linked against JUCE's core and graphics): every text pair 7:1 and every line pair 3:1 for the two plugins' accents and eleven awkward ones. Both windows drawn on Linux in the new look (Ouroboros with a loaded sound). `tools/screenshots/main.cpp` takes `SHOT_FILE=file.wav` (drops a file on the window). Not built for a DAW, not tried with a screen reader or by a person with low vision: the contrast numbers are computed, not judged by eye. Not done: the settings pop-up of Beastiary, menus, the help card and the licence dialog were not drawn in the new look (they use the same palette); a larger-text option (the window can still be scaled by dragging its corner).
 
 ### Forged 0.6.1 (2026-12-15): builds on macOS
 - The macOS build failed: the membrane model called `std::cyl_bessel_j`, which Apple's C++ library does not have. Forged has its own Bessel function now (`fgd::besselJ`, the power series), which agrees with the standard one to 5e-15 over every argument the model uses (orders 0 to 9, x up to 7.2), so the sound is the same. Checked with a small offline test on Linux; the macOS build has not been run since.

@@ -27,6 +27,7 @@
 #include "SkProcessor.h"
 #include "SkTipTitles.h"   // the tip card's heading from the parameter (SkHelp.h)
 #include "SkCardFx.h"
+#include "SkAccess.h"
 
 #if __has_include (<SkFonts.h>)
  #include <SkFonts.h>
@@ -86,6 +87,16 @@ namespace skc
 
     inline void applyStyle()
     {
+        if (sk::access::on())   // the person's Accessible look (SkAccess.h): light, 7:1 text, 3:1 lines; the plugin's own accent, darkened as far as that needs
+        {
+            const auto L = sk::access::light (grimoireAccent().accent);
+            bg = L.paper; panel = L.panel; mapBg = L.paper; border = L.line; line = L.line; text = L.ink; dim = L.dim;
+            brass = L.accent; alert = L.accent2; steel = L.accent2; rust = L.danger; tree = L.line; spark = L.ink;
+            menuBg = L.panel; menuHi = juce::Colour (0xffc2bcab);
+            grimoire::creditInk() = L.dim;
+            return;
+        }
+        grimoire::creditInk() = juce::Colours::transparentBlack;
         if (soft && softTheme == 1)
         {
             bg = juce::Colour (0xff131519); panel = juce::Colour (0xff1f2328); mapBg = juce::Colour (0xff1f2328); border = juce::Colour (0xff2e343b);
@@ -130,6 +141,7 @@ namespace skc
     // place), each a dark groove with a lit lower edge. `tint` is the plugin's accent mixed in very slightly; `strength` 1 is the card's own, 1.6 the plate's.
     inline void softRunes (juce::Graphics& g, juce::Rectangle<float> r, juce::uint32 seed, float strength = 1.0f, juce::Colour tint = juce::Colours::transparentBlack)
     {
+        if (sk::access::on()) return;   // (no runes in the accessible look)
         auto h32 = [] (juce::uint32 x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; };
         juce::Graphics::ScopedSaveState ss (g);
         g.reduceClipRegion (r.toNearestInt());
@@ -239,6 +251,12 @@ namespace skc
     // The soft skin's two surfaces: a matt grey panel standing on the window (a soft shadow, a faint lit rim) and a dark screen set into it.
     inline void softPanel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 24.0f, bool runes = true, bool shadow = true)
     {
+        if (sk::access::on())   // a flat panel with a 2 px edge: no shadow, rim light, gradient or runes
+        {
+            g.setColour (panel); g.fillRoundedRectangle (r, rad);
+            g.setColour (line); g.drawRoundedRectangle (r.reduced (1.0f), rad, 2.0f);
+            return;
+        }
         if (shadow)   // (ArtBox, SkUI.h, paints the panel's face alone: translucent shadows would pile up on whatever was there before)
         for (int i = 4; i >= 1; --i)
         {
@@ -258,6 +276,7 @@ namespace skc
     }
     inline void softInset (juce::Graphics& g, juce::Rectangle<float> r, float rad = 16.0f)
     {
+        if (sk::access::on()) { g.setColour (bg); g.fillRoundedRectangle (r, rad); g.setColour (line); g.drawRoundedRectangle (r.reduced (1.0f), rad, 2.0f); return; }
         g.setColour (softTheme == 1 ? juce::Colour (0xff15171b) : juce::Colour (0xff131416)); g.fillRoundedRectangle (r, rad);
         g.setColour (juce::Colours::black.withAlpha (0.5f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.2f);
         g.setColour (juce::Colours::white.withAlpha (0.05f)); g.drawRoundedRectangle (r.expanded (0.5f), rad + 0.5f, 1.0f);
@@ -266,6 +285,7 @@ namespace skc
     // A faint texture in the accent, a different one for each Book (I contour waves, II chevrons, III a dot grid, IV hatching): the screens' character.
     inline void softTexture (juce::Graphics& g, juce::Rectangle<float> r, int book)
     {
+        if (sk::access::on()) return;
         juce::Graphics::ScopedSaveState ss (g);
         g.reduceClipRegion (r.toNearestInt());
         g.setColour (brass.withAlpha (0.07f));
@@ -766,6 +786,31 @@ namespace sk::ui
 
     inline void ringKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot)
     {
+        if (sk::access::on())   // the accessible dial: a plain 4 px value arc on a 3 px track (3:1), a big ink dot, a ring when hovered, no glow
+        {
+            constexpr float b0 = juce::MathConstants<float>::pi * 1.2f, b1 = juce::MathConstants<float>::pi * 2.8f;
+            pos = juce::jlimit (0.0f, 1.0f, pos);
+            const float ba = b0 + pos * (b1 - b0), br = r + 3.0f;
+            g.setColour (skc::panel);
+            g.fillEllipse (c.x - r + 4.0f, c.y - r + 4.0f, (r - 4.0f) * 2.0f, (r - 4.0f) * 2.0f);
+            g.setColour (skc::line);
+            g.drawEllipse (c.x - r + 4.0f, c.y - r + 4.0f, (r - 4.0f) * 2.0f, (r - 4.0f) * 2.0f, 2.0f);
+            juce::Path tr, vl;
+            tr.addCentredArc (c.x, c.y, br, br, 0.0f, b0, b1, true);
+            g.setColour (skc::line);
+            g.strokePath (tr, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            if (pos > 0.002f)
+            {
+                vl.addCentredArc (c.x, c.y, br, br, 0.0f, b0, ba, true);
+                g.setColour (skc::brass);
+                g.strokePath (vl, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            }
+            g.setColour (skc::text);
+            g.drawLine (c.x + (r - 4.0f) * 0.2f * std::sin (ba), c.y - (r - 4.0f) * 0.2f * std::cos (ba), c.x + (r - 4.0f) * 0.8f * std::sin (ba), c.y - (r - 4.0f) * 0.8f * std::cos (ba), 3.0f);
+            g.fillEllipse (c.x + br * std::sin (ba) - 5.0f, c.y - br * std::cos (ba) - 5.0f, 10.0f, 10.0f);
+            if (hot) g.drawEllipse (c.x - r - 9.0f, c.y - r - 9.0f, (r + 9.0f) * 2.0f, (r + 9.0f) * 2.0f, 2.0f);
+            return;
+        }
         if (sk::fx::stoneControls()) { ringKnob3d (g, c, r, pos, hot); return; }
         constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;   // the design system's 288 degree sweep
         pos = juce::jlimit (0.0f, 1.0f, pos);
@@ -1007,13 +1052,35 @@ namespace sk::ui
                 // glides to a new value (presets, automation), glows under the mouse, rings when it moved by itself
                 const auto mo = sk::motion::animate (s, sliderPos, 0.3f);
                 sliderPos = mo.v;
-                sk::motion::drawHalo (g, { sliderPos, cy }, 7.0f, skc::brass, mo.hot, mo.flash);
+                if (! sk::access::on()) sk::motion::drawHalo (g, { sliderPos, cy }, 7.0f, skc::brass, mo.hot, mo.flash);
             }
             // ten detents along the track: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
             auto& tac = sk::tactile::of (s);
             tac.detents ((float) s.valueToProportionOfLength (s.getValue()), s.isMouseButtonDown());
             sk::tactile::drawDetents (g, tac, (float) x, (float) (x + w), cy, skc::dim, skc::brass.brighter (0.3f));
             const float lift = tac.bump * 2.2f;
+            if (sk::access::on())   // the accessible slider: a 4 px track (3:1), a 5 px fill from the origin, a big diamond with a heavy edge, a ring when hovered
+            {
+                const auto range = s.getRange();
+                float from = minPos;
+                if (range.getStart() < 0.0 && range.getEnd() > 0.0) from = (float) s.getPositionOfValue (0.0);
+                g.setColour (skc::line);
+                g.fillRect ((float) x, cy - 2.0f, (float) w, 4.0f);
+                g.setColour (skc::brass);
+                g.fillRect (juce::jmin (from, sliderPos), cy - 2.5f, std::abs (sliderPos - from), 5.0f);
+                if (s.isDoubleClickReturnEnabled())
+                {
+                    const float dx = (float) s.getPositionOfValue (s.getDoubleClickReturnValue());
+                    g.setColour (skc::text);
+                    g.fillRect (juce::Rectangle<float> (dx - 1.0f, cy - 8.0f, 2.0f, 4.0f));
+                }
+                const float k = 9.0f;
+                juce::Path d;
+                d.addQuadrilateral (sliderPos, cy - k, sliderPos + k, cy, sliderPos, cy + k, sliderPos - k, cy);
+                g.setColour (skc::bg); g.fillPath (d);
+                g.setColour (skc::text); g.strokePath (d, juce::PathStrokeType (s.isMouseOverOrDragging() ? 3.5f : 2.5f));
+                return;
+            }
             if (skc::codex)
             {
                 // Batch II: a hairline track, a gilt fill and a diamond thumb
@@ -1081,14 +1148,14 @@ namespace sk::ui
             {
                 const auto mo = sk::motion::animate (s, pos, 0.002f);
                 pos = mo.v;
-                sk::motion::drawHalo (g, c, r + 4.0f, skc::brass, mo.hot, mo.flash);
+                if (! sk::access::on()) sk::motion::drawHalo (g, c, r + 4.0f, skc::brass, mo.hot, mo.flash);
             }
 
             // a dial at its maximum gives off a few small runes (SkTactile.h); they are drawn last, over whichever knob this plugin has
             auto& tac = sk::tactile::of (s);
             {
                 const double steps = (s.getMaximum() - s.getMinimum()) / juce::jmax (1.0e-9, s.getInterval());
-                tac.maxed (steps > 12.0 && s.valueToProportionOfLength (s.getValue()) >= 0.995);
+                tac.maxed (steps > 12.0 && s.valueToProportionOfLength (s.getValue()) >= 0.995 && ! sk::access::on());
             }
             struct RuneOverlay
             {
@@ -1184,18 +1251,18 @@ namespace sk::ui
         {
             if (stacked)
             {
-                g.setFont (skc::sans (11.5f));
+                g.setFont (skc::sans (sk::access::text (11.5f)));
                 g.setColour (skc::dim);
                 g.drawText (skc::tr (label), 0, 0, getWidth() - valueW, 15, juce::Justification::centredLeft, true);
                 g.setColour (skc::text);
                 if (dimmed && note.isNotEmpty())
                 {
-                    g.setFont (skc::sans (10.5f));
+                    g.setFont (skc::sans (sk::access::text (10.5f)));
                     g.drawFittedText (skc::tr (note), getWidth() - valueW - 20, 0, valueW + 20, 15, juce::Justification::centredRight, 1, 0.7f);
                 }
                 else
                 {
-                    g.setFont (skc::sans (11.5f, true));
+                    g.setFont (skc::sans (sk::access::text (11.5f), true));
                     g.setColour (vtick.colour (skc::text, skc::brass.brighter (0.5f)));   // value tick (SkAnim.h): it hops and brightens when it changes
                     g.drawText (skc::formatValue (info, slider.getValue()), getWidth() - valueW, (int) vtick.offset(), valueW, 15, juce::Justification::centredRight, false);
                 }
@@ -1295,12 +1362,14 @@ namespace sk::ui
                 if (seen && on != wasOn) ring.fire();   // toggle snap (SkAnim.h): the knob springs across and a ring leaves it
                 wasOn = on; seen = true;
                 pos.to (on ? 1.0f : 0.0f);
-                g.setColour (on ? skc::brass.withAlpha (0.35f) : skc::panel);
+                const bool acc = sk::access::on();   // on = a solid ink pill with a paper knob at the right; off = an empty pill with an ink knob at the left
+                g.setColour (acc ? (on ? skc::text : skc::bg) : (on ? skc::brass.withAlpha (0.35f) : skc::panel));
                 g.fillRoundedRectangle (b, b.getHeight() * 0.5f);
-                g.setColour (on ? skc::brass : (over ? skc::dim : skc::border));
-                g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
+                g.setColour (acc ? skc::text : (on ? skc::brass : (over ? skc::dim : skc::border)));
+                g.drawRoundedRectangle (b, b.getHeight() * 0.5f, acc ? (over ? 3.0f : 2.0f) : 1.0f);
                 const float d = b.getHeight() - 6.0f;
                 const float kx = b.getX() + 3.0f + (b.getWidth() - 6.0f - d) * pos.get();
+                if (acc) { g.setColour (on ? skc::bg : skc::text); g.fillEllipse (kx, b.getY() + 3.0f, d, d); return; }
                 if (ring.get() > 0.01f)
                 {
                     const float rr = d * 0.5f + (1.0f - ring.get()) * 9.0f * sk::anim::k();
@@ -1380,6 +1449,7 @@ namespace sk::ui
                     {
                         // a choice is not a switch: the lit diamond stays where it is and a ring pulses out of it when it is picked (SkAnim.h)
                         g.setColour (skc::brass.withAlpha (0.35f)); g.fillEllipse (c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f); g.setColour (skc::brass); g.fillPath (d);
+                        if (sk::access::on()) g.drawEllipse (c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f, 2.0f);   // (the chosen one wears a ring: not only a colour)
                         if (pick.get() > 0.01f)
                         {
                             const float rr = 6.0f + (1.0f - pick.get()) * 14.0f * sk::anim::k();
@@ -1387,12 +1457,12 @@ namespace sk::ui
                             g.drawEllipse (c.x - rr, c.y - rr, rr * 2.0f, rr * 2.0f, 1.3f);
                         }
                     }
-                    else { g.setColour (i == hover ? skc::dim : skc::border); g.strokePath (d, juce::PathStrokeType (1.0f)); }
-                    g.setColour (on ? skc::text : (i == hover ? skc::text.withAlpha (0.8f) : skc::dim));
+                    else { g.setColour (sk::access::on() ? skc::text : (i == hover ? skc::dim : skc::border)); g.strokePath (d, juce::PathStrokeType (sk::access::on() ? 2.0f : 1.0f)); }
+                    g.setColour (on || sk::access::on() ? skc::text : (i == hover ? skc::text.withAlpha (0.8f) : skc::dim));
                     g.setFont (grimoire::on() ? grimoire::display (14.0f) : skc::sans (11.5f, on));
                     g.drawFittedText (skc::tr (proc.info (idx).choices[i]), r.withTrimmedLeft (22.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-                    g.setColour (skc::border.withAlpha (0.7f));
-                    g.fillRect (r.getX() + 2.0f, r.getBottom() - 1.0f, r.getWidth() - 4.0f, 1.0f);
+                    g.setColour (sk::access::on() ? skc::border : skc::border.withAlpha (0.7f));
+                    g.fillRect (r.getX() + 2.0f, r.getBottom() - (sk::access::on() ? 1.5f : 1.0f), r.getWidth() - 4.0f, sk::access::on() ? 2.0f : 1.0f);
                 }
                 return;
             }
@@ -1651,6 +1721,17 @@ namespace sk::ui
                 if (tu > 0.001f) g.fillRect (b.getCentreX() - 14.0f * tu, b.getBottom() - 2.0f, 28.0f * tu, 2.0f);
                 return;
             }
+            if (sk::access::on())   // plain boxes: off = a 2 px ink edge on paper; on = a solid ink face with paper text (a shape change, not only a colour)
+            {
+                g.setColour (on ? skc::text : (down ? skc::line.withAlpha (0.4f) : skc::bg));
+                g.fillRoundedRectangle (b, 3.0f);
+                g.setColour (skc::text);
+                g.drawRoundedRectangle (b.reduced (1.0f), 3.0f, on || over ? 3.0f : 2.0f);
+                g.setColour (on ? skc::bg : skc::text);
+                g.setFont (grimoire::on() ? grimoire::display (sk::access::text (12.0f)) : skc::sans (sk::access::text (11.0f), true));
+                g.drawFittedText (skc::tr (getButtonText()), b.toNearestInt().reduced (8, 0), juce::Justification::centred, 1, 0.8f);
+                return;
+            }
             if (grimoire::on() && on)
             {
                 // a switched-on button is lit: a filled brass face, a bright edge and a soft glow (not just an outline)
@@ -1852,6 +1933,12 @@ namespace sk::ui
             g.reduceClipRegion (clip);
             if (skc::softPlate) skc::softTexture (g, box, skc::bookNo);
             // the picture glows a little (a soft bloom in the accent): drawn off screen at 2x, blurred and laid over itself
+            if (sk::access::on())   // no bloom: the picture is drawn once, plain
+            {
+                g.addTransform (juce::AffineTransform::translation (box.getX(), box.getY()));
+                art (g, juce::Rectangle<float> (0.0f, 0.0f, box.getWidth(), box.getHeight()));
+                return;
+            }
             juce::Image img (juce::Image::ARGB, juce::jmax (1, (int) box.getWidth() * 2), juce::jmax (1, (int) box.getHeight() * 2), true);
             {
                 juce::Graphics ig (img);
@@ -2006,9 +2093,9 @@ namespace sk::ui
                 bookPip (g, { cx - nw * 0.5f - 11.0f, ny }, 6.0f, skc::brass.withAlpha (0.8f));
                 bookPip (g, { cx + nw * 0.5f + 11.0f, ny }, 6.0f, skc::brass.withAlpha (0.8f));
                 g.setFont (nf);
-                g.setColour (juce::Colours::white.withAlpha (0.13f)); g.drawText (num, tb.translated (0.0f, 1.0f), juce::Justification::centred, false);
-                g.setColour (juce::Colours::black.withAlpha (0.55f)); g.drawText (num, tb.translated (0.0f, -0.6f), juce::Justification::centred, false);
-                g.setColour (skc::brass.darker (0.15f)); g.drawText (num, tb, juce::Justification::centred, false);
+                if (! sk::access::on()) { g.setColour (juce::Colours::white.withAlpha (0.13f)); g.drawText (num, tb.translated (0.0f, 1.0f), juce::Justification::centred, false);
+                                          g.setColour (juce::Colours::black.withAlpha (0.55f)); g.drawText (num, tb.translated (0.0f, -0.6f), juce::Justification::centred, false); }
+                g.setColour (sk::access::on() ? skc::text : skc::brass.darker (0.15f)); g.drawText (num, tb, juce::Justification::centred, false);
             }
             if (c.art && ! c.hasArtBox)
             {
@@ -2020,6 +2107,12 @@ namespace sk::ui
                 g.reduceClipRegion (clip);
                 if (skc::softPlate) skc::softTexture (g, box, skc::bookNo);
                 // the picture glows a little (a soft bloom in the accent): drawn off screen at 2x, blurred and laid over itself
+                if (sk::access::on())
+                {
+                    g.addTransform (juce::AffineTransform::translation (box.getX(), box.getY()));
+                    c.art (g, juce::Rectangle<float> (0.0f, 0.0f, box.getWidth(), box.getHeight()));
+                    return;
+                }
                 juce::Image img (juce::Image::ARGB, juce::jmax (1, (int) box.getWidth() * 2), juce::jmax (1, (int) box.getHeight() * 2), true);
                 {
                     juce::Graphics ig (img);
@@ -2032,11 +2125,11 @@ namespace sk::ui
                 glow.applyEffect (img, g, 2.0f, 1.0f);
             }
             g.setColour (skc::text);
-            g.setFont (skc::sans (11.0f).withExtraKerningFactor (0.14f));
+            g.setFont (skc::sans (sk::access::text (11.0f)).withExtraKerningFactor (0.14f));
             g.drawFittedText (skc::softTheme >= 1 ? skc::tr (c.name).toLowerCase() : skc::tr (c.name).toUpperCase(), juce::Rectangle<float> (r.getX() + 8.0f, r.getBottom() - 36.0f, r.getWidth() - 16.0f, 16.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
             g.setColour (skc::dim);
-            g.setFont (skc::sans (9.0f));
-            g.drawFittedText (skc::tr (c.sub), juce::Rectangle<float> (r.getX() + 8.0f, r.getBottom() - 20.0f, r.getWidth() - 16.0f, 14.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
+            g.setFont (skc::sans (sk::access::text (9.0f)));
+            g.drawFittedText (skc::tr (c.sub), juce::Rectangle<float> (r.getX() + 8.0f, r.getBottom() - 20.0f, r.getWidth() - 16.0f, sk::access::on() ? 16.0f : 14.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
         }
 
         void paintPoster (juce::Graphics& g, const Card& c, int number)
@@ -2585,6 +2678,7 @@ namespace sk::ui
             g.reduceClipRegion (clip);
             g.setColour (skc::mapBg);
             g.fillAll();
+            if (sk::access::on()) return;   // the accessible look: a plain plate (no gradient, texture, motes or effects)
             if (skc::softPlate)
             {
                 const auto b = getLocalBounds().toFloat();
@@ -2651,8 +2745,8 @@ namespace sk::ui
 
         void ringLabel (juce::Graphics& g, juce::Point<float> at, const juce::String& t)
         {
-            g.setColour (skc::dim);
-            g.setFont (skc::sans (9.0f, true));
+            g.setColour (sk::access::on() ? skc::text : skc::dim);
+            g.setFont (skc::sans (sk::access::text (9.0f), true));
             g.drawText (t, juce::Rectangle<float> (at.x, at.y - 6.0f, 70.0f, 12.0f), juce::Justification::centredLeft, false);
         }
 
@@ -2705,10 +2799,11 @@ namespace sk::ui
         // A dark box with text (hints) at the given rectangle.
         void infoBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& text, bool centred = true)
         {
-            g.setColour (skc::bg.withAlpha (0.82f));
+            g.setColour (skc::bg.withAlpha (sk::access::on() ? 1.0f : 0.82f));
             g.fillRoundedRectangle (r, 6.0f);
-            g.setColour (skc::dim);
-            g.setFont (skc::sans (10.0f));
+            if (sk::access::on()) { g.setColour (skc::line); g.drawRoundedRectangle (r.reduced (1.0f), 6.0f, 2.0f); }
+            g.setColour (sk::access::on() ? skc::text : skc::dim);
+            g.setFont (skc::sans (sk::access::text (10.0f)));
             g.drawFittedText (text, r.toNearestInt().reduced (8, 0), centred ? juce::Justification::centred : juce::Justification::centredLeft, 2, 0.8f);
         }
 
@@ -3157,6 +3252,18 @@ namespace sk::ui
                 resized();
             }
         }
+        // Opt-in accessibility (SkAccess.h): an "Aa" key in the header that switches the person's Accessible look on and off (a light, high-contrast look
+        // for low vision, kept for every plugin that has it). The plugin's palette function (its createEditor) is only run once at open; the look is applied
+        // by skc::applyStyle(), so nothing else is needed here. Call in the constructor, before finish().
+        void enableAccess()
+        {
+            accessWanted = true;
+            accessKey.setTooltip ("Accessible look: a light, high-contrast look for low vision (dark text on white, heavier lines, larger small text, no glows or moving decoration). Kept for every Audio Summoner plugin that has it.");
+            accessKey.onClick = [this] { sk::access::set (! sk::access::on()); styleChanged(); };
+            addAndMakeVisible (accessKey);
+            ambient.setVisible (! sk::access::on());
+            resized();
+        }
         // Opt-in (Beastiary): the card effects show only on a card that wakes: one the pointer is on or whose control is being turned, while
         // its main control (one parameter per card, in card order; -1 = never) is at the top of its range; it fades out three seconds after.
         // The rest of the window and the plate stay as they are with the effects off. Call before enableCardFx().
@@ -3402,6 +3509,7 @@ namespace sk::ui
         {
             skc::applyStyle();
             lnf.refresh();
+            ambient.setVisible (! sk::access::on());   // (the drifting embers behind everything: not in the accessible look)
             repaint();
             for (auto* c : getChildren()) c->repaint();
             for (auto& p : pages)
@@ -3415,8 +3523,10 @@ namespace sk::ui
             presetBar.setBounds (kW - 20 - 270, 18, 270, 30);
             helpButton.setBounds (kW - 20 - 270 - 4 - 26, 20, 26, 26);
             const bool fxKeyShown = fxWanted && ! fxOwnGear;   // (card effects without a gear of the plugin's own: a small key left of "?")
-            if (fxKeyShown) fxKey.setBounds (helpButton.getX() - 4 - 26, 20, 26, 26);
-            bypassButton.setBounds (helpButton.getX() - 6 - 66 - (fxKeyShown ? 30 : 0), 18, 66, 30);
+            if (accessWanted) accessKey.setBounds (helpButton.getX() - 4 - 26, 20, 26, 26);
+            const int accessW = accessWanted ? 30 : 0;
+            if (fxKeyShown) fxKey.setBounds (helpButton.getX() - 4 - 26 - accessW, 20, 26, 26);
+            bypassButton.setBounds (helpButton.getX() - 6 - 66 - (fxKeyShown ? 30 : 0) - accessW, 18, 66, 30);
             redoButton.setBounds (bypassButton.getX() - 8 - 30, 18, 30, 30);
             undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
             if (hasExtraButton) extraButton.setBounds (undoButton.getX() - 6 - 100, 22, 100, 22);   // opt-in (setExtraButton): left of undo
@@ -3493,7 +3603,7 @@ namespace sk::ui
         {
             const auto r = getLocalBounds().toFloat();
             g.setColour (skc::bg); g.fillRect (r);
-            if (skc::softBackTint)
+            if (skc::softBackTint && ! sk::access::on())
             {
                 // the window keeps the Book's colour: a deep wine (Book I), slate, olive or violet, with a soft light behind the plate and a faint woven lattice
                 const auto tint = skc::softBackColour.getAlpha() > 0 ? skc::softBackColour : skc::grimoireAccent().accent.darker (0.65f);   // (the plugin's own colour, deepened, unless it names one)
@@ -3507,26 +3617,30 @@ namespace sk::ui
                 g.setColour (tint.brighter (0.9f).withAlpha (0.025f));
                 for (float x = -r.getHeight(); x < r.getWidth(); x += 13.0f) { g.drawLine (x, 0.0f, x + r.getHeight(), r.getHeight(), 1.0f); g.drawLine (x + r.getHeight(), 0.0f, x, r.getHeight(), 1.0f); }
             }
-            g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.035f), r.getCentreX(), 0.0f, juce::Colours::transparentBlack, r.getCentreX(), 260.0f, false));
-            g.fillRect (r);
+            if (! sk::access::on())
+            {
+                g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.035f), r.getCentreX(), 0.0f, juce::Colours::transparentBlack, r.getCentreX(), 260.0f, false));
+                g.fillRect (r);
+            }
             if (skc::soft)
             {
                 // the plugin's emblem in a round badge, in its accent
                 const juce::Rectangle<float> badge (20.0f, 10.0f, 46.0f, 46.0f);
                 skc::softPanel (g, badge, 23.0f);
-                g.setColour (skc::brass.withAlpha (0.35f)); g.drawEllipse (badge.reduced (4.0f), 1.0f);
+                if (! sk::access::on()) { g.setColour (skc::brass.withAlpha (0.35f)); g.drawEllipse (badge.reduced (4.0f), 1.0f); }
                 drawEmblem (g, spec.emblem, badge.reduced (13.0f), skc::brass);
             }
             const juce::String t = (spec.grimoireTitleA + spec.grimoireTitleB).toUpperCase();
             g.setColour (skc::text); g.setFont (skc::sans (21.0f).withExtraKerningFactor (0.3f));
             g.drawText (t, 74, 8, 300, 28, juce::Justification::centredLeft, false);
-            g.setColour (skc::dim); g.setFont (skc::sans (9.5f).withExtraKerningFactor (0.12f));
-            g.drawFittedText (spec.grimoireTagline, 75, 36, 215, 16, juce::Justification::centredLeft, 1, 0.55f);
+            g.setColour (skc::dim); g.setFont (skc::sans (sk::access::text (9.5f)).withExtraKerningFactor (0.12f));
+            g.drawFittedText (spec.grimoireTagline, 75, 36, sk::access::on() ? 300 : 215, 16, juce::Justification::centredLeft, 1, 0.55f);
             if (skc::wideHand) skc::softPanel (g, sceneRect().toFloat(), skc::softRadius + 2.0f, false);   // (no runes on the plate)
             // the old gilt borders, kept: a bracket in each corner of the window and of the plate, in the plugin's accent
-            g.setColour (skc::brass.withAlpha (0.22f)); g.drawRect (r.reduced (6.5f), 1.0f);   // (the hairline frame)
-            bookCorners (g, r.reduced (6.0f), skc::brass.withAlpha (0.8f), 18.0f, 1.5f);
-            if (skc::wideHand) bookCorners (g, sceneRect().toFloat().expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);
+            const bool acc = sk::access::on();
+            g.setColour (acc ? skc::line : skc::brass.withAlpha (0.22f)); g.drawRect (r.reduced (6.5f), acc ? 2.0f : 1.0f);   // (the hairline frame)
+            bookCorners (g, r.reduced (6.0f), acc ? skc::brass : skc::brass.withAlpha (0.8f), 18.0f, acc ? 2.5f : 1.5f);
+            if (skc::wideHand) bookCorners (g, sceneRect().toFloat().expanded (3.0f), acc ? skc::brass : skc::brass.withAlpha (0.75f), 14.0f, acc ? 2.5f : 1.4f);
         }
 
         void paintCodexChrome (juce::Graphics& g)
@@ -3788,6 +3902,23 @@ namespace sk::ui
         }
         TextButton extraButton { "" };
         bool hasExtraButton = false;
+        // the Accessible look key (enableAccess): "Aa" in a round key left of "?"; filled with an ink face and a heavy edge while the look is on
+        struct AccessKey : public juce::Button
+        {
+            AccessKey() : juce::Button ("Accessible look") {}
+            void paintButton (juce::Graphics& g, bool over, bool down) override
+            {
+                const auto b = getLocalBounds().toFloat().reduced (1.0f);
+                const bool on = sk::access::on();
+                g.setColour (on ? skc::text : skc::panel.withAlpha (down ? 1.0f : 0.85f));
+                g.fillEllipse (b);
+                g.setColour (on || over ? skc::text : skc::line);
+                g.drawEllipse (b.reduced (0.5f), on || over ? 2.5f : 1.0f);
+                g.setColour (on ? skc::bg : skc::text);
+                g.setFont (grimoire::display (13.0f));
+                g.drawText ("Aa", b, juce::Justification::centred, false);
+            }
+        };
         // card effects (enableCardFx)
         struct FxKey : public juce::Button
         {
@@ -3829,6 +3960,8 @@ namespace sk::ui
             sk::fx::EffectsSwitch sw, tex, ext;
         };
         FxKey fxKey;
+        AccessKey accessKey;
+        bool accessWanted = false;
         bool fxWanted = false, fxOwnGear = true, finished = false, fxBuilt = false;
         bool fxControlsOn = false;
         std::vector<int> fxFinishes;

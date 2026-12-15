@@ -384,13 +384,15 @@ namespace grimoire
     }
 
     // The maker's credit line shown in every plugin.
+    // opt-in (SkAccess.h): a window in the accessible look sets this so the credit line is drawn in a colour that has the contrast (transparent = the house muted)
+    inline juce::Colour& creditInk() { static juce::Colour c = juce::Colours::transparentBlack; return c; }
     inline void credit (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour classicColour,
                         juce::Justification just = juce::Justification::centredRight)
     {
         const juce::String text = brand::creditText();   // "Made by Audio Summoner, with the help of AI  |  v1.2.3"
         if (on())
         {
-            g.setColour (col::muted.withAlpha (0.85f));
+            g.setColour (creditInk().getAlpha() > 0 ? creditInk() : col::muted.withAlpha (0.85f));
             g.setFont (italic (13.0f));
         }
         else

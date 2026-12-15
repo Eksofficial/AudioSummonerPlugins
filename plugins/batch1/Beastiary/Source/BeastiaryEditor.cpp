@@ -103,6 +103,17 @@ void BeastMap::drawBeast (juce::Graphics& g, int i, juce::Point<float> p, float 
     // a creature seen from above: a dark body and a pair of eyes that glow as it answers
     const float k = juce::jlimit (0.6f, 1.5f, s / 6.5f);
     const juce::Rectangle<float> body (p.x - 9.0f * k, p.y - 5.0f * k, 18.0f * k, 10.0f * k);
+    if (sk::access::on())   // an ink body with paper eyes; a creature that answers wears a ring (a size, not only a light)
+    {
+        g.setColour (skc::text.withAlpha (juce::jmax (0.6f, alpha)));
+        g.fillEllipse (body);
+        if (a > 0.3f) { g.setColour (skc::brass); g.drawEllipse (body.expanded (3.5f * k), 2.5f); }
+        g.setColour (skc::bg);
+        const float er2 = (1.6f + 1.2f * a) * k;
+        g.fillEllipse (p.x - 3.4f * k - er2, p.y - 1.0f * k - er2, er2 * 2.0f, er2 * 2.0f);
+        g.fillEllipse (p.x + 3.4f * k - er2, p.y - 1.0f * k - er2, er2 * 2.0f, er2 * 2.0f);
+        return;
+    }
     g.setColour (skc::bg.darker (0.4f).withAlpha (alpha));
     g.fillEllipse (body);
     g.setColour (skc::border.brighter (0.3f).withAlpha (alpha * 0.9f));
@@ -127,7 +138,10 @@ void BeastMap::paint (juce::Graphics& g)
     const auto c = centre();
     const bool brood = view.formation == 4;
 
+    const bool acc = sk::access::on();   // the accessible look: solid 2 px strokes, no glow, creatures drawn as ink bodies with paper eyes and a ring when they answer
+
     // a warm pool of light under the plot
+    if (! acc)
     {
         const auto glowC = skc::grimoireAccent().glow;
         g.setGradientFill (juce::ColourGradient (glowC.withAlpha (0.8f), c.x, c.y, glowC.withAlpha (0.0f), c.x + kRx + 20.0f, c.y, true));
@@ -137,9 +151,9 @@ void BeastMap::paint (juce::Graphics& g)
     // cross hairs, then the distance rings as ellipses
     {
         const float dots[] = { 1.0f, 5.0f };
-        g.setColour (skc::border.withAlpha (0.55f));
-        g.drawDashedLine (juce::Line<float> (c.x, 18.0f, c.x, (float) getHeight() - 6.0f), dots, 2, 1.0f);
-        g.drawDashedLine (juce::Line<float> (c.x - kRx - 12.0f, c.y, c.x + kRx + 12.0f, c.y), dots, 2, 1.0f);
+        g.setColour (acc ? skc::line : skc::border.withAlpha (0.55f));
+        g.drawDashedLine (juce::Line<float> (c.x, 18.0f, c.x, (float) getHeight() - 6.0f), dots, 2, acc ? 2.0f : 1.0f);
+        g.drawDashedLine (juce::Line<float> (c.x - kRx - 12.0f, c.y, c.x + kRx + 12.0f, c.y), dots, 2, acc ? 2.0f : 1.0f);
     }
     for (float m : { 5.0f, 15.0f, 40.0f, 100.0f })
     {
@@ -147,14 +161,14 @@ void BeastMap::paint (juce::Graphics& g)
         juce::Path e, dashed;
         e.addEllipse (c.x - kRx * f, c.y - kRy * f, kRx * f * 2.0f, kRy * f * 2.0f);
         const float dashes[] = { 4.0f, 5.0f };
-        juce::PathStrokeType (1.0f).createDashedStroke (dashed, e, dashes, 2);
-        g.setColour (skc::brass.withAlpha (0.22f - m / 1200.0f));
+        juce::PathStrokeType (acc ? 2.0f : 1.0f).createDashedStroke (dashed, e, dashes, 2);
+        g.setColour (acc ? skc::line : skc::brass.withAlpha (0.22f - m / 1200.0f));
         g.fillPath (dashed);
         ringLabel (g, { c.x + kRx * f * 0.71f + 4.0f, c.y - kRy * f * 0.71f }, juce::String (juce::roundToInt (m)) + " M");
     }
-    g.setColour (skc::brass.withAlpha (0.5f));
-    g.setFont (grimoire::on() ? grimoire::display (11.0f) : skc::title (9.5f));
-    g.drawText ("FRONT", juce::Rectangle<float> (c.x - 40.0f, 5.0f, 80.0f, 14.0f), juce::Justification::centred, false);
+    g.setColour (acc ? skc::brass : skc::brass.withAlpha (0.5f));
+    g.setFont (grimoire::on() ? grimoire::display (sk::access::text (11.0f)) : skc::title (9.5f));
+    g.drawText ("FRONT", juce::Rectangle<float> (c.x - 40.0f, 3.0f, 80.0f, 18.0f), juce::Justification::centred, false);
 
     // overhead: the flyers keep to an arch above you
     if (brood)
@@ -163,7 +177,7 @@ void BeastMap::paint (juce::Graphics& g)
         arch.addCentredArc (c.x, c.y - 14.0f, 70.0f, 30.0f, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, true);
         const float dashes[] = { 2.0f, 4.0f };
         juce::PathStrokeType (1.0f).createDashedStroke (dashed, arch, dashes, 2);
-        g.setColour (skc::brass.withAlpha (0.55f));
+        g.setColour (acc ? skc::brass : skc::brass.withAlpha (0.55f));
         g.fillPath (dashed);
     }
 
@@ -172,8 +186,8 @@ void BeastMap::paint (juce::Graphics& g)
     {
         const float distM = view.dist * (1.0f - 0.5f * param (pFollow) / 100.0f * juce::jmin (pulse, 1.0f));
         const float f = std::sqrt (juce::jmin (distM, maxMetres) / maxMetres);
-        g.setColour (skc::rust.withAlpha (0.10f + 0.35f * pulse));
-        g.drawEllipse (c.x - kRx * f, c.y - kRy * f, kRx * f * 2.0f, kRy * f * 2.0f, 1.0f + 2.0f * pulse);
+        g.setColour (acc ? skc::rust.withAlpha (0.45f + 0.55f * pulse) : skc::rust.withAlpha (0.10f + 0.35f * pulse));
+        g.drawEllipse (c.x - kRx * f, c.y - kRy * f, kRx * f * 2.0f, kRy * f * 2.0f, (acc ? 2.0f : 1.0f) + 2.0f * pulse);
     }
 
     // paw prints
@@ -187,7 +201,7 @@ void BeastMap::paint (juce::Graphics& g)
                 const auto t = trail[(size_t) i][(size_t) idx];
                 const float a = (float) k / trailLen * 0.35f;
                 const float off = (k % 2) ? 2.0f : -2.0f;
-                g.setColour (skc::dim.withAlpha (a));
+                g.setColour (acc ? skc::dim.withAlpha (0.35f + 2.0f * a) : skc::dim.withAlpha (a));
                 g.fillEllipse (t.x + off - 1.2f, t.y - 1.2f, 2.4f, 2.4f);
             }
         }
@@ -214,20 +228,20 @@ void BeastMap::paint (juce::Graphics& g)
             const float a = act[(size_t) i];
             auto at = shown[(size_t) i];
             if (brood) at.y -= 14.0f;
-            if (a > 0.08f) glow (g, at, scale * (3.0f + 4.0f * a), skc::brass, 0.25f * a * b.gain);
+            if (a > 0.08f && ! acc) glow (g, at, scale * (3.0f + 4.0f * a), skc::brass, 0.25f * a * b.gain);
             drawBeast (g, i, at, scale, a, b.gain);
         }
     }
 
     // you: a bright point in a gold ring, in a slow ring of runes
     if (sk::fx::plateWanted() && ! sk::fx::wakeOnly() && sk::fx::mode() != sk::fx::off) sk::fx::sigil (g, c, (float) time, inSm);   // (card effects on)
-    g.setColour (skc::brass.withAlpha (0.8f));
-    g.drawEllipse (c.x - 10.0f, c.y - 10.0f, 20.0f, 20.0f, 0.8f);
+    g.setColour (acc ? skc::brass : skc::brass.withAlpha (0.8f));
+    g.drawEllipse (c.x - 10.0f, c.y - 10.0f, 20.0f, 20.0f, acc ? 2.0f : 0.8f);
     if (inNow > 0.02f)
     {
         const float pr = 12.0f + 18.0f * inNow;
-        g.setColour (skc::brass.withAlpha (0.45f * inNow));
-        g.drawEllipse (c.x - pr, c.y - pr, pr * 2.0f, pr * 2.0f, 1.2f);
+        g.setColour (acc ? skc::brass.withAlpha (0.4f + 0.6f * inNow) : skc::brass.withAlpha (0.45f * inNow));
+        g.drawEllipse (c.x - pr, c.y - pr, pr * 2.0f, pr * 2.0f, acc ? 2.0f : 1.2f);
     }
     g.setColour (skc::text);
     g.fillEllipse (c.x - 5.0f, c.y - 5.0f, 10.0f, 10.0f);
@@ -238,7 +252,7 @@ void BeastMap::paint (juce::Graphics& g)
         const juce::String line = juce::String (n) + (n == 1 ? " creature, " : " creatures, ")
                                 + juce::String (kFormations[juce::jlimit (0, 5, juce::roundToInt (param (pFormation)))]).toLowerCase()
                                 + ", " + juce::String (param (pDistance), 1) + " m away";
-        g.setColour (skc::text.withAlpha (0.85f));
+        g.setColour (acc ? skc::text : skc::text.withAlpha (0.85f));
         g.setFont (grimoire::on() ? grimoire::display (12.5f) : skc::sans (10.5f));
         g.drawFittedText (line, juce::Rectangle<int> (20, getHeight() - 30, 230, 18), juce::Justification::centredLeft, 1, 0.8f);
     }
@@ -271,7 +285,7 @@ void BeastMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pDist
 void BeastCaption::paint (juce::Graphics& g)
 {
     g.setColour (skc::brass);
-    g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.18f));
+    g.setFont ((grimoire::on() ? grimoire::display (sk::access::text (13.0f)) : skc::title (10.5f)).withExtraKerningFactor (0.18f));
     g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
 }
 
@@ -336,7 +350,10 @@ namespace
     {
         const float s = box.getHeight() / 46.0f;
         g.addTransform (juce::AffineTransform::scale (s).translated (box.getCentreX() - 75.0f * s, box.getY()));
-        const auto gold = skc::brass, dimGold = skc::brass.withAlpha (0.45f);
+        const bool acc = sk::access::on();   // the accessible look: solid 2 px strokes, nothing fainter than 3:1 (alpha 0.45 and up), echoes kept apart by weight
+        const auto gold = skc::brass, dimGold = acc ? skc::line : skc::brass.withAlpha (0.45f);
+        const float sw = acc ? 2.0f : 1.0f;
+        auto A = [acc] (juce::Colour c, float a) { return acc ? c.withAlpha (0.45f + 0.55f * juce::jlimit (0.0f, 1.0f, a)) : c.withAlpha (a); };
         constexpr float halfPi = juce::MathConstants<float>::halfPi;
 
         // every parameter on the card moves something; all deterministic (a fixed hash, no random state)
@@ -357,7 +374,7 @@ namespace
                     const float x = 10.0f + hsh (i, 1.0f) * 130.0f, y = 7.0f + hsh (i, 7.0f) * 32.0f;
                     const float k = sz * crowd * (1.0f + var * 0.8f * (hsh (i, 3.0f) * 2.0f - 1.0f));
                     const float rw = 1.8f * k, rh = rw * tall, gap = 4.0f * k;
-                    g.setColour (skc::spark.withAlpha (0.5f + 0.2f * (float) (i % 3)));
+                    g.setColour (A (skc::spark, 0.5f + 0.2f * (float) (i % 3)));
                     g.fillEllipse (x - gap - rw, y - rh, rw * 2.0f, rh * 2.0f);
                     g.fillEllipse (x + gap - rw, y - rh, rw * 2.0f, rh * 2.0f);
                 }
@@ -379,9 +396,9 @@ namespace
                     if (i == 0) z.startNewSubPath (x, y); else z.lineTo (x, y);
                 }
                 g.setColour (dimGold);
-                g.drawLine (10.0f, 30.0f, 130.0f, 30.0f, 1.0f);
+                g.drawLine (10.0f, 30.0f, 130.0f, 30.0f, sw);
                 g.setColour (gold);
-                g.strokePath (z, juce::PathStrokeType (1.4f, juce::PathStrokeType::mitered));
+                g.strokePath (z, juce::PathStrokeType (acc ? 2.2f : 1.4f, juce::PathStrokeType::mitered));
                 break;
             }
             case 2:   // the orbit: Distance = ring size, Depth = dots scatter inward, Prowl = turn and trailing arcs,
@@ -389,11 +406,11 @@ namespace
                 const float f = 0.5f + 0.5f * std::sqrt (juce::jlimit (0.0f, 1.0f, (p.getParam (pDistance) - 1.0f) / 119.0f));
                 const float dep = n01 (pDepth), pr = n01 (pProwl), fo = n01 (pFollow), gl = n01 (pGlide);
                 g.setColour (dimGold);
-                g.drawEllipse (75.0f - 58.0f, 25.0f - 17.5f, 116.0f, 35.0f, 1.0f);
-                g.drawEllipse (75.0f - 30.0f, 25.0f - 10.0f, 60.0f, 20.0f, 1.0f);
+                g.drawEllipse (75.0f - 58.0f, 25.0f - 17.5f, 116.0f, 35.0f, sw);
+                g.drawEllipse (75.0f - 30.0f, 25.0f - 10.0f, 60.0f, 20.0f, sw);
                 const float rf = f * (1.0f - 0.45f * fo);
-                g.setColour (skc::rust.withAlpha (0.15f + 0.6f * fo));
-                g.drawEllipse (75.0f - 58.0f * rf, 25.0f - 17.5f * rf, 116.0f * rf, 35.0f * rf, 1.0f);
+                g.setColour (A (skc::rust, 0.15f + 0.6f * fo));
+                g.drawEllipse (75.0f - 58.0f * rf, 25.0f - 17.5f * rf, 116.0f * rf, 35.0f * rf, sw);
                 g.setColour (skc::text);
                 g.fillEllipse (72.0f, 22.0f, 6.0f, 6.0f);
                 const float ph = pr * 0.6f;
@@ -411,8 +428,8 @@ namespace
                             const auto q = at (k, a - pr * 0.8f * (float) j / 4.0f);
                             if (j == 0) tr.startNewSubPath (q); else tr.lineTo (q);
                         }
-                        g.setColour (skc::rust.withAlpha (0.45f));
-                        g.strokePath (tr, juce::PathStrokeType (1.0f));
+                        g.setColour (A (skc::rust, 0.45f));
+                        g.strokePath (tr, juce::PathStrokeType (sw));
                     }
                     g.setColour (skc::rust);
                     g.fillEllipse (d.x - 2.4f, d.y - 2.4f, 4.8f, 4.8f);
@@ -420,7 +437,7 @@ namespace
                 for (int j = 1; j <= 3; ++j)   // ghosts of the leader, further back with a longer Move Time
                 {
                     const auto q = at (0, ph - gl * 0.5f * (float) j);
-                    g.setColour (skc::dim.withAlpha (0.55f - 0.15f * (float) j));
+                    g.setColour (A (skc::dim, 0.55f - 0.15f * (float) j));
                     g.fillEllipse (q.x - 2.0f, q.y - 2.0f, 4.0f, 4.0f);
                 }
                 break;
@@ -436,17 +453,17 @@ namespace
                     a.addCentredArc (cx, topY, rx, ry, 0.0f, -halfPi, halfPi, false);
                     a.lineTo (cx + rx, baseY);
                     g.setColour (col);
-                    g.strokePath (a, juce::PathStrokeType (1.0f));
+                    g.strokePath (a, juce::PathStrokeType (acc ? 2.0f : 1.0f));
                 };
                 const float rx = 11.0f + 11.0f * dn, leg = 14.0f + 6.0f * dn;
-                arch (40.0f, 44.0f, 44.0f - leg, rx, rx, gold.withAlpha (1.0f - 0.45f * air));
+                arch (40.0f, 44.0f, 44.0f - leg, rx, rx, A (gold, 1.0f - 0.45f * air));
                 arch (40.0f, 44.0f, 44.0f - leg + 4.0f, rx * 0.45f, rx * 0.55f, dimGold);
                 const int echoes = 2 + juce::roundToInt (2.0f * dn);
                 for (int i = 0; i < echoes; ++i)
                 {
                     const float er = (8.0f + 4.5f * (float) i) * (0.7f + 0.3f * dn);
                     const float al = (0.12f + 0.7f * rv) * juce::jmax (0.0f, 1.0f - (0.12f + 0.25f * air) * (float) i * (float) i * 0.5f - 0.08f * (float) i);
-                    arch (108.0f, 44.0f, 44.0f - 10.0f, er, er, skc::brass.withAlpha (juce::jlimit (0.0f, 1.0f, al)));
+                    arch (108.0f, 44.0f, 44.0f - 10.0f, er, er, A (skc::brass, juce::jlimit (0.0f, 1.0f, al)));
                 }
                 break;
             }
@@ -457,32 +474,32 @@ namespace
                 const float mr = 5.0f + 5.0f * lv;
                 if (cl < 0.995f)
                 {
-                    g.setColour (skc::rust.withAlpha (0.55f));
+                    g.setColour (A (skc::rust, 0.55f));
                     const float dashes[] = { 3.0f, 3.0f };
-                    g.drawDashedLine (juce::Line<float> (58.0f, ceilY, 146.0f, ceilY), dashes, 2, 1.0f);
+                    g.drawDashedLine (juce::Line<float> (58.0f, ceilY, 146.0f, ceilY), dashes, 2, sw);
                 }
                 {
                     juce::Graphics::ScopedSaveState ss (g);
                     g.reduceClipRegion (juce::Rectangle<int> (0, juce::roundToInt (ceilY), 150, 46));
-                    g.setColour (gold.withAlpha (0.4f + 0.6f * lv));
-                    g.drawEllipse (104.0f - mr, 16.0f - mr, mr * 2.0f, mr * 2.0f, 1.0f);
+                    g.setColour (A (gold, 0.4f + 0.6f * lv));
+                    g.drawEllipse (104.0f - mr, 16.0f - mr, mr * 2.0f, mr * 2.0f, sw);
                     const float sx = 0.35f + 0.65f * wd, hy = 0.6f + 0.4f * wd;
                     const auto howl = juce::AffineTransform::scale (sx, hy, 62.0f, 20.0f);
                     juce::Path h1, h2;
                     h1.startNewSubPath (66, 14); h1.quadraticTo (74, 10, 80, 16);
                     h2.startNewSubPath (68, 8);  h2.quadraticTo (82, 0, 94, 10);
-                    g.setColour (skc::spark.withAlpha (1.0f - 0.5f * dry));
-                    g.strokePath (h1, juce::PathStrokeType (1.0f), howl);
-                    g.setColour (skc::spark.withAlpha (0.6f * (1.0f - 0.5f * dry)));
-                    g.strokePath (h2, juce::PathStrokeType (1.0f), howl);
+                    g.setColour (A (skc::spark, 1.0f - 0.5f * dry));
+                    g.strokePath (h1, juce::PathStrokeType (sw), howl);
+                    g.setColour (A (skc::spark, 0.6f * (1.0f - 0.5f * dry)));
+                    g.strokePath (h2, juce::PathStrokeType (sw), howl);
                 }
                 juce::Path w;
                 w.startNewSubPath (30, 44); w.lineTo (36, 22); w.lineTo (46, 14); w.lineTo (58, 18); w.lineTo (56, 26);
                 w.lineTo (62, 30); w.lineTo (56, 34); w.lineTo (58, 44); w.closeSubPath();
-                g.setColour (skc::bg.darker (0.4f));
+                g.setColour (acc ? skc::bg : skc::bg.darker (0.4f));
                 g.fillPath (w);
-                g.setColour (gold.withAlpha (0.35f + 0.65f * dry));
-                g.strokePath (w, juce::PathStrokeType (1.0f + dry));
+                g.setColour (A (gold, 0.35f + 0.65f * dry));
+                g.strokePath (w, juce::PathStrokeType (sw + dry));
                 break;
             }
         }
@@ -623,6 +640,7 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     wideCard (0, "THE HOWL", "what leaves", art (4));
     body (pLevel, { { pWidth, {} }, { pDry, {} }, { pCeiling, {} } }, {});
 
+    enableAccess();   // the Aa key: the Accessible look (SkAccess.h)
     finish();   // (no card effects in Beastiary since 1.30.0)
 }
 

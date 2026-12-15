@@ -13,6 +13,7 @@
 
 #include "SkUI.h"
 #include "SkRenderer.h"
+#include "SkAccess.h"
 #include <algorithm>
 #include <functional>
 #include <vector>
@@ -26,6 +27,18 @@ namespace sk::rite
                      accent { 0xffe0482f }, accent2 { 0xffefe3cf }, glow { 0xffff7a4a };
     };
     inline Palette& pal() { static Palette p; return p; }
+
+    // Opt-in accessibility (SkAccess.h): a plugin calls this last in its palette function. With the person's "Accessible look" on it swaps
+    // the palette for the light, high-contrast one (the plugin's accent kept, darkened as far as 7:1 needs); with it off nothing changes.
+    inline void applyAccess()
+    {
+        if (! sk::access::on()) return;
+        auto& P = pal();
+        const auto L = sk::access::light (P.accent);
+        P.bg = L.paper; P.panel = L.panel; P.line = L.line; P.ink = L.ink; P.dim = L.dim;
+        P.accent = L.accent; P.accent2 = L.accent2; P.glow = L.glow;
+        grimoire::creditInk() = L.dim;
+    }
 
     constexpr float kPi = juce::MathConstants<float>::pi;
     constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
@@ -137,15 +150,17 @@ namespace sk::rite
             const float from = -kPi * 0.75f, to = kPi * 0.75f;
 
             // (the dials stay as they are with card effects on: a Rite's effects are the stone behind them and the embers)
+            const bool acc = sk::access::on();   // the accessible look: no glow, heavier strokes, a ring round a hovered dial, bigger text
             g.setColour (P.bg.withAlpha (0.88f));
             g.fillEllipse (c.x - R - 5.0f, c.y - R - 5.0f, (R + 5.0f) * 2.0f, (R + 5.0f) * 2.0f);
-            glow (g, c, R * 1.7f, P.glow, 0.10f + 0.4f * lit + (hot ? 0.12f : 0.0f));
-            arc (g, c, R, from, to, P.line, 1.8f);
+            if (! acc) glow (g, c, R * 1.7f, P.glow, 0.10f + 0.4f * lit + (hot ? 0.12f : 0.0f));
+            else if (hot) { g.setColour (P.ink); g.drawEllipse (c.x - R - 7.0f, c.y - R - 7.0f, (R + 7.0f) * 2.0f, (R + 7.0f) * 2.0f, 2.0f); }
+            arc (g, c, R, from, to, P.line, acc ? 3.0f : 1.8f);
             for (int t = 0; t <= 6; ++t)
             {
                 const float a = from + (to - from) * (float) t / 6.0f;
-                g.setColour (P.line.withAlpha (0.9f));
-                g.drawLine (juce::Line<float> (onCircle (c, R + 4.0f, a), onCircle (c, R + 7.0f, a)), 1.0f);
+                g.setColour (acc ? P.line : P.line.withAlpha (0.9f));
+                g.drawLine (juce::Line<float> (onCircle (c, R + 4.0f, a), onCircle (c, R + 7.0f, a)), acc ? 2.0f : 1.0f);
             }
             if (info.kind == 2)
             {
@@ -156,17 +171,18 @@ namespace sk::rite
                 {
                     const auto pt = onCircle (c, R, from + (to - from) * (float) i / (float) (n - 1));
                     g.setColour (i == cur ? P.accent : P.line);
+                    if (acc && i == cur) { g.drawEllipse (pt.x - 6.0f, pt.y - 6.0f, 12.0f, 12.0f, 2.0f); }   // (the chosen step has a ring as well as a colour)
                     g.fillEllipse (pt.x - (i == cur ? 3.2f : 1.8f), pt.y - (i == cur ? 3.2f : 1.8f), i == cur ? 6.4f : 3.6f, i == cur ? 6.4f : 3.6f);
                 }
             }
             else
             {
-                arc (g, c, R, from, from + (to - from) * norm, P.accent.withAlpha (0.55f), 5.0f);
-                arc (g, c, R, from, from + (to - from) * norm, P.accent, 2.2f);
+                if (! acc) arc (g, c, R, from, from + (to - from) * norm, P.accent.withAlpha (0.55f), 5.0f);
+                arc (g, c, R, from, from + (to - from) * norm, P.accent, acc ? 4.0f : 2.2f);
                 const auto tip = onCircle (c, R, from + (to - from) * norm);
-                glow (g, tip, 9.0f, P.glow, 0.7f);
-                g.setColour (P.accent2);
-                g.fillEllipse (tip.x - 2.6f, tip.y - 2.6f, 5.2f, 5.2f);
+                if (! acc) glow (g, tip, 9.0f, P.glow, 0.7f);
+                g.setColour (acc ? P.ink : P.accent2);
+                g.fillEllipse (tip.x - (acc ? 4.0f : 2.6f), tip.y - (acc ? 4.0f : 2.6f), acc ? 8.0f : 5.2f, acc ? 8.0f : 5.2f);
             }
 
             // Summoner Link (only on a linked plugin): Puppeteer's offset as a thin outer arc from the setting
@@ -183,28 +199,28 @@ namespace sk::rite
             // a dial at its maximum gives off a few small runes (SkTactile.h)
             {
                 auto& tac = sk::tactile::of (*this);
-                tac.maxed (info.kind != 2 && ! valueFn && norm >= 0.995f);
-                sk::tactile::drawRunes (g, tac, c, R, from, to, 9.0f, P.glow, P.accent2);
+                tac.maxed (info.kind != 2 && ! valueFn && norm >= 0.995f && ! acc);
+                if (! acc) sk::tactile::drawRunes (g, tac, c, R, from, to, 9.0f, P.glow, P.accent2);
             }
 
             // the value, in the middle
-            g.setColour (hot ? P.ink : P.accent2.withAlpha (0.9f));
+            g.setColour (hot ? P.ink : P.accent2.withAlpha (acc ? 1.0f : 0.9f));
             const auto txt = valueFn ? valueFn (getValue()) : skc::formatValue (info, getValue());
             vtick.changed (txt);   // value tick: the number hops and brightens when it changes
-            g.setColour (vtick.colour (hot ? P.ink : P.accent2.withAlpha (0.9f), P.ink));
+            g.setColour (vtick.colour (hot ? P.ink : P.accent2.withAlpha (acc ? 1.0f : 0.9f), P.ink));
             if (info.kind == 2 || valueFn)
             {
-                g.setFont (cinzel (choiceFont));
+                g.setFont (cinzel (sk::access::text (choiceFont)));
                 g.drawFittedText (valueFn ? txt : txt.toUpperCase(), juce::Rectangle<int> ((int) (c.x - choiceBoxW * 0.5f), (int) (c.y - 11 + vtick.offset()), (int) choiceBoxW, 22), juce::Justification::centred, 2, 0.8f);
             }
             else
             {
-                g.setFont (mono (txt.length() > 6 ? 8.5f : 10.0f, 0.0f));
+                g.setFont (mono (sk::access::text (txt.length() > 6 ? 8.5f : 10.0f), 0.0f));
                 g.drawText (txt, juce::Rectangle<float> (c.x - 22.0f, c.y - 7.0f + vtick.offset(), 44.0f, 14.0f), juce::Justification::centred, false);
             }
 
-            g.setColour (hot ? P.ink : P.dim);
-            g.setFont (cinzel (10.0f).withExtraKerningFactor (0.1f));
+            g.setColour (hot || acc ? P.ink : P.dim);   // (the accessible look has no dim labels)
+            g.setFont (cinzel (sk::access::text (10.0f)).withExtraKerningFactor (0.1f));
             g.drawFittedText ((labelFn ? labelFn() : name).toUpperCase(), juce::Rectangle<float> (0.0f, 64.0f, b.getWidth(), 14.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
         }
 
@@ -245,7 +261,20 @@ namespace sk::rite
             const auto b = getLocalBounds().toFloat().reduced (1.5f);
             const bool on = getToggleState();
             corners.set (over, down);   // four small runes in the corners wake on hover (SkTactile.h); drawn last
-            juce::ScopeGuard cornersLast { [&] { corners.paint (g, b, P.line, P.accent, on); } };
+            juce::ScopeGuard cornersLast { [&] { if (! sk::access::on()) corners.paint (g, b, P.line, P.accent, on); } };
+            const bool acc = sk::access::on();
+            if (acc)   // a button is a plain box with a 2 px edge (3 px and a filled face when on, so on is not only a colour) and ink text
+            {
+                g.setColour (on ? P.ink : (down ? P.line.withAlpha (0.4f) : P.bg));
+                g.fillRoundedRectangle (b, 4.0f);
+                g.setColour (P.ink);
+                g.drawRoundedRectangle (b, 4.0f, on ? 3.0f : (over ? 3.0f : 2.0f));
+                g.setColour (on ? P.bg : P.ink);
+                g.setFont (cinzel (sk::access::text (11.5f)).withExtraKerningFactor (0.1f));
+                g.drawFittedText (getButtonText().toUpperCase(), b.toNearestInt().reduced (6, 0), juce::Justification::centred, 1, 0.75f);
+                if (busy) { g.setColour (on ? P.bg : P.ink); g.fillRect (b.getRight() - 14.0f, b.getCentreY() - 3.0f, 6.0f, 6.0f); }
+                return;
+            }
             g.setColour (on ? P.accent.withAlpha (0.28f) : (down ? P.accent.withAlpha (0.2f) : P.bg.withAlpha (0.9f)));
             g.fillRoundedRectangle (b, 4.0f);
             g.setColour (on || over || down ? P.accent : P.line);
@@ -276,10 +305,11 @@ namespace sk::rite
             const auto b = getLocalBounds().toFloat().reduced (1.5f);
             g.setColour (down ? P.accent.withAlpha (0.25f) : P.bg.withAlpha (0.9f));
             g.fillEllipse (b);
-            g.setColour (over ? P.accent : P.line);
-            g.drawEllipse (b, 1.2f);
+            const bool acc = sk::access::on();
+            g.setColour (acc ? P.ink : (over ? P.accent : P.line));
+            g.drawEllipse (b, acc ? (over ? 3.0f : 2.0f) : 1.2f);
             const auto c = b.getCentre();
-            const auto ink = over ? P.ink : P.accent2.withAlpha (0.85f);
+            const auto ink = acc ? P.ink : (over ? P.ink : P.accent2.withAlpha (0.85f));
             g.setColour (ink);
             if (kind == gear)
             {
@@ -289,7 +319,7 @@ namespace sk::rite
             }
             else if (kind == help)
             {
-                g.setFont (cinzel (15.0f));
+                g.setFont (cinzel (acc ? 17.0f : 15.0f));
                 g.drawText ("?", b, juce::Justification::centred, false);
             }
             else
@@ -316,9 +346,10 @@ namespace sk::rite
             const auto b = getLocalBounds().toFloat().reduced (1.0f);
             g.setColour (P.bg.withAlpha (0.92f));
             g.fillRoundedRectangle (b, 4.0f);
-            g.setColour (P.line);
-            g.drawRoundedRectangle (b, 4.0f, 1.2f);
-            g.setColour (P.dim);
+            const bool acc = sk::access::on();
+            g.setColour (acc ? P.ink : P.line);
+            g.drawRoundedRectangle (b, 4.0f, acc ? 2.0f : 1.2f);
+            g.setColour (acc ? P.ink : P.dim);
             for (int side = 0; side < 2; ++side)
             {
                 const float x = side == 0 ? 12.0f : b.getRight() - 12.0f, d = side == 0 ? 1.0f : -1.0f;
@@ -326,7 +357,7 @@ namespace sk::rite
                 a.startNewSubPath (x + 3.0f * d, b.getCentreY() - 4.5f);
                 a.lineTo (x - 2.0f * d, b.getCentreY());
                 a.lineTo (x + 3.0f * d, b.getCentreY() + 4.5f);
-                g.strokePath (a, juce::PathStrokeType (1.5f));
+                g.strokePath (a, juce::PathStrokeType (acc ? 2.6f : 1.5f));
             }
             const int idx = proc.getPresetIndex();
             juce::String name = juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom");
@@ -335,7 +366,7 @@ namespace sk::rite
             sk::sigilui::draw (g, juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom"),
                                { b.getX() + 24.0f, b.getY() + 3.0f, iconW, iconW }, P.accent, 1.0f);
             g.setColour (P.ink);
-            g.setFont (cinzel (11.0f).withExtraKerningFactor (0.06f));
+            g.setFont (cinzel (sk::access::text (11.0f)).withExtraKerningFactor (0.06f));
             g.drawFittedText (name.toUpperCase(), getLocalBounds().reduced (26, 0).withTrimmedLeft ((int) iconW + 2), juce::Justification::centred, 1, 0.7f);
         }
 
@@ -565,8 +596,9 @@ namespace sk::rite
             const bool isBusy = busy && busy();
             g.setColour (P.bg.withAlpha (0.92f));
             g.fillRoundedRectangle (b, 4.0f);
-            g.setColour (dragging || isMouseOver() ? P.accent : P.line);
-            g.drawRoundedRectangle (b, 4.0f, 1.2f);
+            const bool acc = sk::access::on();
+            g.setColour (acc ? P.ink : (dragging || isMouseOver() ? P.accent : P.line));
+            g.drawRoundedRectangle (b, 4.0f, acc ? (ready || dragging ? 3.0f : 2.0f) : 1.2f);   // (ready is also 3 px: not only a colour)
 
             // stacked sheets
             const int n = juce::jlimit (1, 3, (int) list.size());
@@ -575,24 +607,25 @@ namespace sk::rite
                 const juce::Rectangle<float> sh (b.getX() + 10.0f + 3.0f * (float) i, b.getCentreY() - 10.0f - 1.5f * (float) i, 13.0f, 18.0f);
                 g.setColour (P.panel);
                 g.fillRoundedRectangle (sh, 1.5f);
-                g.setColour (ready ? P.accent2.withAlpha (0.8f) : P.dim.withAlpha (0.5f));
-                g.drawRoundedRectangle (sh, 1.5f, 1.0f);
+                g.setColour (acc ? (ready ? P.ink : P.line) : (ready ? P.accent2.withAlpha (0.8f) : P.dim.withAlpha (0.5f)));
+                if (acc && ready) g.fillRoundedRectangle (sh, 1.5f);   // a filled sheet when there is something to drag
+                g.drawRoundedRectangle (sh, 1.5f, acc ? 2.0f : 1.0f);
             }
-            g.setColour (ready ? P.ink : P.dim);
-            g.setFont (monoFace ? juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 10.5f, juce::Font::bold)) : cinzel (11.0f).withExtraKerningFactor (0.1f));
+            g.setColour (ready || acc ? P.ink : P.dim);
+            g.setFont (monoFace ? juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), sk::access::text (10.5f), juce::Font::bold)) : cinzel (sk::access::text (11.0f)).withExtraKerningFactor (0.1f));
             const juce::String t = (isBusy && ! ready) ? busyText : readyText;
             g.drawFittedText (t.toUpperCase(), b.withTrimmedLeft (36.0f).withTrimmedRight (20.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
             if (ready && list.size() > 1)
             {
                 g.setColour (P.accent);
-                g.setFont (mono (10.0f, 0.0f));
+                g.setFont (mono (sk::access::text (10.0f), 0.0f));
                 g.drawText (juce::String ((int) list.size()), b.withTrimmedRight (8.0f), juce::Justification::centredRight, false);
             }
             if (isBusy)
             {
                 const float a = (float) (juce::Time::getMillisecondCounter() % 1200) / 1200.0f * kTwoPi;
-                g.setColour (P.accent.withAlpha (0.4f + 0.4f * std::sin (a)));
-                g.fillEllipse (b.getRight() - 14.0f, b.getY() + 7.0f, 5.0f, 5.0f);
+                g.setColour (acc ? P.ink : P.accent.withAlpha (0.4f + 0.4f * std::sin (a)));
+                g.fillEllipse (b.getRight() - 14.0f, b.getY() + 7.0f, acc ? 7.0f : 5.0f, acc ? 7.0f : 5.0f);
             }
         }
 
@@ -693,6 +726,15 @@ namespace sk::rite
             const float R = kRing + 22.0f, lead = runeLevel * (float) N;
             for (int i = 0; i < N; ++i)
             {
+                if (sk::access::on())   // the accessible look: the rune ring is a plain level meter, short thin ticks that grow long and thick as they wake
+                {
+                    const float ang = -kPi * 0.5f + 2.0f * kPi * (float) i / (float) N;
+                    const bool awake = lead - (float) i + 0.5f > 0.5f;
+                    g.setColour (awake ? P.ink : P.line);
+                    g.drawLine (juce::Line<float> ({ kCx + std::cos (ang) * (R - 2.0f), kCy + std::sin (ang) * (R - 2.0f) },
+                                                   { kCx + std::cos (ang) * (R + (awake ? 11.0f : 5.0f)), kCy + std::sin (ang) * (R + (awake ? 11.0f : 5.0f)) }), awake ? 4.0f : 2.0f);
+                    continue;
+                }
                 const float ang = -kPi * 0.5f + 2.0f * kPi * (float) i / (float) N;
                 const juce::Point<float> c { kCx + std::cos (ang) * R, kCy + std::sin (ang) * R };
                 const float on = juce::jlimit (0.0f, 1.0f, lead - (float) i + 0.5f);           // 0 asleep .. 1 awake
@@ -731,6 +773,13 @@ namespace sk::rite
         {
             const auto& P = pal();
             const auto c = centre();
+            if (sk::access::on())   // solid, 2 px; the 72 ticks go (the 24-bar meter replaces them)
+            {
+                g.setColour (P.line);
+                g.drawEllipse (c.x - kRing - 38.0f, c.y - kRing - 38.0f, (kRing + 38.0f) * 2.0f, (kRing + 38.0f) * 2.0f, 2.0f);
+                g.drawEllipse (c.x - kRing - 14.0f, c.y - kRing - 14.0f, (kRing + 14.0f) * 2.0f, (kRing + 14.0f) * 2.0f, 2.0f);
+                return;
+            }
             g.setColour (P.line.withAlpha (0.55f));
             g.drawEllipse (c.x - kRing - 38.0f, c.y - kRing - 38.0f, (kRing + 38.0f) * 2.0f, (kRing + 38.0f) * 2.0f, 1.0f);
             tickRing (g, c, kRing + 22.0f, 72, 3.5f, P.line.withAlpha (0.85f), 0.0f, 6, 1.0f);
@@ -929,6 +978,32 @@ namespace sk::rite
             if (stage != nullptr) stage->toBack();
             fxLayer->setBounds (getLocalBounds());
         }
+        // opt-in accessibility (SkAccess.h): an "Accessible look" switch in the settings drawer. `palette` is the plugin's own palette function
+        // (it must set every colour of pal() and end with applyAccess()); the switch saves the person's choice, runs it again and repaints.
+        void enableAccess (std::function<void()> palette)
+        {
+            accessPalette = std::move (palette);
+            accessButton = settingButton ("", [this]
+            {
+                sk::access::set (! sk::access::on());
+                if (accessPalette) accessPalette();
+                lnf.refresh();
+                refreshAccess();
+            });
+            accessButton->setTooltip ("A light, high-contrast look for low vision: dark text on white, heavier lines, larger small text, no glows or moving decoration. Kept for every Audio Summoner plugin that has it.");
+            refreshAccess();
+        }
+        void refreshAccess()
+        {
+            if (accessButton != nullptr)
+            {
+                const bool on = sk::access::on();
+                accessButton->setButtonText (on ? "Accessible look: ON" : "Accessible look: OFF");
+                accessButton->setToggleState (on, juce::dontSendNotification);
+            }
+            std::function<void (juce::Component&)> all = [&] (juce::Component& c) { c.repaint(); for (auto* k : c.getChildren()) all (*k); };
+            all (*this);
+        }
         void outputSettings()
         {
             setting (proc.lockParam(), "Lock random");
@@ -963,7 +1038,7 @@ namespace sk::rite
             g.fillAll (P.bg);
             g.setGradientFill (juce::ColourGradient (P.panel.withAlpha (0.9f), (float) W * 0.5f, 270.0f, P.bg, 0.0f, 0.0f, true));
             g.fillRect (getLocalBounds());
-            if (sk::fx::controls3d())   // card effects on (opt-in): the window in stone, a glow behind the middle and a low fog
+            if (sk::fx::controls3d() && ! sk::access::on())   // card effects on (opt-in; never in the accessible look): the window in stone, a glow behind the middle and a low fog
             {
                 const bool calm = sk::fx::mode() == sk::fx::calm;
                 const auto wb = getLocalBounds().toFloat();
@@ -989,8 +1064,8 @@ namespace sk::rite
                     g.fillEllipse (fx - rx, fy - rx, rx * 2.0f, rx * 2.0f);
                 }
             }
-            g.setColour (P.line.withAlpha (0.7f));
-            g.drawRect (getLocalBounds(), 1);
+            g.setColour (sk::access::on() ? P.line : P.line.withAlpha (0.7f));
+            g.drawRect (getLocalBounds(), sk::access::on() ? 2 : 1);
             // the family's gilt corners with their dot (the circle itself is unchanged)
             {
                 g.setColour (P.accent.withAlpha (0.8f));
@@ -1016,14 +1091,23 @@ namespace sk::rite
             tickRing (g, markR.getCentre(), 15.5f, 24, 2.2f, P.accent.withAlpha (0.55f), 0.0f, 6, 0.9f);
             if (spec.mark) spec.mark (g, markR.reduced (9.0f), P.accent2);
             g.setColour (P.dim);
-            g.setFont (cinzel (9.5f).withExtraKerningFactor (0.3f));
-            g.drawText ("AUDIO SUMMONER   .   RITE", 64, 12, 260, 12, juce::Justification::centredLeft, false);
+            {
+                const bool acc = sk::access::on();
+                const juce::String eyebrow = acc ? "AUDIO SUMMONER . RITE" : "AUDIO SUMMONER   .   RITE";
+                const float room = (float) juce::jmax (120, chip.getX() - 64 - 8);
+                float fs = sk::access::text (9.5f);
+                auto f = cinzel (fs).withExtraKerningFactor (acc ? 0.12f : 0.3f);
+                while (fs > 8.0f && f.getStringWidthFloat (eyebrow) > room) { fs -= 0.5f; f = cinzel (fs).withExtraKerningFactor (acc ? 0.12f : 0.3f); }
+                g.setFont (f);
+                g.drawText (eyebrow, 64, acc ? 8 : 12, (int) room, acc ? 16 : 12, juce::Justification::centredLeft, false);
+            }
             // the logo, "AUDIO SUMMONER" and the version are a link to the website (see Brand.h)
             brand::mark (brand::logo, markR.expanded (2.0f));
             brand::mark (brand::name, { 64.0f, 10.0f, 112.0f, 14.0f });
             {
-                const auto vr = juce::Rectangle<float> ((float) W - 18.0f - 64.0f, 1.0f, 64.0f, 11.0f);
-                g.setFont (cinzel (8.5f));
+                const bool acc = sk::access::on();
+                const auto vr = acc ? juce::Rectangle<float> ((float) W - 18.0f - 90.0f, 1.0f, 90.0f, 13.0f) : juce::Rectangle<float> ((float) W - 18.0f - 64.0f, 1.0f, 64.0f, 11.0f);
+                g.setFont (cinzel (acc ? 10.0f : 8.5f));
                 g.drawText (brand::versionLabel(), vr, juce::Justification::centredRight, false);
                 brand::mark (brand::versionTag, vr);
             }
@@ -1043,14 +1127,14 @@ namespace sk::rite
             juce::String st;
             status (st);
             g.setColour (P.dim);
-            g.setFont (mono (10.0f));
-            g.drawText (st.toUpperCase(), 18, H - 69, W - 36, 14, juce::Justification::centredLeft, false);
+            g.setFont (mono (sk::access::text (10.0f)));
+            g.drawText (st.toUpperCase(), 18, H - 71, W - 36, 18, juce::Justification::centredLeft, false);
             g.setColour (P.line);
-            g.fillRect (18, H - 46, W - 36, 1);
+            g.fillRect (18, H - 46, W - 36, sk::access::on() ? 2 : 1);
             juce::String left, right;
             footer (left, right);
             g.setColour (P.dim);
-            g.setFont (cinzel (10.0f).withExtraKerningFactor (0.12f));
+            g.setFont (cinzel (sk::access::text (10.0f)).withExtraKerningFactor (0.12f));
             g.drawText (left.toUpperCase(), 18, H - 42, 320, 16, juce::Justification::centredLeft, false);
             g.drawText (right.toUpperCase(), W - 18 - 200, H - 42, 200, 16, juce::Justification::centredRight, false);
         }
@@ -1249,6 +1333,8 @@ namespace sk::rite
         Chip chip;
         brand::Hook brandHook { *this };
         Glyph gear { Glyph::gear }, help { Glyph::help };
+        std::function<void()> accessPalette;
+        RiteButton* accessButton = nullptr;
         juce::TextButton licenseButton { "ENTER KEY" };   // shown only while the plugin is unlicensed
         // 1.x: the tip is a window of its own (no parent): as a child of the scaled editor it was painted under or over its neighbours and left blocks (Reaver, Vessel, Slumber)
         struct SoftTip : sk::help::StyledTipWindow { using sk::help::StyledTipWindow::StyledTipWindow; };   // always on (no "?" gate), the kit's tip card
