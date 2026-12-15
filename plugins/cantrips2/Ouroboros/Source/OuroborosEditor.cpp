@@ -83,7 +83,7 @@ void OuroborosStage::draw (juce::Graphics& g)
     const auto P = lightScreen ? screenPal() : pal();
     if (lightScreen)
     {
-        const float sr = R + 85.0f;   // a big dark circle that fades out slowly into the light body
+        const float sr = R + 110.0f;   // a big dark circle that fades out slowly into the light body
         const auto core = P.bg.darker (0.4f);
         juce::ColourGradient grad (core, c.x, c.y, core.withAlpha (0.0f), c.x + sr, c.y, true);
         grad.addColour (0.38, core);

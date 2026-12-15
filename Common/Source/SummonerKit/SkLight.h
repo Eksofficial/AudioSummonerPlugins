@@ -40,9 +40,9 @@ namespace sk::lightmode
                                             juce::jmin (1.0f, v * 1.09f), c.getFloatAlpha());
     }
 
-    // a flat cool slate grey of a given lightness (the body, the cards and the text of the light look; the screens stay dark)
+    // a flat warm cream grey of a given lightness (the body, the cards and the text of the light look; the screens stay dark)
     inline juce::Colour tone (float v, float alpha = 1.0f)
     {
-        return juce::Colour::fromFloatRGBA (juce::jmin (1.0f, v * 0.94f), juce::jmin (1.0f, v * 0.99f), juce::jmin (1.0f, v * 1.09f), alpha);
+        return juce::Colour::fromFloatRGBA (juce::jmin (1.0f, v * 1.10f), juce::jmin (1.0f, v * 1.06f), juce::jmin (1.0f, v * 0.93f), alpha);
     }
 }
