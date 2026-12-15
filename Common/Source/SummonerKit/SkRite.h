@@ -27,14 +27,16 @@ namespace sk::rite
                      accent { 0xffe0482f }, accent2 { 0xffefe3cf }, glow { 0xffff7a4a };
     };
     inline Palette& pal() { static Palette p; return p; }
+    inline Palette& screenPal() { static Palette p; return p; }   // light mode: the dark palette, for the dark screens a plugin keeps
 
     // Light mode (SkLight.h): a plugin calls this last in its palette function; with the mode on the dark greys become light greys (accents stay)
     inline void applyLight()
     {
         if (! sk::lightmode::on()) return;
         auto& P = pal();
-        P.bg = sk::lightmode::tone (0.35f); P.panel = sk::lightmode::tone (0.42f); P.line = sk::lightmode::tone (0.24f);
-        P.ink = sk::lightmode::tone (0.02f); P.dim = sk::lightmode::tone (0.14f); P.accent2 = sk::lightmode::toLight (P.accent2);
+        screenPal() = P;
+        P.bg = sk::lightmode::tone (0.66f); P.panel = sk::lightmode::tone (0.80f); P.line = sk::lightmode::tone (0.50f);
+        P.ink = sk::lightmode::tone (0.06f); P.dim = sk::lightmode::tone (0.30f); P.accent2 = sk::lightmode::toLight (P.accent2);
     }
 
     constexpr float kPi = juce::MathConstants<float>::pi;

@@ -75,10 +75,22 @@ void OuroborosStage::update (float)
 void OuroborosStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = pal();
     const auto c = centre();
     const float t = (float) time;
     const float R = 112.0f;
+    // light mode: the ring and the middle sit on a dark screen, drawn with the dark palette
+    const bool lightScreen = sk::lightmode::on();
+    const auto P = lightScreen ? screenPal() : pal();
+    if (lightScreen)
+    {
+        const float sr = R + 33.0f;
+        g.setGradientFill (juce::ColourGradient (P.bg.brighter (0.15f), c.x, c.y, P.bg.darker (0.5f), c.x, c.y - sr, true));
+        g.fillEllipse (c.x - sr, c.y - sr, sr * 2.0f, sr * 2.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.45f));
+        g.drawEllipse (c.x - sr + 0.5f, c.y - sr + 0.5f, sr * 2.0f - 1.0f, sr * 2.0f - 1.0f, 1.5f);
+        g.setColour (juce::Colours::white.withAlpha (0.07f));
+        g.drawEllipse (c.x - sr - 1.0f, c.y - sr - 1.0f, sr * 2.0f + 2.0f, sr * 2.0f + 2.0f, 1.0f);
+    }
     const bool has = ! wave.empty();
     const int nb = (int) wave.size();
 
