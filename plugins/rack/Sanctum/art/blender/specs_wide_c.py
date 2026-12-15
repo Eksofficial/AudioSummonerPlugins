@@ -71,12 +71,12 @@ GILDING = bold(dict(
     labels=[("LOW", CX, 385, LAB), ("HIGH", CX, 1110, LAB), ("HEAT", CX, 985, MIN)],
     controls=[
         dict(k="cartouche", x=CX, y=610, w=720, h=380),
-        dict(k="step", x=CX, y=630, r=84, style="chicken_iron", pos=["20", "30", "60", "100"], span=120, v=1, label="", lr=80, id="LOW FREQ", pid="gd_lfreq"),
+        dict(k="step", x=CX, y=650, r=84, style="chicken_iron", pos=["20", "30", "60", "100"], span=200, v=1, label="", lr=92, id="LOW FREQ", pid="gd_lfreq"),   # lower and wider: 30 and 60 ran under the frame
         kn(175, 920, 64, "brass_flute", 0.3, "BOOST", id="LOW BOOST", pid="gd_lboost"),
         lamp(CX, 925, ("mod", 0, 0, 0.3, 0), col=(1.0, 0.35, 0.05), r=19, style="ember"),
         kn(725, 920, 64, "brass_flute", 0.1, "ATTEN", id="LOW ATTEN", pid="gd_latten"),
         dict(k="cartouche", x=CX, y=1330, w=720, h=380),
-        dict(k="step", x=CX, y=1350, r=84, style="chicken_iron", pos=["3k", "4k", "5k", "8k", "10k", "12k", "16k"], span=220, v=3, label="", lr=80,
+        dict(k="step", x=CX, y=1395, r=84, style="chicken_iron", pos=["3k", "4k", "5k", "8k", "10k", "12k", "16k"], span=220, v=3, label="", lr=92,   # lower: 8k ran under the frame
              id="HIGH FREQ", pid="gd_hfreq"),
         kn(175, 1640, 64, "brass_flute", 0.2, "BOOST", id="HIGH BOOST", pid="gd_hboost"),
         kn(725, 1640, 64, "brass_flute", 0.0, "ATTEN", id="HIGH ATTEN", pid="gd_hatten"),
