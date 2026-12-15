@@ -156,7 +156,7 @@ Console-based modules take the console's engine with fewer controls; new ones ar
 |---|---|---|---|
 | Veil | Filter | Vane | High Pass, Low Pass, Slope (12 / 24 / 48), Drive |
 | Litany | EQ | Reckoner | 4 bands (Gain, Freq), Bell / Shelf |
-| Binding | Compressor | Reckoner | Character (Opto / VCA / FET / Glue, a `< >` picker), Threshold, Ratio, Attack, Release, Makeup, Auto, SC HP, needle meter |
+| Binding | Clean compressor (no colour since 0.9.0) | Reckoner | Character (Opto / VCA / FET / Glue, a `< >` picker), Threshold, Ratio, Attack, Release, Makeup, Auto, SC HP, needle meter |
 | Vigil | Gate | Warden | Threshold, Range, Attack, Release, AUTO |
 | Hush | De-esser | Warden | Frequency, Amount, AUTO, Listen |
 | Seal | Limiter | Warden | Ceiling, Release, Gain |
@@ -176,7 +176,7 @@ Console-based modules take the console's engine with fewer controls; new ones ar
 | Measure | Loudness Target | new (Hallmark's guard) | Target (-14 / -16 / -18 / -23 LUFS), Gain, Ceiling, Release, Look-ahead, True Peak |
 | Pilgrim | Distance | new (game) | Distance, Air Loss, Room (the kit's Distance curve, `SkDistance.h`) |
 
-Binding's Character picker may make Shackle unneeded: decide before building.
+Binding is the clean one since 0.9.0 (its characters differ in movement only), which keeps it apart from Shackle (colour), Flagellant (character) and Covenant (bus).
 
 ## Chain features
 - **DELTA:** the whole chain against the dry input. **MATCH:** the output held at the input's loudness (as Matterize's MATCH: K-weighted, turned down

@@ -596,13 +596,14 @@ namespace snc::an
     };
 
     //==========================================================================
-    // IV BINDING: the compressor. One gain computer, four detector circuits (Character):
-    //  Opto  soft 12 dB knee, slow attack, a release that lengthens the longer it has been held, tube colour
-    //  VCA   feed-forward RMS, 4 dB knee, the times as set, almost clean
-    //  FET   peak, fast, hard knee, the ratio pushed harder, odd-harmonic bite that grows with the gain taken off
-    //  Glue  bus glue: RMS, wide knee, release that speeds up on transients, transformer colour
-    // Every character drives its output stage a little harder the more it compresses (as real units do), and harder
-    // still when the rail sags; the sag also dips the gain a touch, so a heavy passage blooms as it recovers.
+    // IV BINDING: the clean compressor (0.9.0, Kristoff: colour is Shackle's, character Flagellant's, the bus Covenant's).
+    // One gain computer, four detector circuits (Character), all of them clean; they differ in how they move, not in tone:
+    //  Opto  soft 12 dB knee, slow attack, a release that lengthens the longer it has been held
+    //  VCA   feed-forward RMS, 4 dB knee, the times as set
+    //  FET   peak, fast, hard knee, the ratio pushed harder
+    //  Glue  RMS, wide knee, release that speeds up on transients
+    // The output stage is only just there (a trace of the rail, no tube, transformer or odd-harmonic bite); the sag still
+    // dips the gain a touch, so a heavy passage blooms as it recovers.
     // Analog: its timing parts, threshold and ratio are born off their markings; each channel's output stage its own.
     // TREMBLE: the control voltage is not clean. The lamp (or the cell) flickers with the supply's ripple and a quicker
     // nervous wander, more the harder it works: at a touch a faint shimmer, all the way up a stuttering, unsteady hold.
@@ -637,7 +638,7 @@ namespace snc::an
             gThr.t = p.thr; gRatio.t = p.ratio; gMake.t = p.make; gTrem.t = p.tremble / 100.0;
             if (snapNow) { gThr.snap (p.thr); gRatio.snap (p.ratio); gMake.snap (p.make); gTrem.snap (gTrem.t); fade.snap(); }
             sc.set (Svf::highpass, 120.0, 0.6, 0.0, rate, false);
-            const double colours[4] = { 0.25, 0.04, 0.35, 0.1 }, biases[4] = { 0.08, 0.01, 0.0, 0.03 };
+            const double colours[4] = { 0.02, 0.02, 0.02, 0.02 }, biases[4] = { 0.005, 0.005, 0.0, 0.005 };   // clean (was 0.25 / 0.04 / 0.35 / 0.1)
             gColour.t = colours[std::clamp (p.character, 0, 3)];
             gBias.t = biases[std::clamp (p.character, 0, 3)];
             gFet.t = p.character == 2 ? 1.25 : 1.0;
@@ -712,7 +713,7 @@ namespace snc::an
             const double gain = dbToLin (makeDb - grDb);
             // the output stage: harder the more it works, and when the rail sags
             const double k = dbToLin (gColour.v * (2.0 + 0.6 * std::min (grDb, 15.0))) * (1.0 + 0.3 * s);
-            const double grit = ch == 2 && gRatio.v >= 12.0 ? 1.4 : 1.0;   // FET past 12:1, all buttons in
+            const double grit = 1.0;   // no FET grit past 12:1 any more: Binding is the clean one
             if (mix <= 0.0) return;
             for (int c = 0; c < f.n; ++c)
             {
