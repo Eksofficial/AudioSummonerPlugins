@@ -96,7 +96,7 @@ public:
     }
 
     juce::Font getPopupMenuFont() override { return mzui::sans (13.0f); }
-    juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override   // the Delta button: JUCE's default size times sk::kTextScale
+    juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override   // the Wet Only button: JUCE's default size times sk::kTextScale
     { return juce::Font (juce::FontOptions (juce::jmin (16.0f, (float) buttonHeight * 0.6f) * sk::kTextScale)); }
 };
 
@@ -361,7 +361,7 @@ public:
 };
 
 //==============================================================================
-// DELTA, MATCH and ENTER KEY: drawn like BYPASS (the Grimoire button) instead of a plain JUCE TextButton.
+// WET ONLY, MATCH and ENTER KEY: drawn like BYPASS (the Grimoire button) instead of a plain JUCE TextButton.
 class MzTextButton : public juce::Button
 {
 public:

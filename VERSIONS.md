@@ -27,7 +27,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.6.0 | Castbound | 1.19.0 |
-| Matterize | 1.11.0 | Leviathan | 1.14.0 |
+| Matterize | 1.12.0 | Leviathan | 1.14.0 |
 | Warband | 1.20.0 | Loot | 2.9.0 |
 | Beastiary | 1.33.0 | Lich | 3.7.0 |
 | Siegecraft | 2.12.0 |  |  |
@@ -99,7 +99,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.12.0 |
 | | | Throng | 1.1.0 |
 | | | Conflagration | 0.12.0 |
-| | | Sanctum | 0.8.0 |
+| | | Sanctum | 0.9.0 |
 | | | Gurdy | 0.6.0 |
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
@@ -118,6 +118,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Light mode: Beastiary 1.33.0, Ouroboros 1.17.0 (2026-12-15)
 - A **Light mode**, like the console plugins' light look: a light slate body and lighter cards with dark text, while the screens (Beastiary's plate and picture boxes) stay dark in the plugin's own colours with their light text. Accents, pictures, layout and sound are unchanged; off by default. Beastiary: the half-disc key left of "?"; Ouroboros: the "Light mode" row in the settings drawer (all light, it has no screen). One shared setting (`AudioSummoner/light-mode.txt`). Kit: `SkLight.h` (`tone`, `toLight`), opt-in via `enableLightMode()` in `SkUI.h` and `SkRite.h`; `MapBase` swaps to the screen text while it paints. Drawn on Linux; not built for a DAW; menus, the gear pop-up and dialogs not drawn in it. Bright accents have less contrast on light grey.
+
+### Sanctum 0.9.0 (2026-12-14): wide, bold plates, six bays, one view
+- **All 22 plates re-rendered wider and bolder** (Kristoff: the controls and the writing were too small to read). A bay is 219 x 500 (was 146 x 500); the plates are drawn 900 wide in Blender (was 600) with the extra width given to the controls and the writing, not to empty space: knobs, selectors, toggles and buttons about 1.4 to 1.6 times, every label about 2 times and never smaller than about 7.5 points on the plate, card names and maker lines bigger and brighter. Same light, materials, heroes and controls; no control added or removed. Flagellant (its own 2D script) gets the same treatment, with its knob rows re-spread to fit.
+- **Three card fixes:** Brand's TYPE switch stands alone in the middle with its six words spread round it (they crowded); Litany's four frequency knobs each carry their range (2K-20K, 500-8K, 100-1K, 20-300) instead of one FREQUENCY word over all four; the In switches are bigger across but no taller, so their shadow no longer runs over OUT.
+- **One view, six bays:** the window shows six bays side by side at full size, with no black space round them (window 1442 x 800, the rack 1402 x 608); BAYS < > or the wheel scroll to the other two. The VIEW button (BIG / ALL) is gone, since the plates themselves are now big; drag the window's corner to make it all bigger (the plates are 2x images). The value plaque, the card preset bars and the Chapel tag have bigger writing.
+- **Binding is now the clean compressor** (Kristoff: too close to Shackle and Flagellant): Opto, VCA, FET and Glue keep their own knee and timing but lose the tube and transformer colour, the FET's odd-harmonic bite and its grit past 12:1; Tremble stays. Colour is now Shackle's job, character Flagellant's, the bus Covenant's. Same controls, so nothing was re-rendered. Older sessions that used Binding for its colour will sound cleaner.
+- Not built for a DAW; the window was not drawn by the real editor here (its screenshot tool needs X11 headers this machine doesn't have), only composed from the rendered plates.
 
 ### Forged 0.6.1 (2026-12-15): builds on macOS
 - The macOS build failed: the membrane model called `std::cyl_bessel_j`, which Apple's C++ library does not have. Forged has its own Bessel function now (`fgd::besselJ`, the power series), which agrees with the standard one to 5e-15 over every argument the model uses (orders 0 to 9, x up to 7.2), so the sound is the same. Checked with a small offline test on Linux; the macOS build has not been run since.
@@ -502,6 +509,10 @@ The existing presets were edited (same names and positions; only settings added,
 - Wayfarer: all 14 old presets now set Body, Shoe, Texture, Width and, where they fit, Wetness and Distance.
 - Masquerade: all 14 character presets and the 10 crowd presets now set Mood sliders and Intensity, Sibilance, Plosives, Pitch Steadiness, Glide and Pitch Tracking where they fit.
 - Lich: the old creature presets now set Mouth, De-Ess, Leveler, Gate, Glue, Rot Over Time and Beast (no Punch, Squash, Slam or Crunch: they made presets much louder). The preset test passes.
+
+### Matterize 1.12.0 (2026-12-15): Wet Only replaces Delta Solo
+- The DELTA button is now WET ONLY (parameter `wetonly`; `delta` is gone, so a saved Delta setting is dropped): it plays the processed signal alone, after the limiter and High Tame, whatever Mix says, at the same Match gain; Bypass still wins; crossfaded, no click. Reason: Delta (output minus dry) sounded like the whole effect on heavy presets and like the quiet original on gentle ones.
+- Tested offline on the real processor (synthetic noise, blocks 64 / 512, stereo and mono, all 20 presets): Wet Only at any Mix equals the normal output at Mix 100 bit for bit; Bypass wins; no click on the switch. Window drawn on Linux, 0 layout notes. Not heard in a DAW.
 
 ### Design-system rework: Hollow 1.20.0, Masonry 1.21.0, Atlas 1.16.0 (2026-12-14; `docs/AUDIT_ROOMS.md`): windows drawn on Linux (0 layout notes), engines untouched (tests pass); not seen in a DAW
 - All three: 16 px edge inset, 32 px controls (buttons, switches, selectors, preset bar, header), a 48 px header, 8 px between panels, captions 9.5 to 10.5 pt. Windows are taller (Hollow 940 x 850, Masonry 860 x 744, Atlas 900 x 782).

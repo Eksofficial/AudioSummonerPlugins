@@ -429,10 +429,10 @@ MatterizeAudioProcessorEditor::MatterizeAudioProcessorEditor (MatterizeAudioProc
     helpButton.fill   = [] { return mzui::navyMid; };
     addAndMakeVisible (helpButton);
     addAndMakeVisible (bypassButton);
-    deltaButton.setClickingTogglesState (true);
-    deltaButton.setTooltip ("Delta Solo: hear only what Matterize is changing (its output minus your original, lined up in time).");
-    addAndMakeVisible (deltaButton);
-    deltaAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("delta"), deltaButton, nullptr);
+    wetButton.setClickingTogglesState (true);
+    wetButton.setTooltip ("Wet Only: hear only what Matterize makes, with none of your original in it and whatever Mix says (the limiter, High Tame and Match still apply). Bypass still bypasses.");
+    addAndMakeVisible (wetButton);
+    wetAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("wetonly"), wetButton, nullptr);
 
     matchButton.setClickingTogglesState (true);
     matchButton.setTooltip ("Match Loudness: hold the output at the loudness of your original (turned down only, never up, so it cannot pass the ceiling), so you can judge the sound and not the level. Push is no use while it is on. Switch it off to hear the real level.");
@@ -514,7 +514,7 @@ void MatterizeAudioProcessorEditor::resized()
 
     // Right panel header
     bypassButton.setBounds (contentX, 24, 112, 32);
-    deltaButton.setBounds (contentX, kH - 32, 96, 22);
+    wetButton.setBounds (contentX, kH - 32, 96, 22);
     matchButton.setBounds (contentX + 104, kH - 32, 96, 22);
     presetBar.setBounds (contentX + contentW - 196, 24, 196, 32);   // (66 px narrower: the licence button needs a place of its own in this header)
     helpButton.setBounds (presetBar.getX() - 4 - 26, 27, 26, 26);

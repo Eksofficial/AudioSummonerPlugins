@@ -1,7 +1,7 @@
 {
  "scale": 4,
  "bay": [
-  146,
+  219,
   500
  ],
  "layout": {
@@ -11,7 +11,7 @@
     60
    ],
    [
-    524,
+    816,
     60
    ],
    [
@@ -19,148 +19,148 @@
     1940
    ],
    [
-    524,
+    816,
     1940
    ]
   ],
   "title": [
-   292.0,
-   168
+   438.0,
+   158
   ],
   "sigil": [
-   292.0,
-   282
+   438.0,
+   266
   ],
   "meter": {
-   "x": 292.0,
-   "y": 566,
-   "r": 150
+   "x": 438.0,
+   "y": 550,
+   "r": 188
   },
   "voice": {
-   "x": 292.0,
-   "y": 916,
-   "r": 28,
-   "arc": 140
+   "x": 438.0,
+   "y": 968,
+   "r": 38,
+   "arc": 186
   },
   "knobs": [
    {
     "id": "vow",
     "label": "VOW",
-    "x": 170,
-    "y": 1094,
-    "R": 62,
+    "x": 227.0,
+    "y": 1015,
+    "R": 87,
     "seal": true,
-    "collar": 88
+    "collar": 123
    },
    {
     "id": "penance",
     "label": "PENANCE",
-    "x": 414,
-    "y": 1094,
-    "R": 62,
+    "x": 649.0,
+    "y": 1015,
+    "R": 87,
     "seal": true,
-    "collar": 88
+    "collar": 123
    },
    {
     "id": "omen",
     "label": "OMEN",
-    "x": 170,
-    "y": 1306,
-    "R": 48,
+    "x": 227.0,
+    "y": 1318,
+    "R": 67,
     "seal": false,
-    "collar": 56
+    "collar": 78
    },
    {
     "id": "absolution",
     "label": "ABSOLUTION",
-    "x": 414,
-    "y": 1306,
+    "x": 649.0,
+    "y": 1318,
+    "R": 67,
+    "seal": false,
+    "collar": 78
+   },
+   {
+    "id": "tithe",
+    "label": "TITHE",
+    "x": 160,
+    "y": 1548,
     "R": 48,
     "seal": false,
     "collar": 56
    },
    {
-    "id": "tithe",
-    "label": "TITHE",
-    "x": 126,
-    "y": 1494,
-    "R": 34,
-    "seal": false,
-    "collar": 40
-   },
-   {
     "id": "communion",
     "label": "COMMUNION",
-    "x": 292.0,
-    "y": 1494,
-    "R": 34,
+    "x": 438.0,
+    "y": 1548,
+    "R": 48,
     "seal": false,
-    "collar": 40
+    "collar": 56
    },
    {
     "id": "veil",
     "label": "VEIL",
-    "x": 458,
-    "y": 1494,
-    "R": 34,
+    "x": 716,
+    "y": 1548,
+    "R": 48,
     "seal": false,
-    "collar": 40
+    "collar": 56
    }
   ],
   "toggle": {
-   "x": 118,
-   "y": 1684,
-   "s": 62
+   "x": 165,
+   "y": 1750,
+   "s": 88
   },
   "button": {
-   "x": 292.0,
-   "y": 1684,
-   "s": 62
+   "x": 438.0,
+   "y": 1288,
+   "s": 88
   },
   "candle": {
-   "x": 466,
-   "y": 1690,
-   "r": 26
+   "x": 711,
+   "y": 1830,
+   "r": 36
   },
   "guilt": [
    {
-    "x": 184.0,
-    "y": 1872.0,
-    "r": 11
+    "x": 314.0,
+    "y": 1842.0,
+    "r": 15
    },
    {
-    "x": 238.0,
-    "y": 1877.25,
-    "r": 11
+    "x": 376.0,
+    "y": 1849.5,
+    "r": 15
    },
    {
-    "x": 292.0,
-    "y": 1879.0,
-    "r": 11
+    "x": 438.0,
+    "y": 1852.0,
+    "r": 15
    },
    {
-    "x": 346.0,
-    "y": 1877.25,
-    "r": 11
+    "x": 500.0,
+    "y": 1849.5,
+    "r": 15
    },
    {
-    "x": 400.0,
-    "y": 1872.0,
-    "r": 11
+    "x": 562.0,
+    "y": 1842.0,
+    "r": 15
    }
   ]
  },
  "strips": {
-  "knob_vow": 136,
-  "knob_penance": 136,
-  "knob_omen": 108,
-  "knob_absolution": 108,
-  "knob_tithe": 80,
-  "knob_communion": 80,
-  "knob_veil": 80
+  "knob_vow": 186,
+  "knob_penance": 186,
+  "knob_omen": 146,
+  "knob_absolution": 146,
+  "knob_tithe": 108,
+  "knob_communion": 108,
+  "knob_veil": 108
  },
- "lever": 240,
- "toggle": 120,
- "button": 80,
- "needle_pivot": 136
+ "lever": 324,
+ "toggle": 168,
+ "button": 112,
+ "needle_pivot": 170
 }

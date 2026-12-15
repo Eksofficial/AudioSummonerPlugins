@@ -113,11 +113,11 @@ private:
     juce::AudioBuffer<float> work, dryCopy;
     std::array<std::atomic<float>*, mz::kNumParams> raw {};
     juce::AudioParameterBool* bypassParam = nullptr;
-    juce::AudioParameterBool* deltaParam = nullptr;
+    juce::AudioParameterBool* wetOnlyParam = nullptr;
     juce::AudioParameterBool* matchParam = nullptr;
     mz::MatterizeMatch match;
     std::atomic<float> matchDb { 0.0f };
-    juce::SmoothedValue<float> wetSmooth, deltaSmooth;
+    juce::SmoothedValue<float> wetSmooth, wetOnlySmooth;
 
     std::atomic<int> currentPreset { 0 };
     std::atomic<double> displayRate { 44100.0 };
