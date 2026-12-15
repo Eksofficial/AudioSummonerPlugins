@@ -164,6 +164,7 @@ namespace sk::rite
             g.fillEllipse (c.x - R - 5.0f, c.y - R - 5.0f, (R + 5.0f) * 2.0f, (R + 5.0f) * 2.0f);
             if (! acc) glow (g, c, R * 1.7f, P.glow, 0.10f + 0.4f * lit + (hot ? 0.12f : 0.0f));
             else if (hot) { g.setColour (P.ink); g.drawEllipse (c.x - R - 7.0f, c.y - R - 7.0f, (R + 7.0f) * 2.0f, (R + 7.0f) * 2.0f, 2.0f); }
+            if (acc) sk::access::embossCap (g, c, R - 3.0f, hot, juce::Colour (0xfff0ece2), P.line);   // a raised cap under the value
             arc (g, c, R, from, to, P.line, acc ? 3.0f : 1.8f);
             for (int t = 0; t <= 6; ++t)
             {
@@ -1071,6 +1072,7 @@ namespace sk::rite
             g.fillAll (P.bg);
             g.setGradientFill (juce::ColourGradient (P.panel.withAlpha (0.9f), (float) W * 0.5f, 270.0f, P.bg, 0.0f, 0.0f, true));
             g.fillRect (getLocalBounds());
+            if (sk::access::on()) sk::access::speckle (g, getLocalBounds().toFloat());
             if (sk::fx::controls3d() && ! sk::access::on())   // card effects on (opt-in; never in the accessible look): the window in stone, a glow behind the middle and a low fog
             {
                 const bool calm = sk::fx::mode() == sk::fx::calm;

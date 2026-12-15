@@ -137,6 +137,71 @@ namespace sk::access
         return (int) pairs.size();
     }
 
+    //==========================================================================
+    // Surface: the light look is a fine-grained plastic, not flat paper. A faint speckle (a tiled noise, about 6 % of the pixels, at 5 to 14 %
+    // strength: far too faint to move a contrast ratio) on the panels and the window, and controls that stand up from it (embossed).
+    inline juce::Image& speckleTile()
+    {
+        static juce::Image img = []
+        {
+            juce::Image t (juce::Image::ARGB, 160, 160, true);
+            juce::Random rnd (20261215);
+            for (int y = 0; y < 160; ++y)
+                for (int x = 0; x < 160; ++x)
+                {
+                    const float v = rnd.nextFloat();
+                    if (v < 0.035f)      t.setPixelAt (x, y, juce::Colours::black.withAlpha (0.05f + 0.09f * rnd.nextFloat()));
+                    else if (v < 0.070f) t.setPixelAt (x, y, juce::Colours::white.withAlpha (0.20f + 0.35f * rnd.nextFloat()));
+                }
+            return t;
+        }();
+        return img;
+    }
+    inline void speckle (juce::Graphics& g, juce::Rectangle<float> r, float radius = 0.0f)
+    {
+        juce::Graphics::ScopedSaveState ss (g);
+        if (radius > 0.0f) { juce::Path p; p.addRoundedRectangle (r, radius); g.reduceClipRegion (p); }
+        else g.reduceClipRegion (r.toNearestInt());
+        g.setTiledImageFill (speckleTile(), 0, 0, 1.0f);
+        g.fillRect (r);
+    }
+    // A raised round cap: a soft shadow below and to the right, a face lit from the top left, a bright upper rim, a dark lower rim, a 2 px edge
+    // in `edge` (the 3:1 outline), and a shallow dish inside it.
+    inline void embossCap (juce::Graphics& g, juce::Point<float> c, float r, bool hot, juce::Colour face, juce::Colour edge)
+    {
+        for (int i = 4; i >= 0; --i)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.06f));
+            const float rr = r + 0.8f * (float) i;
+            g.fillEllipse (c.x + 1.5f - rr + 1.0f, c.y + 3.0f - rr + 1.0f + 0.6f * (float) i, rr * 2.0f, rr * 2.0f);
+        }
+        const auto cap = juce::Rectangle<float> (c.x - r, c.y - r, r * 2.0f, r * 2.0f);
+        g.setGradientFill (juce::ColourGradient (face.brighter (hot ? 0.38f : 0.28f), c.x - r * 0.7f, c.y - r * 0.8f, face.darker (0.14f), c.x + r * 0.7f, c.y + r * 0.9f, false));
+        g.fillEllipse (cap);
+        juce::Path lit, dark;
+        lit.addCentredArc (c.x, c.y, r - 1.5f, r - 1.5f, 0.0f, -2.6f, -0.4f, true);
+        dark.addCentredArc (c.x, c.y, r - 1.5f, r - 1.5f, 0.0f, 0.5f, 2.7f, true);
+        g.setColour (juce::Colours::white.withAlpha (0.85f)); g.strokePath (lit, juce::PathStrokeType (2.0f));
+        g.setColour (juce::Colours::black.withAlpha (0.18f)); g.strokePath (dark, juce::PathStrokeType (2.0f));
+        g.setColour (edge);
+        g.drawEllipse (cap, hot ? 2.6f : 2.0f);
+        const float ir = r * 0.62f;
+        g.setGradientFill (juce::ColourGradient (face.darker (0.08f), c.x - ir * 0.6f, c.y - ir * 0.7f, face.brighter (0.2f), c.x + ir * 0.6f, c.y + ir * 0.8f, false));
+        g.fillEllipse (c.x - ir, c.y - ir, ir * 2.0f, ir * 2.0f);
+    }
+    // a raised diamond (a slider's thumb): shadow, face lit from the top left, a 2.5 px ink edge
+    inline void embossDiamond (juce::Graphics& g, juce::Point<float> c, float k, bool hot, juce::Colour face, juce::Colour edge)
+    {
+        auto dia = [&] (float dx, float dy, float kk) { juce::Path d; d.addQuadrilateral (c.x + dx, c.y + dy - kk, c.x + dx + kk, c.y + dy, c.x + dx, c.y + dy + kk, c.x + dx - kk, c.y + dy); return d; };
+        for (int i = 3; i >= 0; --i) { g.setColour (juce::Colours::black.withAlpha (0.07f)); g.fillPath (dia (1.0f, 2.5f + 0.6f * (float) i, k + 0.7f * (float) i)); }
+        const auto d = dia (0.0f, 0.0f, k);
+        g.setGradientFill (juce::ColourGradient (face.brighter (0.3f), c.x - k * 0.6f, c.y - k * 0.8f, face.darker (0.14f), c.x + k * 0.6f, c.y + k * 0.8f, false));
+        g.fillPath (d);
+        g.setColour (juce::Colours::white.withAlpha (0.8f));
+        g.drawLine (c.x - k + 2.0f, c.y - 0.5f, c.x, c.y - k + 2.0f, 1.6f);
+        g.setColour (edge); g.strokePath (d, juce::PathStrokeType (hot ? 3.5f : 2.5f));
+    }
+
     // text height with the floor applied
     inline float text (float designHeight) { return on() ? std::max (designHeight, kMinText) : designHeight; }
     // stroke width with the floor applied

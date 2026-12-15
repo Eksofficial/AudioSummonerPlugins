@@ -286,7 +286,10 @@ namespace skc
     {
         if (sk::access::on())   // a flat panel with a 2 px edge: no shadow, rim light, gradient or runes
         {
-            g.setColour (panel); g.fillRoundedRectangle (r, rad);
+            g.setGradientFill (juce::ColourGradient (panel.brighter (0.05f), 0.0f, r.getY(), panel.darker (0.03f), 0.0f, r.getBottom(), false));
+            g.fillRoundedRectangle (r, rad);
+            sk::access::speckle (g, r, rad);
+            g.setColour (juce::Colours::white.withAlpha (0.55f)); g.drawRoundedRectangle (r.reduced (2.5f), rad - 1.0f, 1.0f);   // a lit inner edge
             g.setColour (line); g.drawRoundedRectangle (r.reduced (1.0f), rad, 2.0f);
             return;
         }
@@ -824,10 +827,7 @@ namespace sk::ui
             constexpr float b0 = juce::MathConstants<float>::pi * 1.2f, b1 = juce::MathConstants<float>::pi * 2.8f;
             pos = juce::jlimit (0.0f, 1.0f, pos);
             const float ba = b0 + pos * (b1 - b0), br = r + 3.0f;
-            g.setColour (skc::panel);
-            g.fillEllipse (c.x - r + 4.0f, c.y - r + 4.0f, (r - 4.0f) * 2.0f, (r - 4.0f) * 2.0f);
-            g.setColour (skc::line);
-            g.drawEllipse (c.x - r + 4.0f, c.y - r + 4.0f, (r - 4.0f) * 2.0f, (r - 4.0f) * 2.0f, 2.0f);
+            sk::access::embossCap (g, c, r - 4.0f, hot, juce::Colour (0xfff0ece2), skc::line);   // a raised cap (SkAccess.h)
             juce::Path tr, vl;
             tr.addCentredArc (c.x, c.y, br, br, 0.0f, b0, b1, true);
             g.setColour (skc::line);
@@ -1107,11 +1107,8 @@ namespace sk::ui
                     g.setColour (skc::text);
                     g.fillRect (juce::Rectangle<float> (dx - 1.0f, cy - 8.0f, 2.0f, 4.0f));
                 }
-                const float k = 9.0f;
-                juce::Path d;
-                d.addQuadrilateral (sliderPos, cy - k, sliderPos + k, cy, sliderPos, cy + k, sliderPos - k, cy);
-                g.setColour (skc::bg); g.fillPath (d);
-                g.setColour (skc::text); g.strokePath (d, juce::PathStrokeType (s.isMouseOverOrDragging() ? 3.5f : 2.5f));
+                g.setColour (juce::Colours::white.withAlpha (0.6f)); g.fillRect ((float) x, cy + 2.0f, (float) w, 1.0f);   // the groove's lit lower lip
+                sk::access::embossDiamond (g, { sliderPos, cy }, 9.0f, s.isMouseOverOrDragging(), juce::Colour (0xfff0ece2), skc::text);
                 return;
             }
             if (skc::codex)
@@ -3638,6 +3635,7 @@ namespace sk::ui
         {
             const auto r = getLocalBounds().toFloat();
             g.setColour (skc::bg); g.fillRect (r);
+            if (sk::access::on()) sk::access::speckle (g, r);
             if (skc::softBackTint && ! sk::access::on())
             {
                 // the window keeps the Book's colour: a deep wine (Book I), slate, olive or violet, with a soft light behind the plate and a faint woven lattice
