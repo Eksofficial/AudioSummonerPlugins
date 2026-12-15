@@ -543,8 +543,20 @@ namespace
         }
         ~SettingsPanel() override { stopTimer(); }
 
+        // light mode: this pop-up is a dark card, so it and its controls paint with the dark look's text (given back after the children)
+        void paintOverChildren (juce::Graphics&) override
+        {
+            if (swapped) { skc::text = swapText; skc::dim = swapDim; skc::panel = swapPanel; skc::line = swapLine; swapped = false; }
+        }
+
         void paint (juce::Graphics& g) override
         {
+            if (sk::lightmode::on() && ! swapped)
+            {
+                swapped = true; swapText = skc::text; swapDim = skc::dim; swapPanel = skc::panel; swapLine = skc::line;
+                skc::text = skc::screenText; skc::dim = skc::screenDim;
+                skc::panel = skc::mapBg.interpolatedWith (skc::screenBg, 0.5f); skc::line = skc::screenText.withAlpha (0.25f);
+            }
             g.fillAll (skc::panel);
             g.setColour (skc::brass);
             g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
@@ -553,6 +565,8 @@ namespace
         }
 
     private:
+        bool swapped = false;
+        juce::Colour swapText, swapDim, swapPanel, swapLine;
         void timerCallback() override { update(); }
         void update()
         {

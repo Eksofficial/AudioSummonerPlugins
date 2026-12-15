@@ -447,7 +447,7 @@ namespace sk::rite
 
         void paint (juce::Graphics& g) override
         {
-            const auto& P = pal();
+            const auto& P = cardOrPal();
             const auto b = getLocalBounds().toFloat();
             const bool hot = isMouseOverOrDragging();
             g.setColour (hot ? P.ink : P.dim);
@@ -518,7 +518,7 @@ namespace sk::rite
 
         void paintButton (juce::Graphics& g, bool over, bool) override
         {
-            const auto& P = pal();
+            const auto& P = cardOrPal();
             const auto b = getLocalBounds().toFloat();
             g.setColour (over ? P.ink : P.dim);
             g.setFont (cinzel (11.0f).withExtraKerningFactor (0.08f));
@@ -1209,9 +1209,10 @@ namespace sk::rite
                 juce::Path card;
                 card.startNewSubPath (x0 + k, y0); card.lineTo (x1 - k, y0); card.lineTo (x1, y0 + k); card.lineTo (x1, y1 - k); card.lineTo (x1 - k, y1);
                 card.lineTo (x0 + k, y1); card.lineTo (x0, y1 - k); card.lineTo (x0, y0 + k); card.closeSubPath();
-                g.setGradientFill (juce::ColourGradient (P.panel.brighter (0.1f), 0.0f, y0, P.panel.darker (0.2f), 0.0f, y1, false));
+                const auto& CP = cardOrPal();   // light mode: the settings card is a dark card
+                g.setGradientFill (juce::ColourGradient (CP.panel.brighter (0.1f), 0.0f, y0, CP.panel.darker (0.2f), 0.0f, y1, false));
                 g.fillPath (card);
-                g.setColour (P.line);
+                g.setColour (CP.line);
                 g.strokePath (card, juce::PathStrokeType (1.0f));
                 juce::Path d;
                 d.addQuadrilateral (x0 + 16.0f, y0 + 13.0f - 3.5f, x0 + 16.0f + 3.5f, y0 + 13.0f, x0 + 16.0f, y0 + 13.0f + 3.5f, x0 + 16.0f - 3.5f, y0 + 13.0f);
