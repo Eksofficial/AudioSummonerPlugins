@@ -102,7 +102,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Conflagration | 0.12.0 |
 | | | Sanctum | 0.8.0 |
 | | | Gurdy | 0.6.0 |
-| | | Forged | 0.6.0 |
+| | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
 | | | Carrion | 0.7.0 |
 | | | Thalassa | 1.1.0 |
@@ -116,6 +116,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Forged 0.6.1 (2026-12-15): builds on macOS
+- The macOS build failed: the membrane model called `std::cyl_bessel_j`, which Apple's C++ library does not have. Forged has its own Bessel function now (`fgd::besselJ`, the power series), which agrees with the standard one to 5e-15 over every argument the model uses (orders 0 to 9, x up to 7.2), so the sound is the same. Checked with a small offline test on Linux; the macOS build has not been run since.
 
 ### Tooltips: the Matched card (2026-12-14): Aether 1.19.0, Atlas 1.13.0, Biome 1.3.0, Cataclysm 2.5.0, Conflagration 0.12.0, Conflux 1.23.0, Coven 1.9.0, Delve 1.4.0, Exorcist 2.3.0, Herald 1.8.0, Masquerade 2.3.0, Orbit 1.4.0, Puppeteer 1.9.0, Revenant 2.3.0, Slumber 0.18.0, Vessel 2.5.0, Beastiary 1.32.0, Siegecraft 2.12.0, Castbound 1.19.0, Lich 3.7.0, Loot 2.9.0, Harbinger 1.23.0, Liturgy 1.18.0, Bonecrawl 1.16.0, Bramble 1.9.0, Gnomicide 1.13.0, GoblinGate 1.13.0, Hallmark 1.6.0, Leyline 1.8.0, Mimic 1.15.0, Sieve 1.13.0, SirLongbody 1.14.0, Changeling 1.16.0, Congregation 1.16.0, Corruption 1.15.0, Farcall 3.3.0, Grindstone 1.15.0, Ono 1.12.0, Ouroboros 1.16.0, Penrose 1.12.0, Tongues 1.13.0, Wayfarer 1.12.0, BellOfSilence 1.7.0, Horizon 1.3.0, Reach 1.3.0, Reaver 2.3.0, Shellshock 2.2.0, Starchaser 1.4.0, Throng 1.1.0, Anvil 1.18.0, Chantry 1.29.0, Nimbus 1.22.0, Prism 2.30.0, Reckoner 1.25.0, Vane 1.23.0, Fray 1.13.0, Temper 2.25.0, Thud 1.12.0, Vault 1.14.0, Warden 1.8.0, Carrion 0.7.0, Forged 0.6.0, Gurdy 0.6.0, Pestilence 0.5.0, Sanctum 0.8.0, Apothecary 1.9.0, DownmixCheck 1.12.0, Hollow 1.17.0, Masonry 1.18.0, Matterize 1.11.0, Pan71 1.12.0, Upmix71 2.6.0, Warband 1.20.0
 - **Every hover tip is a "Matched" card** (the kit's `SkHelp.h`, `StyledTipWindow`; Kristoff picked it from the mock-ups): the window's own colours, the parameter's name as an engraved heading over the help text in Spectral, a thin edge in the plugin's accent, a small pointer toward the mouse, and placed beside the pointer so the control and its name stay in view. The background lets a little of the window show through (90 % solid, `kTipAlpha`), with a soft shadow round the edge and a faint halo under the words.
