@@ -14,7 +14,7 @@ COVENANT = bold(dict(
                        texts=[("GR", CX, 655, 36), ("dB", CX, 698, 30)], seed=16),
              pcap=0, src=("mod", 0, 0, 20, 1), flicker=False),
         dict(k="waxdrop", x=CX, y=821, r=39, v=0.5,
-             anim=dict(mode="scale", s0=0.45, s1=1.15, n=24, box=(395, 803, 505, 956), src=("mod", 0, 0, 20, 1))),
+             anim=dict(mode="scale", s0=0.45, s1=0.9, n=24, box=(395, 803, 505, 956), src=("mod", 0, 0, 20, 1))),
         kn(CX, 1110, 96, "walnut_brass", 0.6, "THRESHOLD", nums=["-40", "", "-20", "", "0"], numr=58, tl=13, ldy=62, pid="cv_thr"),
         dict(k="step", x=185, y=1425, r=50, style="chicken_brass", pos=["1.5", "2", "4", "10"], span=130, v=1, label="RATIO", lr=46, pid="cv_ratio"),
         dict(k="step", x=CX, y=1425, r=50, style="chicken_brass", pos=[".1", ".3", "1", "3", "10", "30"], span=200, v=3, label="ATTACK", lr=46, pid="cv_attack"),
