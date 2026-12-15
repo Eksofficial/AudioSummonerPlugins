@@ -83,12 +83,12 @@ BRAND = bold(dict(
     labels=[("HEAT", 160, 905, MIN), ("FED", 740, 905, MIN)],
     controls=[
         dict(k="hood", x=CX, y=660, r0=165, r1=225, a0=-110, a1=110, h=5.0, rivets=24),
-        kn(CX, 660, 140, "iron_big", 0.62, "DRIVE", ldy=150, ticks=False),
+        kn(CX, 660, 140, "iron_big", 0.62, "DRIVE", ldy=160, ticks=False),   # DRIVE a little lower, clear of the 4 and 6
         dict(k="lamp", x=160, y=855, r=19, col=(1.0, 0.35, 0.05), lit=1.0, style="ember"),
         dict(k="lamp", x=740, y=855, r=19, col=(1.0, 0.35, 0.05), lit=0.35, style="ember"),
         # six types round a switch of its own across the plate, the words spread over 250 degrees (Kristoff: they crowded)
-        dict(k="step", x=CX, y=1215, r=62, style="chicken_iron", pos=["TAPE", "TUBE", "IRON", "DIODE", "FOLD", "RUST"], span=250, v=2, label="TYPE", lr=118, ldy=120),   # TYPE below the lever's tail
-        dict(k="step", x=200, y=1500, r=44, style="chicken_copper", pos=["DARK", "", "", "", "", "", "", "", "", "", "BRIGHT"], span=200, v=6, label="TONE", lr=100, ldy=82),   # a shorter lever: at its ends it covered DARK and BRIGHT
+        dict(k="step", x=CX, y=1215, r=62, style="chicken_iron", pos=["TAPE", "TUBE", "IRON", "DIODE", "FOLD", "RUST"], span=250, v=2, label="TYPE", lr=150, ldy=120),   # TYPE below the lever's tail; the words further out, clear of the long lever at TAPE and RUST
+        dict(k="step", x=200, y=1500, r=44, style="chicken_copper", pos=["DARK", "", "", "", "", "", "", "", "", "", "BRIGHT"], span=110, v=6, label="TONE", lr=56, ldy=82),   # DARK and BRIGHT above the lever's ends: spread wide they ran off the plate and into MIX
         kn(CX, 1500, 58, "copper", 0.7, "MIX"),
         kn(735, 1500, 58, "copper", 0.3, "HUNGER"),
         dict(k="button", x=230, y=1730, r=48, style="iron_key", lit=1.0, label="AUTO GAIN", lamp=(1.0, 0.4, 0.08)),
@@ -96,7 +96,7 @@ BRAND = bold(dict(
     ]))
 for i, n in enumerate(["0", "2", "4", "6", "8", "10"]):
     a = 180 + 70 - 140 * i / 5
-    BRAND["labels"].append((n, *pt(CX, 660, 262, a), MIN))
+    BRAND["labels"].append((n, *pt(CX, 660, 285 if i in (0, 5) else 262, a), MIN))   # 0 and 10 further out, clear of the hood's feet
     BRAND["engrave_lines"].append(([pt(CX, 660, 232, a), pt(CX, 660, 244, a)], 3.0))
 
 UNDERTOW = bold(dict(
