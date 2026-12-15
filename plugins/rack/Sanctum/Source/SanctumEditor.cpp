@@ -354,14 +354,22 @@ Bar::Bar (SanctumProcessor& p, int prm, const juce::String& l) : proc (p), param
     slider.onValueChange = [this] { repaint(); };
 }
 
-void Bar::resized() { slider.setBounds (0, 15, getWidth(), 18); }
+// 0.10: Blend sits on bay VII's own bar (Kristoff), so it reads as the Side Chapel's: a panel like the card bars beside it
+void Bar::resized() { slider.setBounds (6, 13, getWidth() - 12, getHeight() - 15); }
 
 void Bar::paint (juce::Graphics& g)
 {
-    g.setFont (sc (9.5f));
-    inlaid (g, label, { 0.0f, 0.0f, (float) getWidth(), 14.0f }, juce::Justification::centredLeft, c::muted, false);
-    g.setFont (serif (9.5f));
-    inlaid (g, formatValue (proc.info (param), proc.getParam (param)), { 0.0f, 0.0f, (float) getWidth(), 14.0f }, juce::Justification::centredRight, c::fg, false);
+    const auto b = getLocalBounds().toFloat().reduced (0.5f);
+    softShadow (g, b, 3.0f, 3.0f, { 0.0f, 2.0f }, 0.6f);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2d2224), 0.0f, b.getY(), juce::Colour (0xff161011), 0.0f, b.getBottom(), false));
+    g.fillRoundedRectangle (b, 3.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.08f)); g.drawLine (b.getX() + 3.0f, b.getY() + 0.8f, b.getRight() - 3.0f, b.getY() + 0.8f, 1.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.8f)); g.drawRoundedRectangle (b, 3.0f, 0.9f);
+    const juce::Rectangle<float> top (7.0f, 2.0f, (float) getWidth() - 14.0f, 12.0f);
+    g.setFont (sc (10.5f));
+    inlaid (g, label, top, juce::Justification::centredLeft, c::gold, false);
+    g.setFont (serif (11.0f));
+    inlaid (g, formatValue (proc.info (param), proc.getParam (param)), top, juce::Justification::centredRight, c::fg, false);
 }
 
 //==============================================================================
@@ -1175,8 +1183,7 @@ Window::Window (SanctumProcessor& p) : proc (p)
         lastSlots[b] = -1;
     }
     blend = std::make_unique<Bar> (proc, pBlend, "blend");
-    addAndMakeVisible (*blend);
-    blend->setBounds (759, 570, 110, 33);
+    addChildComponent (*blend);   // on bay VII's bar, placed by layout()
     layout();
     startTimerHz (30);
 }
@@ -1214,8 +1221,12 @@ void Window::layout()
         if (! vis) continue;
         const float x = bayLeft() + (float) (b - first) * kPitch, y = kTop;
         bays[(size_t) b]->setTopLeftPosition (juce::roundToInt (x), juce::roundToInt (y));
-        bars[(size_t) b]->setBounds (juce::roundToInt (x), juce::roundToInt (y - 34.0f), Card::kW, 28);
+        // bay VII, the Side Chapel: its bar shares the row with Blend, how much of the chapel comes back
+        const int bw = b == snc::Dsp::kChapel ? Card::kW - kBlendW - 4 : Card::kW;
+        bars[(size_t) b]->setBounds (juce::roundToInt (x), juce::roundToInt (y - 34.0f), bw, 28);
+        if (b == snc::Dsp::kChapel && blend != nullptr) blend->setBounds (juce::roundToInt (x) + Card::kW - kBlendW, juce::roundToInt (y - 34.0f), kBlendW, 28);
     }
+    if (blend != nullptr) blend->setVisible (first + visibleBays() > snc::Dsp::kChapel && first <= snc::Dsp::kChapel);
     texScale = 0.0f;
 }
 
@@ -1368,7 +1379,7 @@ void Window::paint (juce::Graphics& g)
     g.setFont (serif (10.0f));
     {
         auto nm = [this] (int b) { return juce::String (kModule[juce::jlimit (0, kNumModules - 1, lastSlots[b])]).toUpperCase(); };
-        inlaid (g, "parallel: after III " + nm (2) + ", through VII " + nm (6) + ", back before VIII " + nm (7), { 164.0f, 626.0f, 520.0f, 32.0f },
+        inlaid (g, "parallel: after III " + nm (2) + ", through VII " + nm (6) + ", back before VIII " + nm (7) + ", " + formatValue (proc.info (pBlend), proc.getParam (pBlend)) + " of it", { 164.0f, 626.0f, 630.0f, 32.0f },
                 juce::Justification::centredLeft, c::muted, false);
     }
     const juce::String matchTxt = proc.getParam (pMatch) > 0.5f ? "match " + juce::String (view.matchDb, 1) + " dB" : juce::String ("match off");

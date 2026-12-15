@@ -99,7 +99,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.12.0 |
 | | | Throng | 1.1.0 |
 | | | Conflagration | 0.12.0 |
-| | | Sanctum | 0.10.0 |
+| | | Sanctum | 0.10.1 |
 | | | Gurdy | 0.6.0 |
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
@@ -115,6 +115,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Sanctum 0.10.1 (2026-12-15): Blend on bay VII
+- **The Side Chapel's Blend moved onto bay VII** (Kristoff): it sits on the bay's own bar beside the card's preset chooser, so it shows with the chapel card and hides when bay VII is scrolled away. The footer line now ends with Blend's share ("..., 30 % of it"). No sound changes.
 
 ### Sanctum 0.10.0 (2026-12-15): every card stronger, a showcase preset for each
 - **Every card does more** (Kristoff: the modules were too subtle, Brand did little below 100 %). The controls keep their markings; what changed is how far each one goes:

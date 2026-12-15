@@ -141,9 +141,10 @@ and no second page: everything a module has is on its faceplate.
   slot numeral, the IN key and the module's own preset `< >`.
 - **Bypassed:** IN unlit, the light off, the whole bay at 42 % (the house rule for inactive controls).
 - **Empty bay:** dashed hairline, a `+` key, "raise an altar"; opens the module picker.
-- **The Side Chapel:** the parallel module sits in a bay like any other, with a gold `chapel` tag; the footer says where it taps from and where it
-  returns. One chapel module at most.
-- **Footer:** The Side Chapel line, latency, a 7.1 output meter with LUFS and true peak, the credit line.
+- **The Side Chapel:** the parallel module sits in a bay like any other, with a gold `chapel` tag; the footer says where it taps from, where it
+  returns and how much of it is mixed in. One chapel module at most. Since 0.10.1 its Blend slider sits on bay VII's own bar, right of the
+  card's preset chooser (`kBlendW` 96 points); the dry chain always passes, so Blend only adds the chapel on top of it.
+- **Footer:** The Side Chapel line (with Blend's share), latency, a 7.1 output meter with LUFS and true peak, the credit line.
 
 **Taken from the design AI's pass:** the bay layout, parchment and brass for Hush, Binding and Brand, the S CUT readout under Hush, Measure's
 screen with the LUFS figure. **Not taken:** 10 to 22 px radii, drop shadows and bevels, JetBrains Mono labels, unused success / warning /

@@ -226,6 +226,7 @@ namespace snc::ui
         void putCard (int bay, int module);   // a card into a bay; where it was, the bay's old card goes
         friend class Card;
         static constexpr float kPitch = 223.0f, kTop = 58.0f, kFoot = 568.0f;   // a bay every 223 pt, the plates from 58 down to 558, the footer below them
+        static constexpr int kBlendW = 96;   // Blend's width on bay VII's bar
         float bayLeft() const { return ((float) kW - ((float) (visibleBays() - 1) * kPitch + (float) Card::kW)) * 0.5f; }
 
         SanctumProcessor& proc;
