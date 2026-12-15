@@ -34,7 +34,7 @@ namespace sk::lightmode
     inline juce::Colour toLight (juce::Colour c)
     {
         const float b = c.getPerceivedBrightness();
-        const float v = b <= 0.45f ? 0.93f - 0.60f * b : 0.50f * (1.0f - b) + 0.08f;
+        const float v = b <= 0.45f ? 0.78f - 0.50f * b : 0.50f * (1.0f - b) + 0.08f;
         return juce::Colour::fromFloatRGBA (v, v, v, c.getFloatAlpha());
     }
 }
