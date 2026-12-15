@@ -69,8 +69,8 @@ BINDING = bold(dict(
         kn(165, 1405, 50, "bakelite", 0.3, "ATTACK"),
         kn(450, 1405, 50, "bakelite", 0.6, "RELEASE"),
         kn(735, 1405, 50, "bakelite_red", 0.2, "TREMBLE"),
-        dict(k="vslider", x=165, y0=1595, y1=1760, cw=80, ch=84, slot=29, style="iron_fader", v=0.35, label="RATIO", ly=1842),   # a shorter track and smaller cap: at its ends the cap covered ATTACK above and RATIO below
-        dict(k="vslider", x=370, y0=1595, y1=1760, cw=80, ch=84, slot=29, style="iron_fader", v=0.6, label="MAKEUP", ly=1842),
+        dict(k="vslider", x=165, y0=1595, y1=1720, cw=80, ch=84, slot=29, style="iron_fader", v=0.35, label="RATIO", ly=1862),   # a shorter track and smaller cap: at its ends the cap (and its stem) covered ATTACK above and RATIO below
+        dict(k="vslider", x=370, y0=1595, y1=1720, cw=80, ch=84, slot=29, style="iron_fader", v=0.6, label="MAKEUP", ly=1862),
         dict(k="button", x=590, y=1600, r=48, style="bone_key", lit=1.0, label="AUTO"),
         dict(k="button", x=770, y=1600, r=48, style="bone_key", lit=0.0, label="SC HP"),
         dict(k="toggle", x=680, y=1805, v=1, up="IN", dn="OUT"),
