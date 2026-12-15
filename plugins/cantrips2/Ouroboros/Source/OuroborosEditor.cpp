@@ -83,13 +83,14 @@ void OuroborosStage::draw (juce::Graphics& g)
     const auto P = lightScreen ? screenPal() : pal();
     if (lightScreen)
     {
-        const float sr = R + 33.0f;
-        g.setGradientFill (juce::ColourGradient (P.bg.brighter (0.15f), c.x, c.y, P.bg.darker (0.5f), c.x, c.y - sr, true));
+        const float sr = R + 85.0f;   // a big dark circle that fades out slowly into the light body
+        const auto core = P.bg.darker (0.4f);
+        juce::ColourGradient grad (core, c.x, c.y, core.withAlpha (0.0f), c.x + sr, c.y, true);
+        grad.addColour (0.38, core);
+        grad.addColour (0.55, core.withAlpha (0.55f));
+        grad.addColour (0.78, core.withAlpha (0.15f));
+        g.setGradientFill (grad);
         g.fillEllipse (c.x - sr, c.y - sr, sr * 2.0f, sr * 2.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.45f));
-        g.drawEllipse (c.x - sr + 0.5f, c.y - sr + 0.5f, sr * 2.0f - 1.0f, sr * 2.0f - 1.0f, 1.5f);
-        g.setColour (juce::Colours::white.withAlpha (0.07f));
-        g.drawEllipse (c.x - sr - 1.0f, c.y - sr - 1.0f, sr * 2.0f + 2.0f, sr * 2.0f + 2.0f, 1.0f);
     }
     const bool has = ! wave.empty();
     const int nb = (int) wave.size();
