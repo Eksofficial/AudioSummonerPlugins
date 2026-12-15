@@ -110,7 +110,14 @@ namespace sk::rite
             setColour (juce::TooltipWindow::textColourId, P.ink);
             setColour (juce::TooltipWindow::outlineColourId, P.accent);
         }
-        juce::Font getPopupMenuFont() override { return grimoire::body (15.0f); }   // menus in the house serif, as the Hand windows
+        juce::Font getPopupMenuFont() override { return grimoire::body (menuFont); }   // menus in the house serif, as the Hand windows
+        // opt-in (Editor::menuSize): a bigger font and taller rows for the preset menu; 0 keeps JUCE's own row height
+        float menuFont = 15.0f;
+        int menuRowH = 0;
+        void getIdealPopupMenuItemSize (const juce::String& text, bool isSeparator, int standardHeight, int& w, int& h) override
+        {
+            juce::LookAndFeel_V4::getIdealPopupMenuItemSize (text, isSeparator, menuRowH > 0 && ! isSeparator ? menuRowH : standardHeight, w, h);
+        }
     };
 
     //==========================================================================
@@ -880,6 +887,7 @@ namespace sk::rite
             resized();
             return buttons.back().get();
         }
+        void menuSize (float font, int rowH) { lnf.menuFont = font; lnf.menuRowH = rowH; }   // opt-in: a bigger preset menu (default 15 pt, JUCE's rows)
         void groupPresets (bool on = true) { chip.groupByComma = on; }   // opt-in: the preset menu in submenus by the name before the first ", "
         void setDragSet (DragSet& d) { dragSet = &d; addAndMakeVisible (d); resized(); }
 

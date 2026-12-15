@@ -1449,6 +1449,7 @@ RackEditor::RackEditor (SanctumProcessor& p)
 {
     addAndMakeVisible (win);
     groupPresets();
+    menuSize (19.0f, 30);   // 0.10.2: the chain preset menu as big as the card menus (Kristoff)
 
     auto* l = button ("BAYS <", [this] { win.scrollBays (-1); });
     l->wantW = 92; l->setTooltip ("Scroll one bay to the left (or the wheel)");

@@ -43,7 +43,12 @@ namespace snc::ui
         Look();
         void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float pos, float minPos, float maxPos,
                                juce::Slider::SliderStyle, juce::Slider&) override;
-        juce::Font getPopupMenuFont() override { return serif (12.5f); }
+        // 0.10.2: bigger menus (Kristoff: the module and preset lists were too small to read): 19 pt rows 30 tall, was 12.5 pt
+        juce::Font getPopupMenuFont() override { return serif (19.0f); }
+        void getIdealPopupMenuItemSize (const juce::String& text, bool isSeparator, int standardHeight, int& w, int& h) override
+        {
+            juce::LookAndFeel_V4::getIdealPopupMenuItemSize (text, isSeparator, isSeparator ? standardHeight : 30, w, h);
+        }
     };
 
     //==========================================================================
