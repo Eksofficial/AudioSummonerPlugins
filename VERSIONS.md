@@ -99,7 +99,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.12.0 |
 | | | Throng | 1.1.0 |
 | | | Conflagration | 0.12.0 |
-| | | Sanctum | 0.8.0 |
+| | | Sanctum | 0.9.0 |
 | | | Gurdy | 0.6.0 |
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
@@ -115,6 +115,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Sanctum 0.9.0 (2026-12-14): wide, bold plates, six bays, one view
+- **All 22 plates re-rendered wider and bolder** (Kristoff: the controls and the writing were too small to read). A bay is 219 x 500 (was 146 x 500); the plates are drawn 900 wide in Blender (was 600) with the extra width given to the controls and the writing, not to empty space: knobs, selectors, toggles and buttons about 1.4 to 1.6 times, every label about 2 times and never smaller than about 7.5 points on the plate, card names and maker lines bigger and brighter. Same light, materials, heroes and controls; no control added or removed. Flagellant (its own 2D script) gets the same treatment, with its knob rows re-spread to fit.
+- **Three card fixes:** Brand's TYPE switch stands alone in the middle with its six words spread round it (they crowded); Litany's four frequency knobs each carry their range (2K-20K, 500-8K, 100-1K, 20-300) instead of one FREQUENCY word over all four; the In switches are bigger across but no taller, so their shadow no longer runs over OUT.
+- **One view, six bays:** the window shows six bays side by side at full size, with no black space round them (window 1442 x 800, the rack 1402 x 608); BAYS < > or the wheel scroll to the other two. The VIEW button (BIG / ALL) is gone, since the plates themselves are now big; drag the window's corner to make it all bigger (the plates are 2x images). The value plaque, the card preset bars and the Chapel tag have bigger writing.
+- **Binding is now the clean compressor** (Kristoff: too close to Shackle and Flagellant): Opto, VCA, FET and Glue keep their own knee and timing but lose the tube and transformer colour, the FET's odd-harmonic bite and its grit past 12:1; Tremble stays. Colour is now Shackle's job, character Flagellant's, the bus Covenant's. Same controls, so nothing was re-rendered. Older sessions that used Binding for its colour will sound cleaner.
+- Not built for a DAW; the window was not drawn by the real editor here (its screenshot tool needs X11 headers this machine doesn't have), only composed from the rendered plates.
 
 ### Forged 0.6.1 (2026-12-15): builds on macOS
 - The macOS build failed: the membrane model called `std::cyl_bessel_j`, which Apple's C++ library does not have. Forged has its own Bessel function now (`fgd::besselJ`, the power series), which agrees with the standard one to 5e-15 over every argument the model uses (orders 0 to 9, x up to 7.2), so the sound is the same. Checked with a small offline test on Linux; the macOS build has not been run since.

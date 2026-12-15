@@ -251,12 +251,13 @@ int main()
         check (cut < -3.0 && cut > -9.0, "Make Room: the low mids down 3..9 dB while the lows play", cut);
     }
     {
-        // Binding: 4:1 at -18 on a -6 dBFS sine takes about 9 dB; the characters differ
+        // Binding: 4:1 at -18 on a -6 dBFS sine takes about 9 dB; the characters differ in how they move (0.9.0: all clean,
+        // so the steady sine no longer tells them apart; a sine that steps up from -30 to -12 dBFS does, by its first 30 ms)
         defaults (v); v[pMatch] = 0;
         for (int m : { vlIn, eqIn, hsIn, brIn, unIn, rvIn, lmIn }) v[m] = 0;
         v[cpAuto] = 0; v[cpMake] = 0; v[cpThr] = -18; v[cpRatio] = 4;
         const Sig s = sine (1.5, 1000, an::dbToLin (-6.0));
-        double prev = 999;
+        double prevOn = 999, prevAfter = 999;
         for (int ch = 0; ch < 4; ++ch)
         {
             v[cpChar] = (float) ch;
@@ -264,8 +265,19 @@ int main()
             const double gr = rmsDb (s, 48000) - rmsDb (o, 48000);
             std::printf ("Binding %s: %.1f dB taken off a -6 dBFS sine (4:1 at -18)\n", kChar[ch], gr);
             check (gr > 5.0 && gr < 13.0, "Binding: about 9 dB of gain reduction", gr);
-            check (std::abs (gr - prev) > 0.05, "Binding: the characters differ", gr - prev);
-            prev = gr;
+            // -30 dBFS, a step up to -12 for 0.6 s, back to -30: how much it takes in the first 30 ms of the step (attack),
+            // and in the 50..150 ms after it lets go (release)
+            Sig st = sine (1.8, 1000, an::dbToLin (-30.0)); const size_t third = st.size() / 3;
+            for (size_t i = third; i < 2 * third; ++i) st[i] *= an::dbToLin (18.0);
+            const Sig so = render (st, v);
+            auto takeDb = [&] (size_t a, size_t b) { double ei = 0, eo = 0; for (size_t i = a; i < b; ++i) { ei += st[i] * st[i]; eo += so[i] * so[i]; }
+                                                       return 10.0 * std::log10 ((ei + 1e-30) / (eo + 1e-30)); };
+            const size_t ms = (size_t) (0.001 * SR) * 2;
+            const double onset = takeDb (third, third + 30 * ms), after = takeDb (2 * third + 50 * ms, 2 * third + 150 * ms);
+            std::printf ("Binding %s: %.1f dB taken off the first 30 ms of a step to -12 dBFS, %.1f dB still taken 50..150 ms after it\n", kChar[ch], onset, after);
+            if (ch > 0) check (std::max (std::abs (onset - prevOn), std::abs (after - prevAfter)) > 0.3, "Binding: the characters differ in how they grab or let go",
+                               std::max (std::abs (onset - prevOn), std::abs (after - prevAfter)));
+            prevOn = onset; prevAfter = after;
         }
         // SC HP: a heavy 50 Hz note under a 1 kHz tone pumps it less with SC HP on
         Sig mix = sine (2.0, 1000, 0.1); { Sig b = boomy (2.0); for (size_t i = 0; i < mix.size(); ++i) mix[i] += b[i]; }

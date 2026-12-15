@@ -1,6 +1,7 @@
 # Sanctum plates, re-rendered for bigger controls and writing (spec for a Blender run)
 
-Status: not done. Written 2026-12-14 for whoever runs the Blender pipeline (`plugins/rack/Sanctum/art/blender/`, needs `bpy` under python3.13;
+Status: done in Sanctum 0.9.0 (2026-12-14): all 22 plates re-rendered at 900 x 2100, six bays in one view, no VIEW button (Kristoff chose six bays at full size over a zoom). The notes below are the brief as it was written.
+Was: not done. Written 2026-12-14 for whoever runs the Blender pipeline (`plugins/rack/Sanctum/art/blender/`, needs `bpy` under python3.13;
 there is none in the cloud sessions). Kristoff's ask: "the 3D renders are great but the controls are tiny and the text even more so".
 Sanctum 0.7.0 already offers VIEW: BIG (the same plates at 1.4x, six bays). This brief is the real fix: the plates themselves change.
 
