@@ -119,7 +119,7 @@ def row(kind, param=None, x=0, y=0, img=None, frame=0, r=0, choices=(), src="non
     ROWS.append(f'{{ {kind}, {q(param)}, {F(x)}, {F(y)}, {q(img)}, {int(frame)}, {F(r)}, {{{", ".join(str(int(c)) for c in choices)}}}, '
                 f'{src}, {k}, {F(lo)}, {F(hi)}, {curve}, {F(a0)}, {F(a1)}, {F(pivot)}, {F(dx)}, {F(dy)}, {n}, {rows}, '
                 f'{str(invert).lower()}, {str(each).lower()}, {q(lit)}, {str(flicker).lower()} }}')
-def slug(s): return s.lower().replace(" ", "_").replace(".", "")
+def slug(s): return s.lower().replace(" ", "_").replace(".", "").replace("-", "_")   # resource names: letters, digits and _ only
 
 def label_of(c, i):
     if c.get("id"): return c["id"]
@@ -273,7 +273,7 @@ for i, c in enumerate(SPEC["controls"]):
         man(slug(lab), k, lab, x, y, ((c["y1"] - c["y0"]) if vert else (c["x1"] - c["x0"])) / 2)
         row("slider", pid, ax, ay, img, round(W * S2), max(cw, ch) * S2 / 4 + 2, dx=bx2 - ax, dy=by2 - ay)
     elif k in ("toggle", "button"):
-        R = c.get("r", 20); box = square(c["x"], c["y"], 120 if k == "toggle" else R * 1.2 + 34)
+        R = c.get("r", 20); TS = c.get("ts", 1.0); box = square(c["x"], c["y"], 120 * max(TS, 1) if k == "toggle" else R * 1.2 + 34)
         drop(objs); strips = []
         for v in (0, 1):
             new = rebuilt(c, v=v) if k == "toggle" else rebuilt(c, LIT=v)
@@ -282,7 +282,7 @@ for i, c in enumerate(SPEC["controls"]):
         kit_strip(f"{slug(lab)}_{k}_{W}x2.png", st)
         img = asset(f"{k}_{slug(lab)}", to_bay(st, 2)); bx, by = bay(c["x"], c["y"])
         man(slug(lab), k, lab, c["x"], c["y"], R)
-        row(k, pid, bx, by, img, round(W * S2), 9.0 if k == "toggle" else R * S2 / 2 + 2)
+        row(k, pid, bx, by, img, round(W * S2), 9.0 * TS if k == "toggle" else R * S2 / 2 + 2)
     elif k == "vu":
         nd = [bpy.data.objects[n] for n in NEEDLE]; box = square(c["x"], c["y"], c["face"] + 4)
         st = frames(NEEDLE, box, 64, lambda f: [setattr(o.rotation_euler, "z", SC.ang(-42 + 84 * f / 63)) for o in nd], catch=False)
@@ -345,6 +345,7 @@ for i, c in enumerate(SPEC["controls"]):
 print("frames", round(time.time() - T1), "s", flush=True)
 
 # ================= 3. the lamps and flames lit: glows over the dark plate =================
+if ONLY: print("done", NAME, "(only", ",".join(ONLY) + ")", round(time.time() - T0), "s"); sys.exit(0)   # a re-render of some controls: the plate, glows and rows stay as they are
 T2 = time.time()
 sc, LP, _, _ = build(1); show(LP); no_border()
 LIT = png_render(128)

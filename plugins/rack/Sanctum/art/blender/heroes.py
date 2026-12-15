@@ -226,7 +226,7 @@ def rod_image(c, n=2048):
     ink = Image.new("L", (W_, H_), 0); d = ImageDraw.Draw(ink); red = Image.new("L", (W_, H_), 0); dr = ImageDraw.Draw(red)
     lo, hi = c["lo"], c["hi"]; m0, m1 = c["m0"], c["m1"]
     X = lambda val: (m0 + (m1 - m0) * (val - lo) / (hi - lo) - x0) * k
-    f = S.font("SpectralMedium.ttf", 18 * k)
+    f = S.font("SpectralMedium.ttf", c.get("fs", 18) * k)           # numerals, kit px
     for val in np.arange(lo, hi + 0.01, 1):
         big = val % 6 == 0; mid = val % 2 == 0
         l = (h * 0.42 if big else h * 0.28 if mid else h * 0.18) * k
@@ -235,7 +235,7 @@ def rod_image(c, n=2048):
     for val in c.get("targets", []):
         d.polygon([(X(val) - 7 * k, H_ - 1), (X(val) + 7 * k, H_ - 1), (X(val), H_ - 12 * k)], fill=255)
     dr.rectangle([X(c.get("red", -9)), 0, X(hi), 6 * k], fill=255)
-    d.text((W_ - 30 * k, h * 0.66 * k), "LU", font=S.font("SpectralMedium.ttf", 14 * k), fill=255, anchor="mm")
+    fu = c.get("fsu", 14); d.text((W_ - (30 + fu - 14) * k, h * 0.66 * k), "LU", font=S.font("SpectralMedium.ttf", fu * k), fill=255, anchor="mm")
     I = S.blur(np.asarray(ink, np.float32) / 255, 0.6); Rr = S.blur(np.asarray(red, np.float32) / 255, 0.6)
     img = img * (1 - 0.9 * I[..., None]) + 0.02 * I[..., None]
     img = img * (1 - 0.85 * Rr[..., None]) + np.array([0.30, 0.02, 0.012]) * 0.85 * Rr[..., None]
