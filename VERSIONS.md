@@ -99,7 +99,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.12.0 |
 | | | Throng | 1.1.0 |
 | | | Conflagration | 0.12.0 |
-| | | Sanctum | 0.10.2 |
+| | | Sanctum | 0.11.0 |
 | | | Gurdy | 0.6.0 |
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
@@ -115,6 +115,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Sanctum 0.11.0 (2026-12-15): a rendered 3D rack
+- **The rack around the bays is a Blender render** (Kristoff: a 3D rack instead of the flat look): walnut cheeks with brass slotted screws, a brass top rail with the tapped holes over each bay's screws and a dark slot for the engraving, leather behind the bays with iron mounting rails in the gaps, an iron footer plate under a brass lip. `Assets/rack_frame.jpg` (2804 x 1216, for the 1402 x 608 window) from `art/blender/rack_frame.py`. Layout and sizes unchanged; the drawn case stays as a fallback.
 
 ### Sanctum 0.10.2 (2026-12-15): bigger menus
 - **The card, card-preset and chain-preset menus are bigger** (Kristoff: the lists were too small): 19 pt rows 30 points tall, was 12.5 pt in the card menus and 15 pt in the chain preset menu.

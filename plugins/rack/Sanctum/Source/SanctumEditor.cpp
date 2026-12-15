@@ -1306,57 +1306,71 @@ void Window::makeTextures (float scale)
 void Window::paint (juce::Graphics& g)
 {
     const float scale = physScale (g);
-    if (std::abs (scale - texScale) > 0.01f) makeTextures (scale);
+    // 0.11: the case is a Blender render (Kristoff: a 3D rack, not the flat look): walnut cheeks with brass screws, a brass top rail
+    // with the tapped holes over each bay and a dark slot for the engraving, leather behind the bays, an iron footer plate.
+    // art: art/blender/rack_frame.py, 2804 x 1216 for the 1402 x 608 window. The drawn case stays as the fallback.
+    const juce::Image& frame = asset ("rack_frame_jpg");
+    if (! frame.isValid() && std::abs (scale - texScale) > 0.01f) makeTextures (scale);
     g.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
-
-    // the case: walnut cheeks, a brushed rail, the deep well behind the bays
-    softShadow (g, { 0.0f, 20.0f, (float) kW, kFoot - 20.0f }, 3.0f, 8.0f, { 0.0f, 6.0f }, 0.9f);
-    auto cheek = [&] (float x)
+    if (frame.isValid())
     {
-        const juce::Rectangle<float> r (x, 20.0f, 26.0f, kFoot - 20.0f);
-        juce::Graphics::ScopedSaveState s (g);
-        juce::Path p; p.addRoundedRectangle (r, 4.0f);
-        g.reduceClipRegion (p);
-        g.drawImage (cheekTex, r);
-        juce::ColourGradient cyl (juce::Colours::white.withAlpha (0.10f), r.getX(), 0.0f, juce::Colours::black.withAlpha (0.55f), r.getRight(), 0.0f, false);
-        cyl.addColour (0.35, juce::Colours::white.withAlpha (0.16f));
-        cyl.addColour (0.7, juce::Colours::black.withAlpha (0.15f));
-        g.setGradientFill (cyl);
-        g.fillRect (r);
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.08f), 0.0f, r.getY(), juce::Colours::black.withAlpha (0.25f), 0.0f, r.getBottom(), false));
-        g.fillRect (r);
-        g.setColour (juce::Colours::black.withAlpha (0.6f));
-        g.drawRoundedRectangle (r.reduced (0.4f), 4.0f, 0.8f);
-    };
-    cheek (0.0f);
-    cheek ((float) kW - 26.0f);
-    const juce::Rectangle<float> well (26.0f, 20.0f, (float) kW - 52.0f, kFoot - 20.0f);
-    g.setColour (juce::Colour (0xff050404));
-    g.fillRect (well);
-    g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.9f), 0.0f, well.getY(), juce::Colours::transparentBlack, 0.0f, well.getY() + 14.0f, false));
-    g.fillRect (well.withHeight (14.0f));
+        softShadow (g, { 0.0f, 20.0f, (float) kW, kFoot - 20.0f }, 3.0f, 8.0f, { 0.0f, 6.0f }, 0.9f);
+        g.drawImage (frame, { 0.0f, 0.0f, (float) kW, (float) frame.getHeight() * (float) kW / (float) frame.getWidth() });
+    }
+    else
+    {
+        // the case: walnut cheeks, a brushed rail, the deep well behind the bays
+        softShadow (g, { 0.0f, 20.0f, (float) kW, kFoot - 20.0f }, 3.0f, 8.0f, { 0.0f, 6.0f }, 0.9f);
+        auto cheek = [&] (float x)
+        {
+            const juce::Rectangle<float> r (x, 20.0f, 26.0f, kFoot - 20.0f);
+            juce::Graphics::ScopedSaveState s (g);
+            juce::Path p; p.addRoundedRectangle (r, 4.0f);
+            g.reduceClipRegion (p);
+            g.drawImage (cheekTex, r);
+            juce::ColourGradient cyl (juce::Colours::white.withAlpha (0.10f), r.getX(), 0.0f, juce::Colours::black.withAlpha (0.55f), r.getRight(), 0.0f, false);
+            cyl.addColour (0.35, juce::Colours::white.withAlpha (0.16f));
+            cyl.addColour (0.7, juce::Colours::black.withAlpha (0.15f));
+            g.setGradientFill (cyl);
+            g.fillRect (r);
+            g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.08f), 0.0f, r.getY(), juce::Colours::black.withAlpha (0.25f), 0.0f, r.getBottom(), false));
+            g.fillRect (r);
+            g.setColour (juce::Colours::black.withAlpha (0.6f));
+            g.drawRoundedRectangle (r.reduced (0.4f), 4.0f, 0.8f);
+        };
+        cheek (0.0f);
+        cheek ((float) kW - 26.0f);
+        const juce::Rectangle<float> well (26.0f, 20.0f, (float) kW - 52.0f, kFoot - 20.0f);
+        g.setColour (juce::Colour (0xff050404));
+        g.fillRect (well);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.9f), 0.0f, well.getY(), juce::Colours::transparentBlack, 0.0f, well.getY() + 14.0f, false));
+        g.fillRect (well.withHeight (14.0f));
+    }
     // the bays stand off the back: a shadow down and to the right of each
     for (int b = first; b < first + visibleBays(); ++b)
         softShadow (g, { bayLeft() + (float) (b - first) * kPitch, kTop, (float) Card::kW, (float) Card::kH }, 2.5f, 3.0f, { 2.0f, 3.0f }, 0.9f);
 
-    // the top rail, with the threaded holes along it and its engraving
+    // the top rail's engraving (the rail and its holes are in the render; drawn only when the render is missing)
     {
         const juce::Rectangle<float> r (26.0f, 0.0f, (float) kW - 52.0f, 20.0f);
-        g.drawImage (railTex, r);
-        g.setColour (juce::Colours::white.withAlpha (0.25f));
-        g.drawLine (r.getX(), r.getY() + 0.6f, r.getRight(), r.getY() + 0.6f, 1.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.6f));
-        g.drawLine (r.getX(), r.getBottom() - 0.6f, r.getRight(), r.getBottom() - 0.6f, 1.2f);
-        for (int b = first; b < first + visibleBays(); ++b)
-            for (float hx : { 14.0f, (float) Card::kW - 14.0f })
-            {
-                const float cx = bayLeft() + (float) (b - first) * kPitch + hx, cy = r.getCentreY();
-                if (std::abs (cx - r.getCentreX()) < 330.0f) continue;   // the engraving runs there
-                g.setColour (juce::Colours::black.withAlpha (0.75f));
-                g.fillEllipse (cx - 2.6f, cy - 2.6f, 5.2f, 5.2f);
-                g.setColour (juce::Colours::white.withAlpha (0.25f));
-                g.drawEllipse (cx - 2.6f, cy - 2.0f, 5.2f, 5.2f, 0.5f);
-            }
+        if (! frame.isValid())
+        {
+            g.drawImage (railTex, r);
+            g.setColour (juce::Colours::white.withAlpha (0.25f));
+            g.drawLine (r.getX(), r.getY() + 0.6f, r.getRight(), r.getY() + 0.6f, 1.0f);
+            g.setColour (juce::Colours::black.withAlpha (0.6f));
+            g.drawLine (r.getX(), r.getBottom() - 0.6f, r.getRight(), r.getBottom() - 0.6f, 1.2f);
+            for (int b = first; b < first + visibleBays(); ++b)
+                for (float hx : { 14.0f, (float) Card::kW - 14.0f })
+                {
+                    const float cx = bayLeft() + (float) (b - first) * kPitch + hx, cy = r.getCentreY();
+                    if (std::abs (cx - r.getCentreX()) < 330.0f) continue;   // the engraving runs there
+                    g.setColour (juce::Colours::black.withAlpha (0.75f));
+                    g.fillEllipse (cx - 2.6f, cy - 2.6f, 5.2f, 5.2f);
+                    g.setColour (juce::Colours::white.withAlpha (0.25f));
+                    g.drawEllipse (cx - 2.6f, cy - 2.0f, 5.2f, 5.2f, 0.5f);
+                }
+        }
         const juce::String text = "bays " + roman (first + 1) + " to " + roman (first + visibleBays()) + " of viii   .   wheel or bays < > to scroll   .   drag a card to swap";
         g.setFont (sc (12.0f));
         g.setColour (juce::Colours::black.withAlpha (0.8f));

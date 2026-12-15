@@ -144,6 +144,8 @@ and no second page: everything a module has is on its faceplate.
 - **The Side Chapel:** the parallel module sits in a bay like any other, with a gold `chapel` tag; the footer says where it taps from, where it
   returns and how much of it is mixed in. One chapel module at most. Since 0.10.1 its Blend slider sits on bay VII's own bar, right of the
   card's preset chooser (`kBlendW` 96 points); the dry chain always passes, so Blend only adds the chapel on top of it.
+- **Case (0.11.0):** a Blender render, `Assets/rack_frame.jpg` from `art/blender/rack_frame.py`: walnut cheeks, a brass top rail with the bays' tapped holes
+  and a slot for the engraving, leather behind the bays, an iron footer plate. The editor draws the bay shadows, the rail text and the footer panels on it.
 - **Footer:** The Side Chapel line (with Blend's share), latency, a 7.1 output meter with LUFS and true peak, the credit line.
 
 **Taken from the design AI's pass:** the bay layout, parchment and brass for Hush, Binding and Brand, the S CUT readout under Hush, Measure's
