@@ -33,7 +33,8 @@ namespace sk::rite
     {
         if (! sk::lightmode::on()) return;
         auto& P = pal();
-        for (auto* c : { &P.bg, &P.panel, &P.line, &P.ink, &P.dim, &P.accent2 }) *c = sk::lightmode::toLight (*c);
+        P.bg = sk::lightmode::tone (0.70f); P.panel = sk::lightmode::tone (0.80f); P.line = sk::lightmode::tone (0.50f);
+        P.ink = sk::lightmode::tone (0.06f); P.dim = sk::lightmode::tone (0.30f); P.accent2 = sk::lightmode::toLight (P.accent2);
     }
 
     constexpr float kPi = juce::MathConstants<float>::pi;

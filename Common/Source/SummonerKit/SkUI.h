@@ -47,6 +47,8 @@ namespace skc
     };
 
     inline juce::Colour bg, panel, mapBg, border, line, text, dim, brass, steel, rust;
+    inline juce::Colour screenBg, screenText, screenDim;   // light mode: the dark screens' own background and text
+    inline juce::Colour plateBg() { return sk::lightmode::on() ? screenBg : bg; }
     inline juce::Colour tree, spark, alert, menuBg, menuHi;
 
     // Set by Batch II editors: the Codex frame (see the top of this file).
@@ -91,7 +93,13 @@ namespace skc
     {
         applyStyleDark();
         if (! sk::lightmode::on()) return;
-        for (auto* c : { &bg, &panel, &mapBg, &border, &line, &tree, &menuBg, &menuHi, &text, &dim }) *c = sk::lightmode::toLight (*c);
+        // like the console plugins' light look: a light body with lighter cards and dark text, while the screens (the plate, the picture
+        // boxes) stay dark in the plugin's own colours with their light text
+        screenBg = bg; screenText = text; screenDim = dim;
+        tree = sk::lightmode::toLight (tree);
+        bg = sk::lightmode::tone (0.66f); panel = sk::lightmode::tone (0.80f); border = sk::lightmode::tone (0.50f); line = sk::lightmode::tone (0.55f);
+        menuBg = sk::lightmode::tone (0.80f); menuHi = sk::lightmode::tone (0.68f);
+        text = sk::lightmode::tone (0.06f); dim = sk::lightmode::tone (0.30f);
     }
     inline void applyStyleDark()
     {
@@ -267,7 +275,7 @@ namespace skc
     }
     inline void softInset (juce::Graphics& g, juce::Rectangle<float> r, float rad = 16.0f)
     {
-        g.setColour (sk::lightmode::toLight (softTheme == 1 ? juce::Colour (0xff15171b) : juce::Colour (0xff131416))); g.fillRoundedRectangle (r, rad);
+        g.setColour (softTheme == 1 ? juce::Colour (0xff15171b) : juce::Colour (0xff131416)); g.fillRoundedRectangle (r, rad);
         g.setColour (juce::Colours::black.withAlpha (0.5f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.2f);
         g.setColour (juce::Colours::white.withAlpha (0.05f)); g.drawRoundedRectangle (r.expanded (0.5f), rad + 0.5f, 1.0f);
     }
@@ -2584,6 +2592,14 @@ namespace sk::ui
 
         virtual void tick() {}
 
+        // light mode: the plate (and what sits on it) is a dark screen, so it paints with the dark look's text; given back after the children
+        void paintOverChildren (juce::Graphics&) override
+        {
+            if (plateSwapped) { skc::text = swapText; skc::dim = swapDim; plateSwapped = false; }
+        }
+        bool plateSwapped = false;
+        juce::Colour swapText, swapDim;
+
         float param (int i) const { return proc.getParam (i); }
 
         void beginClip (juce::Graphics& g)
@@ -2594,10 +2610,11 @@ namespace sk::ui
             g.reduceClipRegion (clip);
             g.setColour (skc::mapBg);
             g.fillAll();
+            if (sk::lightmode::on() && ! plateSwapped) { plateSwapped = true; swapText = skc::text; swapDim = skc::dim; skc::text = skc::screenText; skc::dim = skc::screenDim; }
             if (skc::softPlate)
             {
                 const auto b = getLocalBounds().toFloat();
-                g.setGradientFill (juce::ColourGradient (skc::bg.interpolatedWith (skc::brass, 0.16f), b.getCentreX(), b.getCentreY(), skc::bg.interpolatedWith (skc::brass, 0.04f).darker (0.3f), b.getX(), b.getY(), true));
+                g.setGradientFill (juce::ColourGradient (skc::plateBg().interpolatedWith (skc::brass, 0.16f), b.getCentreX(), b.getCentreY(), skc::plateBg().interpolatedWith (skc::brass, 0.04f).darker (0.3f), b.getX(), b.getY(), true));
                 g.fillRect (b);
                 skc::softTexture (g, b, skc::bookNo);
             }
