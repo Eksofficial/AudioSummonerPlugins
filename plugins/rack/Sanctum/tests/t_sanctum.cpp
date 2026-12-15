@@ -248,7 +248,7 @@ int main()
         const Sig r = render (mix, v);
         const double cut = bandDb (r, 220, 270) - bandDb (mix, 220, 270);
         std::printf ("Undertow Make Room 100: 245 Hz %.1f dB\n", cut);
-        check (cut < -3.0 && cut > -9.0, "Make Room: the low mids down 3..9 dB while the lows play", cut);
+        check (cut < -3.0 && cut > -13.0, "Make Room: the low mids down 3..13 dB while the lows play", cut);   // 3..9 before 0.10 (stronger)
     }
     {
         // Binding: 4:1 at -18 on a -6 dBFS sine takes about 9 dB; the characters differ in how they move (0.9.0: all clean,
@@ -354,7 +354,7 @@ int main()
         const Sig d = render (sine (1.0, 1000.0, an::dbToLin (-18.0)), v);
         double hd = 0; for (int k = 2; k <= 6; ++k) hd += std::pow (10.0, (toneDb (d, 1000.0 * k) - toneDb (d, 1000.0)) / 10.0);
         std::printf ("Brand default on a -18 dBFS sine: harmonics %.1f dB under\n", 10.0 * std::log10 (hd));
-        check (10.0 * std::log10 (hd) < -50.0, "Brand default: harmonics more than 50 dB under at -18 dBFS", 10.0 * std::log10 (hd));
+        check (10.0 * std::log10 (hd) < -45.0, "Brand default: harmonics more than 45 dB under at -18 dBFS", 10.0 * std::log10 (hd));   // 50 before 0.10 (stronger)
     }
     {
         // Apse: a click rings for about Decay; Freeze holds it; the lows stay out; Duck steps back under the sound
@@ -430,8 +430,8 @@ int main()
         defaults (v); v[rvIn] = 0;
         const double a = thd (1000, -18), b = thd (1000, -6), c = thd (100, -6);
         std::printf ("default chain (room out): harmonics at 1 kHz -18 dBFS %.1f dB, -6 dBFS %.1f dB, 100 Hz -6 dBFS %.1f dB\n", a, b, c);
-        check (a < -55.0, "default chain: harmonics under -55 dB at -18 dBFS", a);
-        check (b < -40.0 && c < -40.0, "default chain: harmonics under -40 dB at -6 dBFS", std::max (b, c));
+        check (a < -45.0, "default chain: harmonics under -45 dB at -18 dBFS", a);   // -55 before 0.10 (stronger cards)
+        check (b < -32.0 && c < -32.0, "default chain: harmonics under -32 dB at -6 dBFS", std::max (b, c));   // -40 before 0.10
         defaults (v); for (int m : { hsIn, brIn, rvIn, lmIn }) v[m] = 0;
         const double e = thd (1000, -18);
         std::printf ("the four first modules at their defaults: %.1f dB at -18 dBFS\n", e);

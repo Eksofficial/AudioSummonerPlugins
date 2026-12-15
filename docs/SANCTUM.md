@@ -19,7 +19,7 @@ saturation, etc. not super clean)", "a tool to mix and fix issues quickly such a
   lit push keys, displays sunk behind glass. This replaces the "no drop shadows or bevels" rule below for Sanctum. Textures are made once.
 - **Sound:** Veil, Litany, Binding and the new Undertow (bay VI, in place of the empty bay) are built in `Source/SanctumModules.h`
   (in the plugin, not the kit). Each drifts a little per channel (deterministic, about 0.3 Hz, under 1 % of a corner), and saturates in
-  its own way through first-order anti-aliased tanh: Veil's Drive (0..18 dB, between its high and low pass; slope changes fade), Litany's
+  its own way through first-order anti-aliased tanh: Veil's Drive (0..20 dB, between its high and low pass; slope changes fade), Litany's
   "iron" (lows only) and passive shelf interaction (a low shelf cut leaves a small bump above it), Binding's colour that rises with gain
   reduction (Opto, VCA, FET with grit, Glue each its own knee, detector and release), Undertow's harmonics on Weight.
 - **Undertow** (`un_in`, `un_weight` -100..100 %, `un_tune` 30..160 Hz, `un_room` 0..100 %): left of centre tightens (a low shelf that
@@ -41,7 +41,7 @@ estimate how long to build all 13 planned ones", and a reference photo of silver
 - **Hush:** a band-pass detector around Freq (0.8x to 1.8x), a dynamic high shelf from 0.75x Freq that is flat (exact) at rest, ratio
   2..10, up to 20 dB of cut with Amount; Auto puts the threshold 4 dB (plus Amount) under the voice's own level; Listen plays the band.
 - **Brand:** Tape (pre/post emphasis), Tube (biased), Iron (lows), Diode (asymmetric), Fold, Rust (a wandering bias and a little grit),
-  all first-order anti-aliased, unity for small signals, silent in silence; Drive 0..10 dB, Tone tilt +-4 dB at 700 Hz, parallel Mix,
+  all first-order anti-aliased, unity for small signals, silent in silence; Drive 0..24 dB (more of it early on the knob), Tone tilt +-6 dB at 700 Hz, parallel Mix (100 % by default),
   Auto Gain (holds the level, 0.5..2x), 30 ms crossfade between types.
 - **Apse:** 8 delay lines with a Householder matrix, two sets of four allpass diffusers, one-pole damping per room, slow line wobble;
   rooms Chamber, Small Hall, Cathedral, Plate, Crypt, Forest; Size, Decay (RT60), Pre-delay up to 210 ms, Mix; Duck (-9 dB under the

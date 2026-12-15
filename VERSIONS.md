@@ -99,7 +99,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.12.0 |
 | | | Throng | 1.1.0 |
 | | | Conflagration | 0.12.0 |
-| | | Sanctum | 0.9.0 |
+| | | Sanctum | 0.10.0 |
 | | | Gurdy | 0.6.0 |
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
@@ -115,6 +115,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Sanctum 0.10.0 (2026-12-15): every card stronger, a showcase preset for each
+- **Every card does more** (Kristoff: the modules were too subtle, Brand did little below 100 %). The controls keep their markings; what changed is how far each one goes:
+  Brand Drive 0..24 dB into the stage with most of it in the first half of the knob (was 0..10), Mix starts at 100 % (was 60), Tone +-6 dB, Hunger 12 dB; Veil Drive 0..20 dB the same way (was 12), Haunt two octaves;
+  Hush cuts up to 28 dB and presses harder, Mercy gives more back; Undertow's lift 10 dB, more iron, Make Room 12 dB, a louder Pull; Litany's Swing and iron, Binding's Tremble, Measure's Iron;
+  Apse's Seance swells sooner and stretches the tail to twice as long, Chapel Blend starts at 30 % (was 18); Seal's warmth; Strike's Attack and Sustain reach +18 / -24 dB (was +12 / -18), a louder Anvil;
+  Choir's Depth and Age; Echoes' Wear; Gilding's warmth and iron; Shackle's Squeeze (36 dB into it), Strain and Rattle; Scroll's Drive, Wow, Flutter, Bump, Hiss and dropouts; Shear's Shatter; Wings' Flap;
+  Absolve cuts up to 14 dB (was 9); Pilgrim's Air and Wander; Vigil's Darken goes darker. Covenant and Flagellant were left as they were: their controls are in dB, ms and ratios already.
+- **22 showcase presets** (Showcase submenu, at the end so older sessions keep their preset numbers): each card alone in the rack, pushed so you hear what it does, with a clean Measure (Gain 0) last as the safety. Apse sits in the Side Chapel at 55 % Blend.
+- Existing chain presets now sound stronger too; three were turned down a touch where they went past the checks. The engine checks were widened where they measured the old, gentler amounts.
+- Not built for a DAW (no GitHub builds); checked with the engine test only.
 
 ### Light mode: Beastiary 1.33.0, Ouroboros 1.17.0 (2026-12-15)
 - A **Light mode**, like the console plugins' light look: a light slate body and lighter cards with dark text, while the screens (Beastiary's plate and picture boxes) stay dark in the plugin's own colours with their light text. Accents, pictures, layout and sound are unchanged; off by default. Beastiary: the half-disc key left of "?"; Ouroboros: the "Light mode" row in the settings drawer (all light, it has no screen). One shared setting (`AudioSummoner/light-mode.txt`). Kit: `SkLight.h` (`tone`, `toLight`), opt-in via `enableLightMode()` in `SkUI.h` and `SkRite.h`; `MapBase` swaps to the screen text while it paints. Drawn on Linux; not built for a DAW; menus, the gear pop-up and dialogs not drawn in it. Bright accents have less contrast on light grey.

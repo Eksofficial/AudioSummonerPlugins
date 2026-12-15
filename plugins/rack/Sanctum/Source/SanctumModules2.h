@@ -138,7 +138,7 @@ namespace snc::an
         {
             driftV = drift.tick (kCtl);
             key.set (Svf::highpass, prm.key * mul (3), 0.6, 0.0, rate);
-            dark.set (Svf::lowpass, (500.0 + 6000.0 * gv * gv) * mul (4) * (1.0 + 0.01 * driftV), 0.6, 0.0, rate);
+            dark.set (Svf::lowpass, (300.0 + 6200.0 * gv * gv) * mul (4) * (1.0 + 0.01 * driftV), 0.6, 0.0, rate);
         }
         double rate = 48000.0, gv = 0.0, openC = 0.1, closeC = 0.001, rangeG = 0.01, driftV = 0.0;
         Params prm; InFade fade; Drift drift; Env env; Svf key, dark;
@@ -190,7 +190,7 @@ namespace snc::an
             const double gr = std::max (grF, 0.85 * wax * grS);
             meter = std::max (gr, meter - 8.0 / rate);
             const double gl = dbToLin (-gr);
-            const double k = 1.0 + 0.25 * wax * std::min (gr, 12.0);
+            const double k = 1.0 + 0.45 * wax * std::min (gr, 12.0);
             if (mix <= 0.0) return;
             for (int c = 0; c < f.n; ++c)
             {
@@ -245,15 +245,15 @@ namespace snc::an
             for (int c = 0; c < f.n; ++c) if (f.use (c)) a = std::max (a, std::abs (f.x[c]));
             const double fd = linToDb (fast.run (a) + 1.0e-9), sd = linToDb (slow.run (a) + 1.0e-9);
             const double lead = std::clamp (fd - sd, 0.0, 24.0), lag = std::clamp (sd - fd, 0.0, 24.0);
-            const double db = 0.6 * (prm.attack / 100.0 * lead + prm.sustain / 100.0 * lag);
-            gG.t = dbToLin (std::clamp (db, -18.0, 12.0));
+            const double db = 1.0 * (prm.attack / 100.0 * lead + prm.sustain / 100.0 * lag);   // 0.6 before 0.10
+            gG.t = dbToLin (std::clamp (db, -24.0, 18.0));
             const double g = gG.next();
             // the anvil: a new hit (the fast follower 6 dB over the slow one, not within 60 ms of the last)
             if (guard > 0) --guard;
             if (lead > 6.0 && armed && guard == 0 && fd > -50.0)
             {
                 armed = false; guard = (int) (0.06 * rate);
-                const double amp = prm.anvil / 100.0 * dbToLin (fd) * 0.35;
+                const double amp = prm.anvil / 100.0 * dbToLin (fd) * 0.6;
                 const double t = prm.tune * mul (2) * (1.0 + 0.012 * dr() * drift.tick (64));
                 if (amp > 0.0) { bell[0].strike (t, 0.25, amp, rate); bell[1].strike (t * 2.76 * mul (3), 0.12, amp * 0.55, rate); }
                 flash = std::min (1.0, dbToLin (fd) * 4.0);
@@ -324,7 +324,7 @@ namespace snc::an
                 ph[i] += prm.rate * mulR[i] * mul (10u + (uint32_t) i) * (1.0 + 0.05 * dr() * dv[i]) / rt;
                 if (ph[i] >= 1.0) ph[i] -= 1.0;
                 lfo[i] = std::sin (2.0 * kPi * ph[i]);
-                const double ms = base[i] * mul (20u + (uint32_t) i) + gDepth.v * 6.0 * lfo[i];
+                const double ms = base[i] * mul (20u + (uint32_t) i) + gDepth.v * 10.0 * lfo[i];
                 const double v = line.read (ms * 0.001 * rt);
                 const double pan = nv == 1 ? 0.5 : 0.5 + (prm.width / 100.0) * (((double) i / (double) (nv - 1)) - 0.5);
                 wl += v * std::cos (pan * 0.5 * kPi); wr += v * std::sin (pan * 0.5 * kPi);
@@ -332,8 +332,8 @@ namespace snc::an
             const double norm = 1.0 / std::sqrt ((double) nv);
             const double age = gAge.v;
             const double gate = std::min (1.0, lvl * 30.0);
-            const double grit = (0.0005 * rng.next() + 0.0003 * std::sin (ph[0] * 9000.0)) * age * gate;   // clock noise and whine
-            const double k = 1.0 + 2.0 * age;
+            const double grit = (0.0008 * rng.next() + 0.0005 * std::sin (ph[0] * 9000.0)) * age * gate;   // clock noise and whine
+            const double k = 1.0 + 3.0 * age;
             wl = tn[0].run ((lp.process (wl * norm, 0) + grit) * k) / k;
             wr = tn[1].run ((lp.process (wr * norm, 1) + grit) * k) / k;
             if (mix <= 0.0) return;
@@ -406,7 +406,7 @@ namespace snc::an
             if (ctl-- <= 0) { ctl = kCtl - 1; update(); }
             tone.step();
             const double wear = prm.wear / 100.0;
-            const double mod = 1.0 + wear * dr() * (0.004 * wow.tick() + 0.0009 * flut.tick());
+            const double mod = 1.0 + wear * dr() * (0.007 * wow.tick() + 0.0016 * flut.tick());
             const double d = std::clamp (gTime.v * mod, 8.0, 2.05 * rt);
             const bool st = f.n >= 2;
             const int nl = st ? 2 : 1;
@@ -427,7 +427,7 @@ namespace snc::an
             {
                 // the loop: tone, a saturating head amp (harder when the rail sags), a DC blocker, a breath of hiss
                 double v = tone.process (wet[c], c);
-                const double k = (1.0 + 3.0 * wear) * (1.0 + 0.2 * sag());
+                const double k = (1.0 + 5.0 * wear) * (1.0 + 0.2 * sag());
                 v = tn[c].run (v * k) / k;
                 fbS[c] = dc[c].run (v) + 0.00003 * wear * rng.next() * std::min (1.0, ms * 400.0);
             }
@@ -506,7 +506,7 @@ namespace snc::an
             swEnv += (lo > swEnv ? swA : swR) * (lo - swEnv);
             if (ctl-- <= 0) { ctl = kCtl - 1; gLb.next(); gLa.next(); gHb.next(); gHa.next(); update (true); }
             lb.step(); la.step(); hb.step(); ha.step();
-            const double k = (1.0 + 0.06 * (gLb.v + gHb.v)) * (1.0 + 0.2 * sag());
+            const double k = (1.0 + 0.1 * (gLb.v + gHb.v)) * (1.0 + 0.2 * sag());
             if (mix <= 0.0) return;
             double h2 = 0.0, x2 = 0.0;
             for (int c = 0; c < f.n; ++c)
@@ -515,7 +515,7 @@ namespace snc::an
                 const double x = f.x[c];
                 const double y = ha.process (hb.process (la.process (lb.process (x, c), c), c), c);
                 double z = col[c].process (y, k * mul (60u + (uint32_t) c), 3.6);
-                z = iron[c].process (z, 1.0 + 0.08 * gLb.v, sag());
+                z = iron[c].process (z, 1.0 + 0.14 * gLb.v, sag());
                 h2 += (z - y) * (z - y); x2 += y * y;
                 f.x[c] = x + mix * (z - x);
             }
@@ -576,7 +576,7 @@ namespace snc::an
         {
             const double mix = fade.next();
             gMix.next(); gSq.next();
-            const double drive = gSq.v * 0.24;   // 0..24 dB into the detector
+            const double drive = gSq.v * 0.36;   // 0..36 dB into the detector (0..24 before 0.10)
             double pk = 0.0;
             for (int c = 0; c < f.n; ++c) if (f.use (c)) pk = std::max (pk, std::abs (f.x[c]));
             const double lv = linToDb (det.run (pk) + 1.0e-9) + drive + 0.3 * dr() * drift.tick() + 20.0 * tol (3);
@@ -584,14 +584,14 @@ namespace snc::an
             // vari-mu: the ratio grows with how far over it is (about 1.5:1 at first, nearly 6:1 deep in)
             const double want = over > 0.0 ? over * (1.0 - 1.0 / (1.5 + 0.18 * over)) : 0.0;
             const double norm = std::min (1.0, gr / 12.0);
-            const double relC = onePoleCoef (relS / (1.0 + 3.0 * prm.strain / 100.0 * norm), rate);
+            const double relC = onePoleCoef (relS / (1.0 + 5.0 * prm.strain / 100.0 * norm), rate);
             gr += (want > gr ? attC : relC) * (want - gr);
             const double rat = prm.rattle / 100.0;
-            const double shook = gr * (1.0 + 0.22 * rat * norm * shake.tick());
+            const double shook = gr * (1.0 + 0.4 * rat * norm * shake.tick());
             meter = shook;
             const double make = drive * 0.45 - 0.4 * sag();
             const double gl = dbToLin (make - shook);
-            const double k = (1.0 + 0.1 * std::min (gr, 15.0)) * (1.0 + 0.25 * sag());
+            const double k = (1.0 + 0.16 * std::min (gr, 15.0)) * (1.0 + 0.25 * sag());
             if (mix <= 0.0) return;
             for (int c = 0; c < f.n; ++c)
             {
@@ -768,7 +768,7 @@ namespace snc::an
             ph += 0.55 * mul (1) / rate; if (ph >= 1.0) ph -= 1.0;
             const double w = prm.wow / 100.0 * sp * (0.6 * std::sin (2.0 * kPi * ph) + 0.6 * dr() * wowD.tick());
             const double fl = prm.flutter / 100.0 * sp * flutD.tick();
-            const double d = base + (w * 0.0009 + fl * 0.00008) * rate;   // up to about 0.15 % of pitch
+            const double d = base + (w * 0.0016 + fl * 0.00015) * rate;   // up to about 0.25 % of pitch
             // the dropouts: Age makes them come more often and dig deeper
             const double age = prm.age / 100.0;
             if (age > 0.0)
@@ -776,19 +776,19 @@ namespace snc::an
                 if (dropLeft > 0) { if (--dropLeft == 0) dropT = 1.0; }
                 else if (--nextDrop <= 0)
                 {
-                    dropT = dbToLin (-(3.0 + 12.0 * age * (0.5 + 0.5 * std::abs (drop.next()))));
+                    dropT = dbToLin (-(3.0 + 18.0 * age * (0.5 + 0.5 * std::abs (drop.next()))));
                     dropLeft = (int) (rate * (0.02 + 0.06 * std::abs (drop.next())));
                     nextDrop = (int) (rate * (0.6 + 6.0 * (1.0 - age) + 2.0 * std::abs (drop.next())));
                 }
             }
             else dropT = 1.0;
             dropG += dropC * (dropT - dropG);
-            const double k = (0.6 + 3.4 * gDrive.v) * (1.0 + 0.25 * sag());
+            const double k = (0.6 + 6.4 * gDrive.v) * (1.0 + 0.25 * sag());
             double a = 0.0;
             for (int c = 0; c < f.n; ++c) if (f.use (c)) a = std::max (a, std::abs (f.x[c]));
             const double he = hissEnv.run (a);
             lvl = he;
-            const double hissAmt = prm.hiss / 100.0 * 0.0025 * std::min (1.0, he * 8.0);
+            const double hissAmt = prm.hiss / 100.0 * 0.004 * std::min (1.0, he * 8.0);
             if (mix <= 0.0)
             {
                 for (int c = 0; c < f.n; ++c) line[c].push (f.x[c]);
@@ -833,8 +833,8 @@ namespace snc::an
             const double age = prm.age / 100.0;
             pre.set (Svf::highShelf, 3200.0 * mul (2), 0.7, 6.0, rate, ramp);
             post.set (Svf::highShelf, 3200.0 * mul (2), 0.7, -6.0, rate, ramp);
-            bumpF.set (Svf::bell, bumpHz[s] * mul (3), 1.2, 3.0 * prm.bump / 100.0, rate, ramp);
-            dip.set (Svf::bell, bumpHz[s] * 2.2 * mul (3), 1.0, -1.2 * prm.bump / 100.0, rate, ramp);
+            bumpF.set (Svf::bell, bumpHz[s] * mul (3), 1.2, 5.0 * prm.bump / 100.0, rate, ramp);
+            dip.set (Svf::bell, bumpHz[s] * 2.2 * mul (3), 1.0, -2.0 * prm.bump / 100.0, rate, ramp);
             hf.set (Svf::lowpass, std::min (rate * 0.45, topHz[s] * (1.0 - 0.6 * age) * mul (4)), 0.62, 0.0, rate, ramp);
             hissHp.set (Svf::highpass, 2500.0, 0.6, 0.0, rate, ramp);
         }
@@ -919,7 +919,7 @@ namespace snc::an
                     const double r = rng.next();
                     const double p = std::min (1.0, residue * 0.8);
                     const double grain = std::abs (r) > 1.0 - 0.35 * p ? r * residue * cl : 0.0;
-                    z += prm.shatter / 100.0 * 0.5 * crackLp.process (crack.process (grain, c), c);
+                    z += prm.shatter / 100.0 * 0.9 * crackLp.process (crack.process (grain, c), c);
                 }
                 z *= go;
                 ip = std::max (ip, std::abs (x * gi)); cp = std::max (cp, residue); op = std::max (op, std::abs (z));
@@ -970,7 +970,7 @@ namespace snc::an
             for (auto& s : low) s.step();
             ph += prm.rate * mul (2) * (1.0 + 0.1 * dv) / rt; if (ph >= 1.0) ph -= 1.0;
             flapNow = prm.flap / 100.0 * (0.7 * std::sin (2.0 * kPi * ph) + 0.3 * dv);
-            const double w = std::max (0.0, gW.v * (1.0 + 0.6 * flapNow));
+            const double w = std::max (0.0, gW.v * (1.0 + 0.9 * flapNow));
             if (f.n >= 2)
             {
                 const double l = f.x[0], r = f.x[1];
@@ -1011,7 +1011,7 @@ namespace snc::an
     //==========================================================================
     // ABSOLVE: the resonance tamer. Sixteen bands, a third of an octave apart from 180 Hz to 11 kHz, listen to the sound.
     // Each band is held against its neighbours (two either side): only while it rings above them by more than a margin
-    // (a whistle, a boxy ring, a harsh edge) does a narrow cut open at that band, as deep as the excess (up to 9 dB at
+    // (a whistle, a boxy ring, a harsh edge) does a narrow cut open at that band, as deep as the excess (up to 14 dB at
     // full Depth), and close again when the ring stops. Focus: which bands may act (Full, Low, Mid, High). Speed: how
     // quickly. Sharp: how narrow the cuts are and how small a ring they catch. Everything else passes.
     class Absolve : public Analog
@@ -1062,7 +1062,7 @@ namespace snc::an
         }
         double meterCut (int b) const { return b >= 0 && b < NB ? cutDb[b] : 0.0; }
         double inMix() const { return fade.mix; }
-        double work() const { double m = 0.0; for (double c : cutDb) m = std::max (m, c); return std::min (1.0, m / 9.0); }
+        double work() const { double m = 0.0; for (double c : cutDb) m = std::max (m, c); return std::min (1.0, m / 14.0); }
     private:
         void update (bool ramp)
         {
@@ -1077,7 +1077,7 @@ namespace snc::an
                 double nsum = 0.0; int nn = 0;
                 for (int k = -2; k <= 2; ++k) { const int j = b + k; if (k == 0 || j < 0 || j >= NB) continue; nsum += db[j]; ++nn; }
                 const double excess = db[b] - nsum / std::max (1, nn) - margin;
-                double want = (b >= f0 && b <= f1 && db[b] > -70.0) ? std::clamp (excess * 0.8, 0.0, 9.0) * depth : 0.0;
+                double want = (b >= f0 && b <= f1 && db[b] > -70.0) ? std::clamp (excess * 1.0, 0.0, 14.0) * depth : 0.0;
                 cutDb[b] += (want > cutDb[b] ? attC : relC) * kCtl * (want - cutDb[b]);
                 cutDb[b] = std::max (0.0, cutDb[b]);
                 cutOn[b] = cutDb[b] > 0.01;
@@ -1125,7 +1125,7 @@ namespace snc::an
             airF.step();
             const double wd = prm.wander / 100.0;
             wNow = wd * walk.tick(); sNow = wd * sway.tick();
-            const double target = std::clamp (prm.distance / 100.0 * mul (1) + 0.18 * wNow, 0.0, 1.0) * mix;
+            const double target = std::clamp (prm.distance / 100.0 * mul (1) + 0.3 * wNow, 0.0, 1.0) * mix;
             double x[8];
             for (int c = 0; c < 8; ++c) x[c] = c < f.n ? f.x[c] : 0.0;
             stage.process (x, target);
@@ -1148,7 +1148,7 @@ namespace snc::an
         void update (bool ramp)
         {
             // Air above 50: a darker distance (a high shelf down), below: the curve's dulling eased (a shelf up)
-            airF.set (Svf::highShelf, 4000.0 * mul (2), 0.6, -6.0 * gAir.v * std::max (0.1, stage.current()), rate, ramp);
+            airF.set (Svf::highShelf, 4000.0 * mul (2), 0.6, -9.0 * gAir.v * std::max (0.1, stage.current()), rate, ramp);
         }
         double rate = 48000.0, wNow = 0.0, sNow = 0.0;
         Params prm; InFade fade; sk::dist::Stage stage; Drift walk, sway; Glide gSide, gAir; Svf airF; Frame dry;

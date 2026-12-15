@@ -360,7 +360,7 @@ namespace snc::an
     // Analog: every channel's corners are born a little off (their own capacitors) and wander (1/f); the drive stage
     // runs hotter when the rail sags.
     // HAUNT: the corners follow the sound's ghost. A fast follower against a slow one: when the sound swells the low pass
-    // opens (up to an octave) and the high pass eases down; as it fades, the veil closes in, darker and thinner, like a
+    // opens (up to two octaves) and the high pass eases down; as it fades, the veil closes in, darker and thinner, like a
     // sound walking away down a corridor.
     class Veil : public Analog
     {
@@ -453,7 +453,7 @@ namespace snc::an
             // the ghost, in dB of the fast follower over the slow one, smoothed; nothing to follow in silence
             const double g = slowE > 1.0e-6 ? std::clamp ((linToDb (fastE + 1.0e-9) - linToDb (slowE + 1.0e-9)) / 9.0, -1.0, 1.0) : 0.0;
             ghost += ghostC * (g - ghost);
-            const double hz = gHaunt.v * ghost;
+            const double hz = 2.0 * gHaunt.v * ghost;   // up to two octaves (0.10: one)
             const double lpMul = std::pow (2.0, hz), hpMul = std::pow (2.0, -0.5 * hz);
             const double d = 0.006 * dr();
             // every channel's two corners are born apart and wander on their own (two channels of a real unit never agree)
@@ -467,7 +467,7 @@ namespace snc::an
                     lp[c][s].set (Svf::lowpass, std::min (fl, rate * 0.45), secQ[s].v, 0.0, rate);
                 }
             }
-            driveK = dbToLin (gDrive.v * 0.12);   // 0..12 dB into the stage: drive compounds down the chain, so it stays gentle
+            driveK = dbToLin (20.0 * std::pow (gDrive.v / 100.0, 0.8));   // 0..20 dB into the stage, more of it early on the knob (0.10: 0..12 dB, too subtle)
             gK.t = driveK;
             gAmt.t = 0.15 + 0.85 * std::min (1.0, gDrive.v / 25.0);
         }
@@ -557,9 +557,9 @@ namespace snc::an
         {
             auto propQ = [] (double g) { return 0.55 + 0.11 * std::abs (g); };   // wide when gentle, narrow when pushed
             const double hg = gl[0].v, pg = gl[2].v, bg = gl[4].v, lg = gl[6].v;
-            ironK = dbToLin (0.4 * std::max (0.0, lg));   // the iron works a little harder when the lows are pushed
+            ironK = dbToLin (0.7 * std::max (0.0, lg));   // the iron works a little harder when the lows are pushed
             swingNow = std::clamp (linToDb (swEnv + 1.0e-9) / 18.0 + 1.0, 0.0, 1.0);   // from -18 dBFS of lows, full at 0
-            const double sw = 1.0 + 0.35 * prm.swing / 100.0 * swingNow * swingNow;
+            const double sw = 1.0 + 0.6 * prm.swing / 100.0 * swingNow * swingNow;
             const double d = 0.005 * dr();
             for (int c = 0; c < nUsed; ++c)
             {
@@ -704,7 +704,7 @@ namespace snc::an
             // the tremble: the supply's ripple and a nervous wander ride on the control voltage, more the harder it works
             ripPh += ripW; if (ripPh > 2.0 * kPi) ripPh -= 2.0 * kPi;
             const double tr = gTrem.v * std::min (1.0, env / 9.0);
-            grDb = env * (1.0 + tr * (0.18 * std::sin (ripPh) + 0.25 * nerve.tick()));
+            grDb = env * (1.0 + tr * (0.35 * std::sin (ripPh) + 0.5 * nerve.tick()));
             avgGr += autoC * (grDb - avgGr);
             meterGr = std::max (grDb, meterGr * 0.9997);
 
@@ -830,7 +830,7 @@ namespace snc::an
                 wantCut = std::clamp ((ratioDb - balance) * (0.8 + 1.2 * -w), 0.0, 14.0 * -w);
             }
             cutDb += (wantCut > cutDb ? attC : relC) * (wantCut - cutDb);
-            meter = w < 0.0 ? -cutDb + 3.0 * w : 6.0 * w;   // what the card does to the lows, dB, for the window
+            meter = w < 0.0 ? -cutDb + 4.0 * w : 10.0 * w;   // what the card does to the lows, dB, for the window
 
             // the pull: a flip-flop on the low band's zero crossings (with a little hysteresis), its square wave glided and
             // filtered into a soft sub an octave down, at the low band's own level
@@ -845,12 +845,12 @@ namespace snc::an
                 if (armed && t > hy) { armed = false; ff = -ff; }
                 else if (! armed && t < -hy) armed = true;
                 ffS += ffGlide * (ff - ffS);
-                sub = subLp.process (ffS * pullEnv * 1.2, 0) * pl;
+                sub = subLp.process (ffS * pullEnv * 2.0, 0) * pl;
                 subLevel += 0.001 * (std::abs (sub) - subLevel);
             }
 
             const double drive = (w > 0.0 ? dbToLin (w * 20.0) : 1.0) * (1.0 + 0.3 * sag());
-            const double harm = w > 0.0 ? 1.2 * w : 0.0;
+            const double harm = w > 0.0 ? 2.0 * w : 0.0;
             if (mix <= 0.0) return;
             for (int c = 0; c < f.n; ++c)
             {
@@ -876,9 +876,9 @@ namespace snc::an
             tuneHz = std::exp (gTune.v) * mul (1) * (1.0 + 0.006 * dr() * drift.tick (kCtl));
             const double w = gW.v / 100.0;
             split.set (Svf::lowpass, tuneHz * 1.6, 0.707, 0.0, rate);
-            shelf.set (Svf::lowShelf, tuneHz * 1.6, 0.62, (w < 0.0 ? 3.0 * w : 0.0) - cutDb, rate);
-            lift.set (Svf::bell, tuneHz, 1.3, w > 0.0 ? 6.0 * w : 0.0, rate);
-            mud.set (Svf::bell, tuneHz * 3.5, 1.0, -8.0 * gRoom.v / 100.0 * (0.35 + 0.65 * act), rate);
+            shelf.set (Svf::lowShelf, tuneHz * 1.6, 0.62, (w < 0.0 ? 4.0 * w : 0.0) - cutDb, rate);
+            lift.set (Svf::bell, tuneHz, 1.3, w > 0.0 ? 10.0 * w : 0.0, rate);
+            mud.set (Svf::bell, tuneHz * 3.5, 1.0, -12.0 * gRoom.v / 100.0 * (0.35 + 0.65 * act), rate);
             trig.set (Svf::lowpass, tuneHz * 1.8, 0.6, 0.0, rate);
             subLp.set (Svf::lowpass, tuneHz * 0.8, 0.6, 0.0, rate);
         }
@@ -903,7 +903,7 @@ namespace snc::an
     // sibilance softens and the rest of the voice stays. At rest the shelf is flat: with nothing to catch, Hush passes
     // the sound untouched.
     //  AUTO  the threshold follows the voice (set against the whole sound's level, about 300 ms). Off: Amount sets it.
-    //  Amount  how low the threshold sits, how hard it presses and how deep it may cut (up to 20 dB).
+    //  Amount  how low the threshold sits, how hard it presses and how deep it may cut (up to 28 dB).
     //  LISTEN  hear only the band Hush watches.
     //  MERCY  what Hush takes away is not thrown out: it comes back softened (rounded and darkened an octave lower, as a
     //         breath), so a hard de-ess keeps the air of the voice instead of leaving it lisping.
@@ -954,9 +954,9 @@ namespace snc::an
             fullMs += fullC * (all2 / std::max (1, used) - fullMs);
 
             const double a = gAmt.v / 100.0;
-            const double thr = prm.autoThr ? std::max (-45.0, 10.0 * std::log10 (fullMs + 1.0e-12)) - 4.0 - 20.0 * a   // against the voice
+            const double thr = prm.autoThr ? std::max (-49.0 - 20.0 * a, 10.0 * std::log10 (fullMs + 1.0e-12) - 4.0 - 28.0 * a)   // against the voice
                                            : -6.0 - 36.0 * a;                                         // fixed: -6 .. -42 dBFS
-            const double ratio = 2.0 + 8.0 * a, knee = 6.0, maxCut = a * 20.0;
+            const double ratio = 2.0 + 14.0 * a, knee = 6.0, maxCut = a * 28.0;
             const double over = linToDb (env + 1.0e-9) - thr;
             double want;
             if (2.0 * over < -knee) want = 0.0;
@@ -979,7 +979,7 @@ namespace snc::an
                     // the mercy: what was taken, rounded and darkened, given back as breath
                     const double taken = x - y;
                     const double b = breath.process (tn[c].run (taken * 4.0) * 0.25, c);
-                    y += m * 0.7 * b;
+                    y += m * 1.0 * b;
                 }
                 if (lis > 0.0) y += lis * (band[c] - y);
                 f.x[c] = x + mix * (y - x);
@@ -1018,8 +1018,8 @@ namespace snc::an
 
     //==========================================================================
     // V BRAND: the saturator. Six circuits; every one is unity for small signals (Drive moves the point where it starts
-    // to round, it does not turn the sound up), so it adds harmonics to the peaks and leaves the body alone. Kept gentle
-    // on purpose: harmonics compound down a chain, so Drive tops out at 10 dB into the stage and Mix blends it in parallel.
+    // to round, it does not turn the sound up), so it adds harmonics to the peaks and leaves the body alone. Since 0.10
+    // Drive reaches 24 dB into the stage, more of it early on the knob (it was 10 dB, and too subtle), and Mix starts at 100 %.
     //  Tape   the highs are pushed in before the stage and taken back after it (pre- and de-emphasis), so the top
     //         rounds first; a soft tanh, nearly symmetric
     //  Tube   a biased tanh: mostly the second harmonic, warm
@@ -1030,7 +1030,7 @@ namespace snc::an
     //  Tone   a tilt after the stage (darker / brighter), on the saturated sound only
     //  Mix    the saturated sound against the clean (parallel)
     //  AUTO   holds the saturated sound at the clean sound's level, so Drive is judged at the same loudness
-    //  HUNGER the circuit feeds on silence: through a quiet passage it grows hungry (up to 8 dB more drive, over a few
+    //  HUNGER the circuit feeds on silence: through a quiet passage it grows hungry (up to 12 dB more drive, over a few
     //         seconds), so the first notes after a gap bite hard, and it settles as it is fed. What a real tube stage
     //         does as its bias recovers, made into a ritual.
     // Analog: Diode, Fold and Rust run at twice the rate (Os2) on top of their anti-aliasing; each channel's drive is born
@@ -1038,7 +1038,7 @@ namespace snc::an
     class Brand : public Analog
     {
     public:
-        struct Params { bool in = true; int type = 0; double drive = 35.0, tone = 0.0, mix = 60.0; bool autoGain = true; double hunger = 0.0; };
+        struct Params { bool in = true; int type = 0; double drive = 35.0, tone = 0.0, mix = 100.0; bool autoGain = true; double hunger = 0.0; };
 
         Brand() { who = 5; }
 
@@ -1068,7 +1068,7 @@ namespace snc::an
         void set (const Params& p, bool snapNow = false)
         {
             prm = p; fade.set (p.in);
-            gK.t = dbToLin (p.drive * 0.10);
+            gK.t = dbToLin (24.0 * std::pow (p.drive / 100.0, 0.8));   // 0..24 dB, more of it early on the knob (0.10: 0..10 dB, too subtle)
             gMix.t = p.mix / 100.0; gTone.t = p.tone / 100.0;
             for (int i = 0; i < kTypes; ++i) typeW[i].t = i == std::clamp (p.type, 0, kTypes - 1) ? 1.0 : 0.0;
             if (! p.autoGain) gAuto.t = 1.0;
@@ -1093,7 +1093,7 @@ namespace snc::an
             const double fed = std::clamp ((linToDb (hLev + 1.0e-9) + 42.0) / 18.0, 0.0, 1.0);   // -42 dBFS starving, -24 fed
             const double hw = 1.0 - fed;
             hunger += (hw > hunger ? hungerUp : hungerDown) * (hw - hunger);
-            const double k = gK.v * (1.0 + 0.01 * dr() * drift.tick()) * (1.0 + 0.25 * sag()) * dbToLin (8.0 * prm.hunger / 100.0 * hunger);
+            const double k = gK.v * (1.0 + 0.01 * dr() * drift.tick()) * (1.0 + 0.25 * sag()) * dbToLin (12.0 * prm.hunger / 100.0 * hunger);
             const double rb = 0.18 * rust.tick();                     // Rust's wandering bias
             double in2 = 0.0, out2 = 0.0, hsum = 0.0, xsum = 0.0;
             double wet[kMaxCh] {};
@@ -1196,7 +1196,7 @@ namespace snc::an
         }
         void update (bool ramp)
         {
-            const double t = gTone.v * 4.0;   // +-4 dB tilt about 700 Hz
+            const double t = gTone.v * 6.0;   // +-6 dB tilt about 700 Hz
             tiltLo.set (Svf::lowShelf, 700.0, 0.5, -t, rate, ramp);
             tiltHi.set (Svf::highShelf, 700.0, 0.5, t, rate, ramp);
         }
@@ -1229,7 +1229,7 @@ namespace snc::an
     //  Freeze the tail holds for as long as it is on, and nothing new goes in
     // The lows below 90 Hz are kept out of the room, so it never muddies the low end Undertow just fixed.
     //  SEANCE the room is driven by the sound's ghost: it remembers how loud the sound was a moment ago, and when the
-    //         sound falls quiet while that memory is still loud, the room swells and its tail stretches (up to half again
+    //         sound falls quiet while that memory is still loud, the room swells and its tail stretches (up to twice
     //         as long), so the gaps fill with what just passed and the ghost lingers.
     // Analog: every line is born a slightly different length (each instance's room is its own); the tail drifts.
     class Apse : public Analog
@@ -1409,9 +1409,9 @@ namespace snc::an
             const double thenDb = ghostBuf[(size_t) ghostPos];
             ghostBuf[(size_t) ghostPos] = nowDb;
             if (++ghostPos >= ghostLen) ghostPos = 0;
-            const double gw = thenDb > -50.0 ? std::clamp ((thenDb - nowDb) / 24.0, 0.0, 1.0) : 0.0;
+            const double gw = thenDb > -50.0 ? std::clamp ((thenDb - nowDb) / 15.0, 0.0, 1.0) : 0.0;
             ghost += ghostC * (gw * gSeance.v - ghost);
-            const double rt = std::max (0.1, gRt.v) * (1.0 + 0.5 * ghost) * (1.0 + 0.03 * dr() * rtDrift.tick (kCtl));
+            const double rt = std::max (0.1, gRt.v) * (1.0 + 1.0 * ghost) * (1.0 + 0.03 * dr() * rtDrift.tick (kCtl));
             for (int i = 0; i < N; ++i)
             {
                 len[i] = kMs[i] * 0.001 * rate * gScale.v * mul (10u + (uint32_t) i);
@@ -1504,7 +1504,7 @@ namespace snc::an
             for (int c = 0; c < f.n; ++c)
             {
                 io[c] = f.use (c) ? f.x[c] * gain : f.x[c];   // the LFE is only delayed, to stay in time
-                if (ir > 1.0e-4 && f.use (c)) io[c] += ir * (iron[c].process (io[c], (1.0 + 5.0 * ir) * mul (60u + (uint32_t) c), sag()) - io[c]);
+                if (ir > 1.0e-4 && f.use (c)) io[c] += ir * (iron[c].process (io[c], (1.0 + 9.0 * ir) * mul (60u + (uint32_t) c), sag()) - io[c]);
                 if (f.use (c)) pk = std::max (pk, std::abs (io[c]));
             }
             if (prm.truePeak)
