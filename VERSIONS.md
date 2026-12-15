@@ -27,7 +27,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.6.0 | Castbound | 1.19.0 |
-| Matterize | 1.11.0 | Leviathan | 1.14.0 |
+| Matterize | 1.12.0 | Leviathan | 1.14.0 |
 | Warband | 1.20.0 | Loot | 2.9.0 |
 | Beastiary | 1.32.0 | Lich | 3.7.0 |
 | Siegecraft | 2.12.0 |  |  |
@@ -499,6 +499,10 @@ The existing presets were edited (same names and positions; only settings added,
 - Wayfarer: all 14 old presets now set Body, Shoe, Texture, Width and, where they fit, Wetness and Distance.
 - Masquerade: all 14 character presets and the 10 crowd presets now set Mood sliders and Intensity, Sibilance, Plosives, Pitch Steadiness, Glide and Pitch Tracking where they fit.
 - Lich: the old creature presets now set Mouth, De-Ess, Leveler, Gate, Glue, Rot Over Time and Beast (no Punch, Squash, Slam or Crunch: they made presets much louder). The preset test passes.
+
+### Matterize 1.12.0 (2026-12-15): Wet Only replaces Delta Solo
+- The DELTA button is now WET ONLY (parameter `wetonly`; `delta` is gone, so a saved Delta setting is dropped): it plays the processed signal alone, after the limiter and High Tame, whatever Mix says, at the same Match gain; Bypass still wins; crossfaded, no click. Reason: Delta (output minus dry) sounded like the whole effect on heavy presets and like the quiet original on gentle ones.
+- Tested offline on the real processor (synthetic noise, blocks 64 / 512, stereo and mono, all 20 presets): Wet Only at any Mix equals the normal output at Mix 100 bit for bit; Bypass wins; no click on the switch. Window drawn on Linux, 0 layout notes. Not heard in a DAW.
 
 ### Design-system rework: Hollow 1.20.0, Masonry 1.21.0, Atlas 1.16.0 (2026-12-14; `docs/AUDIT_ROOMS.md`): windows drawn on Linux (0 layout notes), engines untouched (tests pass); not seen in a DAW
 - All three: 16 px edge inset, 32 px controls (buttons, switches, selectors, preset bar, header), a 48 px header, 8 px between panels, captions 9.5 to 10.5 pt. Windows are taller (Hollow 940 x 850, Masonry 860 x 744, Atlas 900 x 782).
