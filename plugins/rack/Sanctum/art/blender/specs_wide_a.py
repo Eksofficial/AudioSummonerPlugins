@@ -10,9 +10,9 @@ VEIL = bold(dict(
     controls=[
         dict(k="shroud", x0=380, x1=520, ys=470, ybot=960, fw=30, lit=0.6, shutters=[(470, 512), (912, 956)]),
         dict(k="glow", box=(340, 380, 560, 1000), feather=10, src=("mod", 1, 0, 0.5, 0), flicker=True, id="ghost"),
-        kn(175, 1150, 83, "iron_knurl", 0.25, "HIGH PASS", nums=["20", "", "", "", "1k"], numr=56, pid="vl_hp"),
+        kn(190, 1150, 83, "iron_knurl", 0.25, "HIGH PASS", nums=["20", "", "", "", "1k"], numr=68, pid="vl_hp"),
         dict(k="step", x=CX, y=1150, r=54, style="chicken_brass", pos=["12", "24", "48"], span=90, v=1, label="SLOPE", ldy=84, lr=50, pid="vl_slope"),
-        kn(725, 1150, 83, "iron_knurl", 0.7, "LOW PASS", nums=["1k", "", "", "", "20k"], numr=56, pid="vl_lp"),
+        kn(710, 1150, 83, "iron_knurl", 0.7, "LOW PASS", nums=["1k", "", "", "", "20k"], numr=68, pid="vl_lp"),
         kn(175, 1450, 58, "bakelite_red", 0.2, "DRIVE", pid="vl_drive"),
         lamp(CX, 1440, ("mod", 0, 0, 0.3, 0), col=(1.0, 0.35, 0.05), r=20, style="ember"),
         kn(725, 1450, 64, "bone", 0.15, "HAUNT", pid="vl_haunt"),
