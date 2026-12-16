@@ -155,6 +155,19 @@ namespace sgc
             { "March To The Gates",   { { pJourney, 60 }, { pRoute, 1 }, { pWalk, 45 }, { pReach, 150 }, { pFury, 55 }, { pSpread, 50 }, { pPitchSpread, 30 }, { pVariation, 75 }, { pWall, 100 }, { pWallDist, 120 }, { pHaze, 40 }, { pSwell, 50 }, { pMurmur, 25 }, { pEcho, 30 }, { pArchBear, 30 }, { pWallBear, 0 } } },
             { "Uniform Drilled Line",  { { pFury, 40 }, { pSpread, 20 }, { pPitchSpread, 5 }, { pVariation, 15 }, { pWall, 100 }, { pWallDist, 30 }, { pDrums, 45 }, { pSwell, 40 }, { pMurmur, 25 }, { pHaze, 35 }, { pEcho, 30 }, { pArchBear, -35 }, { pWallBear, 10 } } },
             { "Ragged Mob, Wild Pitch", { { pFury, 80 }, { pSpread, 75 }, { pPitchSpread, 85 }, { pVariation, 95 }, { pWall, 80 }, { pWallDist, 50 }, { pMurmur, 35 }, { pHaze, 25 }, { pSwell, 60 }, { pEcho, 30 }, { pArchBear, 10 }, { pWallBear, -10 } } },
+            // 2.13: presets for the controls the older ones never touched (Dry, Ceiling, From Input, Flank routes, Tide, bearings, extremes)
+            { "Flank Left, Slow Walk", { { pJourney, 30 }, { pRoute, 1 }, { pReach, 280 }, { pWalk, 100 }, { pFury, 45 }, { pSpread, 60 }, { pWall, 70 }, { pWallDist, 80 }, { pWallBear, -70 }, { pCavalry, 40 }, { pCavDist, 70 }, { pCavBear, -120 }, { pHaze, 55 }, { pSwell, 40 } } },
+            { "Flank Right, Short Dash", { { pJourney, 70 }, { pRoute, 2 }, { pReach, 25 }, { pWalk, 8 }, { pFury, 70 }, { pSpread, 50 }, { pWall, 85 }, { pWallDist, 30 }, { pWallBear, 80 }, { pArchers, 40 }, { pArchBear, 110 }, { pHaze, 30 }, { pEcho, 25 } } },
+            { "Pushed Back",           { { pFury, 65 }, { pTide, -100 }, { pEbb, 75 }, { pSpread, 55 }, { pWall, 90 }, { pWallDist, 50 }, { pCavalry, 50 }, { pHaze, 65 }, { pEcho, 55 }, { pSwell, 60 } } },
+            { "Advance of the Host",   { { pFury, 60 }, { pTide, 100 }, { pEbb, 10 }, { pSpread, 45 }, { pWall, 100 }, { pWallDist, 25 }, { pDrums, 70 }, { pHorns, 55 }, { pHaze, 30 }, { pEcho, 20 }, { pSwell, 50 } } },
+            { "Siege From The Rear",   { { pFury, 50 }, { pSiege, 90 }, { pSiegeDist, 60 }, { pSiegeBear, 170 }, { pWall, 40 }, { pWallDist, 150 }, { pWallBear, -150 }, { pArchers, 15 }, { pCavalry, 0 }, { pReverb, 40 }, { pDecay, 4.5f }, { pHaze, 55 } } },
+            { "Whisper Before Dawn",   { { pFlow, 0 }, { pFury, 3 }, { pSwell, 10 }, { pSpread, 20 }, { pMurmur, 100 }, { pRoar, 0 }, { pDrums, 0 }, { pHorns, 5 }, { pWall, 10 }, { pWallDist, 200 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 55 }, { pDecay, 6.0f }, { pLevel, 6 }, { pHaze, 90 }, { pEcho, 55 } } },
+            { "Close and Clear",       { { pFlow, 0 }, { pFury, 100 }, { pSwell, 85 }, { pSpread, 10 }, { pRoar, 100 }, { pMurmur, 0 }, { pWall, 100 }, { pWallDist, 8 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 12 }, { pDecay, 0.3f }, { pLevel, 0 }, { pHaze, 5 }, { pEcho, 0 } } },
+            { "Short Wave, Fast Battle", { { pFlow, 1 }, { pWaveLen, 20 }, { pFury, 70 }, { pDrums, 80 }, { pDrumSync, 1 }, { pHorns, 60 }, { pRoar, 60 }, { pWall, 70 }, { pHaze, 45 } } },
+            { "One Long Campaign",     { { pFlow, 1 }, { pWaveLen, 240 }, { pFury, 55 }, { pDrums, 60 }, { pHorns, 50 }, { pRoar, 50 }, { pWall, 60 }, { pWallDist, 120 }, { pSiege, 30 }, { pSiegeDist, 240 }, { pHaze, 60 }, { pEcho, 45 }, { pDecay, 5.0f } } },
+            { "Battle Under Your Sound", { { pFromInput, 1 }, { pDry, 50 }, { pFury, 45 }, { pWall, 60 }, { pArchers, 20 }, { pCavalry, 15 }, { pHaze, 55 }, { pEcho, 35 }, { pSwell, 40 } } },
+            { "Loaded Sounds Only",    { { pFromInput, 0 }, { pFury, 55 }, { pWall, 80 }, { pHaze, 50 }, { pEcho, 40 } } },
+            { "Safe Ceiling",          { { pFury, 90 }, { pSwell, 70 }, { pRoar, 90 }, { pDrums, 70 }, { pWall, 100 }, { pCeiling, -6 }, { pLevel, 6 }, { pHaze, 40 } } },
         };
         return p;
     }
