@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.23.0 |
-| | | Vessel | 2.5.0 |
+| | | Vessel | 2.6.0 |
 | | | Exorcist | 2.3.0 |
 | | | Herald | 1.8.0 |
 | | | Coven | 1.9.0 |
@@ -117,6 +117,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Vessel 2.6.0 (2026-12-16): 14 new presets, 7 old ones tuned
+Owner asked for a check of the preset values and a wider spread of the controls. Audit: nearly every preset sat at a control's end stop; Ichor and Pitch were never used (Elixir once), Mix and Extra Wall never, Ceiling was always -1 dB, no low crossover, Storm only at 70 and 100, Hush only at 100.
+- New (51 presets): Gentle: Smooth Tone, Presence Touch, Glue Whisper; Parallel: Glue (Mix 55), Heat (Mix 70); Tame: Resonance Hunter (Ichor, 64 bands), Notch Wall (Extra Wall at 3 kHz); Level: Slow Leveler (Mead); Clean: Gentle Hush (40 to 65); Bass: Tight Low End (split at 120 Hz), Sub Lift (Ceiling -2); Dialogue: Even and Safe (Ceiling -3); Voice: Warm Radio; Storm: Subtle (25).
+- Old presets tuned: Big: Nice Ceiling -2; Big: Quiet Floor Hush 85 (was 100); Voice: Telephone Ceiling -2; Tails: Longer on Mead; Big: Mids on Chrism with crossovers 200 / 3500; Big: Highs on Elixir with Zone 2 | 3 at 5 kHz; Big: Lows with Zone 1 | 2 at 150 Hz. Every Output was refitted with `tests/t_calib.cpp`.
+- `tests/t_presets.cpp`: 51 of 51 say what they do and do it, worst loudness error 0.09 dB, highest peak -0.30 dBFS. Synthetic sound only; not heard. Sessions are unaffected (parameters unchanged).
+- Website text (`website/plugins/Vessel.json`) now says 51 presets (manual not rebuilt).
 
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.
