@@ -16,7 +16,11 @@ on:
         type: boolean
         default: true
       mac:
-        description: 'Also build macOS'
+        description: 'Also build macOS (Apple Silicon)'
+        type: boolean
+        default: false
+      mac_intel:
+        description: 'macOS: universal binary (adds Intel, about twice the compile time)'
         type: boolean
         default: false
       linux:
@@ -63,6 +67,7 @@ jobs:
       plugin: ${{ matrix.plugin }}
       windows: ${{ inputs.windows == true }}
       mac: ${{ inputs.mac == true }}
+      mac_intel: ${{ inputs.mac_intel == true }}
       linux: ${{ inputs.linux == true }}
 
   # One download for the whole run: every plugin's zip from the jobs above, merged into a single artifact

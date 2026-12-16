@@ -24,6 +24,11 @@ on:
         required: false
         type: boolean
         default: false
+      # macOS builds Apple Silicon only (half the compile time) unless this is true: then a universal binary (arm64 + x86_64).
+      mac_intel:
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   windows:
@@ -62,7 +67,7 @@ jobs:
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_MAXSIZE: 400M
+      CCACHE_MAXSIZE: 600M
       CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
@@ -79,15 +84,32 @@ jobs:
         with:
           path: .ccache
           key: ccache-macos-${{ inputs.plugin }}-${{ github.sha }}
-          restore-keys: ccache-macos-${{ inputs.plugin }}-
+          # a plugin with no cache of its own starts from any other plugin's: the JUCE modules (most of the work) are the same
+          restore-keys: |
+            ccache-macos-${{ inputs.plugin }}-
+            ccache-macos-
+
+      # JUCE is cloned once and kept (the configure step would otherwise fetch it every run)
+      - name: Restore JUCE source
+        id: juce
+        uses: actions/cache@v4
+        with:
+          path: juce-src
+          key: juce-src-8.0.6
+
+      - name: Fetch JUCE (first run only)
+        if: steps.juce.outputs.cache-hit != 'true'
+        run: git clone --depth 1 --branch 8.0.6 https://github.com/juce-framework/JUCE.git juce-src
 
       - name: Read version
         shell: bash
         run: echo "VERSION=$(tr -d '[:space:]' < plugins/*/${{ inputs.plugin }}/VERSION)" >> "$GITHUB_ENV"
 
       # Without a deployment target the plugin would load only on the runner's own macOS version or newer.
-      - name: Configure (universal binary, macOS 10.15 and later)
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15
+      - name: Configure (macOS 10.15 and later)
+        run: |
+          if [ "${{ inputs.mac_intel }}" = "true" ]; then ARCHS="arm64;x86_64"; else ARCHS="arm64"; fi
+          cmake -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=$ARCHS" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15 "-DFETCHCONTENT_SOURCE_DIR_JUCE=$PWD/juce-src"
 
       - name: Build ${{ inputs.plugin }}
         run: cmake --build build --config Release --target ${{ inputs.plugin }}_VST3 --parallel
