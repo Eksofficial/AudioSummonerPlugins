@@ -37,7 +37,7 @@ public:
     // plain 7.1 with the LFE Guard neutral. See buildParams().
     juce::AudioProcessorParameter* getBypassParameter() const override { return apvts.getParameter ("bypass"); }
 
-    static constexpr int numPresets = 8;
+    static constexpr int numPresets = 19;
     static const char* presetNames[numPresets];
 
     int getNumPrograms() override { return numPresets; }

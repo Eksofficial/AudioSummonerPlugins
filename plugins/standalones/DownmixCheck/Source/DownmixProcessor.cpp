@@ -2,6 +2,7 @@
 #include "SummonerKit/SkGuard.h"
 #include "SummonerKit/SkStandalone.h"
 #include "DownmixEditor.h"
+#include "DownmixPresets.h"
 #include <cmath>
 
 const char* DownmixCheckAudioProcessor::channelNames[DownmixCheckAudioProcessor::numCh] =
@@ -9,27 +10,17 @@ const char* DownmixCheckAudioProcessor::channelNames[DownmixCheckAudioProcessor:
 
 const char* DownmixCheckAudioProcessor::presetNames[DownmixCheckAudioProcessor::numPresets] =
     { "Flat 7.1", "Check stereo", "Check mono", "Console 5.1", "Small speakers (bass managed)",
-      "LFE safe", "Stereo, loud surrounds", "Stereo with LFE (normalised)" };
+      "LFE safe", "Stereo, loud surrounds", "Stereo with LFE (normalised)",
+      "Check quad (L R Ls Rs)", "Stereo, Dolby style", "Stereo, Lt/Rt matrix", "Stereo, dialogue first (custom)",
+      "Mono, Dolby style", "Bass managed, 120 Hz", "Large speakers, 60 Hz", "No sub (LFE muted)",
+      "Sub polarity check", "Cinema LFE guard", "Stereo, 6 dB headroom" };
 
 namespace
 {
-    // listenMode, coefSet, customCentreDb, customSideDb, customRearDb, foldLfe, lfeFoldDb,
-    // normalise, bassMode, xoverHz, lfeCeilingDb, lfeLowpass, lfePolarity, lfeMute, outputTrimDb
-    const char* presetIds[15] = { "listenMode", "coefSet", "customCentreDb", "customSideDb", "customRearDb", "foldLfe", "lfeFoldDb",
-                                  "normalise", "bassMode", "xoverHz", "lfeCeilingDb", "lfeLowpass", "lfePolarity", "lfeMute", "outputTrimDb" };
-    constexpr int nPresetIds = 15;
-
-    const float presetValues[DownmixCheckAudioProcessor::numPresets][nPresetIds] =
-    {
-        { 0, 0, -3, -3, -3, 0,   0, 0, 0,  80,  0, 0, 0, 0, 0 },   // Flat 7.1: everything neutral
-        { 2, 0, -3, -3, -3, 0,   0, 0, 0,  80, -3, 1, 0, 0, 0 },   // Check stereo (ITU), LFE low-passed
-        { 3, 0, -3, -3, -3, 0,   0, 1, 0,  80, -3, 0, 0, 0, 0 },   // Check mono (ITU), normalised so the fold cannot clip
-        { 1, 0, -3, -3, -3, 0,   0, 0, 0,  80, -3, 1, 0, 0, 0 },   // Console 5.1 (ITU), LFE low-passed
-        { 1, 0, -3, -3, -3, 0,   0, 0, 1, 100, -3, 1, 0, 0, 0 },   // Small speakers: lows go to the LFE (crossover 100 Hz)
-        { 2, 0, -3, -3, -3, 0,   0, 0, 0,  80, -6, 1, 0, 0, 0 },   // LFE safe: low-passed, -6 dB ceiling
-        { 2, 1, -3, -1.5f, -1.5f, 0,   0, 0, 0,  80, -3, 0, 0, 0, 0 },   // Stereo, loud surrounds (the Custom values match them)
-        { 2, 0, -3, -3, -3, 1, -10, 1, 0,  80, -3, 1, 0, 0, 0 },   // Stereo with the LFE folded in, peak-safe
-    };
+    const char* const* presetIds = dmxpresets::ids;
+    constexpr int nPresetIds = dmxpresets::nIds;
+    const float (&presetValues)[dmxpresets::count][dmxpresets::nIds] = dmxpresets::values;
+    static_assert (DownmixCheckAudioProcessor::numPresets == dmxpresets::count, "preset count");
 }
 
 juce::String DownmixCheckAudioProcessor::paramHelp (const juce::String& id) const

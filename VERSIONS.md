@@ -107,7 +107,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Blinkstep | 0.1.0 |
 | | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.12.0 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.13.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
 | Masonry | 1.21.0 | | |
@@ -124,6 +124,12 @@ Owner asked for a check of the preset values and a wider spread of the controls.
 - Old presets tuned: Big: Nice Ceiling -2; Big: Quiet Floor Hush 85 (was 100); Voice: Telephone Ceiling -2; Tails: Longer on Mead; Big: Mids on Chrism with crossovers 200 / 3500; Big: Highs on Elixir with Zone 2 | 3 at 5 kHz; Big: Lows with Zone 1 | 2 at 150 Hz. Every Output was refitted with `tests/t_calib.cpp`.
 - `tests/t_presets.cpp`: 51 of 51 say what they do and do it, worst loudness error 0.09 dB, highest peak -0.30 dBFS. Synthetic sound only; not heard. Sessions are unaffected (parameters unchanged).
 - Website text (`website/plugins/Vessel.json`) now says 51 presets (manual not rebuilt).
+
+### DownmixCheck 1.13.0 (2026-12-16): 11 new presets (19), LFE safe heard as 7.1
+Preset check, as for Vessel. Findings: only 8 presets; Quad listen, Dolby style, Custom and Lt/Rt coefficients, crossovers other than 80 / 100 Hz, LFE Mute, LFE Polarity and Output Trim were in none; and Check stereo and LFE safe sounded identical (both stereo, where the LFE is not heard, so the -6 dB ceiling did nothing you could hear).
+- Old preset changed: LFE safe now listens to the 7.1 (the LFE guard is audible). The other seven are unchanged and keep their place (saved sessions store the index).
+- New, at the end of the list: Check quad (L R Ls Rs), Stereo Dolby style, Stereo Lt/Rt matrix, Stereo dialogue first (Custom: centre -1.5, sides -4.5, rear -6), Mono Dolby style, Bass managed 120 Hz, Large speakers 60 Hz, No sub (LFE muted), Sub polarity check, Cinema LFE guard (ceiling -10), Stereo 6 dB headroom (trim -6).
+- The table moved to `Source/DownmixPresets.h` (plain C++); `tests/preset_test.cpp`: ranges, finite output, the LFE ceiling, no near-duplicates (a 3 s 7.1 program with a 45 Hz LFE tone and a 90 Hz tone in L and R), and that mute, trim, quad, stereo, polarity and the cinema guard do what they say. `downmix_test` still passes. The processor was syntax-checked with JUCE 8.0.6; no window change, not built for a DAW, not heard.
 
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.
