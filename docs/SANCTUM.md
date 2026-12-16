@@ -19,7 +19,7 @@ saturation, etc. not super clean)", "a tool to mix and fix issues quickly such a
   lit push keys, displays sunk behind glass. This replaces the "no drop shadows or bevels" rule below for Sanctum. Textures are made once.
 - **Sound:** Veil, Litany, Binding and the new Undertow (bay VI, in place of the empty bay) are built in `Source/SanctumModules.h`
   (in the plugin, not the kit). Each drifts a little per channel (deterministic, about 0.3 Hz, under 1 % of a corner), and saturates in
-  its own way through first-order anti-aliased tanh: Veil's Drive (0..18 dB, between its high and low pass; slope changes fade), Litany's
+  its own way through first-order anti-aliased tanh: Veil's Drive (0..20 dB, between its high and low pass; slope changes fade), Litany's
   "iron" (lows only) and passive shelf interaction (a low shelf cut leaves a small bump above it), Binding's colour that rises with gain
   reduction (Opto, VCA, FET with grit, Glue each its own knee, detector and release), Undertow's harmonics on Weight.
 - **Undertow** (`un_in`, `un_weight` -100..100 %, `un_tune` 30..160 Hz, `un_room` 0..100 %): left of centre tightens (a low shelf that
@@ -41,7 +41,7 @@ estimate how long to build all 13 planned ones", and a reference photo of silver
 - **Hush:** a band-pass detector around Freq (0.8x to 1.8x), a dynamic high shelf from 0.75x Freq that is flat (exact) at rest, ratio
   2..10, up to 20 dB of cut with Amount; Auto puts the threshold 4 dB (plus Amount) under the voice's own level; Listen plays the band.
 - **Brand:** Tape (pre/post emphasis), Tube (biased), Iron (lows), Diode (asymmetric), Fold, Rust (a wandering bias and a little grit),
-  all first-order anti-aliased, unity for small signals, silent in silence; Drive 0..10 dB, Tone tilt +-4 dB at 700 Hz, parallel Mix,
+  all first-order anti-aliased, unity for small signals, silent in silence; Drive 0..24 dB (more of it early on the knob), Tone tilt +-6 dB at 700 Hz, parallel Mix (100 % by default),
   Auto Gain (holds the level, 0.5..2x), 30 ms crossfade between types.
 - **Apse:** 8 delay lines with a Householder matrix, two sets of four allpass diffusers, one-pole damping per room, slow line wobble;
   rooms Chamber, Small Hall, Cathedral, Plate, Crypt, Forest; Size, Decay (RT60), Pre-delay up to 210 ms, Mix; Duck (-9 dB under the
@@ -55,6 +55,12 @@ estimate how long to build all 13 planned ones", and a reference photo of silver
   plate, knob style (new: `modular`, `chicken` pointer, `ledring`, `ivory`), type, screen colour, decoration (`Face::deco`) and wordmark.
   Ferro & Sons (Veil), Halvorsen Broadcast (Litany), Signal Works (Hush), Marlowe Electronics (Binding), Atelier Noir (Brand),
   Bramble & Co. (Undertow, walnut), Lumen Hall (Apse), Kessler Instruments (Measure). No real maker's panel or name is copied. Meters wired: Hush cut, Brand heat, Apse window, Measure LUFS and limiter, latency.
+
+**0.9.0 (2026-12-14, Kristoff: "Wider plates ... the text and various controls to take more space, more readable"; "6 bays but rework the layout so there is no black space"; "Fix and render"):**
+see VERSIONS.md "Sanctum 0.9.0". A bay is 219 x 500 (`Card::kW`); the rack (`Window`) is 1402 x 608 with six bays every 223 points from the top at 58 and the footer at 568;
+no VIEW button. The wide specs are `art/blender/specs_wide_a.py` to `_d.py` (gathered by `specs_wide.py`), written with the helpers in `wide.py` (minimum and label sizes,
+bigger toggles); render each with `PLATE_W=900 python3 -I export.py NAME`, Flagellant with `PLATE_W=900 python3 -I flagellant.py <dir>`, then `python3 -I rack.py <dir>`.
+`export.py NAME 32 LABEL[,LABEL]` re-renders only those controls (the plate, glows and rows stay). See docs/SANCTUM_RERENDER.md.
 
 **0.7.0 (2026-12-14, Kristoff: presets had no dropdown and too few, each module needs its own, controls and text too small, layout like Conflagration):**
 see VERSIONS.md "Sanctum 0.7.0". The window is a `sk::rite::Editor` (`RackEditor`) with the rack in its stage (`Window`, 1320 x 800); VIEW BIG (1.4x, six bays) or ALL;
@@ -135,9 +141,12 @@ and no second page: everything a module has is on its faceplate.
   slot numeral, the IN key and the module's own preset `< >`.
 - **Bypassed:** IN unlit, the light off, the whole bay at 42 % (the house rule for inactive controls).
 - **Empty bay:** dashed hairline, a `+` key, "raise an altar"; opens the module picker.
-- **The Side Chapel:** the parallel module sits in a bay like any other, with a gold `chapel` tag; the footer says where it taps from and where it
-  returns. One chapel module at most.
-- **Footer:** The Side Chapel line, latency, a 7.1 output meter with LUFS and true peak, the credit line.
+- **The Side Chapel:** the parallel module sits in a bay like any other, with a gold `chapel` tag; the footer says where it taps from, where it
+  returns and how much of it is mixed in. One chapel module at most. Since 0.10.1 its Blend slider sits on bay VII's own bar, right of the
+  card's preset chooser (`kBlendW` 96 points); the dry chain always passes, so Blend only adds the chapel on top of it.
+- **Case (0.11.0):** a Blender render, `Assets/rack_frame.jpg` from `art/blender/rack_frame.py`: walnut cheeks, a brass top rail with the bays' tapped holes
+  and a slot for the engraving, leather behind the bays, an iron footer plate. The editor draws the bay shadows, the rail text and the footer panels on it.
+- **Footer:** The Side Chapel line (with Blend's share), latency, a 7.1 output meter with LUFS and true peak, the credit line.
 
 **Taken from the design AI's pass:** the bay layout, parchment and brass for Hush, Binding and Brand, the S CUT readout under Hush, Measure's
 screen with the LUFS figure. **Not taken:** 10 to 22 px radii, drop shadows and bevels, JetBrains Mono labels, unused success / warning /
@@ -150,7 +159,7 @@ Console-based modules take the console's engine with fewer controls; new ones ar
 |---|---|---|---|
 | Veil | Filter | Vane | High Pass, Low Pass, Slope (12 / 24 / 48), Drive |
 | Litany | EQ | Reckoner | 4 bands (Gain, Freq), Bell / Shelf |
-| Binding | Compressor | Reckoner | Character (Opto / VCA / FET / Glue, a `< >` picker), Threshold, Ratio, Attack, Release, Makeup, Auto, SC HP, needle meter |
+| Binding | Clean compressor (no colour since 0.9.0) | Reckoner | Character (Opto / VCA / FET / Glue, a `< >` picker), Threshold, Ratio, Attack, Release, Makeup, Auto, SC HP, needle meter |
 | Vigil | Gate | Warden | Threshold, Range, Attack, Release, AUTO |
 | Hush | De-esser | Warden | Frequency, Amount, AUTO, Listen |
 | Seal | Limiter | Warden | Ceiling, Release, Gain |
@@ -170,7 +179,7 @@ Console-based modules take the console's engine with fewer controls; new ones ar
 | Measure | Loudness Target | new (Hallmark's guard) | Target (-14 / -16 / -18 / -23 LUFS), Gain, Ceiling, Release, Look-ahead, True Peak |
 | Pilgrim | Distance | new (game) | Distance, Air Loss, Room (the kit's Distance curve, `SkDistance.h`) |
 
-Binding's Character picker may make Shackle unneeded: decide before building.
+Binding is the clean one since 0.9.0 (its characters differ in movement only), which keeps it apart from Shackle (colour), Flagellant (character) and Covenant (bus).
 
 ## Chain features
 - **DELTA:** the whole chain against the dry input. **MATCH:** the output held at the input's loudness (as Matterize's MATCH: K-weighted, turned down

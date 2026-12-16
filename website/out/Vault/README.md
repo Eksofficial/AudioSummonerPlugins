@@ -2,7 +2,7 @@
 
 *A reverb whose room is a number you can change*
 
-**32** presets · **35** controls · **1.1.1** current version · **Key** one-time, works offline
+**53** presets · **35** controls · **1.9.0** current version · **Key** one-time, works offline
 
 ## What it is
 

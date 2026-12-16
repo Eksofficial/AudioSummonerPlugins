@@ -11,7 +11,7 @@
    "sources"
   ],
   [
-   "1.7.12",
+   "1.9.0",
    "current version"
   ],
   [
@@ -84,9 +84,16 @@
    "note": "Version 1.4.5."
   },
   {
-   "title": "Presets and version 1.7.12",
+   "title": "New in 1.9.0",
+   "bullets": [
+    "Every plugin now answers the link, the instruments and Warband included. The picker scrolls through all of them, a bound tile unbinds when clicked, a plugin takes 24 threads and says so when it is full, and adding a thread tells your DAW the project changed.",
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+   ]
+  },
+  {
+   "title": "Presets and version 1.9.0",
    "paras": [
-    "**8 presets** ship with Puppeteer 1.7.12."
+    "**8 presets** ship with Puppeteer 1.9.0."
    ],
    "bullets": [
     "Blank Strings",
@@ -102,7 +109,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Puppeteer is free: no key is needed. Version 1.7.12."
+    "Puppeteer is free: no key is needed. Version 1.9.0."
    ]
   }
  ],

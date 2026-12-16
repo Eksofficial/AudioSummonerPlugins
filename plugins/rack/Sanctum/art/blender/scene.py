@@ -1,5 +1,5 @@
 """Build and render one Sanctum faceplate in Blender (python3.13 + bpy). 1 BU = 1 mm; the plate faces +z."""
-import bpy, math, os, sys, time
+import hashlib, bpy, math, os, sys, time
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))
 import bparts as P, maps as M, sart as S, sigils as G
@@ -205,14 +205,15 @@ def slider(c, vertical=True):
     return at(o, x, y)
 
 def toggle(c):
-    R = L(c.get("tr", 20))
-    nut = P.lathe("nut", [(0, 0), (R * 0.4, 1.0), (R * 0.95, 1.0), (R, 0.8), (R, 0.1), (R * 0.95, 0)], 6, MAT("steel"))
+    R = L(c.get("tr", 20)); B = 1.3 * R   # the wide plates: nut and bat a third bigger across, the bat no longer (so it keeps clear of the labels)
+    nut = P.lathe("nut", [(0, 0), (B * 0.4, 1.0), (B * 0.95, 1.0), (B, 0.8), (B, 0.1), (B * 0.95, 0)], 6, MAT("steel"))
     nut.rotation_euler[2] = math.radians(30)
-    bush = P.lathe("bush", [(0.42 * R, 2.6), (0.5 * R, 2.5), (0.5 * R, 0.9)], 48, MAT("steel"), mod=lambda th, r, z: 0.03 * R * np.sin(z * 18))
+    bush = P.lathe("bush", [(0.42 * B, 2.6), (0.5 * B, 2.5), (0.5 * B, 0.9)], 48, MAT("steel"), mod=lambda th, r, z: 0.03 * B * np.sin(z * 18))
     up = c.get("v", 1) == 1
-    bat = P.lathe("bat", [(0, 6.2), (0.14 * R, 6.15), (0.2 * R, 5.9), (0.2 * R, 5.6), (0.12 * R, 5.3), (0.09 * R, 1.5), (0.14 * R, 1.0)], 48, MAT("steel"))
+    bat = P.lathe("bat", [(0, 6.2), (0.14 * B, 6.15), (0.2 * B, 5.9), (0.2 * B, 5.6), (0.12 * B, 5.3), (0.09 * B, 1.5), (0.14 * B, 1.0)], 48, MAT("steel"))
     bat.location = (0, 0, 2.3); bat.rotation_euler[0] = -0.55 if up else 0.55
     o = join([nut, bush, bat], "toggle"); P.bevel(o, 0.04, 2)
+    f = c.get("ts", 1.0); o.scale = (f, f, 0.5)   # half as tall: a tall bat threw a long thin shadow over OUT; seen from above it looks the same
     return at(o, c["x"], c["y"])
 
 def button(c):
@@ -239,7 +240,7 @@ def lamp(c):
     return at(o, c["x"], c["y"])
 
 def screws():
-    for x, y in [(60, 60), (540, 60), (60, 2040), (540, 2040)]:
+    for x, y in [(60, 60), (M.PW - 60, 60), (60, M.PH - 60), (M.PW - 60, M.PH - 60)]:
         R = L(15)
         h = P.lathe("screw", [(0, 1.1), (0.5 * R, 1.0), (0.85 * R, 0.7), (R, 0.3), (R, 0), (0.9 * R, -0.1)], 96, MAT("brass"))
         slot = P.box("slot", 2.4 * R, 0.22 * R, 1.0, (0, 0, 1.0), None, 0.0)
@@ -271,9 +272,9 @@ def face_texture(c, n=1024):
     f = S.font("SpectralMedium.ttf", 21 * k); f2 = S.font("IMFellEnglishSC.ttf", 26 * k); f3 = S.font("SpectralMedium.ttf", 13 * k)
     for db, t in marks:
         d.text(P2(Rs + 30 * k, A(db)), t, font=f, fill=255, anchor="mm")
-    d.text(tp(300, 690), "GUILT", font=f2, fill=255, anchor="mm")
-    d.text(tp(300, 718), "dB  REDUCTION", font=f3, fill=255, anchor="mm")
-    d.text(tp(300, 808), "ORDO PONDERIS", font=f3, fill=255, anchor="mm")
+    d.text(tp(cx, cy + 50), "GUILT", font=f2, fill=255, anchor="mm")
+    d.text(tp(cx, cy + 78), "dB  REDUCTION", font=f3, fill=255, anchor="mm")
+    d.text(tp(cx, cy + 168), "ORDO PONDERIS", font=f3, fill=255, anchor="mm")
     I = S.blur(np.asarray(ink, np.float32) / 255, 0.6); Rr = S.blur(np.asarray(red, np.float32) / 255, 0.6)
     img = img * (1 - 0.9 * I[..., None]) + np.array([0.02, 0.015, 0.01]) * 0.9 * I[..., None]
     img = img * (1 - 0.85 * Rr[..., None]) + np.array([0.30, 0.02, 0.012]) * 0.85 * Rr[..., None]
@@ -343,13 +344,17 @@ def arch_pts(x0, x1, ys, r, ybot, n=40, inner=0):
 
 def reliquary(c):
     x0, x1, ys, r, yb = c["x0"], c["x1"], c["ys"], c["r"], c["ybot"]
+    # the fixed parts below (tympanum, guides, tape, head, banner) were drawn for x0, x1 = 80, 520 and ys = 420: they follow the
+    # reliquary's centre and width, and its height by c["sy"] (default: the width's scale)
+    cx_, s_ = (x0 + x1) / 2, (x1 - x0) / 440; sy_ = c.get("sy", s_)
+    T = lambda px, py: (cx_ + (px - 300) * s_, ys + (py - 420) * sy_)
     outer = [mm(*p) for p in arch_pts(x0, x1, ys, r, yb)]
     win = [mm(*p) for p in [(c["wx0"], ys), (c["wx1"], ys), (c["wx1"], c["wbot"]), (c["wx0"], c["wbot"])]]
     fr = P.curve_outline("frame", [outer, win], 3.0, MAT("brass"), bev=0.35)
     # inner bead and outer bead
     bead = P.curve_outline("bead", [[mm(*p) for p in arch_pts(x0 + 10, x1 - 10, ys, r - 10, yb - 10)], [mm(*p) for p in [(c["wx0"] - 8, ys - 8), (c["wx1"] + 8, ys - 8), (c["wx1"] + 8, c["wbot"] + 8), (c["wx0"] - 8, c["wbot"] + 8)]]], 0.5, MAT("brass_dark"), bev=0.2, z=3.0)
     # tympanum relief: the ouroboros raised on the pointed head
-    k, sx, sy, sz = c["tymp"]; n = 320; X0, X1, Y0, Y1 = 150, 450, 190, 410
+    k, sx, sy, sz = c["tymp"]; n = int(320 * s_); (X0, Y0), (X1, Y1) = T(150, 190), T(450, 410)
     m, _ = G.sigil_mask(k, n, int(n * (Y1 - Y0) / (X1 - X0)), (sx - X0) / (X1 - X0) * n, (sy - Y0) / (X1 - X0) * n, sz * n / (X1 - X0), S.Rng(3))
     m = S.blur(np.clip(m, 0, 1), 0.7)
     ny = m.shape[0]; yy, xx = np.mgrid[0:ny, 0:n]
@@ -381,11 +386,11 @@ def reliquary(c):
         hb = P.lathe("hub", [(0.1 * R, -0.5), (0.2 * R, -0.6), (0.24 * R, -0.95), (0.24 * R, -1.3)], 64, MAT("steel"))
         o = join([fl, hb], "reel"); at(o, rx, ry, 0, i * 0.9 + 0.3)
     hx, hy = c["head"]
-    hd = P.box("head", L(64), L(30), 1.8, (*mm(hx, hy), -2.0), MAT("steel"), 0.4)
+    hd = P.box("head", L(64 * s_), L(30 * sy_), 1.8, (*mm(hx, hy), -2.0), MAT("steel"), 0.4)
     for gx in (240, 360):
-        at(P.lathe("guide", [(0, 0.2), (L(9), 0.15), (L(10), -0.3), (L(10), -2.9)], 48, MAT("steel")), gx, 790)
+        at(P.lathe("guide", [(0, 0.2), (L(9 * s_), 0.15), (L(10 * s_), -0.3), (L(10 * s_), -2.9)], 48, MAT("steel")), *T(gx, 790))
     cu = bpy.data.curves.new("tape", "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = 0.05; cu.extrude = 0.55
-    sp = cu.splines.new("POLY"); P_ = [(146, 640), (231, 790), (260, 815), (340, 815), (369, 790), (454, 640)]
+    sp = cu.splines.new("POLY"); P_ = [T(*q) for q in [(146, 640), (231, 790), (260, 815), (340, 815), (369, 790), (454, 640)]]
     sp.points.add(len(P_) - 1)
     for p, q in zip(sp.points, P_): p.co = (*mm(*q), -1.8, 1)
     to = bpy.data.objects.new("tape", cu); P.link(to); cu.materials.append(MAT("tape"))
@@ -393,11 +398,11 @@ def reliquary(c):
     gl.scale = (vx1 - vx0 + 1.5, vy1 - vy0 + 1.5, 1); gl.data.materials.append(P.glass_mat("pane", (0.92, 0.9, 0.82), 0.04))
     # banner with raised title
     b0, b1, t = c["banner"]
-    pts = [(78, b0), (522, b0), (500, (b0 + b1) / 2), (522, b1), (78, b1), (100, (b0 + b1) / 2)]
+    pts = [(T(x_, 0)[0], y_) for x_, y_ in [(78, b0), (522, b0), (500, (b0 + b1) / 2), (522, b1), (78, b1), (100, (b0 + b1) / 2)]]
     ban = P.curve_outline("banner", [[mm(*p) for p in pts]], 1.4, MAT("blackiron"), bev=0.25)
     cu = bpy.data.curves.new("title", "FONT"); cu.body = t; cu.font = bpy.data.fonts.load(os.path.join(S.FONTS, "CinzelBold.ttf"))
-    cu.size = L(58); cu.extrude = 0.18; cu.bevel_depth = 0.05; cu.align_x = "CENTER"; cu.align_y = "CENTER"; cu.space_character = 1.15
-    to = bpy.data.objects.new("title", cu); P.link(to); to.location = (*mm(300, (b0 + b1) / 2), 1.62); cu.materials.append(MAT("brass_bright"))
+    cu.size = L(58 * s_); cu.extrude = 0.18; cu.bevel_depth = 0.05; cu.align_x = "CENTER"; cu.align_y = "CENTER"; cu.space_character = 1.15
+    to = bpy.data.objects.new("title", cu); P.link(to); to.location = (*mm(cx_, (b0 + b1) / 2), 1.62); cu.materials.append(MAT("brass_bright"))
 
 def hood(c):
     r0, r1 = L(c["r0"]), L(c["r1"])
@@ -447,9 +452,9 @@ def chain(c):
 
 def strap(c):
     y0, y1 = c["y0"], c["y1"]; (_, b0), (_, b1) = mm(0, y1), mm(0, y0)
-    s = P.box("strap", 38.1 + 0.6, b1 - b0, 1.2, (0, (b0 + b1) / 2, 0.55), MAT("leather"), 0.3)
+    s = P.box("strap", M.PW / P.PX + 0.6, b1 - b0, 1.2, (0, (b0 + b1) / 2, 0.55), MAT("leather"), 0.3)
     for yy in (y0 + 9, y1 - 9):
-        for x in np.arange(16, 590, 15):
+        for x in np.arange(16, M.PW - 10, 15):
             if abs(x - c["buckle"]) < 46: continue
             at(P.box("st", L(8), L(2.4), 0.25, (0, 0, 1.18), MAT("thread"), 0.05), x, yy)
     bx = c["buckle"]; w, h = 64, (y1 - y0) + 34
@@ -464,7 +469,9 @@ BUILD = dict(knob=knob, step=chicken, vslider=lambda c: slider(c, True), hslider
 
 def build(spec, seed=3):
     t = time.time()
-    cache = f"/tmp/bl/maps_{spec['name']}.npz"
+    # the cache is keyed by the plate's width and the spec itself, so an edited spec never reuses old maps
+    key = hashlib.sha1(repr((M.PW, seed, sorted((k, repr(v)) for k, v in spec.items()))).encode()).hexdigest()[:10]
+    os.makedirs("/tmp/bl", exist_ok=True); cache = f"/tmp/bl/maps_{spec['name']}_{key}.npz"
     if os.environ.get("MAPCACHE") and os.path.exists(cache):
         z = np.load(cache); m = {k: z[k] for k in z.files}; m["coat"] = float(m["coat"])
     else:

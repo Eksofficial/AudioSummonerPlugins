@@ -11,7 +11,7 @@
    "voice types, Whisper to Child"
   ],
   [
-   "49",
+   "48",
    "presets"
   ],
   [
@@ -315,9 +315,15 @@
    ]
   },
   {
-   "title": "Presets and version 1.16.0",
+   "title": "New in 1.18.0",
+   "bullets": [
+    "Servo and Vox-caster are removed, and a limiter keeps the glitches in check."
+   ]
+  },
+  {
+   "title": "Presets and version 1.18.0",
    "paras": [
-    "**49 presets** ship with Liturgy 1.16.0."
+    "**48 presets** ship with Liturgy 1.18.0."
    ],
    "bullets": [
     "Ancient Core",
@@ -358,13 +364,14 @@
     "Ancient Intercom",
     "Titan Waking",
     "Glass Prayer",
-    "Broken Metronome"
+    "Broken Metronome",
+    "Hollow Saint"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Liturgy is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.16.0."
+    "Liturgy is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.18.0."
    ]
   }
  ],

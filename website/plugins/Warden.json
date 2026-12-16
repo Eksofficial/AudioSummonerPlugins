@@ -3,7 +3,7 @@
  "tagline": "A gate, a de-esser and a true-peak limiter in one chain",
  "stats": [
   [
-   "32",
+   "34",
    "presets"
   ],
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.0.1",
+   "1.5.0",
    "current version"
   ],
   [
@@ -215,9 +215,15 @@
    }
   },
   {
-   "title": "Presets and version 1.0.1",
+   "title": "New in 1.5.0",
+   "bullets": [
+    "An **AUTO** key for the gate and another for the de-esser: play the sound, click, and it sets the threshold from what it hears."
+   ]
+  },
+  {
+   "title": "Presets and version 1.5.0",
    "paras": [
-    "**32 presets** ship with Warden 1.0.1."
+    "**34 presets** ship with Warden 1.5.0."
    ],
    "bullets": [
     "Init",
@@ -251,13 +257,15 @@
     "Gunshot Ceiling",
     "Game Dialogue Pass",
     "Surround Dialogue",
-    "Click Sweep"
+    "Click Sweep",
+    "Independent Channels",
+    "Surround Full Treat"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Warden is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.0.1."
+    "Warden is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.5.0."
    ]
   }
  ],

@@ -15,11 +15,30 @@
 //    casing, or air drawn through a pipe.
 // Each voice has four emitters: main, wide left, wide right and sub (the sub goes to the LFE in 5.1 and 7.1).
 
+#include <cmath>
 #include <new>
 #include "ForgedBank.h"
 
 namespace fgd
 {
+    // Bessel function of the first kind, integer order, for the membrane's mode shapes. The power series, which is
+    // exact enough for the arguments used here (x up to about 8); std::cyl_bessel_j is missing from Apple's libc++.
+    inline double besselJ (double order, double x)
+    {
+        const int m = (int) (order + 0.5);
+        const double h = 0.5 * x, h2 = h * h;
+        double term = 1.0;
+        for (int i = 1; i <= m; ++i) term *= h / (double) i;      // (x/2)^m / m!
+        double sum = term;
+        for (int k = 1; k < 60; ++k)
+        {
+            term *= -h2 / ((double) k * (double) (k + m));
+            sum += term;
+            if (std::fabs (term) < 1.0e-17 * (1.0 + std::fabs (sum))) break;
+        }
+        return sum;
+    }
+
     struct Hit   // one layer, as triggered (knobs already jittered by the pad's variation)
     {
         int type = 0, mode = 0, move = 0, pad = -1;
@@ -166,8 +185,8 @@ namespace fgd
             const double r0 = rng.range (0.18, 0.5), ro = rng.range (0.0, 0.3);
             for (const auto& x : tb)
             {
-                const double sh = std::cyl_bessel_j ((double) x.m, x.j * r0);
-                const double ob = (x.m == 0 ? 1.0 : 0.3 / x.m) * std::cyl_bessel_j ((double) x.m, x.j * ro) + (x.m == 0 ? 0.0 : 0.15);
+                const double sh = besselJ ((double) x.m, x.j * r0);
+                const double ob = (x.m == 0 ? 1.0 : 0.3 / x.m) * besselJ ((double) x.m, x.j * ro) + (x.m == 0 ? 0.0 : 0.15);
                 // air loading pulls the low modes together (timpani and taiko are nearer harmonic than an ideal membrane)
                 tmp[n++] = { std::pow (x.j / 2.4048, 0.9), sh, ob, x.m };
             }

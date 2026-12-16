@@ -671,6 +671,17 @@ int main (int argc, char** argv)
         if (auto* b = findButton (*ed, "A sidebar with a picture")) b->triggerClick();
         juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
     }
+    if (const char* sf = std::getenv ("SHOT_FILE"))   // SHOT_FILE=file.wav: drop that file on the first component that takes dropped files (a sound loaded into Ouroboros, Starchaser...)
+    {
+        std::function<bool (juce::Component&)> drop = [&] (juce::Component& c)
+        {
+            if (auto* t = dynamic_cast<juce::FileDragAndDropTarget*> (&c)) { t->filesDropped (juce::StringArray (sf), 0, 0); return true; }
+            for (auto* k : c.getChildren()) if (drop (*k)) return true;
+            return false;
+        };
+        drop (*ed);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+    }
     if (std::getenv ("SHOT_AUDIO") != nullptr)   // run a second of sound (a tone and a little noise) first, so meters, signals and animations have something to show
     {
         juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi; juce::Random rnd (7); int n = 0;

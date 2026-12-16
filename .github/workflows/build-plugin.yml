@@ -1,6 +1,6 @@
 # Reusable build recipe. It never runs by itself; the small
 # build-<plugin>.yml files call it and say which plugin to build.
-# Windows always builds. macOS and Linux build only when asked.
+# Windows builds unless a caller passes windows: false. macOS and Linux build only when asked.
 # Artifacts expire after 7 days so they do not fill the account's Actions storage.
 # Downloads are named <Plugin>-v<version>-VST3-<OS>, the version coming from
 # plugins/<group>/<Plugin>/VERSION (see VERSIONS.md).
@@ -12,6 +12,10 @@ on:
       plugin:
         required: true
         type: string
+      windows:
+        required: false
+        type: boolean
+        default: true
       mac:
         required: false
         type: boolean
@@ -20,9 +24,15 @@ on:
         required: false
         type: boolean
         default: false
+      # macOS builds Apple Silicon only (half the compile time) unless this is true: then a universal binary (arm64 + x86_64).
+      mac_intel:
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   windows:
+    if: ${{ inputs.windows }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +47,11 @@ jobs:
       - name: Build ${{ inputs.plugin }}
         run: cmake --build build --config Release --target ${{ inputs.plugin }}_VST3 --parallel
 
+      # MSVC's linker leaves <Plugin>.lib and <Plugin>.exp beside the bundle; the download holds only <Plugin>.vst3.
+      - name: Keep only the .vst3 folder
+        shell: bash
+        run: rm -f build/${{ inputs.plugin }}_artefacts/Release/VST3/*.lib build/${{ inputs.plugin }}_artefacts/Release/VST3/*.exp
+
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
@@ -47,23 +62,67 @@ jobs:
   macos:
     if: ${{ inputs.mac }}
     runs-on: macos-latest
+    # ccache keeps each plugin's compiled files between runs (actions/cache, one cache per plugin), so a rebuild
+    # compiles only what changed. The launcher variables reach JUCE's own juceaide build too.
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 600M
+      CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CMAKE_OBJC_COMPILER_LAUNCHER: ccache
+      CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install ccache
+        run: brew install ccache
+
+      - name: Restore compiled files from earlier runs
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-macos-${{ inputs.plugin }}-${{ github.sha }}
+          # a plugin with no cache of its own starts from any other plugin's: the JUCE modules (most of the work) are the same
+          restore-keys: |
+            ccache-macos-${{ inputs.plugin }}-
+            ccache-macos-
+
+      # JUCE is cloned once and kept (the configure step would otherwise fetch it every run)
+      - name: Restore JUCE source
+        id: juce
+        uses: actions/cache@v4
+        with:
+          path: juce-src
+          key: juce-src-8.0.6
+
+      - name: Fetch JUCE (first run only)
+        if: steps.juce.outputs.cache-hit != 'true'
+        run: git clone --depth 1 --branch 8.0.6 https://github.com/juce-framework/JUCE.git juce-src
 
       - name: Read version
         shell: bash
         run: echo "VERSION=$(tr -d '[:space:]' < plugins/*/${{ inputs.plugin }}/VERSION)" >> "$GITHUB_ENV"
 
-      - name: Configure (universal binary)
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+      # Without a deployment target the plugin would load only on the runner's own macOS version or newer.
+      - name: Configure (macOS 10.15 and later)
+        run: |
+          if [ "${{ inputs.mac_intel }}" = "true" ]; then ARCHS="arm64;x86_64"; else ARCHS="arm64"; fi
+          cmake -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=$ARCHS" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15 "-DFETCHCONTENT_SOURCE_DIR_JUCE=$PWD/juce-src"
 
       - name: Build ${{ inputs.plugin }}
         run: cmake --build build --config Release --target ${{ inputs.plugin }}_VST3 --parallel
 
+      - name: Compiler cache use
+        run: ccache -s
+
       - name: Ad-hoc sign and zip
         run: |
-          codesign --force --deep -s - build/${{ inputs.plugin }}_artefacts/Release/VST3/${{ inputs.plugin }}.vst3
-          ditto -c -k --keepParent build/${{ inputs.plugin }}_artefacts/Release/VST3/${{ inputs.plugin }}.vst3 ${{ inputs.plugin }}-VST3-macOS.zip
+          # the bundle is named after PRODUCT_NAME, which can differ from the target (Downmix Check)
+          B=$(ls -d build/${{ inputs.plugin }}_artefacts/Release/VST3/*.vst3 | head -n 1)
+          codesign --force --deep -s - "$B"
+          ditto -c -k --keepParent "$B" ${{ inputs.plugin }}-VST3-macOS.zip
 
       - name: Upload
         uses: actions/upload-artifact@v4

@@ -17,7 +17,11 @@ on:
         type: string
         required: true
       mac:
-        description: 'Also build macOS'
+        description: 'Also build macOS (Apple Silicon)'
+        type: boolean
+        default: false
+      mac_intel:
+        description: 'macOS: universal binary (adds Intel, about twice the compile time)'
         type: boolean
         default: false
       linux:
@@ -61,4 +65,5 @@ jobs:
     with:
       plugin: ${{ matrix.plugin }}
       mac: ${{ inputs.mac == true }}
+      mac_intel: ${{ inputs.mac_intel == true }}
       linux: ${{ inputs.linux == true }}

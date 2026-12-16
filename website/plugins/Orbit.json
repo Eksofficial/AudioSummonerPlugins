@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.1.13",
+   "1.4.0",
    "current version"
   ],
   [
@@ -59,7 +59,7 @@
      [
       "Decode To",
       "Speakers / Binaural / Stereo",
-      "Decode only. Speakers: the track's own speakers (quad, 5.0, 5.1, 7.1); an LFE channel gets LFE Send. Binaural: two channels for headphones, in the first two channels (the rest go silent), through the same head model as the rest of the lineup."
+      "Decode only. Speakers: the track's own speakers (quad, 5.0, 5.1, 7.1), the same level from every direction; an LFE channel gets Decode LFE. Binaural: two channels for headphones, in the first two channels (the rest go silent), through the same head model as the rest of the lineup."
      ],
      [
       "Azimuth",
@@ -79,7 +79,7 @@
      [
       "Size",
       "0–100 %",
-      "Object: how spread out the sound is. 0 is a point; 100 % is everywhere around you."
+      "Object: how spread out the sound is. 0 is a point; 100 % is everywhere around you. The loudness stays about the same."
      ],
      [
       "Yaw",
@@ -109,7 +109,7 @@
      [
       "Decode LFE",
       "0–100 %",
-      "Decode to speakers: how much of the low end (below 120 Hz of the omni channel) goes to the LFE channel, if the track has one."
+      "Decode to speakers: how much of the low end (below 120 Hz of the omni channel) goes to the LFE channel, if the track has one. (The host also lists an \"LFE Send\" that every plugin of the lineup has; Orbit does not use it: this is Orbit's LFE control.)"
      ],
      [
       "Output",
@@ -119,7 +119,7 @@
      [
       "Ceiling",
       "-12–0 dB",
-      "Decode only: maximum output level (look-ahead limiter). Encode, Object and Rotate are not limited."
+      "Decode only: maximum output level (look-ahead limiter). Encode, Object and Rotate are not limited, and a track with fewer than four channels passes through untouched."
      ]
     ]
    }
@@ -133,9 +133,16 @@
    "note": "Version 1.1.12."
   },
   {
-   "title": "Presets and version 1.1.13",
+   "title": "New in 1.4.0",
+   "bullets": [
+    "The Speakers decode is even on 5.1 and 7.1 (a source going round no longer swells at the speakers), Yaw, Pitch and Roll no longer zipper, Size keeps the level, and the limiter works only in Decode on four or more channels.",
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+   ]
+  },
+  {
+   "title": "Presets and version 1.4.0",
    "paras": [
-    "**18 presets** ship with Orbit 1.1.13."
+    "**18 presets** ship with Orbit 1.4.0."
    ],
    "bullets": [
     "Orbit",
@@ -161,7 +168,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Orbit is free: no key is needed. Version 1.1.13."
+    "Orbit is free: no key is needed. Version 1.4.0."
    ]
   }
  ],

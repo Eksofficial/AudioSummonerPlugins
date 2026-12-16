@@ -3,7 +3,7 @@
  "tagline": "An ambience bed built from your own one-shots, scattered over a day: eight sounds, each with a habit (dawn, midday, dusk, night), a rate, a level, a random pitch, place and distance, flurries, and a night sky you can place stars on; the bed loops without a seam and is exported as files",
  "stats": [
   [
-   "10",
+   "13",
    "presets"
   ],
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.1.1",
+   "1.4.0",
    "current version"
   ],
   [
@@ -156,9 +156,15 @@
    "note": "Version 1.0.0."
   },
   {
-   "title": "Presets and version 1.1.1",
+   "title": "New in 1.4.0",
+   "bullets": [
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+   ]
+  },
+  {
+   "title": "Presets and version 1.4.0",
    "paras": [
-    "**10 presets** ship with Starchaser 1.1.1."
+    "**13 presets** ship with Starchaser 1.4.0."
    ],
    "bullets": [
     "Starchaser",
@@ -170,13 +176,16 @@
     "Sparse Wilderness",
     "Rain Of Small Things",
     "Distant Bells",
-    "Close And Dry"
+    "Close And Dry",
+    "Eight Voices, Wetland Dawn",
+    "Eight Voices, Long Night",
+    "One-Shot Take, No Loop"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Starchaser is free: no key is needed. Version 1.1.1."
+    "Starchaser is free: no key is needed. Version 1.4.0."
    ]
   }
  ],

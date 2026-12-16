@@ -69,7 +69,7 @@ namespace shk
         add ("Tunnel Vision",    { { pEffect, 3 }, { pStun, 100 }, { pMuffle, 80 }, { pDuck, 45 }, { pHeart, 80 }, { pBreath, 40 } });
         add ("Bleeding Out",     { { pEffect, 4 }, { pTrigger, 0 }, { pOnset, 600 }, { pRecover, 30 }, { pShape, 1 }, { pHeart, 80 }, { pBreath, 60 } });
         add ("Last Breath",      { { pEffect, 4 }, { pStun, 90 }, { pHeart, 60 }, { pBreath, 100 }, { pRing, 40 }, { pDuck, 80 } });
-        add ("Flatline",         { { pEffect, 4 }, { pStun, 100 }, { pRing, 100 }, { pRingHz, 1000 }, { pHeart, 0 }, { pBreath, 0 } });
+        add ("Flatline",         { { pEffect, 4 }, { pStun, 100 }, { pRing, 100 }, { pRingHz, 1500 }, { pHeart, 0 }, { pBreath, 0 } });
         add ("Gunfire Daze",     { { pEffect, 0 }, { pTrigger, 1 }, { pThresh, -4 }, { pBlow, 70 }, { pRecover, 5 }, { pMuffle, 60 }, { pRing, 50 }, { pHeart, 20 } });
         add ("Dying Battery",    { { pEffect, 5 }, { pStun, 70 }, { pMuffle, 60 } });
         add ("Radio Dropping Out", { { pEffect, 5 }, { pStun, 45 }, { pMuffle, 40 } });

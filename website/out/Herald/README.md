@@ -2,7 +2,7 @@
 
 *A dialogue rider: it levels each line of a voice-over like an editor's clip gain, and leaves the acting alone.*
 
-**3** delays: 250 ms, 600 ms, 1.5 s (compensated by the DAW) · **7** characters, Hero to Crowd · **21** presets · **Free** no key needed
+**3** delays: 250 ms, 600 ms, 1.5 s (compensated by the DAW) · **7** characters, Hero to Crowd · **24** presets · **Free** no key needed
 
 ## What it is
 

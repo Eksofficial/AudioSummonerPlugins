@@ -354,14 +354,22 @@ Bar::Bar (SanctumProcessor& p, int prm, const juce::String& l) : proc (p), param
     slider.onValueChange = [this] { repaint(); };
 }
 
-void Bar::resized() { slider.setBounds (0, 15, getWidth(), 18); }
+// 0.10: Blend sits on bay VII's own bar (Kristoff), so it reads as the Side Chapel's: a panel like the card bars beside it
+void Bar::resized() { slider.setBounds (6, 13, getWidth() - 12, getHeight() - 15); }
 
 void Bar::paint (juce::Graphics& g)
 {
-    g.setFont (sc (9.5f));
-    inlaid (g, label, { 0.0f, 0.0f, (float) getWidth(), 14.0f }, juce::Justification::centredLeft, c::muted, false);
-    g.setFont (serif (9.5f));
-    inlaid (g, formatValue (proc.info (param), proc.getParam (param)), { 0.0f, 0.0f, (float) getWidth(), 14.0f }, juce::Justification::centredRight, c::fg, false);
+    const auto b = getLocalBounds().toFloat().reduced (0.5f);
+    softShadow (g, b, 3.0f, 3.0f, { 0.0f, 2.0f }, 0.6f);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2d2224), 0.0f, b.getY(), juce::Colour (0xff161011), 0.0f, b.getBottom(), false));
+    g.fillRoundedRectangle (b, 3.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.08f)); g.drawLine (b.getX() + 3.0f, b.getY() + 0.8f, b.getRight() - 3.0f, b.getY() + 0.8f, 1.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.8f)); g.drawRoundedRectangle (b, 3.0f, 0.9f);
+    const juce::Rectangle<float> top (7.0f, 2.0f, (float) getWidth() - 14.0f, 12.0f);
+    g.setFont (sc (10.5f));
+    inlaid (g, label, top, juce::Justification::centredLeft, c::gold, false);
+    g.setFont (serif (11.0f));
+    inlaid (g, formatValue (proc.info (param), proc.getParam (param)), top, juce::Justification::centredRight, c::fg, false);
 }
 
 //==============================================================================
@@ -890,11 +898,11 @@ void Card::paint (juce::Graphics& g)
     if (bay == snc::Dsp::kChapel)
     {
         // a brass tag along the top edge: this bay is the Side Chapel
-        const juce::Rectangle<float> tag (r.getCentreX() - 26.0f, 2.0f, 52.0f, 9.0f);
+        const juce::Rectangle<float> tag (r.getCentreX() - 36.0f, 2.0f, 72.0f, 12.0f);
         g.setGradientFill (juce::ColourGradient (juce::Colour (0xff8a6a34), 0.0f, tag.getY(), juce::Colour (0xff3e2c14), 0.0f, tag.getBottom(), false));
         g.fillRoundedRectangle (tag, 1.5f);
         g.setColour (juce::Colours::black.withAlpha (0.7f)); g.drawRoundedRectangle (tag, 1.5f, 0.6f);
-        g.setFont (sc (7.0f));
+        g.setFont (sc (9.5f));
         g.setColour (juce::Colour (0xff1a1008));
         g.drawText ("CHAPEL", tag.translated (0.0f, 0.4f), juce::Justification::centred, false);
     }
@@ -915,10 +923,10 @@ void Card::paintOverChildren (juce::Graphics& g)
     {
         // the value, on a small dark plaque above the control
         const auto b = shown->getBounds().toFloat();
-        g.setFont (serif (10.5f));
+        g.setFont (serif (14.0f));
         const juce::String txt = shown->valueText();
-        const float w = juce::jmax (36.0f, juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), txt) + 12.0f);
-        auto pl = juce::Rectangle<float> (b.getCentreX() - w * 0.5f, b.getY() - 17.0f, w, 15.0f);
+        const float w = juce::jmax (48.0f, juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), txt) + 16.0f);
+        auto pl = juce::Rectangle<float> (b.getCentreX() - w * 0.5f, b.getY() - 23.0f, w, 20.0f);
         pl = pl.withX (juce::jlimit (3.0f, r.getRight() - w - 3.0f, pl.getX())).withY (juce::jmax (3.0f, pl.getY()));
         g.setColour (juce::Colours::black.withAlpha (0.82f));
         g.fillRoundedRectangle (pl, 3.0f);
@@ -1078,7 +1086,7 @@ void ModBar::paint (juce::Graphics& g)
         name = shown < (int) f.size() ? juce::String (f[(size_t) shown].name) : (shown - (int) f.size() < (int) user.size() ? user[(size_t) (shown - (int) f.size())].name : juce::String());
     }
     g.setColour (shown >= 0 ? juce::Colour (0xfff7d2aa) : c::muted);
-    g.setFont (sc (12.5f));
+    g.setFont (sc (14.0f));
     g.drawFittedText (name, getLocalBounds().reduced (22, 0), juce::Justification::centred, 1, 0.65f);
 }
 
@@ -1166,7 +1174,6 @@ Window::Window (SanctumProcessor& p) : proc (p)
 {
     setLookAndFeel (&look);
     setSize (kW, kH);
-    isBig = ! proc.state->state.hasProperty ("sncBig") || (bool) proc.state->state.getProperty ("sncBig");
     for (int b = 0; b < 8; ++b)
     {
         bays.push_back (std::make_unique<Card> (proc, *this, b));
@@ -1176,8 +1183,7 @@ Window::Window (SanctumProcessor& p) : proc (p)
         lastSlots[b] = -1;
     }
     blend = std::make_unique<Bar> (proc, pBlend, "blend");
-    addAndMakeVisible (*blend);
-    blend->setBounds (718, 762, 110, 33);
+    addChildComponent (*blend);   // on bay VII's bar, placed by layout()
     layout();
     startTimerHz (30);
 }
@@ -1186,16 +1192,6 @@ Window::~Window()
 {
     stopTimer();
     setLookAndFeel (nullptr);
-}
-
-void Window::setBig (bool b)
-{
-    if (b == isBig) return;
-    isBig = b;
-    proc.state->state.setProperty ("sncBig", b, nullptr);
-    first = juce::jlimit (0, 8 - visibleBays(), first);
-    layout();
-    repaint();
 }
 
 void Window::scrollBays (int d)
@@ -1209,14 +1205,13 @@ void Window::scrollBays (int d)
 
 void Window::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
 {
-    if (isBig && std::abs (w.deltaY) > 0.0f) scrollBays (w.deltaY > 0.0f ? -1 : 1);
+    if (std::abs (w.deltaY) > 0.0f) scrollBays (w.deltaY > 0.0f ? -1 : 1);
 }
 
-// every bay in its place at the current zoom; a card is scaled with a transform (the plates are 2x images), so its controls and writing grow with it
+// every bay in its place: the six that show, side by side
 void Window::layout()
 {
     if (bays.size() < 8 || bars.size() < 8) return;   // (setSize in the constructor)
-    const float z = zoom();
     first = juce::jlimit (0, 8 - visibleBays(), first);
     for (int b = 0; b < 8; ++b)
     {
@@ -1224,11 +1219,14 @@ void Window::layout()
         bays[(size_t) b]->setVisible (vis);
         bars[(size_t) b]->setVisible (vis);
         if (! vis) continue;
-        const float x = bayLeft() + (float) (b - first) * pitch(), y = bayTop();
-        bays[(size_t) b]->setTransform (juce::AffineTransform::scale (z));
-        bays[(size_t) b]->setTopLeftPosition (juce::roundToInt (x / z), juce::roundToInt (y / z));
-        bars[(size_t) b]->setBounds (juce::roundToInt (x), juce::roundToInt (y - 34.0f), juce::roundToInt (146.0f * z), 28);
+        const float x = bayLeft() + (float) (b - first) * kPitch, y = kTop;
+        bays[(size_t) b]->setTopLeftPosition (juce::roundToInt (x), juce::roundToInt (y));
+        // bay VII, the Side Chapel: its bar shares the row with Blend, how much of the chapel comes back
+        const int bw = b == snc::Dsp::kChapel ? Card::kW - kBlendW - 4 : Card::kW;
+        bars[(size_t) b]->setBounds (juce::roundToInt (x), juce::roundToInt (y - 34.0f), bw, 28);
+        if (b == snc::Dsp::kChapel && blend != nullptr) blend->setBounds (juce::roundToInt (x) + Card::kW - kBlendW, juce::roundToInt (y - 34.0f), kBlendW, 28);
     }
+    if (blend != nullptr) blend->setVisible (first + visibleBays() > snc::Dsp::kChapel && first <= snc::Dsp::kChapel);
     texScale = 0.0f;
 }
 
@@ -1271,7 +1269,7 @@ void Window::timerCallback()
     }
     for (int b = 0; b < 8; ++b) { bays[(size_t) b]->tick (view, want[b]); bars[(size_t) b]->tick (want[b]); }
     if (chain) repaint (0, 0, kW, 22);
-    repaint (0, 760, kW, 40);
+    repaint (0, juce::roundToInt (kFoot), kW, kH - juce::roundToInt (kFoot));
 }
 
 void Window::swapBays (int a, int b)
@@ -1301,67 +1299,80 @@ juce::String Window::chainLine() const
 void Window::makeTextures (float scale)
 {
     texScale = scale;
-    cheekTex = makeWood (26, 740, scale, 41);
+    cheekTex = makeWood (26, juce::roundToInt (kFoot) - 20, scale, 41);
     railTex  = makeMaterial (kW - 52, 20, scale, Mat::brushedH, juce::Colour (0xff6a625a), juce::Colour (0xff2c2723), 43);
 }
 
 void Window::paint (juce::Graphics& g)
 {
     const float scale = physScale (g);
-    if (std::abs (scale - texScale) > 0.01f) makeTextures (scale);
+    // 0.11: the case is a Blender render (Kristoff: a 3D rack, not the flat look): walnut cheeks with brass screws, a brass top rail
+    // with the tapped holes over each bay and a dark slot for the engraving, leather behind the bays, an iron footer plate.
+    // art: art/blender/rack_frame.py, 2804 x 1216 for the 1402 x 608 window. The drawn case stays as the fallback.
+    const juce::Image& frame = asset ("rack_frame_jpg");
+    if (! frame.isValid() && std::abs (scale - texScale) > 0.01f) makeTextures (scale);
     g.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
-
-    // the case: walnut cheeks, a brushed rail, the deep well behind the bays
-    softShadow (g, { 0.0f, 20.0f, (float) kW, 740.0f }, 3.0f, 8.0f, { 0.0f, 6.0f }, 0.9f);
-    auto cheek = [&] (float x)
+    if (frame.isValid())
     {
-        const juce::Rectangle<float> r (x, 20.0f, 26.0f, 740.0f);
-        juce::Graphics::ScopedSaveState s (g);
-        juce::Path p; p.addRoundedRectangle (r, 4.0f);
-        g.reduceClipRegion (p);
-        g.drawImage (cheekTex, r);
-        juce::ColourGradient cyl (juce::Colours::white.withAlpha (0.10f), r.getX(), 0.0f, juce::Colours::black.withAlpha (0.55f), r.getRight(), 0.0f, false);
-        cyl.addColour (0.35, juce::Colours::white.withAlpha (0.16f));
-        cyl.addColour (0.7, juce::Colours::black.withAlpha (0.15f));
-        g.setGradientFill (cyl);
-        g.fillRect (r);
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.08f), 0.0f, r.getY(), juce::Colours::black.withAlpha (0.25f), 0.0f, r.getBottom(), false));
-        g.fillRect (r);
-        g.setColour (juce::Colours::black.withAlpha (0.6f));
-        g.drawRoundedRectangle (r.reduced (0.4f), 4.0f, 0.8f);
-    };
-    cheek (0.0f);
-    cheek ((float) kW - 26.0f);
-    const juce::Rectangle<float> well (26.0f, 20.0f, (float) kW - 52.0f, 740.0f);
-    g.setColour (juce::Colour (0xff050404));
-    g.fillRect (well);
-    g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.9f), 0.0f, well.getY(), juce::Colours::transparentBlack, 0.0f, well.getY() + 14.0f, false));
-    g.fillRect (well.withHeight (14.0f));
+        softShadow (g, { 0.0f, 20.0f, (float) kW, kFoot - 20.0f }, 3.0f, 8.0f, { 0.0f, 6.0f }, 0.9f);
+        g.drawImage (frame, { 0.0f, 0.0f, (float) kW, (float) frame.getHeight() * (float) kW / (float) frame.getWidth() });
+    }
+    else
+    {
+        // the case: walnut cheeks, a brushed rail, the deep well behind the bays
+        softShadow (g, { 0.0f, 20.0f, (float) kW, kFoot - 20.0f }, 3.0f, 8.0f, { 0.0f, 6.0f }, 0.9f);
+        auto cheek = [&] (float x)
+        {
+            const juce::Rectangle<float> r (x, 20.0f, 26.0f, kFoot - 20.0f);
+            juce::Graphics::ScopedSaveState s (g);
+            juce::Path p; p.addRoundedRectangle (r, 4.0f);
+            g.reduceClipRegion (p);
+            g.drawImage (cheekTex, r);
+            juce::ColourGradient cyl (juce::Colours::white.withAlpha (0.10f), r.getX(), 0.0f, juce::Colours::black.withAlpha (0.55f), r.getRight(), 0.0f, false);
+            cyl.addColour (0.35, juce::Colours::white.withAlpha (0.16f));
+            cyl.addColour (0.7, juce::Colours::black.withAlpha (0.15f));
+            g.setGradientFill (cyl);
+            g.fillRect (r);
+            g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.08f), 0.0f, r.getY(), juce::Colours::black.withAlpha (0.25f), 0.0f, r.getBottom(), false));
+            g.fillRect (r);
+            g.setColour (juce::Colours::black.withAlpha (0.6f));
+            g.drawRoundedRectangle (r.reduced (0.4f), 4.0f, 0.8f);
+        };
+        cheek (0.0f);
+        cheek ((float) kW - 26.0f);
+        const juce::Rectangle<float> well (26.0f, 20.0f, (float) kW - 52.0f, kFoot - 20.0f);
+        g.setColour (juce::Colour (0xff050404));
+        g.fillRect (well);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.9f), 0.0f, well.getY(), juce::Colours::transparentBlack, 0.0f, well.getY() + 14.0f, false));
+        g.fillRect (well.withHeight (14.0f));
+    }
     // the bays stand off the back: a shadow down and to the right of each
     for (int b = first; b < first + visibleBays(); ++b)
-        softShadow (g, { bayLeft() + (float) (b - first) * pitch(), bayTop(), 146.0f * zoom(), 500.0f * zoom() }, 2.5f, 3.0f, { 2.0f, 3.0f }, 0.9f);
+        softShadow (g, { bayLeft() + (float) (b - first) * kPitch, kTop, (float) Card::kW, (float) Card::kH }, 2.5f, 3.0f, { 2.0f, 3.0f }, 0.9f);
 
-    // the top rail, with the threaded holes along it and its engraving
+    // the top rail's engraving (the rail and its holes are in the render; drawn only when the render is missing)
     {
         const juce::Rectangle<float> r (26.0f, 0.0f, (float) kW - 52.0f, 20.0f);
-        g.drawImage (railTex, r);
-        g.setColour (juce::Colours::white.withAlpha (0.25f));
-        g.drawLine (r.getX(), r.getY() + 0.6f, r.getRight(), r.getY() + 0.6f, 1.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.6f));
-        g.drawLine (r.getX(), r.getBottom() - 0.6f, r.getRight(), r.getBottom() - 0.6f, 1.2f);
-        for (int b = first; b < first + visibleBays(); ++b)
-            for (float hx : { 12.0f, 146.0f - 12.0f })
-            {
-                const float cx = bayLeft() + (float) (b - first) * pitch() + hx * zoom(), cy = r.getCentreY();
-                if (std::abs (cx - r.getCentreX()) < 330.0f) continue;   // the engraving runs there
-                g.setColour (juce::Colours::black.withAlpha (0.75f));
-                g.fillEllipse (cx - 2.6f, cy - 2.6f, 5.2f, 5.2f);
-                g.setColour (juce::Colours::white.withAlpha (0.25f));
-                g.drawEllipse (cx - 2.6f, cy - 2.0f, 5.2f, 5.2f, 0.5f);
-            }
-        const juce::String text = isBig ? "bays " + roman (first + 1) + " to " + roman (first + visibleBays()) + " of viii   .   wheel or bays < > to scroll   .   drag a card to swap"
-                                        : juce::String ("all eight bays   .   any card in any bay   .   drag a card to swap");
-        g.setFont (sc (11.0f));
+        if (! frame.isValid())
+        {
+            g.drawImage (railTex, r);
+            g.setColour (juce::Colours::white.withAlpha (0.25f));
+            g.drawLine (r.getX(), r.getY() + 0.6f, r.getRight(), r.getY() + 0.6f, 1.0f);
+            g.setColour (juce::Colours::black.withAlpha (0.6f));
+            g.drawLine (r.getX(), r.getBottom() - 0.6f, r.getRight(), r.getBottom() - 0.6f, 1.2f);
+            for (int b = first; b < first + visibleBays(); ++b)
+                for (float hx : { 14.0f, (float) Card::kW - 14.0f })
+                {
+                    const float cx = bayLeft() + (float) (b - first) * kPitch + hx, cy = r.getCentreY();
+                    if (std::abs (cx - r.getCentreX()) < 330.0f) continue;   // the engraving runs there
+                    g.setColour (juce::Colours::black.withAlpha (0.75f));
+                    g.fillEllipse (cx - 2.6f, cy - 2.6f, 5.2f, 5.2f);
+                    g.setColour (juce::Colours::white.withAlpha (0.25f));
+                    g.drawEllipse (cx - 2.6f, cy - 2.0f, 5.2f, 5.2f, 0.5f);
+                }
+        }
+        const juce::String text = "bays " + roman (first + 1) + " to " + roman (first + visibleBays()) + " of viii   .   wheel or bays < > to scroll   .   drag a card to swap";
+        g.setFont (sc (12.0f));
         g.setColour (juce::Colours::black.withAlpha (0.8f));
         g.drawText (text, r.translated (0.0f, 1.0f), juce::Justification::centred, false);
         g.setColour (c::gold);
@@ -1370,7 +1381,7 @@ void Window::paint (juce::Graphics& g)
 
     // footer: the Side Chapel, MATCH, the latency, the 7.1 out meter, on panels standing off the wall
     juce::Graphics::ScopedSaveState fs (g);
-    g.addTransform (juce::AffineTransform::translation (28.0f, 138.0f));
+    g.addTransform (juce::AffineTransform::translation (28.0f + ((float) kW - 1320.0f) * 0.5f, kFoot - 622.0f));
     const juce::Rectangle<float> ft (16.0f, 626.0f, 880.0f, 32.0f);
     softShadow (g, ft, 3.0f, 3.0f, { 0.0f, 2.0f }, 0.6f);
     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff261d1f), 0.0f, ft.getY(), juce::Colour (0xff140f10), 0.0f, ft.getBottom(), false));
@@ -1382,7 +1393,7 @@ void Window::paint (juce::Graphics& g)
     g.setFont (serif (10.0f));
     {
         auto nm = [this] (int b) { return juce::String (kModule[juce::jlimit (0, kNumModules - 1, lastSlots[b])]).toUpperCase(); };
-        inlaid (g, "parallel: after III " + nm (2) + ", through VII " + nm (6) + ", back before VIII " + nm (7), { 164.0f, 626.0f, 520.0f, 32.0f },
+        inlaid (g, "parallel: after III " + nm (2) + ", through VII " + nm (6) + ", back before VIII " + nm (7) + ", " + formatValue (proc.info (pBlend), proc.getParam (pBlend)) + " of it", { 164.0f, 626.0f, 630.0f, 32.0f },
                 juce::Justification::centredLeft, c::muted, false);
     }
     const juce::String matchTxt = proc.getParam (pMatch) > 0.5f ? "match " + juce::String (view.matchDb, 1) + " dB" : juce::String ("match off");
@@ -1446,19 +1457,18 @@ static void drawSanctumMark (juce::Graphics& g, juce::Rectangle<float> r, juce::
 RackEditor::RackEditor (SanctumProcessor& p)
     : sk::rite::Editor (p, { "Sanctum", "A rack of mixing cards in a lunchbox: any of 22 cards in any of eight bays, left to right, with the Side Chapel running beside the chain.\n\n"
                               "The preset at the top is a whole chain (the cards, in their bays, set). Each card has its own presets on the bar above it, and you can save your own for both.\n\n"
-                              "VIEW switches between all eight bays and the bigger plates (six bays; BAYS < > or the wheel scroll). Click a card's name on its plate for the cards menu; drag a plate onto another bay to swap.",
+                              "Six of the eight bays show at a time: BAYS < > or the wheel scroll to the others. Drag the window's corner to make it all bigger. Click a card's name on its plate for the cards menu; drag a plate onto another bay to swap.",
                               drawSanctumMark, kDesignW, kDesignH }),
       typed (p), win (p)
 {
     addAndMakeVisible (win);
     groupPresets();
+    menuSize (19.0f, 30);   // 0.10.2: the chain preset menu as big as the card menus (Kristoff)
 
-    viewB = button ("VIEW: BIG", [this] { win.setBig (! win.big()); });
-    viewB->wantW = 120; viewB->setTooltip ("All eight bays, or bigger plates (six bays at a time) with larger controls and writing");
     auto* l = button ("BAYS <", [this] { win.scrollBays (-1); });
-    l->wantW = 92; l->setTooltip ("Scroll the bigger view one bay to the left (or the wheel)");
+    l->wantW = 92; l->setTooltip ("Scroll one bay to the left (or the wheel)");
     auto* r = button ("BAYS >", [this] { win.scrollBays (1); });
-    r->wantW = 92; r->setTooltip ("Scroll the bigger view one bay to the right (or the wheel)");
+    r->wantW = 92; r->setTooltip ("Scroll one bay to the right (or the wheel)");
 
     auto toggle = [this] (int param, const juce::String& text, const juce::String& tip, int w) -> sk::rite::RiteButton*
     {
@@ -1500,8 +1510,6 @@ void RackEditor::resized()
 void RackEditor::tick()
 {
     for (auto& t : toggles) t.b->setToggleState (typed.getParam (t.param) > 0.5f, juce::dontSendNotification);
-    viewB->setButtonText (win.big() ? "VIEW: BIG" : "VIEW: ALL");
-    viewB->setToggleState (win.big(), juce::dontSendNotification);
     monB->setButtonText ("MONITOR: " + juce::String (kMonitor[juce::jlimit (0, 4, juce::roundToInt (typed.getParam (pMonitor)))]).toUpperCase());
     if (auto* b = typed.state->getParameter ("bypass")) bypB->setToggleState (b->getValue() > 0.5f, juce::dontSendNotification);
 }
@@ -1510,6 +1518,6 @@ void RackEditor::status (juce::String& s) { s = win.chainLine(); }
 
 void RackEditor::footer (juce::String& left, juce::String& right)
 {
-    left = win.big() ? "Bays " + roman (win.firstBay() + 1) + " to " + roman (win.firstBay() + win.visibleBays()) + " of viii" : juce::String ("Eight bays");
+    left = "Bays " + roman (win.firstBay() + 1) + " to " + roman (win.firstBay() + win.visibleBays()) + " of viii";
     right = juce::String (win.channels() >= 8 ? "7.1" : (win.channels() >= 6 ? "5.1" : "Stereo")) + "  .  " + juce::String (win.latencyMs(), 1) + " ms";
 }

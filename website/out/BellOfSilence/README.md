@@ -2,7 +2,7 @@
 
 *A hush for whoever wears it*
 
-**16** presets · **11** controls · **1.6.1** current version · **Free** no key needed
+**16** presets · **11** controls · **1.7.0** current version · **Free** no key needed
 
 ## What it is
 

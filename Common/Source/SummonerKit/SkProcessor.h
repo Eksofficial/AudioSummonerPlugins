@@ -257,6 +257,11 @@ namespace sk
     template <class X, class = void> struct HasDefaultUiScale : std::false_type {};
     template <class X> struct HasDefaultUiScale<X, std::void_t<decltype (X::kDefaultUiScale)>> : std::true_type {};
 
+    // Opt-in: an effect whose Traits declare `static constexpr bool kMidiInput = true;` also takes MIDI (sample-accurate, through
+    // Dsp::midiEvent) while keeping its audio input; its plugin.cmake sets SUMMONER_MIDI_IN_<Name> so the VST3 asks for MIDI.
+    template <class X, class = void> struct TakesMidi : std::false_type {};
+    template <class X> struct TakesMidi<X, std::void_t<decltype (X::kMidiInput)>> : std::bool_constant<X::kMidiInput> {};
+
     // Does the engine take MIDI? (optional Dsp::midiEvent (type, channel, d1, d2))
     template <class D, class = void> struct HasMidi : std::false_type {};
     template <class D>
@@ -299,6 +304,9 @@ namespace sk
     template <class X, class = void> struct RoomLinkId { static constexpr int value = 1; };
     template <class X> struct RoomLinkId<X, std::void_t<decltype (X::kRoomLinkId)>> { static constexpr int value = X::kRoomLinkId; };
     template <class X> constexpr int roomLinkFileId() { return RoomLinkId<X>::value; }
+    template <class X, class = void> struct RoomLinkDefault { static constexpr bool value = true; };   // Traits kRoomLinkDefaultOn = false: starts unlinked
+    template <class X> struct RoomLinkDefault<X, std::void_t<decltype (X::kRoomLinkDefaultOn)>> { static constexpr bool value = X::kRoomLinkDefaultOn; };
+    template <class X> constexpr bool roomLinkDefaultOn() { return RoomLinkDefault<X>::value; }
     template <class X, class = void> struct HasRoomLink : std::false_type {};
     template <class X> struct HasRoomLink<X, std::void_t<decltype (X::kRoomLink)>> : std::bool_constant<X::kRoomLink> {};
     // Summoner Link (opt-in: Traits kLink = true; see SkLink.h)
@@ -389,7 +397,7 @@ namespace sk
             }
             if constexpr (HasRoomLink<T>::value)
                 roomSide = std::make_unique<sk::roomlink::Side> (apvts.state, [this] (sk::room::RoomData& r) { T::roomRead (*this, r); },
-                                                                 [this] (const sk::room::RoomData& r) { T::roomApply (*this, r); }, roomLinkFileId<T>());
+                                                                 [this] (const sk::room::RoomData& r) { T::roomApply (*this, r); }, roomLinkFileId<T>(), roomLinkDefaultOn<T>());
         }
 
         ~SkProcessor() override
@@ -675,7 +683,7 @@ namespace sk
                         dsp.setParams (vMod);
                         if constexpr (HasGameDistance<T>::value) distT = juce::jlimit (0.0, 1.0, (double) vMod[T::kGameDistance] / 100.0);
                     }
-                if constexpr (IsInstrument<T>::value && HasMidi<Dsp>::value)
+                if constexpr ((IsInstrument<T>::value || TakesMidi<T>::value) && HasMidi<Dsp>::value)
                 {
                     // MIDI reaches the engine at the sample it falls on
                     while (midiIt != midiEnd && (*midiIt).samplePosition <= i)
@@ -849,7 +857,7 @@ namespace sk
         bool binauralOffered() const override { return HasBinaural<T>::value && HasProcessMulti<Dsp>::value; }
         bool hasEditor() const override { return true; }
         const juce::String getName() const override { return T::name(); }
-        bool acceptsMidi() const override { return IsInstrument<T>::value; }
+        bool acceptsMidi() const override { return IsInstrument<T>::value || TakesMidi<T>::value; }
         bool producesMidi() const override { return false; }
         bool isMidiEffect() const override { return false; }
         double getTailLengthSeconds() const override { return T::tailSeconds(); }

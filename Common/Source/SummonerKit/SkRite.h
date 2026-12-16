@@ -13,6 +13,7 @@
 
 #include "SkUI.h"
 #include "SkRenderer.h"
+#include "SkLight.h"
 #include <algorithm>
 #include <functional>
 #include <vector>
@@ -26,6 +27,19 @@ namespace sk::rite
                      accent { 0xffe0482f }, accent2 { 0xffefe3cf }, glow { 0xffff7a4a };
     };
     inline Palette& pal() { static Palette p; return p; }
+    inline bool& dialsOnCard() { static bool v = false; return v; }   // light mode: the dials and the stage sit on a dark card (the plugin draws it)
+    inline Palette& screenPal() { static Palette p; return p; }   // light mode: the dark palette, for the dark screens a plugin keeps
+    inline const Palette& cardOrPal() { return sk::lightmode::on() && dialsOnCard() ? screenPal() : pal(); }
+
+    // Light mode (SkLight.h): a plugin calls this last in its palette function; with the mode on the dark greys become light greys (accents stay)
+    inline void applyLight()
+    {
+        if (! sk::lightmode::on()) return;
+        auto& P = pal();
+        screenPal() = P;
+        P.bg = sk::lightmode::toneCream (0.66f); P.panel = sk::lightmode::toneCream (0.80f); P.line = sk::lightmode::toneCream (0.50f);
+        P.ink = sk::lightmode::toneCream (0.06f); P.dim = sk::lightmode::toneCream (0.30f); P.accent2 = sk::lightmode::toLight (P.accent2);
+    }
 
     constexpr float kPi = juce::MathConstants<float>::pi;
     constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
@@ -92,11 +106,18 @@ namespace sk::rite
             setColour (juce::TextEditor::outlineColourId, P.line);
             setColour (juce::TextButton::buttonColourId, P.bg);
             setColour (juce::TextButton::textColourOffId, P.ink);
-            setColour (juce::TooltipWindow::backgroundColourId, P.bg);
+            setColour (juce::TooltipWindow::backgroundColourId, P.panel);   // the tip card (SkHelp.h)
             setColour (juce::TooltipWindow::textColourId, P.ink);
             setColour (juce::TooltipWindow::outlineColourId, P.accent);
         }
-        juce::Font getPopupMenuFont() override { return grimoire::body (15.0f); }   // menus in the house serif, as the Hand windows
+        juce::Font getPopupMenuFont() override { return grimoire::body (menuFont); }   // menus in the house serif, as the Hand windows
+        // opt-in (Editor::menuSize): a bigger font and taller rows for the preset menu; 0 keeps JUCE's own row height
+        float menuFont = 15.0f;
+        int menuRowH = 0;
+        void getIdealPopupMenuItemSize (const juce::String& text, bool isSeparator, int standardHeight, int& w, int& h) override
+        {
+            juce::LookAndFeel_V4::getIdealPopupMenuItemSize (text, isSeparator, menuRowH > 0 && ! isSeparator ? menuRowH : standardHeight, w, h);
+        }
     };
 
     //==========================================================================
@@ -113,6 +134,7 @@ namespace sk::rite
             setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
             setMouseDragSensitivity (190);
             setTooltip (p.paramHelp (param));
+            sk::help::setTipTitle (*this, juce::String (p.info (param).name));   // the tip card's heading
             attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), *this, nullptr);
             setDoubleClickReturnValue (true, info.def);
         }
@@ -126,7 +148,7 @@ namespace sk::rite
 
         void paint (juce::Graphics& g) override
         {
-            const auto& P = pal();
+            const auto& P = cardOrPal();
             const auto b = getLocalBounds().toFloat();
             const juce::Point<float> c (b.getCentreX(), 33.0f);
             const float R = 24.0f;
@@ -425,13 +447,14 @@ namespace sk::rite
             setSliderStyle (juce::Slider::LinearHorizontal);
             setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
             setTooltip (p.paramHelp (param));
+            sk::help::setTipTitle (*this, juce::String (p.info (param).name));   // the tip card's heading
             attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), *this, nullptr);
             setDoubleClickReturnValue (true, info.def);
         }
 
         void paint (juce::Graphics& g) override
         {
-            const auto& P = pal();
+            const auto& P = cardOrPal();
             const auto b = getLocalBounds().toFloat();
             const bool hot = isMouseOverOrDragging();
             g.setColour (hot ? P.ink : P.dim);
@@ -496,12 +519,13 @@ namespace sk::rite
         {
             setClickingTogglesState (true);
             setTooltip (p.paramHelp (param));
+            sk::help::setTipTitle (*this, juce::String (p.info (param).name));   // the tip card's heading
             attachment = std::make_unique<juce::ButtonParameterAttachment> (*p.state->getParameter (p.info (param).id), *this, nullptr);
         }
 
         void paintButton (juce::Graphics& g, bool over, bool) override
         {
-            const auto& P = pal();
+            const auto& P = cardOrPal();
             const auto b = getLocalBounds().toFloat();
             g.setColour (over ? P.ink : P.dim);
             g.setFont (cinzel (11.0f).withExtraKerningFactor (0.08f));
@@ -682,7 +706,7 @@ namespace sk::rite
             draw (g);
             // the rune ring (replaces the meter embers): 24 carved runes all round the circle. They wake clockwise from the top as the output
             // gets louder, the leading rune burns brightest, and the ones asleep flicker slowly in the plugin's own colours.
-            const auto& P = pal();
+            const auto& P = cardOrPal();
             const float level = std::min (1.0f, std::sqrt (proc.envAgo (0.0f, true)) * 1.7f);
             runeLevel += (level - runeLevel) * (level > runeLevel ? 0.35f : 0.06f);
             const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
@@ -809,7 +833,6 @@ namespace sk::rite
         Editor (SkProcessorBase& p, Spec s) : proc (p), spec (std::move (s)), chip (p), tips (this, 600)
         {
             setLookAndFeel (&lnf);
-            tips.setLookAndFeel (&lnf);
             addAndMakeVisible (chip);
             addAndMakeVisible (gear);
             addAndMakeVisible (help);
@@ -838,7 +861,6 @@ namespace sk::rite
         ~Editor() override
         {
             stopTimer();
-            tips.setLookAndFeel (nullptr);
             setLookAndFeel (nullptr);
         }
 
@@ -865,6 +887,7 @@ namespace sk::rite
             resized();
             return buttons.back().get();
         }
+        void menuSize (float font, int rowH) { lnf.menuFont = font; lnf.menuRowH = rowH; }   // opt-in: a bigger preset menu (default 15 pt, JUCE's rows)
         void groupPresets (bool on = true) { chip.groupByComma = on; }   // opt-in: the preset menu in submenus by the name before the first ", "
         void setDragSet (DragSet& d) { dragSet = &d; addAndMakeVisible (d); resized(); }
 
@@ -927,6 +950,30 @@ namespace sk::rite
             fxLayer->toBack();
             if (stage != nullptr) stage->toBack();
             fxLayer->setBounds (getLocalBounds());
+        }
+        // opt-in light mode: a row in the settings drawer. `palette` is the plugin's palette function (it sets every colour and ends with applyLight()).
+        void enableLightMode (std::function<void()> palette)
+        {
+            lightPalette = std::move (palette);
+            lightButton = settingButton ("", [this]
+            {
+                sk::lightmode::set (! sk::lightmode::on());
+                if (lightPalette) lightPalette();
+                lnf.refresh();
+                refreshLight();
+            });
+            lightButton->setTooltip ("Light mode: the dark greys become light greys (kept for every Audio Summoner plugin that has it).");
+            refreshLight();
+        }
+        void refreshLight()
+        {
+            if (lightButton != nullptr)
+            {
+                lightButton->setButtonText (sk::lightmode::on() ? "Light mode: ON" : "Light mode: OFF");
+                lightButton->setToggleState (sk::lightmode::on(), juce::dontSendNotification);
+            }
+            std::function<void (juce::Component&)> all = [&] (juce::Component& c) { c.repaint(); for (auto* k : c.getChildren()) all (*k); };
+            all (*this);
         }
         void outputSettings()
         {
@@ -1158,7 +1205,7 @@ namespace sk::rite
             void paint (juce::Graphics& g) override
             {
                 const auto& P = pal();
-                g.fillAll (P.bg.withAlpha (0.97f));
+                g.fillAll (P.bg.withAlpha (sk::lightmode::on() ? 1.0f : 0.97f));   // light mode: fully opaque, the dark card must not show through
                 g.setColour (P.line);
                 g.drawRect (getLocalBounds(), 1);
                 g.setColour (P.accent);
@@ -1170,9 +1217,10 @@ namespace sk::rite
                 juce::Path card;
                 card.startNewSubPath (x0 + k, y0); card.lineTo (x1 - k, y0); card.lineTo (x1, y0 + k); card.lineTo (x1, y1 - k); card.lineTo (x1 - k, y1);
                 card.lineTo (x0 + k, y1); card.lineTo (x0, y1 - k); card.lineTo (x0, y0 + k); card.closeSubPath();
-                g.setGradientFill (juce::ColourGradient (P.panel.brighter (0.1f), 0.0f, y0, P.panel.darker (0.2f), 0.0f, y1, false));
+                const auto& CP = cardOrPal();   // light mode: the settings card is a dark card
+                g.setGradientFill (juce::ColourGradient (CP.panel.brighter (0.1f), 0.0f, y0, CP.panel.darker (0.2f), 0.0f, y1, false));
                 g.fillPath (card);
-                g.setColour (P.line);
+                g.setColour (CP.line);
                 g.strokePath (card, juce::PathStrokeType (1.0f));
                 juce::Path d;
                 d.addQuadrilateral (x0 + 16.0f, y0 + 13.0f - 3.5f, x0 + 16.0f + 3.5f, y0 + 13.0f, x0 + 16.0f, y0 + 13.0f + 3.5f, x0 + 16.0f - 3.5f, y0 + 13.0f);
@@ -1220,7 +1268,7 @@ namespace sk::rite
             void paint (juce::Graphics& g) override
             {
                 const auto& P = pal();
-                g.fillAll (P.bg.withAlpha (0.97f));
+                g.fillAll (P.bg.withAlpha (sk::lightmode::on() ? 1.0f : 0.97f));   // light mode: fully opaque, the dark card must not show through
                 g.setColour (P.line);
                 g.drawRect (getLocalBounds(), 1);
                 g.setColour (P.accent);
@@ -1248,9 +1296,11 @@ namespace sk::rite
         Chip chip;
         brand::Hook brandHook { *this };
         Glyph gear { Glyph::gear }, help { Glyph::help };
+        std::function<void()> lightPalette;
+        RiteButton* lightButton = nullptr;
         juce::TextButton licenseButton { "ENTER KEY" };   // shown only while the plugin is unlicensed
         // 1.x: the tip is a window of its own (no parent): as a child of the scaled editor it was painted under or over its neighbours and left blocks (Reaver, Vessel, Slumber)
-        struct SoftTip : juce::TooltipWindow { SoftTip (juce::Component*, int delayMs) : juce::TooltipWindow (nullptr, delayMs) {} };
+        struct SoftTip : sk::help::StyledTipWindow { using sk::help::StyledTipWindow::StyledTipWindow; };   // always on (no "?" gate), the kit's tip card
         SoftTip tips;
         Stage* stage = nullptr;
         DragSet* dragSet = nullptr;

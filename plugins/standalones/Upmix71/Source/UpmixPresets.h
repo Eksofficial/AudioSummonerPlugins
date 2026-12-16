@@ -58,7 +58,13 @@ namespace upp
         b[1] = std::round (cl (50.0f + 0.5f * u[4], 0.0f, 100.0f));
         b[2] = std::round (cl (u[2], 0.0f, 200.0f));
         b[3] = b[1];
-        b[4] = 30.0f; b[5] = 0.08f; b[6] = 50.0f; b[7] = 1.0f;
+        // 2.5.0: drift, rate and dark follow the preset (they were fixed at 30 %, 0.08 Hz and 50 %; the seed stays 1, other seeds peak higher on loud noise): wider, rear-heavy presets drift and darken more
+        // 2.7.0: the bed's own character follows the preset more (it moved less than 0.15 of its range for several presets): drift 8 to 60 % (more for wide, loud surrounds),
+        // rate 0.03 to 0.2 Hz (wider is livelier), dark 25 to 90 % (the more the rears carry, the darker the bed)
+        b[4] = std::round (cl (8.0f + 0.3f * std::max (u[1], u[2]) + 0.1f * u[4], 8.0f, 60.0f));
+        b[5] = std::round (cl (0.03f + 0.0007f * u[4] + 0.0004f * std::max (u[1], u[2]), 0.03f, 0.2f) * 100.0f) / 100.0f;
+        b[6] = std::round (cl (25.0f + 0.35f * u[2] + 0.1f * u[1], 25.0f, 90.0f));
+        b[7] = 1.0f;
     }
     inline void cnyFromUp (const float* u, float* c)
     {
@@ -71,6 +77,15 @@ namespace upp
         c[cny::pDecorr]   = std::round (cl (30.0f + 0.35f * u[4], 0.0f, 100.0f));
         c[cny::pRoom]     = std::round (cl (0.4f * c[cny::pSurround], 0.0f, 100.0f));
         c[cny::pBass]     = std::round (cl (u[3] / 1.4f, 0.0f, 100.0f));
+        // 2.5.0: the other Canopy dials follow the preset too (they sat at Canopy's defaults)
+        c[cny::pCross]    = std::round (cl (70.0f + 0.2f * u[3], 40.0f, 140.0f));
+        c[cny::pSurHp]    = std::round (cl (190.0f - 0.6f * c[cny::pSurround], 60.0f, 400.0f));
+        c[cny::pRearDark] = std::round (cl (35.0f + 0.3f * c[cny::pDepth], 0.0f, 100.0f));
+        c[cny::pRoomSize] = std::round (cl (30.0f + 0.6f * c[cny::pRoom], 0.0f, 100.0f));
+        c[cny::pRoomDecay] = std::round (cl (0.7f + 0.03f * c[cny::pRoom], 0.3f, 4.0f) * 100.0f) / 100.0f;
+        c[cny::pMovement] = std::round (cl (8.0f + 0.15f * c[cny::pSurround], 0.0f, 100.0f));
+        // 2.7.0: Punch (the surrounds duck on hits) follows the front-heavy presets up and the ambience-heavy ones down
+        c[cny::pPunch]    = std::round (cl (78.0f - 0.28f * avg + 0.12f * u[0], 20.0f, 85.0f));
     }
     inline void upFromCny (const float* c, float* u)
     {

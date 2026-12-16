@@ -206,6 +206,7 @@ struct View
     float criticalDistance; // m, where the direct sound and the reverberant field are equally loud (sqrt (S a / (16 pi (1 - a))), mid band)
     float naturalDb;        // dB, the gain Natural adds to the tail for the current source-listener distance (0 when Natural is off)
     float roomW, roomD, roomH; // m after Size
+    float preDelayMsEff, onsetMsEff;   // ms actually used (after Auto Timing worked the dials into multipliers)
 };
 
 //==============================================================================
@@ -562,7 +563,7 @@ namespace detail
         float scatter;               // cross-group energy exchange rate (1/s)
         float r2, k12, k21;          // chamber mid rate, couplings (1/s)
         float mainOut, chOut, extOut, extE0, extPre;
-        float openArea, doorArea, volume, chamberVolume, mfp, W, D, H, exteriorDb, critDist, naturalDb;
+        float openArea, doorArea, volume, chamberVolume, mfp, W, D, H, exteriorDb, critDist, naturalDb, preMs, onMs;
         bool  chamber;
     };
 } // namespace detail
@@ -752,6 +753,7 @@ public:
         for (int b = 0; b < 3; ++b) { v.rt60[b] = m.rt60[b]; v.rtAxis[b] = m.rtAxis[b]; }
         for (int b = 0; b < 7; ++b) v.rt7[b] = m.rt7[b];
         v.rtChamber = m.chamber ? m.rtChamber : 0.f;
+        v.preDelayMsEff = m.preMs; v.onsetMsEff = m.onMs;
         v.eff_open = s.openEff;
         for (int c = 0; c < kNumOut; ++c) v.outPeakDb[c] = s.peakDb[c];
         v.rtExterior = m.rtExterior; v.exteriorDb = m.exteriorDb;
@@ -982,8 +984,23 @@ private:
             for (int b = 0; b < kB; ++b)
                 ch_.gT[b][l] = std::exp (-0.5f * rate2[kMap3[b]] * (ch_.dS2[l] + co_.gd[b]) * invSr);
         const float minRate2 = std::min ({ rate2[0], rate2[1], rate2[2] });
-        const float k12 = chOn ? std::min (lossMid * Adoor / Amid, 0.9f * minRate1) : 0.f;
-        const float k21 = chOn ? std::min (loss2Mid * Adoor / A2mid, 0.9f * minRate2) : 0.f;
+        float k12 = chOn ? std::min (lossMid * Adoor / Amid, 0.9f * minRate1) : 0.f;
+        float k21 = chOn ? std::min (loss2Mid * Adoor / A2mid, 0.9f * minRate2) : 0.f;
+        if (chOn && k12 > 0.f && k21 > 0.f)
+        {
+            // Stability (2026-12-14 audit): the exchange loop gain k12 * k21 must stay under the product of the two rooms'
+            // own decay rates in EVERY band, or the pair grows without limit. The caps (30 s) and Decay multipliers can make the
+            // rates smaller than the physical losses the couplings were worked out from, so scale both down together.
+            float worst = 1e9f;
+            for (int b = 0; b < kB; ++b)
+            {
+                float r1b = 1e9f;
+                for (int g = 0; g < 4; ++g) r1b = std::min (r1b, lineRate[g][b]);
+                worst = std::min (worst, r1b * rate2[kMap3[b]]);
+            }
+            const float lim = 0.0005f * worst;   // measured: the energy model above is off by a large factor in the real network; 150 random chamber settings (45 s each) are all stable and all decay at this value, 6 of 150 grew at 0.02
+            if (k12 * k21 > lim) { const float s = std::sqrt (lim / (k12 * k21)); k12 *= s; k21 *= s; }
+        }
         const float D1 = main_.totalDelaySec (sr_), D2 = ch_.totalDelaySec (sr_);
         kap12_.t = std::sqrt (k12 * D1);
         kap21_.t = std::sqrt (k21 * D2);
@@ -1054,7 +1071,7 @@ private:
         mo_.exteriorDb = (outL * std::sqrt (openEff_) > 1e-6f) ? 20.f * std::log10 (outL * std::sqrt (openEff_)) : -120.f;
         mo_.openArea = fOpen * 2.f * (Sx + Sy);
         mo_.doorArea = Adoor; mo_.volume = V; mo_.chamberVolume = Vc; mo_.mfp = 4.f * V / S;
-        mo_.W = W; mo_.D = D; mo_.H = H;
+        mo_.W = W; mo_.D = D; mo_.H = H; mo_.preMs = p_.preDelayMs; mo_.onMs = p_.onsetMs;
         mo_.chamber = chOn;
     }
 

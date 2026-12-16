@@ -2,7 +2,7 @@
 
 *First-order ambisonics for game and film mixes*
 
-**18** presets · **14** controls · **1.1.13** current version · **Free** no key needed
+**18** presets · **14** controls · **1.4.0** current version · **Free** no key needed
 
 ## What it is
 

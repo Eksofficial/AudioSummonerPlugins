@@ -695,6 +695,7 @@ private:
                 scat[w] = detail::kPhysScatter[std::clamp (p_.material[w], 0, kNumMaterials - 1)];   // how rough a material is, not the classic number
             }
         }
+        if (p_.material[5] == MatOpenAir) refl[5] = 0.f;   // 2026-12-14 audit: an open ceiling is the sky, it sends nothing back (the far-wall echo is for the four sides)
         const auto& tab = detail::images();
         for (int j = 0; j < detail::kNumImg; ++j)
         {
@@ -803,6 +804,7 @@ private:
                     ifcTot_[si] = ifc;
                 }
                 vSurf_[si] = im.surface; vOrder_[si] = im.order;
+                if ((double) vDelayMs_[si] * 0.001 * sr_ > maxDelay_) { lvl_[si] = 0.f; continue; }   // 2026-12-14 audit: past the end of the delay line a tap was clamped to it (Size 4 x Giant 10 piled 91 % of the energy there): drop it
                 if (lin > 1e-6f) cand_[nCand++] = si;
             }
         }

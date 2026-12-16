@@ -3,7 +3,7 @@
  "tagline": "Distortion, saturation and tremolo that wreck a sound and move it",
  "stats": [
   [
-   "33",
+   "52",
    "presets"
   ],
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.1.0",
+   "1.9.0",
    "current version"
   ],
   [
@@ -70,16 +70,6 @@
       "Low Mode",
       "Tape / Tube / Triode / Pentode / Transformer / Soft Diode / Hard Diode / Hard Clip / Soft Clip / Sine Fold / Triangle Fold / Half Rectify / Full Rectify / Rails / Fuzz / Octave Fuzz / Sine Shaper / Chebyshev 2 / Chebyshev 3 / Harmonic Stack / Bit Crush / Sample Reduce / Dead Zone / Staircase",
       ""
-     ],
-     [
-      "Mid Mode",
-      "Tape / Tube / Triode / Pentode / Transformer / Soft Diode / Hard Diode / Hard Clip / Soft Clip / Sine Fold / Triangle Fold / Half Rectify / Full Rectify / Rails / Fuzz / Octave Fuzz / Sine Shaper / Chebyshev 2 / Chebyshev 3 / Harmonic Stack / Bit Crush / Sample Reduce / Dead Zone / Staircase",
-      ""
-     ],
-     [
-      "High Mode",
-      "Tape / Tube / Triode / Pentode / Transformer / Soft Diode / Hard Diode / Hard Clip / Soft Clip / Sine Fold / Triangle Fold / Half Rectify / Full Rectify / Rails / Fuzz / Octave Fuzz / Sine Shaper / Chebyshev 2 / Chebyshev 3 / Harmonic Stack / Bit Crush / Sample Reduce / Dead Zone / Staircase",
-      "The kind of distortion in this band. Tape, Tube, Triode, Pentode and Transformer are warm saturations; the Diodes and Clips are harder; Folds turn the wave back on itself; Rectify makes octaves; Fuzz and Octave Fuzz are fuzz pedals; Rails clips the two halves at different levels; Chebyshev adds a chosen harmonic; Bit Crush and Sample Reduce are digital; Dead Zone is crossover distortion; Staircase quantizes smoothly."
      ],
      [
       "Low Drive",
@@ -187,11 +177,6 @@
       "Whether the tremolo comes after the distortion (the usual way: the swing is clean) or before it (the distortion reacts to the dip, so it chatters)."
      ],
      [
-      "Seed",
-      "1–999",
-      "The pattern of the random modes and of Damage's dropouts. The same number gives the same pattern every time."
-     ],
-     [
       "Process the LFE",
       "on / off",
       "Also drive the LFE channel. Off passes it untouched."
@@ -270,15 +255,16 @@
    }
   },
   {
-   "title": "New in 1.1.0",
+   "title": "New in 1.9.0",
    "bullets": [
-    "A **GAME page**: **Health** (100 clean to 0 broken, one value for a game) adds drive, tremolo and a level drop; **Hit Reaction** starts a burst of drive when a sudden loud sound arrives, or on FIRE. Both off is the old sound."
+    "A **GAME page**: **Health** (100 clean to 0 broken, one value for a game) adds drive, tremolo and a level drop; **Hit Reaction** starts a burst of drive when a sudden loud sound arrives, or on FIRE. Both off is the old sound.",
+    "SPLIT and MORE are small knobs in the DAMAGE panel, and there are 14 new presets."
    ]
   },
   {
-   "title": "Presets and version 1.1.0",
+   "title": "Presets and version 1.9.0",
    "paras": [
-    "**33 presets** ship with Fray 1.1.0."
+    "**52 presets** ship with Fray 1.9.0."
    ],
    "bullets": [
     "Init",
@@ -313,13 +299,20 @@
     "Last Breath",
     "Radio Dying",
     "Damage Flash",
-    "Stagger"
+    "Stagger",
+    "Chattering Clip",
+    "Seeded Malfunction",
+    "Fizz on Top",
+    "Even Flinch",
+    "Surround Overdrive",
+    "Dialogue Warmth",
+    "Bus Glue Tape"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Fray is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.1.0."
+    "Fray is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.9.0."
    ]
   }
  ],

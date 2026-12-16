@@ -117,9 +117,10 @@ def build(spec, seed=1):
         tgt.text(spec["title"], spec.get("tx", PW / 2), ty, spec.get("tsize", 62), spec.get("tfont", "CinzelBold.ttf"), spec.get("tspace", 6))
     if spec.get("sub"): eng.text(spec["sub"], PW / 2, spec.get("suby", ty + 52), spec.get("subsize", 19), "SpectralMedium.ttf", 5)
     def trim(y):
-        inl.line([(CX - 150, y), (CX - 18, y)], 2.2); inl.line([(CX + 18, y), (CX + 150, y)], 2.2)
+        e = 150 + spec.get("trimext", 0)
+        inl.line([(CX - e, y), (CX - 18, y)], 2.2); inl.line([(CX + 18, y), (CX + e, y)], 2.2)
         inl.poly([(CX, y - 10), (CX + 10, y), (CX, y + 10), (CX - 10, y)]); inl.line([(CX, y - 16), (CX, y + 16)], 1.6); inl.line([(CX - 28, y), (CX + 28, y)], 1.0)
-        for x in (CX - 150, CX + 150): inl.disc(x, y, 3.2)
+        for x in (CX - e, CX + e): inl.disc(x, y, 3.2)
     trim(spec.get("trim1", ty + 80)); trim(PH - 185)
     eng.text(spec.get("maker", ""), PW / 2, PH - 140, spec.get("makersize", 17), "SpectralMedium.ttf", 4)
     if spec.get("sigil"):

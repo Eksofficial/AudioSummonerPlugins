@@ -112,7 +112,7 @@ def parse_presets(d):
     pm = re.search(r'(?:presets|makePresets)\s*\(\s*\)(.*?)return\s+p[s]?\s*;', t, re.S)
     if not pm: return []
     names = re.findall(r'^\s*(?:\{\s*|\w*[pP]reset\s*\(\s*)"((?:[^"\\]|\\.)*)"\s*,', pm.group(1), re.M)
-    names += re.findall(r'^\s*add\s*\(\s*"((?:[^"\\]|\\.)*)"', pm.group(1), re.M)   # (some plugins build their presets with add ("name", ...))
+    names += re.findall(r'^\s*(?:add|mk)\s*\(\s*"((?:[^"\\]|\\.)*)"', pm.group(1), re.M)   # (some plugins build their presets with add ("name", ...))
     return names
 
 def parse_about(d):
@@ -156,6 +156,56 @@ NEWS = {  # what changed since the manual was written, in the player's words (fr
  'Temper': [],
  'BellOfSilence': [],
 }
+
+NEWS_MORE = {  # the 2026-12-09 and 12-10 rounds
+ 'Anvil': ["Each band has its own **S** and **M** keys and a saturator picker, with two new saturators: **Clip** and **Fuzz**. The Drives are vertical faders, and there are 14 new presets. Level controls glide, so automating them makes no zipper noise."],
+ 'Chantry': ["Stronger: the Mix, the depth of the lines and the Crowd are all more pronounced. The EXTRAS page gets Freeze Mode, Freeze In / Out, Duck Release and the Ceiling. A line that comes back on starts silent instead of replaying old sound."],
+ 'Nimbus': ["Changing **Quality** keeps what is recorded. Five more Quality modes (Stereo 2 s, 4 s and 8 s, and two crushed ones), 14 new presets, and Freeze is off in every preset."],
+ 'Prism': ["A place table's angles now sound as drawn, and the **Magic Trail** goes into the delay lines. Echoes no longer go dull when Time falls between samples, and a line you switch off fades out and rings out."],
+ 'Reckoner': ["**AUTO LEVELS** on the Gale page listens for up to 15 seconds and sets **Calm At** and **Gale At**. Multiband has a 1 / 3 / 4 band switch and a SOLO key for each band, and 12 new game presets."],
+ 'Vane': ["GAME page: **LOOP** makes the fly-by run again and again. The FLY-BY key is gone (FIRE and AUTO turn it on). The window is a little taller so the footer clears the knobs."],
+ 'Temper': ["Every stream now starts centred in front. **Material** is about twice as strong and level-matched, so the material presets stay within about 3 dB of their old loudness."],
+ 'Fray': ["SPLIT and MORE are small knobs in the DAMAGE panel, and there are 14 new presets."],
+ 'Vault': ["The four shimmer voices are faders on MAIN, and a voice at 0 is silent. The shimmer is also heard directly. A new **Algorithm** switch: Hall, Plate or Chamber."],
+ 'Warden': ["An **AUTO** key for the gate and another for the de-esser: play the sound, click, and it sets the threshold from what it hears."],
+ 'Lich': ["**BEAST**: up to four of your own animal recordings play under the voice, following its loudness, pitch and shape. **RENDER**: record a phrase and get four takes to drag out. **Mouth** makes the creature's first two resonances follow your vowels."],
+ 'Liturgy': ["Servo and Vox-caster are removed, and a limiter keeps the glitches in check."],
+ 'Vessel': ["The tank's EQ bands now stay accurate up to 20 kHz. Sizzle and Clip run oversampled, so they alias far less. The analysis listens to both channels, so sound that is only in the sides moves the water."],
+ 'Siegecraft': ["128 voices instead of 80. When every voice is busy the quietest one fades out, instead of the oldest being cut off. Your sounds are read with a better filter, so re-pitched sounds are cleaner."],
+ 'Upmix71': ["On a 5.1 or quad track, and in the headphone preview, the fold down now happens before the limiter, so the sum can no longer clip past the ceiling."],
+ 'Ouroboros': ["No more clicks at Play, Stop or when a new loop is built."],
+ 'Grindstone': ["A grain no longer starts so close to the end of the sound that it reads off the edge."],
+ 'Beastiary': ["No more clicks going into or out of Brood."],
+ 'Mimic': ["64 bells instead of 24, so a rare reveal no longer cuts its first fanfare note."],
+ 'Gnomicide': ["48 voices instead of 24. No preset cuts a syllable now."],
+ 'Bonecrawl': ["The swing, hurt, whirl and potion noise bursts fade out instead of stopping dead."],
+}
+for _k, _v in NEWS_MORE.items(): NEWS[_k] = NEWS.get(_k, []) + _v
+
+NEWS_1214 = {  # the 2026-12-10 to 12-14 rounds: new windows, the 3D look, audit fixes, richer presets
+ 'Prism': ["A new window, the same sound: a glass screen with the delay lines as points you drag (time across, pitch up and down), the path through them, the echoes as hills along the floor and a live cursor, with cards for the groove, the duck and freeze and the place tables. The window is drawn on rendered 3D plates in both skins. The Distance track link is gone: each Prism keeps its own Distance."],
+ 'Anvil': ["A new window, the same sound: the three crossovers and the gain over time on a glass screen, the four bands as cards, and Mix and Output as long faders on every page. It sits on rendered 3D plates in both skins. Mix and Delta no longer comb at the crossovers, and switching a saturator makes no click. The Distance track link is gone."],
+ 'Chantry': ["A new window, the same sound: the Density axis and the lines on a glass screen, with cards for the lines, the region, the notes and the wet sound, on rendered 3D plates in both skins. Surround rings no longer lean to one side on 5.1 and 7.1. The Distance track link is gone."],
+ 'Nimbus': ["A new window, the same sound, on rendered 3D plates in both skins: the buffer and its grains on a glass screen, with cards for the cloud, the mode, the buffer and the reverb. New after Clouds: a **Clouds Texture** key, **Delay Glide** (the Looping Delay bends in pitch as its time moves), a grain-count level that keeps bursts from hitting the limiter, a feedback high-pass and a freeze bloom. The Distance track link is gone."],
+ 'Reckoner': ["A new window, the same sound: the spectrum and the chosen node on a glass screen, cards for the compressor, Learn and the filters, and a COMP page for the bands, on rendered 3D plates in both skins. The Fix Timeline survives Lock Randomness."],
+ 'Temper': ["A new window, the same sound: the streams graph on a glass screen, with cards for the split and the streams, on rendered 3D plates in both skins. The Distance track link is gone."],
+ 'Vane': ["A new window, the same sound: the room on a tall glass screen (drag a dot for its cutoff, drag the room for the Orbit), cards for the room and every speaker, and an EXPORT page, on rendered 3D plates in both skins. No clicks when the fly-by jumps. The Distance track link is gone."],
+ 'Aether': ["The window draws carved stone behind the dials, fading out toward the middle, with embers that rise when the sound is loud. Always at its calm level; the sound is unchanged."],
+ 'Beastiary': ["Obsidian cards that wake when the sound is loud, with embers. One ON / OFF switch in the gear turns the card effects off (on by default). The sound is unchanged."],
+ 'Warband': ["A **MIX tab**: Level, Low and High for each of the four voice layers, with a solo (S) and mute (M) key, and **Duck**, which pushes the army down while your own sound plays. **Clean Voices** (on by default) removes the hollow comb that made hits grainy, and **Clean Echo** makes the hillside echo a clear copy. DRY and ARMY are sliders in the footer, there is an output meter, and switching presets no longer clicks. The window follows the wide Hand's frame. Warband can be moved by Puppeteer."],
+ 'Puppeteer': ["Every plugin now answers the link, the instruments and Warband included. The picker scrolls through all of them, a bound tile unbinds when clicked, a plugin takes 24 threads and says so when it is full, and adding a thread tells your DAW the project changed."],
+ 'Siegecraft': ["Distance Haze darkens more than it quietens. The map rings go to 300 m, and your Army Roar and Murmur sounds can be 8 s long and play longer pieces. Each bank of your sounds says which regiments use it, with a play mark to hear one sound on its own."],
+ 'Orbit': ["The Speakers decode is even on 5.1 and 7.1 (a source going round no longer swells at the speakers), Yaw, Pitch and Roll no longer zipper, Size keeps the level, and the limiter works only in Decode on four or more channels."],
+ 'Lich': ["Slam works on every output in 5.1 and 7.1. The creature amount and tricks fade instead of clicking. A module's power button now also turns off what Tier and Size add to it. Renders wait for the tail to die away."],
+ 'Loot': ["Your own Chime, Sparkle and Shine are used in the dragged render, and RESET ALL LAYERS clears all three layers."],
+ 'GoblinGate': ["ARM INPUT works on a noisy track and survives a host save in the middle of a take, and loops are written as seamless files."],
+ 'SirLongbody': ["Noise, breath and Smear keep their level when stretched, Level and Ceiling no longer re-render the stretch, and Link no longer stops playback."],
+ 'Horizon': ["A take sounds the same at every sample rate, the level eases back after the horizon instead of dropping, and the last echo no longer clicks. Takes render with Summoner Link's values."],
+ 'Congregation': ["Loading a voice no longer stalls the audio, timings match across sample rates, Level and Dry glide, and a 15 Hz tone passes untouched."],
+}
+for _k, _v in NEWS_1214.items(): NEWS[_k] = NEWS.get(_k, []) + _v
+RICHER = ['Wayfarer','Masquerade','Lich','Delve','Slumber','Biome','Starchaser','Chantry','Reckoner','Exorcist','Herald','Prism','Beastiary','Revenant','Siegecraft','Nimbus','Cataclysm','Reaver','Farcall','Atlas','Conflux','Harbinger','Puppeteer','Orbit','GoblinGate','SirLongbody','Vane','Temper','Anvil','Apothecary','Warband','Hollow','Pan71']
+for _k in RICHER: NEWS[_k] = NEWS.get(_k, []) + ['More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin.']
 
 def build(name, new, skip_table=False):
     d = find_dir(name)

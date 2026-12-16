@@ -499,6 +499,8 @@ of the chip (DRAG THE LOOP). Six dials on the ring; up to 30 s of sound are kept
   Offline (2.0, `tests/t_fcl_material.cpp`, `tests/t_fcl_compat.cpp`): all 29 old presets render bit for bit as in 1.9; every Material and Amount stays within -3.2 and +1.3 dB of Open; no NaN while switching materials mid-play; worst case (material, opening, jitter, haunted) 9.5% of a core, default 2.5%. Presets 30 to 37 (Dungeon Wall, Iron Portcullis, Oak Door Ajar, Through the Hide, Eldritch Veil, Cathedral Window, Keyhole Whistle, Crack in the Stone) use the new controls. Latency 1.5 ms (the limiter), tail 6 s. Ground and Scatter (1.8) are not auditioned yet: try them at 100 to 700 m. Turn Lock Randomness on before you bounce a haunted preset.
 
 ## Penrose - make any sound rise, or fall, forever
+**Retired 2026-12-15** (`retired/Penrose`, not built; the endless climb lives on in Grindstone's Stairs, Ouroboros's Climb and Conflagration's Stair).
+
 (Shown as PENROSE; 1.4.3; 16 presets; free.) Put it on a track: whatever plays seems to climb and climb and never get any higher, like a Shepard tone.
 A stair of 3 to 8 voices an octave apart climbs together; the loudest are in the middle of the climb and the ones at its ends are silent, so as a
 voice fades out at the top another fades in at the bottom and the ear never finds an end. Lights climb a spiral inside the ring (the stair); echo
@@ -751,3 +753,36 @@ A multiband transient shaper with a saturator in every band (paid, licence produ
 
 ## Throng (cantrips3, 2026-12-08)
 Any voice, mostly speech, becomes a choir, a chant or a crowd (a Rite, free, adapted from Warband's group idea; `ThrongDsp.h`, `docs` in VERSIONS.md "Throng 1.0.0"). Chantry is a tuned delay bank; Throng is individual people. The voice is cleaned first (plosive softener, look-ahead de-esser, 60 Hz high-pass) and copied to up to sixteen people, each reading it through a grain pitch shifter with their own timing, drifting tuning, size of voice, tone, breath and place. Style (Choir, Chant, Crowd), Group, Variety, Harmony (Octaves, Fifths, Major, Minor on a share of the people, no pitch tracking), Spread (front of a stereo field, or round a 5.1 / 7.1 listener), Room (Hall, Chapel, Open Air), De-ess, Lead Voice, Crowd Seed. The group is levelled to the voice (power division plus a slow RMS follower), so it stays as loud as the voice at any size. Latency 64 ms. Engine tested offline on synthetic speech (`plugins/cantrips3/Throng/tests/t_thr.cpp`, 17 checks); not heard: every timing, detune, size and level is a first guess; the Chant style is the least distinct (looser timing and no vibrato). Not done: tempo-synced chant, per-person pitch tracking, export of takes.
+
+## Crema - three-band crema for anything (cantrips, 2026-12-15)
+(1.0.1; free; 13 presets; group `cantrips`; engine tested offline with synthetic signals.) Upward and downward compression in three bands, the
+loud-and-close OTT sound, with a Pull that brews it into your sound. Mono, stereo, 5.1 and 7.1; latency 1.5 ms (the Ceiling limiter).
+- **On screen**: a lever espresso press on a counter. The lever sits at Pull (up = your sound, down = all crema), dips when a shot is pulled, and can be dragged to set Pull.
+  The gauge reads how hard the bands work (the mean of the three band gains, 0 to 12 dB, scaled by Pull), the three lamps on the column are low, mid, high
+  (amber lifting, red pressing, a white mark under a soloed band), the stream follows the output level and the cup fills with crema (thicker crema at more Pull)
+  and is swapped when full. Bars **Pull** (default 40 %), **Up**, **Down**, **Time** (50 % each) and the button **PULL A SHOT** (reads STOP THE SHOT while on).
+  Footer: each band's gain (LO MID HI, + lifted, - pressed) and the Level match gain.
+  Drawer, page **I Bands**: Low, Mid and High Level (+-12 dB, on the squeezed part), Low Split (40 to 400 Hz, 88), High Split (1 to 8 kHz, 2.5 k), Solo Band.
+  Page **II Shape**: each band's share of Up and of Down (0 to 200 %). Page **III Feel**: Input, Floor, Stereo Link (Linked / Dual), Level Match, Delta Listen, Output, Ceiling, Lock random.
+- **Engine** (`CremaDsp.h`): Linkwitz-Riley crossovers (24 dB per octave) as in Reckoner's multiband, so the bands add back flat. Each band: a peak detector
+  (13 ms hold, 5 ms fall) and one gain in dB = the lift below -40 dBFS (Up: up to 4:1, at most +24 dB, faded out over the 6 dB above Floor) minus the cut above
+  -24 dBFS (Down: up to 20:1), smoothed with the band's attack (gain falling) and release (gain rising). Time sets 0.5 to 50 ms attack and 20 to 800 ms release
+  (the low band x1.5, the high band x0.6). Each band comes out as its clean self x (1 - Pull) + Pull x its squeezed self x Level match x its Level. Input drives only
+  the squeezed part. Level match turns the squeezed part toward the clean bands over about 400 ms (at most +-12 dB, held through silence). PULL A SHOT takes Pull
+  toward 100 % (about 150 ms) and back (about 400 ms). Delta plays output minus the clean bands. Surround: every pair (L R, C, Ls Rs, Lsr Rsr) has its own Crema,
+  the LFE is only delayed by the limiter's look-ahead.
+- **Offline test results** (synthetic sines and noise): Pull 0 with Input +12 returns 20 Hz to 18 kHz within 0.0002 dB; Down 100 gives -22.9 dBFS for a -6 dBFS tone
+  (20:1 says -23.1); Up 100 lifts a -50 dBFS tone 7.54 dB (4:1 says 7.5) and a tone under Floor 0 dB; attack 4.9 ms and release 127 ms after the hold at Time 50
+  (5 and 126.5 set); Level match within 0.06 dB on every preset; silence in = silence out at 44.1 to 192 kHz; block sizes 1 to 4096 identical; no denormals in a
+  10 s tail; CPU about 0.8 % of one core in stereo, 3 % in 7.1.
+- **Not in 1.0.0**: a per-band threshold (the Up and Down lines are fixed; Input moves the sound against them), a sidechain, and an Up and Down readout for each band
+  separately (one band is either lifting or pressing at a time, so the footer shows the band's one gain).
+- Presets: House Blend, Gentle Crema, Morning Cup, Voice Forward, Drum Bus Glue, Pad Shimmer, Ristretto, Double Shot, Lungo, Sci-fi Grit, Riser Lift, Impact Bloom, UI Crisp.
+- Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips/Crema/Source plugins/cantrips/Crema/tests/t_crema.cpp -o t_crema && ./t_crema`
+
+## Blinkstep (cantrips3, 2026-12-15)
+A stutter and gate auto-panner for game and cinematic sounds (a Rite, free, wide Hand layout like Reaver; full description in `docs/BLINKSTEP.md`). One mode at a time:
+Stutter repeats a slice of the sound (Trigger: Grid, Free, Hits, MIDI, Hand; Roll, pitch steps or tape ramp, Reverse, colours Clean / Tape / Digital / Filter / Ring)
+or Gate chops it in a step pattern; either way each event lands at a new place on a path round the listener (stereo, 5.1, 7.1). It takes MIDI notes (Trigger MIDI)
+and renders game takes from a dropped sound: several seeds, an intensity ladder, keep length or loop, stereo and mono, matched to a loudness.
+Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Blinkstep/Source plugins/cantrips3/Blinkstep/tests/t_blinkstep.cpp -o t_bks && ./t_bks`

@@ -42,18 +42,18 @@ namespace gnm
     {
         static const std::vector<sk::Preset> p =
         {
-            { "Garden Party",     {} },
-            { "Curious Few",      { { pHorde, 6 }, { pMood, 0 }, { pChatter, 55 }, { pReact, 40 } } },
-            { "Mischief Makers",  { { pHorde, 25 }, { pMood, 1 }, { pChatter, 80 }, { pBabble, 45 } } },
-            { "Gnome Stampede",   { { pHorde, 160 }, { pMood, 2 }, { pChatter, 90 }, { pReact, 90 }, { pDistance, 45 } } },
-            { "Angry Mob",        { { pHorde, 80 }, { pMood, 3 }, { pSqueak, 40 }, { pChatter, 85 } } },
-            { "One Small Friend", { { pHorde, 1 }, { pMood, 0 }, { pChatter, 60 }, { pDistance, 5 } } },
-            { "Distant Village",  { { pHorde, 120 }, { pMood, 0 }, { pChatter, 50 }, { pDistance, 85 } } },
-            { "Only Babble",      { { pHorde, 30 }, { pBabble, 100 }, { pMix, 100 } } },
-            { "Fury Practice", { { pHorde, 40 }, { pMood, 3 } } },
-            { "Happy Little Choir", { { pHorde, 12 }, { pMood, 4 }, { pChatter, 75 }, { pMimic, 85 }, { pBabble, 10 } } },
-            { "Parrot Gnomes",     { { pHorde, 6 }, { pMood, 0 }, { pSqueak, 80 }, { pMimic, 100 }, { pBabble, 0 }, { pReact, 30 }, { pDistance, 10 } } },
-            { "Moody Mob",         { { pHorde, 60 }, { pMood, 1 }, { pReact, 85 }, { pMimic, 50 } } },
+            { "Garden Party",     { { pSqueak, 55 }, { pReact, 50 }, { pMix, 60 } } },
+            { "Curious Few",      { { pHorde, 6 }, { pMood, 0 }, { pChatter, 55 }, { pReact, 40 }, { pSqueak, 65 }, { pBabble, 25 }, { pDistance, 25 }, { pMimic, 50 }, { pMoodSwing, 0 } } },
+            { "Mischief Makers",  { { pHorde, 25 }, { pMood, 1 }, { pChatter, 80 }, { pBabble, 45 }, { pSqueak, 70 }, { pReact, 65 }, { pDistance, 25 }, { pMimic, 65 } } },
+            { "Gnome Stampede",   { { pHorde, 160 }, { pMood, 2 }, { pChatter, 90 }, { pReact, 90 }, { pDistance, 45 }, { pSqueak, 85 }, { pBabble, 50 }, { pMimic, 40 } } },
+            { "Angry Mob",        { { pHorde, 80 }, { pMood, 3 }, { pSqueak, 40 }, { pChatter, 85 }, { pBabble, 55 }, { pReact, 80 }, { pDistance, 35 }, { pMoodSwing, 0 }, { pMimic, 45 } } },
+            { "One Small Friend", { { pHorde, 1 }, { pMood, 0 }, { pChatter, 60 }, { pDistance, 5 }, { pSqueak, 75 }, { pBabble, 20 }, { pReact, 45 }, { pMimic, 70 }, { pMix, 60 } } },
+            { "Distant Village",  { { pHorde, 120 }, { pMood, 0 }, { pChatter, 50 }, { pDistance, 85 }, { pSqueak, 40 }, { pBabble, 60 }, { pReact, 25 }, { pMimic, 30 }, { pMix, 70 } } },
+            { "Only Babble",      { { pHorde, 30 }, { pBabble, 100 }, { pMix, 100 }, { pSqueak, 20 }, { pChatter, 30 }, { pReact, 35 }, { pDistance, 40 }, { pMimic, 20 } } },
+            { "Fury Practice", { { pHorde, 40 }, { pMood, 3 }, { pSqueak, 35 }, { pChatter, 80 }, { pBabble, 50 }, { pReact, 70 }, { pDistance, 25 }, { pMimic, 50 }, { pMoodSwing, 0 } } },
+            { "Happy Little Choir", { { pHorde, 12 }, { pMood, 4 }, { pChatter, 75 }, { pMimic, 85 }, { pBabble, 10 }, { pSqueak, 70 }, { pReact, 50 }, { pDistance, 25 }, { pMoodSwing, 0 } } },
+            { "Parrot Gnomes",     { { pHorde, 6 }, { pMood, 0 }, { pSqueak, 80 }, { pMimic, 100 }, { pBabble, 0 }, { pReact, 30 }, { pDistance, 10 }, { pChatter, 55 }, { pMoodSwing, 0 }, { pMix, 60 } } },
+            { "Moody Mob",         { { pHorde, 60 }, { pMood, 1 }, { pReact, 85 }, { pMimic, 50 }, { pSqueak, 60 }, { pChatter, 75 }, { pBabble, 40 }, { pDistance, 40 }, { pMoodSwing, 1 } } },
         };
         return p;
     }

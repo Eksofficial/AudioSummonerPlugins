@@ -42,18 +42,18 @@ namespace cny
     {
         static const std::vector<sk::Preset> p =
         {
-            { "Film Score",       { { pCentre, 45 }, { pSurround, 110 }, { pDepth, 60 }, { pRoom, 45 }, { pPunch, 40 }, { pBass, 55 }, { pRoomSize, 65 }, { pRoomDecay, 1.8f } } },
-            { "Dialogue Scene",   { { pCentre, 90 }, { pFront, 90 }, { pSurround, 60 }, { pDepth, 40 }, { pRoom, 22 }, { pPunch, 65 }, { pBass, 35 }, { pRoomSize, 40 }, { pMovement, 10 } } },
-            { "Action Trailer",   { { pCentre, 60 }, { pSurround, 130 }, { pDepth, 35 }, { pRoom, 30 }, { pPunch, 85 }, { pBass, 80 }, { pDecorr, 75 }, { pMovement, 40 } } },
-            { "Game Ambience",    { { pCentre, 25 }, { pSurround, 150 }, { pDepth, 70 }, { pRoom, 55 }, { pPunch, 20 }, { pBass, 40 }, { pRoomSize, 70 }, { pMovement, 55 }, { pDecorr, 80 } } },
-            { "Game Music",       { { pCentre, 40 }, { pSurround, 115 }, { pDepth, 50 }, { pRoom, 35 }, { pPunch, 45 }, { pBass, 60 }, { pMovement, 30 } } },
-            { "Cave",             { { pCentre, 55 }, { pSurround, 120 }, { pDepth, 85 }, { pRoom, 80 }, { pPunch, 55 }, { pBass, 55 }, { pRoomSize, 90 }, { pRoomDecay, 3.2f }, { pRearDark, 70 } } },
-            { "Open Air",         { { pCentre, 50 }, { pSurround, 95 }, { pDepth, 80 }, { pRoom, 12 }, { pPunch, 50 }, { pBass, 35 }, { pRoomSize, 80 }, { pRoomDecay, 0.7f }, { pRearDark, 30 }, { pMovement, 45 } } },
-            { "Subtle Safe",      { { pCentre, 55 }, { pSurround, 60 }, { pDepth, 45 }, { pRoom, 18 }, { pPunch, 60 }, { pBass, 40 }, { pDecorr, 40 }, { pMovement, 5 } } },
-            { "Concert Hall",     { { pCentre, 35 }, { pSurround, 105 }, { pDepth, 75 }, { pRoom, 70 }, { pPunch, 30 }, { pBass, 40 }, { pRoomSize, 85 }, { pRoomDecay, 2.6f }, { pRearDark, 60 } } },
-            { "Horror Bed",       { { pCentre, 30 }, { pSurround, 140 }, { pDepth, 90 }, { pRoom, 65 }, { pPunch, 25 }, { pBass, 70 }, { pRoomSize, 80 }, { pRoomDecay, 3.5f }, { pRearDark, 85 }, { pMovement, 70 } } },
-            { "Narration",        { { pCentre, 95 }, { pFront, 80 }, { pSurround, 40 }, { pDepth, 30 }, { pRoom, 15 }, { pPunch, 70 }, { pBass, 25 }, { pDecorr, 35 }, { pMovement, 0 } } },
-            { "Wide Front, Calm", { { pCentre, 30 }, { pFront, 115 }, { pSurround, 70 }, { pDepth, 40 }, { pRoom, 25 }, { pPunch, 55 }, { pBass, 45 }, { pMovement, 15 } } },
+            { "Film Score",       { { pCentre, 45 }, { pSurround, 110 }, { pDepth, 60 }, { pRoom, 45 }, { pPunch, 40 }, { pBass, 55 }, { pRoomSize, 65 }, { pRoomDecay, 1.8f }, { pCross, 81 }, { pSurHp, 124 }, { pRearDark, 53 }, { pDecorr, 67 }, { pMovement, 24 }, { pFrontTake, 0 } } },
+            { "Dialogue Scene",   { { pCentre, 90 }, { pFront, 90 }, { pSurround, 60 }, { pDepth, 40 }, { pRoom, 22 }, { pPunch, 65 }, { pBass, 35 }, { pRoomSize, 40 }, { pMovement, 10 }, { pCross, 77 }, { pSurHp, 154 }, { pRearDark, 47 }, { pRoomDecay, 1.36f }, { pDecorr, 57 }, { pFrontTake, 0 } } },
+            { "Action Trailer",   { { pCentre, 60 }, { pSurround, 130 }, { pDepth, 35 }, { pRoom, 30 }, { pPunch, 85 }, { pBass, 80 }, { pDecorr, 75 }, { pMovement, 40 }, { pCross, 86 }, { pSurHp, 112 }, { pRearDark, 45 }, { pRoomSize, 48 }, { pRoomDecay, 1.6f }, { pFrontTake, 0 } } },
+            { "Game Ambience",    { { pCentre, 25 }, { pSurround, 150 }, { pDepth, 70 }, { pRoom, 55 }, { pPunch, 20 }, { pBass, 40 }, { pRoomSize, 70 }, { pMovement, 55 }, { pDecorr, 80 }, { pCross, 78 }, { pSurHp, 100 }, { pRearDark, 56 }, { pRoomDecay, 2.35f }, { pFrontTake, 12 } } },
+            { "Game Music",       { { pCentre, 40 }, { pSurround, 115 }, { pDepth, 50 }, { pRoom, 35 }, { pPunch, 45 }, { pBass, 60 }, { pMovement, 30 }, { pCross, 82 }, { pSurHp, 121 }, { pRearDark, 50 }, { pRoomSize, 51 }, { pRoomDecay, 1.75f }, { pDecorr, 68 }, { pFrontTake, 12 } } },
+            { "Cave",             { { pCentre, 55 }, { pSurround, 120 }, { pDepth, 85 }, { pRoom, 80 }, { pPunch, 55 }, { pBass, 55 }, { pRoomSize, 90 }, { pRoomDecay, 3.2f }, { pRearDark, 70 }, { pCross, 81 }, { pSurHp, 118 }, { pDecorr, 69 }, { pMovement, 26 }, { pFrontTake, 0 } } },
+            { "Open Air",         { { pCentre, 50 }, { pSurround, 95 }, { pDepth, 80 }, { pRoom, 12 }, { pPunch, 50 }, { pBass, 35 }, { pRoomSize, 80 }, { pRoomDecay, 0.7f }, { pRearDark, 30 }, { pMovement, 45 }, { pCross, 77 }, { pSurHp, 133 }, { pDecorr, 64 }, { pFrontTake, 0 } } },
+            { "Subtle Safe",      { { pCentre, 55 }, { pSurround, 60 }, { pDepth, 45 }, { pRoom, 18 }, { pPunch, 60 }, { pBass, 40 }, { pDecorr, 40 }, { pMovement, 5 }, { pCross, 78 }, { pSurHp, 154 }, { pRearDark, 48 }, { pRoomSize, 40 }, { pRoomDecay, 1.24f }, { pFrontTake, 0 } } },
+            { "Concert Hall",     { { pCentre, 35 }, { pSurround, 105 }, { pDepth, 75 }, { pRoom, 70 }, { pPunch, 30 }, { pBass, 40 }, { pRoomSize, 85 }, { pRoomDecay, 2.6f }, { pRearDark, 60 }, { pCross, 78 }, { pSurHp, 127 }, { pDecorr, 66 }, { pMovement, 23 }, { pFrontTake, 12 } } },
+            { "Horror Bed",       { { pCentre, 30 }, { pSurround, 140 }, { pDepth, 90 }, { pRoom, 65 }, { pPunch, 25 }, { pBass, 70 }, { pRoomSize, 80 }, { pRoomDecay, 3.5f }, { pRearDark, 85 }, { pMovement, 70 }, { pCross, 84 }, { pSurHp, 106 }, { pDecorr, 73 }, { pFrontTake, 12 } } },
+            { "Narration",        { { pCentre, 95 }, { pFront, 80 }, { pSurround, 40 }, { pDepth, 30 }, { pRoom, 15 }, { pPunch, 70 }, { pBass, 25 }, { pDecorr, 35 }, { pMovement, 0 }, { pCross, 75 }, { pSurHp, 166 }, { pRearDark, 44 }, { pRoomSize, 39 }, { pRoomDecay, 1.15f }, { pFrontTake, 0 } } },
+            { "Wide Front, Calm", { { pCentre, 30 }, { pFront, 115 }, { pSurround, 70 }, { pDepth, 40 }, { pRoom, 25 }, { pPunch, 55 }, { pBass, 45 }, { pMovement, 15 }, { pCross, 79 }, { pSurHp, 148 }, { pRearDark, 47 }, { pRoomSize, 45 }, { pRoomDecay, 1.45f }, { pDecorr, 59 }, { pFrontTake, 12 } } },
         };
         return p;
     }

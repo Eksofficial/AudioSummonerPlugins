@@ -110,7 +110,7 @@ namespace snc
         sk::toggle ("match",   "Match",        true),
         sk::toggle ("lowlat",  "Low Latency",  false),
         sk::choice ("monitor", "Monitor",      kMonitor, 0),
-        sk::cont   ("blend",   "Chapel Blend", 0.0f, 100.0f, 1.0f, 18.0f, 0, "%"),
+        sk::cont   ("blend",   "Chapel Blend", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
 
         sk::toggle ("vl_in",    "Veil In",        true),
         sk::cont   ("vl_hp",    "Veil High Pass", 20.0f, 1000.0f, 1.0f, 90.0f, 0, "Hz", 150.0f),
@@ -149,7 +149,7 @@ namespace snc
         sk::choice ("br_type",  "Brand Type",      kSatType, 0),
         sk::cont   ("br_drive", "Brand Drive",     0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
         sk::cont   ("br_tone",  "Brand Tone",      -100.0f, 100.0f, 1.0f, 0.0f, 0, ""),
-        sk::cont   ("br_mix",   "Brand Mix",       0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont   ("br_mix",   "Brand Mix",       0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::toggle ("br_auto",  "Brand Auto Gain", true),
 
         sk::toggle ("un_in",     "Undertow In",        true),
@@ -336,14 +336,14 @@ namespace snc
             { "Dialogue, Voice-Over Gate", { { vlHp, 85 }, { vlSlope, 1 }, { eqPg, 2.5f }, { hsAmt, 50 }, { cpChar, 1 }, { cpThr, -22 }, { cpRatio, 3 }, { slot5, mVigil }, { vgThr, -52 }, { vgRange, 22 }, { vgRel, 180 }, { vgKey, 100 }, { unIn, 0 }, { pBlend, 0 } } },
 
             // ---- Creature
-            { "Creature, Giant Growl", { { vlHp, 30 }, { eqLg, 4 }, { eqLf, 60 }, { eqBg, -1 }, { cpChar, 2 }, { cpRatio, 6 }, { brType, 4 }, { brDrive, 50 }, { brMix, 50 }, { unWeight, 60 }, { unTune, 45 }, { unRoom, 25 }, { rvRoom, 2 }, { rvSize, 70 }, { rvDecay, 2.5f }, { pBlend, 25 } } },
+            { "Creature, Giant Growl", { { vlHp, 30 }, { eqLg, 4 }, { eqLf, 60 }, { eqBg, -1 }, { cpChar, 2 }, { cpRatio, 6 }, { brType, 4 }, { brDrive, 35 }, { brMix, 50 }, { unWeight, 25 }, { unTune, 45 }, { unRoom, 25 }, { rvRoom, 2 }, { rvSize, 70 }, { rvDecay, 2.5f }, { pBlend, 25 } } },
             { "Creature, Small Chitter", { { vlHp, 400 }, { eqHg, 4 }, { eqPg, 3 }, { hsIn, 0 }, { cpChar, 2 }, { cpAtt, 2 }, { cpRatio, 5 }, { brType, 3 }, { brDrive, 50 }, { slot6, mChoir }, { chVoices, 2 }, { chDepth, 60 }, { chRate, 3 }, { chMix, 40 }, { rvRoom, 5 }, { pBlend, 15 } } },
             { "Creature, Demon Voice", { { vlHp, 50 }, { eqLg, 3 }, { eqLf, 90 }, { cpChar, 2 }, { cpRatio, 5 }, { brType, 5 }, { brDrive, 70 }, { slot6, mChoir }, { chVoices, 2 }, { chRate, 0.1f }, { chDepth, 80 }, { chAge, 80 }, { chMix, 65 }, { rvRoom, 4 }, { rvDecay, 3 }, { pBlend, 30 } } },
             { "Creature, Ghost Wail", { { vlHp, 300 }, { vlHaunt, 70 }, { eqHg, 3 }, { hsAmt, 55 }, { cpChar, 0 }, { brType, 0 }, { brDrive, 20 }, { unIn, 0 }, { rvRoom, 2 }, { rvSize, 80 }, { rvDecay, 5 }, { rvSeance, 60 }, { pBlend, 45 } } },
             { "Creature, Swamp Thing", { { vlHp, 60 }, { vlLp, 5000 }, { eqLg, 3 }, { eqBg, 2 }, { cpChar, 0 }, { cpRatio, 4 }, { brType, 5 }, { brDrive, 60 }, { brHunger, 40 }, { unWeight, 35 }, { unTune, 60 }, { rvRoom, 5 }, { rvDecay, 2.2f }, { pBlend, 25 } } },
             { "Creature, Beast Breath", { { vlHp, 80 }, { eqLg, 2 }, { eqPg, -1 }, { hsIn, 0 }, { cpChar, 0 }, { cpThr, -26 }, { cpRatio, 3 }, { brType, 1 }, { brDrive, 30 }, { unWeight, 30 }, { unTune, 70 }, { rvRoom, 4 }, { pBlend, 10 } } },
             { "Creature, Alien Screech", { { vlHp, 500 }, { vlHaunt, 30 }, { eqHg, 5 }, { eqPg, 3 }, { eqPf, 4500 }, { hsAmt, 70 }, { cpChar, 2 }, { brType, 4 }, { brDrive, 55 }, { slot6, mChoir }, { chVoices, 1 }, { chRate, 4 }, { chDepth, 70 }, { chMix, 50 }, { rvRoom, 3 }, { pBlend, 20 } } },
-            { "Creature, Dragon Rumble", { { vlHp, 25 }, { eqLg, 3 }, { eqLf, 55 }, { eqBg, 0 }, { cpChar, 3 }, { cpRatio, 4 }, { brType, 2 }, { brDrive, 40 }, { unWeight, 50 }, { unTune, 45 }, { unPull, 30 }, { rvRoom, 2 }, { rvDecay, 3.5f }, { pBlend, 30 } } },
+            { "Creature, Dragon Rumble", { { vlHp, 25 }, { eqLg, 3 }, { eqLf, 55 }, { eqBg, 0 }, { cpChar, 3 }, { cpRatio, 4 }, { brType, 2 }, { brDrive, 30 }, { unWeight, 35 }, { unTune, 45 }, { unPull, 30 }, { rvRoom, 2 }, { rvDecay, 3.5f }, { pBlend, 30 } } },
 
             // ---- Foley
             { "Foley, Cloth and Leather", { { vlHp, 80 }, { eqHg, 2.5f }, { eqPg, 1 }, { hsIn, 0 }, { cpChar, 1 }, { cpThr, -22 }, { cpRatio, 3 }, { cpAtt, 15 }, { brIn, 0 }, { unIn, 0 }, { rvIn, 0 } } },
@@ -379,7 +379,7 @@ namespace snc
             { "Ambience, City Rumble Tamed", { { vlHp, 90 }, { vlSlope, 2 }, { eqLg, -3 }, { eqLf, 150 }, { eqBg, -2 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2 }, { slot5, mAbsolve }, { abDepth, 45 }, { abFocus, 1 }, { unWeight, -60 }, { unRoom, 40 }, { rvIn, 0 }, { lmTarget, 3 } } },
             { "Ambience, Cave Drip", { { vlHp, 120 }, { vlLp, 10000 }, { eqHg, 1 }, { hsIn, 0 }, { cpChar, 0 }, { brIn, 0 }, { unWeight, -20 }, { rvRoom, 4 }, { rvSize, 80 }, { rvDecay, 5 }, { rvPre, 25 }, { pBlend, 40 }, { lmTarget, 3 } } },
             { "Ambience, Wind Soften", { { vlHp, 70 }, { vlLp, 7000 }, { eqLg, -2 }, { hsIn, 0 }, { cpChar, 0 }, { cpThr, -28 }, { cpRatio, 2 }, { brIn, 0 }, { unWeight, -40 }, { unRoom, 25 }, { slot5, mWings }, { wgWidth, 140 }, { wgBass, 150 }, { wgFlap, 30 }, { rvIn, 0 }, { lmTarget, 3 } } },
-            { "Ambience, Distant Crowd", { { vlHp, 150 }, { vlLp, 6000 }, { eqPg, -2 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2 }, { brIn, 0 }, { slot5, mPilgrim }, { pgDistance, 55 }, { pgAir, 60 }, { pgWander, 30 }, { unWeight, -30 }, { rvRoom, 3 }, { rvDecay, 1.6f }, { pBlend, 20 }, { lmTarget, 3 } } },
+            { "Ambience, Distant Crowd", { { vlHp, 150 }, { vlLp, 6000 }, { eqPg, -2 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2 }, { brIn, 0 }, { slot5, mPilgrim }, { pgDistance, 50 }, { pgAir, 55 }, { pgWander, 30 }, { unWeight, -30 }, { rvRoom, 3 }, { rvDecay, 1.6f }, { pBlend, 20 }, { lmTarget, 3 } } },
             { "Ambience, Underwater", { { vlHp, 60 }, { vlLp, 1400 }, { vlSlope, 2 }, { eqLg, 2 }, { hsIn, 0 }, { cpChar, 0 }, { brIn, 0 }, { slot5, mChoir }, { chVoices, 2 }, { chRate, 0.2f }, { chDepth, 70 }, { chMix, 55 }, { unWeight, 20 }, { rvRoom, 2 }, { rvDecay, 3 }, { pBlend, 30 }, { lmTarget, 3 } } },
             { "Ambience, Haunted Hall", { { vlHp, 100 }, { vlHaunt, 50 }, { vlLp, 9000 }, { hsIn, 0 }, { cpChar, 0 }, { brIn, 0 }, { slot5, mPilgrim }, { pgDistance, 35 }, { pgWander, 50 }, { unWeight, -20 }, { rvRoom, 2 }, { rvSize, 85 }, { rvDecay, 6 }, { rvSeance, 55 }, { pBlend, 45 }, { lmTarget, 3 } } },
             { "Ambience, Room Tone Gated", { { vlHp, 80 }, { vlLp, 12000 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2 }, { brIn, 0 }, { slot5, mVigil }, { vgThr, -58 }, { vgRange, 10 }, { vgRel, 400 }, { unWeight, -30 }, { rvIn, 0 }, { lmTarget, 3 } } },
@@ -448,6 +448,41 @@ namespace snc
             { "Space, Seance", { { vlHp, 120 }, { vlHaunt, 60 }, { hsIn, 0 }, { brIn, 0 }, { unIn, 0 }, { cpChar, 0 }, { rvRoom, 4 }, { rvSize, 85 }, { rvDecay, 7 }, { rvSeance, 75 }, { rvPre, 30 }, { pBlend, 50 } } },
             { "Space, Frozen Hall", { { hsIn, 0 }, { brIn, 0 }, { unIn, 0 }, { rvRoom, 2 }, { rvSize, 80 }, { rvDecay, 8 }, { rvFreeze, 1 }, { rvPre, 30 }, { pBlend, 35 } } },
             { "Space, Ducked Hall", { { vlHp, 80 }, { hsAmt, 50 }, { brIn, 0 }, { unIn, 0 }, { cpChar, 1 }, { rvRoom, 1 }, { rvSize, 70 }, { rvDecay, 2.6f }, { rvDuck, 1 }, { pBlend, 40 } } },
+            // 0.10: one card alone in the rack, pushed so you hear what it does, with a clean Measure (Gain 0) last as the safety (Kristoff: to show each card by itself)
+            { "Showcase, Veil", { { slot1, mVeil }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { vlHp, 180 }, { vlLp, 4500 }, { vlSlope, 2 }, { vlDrive, 70 }, { vlHaunt, 70 } } },
+            { "Showcase, Litany", { { slot1, mLitany }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { eqHg, 6 }, { eqHf, 9000 }, { eqPg, 5 }, { eqPf, 2800 }, { eqBg, -5 }, { eqBf, 300 }, { eqLg, 6 }, { eqLf, 80 }, { eqSwing, 70 } } },
+            { "Showcase, Hush", { { slot1, mHush }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { hsFreq, 6500 }, { hsAmt, 85 }, { hsMercy, 40 } } },
+            { "Showcase, Binding", { { slot1, mBinding }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { cpChar, 2 }, { cpThr, -32 }, { cpRatio, 8 }, { cpAtt, 2 }, { cpRel, 80 }, { cpTremble, 40 } } },
+            { "Showcase, Brand", { { slot1, mBrand }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { brType, 1 }, { brDrive, 70 }, { brTone, 20 }, { brMix, 100 }, { brHunger, 60 } } },
+            { "Showcase, Undertow", { { slot1, mUndertow }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { unWeight, 40 }, { unTune, 60 }, { unRoom, 60 }, { unPull, 45 } } },
+            { "Showcase, Apse", { { slot1, mEmpty }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mApse }, { slot8, mMeasure }, { lmGain, 0 }, { rvRoom, 2 }, { rvSize, 85 }, { rvDecay, 4.5f }, { rvPre, 30 }, { rvSeance, 60 }, { pBlend, 55 } } },
+            { "Showcase, Measure", { { slot1, mMeasure }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mEmpty }, { lmGain, 12 }, { lmCeil, -1 }, { lmIron, 70 } } },
+            { "Showcase, Vigil", { { slot1, mVigil }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { vgThr, -30 }, { vgRange, 60 }, { vgRel, 120 }, { vgDarken, 80 } } },
+            { "Showcase, Seal", { { slot1, mSeal }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { seGain, 12 }, { seCeil, -1 }, { seRel, 80 }, { seWax, 80 } } },
+            { "Showcase, Strike", { { slot1, mStrike }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { stAttack, 80 }, { stSustain, -60 }, { stSpeed, 12 }, { stAnvil, 50 }, { stTune, 330 } } },
+            { "Showcase, Choir", { { slot1, mChoir }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { chVoices, 3 }, { chRate, 0.8f }, { chDepth, 70 }, { chWidth, 100 }, { chAge, 60 }, { chMix, 60 } } },
+            { "Showcase, Echoes", { { slot1, mEchoes }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { ecTime, 380 }, { ecFb, 55 }, { ecTone, -30 }, { ecWear, 60 }, { ecScatter, 40 }, { ecPing, 1 }, { ecMix, 40 } } },
+            { "Showcase, Gilding", { { slot1, mGilding }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { gdLowBoost, 7 }, { gdLowAtten, 4 }, { gdLowFreq, 2 }, { gdHighBoost, 6 }, { gdHighFreq, 4 }, { gdHighAtten, 2 } } },
+            { "Showcase, Shackle", { { slot1, mShackle }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { shSqueeze, 75 }, { shSpeed, 1 }, { shStrain, 70 }, { shRattle, 50 }, { shMix, 100 } } },
+            { "Showcase, Covenant", { { slot1, mCovenant }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { cvThr, -24 }, { cvRatio, 2 }, { cvAttack, 1 }, { cvRelease, 4 }, { cvMix, 100 }, { cvOath, 1 } } },
+            { "Showcase, Scroll", { { slot1, mScroll }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { scDrive, 75 }, { scWow, 50 }, { scFlutter, 45 }, { scBump, 70 }, { scHiss, 30 }, { scSpeed, 0 }, { scAge, 40 } } },
+            { "Showcase, Shear", { { slot1, mShear }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { srType, 1 }, { srInput, 12 }, { srCeil, -3 }, { srShatter, 50 } } },
+            { "Showcase, Wings", { { slot1, mWings }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { wgWidth, 180 }, { wgBass, 150 }, { wgFlap, 60 }, { wgRate, 0.25f } } },
+            { "Showcase, Absolve", { { slot1, mAbsolve }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { abDepth, 90 }, { abFocus, 0 }, { abSpeed, 60 }, { abSharp, 70 } } },
+            { "Showcase, Pilgrim", { { slot1, mPilgrim }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { pgDistance, 40 }, { pgAir, 70 }, { pgWander, 45 }, { pgSide, -30 } } },
+            { "Showcase, Flagellant", { { slot1, mFlagellant }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { flVow, -30 }, { flPenance, 8 }, { flOmen, 3 }, { flAbsolution, 250 }, { flTithe, 9 }, { flVoice, 1 }, { flSacrifice, 1 } } },
+
+            // ---- Peasant (0.12): gritty, earthy chains for folk-metal and medieval-story sound; built from the existing cards, nothing new
+            { "Peasant, Scroll Reader", { { vlHp, 100 }, { vlLp, 9000 }, { eqLg, 1 }, { eqBg, 1.5f }, { eqBf, 250 }, { eqPg, 2.5f }, { hsAmt, 50 }, { cpChar, 0 }, { cpThr, -24 }, { cpRatio, 3 }, { brType, 0 }, { brDrive, 30 }, { slot6, mScroll }, { scDrive, 40 }, { scWow, 30 }, { scFlutter, 25 }, { scHiss, 20 }, { scSpeed, 0 }, { scAge, 40 }, { rvRoom, 0 }, { rvDecay, 1.4f }, { pBlend, 20 }, { gAge, 2 } } },
+            { "Peasant, Mud Mage Voice", { { vlHp, 60 }, { eqLg, 2 }, { eqBg, 4 }, { eqBf, 320 }, { eqPg, -1 }, { hsAmt, 55 }, { cpChar, 3 }, { cpRatio, 4 }, { brType, 1 }, { brDrive, 55 }, { brHunger, 30 }, { slot6, mChoir }, { chVoices, 1 }, { chRate, 0.3f }, { chDepth, 50 }, { chAge, 70 }, { chMix, 35 }, { rvRoom, 4 }, { rvDecay, 2 }, { pBlend, 25 }, { gAge, 3 } } },
+            { "Peasant, Pit Drums", { { vlHp, 40 }, { eqLg, 3 }, { eqLf, 70 }, { eqBg, -3 }, { eqBf, 400 }, { eqPg, 3 }, { eqPf, 4000 }, { slot3, mStrike }, { stAttack, 50 }, { stSustain, -20 }, { cpChar, 2 }, { cpRatio, 6 }, { cpAtt, 20 }, { brType, 2 }, { brDrive, 55 }, { unWeight, 25 }, { unTune, 55 }, { unRoom, 40 }, { rvRoom, 0 }, { rvDecay, 0.5f }, { pBlend, 12 }, { lmTarget, 0 } } },
+            { "Peasant, Siege-Proof Hovel", { { vlHp, 80 }, { brType, 0 }, { brDrive, 20 }, { slot3, mPilgrim }, { pgDistance, 20 }, { pgAir, 30 }, { rvRoom, 4 }, { rvSize, 25 }, { rvDecay, 0.9f }, { rvPre, 5 }, { pBlend, 45 }, { gAge, 2 } } },
+            { "Peasant, Dungeon Song", { { vlHp, 120 }, { slot3, mEchoes }, { ecTime, 480 }, { ecFb, 45 }, { ecTone, -60 }, { ecWear, 50 }, { ecMix, 35 }, { brType, 5 }, { brDrive, 35 }, { rvRoom, 4 }, { rvSize, 70 }, { rvDecay, 4 }, { rvPre, 30 }, { rvSeance, 30 }, { pBlend, 40 }, { gAge, 3 } } },
+            { "Peasant, Blight Bus", { { vlHp, 30 }, { eqLg, 1.5f }, { slot3, mShear }, { srType, 2 }, { srInput, 4 }, { srCeil, -2 }, { srShatter, 15 }, { slot4, mCovenant }, { cvThr, -14 }, { cvRatio, 2 }, { cvAttack, 2 }, { cvRelease, 4 }, { brType, 5 }, { brDrive, 40 }, { brHunger, 30 }, { unWeight, 20 }, { unTune, 50 }, { rvIn, 0 }, { lmTarget, 0 }, { gAge, 2 } } },
+            { "Peasant, Heretic Shout", { { vlHp, 150 }, { eqPg, 4 }, { eqPf, 2200 }, { eqHg, -1 }, { hsAmt, 70 }, { cpChar, 2 }, { cpThr, -22 }, { cpRatio, 8 }, { brType, 3 }, { brDrive, 60 }, { slot6, mChoir }, { chVoices, 2 }, { chRate, 0.4f }, { chDepth, 40 }, { chWidth, 80 }, { chAge, 50 }, { chMix, 45 }, { rvRoom, 4 }, { rvDecay, 1.8f }, { pBlend, 22 }, { gAge, 2 } } },
+            { "Peasant, Wickermech Guitar", { { vlHp, 90 }, { vlLp, 9000 }, { eqLg, 2 }, { eqLf, 100 }, { eqBg, -4 }, { eqBf, 350 }, { eqPg, 3 }, { eqPf, 2800 }, { slot3, mVigil }, { vgThr, -45 }, { vgRange, 30 }, { vgRel, 80 }, { vgKey, 150 }, { cpChar, 2 }, { cpRatio, 3 }, { brType, 4 }, { brDrive, 45 }, { brMix, 60 }, { slot6, mAbsolve }, { abDepth, 55 }, { abFocus, 2 }, { abSpeed, 40 }, { abSharp, 60 }, { rvRoom, 0 }, { pBlend, 8 } } },
+            { "Peasant, Village Fair Bus", { { vlHp, 40 }, { eqHg, 2.5f }, { eqBg, -1 }, { cpChar, 3 }, { cpRatio, 2 }, { cpThr, -14 }, { brType, 0 }, { brDrive, 25 }, { slot6, mWings }, { wgWidth, 130 }, { wgBass, 120 }, { wgFlap, 15 }, { rvRoom, 1 }, { rvDecay, 1.1f }, { pBlend, 15 }, { lmTarget, 1 } } },
+            { "Peasant, Goat Return Vocal", { { vlHp, 80 }, { eqLg, 2 }, { eqPg, 3 }, { hsAmt, 60 }, { cpChar, 2 }, { cpRatio, 6 }, { brType, 5 }, { brDrive, 50 }, { slot6, mChoir }, { chVoices, 3 }, { chRate, 0.15f }, { chDepth, 60 }, { chWidth, 90 }, { chAge, 60 }, { chMix, 45 }, { slot7, mEchoes }, { ecTime, 340 }, { ecFb, 40 }, { ecTone, -50 }, { ecWear, 40 }, { ecPing, 1 }, { ecMix, 100 }, { pBlend, 18 }, { gAge, 2 } } },
         };
         return p;
     }
@@ -747,12 +782,12 @@ namespace snc
             case unTune:  return "Undertow: where the low end sits. The split is at 1.6 x Tune, the lift at Tune.";
             case unRoom:  return "Undertow: dips the low mids (3.5 x Tune) while the lows play, so the mud goes and the low end reads.";
             case hsFreq:  return "Hush: where the sibilance sits. Hush watches a band around here and turns down the top from a little below it.";
-            case hsAmt:   return "Hush: how much it catches and how deep it cuts (up to 20 dB). The S CUT ladder shows what it takes off.";
+            case hsAmt:   return "Hush: how much it catches and how deep it cuts (up to 28 dB). The S CUT ladder shows what it takes off.";
             case hsAuto:  return "Hush: the threshold follows the voice, so quiet and loud lines are de-essed alike. Off: a fixed threshold set by Amount.";
             case hsListen: return "Hush: hear only the band Hush watches, to find the sibilance. Turn it off before you print.";
             case brType:  return "Brand: the circuit. Tape rounds the top first, Tube warms (second harmonic), Iron thickens the lows, Diode clips one side sooner, Fold folds the peaks (the strongest), Rust wanders and crackles.";
-            case brDrive: return "Brand: how early the circuit starts to round (up to 10 dB into it). Quiet sound passes at the same level; only the peaks change. Saturation adds up down a chain, so a little goes a long way.";
-            case brTone:  return "Brand: darker or brighter, on the saturated sound only (a tilt of up to 4 dB about 700 Hz).";
+            case brDrive: return "Brand: how early the circuit starts to round (up to 24 dB into it, most of the change in the first half). Quiet sound passes at the same level; the peaks round, then the whole sound grits up.";
+            case brTone:  return "Brand: darker or brighter, on the saturated sound only (a tilt of up to 6 dB about 700 Hz).";
             case brMix:   return "Brand: the saturated sound against the clean (parallel).";
             case brAuto:  return "Brand: holds the saturated sound at the clean sound's level, so you judge the colour and not the loudness.";
             case rvRoom:  return "Apse: Chamber small and bright, Small Hall, Cathedral long and dark, Plate dense and bright, Crypt stone and very dark, Forest sparse and open.";
@@ -772,7 +807,7 @@ namespace snc
             case eqSwing:   return "Litany: the low band's coil swings: on a heavy low note its frequency slides up and back, as an inductor's does.";
             case hsMercy:   return "Hush: what is taken off the esses comes back softened (saturated and darkened), so the voice keeps its air.";
             case cpTremble: return "Binding: the gain trembles while it works, the supply's hum and a nervous wander on the hold.";
-            case brHunger:  return "Brand: the circuit grows hungry in quiet passages and bites harder when the sound returns (up to 8 dB more drive).";
+            case brHunger:  return "Brand: the circuit grows hungry in quiet passages and bites harder when the sound returns (up to 12 dB more drive).";
             case unPull:    return "Undertow: an octave below the low end, following it, like a door shuddering in its frame.";
             case rvSeance:  return "Apse: the room answers what has just gone quiet: when the sound fades, the tail swells and stirs.";
             case lmIron:    return "Measure: an output transformer before the limiter; the lows round and thicken.";
@@ -842,7 +877,7 @@ namespace snc
             case wgFlap:    return "Wings: the width breathes, slowly in and out.";
             case wgRate:    return "Wings: how quickly it breathes.";
             case wgMono:    return "Wings: hear each pair folded to mono, to check it.";
-            case abDepth:   return "Absolve: how deep it cuts a ringing band (up to 9 dB).";
+            case abDepth:   return "Absolve: how deep it cuts a ringing band (up to 14 dB).";
             case abFocus:   return "Absolve: which bands may act: all, the lows and low mids, the mids, or the highs.";
             case abSpeed:   return "Absolve: how quickly the cuts open and close.";
             case abSharp:   return "Absolve: narrower cuts, and smaller rings caught.";

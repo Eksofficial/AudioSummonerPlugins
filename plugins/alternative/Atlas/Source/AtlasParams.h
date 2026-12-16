@@ -215,6 +215,7 @@ namespace atl
             for (int s = 2; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
             listener (v, 24.f, 12.5f); way (v, 0, 24.f, 12.5f, 0.f); way (v, 1, 17.5f, 12.5f, 6.f); way (v, 2, 13.f, 13.5f, 11.f); walk (v, 3, loopPingPong);
             v.push_back ({ pEchoOn, 0.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
         });
         add ("Two Rooms and a Door", [] (Vals& v)
         {   // a hall and a stone side room; the door between them is Open: automate it (or Puppeteer) to hear it close
@@ -223,24 +224,28 @@ namespace atl
             door (v, 0, 22.f, 14.5f, 1.1f, 100.f);
             source (v, 0, 25.5f, 14.5f, 1.4f); for (int s = 1; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
             listener (v, 14.f, 14.5f); way (v, 0, 12.f, 14.5f, 0.f); way (v, 1, 20.f, 14.5f, 6.f); way (v, 2, 25.f, 15.5f, 11.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
         });
         add ("Corridor Walk", [] (Vals& v)
         {   // a long narrow room; a source at the far end; you walk toward it
             room (v, 0, 10, 12, 40, 3, 3, MatPlaster, MatFlagstone, MatPlaster); roomsOff (v, 1);
             source (v, 0, 47.f, 13.4f, 1.5f); source (v, 1, 47.f, 13.6f, 1.5f); for (int s = 2; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
             listener (v, 12.f, 13.5f); way (v, 0, 12.f, 13.5f, 0.f); way (v, 1, 46.f, 13.5f, 20.f); walk (v, 2, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Cathedral Nave", [] (Vals& v)
         {
             room (v, 0, 10, 8, 40, 16, 20, MatVaultedStone, MatFlagstone, MatVaultedStone); roomsOff (v, 1);
             source (v, 0, 44.f, 15.f, 1.8f); source (v, 1, 44.f, 17.f, 1.8f); for (int s = 2; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
             listener (v, 20.f, 16.f); v.push_back ({ pReverb, 0.f });
+            v.push_back ({ pRolloff, 0.9f }); v.push_back ({ pRefDist, 4 }); v.push_back ({ pMaxDist, 200 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.4f }); v.push_back ({ pEarlyOrder, 2 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Courtyard Echoes", [] (Vals& v)
         {   // no rooms: a yard with three distant walls
             for (int r = 0; r < kRooms; ++r) v.push_back ({ pRoom (r, rfOn), 0.f });
             source (v, 0, 0.f, -4.f, 1.5f); source (v, 1, 1.f, -4.f, 1.5f); for (int s = 2; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
             listener (v, 0.f, 0.f); v.push_back ({ pEchoOn, 1.f }); v.push_back ({ pEchoDist, 55.f }); v.push_back ({ pEchoDist + 1, 110.f }); v.push_back ({ pEchoDist + 2, 0.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 5 }); v.push_back ({ pMaxDist, 400 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 1 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Cave Mouth", [] (Vals& v)
         {   // a stone cave with the mouth open to the outside; you walk in from the daylight
@@ -249,17 +254,20 @@ namespace atl
             source (v, 0, 28.f, 14.f, 1.2f); source (v, 1, 28.f, 16.f, 1.2f); for (int s = 2; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
             listener (v, 0.f, 15.f); way (v, 0, 0.f, 15.f, 0.f); way (v, 1, 8.f, 15.f, 5.f); way (v, 2, 20.f, 15.f, 14.f); walk (v, 3, loopPingPong);
             v.push_back ({ pEchoOn, 1.f }); v.push_back ({ pEchoDist, 40.f }); v.push_back ({ pEchoDist + 1, 0.f }); v.push_back ({ pEchoDist + 2, 0.f }); v.push_back ({ pEchoAng, 270.f });
+            v.push_back ({ pRolloff, 0.9f }); v.push_back ({ pRefDist, 4 }); v.push_back ({ pMaxDist, 200 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.4f }); v.push_back ({ pEarlyOrder, 2 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1.2f });
         });
         add ("Behind the Wall", [] (Vals& v)
         {   // two rooms with a wall and no door: the sound goes through it
             room (v, 0, 10, 10, 8, 6, 3, MatPlaster, MatCarpet, MatPlaster); room (v, 1, 18, 10, 8, 6, 3, MatStone, MatFlagstone, MatStone); roomsOff (v, 2);
             source (v, 0, 22.f, 13.f, 1.5f); source (v, 1, 22.f, 13.5f, 1.5f); for (int s = 2; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
             listener (v, 14.f, 13.f);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
         });
         add ("Dry Studio (no rooms)", [] (Vals& v)
         {
             for (int r = 0; r < kRooms; ++r) v.push_back ({ pRoom (r, rfOn), 0.f });
             v.push_back ({ pDoppler, 1.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 5 }); v.push_back ({ pMaxDist, 400 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 1 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Impossible Door", [] (Vals& v)
         {   // a hall, and a stone cell 50 m away that the hall's east door opens into: walk through the hall and the sound of the cell comes out of the door
@@ -269,6 +277,7 @@ namespace atl
             v.push_back ({ pTwist (0, twTo), 2.f }); v.push_back ({ pTwist (0, twX), -2.f }); v.push_back ({ pTwist (0, twY), 0.f });
             source (v, 0, 16.f, 14.5f, 1.4f); for (int s = 1; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
             listener (v, 63.5f, 43.f); way (v, 0, 63.5f, 43.f, 0.f); way (v, 1, 61.f, 43.f, 6.f); way (v, 2, 66.f, 44.f, 11.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
         });
 
         // ---- 1.6.0: 25 more scenes ------------------------------------------------------------------------------------------------------------
@@ -276,33 +285,39 @@ namespace atl
         {   // a tiled box: every wall is hard and close
             room (v, 0, 10, 10, 3, 2.5f, 2.4f, MatFlagstone, MatFlagstone, MatPlaster); roomsOff (v, 1);
             source (v, 0, 11.f, 11.f, 1.0f); source (v, 1, 11.4f, 11.f, 1.0f); srcOnly (v, 2); listener (v, 12.2f, 11.6f);
+            v.push_back ({ pRolloff, 1.2f }); v.push_back ({ pRefDist, 1.5f }); v.push_back ({ pMaxDist, 30 }); v.push_back ({ pAir, 0 }); v.push_back ({ pScatter, 0.8f }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Bedroom, Carpet", [] (Vals& v)
         {   // soft and dead: a carpet and a TV in the corner
             room (v, 0, 10, 10, 4, 3.5f, 2.6f, MatPlaster, MatCarpet, MatPlaster); roomsOff (v, 1);
             source (v, 0, 10.8f, 10.8f, 1.0f); source (v, 1, 11.4f, 10.8f, 1.0f); srcOnly (v, 2); listener (v, 12.6f, 12.4f);
+            v.push_back ({ pRolloff, 1.2f }); v.push_back ({ pRefDist, 1.5f }); v.push_back ({ pMaxDist, 30 }); v.push_back ({ pAir, 0 }); v.push_back ({ pScatter, 0.8f }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.2f });
         });
         add ("Open-Plan Loft", [] (Vals& v)
         {
             room (v, 0, 10, 10, 14, 9, 3.6f, MatWood, MatWood, MatPlaster); roomsOff (v, 1);
             source (v, 0, 12.5f, 12.f, 1.3f); source (v, 1, 13.5f, 12.f, 1.3f); srcOnly (v, 2); listener (v, 21.f, 16.f);
             way (v, 0, 21.f, 16.f, 0.f); way (v, 1, 16.f, 14.f, 6.f); way (v, 2, 13.f, 15.f, 11.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.5f });
         });
         add ("Warehouse", [] (Vals& v)
         {   // a big metal shed: long, bright and flat
             room (v, 0, 10, 10, 40, 22, 10, MatMetal, MatFlagstone, MatMetal); roomsOff (v, 1);
             source (v, 0, 14.f, 20.f, 1.5f); source (v, 1, 14.f, 22.f, 1.5f); srcOnly (v, 2); listener (v, 44.f, 21.f);
+            v.push_back ({ pRolloff, 0.9f }); v.push_back ({ pRefDist, 4 }); v.push_back ({ pMaxDist, 200 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.4f }); v.push_back ({ pEarlyOrder, 2 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Sports Hall", [] (Vals& v)
         {
             room (v, 0, 10, 10, 30, 18, 9, MatWood, MatWood, MatPlaster); roomsOff (v, 1);
             source (v, 0, 14.f, 18.f, 1.5f); source (v, 1, 14.f, 20.f, 1.5f); srcOnly (v, 2); listener (v, 36.f, 19.f);
+            v.push_back ({ pRolloff, 0.9f }); v.push_back ({ pRefDist, 4 }); v.push_back ({ pMaxDist, 200 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.2f }); v.push_back ({ pEarlyOrder, 2 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Throne Room", [] (Vals& v)
         {   // a long stone hall; you walk the aisle toward the throne
             room (v, 0, 10, 10, 22, 12, 12, MatStone, MatFlagstone, MatVaultedStone); roomsOff (v, 1);
             source (v, 0, 29.f, 15.5f, 1.5f); source (v, 1, 29.f, 16.5f, 1.5f); srcOnly (v, 2); listener (v, 12.f, 16.f);
             way (v, 0, 12.f, 16.f, 0.f); way (v, 1, 26.f, 16.f, 14.f); walk (v, 2, loopPingPong);
+            v.push_back ({ pRolloff, 0.9f }); v.push_back ({ pRefDist, 4 }); v.push_back ({ pMaxDist, 200 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.4f }); v.push_back ({ pEarlyOrder, 2 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Dungeon Cell Block", [] (Vals& v)
         {   // a corridor with a cell on its south side; the first door stands open, the second is shut
@@ -311,6 +326,7 @@ namespace atl
             door (v, 0, 14.f, 13.f, 0.9f, 100.f); door (v, 1, 22.f, 13.f, 0.9f, 0.f);
             source (v, 0, 14.f, 15.5f, 0.8f); source (v, 1, 22.f, 15.5f, 0.8f); srcOnly (v, 2); listener (v, 26.f, 11.5f);
             way (v, 0, 26.f, 11.5f, 0.f); way (v, 1, 14.f, 11.5f, 8.f); way (v, 2, 24.f, 11.5f, 16.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.2f }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1.2f });
         });
         add ("Tavern and Kitchen", [] (Vals& v)
         {   // the noise from the kitchen reaches the bar through a door that stands open
@@ -318,18 +334,21 @@ namespace atl
             door (v, 0, 24.f, 15.f, 1.0f, 100.f);
             source (v, 0, 28.f, 14.f, 1.2f); source (v, 1, 28.f, 16.f, 1.2f); srcOnly (v, 2); listener (v, 14.f, 15.f);
             way (v, 0, 14.f, 15.f, 0.f); way (v, 1, 22.f, 15.f, 6.f); way (v, 2, 26.f, 15.f, 10.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.5f }); v.push_back ({ pWallLoss, 1 });
         });
         add ("Hallway, Flat Door Shut", [] (Vals& v)
         {   // a TV in a flat, a closed door, you in the hall
             room (v, 0, 10, 10, 14, 2.2f, 2.5f, MatPlaster, MatCarpet, MatPlaster); room (v, 1, 10, 12.2f, 6, 5, 2.5f, MatPlaster, MatWood, MatPlaster); roomsOff (v, 2);
             door (v, 0, 13.f, 12.2f, 0.9f, 0.f);
             source (v, 0, 12.f, 15.f, 1.0f); source (v, 1, 14.f, 15.f, 1.0f); srcOnly (v, 2); listener (v, 18.f, 11.1f);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
         });
         add ("Closed Door, Next Room", [] (Vals& v)
         {   // automate the door's Open to hear it swing
             room (v, 0, 10, 10, 8, 6, 3, MatPlaster, MatWood, MatPlaster); room (v, 1, 18, 10, 8, 6, 3, MatPlaster, MatWood, MatPlaster); roomsOff (v, 2);
             door (v, 0, 18.f, 13.f, 1.0f, 0.f);
             source (v, 0, 23.f, 13.f, 1.4f); source (v, 1, 23.f, 14.f, 1.4f); srcOnly (v, 2); listener (v, 13.f, 13.f);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
         });
         add ("Open Door, Next Room", [] (Vals& v)
         {
@@ -337,6 +356,7 @@ namespace atl
             door (v, 0, 18.f, 13.f, 1.0f, 100.f);
             source (v, 0, 23.f, 13.f, 1.4f); source (v, 1, 23.f, 14.f, 1.4f); srcOnly (v, 2); listener (v, 13.f, 15.f);
             way (v, 0, 13.f, 15.f, 0.f); way (v, 1, 16.f, 13.f, 4.f); way (v, 2, 21.f, 13.f, 8.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
         });
         add ("Window to the Yard", [] (Vals& v)
         {   // a low, small opening: a window, not a door
@@ -344,6 +364,7 @@ namespace atl
             door (v, 0, 16.f, 12.5f, 1.2f, 100.f, 1.0f);
             source (v, 0, 24.f, 12.f, 1.5f); source (v, 1, 24.f, 13.f, 1.5f); srcOnly (v, 2); listener (v, 12.f, 12.5f);
             v.push_back ({ pOutdoor, 1.f }); v.push_back ({ pOutdoorLevel, -6.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
         });
         add ("Street Corner", [] (Vals& v)
         {   // two blocks of houses; the sound is round the corner and you walk toward it
@@ -352,6 +373,7 @@ namespace atl
             source (v, 0, 0.f, -12.f, 1.5f); source (v, 1, 0.5f, -12.f, 1.5f); srcOnly (v, 2); listener (v, -8.f, 4.f);
             way (v, 0, -8.f, 4.f, 0.f); way (v, 1, 0.f, 4.f, 6.f); way (v, 2, 0.f, -4.f, 12.f); walk (v, 3, loopPingPong);
             v.push_back ({ pOutdoor, 1.f }); v.push_back ({ pOutdoorLevel, -9.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 5 }); v.push_back ({ pMaxDist, 400 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 1 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Forest Clearing", [] (Vals& v)
         {   // outdoors: trunks around you, the air of a forest and a tree line that answers
@@ -359,6 +381,7 @@ namespace atl
             object (v, 0, 5.f, -3.f, 0.8f, 0.8f, MatWood); object (v, 1, -6.f, -8.f, 0.8f, 0.8f, MatWood); object (v, 2, 3.f, -14.f, 0.9f, 0.9f, MatWood); object (v, 3, -3.f, 4.f, 0.8f, 0.8f, MatWood);
             source (v, 0, 0.f, -10.f, 1.5f); source (v, 1, 1.f, -10.f, 1.5f); srcOnly (v, 2); listener (v, 0.f, 0.f);
             v.push_back ({ pOutdoor, 3.f }); v.push_back ({ pOutdoorLevel, -3.f }); v.push_back ({ pEchoOn, 1.f }); v.push_back ({ pEchoDist, 45.f }); v.push_back ({ pEchoDist + 1, 80.f }); v.push_back ({ pEchoDist + 2, 0.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 5 }); v.push_back ({ pMaxDist, 400 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 1 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Canyon Shout", [] (Vals& v)
         {   // three cliffs answer a call
@@ -366,6 +389,7 @@ namespace atl
             source (v, 0, 0.f, -6.f, 1.5f); source (v, 1, 1.f, -6.f, 1.5f); srcOnly (v, 2); listener (v, 0.f, 0.f);
             v.push_back ({ pOutdoor, 2.f }); v.push_back ({ pOutdoorLevel, -3.f }); v.push_back ({ pEchoOn, 1.f });
             v.push_back ({ pEchoDist, 90.f }); v.push_back ({ pEchoDist + 1, 150.f }); v.push_back ({ pEchoDist + 2, 220.f }); v.push_back ({ pEchoRefl, -3.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 5 }); v.push_back ({ pMaxDist, 400 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 1 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Open Field", [] (Vals& v)
         {   // nothing for miles: a long fall-off, and a faint open air
@@ -373,6 +397,7 @@ namespace atl
             source (v, 0, 0.f, -40.f, 1.5f); source (v, 1, 1.f, -40.f, 1.5f); srcOnly (v, 2); listener (v, 0.f, 0.f);
             way (v, 0, 0.f, 0.f, 0.f); way (v, 1, 0.f, -36.f, 20.f); walk (v, 2, loopPingPong);
             v.push_back ({ pOutdoor, 4.f }); v.push_back ({ pOutdoorLevel, -6.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 5 }); v.push_back ({ pMaxDist, 400 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 1 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Pillared Hall", [] (Vals& v)
         {   // four stone columns between the sound and you: it goes round them and through them
@@ -380,6 +405,7 @@ namespace atl
             object (v, 0, 17.f, 14.f, 1.4f, 1.4f, MatStone); object (v, 1, 17.f, 19.f, 1.4f, 1.4f, MatStone); object (v, 2, 25.f, 14.f, 1.4f, 1.4f, MatStone); object (v, 3, 25.f, 19.f, 1.4f, 1.4f, MatStone);
             source (v, 0, 12.f, 16.5f, 1.6f); source (v, 1, 12.f, 17.5f, 1.6f); srcOnly (v, 2); listener (v, 33.f, 17.f);
             way (v, 0, 33.f, 17.f, 0.f); way (v, 1, 21.f, 14.5f, 8.f); way (v, 2, 14.f, 17.f, 16.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pRolloff, 0.9f }); v.push_back ({ pRefDist, 4 }); v.push_back ({ pMaxDist, 200 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.4f }); v.push_back ({ pEarlyOrder, 2 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Market Square", [] (Vals& v)
         {   // stalls in an open square; you walk between them
@@ -388,6 +414,7 @@ namespace atl
             source (v, 0, -7.f, -9.f, 1.5f); source (v, 1, 7.f, -9.f, 1.5f); srcOnly (v, 2); listener (v, 0.f, 10.f);
             way (v, 0, 0.f, 10.f, 0.f); way (v, 1, 0.f, 0.f, 8.f); way (v, 2, 0.f, -10.f, 16.f); walk (v, 3, loopPingPong);
             v.push_back ({ pOutdoor, 1.f }); v.push_back ({ pOutdoorLevel, -3.f }); v.push_back ({ pEchoOn, 1.f }); v.push_back ({ pEchoDist, 40.f }); v.push_back ({ pEchoDist + 1, 70.f }); v.push_back ({ pEchoDist + 2, 0.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 5 }); v.push_back ({ pMaxDist, 400 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 1 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Car Park", [] (Vals& v)
         {   // a low concrete deck with cars: long, hard, cluttered
@@ -395,6 +422,7 @@ namespace atl
             object (v, 0, 16.f, 13.f, 4.5f, 1.9f, MatMetal); object (v, 1, 16.f, 22.f, 4.5f, 1.9f, MatMetal); object (v, 2, 28.f, 13.f, 4.5f, 1.9f, MatMetal); object (v, 3, 28.f, 22.f, 4.5f, 1.9f, MatMetal);
             source (v, 0, 46.f, 20.f, 0.8f); source (v, 1, 46.f, 21.f, 0.8f); srcOnly (v, 2); listener (v, 14.f, 20.f);
             way (v, 0, 14.f, 20.f, 0.f); way (v, 1, 40.f, 20.f, 18.f); walk (v, 2, loopPingPong);
+            v.push_back ({ pRolloff, 0.9f }); v.push_back ({ pRefDist, 4 }); v.push_back ({ pMaxDist, 200 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.4f }); v.push_back ({ pEarlyOrder, 2 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Subway Platform", [] (Vals& v)
         {   // a long tiled platform with a row of steel columns
@@ -402,16 +430,19 @@ namespace atl
             object (v, 0, 20.f, 13.f, 0.8f, 0.8f, MatMetal); object (v, 1, 28.f, 13.f, 0.8f, 0.8f, MatMetal); object (v, 2, 36.f, 13.f, 0.8f, 0.8f, MatMetal);
             source (v, 0, 47.f, 13.5f, 1.5f); source (v, 1, 47.f, 14.5f, 1.5f); srcOnly (v, 2); listener (v, 13.f, 13.5f);
             way (v, 0, 13.f, 13.5f, 0.f); way (v, 1, 40.f, 13.5f, 20.f); walk (v, 2, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Elevator Shaft", [] (Vals& v)
         {   // a steel box: tiny and ringing
             room (v, 0, 10, 10, 2, 2, 2.4f, MatMetal, MatMetal, MatMetal); roomsOff (v, 1);
             source (v, 0, 10.6f, 10.8f, 1.2f); source (v, 1, 11.4f, 10.8f, 1.2f); srcOnly (v, 2); listener (v, 11.f, 11.4f);
+            v.push_back ({ pRolloff, 1.2f }); v.push_back ({ pRefDist, 1.5f }); v.push_back ({ pMaxDist, 30 }); v.push_back ({ pAir, 0 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Concert Hall", [] (Vals& v)
         {   // a big wooden hall: the stage at one end, you in the stalls
             room (v, 0, 10, 10, 30, 22, 14, MatWood, MatWood, MatPlaster); roomsOff (v, 1);
             source (v, 0, 14.f, 20.f, 1.5f); source (v, 1, 14.f, 22.f, 1.5f); srcOnly (v, 2); listener (v, 32.f, 21.f);
+            v.push_back ({ pRolloff, 0.9f }); v.push_back ({ pRefDist, 4 }); v.push_back ({ pMaxDist, 200 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.2f }); v.push_back ({ pEarlyOrder, 2 }); v.push_back ({ pLisZ, 1.2f });
         });
         add ("Cave System", [] (Vals& v)
         {   // three chambers joined by wide openings; the sound is in the last one
@@ -419,6 +450,7 @@ namespace atl
             door (v, 0, 22.f, 15.f, 3.f, 100.f, 3.f); door (v, 1, 32.f, 15.f, 2.5f, 100.f, 3.f);
             source (v, 0, 40.f, 14.f, 1.2f); source (v, 1, 40.f, 16.f, 1.2f); srcOnly (v, 2); listener (v, 12.f, 14.f);
             way (v, 0, 12.f, 14.f, 0.f); way (v, 1, 21.f, 15.f, 8.f); way (v, 2, 28.f, 15.f, 14.f); way (v, 3, 36.f, 15.f, 20.f); walk (v, 4, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.2f }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1.2f });
         });
         add ("Castle Gate", [] (Vals& v)
         {   // a vaulted gatehouse between the road and the courtyard; you walk in
@@ -427,6 +459,7 @@ namespace atl
             source (v, 0, 28.f, 12.f, 1.5f); source (v, 1, 28.f, 14.f, 1.5f); srcOnly (v, 2); listener (v, 0.f, 13.f);
             way (v, 0, 0.f, 13.f, 0.f); way (v, 1, 15.f, 13.f, 8.f); way (v, 2, 26.f, 13.f, 16.f); walk (v, 3, loopPingPong);
             v.push_back ({ pOutdoor, 1.f }); v.push_back ({ pOutdoorLevel, -3.f }); v.push_back ({ pEchoOn, 1.f }); v.push_back ({ pEchoDist, 30.f }); v.push_back ({ pEchoDist + 1, 0.f }); v.push_back ({ pEchoDist + 2, 0.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.2f }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1.2f });
         });
         add ("Ship Cabin and Deck", [] (Vals& v)
         {   // a small wooden cabin with the deck outside its door
@@ -434,6 +467,7 @@ namespace atl
             door (v, 0, 15.f, 11.5f, 0.7f, 100.f);
             source (v, 0, 22.f, 11.f, 1.5f); source (v, 1, 22.f, 12.f, 1.5f); srcOnly (v, 2); listener (v, 12.f, 11.5f);
             v.push_back ({ pOutdoor, 4.f }); v.push_back ({ pOutdoorLevel, -6.f });
+            v.push_back ({ pRolloff, 1.2f }); v.push_back ({ pRefDist, 1.5f }); v.push_back ({ pMaxDist, 30 }); v.push_back ({ pAir, 0 }); v.push_back ({ pScatter, 0.8f }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
         });
 
         // ---- 1.7.0: 15 more scenes ------------------------------------------------------------------------------------------------------------
@@ -442,6 +476,7 @@ namespace atl
             room (v, 0, 10, 10, 12, 9, 3.2f, MatStone, MatMetal, MatStone); roomsOff (v, 1);
             object (v, 0, 14.f, 12.f, 2.5f, 2.5f, MatMetal); object (v, 1, 14.f, 16.f, 2.5f, 2.5f, MatMetal);
             source (v, 0, 20.f, 14.f, 1.0f); source (v, 1, 20.f, 15.f, 1.0f); srcOnly (v, 2); listener (v, 11.5f, 14.5f);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.2f }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("School Corridor", [] (Vals& v)
         {   // a long hall with a classroom: the door is open a hand's width
@@ -449,12 +484,14 @@ namespace atl
             door (v, 0, 24.f, 13.f, 1.0f, 30.f);
             source (v, 0, 24.f, 16.f, 1.4f); source (v, 1, 25.f, 16.f, 1.4f); srcOnly (v, 2); listener (v, 18.f, 11.5f);
             way (v, 0, 18.f, 11.5f, 0.f); way (v, 1, 24.f, 11.5f, 6.f); way (v, 2, 32.f, 11.5f, 14.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
         });
         add ("Classroom", [] (Vals& v)
         {
             room (v, 0, 10, 10, 9, 7, 3, MatPlaster, MatWood, MatPlaster); roomsOff (v, 1);
             object (v, 0, 12.f, 12.f, 5.f, 3.f, MatWood);
             source (v, 0, 11.f, 11.f, 1.6f); source (v, 1, 11.5f, 11.f, 1.6f); srcOnly (v, 2); listener (v, 16.f, 15.f);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.2f });
         });
         add ("Hospital Ward", [] (Vals& v)
         {   // a long ward, hard floors, curtains between the beds
@@ -462,6 +499,7 @@ namespace atl
             object (v, 0, 15.f, 11.f, 0.2f, 3.f, MatTapestry); object (v, 1, 20.f, 11.f, 0.2f, 3.f, MatTapestry); object (v, 2, 25.f, 11.f, 0.2f, 3.f, MatTapestry);
             source (v, 0, 33.f, 14.f, 1.0f); source (v, 1, 33.f, 15.f, 1.0f); srcOnly (v, 2); listener (v, 12.f, 14.5f);
             way (v, 0, 12.f, 14.5f, 0.f); way (v, 1, 30.f, 14.5f, 16.f); walk (v, 2, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.5f });
         });
         add ("Theatre Backstage", [] (Vals& v)
         {   // the stage is through a door in the wall; the house is beyond it
@@ -469,6 +507,7 @@ namespace atl
             door (v, 0, 18.f, 13.f, 1.2f, 100.f, 2.4f);
             source (v, 0, 28.f, 14.f, 1.6f); source (v, 1, 28.f, 16.f, 1.6f); srcOnly (v, 2); listener (v, 12.f, 13.f);
             way (v, 0, 12.f, 13.f, 0.f); way (v, 1, 17.f, 13.f, 5.f); way (v, 2, 24.f, 13.f, 10.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.6f }); v.push_back ({ pWallLoss, 1 });
         });
         add ("Greenhouse", [] (Vals& v)
         {   // glass walls: the outside is half in the room
@@ -476,6 +515,7 @@ namespace atl
             object (v, 0, 14.f, 13.f, 1.0f, 1.0f, MatEarth);
             source (v, 0, 27.f, 14.f, 1.5f); source (v, 1, 27.f, 15.f, 1.5f); srcOnly (v, 2); listener (v, 16.f, 14.f);
             v.push_back ({ pOutdoor, 3.f }); v.push_back ({ pOutdoorLevel, -9.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Lighthouse", [] (Vals& v)
         {   // a tall narrow stone tower with the wind outside the door
@@ -483,6 +523,7 @@ namespace atl
             door (v, 0, 15.f, 12.5f, 0.9f, 100.f);
             source (v, 0, 23.f, 12.f, 1.5f); source (v, 1, 23.f, 13.f, 1.5f); srcOnly (v, 2); listener (v, 12.5f, 12.5f);
             v.push_back ({ pOutdoor, 4.f }); v.push_back ({ pOutdoorLevel, -3.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.2f }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1.2f });
         });
         add ("Bunker Corridors", [] (Vals& v)
         {   // three concrete rooms in a row, doors between them: the first open, the second ajar
@@ -490,12 +531,14 @@ namespace atl
             door (v, 0, 18.f, 12.5f, 0.9f, 100.f, 2.0f); door (v, 1, 26.f, 12.5f, 0.9f, 25.f, 2.0f);
             source (v, 0, 31.f, 12.f, 1.2f); source (v, 1, 31.f, 13.f, 1.2f); srcOnly (v, 2); listener (v, 12.f, 12.5f);
             way (v, 0, 12.f, 12.5f, 0.f); way (v, 1, 22.f, 12.5f, 8.f); way (v, 2, 28.f, 12.5f, 16.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.2f }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1.2f });
         });
         add ("Airlock", [] (Vals& v)
         {   // a metal chamber and a metal corridor; the inner door is shut
             room (v, 0, 10, 10, 3, 3, 2.6f, MatMetal, MatMetal, MatMetal); room (v, 1, 13, 9, 14, 5, 2.8f, MatMetal, MatMetal, MatMetal); roomsOff (v, 2);
             door (v, 0, 13.f, 11.5f, 0.9f, 0.f, 2.0f);
             source (v, 0, 22.f, 11.5f, 1.4f); source (v, 1, 22.f, 12.5f, 1.4f); srcOnly (v, 2); listener (v, 11.5f, 11.5f);
+            v.push_back ({ pRolloff, 1.2f }); v.push_back ({ pRefDist, 1.5f }); v.push_back ({ pMaxDist, 30 }); v.push_back ({ pAir, 0 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
         });
         add ("Antechamber and Throne", [] (Vals& v)
         {   // a small stone anteroom and the great room behind a tall double door
@@ -503,6 +546,7 @@ namespace atl
             door (v, 0, 16.f, 14.f, 2.4f, 100.f, 3.6f);
             source (v, 0, 33.f, 12.f, 1.6f); source (v, 1, 33.f, 15.f, 1.6f); srcOnly (v, 2); listener (v, 12.f, 14.f);
             way (v, 0, 12.f, 14.f, 0.f); way (v, 1, 20.f, 14.f, 8.f); way (v, 2, 28.f, 14.f, 16.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.2f }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1.2f });
         });
         add ("Cabin in the Woods", [] (Vals& v)
         {   // a wooden cabin among trunks, the door facing the trees
@@ -512,6 +556,7 @@ namespace atl
             source (v, 0, 30.f, 13.f, 1.5f); source (v, 1, 30.f, 14.f, 1.5f); srcOnly (v, 2); listener (v, 12.f, 12.5f);
             way (v, 0, 12.f, 12.5f, 0.f); way (v, 1, 18.f, 12.5f, 5.f); way (v, 2, 26.f, 12.f, 12.f); walk (v, 3, loopPingPong);
             v.push_back ({ pOutdoor, 3.f }); v.push_back ({ pOutdoorLevel, -3.f }); v.push_back ({ pEchoOn, 1.f }); v.push_back ({ pEchoDist, 60.f }); v.push_back ({ pEchoDist + 1, 0.f }); v.push_back ({ pEchoDist + 2, 0.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
         });
         add ("Mountain Pass", [] (Vals& v)
         {   // rocks in a narrow pass, the cliffs far off on both sides
@@ -521,6 +566,7 @@ namespace atl
             way (v, 0, 0.f, 0.f, 0.f); way (v, 1, 0.f, -26.f, 18.f); walk (v, 2, loopPingPong);
             v.push_back ({ pOutdoor, 2.f }); v.push_back ({ pOutdoorLevel, -3.f }); v.push_back ({ pEchoOn, 1.f });
             v.push_back ({ pEchoDist, 35.f }); v.push_back ({ pEchoDist + 1, 60.f }); v.push_back ({ pEchoDist + 2, 140.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 5 }); v.push_back ({ pMaxDist, 400 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 1 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Rooftop", [] (Vals& v)
         {   // a low parapet, the city below and the buildings across the street answering
@@ -529,6 +575,7 @@ namespace atl
             source (v, 0, -4.f, -6.f, 1.5f); source (v, 1, -3.f, -6.f, 1.5f); srcOnly (v, 2); listener (v, 2.f, 3.f);
             v.push_back ({ pOutdoor, 1.f }); v.push_back ({ pOutdoorLevel, -3.f }); v.push_back ({ pEchoOn, 1.f });
             v.push_back ({ pEchoDist, 28.f }); v.push_back ({ pEchoDist + 1, 55.f }); v.push_back ({ pEchoDist + 2, 0.f }); v.push_back ({ pEchoAng, 180.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 5 }); v.push_back ({ pMaxDist, 400 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 1 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("City Alley", [] (Vals& v)
         {   // two brick walls close on each side: flutter echoes down a narrow street
@@ -538,6 +585,7 @@ namespace atl
             way (v, 0, -14.f, 0.f, 0.f); way (v, 1, 10.f, 0.f, 14.f); walk (v, 2, loopPingPong);
             v.push_back ({ pOutdoor, 1.f }); v.push_back ({ pOutdoorLevel, -6.f }); v.push_back ({ pEchoOn, 1.f });
             v.push_back ({ pEchoDist, 30.f }); v.push_back ({ pEchoDist + 1, 50.f }); v.push_back ({ pEchoDist + 2, 0.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 5 }); v.push_back ({ pMaxDist, 400 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 1 }); v.push_back ({ pLisZ, 1.7f });
         });
         add ("Cloister", [] (Vals& v)
         {   // a stone walk round an open garden: a row of columns, the sound across the square
@@ -545,6 +593,7 @@ namespace atl
             object (v, 0, 15.f, 10.2f, 0.6f, 0.6f, MatStone); object (v, 1, 20.f, 10.2f, 0.6f, 0.6f, MatStone); object (v, 2, 25.f, 10.2f, 0.6f, 0.6f, MatStone);
             source (v, 0, 32.f, 11.5f, 1.5f); source (v, 1, 32.f, 12.5f, 1.5f); srcOnly (v, 2); listener (v, 11.5f, 11.5f);
             way (v, 0, 11.5f, 11.5f, 0.f); way (v, 1, 30.f, 11.5f, 18.f); walk (v, 2, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.2f }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f });
         });
         return ps;
     }

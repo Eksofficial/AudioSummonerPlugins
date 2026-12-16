@@ -2,7 +2,7 @@
 
 *A gate, a de-esser and a true-peak limiter in one chain*
 
-**32** presets · **30** controls · **1.0.1** current version · **Key** one-time, works offline
+**34** presets · **30** controls · **1.5.0** current version · **Key** one-time, works offline
 
 ## What it is
 

@@ -25,7 +25,9 @@
 #include "SkAnim.h"
 #include "SkParams.h"
 #include "SkProcessor.h"
+#include "SkTipTitles.h"   // the tip card's heading from the parameter (SkHelp.h)
 #include "SkCardFx.h"
+#include "SkLight.h"
 
 #if __has_include (<SkFonts.h>)
  #include <SkFonts.h>
@@ -45,6 +47,8 @@ namespace skc
     };
 
     inline juce::Colour bg, panel, mapBg, border, line, text, dim, brass, steel, rust;
+    inline juce::Colour screenBg, screenText, screenDim;   // light mode: the dark screens' own background and text
+    inline juce::Colour plateBg() { return sk::lightmode::on() ? screenBg : bg; }
     inline juce::Colour tree, spark, alert, menuBg, menuHi;
 
     // Set by Batch II editors: the Codex frame (see the top of this file).
@@ -83,7 +87,21 @@ namespace skc
         return a;
     }
 
+    inline void applyStyleDark();
+    // Light mode (SkLight.h): the same palette with its darks turned into light greys and its light text into dark grey; accents stay
     inline void applyStyle()
+    {
+        applyStyleDark();
+        if (! sk::lightmode::on()) return;
+        // like the console plugins' light look: a light body with lighter cards and dark text, while the screens (the plate, the picture
+        // boxes) stay dark in the plugin's own colours with their light text
+        screenBg = bg; screenText = text; screenDim = dim;
+        tree = sk::lightmode::toLight (tree);
+        bg = sk::lightmode::tone (0.66f); panel = sk::lightmode::tone (0.80f); border = sk::lightmode::tone (0.50f); line = sk::lightmode::tone (0.55f);
+        menuBg = sk::lightmode::tone (0.80f); menuHi = sk::lightmode::tone (0.68f);
+        text = sk::lightmode::tone (0.06f); dim = sk::lightmode::tone (0.30f);
+    }
+    inline void applyStyleDark()
     {
         if (soft && softTheme == 1)
         {
@@ -129,6 +147,7 @@ namespace skc
     // place), each a dark groove with a lit lower edge. `tint` is the plugin's accent mixed in very slightly; `strength` 1 is the card's own, 1.6 the plate's.
     inline void softRunes (juce::Graphics& g, juce::Rectangle<float> r, juce::uint32 seed, float strength = 1.0f, juce::Colour tint = juce::Colours::transparentBlack)
     {
+        if (sk::lightmode::on()) return;   // light mode has no engraved runes
         auto h32 = [] (juce::uint32 x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; };
         juce::Graphics::ScopedSaveState ss (g);
         g.reduceClipRegion (r.toNearestInt());
@@ -1136,6 +1155,7 @@ namespace sk::ui
         {
             if (p.linkOn()) linkRing.start (*this);   // Summoner Link: a line under the slider shows how far Puppeteer moves it
             setTooltip (p.paramHelp (paramIndex));
+            sk::help::setTipTitle (*this, juce::String (p.info (paramIndex).name));   // the tip card's heading
             slider.setTooltip (getTooltip());
             slider.setSliderStyle (juce::Slider::LinearHorizontal);
             slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -1265,6 +1285,7 @@ namespace sk::ui
             : label (labelText.isEmpty() ? juce::String (p.info (paramIndex).name) : labelText)
         {
             setTooltip (p.paramHelp (paramIndex));
+            sk::help::setTipTitle (*this, juce::String (p.info (paramIndex).name));   // the tip card's heading
             button.setTooltip (getTooltip());
             button.setClickingTogglesState (true);
             addAndMakeVisible (button);
@@ -1327,6 +1348,7 @@ namespace sk::ui
             : proc (p), idx (paramIndex), cols (juce::jmax (1, columns))
         {
             setTooltip (p.paramHelp (paramIndex));
+            sk::help::setTipTitle (*this, juce::String (p.info (paramIndex).name));   // the tip card's heading
             proc.state->addParameterListener (proc.info (idx).id, this);
         }
         ~ChoiceGrid() override { proc.state->removeParameterListener (proc.info (idx).id, this); }
@@ -1714,6 +1736,7 @@ namespace sk::ui
         {
             if (p.linkOn()) linkRing.start (*this);   // Summoner Link: an outer arc shows how far Puppeteer moves the dial
             setTooltip (p.paramHelp (paramIndex));
+            sk::help::setTipTitle (*this, juce::String (p.info (paramIndex).name));   // the tip card's heading
             slider.setTooltip (getTooltip());
             slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
             slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -2570,6 +2593,14 @@ namespace sk::ui
 
         virtual void tick() {}
 
+        // light mode: the plate (and what sits on it) is a dark screen, so it paints with the dark look's text; given back after the children
+        void paintOverChildren (juce::Graphics&) override
+        {
+            if (plateSwapped) { skc::text = swapText; skc::dim = swapDim; plateSwapped = false; }
+        }
+        bool plateSwapped = false;
+        juce::Colour swapText, swapDim;
+
         float param (int i) const { return proc.getParam (i); }
 
         void beginClip (juce::Graphics& g)
@@ -2580,10 +2611,11 @@ namespace sk::ui
             g.reduceClipRegion (clip);
             g.setColour (skc::mapBg);
             g.fillAll();
+            if (sk::lightmode::on() && ! plateSwapped) { plateSwapped = true; swapText = skc::text; swapDim = skc::dim; skc::text = skc::screenText; skc::dim = skc::screenDim; }
             if (skc::softPlate)
             {
                 const auto b = getLocalBounds().toFloat();
-                g.setGradientFill (juce::ColourGradient (skc::bg.interpolatedWith (skc::brass, 0.16f), b.getCentreX(), b.getCentreY(), skc::bg.interpolatedWith (skc::brass, 0.04f).darker (0.3f), b.getX(), b.getY(), true));
+                g.setGradientFill (juce::ColourGradient (skc::plateBg().interpolatedWith (skc::brass, 0.16f), b.getCentreX(), b.getCentreY(), skc::plateBg().interpolatedWith (skc::brass, 0.04f).darker (0.3f), b.getX(), b.getY(), true));
                 g.fillRect (b);
                 skc::softTexture (g, b, skc::bookNo);
             }
@@ -3152,6 +3184,15 @@ namespace sk::ui
                 resized();
             }
         }
+        // Opt-in light mode (SkLight.h): a key in the header that turns the window's dark greys into light greys and back. Call before finish().
+        void enableLightMode()
+        {
+            lightWanted = true;
+            lightKey.setTooltip ("Light mode: the dark greys become light greys (kept for every Audio Summoner plugin that has it).");
+            lightKey.onClick = [this] { sk::lightmode::set (! sk::lightmode::on()); styleChanged(); };
+            addAndMakeVisible (lightKey);
+            resized();
+        }
         // Opt-in (Beastiary): the card effects show only on a card that wakes: one the pointer is on or whose control is being turned, while
         // its main control (one parameter per card, in card order; -1 = never) is at the top of its range; it fades out three seconds after.
         // The rest of the window and the plate stay as they are with the effects off. Call before enableCardFx().
@@ -3410,8 +3451,10 @@ namespace sk::ui
             presetBar.setBounds (kW - 20 - 270, 18, 270, 30);
             helpButton.setBounds (kW - 20 - 270 - 4 - 26, 20, 26, 26);
             const bool fxKeyShown = fxWanted && ! fxOwnGear;   // (card effects without a gear of the plugin's own: a small key left of "?")
-            if (fxKeyShown) fxKey.setBounds (helpButton.getX() - 4 - 26, 20, 26, 26);
-            bypassButton.setBounds (helpButton.getX() - 6 - 66 - (fxKeyShown ? 30 : 0), 18, 66, 30);
+            const int lightW = lightWanted ? 30 : 0;
+            if (lightWanted) lightKey.setBounds (helpButton.getX() - 4 - 26, 20, 26, 26);
+            if (fxKeyShown) fxKey.setBounds (helpButton.getX() - 4 - 26 - lightW, 20, 26, 26);
+            bypassButton.setBounds (helpButton.getX() - 6 - 66 - (fxKeyShown ? 30 : 0) - lightW, 18, 66, 30);
             redoButton.setBounds (bypassButton.getX() - 8 - 30, 18, 30, 30);
             undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
             if (hasExtraButton) extraButton.setBounds (undoButton.getX() - 6 - 100, 22, 100, 22);   // opt-in (setExtraButton): left of undo
@@ -3491,11 +3534,17 @@ namespace sk::ui
             if (skc::softBackTint)
             {
                 // the window keeps the Book's colour: a deep wine (Book I), slate, olive or violet, with a soft light behind the plate and a faint woven lattice
-                const auto tint = skc::softBackColour.getAlpha() > 0 ? skc::softBackColour : skc::grimoireAccent().accent.darker (0.65f);   // (the plugin's own colour, deepened, unless it names one)
+                const auto tint0 = skc::softBackColour.getAlpha() > 0 ? skc::softBackColour : skc::grimoireAccent().accent.darker (0.65f);
+                const auto tint = sk::lightmode::on() ? sk::lightmode::toLight (tint0) : tint0;   // (the plugin's own colour, deepened, unless it names one)
                 // a merge of the two: slate at the top, fading to the Book's colour from halfway down (wine at the foot), a very faint lattice
                 {
                     juce::ColourGradient grad (skc::bg, 0.0f, 0.0f, skc::bg.interpolatedWith (tint, 0.5f), 0.0f, r.getHeight(), false);
                     grad.addColour (0.42, skc::bg);
+                    if (sk::lightmode::on())   // light mode: the same fall, in light slate, a little deeper at the foot
+                    {
+                        grad = juce::ColourGradient (sk::lightmode::tone (0.72f), 0.0f, 0.0f, sk::lightmode::tone (0.52f), 0.0f, r.getHeight(), false);
+                        grad.addColour (0.42, sk::lightmode::tone (0.66f));
+                    }
                     g.setGradientFill (grad);
                     g.fillRect (r);
                 }
@@ -3783,6 +3832,21 @@ namespace sk::ui
         }
         TextButton extraButton { "" };
         bool hasExtraButton = false;
+        // the Light mode key (enableLightMode): a half-filled disc left of "?"
+        struct LightKey : public juce::Button
+        {
+            LightKey() : juce::Button ("Light mode") {}
+            void paintButton (juce::Graphics& g, bool over, bool down) override
+            {
+                const auto b = getLocalBounds().toFloat().reduced (1.0f);
+                g.setColour (skc::panel.withAlpha (down ? 1.0f : 0.85f)); g.fillEllipse (b);
+                g.setColour (over ? skc::brass : skc::line); g.drawEllipse (b.reduced (0.5f), 1.0f);
+                const auto d = b.reduced (7.0f);
+                g.setColour (skc::text); g.drawEllipse (d, 1.4f);
+                juce::Path half; half.addPieSegment (d, juce::MathConstants<float>::pi, juce::MathConstants<float>::twoPi, 0.0f);
+                g.fillPath (half);
+            }
+        };
         // card effects (enableCardFx)
         struct FxKey : public juce::Button
         {
@@ -3824,6 +3888,8 @@ namespace sk::ui
             sk::fx::EffectsSwitch sw, tex, ext;
         };
         FxKey fxKey;
+        LightKey lightKey;
+        bool lightWanted = false;
         bool fxWanted = false, fxOwnGear = true, finished = false, fxBuilt = false;
         bool fxControlsOn = false;
         std::vector<int> fxFinishes;

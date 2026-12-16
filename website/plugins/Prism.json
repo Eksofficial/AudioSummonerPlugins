@@ -3,7 +3,7 @@
  "tagline": "A four-line delay that can also be a crystallizer",
  "stats": [
   [
-   "39",
+   "58",
    "presets"
   ],
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "2.12.0",
+   "2.30.0",
    "current version"
   ],
   [
@@ -131,64 +131,14 @@
       ""
      ],
      [
-      "Saturation",
-      "0–100 %",
-      ""
-     ],
-     [
-      "Distortion",
-      "0–100 %",
-      ""
-     ],
-     [
-      "Bit Depth",
-      "1–16 bit",
-      "Where this line sits in the room: 0 is in front, positive to the right, 180 behind. On a stereo track it sets the pan."
-     ],
-     [
       "Crush Rate",
       "1–40 x",
       ""
      ],
      [
-      "Smear",
-      "0–100 %",
-      ""
-     ],
-     [
-      "Time 2",
-      "10–2000 ms",
-      ""
-     ],
-     [
-      "Note 2",
-      "1/16 / 1/8T / 1/8 / 1/8. / 1/4T / 1/4 / 1/4. / 1/2 / 1 Bar",
-      "This line's own level."
-     ],
-     [
-      "Feedback 2",
-      "0–100 %",
-      ""
-     ],
-     [
-      "Pitch 2",
-      "-24–24 st",
-      ""
-     ],
-     [
-      "Reverse 2",
-      "0–100 %",
-      ""
-     ],
-     [
-      "High Pass 2",
-      "20–4000 Hz",
-      "Flips the polarity of this line (a line against another can cancel or thicken a sound)."
-     ],
-     [
       "Low Pass 2",
       "200–20000 Hz",
-      "Delays every second line, for a shuffle in time."
+      "Delays every second line, for a shuffle in time. In Ping Pong it delays the left echoes and brings the right ones forward, so one line swings too."
      ],
      [
       "Saturation 2",
@@ -256,39 +206,9 @@
       ""
      ],
      [
-      "Distortion 3",
-      "0–100 %",
-      ""
-     ],
-     [
-      "Bit Depth 3",
-      "1–16 bit",
-      ""
-     ],
-     [
-      "Crush Rate 3",
-      "1–40 x",
-      "Table B: where this line sits in the room (0 is in front, 90 right, 180 behind)."
-     ],
-     [
       "Smear 3",
       "0–100 %",
       ""
-     ],
-     [
-      "Time 4",
-      "10–2000 ms",
-      ""
-     ],
-     [
-      "Note 4",
-      "1/16 / 1/8T / 1/8 / 1/8. / 1/4T / 1/4 / 1/4. / 1/2 / 1 Bar",
-      ""
-     ],
-     [
-      "Feedback 4",
-      "0–100 %",
-      "Table B: the level of this line."
      ],
      [
       "Pitch 4",
@@ -303,7 +223,7 @@
      [
       "High Pass 4",
       "20–4000 Hz",
-      "A magic trail: the echoes ring a set of high, glassy notes that hang in the air and circle round the room, each a note of the chosen scale."
+      "A magic trail: the highs of the sound ring a set of high, glassy notes of the chosen scale that circle round the room and go into the delay lines, so every echo carries them and they die away with the Feedback."
      ],
      [
       "Low Pass 4",
@@ -324,20 +244,48 @@
       "Bit Depth 4",
       "1–16 bit",
       "How fast the trail's notes circle the listener, in degrees a second (negative goes the other way)."
+     ],
+     [
+      "Crush Rate 4",
+      "1–40 x",
+      ""
+     ],
+     [
+      "Radius",
+      "0–100 %",
+      "A wall between the source and the speakers on one side, as in Vane: how much it blocks. The speakers behind the wall go dull and quieter, echoes and all. A game can drive this one value as a door shuts or a wall comes between."
+     ],
+     [
+      "Rear Level",
+      "-24–6 dB",
+      "Which side the wall is on, as an angle from the front (0 front, 90 right, 180 behind, -90 left). The speakers round this angle are the ones it covers."
+     ],
+     [
+      "Line 1 Angle",
+      "-180–180 deg",
+      "How much of the room the wall covers, in degrees round the listener (360: every speaker, a closed door)."
+     ],
+     [
+      "Line 2 Angle",
+      "-180–180 deg",
+      "How much of the sound still gets through the wall unmuffled (a thin wall, a crack under the door)."
      ]
     ]
    }
   },
   {
-   "title": "New in 2.12.0",
+   "title": "New in 2.30.0",
    "bullets": [
-    "A **GAME page**: two place tables with **Between** moving the echoes from one to the other, **Room Size**, and a **Magic Trail** of ringing notes circling the listener. The duck can listen to a band of the input. All off is the old sound."
+    "A **GAME page**: two place tables with **Between** moving the echoes from one to the other, **Room Size**, and a **Magic Trail** of ringing notes circling the listener. The duck can listen to a band of the input. All off is the old sound.",
+    "A place table's angles now sound as drawn, and the **Magic Trail** goes into the delay lines. Echoes no longer go dull when Time falls between samples, and a line you switch off fades out and rings out.",
+    "A new window, the same sound: a glass screen with the delay lines as points you drag (time across, pitch up and down), the path through them, the echoes as hills along the floor and a live cursor, with cards for the groove, the duck and freeze and the place tables. The window is drawn on rendered 3D plates in both skins. The Distance track link is gone: each Prism keeps its own Distance.",
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
    ]
   },
   {
-   "title": "Presets and version 2.12.0",
+   "title": "Presets and version 2.30.0",
    "paras": [
-    "**39 presets** ship with Prism 2.12.0."
+    "**58 presets** ship with Prism 2.30.0."
    ],
    "bullets": [
     "Clean Echo",
@@ -350,7 +298,7 @@
     "Shimmer",
     "Abyss",
     "Reverse Echo",
-    "Frozen Pad",
+    "Freeze-Ready Pad",
     "Rising Spiral",
     "Falling Spiral",
     "Dialogue Bloom",
@@ -378,13 +326,14 @@
     "Angled Lines",
     "Kick Ducked Delay",
     "Voice Keyed Echo",
-    "Sibilance Dodge"
+    "Sibilance Dodge",
+    "Magic Trail Sparkle"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Prism is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.12.0."
+    "Prism is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.30.0."
    ]
   }
  ],

@@ -163,7 +163,7 @@
    },
    "paras": [
     "**The display** shows your input (grey) under the output (bright), with the three bands tinted and a gain-reduction bar and dB readout for each, plus the limiter reading at the bottom left.",
-    "**Along the top:** **Bypass** (smooth, timing matched), the **Classic / Grimoire** switch, undo and redo, and the preset bar. **Delta** at the bottom left of the right panel plays only what Matterize adds or removes (its output minus your original, lined up in time). It follows Dry / Wet and the limiter, and is silent when bypassed. Delta and Bypass are not part of presets."
+    "**Along the top:** **Bypass** (smooth, timing matched), the **Classic / Grimoire** switch, undo and redo, and the preset bar. **Wet Only** at the bottom left of the right panel plays only what Matterize makes, with none of your original in it and whatever Mix says. The limiter, High Tame and Match still apply, and Bypass still bypasses. Wet Only and Bypass are not part of presets."
    ]
   },
   {
@@ -177,7 +177,7 @@
     "For impacts that need size, raise **Body Boom** and tune **Freq** to the key of your cue. More **Sweep** makes it fall like a drum.",
     "Too long? Raise **Tail**. Too soft at the start? Raise **Punch**.",
     "Use **Parallel Crush** or lower **Dry / Wet** to keep the natural hit and add the weight underneath.",
-    "Press **Delta** to hear what Matterize is adding, then trim Boom, Sub or Drive to taste.",
+    "Press **Wet Only** to hear the processed sound on its own, then trim Boom, Sub or Drive to taste.",
     "Set **Ceiling** to −1 dB for anything that will be encoded (games, streaming)."
    ]
   },
@@ -187,15 +187,15 @@
     "**Channels:** mono in, mono out, or stereo in, stereo out. A mono track is processed as dual mono. Surround layouts are not supported.",
     "**Latency:** reported to the host. It is the oversampling filters plus a 1.5 ms look-ahead, and the dry signal is delayed to match, so Dry / Wet and Bypass stay in time.",
     "**CPU:** moderate. The 4× oversampling is always on and is not a setting.",
-    "**Automation:** every knob and the Ceiling slider can be automated, as can Bypass and Delta.",
-    "**Saved with the project:** all settings, the current preset, Bypass, Delta, the Classic / Grimoire choice and the window size. The window is resizable from 70 % to 250 %.",
+    "**Automation:** every knob and the Ceiling slider can be automated, as can Bypass and Wet Only.",
+    "**Saved with the project:** all settings, the current preset, Bypass, Wet Only, the Classic / Grimoire choice and the window size. The window is resizable from 70 % to 250 %.",
     "**Licence:** one-time key, entered in the window (works offline)."
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Matterize is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.10.1."
+    "Matterize is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.11.0."
    ]
   }
  ],
@@ -216,7 +216,7 @@
    "Mono or stereo only. One-time key, works offline.",
    "Runs at 4x oversampling and reports its latency to the host.",
    "20 presets (Init plus 19). Your own presets live in %APPDATA%\\Audio Summoner\\Presets\\Matterize.",
-   "Delta plays only what Matterize adds or removes."
+   "Wet Only plays only the processed sound, with no dry in it."
   ]
  }
 }

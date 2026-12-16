@@ -406,6 +406,7 @@ namespace mz
     {
     public:
         double minGain = 1.0;
+        double wetL = 0.0, wetR = 0.0;   // the processed signal after the limiter and High Tame, before the dry / wet mix (for Wet Only)
 
         void prepare (double sampleRate, int dryLatencySamples)
         {
@@ -457,6 +458,7 @@ namespace mz
                 tmR1 = tameC * tmR1 + (1.0 - tameC) * yr;  tmR2 = tameC * tmR2 + (1.0 - tameC) * tmR1;  yr = tmR2;
             }
 
+            wetL = yl; wetR = yr;
             dry[(size_t) (2 * dpos)] = dl;
             dry[(size_t) (2 * dpos + 1)] = dr;
             const int drd = (dpos + 1) % dryLen;
@@ -498,6 +500,7 @@ namespace mz
         }
         void reset() { meterIn.reset(); meterOut.reset(); g = 1.0; targetDb = 0.0; gainDb = 0.0; n = 0; }
         void setOn (bool b) { on = b; }
+        double gain() const { return g; }   // the current gain, so Wet Only can follow the same level
 
         // inL, inR: the original, lined up in time with wl, wr: what Matterize made (scaled in place)
         inline void process (double inL, double inR, double& wl, double& wr)

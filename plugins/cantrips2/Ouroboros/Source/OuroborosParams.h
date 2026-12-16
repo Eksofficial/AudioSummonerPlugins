@@ -59,6 +59,17 @@ namespace our
             { "Seasick Drone",     { { pEnd, 45 }, { pSeam, 30 }, { pMatch, 90 }, { pSmear, 30 }, { pBreathe, 100 }, { pGhost, 30 } } },
             { "Ghost Loop",        { { pEnd, 50 }, { pSeam, 35 }, { pMatch, 90 }, { pSmear, 30 }, { pGhost, 70 } } },
             { "Slow Tide",         { { pEnd, 90 }, { pSeam, 45 }, { pMatch, 85 }, { pSmear, 55 }, { pBreathe, 35 }, { pGhost, 40 } } },
+            // 1.18.0: more of the controls: a late Start, short grabs, a free length (Match 0), gentle and full Breathe / Ghost, a quiet Output and Ceiling, Pass
+            { "Late Take",         { { pEnd, 100 }, { pStart, 70 }, { pSeam, 30 }, { pMatch, 80 }, { pSmear, 30 } } },
+            { "Short Grab",        { { pEnd, 12 }, { pStart, 30 }, { pSeam, 20 }, { pMatch, 90 }, { pSmear, 10 } } },
+            { "Micro Loop",        { { pEnd, 6 }, { pSeam, 30 }, { pMatch, 100 }, { pSmear, 0 } } },
+            { "Free Length",       { { pEnd, 50 }, { pSeam, 25 }, { pMatch, 0 }, { pSmear, 20 } } },
+            { "Fog Loop",          { { pEnd, 80 }, { pSeam, 50 }, { pMatch, 70 }, { pSmear, 100 }, { pBreathe, 25 }, { pGhost, 55 } } },
+            { "Gentle Sway",       { { pEnd, 70 }, { pSeam, 40 }, { pMatch, 85 }, { pSmear, 40 }, { pBreathe, 20 } } },
+            { "Ghost Choir",       { { pEnd, 55 }, { pSeam, 40 }, { pMatch, 90 }, { pSmear, 50 }, { pGhost, 100 } } },
+            { "Heartbeat Pulse",   { { pEnd, 22 }, { pSeam, 10 }, { pMatch, 100 }, { pSmear, 0 }, { pGhost, 20 } } },
+            { "Quiet Bed",         { { pEnd, 60 }, { pSeam, 40 }, { pMatch, 80 }, { pSmear, 50 }, { pOutput, -6 }, { pCeiling, -3 } } },
+            { "Audition With Track", { { pEnd, 50 }, { pSeam, 30 }, { pMatch, 85 }, { pSmear, 30 }, { pPass, 1 } } },
         };
         return p;
     }

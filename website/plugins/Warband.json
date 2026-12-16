@@ -337,9 +337,16 @@
    ]
   },
   {
+   "title": "New in 1.20.0",
+   "bullets": [
+    "A **MIX tab**: Level, Low and High for each of the four voice layers, with a solo (S) and mute (M) key, and **Duck**, which pushes the army down while your own sound plays. **Clean Voices** (on by default) removes the hollow comb that made hits grainy, and **Clean Echo** makes the hillside echo a clear copy. DRY and ARMY are sliders in the footer, there is an output meter, and switching presets no longer clicks. The window follows the wide Hand's frame. Warband can be moved by Puppeteer.",
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+   ]
+  },
+  {
    "title": "Your licence key",
    "paras": [
-    "Warband is free: no key is needed. Version 1.12.1."
+    "Warband is free: no key is needed. Version 1.20.0."
    ]
   }
  ],

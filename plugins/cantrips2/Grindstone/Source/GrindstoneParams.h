@@ -69,6 +69,17 @@ namespace grn
             { "Falling Forever",   { { pStairs, 100 }, { pClimb, -6 }, { pReach, 6 }, { pWindow, 110 }, { pGlide, 80 } } },
             { "Stairwell Drone",   { { pStairs, 100 }, { pClimb, 2.5f }, { pReach, 7 }, { pWindow, 170 }, { pGlide, 300 }, { pMoths, 40 }, { pWander, 25 } } },
             { "Half a Staircase",  { { pStairs, 50 }, { pClimb, 9 }, { pReach, 5 }, { pWindow, 90 }, { pGlide, 60 } } },
+            // 1.16.0: the ends of Speed, Pitch, Slice, Climb and Reach, a start from the middle, a quieter Output and Ceiling
+            { "Reverse Crawl",     { { pRun, 1 }, { pSpeed, -25 }, { pWindow, 120 }, { pMoths, 20 }, { pGlide, 100 } } },
+            { "Double Speed Scan", { { pRun, 1 }, { pSpeed, 200 }, { pWindow, 30 }, { pGlide, 10 } } },
+            { "Rewind",            { { pRun, 1 }, { pSpeed, -200 }, { pWindow, 25 }, { pPitch, 5 }, { pGlide, 5 } } },
+            { "Deep Cave Drone",   { { pPitch, -24 }, { pWindow, 400 }, { pMoths, 80 }, { pWander, 70 }, { pGlide, 500 }, { pOutput, -3 } } },
+            { "Glass Rain",        { { pPitch, 19 }, { pWindow, 12 }, { pMoths, 30 }, { pWander, 60 }, { pGlide, 0 }, { pOutput, -4 } } },
+            { "Middle Freeze",     { { pPos, 50 }, { pWindow, 250 }, { pMoths, 35 }, { pWander, 15 }, { pGlide, 300 } } },
+            { "Low Fifth Swarm",   { { pPitch, -5 }, { pWindow, 160 }, { pMoths, 80 }, { pWander, 50 }, { pGlide, 240 } } },
+            { "Slow Stairs Down",  { { pStairs, 70 }, { pClimb, -0.8f }, { pReach, 8 }, { pWindow, 250 }, { pGlide, 400 }, { pMoths, 25 } } },
+            { "Stair Siren",       { { pStairs, 100 }, { pClimb, 24 }, { pReach, 3 }, { pWindow, 40 }, { pGlide, 10 }, { pOutput, -3 } } },
+            { "Quiet Tide",        { { pRun, 1 }, { pSpeed, 30 }, { pWindow, 200 }, { pMoths, 50 }, { pGlide, 350 }, { pOutput, -6 }, { pCeiling, -3 } } },
         };
         return p;
     }

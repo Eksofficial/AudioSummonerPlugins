@@ -2,7 +2,7 @@
 
 *Distortion, saturation and tremolo that wreck a sound and move it*
 
-**33** presets · **41** controls · **1.1.0** current version · **Key** one-time, works offline
+**52** presets · **41** controls · **1.9.0** current version · **Key** one-time, works offline
 
 ## What it is
 

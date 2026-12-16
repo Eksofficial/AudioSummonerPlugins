@@ -21,9 +21,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout MatterizeAudioProcessor::cre
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "bypass", 1 }, "Bypass", false));
 
-    // Delta Solo: hear only what Matterize changes (not a preset value, so presets leave it alone)
+    // Wet Only (replaces Delta Solo, 1.12): hear only the processed signal, with no dry in it, whatever Mix says (not a preset value, so presets leave it alone)
     layout.add (std::make_unique<juce::AudioParameterBool> (
-        juce::ParameterID { "delta", 1 }, "Delta Solo", false));
+        juce::ParameterID { "wetonly", 1 }, "Wet Only", false));
 
     // Match Loudness (1.10): hold the output at the loudness of the original, downwards only (not a preset value either)
     layout.add (std::make_unique<juce::AudioParameterBool> (
@@ -44,7 +44,7 @@ MatterizeAudioProcessor::MatterizeAudioProcessor()
     bypassParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("bypass"));
     static const char* noSignals[1] = { nullptr };
     link = std::make_unique<sk::link::LinkSide> (*this, apvts, "Matterize", linkParams(), mz::kNumParams, noSignals, 0);
-    deltaParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("delta"));
+    wetOnlyParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("wetonly"));
     matchParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("match"));
 
     for (auto& g : bandGain)
@@ -82,8 +82,8 @@ void MatterizeAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
 
     displayRate.store (sampleRate);
     wetSmooth.reset (sampleRate, 0.015);
-    deltaSmooth.reset (sampleRate, 0.010);
-    deltaSmooth.setCurrentAndTargetValue (deltaParam != nullptr && deltaParam->get() ? 1.0f : 0.0f);
+    wetOnlySmooth.reset (sampleRate, 0.010);
+    wetOnlySmooth.setCurrentAndTargetValue (wetOnlyParam != nullptr && wetOnlyParam->get() ? 1.0f : 0.0f);
     wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
 }
 
@@ -126,7 +126,7 @@ void MatterizeAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, ju
     core.setParams (v);
     output.setParams (v);
     wetSmooth.setTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
-    deltaSmooth.setTargetValue (deltaParam != nullptr && deltaParam->get() ? 1.0f : 0.0f);
+    wetOnlySmooth.setTargetValue (wetOnlyParam != nullptr && wetOnlyParam->get() ? 1.0f : 0.0f);
     match.setOn (matchParam != nullptr && matchParam->get());
 
     // Stereo working copy (mono input is duplicated)
@@ -178,10 +178,13 @@ void MatterizeAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, ju
         const double w = wetSmooth.getNextValue();
         const double fl = adl + (ol - adl) * w;
         const double fr = adr + (orr - adr) * w;
-        const double d = deltaSmooth.getNextValue();   // Delta Solo: minus the aligned dry (a crossfade, so no click)
+        const double d = wetOnlySmooth.getNextValue();   // Wet Only: the processed signal alone, at the same Match gain (a crossfade, so no click); Bypass still wins
+        const double mg = match.gain();
+        const double tl = adl + (output.wetL * mg - adl) * w;
+        const double tr = adr + (output.wetR * mg - adr) * w;
 
-        l[i] = (float) (fl - d * adl);
-        if (r != nullptr) r[i] = (float) (fr - d * adr);
+        l[i] = (float) (fl + d * (tl - fl));
+        if (r != nullptr) r[i] = (float) (fr + d * (tr - fr));
 
         inRing[(size_t) (pos & (ringSize - 1))]  = 0.5f * (dl[i] + dr[i]);
         outRing[(size_t) (pos & (ringSize - 1))] = (float) (0.5 * (fl + fr));

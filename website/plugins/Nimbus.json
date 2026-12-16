@@ -3,7 +3,7 @@
  "tagline": "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a pitch Quantize. Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer.",
  "stats": [
   [
-   "46",
+   "68",
    "presets"
   ],
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.5.0",
+   "1.22.0",
    "current version"
   ],
   [
@@ -127,8 +127,8 @@
      ],
      [
       "Quality",
-      "Stereo 1 s / Mono 2 s / Lo-Fi Stereo 4 s / Lo-Fi Mono 8 s",
-      "The buffer's memory and quality: stereo for 1 second, mono for 2 seconds, then two lo-fi settings that store 8 bits at a lower rate (a grainy, aliased sound) for 4 seconds in stereo and 8 seconds in mono."
+      "Stereo 1 s / Mono 2 s / Lo-Fi Stereo 4 s / Lo-Fi Mono 8 s / Stereo 2 s / Stereo 4 s / Stereo 8 s / Crushed Stereo 4 s / Crushed Mono 8 s",
+      "The buffer's memory and quality: clean stereo for 1, 2, 4 or 8 seconds, clean mono for 2, lo-fi (8 bits at half the rate, grainy and aliased) for 4 s stereo or 8 s mono, and crushed (5 bits at a quarter of the rate, broken and buzzy) for 4 s stereo or 8 s mono. Changing it keeps what is recorded and the grains play on."
      ],
      [
       "Reverb",
@@ -181,7 +181,7 @@
       "How fast the cloud orbits or sweeps."
      ],
      [
-      "Distance",
+      "Radius",
       "0–100 %",
       "How far from the middle of the room the grains sit. 0 spreads them over every speaker; 100 puts each on the ring of speakers."
      ],
@@ -353,7 +353,7 @@
      [
       "Tempo Sync",
       "on / off",
-      "Sets the time from the song's tempo: in Looping Delay the delay time (and the loop when frozen) is the note value; in the other modes the grain Size is the note value. Position and Size then do not set that time."
+      "Sets the time from the song's tempo: in Looping Delay the delay time (and the loop when frozen) is the note value; in the other modes the grain Size is the note value. Position and Size then do not set that time. A synced time may be longer than the Quality: the delay reaches back up to 8 s, a grain up to 4 s."
      ],
      [
       "Sync Note",
@@ -373,7 +373,7 @@
      [
       "Stability",
       "0–100 %",
-      "Turns the cloud into a steady bed: the grains arrive evenly, scatter and pitch jitter calm down and the overlap thickens, so it hums without lumps. 0 is the normal cloud."
+      "Turns the cloud into a steady bed: the grains arrive evenly, scatter and pitch jitter calm down and the overlap thickens, so it hums without lumps. In Stretch it thickens the overlap, in Looping Delay it calms the wobble and the pitch jitter, in Spectral it holds the spectrum steadier and calms the phase scramble. 0 is the normal cloud."
      ],
      [
       "Charge Time",
@@ -388,7 +388,17 @@
      [
       "Auto Discharge",
       "on / off",
-      "Releases the charge by itself when it is full. Off: only the FIRE key (or a game) releases it."
+      "Releases the charge by itself when it is full. Off: only the FIRE key (or a game) releases it. With Charge Time 0, FIRE still throws a small burst."
+     ],
+     [
+      "Clouds Texture",
+      "on / off",
+      "Texture and Density work as on Clouds. Stretch and Looping Delay: Texture sweeps a low-pass (below the middle) and a high-pass (above it) over the cloud, and Density smears it through a diffuser. Granular: Texture above 75 % smears the cloud through the diffuser instead of filtering single grains."
+     ],
+     [
+      "Delay Glide",
+      "0–2000 ms",
+      "Looping Delay: how long the delay time takes to follow Position (and Sync). While it moves, the pitch bends like a tape delay: longer time falls, shorter time rises. 0 jumps at once, as before."
      ]
     ]
    }
@@ -402,15 +412,18 @@
    "note": "Version 1.2.0."
   },
   {
-   "title": "New in 1.5.0",
+   "title": "New in 1.22.0",
    "bullets": [
-    "**Tempo sync** for the Looping Delay and the cloud size, **Freeze On** (Now, Beat or Bar), a surround fold, and a GAME page with **Stability**, **Charge** and **Discharge**."
+    "**Tempo sync** for the Looping Delay and the cloud size, **Freeze On** (Now, Beat or Bar), a surround fold, and a GAME page with **Stability**, **Charge** and **Discharge**.",
+    "Changing **Quality** keeps what is recorded. Five more Quality modes (Stereo 2 s, 4 s and 8 s, and two crushed ones), 14 new presets, and Freeze is off in every preset.",
+    "A new window, the same sound, on rendered 3D plates in both skins: the buffer and its grains on a glass screen, with cards for the cloud, the mode, the buffer and the reverb. New after Clouds: a **Clouds Texture** key, **Delay Glide** (the Looping Delay bends in pitch as its time moves), a grain-count level that keeps bursts from hitting the limiter, a feedback high-pass and a freeze bloom. The Distance track link is gone.",
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
    ]
   },
   {
-   "title": "Presets and version 1.5.0",
+   "title": "Presets and version 1.22.0",
    "paras": [
-    "**46 presets** ship with Nimbus 1.5.0."
+    "**68 presets** ship with Nimbus 1.22.0."
    ],
    "bullets": [
     "Init Cloud",
@@ -458,7 +471,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Nimbus is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.5.0."
+    "Nimbus is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.22.0."
    ]
   }
  ],

@@ -1,7 +1,7 @@
 #pragma once
 
 // Atlas engine (plain C++, no JUCE): a scene of rooms, doors, objects, sound sources and a listener who can walk, rendered the way a game engine
-// renders it. Version A is `plugins/alternative/Atlas`; B adds what the reverb audit asked for (docs/REVERB_AUDIT_2.md):
+// renders it. (There was a version B; it was retired on 2026-11-20 and everything it had is here.) What the reverb audit asked for (docs/REVERB_AUDIT_2.md):
 //   * the two best routes through the doors are blended (no jump when two ways are nearly as loud), and the sound goes straight through an opening where the
 //     line crosses it and round the nearest jamb where it does not (first-order edge path);
 //   * objects (boxes with a material) in rooms and outdoors stop sound by the material and bend it round their corners;
@@ -77,6 +77,7 @@ namespace atl
             st->lisX = st->lisY = 0.0; st->first = true; st->geomChanged = true;
             for (auto& m : st->meter) m = 0.0;
             limiter.reset(); outG = tOut; inP = outP = 0.0; klG = 1.0;
+            st->v.fill (-1.0e9f); dirty = true;   // 2026-12-14 audit: the voices are cleared above, so their targets must be worked out again (reset() did not equal a fresh instance)
             st->bus.n = spatial.channels(); st->bus.clear();
         }
         int getLatencySamples() const { return limiter.latency(); }

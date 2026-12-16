@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.1.1",
+   "1.3.0",
    "current version"
   ],
   [
@@ -131,9 +131,15 @@
    "note": "Version 1.0.0."
   },
   {
-   "title": "Presets and version 1.1.1",
+   "title": "New in 1.3.0",
+   "bullets": [
+    "A take sounds the same at every sample rate, the level eases back after the horizon instead of dropping, and the last echo no longer clicks. Takes render with Summoner Link's values."
+   ]
+  },
+  {
+   "title": "Presets and version 1.3.0",
    "paras": [
-    "**10 presets** ship with Horizon 1.1.1."
+    "**10 presets** ship with Horizon 1.3.0."
    ],
    "bullets": [
     "Into The Well",
@@ -151,7 +157,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Horizon is free: no key is needed. Version 1.1.1."
+    "Horizon is free: no key is needed. Version 1.3.0."
    ]
   }
  ],

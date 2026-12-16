@@ -60,6 +60,10 @@ function(summoner_add_plugin NAME CODE CATEGORY)
     summoner_version(${NAME} _version)
     string(REPLACE "|" ";" _cats "${CATEGORY}")
     list(REMOVE_ITEM _cats Fx)
+    set(_midi_in FALSE)   # opt-in: set(SUMMONER_MIDI_IN_<Name> TRUE) before this call for an effect that also takes MIDI
+    if(SUMMONER_MIDI_IN_${NAME})
+        set(_midi_in TRUE)
+    endif()
 
     juce_add_plugin(${NAME}
         VERSION "${_version}"
@@ -70,7 +74,7 @@ function(summoner_add_plugin NAME CODE CATEGORY)
         PRODUCT_NAME "${NAME}"
         PLUGIN_NAME "${SUMMONER_NAME_${NAME}}"
         IS_SYNTH FALSE
-        NEEDS_MIDI_INPUT FALSE
+        NEEDS_MIDI_INPUT ${_midi_in}
         NEEDS_MIDI_OUTPUT FALSE
         COPY_PLUGIN_AFTER_BUILD FALSE
         VST3_CATEGORIES Fx ${_cats}

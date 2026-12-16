@@ -58,37 +58,56 @@ namespace
                 return L.back().p;
             };
 
-            { auto& p = make ("Front Centre"); p.angle = 0.0f; p.dist = 0.3f; }
-            { auto& p = make ("Behind You"); p.angle = 180.0f; p.dist = 0.25f; p.spread = 0.05f; }
+            { auto& p = make ("Front Centre"); p.angle = 0.0f; p.dist = 0.3f;
+              p.width = 70.0f; p.closeBright = 0.2f; }
+            { auto& p = make ("Behind You"); p.angle = 180.0f; p.dist = 0.25f; p.spread = 0.05f;
+              p.rearDark = 0.25f; p.keepLR = 1; p.closeBright = 0.2f; }
             { auto& p = make ("Slow Orbit");
-              p.mode = ModeOrbit; p.dist = 0.45f; p.speed = 20.0f; p.orbitDir = 1; p.spread = 0.1f; }
+              p.mode = ModeOrbit; p.dist = 0.45f; p.speed = 20.0f; p.orbitDir = 1; p.spread = 0.1f;
+              p.distSpreadOn = 1; p.distSpread = 0.4f; p.rearDark = 0.15f; p.closeBright = 0.3f; }
             { auto& p = make ("Fast Orbit");
-              p.mode = ModeOrbit; p.dist = 0.4f; p.speed = 240.0f; p.orbitDir = 1; p.spread = 0.15f; }
+              p.mode = ModeOrbit; p.dist = 0.4f; p.speed = 240.0f; p.orbitDir = 1; p.spread = 0.15f;
+              p.distSpreadOn = 1; p.closeBright = 0.2f; p.restartOnPlay = 1; }
             { auto& p = make ("Fly-by Left to Right");
               p.mode = ModeLine; p.angle = 0.0f; p.pathA = -80.0f; p.pathB = 80.0f; p.speed = 50.0f; p.loop = 0;
               p.restartOnPlay = 1; p.dist = 0.7f; p.distMaxM = 40.0f; p.rolloff = 6.0f; p.air = 1.0f;
-              p.delayOn = 1; p.doppler = 1; }
+              p.delayOn = 1; p.doppler = 1;
+              p.floorDb = -48.0f; p.closeBright = 0.4f; p.closeM = 4.0f; p.distSpreadOn = 1; p.rearDark = 0.1f; }
             { auto& p = make ("Wandering Ghost");
               p.mode = ModeRandom; p.dist = 0.5f; p.wanderAmount = 150.0f; p.wanderRate = 0.3f; p.seed = 7;
-              p.spread = 0.2f; p.air = 1.0f; }
+              p.spread = 0.2f; p.air = 1.0f;
+              p.rearDark = 0.3f; p.closeBright = 0.5f; p.distSpreadOn = 1; p.distSpread = 0.6f; p.floorDb = -48.0f; }
             { auto& p = make ("Sweep Round");
-              p.mode = ModeSweep; p.angle = 0.0f; p.pathA = -170.0f; p.pathB = 170.0f; p.speed = 90.0f; p.dist = 0.4f; }
+              p.mode = ModeSweep; p.angle = 0.0f; p.pathA = -170.0f; p.pathB = 170.0f; p.speed = 90.0f; p.dist = 0.4f;
+              p.phase = 0.25f; p.distSpreadOn = 1; p.closeBright = 0.2f; p.rearDark = 0.1f; }
             { auto& p = make ("Figure-8");
-              p.mode = ModeFigure8; p.dist = 0.5f; p.fig8Angle = 70.0f; p.fig8Dist = 0.2f; p.speed = 60.0f; }
+              p.mode = ModeFigure8; p.dist = 0.5f; p.fig8Angle = 70.0f; p.fig8Dist = 0.2f; p.speed = 60.0f;
+              p.closeBright = 0.3f; p.distSpreadOn = 1; p.rearDark = 0.1f; p.width = 80.0f; }
             { auto& p = make ("Whisper Circle");
-              p.mode = ModeOrbit; p.dist = 0.15f; p.speed = 15.0f; p.orbitDir = -1; p.spread = 0.6f; p.width = 120.0f; p.air = 0.3f; }
+              p.mode = ModeOrbit; p.dist = 0.15f; p.speed = 15.0f; p.orbitDir = -1; p.spread = 0.6f; p.width = 120.0f; p.air = 0.3f;
+              p.closeBright = 0.8f; p.closeM = 1.5f; p.rearDark = 0.2f; p.distSpreadOn = 1; p.distSpread = 0.7f; }
             { auto& p = make ("Distant Left");
-              p.angle = -60.0f; p.dist = 0.9f; p.distMaxM = 60.0f; p.spread = 0.1f; p.air = 1.0f; p.delayOn = 1; p.doppler = 0; }
+              p.angle = -60.0f; p.dist = 0.9f; p.distMaxM = 60.0f; p.spread = 0.1f; p.air = 1.0f; p.delayOn = 1; p.doppler = 0;
+              p.rolloff = 7.5f; p.refDistM = 1.5f; p.floorDb = -54.0f; p.closeBright = 0.5f; p.closeM = 5.0f; }
             { auto& p = make ("Tempo Orbit");
-              p.mode = ModeOrbit; p.dist = 0.45f; p.sync = 1; p.syncBeats = 4.0f; p.orbitDir = 1; p.restartOnPlay = 1; }
+              p.mode = ModeOrbit; p.dist = 0.45f; p.sync = 1; p.syncBeats = 4.0f; p.orbitDir = 1; p.restartOnPlay = 1;
+              p.phase = 0.25f; p.rearDark = 0.1f; p.closeBright = 0.25f; p.distSpreadOn = 1; }
             { auto& p = make ("Pinned to Left Surround");
-              p.angle = -90.0f; p.dist = 0.35f; p.focus = 1.0f; p.spread = 0.0f; }
+              p.angle = -90.0f; p.dist = 0.35f; p.focus = 1.0f; p.spread = 0.0f;
+              p.keepLR = 1; p.closeBright = 0.3f; p.width = 40.0f; }
             { auto& p = make ("Everywhere");
-              p.angle = 0.0f; p.dist = 0.3f; p.spread = 1.0f; }
+              p.angle = 0.0f; p.dist = 0.3f; p.spread = 1.0f;
+              p.width = 120.0f; p.closeBright = 0.2f; p.floorDb = -48.0f; }
             { auto& p = make ("Slow Weave");
-              p.mode = ModeSweep; p.angle = 0.0f; p.pathA = -60.0f; p.pathB = 60.0f; p.sync = 1; p.syncBeats = 8.0f; p.dist = 0.35f; p.spread = 0.1f; }
+              p.mode = ModeSweep; p.angle = 0.0f; p.pathA = -60.0f; p.pathB = 60.0f; p.sync = 1; p.syncBeats = 8.0f; p.dist = 0.35f; p.spread = 0.1f;
+              p.phase = 0.5f; p.distSpreadOn = 1; p.closeBright = 0.25f; p.rearDark = 0.1f; }
             // the fly-bys are appended, so the numbers of the presets above do not change (PanFlyby.h)
-            for (const auto& f : kFlybys) applyFlyby (f, make (f.name));
+            for (const auto& f : kFlybys)
+            {
+                auto& p = make (f.name);
+                applyFlyby (f, p);
+                p.floorDb = -54.0f; p.closeBright = 0.4f; p.closeM = 4.0f; p.distSpreadOn = 1; p.distSpread = 0.4f; p.rearDark = 0.1f;   // 2.x: the fly-bys use the close-brightness, floor, rear-dark and distance-spread dials
+            }
             return L;
         }();
         return list;

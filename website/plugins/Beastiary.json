@@ -11,7 +11,7 @@
    "formations"
   ],
   [
-   "30",
+   "34",
    "presets"
   ],
   [
@@ -225,9 +225,17 @@
    ]
   },
   {
-   "title": "Presets and version 1.19.0",
+   "title": "New in 1.32.0",
+   "bullets": [
+    "No more clicks going into or out of Brood.",
+    "Obsidian cards that wake when the sound is loud, with embers. One ON / OFF switch in the gear turns the card effects off (on by default). The sound is unchanged.",
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+   ]
+  },
+  {
+   "title": "Presets and version 1.32.0",
    "paras": [
-    "**30 presets** ship with Beastiary 1.19.0."
+    "**34 presets** ship with Beastiary 1.32.0."
    ],
    "bullets": [
     "Init",
@@ -259,13 +267,17 @@
     "Gnashing Legion",
     "Kennel of Imps",
     "Wolf Under the Moon",
-    "Ghost Pack Overhead"
+    "Ghost Pack Overhead",
+    "Wolves Answer Back",
+    "Pack Charges You",
+    "Herd Flees, Left",
+    "Fly-by Over You"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Beastiary is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.19.0."
+    "Beastiary is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.32.0."
    ]
   }
  ],

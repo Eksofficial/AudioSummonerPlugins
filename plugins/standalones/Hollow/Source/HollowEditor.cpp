@@ -1,23 +1,26 @@
 #include "HollowEditor.h"
 #include "RoomFiles.h"
+#include "SummonerKit/SkMetrics.h"
 
 namespace
 {
     constexpr int kW = HollowAudioProcessorEditor::designW;
     constexpr int kH = HollowAudioProcessorEditor::designH;
 
-    const juce::Rectangle<int> edcRect    (14, 50, 544, 250);
-    const juce::Rectangle<int> sketchRect (566, 50, 176, 164);
-    const juce::Rectangle<int> rtRect     (750, 50, 176, 164);
-    const juce::Rectangle<int> spkRect    (566, 222, 360, 78);
-    const juce::Rectangle<float> roomPanel   (14.0f, 308.0f, 292.0f, 252.0f);
-    const juce::Rectangle<float> couplePanel (314.0f, 308.0f, 612.0f, 100.0f);
-    const juce::Rectangle<float> openPanel   (314.0f, 416.0f, 276.0f, 144.0f);
-    const juce::Rectangle<float> anisoPanel  (598.0f, 416.0f, 196.0f, 144.0f);
-    const juce::Rectangle<float> occPanel    (802.0f, 416.0f, 124.0f, 144.0f);
-    const juce::Rectangle<float> stripRect   (14.0f, 568.0f, 912.0f, 132.0f);
+    // design system: 16 px inset, 32 px controls, a 48 px bar, 8 px between panels (SkMetrics.h)
+    constexpr int kIn = sk::metrics::kInset, kCtl = sk::metrics::kControlH, kBar = sk::metrics::kHeaderH;
+    const juce::Rectangle<int> edcRect    (16, 58, 540, 250);
+    const juce::Rectangle<int> sketchRect (564, 58, 176, 164);
+    const juce::Rectangle<int> rtRect     (748, 58, 176, 164);
+    const juce::Rectangle<int> spkRect    (564, 230, 360, 78);
+    const juce::Rectangle<float> roomPanel   (16.0f, 316.0f, 292.0f, 330.0f);
+    const juce::Rectangle<float> couplePanel (316.0f, 316.0f, 608.0f, 140.0f);
+    const juce::Rectangle<float> openPanel   (316.0f, 464.0f, 276.0f, 182.0f);
+    const juce::Rectangle<float> anisoPanel  (600.0f, 464.0f, 196.0f, 182.0f);
+    const juce::Rectangle<float> occPanel    (804.0f, 464.0f, 120.0f, 182.0f);
+    const juce::Rectangle<float> stripRect   (16.0f, 654.0f, 908.0f, 140.0f);
 
-    constexpr int kStripKnobs = 11;   // (Axis, Occupancy and Openness live in their panels only)
+    constexpr int kStripKnobs = 10;   // (Axis, Occupancy and Openness live in their panels only; Size is in the ROOM panel)
     constexpr float kKnobScale = 0.8f;
 
     void drawDisplay (juce::Graphics& g, juce::Rectangle<float> r)
@@ -105,6 +108,8 @@ void EdcView::paint (juce::Graphics& g)
             g.setColour (c.withAlpha (0.55f));
             g.drawDashedLine (ln, dash, 2, 1.0f);
         };
+        refLine (view.rt60[0], fab::teal);     // 2026-12-14: the low and high bands too (the engine decays each of its 7 bands on its own)
+        refLine (view.rt60[2], fab::violet);
         refLine (view.rt60[1], mainColour());
         refLine (view.rtChamber, chamberColour());
 
@@ -136,6 +141,17 @@ void EdcView::paint (juce::Graphics& g)
         g.setColour (mainColour());
         g.strokePath (line, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
+    {   // key to the dashed lines
+        g.setFont (fab::sans (8.5f));
+        const char* names[3] = { "LOW", "MID", "HIGH" };
+        const juce::Colour cols[3] = { fab::teal, mainColour(), fab::violet };
+        for (int i = 0; i < 3; ++i)
+        {
+            const float x = plot.getRight() - 150.0f + 48.0f * (float) i, y = plot.getBottom() - 14.0f;
+            g.setColour (cols[i]); g.fillRect (x, y + 5.0f, 12.0f, 2.0f);
+            g.setColour (fab::dim); g.drawText (names[i], juce::Rectangle<float> (x + 15.0f, y, 30.0f, 12.0f), juce::Justification::centredLeft, false);
+        }
+    }
 
     // RT labels
     g.setFont (fab::sans (10.0f, true));
@@ -157,6 +173,52 @@ void EdcView::paint (juce::Graphics& g)
 //==============================================================================
 // Room sketch
 //==============================================================================
+juce::Point<float> SketchView::markPos (int which) const
+{
+    const float bw = std::max (0.1f, proc.apvts.getRawParameterValue ("roomW")->load());
+    const float bd = std::max (0.1f, proc.apvts.getRawParameterValue ("roomD")->load());
+    const float x = proc.apvts.getRawParameterValue (which == 0 ? "srcX" : "lisX")->load();
+    const float y = proc.apvts.getRawParameterValue (which == 0 ? "srcY" : "lisY")->load();
+    return { roomRect.getX() + juce::jlimit (0.0f, 1.0f, x / bw) * roomRect.getWidth(),
+             roomRect.getY() + juce::jlimit (0.0f, 1.0f, y / bd) * roomRect.getHeight() };
+}
+
+void SketchView::moveTo (int which, juce::Point<float> p)
+{
+    if (roomRect.isEmpty()) return;
+    const float bw = proc.apvts.getRawParameterValue ("roomW")->load();
+    const float bd = proc.apvts.getRawParameterValue ("roomD")->load();
+    const float fx = juce::jlimit (0.0f, 1.0f, (p.x - roomRect.getX()) / roomRect.getWidth());
+    const float fy = juce::jlimit (0.0f, 1.0f, (p.y - roomRect.getY()) / roomRect.getHeight());
+    const char* ids[2] = { which == 0 ? "srcX" : "lisX", which == 0 ? "srcY" : "lisY" };
+    const float vals[2] = { fx * bw, fy * bd };
+    for (int i = 0; i < 2; ++i)
+        if (auto* prm = proc.apvts.getParameter (ids[i]))
+            prm->setValueNotifyingHost (prm->convertTo0to1 (std::round (vals[i] * 100.0f) / 100.0f));
+}
+
+void SketchView::mouseDown (const juce::MouseEvent& e)
+{
+    dragging = -1;
+    const auto q = e.position;
+    const float dl = q.getDistanceFrom (markPos (1)), ds = sourceDraggable ? q.getDistanceFrom (markPos (0)) : 1e9f;
+    if (std::min (dl, ds) > 14.0f) return;
+    dragging = ds <= dl ? 0 : 1;
+    for (const char* id : { dragging == 0 ? "srcX" : "lisX", dragging == 0 ? "srcY" : "lisY" })
+        if (auto* prm = proc.apvts.getParameter (id)) prm->beginChangeGesture();
+    moveTo (dragging, q);
+}
+
+void SketchView::mouseDrag (const juce::MouseEvent& e) { if (dragging >= 0) moveTo (dragging, e.position); }
+
+void SketchView::mouseUp (const juce::MouseEvent&)
+{
+    if (dragging < 0) return;
+    for (const char* id : { dragging == 0 ? "srcX" : "lisX", dragging == 0 ? "srcY" : "lisY" })
+        if (auto* prm = proc.apvts.getParameter (id)) prm->endChangeGesture();
+    dragging = -1;
+}
+
 void SketchView::paint (juce::Graphics& g)
 {
     const auto b = getLocalBounds().toFloat();
@@ -249,19 +311,37 @@ void SketchView::paint (juce::Graphics& g)
         if (! hasCh) out (room.getCentre().withX (room.getRight()), 12.0f, 0.0f);
     }
 
-    // where the sound is made (S) and where you listen (L)
+    // where the sound is made (S) and where you listen (L): the real Source and Listener parameters (drag them)
+    roomRect = room;
     {
         const bool inCh = hasCh && proc.apvts.getRawParameterValue ("sourceRoom")->load() > 0.5f;
+        sourceDraggable = ! inCh;
         const auto mark = [&] (juce::Point<float> p, const char* t, juce::Colour col)
         {
             g.setColour (col);
-            g.fillEllipse (p.x - 5.0f, p.y - 5.0f, 10.0f, 10.0f);
+            g.fillEllipse (p.x - 6.0f, p.y - 6.0f, 12.0f, 12.0f);
             g.setColour (fab::bg);
             g.setFont (fab::sans (8.5f, true));
             g.drawText (t, juce::Rectangle<float> (p.x - 6.0f, p.y - 6.0f, 12.0f, 12.0f), juce::Justification::centred, false);
         };
-        mark (inCh ? chRoom.getCentre() : juce::Point<float> (room.getCentreX(), room.getY() + room.getHeight() * 0.33f), "S", fab::amber);
-        mark ({ room.getCentreX(), room.getY() + room.getHeight() * 0.66f }, "L", fab::text);
+        mark (inCh ? chRoom.getCentre() : markPos (0), "S", fab::amber);
+        mark (markPos (1), "L", fab::text);
+        if (! inCh)
+        {
+            // the straight line between them: the distance Natural Level works from
+            g.setColour (fab::dim.withAlpha (0.6f));
+            const auto a = markPos (0), l = markPos (1);
+            g.drawLine (a.x, a.y, l.x, l.y, 1.0f);
+            const float sc = std::max (0.1f, proc.apvts.getRawParameterValue ("sizeScale")->load());
+            const float dx = (proc.apvts.getRawParameterValue ("srcX")->load() - proc.apvts.getRawParameterValue ("lisX")->load()) * sc;
+            const float dy = (proc.apvts.getRawParameterValue ("srcY")->load() - proc.apvts.getRawParameterValue ("lisY")->load()) * sc;
+            const float dz = (proc.apvts.getRawParameterValue ("srcZ")->load() - proc.apvts.getRawParameterValue ("lisZ")->load()) * sc;
+            juce::String t = "DIST " + juce::String (std::sqrt (dx * dx + dy * dy + dz * dz), 1) + " m  CRIT " + juce::String (view.criticalDistance, 1) + " m";
+            if (std::abs (view.naturalDb) > 0.05f) t << "  " << (view.naturalDb > 0 ? "+" : "") << juce::String (view.naturalDb, 1) << " dB";
+            g.setColour (fab::dim);
+            g.setFont (fab::sans (8.5f));
+            g.drawText (t, juce::Rectangle<float> (8.0f, 22.0f, b.getWidth() - 16.0f, 12.0f), juce::Justification::centredLeft, false);
+        }
     }
 
     // north marker
@@ -327,9 +407,9 @@ void RtView::paint (juce::Graphics& g)
         y += 14.0f;
     };
 
-    row ("LOW <250",  view.rt60[0], mainColour());
+    row ("LOW <350",  view.rt60[0], mainColour());
     row ("MID 1k",    view.rt60[1], mainColour());
-    row ("HIGH >4k",  view.rt60[2], mainColour());
+    row ("HIGH >2.8k",  view.rt60[2], mainColour());
     y += 3.0f;
     row ("AXIS X",    view.rtAxis[0], fab::teal);
     row ("AXIS Y",    view.rtAxis[1], fab::teal);
@@ -408,6 +488,8 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
       mOutLevel  ("OUTSIDE LEVEL", " dB", 1, fab::teal),
       sChamber ("CHAMBER ON", fab::amber),
       sSource ("SOUND IN CHAMBER", fab::amber),
+      sNatural ("NATURAL LEVEL", fab::teal),
+      sAuto ("AUTO TIMING", fab::teal),
       sPreview ("HEADPHONE PREVIEW", fab::teal),
       chamberMat  (p.apvts, "chamberMaterial", [] { juce::StringArray s; for (int i = 0; i < hollow::Engine::numMaterials(); ++i) s.add (hollow::Engine::materialName (i)); return s; }(), "CHAMBER MATERIAL", -1),
       outsideType (p.apvts, "outsideType", [] { juce::StringArray s; for (int i = 0; i < hollow::Engine::numOutsideTypes(); ++i) s.add (hollow::Engine::outsideTypeName (i)); return s; }(), "OUTSIDE", -1),
@@ -465,16 +547,18 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     presetBar.overrideName = proc.editorState.userPreset;
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     presetBar.setTooltip ("Click for the list (and your own presets); the arrows step through.");
+    for (auto* s : { &sChamber, &sSource, &sNatural, &sAuto, &sPreview })
+        s->setPill (72.0f, 26.0f, 10.5f);   // 32 px high controls (docs/design-system)
     setSize (kW, kH);
 
     for (auto* c : std::initializer_list<juce::Component*> { &edc, &sketch, &rt, &spk })
         addAndMakeVisible (*c);
     edc.setTooltip ("The energy decay curve of the whole tail: level in dB against time. A coupled chamber shows as two slopes: a fast one, then a slow one. The dashed lines are the straight-line decay of the main room and of the chamber.");
-    sketch.setTooltip ("The room from above, north up. Walls are coloured like their selectors (floor and ceiling are in the key). Gaps in the walls are the open doors and windows. The blue lobe and arrows show which directions ring the most; the ring is the up-and-down share.");
+    sketch.setTooltip ("The room from above, north up. Walls are coloured like their selectors (floor and ceiling are in the key). Gaps in the walls are the open doors and windows. The blue lobe and arrows show which directions ring the most; the ring is the up-and-down share. Drag S (the source) and L (the listener) to place them; Natural Level and Auto Timing use the distance between them.");
     rt.setTooltip ("Reverb time (how long the tail takes to fall by 60 dB) in the low, mid and high bands, along each axis, in the chamber and outside.");
     spk.setTooltip ("The tail in the seven speakers, live. The dry sound is not shown.");
 
-    for (auto* k : { &kSize, &kPre, &kOnset, &kTail, &kDecay, &kBright, &kEndless, &kLow, &kHigh, &kMix, &kOut })
+    for (auto* k : { &kPre, &kOnset, &kTail, &kDecay, &kBright, &kEndless, &kLow, &kHigh, &kMix, &kOut })
     {
         k->setScale (kKnobScale);
         addAndMakeVisible (*k);
@@ -482,7 +566,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     for (auto* k : { &kOpen, &kAxis, &kOcc })
         addAndMakeVisible (*k);
     for (auto* c : std::initializer_list<juce::Component*> { &mW, &mD, &mH, &mSize, &mCSize, &mCDecay, &mDoorway, &mCLevel, &mOpenSpeed, &mOutLevel,
-                                                            &sChamber, &sSource, &sPreview, &chamberMat, &outsideType,
+                                                            &sChamber, &sSource, &sNatural, &sAuto, &sPreview, &chamberMat, &outsideType,
                                                             &linkButton, &optionsButton, &allWallsButton })
         addAndMakeVisible (*c);
 
@@ -490,7 +574,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     allWallsButton.setTooltip ("Sets all six surfaces (four walls, floor and ceiling) to one material in one go. You can still change any of them after.");
     linkButton.onClick = [this]
     {
-        if (auto* l = proc.roomLink()) { l->setLinked (! l->linked()); linkButton.setButtonText (l->linked() ? "LINKED" : "UNLINKED"); }
+        if (auto* l = proc.roomLink()) { l->setLinked (! l->linked()); linkButton.setButtonText (l->linked() ? "ROOM LINK: LINKED" : "ROOM LINK: UNLINKED"); }
     };
     linkButton.setTooltip ("Linked: the room (size, walls, positions, seed, occupancy, openings) is shared live with every other linked Masonry, Hollow and Atlas on this computer: change it in one and the others follow. Click to unlink this one.");
     optionsButton.onClick = [this] { showOptions(); };
@@ -506,7 +590,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     sl ("roomW", mW); sl ("roomD", mD); sl ("roomH", mH); sl ("sizeScale", mSize);
     sl ("chamberSize", mCSize); sl ("chamberDecay", mCDecay); sl ("doorway", mDoorway); sl ("chamberLevelDb", mCLevel);
     sl ("openSpeed", mOpenSpeed); sl ("outsideLevelDb", mOutLevel);
-    bt ("chamberOn", sChamber); bt ("sourceRoom", sSource); bt ("preview", sPreview);
+    bt ("chamberOn", sChamber); bt ("sourceRoom", sSource); bt ("natural", sNatural); bt ("autoTiming", sAuto); bt ("preview", sPreview);
 
     const std::pair<juce::Component*, const char*> helps[] = {
         { &kSize, "sizeScale" }, { &kPre, "preDelayMs" }, { &kOnset, "onsetMs" }, { &kTail, "tailLevelDb" },
@@ -517,7 +601,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
         { &mW, "roomW" }, { &mD, "roomD" }, { &mH, "roomH" }, { &mSize, "sizeScale" },
         { &mCSize, "chamberSize" }, { &mCDecay, "chamberDecay" }, { &mDoorway, "doorway" }, { &mCLevel, "chamberLevelDb" },
         { &mOpenSpeed, "openSpeed" }, { &mOutLevel, "outsideLevelDb" },
-        { &sChamber, "chamberOn" }, { &sSource, "sourceRoom" }, { &sPreview, "preview" }, { &chamberMat, "chamberMaterial" }, { &outsideType, "outsideType" } };
+        { &sChamber, "chamberOn" }, { &sSource, "sourceRoom" }, { &sNatural, "natural" }, { &sAuto, "autoTiming" }, { &sPreview, "preview" }, { &chamberMat, "chamberMaterial" }, { &outsideType, "outsideType" } };
     for (auto& h : helps)
         if (auto* tc = dynamic_cast<juce::SettableTooltipClient*> (h.first)) tc->setTooltip (proc.paramHelp (h.second));
 
@@ -598,19 +682,23 @@ void HollowAudioProcessorEditor::timerCallback()
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     if (presetBar.overrideName != proc.editorState.userPreset) { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); }
     undo.tick();
-    if (auto* l = proc.roomLink()) { const juce::String t = l->linked() ? "LINKED" : "UNLINKED"; if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
+    if (auto* l = proc.roomLink()) { const juce::String t = l->linked() ? "ROOM LINK: LINKED" : "ROOM LINK: UNLINKED"; if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
     undoButton.setEnabled (undo.canUndo());
     redoButton.setEnabled (undo.canRedo());
     const bool stereoOut = proc.outputChannels() == 2;
     sPreview.setEnabled (! stereoOut);
     sPreview.setAlpha (stereoOut ? 0.5f : 1.0f);
 
-    // the chamber controls are inactive while the chamber is off
+    // the chamber controls are inactive while the chamber is off: dimmed to 42 % with the reason in the value slot
     const bool ch = proc.raw (hp::ChamberOn) > 0.5f;
-    for (auto* c : std::initializer_list<juce::Component*> { &mCSize, &mCDecay, &mDoorway, &mCLevel, &chamberMat })
-        c->setAlpha (ch ? 1.0f : 0.4f);
+    const juce::String why = ch ? juce::String() : "CHAMBER ON is Off";
+    for (auto* s : { &mCSize, &mCDecay, &mDoorway, &mCLevel })
+        s->setReason (why, ! ch);
+    chamberMat.setReason (why, ! ch);
+    sSource.setReason (why, ! ch);
     chamberMat.setEnabled (ch);
-    mOutLevel.setAlpha (proc.raw (hp::Openness) > 0.0f ? 1.0f : 0.5f);
+    const bool open = proc.raw (hp::Openness) > 0.0f;
+    mOutLevel.setReason (open ? juce::String() : "OPENNESS is 0", ! open);
 
     if (statusText.isNotEmpty() && juce::Time::getMillisecondCounter() > statusUntil)
     {
@@ -671,10 +759,10 @@ void HollowAudioProcessorEditor::resized()
     // bottom strip
     {
         const float cell = stripRect.getWidth() / (float) kStripKnobs;
-        FabKnob* knobs[kStripKnobs] = { &kSize, &kPre, &kOnset, &kTail, &kDecay, &kBright, &kEndless, &kLow, &kHigh, &kMix, &kOut };
+        FabKnob* knobs[kStripKnobs] = { &kPre, &kOnset, &kTail, &kDecay, &kBright, &kEndless, &kLow, &kHigh, &kMix, &kOut };
         for (int i = 0; i < kStripKnobs; ++i)
-            knobs[i]->setBounds ((int) std::round (stripRect.getX() + cell * (float) i), (int) stripRect.getY() + 30,
-                                 (int) std::round (cell), (int) std::round (120.0f * kKnobScale));
+            knobs[i]->setBounds ((int) std::round (stripRect.getX() + cell * (float) i), (int) stripRect.getY() + 34,
+                                 (int) std::round (cell) - 1, (int) std::round (120.0f * kKnobScale));
     }
 
     edc.setBounds (edcRect);
@@ -682,50 +770,52 @@ void HollowAudioProcessorEditor::resized()
     rt.setBounds (rtRect);
     spk.setBounds (spkRect);
 
-    // header
-    presetBar.setBounds (160, 7, 244, 26);
-    helpButton.setBounds (408, 8, 24, 24);
-    undoButton.setBounds (438, 7, 28, 26);
-    redoButton.setBounds (470, 7, 28, 26);
-    licenseButton.setBounds (606, 8, 84, 24);   // (was on top of OPTIONS)
-    optionsButton.setBounds (514, 8, 84, 24);
-    styleSwitch.setBounds (kW - 14 - 140, 8, 140, 24);
+    // header (a 48 px bar of 32 px controls)
+    presetBar.setBounds (160, 8, 250, kCtl);
+    helpButton.setBounds (418, 8, kCtl, kCtl);
+    undoButton.setBounds (458, 8, 38, kCtl);
+    redoButton.setBounds (500, 8, 38, kCtl);
+    optionsButton.setBounds (550, 8, 90, kCtl);
+    licenseButton.setBounds (648, 8, 100, kCtl);   // (was on top of OPTIONS)
+    styleSwitch.setBounds (kW - kIn - 150, 8, 150, kCtl);
 
     // room panel
     {
         const int x = (int) roomPanel.getX() + 12, y = (int) roomPanel.getY();
-        mW.setBounds (x, y + 26, 128, 28);       mD.setBounds (x + 140, y + 26, 128, 28);
-        mH.setBounds (x, y + 58, 128, 28);       mSize.setBounds (x + 140, y + 58, 128, 28);
+        mW.setBounds (x, y + 26, 128, kCtl);       mD.setBounds (x + 140, y + 26, 128, kCtl);
+        mH.setBounds (x, y + 62, 128, kCtl);       mSize.setBounds (x + 140, y + 62, 128, kCtl);
+        allWallsButton.setBounds (x + 92, y + 98, 176, kCtl);
         for (int i = 0; i < 6; ++i)
-            mats[i]->setBounds (x + (i % 3) * 92, y + 108 + (i / 3) * 38, 88, 34);
-        allWallsButton.setBounds (x + 92, y + 88, 176, 18);
-        linkButton.setBounds (x, y + 194, 268, 20);
+            mats[i]->setBounds (x + (i % 3) * 92, y + 134 + (i / 3) * 40, 88, 36);
+        linkButton.setBounds (x, y + 214, 268, kCtl);
+        sNatural.setBounds (x, y + 250, 268, kCtl);
+        sAuto.setBounds (x, y + 286, 268, kCtl);
     }
 
     // coupled room
     {
         const int x = (int) couplePanel.getX(), y = (int) couplePanel.getY();
-        sChamber.setBounds (x + 12, y + 24, 186, 18);
-        sSource.setBounds (x + 12, y + 44, 186, 18);
-        chamberMat.setBounds (x + 12, y + 64, 172, 30);
-        mCSize.setBounds (x + 212, y + 28, 188, 28);   mCDecay.setBounds (x + 416, y + 28, 188, 28);
-        mDoorway.setBounds (x + 212, y + 62, 188, 28); mCLevel.setBounds (x + 416, y + 62, 188, 28);
+        sChamber.setBounds (x + 12, y + 26, 186, kCtl);
+        sSource.setBounds (x + 12, y + 62, 186, kCtl);
+        chamberMat.setBounds (x + 12, y + 98, 186, kCtl);
+        mCSize.setBounds (x + 214, y + 26, 184, kCtl);   mCDecay.setBounds (x + 410, y + 26, 184, kCtl);
+        mDoorway.setBounds (x + 214, y + 66, 184, kCtl); mCLevel.setBounds (x + 410, y + 66, 184, kCtl);
     }
 
     // openings
     {
         const int x = (int) openPanel.getX(), y = (int) openPanel.getY();
-        kOpen.setBounds (x + 6, y + 22, 104, 120);
-        outsideType.setBounds (x + 118, y + 24, 150, 32);
-        mOpenSpeed.setBounds (x + 118, y + 60, 150, 28);
-        mOutLevel.setBounds (x + 118, y + 90, 150, 28);
+        kOpen.setBounds (x + 6, y + 30, 104, 120);
+        outsideType.setBounds (x + 118, y + 30, 150, kCtl);
+        mOpenSpeed.setBounds (x + 118, y + 72, 150, kCtl);
+        mOutLevel.setBounds (x + 118, y + 108, 150, kCtl);
     }
 
-    kAxis.setBounds ((int) anisoPanel.getX() + 6, (int) anisoPanel.getY() + 22, 104, 120);
-    kOcc.setBounds ((int) occPanel.getX() + 10, (int) occPanel.getY() + 22, 104, 120);
+    kAxis.setBounds ((int) anisoPanel.getX() + 6, (int) anisoPanel.getY() + 30, 104, 120);
+    kOcc.setBounds ((int) occPanel.getX() + 8, (int) occPanel.getY() + 30, 104, 120);
 
-    storeLink.setBounds (14, kH - 28, 240, 22);
-    sPreview.setBounds (kW - 14 - 220, kH - 28, 220, 24);
+    storeLink.setBounds (kIn, kH - kIn - kCtl, 240, kCtl);
+    sPreview.setBounds (kW - kIn - 260, kH - kIn - kCtl, 260, kCtl);
 }
 
 void HollowAudioProcessorEditor::paint (juce::Graphics& g)
@@ -735,18 +825,18 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
 
     // ---------- Top bar ----------
     g.setColour (fab::bar);
-    g.fillRect (0, 0, kW, 40);
+    g.fillRect (0, 0, kW, kBar);
     g.setColour (fab::border);
-    g.fillRect (0, 40, kW, 1);
+    g.fillRect (0, kBar, kW, 1);
 
     if (grimoire::on())
     {
         grimoire::background (g, getLocalBounds().toFloat());
         g.setColour (fab::bar.withAlpha (0.6f));
-        g.fillRect (0, 0, kW, 40);
+        g.fillRect (0, 0, kW, kBar);
         g.setColour (fab::border);
-        g.fillRect (0, 40, kW, 1);
-        grimoire::title (g, "Hol", "low", juce::Rectangle<float> (20.0f, 2.0f, 160.0f, 38.0f), 22.0f);
+        g.fillRect (0, kBar, kW, 1);
+        grimoire::title (g, "Hol", "low", juce::Rectangle<float> (20.0f, 4.0f, 160.0f, 40.0f), 22.0f);
     }
     else
     {
@@ -754,7 +844,7 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
         title.setJustification (juce::Justification::centredLeft);
         title.append ("HOL", fab::sans (15.0f, true), fab::text);
         title.append ("LOW", fab::sans (15.0f, true), fab::blue);
-        title.draw (g, juce::Rectangle<float> (20.0f, 0.0f, 120.0f, 40.0f));
+        title.draw (g, juce::Rectangle<float> (20.0f, 0.0f, 120.0f, 48.0f));
     }
 
     // ---------- Panels ----------
@@ -765,7 +855,7 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (fab::border);
         g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
         g.setColour (col.interpolatedWith (fab::dim, 0.35f));
-        g.setFont (fab::caps (9.0f));
+        g.setFont (fab::caps (10.0f));
         g.drawText (name, juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 6.0f, r.getWidth() - 24.0f, 16.0f),
                     juce::Justification::centredLeft, false);
     };
@@ -775,27 +865,26 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
     panel (anisoPanel, "ANISOTROPY", fab::violet);
     panel (occPanel, "OCCUPANCY", fab::violet);
 
-    g.setFont (fab::sans (9.0f));
+    g.setFont (fab::sans (10.0f));
     g.setColour (fab::dim);
-    g.drawText ("WALL MATERIALS", juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 91.0f, 84.0f, 14.0f),
+    g.drawText ("WALL MATERIALS", juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 104.0f, 84.0f, 14.0f),
                 juce::Justification::centredLeft, false);
-    g.drawText ("ROOM LINK  (with Masonry)", juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 181.0f, 200.0f, 13.0f),
-                juce::Justification::centredLeft, false);
+
     if (statusText.isNotEmpty())
     {
         g.setColour (statusOk ? fab::teal : fab::amber);
         g.setFont (fab::sans (10.5f, true));
-        g.drawText (statusText, juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 220.0f, roomPanel.getWidth() - 24.0f, 16.0f),
-                    juce::Justification::centredLeft, false);
+        g.drawText (statusText, juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 6.0f, roomPanel.getWidth() - 24.0f, 16.0f),
+                    juce::Justification::centredRight, false);
     }
     g.setColour (fab::dim);
-    g.setFont (fab::sans (9.0f));
+    g.setFont (fab::sans (10.0f));
     g.drawText ("a second room joined through a doorway: two decay slopes",
                 juce::Rectangle<float> (couplePanel.getX() + 200.0f, couplePanel.getY() + 6.0f, 404.0f, 16.0f), juce::Justification::centredRight, false);
 
     // openings readout
     {
-        const float x = openPanel.getX() + 118.0f, y = openPanel.getY() + 122.0f;
+        const float x = openPanel.getX() + 118.0f, y = openPanel.getY() + 150.0f;
         g.setColour (fab::text);
         g.setFont (fab::sans (10.0f, true));
         fab::fitText (g, "open " + juce::String (view.openArea, 1) + " m2  (" + juce::String ((int) std::lround (view.eff_open * 100.0f)) + "% now)",
@@ -804,7 +893,7 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
 
     // anisotropy readout
     {
-        const float x = anisoPanel.getX() + 114.0f, y = anisoPanel.getY() + 30.0f;
+        const float x = anisoPanel.getX() + 114.0f, y = anisoPanel.getY() + 38.0f;
         g.setColour (fab::dim);
         g.setFont (fab::sans (9.0f));
         fab::fitText (g, "share of the tail", juce::Rectangle<float> (x, y, 78.0f, 12.0f), juce::Justification::centredLeft);
@@ -829,7 +918,7 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawRoundedRectangle (stripRect.reduced (0.5f), 10.0f, 1.0f);
 
     struct Section { const char* name; int start; int count; juce::Colour col; };
-    const Section sections[] = { { "ROOM", 0, 3, fab::blue }, { "TAIL", 3, 3, fab::teal }, { "OUTPUT", 6, 2, fab::amber } };
+    const Section sections[] = { { "TIMING", 0, 2, fab::blue }, { "TAIL", 2, 2, fab::teal }, { "DECAY SHAPE", 4, 4, fab::violet }, { "OUTPUT", 8, 2, fab::amber } };
     const float cell = stripRect.getWidth() / (float) kStripKnobs;
     for (const auto& s : sections)
     {
@@ -837,11 +926,14 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
         const float x1 = stripRect.getX() + cell * (float) (s.start + s.count) - 8.0f;
         g.setColour (s.col.interpolatedWith (fab::dim, 0.35f));
         g.setFont (fab::caps (9.0f));
-        g.drawText (s.name, juce::Rectangle<float> (x0, stripRect.getY() + 8.0f, x1 - x0, 16.0f), juce::Justification::centred, false);
+        juce::String title = s.name;
+        if (s.start == 0 && proc.raw (hp::AutoTiming) > 0.5f)   // 2026-12-14: under Auto Timing the two dials are multipliers, so say the real times
+            title = "TIMING  AUTO " + juce::String (juce::roundToInt (view.preDelayMsEff)) + " / " + juce::String (juce::roundToInt (view.onsetMsEff)) + " MS";
+        g.drawText (title, juce::Rectangle<float> (x0, stripRect.getY() + 8.0f, x1 - x0, 16.0f), juce::Justification::centred, false);
         g.setColour (s.col.interpolatedWith (fab::strip, 0.62f));
         g.fillRect (x0, stripRect.getY() + 26.0f, x1 - x0, 1.0f);
     }
 
-    grimoire::credit (g, juce::Rectangle<float> (260.0f, stripRect.getBottom() + 6.0f, (float) kW - 520.0f, 16.0f),
+    grimoire::credit (g, juce::Rectangle<float> (280.0f, stripRect.getBottom() + 18.0f, (float) kW - 560.0f, 16.0f),
                       fab::dim.withAlpha (0.8f), juce::Justification::centred);
 }

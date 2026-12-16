@@ -100,9 +100,9 @@ int main (int argc, char** argv)
 {
     verbose = argc > 1 && ! strcmp (argv[1], "-v");
     const auto& P = presets();
-    const std::set<std::string> cats = { "Tame", "Emphasize", "Glue", "Level", "Big", "Punch", "Tails", "Clean", "Loud", "Warm", "Grit", "Storm", "Voice", "Zones", "Morph" };
+    const std::set<std::string> cats = { "Tame", "Emphasize", "Glue", "Level", "Big", "Punch", "Tails", "Clean", "Loud", "Warm", "Grit", "Storm", "Voice", "Zones", "Morph", "Gentle", "Parallel", "Bass", "Dialogue" };
     std::set<std::string> seen;
-    CHECK (P.size() >= 12 && P.size() <= 40, "%zu presets", P.size());
+    CHECK (P.size() >= 12 && P.size() <= 60, "%zu presets", P.size());
     CHECK (std::string (P[0].name) == "Vessel" && P[0].values.empty(), "first preset must be the default state");
     std::vector<Feat> F;
     for (size_t i = 0; i < P.size(); ++i)
@@ -178,6 +178,20 @@ int main (int argc, char** argv)
     add ("Storm: Rolling", "the tone moves with the sound (it changes the sound by at least 1.5 dB overall)", [&] (Ctx&, const Feat& f, char* m) { const double v = strength (f); sprintf (m, "strength %.1f dB", v); return v >= 1.5; });
     add ("Storm: Whiplash", "wilder than Rolling (at least 3 dB overall)", [&] (Ctx&, const Feat& f, char* m) { const double v = strength (f); sprintf (m, "strength %.1f dB", v); return v >= 3.0; });
     add ("Voice: Telephone", "the band from 1 to 2.5 kHz stands 12 dB over both the lows (100 to 250 Hz) and the highs (5 to 10 kHz)", [&] (Ctx& c, const Feat&, char* m) { c.use (sPink); const double mid = c.r (1000, 2500), lo = c.r (100, 250), hi = c.r (5000, 10000); sprintf (m, "over lows %+.1f, over highs %+.1f dB", mid - lo, mid - hi); return mid - lo >= 12.0 && mid - hi >= 12.0; });
+    add ("Gentle: Smooth Tone", "a mild tone cut: the hump at 1 to 2 kHz comes down between 1 and 6 dB", [&] (Ctx& c, const Feat&, char* m) { c.use (sHump); const double v = c.r (1000, 2000); sprintf (m, "hump %+.1f dB", v); return v <= -1.0 && v >= -6.0; });
+    add ("Gentle: Presence Touch", "a mild lift: the hump at 1 to 2 kHz comes up between 0.8 and 5 dB", [&] (Ctx& c, const Feat&, char* m) { c.use (sHump); const double v = c.r (1000, 2000); sprintf (m, "hump %+.1f dB", v); return v >= 0.8 && v <= 5.0; });
+    add ("Gentle: Glue Whisper", "a light squash: the loudness range falls between 0.8 and 3 dB on drums and the mix", [&] (Ctx&, const Feat& f, char* m) { const double v = 0.5 * (f.range[0] + f.range[3]); sprintf (m, "range %+.1f dB", v); return v <= -0.8 && v >= -3.0; });
+    add ("Parallel: Glue", "squashed and blended with the dry: the loudness range falls at least 1.5 dB on drums and the mix", [&] (Ctx&, const Feat& f, char* m) { const double v = 0.5 * (f.range[0] + f.range[3]); sprintf (m, "range %+.1f dB", v); return v <= -1.0; });
+    add ("Parallel: Heat", "grit blended in: harmonics on a 100 Hz tone between -40 and -16 dB under it, below Overdrive", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sSine); const double v = harmonics (c.out); sprintf (m, "harmonics %.1f dB", v); return v >= -40.0 && v <= -16.0; });
+    add ("Tame: Resonance Hunter", "two narrow spikes come down at least 3 dB more than the sound beside them", [&] (Ctx& c, const Feat&, char* m) { c.use (sSpikes); const double o = c.ab (1000, 2000), s1 = c.ab (3000, 3300) - o, s2 = c.ab (450, 510) - o; sprintf (m, "spikes %+.1f %+.1f dB against the sound beside them", s1, s2); return s1 <= -3.0 && s2 <= -3.0; });
+    add ("Tame: Notch Wall", "the tone water is held by a wall at 3 kHz: a broad hump at 1 to 2 kHz still comes down at least 2 dB", [&] (Ctx& c, const Feat&, char* m) { c.use (sHump); const double v = c.r (1000, 2000); sprintf (m, "hump %+.1f dB", v); return v <= -2.0; });
+    add ("Level: Slow Leveler", "a slow liquid evens a voice and the mix: the loudness range falls at least 1 dB", [&] (Ctx&, const Feat& f, char* m) { const double v = std::max (f.range[2], f.range[3]); sprintf (m, "range %+.1f dB", v); return v <= -1.0; });
+    add ("Clean: Gentle Hush", "less noise between hits: it falls between 3 and 12 dB against the hits, and the front of a hit is not eaten", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.gap - o.body) - (i.gap - i.body), fr = (o.peak - o.body) - (i.peak - i.body); sprintf (m, "gap against body %.1f dB, front %.1f dB", v, fr); return v <= -3.0 && v >= -12.0 && fr >= -2.0; });
+    add ("Bass: Tight Low End", "a bass line gets more even: the loudness range falls at least 3 dB", [&] (Ctx&, const Feat& f, char* m) { const double v = f.range[1]; sprintf (m, "bass range %+.1f dB", v); return v <= -3.0; });
+    add ("Bass: Sub Lift", "pushes the lows: the 60 to 250 Hz band comes up at least 3 dB more than the highs, with a ceiling at -2 dBFS", [&] (Ctx& c, const Feat& f, char* m) { c.use (sPink); const double v = c.ab (60, 250) - c.ab (2500, 10000), p = maxPeak (f, 1 | 4 | 8); sprintf (m, "lows over highs %+.1f dB, peak %.1f dBFS", v, p); return v >= 3.0 && p <= -1.95; });
+    add ("Dialogue: Even and Safe", "a voice gets more even (range down at least 3 dB) and the peaks stay under -3 dBFS", [&] (Ctx&, const Feat& f, char* m) { const double r = f.range[2], p = maxPeak (f, 1 | 4 | 8); sprintf (m, "voice range %+.1f dB, peak %.1f dBFS", r, p); return r <= -3.0 && p <= -2.95; });
+    add ("Voice: Warm Radio", "warmer and narrower: the lows stand at least 3 dB over the highs", [&] (Ctx& c, const Feat&, char* m) { c.use (sPink); const double v = c.ab (60, 400) - c.ab (4000, 12000); sprintf (m, "lows over highs %+.1f dB", v); return v >= 3.0; });
+    add ("Storm: Subtle", "a light storm: the tone moves between 0.5 and 3 dB overall, less than Rolling", [&] (Ctx&, const Feat& f, char* m) { const double v = strength (f); sprintf (m, "strength %.1f dB", v); return v >= 0.5 && v <= 3.0; });
     (void) meanOf;
     int said = 0;
     for (size_t i = 0; i < P.size(); ++i)

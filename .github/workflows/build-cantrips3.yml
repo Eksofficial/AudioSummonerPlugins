@@ -36,6 +36,10 @@ on:
         description: 'Throng'
         type: boolean
         default: false
+      blinkstep:
+        description: 'Blinkstep'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -99,5 +103,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Throng
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  blinkstep:
+    if: ${{ inputs.blinkstep }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Blinkstep
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

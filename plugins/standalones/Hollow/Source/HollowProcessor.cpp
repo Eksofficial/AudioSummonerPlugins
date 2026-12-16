@@ -23,7 +23,8 @@ namespace
         hp::MatW, hp::MatE, hp::MatN, hp::MatS, hp::MatFloor, hp::MatCeil,
         hp::Occupancy, hp::Openness, hp::OpenSpeed, hp::OutsideType, hp::OutsideLevel,
         hp::ChamberOn, hp::ChamberSize, hp::ChamberMat, hp::ChamberDecay, hp::Doorway, hp::ChamberLevel,
-        hp::Axis, hp::LowDecay, hp::HighDecay, hp::PreDelay, hp::Onset, hp::TailLevel, hp::SourceRoom
+        hp::Axis, hp::LowDecay, hp::HighDecay, hp::PreDelay, hp::Onset, hp::TailLevel, hp::SourceRoom,
+        hp::Decay, hp::Bright, hp::Endless, hp::Natural, hp::AutoTiming, hp::StereoIn, hp::LfeSend   // 2026-12-14 audit: a preset no longer leaves these behind
     };
     constexpr int numPresetIdx = (int) (sizeof (presetIdx) / sizeof (presetIdx[0]));
 
@@ -42,6 +43,8 @@ namespace
         v[hp::ChamberDecay] = p.chamberDecay; v[hp::Doorway] = p.doorway; v[hp::ChamberLevel] = p.chamberLevelDb;
         v[hp::Axis] = p.axisAmount; v[hp::LowDecay] = p.lowDecayMult; v[hp::HighDecay] = p.highDecayMult;
         v[hp::SourceRoom] = (float) p.sourceChamber;
+        v[hp::Decay] = p.decayMult; v[hp::Bright] = p.brightness; v[hp::Endless] = p.endless;
+        v[hp::Natural] = (float) p.natural; v[hp::AutoTiming] = (float) p.autoTiming; v[hp::StereoIn] = (float) p.stereoIn; v[hp::LfeSend] = p.lfeSend;
         v[hp::PreDelay] = p.preDelayMs; v[hp::Onset] = p.onsetMs; v[hp::TailLevel] = p.tailLevelDb;
     }
 
@@ -159,6 +162,7 @@ namespace
                 auto& p = room ("Hay Barn", 12.0f, 20.0f, 7.0f, MatWood, MatWood, MatWood, MatWood, MatEarth, MatWood, 49, 10.f, 35.f, 0.4f);
                 p.openness = 0.2f; p.outsideType = hollow::OutsideForest; p.outsideLevelDb = -3.f; p.occupancy = 0.15f;
             }
+            { Params d; d.autoTiming = 1; L.push_back ({ "Default Hall", d }); }   // (the Auto Timing switch is on in a new instance)   // 1.18.0: what a new instance opens as (it opened as "Tavern *" over this room)
             return L;
         }();
         return list;
@@ -189,6 +193,32 @@ namespace
                 out.push_back ({ rp.name, p });
             }
             for (size_t i = 0; i < own.size(); ++i) if (! used[i]) out.push_back (own[i]);
+
+            // 1.16.0: the old rooms use more of the settings. What a room is full of, and what its surfaces do to the lows and the highs beyond the
+            // materials' own numbers (books, hay, earth and hangings soak up highs; bare stone and metal ring brighter; wet tile rings bright).
+            // Only a value still at its default is set, so a room that already had its own numbers keeps them. First guesses, not heard.
+            struct Colour { const char* name; float low, high, occupancy; };
+            static const Colour colours[] = {
+                { "Tavern", 0.9f, 0.9f, -1 },            { "Stone Hall", 1.0f, 0.9f, 0.05f },    { "Crypt", -1, 0.85f, -1 },
+                { "Cellar", 1.0f, 0.85f, -1 },           { "Wooden Hut", 0.9f, 0.9f, -1 },        { "Corridor", 1.0f, 0.95f, -1 },
+                { "Tower", 1.1f, 1.0f, -1 },             { "Stone Stairwell", 1.0f, 0.9f, -1 },  { "Library", 0.85f, 0.8f, -1 },
+                { "Dungeon Cell", 1.15f, 0.85f, -1 },    { "Ship's Hold", 0.9f, 0.8f, 0.05f },    { "Bathhouse", 0.9f, 1.15f, 0.05f },
+                { "Blacksmith Forge", 1.0f, 0.9f, -1 },  { "Wizard's Study", 0.85f, 0.8f, -1 },   { "Wine Cellar", 1.1f, 0.8f, -1 },
+                { "Armoury", 1.0f, 1.1f, 0.05f },        { "Prison Corridor", 1.1f, 0.9f, -1 },   { "Hay Barn", 0.9f, 0.75f, -1 },
+                { "Courtyard", 1.0f, 1.0f, 0.05f },      { "Cave Mouth", 1.0f, 0.8f, -1 },        { "Glass Atrium", 0.9f, 1.2f, 0.05f },
+                { "Chapel", 1.1f, 0.9f, 0.1f },          { "Padded Booth", 0.8f, 0.6f, -1 },      { "Warehouse", 1.1f, 1.1f, -1 },
+                { "Marble Bath", 0.9f, 1.2f, -1 },       { "Door Ajar", 1.0f, 0.95f, 0.1f },      { "Open Doors, Courtyard", 1.0f, 0.95f, 0.1f },
+                { "Window on the Canyon", 1.0f, 0.95f, -1 }, { "Forest Cabin", 0.9f, 0.85f, -1 }, { "Chapel Behind the Door", 1.0f, 0.9f, 0.05f },
+                { "Party Next Door", 0.9f, 0.9f, -1 },   { "Watchtower Top", 1.0f, 1.05f, -1 }
+            };
+            for (auto& pr : out)
+                for (const auto& c : colours)
+                    if (std::string (pr.name) == c.name)
+                    {
+                        if (pr.p.lowDecayMult == 1.0f && c.low > 0.0f) pr.p.lowDecayMult = c.low;
+                        if (pr.p.highDecayMult == 1.0f && c.high > 0.0f) pr.p.highDecayMult = c.high;
+                        if (pr.p.occupancy == 0.0f && c.occupancy > 0.0f) pr.p.occupancy = c.occupancy;
+                    }
             return out;
         }();
         return list;
@@ -237,7 +267,7 @@ sk::extra::ParamSet HollowAudioProcessor::presetParams()
 {
     juce::StringArray ids;
     for (int i = 0; i < numPresetIdx; ++i) ids.add (hp::ids[presetIdx[i]]);
-    for (int i : { (int) hp::Trim, (int) hp::LfeSend, (int) hp::StereoIn }) ids.add (hp::ids[i]);
+    ids.add (hp::ids[hp::Trim]);
     return { apvts, ids };
 }
 
@@ -262,8 +292,8 @@ juce::String HollowAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "roomW")       return "Room width, west to east, in metres. Wider and longer rooms ring for longer.";
     if (id == "roomD")       return "Room depth, north to south, in metres. You face north (up on the sketch).";
     if (id == "roomH")       return "Room height in metres. A tall room rings slowly between the floor and the ceiling.";
-    if (id == "srcX" || id == "srcY" || id == "srcZ") return "Where the sound is, in metres. The tail does not use it; it is kept so the room can be shared with Masonry.";
-    if (id == "lisX" || id == "lisY" || id == "lisZ") return "Where you listen, in metres. The tail does not use it; it is kept so the room can be shared with Masonry.";
+    if (id == "srcX" || id == "srcY" || id == "srcZ") return "Where the sound is, in metres (drag S in the top view). Natural Level and Auto Timing use the distance to the Listener; the room can also be shared with Masonry.";
+    if (id == "lisX" || id == "lisY" || id == "lisZ") return "Where you listen, in metres (drag L in the top view). Natural Level and Auto Timing use the distance to the Source; the room can also be shared with Masonry.";
     if (id == "sizeScale")   return "Scales the whole room: 1 is as set, 2 is a room twice as large (a longer, slower tail), 0.5 is half the size.";
     if (id == "seed")        return "Picks the random layout of the tail. The same number always sounds the same. Change it if the tail has a ring or flutter you do not like.";
     if (id == "matW")        return "Material of the west wall (left of the sketch). " + materials;
@@ -285,8 +315,8 @@ juce::String HollowAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "doorway")     return "How wide the doorway between the two rooms is. 0 is a closed wall (the rooms do not talk to each other), 1 is a wide arch.";
     if (id == "chamberLevelDb") return "How loudly the second room is heard directly, in dB. At the bottom you only hear it through the main room.";
     if (id == "axisAmount")  return "ANISOTROPY: how much the room's shape matters. 0 is a perfectly even, diffuse room. Higher, each direction rings on its own: a long corridor rings front and back, a wide room rings left and right, a tall tower rings high and low. The X, Y, Z numbers show the share of each direction.";
-    if (id == "lowDecayMult") return "Makes the lows (below 250 Hz) ring longer (above 1) or shorter (below 1) than the walls say.";
-    if (id == "highDecayMult") return "Makes the highs (above 4 kHz) ring longer (above 1) or shorter (below 1) than the walls say.";
+    if (id == "lowDecayMult") return "Makes the lows (below 350 Hz) ring longer (above 1) or shorter (below 1) than the walls say.";
+    if (id == "highDecayMult") return "Makes the highs (above 2.8 kHz) ring longer (above 1) or shorter (below 1) than the walls say.";
     if (id == "decayMult")   return "DECAY: makes the whole tail ring longer (above 1) or shorter (below 1) than the room and its walls say, like turning a reverb's decay dial. 1 is the physical room.";
     if (id == "brightness")  return "BRIGHTNESS: darker to the left (the highs die sooner, the lows ring on), brighter to the right (the highs ring, the lows die sooner). 0 is what the walls say.";
     if (id == "endless")     return "ENDLESS: stretches every decay up to six times and lets it ring for up to two minutes. For a hall that never really ends. 0 is off.";
@@ -402,6 +432,7 @@ HollowAudioProcessor::HollowAudioProcessor()
 {
     for (int i = 0; i < hp::Count; ++i)
         pv[(size_t) i] = apvts.getRawParameterValue (hp::ids[i]);
+    currentPreset.store (presetCount() - 1);   // "Default Hall", the last one: a new instance is that room (a saved state sets its own)
 
     // a valid View for an editor opened before the first prepareToPlay (like Masonry)
     engine->setParams (readParams());
@@ -451,6 +482,7 @@ void HollowAudioProcessor::prepareToPlay (double sampleRate, int)
     engine->setParams (readParams());
     engine->prepare (fs, chunk);   // allocates: only here
 
+    outStage.softCeiling = true;   // 2026-12-14 audit: Natural at a long distance or a big room could pass 0 dBFS
     outStage.prepare (fs, raw (hp::Mix), raw (hp::Trim));
 }
 
@@ -494,7 +526,7 @@ void HollowAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce:
         for (int c = 0; c < numOut; ++c) eo[c] = eOut[c];
         engine->process (inL, stereoInput ? inR : nullptr, eo, len);
 
-        outStage.render (eo, inL, inR, 1.0f, ch, outCh, preview, s0, len);
+        outStage.render (eo, inL, inR, getTotalNumInputChannels() < 2 ? 0.7071f : 1.0f, ch, outCh, preview, s0, len);   // (2026-12-14: a mono track's dry went to L and R at full level, 3 dB hot; the stage documents 0.7071)
     }
 }
 
