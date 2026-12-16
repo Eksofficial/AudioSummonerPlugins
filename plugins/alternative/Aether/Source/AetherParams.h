@@ -71,6 +71,20 @@ namespace aet
             { "Singer Up (Grains)",  { { pPitch, 3 }, { pLock, 1 }, { pMode, 2 } } },
             { "Bass Octave Down",    { { pPitch, -12 }, { pLowDetail, 1 }, { pWeight, 35 }, { pPunch, 25 } } },
             { "Airy Fifth Up",       { { pPitch, 7 }, { pBody, 60 } } },
+            // 1.20.0: the far ends of Pitch, Fine on its own, Formant on its own, Voice mode harmonies, a darker Tonality Limit, Stereo Link off
+            { "Two Octaves Up",      { { pPitch, 24 } } },
+            { "Two Octaves Down",    { { pPitch, -24 }, { pQuality, 2 }, { pLowDetail, 1 }, { pWeight, 45 }, { pPunch, 20 } } },
+            { "Tritone Down",        { { pPitch, -6 }, { pWeight, 20 } } },
+            { "Major Third Down",    { { pPitch, -4 }, { pMix, 50 } } },
+            { "Quarter Tone Flat",   { { pFine, -50 } } },
+            { "Half Step Slip",      { { pPitch, -1 }, { pFine, 30 } } },
+            { "Subtle Thickener",    { { pFine, 6 }, { pMix, 35 } } },
+            { "Smaller Voice",       { { pFormant, 6 }, { pLock, 1 }, { pQuality, 0 } } },
+            { "Bigger Voice",        { { pFormant, -6 }, { pLock, 1 }, { pQuality, 0 } } },
+            { "Fifth Down Harmony (Voice)", { { pPitch, -7 }, { pMix, 40 }, { pLock, 1 }, { pMode, 1 } } },
+            { "Octave Shimmer",      { { pPitch, 12 }, { pMix, 35 }, { pQuality, 2 }, { pTonal, 10000 }, { pBody, 40 } } },
+            { "Muted Fifth Down",    { { pPitch, -7 }, { pMix, 60 }, { pTonal, 3000 }, { pWeight, 25 } } },
+            { "Loose Stereo Fourth Up", { { pPitch, 5 }, { pLink, 0 }, { pMix, 60 } } },
         };
         // 1.7.0: Transient Focus, Weight and Punch now start at 0 (the plugin changes nothing it was not asked to), but the presets
         // that shift keep about what the old defaults gave them (a Transient Focus of 50 now stands for the old 70, Weight 25 and Punch 16 for the old 50 and 40, which are twice as strong now), unless they set their own

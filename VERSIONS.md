@@ -43,9 +43,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 3.8.0 | Corruption | 1.15.0 |
 | Inferno | 1.6.0 | Congregation | 1.16.0 |
 | Liturgy | 1.18.0 | Ono | 1.12.0 |
-| Harbinger | 1.23.0 | Grindstone | 1.15.0 |
+| Harbinger | 1.23.0 | Grindstone | 1.16.0 |
 | | | Tongues | 1.13.0 |
-| | | Ouroboros | 1.17.0 |
+| | | Ouroboros | 1.18.0 |
 | | | Farcall | 3.3.0 |
 | | | Changeling | 1.16.0 |
 | | | Wayfarer | 1.12.0 |
@@ -60,7 +60,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.8.0 |
 | | | Coven | 1.9.0 |
 | | | Masquerade | 2.3.0 |
-| | | Aether | 1.19.0 |
+| | | Aether | 1.20.0 |
 | | | Reaver | 2.3.0 |
 | | | Revenant | 2.3.0 |
 | | | Slumber | 0.18.0 |
@@ -130,6 +130,13 @@ Preset check, as for Vessel. Findings: only 8 presets; Quad listen, Dolby style,
 - Old preset changed: LFE safe now listens to the 7.1 (the LFE guard is audible). The other seven are unchanged and keep their place (saved sessions store the index).
 - New, at the end of the list: Check quad (L R Ls Rs), Stereo Dolby style, Stereo Lt/Rt matrix, Stereo dialogue first (Custom: centre -1.5, sides -4.5, rear -6), Mono Dolby style, Bass managed 120 Hz, Large speakers 60 Hz, No sub (LFE muted), Sub polarity check, Cinema LFE guard (ceiling -10), Stereo 6 dB headroom (trim -6).
 - The table moved to `Source/DownmixPresets.h` (plain C++); `tests/preset_test.cpp`: ranges, finite output, the LFE ceiling, no near-duplicates (a 3 s 7.1 program with a 45 Hz LFE tone and a 90 Hz tone in L and R), and that mute, trim, quad, stereo, polarity and the cinema guard do what they say. `downmix_test` still passes. The processor was syntax-checked with JUCE 8.0.6; no window change, not built for a DAW, not heard.
+
+### Ouroboros 1.18.0, Aether 1.20.0, Grindstone 1.16.0 (2026-12-16): presets checked, 33 added
+Same check as Vessel and DownmixCheck. Presets only: no parameter, engine or window change; old presets keep their names, order and values (saved sessions store the index).
+- **Ouroboros** (17 to 27): Start was in one preset, Output, Ceiling and Pass in none, Match 0 and End below 20 unused. New: Late Take, Short Grab, Micro Loop (End 6), Free Length (Match 0), Fog Loop, Gentle Sway, Ghost Choir (Ghost 100), Heartbeat Pulse, Quiet Bed (Output -6, Ceiling -3), Audition With Track (Pass on). New `tests/t_presets.cpp` builds every preset on five sounds: finishes, finite, no jump at the wrap (under 12 times the step; the old presets reach 10), no duplicates.
+- **Aether** (23 to 36): Pitch never past 12 semitones, Fine only once, Formant never alone, Voice mode once, Stereo Link never off. New: Two Octaves Up and Down (Down on Ultra with Low Detail), Tritone Down, Major Third Down, Quarter Tone Flat (Fine -50), Half Step Slip, Subtle Thickener, Smaller Voice and Bigger Voice (Formant alone), Fifth Down Harmony (Voice), Octave Shimmer, Muted Fifth Down (Tonality Limit 3 kHz), Loose Stereo Fourth Up. A 220 Hz sine through them lands on the pitch the name says (checked to within 0.05 semitone); `t_presets` passes.
+- **Grindstone** (17 to 27): Speed only at 100, 12, 4 and -100, Pitch only 7, 12, -12, Reach only 5 to 7, Climb never slow or at 24, Position never set, Output and Ceiling never. New: Reverse Crawl, Double Speed Scan (200), Rewind (-200), Deep Cave Drone (-24, Slice 400), Glass Rain (+19, Slice 12), Middle Freeze (Position 50), Low Fifth Swarm, Slow Stairs Down (Climb -0.8, Reach 8), Stair Siren (Climb 24, Reach 3), Quiet Tide (Output -6, Ceiling -3). `t_grn` passes (no NaN, 0.5 to 2.6 % of a core).
+- Synthetic sound only; none heard.
 
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.
