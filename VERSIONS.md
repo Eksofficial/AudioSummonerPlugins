@@ -26,8 +26,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.6.0 | Castbound | 1.19.0 |
-| Matterize | 1.12.0 | Leviathan | 1.14.0 |
+| Upmix71 | 2.7.0 | Castbound | 1.19.0 |
+| Matterize | 1.13.0 | Leviathan | 1.14.0 |
 | Warband | 1.21.0 | Loot | 2.9.0 |
 | Beastiary | 1.34.0 | Lich | 3.7.0 |
 | Siegecraft | 2.12.0 |  |  |
@@ -143,6 +143,10 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 - **Beastiary** (34 to 42): the old presets cover most controls well. Gaps: Width never under 60, Dry in two, Ceiling never, Vibrato never 0, Charge / Flee and the Fly-by in two or three presets. New: Close Mono Pack (Width 20), Voice Under the Pack (Dry 70), Machine Wolves (Vibrato, Size Variety and Reaction at 0, in lockstep), Crowd Roar Capped (Ceiling -4), Slow Charge (Fly-by 8 s, right to left), Quick Fly-by Right to Left (0.8 s), Panicked Herd (Flee -100), Octave Pack (Harmony Octaves). `t_bst` passes (finite, audible, repeats).
 - **Warband** (51 to 64): Army Size never under 8, Width never under 65, Tone 40 to 90, Pitch Spread 15 to 80, Wobble 8 to 35, Dry at most 25, Echo at most 50, Squash Makeup in two presets, Octave Up at most 50. New: Lone Herald (1 voice), Squad of Four, Locked Ranks (no spread, Chant Lock 100), Mob in Your Face (Dry 60), Echo Canyon Army (Echo 100, Feedback 75), Mono Radio Mob (Width 0, Tone 100), Slapback Troops, Squashed Wall of Men (Squash 100, Makeup 6), Cathedral Host (Chant Groups 6, Decay 6 s), Octave Choir (Octave Up 100), Tight Skirmish Line, Drunken Crowd (Pitch Spread 120, Timing 1500), Far Hills Whispered. Levels trimmed so the peaks sit with the old presets (0.15 to 0.7); `t_presets` passes, no NaN.
 - Synthetic sound only; none heard.
+
+### Matterize 1.13.0 and Upmix71 2.7.0 (2026-12-16): presets checked
+- **Matterize** (20 to 30 presets; the old ones are unchanged): Dry/Wet was below 100 in three, Ceiling only -1 or -0.5, Mid Level within +-2, Body Freq never over 90, Matter never 0, Push never over 20. New: Parallel Punch (Dry/Wet 35), Subtle Bus Glue (Ceiling -3, slow Attack 20), Mid Crunch (Mid Squash 140, Mid Level +6, crossovers 300 / 3500), Soft Landing (Ceiling -4, Attack 30, Release 800), Kick Thump 110 (Body Freq 110), Crunch Everything (Crunch 100, Clip 100), Transient Only (Matter 0, Squash 0, Punch 130, Tail Tighten 100), Push to the Ceiling (Push 30, Ceiling -6), Air and Snap (High Level +8, Mid/High 6 kHz), Dark Weight (High Tame 2 kHz, High Level -12). `match_test` passes (123 checks, every preset matched when louder). Note: the old presets play 10 to 19 dB louder than the input (Gore Hit +15, Loudness Wall +18); Match Loudness is for comparing them.
+- **Upmix71**: every preset already set all three modes and none was empty, but several moved little in one of them. By settings (share of each control's range, from the mode's default): the Ambience Bed was only 0.10 to 0.14 for Mono Source Spread, Music Wide, Film Score (Canopy), Game Music (Canopy), Subtle Room and others; Canopy's Punch sat at its default in every derived preset. Changed (derived values only, the 31 presets' own rows and names are untouched): the bed's Drift (8 to 60 %), Drift Rate (0.03 to 0.2 Hz) and Dark (25 to 90 %) follow the width and the side / rear levels more, and Canopy's Punch follows the front-heavy and ambience-heavy character (20 to 85). Now every preset moves the Ambience Bed by at least 0.22, Canopy by at least 0.3 and Upmix by at least 0.3 of the range (Passthrough is the neutral reset on purpose). Levels: every preset is 1.7 to 52 dB from the mode's default in each mode, and no two presets are closer than 0.9 dB in any mode. New `tests/modes_test.cpp` checks this (Upmix by the gains the preset sets, since its engine is processor code); `presets_test`, `bed_test` and `law_test` still pass. Bed and Canopy sound different for the Upmix and Canopy-origin presets (not the 4 Bed presets): not heard.
 
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.

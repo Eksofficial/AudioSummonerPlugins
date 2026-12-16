@@ -59,9 +59,11 @@ namespace upp
         b[2] = std::round (cl (u[2], 0.0f, 200.0f));
         b[3] = b[1];
         // 2.5.0: drift, rate and dark follow the preset (they were fixed at 30 %, 0.08 Hz and 50 %; the seed stays 1, other seeds peak higher on loud noise): wider, rear-heavy presets drift and darken more
-        b[4] = std::round (cl (12.0f + 0.12f * std::max (u[1], u[2]), 10.0f, 30.0f));
-        b[5] = std::round (cl (0.04f + 0.0004f * u[4], 0.03f, 0.12f) * 100.0f) / 100.0f;
-        b[6] = std::round (cl (40.0f + 0.15f * u[2], 30.0f, 90.0f));
+        // 2.7.0: the bed's own character follows the preset more (it moved less than 0.15 of its range for several presets): drift 8 to 60 % (more for wide, loud surrounds),
+        // rate 0.03 to 0.2 Hz (wider is livelier), dark 25 to 90 % (the more the rears carry, the darker the bed)
+        b[4] = std::round (cl (8.0f + 0.3f * std::max (u[1], u[2]) + 0.1f * u[4], 8.0f, 60.0f));
+        b[5] = std::round (cl (0.03f + 0.0007f * u[4] + 0.0004f * std::max (u[1], u[2]), 0.03f, 0.2f) * 100.0f) / 100.0f;
+        b[6] = std::round (cl (25.0f + 0.35f * u[2] + 0.1f * u[1], 25.0f, 90.0f));
         b[7] = 1.0f;
     }
     inline void cnyFromUp (const float* u, float* c)
@@ -82,6 +84,8 @@ namespace upp
         c[cny::pRoomSize] = std::round (cl (30.0f + 0.6f * c[cny::pRoom], 0.0f, 100.0f));
         c[cny::pRoomDecay] = std::round (cl (0.7f + 0.03f * c[cny::pRoom], 0.3f, 4.0f) * 100.0f) / 100.0f;
         c[cny::pMovement] = std::round (cl (8.0f + 0.15f * c[cny::pSurround], 0.0f, 100.0f));
+        // 2.7.0: Punch (the surrounds duck on hits) follows the front-heavy presets up and the ambience-heavy ones down
+        c[cny::pPunch]    = std::round (cl (78.0f - 0.28f * avg + 0.12f * u[0], 20.0f, 85.0f));
     }
     inline void upFromCny (const float* c, float* u)
     {
