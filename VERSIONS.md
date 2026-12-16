@@ -99,7 +99,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.12.0 |
 | | | Throng | 1.1.0 |
 | | | Conflagration | 0.12.0 |
-| | | Sanctum | 0.11.0 |
+| | | Sanctum | 0.12.0 |
 | | | Gurdy | 0.6.0 |
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
