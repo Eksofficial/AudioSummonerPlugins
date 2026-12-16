@@ -116,9 +116,11 @@ namespace vsl
             if (! haveParams) { if (nb != B) { prepareBands (nb); reset(); } pendingB = nb; }   // nothing sounds yet
             else pendingB = nb;                                                                  // later: process() fades the tone out, swaps the bank, fades in
 
-            const int li = std::max (0, std::min (kNumLiquids - 1, (int) std::lround (prm[pLiquid])));
+            // 2.4.0: with Materials on, liquidIdx 100 + n picks a material (the liquid stays chosen underneath, untouched)
+            const int li = prm[pMaterials] > 0.5f ? 100 + std::max (0, std::min (kNumMaterials - 1, (int) std::lround (prm[pMaterial])))
+                                                   : std::max (0, std::min (kNumLiquids - 1, (int) std::lround (prm[pLiquid])));
             if (li != liquidIdx) { liquidIdx = li; setLiquid(); }
-            const Liquid& lq = kLiquids[liquidIdx];
+            const Liquid& lq = cur();
 
             // Storm pushes everything toward its limit
             const double S = prm[pStorm] * 0.01; storm = S;
@@ -263,15 +265,36 @@ namespace vsl
                     z.es += (P > z.es ? sa : sr_) * (P - z.es);
                     const int dirn = z.gT < z.g ? -1 : 1;
                     if (dirn != z.dir) { z.gv *= 0.2; z.dir = dirn; }        // shed the momentum of the fast phase when the gain turns round, so a heavy liquid bounces a little, not a lot
-                    const double w = dirn < 0 ? wAtt : wRel;
-                    z.gv += (w * w * (z.gT - z.g) - 2.0 * zeta * w * z.gv) * dt;
+                    double w = dirn < 0 ? wAtt : wRel;
+                    bool hold = false;
+                    if (stick > 0.0)
+                    {
+                        // a material: it holds (static friction) until the target is `stick` dB away, then slips until it is close again
+                        const double err = std::abs (z.gT - z.g);
+                        if (z.slip) { if (err < 0.25 * stick) z.slip = false; }
+                        else if (err > stick) z.slip = true;
+                        hold = ! z.slip;
+                        // a heap collapses fast while it is far from rest and settles slowly (repose)
+                        if (dirn > 0 && repose > 0.0) w *= 1.0 - repose + repose * std::min (1.0, err / 8.0) * 1.6;
+                    }
+                    if (hold) z.gv *= 0.98;
+                    else z.gv += (w * w * (z.gT - z.g) - 2.0 * zeta * w * z.gv) * dt;
                     z.g += z.gv * dt;
                     z.g = clampd (z.g, -48.0, 30.0);
                     // the transient layer has its own spring that is fast both ways (a boost on a hit must arrive with the hit)
                     z.gxv += (wAtt * wAtt * (z.gxT - z.gx) - 2.0 * zeta * wAtt * z.gxv) * dt;
                     z.gx += z.gxv * dt;
                     z.gx = clampd (z.gx, -24.0, 24.0);
-                    const double gl = std::exp ((z.g + z.gx) * 0.11512925);
+                    double gl = std::exp ((z.g + z.gx) * 0.11512925);
+                    if (grain > 0.0)
+                    {
+                        // grit: a bright noise on the gain, only as strong as the gain is working (a neutral gain stays neutral)
+                        rng = rng * 1664525u + 1013904223u;
+                        const double n = (double) (int) (rng >> 8) / 8388608.0 - 1.0;
+                        z.nz += 0.35 * (n - z.nz);
+                        const double act = std::min (1.0, (std::abs (z.g) + std::abs (z.gx)) / 12.0);
+                        gl *= 1.0 + grain * 0.5 * act * z.nz;
+                    }
                     dL += bl * gl; dR += br * gl;
                 }
                 if (heat > 0.0) { dL = saturateOS (dL, osL); dR = saturateOS (dR, osR); osLive = true; }
@@ -336,7 +359,7 @@ namespace vsl
         }
 
     private:
-        struct Zone { double eg = 0, gn = 1, gnT = 1, ef = 0, ec = 0, es = 0, g = 0, gv = 0, gT = 0, gx = 0, gxv = 0, gxT = 0, dir = 1, lf = -120, lc = -120, ls = -120; };
+        struct Zone { double eg = 0, gn = 1, gnT = 1, ef = 0, ec = 0, es = 0, g = 0, gv = 0, gT = 0, gx = 0, gxv = 0, gxT = 0, dir = 1, lf = -120, lc = -120, ls = -120, nz = 0; bool slip = true; };
         struct Split
         {
             sk::Biquad l1a, l1b, h1a, h1b, mla, mlb, mha, mhb, cla, clb, cha, chb;
@@ -347,11 +370,13 @@ namespace vsl
         static double clampd (double x, double lo, double hi) { return x < lo ? lo : (x > hi ? hi : x); }
         static void copyCoefs (sk::Biquad& d, const sk::Biquad& s) { d.b0 = s.b0; d.b1 = s.b1; d.b2 = s.b2; d.a1 = s.a1; d.a2 = s.a2; }
 
-        void clearDyn() { for (auto& z : zone) z = Zone(); }
+        void clearDyn() { for (auto& z : zone) z = Zone(); rng = 0x9e3779b9u; }
+        const Liquid& cur() const { return liquidIdx >= 100 ? kMaterials[liquidIdx - 100] : kLiquids[liquidIdx]; }
 
         void setLiquid()
         {
-            const Liquid& lq = kLiquids[liquidIdx];
+            const Liquid& lq = cur();
+            stick = lq.stick; repose = lq.repose; grain = lq.grain;
             fa = 1.0 - std::exp (-1.0 / (sr * 0.001 * lq.envMul));
             fr = 1.0 - std::exp (-1.0 / (sr * 0.030 * lq.envMul));
             fa2 = 1.0 - std::exp (-1.0 / (sr * 0.0005 * lq.envMul));
@@ -628,7 +653,8 @@ namespace vsl
         double loud = 0, squash = 0, heat = 0, splash = 0, pool = 0, hush = 0, thrDyn = -18, ratio = 1;
         double gaG = 0.04, grG = 0.001, opK = 0.02, clK = 0.0004;
         double pushT = 1.0, pushS = 1.0, clipT = 0.0, clipS = 0.0, pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
-        double fa = 0.1, fr = 0.01, fa2 = 0.2, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wRel = 40, zeta = 0.85;
+        double fa = 0.1, fr = 0.01, fa2 = 0.2, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wRel = 40, zeta = 0.85, stick = 0.0, repose = 0.0, grain = 0.0;
+        uint32_t rng = 0x9e3779b9u;
         bool dynWasOn = false, poisoned = false, haveParams = false;
         double pkL = 0.0, pkR = 0.0, meterFall = 0.99995;   // the output meter
         // smoothed controls and the Bands fade

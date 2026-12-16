@@ -19,7 +19,8 @@ namespace vsl
         pTake,   // 1.5: the master Remove <-> Add
         pZSplash, pZPool = pZSplash + 3,   // 2.0.0 (Shroom folded in): each zone's own Splash and Pool, added to the master ones
         pPush = pZPool + 3, pClip,   // 2.1.0 (like Matterize): gain into the squash and the ceiling, and a soft clip at the ceiling
-        kNumParams = pClip + 1
+        pMaterials, pMaterial,        // 2.4.0: the vessel holds a material (sand, dirt...) instead of a liquid
+        kNumParams = pMaterial + 1
     };
 
     // UI events (Dsp::event)
@@ -35,6 +36,10 @@ namespace vsl
         double attMs, relMs;         // gain falls / recovers: settle time of the gain spring
         double zeta;                 // < 1 snaps (heavy), > 1 creeps (thick)
         double c2Mul, dampMul, speedMul;   // tank: wave coupling, damping, tide speed
+        // 2.4.0, materials only (a liquid leaves them 0 and moves exactly as before):
+        double stick = 0.0;          // static friction: the gain holds until the target is this many dB away, then slips
+        double repose = 0.0;         // 0..1: the release is fast while far from rest and settles slowly near it, like a pile collapsing
+        double grain = 0.0;          // 0..1: level-dependent grit on the gain while it is working
     };
     inline const Liquid kLiquids[] =
     {
@@ -47,6 +52,19 @@ namespace vsl
         { "Pitch",      4.0, 120.0, 2500.0, 2.50, 0.1, 4.0, 0.12 },
     };
     constexpr int kNumLiquids = 7;
+    // Materials (2.4.0): the same tank and zones, but the gain moves like a heap: it sticks, slips and settles
+    inline const Liquid kMaterials[] =
+    {
+        //            env   att   rel   zeta  c2   damp  speed  stick repose grain
+        { "Sand",       0.8,  4.0,   90.0, 0.90, 0.8, 1.2, 1.0,  0.4, 0.6, 0.10 },
+        { "Dirt",       1.8, 25.0,  450.0, 1.60, 0.25, 2.8, 0.45, 1.2, 0.3, 0.03 },
+        { "Gravel",     0.9,  8.0,  160.0, 0.70, 1.0, 0.9, 1.1,  1.5, 0.7, 0.35 },
+        { "Clay",       3.0, 60.0, 1200.0, 2.20, 0.15, 3.5, 0.25, 2.0, 0.2, 0.0 },
+        { "Rock",       0.6,  1.5,  220.0, 0.50, 1.9, 0.25, 1.3, 2.5, 0.5, 0.0 },
+        { "Iron filings", 0.5, 2.0,  70.0, 0.60, 1.5, 0.4, 1.5,  0.8, 0.4, 0.50 },
+    };
+    constexpr int kNumMaterials = 6;
+    inline const char* const kMaterialNames[] = { "Sand", "Dirt", "Gravel", "Clay", "Rock", "Iron filings" };
     inline const char* const kHeatNames[] = { "Ember", "Brand", "Chalice" };
     inline const char* const kLiquidNames[] = { "Font", "Chrism", "Mead", "Quicksilver", "Elixir", "Ichor", "Pitch" };
 
@@ -91,6 +109,8 @@ namespace vsl
         sk::cont   ("zpool1",    "Zone 1 Pool", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"), sk::cont ("zpool2", "Zone 2 Pool", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"), sk::cont ("zpool3", "Zone 3 Pool", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("push",      "Push",        0.0f, 30.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("clip",      "Clip",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::toggle ("materials", "Materials",   false),
+        sk::choice ("material",  "Material",    kMaterialNames, 0),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -174,6 +194,8 @@ namespace vsl
             case pMix: return "Dry to processed.";
             case pOutput: return "Output level.";
             case pPush: return "Gain into the squash and the ceiling, after the tone and before the zones, as on Matterize: the sound gets much louder, the squash grabs harder and the ceiling holds the top. Output is not turned down for you.";
+            case pMaterials: return "Fill the vessel with a material instead of a liquid. Materials move the gain like a heap: it sticks, then slips, then settles. Off: the seven liquids, exactly as before.";
+            case pMaterial: return "What fills the vessel (with Materials on). Sand: fine, quick, a little grit. Dirt: thick and slow, soaks up the tone. Gravel: coarse, it sticks and slips with grit. Clay: the slowest and heaviest. Rock: hard and ringing, holds then lets go all at once. Iron filings: quick, grainy and bright.";
             case pClip: return "A soft clip at the ceiling before the limiter: rounds the peaks off so the limiter has less to do and the sound stays loud and dense.";
             case pCeiling: return "The highest the output may go: a look-ahead limiter (8 ms, true peak, slow release) that holds loud bass without pops. Adds 8 ms of latency, which the host compensates.";
             case pListen: return "Plays only what Vessel adds or removes (processed minus original).";

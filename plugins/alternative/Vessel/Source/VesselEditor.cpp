@@ -31,6 +31,19 @@ namespace
         return c[juce::jlimit (0, kNumLiquids - 1, liquid)];
     }
 
+    // the colour of a material (earth tones)
+    juce::Colour materialColour (int m)
+    {
+        static const juce::Colour c[kNumMaterials] = {
+            juce::Colour (0xffd8c08a),   // Sand
+            juce::Colour (0xff7a5a3a),   // Dirt
+            juce::Colour (0xff9a948c),   // Gravel
+            juce::Colour (0xffb8714a),   // Clay
+            juce::Colour (0xff6c7078),   // Rock
+            juce::Colour (0xff8892a8) }; // Iron filings
+        return c[juce::jlimit (0, kNumMaterials - 1, m)];
+    }
+
     using PV = std::function<float (int)>;
 
     // The output strip's meter, on the plate beside the Ceiling slider: the peak of each channel after the limiter (60 dB range, falling 20 dB a
@@ -294,7 +307,7 @@ void VesselMap::paint (juce::Graphics& g)
     }
 
     const auto tk = tank(), st = strip();
-    const juce::Colour liquid = skc::soft ? skc::brass : liquidColour ((int) std::lround (param (pLiquid)));
+    const juce::Colour liquid = skc::soft ? skc::brass : (param (pMaterials) > 0.5f ? materialColour ((int) std::lround (param (pMaterial))) : liquidColour ((int) std::lround (param (pLiquid))));
 
     // the vessel's body
     g.setColour (skc::panel.withAlpha (0.92f));
@@ -480,7 +493,23 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     // Liquid as a row of chips above it, and under the right knob the Hear Change and Level It buttons and the gear
     plate (std::make_unique<sk::ui::Knob> (proc, pAmount, juce::String()), { 14, 18, 160, 128 });
     plate (std::make_unique<sk::ui::Knob> (proc, pTake, juce::String()), { 698, 18, 148, 128 });
-    plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pLiquid, 7), { 188, 5, 480, 22 });
+    liquidGrid = plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pLiquid, 7), { 188, 5, 480, 22 });
+    materialGrid = plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pMaterial, 6), { 188, 5, 480, 22 });
+    {
+        // 2.4.0: what fills the vessel, a liquid or a material (under the Tame / Emphasize knob)
+        auto b = std::make_unique<sk::ui::TextButton> ("MATERIALS");
+        b->setTooltip (typed.paramHelp (pMaterials));
+        b->onClick = [this]
+        {
+            if (auto* prm = typed.state->getParameter (typed.info (pMaterials).id))
+            {
+                prm->beginChangeGesture();
+                prm->setValueNotifyingHost (typed.getParam (pMaterials) > 0.5f ? 0.0f : 1.0f);
+                prm->endChangeGesture();
+            }
+        };
+        mediumButton = plate (std::move (b), { 14, 149, 160, 22 });
+    }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("HEAR CHANGE");
         b->setTooltip ("Play only what Vessel adds or removes (processed minus original).");
@@ -568,6 +597,14 @@ void VesselEditor::openExtras()
 
 void VesselEditor::tick()
 {
+    if (mediumButton != nullptr)
+    {
+        const bool mat = typed.getParam (pMaterials) > 0.5f;
+        mediumButton->setToggleState (mat, juce::dontSendNotification);
+        mediumButton->setButtonText (mat ? "MATERIALS" : "LIQUIDS");
+        if (liquidGrid != nullptr) liquidGrid->setVisible (! mat);
+        if (materialGrid != nullptr) materialGrid->setVisible (mat);
+    }
     if (hearButton != nullptr)
     {
         const bool on = typed.getParam (pListen) > 0.5f;
@@ -578,7 +615,8 @@ void VesselEditor::tick()
 
 void VesselEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
-    labels.add ("LIQUID");  values.add (fmt (pLiquid));
+    if (typed.getParam (pMaterials) > 0.5f) { labels.add ("MATERIAL"); values.add (fmt (pMaterial)); }
+    else { labels.add ("LIQUID"); values.add (fmt (pLiquid)); }
     if (map.hasView())
     {
         const auto& v = map.currentView();

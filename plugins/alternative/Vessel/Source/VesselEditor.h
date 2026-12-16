@@ -55,4 +55,7 @@ private:
     VesselMap map;
     juce::Component* gearButton = nullptr;
     sk::ui::TextButton* hearButton = nullptr;
+    sk::ui::TextButton* mediumButton = nullptr;   // LIQUIDS / MATERIALS (2.4.0)
+    juce::Component* liquidGrid = nullptr;
+    juce::Component* materialGrid = nullptr;
 };
