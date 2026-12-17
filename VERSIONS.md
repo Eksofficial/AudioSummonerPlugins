@@ -107,6 +107,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Blinkstep | 0.1.0 |
 | | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
+| | | Ashes | 0.1.0 |
 | DownmixCheck | 1.13.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
@@ -117,6 +118,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Ashes 0.1.0 (2026-12-17): a new free resynth
+- **Ashes 0.1.0** (`instruments`, a kit instrument on the wide Hand; `docs/ASHES.md`): drop up to two sounds (pages A and B, 30 s each,
+  saved with the session); Ashes reads them and plays them from MIDI, rebuilt by one of four methods: Gilded (96 tracked sine partials plus
+  noise in 32 bands), Tapestry (48 resonators shaped by the sound's spectrum), Voice (a vocoder on Buzz, Pulse, Saws or Noise) and Pages
+  (64 single-cycle tables). Blend morphs A into B; Start, Speed (independent of pitch), Freeze, End (Hold, Fade, Loop, Bounce); Pitch,
+  Formant and Keep Formants; Prism, Twins, Comb, Pluck, Blur, Choir; paint on a page to cut or raise parts of the sound; envelope, filter,
+  Mono and Glide, Drift. 16 voices, 16 presets. The window is an illuminated manuscript: the scribe copies each sound onto its page, the old
+  page burns, a candle burns where each note reads, and the middle shows the method at work (gold leaves, a loom, a mask, a book).
+- Tuned for words: a 5.3 ms hop and a short window above 700 Hz for consonants. Synthetic speech (espeak-ng) through Gilded scores STOI 0.905
+  (speech with white noise at 5 dB SNR scores 0.941); Tapestry 0.84, Voice 0.82; Pages 0.55 (not meant for words). Engine tested offline
+  with synthetic signals (`tests/ashes_test.cpp`); window drawn on Linux.
+- In `CMakeLists.txt`, `build-instruments.yml` and Build Set 5 (91, by hand). Free, no key.
 
 ### Vessel 2.6.0 (2026-12-16): 14 new presets, 7 old ones tuned
 Owner asked for a check of the preset values and a wider spread of the controls. Audit: nearly every preset sat at a control's end stop; Ichor and Pitch were never used (Elixir once), Mix and Extra Wall never, Ceiling was always -1 dB, no low crossover, Storm only at 70 and 100, Hush only at 100.
