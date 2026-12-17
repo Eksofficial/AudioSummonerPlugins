@@ -193,6 +193,16 @@
       "Fly-by Path",
       "L to R / R to L / Over you",
       "Which way the pack runs past: left to right, right to left, or from in front to behind you."
+     ],
+     [
+      "Charge Cue",
+      "on / off",
+      "Automate this to send the pack rushing at you (or away, if Charge / Flee is below 0) on cue. It fires when the switch turns on."
+     ],
+     [
+      "Fly-by",
+      "on / off",
+      "Automate this to send the pack running past you on cue. It fires when the switch turns on."
      ]
     ]
    }

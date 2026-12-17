@@ -52,9 +52,69 @@
     ],
     "rows": [
      [
+      "Effect",
+      "Concussion / Underwater / Drunk / Panic / Dying / Failing Radio / Failing Machine",
+      "What is wrong with the listener (or, for Failing Radio and Failing Machine, with the source: a radio or a machine losing power as the effect rises; Dwindling, folded in; Muffle sets its dullness and Seed its noise). Concussion: the world is muffled and ducked, a high ring, a low thump at the blow, a heartbeat. Underwater: a very dark, swaying world, a pressure rumble and bubbles."
+     ],
+     [
+      "Trigger",
+      "Manual / Hit / Play",
+      "What starts it. Manual: the TRIGGER button (or Stun). Hit: a loud sound on the track above Threshold starts a blow, scaled by how loud it was."
+     ],
+     [
+      "Recovery",
+      "Even / Lingering / Waves",
+      "How it wears off. Even: a steady recovery. Lingering: it holds for a while, then lifts."
+     ],
+     [
+      "Stun",
+      "0–100 %",
+      "How affected the listener is right now, held until you change it. Automate it, or drive it from Puppeteer, to tie it to a value in your game. The strength of a blow adds to it (the larger of the two is used)."
+     ],
+     [
+      "Blow",
+      "0–100 %",
+      "How strong a blow is when a trigger starts one: 100 % is the whole effect."
+     ],
+     [
+      "Threshold",
+      "-40–0 dB",
+      "Hit trigger: how loud a sound must be to start a blow. It re-arms when the sound falls 6 dB below, and waits at least 0.4 s."
+     ],
+     [
+      "Onset",
+      "5–2000 ms",
+      "How fast a blow lands."
+     ],
+     [
+      "Recover",
+      "1–60 s",
+      "How long a blow takes to wear off. The ring lasts about half as long again."
+     ],
+     [
       "Seed",
       "0–100",
       "Which bubbles, breaths and shimmer: the same seed gives the same ones."
+     ],
+     [
+      "Muffle",
+      "0–100 %",
+      "How far the world closes in at full effect (a low-pass; Panic also thins the bass)."
+     ],
+     [
+      "Duck",
+      "0–100 %",
+      "How far the world drops in level at full effect, up to 24 dB."
+     ],
+     [
+      "Sway",
+      "0–100 %",
+      "How much the world sways: a slow pitch wobble, and for Drunk a smeared double."
+     ],
+     [
+      "Pressure",
+      "0–100 %",
+      "A low thump at the moment of a blow, and a sub rumble while it lasts (strongest underwater)."
      ],
      [
       "Mix",
@@ -62,14 +122,39 @@
       "Original against affected (time aligned)."
      ],
      [
-      "Output",
-      "-24–12 dB",
-      "Output level."
-     ],
-     [
       "Ceiling",
       "-12–0 dB",
       "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Ring",
+      "0–100 %",
+      "How loud the made-up ringing in the ears is. It is built from tones and a hiss, not samples, and outlasts the muffle. In Dying it is the flatline tone, which arrives at the very end."
+     ],
+     [
+      "Ring Pitch",
+      "1500–10000 Hz",
+      "The pitch of the ring."
+     ],
+     [
+      "Heartbeat",
+      "0–100 %",
+      "A made-up heartbeat (a lub-dub of low thumps) that gets louder with the effect. Its speed depends on the Effect: calm, racing or slowing and faltering. It is not muffled or ducked."
+     ],
+     [
+      "Breath",
+      "0–100 %",
+      "Made-up breathing (filtered noise in cycles): heavy, fast or shallow depending on the Effect."
+     ],
+     [
+      "Bubbles",
+      "0–100 %",
+      "Made-up bubbles (short rising blips), mostly for Underwater."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
      ]
     ]
    }

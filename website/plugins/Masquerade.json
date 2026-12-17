@@ -136,7 +136,7 @@
      ],
      [
       "Takes",
-      "see the window",
+      "1–8",
       "How many variant takes to render (1 to 16)."
      ],
      [
@@ -156,7 +156,7 @@
      ],
      [
       "Live Take",
-      "see the window",
+      "0–8",
       "Which take the live insert plays the character of: 0 is the character itself, 1 to 16 a take's offsets."
      ],
      [

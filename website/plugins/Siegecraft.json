@@ -132,9 +132,29 @@
       "Shield Wall: your Steel sounds, in flurries of clashes. 0 = absent."
      ],
      [
+      "Wall Distance",
+      "5–300 m",
+      "How far away the Shield Wall is (drag it on the map)."
+     ],
+     [
+      "Wall Bearing",
+      "-180–180 deg",
+      "Which way the Shield Wall is: 0 ahead, negative left, positive right."
+     ],
+     [
       "Archers",
       "0–100 %",
       "Archers: volleys of your Flight sounds that arc in and land around you (your Impacts). 0 = absent."
+     ],
+     [
+      "Archer Distance",
+      "5–300 m",
+      "How far away the archers are (drag them on the map)."
+     ],
+     [
+      "Archer Bearing",
+      "-180–180 deg",
+      "Which way the archers are."
      ],
      [
       "Cavalry",
@@ -142,9 +162,29 @@
       "Cavalry: charges of your Hooves sounds sweeping across the field, galloping closer. 0 = absent."
      ],
      [
+      "Cavalry Distance",
+      "5–300 m",
+      "How far away the cavalry charge is (drag it on the map)."
+     ],
+     [
+      "Cavalry Bearing",
+      "-180–180 deg",
+      "Which way the cavalry comes from."
+     ],
+     [
       "Siege Engines",
       "0–100 %",
       "Siege Engines: your Siege sounds heard after their time of flight, a shell (a Flight sound slowed right down) and a landing. 0 = absent."
+     ],
+     [
+      "Siege Distance",
+      "5–300 m",
+      "How far away the siege engines are (drag them on the map)."
+     ],
+     [
+      "Siege Bearing",
+      "-180–180 deg",
+      "Which way the siege engines are."
      ],
      [
       "Murmur",

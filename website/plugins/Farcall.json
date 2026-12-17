@@ -146,6 +146,11 @@
       "How much the pitch bends as it moves (true Doppler, from the changing distance). 0 is none."
      ],
      [
+      "Go",
+      "on / off",
+      "Sends the sound on its way (Motion, Speed, Closest). Turn it on in your DAW's automation to start it at a set point."
+     ],
+     [
       "Haunt",
       "Off / Crypt / Cathedral / Cave / Flooded Tunnel / Catacombs / Abyss",
       "Adds a haunted place to the sound: a crypt, a cathedral, a cave, a flooded tunnel, catacombs or an abyss, with drifting echoes, whispers and a presence. Off leaves Farcall as it was."

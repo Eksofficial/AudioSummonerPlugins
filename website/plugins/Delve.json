@@ -49,7 +49,198 @@
      "Range",
      "What it does"
     ],
-    "rows": []
+    "rows": [
+     [
+      "Location",
+      "1–8",
+      "The place you are in. Moving to another is a Travel: the old place fades out and the new one comes in."
+     ],
+     [
+      "Travel",
+      "Fade / Door / Stinger / Cut",
+      "How a move sounds. Fade: a crossfade. Door: the old place is shut off behind you and the new one opens up from muffled."
+     ],
+     [
+      "Travel Time",
+      "0.2–30 s",
+      "How long the move takes."
+     ],
+     [
+      "Tension",
+      "0–100 %",
+      "A live tension dial: it adds to the place's own Dread. It builds at Tension Rise and eases at Tension Fall."
+     ],
+     [
+      "Threat",
+      "0–100 %",
+      "How close the enemies are allowed to come when dread is high."
+     ],
+     [
+      "Tension Rise",
+      "1–120 s",
+      "How long tension takes to build when it rises."
+     ],
+     [
+      "Tension Fall",
+      "1–120 s",
+      "How long tension takes to ease when it falls."
+     ],
+     [
+      "Combat",
+      "on / off",
+      "Combat: the ambience ducks, war drums and a harsh drone come in, enemies close in and attack, events stop. Switching it off starts the aftermath."
+     ],
+     [
+      "Combat Tempo",
+      "70–180 bpm",
+      "Tempo of the war drums. It is rounded so the drums fit the loop exactly."
+     ],
+     [
+      "Combat Level",
+      "-24–6 dB",
+      "Level of the combat layer."
+     ],
+     [
+      "Duck",
+      "0–100 %",
+      "How far the ambience ducks in combat."
+     ],
+     [
+      "Aftermath",
+      "0–60 s",
+      "How long the aftermath lasts once combat ends: enemies stay gone, events return slowly, the drone eases down."
+     ],
+     [
+      "Loop Length",
+      "8–40 s",
+      "How long the bed's loop is. Everything periodic in the bed (the drone, the wind, the breathing) repeats exactly after this long, so the files you drag out loop without a seam. Events do not repeat while you play."
+     ],
+     [
+      "Seed",
+      "0–999",
+      "Changes every place at once: the noise, the events and the enemies."
+     ],
+     [
+      "One-Shot Level",
+      "-24–6 dB",
+      "Level of the one-shot pads."
+     ],
+     [
+      "Width",
+      "0–100 %",
+      "How wide the bed and the events are spread."
+     ],
+     [
+      "Run",
+      "on / off",
+      "Off: silent (the track passes through)."
+     ],
+     [
+      "Dry",
+      "0–100 %",
+      "How much of the track's own sound passes through."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Place 1–8 Kind",
+      "Cave / Crypt / Forest / Marsh / Storm / Sea / Ruins / Hall / Void / Mountain",
+      "What sort of place it is. It sets how much drone, air, weight and choir the bed has, where the wind sits, and which events are likely: Cave, Crypt, Forest, Marsh, Storm, Sea, Ruins, Hall, Void, Mountain."
+     ],
+     [
+      "Place 1–8 Bed Level",
+      "-24–6 dB",
+      "Level of this place's bed (drone, air, weight and unease)."
+     ],
+     [
+      "Place 1–8 Drone",
+      "0–100 %",
+      "How much of the held chord (the drone) is in the bed. Its notes sit on the loop grid, so it loops without a seam."
+     ],
+     [
+      "Place 1–8 Root",
+      "0–24 st",
+      "The note of the drone, in semitones above C1 (a low C is 0, 12 is C2)."
+     ],
+     [
+      "Place 1–8 Chord",
+      "Root / Fifth / Minor / Diminished / Cluster / Sus / Octaves / Tritone",
+      "The notes of the drone: Root alone, a Fifth, Minor, Diminished, a Cluster (neighbouring notes beat against each other), Sus, Octaves or a Tritone."
+     ],
+     [
+      "Place 1–8 Air",
+      "0–100 %",
+      "How much wind, rushing and hiss is in the bed. The kind sets where it sits; Dark closes it."
+     ],
+     [
+      "Place 1–8 Weight",
+      "0–100 %",
+      "How much low end: a sub note, a slow rumble, and the heartbeat that arrives as dread rises."
+     ],
+     [
+      "Place 1–8 Dark",
+      "0–100 %",
+      "How closed the place sounds: it rolls the highs off the whole bed."
+     ],
+     [
+      "Place 1–8 Motion",
+      "0–100 %",
+      "How much the bed slowly breathes and shifts (the drone's loudness, the wind's pitch, the choir's vowel). It repeats once every Loop Length."
+     ],
+     [
+      "Place 1–8 Event Rate",
+      "0–60 /min",
+      "How many events a minute happen here when it is calm. Dread thins them out and combat all but stops them."
+     ],
+     [
+      "Place 1–8 Event Kind",
+      "Mixed / Drips / Creaks / Knocks / Whispers / Scrapes / Chimes / Roars / Metal",
+      "What the events are: drips, creaks, knocks, whispers, scrapes, chimes, distant roars or metal. Mixed picks from the ones this kind of place likes."
+     ],
+     [
+      "Place 1–8 Event Level",
+      "-24–6 dB",
+      "Level of this place's events."
+     ],
+     [
+      "Place 1–8 Distance",
+      "0–100 %",
+      "How far away events happen: far ones are quieter, darker and sit more in the room."
+     ],
+     [
+      "Place 1–8 Enemy",
+      "None / Breather / Skitter / Growler / Stalker / Horde",
+      "What lurks here. Nothing is heard below a little dread; as dread and Threat rise they come closer. A Breather breathes, a Skitter's claws tick, a Growler snarls, a Stalker's footsteps close in, a Horde chatters and howls."
+     ],
+     [
+      "Place 1–8 Enemy Level",
+      "-24–6 dB",
+      "Level of this place's enemy."
+     ],
+     [
+      "Place 1–8 Dread",
+      "0–100 %",
+      "How tense this place is on its own. The Tension dial adds to it; combat takes it to the top."
+     ],
+     [
+      "Place 1–8 Space",
+      "0–100 %",
+      "How much of this place's events and enemies sit in its room (a big echoing space at 100)."
+     ],
+     [
+      "Place 1–8 Variation",
+      "0–99",
+      "Which variation of this place: the same number always sounds the same."
+     ]
+    ]
    }
   },
   {

@@ -81,24 +81,14 @@
       "The rarity of the item you're wearing (set when you open a chest or equip from your stash)."
      ],
      [
-      "Item From",
-      "Wooden / Iron / Gilded / Cursed",
-      ""
+      "Affix 1–4",
+      "None / Echo / Reverb / Pitch Up / Pitch Down / Crush / Drive / Muffle / Shimmer / Chorus / Tremolo / Stutter / Reverse / Drown / Wide / Ring",
+      "One of the item's affixes: what it does to your sound, and how strongly."
      ],
      [
-      "Item Seed",
-      "0–999",
-      ""
-     ],
-     [
-      "Affix 1",
-      "choice",
-      ""
-     ],
-     [
-      "Affix 1 Amount",
+      "Affix 1–4 Amount",
       "0–100 %",
-      ""
+      "One of the item's affixes: what it does to your sound, and how strongly."
      ],
      [
       "Effect",
@@ -128,7 +118,77 @@
      [
       "Stack: Echo",
       "0–100 %",
-      ""
+      "The items stacked from your stash: how much of this affix they add on top of what you wear."
+     ],
+     [
+      "Stack: Reverb",
+      "0–100 %",
+      "The items stacked from your stash: how much of this affix they add on top of what you wear."
+     ],
+     [
+      "Stack: Pitch Up",
+      "0–100 %",
+      "The items stacked from your stash: how much of this affix they add on top of what you wear."
+     ],
+     [
+      "Stack: Pitch Down",
+      "0–100 %",
+      "The items stacked from your stash: how much of this affix they add on top of what you wear."
+     ],
+     [
+      "Stack: Crush",
+      "0–100 %",
+      "The items stacked from your stash: how much of this affix they add on top of what you wear."
+     ],
+     [
+      "Stack: Drive",
+      "0–100 %",
+      "The items stacked from your stash: how much of this affix they add on top of what you wear."
+     ],
+     [
+      "Stack: Muffle",
+      "0–100 %",
+      "The items stacked from your stash: how much of this affix they add on top of what you wear."
+     ],
+     [
+      "Stack: Shimmer",
+      "0–100 %",
+      "The items stacked from your stash: how much of this affix they add on top of what you wear."
+     ],
+     [
+      "Stack: Chorus",
+      "0–100 %",
+      "The items stacked from your stash: how much of this affix they add on top of what you wear."
+     ],
+     [
+      "Stack: Tremolo",
+      "0–100 %",
+      "The items stacked from your stash: how much of this affix they add on top of what you wear."
+     ],
+     [
+      "Stack: Stutter",
+      "0–100 %",
+      "The items stacked from your stash: how much of this affix they add on top of what you wear."
+     ],
+     [
+      "Stack: Reverse",
+      "0–100 %",
+      "The items stacked from your stash: how much of this affix they add on top of what you wear."
+     ],
+     [
+      "Stack: Drown",
+      "0–100 %",
+      "The items stacked from your stash: how much of this affix they add on top of what you wear."
+     ],
+     [
+      "Stack: Wide",
+      "0–100 %",
+      "The items stacked from your stash: how much of this affix they add on top of what you wear."
+     ],
+     [
+      "Stack: Ring",
+      "0–100 %",
+      "The items stacked from your stash: how much of this affix they add on top of what you wear."
      ]
     ]
    }

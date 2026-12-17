@@ -55,154 +55,434 @@
     ],
     "rows": [
      [
-      "Mix",
+      "Drone",
       "0–100 %",
       "A soft oscillator bed (a sine and slightly detuned saws) under your sound. 0 is none."
      ],
      [
-      "Delay Range",
-      "Long / Mid / Short",
-      "Up: one octave up. Centre: no shift. Down: one octave down."
+      "Pitch",
+      "-24–24 st",
+      "Pitch of the drone and the resonator, in semitones from a low C."
      ],
      [
-      "Delay Time",
-      "0–9",
+      "Loop",
+      "0–100 %",
       "How much of the captured loop is mixed in. Switch Loop Rec on, play, switch it off: the last stretch (up to 5 s) loops."
      ],
      [
-      "Delay",
-      "-100–100 %",
+      "Speed",
+      "-2–2 x",
       "Loop speed: 1 is normal, negative plays backwards, 0 stops it."
      ],
      [
-      "Reverb",
-      "-100–100 %",
+      "Tone",
+      "0–100 %",
       "One dial for the filter. Centre is open. Lower closes it (a darker sound), higher thins out the lows."
      ],
      [
-      "Pitch",
-      "-100–100 %",
+      "Echo",
+      "0–100 %",
       "How much the echo repeats and how loud it is."
      ],
      [
-      "Mod",
-      "-100–100 %",
+      "Fog",
+      "0–100 %",
       "A big soft reverb that smears everything. Higher is longer and wider."
      ],
      [
-      "Texture",
-      "-100–100 %",
-      "The balance between your sound and the effects. In Blend the level stays even all the way across; in Add your sound stays at full level and Mix sets how much effect is laid on top."
-     ],
-     [
-      "Color",
-      "-100–100 %",
-      "Holds what is in the delay and the reverb right now and loops it for ever. You can keep playing over it and sweep the Color; moving the Delay control afterwards does not lose it."
-     ],
-     [
-      "Motion",
-      "-100–100 %",
-      "On: records into the loop (up to 5 s). Off: the recorded sound starts looping."
+      "Mix",
+      "0–100 %",
+      "Dry and wet. The drone, loop, echo and fog are all on the wet side."
      ],
      [
       "Freeze",
       "on / off",
+      "Holds the echo and fog tails where they are, and stops new sound going in. Turn it off to let go."
+     ],
+     [
+      "Loop Rec",
+      "on / off",
+      "On: records into the loop (up to 5 s). Off: the recorded sound starts looping."
+     ],
+     [
+      "Model",
+      "Tape / BBD / Digital",
       "The character of the echo: Tape (warm, wobbling, darker each repeat), BBD (dark, gritty, old pedal) or Digital (clean)."
      ],
      [
-      "Mix Mode",
-      "Blend / Add",
-      "One of ten tempo-synced time steps of the Range. Changing it slides the echoes into the new time like a tape machine speeding up or slowing down."
+      "Echo Time",
+      "20–2000 ms",
+      "Echo time."
      ],
      [
-      "Texture Route",
-      "Post / Pre",
-      "0: two separate echoes, one for each side. 100: the echoes bounce from left to right."
+      "Spread",
+      "Ping-Pong / Dual / Wide",
+      "Ping-Pong bounces left and right. Dual runs two independent echoes (the right one a little shorter). Wide makes a stereo image from one echo."
      ],
      [
-      "Color Acts On",
-      "Master / Wet Only",
+      "Wobble Shape",
+      "Sine / Triangle / Smooth Random / Sample & Hold / Wow & Flutter / Follower",
       "The shape of the wobble on the echo time."
      ],
      [
-      "Delay Tone",
-      "800–18000 Hz",
+      "Wobble Rate",
+      "0.05–12 Hz",
       "How fast the echo time wobbles."
      ],
      [
-      "Delay Spread",
+      "Wobble Depth",
       "0–100 %",
       "How far the echo time wobbles. A little is tape age; a lot is seasick."
      ],
      [
-      "Reverb Size",
+      "Drive",
       "0–100 %",
       "Warm saturation inside the echo loop. It builds with the repeats."
      ],
      [
-      "Reverb Damping",
+      "Noise",
       "0–100 %",
       "Hiss and crackle inside the echo loop."
      ],
      [
-      "Color Resonance",
-      "0–100 %",
+      "Echo High-pass",
+      "20–2000 Hz",
       "Thins the lows out of each repeat so the echo does not turn to mud."
      ],
      [
-      "Mod Rate",
-      "2 bars / 1 bar / 1/2 bar / 1 beat / 1/2 beat / 1/4 beat",
+      "Echo Low-pass",
+      "500–18000 Hz",
       "Darkens each repeat. Lower is a softer, older echo."
+     ],
+     [
+      "Filter",
+      "Sweep / Low-pass / High-pass / Band-pass / Comb",
+      "Sweep: the Tone dial closes or opens the sound. The others are a plain filter with Tone as the cutoff. Comb rings at a pitch."
+     ],
+     [
+      "Resonance",
+      "0–100 %",
+      "How sharp the filter is."
+     ],
+     [
+      "Resonator",
+      "0–100 %",
+      "A ringing tuned body at the Pitch: the sound plays a note."
+     ],
+     [
+      "Resonator Decay",
+      "0.1–6 s",
+      "How long the ring lasts."
+     ],
+     [
+      "Drift",
+      "0–100 %",
+      "A slow random wander of the drone pitch, the filter and the echo time. It stops the bed sounding fixed."
+     ],
+     [
+      "Loop Source",
+      "Input / Output",
+      "What the loop records: the input, or the whole output (to build layers)."
+     ],
+     [
+      "Loop Position",
+      "Before Filter / After Resonator",
+      "Where the loop plays: before the filter (it is shaped by it) or after the resonator."
      ],
      [
       "Output",
       "-24–12 dB",
-      "Sweep: the Tone dial closes or opens the sound. The others are a plain filter with Tone as the cutoff. Comb rings at a pitch."
-     ],
-     [
-      "Follow Host Tempo",
-      "on / off",
-      "How sharp the filter is."
-     ],
-     [
-      "Free Tempo",
-      "40–240 bpm",
-      "A ringing tuned body at the Pitch: the sound plays a note."
-     ],
-     [
-      "LFO 1 Shape",
-      "Sine / Triangle / Saw Up / Saw Down / Square / Smooth Random / Sample & Hold",
-      "How long the ring lasts."
-     ],
-     [
-      "LFO 1 Rate",
-      "0.02–20 Hz",
-      "A slow random wander of the drone pitch, the filter and the echo time. It stops the bed sounding fixed."
-     ],
-     [
-      "LFO 1 Sync",
-      "on / off",
-      "What the loop records: the input, or the whole output (to build layers)."
-     ],
-     [
-      "LFO 1 Division",
-      "8 bars / 4 bars / 2 bars / 1 bar / 1/2 / 1/4 / 1/8 / 1/16",
-      "Where the loop plays: before the filter (it is shaped by it) or after the resonator."
-     ],
-     [
-      "LFO 1 Phase",
-      "0–100 %",
       "Output level."
      ],
      [
-      "LFO 2 Shape",
-      "Sine / Triangle / Saw Up / Saw Down / Square / Smooth Random / Sample & Hold",
+      "Drone Follow",
+      "0–100 %",
       "How much the drone's level follows the level of what goes in, quickly (about 60 ms to rise, half a second to fall). 0 is a steady drone; 100 fades it away in silence and brings it up with the sound."
      ],
      [
-      "LFO 2 Rate",
+      "Whorl Mix",
+      "0–100 %",
+      "The balance between your sound and the effects. In Blend the level stays even all the way across; in Add your sound stays at full level and Mix sets how much effect is laid on top."
+     ],
+     [
+      "Whorl Delay Range",
+      "Long / Mid / Short",
+      "The overall delay range: Long (up to about 10 seconds, for washes and loops), Mid (the usual musical echo) or Short (tight slapback down to metallic tones). The ranges overlap."
+     ],
+     [
+      "Whorl Delay Time",
+      "0–9",
+      "One of ten tempo-synced time steps of the Range. Changing it slides the echoes into the new time like a tape machine speeding up or slowing down."
+     ],
+     [
+      "Whorl Delay",
+      "-100–100 %",
+      "Up: clean echoes with long tails. Centre: no repeats. Down: distorted echoes, each repeat grittier and darker, like a worn tape."
+     ],
+     [
+      "Whorl Reverb",
+      "-100–100 %",
+      "Up: a natural, sustained hall. Centre: no reverb. Down: a gated reverb that sounds while you play and cuts off when you stop."
+     ],
+     [
+      "Whorl Pitch",
+      "-100–100 %",
+      "Up: one octave up. Centre: no shift. Down: one octave down."
+     ],
+     [
+      "Whorl Mod",
+      "-100–100 %",
+      "Up: a wide chorus. Centre: at rest. Down: a deep flanger."
+     ],
+     [
+      "Whorl Texture",
+      "-100–100 %",
+      "Left: a deep grainy rumble. Centre: none. Right: bright white noise."
+     ],
+     [
+      "Whorl Color",
+      "-100–100 %",
+      "A DJ filter with a little resonance. Left: low-pass. Centre: no filtering."
+     ],
+     [
+      "Whorl Motion",
+      "-100–100 %",
+      "Animates the Mix, the delay time, the repeats, the pitch, the mod and the texture at once. Left: random rhythmic steps (0.25 to 8 Hz). Right: a smooth sweep (0.05 to 2 Hz)."
+     ],
+     [
+      "Whorl Freeze",
+      "on / off",
+      "Holds what is in the delay and the reverb right now and loops it for ever. You can keep playing over it and sweep the Color; moving the Delay control afterwards does not lose it."
+     ],
+     [
+      "Whorl Mix Mode",
+      "Blend / Add",
+      "Blend: the classic dry and wet crossfade. Add: your sound stays at full level and Mix adds the effects on top (good under modulation)."
+     ],
+     [
+      "Whorl Texture Route",
+      "Post / Pre",
+      "Post: the texture sits on top of the finished mix. Pre: the texture feeds the effects, so the delay and reverb work on it. With nothing playing in, Pre makes Whorl a sound source: bring up Texture and sweep Color."
+     ],
+     [
+      "Whorl Color Acts On",
+      "Master / Wet Only",
+      "Master: the filter sweeps the whole mix, dry included. Wet Only: it shapes just the effects and leaves your sound alone."
+     ],
+     [
+      "Whorl Delay Tone",
+      "800–18000 Hz",
+      "How dark each repeat gets (a low-pass in the echo loop)."
+     ],
+     [
+      "Whorl Delay Spread",
+      "0–100 %",
+      "0: two separate echoes, one for each side. 100: the echoes bounce from left to right."
+     ],
+     [
+      "Whorl Reverb Size",
+      "0–100 %",
+      "The size of the room: small to a huge hall."
+     ],
+     [
+      "Whorl Reverb Damping",
+      "0–100 %",
+      "How much the reverb darkens as it fades."
+     ],
+     [
+      "Whorl Color Resonance",
+      "0–100 %",
+      "How much the Color filter sings at its cutoff."
+     ],
+     [
+      "Whorl Mod Rate",
+      "2 bars / 1 bar / 1/2 bar / 1 beat / 1/2 beat / 1/4 beat",
+      "How long one sweep of the chorus or flanger takes, in tempo divisions."
+     ],
+     [
+      "Whorl Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Whorl Follow Host Tempo",
+      "on / off",
+      "On: the delay and the tempo-synced modulation follow the host's tempo. Off, or if the host gives none: Free Tempo."
+     ],
+     [
+      "Whorl Free Tempo",
+      "40–240 bpm",
+      "The tempo used when Follow Host Tempo is off."
+     ],
+     [
+      "Whorl LFO 1–2 Shape",
+      "Sine / Triangle / Saw Up / Saw Down / Square / Smooth Random / Sample & Hold",
+      "The shape of the LFO: sine, triangle, saw up or down, square, smooth random (a wandering line) or sample and hold (random steps)."
+     ],
+     [
+      "Whorl LFO 1–2 Rate",
       "0.02–20 Hz",
-      ""
+      "The LFO speed in Hz (when Sync is off)."
+     ],
+     [
+      "Whorl LFO 1–2 Sync",
+      "on / off",
+      "On: the LFO runs in time with the tempo (Division) instead of in Hz."
+     ],
+     [
+      "Whorl LFO 1–2 Division",
+      "8 bars / 4 bars / 2 bars / 1 bar / 1/2 / 1/4 / 1/8 / 1/16",
+      "The length of one LFO cycle in tempo divisions (when Sync is on)."
+     ],
+     [
+      "Whorl LFO 1–2 Phase",
+      "0–100 %",
+      "Where in its cycle the LFO starts when playback starts, or the shift between the two LFOs."
+     ],
+     [
+      "Whorl Env Attack",
+      "1–500 ms",
+      "How fast the envelope follower rises when your sound gets louder."
+     ],
+     [
+      "Whorl Env Release",
+      "20–3000 ms",
+      "How fast the envelope follower falls when your sound gets quieter."
+     ],
+     [
+      "Whorl Env Sensitivity",
+      "0–100 %",
+      "How sensitive the envelope follower is. Higher reaches full from a quieter sound."
+     ],
+     [
+      "Whorl Random Rate",
+      "8 bars / 4 bars / 2 bars / 1 bar / 1/2 / 1/4 / 1/8 / 1/16",
+      "How often the random source picks a new value, in tempo divisions."
+     ],
+     [
+      "Whorl Random Glide",
+      "0–100 %",
+      "How much the random source glides between its values (0 steps, 100 a slow wander)."
+     ],
+     [
+      "Whorl LFO 1–2 > Mix",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl LFO 1–2 > Time",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl LFO 1–2 > Delay",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl LFO 1–2 > Reverb",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl LFO 1–2 > Pitch",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl LFO 1–2 > Mod",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl LFO 1–2 > Texture",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl LFO 1–2 > Color",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Envelope > Mix",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Envelope > Time",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Envelope > Delay",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Envelope > Reverb",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Envelope > Pitch",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Envelope > Mod",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Envelope > Texture",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Envelope > Color",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Random > Mix",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Random > Time",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Random > Delay",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Random > Reverb",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Random > Pitch",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Random > Mod",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Random > Texture",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+     ],
+     [
+      "Whorl Random > Color",
+      "-100–100 %",
+      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
      ]
     ]
    }

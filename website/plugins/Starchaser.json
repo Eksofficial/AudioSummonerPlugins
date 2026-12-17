@@ -57,92 +57,107 @@
      [
       "Day Length",
       "10–600 s",
-      "How long one day takes to play, from the first hour to the last."
+      "How long the bed is. The hours (Start Hour, Span) are laid out over this time, so a short bed can hold a whole day."
      ],
      [
       "Start Hour",
       "0–24 h",
-      "The hour of the day the bed starts at."
+      "The hour of the day the bed starts at (6 is sunrise, 12 noon, 18 sunset)."
      ],
      [
       "Span",
       "1–24 h",
-      "How much of the day one pass covers."
+      "How many hours the bed covers: 24 is a whole day, 4 is one dawn chorus."
      ],
      [
       "Density",
       "0–200 %",
-      "How many events happen overall. 100 % is each slot at its own Rate."
+      "How busy the sky is. Every rate is scaled by it."
      ],
      [
       "Flurries",
       "0–100 %",
-      "How often an event brings a few more right behind it, like a bird answering a bird."
+      "The chance that a sound becomes a flurry: a few more of the same, close together, drifting across the stereo field."
      ],
      [
       "Spacing",
       "0–8000 ms",
-      "How far apart the events in a flurry are."
+      "The shortest time between two single sounds of one kind (flurries ignore it). Longer keeps a sound from repeating like a machine."
      ],
      [
       "Pitch Spread",
       "0–12 st",
-      "How far each event may drift in pitch from your recording."
+      "How far each play wanders in pitch, up and down. 0 plays every sound as recorded."
      ],
      [
       "Level Variation",
       "0–100 %",
-      "How much louder and quieter the events are from one to the next."
+      "How much the level of each play varies."
      ],
      [
       "Width",
       "0–100 %",
-      "How widely events are scattered left to right."
+      "How widely the sounds are placed across the stereo field."
      ],
      [
       "Distance",
       "0–100 %",
-      "How far away events sound: duller, quieter, more room."
+      "Distance: how many of the sounds are far away. Far ones are quieter, darker and sit more in the room."
      ],
      [
       "Room",
       "0–100 %",
-      "How much of a shared room the events sit in."
+      "How much of the far sounds is room (a soft echoing space)."
      ],
      [
       "Loop",
       "on / off",
-      "Makes the render loop with no seam."
+      "On: the bed loops without a seam. Sounds that ring past the end carry over to the start, and the file you drag out loops. Off: it plays once and rings out."
      ],
      [
       "Seed",
       "0–999",
-      "The roll of the dice. The same seed always gives the same day."
+      "Which sky: the same seed always places the same sounds at the same times."
      ],
      [
       "Variations",
       "1–6",
-      "How many different days are exported at once."
+      "How many beds the drag-out makes, each from the next seed."
      ],
      [
       "Play With Song",
       "on / off",
-      "Starts the bed when the song starts."
+      "Starts the bed when the song starts and stops it when the song stops."
      ],
      [
       "Dry",
       "0–100 %",
-      "How much of your original track is heard along with the bed."
+      "How much of the track's own sound passes through. 100 leaves the track as it is and lays the bed over it."
      ],
      [
       "Output",
-      "-24 to +12 dB",
-      "The level of the bed."
+      "-24–12 dB",
+      "Output level."
      ],
      [
       "Ceiling",
-      "-12 to 0 dB",
-      "The loudest peak the bed may reach."
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Habit 1–8",
+      "All Day / Dawn / Morning / Midday / Afternoon / Dusk / Night / Daylight / Twilight / Midnight",
+      "When in the day this sound happens: all day, a burst at dawn or dusk, the daylight hours, night only, and so on."
+     ],
+     [
+      "Rate 1–8",
+      "0–60 /min",
+      "How many times a minute this sound happens at its busiest hour (the Density dial scales every sound together). 0 mutes it."
+     ],
+     [
+      "Level 1–8",
+      "-24–12 dB",
+      "Level of this sound in the bed."
      ]
     ]
    }

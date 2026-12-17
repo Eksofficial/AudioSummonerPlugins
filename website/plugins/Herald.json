@@ -145,9 +145,14 @@
       "Auto (use this): press play and Herald levels each line live and remembers it by its place on the timeline; the next time that stretch plays (a loop, a replay, a bounce) it plays the remembered lines exactly. Edit or move the audio and those lines are learned again. Live: levels from the delay only, remembers nothing."
      ],
      [
+      "Scan",
+      "on / off",
+      "Scanned mode only: while on, playing the timeline records its lines into the map saved with the session. Play the region once, then turn it off."
+     ],
+     [
       "Delay",
       "250 ms / 600 ms / 1.5 s",
-      "Scanned mode only: while on, playing the timeline records its lines into the map saved with the session. Play the region once, then turn it off."
+      "How far ahead Herald listens before it sets a line's level: 250 ms, 600 ms or 1.5 s. Your DAW compensates this delay, so the track stays in sync. Longer hears more of each line before it starts."
      ]
     ]
    }

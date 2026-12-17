@@ -113,13 +113,8 @@
       "How fast the tone water follows the sound and returns to flat when it goes quiet."
      ],
      [
-      "Zone 1 | 2",
+      "Zone 1–2–3 | 2",
       "60–1000 Hz",
-      ""
-     ],
-     [
-      "Zone 2 | 3",
-      "1000–10000 Hz",
       "Where the sound splits into three zones for Loudness, Squash, Splash, Pool and Hush. These are also walls in the tank. Zone 2 | 3 is kept at least 1.5 times Zone 1 | 2 (Zone 1 | 2 at 800 Hz with Zone 2 | 3 at 1000 Hz splits at 800 Hz and 1200 Hz)."
      ],
      [
@@ -173,17 +168,7 @@
       "A denoiser in front of the dynamics. Each zone that is quieter than a floor is turned down before Loudness, Squash and the rest see it, so a boost does not lift the noise with it. The floor rises from very quiet to a firm gate as you turn it up; 0 is off."
      ],
      [
-      "Zone 1 Push",
-      "-24–24 dB",
-      ""
-     ],
-     [
-      "Zone 2 Push",
-      "-24–24 dB",
-      ""
-     ],
-     [
-      "Zone 3 Push",
+      "Zone 1–3 Push",
       "-24–24 dB",
       "Pushes this zone harder (or less) into the dynamics."
      ],
@@ -233,24 +218,34 @@
       "One control for the direction: left REMOVES (tames loud bands, drains quiet debris, a little squash), right ADDS (emphasizes what stands out, lifts quiet bands, adds loudness and air). 0 is neutral. It works on top of the other controls."
      ],
      [
-      "Zone 1 Splash",
+      "Zone 1–3 Splash",
       "-100–100 %",
-      ""
+      "Zone Splash: this zone's own transient attack, added to the master Splash. Shape the front of the lows, mids or highs of every hit separately."
      ],
      [
-      "Zone 2 Splash",
+      "Zone 1–3 Pool",
       "-100–100 %",
-      ""
+      "Zone Pool: this zone's own sustain, added to the master Pool. Lengthen the tail of the lows and tighten the highs, or the other way round."
      ],
      [
-      "Zone 3 Splash",
-      "-100–100 %",
+      "Push",
+      "0–30 dB",
       "Gain into the squash and the ceiling, after the tone and before the zones, as on Matterize: the sound gets much louder, the squash grabs harder and the ceiling holds the top. Output is not turned down for you."
      ],
      [
-      "Zone 1 Pool",
-      "-100–100 %",
+      "Clip",
+      "0–100 %",
       "A soft clip at the ceiling before the limiter: rounds the peaks off so the limiter has less to do and the sound stays loud and dense."
+     ],
+     [
+      "Materials",
+      "on / off",
+      "Fill the vessel with a material instead of a liquid. Materials move the gain like a heap: it sticks, then slips, then settles. Off: the seven liquids, exactly as before."
+     ],
+     [
+      "Material",
+      "Sand / Dirt / Gravel / Clay / Rock / Iron filings",
+      "What fills the vessel (with Materials on). Sand: fine, quick, a little grit. Dirt: thick and slow, soaks up the tone."
      ]
     ]
    }
