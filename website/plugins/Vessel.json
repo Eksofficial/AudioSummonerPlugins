@@ -200,7 +200,7 @@
      [
       "Output",
       "-36–24 dB",
-      "Output level."
+      "Output level. With Match on, a trim around the matched level."
      ],
      [
       "Ceiling",
@@ -246,6 +246,11 @@
       "Material",
       "Sand / Dirt / Gravel / Clay / Rock / Iron filings",
       "What fills the vessel (with Materials on). Sand: fine, quick, a little grit. Dirt: thick and slow, soaks up the tone."
+     ],
+     [
+      "Match",
+      "on / off",
+      "Holds the loudness of the output at the loudness of the input, so a tone or dynamics change is heard as a change of sound, not of level. Output trims from there."
      ]
     ]
    }
@@ -305,6 +310,14 @@
     "Storm: Rolling",
     "Storm: Whiplash",
     "Voice: Telephone"
+   ]
+  },
+  {
+   "title": "New in 2.8.0",
+   "bullets": [
+    "**Splash and Pool** are much stronger. Splash +100 sharpens a hit by about 12 dB of crest, and Pool moves the tail by up to about 20 dB. Sessions that use them sound different.",
+    "**Match** holds the loudness of the output at the loudness of the input, so a tone or dynamics change is heard as a change of sound and not of level. Output trims from there. It is off by default; the Tame, Emphasize, Glue, Morph, Take Away and Give Life presets switch it on.",
+    "Punch: Sharper Hits, Zones: Kick Thump, Snare Snap, Loud: Slam and Emphasize: Presence were retuned for the new shaper."
    ]
   },
   {
