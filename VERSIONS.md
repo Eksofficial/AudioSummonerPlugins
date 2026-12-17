@@ -99,7 +99,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.12.0 |
 | | | Throng | 1.1.0 |
 | | | Conflagration | 0.13.0 |
-| | | Sanctum | 0.13.0 |
+| | | Sanctum | 0.14.0 |
 | | | Gurdy | 0.6.0 |
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
@@ -151,6 +151,11 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 ### Siegecraft 2.13.0 (2026-12-16): 12 presets for controls no preset used
 - New presets (35 to 47): Flank Left Slow Walk, Flank Right Short Dash (Route, Route Length, Walk Time at both ends, wall / cavalry / archer bearings behind you), Pushed Back and Advance of the Host (Tide at -100 and +100), Siege From The Rear (siege bearing 170), Whisper Before Dawn (Murmur 100, Fury 3, Roar 0), Close and Clear (Fury 100, Haze 5, Echo 0, decay 0.3 s), Short Wave Fast Battle (Wave Length 20, Drum Sync), One Long Campaign (Wave Length 240), Battle Under Your Sound (Dry 50), Loaded Sounds Only (From Input off), Safe Ceiling (Ceiling -6). Old presets untouched.
 - Offline render of every preset (`tests/t_sgc.cpp`): no NaN, CPU 2 to 6 %, same seed repeats. Synthetic sound only; not heard in a DAW.
+
+### Sanctum 0.14.0 (2026-12-17): the Bakelite ball switch
+- Every card's IN/OUT switch (and Echoes' Ping, Measure's True Peak) is now a chunkier Bakelite ball: a big black ball on a short steel stem with a brass collar, on a brass nut a third wider. Kristoff's pick of four mockups. Only the 23 switch sprites changed, rendered at each card's own switch position with the cards' light and shadow; plates, layout and code untouched. Flagellant keeps its own switch.
+- `art/blender/scene.py` `toggle()` builds the ball, so a card re-export gives the same switch.
+- Not built here; not seen in a DAW.
 
 ### Sanctum 0.13.0 (2026-12-17): polish before 1.0
 - The IN/OUT switches: the bat and its shadow were long enough to sit on the O of OUT. All 23 switch sprites (every card but Flagellant, which has its own) are redrawn with the bat shortened toward its pivot (`art` frames scaled 0.6 about the pivot past the collar), so OUT and IN stay clear in both positions.
