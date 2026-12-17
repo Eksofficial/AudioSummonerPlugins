@@ -57,7 +57,7 @@ namespace vsl
         //======================================================================
         void prepare (double sampleRate)
         {
-            sr = sampleRate; dt = 1.0 / sr;
+            sr = sampleRate; dt = 1.0 / sr; mK = 1.0 / (0.4 * sr); mG = 1.0 / (0.3 * sr);
             tickLen = std::max (1, (int) std::lround (sr / 60.0));
             prepareBands (32);
             limiter.prepareBassSafe (sr);
@@ -89,7 +89,7 @@ namespace vsl
 
         void reset()
         {
-            resetBank();
+            resetBank(); eMi = eMo = 0.0; mGdb = 0.0;
             toneFade = 1.0; pendingB = B; holdCnt = 0;
             pkL = pkR = 0.0;
             osL.reset(); osR.reset(); osLive = false; for (auto& o : osSz) o.reset(); for (auto& o : osClip) o.reset(); szLive = clipLive = false;
@@ -157,7 +157,7 @@ namespace vsl
             dynTarget = (loud > 0.0 || squash > 0.0 || splash != 0.0 || pool != 0.0 || anyZone || hush > 0.0 || heat > 0.0 || sizzle > 0.0 || anyTrim) ? 1.0 : 0.0;
 
             mixT = prm[pMix] * 0.01; listen = prm[pListen] > 0.5f;
-            outGain = std::pow (10.0, prm[pOutput] / 20.0);
+            outGain = std::pow (10.0, prm[pOutput] / 20.0); matchT = prm[pMatch] > 0.5f ? 1.0 : 0.0;
             ceilLin = std::pow (10.0, prm[pCeiling] / 20.0);
             ceilDb = prm[pCeiling];
             pushT = std::pow (10.0, prm[pPush] / 20.0); clipT = prm[pClip] * 0.01;
@@ -282,9 +282,9 @@ namespace vsl
                     z.g += z.gv * dt;
                     z.g = clampd (z.g, -48.0, 30.0);
                     // the transient layer has its own spring that is fast both ways (a boost on a hit must arrive with the hit)
-                    z.gxv += (wAtt * wAtt * (z.gxT - z.gx) - 2.0 * zeta * wAtt * z.gxv) * dt;
+                    z.gxv += (wTr * wTr * (z.gxT - z.gx) - 2.0 * 0.8 * wTr * z.gxv) * dt;
                     z.gx += z.gxv * dt;
-                    z.gx = clampd (z.gx, -24.0, 24.0);
+                    z.gx = clampd (z.gx, -30.0, 30.0);
                     double gl = std::exp ((z.g + z.gx) * 0.11512925);
                     if (grain > 0.0)
                     {
@@ -323,7 +323,19 @@ namespace vsl
             double oL = inL + (yL - inL) * mixS, oR = inR + (yR - inR) * mixS;
             if (lisS >= 1.0) { oL = yL - inL; oR = yR - inR; }
             else if (lisS > 0.0) { oL += ((yL - inL) - oL) * lisS; oR += ((yR - inR) - oR) * lisS; }
-            const double og = toneFade < 1.0 ? outS * toneFade : outS;
+            // Match (2.8.0): the loudness of what goes out is held at the loudness of what came in (about 0.4 s window, up to 42 dB down and 30 up)
+            {
+                matchS += (matchT - matchS) * 0.0005;
+                eMi += mK * ((inL * inL + inR * inR) - eMi); eMo += mK * ((oL * oL + oR * oR) - eMo);
+                if (matchS > 1.0e-4 || matchT > 0.0)
+                {
+                    if (eMi > 1.0e-9 && eMo > 1.0e-10) { const double t = clampd (10.0 * std::log10 (eMi / eMo), -42.0, 30.0); mGdb += (t - mGdb) * mG; }
+                    else mGdb *= 0.9999;
+                }
+                else mGdb = 0.0;
+            }
+            const double mGain = matchS > 1.0e-4 ? std::exp (mGdb * matchS * 0.11512925) : 1.0;
+            const double og = (toneFade < 1.0 ? outS * toneFade : outS) * mGain;
             double io[2] = { oL * og, oR * og };
             limiter.process (io, 2);
             if (! std::isfinite (io[0]) || ! std::isfinite (io[1])) poisoned = true;   // (a safety net: the inputs are cleaned above)
@@ -382,9 +394,9 @@ namespace vsl
             fa2 = 1.0 - std::exp (-1.0 / (sr * 0.0005 * lq.envMul));
             const double rz[3] = { 0.020, 0.008, 0.005 };   // the bass zone releases slower so a low note's ripple is not read as a hit
             for (int z = 0; z < 3; ++z) frz[z] = 1.0 - std::exp (-1.0 / (sr * rz[z] * lq.envMul));
-            sa = 1.0 - std::exp (-1.0 / (sr * 0.015 * lq.envMul));
-            sr_ = 1.0 - std::exp (-1.0 / (sr * 0.120 * lq.envMul));
-            wAtt = 5.0 / (lq.attMs * 0.001); wRel = 5.0 / (lq.relMs * 0.001); zeta = lq.zeta;
+            sa = 1.0 - std::exp (-1.0 / (sr * 0.045 * lq.envMul));
+            sr_ = 1.0 - std::exp (-1.0 / (sr * 0.350 * lq.envMul));
+            wAtt = 5.0 / (lq.attMs * 0.001); wTr = std::max (wAtt, 5.0 / 0.0015); wRel = 5.0 / (lq.relMs * 0.001); zeta = lq.zeta;
         }
 
         void buildSplit (double c1, double c2)
@@ -524,12 +536,13 @@ namespace vsl
                 z.lf = Lf; z.lc = Lc; z.ls = Ls;
                 double g = 0.0, tr = 0.0;
                 if (squash > 0.0) g += kneeComp (Lc, thrDyn, ratio);
-                const double dl = Lf - Ls;                          // > 0 on a hit's front, < 0 in its tail; 1.5 dB of dead zone
+                const double dl = Lf - Ls;                          // > 0 on a hit's front, < 0 in its tail (2.8.0: a 0.5 dB dead zone, a stronger slope, up to 24 dB)
                 if (zSplash[zn] != 0.0 || zPool[zn] != 0.0)
                 {
-                    const double present = clampd ((Lf + 80.0) / 20.0, 0.0, 1.0);   // no shaping of near-silence, so a tail never leaves a boost armed for the next hit
-                    const double tailLeft = clampd ((24.0 + dl) / 12.0, 0.0, 1.0);   // a tail more than 24 dB under the pool has ended: fade the boost out
-                    tr = present * (zSplash[zn] * clampd (dl - 1.5, 0.0, 12.0) + zPool[zn] * clampd (-dl - 1.5, 0.0, 12.0) * tailLeft);
+                    const double present = clampd ((Lf + 72.0) / 14.0, 0.0, 1.0);   // no shaping of near-silence, so a tail never leaves a boost armed for the next hit
+                    const double tailLeft = clampd ((36.0 + dl) / 14.0, 0.0, 1.0);   // a tail far under the pool has ended: fade the boost out
+                    auto soft = [] (double x) { return 24.0 * std::tanh (x / 24.0); };
+                    tr = present * (zSplash[zn] * (zSplash[zn] > 0.0 ? 3.0 : 1.7) * soft (std::max (dl - 0.5, 0.0)) + zPool[zn] * 1.7 * soft (std::max (-dl - 0.5, 0.0)) * tailLeft);
                 }
                 if (hush > 0.0)                                      // Hush, a denoiser in front of the dynamics: the floor rises from -78 to -40 dB, and each dB under it is turned down 2 dB more (an expander, up to 30 dB)
                 {
@@ -539,7 +552,7 @@ namespace vsl
                 const double Lo = Lc + g + tr, cz = ceilDb - 3.0;
                 if (Lo > cz) g -= (Lo - cz) * 0.95;
                 zone[zn].gT = clampd (g, -48.0, 24.0);
-                zone[zn].gxT = clampd (tr, -24.0, 24.0);
+                zone[zn].gxT = clampd (tr, -30.0, 30.0);
             }
         }
 
@@ -653,12 +666,13 @@ namespace vsl
         double loud = 0, squash = 0, heat = 0, splash = 0, pool = 0, hush = 0, thrDyn = -18, ratio = 1;
         double gaG = 0.04, grG = 0.001, opK = 0.02, clK = 0.0004;
         double pushT = 1.0, pushS = 1.0, clipT = 0.0, clipS = 0.0, pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
-        double fa = 0.1, fr = 0.01, fa2 = 0.2, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wRel = 40, zeta = 0.85, stick = 0.0, repose = 0.0, grain = 0.0;
+        double fa = 0.1, fr = 0.01, fa2 = 0.2, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wTr = 3300, wRel = 40, zeta = 0.85, stick = 0.0, repose = 0.0, grain = 0.0;
         uint32_t rng = 0x9e3779b9u;
         bool dynWasOn = false, poisoned = false, haveParams = false;
         double pkL = 0.0, pkR = 0.0, meterFall = 0.99995;   // the output meter
         // smoothed controls and the Bands fade
         double dynK = 0.002, lvlFall = 0.9996, smC = 0.002, gC = 0.05, fadeStep = 0.004, fadeUp = 0.0025, toneFade = 1.0;
+        double matchT = 0.0, matchS = 0.0, eMi = 0.0, eMo = 0.0, mGdb = 0.0, mK = 0.0001, mG = 0.0002;
         double outS = 1.0, mixS = 1.0, lisS = 0.0, ceilS = 0.966, c1s = 250.0, c2s = 2500.0, tgtC1 = 250.0, tgtC2 = 2500.0;
         int pendingB = 32, holdCnt = 0, holdLen = 144;
         sk::Limiter limiter;

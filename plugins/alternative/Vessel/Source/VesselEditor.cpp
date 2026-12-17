@@ -584,6 +584,7 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     row (0, pSizzle, kParams[pSizzle].name);
     row (0, pStorm, kParams[pStorm].name);
     row (0, pPush, kParams[pPush].name);
+    toggle (0, pMatch, kParams[pMatch].name);
     row (0, pOutput, kParams[pOutput].name);
 
     finish();
