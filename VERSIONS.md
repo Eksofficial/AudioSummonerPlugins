@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.23.0 |
-| | | Vessel | 2.7.0 |
+| | | Vessel | 2.7.1 |
 | | | Exorcist | 2.3.0 |
 | | | Herald | 1.8.0 |
 | | | Coven | 1.9.0 |
@@ -187,6 +187,9 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 - Out has a Pan dial (50 % is the old sound, bit for bit) and L / R peak meters.
 - Cards snap to the edges and centres of their neighbours, else to an 8-unit grid (Alt moves freely) with guide lines; TIDY re-places the whole patch.
 - All 63 preset layouts regenerated for the new card sizes (0 cables over a card, 0 overlaps). Offline tests pass, with new ones for bypass and the saved flags (synthetic signals); the window was drawn on Linux, not used with a mouse or run in a DAW.
+
+### Vessel 2.7.1 (2026-12-17): the gear panel fits the window
+- The gear's panel was one column of 12 rows (330 px tall); under the window's top edge the callout was cut short and the last rows (Wall Height, Wall Leak, Lock) were drawn outside it, over the cards. It is now two columns of six rows (about 170 px). Layout only; the sound is unchanged.
 
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.

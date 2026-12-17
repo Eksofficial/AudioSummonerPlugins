@@ -121,12 +121,13 @@ namespace
               wallLeak (p, pWallLeak, kParams[pWallLeak].name), lock (p, p.lockParam(), "Lock Randomness")
         {
             for (juce::Component* c : all()) addAndMakeVisible (c);
-            setSize (340, 10 + 26 * 12 + 10);
+            setSize (620, 10 + 26 * 6 + 10);
         }
         void resized() override
         {
-            int y = 10;
-            for (juce::Component* c : all()) { c->setBounds (10, y, getWidth() - 20, 22); y += 26; }
+            // two columns of six rows, so the callout fits under the window's top edge
+            const int colW = (getWidth() - 30) / 2; int i = 0;
+            for (juce::Component* c : all()) { c->setBounds (10 + (i / 6) * (colW + 10), 10 + (i % 6) * 26, colW, 22); ++i; }
         }
         void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
 
