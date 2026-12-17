@@ -99,7 +99,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.12.0 |
 | | | Throng | 1.1.0 |
 | | | Conflagration | 0.13.0 |
-| | | Sanctum | 0.12.0 |
+| | | Sanctum | 0.13.0 |
 | | | Gurdy | 0.6.0 |
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
@@ -151,6 +151,11 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 ### Siegecraft 2.13.0 (2026-12-16): 12 presets for controls no preset used
 - New presets (35 to 47): Flank Left Slow Walk, Flank Right Short Dash (Route, Route Length, Walk Time at both ends, wall / cavalry / archer bearings behind you), Pushed Back and Advance of the Host (Tide at -100 and +100), Siege From The Rear (siege bearing 170), Whisper Before Dawn (Murmur 100, Fury 3, Roar 0), Close and Clear (Fury 100, Haze 5, Echo 0, decay 0.3 s), Short Wave Fast Battle (Wave Length 20, Drum Sync), One Long Campaign (Wave Length 240), Battle Under Your Sound (Dry 50), Loaded Sounds Only (From Input off), Safe Ceiling (Ceiling -6). Old presets untouched.
 - Offline render of every preset (`tests/t_sgc.cpp`): no NaN, CPU 2 to 6 %, same seed repeats. Synthetic sound only; not heard in a DAW.
+
+### Sanctum 0.13.0 (2026-12-17): polish before 1.0
+- The IN/OUT switches: the bat and its shadow were long enough to sit on the O of OUT. All 23 switch sprites (every card but Flagellant, which has its own) are redrawn with the bat shortened toward its pivot (`art` frames scaled 0.6 about the pivot past the collar), so OUT and IN stay clear in both positions.
+- The footer reads at the cards' size: the Side Chapel line 10 to 12.5 px, match / latency 11.5 px, the out label and dBTP 11 to 12 px. With bay VII empty the line says how the chapel works instead of "through VII EMPTY". The word "parallel:" is gone (the label already says Side Chapel).
+- Engine unchanged. `tests/t_sanctum.cpp` passes. Window not built here; not seen in a DAW.
 
 ### Sanctum 0.12.0 (2026-12-16): ten "Peasant" chain presets
 - New chain presets at the end of the list (old indices unchanged): Peasant, Scroll Reader / Mud Mage Voice / Pit Drums / Siege-Proof Hovel / Dungeon Song / Blight Bus / Heretic Shout / Wickermech Guitar / Village Fair Bus / Goat Return Vocal. Gritty, earthy chains for folk-metal and medieval-story sound, built only from the existing cards (Age Worn or Relic, Rust and Fold saturation, Crypt room, Scroll tape, Choir gangs, Echoes). No UI, card or engine change.
