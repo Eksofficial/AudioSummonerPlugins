@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.23.0 |
-| | | Vessel | 2.7.0 |
+| | | Vessel | 2.7.1 |
 | | | Exorcist | 2.3.0 |
 | | | Herald | 1.8.0 |
 | | | Coven | 1.9.0 |
@@ -98,8 +98,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.14.0 |
 | | | Thud | 1.12.0 |
 | | | Throng | 1.1.0 |
-| | | Conflagration | 0.12.0 |
-| | | Sanctum | 0.12.0 |
+| | | Conflagration | 0.13.0 |
+| | | Sanctum | 0.14.0 |
 | | | Gurdy | 0.6.0 |
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
@@ -107,6 +107,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Blinkstep | 0.1.0 |
 | | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
+| | | Ashes | 0.1.0 |
 | DownmixCheck | 1.13.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
@@ -117,6 +118,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Ashes 0.1.0 (2026-12-17): a new free resynth
+- **Ashes 0.1.0** (`instruments`, a kit instrument on the wide Hand; `docs/ASHES.md`): drop up to two sounds (pages A and B, 30 s each,
+  saved with the session); Ashes reads them and plays them from MIDI, rebuilt by one of four methods: Gilded (96 tracked sine partials plus
+  noise in 32 bands), Tapestry (48 resonators shaped by the sound's spectrum), Voice (a vocoder on Buzz, Pulse, Saws or Noise) and Pages
+  (64 single-cycle tables). Blend morphs A into B; Start, Speed (independent of pitch), Freeze, End (Hold, Fade, Loop, Bounce); Pitch,
+  Formant and Keep Formants; Prism, Twins, Comb, Pluck, Blur, Choir; paint on a page to cut or raise parts of the sound; envelope, filter,
+  Mono and Glide, Drift. 16 voices, 16 presets. The window is an illuminated manuscript: the scribe copies each sound onto its page, the old
+  page burns, a candle burns where each note reads, and the middle shows the method at work (gold leaves, a loom, a mask, a book).
+- Tuned for words: a 5.3 ms hop and a short window above 700 Hz for consonants. Synthetic speech (espeak-ng) through Gilded scores STOI 0.905
+  (speech with white noise at 5 dB SNR scores 0.941); Tapestry 0.84, Voice 0.82; Pages 0.55 (not meant for words). Engine tested offline
+  with synthetic signals (`tests/ashes_test.cpp`); window drawn on Linux.
+- In `CMakeLists.txt`, `build-instruments.yml` and Build Set 5 (91, by hand). Free, no key.
 
 ### Vessel 2.6.0 (2026-12-16): 14 new presets, 7 old ones tuned
 Owner asked for a check of the preset values and a wider spread of the controls. Audit: nearly every preset sat at a control's end stop; Ichor and Pitch were never used (Elixir once), Mix and Extra Wall never, Ceiling was always -1 dB, no low crossover, Storm only at 70 and 100, Hush only at 100.
@@ -152,9 +166,30 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 - New presets (35 to 47): Flank Left Slow Walk, Flank Right Short Dash (Route, Route Length, Walk Time at both ends, wall / cavalry / archer bearings behind you), Pushed Back and Advance of the Host (Tide at -100 and +100), Siege From The Rear (siege bearing 170), Whisper Before Dawn (Murmur 100, Fury 3, Roar 0), Close and Clear (Fury 100, Haze 5, Echo 0, decay 0.3 s), Short Wave Fast Battle (Wave Length 20, Drum Sync), One Long Campaign (Wave Length 240), Battle Under Your Sound (Dry 50), Loaded Sounds Only (From Input off), Safe Ceiling (Ceiling -6). Old presets untouched.
 - Offline render of every preset (`tests/t_sgc.cpp`): no NaN, CPU 2 to 6 %, same seed repeats. Synthetic sound only; not heard in a DAW.
 
+### Sanctum 0.14.0 (2026-12-17): the Bakelite ball switch
+- Every card's IN/OUT switch (and Echoes' Ping, Measure's True Peak) is now a chunkier Bakelite ball: a big black ball on a short steel stem with a brass collar, on a brass nut a third wider. Kristoff's pick of four mockups. Only the 23 switch sprites changed, rendered at each card's own switch position with the cards' light and shadow; plates, layout and code untouched. Flagellant keeps its own switch.
+- `art/blender/scene.py` `toggle()` builds the ball, so a card re-export gives the same switch.
+- Not built here; not seen in a DAW.
+
+### Sanctum 0.13.0 (2026-12-17): polish before 1.0
+- The IN/OUT switches: the bat and its shadow were long enough to sit on the O of OUT. All 23 switch sprites (every card but Flagellant, which has its own) are redrawn with the bat shortened toward its pivot (`art` frames scaled 0.6 about the pivot past the collar), so OUT and IN stay clear in both positions.
+- The footer reads at the cards' size: the Side Chapel line 10 to 12.5 px, match / latency 11.5 px, the out label and dBTP 11 to 12 px. With bay VII empty the line says how the chapel works instead of "through VII EMPTY". The word "parallel:" is gone (the label already says Side Chapel).
+- Engine unchanged. `tests/t_sanctum.cpp` passes. Window not built here; not seen in a DAW.
+
 ### Sanctum 0.12.0 (2026-12-16): ten "Peasant" chain presets
 - New chain presets at the end of the list (old indices unchanged): Peasant, Scroll Reader / Mud Mage Voice / Pit Drums / Siege-Proof Hovel / Dungeon Song / Blight Bus / Heretic Shout / Wickermech Guitar / Village Fair Bus / Goat Return Vocal. Gritty, earthy chains for folk-metal and medieval-story sound, built only from the existing cards (Age Worn or Relic, Rust and Fold saturation, Crypt room, Scroll tape, Choir gangs, Echoes). No UI, card or engine change.
 - `tests/t_sanctum.cpp`: 2123 checks pass (finite, level, silence in / out) on synthetic sound. Not heard.
+
+### Conflagration 0.13.0 (2026-12-17): a workflow closer to a modular playground
+- Every card has a title bar with four small buttons: ? (opens the card's help), collapse (hides the dials, keeps the jacks), power (bypass: audio ports pass their input dry, everything else goes quiet, with a 3 ms glide) and remove. Power and collapse are saved in the patch (`o` and `c` lines; older versions ignore them) and also sit in the right-click menu.
+- Cards are 196 wide with a tagline, a screen, dials with real-unit read-outs (Hz, ms, dB, rate) and a labelled INPUTS / OUTPUTS jack strip along the bottom. Each of the five families (Source, Control, Shape, Time, Mix) has its own tint and grain.
+- A live display per card: Filter draws its response curve and Drive its transfer curve; the others keep their scope.
+- Out has a Pan dial (50 % is the old sound, bit for bit) and L / R peak meters.
+- Cards snap to the edges and centres of their neighbours, else to an 8-unit grid (Alt moves freely) with guide lines; TIDY re-places the whole patch.
+- All 63 preset layouts regenerated for the new card sizes (0 cables over a card, 0 overlaps). Offline tests pass, with new ones for bypass and the saved flags (synthetic signals); the window was drawn on Linux, not used with a mouse or run in a DAW.
+
+### Vessel 2.7.1 (2026-12-17): the gear panel fits the window
+- The gear's panel was one column of 12 rows (330 px tall); under the window's top edge the callout was cut short and the last rows (Wall Height, Wall Leak, Lock) were drawn outside it, over the cards. It is now two columns of six rows (about 170 px). Layout only; the sound is unchanged.
 
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.
@@ -1684,6 +1719,7 @@ The three were plain JUCE buttons (system font, flat navy). They are now `MzText
 
 ### Vessel 2.8.0: a stronger transient shaper and Match (2026-12-17; engine and 51 presets tested offline on synthetic signals and white noise (`tests/t_presets.cpp`, `tests/t_sweep.cpp`); not built for a DAW, not heard)
 - Splash and Pool rebuilt: a 0.5 dB dead zone (was 1.5), a stronger slope (Splash 3x up, 1.7x down; Pool 1.7x), up to 24 dB with a soft curve (was 12 dB hard), a slow reference of 45 ms / 350 ms (was 15 / 120) so the shaping lasts the whole hit, and the transient gain follows in 1.5 ms whatever the Liquid. On pulsed white noise Splash +100 raises crest about 12 dB, Pool +/-100 moves the loudness range by about 20 dB. Sessions and presets that use Splash or Pool sound different.
+- Includes 2.7.1 (the gear panel in two columns).
 - New Match (toggle, last parameter, off by default so old sessions load): the output loudness is held at the input loudness (0.4 s window, 42 dB down to 30 dB up); Output trims from there. On in the Tame, Emphasize, Glue, Morph, Take Away and Give Life presets (their fixed Output offsets are gone); Level: Even It Out keeps its Output. Bass and vocal test lines still sit a few dB off on some presets (Match follows a 0.4 s average).
 - Retuned: Punch: Sharper Hits (Output), Zones: Kick Thump, Snare Snap (Output), Loud: Slam (Splash 50), Emphasize: Presence (Output trim).
 

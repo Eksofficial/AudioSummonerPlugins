@@ -61,6 +61,7 @@ public:
     void dropModule (const std::string& type, juce::Point<int> localPos);
     void slotMenu (juce::Component* anchor);
     void fit();
+    void tidy();                                               // the autolayout: no card over another, no cord across a card
     void copyPatch();
     void pastePatch();
     void clearPatch();
@@ -98,6 +99,13 @@ private:
     const Info* info (int id) const { auto it = infos.find (id); return it == infos.end() ? nullptr : &it->second; }
 
     // geometry (world coordinates)
+    cfl::lay::Dims dimsOf (int id) const;
+    static juce::Rectangle<float> buttonRect (juce::Rectangle<float> card, int i);        // the four small buttons in a card's head: help, collapse, power, remove
+    int hitButton (juce::Point<float> w, int& id) const;                                 // -1, or 0..3 and the card
+    void drawButtons (juce::Graphics&, int id, juce::Rectangle<float> card);
+    void drawScreen (juce::Graphics&, int id, juce::Rectangle<float> box, juce::Colour tint);
+    void showHelp (int id);
+    void snapCard (int id, float& x, float& y, bool free);                               // grid and alignment with the other cards, with guide lines
     float cardHeight (int id) const;
     juce::Rectangle<float> cardRect (int id) const;
     juce::Point<float> jackPos (int id, int port, bool isOut) const;
@@ -149,6 +157,8 @@ private:
     Drag drag = Drag::none;
     int dragM = -1, dragK = -1, selected = -1, lastM = -1, lastK = -1, hoverFuse = -1;
     JackHit hoverJack;
+    struct BtnHit { int id = -1, i = -1; } hoverBtn;
+    std::vector<juce::Line<float>> guides;                    // the lines a card being dragged has snapped to
     float dragVal0 = 0.0f;
     juce::Point<float> dragScreen0, dragWorld0, viewAt0, cardAt0, mouseNow;
     JackHit fuseFrom;

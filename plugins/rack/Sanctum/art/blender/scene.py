@@ -205,15 +205,21 @@ def slider(c, vertical=True):
     return at(o, x, y)
 
 def toggle(c):
-    R = L(c.get("tr", 20)); B = 1.3 * R   # the wide plates: nut and bat a third bigger across, the bat no longer (so it keeps clear of the labels)
-    nut = P.lathe("nut", [(0, 0), (B * 0.4, 1.0), (B * 0.95, 1.0), (B, 0.8), (B, 0.1), (B * 0.95, 0)], 6, MAT("steel"))
+    # 0.14: the Bakelite ball (Kristoff's pick of four): a big black ball on a short steel stem, a brass collar and a brass
+    # nut a third wider. The stem is short so the ball stays clear of the IN / OUT labels in both positions.
+    R = L(c.get("tr", 20)); B = 1.3 * R; Bn = 1.35 * B
+    nut = P.lathe("nut", [(0, 0), (Bn * 0.4, 1.0), (Bn * 0.95, 1.0), (Bn, 0.8), (Bn, 0.1), (Bn * 0.95, 0)], 6, MAT("brass"))
     nut.rotation_euler[2] = math.radians(30)
     bush = P.lathe("bush", [(0.42 * B, 2.6), (0.5 * B, 2.5), (0.5 * B, 0.9)], 48, MAT("steel"), mod=lambda th, r, z: 0.03 * B * np.sin(z * 18))
     up = c.get("v", 1) == 1
-    bat = P.lathe("bat", [(0, 6.2), (0.14 * B, 6.15), (0.2 * B, 5.9), (0.2 * B, 5.6), (0.12 * B, 5.3), (0.09 * B, 1.5), (0.14 * B, 1.0)], 48, MAT("steel"))
+    stem = P.lathe("stem", [(0, 1.5), (0.17 * B, 1.5), (0.17 * B, 0.9), (0.26 * B, 0.6)], 48, MAT("steel"))
+    collar = P.lathe("collar", [(0, 0.35 * B), (0.24 * B, 0.3 * B), (0.26 * B, 0.0), (0, 0.0)], 48, MAT("brass_bright")); collar.location = (0, 0, 1.15)
+    ball = P.lathe("ball", [(0.45 * B * math.sin(t), 0.45 * B * (1 - math.cos(t))) for t in np.linspace(math.pi, 0.0, 25)], 64, MAT("bakelite"))
+    ball.location = (0, 0, 1.35)
+    bat = join([stem, collar, ball], "bat")
     bat.location = (0, 0, 2.3); bat.rotation_euler[0] = -0.55 if up else 0.55
     o = join([nut, bush, bat], "toggle"); P.bevel(o, 0.04, 2)
-    f = c.get("ts", 1.0); o.scale = (f, f, 0.5)   # half as tall: a tall bat threw a long thin shadow over OUT; seen from above it looks the same
+    f = c.get("ts", 1.0); o.scale = (f, f, 0.5)   # half as tall: seen from above it looks the same, and the shadow stays short
     return at(o, c["x"], c["y"])
 
 def button(c):

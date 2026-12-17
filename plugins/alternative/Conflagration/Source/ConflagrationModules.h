@@ -16,6 +16,7 @@ namespace cfl
         std::vector<PortDef> outs() const override { return { { "out", "Out", Sig::Audio } }; }
         std::vector<ParamDef> params() const override { return { { "level", "Level", 0.8f } }; }
         void process (const Context& c, const Val*, Val* out) override { const double g = 1.25 * param (0); out[0] = { c.inL * g, c.inR * g }; }
+        std::string valueText (int k, float v) const override { return k == 0 ? dbText (1.25 * v) : std::string(); }
     };
 
     // the world: the sum of every Out is what the plugin returns
@@ -25,12 +26,26 @@ namespace cfl
         const char* type() const override { return "out"; }
         const char* title() const override { return "Out"; }
         std::vector<PortDef> ins() const override { return { { "in", "In", Sig::Audio } }; }
-        std::vector<ParamDef> params() const override { return { { "level", "Level", 0.8f } }; }
+        // Level, and Pan (a balance: 50 % leaves the sound as it was, so patches from before the dial sound the same)
+        std::vector<ParamDef> params() const override { return { { "level", "Level", 0.8f }, { "pan", "Pan", 0.5f } }; }
         bool isSink() const override { return true; }
         Val sinkValue() const override { return v; }
-        void process (const Context&, const Val* in, Val*) override { const double g = 1.25 * param (0); v = { in[0].l * g, in[0].r * g }; }
+        void process (const Context&, const Val* in, Val*) override
+        {
+            const double g = 1.25 * param (0), p = param (1), gl = std::min (1.0, 2.0 * (1.0 - p)), gr = std::min (1.0, 2.0 * p);
+            v = { in[0].l * g * gl, in[0].r * g * gr };
+            peakL = std::max (std::abs (v.l), peakL * 0.99985); peakR = std::max (std::abs (v.r), peakR * 0.99985);   // a meter: a peak that falls slowly
+        }
+        std::string valueText (int k, float v_) const override
+        {
+            if (k == 0) return dbText (1.25 * v_);
+            if (k == 1) { const int c = (int) std::lround ((v_ - 0.5f) * 200.0f); return c == 0 ? "C" : (c < 0 ? "L" : "R") + std::to_string (std::abs (c)); }
+            return {};
+        }
+        float meterL() const { return (float) peakL; }
+        float meterR() const { return (float) peakR; }
     private:
-        Val v;
+        Val v; double peakL = 0.0, peakR = 0.0;
     };
 
     // delays what goes through it by one sample: the way to make a loop
@@ -75,6 +90,11 @@ namespace cfl
             ringL.clear(); ringR.clear(); ffL.clear(); ffR.clear(); tick = 0; env = 0.0; lastGate = false; pingLeft = 0.0;
         }
         static double cutoffHz (double v, double cv) { return 80.0 * std::pow (250.0, v) * std::pow (2.0, cv * 2.0); }
+        std::string valueText (int k, float v) const override
+        {
+            if (k == 0) return stepOf (param (2), 4) == 3 ? std::string() : hzText (cutoffHz (v, 0.0));     // a Formant filter's dial is a vowel, not a frequency
+            return {};
+        }
 
         void process (const Context&, const Val* in, Val* out) override
         {

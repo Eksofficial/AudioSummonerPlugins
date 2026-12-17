@@ -53,6 +53,7 @@ namespace cfl
         void prepare (double s) override { Module::prepare (s); ringL.init ((int) (2.2 * s)); ringR.init ((int) (2.2 * s)); rng.seed (77u); drift.set (s, 0.6); reset(); }
         void reset() override { ringL.clear(); ringR.clear(); lpL = lpR = 0.0; cur = -1.0; }
         static double secondsOf (double v) { return 0.01 * std::pow (150.0, v); }                     // 10 ms .. 1.5 s
+        std::string valueText (int k, float v) const override { return k == 0 ? msText (secondsOf (v)) : k == 2 ? hzText (800.0 * std::pow (20.0, v)) : std::string(); }
         void process (const Context&, const Val* in, Val* out) override
         {
             const double target = secondsOf (param (0)) * std::pow (2.0, in[1].l) * sr;

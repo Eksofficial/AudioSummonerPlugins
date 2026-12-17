@@ -211,6 +211,25 @@ int main()
         check (r.g.swing (r.out, 0) == 0.0f, "taking the fuse out clears it");
     }
 
+    // power and collapse: a powered-off filter passes its audio dry, and both flags are saved
+    {
+        Rig r; r.chain (0.1f, 0.0f);
+        const auto on = r.run (4000.0, 0.4, 9600);
+        const auto onR = rms (on, 4800, 9600);
+        r.g.setOff (r.flt, true);
+        r.run (4000.0, 0.4, 4800, nullptr, 9600);
+        const auto off = r.run (4000.0, 0.4, 9600, nullptr, 14400);
+        check (finiteAll (off) && rms (off, 4800, 9600) > 2.0 * onR, "a powered-off low-pass lets the dry audio through");
+        r.g.setOff (r.flt, false);
+        r.run (4000.0, 0.4, 4800, nullptr, 24000);
+        const auto back = r.run (4000.0, 0.4, 9600, nullptr, 28800);
+        check (std::abs (rms (back, 4800, 9600) - onR) < 0.05 * onR, "powering it on again restores the filter");
+        r.g.setOff (r.drv, true); r.g.setCollapsed (r.flt, true);
+        const std::string txt = r.g.saveText();
+        Graph g2; g2.prepare (SR);
+        check (g2.loadText (txt, makeModule) && g2.isOff (r.drv) && ! g2.isOff (r.flt) && g2.isCollapsed (r.flt) && ! g2.isCollapsed (r.drv), "off and collapsed are saved and loaded");
+    }
+
     std::printf ("%d failed\n", fails);
     return fails ? 1 : 0;
 }

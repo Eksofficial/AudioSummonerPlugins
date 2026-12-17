@@ -17,6 +17,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <functional>
 #include <memory>
@@ -72,6 +73,11 @@ namespace cfl
         }
         static double perQuarterOf (float v) { static const double d[4] = { 1.0, 2.0, 4.0, 8.0 }; return d[std::clamp ((int) (v * 4.0f), 0, 3)]; }
     };
+    // dial text helpers: short, so they fit inside a dial
+    inline std::string dbText (double lin) { char b[24]; if (lin < 0.001) return "-inf"; std::snprintf (b, sizeof b, "%+.0fdB", 20.0 * std::log10 (lin)); return b; }
+    inline std::string hzText (double hz) { char b[24]; if (hz >= 9950.0) std::snprintf (b, sizeof b, "%.0fk", hz / 1000.0); else if (hz >= 995.0) std::snprintf (b, sizeof b, "%.1fk", hz / 1000.0); else if (hz >= 99.5) std::snprintf (b, sizeof b, "%.0fHz", hz); else std::snprintf (b, sizeof b, "%.1fHz", hz); return b; }
+    inline std::string msText (double s) { char b[24]; if (s >= 0.995) std::snprintf (b, sizeof b, "%.1fs", s); else if (s >= 0.0995) std::snprintf (b, sizeof b, "%.0fms", s * 1000.0); else std::snprintf (b, sizeof b, "%.1fms", s * 1000.0); return b; }
+
     inline const char* const kRateNames[4] = { "1/4", "1/8", "1/16", "1/32" };
     inline const char* const kOffOn[2] = { "Off", "On" };
 
@@ -98,6 +104,8 @@ namespace cfl
         virtual void setText (const std::string&) {}           // a module with writing (Morse)
         virtual std::string getText() const { return {}; }
         virtual int latency() const { return 0; }               // samples (Pitch)
+        // dial k at value v (0..1) in the module's own units ("1.2k", "375ms"); empty: the window shows a percentage
+        virtual std::string valueText (int /*k*/, float /*v*/) const { return {}; }
         // which inputs have a fuse on them (set by the graph whenever the patch changes)
         void setConnected (unsigned mask) { conn.store (mask, std::memory_order_relaxed); }
         bool connected (int i) const { return (conn.load (std::memory_order_relaxed) >> i) & 1u; }
@@ -158,6 +166,7 @@ namespace cfl
         int count = 0;
         int order[kMaxModules] {};
         bool used[kMaxModules] {}, live[kMaxModules] {};
+        bool pass[kMaxModules][kMaxOut] {};              // audio in 0 to out 0, in 1 to out 1...: what a bypassed module lets through
         Module* mod[kMaxModules] {};
         int nIn[kMaxModules] {}, nOut[kMaxModules] {};
         In in[kMaxModules][kMaxTargets];
@@ -185,6 +194,7 @@ namespace cfl
             for (auto& g : vals) for (auto& v : g) v = {};
             for (auto& g : held) for (auto& v : g) v = {};
             std::memset (conv, 0, sizeof conv);
+            for (auto& g : offG) g = 0.0; offK = 1.0 - std::exp (-1.0 / (0.003 * sr));
             for (auto& row : delays) for (auto& d : row) d.reset();
             compile();
         }
@@ -209,6 +219,13 @@ namespace cfl
         bool redo (const Factory& make) { return step (redoText, undoText, make); }
         void clearHistory() { undoText.clear(); redoText.clear(); markKey.clear(); }
 
+        // ---- power and collapse (message thread; both are saved in the patch) ----
+        // A module that is off lets its audio through (input 0 to output 0 and so on) and silences everything else; an Out that is off is silent.
+        bool isOff (int id) const { return valid (id) && offT[(size_t) id].load (std::memory_order_relaxed); }
+        void setOff (int id, bool off) { if (! valid (id) || isOff (id) == off) return; mark(); offT[(size_t) id].store (off, std::memory_order_relaxed); }
+        bool isCollapsed (int id) const { return valid (id) && coll[(size_t) id]; }
+        void setCollapsed (int id, bool c) { if (! valid (id) || coll[(size_t) id] == c) return; mark(); coll[(size_t) id] = c; }
+
         // ---- message thread ----
         int add (std::unique_ptr<Module> m)
         {
@@ -223,6 +240,7 @@ namespace cfl
             auto& s = slots[(size_t) id];
             m->applyDefaults(); m->prepare (sr); m->reset();
             s.ins = m->ins(); s.outs = m->outs(); s.x = s.y = 0.0f;
+            offT[(size_t) id].store (false, std::memory_order_relaxed); coll[(size_t) id] = false;
             if ((int) s.ins.size() > kMaxIn || (int) s.outs.size() > kMaxOut) { s.ins.clear(); s.outs.clear(); return -1; }
             s.m = std::move (m);
             compile();
@@ -356,6 +374,8 @@ namespace cfl
                 o << '\n';
                 const std::string t = s.m->getText();
                 if (! t.empty()) { o << "t " << i << ' '; for (char ch : t) { if (ch == '\n') o << "\\n"; else if (ch == '\\') o << "\\\\"; else o << ch; } o << '\n'; }
+                if (offT[(size_t) i].load (std::memory_order_relaxed)) o << "o " << i << '\n';
+                if (coll[(size_t) i]) o << "c " << i << '\n';
             }
             for (const auto& f : fuses) { o << "f " << f.fm << ' ' << f.fp << ' ' << f.tm << ' ' << f.tp; const float a = amount (f.tm, f.tp), w = swing (f.tm, f.tp); if (a != 1.0f || w != 0.0f) o << ' ' << a; if (w != 0.0f) o << ' ' << w; o << '\n'; }
             for (int i = 0; i < kSlots; ++i) if (assign[i].m >= 0) o << "s " << i << ' ' << assign[i].m << ' ' << assign[i].p << '\n';
@@ -435,6 +455,8 @@ namespace cfl
                 }
                 else if (tag == "f") { F f; f.amount = 1.0f; f.swing = 0.0f; if (ls >> f.a >> f.b >> f.c >> f.d) { float am, sw; if (ls >> am) { f.amount = am; if (ls >> sw) f.swing = sw; } fs.push_back (f); } }
                 else if (tag == "s") { int a, b, c; if (ls >> a >> b >> c) sl.push_back ({ a, b, c }); }
+                else if (tag == "o") { int id; if (ls >> id && valid (id)) offT[(size_t) id].store (true, std::memory_order_relaxed); }
+                else if (tag == "c") { int id; if (ls >> id && valid (id)) coll[(size_t) id] = true; }
             }
             for (const auto& f : fs) if (connect (f.a, f.b, f.c, f.d).ok) { setAmount (f.c, f.d, f.amount); setSwing (f.c, f.d, f.swing); }
             for (const auto& q : sl) assignSlot (q[0], q[1], q[2]);
@@ -510,6 +532,14 @@ namespace cfl
                 }
                 for (int o = 0; o < kMaxOut; ++o) out[o] = {};
                 mod.process (c, in, out);
+                double& og = offG[m];
+                { const double ot = offT[m].load (std::memory_order_relaxed) ? 1.0 : 0.0; og += (ot - og) * offK; if (std::abs (ot - og) < 1.0e-5) og = ot; }
+                if (og > 0.0)                                      // power off: the dry audio through, the rest faded out
+                    for (int o = 0; o < pl.nOut[m]; ++o)
+                    {
+                        const Val dry = pl.pass[m][o] ? in[o] : Val {};
+                        out[o] = { out[o].l + (dry.l - out[o].l) * og, out[o].r + (dry.r - out[o].r) * og };
+                    }
                 for (int o = 0; o < pl.nOut[m]; ++o)
                 {
                     vals[m][o] = out[o];
@@ -519,8 +549,8 @@ namespace cfl
                 scopeNow[m] = pl.nOut[m] > 0 ? (float) out[0].l : 0.0f;
                 if (mod.isSink())
                 {
-                    if (const double* mm = mod.sinkMulti()) { for (int q = 0; q < 8; ++q) multi[q] += mm[q]; anyMulti = true; scopeNow[m] = (float) mm[0]; }
-                    else { const Val s = mod.sinkValue(); outL += s.l; outR += s.r; scopeNow[m] = (float) s.l; }
+                    if (const double* mm = mod.sinkMulti()) { for (int q = 0; q < 8; ++q) multi[q] += mm[q] * (1.0 - og); anyMulti = true; scopeNow[m] = (float) mm[0]; }
+                    else { const Val s = mod.sinkValue(); outL += s.l * (1.0 - og); outR += s.r * (1.0 - og); scopeNow[m] = (float) s.l; }
                 }
                 if (std::abs (scopeNow[m]) >= std::abs (scopeHold[m])) scopeHold[m] = scopeNow[m];       // a one-sample pulse still shows on the slow scope
             }
@@ -605,6 +635,7 @@ namespace cfl
         {
             grave.push_back ({ std::move (slots[(size_t) id].m), compiles + 1 });   // gone from the next plan: freed once the audio thread runs that plan or a later one
             slots[(size_t) id].ins.clear(); slots[(size_t) id].outs.clear();
+            offT[(size_t) id].store (false, std::memory_order_relaxed); coll[(size_t) id] = false;
         }
 
         // plans and modules the audio thread can no longer be using
@@ -682,6 +713,10 @@ namespace cfl
                 for (const auto& f : fuses) if (f.fm == pick && ! slots[(size_t) f.fm].m->breaksCycle()) --indeg[f.tm];
             }
             for (int i = 0; i < kMaxModules; ++i) if (pl.used[i]) pl.mod[i]->setConnected (mask[i]);
+            for (int i = 0; i < kMaxModules; ++i)
+                if (pl.used[i])
+                    for (int o = 0; o < pl.nOut[i] && o < pl.nIn[i]; ++o)
+                        pl.pass[i][o] = slots[(size_t) i].ins[(size_t) o].type == Sig::Audio && slots[(size_t) i].outs[(size_t) o].type == Sig::Audio;
             for (int i = 0; i < kSlots; ++i) if (assign[i].m >= 0 && valid (assign[i].m)) { pl.slotMod[i] = slots[(size_t) assign[i].m].m.get(); pl.slotParam[i] = assign[i].p; }
             if (! publish) return true;
             {
@@ -720,5 +755,8 @@ namespace cfl
         std::atomic<float> scopeF[kMaxModules][kScopeFast], scopeS[kMaxModules][kScopeSlow];
         std::atomic<unsigned> scopeFW { 0 }, scopeSW { 0 };
         double fade = 1.0, smoothK = 0.003, swingK = 0.001; int fadeDir = 0, fadeN = 144;
+        std::atomic<bool> offT[kMaxModules] {};       // powered off (the audio thread follows it with a short glide: offG)
+        bool coll[kMaxModules] {};                    // card collapsed in the window (message thread only)
+        double offG[kMaxModules] {}, offK = 0.01;
     };
 }
