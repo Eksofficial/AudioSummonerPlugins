@@ -161,149 +161,174 @@
       "Maximum output level (look-ahead limiter)."
      ],
      [
-      "Line 1 Level",
+      "Line 1–16 Level",
       "-24–6 dB",
-      ""
+      "This line's own level. Drag its bar up or down on the main screen. Double-click the bar to reset."
      ],
      [
-      "Line 2 Level",
-      "-24–6 dB",
-      ""
+      "Line 1–16 Pan",
+      "-100–100 %",
+      "Moves this line left or right of where it sits. Drag its bar sideways on the main screen. Double-click the bar to reset."
      ],
      [
-      "Line 3 Level",
-      "-24–6 dB",
-      ""
+      "Note C to B",
+      "on / off",
+      "Ticks this note into your own scale. These keys are in the tuning panel when Scale is Custom: the lines ring at the ticked notes."
      ],
      [
-      "Line 8 Level",
-      "-24–6 dB",
+      "Glide",
+      "5–1000 ms",
+      "How fast a line's length slides when it changes (a note, Density, Tune): short is a jump, long is a glide between notes."
+     ],
+     [
+      "Fine Tune",
+      "-50–50 ct",
+      "Detunes every line from the scale, in cents."
+     ],
+     [
+      "Octave Spread",
+      "0–100 %",
+      "How far the lines climb over the octaves as they go up the scale. 100 is the full climb, 0 keeps every line in one octave."
+     ],
+     [
+      "Follow Pitch",
+      "on / off",
+      "Listens to the pitch of the input and uses its note as the Root, so the lines ring in key with a melody."
+     ],
+     [
+      "Journey",
+      "Manual / On Play / On a Note",
       "Density that moves by itself: Manual leaves it to the Density dial; On Play starts a journey when the song starts; On a Note starts one at each new note or hit in the input."
      ],
      [
-      "Line 9 Level",
-      "-24–6 dB",
-      ""
-     ],
-     [
-      "Line 10 Level",
-      "-24–6 dB",
+      "Journey From",
+      "0–100 %",
       "Where the journey starts and ends on the Density axis (0 is Flange, 100 is Room)."
      ],
      [
-      "Line 11 Level",
-      "-24–6 dB",
+      "Journey To",
+      "0–100 %",
+      "Where the journey starts and ends on the Density axis (0 is Flange, 100 is Room)."
+     ],
+     [
+      "Journey Time",
+      "1–32 bars",
       "How long the journey takes, in bars at the song's tempo."
      ],
      [
-      "Line 12 Level",
-      "-24–6 dB",
+      "Journey Curve",
+      "0–100 %",
       "The shape of the journey: below 50 it hurries at the start, above 50 it lingers."
      ],
      [
-      "Line 13 Level",
-      "-24–6 dB",
+      "Placement",
+      "Spread / Pairs / Rear Odd / Rings",
       "How the lines are laid out in the room: Spread evenly, in Pairs, odd lines Rear (behind you), or Rings that turn in opposite directions."
      ],
      [
-      "Line 14 Level",
-      "-24–6 dB",
+      "Rotate",
+      "0–360 deg",
       "Turns the whole layout round the room. On a stereo track it turns the pair's picture: 90 moves every line to one side, 180 swaps left and right (with BIN on, you hear the 7.1 room turn)."
      ],
      [
-      "Line 15 Level",
+      "Rear Level",
       "-24–6 dB",
       "The level of the rear speakers (on 5.1 and 7.1)."
      ],
      [
-      "Line 16 Level",
-      "-24–6 dB",
-      ""
-     ],
-     [
-      "Line 1 Pan",
-      "-100–100 %",
-      ""
-     ],
-     [
-      "Line 2 Pan",
-      "-100–100 %",
+      "Decay Lows",
+      "0.25–4 x",
       "How long the lows, mids and highs of the room ring, as a multiple of Decay."
      ],
      [
-      "Line 3 Pan",
-      "-100–100 %",
+      "Decay Mids",
+      "0.25–4 x",
+      "How long the lows, mids and highs of the room ring, as a multiple of Decay."
+     ],
+     [
+      "Decay Highs",
+      "0.25–4 x",
+      "How long the lows, mids and highs of the room ring, as a multiple of Decay."
+     ],
+     [
+      "Early Reflections",
+      "0–100 %",
       "Adds the first reflections of a room (a few taps in the first 60 ms) to the lines."
      ],
      [
-      "Line 4 Pan",
-      "-100–100 %",
+      "Diffusion",
+      "0–100 %",
       "Smears the sound before it enters the lines, for a denser, smoother wash."
      ],
      [
-      "Line 5 Pan",
-      "-100–100 %",
+      "Loop High-pass",
+      "20–2000 Hz",
       "A high-pass inside the loop: the lows do not build up as the sound goes round."
      ],
      [
-      "Line 6 Pan",
-      "-100–100 %",
+      "Loop Low-pass",
+      "1000–20000 Hz",
       "A low-pass inside the loop: every pass gets darker."
      ],
      [
-      "Line 7 Pan",
-      "-100–100 %",
+      "Freeze In",
+      "0.01–10 s",
       "How long the input takes to fade out once Freeze is on (the sound already going round is held at once)."
      ],
      [
-      "Line 8 Pan",
-      "-100–100 %",
+      "Freeze Out",
+      "0.01–20 s",
       "How long the frozen sound takes to let go."
      ],
      [
-      "Line 9 Pan",
-      "-100–100 %",
+      "Freeze Mode",
+      "Hold / Slow Decay",
       "Hold keeps the frozen sound as it is; Slow Decay lets it fade over a long time."
      ],
      [
-      "Line 10 Pan",
-      "-100–100 %",
+      "Duck Release",
+      "20–2000 ms",
       "How fast the lines come back after the sound that ducked them."
      ],
      [
-      "Line 11 Pan",
-      "-100–100 %",
+      "Crowd",
+      "0–16 voices",
       "A crowd made from the sound: this many voices (0 is off), each a copy that is a little late, a little out of tune and sits at its own place round you. They fade in one by one as you turn it up."
      ],
      [
-      "Line 12 Pan",
-      "-100–100 %",
+      "Crowd Type",
+      "Whispers / Chant / Horde / Swarm",
       "What the crowd is: Whispers (thin, breathy, trembling), Chant (a warm unison that drifts in pitch), Horde (many low, rough, detuned voices) or Swarm (fast, high, insect-like)."
      ],
      [
-      "Line 13 Pan",
-      "-100–100 %",
+      "Crowd Level",
+      "-24–6 dB",
       "The level of the crowd in the wet sound."
      ],
      [
-      "Line 14 Pan",
-      "-100–100 %",
+      "Scatter",
+      "0–100 %",
       "How far apart in time the voices are: low makes one thick unison, high a crowd that has not started together."
      ],
      [
-      "Line 15 Pan",
-      "-100–100 %",
+      "Detune",
+      "0–100 %",
       "How far each voice drifts in pitch (a slow vibrato at its own speed)."
      ],
      [
-      "Line 16 Pan",
-      "-100–100 %",
+      "Menace",
+      "0–100 %",
       "One value that turns the crowd from friendly to threatening: the voices drift wider, go darker and grittier, and tremble. A game can drive this as an enemy closes in."
      ],
      [
-      "Note C",
-      "on / off",
+      "Send",
+      "Channel / Pan",
       "Channel sends each line whole to one channel (one speaker on 5.1 and 7.1), left and right in turn, so the wet sound weighs the same on both sides. Pan places a line between channels as before."
+     ],
+     [
+      "Distance",
+      "0–100 %",
+      "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second."
      ]
     ]
    }
