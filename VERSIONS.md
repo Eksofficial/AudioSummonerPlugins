@@ -98,7 +98,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.14.0 |
 | | | Thud | 1.12.0 |
 | | | Throng | 1.1.0 |
-| | | Conflagration | 0.12.0 |
+| | | Conflagration | 0.13.0 |
 | | | Sanctum | 0.12.0 |
 | | | Gurdy | 0.6.0 |
 | | | Forged | 0.6.1 |
@@ -155,6 +155,14 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 ### Sanctum 0.12.0 (2026-12-16): ten "Peasant" chain presets
 - New chain presets at the end of the list (old indices unchanged): Peasant, Scroll Reader / Mud Mage Voice / Pit Drums / Siege-Proof Hovel / Dungeon Song / Blight Bus / Heretic Shout / Wickermech Guitar / Village Fair Bus / Goat Return Vocal. Gritty, earthy chains for folk-metal and medieval-story sound, built only from the existing cards (Age Worn or Relic, Rust and Fold saturation, Crypt room, Scroll tape, Choir gangs, Echoes). No UI, card or engine change.
 - `tests/t_sanctum.cpp`: 2123 checks pass (finite, level, silence in / out) on synthetic sound. Not heard.
+
+### Conflagration 0.13.0 (2026-12-17): a workflow closer to a modular playground
+- Every card has a title bar with four small buttons: ? (opens the card's help), collapse (hides the dials, keeps the jacks), power (bypass: audio ports pass their input dry, everything else goes quiet, with a 3 ms glide) and remove. Power and collapse are saved in the patch (`o` and `c` lines; older versions ignore them) and also sit in the right-click menu.
+- Cards are 196 wide with a tagline, a screen, dials with real-unit read-outs (Hz, ms, dB, rate) and a labelled INPUTS / OUTPUTS jack strip along the bottom. Each of the five families (Source, Control, Shape, Time, Mix) has its own tint and grain.
+- A live display per card: Filter draws its response curve and Drive its transfer curve; the others keep their scope.
+- Out has a Pan dial (50 % is the old sound, bit for bit) and L / R peak meters.
+- Cards snap to the edges and centres of their neighbours, else to an 8-unit grid (Alt moves freely) with guide lines; TIDY re-places the whole patch.
+- All 63 preset layouts regenerated for the new card sizes (0 cables over a card, 0 overlaps). Offline tests pass, with new ones for bypass and the saved flags (synthetic signals); the window was drawn on Linux, not used with a mouse or run in a DAW.
 
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.

@@ -99,6 +99,7 @@ namespace cfl
         }
         void reset() override { ph = 0.0; env = 0.0; lastGate = false; stage = 0; }
         static double hzOf (double v) { return 27.5 * std::pow (2.0, v * 6.0); }        // A0 up six octaves (55 Hz is a fifth of the way)
+        std::string valueText (int k, float v) const override { return k == 1 ? hzText (hzOf (v)) : std::string(); }
         void process (const Context&, const Val* in, Val* out) override
         {
             const int wave = stepOf (param (0), 5);
