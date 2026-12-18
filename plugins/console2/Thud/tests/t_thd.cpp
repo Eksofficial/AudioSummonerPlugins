@@ -104,7 +104,10 @@ int main()
         render (r, 2, (int) (2.8 * SR), hits ({ 2.4 }, 0.6), [&] (int i) { if (i == 100) r.d.command (Dsp::cmdWhoosh); }); Dsp::View v; r.d.fillView (v);
         check (v.hits >= 1, "Swell + Hit adds a hit thump on the whoosh's impact");
         Rig g; thumpOnly (g); g.set (pMode, 1); g.set (pSwell, 100); g.set (pAttack, 20); auto o = render (g, 2, (int) (0.6 * SR), nullptr);
-        check (rms (o.ch[0], (size_t) (0.4 * SR), (size_t) (0.6 * SR)) > 0.02, "a game Swell value sets the level with no input");
+        check (rms (o.ch[0], (size_t) (0.4 * SR), (size_t) (0.6 * SR)) < 1.0e-5, "a game Swell value makes no tone with no input (1.13.0)");
+        Rig g2; thumpOnly (g2); g2.set (pMode, 1); g2.set (pSwell, 100); g2.set (pAttack, 20);
+        auto o2 = render (g2, 2, (int) (0.6 * SR), [] (int i) { return 0.2 * std::sin (6.2831853 * 300.0 * i / SR); });
+        check (rms (o2.ch[0], (size_t) (0.4 * SR), (size_t) (0.6 * SR)) > 0.02, "a game Swell value sets the whoosh level while there is input");
     }
     // 5. latency: the dry sound arrives exactly when reported (Mix 0, Make Room 0)
     {

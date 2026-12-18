@@ -96,7 +96,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Warden | 1.8.0 |
 | | | Fray | 1.13.0 |
 | | | Vault | 1.14.0 |
-| | | Thud | 1.12.0 |
+| | | Thud | 1.12.1 |
 | | | Throng | 1.1.0 |
 | | | Conflagration | 0.12.0 |
 | | | Sanctum | 0.12.0 |
@@ -260,6 +260,10 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 - Presets set their own Heft, Smash and Punch; new: Colossus, In your face, Light and airy. Export's card now takes two places.
 - Tests: Heft at 50 % adds 4.4 dB under 120 Hz on average and moves no pad more than 2 LU; everything at full in 7.1 stays finite and
   under -1 dBTP. The level across sample rates may move 2.25 dB (was 2.0: Smash and Punch react to level).
+
+### Thud 1.12.1 (2026-12-18): Whoosh no longer plays a tone into silence
+- Owner: "whoosh mode will play a continuous tone even when nothing is playing". Cause: a `Swell` value above 0 (the game value; 15 presets in Swell or Swell + Hit mode carry one, e.g. Game Swell Rider) set the whoosh level directly, so the swell tone sounded with no input. Now the value is a ceiling that only sounds while the input is above the Swell Floor (a 6 dB ramp); with Swell 0 nothing changes. Offline: all presets rendered on silence, 15 had output before, 0 now.
+- `tests/t_thd.cpp`: the old "sets the level with no input" check now expects silence, and a new one checks the level follows while there is input. (The 1.2 kHz preset check was already failing.)
 
 ### Thud 1.10.0 (2026-12-14): the 3D look
 - **Thud gets Prism's 3D look** (the kit's, Anvil 1.15.0): all three pages (MAIN, SOUND, GAME) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 4.6 MB.

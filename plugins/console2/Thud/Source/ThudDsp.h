@@ -270,7 +270,10 @@ namespace thd
             if (mode >= 1)
             {
                 const double aE = std::abs (a); eS += (aE - eS) * (aE > eS ? 1.0 - std::exp (-1.0 / (0.004 * sr)) : 1.0 - std::exp (-1.0 / (0.040 * sr)));
-                double target = swellSet > 0.0 ? swellSet : std::pow (std::clamp ((20.0 * std::log10 (eS + 1.0e-9) - swFloor) / (swTop - swFloor), 0.0, 1.0), 1.2);
+                const double lvDb = 20.0 * std::log10 (eS + 1.0e-9);
+                // 1.13.0: a Swell value is a ceiling for the whoosh, not a tone of its own: it only sounds while the input is above the floor
+                const double present = std::clamp ((lvDb - swFloor) / 6.0, 0.0, 1.0);
+                double target = swellSet > 0.0 ? swellSet * present : std::pow (std::clamp ((lvDb - swFloor) / (swTop - swFloor), 0.0, 1.0), 1.2);
                 const double att = std::max (0.005, attack), len = std::max (0.02, effLength());
                 lvlSm += (target - lvlSm) * (target > lvlSm ? 1.0 - std::exp (-1.0 / (att * sr)) : 1.0 - std::exp (-1.0 / (len * sr)));
                 if (lvlSm > 1.0e-4)
