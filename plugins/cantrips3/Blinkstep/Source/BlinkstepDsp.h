@@ -364,7 +364,7 @@ namespace bks
             return ((c3 * f + c2) * f + c1) * f + y1;
         }
 
-        double buildCurve() const { return build <= 0.0 ? 0.0 : std::pow (sk::clampd (buildT / buildTime, 0.0, 1.0), 1.5) * build; }
+        double buildCurve() const { return build <= 0.0 ? 0.0 : std::pow (sk::clampd (buildT / buildTime, 0.0, 1.0), buildExp) * build; }
         double intensK() const { return (prm[pIntensity] - 50.0) / 50.0; }
 
         double gateBeats() const { return kRateBeats[std::clamp (rateIx, 0, 6)]; }
@@ -647,6 +647,7 @@ namespace bks
             const int nr = std::clamp ((int) std::lround (prm[pGateRate]), 0, 7);
             if (nr != rateIx) { rateIx = nr; if (nr < 7) gOffset = ppq / gateBeats() - gph; }
             stepPan = prm[pStepPan] > 0.5f;
+            buildExp = 1.5 * std::pow (2.0, (double) prm[pBuildCurve] / 50.0);
             build = prm[pBuild] * 0.01; buildTime = std::max (0.05, (double) prm[pBuildTime]); buildEnd = (int) std::lround (prm[pBuildEnd]);
             follow = prm[pFollow] * 0.01; followTo = std::clamp ((int) std::lround (prm[pFollowTo]), 0, 4);
             path = std::clamp ((int) std::lround (prm[pPath]), 0, kNumPaths - 1);
@@ -717,7 +718,7 @@ namespace bks
 
         int mode = 0, trig = -1, sliceIx = 3, colour = 0, pattern = 0, steps = 16, rateIx = 3, buildEnd = 0, followTo = 0, path = 0, mixMode = 0;
         bool stepPan = true, wasPlaying = false, holdWas = false, pendingHold = false, built = false;
-        double everyBeats = 4.0, sens = 0.55, build = 0.0, buildTime = 4.0, follow = 0.0, width = 0.7, air = 0.0;
+        double everyBeats = 4.0, sens = 0.55, buildExp = 1.5, build = 0.0, buildTime = 4.0, follow = 0.0, width = 0.7, air = 0.0;
         double dryT = 1.0, wetT = 1.0, outT = 1.0, mixDry = 1.0, mixWet = 1.0, outS = 1.0;
         double hostBpm = 120.0, ppq = 0.0, buildT = 0.0, choke = 1.0, modeX = 0.0, oCoef = 0.001;
         int pathOff = 0, holdoff = 0, pending = -1, freeLeft = 0, hitHold = 0, tick = 0, midiHeld = 0, stutters = 0, events = 0;

@@ -35,6 +35,8 @@ public:
     void mouseDrag (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override;
+    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseExit (const juce::MouseEvent&) override { hoverAt = { -1000.0f, -1000.0f }; }
     juce::String message;   // a line under the room (a file loaded, or why not)
     int messageTicks = 0;
 
@@ -52,9 +54,20 @@ private:
     bks::Dsp::View view {};
     bool haveView = false, dropping = false;
     std::array<float, bks::Dsp::kEvents> sparkAge {};
-    int lastEvents = 0;
+    int lastEvents = 0, lastEventsSeen = 0;
     float levelSm = 0.0f;
     juce::Image card;
+    // motion: a comet behind the sound, a ring where each repeat lands, embers thrown off, spokes that kick when their step plays,
+    // a sweep round the room in Gate mode, ripples where you draw, and a slow breath from the middle
+    struct Ember { float x, y, vx, vy, life, size, hue; };
+    struct Ripple { float x, y, age, big; };
+    std::vector<Ember> embers; std::vector<Ripple> ripples;
+    std::array<juce::Point<float>, 56> trail {}; int trailHead = 0, trailCount = 0;
+    std::array<float, 32> kick {}; std::array<float, 8> ptPulse {};
+    int lastStepSeen = -1; float sweepAng = 0.0f, animT = 0.0f, hoverStep = -1.0f; juce::Point<float> hoverAt { -1000.0f, -1000.0f };
+    juce::Random rng;
+    float rnd() { return rng.nextFloat(); }
+    void burst (juce::Point<float> p, int n, float speed);
     int dragPt = -1, lastStep = -1, editKind = 0;   // editKind: 1 path, 2 rose
     std::array<std::uint8_t, bks::Dsp::kMaxSteps> lvl {};
     int nPts = 0; std::array<float, bks::Dsp::kMaxPts> pAz {}, pDist {};
@@ -71,6 +84,7 @@ private:
     void tick() override;
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
     void setParamNow (int param, float value);
+    void shapesMenu();
 
     BlinkstepProcessor& typed;
     BlinkstepMap map;
@@ -85,6 +99,6 @@ private:
     std::vector<juce::Component*> stutterPlate, gatePlate;      // shown in one mode each
     sk::ui::Row *everyRow = nullptr, *everyMsRow = nullptr, *sensRow = nullptr;   // the trigger's own row, one at a time
     std::vector<sk::ui::Row*> stutterRows, gateRows;             // card I: the stutter's rows, or the gate's in the same places
-    sk::ui::Row *sliceMsRow = nullptr, *gateHzRow = nullptr, *apRateRow = nullptr, *buildTimeRow = nullptr, *buildEndRow = nullptr,
+    sk::ui::Row *buildCurveRow = nullptr, *sliceMsRow = nullptr, *gateHzRow = nullptr, *apRateRow = nullptr, *buildTimeRow = nullptr, *buildEndRow = nullptr,
                 *followToRow = nullptr, *takesRow = nullptr, *pitchModeRow = nullptr, *dryRow = nullptr;
 };

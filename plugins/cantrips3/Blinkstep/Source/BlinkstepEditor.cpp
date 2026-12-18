@@ -114,7 +114,7 @@ namespace
         juce::Path p;
         for (int i = 0; i <= 30; ++i)
         {
-            const float t = (float) i / 30.0f, y = base - hgt * (0.15f + 0.85f * b * std::pow (t, 1.5f));
+            const float t = (float) i / 30.0f, y = base - hgt * (0.15f + 0.85f * b * std::pow (t, 1.5f * std::pow (2.0f, pv (pBuildCurve) / 50.0f)));
             if (i == 0) p.startNewSubPath (x0, y); else p.lineTo (x0 + t * w, y);
         }
         g.setColour (skc::brass);
@@ -195,7 +195,75 @@ void BlinkstepMap::tick()
         lastEvents = view.events;
     }
     if (messageTicks > 0 && --messageTicks == 0) message.clear();
+
+    // ---- motion (30 Hz)
+    animT += 1.0f / 30.0f;
+    const bool moving = sk::motion::on();
+    {
+        const auto q = toPx (view.az, juce::jmin (1.6f, view.dist));
+        trail[(size_t) trailHead] = q; trailHead = (trailHead + 1) % (int) trail.size(); trailCount = juce::jmin ((int) trail.size(), trailCount + 1);
+    }
+    if (moving)
+    {
+        if (view.events != lastEventsSeen)
+        {
+            const int fresh = juce::jlimit (0, Dsp::kEvents, view.events - lastEventsSeen);
+            for (int k = 0; k < fresh; ++k)
+            {
+                const int ix = ((view.events - 1 - k) % Dsp::kEvents + Dsp::kEvents) % Dsp::kEvents;
+                const auto q = toPx (view.evAz[(size_t) ix], juce::jmin (1.6f, view.evDist[(size_t) ix]));
+                ripples.push_back ({ q.x, q.y, 0.0f, 1.0f });
+                burst (q, 7, 38.0f);
+                for (int p = 0; p < view.nPts; ++p)
+                {
+                    const auto pp = toPx (view.ptAz[(size_t) p] * juce::MathConstants<float>::pi / 180.0f, view.ptDist[(size_t) p]);
+                    if (pp.getDistanceFrom (q) < 12.0f) ptPulse[(size_t) p] = 1.0f;
+                }
+            }
+            lastEventsSeen = view.events;
+        }
+        if (view.mode == mGate && view.step != lastStepSeen)
+        {
+            if (lastStepSeen >= 0 && view.step >= 0 && view.step < 32) kick[(size_t) view.step] = 1.0f;
+            lastStepSeen = view.step;
+        }
+        // the sweep follows the step, a little late, so it glides
+        const float target = juce::MathConstants<float>::twoPi * (float) view.step / (float) juce::jmax (1, view.steps);
+        float d = std::fmod (target - sweepAng + 3.0f * juce::MathConstants<float>::pi, juce::MathConstants<float>::twoPi) - juce::MathConstants<float>::pi;
+        sweepAng += d * 0.35f;
+        if (view.mode == mGate && view.gate > 0.5f && rnd() < 0.5f) burst (toPx (view.az, juce::jmin (1.6f, view.dist)), 1, 22.0f);
+        if (rnd() < 0.015f && animT > 1.0f) ripples.push_back ({ kCx, kCy, 0.0f, 0.5f });   // a slow breath from the middle
+        for (auto& k : kick) k *= 0.82f;
+        for (auto& p : ptPulse) p *= 0.86f;
+        for (auto& r : ripples) r.age += 0.045f * (r.big < 1.0f ? 0.5f : 1.0f);
+        ripples.erase (std::remove_if (ripples.begin(), ripples.end(), [] (const Ripple& r) { return r.age >= 1.0f; }), ripples.end());
+        for (auto& e : embers) { e.x += e.vx / 30.0f; e.y += e.vy / 30.0f; e.vx *= 0.93f; e.vy *= 0.93f; e.life -= 0.045f; }
+        embers.erase (std::remove_if (embers.begin(), embers.end(), [] (const Ember& e) { return e.life <= 0.0f; }), embers.end());
+        if (embers.size() > 160) embers.erase (embers.begin(), embers.begin() + 40);
+    }
     repaint();
+}
+
+void BlinkstepMap::burst (juce::Point<float> p, int n, float speed)
+{
+    for (int i = 0; i < n; ++i)
+    {
+        const float a = rnd() * juce::MathConstants<float>::twoPi, s = speed * (0.3f + rnd());
+        embers.push_back ({ p.x, p.y, std::sin (a) * s, -std::cos (a) * s, 1.0f, 1.0f + rnd() * 2.0f, rnd() });
+    }
+}
+
+void BlinkstepMap::mouseMove (const juce::MouseEvent& e)
+{
+    hoverAt = e.position;
+    const juce::Point<float> c (kCx, kCy);
+    const auto d = e.position - c;
+    if (view.mode == mGate && view.steps > 0 && std::hypot (d.x, d.y) < 1.65f * kR)
+    {
+        float turn = std::atan2 (d.x, -d.y) / juce::MathConstants<float>::twoPi; if (turn < 0.0f) turn += 1.0f;
+        hoverStep = (float) ((int) std::floor (turn * (float) view.steps + 0.5f) % view.steps);
+    }
+    else hoverStep = -1.0f;
 }
 
 void BlinkstepMap::paint (juce::Graphics& g)
@@ -232,6 +300,15 @@ void BlinkstepMap::paint (juce::Graphics& g)
         g.strokePath (arc, juce::PathStrokeType (2.5f));
     }
 
+    // ripples: a ring where each repeat landed; a slow breath from the middle
+    for (const auto& r : ripples)
+    {
+        const bool breath = r.big < 1.0f;
+        const float rad = breath ? r.age * 1.5f * kR : 4.0f + r.age * 36.0f;
+        g.setColour (accent.withAlpha ((1.0f - r.age) * (breath ? 0.14f : 0.65f)));
+        g.drawEllipse (r.x - rad, r.y - rad, rad * 2.0f, rad * 2.0f, breath ? 1.0f : 1.6f * (1.0f - r.age) + 0.4f);
+    }
+
     // Gate mode: the pattern's steps round the room, the one playing lit
     if (view.mode == mGate && view.steps > 0)
     {
@@ -251,14 +328,32 @@ void BlinkstepMap::paint (juce::Graphics& g)
     {
         const bool drawn = editKind == 2 || (view.stepLvl.size() > 0 && juce::roundToInt (typed.getParam (pPattern)) == gDrawn);
         const float r0 = 0.3f * kR, r1 = 1.4f * kR;
+        // the sweep: a fan of light trailing the step that is playing
+        if (sk::motion::on())
+        {
+            juce::Path fan; fan.startNewSubPath (c);
+            for (int k = 0; k <= 10; ++k) { const float aa = sweepAng - 0.9f * (float) k / 10.0f; fan.lineTo (c.x + std::sin (aa) * r1, c.y - std::cos (aa) * r1); }
+            fan.closeSubPath();
+            juce::ColourGradient fg (accent.withAlpha (0.0f), c.x, c.y, accent.withAlpha (0.16f + 0.2f * levelSm), c.x + std::sin (sweepAng) * r1, c.y - std::cos (sweepAng) * r1, false);
+            g.setGradientFill (fg); g.fillPath (fan);
+        }
         for (int i = 0; i < view.steps; ++i)
         {
             const float a = juce::MathConstants<float>::twoPi * (float) i / (float) view.steps;
             const float l = drawn ? (float) (editKind == 2 ? lvl[(size_t) i] : view.stepLvl[(size_t) i]) * 0.01f : (((view.mask >> i) & 1u) != 0 ? 1.0f : 0.0f);
-            const bool now = i == view.step;
-            const float len = r0 + (r1 - r0) * juce::jmax (0.04f, l);
-            g.setColour (accent.withAlpha (now ? 0.95f : (l > 0.03f ? 0.4f : 0.12f)));
-            g.drawLine (c.x + std::sin (a) * r0, c.y - std::cos (a) * r0, c.x + std::sin (a) * len, c.y - std::cos (a) * len, juce::jlimit (1.5f, 5.0f, 2.0f * juce::MathConstants<float>::pi * len / (float) view.steps * 0.55f));
+            const bool now = i == view.step, hov = (int) hoverStep == i;
+            const float kk = i < 32 ? kick[(size_t) i] : 0.0f;
+            const float len = (r0 + (r1 - r0) * juce::jmax (0.04f, l)) * (1.0f + 0.14f * kk);
+            g.setColour (accent.withAlpha (juce::jmin (1.0f, (now ? 0.95f : (l > 0.03f ? 0.4f : 0.12f)) + 0.35f * kk + (hov ? 0.3f : 0.0f))));
+            const float wdt = juce::jlimit (1.5f, 5.5f, 2.0f * juce::MathConstants<float>::pi * len / (float) view.steps * 0.55f) * (1.0f + 0.5f * kk + (hov ? 0.4f : 0.0f));
+            const juce::Point<float> tip (c.x + std::sin (a) * len, c.y - std::cos (a) * len);
+            g.drawLine (c.x + std::sin (a) * r0, c.y - std::cos (a) * r0, tip.x, tip.y, wdt);
+            if (l > 0.03f && (kk > 0.05f || hov))
+            {
+                const float gr = 5.0f + 9.0f * kk + (hov ? 4.0f : 0.0f);
+                juce::ColourGradient gg (accent.withAlpha (0.65f), tip.x, tip.y, accent.withAlpha (0.0f), tip.x + gr, tip.y, true);
+                g.setGradientFill (gg); g.fillEllipse (tip.x - gr, tip.y - gr, gr * 2.0f, gr * 2.0f);
+            }
         }
     }
 
@@ -279,8 +374,10 @@ void BlinkstepMap::paint (juce::Graphics& g)
             {
                 const float az = (editKind == 1 ? pAz[(size_t) k] : view.ptAz[(size_t) k]) * juce::MathConstants<float>::pi / 180.0f, d = editKind == 1 ? pDist[(size_t) k] : view.ptDist[(size_t) k];
                 const auto q = toPx (az, d);
-                g.setColour (skc::panel); g.fillEllipse (q.x - 6.5f, q.y - 6.5f, 13.0f, 13.0f);
-                g.setColour (accent); g.drawEllipse (q.x - 6.5f, q.y - 6.5f, 13.0f, 13.0f, 1.3f);
+                const float pu = editKind == 1 || k >= 8 ? 0.0f : ptPulse[(size_t) k], rr = 6.5f * (1.0f + 0.5f * pu);
+                if (pu > 0.05f) { juce::ColourGradient gg (accent.withAlpha (0.6f * pu), q.x, q.y, accent.withAlpha (0.0f), q.x + 18.0f, q.y, true); g.setGradientFill (gg); g.fillEllipse (q.x - 18.0f, q.y - 18.0f, 36.0f, 36.0f); }
+                g.setColour (skc::panel); g.fillEllipse (q.x - rr, q.y - rr, rr * 2.0f, rr * 2.0f);
+                g.setColour (accent); g.drawEllipse (q.x - rr, q.y - rr, rr * 2.0f, rr * 2.0f, 1.3f);
                 g.setFont (skc::sans (9.0f)); g.setColour (light);
                 g.drawText (juce::String (k + 1), juce::Rectangle<float> (q.x - 7.0f, q.y - 6.0f, 14.0f, 12.0f), juce::Justification::centred, false);
             }
@@ -302,6 +399,17 @@ void BlinkstepMap::paint (juce::Graphics& g)
         g.setGradientFill (grad);
         g.fillEllipse (q.x - gr, q.y - gr, gr * 2.0f, gr * 2.0f);
     }
+    // the comet: where the sound has been, fading
+    if (sk::motion::on() && trailCount > 2)
+        for (int k = 0; k < trailCount; ++k)
+        {
+            const float u = (float) k / (float) trailCount;   // 0 oldest, 1 newest
+            const auto q = trail[(size_t) ((trailHead - trailCount + k + (int) trail.size() * 2) % (int) trail.size())];
+            g.setColour (accent.withAlpha (u * u * (0.1f + 0.4f * levelSm)));
+            const float rr = 1.0f + 4.5f * u * (0.6f + levelSm);
+            g.fillEllipse (q.x - rr, q.y - rr, rr * 2.0f, rr * 2.0f);
+        }
+
     // the sound now
     {
         const auto q = toPx (view.az, juce::jmin (1.6f, view.dist));
@@ -312,6 +420,12 @@ void BlinkstepMap::paint (juce::Graphics& g)
         g.fillEllipse (q.x - gr, q.y - gr, gr * 2.0f, gr * 2.0f);
         g.setColour (live ? light : dim);
         g.fillEllipse (q.x - 3.5f, q.y - 3.5f, 7.0f, 7.0f);
+    }
+
+    for (const auto& e : embers)
+    {
+        g.setColour (juce::Colour::fromHSV (0.5f + 0.12f * e.hue, 0.5f, 1.0f, e.life * 0.8f));
+        g.fillEllipse (e.x - e.size * 0.5f, e.y - e.size * 0.5f, e.size, e.size);
     }
 
     if (dropping)
@@ -382,6 +496,7 @@ void BlinkstepMap::pathEdit (const juce::MouseEvent& e, bool down)
         {
             dragPt = nPts++; pAz[(size_t) dragPt] = az; pDist[(size_t) dragPt] = dist;
             send (dragPt); typed.postEvent (Dsp::evPathCount, (float) nPts);
+            ripples.push_back ({ e.position.x, e.position.y, 0.0f, 1.0f }); burst (e.position, 14, 60.0f);
         }
         else dragPt = -1;
         if (setParam && juce::roundToInt (typed.getParam (pPath)) != aDrawn) setParam (pPath, (float) aDrawn);
@@ -410,6 +525,7 @@ void BlinkstepMap::roseEdit (juce::Point<float> p, bool rest)
         for (int k = 1; k < diff; ++k) put ((lastStep + dir * k + n * 2) % n);
     }
     put (step); lastStep = step;
+    if (sk::motion::on() && rnd() < 0.5f) burst (p, 2, 30.0f);
     repaint();
 }
 
@@ -523,6 +639,7 @@ BlinkstepEditor::BlinkstepEditor (BlinkstepProcessor& p)
     everyRow   = plateRow (pEvery, "Every", { 228, 118, 116, 27 });
     everyMsRow = plateRow (pEveryMs, "Every (ms)", { 228, 118, 116, 27 });
     sensRow    = plateRow (pSens, "Sensitivity", { 228, 118, 116, 27 });
+    stutterPlate.push_back (plateRow (pTail, "Tail", { 352, 28, 76, 27 }));
 
     gatePlate.push_back (plate (std::make_unique<Caption> ("PATTERN"), { 122, 8, 96, 18 }));
     gatePlate.push_back (list (pPattern, 1, { 118, 28, 100, rowH * 7 - 28 }));
@@ -550,6 +667,12 @@ BlinkstepEditor::BlinkstepEditor (BlinkstepProcessor& p)
         b->setTooltip (proc.paramHelp (pHold));
         b->onClick = [this] { setParamNow (pHold, typed.getParam (pHold) > 0.5f ? 0.0f : 1.0f); };
         holdButton = plate (std::move (b), { 228, 168, 116, 30 });
+    }
+    {
+        auto b = std::make_unique<sk::ui::TextButton> ("SHAPES");
+        b->setTooltip ("Start from a drawn shape: a gate pattern (heartbeat, swell, ramps ...) or a path round the room (figure 8, star, tunnel ...), or roll the dice. Then draw on the room to change it.");
+        b->onClick = [this] { shapesMenu(); };
+        plate (std::move (b), { 352, 168, 84, 30 });
     }
 
     stutterPlate.push_back (plate (std::make_unique<Caption> ("SLICE"), { 704, 8, 140, 18 }));
@@ -629,13 +752,13 @@ BlinkstepEditor::BlinkstepEditor (BlinkstepProcessor& p)
     apRateRow = row (0, pApRate, "Auto-pan rate");
     row (0, pAir, "Air");
 
-    wideCard (0, "III SHAPE", "build, follow and tail", art (2));
+    wideCard (0, "III SHAPE", "build and follow", art (2));
     row (0, pBuild, "Build");
     buildTimeRow = row (0, pBuildTime, "Build time");
+    buildCurveRow = row (0, pBuildCurve, "Build curve");
     buildEndRow = row (0, pBuildEnd, "Build end");
     row (0, pFollow, "Follow");
     followToRow = row (0, pFollowTo, "Follow moves");
-    row (0, pTail, "Tail");
 
     wideCard (0, "IV GAME TAKES", "your kept sound, exported", art (3));
     row (0, pIntensity, "Intensity");
@@ -660,6 +783,71 @@ BlinkstepEditor::BlinkstepEditor (BlinkstepProcessor& p)
 BlinkstepEditor::~BlinkstepEditor()
 {
     map.removeChildComponent (&chip);
+}
+
+// ready-made drawings for the room: levels per step (the gate) and places on the path
+void BlinkstepEditor::shapesMenu()
+{
+    using Pt = std::pair<float, float>;
+    struct Shape { const char* name; std::function<float (int, int, juce::Random&)> level; };
+    static const Shape steps[] = {
+        { "Heartbeat",   [] (int i, int, juce::Random&) { static const float h[8] = { 1.0f, 0.55f, 0.0f, 0.0f, 0.9f, 0.45f, 0.0f, 0.0f }; return h[i & 7]; } },
+        { "Stumble",     [] (int i, int, juce::Random&) { static const float h[8] = { 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.7f, 0.0f, 0.4f }; return h[i & 7]; } },
+        { "Swell",       [] (int i, int n, juce::Random&) { return 0.12f + 0.88f * (0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) n)); } },
+        { "Ramp up",     [] (int i, int n, juce::Random&) { return (float) (i + 1) / (float) n; } },
+        { "Ramp down",   [] (int i, int n, juce::Random&) { return 1.0f - (float) i / (float) n; } },
+        { "Staircase",   [] (int i, int, juce::Random&) { return (float) (i % 4 + 1) / 4.0f; } },
+        { "Zipper",      [] (int i, int, juce::Random&) { return (i & 1) ? 0.3f : 1.0f; } },
+        { "Pulse and rest", [] (int i, int n, juce::Random&) { return (i < n / 2) ? (i & 1 ? 0.0f : 1.0f) : 0.0f; } },
+        { "Dice",        [] (int, int, juce::Random& r) { return r.nextFloat() < 0.28f ? 0.0f : 0.25f + 0.75f * r.nextFloat(); } },
+    };
+    struct Path { const char* name; std::vector<Pt> pts; };
+    auto ring = [] (int n, float d, float start = 0.0f) { std::vector<Pt> v; for (int i = 0; i < n; ++i) v.push_back ({ start + 360.0f * (float) i / (float) n - (start + 360.0f * (float) i / (float) n > 180.0f ? 360.0f : 0.0f), d }); return v; };
+    static std::vector<Path> paths;
+    paths = {
+        { "Figure 8",   { { -60, 1.0f }, { -20, 0.45f }, { 20, 0.45f }, { 60, 1.0f }, { 150, 1.2f }, { 180, 1.4f }, { -150, 1.2f }, { -120, 1.1f } } },
+        { "Star",       { { 0, 1.1f }, { 144, 1.1f }, { -72, 1.1f }, { 72, 1.1f }, { -144, 1.1f } } },
+        { "Zigzag",     { { -85, 1.0f }, { -45, 0.5f }, { 0, 1.0f }, { 45, 0.5f }, { 85, 1.0f } } },
+        { "Pendulum",   { { -90, 1.0f }, { 90, 1.0f }, { -70, 1.0f }, { 70, 1.0f }, { -45, 1.0f }, { 45, 1.0f }, { -20, 1.0f }, { 20, 1.0f } } },
+        { "Tunnel",     { { 0, 0.25f }, { 0, 1.5f }, { 180, 1.5f }, { 180, 0.25f } } },
+        { "Orbit in",   { { -150, 1.55f }, { -105, 1.35f }, { -60, 1.15f }, { -15, 0.95f }, { 30, 0.75f }, { 75, 0.55f }, { 120, 0.4f }, { 165, 0.3f } } },
+        { "Square",     { { -45, 1.0f }, { 45, 1.0f }, { 135, 1.0f }, { -135, 1.0f } } },
+        { "Round the room", { ring (8, 1.0f) } },
+    };
+    juce::PopupMenu m;
+    m.addSectionHeader ("GATE STEPS");
+    for (int i = 0; i < (int) std::size (steps); ++i) m.addItem (100 + i, steps[i].name);
+    m.addSeparator();
+    m.addSectionHeader ("PATH");
+    for (int i = 0; i < (int) paths.size(); ++i) m.addItem (200 + i, paths[(size_t) i].name);
+    m.addItem (299, "Wander (dice)");
+    m.addSeparator();
+    m.addItem (300, "Clear the drawing");
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&map), [this] (int r)
+    {
+        if (r == 0) return;
+        juce::Random rng ((juce::int64) juce::Time::getMillisecondCounter());
+        if (r >= 100 && r < 200)
+        {
+            const int n = juce::jmax (1, map.currentView().steps);
+            for (int i = 0; i < 32; ++i) typed.postEvent (Dsp::evStepLevel, (float) i, steps[r - 100].level (i % n, n, rng));
+            setParamNow (pPattern, (float) gDrawn);
+        }
+        else if (r >= 200 && r < 300)
+        {
+            std::vector<Pt> pts;
+            if (r == 299) for (int i = 0; i < 8; ++i) pts.push_back ({ rng.nextFloat() * 340.0f - 170.0f, 0.3f + 1.2f * rng.nextFloat() });
+            else pts = paths[(size_t) (r - 200)].pts;
+            for (int i = 0; i < (int) pts.size() && i < Dsp::kMaxPts; ++i) typed.postEvent (Dsp::evPathPoint, (float) i, pts[(size_t) i].first, pts[(size_t) i].second);
+            typed.postEvent (Dsp::evPathCount, (float) juce::jmin ((int) pts.size(), Dsp::kMaxPts));
+            setParamNow (pPath, (float) aDrawn);
+        }
+        else if (r == 300)
+        {
+            for (int i = 0; i < 32; ++i) typed.postEvent (Dsp::evStepLevel, (float) i, 1.0f);
+            typed.postEvent (Dsp::evPathCount, 0.0f);
+        }
+    });
 }
 
 void BlinkstepEditor::setParamNow (int param, float value)
@@ -695,6 +883,7 @@ void BlinkstepEditor::tick()
     const bool build = typed.getParam (pBuild) > 0.0f;
     if (buildTimeRow != nullptr) buildTimeRow->setDimmed (! build, "Build is off");
     if (buildEndRow != nullptr) buildEndRow->setDimmed (! build, "Build is off");
+    if (buildCurveRow != nullptr) buildCurveRow->setDimmed (! build, "Build is off");
     if (followToRow != nullptr) followToRow->setDimmed (typed.getParam (pFollow) <= 0.0f, "Follow is off");
     if (takesRow != nullptr) takesRow->setDimmed (typed.getParam (pLadder) > 0.5f, "The Intensity Ladder makes five takes");
 

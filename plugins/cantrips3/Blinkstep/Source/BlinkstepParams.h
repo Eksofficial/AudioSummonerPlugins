@@ -25,6 +25,7 @@ namespace bks
         pIntensity, pLoopLen, pExport, pKeepLen, pLoudness, pLadder, pTakes,
         // the output
         pMixMode, pDry, pWet, pOutput, pCeiling,
+        pBuildCurve,
         kNumParams
     };
 
@@ -117,6 +118,7 @@ namespace bks
         sk::cont ("wet",         "Wet",            0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont ("output",      "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont ("ceiling",     "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::cont ("buildCurve",  "Build Curve",   -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     // ~30 starting points, in six groups (the preset menu lists them in this order)
@@ -198,6 +200,7 @@ namespace bks
             case pStepPan:    return "Gate: each open step goes to the next place on the Path.";
             case pBuild:      return "A build over Build Time from each start (play, a hit, STUTTER NOW, a MIDI note): slices get shorter and repeats more (Stutter), the gate rate climbs from 1/4 toward 1/32 and gets deeper (Gate).";
             case pBuildTime:  return "How long a build takes.";
+            case pBuildCurve: return "The shape of the build. 0 is the old curve. Negative: it jumps in early and eases off. Positive: it creeps, then explodes at the end (a riser that lands on the hit).";
             case pBuildEnd:   return "Open: after the build it stays at the top. Choke: the sound stops dead when the build ends (a gap for the hit).";
             case pFollow:     return "How much the level of your sound moves Follow Moves.";
             case pFollowTo:   return "What the level moves. Amount: louder, more effect. Rate: louder, faster. Depth: louder, deeper gate. Pan Speed: louder, faster panning. Open: below the level set by Follow, your sound passes as it is.";

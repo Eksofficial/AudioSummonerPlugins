@@ -337,6 +337,20 @@ int main()
         double dsum = 0; if (! a.empty() && ! b.empty()) for (size_t i = 0; i < std::min (a[0].L.size(), b[0].L.size()); ++i) dsum += std::abs (a[0].L[i] - b[0].L[i]);
         check (! a.empty() && ! b.empty() && dsum > 1.0, "a take follows the drawn path it is given");
     }
+    // 15. 0.3.0: Build Curve (positive creeps then explodes, negative jumps in early)
+    {
+        auto early = [&] (float curve)
+        {
+            defaults (v); v[pMode] = mGate; v[pPattern] = gStraight; v[pGateRate] = 7; v[pGateHz] = 6; v[pBuild] = 100; v[pBuildTime] = 4; v[pBuildCurve] = curve;
+            Dsp d; d.prepare (SR); d.regenerate (1); d.setOutput (sk::OutMode::stereo, 0.0); d.setParams (v); d.reset();
+            double out[8]; Dsp::View vw; bool was = false; int n = 0;
+            for (int i = 0; i < (int) (2.0 * SR); ++i) { if (i % 256 == 0) d.setTransport (120, i / SR * 2, true); d.process (0.3, 0.3, out); d.fillView (vw); const bool on = vw.gate > 0.5f; if (on && ! was) ++n; was = on; }
+            return n;
+        };
+        const int slow = early (100), mid = early (0), fast = early (-100);
+        std::printf("build steps in 1.5 s: curve +100 %d, 0 %d, -100 %d\n", slow, mid, fast);
+        check (slow < mid && mid < fast, "Build Curve: positive creeps, negative jumps in");
+    }
     std::printf (fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;
 }

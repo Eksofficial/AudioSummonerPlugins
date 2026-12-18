@@ -104,7 +104,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
 | | | Carrion | 0.7.0 |
-| | | Blinkstep | 0.2.0 |
+| | | Blinkstep | 0.3.0 |
 | | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.2.0 |
@@ -194,6 +194,11 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 ### Ashes 0.2.0 (2026-12-18): the pages play, Stretch and Scatter
 - Audit: the pages were pictures, painting was the only hands-on tool, and nothing in the window said so. Now PLAY / SOOT / GILD / RUB tools and a brush size sit in each page's corner; PLAY scrubs the sound under the pointer; undo goes back 24 strokes; pressing and dragging the illumination moves Blend (across) and Formant (up and down).
 - New parameters Stretch and Scatter (Gilded, Tapestry), four presets; Brightness and Pluck moved to the Tone card on BODY. `docs/ASHES.md`. Engine tested offline on synthetic sound; window drawn on Linux; scrubbing, brush and drag not used with a mouse; not heard.
+
+### Blinkstep 0.3.0 (2026-12-18): Build Curve, SHAPES, a living room
+- New **Build Curve** (-100 to 100 %, default 0 = as before): bends how Build rises (slow start or early rush). **Tail** moved from card III to the stutter plate. A **SHAPES** button puts ready-made drawings in the room: gate steps (Heartbeat, Stumble, Swell, Ramp up/down, Staircase, Zipper, Pulse and rest, Dice) and paths (Figure 8, Star, Zigzag, Pendulum, Tunnel, Orbit in, Square, Round the room, Wander dice), or clears the drawing.
+- Motion in the room (off when animations are off): a comet trail, ripples where each repeat lands, embers, spokes that kick when their step plays with a sweep fan, pulsing path points, a burst when you place one.
+- Tested offline on synthetic signals (Build Curve changes the step count of a free-rate gate: +100 -> 13, 0 -> 17, -100 -> 41 over 2 s); window drawn on Linux; the motion and the menu have not been seen running or used with a mouse. Existing sessions load unchanged. `docs/BLINKSTEP.md`.
 
 ### Blinkstep 0.2.0 (2026-12-18): draw the path and the steps on the room
 - Audit: the room was a picture; the path and the gate pattern were fixed lists. Now you click the room to draw the stutter's path (Path Drawn, up to 8 places) and drag round it to draw the gate's steps (Pattern Drawn, a level per step, 0 to 100 %). Saved with the session, used by the game takes. Colour Amount's label no longer truncates.
