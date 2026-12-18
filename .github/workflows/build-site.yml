@@ -2,7 +2,7 @@ name: Build Site Plugins
 
 # Builds the plugins that are on the website: released already, or releasing within the next N days (7 by default).
 # The list comes from the live site (https://audiosummoner.com/plugins.json, the same file the site is built from), so it follows
-# the release schedule without any edit here. Windows always builds; macOS (universal) is on by default; tick Linux to add it.
+# the release schedule without any edit here. Windows always builds; macOS (Apple silicon only) is on by default; tick Linux to add it.
 # A site plugin with no folder under plugins/ (a name that does not match) is listed as a warning and skipped.
 # workflow_dispatch only: nothing runs on a push or a pull request.
 
@@ -15,10 +15,6 @@ on:
         default: 7
       mac:
         description: 'Also build macOS'
-        type: boolean
-        default: true
-      mac_intel:
-        description: 'macOS: universal binary (adds Intel, about twice the compile time)'
         type: boolean
         default: true
       linux:
@@ -75,5 +71,5 @@ jobs:
     with:
       plugin: ${{ matrix.plugin }}
       mac: ${{ inputs.mac == true }}
-      mac_intel: ${{ inputs.mac_intel == true }}
+      mac_intel: false
       linux: ${{ inputs.linux == true }}
