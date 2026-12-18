@@ -779,22 +779,28 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Bass impact a
         sWeight = attachArea ({ 134, top, split - 136, G.getBottom() - 2 - top }, const_cast<sk::con::Screen*> (gs), kWeight, tipW);
         sPrev = attachArea ({ split + 2, top, G.getRight() - 104 - split - 2, G.getBottom() - 2 - top }, const_cast<sk::con::Screen*> (gs), kPreview, tipPrev);
     }
-    card ({ 20, 352, 428, 188 }, "SHAPE", "THE SHAPES' OWN DIALS");
     auto shapeIs = [this] (std::initializer_list<int> s) { std::vector<int> v (s); return [this, v] { const int k = juce::roundToInt (typed.getParam (pShape)); return std::find (v.begin(), v.end(), k) == v.end(); }; };
+    // BASS (1.13.0): Sub 1, Sub 2, and the finishing stages; Solo Added plays only what they add
+    auto subOff = [this] (int on) { return [this, on] { return typed.getParam (on) < 0.5f; }; };
+    card ({ 20, 352, 290, 188 }, "SUB 1", "A HELD TONE UNDER THE LOWS");
+    toggleKey (pS1On, "ON", { 30, 376, 44, 22 }, 9.0f);
+    choiceKeys (pS1Mode, { "Fixed", "Follow Note" }, { 80, 376, 64, 22 }, 68, 0, 9.0f);
+    d (pS1Gain, "Gain", { 30, 408, 66, 100 }, subOff (pS1On)); d (pS1Freq, "Freq", { 98, 408, 66, 100 }, [this] { return typed.getParam (pS1On) < 0.5f || typed.getParam (pS1Mode) > 0.5f; });
+    d (pS1Att, "Attack", { 166, 408, 66, 100 }, subOff (pS1On)); d (pS1Dec, "Decay", { 234, 408, 66, 100 }, subOff (pS1On));
+    card ({ 318, 352, 290, 188 }, "SUB 2", "AN OCTAVE UNDER WHAT IT HEARS");
+    toggleKey (pS2On, "ON", { 328, 376, 44, 22 }, 9.0f); toggleKey (pS2Inv, "INVERT", { 378, 376, 64, 22 }, 9.0f);
+    d (pS2Gain, "Gain", { 328, 408, 66, 100 }, subOff (pS2On)); d (pS2Freq, "Freq", { 396, 408, 66, 100 }, subOff (pS2On));
+    d (pS2Width, "Width", { 464, 408, 66, 100 }, subOff (pS2On)); d (pS2Smooth, "Smooth", { 532, 408, 66, 100 }, subOff (pS2On));
+    card ({ 616, 352, 264, 188 }, "FINISH", "TONE, STABILISE, SWAP, SOLO");
+    dial (pToneAmt, "Tone", { 624, 374, 62, 82 }); dial (pStabAmt, "Stabilise", { 686, 374, 62, 82 });
+    dial (pSwapAmt, "Swap", { 748, 374, 62, 82 }); d (pSwapFreq, "Swap Below", { 810, 374, 62, 82 }, [this] { return typed.getParam (pSwapAmt) < 0.5f; });
+    choiceKeys (pToneType, { "Tube", "Tape" }, { 624, 462, 62, 20 }, 64, 0, 9.0f);
     {
-        const int w6 = 68;
-        auto a6 = [w6] (int i) { return juce::Rectangle<int> (30 + i * w6, 374, w6, 92); };
-        d (pPWidth, "Pulse Width", a6 (0), shapeIs ({ 3 })); d (pPwmRate, "PWM Rate", a6 (1), shapeIs ({ 3 })); d (pPwmDepth, "PWM Depth", a6 (2), shapeIs ({ 3 }));
-        d (pDetune, "Detune", a6 (3), shapeIs ({ 4 })); d (pSawSpread, "Saw Spread", a6 (4), shapeIs ({ 4 })); dial (pLock, "Low-End Lock", a6 (5));
+        const char* nm[6] = { "OFF", "SUB 1", "SUB 2", "TONE", "STABILISE", "ALL ADDED" };
+        for (int i = 0; i < 6; ++i)
+            markChoice (key (nm[i], { 624 + (i % 3) * 84, 486 + (i / 3) * 24, 80, 20 }, 8.0f, [this, i] { return juce::roundToInt (typed.getParam (pBassSolo)) == i; },
+                             [this, i] { typed.setParamFromUi (pBassSolo, (float) i); }, typed.paramHelp (pBassSolo)), pBassSolo);
     }
-    label ("PULSE WIDTH AND PWM: THE PULSE. DETUNE, SPREAD: THE SAW.", { 32, 478, 404, 12 }, true);
-    label ("LOW-END LOCK: EVERY SHAPE STAYS BELOW THIS x ITS NOTE.", { 32, 494, 404, 12 }, true);
-    card ({ 456, 352, 260, 188 }, "COLOUR", "ABOVE THE LOW END");
-    dial (pSmall, "Small Speaker", { 464, 374, 80, 92 }); dial (pClick, "Click", { 546, 374, 80, 92 }); dial (pAir, "Air", { 628, 374, 80, 92 });
-    label ("SMALL SPEAKER ADDS THE OCTAVE ABOVE", { 468, 478, 240, 12 }, true);
-    label ("FOR LAPTOPS AND PHONES.", { 468, 494, 240, 12 }, true);
-    card ({ 724, 352, 156, 188 }, "TRY IT");
-    attach (*this, screen ({ 732, 374, 140, 158 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPad (g, r); }), kPad, true, tipPad);
     toggleKey (pWetOnly, "WET ONLY", { 404, 554, 92, 28 }, 9.0f);
 
     //==========================================================================
@@ -815,8 +821,14 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Bass impact a
         gCombo = attachArea ({ 34, 210, split - 36, G.getBottom() - 4 - 210 }, gs, kCombo, "Drag the dashed line up or down: Level. Wheel: Level. Double-click: reset it. The trace is the thump level of the last 8 seconds.");
         gHits = attachArea ({ split + 2, 210, G.getRight() - 4 - split - 2, G.getBottom() - 4 - 210 }, gs, kPad, tipPad);
     }
-    card ({ 20, 412, 560, 128 }, "WEIGHT", "WHAT THE GAME DIAL MOVES");
-    attach (*this, screen ({ 28, 430, 544, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWeight (g, r); }), kWeight, true, tipW);
+    card ({ 20, 412, 560, 128 }, "SHAPE AND COLOUR", "THE SHAPES' OWN DIALS, ABOVE THE LOW END");
+    {
+        const int w9 = 60;
+        auto a9 = [w9] (int i) { return juce::Rectangle<int> (28 + i * w9, 436, w9, 98); };
+        d (pPWidth, "Pulse Width", a9 (0), shapeIs ({ 3 })); d (pPwmRate, "PWM Rate", a9 (1), shapeIs ({ 3 })); d (pPwmDepth, "PWM Depth", a9 (2), shapeIs ({ 3 }));
+        d (pDetune, "Detune", a9 (3), shapeIs ({ 4 })); d (pSawSpread, "Saw Spread", a9 (4), shapeIs ({ 4 })); dial (pLock, "Low-End Lock", a9 (5));
+        dial (pSmall, "Small Speaker", a9 (6)); dial (pClick, "Click", a9 (7)); dial (pAir, "Air", a9 (8));
+    }
     card ({ 588, 412, 292, 128 }, "EVERY SPEAKER");
     screen ({ 596, 430, 276, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::drawMeters (g, r.reduced (6.0f, 4.0f), meters); });
     toggleKey (pWetOnly, "WET ONLY", { 404, 554, 92, 28 }, 9.0f);

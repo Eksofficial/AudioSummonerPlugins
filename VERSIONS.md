@@ -96,7 +96,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Warden | 1.8.0 |
 | | | Fray | 1.13.0 |
 | | | Vault | 1.14.0 |
-| | | Thud | 1.13.0 |
+| | | Thud | 1.13.1 |
 | | | Throng | 1.1.0 |
 | | | Conflagration | 0.12.0 |
 | | | Sanctum | 0.12.0 |
@@ -260,6 +260,9 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 - Presets set their own Heft, Smash and Punch; new: Colossus, In your face, Light and airy. Export's card now takes two places.
 - Tests: Heft at 50 % adds 4.4 dB under 120 Hz on average and moves no pad more than 2 LU; everything at full in 7.1 stays finite and
   under -1 dBTP. The level across sample rates may move 2.25 dB (was 2.0: Smash and Punch react to level).
+
+### Thud 1.13.1 (2026-12-18): the Bass controls in the window
+- Owner: move things around the three existing pages (the 3D plates are re-rendered in Blender afterwards). SOUND's bottom row is now SUB 1, SUB 2 and FINISH (Tone, Stabilise, Swap, Swap Below, Tube / Tape, Solo keys). GAME's Weight card became SHAPE AND COLOUR (the shape dials, Click, Air, Small Speaker); the Weight graph stays on SOUND's glass and the "Try it" pad is gone from SOUND (MAIN and GAME have one). Editor edited, **not yet compiled or drawn** when committed: check the window first.
 
 ### Thud 1.13.0 (2026-12-18): Bass modules (engine and parameters; no window yet)
 - Owner: "Modify Thud", after the In The Mix Bassmaker page and manual: its functionality and philosophy, not its look. New `ThudBass.h` (plain C++): **Sub 1** (a held sine at a fixed Freq or at the tracked note folded under 80 Hz, level following the input's low range, Attack / Decay), **Sub 2** (a sine an octave under the pitch tracked in a range around Freq, Width, Smooth glide, Invert), **Tone** (Tube or Tape saturation across the input's lows and the generated bass; only the harmonics are added), **Stabilise** (a 4:1 compressor under 150 Hz over lows and bass, make-up following the reduction), **Low-End Swap** (a 24 dB high-pass blended into the dry sound below Swap Below, so the bass replaces its lows) and **Solo Added** (Off, Sub 1, Sub 2, Tone, Stabilise, All Added: only the added signal, dry and thumps muted, Mix ignored). Every generator is gated by the input's low level: silence in is silence out.
