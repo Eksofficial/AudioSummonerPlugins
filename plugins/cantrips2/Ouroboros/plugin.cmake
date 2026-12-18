@@ -8,3 +8,6 @@ summoner_add_plugin(Ouroboros Ourb "Tools|Generator"
     ${CMAKE_CURRENT_LIST_DIR}/Source/OuroborosDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/OuroborosParams.h
 )
+
+# Light mode in warm parchment (SkLight.h), like Warband's Light skin
+target_compile_definitions(Ouroboros PUBLIC SK_LIGHT_PARCHMENT=1)

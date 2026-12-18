@@ -100,6 +100,9 @@ namespace skc
         bg = sk::lightmode::tone (0.66f); panel = sk::lightmode::tone (0.80f); border = sk::lightmode::tone (0.50f); line = sk::lightmode::tone (0.55f);
         menuBg = sk::lightmode::tone (0.80f); menuHi = sk::lightmode::tone (0.68f);
         text = sk::lightmode::tone (0.06f); dim = sk::lightmode::tone (0.30f);
+       #ifdef SK_LIGHT_PARCHMENT
+        brass = brass.darker (0.45f); alert = alert.darker (0.35f);   // the pale accents read on parchment (opt-in, SkLight.h)
+       #endif
     }
     inline void applyStyleDark()
     {

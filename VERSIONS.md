@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.7.0 | Castbound | 1.19.0 |
 | Matterize | 1.13.0 | Leviathan | 1.14.0 |
 | Warband | 1.22.0 | Loot | 2.9.0 |
-| Beastiary | 1.34.0 | Lich | 3.7.0 |
+| Beastiary | 1.35.0 | Lich | 3.7.0 |
 | Siegecraft | 2.13.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.13.0 |
@@ -45,7 +45,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Liturgy | 1.18.0 | Ono | 1.12.0 |
 | Harbinger | 1.23.0 | Grindstone | 1.16.0 |
 | | | Tongues | 1.13.0 |
-| | | Ouroboros | 1.18.0 |
+| | | Ouroboros | 1.19.0 |
 | | | Farcall | 3.3.0 |
 | | | Changeling | 1.16.0 |
 | | | Wayfarer | 1.12.0 |
@@ -118,6 +118,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Beastiary 1.35.0 and Ouroboros 1.19.0 (2026-12-18): Light mode in parchment
+Their Light mode (cool grey) now uses Warband's parchment ground and dark brown ink. Opt-in: `SK_LIGHT_PARCHMENT` in `SkLight.h`, set only in these two `plugin.cmake` files; every other plugin's light mode is unchanged. Same key, same file (`light-mode.txt`). Drawn on Linux only; not built for a DAW.
 
 ### Warband 1.22.0 (2026-12-18): a light skin in place of Grimoire
 The second skin is now Light (parchment ground, dark ink, darker ember and gold accents) instead of the dark Grimoire; Slate stays. Opt-in: `GRIMOIRE_LIGHT` in Warband's `plugin.cmake` switches the palette in `Grimoire.h` (every other plugin is unchanged) and the header switch reads "Slate | Light". Map, menus and tooltips follow. The saved choice (`uiStyle` 1) now opens Light. Drawn on Linux only; not built for a DAW.

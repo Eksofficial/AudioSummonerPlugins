@@ -8,3 +8,6 @@ summoner_add_plugin(Beastiary Bsty "Pitch Shift|Modulation"
     ${CMAKE_CURRENT_LIST_DIR}/Source/BeastiaryDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/BeastiaryParams.h
 )
+
+# Light mode in warm parchment (SkLight.h), like Warband's Light skin
+target_compile_definitions(Beastiary PUBLIC SK_LIGHT_PARCHMENT=1)
