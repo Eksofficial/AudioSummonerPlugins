@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.7.0 | Castbound | 1.19.0 |
 | Matterize | 1.13.0 | Leviathan | 1.14.0 |
-| Warband | 1.21.0 | Loot | 2.9.0 |
+| Warband | 1.22.0 | Loot | 2.9.0 |
 | Beastiary | 1.34.0 | Lich | 3.7.0 |
 | Siegecraft | 2.13.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -118,6 +118,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Warband 1.22.0 (2026-12-18): a light skin in place of Grimoire
+The second skin is now Light (parchment ground, dark ink, darker ember and gold accents) instead of the dark Grimoire; Slate stays. Opt-in: `GRIMOIRE_LIGHT` in Warband's `plugin.cmake` switches the palette in `Grimoire.h` (every other plugin is unchanged) and the header switch reads "Slate | Light". Map, menus and tooltips follow. The saved choice (`uiStyle` 1) now opens Light. Drawn on Linux only; not built for a DAW.
 
 ### Ashes 0.1.0 (2026-12-17): a new free resynth
 - **Ashes 0.1.0** (`instruments`, a kit instrument on the wide Hand; `docs/ASHES.md`): drop up to two sounds (pages A and B, 30 s each,

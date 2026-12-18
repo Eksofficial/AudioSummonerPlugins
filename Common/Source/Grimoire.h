@@ -65,13 +65,29 @@ namespace grimoire
             col::bg = juce::Colour (0xff131519); col::bg2 = juce::Colour (0xff1f2328); col::glow = juce::Colour (0xff23272c);
             col::line = juce::Colour (0xff353c44); col::lineSoft = juce::Colour (0xff2a3036);
             col::fg = juce::Colour (0xffe9eaed); col::muted = juce::Colour (0xff8f9299); col::ink = juce::Colour (0xff15130f);
+           #ifdef GRIMOIRE_LIGHT
+            col::ember = juce::Colour (0xffd9622e); col::emberHi = juce::Colour (0xfff08a52);   // back from the light skin's darker accents
+            col::bone = juce::Colour (0xffc9a46a); col::blood = juce::Colour (0xffa8463c);
+           #endif
         }
+       #ifdef GRIMOIRE_LIGHT
+        else
+        {
+            // Opt-in light skin (a plugin defines GRIMOIRE_LIGHT): parchment and dark ink, with the accents darkened so they read on a light ground.
+            col::bg = juce::Colour (0xfff2ebda); col::bg2 = juce::Colour (0xfffbf7ec); col::glow = juce::Colour (0xffe6d9ba);
+            col::line = juce::Colour (0xffc4b392); col::lineSoft = juce::Colour (0xffd9ccae);
+            col::fg = juce::Colour (0xff2b2018); col::muted = juce::Colour (0xff66553f); col::ink = juce::Colour (0xfffdf6e6);
+            col::ember = juce::Colour (0xffb04416); col::emberHi = juce::Colour (0xffcc5a22);
+            col::bone = juce::Colour (0xff80601f); col::blood = juce::Colour (0xff9a3a30);
+        }
+       #else
         else
         {
             col::bg = juce::Colour (0xff120d0f); col::bg2 = juce::Colour (0xff1a1316); col::glow = juce::Colour (0xff2b1915);
             col::line = juce::Colour (0xff3a2a26); col::lineSoft = juce::Colour (0xff2a1f1d);
             col::fg = juce::Colour (0xffe8dfcd); col::muted = juce::Colour (0xffa8977c); col::ink = juce::Colour (0xff1a0e08);
         }
+       #endif
     }
 
     inline juce::PropertiesFile::Options settingsOptions()
@@ -428,7 +444,11 @@ namespace grimoire
             g.setColour (grim ? (isMouseOver() ? col::fg : col::muted) : col::ink);
             g.drawText ("Slate", left, juce::Justification::centred, false);
             g.setColour (grim ? col::ink : (isMouseOver() ? col::fg : col::muted));
+           #ifdef GRIMOIRE_LIGHT
+            g.drawText ("Light", right, juce::Justification::centred, false);
+           #else
             g.drawText ("Grimoire", right, juce::Justification::centred, false);
+           #endif
         }
 
         void mouseUp (const juce::MouseEvent& e) override

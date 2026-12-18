@@ -29,6 +29,18 @@ namespace wt
 
     inline void applyStyle()
     {
+       #ifdef GRIMOIRE_LIGHT
+        if (! grimoire::slate())
+        {
+            // Light skin: parchment, dark ink, darkened accents (Grimoire.h, GRIMOIRE_LIGHT)
+            namespace gc = grimoire::col;
+            bg = gc::bg; panel = gc::bg2; mapBg = juce::Colour (0xffe7dcc2); border = gc::line;
+            line = juce::Colour (0xffb9a780); text = gc::fg; dim = gc::muted; brass = gc::ember;
+            steel = juce::Colour (0xff3d6580); rust = juce::Colour (0xffa83a2a); tree = juce::Colour (0xffa9b48a);
+            spark = juce::Colour (0xff7a4d0c); alert = gc::emberHi; menuBg = gc::bg2; menuHi = juce::Colour (0xffeadbb8);
+        }
+        else
+       #endif
         if (grimoire::on())
         {
             namespace gc = grimoire::col;
@@ -130,7 +142,7 @@ public:
         setColour (juce::TooltipWindow::outlineColourId, wt::brass.withAlpha (0.6f));
         setColour (juce::PopupMenu::textColourId, wt::text);
         setColour (juce::PopupMenu::highlightedBackgroundColourId, wt::menuHi);
-        setColour (juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
+        setColour (juce::PopupMenu::highlightedTextColourId, grimoire::slate() ? juce::Colours::white : wt::text);
         setColour (juce::PopupMenu::headerTextColourId, wt::brass);
         // the save / delete preset dialogs
         setColour (juce::AlertWindow::backgroundColourId, wt::panel);
