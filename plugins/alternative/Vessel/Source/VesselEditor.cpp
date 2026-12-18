@@ -163,6 +163,28 @@ namespace
         g.drawText ("-18 dB", juce::Rectangle<float> (r.getX() + 6.0f, r.getBottom() - 15.0f, 60.0f, 14.0f), juce::Justification::centredLeft, false);
     }
 
+    // card SHAPE: the four fixed bands as one curve
+    void artShape (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv)
+    {
+        const float mid = r.getCentreY(), amp = r.getHeight() * 0.5f - 6.0f;
+        g.setColour (skc::border);
+        g.drawLine (r.getX() + 6.0f, mid, r.getRight() - 6.0f, mid, 1.0f);
+        const float lo = pv (pShapeLow), bo = pv (pShapeBody), pr = pv (pShapePresence), ai = pv (pShapeAir);
+        juce::Path p;
+        const int n = 60;
+        for (int i = 0; i <= n; ++i)
+        {
+            const float f = 20.0f * std::pow (1000.0f, (float) i / (float) n);   // 20 Hz .. 20 kHz
+            auto bell = [f] (float fc, float db) { const float x = std::log2 (f / fc); return db * std::exp (-x * x / 1.2f); };
+            const float lsh = lo / (1.0f + std::pow (f / 110.0f, 2.0f)), ash = ai / (1.0f + std::pow (9000.0f / f, 2.0f));
+            const float db = lsh + bell (320.0f, bo) + bell (3000.0f, pr) + ash;
+            const float x = r.getX() + 6.0f + (float) i / (float) n * (r.getWidth() - 12.0f), y = mid - juce::jlimit (-1.0f, 1.0f, db / 18.0f) * amp;
+            if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
+        }
+        g.setColour (skc::brass);
+        g.strokePath (p, juce::PathStrokeType (1.8f));
+    }
+
     // card II, ZONES: the three zones between the crossovers, each with its gain now
     void artZones (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
     {
@@ -484,7 +506,7 @@ void VesselMap::paint (juce::Graphics& g)
 //==============================================================================
 VesselEditor::VesselEditor (VesselProcessor& p)
     : Editor (p, { "Ves", "sel", "EQ, compressor and transient shaper in one liquid",
-                   "VESSEL", "TONE AND DYNAMICS", { "VESSEL" }, sk::ui::Emblem::gem, 3, "BOOK IV", 4, 4 }),
+                   "VESSEL", "TONE AND DYNAMICS", { "VESSEL" }, sk::ui::Emblem::gem, 3, "BOOK IV", 4, 5 }),
       typed (p), map (p)
 {
     setMap (map);
@@ -538,10 +560,11 @@ VesselEditor::VesselEditor (VesselProcessor& p)
         gearButton = plate (std::move (gear), { 820, 173, 24, 24 });
     }
     // the output strip, under the EQ strip: the Ceiling, the output level, the limiter light
-    plate (std::make_unique<sk::ui::Row> (proc, pCeiling, juce::String()), { 188, 181, 294, 22 });
+    plate (std::make_unique<sk::ui::Row> (proc, pCeiling, juce::String()), { 188, 181, 144, 22 });
+    plate (std::make_unique<sk::ui::Row> (proc, pOutput, juce::String()), { 338, 181, 144, 22 });
     plate (std::make_unique<OutputMeter> (map), { 490, 181, 192, 22 });
 
-    // ---- the four cards (a wide Hand of four: each 208 px, 78 px of picture)
+    // ---- the five cards (a wide Hand of five)
     const PV pv = [this] (int i) { return typed.getParam (i); };
     auto art = [this, pv] (int which)
     {
@@ -550,6 +573,7 @@ VesselEditor::VesselEditor (VesselProcessor& p)
             const Dsp::View* v = map.hasView() ? &map.currentView() : nullptr;
             if (which == 0) artTone (g, box, pv, v);
             else if (which == 1) artZones (g, box, pv, v);
+            else if (which == 4) artShape (g, box, pv);
             else if (which == 2) artDynamics (g, box, pv, v);
             else artFinish (g, box, pv, v);
         });
@@ -562,6 +586,12 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     row (0, pRange, kParams[pRange].name);
     choices (0, pBands, 2, 24);
     toggle (0, pLift, kParams[pLift].name);
+
+    wideCard (0, "SHAPE", "a plain four-band EQ", art (4));
+    row (0, pShapeLow, kParams[pShapeLow].name);
+    row (0, pShapeBody, kParams[pShapeBody].name);
+    row (0, pShapePresence, kParams[pShapePresence].name);
+    row (0, pShapeAir, kParams[pShapeAir].name);
 
     wideCard (0, "ZONES", "three parts of the spectrum", art (1));
     row (0, pCross1, kParams[pCross1].name);
@@ -586,7 +616,6 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     row (0, pStorm, kParams[pStorm].name);
     row (0, pPush, kParams[pPush].name);
     toggle (0, pMatch, kParams[pMatch].name);
-    row (0, pOutput, kParams[pOutput].name);
 
     finish();
 }
