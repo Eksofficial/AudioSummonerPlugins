@@ -623,7 +623,9 @@ VesselEditor::VesselEditor (VesselProcessor& p)
 void VesselEditor::openExtras()
 {
     if (gearButton == nullptr) return;
-    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), getLocalArea (gearButton, gearButton->getLocalBounds()), this);
+    auto& box = juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), getLocalArea (gearButton, gearButton->getLocalBounds()), this);
+    box.setAlwaysOnTop (true);   // above every card, the plate and the animated layers
+    box.toFront (true);
 }
 
 void VesselEditor::tick()

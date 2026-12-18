@@ -86,6 +86,7 @@ static void findCallout (juce::Component& c)
     for (auto* k : c.getChildren())
     {
         if (dynamic_cast<juce::CallOutBox*> (k)) std::printf ("CALLOUT %s in parent %s (%s) size %s\n", k->getBounds().toString().toRawUTF8(), nameOf (&c).toRawUTF8(), c.getBounds().toString().toRawUTF8(), c.getLocalBounds().toString().toRawUTF8());
+        if (dynamic_cast<juce::CallOutBox*> (k)) std::printf ("CALLOUT z-order %d of %d%s\n", c.getIndexOfChildComponent (k) + 1, c.getNumChildComponents(), k->isAlwaysOnTop() ? " (always on top)" : "");
         if (dynamic_cast<juce::CallOutBox*> (k) && std::getenv ("SHOT_CALLOUT_PNG"))
             savePng (k->createComponentSnapshot (k->getLocalBounds(), true, 1.5f), juce::File (std::getenv ("SHOT_CALLOUT_PNG")));
         findCallout (*k);
