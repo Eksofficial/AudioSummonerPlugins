@@ -691,6 +691,7 @@ namespace sk::cantrip
         {
             stopTimer();
             setLookAndFeel (nullptr);
+            sk::fx::Stone::joinAll();   // (see Stone: no thread may outlive the editor, or the host hangs on unload)
         }
 
         // ---- building (call in the constructor) ----
