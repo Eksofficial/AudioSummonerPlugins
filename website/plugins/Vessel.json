@@ -3,7 +3,7 @@
  "tagline": "An EQ, a compressor and a transient shaper sharing one vessel of liquid you can watch, and pour by hand.",
  "stats": [
   [
-   "37",
+   "81",
    "presets"
   ],
   [
@@ -113,13 +113,8 @@
       "How fast the tone water follows the sound and returns to flat when it goes quiet."
      ],
      [
-      "Zone 1 | 2",
+      "Zone 1–2–3 | 2",
       "60–1000 Hz",
-      ""
-     ],
-     [
-      "Zone 2 | 3",
-      "1000–10000 Hz",
       "Where the sound splits into three zones for Loudness, Squash, Splash, Pool and Hush. These are also walls in the tank. Zone 2 | 3 is kept at least 1.5 times Zone 1 | 2 (Zone 1 | 2 at 800 Hz with Zone 2 | 3 at 1000 Hz splits at 800 Hz and 1200 Hz)."
      ],
      [
@@ -173,17 +168,7 @@
       "A denoiser in front of the dynamics. Each zone that is quieter than a floor is turned down before Loudness, Squash and the rest see it, so a boost does not lift the noise with it. The floor rises from very quiet to a firm gate as you turn it up; 0 is off."
      ],
      [
-      "Zone 1 Push",
-      "-24–24 dB",
-      ""
-     ],
-     [
-      "Zone 2 Push",
-      "-24–24 dB",
-      ""
-     ],
-     [
-      "Zone 3 Push",
+      "Zone 1–3 Push",
       "-24–24 dB",
       "Pushes this zone harder (or less) into the dynamics."
      ],
@@ -205,7 +190,7 @@
      [
       "Storm",
       "0–100 %",
-      "One knob to push everything: more tone, more squash, more loudness, more heat, a faster and wilder tank, and the sound's changes whip up waves on the surface. 0 does nothing."
+      "A hand stirring the tank, like alt-clicking and dragging the mouse around faster and faster: the EQ curve sloshes across the spectrum, band against band, without being pushed down or up as a whole. The sound's own changes whip up waves too. 0 does nothing."
      ],
      [
       "Mix",
@@ -215,7 +200,7 @@
      [
       "Output",
       "-36–24 dB",
-      "Output level."
+      "Output level. With Match on, a trim around the matched level."
      ],
      [
       "Ceiling",
@@ -233,24 +218,59 @@
       "One control for the direction: left REMOVES (tames loud bands, drains quiet debris, a little squash), right ADDS (emphasizes what stands out, lifts quiet bands, adds loudness and air). 0 is neutral. It works on top of the other controls."
      ],
      [
-      "Zone 1 Splash",
+      "Zone 1–3 Splash",
       "-100–100 %",
-      ""
+      "Zone Splash: this zone's own transient attack, added to the master Splash. Shape the front of the lows, mids or highs of every hit separately."
      ],
      [
-      "Zone 2 Splash",
+      "Zone 1–3 Pool",
       "-100–100 %",
-      ""
+      "Zone Pool: this zone's own sustain, added to the master Pool. Lengthen the tail of the lows and tighten the highs, or the other way round."
      ],
      [
-      "Zone 3 Splash",
-      "-100–100 %",
+      "Push",
+      "0–30 dB",
       "Gain into the squash and the ceiling, after the tone and before the zones, as on Matterize: the sound gets much louder, the squash grabs harder and the ceiling holds the top. Output is not turned down for you."
      ],
      [
-      "Zone 1 Pool",
-      "-100–100 %",
+      "Clip",
+      "0–100 %",
       "A soft clip at the ceiling before the limiter: rounds the peaks off so the limiter has less to do and the sound stays loud and dense."
+     ],
+     [
+      "Materials",
+      "on / off",
+      "Fill the vessel with a material instead of a liquid. Materials move the gain like a heap: it sticks, then slips, then settles. Off: the seven liquids, exactly as before."
+     ],
+     [
+      "Material",
+      "Sand / Dirt / Gravel / Clay / Rock / Iron filings",
+      "What fills the vessel (with Materials on). Sand: fine, quick, a little grit. Dirt: thick and slow, soaks up the tone."
+     ],
+     [
+      "Match",
+      "on / off",
+      "Holds the loudness of the output at the loudness of the input, so a tone or dynamics change is heard as a change of sound, not of level. Output trims from there."
+     ],
+     [
+      "Shape Low",
+      "-18–18 dB",
+      "Shape Low: a plain low shelf at 110 Hz, up to 18 dB either way. It always does what it says, whatever the sound is doing: weight and thump up, boom and rumble down."
+     ],
+     [
+      "Shape Body",
+      "-18–18 dB",
+      "Shape Body: a wide bell at 320 Hz. Up for warmth and size, down to clear mud and boxiness."
+     ],
+     [
+      "Shape Presence",
+      "-18–18 dB",
+      "Shape Presence: a wide bell at 3 kHz. Up to bring a sound forward and make it bite, down to push it back and take harshness off."
+     ],
+     [
+      "Shape Air",
+      "-18–18 dB",
+      "Shape Air: a high shelf at 9 kHz. Up for sheen and air, down to darken. It comes after the Tone water and before the squash, so a boost here also feeds the dynamics."
      ]
     ]
    }
@@ -310,6 +330,16 @@
     "Storm: Rolling",
     "Storm: Whiplash",
     "Voice: Telephone"
+   ]
+  },
+  {
+   "title": "New in 2.8 to 2.11",
+   "bullets": [
+    "**Splash and Pool** are rebuilt. They follow the envelope of each zone, not the waveform, so a bass note is no longer read as a hit. The gain is smooth and capped (a full Splash adds at most 18 dB). Raise Splash to sharpen hits, lower it to soften them. Pool does the same for the tail.",
+    "**Shape** is a new always-on card: a plain four-band EQ (Low shelf 110 Hz, Body 320 Hz, Presence 3 kHz, Air shelf 9 kHz, each -18 to +18 dB) ahead of the tank. The tank EQ only acts on hot bands; Shape is for bold tones.",
+    "**Match** (off by default) holds the loudness of the output at the loudness of the input, so a tone or dynamics change is heard as a change of sound and not of level. Output trims from there.",
+    "**Storm** is now a stirring hand: it sloshes the spectrum like dragging in the vessel faster and faster, with no net push up or down.",
+    "**81 presets** (was 37): fifteen reworked and new groups for Shape, Mix Bus, Drums, Vocal, Creative, Extreme and Morph. All presets are level-fitted on test signals; not every one is level-matched on real material, so use Match or Output."
    ]
   },
   {
@@ -386,7 +416,7 @@
    "Drag in the liquid to pour, hold Shift to scoop, hold Alt to stir, and double-click to level it."
   ],
   "notes": [
-   "One-time key, works offline. 37 factory presets and seven liquids.",
+   "One-time key, works offline. 81 factory presets and seven liquids.",
    "Zero latency, so it is safe to use while tracking. Reports a 0.1 second tail.",
    "Each job (EQ, compressor, transient shaper) works alone when you set the others to zero.",
    "Not auditioned in a DAW yet."

@@ -53,22 +53,82 @@
      [
       "Low Attack",
       "-100–100 %",
-      ""
+      "How much the start of every sound in this band is turned up (positive) or softened (negative). The attack is found as the fast level running ahead of the slow one, so there is no threshold to set."
+     ],
+     [
+      "Low Mid Attack",
+      "-100–100 %",
+      "How much the start of every sound in this band is turned up (positive) or softened (negative). The attack is found as the fast level running ahead of the slow one, so there is no threshold to set."
+     ],
+     [
+      "High Mid Attack",
+      "-100–100 %",
+      "How much the start of every sound in this band is turned up (positive) or softened (negative). The attack is found as the fast level running ahead of the slow one, so there is no threshold to set."
+     ],
+     [
+      "High Attack",
+      "-100–100 %",
+      "How much the start of every sound in this band is turned up (positive) or softened (negative). The attack is found as the fast level running ahead of the slow one, so there is no threshold to set."
      ],
      [
       "Low Sustain",
       "-100–100 %",
-      ""
+      "How much of this band's body and tail is turned up (positive) or dried out (negative). It leaves the start of a hit alone and does not lift the noise floor (see Floor on the extras page)."
+     ],
+     [
+      "Low Mid Sustain",
+      "-100–100 %",
+      "How much of this band's body and tail is turned up (positive) or dried out (negative). It leaves the start of a hit alone and does not lift the noise floor (see Floor on the extras page)."
+     ],
+     [
+      "High Mid Sustain",
+      "-100–100 %",
+      "How much of this band's body and tail is turned up (positive) or dried out (negative). It leaves the start of a hit alone and does not lift the noise floor (see Floor on the extras page)."
+     ],
+     [
+      "High Sustain",
+      "-100–100 %",
+      "How much of this band's body and tail is turned up (positive) or dried out (negative). It leaves the start of a hit alone and does not lift the noise floor (see Floor on the extras page)."
      ],
      [
       "Low Drive",
       "0–100 %",
-      ""
+      "How hard this band is saturated. The make-up gain is set for a loud sound (a -12 dBFS tone keeps about its level), so on loud material the dial changes the colour more than the loudness; quiet sound comes up a lot as it is driven (a -30 dBFS tone by about 19 dB at Drive 100)."
+     ],
+     [
+      "Low Mid Drive",
+      "0–100 %",
+      "How hard this band is saturated. The make-up gain is set for a loud sound (a -12 dBFS tone keeps about its level), so on loud material the dial changes the colour more than the loudness; quiet sound comes up a lot as it is driven (a -30 dBFS tone by about 19 dB at Drive 100)."
+     ],
+     [
+      "High Mid Drive",
+      "0–100 %",
+      "How hard this band is saturated. The make-up gain is set for a loud sound (a -12 dBFS tone keeps about its level), so on loud material the dial changes the colour more than the loudness; quiet sound comes up a lot as it is driven (a -30 dBFS tone by about 19 dB at Drive 100)."
+     ],
+     [
+      "High Drive",
+      "0–100 %",
+      "How hard this band is saturated. The make-up gain is set for a loud sound (a -12 dBFS tone keeps about its level), so on loud material the dial changes the colour more than the loudness; quiet sound comes up a lot as it is driven (a -30 dBFS tone by about 19 dB at Drive 100)."
      ],
      [
       "Low Level",
       "-12–12 dB",
-      ""
+      "This band's level after the shaper and the saturator."
+     ],
+     [
+      "Low Mid Level",
+      "-12–12 dB",
+      "This band's level after the shaper and the saturator."
+     ],
+     [
+      "High Mid Level",
+      "-12–12 dB",
+      "This band's level after the shaper and the saturator."
+     ],
+     [
+      "High Level",
+      "-12–12 dB",
+      "This band's level after the shaper and the saturator."
      ],
      [
       "Crossover 1",
@@ -108,22 +168,82 @@
      [
       "Low Saturator",
       "Tape / Tube / Diode / Fold / Clip / Fuzz",
-      ""
+      "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics."
+     ],
+     [
+      "Low Mid Saturator",
+      "Tape / Tube / Diode / Fold / Clip / Fuzz",
+      "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics."
+     ],
+     [
+      "High Mid Saturator",
+      "Tape / Tube / Diode / Fold / Clip / Fuzz",
+      "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics."
+     ],
+     [
+      "High Saturator",
+      "Tape / Tube / Diode / Fold / Clip / Fuzz",
+      "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics."
      ],
      [
       "Low Solo",
       "on / off",
-      ""
+      "Hear this band alone (several can be soloed together)."
+     ],
+     [
+      "Low Mid Solo",
+      "on / off",
+      "Hear this band alone (several can be soloed together)."
+     ],
+     [
+      "High Mid Solo",
+      "on / off",
+      "Hear this band alone (several can be soloed together)."
+     ],
+     [
+      "High Solo",
+      "on / off",
+      "Hear this band alone (several can be soloed together)."
      ],
      [
       "Low Mute",
       "on / off",
-      ""
+      "Silence this band."
+     ],
+     [
+      "Low Mid Mute",
+      "on / off",
+      "Silence this band."
+     ],
+     [
+      "High Mid Mute",
+      "on / off",
+      "Silence this band."
+     ],
+     [
+      "High Mute",
+      "on / off",
+      "Silence this band."
      ],
      [
       "Low Depth",
       "0–100 %",
-      ""
+      "How much of this band's Attack, Sustain and Drive is applied: 0 leaves the band as it is, 100 is the dial settings in full."
+     ],
+     [
+      "Low Mid Depth",
+      "0–100 %",
+      "How much of this band's Attack, Sustain and Drive is applied: 0 leaves the band as it is, 100 is the dial settings in full."
+     ],
+     [
+      "High Mid Depth",
+      "0–100 %",
+      "How much of this band's Attack, Sustain and Drive is applied: 0 leaves the band as it is, 100 is the dial settings in full."
+     ],
+     [
+      "High Depth",
+      "0–100 %",
+      "How much of this band's Attack, Sustain and Drive is applied: 0 leaves the band as it is, 100 is the dial settings in full."
      ],
      [
       "Saturator Place",
@@ -208,7 +328,87 @@
      [
       "Map Low Attack",
       "-100–100 %",
-      ""
+      "How far this band's Attack moves at Intensity 100 (Custom map)."
+     ],
+     [
+      "Map Low Mid Attack",
+      "-100–100 %",
+      "How far this band's Attack moves at Intensity 100 (Custom map)."
+     ],
+     [
+      "Map High Mid Attack",
+      "-100–100 %",
+      "How far this band's Attack moves at Intensity 100 (Custom map)."
+     ],
+     [
+      "Map High Attack",
+      "-100–100 %",
+      "How far this band's Attack moves at Intensity 100 (Custom map)."
+     ],
+     [
+      "Map Low Sustain",
+      "-100–100 %",
+      "How far this band's Sustain moves at Intensity 100 (Custom map)."
+     ],
+     [
+      "Map Low Mid Sustain",
+      "-100–100 %",
+      "How far this band's Sustain moves at Intensity 100 (Custom map)."
+     ],
+     [
+      "Map High Mid Sustain",
+      "-100–100 %",
+      "How far this band's Sustain moves at Intensity 100 (Custom map)."
+     ],
+     [
+      "Map High Sustain",
+      "-100–100 %",
+      "How far this band's Sustain moves at Intensity 100 (Custom map)."
+     ],
+     [
+      "Map Low Drive",
+      "-100–100 %",
+      "How far this band's Drive moves at Intensity 100 (Custom map)."
+     ],
+     [
+      "Map Low Mid Drive",
+      "-100–100 %",
+      "How far this band's Drive moves at Intensity 100 (Custom map)."
+     ],
+     [
+      "Map High Mid Drive",
+      "-100–100 %",
+      "How far this band's Drive moves at Intensity 100 (Custom map)."
+     ],
+     [
+      "Map High Drive",
+      "-100–100 %",
+      "How far this band's Drive moves at Intensity 100 (Custom map)."
+     ],
+     [
+      "Map Low Level",
+      "-100–100 %",
+      "How far this band's Level moves at Intensity 100 (Custom map; 100 is +6 dB)."
+     ],
+     [
+      "Map Low Mid Level",
+      "-100–100 %",
+      "How far this band's Level moves at Intensity 100 (Custom map; 100 is +6 dB)."
+     ],
+     [
+      "Map High Mid Level",
+      "-100–100 %",
+      "How far this band's Level moves at Intensity 100 (Custom map; 100 is +6 dB)."
+     ],
+     [
+      "Map High Level",
+      "-100–100 %",
+      "How far this band's Level moves at Intensity 100 (Custom map; 100 is +6 dB)."
+     ],
+     [
+      "Distance",
+      "0–100 %",
+      "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second."
      ]
     ]
    }

@@ -1390,22 +1390,26 @@ void Window::paint (juce::Graphics& g)
     g.setColour (juce::Colours::black.withAlpha (0.7f)); g.drawRoundedRectangle (ft, 3.0f, 0.8f);
     g.setFont (sc (13.0f));
     inlaid (g, "The Side Chapel", { 28.0f, 626.0f, 130.0f, 32.0f }, juce::Justification::centredLeft, c::gold, false);
-    g.setFont (serif (10.0f));
+    // 0.13: the footer reads at the cards' size (it was 10 px), and an empty chapel says so
+    g.setFont (serif (12.5f));
     {
         auto nm = [this] (int b) { return juce::String (kModule[juce::jlimit (0, kNumModules - 1, lastSlots[b])]).toUpperCase(); };
-        inlaid (g, "parallel: after III " + nm (2) + ", through VII " + nm (6) + ", back before VIII " + nm (7) + ", " + formatValue (proc.info (pBlend), proc.getParam (pBlend)) + " of it", { 164.0f, 626.0f, 630.0f, 32.0f },
-                juce::Justification::centredLeft, c::muted, false);
+        const juce::String line = lastSlots[snc::Dsp::kChapel] == mEmpty
+            ? juce::String ("empty: a card in bay VII plays beside the chain, after III, back before VIII")
+            : "after III " + nm (2) + ", through VII " + nm (6) + ", back before VIII " + nm (7) + ", " + formatValue (proc.info (pBlend), proc.getParam (pBlend)) + " of it";
+        inlaid (g, line, { 164.0f, 626.0f, 618.0f, 32.0f }, juce::Justification::centredLeft, c::muted, false);
     }
+    g.setFont (serif (11.5f));
     const juce::String matchTxt = proc.getParam (pMatch) > 0.5f ? "match " + juce::String (view.matchDb, 1) + " dB" : juce::String ("match off");
-    inlaid (g, matchTxt, { 806.0f, 628.0f, 84.0f, 14.0f }, juce::Justification::centredRight, c::muted, false);
-    inlaid (g, "latency " + juce::String (view.latencyMs, 1) + " ms", { 806.0f, 642.0f, 84.0f, 14.0f }, juce::Justification::centredRight, c::muted, false);
+    inlaid (g, matchTxt, { 786.0f, 627.0f, 104.0f, 15.0f }, juce::Justification::centredRight, c::muted, false);
+    inlaid (g, "latency " + juce::String (view.latencyMs, 1) + " ms", { 786.0f, 642.0f, 104.0f, 15.0f }, juce::Justification::centredRight, c::muted, false);
 
     const juce::Rectangle<float> mt (904.0f, 626.0f, 360.0f, 32.0f);
     softShadow (g, mt, 3.0f, 3.0f, { 0.0f, 2.0f }, 0.6f);
     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff261d1f), 0.0f, mt.getY(), juce::Colour (0xff140f10), 0.0f, mt.getBottom(), false));
     g.fillRoundedRectangle (mt, 3.0f);
     g.setColour (juce::Colours::black.withAlpha (0.7f)); g.drawRoundedRectangle (mt, 3.0f, 0.8f);
-    g.setFont (sc (10.0f));
+    g.setFont (sc (11.0f));
     const int ch = view.channels;
     inlaid (g, ch >= 8 ? "out 7.1" : (ch >= 6 ? "out 5.1" : (ch == 1 ? "out mono" : "out stereo")), { 914.0f, 626.0f, 64.0f, 32.0f }, juce::Justification::centredLeft, c::muted, false);
     recess (g, { 980.0f, 631.0f, 180.0f, 22.0f }, 2.5f, juce::Colour (0xff080606), false);
@@ -1421,7 +1425,7 @@ void Window::paint (juce::Graphics& g)
         g.fillRect (lit);
     }
     glass (g, { 980.0f, 631.0f, 180.0f, 22.0f }, 2.5f);
-    g.setFont (serif (10.0f));
+    g.setFont (serif (12.0f));
     inlaid (g, view.peakDb > -70.0f ? juce::String (view.peakDb, 1) + " dBTP" : juce::String ("-inf dBTP"), { 1166.0f, 626.0f, 90.0f, 32.0f }, juce::Justification::centredRight, c::fg, false);
 }
 

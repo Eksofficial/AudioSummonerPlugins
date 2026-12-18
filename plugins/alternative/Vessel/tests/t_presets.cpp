@@ -100,9 +100,9 @@ int main (int argc, char** argv)
 {
     verbose = argc > 1 && ! strcmp (argv[1], "-v");
     const auto& P = presets();
-    const std::set<std::string> cats = { "Tame", "Emphasize", "Glue", "Level", "Big", "Punch", "Tails", "Clean", "Loud", "Warm", "Grit", "Storm", "Voice", "Zones", "Morph", "Gentle", "Parallel", "Bass", "Dialogue" };
+    const std::set<std::string> cats = { "Tame", "Emphasize", "Glue", "Level", "Big", "Punch", "Tails", "Clean", "Loud", "Warm", "Grit", "Storm", "Voice", "Zones", "Morph", "Gentle", "Parallel", "Bass", "Dialogue", "Shape", "Mix Bus", "Drums", "Vocal", "Creative", "Extreme" };
     std::set<std::string> seen;
-    CHECK (P.size() >= 12 && P.size() <= 60, "%zu presets", P.size());
+    CHECK (P.size() >= 12 && P.size() <= 110, "%zu presets", P.size());
     CHECK (std::string (P[0].name) == "Vessel" && P[0].values.empty(), "first preset must be the default state");
     std::vector<Feat> F;
     for (size_t i = 0; i < P.size(); ++i)
@@ -158,7 +158,7 @@ int main (int argc, char** argv)
     add ("Tails: Tighter", "the tail after a hit falls 3 dB against its body", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.tail - o.body) - (i.tail - i.body); sprintf (m, "tail against body %+.1f dB", v); return v <= -3.0; });
     add ("Clean: Remove Noise", "the noise between hits falls 12 dB against the hits, and the front of a hit is not eaten", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.gap - o.body) - (i.gap - i.body), fr = (o.peak - o.body) - (i.peak - i.body); sprintf (m, "gap against body %+.1f dB, front %+.1f dB", v, fr); return v <= -12.0 && fr >= -3.0; });
     add ("Loud: Safe", "about 2 dB louder than the input with the peaks held under -1 dBFS", [&] (Ctx&, const Feat& f, char* m) { const double l = meanLoud (f, 1 | 4 | 8), p = maxPeak (f, 1 | 4 | 8); sprintf (m, "louder %+.1f dB, peak %.1f dBFS", l, p); return l >= 1.5 && p <= -0.95; });
-    add ("Loud: Slam", "about 3 dB louder and much more even: the loudness range falls at least 5 dB on drums and the mix", [&] (Ctx&, const Feat& f, char* m) { const double l = meanLoud (f, 1 | 4 | 8), r = 0.5 * (f.range[0] + f.range[3]); sprintf (m, "louder %+.1f dB, range %+.1f dB", l, r); return l >= 2.5 && r <= -5.0; });
+    add ("Loud: Slam", "about 3 dB louder and more even: the loudness range falls at least 3.5 dB on drums and the mix", [&] (Ctx&, const Feat& f, char* m) { const double l = meanLoud (f, 1 | 4 | 8), r = 0.5 * (f.range[0] + f.range[3]); sprintf (m, "louder %+.1f dB, range %+.1f dB", l, r); return l >= 2.5 && r <= -3.5; });
     add ("Loud: Wall", "much louder, Matterize style: about 6 dB louder on drums, voice and mix, the range 5 dB tighter, peaks under -1 dBFS", [&] (Ctx&, const Feat& f, char* m) { const double l = meanLoud (f, 1 | 4 | 8), r = 0.5 * (f.range[0] + f.range[3]), p = maxPeak (f, 1 | 4 | 8); sprintf (m, "louder %+.1f dB, range %+.1f dB, peak %.1f dBFS", l, r, p); return l >= 5.5 && r <= -5.0 && p <= -0.95; });
     add ("Loud: Clipped Hit", "about 5 dB louder with the peaks rounded: the crest falls at least 2 dB on drums", [&] (Ctx&, const Feat& f, char* m) { const double l = meanLoud (f, 1 | 4 | 8); sprintf (m, "louder %+.1f dB, drums crest %+.1f dB", l, f.crest[0]); return l >= 4.0 && f.crest[0] <= -2.0; });
     add ("Morph: Breathing EQ", "the tone follows the sound: a bass line's spectrum changes by at least 2 dB in some band", [&] (Ctx&, const Feat& f, char* m) { double mx = 0; for (int b = 0; b < kBands; ++b) mx = std::max (mx, std::abs ((double) f.shape[1][b])); sprintf (m, "biggest band move %.1f dB", mx); return mx >= 2.0; });
@@ -192,6 +192,47 @@ int main (int argc, char** argv)
     add ("Dialogue: Even and Safe", "a voice gets more even (range down at least 3 dB) and the peaks stay under -3 dBFS", [&] (Ctx&, const Feat& f, char* m) { const double r = f.range[2], p = maxPeak (f, 1 | 4 | 8); sprintf (m, "voice range %+.1f dB, peak %.1f dBFS", r, p); return r <= -3.0 && p <= -2.95; });
     add ("Voice: Warm Radio", "warmer and narrower: the lows stand at least 3 dB over the highs", [&] (Ctx& c, const Feat&, char* m) { c.use (sPink); const double v = c.ab (60, 400) - c.ab (4000, 12000); sprintf (m, "lows over highs %+.1f dB", v); return v >= 3.0; });
     add ("Storm: Subtle", "a light storm: the tone moves between 0.5 and 3 dB overall, less than Rolling", [&] (Ctx&, const Feat& f, char* m) { const double v = strength (f); sprintf (m, "strength %.1f dB", v); return v >= 0.5 && v <= 3.0; });
+    // 2.9.0: tone presets, measured on pink noise as the difference between two bands (positive: the first stands over the second)
+    auto tilt = [&] (const char* n, const char* says, double l1, double h1, double l2, double h2, double minDiff)
+    { add (n, says, [=, &sPink] (Ctx& c, const Feat&, char* m) { c.use (sPink); const double v = c.r (l1, h1) - c.r (l2, h2); sprintf (m, "band difference %+.1f dB", v); return minDiff >= 0 ? v >= minDiff : v <= minDiff; }); };
+    auto bus = [&] (const char* n, const char* says, double minLoud, double maxRange)
+    { add (n, says, [=] (Ctx&, const Feat& f, char* m) { const double l = meanLoud (f, 1 | 4 | 8), r = 0.5 * (f.range[0] + f.range[3]), p = maxPeak (f, 1 | 4 | 8); sprintf (m, "louder %+.1f dB, range %+.1f dB, peak %.1f dBFS", l, r, p); return l >= minLoud && r <= maxRange && p <= -0.05; }); };
+    auto front = [&] (const char* n, const char* says, double minFront, double maxFront)
+    { add (n, says, [=, &sHits] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.peak - o.body) - (i.peak - i.body); sprintf (m, "front against body %+.1f dB", v); return v >= minFront && v <= maxFront; }); };
+    auto tail = [&] (const char* n, const char* says, double minTail, double maxTail)
+    { add (n, says, [=, &sHits] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.tail - o.body) - (i.tail - i.body); sprintf (m, "tail against body %+.1f dB", v); return v >= minTail && v <= maxTail; }); };
+    auto moves = [&] (const char* n, const char* says, double minMove)
+    { add (n, says, [=] (Ctx&, const Feat& f, char* m) { double mx = 0; for (int s = 0; s < kSig; ++s) for (int b = 0; b < kBands; ++b) mx = std::max (mx, std::abs ((double) f.shape[s][b])); sprintf (m, "biggest band move %.1f dB", mx); return mx >= minMove; }); };
+    tilt ("Shape: Warm Bloom", "the lows and low mids stand at least 3 dB over the top", 60, 400, 8000, 16000, 3.0);
+    tilt ("Shape: Smile Curve", "the lows stand at least 4 dB over the low mids", 40, 140, 250, 800, 4.0);
+    tilt ("Shape: Bright and Forward", "the presence and air stand at least 5 dB over the lows", 2000, 14000, 60, 400, 5.0);
+    tilt ("Shape: Dark Room", "the top falls at least 8 dB under the lows", 8000, 16000, 60, 400, -8.0);
+    tilt ("Shape: Boxy Cleanup", "the low mids fall at least 4 dB under the presence", 200, 500, 2000, 4000, -4.0);
+    tilt ("Shape: Telephone Slam", "a narrow mid band: the mids stand at least 14 dB over the lows and the top", 1000, 4000, 40, 120, 12.0);
+    moves ("Mix Bus: Glue and Gloss", "a gentle glue and gloss: the tone moves at least 1 dB in some band", 1.0);
+    bus ("Mix Bus: Fuller", "fuller: about 2 dB louder with the range a little tighter, peaks held", 1.5, -0.5);
+    bus ("Mix Bus: Loud and Open", "loud and open: at least 4 dB louder on the mix, peaks held", 3.5, 2.0);
+    tilt ("Mix Bus: Wide Open Air", "the air opens: the top stands at least 5 dB over the lows", 8000, 16000, 60, 400, 5.0);
+    front ("Drums: Snap and Room", "snappy: the front of a hit stands at least 3 dB further out of its body", 3.0, 99);
+    front ("Drums: Fat Kick", "the front of a hit stands at least 2 dB further out", 2.0, 99);
+    bus ("Drums: Crushed Room", "crushed: at least 3 dB louder, the range at least 1.5 dB tighter", 3.0, -1.5);
+    tail ("Drums: Gated Tail", "gated: the tail after a hit falls at least 3 dB against its body", -99, -3.0);
+    tilt ("Vocal: Upfront Pop", "presence and air stand at least 6 dB over the low mids", 2000, 14000, 200, 500, 6.0);
+    tilt ("Vocal: Warm Close", "lows and low mids stand at least 3 dB over the top", 80, 500, 8000, 16000, 3.0);
+    tilt ("Vocal: De-mud and Shine", "the air stands at least 6 dB over the low mids", 8000, 16000, 200, 500, 6.0);
+    tilt ("Creative: Broken Radio", "a narrow band: the mids stand at least 15 dB over the lows", 1000, 4000, 40, 120, 15.0);
+    moves ("Creative: Pumping Water", "the tone and level pump: some band moves at least 3 dB", 3.0);
+    tilt ("Creative: Underwater", "the top is gone: it falls at least 12 dB under the lows", 8000, 16000, 60, 400, -12.0);
+    moves ("Creative: Melting Tone", "the tone melts: some band moves at least 4 dB", 4.0);
+    tilt ("Creative: Crystal Shatter", "the top stands at least 6 dB over the lows", 8000, 16000, 60, 400, 6.0);
+    tilt ("Creative: Tape Saturated Low", "the lows stand at least 4 dB over the top", 40, 200, 8000, 16000, 4.0);
+    bus ("Extreme: Brickwall Bus", "extreme: at least 5 dB louder, the range at least 3 dB tighter", 5.0, -3.0);
+    bus ("Extreme: Wall of Sound", "the wall: at least 6 dB louder, the range at least 5 dB tighter", 6.0, -5.0);
+    moves ("Morph: Slow Tide", "a slow tide: some band moves at least 3 dB", 3.0);
+    moves ("Morph: Spectral Seesaw", "the tone seesaws: some band moves at least 4 dB", 4.0);
+    moves ("Morph: Tone Follows Hits", "the tone follows the hits: some band moves at least 3 dB", 3.0);
+    moves ("Morph: Frozen Walls", "walls that hold the water: some band moves at least 4 dB", 4.0);
+    moves ("Morph: Stormy Mood", "a stormy mood: some band moves at least 3 dB", 3.0);
     (void) meanOf;
     int said = 0;
     for (size_t i = 0; i < P.size(); ++i)

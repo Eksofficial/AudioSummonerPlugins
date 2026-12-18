@@ -153,119 +153,144 @@
       "Harmonic Split: parts quieter than this are never taken for a harmonic (they go to the non-harmonic stream)."
      ],
      [
+      "Stream 1–4 Gain",
+      "-60–12 dB",
+      "The level of this stream. At the bottom it is off."
+     ],
+     [
+      "Stream 1–4 Pan",
+      "-100–100 %",
+      "Moves this stream to the left (negative) or right (positive)."
+     ],
+     [
+      "Stream 1–4 Mute",
+      "on / off",
+      "Takes this stream out of the sound."
+     ],
+     [
+      "Stream 1–4 Solo",
+      "on / off",
+      "Plays only the streams that are soloed (several can be)."
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      "The split sound against the sound as it came in (time aligned). With every stream at 0 dB the two are the same."
+     ],
+     [
       "Output",
       "-24–12 dB",
-      "The split sound against the sound as it came in (time aligned). With every stream at 0 dB the two are the same."
+      "Output level."
      ],
      [
       "Export",
       "This mode / All four modes",
-      "Output level."
-     ],
-     [
-      "Stream 1 Goes To",
-      "Main Mix / Out 3-4 / Out 5-6 / Out 7-8",
       "What the drag chip gives you: the streams of the mode you are in, or the streams of all four modes, each stream as its own file."
      ],
      [
-      "Stream 2 Goes To",
+      "Stream 1–4 Goes To",
       "Main Mix / Out 3-4 / Out 5-6 / Out 7-8",
-      ""
+      "Where this stream goes: Main Mix (placed in the room by its angle) or its own output pair (the stream keeps its stereo image). On a 7.1 track the pairs are C and LFE, Ls and Rs, Lsr and Rsr."
      ],
      [
-      "Stream 3 Goes To",
-      "Main Mix / Out 3-4 / Out 5-6 / Out 7-8",
-      ""
-     ],
-     [
-      "Stream 4 Goes To",
-      "Main Mix / Out 3-4 / Out 5-6 / Out 7-8",
-      "How far from the middle of the room the streams sit. 0 spreads each over every speaker. It also sets the level: 100 is the plain level, nearer is louder by the inverse-distance law (up to 9 dB at the middle)."
-     ],
-     [
-      "Stream 1 Angle",
+      "Stream 1–4 Angle",
       "-180–180 deg",
-      "The level of the rear speakers (on 5.1 and 7.1)."
-     ],
-     [
-      "Stream 2 Angle",
-      "-180–180 deg",
-      "Orbit turns all the streams round the room, each keeping its place relative to the others. On a stereo track it swings each stream's Pan from its own place (Pan 0 sweeps left to right and back)."
-     ],
-     [
-      "Stream 3 Angle",
-      "-180–180 deg",
-      "How fast the Orbit turns."
-     ],
-     [
-      "Stream 4 Angle",
-      "-180–180 deg",
-      "How often the sound is analysed: 87.5 % is smoother (the default); 75 % uses a third less processing and is a little less smooth."
+      "Where this stream sits in the room (when it goes to the Main Mix): 0 is in front, positive to the right, 180 behind. On a stereo track its place is the Pan (drag the dot in the room to set it); with BIN on, the angle is used."
      ],
      [
       "Radius",
       "0–100 %",
-      "How fast a bin's share of a stream may change from frame to frame. Longer makes muting and soloing smoother and a little slower to follow the sound; shorter follows it closely."
+      "How far from the middle of the room the streams sit. 0 spreads each over every speaker. It also sets the level: 100 is the plain level, nearer is louder by the inverse-distance law (up to 9 dB at the middle)."
      ],
      [
       "Rear Level",
       "-24–6 dB",
-      "Smooths each stream's mask over neighbouring frequencies, for a less grainy split."
+      "The level of the rear speakers (on 5.1 and 7.1)."
      ],
      [
       "Motion",
       "Fixed / Orbit",
-      "The shape of the masks: Hard pushes every bin more firmly into one stream, Soft is the plain split, Wide lets the streams share more."
+      "Orbit turns all the streams round the room, each keeping its place relative to the others. On a stereo track it swings each stream's Pan from its own place (Pan 0 sweeps left to right and back)."
      ],
      [
       "Motion Rate",
       "0–100 %",
-      "Lets a little of every stream into every other (100 gives every stream an even share of everything)."
+      "How fast the Orbit turns."
      ],
      [
       "Overlap",
       "75 % / 87.5 %",
-      "What the sound seems to be made of. Each stream is shaped so it rings at the modes of a piece of wood, metal, stone, flesh, glass or cloth (a spectral shaping: it colours what is there, it does not add a ring)."
+      "How often the sound is analysed: 87.5 % is smoother (the default); 75 % uses a third less processing and is a little less smooth."
      ],
      [
       "Share Smoothing",
       "1–300 ms",
-      "How much of the material is applied. 0 is off (the sound is unchanged)."
+      "How fast a bin's share of a stream may change from frame to frame. Longer makes muting and soloing smoother and a little slower to follow the sound; shorter follows it closely."
      ],
      [
       "Frequency Smoothing",
       "0–100 %",
-      "How big the object is: low is large and deep, high is small and bright."
+      "Smooths each stream's mask over neighbouring frequencies, for a less grainy split."
      ],
      [
       "Mask Edge",
       "Hard / Soft / Wide",
-      "How damped it is: low rings with sharp peaks, high is dull and broad."
+      "The shape of the masks: Hard pushes every bin more firmly into one stream, Soft is the plain split, Wide lets the streams share more."
      ],
      [
       "Bleed",
       "0–100 %",
-      ""
+      "Lets a little of every stream into every other (100 gives every stream an even share of everything)."
+     ],
+     [
+      "Material",
+      "Off / Wood / Metal / Stone / Flesh / Glass / Cloth",
+      "What the sound seems to be made of. Each stream is shaped so it rings at the modes of a piece of wood, metal, stone, flesh, glass or cloth (a spectral shaping: it colours what is there, it does not add a ring)."
+     ],
+     [
+      "Material Amount",
+      "0–100 %",
+      "How much of the material is applied. 0 is off (the sound is unchanged)."
+     ],
+     [
+      "Material Size",
+      "0–100 %",
+      "How big the object is: low is large and deep, high is small and bright."
      ],
      [
       "Material Damping",
       "0–100 %",
-      "How heavy the event is, from 0 to 100. Streams come in as it rises, each at the point set below. 100 plays every stream (the default)."
+      "How damped it is: low rings with sharp peaks, high is dull and broad."
      ],
      [
-      "Stream 1 Material",
+      "Stream 1–4 Material",
       "0–100 %",
-      ""
+      "How much of the material this stream gets (100 is all of it)."
      ],
      [
       "Intensity",
       "0–100 %",
+      "How heavy the event is, from 0 to 100. Streams come in as it rises, each at the point set below. 100 plays every stream (the default)."
+     ],
+     [
+      "Stream 1–4 Comes In At",
+      "0–100 %",
+      "The Intensity at which this stream starts to come in. 0 keeps it always on."
+     ],
+     [
+      "Layer Fade Width",
+      "1–100 %",
       "How wide the fade-in of each stream is."
      ],
      [
-      "Stream 1 Comes In At",
+      "Intensity Follow",
       "0–100 %",
       "Makes the Intensity follow the loudness of the input: at 0 it stays where the Intensity dial is; at 100 the dial is the most it reaches, and a quiet input plays only the streams that come in early while a loud one plays them all. It follows quickly up and a little slower down."
+     ],
+     [
+      "Distance",
+      "0–100 %",
+      "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second."
      ]
     ]
    }

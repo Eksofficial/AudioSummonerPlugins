@@ -25,6 +25,8 @@ namespace bks
         pIntensity, pLoopLen, pExport, pKeepLen, pLoudness, pLadder, pTakes,
         // the output
         pMixMode, pDry, pWet, pOutput, pCeiling,
+        pBuildCurve,
+        pAuto, pAutoAmt, pAutoVar,
         kNumParams
     };
 
@@ -32,8 +34,8 @@ namespace bks
     enum Mode { mStutter = 0, mGate = 1 };
     enum Trigger { tGrid = 0, tFree, tHits, tMidi, tHand, kNumTriggers };
     enum Colour { cClean = 0, cTape, cDigital, cFilter, cRing, kNumColours };
-    enum Pattern { gStraight = 0, gOffbeat, gTriplet, gGallop, gMorse, gBroken, kNumPatterns };
-    enum Path { aPingPong = 0, aCircle, aJump, aScatter, aSweep, aFlyBy, aSpiral, kNumPaths };
+    enum Pattern { gStraight = 0, gOffbeat, gTriplet, gGallop, gMorse, gBroken, gDrawn, kNumPatterns };
+    enum Path { aPingPong = 0, aCircle, aJump, aScatter, aSweep, aFlyBy, aSpiral, aDrawn, kNumPaths };
     enum FollowTo { fAmount = 0, fRate, fDepth, fPanSpeed, fOpen };
     enum Export { eStereo = 0, eMono, eBoth };
 
@@ -45,7 +47,7 @@ namespace bks
     inline constexpr double  kSliceBeats[8]      = { 1.0 / 16.0, 1.0 / 8.0, 1.0 / 6.0, 0.25, 1.0 / 3.0, 0.5, 1.0, 2.0 };
     inline const char* const kPitchModeNames[2]  = { "Step", "Tape" };
     inline const char* const kColourNames[5]     = { "Clean", "Tape", "Digital", "Filter Step", "Ring" };
-    inline const char* const kPatternNames[6]    = { "Straight", "Off-beat", "Triplet", "Gallop", "Morse", "Broken" };
+    inline const char* const kPatternNames[7]    = { "Straight", "Off-beat", "Triplet", "Gallop", "Morse", "Broken", "Drawn" };
     inline const char* const kStepsNames[4]      = { "8", "12", "16", "32" };
     inline constexpr int     kStepsCount[4]      = { 8, 12, 16, 32 };
     inline const char* const kRateNames[8]       = { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/64", "Free" };
@@ -53,7 +55,7 @@ namespace bks
     inline const char* const kOffOn[2]           = { "Off", "On" };
     inline const char* const kBuildEndNames[2]   = { "Open", "Choke" };
     inline const char* const kFollowNames[5]     = { "Amount", "Rate", "Depth", "Pan Speed", "Open" };
-    inline const char* const kPathNames[7]       = { "Ping-pong", "Circle", "Random Jump", "Scatter", "Sweep", "Fly-by", "Spiral" };
+    inline const char* const kPathNames[8]       = { "Ping-pong", "Circle", "Random Jump", "Scatter", "Sweep", "Fly-by", "Spiral", "Drawn" };
     inline const char* const kExportNames[3]     = { "Stereo", "Mono", "Both" };
     inline const char* const kLoudNames[5]       = { "Off", "-23 LUFS", "-18 LUFS", "-16 LUFS", "-14 LUFS" };
     inline constexpr double  kLoudTarget[5]      = { 0.0, -23.0, -18.0, -16.0, -14.0 };
@@ -117,6 +119,10 @@ namespace bks
         sk::cont ("wet",         "Wet",            0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont ("output",      "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont ("ceiling",     "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::cont ("buildCurve",  "Build Curve",   -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::toggle ("auto",      "Hands Off",      false),
+        sk::cont ("autoAmt",     "Energy",         0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont ("autoVar",     "Variety",        0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
     };
 
     // ~30 starting points, in six groups (the preset menu lists them in this order)
@@ -187,7 +193,7 @@ namespace bks
             case pColour:     return "What each repeat is coloured with. Clean: nothing. Tape: wobble and warmth. Digital: lower sample rate and fewer bits. Filter Step: a filter that climbs with each repeat. Ring: a ring modulator whose pitch climbs with each repeat.";
             case pColourAmt:  return "How much Colour.";
             case pHold:       return "While on, the stutter keeps repeating (with any trigger). Turn it off and it stops. Automate it to stutter exactly where you want.";
-            case pPattern:    return "Gate: which steps open. Straight: every step. Off-beat: the steps between. Triplet: two on, one off. Gallop: on, off, on, on. Morse: a code-like rhythm. Broken: a seeded random rhythm.";
+            case pPattern:    return "Gate: which steps open. Straight: every step. Off-beat: the steps between. Triplet: two on, one off. Gallop: on, off, on, on. Morse: a code-like rhythm. Broken: a seeded random rhythm. Drawn: your own, drawn on the room: drag round it to set each step (further out is more open, nothing is shut), right-drag to close steps; the first stroke starts from the pattern you hear.";
             case pSteps:      return "Gate: how many steps the pattern has before it repeats.";
             case pGateRate:   return "Gate: how long each step is, in note lengths of the host tempo. Free: Gate Rate (Free) in Hz.";
             case pGateHz:     return "Gate: steps per second when Gate Rate is on Free.";
@@ -198,11 +204,15 @@ namespace bks
             case pStepPan:    return "Gate: each open step goes to the next place on the Path.";
             case pBuild:      return "A build over Build Time from each start (play, a hit, STUTTER NOW, a MIDI note): slices get shorter and repeats more (Stutter), the gate rate climbs from 1/4 toward 1/32 and gets deeper (Gate).";
             case pBuildTime:  return "How long a build takes.";
+            case pAuto: return "Hands Off: Blinkstep listens and decides the timing, the rate, the repeats, the build and the path itself. Live it follows what is coming in (hits, a rise, how bright and wide it is); on a kept sound the takes read the whole sound first. Energy and Variety are all you set. Turn it off and your own settings come back.";
+            case pAutoAmt: return "How much happens: low is sparse and slow, high is busy, with more repeats and a harder roll.";
+            case pAutoVar: return "How much it changes its mind: 0 always makes the same choice for the same sound; high varies the rate, the path and the colour, and every take differs.";
+            case pBuildCurve: return "The shape of the build. 0 is the old curve. Negative: it jumps in early and eases off. Positive: it creeps, then explodes at the end (a riser that lands on the hit).";
             case pBuildEnd:   return "Open: after the build it stays at the top. Choke: the sound stops dead when the build ends (a gap for the hit).";
             case pFollow:     return "How much the level of your sound moves Follow Moves.";
             case pFollowTo:   return "What the level moves. Amount: louder, more effect. Rate: louder, faster. Depth: louder, deeper gate. Pan Speed: louder, faster panning. Open: below the level set by Follow, your sound passes as it is.";
             case pTail:       return "How long after the trigger the stutter starts, so the attack of a hit stays clean.";
-            case pPath:       return "Where each repeat (or gate step) goes. Ping-pong: left, right. Circle: round you. Random Jump: anywhere in front. Scatter: anywhere, near and far. Sweep: left to right. Fly-by: past in front of you, close in the middle. Spiral: round you and closer.";
+            case pPath:       return "Where each repeat (or gate step) goes. Ping-pong: left, right. Circle: round you. Random Jump: anywhere in front. Scatter: anywhere, near and far. Sweep: left to right. Fly-by: past in front of you, close in the middle. Spiral: round you and closer. Drawn: places you click on the room (up to 8, in the order you put them, then round again); Width does not scale them (Width 0 still keeps the sound ahead).";
             case pWidth:      return "How far from the middle the places are. 0 keeps everything in the middle.";
             case pGlide:      return "How smoothly the sound moves to its next place. 0 jumps.";
             case pApDepth:    return "A slow pan on top of the path, 0 = off.";

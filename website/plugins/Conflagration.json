@@ -54,9 +54,14 @@
     ],
     "rows": [
      [
-      "Slot 2",
-      "0–1",
-      ""
+      "Slot 1–16",
+      "on / off",
+      "A Slot moves one dial in the patch. In the window, turn a dial, then choose SLOTS and a Slot number to give that dial to the Slot; then automate the Slot in your host. A Slot does nothing until it is assigned, and it moves the dial only when its own value changes."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
      ]
     ]
    },

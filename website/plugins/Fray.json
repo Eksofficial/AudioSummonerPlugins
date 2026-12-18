@@ -69,17 +69,27 @@
      [
       "Low Mode",
       "Tape / Tube / Triode / Pentode / Transformer / Soft Diode / Hard Diode / Hard Clip / Soft Clip / Sine Fold / Triangle Fold / Half Rectify / Full Rectify / Rails / Fuzz / Octave Fuzz / Sine Shaper / Chebyshev 2 / Chebyshev 3 / Harmonic Stack / Bit Crush / Sample Reduce / Dead Zone / Staircase",
-      ""
+      "Click to pick the kind of distortion from a grid with a picture of each one's curve. The kind of distortion in this band. Tape, Tube, Triode, Pentode and Transformer are warm saturations; the Diodes and Clips are harder; Folds turn the wave back on itself; Rectify makes octaves; Fuzz and Octave Fuzz are fuzz pedals; Rails clips the two halves at different levels; Chebyshev adds a chosen harmonic; Bit Crush and Sample Reduce are digital; Dead Zone is crossover distortion; Staircase quantizes smoothly."
+     ],
+     [
+      "Mid Mode",
+      "Tape / Tube / Triode / Pentode / Transformer / Soft Diode / Hard Diode / Hard Clip / Soft Clip / Sine Fold / Triangle Fold / Half Rectify / Full Rectify / Rails / Fuzz / Octave Fuzz / Sine Shaper / Chebyshev 2 / Chebyshev 3 / Harmonic Stack / Bit Crush / Sample Reduce / Dead Zone / Staircase",
+      "Click to pick the kind of distortion from a grid with a picture of each one's curve. The kind of distortion in this band. Tape, Tube, Triode, Pentode and Transformer are warm saturations; the Diodes and Clips are harder; Folds turn the wave back on itself; Rectify makes octaves; Fuzz and Octave Fuzz are fuzz pedals; Rails clips the two halves at different levels; Chebyshev adds a chosen harmonic; Bit Crush and Sample Reduce are digital; Dead Zone is crossover distortion; Staircase quantizes smoothly."
+     ],
+     [
+      "High Mode",
+      "Tape / Tube / Triode / Pentode / Transformer / Soft Diode / Hard Diode / Hard Clip / Soft Clip / Sine Fold / Triangle Fold / Half Rectify / Full Rectify / Rails / Fuzz / Octave Fuzz / Sine Shaper / Chebyshev 2 / Chebyshev 3 / Harmonic Stack / Bit Crush / Sample Reduce / Dead Zone / Staircase",
+      "Click to pick the kind of distortion from a grid with a picture of each one's curve. The kind of distortion in this band. Tape, Tube, Triode, Pentode and Transformer are warm saturations; the Diodes and Clips are harder; Folds turn the wave back on itself; Rectify makes octaves; Fuzz and Octave Fuzz are fuzz pedals; Rails clips the two halves at different levels; Chebyshev adds a chosen harmonic; Bit Crush and Sample Reduce are digital; Dead Zone is crossover distortion; Staircase quantizes smoothly."
      ],
      [
       "Low Drive",
       "0–100 %",
-      ""
+      "How hard this band is driven. The level is kept about even, so the dial changes the colour more than the loudness."
      ],
      [
       "Mid Drive",
       "0–100 %",
-      ""
+      "How hard this band is driven. The level is kept about even, so the dial changes the colour more than the loudness."
      ],
      [
       "High Drive",
@@ -177,6 +187,11 @@
       "Whether the tremolo comes after the distortion (the usual way: the swing is clean) or before it (the distortion reacts to the dip, so it chatters)."
      ],
      [
+      "Seed",
+      "1–999",
+      "The pattern of the random modes and of Damage's dropouts. The same number gives the same pattern every time. (Not on the window since 1.1.0: new sounds use the default seed; sessions keep theirs.)"
+     ],
+     [
       "Process the LFE",
       "on / off",
       "Also drive the LFE channel. Off passes it untouched."
@@ -250,6 +265,11 @@
       "Hit Flick",
       "0–100 %",
       "A flick of tremolo depth that goes with every burst."
+     ],
+     [
+      "Distance",
+      "0–100 %",
+      "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second."
      ]
     ]
    }

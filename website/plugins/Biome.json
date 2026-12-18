@@ -51,83 +51,83 @@
     ],
     "rows": [
      [
-      "Layer 1 Category",
+      "Layer 1–6 Category",
       "Birds / Insects / Frogs, Night / Animals / Wind / Water / Rain / Foliage / Footsteps / Creaks / Metal / Voices / Fire / Machines / Bells / Impacts",
-      ""
+      "What this layer is: the folder pick loads sounds that fit this category into the layer's four slots (you can also drop your own sounds on them)."
      ],
      [
-      "Layer 2 Category",
-      "Birds / Insects / Frogs, Night / Animals / Wind / Water / Rain / Foliage / Footsteps / Creaks / Metal / Voices / Fire / Machines / Bells / Impacts",
-      ""
-     ],
-     [
-      "Layer 3 Category",
-      "Birds / Insects / Frogs, Night / Animals / Wind / Water / Rain / Foliage / Footsteps / Creaks / Metal / Voices / Fire / Machines / Bells / Impacts",
-      ""
-     ],
-     [
-      "Layer 4 Category",
-      "Birds / Insects / Frogs, Night / Animals / Wind / Water / Rain / Foliage / Footsteps / Creaks / Metal / Voices / Fire / Machines / Bells / Impacts",
-      ""
-     ],
-     [
-      "Layer 5 Category",
-      "Birds / Insects / Frogs, Night / Animals / Wind / Water / Rain / Foliage / Footsteps / Creaks / Metal / Voices / Fire / Machines / Bells / Impacts",
-      ""
-     ],
-     [
-      "Layer 6 Category",
-      "Birds / Insects / Frogs, Night / Animals / Wind / Water / Rain / Foliage / Footsteps / Creaks / Metal / Voices / Fire / Machines / Bells / Impacts",
-      ""
-     ],
-     [
-      "Layer 1 Level",
+      "Layer 1–6 Level",
       "-36–6 dB",
-      ""
+      "How loud this layer is."
      ],
      [
-      "Layer 2 Level",
-      "-36–6 dB",
-      ""
+      "Layer 1–6 Density",
+      "0–120 /min",
+      "How many sounds a minute this layer fires, at random times (Activity scales every layer)."
      ],
      [
-      "Layer 3 Level",
-      "-36–6 dB",
+      "Layer 1–6 Range",
+      "3–250 m",
+      "How far away this layer's sounds may be. Each one lands somewhere between near and this, at a random bearing round you; the farther, the quieter, duller and later."
+     ],
+     [
+      "Layer 1–6 Pitch Spread",
+      "0–100 %",
+      "How much the pitch of each play varies."
+     ],
+     [
+      "Bed 1–2 Category",
+      "Birds / Insects / Frogs, Night / Animals / Wind / Water / Rain / Foliage / Footsteps / Creaks / Metal / Voices / Fire / Machines / Bells / Impacts",
+      "What this bed is: a long, steady sound looped under everything (wind, rain, a hum)."
+     ],
+     [
+      "Bed 1–2 Level",
+      "-48–0 dB",
+      "How loud this bed is. -48 is off."
+     ],
+     [
+      "Bed 1–2 Width",
+      "0–100 %",
+      "How wide the bed is: 0 is in the middle, 100 is all round you (the two halves are made from the same sound, offset in time)."
+     ],
+     [
+      "Environment",
+      "Open Field / Forest / Canyon / Cave / Hall / Swamp / Streets",
       "The kind of place: sets the size, the decay and the damping of the reverb."
      ],
      [
-      "Layer 4 Level",
-      "-36–6 dB",
+      "Room",
+      "0–100 %",
       "How much of the place you hear."
      ],
      [
-      "Layer 5 Level",
-      "-36–6 dB",
+      "Air",
+      "0–100 %",
       "How much the air eats the highs of far sounds."
      ],
      [
-      "Layer 6 Level",
-      "-36–6 dB",
+      "Variation",
+      "0–100 %",
       "How different each play is (pitch, volume, where it starts, how long it lasts)."
      ],
      [
-      "Layer 1 Density",
-      "0–120 /min",
+      "Activity",
+      "0–200 %",
       "Every layer's density together. 100 is as set."
      ],
      [
-      "Layer 2 Density",
-      "0–120 /min",
+      "Height",
+      "0–100 %",
       "How high up some sounds are (in 7.1 with height speakers, and in binaural)."
      ],
      [
-      "Layer 3 Density",
-      "0–120 /min",
+      "Level",
+      "-24–12 dB",
       "Output level."
      ],
      [
-      "Layer 4 Density",
-      "0–120 /min",
+      "Ceiling",
+      "-12–0 dB",
       "Maximum output level (look-ahead limiter)."
      ]
     ]

@@ -106,169 +106,304 @@
       "Output level."
      ],
      [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Time",
+      "10–2000 ms",
+      "The time of this line, in milliseconds. While Tempo Sync is on this dial sets the note length instead."
+     ],
+     [
+      "Note",
+      "1/16 / 1/8T / 1/8 / 1/8. / 1/4T / 1/4 / 1/4. / 1/2 / 1 Bar",
+      "Only used with Tempo Sync on: the length of one repeat (T is a triplet, a dot makes it half as long again)."
+     ],
+     [
       "Feedback",
       "0–100 %",
-      "The path of the repeats round a surround room: Fixed keeps each line where it is; Circle moves each repeat on by Step degrees, so an echo travels round you; Bounce swings the lines from side to side; Random puts each repeat somewhere new. On a stereo track it moves the pan."
+      "How much of each repeat goes round again. 100 never dies away (the loop is soft-limited, so it will not run away)."
      ],
      [
       "Pitch",
       "-24–24 st",
-      "How far each repeat moves on, in degrees (Circle) or how far the lines swing (Bounce)."
+      "How far the pitch steps with every repeat, in semitones: +12 shimmers up an octave each time, -12 sinks. In Shimmer and De-Shimmer, 0 means an octave."
      ],
      [
       "Reverse",
       "0–100 %",
-      "How far from the middle of the room the echoes sit. 0 spreads them over every speaker."
+      "How much of the delay is played backwards, in grains. 100 reverses every line; in between the lines are reversed one after another (with four lines, 25 reverses the first line only). Reversed grains reverse again on the way round, so the repeats alternate."
      ],
      [
       "High Pass",
       "20–4000 Hz",
-      "The level of the rear speakers (on 5.1 and 7.1)."
+      "Effects on the echoes only (not the dry sound), applied again on every repeat: a high-pass filter. Everything below this goes thin."
      ],
      [
       "Low Pass",
       "200–20000 Hz",
-      ""
+      "A low-pass filter on the echoes, applied again on every repeat, so they get darker as they go. 20000 is open."
+     ],
+     [
+      "Saturation",
+      "0–100 %",
+      "Soft saturation of the echoes: they warm up and compress, a little more on every repeat."
+     ],
+     [
+      "Distortion",
+      "0–100 %",
+      "Hard distortion of the echoes: harsh and loud, clipping on every pass."
+     ],
+     [
+      "Bit Depth",
+      "1–16 bit",
+      "Bit crush on the echoes: 16 is clean, lower grits them up, 1 is a square wave."
      ],
      [
       "Crush Rate",
       "1–40 x",
-      ""
+      "Sample-rate crush on the echoes: 1 is clean, higher holds each sample longer for aliasing and a metallic fizz."
      ],
      [
-      "Low Pass 2",
-      "200–20000 Hz",
-      "Delays every second line, for a shuffle in time. In Ping Pong it delays the left echoes and brings the right ones forward, so one line swings too."
-     ],
-     [
-      "Saturation 2",
+      "Smear",
       "0–100 %",
-      "Lets each line's time wander a little at random, so the repeats are not machine-exact."
+      "Smears each echo with two all-pass filters: every repeat comes back a little more blurred than the last, so the echoes melt into a wash. 0 keeps them sharp."
      ],
      [
-      "Distortion 2",
-      "0–100 %",
-      "How fast the echoes duck when the sound plays."
-     ],
-     [
-      "Bit Depth 2",
-      "1–16 bit",
-      "How fast the echoes come back after the sound that ducked them."
-     ],
-     [
-      "Crush Rate 2",
-      "1–40 x",
-      "What happens to the echoes when the song stops: Ring Out leaves them; Cut stops them at once; Fade turns them down over the Tail Fade time. (Only hosts that tell the plugin the transport has stopped; on a live input use Ring Out.)"
-     ],
-     [
-      "Smear 2",
-      "0–100 %",
-      "How long Fade takes to turn the echoes down when the song stops."
-     ],
-     [
-      "Time 3",
+      "Time 2–4",
       "10–2000 ms",
-      "With Freeze on, lets go after this many bars (0 holds until you turn Freeze off)."
+      "The time of this line, in milliseconds. While Tempo Sync is on this dial sets the note length instead."
      ],
      [
-      "Note 3",
+      "Note 2–4",
       "1/16 / 1/8T / 1/8 / 1/8. / 1/4T / 1/4 / 1/4. / 1/2 / 1 Bar",
-      "The wave of the Wobble: sine, triangle, or a smooth random."
+      "Only used with Tempo Sync on: the length of one repeat (T is a triplet, a dot makes it half as long again)."
      ],
      [
-      "Feedback 3",
+      "Feedback 2–4",
       "0–100 %",
-      "How fast the Wobble moves, as a multiple of its usual speed."
+      "How much of each repeat goes round again. 100 never dies away (the loop is soft-limited, so it will not run away)."
      ],
      [
-      "Pitch 3",
+      "Pitch 2–4",
       "-24–24 st",
-      "In Doppler mode, how long a change of Time takes to glide."
+      "How far the pitch steps with every repeat, in semitones: +12 shimmers up an octave each time, -12 sinks. In Shimmer and De-Shimmer, 0 means an octave."
      ],
      [
-      "Reverse 3",
+      "Reverse 2–4",
       "0–100 %",
-      "What the duck listens to (an internal sidechain on the input): the whole sound, only the lows (a kick), the middle (a voice) or only the highs (s sounds, hats). The echoes stay full range; only what ducks them changes."
+      "How much of the delay is played backwards, in grains. 100 reverses every line; in between the lines are reversed one after another (with four lines, 25 reverses the first line only). Reversed grains reverse again on the way round, so the repeats alternate."
      ],
      [
-      "High Pass 3",
+      "High Pass 2–4",
       "20–4000 Hz",
-      "How easily the duck is triggered: up makes quiet sound duck the echoes, down needs a louder sound. Moves the whole range of the Duck amount."
+      "Effects on the echoes only (not the dry sound), applied again on every repeat: a high-pass filter. Everything below this goes thin."
      ],
      [
-      "Low Pass 3",
+      "Low Pass 2–4",
       "200–20000 Hz",
-      "Moves the echoes from place table A (the Line angles, levels and Distance on page 2) to table B (the B dials on page 3). A game can drive this one value, and the echoes slide round the room."
+      "A low-pass filter on the echoes, applied again on every repeat, so they get darker as they go. 20000 is open."
      ],
      [
-      "Saturation 3",
+      "Saturation 2–4",
       "0–100 %",
-      ""
+      "Soft saturation of the echoes: they warm up and compress, a little more on every repeat."
      ],
      [
-      "Smear 3",
+      "Distortion 2–4",
       "0–100 %",
-      ""
+      "Hard distortion of the echoes: harsh and loud, clipping on every pass."
      ],
      [
-      "Pitch 4",
-      "-24–24 st",
-      "Table B: how far away the echoes sound."
-     ],
-     [
-      "Reverse 4",
-      "0–100 %",
-      "The size of the room the echoes live in: down shortens every line's time (a small room, close echoes), up lengthens it. 50 leaves the Times as set."
-     ],
-     [
-      "High Pass 4",
-      "20–4000 Hz",
-      "A magic trail: the highs of the sound ring a set of high, glassy notes of the chosen scale that circle round the room and go into the delay lines, so every echo carries them and they die away with the Feedback."
-     ],
-     [
-      "Low Pass 4",
-      "200–20000 Hz",
-      "How long the trail rings."
-     ],
-     [
-      "Saturation 4",
-      "0–100 %",
-      "Moves every note of the trail up or down in semitones."
-     ],
-     [
-      "Distortion 4",
-      "0–100 %",
-      "The notes the trail rings: a pentatonic scale, major, minor, whole tone or an inharmonic bell set."
-     ],
-     [
-      "Bit Depth 4",
+      "Bit Depth 2–4",
       "1–16 bit",
-      "How fast the trail's notes circle the listener, in degrees a second (negative goes the other way)."
+      "Bit crush on the echoes: 16 is clean, lower grits them up, 1 is a square wave."
      ],
      [
-      "Crush Rate 4",
+      "Crush Rate 2–4",
       "1–40 x",
-      ""
+      "Sample-rate crush on the echoes: 1 is clean, higher holds each sample longer for aliasing and a metallic fizz."
+     ],
+     [
+      "Smear 2–4",
+      "0–100 %",
+      "Smears each echo with two all-pass filters: every repeat comes back a little more blurred than the last, so the echoes melt into a wash. 0 keeps them sharp."
+     ],
+     [
+      "Echo Path",
+      "Fixed / Circle / Bounce / Random",
+      "The path of the repeats round a surround room: Fixed keeps each line where it is; Circle moves each repeat on by Step degrees, so an echo travels round you; Bounce swings the lines from side to side; Random puts each repeat somewhere new. On a stereo track it moves the pan."
+     ],
+     [
+      "Step",
+      "0–360 deg",
+      "How far each repeat moves on, in degrees (Circle) or how far the lines swing (Bounce)."
      ],
      [
       "Radius",
       "0–100 %",
-      "A wall between the source and the speakers on one side, as in Vane: how much it blocks. The speakers behind the wall go dull and quieter, echoes and all. A game can drive this one value as a door shuts or a wall comes between."
+      "How far from the middle of the room the echoes sit. 0 spreads them over every speaker."
      ],
      [
       "Rear Level",
       "-24–6 dB",
+      "The level of the rear speakers (on 5.1 and 7.1)."
+     ],
+     [
+      "Line 1–4 Angle",
+      "-180–180 deg",
+      "Where this line sits in the room: 0 is in front, positive to the right, 180 behind. On a stereo track it sets the pan."
+     ],
+     [
+      "Line 1–4 Level",
+      "-24–6 dB",
+      "This line's own level."
+     ],
+     [
+      "Line 1–4 Flip",
+      "on / off",
+      "Flips the polarity of this line (a line against another can cancel or thicken a sound)."
+     ],
+     [
+      "Swing",
+      "0–100 %",
+      "Delays every second line, for a shuffle in time. In Ping Pong it delays the left echoes and brings the right ones forward, so one line swings too."
+     ],
+     [
+      "Humanize",
+      "0–100 %",
+      "Lets each line's time wander a little at random, so the repeats are not machine-exact."
+     ],
+     [
+      "Duck Attack",
+      "1–500 ms",
+      "How fast the echoes duck when the sound plays."
+     ],
+     [
+      "Duck Release",
+      "5–2000 ms",
+      "How fast the echoes come back after the sound that ducked them."
+     ],
+     [
+      "When the Song Stops",
+      "Ring Out / Cut / Fade",
+      "What happens to the echoes when the song stops: Ring Out leaves them; Cut stops them at once; Fade turns them down over the Tail Fade time. (Only hosts that tell the plugin the transport has stopped; on a live input use Ring Out.)"
+     ],
+     [
+      "Tail Fade",
+      "0.1–10 s",
+      "How long Fade takes to turn the echoes down when the song stops."
+     ],
+     [
+      "Freeze Length",
+      "0–16 bars",
+      "With Freeze on, lets go after this many bars (0 holds until you turn Freeze off)."
+     ],
+     [
+      "Wobble Shape",
+      "Sine / Triangle / Random",
+      "The wave of the Wobble: sine, triangle, or a smooth random."
+     ],
+     [
+      "Wobble Rate",
+      "0.25–4 x",
+      "How fast the Wobble moves, as a multiple of its usual speed."
+     ],
+     [
+      "Glide",
+      "0.1–5 s",
+      "In Doppler mode, how long a change of Time takes to glide."
+     ],
+     [
+      "Duck Listens To",
+      "Whole Sound / Lows Only / Middle Only / Highs Only",
+      "What the duck listens to (an internal sidechain on the input): the whole sound, only the lows (a kick), the middle (a voice) or only the highs (s sounds, hats). The echoes stay full range; only what ducks them changes."
+     ],
+     [
+      "Duck Sensitivity",
+      "-18–18 dB",
+      "How easily the duck is triggered: up makes quiet sound duck the echoes, down needs a louder sound. Moves the whole range of the Duck amount."
+     ],
+     [
+      "Between",
+      "0–100 %",
+      "Moves the echoes from place table A (the Line angles, levels and Distance on page 2) to table B (the B dials on page 3). A game can drive this one value, and the echoes slide round the room."
+     ],
+     [
+      "B Line 1–4 Angle",
+      "-180–180 deg",
+      "Table B: where this line sits in the room (0 is in front, 90 right, 180 behind)."
+     ],
+     [
+      "B Line 1–4 Level",
+      "-24–6 dB",
+      "Table B: the level of this line."
+     ],
+     [
+      "B Radius",
+      "0–100 %",
+      "Table B: how far away the echoes sound."
+     ],
+     [
+      "Room Size",
+      "0–100 %",
+      "The size of the room the echoes live in: down shortens every line's time (a small room, close echoes), up lengthens it. 50 leaves the Times as set."
+     ],
+     [
+      "Magic Trail",
+      "0–100 %",
+      "A magic trail: the highs of the sound ring a set of high, glassy notes of the chosen scale that circle round the room and go into the delay lines, so every echo carries them and they die away with the Feedback."
+     ],
+     [
+      "Trail Length",
+      "0.2–8 s",
+      "How long the trail rings."
+     ],
+     [
+      "Trail Pitch",
+      "-12–12 st",
+      "Moves every note of the trail up or down in semitones."
+     ],
+     [
+      "Trail Scale",
+      "Pentatonic / Major / Minor / Whole Tone / Bells",
+      "The notes the trail rings: a pentatonic scale, major, minor, whole tone or an inharmonic bell set."
+     ],
+     [
+      "Trail Spin",
+      "-180–180 deg/s",
+      "How fast the trail's notes circle the listener, in degrees a second (negative goes the other way)."
+     ],
+     [
+      "Line 1–4 Radius",
+      "0–100 %",
+      "How far from the middle of the room this line sits, as a share of Distance: 100 puts it at the speakers, less pulls it in and spreads it over more of them. Drag its dot on the room screen to set it with the angle."
+     ],
+     [
+      "Occlusion",
+      "0–100 %",
+      "A wall between the source and the speakers on one side, as in Vane: how much it blocks. The speakers behind the wall go dull and quieter, echoes and all. A game can drive this one value as a door shuts or a wall comes between."
+     ],
+     [
+      "Wall Side",
+      "-180–180 deg",
       "Which side the wall is on, as an angle from the front (0 front, 90 right, 180 behind, -90 left). The speakers round this angle are the ones it covers."
      ],
      [
-      "Line 1 Angle",
-      "-180–180 deg",
+      "Wall Width",
+      "30–360 deg",
       "How much of the room the wall covers, in degrees round the listener (360: every speaker, a closed door)."
      ],
      [
-      "Line 2 Angle",
-      "-180–180 deg",
+      "Leak",
+      "0–100 %",
       "How much of the sound still gets through the wall unmuffled (a thin wall, a crack under the door)."
+     ],
+     [
+      "Distance",
+      "0–100 %",
+      "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second."
      ]
     ]
    }

@@ -2,7 +2,7 @@
 
 *An EQ, a compressor and a transient shaper sharing one vessel of liquid you can watch, and pour by hand.*
 
-**37** presets · **7** liquids · **0 ms** latency · **Key** one-time, works offline
+**81** presets · **7** liquids · **0 ms** latency · **Key** one-time, works offline
 
 ## What it is
 
@@ -25,7 +25,7 @@ Vessel is an EQ, a compressor and a transient shaper that share one vessel of li
 
 ## Good to know
 
-- One-time key, works offline. 37 factory presets and seven liquids.
+- One-time key, works offline. 81 factory presets and seven liquids.
 - Zero latency, so it is safe to use while tracking. Reports a 0.1 second tail.
 - Each job (EQ, compressor, transient shaper) works alone when you set the others to zero.
 - Not auditioned in a DAW yet.

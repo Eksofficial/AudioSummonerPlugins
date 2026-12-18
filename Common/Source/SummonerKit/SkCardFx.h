@@ -400,8 +400,7 @@ namespace sk::fx
         static Stone& get() { return get (handTexture()); }   // (a Rite asks for get (stoneTex))
         static Stone& get (int tex)
         {
-            static Stone s[3];
-            auto& st = s[juce::jlimit (0, 2, tex)];
+            auto& st = all()[juce::jlimit (0, 2, tex)];
             std::call_once (st.once, [&st, tex]
             {
                 st.material = juce::jlimit (0, 2, tex);
@@ -410,7 +409,15 @@ namespace sk::fx
             });
             return st;
         }
-        ~Stone() { if (worker.joinable()) worker.join(); }   // (the plugin can be unloaded while it is still being made)
+        // The three textures live for the whole process and are never destroyed: a destructor that joined the worker ran while the host
+        // unloaded the plugin (Windows holds its loader lock there), and a build still running could not finish, so the host hung and
+        // stayed in the background. Every editor calls joinAll() when it closes instead, on the message thread, before the host can unload.
+        static Stone* all() { static Stone* s = new Stone[3]; return s; }
+        static void joinAll()
+        {
+            static std::mutex m; const std::lock_guard<std::mutex> lk (m);
+            for (int i = 0; i < 3; ++i) if (all()[i].worker.joinable()) all()[i].worker.join();
+        }
 
         // draw the texture that lies under `dest` (in window coordinates `windowArea`), at this strength
         void draw (juce::Graphics& g, juce::Rectangle<float> dest, juce::Rectangle<float> windowArea, float alpha) const

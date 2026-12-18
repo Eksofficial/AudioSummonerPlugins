@@ -57,7 +57,7 @@ namespace vsl
         //======================================================================
         void prepare (double sampleRate)
         {
-            sr = sampleRate; dt = 1.0 / sr;
+            sr = sampleRate; dt = 1.0 / sr; mK = 1.0 / (0.4 * sr); mG = 1.0 / (0.3 * sr);
             tickLen = std::max (1, (int) std::lround (sr / 60.0));
             prepareBands (32);
             limiter.prepareBassSafe (sr);
@@ -89,7 +89,7 @@ namespace vsl
 
         void reset()
         {
-            resetBank();
+            resetBank(); eMi = eMo = 0.0; mGdb = 0.0;
             toneFade = 1.0; pendingB = B; holdCnt = 0;
             pkL = pkR = 0.0;
             osL.reset(); osR.reset(); osLive = false; for (auto& o : osSz) o.reset(); for (auto& o : osClip) o.reset(); szLive = clipLive = false;
@@ -128,11 +128,11 @@ namespace vsl
             const double K = prm[pTake] * 0.01, kr = K < 0.0 ? -K : 0.0, ka = K > 0.0 ? K : 0.0;
             {   // Storm (1.6): it pushes, it does not only drain. More Storm strengthens a positive Amount and eases a negative one (the rest is the pour below)
                 const double base = (prm[pAmount] + 85.0 * K) * 0.01;
-                amount = clampd (base > 0.0 ? base * (1.0 + 1.5 * S) : base * (1.0 - 0.5 * S), -1.0, 1.0);
+                amount = clampd (base, -1.0, 1.0);
                 amount = (amount < 0.0 ? -1.0 : 1.0) * std::pow (std::abs (amount), 0.7);   // 2.1.0: a steeper start, so -40 % moves a hump by several dB, not one
             }
             focus = prm[pFocus] * 0.01; thr = prm[pThreshold];
-            range = prm[pRange] + 6.0 * S;
+            range = prm[pRange];
             const double sp = prm[pSpeed] * 0.01; speed = sp + (1.0 - sp) * 0.5 * S;
             dampScale = lq.dampMul * (1.0 - 0.6 * S); c2Scale = lq.c2Mul; speedScale = lq.speedMul;
             lift = prm[pLift] > 0.5f || ka > 0.3; rim = prm[pWallHeight] * 0.01; leak = prm[pWallLeak] * 0.01;
@@ -157,7 +157,8 @@ namespace vsl
             dynTarget = (loud > 0.0 || squash > 0.0 || splash != 0.0 || pool != 0.0 || anyZone || hush > 0.0 || heat > 0.0 || sizzle > 0.0 || anyTrim) ? 1.0 : 0.0;
 
             mixT = prm[pMix] * 0.01; listen = prm[pListen] > 0.5f;
-            outGain = std::pow (10.0, prm[pOutput] / 20.0);
+            for (int i = 0; i < 4; ++i) shT[i] = prm[pShapeLow + i];
+            outGain = std::pow (10.0, prm[pOutput] / 20.0); matchT = prm[pMatch] > 0.5f ? 1.0 : 0.0;
             ceilLin = std::pow (10.0, prm[pCeiling] / 20.0);
             ceilDb = prm[pCeiling];
             pushT = std::pow (10.0, prm[pPush] / 20.0); clipT = prm[pClip] * 0.01;
@@ -232,6 +233,9 @@ namespace vsl
             // (Amount, Remove / Add and Storm at 0) that is every band; one that has moved keeps running, whatever it settles at.
             for (int b = 0; b < B; ++b) if (lastDb[b] != 0.0) { tL = eqL[b].process (tL); tR = eqR[b].process (tR); }
 
+            // the Shape EQ (2.9.0): four plain, fixed bands that always do what they say (a low shelf, a body bell, a presence bell, an air shelf)
+            if (shOn) for (int i = 0; i < 4; ++i) if (shG[i] != 0.0 || shLive[i]) { tL = shL[i].process (tL); tR = shR[i].process (tR); }
+
             if (pushS != 1.0) { tL *= pushS; tR *= pushS; }   // Push (2.1.0): gain into the zones and the ceiling
 
             // --- Dynamics
@@ -261,8 +265,13 @@ namespace vsl
                     const double bl = bandL[zn] * gg * pushLin[zn], br = bandR[zn] * gg * pushLin[zn];
                     const double P = 0.5 * (bl * bl + br * br);
                     z.ec += (P > z.ec ? fa : fr) * (P - z.ec);                 // steady detector (squash)
-                    z.ef += (P > z.ef ? fa2 : frz[zn]) * (P - z.ef);           // fast layer (transients)
-                    z.es += (P > z.es ? sa : sr_) * (P - z.es);
+                    // 2.9.2, after Mutable Instruments Streams' follower: ride an ascending peak, snap and hold on each local maximum of the power, so the transient layers see the
+                    // envelope of the signal and not its waveform (a low note's cycles no longer read as hits); then the layers smooth it
+                    if (z.e0 < z.e1 && z.e1 < P && P > z.pk) z.pk = P;
+                    if (z.e0 <= z.e1 && z.e1 >= P) z.pk = z.e1;
+                    z.e0 = z.e1; z.e1 = P;
+                    z.ef += (z.pk > z.ef ? fa2z[zn] : frz[zn]) * (z.pk - z.ef);           // fast layer (transients)
+                    z.es += (z.pk > z.es ? sz[zn] : szr[zn]) * (z.pk - z.es);
                     const int dirn = z.gT < z.g ? -1 : 1;
                     if (dirn != z.dir) { z.gv *= 0.2; z.dir = dirn; }        // shed the momentum of the fast phase when the gain turns round, so a heavy liquid bounces a little, not a lot
                     double w = dirn < 0 ? wAtt : wRel;
@@ -282,9 +291,9 @@ namespace vsl
                     z.g += z.gv * dt;
                     z.g = clampd (z.g, -48.0, 30.0);
                     // the transient layer has its own spring that is fast both ways (a boost on a hit must arrive with the hit)
-                    z.gxv += (wAtt * wAtt * (z.gxT - z.gx) - 2.0 * zeta * wAtt * z.gxv) * dt;
+                    z.gxv += (wTr * wTr * (z.gxT - z.gx) - 2.0 * 1.0 * wTr * z.gxv) * dt;   // 2.9.2: critically damped, no overshoot
                     z.gx += z.gxv * dt;
-                    z.gx = clampd (z.gx, -24.0, 24.0);
+                    z.gx = clampd (z.gx, -30.0, 30.0);
                     double gl = std::exp ((z.g + z.gx) * 0.11512925);
                     if (grain > 0.0)
                     {
@@ -323,7 +332,19 @@ namespace vsl
             double oL = inL + (yL - inL) * mixS, oR = inR + (yR - inR) * mixS;
             if (lisS >= 1.0) { oL = yL - inL; oR = yR - inR; }
             else if (lisS > 0.0) { oL += ((yL - inL) - oL) * lisS; oR += ((yR - inR) - oR) * lisS; }
-            const double og = toneFade < 1.0 ? outS * toneFade : outS;
+            // Match (2.8.0): the loudness of what goes out is held at the loudness of what came in (about 0.4 s window, up to 42 dB down and 30 up)
+            {
+                matchS += (matchT - matchS) * 0.0005;
+                eMi += mK * ((inL * inL + inR * inR) - eMi); eMo += mK * ((oL * oL + oR * oR) - eMo);
+                if (matchS > 1.0e-4 || matchT > 0.0)
+                {
+                    if (eMi > 1.0e-9 && eMo > 1.0e-10) { const double t = clampd (10.0 * std::log10 (eMi / eMo), -42.0, 30.0); mGdb += (t - mGdb) * mG; }
+                    else mGdb *= 0.9999;
+                }
+                else mGdb = 0.0;
+            }
+            const double mGain = matchS > 1.0e-4 ? std::exp (mGdb * matchS * 0.11512925) : 1.0;
+            const double og = (toneFade < 1.0 ? outS * toneFade : outS) * mGain;
             double io[2] = { oL * og, oR * og };
             limiter.process (io, 2);
             if (! std::isfinite (io[0]) || ! std::isfinite (io[1])) poisoned = true;   // (a safety net: the inputs are cleaned above)
@@ -359,7 +380,7 @@ namespace vsl
         }
 
     private:
-        struct Zone { double eg = 0, gn = 1, gnT = 1, ef = 0, ec = 0, es = 0, g = 0, gv = 0, gT = 0, gx = 0, gxv = 0, gxT = 0, dir = 1, lf = -120, lc = -120, ls = -120, nz = 0; bool slip = true; };
+        struct Zone { double eg = 0, gn = 1, gnT = 1, ef = 0, ec = 0, es = 0, g = 0, gv = 0, gT = 0, gx = 0, gxv = 0, gxT = 0, dir = 1, lf = -120, lc = -120, ls = -120, nz = 0, e0 = 0, e1 = 0, pk = 0; bool slip = true; };
         struct Split
         {
             sk::Biquad l1a, l1b, h1a, h1b, mla, mlb, mha, mhb, cla, clb, cha, chb;
@@ -379,12 +400,15 @@ namespace vsl
             stick = lq.stick; repose = lq.repose; grain = lq.grain;
             fa = 1.0 - std::exp (-1.0 / (sr * 0.001 * lq.envMul));
             fr = 1.0 - std::exp (-1.0 / (sr * 0.030 * lq.envMul));
-            fa2 = 1.0 - std::exp (-1.0 / (sr * 0.0005 * lq.envMul));
-            const double rz[3] = { 0.020, 0.008, 0.005 };   // the bass zone releases slower so a low note's ripple is not read as a hit
+            // the transient layer (2.9.0): a fast and a slow power average, both even (the same time going up and down). The old pair (a 0.5 ms
+            // attack with a 5 to 20 ms release against a 45 ms attack with a 350 ms release) read a low note's ripple as a fall, so in a full
+            // mix the difference sat near -4 dB all the time and a hit never lifted it above zero.
+            const double az[3] = { 0.0012, 0.0012, 0.0012 };   // 2.9.2: slower in the lows, so a bass cycle is not read as a hit (it made Splash click)
+            for (int z = 0; z < 3; ++z) fa2z[z] = 1.0 - std::exp (-1.0 / (sr * az[z] * lq.envMul));
+            const double rz[3] = { 0.012, 0.005, 0.003 };   // the fast layer's time by zone: the bass zone is slower so a low note's ripple is not read as a hit
             for (int z = 0; z < 3; ++z) frz[z] = 1.0 - std::exp (-1.0 / (sr * rz[z] * lq.envMul));
-            sa = 1.0 - std::exp (-1.0 / (sr * 0.015 * lq.envMul));
-            sr_ = 1.0 - std::exp (-1.0 / (sr * 0.120 * lq.envMul));
-            wAtt = 5.0 / (lq.attMs * 0.001); wRel = 5.0 / (lq.relMs * 0.001); zeta = lq.zeta;
+            for (int z = 0; z < 3; ++z) { const double tz[3] = { 0.030, 0.020, 0.012 }; sz[z] = 1.0 - std::exp (-1.0 / (sr * tz[z] * lq.envMul)); const double tr_[3] = { 0.140, 0.100, 0.070 }; szr[z] = 1.0 - std::exp (-1.0 / (sr * tr_[z] * lq.envMul)); }
+            wAtt = 5.0 / (lq.attMs * 0.001); wTr = 5.0 / 0.007;   /* 2.9.2: the Splash and Pool gain moves over about 7 ms (it was 1.5 ms: clicks) */ wRel = 5.0 / (lq.relMs * 0.001); zeta = lq.zeta;
         }
 
         void buildSplit (double c1, double c2)
@@ -486,6 +510,27 @@ namespace vsl
         // glide the band gains and refresh the coefficients that moved
         void glide()
         {
+            // the Shape EQ: each band eases to its setting (so a turn of the knob does not click) and its coefficients follow
+            {
+                static const double fq[4] = { 110.0, 320.0, 3000.0, 9000.0 };
+                bool any = false;
+                for (int i = 0; i < 4; ++i)
+                {
+                    if (shG[i] != shT[i])
+                    {
+                        shG[i] += (shT[i] - shG[i]) * 0.2;
+                        if (std::abs (shG[i] - shT[i]) < 0.005) shG[i] = shT[i];
+                        if (i == 0) shL[i].lowShelf (sr, fq[i], shG[i]);
+                        else if (i == 3) shL[i].highShelf (sr, fq[i], shG[i]);
+                        else shL[i].peakingMatched (sr, fq[i], 0.7, shG[i]);
+                        shR[i].b0 = shL[i].b0; shR[i].b1 = shL[i].b1; shR[i].b2 = shL[i].b2; shR[i].a1 = shL[i].a1; shR[i].a2 = shL[i].a2;
+                        if (shG[i] == 0.0) { shL[i].bypass(); shR[i].bypass(); shL[i].reset(); shR[i].reset(); }
+                    }
+                    shLive[i] = shG[i] != 0.0;
+                    any = any || shLive[i] || shT[i] != 0.0;
+                }
+                shOn = any;
+            }
             if (c1s != tgtC1 || c2s != tgtC2)   // the zone crossovers move to a new setting over 50 ms, in the log domain
             {
                 c1s *= std::pow (tgtC1 / c1s, gC); c2s *= std::pow (tgtC2 / c2s, gC);
@@ -524,12 +569,14 @@ namespace vsl
                 z.lf = Lf; z.lc = Lc; z.ls = Ls;
                 double g = 0.0, tr = 0.0;
                 if (squash > 0.0) g += kneeComp (Lc, thrDyn, ratio);
-                const double dl = Lf - Ls;                          // > 0 on a hit's front, < 0 in its tail; 1.5 dB of dead zone
+                const double dl = Lf - Ls;                          // > 0 on a hit's front, < 0 in its tail (2.8.0: a 0.5 dB dead zone, a stronger slope, up to 24 dB)
                 if (zSplash[zn] != 0.0 || zPool[zn] != 0.0)
                 {
-                    const double present = clampd ((Lf + 80.0) / 20.0, 0.0, 1.0);   // no shaping of near-silence, so a tail never leaves a boost armed for the next hit
-                    const double tailLeft = clampd ((24.0 + dl) / 12.0, 0.0, 1.0);   // a tail more than 24 dB under the pool has ended: fade the boost out
-                    tr = present * (zSplash[zn] * clampd (dl - 1.5, 0.0, 12.0) + zPool[zn] * clampd (-dl - 1.5, 0.0, 12.0) * tailLeft);
+                    const double present = clampd ((Lf + 72.0) / 14.0, 0.0, 1.0);   // no shaping of near-silence, so a tail never leaves a boost armed for the next hit
+                    const double tailLeft = clampd ((36.0 + dl) / 14.0, 0.0, 1.0);   // a tail far under the pool has ended: fade the boost out
+                    auto soft = [] (double x) { return 24.0 * std::tanh (x / 24.0); };
+                    tr = present * ((zSplash[zn] > 0.0 ? zSplash[zn] * 18.0 * std::tanh (9.0 * std::max (dl - 2.0, 0.0) / 18.0)   /* 2.9.2: only a clear front (2.5 dB over the body, which a dense mix reaches only on its hits) counts, and a full Splash adds at most 18 dB */
+                                                    : zSplash[zn] * 2.5 * soft (std::max (dl - 0.5, 0.0))) + zPool[zn] * 2.5 * soft (std::max (-dl - 0.5, 0.0)) * tailLeft);
                 }
                 if (hush > 0.0)                                      // Hush, a denoiser in front of the dynamics: the floor rises from -78 to -40 dB, and each dB under it is turned down 2 dB more (an expander, up to 30 dB)
                 {
@@ -539,7 +586,7 @@ namespace vsl
                 const double Lo = Lc + g + tr, cz = ceilDb - 3.0;
                 if (Lo > cz) g -= (Lo - cz) * 0.95;
                 zone[zn].gT = clampd (g, -48.0, 24.0);
-                zone[zn].gxT = clampd (tr, -24.0, 24.0);
+                zone[zn].gxT = clampd (tr, -30.0, 30.0);
             }
         }
 
@@ -592,12 +639,23 @@ namespace vsl
             // one-band resonance a one-band dent, and the inflow rises to match.
             const double r = (0.002 + speed * 0.03) * speedScale, damp = std::min (0.5, 0.02 * dampScale), lk = leak * 0.35;
             const double c2 = (0.02 * (1.0 - focus) + 0.002 * focus) * c2Scale;
+            double fluxMean = 0.0; for (int i = 0; i < kN; ++i) fluxMean += fluxCell[i]; fluxMean /= kN;
             for (int i = 0; i < kN; ++i)
             {
                 inflow[i] = amount * hotCell[i] * r * (0.45 + 0.6 * focus) * 1.4;   // (1.1: pours harder, so the water follows the sound)
-                // (1.6) Storm adds water: a rising tide everywhere and a pour into whatever stands out, whatever the sign of Amount
-                inflow[i] += storm * r * (0.025 + 0.4 * std::abs (hotCell[i]) * (0.45 + 0.6 * focus) * 1.4);
-                u[i] += storm * 0.0012 * fluxCell[i];                       // Storm: the sound's changes whip up waves
+                u[i] += storm * 0.0012 * (fluxCell[i] - fluxMean);          // Storm: the sound's changes whip up waves (2.11.0: with the mean taken out, so they never push the whole curve one way)
+            }
+            if (storm > 0.0)
+            {   // 2.11.0, Storm is a hand stirring the water (alt-click and drag): an unseen stirrer wanders across the spectrum, faster and faster as the Storm rises,
+                // and swirls the water as it goes. A stir has no net water in it, so the EQ is not pushed down or up: it only sloshes, as a drag of the mouse does
+                const double dtS = 1.0 / 60.0, swell = 0.5 + 0.5 * std::sin (stormPh[2]);   // a slow swell: the hand speeds up, then eases
+                stormPh[0] += 6.2831853 * (0.12 + 1.8 * storm) * (0.6 + 1.4 * swell) * dtS;
+                stormPh[1] += 6.2831853 * (0.29 + 2.9 * storm) * (0.6 + 1.4 * swell) * dtS;
+                stormPh[2] += 6.2831853 * 0.04 * dtS;
+                const double xn = 0.5 + 0.44 * (0.6 * std::sin (stormPh[0]) + 0.4 * std::sin (stormPh[1] + 1.3));
+                const double drag = clampd ((xn - stormX) * kN, -40.0, 40.0); stormX = xn;
+                const double xs = xn * kN, str = 1.0 * storm;
+                for (int i = 0; i < kN; ++i) { const double d = (i - xs) / 4.0, g = std::exp (-d * d); u[i] -= drag * 0.0035 * d * g * str; }
             }
             for (int s = 0; s < 3; ++s)
             {
@@ -645,6 +703,7 @@ namespace vsl
         int B = 32, tickLen = 800, tickCnt = 800, subCnt = kSub, ctlCnt = kCtl, nWalls = 0, liquidIdx = -1;
         float prm[kNumParams] = {};
         // tone
+        double stormPh[3] = { 0.0, 0.0, 0.0 }, stormX = 0.5;
         double amount = -0.4, focus = 0.5, thr = 3.0, speed = 0.3, range = 12.0, rim = 0.9, leak = 0.12, storm = 0.0;
         double dampScale = 1.0, c2Scale = 1.0, speedScale = 1.0;
         bool lift = false, listen = false;
@@ -653,12 +712,14 @@ namespace vsl
         double loud = 0, squash = 0, heat = 0, splash = 0, pool = 0, hush = 0, thrDyn = -18, ratio = 1;
         double gaG = 0.04, grG = 0.001, opK = 0.02, clK = 0.0004;
         double pushT = 1.0, pushS = 1.0, clipT = 0.0, clipS = 0.0, pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
-        double fa = 0.1, fr = 0.01, fa2 = 0.2, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wRel = 40, zeta = 0.85, stick = 0.0, repose = 0.0, grain = 0.0;
+        sk::Biquad shL[4], shR[4]; double shG[4] = {}, shT[4] = {}; bool shLive[4] = {}, shOn = false;
+        double sz[3] = { 0.001, 0.001, 0.001 }, szr[3] = { 0.001, 0.001, 0.001 }, fa = 0.1, fr = 0.01, fa2z[3] = { 0.2, 0.2, 0.2 }, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wTr = 3300, wRel = 40, zeta = 0.85, stick = 0.0, repose = 0.0, grain = 0.0;
         uint32_t rng = 0x9e3779b9u;
         bool dynWasOn = false, poisoned = false, haveParams = false;
         double pkL = 0.0, pkR = 0.0, meterFall = 0.99995;   // the output meter
         // smoothed controls and the Bands fade
         double dynK = 0.002, lvlFall = 0.9996, smC = 0.002, gC = 0.05, fadeStep = 0.004, fadeUp = 0.0025, toneFade = 1.0;
+        double matchT = 0.0, matchS = 0.0, eMi = 0.0, eMo = 0.0, mGdb = 0.0, mK = 0.0001, mG = 0.0002;
         double outS = 1.0, mixS = 1.0, lisS = 0.0, ceilS = 0.966, c1s = 250.0, c2s = 2500.0, tgtC1 = 250.0, tgtC2 = 2500.0;
         int pendingB = 32, holdCnt = 0, holdLen = 144;
         sk::Limiter limiter;

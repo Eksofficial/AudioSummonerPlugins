@@ -118,7 +118,42 @@
      [
       "Left",
       "-4–4 oct",
-      ""
+      "This speaker's own cutoff offset, in octaves, on top of everything else. Drag its dot on the room screen, or turn this dial."
+     ],
+     [
+      "Right",
+      "-4–4 oct",
+      "This speaker's own cutoff offset, in octaves, on top of everything else. Drag its dot on the room screen, or turn this dial."
+     ],
+     [
+      "Centre",
+      "-4–4 oct",
+      "This speaker's own cutoff offset, in octaves, on top of everything else. Drag its dot on the room screen, or turn this dial."
+     ],
+     [
+      "LFE",
+      "-4–4 oct",
+      "This speaker's own cutoff offset, in octaves, on top of everything else. Drag its dot on the room screen, or turn this dial."
+     ],
+     [
+      "Surround L",
+      "-4–4 oct",
+      "This speaker's own cutoff offset, in octaves, on top of everything else. Drag its dot on the room screen, or turn this dial."
+     ],
+     [
+      "Surround R",
+      "-4–4 oct",
+      "This speaker's own cutoff offset, in octaves, on top of everything else. Drag its dot on the room screen, or turn this dial."
+     ],
+     [
+      "Rear L",
+      "-4–4 oct",
+      "This speaker's own cutoff offset, in octaves, on top of everything else. Drag its dot on the room screen, or turn this dial."
+     ],
+     [
+      "Rear R",
+      "-4–4 oct",
+      "This speaker's own cutoff offset, in octaves, on top of everything else. Drag its dot on the room screen, or turn this dial."
      ],
      [
       "Mix",
@@ -129,6 +164,11 @@
       "Output",
       "-24–12 dB",
       "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter, on every pair of channels)."
      ],
      [
       "Orbit Path",
@@ -173,7 +213,7 @@
      [
       "Follow Attack",
       "1–500 ms",
-      ""
+      "How fast the follower rises and falls with the input."
      ],
      [
       "Follow Release",
@@ -188,7 +228,42 @@
      [
       "Solo Left",
       "on / off",
-      ""
+      "Listen to this speaker alone. With any speaker soloed, the others are silent."
+     ],
+     [
+      "Solo Right",
+      "on / off",
+      "Listen to this speaker alone. With any speaker soloed, the others are silent."
+     ],
+     [
+      "Solo Centre",
+      "on / off",
+      "Listen to this speaker alone. With any speaker soloed, the others are silent."
+     ],
+     [
+      "Solo LFE",
+      "on / off",
+      "Listen to this speaker alone. With any speaker soloed, the others are silent."
+     ],
+     [
+      "Solo Surround L",
+      "on / off",
+      "Listen to this speaker alone. With any speaker soloed, the others are silent."
+     ],
+     [
+      "Solo Surround R",
+      "on / off",
+      "Listen to this speaker alone. With any speaker soloed, the others are silent."
+     ],
+     [
+      "Solo Rear L",
+      "on / off",
+      "Listen to this speaker alone. With any speaker soloed, the others are silent."
+     ],
+     [
+      "Solo Rear R",
+      "on / off",
+      "Listen to this speaker alone. With any speaker soloed, the others are silent."
      ],
      [
       "Stereo First",
@@ -291,9 +366,14 @@
       "Where the Orbit's bright spot stands while Orbit Hold is on, as an angle from the front (0 front, 90 right, 180 behind, -90 left). Drag the spot on the room screen to set it."
      ],
      [
+      "Distance",
+      "0–100 %",
+      "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second."
+     ],
+     [
       "Fly Loop",
       "on / off",
-      ""
+      "On: FIRE starts a flight that runs again and again (each pass over the Fly Time), until LOOP is turned off (the pass that is running finishes)."
      ]
     ]
    }

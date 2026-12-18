@@ -53,24 +53,164 @@
     ],
     "rows": [
      [
-      "Sources",
-      "25",
-      "Eight macros, four LFOs, two step sequencers, a follower, hits, two randoms, chaos, two maths and four Listen inputs."
+      "Macro 1–8",
+      "0–100 %",
+      "A macro knob: link it to any parameters of any linked plugins, then turn it to move them all."
      ],
      [
-      "Targets",
-      "up to 384",
-      "Every parameter of every linked plugin, on any track (the Book plugins, Cantrips II and III, Loot, Matterize, Slumber, Aether and more)."
+      "LFO 1–4 Shape",
+      "Sine / Triangle / Saw Up / Saw Down / Square / Pulse / Smooth Random / Stepped Random",
+      "The LFO's shape. Smooth and stepped random repeat with the seed (Lock Randomness)."
      ],
      [
-      "LINK",
-      "button",
-      "Connects a plugin on another track to Puppeteer so its knobs get a ring you can drag a source onto."
+      "LFO 1–4 Sync",
+      "on / off",
+      "On: the LFO follows the host's beats, and every linked plugin works it out from its own transport (no lag, exact phase)."
      ],
      [
-      "Picker and thread menu",
-      "menu",
-      "Choose the plugin and the parameter a source drives, and how far it moves it."
+      "LFO 1–4 Rate",
+      "0.01–20 Hz",
+      "Cycles per second when Sync is off."
+     ],
+     [
+      "LFO 1–4 Division",
+      "8 Bars / 4 Bars / 2 Bars / 1 Bar / 1/2 D / 1/2 / 1/2 T / 1/4 D / 1/4 / 1/4 Q / 1/4 T / 1/8 D / 1/8 / 1/8 Q / 1/8 S / 1/8 T / 1/16 D / 1/16 / 1/16 T / 1/32 / 1/32 T",
+      "One cycle when Sync is on. T = triplets, D = dotted, Q = quintuplets, S = septuplets: mix them for polyrhythms."
+     ],
+     [
+      "LFO 1–4 Phase",
+      "0–360 deg",
+      "Where the cycle starts. Each thread also has its own phase offset (Alt-drag it on THE THREADS)."
+     ],
+     [
+      "LFO 1–4 Polarity",
+      "Bipolar / Unipolar",
+      "Bipolar swings around the setting (-1..1); unipolar only adds (0..1)."
+     ],
+     [
+      "Steps 1–16–2 Step 1",
+      "-100–100 %",
+      "A step's value (-100..100 %). Drag across the bars to draw."
+     ],
+     [
+      "Steps 1–2 Length",
+      "1–16",
+      "How many steps play before it starts again."
+     ],
+     [
+      "Steps 1–2 Sync",
+      "on / off",
+      "On: one step per Division, from the host's beats (no lag in the linked plugins)."
+     ],
+     [
+      "Steps 1–2 Rate",
+      "0.1–32 /s",
+      "Steps per second when Sync is off."
+     ],
+     [
+      "Steps 1–2 Division",
+      "8 Bars / 4 Bars / 2 Bars / 1 Bar / 1/2 D / 1/2 / 1/2 T / 1/4 D / 1/4 / 1/4 Q / 1/4 T / 1/8 D / 1/8 / 1/8 Q / 1/8 S / 1/8 T / 1/16 D / 1/16 / 1/16 T / 1/32 / 1/32 T",
+      "The length of one step when Sync is on."
+     ],
+     [
+      "Steps 1–2 Glide",
+      "0–100 %",
+      "Glide into the next step over this much of the step."
+     ],
+     [
+      "Follower Attack",
+      "0.5–500 ms",
+      "How fast the follower rises with Puppeteer's input."
+     ],
+     [
+      "Follower Release",
+      "5–3000 ms",
+      "How fast the follower falls."
+     ],
+     [
+      "Follower Gain",
+      "-12–36 dB",
+      "Gain before the follower: raise it for a quiet input (-60 dBFS = 0, 0 dBFS = full)."
+     ],
+     [
+      "Hit Sensitivity",
+      "0–100 %",
+      "How easily a hit in Puppeteer's input fires the Transient envelope (and New Each Hit randoms)."
+     ],
+     [
+      "Hit Attack",
+      "0–200 ms",
+      "The Transient envelope's rise after a hit."
+     ],
+     [
+      "Hit Decay",
+      "10–3000 ms",
+      "The Transient envelope's fall after a hit."
+     ],
+     [
+      "Random 1–2 Mode",
+      "Sample & Hold / Smooth Drift / New Each Hit / New Each Play",
+      "Sample & Hold: a new value each cycle. Smooth Drift: glides between them. New Each Hit: a new value at each hit in Puppeteer's input."
+     ],
+     [
+      "Random 1–2 Sync",
+      "on / off",
+      "On: a new value each Division of the host's beats."
+     ],
+     [
+      "Random 1–2 Rate",
+      "0.01–30 Hz",
+      "New values per second when Sync is off."
+     ],
+     [
+      "Random 1–2 Division",
+      "8 Bars / 4 Bars / 2 Bars / 1 Bar / 1/2 D / 1/2 / 1/2 T / 1/4 D / 1/4 / 1/4 Q / 1/4 T / 1/8 D / 1/8 / 1/8 Q / 1/8 S / 1/8 T / 1/16 D / 1/16 / 1/16 T / 1/32 / 1/32 T",
+      "How often a new value comes when Sync is on."
+     ],
+     [
+      "Random 1–2 Smooth",
+      "0–100 %",
+      "A glide from one value to the next."
+     ],
+     [
+      "Chaos Type",
+      "Lorenz / Rossler / Logistic",
+      "Lorenz and Rossler: smooth attractors that never repeat. Logistic: a stepped chaotic map."
+     ],
+     [
+      "Chaos Speed",
+      "0.01–10 x",
+      "How fast the attractor moves."
+     ],
+     [
+      "Chaos Character",
+      "0–100 %",
+      "Low: calmer, nearly periodic. High: wilder."
+     ],
+     [
+      "Chaos Smooth",
+      "0–100 %",
+      "Smooths the chaos (a glide between values)."
+     ],
+     [
+      "Math 1–2 Operation",
+      "A + B / A - B / A x B / Min / Max / Crossfade / Lag / Quantize / Invert / Rectify / Hold A on B / Scale A",
+      "How A and B combine. Crossfade: Amount blends A to B. Lag: smooths A."
+     ],
+     [
+      "Math 1–2 Input A",
+      "Macro 1 / Macro 2 / Macro 3 / Macro 4 / Macro 5 / Macro 6 / Macro 7 / Macro 8 / LFO 1 / LFO 2 / LFO 3 / LFO 4 / Steps 1 / Steps 2 / Follower / Transient / Random 1 / Random 2 / Chaos / Math 1 / Math 2 / Listen 1 / Listen 2 / Listen 3 / Listen 4",
+      "The first input (any source; the other Math works too, a block late)."
+     ],
+     [
+      "Math 1–2 Input B",
+      "Macro 1 / Macro 2 / Macro 3 / Macro 4 / Macro 5 / Macro 6 / Macro 7 / Macro 8 / LFO 1 / LFO 2 / LFO 3 / LFO 4 / Steps 1 / Steps 2 / Follower / Transient / Random 1 / Random 2 / Chaos / Math 1 / Math 2 / Listen 1 / Listen 2 / Listen 3 / Listen 4",
+      "The second input."
+     ],
+     [
+      "Math 1–2 Amount",
+      "0–100 %",
+      "The operation's amount: the crossfade, the lag time, the number of steps or the scale."
      ]
     ]
    }

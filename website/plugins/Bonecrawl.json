@@ -77,6 +77,81 @@
     ],
     "rows": [
      [
+      "Weapon",
+      "None / Echo / Reverb / Pitch Up / Pitch Down / Crush / Drive / Muffle / Shimmer / Chorus / Tremolo / Stutter / Reverse / Drown / Wide / Ring",
+      "This gear's effect (each slot has its own family of effects)."
+     ],
+     [
+      "Weapon Amount",
+      "0–100 %",
+      "How strong this gear's effect is."
+     ],
+     [
+      "Weapon Rarity",
+      "Common / Uncommon / Rare / Epic / Legendary / Mythic",
+      "This gear's rarity (rarer gear also makes you stronger in the dungeon)."
+     ],
+     [
+      "Ring",
+      "None / Echo / Reverb / Pitch Up / Pitch Down / Crush / Drive / Muffle / Shimmer / Chorus / Tremolo / Stutter / Reverse / Drown / Wide / Ring",
+      "This gear's effect (each slot has its own family of effects)."
+     ],
+     [
+      "Ring Amount",
+      "0–100 %",
+      "How strong this gear's effect is."
+     ],
+     [
+      "Ring Rarity",
+      "Common / Uncommon / Rare / Epic / Legendary / Mythic",
+      "This gear's rarity (rarer gear also makes you stronger in the dungeon)."
+     ],
+     [
+      "Amulet",
+      "None / Echo / Reverb / Pitch Up / Pitch Down / Crush / Drive / Muffle / Shimmer / Chorus / Tremolo / Stutter / Reverse / Drown / Wide / Ring",
+      "This gear's effect (each slot has its own family of effects)."
+     ],
+     [
+      "Amulet Amount",
+      "0–100 %",
+      "How strong this gear's effect is."
+     ],
+     [
+      "Amulet Rarity",
+      "Common / Uncommon / Rare / Epic / Legendary / Mythic",
+      "This gear's rarity (rarer gear also makes you stronger in the dungeon)."
+     ],
+     [
+      "Boots",
+      "None / Echo / Reverb / Pitch Up / Pitch Down / Crush / Drive / Muffle / Shimmer / Chorus / Tremolo / Stutter / Reverse / Drown / Wide / Ring",
+      "This gear's effect (each slot has its own family of effects)."
+     ],
+     [
+      "Boots Amount",
+      "0–100 %",
+      "How strong this gear's effect is."
+     ],
+     [
+      "Boots Rarity",
+      "Common / Uncommon / Rare / Epic / Legendary / Mythic",
+      "This gear's rarity (rarer gear also makes you stronger in the dungeon)."
+     ],
+     [
+      "Helm",
+      "None / Echo / Reverb / Pitch Up / Pitch Down / Crush / Drive / Muffle / Shimmer / Chorus / Tremolo / Stutter / Reverse / Drown / Wide / Ring",
+      "This gear's effect (each slot has its own family of effects)."
+     ],
+     [
+      "Helm Amount",
+      "0–100 %",
+      "How strong this gear's effect is."
+     ],
+     [
+      "Helm Rarity",
+      "Common / Uncommon / Rare / Epic / Legendary / Mythic",
+      "This gear's rarity (rarer gear also makes you stronger in the dungeon)."
+     ],
+     [
       "Effect",
       "0–100 %",
       "How much of your gear's effect you hear."

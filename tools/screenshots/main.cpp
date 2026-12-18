@@ -52,7 +52,8 @@ static void check (juce::Component& c, juce::StringArray& out, int depth)
     }
 }
 
-extern "C" bool shotClickKey (void*, const char*);   // kitstyle.cpp, one per plugin: clicks a console key (MAIN / EXTRAS / GAME)
+extern "C" bool shotClickKey (void*, const char*);
+extern "C" void shotDumpParams (void*);   // kitstyle.cpp: "dumpparams"   // kitstyle.cpp, one per plugin: clicks a console key (MAIN / EXTRAS / GAME)
 static bool clickKey (juce::Component& c, const juce::String& tipStart) { return shotClickKey (&c, tipStart.toRawUTF8()); }
 static juce::Button* findButton (juce::Component& c, const juce::String& tipStart)
 {
@@ -79,11 +80,15 @@ static void collectButtons (juce::Component& c, std::vector<juce::Button*>& out)
     }
 }
 
+static void savePng (const juce::Image& img, const juce::File& f);
 static void findCallout (juce::Component& c)
 {
     for (auto* k : c.getChildren())
     {
         if (dynamic_cast<juce::CallOutBox*> (k)) std::printf ("CALLOUT %s in parent %s (%s) size %s\n", k->getBounds().toString().toRawUTF8(), nameOf (&c).toRawUTF8(), c.getBounds().toString().toRawUTF8(), c.getLocalBounds().toString().toRawUTF8());
+        if (dynamic_cast<juce::CallOutBox*> (k)) std::printf ("CALLOUT z-order %d of %d%s\n", c.getIndexOfChildComponent (k) + 1, c.getNumChildComponents(), k->isAlwaysOnTop() ? " (always on top)" : "");
+        if (dynamic_cast<juce::CallOutBox*> (k) && std::getenv ("SHOT_CALLOUT_PNG"))
+            savePng (k->createComponentSnapshot (k->getLocalBounds(), true, 1.5f), juce::File (std::getenv ("SHOT_CALLOUT_PNG")));
         findCallout (*k);
     }
 }
@@ -251,7 +256,7 @@ static int heroMode (juce::AudioProcessor& p, juce::AudioProcessorEditor& ed, co
             p.processBlock (buf, midi);
         }
         juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
-        const auto img = ed.createComponentSnapshot (ed.getLocalBounds(), true, 0.85f);
+        const auto img = ed.createComponentSnapshot (ed.getLocalBounds(), true, (float) juce::SystemStats::getEnvironmentVariable ("HERO_SCALE", "0.85").getDoubleValue());
         juce::FileOutputStream fos (dir.getChildFile (juce::String::formatted ("f%04d.jpg", frame))); jpg.writeImageToStream (img, fos);
         times << juce::String (t, 3) << "\n"; ++frame;
     }
@@ -429,6 +434,25 @@ static int sliderTestMode (juce::AudioProcessor& proc, juce::AudioProcessorEdito
 }
 
 
+static void collectAll2 (juce::Component& c, juce::Array<juce::Component*>& out);
+// view: fallback for a key that is neither a juce::Button nor an sk::con::Key (Prism and Temper have their own console): a real mouse click on the component whose tooltip starts with tipStart
+static bool clickByMouse (juce::Component& ed, const juce::String& tipStart)
+{
+    juce::Array<juce::Component*> all; collectAll2 (ed, all); juce::Component* hit = nullptr;
+    for (auto* c : all)
+        if (auto* tc = dynamic_cast<juce::SettableTooltipClient*> (c)) if (c->isShowing() && tc->getTooltip().startsWith (tipStart)) { hit = c; break; }
+    if (hit == nullptr) return false;
+    ed.addToDesktop (0); ed.setVisible (true); ed.toFront (false);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+    auto* peer = ed.getPeer(); if (peer == nullptr) return false;
+    const auto pt = peer->getComponent().getLocalPoint (&ed, ed.getLocalPoint (hit, hit->getLocalBounds().getCentre().toFloat()));
+    for (int i = 0; i < 3; ++i)
+    {
+        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, pt, i == 1 ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier) : juce::ModifierKeys(), 1.0f, 0.0f, juce::Time::currentTimeMillis());
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (60);
+    }
+    return true;
+}
 // "presetmenu [x,y]": a real click on the preset selector (found by its class name, or at x,y in the window), then the window and the
 // menu that opened drawn together as <outdir>/<Name>_presetmenu.png (to see the menu in the window's look)
 static void collectAll2 (juce::Component& c, juce::Array<juce::Component*>& out) { for (auto* k : c.getChildren()) { out.add (k); collectAll2 (*k, out); } }
@@ -635,6 +659,7 @@ int main (int argc, char** argv)
     if (argc > 3 && juce::String (argv[3]) == "dragtest") { const int r = dragTestMode (*p, *ed, argv[2]); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "slidertest") { const int r = sliderTestMode (*p, *ed, argv[2]); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "hittest") { const int r = hitTestMode (*ed, argv[2]); ed.reset(); p.reset(); return r; }
+    if (argc > 3 && juce::String (argv[3]) == "dumpparams") { shotDumpParams (p.get()); ed.reset(); p.reset(); return 0; }
     if (argc > 4 && juce::String (argv[3]) == "hero") { const int r = heroMode (*p, *ed, out, argv[2], argv[4], argc > 5 ? juce::String (argv[5]).getDoubleValue() : 8.0); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "record") { const int r = recordMode (*p, *ed, out, argv[2]); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "perf")
@@ -703,6 +728,7 @@ int main (int argc, char** argv)
         const auto parts = juce::StringArray::fromTokens (juce::String (argv[3]).substring (5), ":", "");
         if (auto* b = findButton (*ed, parts[0])) { b->triggerClick(); juce::MessageManager::getInstance()->runDispatchLoopUntil (900); }
         else if (clickKey (*ed, parts[0])) juce::MessageManager::getInstance()->runDispatchLoopUntil (900);
+        else if (clickByMouse (*ed, parts[0])) juce::MessageManager::getInstance()->runDispatchLoopUntil (2500);
         const auto imgV = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
         const auto fv = out.getChildFile (juce::String (argv[2]) + "_" + (parts.size() > 1 ? parts[1] : juce::String ("view")) + ".png");
         fv.deleteFile();

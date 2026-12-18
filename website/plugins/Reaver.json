@@ -112,7 +112,7 @@
      [
       "Start X",
       "-4–4 m",
-      ""
+      "The first point of the path, in metres. You stand at 0, 0 and up is ahead of you. Drag the points on the circle."
      ],
      [
       "Start Y",
@@ -120,24 +120,24 @@
       "The first point of the path, in metres. You stand at 0, 0 and up is ahead of you. Drag the points on the circle."
      ],
      [
-      "Bend 1 X",
-      "-4–4 m",
-      ""
-     ],
-     [
-      "Bend 1 Y",
-      "-4–4 m",
-      ""
-     ],
-     [
-      "Bend 2 X",
-      "-4–4 m",
-      ""
-     ],
-     [
-      "Bend 2 Y",
+      "Bend 1–2 X",
       "-4–4 m",
       "A bend of the path (a curve, not a corner). Drag it on the circle."
+     ],
+     [
+      "Bend 1–2 Y",
+      "-4–4 m",
+      "A bend of the path (a curve, not a corner). Drag it on the circle."
+     ],
+     [
+      "End X",
+      "-4–4 m",
+      "The last point of the path: where the swing ends. In a swing with Suction or Gap, this is the moment of the hit."
+     ],
+     [
+      "End Y",
+      "-4–4 m",
+      "The last point of the path: where the swing ends. In a swing with Suction or Gap, this is the moment of the hit."
      ],
      [
       "Doppler",

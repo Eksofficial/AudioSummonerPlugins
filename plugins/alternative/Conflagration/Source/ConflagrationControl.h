@@ -26,6 +26,7 @@ namespace cfl
         void reset() override { phase = 0.0; age = 0.0; wasPlaying = false; }
 
         static double rateHz (double v) { return 0.02 * std::pow (1000.0, v); }      // 0.02 .. 20 Hz
+        std::string valueText (int k, float v) const override { return k == 0 && param (5) < 0.5f ? hzText (rateHz (v)) : std::string(); }
         static double barsFor (double v) { static const double b[6] = { 8, 4, 2, 1, 0.5, 0.25 }; return b[std::clamp ((int) (v * 6.0), 0, 5)]; }
 
         void process (const Context& c, const Val*, Val* out) override

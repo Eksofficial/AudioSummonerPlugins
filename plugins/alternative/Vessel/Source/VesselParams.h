@@ -20,7 +20,9 @@ namespace vsl
         pZSplash, pZPool = pZSplash + 3,   // 2.0.0 (Shroom folded in): each zone's own Splash and Pool, added to the master ones
         pPush = pZPool + 3, pClip,   // 2.1.0 (like Matterize): gain into the squash and the ceiling, and a soft clip at the ceiling
         pMaterials, pMaterial,        // 2.4.0: the vessel holds a material (sand, dirt...) instead of a liquid
-        kNumParams = pMaterial + 1
+        pMatch,                       // 2.8.0: Match, the output is held at the loudness of the input (turned up or down)
+        pShapeLow, pShapeBody, pShapePresence, pShapeAir,   // 2.9.0: a plain four-band EQ that always does what it says
+        kNumParams = pShapeAir + 1
     };
 
     // UI events (Dsp::event)
@@ -111,6 +113,11 @@ namespace vsl
         sk::cont   ("clip",      "Clip",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::toggle ("materials", "Materials",   false),
         sk::choice ("material",  "Material",    kMaterialNames, 0),
+        sk::toggle ("match",     "Match",       false),
+        sk::cont   ("shapeLow",  "Shape Low",    -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("shapeBody", "Shape Body",   -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("shapePres", "Shape Presence", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("shapeAir",  "Shape Air",    -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -120,42 +127,47 @@ namespace vsl
         {
             { "Vessel",                   {} },
             // 2.0.0: every preset is pushed to the end of what it does (Output refitted by tests/t_calib.cpp)
-            { "Tame: Even Out", { { pAmount, -100 }, { pFocus, 5 }, { pThreshold, 0.5f }, { pRange, 30 }, { pSpeed, 100 }, { pOutput, 13.1f }, { pWallLeak, 25 }, { pWallHeight, 85 } } },
-            { "Tame: Spikes Only", { { pAmount, -100 }, { pFocus, 100 }, { pThreshold, 1.5f }, { pRange, 30 }, { pSpeed, 90 }, { pOutput, 9.8f }, { pBands, 1 }, { pWallLeak, 5 }, { pWallHeight, 95 } } },
-            { "Tame: Harsh Highs", { { pAmount, 0 }, { pCross1, 1000 }, { pCross2, 3000 }, { pHigh, 20 }, { pSquash, 100 }, { pDynThresh, -36 }, { pLiquid, 0 }, { pOutput, 16.3f }, { pWallLeak, 20 } } },
-            { "Emphasize: Presence", { { pAmount, 100 }, { pFocus, 15 }, { pThreshold, 1 }, { pRange, 30 }, { pSpeed, 100 }, { pOutput, -22.6f }, { pLift, 1 }, { pWallLeak, 20 } } },
-            { "Emphasize: Air", { { pAmount, 0 }, { pCross2, 6000 }, { pHigh, 12 }, { pSizzle, 100 }, { pLiquid, 4 }, { pOutput, -3.7f }, { pLift, 1 }, { pWallLeak, 20 } } },
-            { "Glue: Light", { { pAmount, 0 }, { pSquash, 45 }, { pDynThresh, -26 }, { pLiquid, 1 }, { pOutput, 7.3f } } },
-            { "Glue: Thick", { { pAmount, 0 }, { pSquash, 85 }, { pDynThresh, -34 }, { pLiquid, 2 }, { pOutput, 15.3f } } },
+            { "Tame: Even Out", { { pAmount, -100 }, { pFocus, 5 }, { pThreshold, 0.5f }, { pRange, 30 }, { pSpeed, 100 }, { pMatch, 1 }, { pWallLeak, 25 }, { pWallHeight, 85 } } },
+            { "Tame: Spikes Only", { { pAmount, -100 }, { pFocus, 100 }, { pThreshold, 1.5f }, { pRange, 30 }, { pSpeed, 90 }, { pMatch, 1 }, { pBands, 1 }, { pWallLeak, 5 }, { pWallHeight, 95 }, { pOutput, 0.2f }} },
+            { "Tame: Harsh Highs", { { pAmount, 0 }, { pCross1, 1000 }, { pCross2, 3000 }, { pHigh, 20 }, { pSquash, 100 }, { pDynThresh, -36 }, { pLiquid, 0 }, { pMatch, 1 }, { pWallLeak, 20 }, { pShapePresence, -4 }, { pShapeAir, -3 }, { pOutput, 0.4f }} },
+            { "Emphasize: Presence", { { pAmount, 100 }, { pFocus, 15 }, { pThreshold, 1 }, { pRange, 30 }, { pSpeed, 100 }, { pMatch, 1 }, { pLift, 1 }, { pWallLeak, 20 }, { pShapePresence, 5 }, { pShapeAir, 2.5f }, { pShapeBody, -1.5f }, { pOutput, -2.6f }} },
+            { "Emphasize: Air", { { pAmount, 0 }, { pCross2, 6000 }, { pHigh, 6 }, { pSizzle, 100 }, { pLiquid, 4 }, { pMatch, 1 }, { pLift, 1 }, { pWallLeak, 20 }, { pShapeAir, 10 }, { pShapePresence, 2 }, { pOutput, 0 }} },
+            { "Glue: Light", { { pAmount, 0 }, { pSquash, 45 }, { pDynThresh, -26 }, { pLiquid, 1 }, { pShapeLow, 1 }, { pShapeAir, 1.5f }, { pMatch, 1 }, { pOutput, 0.4f }} },
+            { "Glue: Thick", { { pAmount, 0 }, { pSquash, 85 }, { pDynThresh, -34 }, { pLiquid, 2 }, { pShapeLow, 2 }, { pShapeBody, 1.5f }, { pMatch, 1 }, { pOutput, 0.4f }} },
             { "Level: Even It Out", { { pAmount, 0 }, { pSquash, 100 }, { pDynThresh, -42 }, { pLoudness, 50 }, { pLiquid, 0 }, { pOutput, 21 } } },
-            { "Punch: Sharper Hits", { { pAmount, 0 }, { pSplash, 100 }, { pPool, -60 }, { pOutput, -0.4f } } },
-            { "Punch: Softer Hits", { { pAmount, 0 }, { pSplash, -100 }, { pPool, 30 }, { pOutput, 0.3f } } },
-            { "Tails: Longer", { { pAmount, 0 }, { pPool, 100 }, { pSplash, -50 }, { pLiquid, 2 }, { pOutput, 0 } } },
-            { "Tails: Tighter", { { pAmount, 0 }, { pPool, -100 }, { pLiquid, 3 }, { pSplash, 40 }, { pOutput, 0 } } },
+            { "Punch: Sharper Hits", { { pAmount, 0 }, { pSplash, 100 }, { pPool, -35 }, { pShapePresence, 2.5f }, { pShapeLow, 2 }, { pMatch, 1 }, { pOutput, 0.3f }} },
+            { "Punch: Softer Hits", { { pAmount, 0 }, { pSplash, -100 }, { pPool, 0 }, { pShapeAir, -2 }, { pMatch, 1 }, { pOutput, -0.1f }} },
+            { "Tails: Longer", { { pAmount, 0 }, { pPool, 100 }, { pSplash, -30 }, { pLiquid, 2 }, { pShapeBody, 1.5f }, { pMatch, 1 } } },
+            { "Tails: Tighter", { { pAmount, 0 }, { pPool, -100 }, { pHush, 35 }, { pZPool, -60 }, { pZPool + 1, -60 }, { pZPool + 2, -60 }, { pLiquid, 3 }, { pSplash, 40 }, { pMatch, 1 }, { pOutput, 0 }} },
             { "Clean: Remove Noise", { { pAmount, 0 }, { pHush, 100 }, { pOutput, 0 } } },
             { "Loud: Safe", { { pAmount, 0 }, { pLoudness, 75 }, { pSquash, 50 }, { pDynThresh, -26 }, { pHeat, 25 }, { pCeiling, -1 }, { pLiquid, 2 }, { pOutput, 6.6f } } },
-            { "Loud: Slam", { { pAmount, 0 }, { pLoudness, 100 }, { pSquash, 100 }, { pDynThresh, -36 }, { pSplash, 100 }, { pHeat, 60 }, { pHeatStyle, 1 }, { pLiquid, 3 }, { pOutput, 16.5f } } },
-            { "Warm: Tape", { { pAmount, 0 }, { pHeat, 35 }, { pHeatStyle, 2 }, { pLow, 6 }, { pHigh, -8 }, { pSquash, 30 }, { pLiquid, 1 }, { pOutput, 0.9f } } },
-            { "Grit: Overdrive", { { pAmount, 0 }, { pHeat, 100 }, { pHeatStyle, 0 }, { pSizzle, 40 }, { pOutput, -0.7f } } },
-            { "Big: Nice", { { pAmount, 0 }, { pLoudness, 60 }, { pLiquid, 1 }, { pHeat, 20 }, { pCeiling, -2 }, { pOutput, -4.8f } } },
-            { "Big: Push", { { pAmount, 0 }, { pLoudness, 85 }, { pLiquid, 0 }, { pHeat, 45 }, { pSplash, 60 }, { pCeiling, -1 }, { pOutput, -3.4f } } },
-            { "Big: Stress", { { pAmount, 0 }, { pLoudness, 100 }, { pLiquid, 3 }, { pHeat, 100 }, { pSizzle, 30 }, { pCeiling, -1 }, { pOutput, 1.1f } } },
-            { "Big: Lows", { { pAmount, 0 }, { pLoudness, 80 }, { pCross1, 150 }, { pLow, 24 }, { pMid, -12 }, { pHigh, -12 }, { pCeiling, -1 }, { pOutput, -4 } } },
+            { "Loud: Slam", { { pAmount, 0 }, { pLoudness, 100 }, { pSquash, 100 }, { pDynThresh, -36 }, { pSplash, 50 }, { pPush, 8 }, { pClip, 30 }, { pHeat, 60 }, { pHeatStyle, 1 }, { pLiquid, 3 }, { pOutput, 15.1f } } },
+            { "Warm: Tape", { { pAmount, 0 }, { pHeat, 35 }, { pHeatStyle, 2 }, { pLow, 6 }, { pHigh, -8 }, { pSquash, 30 }, { pLiquid, 1 }, { pShapeLow, 4 }, { pShapeBody, 2 }, { pShapeAir, -3 }, { pOutput, 0.3f } } },
+            { "Grit: Overdrive", { { pAmount, 0 }, { pHeat, 100 }, { pHeatStyle, 0 }, { pSizzle, 40 }, { pClip, 40 }, { pPush, 6 }, { pOutput, -5 } } },
+            { "Big: Nice", { { pAmount, 0 }, { pLoudness, 60 }, { pLiquid, 1 }, { pHeat, 20 }, { pSplash, 35 }, { pShapeLow, 2 }, { pShapeAir, 2.5f }, { pCeiling, -2 }, { pOutput, -4.8f } } },
+            { "Big: Push", { { pAmount, 0 }, { pLoudness, 85 }, { pLiquid, 0 }, { pHeat, 45 }, { pSplash, 70 }, { pClip, 25 }, { pShapeLow, 3 }, { pShapePresence, 1.5f }, { pShapeAir, 3 }, { pCeiling, -1 }, { pOutput, -3.8f } } },
+            { "Big: Stress", { { pAmount, 0 }, { pLoudness, 100 }, { pLiquid, 3 }, { pHeat, 100 }, { pSizzle, 30 }, { pSplash, 60 }, { pClip, 40 }, { pShapeLow, 3 }, { pCeiling, -1 }, { pOutput, 0.4f } } },
+            { "Big: Lows", { { pAmount, 0 }, { pLoudness, 80 }, { pCross1, 150 }, { pLow, 24 }, { pMid, -12 }, { pHigh, -12 }, { pShapeLow, 9 }, { pShapeBody, 2 }, { pCeiling, -1 }, { pOutput, -5.7f } } },
             { "Big: Mids", { { pAmount, 0 }, { pLoudness, 80 }, { pCross1, 200 }, { pCross2, 3500 }, { pLiquid, 1 }, { pLow, -12 }, { pMid, 24 }, { pHigh, -12 }, { pCeiling, -1 }, { pOutput, -4.2f } } },
-            { "Big: Highs", { { pAmount, 0 }, { pLoudness, 80 }, { pCross2, 5000 }, { pLiquid, 4 }, { pLow, -12 }, { pMid, -12 }, { pHigh, 24 }, { pSizzle, 60 }, { pCeiling, -1 }, { pOutput, -2.6f } } },
+            { "Big: Highs", { { pAmount, 0 }, { pLoudness, 80 }, { pCross2, 5000 }, { pLiquid, 4 }, { pLow, -12 }, { pMid, -12 }, { pHigh, 24 }, { pSizzle, 60 }, { pShapeAir, 8 }, { pShapePresence, 3 }, { pCeiling, -1 }, { pOutput, -3.6f } } },
             { "Big: Quiet Floor", { { pAmount, 0 }, { pLoudness, 80 }, { pHush, 85 }, { pHeat, 25 }, { pCeiling, -1 }, { pOutput, -5 } } },
             { "Big: Small Sound Bigger", { { pAmount, 0 }, { pLoudness, 100 }, { pLiquid, 2 }, { pHeat, 70 }, { pHeatStyle, 2 }, { pSizzle, 50 }, { pCeiling, -1 }, { pOutput, -2.4f } } },
             // per zone (Shroom folded in): the front and the tail of each hit, one third of the spectrum at a time
-            { "Zones: Kick Thump, Snare Snap", { { pAmount, 0 }, { pZSplash, 80 }, { pZSplash + 1, 30 }, { pZSplash + 2, 100 }, { pZPool, -60 }, { pZPool + 2, -100 }, { pOutput, -0.2f } } },
+            { "Zones: Kick Thump, Snare Snap", { { pAmount, 0 }, { pZSplash, 80 }, { pZSplash + 1, 30 }, { pZSplash + 2, 100 }, { pZPool, -60 }, { pZPool + 2, -100 }, { pOutput, 0 } } },
             { "Loud: Wall", { { pAmount, 0 }, { pPush, 24 }, { pClip, 70 }, { pLoudness, 100 }, { pSquash, 80 }, { pDynThresh, -36 }, { pHeat, 30 }, { pLiquid, 3 }, { pCeiling, -1 }, { pOutput, 10.9f } } },
-            { "Loud: Clipped Hit", { { pAmount, 0 }, { pPush, 12 }, { pClip, 100 }, { pSplash, 60 }, { pSquash, 40 }, { pDynThresh, -30 }, { pLiquid, 3 }, { pCeiling, -1 }, { pOutput, 10 } } },
-            { "Morph: Breathing EQ", { { pAmount, -70 }, { pFocus, 20 }, { pRange, 24 }, { pSpeed, 80 }, { pLiquid, 3 }, { pOutput, 5.6f }, { pWallLeak, 30 }, { pWallHeight, 80 } } },
-            { "Morph: Chasing Peaks", { { pAmount, 90 }, { pFocus, 85 }, { pThreshold, 1 }, { pRange, 30 }, { pSpeed, 100 }, { pLiquid, 3 }, { pOutput, -18.7f }, { pWallLeak, 8 } } },
+            { "Loud: Clipped Hit", { { pAmount, 0 }, { pPush, 12 }, { pClip, 100 }, { pSplash, 60 }, { pSquash, 40 }, { pDynThresh, -30 }, { pLiquid, 3 }, { pCeiling, -1 }, { pOutput, 10.3f } } },
+            { "Morph: Breathing EQ", { { pAmount, -70 }, { pFocus, 20 }, { pRange, 24 }, { pSpeed, 80 }, { pLiquid, 3 }, { pMatch, 1 }, { pWallLeak, 30 }, { pWallHeight, 80 } } },
+            { "Morph: Chasing Peaks", { { pAmount, 90 }, { pFocus, 85 }, { pThreshold, 1 }, { pRange, 30 }, { pSpeed, 100 }, { pLiquid, 3 }, { pMatch, 1 }, { pWallLeak, 8 }, { pOutput, -1.5f }} },
+            { "Morph: Slow Tide", { { pAmount, -60 }, { pFocus, 30 }, { pRange, 24 }, { pSpeed, 12 }, { pLiquid, 2 }, { pLift, 1 }, { pWallLeak, 10 }, { pMatch, 1 }, { pOutput, 0.3f }} },
+            { "Morph: Spectral Seesaw", { { pAmount, 100 }, { pFocus, 0 }, { pThreshold, 1 }, { pRange, 30 }, { pSpeed, 70 }, { pLiquid, 4 }, { pWallLeak, 60 }, { pWallHeight, 70 }, { pMatch, 1 }, { pOutput, -0.2f }} },
+            { "Morph: Tone Follows Hits", { { pAmount, 70 }, { pFocus, 60 }, { pRange, 24 }, { pSpeed, 100 }, { pLiquid, 3 }, { pSplash, 35 }, { pPool, 25 }, { pShapePresence, 1.5f }, { pMatch, 1 }, { pOutput, -0.1f }} },
+            { "Morph: Frozen Walls", { { pAmount, -80 }, { pFocus, 50 }, { pRange, 36 }, { pSpeed, 40 }, { pLiquid, 5 }, { pWallLeak, 0 }, { pWallHeight, 100 }, { pLift, 1 }, { pMatch, 1 }, { pOutput, 1.1f }} },
+            { "Morph: Stormy Mood", { { pAmount, 60 }, { pFocus, 70 }, { pRange, 30 }, { pSpeed, 60 }, { pLiquid, 6 }, { pStorm, 70 }, { pShapeAir, 3 }, { pShapeLow, 2 }, { pMatch, 1 }, { pOutput, 0.3f }} },
             { "Zones: Long Low, Dry Top",     { { pAmount, 0 }, { pZPool, 100 }, { pZPool + 1, 0 }, { pZPool + 2, -100 }, { pZSplash + 2, 40 }, { pOutput, 0 } } },
-            { "Take Away", { { pAmount, 0 }, { pTake, -100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 0.5f }, { pRange, 36 }, { pOutput, 14.1f }, { pBands, 1 }, { pWallLeak, 10 } } },
-            { "Give Life", { { pAmount, 0 }, { pTake, 100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 0.5f }, { pRange, 36 }, { pOutput, -17.2f }, { pWallLeak, 10 } } },
-            { "Storm: Rolling", { { pAmount, -20 }, { pStorm, 70 }, { pLiquid, 2 }, { pSpeed, 15 }, { pOutput, -1.7f }, { pWallLeak, 40 } } },
-            { "Storm: Whiplash", { { pAmount, 0 }, { pStorm, 100 }, { pLiquid, 3 }, { pOutput, -4.2f }, { pWallLeak, 5 } } },
+            { "Take Away", { { pAmount, 0 }, { pTake, -100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 0.5f }, { pRange, 36 }, { pMatch, 1 }, { pBands, 1 }, { pWallLeak, 10 }, { pOutput, 0.8f }} },
+            { "Give Life", { { pAmount, 0 }, { pTake, 100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 0.5f }, { pRange, 36 }, { pMatch, 1 }, { pWallLeak, 10 }, { pOutput, 0.2f }} },
+            { "Storm: Rolling", { { pAmount, -20 }, { pStorm, 70 }, { pLiquid, 2 }, { pSpeed, 15 }, { pOutput, -1.4f }, { pWallLeak, 40 } } },
+            { "Storm: Whiplash", { { pAmount, 0 }, { pStorm, 100 }, { pLiquid, 3 }, { pOutput, -2.7f }, { pWallLeak, 5 } } },
             { "Voice: Telephone", { { pAmount, 0 }, { pCeiling, -2 }, { pCross1, 400 }, { pCross2, 3200 }, { pLow, -24 }, { pMid, 6 }, { pHigh, -24 }, { pSquash, 60 }, { pHeat, 40 }, { pHeatStyle, 1 }, { pOutput, 4.7f } } },
             // 2.6.0: milder and sideways settings: gentle tone and glue, parallel (Mix), the slow and the narrow liquids, a bass split, a lower ceiling, a subtle Storm, the extra wall
             { "Gentle: Smooth Tone", { { pAmount, -50 }, { pFocus, 20 }, { pThreshold, 1.5 }, { pRange, 10 }, { pSpeed, 40 }, { pLiquid, 1 }, { pOutput, 2.9f }, { pWallLeak, 30 } } },
@@ -163,15 +175,41 @@ namespace vsl
             { "Gentle: Glue Whisper", { { pAmount, 0 }, { pSquash, 10 }, { pDynThresh, -14 }, { pLiquid, 0 }, { pOutput, 0.4f } } },
             { "Parallel: Glue", { { pAmount, 0 }, { pSquash, 100 }, { pDynThresh, -30 }, { pLiquid, 0 }, { pMix, 55 }, { pPush, 10 }, { pOutput, 6.5f } } },
             { "Parallel: Heat", { { pAmount, 0 }, { pHeat, 100 }, { pHeatStyle, 0 }, { pSizzle, 40 }, { pMix, 70 }, { pOutput, 1.8f } } },
-            { "Tame: Resonance Hunter", { { pAmount, -85 }, { pFocus, 100 }, { pThreshold, 2 }, { pRange, 20 }, { pSpeed, 70 }, { pBands, 1 }, { pLiquid, 5 }, { pWallLeak, 5 }, { pOutput, 6.1f } } },
-            { "Tame: Notch Wall", { { pAmount, -60 }, { pFocus, 30 }, { pThreshold, 2 }, { pRange, 18 }, { pWall3, 3000 }, { pWallHeight, 70 }, { pWallLeak, 0 }, { pOutput, 5.5f } } },
-            { "Level: Slow Leveler", { { pAmount, 0 }, { pSquash, 70 }, { pDynThresh, -34 }, { pLoudness, 30 }, { pLiquid, 2 }, { pOutput, 14.2f } } },
+            { "Tame: Resonance Hunter", { { pAmount, -85 }, { pFocus, 100 }, { pThreshold, 2 }, { pRange, 20 }, { pSpeed, 70 }, { pBands, 1 }, { pLiquid, 5 }, { pWallLeak, 5 }, { pMatch, 1 }, { pOutput, 0.1f }} },
+            { "Tame: Notch Wall", { { pAmount, -60 }, { pFocus, 30 }, { pThreshold, 2 }, { pRange, 18 }, { pWall3, 3000 }, { pWallHeight, 70 }, { pWallLeak, 0 }, { pMatch, 1 }, { pOutput, 0.2f }} },
+            { "Level: Slow Leveler", { { pAmount, 0 }, { pSquash, 70 }, { pDynThresh, -34 }, { pLoudness, 30 }, { pLiquid, 2 }, { pMatch, 1 }, { pOutput, 0.4f }} },
             { "Clean: Gentle Hush", { { pAmount, 0 }, { pHush, 65 }, { pOutput, 0 } } },
-            { "Bass: Tight Low End", { { pAmount, 0 }, { pCross1, 120 }, { pCross2, 1000 }, { pLow, 6 }, { pSquash, 70 }, { pDynThresh, -30 }, { pZPool, -50 }, { pLiquid, 3 }, { pOutput, 10.9f } } },
+            { "Bass: Tight Low End", { { pAmount, 0 }, { pCross1, 120 }, { pCross2, 1000 }, { pLow, 6 }, { pSquash, 70 }, { pDynThresh, -30 }, { pZPool, -50 }, { pLiquid, 3 }, { pOutput, 11.3f } } },
             { "Bass: Sub Lift", { { pAmount, 0 }, { pCross1, 100 }, { pLow, 10 }, { pLoudness, 40 }, { pHeat, 20 }, { pHeatStyle, 2 }, { pCeiling, -2 }, { pOutput, -6.7f } } },
             { "Dialogue: Even and Safe", { { pAmount, -30 }, { pCross1, 150 }, { pCross2, 4000 }, { pHush, 40 }, { pSquash, 50 }, { pDynThresh, -30 }, { pLoudness, 30 }, { pLiquid, 1 }, { pCeiling, -3 }, { pOutput, 10.7f } } },
             { "Voice: Warm Radio", { { pAmount, -20 }, { pCross1, 200 }, { pLow, 4 }, { pHigh, -6 }, { pHeat, 25 }, { pHeatStyle, 2 }, { pSquash, 40 }, { pLiquid, 1 }, { pOutput, 2.7f } } },
-            { "Storm: Subtle", { { pAmount, -10 }, { pStorm, 25 }, { pLiquid, 1 }, { pSpeed, 40 }, { pOutput, -0.7f } } },
+            { "Storm: Subtle", { { pAmount, -10 }, { pStorm, 25 }, { pLiquid, 1 }, { pSpeed, 40 }, { pOutput, 0.3f } } },
+            // 2.9.0: the Shape EQ and the stronger transient layer: more extreme tones, fuller bus and drum settings, creative and loud ones
+            { "Shape: Warm Bloom", { { pAmount, 0 }, { pShapeLow, 12 }, { pShapeBody, 6 }, { pShapeAir, -9 }, { pHeat, 20 }, { pHeatStyle, 2 }, { pSquash, 25 }, { pDynThresh, -24 }, { pLiquid, 1 }, { pMatch, 1 }, { pOutput, 0.3f }} },
+            { "Shape: Smile Curve", { { pAmount, 0 }, { pShapeLow, 6 }, { pShapeBody, -3 }, { pShapePresence, -2 }, { pShapeAir, 6 }, { pMatch, 1 } } },
+            { "Shape: Bright and Forward", { { pAmount, 0 }, { pShapePresence, 6 }, { pShapeAir, 5 }, { pShapeBody, -2 }, { pSizzle, 30 }, { pMatch, 1 } } },
+            { "Shape: Dark Room", { { pAmount, 0 }, { pShapeAir, -12 }, { pShapePresence, -4 }, { pShapeLow, 3 }, { pPool, 40 }, { pMatch, 1 } } },
+            { "Shape: Boxy Cleanup", { { pAmount, -50 }, { pFocus, 40 }, { pRange, 18 }, { pShapeBody, -8 }, { pShapePresence, 2 }, { pMatch, 1 } } },
+            { "Shape: Telephone Slam", { { pAmount, 0 }, { pShapeLow, -18 }, { pShapeAir, -18 }, { pShapePresence, 12 }, { pShapeBody, 6 }, { pSquash, 70 }, { pDynThresh, -34 }, { pHeat, 40 }, { pHeatStyle, 1 }, { pOutput, 12.6f } } },
+            { "Mix Bus: Glue and Gloss", { { pAmount, 0 }, { pSquash, 40 }, { pDynThresh, -24 }, { pLiquid, 1 }, { pShapeLow, 1.5f }, { pShapeAir, 2.5f }, { pHeat, 12 }, { pHeatStyle, 2 }, { pMatch, 1 }, { pOutput, 0.3f }} },
+            { "Mix Bus: Fuller", { { pAmount, 0 }, { pLoudness, 45 }, { pSquash, 30 }, { pDynThresh, -26 }, { pSplash, 35 }, { pClip, 15 }, { pShapeLow, 3 }, { pShapeBody, 1 }, { pShapePresence, 1.5f }, { pShapeAir, 2 }, { pCeiling, -1 }, { pOutput, 5.2f } } },
+            { "Mix Bus: Loud and Open", { { pAmount, 0 }, { pLoudness, 80 }, { pPush, 10 }, { pClip, 35 }, { pSplash, 55 }, { pShapeLow, 2 }, { pShapeAir, 3 }, { pHeat, 15 }, { pCeiling, -0.8f }, { pOutput, -6.2f } } },
+            { "Mix Bus: Wide Open Air", { { pAmount, 0 }, { pShapeAir, 8 }, { pShapePresence, 2 }, { pSizzle, 40 }, { pLiquid, 4 }, { pMatch, 1 } } },
+            { "Drums: Snap and Room", { { pAmount, 0 }, { pSplash, 100 }, { pPool, 50 }, { pZSplash + 2, 60 }, { pShapePresence, 4 }, { pShapeLow, 2 }, { pMatch, 1 }, { pOutput, 0.1f }} },
+            { "Drums: Fat Kick", { { pAmount, 0 }, { pZSplash, 70 }, { pZPool, -30 }, { pShapeLow, 6 }, { pShapeBody, 2 }, { pSquash, 30 }, { pDynThresh, -26 }, { pMatch, 1 }, { pOutput, 0.4f }} },
+            { "Drums: Crushed Room", { { pAmount, 0 }, { pSquash, 100 }, { pDynThresh, -40 }, { pLiquid, 3 }, { pPool, 100 }, { pMix, 40 }, { pPush, 8 }, { pLoudness, 60 }, { pClip, 40 }, { pOutput, 8.5f } } },
+            { "Drums: Gated Tail", { { pAmount, 0 }, { pPool, -100 }, { pHush, 80 }, { pZPool, -80 }, { pZPool + 1, -80 }, { pSplash, 60 }, { pLiquid, 3 }, { pMatch, 1 }, { pOutput, -0.1f }} },
+            { "Vocal: Upfront Pop", { { pAmount, 0 }, { pShapePresence, 8 }, { pShapeAir, 6 }, { pShapeBody, -5 }, { pSquash, 45 }, { pDynThresh, -28 }, { pHush, 20 }, { pSplash, 20 }, { pLiquid, 0 }, { pMatch, 1 }, { pOutput, 0.4f }} },
+            { "Vocal: Warm Close", { { pAmount, 0 }, { pShapeLow, 9 }, { pShapeBody, 6 }, { pShapeAir, -10 }, { pSquash, 35 }, { pDynThresh, -28 }, { pLiquid, 1 }, { pHeat, 15 }, { pHeatStyle, 2 }, { pMatch, 1 }, { pOutput, 0.4f }} },
+            { "Vocal: De-mud and Shine", { { pAmount, -50 }, { pFocus, 40 }, { pRange, 20 }, { pShapeBody, -5 }, { pShapeAir, 5 }, { pMatch, 1 } } },
+            { "Creative: Broken Radio", { { pAmount, 0 }, { pShapeLow, -18 }, { pShapeAir, -14 }, { pShapePresence, 9 }, { pShapeBody, 5 }, { pHeat, 70 }, { pHeatStyle, 1 }, { pClip, 50 }, { pPush, 14 }, { pOutput, -8.9f } } },
+            { "Creative: Pumping Water", { { pAmount, 0 }, { pSquash, 100 }, { pDynThresh, -40 }, { pLiquid, 2 }, { pPool, 60 }, { pStorm, 30 }, { pMatch, 1 }, { pOutput, 0.5f }} },
+            { "Creative: Underwater", { { pAmount, -30 }, { pShapeAir, -18 }, { pShapePresence, -14 }, { pShapeBody, 4 }, { pHigh, -20 }, { pStorm, 40 }, { pLiquid, 6 }, { pSpeed, 20 }, { pPool, 80 }, { pMatch, 1 }, { pOutput, 0.3f }} },
+            { "Creative: Melting Tone", { { pAmount, -80 }, { pFocus, 30 }, { pRange, 30 }, { pSpeed, 20 }, { pLiquid, 6 }, { pStorm, 80 }, { pHeat, 25 }, { pMatch, 1 }, { pOutput, 0.2f }} },
+            { "Creative: Crystal Shatter", { { pAmount, 0 }, { pShapeAir, 18 }, { pShapePresence, 9 }, { pSizzle, 80 }, { pSplash, 100 }, { pPool, -80 }, { pLiquid, 4 }, { pMatch, 1 }, { pOutput, 0.1f }} },
+            { "Creative: Tape Saturated Low", { { pAmount, 0 }, { pShapeLow, 12 }, { pHeat, 30 }, { pHeatStyle, 2 }, { pSquash, 40 }, { pDynThresh, -28 }, { pShapeAir, -14 }, { pShapePresence, -5 }, { pClip, 20 }, { pOutput, 7.3f } } },
+            { "Extreme: Brickwall Bus", { { pAmount, 0 }, { pLoudness, 100 }, { pSquash, 90 }, { pDynThresh, -34 }, { pPush, 18 }, { pClip, 80 }, { pSplash, 70 }, { pShapeLow, 3 }, { pShapePresence, 2 }, { pCeiling, -0.5f }, { pOutput, 17.1f } } },
+            { "Extreme: Wall of Sound", { { pAmount, 0 }, { pLoudness, 100 }, { pPush, 24 }, { pClip, 100 }, { pHeat, 50 }, { pHeatStyle, 1 }, { pMix, 80 }, { pSplash, 40 }, { pShapeBody, 3 }, { pShapeAir, 3 }, { pCeiling, -0.5f }, { pOutput, -2.4f } } },
         };
         return p;
     }
@@ -205,9 +243,14 @@ namespace vsl
             case pHeat: return "Clipping at the end that adds harmonics and grit without making the sound louder (it is level-matched for a typical signal). More Heat clips earlier.";
             case pHeatStyle: return "Ember: soft and warm. Brand: hard and aggressive. Chalice: lopsided, with even harmonics for a thicker, warmer sound.";
             case pSizzle: return "Adds air and fizz: only the highs (above about 4 kHz) are saturated and the new harmonics are added back, so the low end stays clean.";
-            case pStorm: return "One knob to push everything: more tone, more squash, more loudness, more heat, a faster and wilder tank, and the sound's changes whip up waves on the surface. 0 does nothing.";
+            case pStorm: return "A hand stirring the tank, like alt-clicking and dragging the mouse around faster and faster: the EQ curve sloshes across the spectrum, band against band, without being pushed down or up as a whole. The sound's own changes whip up waves too. 0 does nothing.";
             case pMix: return "Dry to processed.";
-            case pOutput: return "Output level.";
+            case pOutput: return "Output level. With Match on, a trim around the matched level.";
+            case pShapeLow: return "Shape Low: a plain low shelf at 110 Hz, up to 18 dB either way. It always does what it says, whatever the sound is doing: weight and thump up, boom and rumble down.";
+            case pShapeBody: return "Shape Body: a wide bell at 320 Hz. Up for warmth and size, down to clear mud and boxiness.";
+            case pShapePresence: return "Shape Presence: a wide bell at 3 kHz. Up to bring a sound forward and make it bite, down to push it back and take harshness off.";
+            case pShapeAir: return "Shape Air: a high shelf at 9 kHz. Up for sheen and air, down to darken. It comes after the Tone water and before the squash, so a boost here also feeds the dynamics.";
+            case pMatch: return "Holds the loudness of the output at the loudness of the input, so a tone or dynamics change is heard as a change of sound, not of level. Output trims from there.";
             case pPush: return "Gain into the squash and the ceiling, after the tone and before the zones, as on Matterize: the sound gets much louder, the squash grabs harder and the ceiling holds the top. Output is not turned down for you.";
             case pMaterials: return "Fill the vessel with a material instead of a liquid. Materials move the gain like a heap: it sticks, then slips, then settles. Off: the seven liquids, exactly as before.";
             case pMaterial: return "What fills the vessel (with Materials on). Sand: fine, quick, a little grit. Dirt: thick and slow, soaks up the tone. Gravel: coarse, it sticks and slips with grit. Clay: the slowest and heaviest. Rock: hard and ringing, holds then lets go all at once. Iron filings: quick, grainy and bright.";

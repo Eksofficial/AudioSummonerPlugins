@@ -39,7 +39,7 @@ def add_tree(z, src, arc):
 
 MAC_NOTE = """{name} for macOS (beta)
 
-This Mac build is a beta. It is a VST3 plug-in for Apple silicon and Intel Macs. There is no Audio Unit
+This Mac build is a beta. It is a VST3 plug-in for Apple silicon Macs (M1 and later; not Intel). There is no Audio Unit
 version yet, so Logic Pro and GarageBand cannot load it; use a host that loads VST3 (Ableton Live, Reaper,
 Cubase, Bitwig, Studio One and others).
 

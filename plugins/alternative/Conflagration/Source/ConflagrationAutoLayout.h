@@ -9,7 +9,7 @@
 
 namespace cfl::autolay
 {
-struct Node { int id; std::string type; int nIn, nOut, nPar; float w, h; };
+struct Node { int id; std::string type; int nIn, nOut, nPar; float w, h; bool coll = false; lay::Dims dims() const { return { nIn, nOut, nPar, coll }; } };
 struct Net
 {
     std::vector<Node> n; std::vector<Graph::Fuse> f;
@@ -21,17 +21,17 @@ inline Net readNet (Graph& g)
     for (int id : g.ids())
     {
         auto* m = g.get (id);
-        Node nd { id, m->type(), (int) g.insOf (id).size(), (int) g.outsOf (id).size(), (int) m->params().size(), 0, 0 };
-        nd.w = lay::cardW (nd.type); nd.h = lay::cardH (nd.type, nd.nIn, nd.nOut, nd.nPar); net.n.push_back (nd);
+        Node nd { id, m->type(), (int) g.insOf (id).size(), (int) g.outsOf (id).size(), (int) m->params().size(), 0, 0, g.isCollapsed (id) };
+        nd.w = lay::cardW (nd.type); nd.h = lay::cardH (nd.type, nd.dims()); net.n.push_back (nd);
     }
     net.f = g.allFuses();
     return net;
 }
-inline lay::Pt outJack (const Net& net, const std::vector<lay::Pt>& pos, int fm, int fp) { const int i = net.index (fm); return lay::jack (pos[(size_t) i], net.n[(size_t) i].type, fp, true); }
+inline lay::Pt outJack (const Net& net, const std::vector<lay::Pt>& pos, int fm, int fp) { const int i = net.index (fm); return lay::jack (pos[(size_t) i], net.n[(size_t) i].type, fp, true, net.n[(size_t) i].dims()); }
 inline lay::Pt inJack (const Net& net, const std::vector<lay::Pt>& pos, int tm, int tp)
 {
     const int i = net.index (tm); const auto& nd = net.n[(size_t) i];
-    return tp >= kParamBase ? lay::dialJack (pos[(size_t) i], nd.type, nd.nIn, nd.nOut, tp - kParamBase) : lay::jack (pos[(size_t) i], nd.type, tp, false);
+    return tp >= kParamBase ? lay::dialJack (pos[(size_t) i], nd.type, nd.dims(), tp - kParamBase) : lay::jack (pos[(size_t) i], nd.type, tp, false, nd.dims());
 }
 struct Score { int crossings = 0, overlaps = 0, backward = 0; double cost = 0; };
 inline Score score (const Net& net, const std::vector<lay::Pt>& pos)

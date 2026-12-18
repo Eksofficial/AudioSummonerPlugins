@@ -74,7 +74,7 @@ namespace bks::render
 
     // One take through a private engine. mono: no movement and L+R folded to both channels.
     inline bool renderOne (std::vector<float> p, const std::vector<float>& src, double rate, unsigned int seed, double bpm,
-                           bool mono, Take& t, const std::atomic<bool>* cancel)
+                           bool mono, Take& t, const std::atomic<bool>* cancel, const std::string& drawn = {})
     {
         const int srcLen = (int) src.size();
         if (srcLen <= 0) return false;
@@ -87,7 +87,7 @@ namespace bks::render
         const int xf = loop ? std::min (N / 2, (int) (0.05 * rate)) : 0;
         const int extra = loop || keep ? 0 : (int) (4.0 * rate);   // room for a stutter that runs past the sound's end
         auto d = std::make_unique<Dsp>();
-        d->prepare (rate); d->regenerate (seed); d->setOutput (sk::OutMode::stereo, 0.0); d->setParams (p.data()); d->reset();
+        d->prepare (rate); d->regenerate (seed); d->setOutput (sk::OutMode::stereo, 0.0); if (! drawn.empty()) d->loadExtra (drawn); d->setParams (p.data()); d->reset();
         const int lat = d->getLatencySamples();
         const int total = N + xf + extra + lat;
         const int trig = (int) std::lround (p[(size_t) pTrigger]);
@@ -163,7 +163,7 @@ namespace bks::render
 
     // Every take the settings ask for. src: the kept sound (mono) at 'rate'.
     inline bool renderTakes (const std::vector<float>& params, const std::vector<float>& src, double rate, unsigned int seed, double bpm,
-                             std::vector<Take>& out, const std::atomic<bool>* cancel = nullptr)
+                             std::vector<Take>& out, const std::atomic<bool>* cancel = nullptr, const std::string& drawn = {})
     {
         if (src.empty() || (int) params.size() < kNumParams) return false;
         const int exp = std::clamp ((int) std::lround (params[(size_t) pExport]), 0, 2);
@@ -176,6 +176,13 @@ namespace bks::render
         {
             auto p = params;
             unsigned int sd = seed + (unsigned int) k;
+            if (params[(size_t) pAuto] > 0.5f)
+            {
+                // Hands Off: read the whole sound and choose for this take (Variety makes each take read it differently)
+                const auto c = autop::choiceForTake (src, rate, params.data(), sd * 7919u + 13u);
+                autop::apply (c, p.data(), (int) std::lround (params[(size_t) pMode]));
+                p[(size_t) pAuto] = 0.0f;
+            }
             std::string label;
             if (ladder) { p[(size_t) pIntensity] = 25.0f * (float) k; sd = seed; label = "Intensity " + std::to_string (25 * k); }
             else { char b[8]; std::snprintf (b, sizeof b, "%02d", k + 1); label = b; }
@@ -184,7 +191,7 @@ namespace bks::render
                 const bool mono = m == 1;
                 if ((exp == eStereo && mono) || (exp == eMono && ! mono)) continue;
                 Take t;
-                if (! renderOne (p, src, rate, sd, bpm, mono, t, cancel)) return false;
+                if (! renderOne (p, src, rate, sd, bpm, mono, t, cancel, drawn)) return false;
                 t.label = label + (exp == eBoth ? (mono ? " Mono" : " Stereo") : "");
                 made.push_back (std::move (t));
             }

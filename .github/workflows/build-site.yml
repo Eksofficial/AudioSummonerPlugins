@@ -1,0 +1,75 @@
+name: Build Site Plugins
+
+# Builds the plugins that are on the website: released already, or releasing within the next N days (7 by default).
+# The list comes from the live site (https://audiosummoner.com/plugins.json, the same file the site is built from), so it follows
+# the release schedule without any edit here. Windows always builds; macOS (Apple silicon only) is on by default; tick Linux to add it.
+# A site plugin with no folder under plugins/ (a name that does not match) is listed as a warning and skipped.
+# workflow_dispatch only: nothing runs on a push or a pull request.
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Also build plugins that release within this many days'
+        type: number
+        default: 7
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: true
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick the released and soon-to-release plugins
+        id: pick
+        shell: bash
+        env:
+          DAYS: ${{ inputs.days }}
+        run: |
+          curl -fsSL https://audiosummoner.com/plugins.json -o site.json
+          python3 - <<'PY'
+          import json, os, re, datetime, glob
+          def norm(s): return re.sub(r'[^a-z0-9]', '', s.lower())
+          folders = {}
+          for d in glob.glob('plugins/*/*/'):
+              name = os.path.basename(d.rstrip('/'))
+              folders[norm(name)] = name
+          days = int(float(os.environ.get('DAYS') or 7))
+          limit = (datetime.date.today() + datetime.timedelta(days=days)).isoformat()
+          chosen, missing, later = [], [], 0
+          for p in json.load(open('site.json')):
+              if p.get('release', '9999') > limit:
+                  later += 1; continue
+              f = folders.get(norm(p['name'])) or folders.get(norm(p['id']))
+              if f: chosen.append(f)
+              else: missing.append(p['name'])
+          chosen = sorted(set(chosen))
+          print(f'Releasing by {limit}: {len(chosen)} plugins to build, {later} later on the schedule')
+          for m in missing: print(f'::warning::{m} is on the site but has no folder under plugins/ (skipped)')
+          if not chosen:
+              print('::error::Nothing to build'); raise SystemExit(1)
+          print(' '.join(chosen))
+          open(os.environ['GITHUB_OUTPUT'], 'a').write('list=' + json.dumps(chosen) + '\n')
+          PY
+
+  build:
+    needs: pick
+    strategy:
+      fail-fast: false   # one plugin failing must not stop the others
+      matrix:
+        plugin: ${{ fromJSON(needs.pick.outputs.list) }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: ${{ matrix.plugin }}
+      mac: ${{ inputs.mac == true }}
+      mac_intel: false
+      linux: ${{ inputs.linux == true }}

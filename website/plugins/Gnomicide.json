@@ -113,6 +113,11 @@
       "Your track against the gnomes. 50% is both at full level, 0% is only your track, 100% is only the gnomes."
      ],
      [
+      "Smash",
+      "on / off",
+      "Automate this to SMASH at a set point in your song (it smashes when it turns on)."
+     ],
+     [
       "Smash Level",
       "0–100 %",
       "How loud the smash is."
