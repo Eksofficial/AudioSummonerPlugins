@@ -39,6 +39,7 @@ namespace ash::ui
         void mouseUp (const juce::MouseEvent& e) override;
         void mouseMove (const juce::MouseEvent& e) override;
         void mouseExit (const juce::MouseEvent& e) override;
+        void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override;
 
         bool isInterestedInFileDrag (const juce::StringArray& files) override;
         void filesDropped (const juce::StringArray& files, int x, int y) override;
@@ -55,13 +56,18 @@ namespace ash::ui
 
     private:
         void rebuild();
-        void paintAt (juce::Point<float> p, const juce::ModifierKeys& mods);
+        void paintAt (juce::Point<float> p, float gain);
+        int toolAt (juce::Point<float> p) const;   // -1 none, 0..3 the tools, 4 the brush size
+        float shareAt (juce::Point<float> p) const { return juce::jlimit (0.0f, 1.0f, (p.x - pic.getX()) / juce::jmax (1.0f, pic.getWidth())); }
         void say (const juce::String& m) { msg = m; msgTime = 3.0f; repaint(); }
 
         AshesProcessor& proc;
         AshesMap& map;
         const int slot;
         juce::Rectangle<float> pic, openHit, forgetHit;
+        std::array<juce::Rectangle<float>, 5> toolHit {};
+        int overTool = -1;
+        bool scrubbing = false; float paintGain = 0.0f;
         juce::Image img, oldImg;
         int shownVersion = -2, shownCols = -1;
         float burn = 1.0f, quillWob = 0.0f, time = 0.0f, msgTime = 0.0f;
@@ -83,11 +89,18 @@ namespace ash::ui
 
         void paint (juce::Graphics& g) override;
         void mouseDown (const juce::MouseEvent& e) override;
+        void mouseDrag (const juce::MouseEvent& e) override;
         void mouseUp (const juce::MouseEvent& e) override;
+
+        // the pages' pointer tools: 0 PLAY (drag to scrub the sound and hear it there), 1 SOOT (cut), 2 GILD (raise), 3 RUB (undo the paint)
+        int tool = 0, brush = 1;
+        void startScrub (float u);
+        void moveScrub (float u);
+        void endScrub();
 
         // the painting: what you painted, sent to the engine a little at a time (the event queue holds 512)
         void paintCell (int col, int band, float gain);
-        void beginStroke() { undo = shadow; }
+        void beginStroke() { undoStack.push_back (shadow); if (undoStack.size() > 24) undoStack.pop_front(); }
         void undoStroke();
         void restoreAll();
         float maskAt (int col, int band) const { return (float) shadow[(size_t) (col * kB + band)] / 128.0f; }
@@ -106,7 +119,9 @@ namespace ash::ui
         AshesProcessor& typed;
         Dsp::View view {};
         bool live = false;
-        std::array<std::uint8_t, kMaskCols * kB> shadow {}, undo {};
+        std::array<std::uint8_t, kMaskCols * kB> shadow {};
+        std::deque<std::array<std::uint8_t, kMaskCols * kB>> undoStack;
+        juce::Point<float> pressAt; bool xyActive = false, xyGesture = false;
         int shadowVersion = -1;
         std::deque<std::array<float, 3>> queue;
         int auditioning = -1;
@@ -134,6 +149,7 @@ namespace ash::ui
         sk::ui::TextButton* freezeButton = nullptr;
         std::array<juce::Component*, 2> pageAnchor {};   // a control on each page of cards: its page repaints the live pictures
         std::vector<sk::ui::Row*> dimRows;
+        sk::ui::Row* rowStretch = nullptr; sk::ui::Row* rowScatter = nullptr;
         sk::ui::Row* rowThread = nullptr; sk::ui::Row* rowCarrier = nullptr; sk::ui::Row* rowGlide = nullptr;
         sk::ui::Row* rowLoopFrom = nullptr; sk::ui::Row* rowLoopTo = nullptr;
         std::array<sk::ui::Row*, 8> gildRows {};

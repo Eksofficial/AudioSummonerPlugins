@@ -66,7 +66,8 @@ namespace ash
         double noise = 1.0, prism = 0.0, twins = 0.0, comb = 0.0, combSpace = 2.0, pluck = 0.0, blur = 0.0, choir = 0.0, thread = 0.55;
         double cutoff = 20000.0, reso = 0.0, bright = 0.0;
         double attack = 0.004, decay = 0.6, sustain = 1.0, release = 0.25, velocity = 0.6, glide = 0.06;
-        double paint = 1.0;
+        double paint = 1.0, stretch = 0.0, scatter = 0.0;
+        double scrub = -1.0;                    // 0..1 while a page is being scrubbed with the pointer: the held note glides to this place; < 0 off
         // the modulator this block (already scaled by its depth): offsets
         double dPos = 0.0, dPitch = 0.0, dFormant = 0.0, dBlend = 0.0, dCutoffOct = 0.0;
     };
@@ -174,6 +175,7 @@ namespace ash
         {
             const Sound* s = (c.snd[0] != nullptr && c.snd[0]->ready()) ? c.snd[0] : c.snd[1];
             tNote += dt;
+            if (c.scrub >= 0.0 && s != nullptr) { u += (std::clamp (c.scrub, 0.0, 1.0) - u) * (1.0 - std::exp (-dt / 0.025)); return; }
             if (s == nullptr || c.freeze || s->len <= 0) return;
             const double du = c.speed * dt * s->sr / (double) s->len * dir;
             double lo = std::min (c.loopFrom, c.loopTo), hi = std::max (c.loopFrom, c.loopTo);
@@ -345,6 +347,9 @@ namespace ash
                         const double h = fout / hz; const double hr = std::max (1.0, std::round (h));
                         if (c.prism < 0.0) fout = fout + (hr * hz - fout) * (-c.prism);
                         else if (c.prism > 0.0) fout = hz * (hr + (h - hr) * (1.0 + 3.0 * c.prism)) * (1.0 + 0.0015 * c.prism * hr * hr);
+                        // Stretch: the harmonics pushed apart (a bell, a struck bar) or squeezed together; Scatter: each partial its own place, up to a semitone
+                        if (c.stretch != 0.0) fout *= std::pow (std::max (1.0, h), 0.35 * c.stretch);
+                        if (c.scatter > 0.0) fout *= std::pow (2.0, (*c.detune)[(size_t) i] * c.scatter / 12.0);
                         if (stereo) fout *= std::pow (2.0, (*c.detune)[(size_t) i] * c.choir * 0.3 / 12.0);
                         g = w[si];
                         // formants: where the sound's spectrum is read for this partial's level
@@ -422,6 +427,8 @@ namespace ash
             for (int k = 1; k <= kRes; ++k)
             {
                 double fk = k * hz;
+                if (c.stretch != 0.0) fk *= std::pow ((double) k, 0.35 * c.stretch);
+                if (c.scatter > 0.0) fk *= std::pow (2.0, (*c.detune)[(size_t) k] * c.scatter / 12.0);
                 if (stereo) fk *= std::pow (2.0, (*c.detune)[(size_t) k] * c.choir * 0.15 / 12.0);
                 const int r = k - 1;
                 if (retune) { rc[(size_t) r].set (fk, q, c.sr); resNorm[(size_t) r] = (float) (1.0 / std::sqrt (3.141592653589793 * std::min (fk, 0.45 * c.sr) / (q * c.sr))); }

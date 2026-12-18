@@ -107,7 +107,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Blinkstep | 0.1.0 |
 | | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
-| | | Ashes | 0.1.0 |
+| | | Ashes | 0.2.0 |
 | DownmixCheck | 1.13.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
@@ -190,6 +190,10 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 
 ### Vessel 2.7.1 (2026-12-17): the gear panel fits the window
 - The gear's panel was one column of 12 rows (330 px tall); under the window's top edge the callout was cut short and the last rows (Wall Height, Wall Leak, Lock) were drawn outside it, over the cards. It is now two columns of six rows (about 170 px). Layout only; the sound is unchanged.
+
+### Ashes 0.2.0 (2026-12-18): the pages play, Stretch and Scatter
+- Audit: the pages were pictures, painting was the only hands-on tool, and nothing in the window said so. Now PLAY / SOOT / GILD / RUB tools and a brush size sit in each page's corner; PLAY scrubs the sound under the pointer; undo goes back 24 strokes; pressing and dragging the illumination moves Blend (across) and Formant (up and down).
+- New parameters Stretch and Scatter (Gilded, Tapestry), four presets; Brightness and Pluck moved to the Tone card on BODY. `docs/ASHES.md`. Engine tested offline on synthetic sound; window drawn on Linux; scrubbing, brush and drag not used with a mouse; not heard.
 
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.

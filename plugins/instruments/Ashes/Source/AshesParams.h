@@ -17,6 +17,7 @@ namespace ash
         pAttack, pDecay, pSustain, pRelease, pVelocity, pMono, pGlide,
         pDriftTarget, pDriftRate, pDriftDepth,
         pPaint, pOutput, pCeiling,
+        pStretch, pScatter,
         kNumParams
     };
 
@@ -80,6 +81,8 @@ namespace ash
         sk::cont   ("paint",    "Painting",      0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",   "Output",        -30.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",  "Ceiling",       -12.0f, 0.0f, 0.1f, -0.3f, 1, "dB"),
+        sk::cont   ("stretch",  "Stretch",       -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("scatter",  "Scatter",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     // the defaults above are the first preset, so a new instance shows it unedited; presets list only what they change
@@ -102,6 +105,10 @@ namespace ash
             { "Pressed page",          { { pMethod, mPages }, { pFreeze, 1 }, { pStart, 40 }, { pDriftTarget, dtPosition }, { pDriftRate, 0.15f }, { pDriftDepth, 30 }, { pCutoff, 6000 } } },
             { "Ashes to ashes",        { { pMethod, mGilded }, { pBlend, 50 }, { pSpeed, 30 }, { pEnd, endBounce }, { pBlur, 40 }, { pChoir, 45 }, { pAttack, 700 }, { pRelease, 3000 } } },
             { "Slow scorch",           { { pMethod, mGilded }, { pSpeed, 8 }, { pEnd, endHold }, { pBlur, 25 }, { pAttack, 1200 }, { pRelease, 4000 } } },
+            { "Voice into bell",       { { pMethod, mGilded }, { pStretch, 55 }, { pSpeed, 60 }, { pEnd, endBounce }, { pChoir, 25 }, { pAttack, 30 }, { pRelease, 2200 } } },
+            { "Struck bar choir",      { { pMethod, mTapestry }, { pStretch, 80 }, { pThread, 85 }, { pChoir, 45 }, { pPluck, 40 }, { pAttack, 8 }, { pRelease, 1800 } } },
+            { "Swarm of ghosts",       { { pMethod, mGilded }, { pScatter, 70 }, { pBlur, 35 }, { pChoir, 60 }, { pSpeed, 20 }, { pEnd, endLoop }, { pAttack, 500 }, { pRelease, 2500 } } },
+            { "Squeezed throat",       { { pMethod, mGilded }, { pStretch, -70 }, { pTwins, 40 }, { pNoise, 60 }, { pSpeed, 70 }, { pEnd, endBounce } } },
             { "Backwards rite",        { { pMethod, mGilded }, { pSpeed, -100 }, { pStart, 100 }, { pEnd, endFade } } },
         };
         return p;
@@ -152,6 +159,8 @@ namespace ash
             case pPaint:       return "Gilded, Tapestry and Voice: how strongly your painting on the pages applies (gold raises a part of the sound, the knife cuts it).";
             case pOutput:      return "The output level, into a peak limiter.";
             case pCeiling:     return "The limiter's ceiling.";
+            case pStretch:     return "Gilded and Tapestry: push the harmonics apart (to +100 %: a struck bar, a bell, a gong) or squeeze them together (to -100 %: a dense, buzzing cluster). The sound's vowels follow the new places, so a voice can become a bell and still half-speak.";
+            case pScatter:     return "Gilded and Tapestry: every partial takes its own small, fixed place off the harmonic series, up to a semitone: a voice turns to a swarm, a chord of ghosts, broken glass.";
             default:           return "";
         }
     }

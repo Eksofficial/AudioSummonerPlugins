@@ -727,6 +727,36 @@ void PageView::paint (juce::Graphics& g)
         g.drawText ("DROP: THIS PAGE BURNS, THE SCRIBE COPIES YOURS", pic.reduced (6.0f), juce::Justification::centred, true);
     }
 
+    // ---- the tools, small in the corner of the page: PLAY scrubs the sound under your pointer, SOOT cuts, GILD raises, RUB takes paint off
+    {
+        static const char* const names[4] = { "PLAY", "SOOT", "GILD", "RUB" };
+        float x = pic.getRight() - 4.0f;
+        for (int i = 4; i >= 0; --i)
+        {
+            const float w = i == 4 ? 22.0f : 34.0f;
+            x -= w;
+            toolHit[(size_t) i] = juce::Rectangle<float> (x, pic.getY() + 3.0f, w, 15.0f);
+            x -= 3.0f;
+        }
+        for (int i = 0; i < 5; ++i)
+        {
+            const auto r = toolHit[(size_t) i];
+            const bool on = i < 4 && map.tool == i, over = overTool == i;
+            g.setColour (on ? col.withAlpha (0.9f) : kInk.withAlpha (over ? 0.9f : 0.65f));
+            g.fillRoundedRectangle (r, 3.0f);
+            g.setColour (col.withAlpha (over || on ? 1.0f : 0.6f));
+            g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
+            g.setFont (smallCap (10.0f));
+            g.setColour (on ? kInk : col.brighter (over ? 0.4f : 0.0f));
+            if (i < 4) g.drawText (names[i], r, juce::Justification::centred, false);
+            else
+            {
+                g.drawText (juce::String (map.brush), r.withTrimmedRight (9.0f), juce::Justification::centredRight, false);
+                g.fillEllipse (r.getRight() - 9.0f, r.getCentreY() - 1.0f - (float) map.brush * 0.6f, 2.0f + (float) map.brush * 1.2f, 2.0f + (float) map.brush * 1.2f);
+            }
+        }
+    }
+
     // ---- the line under the page
     g.setFont (grimoire::on() ? grimoire::italic (12.0f) : skc::sans (10.0f));
     g.setColour (skc::dim);
@@ -750,6 +780,8 @@ void PageView::paint (juce::Graphics& g)
 
 void PageView::mouseMove (const juce::MouseEvent& e)
 {
+    const int ot = toolAt (e.position);
+    if (ot != overTool) { overTool = ot; repaint(); }
     const bool o = openHit.contains (e.position), f = forgetHit.contains (e.position);
     if (o != overOpen || f != overForget) { overOpen = o; overForget = f; repaint(); }
     setMouseCursor (o || f ? juce::MouseCursor::PointingHandCursor : (pic.contains (e.position) ? juce::MouseCursor::CrosshairCursor : juce::MouseCursor::NormalCursor));
@@ -757,37 +789,73 @@ void PageView::mouseMove (const juce::MouseEvent& e)
 
 void PageView::mouseExit (const juce::MouseEvent&)
 {
+    if (overTool >= 0) { overTool = -1; repaint(); }
     if (overOpen || overForget) { overOpen = overForget = false; repaint(); }
+}
+
+int PageView::toolAt (juce::Point<float> p) const
+{
+    for (int i = 0; i < 5; ++i) if (toolHit[(size_t) i].contains (p)) return i;
+    return -1;
+}
+
+void PageView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    if (! pic.contains (e.position)) return;
+    map.brush = juce::jlimit (1, 4, map.brush + (w.deltaY > 0 ? 1 : -1));
+    for (auto* p : map.pages) if (p != nullptr) p->repaint();
 }
 
 void PageView::mouseDown (const juce::MouseEvent& e)
 {
     if (openHit.contains (e.position)) { browse(); return; }
     if (forgetHit.contains (e.position)) { forget(); return; }
+    const int t = toolAt (e.position);
+    if (t >= 0)
+    {
+        if (t == 4) map.brush = map.brush % 4 + 1; else map.tool = t;
+        for (auto* p : map.pages) if (p != nullptr) p->repaint();
+        return;
+    }
     if (! pic.contains (e.position)) return;
+    const bool gild = e.mods.isPopupMenu() || e.mods.isShiftDown(), rub = e.mods.isAltDown();
+    if (map.tool == 0 && ! gild && ! rub)
+    {
+        // PLAY: the held note follows the pointer through the sound
+        scrubbing = true;
+        map.startScrub (shareAt (e.position));
+        return;
+    }
+    paintGain = rub ? 1.0f : (gild ? 2.0f : (map.tool == 2 ? 2.0f : (map.tool == 3 ? 1.0f : 0.0f)));
     painting = true;
     map.beginStroke();
-    paintAt (e.position, e.mods);
+    paintAt (e.position, paintGain);
 }
 
 void PageView::mouseDrag (const juce::MouseEvent& e)
 {
-    if (painting) paintAt (e.position, e.mods);
+    if (scrubbing) map.moveScrub (shareAt (e.position));
+    else if (painting) paintAt (e.position, paintGain);
 }
 
-void PageView::mouseUp (const juce::MouseEvent&) { painting = false; }
-
-void PageView::paintAt (juce::Point<float> p, const juce::ModifierKeys& mods)
+void PageView::mouseUp (const juce::MouseEvent&)
 {
-    const float gain = mods.isAltDown() ? 1.0f : ((mods.isPopupMenu() || mods.isShiftDown()) ? 2.0f : 0.0f);
+    painting = false;
+    if (scrubbing) { scrubbing = false; map.endScrub(); }
+}
+
+void PageView::paintAt (juce::Point<float> p, float gain)
+{
+    const int r = map.brush;
     const int c0 = (int) std::floor ((p.x - pic.getX()) / pic.getWidth() * (float) kMaskCols);
     const int b0 = (int) std::floor ((pic.getBottom() - p.y) / pic.getHeight() * (float) kB);
-    for (int dc = -1; dc <= 1; ++dc)
-        for (int db = -1; db <= 1; ++db)
+    for (int dc = -r; dc <= r; ++dc)
+        for (int db = -r; db <= r; ++db)
         {
             const int c = c0 + dc, b = b0 + db;
             if (c < 0 || c >= kMaskCols || b < 0 || b >= kB) continue;
-            if (gain == 1.0f || (dc == 0 && db == 0)) map.paintCell (c, b, gain);
+            const int d = juce::jmax (std::abs (dc), std::abs (db));
+            if (gain == 1.0f || d < r) map.paintCell (c, b, gain);
             else
             {
                 // the brush's edge goes halfway
@@ -803,10 +871,10 @@ void PageView::paintAt (juce::Point<float> p, const juce::ModifierKeys& mods)
 //==============================================================================
 AshesMap::AshesMap (AshesProcessor& p) : MapBase (p), typed (p)
 {
-    shadow.fill (128); undo.fill (128);
+    shadow.fill (128);
     setTooltip ("The illumination of the method: gold leaf for Gilded (its partials), a loom for Tapestry (its resonators), a stone mask "
                 "for Voice (its bands), a turning book for Pages (its tables), torn between page A and page B by Blend. Press it to hear the "
-                "sound at its own pitch.");
+                "sound at its own pitch. Press and drag: left to right is Blend from A to B, up and down is Formant.");
 }
 
 void AshesMap::paintCell (int col, int band, float gain)
@@ -820,15 +888,36 @@ void AshesMap::paintCell (int col, int band, float gain)
 
 void AshesMap::undoStroke()
 {
+    if (undoStack.empty()) return;
+    const auto undo = undoStack.back();
+    undoStack.pop_back();
     for (int c = 0; c < kMaskCols; ++c)
         for (int b = 0; b < kB; ++b)
             if (undo[(size_t) (c * kB + b)] != shadow[(size_t) (c * kB + b)])
                 paintCell (c, b, (float) undo[(size_t) (c * kB + b)] / 128.0f);
+    for (auto* p : pages) if (p != nullptr) p->repaint();
+}
+
+void AshesMap::startScrub (float u)
+{
+    if (auditioning >= 0) return;
+    auditioning = auditionNote();
+    typed.postEvent (Dsp::evAudition, (float) auditioning, 100.0f);
+    typed.postEvent (Dsp::evScrub, u, 0.0f);
+}
+
+void AshesMap::moveScrub (float u) { typed.postEvent (Dsp::evScrub, u, 0.0f); }
+
+void AshesMap::endScrub()
+{
+    typed.postEvent (Dsp::evScrubOff, 0.0f, 0.0f);
+    if (auditioning >= 0) typed.postEvent (Dsp::evAuditionOff, (float) auditioning);
+    auditioning = -1;
 }
 
 void AshesMap::restoreAll()
 {
-    undo = shadow;
+    beginStroke();
     queue.clear();
     shadow.fill (128);
     typed.postEvent (Dsp::evMaskReset);
@@ -847,10 +936,37 @@ void AshesMap::mouseDown (const juce::MouseEvent& e)
     if (! scene.contains (e.position) || auditioning >= 0) return;
     auditioning = auditionNote();
     typed.postEvent (Dsp::evAudition, (float) auditioning, 100.0f);
+    pressAt = e.position; xyActive = true; xyGesture = false;
+}
+
+// Press and drag the illumination: left to right moves Blend from page A to page B, up and down moves the Formant (a vowel
+// turning into another, a voice into a giant or a child). A plain press only plays.
+void AshesMap::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! xyActive || auditioning < 0) return;
+    if (! xyGesture && e.position.getDistanceFrom (pressAt) < 6.0f) return;
+    auto set = [&] (int idx, float value, bool begin)
+    {
+        if (auto* prm = typed.state->getParameter (typed.info (idx).id))
+        {
+            if (begin) prm->beginChangeGesture();
+            prm->setValueNotifyingHost (prm->convertTo0to1 (value));
+        }
+    };
+    const bool begin = ! xyGesture; xyGesture = true;
+    set (pBlend, juce::jlimit (0.0f, 100.0f, (e.position.x - scene.getX()) / scene.getWidth() * 100.0f), begin);
+    set (pFormant, juce::jlimit (-12.0f, 12.0f, (0.5f - (e.position.y - scene.getY()) / scene.getHeight()) * 24.0f), begin);
 }
 
 void AshesMap::mouseUp (const juce::MouseEvent&)
 {
+    if (xyGesture)
+    {
+        for (int idx : { (int) pBlend, (int) pFormant })
+            if (auto* prm = typed.state->getParameter (typed.info (idx).id)) prm->endChangeGesture();
+        xyGesture = false;
+    }
+    xyActive = false;
     if (auditioning < 0) return;
     typed.postEvent (Dsp::evAuditionOff, (float) auditioning);
     auditioning = -1;
@@ -1253,14 +1369,14 @@ AshesEditor::AshesEditor (AshesProcessor& p)
     gildRows[4] = row (0, pTwins);
     gildRows[5] = row (0, pComb);
     gildRows[6] = row (0, pCombSpace, "Comb Space");
-    gildRows[7] = row (0, pPluck);
-    row (0, pBright);
+    rowStretch = row (0, pStretch);
+    rowScatter = row (0, pScatter);
 
     wideCard (0, "THE CRAFT", "each method's own", art (4));
     rowThread = row (0, pThread);
     rowCarrier = row (0, pCarrier);
     row (0, pPaint);
-    button (0, "UNDO STROKE", [this] { map.undoStroke(); })->setTooltip ("Takes back your last stroke of paint on a page.");
+    button (0, "UNDO STROKE", [this] { map.undoStroke(); })->setTooltip ("Takes back your last stroke of paint (up to 24 strokes back).");
     button (0, "RESTORE PAGES", [this] { map.restoreAll(); })->setTooltip ("Washes all the painting off both pages (UNDO STROKE brings it back).");
 
     // page BODY: how a note lives
@@ -1275,7 +1391,8 @@ AshesEditor::AshesEditor (AshesProcessor& p)
     {
         auto b = std::make_unique<CardBody> (proc, pCutoff);
         b->add (rowOf (pReso));
-        b->setNote ("Brightness is on the Relic card.");
+        b->add (rowOf (pBright));
+        gildRows[7] = b->add (rowOf (pPluck));
         body (1, std::move (b));
     }
 
@@ -1326,6 +1443,8 @@ void AshesEditor::tick()
                                        : (i == 7 ? m != mPages : (m == mGilded || m == mTapestry)); // Twins, Comb, Comb Space; Pluck
             r->setDimmed (! applies, "not in " + juce::String (kMethodChoices[juce::jlimit (0, kMethods - 1, m)]));
         }
+    for (auto* r : { rowStretch, rowScatter })
+        if (r != nullptr) r->setDimmed (m != mGilded && m != mTapestry, "Gilded or Tapestry");
     if (rowThread != nullptr) rowThread->setDimmed (m != mTapestry, "Tapestry only");
     if (rowCarrier != nullptr) rowCarrier->setDimmed (m != mVoice, "Voice only");
     if (rowGlide != nullptr) rowGlide->setDimmed (proc.getParam (pMono) < 0.5f, "Mono only");
