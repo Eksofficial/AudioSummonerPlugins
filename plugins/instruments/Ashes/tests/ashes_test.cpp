@@ -267,6 +267,33 @@ int main (int argc, char** argv)
         }
     }
 
+    // 1c. 0.3.0: the export path (a fresh engine fed a packed copy of the sounds, the painting and the settings) is finite and follows the painting
+    {
+        Rig src; std::vector<float> snd; for (int i = 0; i < 24000; ++i) snd.push_back (0.4f * (float) std::sin (i * 0.0613) * (1.0f - i / 24000.0f));
+        src.load (0, snd);
+        const int cap = src.d->memSlotCap();
+        auto render = [&] (const std::string& mask, int nChord)
+        {
+            auto d = std::make_unique<Dsp>(); d->prepare (48000.0);
+            const int len = (int) src.d->memMeta()[0];
+            std::copy (src.d->memAudio().begin(), src.d->memAudio().begin() + len, d->memAudio().begin());
+            d->memMeta()[0] = (float) len; d->memMeta()[1] = 1.0f; d->memMeta()[2] = 1.0f;
+            d->memorySwapped(); d->finishAnalysis(); d->loadExtra (mask); d->regenerate (7); d->setParams (src.p.data());
+            for (int k = 0; k < nChord; ++k) d->midiEvent (1, 0, 60 + 4 * k, 100);
+            std::vector<float> L; double out[8];
+            for (int i = 0; i < 48000; ++i) { if ((i & 63) == 0) d->setParams (src.p.data()); d->process (0, 0, out); L.push_back ((float) out[0]); }
+            return L;
+        };
+        (void) cap;
+        std::string clear = "ashes1:", cut = "ashes1:";
+        for (size_t i = 0; i < (size_t) (kMaskCols * kB); ++i) { clear += "80"; cut += "00"; }
+        auto a = render (clear, 1), b = render (cut, 1), ch = render (clear, 3);
+        CHECK (finite (a) && finite (b) && finite (ch), "export render non-finite");
+        CHECK (rms (a) > 0.002, "export render silent (%.4f)", rms (a));
+        CHECK (rms (b) < rms (a) * 0.5, "export render ignores the painting (%.4f vs %.4f)", rms (b), rms (a));
+        CHECK (rms (ch) > rms (a) * 0.8, "export chord thinner than a note");
+    }
+
     std::printf (fails == 0 ? "ALL PASSED\n" : "%d FAILED\n", fails);
     return fails == 0 ? 0 : 1;
 }

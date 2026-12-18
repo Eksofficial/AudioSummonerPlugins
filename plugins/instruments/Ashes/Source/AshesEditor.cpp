@@ -1,5 +1,6 @@
 #include "AshesEditor.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 using namespace ash;
@@ -478,9 +479,25 @@ bool PageView::isInterestedInFileDrag (const juce::StringArray& files)
 void PageView::filesDropped (const juce::StringArray& files, int, int)
 {
     dropping = false;
-    for (auto& f : files)
-        if (sk::render::isAudioFile (f)) { load (juce::File (f)); break; }
+    map.loadDropped (files, slot);
     repaint();
+}
+
+bool AshesMap::isInterestedInFileDrag (const juce::StringArray& files)
+{
+    for (auto& f : files) if (sk::render::isAudioFile (f)) return true;
+    return false;
+}
+
+void AshesMap::loadDropped (const juce::StringArray& files, int firstSlot)
+{
+    juce::StringArray audio;
+    for (auto& f : files) if (sk::render::isAudioFile (f)) audio.add (f);
+    if (audio.isEmpty()) return;
+    int a = firstSlot;
+    if (a < 0) a = ! view.pic[0].own ? 0 : (! view.pic[1].own ? 1 : 0);
+    if (pages[(size_t) a] != nullptr) pages[(size_t) a]->load (juce::File (audio[0]));
+    if (audio.size() > 1 && pages[(size_t) (1 - a)] != nullptr) pages[(size_t) (1 - a)]->load (juce::File (audio[1]));
 }
 
 void PageView::rebuild()
@@ -515,7 +532,24 @@ void PageView::step (float dt)
                 embers.push_back ({ pic.getX() + burn * pic.getWidth() + (rnd() - 0.5f) * 6.0f, pic.getY() + rnd() * pic.getHeight(),
                                     (rnd() - 0.3f) * 14.0f, -20.0f - rnd() * 30.0f, 1.0f });
     }
-    for (auto& e : embers) { e.x += e.vx * dt; e.y += e.vy * dt; e.vy -= 6.0f * dt; e.life -= dt * 0.9f; }
+    for (auto& e : embers)
+    {
+        e.x += e.vx * dt; e.y += e.vy * dt;
+        if (e.kind == 1) e.vy += 70.0f * dt;                       // soot falls
+        else if (e.kind == 3) { e.vx *= 0.96f; e.vy *= 0.96f; }    // dust hangs
+        else if (e.kind == 4) { const float a = time * 6.0f + e.life * 9.0f; e.vx += std::cos (a) * 40.0f * dt; e.vy += std::sin (a) * 40.0f * dt; }
+        else e.vy -= 6.0f * dt;
+        e.life -= dt * (e.kind == 1 ? 1.2f : 0.9f);
+    }
+    // the playhead of a scrub: a glowing thread that leaves a comet of light and throws sparks
+    headGlow += ((scrubbing ? 1.0f : 0.0f) - headGlow) * 0.25f;
+    if (scrubbing)
+    {
+        headTrail.push_back ({ scrubX, pic.getCentreY() });
+        if (sk::motion::on()) sprinkle ({ scrubX, pic.getY() + rnd() * pic.getHeight() }, 2, 1);
+    }
+    else if (! headTrail.empty()) headTrail.pop_front();
+    while (headTrail.size() > 22) headTrail.pop_front();
     embers.erase (std::remove_if (embers.begin(), embers.end(), [] (const Ember& e) { return e.life <= 0.0f; }), embers.end());
     if (embers.size() > 80) embers.erase (embers.begin(), embers.begin() + (long) (embers.size() - 80));
     quillWob = std::sin (time * 11.0f);
@@ -709,10 +743,32 @@ void PageView::paint (juce::Graphics& g)
                     pic.reduced (6.0f, 4.0f), juce::Justification::bottomRight, false);
     }
 
+    if (headGlow > 0.02f && sk::motion::on())
+    {
+        for (size_t i = 0; i < headTrail.size(); ++i)
+        {
+            const float k = (float) i / (float) juce::jmax<size_t> (1, headTrail.size());
+            g.setColour (kAccentHi.withAlpha (0.10f * k * headGlow));
+            g.fillRect (headTrail[i].x - 1.0f - 5.0f * (1.0f - k), pic.getY(), 2.0f + 10.0f * (1.0f - k), pic.getHeight());
+        }
+        g.setColour (kAccentHi.withAlpha (0.85f * headGlow));
+        g.fillRect (scrubX - 0.75f, pic.getY(), 1.5f, pic.getHeight());
+        g.setColour (juce::Colours::white.withAlpha (0.7f * headGlow));
+        g.fillEllipse (scrubX - 3.0f, pic.getCentreY() - 3.0f + std::sin (time * 14.0f) * pic.getHeight() * 0.3f, 6.0f, 6.0f);
+    }
     for (auto& e : embers)
     {
-        g.setColour (kEmber.interpolatedWith (kAccentHi, e.life).withAlpha (juce::jlimit (0.0f, 1.0f, e.life)));
-        g.fillEllipse (e.x - 1.2f, e.y - 1.2f, 2.4f, 2.4f);
+        const float a = juce::jlimit (0.0f, 1.0f, e.life);
+        switch (e.kind)
+        {
+            case 1:  g.setColour (juce::Colour (0xff0b0907).withAlpha (a)); g.fillEllipse (e.x - 1.6f, e.y - 1.6f, 3.2f, 3.2f); break;
+            case 2:  g.setColour (juce::Colour (0xfff4d36a).withAlpha (a)); g.fillRect (e.x - 1.0f, e.y - 1.0f, 2.0f, 2.0f); g.setColour (juce::Colours::white.withAlpha (a * 0.6f)); g.fillRect (e.x - 0.4f, e.y - 0.4f, 0.8f, 0.8f); break;
+            case 3:  g.setColour (juce::Colour (0xffb9a78a).withAlpha (a * 0.5f)); g.fillEllipse (e.x - 2.0f, e.y - 2.0f, 4.0f, 4.0f); break;
+            case 4:  g.setColour (col.withAlpha (a * 0.8f)); g.fillEllipse (e.x - 1.0f, e.y - 1.0f, 2.0f, 2.0f); break;
+            default:
+                g.setColour (kEmber.interpolatedWith (kAccentHi, e.life).withAlpha (a));
+                g.fillEllipse (e.x - 1.2f, e.y - 1.2f, 2.4f, 2.4f);
+        }
     }
     g.restoreState();
 
@@ -729,26 +785,26 @@ void PageView::paint (juce::Graphics& g)
 
     // ---- the tools, small in the corner of the page: PLAY scrubs the sound under your pointer, SOOT cuts, GILD raises, RUB takes paint off
     {
-        static const char* const names[4] = { "PLAY", "SOOT", "GILD", "RUB" };
+        static const char* const names[5] = { "PLAY", "SOOT", "GILD", "RUB", "SMEAR" };
         float x = pic.getRight() - 4.0f;
-        for (int i = 4; i >= 0; --i)
+        for (int i = 5; i >= 0; --i)
         {
-            const float w = i == 4 ? 22.0f : 34.0f;
+            const float w = i == 5 ? 22.0f : (i == 4 ? 40.0f : 34.0f);
             x -= w;
             toolHit[(size_t) i] = juce::Rectangle<float> (x, pic.getY() + 3.0f, w, 15.0f);
             x -= 3.0f;
         }
-        for (int i = 0; i < 5; ++i)
+        for (int i = 0; i < 6; ++i)
         {
             const auto r = toolHit[(size_t) i];
-            const bool on = i < 4 && map.tool == i, over = overTool == i;
+            const bool on = i < 5 && map.tool == i, over = overTool == i;
             g.setColour (on ? col.withAlpha (0.9f) : kInk.withAlpha (over ? 0.9f : 0.65f));
             g.fillRoundedRectangle (r, 3.0f);
             g.setColour (col.withAlpha (over || on ? 1.0f : 0.6f));
             g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
             g.setFont (smallCap (10.0f));
             g.setColour (on ? kInk : col.brighter (over ? 0.4f : 0.0f));
-            if (i < 4) g.drawText (names[i], r, juce::Justification::centred, false);
+            if (i < 5) g.drawText (names[i], r, juce::Justification::centred, false);
             else
             {
                 g.drawText (juce::String (map.brush), r.withTrimmedRight (9.0f), juce::Justification::centredRight, false);
@@ -795,7 +851,7 @@ void PageView::mouseExit (const juce::MouseEvent&)
 
 int PageView::toolAt (juce::Point<float> p) const
 {
-    for (int i = 0; i < 5; ++i) if (toolHit[(size_t) i].contains (p)) return i;
+    for (int i = 0; i < 6; ++i) if (toolHit[(size_t) i].contains (p)) return i;
     return -1;
 }
 
@@ -813,7 +869,7 @@ void PageView::mouseDown (const juce::MouseEvent& e)
     const int t = toolAt (e.position);
     if (t >= 0)
     {
-        if (t == 4) map.brush = map.brush % 4 + 1; else map.tool = t;
+        if (t == 5) map.brush = map.brush % 4 + 1; else map.tool = t;
         for (auto* p : map.pages) if (p != nullptr) p->repaint();
         return;
     }
@@ -822,11 +878,11 @@ void PageView::mouseDown (const juce::MouseEvent& e)
     if (map.tool == 0 && ! gild && ! rub)
     {
         // PLAY: the held note follows the pointer through the sound
-        scrubbing = true;
+        scrubbing = true; scrubX = e.position.x;
         map.startScrub (shareAt (e.position));
         return;
     }
-    paintGain = rub ? 1.0f : (gild ? 2.0f : (map.tool == 2 ? 2.0f : (map.tool == 3 ? 1.0f : 0.0f)));
+    paintGain = rub ? 1.0f : (gild ? 2.0f : (map.tool == 2 ? 2.0f : (map.tool == 3 ? 1.0f : (map.tool == 4 ? -1.0f : 0.0f))));
     painting = true;
     map.beginStroke();
     paintAt (e.position, paintGain);
@@ -834,7 +890,7 @@ void PageView::mouseDown (const juce::MouseEvent& e)
 
 void PageView::mouseDrag (const juce::MouseEvent& e)
 {
-    if (scrubbing) map.moveScrub (shareAt (e.position));
+    if (scrubbing) { scrubX = e.position.x; map.moveScrub (shareAt (e.position)); }
     else if (painting) paintAt (e.position, paintGain);
 }
 
@@ -844,9 +900,47 @@ void PageView::mouseUp (const juce::MouseEvent&)
     if (scrubbing) { scrubbing = false; map.endScrub(); }
 }
 
+void PageView::sprinkle (juce::Point<float> p, int kind, int n)
+{
+    if (! sk::motion::on()) return;
+    for (int i = 0; i < n; ++i)
+    {
+        const float up = kind == 2 ? -1.0f : (kind == 1 ? 0.3f : 0.0f);
+        embers.push_back ({ p.x + (rnd() - 0.5f) * 8.0f, p.y + (rnd() - 0.5f) * 8.0f, (rnd() - 0.5f) * 26.0f, up * (10.0f + rnd() * 30.0f) + (rnd() - 0.5f) * 14.0f, 0.6f + rnd() * 0.5f, kind });
+    }
+    if (embers.size() > 160) embers.erase (embers.begin(), embers.begin() + (long) (embers.size() - 160));
+}
+
 void PageView::paintAt (juce::Point<float> p, float gain)
 {
+    sprinkle (p, gain < 0.0f ? 4 : (gain == 0.0f ? 1 : (gain > 1.0f ? 2 : 3)), 2);
     const int r = map.brush;
+    if (gain < 0.0f)
+    {
+        // SMEAR: each cell moves halfway to the average of its neighbours, wider along time than across the bands, so cuts and gilding bleed
+        const int c0 = (int) std::floor ((p.x - pic.getX()) / pic.getWidth() * (float) kMaskCols);
+        const int b0 = (int) std::floor ((pic.getBottom() - p.y) / pic.getHeight() * (float) kB);
+        std::array<float, 81> nv {}; std::array<int, 81> ci {}, bi {}; int n = 0;
+        for (int dc = -r; dc <= r && n < 81; ++dc)
+            for (int db = -r; db <= r && n < 81; ++db)
+            {
+                const int c = c0 + dc, b = b0 + db;
+                if (c < 0 || c >= kMaskCols || b < 0 || b >= kB) continue;
+                float s = 0.0f, w = 0.0f;
+                for (int a = -3; a <= 3; ++a)
+                    for (int d = -1; d <= 1; ++d)
+                    {
+                        const int cc = c + a, bb = b + d;
+                        if (cc < 0 || cc >= kMaskCols || bb < 0 || bb >= kB) continue;
+                        const float k = (4 - std::abs (a)) * (2 - std::abs (d));
+                        s += map.maskAt (cc, bb) * k; w += k;
+                    }
+                nv[(size_t) n] = 0.5f * (map.maskAt (c, b) + s / w); ci[(size_t) n] = c; bi[(size_t) n] = b; ++n;
+            }
+        for (int i = 0; i < n; ++i) map.paintCell (ci[(size_t) i], bi[(size_t) i], nv[(size_t) i]);
+        repaint();
+        return;
+    }
     const int c0 = (int) std::floor ((p.x - pic.getX()) / pic.getWidth() * (float) kMaskCols);
     const int b0 = (int) std::floor ((pic.getBottom() - p.y) / pic.getHeight() * (float) kB);
     for (int dc = -r; dc <= r; ++dc)
@@ -875,6 +969,49 @@ AshesMap::AshesMap (AshesProcessor& p) : MapBase (p), typed (p)
     setTooltip ("The illumination of the method: gold leaf for Gilded (its partials), a loom for Tapestry (its resonators), a stone mask "
                 "for Voice (its bands), a turning book for Pages (its tables), torn between page A and page B by Blend. Press it to hear the "
                 "sound at its own pitch. Press and drag: left to right is Blend from A to B, up and down is Formant.");
+}
+
+void AshesMap::paintOverChildren (juce::Graphics& g)
+{
+    // the pointer's crosshair with a comet of light while the illumination is dragged (Blend left to right, Formant up and down)
+    if (xyGesture && sk::motion::on())
+    {
+        for (size_t i = 0; i < xyTrail.size(); ++i)
+        {
+            const float k = (float) (i + 1) / (float) xyTrail.size();
+            g.setColour (juce::Colour (0xfff4d36a).withAlpha (0.35f * k));
+            g.fillEllipse (xyTrail[i].x - 2.5f * k, xyTrail[i].y - 2.5f * k, 5.0f * k, 5.0f * k);
+        }
+        g.setColour (juce::Colour (0xfff4d36a).withAlpha (0.35f));
+        g.drawLine (scene.getX(), xyNow.y, scene.getRight(), xyNow.y, 0.7f);
+        g.drawLine (xyNow.x, scene.getY(), xyNow.x, scene.getBottom(), 0.7f);
+        g.setColour (juce::Colours::white.withAlpha (0.85f));
+        g.drawEllipse (xyNow.x - 6.0f, xyNow.y - 6.0f, 12.0f, 12.0f, 1.2f);
+    }
+    {
+        const auto r = exportHit();
+        const int st = exportState.load();
+        const bool busy = st == 1;
+        const juce::Colour gold (0xffe0a93b);
+        g.setColour (juce::Colour (0xff0b0907).withAlpha (overExport ? 0.9f : 0.7f)); g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (gold.withAlpha (overExport || busy ? 1.0f : 0.6f)); g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
+        if (busy)
+        {
+            g.setColour (gold.withAlpha (0.35f));
+            const float sw = std::fmod (t * 1.4f, 1.0f);
+            g.fillRoundedRectangle (r.getX() + 1.0f, r.getY() + 1.0f, (r.getWidth() - 2.0f) * sw, r.getHeight() - 2.0f, 2.0f);
+        }
+        g.setFont (juce::Font (juce::FontOptions (10.0f)));
+        g.setColour (gold.brighter (overExport ? 0.4f : 0.0f));
+        g.drawText (busy ? "RENDERING..." : st == 2 ? "SAVED  (AGAIN)" : st == 3 ? "FAILED - RETRY" : "EXPORT WAV", r, juce::Justification::centred, false);
+    }
+    if (! dropOver) return;
+    const auto r = scene.expanded (4.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillRoundedRectangle (r, 6.0f);
+    const float pulse = 0.5f + 0.5f * std::sin (t * 9.0f);
+    g.setColour (juce::Colour (0xffe0a93b).withAlpha (0.6f + 0.4f * pulse)); g.drawRoundedRectangle (r.reduced (1.0f), 6.0f, 2.0f);
+    g.setFont (juce::Font (juce::FontOptions (13.0f)));
+    g.drawFittedText ("DROP A SOUND HERE\none fills a page, two fill A and B", r.toNearestInt(), juce::Justification::centred, 2);
 }
 
 void AshesMap::paintCell (int col, int band, float gain)
@@ -933,10 +1070,11 @@ int AshesMap::auditionNote() const
 
 void AshesMap::mouseDown (const juce::MouseEvent& e)
 {
+    if (exportHit().contains (e.position)) { if (exportState.load() != 1) exportMenu(); return; }
     if (! scene.contains (e.position) || auditioning >= 0) return;
     auditioning = auditionNote();
     typed.postEvent (Dsp::evAudition, (float) auditioning, 100.0f);
-    pressAt = e.position; xyActive = true; xyGesture = false;
+    pressAt = e.position; xyActive = true; xyGesture = false; xyNow = e.position; xyTrail.clear();
 }
 
 // Press and drag the illumination: left to right moves Blend from page A to page B, up and down moves the Formant (a vowel
@@ -954,12 +1092,14 @@ void AshesMap::mouseDrag (const juce::MouseEvent& e)
         }
     };
     const bool begin = ! xyGesture; xyGesture = true;
+    xyNow = e.position; xyTrail.push_back (e.position); while (xyTrail.size() > 16) xyTrail.pop_front();
     set (pBlend, juce::jlimit (0.0f, 100.0f, (e.position.x - scene.getX()) / scene.getWidth() * 100.0f), begin);
     set (pFormant, juce::jlimit (-12.0f, 12.0f, (0.5f - (e.position.y - scene.getY()) / scene.getHeight()) * 24.0f), begin);
 }
 
 void AshesMap::mouseUp (const juce::MouseEvent&)
 {
+    xyTrail.clear();
     if (xyGesture)
     {
         for (int idx : { (int) pBlend, (int) pFormant })
@@ -975,6 +1115,22 @@ void AshesMap::mouseUp (const juce::MouseEvent&)
 void AshesMap::tick()
 {
     if (typed.copyView (view)) live = true;
+    if (! live)
+    {
+        if (preview == nullptr && ++idleTicks == 15)
+        {
+            const double sr = typed.engineSampleRate() > 1000.0 ? typed.engineSampleRate() : 48000.0;
+            preview = std::make_unique<Dsp>();
+            previewJob = std::async (std::launch::async, [p = preview.get(), sr] { p->prepare (sr); });
+        }
+        else if (preview != nullptr && ! previewDone && previewJob.valid()
+                 && previewJob.wait_for (std::chrono::seconds (0)) == std::future_status::ready)
+        {
+            previewJob.get(); preview->fillView (view); previewDone = true;
+        }
+    }
+    else if (preview != nullptr && previewJob.valid() && previewJob.wait_for (std::chrono::seconds (0)) == std::future_status::ready)
+    { previewJob = {}; preview.reset(); previewDone = false; }
     constexpr float dt = 1.0f / 30.0f;
     t += dt;
 
@@ -1467,4 +1623,89 @@ void AshesEditor::footer (juce::StringArray& labels, juce::StringArray& values, 
     rightLabel = "THE PAGES";
     auto nameOf = [this] (int s) { return map.pages[(size_t) s] != nullptr ? map.pages[(size_t) s]->soundName() : juce::String(); };
     rightValue = "A: " + nameOf (0) + ",  B: " + nameOf (1);
+}
+
+//==============================================================================
+// Export: the sound as it plays, rendered offline on a private engine from a snapshot of the sounds, the painting and the settings
+//==============================================================================
+void AshesMap::exportMenu()
+{
+    juce::PopupMenu m;
+    m.addItem (1, "A held note (middle C, 3 s and its release)");
+    m.addItem (2, "A chord (C, E, G)");
+    m.addItem (3, "A low note (C two octaves down)");
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (exportHit().toNearestInt())),
+        [this] (int kind)
+        {
+            if (kind == 0) return;
+            exportChooser = std::make_unique<juce::FileChooser> ("Save the sound as a WAV", sk::render::renderFolder ("Ashes").getChildFile (kind == 2 ? "Ashes chord.wav" : "Ashes note.wav"), "*.wav");
+            exportChooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                [this, kind] (const juce::FileChooser& fc)
+                {
+                    auto f = fc.getResult();
+                    if (f == juce::File()) return;
+                    exportWav (kind, f.withFileExtension ("wav"));
+                });
+        });
+}
+
+void AshesMap::exportWav (int kind, juce::File file)
+{
+    std::vector<float> audio, meta, params ((size_t) typed.numParams());
+    typed.readLatestMemory (audio, meta);
+    for (int i = 0; i < typed.numParams(); ++i) params[(size_t) i] = typed.getParam (i);
+    std::string mask = "ashes1:"; static const char* hx = "0123456789abcdef";
+    for (auto v : shadow) { mask += hx[v >> 4]; mask += hx[v & 15]; }
+    const unsigned int seed = typed.currentSeed();
+    const double rate = typed.engineSampleRate() > 1000.0 ? typed.engineSampleRate() : 48000.0;
+    exportState = 1; repaint();
+    if (exportJob.valid()) exportJob.wait();
+    juce::Component::SafePointer<AshesMap> sp (this);
+    exportJob = std::async (std::launch::async, [this, sp, audio = std::move (audio), meta = std::move (meta), params = std::move (params), mask = std::move (mask), seed, rate, kind, file]
+    {
+        auto d = std::make_unique<Dsp>();
+        d->prepare (rate);
+        const int cap = d->memSlotCap();
+        if (meta.size() >= 2 + (size_t) Dsp::SLOTS * 3)
+        {
+            size_t off = 0;
+            for (int s = 0; s < Dsp::SLOTS; ++s)
+            {
+                const int len = juce::jlimit (0, cap, (int) meta[(size_t) (2 + s * 3)]);
+                if (off + (size_t) len <= audio.size() && len > 0)
+                    std::copy (audio.begin() + (long) off, audio.begin() + (long) off + len, d->memAudio().begin() + (long) s * cap);
+                d->memMeta()[(size_t) (s * 3)] = (float) len;
+                d->memMeta()[(size_t) (s * 3 + 1)] = meta[(size_t) (2 + s * 3 + 1)];
+                d->memMeta()[(size_t) (s * 3 + 2)] = meta[(size_t) (2 + s * 3 + 2)];
+                off += (size_t) meta[(size_t) (2 + s * 3)];
+            }
+            d->memorySwapped();
+        }
+        d->finishAnalysis();
+        d->loadExtra (mask);
+        d->regenerate (seed);
+        d->setParams (params.data());
+        const int root = kind == 3 ? 36 : 60;
+        const int notes[3] = { root, root + 4, root + 7 };
+        const int nn = kind == 2 ? 3 : 1;
+        for (int i = 0; i < nn; ++i) d->midiEvent (sk::inst::noteOn, 0, notes[i], 100);
+        const int hold = (int) (3.0 * rate), total = hold + (int) (2.5 * rate);
+        std::vector<float> L, R; L.reserve ((size_t) total); R.reserve ((size_t) total);
+        double out[sk::MaxOut];
+        for (int i = 0; i < total; ++i)
+        {
+            if (i == hold) for (int k = 0; k < nn; ++k) d->midiEvent (sk::inst::noteOff, 0, notes[k], 0);
+            if ((i & 63) == 0) d->setParams (params.data());
+            d->process (0, 0, out);
+            L.push_back ((float) out[0]); R.push_back ((float) out[1]);
+        }
+        // the tail's silence is trimmed, with a short fade
+        size_t last = L.size();
+        while (last > (size_t) hold && std::abs (L[last - 1]) < 0.0005f && std::abs (R[last - 1]) < 0.0005f) --last;
+        last = std::min (L.size(), last + (size_t) (0.05 * rate));
+        L.resize (last); R.resize (last);
+        const bool ok = sk::render::writeWav (file, L, R, rate);
+        exportState = ok ? 2 : 3;
+        juce::MessageManager::callAsync ([sp] { if (sp != nullptr) sp->repaint(); });
+    });
 }

@@ -107,7 +107,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Blinkstep | 0.3.0 |
 | | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
-| | | Ashes | 0.2.0 |
+| | | Ashes | 0.3.0 |
 | DownmixCheck | 1.13.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
@@ -203,6 +203,14 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 ### Blinkstep 0.2.0 (2026-12-18): draw the path and the steps on the room
 - Audit: the room was a picture; the path and the gate pattern were fixed lists. Now you click the room to draw the stutter's path (Path Drawn, up to 8 places) and drag round it to draw the gate's steps (Pattern Drawn, a level per step, 0 to 100 %). Saved with the session, used by the game takes. Colour Amount's label no longer truncates.
 - Tested offline on synthetic signals (path visited, saved text round trip, steps full, shut and half, a take follows the drawn path); window drawn on Linux; the drawing has not been used with a mouse and nothing is heard. `docs/BLINKSTEP.md`.
+
+### Ashes 0.3.0 (2026-12-18): drop anywhere, the built-in pages at once, export, smear, motion
+- **Drag and drop on the whole illumination**: one file goes to the first page still holding a built-in sound, two fill A then B (dropped on a page, the first goes there and the second to the other). The illumination dims and pulses a gold border while a file is over it.
+- **The pages draw the built-in sounds as soon as the window opens**: a private engine reads them in the background when the host has not played a block yet; it is dropped once the live view arrives.
+- **EXPORT WAV** chip on the illumination: a held note (middle C, 3 s and release), a chord (C E G) or a low note, rendered offline on a private engine from your sounds, painting and settings.
+- **SMEAR** tool on the pages: each cell moves halfway to the average of its neighbours (wider along time than across bands), so cuts and gilding bleed. True "bend" painting (warping pitch along the page) needs an engine layer and is not done.
+- Motion: a scrub playhead with a comet and sparks, soot falling when you cut, gold sparks rising when you gild, dust when you rub, swirling motes when you smear, a crosshair with a trail of light while you drag the illumination.
+- Tested offline on synthetic signals (an export-style fresh engine renders finite, follows the painting, a chord is not thinner than a note); window drawn on Linux with the built-in pages visible; the drop, export dialog, smear and motion have not been used with a mouse or in a DAW. `docs/ASHES.md`.
 
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.

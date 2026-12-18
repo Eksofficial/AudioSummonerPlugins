@@ -96,6 +96,8 @@ The house's wide Hand (`sk::ui::Editor`, frame 3) in the soft skin, ember gold. 
 ## To do
 - A build to play it, then tuning from listening notes (every level, default and preset is a first guess).
 - Pages for words: more tables, or tables cut at the sound's own pitch frame by frame.
-- Smear and bend painting tools.
-- The pages stay empty until the host has played a block (the analysis runs on the audio thread): analyse the built-in sounds when the window opens.
-- Export: render a held note or a phrase to WAV.
+- Bend painting (pitch warp along a page; needs an engine layer). Smear is done (0.3.0).
+- Export of a phrase (0.3.0 exports a held note, a chord or a low note).
+
+## 0.3.0
+Drop sounds anywhere on the illumination (one fills the first built-in page, two fill A and B). The pages show the built-in sounds at once (a private engine reads them while the host is idle). EXPORT WAV renders a note or chord offline. The SMEAR tool bleeds paint into its neighbours. The pages and illumination are animated (scrub playhead, soot, gold, dust, motes, drag crosshair).
