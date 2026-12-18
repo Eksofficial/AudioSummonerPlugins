@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace bks
@@ -37,6 +38,8 @@ namespace bks
         static constexpr double kMaxSeconds = 10.0;   // the longest sound kept for the takes
         static constexpr int kVoices = 4;
         static constexpr int kEvents = 8;
+        static constexpr int kMaxSteps = 32, kMaxPts = 8;
+        enum Event { evStepLevel = 1, evPathPoint = 2, evPathCount = 3 };
 
         struct View
         {
@@ -44,6 +47,8 @@ namespace bks
             uint32_t mask = 0;                           // the gate's open steps in this cycle
             float az = 0, dist = 1, build = 0, gate = 0, level = 0, follow = 0, open = 0, bpm = 120;
             std::array<float, kEvents> evAz {}, evDist {};   // the last places the sound went (newest at (events - 1) % kEvents)
+            std::array<std::uint8_t, kMaxSteps> stepLvl {};  // the drawn gate pattern (0..100 per step)
+            int nPts = 0; std::array<float, kMaxPts> ptAz {}, ptDist {};   // the drawn path: places in degrees (0 ahead, + to the right) and distance (1 = the ring)
             bool armed = false, recording = false;
             int captures = 0, memVersion = 0;
         };
@@ -127,6 +132,7 @@ namespace bks
 
         void setParams (const float* v)
         {
+            if (stagedPending) { stepLvl = stagedLvl; nPts = stagedN; ptAz = stagedAz; ptDist = stagedDist; stagedPending = false; }
             if (std::memcmp (prm.data(), v, sizeof (float) * (size_t) kNumParams) == 0) return;
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i];
             derive();
@@ -251,8 +257,54 @@ namespace bks
             v.az = (float) std::atan2 (panX, panY); v.dist = (float) std::hypot (panX, panY);
             v.build = (float) (build > 0.0 ? buildCurve() : 0.0);
             v.gate = (float) gEnv; v.level = (float) std::min (1.0, lvl * 1.2); v.follow = (float) folV; v.open = (float) openS;
-            v.evAz = evAz; v.evDist = evDist;
+            v.evAz = evAz; v.evDist = evDist; v.stepLvl = stepLvl; v.nPts = nPts; v.ptAz = ptAz; v.ptDist = ptDist;
             v.armed = capture.armed; v.recording = capture.recording; v.captures = capture.captures; v.memVersion = memVersion;
+        }
+
+        // the drawn pattern and path (from the window; applied in order on the audio thread)
+        void event (int type, float a, float b, float c)
+        {
+            if (type == evStepLevel) { const int i = (int) a; if (i >= 0 && i < kMaxSteps) stepLvl[(size_t) i] = (std::uint8_t) std::clamp ((int) std::lround (b * 100.0f), 0, 100); }
+            else if (type == evPathPoint)
+            {
+                const int i = (int) a;
+                if (i >= 0 && i < kMaxPts) { ptAz[(size_t) i] = std::clamp (b, -180.0f, 180.0f); ptDist[(size_t) i] = std::clamp (c, 0.15f, 1.6f); nPts = std::max (nPts, i + 1); }
+            }
+            else if (type == evPathCount) nPts = std::clamp ((int) a, 0, kMaxPts);
+        }
+
+        // saved with the session: "bks1;" the 32 step levels, then the points as az:dist
+        std::string saveExtra() const
+        {
+            const auto& l = stagedPending ? stagedLvl : stepLvl; const int n = stagedPending ? stagedN : nPts;
+            const auto& az = stagedPending ? stagedAz : ptAz; const auto& di = stagedPending ? stagedDist : ptDist;
+            std::string s = "bks1;";
+            for (int i = 0; i < kMaxSteps; ++i) { s += std::to_string ((int) l[(size_t) i]); s += ','; }
+            s += ';'; s += std::to_string (n); s += ';';
+            for (int i = 0; i < n; ++i) { s += std::to_string ((int) std::lround (az[(size_t) i] * 10.0f)); s += ':'; s += std::to_string ((int) std::lround (di[(size_t) i] * 100.0f)); s += ','; }
+            return s;
+        }
+        bool loadExtra (const std::string& s)
+        {
+            if (stagedPending) return false;
+            stagedLvl.fill (100); stagedN = 0; stagedAz.fill (0.0f); stagedDist.fill (1.0f);
+            if (s.rfind ("bks1;", 0) == 0)
+            {
+                size_t p = 5; int i = 0;
+                auto num = [&] (char stop, bool& ok) { ok = false; size_t q = p; int v = 0, sg = 1; if (q < s.size() && s[q] == '-') { sg = -1; ++q; } while (q < s.size() && s[q] >= '0' && s[q] <= '9') { v = v * 10 + (s[q] - '0'); ++q; ok = true; } if (q < s.size() && s[q] == stop) ++q; else ok = false; p = q; return v * sg; };
+                bool ok = true;
+                for (; i < kMaxSteps && ok; ++i) { const int v = num (',', ok); if (ok) stagedLvl[(size_t) i] = (std::uint8_t) std::clamp (v, 0, 100); }
+                if (p < s.size() && s[p] == ';') ++p;
+                const int n = std::clamp (num (';', ok), 0, kMaxPts);
+                if (ok) for (int k = 0; k < n; ++k)
+                {
+                    bool o1, o2; const int a = num (':', o1); const int d = num (',', o2);
+                    if (! o1 || ! o2) break;
+                    stagedAz[(size_t) k] = (float) a / 10.0f; stagedDist[(size_t) k] = (float) d / 100.0f; stagedN = k + 1;
+                }
+            }
+            stagedPending = true;
+            return true;
         }
 
         // for tests and the editor: is gate step i of a pattern open (before Drop and Add)?
@@ -521,13 +573,14 @@ namespace bks
             if (cyc != gCycle) { gCycle = cyc; newCycle(); }
             const int si = (int) (s - cyc * steps);
             const bool on = (gMask >> si) & 1u;
+            const double stepLv = pattern == gDrawn ? (stepLvl[(size_t) (si & (kMaxSteps - 1))] > 3 ? stepLvl[(size_t) (si & (kMaxSteps - 1))] * 0.01 : 1.0) : 1.0;   // a step the chance turned on opens fully
             if (s != gLastStep)
             {
                 gLastStep = s;
                 if (on && stepPan) panEvent (steps > 1 ? (double) si / (double) (steps - 1) : 0.0);
             }
             const double frac = gph - std::floor (gph + 1.0e-9);
-            const double tgt = on && frac < 0.55 ? 1.0 : 0.0;
+            const double tgt = on && frac < 0.55 ? stepLv : 0.0;
             const double atk = std::max (0.5, prm[pAttack] * (1.0 - 0.3 * std::max (0.0, k))) * 0.001 * sr, relS = prm[pRelease] * 0.001 * sr;
             gEnv = tgt > gEnv ? std::min (1.0, gEnv + 1.0 / atk) : std::max (0.0, gEnv - 1.0 / std::max (1.0, relS));
             double depth = sk::clampd (prm[pDepth] * 0.01 + 0.3 * k, 0.0, 1.0);
@@ -543,7 +596,7 @@ namespace bks
             const double ch = prm[pGateChance] * 0.005;
             for (int i = 0; i < steps && i < 32; ++i)
             {
-                bool on = patternOn (pattern, i, steps, seed);
+                bool on = pattern == gDrawn ? stepLvl[(size_t) i] > 3 : patternOn (pattern, i, steps, seed);
                 if (ch > 0.0 && r.chance (ch)) on = ! on;
                 if (on) mk |= (1u << i);
             }
@@ -564,9 +617,13 @@ namespace bks
                 case aSweep:    az = -90.0 + 180.0 * u; break;
                 case aFlyBy:    az = -80.0 + 160.0 * u; d = 0.35 + 1.15 * std::abs (2.0 * u - 1.0); break;
                 case aSpiral:   az = -90.0 + 60.0 * (double) (e % 6); d = 1.5 - 1.2 * u; break;
+                case aDrawn:
+                    if (nPts > 0) { const int k = e % nPts; az = (double) ptAz[(size_t) k]; d = (double) ptDist[(size_t) k]; }
+                    else az = (e & 1) ? 90.0 : -90.0;
+                    break;
                 default: break;
             }
-            az *= width;
+            if (path != aDrawn) az *= width;   // a drawn path is where you put it (Width 0 still keeps the sound in front)
             const double r = az * sk::pi / 180.0;
             tgtX = d * std::sin (r); tgtY = d * std::cos (r);
             if (width <= 0.0) { tgtX = 0.0; tgtY = 1.0; }
@@ -576,6 +633,7 @@ namespace bks
 
         void derive()
         {
+
             mode = (int) std::lround (prm[pMode]);
             const int nt = (int) std::lround (prm[pTrigger]);
             if (nt != trig) { trig = nt; lastGrid = INT64_MIN; freeLeft = 0; }
@@ -669,5 +727,8 @@ namespace bks
         double airGain = 1.0, airLp = 0.0, lpL = 0.0, lpR = 0.0, dlyNow = 1.0, dlyTgt = 1.0, dlyStep = 0.0;
         double openS = 0.0, folV = 0.0, lvl = 0.0;
         std::array<float, kEvents> evAz {}, evDist {};
+        std::array<std::uint8_t, kMaxSteps> stepLvl = [] { std::array<std::uint8_t, kMaxSteps> a {}; a.fill (100); return a; }();
+        int nPts = 0; std::array<float, kMaxPts> ptAz {}, ptDist = [] { std::array<float, kMaxPts> a {}; a.fill (1.0f); return a; }();
+        std::array<std::uint8_t, kMaxSteps> stagedLvl {}; int stagedN = 0; std::array<float, kMaxPts> stagedAz {}, stagedDist {}; bool stagedPending = false;
     };
 }

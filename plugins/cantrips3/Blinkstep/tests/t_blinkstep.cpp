@@ -284,6 +284,59 @@ int main()
         render::renderTakes (p, src, SR, 4, 120.0, t);
         check (! t.empty() && t[0].L.size() > src.size(), "with Keep Length off a stutter can run past the sound's end");
     }
+    // 14. 0.2.0: the drawn path and the drawn gate steps
+    {
+        // a drawn path puts the sound where the points are: a point at +60 degrees, distance 1, then one at -60; the pan follows
+        defaults (v); v[pTrigger] = tHand; v[pSlice] = 3; v[pRepeats] = 4; v[pPath] = aDrawn; v[pWidth] = 100; v[pDry] = 0; v[pGlide] = 0;
+        Dsp d; d.prepare (SR); d.regenerate (1); d.setOutput (sk::OutMode::stereo, 0.0);
+        d.event (Dsp::evPathPoint, 0, 60.0f, 1.0f); d.event (Dsp::evPathPoint, 1, -60.0f, 1.0f); d.event (Dsp::evPathCount, 2, 0, 0);
+        d.setParams (v); d.reset();
+        std::mt19937 g (7); double out[8]; Dsp::View vw; std::vector<float> az;
+        for (int i = 0; i < (int) (1.5 * SR); ++i)
+        {
+            if (i % 256 == 0) d.setTransport (120, i / SR * 2, true);
+            if (i == 2000) d.command (cmdStutter);
+            const double x = srcAt (0, i, SR, g); d.process (x, x, out);
+        }
+        d.fillView (vw);
+        check (vw.nPts == 2 && std::abs (vw.ptAz[0] - 60.0f) < 1e-3f, "the drawn path is kept");
+        bool plus = false, minus = false;
+        for (int k = 0; k < Dsp::kEvents; ++k) { if (std::abs (vw.evAz[(size_t) k] - 60.0f * 3.14159265f / 180.0f) < 0.01f) plus = true; if (std::abs (vw.evAz[(size_t) k] + 60.0f * 3.14159265f / 180.0f) < 0.01f) minus = true; }
+        check (plus && minus, "the stutter visits both drawn places");
+        // save and load
+        const std::string t = d.saveExtra();
+        Dsp d2; d2.prepare (SR); check (d2.loadExtra (t), "the drawn data loads"); d2.setParams (v); Dsp::View v2; d2.fillView (v2);
+        check (v2.nPts == 2 && std::abs (v2.ptAz[1] + 60.0f) < 0.11f && v2.stepLvl[5] == 100, "the drawn path and levels survive a save");
+        check (d2.saveExtra() == t, "and save the same text again");
+        Dsp d3; d3.prepare (SR); check (d3.loadExtra ("garbage") && (d3.setParams (v), true), "bad saved text is taken as empty"); Dsp::View v3; d3.fillView (v3); check (v3.nPts == 0, "and leaves no places");
+    }
+    {
+        // drawn steps: a step at level 0 is shut, at 50 % it opens half way (the depth is 100)
+        defaults (v); v[pMode] = mGate; v[pPattern] = gDrawn; v[pGateRate] = 3; v[pDepth] = 100; v[pAttack] = 0.5f; v[pRelease] = 0.5f; v[pStepPan] = 0; v[pDry] = 100; v[pWet] = 100;
+        Dsp d; d.prepare (SR); d.regenerate (1); d.setOutput (sk::OutMode::stereo, 0.0);
+        for (int i = 0; i < 16; ++i) d.event (Dsp::evStepLevel, (float) i, i % 4 == 1 ? 0.0f : (i % 4 == 2 ? 0.5f : 1.0f), 0);
+        d.setParams (v); d.reset();
+        double out[8]; double peak[4] = { 0, 0, 0, 0 }; const int per = (int) (0.25 * 0.5 * SR);   // 1/16 at 120 bpm
+        for (int i = 0; i < (int) (2.0 * SR); ++i)
+        {
+            if (i % 256 == 0) d.setTransport (120, i / SR * 2, true);
+            d.process (0.4, 0.4, out);
+            const int step = (i / per) % 16;
+            if (i > (int) SR) peak[step % 4] = std::max (peak[step % 4], std::abs (out[0]));
+        }
+        std::printf ("drawn step peaks: full %.3f, shut %.3f, half %.3f\n", peak[0], peak[1], peak[2]);
+        check (peak[0] > 0.3 && peak[1] < 0.02 && peak[2] > 0.12 && peak[2] < 0.3, "drawn steps: full, shut and half open");
+    }
+    {
+        // the game takes use the drawn data
+        defaults (v); std::vector<float> src ((size_t) (SR * 1.0)); std::mt19937 g (3); for (auto& x : src) x = 0.3f * (float) (std::uniform_real_distribution<double> (-1, 1) (g));
+        std::vector<float> p (v, v + kNumParams); p[pTrigger] = tHand; p[pPath] = aDrawn; p[pWidth] = 100; p[pTail] = 0; p[pSlice] = 3; p[pRepeats] = 6; p[pTakes] = 1; p[pDry] = 0;
+        std::vector<render::Take> a, b;
+        render::renderTakes (p, src, SR, 4, 120.0, a, nullptr, "bks1;;2;800:100,-800:100,");
+        render::renderTakes (p, src, SR, 4, 120.0, b, nullptr, "bks1;;1;0:100,");
+        double dsum = 0; if (! a.empty() && ! b.empty()) for (size_t i = 0; i < std::min (a[0].L.size(), b[0].L.size()); ++i) dsum += std::abs (a[0].L[i] - b[0].L[i]);
+        check (! a.empty() && ! b.empty() && dsum > 1.0, "a take follows the drawn path it is given");
+    }
     std::printf (fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;
 }

@@ -29,12 +29,23 @@ public:
     const bks::Dsp::View& currentView() const { return view; }
     bool hasView() const { return haveView; }
     std::function<void (const juce::File&)> onFile;
+    std::function<void (int, float)> setParam;   // the editor's: sets a parameter now (a gesture to the host)
+    std::string drawnText() const;               // the drawn pattern and path as the engine saves them (for the game takes)
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override;
     juce::String message;   // a line under the room (a file loaded, or why not)
     int messageTicks = 0;
 
 private:
     void tick() override;
     static constexpr float kCx = 520.0f, kCy = 106.0f, kR = 62.0f;   // the room: radius 62 px is distance 1 (the sound can go to 1.6)
+    // drawing on the room: in Stutter mode (or with Alt) click to put a place on the path, drag one to move it, right-click to take it away;
+    // in Gate mode drag round the room to set each step's level (further out = more open), right-drag to close steps
+    void roseEdit (juce::Point<float> p, bool rest);
+    void pathEdit (const juce::MouseEvent& e, bool down);
+    int nearestPoint (juce::Point<float> p, float within) const;
     juce::Point<float> toPx (float az, float dist) const { return { kCx + std::sin (az) * dist * kR, kCy - std::cos (az) * dist * kR }; }
 
     BlinkstepProcessor& typed;
@@ -44,6 +55,9 @@ private:
     int lastEvents = 0;
     float levelSm = 0.0f;
     juce::Image card;
+    int dragPt = -1, lastStep = -1, editKind = 0;   // editKind: 1 path, 2 rose
+    std::array<std::uint8_t, bks::Dsp::kMaxSteps> lvl {};
+    int nPts = 0; std::array<float, bks::Dsp::kMaxPts> pAz {}, pDist {};
 };
 
 //==============================================================================
@@ -64,6 +78,7 @@ private:
     sk::rite::SoundBox<BlinkstepProcessor> sound;
     sk::rite::TakeSet<BlinkstepProcessor> set;
     sk::rite::DragSet chip;
+    juce::CriticalSection drawnLock; std::string drawnShared;   // the map's drawn data for the takes' render thread
     int lastCaptures = -1;
 
     sk::ui::TextButton *gateButton = nullptr, *armButton = nullptr, *ladderButton = nullptr, *holdButton = nullptr;

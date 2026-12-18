@@ -16,4 +16,6 @@ Two modes, one at a time (the GATE button on the plate; 10 ms crossfade between 
 
 **Output.** Dry, Wet, Output, Ceiling (a 1.5 ms look-ahead limiter; the only latency).
 
-Not in 0.1.0: a drawn path, per-step gate levels (the patterns are fixed shapes), a Build curve setting, Auto-pan sync and shape, true one-channel mono files.
+**Drawing (0.2.0).** The room is the drawing surface. In Stutter mode click it to put a place on the path (up to 8, numbered in the order you put them; the stutter visits them in turn and starts over), drag a place to move it, right-click to remove it, double-click to clear; the first click sets Path to Drawn. Drawn places are exactly where you put them (Width does not scale them; Width 0 still keeps the sound ahead). In Gate mode the room shows the steps as a rose of spokes (longer = more open); drag round it to set each step (further out = more open, nearer the middle = barely, rightdrag closes it), double-click to open them all. The first stroke starts from the pattern you hear and sets Pattern to Drawn; hold Alt to draw path places in Gate mode instead. The data is saved with the session (`saveExtra`, text `bks1;`), is not a parameter (so not automatable), and the game takes use it (the render takes the same text). A Drawn pattern with the chance Drop and Add on opens a step you closed fully.
+
+Not yet: a Build curve setting, Auto-pan sync and shape, true one-channel mono files, presets that carry a drawn pattern or path (a preset sets parameters only).

@@ -104,7 +104,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
 | | | Carrion | 0.7.0 |
-| | | Blinkstep | 0.1.0 |
+| | | Blinkstep | 0.2.0 |
 | | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.2.0 |
@@ -194,6 +194,10 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 ### Ashes 0.2.0 (2026-12-18): the pages play, Stretch and Scatter
 - Audit: the pages were pictures, painting was the only hands-on tool, and nothing in the window said so. Now PLAY / SOOT / GILD / RUB tools and a brush size sit in each page's corner; PLAY scrubs the sound under the pointer; undo goes back 24 strokes; pressing and dragging the illumination moves Blend (across) and Formant (up and down).
 - New parameters Stretch and Scatter (Gilded, Tapestry), four presets; Brightness and Pluck moved to the Tone card on BODY. `docs/ASHES.md`. Engine tested offline on synthetic sound; window drawn on Linux; scrubbing, brush and drag not used with a mouse; not heard.
+
+### Blinkstep 0.2.0 (2026-12-18): draw the path and the steps on the room
+- Audit: the room was a picture; the path and the gate pattern were fixed lists. Now you click the room to draw the stutter's path (Path Drawn, up to 8 places) and drag round it to draw the gate's steps (Pattern Drawn, a level per step, 0 to 100 %). Saved with the session, used by the game takes. Colour Amount's label no longer truncates.
+- Tested offline on synthetic signals (path visited, saved text round trip, steps full, shut and half, a take follows the drawn path); window drawn on Linux; the drawing has not been used with a mouse and nothing is heard. `docs/BLINKSTEP.md`.
 
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.
