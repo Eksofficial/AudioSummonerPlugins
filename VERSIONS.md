@@ -96,7 +96,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Warden | 1.8.0 |
 | | | Fray | 1.13.0 |
 | | | Vault | 1.14.0 |
-| | | Thud | 1.13.1 |
+| | | Thud | 1.13.2 |
 | | | Throng | 1.1.0 |
 | | | Conflagration | 0.12.0 |
 | | | Sanctum | 0.12.0 |
@@ -260,6 +260,9 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 - Presets set their own Heft, Smash and Punch; new: Colossus, In your face, Light and airy. Export's card now takes two places.
 - Tests: Heft at 50 % adds 4.4 dB under 120 Hz on average and moves no pad more than 2 LU; everything at full in 7.1 stays finite and
   under -1 dBTP. The level across sample rates may move 2.25 dB (was 2.0: Smash and Punch react to level).
+
+### Thud 1.13.2 (2026-12-18): plates re-rendered for the new SOUND and GAME pages
+- The Blender plates for pages 2 (SOUND) and 3 (GAME) are re-rendered in both skins (`tools/console3d`, bpy, 8 plates) so the cards under SUB 1, SUB 2, FINISH and SHAPE AND COLOUR match the controls; MAIN is untouched. Two shape dial labels shortened (Lock, Small Spkr) so they fit. Window drawn on Linux in both pages, 0 layout notes; the 1.13.1 line above ("not yet drawn") is now checked.
 
 ### Thud 1.13.1 (2026-12-18): the Bass controls in the window
 - Owner: move things around the three existing pages (the 3D plates are re-rendered in Blender afterwards). SOUND's bottom row is now SUB 1, SUB 2 and FINISH (Tone, Stabilise, Swap, Swap Below, Tube / Tape, Solo keys). GAME's Weight card became SHAPE AND COLOUR (the shape dials, Click, Air, Small Speaker); the Weight graph stays on SOUND's glass and the "Try it" pad is gone from SOUND (MAIN and GAME have one). Editor edited, **not yet compiled or drawn** when committed: check the window first.

@@ -826,8 +826,8 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Bass impact a
         const int w9 = 60;
         auto a9 = [w9] (int i) { return juce::Rectangle<int> (28 + i * w9, 436, w9, 98); };
         d (pPWidth, "Pulse Width", a9 (0), shapeIs ({ 3 })); d (pPwmRate, "PWM Rate", a9 (1), shapeIs ({ 3 })); d (pPwmDepth, "PWM Depth", a9 (2), shapeIs ({ 3 }));
-        d (pDetune, "Detune", a9 (3), shapeIs ({ 4 })); d (pSawSpread, "Saw Spread", a9 (4), shapeIs ({ 4 })); dial (pLock, "Low-End Lock", a9 (5));
-        dial (pSmall, "Small Speaker", a9 (6)); dial (pClick, "Click", a9 (7)); dial (pAir, "Air", a9 (8));
+        d (pDetune, "Detune", a9 (3), shapeIs ({ 4 })); d (pSawSpread, "Saw Spread", a9 (4), shapeIs ({ 4 })); dial (pLock, "Lock", a9 (5));
+        dial (pSmall, "Small Spkr", a9 (6)); dial (pClick, "Click", a9 (7)); dial (pAir, "Air", a9 (8));
     }
     card ({ 588, 412, 292, 128 }, "EVERY SPEAKER");
     screen ({ 596, 430, 276, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::drawMeters (g, r.reduced (6.0f, 4.0f), meters); });
