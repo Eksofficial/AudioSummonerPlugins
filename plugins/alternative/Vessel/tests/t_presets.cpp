@@ -228,6 +228,11 @@ int main (int argc, char** argv)
     tilt ("Creative: Tape Saturated Low", "the lows stand at least 4 dB over the top", 40, 200, 8000, 16000, 4.0);
     bus ("Extreme: Brickwall Bus", "extreme: at least 5 dB louder, the range at least 3 dB tighter", 5.0, -3.0);
     bus ("Extreme: Wall of Sound", "the wall: at least 6 dB louder, the range at least 5 dB tighter", 6.0, -5.0);
+    moves ("Morph: Slow Tide", "a slow tide: some band moves at least 3 dB", 3.0);
+    moves ("Morph: Spectral Seesaw", "the tone seesaws: some band moves at least 4 dB", 4.0);
+    moves ("Morph: Tone Follows Hits", "the tone follows the hits: some band moves at least 3 dB", 3.0);
+    moves ("Morph: Frozen Walls", "walls that hold the water: some band moves at least 4 dB", 4.0);
+    moves ("Morph: Stormy Mood", "a stormy mood: some band moves at least 3 dB", 3.0);
     (void) meanOf;
     int said = 0;
     for (size_t i = 0; i < P.size(); ++i)

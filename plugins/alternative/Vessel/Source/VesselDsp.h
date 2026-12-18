@@ -265,8 +265,13 @@ namespace vsl
                     const double bl = bandL[zn] * gg * pushLin[zn], br = bandR[zn] * gg * pushLin[zn];
                     const double P = 0.5 * (bl * bl + br * br);
                     z.ec += (P > z.ec ? fa : fr) * (P - z.ec);                 // steady detector (squash)
-                    z.ef += (P > z.ef ? fa2 : frz[zn]) * (P - z.ef);           // fast layer (transients)
-                    z.es += (P > z.es ? sz[zn] : szr[zn]) * (P - z.es);
+                    // 2.9.2, after Mutable Instruments Streams' follower: ride an ascending peak, snap and hold on each local maximum of the power, so the transient layers see the
+                    // envelope of the signal and not its waveform (a low note's cycles no longer read as hits); then the layers smooth it
+                    if (z.e0 < z.e1 && z.e1 < P && P > z.pk) z.pk = P;
+                    if (z.e0 <= z.e1 && z.e1 >= P) z.pk = z.e1;
+                    z.e0 = z.e1; z.e1 = P;
+                    z.ef += (z.pk > z.ef ? fa2z[zn] : frz[zn]) * (z.pk - z.ef);           // fast layer (transients)
+                    z.es += (z.pk > z.es ? sz[zn] : szr[zn]) * (z.pk - z.es);
                     const int dirn = z.gT < z.g ? -1 : 1;
                     if (dirn != z.dir) { z.gv *= 0.2; z.dir = dirn; }        // shed the momentum of the fast phase when the gain turns round, so a heavy liquid bounces a little, not a lot
                     double w = dirn < 0 ? wAtt : wRel;
@@ -286,7 +291,7 @@ namespace vsl
                     z.g += z.gv * dt;
                     z.g = clampd (z.g, -48.0, 30.0);
                     // the transient layer has its own spring that is fast both ways (a boost on a hit must arrive with the hit)
-                    z.gxv += (wTr * wTr * (z.gxT - z.gx) - 2.0 * 0.8 * wTr * z.gxv) * dt;
+                    z.gxv += (wTr * wTr * (z.gxT - z.gx) - 2.0 * 1.0 * wTr * z.gxv) * dt;   // 2.9.2: critically damped, no overshoot
                     z.gx += z.gxv * dt;
                     z.gx = clampd (z.gx, -30.0, 30.0);
                     double gl = std::exp ((z.g + z.gx) * 0.11512925);
@@ -375,7 +380,7 @@ namespace vsl
         }
 
     private:
-        struct Zone { double eg = 0, gn = 1, gnT = 1, ef = 0, ec = 0, es = 0, g = 0, gv = 0, gT = 0, gx = 0, gxv = 0, gxT = 0, dir = 1, lf = -120, lc = -120, ls = -120, nz = 0; bool slip = true; };
+        struct Zone { double eg = 0, gn = 1, gnT = 1, ef = 0, ec = 0, es = 0, g = 0, gv = 0, gT = 0, gx = 0, gxv = 0, gxT = 0, dir = 1, lf = -120, lc = -120, ls = -120, nz = 0, e0 = 0, e1 = 0, pk = 0; bool slip = true; };
         struct Split
         {
             sk::Biquad l1a, l1b, h1a, h1b, mla, mlb, mha, mhb, cla, clb, cha, chb;
@@ -398,11 +403,12 @@ namespace vsl
             // the transient layer (2.9.0): a fast and a slow power average, both even (the same time going up and down). The old pair (a 0.5 ms
             // attack with a 5 to 20 ms release against a 45 ms attack with a 350 ms release) read a low note's ripple as a fall, so in a full
             // mix the difference sat near -4 dB all the time and a hit never lifted it above zero.
-            fa2 = 1.0 - std::exp (-1.0 / (sr * 0.0012 * lq.envMul));
+            const double az[3] = { 0.0012, 0.0012, 0.0012 };   // 2.9.2: slower in the lows, so a bass cycle is not read as a hit (it made Splash click)
+            for (int z = 0; z < 3; ++z) fa2z[z] = 1.0 - std::exp (-1.0 / (sr * az[z] * lq.envMul));
             const double rz[3] = { 0.012, 0.005, 0.003 };   // the fast layer's time by zone: the bass zone is slower so a low note's ripple is not read as a hit
             for (int z = 0; z < 3; ++z) frz[z] = 1.0 - std::exp (-1.0 / (sr * rz[z] * lq.envMul));
             for (int z = 0; z < 3; ++z) { const double tz[3] = { 0.030, 0.020, 0.012 }; sz[z] = 1.0 - std::exp (-1.0 / (sr * tz[z] * lq.envMul)); const double tr_[3] = { 0.140, 0.100, 0.070 }; szr[z] = 1.0 - std::exp (-1.0 / (sr * tr_[z] * lq.envMul)); }
-            wAtt = 5.0 / (lq.attMs * 0.001); wTr = std::max (wAtt, 5.0 / 0.0015); wRel = 5.0 / (lq.relMs * 0.001); zeta = lq.zeta;
+            wAtt = 5.0 / (lq.attMs * 0.001); wTr = 5.0 / 0.007;   /* 2.9.2: the Splash and Pool gain moves over about 7 ms (it was 1.5 ms: clicks) */ wRel = 5.0 / (lq.relMs * 0.001); zeta = lq.zeta;
         }
 
         void buildSplit (double c1, double c2)
@@ -569,7 +575,8 @@ namespace vsl
                     const double present = clampd ((Lf + 72.0) / 14.0, 0.0, 1.0);   // no shaping of near-silence, so a tail never leaves a boost armed for the next hit
                     const double tailLeft = clampd ((36.0 + dl) / 14.0, 0.0, 1.0);   // a tail far under the pool has ended: fade the boost out
                     auto soft = [] (double x) { return 24.0 * std::tanh (x / 24.0); };
-                    tr = present * (zSplash[zn] * (zSplash[zn] > 0.0 ? 8.0 : 2.5) * soft (std::max (dl - 0.5, 0.0)) + zPool[zn] * 2.5 * soft (std::max (-dl - 0.5, 0.0)) * tailLeft);
+                    tr = present * ((zSplash[zn] > 0.0 ? zSplash[zn] * 18.0 * std::tanh (9.0 * std::max (dl - 2.0, 0.0) / 18.0)   /* 2.9.2: only a clear front (2.5 dB over the body, which a dense mix reaches only on its hits) counts, and a full Splash adds at most 18 dB */
+                                                    : zSplash[zn] * 2.5 * soft (std::max (dl - 0.5, 0.0))) + zPool[zn] * 2.5 * soft (std::max (-dl - 0.5, 0.0)) * tailLeft);
                 }
                 if (hush > 0.0)                                      // Hush, a denoiser in front of the dynamics: the floor rises from -78 to -40 dB, and each dB under it is turned down 2 dB more (an expander, up to 30 dB)
                 {
@@ -694,7 +701,7 @@ namespace vsl
         double gaG = 0.04, grG = 0.001, opK = 0.02, clK = 0.0004;
         double pushT = 1.0, pushS = 1.0, clipT = 0.0, clipS = 0.0, pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
         sk::Biquad shL[4], shR[4]; double shG[4] = {}, shT[4] = {}; bool shLive[4] = {}, shOn = false;
-        double sz[3] = { 0.001, 0.001, 0.001 }, szr[3] = { 0.001, 0.001, 0.001 }, fa = 0.1, fr = 0.01, fa2 = 0.2, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wTr = 3300, wRel = 40, zeta = 0.85, stick = 0.0, repose = 0.0, grain = 0.0;
+        double sz[3] = { 0.001, 0.001, 0.001 }, szr[3] = { 0.001, 0.001, 0.001 }, fa = 0.1, fr = 0.01, fa2z[3] = { 0.2, 0.2, 0.2 }, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wTr = 3300, wRel = 40, zeta = 0.85, stick = 0.0, repose = 0.0, grain = 0.0;
         uint32_t rng = 0x9e3779b9u;
         bool dynWasOn = false, poisoned = false, haveParams = false;
         double pkL = 0.0, pkR = 0.0, meterFall = 0.99995;   // the output meter

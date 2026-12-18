@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.23.0 |
-| | | Vessel | 2.9.1 |
+| | | Vessel | 2.10.0 |
 | | | Exorcist | 2.3.0 |
 | | | Herald | 1.8.0 |
 | | | Coven | 1.9.0 |
@@ -217,6 +217,14 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 - **SMEAR** tool on the pages: each cell moves halfway to the average of its neighbours (wider along time than across bands), so cuts and gilding bleed. True "bend" painting (warping pitch along the page) needs an engine layer and is not done.
 - Motion: a scrub playhead with a comet and sparks, soot falling when you cut, gold sparks rising when you gild, dust when you rub, swirling motes when you smear, a crosshair with a trail of light while you drag the illumination.
 - Tested offline on synthetic signals (an export-style fresh engine renders finite, follows the painting, a chord is not thinner than a note); window drawn on Linux with the built-in pages visible; the drop, export dialog, smear and motion have not been used with a mouse or in a DAW. `docs/ASHES.md`.
+
+### Vessel 2.10.0 (2026-12-18): a smooth Splash, five Morph presets
+Feedback: Splash was incredibly snappy and clicky above 50%, and treated much of a track as attack, not only the drums.
+- **Splash and Pool follow the envelope, not the waveform** (after the follower in Mutable Instruments Streams, `streams/follower.cc`): each zone's power rides ascending peaks and snaps and holds on each local maximum before the fast and slow layers see it, so a bass note's cycles are no longer read as hits. The fast layer is slower in the lows (2.9.0 gave every zone the same 1.2 ms).
+- **Gentler, capped gain**: only a front 2 dB over the body counts (2.9.0: 0.5 dB, at 8 dB of gain per dB, up to 30 dB, so ripple of 2 dB moved the gain 16 dB); a full Splash now adds at most 18 dB, with a smooth tanh curve, and 50% is half-way.
+- **Smooth gain**: the Splash / Pool gain is a critically damped spring over about 7 ms (was 1.5 ms with overshoot).
+- Offline on the synthetic mix: Splash 0 / 50 / 100 add no high-frequency roughness or larger sample steps. Drum hits in a dense mix lift less than in 2.9.0 (Sharper Hits front against body +0.7 dB on the mix, still passes on the hit train): raise Splash if you want more. Old sessions with Splash or Pool sound smoother and weaker.
+- **5 new Morph presets**: Slow Tide, Spectral Seesaw, Tone Follows Hits, Frozen Walls, Stormy Mood (81 presets, all intents pass). Levels refitted. Synthetic signals only, not heard.
 
 ### Vessel 2.9.1 (2026-12-18): the gear popup is raised above everything
 Report: the settings popup opens under the UI, so it cannot be seen or clicked. It is now always on top and brought to the front when it opens. In the headless window it was already the last child and fully inside the window, so the fault could not be reproduced there; check it in the host (tell me which one if it still hides). The screenshot tool prints the popup's z-order and can save it (`SHOT_CALLOUT_PNG`).
