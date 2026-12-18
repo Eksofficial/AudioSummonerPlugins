@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.23.0 |
-| | | Vessel | 2.10.0 |
+| | | Vessel | 2.11.0 |
 | | | Exorcist | 2.3.0 |
 | | | Herald | 1.8.0 |
 | | | Coven | 1.9.0 |
@@ -217,6 +217,12 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 - **SMEAR** tool on the pages: each cell moves halfway to the average of its neighbours (wider along time than across bands), so cuts and gilding bleed. True "bend" painting (warping pitch along the page) needs an engine layer and is not done.
 - Motion: a scrub playhead with a comet and sparks, soot falling when you cut, gold sparks rising when you gild, dust when you rub, swirling motes when you smear, a crosshair with a trail of light while you drag the illumination.
 - Tested offline on synthetic signals (an export-style fresh engine renders finite, follows the painting, a chord is not thinner than a note); window drawn on Linux with the built-in pages visible; the drop, export dialog, smear and motion have not been used with a mouse or in a DAW. `docs/ASHES.md`.
+
+### Vessel 2.11.0 (2026-12-18): Storm sloshes the spectrum, it does not squash it
+Feedback: switching Storm on squashed the highs and mids at once. Storm should work like alt-clicking and dragging the mouse around, faster and faster, as a frequency effect.
+- **Storm is now a stirring hand**: an unseen stirrer wanders across the spectrum (two sweeps, a slow swell that speeds it up and eases it) and swirls the tank the way a drag does. A stir carries no net water, so the curve is not pushed down or up as a whole.
+- Removed the one-way parts: the rising tide (a constant inflow everywhere), the pour into whatever stands out, Range +6 dB and the Amount boost. The sound-driven waves stay, with their mean taken out.
+- Offline on pink-noise-like program: the mean curve stays at -0.3 dB from Storm 0 to 70 (-0.9 at 100), while the spread across the spectrum grows from 0.3 dB (0) to 0.6 (30), 3.3 (70) and 7.1 dB rms (100). Presets with Storm sound different (levels refitted, 81 presets pass). Not heard.
 
 ### Vessel 2.10.0 (2026-12-18): a smooth Splash, five Morph presets
 Feedback: Splash was incredibly snappy and clicky above 50%, and treated much of a track as attack, not only the drums.

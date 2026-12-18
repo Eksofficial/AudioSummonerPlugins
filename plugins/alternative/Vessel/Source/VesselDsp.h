@@ -128,11 +128,11 @@ namespace vsl
             const double K = prm[pTake] * 0.01, kr = K < 0.0 ? -K : 0.0, ka = K > 0.0 ? K : 0.0;
             {   // Storm (1.6): it pushes, it does not only drain. More Storm strengthens a positive Amount and eases a negative one (the rest is the pour below)
                 const double base = (prm[pAmount] + 85.0 * K) * 0.01;
-                amount = clampd (base > 0.0 ? base * (1.0 + 1.5 * S) : base * (1.0 - 0.5 * S), -1.0, 1.0);
+                amount = clampd (base, -1.0, 1.0);
                 amount = (amount < 0.0 ? -1.0 : 1.0) * std::pow (std::abs (amount), 0.7);   // 2.1.0: a steeper start, so -40 % moves a hump by several dB, not one
             }
             focus = prm[pFocus] * 0.01; thr = prm[pThreshold];
-            range = prm[pRange] + 6.0 * S;
+            range = prm[pRange];
             const double sp = prm[pSpeed] * 0.01; speed = sp + (1.0 - sp) * 0.5 * S;
             dampScale = lq.dampMul * (1.0 - 0.6 * S); c2Scale = lq.c2Mul; speedScale = lq.speedMul;
             lift = prm[pLift] > 0.5f || ka > 0.3; rim = prm[pWallHeight] * 0.01; leak = prm[pWallLeak] * 0.01;
@@ -639,12 +639,23 @@ namespace vsl
             // one-band resonance a one-band dent, and the inflow rises to match.
             const double r = (0.002 + speed * 0.03) * speedScale, damp = std::min (0.5, 0.02 * dampScale), lk = leak * 0.35;
             const double c2 = (0.02 * (1.0 - focus) + 0.002 * focus) * c2Scale;
+            double fluxMean = 0.0; for (int i = 0; i < kN; ++i) fluxMean += fluxCell[i]; fluxMean /= kN;
             for (int i = 0; i < kN; ++i)
             {
                 inflow[i] = amount * hotCell[i] * r * (0.45 + 0.6 * focus) * 1.4;   // (1.1: pours harder, so the water follows the sound)
-                // (1.6) Storm adds water: a rising tide everywhere and a pour into whatever stands out, whatever the sign of Amount
-                inflow[i] += storm * r * (0.025 + 0.4 * std::abs (hotCell[i]) * (0.45 + 0.6 * focus) * 1.4);
-                u[i] += storm * 0.0012 * fluxCell[i];                       // Storm: the sound's changes whip up waves
+                u[i] += storm * 0.0012 * (fluxCell[i] - fluxMean);          // Storm: the sound's changes whip up waves (2.11.0: with the mean taken out, so they never push the whole curve one way)
+            }
+            if (storm > 0.0)
+            {   // 2.11.0, Storm is a hand stirring the water (alt-click and drag): an unseen stirrer wanders across the spectrum, faster and faster as the Storm rises,
+                // and swirls the water as it goes. A stir has no net water in it, so the EQ is not pushed down or up: it only sloshes, as a drag of the mouse does
+                const double dtS = 1.0 / 60.0, swell = 0.5 + 0.5 * std::sin (stormPh[2]);   // a slow swell: the hand speeds up, then eases
+                stormPh[0] += 6.2831853 * (0.12 + 1.8 * storm) * (0.6 + 1.4 * swell) * dtS;
+                stormPh[1] += 6.2831853 * (0.29 + 2.9 * storm) * (0.6 + 1.4 * swell) * dtS;
+                stormPh[2] += 6.2831853 * 0.04 * dtS;
+                const double xn = 0.5 + 0.44 * (0.6 * std::sin (stormPh[0]) + 0.4 * std::sin (stormPh[1] + 1.3));
+                const double drag = clampd ((xn - stormX) * kN, -40.0, 40.0); stormX = xn;
+                const double xs = xn * kN, str = 1.0 * storm;
+                for (int i = 0; i < kN; ++i) { const double d = (i - xs) / 4.0, g = std::exp (-d * d); u[i] -= drag * 0.0035 * d * g * str; }
             }
             for (int s = 0; s < 3; ++s)
             {
@@ -692,6 +703,7 @@ namespace vsl
         int B = 32, tickLen = 800, tickCnt = 800, subCnt = kSub, ctlCnt = kCtl, nWalls = 0, liquidIdx = -1;
         float prm[kNumParams] = {};
         // tone
+        double stormPh[3] = { 0.0, 0.0, 0.0 }, stormX = 0.5;
         double amount = -0.4, focus = 0.5, thr = 3.0, speed = 0.3, range = 12.0, rim = 0.9, leak = 0.12, storm = 0.0;
         double dampScale = 1.0, c2Scale = 1.0, speedScale = 1.0;
         bool lift = false, listen = false;
