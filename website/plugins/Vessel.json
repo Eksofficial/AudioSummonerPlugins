@@ -3,7 +3,7 @@
  "tagline": "An EQ, a compressor and a transient shaper sharing one vessel of liquid you can watch, and pour by hand.",
  "stats": [
   [
-   "37",
+   "81",
    "presets"
   ],
   [
@@ -190,7 +190,7 @@
      [
       "Storm",
       "0–100 %",
-      "One knob to push everything: more tone, more squash, more loudness, more heat, a faster and wilder tank, and the sound's changes whip up waves on the surface. 0 does nothing."
+      "A hand stirring the tank, like alt-clicking and dragging the mouse around faster and faster: the EQ curve sloshes across the spectrum, band against band, without being pushed down or up as a whole. The sound's own changes whip up waves too. 0 does nothing."
      ],
      [
       "Mix",
@@ -251,6 +251,26 @@
       "Match",
       "on / off",
       "Holds the loudness of the output at the loudness of the input, so a tone or dynamics change is heard as a change of sound, not of level. Output trims from there."
+     ],
+     [
+      "Shape Low",
+      "-18–18 dB",
+      "Shape Low: a plain low shelf at 110 Hz, up to 18 dB either way. It always does what it says, whatever the sound is doing: weight and thump up, boom and rumble down."
+     ],
+     [
+      "Shape Body",
+      "-18–18 dB",
+      "Shape Body: a wide bell at 320 Hz. Up for warmth and size, down to clear mud and boxiness."
+     ],
+     [
+      "Shape Presence",
+      "-18–18 dB",
+      "Shape Presence: a wide bell at 3 kHz. Up to bring a sound forward and make it bite, down to push it back and take harshness off."
+     ],
+     [
+      "Shape Air",
+      "-18–18 dB",
+      "Shape Air: a high shelf at 9 kHz. Up for sheen and air, down to darken. It comes after the Tone water and before the squash, so a boost here also feeds the dynamics."
      ]
     ]
    }
@@ -313,11 +333,13 @@
    ]
   },
   {
-   "title": "New in 2.8.0",
+   "title": "New in 2.8 to 2.11",
    "bullets": [
-    "**Splash and Pool** are much stronger. Splash +100 sharpens a hit by about 12 dB of crest, and Pool moves the tail by up to about 20 dB. Sessions that use them sound different.",
-    "**Match** holds the loudness of the output at the loudness of the input, so a tone or dynamics change is heard as a change of sound and not of level. Output trims from there. It is off by default; the Tame, Emphasize, Glue, Morph, Take Away and Give Life presets switch it on.",
-    "Punch: Sharper Hits, Zones: Kick Thump, Snare Snap, Loud: Slam and Emphasize: Presence were retuned for the new shaper."
+    "**Splash and Pool** are rebuilt. They follow the envelope of each zone, not the waveform, so a bass note is no longer read as a hit. The gain is smooth and capped (a full Splash adds at most 18 dB). Raise Splash to sharpen hits, lower it to soften them. Pool does the same for the tail.",
+    "**Shape** is a new always-on card: a plain four-band EQ (Low shelf 110 Hz, Body 320 Hz, Presence 3 kHz, Air shelf 9 kHz, each -18 to +18 dB) ahead of the tank. The tank EQ only acts on hot bands; Shape is for bold tones.",
+    "**Match** (off by default) holds the loudness of the output at the loudness of the input, so a tone or dynamics change is heard as a change of sound and not of level. Output trims from there.",
+    "**Storm** is now a stirring hand: it sloshes the spectrum like dragging in the vessel faster and faster, with no net push up or down.",
+    "**81 presets** (was 37): fifteen reworked and new groups for Shape, Mix Bus, Drums, Vocal, Creative, Extreme and Morph. All presets are level-fitted on test signals; not every one is level-matched on real material, so use Match or Output."
    ]
   },
   {
@@ -394,7 +416,7 @@
    "Drag in the liquid to pour, hold Shift to scoop, hold Alt to stir, and double-click to level it."
   ],
   "notes": [
-   "One-time key, works offline. 37 factory presets and seven liquids.",
+   "One-time key, works offline. 81 factory presets and seven liquids.",
    "Zero latency, so it is safe to use while tracking. Reports a 0.1 second tail.",
    "Each job (EQ, compressor, transient shaper) works alone when you set the others to zero.",
    "Not auditioned in a DAW yet."
