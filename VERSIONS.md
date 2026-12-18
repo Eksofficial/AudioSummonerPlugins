@@ -243,6 +243,9 @@ Feedback: Punch: Sharper Hits did almost nothing, the EQ did almost nothing with
 - **Aliasing**: the report could not be reproduced. On steady tones Heat, Clip, Push and the limiter fold back under -105 dB; Sizzle (-50 to -58 dB) and Storm (-59 to -65 dB) are the only measurable foldover. Tell me which preset.
 - Synthetic signals only: not heard, not run in a DAW.
 
+### Audio Summoner Conjurer 1.0.0 (2026-12-18): a REAPER script that builds plugin chains from a prompt
+A tool, not a plugin (`tools/reaper/`, `docs/CONJURER.md`): type a sound, get a chain of 3 to 7 installed plugins with settings picked from ranges (not the shipped presets), added one after another on a track, offline. 34 recipes over 26 plugins; 15 make a sound (ReaSynth, Forged, Carrion, Pestilence, Gurdy or Reaver plus MIDI notes), 19 work on the track's sound. Engine tested offline (every recipe, 40 seeds, ranges, 3 to 7 plugins, repeatable, plugins missing) and the REAPER calls against a fake REAPER; not run in REAPER, not heard.
+
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.
 
