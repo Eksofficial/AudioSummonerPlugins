@@ -35,7 +35,15 @@ jobs:
     if: ${{ inputs.windows }}
     runs-on: windows-latest
     steps:
+      # only what CMake reads: website/ (200 MB of manuals and screenshots), docs/ and tools/ are not fetched
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            CMakeLists.txt
+            Common
+            plugins
+            presets
+          sparse-checkout-cone-mode: false
 
       - name: Read version
         shell: bash
@@ -74,9 +82,21 @@ jobs:
       CMAKE_OBJC_COMPILER_LAUNCHER: ccache
       CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
     steps:
+      # only what CMake reads: website/ (200 MB of manuals and screenshots), docs/ and tools/ are not fetched
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            CMakeLists.txt
+            Common
+            plugins
+            presets
+          sparse-checkout-cone-mode: false
 
       - name: Install ccache
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
         run: brew install ccache
 
       - name: Restore compiled files from earlier runs
@@ -135,7 +155,15 @@ jobs:
     if: ${{ inputs.linux }}
     runs-on: ubuntu-latest
     steps:
+      # only what CMake reads: website/ (200 MB of manuals and screenshots), docs/ and tools/ are not fetched
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            CMakeLists.txt
+            Common
+            plugins
+            presets
+          sparse-checkout-cone-mode: false
 
       - name: Read version
         shell: bash
