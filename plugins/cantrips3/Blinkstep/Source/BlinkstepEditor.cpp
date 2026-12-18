@@ -433,7 +433,24 @@ void BlinkstepMap::paint (juce::Graphics& g)
         g.setColour (accent.withAlpha (0.8f));
         g.drawEllipse (c.x - 1.4f * kR - 3.0f, c.y - 1.4f * kR - 3.0f, 2.8f * kR + 6.0f, 2.8f * kR + 6.0f, 2.0f);
     }
-    if (message.isEmpty() && view.mode == mGate && haveView)
+    if (message.isEmpty() && haveView && view.autoOn)
+    {
+        juce::String s = "HANDS OFF  ";
+        if (! view.autoHeard) s << "listening...";
+        else
+        {
+            static const char* const trig[5] = { "on the grid", "free", "on hits", "MIDI", "by hand" };
+            s << "hears " << juce::String (view.aBusy, 1) << " hits/s" << (view.autoRise ? ", rising" : "") << "  -  ";
+            if (view.mode == mGate) s << kPatternNames[juce::jlimit (0, 6, view.aPattern)] << " at " << kRateNames[juce::jlimit (0, 7, view.aRate)];
+            else s << trig[juce::jlimit (0, 4, view.aTrig)] << ", slice " << kSliceNames[juce::jlimit (0, 8, view.aSlice)];
+            s << ", " << kPathNames[juce::jlimit (0, 7, view.aPath)];
+            if (view.aBuild > 0.0f) s << ", build " << juce::String (view.aBuildT, 1) << " s";
+        }
+        const float pulse = 0.65f + 0.35f * std::sin (animT * 4.0f);
+        g.setFont (skc::sans (9.5f)); g.setColour (accent.withAlpha (view.autoHeard ? 0.9f : pulse));
+        g.drawText (s, juce::Rectangle<float> (c.x - 230.0f, 196.0f, 460.0f, 13.0f), juce::Justification::centred, true);
+    }
+    else if (message.isEmpty() && view.mode == mGate && haveView)
     {
         g.setFont (skc::sans (9.5f)); g.setColour (dim.withAlpha (0.8f));
         g.drawText ("drag round the room to draw the steps (right-drag closes them, double-click resets)", juce::Rectangle<float> (c.x - 190.0f, 196.0f, 380.0f, 13.0f), juce::Justification::centred, true);
@@ -668,6 +685,14 @@ BlinkstepEditor::BlinkstepEditor (BlinkstepProcessor& p)
         b->onClick = [this] { setParamNow (pHold, typed.getParam (pHold) > 0.5f ? 0.0f : 1.0f); };
         holdButton = plate (std::move (b), { 228, 168, 116, 30 });
     }
+    autoAmtRow = plateRow (pAutoAmt, "Push", { 352, 58, 76, 27 });
+    autoVarRow = plateRow (pAutoVar, "Vary", { 352, 88, 76, 27 });
+    {
+        auto b = std::make_unique<sk::ui::TextButton> ("HANDS OFF");
+        b->setTooltip (proc.paramHelp (pAuto));
+        b->onClick = [this] { setParamNow (pAuto, typed.getParam (pAuto) > 0.5f ? 0.0f : 1.0f); };
+        autoButton = plate (std::move (b), { 352, 124, 84, 30 });
+    }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("SHAPES");
         b->setTooltip ("Start from a drawn shape: a gate pattern (heartbeat, swell, ramps ...) or a path round the room (figure 8, star, tunnel ...), or roll the dice. Then draw on the room to change it.");
@@ -873,6 +898,9 @@ void BlinkstepEditor::tick()
     if (everyMsRow != nullptr) everyMsRow->setVisible (! gate && trig == tFree);
     if (sensRow != nullptr) sensRow->setVisible (! gate && trig == tHits);
     if (gateButton != nullptr) gateButton->setToggleState (gate, juce::dontSendNotification);
+    if (autoAmtRow != nullptr) autoAmtRow->setDimmed (typed.getParam (pAuto) <= 0.5f, "Hands Off is off");
+    if (autoVarRow != nullptr) autoVarRow->setDimmed (typed.getParam (pAuto) <= 0.5f, "Hands Off is off");
+    if (autoButton != nullptr) autoButton->setToggleState (typed.getParam (pAuto) > 0.5f, juce::dontSendNotification);
     if (holdButton != nullptr) holdButton->setToggleState (typed.getParam (pHold) > 0.5f, juce::dontSendNotification);
     if (ladderButton != nullptr) ladderButton->setToggleState (typed.getParam (pLadder) > 0.5f, juce::dontSendNotification);
 

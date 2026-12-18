@@ -104,7 +104,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
 | | | Carrion | 0.7.0 |
-| | | Blinkstep | 0.3.0 |
+| | | Blinkstep | 0.4.0 |
 | | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.3.0 |
@@ -194,6 +194,12 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 ### Ashes 0.2.0 (2026-12-18): the pages play, Stretch and Scatter
 - Audit: the pages were pictures, painting was the only hands-on tool, and nothing in the window said so. Now PLAY / SOOT / GILD / RUB tools and a brush size sit in each page's corner; PLAY scrubs the sound under the pointer; undo goes back 24 strokes; pressing and dragging the illumination moves Blend (across) and Formant (up and down).
 - New parameters Stretch and Scatter (Gilded, Tapestry), four presets; Brightness and Pluck moved to the Tone card on BODY. `docs/ASHES.md`. Engine tested offline on synthetic sound; window drawn on Linux; scrubbing, brush and drag not used with a mouse; not heard.
+
+### Blinkstep 0.4.0 (2026-12-18): Hands Off
+- New **HANDS OFF** button with **Push** (Energy) and **Vary** (Variety) dials. Live, it listens (hits per second and their gap, level trend, brightness, stereo width) and chooses the trigger (grid when the song plays, hits otherwise), Every, Slice, Repeats, Roll, Tail (30 ms on hits, so the attack stays dry), Path, Width and, in Gate mode, the Rate, Pattern and Depth. A rising sound starts a Build that lasts as long as the rise is likely to; a drop ends it. A choice has to come twice running before it is used, and Vary rerolls only every 6 to 36 s, so it does not flicker. Turn it off and your own settings are back. The room shows what it hears and chose.
+- Game takes: with Hands Off on, each take reads the whole kept sound first (hit count and gaps, whether it rises and where it peaks), picks the trigger, a slice in ms sized to the sound, repeats, roll, build time equal to a rising sound's length and a curve from where it peaks; Vary makes every take read it differently.
+- New parameters Hands Off (off), Push (50), Vary (35): existing sessions and presets are unchanged.
+- Tested offline on synthetic signals (hit trains, rising noise, a one-shot): the listener counts 4 hits a second as 4, hears a rise once, busy material gets finer slices, Push raises repeats, Vary 0 repeats and Vary 100 differs, live it picks Hits and stutters a hit train, takes finite and different. Every threshold is a first guess: not heard, not run in a DAW. Not done: a look-ahead (latency) mode that sees the next hit. `docs/BLINKSTEP.md`.
 
 ### Blinkstep 0.3.0 (2026-12-18): Build Curve, SHAPES, a living room
 - New **Build Curve** (-100 to 100 %, default 0 = as before): bends how Build rises (slow start or early rush). **Tail** moved from card III to the stutter plate. A **SHAPES** button puts ready-made drawings in the room: gate steps (Heartbeat, Stumble, Swell, Ramp up/down, Staircase, Zipper, Pulse and rest, Dice) and paths (Figure 8, Star, Zigzag, Pendulum, Tunnel, Orbit in, Square, Round the room, Wander dice), or clears the drawing.

@@ -26,6 +26,7 @@ namespace bks
         // the output
         pMixMode, pDry, pWet, pOutput, pCeiling,
         pBuildCurve,
+        pAuto, pAutoAmt, pAutoVar,
         kNumParams
     };
 
@@ -119,6 +120,9 @@ namespace bks
         sk::cont ("output",      "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont ("ceiling",     "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
         sk::cont ("buildCurve",  "Build Curve",   -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::toggle ("auto",      "Hands Off",      false),
+        sk::cont ("autoAmt",     "Energy",         0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont ("autoVar",     "Variety",        0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
     };
 
     // ~30 starting points, in six groups (the preset menu lists them in this order)
@@ -200,6 +204,9 @@ namespace bks
             case pStepPan:    return "Gate: each open step goes to the next place on the Path.";
             case pBuild:      return "A build over Build Time from each start (play, a hit, STUTTER NOW, a MIDI note): slices get shorter and repeats more (Stutter), the gate rate climbs from 1/4 toward 1/32 and gets deeper (Gate).";
             case pBuildTime:  return "How long a build takes.";
+            case pAuto: return "Hands Off: Blinkstep listens and decides the timing, the rate, the repeats, the build and the path itself. Live it follows what is coming in (hits, a rise, how bright and wide it is); on a kept sound the takes read the whole sound first. Energy and Variety are all you set. Turn it off and your own settings come back.";
+            case pAutoAmt: return "How much happens: low is sparse and slow, high is busy, with more repeats and a harder roll.";
+            case pAutoVar: return "How much it changes its mind: 0 always makes the same choice for the same sound; high varies the rate, the path and the colour, and every take differs.";
             case pBuildCurve: return "The shape of the build. 0 is the old curve. Negative: it jumps in early and eases off. Positive: it creeps, then explodes at the end (a riser that lands on the hit).";
             case pBuildEnd:   return "Open: after the build it stays at the top. Choke: the sound stops dead when the build ends (a gap for the hit).";
             case pFollow:     return "How much the level of your sound moves Follow Moves.";

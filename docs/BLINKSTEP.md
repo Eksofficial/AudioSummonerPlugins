@@ -20,4 +20,6 @@ Two modes, one at a time (the GATE button on the plate; 10 ms crossfade between 
 
 **0.3.0.** Build Curve bends the Build rise (-100 early rush .. +100 slow start). Tail lives on the stutter plate. SHAPES drops ready drawings (steps and paths) into the room. The room moves: comet trail, landing ripples, embers, kicking spokes, sweep fan.
 
+**Hands Off (0.4.0).** The HANDS OFF button on the plate, with Push (how much happens) and Vary (how much it changes its mind). `BlinkstepAuto.h` holds a Listener (onsets with a re-arm so one hit counts once, a 3 s level trend, brightness by a 3 kHz split, width by side/mid), `decide()` (Reading + Push + Vary + mode -> Choice) and `apply()`. Live, the engine decides every quarter second and applies a choice once it has come twice; the user's own settings stay stored and return when it is switched off. In the takes `choiceForTake()` reads the whole sound and decides per take. A look-ahead mode (delay the audio so it sees the next hit) is not built.
+
 Not yet: Auto-pan sync and shape, true one-channel mono files, presets that carry a drawn pattern or path (a preset sets parameters only).

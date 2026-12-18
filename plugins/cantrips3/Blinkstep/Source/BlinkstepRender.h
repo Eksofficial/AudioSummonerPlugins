@@ -176,6 +176,13 @@ namespace bks::render
         {
             auto p = params;
             unsigned int sd = seed + (unsigned int) k;
+            if (params[(size_t) pAuto] > 0.5f)
+            {
+                // Hands Off: read the whole sound and choose for this take (Variety makes each take read it differently)
+                const auto c = autop::choiceForTake (src, rate, params.data(), sd * 7919u + 13u);
+                autop::apply (c, p.data(), (int) std::lround (params[(size_t) pMode]));
+                p[(size_t) pAuto] = 0.0f;
+            }
             std::string label;
             if (ladder) { p[(size_t) pIntensity] = 25.0f * (float) k; sd = seed; label = "Intensity " + std::to_string (25 * k); }
             else { char b[8]; std::snprintf (b, sizeof b, "%02d", k + 1); label = b; }

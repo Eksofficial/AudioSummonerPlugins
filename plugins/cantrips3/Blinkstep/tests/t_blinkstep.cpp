@@ -351,6 +351,70 @@ int main()
         std::printf("build steps in 1.5 s: curve +100 %d, 0 %d, -100 %d\n", slow, mid, fast);
         check (slow < mid && mid < fast, "Build Curve: positive creeps, negative jumps in");
     }
+    // 16. 0.4.0: Hands Off (the listener, the choice, the live engine and the takes)
+    {
+        const double sr = 48000.0; std::mt19937 g (5); std::uniform_real_distribution<double> u (-1, 1);
+        auto train = [&] (double hz, double secs, autop::Listener& ls)
+        {
+            const int n = (int) (secs * sr), p = (int) (sr / hz);
+            for (int i = 0; i < n; ++i) { const int k = i % p; const double x = k < (int) (0.02 * sr) ? 0.6 * u (g) * std::exp (-k / (0.004 * sr)) : 0.0; ls.feed (x, x); }
+        };
+        autop::Listener a; a.prepare (sr); train (4.0, 6.0, a);
+        const auto ra = a.reading();
+        check (std::abs (ra.onsetRate - 4.0) < 0.8 && std::abs (ra.ioi - 0.25) < 0.05, "listener: 4 hits a second heard as 4 (gap 0.25 s)");
+        autop::Listener b; b.prepare (sr);
+        int starts = 0; const int n = (int) (7.0 * sr);
+        for (int i = 0; i < n; ++i)
+        {
+            const double amp = 0.01 * std::pow (10.0, 1.4 * i / (double) n);   // +28 dB over 7 s
+            const double x = amp * u (g); b.feed (x, x);
+            if ((i & 255) == 0 && b.riseStarted()) ++starts;
+        }
+        const auto rb = b.reading();
+        check (rb.rising && rb.trend > 2.0 && starts == 1, "listener: a rising noise is heard as one rise");
+        autop::Listener q; q.prepare (sr); train (0.5, 8.0, q); const auto rq = q.reading();
+        check (! rq.rising, "listener: steady sparse hits are not a rise");
+
+        const auto sparse = autop::decide (rq, 0.5, 0.0, mStutter, false, false, 1), busy = autop::decide (ra, 0.5, 0.0, mStutter, false, false, 1);
+        check (busy.slice < sparse.slice, "decide: busy material gets finer slices than sparse");
+        check (autop::decide (ra, 0.9, 0.0, mStutter, false, false, 1).repeats > autop::decide (ra, 0.1, 0.0, mStutter, false, false, 1).repeats, "decide: Energy raises the repeats");
+        check (autop::decide (rb, 0.5, 0.0, mStutter, false, false, 1).build > 50.0f && busy.build == 0.0f, "decide: a rise builds, steady hits do not");
+        check (autop::decide (ra, 0.5, 0.0, mStutter, false, false, 1) == autop::decide (ra, 0.5, 0.0, mStutter, false, false, 99), "decide: Variety 0 gives the same choice for any seed");
+        int diff = 0; for (unsigned s = 1; s < 12; ++s) if (autop::decide (ra, 0.5, 1.0, mStutter, false, false, s) != autop::decide (ra, 0.5, 1.0, mStutter, false, false, 1)) ++diff;
+        check (diff >= 5, "decide: Variety 100 changes the choice from seed to seed");
+
+        // live: a hit train through the engine with Hands Off on (transport stopped): it hears hits and stutters them
+        float v[kNumParams]; defaults (v); v[pAuto] = 1.0f; v[pTrigger] = tGrid; v[pMixMode] = 1.0f;
+        Dsp d; d.prepare (sr); d.regenerate (3); d.setOutput (sk::OutMode::stereo, 0.0); d.setParams (v); d.reset();
+        std::mt19937 g2 (7); double o[8]; double e = 0, ein = 0; bool fin = true;
+        for (int i = 0; i < (int) (8.0 * sr); ++i)
+        {
+            if (i % 256 == 0) d.setTransport (120.0, 0.0, false);
+            const double x = srcAt (1, i, sr, g2); d.process (x, x, o);
+            if (i > (int) (4.0 * sr)) { e += (o[0] - x) * (o[0] - x) + (o[1] - x) * (o[1] - x); ein += 2 * x * x; }
+            if (! std::isfinite (o[0]) || ! std::isfinite (o[1])) fin = false;
+        }
+        Dsp::View vw; d.fillView (vw);
+        check (fin, "hands off: finite");
+        check (vw.autoOn && vw.autoHeard && vw.aTrig == tHits && vw.aBusy > 1.0f, "hands off: hears the hits and picks the Hits trigger");
+        check (e > ein * 0.05, "hands off: it changes the hits (stutters run)");
+        v[pAuto] = 0.0f; d.setParams (v); d.fillView (vw);
+        check (! vw.autoOn, "hands off: off gives the settings back");
+
+        // the takes: a one-shot, three takes, Variety up: they read the sound, are finite and differ
+        std::vector<float> shot; for (int i = 0; i < (int) (0.8 * sr); ++i) shot.push_back ((float) (0.7 * u (g) * std::exp (-i / (0.15 * sr))));
+        std::vector<float> pv (kNumParams); for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
+        pv[pAuto] = 1.0f; pv[pTakes] = 3.0f; pv[pAutoVar] = 80.0f; pv[pKeepLen] = 0.0f;
+        std::vector<render::Take> tk; const bool ok = render::renderTakes (pv, shot, sr, 5u, 120.0, tk);
+        bool tf = ok && tk.size() == 3; double dd = 0, en = 0;
+        if (tf) { for (auto& t : tk) for (float x : t.L) if (! std::isfinite (x)) tf = false;
+                  const size_t m = std::min (tk[0].L.size(), tk[1].L.size()); for (size_t i = 0; i < m; ++i) dd += std::abs (tk[0].L[i] - tk[1].L[i]);
+                  for (size_t i = 0; i < std::min (shot.size(), tk[0].L.size()); ++i) en += std::abs (tk[0].L[i] - shot[i]); }
+        check (tf, "takes (hands off): three finite takes");
+        check (dd > 1.0, "takes (hands off): Variety makes the takes differ");
+        check (en > 1.0, "takes (hands off): a take is stuttered, not the dry sound");
+    }
+
     std::printf (fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;
 }

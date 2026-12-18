@@ -95,7 +95,8 @@ private:
     juce::CriticalSection drawnLock; std::string drawnShared;   // the map's drawn data for the takes' render thread
     int lastCaptures = -1;
 
-    sk::ui::TextButton *gateButton = nullptr, *armButton = nullptr, *ladderButton = nullptr, *holdButton = nullptr;
+    sk::ui::TextButton *gateButton = nullptr, *armButton = nullptr, *ladderButton = nullptr, *holdButton = nullptr, *autoButton = nullptr;
+    sk::ui::Row *autoAmtRow = nullptr, *autoVarRow = nullptr;
     std::vector<juce::Component*> stutterPlate, gatePlate;      // shown in one mode each
     sk::ui::Row *everyRow = nullptr, *everyMsRow = nullptr, *sensRow = nullptr;   // the trigger's own row, one at a time
     std::vector<sk::ui::Row*> stutterRows, gateRows;             // card I: the stutter's rows, or the gate's in the same places

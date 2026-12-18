@@ -17,6 +17,7 @@
 // Doppler) work on the whole wet signal. Stereo keeps the input's stereo; binaural, 5.1 and 7.1 place it with SkSpatial.
 // The only latency is the ceiling limiter's 1.5 ms look-ahead. No allocation in process().
 
+#include "BlinkstepAuto.h"
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SkCapture.h"
@@ -51,6 +52,10 @@ namespace bks
             int nPts = 0; std::array<float, kMaxPts> ptAz {}, ptDist {};   // the drawn path: places in degrees (0 ahead, + to the right) and distance (1 = the ring)
             bool armed = false, recording = false;
             int captures = 0, memVersion = 0;
+            // Hands Off: what it chose, and what it heard
+            bool autoOn = false, autoHeard = false, autoRise = false;
+            int aTrig = 0, aSlice = 0, aRate = 0, aPath = 0, aPattern = 0, aEvery = 0;
+            float aBusy = 0, aBuild = 0, aBuildT = 0, aBright = 0, aWidth = 0;
         };
 
         //======================================================================
@@ -133,9 +138,13 @@ namespace bks
         void setParams (const float* v)
         {
             if (stagedPending) { stepLvl = stagedLvl; nPts = stagedN; ptAz = stagedAz; ptDist = stagedDist; stagedPending = false; }
-            if (std::memcmp (prm.data(), v, sizeof (float) * (size_t) kNumParams) == 0) return;
-            for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i];
-            derive();
+            if (std::memcmp (user.data(), v, sizeof (float) * (size_t) kNumParams) == 0) return;
+            const bool wasAuto = user[pAuto] > 0.5f;
+            for (int i = 0; i < kNumParams; ++i) user[(size_t) i] = v[i];
+            const bool isAuto = user[pAuto] > 0.5f;
+            if (isAuto && ! wasAuto) { ls.prepare (sr); autoHave = false; autoPend = false; autoClock = 0; autoTick = 0; }
+            if (! isAuto) autoHave = false;
+            rebuildParams();
         }
 
         // ---- the sound the takes are rendered from (saved with the session) ----
@@ -164,6 +173,11 @@ namespace bks
             const double ea = envFol.process (std::max (std::abs (inL), std::abs (inR)));
             folV = sk::clampd ((20.0 * std::log10 (ea + 1.0e-9) + 50.0) / 50.0, 0.0, 1.0);
 
+            if (autoOn)
+            {
+                ls.feed (inL, inR);
+                if (--autoTick <= 0) { autoTick = std::max (1, (int) (0.25 * sr)); autoStep(); }
+            }
             ppq += hostBpm / (60.0 * sr);
             buildT += 1.0 / sr;
             if (--tick <= 0) { tick = kTick; controlTick(); }
@@ -258,6 +272,9 @@ namespace bks
             v.build = (float) (build > 0.0 ? buildCurve() : 0.0);
             v.gate = (float) gEnv; v.level = (float) std::min (1.0, lvl * 1.2); v.follow = (float) folV; v.open = (float) openS;
             v.evAz = evAz; v.evDist = evDist; v.stepLvl = stepLvl; v.nPts = nPts; v.ptAz = ptAz; v.ptDist = ptDist;
+            v.autoOn = autoOn; v.autoHeard = autoHave; v.autoRise = lastRead.rising;
+            v.aTrig = autoC.trigger; v.aSlice = autoC.slice; v.aRate = autoC.rateIx; v.aPath = autoC.path; v.aPattern = autoC.pattern; v.aEvery = autoC.every;
+            v.aBusy = (float) lastRead.onsetRate; v.aBuild = autoC.build; v.aBuildT = autoC.buildTime; v.aBright = (float) lastRead.bright; v.aWidth = (float) lastRead.width;
             v.armed = capture.armed; v.recording = capture.recording; v.captures = capture.captures; v.memVersion = memVersion;
         }
 
@@ -631,6 +648,32 @@ namespace bks
             ++events;
         }
 
+        // the settings the engine runs on: yours, with the hands-off choice written over what it decides
+        void rebuildParams()
+        {
+            prm = user;
+            autoOn = user[pAuto] > 0.5f;
+            if (autoOn && autoHave) autop::apply (autoC, prm.data(), (int) std::lround (user[pMode]));
+            derive();
+        }
+
+        // every quarter second: listen, decide, and change the settings once the same choice has come twice (so it does not flicker)
+        void autoStep()
+        {
+            autoClock += 0.25;
+            if (ls.riseStarted()) buildStart();
+            lastRead = ls.reading();
+            if (lastRead.silent) return;
+            const double V = user[pAutoVar] * 0.01, E = user[pAutoAmt] * 0.01;
+            const double period = 6.0 + (1.0 - V) * 30.0;
+            const unsigned int epoch = V > 0.05 ? (unsigned int) std::floor (autoClock / period) : 0u;
+            const auto c = autop::decide (lastRead, E, V, (int) std::lround (user[pMode]), wasPlaying, false, seed * 31u + epoch);
+            if (! autoHave) { autoC = c; autoHave = true; autoPend = false; rebuildParams(); return; }
+            if (c == autoC) { autoPend = false; return; }
+            if (autoPend && c == pendC) { autoC = c; autoPend = false; rebuildParams(); }
+            else { pendC = c; autoPend = true; }
+        }
+
         void derive()
         {
 
@@ -700,7 +743,8 @@ namespace bks
         static double softClip (double v) { const double a = std::abs (v); return a <= 1.0 ? v : (v < 0 ? -1.0 : 1.0) * (1.0 + std::tanh (a - 1.0)); }
 
         double sr = 48000.0;
-        std::array<float, kNumParams> prm {};
+        std::array<float, kNumParams> prm {}, user {};
+        autop::Listener ls; autop::Choice autoC, pendC; autop::Reading lastRead; bool autoOn = false, autoHave = false, autoPend = false; double autoClock = 0.0; int autoTick = 0;
         std::vector<float> ringL, ringR;
         int ringN = 0; int64_t ringMask = 0, widx = 0;
         std::vector<double> airL, airR;
