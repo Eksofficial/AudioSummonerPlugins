@@ -12,6 +12,7 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "ThudBass.h"
 #include "ThudParams.h"
 #include <algorithm>
 #include <array>
@@ -108,6 +109,7 @@ namespace thd
             unsigned int hits = 0; float lastStrength = 0.0f, lastPitch = 0.0f;
             float inLevel = 0.0f, outLevel = 0.0f, whoosh = 0.0f, limGr = 0.0f;
             int slots = 2, voices = 0;
+            float bassIn = 0.0f, bassS1 = 0.0f, bassS2 = 0.0f, bassF = 0.0f, bassGr = 0.0f;   // Bass: the low range, the two subs' levels, the tracked Hz, Stabilise's reduction
             float lastHard = 0.0f;                                          // how hard the last hit was (0..1: deeper, lower, saturated)
             float effPitch = 55.0f, effLen = 0.22f, effDrop = 7.0f, effAtt = 0.001f;   // the thump as the controls and Weight make it
             float autoProgress = -1.0f;                                     // Auto Sensitivity: -1 idle, 0..1 listening
@@ -120,7 +122,7 @@ namespace thd
             sr = sampleRate;
             maxDelay = (int) std::lround (0.2605 * sr) + 16;
             for (auto& d : dly) d.assign ((size_t) maxDelay + 1, 0.0);
-            lim.prepareBassSafe (sr, 3.0, 120.0);
+            lim.prepareBassSafe (sr, 3.0, 120.0); bass.prepare (sr);
             ampA = 1.0 - std::exp (-1.0 / (0.002 * sr));
             cached = false;
             reset();
@@ -132,7 +134,7 @@ namespace thd
             for (auto& v : voices) v = Voice();
             swellOsc = Osc(); swellOn = false; lvlSm = 0.0; eS = 0.0;
             f = s = 0.0; lf = lf2 = 0.0; armed = true; cool = 0; pendActive = false; pendLeft = 0; pendPeak = 0.0; pendDry = 0.0; lfAcc = 0.0;
-            for (auto& b : roomLp) b.reset(); for (auto& b : hp25) b.reset(); lfeLp.reset(); detHp.reset(); detLp.reset();
+            for (auto& b : roomLp) b.reset(); for (auto& b : hp25) b.reset(); lfeLp.reset(); detHp.reset(); detLp.reset(); bass.reset(); for (auto& b : swapLp) b.reset(); for (auto& b : swapLp2) b.reset();
             duckSm = 0.0; thumpEnv = 0.0; hits = 0; lastStrength = 0.0; lastPitch = 0.0; inPk = outPk = 0.0; limGr = 1.0;
             fireReq = fireStrongReq = false; whooshT = -1.0; whLp = 0.0; vThump = vSwell = 0.0; pitchNow = 0.0;
             lim.reset(); rng.s = 2463534242u ^ (uint32_t) (seedV * 2654435761u); if (rng.s == 0) rng.s = 1;
@@ -166,6 +168,10 @@ namespace thd
             punch = v[pPunch] * 0.01; gateLin = sk::dbToLin (v[pGate]);
             swFloor = v[pSwFloor]; swTop = std::max (swFloor + 6.0, (double) v[pSwTop]);
             lockMul = v[pLock]; pwidth = v[pPWidth] * 0.01; pwmRate = v[pPwmRate]; pwmDepth = v[pPwmDepth] * 0.01; detune = v[pDetune]; spread = v[pSawSpread] * 0.01;
+            bass.s1On = v[pS1On] > 0.5f; bass.s1Gain = sk::dbToLin (v[pS1Gain]); bass.s1Freq = v[pS1Freq]; bass.s1Follow = v[pS1Mode] > 0.5f; bass.s1Att = v[pS1Att] * 0.001; bass.s1Dec = v[pS1Dec] * 0.001;
+            bass.s2On = v[pS2On] > 0.5f; bass.s2Gain = sk::dbToLin (v[pS2Gain]); bass.s2Freq = v[pS2Freq]; bass.s2Width = v[pS2Width] * 0.01; bass.s2Smooth = v[pS2Smooth] * 0.01 * 0.2; bass.s2Inv = v[pS2Inv] > 0.5f;
+            bass.toneAmt = v[pToneAmt] * 0.01; bass.tube = v[pToneType] < 0.5f; bass.stabAmt = v[pStabAmt] * 0.01; swapAmt = v[pSwapAmt] * 0.01; bassSolo = std::clamp ((int) (v[pBassSolo] + 0.5f), 0, 5);
+            bass.setBands(); for (auto& b : swapLp) b.highpass (sr, v[pSwapFreq]); for (auto& b : swapLp2) b.highpass (sr, v[pSwapFreq]);
             distance = v[pDistance] * 0.01; swellSet = v[pSwell] * 0.01; hardAmt = v[pHardHit] * 0.01; wetOnly = v[pWetOnly] > 0.5f;
             detHp.highpass (sr, v[pHpf]); detLp.lowpass (sr, v[pLpf]);
             for (auto& b : roomLp) { b.lowpass (sr, std::clamp (pitch * 4.0, 150.0, 400.0)); }
@@ -183,6 +189,7 @@ namespace thd
             v.hits = hits; v.lastStrength = (float) lastStrength; v.lastPitch = (float) lastPitch;
             v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.whoosh = whooshT < 0.0 ? 0.0f : (float) (whooshT / kWhooshS);
             v.limGr = (float) (-20.0 * std::log10 (std::max (1.0e-3, lim.gainReduction()))); v.slots = slotsUsed;
+            v.bassIn = (float) bass.vIn; v.bassS1 = (float) bass.vS1; v.bassS2 = (float) bass.vS2; v.bassF = (float) bass.vF; v.bassGr = (float) bass.vGr;
             v.lastHard = (float) lastHard; v.effPitch = (float) snapPitch (effPitch()); v.effLen = (float) effLength(); v.effDrop = (float) effDrop(); v.effAtt = (float) attack;
             int nv = 0; for (const auto& vo : voices) if (vo.on) ++nv; v.voices = nv;
             v.swellDb = (float) (20.0 * std::log10 (eS + 1.0e-9)); v.swellLvl = (float) lvlSm; v.lastPeakDb = (float) (20.0 * std::log10 (lastPeak + 1.0e-9));
@@ -289,6 +296,16 @@ namespace thd
             }
             else { swellOn = false; vSwell = 0.0; }
             tl = hp25[0].process (tl); tc = hp25[1].process (tc); tr = hp25[2].process (tr);
+            // Bass (1.13.0): Sub 1, Sub 2, Tone, Stabilise from the delayed dry sound's lows; Swap takes those lows out of the dry sound below
+            bool soloing = false;
+            if (bass.any() || swapAmt > 0.0)
+            {
+                const double dm = n == 1 ? dry[0] : 0.5 * (dry[0] + dry[1]) + (n >= 6 ? 0.5 * dry[2] : 0.0);
+                const auto bo = bass.process (dm, 1.0 - swapAmt);
+                double add = bo.sum();
+                if (bassSolo > 0) { soloing = true; add = bassSolo == 1 ? bo.s1 : bassSolo == 2 ? bo.s2 : bassSolo == 3 ? bo.tone : bassSolo == 4 ? bo.stab : bo.sum(); tl = tr = 0.0; tc = 0.0; envSum = 0.0; }
+                tc += add;
+            }
             // Make Room: the dry sound's lows go down while a thump plays
             const double dt = duckT;
             duckSm += (dt - duckSm) * (dt > duckSm ? 0.012 : 0.0006);
@@ -298,6 +315,7 @@ namespace thd
             {
                 const double lo = roomLp[c].process (dry[c]);
                 y[c] = dry[c] - lo * (1.0 - gRoom);
+                if (swapAmt > 0.0 && ! (n >= 6 && c == 3)) y[c] += (swapLp2[(size_t) c].process (swapLp[(size_t) c].process (dry[c])) - dry[c]) * swapAmt;    // a 24 dB high-pass, blended in
             }
             // route the thump
             double th[8] = {};
@@ -316,8 +334,8 @@ namespace thd
                     if (n == 8) { th[6] = 0.35 * th[0]; th[7] = 0.35 * th[1]; }
                 }
             }
-            const int lis = (wetOnly && listen == 0) ? 1 : listen;                  // WET ONLY: the thump alone, as Listen > Thump Only
-            for (int c = 0; c < n; ++c) y[c] = lis == 1 ? th[c] * mix : y[c] + th[c] * mix;
+            const int lis = soloing ? 1 : (wetOnly && listen == 0) ? 1 : listen;                  // WET ONLY: the thump alone, as Listen > Thump Only
+            for (int c = 0; c < n; ++c) y[c] = lis == 1 ? th[c] * (soloing ? 1.0 : mix) : y[c] + th[c] * mix;
             if (lis == 2) { for (int c = 0; c < n; ++c) y[c] = c < 2 ? a * 4.0 : 0.0; }
             for (int c = 0; c < n; ++c) y[c] *= outG;
             lim.process (y, n);
@@ -410,6 +428,7 @@ namespace thd
         std::array<double, 256> autoWins {};
         Osc swellOsc; bool swellOn = false; double lvlSm = 0.0, eS = 0.0;
         sk::Rng rng;
+        Bass bass; std::array<sk::Biquad, 8> swapLp, swapLp2; double swapAmt = 0.0; int bassSolo = 0;
         sk::Biquad detHp, detLp, lfeLp; std::array<sk::Biquad, 8> roomLp; std::array<sk::Biquad, 3> hp25;
         double f = 0.0, s = 0.0, lf = 0.0, lf2 = 0.0, fa = 0.01, fr = 0.001, sa = 0.001, srl = 0.0002, pendPeak = 0.0, lfAcc = 0.0;
         bool armed = true, pendActive = false, fireReq = false, fireStrongReq = false, whooshReq = false; int cool = 0, pendLeft = 0;

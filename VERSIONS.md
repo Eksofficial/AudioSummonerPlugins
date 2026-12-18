@@ -96,7 +96,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Warden | 1.8.0 |
 | | | Fray | 1.13.0 |
 | | | Vault | 1.14.0 |
-| | | Thud | 1.12.1 |
+| | | Thud | 1.13.0 |
 | | | Throng | 1.1.0 |
 | | | Conflagration | 0.12.0 |
 | | | Sanctum | 0.12.0 |
@@ -260,6 +260,12 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 - Presets set their own Heft, Smash and Punch; new: Colossus, In your face, Light and airy. Export's card now takes two places.
 - Tests: Heft at 50 % adds 4.4 dB under 120 Hz on average and moves no pad more than 2 LU; everything at full in 7.1 stays finite and
   under -1 dBTP. The level across sample rates may move 2.25 dB (was 2.0: Smash and Punch react to level).
+
+### Thud 1.13.0 (2026-12-18): Bass modules (engine and parameters; no window yet)
+- Owner: "Modify Thud", after the In The Mix Bassmaker page and manual: its functionality and philosophy, not its look. New `ThudBass.h` (plain C++): **Sub 1** (a held sine at a fixed Freq or at the tracked note folded under 80 Hz, level following the input's low range, Attack / Decay), **Sub 2** (a sine an octave under the pitch tracked in a range around Freq, Width, Smooth glide, Invert), **Tone** (Tube or Tape saturation across the input's lows and the generated bass; only the harmonics are added), **Stabilise** (a 4:1 compressor under 150 Hz over lows and bass, make-up following the reduction), **Low-End Swap** (a 24 dB high-pass blended into the dry sound below Swap Below, so the bass replaces its lows) and **Solo Added** (Off, Sub 1, Sub 2, Tone, Stabilise, All Added: only the added signal, dry and thumps muted, Mix ignored). Every generator is gated by the input's low level: silence in is silence out.
+- 18 new parameters appended at the end (`s1on` ... `basssolo`), all automatable and Summoner Link targets; 5 new presets "Bass: ..." (Sub Under Kick, Octave Under Bass, Fatten Thin Bass, Swap Muddy Lows, Tape Warmth). With every module off the old sound is bit for bit unchanged; the generated bass goes through Mix, Route, LFE Send and the limiter. No new latency.
+- `tests/t_bass.cpp` (22 checks on synthetic signals): silence, Sub 1 at its Freq and level, Follow Note, Sub 2 an octave down at 70, 100 and 130 Hz and on a bass with harmonics, Invert, Tone and Tape harmonics, Stabilise down on loud and still on quiet, Swap, Solo, 64 module combinations finite, CPU (10 s: 93 ms off, 130 ms all on).
+- **Not done:** the window has no BASS controls (the kit has three pages and a plate per page; a fourth page needs kit and plate work), no analyzer, no oversampling in Tone, Stabilise's reduction is partial near its split (12 dB split, about 60 % at 60 Hz). Not heard; every level, range and preset is a first guess.
 
 ### Thud 1.12.1 (2026-12-18): Whoosh no longer plays a tone into silence
 - Owner: "whoosh mode will play a continuous tone even when nothing is playing". Cause: a `Swell` value above 0 (the game value; 15 presets in Swell or Swell + Hit mode carry one, e.g. Game Swell Rider) set the whoosh level directly, so the swell tone sounded with no input. Now the value is a ceiling that only sounds while the input is above the Swell Floor (a 6 dB ramp); with Swell 0 nothing changes. Offline: all presets rendered on silence, 15 had output before, 0 now.

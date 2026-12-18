@@ -11,6 +11,9 @@ namespace thd
     inline const char* const kModeNames[3]  = { "Impact", "Whoosh", "Whoosh + Impact" };
     inline const char* const kShapeNames[5] = { "Sine", "Triangle", "Soft Square", "Pulse", "Super Saw" };
     inline const char* const kVelNames[4]   = { "Soft", "Linear", "Hard", "Fixed" };
+    inline const char* const kSubModeNames[2] = { "Fixed", "Follow Note" };
+    inline const char* const kToneNames[2] = { "Tube", "Tape" };
+    inline const char* const kSoloNames[6] = { "Off", "Sub 1", "Sub 2", "Tone", "Stabilise", "All Added" };
     inline const char* const kRouteNames[4] = { "Front", "Centre", "All Round", "LFE Only" };
     inline const char* const kListenNames[3] = { "Off", "Thump Only", "Detector" };
     inline const char* const kScaleNames[5] = { "Chromatic", "Major", "Minor", "Pentatonic", "Fifths" };
@@ -25,6 +28,9 @@ namespace thd
         pHardHit, pWetOnly,                                                                                                          // 1.1.0
         pGDist,                                                                     // the game Distance, shared by every console (SkDistance.h)
         pPunch, pGate, pSwFloor, pSwTop,                                                                                             // 1.7.0
+        pS1On, pS1Gain, pS1Freq, pS1Mode, pS1Att, pS1Dec,                                                                            // 1.13.0: Bass, Sub 1
+        pS2On, pS2Gain, pS2Freq, pS2Width, pS2Smooth, pS2Inv,                                                                        // Sub 2
+        pToneAmt, pToneType, pStabAmt, pSwapAmt, pSwapFreq, pBassSolo,                                                               // Tone, Stabilise, Swap, Solo
         kNumParams
     };
 
@@ -77,6 +83,24 @@ namespace thd
         sk::cont   ("gate",     "Gate",         -80.0f, -20.0f, 0.5f, -50.0f, 1, "dB"),
         sk::cont   ("swfloor",  "Whoosh Floor", -80.0f, -20.0f, 0.5f, -54.0f, 1, "dB"),
         sk::cont   ("swtop",    "Whoosh Top",   -40.0f, 0.0f, 0.5f, -6.0f, 1, "dB"),
+        sk::toggle ("s1on",     "Sub 1",        false),
+        sk::cont   ("s1gain",   "Sub 1 Gain",   -24.0f, 12.0f, 0.1f, -6.0f, 1, "dB"),
+        sk::cont   ("s1freq",   "Sub 1 Freq",   25.0f, 120.0f, 0.5f, 45.0f, 1, "Hz", 50.0f),
+        sk::choice ("s1mode",   "Sub 1 Lock",   kSubModeNames, 0),
+        sk::cont   ("s1att",    "Sub 1 Attack", 1.0f, 200.0f, 1.0f, 20.0f, 0, "ms", 30.0f),
+        sk::cont   ("s1dec",    "Sub 1 Decay",  20.0f, 1000.0f, 1.0f, 150.0f, 0, "ms", 200.0f),
+        sk::toggle ("s2on",     "Sub 2",        false),
+        sk::cont   ("s2gain",   "Sub 2 Gain",   -24.0f, 12.0f, 0.1f, -6.0f, 1, "dB"),
+        sk::cont   ("s2freq",   "Sub 2 Freq",   30.0f, 200.0f, 0.5f, 80.0f, 1, "Hz", 80.0f),
+        sk::cont   ("s2width",  "Sub 2 Width",  0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont   ("s2smooth", "Sub 2 Smooth", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::toggle ("s2inv",    "Sub 2 Invert", false),
+        sk::cont   ("toneamt",  "Tone",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("tonetype", "Tone Type",    kToneNames, 0),
+        sk::cont   ("stabamt",  "Stabilise",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("swapamt",  "Low-End Swap", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("swapfreq", "Swap Below",   40.0f, 200.0f, 1.0f, 100.0f, 0, "Hz", 100.0f),
+        sk::choice ("basssolo", "Solo Added",   kSoloNames, 0),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -158,6 +182,12 @@ namespace thd
             // 1.10: Gate (the quietest hit that triggers)
             { "Voice: Only Loud Hits",   { { pMode, 0 }, { pGate, -32 }, { pPitch, 48 }, { pDrop, -10 }, { pLength, 160 }, { pMix, 70 }, { pWeight, 46 }, { pHpf, 50 }, { pLpf, 5000 }, { pHuman, 12 }, { pSmall, 15 } } },
             { "Voice: Catch Soft Hits",  { { pMode, 0 }, { pGate, -68 }, { pPitch, 55 }, { pDrop, -8 }, { pLength, 120 }, { pMix, 60 }, { pWeight, 48 }, { pHpf, 50 }, { pLpf, 5000 }, { pHuman, 12 }, { pSmall, 15 } } },
+            // 1.13: Bass (Sub 1, Sub 2, Tone, Stabilise, Low-End Swap). Sens 0 and Gate -20: no hit thump, only the bass.
+            { "Bass: Sub Under Kick",    { { pS1On, 1 }, { pS1Freq, 48 }, { pS1Gain, -4 }, { pS1Att, 8 }, { pS1Dec, 120 }, { pStabAmt, 30 }, { pSens, 0 }, { pGate, -20 }, { pRoom, 0 } } },
+            { "Bass: Octave Under Bass", { { pS2On, 1 }, { pS2Freq, 90 }, { pS2Gain, -5 }, { pS2Width, 60 }, { pS2Smooth, 30 }, { pStabAmt, 25 }, { pSens, 0 }, { pGate, -20 }, { pRoom, 0 } } },
+            { "Bass: Fatten Thin Bass",  { { pS1On, 1 }, { pS1Mode, 1 }, { pS1Gain, -6 }, { pS1Att, 15 }, { pS1Dec, 180 }, { pS2On, 1 }, { pS2Gain, -8 }, { pToneAmt, 35 }, { pStabAmt, 40 }, { pSens, 0 }, { pGate, -20 }, { pRoom, 0 } } },
+            { "Bass: Swap Muddy Lows",   { { pS1On, 1 }, { pS1Mode, 1 }, { pS1Gain, -3 }, { pS2On, 1 }, { pS2Gain, -6 }, { pSwapAmt, 100 }, { pSwapFreq, 90 }, { pStabAmt, 35 }, { pSens, 0 }, { pGate, -20 }, { pRoom, 0 } } },
+            { "Bass: Tape Warmth",       { { pToneAmt, 55 }, { pToneType, 1 }, { pStabAmt, 30 }, { pSens, 0 }, { pGate, -20 }, { pRoom, 0 } } },
         };
         return p;
     }
@@ -218,5 +248,5 @@ namespace thd
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-GGGGGGGGGGGGGGGGGGGGGMMMMPPGGGMMGGGGGGGGGMGGG" "MMMMMMMMPPPPPP" "GGGGGGGGG" "GG"; }
+    inline const char* presetGroups() { return "-GGGGGGGGGGGGGGGGGGGGGMMMMPPGGGMMGGGGGGGGGMGGG" "MMMMMMMMPPPPPP" "GGGGGGGGG" "GG" "MMMPP"; }
 }
