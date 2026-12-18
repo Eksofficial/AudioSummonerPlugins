@@ -267,6 +267,11 @@ namespace vslaudit
         if (s == "Big: Stress") return 8.0;
         if (s == "Big: Quiet Floor") return 4.0;
         if (s == "Big: Small Sound Bigger") return 6.0;
+        if (s == "Mix Bus: Fuller") return 2.0;
+        if (s == "Mix Bus: Loud and Open") return 5.0;
+        if (s == "Drums: Crushed Room") return 4.0;
+        if (s == "Extreme: Brickwall Bus") return 6.0;
+        if (s == "Extreme: Wall of Sound") return 7.0;
         if (startsWith (n, "Big: ")) return 4.0;
         return 0.0;
     }

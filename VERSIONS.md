@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.23.0 |
-| | | Vessel | 2.7.1 |
+| | | Vessel | 2.9.0 |
 | | | Exorcist | 2.3.0 |
 | | | Herald | 1.8.0 |
 | | | Coven | 1.9.0 |
@@ -217,6 +217,14 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 - **SMEAR** tool on the pages: each cell moves halfway to the average of its neighbours (wider along time than across bands), so cuts and gilding bleed. True "bend" painting (warping pitch along the page) needs an engine layer and is not done.
 - Motion: a scrub playhead with a comet and sparks, soot falling when you cut, gold sparks rising when you gild, dust when you rub, swirling motes when you smear, a crosshair with a trail of light while you drag the illumination.
 - Tested offline on synthetic signals (an export-style fresh engine renders finite, follows the painting, a chord is not thinner than a note); window drawn on Linux with the built-in pages visible; the drop, export dialog, smear and motion have not been used with a mouse or in a DAW. `docs/ASHES.md`.
+
+### Vessel 2.9.0 (2026-12-18): a stronger transient shaper, a Shape EQ, presets reworked, 25 new
+Feedback: Punch: Sharper Hits did almost nothing, the EQ did almost nothing without alt-click, and full mixes came out worse, not fuller.
+- **Splash and Pool work**: the transient detector ran its fast layer under its slow one, so a hit never lifted it (Sharper Hits measured -0.04 dB front against body on kicks and snares in the mix). Both layers are rebuilt per zone (slow attack 30 / 20 / 12 ms, release 140 / 100 / 70 ms; fast release 12 / 5 / 3 ms) and the gain mapping is stronger (Splash up to 8x). Sharper Hits now lifts the front 5 dB on the same mix; Tails: Tighter and Drums: Gated Tail cut the tail. Old sessions that use Splash or Pool sound stronger.
+- **Shape card (new, always on)**: Shape Low (shelf 110 Hz), Body (bell 320 Hz), Presence (bell 3 kHz) and Air (shelf 9 kHz), each -18 to +18 dB, ahead of the tank. A plain EQ for bold tones; the tank EQ only acts on hot bands. Five cards per row; Output moved beside the Ceiling.
+- **Presets**: 15 reworked (Shape bands, stronger Splash and Pool, parallel and clip for fullness, Big and Loud keep their hits) and 25 new in Shape, Mix Bus, Drums, Vocal, Creative and Extreme. All levels refitted; 76 presets, 76 intents pass (`tests/t_presets.cpp`).
+- **Aliasing**: the report could not be reproduced. On steady tones Heat, Clip, Push and the limiter fold back under -105 dB; Sizzle (-50 to -58 dB) and Storm (-59 to -65 dB) are the only measurable foldover. Tell me which preset.
+- Synthetic signals only: not heard, not run in a DAW.
 
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.
