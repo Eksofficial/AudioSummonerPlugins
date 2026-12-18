@@ -35,7 +35,7 @@ jobs:
     if: ${{ inputs.windows }}
     runs-on: windows-latest
     steps:
-      # only what CMake reads: website/ (200 MB of manuals and screenshots), docs/ and tools/ are not fetched
+      # only what CMake reads (retired/ too: Upmix71 includes the retired Canopy engine); website/ (200 MB), docs/ and tools/ are not fetched
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
@@ -43,6 +43,7 @@ jobs:
             Common
             plugins
             presets
+            retired
           sparse-checkout-cone-mode: false
 
       - name: Read version
@@ -82,7 +83,7 @@ jobs:
       CMAKE_OBJC_COMPILER_LAUNCHER: ccache
       CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
     steps:
-      # only what CMake reads: website/ (200 MB of manuals and screenshots), docs/ and tools/ are not fetched
+      # only what CMake reads (retired/ too: Upmix71 includes the retired Canopy engine); website/ (200 MB), docs/ and tools/ are not fetched
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
@@ -90,6 +91,7 @@ jobs:
             Common
             plugins
             presets
+            retired
           sparse-checkout-cone-mode: false
 
       - name: Install ccache
@@ -155,7 +157,7 @@ jobs:
     if: ${{ inputs.linux }}
     runs-on: ubuntu-latest
     steps:
-      # only what CMake reads: website/ (200 MB of manuals and screenshots), docs/ and tools/ are not fetched
+      # only what CMake reads (retired/ too: Upmix71 includes the retired Canopy engine); website/ (200 MB), docs/ and tools/ are not fetched
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
@@ -163,6 +165,7 @@ jobs:
             Common
             plugins
             presets
+            retired
           sparse-checkout-cone-mode: false
 
       - name: Read version
