@@ -104,10 +104,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
 | | | Carrion | 0.7.0 |
-| | | Blinkstep | 0.1.0 |
+| | | Blinkstep | 0.4.0 |
 | | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
-| | | Ashes | 0.1.0 |
+| | | Ashes | 0.3.0 |
 | DownmixCheck | 1.13.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
@@ -190,6 +190,33 @@ Same check as the others. Presets only: no parameter, engine or window change; t
 
 ### Vessel 2.7.1 (2026-12-17): the gear panel fits the window
 - The gear's panel was one column of 12 rows (330 px tall); under the window's top edge the callout was cut short and the last rows (Wall Height, Wall Leak, Lock) were drawn outside it, over the cards. It is now two columns of six rows (about 170 px). Layout only; the sound is unchanged.
+
+### Ashes 0.2.0 (2026-12-18): the pages play, Stretch and Scatter
+- Audit: the pages were pictures, painting was the only hands-on tool, and nothing in the window said so. Now PLAY / SOOT / GILD / RUB tools and a brush size sit in each page's corner; PLAY scrubs the sound under the pointer; undo goes back 24 strokes; pressing and dragging the illumination moves Blend (across) and Formant (up and down).
+- New parameters Stretch and Scatter (Gilded, Tapestry), four presets; Brightness and Pluck moved to the Tone card on BODY. `docs/ASHES.md`. Engine tested offline on synthetic sound; window drawn on Linux; scrubbing, brush and drag not used with a mouse; not heard.
+
+### Blinkstep 0.4.0 (2026-12-18): Hands Off
+- New **HANDS OFF** button with **Push** (Energy) and **Vary** (Variety) dials. Live, it listens (hits per second and their gap, level trend, brightness, stereo width) and chooses the trigger (grid when the song plays, hits otherwise), Every, Slice, Repeats, Roll, Tail (30 ms on hits, so the attack stays dry), Path, Width and, in Gate mode, the Rate, Pattern and Depth. A rising sound starts a Build that lasts as long as the rise is likely to; a drop ends it. A choice has to come twice running before it is used, and Vary rerolls only every 6 to 36 s, so it does not flicker. Turn it off and your own settings are back. The room shows what it hears and chose.
+- Game takes: with Hands Off on, each take reads the whole kept sound first (hit count and gaps, whether it rises and where it peaks), picks the trigger, a slice in ms sized to the sound, repeats, roll, build time equal to a rising sound's length and a curve from where it peaks; Vary makes every take read it differently.
+- New parameters Hands Off (off), Push (50), Vary (35): existing sessions and presets are unchanged.
+- Tested offline on synthetic signals (hit trains, rising noise, a one-shot): the listener counts 4 hits a second as 4, hears a rise once, busy material gets finer slices, Push raises repeats, Vary 0 repeats and Vary 100 differs, live it picks Hits and stutters a hit train, takes finite and different. Every threshold is a first guess: not heard, not run in a DAW. Not done: a look-ahead (latency) mode that sees the next hit. `docs/BLINKSTEP.md`.
+
+### Blinkstep 0.3.0 (2026-12-18): Build Curve, SHAPES, a living room
+- New **Build Curve** (-100 to 100 %, default 0 = as before): bends how Build rises (slow start or early rush). **Tail** moved from card III to the stutter plate. A **SHAPES** button puts ready-made drawings in the room: gate steps (Heartbeat, Stumble, Swell, Ramp up/down, Staircase, Zipper, Pulse and rest, Dice) and paths (Figure 8, Star, Zigzag, Pendulum, Tunnel, Orbit in, Square, Round the room, Wander dice), or clears the drawing.
+- Motion in the room (off when animations are off): a comet trail, ripples where each repeat lands, embers, spokes that kick when their step plays with a sweep fan, pulsing path points, a burst when you place one.
+- Tested offline on synthetic signals (Build Curve changes the step count of a free-rate gate: +100 -> 13, 0 -> 17, -100 -> 41 over 2 s); window drawn on Linux; the motion and the menu have not been seen running or used with a mouse. Existing sessions load unchanged. `docs/BLINKSTEP.md`.
+
+### Blinkstep 0.2.0 (2026-12-18): draw the path and the steps on the room
+- Audit: the room was a picture; the path and the gate pattern were fixed lists. Now you click the room to draw the stutter's path (Path Drawn, up to 8 places) and drag round it to draw the gate's steps (Pattern Drawn, a level per step, 0 to 100 %). Saved with the session, used by the game takes. Colour Amount's label no longer truncates.
+- Tested offline on synthetic signals (path visited, saved text round trip, steps full, shut and half, a take follows the drawn path); window drawn on Linux; the drawing has not been used with a mouse and nothing is heard. `docs/BLINKSTEP.md`.
+
+### Ashes 0.3.0 (2026-12-18): drop anywhere, the built-in pages at once, export, smear, motion
+- **Drag and drop on the whole illumination**: one file goes to the first page still holding a built-in sound, two fill A then B (dropped on a page, the first goes there and the second to the other). The illumination dims and pulses a gold border while a file is over it.
+- **The pages draw the built-in sounds as soon as the window opens**: a private engine reads them in the background when the host has not played a block yet; it is dropped once the live view arrives.
+- **EXPORT WAV** chip on the illumination: a held note (middle C, 3 s and release), a chord (C E G) or a low note, rendered offline on a private engine from your sounds, painting and settings.
+- **SMEAR** tool on the pages: each cell moves halfway to the average of its neighbours (wider along time than across bands), so cuts and gilding bleed. True "bend" painting (warping pitch along the page) needs an engine layer and is not done.
+- Motion: a scrub playhead with a comet and sparks, soot falling when you cut, gold sparks rising when you gild, dust when you rub, swirling motes when you smear, a crosshair with a trail of light while you drag the illumination.
+- Tested offline on synthetic signals (an export-style fresh engine renders finite, follows the painting, a chord is not thinner than a note); window drawn on Linux with the built-in pages visible; the drop, export dialog, smear and motion have not been used with a mouse or in a DAW. `docs/ASHES.md`.
 
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.
@@ -1719,7 +1746,7 @@ The three were plain JUCE buttons (system font, flat navy). They are now `MzText
 
 ### Host hang fix: every kit plugin (2026-12-18; compiled with JUCE 8.0.6 on Linux for Vessel, Aether and Hallmark; the hang itself is a Windows loader-lock case, not reproduced here, not tested in REAPER)
 - Owner: some plugins keep REAPER running in the background after it closes, so it must be force closed. Cause (most likely): the window's stone texture is built on a worker thread that a static destructor joined while the host unloaded the plugin; on Windows that runs under the loader lock, and a build still running could not finish, so the host hung. Fix: the textures are never destroyed, and every editor (`SkUI.h`, `SkRite.h`, `SkCantrip.h`) joins the worker when it closes, on the message thread. No sound or look changes. If REAPER still stays open with a plugin that has no window open, send its name: the next suspects are the render, stem and Link threads.
-- PATCH bump of every plugin that uses these editors: Aether 1.20.1, Biome 1.3.1, Cataclysm 2.5.1, Conflagration 0.13.1, Conflux 1.23.1, Coven 1.9.1, Delve 1.4.1, Exorcist 2.3.1, Herald 1.8.1, Masquerade 2.3.1, Orbit 1.4.1, Puppeteer 1.9.1, Revenant 2.3.1, Slumber 0.18.1, Vessel 2.8.1, Beastiary 1.34.1, Siegecraft 2.13.1, Castbound 1.19.1, Lich 3.7.1, Loot 2.9.1, Harbinger 1.23.1, Liturgy 1.18.1, Bonecrawl 1.16.1, Bramble 1.9.1, Crema 1.0.2, Gnomicide 1.13.1, GoblinGate 1.13.1, Hallmark 1.6.1, Leyline 1.8.1, Mimic 1.15.1, Sieve 1.13.1, SirLongbody 1.14.1, Changeling 1.16.1, Congregation 1.16.1, Corruption 1.15.1, Farcall 3.3.1, Grindstone 1.16.1, Ono 1.12.1, Ouroboros 1.18.1, Tongues 1.13.1, Wayfarer 1.12.1, BellOfSilence 1.7.1, Blinkstep 0.1.1, Horizon 1.3.1, Reach 1.3.1, Reaver 2.3.1, Shellshock 2.2.1, Starchaser 1.4.1, Throng 1.1.1, Anvil 1.18.1, Prism 2.30.1, Reckoner 1.25.1, Fray 1.13.1, Temper 2.25.1, Warden 1.8.1, Ashes 0.1.1, Carrion 0.7.1, Forged 0.6.2, Gurdy 0.6.1, Pestilence 0.5.1, Sanctum 0.14.1
+- PATCH bump of every plugin that uses these editors: Aether 1.20.1, Biome 1.3.1, Cataclysm 2.5.1, Conflagration 0.13.1, Conflux 1.23.1, Coven 1.9.1, Delve 1.4.1, Exorcist 2.3.1, Herald 1.8.1, Masquerade 2.3.1, Orbit 1.4.1, Puppeteer 1.9.1, Revenant 2.3.1, Slumber 0.18.1, Vessel 2.8.1, Beastiary 1.34.1, Siegecraft 2.13.1, Castbound 1.19.1, Lich 3.7.1, Loot 2.9.1, Harbinger 1.23.1, Liturgy 1.18.1, Bonecrawl 1.16.1, Bramble 1.9.1, Crema 1.0.2, Gnomicide 1.13.1, GoblinGate 1.13.1, Hallmark 1.6.1, Leyline 1.8.1, Mimic 1.15.1, Sieve 1.13.1, SirLongbody 1.14.1, Changeling 1.16.1, Congregation 1.16.1, Corruption 1.15.1, Farcall 3.3.1, Grindstone 1.16.1, Ono 1.12.1, Ouroboros 1.18.1, Tongues 1.13.1, Wayfarer 1.12.1, BellOfSilence 1.7.1, Blinkstep 0.1.1, Horizon 1.3.1, Reach 1.3.1, Reaver 2.3.1, Shellshock 2.2.1, Starchaser 1.4.1, Throng 1.1.1, Anvil 1.18.1, Prism 2.30.1, Reckoner 1.25.1, Fray 1.13.1, Temper 2.25.1, Warden 1.8.1, Ashes 0.3.1, Carrion 0.7.1, Forged 0.6.2, Gurdy 0.6.1, Pestilence 0.5.1, Sanctum 0.14.1
 
 ### Vessel 2.8.0: a stronger transient shaper and Match (2026-12-17; engine and 51 presets tested offline on synthetic signals and white noise (`tests/t_presets.cpp`, `tests/t_sweep.cpp`); not built for a DAW, not heard)
 - Splash and Pool rebuilt: a 0.5 dB dead zone (was 1.5), a stronger slope (Splash 3x up, 1.7x down; Pool 1.7x), up to 24 dB with a soft curve (was 12 dB hard), a slow reference of 45 ms / 350 ms (was 15 / 120) so the shaping lasts the whole hit, and the transient gain follows in 1.5 ms whatever the Liquid. On pulsed white noise Splash +100 raises crest about 12 dB, Pool +/-100 moves the loudness range by about 20 dB. Sessions and presets that use Splash or Pool sound different.

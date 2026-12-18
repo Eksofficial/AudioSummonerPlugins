@@ -1,4 +1,4 @@
-# Ashes (0.1.0)
+# Ashes (0.2.0)
 
 A resynthesis instrument in the spirit of Harmor: drop up to two sounds (pages A and B, up to 30 s each, saved with the session),
 Ashes reads them and plays them back from MIDI, rebuilt by one of four methods. Blend morphs A into B. Group `instruments`. Kit
@@ -85,8 +85,19 @@ The house's wide Hand (`sk::ui::Editor`, frame 3) in the soft skin, ember gold. 
   curve, a candle per note, the drift's phase, an urn that glows with the level).
 - Card effects on at Calm with Ashes's own ON / OFF switch in the gear; a card wakes while the pointer is on it.
 
+## 0.2.0: hands on the sound
+- **The pages play.** Each page has four tools in its corner. PLAY (the default): press and drag across the page and the held note follows your pointer through the sound (the engine glides the note's position to the pointer in about 25 ms, even with Freeze on). SOOT cuts, GILD raises, RUB takes paint off; Shift or right-drag still gilds and Alt-drag still rubs. The last chip is the brush size (1 to 4, click or scroll over the page); size 1 is the old brush.
+- **Undo goes 24 strokes back** (RESTORE PAGES is one stroke too).
+- **Press and drag the illumination**: left to right is Blend from A to B, up and down is Formant (plus or minus an octave); a plain press only plays.
+- **Stretch** (Gilded, Tapestry): partial n sits at n^(1 + 0.35 x Stretch) times the note, so +100 % is a bar or a bell and -100 % squeezes the harmonics into a cluster; the sound's vowels follow the new places. **Scatter**: every partial gets its own fixed place off the series, up to a semitone. Both are saved parameters on the Relic card; Brightness and Pluck moved to the Tone card on the BODY page to make room.
+- Four presets: Voice into bell, Struck bar choir, Swarm of ghosts, Squeezed throat.
+- Tested offline (synthetic): Stretch 0 changes nothing, Stretch and Scatter change Gilded and Tapestry and stay finite, the scrubbed note settles on the pointer (0.9 then 0.1) and stays there after the pointer leaves.
+
 ## To do
 - A build to play it, then tuning from listening notes (every level, default and preset is a first guess).
 - Pages for words: more tables, or tables cut at the sound's own pitch frame by frame.
-- An undo for the painting beyond the last stroke; a brush size.
-- Export: render a held note or a phrase to WAV.
+- Bend painting (pitch warp along a page; needs an engine layer). Smear is done (0.3.0).
+- Export of a phrase (0.3.0 exports a held note, a chord or a low note).
+
+## 0.3.0
+Drop sounds anywhere on the illumination (one fills the first built-in page, two fill A and B). The pages show the built-in sounds at once (a private engine reads them while the host is idle). EXPORT WAV renders a note or chord offline. The SMEAR tool bleeds paint into its neighbours. The pages and illumination are animated (scrub playhead, soot, gold, dust, motes, drag crosshair).

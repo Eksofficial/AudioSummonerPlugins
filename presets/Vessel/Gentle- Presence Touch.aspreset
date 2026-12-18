@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<AudioSummonerPreset plugin="Vessel" name="Gentle: Presence Touch" version="1" seed="0">
+  <Param id="amount" value="60"/>
+  <Param id="focus" value="20"/>
+  <Param id="threshold" value="1.5"/>
+  <Param id="range" value="8"/>
+  <Param id="bands" value="0"/>
+  <Param id="lift" value="0"/>
+  <Param id="liquid" value="4"/>
+  <Param id="speed" value="50"/>
+  <Param id="cross1" value="250"/>
+  <Param id="cross2" value="2500"/>
+  <Param id="wall3" value="0"/>
+  <Param id="walls" value="1"/>
+  <Param id="wallHeight" value="90"/>
+  <Param id="wallLeak" value="12"/>
+  <Param id="loudness" value="0"/>
+  <Param id="squash" value="0"/>
+  <Param id="dynThresh" value="-18"/>
+  <Param id="splash" value="0"/>
+  <Param id="pool" value="0"/>
+  <Param id="hush" value="0"/>
+  <Param id="low" value="0"/>
+  <Param id="mid" value="0"/>
+  <Param id="high" value="0"/>
+  <Param id="heat" value="0"/>
+  <Param id="heatStyle" value="0"/>
+  <Param id="sizzle" value="0"/>
+  <Param id="storm" value="0"/>
+  <Param id="mix" value="100"/>
+  <Param id="output" value="-2.9"/>
+  <Param id="ceiling" value="-0.3"/>
+  <Param id="listen" value="0"/>
+  <Param id="take" value="0"/>
+  <Param id="zsplash1" value="0"/>
+  <Param id="zsplash2" value="0"/>
+  <Param id="zsplash3" value="0"/>
+  <Param id="zpool1" value="0"/>
+  <Param id="zpool2" value="0"/>
+  <Param id="zpool3" value="0"/>
+  <Param id="push" value="0"/>
+  <Param id="clip" value="0"/>
+  <Param id="materials" value="0"/>
+  <Param id="material" value="0"/>
+  <Param id="match" value="0"/>
+</AudioSummonerPreset>

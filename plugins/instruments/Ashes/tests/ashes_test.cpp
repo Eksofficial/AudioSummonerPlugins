@@ -142,6 +142,47 @@ int main (int argc, char** argv)
         }
     }
 
+    // 1b. 0.2.0: Stretch, Scatter and scrubbing
+    {
+        auto render = [&] (int method, int param, float val)
+        {
+            Rig q; q.set (pMethod, (float) method); q.set (pEnd, endLoop); if (param >= 0) q.set (param, val);
+            q.d->midiEvent (1, 1, 57, 100);
+            std::vector<float> L, R; q.run ((int) (sr * 1.5), L, R);
+            return L;
+        };
+        for (int m : { (int) mGilded, (int) mTapestry })
+        {
+            const auto base = render (m, -1, 0), same = render (m, pStretch, 0);
+            CHECK (base == same, "%s: Stretch 0 changes the sound", kMethodChoices[m]);
+            for (int par : { (int) pStretch, (int) pScatter })
+                for (float v : { -100.0f, 100.0f })
+                {
+                    if (par == pScatter && v < 0) continue;
+                    const auto x = render (m, par, v);
+                    double d = 0; for (size_t i = 0; i < x.size(); ++i) d += std::abs (x[i] - base[i]);
+                    const double lv = rms (x, (size_t) (sr * 0.2));
+                    CHECK (finite (x) && lv > 0.003 && lv < 1.0, "%s: param %d at %.0f: level %.4f", kMethodChoices[m], par, v, lv);
+                    CHECK (d / (double) x.size() > 1e-3, "%s: param %d at %.0f does nothing (%.5f)", kMethodChoices[m], par, v, d / (double) x.size());
+                }
+        }
+        // scrubbing: with the pointer at 90 % the note's position settles there, at 10 % it goes back, and leaving it returns to normal reading
+        Rig q; q.set (pSpeed, 100); q.set (pEnd, endLoop); q.d->midiEvent (1, 1, 60, 100);
+        std::vector<float> L, R; q.run (4800, L, R);
+        q.d->event (Dsp::evScrub, 0.9f, 0, 0); q.run ((int) (sr * 0.3), L, R);
+        Dsp::View v; q.d->fillView (v);
+        double u1 = 0; for (int i = 0; i < kVoices; ++i) if (v.vOn[(size_t) i]) u1 = v.vPos[(size_t) i];
+        q.d->event (Dsp::evScrub, 0.1f, 0, 0); q.run ((int) (sr * 0.3), L, R);
+        q.d->fillView (v);
+        double u2 = 0; for (int i = 0; i < kVoices; ++i) if (v.vOn[(size_t) i]) u2 = v.vPos[(size_t) i];
+        CHECK (std::abs (u1 - 0.9) < 0.02 && std::abs (u2 - 0.1) < 0.02, "scrub: positions %.3f and %.3f", u1, u2);
+        q.d->event (Dsp::evScrubOff, 0, 0, 0); q.run ((int) (sr * 0.3), L, R);
+        q.d->fillView (v);
+        double u3 = 0; for (int i = 0; i < kVoices; ++i) if (v.vOn[(size_t) i]) u3 = v.vPos[(size_t) i];
+        CHECK (std::abs (u3 - u2) > 0.01, "scrub: the note does not move on after the pointer leaves");
+        CHECK (finite (L) && finite (R), "scrub non-finite");
+    }
+
     // 2. the same seed renders the same; the parameters at rest leave Gilded as it is
     {
         std::vector<float> a, b, x, y;
@@ -224,6 +265,33 @@ int main (int argc, char** argv)
             writeWav (std::string (argv[2]) + "/" + kMethodChoices[m] + ".wav", L, sr);
             std::printf ("speech through %-9s root %.1f Hz, note %d, rms %.3f (original %.3f)\n", kMethodChoices[m], root, note, rms (L), rms (s48));
         }
+    }
+
+    // 1c. 0.3.0: the export path (a fresh engine fed a packed copy of the sounds, the painting and the settings) is finite and follows the painting
+    {
+        Rig src; std::vector<float> snd; for (int i = 0; i < 24000; ++i) snd.push_back (0.4f * (float) std::sin (i * 0.0613) * (1.0f - i / 24000.0f));
+        src.load (0, snd);
+        const int cap = src.d->memSlotCap();
+        auto render = [&] (const std::string& mask, int nChord)
+        {
+            auto d = std::make_unique<Dsp>(); d->prepare (48000.0);
+            const int len = (int) src.d->memMeta()[0];
+            std::copy (src.d->memAudio().begin(), src.d->memAudio().begin() + len, d->memAudio().begin());
+            d->memMeta()[0] = (float) len; d->memMeta()[1] = 1.0f; d->memMeta()[2] = 1.0f;
+            d->memorySwapped(); d->finishAnalysis(); d->loadExtra (mask); d->regenerate (7); d->setParams (src.p.data());
+            for (int k = 0; k < nChord; ++k) d->midiEvent (1, 0, 60 + 4 * k, 100);
+            std::vector<float> L; double out[8];
+            for (int i = 0; i < 48000; ++i) { if ((i & 63) == 0) d->setParams (src.p.data()); d->process (0, 0, out); L.push_back ((float) out[0]); }
+            return L;
+        };
+        (void) cap;
+        std::string clear = "ashes1:", cut = "ashes1:";
+        for (size_t i = 0; i < (size_t) (kMaskCols * kB); ++i) { clear += "80"; cut += "00"; }
+        auto a = render (clear, 1), b = render (cut, 1), ch = render (clear, 3);
+        CHECK (finite (a) && finite (b) && finite (ch), "export render non-finite");
+        CHECK (rms (a) > 0.002, "export render silent (%.4f)", rms (a));
+        CHECK (rms (b) < rms (a) * 0.5, "export render ignores the painting (%.4f vs %.4f)", rms (b), rms (a));
+        CHECK (rms (ch) > rms (a) * 0.8, "export chord thinner than a note");
     }
 
     std::printf (fails == 0 ? "ALL PASSED\n" : "%d FAILED\n", fails);
