@@ -20,6 +20,7 @@ namespace dlv
         auto at = [&] (int k) -> float& { return params[(size_t) lp (loc, k)]; };
         params[(size_t) pLoc] = (float) (loc + 1);
         params[(size_t) pDry] = 0.0f; params[(size_t) pRun] = 1.0f; params[(size_t) pTension] = 0.0f; params[(size_t) pCombat] = 0.0f;
+        params[(size_t) pRest] = 0.0f; params[(size_t) pBloodied] = 0.0f;   // (the loops are the place itself; the table's states stay out)
         switch (state)
         {
             case loopCalm:   at (lDread) = std::min (at (lDread), 12.0f); break;

@@ -1,7 +1,8 @@
 #pragma once
 
-// Delve parameter table and presets: eight places to explore, each a synthesized bed (drone, air, weight), events and an enemy,
-// with a tension that builds, a combat, travel between places and one-shots. Nothing here uses a recording.
+// Delve parameter table and presets: eight places for a D&D session (a tavern, a forest, a dungeon, a dragon's lair...), each a
+// synthesized bed (drone, air, weight, the terrain's textures), events and a creature, with a danger that builds, a battle in rounds
+// (initiative, rounds, bloodied, victory), a rest, travel between places and eight cues. Nothing here uses a recording.
 
 #include "SkParams.h"
 #include <deque>
@@ -13,13 +14,26 @@ namespace dlv
     constexpr int kLoc = 8;       // places
     constexpr int kLP  = 18;      // settings of one place
 
-    inline const char* const kKindNames[10]    = { "Cave", "Crypt", "Forest", "Marsh", "Storm", "Sea", "Ruins", "Hall", "Void", "Mountain" };
+    // 1.5: names for a D&D table. The first ten kinds, six creatures and nine event kinds keep their old sound and number (projects
+    // and presets that chose them still get them); the rest are new.
+    constexpr int kKinds = 16, kEnemies = 9, kEvents = 12, kStates = 6;
+    inline const char* const kKindNames[kKinds]  = { "Cavern", "Crypt", "Forest", "Swamp", "Storm", "Coast", "Ruins", "Castle Hall", "Abyss", "Mountain Pass",
+                                                     "Tavern", "Dungeon", "Wizard Tower", "Feywild", "Underdark", "Dragon's Lair" };
     inline const char* const kChordNames[8]    = { "Root", "Fifth", "Minor", "Diminished", "Cluster", "Sus", "Octaves", "Tritone" };
-    inline const char* const kEventNames[9]    = { "Mixed", "Drips", "Creaks", "Knocks", "Whispers", "Scrapes", "Chimes", "Roars", "Metal" };
-    inline const char* const kEnemyNames[6]    = { "None", "Breather", "Skitter", "Growler", "Stalker", "Horde" };
+    inline const char* const kEventNames[kEvents] = { "Mixed", "Drips", "Creaks", "Knocks", "Whispers", "Scrapes", "Bells", "Roars", "Chains", "Birds", "Frogs", "Clinks" };
+    inline const char* const kEnemyNames[kEnemies] = { "None", "Ghost", "Spiders", "Beast", "Stalker", "Orc Horde", "Undead", "Dragon", "Aberration" };
     inline const char* const kTravelNames[4]   = { "Fade", "Door", "Stinger", "Cut" };
-    inline const char* const kStateNames[5]    = { "CALM", "UNEASY", "HUNTED", "COMBAT", "AFTERMATH" };
-    inline const char* const kPadNames[8]      = { "ROAR", "SLAM", "STING", "RUMBLE", "SCREAM", "TOLL", "WHISPERS", "SHATTER" };
+    inline const char* const kStateNames[kStates] = { "EXPLORING", "UNEASY", "HUNTED", "COMBAT", "AFTERMATH", "RESTING" };
+    // the eight table cues (one-shots)
+    inline const char* const kPadNames[8]      = { "CRIT HIT", "CRIT MISS", "TRAP", "DOOR", "SECRET", "SPELL", "REVEAL", "ROAR" };
+    inline const char* const kPadTips[8]       = { "A critical hit: a blade bites into steel and bone, with a heavy thump.",
+                                                   "A critical miss: a wild swing at the air, then a dropped weapon clattering on stone.",
+                                                   "A trap is sprung: a click, a rattle of chain and a slam.",
+                                                   "A heavy door: the latch, a long creak and the thud of it opening.",
+                                                   "A secret is found: a rising shimmer and a bell.",
+                                                   "A spell is cast: a rush of air that rises into a burst of light and a boom.",
+                                                   "A dramatic reveal: a dread sting, a dissonant swell and a hit.",
+                                                   "A dragon roars: a huge throat, a roar on top and the ground rumbling." };
 
     enum Global
     {
@@ -39,10 +53,13 @@ namespace dlv
     };
 
     constexpr int lp (int loc, int k) { return kGlobals + loc * kLP + k; }
-    constexpr int kNumParams = kGlobals + kLoc * kLP;
+    // 1.5: the encounter (after the places, so every older parameter keeps its number for the Summoner Link and automation)
+    enum Encounter { pRound = kGlobals + kLoc * kLP, pRoundSwell, pBloodied, pRest, kParamsEnd };
+    constexpr int kNumParams = kParamsEnd;
 
-    enum Command { cmdPad0 = 0, cmdResolve = 10 };   // 0..7 the one-shots
-    enum State { sCalm = 0, sUneasy, sHunted, sCombat, sAftermath };
+    // 0..7 the table cues; Initiative, Next Round and Victory play their cue (the editor also sets Combat and Round)
+    enum Command { cmdPad0 = 0, cmdResolve = 10, cmdInitiative = 11, cmdRound = 12, cmdVictory = 13 };
+    enum State { sCalm = 0, sUneasy, sHunted, sCombat, sAftermath, sResting };
 
     inline const char* keep (const std::string& s)
     {
@@ -55,14 +72,14 @@ namespace dlv
     struct LocDef { int kind, root, chord, dread, enemy, evKind; };
     inline const LocDef kLocDefs[kLoc] =
     {
-        { 0,  3, 1, 20, 1, 0 },   // Cave
-        { 1,  2, 2, 45, 3, 0 },   // Crypt
-        { 2,  7, 0, 10, 2, 0 },   // Forest
-        { 3,  5, 1, 35, 1, 0 },   // Marsh
-        { 6,  9, 5, 40, 4, 0 },   // Ruins
-        { 7,  0, 6, 30, 3, 0 },   // Hall
-        { 5,  4, 0, 15, 0, 0 },   // Sea
-        { 8,  1, 4, 70, 5, 0 },   // Void
+        { 10, 7, 5,  5, 0, 0 },   // Tavern (the party sets out)
+        { 2,  7, 0, 15, 3, 0 },   // Forest (a beast)
+        { 11, 2, 2, 35, 2, 0 },   // Dungeon (spiders)
+        { 1,  2, 2, 50, 6, 0 },   // Crypt (undead)
+        { 0,  3, 1, 30, 5, 0 },   // Cavern (an orc horde)
+        { 14, 1, 4, 60, 8, 0 },   // Underdark (an aberration)
+        { 12, 9, 6, 30, 1, 0 },   // Wizard Tower (a ghost)
+        { 15, 0, 3, 80, 7, 0 },   // Dragon's Lair
     };
 
     inline const std::vector<sk::ParamInfo>& paramVec()
@@ -71,21 +88,21 @@ namespace dlv
         {
             std::vector<sk::ParamInfo> p =
             {
-                sk::cont   ("loc",       "Location",     1.0f, 8.0f, 1.0f, 1.0f, 0, ""),
+                sk::cont   ("loc",       "Place",     1.0f, 8.0f, 1.0f, 1.0f, 0, ""),
                 sk::choice ("travel",    "Travel",       kTravelNames, 0),
                 sk::cont   ("travelt",   "Travel Time",  0.2f, 30.0f, 0.1f, 5.0f, 1, "s", 6.0f),
                 sk::cont   ("tension",   "Tension",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
-                sk::cont   ("threat",    "Threat",       0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+                sk::cont   ("threat",    "Menace",       0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
                 sk::cont   ("rise",      "Tension Rise", 1.0f, 120.0f, 1.0f, 20.0f, 0, "s", 20.0f),
                 sk::cont   ("fall",      "Tension Fall", 1.0f, 120.0f, 1.0f, 8.0f, 0, "s", 20.0f),
                 sk::toggle ("combat",    "Combat",       false),
-                sk::cont   ("bpm",       "Combat Tempo", 70.0f, 180.0f, 1.0f, 112.0f, 0, "bpm"),
-                sk::cont   ("combatlvl", "Combat Level", -24.0f, 6.0f, 0.1f, -3.0f, 1, "dB"),
+                sk::cont   ("bpm",       "Battle Tempo", 70.0f, 180.0f, 1.0f, 112.0f, 0, "bpm"),
+                sk::cont   ("combatlvl", "Battle Level", -24.0f, 6.0f, 0.1f, -3.0f, 1, "dB"),
                 sk::cont   ("duck",      "Duck",         0.0f, 100.0f, 1.0f, 55.0f, 0, "%"),
                 sk::cont   ("after",     "Aftermath",    0.0f, 60.0f, 1.0f, 14.0f, 0, "s", 15.0f),
                 sk::cont   ("loop",      "Loop Length",  8.0f, 40.0f, 0.5f, 20.0f, 1, "s", 20.0f),
                 sk::cont   ("seed",      "Seed",         0.0f, 999.0f, 1.0f, 7.0f, 0, ""),
-                sk::cont   ("onelvl",    "One-Shot Level", -24.0f, 6.0f, 0.1f, -2.0f, 1, "dB"),
+                sk::cont   ("onelvl",    "Cue Level", -24.0f, 6.0f, 0.1f, -2.0f, 1, "dB"),
                 sk::cont   ("width",     "Width",        0.0f, 100.0f, 1.0f, 80.0f, 0, "%"),
                 sk::toggle ("run",       "Run",          true),
                 sk::cont   ("dry",       "Dry",          0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
@@ -97,7 +114,7 @@ namespace dlv
                 const auto& d = kLocDefs[l];
                 auto id = [l] (const char* s) { return keep ("l" + std::to_string (l + 1) + s); };
                 auto nm = [l] (const char* s) { return keep ("Place " + std::to_string (l + 1) + " " + s); };
-                p.push_back (sk::choice (id ("kind"),   nm ("Kind"),        kKindNames, d.kind));
+                p.push_back (sk::choice (id ("kind"),   nm ("Terrain"),        kKindNames, d.kind));
                 p.push_back (sk::cont   (id ("level"),  nm ("Bed Level"),   -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"));
                 p.push_back (sk::cont   (id ("drone"),  nm ("Drone"),       0.0f, 100.0f, 1.0f, 60.0f, 0, "%"));
                 p.push_back (sk::cont   (id ("root"),   nm ("Root"),        0.0f, 24.0f, 1.0f, (float) d.root, 0, "st"));
@@ -110,12 +127,16 @@ namespace dlv
                 p.push_back (sk::choice (id ("evkind"), nm ("Event Kind"),  kEventNames, d.evKind));
                 p.push_back (sk::cont   (id ("evlvl"),  nm ("Event Level"), -24.0f, 6.0f, 0.1f, -3.0f, 1, "dB"));
                 p.push_back (sk::cont   (id ("dist"),   nm ("Distance"),    0.0f, 100.0f, 1.0f, 60.0f, 0, "%"));
-                p.push_back (sk::choice (id ("enemy"),  nm ("Enemy"),       kEnemyNames, d.enemy));
-                p.push_back (sk::cont   (id ("enlvl"),  nm ("Enemy Level"), -24.0f, 6.0f, 0.1f, -4.0f, 1, "dB"));
-                p.push_back (sk::cont   (id ("dread"),  nm ("Dread"),       0.0f, 100.0f, 1.0f, (float) d.dread, 0, "%"));
+                p.push_back (sk::choice (id ("enemy"),  nm ("Creature"),       kEnemyNames, d.enemy));
+                p.push_back (sk::cont   (id ("enlvl"),  nm ("Creature Level"), -24.0f, 6.0f, 0.1f, -4.0f, 1, "dB"));
+                p.push_back (sk::cont   (id ("dread"),  nm ("Danger"),       0.0f, 100.0f, 1.0f, (float) d.dread, 0, "%"));
                 p.push_back (sk::cont   (id ("space"),  nm ("Space"),       0.0f, 100.0f, 1.0f, 35.0f, 0, "%"));
                 p.push_back (sk::cont   (id ("var"),    nm ("Variation"),   0.0f, 99.0f, 1.0f, (float) (l * 11), 0, ""));
             }
+            p.push_back (sk::cont   ("round",      "Round",       1.0f, 20.0f, 1.0f, 1.0f, 0, ""));
+            p.push_back (sk::cont   ("roundswell", "Round Swell", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"));
+            p.push_back (sk::toggle ("bloodied",   "Bloodied",    false));
+            p.push_back (sk::toggle ("rest",       "Rest",        false));
             return p;
         }();
         return v;
@@ -244,17 +265,51 @@ namespace dlv
             v.push_back ({ pAfter, 6 }); v.push_back ({ pLoop, 12 }); v.push_back ({ pSeed, 900 }); v.push_back ({ pOneLevel, 0 }); v.push_back ({ pCeiling, -2 });
             v.push_back ({ lp (0, lEnLevel), 2.f }); v.push_back ({ lp (0, lDist), 30.f }); v.push_back ({ lp (0, lSpace), 20.f }); v.push_back ({ lp (0, lVar), 5.f });
             add ("Trailer Fight, Short Loop", v); }
+        // 1.5: a session for a D&D table
+        { V v;   // the tavern, the road and a ruined keep: an evening that starts warm
+            place (v, 0, 10, 7, 5, 0, 0, 20, 10, 40, 40, 30, 14, 11);
+            place (v, 1, 2, 7, 0, 10, 3, 15, 70, 30, 30, 55, 6, 9);
+            place (v, 2, 6, 9, 5, 30, 5, 40, 60, 40, 40, 45, 5, 0);
+            place (v, 3, 11, 2, 2, 40, 2, 55, 25, 60, 55, 40, 6, 0);
+            place (v, 4, 1, 2, 2, 55, 6, 75, 15, 60, 60, 45, 5, 0);
+            place (v, 5, 13, 4, 5, 15, 0, 35, 60, 25, 25, 60, 6, 0);
+            place (v, 6, 12, 9, 6, 30, 1, 60, 30, 40, 40, 50, 4, 0);
+            place (v, 7, 15, 0, 3, 75, 7, 85, 20, 100, 60, 60, 5, 0);
+            const float bd[8] = { -2, -2, -2, -2, -2, -3, -2, -2 }; const float ev[8] = { -6, -4, -4, -4, -4, -4, -5, -4 };
+            const float ds[8] = { 35, 75, 60, 50, 55, 70, 45, 45 }; const float en[8] = { -6, -4, -4, -3, -3, -5, -4, -2 };
+            const float sp[8] = { 30, 70, 65, 60, 70, 70, 55, 85 }; const float vr[8] = { 4, 15, 26, 37, 48, 59, 70, 81 };
+            for (int l = 0; l < kLoc; ++l) extras (v, l, bd[l], ev[l], ds[l], en[l], sp[l], vr[l]);
+            G (v, 60, 18, 28, 1220, -3, 90); v.push_back ({ pTravel, 1 }); v.push_back ({ pTravelTime, 5 }); v.push_back ({ pRoundSwell, 60 });
+            add ("Tavern to Dragon", v); }
+        { V v;   // a single boss room: the dragon is close and the battle grows fast
+            place (v, 0, 15, 0, 3, 85, 7, 90, 20, 100, 60, 65, 5, 0);
+            extras (v, 0, -6.f, -6.f, 45.f, -5.f, 80.f, 13.f);
+            G (v, 90, 20, 24, 451, -2, 90); v.push_back ({ pCombatLevel, -2 }); v.push_back ({ pBpm, 120 }); v.push_back ({ pRoundSwell, 85 }); v.push_back ({ pDuck, 60 });
+            add ("Boss Fight: Dragon", v); }
+        { V v;   // camp for the night in the woods: a long rest
+            place (v, 0, 2, 7, 0, 5, 3, 10, 55, 25, 35, 45, 5, 9);
+            extras (v, 0, -2.f, -5.f, 80.f, -5.f, 50.f, 22.f);
+            G (v, 30, 14, 32, 88, -4, 95); v.push_back ({ pRest, 1 });
+            add ("Camp in the Woods", v); }
         return ps;
     }
     inline const std::vector<sk::Preset>& presets() { static const std::vector<sk::Preset> p = makePresets(); return p; }
 
     inline const char* help (int i)
     {
+        switch (i)
+        {
+            case pRound:      return "The combat round. NEXT ROUND moves it on (and sounds the turn); ROLL INITIATIVE starts it at 1. Each round the battle grows: harder drums, a harsher drone, louder.";
+            case pRoundSwell: return "How much the battle grows each round. At 0 every round sounds the same; at 100 it is at its fiercest by round 9.";
+            case pBloodied:   return "Someone is badly hurt. Hearing narrows (the highs close, the air thins), a heartbeat pounds through everything, even the fight, and a faint ringing sits on top.";
+            case pRest:       return "A rest. The danger goes, creatures stay away, the place settles and warms and a campfire crackles (in the wild, crickets too). Combat ends a rest.";
+            default: break;
+        }
         if (i >= kGlobals)
         {
             switch ((i - kGlobals) % kLP)
             {
-                case lKind:   return "What sort of place it is. It sets how much drone, air, weight and choir the bed has, where the wind sits, and which events are likely: Cave, Crypt, Forest, Marsh, Storm, Sea, Ruins, Hall, Void, Mountain.";
+                case lKind:   return "The terrain. It sets the bed (drone, wind, weight, choir and its own textures: rain, surf, fire, crickets, a tavern crowd, bubbling mud or lava), how big and wet the room is, and which events are likely: Cavern, Crypt, Forest, Swamp, Storm, Coast, Ruins, Castle Hall, Abyss, Mountain Pass, Tavern, Dungeon, Wizard Tower, Feywild, Underdark, Dragon's Lair.";
                 case lLevel:  return "Level of this place's bed (drone, air, weight and unease).";
                 case lDrone:  return "How much of the held chord (the drone) is in the bed. Its notes sit on the loop grid, so it loops without a seam.";
                 case lRoot:   return "The note of the drone, in semitones above C1 (a low C is 0, 12 is C2).";
@@ -264,12 +319,12 @@ namespace dlv
                 case lDark:   return "How closed the place sounds: it rolls the highs off the whole bed.";
                 case lMotion: return "How much the bed slowly breathes and shifts (the drone's loudness, the wind's pitch, the choir's vowel). It repeats once every Loop Length.";
                 case lEvRate: return "How many events a minute happen here when it is calm. Dread thins them out and combat all but stops them.";
-                case lEvKind: return "What the events are: drips, creaks, knocks, whispers, scrapes, chimes, distant roars or metal. Mixed picks from the ones this kind of place likes.";
+                case lEvKind: return "What the events are: drips, creaks, knocks, whispers, scrapes, bells, distant roars, chains, birds and owls, frogs, or the clink of mugs and glasses. Mixed picks from the ones this terrain likes.";
                 case lEvLevel:return "Level of this place's events.";
                 case lDist:   return "How far away events happen: far ones are quieter, darker and sit more in the room.";
-                case lEnemy:  return "What lurks here. Nothing is heard below a little dread; as dread and Threat rise they come closer. A Breather breathes, a Skitter's claws tick, a Growler snarls, a Stalker's footsteps close in, a Horde chatters and howls.";
-                case lEnLevel:return "Level of this place's enemy.";
-                case lDread:  return "How tense this place is on its own. The Tension dial adds to it; combat takes it to the top.";
+                case lEnemy:  return "The creature that lurks here. Nothing is heard below a little danger; as danger and Menace rise it comes closer. A Ghost breathes and whispers, Spiders' legs tick, a Beast snarls, a Stalker's footsteps close in, an Orc Horde howls and chatters, the Undead moan, shuffle and rattle, a Dragon breathes and growls deep below, an Aberration gurgles, whispers and skitters.";
+                case lEnLevel:return "Level of this place's creature.";
+                case lDread:  return "How dangerous this place is on its own. The Tension dial adds to it; combat takes it to the top, a rest takes it away.";
                 case lSpace:  return "How much of this place's events and enemies sit in its room (a big echoing space at 100).";
                 case lVar:    return "Which variation of this place: the same number always sounds the same.";
                 default:      return "";
@@ -281,17 +336,17 @@ namespace dlv
             case pTravel:   return "How a move sounds. Fade: a crossfade. Door: the old place is shut off behind you and the new one opens up from muffled. Stinger: a hit and a cut. Cut: straight there.";
             case pTravelTime: return "How long the move takes.";
             case pTension:  return "A live tension dial: it adds to the place's own Dread. It builds at Tension Rise and eases at Tension Fall.";
-            case pThreat:   return "How close the enemies are allowed to come when dread is high.";
+            case pThreat:   return "Menace: how close the creatures dare to come when the danger is high.";
             case pRise:     return "How long tension takes to build when it rises.";
             case pFall:     return "How long tension takes to ease when it falls.";
-            case pCombat:   return "Combat: the ambience ducks, war drums and a harsh drone come in, enemies close in and attack, events stop. Switching it off starts the aftermath.";
-            case pBpm:      return "Tempo of the war drums. It is rounded so the drums fit the loop exactly.";
-            case pCombatLevel: return "Level of the combat layer.";
+            case pCombat:   return "Combat: the ambience ducks, war drums and a harsh drone come in, the creature closes in and attacks, events stop. ROLL INITIATIVE switches it on with a cue; VICTORY switches it off with a fanfare. Switching it off starts the aftermath.";
+            case pBpm:      return "Tempo of the battle drums. It is rounded so the drums fit the loop exactly.";
+            case pCombatLevel: return "Level of the battle layer (drums and the harsh drone).";
             case pDuck:     return "How far the ambience ducks in combat.";
-            case pAfter:    return "How long the aftermath lasts once combat ends: enemies stay gone, events return slowly, the drone eases down.";
+            case pAfter:    return "How long the aftermath lasts once combat ends: creatures stay gone, events return slowly, the drone eases down.";
             case pLoop:     return "How long the bed's loop is. Everything periodic in the bed (the drone, the wind, the breathing) repeats exactly after this long, so the files you drag out loop without a seam. Events do not repeat while you play.";
             case pSeed:     return "Changes every place at once: the noise, the events and the enemies.";
-            case pOneLevel: return "Level of the one-shot pads.";
+            case pOneLevel: return "Level of the table cues (the eight one-shot pads, Initiative, Next Round and Victory).";
             case pWidth:    return "How wide the bed and the events are spread.";
             case pRun:      return "Off: silent (the track passes through).";
             case pDry:      return "How much of the track's own sound passes through.";
