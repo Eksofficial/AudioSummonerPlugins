@@ -88,7 +88,7 @@ int main()
     }
 
     // ---- 2a. the bed alone of every kind sits at about -24 dBFS
-    for (int kd = 0; kd < 10; ++kd)
+    for (int kd = 0; kd < kKinds; ++kd)
     {
         P p = defaults(); p[(size_t) pDry] = 0; p[(size_t) lp (0, lKind)] = (float) kd; p[(size_t) lp (0, lEvRate)] = 0; p[(size_t) lp (0, lEnemy)] = 0; p[(size_t) lp (0, lDread)] = 0;
         Run r (p); Out o; r.render (24, o);
@@ -132,6 +132,7 @@ int main()
     // ---- 4. tension: dread adds low end (heartbeat), unease highs, and brings the enemy in
     {
         P a = defaults(); a[(size_t) pLoc] = 2; a[(size_t) pRise] = 1; a[(size_t) pFall] = 1;
+        a[lp (1, lKind)] = 0; a[lp (1, lEvRate)] = 0;   // (a cavern with no events: the forest's crickets and the drips both thin out with danger and would hide the unease)
         P b = a; b[(size_t) pTension] = 100;
         Run ra (a), rb (b); Out oa, ob; ra.render (30, oa); rb.render (30, ob);
         const size_t s0 = (size_t) (12 * SR);
@@ -302,6 +303,122 @@ int main()
             std::printf ("export one-shot %-8s: %.1f s, peak %.2f\n", kPadNames[pd], (double) L.size() / SR, pk);
             CHECK (ok && pk > 0.02 && pk < 1.0 && L.size() > (size_t) (0.2 * SR), "one-shot %d: %d peak %f", pd, ok, pk);
         }
+    }
+
+    // ---- 12. 1.5: every creature, alone in a place at full tension, sounds and stays sane
+    for (int en = 1; en < kEnemies; ++en)
+    {
+        P p = defaults(); p[(size_t) pLoc] = 1; p[(size_t) pTension] = 100; p[(size_t) pRise] = 1;
+        p[lp (0, lEnemy)] = (float) en; p[lp (0, lEvRate)] = 0;
+        Run r (p); Out o; r.render (30, o);
+        Dsp::View v; r.d.fillView (v);
+        std::printf ("creature %-10s: %d sounds, peak %.2f, rms %.1f dB\n", kEnemyNames[en], v.enSeq, o.peak, db (rms (o.L, (size_t) (4 * SR), o.L.size())));
+        CHECK (o.finite && o.peak < 1.0, "creature %d peak %f", en, o.peak);
+        CHECK (v.enSeq > 0, "creature %d made no sound", en);
+        P q = p; q[(size_t) pCombat] = 1;
+        Run rc (q); Out oc; rc.render (12, oc);
+        CHECK (oc.finite && oc.peak < 1.0, "creature %d in combat peak %f", en, oc.peak);
+    }
+
+    // ---- 13. 1.5: every event kind on its own fires and stays sane
+    for (int ek = 1; ek < kEvents; ++ek)
+    {
+        P p = defaults(); p[(size_t) pLoc] = 1; p[lp (0, lEvKind)] = (float) ek; p[lp (0, lEvRate)] = 30; p[lp (0, lEnemy)] = 0; p[lp (0, lDread)] = 0;
+        Run r (p); Out o; r.render (12, o);
+        Dsp::View v; r.d.fillView (v);
+        std::printf ("event %-9s: %d in 12 s, peak %.2f\n", kEventNames[ek], v.evSeq, o.peak);
+        CHECK (o.finite && o.peak < 1.0 && v.evSeq > 0, "event kind %d: %d events, peak %f", ek, v.evSeq, o.peak);
+    }
+
+    // ---- 14. 1.5: the textured terrains loop exactly too (rain, surf, a tavern, a forest at night, the tower)
+    for (int kd : { 4, 5, 10, 2, 12, 15 })
+    {
+        P p = defaults(); p[(size_t) pLoop] = 10.0f; p[(size_t) pLoc] = 1; p[lp (0, lKind)] = (float) kd; p[lp (0, lAir)] = 80;
+        Run r (p, true);
+        const size_t N = (size_t) r.d.loopSamples();
+        Out o; r.render (3.0 * (double) N / SR, o);
+        double maxDiff = 0; for (size_t i = 0; i < N; ++i) maxDiff = std::max (maxDiff, (double) std::abs (o.L[N + i] - o.L[2 * N + i]));
+        double seam = std::abs (o.L[2 * N] - o.L[2 * N - 1]), step = 0;
+        for (size_t i = N + 1; i < 2 * N - 1; ++i) step = std::max (step, (double) std::abs (o.L[i + 1] - o.L[i]));
+        std::printf ("loop %-13s: pass 2 vs 3 max diff %.2e, seam %.2e vs step %.2e\n", kKindNames[kd], maxDiff, seam, step);
+        CHECK (o.finite && maxDiff < 2e-4, "kind %d: passes differ by %.3e", kd, maxDiff);
+        CHECK (seam <= step * 1.05 + 1e-9, "kind %d seam %.3e vs %.3e", kd, seam, step);
+    }
+
+    // ---- 15. 1.5: Bloodied darkens the mix, rings, and the heart beats through the fight
+    {
+        P a = defaults(); a[(size_t) pLoc] = 1; a[(size_t) pCombat] = 1;
+        P b = a; b[(size_t) pBloodied] = 1;
+        Run ra (a), rb (b); Out oa, ob; ra.render (14, oa); rb.render (14, ob);
+        const size_t s0 = (size_t) (5 * SR);
+        // the highs above 2.5 kHz (the ring is in them too, but quiet: about -47 dBFS)
+        // (as a share of the whole: the heart that comes in with it adds a lot of low end)
+        auto mid = [&] (const Out& o) { return bandRms (o.L, s0, o.L.size(), 2500, false) / std::max (1e-9, rms (o.L, s0, o.L.size())); };
+        Dsp::View va, vb; ra.d.fillView (va); rb.d.fillView (vb);
+        std::printf ("bloodied: share above 2.5 kHz %.1f -> %.1f dB, peak %.2f -> %.2f, view blood %.2f\n", db (mid (oa)), db (mid (ob)), oa.peak, ob.peak, vb.blood);
+        CHECK (ob.finite && ob.peak < 1.0, "bloodied peak %f", ob.peak);
+        CHECK (db (mid (ob)) < db (mid (oa)) - 2.0, "bloodied is not darker");
+        CHECK (vb.blood > 0.9f, "view blood %f", vb.blood);
+        // the heart: in combat, bloodied adds low thumps on its own grid (count the 40-60 Hz energy with no drums: Combat Level all the way down)
+        P c = a; c[(size_t) pCombatLevel] = -60; P d2 = c; d2[(size_t) pBloodied] = 1;
+        Run rc (c), rd (d2); Out oc, od; rc.render (10, oc); rd.render (10, od);
+        const double lc = bandRms (oc.L, s0, oc.L.size(), 90, true), ld = bandRms (od.L, s0, od.L.size(), 90, true);
+        std::printf ("bloodied heart in combat: low %.1f -> %.1f dB\n", db (lc), db (ld));
+        CHECK (db (ld) > db (lc) + 2.0, "no heartbeat when bloodied in combat");
+    }
+
+    // ---- 16. 1.5: Rest: state RESTING, no creature, a fire
+    {
+        P a = defaults(); a[(size_t) pLoc] = 2; a[(size_t) pTension] = 80; a[(size_t) pRise] = 1; a[(size_t) pFall] = 1;
+        P b = a; b[(size_t) pRest] = 1;
+        Run ra (a), rb (b); Out oa, ob; ra.render (25, oa);
+        rb.render (25, ob);
+        Dsp::View va, vb; ra.d.fillView (va); rb.d.fillView (vb);
+        const int e0 = vb.enSeq; Out ob2; rb.render (15, ob2); Dsp::View vb2; rb.d.fillView (vb2);
+        std::printf ("rest: state %s -> %s, dread %.2f -> %.2f, creature sounds in 15 s at rest %d, peak %.2f\n",
+                     kStateNames[va.state], kStateNames[vb.state], va.dread, vb.dread, vb2.enSeq - e0, ob.peak);
+        CHECK (vb.state == sResting, "rest state %d", vb.state);
+        CHECK (vb.dread < 0.1f, "rest dread %f", vb.dread);
+        CHECK (vb2.enSeq == e0, "a creature at rest: %d", vb2.enSeq - e0);
+        CHECK (ob.finite && ob.peak < 1.0, "rest peak %f", ob.peak);
+        P c = b; c[(size_t) pCombat] = 1; Run rc (c); Out oc; rc.render (3, oc); Dsp::View vc; rc.d.fillView (vc);
+        CHECK (vc.state == sCombat, "combat does not override rest: %d", vc.state);
+    }
+
+    // ---- 17. 1.5: rounds: later rounds are louder and hit more often
+    {
+        P a = defaults(); a[(size_t) pLoc] = 1; a[(size_t) pCombat] = 1; a[(size_t) pRoundSwell] = 100;
+        P b = a; b[(size_t) pRound] = 9;
+        Run ra (a), rb (b); Out oa, ob; ra.render (14, oa); rb.render (14, ob);
+        const size_t s0 = (size_t) (5 * SR);
+        auto hits = [&] (const Out& o) { int n = 0; double env = 0, prev = 0; for (size_t i = s0; i < o.L.size(); ++i) { env = std::max (std::abs ((double) o.L[i]), env * 0.9995); if (env > 0.12 && prev <= 0.12) ++n; prev = env; } return n; };
+        const double la = db (rms (oa.L, s0, oa.L.size())), lb = db (rms (ob.L, s0, ob.L.size()));
+        // (the onsets merge as the drums thicken, so the clang of iron is counted in the highs instead)
+        const double ha = db (bandRms (oa.L, s0, oa.L.size(), 2500, false)), hb = db (bandRms (ob.L, s0, ob.L.size(), 2500, false));
+        std::printf ("rounds 1 vs 9: %.1f -> %.1f dB, highs %.1f -> %.1f dB, onsets %d -> %d, peak %.2f\n", la, lb, ha, hb, hits (oa), hits (ob), ob.peak);
+        CHECK (ob.finite && ob.peak < 1.0, "round 9 peak %f", ob.peak);
+        CHECK (lb > la + 1.0, "round 9 not louder (%.1f vs %.1f)", la, lb);
+        CHECK (hb > ha + 1.0, "round 9 no harsher (%.1f vs %.1f)", ha, hb);
+    }
+
+    // ---- 18. 1.5: the commands (initiative, round, victory) sound, stay finite, and victory ends the fight
+    for (int cmd : { (int) cmdInitiative, (int) cmdRound, (int) cmdVictory })
+    {
+        P a = defaults(); a[(size_t) pRun] = 1; a[(size_t) pLoc] = 7; a[(size_t) pDry] = 0;
+        a[lp (6, lAir)] = 0; a[lp (6, lDrone)] = 0; a[lp (6, lWeight)] = 0; a[lp (6, lEvRate)] = 0; a[lp (6, lEnemy)] = 0; a[lp (6, lDread)] = 0;
+        Run r (a); Out o; r.render (0.5, o);
+        r.d.command (cmd);
+        const size_t t0 = o.L.size(); r.render (6, o);
+        double pk = 0; for (size_t j = t0; j < o.L.size(); ++j) pk = std::max (pk, (double) std::abs (o.L[j]));
+        Dsp::View v; r.d.fillView (v);
+        std::printf ("command %d: peak %.2f dBFS, state %s\n", cmd, db (pk), kStateNames[v.state]);
+        CHECK (o.finite && pk > 0.02 && pk < 0.99, "command %d peak %f", cmd, pk);
+    }
+    {
+        P a = defaults(); a[(size_t) pCombat] = 1; Run r (a); Out o; r.render (4, o);
+        r.p[(size_t) pCombat] = 0; r.d.command (cmdVictory); r.render (2, o);
+        Dsp::View v; r.d.fillView (v);
+        CHECK (v.state == sAftermath && o.finite && o.peak < 1.0, "victory: state %d peak %f", v.state, o.peak);
     }
 
     // ---- 11. cost

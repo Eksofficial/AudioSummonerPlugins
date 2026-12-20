@@ -1,9 +1,9 @@
 {
  "name": "Delve",
- "tagline": "Eight places to explore, all made of synthesis",
+ "tagline": "Eight places for your D&D table, all made of synthesis",
  "stats": [
   [
-   "14",
+   "17",
    "presets"
   ],
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.4.0",
+   "1.5.0",
    "current version"
   ],
   [
@@ -28,7 +28,8 @@
   {
    "title": "What it is",
    "paras": [
-    "AMBIENCE, TENSION AND COMBAT"
+    "D&D AMBIENCE, DANGER AND BATTLE",
+    "Eight places for a D&D table, all made of synthesis: a tavern, a forest, a dungeon, a dragon's lair and twelve more terrains, each with a bed that loops without a seam and its own textures (rain, surf, a campfire, crickets, a tavern's murmur), events, a creature that comes closer as danger builds (ghost, undead, dragon...), a battle in rounds with initiative, bloodied and victory, a rest, travel between places and eight cues (crit hit, trap, door, spell...); exports seamless loops at calm, tense and combat."
    ]
   },
   {
@@ -51,7 +52,7 @@
     ],
     "rows": [
      [
-      "Location",
+      "Place",
       "1–8",
       "The place you are in. Moving to another is a Travel: the old place fades out and the new one comes in."
      ],
@@ -71,7 +72,7 @@
       "A live tension dial: it adds to the place's own Dread. It builds at Tension Rise and eases at Tension Fall."
      ],
      [
-      "Threat",
+      "Menace",
       "0–100 %",
       "How close the enemies are allowed to come when dread is high."
      ],
@@ -91,12 +92,12 @@
       "Combat: the ambience ducks, war drums and a harsh drone come in, enemies close in and attack, events stop. Switching it off starts the aftermath."
      ],
      [
-      "Combat Tempo",
+      "Battle Tempo",
       "70–180 bpm",
       "Tempo of the war drums. It is rounded so the drums fit the loop exactly."
      ],
      [
-      "Combat Level",
+      "Battle Level",
       "-24–6 dB",
       "Level of the combat layer."
      ],
@@ -121,7 +122,7 @@
       "Changes every place at once: the noise, the events and the enemies."
      ],
      [
-      "One-Shot Level",
+      "Cue Level",
       "-24–6 dB",
       "Level of the one-shot pads."
      ],
@@ -151,7 +152,7 @@
       "Maximum output level (look-ahead limiter)."
      ],
      [
-      "Place 1–8 Kind",
+      "Place 1–8 Terrain",
       "Cave / Crypt / Forest / Marsh / Storm / Sea / Ruins / Hall / Void / Mountain",
       "What sort of place it is. It sets how much drone, air, weight and choir the bed has, where the wind sits, and which events are likely: Cave, Crypt, Forest, Marsh, Storm, Sea, Ruins, Hall, Void, Mountain."
      ],
@@ -201,7 +202,7 @@
       "How many events a minute happen here when it is calm. Dread thins them out and combat all but stops them."
      ],
      [
-      "Place 1–8 Event Kind",
+      "Place 1–8 Event Terrain",
       "Mixed / Drips / Creaks / Knocks / Whispers / Scrapes / Chimes / Roars / Metal",
       "What the events are: drips, creaks, knocks, whispers, scrapes, chimes, distant roars or metal. Mixed picks from the ones this kind of place likes."
      ],
@@ -216,17 +217,17 @@
       "How far away events happen: far ones are quieter, darker and sit more in the room."
      ],
      [
-      "Place 1–8 Enemy",
+      "Place 1–8 Creature",
       "None / Breather / Skitter / Growler / Stalker / Horde",
       "What lurks here. Nothing is heard below a little dread; as dread and Threat rise they come closer. A Breather breathes, a Skitter's claws tick, a Growler snarls, a Stalker's footsteps close in, a Horde chatters and howls."
      ],
      [
-      "Place 1–8 Enemy Level",
+      "Place 1–8 Creature Level",
       "-24–6 dB",
       "Level of this place's enemy."
      ],
      [
-      "Place 1–8 Dread",
+      "Place 1–8 Danger",
       "0–100 %",
       "How tense this place is on its own. The Tension dial adds to it; combat takes it to the top."
      ],
@@ -252,15 +253,15 @@
    "note": "Version 1.1.1."
   },
   {
-   "title": "New in 1.4.0",
+   "title": "New in 1.5.0",
    "bullets": [
     "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
    ]
   },
   {
-   "title": "Presets and version 1.4.0",
+   "title": "Presets and version 1.5.0",
    "paras": [
-    "**14 presets** ship with Delve 1.4.0."
+    "**17 presets** ship with Delve 1.5.0."
    ],
    "bullets": [
     "Delve",
@@ -276,18 +277,21 @@
     "Stinger Cuts",
     "Long Crawl, Close Enemies",
     "Far Open Country",
-    "Trailer Fight, Short Loop"
+    "Trailer Fight, Short Loop",
+    "Tavern to Dragon",
+    "Boss Fight: Dragon",
+    "Camp in the Woods"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Delve is free: no key is needed. Version 1.4.0."
+    "Delve is free: no key is needed. Version 1.5.0."
    ]
   }
  ],
  "readme": {
-  "intro": "Eight places to explore, all made of synthesis: each with a drone, wind and sub bed that loops without a seam, events (drips, creaks, knocks, whispers), an enemy that comes closer as tension builds, combat with war drums, travel between places (fade, door, stinger) and eight one-shots; exports seamless loops at calm, tense and combat",
+  "intro": "Eight places for a D&D table, all made of synthesis: a tavern, a forest, a dungeon, a dragon's lair and twelve more terrains, each with a bed that loops without a seam and its own textures (rain, surf, a campfire, crickets, a tavern's murmur), events, a creature that comes closer as danger builds (ghost, undead, dragon...), a battle in rounds with initiative, bloodied and victory, a rest, travel between places and eight cues (crit hit, trap, door, spell...); exports seamless loops at calm, tense and combat",
   "install": [
    "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
    "Rescan plugins in your DAW."

@@ -11,9 +11,9 @@
 // The plate of the wide Hand (860 x 212): a map of the eight places, joined by corridors. Each is a numbered room that glows from green
 // to red with its dread; the one you are in has a gold ring, the enemy circles it (closer as it comes nearer) and a ripple runs out from
 // every event. Click a room to go there (the old one fades out along the corridor). Left: how the move sounds (Travel, its time, the
-// Loop Length) and the chip that drags out the loops and one-shots of the place you are in. Right: Tension and Threat, COMBAT, and the
-// eight one-shot pads. The cards under the plate are the place you are in (the page follows it): THE BED, THE WEIGHT, EVENTS,
-// THE ENEMY, THE WORLD, THE OUTPUT.
+// Loop Length) and the chip that drags out the loops and one-shots of the place you are in. Right: Tension and Menace, the table's
+// buttons (ROLL INITIATIVE / NEXT ROUND, VICTORY / REST, BLOODIED, COMBAT) and the eight cue pads. The cards under the plate are the
+// place you are in (the page follows it): THE BED, THE WEIGHT, EVENTS, THE CREATURE, THE WORLD, THE OUTPUT.
 class DelveMap : public sk::ui::MapBase
 {
 public:
@@ -57,7 +57,11 @@ private:
     DelveProcessor& typed;
     DelveMap map;
     sk::rite::ExportSet<DelveProcessor> set;
+    void setParamValue (int index, float value);
     sk::ui::TextButton* combatButton = nullptr;
+    sk::ui::TextButton* initButton = nullptr;
+    sk::ui::TextButton* restButton = nullptr;
+    sk::ui::TextButton* bloodButton = nullptr;
     sk::ui::TextButton* renderButton = nullptr;
     int shownPage = -1, msgTicks = 0, renderTicks = 0;
     juce::String msg;

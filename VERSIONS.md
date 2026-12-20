@@ -86,7 +86,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Starchaser | 1.4.0 |
 | | | Horizon | 1.3.0 |
 | | | Reach | 1.3.0 |
-| | | Delve | 1.4.0 |
+| | | Delve | 1.5.0 |
 | | | Prism | 2.30.0 |
 | | | Vane | 1.23.0 |
 | | | Chantry | 1.29.0 |
@@ -118,6 +118,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Delve 1.5.0 (2026-12-20): for a D&D table, and a new sound
+- Names for a D&D group: Terrain (16: the old ten, renamed where needed, plus Tavern, Dungeon, Wizard Tower, Feywild, Underdark, Dragon's Lair), Creature (9: Ghost, Spiders, Beast, Stalker, Orc Horde, plus Undead, Dragon, Aberration), events plus Birds, Frogs, Clinks; Danger, Menace, Battle Tempo / Level, Cue Level. Ids unchanged and the choice lists only grew, so old sessions load. The default eight places are a session crawl (Tavern to Dragon's Lair); three presets added (Tavern to Dragon, Boss Fight: Dragon, Camp in the Woods); Boss Fight's bed set lower so it passes the calm-level test.
+- Encounters: new parameters Round, Round Swell, Bloodied, Rest (appended); plate buttons ROLL INITIATIVE / NEXT ROUND, VICTORY / REST, BLOODIED, COMBAT; footer shows the round and BLOODIED; a RESTING state. Rounds grow the battle (louder, harsher drone, ghost notes, a boom, iron); Bloodied muffles the mix to about 1.6 kHz with a quiet ring and a heartbeat through the fight; Rest lights a campfire (crickets outdoors) and sends the creature away. Exports leave Rest and Bloodied out.
+- Sound: terrain textures on the loop grid (rain, surf, fire, crickets, a tavern murmur, a whistling wind, a cave resonance, an arcane shimmer), gusting wind, a reverb room per terrain, rewritten voices (drips, knocks, whispers, steps, drums, chains, creaks, the sting) and ten new ones (bird, frog, clink, whoosh, beast, sparkle, bubbles, rattle, thunder, fanfare), several sounds per creature, the eight pads rebuilt as short scenes, more voices (32 per place, 24 for pads).
+- Tests: 356 checks pass (was 269), all synthetic: each terrain's bed at -24 dBFS +-1.5, the textured terrains loop exactly (pass 2 vs 3 within 5e-5), every creature and event kind, Bloodied (the share above 2.5 kHz drops about 6 dB, the heart adds about 26 dB below 90 Hz in combat), Rest, rounds (+4 dB at round 9), the commands; cost 14.7x real time in the worst case. The window passed a syntax check against JUCE 8.0.6, not built. Nothing has been heard.
 
 ### Ashes 0.1.0 (2026-12-17): a new free resynth
 - **Ashes 0.1.0** (`instruments`, a kit instrument on the wide Hand; `docs/ASHES.md`): drop up to two sounds (pages A and B, 30 s each,

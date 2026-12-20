@@ -1,4 +1,4 @@
-# Delve: eight places to explore, each a synthesized bed with events and an enemy, tension that builds, combat, travel between places and one-shots; exports seamless loops (Rite on the wide Hand, VST3)
+# Delve: eight places for a D&D table, each a synthesized bed with terrain textures, events and a creature, danger that builds, a battle in rounds (initiative, bloodied, victory), a rest, travel between places and cues; exports seamless loops (Rite on the wide Hand, VST3)
 
 summoner_add_plugin(Delve Dlve "Fx|Generator"
     ${CMAKE_CURRENT_LIST_DIR}/Source/DelveProcessor.cpp

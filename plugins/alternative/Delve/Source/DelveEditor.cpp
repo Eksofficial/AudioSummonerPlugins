@@ -267,7 +267,7 @@ void DelveMap::paint (juce::Graphics& g)
         g.drawText (juce::String (i + 1), juce::Rectangle<float> (c.x - 15.0f, c.y - 9.0f, 30.0f, 18.0f), juce::Justification::centred, false);
         g.setFont (skc::sans (9.0f));
         g.setColour (dim.withAlpha (isCur ? 1.0f : 0.8f));
-        g.drawText (kKindNames[juce::jlimit (0, 9, juce::roundToInt (param (lp (i, lKind))))], juce::Rectangle<float> (c.x - 32.0f, c.y + 18.0f, 64.0f, 11.0f), juce::Justification::centred, false);
+        g.drawText (kKindNames[juce::jlimit (0, kKinds - 1, juce::roundToInt (param (lp (i, lKind))))], juce::Rectangle<float> (c.x - 32.0f, c.y + 18.0f, 64.0f, 11.0f), juce::Justification::centred, false);
         if (juce::roundToInt (param (lp (i, lEnemy))) > 0)
         {
             g.setColour (kRed.withAlpha (0.85f));
@@ -309,7 +309,7 @@ void DelveMap::paint (juce::Graphics& g)
         // the state, and where the bed is in its loop
         g.setFont (skc::title (12.0f));
         g.setColour (dreadColour (view.state == sCombat ? 1.0f : view.dread));
-        g.drawText (kStateNames[juce::jlimit (0, 4, view.state)], juce::Rectangle<float> (228.0f, 190.0f, 200.0f, 16.0f), juce::Justification::centredLeft, false);
+        g.drawText (kStateNames[juce::jlimit (0, kStates - 1, view.state)], juce::Rectangle<float> (228.0f, 190.0f, 200.0f, 16.0f), juce::Justification::centredLeft, false);
         g.setColour (skc::border.withAlpha (0.7f));
         g.drawRect (450.0f, 196.0f, 170.0f, 4.0f, 1.0f);
         g.setColour (skc::brass.withAlpha (0.8f));
@@ -338,14 +338,14 @@ void DelveMap::mouseMove (const juce::MouseEvent& e)
 
 //==============================================================================
 DelveEditor::DelveEditor (DelveProcessor& p)
-    : Editor (p, { "Del", "ve", "eight places, one dread",
-                   "DELVE", "AMBIENCE, TENSION AND COMBAT", { "I", "II", "III", "IV", "V", "VI", "VII", "VIII" }, sk::ui::Emblem::gate, 3, "BOOK III", 3, 6 }),
+    : Editor (p, { "Del", "ve", "eight places for your table",
+                   "DELVE", "D&D AMBIENCE, DANGER AND BATTLE", { "I", "II", "III", "IV", "V", "VI", "VII", "VIII" }, sk::ui::Emblem::gate, 3, "BOOK III", 3, 6 }),
       typed (p), map (p),
       set (p, "Delve", [] (const sk::rite::ExportSet<DelveProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::ExportSet<DelveProcessor>::Out& out)
       {
           // the place you are in: four loops of one length (Calm, Tense, Combat, the bed alone) and the eight one-shots
           const int loc = juce::jlimit (0, kLoc - 1, juce::roundToInt (s.params[(size_t) pLoc]) - 1);
-          const juce::String kindName = kKindNames[juce::jlimit (0, 9, juce::roundToInt (s.params[(size_t) lp (loc, lKind)]))];
+          const juce::String kindName = kKindNames[juce::jlimit (0, kKinds - 1, juce::roundToInt (s.params[(size_t) lp (loc, lKind)]))];
           const juce::String head = juce::String (loc + 1) + " " + kindName + " - ";
           for (int st = 0; st < kLoopStates; ++st)
           {
@@ -392,30 +392,66 @@ DelveEditor::DelveEditor (DelveProcessor& p)
         plate (std::move (d), { 106, 178, 94, 26 });
     }
 
-    plate (std::make_unique<sk::ui::Row> (proc, pTension, "Tension"), { 640, 6, 208, 24 });
-    plate (std::make_unique<sk::ui::Row> (proc, pThreat, "Threat"), { 640, 30, 208, 24 });
+    plate (std::make_unique<sk::ui::Row> (proc, pTension, "Tension"), { 640, 4, 208, 22 });
+    plate (std::make_unique<sk::ui::Row> (proc, pThreat, "Menace"), { 640, 26, 208, 22 });
+    {
+        // the table's buttons: ROLL INITIATIVE starts the fight at round 1 (then the same button moves to the NEXT ROUND), VICTORY ends it
+        // with a fanfare (out of combat the same button lays the party down to REST), BLOODIED, END COMBAT
+        auto b = std::make_unique<sk::ui::TextButton> ("ROLL INITIATIVE");
+        b->setTooltip ("Out of combat: roll initiative (a fanfare and drum roll, combat on at round 1). In combat: the next round (the battle grows each round, see Round Swell).");
+        b->onClick = [this]
+        {
+            if (typed.getParam (pCombat) > 0.5f)
+            {
+                setParamValue (pRound, juce::jmin (20.0f, typed.getParam (pRound) + 1.0f));
+                typed.sendCommand (cmdRound);
+            }
+            else
+            {
+                setParamValue (pRest, 0.0f); setParamValue (pRound, 1.0f); setParamValue (pCombat, 1.0f);
+                typed.sendCommand (cmdInitiative);
+            }
+        };
+        initButton = plate (std::move (b), { 640, 50, 102, 25 });
+    }
+    {
+        auto b = std::make_unique<sk::ui::TextButton> ("REST");
+        b->setTooltip ("In combat: victory (a fanfare, then the aftermath). Out of combat: rest (a campfire, no danger, no creatures) or wake up.");
+        b->onClick = [this]
+        {
+            if (typed.getParam (pCombat) > 0.5f)
+            {
+                setParamValue (pCombat, 0.0f); setParamValue (pRound, 1.0f); setParamValue (pBloodied, 0.0f);
+                typed.sendCommand (cmdVictory);
+            }
+            else setParamValue (pRest, typed.getParam (pRest) > 0.5f ? 0.0f : 1.0f);
+        };
+        restButton = plate (std::move (b), { 746, 50, 102, 25 });
+    }
+    {
+        auto b = std::make_unique<sk::ui::TextButton> ("BLOODIED");
+        b->setTooltip (proc.paramHelp (pBloodied));
+        b->onClick = [this] { setParamValue (pBloodied, typed.getParam (pBloodied) > 0.5f ? 0.0f : 1.0f); };
+        bloodButton = plate (std::move (b), { 640, 77, 102, 25 });
+    }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("COMBAT");
         b->setTooltip (proc.paramHelp (pCombat));
         b->onClick = [this]
         {
-            if (auto* prm = typed.state->getParameter (typed.info (pCombat).id))
-            {
-                prm->beginChangeGesture();
-                prm->setValueNotifyingHost (typed.getParam (pCombat) > 0.5f ? 0.0f : 1.0f);
-                prm->endChangeGesture();
-            }
+            const bool on = typed.getParam (pCombat) > 0.5f;
+            if (! on) setParamValue (pRest, 0.0f);
+            else setParamValue (pRound, 1.0f);
+            setParamValue (pCombat, on ? 0.0f : 1.0f);
         };
-        combatButton = plate (std::move (b), { 640, 60, 208, 28 });
+        combatButton = plate (std::move (b), { 746, 77, 102, 25 });
     }
     for (int i = 0; i < 8; ++i)
     {
         auto b = std::make_unique<sk::ui::TextButton> (kPadNames[i]);
-        static const char* const tips[8] = { "A distant roar.", "A heavy door slams.", "A dread sting: a dissonant swell and a hit.", "A rumble through the floor.",
-                                             "A scream, far off.", "A low bell tolls.", "Whispers all around.", "Glass or bone shatters." };
-        b->setTooltip (juce::String ("One-shot: ") + tips[i]);
+        b->setTooltip (juce::String ("Cue: ") + kPadTips[i]);
         b->onClick = [this, i] { typed.sendCommand (cmdPad0 + i); };
-        plate (std::move (b), { 640 + (i % 2) * 106, 94 + (i / 2) * 29, 102, 26 });
+        plate (std::move (b), { 640 + (i % 2) * 106, 104 + (i / 2) * 26, 102, 24 });
     }
 
     // ---- the cards: one page for each place, and every page has the same six
@@ -437,7 +473,7 @@ DelveEditor::DelveEditor (DelveProcessor& p)
         };
         const juce::String n = juce::String (loc + 1);
         wideCard (loc, "I THE BED", "place " + n + ": what holds it", art (0));
-        row (loc, lp (loc, lKind), "Kind");
+        row (loc, lp (loc, lKind), "Terrain");
         row (loc, lp (loc, lLevel), "Bed level");
         row (loc, lp (loc, lDrone), "Drone");
         row (loc, lp (loc, lRoot), "Root");
@@ -457,22 +493,24 @@ DelveEditor::DelveEditor (DelveProcessor& p)
         row (loc, lp (loc, lEvLevel), "Event level");
         row (loc, lp (loc, lDist), "Distance");
 
-        wideCard (loc, "IV THE ENEMY", "what lurks, and the dread", art (3));
-        row (loc, lp (loc, lEnemy), "Enemy");
-        row (loc, lp (loc, lEnLevel), "Enemy level");
-        row (loc, lp (loc, lDread), "Dread");
+        wideCard (loc, "IV THE CREATURE", "what lurks, the danger, the battle", art (3));
+        row (loc, lp (loc, lEnemy), "Creature");
+        row (loc, lp (loc, lEnLevel), "Creature level");
+        row (loc, lp (loc, lDread), "Danger");
+        row (loc, pRound, "Round");
+        row (loc, pRoundSwell, "Round swell");
 
-        wideCard (loc, "V THE WORLD", "tension and combat", art (4));
+        wideCard (loc, "V THE WORLD", "tension and the battle", art (4));
         row (loc, pRise, "Tension rise");
         row (loc, pFall, "Tension fall");
         row (loc, pAfter, "Aftermath");
-        row (loc, pBpm, "Tempo");
-        row (loc, pCombatLevel, "Combat level");
+        row (loc, pBpm, "Battle tempo");
+        row (loc, pCombatLevel, "Battle level");
         row (loc, pDuck, "Duck");
 
         wideCard (loc, "VI THE OUTPUT", "and the level", art (5));
         row (loc, pSeed, "Seed");
-        row (loc, pOneLevel, "Shot level");
+        row (loc, pOneLevel, "Cue level");
         row (loc, pWidth, "Width");
         row (loc, pDry, "Dry");
         row (loc, pOutput, "Output");
@@ -480,6 +518,16 @@ DelveEditor::DelveEditor (DelveProcessor& p)
     }
 
     finish();
+}
+
+void DelveEditor::setParamValue (int index, float value)
+{
+    if (auto* prm = typed.state->getParameter (typed.info (index).id))
+    {
+        prm->beginChangeGesture();
+        prm->setValueNotifyingHost (prm->convertTo0to1 (value));
+        prm->endChangeGesture();
+    }
 }
 
 void DelveEditor::tick()
@@ -491,7 +539,18 @@ void DelveEditor::tick()
     {
         const bool on = typed.getParam (pCombat) > 0.5f;
         combatButton->setToggleState (on, juce::dontSendNotification);
-        combatButton->setButtonText (on ? "RESOLVE (END COMBAT)" : "COMBAT");
+        combatButton->setButtonText (on ? "END COMBAT" : "COMBAT");
+    }
+    {
+        const bool on = typed.getParam (pCombat) > 0.5f;
+        if (initButton != nullptr) initButton->setButtonText (on ? "NEXT ROUND" : "ROLL INITIATIVE");
+        if (restButton != nullptr)
+        {
+            const bool rest = typed.getParam (pRest) > 0.5f;
+            restButton->setButtonText (on ? "VICTORY" : (rest ? "WAKE UP" : "REST"));
+            restButton->setToggleState (! on && rest, juce::dontSendNotification);
+        }
+        if (bloodButton != nullptr) bloodButton->setToggleState (typed.getParam (pBloodied) > 0.5f, juce::dontSendNotification);
     }
     if (renderButton != nullptr)
     {
@@ -506,9 +565,11 @@ void DelveEditor::footer (juce::StringArray& labels, juce::StringArray& values, 
 {
     labels.add ("PLACE");
     const int loc = juce::jlimit (0, kLoc - 1, juce::roundToInt (typed.getParam (pLoc)) - 1);
-    values.add (juce::String (loc + 1) + "  " + kKindNames[juce::jlimit (0, 9, juce::roundToInt (typed.getParam (lp (loc, lKind))))]);
-    labels.add ("DREAD");
+    values.add (juce::String (loc + 1) + "  " + kKindNames[juce::jlimit (0, kKinds - 1, juce::roundToInt (typed.getParam (lp (loc, lKind))))]);
+    labels.add ("DANGER");
     values.add (map.hasView() ? juce::String (juce::roundToInt (100.0f * map.currentView().dread)) + " %" : juce::String ("0 %"));
     rightLabel = "STATE";
-    rightValue = map.hasView() ? juce::String (kStateNames[juce::jlimit (0, 4, map.currentView().state)]) : juce::String ("CALM");
+    rightValue = map.hasView() ? juce::String (kStateNames[juce::jlimit (0, kStates - 1, map.currentView().state)]) : juce::String (kStateNames[0]);
+    if (map.hasView() && map.currentView().state == sCombat) rightValue << " - ROUND " << juce::String (map.currentView().round);
+    if (typed.getParam (pBloodied) > 0.5f) rightValue << "  BLOODIED";
 }
