@@ -25,7 +25,7 @@ Siegecraft builds a battle that never repeats from your own sounds and lets you 
 
 ## Good to know
 
-- It makes no sounds of its own: a bank with nothing in it is silent.
+- With empty banks it is silent: load your sounds, play into the track, or press STARTER SOUNDS.
 - Build From Input fills empty slots from your track. Loaded sounds always come first.
 - About 1.5 ms of latency.
 - Licence key needed. Without one the sound mutes for 5 s every 50 s.

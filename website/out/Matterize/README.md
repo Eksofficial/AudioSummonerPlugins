@@ -27,7 +27,7 @@ Matterize makes hits heavier: punches, stomps, gore, blades and booms. It squash
 - Mono or stereo only. One-time key, works offline.
 - Runs at 4x oversampling and reports its latency to the host.
 - 20 presets (Init plus 19). Your own presets live in %APPDATA%\Audio Summoner\Presets\Matterize.
-- Delta plays only what Matterize adds or removes.
+- Wet Only plays only the processed sound, with no dry in it.
 
 ## More
 

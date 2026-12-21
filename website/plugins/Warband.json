@@ -331,7 +331,7 @@
    "bullets": [
     "**Latency:** about 1.5 ms (limiter look-ahead), reported to the host. Tail up to 8 s.",
     "**Channels:** a mono input plays as both channels. Binaural is for stereo outputs. **Bypass** does not click. Every control can be automated.",
-    "**Saved with the project:** settings, preset, random seed (the army returns the same) and window size (70 to 250 %). A Classic | Grimoire switch changes the look.",
+    "**Saved with the project:** settings, preset, random seed (the army returns the same) and window size (70 to 250 %). A Dark | Light switch changes the look.",
     "**Licence:** works fully before activation, but from 45 seconds in the output goes silent for 5 seconds in every 50. Click UNLICENSED - ENTER KEY (bottom left), paste your key (AS-…), click Activate. It is checked offline and saved in %APPDATA%\\Audio Summoner\\License\\keys.txt, shared by all plugins. An everything key also unlocks it; the bundle of six does not.",
     "**Support:** info@audiosummoner.com."
    ]
@@ -341,6 +341,12 @@
    "bullets": [
     "A **MIX tab**: Level, Low and High for each of the four voice layers, with a solo (S) and mute (M) key, and **Duck**, which pushes the army down while your own sound plays. **Clean Voices** (on by default) removes the hollow comb that made hits grainy, and **Clean Echo** makes the hillside echo a clear copy. DRY and ARMY are sliders in the footer, there is an output meter, and switching presets no longer clicks. The window follows the wide Hand's frame. Warband can be moved by Puppeteer.",
     "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+   ]
+  },
+  {
+   "title": "Dark and Light",
+   "paras": [
+    "The window has two looks, Dark and Light. Dark is warm near-black with cream text; Light is warm parchment with dark brown ink. Switch with the Dark | Light switch in the top bar. The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
    ]
   },
   {

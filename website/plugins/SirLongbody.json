@@ -206,9 +206,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.14.0",
+   "title": "Presets and version 1.15.0",
    "paras": [
-    "**16 presets** ship with Sir Longbody 1.14.0."
+    "**16 presets** ship with Sir Longbody 1.15.0."
    ],
    "bullets": [
     "Init",
@@ -227,6 +227,12 @@
     "Tail Wag (2x)",
     "Excited Hound (3x)",
     "Sleepy Hound (5x)"
+   ]
+  },
+  {
+   "title": "Dark and Light",
+   "paras": [
+    "The window has two looks, Dark and Light. Light is warm parchment with dark brown ink; the pixel scene stays a dark plate. Turn it on with the LIGHT MODE button in the settings drawer. The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
    ]
   },
   {
