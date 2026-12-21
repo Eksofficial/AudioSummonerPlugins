@@ -1,9 +1,9 @@
 {
  "name": "DownmixCheck",
- "tagline": "Fold the 7.1 bed into every smaller room, and get a plain verdict on what is lost.",
+ "tagline": "Fold a 7.1, 5.1 or quad mix down to every smaller room, and get a plain verdict on what is lost.",
  "stats": [
   [
-   "4",
+   "5",
    "listen modes"
   ],
   [
@@ -11,7 +11,7 @@
    "one-click fixes"
   ],
   [
-   "8",
+   "19",
    "presets"
   ],
   [
@@ -28,7 +28,7 @@
   {
    "title": "What it is",
    "paras": [
-    "Downmix Check sits on a 7.1 bus and shows what your mix becomes on smaller systems. You can listen to the 7.1 as it is, or folded down to 5.1, stereo or mono. The meters read all four versions at once; the verdict tells you about the one you hear, in plain words, with buttons that apply the fix.",
+    "Downmix Check sits on a 7.1, 5.1 or quad bus and shows what your mix becomes on smaller systems. You can listen to it as it is, or folded down to 7.1, 5.1, stereo, mono or quad. The meters read all five versions at once; the verdict tells you about the one you hear, in plain words, with buttons that apply the fix.",
     "It also holds an **LFE guard**: bass management, a 120 Hz low-pass, a ceiling limiter, polarity, mute and an optional LFE fold-in. Use it to find phase collapse, mono loss, clip risk and a dropped LFE before a player finds them for you."
    ]
   },
@@ -38,8 +38,8 @@
     "**Windows:** copy **DownmixCheck.vst3** into **C:\\Program Files\\Common Files\\VST3**, then rescan plug-ins in your DAW. It is listed as Downmix Check."
    ],
    "steps": [
-    "Put it on a 7.1 track or bus, last in the chain, so it hears the final mix. It needs a 7.1 layout on input and output (8 channels). Other layouts are refused.",
-    "Check that your DAW uses the usual 7.1 order: L, R, C, LFE, side pair, rear pair.",
+    "Put it on a 7.1, 5.1 or quad track or bus, last in the chain, so it hears the final mix. Input and output must have the same layout (8, 6 or 4 channels); other layouts are refused.",
+    "Check that your DAW uses the usual order: 7.1 is L, R, C, LFE, side pair, rear pair; 5.1 is L, R, C, LFE, Ls, Rs; quad is L, R, Ls, Rs.",
     "Load the preset **Check stereo** and play the loudest part of the mix.",
     "Read the verdict at the top of the Analysis panel: ALL CLEAR, WORTH A LOOK or N PROBLEMS TO FIX. Each problem has up to two buttons that apply the fix.",
     "Switch Listen as to **MONO**, then back to **7.1**, and compare. Leave the plug-in on bypass or remove it before you bounce."
@@ -48,7 +48,7 @@
   {
    "title": "How the sound flows",
    "flow": [
-    "7.1 in",
+    "7.1 / 5.1 / quad in",
     "Bass mgmt",
     "LFE low-pass",
     "1 ms look-ahead + LFE ceiling",
@@ -58,7 +58,7 @@
     "Output trim"
    ],
    "paras": [
-    "The analysis reads the signal after the guard, for all four modes at once; the verdict shows the mode you are listening to. The Custom centre, side and rear knobs are dimmed unless the coefficient set is **CUSTOM**. LFE level is dimmed while Fold LFE in is off, and Crossover is dimmed while Bass management is off."
+    "The analysis reads the signal after the guard, for all five modes at once; the verdict shows the mode you are listening to. The Custom centre, side and rear knobs are dimmed unless the coefficient set is **CUSTOM**. LFE level is dimmed while Fold LFE in is off, and Crossover is dimmed while Bass management is off. A 5.1 track has silent rears and a quad track has no centre, LFE or side channels (it reads L, R, Ls, Rs only); the fold-downs use what is there."
    ]
   },
   {
@@ -72,7 +72,7 @@
     "rows": [
      [
       "Preset bar",
-      "8 presets",
+      "19 presets",
       "Click for the list and your own presets. The arrows step through. Edited settings are marked."
      ],
      [
@@ -97,13 +97,13 @@
      ],
      [
       "Listen as",
-      "7.1 / 5.1 / Stereo / Mono",
-      "What you hear. Captions: full bed, film mix, TV / laptop, single speaker. Switching crossfades."
+      "7.1 / 5.1 / Stereo / Mono / Quad",
+      "What you hear. Captions: full bed, film mix, TV / laptop, single speaker, four-speaker room. Quad plays on L, R, Ls and Rs. Switching crossfades."
      ],
      [
       "Fold-down coefficients",
-      "ITU / Loud / Dolby / Custom",
-      "ITU: centre, sides and rears all at -3 dB. Loud: surrounds at -1.5 dB. Dolby style: surrounds at -6 dB. Custom: your own three values."
+      "ITU / Loud / Dolby style / Custom / Lt/Rt",
+      "ITU: centre, sides and rears all at -3 dB. Loud: surrounds at -1.5 dB. Dolby style: surrounds at -6 dB. Custom: your own three values. Lt/Rt: the surrounds are 90° shifted and out of phase between Lt and Rt, as a matrix encode does, so they cancel in mono."
      ]
     ]
    }
@@ -247,11 +247,11 @@
   {
    "title": "Presets and tips",
    "paras": [
-    "There are 8 presets: Flat 7.1, Check stereo, Check mono, Console 5.1, Small speakers (bass managed), LFE safe, Stereo with loud surrounds, and Stereo with LFE (normalised). Your own presets are kept in the same list."
+    "There are 19 presets: Flat 7.1, Check stereo, Check mono, Console 5.1, Small speakers (bass managed), LFE safe, Stereo with loud surrounds, Stereo with LFE (normalised), Check quad, Stereo Dolby style, Stereo Lt/Rt matrix, Stereo dialogue first (custom), Mono Dolby style, Bass managed 120 Hz, Large speakers 60 Hz, No sub (LFE muted), Sub polarity check, Cinema LFE guard and Stereo 6 dB headroom. Your own presets are kept in the same list."
    ],
    "bullets": [
     "Check the mono fold first. If the verdict reports Mono loss, wide or out-of-phase layers are cancelling.",
-    "Try all three fixed coefficient sets. A mix that survives ITU and Dolby style is safe.",
+    "Try all the fixed coefficient sets. A mix that survives ITU and Dolby style is safe; Lt/Rt shows what a matrix-encoded stereo or mono playback does to the surrounds.",
     "If it reports Clip risk, press NORMALISE or TRIM to compare at a safe level, then pull the surrounds down in the mix.",
     "Use Small speakers to hear a bass-managed system, then LFE safe to keep the sub channel under control.",
     "Use Invert LFE and Mute LFE to find a sub that fights the mains.",
@@ -262,8 +262,8 @@
    "title": "Good to know",
    "bullets": [
     "**Latency:** 1 ms (48 samples at 48 kHz), the same in every mode, reported to the host.",
-    "**Channels:** 8 in, 8 out, 7.1 only. The 5.1 fold plays on the L, R, C, LFE and side channels. The rears stay silent. Stereo and mono play on L and R.",
-    "**CPU:** light. Analysis runs on all four folds at all times.",
+    "**Channels:** 8, 6 or 4 in and the same out (7.1, 5.1 or quad). Quad reads L, R, Ls and Rs only. On 5.1 the rears read silence. The 5.1 fold plays on the L, R, C, LFE and side channels; stereo and mono play on L and R.",
+    "**CPU:** light. Analysis runs on all five folds at all times.",
     "**Automation:** all settings can be automated. Mode changes crossfade without clicks.",
     "**Saved:** all settings, the preset and the window size are saved with the project. Free, no key needed."
    ]
@@ -277,16 +277,16 @@
   {
    "title": "Your licence key",
    "paras": [
-    "DownmixCheck is free: no key is needed. Version 1.12.0."
+    "DownmixCheck is free: no key is needed. Version 1.13.0."
    ]
   }
  ],
  "readme": {
-  "intro": "Downmix Check folds a 7.1 mix down to 5.1, stereo and mono, and gives a plain verdict on phase collapse, mono loss, clip risk and a lost LFE, with fix buttons. It includes an LFE guard with bass management and a ceiling limiter.",
+  "intro": "Downmix Check folds a 7.1, 5.1 or quad mix down to 5.1, stereo, mono and quad, and gives a plain verdict on phase collapse, mono loss, clip risk and a lost LFE, with fix buttons. It includes an LFE guard with bass management and a ceiling limiter.",
   "install": [
    "Copy DownmixCheck.vst3 into C:\\Program Files\\Common Files\\VST3.",
    "Rescan plug-ins in your DAW.",
-   "Insert Downmix Check last on a 7.1 track or bus."
+   "Insert Downmix Check last on a 7.1, 5.1 or quad track or bus."
   ],
   "quickstart": [
    "Load the preset Check stereo.",
@@ -295,7 +295,7 @@
    "Switch Listen as to Mono and compare with 7.1."
   ],
   "notes": [
-   "7.1 only: 8 channels in and out.",
+   "7.1, 5.1 or quad: 8, 6 or 4 channels in and out, same layout.",
    "Latency is 1 ms in every mode.",
    "Turn Bypass on or remove it before you bounce.",
    "Free, no licence key."

@@ -15,8 +15,8 @@
    "output formats"
   ],
   [
-   "Free",
-   "no key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Warband with the Thousand Strong preset: each dot on the map is a voice",
@@ -352,7 +352,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Warband is free: no key is needed. Version 1.20.0."
+    "Warband is a paid plugin. It works fully before you activate it, but from 45 seconds in the output goes silent for 5 seconds in every 50. A key removes that pause. Click UNLICENSED - ENTER KEY (bottom left), paste your key (AS-…) and click Activate. It is checked offline and saved for all your Audio Summoner plugins. A free trial is on the Warband page of audiosummoner.com. Version 1.23.3."
    ]
   }
  ],
