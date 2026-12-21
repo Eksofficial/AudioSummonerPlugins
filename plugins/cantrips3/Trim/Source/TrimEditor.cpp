@@ -34,10 +34,11 @@ namespace
         "The screen: in and out meters of every channel at the sides, the goniometer (Mid up, Side across), the phase correlation bar, "
         "how loud the Side is against the Mid, and what a mono fold would lose.\n\n"
         "Cells: Input Gain (to -INF), Flip (the front pair; every channel of 5.1 and 7.1 under the gear), Nudge (moves Right against Left, "
-        "up to 10 ms), Mono Below (the Side under this frequency goes), Check (listen to the Mono, Lt/Rt or Lo/Ro fold) and Auto Gain "
-        "(keeps the output as loud as the input, K-weighted).\n\n"
-        "Knobs: Mid, Width and Side. The switch: Stereo, Encode (L/R in, M/S out) or Decode (M/S in, L/R out); Solo Mid and Solo Side. "
-        "At the foot: Fine Trim, the Fader's Glide and the Fader. Drag a cell or a knob, double-click for its default.";
+        "up to 10 ms), Mono Below (the Side under this frequency goes), Check (listen to the Mono, Lt/Rt or Lo/Ro fold) and Auto: "
+        "Auto Gain (keeps the output as loud as the input, K-weighted) and Auto Balance (evens out a lopsided recording, left against "
+        "right, up to Balance Range under the gear).\n\n"
+        "Dials: Mid, Width and Side. The switch: Stereo, Encode (L/R in, M/S out) or Decode (M/S in, L/R out); Solo Mid and Solo Side. "
+        "At the foot: Fine Trim and the Fader (its glide is under the gear). Drag a cell or a dial, double-click for its default.";
 }
 
 juce::AudioProcessorEditor* TrimTraits::createEditor (sk::SkProcessorBase& p)
@@ -208,9 +209,40 @@ TrimEditor::TrimEditor (TrimProcessor& p)
         return hz < 0.5f ? juce::String ("Off") : juce::String (juce::roundToInt (hz)) + " Hz";
     };
     cell (true, 1, pCheck, "Check", Icon::rings).litFn = [this] { return typed.getParam (pCheck) > 0.5f; };
-    cell (true, 2, pAuto, "Auto Gain", Icon::autoGain).subFn = [this]
+    // Auto: Auto Gain and Auto Balance, each on or off from the menu
+    auto& au = cell (true, 2, -1, "Auto", Icon::autoGain);
+    au.tip = "Auto Gain holds the level the mid/side tools would change. Auto Balance evens out a lopsided recording (left against right).";
+    au.setTooltip (au.tip);
+    au.valueFn = [this]
     {
-        return typed.getParam (pAuto) > 0.5f && stage.haveView ? signedDb (stage.view.autoDb) : juce::String();
+        const bool g = typed.getParam (pAuto) > 0.5f, b = typed.getParam (pAutoBal) > 0.5f;
+        return juce::String (g && b ? "Gain + Bal" : (g ? "Gain" : (b ? "Balance" : "Off")));
+    };
+    au.subFn = [this]
+    {
+        if (! stage.haveView) return juce::String();
+        juce::String t;
+        if (typed.getParam (pAuto) > 0.5f) t << signedDb (stage.view.autoDb);
+        if (typed.getParam (pAutoBal) > 0.5f)
+        {
+            const float f = stage.view.balFixDb;
+            t << (t.isEmpty() ? "" : " . ") << (std::abs (f) < 0.05f ? juce::String ("L = R") : (f > 0.0f ? "R +" : "L +") + juce::String (std::abs (f), 1));
+        }
+        return t;
+    };
+    au.litFn = [this] { return typed.getParam (pAuto) > 0.5f || typed.getParam (pAutoBal) > 0.5f; };
+    au.menuFn = [this] (juce::PopupMenu& m)
+    {
+        m.addItem (1, "Auto Gain", true, typed.getParam (pAuto) > 0.5f);
+        m.addItem (2, "Auto Balance (left against right)", true, typed.getParam (pAutoBal) > 0.5f);
+        m.addSeparator();
+        m.addItem (3, "Balance Range...");
+    };
+    au.pickFn = [this] (int r)
+    {
+        if (r == 1) typed.setParamFromUi (pAuto, typed.getParam (pAuto) > 0.5f ? 0.0f : 1.0f);
+        if (r == 2) typed.setParamFromUi (pAutoBal, typed.getParam (pAutoBal) > 0.5f ? 0.0f : 1.0f);
+        if (r == 3) openSettingsPage (0);
     };
 
     // the knobs: Mid, Width, Side
@@ -223,13 +255,14 @@ TrimEditor::TrimEditor (TrimProcessor& p)
     pill (pMidSolo, "Solo Mid");
     pill (pSideSolo, "Solo Side");
 
-    // the foot: Fine Trim, Glide, the Fader
-    footLeft (pTrim, "Fine Trim");
-    footKnob (pGlide, "Glide");
-    footRight (pFader, "Fader").valueFn = [] (double v) { return gainText ((float) v); };
+    // the foot: Fine Trim and the Fader
+    footRow (0, pTrim, "Fine Trim");
+    footRow (1, pFader, "Fader").valueFn = [] (double v) { return gainText ((float) v); };
 
-    // the gear: the mutes, DC and the swaps, then every channel's flip
+    // the gear: Balance Range, the Fader's glide, the mutes, DC and the swaps, then every channel's flip
     firstPageTitle ("Settings");
+    setting (pBalRange);
+    setting (pGlide);
     setting (pMidMute);
     setting (pSideMute);
     setting (pDc);
@@ -255,6 +288,8 @@ void TrimEditor::status (juce::String& s)
     if (typed.getParam (pMidSolo) > 0.5f) s << "   .   Mid solo";
     if (typed.getParam (pSideSolo) > 0.5f) s << "   .   Side solo";
     if (! v.silent && v.monoDb < -3.0f) s << "   .   Mono loses " << juce::String (-v.monoDb, 1) << " dB";
+    if (typed.getParam (pAutoBal) > 0.5f && std::abs (v.balFixDb) >= 0.05f)
+        s << "   .   Balance: " << (v.balFixDb > 0.0f ? "right" : "left") << " up " << juce::String (std::abs (v.balFixDb), 1) << " dB";
 }
 
 void TrimEditor::footer (juce::String& left, juce::String& right)

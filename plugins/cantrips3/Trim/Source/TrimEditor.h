@@ -3,10 +3,10 @@
 #include "TrimProcessor.h"
 #include "SkRite2.h"
 
-// Trim's window (0.2.0, a Rite 2.0): the screen holds the goniometer, the in and out meters of every channel at its sides,
-// the phase correlation bar and the Mid/Side readouts. Cells: Input Gain, Flip, Nudge | Mono Below, Check, Auto Gain.
-// Knobs: Mid, Width (big), Side. The switch is the M/S mode, with Solo Mid and Solo Side; at the foot Fine Trim, Glide and the Fader.
-// The gear: the mutes, DC, the swaps, and every channel's flip (5.1 and 7.1).
+// Trim's window (0.3.0, a Rite 2.0): the screen holds the goniometer, the in and out meters of every channel at its sides,
+// the phase correlation bar and the Mid/Side readouts. Cells: Input Gain, Flip, Nudge | Mono Below, Check, Auto (Gain and Balance).
+// Dials (the Rite's own): Mid, Width (larger), Side. The switch is the M/S mode, with Solo Mid and Solo Side; at the foot Fine Trim and the Fader.
+// The gear: Balance Range, the glide, the mutes, DC, the swaps, and every channel's flip (5.1 and 7.1).
 class TrimStage : public juce::Component
 {
 public:

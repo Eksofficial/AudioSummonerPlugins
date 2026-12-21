@@ -4,6 +4,8 @@
 //
 // Every channel of the track (kit order L R C LFE Ls Rs Lsr Rsr; the host's own layout, placed by type: Traits kAllLayouts) goes through:
 //   Input Gain x Fine Trim -> DC Remove (5 Hz high-pass) -> polarity flip per channel (a 3 ms glide through zero)
+//   -> Auto Balance (the front pair: left and right brought to the same K-weighted loudness, the louder down and the quieter up by
+//      the same dB, learned over about 3 s while both sides have sound, held otherwise, at most Balance Range apart)
 //   -> Nudge (the front pair: the right or the left side later, a fractional delay; never earlier, so no latency)
 //   -> Swap L/R (every left and right pair) -> the mid/side stage (the front pair only)
 //   -> Auto Gain (Matterize's K-weighted 400 ms match: the loudness after the mid/side stage held at the loudness before it, up or down)
@@ -38,6 +40,7 @@ namespace trm
             float corr = 1.0f, balDb = -60.0f, monoDb = 0.0f;       // the front pair: phase correlation, Side against Mid, what a mono fold loses
             bool silent = true;
             float autoDb = 0.0f;                                   // what Auto Gain is doing now
+            float balFixDb = 0.0f;                                 // what Auto Balance is doing now: right against left (+ = right raised)
             float nudgeL = 0.0f, nudgeR = 0.0f;                     // samples
             int mask = 3;                                          // the kit slots the track has
             float gx[kGonio] = {}, gy[kGonio] = {};                // the goniometer: Side across, Mid up (the newest at gpos - 1)
@@ -53,9 +56,12 @@ namespace trm
             for (auto& r : ring) r.assign ((size_t) ringN, 0.0);
             for (auto& m : meterIn) m.prepare (sr);
             for (auto& m : meterOut) m.prepare (sr);
+            for (auto& m : balMeter) m.prepare (sr);
             monitor.prepare (sr);
             c1ms = coef (0.001); c3ms = coef (0.003); c10ms = coef (0.010); c30ms = coef (0.030); c300ms = coef (0.3);
             cAutoDown = coef (0.4); cAutoUp = coef (0.6);
+            cBal = coef (0.5);
+            aBal = 1.0 - std::exp (-(double) kBalBlock / (3.0 * sr));   // the estimate: about 3 s of sound
             dcR = std::exp (-twoPi * 5.0 / sr);
             pkFall = std::pow (10.0, -1.0 / sr);                   // 20 dB a second
             gonioStep = std::max (1, (int) std::lround (sr / 12000.0));
@@ -71,6 +77,8 @@ namespace trm
             for (auto& b : hpS) b.reset();
             for (auto& m : meterIn) m.reset();
             for (auto& m : meterOut) m.reset();
+            for (auto& m : balMeter) m.reset();
+            balEst = 0.0; balSeen = false; balCnt = 0; balG[0] = balG[1] = 1.0;
             monitor.reset();
             gIn = gInT; gFad = gFadT; gMid = gMidT; gSide = gSideT; swLR = swLRT; swMS = swMST; dcMix = dcMixT;
             dL = dLT; dR = dRT; modeGain = 1.0; mode = modeT; autoG = 1.0; autoTargetDb = 0.0; autoCnt = 0;
@@ -95,6 +103,8 @@ namespace trm
             gFadT = v[pFader] <= kGainFloor + 0.05f ? 0.0 : db (v[pFader]);
             cFader = coef (std::max (0.001, (double) v[pGlide] * 0.001 * 0.25));   // the glide time reaches about 98 % (four time constants)
             autoOn = v[pAuto] > 0.5f;
+            balOn = v[pAutoBal] > 0.5f;
+            balRange = std::clamp ((double) v[pBalRange], 1.0, 12.0);
             for (int c = 0; c < 8; ++c) sgT[c] = v[pFlip0 + c] > 0.5f ? -1.0 : 1.0;
             const double nd = std::clamp ((double) v[pNudge], -10.0, 10.0) * 0.001 * sr;
             dRT = std::max (0.0, nd); dLT = std::max (0.0, -nd);
@@ -135,6 +145,7 @@ namespace trm
             vw.balDb = vw.silent ? -60.0f : (float) std::max (-60.0, 10.0 * std::log10 (std::max (1.0e-12, es) / std::max (1.0e-12, em)));
             vw.monoDb = vw.silent ? 0.0f : (float) std::max (-60.0, 10.0 * std::log10 (std::max (1.0e-12, em) / std::max (1.0e-12, 0.5 * e)));
             vw.autoDb = (float) (20.0 * std::log10 (std::max (1.0e-6, autoG)));
+            vw.balFixDb = (float) (20.0 * std::log10 (std::max (1.0e-6, balG[1]) / std::max (1.0e-6, balG[0])));
             vw.nudgeL = (float) dL; vw.nudgeR = (float) dR; vw.mask = mask;
             std::memcpy (vw.gx, gx, sizeof gx); std::memcpy (vw.gy, gy, sizeof gy); vw.gpos = gonioPos; vw.sr = sr;
         }
@@ -165,6 +176,7 @@ namespace trm
                 sg[c] += (sgT[c] - sg[c]) * c3ms;
                 x[c] = s * sg[c];
             }
+            if (pair && (balOn || balG[0] != 1.0 || balG[1] != 1.0)) balance (x);
             // the loudness before the mid/side stage (for Auto Gain)
             if (autoOn || autoG != 1.0) feedMeters (meterIn, x);
             if (pair)
@@ -260,6 +272,36 @@ namespace trm
             return ((c3 * f + c2) * f + c1) * f + c0;
         }
 
+        // Auto Balance: each side's K-weighted 400 ms loudness, read every kBalBlock samples; while both sides have sound the
+        // difference (in dB) is averaged over about 3 s, then the louder side goes down and the quieter up by half of it each
+        void balance (double* x)
+        {
+            if (balOn)
+            {
+                balMeter[0].process (x[0], 0.0); balMeter[1].process (x[1], 0.0);
+                if (++balCnt >= kBalBlock)
+                {
+                    balCnt = 0;
+                    const double l = balMeter[0].momentary(), r = balMeter[1].momentary();
+                    if (l > kBalGate && r > kBalGate)   // both sides have sound: learn (a pause, or one silent side, holds)
+                    {
+                        const double d = std::clamp (l - r, -40.0, 40.0);
+                        if (! balSeen) { balEst = d; balSeen = true; } else balEst += (d - balEst) * aBal;
+                    }
+                }
+            }
+            const double fix = balOn && balSeen ? std::clamp (balEst, -balRange, balRange) : 0.0;   // left minus right, in dB
+            const double tL = std::pow (10.0, -fix / 40.0), tR = std::pow (10.0, fix / 40.0);   // left -fix/2 dB, right +fix/2 dB
+            const double cb = balOn ? cBal : c30ms;   // (off: back to unity in about 0.1 s)
+            balG[0] += (tL - balG[0]) * cb; balG[1] += (tR - balG[1]) * cb;
+            if (! balOn && std::abs (balG[0] - 1.0) < 1.0e-6 && std::abs (balG[1] - 1.0) < 1.0e-6)
+            {
+                balG[0] = balG[1] = 1.0; balSeen = false; balEst = 0.0;
+                for (auto& m : balMeter) m.reset();
+            }
+            x[0] *= balG[0]; x[1] *= balG[1];
+        }
+
         // BS.1770 sums the power of each channel (the LFE left out): four stereo meters, (L R) (C) (Ls Rs) (Lsr Rsr)
         static void feedMeters (std::array<sk::LoudMeter, 4>& m, const double* x)
         {
@@ -292,6 +334,11 @@ namespace trm
         // Auto Gain
         bool autoOn = false; double autoG = 1.0, autoTargetDb = 0.0; int autoCnt = 0;
         std::array<sk::LoudMeter, 4> meterIn, meterOut;
+        // Auto Balance
+        static constexpr int kBalBlock = 256;
+        static constexpr double kBalGate = -60.0;   // LUFS: below it a side counts as silent
+        bool balOn = false, balSeen = false; double balRange = 6.0, balEst = 0.0, balG[2] = { 1.0, 1.0 }, cBal = 0.001, aBal = 0.001; int balCnt = 0;
+        std::array<sk::LoudMeter, 2> balMeter;
         // meters
         double pk[8] = {}, rms[8] = {}, inPkS[8] = {}, pkFall = 0.9999, inPkAll = 0.0, outPkAll = 0.0;
         double sLL = 0.0, sRR = 0.0, sLR = 0.0;

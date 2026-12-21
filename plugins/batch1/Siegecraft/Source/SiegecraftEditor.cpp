@@ -65,12 +65,17 @@ void SiegeMap::caption (juce::Graphics& g, const juce::String& t, float x, float
     g.drawText (t, juce::Rectangle<float> (x, y, 176.0f, 18.0f), juce::Justification::centredLeft, false);
 }
 
-juce::Point<float> SiegeMap::listener() const { return { getWidth() * 0.5f, expanded ? getHeight() * 0.62f : 128.0f }; }
+// 2.14.0: on the small map YOU stand lower (y 140, was 128), the rings reach nearly to the top (the legend row is only
+// drawn blown up) and YOU's emblem is smaller, so the regiments have about 40 % more room between them (they were cramped)
+juce::Point<float> SiegeMap::listener() const { return { getWidth() * 0.5f, expanded ? getHeight() * 0.62f : 140.0f }; }
+
+float SiegeMap::maxRadius() const { return listener().y - (expanded ? 36.0f : 12.0f); }   // blown up: leaves the legend row clear
+
+float SiegeMap::kxNow() const { return expanded ? kx : juce::jmin (kx, 196.0f / maxRadius()); }   // small: the field is 400 px wide
 
 float SiegeMap::radiusFor (float m) const
 {
-    const float maxR = listener().y - 36.0f;   // leaves the legend row clear above the outer ring
-    return maxR * std::sqrt (juce::jlimit (0.0f, maxMetres, m) / maxMetres);
+    return maxRadius() * std::sqrt (juce::jlimit (0.0f, maxMetres, m) / maxMetres);
 }
 
 juce::Point<float> SiegeMap::toScreen (float xm, float ym) const
@@ -79,7 +84,7 @@ juce::Point<float> SiegeMap::toScreen (float xm, float ym) const
     const float r = std::hypot (xm, ym);
     if (r < 1.0e-4f) return l;
     const float rp = radiusFor (r);
-    return { l.x + xm / r * rp * kx, l.y - ym / r * rp * (ym < 0.0f ? kBehind : 1.0f) };
+    return { l.x + xm / r * rp * kxNow(), l.y - ym / r * rp * (ym < 0.0f ? kBehind : 1.0f) };
 }
 
 void SiegeMap::tick()
@@ -108,9 +113,11 @@ void SiegeMap::paint (juce::Graphics& g)
 
     // boxes the regiment names keep clear of
     std::vector<juce::Rectangle<float>> occ;
-    occ.push_back (juce::Rectangle<float> (you.x - 34.0f, you.y - 34.0f, 68.0f, 68.0f));
+    const float youR = expanded ? 34.0f : 27.0f;
+    occ.push_back (juce::Rectangle<float> (you.x - youR, you.y - youR, youR * 2.0f, youR * 2.0f));
     occ.push_back (stripRect().expanded (3.0f));
-    occ.push_back ({ 230.0f, 0.0f, 400.0f, 29.0f });            // the legend row
+    if (expanded) occ.push_back ({ (float) getWidth() * 0.5f - 200.0f, 0.0f, 400.0f, 29.0f });   // the legend row
+    else if (hover) occ.push_back ({ 236.0f, 0.0f, 388.0f, 22.0f });                            // the drag hint
     occ.push_back ({ 0.0f, 0.0f, 200.0f, b.getHeight() });      // the left column
     occ.push_back ({ b.getWidth() - 190.0f, 0.0f, 190.0f, b.getHeight() });   // the right column
 
@@ -119,17 +126,16 @@ void SiegeMap::paint (juce::Graphics& g)
     {
         const float r = radiusFor (m);
         juce::Path arc, dashed;
-        arc.addCentredArc (l.x, l.y, r * kx, r, 0.0f, -1.5f, 1.5f, true);
+        arc.addCentredArc (l.x, l.y, r * kxNow(), r, 0.0f, -1.5f, 1.5f, true);
         const float dashes[] = { 4.0f, 5.0f };
         juce::PathStrokeType (1.0f).createDashedStroke (dashed, arc, dashes, 2);
         g.setColour (skc::brass.withAlpha (0.2f - m / 3000.0f));
         g.fillPath (dashed);
         // distances read along one edge: the horizontal line to your right, just under each ring's end
-        const juce::Rectangle<float> rl (l.x + r * kx + 2.0f, l.y + 1.0f, 30.0f, 10.0f);
+        const juce::Rectangle<float> rl (l.x + r * kxNow() + 2.0f, l.y + 1.0f, 30.0f, 10.0f);
         g.setColour (skc::dim.withAlpha (0.8f));
         g.setFont (skc::sans (8.0f, true));
-        if (expanded) g.drawText (juce::String (juce::roundToInt (m)) + " M", rl, juce::Justification::centredLeft, false);   // (distances only when the map is blown up)
-        occ.push_back (rl.expanded (1.0f));
+        if (expanded) { g.drawText (juce::String (juce::roundToInt (m)) + " M", rl, juce::Justification::centredLeft, false); occ.push_back (rl.expanded (1.0f)); }   // (distances only when the map is blown up)
     }
 
     // your route through the battlefield
@@ -162,7 +168,7 @@ void SiegeMap::paint (juce::Graphics& g)
         const float rr = radiusFor (d);
         const float half = 0.12f + 1.1f * spread;
         juce::Path arc;
-        arc.addCentredArc (l.x, l.y, rr * kx, rr, 0.0f, bear - half, bear + half, true);
+        arc.addCentredArc (l.x, l.y, rr * kxNow(), rr, 0.0f, bear - half, bear + half, true);
         g.setColour (c.withAlpha (0.3f * a));
         g.strokePath (arc, juce::PathStrokeType (2.0f + 5.0f * lv));
         const auto p = toScreen (d * std::sin (bear), d * std::cos (bear));
@@ -345,7 +351,13 @@ void SiegeMap::paint (juce::Graphics& g)
         }
     }
 
-    drawListener (g, you, haveView ? view.heading : 0.0f);
+    if (expanded) drawListener (g, you, haveView ? view.heading : 0.0f);
+    else
+    {   // (2.14.0: a smaller emblem on the small map, so the near regiments have room)
+        juce::Graphics::ScopedSaveState ss (g);
+        g.addTransform (juce::AffineTransform::scale (0.72f, 0.72f, you.x, you.y));
+        drawListener (g, you, haveView ? view.heading : 0.0f);
+    }
 
     // left column (under the Battle Flow list): the wave, Fury and the tide
     {
@@ -367,8 +379,9 @@ void SiegeMap::paint (juce::Graphics& g)
         }
         g.setFont (fontCap);
         g.setColour (skc::dim);
-        g.drawText ("FURY", juce::Rectangle<float> (18.0f, 112.0f, 40.0f, 12.0f), juce::Justification::centredLeft, false);
-        const juce::Rectangle<float> gauge (58.0f, 115.0f, 128.0f, 7.0f);
+        // 2.14.0: "FURY NOW": the gauge is how fierce the battle is at this moment (Fury, Swell and the wave), not the Fury knob
+        g.drawText ("FURY NOW", juce::Rectangle<float> (18.0f, 112.0f, 58.0f, 12.0f), juce::Justification::centredLeft, false);
+        const juce::Rectangle<float> gauge (76.0f, 115.0f, 110.0f, 7.0f);
         g.setColour (skc::bg.withAlpha (0.82f));
         g.fillRoundedRectangle (gauge.expanded (2.0f), 3.0f);
         g.setColour (skc::border);
@@ -386,8 +399,16 @@ void SiegeMap::paint (juce::Graphics& g)
 
     // right column (under the Route list): the drums, the horns and the roar
     {
+        // 2.14.0: the route only matters once you walk it (Journey or Walk Time): until then its caption says so
+        const bool idleRoute = param (pWalk) < 0.5f && param (pJourney) < 0.5f;
         caption (g, expanded ? juce::String ("ROUTE: ") + juce::String (kRoutes[juce::jlimit (0, 2, (int) std::lround (param (pRoute)))]).toUpperCase()
                              : juce::String ("ROUTE"), 680.0f, 8.0f);
+        if (idleRoute && ! expanded)
+        {
+            g.setColour (skc::dim);
+            g.setFont (skc::sans (8.5f));
+            g.drawText ("Set Journey or Walk Time to walk it", juce::Rectangle<float> (680.0f, 101.0f, 170.0f, 11.0f), juce::Justification::centredLeft, false);
+        }
         if (haveView)
         {
             const char* const labels[3] = { "DRUMS", "HORNS", "ROAR" };
@@ -454,16 +475,25 @@ void SiegeMap::paint (juce::Graphics& g)
             g.fillRoundedRectangle (hint, 3.0f);
             g.setColour (skc::dim);
             g.setFont (skc::sans (8.5f));
-            g.drawFittedText (! expanded ? "No sounds yet: click to load."
-                            : view.fromInput ? "Listening: play sound into this track and Siegecraft builds the battle from it. Or click to load your own."
-                                             : "Siegecraft makes no sounds of its own. Click here to load files, or turn on Build From Input.",
-                              hint.toNearestInt().reduced (6, 0), juce::Justification::centredLeft, 2, 0.8f);
+            // 2.14.0: say what the default is doing (Build From Input listens), read from the setting itself (the engine's report
+            // starts as off until the host runs a block), with the input level, and point at the starter sounds
+            const bool listening = param (pFromInput) > 0.5f;
+            const float inDb = haveView ? view.inputDb : -90.0f;
+            const juce::String input = inDb > -70.0f ? "input " + juce::String (juce::roundToInt (inDb)) + " dB" : juce::String ("nothing heard yet");
+            const juce::String text = ! expanded
+                ? (listening ? "Listening to this track (" + input + "): play sound into it, or click for your own or starter sounds."
+                             : juce::String ("No sounds: click to load your own or the starter sounds."))
+                : (listening ? "Listening: play sound into this track and Siegecraft builds the battle from it (" + input + "). The track itself is not heard: Dry brings it back. Or click to load your own sounds or the starter sounds."
+                             : juce::String ("Siegecraft plays your sounds. Click here to load files or the starter sounds, or turn on Build From Input."));
+            g.drawFittedText (text, hint.toNearestInt().reduced (6, 0), juce::Justification::centredLeft, 2, 0.8f);
         }
     }
 
     if (expanded)
     legend (g, { (float) getWidth() * 0.5f - 165.0f, 3.0f }, { { skc::spark, 3.0f, false, "Steel" }, { skc::text, 1.5f, false, "Arrows" },
-                                   { skc::brass, 3.0f, false, "Hooves" }, { skc::rust, 4.0f, false, "Siege fire" }, { skc::dim, 1.5f, false, "Clamor" } });
+                                   { skc::brass, 3.0f, false, "Hooves" }, { skc::rust, 4.0f, false, "Siege fire" }, { skc::dim, 1.5f, false, "Army Roar" } });   // (2.14.0: was "Clamor")
+    else if (hover && active == -1)   // 2.14.0: the small map says it can be dragged (the line was only on the blown-up map)
+        infoBox (g, { 236.0f, 2.0f, 388.0f, 18.0f }, "Drag a regiment, or YOU along the dotted route. Double-click resets.");
 
     endClip (g);
 }
@@ -522,10 +552,10 @@ void SiegeMap::mouseDrag (const juce::MouseEvent& e)
     }
     if (active < 0) return;
     const auto l = listener();
-    const float x = (e.position.x - l.x) / kx;
+    const float x = (e.position.x - l.x) / kxNow();
     float y = l.y - e.position.y;
     if (y < 0.0f) y /= kBehind;   // (what is behind you is squeezed on screen)
-    const float maxR = listener().y - 36.0f;
+    const float maxR = maxRadius();
     const float frac = juce::jlimit (0.0f, 1.0f, std::hypot (x, y) / maxR);
     dragSet (unitDist (active), maxMetres * frac * frac);
     dragSet (unitBear (active), std::atan2 (x, y) * 180.0f / juce::MathConstants<float>::pi);
@@ -533,8 +563,11 @@ void SiegeMap::mouseDrag (const juce::MouseEvent& e)
 
 void SiegeMap::mouseUp (const juce::MouseEvent&) { dragEnd(); active = -1; }
 
+void SiegeMap::mouseExit (const juce::MouseEvent&) { if (hover) { hover = false; repaint(); } }
+
 void SiegeMap::mouseMove (const juce::MouseEvent& e)
 {
+    if (! hover) { hover = true; repaint(); }
     const bool overYou = param (pWalk) < 0.5f && e.position.getDistanceFrom (youPos()) < 24.0f;
     setMouseCursor (stripRect().contains (e.position) ? juce::MouseCursor::PointingHandCursor
                     : (overYou || unitAt (e.position) >= 0 ? juce::MouseCursor::UpDownLeftRightResizeCursor : juce::MouseCursor::NormalCursor));
@@ -805,25 +838,29 @@ namespace
     }
 
     // What the old PLACES, MARCH, HOST and OUTPUT pages kept out of the cards: each regiment's exact distance and bearing,
-    // the route length, Drums on Tempo, the listening settings and the reseed.
+    // the route length, Drums on Tempo, the LFE send and (2.14.0) RENDER. Headphones, Lock Randomness and NEW BATTLE moved
+    // onto the plate.
     class ExtrasPanel : public juce::Component, private juce::Timer
     {
     public:
-        explicit ExtrasPanel (SiegecraftProcessor& p)
-            : proc (p), reach (p, pReach, "Route Length"), sync (p, pDrumSync, "Drums on Tempo"),
-              phones (p, p.headphonesParam(), "Headphones (Binaural)"), lfe (p, p.lfeParam(), "LFE Send"),
-              lock (p, p.lockParam(), "Lock Randomness (repeatable)"), reseed ("NEW BATTLE (RESEED)")
+        ExtrasPanel (SiegecraftProcessor& p, SiegecraftEditor& e)
+            : proc (p), ed (e), reach (p, pReach, "Route Length"), sync (p, pDrumSync, "Drums on Tempo"),
+              lfe (p, p.lfeParam(), "LFE Send"), render ("RENDER 60 S")
         {
             for (int u = 0; u < kUnits; ++u)
             {
                 places.push_back (std::make_unique<Row> (p, unitDist (u), juce::String()));
                 places.push_back (std::make_unique<Row> (p, unitBear (u), juce::String()));
             }
-            reseed.onClick = [&p] { p.reroll(); };
-            reseed.setTooltip ("Roll a new battle: new random choices for every sound.");
+            render.onClick = [this] { ed.renderBed(); };
+            render.setTooltip ("Play the battle as it is set now, with your sounds, for 60 s offline and save it as a stereo WAV to drag into your DAW. With Lock Randomness on, the same take every time.");
+            chip.readyText = "DRAG THE TAKE TO YOUR DAW";
+            chip.busyText = "RENDERING...";
+            chip.file = [this] { return ed.bedFile(); };
+            chip.busy = [this] { return ed.bedBusy(); };
             for (auto& r : places) addAndMakeVisible (*r);
-            for (juce::Component* c : { (juce::Component*) &reach, (juce::Component*) &sync, (juce::Component*) &phones,
-                                        (juce::Component*) &lfe, (juce::Component*) &lock, (juce::Component*) &reseed })
+            for (juce::Component* c : { (juce::Component*) &reach, (juce::Component*) &sync, (juce::Component*) &lfe,
+                                        (juce::Component*) &render, (juce::Component*) &chip })
                 addAndMakeVisible (c);
             setSize (582, 250);
             timerCallback();
@@ -839,10 +876,9 @@ namespace
             y = 30;
             reach.setBounds (298, y, 272, 22);  y += 26;
             sync.setBounds (298, y, 272, 22);   y += 26 + 30;
-            phones.setBounds (298, y, 272, 22); y += 26;
-            lfe.setBounds (298, y, 272, 22);    y += 26;
-            lock.setBounds (298, y, 272, 22);   y += 28;
-            reseed.setBounds (298, y, 272, 28);
+            lfe.setBounds (298, y, 272, 22);    y += 30;
+            render.setBounds (298, y, 272, 28); y += 34;
+            chip.setBounds (298, y, 272, 28);
         }
 
         void paint (juce::Graphics& g) override
@@ -850,7 +886,7 @@ namespace
             g.fillAll (skc::panel);
             panelHeading (g, "PLACES (OR DRAG ON THE MAP)", 12, 8, 272);   // (2.8.2: the longer one was cut off)
             panelHeading (g, "ROUTE AND DRUMS", 298, 8, 272);
-            panelHeading (g, "LISTENING & RENDERING", 298, 90, 272);
+            panelHeading (g, "SURROUND & RENDERING", 298, 90, 272);
         }
 
     private:
@@ -858,17 +894,19 @@ namespace
         {
             const bool surround = proc.getOutputMode() >= 2;
             lfe.setDimmed (! surround, "5.1 / 7.1 only");
-            phones.setAlpha (surround ? 0.4f : 1.0f);
-            phones.setInterceptsMouseClicks (! surround, ! surround);
+            render.setEnabled (! ed.bedBusy());
+            chip.readyText = ed.bedFile().existsAsFile() ? "DRAG THE TAKE TO YOUR DAW" : "NO TAKE YET: PRESS RENDER";
+            chip.repaint();
         }
 
         SiegecraftProcessor& proc;
+        SiegecraftEditor& ed;
         std::vector<std::unique_ptr<Row>> places;
         Row reach;
-        ToggleRow sync, phones;
+        ToggleRow sync;
         Row lfe;
-        ToggleRow lock;
-        sk::ui::TextButton reseed;
+        sk::ui::TextButton render;
+        sk::render::DragChip chip;
     };
 
     std::vector<sk::ui::BankDef> bankDefs()
@@ -876,7 +914,7 @@ namespace
         std::vector<sk::ui::BankDef> defs;
         // 2.9.0: each bank says which regiments play it
         static const char* const uses[kBanks] = { "Shield Wall, Cavalry", "Archers, Siege shells", "Archers, Siege landings", "Cavalry",
-                                                  "Siege Engines", "War Drums", "War Horns", "Army Roar, Murmur" };
+                                                  "Siege", "Drums", "Horns", "Army Roar, Murmur" };
         for (int bk = 0; bk < kBanks; ++bk) defs.push_back ({ kBankNames[bk], kBankFirst[bk], kBankCount[bk], nullptr, uses[bk] });
         return defs;
     }
@@ -885,11 +923,14 @@ namespace
     class SoundsPanel : public juce::Component, private juce::Timer
     {
     public:
-        explicit SoundsPanel (SiegecraftProcessor& p)
-            : typed (p), fromInput (p, pFromInput, "Build From Input"), bank (p, bankDefs(), kSlotSeconds),
-              folder (p, folderTargets(), kSlots, kSlotSeconds),
-              note ("FOLDER... points the banks at a folder of your own sounds: each bank takes what fits it (file names, folder names, how the sound behaves), RESHUFFLE picks others. Build From Input fills what is still empty. Drop files on a row or a tile to use your own: they always come first. The play mark on a full tile lets you hear it.")
+        SoundsPanel (SiegecraftProcessor& p, SiegecraftEditor& e)
+            : typed (p), ed (e), fromInput (p, pFromInput, "Build From Input"), bank (p, bankDefs(), kSlotSeconds),
+              folder (p, folderTargets(), kSlots, kSlotSeconds), starter ("STARTER SOUNDS"),
+              note ("FOLDER... points the banks at a folder of your own sounds: each bank takes what fits it (file names, folder names, how the sound behaves), RESHUFFLE picks others. Build From Input listens to this track and fills what is still empty. STARTER SOUNDS fills the empty tiles with a plain kit Siegecraft makes, to try it with. Drop files on a row or a tile to use your own: they always come first. The play mark on a full tile lets you hear it.")
         {
+            starter.setTooltip ("Fill the empty tiles with a plain starter kit (struck metal, thumps, drums, a horn, wind, whooshes, hooves) that Siegecraft makes the way Build From Input does. Sounds you loaded are kept.");
+            starter.onClick = [this] { ed.makeStarter(); };
+            addAndMakeVisible (starter);
             folder.onChanged = [this] { bank.repaint(); };
             bank.setLabelWidth (126);
             bank.onAudition = [this] (int slot) { typed.sendCommand (slot); };   // 2.9.0: hear a sound before the battle uses it
@@ -908,7 +949,8 @@ namespace
 
         void resized() override
         {
-            fromInput.setBounds (12, 10, getWidth() - 24, 22);
+            fromInput.setBounds (12, 10, 300, 22);
+            starter.setBounds (getWidth() - 12 - 170, 8, 170, 26);
             folder.setBounds (12, 38, getWidth() - 24, 28);
             bank.setBounds (12, 72, getWidth() - 24, 9 * 24);
             note.setBounds (12, 72 + 9 * 24 + 8, getWidth() - 24, noteH);
@@ -916,7 +958,7 @@ namespace
         void paint (juce::Graphics& g) override { g.fillAll (skc::panel); }
 
     private:
-        void timerCallback() override { update(); }
+        void timerCallback() override { update(); starter.setEnabled (! ed.starterBusy()); starter.setButtonText (ed.starterBusy() ? "MAKING..." : "STARTER SOUNDS"); }
         void update()
         {
             sgc::Dsp::View v;
@@ -929,9 +971,11 @@ namespace
         }
 
         SiegecraftProcessor& typed;
+        SiegecraftEditor& ed;
         ToggleRow fromInput;
         sk::ui::SoundBank<SiegecraftProcessor> bank;
         sk::ui::FolderPicker<SiegecraftProcessor> folder;
+        sk::ui::TextButton starter;
         sk::ui::Note note;
         int noteH = 30;
     };
@@ -955,16 +999,30 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
         plate (std::move (cg), r);
     };
     list (pFlow, 1, { 14, 28, 176, 50 });
-    list (pRoute, 1, { 672, 28, 172, 75 });
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pRoute, 1);
+        cg->setListStyle (true);
+        routeList = plate (std::move (cg), { 672, 28, 172, 75 });
+    }
+    // 2.14.0: what matters for a take, out of the gear panel and onto the plate's left column: headphones,
+    // Lock Randomness (the same battle every time) and NEW BATTLE (a new one)
+    phonesRow = plate (std::make_unique<sk::ui::ToggleRow> (proc, p.headphonesParam(), "Headphones"), { 14, 132, 176, 22 });
+    plate (std::make_unique<sk::ui::ToggleRow> (proc, p.lockParam(), "Lock Randomness"), { 14, 154, 176, 22 });
+    {
+        auto b = std::make_unique<sk::ui::TextButton> ("NEW BATTLE");
+        b->setTooltip ("Roll a new battle: new random choices for every sound. With Lock Randomness on, the new battle is the one that repeats.");
+        b->onClick = [this] { typed.reroll(); };
+        plate (std::move (b), { 14, 178, 176, 24 });
+    }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("YOUR SOUNDS...");
-        b->setTooltip ("Load your own sounds into the eight banks, and Build From Input (the old SOUNDS tab). Siegecraft makes no sounds of its own.");
+        b->setTooltip ("Load your own sounds into the eight banks, the starter sounds, and Build From Input (which listens to this track and builds the banks from it).");
         b->onClick = [this] { openSounds(); };
         soundsButton = plate (std::move (b), { 672, 172, 142, 28 });
     }
     {
         auto gear = std::make_unique<GearButton>();
-        gear->setTooltip ("More: each regiment's exact distance and bearing, route length, Drums on Tempo, headphones (binaural), LFE send, lock randomness and RESEED.");
+        gear->setTooltip ("More: each regiment's exact distance and bearing, route length, Drums on Tempo, LFE send, and RENDER (a 60 s take to drag into your DAW).");
         gear->onClick = [this] { openExtras(); };
         gearButton = plate (std::move (gear), { 820, 174, 24, 24 });   // beside YOUR SOUNDS: the top right corner is the map's expand button
     }
@@ -981,7 +1039,7 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     dial (0, pWall, "Shield Wall", d);
     row (0, pArchers, "Archers");
     row (0, pCavalry, "Cavalry");
-    row (0, pSiege, "Siege");
+    row (0, pSiege, "Siege");   // (2.14.0: the host shows the same names: Siege, Drums, Horns, Ebb, Haze, Decay)
 
     wideCard (0, "THE FURY", "how fierce it rages", art (1));
     dial (0, pFury, "Fury", d);
@@ -1021,13 +1079,13 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
 void SiegecraftEditor::openExtras()
 {
     if (gearButton == nullptr) return;
-    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), getLocalArea (gearButton, gearButton->getLocalBounds()), this);
+    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed, *this), getLocalArea (gearButton, gearButton->getLocalBounds()), this);
 }
 
 void SiegecraftEditor::openSounds()
 {
     if (soundsButton == nullptr || soundsBox != nullptr) return;
-    soundsBox = &juce::CallOutBox::launchAsynchronously (std::make_unique<SoundsPanel> (typed), getLocalArea (soundsButton, soundsButton->getLocalBounds()), this);
+    soundsBox = &juce::CallOutBox::launchAsynchronously (std::make_unique<SoundsPanel> (typed, *this), getLocalArea (soundsButton, soundsButton->getLocalBounds()), this);
 }
 
 bool SiegecraftEditor::isInterestedInFileDrag (const juce::StringArray& files)
@@ -1037,8 +1095,80 @@ bool SiegecraftEditor::isInterestedInFileDrag (const juce::StringArray& files)
 }
 void SiegecraftEditor::fileDragEnter (const juce::StringArray&, int, int) { openSounds(); }
 
+// 2.14.0: STARTER SOUNDS: the kit is made on a thread (about 1 s at 48 kHz) and loaded by tick() on the message thread
+void SiegecraftEditor::makeStarter()
+{
+    const double rate = typed.engineSampleRate() > 1000.0 ? typed.engineSampleRate() : 48000.0;
+    auto res = starterResult;
+    starterJob.request ([rate, res] (juce::File&, const std::atomic<bool>& cancel)
+    {
+        sgc::starter::Kit kit;
+        if (! sgc::starter::build (rate, kit, [&cancel] { return cancel.load(); })) return false;
+        const juce::ScopedLock sl (res->lock);
+        res->kit = std::move (kit);
+        res->ready = true;
+        return true;
+    });
+}
+
+// 2.14.0: RENDER: 60 s of the battle as set now (a private engine, offline), saved as a WAV for the drag chip
+void SiegecraftEditor::renderBed()
+{
+    std::vector<float> params ((size_t) proc.numParams());
+    for (int i = 0; i < proc.numParams(); ++i) params[(size_t) i] = proc.getParam (i);
+    std::vector<float> a, m;
+    typed.readMemory (a, m);
+    const unsigned int sd = typed.currentSeed();
+    const double rate = typed.engineSampleRate() > 1000.0 ? typed.engineSampleRate() : 48000.0;
+    const int pi = typed.getPresetIndex();
+    const juce::String label = juce::isPositiveAndBelow (pi, typed.numPresets()) && ! typed.presetIsEdited() ? typed.presetName (pi) : juce::String ("Custom");
+    const auto folder = sk::render::renderFolder ("Siegecraft");
+    const auto name = juce::File::createLegalFileName ("Siegecraft - " + label + " - " + juce::Time::getCurrentTime().formatted ("%H%M%S"));
+    bedJob.request ([params, a, m, sd, rate, folder, name] (juce::File& out, const std::atomic<bool>& cancel)
+    {
+        std::vector<float> L, R;
+        if (! sk::render::renderOneShot<sgc::Dsp> (params, sd, rate, a, m, -1, kBedSeconds, cancel, L, R)) return false;
+        out = folder.getChildFile (name + ".wav");
+        if (! sk::render::writeWav (out, L, R, rate)) return false;
+        sk::render::pruneRenders (folder, 12);
+        return true;
+    });
+}
+
 void SiegecraftEditor::tick()
 {
+    // (2.14.0: the starter sounds were made on their thread: load them into the empty slots only, here on the message thread)
+    {
+        sgc::starter::Kit kit;
+        bool got = false;
+        {
+            const juce::ScopedLock sl (starterResult->lock);
+            if (starterResult->ready) { kit = std::move (starterResult->kit); starterResult->ready = false; got = true; }
+        }
+        if (got)
+        {
+            sgc::Dsp::View v;
+            const bool haveV = typed.copyView (v);
+            std::vector<sk::render::SlotLoad> loads;
+            for (int s = 0; s < Dsp::SLOTS && s < (int) kit.audio.size(); ++s)
+                if (! kit.audio[(size_t) s].empty() && ! (haveV && v.slotFlag[(size_t) s] == 1))   // never over a sound you loaded
+                    loads.push_back ({ s, std::move (kit.audio[(size_t) s]), kit.rate, kit.peak[(size_t) s] });
+            if (! loads.empty()) sk::render::setMemorySlots (typed, loads);
+        }
+    }
+    // (2.14.0: Route does nothing until you walk it: dimmed, still clickable)
+    if (routeList != nullptr)
+    {
+        const bool idle = proc.getParam (pWalk) < 0.5f && proc.getParam (pJourney) < 0.5f;
+        const float a = idle ? 0.5f : 1.0f;
+        if (routeList->getAlpha() != a) routeList->setAlpha (a);
+    }
+    // (Binaural is for a stereo track: on 5.1 / 7.1 the headphones switch is dimmed, as it was in the gear panel)
+    if (phonesRow != nullptr)
+    {
+        const bool surround = typed.getOutputMode() >= 2;
+        if (phonesRow->isEnabled() == surround) { phonesRow->setEnabled (! surround); phonesRow->setAlpha (surround ? 0.4f : 1.0f); }
+    }
     // (Wave Length only matters in Waves)
     if (waveRow != nullptr) waveRow->setDimmed (proc.getParam (pFlow) < 0.5f, "Endless");
     // (2.8.2: Journey does nothing while Walk Time walks you; it stayed live)
@@ -1051,14 +1181,19 @@ void SiegecraftEditor::tick()
 
 void SiegecraftEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
-    labels.add ("FURY");      values.add (fmt (pFury));
-    labels.add ("JOURNEY");   values.add (fmt (pJourney));
-    labels.add ("TIDE");      values.add (fmt (pTide));
-    labels.add ("CEILING");   values.add (fmt (pCeiling));
+    // 2.14.0: what the cards don't show (they showed Fury, Journey, Tide and Ceiling again): what reaches the input,
+    // how many sounds the battle has, and whether the battle repeats (Ceiling is on its card; four items ran into the credit)
     sgc::Dsp::View v;
+    const bool haveV = typed.copyView (v);
+    int have = 0, built = 0;
+    if (haveV) for (int s = 0; s < Dsp::SLOTS; ++s) if (v.slotFlag[(size_t) s] != 0) { ++have; if (v.slotFlag[(size_t) s] == 2) ++built; }
+    labels.add ("INPUT");     values.add (! haveV || v.inputDb <= -70.0f ? juce::String ("-") : juce::String (juce::roundToInt (v.inputDb)) + " dB");
+    labels.add ("SOUNDS");    values.add (juce::String (have) + " of " + juce::String (Dsp::SLOTS));
+    labels.add ("BATTLE");    values.add (proc.getParam (typed.lockParam()) > 0.5f ? "LOCKED" : "FREE");
+    juce::ignoreUnused (built);
     int n = 0;
     juce::String phase;
-    if (typed.copyView (v))
+    if (haveV)
     {
         for (auto& e : v.ev) if (e.type >= 0 && e.type != Dsp::tWash) ++n;
         if (v.flow == 1) phase = juce::String (kPhaseNames[juce::jlimit (0, 4, v.phase)]) + ": ";

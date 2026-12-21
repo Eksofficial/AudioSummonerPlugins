@@ -475,6 +475,7 @@ namespace sk::rite
     {
     public:
         int paramIndex = -1;
+        std::function<juce::String (double)> valueFn;   // opt-in: the value's text of its own (null = the parameter's format)
         Row (SkProcessorBase& p, int param, juce::String label)
             : paramIndex (param), info (p.info (param)), name (label.isEmpty() ? juce::String (p.info (param).name) : std::move (label))
         {
@@ -510,7 +511,7 @@ namespace sk::rite
             glow (g, { hx, b.getCentreY() - lift }, 8.0f, P.glow, hot ? 0.6f : 0.3f);
             g.setColour (P.accent2);
             g.fillEllipse (hx - 4.0f, b.getCentreY() - 4.0f - lift, 8.0f, 8.0f);
-            const auto vt = skc::formatValue (info, getValue());
+            const auto vt = valueFn ? valueFn (getValue()) : skc::formatValue (info, getValue());
             vtick.changed (vt);   // value tick
             g.setColour (vtick.colour (P.accent2, P.ink));
             g.setFont (mono (10.0f, 0.0f));

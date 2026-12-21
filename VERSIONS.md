@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.14.1 | Leviathan | 1.14.0 |
 | Warband | 1.23.2 | Loot | 2.10.0 |
 | Beastiary | 1.36.2 | Lich | 3.8.0 |
-| Siegecraft | 2.14.0 |  |  |
+| Siegecraft | 2.14.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.14.0 |
 | Hearth | 1.5.1 | Mimic | 1.16.0 |
@@ -108,8 +108,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.3.0 |
-| | | Trim | 0.2.0 |
-| | | Scour | 0.2.0 |
+| | | Trim | 0.3.0 |
+| | | Scour | 0.3.0 |
 | DownmixCheck | 1.14.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
@@ -121,7 +121,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
-### Light mode for the plugins due by 2027-02-21: Siegecraft 2.14.0, Lich 3.8.0, Orbit 1.5.0, Loot 2.10.0, Horizon 1.4.0, Bonecrawl 1.17.0, GoblinGate 1.14.0, SirLongbody 1.15.0
+### Light mode for the plugins due by 2027-02-21: Siegecraft 2.14.1, Lich 3.8.0, Orbit 1.5.0, Loot 2.10.0, Horizon 1.4.0, Bonecrawl 1.17.0, GoblinGate 1.14.0, SirLongbody 1.15.0
 The parchment Light mode (`docs/design-system/light-skin.md`; `SK_LIGHT_PARCHMENT` in each `plugin.cmake`, the same `light-mode.txt` as the other plugins). Hand windows (Siegecraft, Lich, Orbit) get the key in the header; the Rites (Loot, Horizon) a Light mode row first in the settings, their card and plate staying dark on the paper (`screenOrPal()` in `SkRite.h`); the Cantrips (Bonecrawl, GoblinGate, SirLongbody) a LIGHT MODE button in the drawer, the pixel scene staying dark. Consoles (Anvil, Chantry, Nimbus, Prism, Reckoner, Vane) keep their own skin. Sound unchanged. Drawn on Linux only (default window); not built for a DAW; popups and other pages not looked at.
 
 ### Slider thumbs no longer cut off (2026-12-21): Warband 1.23.2, Beastiary 1.36.2, Ouroboros 1.20.3, Aether 1.21.2, Corruption 1.16.2, Grindstone 1.17.2, Vessel 2.12.2
@@ -129,6 +129,35 @@ The diamond thumb and its halo were drawn larger than the slider's own height (a
 
 ### DownmixCheck 1.14.2 and Upmix71 2.8.2 (2026-12-21): softer header rule in Light
 The full-width brown rule under the header clashed with the double-rule frame; in Light it is now the soft line, inside the frame. Slate unchanged. Drawn on Linux only.
+
+### Siegecraft 2.14.0 (2026-12-21): UI and workflow audit fixes, a roomier map, starter sounds, render
+Owner asked for the fixes from the UI and workflow audit (`siegecraft/Siegecraft-UI-workflow-audit-2026-12-21.md` in the project files) and for more space between the regiments on the small map ("quite crampt").
+- **The small map is roomier.** YOU stands lower (y 140, was 128), the rings reach almost to the top (the legend row is only drawn blown up) and YOU's emblem is drawn at 72 %, so the regiments have about 40 % more room: at the defaults the Shield Wall and the Archers sit about 30 px apart (were about 22). The sides are held inside the field (the side scale follows the height). Dragging maps back the same way. The blown-up map is unchanged.
+- **It says what it is doing on a new instance.** Build From Input is on by default, but the small map said "No sounds yet: click to load." The strip now says it is listening to the track, with the input level ("nothing heard yet" until something arrives), and offers your own or the starter sounds. The blown-up map's longer line also says the track itself is not heard at Dry 0. The text reads the Build From Input setting itself: before the engine had run a block, the blown-up map told you to turn on Build From Input while it was on.
+- **STARTER SOUNDS** (sounds panel): fills the empty tiles with a plain kit Siegecraft makes the way Build From Input does: a fixed 30 s take of synthetic struck metal, thumps, low drums, a brassy swell, wind, whooshes and hoof-like knocks (`SiegecraftStarter.h`) is played into a private engine on a background thread (about 1 s at 48 kHz), and every slot it builds goes into a slot that is empty or was built from your input. Sounds you loaded are never replaced. All 22 slots fill; the kit is the same every time.
+- **RENDER 60 S** (gear panel): plays the battle as set now, with your sounds and the current seed, for 60 s on a private engine and saves a stereo WAV to drag from the chip into your DAW (right-click to save a copy; `Audio Summoner/Renders/Siegecraft`, the newest 12 kept). With Lock Randomness on, the same take every time. Rendered as stereo (not binaural or surround).
+- **Headphones, Lock Randomness and NEW BATTLE** moved from the gear panel to the plate's left column, under Battle Flow. The gear keeps the places, Route Length, Drums on Tempo, LFE Send and RENDER.
+- **FURY NOW**: the map's FURY gauge shows how fierce the battle is at this moment (Fury, Swell and the wave), not the Fury knob; it read about a tenth of its bar in the muster beside a 55 % knob.
+- **Route is dimmed until you walk it** (Journey and Walk Time both 0), with "Set Journey or Walk Time to walk it" under it; it stays clickable.
+- **One name per control:** the host now shows the window's names (Siege, Drums, Horns, Ebb, Haze, Decay; were Siege Engines, War Drums, War Horns, Ebb and Flow, Distance Haze, Reverb Decay); the parameter IDs are unchanged, so sessions and automation load as before. The blown-up map's legend says "Army Roar" (was "Clamor"), and the sounds panel's banks name the same controls.
+- **Footer:** INPUT (level, or - when nothing arrives), SOUNDS (n of 22) and BATTLE (LOCKED or FREE), instead of Fury, Journey, Tide and Ceiling, which the cards already show.
+- **Hover the small map** and a line says it can be dragged (it was only on the blown-up map).
+- Help: Route, Dry and Build From Input say the above. Website text (`website/plugins/Siegecraft.json`): the new names and controls (manual not rebuilt).
+- Tests: `tests/t_starter.cpp` (new: the kit fills every bank, repeats, cancels, and all 47 presets on it are finite, heard (quietest -28.5 dBFS RMS) and peak at 0.89); `t_sgc` passes. The window was compiled with JUCE 8.0.6 and drawn on Linux (rest, with sound in, blown up, both panels, the hover line); not built for a DAW, not heard. The starter kit and a render were not run inside the window here (the drawing tool does not wait for background threads); both use the same loading and render code as the other kit plugins.
+### Trim 0.3.0 and Scour 0.3.0 (2026-12-21): the Rite's own dials and rows, Trim's Auto Balance
+- **Rite 2.0** (`SkRite2.h`): the knobs and sliders are now the ones the Rites already have, on Kristoff's word: the three dials are the Rite's
+  sigil dial (`sk::rite::Node`; the middle one drawn 1.45 times larger) and the foot holds one or two of the Rite's setting rows (`sk::rite::Row`,
+  the full width). The Rite 2.0 knob and slider classes are gone; `knob (slot, ...)` puts a new dial in a slot (Scour's follow the picked module),
+  `knobGrey` draws one faint. `SkRite.h`: `Row::valueFn`, an opt-in text for a row's value (null = as before; no other Rite changes).
+- **Trim 0.3.0**: **Auto Balance** (new, off by default) evens out a lopsided recording: the K-weighted loudness of left and right (400 ms each), read
+  every 256 samples while both sides have sound, the difference averaged over about 3 s, the louder side down and the quieter up by half each (a 0.5 s
+  glide), at most **Balance Range** apart (1 to 12 dB, default 6). A pause or a silent side holds it; off returns to unity in about 0.1 s. The front
+  pair, before the Nudge and the mid/side stage. The AUTO cell's menu holds Auto Gain and Auto Balance (its sub line shows both corrections); Balance
+  Range and the Fader's glide are under the gear; the foot is Fine Trim and the Fader. New preset "Even Out a Lopsided Pair" (27). Two parameters
+  added at the end (old sessions load). `tests/t_trim.cpp`: 130 checks (4 dB and 3 dB evened within 0.5 dB, half each way, the range, a silent side,
+  a pause, off exact again, an even pair untouched).
+- **Scour 0.3.0**: the dials and the foot rows above (Morph and Output); nothing else.
+- Both windows compile with JUCE 8.0.6 and were drawn on Linux with sound (no layout faults). Not built for a DAW.
 
 ### Light skin audit fixes (2026-12-21): Warband 1.23.1, Matterize 1.14.1, QuickSolo71 1.7.1, DownmixCheck 1.14.1, Upmix71 2.8.1, Beastiary 1.36.1, Ouroboros 1.20.2, Aether 1.21.1, Corruption 1.16.1, Grindstone 1.17.1, Vessel 2.12.1
 - Readability: disabled and inactive controls keep at least alpha 0.62 on paper (`grimoire::dimmed`, `skc::dimmedAlpha`; was 2:1, now about 4:1); panel borders darker (`#a89770`); the ENTER KEY key on Rites is a raised key; Beastiary's "PACK BEHAVIOUR (OFF)" fits; Vessel's tagline has room.
@@ -1857,6 +1886,9 @@ The three were plain JUCE buttons (system font, flat navy). They are now `MzText
 ### Matterize 1.9.0 and Vessel 1.25.12: audit fixes (2026-11-30; engine tested offline on synthetic sounds; the Matterize processor change is NOT compiled (no JUCE here); not heard)
 - **Matterize 1.9.0:** a NaN / Inf in the input is zeroed, and if the core ever goes non-finite it restarts clean (was: silent until reload). The limiter is the kit's bass-safe one (8 ms look-ahead, 220 ms release, true-peak estimate; was 1.5 ms, sample peak), so the boom and sub are not modulated by the gain: **the sound of all 20 presets changes a little and the reported latency grows by about 6.5 ms**. Clip, Crunch (its mix, hold and steps), Ceiling, the crossovers and each band's make-up gain now glide (15 ms; the crossovers move over a few ms) instead of stepping at the block edge; steady settings sound the same. Not done: High Tame still switches with stale state; CPU (transcendentals at 4x) untouched.
 - **Vessel 1.25.12:** no sound change at 48 kHz. The header no longer says "zero latency" (it reports the limiter's 8 ms). The dynamics fade (`dynMix`) and the window's level-meter fall are set in time, not samples, so they match at 44.1, 96 and 192 kHz. `t_robust` and `t_click` pass.
+
+### Shellshock retired (2026-12-21)
+- Shellshock (cantrips3, free, 1.x) is moved to `retired/Shellshock` and taken out of CMake, `Common/names.cmake`, `Common/descriptions.cmake`, `docs/DAW_SETUP.md`, `build-cantrips3.yml` and Build Set 4. Nothing includes its engine. It was never on the site schedule. To bring it back, see `retired/README.md`. Existing builds in R2 and on the site: none.
 
 ### Host hang fix: every kit plugin (2026-12-18; compiled with JUCE 8.0.6 on Linux for Vessel, Aether and Hallmark; the hang itself is a Windows loader-lock case, not reproduced here, not tested in REAPER)
 - Owner: some plugins keep REAPER running in the background after it closes, so it must be force closed. Cause (most likely): the window's stone texture is built on a worker thread that a static destructor joined while the host unloaded the plugin; on Windows that runs under the loader lock, and a build still running could not finish, so the host hung. Fix: the textures are never destroyed, and every editor (`SkUI.h`, `SkRite.h`, `SkCantrip.h`) joins the worker when it closes, on the message thread. No sound or look changes. If REAPER still stays open with a plugin that has no window open, send its name: the next suspects are the render, stem and Link threads.

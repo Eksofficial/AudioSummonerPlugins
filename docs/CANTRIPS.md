@@ -788,7 +788,7 @@ and renders game takes from a dropped sound: several seeds, an intensity ladder,
 Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Blinkstep/Source plugins/cantrips3/Blinkstep/tests/t_blinkstep.cpp -o t_bks && ./t_bks`
 
 ## Trim - gain, polarity and mid/side, with no latency (cantrips3, 2026-12-21)
-(0.2.0; free; 26 presets; group `cantrips3`; a Rite 2.0 window (`SkRite2.h`); engine tested offline with synthetic signals.) A small utility for the kit:
+(0.3.0; free; 27 presets; group `cantrips3`; a Rite 2.0 window (`SkRite2.h`); engine tested offline with synthetic signals.) A small utility for the kit:
 no STFT, no look-ahead, latency 0. Every layout the host offers (LFE only, mono, stereo, quad, 5.0, 5.1, 7.1; Traits `kAllLayouts`, channels placed by type).
 - **Chain** (`TrimDsp.h`): Input Gain (silence to +24 dB; the bottom reads -INF) x Fine Trim (+-1 dB in hundredths) -> DC Remove (5 Hz) -> a polarity flip on every
   channel (a 3 ms glide through zero) -> Nudge (the right side later, or the left, up to 10 ms, Hermite fractional delay; never earlier) -> Swap L/R (every left and
@@ -803,18 +803,23 @@ no STFT, no look-ahead, latency 0. Every layout the host offers (LFE only, mono,
   centre and surrounds -3 dB, the Lt/Rt surrounds shifted 90 degrees, out of phase between Lt and Rt). The CHECK cell's menu; the meters keep reading the real output.
 - **Meters**: peak and RMS of every channel, in (thin bar) and out; a goniometer (Side across, Mid up); the phase correlation of the front pair; the Side/Mid
   balance; the safe-mono check (what a mono fold loses: SAFE above -3.5 dB, CHECK to -6 dB, LOSS below).
-- **Offline test results** (`tests/t_trim.cpp`, 118 checks): defaults pass bit for bit; Encode + Decode within 1e-9; Mono Below 120 Hz cuts a 50 Hz side tone by
+- **Offline test results** (`tests/t_trim.cpp`, 130 checks with Auto Balance): defaults pass bit for bit; Encode + Decode within 1e-9; Mono Below 120 Hz cuts a 50 Hz side tone by
   more than 25 dB and leaves the mid and a 2 kHz side tone within 0.1 dB; Nudge 1 ms = 48 samples at 48 kHz, a fractional nudge keeps a 1 kHz tone's level
   within 0.05 dB; Width 200 on wide noise is louder without Auto Gain and within 0.5 dB with it; Lt/Rt cancels a surround sum in Lt + Rt; every preset at 44.1, 48
   and 96 kHz finite; 7.1 at 96 kHz with everything on about 3 % of real time on this machine.
-- **Window (0.2.0, Rite 2.0, `TrimEditor.cpp`)**: the screen holds the in and out meters of every channel, the goniometer, the correlation bar and the
-  Side and mono readouts. Cells: Input Gain, Flip (Off, Left, Right, Both; "Every channel..." opens the gear's second page), Nudge | Mono Below, Check, Auto Gain
-  (with what it is doing). Knobs: Mid, Width (big), Side. The switch: Stereo, Encode, Decode; pills Solo Mid and Solo Side. Foot: Fine Trim, Glide, Fader.
-  Gear: Mute Mid, Mute Side, DC Remove, Swap L/R, Swap M/S; page 2: the eight flips.
+- **Auto Balance** (0.3.0, off by default): evens out a lopsided recording on the front pair, before the Nudge. Each side's K-weighted 400 ms loudness
+  (`sk::LoudMeter`, one per side) is read every 256 samples; while both sides are above -60 LUFS the difference is averaged over about 3 s, and the louder
+  side goes down and the quieter up by half of it each (a 0.5 s glide), at most Balance Range apart (1 to 12 dB, default 6). A pause or a silent side holds
+  what it learned, so a dead channel never pulls the other up. Off returns to unity in about 0.1 s. Not for a mix that is meant to lean to one side.
+- **Window (0.3.0, Rite 2.0, `TrimEditor.cpp`)**: the screen holds the in and out meters of every channel, the goniometer, the correlation bar and the
+  Side and mono readouts. Cells: Input Gain, Flip (Off, Left, Right, Both; "Every channel..." opens the gear's second page), Nudge | Mono Below, Check, Auto
+  (a menu: Auto Gain and Auto Balance; the sub line shows what each is doing). The Rite's dials: Mid, Width (larger), Side. The switch: Stereo, Encode,
+  Decode; pills Solo Mid and Solo Side. Foot rows: Fine Trim and the Fader. Gear: Balance Range, Fader Glide, Mute Mid, Mute Side, DC Remove, Swap L/R,
+  Swap M/S; page 2: the eight flips.
 - Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Trim/Source plugins/cantrips3/Trim/tests/t_trim.cpp -o t_trim && ./t_trim`
 
 ## Scour - extreme restoration and removal (cantrips3, 2026-12-21)
-(0.2.0; free (no key yet: say if it should be paid); 33 presets; group `cantrips3`; a Rite 2.0 window (`SkRite2.h`); engine tested offline with synthetic
+(0.3.0; free (no key yet: say if it should be paid); 33 presets; group `cantrips3`; a Rite 2.0 window (`SkRite2.h`); engine tested offline with synthetic
 signals.) Five modules on one shared engine; every module has **Remove** (0 to 400 %: 100 % is the clean point, past it it keeps cutting), **Keep** (hear only
 what it removed; several Keeps add) and **Ghost** (what it removed, back in at -60 (off) to +12 dB, or out on its own pair). **Morph**: 0 the original, 50 the
 scoured sound (the default), 100 only what was removed. **Order**: eight chains. **Ghost Out**: Mix, or Channels 3-4 (the track's third and fourth channels in the
@@ -847,10 +852,10 @@ host's order: Ls Rs on a quad track, C and LFE on 5.1 and 7.1; the clean sound s
   44.1 / 48 / 96 kHz finite; stereo with every module on about 3 % of real time at 48 kHz, 8 % at 96 kHz on this machine.
 - **Not in 0.1.0**: surround channels other than the front pair are not scoured; the de-reverb and denoise numbers are from synthetic tests only (real rooms,
   real voices and real hiss are what tunes them); no spectral repair or paint.
-- **Window (0.2.0, Rite 2.0, `ScourEditor.cpp`)**: the screen holds the chain (five nodes in the order they run, lit when on, KEEP under a kept one; click
+- **Window (0.3.0, Rite 2.0, `ScourEditor.cpp`)**: the screen holds the chain (five nodes in the order they run, lit when on, KEEP under a kept one; click
   one to pick it) over the spectrum (in, out, what Denoise, De-reverb and De-ess take in their colours, the print dashed, the hum's harmonics). The switch picks
   a module (Noise, Room, Click, Ess, Hum) and the controls follow it: cells On and Keep, two of its settings (Denoise: Noise Print, Freeze; De-reverb: Decay,
-  Auto Decay; De-click: clicks found each second and the latency, both read-outs; De-ess: Band, Sensitivity; Crackle & Hum: Mains, Crackle) and knobs Ghost,
-  Remove (big) and one more (Floor, Tail Starts, Click Width, Range, Harmonics). Order and Ghost Out are cells, Learn is the pill, Morph and Output at the foot.
+  Auto Decay; De-click: clicks found each second and the latency, both read-outs; De-ess: Band, Sensitivity; Crackle & Hum: Mains, Crackle) and the Rite's dials Ghost,
+  Remove (larger) and one more (Floor, Tail Starts, Click Width, Range, Harmonics). Order and Ghost Out are cells, Learn is the pill, Morph and Output are the rows at the foot.
   Gear: Denoise smooth and print level, De-reverb floor and smooth, Hum fine tune and notch width, Clear Prints. Drop a sound on the window for the print.
 - Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Scour/Source plugins/cantrips3/Scour/tests/t_scour.cpp -o t_scour && ./t_scour`

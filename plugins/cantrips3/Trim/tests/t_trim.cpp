@@ -188,6 +188,72 @@ int main()
         u.d.fillView (vw);
         check (std::abs (vw.corr) < 0.1f && std::abs (vw.monoDb + 3.0f) < 0.5f && std::abs (vw.balDb) < 0.5f, "meters: uncorrelated", vw.corr, vw.monoDb);
     }
+    // 14b. Auto Balance (0.3.0): left and right of a lopsided pair brought to the same level, half each way; holds on pauses and on a silent side
+    {
+        // run seconds of a pair: l and r give each sample; returns the output RMS of each side over the last second
+        auto runPair = [&] (Rig& r, double secs, auto&& gen, double& rmsL, double& rmsR)
+        {
+            const int n = (int) (secs * sr), tail = (int) sr; double eL = 0.0, eR = 0.0, o[8];
+            for (int i = 0; i < n; ++i)
+            {
+                double in[8] = {}; gen (i, in[0], in[1]); r.run (in, o);
+                if (i >= n - tail) { eL += o[0] * o[0]; eR += o[1] * o[1]; }
+            }
+            rmsL = std::sqrt (eL / tail); rmsR = std::sqrt (eR / tail);
+        };
+        double l, rr;
+        // a correlated pair, right 4 dB low
+        {
+            Rig r; r.set (pAutoBal, 1.0f);
+            const double k = std::pow (10.0, -4.0 / 20.0);
+            runPair (r, 12.0, [&] (int, double& a, double& b) { const double s = nd (rng); a = s; b = s * k; }, l, rr);
+            check (std::abs (db (l / rr)) < 0.5, "auto balance: 4 dB evened out", db (l / rr));
+            check (std::abs (db (l / 0.2) + 2.0) < 0.6 && std::abs (db (rr / 0.2) + 2.0) < 0.6, "auto balance: half each way", db (l / 0.2), db (rr / 0.2));
+            Dsp::View vw; r.d.fillView (vw);
+            check (std::abs (vw.balFixDb - 4.0f) < 0.6f, "auto balance: view shows right raised 4 dB", vw.balFixDb);
+        }
+        // uncorrelated sides, left 3 dB low
+        {
+            Rig r; r.set (pAutoBal, 1.0f);
+            const double k = std::pow (10.0, -3.0 / 20.0);
+            runPair (r, 12.0, [&] (int, double& a, double& b) { a = nd (rng) * k; b = nd (rng); }, l, rr);
+            check (std::abs (db (l / rr)) < 0.5, "auto balance: uncorrelated 3 dB evened out", db (l / rr));
+        }
+        // the range: 10 dB apart with Balance Range 6 comes 6 dB closer
+        {
+            Rig r; r.set (pAutoBal, 1.0f);
+            const double k = std::pow (10.0, -10.0 / 20.0);
+            runPair (r, 12.0, [&] (int, double& a, double& b) { const double s = nd (rng); a = s; b = s * k; }, l, rr);
+            check (std::abs (db (l / rr) - 4.0) < 0.5, "auto balance: range 6 leaves 4 of 10 dB", db (l / rr));
+        }
+        // a silent right side: the left is left alone
+        {
+            Rig r; r.set (pAutoBal, 1.0f);
+            runPair (r, 6.0, [&] (int, double& a, double& b) { a = nd (rng); b = 0.0; }, l, rr);
+            check (std::abs (db (l / 0.2)) < 0.2 && rr < 1.0e-9, "auto balance: a silent side does not pull", db (l / 0.2), rr);
+        }
+        // a pause holds what it learned
+        {
+            Rig r; r.set (pAutoBal, 1.0f);
+            const double k = std::pow (10.0, -4.0 / 20.0);
+            runPair (r, 10.0, [&] (int, double& a, double& b) { const double s = nd (rng); a = s; b = s * k; }, l, rr);
+            Dsp::View v0; r.d.fillView (v0);
+            runPair (r, 3.0, [&] (int, double& a, double& b) { a = b = 0.0; }, l, rr);
+            Dsp::View v1; r.d.fillView (v1);
+            check (std::abs (v1.balFixDb - v0.balFixDb) < 0.1f, "auto balance: holds through a pause", v0.balFixDb, v1.balFixDb);
+            // off: back to unity, the sound untouched
+            r.set (pAutoBal, 0.0f);
+            double o[8], mx = 0.0;
+            for (int i = 0; i < 96000; ++i) { double in[8] = { nd (rng), nd (rng) }; r.run (in, o); if (i > 48000) mx = std::max ({ mx, std::abs (o[0] - in[0]), std::abs (o[1] - in[1]) }); }
+            check (mx < 1.0e-9, "auto balance off: exact again", mx);
+        }
+        // a balanced pair is left alone (within 0.3 dB)
+        {
+            Rig r; r.set (pAutoBal, 1.0f);
+            runPair (r, 8.0, [&] (int, double& a, double& b) { a = nd (rng); b = nd (rng); }, l, rr);
+            check (std::abs (db (l / 0.2)) < 0.3 && std::abs (db (rr / 0.2)) < 0.3, "auto balance: an even pair stays", db (l / 0.2), db (rr / 0.2));
+        }
+    }
     // 15. a mono track (the centre slot alone) passes; NaN in is silence
     {
         Rig r (sr, 0x04); r.set (pWidth, 0.0f); r.set (pSwapMS, 1.0f); double o[8], in[8] = { 0, 0, 0.25 };
@@ -211,7 +277,7 @@ int main()
     }
     // 17. CPU: 7.1 at 96 kHz, everything on
     {
-        Rig r (96000.0, 0xFF); r.set (pAuto, 1.0f); r.set (pMonoBelow, 100.0f); r.set (pNudge, 0.37f); r.set (pDc, 1.0f); r.set (pCheck, 2.0f); r.set (pWidth, 150.0f);
+        Rig r (96000.0, 0xFF); r.set (pAuto, 1.0f); r.set (pMonoBelow, 100.0f); r.set (pNudge, 0.37f); r.set (pDc, 1.0f); r.set (pCheck, 2.0f); r.set (pWidth, 150.0f); r.set (pAutoBal, 1.0f);
         double o[8];
         const auto t0 = std::chrono::steady_clock::now();
         for (int i = 0; i < 96000 * 4; ++i) { double in[8] = { nd (rng), nd (rng), nd (rng), nd (rng), nd (rng), nd (rng), nd (rng), nd (rng) }; r.run (in, o); }

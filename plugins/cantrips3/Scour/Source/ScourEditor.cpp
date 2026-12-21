@@ -41,7 +41,7 @@ namespace
         "its own settings, Ghost (lay the removed part back under the sound) and Remove, which goes past 100 % for the extreme.\n\n"
         "Order runs the modules in another order; Ghost Out sends every Ghost to channels 3 and 4 instead of the mix. Learn: press it, play "
         "a stretch of noise alone, press it again. Or drop a sound on the window and its spectrum becomes the print.\n\n"
-        "Morph slides from the original (0) through the scoured sound (50) to only what was removed (100). Latency is about 64 ms at 48 kHz.";
+        "Morph (at the foot) slides from the original (0) through the scoured sound (50) to only what was removed (100). Latency is about 64 ms at 48 kHz.";
 }
 
 juce::AudioProcessorEditor* ScourTraits::createEditor (sk::SkProcessorBase& p)
@@ -188,11 +188,8 @@ ScourEditor::ScourEditor (ScourProcessor& p)
     go.valueFn = [this] { return typed.getParam (pGhostOut) > 0.5f ? juce::String ("Ch 3-4") : juce::String ("Mix"); };
     go.subFn = [this] { return typed.getParam (pGhostOut) > 0.5f && stage.haveView && ! stage.view.ghostPairOk ? juce::String ("no pair: in the mix") : juce::String(); };
 
-    // the knobs: Ghost, Remove, and one more of the module's own
-    ghostK = &knob (0, modGhost (mNoise), "Ghost");
-    removeK = &knob (1, modRemove (mNoise), "Remove");
-    moreK = &knob (2, pNzFloor, "Floor");
-    ghostK->valueFn = [] (double v) { return v <= kGhostOff + 0.05 ? juce::String ("OFF") : juce::String (v, 1) + " dB"; };
+    // the dials (Ghost, Remove, one more of the module's own) are put in by pick()
+    for (auto& kg : knobGrey) kg = [this] { return typed.getParam (modOn (sel)) < 0.5f; };
 
     // the switch: the modules; the pill: Learn
     std::vector<sk::rite2::Segments::Seg> segs;
@@ -210,12 +207,12 @@ ScourEditor::ScourEditor (ScourProcessor& p)
     }, "Learn the noise: press, play a stretch of noise alone, press again. Denoise then uses that print (Noise Print: Learned).");
 
     // the foot: Morph and Output
-    footLeft (pMorph, "Morph").valueFn = [] (double v)
+    footRow (0, pMorph, "Morph").valueFn = [] (double v)
     {
         const int i = juce::roundToInt (v);
-        return juce::String (i) + (i == 0 ? " original" : (i == 50 ? " scoured" : (i == 100 ? " removed" : "")));
+        return juce::String (i) + (i == 0 ? " original" : (i == 50 ? " scoured" : (i == 100 ? " removed" : " %")));
     };
-    footRight (pOutput, "Output");
+    footRow (1, pOutput, "Output");
 
     // the gear: the settings the main page doesn't show
     firstPageTitle ("Settings");
@@ -245,11 +242,9 @@ void ScourEditor::pick (int m)
     onCell->bind (modOn (sel));
     onCell->subFn = [this] { return juce::String (kModuleNames[sel]); };
     keepCell->bind (modKeep (sel));
-    ghostK->bind (modGhost (sel), "Ghost");
-    removeK->bind (modRemove (sel), "Remove");
-    removeK->tint = ghostK->tint = moreK->tint = col;
+    knob (0, modGhost (sel), "Ghost").valueFn = [] (double v) { return v <= kGhostOff + 0.05 ? juce::String ("OFF") : juce::String (v, 1) + " dB"; };
+    knob (1, modRemove (sel), "Remove");
     auto off = [this] { return typed.getParam (modOn (sel)) < 0.5f; };
-    ghostK->greyFn = removeK->greyFn = moreK->greyFn = off;
     setA->greyFn = setB->greyFn = off;
     keepCell->greyFn = off;
     setA->tint = setB->tint = col;
@@ -273,7 +268,7 @@ void ScourEditor::pick (int m)
                 return juce::String (typed.getParam (pNzSource) > 0.5f && ! (stage.view.learnedValid || stage.view.droppedValid) ? "none yet" : "");
             };
             plain (*setB, pNzFreeze, "Freeze", Icon::freeze);
-            moreK->bind (pNzFloor, "Floor");
+            knob (2, pNzFloor, "Floor");
             break;
         case mReverb:
             plain (*setA, pRvDecay, "Decay", Icon::clock);
@@ -281,7 +276,7 @@ void ScourEditor::pick (int m)
             setA->subFn = [this] { return typed.getParam (pRvAuto) > 0.5f ? juce::String ("auto sets it") : juce::String(); };
             plain (*setB, pRvAuto, "Auto Decay", Icon::autoGain);
             setB->subFn = [this] { return stage.haveView && typed.getParam (pRvAuto) > 0.5f ? "RT " + juce::String (stage.view.rt[3], 2) + " s" : juce::String(); };
-            moreK->bind (pRvTail, "Tail Starts");
+            knob (2, pRvTail, "Tail Starts");
             break;
         case mClick:
             plain (*setA, -1, "Found", Icon::click);
@@ -292,20 +287,20 @@ void ScourEditor::pick (int m)
             setB->valueFn = [this] { return stage.haveView ? juce::String (stage.view.latencyMs, 0) + " ms" : juce::String ("--"); };
             setB->subFn = [] { return juce::String ("whole latency"); };
             setB->setTooltip ("Scour's latency: the time stage looks ahead to repair a click before it plays.");
-            moreK->bind (pClWidth, "Click Width");
+            knob (2, pClWidth, "Click Width");
             break;
         case mEss:
             plain (*setA, pEsFreq, "Ess Band", Icon::ess);
             plain (*setB, pEsSens, "Sensitivity", Icon::wave);
             setB->subFn = [this] { return stage.haveView && typed.getParam (pEsOn) > 0.5f ? "-" + juce::String (stage.view.esRedDb, 1) + " dB now" : juce::String(); };
-            moreK->bind (pEsRange, "Range");
+            knob (2, pEsRange, "Range");
             break;
         default:
             plain (*setA, pHmMains, "Mains", Icon::hum);
             setA->subFn = [this] { return stage.haveView && typed.getParam (pHmOn) > 0.5f ? juce::String (stage.view.humHz, 1) + " Hz x" + juce::String (stage.view.harmonics) : juce::String(); };
             plain (*setB, pHmCrackle, "Crackle", Icon::noise);
             setB->subFn = [this] { return stage.haveView && typed.getParam (pHmOn) > 0.5f && typed.getParam (pHmCrackle) > 0.5f ? juce::String (juce::roundToInt (stage.view.cracklesPerSec)) + " / s" : juce::String(); };
-            moreK->bind (pHmHarm, "Harmonics");
+            knob (2, pHmHarm, "Harmonics");
             break;
     }
     if (setA->greyFn == nullptr) setA->greyFn = off;

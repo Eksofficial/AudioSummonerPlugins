@@ -5,10 +5,10 @@
 #include <functional>
 #include <vector>
 
-// Scour's window (0.2.0, a Rite 2.0): the screen holds the chain (five nodes in the order they run; click one to pick it) over the
+// Scour's window (0.3.0, a Rite 2.0): the screen holds the chain (five nodes in the order they run; click one to pick it) over the
 // spectrum (in, out, what each spectral module takes in its colour, the print dashed, the hum's harmonics). The switch picks a module,
-// and the controls follow it: On, Keep | its two settings, then Ghost, Remove (big) and one more of its own as knobs. Order and
-// Ghost Out are cells, Learn is the pill, Morph and Output are at the foot. The gear holds the smoothing and the hum's fine tuning.
+// and the controls follow it: On, Keep | its two settings, then Ghost, Remove (larger) and one more of its own as the Rite's dials. Order and
+// Ghost Out are cells, Learn is the pill, Morph and Output are the rows at the foot. The gear holds the smoothing and the hum's fine tuning.
 // Drop a sound on the window: its spectrum becomes Denoise's print (Noise Print: Dropped).
 class ScourStage : public juce::Component
 {
@@ -51,6 +51,5 @@ private:
     ScourStage stage;
     int sel = 0;
     sk::rite2::Cell *onCell = nullptr, *keepCell = nullptr, *setA = nullptr, *setB = nullptr;
-    sk::rite2::Knob *ghostK = nullptr, *removeK = nullptr, *moreK = nullptr;
     std::vector<float> pendingPrint; double pendingSr = 0.0; int sendPos = -1;   // a dropped sound's print, sent to the engine a piece at a time
 };
