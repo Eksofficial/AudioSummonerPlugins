@@ -86,7 +86,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Starchaser | 1.4.0 |
 | | | Horizon | 1.3.0 |
 | | | Reach | 1.3.0 |
-| | | Delve | 1.4.0 |
+| | | Delve (retired) | 1.4.0 |
 | | | Prism | 2.30.0 |
 | | | Vane | 1.23.0 |
 | | | Chantry | 1.29.0 |
@@ -118,6 +118,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Delve retired (2026-12-21)
+Moved to `retired/Delve` (docs `DELVE.md` and `website.json` with it); out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `build-alternative.yml` and Build Set 4. Not built any more; last version 1.4.0.
 
 ### Matterize 1.14.0, QuickSolo71 1.7.0, DownmixCheck 1.14.0, Upmix71 2.8.0 (2026-12-21): the Light skin on the four standalones
 Their second skin is now Light (parchment, as Warband 1.22.0 / 1.23.0) instead of the dark Grimoire; Slate stays. Opt-in `GRIMOIRE_LIGHT` in each `plugin.cmake`. Matterize's analyser stays a dark plate. Sound unchanged. Drawn on Linux only (default window); not built for a DAW; popups and the other pages not looked at.

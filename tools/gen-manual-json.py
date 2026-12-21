@@ -204,7 +204,7 @@ NEWS_1214 = {  # the 2026-12-10 to 12-14 rounds: new windows, the 3D look, audit
  'Congregation': ["Loading a voice no longer stalls the audio, timings match across sample rates, Level and Dry glide, and a 15 Hz tone passes untouched."],
 }
 for _k, _v in NEWS_1214.items(): NEWS[_k] = NEWS.get(_k, []) + _v
-RICHER = ['Wayfarer','Masquerade','Lich','Delve','Slumber','Biome','Starchaser','Chantry','Reckoner','Exorcist','Herald','Prism','Beastiary','Revenant','Siegecraft','Nimbus','Cataclysm','Reaver','Farcall','Atlas','Conflux','Harbinger','Puppeteer','Orbit','GoblinGate','SirLongbody','Vane','Temper','Anvil','Apothecary','Warband','Hollow','Pan71']
+RICHER = ['Wayfarer','Masquerade','Lich','Slumber','Biome','Starchaser','Chantry','Reckoner','Exorcist','Herald','Prism','Beastiary','Revenant','Siegecraft','Nimbus','Cataclysm','Reaver','Farcall','Atlas','Conflux','Harbinger','Puppeteer','Orbit','GoblinGate','SirLongbody','Vane','Temper','Anvil','Apothecary','Warband','Hollow','Pan71']
 for _k in RICHER: NEWS[_k] = NEWS.get(_k, []) + ['More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin.']
 
 def build(name, new, skip_table=False):

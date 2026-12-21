@@ -28,6 +28,7 @@ Source kept, **not built**. Nothing in this folder is listed in `CMakeLists.txt`
 | Augur | alternative | 2026-12-02: retired; docs in `docs/AUGUR.md` |
 | Fracture | Cantrips III | 2026-12-02: retired; docs in `docs/CANTRIPS.md` |
 | Gauntlet | Book II | 2026-12-02: retired |
+| Delve | alternative | 2026-12-21: retired; docs in `DELVE.md` here, website file `website.json`, offline test in `tests/` (paths now start `retired/`) |
 | Legion | Book III | 2026-12-02: reworked into Biome (`plugins/alternative/Biome`): an ambience made of your own sounds instead of an army |
 | Plate | Cantrips III | 2026-12-02: retired |
 | Quarrel | Cantrips III | 2026-12-02: retired (the shared export code `SkRiteExport.h` stays in the kit) |
