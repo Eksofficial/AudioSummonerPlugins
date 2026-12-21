@@ -8,6 +8,7 @@
 #include "SkInstrument.h"
 #include "SkSpatial.h"
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -130,7 +131,7 @@ namespace ash
         // ---- the painting, saved with the session
         std::string saveExtra() const
         {
-            const auto& m = stagedPending ? stagedMask : mask;
+            const auto& m = stagedPending.load (std::memory_order_acquire) ? stagedMask : mask;
             std::string s = "ashes1:"; s.reserve (8 + m.size() * 2);
             static const char* hx = "0123456789abcdef";
             for (auto v : m) { s += hx[v >> 4]; s += hx[v & 15]; }
@@ -138,11 +139,11 @@ namespace ash
         }
         bool loadExtra (const std::string& s)
         {
-            if (stagedPending) return false;
-            if (s.rfind ("ashes1:", 0) != 0 || s.size() < 7 + stagedMask.size() * 2) { stagedMask.fill (128); stagedPending = true; return true; }
+            if (stagedPending.load (std::memory_order_acquire)) return false;
+            if (s.rfind ("ashes1:", 0) != 0 || s.size() < 7 + stagedMask.size() * 2) { stagedMask.fill (128); stagedPending.store (true, std::memory_order_release); return true; }
             auto hv = [] (char ch) { return ch >= 'a' ? ch - 'a' + 10 : (ch >= 'A' ? ch - 'A' + 10 : ch - '0'); };
             for (size_t i = 0; i < stagedMask.size(); ++i) stagedMask[i] = (std::uint8_t) (hv (s[7 + i * 2]) * 16 + hv (s[8 + i * 2]));
-            stagedPending = true;
+            stagedPending.store (true, std::memory_order_release);
             return true;
         }
 
@@ -175,7 +176,7 @@ namespace ash
 
         void setParams (const float* v)
         {
-            if (stagedPending) { mask = stagedMask; stagedPending = false; ++maskVersion; }
+            if (stagedPending.load (std::memory_order_acquire)) { mask = stagedMask; stagedPending.store (false, std::memory_order_release); ++maskVersion; }
             bool same = paramsValid;
             if (same) for (int i = 0; i < kNumParams; ++i) if (v[i] != last[(size_t) i]) { same = false; break; }
             if (same) return;
@@ -439,7 +440,7 @@ namespace ash
         std::array<float, kP> detune {}, pan {};
         std::array<std::array<float, kB * kBlk>, 4> nBands {}; std::array<std::array<BpState, kB>, 4> nState {}; std::array<sk::Rng, 4> nRng {};
         std::array<std::uint8_t, kMaskCols * kB> mask {}, stagedMask {};
-        bool stagedPending = false; int maskVersion = 1;
+        std::atomic<bool> stagedPending { false }; int maskVersion = 1;   // set last by loadExtra (message thread), taken by setParams (audio thread)
         Ctx ctx;
         std::array<float, kNumParams> last {}; bool paramsValid = false;
         double basePitch = 0.0, bend = 0.0, wheel = 0.0, outGain = 1.0, lfoPh = 0.0, driftRate = 0.3, driftDepth = 0.0, lvl = 0.0, lastMonoHz = 0.0;
