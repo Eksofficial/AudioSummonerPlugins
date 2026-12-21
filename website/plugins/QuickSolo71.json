@@ -19,7 +19,7 @@
    "no key needed"
   ]
  ],
- "caption": "QuickSolo71 with Centre and LFE soloed, in the Grimoire style",
+ "caption": "QuickSolo71 with Centre and LFE soloed, in the Dark look",
  "cover": {
   "motif": "solo",
   "seed": 5
@@ -74,7 +74,7 @@
      [
       "Right-click a button",
       "off / on",
-      "Mutes that speaker (the button shows \"muted\" in Grimoire, MUTE in Classic). Right-click again to unmute."
+      "Mutes that speaker (the button shows \"muted\" in Light, MUTE in Dark). Right-click again to unmute."
      ],
      [
       "Level strip",
@@ -92,7 +92,7 @@
       "Click it to switch what a plain click does. Multi (default): a click adds or removes that speaker, Shift+click solos only it. Exclusive: a click solos only that speaker (click it again to un-solo), Shift+click adds or removes."
      ],
      [
-      "Classic | Grimoire",
+      "Dark | Light",
       "two styles",
       "Switch at the bottom right. Changes the look only, and is shared by all standalone Audio Summoner plugins."
      ],
@@ -129,6 +129,12 @@
     "**Saved with the project:** solos, mutes, click mode and window size.",
     "**Trim parameters:** the plugin still contains a hidden Trim per speaker (-12 to +12 dB, default 0). It has no control in the window and exists so old sessions load the same.",
     "**Licence:** free, no key needed."
+   ]
+  },
+  {
+   "title": "Dark and Light",
+   "paras": [
+    "The window has two looks, Dark and Light. Dark is warm near-black with cream text; Light is warm parchment with dark brown ink. Switch with the Dark | Light switch in the top bar. The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
    ]
   },
   {

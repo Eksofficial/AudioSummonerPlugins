@@ -350,7 +350,7 @@
    ]
   },
   {
-   "title": "Presets and version 2.5.0",
+   "title": "Presets and version 2.12.2",
    "paras": [
     "**51 presets** ship with Vessel 2.6.0."
    ],
@@ -392,6 +392,12 @@
     "Storm: Rolling",
     "Storm: Whiplash",
     "Voice: Telephone"
+   ]
+  },
+  {
+   "title": "Dark and Light",
+   "paras": [
+    "The window has two looks, Dark and Light. Light is warm parchment with dark brown ink; the pictures and the main plate stay dark so they read the same. Turn it on with the small half-filled disc key at the top of the window. The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
    ]
   },
   {

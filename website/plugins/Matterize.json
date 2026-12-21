@@ -29,7 +29,7 @@
    "title": "What it is",
    "paras": [
     "Matterize makes hits heavier: punches, stomps, gore, blades, magic impacts and booms. It squashes the sound in three bands, shapes its attack and tail, adds grit and drive, and builds a tuned boom and sub under it, then holds it all under a clean ceiling.",
-    "The heavy stages run at four times the sample rate, so saturation and clipping do not fold back as harsh aliasing. A look-ahead limiter catches every peak, so the output never passes the Ceiling. The window has two looks, Classic and Grimoire, and you switch between them at the top."
+    "The heavy stages run at four times the sample rate, so saturation and clipping do not fold back as harsh aliasing. A look-ahead limiter catches every peak, so the output never passes the Ceiling. The window has two looks, Dark and Light, and you switch between them at the top."
    ]
   },
   {
@@ -163,7 +163,7 @@
    },
    "paras": [
     "**The display** shows your input (grey) under the output (bright), with the three bands tinted and a gain-reduction bar and dB readout for each, plus the limiter reading at the bottom left.",
-    "**Along the top:** **Bypass** (smooth, timing matched), the **Classic / Grimoire** switch, undo and redo, and the preset bar. **Wet Only** at the bottom left of the right panel plays only what Matterize makes, with none of your original in it and whatever Mix says. The limiter, High Tame and Match still apply, and Bypass still bypasses. Wet Only and Bypass are not part of presets."
+    "**Along the top:** **Bypass** (smooth, timing matched), the **Dark / Light** switch, undo and redo, and the preset bar. **Wet Only** at the bottom left of the right panel plays only what Matterize makes, with none of your original in it and whatever Mix says. The limiter, High Tame and Match still apply, and Bypass still bypasses. Wet Only and Bypass are not part of presets."
    ]
   },
   {
@@ -188,8 +188,14 @@
     "**Latency:** reported to the host. It is the oversampling filters plus a 1.5 ms look-ahead, and the dry signal is delayed to match, so Dry / Wet and Bypass stay in time.",
     "**CPU:** moderate. The 4× oversampling is always on and is not a setting.",
     "**Automation:** every knob and the Ceiling slider can be automated, as can Bypass and Wet Only.",
-    "**Saved with the project:** all settings, the current preset, Bypass, Wet Only, the Classic / Grimoire choice and the window size. The window is resizable from 70 % to 250 %.",
+    "**Saved with the project:** all settings, the current preset, Bypass, Wet Only, the Dark / Light choice and the window size. The window is resizable from 70 % to 250 %.",
     "**Licence:** one-time key, entered in the window (works offline)."
+   ]
+  },
+  {
+   "title": "Dark and Light",
+   "paras": [
+    "The window has two looks, Dark and Light. Dark is warm near-black with cream text; Light is warm parchment with dark brown ink. Switch with the Dark | Light switch in the top bar. The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
    ]
   },
   {
