@@ -7,9 +7,10 @@
 #include <vector>
 
 //==============================================================================
-// The effigy: a little figure made of the chosen material. A hit jolts it and throws chips, breath streams from its mouth, the voice
-// opens its jaw. Above it runs what it heard (diamonds: hits; haze: air; a line at your pitch: voice). Under it, four sockets for
-// your own samples (drop, click to browse, right-click to empty); a file dropped on the figure is the mouth take.
+// The screen: a dark corridor full of drifting specks, a shaft of light and coloured reflections on a wet floor, and in it the effigy,
+// made of particles in its material's colours. A hit scatters it and it gathers again, breath streams from its mouth, the voice opens
+// its jaw and makes it shiver. A thin readout follows what it hears: pitch, hit or breath. Under it, four sockets for your own samples
+// (drop, click to browse, right-click to empty); a file dropped on the scene is the mouth take.
 class EffigyStage : public juce::Component, public juce::SettableTooltipClient, public juce::FileDragAndDropTarget
 {
 public:
@@ -32,21 +33,30 @@ public:
     bool haveView = false;
 
 private:
-    struct Chip { float x = 0, y = 0, vx = 0, vy = 0, life = 0, size = 2; };
-    struct Column { float air = 0, voice = 0, pitch = 0, hit = 0, colour = 0; };
+    struct Point { int limb = 0; float u = 0, v = 0, phase = 0, dx = 0, dy = 0; };   // a speck of the figure: where on which limb
+    struct Dust { float x = 0, y = 0, vx = 0, vy = 0, size = 1, alpha = 0.3f, phase = 0; int tone = 0; };
+    struct Spray { float x = 0, y = 0, vx = 0, vy = 0, life = 0, size = 2; };
+    struct Limb { juce::Point<float> a, b; float w = 8; };
+    static constexpr int kLimbs = 7;
 
     static juce::Rectangle<float> socket (int k) { return { 5.0f + (float) k * 77.0f, 218.0f, 73.0f, 55.0f }; }
     static int socketAt (juce::Point<float> p) { for (int k = 0; k < efg::kSamples; ++k) if (socket (k).contains (p)) return k; return -1; }
 
     float param (int i) const { return typed.getParam (i); }
-    void drawFigure (juce::Graphics& g, juce::Point<float> foot);
-    void throwChips (float x, float y, int n, float force);
+    void buildBackdrop();
+    std::array<Limb, kLimbs> pose() const;
+    void drawFigure (juce::Graphics& g);
+    void drawReadout (juce::Graphics& g);
+    void throwSpray (float x, float y, int n, float force);
 
     EffigyProcessor& typed;
-    std::array<Chip, 90> chips {};
-    std::array<Column, 100> ribbon {};
-    int head = 0, lastHits = 0, dropAt = -1;
-    float jolt = 0.0f, jaw = 0.0f, breath = 0.0f;
+    juce::Image backdrop;                       // the corridor, painted once
+    std::array<Point, 1100> points {};
+    std::array<Dust, 260> dust {};
+    std::array<Spray, 120> spray {};
+    std::array<float, 90> trace {};
+    int head = 0, lastHits = 0, dropAt = -1, mode = 0;
+    float jolt = 0.0f, jaw = 0.0f, breath = 0.0f, shown = 0.0f, hitValue = 0.0f, hitHold = 0.0f;
     double time = 0.0;
     bool dropping = false;
     juce::Random rnd { 7 };

@@ -870,7 +870,7 @@ host's order: Ls Rs on a quad track, C and LFE on 5.1 and 7.1; the clean sound s
 
 **Your samples** (four sockets). Samples blends them in place of the material. A hit plays the sample nearest in colour (with Vary, sometimes the next); air and voice draw grains from the longest one, the voice's grains tuned by Follow Pitch.
 
-**Window.** The screen: what it heard, the effigy, and the four sockets. Cells: Size, Ring, Debris | Weight, Follow, Sense. Dials: Hits, Voice, Air. Switch: the material, with Arm and Play. Foot: Samples and DRAG THE TAKES. Gear: Vary, Mouth through, Width, Output, the take and sample buttons, Light mode. Drawn on Linux, never used with a mouse.
+**Window.** The screen: an animated corridor scene with the effigy made of particles and a live readout (pitch, hit or breath), and the four sockets. Cells: Size, Ring, Debris | Weight, Follow, Sense. Dials: Hits, Voice, Air. Switch: the material, with Arm and Play. Foot: Samples and DRAG THE TAKES. Gear: Vary, Mouth through, Width, Output, the take and sample buttons, Light mode. Drawn on Linux, never used with a mouse.
 
 **Take and export.** Slot 0 is the mouth take (ARM INPUT, or drop a file on the figure), saved with the session with the samples; PLAY TAKE runs it through the current settings. DRAG THE TAKES: eight seeded variations in the current material and one in each of the others.
 

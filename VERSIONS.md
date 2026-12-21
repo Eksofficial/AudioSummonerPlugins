@@ -110,7 +110,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ashes | 0.5.0 |
 | | | Trim | 0.3.0 |
 | | | Scour | 0.3.0 |
-| | | Effigy | 0.1.0 |
+| | | Effigy | 0.2.0 |
 | DownmixCheck | 1.15.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.0 | | |
@@ -196,6 +196,9 @@ Owner asked for the fixes from the UI and workflow audit (`siegecraft/Siegecraft
 - **Hover the small map** and a line says it can be dragged (it was only on the blown-up map).
 - Help: Route, Dry and Build From Input say the above. Website text (`website/plugins/Siegecraft.json`): the new names and controls (manual not rebuilt).
 - Tests: `tests/t_starter.cpp` (new: the kit fills every bank, repeats, cancels, and all 47 presets on it are finite, heard (quietest -28.5 dBFS RMS) and peak at 0.89); `t_sgc` passes. The window was compiled with JUCE 8.0.6 and drawn on Linux (rest, with sound in, blown up, both panels, the hover line); not built for a DAW, not heard. The starter kit and a render were not run inside the window here (the drawing tool does not wait for background threads); both use the same loading and render code as the other kit plugins.
+### Effigy 0.2.0 (2026-12-21): the screen is an animated particle scene
+- After a picture Kristoff sent: a dark corridor of drifting specks, a shaft of light, amber and blue reflections on a wet floor; the figure is made of particles that a hit scatters and that gather again; a thin readout (leader line, ruler, trace) follows pitch, hit or breath. Sound unchanged.
+
 ### Effigy 0.1.0 (2026-12-21): a new plugin, performed with your mouth
 - A free Rite 2.0 (group `cantrips3`, workflow `Build Cantrips III`, Build Set 5 (94)): sharp mouth sounds strike, breath and hiss move air, a pitched voice grinds and growls, in Steel, Stone, Flesh or Fire (all synthesised). Up to four of your own samples can take the material's place (Samples). A mouth take by ARM INPUT or a dropped file; export of eight variations plus one in each other material. No latency; stereo (front pair).
 - `tests/t_eff.cpp`, 176 checks on a synthetic mouth and tone samples. Not heard on a real voice: every threshold and level is a first guess.

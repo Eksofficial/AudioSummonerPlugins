@@ -23,7 +23,7 @@ namespace
 
     void effigyPalette()
     {
-        sk::rite2::slate (kEmber, juce::Colour (0xffffd9a8), juce::Colour (0xffffb066), juce::Colour (0xff120e0d));
+        sk::rite2::slate (kEmber, juce::Colour (0xffffd9a8), juce::Colour (0xffffb066), juce::Colour (0xff06070a));
     }
 
     // the mark beside the title: a little stick doll with a pin
@@ -54,6 +54,16 @@ juce::AudioProcessorEditor* EffigyTraits::createEditor (sk::SkProcessorBase& p)
 //==============================================================================
 EffigyStage::EffigyStage (EffigyProcessor& p) : typed (p)
 {
+    buildBackdrop();
+    for (auto& d : dust)
+        d = { rnd.nextFloat() * 314.0f, rnd.nextFloat() * 213.0f, -0.08f + 0.16f * rnd.nextFloat(), 0.08f + 0.45f * rnd.nextFloat(),
+              rnd.nextFloat() < 0.06f ? 2.2f : 0.7f + 0.8f * rnd.nextFloat(), 0.10f + 0.4f * rnd.nextFloat(), rnd.nextFloat() * 6.28f, rnd.nextInt (10) };
+    static const float share[kLimbs] = { 0.11f, 0.11f, 0.33f, 0.10f, 0.10f, 0.18f, 0.07f };   // legs, body, arms, head, jaw
+    int i = 0;
+    for (int l = 0; l < kLimbs; ++l)
+        for (int n = (int) (share[l] * (float) points.size()); n > 0 && i < (int) points.size(); --n, ++i)
+            points[(size_t) i] = { l, rnd.nextFloat(), rnd.nextFloat() * 2.0f - 1.0f, rnd.nextFloat() * 6.28f, rnd.nextFloat() * 2.0f - 1.0f, rnd.nextFloat() * 2.0f - 1.0f };
+    for (; i < (int) points.size(); ++i) points[(size_t) i] = { 2, rnd.nextFloat(), rnd.nextFloat() * 2.0f - 1.0f, rnd.nextFloat() * 6.28f, rnd.nextFloat() * 2.0f - 1.0f, rnd.nextFloat() * 2.0f - 1.0f };
     setTooltip ("Drop a mouth take on the figure. Drop your own samples on the sockets (or click one); right-click a socket to empty it.");
 }
 
@@ -76,15 +86,69 @@ void EffigyStage::mouseDown (const juce::MouseEvent& e)
     else if (onBrowse) onBrowse (k);
 }
 
-void EffigyStage::throwChips (float x, float y, int n, float force)
+// the corridor: painted once, at twice the size so it stays sharp when the window is scaled
+void EffigyStage::buildBackdrop()
 {
-    for (auto& c : chips)
+    constexpr float W = 314.0f, H = 213.0f;
+    backdrop = juce::Image (juce::Image::ARGB, (int) W * 2, (int) H * 2, true);
+    juce::Graphics g (backdrop);
+    g.addTransform (juce::AffineTransform::scale (2.0f));
+    juce::Random r (41);
+    const juce::Point<float> vp (148.0f, 104.0f);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff141b24), vp.x, vp.y - 12.0f, juce::Colour (0xff030405), 0.0f, 0.0f, true));
+    g.fillRect (0.0f, 0.0f, W, H);
+    // the far doorway
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0x66708ca8), vp.x, vp.y, juce::Colour (0x00708ca8), vp.x + 58.0f, vp.y, true));
+    g.fillRect (vp.x - 60.0f, vp.y - 70.0f, 120.0f, 130.0f);
+    // the walls: specks and short streaks in perspective, denser and dimmer far away
+    for (int i = 0; i < 5200; ++i)
+    {
+        const float side = i & 1 ? 1.0f : -1.0f, z = r.nextFloat() * r.nextFloat();   // 0 far .. 1 near
+        const float x = vp.x + side * (30.0f + z * 165.0f + r.nextFloat() * 22.0f * (0.3f + z));
+        const float y = vp.y + (r.nextFloat() * 2.0f - 1.15f) * (48.0f + z * 130.0f);
+        const bool warm = side < 0.0f && r.nextFloat() < 0.07f, pale = r.nextFloat() < 0.04f;
+        const auto col = warm ? juce::Colour (0xffd8842e) : pale ? juce::Colour (0xffc9dcec) : juce::Colour (0xff62788e);
+        g.setColour (col.withAlpha (0.08f + 0.42f * r.nextFloat() * (1.0f - 0.5f * z)));
+        const float s = 0.5f + r.nextFloat() * (0.6f + 1.4f * z);
+        g.fillRect (x, y, s * 0.8f, s * (r.nextFloat() < 0.25f ? 3.0f + 5.0f * z : 1.0f));
+    }
+    // pillars of hanging light
+    for (float px : { -92.0f, -44.0f, 46.0f, 70.0f })
+        for (int i = 0; i < 260; ++i)
+        {
+            const float t = r.nextFloat(), spread = std::abs (px) * 0.035f;
+            g.setColour (juce::Colour (0xffa9c4da).withAlpha (0.05f + 0.22f * r.nextFloat() * (1.0f - t * 0.6f)));
+            g.fillRect (vp.x + px + (r.nextFloat() - 0.5f) * spread * 3.0f, vp.y - std::abs (px) * 0.9f + t * std::abs (px) * 1.75f, 0.8f, 1.0f + 3.0f * r.nextFloat());
+        }
+    // the wet floor: broken reflections, amber to the left, cold blue to the right
+    const float horizon = vp.y + 44.0f;
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0x00000000), 0.0f, horizon - 8.0f, juce::Colour (0xee040506), 0.0f, horizon + 14.0f, false));
+    g.fillRect (0.0f, horizon - 8.0f, W, H - horizon + 8.0f);
+    for (int i = 0; i < 1500; ++i)
+    {
+        const float t = r.nextFloat(), y = horizon + t * (H - horizon), lane = r.nextFloat();
+        const bool amber = lane < 0.5f, blue = lane > 0.66f;
+        const float centre = vp.x + (amber ? -16.0f - 30.0f * t : blue ? 18.0f + 30.0f * t : 0.0f);
+        const float spread = amber || blue ? 8.0f + 22.0f * t : 150.0f;
+        const float x = centre + (r.nextFloat() + r.nextFloat() - 1.0f) * spread;
+        const auto col = amber ? juce::Colour (0xffe8902e) : blue ? juce::Colour (0xff6fa8d8) : juce::Colour (0xff4a5662);
+        g.setColour (col.withAlpha ((amber || blue ? 0.16f + 0.42f * r.nextFloat() : 0.07f + 0.12f * r.nextFloat())));
+        g.fillRect (x, y, 1.0f + r.nextFloat() * (3.0f + 9.0f * t), 0.7f + 0.6f * t);
+    }
+    // grime: dark at the edges
+    g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, vp.x, vp.y, juce::Colour (0xd9000000), 0.0f, 0.0f, true));
+    g.fillRect (0.0f, 0.0f, W, H);
+}
+
+void EffigyStage::throwSpray (float x, float y, int n, float force)
+{
+    for (auto& c : spray)
     {
         if (n <= 0) return;
         if (c.life > 0.0f) continue;
         --n;
-        const float a = -3.14159f * (0.05f + 0.9f * rnd.nextFloat()), v = (1.0f + 4.5f * rnd.nextFloat()) * (0.4f + force);
-        c = { x + 24.0f * (rnd.nextFloat() - 0.5f), y + 30.0f * (rnd.nextFloat() - 0.5f), std::cos (a) * v * 1.4f, std::sin (a) * v, 1.0f, 1.5f + 2.5f * rnd.nextFloat() };
+        const float a = -3.14159f * (0.02f + 0.96f * rnd.nextFloat()), v = (1.0f + 4.5f * rnd.nextFloat()) * (0.4f + force);
+        c = { x + 24.0f * (rnd.nextFloat() - 0.5f), y + 30.0f * (rnd.nextFloat() - 0.5f), std::cos (a) * v * 1.4f, std::sin (a) * v, 1.0f, 1.0f + 2.0f * rnd.nextFloat() };
     }
 }
 
@@ -93,113 +157,166 @@ void EffigyStage::update()
     time += 1.0 / 30.0;
     if (typed.copyView (view)) haveView = true;
     const auto& m = view.m;
+    const int mat = juce::roundToInt (param (pMaterial));
     float hit = 0.0f;
     if (haveView && m.hitCount != lastHits)
     {
-        if (m.hitCount > lastHits) { hit = std::max (0.1f, m.hit); jolt = hit; throwChips (157.0f, 130.0f, (int) (5.0f + 16.0f * hit), hit); }
+        if (m.hitCount > lastHits) { hit = std::max (0.1f, m.hit); jolt = hit; hitValue = hit; hitHold = 0.6f; throwSpray (140.0f, 120.0f, (int) (10.0f + 34.0f * hit), hit); }
         lastHits = m.hitCount;
     }
-    jolt *= 0.82f;
+    jolt *= 0.86f;
     jaw += ((haveView ? m.voice : 0.0f) - jaw) * 0.5f;
     breath += ((haveView ? m.air : 0.0f) - breath) * 0.4f;
-    head = (head + 1) % (int) ribbon.size();
-    ribbon[(size_t) head] = { haveView ? m.air : 0.0f, haveView ? m.voice : 0.0f, haveView ? m.pitch : 0.0f, hit, haveView ? m.colour : 0.0f };
-    if (breath > 0.08f && rnd.nextFloat() < breath)
-        throwChips (163.0f, 100.0f, 1, breath * 0.4f);
-    for (auto& c : chips)
+    hitHold = std::max (0.0f, hitHold - 1.0f / 30.0f);
+
+    // what the readout follows: a fresh hit first, then voice or breath
+    mode = hitHold > 0.0f ? 1 : jaw > 0.08f && jaw >= breath ? 2 : breath > 0.08f ? 3 : 0;
+    const float target = mode == 1 ? hitValue : mode == 2 ? juce::jlimit (0.0f, 1.0f, std::log (std::max (60.0f, m.pitch) / 60.0f) / std::log (8.0f))
+                       : mode == 3 ? m.colour : 0.0f;
+    shown += (target - shown) * 0.35f;
+    head = (head + 1) % (int) trace.size();
+    trace[(size_t) head] = std::max ({ hit, jaw, breath });
+
+    if (breath > 0.08f && rnd.nextFloat() < breath) throwSpray (146.0f, 96.0f, 2, breath * 0.3f);
+    for (auto& c : spray)
     {
         if (c.life <= 0.0f) continue;
         c.x += c.vx; c.y += c.vy;
-        const bool fire = juce::roundToInt (param (pMaterial)) == matFire;
-        c.vy += fire ? -0.18f : 0.34f;
+        c.vy += mat == matFire ? -0.18f : 0.30f;
         c.life -= 0.035f;
+    }
+    // the air of the corridor: falls slowly, is blown back by a hit
+    for (auto& d : dust)
+    {
+        d.x += d.vx + 0.15f * std::sin ((float) time * 0.7f + d.phase) + (d.x - 148.0f) * 0.02f * jolt;
+        d.y += d.vy * (1.0f + 1.5f * breath) + (d.y - 110.0f) * 0.02f * jolt;
+        if (d.y > 214.0f) { d.y = -2.0f; d.x = rnd.nextFloat() * 314.0f; }
+        if (d.x < -3.0f || d.x > 317.0f) { d.x = rnd.nextFloat() * 314.0f; d.y = rnd.nextFloat() * 200.0f; }
     }
 }
 
-// a jointed doll, 150 px tall, standing on 'foot'; each material builds its limbs its own way
-void EffigyStage::drawFigure (juce::Graphics& g, juce::Point<float> foot)
+// where the doll's limbs are now: legs, body, arms, head, jaw
+std::array<EffigyStage::Limb, EffigyStage::kLimbs> EffigyStage::pose() const
 {
-    const int mat = juce::roundToInt (param (pMaterial));
-    const Skin s = skinOf (mat);
-    const float size = param (pSize) * 0.01f, k = 0.88f + 0.12f * size;
-    const float t = (float) time;
-    const float shake = jolt * 5.0f;
+    const float size = param (pSize) * 0.01f, k = 0.86f + 0.12f * size, t = (float) time;
+    const juce::Point<float> foot (140.0f, 196.0f);
+    const float shake = jolt * 4.0f + jaw * 1.2f;
     auto P = [&] (float x, float y)
     {
         return juce::Point<float> (foot.x + x * k + shake * std::sin (t * 71.0f + y), foot.y + y * k + shake * 0.5f * std::cos (t * 57.0f + x));
     };
-    auto limb = [&] (juce::Point<float> a, juce::Point<float> b, float w)
-    {
-        const auto d = b - a;
-        const float len = std::max (1.0f, a.getDistanceFrom (b));
-        const juce::Point<float> n (-d.y / len, d.x / len);
-        juce::Path p;
-        if (mat == matStone)
-        {   // a rough block
-            p.startNewSubPath (a + n * (w * 0.9f)); p.lineTo (a + d * 0.45f + n * (w * 1.15f)); p.lineTo (b + n * (w * 0.7f));
-            p.lineTo (b - n * (w * 0.95f)); p.lineTo (a + d * 0.55f - n * (w * 0.75f)); p.lineTo (a - n * w); p.closeSubPath();
-        }
-        else if (mat == matFire)
-        {   // tongues of flame rising off the limb
-            p.startNewSubPath (a + n * w);
-            for (int i = 0; i <= 5; ++i)
-            {
-                const float u = (float) i / 5.0f, flick = std::sin (t * 9.0f + u * 11.0f + a.x * 0.2f);
-                p.lineTo (a + d * u + n * (w * (1.0f + 0.5f * flick)) + juce::Point<float> (0.0f, -(i % 2) * (6.0f + 6.0f * breath + 4.0f * flick)));
-            }
-            p.lineTo (b - n * w); p.lineTo (a - n * w); p.closeSubPath();
-        }
-        else
-        {
-            const float w2 = mat == matFlesh ? w * 0.72f : w * 0.8f, bulge = mat == matFlesh ? w * 1.25f : w * 0.95f;
-            p.startNewSubPath (a + n * w);
-            p.quadraticTo (a + d * 0.5f + n * bulge, b + n * w2);
-            p.lineTo (b - n * w2);
-            p.quadraticTo (a + d * 0.5f - n * bulge, a - n * w);
-            p.closeSubPath();
-        }
-        g.setGradientFill (juce::ColourGradient (s.light, a.x - w, a.y - w, s.shade, b.x + w, b.y + w, false));
-        g.fillPath (p);
-        g.setColour (s.shade.darker (0.6f)); g.strokePath (p, juce::PathStrokeType (1.2f));
-        if (mat == matSteel)
-        {   // rivets at the joints
-            g.setColour (s.light);
-            for (auto pt : { a + d * 0.12f, a + d * 0.88f }) g.fillEllipse (pt.x - 1.8f, pt.y - 1.8f, 3.6f, 3.6f);
-        }
-        if (mat == matFlesh)
-        {   // stitches
-            g.setColour (kBone.withAlpha (0.8f));
-            const auto mid = a + d * 0.5f;
-            g.drawLine ({ mid - n * (w * 0.6f), mid + n * (w * 0.6f) }, 1.0f);
-            for (float o : { -0.3f, 0.3f }) { const auto q = mid + n * (w * o); g.drawLine ({ q - d * (3.0f / len), q + d * (3.0f / len) }, 1.0f); }
-        }
-    };
+    const float sway = 2.0f * std::sin (t * 1.3f), bob = std::sin (t * 1.9f), open = 10.0f * jaw + 4.0f * breath;
+    return {{ { P (-9, -58), P (-22, -2), 8.0f * k }, { P (9, -58), P (22, -2), 8.0f * k },
+              { P (0, -112 - bob), P (0, -56), 17.0f * k },
+              { P (-15, -106 - bob), P (-48 - sway, -68 - 10 * jolt), 6.0f * k }, { P (15, -106 - bob), P (48 + sway, -68 - 10 * jolt), 6.0f * k },
+              { P (0, -150 - bob), P (0, -126 - bob), 15.0f * k },
+              { P (-11, -118 + open - bob), P (11, -118 + open - bob), 4.0f * k } }};
+}
 
-    sk::rite::glow (g, P (0, -82), 70.0f + 50.0f * jolt + 25.0f * jaw, mat == matFire ? s.body : kEmber, 0.10f + 0.3f * jolt + 0.15f * jaw + (mat == matFire ? 0.12f : 0.0f));
-    const float sway = 2.0f * std::sin (t * 1.3f);
-    limb (P (-9, -58), P (-22, -2), 9.0f);                      // legs
-    limb (P (9, -58), P (22, -2), 9.0f);
-    limb (P (0, -112), P (0, -56), 19.0f);                      // body
-    limb (P (-15, -106), P (-48 - sway, -68 - 10 * jolt), 7.0f); // arms
-    limb (P (15, -106), P (48 + sway, -68 - 10 * jolt), 7.0f);
-    // the head, and a jaw that opens with the voice
-    const float open = 10.0f * jaw + 4.0f * breath;
-    limb (P (0, -150), P (0, -126), 16.0f);
-    limb (P (-11, -119 + open), P (11, -119 + open), 5.0f);
-    const auto mouth = P (0, -123 + open * 0.5f);
-    g.setColour (juce::Colour (0xff100b0a)); g.fillEllipse (mouth.x - 9.0f, mouth.y - 1.5f - open * 0.45f, 18.0f, 3.0f + open * 0.9f);
-    // eyes, lit by whatever it is doing
-    const float lit = juce::jlimit (0.0f, 1.0f, 0.25f + jolt + jaw * 0.7f);
-    for (float x : { -7.0f, 7.0f })
+void EffigyStage::drawFigure (juce::Graphics& g)
+{
+    const int mat = juce::roundToInt (param (pMaterial));
+    const Skin s = skinOf (mat);
+    const auto limbs = pose();
+    const float t = (float) time;
+
+    sk::rite::glow (g, limbs[2].a, 60.0f + 45.0f * jolt + 25.0f * jaw, mat == matFire ? s.body : s.light, 0.07f + 0.22f * jolt + 0.10f * jaw + (mat == matFire ? 0.10f : 0.0f));
+    // a faint body under the specks, so the shape reads
+    g.setColour (s.shade.withAlpha (0.38f * (1.0f - 0.7f * jolt)));
+    for (auto& l : limbs) g.drawLine ({ l.a, l.b }, l.w * 1.5f);
+
+    for (int i = 0; i < (int) points.size(); ++i)
     {
-        const auto e = P (x, -141);
-        sk::rite::glow (g, e, 9.0f, kEmber, 0.5f * lit);
-        g.setColour (kBone.withAlpha (0.35f + 0.65f * lit));
-        g.drawLine (e.x - 3.0f, e.y - 3.0f, e.x + 3.0f, e.y + 3.0f, 1.6f); g.drawLine (e.x + 3.0f, e.y - 3.0f, e.x - 3.0f, e.y + 3.0f, 1.6f);
+        const auto& p = points[(size_t) i];
+        const auto& l = limbs[(size_t) p.limb];
+        const auto d = l.b - l.a;
+        const float len = std::max (1.0f, l.a.getDistanceFrom (l.b));
+        const juce::Point<float> n (-d.y / len, d.x / len);
+        auto at = l.a + d * p.u + n * (p.v * l.w);
+        const float live = std::sin (t * (mat == matStone ? 1.1f : 3.0f) + p.phase);
+        at.x += live * (mat == matStone ? 0.35f : 0.8f) + p.dx * jolt * jolt * 28.0f;
+        at.y += std::cos (t * 2.3f + p.phase * 1.7f) * 0.6f + p.dy * jolt * jolt * 20.0f;
+        float rise = 0.0f;
+        if (mat == matFire)
+        {
+            rise = std::fmod (t * (0.5f + 0.3f * std::abs (p.dx)) + p.phase * 0.16f, 1.0f);
+            at.y -= rise * rise * (18.0f + 26.0f * breath + 14.0f * jaw); at.x += std::sin (t * 7.0f + p.phase) * rise * 3.0f;
+        }
+        // lit from above and the side
+        const float light = juce::jlimit (0.0f, 1.0f, 0.55f - 0.4f * p.v * (n.x >= 0.0f ? 1.0f : -1.0f) + 0.25f * live * (mat == matSteel ? 1.0f : 0.3f));
+        auto col = light < 0.5f ? s.shade.interpolatedWith (s.body, light * 2.0f) : s.body.interpolatedWith (s.light, (light - 0.5f) * 2.0f);
+        if (mat == matFlesh) col = col.brighter (0.15f * std::max (0.0f, std::sin (t * 4.2f - p.u * 2.0f)));
+        g.setColour (col.withAlpha (mat == matFire ? 0.95f * (1.0f - rise) : 0.9f));
+        const float sz = mat == matStone ? 1.7f + 0.9f * std::abs (p.dy) : mat == matSteel ? 1.3f + (i % 23 == 0 ? 1.2f : 0.0f) : 1.6f;
+        if (mat == matFlesh || mat == matFire) g.fillEllipse (at.x - sz * 0.5f, at.y - sz * 0.5f, sz, sz);
+        else g.fillRect (at.x - sz * 0.5f, at.y - sz * 0.5f, sz, sz);
     }
-    // the pin through its heart
-    g.setColour (kBone); g.drawLine ({ P (4, -94), P (26 + 3 * jolt, -116 - 6 * jolt) }, 1.6f);
-    g.setColour (kThread); const auto pin = P (26 + 3 * jolt, -116 - 6 * jolt); g.fillEllipse (pin.x - 4.0f, pin.y - 4.0f, 8.0f, 8.0f);
+    // the mouth and the eyes
+    const auto mouth = (limbs[6].a + limbs[6].b) * 0.5f;
+    const float open = 10.0f * jaw + 4.0f * breath;
+    g.setColour (juce::Colour (0xee050403)); g.fillEllipse (mouth.x - 7.5f, mouth.y - 4.0f - open * 0.45f, 15.0f, 2.5f + open * 0.8f);
+    const float lit = juce::jlimit (0.0f, 1.0f, 0.3f + jolt + jaw * 0.7f);
+    const auto face = limbs[5].a + (limbs[5].b - limbs[5].a) * 0.4f;
+    for (float x : { -6.0f, 6.0f })
+    {
+        sk::rite::glow (g, face.translated (x, 0.0f), 9.0f, kEmber, 0.6f * lit);
+        g.setColour (kBone.withAlpha (0.4f + 0.6f * lit));
+        g.fillEllipse (face.x + x - 1.6f, face.y - 1.6f, 3.2f, 3.2f);
+    }
+}
+
+// the readout: a crosshair on the figure, a leader line, a named value on a ruler, a trace of the last three seconds
+void EffigyStage::drawReadout (juce::Graphics& g)
+{
+    using sk::rite::mono;
+    const auto limbs = pose();
+    const auto ink = juce::Colour (0xffc9c6bd), red = juce::Colour (0xffd0443a);
+    const auto anchor = mode == 2 || mode == 3 ? (limbs[6].a + limbs[6].b) * 0.5f : mode == 1 ? limbs[2].a.translated (6.0f, 16.0f) : limbs[5].a.translated (6.0f, 9.0f);
+    const float x0 = 186.0f, x1 = 304.0f, y = 27.0f;
+
+    g.setColour (ink.withAlpha (0.55f));
+    g.drawEllipse (anchor.x - 5.0f, anchor.y - 5.0f, 10.0f, 10.0f, 0.8f);
+    g.drawLine (anchor.x - 3.0f, anchor.y, anchor.x + 3.0f, anchor.y, 0.8f); g.drawLine (anchor.x, anchor.y - 3.0f, anchor.x, anchor.y + 3.0f, 0.8f);
+    juce::Path lead;
+    lead.startNewSubPath (anchor.translated (3.6f, -3.6f)); lead.lineTo (x0 - 10.0f, y); lead.lineTo (x0, y);
+    g.strokePath (lead, juce::PathStrokeType (0.8f));
+    // corner ticks
+    g.drawLine (x0 - 4.0f, 8.0f, x0 + 4.0f, 8.0f, 0.8f); g.drawLine (x0 - 4.0f, 8.0f, x0 - 4.0f, 15.0f, 0.8f);
+
+    static const char* const names[4] = { "LISTENING", "HIT STRENGTH", "VOICE PITCH", "BREATH BRIGHT" };
+    const juce::String value = mode == 2 ? juce::String (juce::roundToInt (view.m.pitch)) + " HZ" : juce::String (shown, 2);
+    g.setColour (ink);
+    g.setFont (mono (8.5f, 0.04f)); g.drawText (names[mode], juce::Rectangle<float> (x0, 12.0f, 90.0f, 12.0f), juce::Justification::centredLeft, false);
+    g.setFont (mono (10.0f, 0.04f)); g.drawText (value, juce::Rectangle<float> (x1 - 56.0f, 11.0f, 56.0f, 13.0f), juce::Justification::centredRight, false);
+    for (int i = 0; i <= 30; ++i)
+    {
+        const float x = x0 + (x1 - x0) * (float) i / 30.0f;
+        g.setColour (ink.withAlpha (i % 5 == 0 ? 0.8f : 0.4f));
+        g.fillRect (x, y, 0.7f, i % 5 == 0 ? 6.0f : 3.5f);
+    }
+    g.setColour (ink.withAlpha (0.5f)); g.fillRect (x0, y, x1 - x0, 0.7f);
+    const float mx = x0 + (x1 - x0) * juce::jlimit (0.0f, 1.0f, shown);
+    juce::Path tri; tri.addTriangle (mx - 3.5f, y - 4.5f, mx + 3.5f, y - 4.5f, mx, y + 0.5f);
+    g.setColour (red); g.fillPath (tri);
+    juce::Path dia; dia.addQuadrilateral (mx, y + 8.0f, mx + 2.5f, y + 10.5f, mx, y + 13.0f, mx - 2.5f, y + 10.5f);
+    g.setColour (ink.withAlpha (0.8f)); g.strokePath (dia, juce::PathStrokeType (0.7f));
+    // the trace
+    juce::Path line;
+    const float tx = x0 + 22.0f, base = 56.0f;
+    for (int i = 0; i < (int) trace.size(); ++i)
+    {
+        const float v = trace[(size_t) ((head + 1 + i) % (int) trace.size())];
+        const float x = tx + (x1 - 4.0f - tx) * (float) i / (float) (trace.size() - 1);
+        const float yy = base - 16.0f * v + 0.8f * std::sin ((float) i * 0.9f + (float) time * 3.0f);
+        if (i == 0) line.startNewSubPath (x, yy); else line.lineTo (x, yy);
+    }
+    g.setColour (ink.withAlpha (0.85f)); g.strokePath (line, juce::PathStrokeType (0.9f));
+    g.drawLine (x1, 42.0f, x1, 60.0f, 0.8f); g.drawLine (x1 - 4.0f, 42.0f, x1, 42.0f, 0.8f); g.drawLine (x1 - 4.0f, 60.0f, x1, 60.0f, 0.8f);
+    g.setFont (mono (8.0f)); g.drawText ("IN", juce::Rectangle<float> (x0, 49.0f, 18.0f, 10.0f), juce::Justification::centredLeft, false);
+    g.setColour (ink.withAlpha (0.6f)); g.setFont (mono (7.5f, 0.08f));
+    g.drawText ("AUDIO REACTIVE", juce::Rectangle<float> (x0, 64.0f, x1 - x0, 9.0f), juce::Justification::centred, false);
+    g.drawText (haveView && view.recording ? "TAKE RECORDING" : haveView && view.armed ? "TAKE ARMED" : haveView && view.playing ? "TAKE PLAYING"
+                : haveView && view.hasTake ? "TAKE KEPT" : "TAKE OPEN", juce::Rectangle<float> (x0, 73.0f, x1 - x0, 9.0f), juce::Justification::centred, false);
 }
 
 void EffigyStage::paint (juce::Graphics& g)
@@ -209,60 +326,69 @@ void EffigyStage::paint (juce::Graphics& g)
     const auto& P = sk::rite::screenOrPal();
     const int mat = juce::roundToInt (param (pMaterial));
     const Skin s = skinOf (mat);
-    const juce::Rectangle<float> plate = getLocalBounds().toFloat().withHeight (213.0f);
+    const juce::Rectangle<float> all = getLocalBounds().toFloat(), plate = all.withHeight (213.0f);
+    const float t = (float) time;
 
-    sk::rite2::drawWell (g, getLocalBounds().toFloat());
+    g.setColour (juce::Colour (0xff06070a)); g.fillRoundedRectangle (all, 9.0f);
     g.saveState();
     {
         juce::Path clip; clip.addRoundedRectangle (plate, 9.0f);
         g.reduceClipRegion (clip);
+        g.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
+        g.drawImage (backdrop, juce::Rectangle<float> (0.0f, 0.0f, 314.0f, 213.0f));
 
-        // what it heard, newest on the right
-        const float cw = plate.getWidth() / (float) ribbon.size(), base = plate.getY() + 34.0f;
-        juce::Path line; bool on = false;
-        for (int i = 0; i < (int) ribbon.size(); ++i)
+        // the shaft of light, breathing
+        juce::Path beam; beam.addQuadrilateral (108.0f, -4.0f, 142.0f, -4.0f, 208.0f, 200.0f, 92.0f, 200.0f);
+        const float glowNow = 0.10f + 0.025f * std::sin (t * 0.9f) + 0.18f * jolt + 0.06f * jaw;
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffb8d2ea).withAlpha (glowNow), 125.0f, 0.0f, juce::Colour (0x00b8d2ea), 150.0f, 200.0f, false));
+        g.fillPath (beam);
+        // a lamp far off on the left, flickering
+        const float flick = 0.7f + 0.2f * std::sin (t * 13.0f) * std::sin (t * 3.7f) + 0.3f * jolt;
+        sk::rite::glow (g, { 62.0f, 84.0f }, 20.0f, juce::Colour (0xffe8902e), 0.35f * flick);
+        g.setColour (juce::Colour (0xffffc27a).withAlpha (juce::jlimit (0.0f, 1.0f, flick))); g.drawLine (56.0f, 80.0f, 68.0f, 87.0f, 1.6f);
+        // the wet floor moves
+        for (int i = 0; i < 46; ++i)
         {
-            const auto& c = ribbon[(size_t) ((head + 1 + i) % (int) ribbon.size())];
-            const float x = plate.getX() + (float) i * cw;
-            if (c.air > 0.03f)
-            {
-                const float h = 4.0f + 30.0f * c.air, cy = base - 14.0f * c.colour;
-                g.setColour (kBone.withAlpha (0.10f + 0.28f * c.air)); g.fillRect (x, cy - h * 0.5f, cw, h);
-            }
-            if (c.voice > 0.05f && c.pitch > 30.0f)
-            {
-                const float y = base + 18.0f - 34.0f * juce::jlimit (0.0f, 1.0f, std::log (c.pitch / 60.0f) / std::log (8.0f));
-                if (on) line.lineTo (x, y); else line.startNewSubPath (x, y);
-                on = true;
-            }
-            else on = false;
-            if (c.hit > 0.0f)
-            {
-                const float r = 3.0f + 7.0f * c.hit, cy = base + 14.0f - 30.0f * c.colour;
-                juce::Path d; d.addQuadrilateral (x, cy - r, x + r, cy, x, cy + r, x - r, cy);
-                g.setColour (kEmber); g.fillPath (d);
-            }
+            const float u = (float) ((i * 37) % 46) / 46.0f, y = 152.0f + u * 58.0f;
+            const bool amber = (i & 1) != 0;
+            const float x = 148.0f + (amber ? -18.0f - 28.0f * u : 20.0f + 28.0f * u) + std::sin (t * (1.3f + 0.04f * (float) i) + (float) i) * (3.0f + 6.0f * u + 9.0f * jolt);
+            g.setColour ((amber ? juce::Colour (0xffffa445) : juce::Colour (0xff93c8f0)).withAlpha (0.14f + 0.22f * std::abs (std::sin (t * 2.0f + (float) i * 1.9f))));
+            g.fillRect (x - 5.0f - 4.0f * u, y, 10.0f + 8.0f * u, 0.9f);
         }
-        g.setColour (kThread.brighter (0.4f)); g.strokePath (line, juce::PathStrokeType (2.2f));
-
-        // the floor and the figure
-        g.setColour (s.shade.withAlpha (0.5f)); g.fillEllipse (plate.getCentreX() - 62.0f, plate.getBottom() - 16.0f, 124.0f, 9.0f);
-        drawFigure (g, { plate.getCentreX(), plate.getBottom() - 11.0f });
-        for (auto& c : chips)
+        // specks behind the figure, the figure, specks before it
+        auto specks = [&] (bool front)
+        {
+            for (int i = front ? 0 : 1; i < (int) dust.size(); i += front ? 4 : 1)
+            {
+                const auto& d = dust[(size_t) i];
+                if (! front && i % 4 == 0) continue;
+                const float a = d.alpha * (0.7f + 0.3f * std::sin (t * 2.0f + d.phase)) + 0.3f * jolt;
+                g.setColour ((d.tone == 0 ? juce::Colour (0xffe8902e) : d.tone < 4 ? juce::Colour (0xffcfe2f2) : juce::Colour (0xff6d849a)).withAlpha (juce::jlimit (0.0f, 0.9f, a)));
+                g.fillRect (d.x, d.y, d.size, d.size * (front ? 1.8f : 1.2f));
+            }
+        };
+        specks (false);
+        g.setColour (s.body.withAlpha (0.10f));   // its reflection
+        g.fillEllipse (96.0f, 196.0f, 88.0f, 6.0f);
+        drawFigure (g);
+        for (auto& c : spray)
         {
             if (c.life <= 0.0f) continue;
-            g.setColour ((mat == matFire ? s.light : mat == matFlesh ? s.body : s.light).withAlpha (juce::jlimit (0.0f, 1.0f, c.life)));
-            if (mat == matFlesh || mat == matFire) g.fillEllipse (c.x, c.y, c.size * 1.4f, c.size * 1.4f);
-            else g.fillRect (c.x, c.y, c.size * (mat == matSteel ? 2.2f : 1.6f), mat == matSteel ? 1.2f : c.size);
+            g.setColour (s.light.withAlpha (juce::jlimit (0.0f, 1.0f, c.life)));
+            if (mat == matFlesh || mat == matFire) g.fillEllipse (c.x, c.y, c.size, c.size);
+            else g.fillRect (c.x, c.y, c.size * (mat == matSteel ? 2.0f : 1.3f), mat == matSteel ? 0.9f : c.size);
         }
+        specks (true);
+        drawReadout (g);
+        // the side lettering
+        g.saveState();
+        g.addTransform (juce::AffineTransform::rotation (-1.5707963f, 9.0f, 112.0f));
+        g.setColour (juce::Colour (0xffc9c6bd).withAlpha (0.35f)); g.setFont (mono (7.0f, 0.12f));
+        g.drawText ("EFFIGY / " + juce::String (kMaterialNames[juce::jlimit (0, kNumMaterials - 1, mat)]).toUpperCase() + " / FIGURE I",
+                    juce::Rectangle<float> (-56.0f, 108.0f, 130.0f, 8.0f), juce::Justification::centred, false);
+        g.restoreState();
     }
     g.restoreState();
-    g.setFont (mono (8.5f)); g.setColour (P.dim);
-    juce::String state = haveView && view.playing ? "PLAYING YOUR TAKE" : haveView && view.hasTake ? "TAKE KEPT" : "SPEAK AT IT, OR ARM A TAKE";
-    if (haveView && view.recording) state = "RECORDING";
-    else if (haveView && view.armed) state = "ARMED: MAKE A NOISE";
-    g.drawText (state, juce::Rectangle<float> (plate.getX() + 9.0f, plate.getBottom() - 12.0f, 200.0f, 10.0f), juce::Justification::centredLeft, false);
-    g.drawText (juce::String (kMaterialNames[juce::jlimit (0, kNumMaterials - 1, mat)]).toUpperCase(), juce::Rectangle<float> (plate.getRight() - 90.0f, plate.getBottom() - 12.0f, 80.0f, 10.0f), juce::Justification::centredRight, false);
 
     // the sockets
     const float blend = param (pSamples) * 0.01f;
