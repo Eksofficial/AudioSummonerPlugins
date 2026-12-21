@@ -102,8 +102,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Sanctum | 0.15.0 |
 | | | Gurdy | 0.7.1 |
 | | | Forged | 0.6.1 |
-| | | Pestilence | 0.5.0 |
-| | | Carrion | 0.7.0 |
+| | | Pestilence | 0.7.0 |
+| | | Carrion | 0.8.1 |
 | | | Blinkstep | 0.4.0 |
 | | | Crema | 1.1.1 |
 | | | Thalassa | 1.1.0 |
@@ -476,6 +476,8 @@ Agents audited Trim, Scour, Crema, Throng, Thud, Blinkstep, Gurdy, Ashes and For
 - **Scour 0.6.1** (fixes written for 0.4.1, rebased on 0.6.0): Ghost Out "Channels 3-4" on a mono or stereo track keeps the Ghosts in the mix (they were dropped); Freeze Print set from the start follows the noise for about 1.5 s before holding (it held an empty print and removed nothing). Test 243 checks. Open: presets reset Noise Print to Adaptive.
 - **Gurdy 0.7.1**: six song presets set Volume (135, 105, 58, 58, 64, 66): the 36 presets spanned 10.7 dB in mean level, now 4.9 dB. New tests/preset_audit.cpp.
 - **Ashes 0.5.1**: the painting handoff to the audio thread is atomic. New tests/preset_audit.cpp (also for Forged, which needs no change: 12 kits clean). **Open: the 0.5.0 presets still span 34.6 dB (Stone mouth, Lower the mask, Pressed page and Whispered tapestry near the limiter, Bell of the likeness at -31 dBFS); the agent's Output offsets were for the older presets and were not applied.**
+- **Carrion 0.8.1**: the export card rendered with the default Heft, Smash and Punch instead of the window's, now the knobs; "Dry and close" Drive 0 to 5 (its Bone Snap crack was about 17 dB over the limiter and 10 dB under the other presets, now every pad within 3.5 LU). Open: Drive 0 to 3 still lets that crack overshoot the limiter.
+- **Pestilence 0.7.0**: Volume of Bat colony at dusk, Swarm passes overhead and Giant moths raised to 150, 140 and 125 (they were 8 to 12 dB under the rest; spread 15 dB to 9.5 dB, peaks under 0.7). Volume help states the real ceiling (about -3 dBFS). This changes how those three presets sound.
 - **Blinkstep 0.5.0**: no fault found (56 checks, 31 presets in stereo, 5.1 and 7.1).
 - **Warband 2.2.1** (review): the engine's bank generation is read from the bank it takes (a bank could be freed while still read after rapid drops); getTailLengthSeconds uses a lock-free recruit count. Open: rebuildBank still resamples under bankLock.
 - **Apothecary 1.10.1** (review): a side effect needs a rise of 3 dB (was 1.5), so a programme change in the 10 s check no longer makes Auto Doctor revert a good fix.
