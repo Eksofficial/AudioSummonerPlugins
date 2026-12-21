@@ -88,6 +88,54 @@ namespace skc
     }
 
     inline void applyStyleDark();
+
+    // Parchment light skin (docs/design-system/light-skin.md): opt-in with SK_LIGHT_PARCHMENT, and only while Light mode is on.
+   #ifdef SK_LIGHT_PARCHMENT
+    // (false while painting on a dark card inside a light window: the kit has then swapped skc::text to the light text, and the dark drawing applies)
+    inline bool parch() { return sk::lightmode::on() && text.getPerceivedBrightness() < 0.5f; }
+   #else
+    inline bool parch() { return false; }
+   #endif
+    inline juce::Colour parchEdge() { return juce::Colour (0xff8c7a58); }     // outlines of controls, slider tracks (about 3:1 on the paper)
+    inline juce::Colour parchInk()  { return juce::Colour (0xfffdf6e6); }     // text on an accent fill
+    // a raised key: soft shadow, a lit top, `edge` outline; filled with the plugin's accent when on
+    inline void raisedKey (juce::Graphics& g, juce::Rectangle<float> r, float radius, bool on, bool over, bool down,
+                           juce::Colour accent = brass, juce::Colour face = panel)
+    {
+        if (down) r = r.translated (0.0f, 1.0f);
+        g.setColour (juce::Colours::black.withAlpha (down ? 0.05f : 0.12f));
+        g.fillRoundedRectangle (r.translated (0.0f, 1.6f), radius);
+        const auto top = on ? accent.brighter (over ? 0.25f : 0.12f) : face;
+        const auto bot = on ? accent.darker (0.12f) : juce::Colour (0xffeee5cf);
+        g.setGradientFill (juce::ColourGradient (top, 0.0f, r.getY(), bot, 0.0f, r.getBottom(), false));
+        g.fillRoundedRectangle (r, radius);
+        g.setColour (on ? accent.darker (0.35f) : (over ? accent : parchEdge()));
+        g.drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f);
+    }
+    // fine paper grain, tiled over the window
+    inline const juce::Image& parchGrain()
+    {
+        static const juce::Image img = []
+        {
+            juce::Image im (juce::Image::ARGB, 192, 192, true);
+            juce::Random rnd (7);
+            for (int y = 0; y < 192; ++y)
+                for (int x = 0; x < 192; ++x)
+                {
+                    const float n = rnd.nextFloat();
+                    if (n < 0.28f)      im.setPixelAt (x, y, juce::Colour (0xff6b5440).withAlpha (0.015f + 0.05f * rnd.nextFloat()));
+                    else if (n > 0.93f) im.setPixelAt (x, y, juce::Colours::white.withAlpha (0.10f * rnd.nextFloat()));
+                }
+            return im;
+        }();
+        return img;
+    }
+    // the double rule round a window (replaces the gilt corners)
+    inline void parchFrame (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        g.setColour (dim);                  g.drawRect (r.reduced (5.0f), 1.6f);
+        g.setColour (dim.withAlpha (0.55f)); g.drawRect (r.reduced (9.0f), 0.8f);
+    }
     // Light mode (SkLight.h): the same palette with its darks turned into light greys and its light text into dark grey; accents stay
     inline void applyStyle()
     {
@@ -1033,12 +1081,34 @@ namespace sk::ui
             // ten detents along the track: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
             auto& tac = sk::tactile::of (s);
             tac.detents ((float) s.valueToProportionOfLength (s.getValue()), s.isMouseButtonDown());
-            sk::tactile::drawDetents (g, tac, (float) x, (float) (x + w), cy, skc::dim, skc::brass.brighter (0.3f));
+            if (! skc::parch()) sk::tactile::drawDetents (g, tac, (float) x, (float) (x + w), cy, skc::dim, skc::brass.brighter (0.3f));
             const float lift = tac.bump * 2.2f;
             if (skc::codex)
             {
                 // Batch II: a hairline track, a gilt fill and a diamond thumb
                 if (sk::fx::stoneControls()) { slider3d (g, x, w, cy, sliderPos, minPos, lift, s); return; }
+                if (skc::parch())
+                {
+                    // parchment: an outlined track, the accent as the fill (from zero for a bipolar range) and a cream diamond
+                    const juce::Rectangle<float> track ((float) x, cy - 3.5f, (float) w, 7.0f);
+                    g.setColour (skc::panel); g.fillRoundedRectangle (track, 3.5f);
+                    const auto range = s.getRange();
+                    float from = minPos;
+                    if (range.getStart() < 0.0 && range.getEnd() > 0.0) from = (float) s.getPositionOfValue (0.0);
+                    if (std::abs (sliderPos - from) > 0.5f)
+                    {
+                        g.setColour (s.isMouseOverOrDragging() ? skc::brass.brighter (0.15f) : skc::brass);
+                        g.fillRoundedRectangle (juce::Rectangle<float> (juce::jmin (from, sliderPos), track.getY() + 1.0f, juce::jmax (4.0f, std::abs (sliderPos - from)), track.getHeight() - 2.0f), 2.5f);
+                    }
+                    g.setColour (skc::parchEdge()); g.drawRoundedRectangle (track.reduced (0.5f), 3.5f, 1.0f);
+                    const float k = s.isMouseOverOrDragging() ? 8.5f : 8.0f, ty = cy - lift;
+                    juce::Path d;
+                    d.addQuadrilateral (sliderPos, ty - k, sliderPos + k, ty, sliderPos, ty + k, sliderPos - k, ty);
+                    g.setColour (juce::Colours::black.withAlpha (0.14f)); g.fillPath (d, juce::AffineTransform::translation (0.0f, 1.5f));
+                    g.setColour (skc::bg.brighter (0.3f)); g.fillPath (d);
+                    g.setColour (skc::text); g.strokePath (d, juce::PathStrokeType (1.2f));
+                    return;
+                }
                 g.setColour (skc::border);
                 g.fillRect ((float) x, cy - 1.0f, (float) w, 2.0f);
                 const auto range = s.getRange();
@@ -1316,9 +1386,9 @@ namespace sk::ui
                 if (seen && on != wasOn) ring.fire();   // toggle snap (SkAnim.h): the knob springs across and a ring leaves it
                 wasOn = on; seen = true;
                 pos.to (on ? 1.0f : 0.0f);
-                g.setColour (on ? skc::brass.withAlpha (0.35f) : skc::panel);
+                g.setColour (skc::parch() ? (on ? skc::brass : skc::panel) : (on ? skc::brass.withAlpha (0.35f) : skc::panel));
                 g.fillRoundedRectangle (b, b.getHeight() * 0.5f);
-                g.setColour (on ? skc::brass : (over ? skc::dim : skc::border));
+                g.setColour (skc::parch() ? (on ? skc::brass.darker (0.35f) : skc::parchEdge()) : (on ? skc::brass : (over ? skc::dim : skc::border)));
                 g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
                 const float d = b.getHeight() - 6.0f;
                 const float kx = b.getX() + 3.0f + (b.getWidth() - 6.0f - d) * pos.get();
@@ -1328,7 +1398,7 @@ namespace sk::ui
                     g.setColour (skc::brass.withAlpha (0.6f * ring.get()));
                     g.drawEllipse (kx + d * 0.5f - rr, b.getCentreY() - rr, rr * 2.0f, rr * 2.0f, 1.2f);
                 }
-                g.setColour (on ? skc::brass : skc::dim);
+                g.setColour (skc::parch() ? (on ? skc::parchInk() : skc::dim) : (on ? skc::brass : skc::dim));
                 g.fillEllipse (kx, b.getY() + 3.0f, d, d);
             }
             sk::anim::Spring pos { *this };
@@ -1502,6 +1572,9 @@ namespace sk::ui
             const auto left = b.withWidth (30.0f).reduced (0.5f);
             const auto right = b.withTrimmedLeft (b.getWidth() - 30.0f).reduced (0.5f);
             const auto mid = b.withTrimmedLeft (38.0f).withTrimmedRight (38.0f).reduced (0.5f);
+            const bool pc = skc::parch();
+            if (pc) { skc::raisedKey (g, left, 6.0f, false, false, false); skc::raisedKey (g, right, 6.0f, false, false, false); skc::raisedKey (g, mid, 6.0f, true, false, false); }
+            else
             for (auto r : { left, right, mid })
             {
                 g.setColour (skc::panel);
@@ -1509,20 +1582,22 @@ namespace sk::ui
                 g.setColour (skc::line);
                 g.drawRoundedRectangle (r, 6.0f, 1.0f);
             }
-            g.setColour (skc::brass);
+            g.setColour (pc ? skc::text : skc::brass);
             juce::Path l, r, d;
             l.addTriangle (left.getCentreX() + 4, left.getCentreY() - 5, left.getCentreX() + 4, left.getCentreY() + 5, left.getCentreX() - 4, left.getCentreY());
             r.addTriangle (right.getCentreX() - 4, right.getCentreY() - 5, right.getCentreX() - 4, right.getCentreY() + 5, right.getCentreX() + 4, right.getCentreY());
             d.addTriangle (mid.getRight() - 18, mid.getCentreY() - 3, mid.getRight() - 8, mid.getCentreY() - 3, mid.getRight() - 13, mid.getCentreY() + 3);
-            g.fillPath (l); g.fillPath (r); g.fillPath (d);
+            g.fillPath (l); g.fillPath (r);
+            if (pc) g.setColour (skc::parchInk());
+            g.fillPath (d);
 
             juce::String name = juce::isPositiveAndBelow (index, proc.numPresets()) ? skc::tr (proc.presetName (index)) : juce::String ("Custom");
             if (edited) name << " *";
             // the preset's sigil (Matterize's idea): a few pixels, different for every preset
             const float iconW = mid.getHeight() - 6.0f;
             sk::sigilui::draw (g, juce::isPositiveAndBelow (index, proc.numPresets()) ? proc.presetName (index) : juce::String ("Custom"),
-                               { mid.getX() + 6.0f, mid.getY() + 3.0f, iconW, iconW }, skc::brass, 1.0f);
-            g.setColour (skc::text);
+                               { mid.getX() + 6.0f, mid.getY() + 3.0f, iconW, iconW }, pc ? skc::parchInk() : skc::brass, 1.0f);
+            g.setColour (pc ? skc::parchInk() : skc::text);
             g.setFont (skc::title (13.0f));
             g.drawText (name, mid.withTrimmedLeft (12.0f + iconW).withTrimmedRight (24.0f), juce::Justification::centredLeft, true);
         }
@@ -1636,7 +1711,7 @@ namespace sk::ui
             if (tab) turn.to (on ? 1.0f : 0.0f);   // tab turn (SkAnim.h): the underline grows from the middle, in 0.15 s
             const float tu = turn.get();
             if (! tab) corners.set (over, down);   // four small runes in the corners wake on hover (SkTactile.h); drawn last
-            juce::ScopeGuard cornersLast { [&] { if (! tab) corners.paint (g, b, skc::dim, skc::brass, on); } };
+            juce::ScopeGuard cornersLast { [&] { if (! tab && ! skc::parch()) corners.paint (g, b, skc::dim, skc::brass, on); } };
             if (tab && skc::codex)
             {
                 // Batch II bookmark tabs
@@ -1656,6 +1731,14 @@ namespace sk::ui
                 g.setColour ((over ? skc::text : skc::dim).interpolatedWith (skc::bg, tu));
                 g.setFont (grimoire::on() ? grimoire::display (12.5f) : skc::title (10.5f));
                 g.drawFittedText (skc::tr (getButtonText()), t.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                return;
+            }
+            if (! tab && skc::parch())
+            {
+                skc::raisedKey (g, b, 6.0f, on, over, down);
+                g.setColour (on ? skc::parchInk() : skc::text);
+                g.setFont (grimoire::on() ? grimoire::display (12.0f) : skc::sans (11.0f, true));
+                g.drawFittedText (skc::tr (getButtonText()), b.toNearestInt().reduced (10, 0), juce::Justification::centred, 1, 0.8f);
                 return;
             }
             if (tab)
@@ -2849,7 +2932,8 @@ namespace sk::ui
         void paintButton (juce::Graphics& g, bool over, bool down) override
         {
             const auto b = getLocalBounds().toFloat().reduced (0.5f);
-            if (grimoire::on())
+            if (skc::parch()) skc::raisedKey (g, b, 6.0f, false, over, down);
+            else if (grimoire::on())
             {
                 if (over || down) { g.setColour (skc::brass.withAlpha (down ? 0.3f : 0.15f)); g.fillRoundedRectangle (b, 2.0f); }
                 g.setColour (skc::brass.withAlpha (isEnabled() ? 1.0f : 0.35f));
@@ -2873,7 +2957,7 @@ namespace sk::ui
             arc.lineTo (P (-3.0f, 6.5f));
             juce::Path head;
             head.addTriangle (P (-8.5f, -3.5f), P (-3.5f, -8.0f), P (-3.5f, 1.0f));
-            g.setColour ((grimoire::on() ? skc::brass : skc::text).withAlpha (isEnabled() ? 1.0f : 0.3f));
+            g.setColour (((grimoire::on() && ! skc::parch()) ? skc::brass : skc::text).withAlpha (isEnabled() ? 1.0f : 0.3f));
             g.strokePath (arc, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             g.fillPath (head);
         }
@@ -3544,7 +3628,8 @@ namespace sk::ui
                 {
                     juce::ColourGradient grad (skc::bg, 0.0f, 0.0f, skc::bg.interpolatedWith (tint, 0.5f), 0.0f, r.getHeight(), false);
                     grad.addColour (0.42, skc::bg);
-                    if (sk::lightmode::on())   // light mode: the same fall, in light slate, a little deeper at the foot
+                    if (skc::parch()) grad = juce::ColourGradient (skc::bg, 0.0f, 0.0f, skc::bg, 0.0f, r.getHeight(), false);   // parchment: flat paper
+                    else if (sk::lightmode::on())   // light mode: the same fall, in light slate, a little deeper at the foot
                     {
                         grad = juce::ColourGradient (sk::lightmode::tone (0.72f), 0.0f, 0.0f, sk::lightmode::tone (0.52f), 0.0f, r.getHeight(), false);
                         grad.addColour (0.42, sk::lightmode::tone (0.66f));
@@ -3555,6 +3640,7 @@ namespace sk::ui
                 g.setColour (tint.brighter (0.9f).withAlpha (0.025f));
                 for (float x = -r.getHeight(); x < r.getWidth(); x += 13.0f) { g.drawLine (x, 0.0f, x + r.getHeight(), r.getHeight(), 1.0f); g.drawLine (x + r.getHeight(), 0.0f, x, r.getHeight(), 1.0f); }
             }
+            if (skc::parch()) { g.setTiledImageFill (skc::parchGrain(), 0, 0, 1.0f); g.fillRect (r); }
             g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.035f), r.getCentreX(), 0.0f, juce::Colours::transparentBlack, r.getCentreX(), 260.0f, false));
             g.fillRect (r);
             if (skc::soft)
@@ -3572,9 +3658,17 @@ namespace sk::ui
             g.drawFittedText (spec.grimoireTagline, 75, 36, 215, 16, juce::Justification::centredLeft, 1, 0.55f);
             if (skc::wideHand) skc::softPanel (g, sceneRect().toFloat(), skc::softRadius + 2.0f, false);   // (no runes on the plate)
             // the old gilt borders, kept: a bracket in each corner of the window and of the plate, in the plugin's accent
+            if (skc::parch())
+            {
+                skc::parchFrame (g, r);
+                if (skc::wideHand) { g.setColour (skc::parchEdge()); g.drawRoundedRectangle (sceneRect().toFloat().reduced (0.5f), skc::softRadius + 2.0f, 1.0f); }
+            }
+            else
+            {
             g.setColour (skc::brass.withAlpha (0.22f)); g.drawRect (r.reduced (6.5f), 1.0f);   // (the hairline frame)
             bookCorners (g, r.reduced (6.0f), skc::brass.withAlpha (0.8f), 18.0f, 1.5f);
             if (skc::wideHand) bookCorners (g, sceneRect().toFloat().expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);
+            }
         }
 
         void paintCodexChrome (juce::Graphics& g)
@@ -3844,7 +3938,7 @@ namespace sk::ui
             {
                 const auto b = getLocalBounds().toFloat().reduced (1.0f);
                 g.setColour (skc::panel.withAlpha (down ? 1.0f : 0.85f)); g.fillEllipse (b);
-                g.setColour (over ? skc::brass : skc::line); g.drawEllipse (b.reduced (0.5f), 1.0f);
+                g.setColour (over ? skc::brass : (skc::parch() ? skc::parchEdge() : skc::line)); g.drawEllipse (b.reduced (0.5f), 1.0f);
                 const auto d = b.reduced (7.0f);
                 g.setColour (skc::text); g.drawEllipse (d, 1.4f);
                 juce::Path half; half.addPieSegment (d, juce::MathConstants<float>::pi, juce::MathConstants<float>::twoPi, 0.0f);

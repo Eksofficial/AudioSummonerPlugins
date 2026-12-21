@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.7.0 | Castbound | 1.19.0 |
 | Matterize | 1.13.0 | Leviathan | 1.14.0 |
 | Warband | 1.23.0 | Loot | 2.9.0 |
-| Beastiary | 1.35.0 | Lich | 3.7.0 |
+| Beastiary | 1.36.0 | Lich | 3.7.0 |
 | Siegecraft | 2.13.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.13.0 |
@@ -45,7 +45,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Liturgy | 1.18.0 | Ono | 1.12.0 |
 | Harbinger | 1.23.0 | Grindstone | 1.16.0 |
 | | | Tongues | 1.13.0 |
-| | | Ouroboros | 1.19.0 |
+| | | Ouroboros | 1.20.0 |
 | | | Farcall | 3.3.0 |
 | | | Changeling | 1.16.0 |
 | | | Wayfarer | 1.12.0 |
@@ -118,6 +118,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Beastiary 1.36.0 and Ouroboros 1.20.0 (2026-12-21): the parchment Light skin in full
+Their Light mode now follows `docs/design-system/light-skin.md` (new): paper grain and a double rule, outlined sliders with the accent as fill, raised keys, the preset on an accent key, toggles, darker accents; plates, pictures and the Ouroboros ring stay dark. Opt-in `SK_LIGHT_PARCHMENT` (set only in their `plugin.cmake`), helpers `skc::parch / raisedKey / parchGrain / parchFrame` in `SkUI.h` and Rite buttons, chip, glyphs and window in `SkRite.h`; no other plugin changes. On a dark popup or drawer the dark drawing applies. Drawn on Linux (windows, settings popups); not built for a DAW.
 
 ### Warband 1.23.0 (2026-12-21): the Light skin redrawn after the mock-up
 Light only (Slate unchanged): paper grain and a double rule instead of gilt corners; sliders with an outlined track, gold fill and a cream diamond (no tick marks); raised keys with a soft shadow for buttons, tabs' neighbours, S / M, the shape grid, undo / redo and the preset bar (the preset name on an ember key); ember only for the active state; map voices larger, Voice in ember, High in dark gold; darker label brown; credit line at full strength. Contrast: control outlines `#8c7a58` on parchment (about 3:1), text 13:1, labels 7:1, ink on ember 5.3:1. Drawn on Linux with a voice loaded; not built for a DAW; menus, tooltips and the licence dialog not looked at in Light.

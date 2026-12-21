@@ -39,6 +39,9 @@ namespace sk::rite
         screenPal() = P;
         P.bg = sk::lightmode::toneCream (0.66f); P.panel = sk::lightmode::toneCream (0.80f); P.line = sk::lightmode::toneCream (0.50f);
         P.ink = sk::lightmode::toneCream (0.06f); P.dim = sk::lightmode::toneCream (0.30f); P.accent2 = sk::lightmode::toLight (P.accent2);
+       #ifdef SK_LIGHT_PARCHMENT
+        P.accent = P.accent.darker (0.55f); P.glow = P.glow.darker (0.4f);   // a pale accent must read on paper (the dark screens keep screenPal)
+       #endif
     }
 
     constexpr float kPi = juce::MathConstants<float>::pi;
@@ -265,6 +268,20 @@ namespace sk::rite
             const auto& P = pal();
             const auto b = getLocalBounds().toFloat().reduced (1.5f);
             const bool on = getToggleState();
+            if (skc::parch())
+            {
+                skc::raisedKey (g, b, 5.0f, on, over, down, P.accent, P.panel);
+                g.setColour (on ? skc::parchInk() : P.ink);
+                g.setFont (cinzel (11.5f).withExtraKerningFactor (0.14f));
+                g.drawFittedText (getButtonText().toUpperCase(), b.toNearestInt().reduced (6, 0), juce::Justification::centred, 1, 0.75f);
+                if (busy)
+                {
+                    const float a = (float) (juce::Time::getMillisecondCounter() % 1200) / 1200.0f * kTwoPi;
+                    g.setColour ((on ? skc::parchInk() : P.accent).withAlpha (0.5f + 0.4f * std::sin (a)));
+                    g.fillEllipse (b.getRight() - 12.0f, b.getCentreY() - 2.5f, 5.0f, 5.0f);
+                }
+                return;
+            }
             corners.set (over, down);   // four small runes in the corners wake on hover (SkTactile.h); drawn last
             juce::ScopeGuard cornersLast { [&] { corners.paint (g, b, P.line, P.accent, on); } };
             g.setColour (on ? P.accent.withAlpha (0.28f) : (down ? P.accent.withAlpha (0.2f) : P.bg.withAlpha (0.9f)));
@@ -295,12 +312,23 @@ namespace sk::rite
         {
             const auto& P = pal();
             const auto b = getLocalBounds().toFloat().reduced (1.5f);
-            g.setColour (down ? P.accent.withAlpha (0.25f) : P.bg.withAlpha (0.9f));
-            g.fillEllipse (b);
-            g.setColour (over ? P.accent : P.line);
-            g.drawEllipse (b, 1.2f);
+            const bool pc = skc::parch();
+            if (pc)
+            {
+                g.setColour (juce::Colours::black.withAlpha (down ? 0.05f : 0.12f)); g.fillEllipse (b.translated (0.0f, 1.6f));
+                g.setGradientFill (juce::ColourGradient (P.panel, 0.0f, b.getY(), juce::Colour (0xffeee5cf), 0.0f, b.getBottom(), false));
+                g.fillEllipse (b);
+                g.setColour (over ? P.accent : skc::parchEdge()); g.drawEllipse (b, 1.0f);
+            }
+            else
+            {
+                g.setColour (down ? P.accent.withAlpha (0.25f) : P.bg.withAlpha (0.9f));
+                g.fillEllipse (b);
+                g.setColour (over ? P.accent : P.line);
+                g.drawEllipse (b, 1.2f);
+            }
             const auto c = b.getCentre();
-            const auto ink = over ? P.ink : P.accent2.withAlpha (0.85f);
+            const auto ink = pc ? P.ink : (over ? P.ink : P.accent2.withAlpha (0.85f));
             g.setColour (ink);
             if (kind == gear)
             {
@@ -335,11 +363,16 @@ namespace sk::rite
         {
             const auto& P = pal();
             const auto b = getLocalBounds().toFloat().reduced (1.0f);
+            const bool pc = skc::parch();
+            if (pc) skc::raisedKey (g, b, 5.0f, true, false, false, P.accent, P.panel);   // the name on an accent key
+            else
+            {
             g.setColour (P.bg.withAlpha (0.92f));
             g.fillRoundedRectangle (b, 4.0f);
             g.setColour (P.line);
             g.drawRoundedRectangle (b, 4.0f, 1.2f);
-            g.setColour (P.dim);
+            }
+            g.setColour (pc ? skc::parchInk() : P.dim);
             for (int side = 0; side < 2; ++side)
             {
                 const float x = side == 0 ? 12.0f : b.getRight() - 12.0f, d = side == 0 ? 1.0f : -1.0f;
@@ -354,8 +387,8 @@ namespace sk::rite
             if (proc.presetIsEdited()) name += "*";
             const float iconW = b.getHeight() - 6.0f;
             sk::sigilui::draw (g, juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom"),
-                               { b.getX() + 24.0f, b.getY() + 3.0f, iconW, iconW }, P.accent, 1.0f);
-            g.setColour (P.ink);
+                               { b.getX() + 24.0f, b.getY() + 3.0f, iconW, iconW }, pc ? skc::parchInk() : P.accent, 1.0f);
+            g.setColour (pc ? skc::parchInk() : P.ink);
             g.setFont (cinzel (11.0f).withExtraKerningFactor (0.06f));
             g.drawFittedText (name.toUpperCase(), getLocalBounds().reduced (26, 0).withTrimmedLeft ((int) iconW + 2), juce::Justification::centred, 1, 0.7f);
         }
@@ -531,7 +564,7 @@ namespace sk::rite
             g.setFont (cinzel (11.0f).withExtraKerningFactor (0.08f));
             g.drawText (getButtonText().toUpperCase(), juce::Rectangle<float> (0.0f, 0.0f, 200.0f, b.getHeight()), juce::Justification::centredLeft, false);
             const juce::Rectangle<float> box (156.0f, b.getCentreY() - 8.0f, 16.0f, 16.0f);
-            g.setColour (P.line);
+            g.setColour (skc::parch() ? skc::parchEdge() : P.line);
             g.drawRoundedRectangle (box, 3.0f, 1.2f);
             // toggle snap (SkAnim.h): the mark springs in (and overshoots a little) and a ring leaves the box
             const bool on = getToggleState();
@@ -586,7 +619,7 @@ namespace sk::rite
             const bool isBusy = busy && busy();
             g.setColour (P.bg.withAlpha (0.92f));
             g.fillRoundedRectangle (b, 4.0f);
-            g.setColour (dragging || isMouseOver() ? P.accent : P.line);
+            g.setColour (dragging || isMouseOver() ? P.accent : (skc::parch() ? skc::parchEdge() : P.line));
             g.drawRoundedRectangle (b, 4.0f, 1.2f);
 
             // stacked sheets
@@ -1008,8 +1041,12 @@ namespace sk::rite
         {
             const auto& P = pal();
             g.fillAll (P.bg);
+            if (skc::parch()) { g.setTiledImageFill (skc::parchGrain(), 0, 0, 1.0f); g.fillRect (getLocalBounds()); }   // paper
+            else
+            {
             g.setGradientFill (juce::ColourGradient (P.panel.withAlpha (0.9f), (float) W * 0.5f, 270.0f, P.bg, 0.0f, 0.0f, true));
             g.fillRect (getLocalBounds());
+            }
             if (sk::fx::controls3d())   // card effects on (opt-in): the window in stone, a glow behind the middle and a low fog
             {
                 const bool calm = sk::fx::mode() == sk::fx::calm;
@@ -1037,8 +1074,10 @@ namespace sk::rite
                 }
             }
             g.setColour (P.line.withAlpha (0.7f));
-            g.drawRect (getLocalBounds(), 1);
+            if (! skc::parch()) g.drawRect (getLocalBounds(), 1);
+            if (skc::parch()) { g.setColour (P.dim); g.drawRect (getLocalBounds().toFloat().reduced (5.0f), 1.6f); g.setColour (P.dim.withAlpha (0.55f)); g.drawRect (getLocalBounds().toFloat().reduced (9.0f), 0.8f); }
             // the family's gilt corners with their dot (the circle itself is unchanged)
+            else
             {
                 g.setColour (P.accent.withAlpha (0.8f));
                 const float L = 16.0f, m = 6.0f, w = (float) W, h = (float) H;
@@ -1069,9 +1108,10 @@ namespace sk::rite
             brand::mark (brand::logo, markR.expanded (2.0f));
             brand::mark (brand::name, { 64.0f, 10.0f, 112.0f, 14.0f });
             {
-                const auto vr = juce::Rectangle<float> ((float) W - 18.0f - 64.0f, 1.0f, 64.0f, 11.0f);
-                g.setFont (cinzel (8.5f));
-                g.drawText (brand::versionLabel(), vr, juce::Justification::centredRight, false);
+                const auto vr = skc::parch() ? juce::Rectangle<float> ((float) W - 18.0f - 64.0f, 10.0f, 64.0f, 9.0f)   // (inside the double rule)
+                                             : juce::Rectangle<float> ((float) W - 18.0f - 64.0f, 1.0f, 64.0f, 11.0f);
+                g.setFont (cinzel (skc::parch() ? 8.0f : 8.5f));
+                if (! skc::parch()) g.drawText (brand::versionLabel(), vr, juce::Justification::centredRight, false);   // (parchment: the credit line at the foot already carries it)
                 brand::mark (brand::versionTag, vr);
             }
             g.setColour (P.ink);
