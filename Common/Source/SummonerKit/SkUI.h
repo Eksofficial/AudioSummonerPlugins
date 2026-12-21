@@ -1082,6 +1082,7 @@ namespace sk::ui
                                juce::Slider::SliderStyle, juce::Slider& s) override
         {
             const float cy = (float) y + (float) h * 0.5f;
+            const float room = juce::jmax (3.0f, (float) h * 0.5f - 1.0f);   // (the thumb and its halo must fit the slider's height, or they are cut off while moving)
             {
                 // glides to a new value (presets, automation), glows under the mouse, rings when it moved by itself
                 const auto mo = sk::motion::animate (s, sliderPos, 0.3f);
@@ -1111,7 +1112,7 @@ namespace sk::ui
                         g.fillRoundedRectangle (juce::Rectangle<float> (juce::jmin (from, sliderPos), track.getY() + 1.0f, juce::jmax (4.0f, std::abs (sliderPos - from)), track.getHeight() - 2.0f), 2.5f);
                     }
                     g.setColour (skc::parchEdge()); g.drawRoundedRectangle (track.reduced (0.5f), 3.5f, 1.0f);
-                    const float k = s.isMouseOverOrDragging() ? 8.5f : 8.0f, ty = cy - lift;
+                    const float k = juce::jmin (s.isMouseOverOrDragging() ? 8.5f : 8.0f, room - lift - 1.5f), ty = cy - lift;
                     juce::Path d;
                     d.addQuadrilateral (sliderPos, ty - k, sliderPos + k, ty, sliderPos, ty + k, sliderPos - k, ty);
                     g.setColour (juce::Colours::black.withAlpha (0.14f)); g.fillPath (d, juce::AffineTransform::translation (0.0f, 1.5f));
@@ -1130,7 +1131,7 @@ namespace sk::ui
                     // a soft glow under the filled part, and a halo round the thumb
                     g.setColour (skc::brass.withAlpha (0.064f));   // (the glow is 60 % fainter than its first version)
                     g.fillRoundedRectangle (juce::jmin (from, sliderPos) - 1.0f, cy - 5.0f, std::abs (sliderPos - from) + 2.0f, 10.0f, 5.0f);
-                    g.setColour (skc::brass.withAlpha (0.04f)); g.fillEllipse (sliderPos - 11.0f, cy - 11.0f, 22.0f, 22.0f);
+                    { const float hr = juce::jmin (11.0f, room); g.setColour (skc::brass.withAlpha (0.04f)); g.fillEllipse (sliderPos - hr, cy - hr, hr * 2.0f, hr * 2.0f); }
                     g.setColour (skc::brass.withAlpha (0.056f)); g.fillEllipse (sliderPos - 7.0f, cy - 7.0f, 14.0f, 14.0f);
                 }
                 g.setColour (s.isMouseOverOrDragging() ? skc::brass.brighter (0.2f) : skc::brass);
@@ -1142,7 +1143,7 @@ namespace sk::ui
                     g.fillRect (juce::Rectangle<float> (dx - 0.5f, cy - 6.0f, 1.0f, 3.0f));
                 }
                 juce::Path d;
-                const float k = s.isMouseOverOrDragging() ? 7.0f : 6.0f;
+                const float k = juce::jmin (s.isMouseOverOrDragging() ? 7.0f : 6.0f, room - lift);
                 d.addQuadrilateral (sliderPos, cy - lift - k, sliderPos + k, cy - lift, sliderPos, cy - lift + k, sliderPos - k, cy - lift);
                 g.setColour (skc::bg);
                 g.fillPath (d);
@@ -1172,7 +1173,7 @@ namespace sk::ui
             g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ sliderPos, cy - lift }));
         }
 
-        int getSliderThumbRadius (juce::Slider&) override { return 6; }
+        int getSliderThumbRadius (juce::Slider&) override { return skc::parch() ? 9 : 7; }   // (room for the diamond at the ends of the track)
 
         void drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float, float, juce::Slider& s) override
         {

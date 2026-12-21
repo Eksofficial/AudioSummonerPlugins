@@ -242,7 +242,7 @@ public:
             }
             g.setColour (wt::edge);
             g.drawRoundedRectangle (track.reduced (0.5f), 3.5f, 1.0f);
-            const float tx = sliderPos, ty = cy - lift, r = 8.0f;
+            const float tx = sliderPos, ty = cy - lift, r = juce::jmin (8.0f, juce::jmax (3.0f, (float) h * 0.5f - 1.0f) - lift);   // (kept inside the slider's height, or it is cut off while moving)
             juce::Path d;
             d.addQuadrilateral (tx, ty - r, tx + r, ty, tx, ty + r, tx - r, ty);
             g.setColour (juce::Colours::black.withAlpha (0.14f));
@@ -272,14 +272,14 @@ public:
 
         g.setColour (wt::text);
         {
-            const float tx = sliderPos, ty = cy - lift, r = 7.5f;   // a diamond, as on the wide Hand's sliders
+            const float tx = sliderPos, ty = cy - lift, r = juce::jmin (7.5f, juce::jmax (3.0f, (float) h * 0.5f - 1.0f) - lift);   // a diamond, as on the wide Hand's sliders
             juce::Path d;
             d.addQuadrilateral (tx, ty - r, tx + r, ty, tx, ty + r, tx - r, ty);
             g.fillPath (d);
         }
     }
 
-    int getSliderThumbRadius (juce::Slider&) override { return 6; }
+    int getSliderThumbRadius (juce::Slider&) override { return wt::light() ? 9 : 8; }   // (room for the diamond at the ends of the track)
 };
 
 //==============================================================================

@@ -28,8 +28,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.2 | Castbound | 1.19.0 |
 | Matterize | 1.14.1 | Leviathan | 1.14.0 |
-| Warband | 1.23.1 | Loot | 2.9.0 |
-| Beastiary | 1.36.1 | Lich | 3.7.0 |
+| Warband | 1.23.2 | Loot | 2.9.0 |
+| Beastiary | 1.36.2 | Lich | 3.7.0 |
 | Siegecraft | 2.13.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.14.0 |
@@ -40,12 +40,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.9.0 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.14.0 |
-| Legion | 3.8.0 | Corruption | 1.16.1 |
+| Legion | 3.8.0 | Corruption | 1.16.2 |
 | Inferno | 1.6.0 | Congregation | 1.16.0 |
 | Liturgy | 1.18.0 | Ono | 1.12.0 |
-| Harbinger | 1.23.0 | Grindstone | 1.17.1 |
+| Harbinger | 1.23.0 | Grindstone | 1.17.2 |
 | | | Tongues | 1.13.0 |
-| | | Ouroboros | 1.20.2 |
+| | | Ouroboros | 1.20.3 |
 | | | Farcall | 3.3.0 |
 | | | Changeling | 1.16.0 |
 | | | Wayfarer | 1.12.0 |
@@ -55,12 +55,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.23.0 |
-| | | Vessel | 2.12.1 |
+| | | Vessel | 2.12.2 |
 | | | Exorcist | 2.3.0 |
 | | | Herald | 1.8.0 |
 | | | Coven | 1.9.0 |
 | | | Masquerade | 2.3.0 |
-| | | Aether | 1.21.1 |
+| | | Aether | 1.21.2 |
 | | | Reaver | 2.3.0 |
 | | | Revenant | 2.3.0 |
 | | | Slumber | 0.18.0 |
@@ -120,6 +120,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Slider thumbs no longer cut off (2026-12-21): Warband 1.23.2, Beastiary 1.36.2, Ouroboros 1.20.3, Aether 1.21.2, Corruption 1.16.2, Grindstone 1.17.2, Vessel 2.12.2
+The diamond thumb and its halo were drawn larger than the slider's own height (and, when lifted or enlarged under the mouse, wider than the room at the ends of the track), so a moving slider was clipped. The thumb now fits the height and the track ends leave room for it (`SkUI.h`, `WarbandUI.h`), in the dark and the Light skin. The other kit plugins pick this up (a 1 px shift of the track ends) at their next build; their versions are bumped with their next change. Checked as still frames on Linux; not dragged with a mouse.
 
 ### DownmixCheck 1.14.2 and Upmix71 2.8.2 (2026-12-21): softer header rule in Light
 The full-width brown rule under the header clashed with the double-rule frame; in Light it is now the soft line, inside the frame. Slate unchanged. Drawn on Linux only.
