@@ -513,7 +513,7 @@ int main()
         {
             defaults (v); v[pMatch] = 0; v[pBlend] = 100;
             for (int b = 0; b < 8; ++b) v[slot1 + b] = (float) mEmpty;
-            v[slot1 + 6] = (float) mWings; v[slot1 + 4] = (float) mScroll; v[scIn] = 0; v[lmGain] = 0; v[lmCeil] = 0; v[lmIron] = 0;
+            v[slot1 + 6] = (float) mWings; v[wgWidth] = 100.0f; v[slot1 + 4] = (float) mScroll; v[scIn] = 0; v[lmGain] = 0; v[lmCeil] = 0; v[lmIron] = 0;
             Dsp d; d.prepare (SR); d.setParams (v);
             const int lat = d.getLatencySamples();
             const Sig o = render (pk, v);

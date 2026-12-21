@@ -99,7 +99,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.13.3 |
 | | | Throng | 1.2.1 |
 | | | Conflagration | 0.13.0 |
-| | | Sanctum | 0.15.0 |
+| | | Sanctum | 0.15.1 |
 | | | Gurdy | 0.7.1 |
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.7.0 |
@@ -478,6 +478,7 @@ Agents audited Trim, Scour, Crema, Throng, Thud, Blinkstep, Gurdy, Ashes and For
 - **Ashes 0.5.1**: the painting handoff to the audio thread is atomic. New tests/preset_audit.cpp (also for Forged, which needs no change: 12 kits clean). **Open: the 0.5.0 presets still span 34.6 dB (Stone mouth, Lower the mask, Pressed page and Whispered tapestry near the limiter, Bell of the likeness at -31 dBFS); the agent's Output offsets were for the older presets and were not applied.**
 - **Carrion 0.8.1**: the export card rendered with the default Heft, Smash and Punch instead of the window's, now the knobs; "Dry and close" Drive 0 to 5 (its Bone Snap crack was about 17 dB over the limiter and 10 dB under the other presets, now every pad within 3.5 LU). Open: Drive 0 to 3 still lets that crack overshoot the limiter.
 - **Pestilence 0.7.0**: Volume of Bat colony at dusk, Swarm passes overhead and Giant moths raised to 150, 140 and 125 (they were 8 to 12 dB under the rest; spread 15 dB to 9.5 dB, peaks under 0.7). Volume help states the real ceiling (about -3 dBFS). This changes how those three presets sound.
+- **Sanctum 0.15.1** (audit, written as 0.14.2, rebased on 0.15.0): Apse's right-side diffusers overran their buffers at 44.1 and 88.2 kHz (heap overflow found with ASan, hit by Cathedral at Size 70): buffers fixed, reads clamped; Brand Diode, Fold and Rust and Flagellant no longer comb the highs when Mix or Communion is under 100 % (8 kHz was down 11 dB at 50 %: the oversampler's 3-sample delay; the clean side now goes through the same filters); a switched-out Side Chapel card adds nothing at Blend (it added a dry copy, +6 dB at Blend 100); the loudness screen reads the output after Output and MATCH. 149 presets: no NaN, none over 0 dBFS, none silent. Test 2135 checks. Open: Flagellant loses 2.7 dB at 8 kHz at rest (maybe the Monk colour); Brand Fold, Shear and Diode alias at -20 to -30 dB at 4 to 7 kHz at Drive 100 (2x oversampling limit).
 - **Blinkstep 0.5.0**: no fault found (56 checks, 31 presets in stereo, 5.1 and 7.1).
 - **Warband 2.2.1** (review): the engine's bank generation is read from the bank it takes (a bank could be freed while still read after rapid drops); getTailLengthSeconds uses a lock-free recruit count. Open: rebuildBank still resamples under bankLock.
 - **Apothecary 1.10.1** (review): a side effect needs a rise of 3 dB (was 1.5), so a programme change in the 10 s check no longer makes Auto Doctor revert a good fix.
