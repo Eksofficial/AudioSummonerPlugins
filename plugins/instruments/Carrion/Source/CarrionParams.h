@@ -31,7 +31,7 @@ namespace crn
         static const std::vector<sk::Preset> p =
         {
             { "Lair",            {} },
-            { "Dry and close",   { { pHeft, 35 }, { pSmash, 45 }, { pPunch, 40 }, { pHall, 5 }, { pHallSize, 20 }, { pDrive, 0 }, { pWidth, 45 } } },
+            { "Dry and close",   { { pHeft, 35 }, { pSmash, 45 }, { pPunch, 40 }, { pHall, 5 }, { pHallSize, 20 }, { pDrive, 5 }, { pWidth, 45 } } },   // Drive 0 left the Bone Snap crack 17 dB over the limiter: 10 dB quieter than at Drive 5
             { "Cavern",          { { pHeft, 60 }, { pSmash, 35 }, { pHall, 55 }, { pHallSize, 85 }, { pTone, 42 }, { pWidth, 80 } } },
             { "Open sky",        { { pHeft, 30 }, { pPunch, 25 }, { pHall, 12 }, { pHallSize, 60 }, { pTone, 56 }, { pCut, 18 }, { pWidth, 85 } } },
             { "Crypt",           { { pHeft, 55 }, { pSmash, 40 }, { pHall, 40 }, { pHallSize, 55 }, { pTone, 38 }, { pDrive, 15 } } },

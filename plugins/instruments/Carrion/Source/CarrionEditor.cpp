@@ -1405,6 +1405,7 @@ Master CarrionEditor::master() const
     m.drive = typed.getParam (pDrive) / 100.0; m.tone = typed.getParam (pTone) / 100.0;
     m.cut = typed.getParam (pCut) / 100.0; m.width = typed.getParam (pWidth) / 100.0;
     m.vol = typed.getParam (pVolume) / 100.0;
+    m.weight = typed.getParam (pHeft) / 100.0; m.smash = typed.getParam (pSmash) / 100.0; m.punch = typed.getParam (pPunch) / 100.0;   // 0.6.1: the export used the defaults of these three
     return m;
 }
 

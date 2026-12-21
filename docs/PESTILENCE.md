@@ -128,3 +128,10 @@ Crypt of bones, Scattering vermin, Giant moths. Presets leave Run, Loop Length a
 
 Not heard, not built for a DAW; every level and preset is a first guess. Known to be weak by design: the limiter has no look-ahead, so
 loud presets (Maggot pit, Fly-blown corpse, Bat cave startled) reach its 0.7 ceiling on single clicks.
+
+Preset audit (0.7.0, `tests/preset_audit.cpp`, synthetic, stereo 48 kHz, 45 s per preset, K-weighted integrated level): the three
+Pass and quiet-circle presets were 8 to 12 dB under the rest (Bat colony at dusk -26.2 LUFS, Swarm passes overhead -24.6, Giant moths
+-23.3 against about -15); their Volume is raised (150, 140, 125) so the spread is 9.5 dB (-20.7 to -11.2, "The horde comes" the
+loudest) with all peaks under the 0.7 ceiling. Left as they are: Fly-blown corpse, Carrion flies, Gathering storm of flies and Maggot
+pit sit within 0.7 dB of each other in octave-band shape (they differ in behaviour and place), and so do Bat cave startled and Bat
+colony at dusk (0.16 dB).

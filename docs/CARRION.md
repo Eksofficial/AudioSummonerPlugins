@@ -132,3 +132,9 @@ VST3, code `Crrn`. Free, no licence key.
   measured 77 to 101 % there). The heaviest factory pad (Wyrm coil) takes about 11 % at 48 kHz.
 - Pads as text: factory round trip exact, every range end exact, locale-free; 4000 garbage texts never crash or load a value out
   of range; a foreign text keeps the pads.
+
+Preset audit (0.8.1, `tests/preset_audit.cpp`, synthetic, each master preset over the sixteen factory pads, stereo 48 kHz): no preset is
+silent, worst true peak -1.66 dBTP, mean loudness -22.5 to -19.2 LUFS between presets. "Dry and close" (Drive 0) played Bone Snap 10 dB
+under the other presets (-30.4 against -20.4 LUFS): at Drive 0 to 3 the crack is about 17 dB over the limiter, which holds it down; its
+Drive is 5 now (pad 10 -21.4 LUFS, every pad within 3.5 LU). The export card now renders with the window's Heft, Smash and Punch (it
+used their defaults).
