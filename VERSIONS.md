@@ -108,8 +108,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.3.0 |
-| | | Trim | 0.2.0 |
-| | | Scour | 0.2.0 |
+| | | Trim | 0.3.0 |
+| | | Scour | 0.3.0 |
 | DownmixCheck | 1.14.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
@@ -120,6 +120,21 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Trim 0.3.0 and Scour 0.3.0 (2026-12-21): the Rite's own dials and rows, Trim's Auto Balance
+- **Rite 2.0** (`SkRite2.h`): the knobs and sliders are now the ones the Rites already have, on Kristoff's word: the three dials are the Rite's
+  sigil dial (`sk::rite::Node`; the middle one drawn 1.45 times larger) and the foot holds one or two of the Rite's setting rows (`sk::rite::Row`,
+  the full width). The Rite 2.0 knob and slider classes are gone; `knob (slot, ...)` puts a new dial in a slot (Scour's follow the picked module),
+  `knobGrey` draws one faint. `SkRite.h`: `Row::valueFn`, an opt-in text for a row's value (null = as before; no other Rite changes).
+- **Trim 0.3.0**: **Auto Balance** (new, off by default) evens out a lopsided recording: the K-weighted loudness of left and right (400 ms each), read
+  every 256 samples while both sides have sound, the difference averaged over about 3 s, the louder side down and the quieter up by half each (a 0.5 s
+  glide), at most **Balance Range** apart (1 to 12 dB, default 6). A pause or a silent side holds it; off returns to unity in about 0.1 s. The front
+  pair, before the Nudge and the mid/side stage. The AUTO cell's menu holds Auto Gain and Auto Balance (its sub line shows both corrections); Balance
+  Range and the Fader's glide are under the gear; the foot is Fine Trim and the Fader. New preset "Even Out a Lopsided Pair" (27). Two parameters
+  added at the end (old sessions load). `tests/t_trim.cpp`: 130 checks (4 dB and 3 dB evened within 0.5 dB, half each way, the range, a silent side,
+  a pause, off exact again, an even pair untouched).
+- **Scour 0.3.0**: the dials and the foot rows above (Morph and Output); nothing else.
+- Both windows compile with JUCE 8.0.6 and were drawn on Linux with sound (no layout faults). Not built for a DAW.
 
 ### Light skin audit fixes (2026-12-21): Warband 1.23.1, Matterize 1.14.1, QuickSolo71 1.7.1, DownmixCheck 1.14.1, Upmix71 2.8.1, Beastiary 1.36.1, Ouroboros 1.20.2, Aether 1.21.1, Corruption 1.16.1, Grindstone 1.17.1, Vessel 2.12.1
 - Readability: disabled and inactive controls keep at least alpha 0.62 on paper (`grimoire::dimmed`, `skc::dimmedAlpha`; was 2:1, now about 4:1); panel borders darker (`#a89770`); the ENTER KEY key on Rites is a raised key; Beastiary's "PACK BEHAVIOUR (OFF)" fits; Vessel's tagline has room.

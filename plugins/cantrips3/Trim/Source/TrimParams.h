@@ -24,6 +24,7 @@ namespace trm
         pMsMode, pMidGain, pSideGain, pWidth, pMidMute, pSideMute, pMidSolo, pSideSolo, pMonoBelow,
         pCheck,
         pDc, pSwapLR, pSwapMS,
+        pAutoBal, pBalRange,                 // 0.3.0 (added at the end: old sessions load)
         kNumParams
     };
 
@@ -52,6 +53,8 @@ namespace trm
         sk::toggle ("dc",       "DC Remove",   false),
         sk::toggle ("swaplr",   "Swap L/R",    false),
         sk::toggle ("swapms",   "Swap M/S",    false),
+        sk::toggle ("autobal",  "Auto Balance", false),
+        sk::cont   ("balrange", "Balance Range", 1.0f, 12.0f, 0.1f, 6.0f, 1, "dB"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -84,6 +87,7 @@ namespace trm
             { "Gain +6",              { { pGain, 6 } } },
             { "Gain -6",              { { pGain, -6 } } },
             { "Slow Fade Fader",      { { pGlide, 500 } } },
+            { "Even Out a Lopsided Pair", { { pAutoBal, 1 } } },
         };
         return p;
     }
@@ -113,6 +117,8 @@ namespace trm
             case pDc:        return "Removes DC offset (a 5 Hz high-pass on every channel).";
             case pSwapLR:    return "Swaps left and right (on a surround track every left and right pair: the fronts, the surrounds and the rears).";
             case pSwapMS:    return "Swaps the Mid and the Side: what was in the middle goes to the sides, what was wide goes to the middle. A cheap way to make weird stereo; mono sounds come out on the sides only.";
+            case pAutoBal:   return "Evens out a lopsided recording: listens to the loudness of left and right (K-weighted, over a few seconds) and turns the louder side down and the quieter side up by the same amount until they match, up to Balance Range. It only learns while both sides have sound, so a pause, or a side that is silent, never pulls the other one up. The front pair only. Leave it off on a mix that is meant to lean to one side.";
+            case pBalRange:  return "The most Auto Balance may move left against right, in dB (half of it on each side). A side that is further off than this is brought this much closer.";
             default:         return "";
         }
     }

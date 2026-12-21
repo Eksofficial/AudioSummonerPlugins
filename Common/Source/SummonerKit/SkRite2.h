@@ -6,13 +6,13 @@
 //   - the family header: the mark, AUDIO SUMMONER . RITE 2.0, the name, the preset chip < name >, the gear and "?"
 //   - the screen in the middle (the plugin draws it: a Stage), with three cells down each side. A cell has a name,
 //     a small picture and its value; it drags a setting up and down, flips an on / off, opens a menu or runs an action
-//   - three knobs under the screen, the middle one big with a lit ring
+//   - three dials under the screen: the Rite's own sigil dials (sk::rite::Node), the middle one drawn larger
 //   - a row with a segmented switch (a choice, or any pick the plugin keeps) and one or two pill buttons
-//   - the foot: a slider on the left, a small knob in the middle, a slider on the right
+//   - the foot: one or two of the Rite's own setting rows (sk::rite::Row), the full width
 //   - the status line, the footer and the credit, as on every Rite
 // The settings drawer (gear) and the about page (?) cover the screen and the controls under it. Everything is vector
-// and scales smoothly with sk::rite::Window. Cells, knobs and sliders can be rebound to another setting at any time
-// (bind), so one set of controls can follow a picked module (Scour).
+// and scales smoothly with sk::rite::Window. Cells can be rebound to another setting at any time (bind) and a dial can be
+// put in again on another setting (knob), so one set of controls can follow a picked module (Scour).
 // The colours are sk::rite::pal(); slate() sets the Rite 2.0 greys with a plugin's own accent.
 
 #include "SkRite.h"
@@ -353,145 +353,6 @@ namespace sk::rite2
     };
 
     //==========================================================================
-    // A knob: an arc that fills with the value, the value in the middle, the name under it. big adds the lit ring of ticks.
-    // Drag up and down, double-click for the default. Summoner Link shows Puppeteer's offset as an outer arc.
-    class Knob : public juce::Slider
-    {
-    public:
-        Knob (SkProcessorBase& p, float radius, bool bigKnob) : proc (p), R (radius), big (bigKnob)
-        {
-            if (p.linkOn()) ring.start (*this);
-            setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-            setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-            setMouseDragSensitivity (big ? 260 : 200);
-        }
-        void bind (int param, const juce::String& label = {})
-        {
-            attachment.reset();
-            index = param;
-            info = &proc.info (param);
-            if (label.isNotEmpty()) name = label; else if (name.isEmpty()) name = info->name;
-            attachment = std::make_unique<juce::SliderParameterAttachment> (*proc.state->getParameter (info->id), *this, nullptr);
-            setDoubleClickReturnValue (true, info->def);
-            setTooltip (proc.paramHelp (param));
-            sk::help::setTipTitle (*this, juce::String (info->name));
-            repaint();
-        }
-
-        juce::String name;
-        std::function<juce::String()> labelFn;
-        std::function<juce::String (double)> valueFn;
-        std::function<bool()> greyFn;
-        juce::Colour tint;
-        int index = -1;
-
-        void paint (juce::Graphics& g) override
-        {
-            if (info == nullptr) return;
-            const auto& P = pal();
-            const auto ac = tint.isTransparent() ? P.accent : tint;
-            const auto b = getLocalBounds().toFloat();
-            const float pad = big ? 16.0f : 9.0f;
-            const juce::Point<float> c (b.getCentreX(), pad + R);
-            const bool hot = isMouseOverOrDragging(), grey = greyFn && greyFn();
-            const float fa = grey ? 0.4f : 1.0f;
-            const float norm = juce::jlimit (0.0f, 1.0f, sk::motion::animate (*this, (float) valueToProportionOfLength (getValue()), 0.002f).v);
-            const float from = -kPi2 * 0.75f, to = kPi2 * 0.75f, at = from + (to - from) * norm;
-            const bool sgn = info->kind == 0 && info->lo < 0.0f && info->hi > 0.0f;
-            const float zero = sgn ? from + (to - from) * (float) valueToProportionOfLength (0.0) : from;
-
-            if (big)
-            {
-                // the ring: ticks all round, lit up to the value
-                const int n = 41;
-                for (int i = 0; i < n; ++i)
-                {
-                    const float a = from + (to - from) * (float) i / (float) (n - 1);
-                    const bool litT = sgn ? (a >= juce::jmin (zero, at) - 0.001f && a <= juce::jmax (zero, at) + 0.001f) : a <= at + 0.001f;
-                    g.setColour ((litT ? ac : P.line).withMultipliedAlpha (fa));
-                    g.drawLine (juce::Line<float> (onCircle (c, R + 9.0f, a), onCircle (c, R + (i % 5 == 0 ? 15.0f : 13.0f), a)), litT ? 1.6f : 1.1f);
-                }
-            }
-            // the body: a dark disc with a soft rim
-            g.setGradientFill (juce::ColourGradient (P.panel.brighter (0.18f), c.x, c.y - R, P.bg.darker (0.3f), c.x, c.y + R, false));
-            g.fillEllipse (c.x - R, c.y - R, R * 2.0f, R * 2.0f);
-            g.setColour (P.line.brighter (hot ? 0.3f : 0.0f));
-            g.drawEllipse (c.x - R, c.y - R, R * 2.0f, R * 2.0f, 1.0f);
-            glow (g, c, R * 1.5f, P.glow, (hot ? 0.12f : 0.05f) * fa);
-            const float ar = R - (big ? 7.0f : 5.0f);
-            arc (g, c, ar, from, to, P.line, big ? 3.0f : 2.4f);
-            if (info->kind == 2)
-            {
-                const int n = juce::jmax (2, info->numChoices), cur = (int) std::lround (getValue());
-                for (int i = 0; i < n; ++i)
-                {
-                    const auto pt = onCircle (c, ar, from + (to - from) * (float) i / (float) (n - 1));
-                    g.setColour ((i == cur ? ac : P.line.brighter (0.2f)).withMultipliedAlpha (fa));
-                    const float d = i == cur ? 6.0f : 3.4f;
-                    g.fillEllipse (pt.x - d * 0.5f, pt.y - d * 0.5f, d, d);
-                }
-            }
-            else
-            {
-                arc (g, c, ar, juce::jmin (zero, at), juce::jmax (zero, at), ac.withAlpha (0.45f * fa), big ? 6.0f : 5.0f);
-                arc (g, c, ar, juce::jmin (zero, at), juce::jmax (zero, at), ac.withMultipliedAlpha (fa), big ? 2.6f : 2.2f);
-            }
-            // the pointer
-            {
-                const auto p0 = onCircle (c, R * 0.30f, at), p1 = onCircle (c, ar - 1.0f, at);
-                g.setColour (P.accent2.withMultipliedAlpha (fa));
-                g.drawLine (juce::Line<float> (p0, p1), big ? 2.2f : 1.8f);
-            }
-            // Summoner Link: Puppeteer's offset
-            if (ringOff != 0.0f)
-            {
-                const float a1 = from + (to - from) * juce::jlimit (0.0f, 1.0f, norm + ringOff);
-                arc (g, c, R + 3.0f, juce::jmin (at, a1), juce::jmax (at, a1), P.accent2.withAlpha (0.85f), 2.0f);
-            }
-            // the value in the middle (a big knob) or under the name (a small one)
-            const auto txt = valueFn ? valueFn (getValue()) : skc::formatValue (*info, getValue());
-            vtick.changed (txt);
-            g.setColour (vtick.colour ((hot ? P.ink : P.ink.withAlpha (0.9f)).withMultipliedAlpha (fa), P.ink));
-            if (big)
-            {
-                g.setFont (mono (txt.length() > 7 ? 10.0f : 12.5f, 0.0f));
-                g.drawFittedText (txt.toUpperCase(), juce::Rectangle<float> (c.x - R * 0.62f, c.y + R * 0.28f + vtick.offset(), R * 1.24f, 14.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
-            }
-            const float ly = c.y + R + (big ? 18.0f : 6.0f);
-            g.setColour ((hot ? P.ink : P.dim).withMultipliedAlpha (fa));
-            g.setFont (cinzel (big ? 11.0f : 9.5f).withExtraKerningFactor (0.14f));
-            g.drawFittedText ((labelFn ? labelFn() : name).toUpperCase(), juce::Rectangle<float> (0.0f, ly, b.getWidth(), 13.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
-            if (! big)
-            {
-                g.setColour (vtick.colour ((hot ? P.ink : P.ink.withAlpha (0.85f)).withMultipliedAlpha (fa), P.ink));
-                g.setFont (mono (txt.length() > 8 ? 8.5f : 9.5f, 0.0f));
-                g.drawFittedText (txt.toUpperCase(), juce::Rectangle<float> (0.0f, ly + 13.0f + vtick.offset(), b.getWidth(), 12.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
-            }
-        }
-
-    private:
-        struct Ring : juce::Timer
-        {
-            Knob* k = nullptr;
-            void start (Knob& kn) { k = &kn; startTimerHz (30); }
-            void timerCallback() override
-            {
-                if (k->index < 0) return;
-                const float o = k->proc.linkOffset (k->index);
-                if (std::abs (o - k->ringOff) > 0.002f || (o == 0.0f) != (k->ringOff == 0.0f)) { k->ringOff = o; k->repaint(); }
-            }
-        };
-        SkProcessorBase& proc;
-        const ParamInfo* info = nullptr;
-        float R;
-        bool big;
-        float ringOff = 0.0f;
-        Ring ring;
-        std::unique_ptr<juce::SliderParameterAttachment> attachment;
-        sk::anim::ValueTick vtick { *this };
-    };
-
-    //==========================================================================
     // A segmented switch: one of a few, each a word and (opt-in) a picture. Bound to a choice setting, or to a pick the
     // plugin keeps (get / set).
     class Segments : public juce::Component, public juce::SettableTooltipClient
@@ -615,77 +476,6 @@ namespace sk::rite2
     };
 
     //==========================================================================
-    // A slider for the foot: the name and the value over a thin track with a round thumb.
-    class Fader : public juce::Slider
-    {
-    public:
-        Fader (SkProcessorBase& p) : proc (p)
-        {
-            setSliderStyle (juce::Slider::LinearHorizontal);
-            setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-            setSliderSnapsToMousePosition (false);
-        }
-        void bind (int param, const juce::String& label = {})
-        {
-            attachment.reset();
-            index = param;
-            info = &proc.info (param);
-            if (label.isNotEmpty()) name = label; else if (name.isEmpty()) name = info->name;
-            attachment = std::make_unique<juce::SliderParameterAttachment> (*proc.state->getParameter (info->id), *this, nullptr);
-            setDoubleClickReturnValue (true, info->def);
-            setTooltip (proc.paramHelp (param));
-            sk::help::setTipTitle (*this, juce::String (info->name));
-            repaint();
-        }
-        juce::String name;
-        std::function<juce::String()> labelFn;
-        std::function<juce::String (double)> valueFn;
-        juce::Colour tint;
-        int index = -1;
-
-        void paint (juce::Graphics& g) override
-        {
-            if (info == nullptr) return;
-            const auto& P = pal();
-            const auto ac = tint.isTransparent() ? P.accent : tint;
-            const auto b = getLocalBounds().toFloat();
-            const bool hot = isMouseOverOrDragging();
-            g.setColour (hot ? P.ink : P.dim);
-            g.setFont (cinzel (9.5f).withExtraKerningFactor (0.14f));
-            g.drawText ((labelFn ? labelFn() : name).toUpperCase(), juce::Rectangle<float> (8.0f, 2.0f, b.getWidth() * 0.6f, 14.0f), juce::Justification::centredLeft, false);
-            const auto txt = valueFn ? valueFn (getValue()) : skc::formatValue (*info, getValue());
-            vtick.changed (txt);
-            g.setColour (vtick.colour (hot ? P.ink : P.ink.withAlpha (0.85f), P.ink));
-            g.setFont (mono (10.0f, 0.0f));
-            g.drawText (txt.toUpperCase(), juce::Rectangle<float> (b.getWidth() * 0.4f, 2.0f + vtick.offset(), b.getWidth() * 0.6f - 8.0f, 14.0f), juce::Justification::centredRight, false);
-            const float ty = b.getBottom() - 14.0f, x0 = 10.0f, x1 = b.getWidth() - 10.0f;
-            g.setColour (P.bg.darker (0.3f));
-            g.fillRoundedRectangle (x0 - 4.0f, ty - 4.0f, x1 - x0 + 8.0f, 8.0f, 4.0f);
-            g.setColour (P.line);
-            g.drawRoundedRectangle (x0 - 4.0f, ty - 4.0f, x1 - x0 + 8.0f, 8.0f, 4.0f, 1.0f);
-            const float n = (float) valueToProportionOfLength (getValue());
-            const bool sgn = info->lo < 0.0f && info->hi > 0.0f;
-            const float z = sgn ? (float) valueToProportionOfLength (0.0) : 0.0f;
-            const float xa = x0 + (x1 - x0) * juce::jmin (z, n), xb = x0 + (x1 - x0) * juce::jmax (z, n), xt = x0 + (x1 - x0) * n;
-            g.setColour (ac.withAlpha (0.85f));
-            g.fillRoundedRectangle (xa, ty - 1.5f, juce::jmax (1.0f, xb - xa), 3.0f, 1.5f);
-            glow (g, { xt, ty }, 12.0f, P.glow, hot ? 0.5f : 0.25f);
-            g.setColour (P.accent2);
-            g.fillEllipse (xt - 5.5f, ty - 5.5f, 11.0f, 11.0f);
-            g.setColour (P.bg);
-            g.drawEllipse (xt - 5.5f, ty - 5.5f, 11.0f, 11.0f, 1.2f);
-        }
-        // the track is where the thumb runs (the slider's own maths uses the whole width; keep it close)
-        void resized() override { juce::Slider::resized(); }
-
-    private:
-        SkProcessorBase& proc;
-        const ParamInfo* info = nullptr;
-        std::unique_ptr<juce::SliderParameterAttachment> attachment;
-        sk::anim::ValueTick vtick { *this };
-    };
-
-    //==========================================================================
     // The screen's ground: a dark well with a faint dot grid (a Stage can call it first).
     inline void drawWell (juce::Graphics& g, juce::Rectangle<float> r)
     {
@@ -766,18 +556,22 @@ namespace sk::rite2
             if (tip.isNotEmpty()) c.setTooltip (tip);
             return c;
         }
-        // the knob row: slot 0 left, 1 the big one in the middle, 2 right
-        Knob& knob (int slot, int param, const juce::String& label = {})
+        // the dial row: slot 0 left, 1 the middle one (drawn 1.45 times larger), 2 right. The Rite's own dial (Node); calling it
+        // again for a slot puts a new dial there (a dial follows one setting for life)
+        sk::rite::Node& knob (int slot, int param, const juce::String& label = {})
         {
-            const bool big = slot == 1;
-            knobs.push_back (std::make_unique<Knob> (proc, big ? 38.0f : 26.0f, big));
-            auto& k = *knobs.back();
-            k.bind (param, label);
-            addAndMakeVisible (k);
-            if (big) k.setBounds (200, 348, 160, 128);
-            else k.setBounds (slot == 0 ? 44 : 396, 360, 120, 104);
-            return k;
+            slot = juce::jlimit (0, 2, slot);
+            auto& n = nodes[(size_t) slot];
+            if (n != nullptr) removeChildComponent (n.get());
+            n = std::make_unique<sk::rite::Node> (proc, param, label);
+            addAndMakeVisible (*n);
+            const juce::Point<int> c (slot == 0 ? 104 : (slot == 1 ? 280 : 456), slot == 1 ? 404 : 410);
+            n->setBounds (c.x - 42, c.y - 42, 84, 84);
+            if (slot == 1) n->setTransform (juce::AffineTransform::scale (1.45f, 1.45f, (float) c.x, (float) c.y));
+            if (knobGrey[(size_t) slot]) n->setAlpha (knobGrey[(size_t) slot]() ? 0.4f : 1.0f);
+            return *n;
         }
+        std::array<std::function<bool()>, 3> knobGrey;   // opt-in: a dial drawn faint (it still works)
         // the switch row: a segmented switch, then up to two pills on the right
         Segments& segments (std::vector<Segments::Seg> items)
         {
@@ -806,17 +600,14 @@ namespace sk::rite2
             layoutRow();
             return pl;
         }
-        // the foot
-        Fader& footLeft (int param, const juce::String& label = {}) { return foot (0, param, label); }
-        Fader& footRight (int param, const juce::String& label = {}) { return foot (1, param, label); }
-        Knob& footKnob (int param, const juce::String& label = {})
+        // the foot: one or two of the Rite's setting rows (row 0 on top)
+        sk::rite::Row& footRow (int row, int param, const juce::String& label = {})
         {
-            knobs.push_back (std::make_unique<Knob> (proc, 17.0f, false));
-            auto& k = *knobs.back();
-            k.bind (param, label);
-            addAndMakeVisible (k);
-            k.setBounds (230, 520, 100, 70);
-            return k;
+            foot[(size_t) juce::jlimit (0, 1, row)] = std::make_unique<sk::rite::Row> (proc, param, label);
+            auto& r = *foot[(size_t) juce::jlimit (0, 1, row)];
+            addAndMakeVisible (r);
+            r.setBounds (30, 526 + 30 * juce::jlimit (0, 1, row), kW - 60, 24);
+            return r;
         }
 
         // the settings drawer: a row you click or drag (on / off settings are two-step rows)
@@ -953,28 +744,24 @@ namespace sk::rite2
         void repaintControls()
         {
             for (auto& c : cells) c->repaint();
-            for (auto& k : knobs) k->repaint();
+            for (size_t i = 0; i < nodes.size(); ++i)
+                if (nodes[i] != nullptr)
+                {
+                    if (knobGrey[i]) nodes[i]->setAlpha (knobGrey[i]() ? 0.4f : 1.0f);
+                    nodes[i]->repaint();
+                }
             for (auto& pl : pills) pl->repaint();
             if (seg != nullptr) seg->repaint();
-            for (auto& f : faders) if (f != nullptr) f->repaint();
+            for (auto& f : foot) if (f != nullptr) f->repaint();
         }
         SkProcessorBase& proc;
         std::vector<std::unique_ptr<Cell>> cells;
-        std::vector<std::unique_ptr<Knob>> knobs;
+        std::array<std::unique_ptr<sk::rite::Node>, 3> nodes;
         std::vector<std::unique_ptr<Pill>> pills;
         std::unique_ptr<Segments> seg;
-        std::array<std::unique_ptr<Fader>, 2> faders;
+        std::array<std::unique_ptr<sk::rite::Row>, 2> foot;
 
     private:
-        Fader& foot (int side, int param, const juce::String& label)
-        {
-            faders[(size_t) side] = std::make_unique<Fader> (proc);
-            auto& f = *faders[(size_t) side];
-            f.bind (param, label);
-            addAndMakeVisible (f);
-            f.setBounds (side == 0 ? 18 : kW - 18 - 206, 530, 206, 44);
-            return f;
-        }
         void layoutRow()
         {
             const int y = 482, h = 30, x0 = 18, x1 = kW - 18;
