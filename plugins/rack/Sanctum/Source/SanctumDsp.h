@@ -70,7 +70,7 @@ namespace snc
             for (auto& d : alignMain) d.init (maxLat);
             for (auto& d : alignChap) d.init (maxLat);
             gIn.prepare (rate, 0.05); gOut.prepare (rate, 0.05); gBlend.prepare (rate, 0.05);
-            matchFade.prepare (rate); deltaFade.prepare (rate);
+            matchFade.prepare (rate); deltaFade.prepare (rate); chapelFade.prepare (rate);
             swapStep = 1.0 / (0.01 * rate);
             envRel = std::exp (-1.0 / (0.08 * rate));
             sagUp = an::onePoleCoef (0.06, rate / an::kCtl);
@@ -145,7 +145,6 @@ namespace snc
                 bayLevel (b, f);
                 if (b == kTapAfter) tap = f;
             }
-            loud.process (f.x[0], n > 1 ? f.x[1] : f.x[0]);
 
             // a swap: the rack fades out, rewires, fades back in
             if (swapState == 1)
@@ -164,6 +163,8 @@ namespace snc
             const double mm = matchFade.next();
             const double g = 1.0 + mm * (mg - 1.0);
             matchDb = an::linToDb (g);
+            // the loudness screen reads what leaves the rack (after Output and MATCH, before DELTA)
+            loud.process (n > 0 ? f.x[0] * g : 0.0, n > 1 ? f.x[1] * g : (n > 0 ? f.x[0] * g : 0.0));
             const double dmx = deltaFade.next();
             for (int c = 0; c < 8; ++c)
             {
@@ -279,6 +280,7 @@ namespace snc
         void returnChapel (an::Frame& f, const an::Frame& tap, int n)
         {
             const double bl = gBlend.next();
+            const double cf = chapelFade.next();   // the chapel card's IN key: out, it adds nothing (it used to add a dry copy)
             const int id = slots[kChapel];
             an::Frame wet;
             wet.n = tap.n;
@@ -289,7 +291,7 @@ namespace snc
             {
                 alignMain[c].push (f.x[c]);
                 alignChap[c].push (wet.x[c]);
-                f.x[c] = alignMain[c].readInt (dMain) + (id != mEmpty && f.use (c) ? bl * alignChap[c].readInt (dChap) : 0.0);   // the LFE stays out of the chapel
+                f.x[c] = alignMain[c].readInt (dMain) + (id != mEmpty && f.use (c) ? bl * cf * alignChap[c].readInt (dChap) : 0.0);   // the LFE stays out of the chapel
             }
         }
 
@@ -362,6 +364,7 @@ namespace snc
             for (auto& d : alignChap) d.clear();
             if (haveParams) push (false);   // a Measure in the Side Chapel loses its look-ahead
             else updateLatency();
+            chapelFade.snap();
         }
 
         void updateLatency()
@@ -412,7 +415,8 @@ namespace snc
             gBlend.t = v[pBlend] / 100.0;
             gIn.t = an::dbToLin (v[pInput]); gOut.t = an::dbToLin (v[pOutput]);
             matchFade.set (on (pMatch)); deltaFade.set (on (pDelta));
-            if (snapNow) { gBlend.snap (gBlend.t); gIn.snap (gIn.t); gOut.snap (gOut.t); matchFade.snap(); deltaFade.snap(); }
+            { const int cid = slots[kChapel]; chapelFade.set (cid == mEmpty || cid == mApse || on (moduleRange (cid).first)); }   // Apse's own IN already silences its send
+            if (snapNow) { chapelFade.snap(); gBlend.snap (gBlend.t); gIn.snap (gIn.t); gOut.snap (gOut.t); matchFade.snap(); deltaFade.snap(); }
         }
 
         double rate = 48000.0, fall = 0.9995, rmsC = 0.0001;
@@ -444,6 +448,6 @@ namespace snc
         an::Line dry[8], alignMain[8], alignChap[8];
         an::Glide gBlend, gIn, gOut;
         an::Match match;
-        an::InFade matchFade, deltaFade;
+        an::InFade matchFade, deltaFade, chapelFade;
     };
 }

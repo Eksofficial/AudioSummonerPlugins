@@ -508,12 +508,12 @@ int main()
             check (lat == (int) std::lround (0.004 * SR), "Scroll + Measure out: the latency is Scroll's heads (Measure out adds none)", lat);
             check (r < -80.0, "Scroll + Measure out: DELTA nulls (the dry path lines up)", r);
         }
-        // the Side Chapel lined up: Scroll (out) in the chapel, Measure (out) between the tap and the return, Blend 100:
+        // the Side Chapel lined up: Wings (neutral; a chapel card that is out adds nothing since 0.14.2) in the chapel, Scroll (out, 4 ms of heads) between the tap and the return, Blend 100:
         // the two paths sum to twice the input, delayed
         {
             defaults (v); v[pMatch] = 0; v[pBlend] = 100;
             for (int b = 0; b < 8; ++b) v[slot1 + b] = (float) mEmpty;
-            v[slot1 + 6] = (float) mScroll; v[slot1 + 4] = (float) mMeasure; v[scIn] = 0; v[lmGain] = 0; v[lmCeil] = 0; v[lmIron] = 0;
+            v[slot1 + 6] = (float) mWings; v[slot1 + 4] = (float) mScroll; v[scIn] = 0; v[lmGain] = 0; v[lmCeil] = 0; v[lmIron] = 0;
             Dsp d; d.prepare (SR); d.setParams (v);
             const int lat = d.getLatencySamples();
             const Sig o = render (pk, v);
@@ -542,6 +542,59 @@ int main()
             }
             check (ok, "7.1 with eight new cards: finite");
             check (lfeErr < 1e-6, "7.1 with eight new cards: the LFE passes untouched", lfeErr);
+        }
+    }
+
+    // 6b. 0.14.2 audit fixes (synthetic sound)
+    {
+        auto only1 = [&] (int card, float* vv) { defaults (vv); for (int b = 0; b < 8; ++b) vv[slot1 + b] = (float) mEmpty; vv[slot1] = (float) card; vv[pMatch] = 0; };
+        // (a) a Side Chapel card that is switched out adds nothing (it used to add a dry copy at Blend)
+        {
+            const Sig in = noise (3.0, -24.0, 9);
+            defaults (v); for (int b = 0; b < 8; ++b) v[slot1 + b] = (float) mEmpty; v[pMatch] = 0; v[pBlend] = 100;
+            const Sig none = render (in, v);
+            v[slot7] = (float) mCovenant; v[cvIn] = 0;
+            const Sig off = render (in, v);
+            double e = 0; for (size_t i = 0; i < in.size(); ++i) e = std::max (e, std::abs (off[i] - none[i]));
+            check (e < 1e-9, "Side Chapel card out: adds nothing at Blend 100", e);
+            v[cvIn] = 1; const Sig on = render (in, v);
+            check (rmsDb (on, 48000) > rmsDb (none, 48000) + 3.0, "Side Chapel card in: adds its parallel copy", rmsDb (on, 48000) - rmsDb (none, 48000));
+        }
+        // (b) Brand Diode / Fold / Rust and Flagellant: Mix / Communion under 100 % no longer combs the highs
+        {
+            const Sig in = noise (4.0, -20.0, 5);
+            auto hf = [&] (const Sig& o) { return bandDb (o, 6000, 10000) - bandDb (o, 700, 1400); };
+            const double base = hf (in);
+            for (int t = 3; t <= 5; ++t)
+            {
+                only1 (mBrand, v); v[brType] = (float) t; v[brDrive] = 35; v[brMix] = 50;
+                const double d = hf (render (in, v)) - base;
+                char what[96]; std::snprintf (what, sizeof what, "Brand %s at Mix 50 %%: the highs stay with the mids", kSatType[t]);
+                check (d > -3.0, what, d);
+            }
+            only1 (mFlagellant, v); v[flVow] = 0; v[flCommunion] = 50;
+            const double d = hf (render (in, v)) - base;
+            check (d > -4.0, "Flagellant at Communion 50 %: the highs stay with the mids", d);
+        }
+        // (c) the loudness screen reads the output (after Output and MATCH)
+        {
+            defaults (v); for (int b = 0; b < 8; ++b) v[slot1 + b] = (float) mEmpty; v[pMatch] = 0; v[pOutput] = -12.0f;
+            Dsp m; m.prepare (SR); m.setParams (v); double o8[8];
+            for (int i = 0; i < 48000 * 20; ++i) { const double x = 0.1 * std::sin (2.0 * an::kPi * 1000.0 * i / SR); m.process (x, x, o8); }
+            Dsp::View vw; m.fillView (vw);
+            check (std::abs (vw.lufs - (-32.0)) < 0.4, "loudness screen: -20 dBFS sine with Output -12 dB reads -32 LUFS", vw.lufs);
+        }
+        // (d) Apse's diffusers fit their buffers at every host rate (the right side overran at 44.1 and 88.2 kHz: run with ASan to see it)
+        {
+            for (double r : { 22050.0, 44100.0, 88200.0, 96000.0, 192000.0 })
+            {
+                defaults (v); v[rvRoom] = 2; v[rvSize] = 100; v[pBlend] = 100;
+                Dsp d; d.prepare (r); d.setParams (v);
+                double o8[8]; bool ok = true; an::Rng rg; rg.seed (4);
+                for (int i = 0; i < (int) (r * 0.5); ++i) { const double x = 0.2 * rg.next(); d.process (x, x, o8); ok &= std::isfinite (o8[0]) && std::isfinite (o8[1]); }
+                char what[96]; std::snprintf (what, sizeof what, "Apse Cathedral Size 100 at %.0f Hz: finite", r);
+                check (ok, what);
+            }
         }
     }
 

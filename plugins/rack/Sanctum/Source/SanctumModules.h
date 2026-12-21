@@ -1081,6 +1081,7 @@ namespace snc::an
             std::fill (lowSt, lowSt + kMaxCh, 0.0); std::fill (dcX, dcX + kMaxCh, 0.0); std::fill (dcY, dcY + kMaxCh, 0.0);
             msIn = msOut = 0.0; heat = 0.0; ctl = 0; hunger = 0.0; hLev = 0.0;
             for (auto& o : os) o.reset();
+            osRef.reset(); refLive = false;
         }
         void set (const Params& p, bool snapNow = false)
         {
@@ -1113,11 +1114,17 @@ namespace snc::an
             const double k = gK.v * (1.0 + 0.01 * dr() * drift.tick()) * (1.0 + 0.25 * sag()) * dbToLin (12.0 * prm.hunger / 100.0 * hunger);
             const double rb = 0.18 * rust.tick();                     // Rust's wandering bias
             double in2 = 0.0, out2 = 0.0, hsum = 0.0, xsum = 0.0;
-            double wet[kMaxCh] {};
+            double wet[kMaxCh] {}, ref[kMaxCh] {};
+            // Diode, Fold and Rust run through the half-band oversampler, which delays the sound about 3 samples; the clean side of
+            // Mix goes through the same filters (linear, no curve) so the two line up (before 0.14.2 Mix under 100 % combed the highs: 8 kHz down 11 dB at 50 %)
+            const double wOs = typeW[3].v + typeW[4].v + typeW[5].v;
+            const bool useRef = wOs > 1.0e-4 && gMix.v < 1.0;
+            if (! useRef && refLive) { osRef.reset(); refLive = false; }
             for (int c = 0; c < f.n; ++c)
             {
                 if (! f.use (c)) continue;
                 const double x = f.x[c];
+                if (useRef) { ref[c] = x + wOs * (osRef.run (c, x, [] (double u) { return u; }) - x); refLive = true; }
                 double y = 0.0;
                 for (int t = 0; t < kTypes; ++t)
                 {
@@ -1142,8 +1149,9 @@ namespace snc::an
             {
                 if (! f.use (c)) continue;
                 const double x = f.x[c];
-                const double y = x + m * (wet[c] * gAuto.v - x);
-                hsum += (y - x) * (y - x); xsum += x * x;
+                const double d = useRef ? ref[c] : x;   // the clean side, lined up with the wet
+                const double y = d + m * (wet[c] * gAuto.v - d);
+                hsum += (y - d) * (y - d); xsum += x * x;
                 f.x[c] = x + mix * (y - x);
             }
             const double h = xsum > 1.0e-12 ? std::sqrt (hsum / xsum) : 0.0;
@@ -1229,7 +1237,8 @@ namespace snc::an
         double lowSt[kMaxCh] {}, dcX[kMaxCh] {}, dcY[kMaxCh] {};
         double msIn = 0.0, msOut = 0.0, msC = 0.0001, ironLp = 0.02, dcR = 0.999, heat = 0.0;
         double hunger = 0.0, hLev = 0.0, hungerUp = 0.0001, hungerDown = 0.001, hungerLev = 0.001;
-        Os2 os[3];
+        Os2 os[3], osRef;
+        bool refLive = false;
         int ctl = 0;
     };
 
@@ -1267,7 +1276,7 @@ namespace snc::an
                 drift[i].prepare (r, 0x7001u + (uint32_t) i * 2654435761u, 0.12 + 0.03 * i);
             }
             rtDrift.prepare (r, 0x7a01u, 0.2);
-            for (int i = 0; i < 4; ++i) for (int s = 0; s < 2; ++s) diff[s][i].init ((int) (kDiffMs[i] * 0.001 * r * 2.0) + 8);
+            for (int i = 0; i < 4; ++i) for (int s = 0; s < 2; ++s) diff[s][i].init ((int) (kDiffMs[i] * 0.001 * r * 2.0 * 1.07) + 8);   // the right side runs 7 % longer (it overran the buffer at 44.1 and 88.2 kHz)
             preL.init ((int) (0.21 * r) + 8); preR.init ((int) (0.21 * r) + 8);
             gScale.prepare (r, 0.25); gPre.prepare (r, 0.1); gDamp.prepare (r, 0.05); gRt.prepare (r, 0.05);
             gDiff.prepare (r, 0.05); gMod.prepare (r, 0.1); gMix.prepare (r, 0.03); gFeed.prepare (r, 0.05); gIn.prepare (r, 0.03);
@@ -1407,7 +1416,7 @@ namespace snc::an
             for (int i = 0; i < 4; ++i)
             {
                 auto& b = diff[s][i];
-                const int n = std::max (2, (int) (kDiffMs[i] * 0.001 * rate * std::min (2.0, gScale.v) * (s ? 1.07 : 1.0)));
+                const int n = std::clamp ((int) (kDiffMs[i] * 0.001 * rate * std::min (2.0, gScale.v) * (s ? 1.07 : 1.0)), 2, (int) b.b.size());
                 int& p = dpos[s][i];
                 if (p >= n) p = 0;
                 const double bo = b.b[(size_t) p];

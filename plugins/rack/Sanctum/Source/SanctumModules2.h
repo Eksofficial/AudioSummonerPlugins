@@ -1198,7 +1198,7 @@ namespace snc::an
         }
         void reset()
         {
-            veil.reset(); tiltLo.reset(); tiltHi.reset(); os.reset();
+            veil.reset(); tiltLo.reset(); tiltHi.reset(); os.reset(); osRef.reset();
             for (auto& a : adaa) a.reset();
             for (auto& i : iron) i.reset();
             for (auto& d : dc) d.reset();
@@ -1308,7 +1308,9 @@ namespace snc::an
                 y = dc[c].run (y);
                 y *= tithe;
                 y = iron[c].process (y, 1.0 + 2.5 * norm, s);   // the transformer: hit hard, the lows thicken
-                y = x + comm * (y - x);
+                // the clean side goes through the same oversampler (it delays the sound about 3 samples), so Communion under 100 % does not comb the highs
+                const double d = comm < 1.0 ? osRef.run (c, x, [] (double u) { return u; }) : x;
+                y = d + comm * (y - d);
                 f.x[c] = x + mix * (y - x);
             }
         }
@@ -1335,7 +1337,7 @@ namespace snc::an
         double rmsC = 0.001, tiltC = 0.001, aC = 0.01, rC = 0.001, sagUp = 0.0001, sagDown = 0.0001, guiltQuiet = 1.0e-6, guiltConfess = 1.0e-5, driftV = 0.0;
         int confessing = 0, ctl = 0;
         bool lastConfess = false;
-        Params prm; InFade fade; Drift drift, wob, timeDrift; Svf veil, tiltLo, tiltHi; Os2 os; Adaa adaa[kMaxCh], sacA[kMaxCh]; Iron iron[kMaxCh]; Dc dc[kMaxCh];
+        Params prm; InFade fade; Drift drift, wob, timeDrift; Svf veil, tiltLo, tiltHi; Os2 os; Adaa adaa[kMaxCh], sacA[kMaxCh]; Iron iron[kMaxCh]; Dc dc[kMaxCh]; Os2 osRef;
         Glide gTithe, gComm, gVow, gPen;
     };
 }
