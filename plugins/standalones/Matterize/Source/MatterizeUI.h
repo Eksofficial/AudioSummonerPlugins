@@ -43,6 +43,8 @@ namespace mzui
             violet = juce::Colour (0xff9a88d0); amber = juce::Colour (0xffd29a4a);
             menuBg = juce::Colour (0xff1f2229); menuHi = juce::Colour (0xff33425c); darkTrack = juce::Colour (0xff2e323c);
             gripFill = juce::Colour (0xff1b1f27);
+            for (auto* c : { &frame, &lightTop, &lightBot, &lightText, &lightDim, &lightTrack, &navyTop, &navyMid, &navyBot, &border, &text, &dim, &menuBg, &menuHi, &darkTrack, &gripFill })
+                *c = grimoire::warm (*c);   // Dark: the cool greys a little warmer, nearer the Grimoire
         }
     }
 

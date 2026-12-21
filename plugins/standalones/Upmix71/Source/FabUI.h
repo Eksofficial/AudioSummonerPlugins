@@ -47,6 +47,9 @@ namespace fab
             spoke = juce::Colour (0xff25272d); body = juce::Colour (0xff26282e); outline = juce::Colour (0xff3a3d46);
             dimBody = juce::Colour (0xff1f2024); dimText = juce::Colour (0xff5a5e68);
             listenerFill = juce::Colour (0xff2b2d34); listenerLine = juce::Colour (0xff4a4e59); barBg = juce::Colour (0xff24262b);
+            for (auto* c : { &bg, &bar, &strip, &border, &text, &dim, &track, &capOuter, &capInner, &capEdge, &pillOff, &displayTop, &displayBot, &faint,
+                             &spoke, &body, &outline, &dimBody, &dimText, &listenerFill, &listenerLine, &barBg })
+                *c = grimoire::warm (*c);   // Dark: the cool greys a little warmer, nearer the Grimoire
         }
         refreshLnf();
     }
