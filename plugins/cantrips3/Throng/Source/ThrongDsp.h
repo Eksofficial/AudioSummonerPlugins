@@ -106,6 +106,7 @@ namespace thr
                 sh[(size_t) k].phi = who[k].ph0;
             }
             lead01 = 1.0; inLvl = outLvl = 0.0; firstTick = true;
+            outS = cfg.outG; roomS = roomAmt; leadG = cfg.lead + (1.0 - cfg.lead) * (1.0 - sGrp);
         }
 
         void regenerate (unsigned int) {}
@@ -180,11 +181,11 @@ namespace thr
             for (int s = 0; s < slots; ++s) o[s] = grp[s] * gg;
             if (slots == 2) { o[0] += lead * lg * 0.7071067811865476; o[1] += lead * lg * 0.7071067811865476; }
             else o[2] += lead * lg;
-            if (roomAmt > 0.0005)
+            if (roomS > 0.0005)
             {
                 double l[8], rl = 0.0, rr = 0.0;
                 room.processMulti ((grpMono * gg + lead * lg) * 0.5, l, rl, rr);
-                const double w = roomAmt;
+                const double w = roomS;
                 o[0] += rl * w; o[1] += rr * w;
                 if (slots >= 6)
                 {
@@ -197,10 +198,11 @@ namespace thr
                     }
                 }
             }
+            outS += (cfg.outG - outS) * 0.002;   // Output glides (about 10 ms)
             double peak = 0.0;
             for (int s = 0; s < 8; ++s)
             {
-                double v = s < slots && s != 3 ? softLimit (o[s] * cfg.outG) : 0.0;
+                double v = s < slots && s != 3 ? softLimit (o[s] * outS) : 0.0;
                 if (! std::isfinite (v)) v = 0.0;
                 out[s] = v;
                 peak = std::max (peak, std::abs (v));
@@ -283,7 +285,9 @@ namespace thr
             const double nM = 1.0 + cfg.group * (double) (kN - 1);
             const double g01 = std::clamp (cfg.group / 0.1, 0.0, 1.0);
             sGrp += (g01 * g01 * (3.0 - 2.0 * g01) - sGrp) * 0.2;
-            leadG = cfg.lead + (1.0 - cfg.lead) * (1.0 - sGrp);
+            const double leadT = cfg.lead + (1.0 - cfg.lead) * (1.0 - sGrp);
+            leadG += (leadT - leadG) * (firstTick ? 1.0 : 0.2);   // Lead Voice and Room glide: no click when automated
+            roomS += (roomAmt - roomS) * (firstTick ? 1.0 : 0.2);
             mk = 1.0 / std::sqrt (std::max (1.0e-6, sGrp * sGrp + leadG * leadG));
             clock += (double) kCT / sr;
             const StyleSet& S = kStyles[cfg.style];
@@ -355,7 +359,7 @@ namespace thr
         double sr = 48000.0, winS = 1680.0;
         int lookS = 72, headS = 2160, slots = 2, tick = 0, lastSeed = -1, lastSpace = -1;
         bool firstTick = true;
-        double clock = 0.0, aSlow = 0.0001, inP = 0.0, grpP = 0.0, autoG = 1.0, autoT = 1.0, sGrp = 0.0, leadG = 1.0, mk = 1.0, roomAmt = 0.0, pgS = 1.0, sgS = 1.0, lead01 = 1.0, inLvl = 0.0, outLvl = 0.0;
+        double clock = 0.0, aSlow = 0.0001, inP = 0.0, grpP = 0.0, autoG = 1.0, autoT = 1.0, sGrp = 0.0, leadG = 1.0, mk = 1.0, roomAmt = 0.0, outS = 1.0, roomS = 0.0, pgS = 1.0, sgS = 1.0, lead01 = 1.0, inLvl = 0.0, outLvl = 0.0;
         std::array<float, kNumParams> prm {};
         Cfg cfg;
         std::array<Person, kN> who {};
