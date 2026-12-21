@@ -360,6 +360,28 @@ int main()
         std::printf ("CPU 7.1 at 96 kHz, all on: %.3f x real time\n", secs / 4.0);
         check (secs / 4.0 < 0.2, "cpu", secs / 4.0);
     }
+    // 0.4.1: Mono Below switched off, and M/S on Surrounds switched on, make no step; a session's first Level / Delay are taken at once
+    {
+        auto step = [&] (int pa, float va, int pb, float vb, int pc, float vc)
+        {
+            Rig r (48000.0, 0xFF); r.set (pa, va); double prev[8] = {}, o[8], steady = 0.0, after = 0.0;
+            for (int i = 0; i < 96000; ++i)
+            {
+                if (i == 48000) { r.set (pb, vb); r.set (pc, vc); }
+                double in[8]; for (int c = 0; c < 8; ++c) in[c] = 0.4 * std::sin (6.2831853 * (500.0 + 100.0 * c) * i / 48000.0 + c);
+                r.run (in, o);
+                if (i > 2000) for (int c = 0; c < 8; ++c) { const double d = std::abs (o[c] - prev[c]); (i < 48000 ? steady : after) = std::max (i < 48000 ? steady : after, i < 52800 || i < 48000 ? d : 0.0); }
+                for (int c = 0; c < 8; ++c) prev[c] = o[c];
+            }
+            return after / steady;
+        };
+        const double a = step (pMonoBelow, 300.0f, pMonoBelow, 0.0f, pCeil, -1.0f);
+        check (a < 1.3, "Mono Below 300 -> off: no step", a);
+        const double b = step (pMidGain, 0.0f, pSurrMs, 1.0f, pCeil, -1.0f);
+        check (b < 1.2, "M/S on Surrounds on (unity settings): no step", b);
+        Rig r2 (48000.0, 0x03); r2.v[pLvl0] = -24.0f; r2.d.reset(); r2.d.setParams (r2.v); double o[8], in[8] = { 0.5, 0.5 }; r2.run (in, o);
+        check (std::abs (o[0] / 0.5 - std::pow (10.0, -24.0 / 20.0)) < 1.0e-6, "Level of a first setting is taken at once", o[0]);
+    }
     std::printf ("%d checks, %d failed\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }

@@ -14,6 +14,7 @@
 // The mid/side stage: M = (L + R) / 2, S = (L - R) / 2 (Decode reads M from the left and S from the right instead); Swap M/S;
 // Mono Below (two Butterworth high-passes on S, 24 dB an octave); Mid Gain, Side Gain and Width (S only, pan-free); mute and solo;
 // out as L = M + S, R = M - S (Encode writes M to the left and S to the right). A change of M/S Mode fades out and in over 5 ms.
+// 0.4.1: Mono Below and M/S on Surrounds fade in and out (no step when switched), the first settings of a session take Level and Delay at once.
 // 0.4.0: a level for every channel (after the flip) and a delay for every channel after the front pair; the mid/side tools can also run on the surround
 // and rear pairs (M/S on Surrounds); a safety limiter after the Fader (Ceiling, instant, no look-ahead); output loudness (momentary and short-term LUFS)
 // and true peak; Auto Balance measures plain level (not K-weighted: a bright side is not a loud side), learns at once (a running mean over the first
@@ -73,7 +74,7 @@ namespace trm
             dcR = std::exp (-twoPi * 5.0 / sr);
             pkFall = std::pow (10.0, -1.0 / sr);                   // 20 dB a second
             gonioStep = std::max (1, (int) std::lround (sr / 12000.0));
-            cached = false; monoBelow = -1.0;
+            cached = false; monoBelow = surrMono = -1.0;
             reset();
         }
 
@@ -92,7 +93,7 @@ namespace trm
             for (int c = 0; c < 8; ++c) { gl[c] = glT[c]; dc[c] = dcT[c]; for (int k = 0; k < 4; ++k) hist[c][k] = 0.0; }
             for (auto& p : hpSurr) for (auto& b : p) b.reset();
             monitor.reset();
-            gIn = gInT; gFad = gFadT; gMid = gMidT; gSide = gSideT; swLR = swLRT; swMS = swMST; dcMix = dcMixT;
+            gIn = gInT; gFad = gFadT; gMid = gMidT; gSide = gSideT; swLR = swLRT; swMS = swMST; dcMix = dcMixT; monoMix = monoMixT; surrMix = surrOn ? 1.0 : 0.0;
             dL = dLT; dR = dRT; modeGain = 1.0; mode = modeT; autoG = 1.0; autoTargetDb = 0.0; autoCnt = 0;
             sLL = sRR = sLR = 0.0; gonioCnt = 0; gonioPos = 0; inPkAll = outPkAll = 0.0;
             for (int i = 0; i < kGonio; ++i) gx[i] = gy[i] = 0.0f;
@@ -127,11 +128,11 @@ namespace trm
             gMidT = mOn ? db (v[pMidGain]) : 0.0;
             gSideT = sOn ? db (v[pSideGain]) * std::clamp ((double) v[pWidth], 0.0, 200.0) * 0.01 : 0.0;
             const double mb = (double) v[pMonoBelow];
+            monoMixT = mb >= 1.0 ? 1.0 : 0.0;   // (0.4.1: Mono Below is faded in and out, not switched: the filters keep their last setting while the fade runs)
             if (mb != monoBelow)
             {
                 monoBelow = mb;
-                if (mb < 1.0) { for (auto& b : hpS) { b.bypass(); b.reset(); } }
-                else { hpS[0].highpass (sr, mb, 0.5411961); hpS[1].highpass (sr, mb, 1.3065630); }        // a 4th-order Butterworth in two stages
+                if (mb >= 1.0) { hpS[0].highpass (sr, mb, 0.5411961); hpS[1].highpass (sr, mb, 1.3065630); }        // a 4th-order Butterworth in two stages
             }
             balHold = v[pBalHold] > 0.5f;
             limOn = v[pLimit] > 0.5f; ceilLin = db (std::clamp ((double) v[pCeil], -12.0, 0.0));
@@ -141,11 +142,8 @@ namespace trm
             if (mb != surrMono)
             {
                 surrMono = mb;
-                for (auto& p : hpSurr)
-                {
-                    if (mb < 1.0) { for (auto& b : p) { b.bypass(); b.reset(); } }
-                    else { p[0].highpass (sr, mb, 0.5411961); p[1].highpass (sr, mb, 1.3065630); }
-                }
+                if (mb >= 1.0)
+                    for (auto& p : hpSurr) { p[0].highpass (sr, mb, 0.5411961); p[1].highpass (sr, mb, 1.3065630); }
             }
             checkT = std::clamp ((int) std::lround (v[pCheck]), 0, 3);
             dcMixT = v[pDc] > 0.5f ? 1.0 : 0.0;
@@ -155,7 +153,8 @@ namespace trm
             {
                 snap = false;
                 gIn = gInT; gFad = gFadT; gMid = gMidT; gSide = gSideT; swLR = swLRT; swMS = swMST; dcMix = dcMixT; dL = dLT; dR = dRT;
-                for (int c = 0; c < 8; ++c) sg[c] = sgT[c];
+                monoMix = monoMixT; surrMix = surrOn ? 1.0 : 0.0;
+                for (int c = 0; c < 8; ++c) { sg[c] = sgT[c]; gl[c] = glT[c]; dc[c] = dcT[c]; }
                 mode = modeT; checkMode = checkT;
             }
         }
@@ -189,6 +188,8 @@ namespace trm
             gIn += (gInT - gIn) * c10ms; gFad += (gFadT - gFad) * cFader;
             gMid += (gMidT - gMid) * c10ms; gSide += (gSideT - gSide) * c10ms;
             swLR += (swLRT - swLR) * c10ms; swMS += (swMST - swMS) * c10ms; dcMix += (dcMixT - dcMix) * c10ms;
+            monoMix += (monoMixT - monoMix) * c10ms; surrMix += ((surrOn ? 1.0 : 0.0) - surrMix) * c10ms;
+            if (monoMixT == 0.0 && monoMix < 1.0e-6) { monoMix = 0.0; for (auto& b : hpS) b.reset(); for (auto& p : hpSurr) for (auto& b : p) b.reset(); }
             dL += (dLT - dL) * c30ms; dR += (dRT - dR) * c30ms;
             if (std::abs (dL - dLT) < 1.0e-4) dL = dLT;
             if (std::abs (dR - dRT) < 1.0e-4) dR = dRT;
@@ -230,22 +231,24 @@ namespace trm
                 double m, s;
                 if (mode == 2) { m = x[0]; s = x[1]; } else { m = 0.5 * (x[0] + x[1]); s = 0.5 * (x[0] - x[1]); }
                 if (swMS > 1.0e-6) { const double m0 = m; m += (s - m) * swMS; s += (m0 - s) * swMS; }
-                if (monoBelow >= 1.0) s = hpS[1].process (hpS[0].process (s));
+                if (monoMix > 0.0) s += (hpS[1].process (hpS[0].process (s)) - s) * monoMix;
                 m *= gMid; s *= gSide;
                 if (mode == 1) { x[0] = m; x[1] = s; } else { x[0] = m + s; x[1] = m - s; }
                 x[0] *= modeGain; x[1] *= modeGain;
             }
-            if (surrOn)   // the same tools on the surround pair and the rear pair
+            if (surrOn || surrMix > 1.0e-6)   // the same tools on the surround pair and the rear pair (faded in and out with the switch)
                 for (int p = 0; p < 2; ++p)
                 {
                     double& a = x[4 + 2 * p]; double& b = x[5 + 2 * p];
+                    const double a0 = a, b0 = b;
                     double m, s;
                     if (mode == 2) { m = a; s = b; } else { m = 0.5 * (a + b); s = 0.5 * (a - b); }
                     if (swMS > 1.0e-6) { const double m0 = m; m += (s - m) * swMS; s += (m0 - s) * swMS; }
-                    if (monoBelow >= 1.0) s = hpSurr[p][1].process (hpSurr[p][0].process (s));
+                    if (monoMix > 0.0) s += (hpSurr[p][1].process (hpSurr[p][0].process (s)) - s) * monoMix;
                     m *= gMid; s *= gSide;
                     if (mode == 1) { a = m; b = s; } else { a = m + s; b = m - s; }
                     a *= modeGain; b *= modeGain;
+                    a = a0 + (a - a0) * surrMix; b = b0 + (b - b0) * surrMix;
                 }
             // a delay for every channel after the front pair (a fractional read, never earlier)
             for (int c = 2; c < 8; ++c)
@@ -408,7 +411,7 @@ namespace trm
         int modeT = 0, mode = 0; double modeGain = 1.0;
         int checkT = 0, checkMode = 0; double checkFade = 1.0;
         bool snap = true;
-        double monoBelow = -1.0;
+        double monoBelow = -1.0, monoMix = 0.0, monoMixT = 0.0, surrMix = 0.0;
         sk::Biquad hpS[2];
         double c1ms = 0.01, c3ms = 0.01, c10ms = 0.01, c30ms = 0.01, c300ms = 0.001, cAutoDown = 0.001, cAutoUp = 0.001;
         double dcR = 0.999, dcX[8] = {}, dcY[8] = {};

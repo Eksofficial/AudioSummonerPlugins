@@ -298,7 +298,8 @@ void TrimEditor::status (juce::String& s)
 {
     if (! stage.haveView) return;
     const auto& v = stage.view;
-    const float out = juce::jmax (v.outPk[0], v.outPk[1]);
+    float out = 0.0f;
+    for (int c = 0; c < 8; ++c) if ((v.mask >> c) & 1) out = juce::jmax (out, v.outPk[c]);   // every channel the track has (a mono track has no front pair)
     s = "Out peak " + dbText (out) + " dB   .   TP " + juce::String (v.tpDb, 1) + "   .   " + juce::String (juce::jmax (-99.9f, v.lufsM), 1) + " LUFS-M  " + juce::String (juce::jmax (-99.9f, v.lufsS), 1) + " S";
     if (typed.getParam (pLimit) > 0.5f && v.limDb < -0.1f) s << "   .   Limiter " << juce::String (v.limDb, 1) << " dB";
     else if (v.tpDb > 0.0f) s << "   .   OVER";
