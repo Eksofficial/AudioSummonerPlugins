@@ -424,12 +424,13 @@ namespace scr
         void computeWeights()
         {
             ghostPairActive = ghostOut == 1 && gp0 >= 0;
+            const bool toPair = ghostOut == 1 && (gp0 >= 0 || ghostPossible);   // no third and fourth channel on the track: the Ghosts stay in the mix (as the window says)
             bool keepAny = false; for (int m = 0; m < kModules; ++m) keepAny = keepAny || keep[m];
             double wM[kModules], wG[kModules];
             for (int m = 0; m < kModules; ++m)
             {
                 const double gl = ghost[m];
-                const double gMix = ghostOut == 1 ? 0.0 : gl, gPair = ghostOut == 1 ? gl : 0.0;
+                const double gMix = toPair ? 0.0 : gl, gPair = toPair ? gl : 0.0;
                 wG[m] = gPair;
                 if (keepAny) wM[m] = keep[m] ? 1.0 : 0.0;
                 else if (morph <= 0.5) wM[m] = 2.0 * morph * gMix;

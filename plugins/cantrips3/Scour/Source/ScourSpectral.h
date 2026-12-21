@@ -154,7 +154,7 @@ namespace scr
                 std::fill (nzSub[c].begin(), nzSub[c].end(), 0.0); std::fill (nzMins[c].begin(), nzMins[c].end(), 0.0);
                 std::fill (rvPs[c].begin(), rvPs[c].end(), 0.0); std::fill (rvG[c].begin(), rvG[c].end(), 1.0); std::fill (rvHist[c].begin(), rvHist[c].end(), 0.0);
             }
-            cnt = 0; frame = 0; nzFirst = true; esEnv = 0.0; esRed = 0.0; subFrame = 0; subIdx = 0;
+            cnt = 0; frame = 0; nzFirst = true; esEnv = 0.0; esRed = 0.0; subFrame = 0; subIdx = 0; trackFrames = 0;
             for (auto& r : rcur) r = 0.0;
             for (int b = 0; b < kRt; ++b) { rt[b] = set.decay; eH[b].fill (-200.0); floorB[b] = -200.0; }
             hpos = 0;
@@ -346,7 +346,10 @@ namespace scr
             else if (src == 2 && ! dropValid) src = 0;
             sourceInUse = src;
             const double trim = std::pow (10.0, set.printTrimDb / 10.0), fl = floorAt (set.floorDb, r);
-            const bool newSub = ! set.freeze && ++subFrame >= subLen;
+            // Freeze Print holds the tracker's estimate; until the tracker has run for a full minimum window it has nothing to hold, so it keeps following
+            // (0.4.1: a preset that freezes at once, or a freeze after a reset, no longer holds an empty print and removes nothing)
+            const bool freezeNow = set.freeze && trackFrames >= kSubs * subLen;
+            const bool newSub = ! freezeNow && ++subFrame >= subLen;
             if (newSub) subFrame = 0;
             for (int c = 0; c < 2; ++c)
             {
@@ -355,7 +358,7 @@ namespace scr
                 {
                     const double P = pw[c][(size_t) k];
                     if (nzFirst) { S[(size_t) k] = P; Sub[(size_t) k] = P; for (int u = 0; u < kSubs; ++u) Mins[(size_t) (u * K + k)] = 1.0e30; }   // (the past windows are empty until they fill: a loud first frame is forgotten in a quarter second, not a second and a half)
-                    else if (! set.freeze)
+                    else if (! freezeNow)
                     {
                         // minimum statistics: the smoothed power's minimum in this quarter second and the five before it
                         S[(size_t) k] = 0.85 * S[(size_t) k] + 0.15 * P;
@@ -385,6 +388,7 @@ namespace scr
                 smoothGains (nzG[c], nzOut[c], set.smooth);
             }
             if (newSub) subIdx = (subIdx + 1) % kSubs;
+            if (! freezeNow && ! nzFirst) ++trackFrames;
             if (frame > N / hop) nzFirst = false;   // (the first frames are part empty: their tiny power would be the "minimum" for a second and a half)
         }
 
@@ -497,7 +501,7 @@ namespace scr
         // Denoise
         static constexpr int kSubs = 5;
         std::array<std::vector<double>, 2> nzS, nzN, nzG, nzSub, nzMins, learnSum, printL;
-        int subLen = 23, subFrame = 0, subIdx = 0;
+        int subLen = 23, subFrame = 0, subIdx = 0, trackFrames = 0;
         std::array<std::vector<double>, 2> nzOut { std::vector<double> (8193, 1.0), std::vector<double> (8193, 1.0) };
         std::vector<double> capN, med, scratch;
         std::vector<double> dropP, lastNoise = std::vector<double> (8193, 0.0);

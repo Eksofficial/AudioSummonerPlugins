@@ -807,8 +807,8 @@ no STFT, no look-ahead, latency 0. Every layout the host offers (LFE only, mono,
   more than 25 dB and leaves the mid and a 2 kHz side tone within 0.1 dB; Nudge 1 ms = 48 samples at 48 kHz, a fractional nudge keeps a 1 kHz tone's level
   within 0.05 dB; Width 200 on wide noise is louder without Auto Gain and within 0.5 dB with it; Lt/Rt cancels a surround sum in Lt + Rt; every preset at 44.1, 48
   and 96 kHz finite; 7.1 at 96 kHz with everything on about 3 % of real time on this machine.
-- **Auto Balance** (0.3.0, off by default): evens out a lopsided recording on the front pair, before the Nudge. Each side's K-weighted 400 ms loudness
-  (`sk::LoudMeter`, one per side) is read every 256 samples; while both sides are above -60 LUFS the difference is averaged over about 3 s, and the louder
+- **Auto Balance** (0.3.0, off by default): evens out a lopsided recording on the front pair, before the Nudge. (Plain level since 0.4.0, not K-weighted: a bright side is not a loud side.) Each side's 400 ms level
+  is read every 256 samples; while both sides are above the gate the difference is averaged over about 3 s, and the louder
   side goes down and the quieter up by half of it each (a 0.5 s glide), at most Balance Range apart (1 to 12 dB, default 6). A pause or a silent side holds
   what it learned, so a dead channel never pulls the other up. Off returns to unity in about 0.1 s. Not for a mix that is meant to lean to one side.
 - **Window (0.3.0, Rite 2.0, `TrimEditor.cpp`)**: the screen holds the in and out meters of every channel, the goniometer, the correlation bar and the
@@ -823,7 +823,7 @@ no STFT, no look-ahead, latency 0. Every layout the host offers (LFE only, mono,
 signals.) Five modules on one shared engine; every module has **Remove** (0 to 400 %: 100 % is the clean point, past it it keeps cutting), **Keep** (hear only
 what it removed; several Keeps add) and **Ghost** (what it removed, back in at -60 (off) to +12 dB, or out on its own pair). **Morph**: 0 the original, 50 the
 scoured sound (the default), 100 only what was removed. **Order**: eight chains. **Ghost Out**: Mix, or Channels 3-4 (the track's third and fourth channels in the
-host's order: Ls Rs on a quad track, C and LFE on 5.1 and 7.1; the clean sound stays on 1 and 2). Latency LT + N = 3072 samples at 44.1 / 48 kHz (64 ms),
+host's order: Ls Rs on a quad track, C and LFE on 5.1 and 7.1; the clean sound stays on 1 and 2; a mono or stereo track has none, so the Ghosts stay in the mix, 0.4.1). Latency LT + N = 3072 samples at 44.1 / 48 kHz (64 ms),
 6144 at 96 kHz, in every order. Mono and stereo are scoured; on a surround track the front pair is scoured and the other channels pass, in line.
 - **The spectral stage** (`ScourSpectral.h`): one STFT for both channels (N 2048 / 4096 / 8192 by sample rate, hop N / 4, square-root Hann in and out, the two
   channels packed in one complex FFT). Each module is a real gain per bin; what it removed is (1 - G) X. Three spectra are rebuilt each frame: the scoured sound,
@@ -832,7 +832,7 @@ host's order: Ls Rs on a quad track, C and LFE on 5.1 and 7.1; the clean sound s
     bins around it, so a steady tone is not taken for noise), Learned (LEARN: the mean power while on; saved with the session) or Dropped (drop a sound on the
     window: its mean spectrum, sent to the engine in pieces). Print Level moves it. Gain sqrt (1 - a N / P), a = Remove x Berouti's over-subtraction (4 at 0 dB
     SNR, down to 1 at 20 dB), held above Floor at 100 % (Floor ^ Remove past it), smoothed over frames and neighbouring bins by Smooth (0 leaves the musical noise).
-    Freeze Print stops Adaptive.
+    Freeze Print stops Adaptive (0.4.1: after the tracker has run for about 1.5 s, so a freeze at the first sample still has a print to hold).
   - **De-reverb**: Lebart's late-reverb estimate: the smoothed power Tail Starts ago (20 to 300 ms) x 10 ^ (-6 Tail / RT60). RT60 per octave band from 125 Hz:
     Decay, or (Auto Decay) measured from free decays (150 ms of a steady fall of 6 dB or more, a fitted line, followed slowly). Floor and Smooth as Denoise.
   - **De-ess**: linked across the channels: the share of the power above Ess Band, a fast-attack 60 ms-release follower, turned down by up to Range x Remove dB

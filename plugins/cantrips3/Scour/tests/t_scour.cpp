@@ -514,6 +514,28 @@ int main()
             check (m1 > 100 && sum > kChgBands * 80, "What changed: removed noise fills the bands", m1, (double) sum);
         }
     }
+    // 0.4.1: Freeze Print set from the start still removes noise (it keeps following until the tracker has a print to hold)
+    {
+        const int n = 8 * 48000; const auto nz = noise (n, 0.05), nz2 = noise (n, 0.05);
+        Rig r; r.off(); r.set (pNzOn, 1.0f); r.set (pNzFreeze, 1.0f); r.set (pNzFloor, -60.0f);
+        std::vector<double> ol, orr; r.render (nz, nz2, ol, orr);
+        const double e0 = energy (nz, 5 * 48000, 7 * 48000), e1 = energy (ol, 5 * 48000, 7 * 48000);
+        check (db (e1 / e0) < -6.0, "Freeze Print from the first sample: the noise still goes down", db (e1 / e0));
+        // and frozen later it holds: loud noise afterwards passes mostly
+        Rig q; q.off(); q.set (pNzOn, 1.0f); q.set (pNzFloor, -60.0f);
+        std::vector<double> a, b; q.render (nz, nz2, a, b); q.set (pNzFreeze, 1.0f);
+        std::vector<double> big (nz.size()); for (size_t i = 0; i < nz.size(); ++i) big[i] = 4.0 * nz[i];
+        q.render (big, big, a, b);
+        check (db (energy (a, 5 * 48000, 7 * 48000) / energy (big, 5 * 48000, 7 * 48000)) > -6.0, "a print frozen after it was learned does not follow louder noise", db (energy (a, 5 * 48000, 7 * 48000) / energy (big, 5 * 48000, 7 * 48000)));
+    }
+    // 0.4.1: Ghost Out on Channels 3-4 on a track without them keeps the Ghosts in the mix (clean + Ghost = original)
+    {
+        const int n = 4 * 48000; const auto nz = noise (n, 0.05), tone = sine (n, 700.0, 0.3), x = add (tone, nz);
+        Rig r; r.off(); r.set (pNzOn, 1.0f); r.set (pNzGhost, 0.0f); r.set (pGhostOut, 1.0f);
+        std::vector<double> ol, orr; r.render (x, x, ol, orr);
+        double e = 0.0; for (int i = 2 * 48000; i < 3 * 48000; ++i) e += (ol[(size_t) i] - x[(size_t) i]) * (ol[(size_t) i] - x[(size_t) i]);
+        check (db (e / energy (x, 2 * 48000, 3 * 48000)) < -60.0, "stereo track, Ghost Out 3-4: the Ghost is in the mix", db (e / energy (x, 2 * 48000, 3 * 48000)));
+    }
     std::printf ("%d checks, %d failed\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }
