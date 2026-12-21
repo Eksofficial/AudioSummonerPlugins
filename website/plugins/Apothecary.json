@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Apothecary 1.2.0",
+ "caption": "Apothecary 1.10.0",
  "cover": {
   "motif": "meter",
   "seed": 11
@@ -264,7 +264,7 @@
   {
    "title": "Presets",
    "paras": [
-    "**20 presets** ship with Apothecary 1.2.0."
+    "**20 presets** ship with Apothecary 1.10.0."
    ],
    "bullets": [
     "Clean Slate",
@@ -296,18 +296,23 @@
     "The verdict is slow on purpose: it reads the whole mix, not the last second. Give it a loud passage.",
     "It is a plain VST3: no installer, no account."
    ],
-   "note": "Version 1.2.0."
+   "note": "Version 1.10.0."
   },
   {
-   "title": "New in 1.9.0",
+   "title": "New in 1.10.0",
    "bullets": [
-    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin.",
+    "**Doctor Context** (Bus mode): Mix (the default, the same verdicts as before), Music, Film, Game, Dialogue or Reference. A context moves the target curve and how strict the rules are. **Measure reference now** takes the spectrum of a reference track (play it through the plugin for 3 seconds first) and keeps it in the session; Reference then judges against it. The Balance view draws the curve in use. Presets never touch the context; old sessions open with Mix.",
+    "**Fixes are checked.** After a FIX (or an Auto step) the Doctor waits 10 seconds and reports in its header whether it fixed, bettered, left unchanged or worsened the problem, or \"but X rose\" when another rule came into view. A fix that did not help is withdrawn for 5 minutes. Auto Doctor takes one step at a time, waits for the check, and takes its own step back if it made things worse. The Balance view draws the spectrum from before the fix as a dotted line.",
+    "**Four new rules:** Stereo imbalance, Surround imbalance, Pumping (glue gain reduction swinging in a rhythm; the fix is a slower glue) and Loudness jumps (a step between 3-second blocks that holds).",
+    "**Explanations:** hover a line in the Doctor to see why it matters and what its fix does.",
+    "The window has a Light look (warm parchment with dark brown ink; the bus card is paper in Light). The sound is unchanged."
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Apothecary is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.9.0."
+    "Apothecary is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.10.0."
    ]
   }
  ],
@@ -324,7 +329,7 @@
   ],
   "notes": [
    "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
-   "Version 1.2.0."
+   "Version 1.10.0."
   ]
  }
 }

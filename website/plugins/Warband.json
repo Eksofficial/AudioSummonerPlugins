@@ -345,6 +345,13 @@
    ]
   },
   {
+   "title": "New in 2.1 and 2.2: smooth Charge and Velvet Spread",
+   "bullets": [
+    "**2.1:** **Charge** glides: a soldier whose timing moves a long way is re-seated with a 25 ms crossfade instead of dipping out, so a sweep of Charge no longer drops voices. Pre EQ now shapes the recruits as well as your voice, Rally also hears the recruits when Loop is on, and each recruit is converted once to the session's sample rate and levelled by loudness (K-weighted) rather than plain level.",
+    "**2.2: Velvet Spread** (TONE page, PHASING; off by default and not part of any preset). The voices are split into groups, and each group goes through its own short burst of tuned clicks (a velvet-noise decorrelator), so copies of one voice add up like separate people instead of a hollow comb. It helps most with tight ranks and chants (Timing near 0, Chant Lock high); the stereo image and attacks are kept. Off, the sound is exactly as in 2.1. It costs about 3 points of one core more."
+   ]
+  },
+  {
    "title": "New in 1.20.0",
    "bullets": [
     "A **MIX tab**: Level, Low and High for each of the four voice layers, with a solo (S) and mute (M) key, and **Duck**, which pushes the army down while your own sound plays. **Clean Voices** (on by default) removes the hollow comb that made hits grainy, and **Clean Echo** makes the hillside echo a clear copy. DRY and ARMY are sliders in the footer, there is an output meter, and switching presets no longer clicks. The window follows the wide Hand's frame. Warband can be moved by Puppeteer.",

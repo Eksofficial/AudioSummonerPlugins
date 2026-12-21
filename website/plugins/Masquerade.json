@@ -229,15 +229,16 @@
    ]
   },
   {
-   "title": "New in 2.3.0",
+   "title": "New in 2.4.0",
    "bullets": [
-    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin.",
+    "**2.4:** the window has a Light look (warm parchment with dark brown ink). The sound is unchanged."
    ]
   },
   {
-   "title": "Presets and version 2.3.0",
+   "title": "Presets and version 2.4.0",
    "paras": [
-    "**33 presets** ship with Masquerade 2.3.0."
+    "**33 presets** ship with Masquerade 2.4.0."
    ],
    "bullets": [
     "Masquerade",
@@ -278,7 +279,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Masquerade is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.3.0."
+    "Masquerade is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.4.0."
    ]
   }
  ],

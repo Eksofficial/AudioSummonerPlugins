@@ -23,7 +23,7 @@ A mix doctor for game, film and music buses: fixes, spec master, macros, mono to
 ## Good to know
 
 - Licence key: paste it with the button in the window (starts with AS-); it works offline.
-- Version 1.2.0.
+- Version 1.10.0.
 
 ## More
 
