@@ -35,6 +35,7 @@ namespace wb
         // one ring per slot, the size of the engine's input ring (made on the message thread, written by the engine)
         std::array<std::vector<float>, kMaxRecruits> ring;
         int ringSize = 0;
+        long long gen = 0;            // 2.2.1: set by the processor; the audio thread reads it from the bank it takes
 
         int count() const { int n = 0; for (auto& s : slot) n += s.empty() ? 0 : 1; return n; }
         void makeRings (int size)

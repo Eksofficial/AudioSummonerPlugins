@@ -48,7 +48,7 @@ public:
         }
         const double mass = g (wb::pMass) / 100.0;
         // 2.0.1: recruits on Loop talk with no input, so the host must never put the track to sleep
-        if (g (wb::pRecruitLoop) > 0.5 && recruitCount() > 0) return std::numeric_limits<double>::infinity();
+        if (g (wb::pRecruitLoop) > 0.5 && recruitN.load() > 0) return std::numeric_limits<double>::infinity();
         return std::min (60.0, std::max (rev, echo) + g (wb::pTiming) * 0.001 * (1.0 + mass) + g (wb::pDepth) * (1.0 + 0.5 * mass) / 343.0 + 0.5);
     }
 
@@ -166,6 +166,7 @@ private:
     std::atomic<wb::RecruitBank*> pendingBank { nullptr };
     std::atomic<juce::int64> bankGenInUse { 0 };
     std::atomic<juce::int64> pendingGen { 0 };
+    std::atomic<int> recruitN { 0 };                                          // 2.2.1: lock-free count for getTailLengthSeconds
     juce::int64 nextGen = 1;
     std::atomic<int> liveVoicesNow { 24 };
     int enlistCount = 0;

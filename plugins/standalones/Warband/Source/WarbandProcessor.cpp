@@ -98,7 +98,7 @@ void WarbandAudioProcessor::prepareToPlay (double sampleRate, int)
         // the recruits' rings follow the engine's input ring (its size depends on the rate)
         pendingBank.store (nullptr);
         rebuildBank();
-        if (auto* b = pendingBank.exchange (nullptr)) { dsp.setRecruits (b); bankGenInUse.store (pendingGen.load()); }
+        if (auto* b = pendingBank.exchange (nullptr)) { dsp.setRecruits (b); bankGenInUse.store (b->gen); }
     }
     nag.prepare (sampleRate);
 
@@ -211,9 +211,8 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     }
     if (auto* b = pendingBank.exchange (nullptr))
     {
-        const auto g = pendingGen.load();
         dsp.setRecruits (b);
-        bankGenInUse.store (g);
+        bankGenInUse.store (b->gen);
     }
 
     // Lock Randomness: each time playback starts, start from exactly the same state.
@@ -459,6 +458,7 @@ void WarbandAudioProcessor::rebuildBank()
     }
     b->makeRings (dsp.ringSize());
     const auto g = nextGen++;
+    b->gen = g;
     auto* raw = b.get();
     banks.push_back ({ std::move (b), g });
     pendingGen.store (g);
@@ -466,6 +466,7 @@ void WarbandAudioProcessor::rebuildBank()
     // is not running audio do not pile up 16 MB each
     if (auto* old = pendingBank.exchange (raw))
         banks.erase (std::remove_if (banks.begin(), banks.end(), [old] (const OwnedBank& o) { return o.bank.get() == old; }), banks.end());
+    { int n = 0; for (auto& r : sounds) n += r.empty() ? 0 : 1; recruitN.store (n); }
     if (onRecruitsChanged) onRecruitsChanged();
 }
 

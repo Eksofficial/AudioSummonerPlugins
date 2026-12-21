@@ -207,7 +207,9 @@ public:
         FixOutcome o; o.serial = ++serial; o.kind = kind; o.action = action; o.before = badBefore; o.after = now ? now->badness : 0.0f;
         int st = ! now ? 1 : (o.after <= 0.7f * o.before ? 2 : (o.after > 1.3f * o.before + 0.2f ? 5 : 3));
         for (int i = 0; i < v.n; ++i)
-            if (v.issue[i].kind != kind && ! (kindsBefore & (1u << v.issue[i].kind))) { st = 4; o.other = v.issue[i].kind; break; }
+            if (v.issue[i].kind != kind && ! (kindsBefore & (1u << v.issue[i].kind)) && v.issue[i].badness >= 1.0f
+                && ! (related (kind) && related (v.issue[i].kind)))   // 1.15.1: a faint or kindred issue is not a side effect
+            { st = 4; o.other = v.issue[i].kind; break; }
         o.state = st;
         const char* nm = issueName (kind);
         switch (st)
@@ -238,6 +240,7 @@ public:
     bool isBlocked (const Fix& f) const { return blockedUntil[keyOf (f)] > clock; }
 
 private:
+    static bool related (int k) { return k == issuePhase || k == issueMono || k == issueCancel; }   // one polarity fault shows as several
     static int keyOf (const Fix& f) { return (f.action * 16 + (f.action == fixFlipChannel ? ((int) f.value & 15) : 0)) % kKeys; }
     static constexpr int kKeys = kNumFixActions * 16;
     bool pend = false; int kind = -1, action = fixNone, key = 0, mode_ = 0; float badBefore = 0.0f; double settled = 0.0;

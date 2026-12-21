@@ -348,7 +348,7 @@ private:
         {
             if (j == k || m[j] < -1.0e8f || pend.snap[j] < -1.0e8f) continue;
             const float rise = m[j] - pend.snap[j];
-            if (m[j] >= lookOf (j) && pend.snap[j] < lookOf (j) && rise >= 1.5f && rise > worst) { worst = rise; wk = j; }
+            if (m[j] >= lookOf (j) && pend.snap[j] < lookOf (j) && rise >= 3.0f && rise > worst) { worst = rise; wk = j; }
         }
         if (wk >= 0) { state = 4; o.other = wk; o.otherBefore = pend.snap[wk]; o.otherAfter = m[wk]; }
         o.state = state;
