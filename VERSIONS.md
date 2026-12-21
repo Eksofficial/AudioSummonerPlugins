@@ -390,6 +390,14 @@ Feedback: Punch: Sharper Hits did almost nothing, the EQ did almost nothing with
 ### Audio Summoner Conjurer 1.0.0 (2026-12-18): a REAPER script that builds plugin chains from a prompt
 A tool, not a plugin (`tools/reaper/`, `docs/CONJURER.md`): type a sound, get a chain of 3 to 7 installed plugins with settings picked from ranges (not the shipped presets), added one after another on a track, offline. 34 recipes over 26 plugins; 15 make a sound (ReaSynth, Forged, Carrion, Pestilence, Gurdy or Reaver plus MIDI notes), 19 work on the track's sound. Engine tested offline (every recipe, 40 seeds, ranges, 3 to 7 plugins, repeatable, plugins missing) and the REAPER calls against a fake REAPER; not run in REAPER, not heard.
 
+### Apothecary 1.10.0 (2026-12-21): contexts, a measured reference, checked fixes, four new rules, explanations
+Bus mode's doctor (Track mode unchanged). Everything is a first guess from synthetic signals (offline tests, 5 new groups of checks added to `tests/apothecary_test.cpp`; window drawn on Linux; not built for a DAW, not heard).
+- **Doctor Context** (new parameter `context`, in the Doctor header; presets never touch it): Mix (the old curve, default, bit for bit the old verdicts), Music, Film, Game, Dialogue, Reference. A context moves the target curve and the strictness (tonal rules and Loudness jumps scale their thresholds, Squashed uses a crest floor of 6 / 7 dB). **Measure reference now** takes the input's spectrum (play the reference track through the plugin for 3 s first, it reads the input tap, so settings do not matter) and keeps it in the saved state; Reference then judges against it. The Balance view draws the curve in use.
+- **Fixes are checked.** After a FIX (or an Auto step) the doctor waits 10 s for the analysis to catch up and reports what happened in the Doctor header: fixed, better, unchanged, worse, or "but X rose" when another rule crossed into view. A fix that did not help is withdrawn for 5 minutes (button gone, Auto skips it). Auto Doctor now takes one step at a time, waits for the check, and takes its own step back if it made things worse or caused a new problem. The Balance view draws the spectrum from before the fix as a dotted line until the result is 45 s old.
+- **Four new rules:** Stereo imbalance (|L - R|), Surround imbalance (left vs right sides and rears), Pumping (glue gain reduction swinging in a rhythm; fix: slower glue), Loudness jumps (a step between 3 s blocks that holds, a decaying hit does not count).
+- **Explanations:** hover a line in the Doctor for why it matters and what its fix does.
+- Parameters 103 -> 104 (`context`); old sessions open with Mix.
+
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.
 

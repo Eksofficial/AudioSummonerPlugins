@@ -51,7 +51,7 @@ ApothecaryAudioProcessor::ApothecaryAudioProcessor()
 {
     for (int i = 0; i < kNumParams; ++i) raw[(size_t) i] = apvts.getRawParameterValue (kParams[i].id);
     for (int i = 0; i < kMaxCh; ++i) chanMap[i] = i;
-    for (auto* id : { "spec", "target", "ceiling", "maxLra", "specLfeCeil" }) apvts.addParameterListener (id, this);
+    for (auto* id : { "spec", "target", "ceiling", "maxLra", "specLfeCeil", "context" }) apvts.addParameterListener (id, this);
     startTimerHz (10);
 }
 
@@ -60,7 +60,7 @@ ApothecaryAudioProcessor::~ApothecaryAudioProcessor()
     sk::closeEditorFirst (*this);
     stopTimer();
     cancelPendingUpdate();
-    for (auto* id : { "spec", "target", "ceiling", "maxLra", "specLfeCeil" }) apvts.removeParameterListener (id, this);
+    for (auto* id : { "spec", "target", "ceiling", "maxLra", "specLfeCeil", "context" }) apvts.removeParameterListener (id, this);
 }
 
 // an LFE-only track (one channel, the LFE): measured as one channel
@@ -125,6 +125,27 @@ void ApothecaryAudioProcessor::prepareToPlay (double sampleRate, int)
     engine.prepare (sampleRate, engineCh);
     applyLatency();   // constant for a sample rate
     tracker.reset();
+    restoreReference();
+}
+
+bool ApothecaryAudioProcessor::captureReference()
+{
+    const TapAnalysis& t = analysis.pre;
+    if (! t.valid || t.activeSeconds < 3.0f) return false;
+    float c[kNumBands]; juce::StringArray parts;
+    for (int b = 0; b < kNumBands; ++b) { c[b] = juce::jlimit (-40.0f, 20.0f, t.bandDb[b]); parts.add (juce::String (c[b], 2)); }
+    apvts.state.setProperty ("refCurve", parts.joinIntoString (" "), nullptr);
+    engine.setReference (c);
+    return true;
+}
+
+void ApothecaryAudioProcessor::restoreReference()
+{
+    const auto parts = juce::StringArray::fromTokens (apvts.state.getProperty ("refCurve", "").toString(), " ", "");
+    if (parts.size() != kNumBands) return;
+    float c[kNumBands];
+    for (int b = 0; b < kNumBands; ++b) c[b] = juce::jlimit (-40.0f, 20.0f, parts[b].getFloatValue());
+    engine.setReference (c);
 }
 
 void ApothecaryAudioProcessor::applyLatency()
@@ -176,15 +197,35 @@ void ApothecaryAudioProcessor::timerCallback()
     if (! engine.readAnalysis (analysis)) return;
     float v[kNumParams]; currentValues (v);
     tracker.update (analysis, v, 0.1);
+    // a result is ready: an automatic step that made things worse (or made another problem appear) is taken back
+    {
+        const Outcome& o = tracker.current().outcome;
+        if (o.serial != lastOutcomeSerial)
+        {
+            lastOutcomeSerial = o.serial;
+            if (o.fromAuto && (o.state == 4 || o.state == 5) && o.nRevert > 0)
+            {
+                setParams (o.revert, o.nRevert);
+                say (juce::String ("Auto Doctor took its ") + kRules[o.kind].name + " step back: it did not help");
+            }
+        }
+    }
     if (v[pAuto] > 0.5f && v[pBypass] < 0.5f)
     {
         autoClock += 0.1;
-        if (autoClock >= 6.0)
+        if (autoClock >= 6.0 && ! tracker.verifying())   // one step at a time: the last one is checked first
         {
             autoClock = 0.0;
             ParamChange ch[12]; int kind = -1;
             const int k = autoStep (tracker.current(), v, ch, 12, &kind);
-            if (k > 0) setParams (ch, k);
+            if (k > 0)
+            {
+                ParamChange old[12]; float before = 0.0f;
+                for (int i = 0; i < k; ++i) { old[i].param = ch[i].param; old[i].value = v[ch[i].param]; }
+                for (int i = 0; i < tracker.current().n; ++i) if (tracker.current().issue[i].kind == kind) before = tracker.current().issue[i].amount;
+                setParams (ch, k);
+                tracker.fixApplied (kind, before, old, k, true);
+            }
         }
     }
     else autoClock = 0.0;
@@ -203,8 +244,10 @@ void ApothecaryAudioProcessor::applyFix (int issueIndex)
     const Verdict& vd = tracker.current();
     if (issueIndex < 0 || issueIndex >= vd.n || ! vd.issue[issueIndex].hasFix) return;
     const Issue is = vd.issue[issueIndex];
+    ParamChange old[12];
+    for (int i = 0; i < is.fix.n; ++i) { old[i].param = is.fix.ch[i].param; old[i].value = value (is.fix.ch[i].param); }
     setParams (is.fix.ch, is.fix.n);
-    tracker.fixApplied (is.kind);
+    tracker.fixApplied (is.kind, is.amount, old, is.fix.n, false);
 }
 
 const juce::String ApothecaryAudioProcessor::getProgramName (int index)
@@ -246,6 +289,24 @@ void ApothecaryAudioProcessor::handleAsyncUpdate()
             if (std::abs (q->getValue() - n01) > 1.0e-6f) { q->beginChangeGesture(); q->setValueNotifyingHost (n01); q->endChangeGesture(); }
         }
     };
+    // Context: "Measure reference now" takes the input's spectrum, then goes back to a real context
+    if (value (pContext) > (float) kCtxReference + 0.5f)
+    {
+        applying.store (true);
+        if (captureReference())
+        {
+            setParam (pContext, (float) kCtxReference);
+            say ("Reference measured from the input: the doctor now judges against it");
+        }
+        else
+        {
+            setParam (pContext, (float) lastContext);
+            say ("Play the reference track through the plugin for a few seconds, then measure");
+        }
+        applying.store (false);
+    }
+    lastContext = juce::jlimit (0, (int) kCtxReference, (int) std::lround (value (pContext)));
+
     const int s = juce::jlimit (0, (int) kNumSpecs - 1, (int) value (pSpec));
     applying.store (true);
     if (s != lastSpec)
@@ -286,6 +347,8 @@ void ApothecaryAudioProcessor::setStateInformation (const void* data, int sizeIn
     const int idx = sk::sa::loadState (apvts, editorState, data, sizeInBytes, kNumPresets);
     if (idx >= 0) currentPreset.store (idx);
     lastSpec = (int) value (pSpec);
+    lastContext = juce::jlimit (0, (int) kCtxReference, (int) std::lround (value (pContext)));
+    restoreReference();
     applyLatency();
     loading.store (false);
 }

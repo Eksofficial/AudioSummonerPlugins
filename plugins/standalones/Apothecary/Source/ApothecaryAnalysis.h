@@ -420,6 +420,7 @@ struct TapAnalysis
     // spectrum (main channels, LFE excluded)
     float bandDb[kNumBands] = {};     // level vs pink, normalised (median of bands 1..8 = target), for drawing
     float bandDevDb[kNumBands] = {};  // deviation from the target curve (+ = too much); centre left out while dialogueActive
+    float target[kNumBands] = { -4.0f, 0.0f, 0.5f, 0.5f, 0.0f, -0.5f, -2.5f, -4.0f, -5.5f, -6.5f }; // the curve bandDevDb is measured against (the context's)
     float groupBandDevDb[kNumGroups][kNumBands] = {};
     float groupBandShare[kNumGroups][kNumBands] = {}; // share of the band's energy, 0..1
     // image
@@ -449,6 +450,8 @@ struct TapAnalysis
 class TapAnalyzer
 {
 public:
+    // the curve the band deviations are measured against (audio thread; takes effect at the next fill)
+    void setTarget (const float* curve) { for (int b = 0; b < kNumBands; ++b) tgt[b] = curve[b]; }
     void prepare (double sampleRate, const Layout& lay, bool withTruePeak)
     {
         fs = sampleRate; L = lay; tpOn = withTruePeak;
@@ -578,15 +581,15 @@ public:
         {
             float raw[kNumBands];
             for (int b = 0; b < kNumBands; ++b)
-                raw[b] = (float) (10.0 * std::log10 ((bandTot[b] + 1.0e-20) / tot) - pinkRefDb[b]) - kTargetDb[b];
+                raw[b] = (float) (10.0 * std::log10 ((bandTot[b] + 1.0e-20) / tot) - pinkRefDb[b]) - tgt[b];
             const float ref = medianMid (raw);
-            for (int b = 0; b < kNumBands; ++b) { a.bandDevDb[b] = raw[b] - ref; a.bandDb[b] = a.bandDevDb[b] + kTargetDb[b]; }
+            for (int b = 0; b < kNumBands; ++b) { a.bandDevDb[b] = raw[b] - ref; a.bandDb[b] = a.bandDevDb[b] + tgt[b]; a.target[b] = tgt[b]; }
             for (int g = 0; g < kNumGroups; ++g)
             {
                 if (groupTot[g] < 1.0e-14 || g == gLfe) continue;
                 float gr[kNumBands];
                 for (int b = 0; b < kNumBands; ++b)
-                    gr[b] = (float) (10.0 * std::log10 ((sBand[g][b] + 1.0e-20) / groupTot[g]) - pinkRefDb[b]) - kTargetDb[b];
+                    gr[b] = (float) (10.0 * std::log10 ((sBand[g][b] + 1.0e-20) / groupTot[g]) - pinkRefDb[b]) - tgt[b];
                 const float gref = medianMid (gr);
                 for (int b = 0; b < kNumBands; ++b)
                 {
@@ -829,6 +832,7 @@ private:
     double cb0[kNumBands] = {}, cb1[kNumBands] = {}, cb2[kNumBands] = {}, ca1[kNumBands] = {}, ca2[kNumBands] = {};
     double bz1[kMaxCh][kNumBands] = {}, bz2[kMaxCh][kNumBands] = {};
     double pinkRef[kNumBands] = {}, pinkRefDb[kNumBands] = {};
+    float tgt[kNumBands] = { -4.0f, 0.0f, 0.5f, 0.5f, 0.0f, -0.5f, -2.5f, -4.0f, -5.5f, -6.5f };
     double aBand = 0.004, aCov = 0.007, aRate = 0.002, aDc = 0.0001, fallPerSub = 0.977;
     int holdSubs = 200;
     // accumulators (one 10 ms sub-block) and smoothed statistics

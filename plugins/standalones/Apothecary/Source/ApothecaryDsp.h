@@ -255,6 +255,12 @@ public:
 
     // UI thread (one reader): copies the newest analysis; false if nothing new since the last read
     bool readAnalysis (Analysis& out) { return tb.read (out); }
+    // UI thread: the measured reference curve (10 values, dB vs pink); used while the context is Reference
+    void setReference (const float* curve)
+    {
+        for (int b = 0; b < kNumBands; ++b) refCurve[b].store (curve[b], std::memory_order_relaxed);
+        refVersion.fetch_add (1, std::memory_order_release);
+    }
     void resetMeters() { cmdReset.store (true); }
 
     // Audio is processed on a fixed 32-sample grid (an internal FIFO), so the result does not
@@ -356,9 +362,23 @@ private:
         return 1.0;
     }
 
+    // the doctor's tone curve: the context's, or the measured reference
+    void updateContextCurve()
+    {
+        const int ctx = std::min ((int) kCtxReference, std::max (0, (int) std::lround (pv[pContext])));
+        const uint32_t rv = refVersion.load (std::memory_order_acquire);
+        if (ctx == ctxApplied && (ctx != kCtxReference || rv == refApplied)) return;
+        float c[kNumBands];
+        for (int b = 0; b < kNumBands; ++b)
+            c[b] = (ctx == kCtxReference && rv > 0) ? refCurve[b].load (std::memory_order_relaxed) : kContextCurve[ctx][b];
+        preTap.setTarget (c); postTap.setTarget (c);
+        ctxApplied = ctx; refApplied = rv;
+    }
+
     void updateTargets()
     {
         const float* v = pv;
+        updateContextCurve();
         rumbleMix.t = v[pRumbleHp] >= 10.0f ? 1.0 : 0.0;
         if (v[pRumbleHp] >= 10.0f) rumbleHz.t = v[pRumbleHp];
         tilt.t = v[pTilt];
@@ -960,6 +980,9 @@ private:
     int fifoPos = 0;
 
     TapAnalyzer preTap, postTap;
+    int ctxApplied = 0; uint32_t refApplied = 0;
+    std::atomic<uint32_t> refVersion { 0 };
+    std::atomic<float> refCurve[kNumBands];
     lm::Analyzer riderAn;
     detail::Limiter lim;
     std::vector<float> dry; int dryPos = 0;
