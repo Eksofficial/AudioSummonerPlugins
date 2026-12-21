@@ -26,6 +26,17 @@ namespace wt
 {
     inline juce::Colour bg, panel, mapBg, border, line, text, dim, brass, steel, rust;
     inline juce::Colour tree, spark, alert, menuBg, menuHi;
+    inline juce::Colour edge, gold, ink, voice;   // edge: control outlines and slider tracks; gold: slider fill; ink: text on an ember fill; voice: the "Voice" dot on the map
+
+    // The Light skin (GRIMOIRE_LIGHT, parchment): raised buttons, outlined sliders, paper grain and a double rule. Never true elsewhere.
+    inline bool light()
+    {
+       #ifdef GRIMOIRE_LIGHT
+        return ! grimoire::slate();
+       #else
+        return false;
+       #endif
+    }
 
     inline void applyStyle()
     {
@@ -37,7 +48,9 @@ namespace wt
             bg = gc::bg; panel = gc::bg2; mapBg = juce::Colour (0xffe7dcc2); border = gc::line;
             line = juce::Colour (0xffb9a780); text = gc::fg; dim = gc::muted; brass = gc::ember;
             steel = juce::Colour (0xff3d6580); rust = juce::Colour (0xffa83a2a); tree = juce::Colour (0xffa9b48a);
-            spark = juce::Colour (0xff7a4d0c); alert = gc::emberHi; menuBg = gc::bg2; menuHi = juce::Colour (0xffeadbb8);
+            spark = juce::Colour (0xff946a12); alert = gc::emberHi; menuBg = gc::bg2; menuHi = juce::Colour (0xffeadbb8);
+            edge = juce::Colour (0xff8c7a58); gold = juce::Colour (0xffb98c2e); ink = gc::ink; voice = gc::ember;
+            dim = juce::Colour (0xff5c4c38);   // a little darker than the shared muted brown: labels are small
         }
         else
        #endif
@@ -48,6 +61,7 @@ namespace wt
             line = juce::Colour (0xff4a3832); text = gc::fg; dim = gc::muted; brass = gc::ember;
             steel = gc::bone; rust = juce::Colour (0xffc0503f); tree = juce::Colour (0xff4a2e24);
             spark = juce::Colour (0xfff7e3c0); alert = gc::emberHi; menuBg = gc::bg2; menuHi = juce::Colour (0xff3a2219);
+            edge = border; gold = brass; ink = gc::ink; voice = text;
         }
         else
         {
@@ -56,6 +70,7 @@ namespace wt
             dim = juce::Colour (0xff9b8f78); brass = juce::Colour (0xffc8a15a); steel = juce::Colour (0xff8fa7b8);
             rust = juce::Colour (0xffc47a4a); tree = juce::Colour (0xff4a5634); spark = juce::Colour (0xfffff1c8);
             alert = juce::Colour (0xffd9773f); menuBg = juce::Colour (0xff1d1914); menuHi = juce::Colour (0xff4a3a22);
+            edge = border; gold = brass; ink = bg; voice = text;
         }
     }
 
@@ -110,6 +125,39 @@ namespace wt
         };
         diamond (x0 + len + 5.0f, y0 + th * 0.5f); diamond (x1 - len - 5.0f, y0 + th * 0.5f);
         diamond (x0 + len + 5.0f, y1 - th * 0.5f); diamond (x1 - len - 5.0f, y1 - th * 0.5f);
+    }
+
+    // Light skin: a raised key (soft shadow under it, a lit top edge, ember when on). `r` is the key's own rectangle.
+    inline void raised (juce::Graphics& g, juce::Rectangle<float> r, float radius, bool on, bool over, bool down)
+    {
+        if (down) r = r.translated (0.0f, 1.0f);
+        g.setColour (juce::Colours::black.withAlpha (down ? 0.05f : 0.12f));
+        g.fillRoundedRectangle (r.translated (0.0f, 1.6f), radius);
+        const auto top = on ? brass.brighter (over ? 0.25f : 0.12f) : panel.brighter (over ? 0.0f : 0.0f);
+        const auto bot = on ? brass.darker (0.12f) : juce::Colour (0xffeee5cf);
+        g.setGradientFill (juce::ColourGradient (top, 0.0f, r.getY(), bot, 0.0f, r.getBottom(), false));
+        g.fillRoundedRectangle (r, radius);
+        g.setColour (on ? brass.darker (0.35f) : (over ? brass : edge));
+        g.drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f);
+    }
+
+    // Light skin: fine paper grain, tiled over the window
+    inline const juce::Image& grain()
+    {
+        static const juce::Image img = []
+        {
+            juce::Image im (juce::Image::ARGB, 192, 192, true);
+            juce::Random rnd (7);
+            for (int y = 0; y < 192; ++y)
+                for (int x = 0; x < 192; ++x)
+                {
+                    const float n = rnd.nextFloat();
+                    if (n < 0.28f)      im.setPixelAt (x, y, juce::Colour (0xff6b5440).withAlpha (0.015f + 0.05f * rnd.nextFloat()));
+                    else if (n > 0.93f) im.setPixelAt (x, y, juce::Colours::white.withAlpha (0.10f * rnd.nextFloat()));
+                }
+            return im;
+        }();
+        return img;
     }
 
     inline juce::String formatValue (int idx, double v)
@@ -179,8 +227,33 @@ public:
         // ten detents: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
         auto& tac = sk::tactile::of (s);
         tac.detents ((float) s.valueToProportionOfLength (s.getValue()), s.isMouseButtonDown());
-        sk::tactile::drawDetents (g, tac, (float) x, (float) (x + w), cy, wt::dim, wt::brass.brighter (0.3f));
         const float lift = tac.bump * 2.2f;
+
+        if (wt::light())
+        {
+            // an outlined track with a gold fill and a cream diamond (no tick marks)
+            const juce::Rectangle<float> track ((float) x, cy - 3.5f, (float) w, 7.0f);
+            g.setColour (wt::panel.brighter (0.05f));
+            g.fillRoundedRectangle (track, 3.5f);
+            if (sliderPos - x0 > 0.5f)
+            {
+                g.setColour (s.isMouseOverOrDragging() ? wt::gold.brighter (0.15f) : wt::gold);
+                g.fillRoundedRectangle (track.withRight (juce::jmax (track.getX() + 7.0f, sliderPos)).reduced (1.0f), 2.5f);
+            }
+            g.setColour (wt::edge);
+            g.drawRoundedRectangle (track.reduced (0.5f), 3.5f, 1.0f);
+            const float tx = sliderPos, ty = cy - lift, r = 8.0f;
+            juce::Path d;
+            d.addQuadrilateral (tx, ty - r, tx + r, ty, tx, ty + r, tx - r, ty);
+            g.setColour (juce::Colours::black.withAlpha (0.14f));
+            g.fillPath (d, juce::AffineTransform::translation (0.0f, 1.5f));
+            g.setColour (wt::bg.brighter (0.3f));
+            g.fillPath (d);
+            g.setColour (wt::text);
+            g.strokePath (d, juce::PathStrokeType (1.2f));
+            return;
+        }
+        sk::tactile::drawDetents (g, tac, (float) x, (float) (x + w), cy, wt::dim, wt::brass.brighter (0.3f));
 
         g.setColour (wt::border);
         g.fillRoundedRectangle ((float) x, cy - 2.0f, (float) w, 4.0f, 2.0f);
@@ -313,6 +386,14 @@ public:
         const auto b = getLocalBounds().toFloat().reduced (0.5f);
         const bool on = getToggleState();
         const auto c = mute ? wt::alert : wt::brass;
+        if (wt::light())
+        {
+            wt::raised (g, b, 4.0f, on, over, down);
+            g.setColour (on ? wt::ink : wt::text);
+            g.setFont (wt::sans (10.0f, true));
+            wt::fitText (g, getButtonText(), b, juce::Justification::centred);
+            return;
+        }
         g.setColour (on ? c.withAlpha (0.35f) : (down ? wt::brass.withAlpha (0.2f) : wt::panel));
         g.fillRoundedRectangle (b, 3.0f);
         g.setColour (on ? c : (over ? wt::dim : wt::border));
@@ -362,9 +443,9 @@ private:
             if (seen && on != wasOn) ring.fire();   // toggle snap (SkAnim.h)
             wasOn = on; seen = true;
             pos.to (on ? 1.0f : 0.0f);
-            g.setColour (on ? wt::brass.withAlpha (0.35f) : wt::panel);
+            g.setColour (wt::light() ? (on ? wt::brass : wt::panel.brighter (0.05f)) : (on ? wt::brass.withAlpha (0.35f) : wt::panel));
             g.fillRoundedRectangle (b, b.getHeight() * 0.5f);
-            g.setColour (on ? wt::brass : (over ? wt::dim : wt::border));
+            g.setColour (wt::light() ? (on ? wt::brass.darker (0.35f) : wt::edge) : (on ? wt::brass : (over ? wt::dim : wt::border)));
             g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
             const float d = b.getHeight() - 6.0f;
             const float kx = b.getX() + 3.0f + (b.getWidth() - 6.0f - d) * pos.get();
@@ -374,7 +455,7 @@ private:
                 g.setColour (wt::brass.withAlpha (0.6f * ring.get()));
                 g.drawEllipse (kx + d * 0.5f - rr, b.getCentreY() - rr, rr * 2.0f, rr * 2.0f, 1.2f);
             }
-            g.setColour (on ? wt::brass : wt::dim);
+            g.setColour (wt::light() ? (on ? wt::ink : wt::dim) : (on ? wt::brass : wt::dim));
             g.fillEllipse (kx, b.getY() + 3.0f, d, d);
         }
         sk::anim::Spring pos { *this };
@@ -417,6 +498,14 @@ public:
         {
             const auto r = cell (i).toFloat().reduced (2.0f);
             const bool on = i == sel;
+            if (wt::light())
+            {
+                wt::raised (g, r, 5.0f, on, i == hover, false);
+                g.setColour (on ? wt::ink : wt::text);
+                g.setFont (wt::sans (10.5f, on));
+                wt::fitText (g, wb::kShapeNames[i], r, juce::Justification::centred);
+                continue;
+            }
             g.setColour (on ? wt::brass : wt::panel);
             g.fillRoundedRectangle (r, 4.0f);
             g.setColour (on ? wt::brass : (i == hover ? wt::dim : wt::border));
@@ -494,6 +583,31 @@ public:
         const auto left = b.withWidth (30.0f).reduced (0.5f);
         const auto right = b.withTrimmedLeft (b.getWidth() - 30.0f).reduced (0.5f);
         const auto mid = b.withTrimmedLeft (38.0f).withTrimmedRight (38.0f).reduced (0.5f);
+
+        if (wt::light())
+        {
+            // arrows raised in cream, the name on an ember key (like the mock-up's preset)
+            wt::raised (g, left, 6.0f, false, false, false);
+            wt::raised (g, right, 6.0f, false, false, false);
+            wt::raised (g, mid, 6.0f, true, false, false);
+            g.setColour (wt::text);
+            juce::Path l, r;
+            l.addTriangle (left.getCentreX() + 4, left.getCentreY() - 5, left.getCentreX() + 4, left.getCentreY() + 5, left.getCentreX() - 4, left.getCentreY());
+            r.addTriangle (right.getCentreX() - 4, right.getCentreY() - 5, right.getCentreX() - 4, right.getCentreY() + 5, right.getCentreX() + 4, right.getCentreY());
+            g.fillPath (l); g.fillPath (r);
+            g.setColour (wt::ink);
+            juce::Path d;
+            d.addTriangle (mid.getRight() - 18, mid.getCentreY() - 3, mid.getRight() - 8, mid.getCentreY() - 3, mid.getRight() - 13, mid.getCentreY() + 3);
+            g.fillPath (d);
+            juce::String nm = juce::isPositiveAndBelow (index, proc.numPresets()) ? proc.presetName (index) : juce::String ("Custom");
+            if (edited) nm << " *";
+            const float iw = mid.getHeight() - 6.0f;
+            sk::sigilui::draw (g, juce::isPositiveAndBelow (index, proc.numPresets()) ? proc.presetName (index) : juce::String ("Custom"),
+                               { mid.getX() + 6.0f, mid.getY() + 3.0f, iw, iw }, wt::ink, 1.0f);
+            g.setFont (wt::title (13.0f));
+            wt::fitText (g, nm, mid.withTrimmedLeft (12.0f + iw).withTrimmedRight (24.0f), juce::Justification::centredLeft);
+            return;
+        }
 
         for (auto r : { left, right, mid })
         {
@@ -619,10 +733,14 @@ public:
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
         const auto b = getLocalBounds().toFloat().reduced (0.5f);
+        if (wt::light()) wt::raised (g, b, 6.0f, false, over, down);
+        else
+        {
         g.setColour (down ? wt::brass.withAlpha (0.3f) : (over ? wt::panel.brighter (0.1f) : wt::panel));
         g.fillRoundedRectangle (b, 6.0f);
         g.setColour (over ? wt::brass : wt::line);
         g.drawRoundedRectangle (b, 6.0f, 1.0f);
+        }
         const auto c = b.getCentre();
         const float d = redo ? -1.0f : 1.0f;
         auto P = [&] (float x, float y) { return juce::Point<float> (c.x + d * x, c.y + y); };
@@ -634,7 +752,7 @@ public:
         arc.lineTo (P (-3.0f, 6.5f));
         juce::Path head;
         head.addTriangle (P (-8.5f, -3.5f), P (-3.5f, -8.0f), P (-3.5f, 1.0f));
-        g.setColour (wt::brass.withAlpha (isEnabled() ? 1.0f : 0.3f));
+        g.setColour ((wt::light() ? wt::text : wt::brass).withAlpha (isEnabled() ? 1.0f : 0.3f));
         g.strokePath (arc, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         g.fillPath (head);
     }
@@ -662,6 +780,14 @@ public:
             return;
         }
 
+        if (wt::light())
+        {
+            wt::raised (g, b, 6.0f, on, over, down);
+            g.setColour (on ? wt::ink : wt::text);
+            g.setFont (wt::sans (11.0f, true));
+            wt::fitText (g, getButtonText(), b, juce::Justification::centred);
+            return;
+        }
         if (grimoire::on()) corners.set (over, down);   // four small runes in the corners wake on hover, in Grimoire only (SkTactile.h); drawn last
         juce::ScopeGuard cornersLast { [&] { if (grimoire::on()) corners.paint (g, b, wt::dim, wt::brass, on); } };
         g.setColour (down ? wt::brass.withAlpha (0.3f) : wt::panel);

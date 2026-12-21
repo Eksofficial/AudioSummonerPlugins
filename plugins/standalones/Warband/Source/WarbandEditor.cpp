@@ -335,9 +335,10 @@ void WtMap::paintWrap (juce::Graphics& g)
             const float a = act[(size_t) i];
             const float far = juce::jlimit (0.0f, 1.0f, p.getDistanceFrom (c) / outerR);
             const float base = v.gain * (0.35f + 0.65f * a) * (1.0f - 0.35f * far);
-            juce::Colour col = v.kind == 1 ? wt::steel : (v.kind == 2 ? wt::rust : (v.kind == 3 ? wt::spark : wt::text));
+            juce::Colour col = v.kind == 1 ? wt::steel : (v.kind == 2 ? wt::rust : (v.kind == 3 ? wt::spark : wt::voice));
             float r = v.kind == 2 ? 6.0f : (v.kind == 1 ? 3.6f : (v.kind == 3 ? 2.2f : 3.0f));
             r *= 1.0f - 0.3f * far;
+            if (wt::light()) r *= 1.4f;   // the Light skin's dots are larger, like the mock-up's
             if (a > 0.08f)
             {
                 const float gr = r * (2.5f + 3.5f * a);
@@ -415,7 +416,7 @@ void WtMap::paintWrap (juce::Graphics& g)
             wt::fitText (g, t, juce::Rectangle<float> (x + r * 2.0f + 5.0f, leg.getY(), 50.0f, leg.getHeight()), juce::Justification::centredLeft);
             x += r * 2.0f + 5.0f + juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), t) + 12.0f;
         };
-        item (wt::text, 3.0f, false, "Voice");
+        item (wt::voice, 3.0f, false, "Voice");
         item (wt::steel, 3.5f, false, "Deep");
         item (wt::rust, 4.5f, true, "Giant");
         item (wt::spark, 2.2f, false, "High");
@@ -555,9 +556,10 @@ void WtMap::paintFront (juce::Graphics& g)
             const float far = juce::jlimit (0.0f, 1.0f, (l.y - p.y) / maxR);
             const float base = v.gain * (0.35f + 0.65f * a) * (1.0f - 0.35f * far);
 
-            juce::Colour c = v.kind == 1 ? wt::steel : (v.kind == 2 ? wt::rust : (v.kind == 3 ? wt::spark : wt::text));
+            juce::Colour c = v.kind == 1 ? wt::steel : (v.kind == 2 ? wt::rust : (v.kind == 3 ? wt::spark : wt::voice));
             float r = v.kind == 2 ? 6.0f : (v.kind == 1 ? 3.6f : (v.kind == 3 ? 2.2f : 3.0f));
             r *= 1.0f - 0.3f * far;
+            if (wt::light()) r *= 1.4f;   // the Light skin's dots are larger, like the mock-up's
 
             if (a > 0.08f)
             {
@@ -653,7 +655,7 @@ void WtMap::paintFront (juce::Graphics& g)
             wt::fitText (g, t, juce::Rectangle<float> (x + r * 2.0f + 5.0f, leg.getY(), 50.0f, leg.getHeight()), juce::Justification::centredLeft);
             x += r * 2.0f + 5.0f + juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), t) + 12.0f;
         };
-        item (wt::text, 3.0f, false, "Voice");
+        item (wt::voice, 3.0f, false, "Voice");
         item (wt::steel, 3.5f, false, "Deep");
         item (wt::rust, 4.5f, true, "Giant");
         item (wt::spark, 2.2f, false, "High");
@@ -1117,6 +1119,11 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
     if (grimoire::on())
     {
         grimoire::background (g, getLocalBounds().toFloat());
+        if (wt::light())
+        {
+            g.setTiledImageFill (wt::grain(), 0, 0, 1.0f);   // paper
+            g.fillRect (getLocalBounds());
+        }
         grimoire::title (g, "War", "band", juce::Rectangle<float> (20.0f, 12.0f, 200.0f, 40.0f), 32.0f);
         g.setColour (wt::dim);
         g.setFont (grimoire::italic (16.0f));
@@ -1175,8 +1182,21 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
     wt::fitText (g, "VOICES", kW - 20 - vw - 66, footY + 10, 60, 22, juce::Justification::centredRight);
 
     // the wide Hand's frame: gilt corners round the window and the map
+    if (wt::light())
+    {
+        // a double rule round the window and a fine edge on the map, instead of the gilt corners
+        g.setColour (wt::dim);
+        g.drawRect (juce::Rectangle<float> (5.0f, 5.0f, (float) kW - 10.0f, (float) kH - 10.0f), 1.6f);
+        g.setColour (wt::dim.withAlpha (0.55f));
+        g.drawRect (juce::Rectangle<float> (9.0f, 9.0f, (float) kW - 18.0f, (float) kH - 18.0f), 0.8f);
+        g.setColour (wt::edge);
+        g.drawRoundedRectangle (mapRect.toFloat().reduced (0.5f), 10.0f, 1.0f);
+    }
+    else
+    {
     wt::corners (g, juce::Rectangle<float> (7.0f, 7.0f, (float) kW - 14.0f, (float) kH - 14.0f), wt::brass.withAlpha (0.55f), 16.0f);
     wt::corners (g, mapRect.toFloat().expanded (5.0f), wt::brass.withAlpha (0.4f), 12.0f);
+    }
 
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 30.0f, (float) kW - 40.0f, 18.0f), wt::dim.withAlpha (0.8f),
                       juce::Justification::centred);

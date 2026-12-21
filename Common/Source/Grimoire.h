@@ -406,7 +406,11 @@ namespace grimoire
         const juce::String text = brand::creditText();   // "Made by Audio Summoner, with the help of AI  |  v1.2.3"
         if (on())
         {
+           #ifdef GRIMOIRE_LIGHT
+            g.setColour (slate() ? col::muted.withAlpha (0.85f) : col::muted);   // full strength on the light skin: it is small text on paper
+           #else
             g.setColour (col::muted.withAlpha (0.85f));
+           #endif
             g.setFont (italic (13.0f));
         }
         else
