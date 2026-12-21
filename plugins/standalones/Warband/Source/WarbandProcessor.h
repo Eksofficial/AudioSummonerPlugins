@@ -4,6 +4,7 @@
 #include "SummonerKit/SkLicense.h"
 #include "SummonerKit/SkLinkHost.h"
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <array>
 #include <atomic>
 #include <functional>
@@ -19,7 +20,7 @@ public:
     using VoiceView = wb::WarbandDsp::VoiceView;
 
     WarbandAudioProcessor();
-    ~WarbandAudioProcessor() override { dipTimer.stopTimer(); sk::closeEditorFirst (*this); }
+    ~WarbandAudioProcessor() override { dipTimer.stopTimer(); recruitTimer.stopTimer(); sk::closeEditorFirst (*this); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -111,6 +112,24 @@ public:
     }
     void recheckLicense() { licensed.store (sk::lic::isLicensed (sk::lic::warband)); }
 
+    // ---- 2.0: Recruits (message thread) ----
+    // Up to eight other voices the army can speak with. Loading decodes, trims and levels the file (up to 30 s);
+    // the sounds are kept inside the session, so a project opens with its recruits on any computer.
+    bool loadRecruit (int slot, const juce::File& file);              // slot -1: the first free one (or the last if all are taken)
+    int  loadRecruits (const juce::StringArray& files);               // several at once, into free slots; returns how many
+    void removeRecruit (int slot);
+    bool hasRecruit (int slot) const { return juce::isPositiveAndBelow (slot, wb::kMaxRecruits) && ! sounds[(size_t) slot].empty(); }
+    juce::String recruitName (int slot) const { return hasRecruit (slot) ? juce::String (sounds[(size_t) slot].name) : juce::String(); }
+    bool recruitEnlisted (int slot) const { return hasRecruit (slot) && sounds[(size_t) slot].enlisted; }
+    int  recruitCount() const { int n = 0; for (auto& r : sounds) n += r.empty() ? 0 : 1; return n; }
+    int  freeRecruitSlot() const { for (int k = 0; k < wb::kMaxRecruits; ++k) if (sounds[(size_t) k].empty()) return k; return -1; }
+    // Enlist: the next phrase on the track becomes a recruit. 0 idle, 1 waiting for you to speak, 2 recording.
+    void armEnlist() { dsp.armEnlist(); }
+    void cancelEnlist() { dsp.cancelEnlist(); }
+    int  enlistState() const { const int e = dsp.enlistState(); return e == 3 ? 2 : e; }
+    std::function<void()> onRecruitsChanged;                          // the editor redraws its recruit row
+    int  liveVoices() const { return liveVoicesNow.load (std::memory_order_relaxed); }
+
     float uiScale = 1.15f;                       // the editor's size, remembered with the project
     std::vector<std::vector<float>> undoStack, redoStack;   // Undo / Redo of what you do in the editor
     std::vector<float> undoSnap;
@@ -129,6 +148,22 @@ private:
     float dipG = 1.0f, dipDownK = 0.01f, dipUpK = 0.002f;
     struct DipTimer : juce::Timer { std::function<void()> fn; void timerCallback() override { stopTimer(); if (fn) fn(); } } dipTimer;
     int pendingPreset = -1;
+
+    // recruits: the master copy of the sounds (message thread), and the banks handed to the engine
+    std::array<wb::RecruitSound, wb::kMaxRecruits> sounds;
+    std::array<juce::String, wb::kMaxRecruits> recruitPaths;
+    struct OwnedBank { std::unique_ptr<wb::RecruitBank> bank; juce::int64 gen = 0; };
+    std::vector<OwnedBank> banks;                                     // message thread; freed once the engine has moved on
+    juce::CriticalSection bankLock;                                   // a host may restore a session off the message thread
+    std::atomic<wb::RecruitBank*> pendingBank { nullptr };
+    std::atomic<juce::int64> bankGenInUse { 0 };
+    std::atomic<juce::int64> pendingGen { 0 };
+    juce::int64 nextGen = 1;
+    std::atomic<int> liveVoicesNow { 24 };
+    int enlistCount = 0;
+    void rebuildBank();                                               // after any change of the sounds
+    void pollRecruits();                                              // the timer: Enlist's take, old banks
+    struct RecruitTimer : juce::Timer { std::function<void()> fn; void timerCallback() override { if (fn) fn(); } } recruitTimer;
 
     std::atomic<int> currentPreset { 0 };
     std::atomic<unsigned int> pendingSeed { 0 };

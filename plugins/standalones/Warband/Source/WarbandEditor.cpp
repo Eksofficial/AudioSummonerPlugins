@@ -3,11 +3,12 @@
 namespace
 {
     constexpr int kW = 900;
-    constexpr int kH = 584;
-    constexpr int footY = 506;
+    constexpr int kH = 662;     // 2.0: 584 + the muster roll band
+    constexpr int footY = 584;
 
     const juce::Rectangle<int> mapRect   (20, 64, 540, 432);
     const juce::Rectangle<int> panelRect (578, 64, 302, 432);
+    const juce::Rectangle<int> musterRect (20, 506, 860, 70);   // 2.0: the recruits, Rally and Charge
 
     constexpr float maxMetres = 330.0f;
 
@@ -336,6 +337,7 @@ void WtMap::paintWrap (juce::Graphics& g)
             const float far = juce::jlimit (0.0f, 1.0f, p.getDistanceFrom (c) / outerR);
             const float base = v.gain * (0.35f + 0.65f * a) * (1.0f - 0.35f * far);
             juce::Colour col = v.kind == 1 ? wt::steel : (v.kind == 2 ? wt::rust : (v.kind == 3 ? wt::spark : wt::voice));
+            if (v.src >= 0) col = wt::recruit (v.src);   // a soldier speaking with a recruit wears its colour
             float r = v.kind == 2 ? 6.0f : (v.kind == 1 ? 3.6f : (v.kind == 3 ? 2.2f : 3.0f));
             r *= 1.0f - 0.3f * far;
             if (wt::light()) r *= 1.4f;   // the Light skin's dots are larger, like the mock-up's
@@ -557,6 +559,7 @@ void WtMap::paintFront (juce::Graphics& g)
             const float base = v.gain * (0.35f + 0.65f * a) * (1.0f - 0.35f * far);
 
             juce::Colour c = v.kind == 1 ? wt::steel : (v.kind == 2 ? wt::rust : (v.kind == 3 ? wt::spark : wt::voice));
+            if (v.src >= 0) c = wt::recruit (v.src);   // a soldier speaking with a recruit wears its colour
             float r = v.kind == 2 ? 6.0f : (v.kind == 1 ? 3.6f : (v.kind == 3 ? 2.2f : 3.0f));
             r *= 1.0f - 0.3f * far;
             if (wt::light()) r *= 1.4f;   // the Light skin's dots are larger, like the mock-up's
@@ -935,6 +938,24 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     addAndMakeVisible (*footDry);
     addAndMakeVisible (*footArmy);
 
+    // 2.0: the muster roll band under the map: the recruits and ENLIST, Recruits and Loop, then Rally and Charge
+    addAndMakeVisible (muster);
+    recruitsRow = std::make_unique<WtRow> (proc.apvts, wb::pRecruits, "Recruits");
+    loopToggle  = std::make_unique<WtToggleRow> (proc.apvts, "recruitLoop", "Loop (talk on their own)");
+    rallyRow    = std::make_unique<WtRow> (proc.apvts, wb::pRally, "Rally");
+    chargeRow   = std::make_unique<WtRow> (proc.apvts, wb::pCharge, "Charge");
+    recruitsRow->setLabelWidth (58);
+    rallyRow->setLabelWidth (48);
+    chargeRow->setLabelWidth (48);
+    for (auto* c : std::initializer_list<juce::Component*> { recruitsRow.get(), loopToggle.get(), rallyRow.get(), chargeRow.get() }) addAndMakeVisible (*c);
+    {
+        juce::Component::SafePointer<WarbandAudioProcessorEditor> self (this);
+        proc.onRecruitsChanged = [self]
+        {
+            juce::MessageManager::callAsync ([self] { if (self != nullptr) { self->muster.refresh(); self->repaint (musterRect.expanded (4)); } });
+        };
+    }
+
     presetBar.onSelect = [this] (int i)
     {
         proc.applyPreset (i);
@@ -950,6 +971,7 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
 
 WarbandAudioProcessorEditor::~WarbandAudioProcessorEditor()
 {
+    proc.onRecruitsChanged = nullptr;
     stopTimer();
     setLookAndFeel (nullptr);
 }
@@ -1002,6 +1024,11 @@ void WarbandAudioProcessorEditor::resized()
     redoButton.setBounds (bypassButton.getX() - 8 - 30, 18, 30, 30);
     undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
     licenseButton.setBounds (20, kH - 33, 200, 22);
+    muster.setBounds (musterRect.getX() + 12, musterRect.getY() + 6, 400, musterRect.getHeight() - 8);
+    recruitsRow->setBounds (musterRect.getX() + 428, musterRect.getY() + 12, 206, 22);
+    loopToggle->setBounds  (musterRect.getX() + 428, musterRect.getY() + 40, 206, 22);
+    rallyRow->setBounds    (musterRect.getX() + 660, musterRect.getY() + 12, 190, 22);
+    chargeRow->setBounds   (musterRect.getX() + 660, musterRect.getY() + 40, 190, 22);
     outMeter.setBounds (kW - 20 - 200, kH - 33, 200, 22);
 
     const int tabW = panelRect.getWidth() / 6;
@@ -1161,13 +1188,25 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (wt::border);
     g.fillRect (panelRect.getX(), panelRect.getY() + 27, panelRect.getWidth(), 1);
 
+    // 2.0: the muster roll band
+    {
+        const auto b = musterRect.toFloat().reduced (0.5f);
+        g.setColour (wt::light() ? wt::panel.withAlpha (0.55f) : wt::panel.withAlpha (0.7f));
+        g.fillRoundedRectangle (b, 8.0f);
+        g.setColour (wt::light() ? wt::edge : wt::line);
+        g.drawRoundedRectangle (b, 8.0f, 1.0f);
+        g.fillRect (musterRect.getX() + 646, musterRect.getY() + 12, 1, musterRect.getHeight() - 24);
+    }
+
     // Footer
+    g.setColour (wt::border);
     g.fillRect (20, footY, kW - 40, 1);
     g.setFont (wt::sans (11.0f));
     const int army  = juce::jmin ((int) std::lround (proc.getParam (wb::pSize)), 128);
     const int giant = (int) std::ceil (proc.getParam (wb::pGiants) / 100.0f * 24.0f);
     const int up    = (int) std::ceil (proc.getParam (wb::pOctUp) / 100.0f * 24.0f);
     juce::String voices (army);
+    if (proc.getParam (wb::pRally) > 0.5f) voices = juce::String (juce::jmin (army, proc.liveVoices())) + " of " + juce::String (army);   // Rally: how many are answering now
     if (giant > 0) voices << " + " << giant << " giants";
     if (up > 0)    voices << " + " << up << " high";
     const int vw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), voices) + 1;
@@ -1195,4 +1234,24 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
 
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 30.0f, (float) kW - 40.0f, 18.0f), wt::dim.withAlpha (0.8f),
                       juce::Justification::centred);
+}
+
+//==============================================================================
+// 2.0: recordings dropped anywhere on the window join the muster roll
+bool WarbandAudioProcessorEditor::isInterestedInFileDrag (const juce::StringArray& files)
+{
+    for (const auto& f : files)
+        if (juce::File (f).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3")) return true;
+    return false;
+}
+
+void WarbandAudioProcessorEditor::filesDropped (const juce::StringArray& files, int, int)
+{
+    muster.setDropping (false);
+    juce::StringArray audio;
+    for (const auto& f : files)
+        if (juce::File (f).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3")) audio.add (f);
+    if (audio.size() == 1 && proc.freeRecruitSlot() < 0) proc.loadRecruit (-1, juce::File (audio[0]));   // a full roll: the last shield takes it
+    else proc.loadRecruits (audio);
+    muster.refresh();
 }

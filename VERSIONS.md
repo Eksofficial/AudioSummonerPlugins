@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.3 | Castbound | 1.19.0 |
 | Matterize | 1.14.2 | Leviathan | 1.14.0 |
-| Warband | 1.23.3 | Loot | 2.10.0 |
+| Warband | 2.0.0 | Loot | 2.10.0 |
 | Beastiary | 1.36.2 | Lich | 3.8.0 |
 | Siegecraft | 2.14.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -121,6 +121,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Warband 2.0.0 (2026-12-21): Recruits, Enlist, Rally and Charge, and the muster roll
+- **Recruits:** up to eight other voices the army speaks with. Drop recordings anywhere on the window (or click an empty shield): each is trimmed to its first and last sound, faded and levelled to -20 dBFS RMS over its voiced part (`WarbandRecruits.h`), and up to 30 s is kept. Each recruit plays into a ring of its own, written in step with the input ring, so a soldier who speaks with a recruit keeps his own timing, pitch, place, distance, tone, layer and babble. **Recruits** (default 100 %) is the share of the army that speaks with them (spread through the army by the golden ratio, the recruits taken in turn); **Loop** off: each recruit starts its line when you start a phrase (a detector on what the army hears: a sound after 0.35 s of quiet) and follows your loudness, stopping 0.35 s after you do; on: they talk on their own, round and round (a 30 ms crossfade), with no input. A soldier changes voice through the same short fade the babble jumps use. Recruits travel inside the session (16-bit mono at their own rate), so a project opens with its voices on any computer.
+- **Enlist:** captures your next phrase on the track (from 40 ms before its first sound to a 0.35 s pause, at most 12 s) into the first free shield as "Take n".
+- **Rally** (0 to 100 %, default 0): the army grows with your loudness against your recent loudest (-30 dB: a tenth of the army, -6 dB: everyone); voices leave over 120 ms. The footer reads "VOICES n of N" while it is on.
+- **Charge** (0 to 100 %, default 0): one move from where the army stands to right upon you (`applyCharge`: Distance to 2 m, Depth to a quarter, Air, Forest, Reverb and Echo fall away, Width up, Timing tighter, a little Grit). It works on the values the engine gets; the controls and presets keep theirs.
+- **The window:** a new band under the map, THE MUSTER ROLL (eight shields, ENLIST, Recruits, Loop, then Rally and Charge); the window is 662 px tall at design size (was 584), everything else where it was. Each soldier on the map wears its recruit's colour.
+- New parameters at the end of the list (recruits, recruitLoop, rally, charge); not part of the presets. With no recruits and Rally and Charge at 0 the sound is bit for bit 1.23.3 (every 3rd preset in stereo, 5.1 and binaural, hashed sample by sample). Engine tested offline on synthetic voices (`tests/t_recruits.cpp`, 30 checks: trimming and level, the recruits heard in the army within 2 dB of your own army's level, silence after you stop, Loop on an empty track, Recruits 50 % bringing your voice back, every preset x 3 outputs finite, 8 recruits cost no more CPU, Enlist's capture, Rally's counts, Charge); the old tests pass. Processor and window compiled with JUCE 8.0.6 and drawn on Linux (0 layout notes); not built for a DAW, not heard; drag and drop, the file chooser and Enlist not used with a mouse.
 ### Atlas Dark | Light switch, Masonry room plan (2026-12-21): Atlas 1.17.0, Masonry 1.22.1
 Atlas has the standalones' Dark | Light switch (opt-in `GRIMOIRE_SWITCH` in `Grimoire.h`: a kit plugin with a Grimoire window keeps the two styles; it opens in Dark) and its colour is the Grimoire ember instead of gold, like the standalones. Masonry's room plan is parchment in Light, not a grey block. Checked by Linux screenshots only.
 

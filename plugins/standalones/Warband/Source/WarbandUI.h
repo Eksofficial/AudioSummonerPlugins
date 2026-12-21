@@ -98,6 +98,15 @@ namespace wt
         return juce::Font (opts);
     }
 
+    // 2.0: each recruit's colour (its shield on the muster roll and its soldiers on the map); deeper on the Light skin's parchment.
+    inline juce::Colour recruit (int k)
+    {
+        static const juce::uint32 dark[8]  = { 0xffd9622e, 0xffded0b6, 0xff7092b0, 0xff809856, 0xffc9a042, 0xffb03a34, 0xff9270aa, 0xff4e928a };
+        static const juce::uint32 lightC[8] = { 0xffc0501e, 0xff7a6a50, 0xff3d6580, 0xff5a7032, 0xff946a12, 0xff9a2a24, 0xff6a4a86, 0xff2e6e66 };
+        k = juce::jlimit (0, 7, k);
+        return juce::Colour (light() ? lightC[k] : dark[k]);
+    }
+
     // Single-line text that squeezes horizontally (down to 80%) instead of being cut off in a fixed box.
     inline void fitText (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, juce::Justification j)
     {

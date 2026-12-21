@@ -337,6 +337,14 @@
    ]
   },
   {
+   "title": "New in 2.0: Recruits, Enlist, Rally and Charge",
+   "paras": [
+    "Warband 2.0 can build the army out of other voices as well as your own. Drop up to eight recordings (shouts, lines, war cries by other people) on the window: they appear as shields on **THE MUSTER ROLL** under the map, and each soldier takes one of them, still with his own timing, pitch, place and distance. On the map, each soldier wears his recruit's colour.",
+    "With **Loop** off, the recruits start their lines each time you start a phrase and follow how loud you are, so the army answers you in many voices. With Loop on, they talk on their own as a crowd that needs no input. **Recruits** sets how much of the army speaks with them; at 0 % everyone is you again.",
+    "**ENLIST** records your next phrase from the track into a free shield: say the line five times in five voices and you have five recruits. **Rally** makes the army grow with your loudness (a whisper brings a handful, a shout the whole host). **Charge** brings the army from where it stands right up to you in one move: automate it for a charge."
+   ]
+  },
+  {
    "title": "New in 1.20.0",
    "bullets": [
     "A **MIX tab**: Level, Low and High for each of the four voice layers, with a solo (S) and mute (M) key, and **Duck**, which pushes the army down while your own sound plays. **Clean Voices** (on by default) removes the hollow comb that made hits grainy, and **Clean Echo** makes the hillside echo a clear copy. DRY and ARMY are sliders in the footer, there is an output meter, and switching presets no longer clicks. The window follows the wide Hand's frame. Warband can be moved by Puppeteer.",

@@ -16,9 +16,11 @@
 // Wrap sets how far the army reaches round the listener.
 
 #include "WarbandParams.h"
+#include "WarbandRecruits.h"
 #include "SummonerKit/SkSpatial.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <random>
 #include <vector>
@@ -41,6 +43,7 @@ namespace wb
         {
             float gain = 0, delayMs = 0, pan = 0, depthM = 0, level = 0;
             int kind = 0;   // 0 army, 1 deep, 2 giant, 3 octave up
+            int src = -1;   // -1 your input, 0..7 the recruit it speaks with
         };
 
         void prepare (double sampleRate)
@@ -97,6 +100,20 @@ namespace wb
             duckAtkC = std::exp (-1.0 / (0.004 * sr));
             duckRefC = std::exp (-1.0 / (4.0 * sr));
             ctlN = std::max (1, (int) std::lround (16.0 * sr / 48000.0));
+
+            // 2.0: the phrase detector, Rally and Enlist
+            dtA = std::exp (-1.0 / (0.001 * sr));  dtR = std::exp (-1.0 / (0.060 * sr));
+            dtFloorUp = 1.0 - std::exp (-1.0 / (5.0 * sr));
+            dtHoldN = (int) (0.35 * sr);
+            rideC = std::exp (-1.0 / (0.3 * sr));  rideK = 1.0 - std::exp (-1.0 / (0.05 * sr));
+            gfA = 1.0 - std::exp (-1.0 / (0.003 * sr)); gfR = 1.0 - std::exp (-1.0 / (0.25 * sr));
+            rlA = std::exp (-1.0 / (0.015 * sr));  rlR = std::exp (-1.0 / (0.3 * sr));  rlRefC = std::exp (-1.0 / (6.0 * sr));
+            rlK = 1.0 - std::exp (-(double) ctlN / (0.12 * sr));
+            rallyGainK = 1.0 - std::exp (-1.0 / (0.12 * sr));
+            enCap = (int) (12.0 * sr);
+            enBuf.assign ((size_t) enCap, 0.0f);
+            bank = nullptr; rcN = 0;
+            for (int k = 0; k < kMaxRecruits; ++k) { rcRing[k] = nullptr; rcData[k] = nullptr; rcLen[k] = 0; }
 
             reset();
         }
@@ -187,6 +204,7 @@ namespace wb
             for (auto* b : { &occPkL, &occPkR, &occShL, &occShR, &occGrL, &occGrR }) b->reset();
             ctlCnt = 0; loopN = 0;
             limiterN.reset();
+            resetRecruitState();
             for (auto* b : { &preLo, &preMid, &preHi, &detLo, &detHi }) b->reset();
             for (auto& pc : post8) for (auto* b : { &pc.lo, &pc.mid, &pc.hi, &pc.bandLo, &pc.bandHi }) b->reset();
             eLo = eMid = eHi = 0.0; gLo = gHi = 1.0;
@@ -342,6 +360,56 @@ namespace wb
         // 0: off, 1: cubic reads for small crowds, 2: cubic reads and three taps (the default); for tests
         void setSmallMode (int m) { smallMode = m; }
 
+        // ===== 2.0: Recruits, Enlist and Rally =====
+        // The recruit bank (audio thread, at a block's start; nullptr = none). The engine reads the sounds and writes the
+        // bank's rings; the caller keeps the bank alive until the next call. A bank made for another sample rate is ignored.
+        void setRecruits (RecruitBank* b)
+        {
+            bank = (b != nullptr && b->ringSize == BUF) ? b : nullptr;
+            rcN = 0;
+            for (int k = 0; k < kMaxRecruits; ++k)
+            {
+                rcRing[k] = nullptr; rcData[k] = nullptr; rcLen[k] = 0;
+                rcA[k] = Head {}; rcB[k] = Head {};
+                if (bank == nullptr) continue;
+                const auto& sd = bank->slot[(size_t) k];
+                if (sd.empty() || (int) bank->ring[(size_t) k].size() != BUF) continue;
+                rcRing[k] = bank->ring[(size_t) k].data();
+                rcData[k] = sd.data.data();
+                rcLen[k]  = (int) sd.data.size();
+                rcStep[k] = sd.rate / sr;
+                rcIdx[rcN++] = k;
+            }
+            assignSources();
+        }
+        // Recruits: the share of the army that speaks with the recruits (0..1); loop: they talk on their own, round and
+        // round, instead of starting with each phrase of your input.
+        void setRecruitMix (double share, bool loop)
+        {
+            rcLoop = loop;
+            if (share != rcShare) { rcShare = share; assignSources(); }
+        }
+        // Rally (0..1): the army grows with your loudness: a whisper brings a handful, a shout the whole host.
+        void setRally (double amount) { rally = std::max (0.0, std::min (1.0, amount)); if (rally <= 0.0) nLive = nActive; }
+        int liveVoices() const { return nLive; }
+        int recruitCount() const { return rcN; }
+
+        // Enlist: arm, and the next phrase of the input (from its first sound to 0.35 s of quiet, at most 12 s) is captured.
+        // State: 0 idle, 1 armed, 2 recording, 3 done (takeEnlist copies it out and goes back to idle). Any thread.
+        void armEnlist() { int e = 0; enState.compare_exchange_strong (e, 1); }
+        void cancelEnlist() { int e = 1; enState.compare_exchange_strong (e, 0); }
+        int enlistState() const { return enState.load (std::memory_order_acquire); }
+        bool takeEnlist (std::vector<float>& dest)
+        {
+            if (enState.load (std::memory_order_acquire) != 3) return false;
+            dest.assign (enBuf.begin(), enBuf.begin() + std::max (0, std::min (enLen, enCap)));
+            enState.store (0, std::memory_order_release);
+            return true;
+        }
+        double sampleRate() const { return sr; }
+        int ringSize() const { return BUF; }
+        bool phraseOpen() const { return dtOpen; }
+
         // v[] = plain parameter values in ParamIndex order. Call once per block.
         void setParams (const float* v)
         {
@@ -353,6 +421,8 @@ namespace wb
                 return;
 
             nActive     = std::min ((int) std::floor (v[pSize] + 0.5f), GB);
+            if (rally <= 0.0) nLive = nActive;
+            nLive = std::min (nLive, nActive);
             smallCrowd  = nActive <= 16 && smallMode > 0;
             distM       = v[pDistance];
             depthM      = v[pDepth];
@@ -483,6 +553,7 @@ namespace wb
         {
             smoothStep();
             inBuf[(size_t) wp] = preEq (0.5 * (inL + inR));
+            recruitStep (inBuf[(size_t) wp]);
 
             double busL = 0.0, busR = 0.0, sumG = 0.0;
 
@@ -498,9 +569,9 @@ namespace wb
             for (int vi = 0; vi < nLoop; ++vi)
             {
                 auto& v = voices[(size_t) vi];
-                const double tgt = (vi < GB) ? (vi < nActive ? 1.0 : 0.0)
+                const double tgt = (vi < GB) ? (vi < nLive ? 1.0 : 0.0)
                                  : ((vi < UB) ? (vi - GB < nGiant ? 1.0 : 0.0) : (vi - UB < nUp ? 1.0 : 0.0));
-                v.gain += (tgt - v.gain) * gainK;
+                v.gain += (tgt - v.gain) * ((vi >= nLive && vi < nActive) ? rallyGainK : gainK);   // Rally lets voices go slowly
                 const double vgn = v.gain;
                 if (vi < GB) sumG += vgn;
 
@@ -707,6 +778,7 @@ namespace wb
         {
             smoothStep();
             inBuf[(size_t) wp] = preEq (0.5 * (inL + inR));
+            recruitStep (inBuf[(size_t) wp]);
             spatial.begin (bus);
             const int nv = bus.n;
             const bool binMode = spatial.binaural();
@@ -720,9 +792,9 @@ namespace wb
             for (int vi = 0; vi < nLoop; ++vi)
             {
                 auto& v = voices[(size_t) vi];
-                const double tgt = (vi < GB) ? (vi < nActive ? 1.0 : 0.0)
+                const double tgt = (vi < GB) ? (vi < nLive ? 1.0 : 0.0)
                                  : ((vi < UB) ? (vi - GB < nGiant ? 1.0 : 0.0) : (vi - UB < nUp ? 1.0 : 0.0));
-                v.gain += (tgt - v.gain) * gainK;
+                v.gain += (tgt - v.gain) * ((vi >= nLive && vi < nActive) ? rallyGainK : gainK);   // Rally lets voices go slowly
                 const double vgn = v.gain;
                 if (vi < GB) sumG += vgn;
                 if (vgn <= 0.0005) { v.adOk = false; continue; }
@@ -961,6 +1033,7 @@ namespace wb
                 d.depthM  = (float) v.totD;
                 d.level   = (float) v.lvlT;
                 d.kind    = v.kind;
+                d.src     = v.src;
             }
         }
 
@@ -984,6 +1057,7 @@ namespace wb
             double gain = 0, phi = 0, lfoPh = 0, amPh = 0, hpS = 0, z1 = 0, z2 = 0, lp1 = 0, lp2 = 0, duck = 0;
             double panEff = 0, totD = 0, still = 0, stillT = 0, tnA = 0, tnB = 0, xfE = 0.5;
             int kind = 0;
+            int src = -1, srcT = -1;   // what the voice reads: -1 the input, else a recruit's ring (srcT: where it is going)
             double outG = 0, lp3 = 0, adx = 0, adF = 0;
             bool adOk = false, babJump = false;
             double babOff = 0;
@@ -1131,6 +1205,34 @@ namespace wb
             return ((c3 * f + c2) * f + c1) * f + y0;
         }
 
+        // A recruit's ring: the same reads as the input's, in float.
+        inline double readRc (const float* b, double d) const
+        {
+            double rp = wp - d;
+            if (rp < 0.0) rp += BUF;
+            const int ri = (int) rp;
+            const double fr = rp - ri;
+            return b[(size_t) (ri & (BUF - 1))] * (1.0 - fr) + b[(size_t) ((ri + 1) & (BUF - 1))] * fr;
+        }
+        inline double readRcC (const float* b, double d) const
+        {
+            double rp = wp - d;
+            if (rp < 0.0) rp += BUF;
+            const int ri = (int) rp, m = BUF - 1;
+            const double f = rp - ri;
+            const double ym = b[(size_t) ((ri - 1) & m)], y0 = b[(size_t) (ri & m)], y1 = b[(size_t) ((ri + 1) & m)], y2 = b[(size_t) ((ri + 2) & m)];
+            const double c1 = 0.5 * (y1 - ym), c2 = ym - 2.5 * y0 + 2.0 * y1 - 0.5 * y2, c3 = 0.5 * (y2 - ym) + 1.5 * (y0 - y1);
+            return ((c3 * f + c2) * f + c1) * f + y0;
+        }
+        // What a voice hears: your input, or its recruit.
+        inline double tapRead (const Voice& v, bool cubic, double d) const
+        {
+            if (v.src < 0) return rdIn (cubic, d);
+            const float* b = rcRing[v.src];
+            if (b == nullptr) return 0.0;
+            return cubic ? readRcC (b, d) : readRc (b, d);
+        }
+
         // Which layer a voice belongs to: 0 army, 1 deep voices, 2 giants, 3 octave up.
         static inline int layerOf (const Voice& v, int vi) { return vi >= UB ? 3 : (vi >= GB ? 2 : (v.kind == 1 ? 1 : 0)); }
 
@@ -1176,7 +1278,7 @@ namespace wb
         inline double voiceTaps (const Voice& v, bool three, bool cubic, double phi) const
         {
             const double vw = v.win;
-            const double plain = (v.still > 0.0) ? readInC (v.delay + 0.5 * vw) : 0.0;
+            const double plain = (v.still > 0.0) ? tapRead (v, true, v.delay + 0.5 * vw) : 0.0;
             if (v.still >= 1.0) return plain;
 
             if (cleanVoices)
@@ -1186,22 +1288,22 @@ namespace wb
                 const double g = trapGain (phi, v.xfE);
                 double q = phi + 0.5;
                 if (q >= 1.0) q -= 1.0;
-                const double a = g > 0.0 ? rdIn (cubic, v.delay + phi * vw) : 0.0;
-                const double b = g < 1.0 ? rdIn (cubic, v.delay + q * vw) : 0.0;
+                const double a = g > 0.0 ? tapRead (v, cubic, v.delay + phi * vw) : 0.0;
+                const double b = g < 1.0 ? tapRead (v, cubic, v.delay + q * vw) : 0.0;
                 const double mc = a * g + b * (1.0 - g);
                 return v.still > 0.0 ? mc + (plain - mc) * v.still : mc;
             }
-            const double s1 = rdIn (cubic, v.delay + phi * vw);
+            const double s1 = tapRead (v, cubic, v.delay + phi * vw);
             double ph2 = phi + (three ? 0.33333333 : 0.5);
             if (ph2 >= 1.0) ph2 -= 1.0;
-            const double s2 = rdIn (cubic, v.delay + ph2 * vw);
+            const double s2 = tapRead (v, cubic, v.delay + ph2 * vw);
             const double g1 = hann01 (phi);
             double m;
             if (three)
             {
                 double ph3 = phi + 0.66666667;
                 if (ph3 >= 1.0) ph3 -= 1.0;
-                const double s3 = rdIn (cubic, v.delay + ph3 * vw);
+                const double s3 = tapRead (v, cubic, v.delay + ph3 * vw);
                 m = (s1 * g1 + s2 * hann01 (ph2) + s3 * hann01 (ph3)) * 0.66666667;
             }
             else m = s1 * g1 + s2 * (1.0 - g1);
@@ -1302,6 +1404,7 @@ namespace wb
 
         void controlUpdate()
         {
+            rallyUpdate();
             const int nvSp = spatial.channels();
             int hiV = 0;
             for (int vc = 0; vc < NV; ++vc)
@@ -1333,10 +1436,10 @@ namespace wb
                     const double tgtD = std::min (v.delayT + v.babOff, (double) BUF - 0.12 * sr - 8.0);
 
                     double dd = tgtD - v.delay;
-                    if (std::abs (dd) > 0.04 * sr || v.babJump)
+                    if (std::abs (dd) > 0.04 * sr || v.babJump || v.src != v.srcT)
                     {
                         v.duck = std::min (v.duck + 0.12, 1.0);
-                        if (v.duck >= 1.0) { v.delay = tgtD; v.babJump = false; }
+                        if (v.duck >= 1.0) { v.delay = tgtD; v.babJump = false; v.src = v.srcT; }
                     }
                     else
                     {
@@ -1366,6 +1469,7 @@ namespace wb
                 {
                     v.delay = std::min (v.delayT + v.babOff, (double) BUF - 0.12 * sr - 8.0);
                     v.babJump = false;
+                    v.src = v.srcT;
                     v.lvlC  = v.lvlT;
                     v.panLC = v.panLT;
                     v.panRC = v.panRT;
@@ -1651,5 +1755,168 @@ namespace wb
         double tlL = 0, tlR = 0, swD = 0, agcEnv = 0, agcRef = 0;
         double fLpL = 0, fLpR = 0, fLp2L = 0, fLp2R = 0;
 
+        // ===== 2.0: Recruits, Enlist and Rally =====
+        struct Head { double pos = 0.0, g = 0.0, dg = 0.0; bool on = false; };
+        RecruitBank* bank = nullptr;
+        float* rcRing[kMaxRecruits] = {};
+        const float* rcData[kMaxRecruits] = {};
+        int rcLen[kMaxRecruits] = {}, rcIdx[kMaxRecruits] = {}, rcN = 0;
+        double rcStep[kMaxRecruits] = {};
+        Head rcA[kMaxRecruits], rcB[kMaxRecruits];
+        double rcShare = 1.0;
+        bool rcLoop = false;
+        // the phrase detector (on what the army hears)
+        double dtEnv = 0, dtFloor = 0.0005, dtA = 0, dtR = 0, dtFloorUp = 0;
+        bool dtOpen = false;
+        int dtHold = 0, dtQuiet = 1 << 30, dtHoldN = 1;
+        double rideMs = 0, rideS = 1, rideC = 0, rideK = 0, gF = 0, gfA = 0, gfR = 0;
+        // Rally
+        double rally = 0, rlEnv = 0, rlRef = 0.003, rlA = 0, rlR = 0, rlRefC = 0, rlK = 0, rlCount = 24, rallyGainK = 0.0001;
+        int nLive = 24;
+        // Enlist
+        std::vector<float> enBuf;
+        int enCap = 0, enLen = 0;
+        std::atomic<int> enState { 0 };
+
+        // Which voices speak with which recruit: a share of the army (spread evenly through it by the golden ratio), each
+        // of those taking the recruits in turn. With no recruits every voice reads your input, as in 1.x.
+        void assignSources()
+        {
+            for (int vi = 0; vi < NV; ++vi)
+            {
+                auto& v = voices[(size_t) vi];
+                int s = -1;
+                if (rcN > 0 && rcShare > 0.0 && frac (vi * 0.6180339887 + 0.23) < rcShare)
+                    s = rcIdx[vi % rcN];
+                v.srcT = s;
+                if (v.gain <= 0.0005 || (s >= 0 && rcRing[s] == nullptr)) v.src = s;
+                if (v.src >= 0 && rcRing[v.src] == nullptr) v.src = s;   // never read a ring that has gone
+            }
+        }
+
+        void resetRecruitState()
+        {
+            for (int k = 0; k < kMaxRecruits; ++k)
+            {
+                rcA[k] = Head {}; rcB[k] = Head {};
+                if (rcRing[k] != nullptr) std::fill (rcRing[k], rcRing[k] + BUF, 0.0f);
+            }
+            dtEnv = 0.0; dtFloor = 0.0005; dtOpen = false; dtHold = 0; dtQuiet = 1 << 30;
+            rideMs = 0.0; rideS = 1.0; gF = 0.0;
+            rlEnv = 0.0; rlRef = 0.003; rlCount = nActive; nLive = nActive;
+            if (enState.load() == 2) enState.store (enLen > (int) (0.1 * sr) ? 3 : 1);
+        }
+
+        static inline double readSnd (const float* d, int len, double pos)
+        {
+            const int i = (int) pos;
+            if (i < 0 || i >= len - 1) return 0.0;
+            const double f = pos - i;
+            const double y0 = d[i], y1 = d[i + 1];
+            const double ym = i > 0 ? d[i - 1] : y0, y2 = i + 2 < len ? d[i + 2] : y1;
+            const double c1 = 0.5 * (y1 - ym), c2 = ym - 2.5 * y0 + 2.0 * y1 - 0.5 * y2, c3 = 0.5 * (y2 - ym) + 1.5 * (y0 - y1);
+            return ((c3 * f + c2) * f + c1) * f + y0;
+        }
+
+        // One sample of the 2.0 machinery: the phrase detector, Rally's ear, Enlist's capture and the recruits' rings.
+        // None of it touches the sound when nothing is loaded, Rally is 0 and Enlist is idle.
+        inline void recruitStep (double x)
+        {
+            const double ax = std::abs (x);
+            dtEnv = ax > dtEnv ? dtA * dtEnv + (1.0 - dtA) * ax : dtR * dtEnv + (1.0 - dtR) * ax;
+            dtFloor = dtEnv < dtFloor ? dtEnv : dtFloor + (dtEnv - dtFloor) * dtFloorUp;
+            const double openT = std::max (0.004, dtFloor * 8.0), closeT = openT * 0.5;
+            bool onset = false, phraseEnd = false;
+            if (! dtOpen)
+            {
+                if (dtQuiet < (1 << 30)) ++dtQuiet;
+                if (dtEnv > openT && dtQuiet >= dtHoldN) { dtOpen = true; dtHold = 0; onset = true; }
+            }
+            else if (dtEnv < closeT)
+            {
+                if (++dtHold >= dtHoldN) { dtOpen = false; dtQuiet = dtHold; phraseEnd = true; }
+            }
+            else dtHold = 0;
+
+            // Rally hears the input too
+            rlEnv = ax > rlEnv ? rlA * rlEnv + (1.0 - rlA) * ax : rlR * rlEnv + (1.0 - rlR) * ax;
+            rlRef = std::max (std::max (rlEnv, rlRef * rlRefC), 0.003);
+
+            // Enlist: from the phrase's first sound (with 40 ms before it) to its end
+            const int es = enState.load (std::memory_order_relaxed);
+            if (es == 1 && onset)
+            {
+                const int pre = std::min ((int) (0.04 * sr), enCap);
+                for (int i = 0; i < pre; ++i)
+                    enBuf[(size_t) i] = (float) inBuf[(size_t) ((wp - pre + 1 + i) & (BUF - 1))];
+                enLen = pre;
+                enState.store (2, std::memory_order_relaxed);
+            }
+            else if (es == 2)
+            {
+                if (enLen < enCap) enBuf[(size_t) enLen++] = (float) x;
+                if (phraseEnd || enLen >= enCap) enState.store (3, std::memory_order_release);
+            }
+
+            if (rcN <= 0) return;
+
+            // how loud you are while you speak: the recruits follow it
+            if (dtOpen)
+            {
+                if (onset && rideMs < 1.0e-8) rideMs = 0.5 * dtEnv * dtEnv;
+                rideMs = rideC * rideMs + (1.0 - rideC) * x * x;
+            }
+            const double ride = std::max (0.03, std::min (4.0, std::sqrt (rideMs) / kRecruitTargetRms));
+            rideS += (ride - rideS) * rideK;
+            gF += ((dtOpen ? 1.0 : 0.0) - gF) * (dtOpen ? gfA : gfR);
+
+            const double xfIn = 1.0 / std::max (1.0, 0.002 * sr), xfOut = 1.0 / std::max (1.0, 0.025 * sr);
+            const double loopXf = std::max (1.0, 0.03 * sr);
+            const double drive = rcLoop ? 1.0 : rideS * gF;
+            for (int j = 0; j < rcN; ++j)
+            {
+                const int k = rcIdx[j];
+                Head& a = rcA[k]; Head& b = rcB[k];
+                const int len = rcLen[k];
+                const double step = rcStep[k];
+                if (rcLoop)
+                {
+                    if (! a.on) { a.on = true; a.pos = std::fmod (k * 0.37, 1.0) * len; a.g = 0.0; a.dg = 1.0 / loopXf; }
+                    if (a.pos >= len - 2 - loopXf * step && ! b.on && len > 4 * loopXf * step)
+                    {
+                        b = a; b.dg = -1.0 / loopXf;
+                        a.pos = 0.0; a.g = 0.0; a.dg = 1.0 / loopXf;
+                    }
+                }
+                else if (onset)
+                {
+                    if (a.on) { b = a; b.dg = -xfOut; }
+                    a.on = true; a.pos = 0.0; a.g = 0.0; a.dg = xfIn;
+                }
+                double val = 0.0;
+                for (Head* h : { &a, &b })
+                {
+                    if (! h->on) continue;
+                    val += h->g * readSnd (rcData[k], len, h->pos);
+                    h->g = std::max (0.0, std::min (1.0, h->g + h->dg));
+                    h->pos += step;
+                    if ((h->dg < 0.0 && h->g <= 0.0) || h->pos >= len - 1) h->on = false;
+                }
+                rcRing[k][(size_t) wp] = (float) (val * drive);
+            }
+        }
+
+        // Rally: how many of the army's voices are in, from how loud you are against your recent loudest
+        void rallyUpdate()
+        {
+            if (rally <= 0.0 || nActive <= 1) { nLive = nActive; rlCount = nActive; return; }
+            const double rel = 20.0 * std::log10 (std::max (rlEnv, 1.0e-6) / rlRef);   // <= 0 dB
+            double g = std::max (0.0, std::min (1.0, (rel + 30.0) / 24.0));            // -30 dB: a handful, -6 dB: everyone
+            g = g * g * (3.0 - 2.0 * g);
+            const double few = std::max (1.0, std::floor (nActive * 0.12 + 0.5));
+            const double tgt = nActive - rally * (nActive - (few + (nActive - few) * g));
+            rlCount += (tgt - rlCount) * rlK;
+            nLive = std::max (1, std::min (nActive, (int) std::lround (rlCount)));
+        }
     };
 }
