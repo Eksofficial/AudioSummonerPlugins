@@ -10,3 +10,4 @@ summoner_add_plugin(Scour Scou "Restoration|Filter"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ScourTime.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ScourParams.h
 )
+target_compile_definitions(Scour PUBLIC SK_LIGHT_PARCHMENT=1)

@@ -14,6 +14,10 @@
 // The mid/side stage: M = (L + R) / 2, S = (L - R) / 2 (Decode reads M from the left and S from the right instead); Swap M/S;
 // Mono Below (two Butterworth high-passes on S, 24 dB an octave); Mid Gain, Side Gain and Width (S only, pan-free); mute and solo;
 // out as L = M + S, R = M - S (Encode writes M to the left and S to the right). A change of M/S Mode fades out and in over 5 ms.
+// 0.4.0: a level for every channel (after the flip) and a delay for every channel after the front pair; the mid/side tools can also run on the surround
+// and rear pairs (M/S on Surrounds); a safety limiter after the Fader (Ceiling, instant, no look-ahead); output loudness (momentary and short-term LUFS)
+// and true peak; Auto Balance measures plain level (not K-weighted: a bright side is not a loud side), learns at once (a running mean over the first
+// 3 s, then about 3 s) and can be held.
 // Every gain, switch and swap glides, so nothing clicks. A mono track (the centre slot alone) has no pair: the stereo tools pass it.
 
 #include "SkDsp.h"
@@ -42,6 +46,8 @@ namespace trm
             float autoDb = 0.0f;                                   // what Auto Gain is doing now
             float balFixDb = 0.0f;                                 // what Auto Balance is doing now: right against left (+ = right raised)
             float nudgeL = 0.0f, nudgeR = 0.0f;                     // samples
+            float lufsM = -120.0f, lufsS = -120.0f, tpDb = -120.0f, limDb = 0.0f;   // the output: momentary and short-term loudness, true peak, the limiter's reduction
+            float balEstDb = 0.0f; bool balHeard = false;           // what Auto Balance has measured: left minus right, in dB
             int mask = 3;                                          // the kit slots the track has
             float gx[kGonio] = {}, gy[kGonio] = {};                // the goniometer: Side across, Mid up (the newest at gpos - 1)
             int gpos = 0;
@@ -56,8 +62,10 @@ namespace trm
             for (auto& r : ring) r.assign ((size_t) ringN, 0.0);
             for (auto& m : meterIn) m.prepare (sr);
             for (auto& m : meterOut) m.prepare (sr);
-            for (auto& m : balMeter) m.prepare (sr);
+            for (auto& m : meterLd) m.prepare (sr);
+            for (auto& r : dring) r.assign ((size_t) ringN, 0.0);
             monitor.prepare (sr);
+            cBalP = coef (0.3); balR = std::exp (-twoPi * 60.0 / sr); balNeed = std::max (1, (int) (0.3 * sr / kBalBlock)); cLimRel = coef (0.08);
             c1ms = coef (0.001); c3ms = coef (0.003); c10ms = coef (0.010); c30ms = coef (0.030); c300ms = coef (0.3);
             cAutoDown = coef (0.4); cAutoUp = coef (0.6);
             cBal = coef (0.5);
@@ -77,8 +85,12 @@ namespace trm
             for (auto& b : hpS) b.reset();
             for (auto& m : meterIn) m.reset();
             for (auto& m : meterOut) m.reset();
-            for (auto& m : balMeter) m.reset();
-            balEst = 0.0; balSeen = false; balCnt = 0; balG[0] = balG[1] = 1.0;
+            for (auto& m : meterLd) m.reset();
+            balEst = 0.0; balSeen = false; balCnt = 0; balG[0] = balG[1] = 1.0; balN = 0; balP[0] = balP[1] = 0.0; balX[0] = balX[1] = balY[0] = balY[1] = 0.0;
+            for (auto& r : dring) std::fill (r.begin(), r.end(), 0.0);
+            dwpos = 0; limG = 1.0; limRed = 0.0; tpHold = 0.0;
+            for (int c = 0; c < 8; ++c) { gl[c] = glT[c]; dc[c] = dcT[c]; for (int k = 0; k < 4; ++k) hist[c][k] = 0.0; }
+            for (auto& p : hpSurr) for (auto& b : p) b.reset();
             monitor.reset();
             gIn = gInT; gFad = gFadT; gMid = gMidT; gSide = gSideT; swLR = swLRT; swMS = swMST; dcMix = dcMixT;
             dL = dLT; dR = dRT; modeGain = 1.0; mode = modeT; autoG = 1.0; autoTargetDb = 0.0; autoCnt = 0;
@@ -121,6 +133,20 @@ namespace trm
                 if (mb < 1.0) { for (auto& b : hpS) { b.bypass(); b.reset(); } }
                 else { hpS[0].highpass (sr, mb, 0.5411961); hpS[1].highpass (sr, mb, 1.3065630); }        // a 4th-order Butterworth in two stages
             }
+            balHold = v[pBalHold] > 0.5f;
+            limOn = v[pLimit] > 0.5f; ceilLin = db (std::clamp ((double) v[pCeil], -12.0, 0.0));
+            surrOn = v[pSurrMs] > 0.5f;
+            for (int c = 0; c < 8; ++c) glT[c] = db ((double) v[pLvl0 + c]);
+            for (int c = 2; c < 8; ++c) dcT[c] = std::clamp ((double) v[pDly2 + c - 2], 0.0, 10.0) * 0.001 * sr;
+            if (mb != surrMono)
+            {
+                surrMono = mb;
+                for (auto& p : hpSurr)
+                {
+                    if (mb < 1.0) { for (auto& b : p) { b.bypass(); b.reset(); } }
+                    else { p[0].highpass (sr, mb, 0.5411961); p[1].highpass (sr, mb, 1.3065630); }
+                }
+            }
             checkT = std::clamp ((int) std::lround (v[pCheck]), 0, 3);
             dcMixT = v[pDc] > 0.5f ? 1.0 : 0.0;
             swLRT = v[pSwapLR] > 0.5f ? 1.0 : 0.0;
@@ -146,6 +172,8 @@ namespace trm
             vw.monoDb = vw.silent ? 0.0f : (float) std::max (-60.0, 10.0 * std::log10 (std::max (1.0e-12, em) / std::max (1.0e-12, 0.5 * e)));
             vw.autoDb = (float) (20.0 * std::log10 (std::max (1.0e-6, autoG)));
             vw.balFixDb = (float) (20.0 * std::log10 (std::max (1.0e-6, balG[1]) / std::max (1.0e-6, balG[0])));
+            vw.lufsM = (float) loud (meterLd); vw.lufsS = (float) loudS (meterLd); vw.tpDb = (float) (20.0 * std::log10 (std::max (1.0e-6, tpHold)));
+            vw.limDb = (float) (20.0 * std::log10 (std::max (1.0e-6, limG))); vw.balEstDb = (float) balEst; vw.balHeard = balSeen;
             vw.nudgeL = (float) dL; vw.nudgeR = (float) dR; vw.mask = mask;
             std::memcpy (vw.gx, gx, sizeof gx); std::memcpy (vw.gy, gy, sizeof gy); vw.gpos = gonioPos; vw.sr = sr;
         }
@@ -174,7 +202,8 @@ namespace trm
                 const double hp = s - dcX[c] + dcR * dcY[c]; dcX[c] = s; dcY[c] = hp;
                 s += (hp - s) * dcMix;
                 sg[c] += (sgT[c] - sg[c]) * c3ms;
-                x[c] = s * sg[c];
+                gl[c] += (glT[c] - gl[c]) * c10ms;
+                x[c] = s * sg[c] * gl[c];
             }
             if (pair && (balOn || balG[0] != 1.0 || balG[1] != 1.0)) balance (x);
             // the loudness before the mid/side stage (for Auto Gain)
@@ -206,6 +235,25 @@ namespace trm
                 if (mode == 1) { x[0] = m; x[1] = s; } else { x[0] = m + s; x[1] = m - s; }
                 x[0] *= modeGain; x[1] *= modeGain;
             }
+            if (surrOn)   // the same tools on the surround pair and the rear pair
+                for (int p = 0; p < 2; ++p)
+                {
+                    double& a = x[4 + 2 * p]; double& b = x[5 + 2 * p];
+                    double m, s;
+                    if (mode == 2) { m = a; s = b; } else { m = 0.5 * (a + b); s = 0.5 * (a - b); }
+                    if (swMS > 1.0e-6) { const double m0 = m; m += (s - m) * swMS; s += (m0 - s) * swMS; }
+                    if (monoBelow >= 1.0) s = hpSurr[p][1].process (hpSurr[p][0].process (s));
+                    m *= gMid; s *= gSide;
+                    if (mode == 1) { a = m; b = s; } else { a = m + s; b = m - s; }
+                    a *= modeGain; b *= modeGain;
+                }
+            // a delay for every channel after the front pair (a fractional read, never earlier)
+            for (int c = 2; c < 8; ++c)
+            {
+                dc[c] += (dcT[c] - dc[c]) * c30ms; if (std::abs (dc[c] - dcT[c]) < 1.0e-4) dc[c] = dcT[c];
+                if (dc[c] > 0.0 || dcT[c] > 0.0) { dring[c][(size_t) dwpos] = x[c]; x[c] = readFracAt (dring[c], dwpos, dc[c]); }
+            }
+            dwpos = (dwpos + 1) & (ringN - 1);
             // Auto Gain: the loudness after the stage, held at the loudness before it
             if (autoOn || autoG != 1.0)
             {
@@ -222,13 +270,33 @@ namespace trm
             }
             const double g = gFad * autoG;
             double op = 0.0;
+            {   // the safety limiter: instant attack, 80 ms release, one gain for every channel, then a hard stop at the ceiling
+                double pm = 0.0;
+                for (int c = 0; c < 8; ++c) if ((mask >> c) & 1) pm = std::max (pm, std::abs (x[c] * g));
+                const double need = limOn && pm > ceilLin ? ceilLin / pm : 1.0;
+                if (need < limG) limG = need; else limG += (1.0 - limG) * cLimRel;
+                if (! limOn && limG > 0.99999) limG = 1.0;
+            }
             for (int c = 0; c < 8; ++c)
             {
-                const double s = (mask >> c) & 1 ? x[c] * g : 0.0;
+                double s = (mask >> c) & 1 ? x[c] * g * limG : 0.0;
+                if (limOn) s = std::clamp (s, -ceilLin, ceilLin);
                 o[c] = s;
+                {   // true peak: three Hermite points between the last two samples
+                    double* h = hist[c]; h[0] = h[1]; h[1] = h[2]; h[2] = h[3]; h[3] = s;
+                    double t = std::abs (h[2]);
+                    for (int k = 1; k < 4; ++k)
+                    {
+                        const double f = 0.25 * k, c1 = 0.5 * (h[2] - h[0]), c2 = h[0] - 2.5 * h[1] + 2.0 * h[2] - 0.5 * h[3], c3 = 0.5 * (h[3] - h[0]) + 1.5 * (h[1] - h[2]);
+                        t = std::max (t, std::abs (((c3 * f + c2) * f + c1) * f + h[1]));
+                    }
+                    tpNow = std::max (tpNow, t);
+                }
                 const double a = std::abs (s);
                 pk[c] = std::max (a, pk[c] * pkFall); rms[c] += (s * s - rms[c]) * c300ms; op = std::max (op, a);
             }
+            tpHold = std::max (tpNow, tpHold * pkFall); tpNow = 0.0;
+            feedMeters (meterLd, o);
             if (pair)
             {
                 sLL += (o[0] * o[0] - sLL) * c300ms; sRR += (o[1] * o[1] - sRR) * c300ms; sLR += (o[0] * o[1] - sLR) * c300ms;
@@ -259,10 +327,11 @@ namespace trm
         static constexpr double twoPi = 6.283185307179586;
         double coef (double tau) const { return 1.0 - std::exp (-1.0 / (std::max (1.0e-5, tau) * sr)); }
 
-        double readFrac (const std::vector<double>& r, double d) const
+        double readFrac (const std::vector<double>& r, double d) const { return readFracAt (r, wpos, d); }
+        double readFracAt (const std::vector<double>& r, int wp, double d) const
         {
             // 4-point Hermite read d samples back from the newest
-            const double pos = (double) wpos - d;
+            const double pos = (double) wp - d;
             const int i = (int) std::floor (pos); const double f = pos - i;
             auto at = [&] (int k) { return r[(size_t) (k & (ringN - 1))]; };
             const double y0 = at (i - 1), y1 = at (i), y2 = at (i + 1), y3 = at (i + 2);
@@ -272,21 +341,30 @@ namespace trm
             return ((c3 * f + c2) * f + c1) * f + c0;
         }
 
-        // Auto Balance: each side's K-weighted 400 ms loudness, read every kBalBlock samples; while both sides have sound the
-        // difference (in dB) is averaged over about 3 s, then the louder side goes down and the quieter up by half of it each
+        // Auto Balance: each side's plain level (power after a 60 Hz high-pass, 0.3 s smoothing; K-weighting would call a bright side loud),
+        // read every kBalBlock samples; while both sides have sound the difference (in dB) is a running mean over the first 3 s of sound,
+        // then a 3 s average; the louder side goes down and the quieter up by half of it each (Hold freezes what was learned)
         void balance (double* x)
         {
             if (balOn)
             {
-                balMeter[0].process (x[0], 0.0); balMeter[1].process (x[1], 0.0);
+                for (int k = 0; k < 2; ++k)
+                {
+                    const double y = balR * (balY[k] + x[k] - balX[k]); balX[k] = x[k]; balY[k] = y;
+                    balP[k] += (y * y - balP[k]) * cBalP;
+                }
                 if (++balCnt >= kBalBlock)
                 {
                     balCnt = 0;
-                    const double l = balMeter[0].momentary(), r = balMeter[1].momentary();
-                    if (l > kBalGate && r > kBalGate)   // both sides have sound: learn (a pause, or one silent side, holds)
+                    if (! balHold && balP[0] > kBalGate && balP[1] > kBalGate)   // both sides have sound: learn (a pause, or one silent side, holds)
                     {
-                        const double d = std::clamp (l - r, -40.0, 40.0);
-                        if (! balSeen) { balEst = d; balSeen = true; } else balEst += (d - balEst) * aBal;
+                        const double d = std::clamp (10.0 * std::log10 (balP[0] / balP[1]), -40.0, 40.0);
+                        ++balN;
+                        if (balN >= balNeed)
+                        {
+                            if (! balSeen) { balEst = d; balSeen = true; }
+                            else balEst += (d - balEst) * std::max (aBal, 1.0 / (double) (balN - balNeed + 2));
+                        }
                     }
                 }
             }
@@ -296,8 +374,7 @@ namespace trm
             balG[0] += (tL - balG[0]) * cb; balG[1] += (tR - balG[1]) * cb;
             if (! balOn && std::abs (balG[0] - 1.0) < 1.0e-6 && std::abs (balG[1] - 1.0) < 1.0e-6)
             {
-                balG[0] = balG[1] = 1.0; balSeen = false; balEst = 0.0;
-                for (auto& m : balMeter) m.reset();
+                balG[0] = balG[1] = 1.0; balSeen = false; balEst = 0.0; balN = 0; balP[0] = balP[1] = 0.0;
             }
             x[0] *= balG[0]; x[1] *= balG[1];
         }
@@ -306,6 +383,12 @@ namespace trm
         static void feedMeters (std::array<sk::LoudMeter, 4>& m, const double* x)
         {
             m[0].process (x[0], x[1]); m[1].process (x[2], 0.0); m[2].process (x[4], x[5]); m[3].process (x[6], x[7]);
+        }
+        static double loudS (const std::array<sk::LoudMeter, 4>& m)
+        {
+            double p = 0.0;
+            for (auto& mt : m) { const double l = mt.shortTerm(); if (l > -150.0) p += std::pow (10.0, (l + 0.691) / 10.0); }
+            return p > 0.0 ? -0.691 + 10.0 * std::log10 (p) : -200.0;
         }
         static double loud (const std::array<sk::LoudMeter, 4>& m)
         {
@@ -336,9 +419,17 @@ namespace trm
         std::array<sk::LoudMeter, 4> meterIn, meterOut;
         // Auto Balance
         static constexpr int kBalBlock = 256;
-        static constexpr double kBalGate = -60.0;   // LUFS: below it a side counts as silent
-        bool balOn = false, balSeen = false; double balRange = 6.0, balEst = 0.0, balG[2] = { 1.0, 1.0 }, cBal = 0.001, aBal = 0.001; int balCnt = 0;
-        std::array<sk::LoudMeter, 2> balMeter;
+        static constexpr double kBalGate = 1.0e-7;   // power (about -70 dBFS RMS): below it a side counts as silent
+        bool balOn = false, balSeen = false, balHold = false; double balRange = 12.0, balEst = 0.0, balG[2] = { 1.0, 1.0 }, cBal = 0.001, aBal = 0.001; int balCnt = 0, balN = 0, balNeed = 1;
+        double balP[2] = {}, balX[2] = {}, balY[2] = {}, cBalP = 0.001, balR = 0.99;
+        // 0.4.0: a level and a delay for every channel, M/S on the surrounds, the limiter, the output loudness and true peak
+        double gl[8] = { 1, 1, 1, 1, 1, 1, 1, 1 }, glT[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+        double dc[8] = {}, dcT[8] = {};
+        std::array<std::vector<double>, 8> dring; int dwpos = 0;
+        bool surrOn = false; double surrMono = -1.0; sk::Biquad hpSurr[2][2];
+        bool limOn = false; double ceilLin = 0.89, limG = 1.0, limRed = 0.0, cLimRel = 0.001;
+        double hist[8][4] = {}, tpHold = 0.0, tpNow = 0.0;
+        std::array<sk::LoudMeter, 4> meterLd;
         // meters
         double pk[8] = {}, rms[8] = {}, inPkS[8] = {}, pkFall = 0.9999, inPkAll = 0.0, outPkAll = 0.0;
         double sLL = 0.0, sRR = 0.0, sLR = 0.0;

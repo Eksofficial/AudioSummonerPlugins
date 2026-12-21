@@ -8,3 +8,4 @@ summoner_add_plugin(Trim Trim "Tools|Analyzer"
     ${CMAKE_CURRENT_LIST_DIR}/Source/TrimDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/TrimParams.h
 )
+target_compile_definitions(Trim PUBLIC SK_LIGHT_PARCHMENT=1)

@@ -22,6 +22,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <sstream>
 #include <string>
@@ -32,9 +33,13 @@ namespace scr
     // UI events (the dropped sound's print comes over in pieces)
     enum Event { evPrintBegin = 1, evPrintData = 2, evPrintEnd = 3, evClearPrint = 4 };
 
-    class Dsp
+    // one scoured channel pair (or one channel): the whole engine; the Dsp below runs one of these for every pair of the track
+    class Dsp;
+    class Core
     {
+        friend class Dsp;
     public:
+        int idx = 0;
         static constexpr int kBands = Spectral::kBands, kMaxBins = 4097;
         struct View
         {
@@ -48,7 +53,7 @@ namespace scr
             double sr = 48000.0;
         };
 
-        Dsp() { stage.assign ((size_t) kMaxBins, -200.0f); }
+        Core() { stage.assign ((size_t) kMaxBins, -200.0f); }
 
         void prepare (double sampleRate)
         {
@@ -88,15 +93,12 @@ namespace scr
         void setOutput (sk::OutMode, double) {}
         void command (int) {}
         int getLatencySamples() const { return LT + N; }
-        void setLayoutMask (int m)
+        // the channels this core scours (b = -1: one channel), the ghost pair's channels (-1: none), and the track's mask
+        void setChannels (int m, int a, int b, int g0, int g1)
         {
             mask = m == 0 ? 3 : m;
-            int list[8], n = 0;
-            for (int c = 0; c < 8; ++c) if ((mask >> c) & 1) list[n++] = c;
-            slots = n;
-            if ((mask & 3) == 3) { chA = 0; chB = 1; stereo = true; }
-            else { chA = n > 0 ? list[0] : 0; chB = -1; stereo = false; }
-            gp0 = n >= 4 ? list[2] : -1; gp1 = n >= 4 ? list[3] : -1;
+            int n = 0; for (int c = 0; c < 8; ++c) if ((mask >> c) & 1) ++n;
+            slots = n; chA = a; chB = b < 0 ? 0 : b; stereo = b >= 0; gp0 = g0; gp1 = g1;
             weightsDirty = true;
         }
 
@@ -130,6 +132,7 @@ namespace scr
             weightsDirty = false;
         }
 
+        bool ghostActive() const { return ghostPairActive; }
         void event (int type, float a, float b, float c)
         {
             if (type == evPrintBegin) { stageSr = a; stageK = std::clamp ((int) b, 2, kMaxBins); std::fill (stage.begin(), stage.end(), -200.0f); }
@@ -139,19 +142,20 @@ namespace scr
         }
 
         // the learned and dropped prints are saved with the session
-        std::string saveExtra() const
+        std::string saveExtra (bool header = true) const
         {
-            std::string out = "scour1\n";
+            std::string out = header ? "scour1\n" : "";
+            const std::string sfx = idx > 0 ? "@" + std::to_string (idx) : std::string();
             char buf[48];
             auto line = [&] (const char* tag, int c)
             {
                 std::vector<float> db; spec.printDb (c, db);
-                std::snprintf (buf, sizeof buf, "%s %.1f %d", tag, spec.rate(), (int) db.size()); out += buf;
+                std::snprintf (buf, sizeof buf, "%s%s %.1f %d", tag, sfx.c_str(), spec.rate(), (int) db.size()); out += buf;
                 for (float x : db) { std::snprintf (buf, sizeof buf, " %.2f", (double) x); out += buf; }
                 out += "\n";
             };
             if (spec.learnedValid) { line ("L0", 0); line ("L1", 1); }
-            if (spec.dropValid) line ("D", 2);
+            if (spec.dropValid && idx == 0) line ("D", 2);
             return out;
         }
         bool loadExtra (const std::string& text)
@@ -168,8 +172,10 @@ namespace scr
                 std::vector<float> db ((size_t) k);
                 for (auto& x : db) is >> x;
                 if (! is) break;
-                if (tag == "L0") { stL[0] = db; stSr = r; got |= 1; }
-                else if (tag == "L1") { stL[1] = db; stSr = r; got |= 2; }
+                int owner = 0; const auto at = tag.find ('@');
+                if (at != std::string::npos) { owner = std::atoi (tag.c_str() + at + 1); tag.resize (at); }
+                if (tag == "L0" && owner == idx) { stL[0] = db; stSr = r; got |= 1; }
+                else if (tag == "L1" && owner == idx) { stL[1] = db; stSr = r; got |= 2; }
                 else if (tag == "D") { stD = db; stDSr = r; got |= 4; }
             }
             pendLearned = (got & 3) == 3 ? 1 : -1;
@@ -188,7 +194,7 @@ namespace scr
             vw.clicksPerSec = (float) clkRate; vw.cracklesPerSec = (float) crkRate; vw.humRemoved = (float) humLevel;
             vw.source = spec.sourceInUse; vw.learning = spec.set.learn; vw.learnedValid = spec.learnedValid; vw.droppedValid = spec.dropValid;
             vw.learnSec = (float) (spec.learnFrames * (N / 4) / sr);
-            vw.mask = mask; vw.slots = slots; vw.ghostPairOk = gp0 >= 0; vw.flushing = flush > 0 || fade < 1.0;
+            vw.mask = mask; vw.slots = slots; vw.ghostPairOk = gp0 >= 0 || ghostPossible; vw.flushing = flush > 0 || fade < 1.0;
             vw.latencyMs = (float) (1000.0 * (LT + N) / sr); vw.sr = sr;
         }
 
@@ -272,7 +278,7 @@ namespace scr
             }
             if (ghostPairActive)
             {
-                o[gp0] = gh[0]; o[gp1] = stereo ? gh[1] : gh[0];
+                ghOut[0] = gh[0]; ghOut[1] = stereo ? gh[1] : gh[0];   // the Dsp adds them to the track's channels 3 and 4
                 op = std::max ({ op, std::abs (gh[0]), std::abs (gh[1]) });
             }
             inPk = std::max (ip, inPk * 0.9997); outPk = std::max (op, outPk * 0.9997);
@@ -299,7 +305,7 @@ namespace scr
 
         void resetPipes()
         {
-            spec.reset();
+            spec.flushAudio();   // (the noise the tracker has learned stays)
             for (auto& c : clk) c.reset();
             for (auto& h : hum) h.reset();
             for (auto& d : origD) d.clear();
@@ -368,6 +374,8 @@ namespace scr
         double wTmT[kModules] = {}, wTm[kModules] = {}, wTgT[kModules] = {}, wTg[kModules] = {};
         int clickW = 96, mainsSel = 0, humHarm = 8, humCnt = 0; double humFine = 0.0, humWidth = 2.0, crackle = 0.0, humF0 = 50.0, humLevel = 0.0;
         bool curTimeFirst = true, curClicksFirst = true; double fade = 1.0; int flush = 0;
+        double ghOut[2] = {};
+        bool ghostPossible = false;
         double inPk = 0.0, outPk = 0.0, clkRate = 0.0, crkRate = 0.0; int statN = 0;
         // prints coming in
         std::vector<float> stage; double stageSr = 0.0; int stageK = 0;
@@ -380,5 +388,77 @@ namespace scr
             Flag& operator= (const Flag& o) { v.store (o.v.load()); return *this; }
         };
         Flag staged;
+    };
+
+    // the engine the kit sees: a Core for every pair of the track (front, centre, surround, rear), the LFE passing through
+    class Dsp
+    {
+    public:
+        using View = Core::View;
+        static constexpr int kBands = Core::kBands, kMaxBins = Core::kMaxBins;
+        Dsp() { cores.resize (4); for (int i = 0; i < 4; ++i) cores[(size_t) i].idx = i; }
+
+        void prepare (double sr) { for (auto& c : cores) c.prepare (sr); }
+        void reset() { for (auto& c : cores) c.reset(); }
+        void regenerate (unsigned int) {}
+        void setOutput (sk::OutMode, double) {}
+        void command (int) {}
+        int getLatencySamples() const { return cores[0].getLatencySamples(); }
+        void setParams (const float* v) { for (auto& c : cores) c.setParams (v); }
+        void event (int type, float a, float b, float c) { for (auto& k : cores) k.event (type, a, b, c); }
+        std::string saveExtra() const
+        {
+            std::string s = cores[0].saveExtra (true);
+            for (int j = 1; j < nJobs; ++j) s += cores[(size_t) j].saveExtra (false);
+            return s;
+        }
+        bool loadExtra (const std::string& text)
+        {
+            bool ok = true;
+            for (auto& c : cores) ok = c.loadExtra (text) && ok;
+            return ok;
+        }
+        void fillView (View& vw) const { cores[0].fillView (vw); vw.slots = nSlots; vw.mask = mask; }
+
+        void setLayoutMask (int m)
+        {
+            mask = m == 0 ? 3 : m;
+            int list[8], n = 0;
+            for (int c = 0; c < 8; ++c) if ((mask >> c) & 1) list[n++] = c;
+            nSlots = n;
+            const int g0 = n >= 4 ? list[2] : -1, g1 = n >= 4 ? list[3] : -1;
+            nJobs = 0;
+            for (int c = 0; c < 8; ++c) owner[c] = -1;
+            auto job = [&] (int a, int b)
+            {
+                owner[a] = nJobs; if (b >= 0) owner[b] = nJobs;
+                cores[(size_t) nJobs].setChannels (mask, a, b, nJobs == 0 ? g0 : -1, nJobs == 0 ? g1 : -1);
+                ++nJobs;
+            };
+            auto has = [&] (int c) { return (mask >> c) & 1; };
+            if (has (0) && has (1)) job (0, 1); else if (has (0)) job (0, -1); else if (has (1)) job (1, -1);
+            if (has (2)) job (2, -1);
+            if (has (4) && has (5)) job (4, 5); else if (has (4)) job (4, -1); else if (has (5)) job (5, -1);
+            if (has (6) && has (7)) job (6, 7); else if (has (6)) job (6, -1); else if (has (7)) job (7, -1);
+            if (nJobs == 0) job (list[0], -1);   // only an LFE: scour it
+            for (int j = 0; j < nJobs; ++j) cores[(size_t) j].ghostPossible = g0 >= 0;
+            gp0 = nJobs > 0 ? g0 : -1; gp1 = g1;
+        }
+
+        void process (double inL, double inR, double* o) { double i8[8] = { inL, inR }; processMulti (i8, 2, o); }
+        void processMulti (const double* in, int n, double* o)
+        {
+            double t[4][8];
+            for (int j = 0; j < nJobs; ++j) cores[(size_t) j].processMulti (in, n, t[j]);
+            for (int c = 0; c < 8; ++c) o[c] = ((mask >> c) & 1) ? t[owner[c] >= 0 ? owner[c] : 0][c] : 0.0;
+            if (cores[0].ghostActive() && gp0 >= 0)   // the Ghosts join whatever the track already carries on its channels 3 and 4
+            {
+                o[gp0] += cores[0].ghOut[0]; o[gp1] += cores[0].ghOut[1];
+            }
+        }
+
+    private:
+        std::vector<Core> cores;
+        int mask = 3, nSlots = 2, nJobs = 1, gp0 = -1, gp1 = -1, owner[8] = {};
     };
 }

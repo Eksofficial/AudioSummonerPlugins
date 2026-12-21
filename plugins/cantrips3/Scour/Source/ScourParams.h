@@ -159,7 +159,7 @@ namespace scr
                              return "What this module removed, back in at this level (the bottom is off). With Ghost Out on Channels 3-4 it goes there instead, on its own pair.";
             case pMorph:     return "One control from the original (0) through the scoured sound (50, the normal output) to only what was removed (100).";
             case pOrder:     return "The order of the chain. De-reverb before or after Denoise changes the result. The time stage (De-click, Crackle & Hum) runs before or after the three spectral modules.";
-            case pGhostOut:  return "Mix: the Ghosts are blended into the output. Channels 3-4: the Ghosts go out on the track's third and fourth channels (a 4-channel, 5.1 or 7.1 track), the clean sound on 1 and 2.";
+            case pGhostOut:  return "Mix: the Ghosts are blended into the output. Channels 3-4: the Ghosts are added to the track's third and fourth channels (a 4-channel, 5.1 or 7.1 track: on 5.1 that is the Centre and the LFE, so use it on a stereo bed or a quad track), the clean sound stays on 1 and 2.";
             case pOutput:    return "Output level.";
             case pNzSource:  return "Adaptive: follows the noise floor by itself. Learned: the print made with LEARN. Dropped: the average spectrum of a sound you dropped on the window, subtracted as if it were noise.";
             case pNzLearn:   return "While on, Denoise listens and builds a print of the noise: play a part with only the noise, then turn it off. The print is saved with the session.";

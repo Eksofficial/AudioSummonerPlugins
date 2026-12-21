@@ -221,7 +221,7 @@ int main()
         }
         // the range: 10 dB apart with Balance Range 6 comes 6 dB closer
         {
-            Rig r; r.set (pAutoBal, 1.0f);
+            Rig r; r.set (pAutoBal, 1.0f); r.set (pBalRange, 6.0f);
             const double k = std::pow (10.0, -10.0 / 20.0);
             runPair (r, 12.0, [&] (int, double& a, double& b) { const double s = nd (rng); a = s; b = s * k; }, l, rr);
             check (std::abs (db (l / rr) - 4.0) < 0.5, "auto balance: range 6 leaves 4 of 10 dB", db (l / rr));
@@ -252,6 +252,81 @@ int main()
             Rig r; r.set (pAutoBal, 1.0f);
             runPair (r, 8.0, [&] (int, double& a, double& b) { a = nd (rng); b = nd (rng); }, l, rr);
             check (std::abs (db (l / 0.2)) < 0.3 && std::abs (db (rr / 0.2)) < 0.3, "auto balance: an even pair stays", db (l / 0.2), db (rr / 0.2));
+        }
+    }
+    // 14c. 0.4.0: Auto Balance on real-world shapes, Hold, the limiter, per-channel level and delay, M/S on surrounds, loudness and true peak
+    {
+        auto rmsOf = [&] (Rig& r, int secs, auto&& gen, double& eL, double& eR)
+        {
+            const int n = secs * (int) sr; double a = 0, b = 0, o[8];
+            for (int i = 0; i < n; ++i) { double in[8] = {}; gen (i, in[0], in[1]); r.run (in, o); if (i >= n - (int) sr) { a += o[0] * o[0]; b += o[1] * o[1]; } }
+            eL = std::sqrt (a / sr); eR = std::sqrt (b / sr);
+        };
+        double l, rr;
+        // a bright left and a dark right, the right 6 dB lower in plain level: K-weighting would have judged the bright side louder
+        {
+            Rig r; r.set (pAutoBal, 1.0f);
+            double lp = 0.0;
+            rmsOf (r, 8, [&] (int, double& a, double& b) { const double s = nd (rng); lp += (s - lp) * 0.1; a = lp * 3.0; b = s * 0.3; }, l, rr);
+            Dsp::View vw; r.d.fillView (vw);
+            check (std::abs (db (l / rr)) < 1.0, "balance 0.4: a bright and a dark side evened by plain level", db (l / rr));
+        }
+        // a 2 s clip: learns inside it (a running mean, no 3 s wait)
+        {
+            Rig r; r.set (pAutoBal, 1.0f);
+            const double k = std::pow (10.0, -8.0 / 20.0);
+            rmsOf (r, 2, [&] (int, double& a, double& b) { const double s = nd (rng); a = s; b = s * k; }, l, rr);
+            check (std::abs (db (l / rr)) < 2.0, "balance 0.4: a 2 s clip is mostly evened (within 2 dB of 8)", db (l / rr));
+        }
+        // Hold: what was learned stays when the sound changes
+        {
+            Rig r; r.set (pAutoBal, 1.0f);
+            const double k = std::pow (10.0, -6.0 / 20.0);
+            rmsOf (r, 6, [&] (int, double& a, double& b) { const double s = nd (rng); a = s; b = s * k; }, l, rr);
+            r.set (pBalHold, 1.0f);
+            rmsOf (r, 6, [&] (int, double& a, double& b) { const double s = nd (rng); a = s; b = s; }, l, rr);
+            check (std::abs (db (l / rr) + 6.0) < 1.0, "balance 0.4: Hold keeps the learned 6 dB on an even pair", db (l / rr));
+            Dsp::View vw; r.d.fillView (vw);
+            check (vw.balHeard && std::abs (vw.balEstDb - 6.0f) < 1.0f, "balance 0.4: the view shows the measured 6 dB", vw.balEstDb);
+        }
+        // the limiter
+        {
+            Rig r; r.set (pGain, 12.0f); r.set (pLimit, 1.0f); r.set (pCeil, -3.0f);
+            double mx = 0.0, o[8]; const double ceil = std::pow (10.0, -3.0 / 20.0);
+            for (int i = 0; i < 96000; ++i) { double in[8] = { 0.9 * nd (rng), 0.9 * nd (rng) }; r.run (in, o); mx = std::max ({ mx, std::abs (o[0]), std::abs (o[1]) }); }
+            check (mx <= ceil + 1.0e-9, "limiter: never past the ceiling", mx);
+            Dsp::View vw; r.d.fillView (vw); check (vw.limDb < -1.0f, "limiter: the view shows the reduction", vw.limDb);
+            Rig q; q.set (pGain, 12.0f); double m2 = 0.0; for (int i = 0; i < 96000; ++i) { double in[8] = { 0.9 * nd (rng), 0.9 * nd (rng) }; q.run (in, o); m2 = std::max (m2, std::abs (o[0])); }
+            check (m2 > 1.5, "limiter off: the old sound (no limiting)", m2);
+        }
+        // a level per channel, a delay per channel
+        {
+            Rig r (sr, 0x3F); r.set (pLvl2, -6.0f); r.set (pDly4, 5.0f);
+            double o[8], c = 0.0; int first = -1;
+            for (int i = 0; i < 48000; ++i)
+            {
+                double in[8] = { 0, 0, 0.5, 0, i == 20000 ? 1.0 : 0.0, 0 }; r.run (in, o);
+                if (i > 40000) c = std::max (c, std::abs (o[2]));
+                if (first < 0 && i > 19000 && std::abs (o[4]) > 0.5) first = i;
+            }
+            check (std::abs (db (c / 0.5) + 6.0) < 0.1, "level per channel: the centre -6 dB", db (c / 0.5));
+            check (first == 20000 + (int) std::lround (0.005 * sr), "delay per channel: the surround 5 ms later", first);
+        }
+        // M/S on surrounds: Width 0 makes the surround pair mono, only when asked
+        {
+            Rig r (sr, 0x3F); r.set (pWidth, 0.0f); double o[8], d0 = 0.0, d1 = 0.0;
+            for (int i = 0; i < 24000; ++i) { double in[8] = { 0, 0, 0, 0, nd (rng), nd (rng) }; r.run (in, o); if (i > 12000) d0 = std::max (d0, std::abs (o[4] - o[5])); }
+            r.set (pSurrMs, 1.0f);
+            for (int i = 0; i < 24000; ++i) { double in[8] = { 0, 0, 0, 0, nd (rng), nd (rng) }; r.run (in, o); if (i > 12000) d1 = std::max (d1, std::abs (o[4] - o[5])); }
+            check (d0 > 0.1 && d1 < 1.0e-6, "M/S on surrounds: off leaves the pair, on narrows it", d0, d1);
+        }
+        // loudness and true peak: a full-scale 1 kHz sine reads about -3 LUFS, its true peak 0 dB
+        {
+            Rig r; double o[8];
+            for (int i = 0; i < 4 * 48000; ++i) { const double s = std::sin (6.283185307 * 1000.0 * i / sr); double in[8] = { s, s }; r.run (in, o); }
+            Dsp::View vw; r.d.fillView (vw);
+            check (std::abs (vw.lufsM + 0.7) < 1.5 && std::abs (vw.lufsS + 0.7) < 1.5 || std::abs (vw.lufsM + 3.7) < 1.5, "loudness: a full-scale sine reads sensibly", vw.lufsM, vw.lufsS);
+            check (std::abs (vw.tpDb) < 0.3, "true peak: a full-scale sine reads 0 dB", vw.tpDb);
         }
     }
     // 15. a mono track (the centre slot alone) passes; NaN in is silence

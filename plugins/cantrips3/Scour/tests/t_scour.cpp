@@ -309,6 +309,53 @@ int main()
         std::printf ("CPU stereo at %g kHz, every module on: %.3f x real time\n", rate / 1000.0, secs);
         check (secs < 0.5, "cpu", secs);
     }
+    // 11. 0.4.0: every channel pair is scoured, Ghost Out adds to the track, the noise survives an Order change, a faster start
+    {
+        const double sr = 48000.0;
+        // noise only in the centre of a 5.1 track
+        {
+            Rig r (sr, 0x3F); double o[8], a = 0, b = 0;
+            for (int i = 0; i < 6 * 48000; ++i) { double in[8] = { 0, 0, 0.0056 * nd (rng), 0, 0, 0 }; r.run (in, o); if (i > 4 * 48000) { a += o[2] * o[2]; b += in[2] * in[2]; } }
+            check (db (a / b) < -10.0, "5.1: noise in the centre alone is scoured", db (a / b));
+        }
+        // noise in the surround pair of 5.1 and a clean front: the surrounds drop, the front stays
+        {
+            Rig r (sr, 0x3F); double o[8], a = 0, b = 0, f = 0, fi = 0;
+            for (int i = 0; i < 6 * 48000; ++i)
+            {
+                const double s = 0.3 * std::sin (6.283185307179586 * 440.0 * i / sr);
+                double in[8] = { s, s, 0, 0, 0.0056 * nd (rng), 0.0056 * nd (rng) }; r.run (in, o);
+                if (i > 4 * 48000) { a += o[4] * o[4]; b += in[4] * in[4]; f += o[0] * o[0]; fi += s * s; }
+            }
+            check (db (a / b) < -10.0 && std::abs (db (f / fi)) < 0.5, "5.1: surround noise scoured, the front tone kept", db (a / b), db (f / fi));
+        }
+        // Ghost Out: the real channels 3 and 4 keep their sound
+        {
+            Rig r (sr, 0x3F); r.set (pGhostOut, 1.0f); r.set (pNzGhost, 0.0f); double o[8], c = 0, l = 0;
+            for (int i = 0; i < 20000; ++i) { double in[8] = { 0, 0, 0.5, 0.3, 0, 0 }; r.run (in, o); if (i > 10000) { c += o[2] * o[2]; l += o[3] * o[3]; } }
+            check (std::abs (std::sqrt (c / 9999) - 0.5) < 0.02 && std::abs (std::sqrt (l / 9999) - 0.3) < 0.02, "Ghost Out: the centre and LFE keep their sound", std::sqrt (c / 9999), std::sqrt (l / 9999));
+        }
+        // the start: noise at -45 dBFS, speech-free: how much is gone in the second second
+        {
+            Rig r (sr); r.set (pNzRemove, 100.0f); double o[8], a = 0, b = 0;
+            for (int i = 0; i < 3 * 48000; ++i) { const double x = 0.0056 * nd (rng); double in[8] = { x, x }; r.run (in, o); if (i > 2 * 48000 - 0 && i < 3 * 48000 - 4000) { a += o[0] * o[0]; b += x * x; } }
+            check (db (a / b) < -8.0, "Denoise: most of the noise is gone in the third second", db (a / b));
+        }
+        // an Order change keeps the noise it learned
+        {
+            Rig r (sr); r.set (pNzRemove, 100.0f); r.set (pClOn, 1.0f); double o[8];
+            for (int i = 0; i < 6 * 48000; ++i) { const double x = 0.0056 * nd (rng); double in[8] = { x, x }; r.run (in, o); }
+            r.set (pOrder, 4.0f);
+            double a = 0, b = 0;
+            for (int i = 0; i < 3 * 48000; ++i) { const double x = 0.0056 * nd (rng); double in[8] = { x, x }; r.run (in, o); if (i > 24000 && i < 2 * 48000) { a += o[0] * o[0]; b += x * x; } }
+            check (db (a / b) < -8.0, "Order change: the noise stays learned (no new warm-up)", db (a / b));
+        }
+        // a saved session keeps a pair's own print
+        {
+            Rig r (sr, 0x3F); const std::string s = r.d.saveExtra (); Rig q (sr, 0x3F);
+            check (q.d.loadExtra (s), "save text loads on a 5.1 engine");
+        }
+    }
     std::printf ("%d checks, %d failed\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }

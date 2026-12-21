@@ -51,7 +51,7 @@ juce::AudioProcessorEditor* TrimTraits::createEditor (sk::SkProcessorBase& p)
 // the meters down one side of the screen: a thin bar per channel, RMS filled and the peak as a line (in on the left, out on the right)
 void TrimStage::meters (juce::Graphics& g, juce::Rectangle<float> r, bool out)
 {
-    const auto& P = pal();
+    const auto& P = sk::rite::screenOrPal();
     int ch[8]; int n = 0;
     for (int c = 0; c < 8; ++c) if (hasSlot (c)) ch[n++] = c;
     if (n == 0) return;
@@ -79,7 +79,7 @@ void TrimStage::meters (juce::Graphics& g, juce::Rectangle<float> r, bool out)
 // the goniometer: Side across, Mid up (a mono sound is a vertical line, anti-phase a flat one)
 void TrimStage::gonio (juce::Graphics& g, juce::Rectangle<float> r)
 {
-    const auto& P = pal();
+    const auto& P = sk::rite::screenOrPal();
     const float side = juce::jmin (r.getWidth(), r.getHeight());
     const auto sq = juce::Rectangle<float> (side, side).withCentre (r.getCentre());
     const float cx = sq.getCentreX(), cy = sq.getCentreY(), R = side * 0.5f - 4.0f;
@@ -94,16 +94,20 @@ void TrimStage::gonio (juce::Graphics& g, juce::Rectangle<float> r)
     g.drawText ("R", juce::Rectangle<float> (cx + R * 0.74f - 8.0f, cy - R * 0.74f - 2.0f, 16.0f, 10.0f), juce::Justification::centred, false);
     g.drawText ("S", juce::Rectangle<float> (sq.getRight() - 18.0f, cy + 2.0f, 12.0f, 10.0f), juce::Justification::centred, false);
     if (! haveView) return;
-    float mx = 1.0e-4f;
-    for (int i = 0; i < Dsp::kGonio; ++i) mx = juce::jmax (mx, std::abs (view.gx[i]), std::abs (view.gy[i]));
-    const float k = R / std::sqrt (juce::jmax (0.02f, mx));
+    // a fixed scale: the radius is R * sqrt (level), so the rings are -12 dB (half way) and -24 dB (a quarter); full scale reaches the edge
+    const float k = R;
+    g.setColour (P.line.withAlpha (0.45f));
+    g.drawEllipse (cx - R * 0.5f, cy - R * 0.5f, R, R, 0.8f); g.drawEllipse (cx - R * 0.25f, cy - R * 0.25f, R * 0.5f, R * 0.5f, 0.8f);
+    g.setColour (P.dim); g.setFont (mono (7.0f));
+    g.drawText ("-12", juce::Rectangle<float> (cx + R * 0.5f * 0.7071f + 1.0f, cy + R * 0.5f * 0.7071f - 4.0f, 18.0f, 9.0f), juce::Justification::left, false);
+    g.drawText ("-24", juce::Rectangle<float> (cx + R * 0.25f * 0.7071f + 1.0f, cy + R * 0.25f * 0.7071f - 4.0f, 18.0f, 9.0f), juce::Justification::left, false);
     for (int j = 0; j < Dsp::kGonio; ++j)
     {
         const int i = (view.gpos + j) % Dsp::kGonio;
         const float sx = view.gx[i], my = view.gy[i];
         const float m = std::sqrt (sx * sx + my * my);
         if (m < 1.0e-6f) continue;
-        const float s = k * std::sqrt (m) / m;
+        const float s = k * std::sqrt (juce::jmin (1.0f, m)) / m;
         const float age = (float) j / (float) Dsp::kGonio;
         g.setColour (P.accent2.withAlpha (0.12f + 0.75f * age));
         g.fillRect (cx + sx * s - 0.8f, cy - my * s - 0.8f, 1.6f, 1.6f);
@@ -112,7 +116,7 @@ void TrimStage::gonio (juce::Graphics& g, juce::Rectangle<float> r)
 
 void TrimStage::paint (juce::Graphics& g)
 {
-    const auto& P = pal();
+    const auto& P = sk::rite::screenOrPal();
     const auto r = getLocalBounds().toFloat();
     sk::rite2::drawWell (g, r);
     meters (g, { 10.0f, 10.0f, 34.0f, 220.0f }, false);
@@ -226,7 +230,8 @@ TrimEditor::TrimEditor (TrimProcessor& p)
         if (typed.getParam (pAutoBal) > 0.5f)
         {
             const float f = stage.view.balFixDb;
-            t << (t.isEmpty() ? "" : " . ") << (std::abs (f) < 0.05f ? juce::String ("L = R") : (f > 0.0f ? "R +" : "L +") + juce::String (std::abs (f), 1));
+            if (! stage.view.balHeard) t << (t.isEmpty() ? "" : " . ") << "listening";
+            else t << (t.isEmpty() ? "" : " . ") << (std::abs (f) < 0.05f ? juce::String ("L = R") : (f > 0.0f ? "R +" : "L +") + juce::String (std::abs (f), 1) + " (L-R " + juce::String (stage.view.balEstDb, 1) + ")");
         }
         return t;
     };
@@ -236,6 +241,7 @@ TrimEditor::TrimEditor (TrimProcessor& p)
         m.addItem (1, "Auto Gain", true, typed.getParam (pAuto) > 0.5f);
         m.addItem (2, "Auto Balance (left against right)", true, typed.getParam (pAutoBal) > 0.5f);
         m.addSeparator();
+        m.addItem (4, "Hold Balance (freeze what it learned)", true, typed.getParam (pBalHold) > 0.5f);
         m.addItem (3, "Balance Range...");
     };
     au.pickFn = [this] (int r)
@@ -243,6 +249,7 @@ TrimEditor::TrimEditor (TrimProcessor& p)
         if (r == 1) typed.setParamFromUi (pAuto, typed.getParam (pAuto) > 0.5f ? 0.0f : 1.0f);
         if (r == 2) typed.setParamFromUi (pAutoBal, typed.getParam (pAutoBal) > 0.5f ? 0.0f : 1.0f);
         if (r == 3) openSettingsPage (0);
+        if (r == 4) typed.setParamFromUi (pBalHold, typed.getParam (pBalHold) > 0.5f ? 0.0f : 1.0f);
     };
 
     // the knobs: Mid, Width, Side
@@ -262,14 +269,24 @@ TrimEditor::TrimEditor (TrimProcessor& p)
     // the gear: Balance Range, the Fader's glide, the mutes, DC and the swaps, then every channel's flip
     firstPageTitle ("Settings");
     setting (pBalRange);
+    setting (pBalHold);
+    setting (pLimit);
+    setting (pCeil);
     setting (pGlide);
-    setting (pMidMute);
-    setting (pSideMute);
     setting (pDc);
     setting (pSwapLR);
     setting (pSwapMS);
+    settingsPage ("Mid/side");
+    setting (pMidMute);
+    setting (pSideMute);
+    setting (pSurrMs);
     settingsPage ("Polarity by channel");
     for (int c = 0; c < 8; ++c) setting (pFlip0 + c);
+    settingsPage ("Level by channel");
+    for (int c = 0; c < 8; ++c) setting (pLvl0 + c);
+    settingsPage ("Delay by channel");
+    for (int c = 2; c < 8; ++c) setting (pDly2 + c - 2);
+    enableLightMode (trimPalette);
 }
 
 void TrimEditor::tick()
@@ -282,7 +299,9 @@ void TrimEditor::status (juce::String& s)
     if (! stage.haveView) return;
     const auto& v = stage.view;
     const float out = juce::jmax (v.outPk[0], v.outPk[1]);
-    s = "Out peak " + dbText (out) + " dB";
+    s = "Out peak " + dbText (out) + " dB   .   TP " + juce::String (v.tpDb, 1) + "   .   " + juce::String (juce::jmax (-99.9f, v.lufsM), 1) + " LUFS-M  " + juce::String (juce::jmax (-99.9f, v.lufsS), 1) + " S";
+    if (typed.getParam (pLimit) > 0.5f && v.limDb < -0.1f) s << "   .   Limiter " << juce::String (v.limDb, 1) << " dB";
+    else if (v.tpDb > 0.0f) s << "   .   OVER";
     const int ck = (int) std::lround (typed.getParam (pCheck));
     if (ck > 0) s << "   .   Listening: " << kCheckNames[juce::jlimit (0, 3, ck)] << " fold";
     if (typed.getParam (pMidSolo) > 0.5f) s << "   .   Mid solo";

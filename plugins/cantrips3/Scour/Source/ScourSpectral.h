@@ -163,6 +163,17 @@ namespace scr
             for (auto& r : dRem) for (auto& d : r) d = -120.0f;
             for (auto& d : dPrint) d = -120.0f;
         }
+        // empty the audio queues and the reverb memory but keep what the noise tracker has learned (a change of Order must not forget the room)
+        void flushAudio()
+        {
+            for (int c = 0; c < 2; ++c)
+            {
+                std::fill (inQ[c].begin(), inQ[c].end(), 0.0);
+                for (int o = 0; o < 3; ++o) { std::fill (acc[o][c].begin(), acc[o][c].end(), 0.0); std::fill (outQ[o][c].begin(), outQ[o][c].end(), 0.0); }
+                std::fill (rvPs[c].begin(), rvPs[c].end(), 0.0); std::fill (rvG[c].begin(), rvG[c].end(), 1.0); std::fill (rvHist[c].begin(), rvHist[c].end(), 0.0);
+            }
+            cnt = 0; esEnv = 0.0; esRed = 0.0;
+        }
         int latency() const { return N; }
         int fftSize() const { return N; }
 
@@ -343,7 +354,7 @@ namespace scr
                 for (int k = 0; k < K; ++k)
                 {
                     const double P = pw[c][(size_t) k];
-                    if (nzFirst) { S[(size_t) k] = P; Sub[(size_t) k] = P; for (int u = 0; u < kSubs; ++u) Mins[(size_t) (u * K + k)] = P; }
+                    if (nzFirst) { S[(size_t) k] = P; Sub[(size_t) k] = P; for (int u = 0; u < kSubs; ++u) Mins[(size_t) (u * K + k)] = 1.0e30; }   // (the past windows are empty until they fill: a loud first frame is forgotten in a quarter second, not a second and a half)
                     else if (! set.freeze)
                     {
                         // minimum statistics: the smoothed power's minimum in this quarter second and the five before it
@@ -374,7 +385,7 @@ namespace scr
                 smoothGains (nzG[c], nzOut[c], set.smooth);
             }
             if (newSub) subIdx = (subIdx + 1) % kSubs;
-            nzFirst = false;
+            if (frame > N / hop) nzFirst = false;   // (the first frames are part empty: their tiny power would be the "minimum" for a second and a half)
         }
 
         // a steady tone is a minimum too: cap the adaptive estimate at twice the median of the bins around it (48 bins), so tones stay

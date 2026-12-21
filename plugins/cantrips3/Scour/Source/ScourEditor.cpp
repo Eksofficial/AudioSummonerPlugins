@@ -44,9 +44,11 @@ namespace
         "Morph (at the foot) slides from the original (0) through the scoured sound (50) to only what was removed (100). Latency is about 64 ms at 48 kHz.";
 }
 
+namespace { void scourPalette() { sk::rite2::slate (juce::Colour (0xffffa94d), juce::Colour (0xffffe2b8), juce::Colour (0xffffb766)); } }
+
 juce::AudioProcessorEditor* ScourTraits::createEditor (sk::SkProcessorBase& p)
 {
-    sk::rite2::slate (juce::Colour (0xffffa94d), juce::Colour (0xffffe2b8), juce::Colour (0xffffb766));
+    scourPalette();
     return sk::rite2::makeEditor<ScourEditor> (static_cast<ScourProcessor&> (p));
 }
 
@@ -60,7 +62,7 @@ juce::Point<float> ScourStage::nodeAt (int slot) const
 // the chain: a node per module in the order they run, lit when on, ringed when picked
 void ScourStage::chain (juce::Graphics& g, juce::Rectangle<float> r)
 {
-    const auto& P = pal();
+    const auto& P = sk::rite::screenOrPal();
     const auto ch = chainOf ((int) std::lround (typed.getParam (pOrder)));
     juce::Path line;
     line.startNewSubPath (r.getX() + 6.0f, nodeAt (0).y);
@@ -102,7 +104,7 @@ void ScourStage::mouseDown (const juce::MouseEvent& e)
 // the spectrum: in (dim), out (bright), the removed parts filled in each module's colour, the print dashed, the hum's harmonics as ticks
 void ScourStage::spectrum (juce::Graphics& g, juce::Rectangle<float> r)
 {
-    const auto& P = pal();
+    const auto& P = sk::rite::screenOrPal();
     const auto a = r.withTrimmedBottom (12.0f);
     const float lo = std::log (30.0f), hi = std::log (20000.0f);
     auto fx = [&] (float f) { return a.getX() + a.getWidth() * (std::log (juce::jlimit (30.0f, 20000.0f, f)) - lo) / (hi - lo); };
@@ -148,7 +150,7 @@ void ScourStage::spectrum (juce::Graphics& g, juce::Rectangle<float> r)
 
 void ScourStage::paint (juce::Graphics& g)
 {
-    const auto& P = pal();
+    const auto& P = sk::rite::screenOrPal();
     const auto r = getLocalBounds().toFloat();
     sk::rite2::drawWell (g, r);
     chain (g, r.withHeight ((float) kChainH).reduced (8.0f, 0.0f));
@@ -228,6 +230,7 @@ ScourEditor::ScourEditor (ScourProcessor& p)
         typed.setParamFromUi (pNzSource, 0.0f);
         flash ("PRINTS CLEARED", 90);
     })->setTooltip ("Forget the learned and the dropped prints (Denoise goes back to Adaptive).");
+    enableLightMode (scourPalette);
 
     pick (mNoise);
 }
@@ -314,26 +317,37 @@ bool ScourEditor::isInterestedInFileDrag (const juce::StringArray& files) { retu
 // a dropped sound: its mean spectrum (up to 60 s of it, mixed to mono) becomes Denoise's print
 void ScourEditor::filesDropped (const juce::StringArray& files, int, int)
 {
-    juce::AudioFormatManager fm; fm.registerBasicFormats();
-    for (auto& f : files)
+    flash ("READING THE SOUND...", 240);
+    juce::Component::SafePointer<ScourEditor> safe (this);
+    const juce::StringArray list (files);
+    juce::Thread::launch ([safe, list]   // the decode and the spectrum run off the window's thread (up to 60 s of sound)
     {
-        std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (juce::File (f)));
-        if (rd == nullptr) continue;
-        const int n = (int) juce::jmin<juce::int64> (rd->lengthInSamples, (juce::int64) (rd->sampleRate * 60.0));
-        if (n < 256) continue;
-        juce::AudioBuffer<float> buf ((int) rd->numChannels, n);
-        rd->read (&buf, 0, n, 0, true, true);
-        std::vector<float> mono ((size_t) n, 0.0f);
-        for (int c = 0; c < buf.getNumChannels(); ++c) { const float* s = buf.getReadPointer (c); for (int i = 0; i < n; ++i) mono[(size_t) i] += s[i] / (float) buf.getNumChannels(); }
-        pendingPrint = printFromSound (mono.data(), n, rd->sampleRate);
-        pendingSr = rd->sampleRate; sendPos = -1;
-        flash ("PRINT: " + juce::File (f).getFileNameWithoutExtension().toUpperCase(), 120);
-        typed.setParamFromUi (pNzSource, 2.0f);
-        typed.setParamFromUi (pNzOn, 1.0f);
-        pick (mNoise);
-        return;
-    }
-    flash ("THAT FILE COULD NOT BE READ", 90);
+        juce::AudioFormatManager fm; fm.registerBasicFormats();
+        for (auto& f : list)
+        {
+            std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (juce::File (f)));
+            if (rd == nullptr) continue;
+            const int n = (int) juce::jmin<juce::int64> (rd->lengthInSamples, (juce::int64) (rd->sampleRate * 60.0));
+            if (n < 256) continue;
+            juce::AudioBuffer<float> buf ((int) rd->numChannels, n);
+            rd->read (&buf, 0, n, 0, true, true);
+            std::vector<float> mono ((size_t) n, 0.0f);
+            for (int c = 0; c < buf.getNumChannels(); ++c) { const float* s = buf.getReadPointer (c); for (int i = 0; i < n; ++i) mono[(size_t) i] += s[i] / (float) buf.getNumChannels(); }
+            auto print = printFromSound (mono.data(), n, rd->sampleRate);
+            const double sr = rd->sampleRate; const auto name = juce::File (f).getFileNameWithoutExtension().toUpperCase();
+            juce::MessageManager::callAsync ([safe, print = std::move (print), sr, name]() mutable
+            {
+                if (safe == nullptr) return;
+                safe->pendingPrint = std::move (print); safe->pendingSr = sr; safe->sendPos = -1;
+                safe->flash ("PRINT: " + name, 120);
+                safe->typed.setParamFromUi (pNzSource, 2.0f);
+                safe->typed.setParamFromUi (pNzOn, 1.0f);
+                safe->pick (mNoise);
+            });
+            return;
+        }
+        juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->flash ("THAT FILE COULD NOT BE READ", 90); });
+    });
 }
 
 void ScourEditor::tick()

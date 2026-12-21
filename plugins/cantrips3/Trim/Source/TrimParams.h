@@ -25,6 +25,9 @@ namespace trm
         pCheck,
         pDc, pSwapLR, pSwapMS,
         pAutoBal, pBalRange,                 // 0.3.0 (added at the end: old sessions load)
+        pBalHold, pLimit, pCeil, pSurrMs,    // 0.4.0
+        pLvl0, pLvl1, pLvl2, pLvl3, pLvl4, pLvl5, pLvl6, pLvl7,     // a level for every channel
+        pDly2, pDly3, pDly4, pDly5, pDly6, pDly7,                   // a delay for every channel after the front pair (the front pair has Nudge)
         kNumParams
     };
 
@@ -54,7 +57,18 @@ namespace trm
         sk::toggle ("swaplr",   "Swap L/R",    false),
         sk::toggle ("swapms",   "Swap M/S",    false),
         sk::toggle ("autobal",  "Auto Balance", false),
-        sk::cont   ("balrange", "Balance Range", 1.0f, 12.0f, 0.1f, 6.0f, 1, "dB"),
+        sk::cont   ("balrange", "Balance Range", 1.0f, 12.0f, 0.1f, 12.0f, 1, "dB"),
+        sk::toggle ("balhold",  "Hold Balance", false),
+        sk::toggle ("limit",    "Limiter",      false),
+        sk::cont   ("ceil",     "Ceiling",      -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::toggle ("surrms",   "M/S on Surrounds", false),
+        sk::cont   ("lvl0", "Level Left",       -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"), sk::cont ("lvl1", "Level Right",      -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl2", "Level Centre",     -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"), sk::cont ("lvl3", "Level LFE",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl4", "Level Surround L", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"), sk::cont ("lvl5", "Level Surround R", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl6", "Level Rear L",     -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"), sk::cont ("lvl7", "Level Rear R",     -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("dly2", "Delay Centre",     0.0f, 10.0f, 0.01f, 0.0f, 2, "ms"), sk::cont ("dly3", "Delay LFE",        0.0f, 10.0f, 0.01f, 0.0f, 2, "ms"),
+        sk::cont   ("dly4", "Delay Surround L", 0.0f, 10.0f, 0.01f, 0.0f, 2, "ms"), sk::cont ("dly5", "Delay Surround R", 0.0f, 10.0f, 0.01f, 0.0f, 2, "ms"),
+        sk::cont   ("dly6", "Delay Rear L",     0.0f, 10.0f, 0.01f, 0.0f, 2, "ms"), sk::cont ("dly7", "Delay Rear R",     0.0f, 10.0f, 0.01f, 0.0f, 2, "ms"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -88,6 +102,10 @@ namespace trm
             { "Gain -6",              { { pGain, -6 } } },
             { "Slow Fade Fader",      { { pGlide, 500 } } },
             { "Even Out a Lopsided Pair", { { pAutoBal, 1 } } },
+            { "Safe Out -1 dB",       { { pLimit, 1 }, { pCeil, -1 } } },
+            { "Safe Out -3 dB",       { { pLimit, 1 }, { pCeil, -3 } } },
+            { "Wider 140 Safe",       { { pWidth, 140 }, { pMonoBelow, 100 }, { pAuto, 1 }, { pLimit, 1 }, { pCeil, -1 } } },
+            { "Surrounds Wider",      { { pSurrMs, 1 }, { pWidth, 140 }, { pAuto, 1 } } },
         };
         return p;
     }
@@ -118,6 +136,14 @@ namespace trm
             case pSwapLR:    return "Swaps left and right (on a surround track every left and right pair: the fronts, the surrounds and the rears).";
             case pSwapMS:    return "Swaps the Mid and the Side: what was in the middle goes to the sides, what was wide goes to the middle. A cheap way to make weird stereo; mono sounds come out on the sides only.";
             case pAutoBal:   return "Evens out a lopsided recording: listens to the loudness of left and right (K-weighted, over a few seconds) and turns the louder side down and the quieter side up by the same amount until they match, up to Balance Range. It only learns while both sides have sound, so a pause, or a side that is silent, never pulls the other one up. The front pair only. Leave it off on a mix that is meant to lean to one side.";
+            case pBalHold:   return "Holds what Auto Balance has learned: it keeps correcting by that amount and stops listening. Use it for a one-shot or a loop: play it once with Auto Balance on, then Hold.";
+            case pLimit:     return "A safety limiter at the very end of the chain (after the Fader): it never lets a sample past the Ceiling, so Width, Gain and Mid/Side boosts cannot clip an export. It reacts instantly (no look-ahead, no latency), so use it as a guard, not as a loudness tool.";
+            case pCeil:      return "The most the limiter lets through, in dB below full scale.";
+            case pSurrMs:    return "Also run the mid/side tools (Mid Gain, Side Gain, Width, Mono Below, mutes, solos, Swap M/S) on the surround pair and the rear pair of a 5.1 or 7.1 track. Off: only the front pair.";
+            case pLvl0: case pLvl1: case pLvl2: case pLvl3: case pLvl4: case pLvl5: case pLvl6: case pLvl7:
+                             return "A level for this channel alone, after the polarity flip (a quiet centre, a LFE trim, a rear pair brought down).";
+            case pDly2: case pDly3: case pDly4: case pDly5: case pDly6: case pDly7:
+                             return "Delays this channel, in ms, up to 10: line the surrounds up with the front. The front pair has Nudge.";
             case pBalRange:  return "The most Auto Balance may move left against right, in dB (half of it on each side). A side that is further off than this is brought this much closer.";
             default:         return "";
         }

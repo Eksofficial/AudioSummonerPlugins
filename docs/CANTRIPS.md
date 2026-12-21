@@ -788,7 +788,7 @@ and renders game takes from a dropped sound: several seeds, an intensity ladder,
 Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Blinkstep/Source plugins/cantrips3/Blinkstep/tests/t_blinkstep.cpp -o t_bks && ./t_bks`
 
 ## Trim - gain, polarity and mid/side, with no latency (cantrips3, 2026-12-21)
-(0.3.0; free; 27 presets; group `cantrips3`; a Rite 2.0 window (`SkRite2.h`); engine tested offline with synthetic signals.) A small utility for the kit:
+(0.4.0 (see VERSIONS.md: Auto Balance measures plain level and learns at once, Hold, Limiter and Ceiling, a Level and a Delay per channel, M/S on surrounds, LUFS and true peak, a fixed-scale goniometer, a Light skin); free; 27 presets; group `cantrips3`; a Rite 2.0 window (`SkRite2.h`); engine tested offline with synthetic signals.) A small utility for the kit:
 no STFT, no look-ahead, latency 0. Every layout the host offers (LFE only, mono, stereo, quad, 5.0, 5.1, 7.1; Traits `kAllLayouts`, channels placed by type).
 - **Chain** (`TrimDsp.h`): Input Gain (silence to +24 dB; the bottom reads -INF) x Fine Trim (+-1 dB in hundredths) -> DC Remove (5 Hz) -> a polarity flip on every
   channel (a 3 ms glide through zero) -> Nudge (the right side later, or the left, up to 10 ms, Hermite fractional delay; never earlier) -> Swap L/R (every left and
@@ -819,7 +819,7 @@ no STFT, no look-ahead, latency 0. Every layout the host offers (LFE only, mono,
 - Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Trim/Source plugins/cantrips3/Trim/tests/t_trim.cpp -o t_trim && ./t_trim`
 
 ## Scour - extreme restoration and removal (cantrips3, 2026-12-21)
-(0.3.0; free (no key yet: say if it should be paid); 33 presets; group `cantrips3`; a Rite 2.0 window (`SkRite2.h`); engine tested offline with synthetic
+(0.4.0 (see VERSIONS.md: every channel pair is scoured, Ghost Out adds to the track instead of overwriting, a faster Denoise start, files decoded off the window thread, a Light skin); the lines below describe 0.3.0 where they say "the front pair is scoured"; free (no key yet: say if it should be paid); 33 presets; group `cantrips3`; a Rite 2.0 window (`SkRite2.h`); engine tested offline with synthetic
 signals.) Five modules on one shared engine; every module has **Remove** (0 to 400 %: 100 % is the clean point, past it it keeps cutting), **Keep** (hear only
 what it removed; several Keeps add) and **Ghost** (what it removed, back in at -60 (off) to +12 dB, or out on its own pair). **Morph**: 0 the original, 50 the
 scoured sound (the default), 100 only what was removed. **Order**: eight chains. **Ghost Out**: Mix, or Channels 3-4 (the track's third and fourth channels in the

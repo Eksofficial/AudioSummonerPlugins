@@ -41,6 +41,7 @@ namespace sk::rite2
         P.ink = juce::Colour (0xffeceae6); P.dim = juce::Colour (0xff8e939d);
         P.accent = accent; P.accent2 = accent2; P.glow = glowCol;
         well() = screen;
+        sk::rite::applyLight();   // opt-in light mode: the window's greys turn light (screenPal() keeps the dark ones for the screen)
     }
 
     //==========================================================================
@@ -479,7 +480,7 @@ namespace sk::rite2
     // The screen's ground: a dark well with a faint dot grid (a Stage can call it first).
     inline void drawWell (juce::Graphics& g, juce::Rectangle<float> r)
     {
-        const auto& P = pal();
+        const auto& P = sk::rite::screenOrPal();
         g.setColour (well());
         g.fillRoundedRectangle (r, 9.0f);
         g.setColour (P.line.withAlpha (0.22f));
@@ -623,6 +624,31 @@ namespace sk::rite2
             dButtons.back()->onClick = std::move (fn);
             drawer.addButton (*dButtons.back());
             return dButtons.back().get();
+        }
+        // opt-in light mode: a row in the settings drawer. `palette` is the plugin's palette function (it calls slate(), which ends with applyLight()).
+        // The stage draws its screen with sk::rite::screenOrPal(), which keeps the dark greys.
+        void enableLightMode (std::function<void()> palette)
+        {
+            lightPalette = std::move (palette);
+            lightButton = settingButton ("", [this]
+            {
+                sk::lightmode::set (! sk::lightmode::on());
+                if (lightPalette) lightPalette();
+                lnf.refresh();
+                refreshLight();
+            });
+            lightButton->setTooltip ("Light mode: the dark greys become light greys (kept for every Audio Summoner plugin that has it).");
+            refreshLight();
+        }
+        void refreshLight()
+        {
+            if (lightButton != nullptr)
+            {
+                lightButton->setButtonText (sk::lightmode::on() ? "Light mode: ON" : "Light mode: OFF");
+                lightButton->setToggleState (sk::lightmode::on(), juce::dontSendNotification);
+            }
+            std::function<void (juce::Component&)> all = [&] (juce::Component& c) { c.repaint(); for (auto* k : c.getChildren()) all (*k); };
+            all (*this);
         }
         void settingsPage (const juce::String& title = {}) { drawer.newPage (title); }
         void firstPageTitle (const juce::String& title) { drawer.titles[0] = title; }
@@ -874,6 +900,8 @@ namespace sk::rite2
 
         Spec spec;
         sk::rite::LookAndFeel lnf;
+        std::function<void()> lightPalette;
+        sk::rite::RiteButton* lightButton = nullptr;
         sk::rite::Chip chip;
         brand::Hook brandHook { *this };
         sk::rite::Glyph gear { sk::rite::Glyph::gear }, help { sk::rite::Glyph::help };
