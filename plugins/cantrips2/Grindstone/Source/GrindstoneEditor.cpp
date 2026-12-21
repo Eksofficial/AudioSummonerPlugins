@@ -19,6 +19,7 @@ namespace
         P.accent = juce::Colour (0xffe8a548);
         P.accent2 = juce::Colour (0xfffbe6b8);
         P.glow = juce::Colour (0xffffb04a);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     // the little flame beside the title
@@ -95,7 +96,7 @@ void GrindstoneStage::update (float)
 void GrindstoneStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = pal();
+    const auto& P = cardOrPal();   // (light mode: the stage sits on a dark card)
     const auto c = centre();
     const float t = (float) time;
     const float R = 112.0f;
@@ -304,6 +305,8 @@ GrindstoneEditor::GrindstoneEditor (GrindstoneProcessor& p)
         msgTicks = 30;
     };
 
+    sk::rite::dialsOnCard() = true;
+    enableLightMode (grindstonePalette);   // the Light mode row, first in the settings
     setting (pReach, "Reach");
     setting (pPass, "Pass input");
     setting (pOutput, "Output");

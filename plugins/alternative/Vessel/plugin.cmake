@@ -8,3 +8,6 @@ summoner_add_plugin(Vessel Vssl "EQ|Dynamics|Distortion"
     ${CMAKE_CURRENT_LIST_DIR}/Source/VesselDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/VesselParams.h
 )
+
+# Light mode in warm parchment (SkLight.h, docs/design-system/light-skin.md)
+target_compile_definitions(Vessel PUBLIC SK_LIGHT_PARCHMENT=1)

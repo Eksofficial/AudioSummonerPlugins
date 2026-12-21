@@ -19,6 +19,7 @@ namespace
         P.accent = juce::Colour (0xff7fb2ff);
         P.accent2 = juce::Colour (0xfff2e6c4);
         P.glow = juce::Colour (0xff9cc6ff);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     // the mark beside the title: a rising arc of three
@@ -61,7 +62,7 @@ void AetherStage::update (float)
 void AetherStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = pal();
+    const auto& P = cardOrPal();   // (light mode: the stage sits on a dark card)
     const auto c = centre();
     const auto angleOf = [] (float st) { return juce::jlimit (-24.0f, 24.0f, st) / 24.0f * kPi * 0.75f; };
 
@@ -186,6 +187,8 @@ AetherEditor::AetherEditor (AetherProcessor& p)
     });
     modeButton->setTooltip ("Spectral: anything. Voice: the harmonics of one voice move as a locked set. PSOLA: one voice cut into grains at each period (33 ms).");
 
+    sk::rite::dialsOnCard() = true;
+    enableLightMode (aetherPalette);   // the Light mode row, first in the settings
     setting (pQuality, "Quality");
     setting (pOutput, "Output");
     setting (pBody, "Body");

@@ -81,16 +81,7 @@ void OuroborosStage::draw (juce::Graphics& g)
     // light mode: the ring and the middle sit on a dark screen, drawn with the dark palette
     const bool lightScreen = sk::lightmode::on();
     const auto P = lightScreen ? screenPal() : pal();
-    if (lightScreen)
-    {
-        // a dark card (like Beastiary's plate) under the ring and the six dials
-        const auto card0 = getLocalBounds().toFloat().reduced (10.0f);
-        const auto card = card0.withSizeKeepingCentre (card0.getWidth(), card0.getHeight() * 1.05f);
-        g.setGradientFill (juce::ColourGradient (P.bg.brighter (0.25f), c.x, c.y, P.bg.darker (0.6f), card.getX(), card.getY(), true));
-        g.fillRoundedRectangle (card, 18.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.5f)); g.drawRoundedRectangle (card.reduced (0.5f), 18.0f, 1.5f);
-        g.setColour (juce::Colours::white.withAlpha (0.06f)); g.drawRoundedRectangle (card.expanded (0.5f), 18.5f, 1.0f);
-    }
+    // (the dark card under the ring is drawn by sk::rite::Stage::paint, since dialsOnCard() is set)
     const bool has = ! wave.empty();
     const int nb = (int) wave.size();
 

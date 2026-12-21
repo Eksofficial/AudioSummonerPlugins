@@ -735,6 +735,18 @@ namespace sk::rite
 
         void paint (juce::Graphics& g) override
         {
+            if (sk::lightmode::on() && dialsOnCard())
+            {
+                // light mode: the ring and the dials sit on a dark card (like Beastiary's plate), drawn with the dark palette
+                const auto& P = screenPal();
+                const auto c0 = centre();
+                const auto card0 = getLocalBounds().toFloat().reduced (10.0f);
+                const auto card = card0.withSizeKeepingCentre (card0.getWidth(), card0.getHeight() * 1.05f);
+                g.setGradientFill (juce::ColourGradient (P.bg.brighter (0.25f), c0.x, c0.y, P.bg.darker (0.6f), card.getX(), card.getY(), true));
+                g.fillRoundedRectangle (card, 18.0f);
+                g.setColour (juce::Colours::black.withAlpha (0.5f)); g.drawRoundedRectangle (card.reduced (0.5f), 18.0f, 1.5f);
+                g.setColour (juce::Colours::white.withAlpha (0.06f)); g.drawRoundedRectangle (card.expanded (0.5f), 18.5f, 1.0f);
+            }
             drawBase (g);
             draw (g);
             // the rune ring (replaces the meter embers): 24 carved runes all round the circle. They wake clockwise from the top as the output
@@ -1047,7 +1059,7 @@ namespace sk::rite
             g.setGradientFill (juce::ColourGradient (P.panel.withAlpha (0.9f), (float) W * 0.5f, 270.0f, P.bg, 0.0f, 0.0f, true));
             g.fillRect (getLocalBounds());
             }
-            if (sk::fx::controls3d())   // card effects on (opt-in): the window in stone, a glow behind the middle and a low fog
+            if (sk::fx::controls3d() && ! skc::parch())   // card effects on (opt-in; not on parchment, where the stone would grey the paper): the window in stone, a glow behind the middle and a low fog
             {
                 const bool calm = sk::fx::mode() == sk::fx::calm;
                 const auto wb = getLocalBounds().toFloat();

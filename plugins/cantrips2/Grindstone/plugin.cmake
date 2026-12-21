@@ -8,3 +8,6 @@ summoner_add_plugin(Grindstone Grnd "Pitch Shift|Generator"
     ${CMAKE_CURRENT_LIST_DIR}/Source/GrindstoneDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/GrindstoneParams.h
 )
+
+# Light mode in warm parchment (SkLight.h, docs/design-system/light-skin.md)
+target_compile_definitions(Grindstone PUBLIC SK_LIGHT_PARCHMENT=1)

@@ -9,3 +9,6 @@ summoner_add_plugin(Aether Aeth "Pitch Shift|Tools"
     ${CMAKE_CURRENT_LIST_DIR}/Source/AetherEngine.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/AetherParams.h
 )
+
+# Light mode in warm parchment (SkLight.h, docs/design-system/light-skin.md)
+target_compile_definitions(Aether PUBLIC SK_LIGHT_PARCHMENT=1)

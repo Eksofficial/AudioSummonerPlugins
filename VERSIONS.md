@@ -40,12 +40,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.9.0 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.14.0 |
-| Legion | 3.8.0 | Corruption | 1.15.0 |
+| Legion | 3.8.0 | Corruption | 1.16.0 |
 | Inferno | 1.6.0 | Congregation | 1.16.0 |
 | Liturgy | 1.18.0 | Ono | 1.12.0 |
-| Harbinger | 1.23.0 | Grindstone | 1.16.0 |
+| Harbinger | 1.23.0 | Grindstone | 1.17.0 |
 | | | Tongues | 1.13.0 |
-| | | Ouroboros | 1.20.0 |
+| | | Ouroboros | 1.20.1 |
 | | | Farcall | 3.3.0 |
 | | | Changeling | 1.16.0 |
 | | | Wayfarer | 1.12.0 |
@@ -55,12 +55,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.23.0 |
-| | | Vessel | 2.11.0 |
+| | | Vessel | 2.12.0 |
 | | | Exorcist | 2.3.0 |
 | | | Herald | 1.8.0 |
 | | | Coven | 1.9.0 |
 | | | Masquerade | 2.3.0 |
-| | | Aether | 1.20.0 |
+| | | Aether | 1.21.0 |
 | | | Reaver | 2.3.0 |
 | | | Revenant | 2.3.0 |
 | | | Slumber | 0.18.0 |
@@ -118,6 +118,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Aether 1.21.0, Corruption 1.16.0, Grindstone 1.17.0, Vessel 2.12.0, Ouroboros 1.20.1 (2026-12-21): the parchment Light skin on four more released plugins
+Same skin as Beastiary and Ouroboros (`docs/design-system/light-skin.md`; `SK_LIGHT_PARCHMENT` set in each `plugin.cmake`). Rites (Aether, Corruption, Grindstone) put their dials on a dark card in Light mode (now drawn by `Stage::paint` in `SkRite.h`, Ouroboros's own copy removed, same look); Vessel's plate stays dark with dark-plate colours (`SkUI.h`); the card-fx stone texture is off on the parchment. Sound unchanged. Drawn on Linux only (default window); not built for a DAW.
 
 ### Beastiary 1.36.0 and Ouroboros 1.20.0 (2026-12-21): the parchment Light skin in full
 Their Light mode now follows `docs/design-system/light-skin.md` (new): paper grain and a double rule, outlined sliders with the accent as fill, raised keys, the preset on an accent key, toggles, darker accents; plates, pictures and the Ouroboros ring stay dark. Opt-in `SK_LIGHT_PARCHMENT` (set only in their `plugin.cmake`), helpers `skc::parch / raisedKey / parchGrain / parchFrame` in `SkUI.h` and Rite buttons, chip, glyphs and window in `SkRite.h`; no other plugin changes. On a dark popup or drawer the dark drawing applies. Drawn on Linux (windows, settings popups); not built for a DAW.

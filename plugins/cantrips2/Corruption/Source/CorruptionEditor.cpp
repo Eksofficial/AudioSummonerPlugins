@@ -19,6 +19,7 @@ namespace
         P.accent = juce::Colour (0xffe0452e);
         P.accent2 = juce::Colour (0xfff2e6d0);
         P.glow = juce::Colour (0xffff6a45);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     // the little eclipse beside the title
@@ -103,7 +104,7 @@ void CorruptionStage::update (float dt)
 void CorruptionStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = pal();
+    const auto& P = cardOrPal();   // (light mode: the stage sits on a dark card)
     const auto c = centre();
     const float t = (float) time;
     const float cn = juce::jlimit (0.0f, 1.0f, sSm);   // 0..1
@@ -464,6 +465,8 @@ CorruptionEditor::CorruptionEditor (CorruptionProcessor& p)
         msgTicks = 30;
     };
 
+    sk::rite::dialsOnCard() = true;
+    enableLightMode (corruptionPalette);   // the Light mode row, first in the settings
     setting (pDelta, "Delta Solo");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");

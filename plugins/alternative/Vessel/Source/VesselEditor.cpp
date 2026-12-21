@@ -617,6 +617,7 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     row (0, pPush, kParams[pPush].name);
     toggle (0, pMatch, kParams[pMatch].name);
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
 }
 

@@ -48,6 +48,7 @@ namespace skc
 
     inline juce::Colour bg, panel, mapBg, border, line, text, dim, brass, steel, rust;
     inline juce::Colour screenBg, screenText, screenDim;   // light mode: the dark screens' own background and text
+    inline juce::Colour screenPanel, screenBorder, screenLine, screenBrass;   // (parchment: the rest of the dark screens' palette, swapped in while a plate paints)
     inline juce::Colour plateBg() { return sk::lightmode::on() ? screenBg : bg; }
     inline juce::Colour tree, spark, alert, menuBg, menuHi;
 
@@ -144,6 +145,7 @@ namespace skc
         // like the console plugins' light look: a light body with lighter cards and dark text, while the screens (the plate, the picture
         // boxes) stay dark in the plugin's own colours with their light text
         screenBg = bg; screenText = text; screenDim = dim;
+        screenPanel = panel; screenBorder = border; screenLine = line; screenBrass = brass;
         tree = sk::lightmode::toLight (tree);
         bg = sk::lightmode::tone (0.66f); panel = sk::lightmode::tone (0.80f); border = sk::lightmode::tone (0.50f); line = sk::lightmode::tone (0.55f);
         menuBg = sk::lightmode::tone (0.80f); menuHi = sk::lightmode::tone (0.68f);
@@ -2682,10 +2684,16 @@ namespace sk::ui
         // light mode: the plate (and what sits on it) is a dark screen, so it paints with the dark look's text; given back after the children
         void paintOverChildren (juce::Graphics&) override
         {
-            if (plateSwapped) { skc::text = swapText; skc::dim = swapDim; plateSwapped = false; }
+            if (plateSwapped)
+            {
+                skc::text = swapText; skc::dim = swapDim; plateSwapped = false;
+               #ifdef SK_LIGHT_PARCHMENT
+                skc::bg = swapBg; skc::panel = swapPanel; skc::border = swapBorder; skc::line = swapLine; skc::brass = swapBrass;
+               #endif
+            }
         }
         bool plateSwapped = false;
-        juce::Colour swapText, swapDim;
+        juce::Colour swapText, swapDim, swapBg, swapPanel, swapBorder, swapLine, swapBrass;
 
         float param (int i) const { return proc.getParam (i); }
 
@@ -2697,7 +2705,15 @@ namespace sk::ui
             g.reduceClipRegion (clip);
             g.setColour (skc::mapBg);
             g.fillAll();
-            if (sk::lightmode::on() && ! plateSwapped) { plateSwapped = true; swapText = skc::text; swapDim = skc::dim; skc::text = skc::screenText; skc::dim = skc::screenDim; }
+            if (sk::lightmode::on() && ! plateSwapped)
+            {
+                plateSwapped = true; swapText = skc::text; swapDim = skc::dim; skc::text = skc::screenText; skc::dim = skc::screenDim;
+               #ifdef SK_LIGHT_PARCHMENT
+                // parchment: the plate is wholly dark, so its dials, graphs and values draw with the dark palette too (restored after the children)
+                swapBg = skc::bg; swapPanel = skc::panel; swapBorder = skc::border; swapLine = skc::line; swapBrass = skc::brass;
+                skc::bg = skc::screenBg; skc::panel = skc::screenPanel; skc::border = skc::screenBorder; skc::line = skc::screenLine; skc::brass = skc::screenBrass;
+               #endif
+            }
             if (skc::softPlate)
             {
                 const auto b = getLocalBounds().toFloat();

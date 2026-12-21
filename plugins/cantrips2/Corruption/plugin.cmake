@@ -8,3 +8,6 @@ summoner_add_plugin(Corruption Crpt "Distortion|Modulation"
     ${CMAKE_CURRENT_LIST_DIR}/Source/CorruptionDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CorruptionParams.h
 )
+
+# Light mode in warm parchment (SkLight.h, docs/design-system/light-skin.md)
+target_compile_definitions(Corruption PUBLIC SK_LIGHT_PARCHMENT=1)
