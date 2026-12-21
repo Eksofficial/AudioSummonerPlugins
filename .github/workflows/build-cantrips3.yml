@@ -16,10 +16,6 @@ on:
         description: 'Bell of Silence'
         type: boolean
         default: false
-      shellshock:
-        description: 'Shellshock'
-        type: boolean
-        default: false
       starchaser:
         description: 'Starchaser'
         type: boolean
@@ -74,13 +70,6 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  shellshock:
-    if: ${{ inputs.shellshock }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Shellshock
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
 
   starchaser:
     if: ${{ inputs.starchaser }}

@@ -28,10 +28,6 @@ on:
         description: '69. Orbit'
         type: boolean
         default: false
-      shellshock:
-        description: '70. Shellshock'
-        type: boolean
-        default: false
       conflagration:
         description: '72. Conflagration'
         type: boolean
@@ -142,13 +138,6 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  shellshock:
-    if: ${{ inputs.shellshock }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Shellshock
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
 
   conflagration:
     if: ${{ inputs.conflagration }}
