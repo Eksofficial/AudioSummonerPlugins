@@ -6,7 +6,7 @@ one the others will follow. It opens in the Codex frame (pages on the left,
 the Pit on the right, gem knobs under it) with a **Book III** ribbon.
 
 ## Descent: removed
-Descent (a roguelite where your effect chain was the deck) was dropped on 2026-11-12. Its source is in the git history before that date; its designs are in `REWORK_GAUNTLET_DESCENT.md`.
+Descent (a roguelite where your effect chain was the deck) was dropped on 2026-11-12. Its source is in the git history before that date; its designs are in `retired/Gauntlet/REWORK_GAUNTLET_DESCENT.md`.
 
 ## Legion - an army on the march, and you in the middle of it
 (Shown as LEGION, 2.9.0. Pushed; not built or auditioned yet. Free: no licence key.)

@@ -1,4 +1,4 @@
-"""Wide, bold plates (PLATE_W=900 python3 export.py NAME): 900 x 2100 kit 2x px for a 219 x 500 bay (docs/SANCTUM_RERENDER.md).
+"""Wide, bold plates (PLATE_W=900 python3 export.py NAME): 900 x 2100 kit 2x px for a 219 x 500 bay (Sanctum 0.9.0).
 Kristoff's ask (2026-12-14): bigger, brighter writing and controls that stand out. Each card is laid out again on the wider plate
 with controls about 1.6x and writing about 2x; bold() sets the shared look and the floor: no writing under MIN (about 7 points
 on screen), main labels LAB, the biggest control's label BIG. The centre line is x = 450.

@@ -12,7 +12,7 @@ styles work in it.
 ## Gauntlet 2.0 - a rhythm run on your own track
 The plugin finds the hits in the audio coming in and sends them down four
 lanes; you strike them as they arrive and each strike throws that lane's
-effect onto that exact hit (design: `docs/REWORK_GAUNTLET_DESCENT.md`).
+effect onto that exact hit (design: `retired/Gauntlet/REWORK_GAUNTLET_DESCENT.md`).
 - **Lanes**: Wisp (echo throws, from the highs), Well (a resonant sweep on
   sustained sound; its held notes are a path you steer), Brazier (heat from
   the lows: tube, fuzz, wavefold, bitcrush; overheat chokes), Bones (stutter
