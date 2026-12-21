@@ -69,7 +69,8 @@ public:
     sk::extra::ParamSet presetParams()
     {
         return { apvts, { "listenMode", "coefSet", "customCentreDb", "customSideDb", "customRearDb", "foldLfe", "lfeFoldDb",
-                          "normalise", "bassMode", "xoverHz", "lfeCeilingDb", "lfeLowpass", "lfePolarity", "lfeMute", "outputTrimDb" } };
+                          "normalise", "bassMode", "xoverHz", "lfeCeilingDb", "lfeLowpass", "lfePolarity", "lfeMute", "outputTrimDb",
+                          "polL", "polR", "polC", "polLs", "polRs", "polLsr", "polRsr" } };
     }
     juce::String paramHelp (const juce::String& id) const;
     dmx::Params buildParams() const;   // the settings as the engine sees them (the editor's fix buttons read it too)
@@ -95,6 +96,7 @@ private:
     std::atomic<float>* pLowpass = nullptr;
     std::atomic<float>* pPolarity = nullptr;
     std::atomic<float>* pMute = nullptr;
+    std::atomic<float>* pPol[8] = {};   // per-channel polarity (the LFE's is pPolarity); [3] unused
     std::atomic<float>* pTrim = nullptr;
     std::atomic<float>* pBypass = nullptr;
 

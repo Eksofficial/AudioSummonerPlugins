@@ -66,6 +66,7 @@ struct Params
     int lfePolarity = 0;         // 1 = inverted
     int lfeMute = 0;
     float outputTrimDb = 0.0f;   // [-24, +12]
+    int polMask = 0;             // bit c = input channel c is inverted before the folds (1.15.0; the LFE has its own switch, its bit is ignored)
 
     bool operator== (const Params& o) const
     {
@@ -73,7 +74,7 @@ struct Params
             && customSideDb == o.customSideDb && customRearDb == o.customRearDb && foldLfe == o.foldLfe
             && lfeFoldDb == o.lfeFoldDb && normalise == o.normalise && bassMode == o.bassMode
             && xoverHz == o.xoverHz && lfeCeilingDb == o.lfeCeilingDb && lfeLowpass == o.lfeLowpass
-            && lfePolarity == o.lfePolarity && lfeMute == o.lfeMute && outputTrimDb == o.outputTrimDb;
+            && lfePolarity == o.lfePolarity && lfeMute == o.lfeMute && outputTrimDb == o.outputTrimDb && polMask == o.polMask;
     }
     bool operator!= (const Params& o) const { return ! (*this == o); }
 };
@@ -86,6 +87,9 @@ struct ModeAnalysis
     float foldPeakDb = kFloorDb;  // un-normalised, untrimmed fold peak (300 ms release)
     uint32_t flags = 0;           // Flag bits
     uint32_t disappearMask = 0;   // bit c = input channel c cancels > 6 dB against another channel
+    int pairA = -1, pairB = -1;   // the two input channels that cancel most in this fold (-1: none)
+    float pairKeepDb = 0.0f;      // what those two keep of their own power when summed (dB, <= -2.2; -40 floor)
+    float centreRelDb = 0.0f;     // the centre's share of the fold's power against its share of the input (dB; < 0: quieter in this fold than in the mix)
     float lfeLostDb = 0.0f;       // Stereo / Mono / Quad with Fold LFE off: how much the low end (below the crossover) drops because the LFE is left out, >= 0 dB; 0 when it is folded in or the mode keeps the LFE channel
 };
 
@@ -100,6 +104,8 @@ struct Analysis
     float mainsLowDb = kFloorDb;        // power of the seven main channels below the crossover, summed (300 ms), input side
     float lfeVsMainsDb = 0.0f;          // LFE input power against that low end of the mains, dB (+ = the LFE carries more); 0 when either is silent
     float lfeSharePct = 0.0f;           // LFE input power as a share of (LFE + the mains' low end), 0..100; 0 when both are silent
+    float lrImbalanceDb = 0.0f;         // |L - R| level over 3 s (0 when either is silent)
+    float surImbalanceDb = 0.0f;        // the larger of |Ls - Rs| and |Lsr - Rsr| over 3 s
     uint32_t updates = 0;               // increments on every publish
 };
 
@@ -189,7 +195,7 @@ public:
         boxSum = (double) W; boxIdx = 0;
         dqHead = 0; dqCount = 0; limN = 0; limG = 1.0f;
         std::memset (covS, 0, sizeof (covS));
-        std::memset (inPowS, 0, sizeof (inPowS));
+        std::memset (inPowS, 0, sizeof (inPowS)); std::memset (slowPow, 0, sizeof (slowPow));
         std::memset (inPkEnv, 0, sizeof (inPkEnv));
         std::memset (foldPkEnv, 0, sizeof (foldPkEnv));
         std::memset (clipCount, 0, sizeof (clipCount));
@@ -218,6 +224,7 @@ public:
         q.outputTrimDb = clampf (q.outputTrimDb, -24.0f, 12.0f);
         q.foldLfe = q.foldLfe ? 1 : 0; q.normalise = q.normalise ? 1 : 0; q.lfeLowpass = q.lfeLowpass ? 1 : 0;
         q.lfePolarity = q.lfePolarity ? 1 : 0; q.lfeMute = q.lfeMute ? 1 : 0;
+        q.polMask &= 0xFF & ~(1 << chLFE);
         if (q == p && ! snapNext) return;
         p = q;
         computeTargets();
@@ -343,6 +350,7 @@ private:
         sBass.t = p.bassMode == bassSpeakers ? 1.0f : 0.0f;
         sLpf.t = p.lfeLowpass ? 1.0f : 0.0f;
         sPol.t = p.lfePolarity ? -1.0f : 1.0f;
+        for (int c = 0; c < kNumCh; ++c) polT[c] = (p.polMask >> c) & 1 ? -1.0f : 1.0f;
         sMute.t = p.lfeMute ? 0.0f : 1.0f;
         sCeil.t = std::pow (10.0f, p.lfeCeilingDb / 20.0f);
         xoverTarget = p.xoverHz;
@@ -353,6 +361,7 @@ private:
     {
         for (Smooth* q : { &sC, &sS, &sR, &sLf, &sNorm, &sTrim, &sBass, &sLpf, &sPol, &sMute, &sCeil }) q->snap();
         for (int m = 0; m < kNumModes; ++m) w[m] = wTarget[m];
+        for (int c = 0; c < kNumCh; ++c) polY[c] = polT[c];
         xoverCur = xoverTarget;
         xoCoef.set (xoverCur, sr);
     }
@@ -431,6 +440,8 @@ private:
             lfeSq += (double) l * l;
             // --- (d) polarity / mute
             s[chLFE] = l * pol * mute;
+            for (int c = 0; c < kNumCh; ++c)   // per-channel polarity (the fix for a cancelling pair): glides through zero in 15 ms
+                if (c != chLFE) { polY[c] += a * (polT[c] - polY[c]); s[c] *= polY[c]; }
 
             // --- folds (un-normalised)
             const float ls5 = s[chLs] + cR * s[chLsr], rs5 = s[chRs] + cR * s[chRsr];
@@ -542,6 +553,13 @@ private:
             work.inRmsDb[c] = pow2db (inPowS[c]);
             if (c != chLFE) pinSansLfe += inPowS[c];
         }
+        {   // slow level of each channel (3 s) for the left / right balance readings
+            const double a3 = std::exp (-(double) len / (3.0 * sr));
+            for (int c = 0; c < kNumCh; ++c) slowPow[c] = a3 * slowPow[c] + (1.0 - a3) * inSq[c] * inv;
+            auto imb = [this] (int l, int r) { return (slowPow[l] > 1e-8 && slowPow[r] > 1e-8) ? (float) std::fabs (10.0 * std::log10 (slowPow[l] / slowPow[r])) : 0.0f; };
+            work.lrImbalanceDb = imb (chL, chR);
+            work.surImbalanceDb = std::max (imb (chLs, chRs), imb (chLsr, chRsr));
+        }
         lfeGuardPowS = a * lfeGuardPowS + (1.0 - a) * lfeSq * inv;
         work.lfeRmsDb = pow2db (lfeGuardPowS);
         lowMainsPowS = a * lowMainsPowS + (1.0 - a) * chunkLowMainsSq * inv;
@@ -604,12 +622,14 @@ private:
                     aL = aLo; aR = aRo; break;
             }
             ModeAnalysis& ma = work.mode[m];
-            double pf = 0.0;
+            double pf = 0.0, pfC = 0.0;
             uint32_t mask = 0;
+            double worstKeep = 1.0; int wA = -1, wB = -1;
             for (int b = 0; b < nb; ++b)
             {
                 const float* v = buses[b];
                 pf += mult[b] * quad (v, v);
+                pfC += (double) mult[b] * v[chC] * v[chC] * covS[covIndex (chC, chC)];
                 for (int i = 0; i < kNumCh; ++i)
                 {
                     if (std::fabs (v[i]) < 1e-6f) continue;
@@ -621,7 +641,12 @@ private:
                         const double mx = std::max (pi, pj);
                         if (mx < floorP) continue;
                         const double sum = pi + pj + 2.0 * v[i] * v[j] * covS[covIndex (i, j)];
-                        if (sum < mx * std::pow (10.0, kCancelDb / 10.0)) mask |= (1u << i) | (1u << j);
+                        if (sum < mx * std::pow (10.0, kCancelDb / 10.0))
+                        {
+                            mask |= (1u << i) | (1u << j);
+                            const double keep = std::max (0.0, sum) / (pi + pj);
+                            if (keep < worstKeep) { worstKeep = keep; wA = i; wB = j; }
+                        }
                     }
                 }
             }
@@ -648,6 +673,12 @@ private:
             if ((m == listenStereo || m == listenMono || m == listenQuad) && sLf.t == 0.0f && lfeHasEnergy) f |= flagLfeLost;
             ma.flags = f;
             ma.disappearMask = mask;
+            ma.pairA = wA; ma.pairB = wB; ma.pairKeepDb = wA >= 0 ? std::max (-40.0f, pow2db (worstKeep)) : 0.0f;
+            {   // the centre's standing in this fold against its standing in the mix
+                const double inC = inPowS[chC], pin = pinSansLfe;
+                ma.centreRelDb = (inC > std::pow (10.0, kLfeLostThresholdDb / 10.0) && pf > floorP && pin > floorP && pfC > 1e-12)
+                                     ? std::clamp (pow2db ((pfC / pf) / (inC / pin)), -40.0f, 40.0f) : 0.0f;
+            }
             {   // what leaving the LFE out costs the low end (stereo = fold 0, mono = 1, quad = 2)
                 const int k = m == listenStereo ? 0 : (m == listenMono ? 1 : (m == listenQuad ? 2 : -1));
                 ma.lfeLostDb = 0.0f;
@@ -693,6 +724,8 @@ private:
 
     // smoothed state
     Smooth sC, sS, sR, sLf, sNorm, sTrim, sBass, sLpf, sPol, sMute, sCeil;
+    float polT[kNumCh] = { 1, 1, 1, 1, 1, 1, 1, 1 }, polY[kNumCh] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+    double slowPow[kNumCh] = {};
     float w[kNumModes] = { 1, 0, 0, 0, 0 }, wTarget[kNumModes] = { 1, 0, 0, 0, 0 };
     Hilbert90 hil[5];
     bool ltrt = false;

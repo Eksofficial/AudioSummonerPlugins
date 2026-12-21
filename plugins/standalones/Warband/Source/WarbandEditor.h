@@ -331,9 +331,159 @@ private:
 };
 
 //==============================================================================
-class WarbandAudioProcessorEditor : public juce::Component, private juce::Timer, private grimoire::Listener
+// 2.0: the muster roll: eight shields, one per recruit. Drop voices on it (or anywhere on the window), click an empty
+// shield to pick files, click a filled one's cross to dismiss it. ENLIST captures your next phrase into a free shield.
+class WtMusterRoll : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
 {
 public:
+    explicit WtMusterRoll (WarbandAudioProcessor& p) : proc (p)
+    {
+        setTooltip ("Your recruits: other voices the army speaks with. Drop recordings here or anywhere on the window, "
+                    "click an empty shield to choose files, or ENLIST your next phrase. Each soldier takes one recruit's voice.");
+        addAndMakeVisible (enlist);
+        enlist.setTooltip ("Captures the next phrase on your track (from its first sound to a short pause, up to 12 s) as a new recruit. Click again to stop waiting.");
+        enlist.onClick = [this]
+        {
+            if (proc.enlistState() == 1) proc.cancelEnlist();
+            else if (proc.enlistState() == 0) proc.armEnlist();
+            refresh();
+        };
+        startTimerHz (10);
+    }
+    ~WtMusterRoll() override { stopTimer(); }
+
+    static constexpr int shieldW = 26, shieldH = 30, pitch = 38, x0 = 10, y0 = 18;
+
+    void resized() override { enlist.setBounds (x0 + 8 * pitch + 4, y0 + 4, 76, 24); }
+
+    juce::Rectangle<float> shieldBox (int k) const { return { (float) (x0 + k * pitch), (float) y0, (float) shieldW, (float) shieldH }; }
+    juce::Rectangle<float> crossBox (int k) const { auto b = shieldBox (k); return { b.getRight() - 4.0f, b.getY() - 6.0f, 11.0f, 11.0f }; }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (wt::brass);
+        g.setFont (wt::title (11.0f));
+        wt::fitText (g, "THE MUSTER ROLL", 0, 0, 200, 14, juce::Justification::centredLeft);
+        if (proc.recruitCount() == 0)
+        {
+            g.setColour (wt::dim);
+            g.setFont (wt::sans (9.5f));
+            wt::fitText (g, "drop voices here: each soldier takes one", 130, 0, 250, 14, juce::Justification::centredLeft);
+        }
+        for (int k = 0; k < wb::kMaxRecruits; ++k)
+        {
+            const auto b = shieldBox (k);
+            juce::Path sh;
+            sh.startNewSubPath (b.getX(), b.getY());
+            sh.lineTo (b.getRight(), b.getY());
+            sh.lineTo (b.getRight(), b.getY() + b.getHeight() * 0.55f);
+            sh.lineTo (b.getCentreX(), b.getBottom());
+            sh.lineTo (b.getX(), b.getY() + b.getHeight() * 0.55f);
+            sh.closeSubPath();
+            const bool has = proc.hasRecruit (k);
+            const bool over = hover == k;
+            if (has)
+            {
+                const auto c = wt::recruit (k);
+                g.setColour (wt::light() ? c.withAlpha (0.25f) : c.withMultipliedBrightness (0.45f));
+                g.fillPath (sh);
+                g.setColour (c);
+                g.strokePath (sh, juce::PathStrokeType (over ? 1.8f : 1.2f));
+                g.fillRect (b.getX() + 3.0f, b.getY() + 3.0f, b.getWidth() - 6.0f, 1.6f);
+                g.setColour (wt::light() ? wt::text : juce::Colour (0xfff5eee2));
+                g.setFont (wt::title (12.0f));
+                wt::fitText (g, juce::String (k + 1), b.withTrimmedBottom (b.getHeight() * 0.25f), juce::Justification::centred);
+                g.setColour (wt::text);
+                g.setFont (wt::sans (9.0f));
+                wt::fitText (g, proc.recruitName (k), juce::Rectangle<float> (b.getCentreX() - pitch * 0.5f, b.getBottom() + 1.0f, (float) pitch, 12.0f),
+                             juce::Justification::centred);
+                if (over)
+                {
+                    const auto x = crossBox (k);
+                    g.setColour (wt::panel); g.fillEllipse (x);
+                    g.setColour (wt::brass); g.drawEllipse (x, 1.0f);
+                    g.drawLine (x.getX() + 3.0f, x.getY() + 3.0f, x.getRight() - 3.0f, x.getBottom() - 3.0f, 1.2f);
+                    g.drawLine (x.getRight() - 3.0f, x.getY() + 3.0f, x.getX() + 3.0f, x.getBottom() - 3.0f, 1.2f);
+                }
+            }
+            else
+            {
+                g.setColour (wt::panel.withAlpha (0.6f));
+                g.fillPath (sh);
+                g.setColour (over || dropping ? wt::brass : wt::line);
+                const float dash[] = { 3.0f, 2.5f };
+                juce::Path dashed;
+                juce::PathStrokeType (1.0f).createDashedStroke (dashed, sh, dash, 2);
+                g.fillPath (dashed);
+                g.setColour (over || dropping ? wt::brass : wt::dim);
+                g.setFont (wt::sans (13.0f));
+                wt::fitText (g, "+", b.withTrimmedBottom (b.getHeight() * 0.25f), juce::Justification::centred);
+                g.setFont (wt::sans (9.0f));
+                wt::fitText (g, "drop", juce::Rectangle<float> (b.getCentreX() - pitch * 0.5f, b.getBottom() + 1.0f, (float) pitch, 12.0f), juce::Justification::centred);
+            }
+        }
+    }
+
+    void mouseMove (const juce::MouseEvent& e) override { setHover (shieldAt (e.position)); }
+    void mouseExit (const juce::MouseEvent&) override { setHover (-1); }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        const int k = shieldAt (e.position);
+        if (k < 0) return;
+        if (proc.hasRecruit (k))
+        {
+            if (crossBox (k).expanded (3.0f).contains (e.position) || e.mods.isPopupMenu()) proc.removeRecruit (k);
+            return;
+        }
+        chooser = std::make_unique<juce::FileChooser> ("Recruit voices", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+        juce::Component::SafePointer<WtMusterRoll> self (this);
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
+                              [self, k] (const juce::FileChooser& fc)
+                              {
+                                  if (self == nullptr) return;
+                                  const auto files = fc.getResults();
+                                  if (files.size() == 1) self->proc.loadRecruit (k, files[0]);
+                                  else { juce::StringArray paths; for (auto& f : files) paths.add (f.getFullPathName()); self->proc.loadRecruits (paths); }
+                                  self->repaint();
+                              });
+    }
+
+    void setDropping (bool d) { if (d != dropping) { dropping = d; repaint(); } }
+    void refresh()
+    {
+        const int e = proc.enlistState();
+        enlist.setButtonText (e == 2 ? "RECORDING" : (e == 1 ? "SPEAK NOW" : "ENLIST"));
+        enlist.setToggleState (e != 0, juce::dontSendNotification);
+        repaint();
+    }
+
+private:
+    int shieldAt (juce::Point<float> p) const
+    {
+        for (int k = 0; k < wb::kMaxRecruits; ++k)
+            if (shieldBox (k).expanded (6.0f, 4.0f).withBottom (shieldBox (k).getBottom() + 13.0f).contains (p) || crossBox (k).contains (p)) return k;
+        return -1;
+    }
+    void setHover (int k) { if (k != hover) { hover = k; setMouseCursor (k >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor); repaint(); } }
+    void timerCallback() override { const int e = proc.enlistState(); if (e != lastEnlist || e != 0) { lastEnlist = e; refresh(); } }
+
+    WarbandAudioProcessor& proc;
+    WtTextButton enlist { "ENLIST" };
+    std::unique_ptr<juce::FileChooser> chooser;
+    int hover = -1, lastEnlist = 0;
+    bool dropping = false;
+};
+
+//==============================================================================
+class WarbandAudioProcessorEditor : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer, private grimoire::Listener
+{
+public:
+    // 2.0: drop recordings anywhere on the window and they join the muster roll
+    bool isInterestedInFileDrag (const juce::StringArray& files) override;
+    void fileDragEnter (const juce::StringArray&, int, int) override { muster.setDropping (true); }
+    void fileDragExit (const juce::StringArray&) override { muster.setDropping (false); }
+    void filesDropped (const juce::StringArray& files, int, int) override;
+
     explicit WarbandAudioProcessorEditor (WarbandAudioProcessor&);
     ~WarbandAudioProcessorEditor() override;
 
@@ -384,6 +534,9 @@ private:
     WtRow* wrapRow = nullptr;
     std::unique_ptr<WtToggleRow> headphonesToggle, lockToggle;
     std::unique_ptr<WtRow> footDry, footArmy;   // Dry and Army Level in the footer, always at hand
+    WtMusterRoll muster { proc };                // 2.0: the recruits, under the map
+    std::unique_ptr<WtRow> recruitsRow, rallyRow, chargeRow;
+    std::unique_ptr<WtToggleRow> loopToggle;
     std::vector<std::unique_ptr<WtMiniToggle>> miniToggles;
     std::vector<std::unique_ptr<WtMixCard>> mixCards;
     std::vector<std::unique_ptr<WtToggleRow>> extraToggles;   // Clean Voices, Clean Echo

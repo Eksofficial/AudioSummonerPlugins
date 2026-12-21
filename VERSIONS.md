@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.3 | Castbound | 1.19.0 |
 | Matterize | 1.14.2 | Leviathan | 1.14.0 |
-| Warband | 1.23.3 | Loot | 2.10.0 |
+| Warband | 2.1.0 | Loot | 2.10.0 |
 | Beastiary | 1.36.2 | Lich | 3.8.0 |
 | Siegecraft | 2.14.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -110,7 +110,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ashes | 0.3.0 |
 | | | Trim | 0.3.0 |
 | | | Scour | 0.3.0 |
-| DownmixCheck | 1.14.3 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.15.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.0 | | |
 | Masonry | 1.22.1 | | |
@@ -121,6 +121,26 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Warband 2.1.0 (2026-12-21): audit fixes and a smooth Charge
+From an audit of 2.0.0. Sessions with no recruits and Charge left alone sound as before (every 3rd preset bit for bit in stereo, 5.1 and binaural); sessions with recruits sound a little different (Pre EQ, loudness), hence MINOR.
+- **Charge glides:** a soldier whose timing moves far (Charge, or Timing or Depth automated) is re-seated with a 25 ms equal-power crossfade from his old reading instead of dipping out; a 2 s sweep of Charge on Horizon Battle Line went from 93 drop-outs of about 10 ms to none. A change of recruit crossfades the same way. Babble's jumps keep their dip.
+- **Lock Randomness:** a restart no longer clears the recruits' rings on the audio thread (up to 16 MB at 48 kHz); the voices read nothing older than what has been written since.
+- **Memory:** a recruit bank the engine never took is freed at once, so changes made while the host is not running audio no longer pile up 16 MB each.
+- **Loop on an empty track:** with recruits on Loop, Warband reports an endless tail, so a host that suspends silent tracks (Cubase) keeps it running.
+- **Pre EQ** now shapes the recruits as well as your voice (their own filters, the same settings).
+- **Rally on Loop** hears the recruits too, so an empty track no longer shrinks the crowd to a handful.
+- **Sample rate:** each recruit is converted once to the session's rate with a windowed-sinc filter (`resampleRecruit`): a 30 kHz tone in a 96 kHz file folds into a 48 kHz session at -87 dB, where the old cubic read let it through.
+- **Loudness:** recruits are levelled by K-weighted loudness (ITU-R BS.1770 filters), not plain level: a bright voice is set about 6 dB lower in plain level than a dark one of the same loudness.
+- **Session restore:** the recruit list is read and written under one lock, so a host restoring a project on another thread cannot change it while the window reads it.
+- `tests/t_recruits.cpp`: 40 checks (10 new: the Charge sweep's drop-outs, the 96 to 48 kHz fold-down, 44.1 to 48 kHz length, loudness levelling, no stale sound after a restart, Rally on Loop, Pre EQ on a noise recruit); the old tests pass. Processor and window compiled with JUCE 8.0.6 and drawn on Linux (0 layout notes); not built for a DAW, not heard.
+
+### Warband 2.0.0 (2026-12-21): Recruits, Enlist, Rally and Charge, and the muster roll
+- **Recruits:** up to eight other voices the army speaks with. Drop recordings anywhere on the window (or click an empty shield): each is trimmed to its first and last sound, faded and levelled to -20 dBFS RMS over its voiced part (`WarbandRecruits.h`), and up to 30 s is kept. Each recruit plays into a ring of its own, written in step with the input ring, so a soldier who speaks with a recruit keeps his own timing, pitch, place, distance, tone, layer and babble. **Recruits** (default 100 %) is the share of the army that speaks with them (spread through the army by the golden ratio, the recruits taken in turn); **Loop** off: each recruit starts its line when you start a phrase (a detector on what the army hears: a sound after 0.35 s of quiet) and follows your loudness, stopping 0.35 s after you do; on: they talk on their own, round and round (a 30 ms crossfade), with no input. A soldier changes voice through the same short fade the babble jumps use. Recruits travel inside the session (16-bit mono at their own rate), so a project opens with its voices on any computer.
+- **Enlist:** captures your next phrase on the track (from 40 ms before its first sound to a 0.35 s pause, at most 12 s) into the first free shield as "Take n".
+- **Rally** (0 to 100 %, default 0): the army grows with your loudness against your recent loudest (-30 dB: a tenth of the army, -6 dB: everyone); voices leave over 120 ms. The footer reads "VOICES n of N" while it is on.
+- **Charge** (0 to 100 %, default 0): one move from where the army stands to right upon you (`applyCharge`: Distance to 2 m, Depth to a quarter, Air, Forest, Reverb and Echo fall away, Width up, Timing tighter, a little Grit). It works on the values the engine gets; the controls and presets keep theirs.
+- **The window:** a new band under the map, THE MUSTER ROLL (eight shields, ENLIST, Recruits, Loop, then Rally and Charge); the window is 662 px tall at design size (was 584), everything else where it was. Each soldier on the map wears its recruit's colour.
+- New parameters at the end of the list (recruits, recruitLoop, rally, charge); not part of the presets. With no recruits and Rally and Charge at 0 the sound is bit for bit 1.23.3 (every 3rd preset in stereo, 5.1 and binaural, hashed sample by sample). Engine tested offline on synthetic voices (`tests/t_recruits.cpp`, 30 checks: trimming and level, the recruits heard in the army within 2 dB of your own army's level, silence after you stop, Loop on an empty track, Recruits 50 % bringing your voice back, every preset x 3 outputs finite, 8 recruits cost no more CPU, Enlist's capture, Rally's counts, Charge); the old tests pass. Processor and window compiled with JUCE 8.0.6 and drawn on Linux (0 layout notes); not built for a DAW, not heard; drag and drop, the file chooser and Enlist not used with a mouse.
 ### Atlas Dark | Light switch, Masonry room plan (2026-12-21): Atlas 1.17.0, Masonry 1.22.1
 Atlas has the standalones' Dark | Light switch (opt-in `GRIMOIRE_SWITCH` in `Grimoire.h`: a kit plugin with a Grimoire window keeps the two styles; it opens in Dark) and its colour is the Grimoire ember instead of gold, like the standalones. Masonry's room plan is parchment in Light, not a grey block. Checked by Linux screenshots only.
 
@@ -135,6 +155,14 @@ The parchment Light mode (`docs/design-system/light-skin.md`; `SK_LIGHT_PARCHMEN
 
 ### Slider thumbs no longer cut off (2026-12-21): Warband 1.23.2, Beastiary 1.36.2, Ouroboros 1.20.3, Aether 1.21.2, Corruption 1.16.2, Grindstone 1.17.2, Vessel 2.12.2
 The diamond thumb and its halo were drawn larger than the slider's own height (and, when lifted or enlarged under the mouse, wider than the room at the ends of the track), so a moving slider was clipped. The thumb now fits the height and the track ends leave room for it (`SkUI.h`, `WarbandUI.h`), in the dark and the Light skin. The other kit plugins pick this up (a 1 px shift of the track ends) at their next build; their versions are bumped with their next change. Checked as still frames on Linux; not dragged with a mouse.
+
+### DownmixCheck 1.15.0 (2026-12-21): the pair that cancels gets its own fix, fixes are checked, three new rules
+Same idea as Apothecary 1.10.0. Engine tested offline on synthetic noise at 44.1, 48 and 96 kHz (`tests/downmix_test.cpp`, `tests/verdict_test.cpp`); window compiled and drawn on Linux; not built for a DAW, not heard; the thresholds are first guesses.
+- **Per-channel polarity.** A small Ø toggle under each meter (seven new parameters `polL` .. `polRsr`; the LFE keeps its own switch) inverts that input channel before the folds and the 7.1 you hear. Default off, and then the signal is bit for bit the old one. Bypass ignores them; Undo and your own presets include them.
+- **The culprit pair.** The engine now records the worst cancelling pair of each fold (which two channels, how much of their power they keep). The phase, mono and cancelling-channels lines name it ("Ls + Rs cancel, keep 0 % of their power") and offer FLIP Rs: only that channel is inverted (the later channel of the pair; the LFE uses its own switch; if that one is already inverted the other is offered).
+- **Fixes are checked.** After a fix button, 3 s of playing audio later the verdict line says what happened: fixed, better, unchanged, worse, or a new problem appeared (judged on the same listen mode; changing it cancels the check). A fix that did not help is withdrawn for 5 minutes. Undo takes it back.
+- **Three new rules (warnings):** Centre buried (the centre sits 3 dB or more lower against the rest in a fold than in the 7.1; fix: centre +3 dB on Custom, keeping the side and rear values of the set it replaces), Left / right imbalance (3 dB over 3 s) and Surround imbalance (4 dB; Ls / Rs and Lsr / Rsr).
+- Parameters 15 -> 22; old sessions open with every channel as it was.
 
 ### DownmixCheck 1.14.2 and Upmix71 2.8.2 (2026-12-21): softer header rule in Light
 The full-width brown rule under the header clashed with the double-rule frame; in Light it is now the soft line, inside the frame. Slate unchanged. Drawn on Linux only.
@@ -383,6 +411,14 @@ Feedback: Punch: Sharper Hits did almost nothing, the EQ did almost nothing with
 
 ### Audio Summoner Conjurer 1.0.0 (2026-12-18): a REAPER script that builds plugin chains from a prompt
 A tool, not a plugin (`tools/reaper/`, `docs/CONJURER.md`): type a sound, get a chain of 3 to 7 installed plugins with settings picked from ranges (not the shipped presets), added one after another on a track, offline. 34 recipes over 26 plugins; 15 make a sound (ReaSynth, Forged, Carrion, Pestilence, Gurdy or Reaver plus MIDI notes), 19 work on the track's sound. Engine tested offline (every recipe, 40 seeds, ranges, 3 to 7 plugins, repeatable, plugins missing) and the REAPER calls against a fake REAPER; not run in REAPER, not heard.
+
+### Apothecary 1.10.0 (2026-12-21): contexts, a measured reference, checked fixes, four new rules, explanations
+Bus mode's doctor (Track mode unchanged). Everything is a first guess from synthetic signals (offline tests, 5 new groups of checks added to `tests/apothecary_test.cpp`; window drawn on Linux; not built for a DAW, not heard).
+- **Doctor Context** (new parameter `context`, in the Doctor header; presets never touch it): Mix (the old curve, default, bit for bit the old verdicts), Music, Film, Game, Dialogue, Reference. A context moves the target curve and the strictness (tonal rules and Loudness jumps scale their thresholds, Squashed uses a crest floor of 6 / 7 dB). **Measure reference now** takes the input's spectrum (play the reference track through the plugin for 3 s first, it reads the input tap, so settings do not matter) and keeps it in the saved state; Reference then judges against it. The Balance view draws the curve in use.
+- **Fixes are checked.** After a FIX (or an Auto step) the doctor waits 10 s for the analysis to catch up and reports what happened in the Doctor header: fixed, better, unchanged, worse, or "but X rose" when another rule crossed into view. A fix that did not help is withdrawn for 5 minutes (button gone, Auto skips it). Auto Doctor now takes one step at a time, waits for the check, and takes its own step back if it made things worse or caused a new problem. The Balance view draws the spectrum from before the fix as a dotted line until the result is 45 s old.
+- **Four new rules:** Stereo imbalance (|L - R|), Surround imbalance (left vs right sides and rears), Pumping (glue gain reduction swinging in a rhythm; fix: slower glue), Loudness jumps (a step between 3 s blocks that holds, a decaying hit does not count).
+- **Explanations:** hover a line in the Doctor for why it matters and what its fix does.
+- Parameters 103 -> 104 (`context`); old sessions open with Mix.
 
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.

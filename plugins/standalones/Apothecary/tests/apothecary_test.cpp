@@ -560,6 +560,185 @@ static void testAuto()
     check (r.a.post.bandDevDb[bMud] < 4.0f, "auto: mud after 60 s (dB over)", r.a.post.bandDevDb[bMud], "< 4");
 }
 
+// ---- doctor 2: contexts, reference, the four new rules, fix checking -------------------------
+static void applyChecked (DoctorRun& r, const Issue& is, bool fromAuto = false)
+{
+    ParamChange rv[12];
+    for (int k = 0; k < is.fix.n; ++k) { rv[k].param = is.fix.ch[k].param; rv[k].value = r.pv[is.fix.ch[k].param]; }
+    for (int k = 0; k < is.fix.n; ++k) r.pv[is.fix.ch[k].param] = is.fix.ch[k].value;
+    r.vt.fixApplied (is.kind, is.amount, rv, is.fix.n, fromAuto);
+}
+
+static void testDoctor2()
+{
+    std::printf ("Doctor 2: contexts, reference, new rules, fix checking\n");
+    const double S = 20.0;
+    // --- contexts move the curve; only the shape counts
+    {
+        Buf b = stereoBed (S, -14.0, 61);
+        Analysis aMix, aDlg, aFilm;
+        for (int pass = 0; pass < 3; ++pass)
+        {
+            DoctorRun r (2); Buf c = b;
+            r.pv[pContext] = pass == 0 ? kCtxMix : (pass == 1 ? kCtxDialogue : kCtxFilm);
+            r.play (c, 0, c[0].size());
+            (pass == 0 ? aMix : (pass == 1 ? aDlg : aFilm)) = r.a;
+        }
+        auto shapeErr = [&] (const Analysis& x, int ctx)
+        {
+            double mean = 0, worst = 0; float d[kNumBands];
+            for (int k = 0; k < kNumBands; ++k) { d[k] = (x.post.bandDevDb[k] - aMix.post.bandDevDb[k]) + (kContextCurve[ctx][k] - kContextCurve[kCtxMix][k]); mean += d[k] / kNumBands; }
+            for (int k = 0; k < kNumBands; ++k) worst = std::max (worst, (double) std::fabs (d[k] - mean));
+            return worst;
+        };
+        check (shapeErr (aDlg, kCtxDialogue) < 0.4, "Dialogue context: deviations shift by the curve difference (dB)", shapeErr (aDlg, kCtxDialogue), "< 0.4");
+        check (shapeErr (aFilm, kCtxFilm) < 0.4, "Film context: deviations shift by the curve difference (dB)", shapeErr (aFilm, kCtxFilm), "< 0.4");
+        check (std::fabs (aDlg.post.target[0] - kContextCurve[kCtxDialogue][0]) < 1e-4 && std::fabs (aFilm.post.target[9] - kContextCurve[kCtxFilm][9]) < 1e-4, "the analysis reports the curve it used", aDlg.post.target[0], "= context curve");
+    }
+    // --- a reference curve replaces the target (measured from a track: here the Film curve)
+    {
+        Buf b = stereoBed (S, -14.0, 62);
+        DoctorRun r1 (2), r2 (2); Buf c1 = b, c2 = b;
+        r1.pv[pContext] = kCtxFilm; r1.play (c1, 0, c1[0].size());
+        r2.pv[pContext] = kCtxReference; r2.d->setReference (kContextCurve[kCtxFilm]); r2.play (c2, 0, c2[0].size());
+        double worst = 0; for (int k = 0; k < kNumBands; ++k) worst = std::max (worst, (double) std::fabs (r1.a.post.bandDevDb[k] - r2.a.post.bandDevDb[k]));
+        check (worst < 0.05, "Reference = the measured curve gives the same deviations as that curve (dB)", worst, "< 0.05");
+        // and a reference measured from the input itself makes that input read flat
+        DoctorRun r3 (2); Buf c3 = b;
+        r3.play (c3, 0, c3[0].size());
+        float ref[kNumBands]; for (int k = 0; k < kNumBands; ++k) ref[k] = r3.a.pre.bandDb[k];
+        DoctorRun r4 (2); Buf c4 = b;
+        r4.pv[pContext] = kCtxReference; r4.d->setReference (ref); r4.play (c4, 0, c4[0].size());
+        double w2 = 0; for (int k = 0; k < kNumBands; ++k) w2 = std::max (w2, (double) std::fabs (r4.a.pre.bandDevDb[k]));
+        check (w2 < 0.3, "a reference measured from the input reads flat (dB)", w2, "< 0.3");
+    }
+    // --- context strictness: a mildly muddy mix is a look in Mix and quiet in Film (tonal scale 1.2)
+    {
+        Buf b = stereoBed (S, -14.0, 63);
+        const dsp::BQ bell = dsp::peaking (FS, 250, 1.0, 10.0);
+        filterChannel (b[0], bell); filterChannel (b[1], bell);
+        int lv[2] = {};
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            DoctorRun r (2); Buf c = b; r.pv[pContext] = pass == 0 ? kCtxMix : kCtxFilm;
+            r.play (c, 0, c[0].size());
+            const Issue* is = r.find (kIssueMud); lv[pass] = is ? is->level : 0;
+            std::printf ("      %s: Mud measure %.1f -> level %d\n", pass == 0 ? "Mix" : "Film", r.a.post.bandDevDb[bMud], lv[pass]);
+        }
+        check (lv[0] == 1 && lv[1] == 0, "same 10 dB mud (4.4 over): a look in Mix, quiet in Film (level Mix, Film)", lv[0] * 10 + lv[1], "10");
+    }
+    // --- stereo imbalance, surround imbalance
+    {
+        Buf b = stereoBed (S, -14.0, 64);
+        for (auto& x : b[1]) x *= 0.5f;   // right 6 dB down
+        DoctorRun r (2); r.play (b, 0, b[0].size());
+        const Issue* is = r.find (kIssueImbalance);
+        check (is != nullptr && is->level == 2, "R 6 dB under L: Stereo imbalance is a problem", is ? is->amount : 0.0, ">= 3 dB");
+        if (is) std::printf ("      %s\n", is->text);
+        Buf g = stereoBed (S, -14.0, 65); DoctorRun r2 (2); r2.play (g, 0, g[0].size());
+        check (r2.find (kIssueImbalance) == nullptr, "balanced bed: no imbalance line", 0, "none");
+        Buf s6 = surroundBed (6, S, 66);
+        for (auto& x : s6[5]) x *= 0.25f;   // Rs 12 dB down
+        DoctorRun r3 (6); r3.play (s6, 0, s6[0].size());
+        const Issue* si = r3.find (kIssueSurImbalance);
+        check (si != nullptr, "Rs 12 dB under Ls: Surround imbalance listed", si ? si->amount : 0.0, "listed");
+        Buf s8 = surroundBed (6, S, 67); DoctorRun r4 (6); r4.play (s8, 0, s8[0].size());
+        check (r4.find (kIssueSurImbalance) == nullptr, "balanced 5.1 bed: no surround imbalance", 0, "none");
+    }
+    // --- pumping: a 2 Hz level swing through a hard glue compressor
+    {
+        Buf b = stereoBed (S, -14.0, 68);
+        for (size_t i = 0; i < b[0].size(); ++i)
+        {
+            const double ph = std::fmod ((double) i / FS * 2.0, 1.0);
+            const float g = (float) (ph < 0.15 ? 1.0 : 0.25);   // a hit on each beat, then the bed
+            b[0][i] *= g; b[1][i] *= g;
+        }
+        DoctorRun r (2); r.pv[pGlueRatio] = 8.0f; r.pv[pGlueThresh] = -30.0f; r.pv[pGlueAttack] = 1.0f; r.pv[pGlueRelease] = 60.0f;
+        r.play (b, 0, b[0].size());
+        const Issue* is = r.find (kIssuePumping);
+        check (is != nullptr, "fast release on a rhythmic bed: Pumping listed", is ? is->amount : 0.0, "listed");
+        if (is) { std::printf ("      %s | fix %s\n", is->text, is->hasFix ? is->fix.label : "none"); check (is->hasFix, "  and it offers slower glue", 0, "fix"); }
+        DoctorRun r2 (2); Buf g = stereoBed (S, -14.0, 69); r2.pv[pGlueRatio] = 2.0f; r2.pv[pGlueThresh] = -20.0f;
+        r2.play (g, 0, g[0].size());
+        check (r2.find (kIssuePumping) == nullptr, "steady bed with gentle glue: no pumping", 0, "none");
+    }
+    // --- loudness jumps: a lasting step is flagged, a decaying hit is not
+    {
+        Buf b = stereoBed (30.0, -14.0, 70);
+        for (size_t i = 0; i < b[0].size(); ++i) if (i < (size_t) (12 * FS)) { b[0][i] *= 0.06f; b[1][i] *= 0.06f; }   // 24 dB lower for 12 s
+        DoctorRun r (2); r.play (b, 0, b[0].size());
+        const Issue* is = r.find (kIssueJumps);
+        check (is != nullptr, "a 24 dB step that holds: Loudness jumps listed", is ? is->amount : 0.0, "listed");
+        if (is) std::printf ("      %s\n", is->text);
+        Buf h = stereoBed (30.0, -14.0, 71);
+        for (size_t i = 0; i < h[0].size(); ++i)
+        {
+            const double t = (double) i / FS, e = t < 10.0 ? 0.01 : std::exp (-(t - 10.0) / 0.5);
+            const float g = (float) std::max (0.01, e);
+            h[0][i] *= g; h[1][i] *= g;
+        }
+        DoctorRun r2 (2); r2.play (h, 0, h[0].size());
+        check (r2.find (kIssueJumps) == nullptr, "a loud hit that decays: no Loudness jumps", 0, "none");
+    }
+    // --- fix checking
+    {
+        Buf base = stereoBed (40.0, -14.0, 72);
+        const dsp::BQ bell = dsp::peaking (FS, 250, 1.0, 10.0);
+        filterChannel (base[0], bell); filterChannel (base[1], bell);
+        // (a) a fix that works
+        {
+            DoctorRun r (2); Buf b = base;
+            r.play (b, 0, (size_t) (12 * FS));
+            const Issue* is = r.find (kIssueMud);
+            check (is != nullptr && is->hasFix, "mud found, with a fix", is ? is->amount : 0.0, "fix");
+            if (is)
+            {
+                const Issue copy = *is; applyChecked (r, copy);
+                check (r.vt.current().outcome.pending || r.vt.verifying(), "after the fix the doctor is checking it", 0, "pending");
+                r.play (b, (size_t) (12 * FS), (size_t) (30 * FS));
+                const Outcome& o = r.vt.current().outcome;
+                std::printf ("      %s\n", o.text);
+                check (o.state == 1 || o.state == 2, "the checked result is fixed or better (state)", o.state, "1 or 2");
+                check (o.nRevert > 0 && o.hasBand, "it keeps the old values and the before-spectrum", o.nRevert, "> 0");
+            }
+        }
+        // (b) a fix that did nothing is reported and not offered again
+        {
+            DoctorRun r (2); Buf b = base;
+            r.play (b, 0, (size_t) (12 * FS));
+            const Issue* is = r.find (kIssueMud);
+            if (is)
+            {
+                Issue copy = *is; ParamChange none[1] = { { gp (gFront, gfB1Db), 0.0f } };
+                r.vt.fixApplied (copy.kind, copy.amount, none, 1, false);   // pretend: nothing was changed
+                r.play (b, (size_t) (12 * FS), (size_t) (30 * FS));
+                const Outcome& o = r.vt.current().outcome;
+                std::printf ("      %s\n", o.text);
+                check (o.state == 3, "a fix that changed nothing: reported as unchanged (state)", o.state, "3");
+                const Issue* again = r.find (kIssueMud);
+                check (again != nullptr && ! again->hasFix, "  and its fix button is withdrawn", 0, "no fix");
+            }
+        }
+        // (c) a fix that creates a new problem: boost the bass while 'fixing' mud
+        {
+            DoctorRun r (2); Buf b = base;
+            r.play (b, 0, (size_t) (12 * FS));
+            const Issue* is = r.find (kIssueMud);
+            if (is)
+            {
+                Issue copy = *is;
+                applyChecked (r, copy);
+                for (int g : { gFront }) { r.pv[gp (g, gfLowDb)] = 11.0f; r.pv[gp (g, gfLowHz)] = 120.0f; }   // the side effect
+                r.play (b, (size_t) (12 * FS), (size_t) (32 * FS));
+                const Outcome& o = r.vt.current().outcome;
+                std::printf ("      %s\n", o.text);
+                check (o.state == 4 || o.state == 5, "a fix with a side effect: reported (state 4 or 5)", o.state, "4 or 5");
+            }
+        }
+    }
+}
+
 int main()
 {
     testTable();
@@ -571,6 +750,7 @@ int main()
     testMacros();
     testSpecMaster();
     testDoctor();
+    testDoctor2();
     testAuto();
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL PASSED" : "FAILURES", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;

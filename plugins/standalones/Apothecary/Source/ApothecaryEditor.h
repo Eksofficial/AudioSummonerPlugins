@@ -327,6 +327,8 @@ private:
     FabSwitch sBypass, sAuto, sSpecOn, sHold, sBusLimit, sLfeLimit;
     ApSeg riderSeg;
     ApChoice specMenu;
+    ApChoice contextMenu;
+    ApTip rowTip[6];
     ApButton fixButton[6] { ApButton ("FIX"), ApButton ("FIX"), ApButton ("FIX"), ApButton ("FIX"), ApButton ("FIX"), ApButton ("FIX") };
     ApButton resetButton { "RESET METERS" }, moreButton { "MORE..." };
     ApButton editButton[apo::kNumGroups] { ApButton ("EDIT"), ApButton ("EDIT"), ApButton ("EDIT"), ApButton ("EDIT"), ApButton ("EDIT") };

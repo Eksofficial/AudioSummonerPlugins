@@ -696,11 +696,11 @@ int main (int argc, char** argv)
         if (auto* b = findButton (*ed, "A sidebar with a picture")) b->triggerClick();
         juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
     }
-    if (const char* sf = std::getenv ("SHOT_FILE"))   // SHOT_FILE=file.wav: drop that file on the first component that takes dropped files (a sound loaded into Ouroboros, Starchaser...)
+    if (const char* sf = std::getenv ("SHOT_FILE"))   // SHOT_FILE=file.wav[,more.wav]: drop those files on the first component that takes dropped files (a sound loaded into Ouroboros, Starchaser...)
     {
         std::function<bool (juce::Component&)> drop = [&] (juce::Component& c)
         {
-            if (auto* t = dynamic_cast<juce::FileDragAndDropTarget*> (&c)) { t->filesDropped (juce::StringArray (sf), 0, 0); return true; }
+            if (auto* t = dynamic_cast<juce::FileDragAndDropTarget*> (&c)) { t->filesDropped (juce::StringArray::fromTokens (sf, ",", ""), 0, 0); return true; }   // several files: a,b,c
             for (auto* k : c.getChildren()) if (drop (*k)) return true;
             return false;
         };

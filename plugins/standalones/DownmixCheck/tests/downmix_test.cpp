@@ -405,6 +405,75 @@ static void testLtRtAndQuad (double sr)
     std::printf ("  Lt/Rt matrix (levels, phase, quadrature, mono cancel at 100 Hz / 1 kHz / 8 kHz) and quad fold: ok if no FAIL above (quad err %.1e)\n", err);
 }
 
+// 1.15.0: per-channel polarity, the cancelling pair, the centre's standing, the left / right readings
+static void testPairsAndFlip (double sr)
+{
+    std::printf ("pairs, polarity flip, centre, imbalance @%.0f\n", sr);
+    const long N = (long) (4.0 * sr);
+    // a 7.1 where Rs is the polarity inverse of Ls (the classic mistake), everything else independent noise
+    Buf in; fill (in, N, noise (21, 0.1f));
+    for (long t = 0; t < N; ++t) in.ch[chRs][(size_t) t] = -in.ch[chLs][(size_t) t];
+    Engine e; e.prepare (sr);
+    auto analyse = [&] (const Params& p, const Buf& src, int mode, Analysis& an)
+    {
+        Params q = p; q.listenMode = mode; e.reset(); e.setParams (q);
+        Buf out; render (e, src, out); an = e.analysis();
+    };
+    Analysis a0, a1;
+    Params p = base();
+    analyse (p, in, listenMono, a0);
+    const ModeAnalysis& m0 = a0.mode[listenMono];
+    CHECK ((m0.disappearMask & ((1u << chLs) | (1u << chRs))) == ((1u << chLs) | (1u << chRs)), "Ls / Rs inverse: both in the cancel mask (got %x)", m0.disappearMask);
+    CHECK ((m0.pairA == chLs && m0.pairB == chRs) || (m0.pairA == chRs && m0.pairB == chLs), "the worst pair is Ls / Rs (got %d, %d)", m0.pairA, m0.pairB);
+    CHECK (m0.pairKeepDb < -20.0f, "the pair keeps almost none of its power (got %.1f dB)", m0.pairKeepDb);
+    // inverting Rs repairs it
+    p.polMask = 1 << chRs;
+    analyse (p, in, listenMono, a1);
+    const ModeAnalysis& m1 = a1.mode[listenMono];
+    CHECK (m1.disappearMask == 0 && m1.pairA == -1, "after inverting Rs nothing cancels (mask %x, pair %d)", m1.disappearMask, m1.pairA);
+    CHECK (m1.monoCollapseDb > m0.monoCollapseDb + 0.5f || m0.monoCollapseDb > -1.0f, "mono collapse is no worse (%.1f -> %.1f dB)", m0.monoCollapseDb, m1.monoCollapseDb);
+    // the 7.1 passthrough really inverts that channel and no other
+    {
+        Params q = base(); q.polMask = 1 << chRs; q.listenMode = listen71; e.reset(); e.setParams (q);
+        Buf out; render (e, in, out);
+        const int L = e.getLatencySamples(); double err = 0, errOther = 0;
+        for (long t = (long) (0.5 * sr); t < N; ++t)
+        {
+            err = std::max (err, (double) std::fabs (out.ch[chRs][(size_t) t] + in.ch[chRs][(size_t) (t - L)]));
+            errOther = std::max (errOther, (double) std::fabs (out.ch[chLs][(size_t) t] - in.ch[chLs][(size_t) (t - L)]));
+        }
+        CHECK (err < 1e-5 && errOther < 1e-5, "7.1 listen: Rs inverted exactly, Ls untouched (%.2g, %.2g)", err, errOther);
+    }
+    // default settings: bit for bit the old signal path
+    {
+        Params q = base(); e.reset(); e.setParams (q);
+        Buf out; render (e, in, out);
+        const int L = e.getLatencySamples(); double err = 0;
+        for (long t = (long) (0.5 * sr); t < N; ++t) for (int c = 0; c < kNumCh; ++c) err = std::max (err, (double) std::fabs (out.ch[c][(size_t) t] - in.ch[c][(size_t) (t - L)]));
+        CHECK (err < 1e-6, "polMask 0: the 7.1 passes untouched (%.2g)", err);
+    }
+    // the centre's standing: -3 dB centre in the stereo fold reads ~0 or better; a -18 dB custom centre reads far below
+    {
+        Buf c; fill (c, N, noise (23, 0.1f));
+        Params q = base(); q.coefSet = coefCustom; q.customCentreDb = -18.0f; q.customSideDb = -3.0f; q.customRearDb = -3.0f;
+        Analysis a; analyse (q, c, listenStereo, a);
+        CHECK (a.mode[listenStereo].centreRelDb < -6.0f, "custom centre -18 dB: the centre is buried in the stereo fold (got %.1f dB)", a.mode[listenStereo].centreRelDb);
+        Params r = base(); Analysis b; analyse (r, c, listenStereo, b);
+        CHECK (b.mode[listenStereo].centreRelDb > -3.0f, "ITU: the centre keeps its standing (got %.1f dB)", b.mode[listenStereo].centreRelDb);
+        CHECK (b.mode[listen71].centreRelDb > -0.5f && b.mode[listen71].centreRelDb < 0.5f, "7.1 listen: the centre reads 0 (got %.2f)", b.mode[listen71].centreRelDb);
+    }
+    // left / right readings over 3 s
+    {
+        Buf c; fill (c, N, noise (24, 0.1f));
+        for (long t = 0; t < N; ++t) { c.ch[chR][(size_t) t] *= 0.35f; c.ch[chRs][(size_t) t] *= 0.2f; }   // R -9 dB, Rs -14 dB
+        Analysis a; analyse (base(), c, listen71, a);
+        CHECK (std::fabs (a.lrImbalanceDb - 9.1f) < 1.0f, "L / R imbalance reads ~9 dB (got %.1f)", a.lrImbalanceDb);
+        CHECK (std::fabs (a.surImbalanceDb - 14.0f) < 1.5f, "surround imbalance reads ~14 dB (got %.1f)", a.surImbalanceDb);
+        Analysis b; analyse (base(), in, listen71, b);
+        CHECK (b.lrImbalanceDb < 1.0f && b.surImbalanceDb < 1.0f, "balanced noise reads about 0 (got %.2f, %.2f)", b.lrImbalanceDb, b.surImbalanceDb);
+    }
+}
+
 int main()
 {
     for (double sr : { 44100.0, 48000.0, 96000.0 })
@@ -417,6 +486,7 @@ int main()
         testCrossover (sr);
         testClicks (sr);
         testSilenceDeterminism (sr);
+        testPairsAndFlip (sr);
     }
     cpu();
     std::printf (failures ? "%d FAILURE(S)\n" : "ALL PASS\n", failures);

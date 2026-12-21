@@ -13,6 +13,7 @@
 
 #include "ApothecaryAnalysis.h"
 #include <cstdio>
+#include <cstring>
 
 namespace apo
 {
@@ -21,7 +22,8 @@ enum IssueKind : int
     kIssueInputClipped = 0, kIssueOvers, kIssueDc, kIssueRumble, kIssueBoom, kIssueMud, kIssueBoxy,
     kIssueHarsh, kIssueSibilance, kIssueThin, kIssueDull, kIssueSquashed, kIssueMonoCollapse,
     kIssueFoldCancel, kIssuePhasey, kIssueLfeHot, kIssueLfeHighs, kIssueLfePeaks, kIssueDialogue,
-    kIssueLoud, kIssueOffTarget, kIssueHeadroom, kIssueLra, kNumIssueKinds
+    kIssueLoud, kIssueOffTarget, kIssueHeadroom, kIssueLra,
+    kIssueImbalance, kIssueSurImbalance, kIssuePumping, kIssueJumps, kNumIssueKinds
 };
 
 struct IssueRule { const char* name; float look, problem, hyst; bool autoSafe; };
@@ -50,7 +52,56 @@ inline constexpr IssueRule kRules[kNumIssueKinds] = {
     { "Off target",        0.0f, 99.0f, 0.3f, false }, // |loudness - target| - tolerance (LU)
     { "No headroom",       0.5f,  2.0f, 0.3f, false }, // dB more headroom needed
     { "LRA too wide",      0.0f,  4.0f, 0.5f, false }, // LRA - max LRA (LU)
+    { "Stereo imbalance",  1.5f,  3.0f, 0.5f, false }, // |L - R| level (dB)
+    { "Surround imbalance",3.0f,  6.0f, 1.0f, false }, // largest |left - right| of the side and rear pairs (dB)
+    { "Pumping",           4.0f,  7.0f, 1.0f, false }, // swing of the glue's gain reduction in a rhythm (dB)
+    { "Loudness jumps",    6.0f, 10.0f, 1.5f, false }, // a lasting step up between 3 s blocks (LU)
 };
+
+// What each rule means and what its FIX does (shown when you hover a line in the doctor).
+struct Explain { const char* why; const char* fix; };
+inline constexpr Explain kExplain[kNumIssueKinds] = {
+    { "Flat-topped waves mean the sound was clipped before it reached this plugin. That distortion cannot be taken out again.", "No fix here: bring the source back down and re-export, or limit earlier in the chain." },
+    { "Peaks above 0 dBFS distort at conversion and in lossy codecs (MP3, AAC, game audio compression).", "Turns on the bus limiter at -1 dBTP, or a gentle 2:1 glue if it is already on." },
+    { "A constant offset wastes headroom and clicks when sounds start or stop.", "Turns the rumble filter on at 20 Hz, which removes it." },
+    { "Energy under 35 Hz uses up headroom and makes small speakers pump, but nobody hears it.", "Raises the rumble filter (up to 60 Hz)." },
+    { "More sub and bass than the rest of the mix: boomy on every system, and the limiter works for the bass.", "Cuts the low shelf on the speaker groups that carry the excess (never more than 6 dB)." },
+    { "Too much around 150-400 Hz: the mix sounds thick and instruments blur into each other.", "Puts a wide cut where the bump sits, on the groups that carry it (never more than 6 dB)." },
+    { "Too much around 400-800 Hz: a closed-in, cardboard sound.", "Puts a cut where the bump sits, on the groups that carry it (never more than 6 dB)." },
+    { "Too much around 2-5 kHz: tiring and hard on the ears at volume.", "Puts a cut where the bump sits, on the groups that carry it (never more than 6 dB)." },
+    { "Too much around 5-9 kHz: hissy S and T sounds.", "Puts a cut where the bump sits, on the groups that carry it (never more than 6 dB)." },
+    { "Less bass than the rest of the mix: small and weak.", "Raises the Weight macro (at most 60 %, at the same loudness)." },
+    { "Less top end than the rest of the mix: dark and lifeless.", "Raises the Air macro (at most 60 %, at the same loudness)." },
+    { "Peaks barely stand out from the average level: over-compressed, tiring, no punch.", "Raises the Punch macro (at most 50 %). The real cure is less compression or limiting before this plugin." },
+    { "Part of the mix cancels when summed to mono (phones, smart speakers): voices or bass can vanish.", "Makes the bass mono below 150-200 Hz, or flips the surrounds that cancel." },
+    { "Part of the 5.1 / 7.1 mix cancels in the stereo downmix.", "Flips the polarity of the surrounds that cancel, or makes the bass mono." },
+    { "Left and right are partly opposite in polarity: thin, hollow, and gone in mono.", "Narrows the front width by a quarter. Check the polarity of the sources too." },
+    { "The LFE is louder than the mains' own low end: boomy on a subwoofer, absent on everything else.", "Lowers the LFE trim (at most 12 dB)." },
+    { "The LFE carries content above 200 Hz: the sub rattles and can be located by ear.", "Moves the LFE low-pass to 60-110 Hz." },
+    { "The LFE peaks close to full scale and can clip the subwoofer path.", "Turns on LFE Limit at -3 dBTP." },
+    { "Speech in the centre sits lower than the other channels in its band: hard to follow.", "Raises Dialogue Lift (up to 60 %) or the centre trim (up to +6 dB)." },
+    { "Above -9 LUFS with no delivery spec: no platform takes it that loud.", "No fix: turn on the Spec Master and pick a spec." },
+    { "The loudness landed away from the spec's target.", "No fix: widen the rider range or speed it up." },
+    { "Even at the full rider range the mix cannot reach the target under the ceiling.", "Raises the rider range or speed." },
+    { "The loudness range is wider than the spec allows.", "Adds a gentle glue or a faster rider." },
+    { "One side is louder than the other: the image leans.", "No automatic fix: look for the loudest element and its pan." },
+    { "The left and right surrounds (or rears) are at different levels: the room feels lopsided.", "No automatic fix: check the pan and level of the surround sources." },
+    { "The glue compressor's gain reduction swings in a rhythm: the whole mix breathes with the loudest hits.", "Slows the glue: attack at least 20 ms and a longer release." },
+    { "A section is a lot louder than the one before it and stays there: listeners reach for the volume.", "No automatic fix: even out the sections, or use the Spec Master rider." } };
+static_assert (sizeof (kExplain) / sizeof (kExplain[0]) == (unsigned) kNumIssueKinds, "explain table and issue kinds disagree");
+
+inline const char* issueUnit (int k)
+{
+    switch (k)
+    {
+        case kIssueInputClipped: return "/s";
+        case kIssueDc: case kIssueLfePeaks: return " dBFS";
+        case kIssueLoud: return " LUFS";
+        case kIssueOffTarget: case kIssueLra: case kIssueJumps: return " LU";
+        case kIssuePhasey: return "";
+        default: return " dB";
+    }
+}
 
 struct ParamChange { int param = 0; float value = 0.0f; };
 struct Fix
@@ -71,6 +122,21 @@ struct Issue
     bool hasFix = false;
     Fix fix;
 };
+// What happened after a fix was applied (judged ~10 s later, when the analysis has caught up).
+struct Outcome
+{
+    uint32_t serial = 0;       // increments every time a new result is ready
+    bool pending = false;      // a fix was applied and is being checked
+    int kind = -1;             // the issue that was fixed
+    int state = 0;             // 0 none, 1 fixed, 2 better, 3 no effect, 4 side effect, 5 worse
+    int other = -1;            // state 4: the issue that appeared
+    float before = 0.0f, after = 0.0f, otherBefore = 0.0f, otherAfter = 0.0f;
+    bool fromAuto = false;
+    double age = 0.0;          // seconds since the result (state != 0) or since the fix (pending)
+    int nRevert = 0; ParamChange revert[12];   // the values the fix replaced
+    bool hasBand = false; float bandBefore[kNumBands] = {};  // the spectrum (deviation) when the fix was applied
+    char text[120] = {};
+};
 struct Verdict
 {
     int level = 0;          // 0 ALL CLEAR, 1 WORTH A LOOK, 2 PROBLEMS
@@ -78,6 +144,7 @@ struct Verdict
     bool listening = true;  // not enough (non-silent) audio yet: show "LISTENING..."
     char headline[24] = "LISTENING";
     Issue issue[6];
+    Outcome outcome;
 };
 
 class VerdictTracker
@@ -94,9 +161,14 @@ public:
         everValid = true;
         v.listening = false;
         lay = Layout::make (A.numChannels);
+        ctx = std::min ((int) kCtxReference, std::max (0, (int) std::lround (p[pContext])));
+        feedRings (A, p, dt);
+        for (int b = 0; b < kNumBands; ++b) lastBand[b] = t.bandDevDb[b];
 
         float m[kNumIssueKinds];
         for (int k = 0; k < kNumIssueKinds; ++k) m[k] = measure (k, A, p);
+        for (int k = 0; k < kNumIssueKinds; ++k) lastRaw[k] = m[k];
+        evaluatePending (m);
         // a rule that cannot be measured right now (no speech, no LFE) keeps showing its last reading while it fades out
         float mShown[kNumIssueKinds];
         for (int k = 0; k < kNumIssueKinds; ++k) { if (m[k] > -1.0e8f) lastM[k] = m[k]; mShown[k] = m[k] > -1.0e8f ? m[k] : lastM[k]; }
@@ -111,9 +183,9 @@ public:
             Issue& is = all[na++];
             is = Issue{};
             is.kind = k; is.level = shown[k]; is.amount = mShown[k];
-            const IssueRule& r = kRules[k];
-            if (is.level == 2) is.severity = 2.0f + std::max (0.0f, mShown[k] - r.problem) / std::max (1.0f, r.problem - r.look);
-            else is.severity = 1.0f + std::min (0.99f, std::max (0.0f, mShown[k] - r.look) / std::max (0.1f, r.problem - r.look));
+            const float lk = lookOf (k), pr = problemOf (k);
+            if (is.level == 2) is.severity = 2.0f + std::max (0.0f, mShown[k] - pr) / std::max (1.0f, pr - lk);
+            else is.severity = 1.0f + std::min (0.99f, std::max (0.0f, mShown[k] - lk) / std::max (0.1f, pr - lk));
             is.severity = std::min (10.0f, is.severity);
             describe (is, A, p);
         }
@@ -128,6 +200,11 @@ public:
         if (nv.level == 0) std::snprintf (nv.headline, sizeof nv.headline, "ALL CLEAR");
         else if (nv.level == 1) std::snprintf (nv.headline, sizeof nv.headline, "WORTH A LOOK");
         else std::snprintf (nv.headline, sizeof nv.headline, nv.problems == 1 ? "1 PROBLEM" : "%d PROBLEMS", nv.problems);
+        nv.outcome = outc;
+        nv.outcome.pending = pend.active;
+        if (pend.active) { nv.outcome.kind = pend.kind; nv.outcome.age = now - pend.born; nv.outcome.fromAuto = pend.fromAuto; }
+        else if (outc.state != 0) nv.outcome.age = now - outc.age;   // outc.age holds the time it was made
+        if (! pend.active && outc.state != 0 && nv.outcome.age > 45.0) { outc = Outcome{ }; outc.serial = nv.outcome.serial; nv.outcome = outc; }
         v = nv;
         return v;
     }
@@ -135,6 +212,22 @@ public:
     const Verdict& current() const { return v; }
     // the UI calls this after it applied an issue's fix: that issue is hidden for 5 s
     void fixApplied (int kind) { if (kind >= 0 && kind < kNumIssueKinds) { suppressUntil[kind] = now + 5.0; shown[kind] = 0; up[kind] = down[kind] = 0.0; } }
+    // The same, and the fix is checked ~10 s later: did the issue go, and did another one appear?
+    // `revert` holds the values the fix replaced (so a bad result can be undone).
+    void fixApplied (int kind, float before, const ParamChange* revert, int nRevert, bool fromAuto)
+    {
+        if (kind < 0 || kind >= kNumIssueKinds) return;
+        fixApplied (kind);
+        pend = Pending{};
+        pend.active = true; pend.kind = kind; pend.before = before; pend.born = now; pend.due = now + kSettle; pend.fromAuto = fromAuto;
+        for (int i = 0; i < kNumIssueKinds; ++i) pend.snap[i] = lastRaw[i];
+        for (int b = 0; b < kNumBands; ++b) pend.band[b] = lastBand[b];
+        pend.nRevert = std::min (nRevert, 12);
+        for (int i = 0; i < pend.nRevert; ++i) pend.revert[i] = revert[i];
+        outc = Outcome{ }; outc.serial = ++outcSerial;
+        outc.hasBand = true; for (int b = 0; b < kNumBands; ++b) outc.bandBefore[b] = lastBand[b];
+    }
+    bool verifying() const { return pend.active; }
     double seconds() const { return now; }
 
 private:
@@ -158,7 +251,7 @@ private:
             case kIssueSibilance:    return d[bSibilance];
             case kIssueThin:         return -0.5f * (d[bSub] + d[bBass]);
             case kIssueDull:         return -0.5f * (d[bBrilliance] + d[bAir]);
-            case kIssueSquashed:     return t.shortTerm > -40.0f ? 6.0f - t.crestDb : kNa;
+            case kIssueSquashed:     return t.shortTerm > -40.0f ? kContextCrestRef[ctx] - t.crestDb : kNa;
             case kIssueMonoCollapse: return lay.nCh >= 2 ? std::max (-t.foldMonoDb, -0.6f * t.foldMonoPairDb) : kNa;
             case kIssueFoldCancel:   return surround ? std::max (-t.foldStereoDb, -0.6f * t.foldStereoPairDb) : kNa;
             case kIssuePhasey:       return lay.nCh >= 2 ? -t.frontCorr : kNa;
@@ -171,17 +264,126 @@ private:
                                             ? std::fabs (A.spec.outLoudness - A.spec.target) - A.spec.tolerance : kNa;
             case kIssueHeadroom:     return specOn ? A.spec.headroomNeededDb : kNa;
             case kIssueLra:          return (specOn && p[pMaxLra] > 0.0f && t.activeSeconds > 10.0f) ? t.lra - p[pMaxLra] : kNa;
+            case kIssueImbalance:
+                return (lay.nCh >= 2 && t.channelRmsDb[chL] > -60.0f && t.channelRmsDb[chR] > -60.0f) ? std::fabs (t.channelRmsDb[chL] - t.channelRmsDb[chR]) : kNa;
+            case kIssueSurImbalance:
+            {
+                if (! surround) return kNa;
+                float w = kNa;
+                if (t.channelRmsDb[chLs] > -60.0f && t.channelRmsDb[chRs] > -60.0f) w = std::fabs (t.channelRmsDb[chLs] - t.channelRmsDb[chRs]);
+                if (lay.nCh == 8 && t.channelRmsDb[chLsr] > -60.0f && t.channelRmsDb[chRsr] > -60.0f) w = std::max (w, std::fabs (t.channelRmsDb[chLsr] - t.channelRmsDb[chRsr]));
+                return w;
+            }
+            case kIssuePumping:      return pumpSwing;
+            case kIssueJumps:        return jumpStep;
             default: return kNa;
         }
     }
+
+    // ---- the slow histories behind Pumping and Loudness jumps (one step per update) ----------
+    void feedRings (const Analysis& A, const float* p, double dt)
+    {
+        // glue gain reduction, 10 Hz, last 4 s
+        float gr = 0.0f;
+        if (p[pGlueRatio] > 1.005f) for (int g = 0; g < kNumGroups; ++g) gr = std::max (gr, -A.dyn.glueGrDb[g]);
+        grRing[grPos] = gr; grPos = (grPos + 1) % kGrN; grCount = std::min (kGrN, grCount + 1);
+        pumpSwing = -1.0e9f;
+        if (grCount >= kGrN && p[pGlueRatio] > 1.005f)
+        {
+            float lo = 1.0e9f, hi = -1.0e9f; int rev = 0; float prevD = 0.0f;
+            for (int i = 0; i < kGrN; ++i)
+            {
+                const float x = grRing[(grPos + i) % kGrN];
+                lo = std::min (lo, x); hi = std::max (hi, x);
+                if (i > 0)
+                {
+                    const float d = x - grRing[(grPos + i - 1) % kGrN];
+                    if (std::fabs (d) > 0.4f) { if (prevD != 0.0f && (d > 0.0f) != (prevD > 0.0f)) ++rev; prevD = d; }
+                }
+            }
+            pumpSwing = rev >= 4 ? hi - lo : 0.0f;
+        }
+        // loudness: 3 s means of the momentary loudness, last 30 s
+        loudAcc += A.post.momentary * dt; loudT += dt;
+        if (loudT >= 3.0)
+        {
+            const float mean = (float) (loudAcc / loudT);
+            loudAcc = 0.0; loudT = 0.0;
+            for (int i = 0; i + 1 < kBlkN; ++i) blk[i] = blk[i + 1];
+            blk[kBlkN - 1] = mean; blkCount = std::min (kBlkN, blkCount + 1);
+            jumpStep = -1.0e9f;
+            if (blkCount >= 4)
+            {
+                float best = 0.0f;
+                for (int i = kBlkN - blkCount; i + 1 < kBlkN; ++i)
+                {
+                    if (blk[i] < -55.0f) continue;
+                    const float step = blk[i + 1] - blk[i];
+                    // a step only counts when the new level holds (a hit that decays is not a jump)
+                    if (i + 2 < kBlkN && blk[i + 2] < blk[i + 1] - 2.0f) continue;
+                    if (i + 2 >= kBlkN) continue;
+                    best = std::max (best, step);
+                }
+                jumpStep = best;
+            }
+        }
+    }
+
+    // the checks a fix is held to once the analysis has caught up
+    void evaluatePending (const float* m)
+    {
+        if (! pend.active || now < pend.due) return;
+        const int k = pend.kind;
+        if (m[k] < -1.0e8f) { pend.active = false; return; }   // cannot be measured any more: drop it
+        pend.active = false;
+        Outcome o;
+        o.serial = ++outcSerial; o.kind = k; o.before = pend.before; o.after = m[k]; o.fromAuto = pend.fromAuto; o.age = now;
+        o.nRevert = pend.nRevert; for (int i = 0; i < pend.nRevert; ++i) o.revert[i] = pend.revert[i];
+        o.hasBand = true; for (int b = 0; b < kNumBands; ++b) o.bandBefore[b] = pend.band[b];
+        const float drop = o.before - o.after;
+        int state = o.after < lookOf (k) ? 1 : (drop >= 0.5f ? 2 : (drop > -0.5f ? 3 : 5));
+        // did something else cross into view?
+        float worst = 0.0f; int wk = -1;
+        for (int j = 0; j < kNumIssueKinds; ++j)
+        {
+            if (j == k || m[j] < -1.0e8f || pend.snap[j] < -1.0e8f) continue;
+            const float rise = m[j] - pend.snap[j];
+            if (m[j] >= lookOf (j) && pend.snap[j] < lookOf (j) && rise >= 1.5f && rise > worst) { worst = rise; wk = j; }
+        }
+        if (wk >= 0) { state = 4; o.other = wk; o.otherBefore = pend.snap[wk]; o.otherAfter = m[wk]; }
+        o.state = state;
+        const char* un = issueUnit (k);
+        const char* nm = kRules[k].name;
+        switch (state)
+        {
+            case 1: std::snprintf (o.text, sizeof o.text, "%s fixed: %.1f -> %.1f%s", nm, o.before, o.after, un); break;
+            case 2: std::snprintf (o.text, sizeof o.text, "%s better: %.1f -> %.1f%s, not gone yet", nm, o.before, o.after, un); break;
+            case 3: std::snprintf (o.text, sizeof o.text, "%s unchanged (%.1f -> %.1f%s): the fix did not help", nm, o.before, o.after, un); break;
+            case 4: std::snprintf (o.text, sizeof o.text, "%s %.1f -> %.1f%s, but %s rose %.1f -> %.1f%s", nm, o.before, o.after, un, kRules[wk].name, o.otherBefore, o.otherAfter, issueUnit (wk)); break;
+            default: std::snprintf (o.text, sizeof o.text, "%s got worse (%.1f -> %.1f%s): the fix backfired", nm, o.before, o.after, un); break;
+        }
+        // a fix that did not help, hurt or made something else worse is not offered again for a while
+        if (state >= 3) blockedUntil[k] = now + 300.0;
+        outc = o;
+    }
+
+    float scaleOf (int k) const
+    {
+        if (k >= kIssueRumble && k <= kIssueDull) return kContextTonalScale[ctx];
+        if (k == kIssueJumps) return kContextJumpScale[ctx];
+        return 1.0f;
+    }
+    float lookOf (int k) const { return kRules[k].look * scaleOf (k); }
+    float problemOf (int k) const { return kRules[k].problem * scaleOf (k); }
 
     void track (int k, float m, double dt)
     {
         if (now < suppressUntil[k]) { shown[k] = 0; up[k] = down[k] = 0.0; return; }
         const IssueRule& r = kRules[k];
-        int raw = m >= r.problem ? 2 : (m >= r.look ? 1 : 0);
-        if (shown[k] >= 2 && m >= r.problem - r.hyst) raw = 2;
-        else if (shown[k] >= 1 && m >= r.look - r.hyst) raw = std::max (raw, 1);
+        const float lk = lookOf (k), pr = problemOf (k);
+        int raw = m >= pr ? 2 : (m >= lk ? 1 : 0);
+        if (shown[k] >= 2 && m >= pr - r.hyst) raw = 2;
+        else if (shown[k] >= 1 && m >= lk - r.hyst) raw = std::max (raw, 1);
         if (raw > shown[k]) { down[k] = 0.0; if ((up[k] += dt) >= 1.0) { shown[k] = raw; up[k] = 0.0; } }
         else if (raw < shown[k]) { up[k] = 0.0; if ((down[k] += dt) >= 2.5) { shown[k] = raw; down[k] = 0.0; } }
         else up[k] = down[k] = 0.0;
@@ -396,7 +598,31 @@ private:
                 if (p[pGlueRatio] < 1.01f) { f.add (pGlueRatio, 2.0f); f.add (pGlueThresh, std::min (p[pGlueThresh], -24.0f)); done ("Gentle glue 2:1"); }
                 else if (p[pRiderSpeed] < 2.0f) { f.add (pRiderSpeed, 2); done ("Rider fast"); }
                 break;
+            case kIssueImbalance:
+                std::snprintf (s, S, "The %s side is %.1f dB louder than the %s: the image leans", t.channelRmsDb[chL] > t.channelRmsDb[chR] ? "left" : "right", is.amount, t.channelRmsDb[chL] > t.channelRmsDb[chR] ? "right" : "left"); break;
+            case kIssueSurImbalance:
+                std::snprintf (s, S, "The left and right surrounds differ by %.1f dB", is.amount); break;
+            case kIssuePumping:
+            {
+                std::snprintf (s, S, "The glue is pumping: its gain reduction swings %.0f dB in a rhythm", is.amount);
+                const float att = std::max (p[pGlueAttack], 20.0f), rel = std::min (800.0f, std::max (p[pGlueRelease] * 1.6f, 300.0f));
+                if (att > p[pGlueAttack] + 0.5f || rel > p[pGlueRelease] + 5.0f)
+                {
+                    f.add (pGlueAttack, att); f.add (pGlueRelease, rel);
+                    char lb[40]; std::snprintf (lb, sizeof lb, "Slower glue %.0f / %.0f ms", att, std::round (rel)); done (lb);
+                }
+                break;
+            }
+            case kIssueJumps:
+                std::snprintf (s, S, "A section is %.0f LU louder than the one before and stays there", is.amount); break;
             default: break;
+        }
+        // a fix that already failed once is not offered again for a while (and Auto skips it)
+        if (is.hasFix && now < blockedUntil[is.kind])
+        {
+            is.hasFix = false; is.fix = Fix{};
+            const size_t n = std::strlen (s);
+            std::snprintf (s + n, S - n, " (its fix did not help: by hand)");
         }
     }
 
@@ -416,6 +642,22 @@ private:
     int shown[kNumIssueKinds] = {};
     double up[kNumIssueKinds] = {}, down[kNumIssueKinds] = {}, suppressUntil[kNumIssueKinds] = {};
     float lastM[kNumIssueKinds] = {};
+    float lastRaw[kNumIssueKinds] = {}, lastBand[kNumBands] = {};
+    int ctx = 0;
+    double blockedUntil[kNumIssueKinds] = {};
+    // fix checking
+    static constexpr double kSettle = 10.0;   // the analysis follows with about 2.5 s, so this is ~4 time constants
+    struct Pending
+    {
+        bool active = false, fromAuto = false; int kind = -1; float before = 0.0f; double born = 0.0, due = 0.0;
+        float snap[kNumIssueKinds] = {}; float band[kNumBands] = {};
+        int nRevert = 0; ParamChange revert[12];
+    } pend;
+    Outcome outc; uint32_t outcSerial = 0;
+    // histories
+    static constexpr int kGrN = 40, kBlkN = 10;
+    float grRing[kGrN] = {}; int grPos = 0, grCount = 0; float pumpSwing = -1.0e9f;
+    float blk[kBlkN] = {}; int blkCount = 0; double loudAcc = 0.0, loudT = 0.0; float jumpStep = -1.0e9f;
 };
 
 // AUTO mode (off by default): one small, bounded step from the worst auto-safe fix. The processor

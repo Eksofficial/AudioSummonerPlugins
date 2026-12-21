@@ -168,3 +168,8 @@ Follow `docs/design-system/README.md` (tokens, components). Suggested layout: a 
 - Bass Redirect sums at -10 dB; Mono Bass uses a gentle 12 dB/oct split (about +1 dB at the corner) so no all-pass is needed.
 - A kit-free self-contained copy of Loudmark's loudness, gating, true-peak and limiter code (standalones stay self-contained).
 - CPU (offline, 7.1 at 48 kHz, one Xeon 2.1 GHz core): analysis only 3.1 %, everything on 6.3 %.
+
+## Doctor context, reference and fix checking (1.10.0)
+- `context` (Mix, Music, Film, Game, Dialogue, Reference, "Measure reference now"): `kContextCurve`, `kContextTonalScale`, `kContextJumpScale`, `kContextCrestRef` in `ApothecaryParams.h`. The engine hands the curve to both taps (`TapAnalyzer::setTarget`); `TapAnalysis::target` reports it so the window draws the same one. Reference uses `ApothecaryDsp::setReference` (10 values, dB vs pink; the processor keeps them as the `refCurve` property of the saved state).
+- Fix checking: `VerdictTracker::fixApplied (kind, before, revert, n, fromAuto)` snapshots every rule's measure; 10 s later `evaluatePending` sets an `Outcome` (1 fixed, 2 better, 3 no effect, 4 side effect, 5 worse). States 3 to 5 block that rule's fix for 300 s; for an Auto step, 4 and 5 are reverted by the processor.
+- New rules: Stereo imbalance, Surround imbalance, Pumping, Loudness jumps (`kRules`); `kExplain` holds the why / what-the-fix-does text shown on hover.

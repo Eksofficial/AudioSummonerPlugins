@@ -162,6 +162,17 @@ DownmixCheckAudioProcessorEditor::DownmixCheckAudioProcessorEditor (DownmixCheck
         fixButtons[k].onClick = [this, row, slot] { applyFix (row, slot); };
         addChildComponent (fixButtons[k]);
     }
+    {   // polarity toggles under the meters
+        static const char* ids[8] = { "polL", "polR", "polC", nullptr, "polLs", "polRs", "polLsr", "polRsr" };
+        for (int c = 0; c < 8; ++c)
+        {
+            if (ids[c] == nullptr) continue;
+            addAndMakeVisible (polButtons[(size_t) c]);
+            polAtts.push_back (std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, ids[c], polButtons[(size_t) c]));
+            polButtons[(size_t) c].setTooltip (proc.paramHelp (ids[c]));
+            sk::help::setTipTitle (polButtons[(size_t) c], juce::String ("Invert ") + DownmixCheckAudioProcessor::channelNames[c]);
+        }
+    }
     an = proc.getAnalysis();
     sk::motion::finishEditor (*this, ambient, "DownmixCheck");   // ambient layer + shift = fine on every slider
     startTimerHz (30);
@@ -246,6 +257,12 @@ void DownmixCheckAudioProcessorEditor::resized()
         sMute.setBounds     (x0 + cell * 4 + 8, y + 84, 190, 24);
     }
 
+    {   // 1.15.0: an inversion toggle under each meter, between the bar and the name
+        const float cw = (metersRect.getWidth() - 24.0f) / 8.0f;
+        for (int c = 0; c < dmx::kNumCh; ++c)
+            if (c != dmx::chLFE)
+                polButtons[(size_t) c].setBounds ((int) (metersRect.getX() + 12.0f + cw * ((float) c + 0.5f)) - 9, (int) metersRect.getY() + 27, 18, 14);
+    }
     for (size_t k = 0; k < fixButtons.size(); ++k)   // 1.3: the verdict's fix buttons, three rows of two, at the right of the analysis panel
     {
         const int row = (int) k / 2, slot = (int) k % 2;
@@ -289,7 +306,7 @@ void DownmixCheckAudioProcessorEditor::drawMeters (juce::Graphics& g)
     const int listen = juce::jlimit (0, dmx::kNumModes - 1, an.listenMode);
     const uint32_t gone = an.mode[listen].disappearMask;
     const float cw = (metersRect.getWidth() - 24.0f) / 8.0f;
-    const float top = metersRect.getY() + 32.0f, h = 88.0f;
+    const float top = metersRect.getY() + 46.0f, h = 74.0f;   // (the inversion toggles sit above the bars)
 
     for (int ch = 0; ch < dmx::kNumCh; ++ch)
     {
@@ -350,17 +367,27 @@ namespace
         return a.joinIntoString (", ");
     }
 
+    // the worst pair, in words: which two channels, and how little of their power survives
+    juce::String pairText (const dmx::Issue& i)
+    {
+        if (i.pairA < 0 || i.pairB < 0) return i.channels ? " Cancelling: " + channelList (i.channels) + "." : juce::String();
+        return juce::String (" ") + kChanNames[i.pairA] + " + " + kChanNames[i.pairB] + " cancel (keep " + juce::String (juce::roundToInt (std::pow (10.0f, i.pairKeepDb / 10.0f) * 100.0f)) + " % of their power).";
+    }
+
     juce::String issueText (const dmx::Issue& i)
     {
         switch (i.kind)
         {
             case dmx::issueClip:    return "Clip risk: this fold-down peaks at " + juce::String (i.amount, 1) + " dBFS and will clip.";
-            case dmx::issuePhase:   return "Phase collapse (" + juce::String (i.amount, 2) + "): left and right cancel when summed." + (i.channels ? " Cancelling: " + channelList (i.channels) + "." : juce::String());
-            case dmx::issueMono:    return "Mono loss: sums " + juce::String (juce::roundToInt (-i.amount)) + " dB quieter; wide or out-of-phase parts cancel.";
+            case dmx::issuePhase:   return "Phase collapse (" + juce::String (i.amount, 2) + "): left and right cancel when summed." + pairText (i);
+            case dmx::issueMono:    return "Mono loss: sums " + juce::String (juce::roundToInt (-i.amount)) + " dB quieter; wide or out-of-phase parts cancel." + pairText (i);
             case dmx::issueLfeLost: return i.amount >= 0.5f ? "LFE lost: the LFE has signal, and leaving it out drops the low end by " + juce::String (i.amount, 1) + " dB."
                                                          : juce::String ("LFE lost: the LFE has signal, but this fold-down leaves it out.");
             case dmx::issueLoss:    return "Quiet fold-down: " + juce::String (juce::roundToInt (-i.amount)) + " dB under the input.";
-            default:                return "Cancelling: " + channelList (i.channels) + ". Check their polarity in your mix.";
+            case dmx::issueCentre:  return "Centre buried: in this fold-down the centre (dialogue) sits " + juce::String (juce::roundToInt (-i.amount)) + " dB lower against the rest than in the 7.1.";
+            case dmx::issueLrImbalance:  return "Left / right imbalance: one front channel is " + juce::String (i.amount, 1) + " dB louder than the other.";
+            case dmx::issueSurImbalance: return "Surround imbalance: the left and right surrounds differ by " + juce::String (i.amount, 1) + " dB.";
+            default:                return i.pairA >= 0 ? "Cancelling channels:" + pairText (i) : "Cancelling: " + channelList (i.channels) + ". Check their polarity in your mix.";
         }
     }
 
@@ -375,6 +402,8 @@ namespace
             case dmx::fixLfePolarity:   return "FLIP LFE";
             case dmx::fixCoefDolby:     return "DOLBY STYLE";
             case dmx::fixSurroundsDown: return "SURROUNDS " + juce::String (juce::roundToInt (f.value)) + " dB";
+            case dmx::fixFlipChannel:   return juce::String ("FLIP ") + kChanNames[juce::jlimit (0, 7, (int) f.value)];
+            case dmx::fixCentreUp:      return "CENTRE " + juce::String (f.value, 0) + " dB";
             default:                    return {};
         }
     }
@@ -390,6 +419,8 @@ namespace
             case dmx::fixLfePolarity:   return "Inverts the LFE's polarity, which stops it cancelling against the other channels.";
             case dmx::fixCoefDolby:     return "Switches the coefficient set to Dolby style, which treats the surrounds in a phase-friendly way.";
             case dmx::fixSurroundsDown: return "Switches to Custom coefficients with the side and rear surrounds at -9 dB, so wide material cancels less.";
+            case dmx::fixFlipChannel:   return "Inverts this one channel (the toggle under its meter), which is what a surround recorded out of phase needs. Only the channel that cancels is touched.";
+            case dmx::fixCentreUp:      return "Switches to Custom coefficients with the centre 3 dB higher (the side and rear values stay as they are), so dialogue keeps its place in the fold-down.";
             default:                    return {};
         }
     }
@@ -398,7 +429,10 @@ namespace
 void DownmixCheckAudioProcessorEditor::updateVerdict()
 {
     const int listen = juce::jlimit (0, dmx::kNumModes - 1, an.listenMode);
-    verdict = dmx::makeVerdict (an.mode[listen], proc.buildParams());
+    verdict = dmx::makeVerdict (an.mode[listen], proc.buildParams(), an.lrImbalanceDb, an.surImbalanceDb);
+    bool active = false; for (int c = 0; c < dmx::kNumCh; ++c) if (an.inRmsDb[c] > -50.0f) active = true;
+    checker.update (verdict, listen, active, 1.0 / 30.0);   // (the editor timer runs at 30 Hz)
+    checker.filter (verdict);                              // a fix that already failed is not offered again
     for (int row = 0; row < 3; ++row)
         for (int slot = 0; slot < 2; ++slot)
         {
@@ -416,7 +450,8 @@ void DownmixCheckAudioProcessorEditor::updateVerdict()
 void DownmixCheckAudioProcessorEditor::applyFix (int row, int slot)
 {
     if (row >= verdict.n || slot >= verdict.issue[row].nFix) return;
-    dmx::FixTarget t[3];
+    dmx::FixTarget t[4];
+    checker.begin (verdict.issue[row], verdict.issue[row].fix[slot], juce::jlimit (0, dmx::kNumModes - 1, an.listenMode), verdict);
     const int n = dmx::fixTargets (verdict.issue[row].fix[slot], proc.buildParams(), t);
     for (int k = 0; k < n; ++k)
         if (auto* prm = proc.apvts.getParameter (t[k].id))
@@ -465,7 +500,26 @@ void DownmixCheckAudioProcessorEditor::drawAnalysis (juce::Graphics& g)
     g.setColour (vc);
     g.fillEllipse (hr.getX() + 8.0f, hr.getCentreY() - 5.0f, 10.0f, 10.0f);
     g.setFont (fab::caps (10.5f));
-    g.drawFittedText (head, hr.withTrimmedLeft (26.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    {   // what the last fix did (checked a few seconds after it was pressed)
+        const auto& oc = checker.outcome();
+        juce::String note; juce::Colour nc = fab::dim;
+        if (checker.pending()) { note = "checking the fix: keep playing..."; nc = fab::text; }
+        else if (oc.state != 0)
+        {
+            note = oc.text; nc = oc.state <= 2 ? good : (oc.state == 3 ? fab::amber : juce::Colour (0xffe0602b));
+            if (oc.state >= 4) note << "  (undo arrow reverts)";
+        }
+        const int noteW = note.isEmpty() ? 0 : (int) (hr.getWidth() * 0.55f);
+        g.setFont (fab::caps (10.5f));
+        g.setColour (vc);
+        g.drawFittedText (head, hr.withTrimmedLeft (26.0f).withTrimmedRight ((float) noteW).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+        if (noteW > 0)
+        {
+            g.setColour (nc);
+            g.setFont (fab::sans (9.5f));
+            g.drawFittedText (note, hr.withTrimmedLeft (hr.getWidth() - (float) noteW).withTrimmedRight (6.0f).toNearestInt(), juce::Justification::centredRight, 1, 0.7f);
+        }
+    }
 
     // one row per issue: what is wrong, and the buttons that fix it (the buttons are components)
     for (int row = 0; row < 3 && row < verdict.n; ++row)

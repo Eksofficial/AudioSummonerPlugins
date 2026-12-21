@@ -199,6 +199,7 @@ ApothecaryAudioProcessorEditor::ApothecaryAudioProcessorEditor (ApothecaryAudioP
       sLfeLimit ("LFE LIMIT", fab::violet),
       riderSeg  (p.apvts, "riderSpeed", { "SLOW", "MEDIUM", "FAST" }, "RIDER"),
       specMenu  (p.apvts, "spec", juce::StringArray::fromTokens (kSpecChoices, "|", "")),
+      contextMenu (p.apvts, "context", juce::StringArray::fromTokens (kContextChoices, "|", "")),
       undo (*this, p.editorState, p.undoSet)
 {
     fab::applyStyle();
@@ -239,6 +240,9 @@ ApothecaryAudioProcessorEditor::ApothecaryAudioProcessorEditor (ApothecaryAudioP
 
     // ---- doctor ----
     addAndMakeVisible (sAuto);
+    contextMenu.setTooltip (proc.paramHelp ("context"));
+    addAndMakeVisible (contextMenu);
+    for (int i = 0; i < 6; ++i) addAndMakeVisible (rowTip[i]);
     for (int i = 0; i < 6; ++i)
     {
         fixButton[i].fontH = 9.0f;
@@ -387,6 +391,16 @@ void ApothecaryAudioProcessorEditor::timerCallback()
     const Verdict& vd = proc.getVerdict();
     for (int i = 0; i < 6; ++i)
     {
+        juce::String tip;
+        if (! vd.listening && i < vd.n)
+        {
+            const Issue& is = vd.issue[i];
+            tip = juce::String (kExplain[is.kind].why) + "\n\nFix: " + kExplain[is.kind].fix;
+        }
+        if (rowTip[i].getTooltip() != tip) rowTip[i].setTooltip (tip);
+    }
+    for (int i = 0; i < 6; ++i)
+    {
         const bool show = ! vd.listening && i < vd.n && vd.issue[i].hasFix;
         fixButton[i].setVisible (show);
         if (show)
@@ -437,6 +451,9 @@ void ApothecaryAudioProcessorEditor::resized()
     {
         const auto r = doctorR.toNearestInt();
         sAuto.setBounds (r.getRight() - 12 - 186, r.getY() + 5, 186, 20);
+        contextMenu.setBounds (r.getX() + 84, r.getY() + 5, 140, 20);
+        for (int i = 0; i < 6; ++i)
+            rowTip[i].setBounds (r.getX() + 12, r.getY() + (int) (kIssueY + kIssuePitch * (float) i), r.getWidth() - 24 - (int) kFixW - 8, (int) kIssuePitch - 1);
         for (int i = 0; i < 6; ++i)
             fixButton[i].setBounds (r.getRight() - 12 - (int) kFixW, r.getY() + (int) (kIssueY + kIssuePitch * (float) i) + 2, (int) kFixW, 22);
         tipVerdict.setBounds (r.getX(), r.getY() + 26, r.getWidth() - 200, 34);
@@ -581,7 +598,20 @@ void ApothecaryAudioProcessorEditor::paintDoctor (juce::Graphics& g, juce::Recta
     g.setFont (hintFont (9.0f));
     juce::String sub = bypassed ? "bypassed: judging the untouched input" : "judged on the output, what you hear";
     if (! vd.listening && vd.n > 0) sub = juce::String (vd.n) + (vd.n == 1 ? " thing" : " things") + " to check, worst first";
-    fab::fitText (g, sub, { r.getX() + 246.0f, r.getY() + 30.0f, r.getWidth() - 258.0f, 26.0f }, juce::Justification::centredRight, 0.75f);
+    // the newest news: a message, a fix being checked, or what the last fix did
+    const Outcome& oc = vd.outcome;
+    juce::Colour sc = fab::dim;
+    const juce::String note = proc.getNotice();
+    if (note.isNotEmpty()) { sub = note; sc = apui::accent(); }
+    else if (oc.pending) { sub = juce::String ("checking the ") + kRules[oc.kind].name + " fix: listening for 10 s..."; sc = apui::accent(); }
+    else if (oc.state != 0)
+    {
+        sub = oc.text;
+        sc = oc.state <= 2 ? apui::okColour() : (oc.state == 3 ? apui::lookColour() : apui::badColour());
+        if (oc.state >= 4) sub += oc.fromAuto ? "  (taken back)" : "  (undo arrow reverts)";
+    }
+    g.setColour (sc);
+    fab::fitText (g, sub, { r.getX() + 246.0f, r.getY() + 30.0f, r.getWidth() - 258.0f, 26.0f }, juce::Justification::centredRight, 0.6f);
 
     if (vd.listening || vd.n == 0)
     {
@@ -631,23 +661,25 @@ void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g, juce::Rect
 
     // legend
     {
-        auto lg = juce::Rectangle<float> (r.getRight() - 300.0f, r.getY() + 6.0f, 288.0f, 16.0f);
+        auto lg = juce::Rectangle<float> (r.getRight() - 372.0f, r.getY() + 6.0f, 360.0f, 16.0f);
         g.setFont (fab::sans (8.5f));
         auto item = [&] (const juce::String& t, int kind)
         {
-            auto cell = lg.removeFromLeft (96.0f);
+            auto cell = lg.removeFromLeft (90.0f);
             const auto sw = cell.removeFromLeft (18.0f).withSizeKeepingCentre (14.0f, 8.0f);
             if (kind == 0) { g.setColour (acc.withAlpha (0.8f)); g.fillRect (sw); }
             else if (kind == 1) { g.setColour (fab::text.withAlpha (0.6f)); g.fillRect (sw.withSizeKeepingCentre (14.0f, 1.6f)); }
-            else { const float d[] = { 3.0f, 2.0f }; g.setColour (fab::teal); g.drawDashedLine ({ sw.getX(), sw.getCentreY(), sw.getRight(), sw.getCentreY() }, d, 2, 1.4f); }
+            else if (kind == 2) { const float d[] = { 3.0f, 2.0f }; g.setColour (fab::teal); g.drawDashedLine ({ sw.getX(), sw.getCentreY(), sw.getRight(), sw.getCentreY() }, d, 2, 1.4f); }
+            else { const float d[] = { 1.5f, 2.0f }; g.setColour (apui::lookColour()); g.drawDashedLine ({ sw.getX(), sw.getCentreY(), sw.getRight(), sw.getCentreY() }, d, 2, 1.6f); }
             g.setColour (fab::dim);
             fab::fitText (g, t, cell.withTrimmedLeft (3.0f), juce::Justification::centredLeft, 0.75f);
         };
-        item ("output", 0); item ("input", 1); item ("target", 2);
+        item ("output", 0); item ("input", 1); item ("target", 2); item ("before fix", 3);
     }
 
     const auto plot = juce::Rectangle<float> (r.getX() + 40.0f, r.getY() + 30.0f, r.getWidth() - 52.0f, r.getHeight() - 30.0f - 40.0f);
     constexpr float lo = -18.0f, hi = 12.0f;
+    auto tg = [&] (int b) { return post.valid ? post.target[b] : kContextCurve[kCtxMix][b]; };   // the context's curve
     auto yOf = [&] (float db) { return plot.getBottom() - plot.getHeight() * frac01 (db, lo, hi); };
     const float bw = plot.getWidth() / (float) kNumBands;
     auto xOf = [&] (int b) { return plot.getX() + bw * ((float) b + 0.5f); };
@@ -688,7 +720,7 @@ void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g, juce::Rect
     // target curve
     {
         juce::Path tp;
-        for (int b = 0; b < kNumBands; ++b) { if (b == 0) tp.startNewSubPath (xOf (b), yOf (kTargetDb[b])); else tp.lineTo (xOf (b), yOf (kTargetDb[b])); }
+        for (int b = 0; b < kNumBands; ++b) { if (b == 0) tp.startNewSubPath (xOf (b), yOf (tg (b))); else tp.lineTo (xOf (b), yOf (tg (b))); }
         juce::Path dashed;
         const float d[] = { 5.0f, 3.0f };
         juce::PathStrokeType (1.4f).createDashedStroke (dashed, tp, d, 2);
@@ -701,7 +733,7 @@ void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g, juce::Rect
         for (int b = 0; b < kNumBands; ++b)
         {
             const float dev = post.bandDevDb[b];
-            const float y0 = yOf (kTargetDb[b]), y1 = yOf (kTargetDb[b] + dev);
+            const float y0 = yOf (tg (b)), y1 = yOf (tg (b) + dev);
             const juce::Colour c = flag[b] >= 2 ? apui::badColour() : (flag[b] == 1 ? apui::lookColour() : acc.withAlpha (0.75f));
             g.setColour (c);
             g.fillRoundedRectangle (juce::Rectangle<float> (xOf (b) - bw * 0.28f, juce::jmin (y0, y1), bw * 0.56f, juce::jmax (2.0f, std::abs (y1 - y0))), 2.0f);
@@ -715,12 +747,26 @@ void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g, juce::Rect
             juce::Path pp;
             for (int b = 0; b < kNumBands; ++b)
             {
-                const float y = yOf (kTargetDb[b] + pre.bandDevDb[b]);
+                const float y = yOf (tg (b) + pre.bandDevDb[b]);
                 if (b == 0) pp.startNewSubPath (xOf (b), y); else pp.lineTo (xOf (b), y);
             }
             g.setColour (fab::text.withAlpha (0.55f));
             g.strokePath (pp, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved));
-            for (int b = 0; b < kNumBands; ++b) g.fillEllipse (xOf (b) - 2.0f, yOf (kTargetDb[b] + pre.bandDevDb[b]) - 2.0f, 4.0f, 4.0f);
+            for (int b = 0; b < kNumBands; ++b) g.fillEllipse (xOf (b) - 2.0f, yOf (tg (b) + pre.bandDevDb[b]) - 2.0f, 4.0f, 4.0f);
+        }
+        // the spectrum as it was when the last fix was applied (shown until its result is old)
+        if (vd.outcome.hasBand && (vd.outcome.pending || vd.outcome.state != 0))
+        {
+            juce::Path bp;
+            for (int b = 0; b < kNumBands; ++b)
+            {
+                const float y = yOf (tg (b) + vd.outcome.bandBefore[b]);
+                if (b == 0) bp.startNewSubPath (xOf (b), y); else bp.lineTo (xOf (b), y);
+            }
+            juce::Path dashed; const float d[] = { 2.0f, 3.0f };
+            juce::PathStrokeType (1.8f).createDashedStroke (dashed, bp, d, 2);
+            g.setColour (apui::lookColour());
+            g.fillPath (dashed);
         }
     }
     else

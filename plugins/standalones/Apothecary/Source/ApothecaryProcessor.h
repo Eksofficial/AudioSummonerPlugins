@@ -53,6 +53,8 @@ public:
     void applyFix (int issueIndex);                                  // a FIX button: one undo step
     void resetMeters() { engine.resetMeters(); tracker.reset(); }
     void applyPreset (int index);
+    // a short message for the doctor (reference measured, nothing to measure yet): empty when none is due
+    juce::String getNotice() const { return juce::Time::getMillisecondCounterHiRes() < noticeUntil ? notice : juce::String(); }
     juce::String paramHelp (const juce::String& id) const;
     float value (int p) const { return raw[(size_t) p]->load(); }
     int engineChannels() const { return engineCh; }
@@ -70,6 +72,9 @@ private:
     void buildChannelMap (const juce::AudioChannelSet& set);
     void setParams (const apo::ParamChange* ch, int n);
     void currentValues (float* out) const;
+    bool captureReference();          // the input's spectrum becomes the Reference curve (kept in the saved state)
+    void restoreReference();          // from the saved state
+    void say (const juce::String& m) { notice = m; noticeUntil = juce::Time::getMillisecondCounterHiRes() + 6000.0; }
 
     apo::ApothecaryDsp engine;
     std::atomic<bool> clearReq { false };
@@ -85,6 +90,9 @@ private:
     std::atomic<bool> hostBypassed { false };
     std::atomic<int> currentPreset { 0 };
     double autoClock = 0.0;
+    uint32_t lastOutcomeSerial = 0;
+    int lastContext = 0;
+    juce::String notice; double noticeUntil = 0.0;
 
     int lastSpec = 0;
     std::atomic<bool> loading { false }, applying { false };

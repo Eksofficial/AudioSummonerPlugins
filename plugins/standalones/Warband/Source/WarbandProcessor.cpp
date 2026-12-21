@@ -67,6 +67,8 @@ WarbandAudioProcessor::WarbandAudioProcessor()
     for (auto& e : inEnv)  e.store (0.0f);
     for (auto& e : outEnv) e.store (0.0f);
     refreshUserPresets();
+    recruitTimer.fn = [this] { pollRecruits(); };
+    recruitTimer.startTimerHz (10);
 }
 
 bool WarbandAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -92,6 +94,12 @@ void WarbandAudioProcessor::prepareToPlay (double sampleRate, int)
 {
     dsp.prepare (sampleRate);
     dsp.regenerate (currentSeed);
+    {
+        // the recruits' rings follow the engine's input ring (its size depends on the rate)
+        pendingBank.store (nullptr);
+        rebuildBank();
+        if (auto* b = pendingBank.exchange (nullptr)) { dsp.setRecruits (b); bankGenInUse.store (pendingGen.load()); }
+    }
     nag.prepare (sampleRate);
 
     wasPlaying = false;
@@ -201,6 +209,12 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         currentSeed = s;
         dsp.regenerate (s);
     }
+    if (auto* b = pendingBank.exchange (nullptr))
+    {
+        const auto g = pendingGen.load();
+        dsp.setRecruits (b);
+        bankGenInUse.store (g);
+    }
 
     // Lock Randomness: each time playback starts, start from exactly the same state.
     const bool locked = raw[(size_t) wb::pLock]->load() > 0.5f;
@@ -260,10 +274,15 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         dsp.setDuck (vv[wb::pDuck] / 100.0, vv[wb::pDuckRel]);
     }
 
+    dsp.setRecruitMix (vv[wb::pRecruits] / 100.0, vv[wb::pRecruitLoop] > 0.5f);
+    dsp.setRally (vv[wb::pRally] / 100.0);
+
     float v[wb::kNumParams];
     for (int i = 0; i < wb::kNumParams; ++i)
         v[i] = vv[i];
+    wb::applyCharge (v, vv[wb::pCharge] / 100.0f);
     dsp.setParams (v);
+    liveVoicesNow.store (dsp.liveVoices(), std::memory_order_relaxed);
 
     wetSmooth.setTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
 
@@ -359,6 +378,124 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         dsp.fillView (view);
         viewValid = true;
     }
+}
+
+//==============================================================================
+// Recruits
+namespace
+{
+    juce::AudioFormatManager& formats()
+    {
+        static juce::AudioFormatManager fm;
+        static bool done = false;
+        if (! done) { fm.registerBasicFormats(); done = true; }
+        return fm;
+    }
+}
+
+bool WarbandAudioProcessor::loadRecruit (int slot, const juce::File& file)
+{
+    if (slot < 0) slot = freeRecruitSlot();
+    if (slot < 0) slot = wb::kMaxRecruits - 1;
+    if (! juce::isPositiveAndBelow (slot, wb::kMaxRecruits)) return false;
+    std::unique_ptr<juce::AudioFormatReader> reader (formats().createReaderFor (file));
+    if (reader == nullptr || reader->sampleRate <= 0.0) return false;
+    const int len = (int) juce::jmin<juce::int64> (reader->lengthInSamples, (juce::int64) (wb::kRecruitMaxSeconds * reader->sampleRate));
+    const int nch = (int) juce::jlimit (1u, 2u, reader->numChannels);
+    if (len < 64) return false;
+    juce::AudioBuffer<float> buf (nch, len);
+    reader->read (&buf, 0, len, 0, true, nch > 1);
+    auto r = wb::prepareRecruit (buf.getArrayOfReadPointers(), nch, len, reader->sampleRate, file.getFileNameWithoutExtension().toStdString());
+    if (r.empty()) return false;
+    const juce::ScopedLock sl (bankLock);
+    sounds[(size_t) slot] = std::move (r);
+    ++soundVersion[(size_t) slot];
+    recruitPaths[(size_t) slot] = file.getFullPathName();
+    rebuildBank();
+    return true;
+}
+
+int WarbandAudioProcessor::loadRecruits (const juce::StringArray& files)
+{
+    int n = 0;
+    for (const auto& f : files)
+    {
+        const int slot = freeRecruitSlot();
+        if (slot < 0) break;
+        if (loadRecruit (slot, juce::File (f))) ++n;
+    }
+    return n;
+}
+
+void WarbandAudioProcessor::removeRecruit (int slot)
+{
+    const juce::ScopedLock sl (bankLock);
+    if (! hasRecruit (slot)) return;
+    sounds[(size_t) slot] = wb::RecruitSound {};
+    ++soundVersion[(size_t) slot];
+    recruitPaths[(size_t) slot].clear();
+    rebuildBank();
+}
+
+// A new bank: a copy of the sounds and fresh rings, handed to the engine at its next block. Old banks are freed by
+// pollRecruits once the engine has taken a newer one (it only ever moves forward).
+void WarbandAudioProcessor::rebuildBank()
+{
+    const juce::ScopedLock sl (bankLock);
+    auto b = std::make_unique<wb::RecruitBank>();
+    // 2.0.1: each sound converted once to the engine's rate (windowed sinc), so the engine plays it sample for sample
+    const double engineRate = dsp.ringSize() > 0 ? dsp.sampleRate() : 0.0;
+    for (size_t k = 0; k < (size_t) wb::kMaxRecruits; ++k)
+    {
+        const auto& src = sounds[k];
+        if (engineRate <= 0.0 || src.empty() || std::abs (src.rate - engineRate) < 0.5) { b->slot[k] = src; continue; }
+        if (convertedVersion[k] != soundVersion[k] || convertedRate[k] != engineRate || converted[k].empty())
+        {
+            converted[k] = wb::resampleRecruit (src, engineRate);
+            convertedVersion[k] = soundVersion[k]; convertedRate[k] = engineRate;
+        }
+        b->slot[k] = converted[k];
+    }
+    b->makeRings (dsp.ringSize());
+    const auto g = nextGen++;
+    auto* raw = b.get();
+    banks.push_back ({ std::move (b), g });
+    pendingGen.store (g);
+    // 2.0.1: a bank the engine never took is freed at once (it can no longer take it), so changes made while the host
+    // is not running audio do not pile up 16 MB each
+    if (auto* old = pendingBank.exchange (raw))
+        banks.erase (std::remove_if (banks.begin(), banks.end(), [old] (const OwnedBank& o) { return o.bank.get() == old; }), banks.end());
+    if (onRecruitsChanged) onRecruitsChanged();
+}
+
+void WarbandAudioProcessor::pollRecruits()
+{
+    // Enlist's take becomes a recruit
+    if (dsp.enlistState() == 3)
+    {
+        std::vector<float> take;
+        if (dsp.takeEnlist (take) && ! take.empty())
+        {
+            const float* ch[1] = { take.data() };
+            auto r = wb::prepareRecruit (ch, 1, (int) take.size(), dsp.sampleRate(), ("Take " + juce::String (++enlistCount)).toStdString());
+            if (! r.empty())
+            {
+                const juce::ScopedLock sl (bankLock);
+                r.enlisted = true;
+                int slot = freeRecruitSlot();
+                if (slot < 0) slot = wb::kMaxRecruits - 1;
+                sounds[(size_t) slot] = std::move (r);
+                ++soundVersion[(size_t) slot];
+                recruitPaths[(size_t) slot].clear();
+                rebuildBank();
+            }
+        }
+    }
+    // free the banks the engine has moved past
+    const juce::ScopedLock sl (bankLock);
+    const auto inUse = bankGenInUse.load();
+    const auto newest = banks.empty() ? 0 : banks.back().gen;
+    banks.erase (std::remove_if (banks.begin(), banks.end(), [&] (const OwnedBank& o) { return o.gen < inUse && o.gen != newest; }), banks.end());
 }
 
 void WarbandAudioProcessor::applySpace (int index)
@@ -551,6 +688,27 @@ void WarbandAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     apvts.state.setProperty ("seed", (int) currentSeed, nullptr);
     auto state = apvts.copyState();
     state.setProperty ("uiScale", uiScale, nullptr);
+    // the recruits travel with the session: 16-bit mono at their own rate, with their names and where they came from
+    juce::ValueTree rec ("RECRUITS");
+    const juce::ScopedLock sl (bankLock);
+    rec.setProperty ("takes", enlistCount, nullptr);
+    for (int k = 0; k < wb::kMaxRecruits; ++k)
+    {
+        const auto& r = sounds[(size_t) k];
+        if (r.empty()) continue;
+        juce::MemoryBlock mb (r.data.size() * sizeof (juce::int16));
+        auto* d = static_cast<juce::int16*> (mb.getData());
+        for (size_t i = 0; i < r.data.size(); ++i) d[i] = (juce::int16) juce::jlimit (-32767, 32767, (int) std::lround (r.data[i] * 0.5f * 32767.0f));   // stored at half scale: levelled sounds can peak at +6 dB
+        juce::ValueTree t ("R");
+        t.setProperty ("slot", k, nullptr);
+        t.setProperty ("name", juce::String (r.name), nullptr);
+        t.setProperty ("rate", r.rate, nullptr);
+        t.setProperty ("enlisted", r.enlisted, nullptr);
+        t.setProperty ("path", recruitPaths[(size_t) k], nullptr);
+        t.setProperty ("pcm", juce::var (mb), nullptr);
+        rec.appendChild (t, nullptr);
+    }
+    state.appendChild (rec, nullptr);
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
     copyXmlToBinary (*xml, destData);
 }
@@ -564,6 +722,34 @@ void WarbandAudioProcessor::setStateInformation (const void* data, int sizeInByt
         auto tree = juce::ValueTree::fromXml (*xml);
         uiScale = juce::jlimit (0.7f, 2.5f, (float) (double) tree.getProperty ("uiScale", 1.15));
         tree.removeProperty ("uiScale", nullptr);
+        {
+            // 2.0 recruits (a 1.x session has none)
+            const juce::ScopedLock sl (bankLock);
+            for (auto& r : sounds) r = wb::RecruitSound {};
+            for (auto& v : soundVersion) ++v;
+            for (auto& p : recruitPaths) p.clear();
+            const auto rec = tree.getChildWithName ("RECRUITS");
+            if (rec.isValid())
+            {
+                enlistCount = (int) rec.getProperty ("takes", 0);
+                for (const auto& t : rec)
+                {
+                    const int k = (int) t.getProperty ("slot", -1);
+                    const auto* mb = t.getProperty ("pcm").getBinaryData();
+                    if (! juce::isPositiveAndBelow (k, wb::kMaxRecruits) || mb == nullptr) continue;
+                    auto& r = sounds[(size_t) k];
+                    const auto* d = static_cast<const juce::int16*> (mb->getData());
+                    r.data.resize (mb->getSize() / sizeof (juce::int16));
+                    for (size_t i = 0; i < r.data.size(); ++i) r.data[i] = d[i] * (2.0f / 32767.0f);
+                    r.name = t.getProperty ("name", "Recruit").toString().toStdString();
+                    r.rate = juce::jlimit (8000.0, 384000.0, (double) t.getProperty ("rate", 48000.0));
+                    r.enlisted = (bool) t.getProperty ("enlisted", false);
+                    recruitPaths[(size_t) k] = t.getProperty ("path", "").toString();
+                }
+                tree.removeChild (rec, nullptr);
+            }
+            rebuildBank();
+        }
         apvts.replaceState (tree);
         undoStack.clear(); redoStack.clear(); undoSnap.clear();
         currentPreset.store ((int) apvts.state.getProperty ("preset", 0));

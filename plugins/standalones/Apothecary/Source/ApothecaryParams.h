@@ -34,6 +34,8 @@ enum ParamIndex : int
     pBusLimit, pBusCeiling, pOutput,
     // doctor / host
     pAuto, pBypass,
+    // what the doctor judges against (Context)
+    pContext,
     kFirstGroupParam,
     kNumParams = kFirstGroupParam + kNumGroups * kGF
 };
@@ -54,6 +56,25 @@ struct ParamInfo
     const char* choices;   // '|'-separated for kChoice
     const char* help;
 };
+
+// ---- doctor contexts: the curve the doctor judges against and how strict it is --------------
+// Curves are dB relative to pink noise, 10 bands (Rumble .. Air), only their shape counts (the
+// doctor normalises on the mid bands). Index 5 (Reference) is the measured curve, 6 is the menu
+// entry "Measure reference now" (never a stored value).
+enum Context : int { kCtxMix = 0, kCtxMusic, kCtxFilm, kCtxGame, kCtxDialogue, kCtxReference, kCtxMeasure, kNumContexts };
+inline constexpr const char* kContextChoices = "Mix (default)|Music|Film|Game|Dialogue|Reference|Measure reference now";
+inline constexpr float kContextCurve[kCtxReference + 1][10] = {
+    { -4.0f, 0.0f, 0.5f, 0.5f, 0.0f, -0.5f, -2.5f, -4.0f, -5.5f, -6.5f },    // Mix (the original curve)
+    { -4.0f, 0.5f, 1.0f, 0.5f, 0.0f, -0.5f, -2.0f, -3.0f, -4.5f, -5.0f },    // Music: fuller low end, more air
+    { -5.0f, 0.5f, 1.0f, 0.5f, 0.0f, -0.5f, -2.5f, -4.5f, -6.5f, -8.0f },    // Film: warm, less top
+    { -4.0f, 0.0f, 0.5f, 0.5f, 0.0f, -0.5f, -2.0f, -3.5f, -5.0f, -6.0f },    // Game: between Mix and Music
+    { -10.0f, -7.0f, -3.0f, 0.0f, 1.0f, 1.0f, 0.0f, -3.0f, -7.0f, -12.0f },  // Dialogue: voice-centred, no weight below 100 Hz
+    { -4.0f, 0.0f, 0.5f, 0.5f, 0.0f, -0.5f, -2.5f, -4.0f, -5.5f, -6.5f } };  // Reference (replaced by the measured curve)
+// how strict: tonal rules (Rumble .. Dull) and the Loudness-jumps rule scale their look / problem
+// thresholds by this; Squashed flags a crest factor under the context's number (dB).
+inline constexpr float kContextTonalScale[kCtxReference + 1] = { 1.0f, 0.9f, 1.2f, 1.1f, 1.0f, 0.9f };
+inline constexpr float kContextJumpScale [kCtxReference + 1] = { 1.0f, 1.0f, 1.5f, 1.3f, 1.2f, 1.0f };
+inline constexpr float kContextCrestRef  [kCtxReference + 1] = { 6.0f, 6.0f, 7.0f, 6.0f, 7.0f, 6.0f };
 
 // ---- specs (Spec Master targets) -------------------------------------------------------------
 struct Spec { const char* name; float target, ceiling, maxLra, lfeCeiling, tolerance; };
@@ -141,6 +162,7 @@ inline const ParamInfo kParams[] =
 
     APO_T ("auto",   "Auto Doctor", 0.0f, "Lets the doctor apply its own safe fixes slowly (one small step every few seconds, within the fix limits). Off by default: nothing changes unless you press a fix."),
     APO_T ("bypass", "Bypass",      0.0f, "Plays the input untouched with the same delay (click-free)."),
+    APO_C ("context", "Doctor Context", 7, 0.0f, kContextChoices, "What the doctor judges the mix against: a tone curve and how strict each rule is. Mix is the original all-round curve; Music, Film, Game and Dialogue move the curve and the strictness. Reference uses the curve measured from a track you like: pick 'Measure reference now' while that track plays through the plugin (a few seconds of audio first)."),
 
     APO_GROUP ("fr",  "Front",  0.0f),
     APO_GROUP ("ce",  "Centre", 0.0f),
@@ -156,7 +178,7 @@ inline const ParamInfo kParams[] =
 static_assert (sizeof (kParams) / sizeof (kParams[0]) == (unsigned) kNumParams, "parameter table and ParamIndex disagree");
 
 // Parameters a preset never touches (host bypass, the auto switch).
-inline bool presetSkips (int p) { return p == pBypass || p == pAuto; }
+inline bool presetSkips (int p) { return p == pBypass || p == pAuto || p == pContext; }
 
 // ---- factory presets: each sets only what it needs, everything else goes to its default ------
 struct PV { int p; float v; };

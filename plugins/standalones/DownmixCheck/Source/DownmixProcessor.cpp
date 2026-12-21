@@ -39,6 +39,8 @@ juce::String DownmixCheckAudioProcessor::paramHelp (const juce::String& id) cons
     if (id == "lfeLowpass")     return "Low-passes the LFE at 120 Hz, the usual limit for that channel.";
     if (id == "lfePolarity")    return "Flips the polarity of the LFE, to check whether it fights the main speakers.";
     if (id == "lfeMute")        return "Silences the LFE, to hear what a system without a subwoofer would play.";
+    if (id == "polL" || id == "polR" || id == "polC" || id == "polLs" || id == "polRs" || id == "polLsr" || id == "polRsr")
+        return "Inverts this input channel before the fold-downs and the 7.1 you hear. Use it to repair a surround that was recorded out of phase: the doctor offers it for the pair that cancels.";
     if (id == "outputTrimDb")   return "Overall output level of what you hear.";
     if (id == "bypass")         return "Bypass: plays the plain 7.1 with the guard neutral. The analysis keeps running.";
     return {};
@@ -77,6 +79,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout DownmixCheckAudioProcessor::
     addBool  ("lfeLowpass", "LFE Low-pass", false);
     addBool  ("lfePolarity", "LFE Polarity Invert", false);
     addBool  ("lfeMute", "LFE Mute", false);
+    addBool  ("polL", "Invert L", false); addBool ("polR", "Invert R", false); addBool ("polC", "Invert C", false);
+    addBool  ("polLs", "Invert Ls", false); addBool ("polRs", "Invert Rs", false); addBool ("polLsr", "Invert Lsr", false); addBool ("polRsr", "Invert Rsr", false);
     addFloat ("outputTrimDb", "Output Trim", -24.0f, 12.0f, 0.1f, 0.0f, "dB");
     addBool  ("bypass", "Bypass", false);
 
@@ -103,6 +107,8 @@ DownmixCheckAudioProcessor::DownmixCheckAudioProcessor()
     pLowpass   = apvts.getRawParameterValue ("lfeLowpass");
     pPolarity  = apvts.getRawParameterValue ("lfePolarity");
     pMute      = apvts.getRawParameterValue ("lfeMute");
+    { static const char* ids[8] = { "polL", "polR", "polC", nullptr, "polLs", "polRs", "polLsr", "polRsr" };
+      for (int c = 0; c < 8; ++c) pPol[c] = ids[c] ? apvts.getRawParameterValue (ids[c]) : nullptr; }
     pTrim      = apvts.getRawParameterValue ("outputTrimDb");
     pBypass    = apvts.getRawParameterValue ("bypass");
 }
@@ -134,6 +140,7 @@ dmx::Params DownmixCheckAudioProcessor::buildParams() const
         p.lfeCeilingDb = 0.0f;
         p.lfeLowpass = 0; p.lfePolarity = 0; p.lfeMute = 0;
         p.outputTrimDb = 0.0f;
+        p.polMask = 0;   // bypass plays the input as it is
         return p;
     }
     p.listenMode = (int) pListen->load();
@@ -149,6 +156,7 @@ dmx::Params DownmixCheckAudioProcessor::buildParams() const
     p.lfePolarity = pPolarity->load() > 0.5f ? 1 : 0;
     p.lfeMute = pMute->load() > 0.5f ? 1 : 0;
     p.outputTrimDb = pTrim->load();
+    for (int c = 0; c < 8; ++c) if (pPol[c] != nullptr && pPol[c]->load() > 0.5f) p.polMask |= 1 << c;
     return p;
 }
 

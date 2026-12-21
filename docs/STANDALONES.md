@@ -5,6 +5,7 @@ Free tools for 7.1 and game audio. Each engine is plain C++ (no JUCE) with an of
 ## Downmix Check
 Put it on a 7.1, 5.1 or quad (L R Ls Rs) bus to hear and measure what your mix becomes on smaller systems. Pick the listen mode (7.1, 5.1, stereo, mono) and coefficient set (ITU, loud surrounds, Dolby style, custom); watch the lights for phase collapse, mono loss, clip risk and a dropped LFE. **LFE Guard**: bass management crossover, 120 Hz low-pass, ceiling limiter, polarity, mute, fold-LFE, normalise, output trim. 8 in / 8 out, about 1 ms latency (same in every mode).
 1.3: the ANALYSIS panel gives a **verdict** (all clear / worth a look / problems to fix) with one line per issue and **buttons that apply the fix** (Normalise, trim, flip LFE, Fold LFE, Dolby style, lower surrounds). Logic: `DownmixVerdict.h`, test `tests/verdict_test.cpp`.
+1.15.0: a Ø toggle under each channel meter inverts that input channel (`polMask`); the verdict names the worst cancelling pair and offers FLIP for just that channel; a fix is checked after 3 s of audio (`FixChecker`: fixed / better / unchanged / worse / new problem, and a failed fix is withdrawn for 5 min); new warnings Centre buried, Left / right imbalance, Surround imbalance.
 Engine: `DownmixDsp.h` (namespace `dmx`). Test: `tests/downmix_test.cpp`.
 
 ## Loudmark

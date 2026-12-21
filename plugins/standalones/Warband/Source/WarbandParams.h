@@ -138,7 +138,9 @@ namespace wb
                            pPreLow, pPreMid, pPreHigh, pPostLow, pPostMid, pPostHigh, pTame, pScatter,
                            pBabble, pBabbleAmt, pDuck, pDuckRel, pClean, pCleanEcho,
                            pLayerBase,                       // 4 layers x 5: Level, Low, High, Solo, Mute (see layerParam)
-                           kNumAllParams = pLayerBase + 20 };
+                           pRecruits = pLayerBase + 20,      // 2.0: Recruits share, Recruit Loop, Rally, Charge
+                           pRecruitLoop, pRally, pCharge,
+                           kNumAllParams };
 
     // The four voice layers you can solo, mute and tune: the army itself, its deep voices, the giants and the octave-up voices.
     inline constexpr int kNumLayers = 4;
@@ -186,7 +188,28 @@ namespace wb
         { "lyupHigh", "Octave Up Layer High", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
         { "lyupSolo", "Octave Up Layer Solo", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
         { "lyupMute", "Octave Up Layer Mute", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
+        { "recruits", "Recruits", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%", 0 },
+        { "recruitLoop", "Recruit Loop", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
+        { "rally", "Rally", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%", 0 },
+        { "charge", "Charge", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%", 0 },
     };
+
+    // Charge (0..1): one move from where the army stands to right upon you. Distance to 2 m; the ranks close up; air,
+    // trees, reverb and echo fall away; the line widens, the voices come in tighter and rougher. 0 leaves every value as it is.
+    inline void applyCharge (float* v, float charge)
+    {
+        if (! (charge > 0.0f)) return;
+        const float c = charge > 1.0f ? 1.0f : charge;
+        v[pDistance] += (2.0f - v[pDistance]) * c;
+        v[pDepth]    *= 1.0f - 0.75f * c;
+        v[pAir]      *= 1.0f - 0.8f * c;
+        v[pForest]   *= 1.0f - c;
+        v[pReverb]   *= 1.0f - 0.6f * c;
+        v[pEcho]     *= 1.0f - 0.9f * c;
+        v[pWidth]    += (100.0f - v[pWidth]) * 0.5f * c;
+        v[pTiming]   *= 1.0f - 0.4f * c;
+        v[pGrit]     += (100.0f - v[pGrit]) * 0.2f * c;
+    }
 
     // Space types: they set the space controls below in one go (the controls stay free to change afterwards).
     struct SpaceType { const char* name; float reverb, decay, echo, echoTime, echoFb, forest, air; };
@@ -266,6 +289,10 @@ namespace wb
             case pClean: return "On: a voice only blends between its two readings of your sound for a few milliseconds when it has to hop back, instead of all the time. Clean hits and transients, no hollow, grainy comb. Off: the older, smeared blend.";
             case pCleanEcho: return "On: the hillside echo repeats as a clear copy of the sound (no blur, no wobble, only a light roll-off). Off: each bounce gets darker and blurrier.";
             case pDuckRel: return "How fast the army comes back up after your sound stops.";
+            case pRecruits: return "How much of the army speaks with your recruits (the voices you dropped in or enlisted) instead of copies of your own sound. No recruits: everyone is you.";
+            case pRecruitLoop: return "Off: the recruits start their lines each time you start a phrase, and follow how loud you are. On: they talk on their own, round and round, a crowd that needs no input.";
+            case pRally: return "The army grows with your loudness: a whisper brings a handful, a shout the whole host. 0: everyone always answers.";
+            case pCharge: return "Brings the army from where it stands right up to you in one move: closer, tighter, drier and rougher. Automate it for a charge.";
             default:
                 if (p >= pLayerBase && p < kNumAllParams)
                 {
