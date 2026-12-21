@@ -29,7 +29,11 @@ namespace ash
     constexpr double kTwoPi = 6.283185307179586;
 
     inline double bandEdge (int b) { return kBandLo * std::pow (kBandHi / kBandLo, (double) b / (double) kB); }
-    inline double bandCentre (int b) { return std::sqrt (bandEdge (b) * bandEdge (b + 1)); }
+    inline double bandCentre (int b)   // (worked out once: the voices ask for it every block)
+    {
+        static const std::array<double, kB> t = [] { std::array<double, kB> c {}; for (int i = 0; i < kB; ++i) c[(size_t) i] = std::sqrt (bandEdge (i) * bandEdge (i + 1)); return c; }();
+        return (b >= 0 && b < kB) ? t[(size_t) b] : std::sqrt (bandEdge (b) * bandEdge (b + 1));
+    }
     inline double bandOct() { return std::log2 (kBandHi / kBandLo) / (double) kB; }
     // fractional band index of a frequency (centres at integers)
     inline double bandPos (double hz) { return std::log2 (std::max (1.0, hz) / kBandLo) / bandOct() - 0.5; }

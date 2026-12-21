@@ -21,4 +21,23 @@ struct AshesTraits
     static const char* help (int i) { return ash::help (i); }
 };
 
-using AshesProcessor = sk::SkProcessor<AshesTraits>;
+// Ashes's processor: the kit's, plus one rule for sessions saved before 0.5.0. They have no Likeness, which would
+// leave it at the new default (40, the first preset); they load at 100 instead, so they sound as they did.
+class AshesProcessor : public sk::SkProcessor<AshesTraits>
+{
+public:
+    void setStateInformation (const void* data, int sizeInBytes) override
+    {
+        bool hasLikeness = true;
+        if (auto xml = getXmlFromBinary (data, sizeInBytes))
+        {
+            hasLikeness = false;
+            for (auto* e : xml->getChildIterator())
+                if (e->getStringAttribute ("id") == ash::kParams[ash::pLikeness].id) { hasLikeness = true; break; }
+        }
+        sk::SkProcessor<AshesTraits>::setStateInformation (data, sizeInBytes);
+        if (! hasLikeness)
+            if (auto* prm = state->getParameter (ash::kParams[ash::pLikeness].id))
+                prm->setValueNotifyingHost (prm->convertTo0to1 (100.0f));
+    }
+};

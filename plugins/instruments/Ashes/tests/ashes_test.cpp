@@ -183,6 +183,82 @@ int main (int argc, char** argv)
         CHECK (finite (L) && finite (R), "scrub non-finite");
     }
 
+    // 1d. 0.5.0: Likeness, the level hold, Twins and Comb on the breath and on Voice, the presets
+    {
+        auto render = [&] (std::vector<std::pair<int, float>> set, const std::vector<float>* snd = nullptr, int note = 57, double secs = 1.5)
+        {
+            Rig q; if (snd != nullptr) q.load (0, *snd);
+            q.set (pEnd, endLoop); for (auto& kv : set) q.set (kv.first, kv.second);
+            q.d->midiEvent (1, 1, note, 100);
+            std::vector<float> L, R; q.run ((int) (sr * secs), L, R);
+            return L;
+        };
+        auto diff = [] (const std::vector<float>& a, const std::vector<float>& b)
+        {
+            double e = 0, r = 0; for (size_t i = 4800; i < a.size(); ++i) { e += (a[i] - b[i]) * (double) (a[i] - b[i]); r += (double) b[i] * b[i]; }
+            return std::sqrt (e / std::max (1e-20, r));
+        };
+        auto dB = [] (double x) { return 20.0 * std::log10 (x + 1e-12); };
+        for (int m : { (int) mGilded, (int) mTapestry, (int) mVoice })
+        {
+            const auto b100 = render ({ { pMethod, (float) m }, { pLikeness, 100 } });
+            const auto b40 = render ({ { pMethod, (float) m }, { pLikeness, 40 } }), b0 = render ({ { pMethod, (float) m }, { pLikeness, 0 } });
+            const double d40 = diff (b40, b100), d0 = diff (b0, b100);
+            const double l100 = rms (b100, 4800), l40 = rms (b40, 4800), l0 = rms (b0, 4800);
+            std::printf ("Likeness %-9s: away from 100 %% by %.2f at 40, %.2f at 0; level %+.1f / %+.1f dB\n", kMethodChoices[m], d40, d0, dB (l40 / l100), dB (l0 / l100));
+            CHECK (finite (b40) && finite (b0), "%s: Likeness non-finite", kMethodChoices[m]);
+            CHECK (d40 > 0.1 && d0 > d40, "%s: Likeness barely changes the sound (%.3f, %.3f)", kMethodChoices[m], d40, d0);
+            CHECK (std::abs (dB (l40 / l100)) < 3.0 && std::abs (dB (l0 / l100)) < 4.0, "%s: Likeness changes the level", kMethodChoices[m]);
+        }
+        // the level hold: the carving tools keep the loudness of the sound without them (Gilded, Likeness 100)
+        {
+            const auto base = render ({ { pLikeness, 100 } });
+            for (auto kv : std::vector<std::pair<int, float>> { { pTwins, -100 }, { pTwins, 100 }, { pStretch, 100 }, { pStretch, -100 }, { pPrism, 100 }, { pComb, 100 }, { pFormant, -12 } })
+            {
+                const auto x = render ({ { pLikeness, 100 }, kv });
+                const double d = dB (rms (x, 4800) / rms (base, 4800));
+                std::printf ("  level hold: param %d at %.0f -> %+.1f dB\n", kv.first, kv.second, d);
+                CHECK (std::abs (d) < 2.0, "level hold: param %d at %.0f is %+.1f dB", kv.first, kv.second, d);
+            }
+        }
+        // Twins and Comb on the breath (Gilded's noise) and on Voice: the even harmonics of the note thinned
+        {
+            auto power = [&] (const std::vector<float>& x, double f)
+            {
+                double re = 0, im = 0; const size_t a = 9600, n = 38400;
+                for (size_t i = 0; i < n; ++i) { const double w = 0.5 - 0.5 * std::cos (kTwoPi * i / n); re += x[a + i] * w * std::cos (kTwoPi * f * i / sr); im += x[a + i] * w * std::sin (kTwoPi * f * i / sr); }
+                return re * re + im * im;
+            };
+            auto evenOdd = [&] (const std::vector<float>& x, double f0)
+            {
+                double e = 0, o = 0; for (int h = 2; h <= 12; ++h) (h % 2 == 0 ? e : o) += power (x, h * f0);
+                return 10.0 * std::log10 (e / std::max (1e-30, o));
+            };
+            sk::Rng rn; rn.seed (3); std::vector<float> noise ((size_t) (sr * 2.0)); for (auto& v : noise) v = (float) (rn.bip() * 0.4);
+            const double f0 = sk::inst::noteToHz (60);   // noise has no pitch: Auto Root plays it as middle C
+            const auto plain = render ({ { pPartials, 4 } }, &noise, 60, 1.2), thin = render ({ { pPartials, 4 }, { pTwins, -100 } }, &noise, 60, 1.2);
+            const double e0 = evenOdd (plain, f0), e1 = evenOdd (thin, f0);
+            std::printf ("Twins on the breath: even against odd harmonics %.1f dB, with Twins -100 %.1f dB\n", e0, e1);
+            CHECK (e1 < e0 - 10.0, "Twins does not thin the breath (%.1f, %.1f)", e0, e1);
+            const auto v0 = render ({ { pMethod, mVoice }, { pCarrier, carBuzz } }, nullptr, 57, 1.2), v1 = render ({ { pMethod, mVoice }, { pCarrier, carBuzz }, { pTwins, -100 } }, nullptr, 57, 1.2);
+            const double ve0 = evenOdd (v0, sk::inst::noteToHz (57)), ve1 = evenOdd (v1, sk::inst::noteToHz (57));
+            std::printf ("Twins on Voice: even against odd %.1f dB, with Twins -100 %.1f dB; level %+.1f dB\n", ve0, ve1, dB (rms (v1, 4800) / rms (v0, 4800)));
+            CHECK (ve1 < ve0 - 10.0, "Twins does not act on Voice (%.1f, %.1f)", ve0, ve1);
+        }
+        // every preset plays a chord, stays finite and in level; the first preset is the defaults
+        {
+            CHECK (presets()[0].values.empty(), "the first preset is not the defaults");
+            for (const auto& pr : presets())
+            {
+                Rig q; q.p = sk::presetValues (pr, kParams, kNumParams); q.d->setParams (q.p.data());
+                for (int n : { 48, 55, 60 }) q.d->midiEvent (1, 1, n, 100);
+                std::vector<float> L, R; q.run ((int) (sr * 1.5), L, R);
+                const double lv = rms (L, 4800);
+                CHECK (finite (L) && finite (R) && lv > 0.003 && lv < 0.9, "preset %s: level %.4f", pr.name, lv);
+            }
+        }
+    }
+
     // 2. the same seed renders the same; the parameters at rest leave Gilded as it is
     {
         std::vector<float> a, b, x, y;

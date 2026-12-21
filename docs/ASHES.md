@@ -1,4 +1,4 @@
-# Ashes (0.2.0)
+# Ashes (0.5.0)
 
 A resynthesis instrument in the spirit of Harmor: drop up to two sounds (pages A and B, up to 30 s each, saved with the session),
 Ashes reads them and plays them back from MIDI, rebuilt by one of four methods. Blend morphs A into B. Group `instruments`. Kit
@@ -101,3 +101,24 @@ The house's wide Hand (`sk::ui::Editor`, frame 3) in the soft skin, ember gold. 
 
 ## 0.3.0
 Drop sounds anywhere on the illumination (one fills the first built-in page, two fill A and B). The pages show the built-in sounds at once (a private engine reads them while the host is idle). EXPORT WAV renders a note or chord offline. The SMEAR tool bleeds paint into its neighbours. The pages and illumination are animated (scrub playhead, soot, gold, dust, motes, drag crosshair).
+
+## 0.5.0: remaking, not only copying
+An audit (2026-12-21) found Ashes kept too much of every sound: the defaults were a faithful likeness, every method put the sound's own
+32-band spectrum and timing back on each block, Scatter and Choir were too small to hear, the noise layer ignored the carving tools, and
+the strong settings lost 5 to 20 dB. Measured on four synthetic sounds (mel spectrogram correlation with the original, 1.00 = the same):
+the old default 0.95, a 1.5 kHz low-pass 0.87, most tools at full 0.83 to 0.95.
+- **Likeness** (`pLikeness`, default 40, the first preset Remade in ash): per block, each partial's level (Gilded), resonator's (Tapestry)
+  or band's (Voice) is moved, on a log scale, from the sound's own colour toward a plain one at the same power: in Gilded and Tapestry
+  the colour is divided out and 1 / f put in its place (harmonic n at 1 / n), in Voice the carrier's own fall from the note up, and pink
+  for the noise. Likeness also smooths the motion: Gilded's Blur is at least 0.4 x (1 - Likeness), Tapestry's and Voice's levels follow
+  with up to 80 ms. A session or user preset from before 0.5.0 has no Likeness: sessions load at 100 (`AshesProcessor.h`); user presets
+  saved before 0.5.0 open at the new default (40).
+- **Ranges** (`scatterSemis`, `choirSemis` in `AshesParams.h`): Scatter s + 11 s^3 semitones (12 at 100), Choir 0.3 c + 0.7 c^3 (1 at
+  100) for every method (Pages 0.6 of it); Prism + adds 0.08 (h - 1) / sqrt h to every harmonic h on top of 0.0015 h^2.
+- **Twins and Comb on what has no partials** (`combBlock`): a delay of half a period (Twins: y = x -/+ a x(n - T/2), so the even or odd
+  harmonics go) and one of T / Comb Spacing (Comb), each scaled to keep the power of a flat spectrum, on Gilded's noise and on Voice's whole
+  output. Stretch reads Gilded's noise from where the stretched harmonics came from.
+- **Level hold** (`levelHold`): the power of the partials (or resonators, or bands) with the tools and without them (the transposition
+  only), each followed over 40 ms; the ratio, within 12 dB, scales the note. Exactly 1 when no tool moves the level, so Likeness 100
+  with no tools is the 0.4.0 sound (the difference is below one 16-bit step).
+- Tools for the audit: `/mnt/project-files/ashes/audit-2026-12-21/` (harness, sounds, results) outside the repo.

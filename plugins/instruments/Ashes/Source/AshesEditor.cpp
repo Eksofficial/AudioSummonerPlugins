@@ -1461,9 +1461,12 @@ AshesEditor::AshesEditor (AshesProcessor& p)
     }
     plate (std::make_unique<Caption> ("METHOD", [this] { return juce::String (kMethodChoices[juce::jlimit (0, kMethods - 1, choiceOf (proc, pMethod))]); }), { 308, 2, 244, 18 });
     {
-        auto b = std::make_unique<sk::ui::Row> (proc, pBlend, "Blend A to B");
+        auto b = std::make_unique<sk::ui::Row> (proc, pBlend, "Blend");
         b->setStacked (true);
-        plate (std::move (b), { 308, 177, 164, 27 });
+        plate (std::move (b), { 308, 177, 80, 27 });
+        auto lk = std::make_unique<sk::ui::Row> (proc, pLikeness, "Likeness");   // 0.5.0: how much of the sound's own colour is kept
+        lk->setStacked (true);
+        rowLikeness = plate (std::move (lk), { 392, 177, 80, 27 });
     }
     {
         auto f = std::make_unique<sk::ui::TextButton> ("FREEZE");
@@ -1597,11 +1600,12 @@ void AshesEditor::tick()
         if (auto* r = gildRows[(size_t) i])
         {
             const bool applies = i < 4 ? (i == 1 ? (m == mGilded || m == mVoice) : gild)      // Partials, Noise, Prism, Blur
-                                       : (i == 7 ? m != mPages : (m == mGilded || m == mTapestry)); // Twins, Comb, Comb Space; Pluck
+                                       : (i == 7 ? m != mPages : m != mPages);                     // Twins, Comb, Comb Space (Voice too since 0.5.0); Pluck
             r->setDimmed (! applies, "not in " + juce::String (kMethodChoices[juce::jlimit (0, kMethods - 1, m)]));
         }
     for (auto* r : { rowStretch, rowScatter })
         if (r != nullptr) r->setDimmed (m != mGilded && m != mTapestry, "Gilded or Tapestry");
+    if (rowLikeness != nullptr) rowLikeness->setDimmed (m == mPages, "not in Pages");
     if (rowThread != nullptr) rowThread->setDimmed (m != mTapestry, "Tapestry only");
     if (rowCarrier != nullptr) rowCarrier->setDimmed (m != mVoice, "Voice only");
     if (rowGlide != nullptr) rowGlide->setDimmed (proc.getParam (pMono) < 0.5f, "Mono only");
@@ -1620,6 +1624,7 @@ void AshesEditor::footer (juce::StringArray& labels, juce::StringArray& values, 
 {
     labels.add ("METHOD"); values.add (fmt (pMethod));
     labels.add ("BLEND");  values.add (fmt (pBlend));
+    labels.add ("LIKENESS"); values.add (fmt (pLikeness));
     labels.add ("NOTES");  values.add (juce::String (map.current().voicesOn));
     rightLabel = "THE PAGES";
     auto nameOf = [this] (int s) { return map.pages[(size_t) s] != nullptr ? map.pages[(size_t) s]->soundName() : juce::String(); };

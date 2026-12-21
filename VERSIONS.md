@@ -107,7 +107,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Blinkstep | 0.4.0 |
 | | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
-| | | Ashes | 0.3.0 |
+| | | Ashes | 0.5.0 |
 | | | Trim | 0.3.0 |
 | | | Scour | 0.3.0 |
 | DownmixCheck | 1.15.0 | Behemoth | 1.11.0 |
@@ -120,6 +120,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Ashes 0.5.0 (2026-12-21): Likeness, wider ranges, the breath follows the tools, a steady level, presets that remake
+From an audit: Ashes rebuilt every sound too faithfully (`docs/ASHES.md` "0.5.0"). Sessions saved before 0.5.0 open at Likeness 100 (user presets saved before it open at the new default, 40); with Choir, Scatter, Prism +, Twins, Comb, Stretch or Formant in use they sound different (wider, steadier in level), the rest as before.
+- **Likeness** (0 to 100 %, new; a new Ashes opens at 40): below 100 the sound's own spectrum gives way to the method's plain one (each harmonic 1 / n in Gilded and Tapestry, the carrier's own fall in Voice, pink for the breath) at the same loudness, and its motion softens (up to about 80 ms). Gilded, Tapestry and Voice; a dial beside Blend on the plate, and in the footer. A session saved without it loads at 100 (`AshesProcessor::setStateInformation`).
+- **Wider ranges:** Scatter reaches an octave at 100 (1 semitone before; s + 11 s^3 semitones), Choir a semitone (0.3 c + 0.7 c^3; was 30 cents in Gilded, 15 in Tapestry; Voice's saws and Pages follow), Prism + bends the low harmonics too (the 2nd about a semitone at 100).
+- **The breath follows the tools:** Twins and Comb act on Gilded's noise as comb filters at the note's period, and on all of Voice (both were Gilded and Tapestry only); Stretch moves Gilded's noise with the partials.
+- **Level hold:** Prism, Stretch, Scatter, Twins, Comb, Formant and Likeness keep the loudness the note has without them (followed over 40 ms, within 12 dB): Twins -100 was -5 dB, now within 1 dB. Pluck, Brightness, the painting, the filter and the envelope still change it.
+- **Presets:** the first is now Remade in ash (the defaults, Likeness 40); Gilded likeness, the old first, is at the end with three new ones (Ember choir, Glass of the likeness, Burnt to the saw); Bell of the likeness, Hollow organ, Woven choir, Choir of saws, Ashes to ashes, Voice into bell, Struck bar choir and Swarm of ghosts are retuned; the others keep their places and settings.
+- CPU: Gilded about a fifth more below Likeness 100 (16 notes, Choir 40: 44 to 50 % of one core against 38 to 39 %); a smoothed partial that has died away is let go and no state runs into denormals.
+- Tests (`tests/ashes_test.cpp`): Likeness moves the sound and keeps the level (Gilded, Tapestry, Voice), the level hold within 2 dB for seven tools, Twins thins the even harmonics of the breath by 29 dB and of Voice by 56 dB, every preset plays. Measured on four synthetic sounds (a sung voice, drums, a plucked guitar, a saw pad): the first preset is 0.79 alike against 0.95 before (mel spectrogram correlation with the original); Likeness 0 from 0.07 to 0.58. Not heard with real recordings; the window was not drawn (editor syntax-checked against JUCE 8.0.6).
 
 ### Warband 2.2.0 (2026-12-21): Velvet Spread
 - **Velvet Spread** (TONE, PHASING; off by default, not part of the presets): the voices are split into groups (8 in stereo, 4 a channel in 5.1 and 7.1, one per position in binaural) and each group goes through its own velvet-noise decorrelator (Alary, Politis and Valimaki, DAFx-17): a 25 ms burst of 30 pulses, fading over about 7 ms, so the groups add like separate people instead of combing. The same burst serves every channel of a group, so the stereo image and the mono fold stay as they were (L/R correlation 0.70 -> 0.77, mono fold -0.7 -> -0.5 dB on a 64-voice locked unison). Plain random bursts have about 5.4 dB of ripple from 300 Hz to 8 kHz, which colours as much as the comb they remove; each pulse's gain is tuned flat offline, as in the optimized decorrelator (Schlecht et al., DAFx-18): `tools/warband_velvet.py` writes `WarbandVelvet.h`, 40 bursts, 1.2 dB ripple on average (3.1 at worst), no two correlated above 0.25. On a 64-voice locked unison (Timing 0, Chant Lock 100) the spectrum's unevenness falls from 4.2 to 3.5 dB; on looser crowds the measured change is small (their timing already decorrelates them). About 3 points of one core more (16 -> 19.5 % on average over every other preset in stereo, 7.1 and binaural, this machine). Level within 3.2 dB of off on every preset (the largest: Mono Radio Mob in binaural, its voices all at one place).

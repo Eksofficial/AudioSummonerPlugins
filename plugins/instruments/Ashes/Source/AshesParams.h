@@ -17,7 +17,7 @@ namespace ash
         pAttack, pDecay, pSustain, pRelease, pVelocity, pMono, pGlide,
         pDriftTarget, pDriftRate, pDriftDepth,
         pPaint, pOutput, pCeiling,
-        pStretch, pScatter,
+        pStretch, pScatter, pLikeness,
         kNumParams
     };
 
@@ -30,6 +30,14 @@ namespace ash
     inline const char* const kEndChoices[]     = { "Hold", "Fade", "Loop", "Bounce" };
     inline const char* const kCarrierChoices[] = { "Buzz", "Pulse", "Saws", "Noise" };
     inline const char* const kDriftChoices[]   = { "Position", "Pitch", "Formant", "Blend", "Cutoff" };
+
+    // A new Ashes opens at this Likeness (the first preset); a session or user preset saved before 0.5.0 has no
+    // Likeness and loads at 100, the old sound (AshesProcessor::setStateInformation).
+    constexpr float kLikenessDefault = 40.0f;
+
+    // the ranges of the spreading controls (0.5.0): Scatter up to an octave, Choir up to a semitone, gently at first
+    inline double scatterSemis (double s) { return s + 11.0 * s * s * s; }
+    inline double choirSemis (double c) { return 0.3 * c + 0.7 * c * c * c; }
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -83,33 +91,40 @@ namespace ash
         sk::cont   ("ceiling",  "Ceiling",       -12.0f, 0.0f, 0.1f, -0.3f, 1, "dB"),
         sk::cont   ("stretch",  "Stretch",       -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("scatter",  "Scatter",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("likeness", "Likeness",      0.0f, 100.0f, 1.0f, kLikenessDefault, 0, "%"),
     };
 
-    // the defaults above are the first preset, so a new instance shows it unedited; presets list only what they change
+    // the defaults above are the first preset, so a new instance shows it unedited; presets list only what they change.
+    // 0.5.0: the first preset is Remade in ash (Likeness 40); the presets of 0.4.0 keep their places and their sound
+    // (Likeness 100) unless retuned below; Gilded likeness, the old first preset, and three new ones come at the end.
     inline const std::vector<sk::Preset>& presets()
     {
         static const std::vector<sk::Preset> p =
         {
-            { "Gilded likeness",       { } },
-            { "Spoken in gold",        { { pMethod, mGilded }, { pEnd, endHold }, { pKeepFormant, 1 }, { pAttack, 2 }, { pRelease, 120 } } },
-            { "Frozen breath",         { { pMethod, mGilded }, { pFreeze, 1 }, { pStart, 35 }, { pBlur, 60 }, { pChoir, 55 }, { pAttack, 900 }, { pRelease, 2500 }, { pEnd, endLoop } } },
-            { "Bell of the likeness",  { { pMethod, mGilded }, { pPrism, 70 }, { pPluck, 55 }, { pDecay, 3500 }, { pSustain, 0 }, { pRelease, 3000 }, { pNoise, 20 } } },
-            { "Hollow organ",          { { pMethod, mGilded }, { pPrism, -100 }, { pTwins, -100 }, { pFreeze, 1 }, { pStart, 25 }, { pNoise, 0 }, { pAttack, 60 }, { pRelease, 600 } } },
-            { "Combed relic",          { { pMethod, mGilded }, { pComb, 85 }, { pCombSpace, 3 }, { pSpeed, 40 }, { pEnd, endBounce }, { pChoir, 30 } } },
-            { "Woven choir",           { { pMethod, mTapestry }, { pThread, 75 }, { pChoir, 60 }, { pSpeed, 50 }, { pEnd, endBounce }, { pAttack, 400 }, { pRelease, 1500 } } },
-            { "Whispered tapestry",    { { pMethod, mTapestry }, { pThread, 10 }, { pEnd, endHold }, { pRelease, 300 } } },
-            { "Stone mouth",           { { pMethod, mVoice }, { pCarrier, carBuzz }, { pEnd, endHold }, { pNoise, 100 } } },
-            { "Choir of saws",         { { pMethod, mVoice }, { pCarrier, carSaws }, { pSpeed, 60 }, { pEnd, endLoop }, { pAttack, 150 }, { pRelease, 900 }, { pChoir, 40 } } },
-            { "Lower the mask",        { { pMethod, mVoice }, { pCarrier, carPulse }, { pFormant, -5 }, { pPitch, -12 }, { pEnd, endHold } } },
-            { "Turning pages",         { { pMethod, mPages }, { pSpeed, 25 }, { pEnd, endBounce }, { pAttack, 30 }, { pRelease, 700 }, { pChoir, 35 } } },
-            { "Pressed page",          { { pMethod, mPages }, { pFreeze, 1 }, { pStart, 40 }, { pDriftTarget, dtPosition }, { pDriftRate, 0.15f }, { pDriftDepth, 30 }, { pCutoff, 6000 } } },
-            { "Ashes to ashes",        { { pMethod, mGilded }, { pBlend, 50 }, { pSpeed, 30 }, { pEnd, endBounce }, { pBlur, 40 }, { pChoir, 45 }, { pAttack, 700 }, { pRelease, 3000 } } },
-            { "Slow scorch",           { { pMethod, mGilded }, { pSpeed, 8 }, { pEnd, endHold }, { pBlur, 25 }, { pAttack, 1200 }, { pRelease, 4000 } } },
-            { "Voice into bell",       { { pMethod, mGilded }, { pStretch, 55 }, { pSpeed, 60 }, { pEnd, endBounce }, { pChoir, 25 }, { pAttack, 30 }, { pRelease, 2200 } } },
-            { "Struck bar choir",      { { pMethod, mTapestry }, { pStretch, 80 }, { pThread, 85 }, { pChoir, 45 }, { pPluck, 40 }, { pAttack, 8 }, { pRelease, 1800 } } },
-            { "Swarm of ghosts",       { { pMethod, mGilded }, { pScatter, 70 }, { pBlur, 35 }, { pChoir, 60 }, { pSpeed, 20 }, { pEnd, endLoop }, { pAttack, 500 }, { pRelease, 2500 } } },
-            { "Squeezed throat",       { { pMethod, mGilded }, { pStretch, -70 }, { pTwins, 40 }, { pNoise, 60 }, { pSpeed, 70 }, { pEnd, endBounce } } },
-            { "Backwards rite",        { { pMethod, mGilded }, { pSpeed, -100 }, { pStart, 100 }, { pEnd, endFade } } },
+            { "Remade in ash",         { } },
+            { "Spoken in gold",        { { pLikeness, 100 }, { pMethod, mGilded }, { pEnd, endHold }, { pKeepFormant, 1 }, { pAttack, 2 }, { pRelease, 120 } } },
+            { "Frozen breath",         { { pLikeness, 100 }, { pMethod, mGilded }, { pFreeze, 1 }, { pStart, 35 }, { pBlur, 60 }, { pChoir, 55 }, { pAttack, 900 }, { pRelease, 2500 }, { pEnd, endLoop } } },
+            { "Bell of the likeness",  { { pLikeness, 30 }, { pMethod, mGilded }, { pPrism, 70 }, { pPluck, 55 }, { pDecay, 3500 }, { pSustain, 0 }, { pRelease, 3000 }, { pNoise, 20 } } },
+            { "Hollow organ",          { { pLikeness, 25 }, { pMethod, mGilded }, { pPrism, -100 }, { pTwins, -100 }, { pFreeze, 1 }, { pStart, 25 }, { pNoise, 0 }, { pAttack, 60 }, { pRelease, 600 } } },
+            { "Combed relic",          { { pLikeness, 100 }, { pMethod, mGilded }, { pComb, 85 }, { pCombSpace, 3 }, { pSpeed, 40 }, { pEnd, endBounce }, { pChoir, 30 } } },
+            { "Woven choir",           { { pLikeness, 55 }, { pMethod, mTapestry }, { pThread, 75 }, { pChoir, 60 }, { pSpeed, 50 }, { pEnd, endBounce }, { pAttack, 400 }, { pRelease, 1500 } } },
+            { "Whispered tapestry",    { { pLikeness, 100 }, { pMethod, mTapestry }, { pThread, 10 }, { pEnd, endHold }, { pRelease, 300 } } },
+            { "Stone mouth",           { { pLikeness, 100 }, { pMethod, mVoice }, { pCarrier, carBuzz }, { pEnd, endHold }, { pNoise, 100 } } },
+            { "Choir of saws",         { { pLikeness, 50 }, { pMethod, mVoice }, { pCarrier, carSaws }, { pSpeed, 60 }, { pEnd, endLoop }, { pAttack, 150 }, { pRelease, 900 }, { pChoir, 40 } } },
+            { "Lower the mask",        { { pLikeness, 100 }, { pMethod, mVoice }, { pCarrier, carPulse }, { pFormant, -5 }, { pPitch, -12 }, { pEnd, endHold } } },
+            { "Turning pages",         { { pLikeness, 100 }, { pMethod, mPages }, { pSpeed, 25 }, { pEnd, endBounce }, { pAttack, 30 }, { pRelease, 700 }, { pChoir, 35 } } },
+            { "Pressed page",          { { pLikeness, 100 }, { pMethod, mPages }, { pFreeze, 1 }, { pStart, 40 }, { pDriftTarget, dtPosition }, { pDriftRate, 0.15f }, { pDriftDepth, 30 }, { pCutoff, 6000 } } },
+            { "Ashes to ashes",        { { pLikeness, 60 }, { pMethod, mGilded }, { pBlend, 50 }, { pSpeed, 30 }, { pEnd, endBounce }, { pBlur, 40 }, { pChoir, 45 }, { pAttack, 700 }, { pRelease, 3000 } } },
+            { "Slow scorch",           { { pLikeness, 100 }, { pMethod, mGilded }, { pSpeed, 8 }, { pEnd, endHold }, { pBlur, 25 }, { pAttack, 1200 }, { pRelease, 4000 } } },
+            { "Voice into bell",       { { pLikeness, 35 }, { pMethod, mGilded }, { pStretch, 55 }, { pSpeed, 60 }, { pEnd, endBounce }, { pChoir, 25 }, { pAttack, 30 }, { pRelease, 2200 } } },
+            { "Struck bar choir",      { { pLikeness, 30 }, { pMethod, mTapestry }, { pStretch, 80 }, { pThread, 85 }, { pChoir, 45 }, { pPluck, 40 }, { pAttack, 8 }, { pRelease, 1800 } } },
+            { "Swarm of ghosts",       { { pLikeness, 70 }, { pMethod, mGilded }, { pScatter, 60 }, { pBlur, 35 }, { pChoir, 60 }, { pSpeed, 20 }, { pEnd, endLoop }, { pAttack, 500 }, { pRelease, 2500 } } },
+            { "Squeezed throat",       { { pLikeness, 100 }, { pMethod, mGilded }, { pStretch, -70 }, { pTwins, 40 }, { pNoise, 60 }, { pSpeed, 70 }, { pEnd, endBounce } } },
+            { "Backwards rite",        { { pLikeness, 100 }, { pMethod, mGilded }, { pSpeed, -100 }, { pStart, 100 }, { pEnd, endFade } } },
+            { "Gilded likeness",       { { pLikeness, 100 } } },
+            { "Ember choir",           { { pLikeness, 20 }, { pMethod, mTapestry }, { pThread, 70 }, { pChoir, 70 }, { pSpeed, 40 }, { pEnd, endLoop }, { pAttack, 300 }, { pRelease, 2000 } } },
+            { "Glass of the likeness", { { pLikeness, 15 }, { pMethod, mGilded }, { pStretch, 35 }, { pScatter, 25 }, { pChoir, 40 }, { pPluck, 25 }, { pAttack, 5 }, { pRelease, 2500 } } },
+            { "Burnt to the saw",      { { pLikeness, 10 }, { pMethod, mVoice }, { pCarrier, carSaws }, { pChoir, 50 }, { pSpeed, 60 }, { pEnd, endLoop }, { pAttack, 80 }, { pRelease, 900 } } },
         };
         return p;
     }
@@ -134,13 +149,13 @@ namespace ash
             case pKeepFormant: return "Gilded: keep the vowels where they were when you play higher or lower (on), or let them move with the pitch like a sampler (off). Tapestry and Voice always keep them; Pages always moves them, like a sampler.";
             case pPartials:    return "Gilded: how many partials are rebuilt (the loudest first).";
             case pNoise:       return "Gilded and Voice: how much of the sound's noise (breath, consonants, scrape) is rebuilt beside the partials.";
-            case pPrism:       return "Gilded: pull every partial onto the note's harmonic series (to -100 %, pure and in tune) or push them further from it (to +100 %, bells and metal).";
-            case pTwins:       return "Gilded and Tapestry: thin the even harmonics (to -100 %, hollow like a clarinet) or the odd ones (to +100 %).";
-            case pComb:        return "Gilded and Tapestry: cut harmonics in a repeating pattern, like a flanger frozen in place.";
+            case pPrism:       return "Gilded: pull every partial onto the note's harmonic series (to -100 %, pure and in tune) or push them off it, the low harmonics too (to +100 %, bells and metal).";
+            case pTwins:       return "Gilded, Tapestry and Voice: thin the even harmonics (to -100 %, hollow like a clarinet) or the odd ones (to +100 %). The breath and consonants are thinned too.";
+            case pComb:        return "Gilded, Tapestry and Voice: cut harmonics in a repeating pattern, like a flanger frozen in place. The breath and consonants are cut too.";
             case pCombSpace:   return "How many harmonics apart the Comb's gaps are.";
             case pPluck:       return "Gilded, Tapestry and Voice: the higher partials die away faster after each note, like a plucked string.";
             case pBlur:        return "Gilded: smear the sound's motion in time, from as recorded to a slow wash.";
-            case pChoir:       return "Spread the sound across the stereo field, a little detuned: one voice becomes many (Gilded and Tapestry spread each partial, Voice detunes its carrier, Pages plays three tables).";
+            case pChoir:       return "Spread the sound across the stereo field, detuned (up to a semitone at 100 %): one voice becomes many (Gilded and Tapestry spread each partial, Voice detunes its carrier, Pages plays three tables).";
             case pThread:      return "Tapestry: how narrow its resonators are, from breath (low) to pure ringing tones (high).";
             case pCarrier:     return "Voice: what speaks through the sound: Buzz (a narrow pulse, the most like a voice), Pulse, Saws (three detuned) or Noise (a whisper).";
             case pCutoff:      return "A low-pass filter on each note.";
@@ -159,8 +174,9 @@ namespace ash
             case pPaint:       return "Gilded, Tapestry and Voice: how strongly your painting on the pages applies (gold raises a part of the sound, the knife cuts it).";
             case pOutput:      return "The output level, into a peak limiter.";
             case pCeiling:     return "The limiter's ceiling.";
-            case pStretch:     return "Gilded and Tapestry: push the harmonics apart (to +100 %: a struck bar, a bell, a gong) or squeeze them together (to -100 %: a dense, buzzing cluster). The sound's vowels follow the new places, so a voice can become a bell and still half-speak.";
-            case pScatter:     return "Gilded and Tapestry: every partial takes its own small, fixed place off the harmonic series, up to a semitone: a voice turns to a swarm, a chord of ghosts, broken glass.";
+            case pStretch:     return "Gilded and Tapestry: push the harmonics apart (to +100 %: a struck bar, a bell, a gong) or squeeze them together (to -100 %: a dense, buzzing cluster). The sound's vowels follow the new places, so a voice can become a bell and still half-speak (lower Likeness for a pure bell). In Gilded the breath is stretched too.";
+            case pScatter:     return "Gilded and Tapestry: every partial takes its own fixed place off the harmonic series, a few cents at first, up to an octave at 100 %: a voice turns to a swarm, a chord of ghosts, broken glass.";
+            case pLikeness:    return "Gilded, Tapestry and Voice: how much of the sound's own colour and motion the rebuilt note keeps. 100 % is a faithful likeness (its vowels, its attacks); lower, its spectrum gives way to the method's own plain one at the same loudness and its motion softens, so only its pitch, timing and loudness are left at 0 %.";
             default:           return "";
         }
     }

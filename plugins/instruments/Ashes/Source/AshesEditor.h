@@ -175,7 +175,7 @@ namespace ash::ui
         std::array<juce::Component*, 2> pageAnchor {};   // a control on each page of cards: its page repaints the live pictures
         std::vector<sk::ui::Row*> dimRows;
         sk::ui::Row* rowStretch = nullptr; sk::ui::Row* rowScatter = nullptr;
-        sk::ui::Row* rowThread = nullptr; sk::ui::Row* rowCarrier = nullptr; sk::ui::Row* rowGlide = nullptr;
+        sk::ui::Row* rowThread = nullptr; sk::ui::Row* rowCarrier = nullptr; sk::ui::Row* rowGlide = nullptr; sk::ui::Row* rowLikeness = nullptr;
         sk::ui::Row* rowLoopFrom = nullptr; sk::ui::Row* rowLoopTo = nullptr;
         std::array<sk::ui::Row*, 8> gildRows {};
     };

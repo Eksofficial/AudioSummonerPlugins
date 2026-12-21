@@ -12,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 namespace ash
 {
@@ -20,7 +21,30 @@ namespace ash
     constexpr int kRes = 48;                       // Tapestry resonators
     constexpr int kMaskCols = 64;                  // the painting: time columns x bands
     constexpr int kSineBits = 12, kSineN = 1 << kSineBits;
+    constexpr int kDl = 16384;                     // the comb's delay lines (a period down to about 12 Hz at 192 kHz)
     inline const double kInvOct = 1.0 / bandOct();
+
+    // e^x to about 0.01 % for |x| < 80, and ln x to about 1e-7 for x > 0: Likeness works out one of each per
+    // partial every block, so these use the bits of the double instead of the library calls
+    inline double fastExp (double x)
+    {
+        x = std::clamp (x, -80.0, 80.0);
+        const double y = x * 1.4426950408889634;                 // to base 2
+        const double fl = std::floor (y), f = y - fl;
+        const double p = 1.0 + f * (0.6931471805599453 + f * (0.2402265069591007 + f * (0.0555041086648216 + f * (0.0096181291076285 + f * 0.0013333558146428))));
+        const std::uint64_t bits = (std::uint64_t) ((std::int64_t) fl + 1023) << 52;
+        double scale; std::memcpy (&scale, &bits, 8);
+        return p * scale;
+    }
+    inline double fastLog (double x)
+    {
+        std::uint64_t bits; x = std::max (1.0e-300, x); std::memcpy (&bits, &x, 8);
+        const int e = (int) ((bits >> 52) & 0x7ff) - 1022;                 // x = m 2^e, m in [0.5, 1)
+        bits = (bits & 0x000fffffffffffffull) | 0x3fe0000000000000ull;
+        double m; std::memcpy (&m, &bits, 8);
+        const double t = (m - 0.7071067811865476) / (m + 0.7071067811865476), t2 = t * t;
+        return (e - 0.5) * 0.6931471805599453 + 2.0 * t * (1.0 + t2 * (0.3333333333 + t2 * (0.2 + t2 * 0.1428571429)));
+    }
 
     struct SineTable
     {
@@ -66,7 +90,7 @@ namespace ash
         double noise = 1.0, prism = 0.0, twins = 0.0, comb = 0.0, combSpace = 2.0, pluck = 0.0, blur = 0.0, choir = 0.0, thread = 0.55;
         double cutoff = 20000.0, reso = 0.0, bright = 0.0;
         double attack = 0.004, decay = 0.6, sustain = 1.0, release = 0.25, velocity = 0.6, glide = 0.06;
-        double paint = 1.0, stretch = 0.0, scatter = 0.0;
+        double paint = 1.0, stretch = 0.0, scatter = 0.0, likeness = 1.0;
         double scrub = -1.0;                    // 0..1 while a page is being scrubbed with the pointer: the held note glides to this place; < 0 off
         // the modulator this block (already scaled by its depth): offsets
         double dPos = 0.0, dPitch = 0.0, dFormant = 0.0, dBlend = 0.0, dCutoffOct = 0.0;
@@ -226,6 +250,8 @@ namespace ash
             for (auto& x : rsL) x = {};
             resGain.fill (0.0f); resHzSet = 0.0;
             carPh.fill (0.0); pgPh.fill (0.0); gain0 = 0.0;
+            holdP = holdN = holdT = holdV = 1.0; hP = hN = hT = hV = Hold(); dl1.fill (0.0f); dl2.fill (0.0f); dlW = 0; combLive = false;
+            resSm.fill (0.0f); vTonSm.fill (0.0f); vNoiSm.fill (0.0f);
             s1L = s2L = s1R = s2R = 0.0;
             for (auto& t : shownA) t = 0.0f;
             for (int s = 0; s < 2; ++s) for (auto& b : bandSmooth[(size_t) s]) b = 0.0f;
@@ -298,21 +324,36 @@ namespace ash
         }
 
         // ---------------------------------------------------------------- Gilded: partials + noise bands
+        // 0.5.0: two passes. The first works out every partial's level with the tools (target), without them (ref:
+        // only the transposition, for the level hold) and with the sound's own colour divided out (flat: for
+        // Likeness); the second renders. Likeness below 100 % trades the sound's spectrum for a plain falling one
+        // (each harmonic 1 / n, like a saw), at the same loudness; the level hold keeps Prism, Stretch, Scatter,
+        // Twins, Comb, Formant and Likeness at the loudness the sound has without them (Pluck, Brightness, the
+        // painting, the filter and the envelope still change it, as they should).
         void gilded (const Ctx& c, const Sound* sa, const Sound* sb, double wA, double wB, double uPlay, double hz,
                      double formant, int col, float* L, float* R)
         {
             const Sound* src[2] = { sa, sb }; const double w[2] = { wA, wB };
             const bool stereo = c.choir > 0.001;
-            const double blurC = c.blur > 0.0 ? 1.0 - std::exp (-(kBlk / c.sr) / (0.002 + 0.6 * c.blur * c.blur)) : 1.0;
-            std::array<float, kB> noiseT {}; noiseT.fill (0.0f);
+            const double like = std::clamp (c.likeness, 0.0, 1.0), unlike = 1.0 - like;
+            const double blurAmt = std::max (c.blur, 0.4 * unlike);
+            const double blurC = blurAmt > 0.0 ? 1.0 - std::exp (-(kBlk / c.sr) / (0.002 + 0.6 * blurAmt * blurAmt)) : 1.0;
+            const double choirSt = choirSemis (c.choir), scatSt = scatterSemis (c.scatter);
+            const bool moved = c.prism != 0.0 || c.stretch != 0.0 || c.scatter > 0.0 || std::abs (formant - 1.0) > 1.0e-6;   // (Choir's detune leaves the level as it is)
+            std::array<float, kB> noiseT {}, noiseR {}; noiseT.fill (0.0f); noiseR.fill (0.0f);
+            double sumT = 0.0, sumR = 0.0;
             int shown = 0;
             for (int si = 0; si < 2; ++si)
             {
+                auto& tg = tgt[(size_t) si]; auto& fq = frq[(size_t) si];
+                tg.fill (0.0f);
                 const Sound* s = src[si];
-                if (s == nullptr || w[si] <= 0.0) { ampPrev[(size_t) si].fill (0.0f); continue; }
+                if (s == nullptr || w[si] <= 0.0) { continue; }
                 const Sound* other = src[1 - si];
+                const bool withOther = other != nullptr && w[1 - si] > 0.0;
+                const double wo = withOther ? w[1 - si] : 0.0;
                 const Pos p = posOf (*s, uPlay);
-                Pos po; if (other != nullptr && w[1 - si] > 0.0) po = posOf (*other, uPlay);
+                Pos po; if (withOther) po = posOf (*other, uPlay);
                 const double ratio = hz / rootOf (c, *s);
                 const float* F0 = &s->tf[(size_t) p.f0 * kP]; const float* F1 = &s->tf[(size_t) p.f1 * kP];
                 const float* A0 = &s->ta[(size_t) p.f0 * kP]; const float* A1 = &s->ta[(size_t) p.f1 * kP];
@@ -325,7 +366,7 @@ namespace ash
                     if (a0 <= 0.0f) fa = fb;
                     if (a1 <= 0.0f) fb = fa;
                     a[(size_t) i] = a0 + (a1 - a0) * p.t; f[(size_t) i] = fa + (fb - fa) * p.t;
-                    if (c.blur > 0.0) { auto& sm = smooth[(size_t) si][(size_t) i]; sm += (float) ((a[(size_t) i] - sm) * blurC); a[(size_t) i] = sm; }
+                    if (blurAmt > 0.0) { auto& sm = smooth[(size_t) si][(size_t) i]; sm += (float) ((a[(size_t) i] - sm) * blurC); if (sm < 1.0e-12f) sm = 0.0f; a[(size_t) i] = sm; }   // (no denormals)
                 }
                 float cut = 0.0f;
                 if (c.partials < kP)
@@ -334,41 +375,117 @@ namespace ash
                     std::nth_element (tmp.begin(), tmp.begin() + (c.partials - 1), tmp.end(), std::greater<float>());
                     cut = tmp[(size_t) (c.partials - 1)];
                 }
+                std::array<float, kP> flat {}; flat.fill (0.0f);
+                double sT = 0.0, sF = 0.0;
                 for (int i = 0; i < kP; ++i)
                 {
                     float amp = a[(size_t) i];
                     const double fo = f[(size_t) i];
-                    double fout = fo * ratio;
+                    const double fout0 = fo * ratio;
+                    double fout = fout0;
                     if (amp < cut || fo <= 0.0) amp = 0.0f;
-                    double g = 0.0;
-                    if (amp > 1.0e-7f)
+                    fq[(size_t) i] = fout;
+                    if (amp <= 1.0e-7f) continue;
+                    // Prism: onto the note's harmonics (negative) or further from them (positive; 0.5.0: the low harmonics bend too)
+                    const double h = fout / hz; const double hr = std::max (1.0, std::round (h));
+                    if (c.prism < 0.0) fout = fout + (hr * hz - fout) * (-c.prism);
+                    else if (c.prism > 0.0) fout = hz * (hr + (h - hr) * (1.0 + 3.0 * c.prism)) * (1.0 + c.prism * (0.08 * (hr - 1.0) / std::sqrt (hr) + 0.0015 * hr * hr));
+                    // Stretch: the harmonics pushed apart (a bell, a struck bar) or squeezed together; Scatter: each partial its own place, up to an octave
+                    if (c.stretch != 0.0) fout *= std::pow (std::max (1.0, h), 0.35 * c.stretch);
+                    if (c.scatter > 0.0) fout *= std::pow (2.0, (*c.detune)[(size_t) i] * scatSt / 12.0);
+                    if (stereo) fout *= std::pow (2.0, (*c.detune)[(size_t) i] * choirSt / 12.0);
+                    fq[(size_t) i] = fout;
+                    // formants: where the sound's spectrum is read for this partial's level
+                    const double bFo = bposOf (fo);
+                    const double ldFo = logDensAt (*s, p, bFo);
+                    auto colourAt = [&] (double look, double& logEnv) -> double
                     {
-                        // Prism: onto the note's harmonics (negative) or further from them (positive)
-                        const double h = fout / hz; const double hr = std::max (1.0, std::round (h));
-                        if (c.prism < 0.0) fout = fout + (hr * hz - fout) * (-c.prism);
-                        else if (c.prism > 0.0) fout = hz * (hr + (h - hr) * (1.0 + 3.0 * c.prism)) * (1.0 + 0.0015 * c.prism * hr * hr);
-                        // Stretch: the harmonics pushed apart (a bell, a struck bar) or squeezed together; Scatter: each partial its own place, up to a semitone
-                        if (c.stretch != 0.0) fout *= std::pow (std::max (1.0, h), 0.35 * c.stretch);
-                        if (c.scatter > 0.0) fout *= std::pow (2.0, (*c.detune)[(size_t) i] * c.scatter / 12.0);
-                        if (stereo) fout *= std::pow (2.0, (*c.detune)[(size_t) i] * c.choir * 0.3 / 12.0);
-                        g = w[si];
-                        // formants: where the sound's spectrum is read for this partial's level
-                        const double bFo = bposOf (fo);
-                        const double look = (c.keepFormant ? fout : fo) / formant;
                         const double bLook = std::abs (look / fo - 1.0) > 1.0e-4 ? bposOf (look) : bFo;
-                        if (bLook != bFo)
-                            g *= std::clamp ((double) std::exp (logDensAt (*s, p, bLook) - logDensAt (*s, p, bFo)), 0.02, 30.0);
-                        if (other != nullptr && w[1 - si] > 0.0)   // Blend: wear a colour between the two
+                        const double ldS = bLook != bFo ? (double) logDensAt (*s, p, bLook) : ldFo;
+                        double gg = bLook != bFo ? std::clamp (std::exp (ldS - ldFo), 0.02, 30.0) : 1.0;
+                        logEnv = ldS;
+                        if (withOther)   // Blend: wear a colour between the two
                         {
-                            const double r = std::clamp ((double) std::exp (logDensAt (*other, po, bLook) - logDensAt (*s, p, bLook)), 0.03, 30.0);
-                            g *= std::pow (r, w[1 - si]);
+                            const double ldO = logDensAt (*other, po, bLook);
+                            gg *= std::pow (std::clamp (std::exp (ldO - ldS), 0.03, 30.0), wo);
+                            logEnv = ldS + wo * (ldO - ldS);
                         }
-                        g *= harmonicGain (c, fout / hz) * freqGain (c, fout, col, bFo);
-                        if (fout < 15.0 || fout > 0.49 * c.sr) g = 0.0;
+                        return gg;
+                    };
+                    double logEnv = 0.0, logEnv0 = 0.0;
+                    const double gc = w[si] * colourAt ((c.keepFormant ? fout : fo) / formant, logEnv);
+                    const double fg = freqGain (c, fout, col, bFo);
+                    const bool audible = fout >= 15.0 && fout <= 0.49 * c.sr;
+                    const double g = audible ? gc * harmonicGain (c, fout / hz) * fg : 0.0;
+                    double g0 = audible ? gc * fg : 0.0;   // without the tools (Twins, Comb; and below, the moves)
+                    if (moved)
+                    {
+                        g0 = w[si] * colourAt (c.keepFormant ? fout0 : fo, logEnv0) * freqGain (c, fout0, col, bFo);
+                        if (fout0 < 15.0 || fout0 > 0.49 * c.sr) g0 = 0.0;
                     }
-                    const float target = (float) (amp * g);
+                    const double t = amp * g, r = amp * g0;
+                    tg[(size_t) i] = (float) t;
+                    sumR += r * r; sT += t * t;
+                    if (unlike > 0.0 && t > 0.0)
+                    {
+                        // the sound's colour divided out, a plain fall of 1 / f put in its place: flat / t = exp (lf)
+                        const double lf = -logEnv - fastLog (std::max (40.0, fout));
+                        flat[(size_t) i] = (float) lf; sF += t * t * fastExp (2.0 * lf);
+                    }
+                }
+                if (unlike > 0.0 && sF > 1.0e-30 && sT > 0.0)
+                {
+                    const double lk = 0.5 * std::log (sT / sF);
+                    sT = 0.0;
+                    for (int i = 0; i < kP; ++i)
+                    {
+                        float& t = tg[(size_t) i];
+                        if (t <= 0.0f) continue;
+                        t = (float) (t * fastExp (unlike * (lk + flat[(size_t) i])));
+                        sT += (double) t * t;
+                    }
+                }
+                sumT += sT;
+
+                // the noise this sound leaves, in the fixed bands (moved like the partials unless formants are kept; 0.5.0: Stretch moves it too)
+                const double shift = (c.keepFormant ? 0.0 : std::log2 (ratio)) / bandOct() - std::log2 (formant) / bandOct();
+                const double shift0 = (c.keepFormant ? 0.0 : std::log2 (ratio)) / bandOct();
+                for (int b = 0; b < kB; ++b)
+                {
+                    const double fcb = bandCentre (b);
+                    double from = b - shift;
+                    if (c.stretch != 0.0 && fcb > hz)
+                        from = bposOf (hz * std::pow (fcb / hz, 1.0 / (1.0 + 0.35 * c.stretch))) - shift;
+                    auto readN = [&] (double bp)
+                    {
+                        double pw = bandPowShifted (s->resid, p, bp);
+                        if (withOther)
+                        {
+                            const double po2 = bandPowShifted (other->resid, po, bp);
+                            pw = std::exp ((1.0 - wo) * std::log (pw + 1.0e-20) + wo * std::log (po2 + 1.0e-20));
+                        }
+                        return pw;
+                    };
+                    const double fg = freqGain (c, fcb, col, b - shift);
+                    noiseT[(size_t) b] += (float) (w[si] * std::sqrt (readN (from)) * fg);
+                    noiseR[(size_t) b] += (float) (w[si] * std::sqrt (readN (b - shift0)) * fg);
+                }
+            }
+
+            // the level hold over the partials (a slow follower, so it never pumps on a note's own rise and fall)
+            const double kHold = 1.0 - std::exp (-(kBlk / c.sr) / 0.04);
+            holdP = levelHold (hP, sumT, sumR, kHold);
+            const float hp = (float) holdP;
+            for (int si = 0; si < 2; ++si)
+            {
+                auto& tg = tgt[(size_t) si]; const auto& fq = frq[(size_t) si];
+                for (int i = 0; i < kP; ++i)
+                {
+                    float target = tg[(size_t) i] * hp;
+                    if (blurAmt > 0.0 && target < 1.0e-6f) target = 0.0f;   // a smoothed partial that has died away is let go (about -120 dB)
                     float& prev = ampPrev[(size_t) si][(size_t) i];
                     if (target <= 0.0f && prev <= 0.0f) continue;
+                    const double fout = fq[(size_t) i];
                     const std::uint32_t inc = (std::uint32_t) (std::clamp (fout / c.sr, 0.0, 0.5) * 4294967296.0);
                     std::uint32_t& phase = ph[(size_t) (si * kP + i)];
                     float am = prev; const float da = (target - prev) * (1.0f / kBlk);
@@ -385,33 +502,90 @@ namespace ash
                     prev = target;
                     if (si == (wA >= wB ? 0 : 1) && shown < kPicTrk && target > 0.0f) { shownF[shown] = (float) fout; shownA[shown] = target; ++shown; }
                 }
-                // the noise this sound leaves, in the fixed bands (moved like the partials unless formants are kept)
-                const double shift = (c.keepFormant ? 0.0 : std::log2 (ratio)) / bandOct() - std::log2 (formant) / bandOct();
-                for (int b = 0; b < kB; ++b)
-                {
-                    double pw = bandPowShifted (s->resid, p, b - shift);
-                    if (other != nullptr && w[1 - si] > 0.0)
-                    {
-                        const double po2 = bandPowShifted (other->resid, po, b - shift);
-                        pw = std::exp ((1.0 - w[1 - si]) * std::log (pw + 1.0e-20) + w[1 - si] * std::log (po2 + 1.0e-20));
-                    }
-                    const double fcb = bandCentre (b);
-                    noiseT[(size_t) b] += (float) (w[si] * std::sqrt (pw) * freqGain (c, fcb, col, b - shift));
-                }
             }
             for (int k = shown; k < kPicTrk; ++k) shownA[k] = 0.0f;
             if (! stereo) for (int j = 0; j < kBlk; ++j) R[j] = L[j];
             // noise
             if (c.noise <= 0.0) { nbGain.fill (0.0f); return; }
+            likenessBands (noiseT, unlike);
+            {
+                double sN = 0.0, sR = 0.0;
+                for (int b = 0; b < kB; ++b) { sN += (double) noiseT[(size_t) b] * noiseT[(size_t) b]; sR += (double) noiseR[(size_t) b] * noiseR[(size_t) b]; }
+                holdN = levelHold (hN, sN, sR, kHold);
+            }
+            const bool combed = c.twins != 0.0 || c.comb > 0.0 || combLive;   // 0.5.0: Twins and Comb thin the breath too
+            std::array<float, kBlk> nz {}; nz.fill (0.0f);
             for (int b = 0; b < kB; ++b)
             {
-                const float target = (float) (noiseT[(size_t) b] * c.noise * (*c.bandNorm)[(size_t) b]);
+                const float target = (float) (noiseT[(size_t) b] * holdN * c.noise * (*c.bandNorm)[(size_t) b]);
                 float gp = nbGain[(size_t) b];
                 if (target <= 1.0e-9f && gp <= 1.0e-9f) { nbGain[(size_t) b] = 0.0f; continue; }
                 const float dg = (target - gp) * (1.0f / kBlk);
-                const float* src = noiseSet + (size_t) b * kBlk;
-                for (int j = 0; j < kBlk; ++j) { gp += dg; const float y = src[j] * gp; L[j] += y; R[j] += y; }
+                const float* srcN = noiseSet + (size_t) b * kBlk;
+                if (combed) for (int j = 0; j < kBlk; ++j) { gp += dg; nz[(size_t) j] += srcN[j] * gp; }
+                else        for (int j = 0; j < kBlk; ++j) { gp += dg; const float y = srcN[j] * gp; L[j] += y; R[j] += y; }
                 nbGain[(size_t) b] = target;
+            }
+            if (! combed) return;
+            combBlock (c, hz, nz.data());
+            for (int j = 0; j < kBlk; ++j) { L[j] += nz[(size_t) j]; R[j] += nz[(size_t) j]; }
+        }
+
+        // Likeness on a set of band levels (amplitudes): toward an even spread across the bands above 150 Hz, at the
+        // same power (pink noise; for Voice's voiced part, the carrier's own 1 / f fall, see voice())
+        static void likenessBands (std::array<float, kB>& lv, double unlike, const std::array<float, kB>* own = nullptr)
+        {
+            if (unlike <= 0.0) return;
+            static const std::array<double, kB> pink = []
+            {
+                std::array<double, kB> t {};
+                for (int b = 0; b < kB; ++b) { const double fc = bandCentre (b); t[(size_t) b] = std::min (1.0, (fc / 150.0) * (fc / 150.0)); }
+                return t;
+            }();
+            double sP = 0.0, sO = 0.0;
+            std::array<double, kB> o {};
+            for (int b = 0; b < kB; ++b)
+            {
+                o[(size_t) b] = own != nullptr ? (double) (*own)[(size_t) b] : pink[(size_t) b];
+                sP += (double) lv[(size_t) b] * lv[(size_t) b]; sO += o[(size_t) b] * o[(size_t) b];
+            }
+            if (sP <= 1.0e-30 || sO <= 1.0e-30) return;
+            const double k = std::sqrt (sP / sO);
+            for (int b = 0; b < kB; ++b)
+            {
+                const double x = lv[(size_t) b], y = k * o[(size_t) b];
+                lv[(size_t) b] = (x > 1.0e-15 && y > 1.0e-15) ? (float) (x * fastExp (unlike * fastLog (y / x))) : (float) (x * (1.0 - unlike) + y * unlike);
+            }
+        }
+
+        // Twins and Comb as comb filters at the note's period, for the sound that has no partials of its own (Gilded's
+        // breath, all of Voice): Twins thins the even (negative) or odd (positive) harmonics through a delay of half
+        // a period, Comb cuts where Comb Spacing puts its gaps. Each is scaled to keep the power of a flat spectrum.
+        void combBlock (const Ctx& c, double hz, float* x)
+        {
+            const double a = std::abs (c.twins), cm = std::clamp (c.comb, 0.0, 1.0);
+            const bool live = a > 1.0e-4 || cm > 1.0e-4;
+            if (! live && ! combLive) return;
+            if (! live) { combLive = false; dl1.fill (0.0f); dl2.fill (0.0f); return; }
+            combLive = true;
+            const double period = c.sr / std::max (10.0, hz);
+            const double d1 = std::clamp (0.5 * period, 1.0, (double) (kDl - 4)), d2 = std::clamp (period / std::max (0.5, c.combSpace), 1.0, (double) (kDl - 4));
+            const float s1 = (float) (c.twins < 0.0 ? -a : a), n1 = (float) (1.0 / std::sqrt (1.0 + a * a));
+            const float c0 = (float) (1.0 - 0.5 * cm), c1 = (float) (0.5 * cm), n2 = (float) (1.0 / std::sqrt (c0 * c0 + c1 * c1));
+            auto tap = [] (const std::array<float, kDl>& buf, int w, double d)
+            {
+                const double rp = (double) w - d;
+                const int i0 = (int) std::floor (rp); const float fr = (float) (rp - i0);
+                const float u = buf[(size_t) (i0 & (kDl - 1))], v = buf[(size_t) ((i0 + 1) & (kDl - 1))];
+                return u + (v - u) * fr;
+            };
+            for (int j = 0; j < kBlk; ++j)
+            {
+                dl1[(size_t) (dlW & (kDl - 1))] = x[j];
+                const float y = (x[j] + s1 * tap (dl1, dlW, d1)) * n1;
+                dl2[(size_t) (dlW & (kDl - 1))] = y;
+                x[j] = (c0 * y + c1 * tap (dl2, dlW, d2)) * n2;
+                ++dlW;
             }
         }
 
@@ -424,28 +598,73 @@ namespace ash
             const Sound* s0 = sa != nullptr ? sa : sb;
             const Pos pa = sa != nullptr ? posOf (*sa, uPlay) : Pos(), pb = sb != nullptr ? posOf (*sb, uPlay) : Pos();
             const bool stereo = c.choir > 0.001;
+            const double unlike = 1.0 - std::clamp (c.likeness, 0.0, 1.0);
+            const double choirSt = choirSemis (c.choir), scatSt = scatterSemis (c.scatter);
+            const bool both = sa != nullptr && sb != nullptr && wB > 0.0 && wA > 0.0;
+            auto logEnvAt = [&] (double bl)
+            {
+                if (both) return wA * logDensAt (*sa, pa, bl) + wB * logDensAt (*sb, pb, bl);
+                return (double) logDensAt (sa != nullptr ? *sa : *sb, sa != nullptr ? pa : pb, bl);
+            };
+            const bool tools = c.stretch != 0.0 || c.scatter > 0.0 || c.twins != 0.0 || c.comb > 0.0 || std::abs (formant - 1.0) > 1.0e-6;
+            // pass 1: each resonator's level (the amplitude it should come out at), with and without the tools
+            std::array<float, kRes> amp {}, flat {}; std::array<double, kRes> fks {};
+            double sT = 0.0, sR = 0.0, sF = 0.0;
             for (int k = 1; k <= kRes; ++k)
             {
+                const int r = k - 1;
                 double fk = k * hz;
                 if (c.stretch != 0.0) fk *= std::pow ((double) k, 0.35 * c.stretch);
-                if (c.scatter > 0.0) fk *= std::pow (2.0, (*c.detune)[(size_t) k] * c.scatter / 12.0);
-                if (stereo) fk *= std::pow (2.0, (*c.detune)[(size_t) k] * c.choir * 0.15 / 12.0);
-                const int r = k - 1;
+                if (c.scatter > 0.0) fk *= std::pow (2.0, (*c.detune)[(size_t) k] * scatSt / 12.0);
+                if (stereo) fk *= std::pow (2.0, (*c.detune)[(size_t) k] * choirSt / 12.0);
+                fks[(size_t) r] = fk;
                 if (retune) { rc[(size_t) r].set (fk, q, c.sr); resNorm[(size_t) r] = (float) (1.0 / std::sqrt (3.141592653589793 * std::min (fk, 0.45 * c.sr) / (q * c.sr))); }
-                double target = 0.0;
+                amp[(size_t) r] = 0.0f;
                 if (fk < 0.46 * c.sr && s0 != nullptr)
                 {
-                    const double look = fk / formant;
-                    const double bl = bposOf (look);
-                    double dens2;
-                    if (sa != nullptr && sb != nullptr && wB > 0.0 && wA > 0.0)
-                        dens2 = std::exp (2.0 * (wA * logDensAt (*sa, pa, bl) + wB * logDensAt (*sb, pb, bl)));
-                    else dens2 = std::exp (2.0 * (double) logDensAt (sa != nullptr ? *sa : *sb, sa != nullptr ? pa : pb, bl));
-                    const double amp = std::sqrt (2.0 * dens2 * hz);          // a harmonic's share of the spectrum
-                    target = amp * 0.70710678 * resNorm[(size_t) r] * harmonicGain (c, (double) k) * freqGain (c, fk, col, bl);
+                    const double bl = bposOf (fk / formant);
+                    const double le = logEnvAt (bl);
+                    const double a = std::sqrt (2.0 * std::exp (2.0 * le) * hz) * harmonicGain (c, (double) k) * freqGain (c, fk, col, bl);   // a harmonic's share of the spectrum
+                    amp[(size_t) r] = (float) a; sT += a * a;
+                    const double fk0 = k * hz;
+                    if (! tools) sR += a * a;
+                    else if (fk0 < 0.46 * c.sr)
+                    {
+                        const double bl0 = bposOf (fk0);
+                        const double a0 = std::sqrt (2.0 * std::exp (2.0 * logEnvAt (bl0)) * hz) * freqGain (c, fk0, col, bl0);
+                        sR += a0 * a0;
+                    }
+                    if (unlike > 0.0 && a > 0.0) { const double lf = -le - fastLog (std::max (40.0, fk)); flat[(size_t) r] = (float) lf; sF += a * a * fastExp (2.0 * lf); }
                 }
+            }
+            if (unlike > 0.0 && sF > 1.0e-30 && sT > 0.0)
+            {
+                const double lk = 0.5 * std::log (sT / sF);
+                sT = 0.0;
+                for (int r = 0; r < kRes; ++r)
+                {
+                    float& a = amp[(size_t) r];
+                    if (a <= 0.0f) continue;
+                    a = (float) (a * fastExp (unlike * (lk + flat[(size_t) r])));
+                    sT += (double) a * a;
+                }
+            }
+            {
+                holdT = levelHold (hT, sT, sR, 1.0 - std::exp (-(kBlk / c.sr) / 0.04));
+            }
+            // Likeness's slow hand: the levels follow the sound more lazily as it goes down (up to about 80 ms)
+            const double tc = 0.002 + 0.08 * unlike * unlike;
+            const float smk = (float) (1.0 - std::exp (-(kBlk / c.sr) / tc));
+            // pass 2: render
+            for (int r = 0; r < kRes; ++r)
+            {
+                const int k = r + 1;
+                const double fk = fks[(size_t) r];
+                float& sm = resSm[(size_t) r];
+                sm += ((float) (amp[(size_t) r] * holdT) - sm) * (unlike > 0.0 ? smk : 1.0f);
+                if (sm < 1.0e-12f) sm = 0.0f;
+                const float tg = sm * 0.70710678f * resNorm[(size_t) r];
                 float gp = resGain[(size_t) r];
-                const float tg = (float) target;
                 if (tg <= 1.0e-9f && gp <= 1.0e-9f) { resGain[(size_t) r] = 0.0f; continue; }
                 const float dg = (tg - gp) * (1.0f / kBlk);
                 const Bp& co = rc[(size_t) r];
@@ -485,7 +704,7 @@ namespace ash
                     case carPulse: x = saw (carPh[0], inc) - saw (std::fmod (carPh[0] + 0.5, 1.0), inc); carPh[0] = std::fmod (carPh[0] + inc, 1.0); break;
                     case carSaws:
                     {
-                        const double d = std::pow (2.0, (0.07 + 0.2 * c.choir) / 12.0);
+                        const double d = std::pow (2.0, (0.07 + choirSemis (c.choir)) / 12.0);
                         x = (saw (carPh[0], inc) + saw (carPh[1], inc * d) + saw (carPh[2], inc / d)) * 0.577;
                         carPh[0] = std::fmod (carPh[0] + inc, 1.0); carPh[1] = std::fmod (carPh[1] + inc * d, 1.0); carPh[2] = std::fmod (carPh[2] + inc / d, 1.0);
                         break;
@@ -497,24 +716,68 @@ namespace ash
             const Pos pa = sa != nullptr ? posOf (*sa, uPlay) : Pos(), pb = sb != nullptr ? posOf (*sb, uPlay) : Pos();
             const double shift = -std::log2 (formant) / bandOct();
             const float kPow = (float) (1.0 - std::exp (-1.0 / (0.006 * c.sr)));
+            const double unlike = 1.0 - std::clamp (c.likeness, 0.0, 1.0);
+            const double carrierNoise = c.carrier == carNoise ? 1.0 : 0.0;
+            // pass 1: each band's voiced and noisy level, with the formant shift and without (for the level hold)
+            std::array<float, kB> ton {}, noi {}, own {};
+            double sT = 0.0, sR = 0.0;
             for (int b = 0; b < kB; ++b)
             {
-                auto read = [&] (std::vector<float> Sound::* field) -> double
+                auto read = [&] (std::vector<float> Sound::* field, double bp) -> double
                 {
-                    double pA = sa != nullptr ? bandPowShifted ((*sa).*field, pa, b - shift) : 0.0;
-                    double pB = sb != nullptr ? bandPowShifted ((*sb).*field, pb, b - shift) : 0.0;
+                    double pA = sa != nullptr ? bandPowShifted ((*sa).*field, pa, bp) : 0.0;
+                    double pB = sb != nullptr ? bandPowShifted ((*sb).*field, pb, bp) : 0.0;
                     if (sa == nullptr) return pB;
                     if (sb == nullptr || wB <= 0.0) return pA;
                     if (wA <= 0.0) return pB;
                     return std::exp (wA * std::log (pA + 1.0e-20) + wB * std::log (pB + 1.0e-20));
                 };
-                const double tot = read (&Sound::band), res = std::min (tot, read (&Sound::resid));
                 const double fcb = bandCentre (b);
                 const double fg = freqGain (c, fcb, col, b - shift);
-                const double carrierNoise = c.carrier == carNoise ? 1.0 : 0.0;
-                // the voiced part through the carrier, the noise part (consonants) through noise
-                const float tTon = (float) (std::sqrt (std::max (0.0, tot - res * (1.0 - carrierNoise) * std::min (1.0, c.noise))) * fg);
-                const float tNoi = (float) (carrierNoise > 0.0 ? 0.0 : std::sqrt (res) * std::min (2.0, c.noise) * fg * (*c.bandNorm)[(size_t) b]);
+                auto levels = [&] (double bp, float& tTon, float& tNoi)
+                {
+                    const double tot = read (&Sound::band, bp), res = std::min (tot, read (&Sound::resid, bp));
+                    // the voiced part through the carrier, the noise part (consonants) through noise
+                    tTon = (float) (std::sqrt (std::max (0.0, tot - res * (1.0 - carrierNoise) * std::min (1.0, c.noise))) * fg);
+                    tNoi = (float) (carrierNoise > 0.0 ? 0.0 : std::sqrt (res) * std::min (2.0, c.noise) * fg);
+                };
+                levels (b - shift, ton[(size_t) b], noi[(size_t) b]);
+                sT += (double) ton[(size_t) b] * ton[(size_t) b] + (double) noi[(size_t) b] * noi[(size_t) b];
+                if (std::abs (shift) > 1.0e-9) { float t0, n0; levels ((double) b, t0, n0); sR += (double) t0 * t0 + (double) n0 * n0; }
+                // Likeness: the carrier's own fall (a saw's harmonics, 1 / n), from the note up
+                static const std::array<float, kB> sawFall = []
+                {
+                    std::array<float, kB> t {};
+                    for (int k = 0; k < kB; ++k) t[(size_t) k] = (float) (std::sqrt (bandEdge (k + 1) - bandEdge (k)) / bandCentre (k));
+                    return t;
+                }();
+                own[(size_t) b] = (unlike <= 0.0 || fcb < 0.8 * hz) ? 0.0f : sawFall[(size_t) b];
+            }
+            if (std::abs (shift) <= 1.0e-9) sR = sT;
+            likenessBands (ton, unlike, &own);
+            likenessBands (noi, unlike);
+            if (unlike > 0.0)
+            {
+                double s2 = 0.0; for (int b = 0; b < kB; ++b) s2 += (double) ton[(size_t) b] * ton[(size_t) b] + (double) noi[(size_t) b] * noi[(size_t) b];
+                sT = s2;
+            }
+            {
+                holdV = levelHold (hV, sT, sR, 1.0 - std::exp (-(kBlk / c.sr) / 0.04));
+            }
+            const double tc = 0.002 + 0.08 * unlike * unlike;
+            const float smk = unlike > 0.0 ? (float) (1.0 - std::exp (-(kBlk / c.sr) / tc)) : 1.0f;
+            const bool combed = c.twins != 0.0 || c.comb > 0.0 || combLive;
+            std::array<float, kBlk> acc {}; acc.fill (0.0f);
+            float* dst = combed ? acc.data() : L;
+            // pass 2: render
+            for (int b = 0; b < kB; ++b)
+            {
+                vTonSm[(size_t) b] += ((float) (ton[(size_t) b] * holdV) - vTonSm[(size_t) b]) * smk;
+                vNoiSm[(size_t) b] += ((float) (noi[(size_t) b] * holdV) - vNoiSm[(size_t) b]) * smk;
+                if (vTonSm[(size_t) b] < 1.0e-12f) vTonSm[(size_t) b] = 0.0f;
+                if (vNoiSm[(size_t) b] < 1.0e-12f) vNoiSm[(size_t) b] = 0.0f;
+                const float tTon = vTonSm[(size_t) b];
+                const float tNoi = vNoiSm[(size_t) b] * (*c.bandNorm)[(size_t) b];
                 const Bp& co = (*c.bands)[(size_t) b];
                 float gp = cbGain[(size_t) b], np = nbGain[(size_t) b];
                 const float dgp = (tTon - gp) * (1.0f / kBlk), dnp = (tNoi - np) * (1.0f / kBlk);
@@ -528,11 +791,12 @@ namespace ash
                     pw += (y * y - pw) * kPow;
                     float out = y * gp / std::sqrt (pw + 1.0e-7f);
                     out += src[j] * np;
-                    L[j] += out;
+                    dst[j] += out;
                 }
                 cbGain[(size_t) b] = tTon; nbGain[(size_t) b] = tNoi;
-                if (b < kPicTrk) { shownF[b] = (float) fcb; shownA[b] = tTon; }
+                if (b < kPicTrk) { shownF[b] = (float) bandCentre (b); shownA[b] = tTon; }
             }
+            if (combed) { combBlock (c, hz, acc.data()); for (int j = 0; j < kBlk; ++j) L[j] += acc[(size_t) j]; }   // 0.5.0: Twins and Comb on the voice
             for (int j = 0; j < kBlk; ++j) R[j] = L[j];
         }
 
@@ -542,7 +806,7 @@ namespace ash
             const double allowed = 0.45 * c.sr / std::max (1.0, hz);
             int mip = 0; while (mip < kMips - 1 && (kHarm >> mip) > allowed) ++mip;
             const int voicesN = c.choir > 0.001 ? 3 : 1;
-            const double det = std::pow (2.0, c.choir * 0.18 / 12.0);
+            const double det = std::pow (2.0, choirSemis (c.choir) * 0.6 / 12.0);
             const Sound* src[2] = { sa, sb }; const double w[2] = { wA, wB };
             const float* T[2][2] = { { nullptr, nullptr }, { nullptr, nullptr } };
             float tt[2] = { 0, 0 }, gn[2] = { 0, 0 };
@@ -619,6 +883,22 @@ namespace ash
         double resHzSet = 0.0, resQSet = 0.0;
         std::array<double, 3> carPh {}, pgPh {};
         float pgGainPrev[2] = { 0, 0 };
+        // 0.5.0: the partials worked out before they are rendered, the level hold, the comb, Likeness's slow hand
+        std::array<std::array<float, kP>, 2> tgt {}; std::array<std::array<double, kP>, 2> frq {};
+        double holdP = 1.0, holdN = 1.0, holdT = 1.0, holdV = 1.0;
+        struct Hold { double t = 0.0, r = 0.0; };
+        Hold hP, hN, hT, hV;
+        // the level hold: the power with the tools and without, each followed over about 40 ms, and their ratio
+        // (within 12 dB either way). With nothing to hold (no tool moved the level) it is exactly 1.
+        static double levelHold (Hold& h, double withTools, double without, double k)
+        {
+            if (withTools == without) { h.t += (withTools - h.t) * k; h.r = h.t; return 1.0; }
+            h.t += (withTools - h.t) * k; h.r += (without - h.r) * k;
+            if (h.t <= 1.0e-24 || h.r <= 1.0e-24) return 1.0;
+            return std::clamp (std::sqrt (h.r / h.t), 0.25, 4.0);
+        }
+        std::array<float, kDl> dl1 {}, dl2 {}; int dlW = 0; bool combLive = false;
+        std::array<float, kRes> resSm {}; std::array<float, kB> vTonSm {}, vNoiSm {};
         double s1L = 0, s2L = 0, s1R = 0, s2R = 0;
     };
 }

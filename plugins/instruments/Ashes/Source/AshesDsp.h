@@ -198,7 +198,7 @@ namespace ash
             ctx.attack = v[pAttack] / 1000.0; ctx.decay = v[pDecay] / 1000.0; ctx.sustain = v[pSustain] / 100.0; ctx.release = v[pRelease] / 1000.0;
             ctx.velocity = v[pVelocity] / 100.0; mono = v[pMono] > 0.5f; ctx.glide = v[pGlide] / 1000.0;
             driftTarget = std::clamp ((int) std::lround (v[pDriftTarget]), 0, 4); driftRate = v[pDriftRate]; driftDepth = v[pDriftDepth] / 100.0;
-            ctx.paint = v[pPaint] / 100.0; ctx.stretch = v[pStretch] / 100.0; ctx.scatter = v[pScatter] / 100.0;
+            ctx.paint = v[pPaint] / 100.0; ctx.stretch = v[pStretch] / 100.0; ctx.scatter = v[pScatter] / 100.0; ctx.likeness = v[pLikeness] / 100.0;
             outGain = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
         }
