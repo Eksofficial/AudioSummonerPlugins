@@ -786,3 +786,61 @@ Stutter repeats a slice of the sound (Trigger: Grid, Free, Hits, MIDI, Hand; Rol
 or Gate chops it in a step pattern; either way each event lands at a new place on a path round the listener (stereo, 5.1, 7.1). It takes MIDI notes (Trigger MIDI)
 and renders game takes from a dropped sound: several seeds, an intensity ladder, keep length or loop, stereo and mono, matched to a loudness.
 Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Blinkstep/Source plugins/cantrips3/Blinkstep/tests/t_blinkstep.cpp -o t_bks && ./t_bks`
+
+## Trim - gain, polarity and mid/side, with no latency (cantrips3, 2026-12-21)
+(0.1.0; free; 26 presets; group `cantrips3`; the console window, MAIN and EXTRAS; engine tested offline with synthetic signals.) A small utility for the kit:
+no STFT, no look-ahead, latency 0. Every layout the host offers (LFE only, mono, stereo, quad, 5.0, 5.1, 7.1; Traits `kAllLayouts`, channels placed by type).
+- **Chain** (`TrimDsp.h`): Input Gain (silence to +24 dB; the bottom reads -INF) x Fine Trim (+-1 dB in hundredths) -> DC Remove (5 Hz) -> a polarity flip on every
+  channel (a 3 ms glide through zero) -> Nudge (the right side later, or the left, up to 10 ms, Hermite fractional delay; never earlier) -> Swap L/R (every left and
+  right pair) -> the mid/side stage on the front pair -> Auto Gain -> Fader (Fader Glide 0 to 500 ms) -> the meters -> Check.
+- **Mid/side**: M = (L + R) / 2, S = (L - R) / 2. M/S Mode Stereo (the tools inside), Encode (M out left, S out right) or Decode (M in left, S in right; Encode then
+  Decode gives the sound back exactly). Swap M/S, Mono Below (two Butterworth high-passes on S, 24 dB an octave; 0 = off), Mid Gain, Side Gain, Width (pan-free:
+  only S is scaled, so the centre neither moves nor changes level), mute and solo for each (mute wins over solo).
+- **Auto Gain**: Matterize's K-weighted 400 ms match (`sk::LoudMeter`, four BS.1770 pairs, the LFE left out): the loudness after the mid/side stage is held at the
+  loudness before it (up or down, at most 24 dB, about half a second, holds on silence), so Width and the side tools change the image, not the level. Input Gain,
+  Trim and the Fader still set the level.
+- **Check** (monitoring only; presets leave it alone): Mono, Lt/Rt or Lo/Ro onto the front pair, the kit's `SkMonitor.h` folds (Downmix Check's coefficients:
+  centre and surrounds -3 dB, the Lt/Rt surrounds shifted 90 degrees, out of phase between Lt and Rt). One key each on MAIN; the meters keep reading the real output.
+- **Meters**: peak and RMS of every channel, in (thin bar) and out; a goniometer (Side across, Mid up); the phase correlation of the front pair; the Side/Mid
+  balance; the safe-mono check (what a mono fold loses: SAFE above -3.5 dB, CHECK to -6 dB, LOSS below).
+- **Offline test results** (`tests/t_trim.cpp`, 118 checks): defaults pass bit for bit; Encode + Decode within 1e-9; Mono Below 120 Hz cuts a 50 Hz side tone by
+  more than 25 dB and leaves the mid and a 2 kHz side tone within 0.1 dB; Nudge 1 ms = 48 samples at 48 kHz, a fractional nudge keeps a 1 kHz tone's level
+  within 0.05 dB; Width 200 on wide noise is louder without Auto Gain and within 0.5 dB with it; Lt/Rt cancels a surround sum in Lt + Rt; every preset at 44.1, 48
+  and 96 kHz finite; 7.1 at 96 kHz with everything on about 3 % of real time on this machine.
+- Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Trim/Source plugins/cantrips3/Trim/tests/t_trim.cpp -o t_trim && ./t_trim`
+
+## Scour - extreme restoration and removal (cantrips3, 2026-12-21)
+(0.1.0; free (no key yet: say if it should be paid); 33 presets; group `cantrips3`; the console window, MAIN and EXTRAS; engine tested offline with synthetic
+signals.) Five modules on one shared engine; every module has **Remove** (0 to 400 %: 100 % is the clean point, past it it keeps cutting), **Keep** (hear only
+what it removed; several Keeps add) and **Ghost** (what it removed, back in at -60 (off) to +12 dB, or out on its own pair). **Morph**: 0 the original, 50 the
+scoured sound (the default), 100 only what was removed. **Order**: eight chains. **Ghost Out**: Mix, or Channels 3-4 (the track's third and fourth channels in the
+host's order: Ls Rs on a quad track, C and LFE on 5.1 and 7.1; the clean sound stays on 1 and 2). Latency LT + N = 3072 samples at 44.1 / 48 kHz (64 ms),
+6144 at 96 kHz, in every order. Mono and stereo are scoured; on a surround track the front pair is scoured and the other channels pass, in line.
+- **The spectral stage** (`ScourSpectral.h`): one STFT for both channels (N 2048 / 4096 / 8192 by sample rate, hop N / 4, square-root Hann in and out, the two
+  channels packed in one complex FFT). Each module is a real gain per bin; what it removed is (1 - G) X. Three spectra are rebuilt each frame: the scoured sound,
+  the removed parts weighted for the main output, and for the ghost pair, so every layer lines up exactly (Keep + scoured = the original within 1e-10).
+  - **Denoise**: the print is Adaptive (minimum statistics on the smoothed power, six quarter seconds, x 2.5 for the bias; capped at twice the median of the
+    bins around it, so a steady tone is not taken for noise), Learned (LEARN: the mean power while on; saved with the session) or Dropped (drop a sound on the
+    window: its mean spectrum, sent to the engine in pieces). Print Level moves it. Gain sqrt (1 - a N / P), a = Remove x Berouti's over-subtraction (4 at 0 dB
+    SNR, down to 1 at 20 dB), held above Floor at 100 % (Floor ^ Remove past it), smoothed over frames and neighbouring bins by Smooth (0 leaves the musical noise).
+    Freeze Print stops Adaptive.
+  - **De-reverb**: Lebart's late-reverb estimate: the smoothed power Tail Starts ago (20 to 300 ms) x 10 ^ (-6 Tail / RT60). RT60 per octave band from 125 Hz:
+    Decay, or (Auto Decay) measured from free decays (150 ms of a steady fall of 6 dB or more, a fitted line, followed slowly). Floor and Smooth as Denoise.
+  - **De-ess**: linked across the channels: the share of the power above Ess Band, a fast-attack 60 ms-release follower, turned down by up to Range x Remove dB
+    when the share passes the threshold set by Sensitivity, faded in over the third of an octave below the band.
+- **The time stage** (`ScourTime.h`): LT = N / 2 samples of look-ahead.
+  - **De-click**: a 16th-order predictor (Levinson-Durbin on the last 21 ms, refitted every 256 samples) on a clean guess (suspect samples replaced by their
+    prediction, so an impulse does not echo through the residual); a residual over 8 / Remove times its robust level opens a region, closed 8 samples after the
+    last residual over half of it; the region is drawn again by the predictor run forwards and backwards, crossfaded. Longer than Click Width: left alone, or past
+    200 % cut to Click Width (transients go).
+  - **Crackle & Hum**: notches on the mains (Auto 50 / 60 from three harmonics of each, or set; Fine +-3 Hz) and up to 40 harmonics, in series (true nulls),
+    Notch Width widening past 100 %; and the de-clicker hunting events under 0.3 ms at 6 / (Crackle x Remove). Its Keep and Ghost are the hum and the crackle.
+- **Offline test results** (`tests/t_scour.cpp`, 161 checks, synthetic material built to show each module): all off passes exactly in every order; a 1 kHz tone
+  in white noise: SNR up 15.6 dB (Adaptive), 16.3 (Learned), 16.5 (Dropped), the tone within 0.1 dB; steady noise -16.4 dB at 100 %, -40 dB at 400 %; a synthetic
+  room (RT60 1.2 s): the tail -6.3 dB, the bursts -0.2 dB, RT measured 1.17 s at 1 kHz; spikes on a two-tone signal: error -44 dB (on white noise -9 dB: what is
+  left is the noise under the spikes); a clean tone untouched by De-click; a 5 ms burst kept at 100 % and cut by 17 dB at 400 %; a hiss -9.9 dB with the vowel
+  untouched (-25 dB at 400 %); 50 and 60 Hz hum (Auto) -30 dB with a 1 kHz tone within 0.002 dB; crackle -19.8 dB; the ghost pair on quad and 5.1; every preset at
+  44.1 / 48 / 96 kHz finite; stereo with every module on about 3 % of real time at 48 kHz, 8 % at 96 kHz on this machine.
+- **Not in 0.1.0**: surround channels other than the front pair are not scoured; the de-reverb and denoise numbers are from synthetic tests only (real rooms,
+  real voices and real hiss are what tunes them); no spectral repair or paint.
+- Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Scour/Source plugins/cantrips3/Scour/tests/t_scour.cpp -o t_scour && ./t_scour`

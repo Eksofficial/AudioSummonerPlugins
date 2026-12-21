@@ -1,6 +1,6 @@
-name: Build Set 5 (plugins 87-91)
+name: Build Set 5 (plugins 87-93)
 
-# Plugins 87 to 91, oldest first. Builds only when you ask: Actions tab >
+# Plugins 87 to 93, oldest first. Builds only when you ask: Actions tab >
 # "Build Set 5" > Run workflow, tick the plugins you want (Windows always builds), and optionally
 # macOS / Linux. Each ticked plugin is its own job with its own download.
 # Added by hand like Set 4's later entries (two more in Set 4 would pass GitHub's limit of 25 inputs). workflow_dispatch only.
@@ -26,6 +26,14 @@ on:
         default: false
       ashes:
         description: '91. Ashes'
+        type: boolean
+        default: false
+      trim:
+        description: '92. Trim'
+        type: boolean
+        default: false
+      scour:
+        description: '93. Scour'
         type: boolean
         default: false
       mac:
@@ -75,5 +83,21 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Ashes
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  trim:
+    if: ${{ inputs.trim }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Trim
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  scour:
+    if: ${{ inputs.scour }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Scour
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

@@ -1,0 +1,384 @@
+#pragma once
+
+// Scour engine: plain C++ (no JUCE). Extreme restoration and removal: five modules, each with Remove (to 400 %), Keep and Ghost.
+//
+// The front pair of the track (or the one channel of a mono track) goes through two stages in the chosen Order:
+//   the time stage (ScourTime.h): De-click and De-crackle on a predictive model, the hum notches; LT samples late (N / 2)
+//   the spectral stage (ScourSpectral.h): Denoise, De-reverb, De-ess on one shared STFT; N samples late
+// The latency is LT + N in every order (64 ms at 44.1 / 48 kHz). Every module's removed part comes out of its stage lined up with the rest:
+//   the main output = Original x a + Scoured x b + the sum of each module's removed part x its weight
+//   Keep (any module): only the kept modules' removed parts. Otherwise Morph: 0 the original, 50 the scoured sound plus the Ghosts in the
+//   mix, 100 everything that was removed (straight lines in between).
+//   Ghost Out on Channels 3-4: the Ghosts go to the track's third and fourth channels (in the host's order) and not into the mix.
+// The other channels of a surround track pass through, delayed to stay in line. A change of the time stage's place in the Order fades out,
+// waits for the pipes to empty, and fades back in.
+
+#include "SkDsp.h"
+#include "SkSpatial.h"
+#include "ScourParams.h"
+#include "ScourSpectral.h"
+#include "ScourTime.h"
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace scr
+{
+    // UI events (the dropped sound's print comes over in pieces)
+    enum Event { evPrintBegin = 1, evPrintData = 2, evPrintEnd = 3, evClearPrint = 4 };
+
+    class Dsp
+    {
+    public:
+        static constexpr int kBands = Spectral::kBands, kMaxBins = 4097;
+        struct View
+        {
+            float inLevel = 0.0f, outLevel = 0.0f;
+            float inDb[kBands] = {}, outDb[kBands] = {}, remDb[3][kBands] = {}, printDb[kBands] = {};   // remDb: Denoise, De-reverb, De-ess
+            float rt[Spectral::kRt] = {};
+            float esRedDb = 0.0f, humHz = 50.0f, clicksPerSec = 0.0f, cracklesPerSec = 0.0f, humRemoved = 0.0f;
+            int harmonics = 0, source = 0, mask = 3, slots = 2;
+            bool learning = false, learnedValid = false, droppedValid = false, ghostPairOk = false, flushing = false;
+            float learnSec = 0.0f, latencyMs = 0.0f;
+            double sr = 48000.0;
+        };
+
+        Dsp() { stage.assign ((size_t) kMaxBins, -200.0f); }
+
+        void prepare (double sampleRate)
+        {
+            sr = sampleRate;
+            N = fftSizeFor (sr); LT = N / 2;
+            spec.prepare (sr, N);
+            for (auto& c : clk) c.prepare (sr, LT);
+            for (auto& h : hum) h.prepare (sr);
+            mains.prepare (sr);
+            const int L = LT + N;
+            for (auto& d : origD) d.alloc (L);
+            for (auto& d : passD) d.alloc (L);
+            for (auto& a : timeD) for (auto& d : a) d.alloc (N);
+            for (auto& a : specD) for (auto& d : a) d.alloc (LT);
+            for (auto& d : humD) d.alloc (LT);
+            c10 = 1.0 - std::exp (-1.0 / (0.01 * sr));
+            cached = false; humDirty = true;
+            reset();
+            if (staged.v.load (std::memory_order_acquire)) applyStaged();
+        }
+        void reset()
+        {
+            spec.reset();
+            for (auto& c : clk) c.reset();
+            for (auto& h : hum) h.reset();
+            mains.reset();
+            for (auto& d : origD) d.clear();
+            for (auto& d : passD) d.clear();
+            for (auto& a : timeD) for (auto& d : a) d.clear();
+            for (auto& a : specD) for (auto& d : a) d.clear();
+            for (auto& d : humD) d.clear();
+            fade = 1.0; flush = 0; curTimeFirst = order().timeFirst; curClicksFirst = order().clicksFirst;
+            aO = aOT; bC = bCT; for (int m = 0; m < kModules; ++m) { wTm[m] = wTmT[m]; wTg[m] = wTgT[m]; }
+            gOut = gOutT; inPk = outPk = 0.0; statN = 0; humCnt = 0;
+        }
+        void regenerate (unsigned int) {}
+        void setOutput (sk::OutMode, double) {}
+        void command (int) {}
+        int getLatencySamples() const { return LT + N; }
+        void setLayoutMask (int m)
+        {
+            mask = m == 0 ? 3 : m;
+            int list[8], n = 0;
+            for (int c = 0; c < 8; ++c) if ((mask >> c) & 1) list[n++] = c;
+            slots = n;
+            if ((mask & 3) == 3) { chA = 0; chB = 1; stereo = true; }
+            else { chA = n > 0 ? list[0] : 0; chB = -1; stereo = false; }
+            gp0 = n >= 4 ? list[2] : -1; gp1 = n >= 4 ? list[3] : -1;
+            weightsDirty = true;
+        }
+
+        void setParams (const float* v)
+        {
+            if (staged.v.load (std::memory_order_acquire)) applyStaged();
+            if (cached && std::memcmp (v, last, sizeof last) == 0 && ! weightsDirty) return;
+            std::memcpy (last, v, sizeof last); cached = true;
+            auto& s = spec.set;
+            for (int m = 0; m < kModules; ++m)
+            {
+                on[m] = v[modOn (m)] > 0.5f; remove[m] = std::max (0.0, (double) v[modRemove (m)] * 0.01);
+                keep[m] = on[m] && v[modKeep (m)] > 0.5f;
+                ghost[m] = on[m] && v[modGhost (m)] > kGhostOff + 0.05f ? std::pow (10.0, v[modGhost (m)] / 20.0) : 0.0;
+                s.on[m] = on[m]; s.remove[m] = remove[m];
+            }
+            morph = std::clamp ((double) v[pMorph] * 0.01, 0.0, 1.0);
+            ordIdx = std::clamp ((int) std::lround (v[pOrder]), 0, 7);
+            ghostOut = (int) std::lround (v[pGhostOut]);
+            gOutT = std::pow (10.0, v[pOutput] / 20.0);
+            for (int i = 0; i < 3; ++i) s.order[i] = order().spec[i];
+            s.source = std::clamp ((int) std::lround (v[pNzSource]), 0, 2); s.learn = v[pNzLearn] > 0.5f; s.freeze = v[pNzFreeze] > 0.5f;
+            s.smooth = v[pNzSmooth] * 0.01; s.floorDb = v[pNzFloor]; s.printTrimDb = v[pNzPrintTrim];
+            s.tailMs = v[pRvTail]; s.decay = v[pRvDecay]; s.autoDecay = v[pRvAuto] > 0.5f; s.rvFloorDb = v[pRvFloor]; s.rvSmooth = v[pRvSmooth] * 0.01;
+            s.esFreq = v[pEsFreq]; s.esRangeDb = v[pEsRange]; s.esSens = v[pEsSens] * 0.01;
+            clickW = std::max (2, (int) std::lround (v[pClWidth] * 0.001 * sr));
+            mainsSel = (int) std::lround (v[pHmMains]); humFine = v[pHmFine]; humHarm = (int) std::lround (v[pHmHarm]); humWidth = v[pHmWidth];
+            crackle = v[pHmCrackle] * 0.01;
+            humDirty = true;
+            computeWeights();
+            weightsDirty = false;
+        }
+
+        void event (int type, float a, float b, float c)
+        {
+            if (type == evPrintBegin) { stageSr = a; stageK = std::clamp ((int) b, 2, kMaxBins); std::fill (stage.begin(), stage.end(), -200.0f); }
+            else if (type == evPrintData) { const int i = (int) a; if (i >= 0 && i < stageK) stage[(size_t) i] = b; if (i + 1 >= 0 && i + 1 < stageK) stage[(size_t) (i + 1)] = c; }
+            else if (type == evPrintEnd) { if (stageK > 1 && stageSr > 1000.0) spec.setDropPrint (stage.data(), stageK, stageSr, 2 * (stageK - 1)); }
+            else if (type == evClearPrint) spec.clearPrints ((int) a);
+        }
+
+        // the learned and dropped prints are saved with the session
+        std::string saveExtra() const
+        {
+            std::string out = "scour1\n";
+            char buf[48];
+            auto line = [&] (const char* tag, int c)
+            {
+                std::vector<float> db; spec.printDb (c, db);
+                std::snprintf (buf, sizeof buf, "%s %.1f %d", tag, spec.rate(), (int) db.size()); out += buf;
+                for (float x : db) { std::snprintf (buf, sizeof buf, " %.2f", (double) x); out += buf; }
+                out += "\n";
+            };
+            if (spec.learnedValid) { line ("L0", 0); line ("L1", 1); }
+            if (spec.dropValid) line ("D", 2);
+            return out;
+        }
+        bool loadExtra (const std::string& text)
+        {
+            if (staged.v.load (std::memory_order_acquire)) return false;    // the last one is not taken in yet: the processor tries again
+            std::istringstream is (text);
+            std::string tag; is >> tag;
+            if (tag != "scour1") return true;                                   // nothing of ours: take it as empty
+            int got = 0;
+            while (is >> tag)
+            {
+                double r = 0.0; int k = 0; is >> r >> k;
+                if (k < 2 || k > kMaxBins || r < 1000.0) break;
+                std::vector<float> db ((size_t) k);
+                for (auto& x : db) is >> x;
+                if (! is) break;
+                if (tag == "L0") { stL[0] = db; stSr = r; got |= 1; }
+                else if (tag == "L1") { stL[1] = db; stSr = r; got |= 2; }
+                else if (tag == "D") { stD = db; stDSr = r; got |= 4; }
+            }
+            pendLearned = (got & 3) == 3 ? 1 : -1;
+            pendDrop = (got & 4) != 0;
+            if (pendLearned >= 0 || pendDrop) staged.v.store (1, std::memory_order_release);
+            return true;
+        }
+
+        void fillView (View& vw) const
+        {
+            vw.inLevel = (float) std::min (1.0, inPk); vw.outLevel = (float) std::min (1.0, outPk);
+            std::memcpy (vw.inDb, spec.dIn, sizeof vw.inDb); std::memcpy (vw.outDb, spec.dOut, sizeof vw.outDb);
+            std::memcpy (vw.remDb, spec.dRem, sizeof vw.remDb); std::memcpy (vw.printDb, spec.dPrint, sizeof vw.printDb);
+            for (int b = 0; b < Spectral::kRt; ++b) vw.rt[b] = (float) spec.rt[b];
+            vw.esRedDb = (float) spec.esRed; vw.humHz = (float) humF0; vw.harmonics = hum[0].harmonics();
+            vw.clicksPerSec = (float) clkRate; vw.cracklesPerSec = (float) crkRate; vw.humRemoved = (float) humLevel;
+            vw.source = spec.sourceInUse; vw.learning = spec.set.learn; vw.learnedValid = spec.learnedValid; vw.droppedValid = spec.dropValid;
+            vw.learnSec = (float) (spec.learnFrames * (N / 4) / sr);
+            vw.mask = mask; vw.slots = slots; vw.ghostPairOk = gp0 >= 0; vw.flushing = flush > 0 || fade < 1.0;
+            vw.latencyMs = (float) (1000.0 * (LT + N) / sr); vw.sr = sr;
+        }
+
+        void process (double inL, double inR, double* o) { double i8[8] = { inL, inR }; processMulti (i8, 2, o); }
+
+        void processMulti (const double* in, int, double* o)
+        {
+            if (humDirty || ++humCnt >= 2048) { humCnt = 0; humDirty = false; updateHum(); }
+            // glides
+            aO += (aOT - aO) * c10; bC += (bCT - bC) * c10; gOut += (gOutT - gOut) * c10;
+            for (int m = 0; m < kModules; ++m) { wTm[m] += (wTmT[m] - wTm[m]) * c10; wTg[m] += (wTgT[m] - wTg[m]) * c10; }
+            // a change of the time stage's place: fade out, empty the pipes, fade in
+            const bool wantTF = order().timeFirst, wantCF = order().clicksFirst;
+            if (wantTF != curTimeFirst || wantCF != curClicksFirst)
+            {
+                if (flush == 0) { fade -= 1.0 / (0.01 * sr); if (fade <= 0.0) { fade = 0.0; curTimeFirst = wantTF; curClicksFirst = wantCF; flush = LT + N; resetPipes(); } }
+            }
+            else if (flush > 0) --flush;
+            else if (fade < 1.0) fade = std::min (1.0, fade + 1.0 / (0.01 * sr));
+
+            const double xA = clean (in[chA]), xB = stereo ? clean (in[chB]) : 0.0;
+            double ip = std::max (std::abs (xA), std::abs (xB));
+            const int nch = stereo ? 2 : 1;
+            mains.push (xA + xB);
+            double orig[2] = { origD[0].push (xA, LT + N), origD[1].push (xB, LT + N) };
+            double cl[2] = {}, rT[kModules][2] = {};
+            double sOut[2], wm[2], wg[2];
+            const double tc = on[mClick] && remove[mClick] > 0.0 ? 8.0 / remove[mClick] : 0.0;
+            const double tk = on[mHum] && crackle > 0.0 && remove[mHum] > 0.0 ? 6.0 / (crackle * remove[mHum]) : 0.0;
+            const int maxCrk = std::max (3, (int) std::lround (0.0003 * sr));
+            const bool clampLong = remove[mClick] > 2.0;
+            const double humR = on[mHum] ? remove[mHum] : 0.0;
+            auto timeStage = [&] (int c, double x, double& y, double& rClick, double& rHum)
+            {
+                double rC = 0.0, rK = 0.0, rH = 0.0;
+                if (curClicksFirst)
+                {
+                    double t; clk[c].push (x, tc, tk, clickW, maxCrk, clampLong, t, rC, rK);
+                    y = humR > 0.0 || hum[c].active() ? hum[c].process (t, rH) : t;
+                }
+                else
+                {
+                    const double t = humR > 0.0 || hum[c].active() ? hum[c].process (x, rH) : x;
+                    rH = humD[c].push (rH, LT);
+                    clk[c].push (t, tc, tk, clickW, maxCrk, clampLong, y, rC, rK);
+                }
+                rClick = rC; rHum = rH + rK;
+                humLevel = std::max (humLevel * 0.99995, std::abs (rH));
+            };
+            if (curTimeFirst)
+            {
+                double t[2] = {};
+                for (int c = 0; c < nch; ++c) timeStage (c, c == 0 ? xA : xB, t[c], rT[mClick][c], rT[mHum][c]);
+                spec.push (t[0], t[1], sOut, wm, wg);
+                for (int c = 0; c < nch; ++c) { cl[c] = sOut[c]; rT[mClick][c] = timeD[c][0].push (rT[mClick][c], N); rT[mHum][c] = timeD[c][1].push (rT[mHum][c], N); }
+            }
+            else
+            {
+                spec.push (xA, xB, sOut, wm, wg);
+                for (int c = 0; c < nch; ++c)
+                {
+                    timeStage (c, sOut[c], cl[c], rT[mClick][c], rT[mHum][c]);
+                    wm[c] = specD[c][0].push (wm[c], LT); wg[c] = specD[c][1].push (wg[c], LT);
+                }
+            }
+            for (int c = 0; c < 8; ++c) o[c] = 0.0;
+            double op = 0.0, gh[2] = {};
+            for (int c = 0; c < nch; ++c)
+            {
+                double y = aO * orig[c] + bC * cl[c] + wm[c] + wTm[mClick] * rT[mClick][c] + wTm[mHum] * rT[mHum][c];
+                double g = wg[c] + wTg[mClick] * rT[mClick][c] + wTg[mHum] * rT[mHum][c];
+                y *= gOut * fade; g *= gOut * fade;
+                if (! std::isfinite (y) || ! std::isfinite (g)) { y = g = 0.0; bad = true; }
+                o[c == 0 ? chA : chB] = y; gh[c] = g; op = std::max (op, std::abs (y));
+            }
+            // the other channels pass, in line
+            for (int c = 0; c < 8; ++c)
+            {
+                if (c == chA || (stereo && c == chB) || ! ((mask >> c) & 1)) continue;
+                o[c] = passD[c].push (clean (in[c]), LT + N);
+            }
+            if (ghostPairActive)
+            {
+                o[gp0] = gh[0]; o[gp1] = stereo ? gh[1] : gh[0];
+                op = std::max ({ op, std::abs (gh[0]), std::abs (gh[1]) });
+            }
+            inPk = std::max (ip, inPk * 0.9997); outPk = std::max (op, outPk * 0.9997);
+            if (bad) { bad = false; reset(); }
+            // clicks and crackles a second, for the window
+            if (++statN >= (int) (sr * 0.5))
+            {
+                statN = 0;
+                int c1 = 0, c2 = 0; for (auto& k : clk) { c1 += k.clicks; c2 += k.crackles; k.clicks = k.crackles = 0; }
+                clkRate = 2.0 * c1; crkRate = 2.0 * c2;
+            }
+        }
+
+    private:
+        struct Delay
+        {
+            std::vector<double> b; int n = 1, w = 0;
+            void alloc (int len) { n = 1; while (n < len + 2) n <<= 1; b.assign ((size_t) n, 0.0); w = 0; }
+            void clear() { std::fill (b.begin(), b.end(), 0.0); w = 0; }
+            inline double push (double x, int d) { b[(size_t) w] = x; const double y = b[(size_t) ((w - d) & (n - 1))]; w = (w + 1) & (n - 1); return y; }
+        };
+        static double clean (double x) { return std::isfinite (x) ? x : 0.0; }
+        const OrderDef& order() const { return kOrders[ordIdx]; }
+
+        void resetPipes()
+        {
+            spec.reset();
+            for (auto& c : clk) c.reset();
+            for (auto& h : hum) h.reset();
+            for (auto& d : origD) d.clear();
+            for (auto& a : timeD) for (auto& d : a) d.clear();
+            for (auto& a : specD) for (auto& d : a) d.clear();
+            for (auto& d : humD) d.clear();
+        }
+
+        void computeWeights()
+        {
+            ghostPairActive = ghostOut == 1 && gp0 >= 0;
+            bool keepAny = false; for (int m = 0; m < kModules; ++m) keepAny = keepAny || keep[m];
+            double wM[kModules], wG[kModules];
+            for (int m = 0; m < kModules; ++m)
+            {
+                const double gl = ghost[m];
+                const double gMix = ghostOut == 1 ? 0.0 : gl, gPair = ghostOut == 1 ? gl : 0.0;
+                wG[m] = gPair;
+                if (keepAny) wM[m] = keep[m] ? 1.0 : 0.0;
+                else if (morph <= 0.5) wM[m] = 2.0 * morph * gMix;
+                else { const double t = 2.0 * (morph - 0.5); wM[m] = (1.0 - t) * gMix + t * (on[m] ? 1.0 : 0.0); }
+            }
+            if (keepAny) { aOT = 0.0; bCT = 0.0; }
+            else if (morph <= 0.5) { aOT = 1.0 - 2.0 * morph; bCT = 2.0 * morph; }
+            else { aOT = 0.0; bCT = 1.0 - 2.0 * (morph - 0.5); }
+            auto& s = spec.set;
+            for (int m = 0; m < kModules; ++m) { s.wMain[m] = wM[m]; s.wGhost[m] = wG[m]; wTmT[m] = wM[m]; wTgT[m] = wG[m]; }
+            s.ghostPair = ghostPairActive;
+        }
+
+        void updateHum()
+        {
+            const double base = mainsSel == 1 ? 50.0 : (mainsSel == 2 ? 60.0 : (mains.sixty() ? 60.0 : 50.0));
+            humF0 = std::max (20.0, base + humFine);
+            for (auto& h : hum) h.set (humF0, humHarm, humWidth, on[mHum] ? remove[mHum] : 0.0);
+        }
+
+        void applyStaged()
+        {
+            if (spec.bins() < 2) return;
+            if (pendLearned >= 0 && stL[0].size() > 1 && stL[1].size() > 1)
+            {
+                spec.setLearnedPrint (0, stL[0].data(), (int) stL[0].size(), stSr, 2 * ((int) stL[0].size() - 1));
+                spec.setLearnedPrint (1, stL[1].data(), (int) stL[1].size(), stSr, 2 * ((int) stL[1].size() - 1));
+            }
+            if (pendDrop && stD.size() > 1) spec.setDropPrint (stD.data(), (int) stD.size(), stDSr, 2 * ((int) stD.size() - 1));
+            pendLearned = -1; pendDrop = false;
+            staged.v.store (0, std::memory_order_release);
+        }
+
+        double sr = 48000.0;
+        int N = 2048, LT = 1024;
+        float last[kNumParams] = {};
+        bool cached = false, weightsDirty = true, humDirty = true, bad = false;
+        int mask = 3, slots = 2, chA = 0, chB = 1, gp0 = -1, gp1 = -1; bool stereo = true;
+        Spectral spec;
+        Clicks clk[2];
+        Hum hum[2];
+        MainsGuess mains;
+        Delay origD[2], passD[8], timeD[2][2], specD[2][2], humD[2];
+        // settings
+        bool on[kModules] = {}, keep[kModules] = {};
+        double remove[kModules] = {}, ghost[kModules] = {};
+        double morph = 0.5; int ordIdx = 0, ghostOut = 0; bool ghostPairActive = false;
+        double gOutT = 1.0, gOut = 1.0, aOT = 0.0, aO = 0.0, bCT = 1.0, bC = 1.0, c10 = 0.01;
+        double wTmT[kModules] = {}, wTm[kModules] = {}, wTgT[kModules] = {}, wTg[kModules] = {};
+        int clickW = 96, mainsSel = 0, humHarm = 8, humCnt = 0; double humFine = 0.0, humWidth = 2.0, crackle = 0.0, humF0 = 50.0, humLevel = 0.0;
+        bool curTimeFirst = true, curClicksFirst = true; double fade = 1.0; int flush = 0;
+        double inPk = 0.0, outPk = 0.0, clkRate = 0.0, crkRate = 0.0; int statN = 0;
+        // prints coming in
+        std::vector<float> stage; double stageSr = 0.0; int stageK = 0;
+        std::vector<float> stL[2], stD; double stSr = 48000.0, stDSr = 48000.0; int pendLearned = -1; bool pendDrop = false;
+        struct Flag   // copyable (the kit copies the engine for Lock Randomness)
+        {
+            std::atomic<int> v { 0 };
+            Flag() = default;
+            Flag (const Flag& o) : v (o.v.load()) {}
+            Flag& operator= (const Flag& o) { v.store (o.v.load()); return *this; }
+        };
+        Flag staged;
+    };
+}

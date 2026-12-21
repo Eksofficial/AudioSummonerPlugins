@@ -1,0 +1,187 @@
+#pragma once
+
+// Scour parameter table and presets: extreme restoration and removal. One shared STFT engine for Denoise, De-reverb and De-ess, and a
+// time stage for De-click and De-crackle and Hum. Every module has Remove (past 100 %, up to 400 %: it keeps cutting after the clean
+// point), Keep (hear only what it removed) and Ghost (what it removed, back in at another level, or out on channels 3 and 4).
+
+#include "SkParams.h"
+#include <vector>
+
+namespace scr
+{
+    enum Module { mNoise = 0, mReverb, mClick, mEss, mHum, kModules };
+    inline const char* const kModuleNames[kModules] = { "Denoise", "De-reverb", "De-click", "De-ess", "Crackle & Hum" };
+
+    inline const char* const kOrderNames[8] =
+    {
+        "Clicks, Hum, Noise, Reverb, Ess", "Clicks, Hum, Reverb, Noise, Ess", "Hum, Clicks, Noise, Reverb, Ess", "Clicks, Hum, Ess, Noise, Reverb",
+        "Noise, Reverb, Ess, Clicks, Hum", "Reverb, Noise, Ess, Clicks, Hum", "Ess, Noise, Reverb, Hum, Clicks", "Noise, Ess, Reverb, Hum, Clicks"
+    };
+    // each order: the time stage (De-click, Crackle & Hum) first or last, clicks before hum or after, the three spectral modules in turn
+    struct OrderDef { bool timeFirst, clicksFirst; int spec[3]; };
+    inline constexpr OrderDef kOrders[8] =
+    {
+        { true,  true,  { mNoise, mReverb, mEss } }, { true,  true,  { mReverb, mNoise, mEss } }, { true,  false, { mNoise, mReverb, mEss } },
+        { true,  true,  { mEss, mNoise, mReverb } }, { false, true,  { mNoise, mReverb, mEss } }, { false, true,  { mReverb, mNoise, mEss } },
+        { false, false, { mEss, mNoise, mReverb } }, { false, false, { mNoise, mEss, mReverb } }
+    };
+    inline const char* const kGhostOutNames[2] = { "Mix", "Channels 3-4" };
+    inline const char* const kSourceNames[3]   = { "Adaptive", "Learned", "Dropped" };
+    inline const char* const kMainsNames[3]    = { "Auto", "50 Hz", "60 Hz" };
+
+    inline constexpr float kGhostOff = -60.0f;   // the bottom of a Ghost is off
+
+    enum ParamIndex
+    {
+        pNzOn, pNzRemove, pNzKeep, pNzGhost,
+        pRvOn, pRvRemove, pRvKeep, pRvGhost,
+        pClOn, pClRemove, pClKeep, pClGhost,
+        pEsOn, pEsRemove, pEsKeep, pEsGhost,
+        pHmOn, pHmRemove, pHmKeep, pHmGhost,
+        pMorph, pOrder, pGhostOut, pOutput,
+        pNzSource, pNzLearn, pNzFreeze, pNzSmooth, pNzFloor, pNzPrintTrim,
+        pRvTail, pRvDecay, pRvAuto, pRvFloor, pRvSmooth,
+        pClWidth,
+        pEsFreq, pEsRange, pEsSens,
+        pHmMains, pHmFine, pHmHarm, pHmWidth, pHmCrackle,
+        kNumParams
+    };
+    // a module's four controls: On, Remove, Keep, Ghost
+    inline constexpr int modOn (int m) { return pNzOn + 4 * m; }
+    inline constexpr int modRemove (int m) { return pNzOn + 4 * m + 1; }
+    inline constexpr int modKeep (int m) { return pNzOn + 4 * m + 2; }
+    inline constexpr int modGhost (int m) { return pNzOn + 4 * m + 3; }
+
+    inline const sk::ParamInfo kParams[kNumParams] =
+    {
+        sk::toggle ("nzon",     "Denoise",          true),
+        sk::cont   ("nzrem",    "Denoise Remove",   0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
+        sk::toggle ("nzkeep",   "Denoise Keep",     false),
+        sk::cont   ("nzghost",  "Denoise Ghost",    kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
+        sk::toggle ("rvon",     "De-reverb",        false),
+        sk::cont   ("rvrem",    "De-reverb Remove", 0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
+        sk::toggle ("rvkeep",   "De-reverb Keep",   false),
+        sk::cont   ("rvghost",  "De-reverb Ghost",  kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
+        sk::toggle ("clon",     "De-click",         false),
+        sk::cont   ("clrem",    "De-click Remove",  0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
+        sk::toggle ("clkeep",   "De-click Keep",    false),
+        sk::cont   ("clghost",  "De-click Ghost",   kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
+        sk::toggle ("eson",     "De-ess",           false),
+        sk::cont   ("esrem",    "De-ess Remove",    0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
+        sk::toggle ("eskeep",   "De-ess Keep",      false),
+        sk::cont   ("esghost",  "De-ess Ghost",     kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
+        sk::toggle ("hmon",     "Crackle & Hum",    false),
+        sk::cont   ("hmrem",    "Hum Remove",       0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
+        sk::toggle ("hmkeep",   "Hum Keep",         false),
+        sk::cont   ("hmghost",  "Hum Ghost",        kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
+        sk::cont   ("morph",    "Morph",            0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::choice ("order",    "Order",            kOrderNames, 0),
+        sk::choice ("ghostout", "Ghost Out",        kGhostOutNames, 0),
+        sk::cont   ("output",   "Output",           -24.0f, 24.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::choice ("nzsource", "Noise Print",      kSourceNames, 0),
+        sk::toggle ("nzlearn",  "Learn",            false),
+        sk::toggle ("nzfreeze", "Freeze Print",     false),
+        sk::cont   ("nzsmooth", "Denoise Smooth",   0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("nzfloor",  "Denoise Floor",    -80.0f, 0.0f, 0.5f, -30.0f, 1, "dB"),
+        sk::cont   ("nzptrim",  "Print Level",      -24.0f, 24.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("rvtail",   "Tail Starts",      20.0f, 300.0f, 1.0f, 60.0f, 0, "ms", 80.0f),
+        sk::cont   ("rvdecay",  "Decay",            0.1f, 10.0f, 0.01f, 1.5f, 2, "s", 1.5f),
+        sk::toggle ("rvauto",   "Auto Decay",       true),
+        sk::cont   ("rvfloor",  "De-reverb Floor",  -80.0f, 0.0f, 0.5f, -30.0f, 1, "dB"),
+        sk::cont   ("rvsmooth", "De-reverb Smooth", 0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont   ("clwidth",  "Click Width",      0.1f, 10.0f, 0.01f, 2.0f, 2, "ms", 2.0f),
+        sk::cont   ("esfreq",   "Ess Band",         1500.0f, 16000.0f, 1.0f, 5500.0f, 0, "Hz", 5000.0f),
+        sk::cont   ("esrange",  "Ess Range",        0.0f, 24.0f, 0.1f, 8.0f, 1, "dB"),
+        sk::cont   ("essens",   "Ess Sensitivity",  0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::choice ("hmmains",  "Mains",            kMainsNames, 0),
+        sk::cont   ("hmfine",   "Hum Fine",         -3.0f, 3.0f, 0.01f, 0.0f, 2, "Hz"),
+        sk::cont   ("hmharm",   "Harmonics",        1.0f, 40.0f, 1.0f, 8.0f, 0, ""),
+        sk::cont   ("hmwidth",  "Notch Width",      0.5f, 20.0f, 0.1f, 2.0f, 1, "Hz", 3.0f),
+        sk::cont   ("hmcrackle", "Crackle",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+    };
+
+    inline const std::vector<sk::Preset>& presets()
+    {
+        using P = std::vector<std::pair<int, float>>;
+        static const std::vector<sk::Preset> p =
+        {
+            { "Scour",                P {} },
+            { "Gentle Hiss",          P { { pNzRemove, 60 }, { pNzSmooth, 70 }, { pNzFloor, -18 } } },
+            { "Tape Hiss",            P { { pNzRemove, 110 }, { pNzSmooth, 60 }, { pNzFloor, -26 } } },
+            { "Room Tone Out",        P { { pNzRemove, 150 }, { pNzSmooth, 55 }, { pNzFloor, -40 } } },
+            { "Dry Corpse",           P { { pNzRemove, 160 }, { pNzFloor, -60 }, { pRvOn, 1 }, { pRvRemove, 320 }, { pRvFloor, -72 }, { pRvTail, 30 }, { pRvSmooth, 20 } } },
+            { "Only the Room",        P { { pNzOn, 0 }, { pRvOn, 1 }, { pRvRemove, 130 }, { pRvKeep, 1 } } },
+            { "Glass Voice",          P { { pNzRemove, 260 }, { pNzSmooth, 0 }, { pNzFloor, -80 }, { pEsOn, 1 }, { pEsRemove, 40 } } },
+            { "Musical Noise Garden", P { { pNzRemove, 400 }, { pNzSmooth, 0 }, { pNzFloor, -80 } } },
+            { "Only the Noise",       P { { pNzRemove, 120 }, { pNzKeep, 1 } } },
+            { "Hiss Layer",           P { { pNzOn, 0 }, { pEsOn, 1 }, { pEsRemove, 300 }, { pEsKeep, 1 }, { pEsFreq, 6000 }, { pEsSens, 80 } } },
+            { "Air Only",             P { { pNzOn, 0 }, { pEsOn, 1 }, { pEsRemove, 400 }, { pEsKeep, 1 }, { pEsFreq, 9000 }, { pEsSens, 100 }, { pEsRange, 24 } } },
+            { "No Esses",             P { { pNzOn, 0 }, { pEsOn, 1 }, { pEsRemove, 400 }, { pEsRange, 24 }, { pEsSens, 85 } } },
+            { "Soft De-ess",          P { { pNzOn, 0 }, { pEsOn, 1 }, { pEsRemove, 70 }, { pEsRange, 6 } } },
+            { "Click Repair",         P { { pNzOn, 0 }, { pClOn, 1 } } },
+            { "Transient Eraser",     P { { pNzOn, 0 }, { pClOn, 1 }, { pClRemove, 400 }, { pClWidth, 10 } } },
+            { "Only the Clicks",      P { { pNzOn, 0 }, { pClOn, 1 }, { pClRemove, 200 }, { pClKeep, 1 } } },
+            { "Vinyl Clean",          P { { pNzRemove, 55 }, { pNzSmooth, 65 }, { pClOn, 1 }, { pClWidth, 1.5f }, { pHmOn, 1 }, { pHmHarm, 4 }, { pHmCrackle, 60 } } },
+            { "Only the Crackle",     P { { pNzOn, 0 }, { pHmOn, 1 }, { pHmRemove, 200 }, { pHmHarm, 1 }, { pHmWidth, 0.5f }, { pHmCrackle, 100 }, { pHmKeep, 1 } } },
+            { "Mains Hum 50",         P { { pNzOn, 0 }, { pHmOn, 1 }, { pHmMains, 1 }, { pHmHarm, 8 } } },
+            { "Mains Hum 60",         P { { pNzOn, 0 }, { pHmOn, 1 }, { pHmMains, 2 }, { pHmHarm, 8 } } },
+            { "Buzz Kill",            P { { pNzOn, 0 }, { pHmOn, 1 }, { pHmHarm, 32 }, { pHmWidth, 3 }, { pHmRemove, 150 } } },
+            { "Only the Hum",         P { { pNzOn, 0 }, { pHmOn, 1 }, { pHmHarm, 16 }, { pHmKeep, 1 } } },
+            { "Dialogue Rescue",      P { { pNzRemove, 90 }, { pNzSmooth, 60 }, { pClOn, 1 }, { pClRemove, 80 }, { pHmOn, 1 }, { pRvOn, 1 }, { pRvRemove, 70 }, { pEsOn, 1 }, { pEsRemove, 60 } } },
+            { "Podcast Polish",       P { { pNzRemove, 80 }, { pNzSmooth, 65 }, { pRvOn, 1 }, { pRvRemove, 50 }, { pEsOn, 1 }, { pEsRemove, 60 }, { pEsRange, 6 } } },
+            { "Faint Room Ghost",     P { { pNzOn, 0 }, { pRvOn, 1 }, { pRvRemove, 220 }, { pRvGhost, -12 } } },
+            { "Gated Room",           P { { pNzOn, 0 }, { pRvOn, 1 }, { pRvRemove, 400 }, { pRvTail, 25 }, { pRvFloor, -80 }, { pRvSmooth, 0 } } },
+            { "Room to 3-4",          P { { pNzOn, 0 }, { pRvOn, 1 }, { pRvRemove, 120 }, { pRvGhost, 0 }, { pGhostOut, 1 } } },
+            { "Noise to 3-4",         P { { pNzRemove, 100 }, { pNzGhost, 0 }, { pGhostOut, 1 } } },
+            { "Frozen Print",         P { { pNzRemove, 200 }, { pNzFreeze, 1 }, { pNzSmooth, 30 }, { pNzFloor, -50 } } },
+            { "Half Original",        P { { pNzRemove, 150 }, { pRvOn, 1 }, { pRvRemove, 150 }, { pMorph, 25 } } },
+            { "Morph to the Removed", P { { pNzRemove, 150 }, { pRvOn, 1 }, { pRvRemove, 150 }, { pMorph, 80 } } },
+            { "Underwater Scrub",     P { { pNzRemove, 300 }, { pNzSmooth, 10 }, { pNzFloor, -50 }, { pRvOn, 1 }, { pRvRemove, 200 }, { pEsOn, 1 }, { pEsRemove, 200 }, { pEsFreq, 3000 } } },
+            { "Reverb First",         P { { pRvOn, 1 }, { pRvRemove, 100 }, { pOrder, 5 } } },
+        };
+        return p;
+    }
+
+    inline const char* help (int i)
+    {
+        switch (i)
+        {
+            case pNzOn:      return "Denoise: learns a noise print (or follows the noise by itself) and takes it out of every band (spectral subtraction with smoothing).";
+            case pRvOn:      return "De-reverb: estimates how long each band rings and subtracts the late tail it predicts.";
+            case pClOn:      return "De-click: a predictive model of the next sample finds what it could not predict (a click) and draws the gap again from both sides.";
+            case pEsOn:      return "De-ess: split-band and dynamic: when the band above Ess Band takes over the sound, it is turned down by up to Ess Range.";
+            case pHmOn:      return "Crackle and hum: notches on the mains hum and its harmonics (a comb for buzz), and the de-clicker tuned to small, dense crackle (Crackle).";
+            case pNzRemove: case pRvRemove: case pClRemove: case pEsRemove: case pHmRemove:
+                             return "How much this module takes out. 100 % is the clean point; past it (up to 400 %) it keeps cutting: over-subtraction, gating, transients and wider notches, on purpose.";
+            case pNzKeep: case pRvKeep: case pClKeep: case pEsKeep: case pHmKeep:
+                             return "Hear only what this module removed (the noise, the room, the clicks, the esses, the hum). Several Keeps add together. Morph and the Ghosts are not used while a Keep is on.";
+            case pNzGhost: case pRvGhost: case pClGhost: case pEsGhost: case pHmGhost:
+                             return "What this module removed, back in at this level (the bottom is off). With Ghost Out on Channels 3-4 it goes there instead, on its own pair.";
+            case pMorph:     return "One control from the original (0) through the scoured sound (50, the normal output) to only what was removed (100).";
+            case pOrder:     return "The order of the chain. De-reverb before or after Denoise changes the result. The time stage (De-click, Crackle & Hum) runs before or after the three spectral modules.";
+            case pGhostOut:  return "Mix: the Ghosts are blended into the output. Channels 3-4: the Ghosts go out on the track's third and fourth channels (a 4-channel, 5.1 or 7.1 track), the clean sound on 1 and 2.";
+            case pOutput:    return "Output level.";
+            case pNzSource:  return "Adaptive: follows the noise floor by itself. Learned: the print made with LEARN. Dropped: the average spectrum of a sound you dropped on the window, subtracted as if it were noise.";
+            case pNzLearn:   return "While on, Denoise listens and builds a print of the noise: play a part with only the noise, then turn it off. The print is saved with the session.";
+            case pNzFreeze:  return "Stops Adaptive from following the noise: the print stays as it is now.";
+            case pNzSmooth:  return "How much the gains are smoothed over time and frequency. Low settings leave the warbling 'musical noise' (use it as a texture at high Remove).";
+            case pNzFloor:   return "The most Denoise turns any band down at 100 % (past 100 % it goes further).";
+            case pNzPrintTrim: return "Moves the whole print up or down: a dropped sound louder or quieter than the noise, or a print that takes too much or too little.";
+            case pRvTail:    return "Where the late tail starts after the direct sound, in ms. Short settings cut into the early reflections too.";
+            case pRvDecay:   return "How long the room rings (RT60, s). With Auto Decay on it is only the starting guess.";
+            case pRvAuto:    return "Measures the decay of each band from the free decays in the sound (after a word, a hit) and follows it.";
+            case pRvFloor:   return "The most De-reverb turns any band down at 100 % (past 100 % it goes further).";
+            case pRvSmooth:  return "How much the de-reverb gains are smoothed.";
+            case pClWidth:   return "The longest click repaired, in ms. Past 200 % Remove, longer events are cut to this length instead of left alone (transients go).";
+            case pEsFreq:    return "Where the ess band starts. Move it to remove (or keep) another band: up for air, down for a hiss in the middle.";
+            case pEsRange:   return "The most the band is turned down at 100 %.";
+            case pEsSens:    return "How easily a sound counts as an ess: how much of the sound the band must hold before it is turned down.";
+            case pHmMains:   return "The mains frequency. Auto listens for 50 or 60 Hz hum.";
+            case pHmFine:    return "Fine tune of the hum, in Hz (a tape or a generator off speed).";
+            case pHmHarm:    return "How many harmonics are notched: a few for hum, many for buzz.";
+            case pHmWidth:   return "How wide each notch is, in Hz. Past 100 % Remove the notches widen.";
+            case pHmCrackle: return "De-crackle: how hard the de-clicker hunts small, dense crackle (events under 0.3 ms). 0 is off.";
+            default:         return "";
+        }
+    }
+}
