@@ -2,72 +2,97 @@
 #include <cmath>
 
 using namespace trm;
-using namespace sk::con;
+using sk::rite2::Icon;
+using sk::rite2::pal;
+using sk::rite2::mono;
 
-juce::AudioProcessorEditor* TrimTraits::createEditor (sk::SkProcessorBase& p)
+namespace
 {
-    setColours (juce::Colour (0xff8fe3d0), juce::Colour (0xff3fbfa3), juce::Colour (0xff0f1a19), juce::Colour (0xffe4f5f1), juce::Colour (0xff7fa39b));
-    skc::grimoireAccent() = { juce::Colour (0xff8fe3d0), juce::Colour (0xffc8fff2), juce::Colour (0xffd8d2c4), juce::Colour (0xff5fd8bb) };
-    auto content = std::make_unique<TrimConsole> (static_cast<TrimProcessor&> (p));
-    return new sk::ui::ScaledEditor (p, std::move (content), TrimConsole::kW, TrimConsole::kH, 0.7f);
+    void trimPalette()
+    {
+        sk::rite2::slate (juce::Colour (0xff4fd1b4), juce::Colour (0xffc8fff2), juce::Colour (0xff6fe8cc));
+    }
+    float dbOf (float lin) { return 20.0f * std::log10 (juce::jmax (1.0e-6f, lin)); }
+    float meterPos (float lin) { return juce::jlimit (0.0f, 1.0f, (dbOf (lin) + 60.0f) / 60.0f); }
+    juce::String dbText (float lin) { const float d = dbOf (lin); return d <= -59.5f ? juce::String ("-INF") : juce::String (d, 1); }
+    juce::String signedDb (float d, int dec = 1) { return (d > 0.0f ? "+" : "") + juce::String (d, dec) + " dB"; }
+    juce::String gainText (float v) { return v <= kGainFloor + 0.05f ? juce::String ("-INF") : (v > 0.0f ? "+" : "") + juce::String (v, 1) + " dB"; }
+
+    // the mark beside the title: a fader cap on a line
+    void trimMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+    {
+        g.setColour (c);
+        g.drawLine (r.getCentreX(), r.getY(), r.getCentreX(), r.getBottom(), 1.4f);
+        g.fillRoundedRectangle (r.getCentreX() - 5.0f, r.getCentreY() - 2.5f, 10.0f, 5.0f, 1.5f);
+    }
 }
 
 namespace
 {
-    float dbOf (float lin) { return 20.0f * std::log10 (juce::jmax (1.0e-6f, lin)); }
-    float meterPos (float lin) { return juce::jlimit (0.0f, 1.0f, (dbOf (lin) + 60.0f) / 60.0f); }
-    juce::String dbText (float lin) { const float d = dbOf (lin); return d <= -59.5f ? juce::String ("-INF") : juce::String (d, 1); }
+    const char* const kAbout =
+        "Trim is a small utility for every track, with no latency.\n\n"
+        "The screen: in and out meters of every channel at the sides, the goniometer (Mid up, Side across), the phase correlation bar, "
+        "how loud the Side is against the Mid, and what a mono fold would lose.\n\n"
+        "Cells: Input Gain (to -INF), Flip (the front pair; every channel of 5.1 and 7.1 under the gear), Nudge (moves Right against Left, "
+        "up to 10 ms), Mono Below (the Side under this frequency goes), Check (listen to the Mono, Lt/Rt or Lo/Ro fold) and Auto Gain "
+        "(keeps the output as loud as the input, K-weighted).\n\n"
+        "Knobs: Mid, Width and Side. The switch: Stereo, Encode (L/R in, M/S out) or Decode (M/S in, L/R out); Solo Mid and Solo Side. "
+        "At the foot: Fine Trim, the Fader's Glide and the Fader. Drag a cell or a knob, double-click for its default.";
+}
+
+juce::AudioProcessorEditor* TrimTraits::createEditor (sk::SkProcessorBase& p)
+{
+    trimPalette();
+    return sk::rite2::makeEditor<TrimEditor> (static_cast<TrimProcessor&> (p));
 }
 
 //==============================================================================
-// the meters: a bar per channel, RMS filled and the peak as a line, the input as a thin bar beside it
-void TrimConsole::drawMeters (juce::Graphics& g, juce::Rectangle<float> r, bool all)
+// the meters down one side of the screen: a thin bar per channel, RMS filled and the peak as a line (in on the left, out on the right)
+void TrimStage::meters (juce::Graphics& g, juce::Rectangle<float> r, bool out)
 {
+    const auto& P = pal();
     int ch[8]; int n = 0;
-    for (int c = 0; c < 8; ++c) if (hasSlot (c) && (all || c < 2 || ! hasSlot (0))) ch[n++] = c;
+    for (int c = 0; c < 8; ++c) if (hasSlot (c)) ch[n++] = c;
     if (n == 0) return;
-    const auto a = r.withTrimmedTop (24.0f).withTrimmedBottom (22.0f).reduced (10.0f, 0.0f);
-    g.setColour (kTextDim.withAlpha (0.22f));
-    for (int dB : { 0, -6, -12, -24, -36, -48 })
-    {
-        const float y = a.getBottom() - a.getHeight() * (float) (dB + 60) / 60.0f;
-        g.drawHorizontalLine ((int) y, a.getX() + 26.0f, a.getRight());
-        g.setColour (kTextDim); g.setFont (mono (7.5f)); g.drawText (juce::String (dB), juce::Rectangle<float> (a.getX(), y - 5.0f, 24.0f, 10.0f), juce::Justification::centredRight, false);
-        g.setColour (kTextDim.withAlpha (0.22f));
-    }
-    const auto bars = a.withTrimmedLeft (30.0f);
-    const float bw = bars.getWidth() / (float) n;
+    g.setColour (P.dim); g.setFont (mono (8.0f));
+    g.drawText (out ? "OUT" : "IN", r.withHeight (12.0f), juce::Justification::centred, false);
+    const auto a = r.withTrimmedTop (16.0f).withTrimmedBottom (14.0f);
+    const float bw = a.getWidth() / (float) n;
+    float loudest = 0.0f;
     for (int i = 0; i < n; ++i)
     {
         const int c = ch[i];
-        const float x = bars.getX() + bw * (float) i + 3.0f, w = juce::jmax (6.0f, bw - 6.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.4f)); g.fillRect (x, a.getY(), w, a.getHeight());
-        const float in = haveView ? meterPos (view.inPk[c]) : 0.0f, rms = haveView ? meterPos (view.outRms[c]) : 0.0f, pk = haveView ? meterPos (view.outPk[c]) : 0.0f;
-        g.setColour (kTextDim.withAlpha (0.55f)); g.fillRect (x, a.getBottom() - a.getHeight() * in, 3.0f, a.getHeight() * in);
-        g.setColour (kLit.withAlpha (0.85f)); g.fillRect (x + 5.0f, a.getBottom() - a.getHeight() * rms, w - 5.0f, a.getHeight() * rms);
-        g.setColour (pk >= 0.999f ? kRed : kText); g.fillRect (x + 5.0f, a.getBottom() - a.getHeight() * pk - 1.0f, w - 5.0f, 2.0f);
-        g.setColour (kTextDim); g.setFont (mono (8.0f));
-        g.drawText (kSlotShort[c], juce::Rectangle<float> (x - 4.0f, a.getBottom() + 3.0f, w + 8.0f, 10.0f), juce::Justification::centred, false);
-        if (haveView && n <= 4) { g.setColour (kText); g.drawText (dbText (view.outPk[c]), juce::Rectangle<float> (x - 6.0f, a.getY() - 12.0f, w + 12.0f, 10.0f), juce::Justification::centred, false); }
+        const float x = a.getX() + bw * (float) i + 0.5f, w = juce::jmax (1.5f, bw - 1.5f);
+        g.setColour (juce::Colours::white.withAlpha (0.05f)); g.fillRect (x, a.getY(), w, a.getHeight());
+        const float pkLin = haveView ? (out ? view.outPk[c] : view.inPk[c]) : 0.0f;
+        const float rms = haveView && out ? meterPos (view.outRms[c]) : 0.0f, pk = meterPos (pkLin);
+        loudest = juce::jmax (loudest, pkLin);
+        if (out) { g.setColour (P.accent.withAlpha (0.8f)); g.fillRect (x, a.getBottom() - a.getHeight() * rms, w, a.getHeight() * rms); }
+        else { g.setColour (P.dim.withAlpha (0.55f)); g.fillRect (x, a.getBottom() - a.getHeight() * pk, w, a.getHeight() * pk); }
+        g.setColour (pk >= 0.999f ? juce::Colour (0xffff5a4a) : P.ink); g.fillRect (x, a.getBottom() - a.getHeight() * pk - 1.0f, w, 2.0f);
     }
+    g.setColour (P.dim); g.setFont (mono (7.5f));
+    g.drawText (haveView ? dbText (loudest) : juce::String ("--"), juce::Rectangle<float> (r.getX() - 6.0f, a.getBottom() + 2.0f, r.getWidth() + 12.0f, 10.0f), juce::Justification::centred, false);
 }
 
 // the goniometer: Side across, Mid up (a mono sound is a vertical line, anti-phase a flat one)
-void TrimConsole::drawGonio (juce::Graphics& g, juce::Rectangle<float> r)
+void TrimStage::gonio (juce::Graphics& g, juce::Rectangle<float> r)
 {
+    const auto& P = pal();
     const float side = juce::jmin (r.getWidth(), r.getHeight());
     const auto sq = juce::Rectangle<float> (side, side).withCentre (r.getCentre());
     const float cx = sq.getCentreX(), cy = sq.getCentreY(), R = side * 0.5f - 4.0f;
-    g.setColour (juce::Colours::black.withAlpha (0.4f)); g.fillEllipse (sq.reduced (2.0f));
-    g.setColour (kTextDim.withAlpha (0.3f));
+    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillEllipse (sq.reduced (2.0f));
+    sk::rite2::tickRing (g, { cx, cy }, R, 48, 3.0f, P.line.withAlpha (0.8f), 0.0f, 6, 1.0f);
+    g.setColour (P.line.withAlpha (0.6f));
     g.drawLine (cx - R, cy, cx + R, cy, 1.0f); g.drawLine (cx, cy - R, cx, cy + R, 1.0f);
     g.drawLine (cx - R * 0.7071f, cy - R * 0.7071f, cx + R * 0.7071f, cy + R * 0.7071f, 0.8f); g.drawLine (cx - R * 0.7071f, cy + R * 0.7071f, cx + R * 0.7071f, cy - R * 0.7071f, 0.8f);
-    g.setColour (kTextDim); g.setFont (mono (7.5f));
-    g.drawText ("M", juce::Rectangle<float> (cx - 8.0f, sq.getY() + 1.0f, 16.0f, 10.0f), juce::Justification::centred, false);
-    g.drawText ("L", juce::Rectangle<float> (cx - R * 0.78f - 8.0f, cy - R * 0.78f - 4.0f, 16.0f, 10.0f), juce::Justification::centred, false);
-    g.drawText ("R", juce::Rectangle<float> (cx + R * 0.78f - 8.0f, cy - R * 0.78f - 4.0f, 16.0f, 10.0f), juce::Justification::centred, false);
+    g.setColour (P.dim); g.setFont (mono (7.5f));
+    g.drawText ("M", juce::Rectangle<float> (cx - 8.0f, sq.getY() + 6.0f, 16.0f, 10.0f), juce::Justification::centred, false);
+    g.drawText ("L", juce::Rectangle<float> (cx - R * 0.74f - 8.0f, cy - R * 0.74f - 2.0f, 16.0f, 10.0f), juce::Justification::centred, false);
+    g.drawText ("R", juce::Rectangle<float> (cx + R * 0.74f - 8.0f, cy - R * 0.74f - 2.0f, 16.0f, 10.0f), juce::Justification::centred, false);
+    g.drawText ("S", juce::Rectangle<float> (sq.getRight() - 18.0f, cy + 2.0f, 12.0f, 10.0f), juce::Justification::centred, false);
     if (! haveView) return;
-    // the scale follows the loudest of the recent points (a sqrt curve, so quiet sounds still show)
     float mx = 1.0e-4f;
     for (int i = 0; i < Dsp::kGonio; ++i) mx = juce::jmax (mx, std::abs (view.gx[i]), std::abs (view.gy[i]));
     const float k = R / std::sqrt (juce::jmax (0.02f, mx));
@@ -79,207 +104,165 @@ void TrimConsole::drawGonio (juce::Graphics& g, juce::Rectangle<float> r)
         if (m < 1.0e-6f) continue;
         const float s = k * std::sqrt (m) / m;
         const float age = (float) j / (float) Dsp::kGonio;
-        g.setColour (kLit.withAlpha (0.15f + 0.75f * age));
+        g.setColour (P.accent2.withAlpha (0.12f + 0.75f * age));
         g.fillRect (cx + sx * s - 0.8f, cy - my * s - 0.8f, 1.6f, 1.6f);
     }
 }
 
-void TrimConsole::drawTop (juce::Graphics& g, juce::Rectangle<float> r)
+void TrimStage::paint (juce::Graphics& g)
 {
-    const bool sm = r.getHeight() < 140.0f;
-    const auto left = r.withWidth (r.getWidth() * 0.5f);
-    const auto right = r.withTrimmedLeft (r.getWidth() * 0.5f);
-    g.setColour (kText); g.setFont (mono (11.0f));
-    g.drawText (">> LEVEL . PEAK AND RMS", left.withHeight (22.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
-    g.drawText (">> THE IMAGE", right.withHeight (22.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
-    drawMeters (g, left, true);
-    g.setColour (kTextDim.withAlpha (0.28f)); g.fillRect (right.getX(), r.getY() + 8.0f, 1.0f, r.getHeight() - 16.0f);
-    // the goniometer on the left of the image, the readouts on the right
-    const auto gon = right.withTrimmedTop (22.0f).withTrimmedBottom (6.0f).withWidth (juce::jmin (right.getHeight() - 28.0f, right.getWidth() * 0.5f)).translated (8.0f, 0.0f);
-    drawGonio (g, gon);
-    const auto rd = right.withTrimmedLeft (gon.getWidth() + 22.0f).withTrimmedTop (26.0f).withTrimmedRight (12.0f);
-    if (! hasSlot (0) || ! hasSlot (1)) { g.setColour (kTextDim); g.setFont (mono (9.0f)); g.drawFittedText ("A MONO TRACK: NO PAIR TO SHOW", rd.toNearestInt(), juce::Justification::topLeft, 3); return; }
-    // the phase correlation bar, -1 to +1
+    const auto& P = pal();
+    const auto r = getLocalBounds().toFloat();
+    sk::rite2::drawWell (g, r);
+    meters (g, { 10.0f, 10.0f, 34.0f, 220.0f }, false);
+    meters (g, { r.getRight() - 44.0f, 10.0f, 34.0f, 220.0f }, true);
+    const bool pair = hasSlot (0) && hasSlot (1);
+    const auto mid = juce::Rectangle<float> (52.0f, 8.0f, r.getWidth() - 104.0f, 214.0f);
+    if (! pair)
+    {
+        g.setColour (P.dim); g.setFont (mono (9.0f));
+        g.drawFittedText ("A MONO TRACK: NO PAIR TO SHOW", mid.toNearestInt(), juce::Justification::centred, 2);
+        return;
+    }
+    gonio (g, mid);
+    // the correlation bar, -1 to +1
     const float corr = haveView ? view.corr : 1.0f;
-    g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText ("CORRELATION", rd.withHeight (12.0f), juce::Justification::centredLeft, false);
-    g.setColour (corr < -0.2f ? kRed : kText); g.setFont (mono (10.0f));
-    g.drawText (haveView && view.silent ? juce::String ("--") : juce::String (corr, 2), rd.withHeight (12.0f), juce::Justification::centredRight, false);
-    const auto bar = juce::Rectangle<float> (rd.getX(), rd.getY() + 16.0f, rd.getWidth(), 10.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRect (bar);
-    g.setColour (kTextDim.withAlpha (0.5f)); g.fillRect (bar.getCentreX() - 0.5f, bar.getY(), 1.0f, bar.getHeight());
-    {
-        const float x = bar.getCentreX() + bar.getWidth() * 0.5f * corr;
-        g.setColour ((corr < 0.0f ? kRed : kLit).withAlpha (0.8f));
-        g.fillRect (juce::jmin (x, bar.getCentreX()), bar.getY() + 2.0f, std::abs (x - bar.getCentreX()), bar.getHeight() - 4.0f);
-        g.setColour (kText); g.fillRect (x - 1.0f, bar.getY(), 2.0f, bar.getHeight());
-    }
-    g.setColour (kTextDim); g.setFont (mono (7.5f));
-    g.drawText ("-1", bar.translated (0.0f, 11.0f).withHeight (9.0f), juce::Justification::centredLeft, false);
-    g.drawText ("+1", bar.translated (0.0f, 11.0f).withHeight (9.0f), juce::Justification::centredRight, false);
-    if (sm) return;
-    // the Mid/Side balance: how loud the Side is against the Mid
-    const float bal = haveView ? view.balDb : -60.0f;
-    const auto br = rd.withTrimmedTop (48.0f);
-    g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText ("SIDE / MID", br.withHeight (12.0f), juce::Justification::centredLeft, false);
-    g.setColour (kText); g.setFont (mono (10.0f));
-    g.drawText (haveView && view.silent ? juce::String ("--") : (bal <= -59.5f ? juce::String ("MONO") : juce::String (bal, 1) + " DB"), br.withHeight (12.0f), juce::Justification::centredRight, false);
-    const auto bb = juce::Rectangle<float> (br.getX(), br.getY() + 16.0f, br.getWidth(), 10.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRect (bb);
-    // a share: 0 all Mid, 1 all Side
-    const float share = haveView && ! view.silent ? 1.0f / (1.0f + std::pow (10.0f, -bal / 10.0f)) : 0.0f;
-    g.setColour (kLit.withAlpha (0.55f)); g.fillRect (bb.withWidth (bb.getWidth() * (1.0f - share)));
-    g.setColour (kText.withAlpha (0.55f)); g.fillRect (bb.withTrimmedLeft (bb.getWidth() * (1.0f - share)));
-    g.setColour (kTextDim); g.setFont (mono (7.5f));
-    g.drawText ("MID", bb.translated (0.0f, 11.0f).withHeight (9.0f), juce::Justification::centredLeft, false);
-    g.drawText ("SIDE", bb.translated (0.0f, 11.0f).withHeight (9.0f), juce::Justification::centredRight, false);
-    // what a mono fold loses, and what Auto Gain is doing
-    drawMono (g, rd.withTrimmedTop (96.0f).withHeight (34.0f));
-    if (typed.getParam (pAuto) > 0.5f && haveView)
-    {
-        g.setColour (kTextDim); g.setFont (mono (8.5f));
-        g.drawText ("AUTO GAIN " + juce::String (view.autoDb >= 0.0f ? "+" : "") + juce::String (view.autoDb, 1) + " DB", rd.withTrimmedTop (140.0f).withHeight (12.0f), juce::Justification::centredLeft, false);
-    }
-}
-
-// the safe-mono check: what folding the pair to mono loses (0 dB for a mono sound, -3 dB for wide noise, far below for anti-phase)
-void TrimConsole::drawMono (juce::Graphics& g, juce::Rectangle<float> r)
-{
-    const float m = haveView ? view.monoDb : 0.0f;
+    const auto bar = juce::Rectangle<float> (56.0f, 238.0f, r.getWidth() - 112.0f, 8.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.05f)); g.fillRoundedRectangle (bar, 3.0f);
+    g.setColour (P.line); g.fillRect (bar.getCentreX() - 0.5f, bar.getY() - 2.0f, 1.0f, bar.getHeight() + 4.0f);
+    const float x = bar.getCentreX() + bar.getWidth() * 0.5f * corr;
+    const auto red = juce::Colour (0xffff5a4a);
     const bool silent = ! haveView || view.silent;
-    const juce::String verdict = silent ? "MONO --" : (m > -3.5f ? "MONO SAFE" : (m > -6.0f ? "MONO: CHECK" : "MONO: LOSS"));
-    g.setColour (silent ? kTextDim : (m > -3.5f ? kLit : (m > -6.0f ? kText : kRed))); g.setFont (mono (10.5f));
-    g.drawText (verdict, r.withHeight (14.0f), juce::Justification::centredLeft, false);
-    g.setColour (kTextDim); g.setFont (mono (8.5f));
-    g.drawText (silent ? juce::String ("A MONO FOLD LOSES --") : ("A MONO FOLD LOSES " + juce::String (-juce::jmax (-60.0f, m), 1) + " DB"), r.withTrimmedTop (16.0f).withHeight (12.0f), juce::Justification::centredLeft, false);
-}
-
-void TrimConsole::drawLayout (juce::Graphics& g, juce::Rectangle<float> r)
-{
-    int n = 0; for (int c = 0; c < 8; ++c) if (hasSlot (c)) ++n;
-    const juce::String lay = n == 1 ? "MONO" : (n == 2 ? "STEREO" : (n == 4 ? "QUAD" : (n == 5 ? "5.0" : (n == 6 ? "5.1" : (n == 8 ? "7.1" : juce::String (n) + " CHANNELS")))));
-    g.setColour (kText); g.setFont (mono (10.0f)); g.drawText ("THIS TRACK: " + lay, r.reduced (10.0f, 6.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
-    g.setColour (kTextDim); g.setFont (mono (8.5f));
-    juce::String flips;
-    for (int c = 0; c < 8; ++c) if (hasSlot (c) && typed.getParam (pFlip0 + c) > 0.5f) flips << kSlotShort[c] << " ";
-    g.drawFittedText ("FLIPPED: " + (flips.isEmpty() ? juce::String ("NONE") : flips.trim()) + ". The mid/side tools, the nudge and the check work on the front pair. Swap L/R swaps every left and right pair.",
-                      r.reduced (10.0f, 6.0f).withTrimmedTop (18.0f).toNearestInt(), juce::Justification::topLeft, 4);
+    if (! silent)
+    {
+        g.setColour ((corr < 0.0f ? red : P.accent).withAlpha (0.8f));
+        g.fillRect (juce::jmin (x, bar.getCentreX()), bar.getY() + 1.5f, std::abs (x - bar.getCentreX()), bar.getHeight() - 3.0f);
+        g.setColour (P.ink); g.fillRect (x - 1.0f, bar.getY() - 1.0f, 2.0f, bar.getHeight() + 2.0f);
+    }
+    g.setColour (P.dim); g.setFont (mono (7.5f));
+    g.drawText ("-1", bar.translated (-16.0f, 0.0f).withWidth (14.0f), juce::Justification::centredRight, false);
+    g.drawText ("+1", bar.translated (bar.getWidth() + 2.0f, 0.0f).withWidth (14.0f), juce::Justification::centredLeft, false);
+    // the readouts under it
+    g.setFont (mono (8.5f));
+    const auto ln = juce::Rectangle<float> (14.0f, 252.0f, r.getWidth() - 28.0f, 14.0f);
+    g.setColour (corr < -0.2f ? red : P.ink);
+    g.drawText ("CORR " + (silent ? juce::String ("--") : (corr >= 0.0f ? "+" : "") + juce::String (corr, 2)), ln, juce::Justification::centredLeft, false);
+    g.setColour (P.ink);
+    g.drawText ("SIDE " + (silent ? juce::String ("--") : (view.balDb <= -59.5f ? juce::String ("-INF") : signedDb (view.balDb).toUpperCase())), ln, juce::Justification::centred, false);
+    const bool loses = haveView && ! silent && view.monoDb < -3.0f;
+    g.setColour (loses ? red : P.ink);
+    g.drawText ("MONO " + (silent ? juce::String ("--") : signedDb (view.monoDb).toUpperCase()), ln, juce::Justification::centredRight, false);
 }
 
 //==============================================================================
-// a value cell that reads -INF at the bottom of its range
-sk::con::GlassHit* TrimConsole::gainCell (juce::Rectangle<int> r, const juce::String& top, int param)
+TrimEditor::TrimEditor (TrimProcessor& p)
+    : Editor (p, { "Trim", kAbout, trimMark }), typed (p), stage (p)
 {
-    GlassCell c; c.r = r; c.top = [top] { return top; };
-    c.big = [this, param]
+    setStage (stage);
+
+    // the left cells: Input Gain, the front pair's flip, the nudge
+    auto& gain = cell (false, 0, pGain, "Input Gain", Icon::gain);
+    gain.valueFn = [this] { return gainText (typed.getParam (pGain)); };
+    auto& flip = cell (false, 1, -1, "Flip", Icon::polarity);
+    flip.tip = "Polarity of the front pair. Every channel of 5.1 and 7.1 has its own flip under the gear.";
+    flip.setTooltip (flip.tip);
+    flip.valueFn = [this]
     {
-        const float v = typed.getParam (param);
-        if (v <= kGainFloor + 0.05f) return juce::String ("-INF DB");
-        return skc::formatValue (typed.info (param), v).toUpperCase();
+        const bool l = typed.getParam (pFlip0) > 0.5f, r = typed.getParam (pFlip1) > 0.5f;
+        return juce::String (l && r ? "L + R" : (l ? "Left" : (r ? "Right" : "Off")));
     };
-    c.gauge = [this, param] { return normOf (param); };
-    auto* h = addCell (std::move (c));
-    makeValue (h, [param] { return param; });
-    h->setTooltip (typed.paramHelp (param) + " Drag up and down; double-click resets; right-click locks it from RND.");
-    sk::help::setTipTitle (*h, juce::String (typed.info (param).name));
-    return h;
+    flip.subFn = [this]
+    {
+        int more = 0;
+        for (int c = 2; c < 8; ++c) if (typed.getParam (pFlip0 + c) > 0.5f) ++more;
+        return more > 0 ? "+" + juce::String (more) + " more" : juce::String();
+    };
+    flip.litFn = [this] { for (int c = 0; c < 8; ++c) if (typed.getParam (pFlip0 + c) > 0.5f) return true; return false; };
+    flip.menuFn = [this] (juce::PopupMenu& m)
+    {
+        const bool l = typed.getParam (pFlip0) > 0.5f, r = typed.getParam (pFlip1) > 0.5f;
+        m.addItem (1, "Off", true, ! l && ! r);
+        m.addItem (2, "Left", true, l && ! r);
+        m.addItem (3, "Right", true, r && ! l);
+        m.addItem (4, "Both", true, l && r);
+        m.addSeparator();
+        m.addItem (5, "Every channel...");
+    };
+    flip.pickFn = [this] (int r)
+    {
+        if (r == 5) { openSettingsPage (1); return; }
+        typed.setParamFromUi (pFlip0, (r == 2 || r == 4) ? 1.0f : 0.0f);
+        typed.setParamFromUi (pFlip1, (r == 3 || r == 4) ? 1.0f : 0.0f);
+    };
+    cell (false, 2, pNudge, "Nudge", Icon::clock).subFn = [this]
+    {
+        if (! stage.haveView) return juce::String();
+        const float smp = juce::jmax (stage.view.nudgeL, stage.view.nudgeR);
+        return smp < 0.005f ? juce::String() : juce::String (smp, 1) + " smp " + (stage.view.nudgeR > stage.view.nudgeL ? "on R" : "on L");
+    };
+
+    // the right cells: Mono Below, the check, Auto Gain
+    cell (true, 0, pMonoBelow, "Mono Below", Icon::lowcut).valueFn = [this]
+    {
+        const float hz = typed.getParam (pMonoBelow);
+        return hz < 0.5f ? juce::String ("Off") : juce::String (juce::roundToInt (hz)) + " Hz";
+    };
+    cell (true, 1, pCheck, "Check", Icon::rings).litFn = [this] { return typed.getParam (pCheck) > 0.5f; };
+    cell (true, 2, pAuto, "Auto Gain", Icon::autoGain).subFn = [this]
+    {
+        return typed.getParam (pAuto) > 0.5f && stage.haveView ? signedDb (stage.view.autoDb) : juce::String();
+    };
+
+    // the knobs: Mid, Width, Side
+    knob (0, pMidGain, "Mid");
+    knob (1, pWidth, "Width");
+    knob (2, pSideGain, "Side");
+
+    // the switch row: the M/S mode, Solo Mid and Solo Side
+    segments ({ { "Stereo", Icon::width }, { "Encode", Icon::none }, { "Decode", Icon::none } }).bindChoice (p, pMsMode);
+    pill (pMidSolo, "Solo Mid");
+    pill (pSideSolo, "Solo Side");
+
+    // the foot: Fine Trim, Glide, the Fader
+    footLeft (pTrim, "Fine Trim");
+    footKnob (pGlide, "Glide");
+    footRight (pFader, "Fader").valueFn = [] (double v) { return gainText ((float) v); };
+
+    // the gear: the mutes, DC and the swaps, then every channel's flip
+    firstPageTitle ("Settings");
+    setting (pMidMute);
+    setting (pSideMute);
+    setting (pDc);
+    setting (pSwapLR);
+    setting (pSwapMS);
+    settingsPage ("Polarity by channel");
+    for (int c = 0; c < 8; ++c) setting (pFlip0 + c);
 }
 
-void TrimConsole::tick()
+void TrimEditor::tick()
 {
-    if (typed.copyView (view)) haveView = true;
-    { float m8[8]; const int mk = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mk, w8); }
+    if (typed.copyView (stage.view)) stage.haveView = true;
 }
 
-TrimConsole::TrimConsole (TrimProcessor& p) : Console (p, "Trim", "Gain . polarity . mid / side", kW, kH), typed (p)
+void TrimEditor::status (juce::String& s)
 {
-    footFaders (-1, pFader);                                                       // the Fader, long, at the foot of every page
+    if (! stage.haveView) return;
+    const auto& v = stage.view;
+    const float out = juce::jmax (v.outPk[0], v.outPk[1]);
+    s = "Out peak " + dbText (out) + " dB";
+    const int ck = (int) std::lround (typed.getParam (pCheck));
+    if (ck > 0) s << "   .   Listening: " << kCheckNames[juce::jlimit (0, 3, ck)] << " fold";
+    if (typed.getParam (pMidSolo) > 0.5f) s << "   .   Mid solo";
+    if (typed.getParam (pSideSolo) > 0.5f) s << "   .   Side solo";
+    if (! v.silent && v.monoDb < -3.0f) s << "   .   Mono loses " << juce::String (-v.monoDb, 1) << " dB";
+}
 
-    //==========================================================================
-    // MAIN. The glass: the meters and the image, with Input Gain, Fine Trim, Auto Gain | Width, Mono Below, Check as cells.
-    {
-        const juce::Rectangle<int> G (30, 72, 840, 264);
-        panel ({ 20, 64, 860, 280 });
-        glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { drawTop (g, pad); });
-        gainCell (cellRect (G, false, 0), "INPUT GAIN", pGain);
-        valueCell (cellRect (G, false, 1), "FINE TRIM", pTrim);
-        toggleCell (cellRect (G, false, 2), "AUTO GAIN", pAuto);
-        valueCell (cellRect (G, true, 0), "WIDTH", pWidth);
-        valueCell (cellRect (G, true, 1), "MONO BELOW", pMonoBelow);
-        choiceCell (cellRect (G, true, 2), "CHECK", pCheck);
-    }
-    card ({ 20, 352, 216, 188 }, "POLARITY . NUDGE");
-    toggleKey (pFlip0, "FLIP L", { 28, 376, 98, 32 }, 10.5f);
-    toggleKey (pFlip1, "FLIP R", { 130, 376, 98, 32 }, 10.5f);
-    dial (pNudge, "Nudge", { 28, 414, 96, 82 });
-    screen ({ 130, 418, 98, 114 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    {
-        const float nd = typed.getParam (pNudge);
-        const double sr = haveView ? view.sr : 48000.0;
-        g.setColour (kText); g.setFont (mono (10.0f));
-        g.drawText (std::abs (nd) < 0.005f ? juce::String ("IN TIME") : (nd > 0.0f ? juce::String ("R LATER") : juce::String ("L LATER")), r.reduced (6.0f, 6.0f).withHeight (14.0f), juce::Justification::centred, false);
-        g.setColour (kTextDim); g.setFont (mono (8.5f));
-        g.drawText (juce::String (std::abs (nd) * 0.001 * sr, 1) + " SAMPLES", r.reduced (6.0f, 6.0f).withTrimmedTop (18.0f).withHeight (12.0f), juce::Justification::centred, false);
-        g.drawFittedText ("Line the pair up, then flip if it still thins out.", r.reduced (6.0f, 6.0f).withTrimmedTop (38.0f).toNearestInt(), juce::Justification::centredTop, 5);
-    });
-    label ("MORE ON EXTRAS", { 28.0f, 500.0f, 98.0f, 34.0f }, true);
-
-    card ({ 244, 352, 300, 188 }, "MID / SIDE");
-    choiceKeys (pMsMode, { "Stereo", "Encode", "Decode" }, { 252, 376, 92, 28 }, 96, 0, 9.5f);
-    dial (pMidGain, "Mid", { 252, 412, 96, 82 });
-    dial (pSideGain, "Side", { 348, 412, 96, 82 });
-    toggleKey (pMidMute, "MUTE M", { 448, 412, 88, 26 }, 9.5f);
-    toggleKey (pSideMute, "MUTE S", { 448, 441, 88, 26 }, 9.5f);
-    toggleKey (pMidSolo, "SOLO M", { 448, 470, 88, 26 }, 9.5f);
-    toggleKey (pSideSolo, "SOLO S", { 448, 499, 88, 26 }, 9.5f);
-    label ("WIDTH AND MONO BELOW ON THE GLASS", { 252.0f, 500.0f, 192.0f, 34.0f }, true);
-
-    card ({ 552, 352, 160, 188 }, "CHECK");
-    {
-        const char* nm[3] = { "MONO", "LT/RT", "LO/RO" };
-        for (int i = 0; i < 3; ++i)
-            key (nm[i], { 560, 376 + 34 * i, 144, 30 }, 10.5f, [this, i] { return juce::roundToInt (typed.getParam (pCheck)) == i + 1; },
-                 [this, i] { typed.setParamFromUi (pCheck, juce::roundToInt (typed.getParam (pCheck)) == i + 1 ? 0.0f : (float) (i + 1)); },
-                 juce::String (typed.paramHelp (pCheck)) + " Click again to go back to the real output.");
-    }
-    screen ({ 560, 480, 144, 52 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMono (g, r.reduced (8.0f, 6.0f)); });
-
-    card ({ 720, 352, 160, 188 }, "EXTRAS");
-    toggleKey (pDc, "DC REMOVE", { 728, 376, 144, 30 }, 10.0f);
-    toggleKey (pSwapLR, "SWAP L/R", { 728, 410, 144, 30 }, 10.0f);
-    toggleKey (pSwapMS, "SWAP M/S", { 728, 444, 144, 30 }, 10.0f);
-    screen ({ 728, 480, 144, 52 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-    {
-        g.setColour (kTextDim); g.setFont (mono (8.5f));
-        g.drawFittedText ("Swap M/S turns the middle out to the sides: weird stereo for free.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4);
-    });
-
-    //==========================================================================
-    // EXTRAS. The glass: every channel's meter, with Fader Glide, Nudge, M/S Mode | Mid Gain, Side Gain, Width as cells. Under it: a flip for
-    // every channel of the track (the ones the track does not have are greyed) and what the track is.
-    beginPage (1);
-    {
-        const juce::Rectangle<int> G (30, 72, 840, 264);
-        panel ({ 20, 64, 860, 280 });
-        glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad)
-        {
-            g.setColour (kText); g.setFont (mono (11.0f));
-            g.drawText (">> EVERY CHANNEL . OUT (THE THIN BAR IS IN)", pad.withHeight (22.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
-            drawMeters (g, pad, true);
-        });
-        valueCell (cellRect (G, false, 0), "FADER GLIDE", pGlide);
-        valueCell (cellRect (G, false, 1), "NUDGE", pNudge);
-        choiceCell (cellRect (G, false, 2), "M/S MODE", pMsMode);
-        valueCell (cellRect (G, true, 0), "MID GAIN", pMidGain);
-        valueCell (cellRect (G, true, 1), "SIDE GAIN", pSideGain);
-        valueCell (cellRect (G, true, 2), "WIDTH", pWidth);
-    }
-    card ({ 20, 352, 860, 188 }, "POLARITY . EVERY CHANNEL");
-    for (int c = 0; c < 8; ++c)
-    {
-        auto* k = key ("FLIP " + juce::String (kSlotShort[c]), { 28 + 106 * c, 378, 100, 40 }, 10.0f, [this, c] { return typed.getParam (pFlip0 + c) > 0.5f; },
-                       [this, c] { flip (typed.info (pFlip0 + c).id); }, juce::String (typed.paramHelp (pFlip0 + c)));
-        k->enabledIf = [this, c] { return hasSlot (c); };
-    }
-    screen ({ 28, 428, 844, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLayout (g, r); });
-    beginPage (0);
+void TrimEditor::footer (juce::String& left, juce::String& right)
+{
+    Editor::footer (left, right);
+    int n = 0;
+    const int mask = stage.haveView ? stage.view.mask : 3;
+    for (int c = 0; c < 8; ++c) if ((mask >> c) & 1) ++n;
+    right = n == 1 ? "Mono" : n == 2 ? "Stereo" : n == 4 ? "Quad" : n == 5 ? "5.0" : n == 6 ? "5.1" : n == 8 ? "7.1" : juce::String (n) + " channels";
+    right << "   .   0 ms latency";
 }

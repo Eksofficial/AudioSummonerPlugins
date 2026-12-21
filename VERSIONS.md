@@ -108,8 +108,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.3.0 |
-| | | Trim | 0.1.0 |
-| | | Scour | 0.1.0 |
+| | | Trim | 0.2.0 |
+| | | Scour | 0.2.0 |
 | DownmixCheck | 1.14.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
@@ -120,6 +120,23 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Trim 0.2.0 and Scour 0.2.0 (2026-12-21): Rite 2.0 windows
+- **Rite 2.0** (new, opt-in kit file `Common/Source/SummonerKit/SkRite2.h`; the Rite in `SkRite.h` and every plugin on it are unchanged): a compact
+  560 x 660 Rite for tools you play while you mix, from a layout Kristoff sent (our own look and colours). The family header (mark, preset chip, gear, "?");
+  a screen in the middle that the plugin draws, with three cells down each side (a name, a small picture and the value; a cell drags a setting, flips it,
+  opens a menu or runs an action); three knobs under it, the middle one big with a lit ring; a segmented switch and one or two pill buttons; a slider, a
+  small knob and a slider at the foot; the settings drawer and the about page over the controls. Cells, knobs and sliders can be rebound at any time, so
+  one set of controls can follow a picked module. `sk::rite2::slate()` sets the slate greys with the plugin's accent.
+- **Trim 0.2.0**: on Rite 2.0 (teal). The screen: in and out meters of every channel, the goniometer, the correlation bar, the Side and mono readouts.
+  Cells: Input Gain, Flip (the front pair; a menu leads to every channel), Nudge | Mono Below, Check, Auto Gain. Knobs: Mid, Width, Side. The switch: Stereo,
+  Encode, Decode; pills Solo Mid and Solo Side. Foot: Fine Trim, Glide, Fader. Gear: the mutes, DC Remove, the swaps, then every channel's flip.
+- **Scour 0.2.0**: on Rite 2.0 (amber, each module in its own colour). The screen: the chain as five nodes in the order they run (click one to pick it)
+  over the spectrum. The switch picks a module and the controls follow it: On, Keep | two of its settings, and Ghost, Remove (big) and one more as knobs;
+  Order and Ghost Out are cells, Learn is the pill, Morph and Output are at the foot. Gear: the smoothing, Print Level, the hum's fine tuning, Clear Prints.
+  Dropping a sound on the window still makes the print.
+- Engines unchanged (118 and 161 checks pass). Both windows compile with JUCE 8.0.6 and were drawn on Linux with sound and with the drawer open (no layout
+  faults). Not built for a DAW; nobody has used the new controls with a mouse yet.
 
 ### Delve retired (2026-12-21)
 Moved to `retired/Delve` (docs `DELVE.md` and `website.json` with it); out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `build-alternative.yml` and Build Set 4. Not built any more; last version 1.4.0.
