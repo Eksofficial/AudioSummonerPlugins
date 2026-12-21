@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.3 | Castbound | 1.19.0 |
 | Matterize | 1.14.2 | Leviathan | 1.14.0 |
-| Warband | 2.2.0 | Loot | 2.10.0 |
+| Warband | 2.2.1 | Loot | 2.10.0 |
 | Beastiary | 1.36.2 | Lich | 3.8.0 |
 | Siegecraft | 2.14.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -96,24 +96,24 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Warden | 1.8.0 |
 | | | Fray | 1.13.0 |
 | | | Vault | 1.14.0 |
-| | | Thud | 1.13.2 |
-| | | Throng | 1.1.0 |
+| | | Thud | 1.13.3 |
+| | | Throng | 1.2.1 |
 | | | Conflagration | 0.13.0 |
 | | | Sanctum | 0.15.0 |
-| | | Gurdy | 0.6.0 |
+| | | Gurdy | 0.7.1 |
 | | | Forged | 0.6.1 |
 | | | Pestilence | 0.5.0 |
 | | | Carrion | 0.7.0 |
 | | | Blinkstep | 0.4.0 |
-| | | Crema | 1.0.1 |
+| | | Crema | 1.1.1 |
 | | | Thalassa | 1.1.0 |
-| | | Ashes | 0.5.0 |
-| | | Trim | 0.3.0 |
-| | | Scour | 0.3.0 |
+| | | Ashes | 0.5.1 |
+| | | Trim | 0.4.1 |
+| | | Scour | 0.6.1 |
 | | | Effigy | 0.2.0 |
-| DownmixCheck | 1.15.0 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.15.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
-| Apothecary | 1.10.0 | | |
+| Apothecary | 1.10.1 | | |
 | Masonry | 1.22.1 | | |
 | Hollow | 1.21.0 | | |
 | Pan71 | 1.13.0 | Sieve | 1.13.0 |
@@ -466,6 +466,20 @@ Bus mode's doctor (Track mode unchanged). Everything is a first guess from synth
 - **Four new rules:** Stereo imbalance (|L - R|), Surround imbalance (left vs right sides and rears), Pumping (glue gain reduction swinging in a rhythm; fix: slower glue), Loudness jumps (a step between 3 s blocks that holds, a decaying hit does not count).
 - **Explanations:** hover a line in the Doctor for why it matters and what its fix does.
 - Parameters 103 -> 104 (`context`); old sessions open with Mix.
+
+### Audit and review pass (2026-12-21)
+Agents audited Trim, Scour, Crema, Throng, Thud, Blinkstep, Gurdy, Ashes and Forged offline and reviewed Apothecary 1.10.0, DownmixCheck 1.15.0 and Warband 2.1.0. All numbers are from synthetic signals; nothing was heard.
+- **Crema 1.1.1**: Input glides (about 20 ms) instead of stepping, so automating it no longer clicks (a 48 dB step on a sine: largest sample jump 0.83 to 0.019).
+- **Throng 1.2.1**: Lead Voice, Room and Output glide instead of stepping (Lead step on a synthetic voice: largest jump 0.14 to 0.04).
+- **Thud 1.13.3**: the five Bass presets set Level -24, so a loud hit adds only a faint thump (+6.0 dB to -18 dB on a synthetic hit train); Mix and Output glide. Two stale test limits (Pulse Thud -44.4 against -45 dB, 96 kHz super-saw CPU 18 % against 15 %) are open.
+- **Trim 0.4.1**: Mono Below and M/S on Surrounds fade in and out (switching Mono Below off stepped the output 3.8x the normal sample step, now 1.0x); a session's first Level and Delay values are taken at once; Mono Below's surround filter follows a sample-rate change; the status Out peak reads every channel (a mono track showed -INF); Auto Balance help says plain level. Test 157 checks.
+- **Scour 0.6.1** (fixes written for 0.4.1, rebased on 0.6.0): Ghost Out "Channels 3-4" on a mono or stereo track keeps the Ghosts in the mix (they were dropped); Freeze Print set from the start follows the noise for about 1.5 s before holding (it held an empty print and removed nothing). Test 243 checks. Open: presets reset Noise Print to Adaptive.
+- **Gurdy 0.7.1**: six song presets set Volume (135, 105, 58, 58, 64, 66): the 36 presets spanned 10.7 dB in mean level, now 4.9 dB. New tests/preset_audit.cpp.
+- **Ashes 0.5.1**: the painting handoff to the audio thread is atomic. New tests/preset_audit.cpp (also for Forged, which needs no change: 12 kits clean). **Open: the 0.5.0 presets still span 34.6 dB (Stone mouth, Lower the mask, Pressed page and Whispered tapestry near the limiter, Bell of the likeness at -31 dBFS); the agent's Output offsets were for the older presets and were not applied.**
+- **Blinkstep 0.5.0**: no fault found (56 checks, 31 presets in stereo, 5.1 and 7.1).
+- **Warband 2.2.1** (review): the engine's bank generation is read from the bank it takes (a bank could be freed while still read after rapid drops); getTailLengthSeconds uses a lock-free recruit count. Open: rebuildBank still resamples under bankLock.
+- **Apothecary 1.10.1** (review): a side effect needs a rise of 3 dB (was 1.5), so a programme change in the 10 s check no longer makes Auto Doctor revert a good fix.
+- **DownmixCheck 1.15.1** (review): a new issue counts as a side effect of a fix only if its badness is at least 1 and it is not another face of the same polarity fault (phase, mono, cancel). Open: in Bypass the flip toggle reads 0.
 
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.
