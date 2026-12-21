@@ -1,31 +1,56 @@
 #pragma once
 
 #include "ScourProcessor.h"
-#include "SkGameKit.h"
+#include "SkRite2.h"
+#include <functional>
 #include <vector>
 
-// Scour's window (0.1.0, the console): the glass holds the spectrum (what comes in, what goes out, and what each spectral module takes,
-// in its own colour, with the noise print and the hum's harmonics), with Morph, Order, Ghost Out | Noise Print, Learn, Freeze as cells.
-// Under it a card for each module: Remove, Ghost, On, Keep and what it is doing. EXTRAS: each module's own settings.
+// Scour's window (0.2.0, a Rite 2.0): the screen holds the chain (five nodes in the order they run; click one to pick it) over the
+// spectrum (in, out, what each spectral module takes in its colour, the print dashed, the hum's harmonics). The switch picks a module,
+// and the controls follow it: On, Keep | its two settings, then Ghost, Remove (big) and one more of its own as knobs. Order and
+// Ghost Out are cells, Learn is the pill, Morph and Output are at the foot. The gear holds the smoothing and the hum's fine tuning.
 // Drop a sound on the window: its spectrum becomes Denoise's print (Noise Print: Dropped).
-class ScourConsole : public sk::con::Console, public juce::FileDragAndDropTarget
+class ScourStage : public juce::Component
 {
 public:
-    static constexpr int kW = 900, kH = 624;
-    explicit ScourConsole (ScourProcessor& p);
-    void tick() override;
-    void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
+    explicit ScourStage (ScourProcessor& p) : typed (p) {}
+    void paint (juce::Graphics& g) override;
+    bool hitTest (int x, int y) override { juce::ignoreUnused (x); return y < kChainH; }   // only the chain takes clicks
+    void mouseDown (const juce::MouseEvent& e) override;
+    scr::Dsp::View view {};
+    bool haveView = false;
+    int selected = 0;
+    std::function<void (int)> onPick;
+    juce::String msg; int msgTicks = 0;
+    static constexpr int kChainH = 58;
+
+private:
+    void chain (juce::Graphics& g, juce::Rectangle<float> r);
+    void spectrum (juce::Graphics& g, juce::Rectangle<float> r);
+    juce::Point<float> nodeAt (int slot) const;
+    ScourProcessor& typed;
+};
+
+class ScourEditor : public sk::rite2::Editor, public juce::FileDragAndDropTarget
+{
+public:
+    explicit ScourEditor (ScourProcessor& p);
     bool isInterestedInFileDrag (const juce::StringArray& files) override;
     void filesDropped (const juce::StringArray& files, int, int) override;
 
+protected:
+    void tick() override;
+    void status (juce::String& s) override;
+    void footer (juce::String& left, juce::String& right) override;
+
 private:
-    void drawSpectrum (juce::Graphics& g, juce::Rectangle<float> r);
-    void drawStatus (juce::Graphics& g, juce::Rectangle<float> r, int module);
-    void moduleCard (int module, int x);
+    void pick (int module);
+    void flash (const juce::String& m, int ticks) { stage.msg = m; stage.msgTicks = ticks; }
 
     ScourProcessor& typed;
-    scr::Dsp::View view {};
-    bool haveView = false;
+    ScourStage stage;
+    int sel = 0;
+    sk::rite2::Cell *onCell = nullptr, *keepCell = nullptr, *setA = nullptr, *setB = nullptr;
+    sk::rite2::Knob *ghostK = nullptr, *removeK = nullptr, *moreK = nullptr;
     std::vector<float> pendingPrint; double pendingSr = 0.0; int sendPos = -1;   // a dropped sound's print, sent to the engine a piece at a time
-    juce::String msg; int msgTicks = 0;
 };
