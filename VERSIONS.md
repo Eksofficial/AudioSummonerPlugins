@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.9.0 |
 | | |  |  |
-| | | Atlas | 1.16.0 |
+| | | Atlas | 1.17.0 |
 | | | Cataclysm | 2.5.0 |
 | | | Orbit | 1.5.0 |
 | | | Gallows | 1.0.1 |
@@ -113,13 +113,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.14.3 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.0 | | |
-| Masonry | 1.22.0 | | |
+| Masonry | 1.22.1 | | |
 | Hollow | 1.21.0 | | |
 | Pan71 | 1.13.0 | Sieve | 1.13.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Atlas Dark | Light switch, Masonry room plan (2026-12-21): Atlas 1.17.0, Masonry 1.22.1
+Atlas has the standalones' Dark | Light switch (opt-in `GRIMOIRE_SWITCH` in `Grimoire.h`: a kit plugin with a Grimoire window keeps the two styles; it opens in Dark) and its colour is the Grimoire ember instead of gold, like the standalones. Masonry's room plan is parchment in Light, not a grey block. Checked by Linux screenshots only.
 
 ### Light mode for the rest of the plugins (2026-12-21): Biome 1.4.0, Cataclysm 2.6.0, Coven 1.10.0, Exorcist 2.4.0, Herald 1.9.0, Masquerade 2.4.0, Puppeteer 1.10.0, Revenant 2.4.0, Slumber 0.19.0, Castbound 1.20.0, Harbinger 1.24.0, Liturgy 1.19.0, Bramble 1.10.0, Crema 1.1.0, Hallmark 1.7.0, Leyline 1.9.0, Sieve 1.14.0, Changeling 1.17.0, Congregation 1.17.0, Farcall 3.4.0, Ono 1.13.0, Tongues 1.14.0, Wayfarer 1.13.0, BellOfSilence 1.8.0, Blinkstep 0.5.0, Reach 1.4.0, Reaver 2.4.0, Starchaser 1.5.0, Throng 1.2.0, Ashes 0.4.0, Carrion 0.8.0, Forged 0.7.0, Gurdy 0.7.0, Pestilence 0.6.0, Hollow 1.21.0, Masonry 1.22.0, Pan71 1.13.0, Apothecary 1.10.0, Scribe 1.5.0
 The parchment Light mode (`docs/design-system/light-skin.md`; `SK_LIGHT_PARCHMENT` or, for the standalones, `GRIMOIRE_LIGHT` in each `plugin.cmake`, the same `light-mode.txt`). Hand windows get the light key (`enableLightMode()`); the Rites (Hallmark, Congregation, Farcall, Ono, Tongues, Bell of Silence, Reach, Starchaser, Throng, Revenant) put their stage on a dark card on the paper like Aether; the Cantrips and the standalones follow the switch. Apothecary's bus card is paper in Light. Not done: Conflagration, Conflux, Sanctum, Atlas (art-based windows) and Trim and Scour (the Rite 2.0 window), which stay dark; the consoles keep their own skin. Checked by Linux screenshots only, never in a DAW.

@@ -434,7 +434,7 @@ void PlanView::paint (juce::Graphics& g)
     const float W = view.roomW, D = view.roomD;
     const auto tl = toPx (t, 0.0f, 0.0f), br = toPx (t, W, D);
     const juce::Rectangle<float> room (tl, br);
-    g.setColour (fab::body.withAlpha (0.45f));
+    g.setColour (grimoire::lightOn() ? grimoire::col::glow.withAlpha (0.85f) : fab::body.withAlpha (0.45f));   // (light: a parchment plan, not a grey block)
     g.fillRect (room);
 
     const int fw = focus != nullptr ? focus->shown() : -1;   // hovered / selected surface

@@ -3,7 +3,7 @@
 // definitions, could decide the style for every plugin: Vessel was drawn in the Classic gold, not its shipping lilac.
 extern "C" bool shotIsKitPlugin()
 {
-#ifdef GRIMOIRE_NO_CLASSIC
+#if defined (GRIMOIRE_NO_CLASSIC) && ! defined (GRIMOIRE_SWITCH)
     return true;
 #else
     return false;

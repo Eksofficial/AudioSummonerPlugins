@@ -11,3 +11,6 @@ summoner_add_plugin(Atlas Atls "Spatial|Reverb"
     ${CMAKE_CURRENT_LIST_DIR}/../../standalones/Hollow/Source/HollowDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/../../standalones/Upmix71/Source/FabUI.h
 )
+
+# light mode (docs/design-system/light-skin.md): the standalones' Dark | Light switch
+target_compile_definitions(Atlas PUBLIC GRIMOIRE_LIGHT=1 GRIMOIRE_SWITCH=1)

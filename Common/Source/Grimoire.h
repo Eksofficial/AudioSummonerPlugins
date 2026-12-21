@@ -22,6 +22,12 @@
 #ifndef GRIMOIRE_DEFAULT_STYLE
  #define GRIMOIRE_DEFAULT_STYLE 0
 #endif
+// GRIMOIRE_SWITCH: a kit plugin whose window is a Grimoire / fab window (Atlas) keeps the standalones' Dark | Light switch instead of the kit's
+// single Grimoire style, and opens in Dark.
+#ifdef GRIMOIRE_SWITCH
+ #undef GRIMOIRE_DEFAULT_STYLE
+ #define GRIMOIRE_DEFAULT_STYLE 0
+#endif
 
 #if __has_include (<GrimoireFonts.h>)
  #include <GrimoireFonts.h>
@@ -102,7 +108,7 @@ namespace grimoire
         return o;
     }
 
-   #ifdef GRIMOIRE_NO_CLASSIC
+   #if defined (GRIMOIRE_NO_CLASSIC) && ! defined (GRIMOIRE_SWITCH)
     // The kit's plugins (everything except the standalones) have no Classic style: always Grimoire, nothing read or saved.
     inline Style& currentRef()
     {
@@ -169,7 +175,7 @@ namespace grimoire
 
     inline void setStyle (Style s)
     {
-       #ifdef GRIMOIRE_NO_CLASSIC
+       #if defined (GRIMOIRE_NO_CLASSIC) && ! defined (GRIMOIRE_SWITCH)
         juce::ignoreUnused (s);
         return;
        #endif
