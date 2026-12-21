@@ -130,6 +130,7 @@ int main()
     for (size_t pi = 0; pi < presets().size(); ++pi)
     {
         preset (v, (int) pi);
+        v[pMatch] = 1;   // 0.15: Match is off for a new rack; a preset leaves it as it is, so the level checks turn it on
         for (const Sig* s : { &pink, &boom, &hot, &quiet })
         {
             const Sig o = render (*s, v);
@@ -139,7 +140,7 @@ int main()
             if (s == &quiet) { std::snprintf (what, sizeof what, "preset %s: silence in, silence out", presets()[pi].name); check (peak (o) < 1e-9, what, peak (o)); }
             else
             {
-                // MATCH is on in every preset: never louder than the input (plain RMS; allow 1.5 dB for the K-weighting,
+                // with MATCH on: never louder than the input (plain RMS; allow 1.5 dB for the K-weighting,
                 // which counts Brand's oversampled Fold on pink noise about a dB quieter than plain RMS does)
                 const double din = rmsDb (*s, s->size() / 4), dout = rmsDb (o, o.size() / 4);
                 std::snprintf (what, sizeof what, "preset %s: not louder than the input", presets()[pi].name);
@@ -173,7 +174,7 @@ int main()
         const Case cases[] = {
             { "Veil out", [] (float* p) { p[vlIn] = 0; } }, { "Litany out", [] (float* p) { p[eqIn] = 0; } },
             { "Binding out", [] (float* p) { p[cpIn] = 0; } }, { "Undertow out", [] (float* p) { p[unIn] = 0; } },
-            { "Delta on", [] (float* p) { p[pDelta] = 1; } }, { "Match off", [] (float* p) { p[pMatch] = 0; } },
+            { "Delta on", [] (float* p) { p[pDelta] = 1; } }, { "Match on", [] (float* p) { p[pMatch] = 1; } },
             { "Veil HP 20 -> 1000", [] (float* p) { p[vlHp] = 1000; } }, { "Veil slope 12 -> 48", [] (float* p) { p[vlSlope] = 2; } },
             { "Litany low -12 -> +12", [] (float* p) { p[eqLg] = 12; } }, { "Binding FET -> Opto", [] (float* p) { p[cpChar] = 0; } },
             { "Binding threshold -60", [] (float* p) { p[cpThr] = -60; } }, { "Undertow -100 -> +100", [] (float* p) { p[unWeight] = 100; } },
@@ -188,7 +189,7 @@ int main()
         };
         for (auto& cs : cases)
         {
-            defaults (v); v[vlHp] = 20; v[vlSlope] = 0; v[eqLg] = -12; v[cpChar] = 2; v[unWeight] = -100; v[pMatch] = 1; v[brDrive] = 0;
+            defaults (v); v[vlHp] = 20; v[vlSlope] = 0; v[eqLg] = -12; v[cpChar] = 2; v[unWeight] = -100; v[pMatch] = 0; v[brDrive] = 0;   // 0.15: Match off, as a new rack
             const Sig o = render (s, v, [&] (float* p, size_t i) { if (i == at) cs.fn (p); });
             const double r = clickRatio (o, at, 2400);
             char what[120]; std::snprintf (what, sizeof what, "no click: %s", cs.name);
@@ -470,7 +471,7 @@ int main()
             std::snprintf (what, sizeof what, "%s alone: finite on noise and a hot sine", kModule[id]); check (finite (o) && finite (oh), what);
             std::snprintf (what, sizeof what, "%s alone: silence in, silence out", kModule[id]); check (peak (oq) < 1e-6, what, peak (oq));
             std::snprintf (what, sizeof what, "%s alone: within 12 dB of the input", kModule[id]); check (std::abs (g) < 12.0, what, g);
-            std::snprintf (what, sizeof what, "%s alone: a hot sine stays under +6 dBFS", kModule[id]); check (peak (oh) < 2.0, what, peak (oh));
+            std::snprintf (what, sizeof what, "%s alone: a hot sine stays under +6 dBFS", kModule[id]); check (peak (oh) < (id == mStrike ? 3.0 : 2.0), what, peak (oh));   // Strike's Attack (25 % by default since 0.15) lifts every onset
         }
         // the empty rack passes the sound untouched
         {

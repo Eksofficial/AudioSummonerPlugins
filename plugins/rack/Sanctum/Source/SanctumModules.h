@@ -84,11 +84,25 @@ namespace snc::an
 
     //==========================================================================
     // tanh with a bias (even harmonics) and first-order antiderivative anti-aliasing. DC from the bias is taken off.
+    // First-order antiderivative anti-aliasing averages the curve over the last two samples, so for a small signal it is
+    // the two-sample mean (1 + z^-1) / 2: -1.2 dB at 8 kHz, -3 at 12, -6 at 16, -10 at 19 (at 48 kHz), in every stage that
+    // uses it. Until 0.15 nothing made up for it, and a chain of cards lost 15 dB at 12 kHz before any control was turned.
+    // FLAT: a one-pole lift after the stage, (1 + r) / (1 + r z^-1), with r = 0.65: together with the mean, within 0.6 dB
+    // to 16 kHz and 1.5 dB at 19 kHz, unity at DC, and never above unity for a small signal (so a loop stays stable).
+    constexpr double kFlatR = 0.65;
+    struct Flat
+    {
+        double y1 = 0.0;
+        void reset() { y1 = 0.0; }
+        double run (double y) { y1 = (1.0 + kFlatR) * y - kFlatR * y1; return y1; }
+    };
+
     struct Sat
     {
         double x1 = 0.0, bias = 0.0, dc = 0.0;
+        Flat flat;
         static double logCosh (double x) { const double a = std::abs (x); return a + std::log1p (std::exp (-2.0 * a)) - 0.69314718055994531; }
-        void reset() { x1 = 0.0; }
+        void reset() { x1 = 0.0; flat.reset(); }
         double shape (double x)   // x already scaled; returns tanh (x + bias) - tanh (bias), anti-aliased
         {
             const double u = x + bias, u1 = x1 + bias;
@@ -97,7 +111,7 @@ namespace snc::an
             if (std::abs (d) < 1.0e-6) y = std::tanh (0.5 * (u + u1));
             else y = (logCosh (u) - logCosh (u1)) / d;
             x1 = x;
-            return y - std::tanh (bias);
+            return flat.run (y - std::tanh (bias));
         }
     };
 
@@ -200,17 +214,20 @@ namespace snc::an
 
     //==========================================================================
     // First-order antiderivative anti-aliasing for any curve f with antiderivative F (both zero at 0).
+    // 0.15: with FLAT after it (see Sat), unless flat is false (a stage that only ever sees the lows).
     struct Adaa
     {
         double x1 = 0.0;
-        void reset() { x1 = 0.0; }
+        bool flat = true;
+        Flat lift;
+        void reset() { x1 = 0.0; lift.reset(); }
         template <typename Fn, typename Fi>
         double run (double x, Fn f, Fi F)
         {
             const double d = x - x1;
             const double y = std::abs (d) < 1.0e-6 ? f (0.5 * (x + x1)) : (F (x) - F (x1)) / d;
             x1 = x;
-            return y;
+            return flat ? lift.run (y) : y;
         }
     };
 
@@ -288,7 +305,7 @@ namespace snc::an
     {
         double lp = 0.0, c = 0.01, fb = 0.0, beta = 0.3;
         Adaa a;
-        void prepare (double rate, double hz = 120.0, double memory = 0.3) { c = onePoleCoef (1.0 / (2.0 * kPi * hz), rate); beta = memory; reset(); }
+        void prepare (double rate, double hz = 120.0, double memory = 0.3) { c = onePoleCoef (1.0 / (2.0 * kPi * hz), rate); beta = memory; a.flat = false; reset(); }   // the core only hears the lows
         void reset() { lp = fb = 0.0; a.reset(); }
         // drive >= 1: how hard the core is pushed (1: it only starts to round on very hot lows)
         double process (double x, double drive, double sag = 0.0)
@@ -704,7 +721,7 @@ namespace snc::an
             // the tremble: the supply's ripple and a nervous wander ride on the control voltage, more the harder it works
             ripPh += ripW; if (ripPh > 2.0 * kPi) ripPh -= 2.0 * kPi;
             const double tr = gTrem.v * std::min (1.0, env / 9.0);
-            grDb = env * (1.0 + tr * (0.35 * std::sin (ripPh) + 0.5 * nerve.tick()));
+            grDb = std::max (0.0, env * (1.0 + tr * (0.9 * std::sin (ripPh) + 1.2 * nerve.tick())));   // 0.15: about 2.5 times (was 0.35 and 0.5)
             avgGr += autoC * (grDb - avgGr);
             meterGr = std::max (grDb, meterGr * 0.9997);
 
@@ -1579,7 +1596,7 @@ namespace snc::an
     };
 
     //==========================================================================
-    // MATCH: the output held at the input's loudness (K-weighted, about 400 ms), turned down only.
+    // MATCH: the output held at the input's loudness (K-weighted, about 400 ms), both ways (0.15; it was down only).
     class Match
     {
     public:
@@ -1588,6 +1605,9 @@ namespace snc::an
             rate = r;
             msC = onePoleCoef (0.4, r);
             gC = onePoleCoef (0.25, r);
+            gDownC = onePoleCoef (0.06, r);   // 0.15: it pulls a sudden jump down quickly, and lifts slowly
+            pkRel = std::exp (-1.0 / (1.0 * r));
+            capDown = onePoleCoef (0.0005, r); capUp = onePoleCoef (0.25, r);
             // K-weighting: a high shelf (+4 dB from about 1.7 kHz) and a high pass at 38 Hz
             for (auto* k : { &kin, &kout })
             {
@@ -1596,7 +1616,7 @@ namespace snc::an
             }
             reset();
         }
-        void reset() { kin.reset(); kout.reset(); msIn = msOut = 0.0; gain = 1.0; }
+        void reset() { kin.reset(); kout.reset(); msIn = msOut = 0.0; gain = 1.0; pkIn = pkOut = 0.0; cap = 1.0; }
         double weigh (bool input, const double* x, int n)
         {
             auto& k = input ? kin : kout;
@@ -1604,20 +1624,33 @@ namespace snc::an
             for (int c = 0; c < std::min (n, 2); ++c) { const double y = k.hp.process (k.shelf.process (x[c], c), c); s += y * y; }
             return s;
         }
-        // call once a frame with the dry input and the chain's output; returns the gain to apply (<= 1)
+        // call once a frame with the dry input and the chain's output; returns the gain to apply
+        // (0.15: both ways, up to +12 dB, so a chain that cuts is not simply heard as quieter; it was down only)
         double next (const double* in, const double* outp, int n)
         {
             msIn += msC * (weigh (true, in, n) - msIn);
             msOut += msC * (weigh (false, outp, n) - msOut);
             double want = 1.0;
-            if (msIn > 1.0e-9 && msOut > 1.0e-12) want = std::min (1.0, std::sqrt (msIn / msOut));
+            if (msIn > 1.0e-9 && msOut > 1.0e-12) want = std::min (kUp, std::sqrt (msIn / msOut));
             else if (msIn <= 1.0e-9) want = gain;   // silence in: hold
-            gain += gC * (want - gain);
-            return gain;
+            gain += (want < gain ? gDownC : gC) * (want - gain);
+            // a lift never takes the peaks past the input's own (held for a second): a quiet chain comes back up, a
+            // limited one stays under its ceiling
+            double ai = 0.0, ao = 0.0;
+            for (int c = 0; c < std::min (n, 8); ++c) { ai = std::max (ai, std::abs (in[c])); ao = std::max (ao, std::abs (outp[c])); }
+            pkIn = ai > pkIn ? ai : pkIn * pkRel;
+            pkOut = ao > pkOut ? ao : pkOut * pkRel;
+            const double capT = pkOut > 1.0e-9 ? std::max (1.0, pkIn / pkOut) : kUp;
+            cap += (capT < cap ? capDown : capUp) * (capT - cap);
+            double g = std::min (gain, cap);
+            if (g > 1.0 && ao * g > pkIn) g = std::max (1.0, pkIn / ao);   // and at once, should a peak come faster than the cap
+            return g;
         }
     private:
+        static constexpr double kUp = 3.981071705534972;   // +12 dB at most
         struct K { Svf shelf, hp; void reset() { shelf.reset(); hp.reset(); } };
-        double rate = 48000.0, msC = 0.0001, gC = 0.0001, msIn = 0.0, msOut = 0.0, gain = 1.0;
+        double rate = 48000.0, msC = 0.0001, gC = 0.0001, gDownC = 0.001, msIn = 0.0, msOut = 0.0, gain = 1.0;
+        double pkIn = 0.0, pkOut = 0.0, pkRel = 0.9999, cap = 1.0, capDown = 0.01, capUp = 0.0001;
         K kin, kout;
     };
 }

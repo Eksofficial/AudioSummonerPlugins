@@ -182,8 +182,9 @@ Console-based modules take the console's engine with fewer controls; new ones ar
 Binding is the clean one since 0.9.0 (its characters differ in movement only), which keeps it apart from Shackle (colour), Flagellant (character) and Covenant (bus).
 
 ## Chain features
-- **DELTA:** the whole chain against the dry input. **MATCH:** the output held at the input's loudness (as Matterize's MATCH: K-weighted, turned down
-  only). Both work on the whole chain, not per module.
+- **DELTA:** the whole chain against the dry input. **MATCH:** the output held at the input's loudness (as Matterize's MATCH: K-weighted). Since 0.15
+  it is off for a new rack and works both ways (up to +12 dB, never past the input's own peaks); it was on and turned down only, which
+  took the level out of every boost. Both work on the whole chain, not per module.
 - **Per-module meters** (gain reduction, cut, harmonics, level) so gain staging can be read along the case.
 - **Chain presets** by asset type, plus the user's own (files, as Conflagration's MY PRESETS). A module preset (`< rite >`) recalls one module.
 - **LISTEN AND SET** (to build after 1.0 if it holds up): play the sound, Sanctum picks a chain preset and sets the main control of each module, with reasons,

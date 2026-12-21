@@ -4,6 +4,7 @@
 // bays (slot1..slot8, saved with the session, not automated), a twist on each of the first eight, and the rack's birth
 // (Moon, Age). New parameters go on the end, so sessions and presets from 0.3 load as they were.
 
+#include <algorithm>
 #include "SkParams.h"
 
 namespace snc
@@ -107,7 +108,7 @@ namespace snc
         sk::cont   ("input",   "Input",        -24.0f, 24.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("output",  "Output",       -24.0f, 24.0f, 0.1f, 0.0f, 1, "dB"),
         sk::toggle ("delta",   "Delta",        false),
-        sk::toggle ("match",   "Match",        true),
+        sk::toggle ("match",   "Match",        false),   // 0.15: off for a new rack (it was on, and turned every boost back down)
         sk::toggle ("lowlat",  "Low Latency",  false),
         sk::choice ("monitor", "Monitor",      kMonitor, 0),
         sk::cont   ("blend",   "Chapel Blend", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
@@ -168,7 +169,7 @@ namespace snc
 
         sk::toggle ("lm_in",     "Measure In",         true),
         sk::choice ("lm_target", "Measure Target",     kTarget, 2),
-        sk::cont   ("lm_gain",   "Measure Gain",       -12.0f, 24.0f, 0.1f, 4.0f, 1, "dB"),
+        sk::cont   ("lm_gain",   "Measure Gain",       -12.0f, 24.0f, 0.1f, 6.0f, 1, "dB"),   // 0.15: 6 (was 4, and never reached the ceiling)
         sk::cont   ("lm_ceil",   "Measure Ceiling",    -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
         sk::cont   ("lm_rel",    "Measure Release",    1.0f, 500.0f, 1.0f, 60.0f, 0, "ms", 60.0f),
         sk::cont   ("lm_look",   "Measure Look-ahead", 0.0f, 5.0f, 0.1f, 1.5f, 1, "ms"),
@@ -195,21 +196,21 @@ namespace snc
         slotParam ("slot8", "Bay VIII", mMeasure),
 
         sk::toggle ("vg_in",     "Vigil In",        true),
-        sk::cont   ("vg_thr",    "Vigil Threshold", -80.0f, 0.0f, 0.1f, -50.0f, 1, "dB"),
+        sk::cont   ("vg_thr",    "Vigil Threshold", -80.0f, 0.0f, 0.1f, -40.0f, 1, "dB"),   // 0.15: -40 (was -50)
         sk::cont   ("vg_range",  "Vigil Range",     0.0f, 80.0f, 0.1f, 40.0f, 1, "dB"),
         sk::cont   ("vg_rel",    "Vigil Release",   5.0f, 2000.0f, 1.0f, 150.0f, 0, "ms", 200.0f),
         sk::cont   ("vg_darken", "Vigil Darken",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("vg_key",    "Vigil Key",       20.0f, 2000.0f, 1.0f, 80.0f, 0, "Hz", 200.0f),
 
         sk::toggle ("se_in",   "Seal In",      true),
-        sk::cont   ("se_gain", "Seal Gain",    0.0f, 24.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("se_gain", "Seal Gain",    0.0f, 24.0f, 0.1f, 6.0f, 1, "dB"),   // 0.15: 6 (was 0: it never touched the ceiling)
         sk::cont   ("se_ceil", "Seal Ceiling", -12.0f, 0.0f, 0.1f, -0.3f, 1, "dB"),
         sk::cont   ("se_rel",  "Seal Release", 1.0f, 1000.0f, 1.0f, 120.0f, 0, "ms", 120.0f),
         sk::cont   ("se_wax",  "Seal Wax",     0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
 
         sk::toggle ("st_in",      "Strike In",      true),
-        sk::cont   ("st_attack",  "Strike Attack",  -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
-        sk::cont   ("st_sustain", "Strike Sustain", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("st_attack",  "Strike Attack",  -100.0f, 100.0f, 1.0f, 25.0f, 0, "%"),   // 0.15: 25 (was 0: the card did nothing)
+        sk::cont   ("st_sustain", "Strike Sustain", -100.0f, 100.0f, 1.0f, -20.0f, 0, "%"),   // 0.15: -20 (was 0)
         sk::cont   ("st_speed",   "Strike Speed",   1.0f, 100.0f, 0.1f, 10.0f, 1, "ms", 15.0f),
         sk::cont   ("st_anvil",   "Strike Anvil",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("st_tune",    "Strike Tune",    40.0f, 2000.0f, 1.0f, 220.0f, 0, "Hz", 300.0f),
@@ -247,7 +248,7 @@ namespace snc
         sk::cont   ("sh_mix",     "Shackle Mix",     0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
 
         sk::toggle ("cv_in",      "Covenant In",        true),
-        sk::cont   ("cv_thr",     "Covenant Threshold", -40.0f, 0.0f, 0.1f, -12.0f, 1, "dB"),
+        sk::cont   ("cv_thr",     "Covenant Threshold", -40.0f, 0.0f, 0.1f, -24.0f, 1, "dB"),   // 0.15: -24 (was -12: it barely worked)
         sk::choice ("cv_ratio",   "Covenant Ratio",     kCvRatio, 1),
         sk::choice ("cv_attack",  "Covenant Attack",    kCvAtt, 3),
         sk::choice ("cv_release", "Covenant Release",   kCvRel, 4),
@@ -265,26 +266,26 @@ namespace snc
 
         sk::toggle ("sr_in",      "Shear In",      true),
         sk::choice ("sr_type",    "Shear Edge",    kEdge, 0),
-        sk::cont   ("sr_input",   "Shear Input",   -12.0f, 24.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("sr_input",   "Shear Input",   -12.0f, 24.0f, 0.1f, 6.0f, 1, "dB"),   // 0.15: 6 (was 0: nothing reached the ceiling)
         sk::cont   ("sr_ceil",    "Shear Ceiling", -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
         sk::cont   ("sr_output",  "Shear Output",  -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("sr_shatter", "Shear Shatter", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
 
         sk::toggle ("wg_in",    "Wings In",        true),
-        sk::cont   ("wg_width", "Wings Width",     0.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("wg_width", "Wings Width",     0.0f, 200.0f, 1.0f, 140.0f, 0, "%"),   // 0.15: 140 (was 100: unchanged)
         sk::cont   ("wg_bass",  "Wings Bass Mono", 0.0f, 400.0f, 1.0f, 0.0f, 0, "Hz"),
         sk::cont   ("wg_flap",  "Wings Flap",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("wg_rate",  "Wings Rate",      0.02f, 2.0f, 0.01f, 0.15f, 2, "Hz", 0.3f),
         sk::toggle ("wg_mono",  "Wings Mono",      false),
 
         sk::toggle ("ab_in",    "Absolve In",    true),
-        sk::cont   ("ab_depth", "Absolve Depth", 0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont   ("ab_depth", "Absolve Depth", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),   // 0.15: 60 (was 40)
         sk::choice ("ab_focus", "Absolve Focus", kFocus, 0),
         sk::cont   ("ab_speed", "Absolve Speed", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont   ("ab_sharp", "Absolve Sharp", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
 
         sk::toggle ("pg_in",       "Pilgrim In",       true),
-        sk::cont   ("pg_distance", "Pilgrim Distance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pg_distance", "Pilgrim Distance", 0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),   // 0.15: 25 (was 0: unchanged)
         sk::cont   ("pg_air",      "Pilgrim Air",      0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont   ("pg_wander",   "Pilgrim Wander",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("pg_side",     "Pilgrim Side",     -100.0f, 100.0f, 1.0f, 0.0f, 0, ""),
@@ -305,9 +306,32 @@ namespace snc
 
     // Chain presets: "Category, Name" (the window's preset menu has a submenu for each category). The first ten keep their places
     // (sessions remember a preset by its number). A card that is not in the default chain comes in with its slot value.
+    // 0.15 moved some defaults so a card works the moment it is dropped in (a preset rides the default of what it does not
+    // set). Presets made before keep their sound: each gets the old value of every moved default it does not set itself.
+    struct OldDefault { int param; float value; };
+    inline const std::vector<OldDefault>& oldDefaults()
+    {
+        static const std::vector<OldDefault> v = { { lmGain, 4.0f }, { vgThr, -50.0f }, { seGain, 0.0f }, { stAttack, 0.0f }, { stSustain, 0.0f },
+                                                   { cvThr, -12.0f }, { srInput, 0.0f }, { wgWidth, 100.0f }, { abDepth, 40.0f }, { pgDistance, 0.0f } };
+        return v;
+    }
+    // only: the controls a preset may set (all of them for a chain preset, -1; a card's own for a card preset)
+    inline void keepOldDefaults (std::vector<std::pair<int, float>>& vals, const std::vector<int>* only = nullptr)
+    {
+        for (const auto& o : oldDefaults())
+        {
+            if (only != nullptr && std::find (only->begin(), only->end(), o.param) == only->end()) continue;
+            bool set = false;
+            for (const auto& kv : vals) if (kv.first == o.param) set = true;
+            if (! set) vals.push_back ({ o.param, o.value });
+        }
+    }
+
     inline const std::vector<sk::Preset>& presets()
     {
-        static const std::vector<sk::Preset> p =
+        static const std::vector<sk::Preset> p = []
+        {
+        std::vector<sk::Preset> p =
         {
             { "Dialogue, Clean and Close", {} },
             { "Dialogue, Radio Far",   { { vlHp, 300 }, { vlLp, 4500 }, { vlDrive, 35 }, { eqPg, 4 }, { brType, 3 }, { brDrive, 55 }, { brMix, 80 }, { unIn, 0 }, { rvIn, 0 } } },
@@ -449,28 +473,28 @@ namespace snc
             { "Space, Frozen Hall", { { hsIn, 0 }, { brIn, 0 }, { unIn, 0 }, { rvRoom, 2 }, { rvSize, 80 }, { rvDecay, 8 }, { rvFreeze, 1 }, { rvPre, 30 }, { pBlend, 35 } } },
             { "Space, Ducked Hall", { { vlHp, 80 }, { hsAmt, 50 }, { brIn, 0 }, { unIn, 0 }, { cpChar, 1 }, { rvRoom, 1 }, { rvSize, 70 }, { rvDecay, 2.6f }, { rvDuck, 1 }, { pBlend, 40 } } },
             // 0.10: one card alone in the rack, pushed so you hear what it does, with a clean Measure (Gain 0) last as the safety (Kristoff: to show each card by itself)
-            { "Showcase, Veil", { { slot1, mVeil }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { vlHp, 180 }, { vlLp, 4500 }, { vlSlope, 2 }, { vlDrive, 70 }, { vlHaunt, 70 } } },
+            { "Showcase, Veil", { { slot1, mVeil }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 6 }, { vlHp, 180 }, { vlLp, 4500 }, { vlSlope, 2 }, { vlDrive, 70 }, { vlHaunt, 70 } } },
             { "Showcase, Litany", { { slot1, mLitany }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { eqHg, 6 }, { eqHf, 9000 }, { eqPg, 5 }, { eqPf, 2800 }, { eqBg, -5 }, { eqBf, 300 }, { eqLg, 6 }, { eqLf, 80 }, { eqSwing, 70 } } },
             { "Showcase, Hush", { { slot1, mHush }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { hsFreq, 6500 }, { hsAmt, 85 }, { hsMercy, 40 } } },
-            { "Showcase, Binding", { { slot1, mBinding }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { cpChar, 2 }, { cpThr, -32 }, { cpRatio, 8 }, { cpAtt, 2 }, { cpRel, 80 }, { cpTremble, 40 } } },
-            { "Showcase, Brand", { { slot1, mBrand }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { brType, 1 }, { brDrive, 70 }, { brTone, 20 }, { brMix, 100 }, { brHunger, 60 } } },
+            { "Showcase, Binding", { { slot1, mBinding }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { cpChar, 2 }, { cpThr, -32 }, { cpRatio, 8 }, { cpAtt, 2 }, { cpRel, 80 }, { cpTremble, 60 }, { cpMake, 3 } } },
+            { "Showcase, Brand", { { slot1, mBrand }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { brType, 1 }, { brDrive, 90 }, { brTone, 20 }, { brMix, 100 }, { brHunger, 60 } } },
             { "Showcase, Undertow", { { slot1, mUndertow }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { unWeight, 40 }, { unTune, 60 }, { unRoom, 60 }, { unPull, 45 } } },
             { "Showcase, Apse", { { slot1, mEmpty }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mApse }, { slot8, mMeasure }, { lmGain, 0 }, { rvRoom, 2 }, { rvSize, 85 }, { rvDecay, 4.5f }, { rvPre, 30 }, { rvSeance, 60 }, { pBlend, 55 } } },
             { "Showcase, Measure", { { slot1, mMeasure }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mEmpty }, { lmGain, 12 }, { lmCeil, -1 }, { lmIron, 70 } } },
-            { "Showcase, Vigil", { { slot1, mVigil }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { vgThr, -30 }, { vgRange, 60 }, { vgRel, 120 }, { vgDarken, 80 } } },
+            { "Showcase, Vigil", { { slot1, mVigil }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { vgThr, -22 }, { vgRange, 70 }, { vgRel, 60 }, { vgDarken, 80 } } },
             { "Showcase, Seal", { { slot1, mSeal }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { seGain, 12 }, { seCeil, -1 }, { seRel, 80 }, { seWax, 80 } } },
             { "Showcase, Strike", { { slot1, mStrike }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { stAttack, 80 }, { stSustain, -60 }, { stSpeed, 12 }, { stAnvil, 50 }, { stTune, 330 } } },
-            { "Showcase, Choir", { { slot1, mChoir }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { chVoices, 3 }, { chRate, 0.8f }, { chDepth, 70 }, { chWidth, 100 }, { chAge, 60 }, { chMix, 60 } } },
+            { "Showcase, Choir", { { slot1, mChoir }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { chVoices, 3 }, { chRate, 0.8f }, { chDepth, 90 }, { chWidth, 100 }, { chAge, 60 }, { chMix, 70 } } },
             { "Showcase, Echoes", { { slot1, mEchoes }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { ecTime, 380 }, { ecFb, 55 }, { ecTone, -30 }, { ecWear, 60 }, { ecScatter, 40 }, { ecPing, 1 }, { ecMix, 40 } } },
             { "Showcase, Gilding", { { slot1, mGilding }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { gdLowBoost, 7 }, { gdLowAtten, 4 }, { gdLowFreq, 2 }, { gdHighBoost, 6 }, { gdHighFreq, 4 }, { gdHighAtten, 2 } } },
-            { "Showcase, Shackle", { { slot1, mShackle }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { shSqueeze, 75 }, { shSpeed, 1 }, { shStrain, 70 }, { shRattle, 50 }, { shMix, 100 } } },
-            { "Showcase, Covenant", { { slot1, mCovenant }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { cvThr, -24 }, { cvRatio, 2 }, { cvAttack, 1 }, { cvRelease, 4 }, { cvMix, 100 }, { cvOath, 1 } } },
+            { "Showcase, Shackle", { { slot1, mShackle }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 3 }, { shSqueeze, 75 }, { shSpeed, 1 }, { shStrain, 70 }, { shRattle, 50 }, { shMix, 100 } } },
+            { "Showcase, Covenant", { { slot1, mCovenant }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 4 }, { cvThr, -24 }, { cvRatio, 2 }, { cvAttack, 1 }, { cvRelease, 4 }, { cvMix, 100 }, { cvOath, 1 } } },
             { "Showcase, Scroll", { { slot1, mScroll }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { scDrive, 75 }, { scWow, 50 }, { scFlutter, 45 }, { scBump, 70 }, { scHiss, 30 }, { scSpeed, 0 }, { scAge, 40 } } },
             { "Showcase, Shear", { { slot1, mShear }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { srType, 1 }, { srInput, 12 }, { srCeil, -3 }, { srShatter, 50 } } },
-            { "Showcase, Wings", { { slot1, mWings }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { wgWidth, 180 }, { wgBass, 150 }, { wgFlap, 60 }, { wgRate, 0.25f } } },
+            { "Showcase, Wings", { { slot1, mWings }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { wgWidth, 200 }, { wgBass, 150 }, { wgFlap, 80 }, { wgRate, 0.25f } } },
             { "Showcase, Absolve", { { slot1, mAbsolve }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { abDepth, 90 }, { abFocus, 0 }, { abSpeed, 60 }, { abSharp, 70 } } },
-            { "Showcase, Pilgrim", { { slot1, mPilgrim }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { pgDistance, 40 }, { pgAir, 70 }, { pgWander, 45 }, { pgSide, -30 } } },
-            { "Showcase, Flagellant", { { slot1, mFlagellant }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { flVow, -30 }, { flPenance, 8 }, { flOmen, 3 }, { flAbsolution, 250 }, { flTithe, 9 }, { flVoice, 1 }, { flSacrifice, 1 } } },
+            { "Showcase, Pilgrim", { { slot1, mPilgrim }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 3 }, { pgDistance, 40 }, { pgAir, 70 }, { pgWander, 45 }, { pgSide, -30 } } },
+            { "Showcase, Flagellant", { { slot1, mFlagellant }, { slot2, mEmpty }, { slot3, mEmpty }, { slot4, mEmpty }, { slot5, mEmpty }, { slot6, mEmpty }, { slot7, mEmpty }, { slot8, mMeasure }, { lmGain, 0 }, { flVow, -30 }, { flPenance, 8 }, { flOmen, 3 }, { flAbsolution, 250 }, { flTithe, 17 }, { flVoice, 1 }, { flSacrifice, 1 } } },
 
             // ---- Peasant (0.12): gritty, earthy chains for folk-metal and medieval-story sound; built from the existing cards, nothing new
             { "Peasant, Scroll Reader", { { vlHp, 100 }, { vlLp, 9000 }, { eqLg, 1 }, { eqBg, 1.5f }, { eqBf, 250 }, { eqPg, 2.5f }, { hsAmt, 50 }, { cpChar, 0 }, { cpThr, -24 }, { cpRatio, 3 }, { brType, 0 }, { brDrive, 30 }, { slot6, mScroll }, { scDrive, 40 }, { scWow, 30 }, { scFlutter, 25 }, { scHiss, 20 }, { scSpeed, 0 }, { scAge, 40 }, { rvRoom, 0 }, { rvDecay, 1.4f }, { pBlend, 20 }, { gAge, 2 } } },
@@ -484,6 +508,9 @@ namespace snc
             { "Peasant, Village Fair Bus", { { vlHp, 40 }, { eqHg, 2.5f }, { eqBg, -1 }, { cpChar, 3 }, { cpRatio, 2 }, { cpThr, -14 }, { brType, 0 }, { brDrive, 25 }, { slot6, mWings }, { wgWidth, 130 }, { wgBass, 120 }, { wgFlap, 15 }, { rvRoom, 1 }, { rvDecay, 1.1f }, { pBlend, 15 }, { lmTarget, 1 } } },
             { "Peasant, Goat Return Vocal", { { vlHp, 80 }, { eqLg, 2 }, { eqPg, 3 }, { hsAmt, 60 }, { cpChar, 2 }, { cpRatio, 6 }, { brType, 5 }, { brDrive, 50 }, { slot6, mChoir }, { chVoices, 3 }, { chRate, 0.15f }, { chDepth, 60 }, { chWidth, 90 }, { chAge, 60 }, { chMix, 45 }, { slot7, mEchoes }, { ecTime, 340 }, { ecFb, 40 }, { ecTone, -50 }, { ecWear, 40 }, { ecPing, 1 }, { ecMix, 100 }, { pBlend, 18 }, { gAge, 2 } } },
         };
+        for (auto& q : p) keepOldDefaults (q.values);
+        return p;
+        }();
         return p;
     }
 
@@ -752,6 +779,11 @@ namespace snc
                 { "Parallel Mercy", { { flCommunion, 40 }, { flVow, -30 }, { flPenance, 8 } } },
                 { "Heavy Guilt", { { flVow, -30 }, { flPenance, 10 }, { flAbsolution, 600 } } },
             };
+            for (int m = 1; m < kNumModules; ++m)
+            {
+                const auto own = moduleParams (m);
+                for (auto& q : a[(size_t) m]) keepOldDefaults (q.values, &own);
+            }
             return a;
         }();
         static const std::vector<ModPreset> none;
@@ -765,7 +797,7 @@ namespace snc
             case pInput:  return "Level into the rack.";
             case pOutput: return "Level out of the rack.";
             case pDelta:  return "Hear only what the whole chain changes (the chain against the dry sound).";
-            case pMatch:  return "Holds the output at the input's loudness, so you judge the chain and not the level.";
+            case pMatch:  return "Holds the output at the input's loudness, up or down (up to 12 dB), so you judge the chain and not the level. Off by default.";
             case pLowLat: return "Measure drops its look-ahead, so the plugin adds no delay (the limiter then catches a peak as it arrives).";
             case pMonitor: return "How you listen: stereo, or a surround track folded to headphones (Binaural), to a matrix (Lo/Ro, Lt/Rt) or to one speaker.";
             case pBlend:  return "How much of the Side Chapel (the parallel lane through Apse) comes back into the chain.";
@@ -797,7 +829,7 @@ namespace snc
             case rvMix:   return "Apse: the room against the dry sound inside the Side Chapel. At 100 % only the room comes back (Blend sets how much).";
             case rvDuck:  return "Apse: the room steps back 9 dB while the sound plays and comes back in the gaps.";
             case rvFreeze: return "Apse: the tail holds for as long as this is on; nothing new goes in.";
-            case lmTarget: return "Measure: the loudness the screen reads against (short-term LUFS). It does not change the sound; Gain does.";
+            case lmTarget: return "Measure: a guide, the loudness the screen reads against (short-term LUFS). It does not change the sound: turn Gain until the reading sits on it.";
             case lmGain:  return "Measure: level into the limiter.";
             case lmCeil:  return "Measure: the peak the output never passes.";
             case lmRel:   return "Measure: how quickly the limiter lets go.";

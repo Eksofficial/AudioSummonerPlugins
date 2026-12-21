@@ -41,7 +41,7 @@ namespace snc
             float grDb = 0.0f;      // Binding's gain reduction (positive dB)
             float underDb = 0.0f;   // what Undertow does to the lows (dB, negative = held back)
             float veilHeat = 0.0f;  // how much Veil's drive adds (0..about 0.3)
-            float matchDb = 0.0f;   // MATCH's gain (dB, <= 0)
+            float matchDb = 0.0f;   // MATCH's gain (dB, -inf..+12; 0.15: both ways)
             float hushDb = 0.0f;    // what Hush takes off the top (positive dB)
             float brandHeat = 0.0f; // how much Brand adds (0..about 0.3)
             float apseLevel = 0.0f; // how much the room rings (linear)

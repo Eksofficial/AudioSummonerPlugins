@@ -332,8 +332,8 @@ namespace snc::an
             const double norm = 1.0 / std::sqrt ((double) nv);
             const double age = gAge.v;
             const double gate = std::min (1.0, lvl * 30.0);
-            const double grit = (0.0008 * rng.next() + 0.0005 * std::sin (ph[0] * 9000.0)) * age * gate;   // clock noise and whine
-            const double k = 1.0 + 3.0 * age;
+            const double grit = (0.0024 * rng.next() + 0.0015 * std::sin (ph[0] * 9000.0)) * age * gate;   // clock noise and whine (0.15: three times)
+            const double k = 1.0 + 6.0 * age;   // 0.15: the bucket brigade overloads twice as hard
             wl = tn[0].run ((lp.process (wl * norm, 0) + grit) * k) / k;
             wr = tn[1].run ((lp.process (wr * norm, 1) + grit) * k) / k;
             if (mix <= 0.0) return;
@@ -584,10 +584,10 @@ namespace snc::an
             // vari-mu: the ratio grows with how far over it is (about 1.5:1 at first, nearly 6:1 deep in)
             const double want = over > 0.0 ? over * (1.0 - 1.0 / (1.5 + 0.18 * over)) : 0.0;
             const double norm = std::min (1.0, gr / 12.0);
-            const double relC = onePoleCoef (relS / (1.0 + 5.0 * prm.strain / 100.0 * norm), rate);
+            const double relC = onePoleCoef (relS / (1.0 + 15.0 * prm.strain / 100.0 * norm), rate);   // 0.15: three times the breath (was 5)
             gr += (want > gr ? attC : relC) * (want - gr);
             const double rat = prm.rattle / 100.0;
-            const double shook = gr * (1.0 + 0.4 * rat * norm * shake.tick());
+            const double shook = std::max (0.0, gr * (1.0 + 1.2 * rat * norm * shake.tick()));   // 0.15: three times the shake (was 0.4)
             meter = shook;
             const double make = drive * 0.45 - 0.4 * sag();
             const double gl = dbToLin (make - shook);
@@ -766,8 +766,10 @@ namespace snc::an
             static const double ipsMul[3] = { 1.6, 1.0, 0.6 };
             const double sp = ipsMul[std::clamp (prm.speed, 0, 2)];
             ph += 0.55 * mul (1) / rate; if (ph >= 1.0) ph -= 1.0;
-            const double w = prm.wow / 100.0 * sp * (0.6 * std::sin (2.0 * kPi * ph) + 0.6 * dr() * wowD.tick());
-            const double fl = prm.flutter / 100.0 * sp * flutD.tick();
+            // 0.15: the knobs reach four times as far at the top (about 100 cents of wow at 100 %, it was 24), nearly the same low down
+            auto far = [] (double v) { const double a = v / 100.0; return a * (1.0 + 3.0 * a * a); };
+            const double w = far (prm.wow) * sp * (0.6 * std::sin (2.0 * kPi * ph) + 0.6 * dr() * wowD.tick());
+            const double fl = far (prm.flutter) * sp * flutD.tick();
             const double d = base + (w * 0.0016 + fl * 0.00015) * rate;   // up to about 0.25 % of pitch
             // the dropouts: Age makes them come more often and dig deeper
             const double age = prm.age / 100.0;
@@ -919,7 +921,7 @@ namespace snc::an
                     const double r = rng.next();
                     const double p = std::min (1.0, residue * 0.8);
                     const double grain = std::abs (r) > 1.0 - 0.35 * p ? r * residue * cl : 0.0;
-                    z += prm.shatter / 100.0 * 0.9 * crackLp.process (crack.process (grain, c), c);
+                    z += prm.shatter / 100.0 * 2.7 * crackLp.process (crack.process (grain, c), c);   // 0.15: three times the crackle (was 0.9)
                 }
                 z *= go;
                 ip = std::max (ip, std::abs (x * gi)); cp = std::max (cp, residue); op = std::max (op, std::abs (z));
