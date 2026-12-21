@@ -859,3 +859,19 @@ host's order: Ls Rs on a quad track, C and LFE on 5.1 and 7.1; the clean sound s
   Remove (larger) and one more (Floor, Tail Starts, Click Width, Range, Harmonics). Order and Ghost Out are cells, Learn is the pill, Morph and Output are the rows at the foot.
   Gear: Denoise smooth and print level, De-reverb floor and smooth, Hum fine tune and notch width, Clear Prints. Drop a sound on the window for the print.
 - Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Scour/Source plugins/cantrips3/Scour/tests/t_scour.cpp -o t_scour && ./t_scour`
+
+## Effigy - perform it with your mouth (cantrips3, 2026-12-21)
+
+`plugins/cantrips3/Effigy`, a Rite 2.0 (`SkRite2.h`), free. Engine `EffigyDsp.h` (plain C++), tests `tests/t_eff.cpp`. Name "Effigy - Foley".
+
+**Reading the mouth** (mono, causal, no latency). Hits: the fast envelope jumping over the slow one; 6 ms later the peak gives the strength and the zero crossings the colour (b low, t high). Air: loud and unpitched level, with its colour. Voice: loud and pitched level, with its pitch (`sk::Yin`, 40 to 650 Hz). Sense sets the threshold, -30 to -60 dB.
+
+**Materials.** Steel, Stone, Flesh: 12 struck modes (detuned by the seed) plus their own sources (a whoosh edge; sand and grit; a two-formant throat and a falling wet band). Fire: an ignition burst, a fluttering roar, crackle. Size moves pitch and time together; Ring the decay; Weight adds a thump under every hit; Debris the loose bits.
+
+**Your samples** (four sockets). Samples blends them in place of the material. A hit plays the sample nearest in colour (with Vary, sometimes the next); air and voice draw grains from the longest one, the voice's grains tuned by Follow Pitch.
+
+**Window.** The screen: what it heard, the effigy, and the four sockets. Cells: Size, Ring, Debris | Weight, Follow, Sense. Dials: Hits, Voice, Air. Switch: the material, with Arm and Play. Foot: Samples and DRAG THE TAKES. Gear: Vary, Mouth through, Width, Output, the take and sample buttons, Light mode. Drawn on Linux, never used with a mouse.
+
+**Take and export.** Slot 0 is the mouth take (ARM INPUT, or drop a file on the figure), saved with the session with the samples; PLAY TAKE runs it through the current settings. DRAG THE TAKES: eight seeded variations in the current material and one in each of the others.
+
+**Not done / weak.** One event at a time (a hum under a click reads as one of them); hits closer than 90 ms merge; room noise or speaker bleed can trigger it; no MIDI, no surround placement, no per-sample level or pitch.

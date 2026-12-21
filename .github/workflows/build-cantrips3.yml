@@ -44,6 +44,10 @@ on:
         description: 'Scour'
         type: boolean
         default: false
+      effigy:
+        description: 'Effigy'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -124,5 +128,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Scour
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  effigy:
+    if: ${{ inputs.effigy }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Effigy
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

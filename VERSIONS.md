@@ -110,6 +110,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ashes | 0.5.0 |
 | | | Trim | 0.3.0 |
 | | | Scour | 0.3.0 |
+| | | Effigy | 0.1.0 |
 | DownmixCheck | 1.15.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.0 | | |
@@ -195,6 +196,10 @@ Owner asked for the fixes from the UI and workflow audit (`siegecraft/Siegecraft
 - **Hover the small map** and a line says it can be dragged (it was only on the blown-up map).
 - Help: Route, Dry and Build From Input say the above. Website text (`website/plugins/Siegecraft.json`): the new names and controls (manual not rebuilt).
 - Tests: `tests/t_starter.cpp` (new: the kit fills every bank, repeats, cancels, and all 47 presets on it are finite, heard (quietest -28.5 dBFS RMS) and peak at 0.89); `t_sgc` passes. The window was compiled with JUCE 8.0.6 and drawn on Linux (rest, with sound in, blown up, both panels, the hover line); not built for a DAW, not heard. The starter kit and a render were not run inside the window here (the drawing tool does not wait for background threads); both use the same loading and render code as the other kit plugins.
+### Effigy 0.1.0 (2026-12-21): a new plugin, performed with your mouth
+- A free Rite 2.0 (group `cantrips3`, workflow `Build Cantrips III`, Build Set 5 (94)): sharp mouth sounds strike, breath and hiss move air, a pitched voice grinds and growls, in Steel, Stone, Flesh or Fire (all synthesised). Up to four of your own samples can take the material's place (Samples). A mouth take by ARM INPUT or a dropped file; export of eight variations plus one in each other material. No latency; stereo (front pair).
+- `tests/t_eff.cpp`, 176 checks on a synthetic mouth and tone samples. Not heard on a real voice: every threshold and level is a first guess.
+
 ### Scour 0.6.0 (2026-12-21): De-bleed, Learn Hum, What Changed and A/B
 - **De-bleed** (ninth module, in the pre-stage `ScourPre.h`): takes one microphone's leak out of the other with an NLMS canceller on the raw pair (taps start 0.25 ms after the sound, Length 1 to 20 ms, Speed, Bleed Limit caps the filter's total gain from -24 to 0 dB). On, Remove to 400 %, Keep (hear only the leak), Ghost and Bypass like the others. It needs a pair; a source sitting in both channels is only protected by Bleed Limit, so keep that low there. Experimental.
 - **Learn Hum** (Mains menu of Crackle & Hum): play the hum alone for 1.5 s or more, stop; the fundamental is found to a few hundredths of a Hz (even-only buzz reads as the higher pitch) with its harmonic count, and Mains becomes "Learned". Kept in the session. Presets "Bleed Cut", "Bleed Cut Hard", "Only the Bleed", "Learned Hum".

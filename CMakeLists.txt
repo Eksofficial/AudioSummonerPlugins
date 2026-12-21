@@ -92,6 +92,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Throng/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Blinkstep/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Trim/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Scour/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Effigy/plugin.cmake)
 
 # Rack (Sanctum: the mixing rack)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/rack/Sanctum/plugin.cmake)
