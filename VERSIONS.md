@@ -110,7 +110,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ashes | 0.3.0 |
 | | | Trim | 0.3.0 |
 | | | Scour | 0.3.0 |
-| DownmixCheck | 1.14.3 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.15.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.0 | | |
 | Masonry | 1.22.1 | | |
@@ -155,6 +155,14 @@ The parchment Light mode (`docs/design-system/light-skin.md`; `SK_LIGHT_PARCHMEN
 
 ### Slider thumbs no longer cut off (2026-12-21): Warband 1.23.2, Beastiary 1.36.2, Ouroboros 1.20.3, Aether 1.21.2, Corruption 1.16.2, Grindstone 1.17.2, Vessel 2.12.2
 The diamond thumb and its halo were drawn larger than the slider's own height (and, when lifted or enlarged under the mouse, wider than the room at the ends of the track), so a moving slider was clipped. The thumb now fits the height and the track ends leave room for it (`SkUI.h`, `WarbandUI.h`), in the dark and the Light skin. The other kit plugins pick this up (a 1 px shift of the track ends) at their next build; their versions are bumped with their next change. Checked as still frames on Linux; not dragged with a mouse.
+
+### DownmixCheck 1.15.0 (2026-12-21): the pair that cancels gets its own fix, fixes are checked, three new rules
+Same idea as Apothecary 1.10.0. Engine tested offline on synthetic noise at 44.1, 48 and 96 kHz (`tests/downmix_test.cpp`, `tests/verdict_test.cpp`); window compiled and drawn on Linux; not built for a DAW, not heard; the thresholds are first guesses.
+- **Per-channel polarity.** A small Ø toggle under each meter (seven new parameters `polL` .. `polRsr`; the LFE keeps its own switch) inverts that input channel before the folds and the 7.1 you hear. Default off, and then the signal is bit for bit the old one. Bypass ignores them; Undo and your own presets include them.
+- **The culprit pair.** The engine now records the worst cancelling pair of each fold (which two channels, how much of their power they keep). The phase, mono and cancelling-channels lines name it ("Ls + Rs cancel, keep 0 % of their power") and offer FLIP Rs: only that channel is inverted (the later channel of the pair; the LFE uses its own switch; if that one is already inverted the other is offered).
+- **Fixes are checked.** After a fix button, 3 s of playing audio later the verdict line says what happened: fixed, better, unchanged, worse, or a new problem appeared (judged on the same listen mode; changing it cancels the check). A fix that did not help is withdrawn for 5 minutes. Undo takes it back.
+- **Three new rules (warnings):** Centre buried (the centre sits 3 dB or more lower against the rest in a fold than in the 7.1; fix: centre +3 dB on Custom, keeping the side and rear values of the set it replaces), Left / right imbalance (3 dB over 3 s) and Surround imbalance (4 dB; Ls / Rs and Lsr / Rsr).
+- Parameters 15 -> 22; old sessions open with every channel as it was.
 
 ### DownmixCheck 1.14.2 and Upmix71 2.8.2 (2026-12-21): softer header rule in Light
 The full-width brown rule under the header clashed with the double-rule frame; in Light it is now the soft line, inside the frame. Slate unchanged. Drawn on Linux only.

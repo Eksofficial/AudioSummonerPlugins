@@ -91,6 +91,25 @@ public:
     }
 };
 
+// A small "inverted" toggle under a channel's meter (1.15.0): lit when that input channel is inverted before the folds
+class DmxPolButton : public juce::Button
+{
+public:
+    DmxPolButton() : juce::Button ("pol") { setClickingTogglesState (true); }
+    void paintButton (juce::Graphics& g, bool over, bool) override
+    {
+        const auto r = getLocalBounds().toFloat().reduced (0.5f);
+        const bool on = getToggleState();
+        g.setColour (on ? fab::amber.withAlpha (0.35f) : (over ? fab::pillOff.brighter (0.1f) : fab::pillOff));
+        g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (on ? fab::amber : fab::border);
+        g.drawRoundedRectangle (r, 3.0f, 1.0f);
+        g.setColour (on ? fab::text : fab::dim);
+        g.setFont (fab::sans (9.5f, true));
+        g.drawText (juce::String::charToString ((juce::juce_wchar) 0x00D8), getLocalBounds(), juce::Justification::centred, false);   // O with a slash
+    }
+};
+
 class DownmixCheckAudioProcessorEditor : public juce::Component,
                                          private juce::Timer,
                                          private grimoire::Listener
@@ -127,6 +146,9 @@ private:
     dmx::Analysis an;
     int hoverFlag = -1;
     dmx::Verdict verdict;
+    dmx::FixChecker checker;                  // judges a fix a few seconds after it was pressed (1.15.0)
+    std::array<DmxPolButton, 8> polButtons;   // one per input channel; [3] (the LFE) is not used
+    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> polAtts;
     std::array<DmxFixButton, 6> fixButtons;   // three issue rows, two fixes each
 
     DmxSegment listenSeg, coefSeg, bassSeg, viewSeg;   // viewSeg: LEVELS / ACTIVITY on the left-hand panel
