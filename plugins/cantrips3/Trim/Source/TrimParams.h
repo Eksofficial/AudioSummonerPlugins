@@ -1,0 +1,119 @@
+#pragma once
+
+// Trim parameter table and presets: a small free utility with no latency. Gain and trim, polarity per channel (up to 7.1) with a nudge,
+// mid/side tools, metering, a one-click Mono / Lt/Rt / Lo/Ro check, and three sound-design extras (DC Remove, Swap L/R, Swap M/S).
+
+#include "SkParams.h"
+#include <vector>
+
+namespace trm
+{
+    inline const char* const kMsModeNames[3] = { "Stereo", "Encode", "Decode" };
+    inline const char* const kCheckNames[4]  = { "Off", "Mono", "Lt/Rt", "Lo/Ro" };
+    inline const char* const kSlotNames[8]   = { "Left", "Right", "Centre", "LFE", "Surround L", "Surround R", "Rear L", "Rear R" };
+    inline const char* const kSlotShort[8]   = { "L", "R", "C", "LFE", "LS", "RS", "LSR", "RSR" };
+
+    // the bottom of Input Gain and of the Fader is silence (shown as -INF)
+    inline constexpr float kGainFloor = -60.0f;
+
+    enum ParamIndex
+    {
+        pGain, pTrim, pFader, pGlide, pAuto,
+        pFlip0, pFlip1, pFlip2, pFlip3, pFlip4, pFlip5, pFlip6, pFlip7,
+        pNudge,
+        pMsMode, pMidGain, pSideGain, pWidth, pMidMute, pSideMute, pMidSolo, pSideSolo, pMonoBelow,
+        pCheck,
+        pDc, pSwapLR, pSwapMS,
+        kNumParams
+    };
+
+    inline const sk::ParamInfo kParams[kNumParams] =
+    {
+        sk::cont   ("gain",     "Input Gain",  kGainFloor, 24.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("trim",     "Fine Trim",   -1.0f, 1.0f, 0.01f, 0.0f, 2, "dB"),
+        sk::cont   ("fader",    "Fader",       kGainFloor, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("glide",    "Fader Glide", 0.0f, 500.0f, 1.0f, 20.0f, 0, "ms", 60.0f),
+        sk::toggle ("auto",     "Auto Gain",   false),
+        sk::toggle ("flip0", "Flip Left", false),       sk::toggle ("flip1", "Flip Right", false),
+        sk::toggle ("flip2", "Flip Centre", false),     sk::toggle ("flip3", "Flip LFE", false),
+        sk::toggle ("flip4", "Flip Surround L", false), sk::toggle ("flip5", "Flip Surround R", false),
+        sk::toggle ("flip6", "Flip Rear L", false),     sk::toggle ("flip7", "Flip Rear R", false),
+        sk::cont   ("nudge",    "Nudge",       -10.0f, 10.0f, 0.01f, 0.0f, 2, "ms"),
+        sk::choice ("msmode",   "M/S Mode",    kMsModeNames, 0),
+        sk::cont   ("midgain",  "Mid Gain",    -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("sidegain", "Side Gain",   -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("width",    "Width",       0.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
+        sk::toggle ("midmute",  "Mute Mid",    false),
+        sk::toggle ("sidemute", "Mute Side",   false),
+        sk::toggle ("midsolo",  "Solo Mid",    false),
+        sk::toggle ("sidesolo", "Solo Side",   false),
+        sk::cont   ("monobelow", "Mono Below", 0.0f, 500.0f, 1.0f, 0.0f, 0, "Hz", 120.0f),
+        sk::choice ("check",    "Check",       kCheckNames, 0),
+        sk::toggle ("dc",       "DC Remove",   false),
+        sk::toggle ("swaplr",   "Swap L/R",    false),
+        sk::toggle ("swapms",   "Swap M/S",    false),
+    };
+
+    inline const std::vector<sk::Preset>& presets()
+    {
+        static const std::vector<sk::Preset> p =
+        {
+            { "Trim",                 {} },
+            { "Flip Left",            { { pFlip0, 1 } } },
+            { "Flip Right",           { { pFlip1, 1 } } },
+            { "Flip Both",            { { pFlip0, 1 }, { pFlip1, 1 } } },
+            { "Mono Bass 120",        { { pMonoBelow, 120 } } },
+            { "Mono Bass 200",        { { pMonoBelow, 200 } } },
+            { "Wider 140",            { { pWidth, 140 }, { pMonoBelow, 100 }, { pAuto, 1 } } },
+            { "Very Wide 200",        { { pWidth, 200 }, { pMonoBelow, 150 }, { pAuto, 1 } } },
+            { "Narrow 50",            { { pWidth, 50 }, { pAuto, 1 } } },
+            { "Mono",                 { { pWidth, 0 } } },
+            { "Mid Only",             { { pMidSolo, 1 } } },
+            { "Side Only",            { { pSideSolo, 1 } } },
+            { "Side Lift +3",         { { pSideGain, 3 }, { pMonoBelow, 120 }, { pAuto, 1 } } },
+            { "Centre Forward",       { { pMidGain, 2 }, { pSideGain, -2 }, { pAuto, 1 } } },
+            { "M/S Encode",           { { pMsMode, 1 } } },
+            { "M/S Decode",           { { pMsMode, 2 } } },
+            { "Swap Sides",           { { pSwapLR, 1 } } },
+            { "Inside Out (M/S Swap)", { { pSwapMS, 1 } } },
+            { "Ghost Stereo",         { { pSwapMS, 1 }, { pWidth, 70 }, { pMonoBelow, 180 }, { pAuto, 1 } } },
+            { "Hollow Middle",        { { pMidGain, -12 }, { pSideGain, 3 }, { pAuto, 1 } } },
+            { "DC Cleanup",           { { pDc, 1 } } },
+            { "Nudge Right 1 ms",     { { pNudge, 1.0f } } },
+            { "Nudge Left 1 ms",      { { pNudge, -1.0f } } },
+            { "Gain +6",              { { pGain, 6 } } },
+            { "Gain -6",              { { pGain, -6 } } },
+            { "Slow Fade Fader",      { { pGlide, 500 } } },
+        };
+        return p;
+    }
+
+    inline const char* help (int i)
+    {
+        switch (i)
+        {
+            case pGain:      return "Gain before anything else, from silence (the bottom, shown as -INF) to +24 dB.";
+            case pTrim:      return "A fine trim on top of Input Gain, +/- 1 dB in hundredths, for matching two takes.";
+            case pFader:     return "The output fader, last in the chain (after Auto Gain). The bottom is silence. It glides at the Fader Glide time, so a jump or an automation step never clicks.";
+            case pGlide:     return "How long the Fader takes to reach a new setting, in ms. 0 is a jump (still click-free, about 1 ms).";
+            case pAuto:      return "Holds the loudness after the mid/side tools at the loudness before them (a K-weighted 400 ms measure of each, as Matterize's MATCH does), so Width, Mid Gain, Side Gain and Mono Below change the image and not the level. Up or down by up to 24 dB, over about half a second; it holds still on silence. Input Gain, Fine Trim and the Fader still set the level.";
+            case pFlip0: case pFlip1: case pFlip2: case pFlip3: case pFlip4: case pFlip5: case pFlip6: case pFlip7:
+                             return "Turns this channel upside down (polarity). A short fade hides the switch. The surround channels are used on 5.1 and 7.1 tracks.";
+            case pNudge:     return "Moves the right side later (positive) or the left side later (negative), in ms, up to 10 ms: line two microphones up before you decide on a flip. The other side is never moved earlier, so there is no latency. On a surround track it moves the front pair.";
+            case pMsMode:    return "Stereo: left and right in, left and right out (the mid/side tools work inside). Encode: left and right in, Mid on the left channel and Side on the right out. Decode: Mid on the left and Side on the right in, left and right out. Encode then Decode gives your sound back.";
+            case pMidGain:   return "The level of the Mid (what left and right share).";
+            case pSideGain:  return "The level of the Side (what is different between left and right).";
+            case pWidth:     return "Pan-free width: only the Side is scaled, the Mid is left alone, so the centre neither moves nor changes level. 0 is mono, 100 untouched, 200 twice as wide.";
+            case pMidMute:   return "Silences the Mid.";
+            case pSideMute:  return "Silences the Side.";
+            case pMidSolo:   return "Listen to the Mid alone.";
+            case pSideSolo:  return "Listen to the Side alone.";
+            case pMonoBelow: return "A low cut on the Side only (24 dB an octave): everything below this frequency becomes mono. 0 is off.";
+            case pCheck:     return "Monitoring only (presets leave it alone): hear the output as Mono (a phone or a TV), Lt/Rt (the Dolby Surround matrix fold, surrounds shifted 90 degrees) or Lo/Ro (the standard stereo fold-down), the same folds as Downmix Check. The meters keep showing the real output. Set it to Off before you bounce.";
+            case pDc:        return "Removes DC offset (a 5 Hz high-pass on every channel).";
+            case pSwapLR:    return "Swaps left and right (on a surround track every left and right pair: the fronts, the surrounds and the rears).";
+            case pSwapMS:    return "Swaps the Mid and the Side: what was in the middle goes to the sides, what was wide goes to the middle. A cheap way to make weird stereo; mono sounds come out on the sides only.";
+            default:         return "";
+        }
+    }
+}

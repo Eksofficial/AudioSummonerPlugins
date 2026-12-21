@@ -40,6 +40,14 @@ on:
         description: 'Blinkstep'
         type: boolean
         default: false
+      trim:
+        description: 'Trim'
+        type: boolean
+        default: false
+      scour:
+        description: 'Scour'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -111,5 +119,21 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Blinkstep
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  trim:
+    if: ${{ inputs.trim }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Trim
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  scour:
+    if: ${{ inputs.scour }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Scour
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

@@ -1,0 +1,314 @@
+// Scour engine test: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Scour/Source plugins/cantrips3/Scour/tests/t_scour.cpp -o /tmp/t_scour && /tmp/t_scour
+// Synthetic signals only (noise, sines, spikes, a synthetic room, tone and hiss bursts): it checks the arithmetic and that each module
+// takes out what it should on material built to show it, not how it sounds on real recordings.
+#include "ScourDsp.h"
+#include <chrono>
+#include <cstdio>
+#include <functional>
+#include <random>
+
+using namespace scr;
+static int fails = 0, checks = 0;
+static void check (bool ok, const char* what, double a = 0, double b = 0)
+{
+    ++checks;
+    if (! ok) { ++fails; std::printf ("FAIL %s (%g, %g)\n", what, a, b); }
+    else if (std::getenv ("SCOUR_VERBOSE")) std::printf ("ok   %s (%g, %g)\n", what, a, b);
+}
+static double db (double x) { return 10.0 * std::log10 (std::max (1.0e-30, x)); }
+
+struct Rig
+{
+    Dsp d; float v[kNumParams];
+    explicit Rig (double sr = 48000.0, int mask = 3) { for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; d.setLayoutMask (mask); d.prepare (sr); d.setParams (v); }
+    void set (int p, float x) { v[p] = x; d.setParams (v); }
+    void off() { for (int m = 0; m < kModules; ++m) set (modOn (m), 0.0f); }
+    void run (const double* in, double* out) { d.processMulti (in, 8, out); }
+    // run a stereo signal through, out[i] lines up with in[i] (the latency taken off)
+    void render (const std::vector<double>& l, const std::vector<double>& r, std::vector<double>& ol, std::vector<double>& orr)
+    {
+        const int L = d.getLatencySamples(), n = (int) l.size();
+        ol.assign ((size_t) n, 0.0); orr.assign ((size_t) n, 0.0);
+        double o[8];
+        for (int i = 0; i < n + L; ++i)
+        {
+            double in[8] = { i < n ? l[(size_t) i] : 0.0, i < n ? r[(size_t) i] : 0.0 };
+            run (in, o);
+            if (i >= L) { ol[(size_t) (i - L)] = o[0]; orr[(size_t) (i - L)] = o[1]; }
+        }
+    }
+};
+
+static double energy (const std::vector<double>& x, int a, int b) { double s = 0.0; for (int i = std::max (0, a); i < std::min ((int) x.size(), b); ++i) s += x[(size_t) i] * x[(size_t) i]; return s; }
+
+int main()
+{
+    const double sr = 48000.0;
+    std::mt19937 rng (11); std::normal_distribution<double> nd (0.0, 1.0);
+    auto noise = [&] (int n, double a) { std::vector<double> x ((size_t) n); for (auto& s : x) s = a * nd (rng); return x; };
+    auto sine = [&] (int n, double f, double a, double ph = 0.0) { std::vector<double> x ((size_t) n); for (int i = 0; i < n; ++i) x[(size_t) i] = a * std::sin (6.283185307179586 * f * i / sr + ph); return x; };
+    auto add = [] (std::vector<double> a, const std::vector<double>& b) { for (size_t i = 0; i < a.size(); ++i) a[i] += b[i]; return a; };
+
+    // 1. everything off: the sound comes back exactly, LT + N late, in every order; mono and surround tracks too
+    {
+        for (int o = 0; o < 8; ++o)
+        {
+            Rig r; r.off(); r.set (pOrder, (float) o);
+            for (int i = 0; i < 48000; ++i) { double in[8] = {}, out[8]; r.run (in, out); }   // let an order change settle
+            const auto l = noise (48000, 0.2), rr = noise (48000, 0.2); std::vector<double> ol, orr;
+            r.render (l, rr, ol, orr);
+            double e = 0.0; for (int i = 0; i < 48000; ++i) e = std::max ({ e, std::abs (ol[(size_t) i] - l[(size_t) i]), std::abs (orr[(size_t) i] - rr[(size_t) i]) });
+            char b[64]; std::snprintf (b, sizeof b, "all off passes exactly, order %d", o);
+            check (e < 1.0e-9, b, e);
+        }
+        Rig r; check (r.d.getLatencySamples() == 1024 + 2048, "latency at 48 kHz", r.d.getLatencySamples());
+        Rig h (96000.0); check (h.d.getLatencySamples() == 2048 + 4096, "latency at 96 kHz", h.d.getLatencySamples());
+        Rig m (sr, 0x04); m.off(); double o8[8]; double peakAt = -1, best = 0;
+        for (int i = 0; i < 10000; ++i) { double in[8] = { 0, 0, i == 100 ? 1.0 : 0.0 }; m.run (in, o8); if (std::abs (o8[2]) > best) { best = std::abs (o8[2]); peakAt = i; } }
+        check (peakAt == 100 + 3072 && std::abs (best - 1.0) < 1.0e-9, "mono track: the centre, in line", peakAt, best);
+        Rig s (sr, 0xFF); s.off(); best = 0; peakAt = -1;
+        for (int i = 0; i < 10000; ++i) { double in[8] = { 0, 0, 0, 0, 0, i == 100 ? 1.0 : 0.0 }; s.run (in, o8); if (std::abs (o8[5]) > best) { best = std::abs (o8[5]); peakAt = i; } }
+        check (peakAt == 100 + 3072, "7.1: a surround channel passes in line", peakAt);
+    }
+    // 2. Denoise: a tone in white noise (Adaptive, Learned, Dropped); what is removed plus what is kept is the original
+    {
+        const int n = 6 * 48000;
+        const auto nz = noise (n, 0.05), tone = sine (n, 1000.0, 0.3);
+        const auto x = add (tone, nz);
+        auto snr = [&] (const std::vector<double>& y)
+        {
+            // the tone's part of y by projection on the clean tone (the last 3 s), the rest is noise
+            double st = 0, sy = 0;
+            for (int i = 3 * 48000; i < n; ++i) { st += tone[(size_t) i] * tone[(size_t) i]; sy += tone[(size_t) i] * y[(size_t) i]; }
+            const double k = sy / st; double es = 0, en = 0;
+            for (int i = 3 * 48000; i < n; ++i) { const double s = k * tone[(size_t) i]; es += s * s; en += (y[(size_t) i] - s) * (y[(size_t) i] - s); }
+            return std::make_pair (db (es / en), 20.0 * std::log10 (k));
+        };
+        const auto in = snr (x);
+        Rig a; std::vector<double> ol, orr; a.render (x, x, ol, orr);
+        const auto ad = snr (ol);
+        check (ad.first - in.first > 10.0, "denoise adaptive: SNR up by 10 dB", ad.first - in.first);
+        check (std::abs (ad.second) < 1.0, "denoise adaptive: the tone keeps its level", ad.second);
+        // pure noise: Adaptive takes most of it out
+        Rig p; std::vector<double> pl, pr; p.render (nz, nz, pl, pr);
+        const double drop = db (energy (pl, 3 * 48000, n) / energy (nz, 3 * 48000, n));
+        check (drop < -15.0, "denoise adaptive: steady noise down 15 dB", drop);
+        // over-subtraction past 100 % takes more
+        Rig q; q.set (pNzRemove, 400.0f); q.set (pNzFloor, -80.0f); std::vector<double> ql, qr; q.render (nz, nz, ql, qr);
+        check (db (energy (ql, 3 * 48000, n) / energy (nz, 3 * 48000, n)) < drop - 6.0, "denoise 400 % takes more", db (energy (ql, 3 * 48000, n) / energy (nz, 3 * 48000, n)));
+        // Keep + scoured = the original (Morph 100 is the removed part alone)
+        Rig k; k.set (pNzKeep, 1.0f); std::vector<double> kl, kr; k.render (x, x, kl, kr);
+        double e = 0, ex = 0; for (int i = 48000; i < n; ++i) { const double d0 = kl[(size_t) i] + ol[(size_t) i] - x[(size_t) i]; e += d0 * d0; ex += x[(size_t) i] * x[(size_t) i]; }
+        check (db (e / ex) < -100.0, "keep + scoured = original", db (e / ex));
+        Rig m100; m100.set (pMorph, 100.0f); std::vector<double> ml, mr; m100.render (x, x, ml, mr);
+        e = 0; for (int i = 48000; i < n; ++i) { const double d0 = ml[(size_t) i] - kl[(size_t) i]; e += d0 * d0; }
+        check (db (e / ex) < -100.0, "morph 100 = keep", db (e / ex));
+        Rig m0; m0.set (pMorph, 0.0f); std::vector<double> zl, zr; m0.render (x, x, zl, zr);
+        e = 0; for (int i = 48000; i < n; ++i) { const double d0 = zl[(size_t) i] - x[(size_t) i]; e += d0 * d0; }
+        check (db (e / ex) < -100.0, "morph 0 = original", db (e / ex));
+        // Ghost at 0 dB in the mix gives the original back
+        Rig g; g.set (pNzGhost, 0.0f); std::vector<double> gl, gr; g.render (x, x, gl, gr);
+        e = 0; for (int i = 48000; i < n; ++i) { const double d0 = gl[(size_t) i] - x[(size_t) i]; e += d0 * d0; }
+        check (db (e / ex) < -100.0, "ghost 0 dB in the mix = original", db (e / ex));
+        // Learned: LEARN on the noise alone, then the tone in noise
+        Rig l; l.set (pNzSource, 1.0f); l.set (pNzLearn, 1.0f); { std::vector<double> a1, a2; l.render (nz, nz, a1, a2); } l.set (pNzLearn, 0.0f);
+        std::vector<double> ll, lr; l.render (x, x, ll, lr);
+        const auto le = snr (ll);
+        check (le.first - in.first > 9.0, "denoise learned: SNR up by 10 dB", le.first - in.first);
+        Dsp::View vw; l.d.fillView (vw); check (vw.learnedValid && vw.source == 1, "learned print in use", vw.source);
+        // saved and opened again: the same sound
+        Rig l2; l2.set (pNzSource, 1.0f); l2.d.loadExtra (l.d.saveExtra()); l2.d.setParams (l2.v);
+        std::vector<double> l2l, l2r; l2.render (x, x, l2l, l2r);
+        const auto le2 = snr (l2l);
+        check (std::abs (le2.first - le.first) < 0.3, "learned print saved and loaded", le2.first, le.first);
+        // Dropped: the print of the noise sent as the window sends it
+        std::vector<float> nf (nz.begin(), nz.end());
+        const auto prn = printFromSound (nf.data(), (int) nf.size(), sr);
+        Rig dr; dr.set (pNzSource, 2.0f);
+        dr.d.event (evPrintBegin, (float) sr, (float) prn.size(), 0.0f);
+        for (int i = 0; i < (int) prn.size(); i += 2) dr.d.event (evPrintData, (float) i, prn[(size_t) i], i + 1 < (int) prn.size() ? prn[(size_t) i + 1] : 0.0f);
+        dr.d.event (evPrintEnd, 0, 0, 0);
+        std::vector<double> dl, dr2; dr.render (x, x, dl, dr2);
+        const auto de = snr (dl);
+        check (de.first - in.first > 9.0, "denoise dropped print: SNR up by 10 dB", de.first - in.first);
+        dr.d.fillView (vw); check (vw.droppedValid && vw.source == 2, "dropped print in use", vw.source);
+    }
+    // 3. De-reverb: tone bursts in a synthetic room (an exponential noise tail, RT60 1.2 s)
+    {
+        const int n = 10 * 48000; const double rt = 1.2;
+        std::vector<double> dry ((size_t) n, 0.0), wet;
+        for (int b = 0; b < 10; ++b) for (int i = 0; i < 4800; ++i) { const int j = b * 48000 + i; dry[(size_t) j] = 0.4 * std::sin (6.283185307179586 * 600.0 * i / sr) * std::sin (3.141592653589793 * i / 4800.0) + 0.15 * nd (rng) * std::sin (3.141592653589793 * i / 4800.0); }
+        // the room's response: direct + a tail from 20 ms on
+        const int irN = (int) (2.0 * sr);
+        std::vector<double> ir ((size_t) irN, 0.0); ir[0] = 1.0;
+        for (int i = (int) (0.02 * sr); i < irN; ++i) ir[(size_t) i] = 0.012 * nd (rng) * std::pow (10.0, -3.0 * i / (sr * rt));
+        // the convolution, a block at a time (slow but fine)
+        wet.assign ((size_t) n, 0.0);
+        for (int i = 0; i < n; ++i) if (dry[(size_t) i] != 0.0) for (int k = 0; k < irN && i + k < n; ++k) wet[(size_t) (i + k)] += dry[(size_t) i] * ir[(size_t) k];
+        auto tailDb = [&] (const std::vector<double>& y)
+        {
+            double t = 0, d0 = 0;
+            for (int b = 3; b < 10; ++b) { d0 += energy (y, b * 48000, b * 48000 + 4800); t += energy (y, b * 48000 + 4800 + 2400, b * 48000 + 40000); }
+            return std::make_pair (db (t), db (d0));
+        };
+        const auto w0 = tailDb (wet);
+        Rig r; r.off(); r.set (pRvOn, 1.0f); std::vector<double> ol, orr; r.render (wet, wet, ol, orr);
+        const auto w1 = tailDb (ol);
+        check (w1.first - w0.first < -6.0, "de-reverb: the tail down 6 dB", w1.first - w0.first);
+        check (w1.second - w0.second > -3.0, "de-reverb: the bursts keep most of their level", w1.second - w0.second);
+        Dsp::View vw; r.d.fillView (vw);
+        check (vw.rt[3] > rt * 0.4 && vw.rt[3] < rt * 2.5, "de-reverb: the decay measured near 1.2 s (1 kHz band)", vw.rt[3]);
+        Rig k; k.off(); k.set (pRvOn, 1.0f); k.set (pRvKeep, 1.0f); std::vector<double> kl, kr; k.render (wet, wet, kl, kr);
+        const auto w2 = tailDb (kl);
+        check (w2.first > w2.second - 3.0, "de-reverb keep: mostly the room", w2.first, w2.second);
+        Rig x4; x4.off(); x4.set (pRvOn, 1.0f); x4.set (pRvRemove, 400.0f); x4.set (pRvFloor, -80.0f); std::vector<double> xl, xr; x4.render (wet, wet, xl, xr);
+        check (tailDb (xl).first < w1.first - 3.0, "de-reverb 400 % gates harder", tailDb (xl).first, w1.first);
+    }
+    // 4. De-click: spikes on a tone; a clean tone is left alone
+    {
+        const int n = 4 * 48000;
+        const auto tone = add (sine (n, 440.0, 0.3), sine (n, 1250.0, 0.1, 0.4));
+        auto x = tone; int spikes = 0;
+        for (int i = 2400; i < n; i += 4800) { x[(size_t) i] += 0.6 * ((spikes & 1) ? 1 : -1); x[(size_t) i + 1] -= 0.3 * ((spikes & 1) ? 1 : -1); ++spikes; }
+        Rig r; r.off(); r.set (pClOn, 1.0f); std::vector<double> ol, orr; r.render (x, x, ol, orr);
+        double eIn = 0, eOut = 0;
+        for (int i = 24000; i < n; ++i) { eIn += (x[(size_t) i] - tone[(size_t) i]) * (x[(size_t) i] - tone[(size_t) i]); eOut += (ol[(size_t) i] - tone[(size_t) i]) * (ol[(size_t) i] - tone[(size_t) i]); }
+        check (db (eOut / eIn) < -20.0, "de-click: the clicks' error down 20 dB", db (eOut / eIn));
+        Rig c; c.off(); c.set (pClOn, 1.0f); std::vector<double> cl, cr; c.render (tone, tone, cl, cr);
+        double e = 0, et = 0; for (int i = 24000; i < n; ++i) { e += (cl[(size_t) i] - tone[(size_t) i]) * (cl[(size_t) i] - tone[(size_t) i]); et += tone[(size_t) i] * tone[(size_t) i]; }
+        check (db (e / et) < -60.0, "de-click: a clean tone is left alone", db (e / et));
+        Rig k; k.off(); k.set (pClOn, 1.0f); k.set (pClKeep, 1.0f); std::vector<double> kl, kr; k.render (x, x, kl, kr);
+        double ek = 0, ec = 0; for (int i = 24000; i < n; ++i) { ek += kl[(size_t) i] * kl[(size_t) i]; ec += (x[(size_t) i] - tone[(size_t) i]) * (x[(size_t) i] - tone[(size_t) i]); }
+        check (std::abs (db (ek / ec)) < 3.0, "de-click keep: the clicks", db (ek / ec));
+        // noise with spikes: still found
+        auto nzx = noise (n, 0.05); auto nzc = nzx; for (int i = 2400; i < n; i += 4800) nzc[(size_t) i] += 0.5;
+        Rig q; q.off(); q.set (pClOn, 1.0f); std::vector<double> ql, qr; q.render (nzc, nzc, ql, qr);
+        double eq = 0, eq0 = 0; for (int i = 24000; i < n; ++i) { eq += (ql[(size_t) i] - nzx[(size_t) i]) * (ql[(size_t) i] - nzx[(size_t) i]); eq0 += (nzc[(size_t) i] - nzx[(size_t) i]) * (nzc[(size_t) i] - nzx[(size_t) i]); }
+        check (db (eq / eq0) < -8.0, "de-click on white noise: the spikes' error down 8 dB (what is left is the noise under them)", db (eq / eq0));
+        // past 200 %: a long burst (a transient) is cut to Click Width; at 100 % it is left alone
+        auto tr = tone; for (int i = 0; i < 240; ++i) tr[(size_t) (96000 + i)] += 0.5 * std::sin (6.283185307179586 * 3000.0 * i / sr);
+        Rig t1; t1.off(); t1.set (pClOn, 1.0f); std::vector<double> t1l, t1r; t1.render (tr, tr, t1l, t1r);
+        Rig t4; t4.off(); t4.set (pClOn, 1.0f); t4.set (pClRemove, 400.0f); t4.set (pClWidth, 10.0f); std::vector<double> t4l, t4r; t4.render (tr, tr, t4l, t4r);
+        const double b1 = energy (t1l, 96000, 96240), b4 = energy (t4l, 96000, 96240), b0 = energy (tr, 96000, 96240);
+        check (std::abs (db (b1 / b0)) < 1.0, "de-click 100 %: a 5 ms burst is kept", db (b1 / b0));
+        check (db (b4 / b0) < -3.0, "de-click 400 %: the burst is cut", db (b4 / b0));
+    }
+    // 5. De-ess: a low vowel and a hiss take turns
+    {
+        const int n = 6 * 48000, seg = 12000;
+        std::vector<double> x ((size_t) n, 0.0); std::vector<int> isS ((size_t) n, 0);
+        sk::Biquad hp1, hp2; hp1.highpass (sr, 6000.0); hp2.highpass (sr, 6000.0);
+        for (int i = 0; i < n; ++i)
+        {
+            const bool s = (i / seg) % 2 == 1;
+            const double v = 0.25 * std::sin (6.283185307179586 * 200.0 * i / sr) + 0.12 * std::sin (6.283185307179586 * 400.0 * i / sr) + 0.06 * std::sin (6.283185307179586 * 800.0 * i / sr);
+            const double h = hp2.process (hp1.process (nd (rng))) * 0.3;
+            x[(size_t) i] = s ? h + 0.02 * v : v;
+            isS[(size_t) i] = s;
+        }
+        Rig r; r.off(); r.set (pEsOn, 1.0f); r.set (pEsRange, 10.0f); std::vector<double> ol, orr; r.render (x, x, ol, orr);
+        double s0 = 0, s1 = 0, v0 = 0, v1 = 0;
+        for (int i = 48000; i < n; ++i)
+        {
+            const int ph = i % seg; if (ph < 2400 || ph > seg - 2400) continue;   // away from the edges
+            if (isS[(size_t) i]) { s0 += x[(size_t) i] * x[(size_t) i]; s1 += ol[(size_t) i] * ol[(size_t) i]; }
+            else { v0 += x[(size_t) i] * x[(size_t) i]; v1 += ol[(size_t) i] * ol[(size_t) i]; }
+        }
+        check (db (s1 / s0) < -7.0, "de-ess: the hiss down 7 dB", db (s1 / s0));
+        check (std::abs (db (v1 / v0)) < 0.5, "de-ess: the vowel untouched", db (v1 / v0));
+        Rig x4; x4.off(); x4.set (pEsOn, 1.0f); x4.set (pEsRemove, 400.0f); x4.set (pEsRange, 24.0f); std::vector<double> xl, xr; x4.render (x, x, xl, xr);
+        double s4 = 0; for (int i = 48000; i < n; ++i) { const int ph = i % seg; if (ph < 2400 || ph > seg - 2400 || ! isS[(size_t) i]) continue; s4 += xl[(size_t) i] * xl[(size_t) i]; }
+        check (db (s4 / s0) < -20.0, "de-ess 400 %: the hiss nearly gone", db (s4 / s0));
+    }
+    // 6. Hum: 50 Hz and harmonics under a 1 kHz tone; Auto finds 60 Hz
+    {
+        const int n = 6 * 48000;
+        for (double mainsF : { 50.0, 60.0 })
+        {
+            const auto humS = add (add (sine (n, mainsF, 0.1), sine (n, 2 * mainsF, 0.05)), sine (n, 3 * mainsF, 0.03));
+            const auto tone = sine (n, 1000.0, 0.2);
+            const auto x = add (tone, humS);
+            Rig r; r.off(); r.set (pHmOn, 1.0f); std::vector<double> ol, orr; r.render (x, x, ol, orr);
+            double eh0 = 0, eh1 = 0, k = 0, st = 0;
+            for (int i = 3 * 48000; i < n; ++i) { k += ol[(size_t) i] * tone[(size_t) i]; st += tone[(size_t) i] * tone[(size_t) i]; }
+            k /= st;
+            for (int i = 3 * 48000; i < n; ++i) { eh0 += humS[(size_t) i] * humS[(size_t) i]; const double rres = ol[(size_t) i] - k * tone[(size_t) i]; eh1 += rres * rres; }
+            char b[64]; std::snprintf (b, sizeof b, "hum %g Hz (Auto): down 30 dB", mainsF);
+            check (db (eh1 / eh0) < -30.0, b, db (eh1 / eh0));
+            std::snprintf (b, sizeof b, "hum %g Hz: the 1 kHz tone keeps its level", mainsF);
+            check (std::abs (20.0 * std::log10 (k)) < 0.3, b, 20.0 * std::log10 (k));
+            Dsp::View vw; r.d.fillView (vw);
+            std::snprintf (b, sizeof b, "mains guessed %g", mainsF);
+            check (std::abs (vw.humHz - mainsF) < 0.01, b, vw.humHz);
+        }
+        // crackle: tiny dense spikes on a tone
+        const auto tone = sine (n, 330.0, 0.3); auto x = tone;
+        std::uniform_int_distribution<int> gap (300, 900); int cnt = 0;
+        for (int i = 1000; i < n; i += gap (rng)) { x[(size_t) i] += (cnt++ & 1 ? 0.08 : -0.08); }
+        Rig r; r.off(); r.set (pHmOn, 1.0f); r.set (pHmCrackle, 100.0f); r.set (pHmHarm, 1.0f); r.set (pHmWidth, 0.5f); std::vector<double> ol, orr; r.render (x, x, ol, orr);
+        double e0 = 0, e1 = 0; for (int i = 48000; i < n; ++i) { e0 += (x[(size_t) i] - tone[(size_t) i]) * (x[(size_t) i] - tone[(size_t) i]); e1 += (ol[(size_t) i] - tone[(size_t) i]) * (ol[(size_t) i] - tone[(size_t) i]); }
+        check (db (e1 / e0) < -10.0, "de-crackle: the crackle down 10 dB", db (e1 / e0));
+        Dsp::View vw; r.d.fillView (vw); check (vw.cracklesPerSec > 20.0f, "crackles counted", vw.cracklesPerSec);
+    }
+    // 7. the ghost pair: on a quad track the removed noise is on Ls Rs (channels 3 and 4); on a stereo track there is no pair
+    {
+        Rig q (sr, 0x33); q.set (pNzGhost, 0.0f); q.set (pGhostOut, 1.0f);
+        const auto nz = noise (4 * 48000, 0.05); double o[8], eMain = 0, eGh = 0, eIn = 0;
+        for (int i = 0; i < 4 * 48000; ++i) { double in[8] = { nz[(size_t) i], nz[(size_t) i] }; q.run (in, o); if (i > 2 * 48000) { eMain += o[0] * o[0]; eGh += o[4] * o[4]; eIn += nz[(size_t) i] * nz[(size_t) i]; } }
+        check (db (eMain / eIn) < -15.0 && std::abs (db (eGh / eIn)) < 2.0, "ghost pair: the noise on channels 3-4", db (eMain / eIn), db (eGh / eIn));
+        Dsp::View vw; q.d.fillView (vw); check (vw.ghostPairOk, "quad track has a ghost pair");
+        Rig s (sr, 0x3F); s.set (pNzGhost, 0.0f); s.set (pGhostOut, 1.0f); eGh = 0;
+        for (int i = 0; i < 4 * 48000; ++i) { double in[8] = { nz[(size_t) i], nz[(size_t) i] }; s.run (in, o); if (i > 2 * 48000) eGh += o[2] * o[2] + o[3] * o[3]; }
+        check (std::abs (db (eGh / (2 * eIn))) < 2.0, "5.1: the ghost pair is C and LFE (channels 3-4)", db (eGh / (2 * eIn)));
+        Rig t; t.set (pNzGhost, 0.0f); t.set (pGhostOut, 1.0f); t.d.fillView (vw); check (! vw.ghostPairOk, "stereo track: no ghost pair");
+    }
+    // 8. every order with every module on; an order change mid-stream; NaN in
+    {
+        for (int o = 0; o < 8; ++o)
+        {
+            Rig r; for (int m = 0; m < kModules; ++m) r.set (modOn (m), 1.0f); r.set (pHmCrackle, 50.0f); r.set (pOrder, (float) o);
+            double out[8], mx = 0; bool fin = true;
+            for (int i = 0; i < 2 * 48000; ++i)
+            {
+                if (i == 48000) r.set (pOrder, (float) ((o + 3) % 8));
+                double in[8] = { 0.2 * nd (rng) + 0.3 * std::sin (i * 0.05), 0.2 * nd (rng) }; r.run (in, out);
+                fin = fin && std::isfinite (out[0]) && std::isfinite (out[1]); mx = std::max (mx, std::abs (out[0]));
+            }
+            char b[64]; std::snprintf (b, sizeof b, "all modules, order %d and a change: finite", o);
+            check (fin && mx < 4.0, b, mx);
+        }
+        Rig r; double bad[8] = { std::nan (""), 0.1 }, out[8]; bool fin = true;
+        for (int i = 0; i < 20000; ++i) { r.run (bad, out); fin = fin && std::isfinite (out[0]) && std::isfinite (out[1]); }
+        check (fin, "NaN in stays finite");
+    }
+    // 9. every preset at 44.1, 48 and 96 kHz, on noise and a tone
+    {
+        for (double rate : { 44100.0, 48000.0, 96000.0 })
+            for (size_t k = 0; k < presets().size(); ++k)
+            {
+                Dsp d; d.setLayoutMask (0x33); d.prepare (rate); auto pv = sk::presetValues (presets()[k], kParams, kNumParams); d.setParams (pv.data());
+                double o[8], mx = 0.0; bool fin = true;
+                for (int i = 0; i < (int) (1.5 * rate); ++i)
+                {
+                    double in[8] = { 0.1 * nd (rng) + 0.3 * std::sin (6.283185307179586 * 220.0 * i / rate), 0.1 * nd (rng) + 0.2 * std::sin (6.283185307179586 * 330.0 * i / rate) };
+                    d.processMulti (in, 4, o);
+                    for (int c : { 0, 1, 4, 5 }) { fin = fin && std::isfinite (o[c]); mx = std::max (mx, std::abs (o[c])); }
+                }
+                char buf[96]; std::snprintf (buf, sizeof buf, "preset %s at %g", presets()[k].name, rate);
+                check (fin && mx < 6.0, buf, mx);
+            }
+    }
+    // 10. CPU: every module on
+    for (double rate : { 48000.0, 96000.0 })
+    {
+        Rig r (rate); for (int m = 0; m < kModules; ++m) r.set (modOn (m), 1.0f); r.set (pHmCrackle, 50.0f); r.set (pNzGhost, -6.0f);
+        double o[8];
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int i = 0; i < (int) (rate * 4); ++i) { double in[8] = { 0.2 * nd (rng), 0.2 * nd (rng) }; r.run (in, o); }
+        const double secs = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / 4.0;
+        std::printf ("CPU stereo at %g kHz, every module on: %.3f x real time\n", rate / 1000.0, secs);
+        check (secs < 0.5, "cpu", secs);
+    }
+    std::printf ("%d checks, %d failed\n", checks, fails);
+    return fails == 0 ? 0 : 1;
+}

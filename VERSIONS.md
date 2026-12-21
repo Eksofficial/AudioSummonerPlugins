@@ -108,6 +108,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.3.0 |
+| | | Trim | 0.1.0 |
+| | | Scour | 0.1.0 |
 | DownmixCheck | 1.14.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
@@ -142,6 +144,20 @@ Their Light mode (cool grey) now uses Warband's parchment ground and dark brown 
 
 ### Warband 1.22.0 (2026-12-18): a light skin in place of Grimoire
 The second skin is now Light (parchment ground, dark ink, darker ember and gold accents) instead of the dark Grimoire; Slate stays. Opt-in: `GRIMOIRE_LIGHT` in Warband's `plugin.cmake` switches the palette in `Grimoire.h` (every other plugin is unchanged) and the header switch reads "Slate | Light". Map, menus and tooltips follow. The saved choice (`uiStyle` 1) now opens Light. Drawn on Linux only; not built for a DAW.
+
+### Trim 0.1.0 and Scour 0.1.0 (2026-12-21): two new free plugins
+- **Trim 0.1.0** (`cantrips3`, a kit plugin on the console window; `docs/CANTRIPS.md` "Trim"): gain and trim with no latency. Input Gain (silence to
+  +24 dB) and Fine Trim, a Fader with its own glide, Auto Gain (Matterize's K-weighted match: the loudness after the mid/side tools held at the loudness
+  before them); a polarity flip for every channel up to 7.1 and a Nudge (the right or the left side later, up to 10 ms); mid/side encode and decode, Mid
+  and Side gain, pan-free Width, mute and solo, Mono Below (24 dB an octave on the Side); peak and RMS meters for every channel, a goniometer, phase
+  correlation, the Side/Mid balance and a safe-mono check; Check: Mono, Lt/Rt and Lo/Ro (Downmix Check's folds, from the kit's `SkMonitor.h`) one click
+  away; DC Remove, Swap L/R, Swap M/S. 26 presets. Every host layout (`kAllLayouts`). Engine tested offline (`tests/t_trim.cpp`, 118 checks).
+- **Scour 0.1.0** (`cantrips3`, the console window; `docs/CANTRIPS.md` "Scour"): extreme restoration and removal. Denoise, De-reverb and De-ess on one
+  shared STFT; De-click and Crackle & Hum in a time stage. Every module has Remove (to 400 %), Keep (only what it removed) and Ghost (what it removed at
+  another level, or out on the track's channels 3 and 4 with Ghost Out); Morph (original, scoured, removed), Order (eight chains), Output. Denoise prints:
+  Adaptive, Learned (LEARN, saved with the session) or Dropped (drop a sound on the window). 33 presets, among them Dry Corpse, Only the Room and Glass
+  Voice. Latency 64 ms at 44.1 / 48 kHz. Engine tested offline on synthetic material (`tests/t_scour.cpp`, 161 checks).
+- Both free, no key. In `CMakeLists.txt`, `build-cantrips3.yml` and Build Set 5 (92 and 93, by hand). Both windows compile with JUCE 8.0.6 and their MAIN pages were drawn on Linux (no layout faults).
 
 ### Ashes 0.1.0 (2026-12-17): a new free resynth
 - **Ashes 0.1.0** (`instruments`, a kit instrument on the wide Hand; `docs/ASHES.md`): drop up to two sounds (pages A and B, 30 s each,
