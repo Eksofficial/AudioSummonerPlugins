@@ -15,8 +15,8 @@
    "output formats"
   ],
   [
-   "Free",
-   "no key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Warband with the Thousand Strong preset: each dot on the map is a voice",
@@ -331,7 +331,7 @@
    "bullets": [
     "**Latency:** about 1.5 ms (limiter look-ahead), reported to the host. Tail up to 8 s.",
     "**Channels:** a mono input plays as both channels. Binaural is for stereo outputs. **Bypass** does not click. Every control can be automated.",
-    "**Saved with the project:** settings, preset, random seed (the army returns the same) and window size (70 to 250 %). A Classic | Grimoire switch changes the look.",
+    "**Saved with the project:** settings, preset, random seed (the army returns the same) and window size (70 to 250 %). A Dark | Light switch changes the look.",
     "**Licence:** works fully before activation, but from 45 seconds in the output goes silent for 5 seconds in every 50. Click UNLICENSED - ENTER KEY (bottom left), paste your key (AS-…), click Activate. It is checked offline and saved in %APPDATA%\\Audio Summoner\\License\\keys.txt, shared by all plugins. An everything key also unlocks it; the bundle of six does not.",
     "**Support:** info@audiosummoner.com."
    ]
@@ -344,9 +344,15 @@
    ]
   },
   {
+   "title": "Dark and Light",
+   "paras": [
+    "The window has two looks, Dark and Light. Dark is warm near-black with cream text; Light is warm parchment with dark brown ink. Switch with the Dark | Light switch in the top bar. The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
+   ]
+  },
+  {
    "title": "Your licence key",
    "paras": [
-    "Warband is free: no key is needed. Version 1.20.0."
+    "Warband is a paid plugin. It works fully before you activate it, but from 45 seconds in the output goes silent for 5 seconds in every 50. A key removes that pause. Click UNLICENSED - ENTER KEY (bottom left), paste your key (AS-…) and click Activate. It is checked offline and saved for all your Audio Summoner plugins. A free trial is on the Warband page of audiosummoner.com. Version 1.23.3."
    ]
   }
  ],

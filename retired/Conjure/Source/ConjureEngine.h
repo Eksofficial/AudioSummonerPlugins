@@ -1,6 +1,6 @@
 #pragma once
 
-// Conjure engine core (plain C++, no JUCE): the sound itself. See docs/CONJURE.md.
+// Conjure engine core (plain C++, no JUCE): the sound itself. See retired/Conjure/CONJURE.md.
 // ConjureParams.h holds the parameter table, presets, macros and Era; ConjureDsp.h wraps this
 // engine in the kit's Dsp contract.
 //

@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import sart as S, sigils as G
 
-PW, PH = int(os.environ.get("PLATE_W", 600)), 2100          # kit 2x (PLATE_W=900: the wide plate of docs/SANCTUM_RERENDER.md)
+PW, PH = int(os.environ.get("PLATE_W", 600)), 2100          # kit 2x (PLATE_W=900: the wide plate, Sanctum 0.9.0)
 CX = PW / 2
 Q = 2                       # map scale over 2x
 MW, MH = PW * Q, PH * Q
