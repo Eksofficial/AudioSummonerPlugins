@@ -28,6 +28,7 @@ namespace scr
         {
             bool clipOn = false, plOn = false, wnOn = false;
             double clipRemove = 1.0, plRemove = 1.0, wnRemove = 1.0;
+            bool blOn = false; double blRemove = 1.0, blMaxDb = -6.0, blLenMs = 6.0, blSpeed = 0.5;
             double clipLevelDb = -24.0, clipRunMs = 1.0, plFreq = 160.0, plSens = 0.5, wnFreq = 160.0, wnSens = 0.5;   // sens 0 to 1
         };
         Set set;
@@ -38,7 +39,8 @@ namespace scr
         {
             sr = sampleRate; P = delayFor (sr);
             M = 1; while (M < 4 * P + 64) M <<= 1;
-            for (int c = 0; c < 2; ++c) { rbO[c].assign ((size_t) M, 0.0); rbY[c].assign ((size_t) M, 0.0); }
+            blMaxT = (int) std::ceil (0.020 * sr) + 2; blD0 = std::max (1, (int) std::lround (0.00025 * sr));
+            for (int c = 0; c < 2; ++c) { rbO[c].assign ((size_t) M, 0.0); rbY[c].assign ((size_t) M, 0.0); blRing[c].assign ((size_t) M, 0.0); blH[c].assign ((size_t) blMaxT, 0.0); blX[c].assign ((size_t) (blMaxT + blD0 + 8), 0.0); }
             pkDecay = std::exp (-1.0 / (0.5 * sr));
             cF = coef (0.003); cS = coef (1.2); cSInit = coef (0.1); cMid = coef (0.010); cAp = coef (0.001); cRp = coef (0.080);
             cAct = coef (0.010); cDw = coef (0.020); cAw = coef (0.020); cRw = coef (0.250);
@@ -49,17 +51,19 @@ namespace scr
         {
             for (int c = 0; c < 2; ++c)
             {
-                std::fill (rbO[c].begin(), rbO[c].end(), 0.0); std::fill (rbY[c].begin(), rbY[c].end(), 0.0);
+                std::fill (rbO[c].begin(), rbO[c].end(), 0.0); std::fill (rbY[c].begin(), rbY[c].end(), 0.0); std::fill (blRing[c].begin(), blRing[c].end(), 0.0);
+                std::fill (blH[c].begin(), blH[c].end(), 0.0); std::fill (blX[c].begin(), blX[c].end(), 0.0);
                 pk[c] = 0.0; runLen[c] = 0; tooLong[c] = false; pendT[c] = -1;
                 for (int k = 0; k < 2; ++k) { plX[c][k].reset(); wnX[c][k].reset(); for (int j = 0; j < 2; ++j) { lrL[j][c][k].reset(); lrH[j][c][k].reset(); } }
                 for (int k = 0; k < 2; ++k) { midP[c][k].reset(); midW[c][k].reset(); }
             }
-            act[0] = act[1] = 0.0; t = 0; pFast = pBase = pMid = 0.0; pBaseWarm = 0; gP = gW = 1.0; wL = wM = 0.0; clipsFound = 0.0; plRedDb = wnRedDb = 0.0;
+            act[0] = act[1] = 0.0; blPos = 0; t = 0; pFast = pBase = pMid = 0.0; pBaseWarm = 0; gP = gW = 1.0; wL = wM = 0.0; clipsFound = 0.0; plRedDb = wnRedDb = 0.0;
         }
         int delay() const { return P; }
 
         // nch samples in (x), P late out: y repaired, rc / rp / rw the removed parts of De-clip, De-plosive and Wind
-        void push (const double* x, int nch, double* y, double* rc, double* rp, double* rw)
+        // rem[0] De-clip, rem[1] De-plosive, rem[2] Wind, rem[3] De-bleed
+        void push (const double* x, int nch, double* y, double (*rem)[2])
         {
             if (set.plFreq != lastPlF) { lastPlF = set.plFreq; for (int c = 0; c < 2; ++c) { plX[c][0].lowpass (sr, lastPlF, 0.7071); plX[c][1].bypass(); setLR (0, c, lastPlF); } }
             if (set.wnFreq != lastWnF) { lastWnF = set.wnFreq; for (int c = 0; c < 2; ++c) { wnX[c][0].lowpass (sr, lastWnF, 0.7071); wnX[c][1].bypass(); setLR (1, c, lastWnF); } }
@@ -108,6 +112,10 @@ namespace scr
                 gW += (gT - gW) * (gT < gW ? cAw : cRw);
             }
             else { gW = 1.0; wL = wM = 0.0; }
+            // De-bleed: each channel of a pair predicts the other's leak (NLMS from 0.25 ms on); the leak is removed P late with the rest
+            double bleedNow[2] = {};
+            if (set.blOn && nch == 2) bleed (x[0], x[1], bleedNow);
+            blRing[0][(size_t) (t & mask)] = bleedNow[0]; blRing[1][(size_t) (t & mask)] = bleedNow[1];
             // the delayed side
             const double fp = set.plOn ? 1.0 - std::pow (gP, std::max (0.0, set.plRemove)) : 0.0;
             const double fw = set.wnOn ? 1.0 - std::pow (gW, std::max (0.0, set.wnRemove)) : 0.0;
@@ -117,17 +125,19 @@ namespace scr
             {
                 const size_t ri = (size_t) ((t - P) & mask);
                 const double orig = t >= P ? rbO[c][ri] : 0.0, u = t >= P ? rbY[c][ri] : 0.0;
-                rc[c] = orig - u;
+                rem[0][c] = orig - u;
+                const double bl = t >= P ? blRing[c][ri] * std::max (0.0, set.blRemove) : 0.0;
+                rem[3][c] = bl;
                 // each band module: a Linkwitz-Riley split (low + high is an all-pass of the sound, not the sound), so the low band can be turned
                 // down without the phase of a plain subtraction amplifying it; the all-pass is faded in with the module (off: the sound itself)
-                double v = u, rem[2] = {};
+                double v = u - bl, rm[2] = {};
                 for (int k = 0; k < 2; ++k)
                 {
                     const double f = k == 0 ? fp : fw, a = act[k];
                     const double low = lrL[k][c][1].process (lrL[k][c][0].process (v)), high = lrH[k][c][1].process (lrH[k][c][0].process (v));
-                    if (a > 0.0) { rem[k] = a * f * low; v = (1.0 - a) * v + a * (low + high) - rem[k]; }
+                    if (a > 0.0) { rm[k] = a * f * low; v = (1.0 - a) * v + a * (low + high) - rm[k]; }
                 }
-                y[c] = v; rp[c] = rem[0]; rw[c] = rem[1];
+                y[c] = v; rem[1][c] = rm[0]; rem[2][c] = rm[1];
             }
             for (int k = 0; k < 2; ++k) { const double tg = (k == 0 ? set.plOn : set.wnOn) ? 1.0 : 0.0; act[k] += (tg - act[k]) * cAct; if (std::abs (act[k] - tg) < 1.0e-6) act[k] = tg; }
             ++t;
@@ -161,6 +171,31 @@ namespace scr
             else if (flat) runLen[c] = 2;
         }
 
+        // NLMS cross-talk cancellers on the raw pair: A's leak of B is predicted from B's past (delays blD0 to blD0 + T), and B's of A
+        void bleed (double a, double b, double* out)
+        {
+            const int H = (int) blX[0].size();
+            const int T = std::clamp ((int) std::lround (set.blLenMs * 0.001 * sr), 8, blMaxT);
+            const double mu = 0.0003 * std::pow (40.0, set.blSpeed), maxG = std::pow (10.0, set.blMaxDb / 20.0);
+            const double in[2] = { a, b };
+            for (int c = 0; c < 2; ++c) blX[c][(size_t) blPos] = in[c];
+            for (int c = 0; c < 2; ++c)
+            {
+                const double* ref = blX[1 - c].data();
+                double* h = blH[c].data();
+                double pred = 0.0, pw = 0.0;
+                for (int k = 0; k < T; ++k) { int i = blPos - blD0 - k; if (i < 0) i += H; const double xr = ref[i]; pred += h[k] * xr; pw += xr * xr; }
+                out[c] = pred;
+                if (pw > 1.0e-7)   // (about -70 dBFS over the window: below it the reference is silence)
+                {
+                    const double g = mu * (in[c] - pred) / (pw + 1.0e-6);
+                    double sum = 0.0;
+                    for (int k = 0; k < T; ++k) { int i = blPos - blD0 - k; if (i < 0) i += H; h[k] += g * ref[i]; sum += std::abs (h[k]); }
+                    if (sum > maxG) { const double s = maxG / sum; for (int k = 0; k < T; ++k) h[k] *= s; }
+                }
+            }
+            if (++blPos >= H) blPos = 0;
+        }
         void setLR (int k, int c, double f)
         {
             lrL[k][c][0].lowpass (sr, f, 0.7071); lrL[k][c][1].lowpass (sr, f, 0.7071);
@@ -192,6 +227,9 @@ namespace scr
         int runLen[2] = {}; bool tooLong[2] = {}; long long pendT[2] = { -1, -1 }, pendS[2] = {}, pendE[2] = {};
         sk::Biquad plX[2][2], wnX[2][2], midP[2][2], midW[2][2], lrL[2][2][2], lrH[2][2][2];
         double act[2] = {}, cAct = 0.01;
+        // De-bleed
+        std::vector<double> blRing[2], blH[2], blX[2];
+        int blMaxT = 970, blD0 = 12, blPos = 0;
         bool midInit = false;
         double lastPlF = -1.0, lastWnF = -1.0;
         double pFast = 0.0, pBase = 0.0, pMid = 0.0, gP = 1.0, wL = 0.0, wM = 0.0, gW = 1.0;

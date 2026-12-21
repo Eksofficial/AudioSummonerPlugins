@@ -431,6 +431,89 @@ int main()
             }
         }
     }
+    // 13. 0.6.0: De-bleed, Learn Hum, A/B at the same loudness, What changed
+    {
+        const double sr = 48000.0, twoPi = 6.283185307179586;
+        // De-bleed: two independent sources, each leaking 0.35 into the other microphone (20 and 30 samples late)
+        {
+            const int n = 48000 * 12; std::vector<double> a ((size_t) n), b ((size_t) n), A ((size_t) n), B ((size_t) n);
+            for (auto& s : a) s = 0.2 * nd (rng); for (auto& s : b) s = 0.2 * nd (rng);
+            for (int i = 0; i < n; ++i) { A[(size_t) i] = a[(size_t) i] + 0.35 * (i >= 20 ? b[(size_t) (i - 20)] : 0.0); B[(size_t) i] = b[(size_t) i] + 0.35 * (i >= 30 ? a[(size_t) (i - 30)] : 0.0); }
+            Rig r; r.off(); r.set (pBlOn, 1.0f); r.set (pBlMax, -3.0f); r.set (pBlSpeed, 40.0f); r.set (pBlLen, 3.0f);
+            std::vector<double> oa, ob; r.render (A, B, oa, ob);
+            double e0 = 0, e1 = 0; for (int i = 8 * 48000; i < n; ++i) { e0 += std::pow (A[(size_t) i] - a[(size_t) i], 2); e1 += std::pow (oa[(size_t) i] - a[(size_t) i], 2); }
+            check (db (e1 / e0) < -6.0, "De-bleed: the leak into A falls by 6 dB or more (power ratio)", db (e1 / e0));
+            // idle: off is bit exact
+            Rig q; q.off(); std::vector<double> qa, qb; q.render (A, B, qa, qb); double mx = 0; for (int i = 0; i < n; i += 7) mx = std::max (mx, std::abs (qa[(size_t) i] - A[(size_t) i]));
+            check (mx < 1.0e-12, "De-bleed off: bit exact", mx);
+            // a source centred in both channels is not cancelled (the filter starts 0.25 ms in, and is capped by Bleed Limit)
+            std::vector<double> c ((size_t) n); for (auto& s : c) s = 0.2 * nd (rng);
+            Rig z; z.off(); z.set (pBlOn, 1.0f); z.set (pBlMax, -12.0f); std::vector<double> za, zb; z.render (c, c, za, zb);
+            double ec = 0, ez = 0; for (int i = 8 * 48000; i < n; ++i) { ec += c[(size_t) i] * c[(size_t) i]; ez += za[(size_t) i] * za[(size_t) i]; }
+            check (db (ez / ec) > -3.0, "De-bleed: a centred source stays within 3 dB (Bleed Limit -12 dB)", db (ez / ec));
+        }
+        // Learn Hum: 62.37 Hz with eight harmonics under noise; then notch it
+        {
+            auto hum = [&] (int i, double f0) { double s = 0; for (int h = 1; h <= 8; ++h) s += 0.06 / h * std::sin (twoPi * f0 * h * i / sr + h); return s; };
+            Rig r; r.off(); double o[8];
+            r.set (pHmLearn, 1.0f);
+            for (int i = 0; i < 4 * 48000; ++i) { const double s = hum (i, 62.37) + 0.01 * nd (rng); double in[8] = { s, s }; r.run (in, o); }
+            r.set (pHmLearn, 0.0f);
+            for (int i = 0; i < 2000; ++i) { double in[8] = { 0, 0 }; r.run (in, o); }
+            Dsp::View vw; r.d.fillView (vw);
+            check (vw.humLearnOk && std::abs (vw.humF0 - 62.37f) < 0.03f, "Learn Hum: the fundamental to 0.03 Hz", vw.humF0, vw.humLearnOk);
+            check (vw.humHarmonics >= 7 && vw.humHarmonics <= 9, "Learn Hum: about eight harmonics", vw.humHarmonics);
+            r.set (pHmOn, 1.0f); r.set (pHmMains, 3.0f); r.set (pHmWidth, 1.0f);
+            std::vector<double> x ((size_t) (6 * 48000)), ol, orr; for (int i = 0; i < (int) x.size(); ++i) x[(size_t) i] = hum (i, 62.37) + 0.003 * nd (rng);
+            r.render (x, x, ol, orr);
+            double e0 = 0, e1 = 0; for (int i = 4 * 48000; i < (int) x.size(); ++i) { e0 += x[(size_t) i] * x[(size_t) i]; e1 += ol[(size_t) i] * ol[(size_t) i]; }
+            check (db (e1 / e0) < -10.0, "Learned hum: the notches take the hum down by 10 dB or more (power)", db (e1 / e0));
+            // a fixed 60 Hz mains setting does not reach it
+            Rig m; m.off(); m.set (pHmOn, 1.0f); m.set (pHmMains, 2.0f); m.set (pHmWidth, 1.0f); std::vector<double> ma, mb; m.render (x, x, ma, mb);
+            double e2 = 0; for (int i = 4 * 48000; i < (int) x.size(); ++i) e2 += ma[(size_t) i] * ma[(size_t) i];
+            check (db (e2 / e0) > db (e1 / e0) + 6.0, "Learned hum beats the mains setting by 6 dB or more on an off-mains hum", db (e2 / e0), db (e1 / e0));
+            // saved with the session
+            const std::string s = r.d.saveExtra(); Rig q; check (q.d.loadExtra (s), "Learn Hum: the text loads");
+            q.set (pHmOn, 1.0f); q.set (pHmMains, 3.0f); q.set (pHmWidth, 1.0f);
+            for (int i = 0; i < 10; ++i) { double in[8] = { 0, 0 }; q.run (in, o); }
+            std::vector<double> qa, qb; q.render (x, x, qa, qb);
+            double e3 = 0; for (int i = 4 * 48000; i < (int) x.size(); ++i) e3 += qa[(size_t) i] * qa[(size_t) i];
+            check (db (e3 / e0) < -10.0, "Learn Hum: a reloaded session still notches the learned hum", db (e3 / e0));
+            // an even-harmonic buzz reads as the higher fundamental
+            Rig ev; ev.off(); ev.set (pHmLearn, 1.0f);
+            for (int i = 0; i < 4 * 48000; ++i) { double s = 0; for (int h = 2; h <= 16; h += 2) s += 0.05 / h * std::sin (twoPi * 50.0 * h * i / sr); s += 0.005 * nd (rng); double in[8] = { s, s }; ev.run (in, o); }
+            ev.set (pHmLearn, 0.0f); for (int i = 0; i < 100; ++i) { double in[8] = { 0, 0 }; ev.run (in, o); }
+            Dsp::View ve; ev.d.fillView (ve); check (ve.humLearnOk && std::abs (ve.humF0 - 100.0f) < 0.05f, "Learn Hum: even harmonics of 50 read as 100 Hz", ve.humF0);
+            // silence finds nothing
+            Rig sl; sl.off(); sl.set (pHmLearn, 1.0f); for (int i = 0; i < 3 * 48000; ++i) { double in[8] = { 0.001 * nd (rng), 0.001 * nd (rng) }; sl.run (in, o); } sl.set (pHmLearn, 0.0f); for (int i = 0; i < 100; ++i) { double in[8] = {}; sl.run (in, o); }
+            Dsp::View vs; sl.d.fillView (vs); check (! vs.humLearnOk, "Learn Hum: noise alone finds no hum");
+        }
+        // A/B: the original at the scoured sound's loudness
+        {
+            Rig r; r.set (pNzRemove, 200.0f); r.set (pNzFloor, -50.0f);
+            double o[8]; double eB = 0, eA = 0; int cB = 0, cA = 0;
+            auto src = [&] (int i) { return 0.3 * std::sin (twoPi * 440.0 * i / sr) + 0.05 * nd (rng); };
+            for (int i = 0; i < 8 * 48000; ++i) { const double s = src (i); double in[8] = { s, s }; r.run (in, o); if (i > 6 * 48000) { eB += o[0] * o[0]; ++cB; } }
+            r.set (pAB, 1.0f);
+            for (int i = 0; i < 8 * 48000; ++i) { const double s = src (i); double in[8] = { s, s }; r.run (in, o); if (i > 6 * 48000) { eA += o[0] * o[0]; ++cA; } }
+            check (std::abs (db ((eA / cA) / (eB / cB))) < 1.5, "A/B: the original plays within 1.5 dB of the scoured sound", db ((eA / cA) / (eB / cB)));
+            Dsp::View vw; r.d.fillView (vw); check (vw.abOn, "A/B: the view says A is playing");
+            r.set (pAB, 0.0f); double mx = 0; std::vector<double> prev;
+            for (int i = 0; i < 48000; ++i) { const double s = src (i); double in[8] = { s, s }; r.run (in, o); }
+            Dsp::View v2; r.d.fillView (v2); check (! v2.abOn, "A/B: back to the scoured sound");
+        }
+        // What changed: nothing removed is an empty map; Denoise on noise fills the bands
+        {
+            Rig off; off.off(); double o[8];
+            for (int i = 0; i < 4 * 48000; ++i) { double in[8] = { 0.05 * nd (rng), 0.05 * nd (rng) }; off.run (in, o); }
+            Dsp::View v0; off.d.fillView (v0); int m0 = 0; for (auto& c : v0.chg) for (auto b : c) m0 = std::max (m0, (int) b);
+            Rig on; on.set (pNzRemove, 150.0f);
+            for (int i = 0; i < 6 * 48000; ++i) { double in[8] = { 0.05 * nd (rng), 0.05 * nd (rng) }; on.run (in, o); }
+            Dsp::View v1; on.d.fillView (v1); int m1 = 0; long sum = 0; const int last = (v1.chgPos + kChgCols - 1) % kChgCols; for (int b = 0; b < kChgBands; ++b) { m1 = std::max (m1, (int) v1.chg[last][b]); sum += v1.chg[last][b]; }
+            check (m0 == 0, "What changed: nothing removed, nothing drawn", m0);
+            check (m1 > 100 && sum > kChgBands * 80, "What changed: removed noise fills the bands", m1, (double) sum);
+        }
+    }
     std::printf ("%d checks, %d failed\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }

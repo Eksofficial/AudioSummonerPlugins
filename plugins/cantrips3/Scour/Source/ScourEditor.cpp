@@ -11,9 +11,9 @@ using sk::rite2::cinzel;
 namespace
 {
     // each module's colour (the chain, the spectrum, its controls)
-    const juce::Colour kModCol[kModules] = { juce::Colour (0xff7fd3c4), juce::Colour (0xffb59cff), juce::Colour (0xffff8a7a), juce::Colour (0xffffd37a), juce::Colour (0xff9fe07a), juce::Colour (0xfff2a65a), juce::Colour (0xffe58fd0), juce::Colour (0xff8fc2ff) };
-    const Icon kModIcon[kModules] = { Icon::noise, Icon::tail, Icon::click, Icon::ess, Icon::hum, Icon::wave, Icon::lowcut, Icon::mix };
-    const char* const kModShort[kModules] = { "Noise", "Room", "Click", "Ess", "Hum", "Clip", "Pop", "Wind" };
+    const juce::Colour kModCol[kModules] = { juce::Colour (0xff7fd3c4), juce::Colour (0xffb59cff), juce::Colour (0xffff8a7a), juce::Colour (0xffffd37a), juce::Colour (0xff9fe07a), juce::Colour (0xfff2a65a), juce::Colour (0xffe58fd0), juce::Colour (0xff8fc2ff), juce::Colour (0xffe0d86a) };
+    const Icon kModIcon[kModules] = { Icon::noise, Icon::tail, Icon::click, Icon::ess, Icon::hum, Icon::wave, Icon::lowcut, Icon::mix, Icon::swap };
+    const char* const kModShort[kModules] = { "Noise", "Room", "Click", "Ess", "Hum", "Clip", "Pop", "Wind", "Bleed" };
     float bandHz (int b) { return 30.0f * std::pow (20000.0f / 30.0f, ((float) b + 0.5f) / (float) Dsp::kBands); }
 
     // the chain in the order it runs (the time stage first or last, clicks before or after hum, the spectral three in turn)
@@ -22,8 +22,8 @@ namespace
         const auto& o = kOrders[juce::jlimit (0, 7, order)];
         const int t0 = o.clicksFirst ? mClick : mHum, t1 = o.clicksFirst ? mHum : mClick;
         // the pre-stage (De-clip, De-plosive, Wind) always runs first
-        if (o.timeFirst) return { mClip, mPlosive, mWind, t0, t1, o.spec[0], o.spec[1], o.spec[2] };
-        return { mClip, mPlosive, mWind, o.spec[0], o.spec[1], o.spec[2], t0, t1 };
+        if (o.timeFirst) return { mClip, mPlosive, mWind, mBleed, t0, t1, o.spec[0], o.spec[1], o.spec[2] };
+        return { mClip, mPlosive, mWind, mBleed, o.spec[0], o.spec[1], o.spec[2], t0, t1 };
     }
 
     void scourMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)   // the mark: a brush stroke over a line
@@ -37,12 +37,14 @@ namespace
     }
 
     const char* const kAbout =
-        "Scour is restoration you can push past the edge: Denoise, De-reverb, De-click, De-ess and Crackle & Hum share one engine; De-clip, De-plosive and Wind run first, in the time domain.\n\n"
+        "Scour is restoration you can push past the edge: Denoise, De-reverb, De-click, De-ess and Crackle & Hum share one engine; De-clip, De-plosive, Wind and De-bleed run first, in the time domain.\n\n"
         "Pick a module with the switch (or click its node in the chain). The cells and knobs follow it: On, Keep (hear only what it removes), "
         "its own settings, Ghost (lay the removed part back under the sound) and Remove, which goes past 100 % for the extreme.\n\n"
         "Order runs the modules in another order; Ghost Out sends every Ghost to channels 3 and 4 instead of the mix. Learn: press it, play "
         "a stretch of noise alone, press it again. Or drop a sound on the window and its spectrum becomes the print.\n\n"
-        "Morph (at the foot) slides from the original (0) through the scoured sound (50) to only what was removed (100). Bypass switches the picked module off without losing its settings. Latency is about 67 ms at 48 kHz.";
+        "Morph (at the foot) slides from the original (0) through the scoured sound (50) to only what was removed (100). Bypass switches the picked module off without losing its settings. Latency is about 67 ms at 48 kHz.\n\n"
+        "De-bleed takes one microphone's leak out of the other (a pair needs it; keep Bleed Limit low if one voice sits in both). Learn Hum (the Mains menu on Crackle & Hum): play the hum alone for a few seconds, stop, and the notches use its exact pitch. "
+        "The chips on the screen show WHAT CHANGED (everything removed, the last 10 seconds) and switch to A, the original at the scoured sound's loudness, so you compare sound and not volume.";
 }
 
 namespace { void scourPalette() { sk::rite2::slate (juce::Colour (0xffffa94d), juce::Colour (0xffffe2b8), juce::Colour (0xffffb766)); } }
@@ -95,11 +97,46 @@ void ScourStage::chain (juce::Graphics& g, juce::Rectangle<float> r)
     }
 }
 
+juce::Rectangle<float> ScourStage::chipRect (int i, juce::Rectangle<float> sp) const
+{
+    const float w = 62.0f, gap = 4.0f;
+    return { sp.getRight() - (float) (2 - i) * w - (float) (1 - i) * gap, sp.getY(), w, 11.0f };
+}
+
+// what changed: the difference between the original and the scoured sound, band by band over the last ten seconds (newest on the right)
+void ScourStage::changed (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const auto& P = sk::rite::screenOrPal();
+    const auto a = r.withTrimmedBottom (12.0f).withTrimmedTop (13.0f);
+    juce::Image im (juce::Image::ARGB, kChgCols, kChgBands, true);
+    for (int c = 0; c < kChgCols; ++c)
+    {
+        const int col = (view.chgPos + c) % kChgCols;
+        for (int b = 0; b < kChgBands; ++b)
+        {
+            const float v = (float) view.chg[col][b] / 255.0f;
+            im.setPixelAt (c, kChgBands - 1 - b, P.bg.interpolatedWith (P.accent, std::sqrt (v)));
+        }
+    }
+    g.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
+    g.drawImage (im, a);
+    g.setColour (P.line); g.drawRect (a, 1.0f);
+    g.setFont (mono (7.5f)); g.setColour (P.dim);
+    g.drawText ("30 HZ", juce::Rectangle<float> (a.getX(), a.getBottom() + 2.0f, 40.0f, 9.0f), juce::Justification::centredLeft, false);
+    g.drawText ("20 KHZ", juce::Rectangle<float> (a.getX() + 44.0f, a.getBottom() + 2.0f, 40.0f, 9.0f), juce::Justification::centredLeft, false);
+    g.drawText ("-10 S  >  NOW", juce::Rectangle<float> (a.getRight() - 90.0f, a.getBottom() + 2.0f, 90.0f, 9.0f), juce::Justification::centredRight, false);
+}
+
 void ScourStage::mouseDown (const juce::MouseEvent& e)
 {
+    {
+        const auto sp = getLocalBounds().toFloat().withTrimmedTop ((float) kChainH + 6.0f).reduced (10.0f, 6.0f);
+        if (chipRect (0, sp).contains (e.position)) { viewMode = 1 - viewMode; repaint(); return; }
+        if (chipRect (1, sp).contains (e.position)) { typed.setParamFromUi (pAB, haveView && view.abOn ? 0.0f : 1.0f); return; }
+    }
     const auto ch = chainOf ((int) std::lround (typed.getParam (pOrder)));
     for (int i = 0; i < kModules; ++i)
-        if (e.position.getDistanceFrom (nodeAt (i)) < 18.0f) { if (onPick) onPick (ch[(size_t) i]); return; }
+        if (e.position.getDistanceFrom (nodeAt (i)) < 15.0f) { if (onPick) onPick (ch[(size_t) i]); return; }
 }
 
 // the spectrum: in (dim), out (bright), the removed parts filled in each module's colour, the print dashed, the hum's harmonics as ticks
@@ -158,11 +195,21 @@ void ScourStage::paint (juce::Graphics& g)
     g.setColour (P.line.withAlpha (0.5f));
     g.fillRect (10.0f, (float) kChainH, r.getWidth() - 20.0f, 1.0f);
     const auto sp = r.withTrimmedTop ((float) kChainH + 6.0f).reduced (10.0f, 6.0f);
-    spectrum (g, sp);
+    if (viewMode == 1 && haveView) changed (g, sp); else spectrum (g, sp);
     g.setFont (mono (7.5f));
+    for (int i = 0; i < 2; ++i)   // the chips: the view and A/B
+    {
+        const auto c = chipRect (i, sp);
+        const bool ab = i == 1, lit = ab ? (haveView && view.abOn) : viewMode == 1;
+        g.setColour (lit ? P.accent.withAlpha (0.28f) : P.line.withAlpha (0.25f)); g.fillRoundedRectangle (c, 3.0f);
+        g.setColour (lit ? P.accent : P.dim); g.drawRoundedRectangle (c, 3.0f, 0.8f);
+        g.drawText (ab ? (lit ? "A ORIGINAL" : "B SCOURED") : (lit ? "CHANGED" : "SPECTRUM"), c, juce::Justification::centred, false);
+    }
     if (msgTicks > 0) { g.setColour (P.accent); g.drawText (msg, sp.withHeight (11.0f), juce::Justification::centredLeft, false); }
     else if (haveView && view.flushing) { g.setColour (P.accent); g.drawText ("CHANGING THE ORDER", sp.withHeight (11.0f), juce::Justification::centredLeft, false); }
-    else if (! haveView || view.inLevel < 1.0e-5f) { g.setColour (P.dim); g.drawText ("DROP A SOUND HERE TO USE ITS SPECTRUM AS THE PRINT", sp.withHeight (11.0f), juce::Justification::centredLeft, false); }
+    else if (haveView && view.abOn) { g.setColour (P.accent); g.drawText ("ORIGINAL, LEVEL-MATCHED " + juce::String (view.abGainDb, 1) + " DB", sp.withHeight (11.0f), juce::Justification::centredLeft, false); }
+    else if (viewMode == 1) { g.setColour (P.dim); g.drawText ("WHAT CHANGED: EVERYTHING REMOVED, 10 S", sp.withHeight (11.0f), juce::Justification::centredLeft, false); }
+    else if (! haveView || view.inLevel < 1.0e-5f) { g.setColour (P.dim); g.drawText ("DROP A SOUND: ITS PRINT", sp.withHeight (11.0f), juce::Justification::centredLeft, false); }
 }
 
 //==============================================================================
@@ -180,7 +227,7 @@ ScourEditor::ScourEditor (ScourProcessor& p)
     ord.valueFn = [this]
     {
         const auto ch = chainOf ((int) std::lround (typed.getParam (pOrder)));
-        return juce::String (kModShort[ch[3]]) + " > " + kModShort[ch[(size_t) kModules - 1]];
+        return juce::String (kModShort[ch[4]]) + " > " + kModShort[ch[(size_t) kModules - 1]];
     };
     ord.subFn = [this] { return kOrders[juce::jlimit (0, 7, (int) std::lround (typed.getParam (pOrder)))].timeFirst ? juce::String ("clicks first") : juce::String ("spectral first"); };
 
@@ -200,7 +247,7 @@ ScourEditor::ScourEditor (ScourProcessor& p)
     auto& sw = segments (segs);
     sw.get = [this] { return sel; };
     sw.set = [this] (int m) { pick (m); };
-    sw.setTooltip ("Pick a module: Denoise, De-reverb, De-click, De-ess, Crackle & Hum, De-clip, De-plosive, Wind. The cells and knobs follow it.");
+    sw.setTooltip ("Pick a module: Denoise, De-reverb, De-click, De-ess, Crackle & Hum, De-clip, De-plosive, Wind, De-bleed. The cells and knobs follow it.");
     actionPill ("Learn", [this] { return typed.getParam (pNzLearn) > 0.5f; }, [this]
     {
         const bool now = typed.getParam (pNzLearn) > 0.5f;
@@ -321,6 +368,11 @@ void ScourEditor::pick (int m)
             setB->setTooltip ("How far De-plosive is turning the low band down at this moment.");
             knob (2, pPlSens, "Sensitivity");
             break;
+        case mBleed:
+            plain (*setA, pBlMax, "Bleed Limit", Icon::gain);
+            plain (*setB, pBlSpeed, "Speed", Icon::clock);
+            knob (2, pBlLen, "Length");
+            break;
         case mWind:
             plain (*setA, pWnFreq, "Band", Icon::lowcut);
             plain (*setB, -1, "Wind", Icon::wave);
@@ -331,6 +383,18 @@ void ScourEditor::pick (int m)
             break;
         default:
             plain (*setA, pHmMains, "Mains", Icon::hum);
+            setA->menuFn = [this] (juce::PopupMenu& m)
+            {
+                const int cur = (int) std::lround (typed.getParam (pHmMains));
+                for (int i = 0; i < 4; ++i) m.addItem (i + 1, kMainsNames[i], i != 3 || (stage.haveView && stage.view.humLearned), i == cur);
+                m.addSeparator();
+                m.addItem (10, typed.getParam (pHmLearn) > 0.5f ? "Stop learning the hum" : "Learn Hum: play the hum alone, then stop");
+            };
+            setA->pickFn = [this] (int r)
+            {
+                if (r == 10) { typed.setParamFromUi (pHmLearn, typed.getParam (pHmLearn) > 0.5f ? 0.0f : 1.0f); return; }
+                typed.setParamFromUi (pHmMains, (float) (r - 1));
+            };
             setA->subFn = [this] { return stage.haveView && typed.getParam (pHmOn) > 0.5f ? juce::String (stage.view.humHz, 1) + " Hz x" + juce::String (stage.view.harmonics) : juce::String(); };
             plain (*setB, pHmCrackle, "Crackle", Icon::noise);
             setB->subFn = [this] { return stage.haveView && typed.getParam (pHmOn) > 0.5f && typed.getParam (pHmCrackle) > 0.5f ? juce::String (juce::roundToInt (stage.view.cracklesPerSec)) + " / s" : juce::String(); };
@@ -385,6 +449,24 @@ void ScourEditor::tick()
 {
     if (typed.copyView (stage.view)) stage.haveView = true;
     if (stage.msgTicks > 0) --stage.msgTicks;
+    if (stage.haveView)
+    {
+        const auto& v = stage.view;
+        if (lastHumSerial < 0) lastHumSerial = v.humSerial;
+        if (v.humLearning) flash ("LEARNING THE HUM " + juce::String (v.humLearnSec, 1) + " S", 4);
+        else if (v.humSerial != lastHumSerial)
+        {
+            lastHumSerial = v.humSerial;
+            if (v.humLearnOk)
+            {
+                typed.setParamFromUi (pHmMains, 3.0f); typed.setParamFromUi (pHmOn, 1.0f);
+                flash ("HUM LEARNED: " + juce::String (v.humF0, 2) + " HZ X" + juce::String (v.humHarmonics), 180);
+                pick (mHum);
+            }
+            else flash ("NO HUM FOUND (NEEDS 1.5 S OF IT)", 150);
+        }
+    }
+    stage.repaint();
     // the dropped print goes over a piece at a time (the event queue holds 512)
     if (! pendingPrint.empty())
     {

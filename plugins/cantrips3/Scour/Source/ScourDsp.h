@@ -15,13 +15,16 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkMeter.h"
 #include "ScourParams.h"
+#include "ScourLearn.h"
 #include "ScourPre.h"
 #include "ScourSpectral.h"
 #include "ScourTime.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -33,6 +36,54 @@ namespace scr
 {
     // UI events (the dropped sound's print comes over in pieces)
     enum Event { evPrintBegin = 1, evPrintData = 2, evPrintEnd = 3, evClearPrint = 4 };
+
+    // What changed: a spectrogram of everything the modules removed (the original minus the scoured sound, aligned), 16 columns a second, the last 10 s
+    constexpr int kChgCols = 160, kChgBands = 48;
+    struct ChangeMap
+    {
+        std::uint8_t cols[kChgCols][kChgBands] = {};
+        int pos = 0;
+        void prepare (double sr)
+        {
+            sr_ = sr; N = 1; while (N < (int) (sr / 12.0)) N <<= 1;
+            hop = std::max (256, (int) (sr / 16.0));
+            fft.init (N); win.assign ((size_t) N, 0.0); buf.assign ((size_t) N, 0.0); re.assign ((size_t) N, 0.0); im.assign ((size_t) N, 0.0);
+            for (int i = 0; i < N; ++i) win[(size_t) i] = std::sqrt (0.5 - 0.5 * std::cos (6.283185307179586 * i / N));
+            bandOf.assign ((size_t) (N / 2 + 1), -1);
+            for (int k = 1; k <= N / 2; ++k)
+            {
+                const double f = (double) k * sr / N;
+                if (f >= 30.0 && f < 20000.0) bandOf[(size_t) k] = std::min (kChgBands - 1, (int) (kChgBands * std::log (f / 30.0) / std::log (20000.0 / 30.0)));
+            }
+            reset();
+        }
+        void reset() { std::memset (cols, 0, sizeof cols); pos = 0; w = 0; cnt = 0; std::fill (buf.begin(), buf.end(), 0.0); }
+        inline void push (double d)
+        {
+            buf[(size_t) w] = d; w = (w + 1) % N;
+            if (++cnt >= hop) { cnt = 0; analyse(); }
+        }
+    private:
+        void analyse()
+        {
+            for (int i = 0; i < N; ++i) { re[(size_t) i] = buf[(size_t) ((w + i) % N)] * win[(size_t) i]; im[(size_t) i] = 0.0; }
+            fft.run (re.data(), im.data(), false);
+            double acc[kChgBands] = {}; int cntB[kChgBands] = {};
+            for (int k = 1; k <= N / 2; ++k)
+            {
+                const int b = bandOf[(size_t) k]; if (b < 0) continue;
+                acc[b] += (re[(size_t) k] * re[(size_t) k] + im[(size_t) k] * im[(size_t) k]) / (0.5 * N); ++cntB[b];
+            }
+            for (int b = 0; b < kChgBands; ++b)
+            {
+                const double db = cntB[b] > 0 ? 10.0 * std::log10 (std::max (1.0e-20, acc[b] / cntB[b])) : -120.0;
+                cols[pos][b] = (std::uint8_t) std::clamp ((int) std::lround ((db + 100.0) * (255.0 / 90.0)), 0, 255);
+            }
+            pos = (pos + 1) % kChgCols;
+        }
+        double sr_ = 48000.0; int N = 4096, hop = 3000, w = 0, cnt = 0;
+        Fft fft; std::vector<double> win, buf, re, im; std::vector<int> bandOf;
+    };
 
     // one scoured channel pair (or one channel): the whole engine; the Dsp below runs one of these for every pair of the track
     class Dsp;
@@ -47,6 +98,9 @@ namespace scr
             float inLevel = 0.0f, outLevel = 0.0f;
             float inDb[kBands] = {}, outDb[kBands] = {}, remDb[3][kBands] = {}, printDb[kBands] = {};   // remDb: Denoise, De-reverb, De-ess
             float rt[Spectral::kRt] = {};
+            std::uint8_t chg[kChgCols][kChgBands] = {}; int chgPos = 0;          // what changed (newest column at chgPos - 1)
+            float abGainDb = 0.0f; bool abOn = false;                              // A/B: the original's level match, and whether it is the one playing
+            bool humLearning = false, humLearned = false, humLearnOk = false; float humLearnSec = 0.0f, humF0 = 50.0f; int humHarmonics = 8, humSerial = 0;
             float clipsPerSec = 0.0f, plRedDb = 0.0f, wnRedDb = 0.0f;   // De-clip: runs repaired a second; De-plosive and Wind: dB down now
             float esRedDb = 0.0f, humHz = 50.0f, clicksPerSec = 0.0f, cracklesPerSec = 0.0f, humRemoved = 0.0f;
             int harmonics = 0, source = 0, mask = 3, slots = 2;
@@ -65,7 +119,8 @@ namespace scr
             for (auto& c : clk) c.prepare (sr, LT);
             for (auto& h : hum) h.prepare (sr);
             mains.prepare (sr);
-            pre.prepare (sr); P = pre.delay();
+            pre.prepare (sr); P = pre.delay(); chg.prepare (sr); hl.prepare (sr);
+            cAbG = 1.0 - std::exp (-1.0 / (0.3 * sr));
             const int L = LT + N + P;
             for (auto& d : origD) d.alloc (L);
             for (auto& a : preD) for (auto& d : a) d.alloc (LT + N);
@@ -84,7 +139,8 @@ namespace scr
             for (auto& c : clk) c.reset();
             for (auto& h : hum) h.reset();
             mains.reset();
-            pre.reset(); for (auto& a : preD) for (auto& d : a) d.clear();
+            pre.reset(); chg.reset(); hl.reset(); mtO.reset(); mtB.reset(); abG = abGT = 1.0; abMix = abMixT; abCnt = 0;
+            for (auto& a : preD) for (auto& d : a) d.clear();
             for (auto& d : origD) d.clear();
             for (auto& d : passD) d.clear();
             for (auto& a : timeD) for (auto& d : a) d.clear();
@@ -125,6 +181,13 @@ namespace scr
                 q.clipOn = on[mClip]; q.clipRemove = remove[mClip]; q.clipLevelDb = v[pCpLevel]; q.clipRunMs = v[pCpRun];
                 q.plOn = on[mPlosive]; q.plRemove = remove[mPlosive]; q.plFreq = v[pPlFreq]; q.plSens = v[pPlSens] * 0.01;
                 q.wnOn = on[mWind]; q.wnRemove = remove[mWind]; q.wnFreq = v[pWnFreq]; q.wnSens = v[pWnSens] * 0.01;
+                q.blOn = on[mBleed]; q.blRemove = remove[mBleed]; q.blMaxDb = v[pBlMax]; q.blLenMs = v[pBlLen]; q.blSpeed = v[pBlSpeed] * 0.01;
+            }
+            abMixT = v[pAB] > 0.5f ? 1.0 : 0.0;
+            {   // the hum learner: on starts listening, off reads what it heard
+                const bool wantLearn = v[pHmLearn] > 0.5f;
+                if (wantLearn && ! hl.isActive()) hl.begin();
+                else if (! wantLearn && hl.isActive()) { hl.end(); humLearnOk = hl.ok; if (hl.ok) { learnedF0 = hl.f0; learnedHarm = hl.harmonics; humLearned = true; humDirty = true; } ++humSerial; }
             }
             morph = std::clamp ((double) v[pMorph] * 0.01, 0.0, 1.0);
             ordIdx = std::clamp ((int) std::lround (v[pOrder]), 0, 7);
@@ -167,6 +230,7 @@ namespace scr
             };
             if (spec.learnedValid) { line ("L0", 0); line ("L1", 1); }
             if (spec.dropValid && idx == 0) line ("D", 2);
+            if (humLearned) { std::snprintf (buf, sizeof buf, "H%s %.4f %d\n", sfx.c_str(), learnedF0, learnedHarm); out += buf; }
             return out;
         }
         bool loadExtra (const std::string& text)
@@ -178,6 +242,13 @@ namespace scr
             int got = 0;
             while (is >> tag)
             {
+                if (tag[0] == 'H')   // the learned hum: H[@owner] f0 harmonics
+                {
+                    double f = 0.0; int hm = 0; is >> f >> hm;
+                    const auto at2 = tag.find ('@'); const int ow = at2 != std::string::npos ? std::atoi (tag.c_str() + at2 + 1) : 0;
+                    if (is && ow == idx && f >= 15.0 && f <= 500.0 && hm >= 1 && hm <= 40) { stHumF0 = f; stHumHarm = hm; pendHum = true; staged.v.store (1, std::memory_order_release); }
+                    continue;
+                }
                 double r = 0.0; int k = 0; is >> r >> k;
                 if (k < 2 || k > kMaxBins || r < 1000.0) break;
                 std::vector<float> db ((size_t) k);
@@ -206,6 +277,8 @@ namespace scr
             vw.source = spec.sourceInUse; vw.learning = spec.set.learn; vw.learnedValid = spec.learnedValid; vw.droppedValid = spec.dropValid;
             vw.learnSec = (float) (spec.learnFrames * (N / 4) / sr);
             vw.mask = mask; vw.slots = slots; vw.ghostPairOk = gp0 >= 0 || ghostPossible; vw.flushing = flush > 0 || fade < 1.0;
+            std::memcpy (vw.chg, chg.cols, sizeof vw.chg); vw.chgPos = chg.pos; vw.abOn = abMixT > 0.5; vw.abGainDb = (float) (20.0 * std::log10 (std::max (1.0e-6, abGT)));
+            vw.humLearning = hl.isActive(); vw.humLearned = humLearned; vw.humLearnOk = humLearnOk; vw.humLearnSec = (float) hl.seconds(); vw.humF0 = (float) learnedF0; vw.humHarmonics = learnedHarm; vw.humSerial = humSerial;
             vw.latencyMs = (float) (1000.0 * (LT + N + P) / sr); vw.clipsPerSec = (float) clipRate; vw.plRedDb = (float) pre.plRedDb; vw.wnRedDb = (float) pre.wnRedDb; vw.sr = sr;
         }
 
@@ -230,12 +303,13 @@ namespace scr
             double ip = std::max (std::abs (xA), std::abs (xB));
             const int nch = stereo ? 2 : 1;
             mains.push (xA + xB);
+            if (hl.isActive()) hl.push (xA + xB);
             double orig[2] = { origD[0].push (xA, LT + N + P), origD[1].push (xB, LT + N + P) };
             double cl[2] = {}, rT[kModules][2] = {};
             // the pre-stage: De-clip, De-plosive and Wind, P samples late; their removed parts wait for the rest of the chain
-            double ya[2] = {}, rcl[2] = {}, rpl[2] = {}, rwn[2] = {};
-            { const double xs[2] = { xA, xB }; pre.push (xs, nch, ya, rcl, rpl, rwn); }
-            for (int c = 0; c < nch; ++c) { rT[mClip][c] = preD[0][c].push (rcl[c], LT + N); rT[mPlosive][c] = preD[1][c].push (rpl[c], LT + N); rT[mWind][c] = preD[2][c].push (rwn[c], LT + N); }
+            double ya[2] = {}, prem[4][2] = {};
+            { const double xs[2] = { xA, xB }; pre.push (xs, nch, ya, prem); }
+            for (int c = 0; c < nch; ++c) { rT[mClip][c] = preD[0][c].push (prem[0][c], LT + N); rT[mPlosive][c] = preD[1][c].push (prem[1][c], LT + N); rT[mWind][c] = preD[2][c].push (prem[2][c], LT + N); rT[mBleed][c] = preD[3][c].push (prem[3][c], LT + N); }
             double sOut[2], wm[2], wg[2];
             const double tc = on[mClick] && remove[mClick] > 0.0 ? 8.0 / remove[mClick] : 0.0;
             const double tk = on[mHum] && crackle > 0.0 && remove[mHum] > 0.0 ? 6.0 / (crackle * remove[mHum]) : 0.0;
@@ -276,7 +350,7 @@ namespace scr
                 }
             }
             for (int c = 0; c < 8; ++c) o[c] = 0.0;
-            double op = 0.0, gh[2] = {};
+            double op = 0.0, gh[2] = {}, yv[2] = {};
             for (int c = 0; c < nch; ++c)
             {
                 double y = aO * orig[c] + bC * cl[c] + wm[c] + wTm[mClick] * rT[mClick][c] + wTm[mHum] * rT[mHum][c];
@@ -284,8 +358,24 @@ namespace scr
                 for (int m = kOldModules; m < kModules; ++m) { y += wTm[m] * rT[m][c]; g += wTg[m] * rT[m][c]; }
                 y *= gOut * fade; g *= gOut * fade;
                 if (! std::isfinite (y) || ! std::isfinite (g)) { y = g = 0.0; bad = true; }
-                o[c == 0 ? chA : chB] = y; gh[c] = g; op = std::max (op, std::abs (y));
+                yv[c] = y; gh[c] = g;
             }
+            // A/B: the original at the scoured sound's loudness (K-weighted over 3 s), crossfaded over 10 ms
+            mtB.process (yv[0], yv[1]); mtO.process (orig[0], orig[1]);
+            if (++abCnt >= 256)
+            {
+                abCnt = 0;
+                const double lb = mtB.shortTerm(), lo = mtO.shortTerm();
+                if (lb > -70.0 && lo > -70.0) abGT = std::clamp (std::pow (10.0, (lb - lo) / 20.0), 0.03, 30.0);
+            }
+            abG += (abGT - abG) * cAbG; abMix += (abMixT - abMix) * c10; if (std::abs (abMix - abMixT) < 1.0e-5) abMix = abMixT;
+            for (int c = 0; c < nch; ++c)
+            {
+                double y = yv[c];
+                if (abMix > 0.0) y += abMix * (orig[c] * abG * fade - y);
+                o[c == 0 ? chA : chB] = y; op = std::max (op, std::abs (y));
+            }
+            { double d = 0.0; for (int c = 0; c < nch; ++c) d += orig[c] - cl[c]; chg.push (clean (d / nch)); }
             // the other channels pass, in line
             for (int c = 0; c < 8; ++c)
             {
@@ -355,9 +445,10 @@ namespace scr
 
         void updateHum()
         {
-            const double base = mainsSel == 1 ? 50.0 : (mainsSel == 2 ? 60.0 : (mains.sixty() ? 60.0 : 50.0));
+            const bool learned = mainsSel == 3 && humLearned;
+            const double base = learned ? learnedF0 : (mainsSel == 1 ? 50.0 : (mainsSel == 2 ? 60.0 : (mains.sixty() ? 60.0 : 50.0)));
             humF0 = std::max (20.0, base + humFine);
-            for (auto& h : hum) h.set (humF0, humHarm, humWidth, on[mHum] ? remove[mHum] : 0.0);
+            for (auto& h : hum) h.set (humF0, learned ? learnedHarm : humHarm, humWidth, on[mHum] ? remove[mHum] : 0.0);
         }
 
         void applyStaged()
@@ -369,6 +460,7 @@ namespace scr
                 spec.setLearnedPrint (1, stL[1].data(), (int) stL[1].size(), stSr, 2 * ((int) stL[1].size() - 1));
             }
             if (pendDrop && stD.size() > 1) spec.setDropPrint (stD.data(), (int) stD.size(), stDSr, 2 * ((int) stD.size() - 1));
+            if (pendHum) { learnedF0 = stHumF0; learnedHarm = stHumHarm; humLearned = true; humDirty = true; pendHum = false; }
             pendLearned = -1; pendDrop = false;
             staged.v.store (0, std::memory_order_release);
         }
@@ -383,7 +475,9 @@ namespace scr
         Hum hum[2];
         MainsGuess mains;
         PreStage pre; int P = 154; double clipRate = 0.0;
-        Delay preD[3][2];
+        ChangeMap chg; HumLearn hl; bool humLearned = false, humLearnOk = false; double learnedF0 = 50.0; int learnedHarm = 8, humSerial = 0;
+        sk::LoudMeter mtO, mtB; double abMix = 0.0, abMixT = 0.0, abG = 1.0, abGT = 1.0, cAbG = 0.001; int abCnt = 0;
+        Delay preD[4][2];
         Delay origD[2], passD[8], timeD[2][2], specD[2][2], humD[2];
         // settings
         bool on[kModules] = {}, keep[kModules] = {};
@@ -399,6 +493,7 @@ namespace scr
         // prints coming in
         std::vector<float> stage; double stageSr = 0.0; int stageK = 0;
         std::vector<float> stL[2], stD; double stSr = 48000.0, stDSr = 48000.0; int pendLearned = -1; bool pendDrop = false;
+        double stHumF0 = 50.0; int stHumHarm = 8; bool pendHum = false;
         struct Flag   // copyable (the kit copies the engine for Lock Randomness)
         {
             std::atomic<int> v { 0 };

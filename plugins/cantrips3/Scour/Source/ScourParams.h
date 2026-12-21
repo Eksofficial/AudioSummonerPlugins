@@ -10,9 +10,9 @@
 namespace scr
 {
     // 0.4.0: the three modules of the pre-stage (De-clip, De-plosive, Wind) come after the five of 0.3.0 so saved sessions keep their numbers
-    enum Module { mNoise = 0, mReverb, mClick, mEss, mHum, mClip, mPlosive, mWind, kModules };
+    enum Module { mNoise = 0, mReverb, mClick, mEss, mHum, mClip, mPlosive, mWind, mBleed, kModules };   // 0.6.0: De-bleed
     constexpr int kOldModules = 5;
-    inline const char* const kModuleNames[kModules] = { "Denoise", "De-reverb", "De-click", "De-ess", "Crackle & Hum", "De-clip", "De-plosive", "Wind" };
+    inline const char* const kModuleNames[kModules] = { "Denoise", "De-reverb", "De-click", "De-ess", "Crackle & Hum", "De-clip", "De-plosive", "Wind", "De-bleed" };
 
     inline const char* const kOrderNames[8] =
     {
@@ -29,7 +29,7 @@ namespace scr
     };
     inline const char* const kGhostOutNames[2] = { "Mix", "Channels 3-4" };
     inline const char* const kSourceNames[3]   = { "Adaptive", "Learned", "Dropped" };
-    inline const char* const kMainsNames[3]    = { "Auto", "50 Hz", "60 Hz" };
+    inline const char* const kMainsNames[4]    = { "Auto", "50 Hz", "60 Hz", "Learned" };
 
     inline constexpr float kGhostOff = -60.0f;   // the bottom of a Ghost is off
 
@@ -52,15 +52,19 @@ namespace scr
         pWnOn, pWnRemove, pWnKeep, pWnGhost,
         pCpLevel, pCpRun, pPlFreq, pPlSens, pWnFreq, pWnSens,
         pByp0, pByp1, pByp2, pByp3, pByp4, pByp5, pByp6, pByp7,   // Bypass for each module (the settings stay; the module stops working, for A/B)
+        // 0.6.0 (appended)
+        pAB, pHmLearn,                                      // A/B original at the same loudness; learn the hum's fundamental and harmonics
+        pBlOn, pBlRemove, pBlKeep, pBlGhost, pBlMax, pBlLen, pBlSpeed,   // De-bleed
+        pByp8,
         kNumParams
     };
     // a module's four controls: On, Remove, Keep, Ghost
-    inline constexpr int modBase (int m) { return m < kOldModules ? pNzOn + 4 * m : pCpOn + 4 * (m - kOldModules); }
+    inline constexpr int modBase (int m) { return m < kOldModules ? pNzOn + 4 * m : (m < 8 ? pCpOn + 4 * (m - kOldModules) : pBlOn + 4 * (m - 8)); }
     inline constexpr int modOn (int m) { return modBase (m); }
     inline constexpr int modRemove (int m) { return modBase (m) + 1; }
     inline constexpr int modKeep (int m) { return modBase (m) + 2; }
     inline constexpr int modGhost (int m) { return modBase (m) + 3; }
-    inline constexpr int modBypass (int m) { return pByp0 + m; }
+    inline constexpr int modBypass (int m) { return m < 8 ? pByp0 + m : pByp8; }
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -134,6 +138,16 @@ namespace scr
         sk::toggle ("byp5",     "De-clip Bypass",   false),
         sk::toggle ("byp6",     "De-plosive Bypass", false),
         sk::toggle ("byp7",     "Wind Bypass",      false),
+        sk::toggle ("ab",       "A/B Original",     false),
+        sk::toggle ("hmlearn",  "Learn Hum",        false),
+        sk::toggle ("blon",     "De-bleed",         false),
+        sk::cont   ("blrem",    "De-bleed Remove",  0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
+        sk::toggle ("blkeep",   "De-bleed Keep",    false),
+        sk::cont   ("blghost",  "De-bleed Ghost",   kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
+        sk::cont   ("blmax",    "Bleed Limit",      -24.0f, 0.0f, 0.1f, -6.0f, 1, "dB"),
+        sk::cont   ("bllen",    "Bleed Length",     1.0f, 20.0f, 0.1f, 6.0f, 1, "ms", 6.0f),
+        sk::cont   ("blspeed",  "Bleed Speed",      0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::toggle ("byp8",     "De-bleed Bypass",  false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -184,6 +198,10 @@ namespace scr
             { "Gale",                 P { { pNzOn, 0 }, { pWnOn, 1 }, { pWnRemove, 220 }, { pWnSens, 80 }, { pWnFreq, 260 } } },
             { "Only the Wind",        P { { pNzOn, 0 }, { pWnOn, 1 }, { pWnKeep, 1 } } },
             { "Outdoor Dialogue",     P { { pNzRemove, 80 }, { pNzSmooth, 60 }, { pWnOn, 1 }, { pPlOn, 1 }, { pPlRemove, 80 }, { pEsOn, 1 }, { pEsRemove, 50 } } },
+            { "Bleed Cut",            P { { pNzOn, 0 }, { pBlOn, 1 } } },
+            { "Bleed Cut Hard",       P { { pNzOn, 0 }, { pBlOn, 1 }, { pBlRemove, 150 }, { pBlMax, -3 }, { pBlLen, 10 }, { pBlSpeed, 70 } } },
+            { "Only the Bleed",       P { { pNzOn, 0 }, { pBlOn, 1 }, { pBlKeep, 1 } } },
+            { "Learned Hum",          P { { pNzOn, 0 }, { pHmOn, 1 }, { pHmMains, 3 }, { pHmWidth, 1 } } },
             { "Rescue Everything",    P { { pNzRemove, 100 }, { pRvOn, 1 }, { pRvRemove, 80 }, { pClOn, 1 }, { pHmOn, 1 }, { pEsOn, 1 }, { pCpOn, 1 }, { pPlOn, 1 }, { pWnOn, 1 } } },
         };
         return p;
@@ -198,22 +216,28 @@ namespace scr
             case pClOn:      return "De-click: a predictive model of the next sample finds what it could not predict (a click) and draws the gap again from both sides.";
             case pEsOn:      return "De-ess: split-band and dynamic: when the band above Ess Band takes over the sound, it is turned down by up to Ess Range.";
             case pHmOn:      return "Crackle and hum: notches on the mains hum and its harmonics (a comb for buzz), and the de-clicker tuned to small, dense crackle (Crackle).";
-            case pNzRemove: case pRvRemove: case pClRemove: case pEsRemove: case pHmRemove: case pCpRemove: case pPlRemove: case pWnRemove:
+            case pNzRemove: case pRvRemove: case pClRemove: case pEsRemove: case pHmRemove: case pCpRemove: case pPlRemove: case pWnRemove: case pBlRemove:
                              return "How much this module takes out. 100 % is the clean point; past it (up to 400 %) it keeps cutting: over-subtraction, gating, transients and wider notches, on purpose.";
-            case pNzKeep: case pRvKeep: case pClKeep: case pEsKeep: case pHmKeep: case pCpKeep: case pPlKeep: case pWnKeep:
+            case pNzKeep: case pRvKeep: case pClKeep: case pEsKeep: case pHmKeep: case pCpKeep: case pPlKeep: case pWnKeep: case pBlKeep:
                              return "Hear only what this module removed (the noise, the room, the clicks, the esses, the hum). Several Keeps add together. Morph and the Ghosts are not used while a Keep is on.";
-            case pNzGhost: case pRvGhost: case pClGhost: case pEsGhost: case pHmGhost: case pCpGhost: case pPlGhost: case pWnGhost:
+            case pNzGhost: case pRvGhost: case pClGhost: case pEsGhost: case pHmGhost: case pCpGhost: case pPlGhost: case pWnGhost: case pBlGhost:
                              return "What this module removed, back in at this level (the bottom is off). With Ghost Out on Channels 3-4 it goes there instead, on its own pair.";
             case pCpOn:      return "De-clip: finds flat-topped runs (a wave pushed into the ceiling for a few samples) and redraws the peak with a curve through the samples either side, so the tops come back round instead of flat. Runs up to Longest Clip are repaired; the module looks about 3 ms ahead. Past 100 % Remove the repair overshoots further.";
             case pPlOn:      return "De-plosive: a pop of breath on a p or a b is a burst of low frequencies with almost nothing above them. When the band below Plosive Band jumps well past what it has been, only that band is turned down, for as long as the burst lasts (it looks about 3 ms ahead).";
             case pWnOn:      return "Wind: wind on a microphone is low-frequency rumble that is louder than the voice or the room above it. When the band below Wind Band is louder than the middle of the spectrum, only that band is turned down until it is not (a filter that moves with the wind). Not for music with a loud bass: it would count that as wind.";
+            case pBlOn:      return "De-bleed: for a pair of microphones that hear each other (two lavaliers, a stereo pair on two talkers). Each channel's leak of the other is learned by an adaptive filter and taken out, while the two channels play. Needs a stereo (or quad / 5.1 / 7.1) pair; it does nothing on a mono track. If the two channels share a source (a centred voice in both) the filter can take some of it too: lower Bleed Limit.";
+            case pBlMax:     return "The most the filter may subtract (as gain, in dB): the largest leak it is allowed to remove. Lower is safer for sounds the two channels share.";
+            case pBlLen:     return "How long the leak's echo can be, in ms (the delay between a voice and its leak into the other microphone, plus the room). It starts 0.25 ms after the sound so a source centred in both channels is not cancelled.";
+            case pBlSpeed:   return "How fast the filter learns. Fast finds the leak in a second or two but moves with the voices; slow is steadier.";
+            case pAB:        return "A/B: hear the original, set to the same loudness as the scoured sound (K-weighted, over 3 s), so a quieter result does not sound better by being quieter. Off: the scoured sound.";
+            case pHmLearn:   return "While on, Scour listens for the hum and works out its fundamental to 0.01 Hz and how many harmonics it has. Play a stretch with only the hum (at least a second or two), then turn it off: Mains becomes Learned.";
             case pCpLevel:   return "Where a flat top counts as clipped. The bottom (Auto) follows the loudest peak of the last half second; set a level (dB) if the file was clipped lower, for example by a limiter ceiling.";
             case pCpRun:     return "The longest flat run repaired, in ms. Longer flats are left alone (a square wave, a held note, silence).";
             case pPlFreq:    return "The top of the band De-plosive turns down (60 to 400 Hz). Higher takes more of the voice's body with the pop.";
             case pPlSens:    return "How easily a low burst counts as a pop: 0 only the hardest, 100 even small puffs.";
             case pWnFreq:    return "The top of the band Wind turns down (40 to 400 Hz). Higher takes more of a wind that has a rumble above 150 Hz, and some of the voice's body.";
             case pWnSens:    return "How much louder than the middle of the spectrum the low band must be before it is turned down: 0 only a storm, 100 any rumble.";
-            case pByp0: case pByp1: case pByp2: case pByp3: case pByp4: case pByp5: case pByp6: case pByp7:
+            case pByp0: case pByp1: case pByp2: case pByp3: case pByp4: case pByp5: case pByp6: case pByp7: case pByp8:
                              return "Bypass: this module stops working but keeps all its settings (and Denoise keeps following the noise), so you can hear the sound with and without it. Keep and Ghost of a bypassed module are silent too.";
             case pMorph:     return "One control from the original (0) through the scoured sound (50, the normal output) to only what was removed (100).";
             case pOrder:     return "The order of the chain. De-reverb before or after Denoise changes the result. The time stage (De-click, Crackle & Hum) runs before or after the three spectral modules.";

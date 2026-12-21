@@ -15,11 +15,11 @@ class ScourStage : public juce::Component
 public:
     explicit ScourStage (ScourProcessor& p) : typed (p) {}
     void paint (juce::Graphics& g) override;
-    bool hitTest (int x, int y) override { juce::ignoreUnused (x); return y < kChainH; }   // only the chain takes clicks
+    bool hitTest (int x, int y) override { juce::ignoreUnused (x); return y < kChainH + 22; }   // the chain and the chips take clicks
     void mouseDown (const juce::MouseEvent& e) override;
     scr::Dsp::View view {};
     bool haveView = false;
-    int selected = 0;
+    int selected = 0, viewMode = 0;   // 0 spectrum, 1 what changed
     std::function<void (int)> onPick;
     juce::String msg; int msgTicks = 0;
     static constexpr int kChainH = 58;
@@ -27,6 +27,8 @@ public:
 private:
     void chain (juce::Graphics& g, juce::Rectangle<float> r);
     void spectrum (juce::Graphics& g, juce::Rectangle<float> r);
+    void changed (juce::Graphics& g, juce::Rectangle<float> r);
+    juce::Rectangle<float> chipRect (int i, juce::Rectangle<float> sp) const;
     juce::Point<float> nodeAt (int slot) const;
     ScourProcessor& typed;
 };
@@ -49,7 +51,7 @@ private:
 
     ScourProcessor& typed;
     ScourStage stage;
-    int sel = 0;
+    int sel = 0, lastHumSerial = -1;
     sk::rite2::Cell *onCell = nullptr, *keepCell = nullptr, *setA = nullptr, *setB = nullptr;
     std::vector<float> pendingPrint; double pendingSr = 0.0; int sendPos = -1;   // a dropped sound's print, sent to the engine a piece at a time
 };
