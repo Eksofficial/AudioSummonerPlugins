@@ -178,6 +178,7 @@ namespace thd
             for (auto& b : hp25) { b.highpass (sr, 25.0); }
             lfeLp.lowpass (sr, 120.0);
             fa = 1.0 - std::exp (-1.0 / (0.0003 * sr)); fr = 1.0 - std::exp (-1.0 / (0.008 * sr)); sa = 1.0 - std::exp (-1.0 / (0.020 * sr)); srl = 1.0 - std::exp (-1.0 / (0.120 * sr));
+            if (firstTime) { mixS = mix; outS = outG; }
             if (firstTime || seedV != oldSeed) { rng.s = 2463534242u ^ (uint32_t) (seedV * 2654435761u); if (rng.s == 0) rng.s = 1; }
         }
 
@@ -307,9 +308,10 @@ namespace thd
                 tc += add;
             }
             // Make Room: the dry sound's lows go down while a thump plays
+            mixS += (mix - mixS) * 0.002; outS += (outG - outS) * 0.002;   // 1.13.3: Mix and Output glide (about 10 ms), no click when automated
             const double dt = duckT;
             duckSm += (dt - duckSm) * (dt > duckSm ? 0.012 : 0.0006);
-            const double gRoom = 1.0 - duckSm * std::min (1.0, mix) * (1.0 - sk::dbToLin (-roomDb));   // 1.7.0: no thump (Mix 0), no duck
+            const double gRoom = 1.0 - duckSm * std::min (1.0, mixS) * (1.0 - sk::dbToLin (-roomDb));   // 1.7.0: no thump (Mix 0), no duck
             double y[8] = {};
             for (int c = 0; c < n; ++c)
             {
@@ -335,9 +337,9 @@ namespace thd
                 }
             }
             const int lis = soloing ? 1 : (wetOnly && listen == 0) ? 1 : listen;                  // WET ONLY: the thump alone, as Listen > Thump Only
-            for (int c = 0; c < n; ++c) y[c] = lis == 1 ? th[c] * (soloing ? 1.0 : mix) : y[c] + th[c] * mix;
+            for (int c = 0; c < n; ++c) y[c] = lis == 1 ? th[c] * (soloing ? 1.0 : mixS) : y[c] + th[c] * mixS;
             if (lis == 2) { for (int c = 0; c < n; ++c) y[c] = c < 2 ? a * 4.0 : 0.0; }
-            for (int c = 0; c < n; ++c) y[c] *= outG;
+            for (int c = 0; c < n; ++c) y[c] *= outS;
             lim.process (y, n);
             double op = 0.0;
             for (int k = 0; k < 8; ++k) { out[k] = k < n && std::isfinite (y[k]) ? y[k] : 0.0; op = std::max (op, std::abs (out[k])); }
@@ -435,7 +437,7 @@ namespace thd
         double duckSm = 0.0, thumpEnv = 0.0, inPk = 0.0, outPk = 0.0, limGr = 1.0, vThump = 0.0, vSwell = 0.0, pitchNow = 0.0, whooshT = -1.0, whLp = 0.0, detLast = 0.0;
         unsigned int hits = 0; double lastStrength = 0.0, lastPitch = 0.0, lastHard = 0.0, hardAmt = 0.0; bool wetOnly = false, fireHardReq = false;
         // settings
-        double sens = 0.55, pitch = 55.0, drop = 7.0, attack = 0.001, length = 0.22, weight = 0.0, levelDb = 0.0, roomDb = 3.0, mix = 1.0, outG = 1.0;
+        double sens = 0.55, pitch = 55.0, drop = 7.0, attack = 0.001, length = 0.22, weight = 0.0, levelDb = 0.0, roomDb = 3.0, mix = 1.0, outG = 1.0, mixS = 1.0, outS = 1.0;
         int retrigS = 2880, mode = 0, shape = 0, vel = 1, lookS = 144, preS = 0, root = 0, scale = 0, seedV = 1, route = 0, listen = 0;
         double snap = 0.0, fine = 0.0, small = 0.0, click = 0.0, air = 0.0, human = 0.0, lfeSend = 0.5, lockMul = 4.0, pwidth = 0.5, pwmRate = 1.0, pwmDepth = 0.0;
         double detune = 25.0, spread = 0.6, distance = 0.0, swellSet = 0.0; bool align = true;

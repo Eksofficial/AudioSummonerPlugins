@@ -182,12 +182,12 @@ namespace thd
             // 1.10: Gate (the quietest hit that triggers)
             { "Voice: Only Loud Hits",   { { pMode, 0 }, { pGate, -32 }, { pPitch, 48 }, { pDrop, -10 }, { pLength, 160 }, { pMix, 70 }, { pWeight, 46 }, { pHpf, 50 }, { pLpf, 5000 }, { pHuman, 12 }, { pSmall, 15 } } },
             { "Voice: Catch Soft Hits",  { { pMode, 0 }, { pGate, -68 }, { pPitch, 55 }, { pDrop, -8 }, { pLength, 120 }, { pMix, 60 }, { pWeight, 48 }, { pHpf, 50 }, { pLpf, 5000 }, { pHuman, 12 }, { pSmall, 15 } } },
-            // 1.13: Bass (Sub 1, Sub 2, Tone, Stabilise, Low-End Swap). Sens 0 and Gate -20: no hit thump, only the bass.
-            { "Bass: Sub Under Kick",    { { pS1On, 1 }, { pS1Freq, 48 }, { pS1Gain, -4 }, { pS1Att, 8 }, { pS1Dec, 120 }, { pStabAmt, 30 }, { pSens, 0 }, { pGate, -20 }, { pRoom, 0 } } },
-            { "Bass: Octave Under Bass", { { pS2On, 1 }, { pS2Freq, 90 }, { pS2Gain, -5 }, { pS2Width, 60 }, { pS2Smooth, 30 }, { pStabAmt, 25 }, { pSens, 0 }, { pGate, -20 }, { pRoom, 0 } } },
-            { "Bass: Fatten Thin Bass",  { { pS1On, 1 }, { pS1Mode, 1 }, { pS1Gain, -6 }, { pS1Att, 15 }, { pS1Dec, 180 }, { pS2On, 1 }, { pS2Gain, -8 }, { pToneAmt, 35 }, { pStabAmt, 40 }, { pSens, 0 }, { pGate, -20 }, { pRoom, 0 } } },
-            { "Bass: Swap Muddy Lows",   { { pS1On, 1 }, { pS1Mode, 1 }, { pS1Gain, -3 }, { pS2On, 1 }, { pS2Gain, -6 }, { pSwapAmt, 100 }, { pSwapFreq, 90 }, { pStabAmt, 35 }, { pSens, 0 }, { pGate, -20 }, { pRoom, 0 } } },
-            { "Bass: Tape Warmth",       { { pToneAmt, 55 }, { pToneType, 1 }, { pStabAmt, 30 }, { pSens, 0 }, { pGate, -20 }, { pRoom, 0 } } },
+            // 1.13: Bass (Sub 1, Sub 2, Tone, Stabilise, Low-End Swap). Sens 0 and Gate -20 still let a loud, sharp hit trigger a thump, so Level -24 keeps it 24 dB down: only the bass is heard (1.13.3).
+            { "Bass: Sub Under Kick",    { { pS1On, 1 }, { pS1Freq, 48 }, { pS1Gain, -4 }, { pS1Att, 8 }, { pS1Dec, 120 }, { pStabAmt, 30 }, { pSens, 0 }, { pGate, -20 }, { pLevel, -24 }, { pRoom, 0 } } },
+            { "Bass: Octave Under Bass", { { pS2On, 1 }, { pS2Freq, 90 }, { pS2Gain, -5 }, { pS2Width, 60 }, { pS2Smooth, 30 }, { pStabAmt, 25 }, { pSens, 0 }, { pGate, -20 }, { pLevel, -24 }, { pRoom, 0 } } },
+            { "Bass: Fatten Thin Bass",  { { pS1On, 1 }, { pS1Mode, 1 }, { pS1Gain, -6 }, { pS1Att, 15 }, { pS1Dec, 180 }, { pS2On, 1 }, { pS2Gain, -8 }, { pToneAmt, 35 }, { pStabAmt, 40 }, { pSens, 0 }, { pGate, -20 }, { pLevel, -24 }, { pRoom, 0 } } },
+            { "Bass: Swap Muddy Lows",   { { pS1On, 1 }, { pS1Mode, 1 }, { pS1Gain, -3 }, { pS2On, 1 }, { pS2Gain, -6 }, { pSwapAmt, 100 }, { pSwapFreq, 90 }, { pStabAmt, 35 }, { pSens, 0 }, { pGate, -20 }, { pLevel, -24 }, { pRoom, 0 } } },
+            { "Bass: Tape Warmth",       { { pToneAmt, 55 }, { pToneType, 1 }, { pStabAmt, 30 }, { pSens, 0 }, { pGate, -20 }, { pLevel, -24 }, { pRoom, 0 } } },
         };
         return p;
     }
