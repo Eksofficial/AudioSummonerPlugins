@@ -16,6 +16,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "ScourParams.h"
+#include "ScourPre.h"
 #include "ScourSpectral.h"
 #include "ScourTime.h"
 #include <algorithm>
@@ -46,6 +47,7 @@ namespace scr
             float inLevel = 0.0f, outLevel = 0.0f;
             float inDb[kBands] = {}, outDb[kBands] = {}, remDb[3][kBands] = {}, printDb[kBands] = {};   // remDb: Denoise, De-reverb, De-ess
             float rt[Spectral::kRt] = {};
+            float clipsPerSec = 0.0f, plRedDb = 0.0f, wnRedDb = 0.0f;   // De-clip: runs repaired a second; De-plosive and Wind: dB down now
             float esRedDb = 0.0f, humHz = 50.0f, clicksPerSec = 0.0f, cracklesPerSec = 0.0f, humRemoved = 0.0f;
             int harmonics = 0, source = 0, mask = 3, slots = 2;
             bool learning = false, learnedValid = false, droppedValid = false, ghostPairOk = false, flushing = false;
@@ -63,8 +65,10 @@ namespace scr
             for (auto& c : clk) c.prepare (sr, LT);
             for (auto& h : hum) h.prepare (sr);
             mains.prepare (sr);
-            const int L = LT + N;
+            pre.prepare (sr); P = pre.delay();
+            const int L = LT + N + P;
             for (auto& d : origD) d.alloc (L);
+            for (auto& a : preD) for (auto& d : a) d.alloc (LT + N);
             for (auto& d : passD) d.alloc (L);
             for (auto& a : timeD) for (auto& d : a) d.alloc (N);
             for (auto& a : specD) for (auto& d : a) d.alloc (LT);
@@ -80,6 +84,7 @@ namespace scr
             for (auto& c : clk) c.reset();
             for (auto& h : hum) h.reset();
             mains.reset();
+            pre.reset(); for (auto& a : preD) for (auto& d : a) d.clear();
             for (auto& d : origD) d.clear();
             for (auto& d : passD) d.clear();
             for (auto& a : timeD) for (auto& d : a) d.clear();
@@ -92,7 +97,7 @@ namespace scr
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
         void command (int) {}
-        int getLatencySamples() const { return LT + N; }
+        int getLatencySamples() const { return LT + N + P; }
         // the channels this core scours (b = -1: one channel), the ghost pair's channels (-1: none), and the track's mask
         void setChannels (int m, int a, int b, int g0, int g1)
         {
@@ -110,10 +115,16 @@ namespace scr
             auto& s = spec.set;
             for (int m = 0; m < kModules; ++m)
             {
-                on[m] = v[modOn (m)] > 0.5f; remove[m] = std::max (0.0, (double) v[modRemove (m)] * 0.01);
+                on[m] = v[modOn (m)] > 0.5f && v[modBypass (m)] < 0.5f; remove[m] = std::max (0.0, (double) v[modRemove (m)] * 0.01);
                 keep[m] = on[m] && v[modKeep (m)] > 0.5f;
                 ghost[m] = on[m] && v[modGhost (m)] > kGhostOff + 0.05f ? std::pow (10.0, v[modGhost (m)] / 20.0) : 0.0;
                 s.on[m] = on[m]; s.remove[m] = remove[m];
+            }
+            {
+                auto& q = pre.set;
+                q.clipOn = on[mClip]; q.clipRemove = remove[mClip]; q.clipLevelDb = v[pCpLevel]; q.clipRunMs = v[pCpRun];
+                q.plOn = on[mPlosive]; q.plRemove = remove[mPlosive]; q.plFreq = v[pPlFreq]; q.plSens = v[pPlSens] * 0.01;
+                q.wnOn = on[mWind]; q.wnRemove = remove[mWind]; q.wnFreq = v[pWnFreq]; q.wnSens = v[pWnSens] * 0.01;
             }
             morph = std::clamp ((double) v[pMorph] * 0.01, 0.0, 1.0);
             ordIdx = std::clamp ((int) std::lround (v[pOrder]), 0, 7);
@@ -195,7 +206,7 @@ namespace scr
             vw.source = spec.sourceInUse; vw.learning = spec.set.learn; vw.learnedValid = spec.learnedValid; vw.droppedValid = spec.dropValid;
             vw.learnSec = (float) (spec.learnFrames * (N / 4) / sr);
             vw.mask = mask; vw.slots = slots; vw.ghostPairOk = gp0 >= 0 || ghostPossible; vw.flushing = flush > 0 || fade < 1.0;
-            vw.latencyMs = (float) (1000.0 * (LT + N) / sr); vw.sr = sr;
+            vw.latencyMs = (float) (1000.0 * (LT + N + P) / sr); vw.clipsPerSec = (float) clipRate; vw.plRedDb = (float) pre.plRedDb; vw.wnRedDb = (float) pre.wnRedDb; vw.sr = sr;
         }
 
         void process (double inL, double inR, double* o) { double i8[8] = { inL, inR }; processMulti (i8, 2, o); }
@@ -219,8 +230,12 @@ namespace scr
             double ip = std::max (std::abs (xA), std::abs (xB));
             const int nch = stereo ? 2 : 1;
             mains.push (xA + xB);
-            double orig[2] = { origD[0].push (xA, LT + N), origD[1].push (xB, LT + N) };
+            double orig[2] = { origD[0].push (xA, LT + N + P), origD[1].push (xB, LT + N + P) };
             double cl[2] = {}, rT[kModules][2] = {};
+            // the pre-stage: De-clip, De-plosive and Wind, P samples late; their removed parts wait for the rest of the chain
+            double ya[2] = {}, rcl[2] = {}, rpl[2] = {}, rwn[2] = {};
+            { const double xs[2] = { xA, xB }; pre.push (xs, nch, ya, rcl, rpl, rwn); }
+            for (int c = 0; c < nch; ++c) { rT[mClip][c] = preD[0][c].push (rcl[c], LT + N); rT[mPlosive][c] = preD[1][c].push (rpl[c], LT + N); rT[mWind][c] = preD[2][c].push (rwn[c], LT + N); }
             double sOut[2], wm[2], wg[2];
             const double tc = on[mClick] && remove[mClick] > 0.0 ? 8.0 / remove[mClick] : 0.0;
             const double tk = on[mHum] && crackle > 0.0 && remove[mHum] > 0.0 ? 6.0 / (crackle * remove[mHum]) : 0.0;
@@ -247,13 +262,13 @@ namespace scr
             if (curTimeFirst)
             {
                 double t[2] = {};
-                for (int c = 0; c < nch; ++c) timeStage (c, c == 0 ? xA : xB, t[c], rT[mClick][c], rT[mHum][c]);
+                for (int c = 0; c < nch; ++c) timeStage (c, ya[c], t[c], rT[mClick][c], rT[mHum][c]);
                 spec.push (t[0], t[1], sOut, wm, wg);
                 for (int c = 0; c < nch; ++c) { cl[c] = sOut[c]; rT[mClick][c] = timeD[c][0].push (rT[mClick][c], N); rT[mHum][c] = timeD[c][1].push (rT[mHum][c], N); }
             }
             else
             {
-                spec.push (xA, xB, sOut, wm, wg);
+                spec.push (ya[0], ya[1], sOut, wm, wg);
                 for (int c = 0; c < nch; ++c)
                 {
                     timeStage (c, sOut[c], cl[c], rT[mClick][c], rT[mHum][c]);
@@ -266,6 +281,7 @@ namespace scr
             {
                 double y = aO * orig[c] + bC * cl[c] + wm[c] + wTm[mClick] * rT[mClick][c] + wTm[mHum] * rT[mHum][c];
                 double g = wg[c] + wTg[mClick] * rT[mClick][c] + wTg[mHum] * rT[mHum][c];
+                for (int m = kOldModules; m < kModules; ++m) { y += wTm[m] * rT[m][c]; g += wTg[m] * rT[m][c]; }
                 y *= gOut * fade; g *= gOut * fade;
                 if (! std::isfinite (y) || ! std::isfinite (g)) { y = g = 0.0; bad = true; }
                 o[c == 0 ? chA : chB] = y; gh[c] = g; op = std::max (op, std::abs (y));
@@ -274,7 +290,7 @@ namespace scr
             for (int c = 0; c < 8; ++c)
             {
                 if (c == chA || (stereo && c == chB) || ! ((mask >> c) & 1)) continue;
-                o[c] = passD[c].push (clean (in[c]), LT + N);
+                o[c] = passD[c].push (clean (in[c]), LT + N + P);
             }
             if (ghostPairActive)
             {
@@ -288,7 +304,7 @@ namespace scr
             {
                 statN = 0;
                 int c1 = 0, c2 = 0; for (auto& k : clk) { c1 += k.clicks; c2 += k.crackles; k.clicks = k.crackles = 0; }
-                clkRate = 2.0 * c1; crkRate = 2.0 * c2;
+                clkRate = 2.0 * c1; crkRate = 2.0 * c2; clipRate = 2.0 * pre.clipsFound; pre.clipsFound = 0.0;
             }
         }
 
@@ -312,6 +328,7 @@ namespace scr
             for (auto& a : timeD) for (auto& d : a) d.clear();
             for (auto& a : specD) for (auto& d : a) d.clear();
             for (auto& d : humD) d.clear();
+            for (auto& a : preD) for (auto& d : a) d.clear();
         }
 
         void computeWeights()
@@ -365,6 +382,8 @@ namespace scr
         Clicks clk[2];
         Hum hum[2];
         MainsGuess mains;
+        PreStage pre; int P = 154; double clipRate = 0.0;
+        Delay preD[3][2];
         Delay origD[2], passD[8], timeD[2][2], specD[2][2], humD[2];
         // settings
         bool on[kModules] = {}, keep[kModules] = {};

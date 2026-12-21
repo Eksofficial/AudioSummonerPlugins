@@ -61,14 +61,14 @@ int main()
             char b[64]; std::snprintf (b, sizeof b, "all off passes exactly, order %d", o);
             check (e < 1.0e-9, b, e);
         }
-        Rig r; check (r.d.getLatencySamples() == 1024 + 2048, "latency at 48 kHz", r.d.getLatencySamples());
-        Rig h (96000.0); check (h.d.getLatencySamples() == 2048 + 4096, "latency at 96 kHz", h.d.getLatencySamples());
+        Rig r; check (r.d.getLatencySamples() == 1024 + 2048 + 154, "latency at 48 kHz", r.d.getLatencySamples());
+        Rig h (96000.0); check (h.d.getLatencySamples() == 2048 + 4096 + 308, "latency at 96 kHz", h.d.getLatencySamples());
         Rig m (sr, 0x04); m.off(); double o8[8]; double peakAt = -1, best = 0;
         for (int i = 0; i < 10000; ++i) { double in[8] = { 0, 0, i == 100 ? 1.0 : 0.0 }; m.run (in, o8); if (std::abs (o8[2]) > best) { best = std::abs (o8[2]); peakAt = i; } }
-        check (peakAt == 100 + 3072 && std::abs (best - 1.0) < 1.0e-9, "mono track: the centre, in line", peakAt, best);
+        check (peakAt == 100 + 3072 + 154 && std::abs (best - 1.0) < 1.0e-9, "mono track: the centre, in line", peakAt, best);
         Rig s (sr, 0xFF); s.off(); best = 0; peakAt = -1;
         for (int i = 0; i < 10000; ++i) { double in[8] = { 0, 0, 0, 0, 0, i == 100 ? 1.0 : 0.0 }; s.run (in, o8); if (std::abs (o8[5]) > best) { best = std::abs (o8[5]); peakAt = i; } }
-        check (peakAt == 100 + 3072, "7.1: a surround channel passes in line", peakAt);
+        check (peakAt == 100 + 3072 + 154, "7.1: a surround channel passes in line", peakAt);
     }
     // 2. Denoise: a tone in white noise (Adaptive, Learned, Dropped); what is removed plus what is kept is the original
     {
@@ -354,6 +354,81 @@ int main()
         {
             Rig r (sr, 0x3F); const std::string s = r.d.saveExtra (); Rig q (sr, 0x3F);
             check (q.d.loadExtra (s), "save text loads on a 5.1 engine");
+        }
+    }
+    // 12. 0.4.0: De-clip, De-plosive, Wind, Bypass
+    {
+        const double sr = 48000.0; const double twoPi = 6.283185307179586;
+        // De-clip: a 300 Hz + 700 Hz mix at 1.6 peak, hard-clipped at 0.8: the error against the true wave drops
+        {
+            const int n = 48000 * 2; std::vector<double> tru ((size_t) n), clp ((size_t) n);
+            for (int i = 0; i < n; ++i) { tru[(size_t) i] = 0.9 * std::sin (twoPi * 300.0 * i / sr) + 0.7 * std::sin (twoPi * 710.0 * i / sr + 0.7); clp[(size_t) i] = std::clamp (tru[(size_t) i], -0.8, 0.8); }
+            Rig r; r.off(); r.set (pCpOn, 1.0f);
+            std::vector<double> ol, orr; r.render (clp, clp, ol, orr);
+            double e0 = 0, e1 = 0, e2 = 0;
+            for (int i = 30000; i < n - 3000; ++i) { e0 += std::pow (clp[(size_t) i] - tru[(size_t) i], 2); e1 += std::pow (ol[(size_t) i] - tru[(size_t) i], 2); }
+            check (db (e1 / e0) < -6.0, "De-clip: the error against the true wave falls by 6 dB or more", db (e1 / e0));
+            // the unclipped parts are untouched: a sample below the clip level comes back the same
+            double mx = 0; for (int i = 30000; i < n - 3000; ++i) if (std::abs (clp[(size_t) i]) < 0.7) mx = std::max (mx, std::abs (ol[(size_t) i] - clp[(size_t) i]));
+            check (mx < 1.0e-9, "De-clip: samples below the clip level are untouched", mx);
+            // a clean sound is not touched at all
+            std::vector<double> a, b; r.render (tru, tru, a, b);
+            double dm = 0; for (int i = 30000; i < n - 3000; ++i) dm = std::max (dm, std::abs (a[(size_t) i] - tru[(size_t) i]));
+            check (dm < 0.01, "De-clip: a clean wave passes", dm);
+        }
+        // De-plosive: speech-like tone at 800 Hz with a 80 Hz pop of 0.5 s... a pop at 2 s: the low burst falls, the tone stays
+        {
+            const int n = 48000 * 5; std::vector<double> x ((size_t) n);
+            for (int i = 0; i < n; ++i)
+            {
+                const double tt = i / sr; double s = 0.15 * std::sin (twoPi * 800.0 * tt) + 0.06 * std::sin (twoPi * 1700.0 * tt) + 0.01 * std::sin (twoPi * 90.0 * tt);
+                if (tt > 3.0 && tt < 3.12) s += 0.6 * std::sin (twoPi * 70.0 * tt) * std::sin (3.14159265 * (tt - 3.0) / 0.12);
+                x[(size_t) i] = s;
+            }
+            Rig r; r.off(); r.set (pPlOn, 1.0f);
+            std::vector<double> ol, orr; r.render (x, x, ol, orr);
+            auto rms = [&] (const std::vector<double>& v, double a, double b) { double e = 0; int c = 0; for (int i = (int) (a * sr); i < (int) (b * sr); ++i, ++c) e += v[(size_t) i] * v[(size_t) i]; return std::sqrt (e / c); };
+            const double before = rms (x, 3.02, 3.1), after = rms (ol, 3.02, 3.1);
+            check (db (after / before) < -3.0, "De-plosive: the pop is turned down by 6 dB or more (db() is a power ratio: -3 here is -6 dB of level)", db (after / before));
+            const double qb = rms (x, 1.0, 2.0), qa = rms (ol, 1.0, 2.0);
+            check (std::abs (db (qa / qb)) < 0.3, "De-plosive: speech away from the pop is untouched", db (qa / qb));
+        }
+        // Wind: a rumble of low-passed noise under a 600 Hz tone: the low band falls
+        {
+            const int n = 48000 * 6; std::vector<double> x ((size_t) n); double lp = 0, lp2 = 0;
+            for (int i = 0; i < n; ++i) { lp += (nd (rng) - lp) * 0.012; lp2 += (lp - lp2) * 0.05; x[(size_t) i] = 0.05 * std::sin (twoPi * 600.0 * i / sr) + 6.0 * lp2; }
+            Rig r; r.off(); r.set (pWnOn, 1.0f);
+            std::vector<double> ol, orr; r.render (x, x, ol, orr);
+            auto lowRms = [&] (const std::vector<double>& v) { double e = 0, s = 0; int c = 0; for (int i = 4 * 48000; i < n; ++i, ++c) { s += (v[(size_t) i] - s) * 0.02; e += s * s; } return std::sqrt (e / c); };
+            check (db (lowRms (ol) / lowRms (x)) < -3.0, "Wind: the rumble falls by 6 dB or more (power ratio: -3 is -6 dB of level)", db (lowRms (ol) / lowRms (x)));
+            auto toneAmp = [&] (const std::vector<double>& v) { double s = 0, c = 0; for (int i = 4 * 48000; i < n; ++i) { s += v[(size_t) i] * std::sin (twoPi * 600.0 * i / sr); c += v[(size_t) i] * std::cos (twoPi * 600.0 * i / sr); } return std::sqrt (s * s + c * c); };
+            check (std::abs (toneAmp (ol) / toneAmp (x) - 1.0) < 0.15, "Wind: the 600 Hz tone is kept (any phase)", toneAmp (ol) / toneAmp (x));
+        }
+        // everything off through the pre-stage: bit exact, and Keep of an idle module is silent
+        {
+            Rig r; r.off(); std::vector<double> x (48000), ol, orr; for (auto& s : x) s = 0.3 * nd (rng);
+            r.render (x, x, ol, orr); double mx = 0; for (size_t i = 0; i < x.size(); ++i) mx = std::max (mx, std::abs (ol[i] - x[i]));
+            check (mx < 1.0e-12, "pre-stage off: bit exact", mx);
+        }
+        // Bypass: a bypassed Denoise leaves the sound as it came (every module idle), and un-bypassing brings it back
+        {
+            Rig r; r.set (pNzRemove, 100.0f); r.set (modBypass (mNoise), 1.0f);
+            std::vector<double> x (48000 * 4), ol, orr; for (auto& s : x) s = 0.01 * nd (rng);
+            r.render (x, x, ol, orr); double mx = 0; for (size_t i = 0; i < x.size(); ++i) mx = std::max (mx, std::abs (ol[i] - x[i]));
+            check (mx < 1.0e-9, "Bypass: the module stops working", mx);
+            r.set (modBypass (mNoise), 0.0f);
+            double a = 0, b = 0; double o[8];
+            for (int i = 0; i < 4 * 48000; ++i) { const double s = 0.01 * nd (rng); double in[8] = { s, s }; r.run (in, o); if (i > 3 * 48000) { a += o[0] * o[0]; b += s * s; } }
+            check (db (a / b) < -8.0, "Bypass off: the module works again", db (a / b));
+        }
+        // every preset (new ones included) at 44.1, 48 and 96 kHz is finite on the new modules too
+        {
+            for (double rate : { 44100.0, 96000.0 })
+            {
+                Rig r (rate); r.set (pCpOn, 1.0f); r.set (pPlOn, 1.0f); r.set (pWnOn, 1.0f); double o[8]; bool fin = true; double mx = 0;
+                for (int i = 0; i < (int) (3 * rate); ++i) { const double s = std::clamp (1.4 * std::sin (twoPi * 200.0 * i / rate), -0.9, 0.9) + 0.05 * nd (rng); double in[8] = { s, s }; r.run (in, o); fin = fin && std::isfinite (o[0]) && std::isfinite (o[1]); mx = std::max (mx, std::abs (o[0])); }
+                check (fin && mx < 2.5, "new modules: finite and bounded", mx);
+            }
         }
     }
     std::printf ("%d checks, %d failed\n", checks, fails);

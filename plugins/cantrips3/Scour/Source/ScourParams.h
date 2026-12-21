@@ -9,8 +9,10 @@
 
 namespace scr
 {
-    enum Module { mNoise = 0, mReverb, mClick, mEss, mHum, kModules };
-    inline const char* const kModuleNames[kModules] = { "Denoise", "De-reverb", "De-click", "De-ess", "Crackle & Hum" };
+    // 0.4.0: the three modules of the pre-stage (De-clip, De-plosive, Wind) come after the five of 0.3.0 so saved sessions keep their numbers
+    enum Module { mNoise = 0, mReverb, mClick, mEss, mHum, mClip, mPlosive, mWind, kModules };
+    constexpr int kOldModules = 5;
+    inline const char* const kModuleNames[kModules] = { "Denoise", "De-reverb", "De-click", "De-ess", "Crackle & Hum", "De-clip", "De-plosive", "Wind" };
 
     inline const char* const kOrderNames[8] =
     {
@@ -44,13 +46,21 @@ namespace scr
         pClWidth,
         pEsFreq, pEsRange, pEsSens,
         pHmMains, pHmFine, pHmHarm, pHmWidth, pHmCrackle,
+        // 0.4.0 (appended: old sessions load)
+        pCpOn, pCpRemove, pCpKeep, pCpGhost,
+        pPlOn, pPlRemove, pPlKeep, pPlGhost,
+        pWnOn, pWnRemove, pWnKeep, pWnGhost,
+        pCpLevel, pCpRun, pPlFreq, pPlSens, pWnFreq, pWnSens,
+        pByp0, pByp1, pByp2, pByp3, pByp4, pByp5, pByp6, pByp7,   // Bypass for each module (the settings stay; the module stops working, for A/B)
         kNumParams
     };
     // a module's four controls: On, Remove, Keep, Ghost
-    inline constexpr int modOn (int m) { return pNzOn + 4 * m; }
-    inline constexpr int modRemove (int m) { return pNzOn + 4 * m + 1; }
-    inline constexpr int modKeep (int m) { return pNzOn + 4 * m + 2; }
-    inline constexpr int modGhost (int m) { return pNzOn + 4 * m + 3; }
+    inline constexpr int modBase (int m) { return m < kOldModules ? pNzOn + 4 * m : pCpOn + 4 * (m - kOldModules); }
+    inline constexpr int modOn (int m) { return modBase (m); }
+    inline constexpr int modRemove (int m) { return modBase (m) + 1; }
+    inline constexpr int modKeep (int m) { return modBase (m) + 2; }
+    inline constexpr int modGhost (int m) { return modBase (m) + 3; }
+    inline constexpr int modBypass (int m) { return pByp0 + m; }
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -98,6 +108,32 @@ namespace scr
         sk::cont   ("hmharm",   "Harmonics",        1.0f, 40.0f, 1.0f, 8.0f, 0, ""),
         sk::cont   ("hmwidth",  "Notch Width",      0.5f, 20.0f, 0.1f, 2.0f, 1, "Hz", 3.0f),
         sk::cont   ("hmcrackle", "Crackle",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::toggle ("cpon",     "De-clip",          false),
+        sk::cont   ("cprem",    "De-clip Remove",   0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
+        sk::toggle ("cpkeep",   "De-clip Keep",     false),
+        sk::cont   ("cpghost",  "De-clip Ghost",    kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
+        sk::toggle ("plon",     "De-plosive",       false),
+        sk::cont   ("plrem",    "De-plosive Remove", 0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
+        sk::toggle ("plkeep",   "De-plosive Keep",  false),
+        sk::cont   ("plghost",  "De-plosive Ghost", kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
+        sk::toggle ("wnon",     "Wind",             false),
+        sk::cont   ("wnrem",    "Wind Remove",      0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
+        sk::toggle ("wnkeep",   "Wind Keep",        false),
+        sk::cont   ("wnghost",  "Wind Ghost",       kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
+        sk::cont   ("cplevel",  "Clip Level",       -24.0f, 0.0f, 0.1f, -24.0f, 1, "dB"),
+        sk::cont   ("cprun",    "Longest Clip",     0.2f, 2.0f, 0.01f, 1.0f, 2, "ms", 1.0f),
+        sk::cont   ("plfreq",   "Plosive Band",     60.0f, 400.0f, 1.0f, 160.0f, 0, "Hz", 160.0f),
+        sk::cont   ("plsens",   "Plosive Sensitivity", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("wnfreq",   "Wind Band",        40.0f, 400.0f, 1.0f, 160.0f, 0, "Hz", 160.0f),
+        sk::cont   ("wnsens",   "Wind Sensitivity", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::toggle ("byp0",     "Denoise Bypass",   false),
+        sk::toggle ("byp1",     "De-reverb Bypass", false),
+        sk::toggle ("byp2",     "De-click Bypass",  false),
+        sk::toggle ("byp3",     "De-ess Bypass",    false),
+        sk::toggle ("byp4",     "Hum Bypass",       false),
+        sk::toggle ("byp5",     "De-clip Bypass",   false),
+        sk::toggle ("byp6",     "De-plosive Bypass", false),
+        sk::toggle ("byp7",     "Wind Bypass",      false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -138,6 +174,17 @@ namespace scr
             { "Morph to the Removed", P { { pNzRemove, 150 }, { pRvOn, 1 }, { pRvRemove, 150 }, { pMorph, 80 } } },
             { "Underwater Scrub",     P { { pNzRemove, 300 }, { pNzSmooth, 10 }, { pNzFloor, -50 }, { pRvOn, 1 }, { pRvRemove, 200 }, { pEsOn, 1 }, { pEsRemove, 200 }, { pEsFreq, 3000 } } },
             { "Reverb First",         P { { pRvOn, 1 }, { pRvRemove, 100 }, { pOrder, 5 } } },
+            { "Declip",               P { { pNzOn, 0 }, { pCpOn, 1 } } },
+            { "Declip Hard",          P { { pNzOn, 0 }, { pCpOn, 1 }, { pCpRemove, 180 }, { pCpRun, 2.0f } } },
+            { "Only the Repair",      P { { pNzOn, 0 }, { pCpOn, 1 }, { pCpKeep, 1 } } },
+            { "Pop Filter",           P { { pNzOn, 0 }, { pPlOn, 1 } } },
+            { "Pop Filter Hard",      P { { pNzOn, 0 }, { pPlOn, 1 }, { pPlRemove, 200 }, { pPlSens, 75 }, { pPlFreq, 220 } } },
+            { "Only the Pops",        P { { pNzOn, 0 }, { pPlOn, 1 }, { pPlKeep, 1 } } },
+            { "Wind Out",             P { { pNzOn, 0 }, { pWnOn, 1 } } },
+            { "Gale",                 P { { pNzOn, 0 }, { pWnOn, 1 }, { pWnRemove, 220 }, { pWnSens, 80 }, { pWnFreq, 260 } } },
+            { "Only the Wind",        P { { pNzOn, 0 }, { pWnOn, 1 }, { pWnKeep, 1 } } },
+            { "Outdoor Dialogue",     P { { pNzRemove, 80 }, { pNzSmooth, 60 }, { pWnOn, 1 }, { pPlOn, 1 }, { pPlRemove, 80 }, { pEsOn, 1 }, { pEsRemove, 50 } } },
+            { "Rescue Everything",    P { { pNzRemove, 100 }, { pRvOn, 1 }, { pRvRemove, 80 }, { pClOn, 1 }, { pHmOn, 1 }, { pEsOn, 1 }, { pCpOn, 1 }, { pPlOn, 1 }, { pWnOn, 1 } } },
         };
         return p;
     }
@@ -151,12 +198,23 @@ namespace scr
             case pClOn:      return "De-click: a predictive model of the next sample finds what it could not predict (a click) and draws the gap again from both sides.";
             case pEsOn:      return "De-ess: split-band and dynamic: when the band above Ess Band takes over the sound, it is turned down by up to Ess Range.";
             case pHmOn:      return "Crackle and hum: notches on the mains hum and its harmonics (a comb for buzz), and the de-clicker tuned to small, dense crackle (Crackle).";
-            case pNzRemove: case pRvRemove: case pClRemove: case pEsRemove: case pHmRemove:
+            case pNzRemove: case pRvRemove: case pClRemove: case pEsRemove: case pHmRemove: case pCpRemove: case pPlRemove: case pWnRemove:
                              return "How much this module takes out. 100 % is the clean point; past it (up to 400 %) it keeps cutting: over-subtraction, gating, transients and wider notches, on purpose.";
-            case pNzKeep: case pRvKeep: case pClKeep: case pEsKeep: case pHmKeep:
+            case pNzKeep: case pRvKeep: case pClKeep: case pEsKeep: case pHmKeep: case pCpKeep: case pPlKeep: case pWnKeep:
                              return "Hear only what this module removed (the noise, the room, the clicks, the esses, the hum). Several Keeps add together. Morph and the Ghosts are not used while a Keep is on.";
-            case pNzGhost: case pRvGhost: case pClGhost: case pEsGhost: case pHmGhost:
+            case pNzGhost: case pRvGhost: case pClGhost: case pEsGhost: case pHmGhost: case pCpGhost: case pPlGhost: case pWnGhost:
                              return "What this module removed, back in at this level (the bottom is off). With Ghost Out on Channels 3-4 it goes there instead, on its own pair.";
+            case pCpOn:      return "De-clip: finds flat-topped runs (a wave pushed into the ceiling for a few samples) and redraws the peak with a curve through the samples either side, so the tops come back round instead of flat. Runs up to Longest Clip are repaired; the module looks about 3 ms ahead. Past 100 % Remove the repair overshoots further.";
+            case pPlOn:      return "De-plosive: a pop of breath on a p or a b is a burst of low frequencies with almost nothing above them. When the band below Plosive Band jumps well past what it has been, only that band is turned down, for as long as the burst lasts (it looks about 3 ms ahead).";
+            case pWnOn:      return "Wind: wind on a microphone is low-frequency rumble that is louder than the voice or the room above it. When the band below Wind Band is louder than the middle of the spectrum, only that band is turned down until it is not (a filter that moves with the wind). Not for music with a loud bass: it would count that as wind.";
+            case pCpLevel:   return "Where a flat top counts as clipped. The bottom (Auto) follows the loudest peak of the last half second; set a level (dB) if the file was clipped lower, for example by a limiter ceiling.";
+            case pCpRun:     return "The longest flat run repaired, in ms. Longer flats are left alone (a square wave, a held note, silence).";
+            case pPlFreq:    return "The top of the band De-plosive turns down (60 to 400 Hz). Higher takes more of the voice's body with the pop.";
+            case pPlSens:    return "How easily a low burst counts as a pop: 0 only the hardest, 100 even small puffs.";
+            case pWnFreq:    return "The top of the band Wind turns down (40 to 400 Hz). Higher takes more of a wind that has a rumble above 150 Hz, and some of the voice's body.";
+            case pWnSens:    return "How much louder than the middle of the spectrum the low band must be before it is turned down: 0 only a storm, 100 any rumble.";
+            case pByp0: case pByp1: case pByp2: case pByp3: case pByp4: case pByp5: case pByp6: case pByp7:
+                             return "Bypass: this module stops working but keeps all its settings (and Denoise keeps following the noise), so you can hear the sound with and without it. Keep and Ghost of a bypassed module are silent too.";
             case pMorph:     return "One control from the original (0) through the scoured sound (50, the normal output) to only what was removed (100).";
             case pOrder:     return "The order of the chain. De-reverb before or after Denoise changes the result. The time stage (De-click, Crackle & Hum) runs before or after the three spectral modules.";
             case pGhostOut:  return "Mix: the Ghosts are blended into the output. Channels 3-4: the Ghosts are added to the track's third and fourth channels (a 4-channel, 5.1 or 7.1 track: on 5.1 that is the Centre and the LFE, so use it on a stereo bed or a quad track), the clean sound stays on 1 and 2.";

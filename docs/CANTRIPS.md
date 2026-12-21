@@ -819,7 +819,7 @@ no STFT, no look-ahead, latency 0. Every layout the host offers (LFE only, mono,
 - Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Trim/Source plugins/cantrips3/Trim/tests/t_trim.cpp -o t_trim && ./t_trim`
 
 ## Scour - extreme restoration and removal (cantrips3, 2026-12-21)
-(0.4.0 (see VERSIONS.md: every channel pair is scoured, Ghost Out adds to the track instead of overwriting, a faster Denoise start, files decoded off the window thread, a Light skin); the lines below describe 0.3.0 where they say "the front pair is scoured"; free (no key yet: say if it should be paid); 33 presets; group `cantrips3`; a Rite 2.0 window (`SkRite2.h`); engine tested offline with synthetic
+(0.5.0 (see VERSIONS.md "Scour 0.5.0": De-clip, De-plosive and Wind, Bypass for each module, latency 67 ms), 0.4.0 (every channel pair is scoured, Ghost Out adds to the track instead of overwriting, a faster Denoise start, files decoded off the window thread, a Light skin); the lines below describe 0.3.0 where they say "the front pair is scoured"; free (no key yet: say if it should be paid); 33 presets; group `cantrips3`; a Rite 2.0 window (`SkRite2.h`); engine tested offline with synthetic
 signals.) Five modules on one shared engine; every module has **Remove** (0 to 400 %: 100 % is the clean point, past it it keeps cutting), **Keep** (hear only
 what it removed; several Keeps add) and **Ghost** (what it removed, back in at -60 (off) to +12 dB, or out on its own pair). **Morph**: 0 the original, 50 the
 scoured sound (the default), 100 only what was removed. **Order**: eight chains. **Ghost Out**: Mix, or Channels 3-4 (the track's third and fourth channels in the

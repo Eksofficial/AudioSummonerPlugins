@@ -11,9 +11,9 @@ using sk::rite2::cinzel;
 namespace
 {
     // each module's colour (the chain, the spectrum, its controls)
-    const juce::Colour kModCol[kModules] = { juce::Colour (0xff7fd3c4), juce::Colour (0xffb59cff), juce::Colour (0xffff8a7a), juce::Colour (0xffffd37a), juce::Colour (0xff9fe07a) };
-    const Icon kModIcon[kModules] = { Icon::noise, Icon::tail, Icon::click, Icon::ess, Icon::hum };
-    const char* const kModShort[kModules] = { "Noise", "Room", "Click", "Ess", "Hum" };
+    const juce::Colour kModCol[kModules] = { juce::Colour (0xff7fd3c4), juce::Colour (0xffb59cff), juce::Colour (0xffff8a7a), juce::Colour (0xffffd37a), juce::Colour (0xff9fe07a), juce::Colour (0xfff2a65a), juce::Colour (0xffe58fd0), juce::Colour (0xff8fc2ff) };
+    const Icon kModIcon[kModules] = { Icon::noise, Icon::tail, Icon::click, Icon::ess, Icon::hum, Icon::wave, Icon::lowcut, Icon::mix };
+    const char* const kModShort[kModules] = { "Noise", "Room", "Click", "Ess", "Hum", "Clip", "Pop", "Wind" };
     float bandHz (int b) { return 30.0f * std::pow (20000.0f / 30.0f, ((float) b + 0.5f) / (float) Dsp::kBands); }
 
     // the chain in the order it runs (the time stage first or last, clicks before or after hum, the spectral three in turn)
@@ -21,8 +21,9 @@ namespace
     {
         const auto& o = kOrders[juce::jlimit (0, 7, order)];
         const int t0 = o.clicksFirst ? mClick : mHum, t1 = o.clicksFirst ? mHum : mClick;
-        if (o.timeFirst) return { t0, t1, o.spec[0], o.spec[1], o.spec[2] };
-        return { o.spec[0], o.spec[1], o.spec[2], t0, t1 };
+        // the pre-stage (De-clip, De-plosive, Wind) always runs first
+        if (o.timeFirst) return { mClip, mPlosive, mWind, t0, t1, o.spec[0], o.spec[1], o.spec[2] };
+        return { mClip, mPlosive, mWind, o.spec[0], o.spec[1], o.spec[2], t0, t1 };
     }
 
     void scourMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)   // the mark: a brush stroke over a line
@@ -36,12 +37,12 @@ namespace
     }
 
     const char* const kAbout =
-        "Scour is restoration you can push past the edge: Denoise, De-reverb, De-click, De-ess and Crackle & Hum share one engine.\n\n"
+        "Scour is restoration you can push past the edge: Denoise, De-reverb, De-click, De-ess and Crackle & Hum share one engine; De-clip, De-plosive and Wind run first, in the time domain.\n\n"
         "Pick a module with the switch (or click its node in the chain). The cells and knobs follow it: On, Keep (hear only what it removes), "
         "its own settings, Ghost (lay the removed part back under the sound) and Remove, which goes past 100 % for the extreme.\n\n"
         "Order runs the modules in another order; Ghost Out sends every Ghost to channels 3 and 4 instead of the mix. Learn: press it, play "
         "a stretch of noise alone, press it again. Or drop a sound on the window and its spectrum becomes the print.\n\n"
-        "Morph (at the foot) slides from the original (0) through the scoured sound (50) to only what was removed (100). Latency is about 64 ms at 48 kHz.";
+        "Morph (at the foot) slides from the original (0) through the scoured sound (50) to only what was removed (100). Bypass switches the picked module off without losing its settings. Latency is about 67 ms at 48 kHz.";
 }
 
 namespace { void scourPalette() { sk::rite2::slate (juce::Colour (0xffffa94d), juce::Colour (0xffffe2b8), juce::Colour (0xffffb766)); } }
@@ -78,7 +79,7 @@ void ScourStage::chain (juce::Graphics& g, juce::Rectangle<float> r)
     {
         const int m = ch[(size_t) i];
         const auto c = nodeAt (i);
-        const bool on = typed.getParam (modOn (m)) > 0.5f, kept = on && typed.getParam (modKeep (m)) > 0.5f, picked = m == selected;
+        const bool byp = typed.getParam (modBypass (m)) > 0.5f, on = typed.getParam (modOn (m)) > 0.5f && ! byp, kept = on && typed.getParam (modKeep (m)) > 0.5f, picked = m == selected;
         const auto col = kModCol[m];
         const float R = 12.0f;
         if (on) sk::rite2::glow (g, c, 22.0f, col, 0.35f);
@@ -90,7 +91,7 @@ void ScourStage::chain (juce::Graphics& g, juce::Rectangle<float> r)
         sk::rite2::drawIcon (g, kModIcon[m], { c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f }, on ? col : P.dim, 1.3f);
         g.setColour (picked ? P.ink : P.dim);
         g.setFont (mono (7.0f));
-        g.drawText (juce::String (kept ? "KEEP" : kModShort[m]).toUpperCase(), juce::Rectangle<float> (c.x - 24.0f, c.y + R + 6.0f, 48.0f, 9.0f), juce::Justification::centred, false);
+        g.drawText (juce::String (byp ? "BYPASS" : (kept ? "KEEP" : kModShort[m])).toUpperCase(), juce::Rectangle<float> (c.x - 24.0f, c.y + R + 6.0f, 48.0f, 9.0f), juce::Justification::centred, false);
     }
 }
 
@@ -179,7 +180,7 @@ ScourEditor::ScourEditor (ScourProcessor& p)
     ord.valueFn = [this]
     {
         const auto ch = chainOf ((int) std::lround (typed.getParam (pOrder)));
-        return juce::String (kModShort[ch[0]]) + " > " + kModShort[ch[(size_t) kModules - 1]];
+        return juce::String (kModShort[ch[3]]) + " > " + kModShort[ch[(size_t) kModules - 1]];
     };
     ord.subFn = [this] { return kOrders[juce::jlimit (0, 7, (int) std::lround (typed.getParam (pOrder)))].timeFirst ? juce::String ("clicks first") : juce::String ("spectral first"); };
 
@@ -195,11 +196,11 @@ ScourEditor::ScourEditor (ScourProcessor& p)
 
     // the switch: the modules; the pill: Learn
     std::vector<sk::rite2::Segments::Seg> segs;
-    for (int m = 0; m < kModules; ++m) segs.push_back ({ kModShort[m], kModIcon[m], kModCol[m] });
+    for (int m = 0; m < kModules; ++m) segs.push_back ({ {}, kModIcon[m], kModCol[m] });   // (icons only: eight names do not fit; the chain and the On cell name the module)
     auto& sw = segments (segs);
     sw.get = [this] { return sel; };
     sw.set = [this] (int m) { pick (m); };
-    sw.setTooltip ("Pick a module: the cells and knobs follow it.");
+    sw.setTooltip ("Pick a module: Denoise, De-reverb, De-click, De-ess, Crackle & Hum, De-clip, De-plosive, Wind. The cells and knobs follow it.");
     actionPill ("Learn", [this] { return typed.getParam (pNzLearn) > 0.5f; }, [this]
     {
         const bool now = typed.getParam (pNzLearn) > 0.5f;
@@ -207,6 +208,11 @@ ScourEditor::ScourEditor (ScourProcessor& p)
         typed.setParamFromUi (pNzLearn, now ? 0.0f : 1.0f);
         if (! now) pick (mNoise);
     }, "Learn the noise: press, play a stretch of noise alone, press again. Denoise then uses that print (Noise Print: Learned).");
+
+    actionPill ("Bypass", [this] { return typed.getParam (modBypass (sel)) > 0.5f; }, [this]
+    {
+        typed.setParamFromUi (modBypass (sel), typed.getParam (modBypass (sel)) > 0.5f ? 0.0f : 1.0f);
+    }, "Bypass the picked module: it stops working but keeps its settings (and Denoise keeps following the noise), so you can hear the sound with and without it.");
 
     // the foot: Morph and Output
     footRow (0, pMorph, "Morph").valueFn = [] (double v)
@@ -297,6 +303,31 @@ void ScourEditor::pick (int m)
             plain (*setB, pEsSens, "Sensitivity", Icon::wave);
             setB->subFn = [this] { return stage.haveView && typed.getParam (pEsOn) > 0.5f ? "-" + juce::String (stage.view.esRedDb, 1) + " dB now" : juce::String(); };
             knob (2, pEsRange, "Range");
+            break;
+        case mClip:
+            plain (*setA, pCpLevel, "Clip Level", Icon::wave);
+            setA->valueFn = [this] { const float v = typed.getParam (pCpLevel); return v <= -23.95f ? juce::String ("AUTO") : juce::String (v, 1) + " dB"; };
+            plain (*setB, -1, "Repaired", Icon::click);
+            setB->valueFn = [this] { return stage.haveView ? juce::String (juce::roundToInt (stage.view.clipsPerSec)) + " / s" : juce::String ("--"); };
+            setB->subFn = [] { return juce::String ("flat tops redrawn"); };
+            setB->setTooltip ("How many clipped runs De-clip is redrawing each second now.");
+            knob (2, pCpRun, "Longest");
+            break;
+        case mPlosive:
+            plain (*setA, pPlFreq, "Band", Icon::lowcut);
+            plain (*setB, -1, "Pop", Icon::wave);
+            setB->valueFn = [this] { return stage.haveView && typed.getParam (pPlOn) > 0.5f ? "-" + juce::String (stage.view.plRedDb, 1) + " dB" : juce::String ("--"); };
+            setB->subFn = [] { return juce::String ("turned down now"); };
+            setB->setTooltip ("How far De-plosive is turning the low band down at this moment.");
+            knob (2, pPlSens, "Sensitivity");
+            break;
+        case mWind:
+            plain (*setA, pWnFreq, "Band", Icon::lowcut);
+            plain (*setB, -1, "Wind", Icon::wave);
+            setB->valueFn = [this] { return stage.haveView && typed.getParam (pWnOn) > 0.5f ? "-" + juce::String (stage.view.wnRedDb, 1) + " dB" : juce::String ("--"); };
+            setB->subFn = [] { return juce::String ("turned down now"); };
+            setB->setTooltip ("How far Wind is turning the low band down at this moment.");
+            knob (2, pWnSens, "Sensitivity");
             break;
         default:
             plain (*setA, pHmMains, "Mains", Icon::hum);
