@@ -101,7 +101,7 @@ namespace crm
             const double x1 = std::clamp ((double) v[pXLo], 30.0, sr * 0.2);
             const double x2 = std::clamp ((double) v[pXHi], x1 * 2.0, sr * 0.45);
             if (x1 != xs[0] || x2 != xs[1]) { xs[0] = x1; xs[1] = x2; redoFilters(); }
-            if (first) { pullNow = pull; for (int b = 0; b < 3; ++b) levelNow[b] = levelT[b]; outNow = outT; first = false; }
+            if (first) { pullNow = pull; for (int b = 0; b < 3; ++b) levelNow[b] = levelT[b]; outNow = outT; inNow = inGain; first = false; }
         }
 
         inline void process (double inL, double inR, double* out)
@@ -119,6 +119,7 @@ namespace crm
             pullNow = pull + (pullNow - pull) * smooth20;
             const double p = pullNow + (1.0 - pullNow) * shotEnv;
             outNow = outT + (outNow - outT) * smooth20;
+            inNow = inGain + (inNow - inGain) * smooth20;
 
             if (++flushCount >= 64) { flushCount = 0; flushTiny(); }
             double b[2][3];
@@ -132,15 +133,15 @@ namespace crm
                 double gl, gr;
                 if (linked)
                 {
-                    const double a = std::max (std::abs (b[0][i]), std::abs (b[1][i])) * inGain;
+                    const double a = std::max (std::abs (b[0][i]), std::abs (b[1][i])) * inNow;
                     gl = gr = bandGain (det[i], a, i);
                 }
                 else
                 {
-                    gl = bandGain (det[i], std::abs (b[0][i]) * inGain, i);
-                    gr = bandGain (det[3 + i], std::abs (b[1][i]) * inGain, i);
+                    gl = bandGain (det[i], std::abs (b[0][i]) * inNow, i);
+                    gr = bandGain (det[3 + i], std::abs (b[1][i]) * inNow, i);
                 }
-                const double wl = b[0][i] * inGain * gl, wr = b[1][i] * inGain * gr;
+                const double wl = b[0][i] * inNow * gl, wr = b[1][i] * inNow * gr;
                 cleanL += b[0][i]; cleanR += b[1][i];
                 wetL += wl; wetR += wr;
                 if (solo == 0 || solo == i + 1)
@@ -254,7 +255,7 @@ namespace crm
         Det det[6];
         double lvDb[3] = { -120.0, -120.0, -120.0 };
         double upSlope[3] = {}, downSlope[3] = {}, atkC[3] = {}, relC[3] = {}, levelT[3] = { 1, 1, 1 }, levelNow[3] = { 1, 1, 1 };
-        double pull = 0.4, pullNow = 0.4, inGain = 1.0, floorDb = -60.0, outT = 1.0, outNow = 1.0;
+        double pull = 0.4, pullNow = 0.4, inGain = 1.0, floorDb = -60.0, outT = 1.0, outNow = 1.0, inNow = 1.0;
         double smooth20 = 0.999, shotUp = 0.999, shotDown = 0.999, shotEnv = 0.0, matchPow = 0.9999, matchGlide = 0.9999;
         double pIn = 0.0, pWet = 0.0, matchDb = 0.0, matchLin = 1.0, outPow = 0.0, pkRel = 0.996;
         int holdN = 624, solo = 0, flushCount = 0;
