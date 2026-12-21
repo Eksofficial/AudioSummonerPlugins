@@ -32,8 +32,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Beastiary | 1.36.0 | Lich | 3.7.0 |
 | Siegecraft | 2.13.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
-| Incant | 1.3.1 | Gnomicide | 1.13.0 |
-| Hearth | 1.5.1 | Mimic | 1.15.0 |
+| Incant | 1.3.1 | Gnomicide | 1.14.0 |
+| Hearth | 1.5.1 | Mimic | 1.16.0 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.16.0 |
 |  |  | ItsComing | 1.4.1 |
 |  |  | GoblinGate | 1.13.0 |
@@ -118,6 +118,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Gnomicide 1.14.0 and Mimic 1.16.0 (2026-12-21): a parchment Light mode for Cantrips
+New LIGHT MODE button in the settings drawer (same `light-mode.txt` as the other plugins). Paper ground, dark ink, outlined bars with a gold fill, raised keys; the pixel scene stays a dark plate. Opt-in: `SK_LIGHT_PARCHMENT` in each `plugin.cmake`, code in `SkCantrip.h`. Sound unchanged. Drawn on Linux only; not built for a DAW.
 
 ### Aether 1.21.0, Corruption 1.16.0, Grindstone 1.17.0, Vessel 2.12.0, Ouroboros 1.20.1 (2026-12-21): the parchment Light skin on four more released plugins
 Same skin as Beastiary and Ouroboros (`docs/design-system/light-skin.md`; `SK_LIGHT_PARCHMENT` set in each `plugin.cmake`). Rites (Aether, Corruption, Grindstone) put their dials on a dark card in Light mode (now drawn by `Stage::paint` in `SkRite.h`, Ouroboros's own copy removed, same look); Vessel's plate stays dark with dark-plate colours (`SkUI.h`); the card-fx stone texture is off on the parchment. Sound unchanged. Drawn on Linux only (default window); not built for a DAW.

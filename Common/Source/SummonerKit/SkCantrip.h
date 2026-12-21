@@ -7,6 +7,7 @@
 // The engine side is the same Summoner Kit processor as the big plugins.
 
 #include "SkUI.h"
+#include "SkLight.h"
 #include "SkAnim.h"
 #include "SkRenderer.h"
 #include <map>
@@ -20,6 +21,18 @@ namespace sk::cantrip
                      well { 0xff0f0b07 }, btn { 0xffb8402c }, btnInk { 0xfffff3dc };
     };
     inline Palette& pal() { static Palette p; return p; }
+   #ifdef SK_LIGHT_PARCHMENT
+    // opt-in parchment Light skin (docs/design-system/light-skin.md): the window and its controls turn to paper; the pixel scene stays a dark plate.
+    inline Palette& darkPal() { static Palette p; return p; }
+    inline Palette parchmentOf (const Palette& d)
+    {
+        Palette l = d;
+        l.panel = juce::Colour (0xfff2ebda); l.edge = juce::Colour (0xff8c7a58); l.gold = juce::Colour (0xff946a12);
+        l.ink = juce::Colour (0xff2b2018); l.dim = juce::Colour (0xff5c4c38); l.well = juce::Colour (0xfffbf7ec);
+        l.btn = d.btn.darker (0.1f); l.btnInk = juce::Colour (0xfffdf6e6);
+        return l;
+    }
+   #endif
 
     inline juce::Font cinzel (float height)
     {
@@ -126,7 +139,7 @@ namespace sk::cantrip
                 cx += 6 * scale;
             }
         };
-        if (shadow) pass (scale / 2 + (scale > 1 ? 0 : 1), scale / 2 + (scale > 1 ? 0 : 1), juce::Colours::black.withAlpha (0.6f));
+        if (shadow && c.getPerceivedBrightness() > 0.5f) pass (scale / 2 + (scale > 1 ? 0 : 1), scale / 2 + (scale > 1 ? 0 : 1), juce::Colours::black.withAlpha (0.6f));
         pass (0, 0, c);
         return textWidth (s, scale);
     }
@@ -656,6 +669,19 @@ namespace sk::cantrip
 
         Editor (SkProcessorBase& p, Spec s) : proc (p), spec (std::move (s)), presets (p), tips (this, 600)
         {
+           #ifdef SK_LIGHT_PARCHMENT
+            darkPal() = pal();   // the plugin has just set its dark palette
+            if (sk::lightmode::on()) pal() = parchmentOf (darkPal());
+            lnf.refresh();
+            drawer.addButton ("LIGHT MODE", [this]
+            {
+                sk::lightmode::set (! sk::lightmode::on());
+                pal() = sk::lightmode::on() ? parchmentOf (darkPal()) : darkPal();
+                lnf.refresh();
+                std::function<void (juce::Component&)> all = [&] (juce::Component& c) { c.repaint(); for (auto* k : c.getChildren()) all (*k); };
+                all (*this);
+            });
+           #endif
             setLookAndFeel (&lnf);
             addAndMakeVisible (presets);
             addAndMakeVisible (gearButton);
