@@ -276,6 +276,7 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
 
     dsp.setRecruitMix (vv[wb::pRecruits] / 100.0, vv[wb::pRecruitLoop] > 0.5f);
     dsp.setRally (vv[wb::pRally] / 100.0);
+    dsp.setVelvet (vv[wb::pVelvet] > 0.5f);
 
     float v[wb::kNumParams];
     for (int i = 0; i < wb::kNumParams; ++i)

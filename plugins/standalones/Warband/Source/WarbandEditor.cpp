@@ -894,21 +894,22 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     lockToggle->setBounds (0, 360, panelRect.getWidth(), 22);
     pages[3].addAndMakeVisible (*lockToggle);
 
-    // TONE: the EQs, Tame and Voice Scatter (not part of the presets), and the output check
+    // TONE: the EQs, Tame and Voice Scatter (not part of the presets), Velvet Spread, and the output check
     pages[4].addHeading ("KEEP THE MIDS UP FRONT", 0);
     row (4, wb::pTame, "Tame", 22);
-    pages[4].addHeading ("PRE EQ (WHAT THE ARMY HEARS)", 52);
-    row (4, wb::pPreLow, "Low", 74);
-    row (4, wb::pPreMid, "Mid", 98);
-    row (4, wb::pPreHigh, "High", 122);
-    pages[4].addHeading ("POST EQ (THE ARMY)", 150);
-    row (4, wb::pPostLow, "Low", 172);
-    row (4, wb::pPostMid, "Mid", 196);
-    row (4, wb::pPostHigh, "High", 220);
-    pages[4].addHeading ("PHASING", 248);
-    row (4, wb::pScatter, "Voice Scatter", 270);
-    pages[4].addHeading ("OUTPUT CHECK", 302);
-    meters.setBounds (0, 324, panelRect.getWidth(), 66);
+    pages[4].addHeading ("PRE EQ (WHAT THE ARMY HEARS)", 50);
+    row (4, wb::pPreLow, "Low", 72);
+    row (4, wb::pPreMid, "Mid", 96);
+    row (4, wb::pPreHigh, "High", 120);
+    pages[4].addHeading ("POST EQ (THE ARMY)", 146);
+    row (4, wb::pPostLow, "Low", 168);
+    row (4, wb::pPostMid, "Mid", 192);
+    row (4, wb::pPostHigh, "High", 216);
+    pages[4].addHeading ("PHASING", 242);
+    row (4, wb::pScatter, "Voice Scatter", 264);
+    toggle (4, "velvet", "Velvet Spread (less phasey unison)", 288);
+    pages[4].addHeading ("OUTPUT CHECK", 314);
+    meters.setBounds (0, 334, panelRect.getWidth(), 62);
     pages[4].addAndMakeVisible (meters);
 
     // MIX: a card per layer (a picture of its tone, solo, mute, level, low, high) and one for Duck

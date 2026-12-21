@@ -17,6 +17,7 @@
 
 #include "WarbandParams.h"
 #include "WarbandRecruits.h"
+#include "WarbandVelvet.h"
 #include "SummonerKit/SkSpatial.h"
 #include <algorithm>
 #include <array>
@@ -27,6 +28,44 @@
 
 namespace wb
 {
+    // 2.2: a velvet-noise decorrelator (Alary, Politis and Valimaki, DAFx-17): a sparse, 25 ms burst of 30 pulses (one at
+    // a random place in each 0.83 ms slot), fading over about 7 ms, unit energy, so the sound keeps its level but its fine
+    // timing is scrambled: two different bursts give two copies of one sound that add like separate sources. Each pulse's
+    // gain is tuned flat offline, as in the optimized decorrelator (Schlecht et al., DAFx-18): about 1.2 dB of ripple from
+    // 300 Hz to 8 kHz, where plain random bursts have about 5.4 dB (WarbandVelvet.h, from tools/warband_velvet.py).
+    // Thirty multiply-adds a sample; no latency.
+    struct Velvet
+    {
+        std::vector<float> buf;
+        int mask = 0, w = 0, nt = 0;
+        int pos[kVelvetTaps] = {};
+        float g[kVelvetTaps] = {};
+
+        void make (double sr, int index)
+        {
+            int size = 1;
+            while (size < (int) (0.028 * sr)) size <<= 1;
+            buf.assign ((size_t) size, 0.0f);
+            mask = size - 1; w = 0;
+            const int f = std::max (0, std::min (kVelvetFilters - 1, index));
+            nt = kVelvetTaps;
+            for (int m = 0; m < nt; ++m)
+            {
+                pos[m] = std::min (mask, (int) std::lround (kVelvetT[f][m] * sr));
+                g[m] = kVelvetG[f][m];
+            }
+        }
+        void clear() { std::fill (buf.begin(), buf.end(), 0.0f); w = 0; }
+        inline double process (double x)
+        {
+            buf[(size_t) w] = (float) x;
+            double y = 0.0;
+            for (int m = 0; m < nt; ++m) y += g[m] * buf[(size_t) ((w - pos[m]) & mask)];
+            w = (w + 1) & mask;
+            return y;
+        }
+    };
+
     class WarbandDsp
     {
     public:
@@ -111,6 +150,11 @@ namespace wb
             rlK = 1.0 - std::exp (-(double) ctlN / (0.12 * sr));
             rallyGainK = 1.0 - std::exp (-1.0 / (0.12 * sr));
             xfStepK = 1.0 / (0.025 * sr);
+            // one burst per voice group, the same on every channel of the group: the groups become separate people, each
+            // keeping its place in the image (a burst per channel would also pull left from right and fold badly to mono)
+            for (int gI = 0; gI < VG; ++gI) { vnL[gI].make (sr, gI); vnR[gI].make (sr, gI); }
+            for (int gI = 0; gI < VGS; ++gI) for (int c = 0; c < sk::MaxV; ++c) vnV[gI][c].make (sr, VG + gI);
+            for (int k = 0; k < NBIN; ++k) vnB[k].make (sr, VG + VGS + k);   // the binaural positions: a burst each
             enCap = (int) (12.0 * sr);
             enBuf.assign ((size_t) enCap, 0.0f);
             bank = nullptr; rcN = 0;
@@ -206,6 +250,10 @@ namespace wb
             ctlCnt = 0; loopN = 0;
             limiterN.reset();
             resetRecruitState();
+            for (auto& q : vnL) q.clear();
+            for (auto& q : vnR) q.clear();
+            for (auto& a : vnV) for (auto& q : a) q.clear();
+            for (auto& q : vnB) q.clear();
             for (auto* b : { &preLo, &preMid, &preHi, &detLo, &detHi }) b->reset();
             for (auto& pc : post8) for (auto* b : { &pc.lo, &pc.mid, &pc.hi, &pc.bandLo, &pc.bandHi }) b->reset();
             eLo = eMid = eHi = 0.0; gLo = gHi = 1.0;
@@ -395,6 +443,8 @@ namespace wb
         // Rally (0..1): the army grows with your loudness: a whisper brings a handful, a shout the whole host.
         void setRally (double amount) { rally = std::max (0.0, std::min (1.0, amount)); if (rally <= 0.0) nLive = nActive; }
         int liveVoices() const { return nLive; }
+        // Velvet Spread (2.2): voices in groups, each group and channel through its own velvet-noise decorrelator
+        void setVelvet (bool on) { velvetOn = on; }
         int recruitCount() const { return rcN; }
 
         // Enlist: arm, and the next phrase of the input (from its first sound to 0.35 s of quiet, at most 12 s) is captured.
@@ -606,9 +656,15 @@ namespace wb
                     sv = v.lp3;
                     lowSum += sv * 0.5 * (v.outL + v.outR) * (v.kind == 2 ? 1.0 : 0.6);
                 }
-                busL += sv * v.outL;
-                busR += sv * v.outR;
+                if (velvetOn) { vgL[vi & (VG - 1)] += sv * v.outL; vgR[vi & (VG - 1)] += sv * v.outR; }
+                else { busL += sv * v.outL; busR += sv * v.outR; }
             }
+            if (velvetOn)
+                for (int gI = 0; gI < VG; ++gI)
+                {
+                    busL += vnL[gI].process (vgL[gI]); busR += vnR[gI].process (vgR[gI]);
+                    vgL[gI] = vgR[gI] = 0.0;
+                }
 
             const double normG = sArmy / std::pow (std::max (sumG, 1.0), 0.3);
             busL *= normG;
@@ -783,6 +839,7 @@ namespace wb
             inBuf[(size_t) wp] = preEq (0.5 * (inL + inR));
             recruitStep (inBuf[(size_t) wp]);
             spatial.begin (bus);
+            for (auto& b : vgBus) b.n = bus.n;
             const int nv = bus.n;
             const bool binMode = spatial.binaural();
             double sumG = 0.0;
@@ -830,7 +887,18 @@ namespace wb
                     binSig[v.binA] += sv * v.outG * v.wA;
                     binSig[v.binB] += sv * v.outG * v.wB;
                 }
+                else if (velvetOn) vgBus[vi & (VGS - 1)].add (sv * v.outG, v.panCur);
                 else bus.add (sv * v.outG, v.panCur);
+            }
+            if (velvetOn)
+            {
+                if (binMode)
+                    for (int k = 0; k < NBIN; ++k) binSig[k] = vnB[k].process (binSig[k]);
+                else
+                    for (int gI = 0; gI < VGS; ++gI)
+                    {
+                        for (int c = 0; c < nv; ++c) { bus.v[c] += vnV[gI][c].process (vgBus[gI].v[c]); vgBus[gI].v[c] = 0.0; }
+                    }
             }
             const double armyG = sArmy / std::pow (std::max (sumG, 1.0), 0.3);
             bus.scale (armyG);
@@ -1799,6 +1867,14 @@ namespace wb
         double rcLevel = 0.0;          // the recruits' own level (Rally hears it in Loop)
         double xfStepK = 0.001;
         std::array<std::array<sk::Biquad, 3>, kMaxRecruits> rcPre;
+        // Velvet Spread
+        static constexpr int VG = 8, VGS = 4;      // voice groups: stereo, and surround (each with a decorrelator per channel)
+        bool velvetOn = false;
+        std::array<Velvet, VG> vnL, vnR;
+        double vgL[VG] = {}, vgR[VG] = {};
+        std::array<std::array<Velvet, sk::MaxV>, VGS> vnV;
+        std::array<sk::Bus, VGS> vgBus;
+        std::array<Velvet, NBIN> vnB;
         // the phrase detector (on what the army hears)
         double dtEnv = 0, dtFloor = 0.0005, dtA = 0, dtR = 0, dtFloorUp = 0;
         bool dtOpen = false;

@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.3 | Castbound | 1.19.0 |
 | Matterize | 1.14.2 | Leviathan | 1.14.0 |
-| Warband | 2.1.0 | Loot | 2.10.0 |
+| Warband | 2.2.0 | Loot | 2.10.0 |
 | Beastiary | 1.36.2 | Lich | 3.8.0 |
 | Siegecraft | 2.14.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -120,6 +120,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Warband 2.2.0 (2026-12-21): Velvet Spread
+- **Velvet Spread** (TONE, PHASING; off by default, not part of the presets): the voices are split into groups (8 in stereo, 4 a channel in 5.1 and 7.1, one per position in binaural) and each group goes through its own velvet-noise decorrelator (Alary, Politis and Valimaki, DAFx-17): a 25 ms burst of 30 pulses, fading over about 7 ms, so the groups add like separate people instead of combing. The same burst serves every channel of a group, so the stereo image and the mono fold stay as they were (L/R correlation 0.70 -> 0.77, mono fold -0.7 -> -0.5 dB on a 64-voice locked unison). Plain random bursts have about 5.4 dB of ripple from 300 Hz to 8 kHz, which colours as much as the comb they remove; each pulse's gain is tuned flat offline, as in the optimized decorrelator (Schlecht et al., DAFx-18): `tools/warband_velvet.py` writes `WarbandVelvet.h`, 40 bursts, 1.2 dB ripple on average (3.1 at worst), no two correlated above 0.25. On a 64-voice locked unison (Timing 0, Chant Lock 100) the spectrum's unevenness falls from 4.2 to 3.5 dB; on looser crowds the measured change is small (their timing already decorrelates them). About 3 points of one core more (16 -> 19.5 % on average over every other preset in stereo, 7.1 and binaural, this machine). Level within 3.2 dB of off on every preset (the largest: Mono Radio Mob in binaural, its voices all at one place).
+- Off is bit for bit 2.1.0. `tests/t_velvet.cpp` (103 checks); `t_recruits` and the old tests pass. Window compiled with JUCE 8.0.6 and drawn on Linux (the TONE page packed 2 to 4 px tighter to make room; 0 layout notes); not built for a DAW, not heard.
 
 ### Warband 2.1.0 (2026-12-21): audit fixes and a smooth Charge
 From an audit of 2.0.0. Sessions with no recruits and Charge left alone sound as before (every 3rd preset bit for bit in stereo, 5.1 and binaural); sessions with recruits sound a little different (Pre EQ, loudness), hence MINOR.

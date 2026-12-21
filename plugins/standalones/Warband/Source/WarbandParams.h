@@ -140,6 +140,7 @@ namespace wb
                            pLayerBase,                       // 4 layers x 5: Level, Low, High, Solo, Mute (see layerParam)
                            pRecruits = pLayerBase + 20,      // 2.0: Recruits share, Recruit Loop, Rally, Charge
                            pRecruitLoop, pRally, pCharge,
+                           pVelvet,                          // 2.2: Velvet Spread
                            kNumAllParams };
 
     // The four voice layers you can solo, mute and tune: the army itself, its deep voices, the giants and the octave-up voices.
@@ -192,6 +193,7 @@ namespace wb
         { "recruitLoop", "Recruit Loop", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
         { "rally", "Rally", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%", 0 },
         { "charge", "Charge", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%", 0 },
+        { "velvet", "Velvet Spread", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
     };
 
     // Charge (0..1): one move from where the army stands to right upon you. Distance to 2 m; the ranks close up; air,
@@ -292,6 +294,7 @@ namespace wb
             case pRecruits: return "How much of the army speaks with your recruits (the voices you dropped in or enlisted) instead of copies of your own sound. No recruits: everyone is you.";
             case pRecruitLoop: return "Off: the recruits start their lines each time you start a phrase, and follow how loud you are. On: they talk on their own, round and round, a crowd that needs no input.";
             case pRally: return "The army grows with your loudness: a whisper brings a handful, a shout the whole host. 0: everyone always answers.";
+            case pVelvet: return "Sends each group of voices through its own short, sparse burst of tuned clicks, so copies of one voice add up like separate people: less hollow phasing when the voices are close together in time (tight ranks, chants), the stereo image and attacks kept. Off: the sound as before.";
             case pCharge: return "Brings the army from where it stands right up to you in one move: closer, tighter, drier and rougher. Automate it for a charge.";
             default:
                 if (p >= pLayerBase && p < kNumAllParams)
