@@ -17,6 +17,7 @@ namespace
         P.accent = juce::Colour (0xff62cfc6);
         P.accent2 = juce::Colour (0xffb7a0f2);
         P.glow = juce::Colour (0xfff2f5ff);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     // the mark beside the title: a star with a ring
@@ -124,7 +125,7 @@ void StarchaserStage::update (float)
 void StarchaserStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = pal();
+    const auto& P = sk::rite::cardOrPal();
     const auto sky = skyRect();
     const double t = juce::Time::getMillisecondCounterHiRes() * 0.001;
 
@@ -316,6 +317,8 @@ StarchaserEditor::StarchaserEditor (StarchaserProcessor& p)
       })
 {
     setStage (stage);
+    sk::rite::dialsOnCard() = true;
+    enableLightMode (starchaserPalette);   // the Light mode row, first in the settings
 
     auto place = [this] (int param, const char* label, float cx, float cy) { auto* n = node (param, label, 0.0f); n->setBounds ((int) (20.0f + cx - 42.0f), (int) (70.0f + cy - 42.0f), 84, 84); };
     place (pLength,  "Day Length", 70.0f,  372.0f);

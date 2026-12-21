@@ -2149,6 +2149,7 @@ HarbingerEditor::HarbingerEditor (HarbingerProcessor& p)
     layerCard = custom (0, std::make_unique<HarbingerLayerCard> (p, board.map, selection), 232);
     layerCard->setBounds (layerCard->getBounds().withY (26).withHeight (232));
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
 }
 

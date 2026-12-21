@@ -909,6 +909,7 @@ AtlasEditor::AtlasEditor (AtlasProcessor& p) : typed (p), map (p), presets (p)
 {
     fab::applyStyle();
     setSize (designW, designH);
+    addAndMakeVisible (styleSwitch);
     addAndMakeVisible (map);
     presets.setTooltip ("Scenes: click for the list, the arrows step through. A scene sets the rooms, doors, sources and the walk.");
     addAndMakeVisible (presets);
@@ -976,8 +977,16 @@ void AtlasEditor::rebuildContext()
     resized(); repaint();
 }
 
+void AtlasEditor::styleChanged()
+{
+    fab::applyStyle();
+    repaint();
+    for (auto* c : getChildren()) c->repaint();
+}
+
 void AtlasEditor::resized()
 {
+    styleSwitch.setBounds (designW - sk::metrics::kInset - 150, 8, 150, sk::metrics::kControlH);
     presets.setBounds (196, 8, 300, sk::metrics::kControlH);
     helpButton.setBounds (504, 8, sk::metrics::kControlH, sk::metrics::kControlH);
     licenseButton.setBounds (544, 8, 130, sk::metrics::kControlH);

@@ -8,3 +8,6 @@ summoner_add_plugin(Revenant Rvnt "Reverb|Modulation"
     ${CMAKE_CURRENT_LIST_DIR}/Source/RevenantDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/RevenantParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Revenant PUBLIC SK_LIGHT_PARCHMENT=1)

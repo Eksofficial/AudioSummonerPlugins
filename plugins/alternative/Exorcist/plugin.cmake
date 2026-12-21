@@ -9,3 +9,6 @@ summoner_add_plugin(Exorcist Exrc "Restoration|Dynamics|EQ"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ExorcistAnalysis.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ExorcistParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Exorcist PUBLIC SK_LIGHT_PARCHMENT=1)

@@ -8,3 +8,6 @@ summoner_add_plugin(BellOfSilence Bosl "Fx|Dynamics"
     ${CMAKE_CURRENT_LIST_DIR}/Source/BellOfSilenceDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/BellOfSilenceParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(BellOfSilence PUBLIC SK_LIGHT_PARCHMENT=1)

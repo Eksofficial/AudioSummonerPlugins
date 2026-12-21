@@ -987,6 +987,7 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
     row (0, pOutput);
     row (0, pCeiling);
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
 }
 

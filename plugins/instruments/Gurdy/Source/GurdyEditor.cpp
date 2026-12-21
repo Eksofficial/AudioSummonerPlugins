@@ -1115,6 +1115,7 @@ GurdyEditor::GurdyEditor (GurdyProcessor& p)
         stemsOut->setTooltip ("Drag the five rendered stems onto your tracks. Right-click: show the folder.");
     }
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
     // card effects: on at Calm unless its own ON / OFF switch in the gear says OFF; a card shows them only while the pointer is on it
     // (or one of its controls is turned), then they fade

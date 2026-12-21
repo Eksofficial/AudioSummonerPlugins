@@ -8,3 +8,6 @@ summoner_add_plugin(Changeling Chng "Fx|Modulation"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ChangelingDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ChangelingParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Changeling PUBLIC SK_LIGHT_PARCHMENT=1)

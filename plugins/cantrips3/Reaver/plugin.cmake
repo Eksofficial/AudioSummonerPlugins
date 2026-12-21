@@ -8,3 +8,6 @@ summoner_add_plugin(Reaver Reav "Spatial|Modulation"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ReaverDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ReaverParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Reaver PUBLIC SK_LIGHT_PARCHMENT=1)

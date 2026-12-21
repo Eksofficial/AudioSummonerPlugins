@@ -49,3 +49,6 @@ target_link_libraries(Hollow
 
 # the version shown in the editor (Brand.h)
 target_compile_definitions(Hollow PRIVATE "SK_PLUGIN_VERSION=\"${Hollow_VERSION}\"")
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Hollow PUBLIC GRIMOIRE_LIGHT=1)

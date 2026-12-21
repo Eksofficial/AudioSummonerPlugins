@@ -1870,6 +1870,7 @@ PuppeteerEditor::PuppeteerEditor (PuppeteerProcessor& p)
     wideCard (0, "THE SOURCE", "the chosen one's settings", art (3), 2);
     card = custom (0, std::make_unique<pptui::SourceCard> (typed), 184);
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
     select (sel);
 }

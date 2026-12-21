@@ -430,6 +430,7 @@ SlumberEditor::SlumberEditor (SlumberProcessor& p)
     row (0, pW0 + whl::pMod, "Mod");
     row (0, pW0 + whl::pTexture, "Texture");
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
 }
 

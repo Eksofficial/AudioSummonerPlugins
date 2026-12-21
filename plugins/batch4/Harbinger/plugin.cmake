@@ -8,3 +8,6 @@ summoner_add_plugin(Harbinger Hrbg "Generator|Spatial"
     ${CMAKE_CURRENT_LIST_DIR}/Source/HarbingerDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/HarbingerParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Harbinger PUBLIC SK_LIGHT_PARCHMENT=1)

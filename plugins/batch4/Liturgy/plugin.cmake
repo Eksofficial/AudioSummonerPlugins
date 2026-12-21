@@ -8,3 +8,6 @@ summoner_add_plugin(Liturgy Ltgy "Fx|Modulation"
     ${CMAKE_CURRENT_LIST_DIR}/Source/LiturgyDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/LiturgyParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Liturgy PUBLIC SK_LIGHT_PARCHMENT=1)

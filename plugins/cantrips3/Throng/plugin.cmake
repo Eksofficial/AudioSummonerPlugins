@@ -8,3 +8,6 @@ summoner_add_plugin(Throng Thro "Fx"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ThrongDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ThrongParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Throng PUBLIC SK_LIGHT_PARCHMENT=1)

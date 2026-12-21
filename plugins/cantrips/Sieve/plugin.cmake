@@ -8,3 +8,6 @@ summoner_add_plugin(Sieve Siev "EQ|Dynamics"
     ${CMAKE_CURRENT_LIST_DIR}/Source/SieveDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/SieveParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Sieve PUBLIC SK_LIGHT_PARCHMENT=1)

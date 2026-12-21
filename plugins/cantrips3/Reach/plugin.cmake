@@ -8,3 +8,6 @@ summoner_add_plugin(Reach Rech "Fx"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ReachDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ReachParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Reach PUBLIC SK_LIGHT_PARCHMENT=1)

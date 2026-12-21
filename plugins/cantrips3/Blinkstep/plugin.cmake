@@ -10,3 +10,6 @@ summoner_add_plugin(Blinkstep Blnk "Modulation|Spatial"
     ${CMAKE_CURRENT_LIST_DIR}/Source/BlinkstepRender.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/BlinkstepParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Blinkstep PUBLIC SK_LIGHT_PARCHMENT=1)

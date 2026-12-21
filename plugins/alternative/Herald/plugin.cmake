@@ -9,3 +9,6 @@ summoner_add_plugin(Herald Hrld "Dynamics|Tools"
     ${CMAKE_CURRENT_LIST_DIR}/Source/HeraldAnalysis.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/HeraldParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Herald PUBLIC SK_LIGHT_PARCHMENT=1)

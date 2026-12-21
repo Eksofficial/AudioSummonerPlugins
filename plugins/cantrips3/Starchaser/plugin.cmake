@@ -8,3 +8,6 @@ summoner_add_plugin(Starchaser Stch "Fx"
     ${CMAKE_CURRENT_LIST_DIR}/Source/StarchaserDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/StarchaserParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Starchaser PUBLIC SK_LIGHT_PARCHMENT=1)

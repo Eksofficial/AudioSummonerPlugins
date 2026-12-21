@@ -12,3 +12,6 @@ summoner_add_instrument(Gurdy Grdy "Instrument|Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/GurdyExport.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/GurdyParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Gurdy PUBLIC SK_LIGHT_PARCHMENT=1)

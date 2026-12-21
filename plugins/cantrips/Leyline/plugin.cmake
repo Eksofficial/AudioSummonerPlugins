@@ -8,3 +8,6 @@ summoner_add_plugin(Leyline Lyln "Dynamics|Tools"
     ${CMAKE_CURRENT_LIST_DIR}/Source/LeylineDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/LeylineParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Leyline PUBLIC SK_LIGHT_PARCHMENT=1)

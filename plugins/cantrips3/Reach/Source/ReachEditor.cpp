@@ -19,6 +19,7 @@ namespace
         P.accent = kPurple;
         P.accent2 = kPink;
         P.glow = juce::Colour (0xffe9d8ff);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     // the mark beside the title: two small squares reaching for each other
@@ -137,7 +138,7 @@ void ReachStage::drawSpark (juce::Graphics& g, juce::Point<float> at, float amt,
 void ReachStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = pal();
+    const auto& P = sk::rite::cardOrPal();
     const juce::Rectangle<float> plate (22.0f, 16.0f, 476.0f, 208.0f);
 
     g.setColour (juce::Colour (0xff100f18)); g.fillRoundedRectangle (plate, 5.0f);
@@ -261,6 +262,8 @@ ReachEditor::ReachEditor (ReachProcessor& p)
       })
 {
     setStage (stage);
+    sk::rite::dialsOnCard() = true;
+    enableLightMode (reachPalette);   // the Light mode row, first in the settings
 
     auto place = [this] (int param, const char* label, float cx, float cy) { auto* n = node (param, label, 0.0f); n->setBounds ((int) (20.0f + cx - 42.0f), (int) (70.0f + cy - 42.0f), 84, 84); };
     place (pReach,   "Reach",          46.0f, 372.0f);

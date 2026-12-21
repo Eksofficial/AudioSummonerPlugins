@@ -48,3 +48,6 @@ target_compile_definitions(Masonry PRIVATE "SK_PLUGIN_VERSION=\"${Masonry_VERSIO
 
 # MasonryDsp.h includes "SkRoom.h" directly (as Hollow's does), so the kit folder must be on the include path.
 target_include_directories(Masonry PRIVATE ${CMAKE_SOURCE_DIR}/Common/Source/SummonerKit)
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Masonry PUBLIC GRIMOIRE_LIGHT=1)

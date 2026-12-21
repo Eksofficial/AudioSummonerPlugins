@@ -8,3 +8,6 @@ summoner_add_plugin(Farcall Frcl "Spatial|Filter|Reverb"
     ${CMAKE_CURRENT_LIST_DIR}/Source/FarcallDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/FarcallParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Farcall PUBLIC SK_LIGHT_PARCHMENT=1)

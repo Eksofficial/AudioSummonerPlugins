@@ -17,10 +17,10 @@
 
 namespace atui
 {
-    // Atlas's golden main colour (a worn gold) and its lighter and quieter siblings
-    inline juce::Colour gold()   { return juce::Colour (0xffd9b45a); }
-    inline juce::Colour goldHi() { return juce::Colour (0xffefd58c); }
-    inline juce::Colour bone()   { return juce::Colour (0xffcbbf9c); }
+    // Atlas's main colour and its lighter and quieter siblings: the Grimoire's ember, like the standalones (1.17.0; it was a worn gold)
+    inline juce::Colour gold()   { return grimoire::col::ember; }
+    inline juce::Colour goldHi() { return grimoire::col::emberHi; }
+    inline juce::Colour bone()   { return grimoire::col::bone; }
 
     // A panel: raised ground, hairline border, rounded edges, a small-caps golden caption.
     inline void panel (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& name)
@@ -195,7 +195,7 @@ private:
 };
 
 //==============================================================================
-class AtlasEditor : public juce::Component, private juce::Timer
+class AtlasEditor : public juce::Component, private juce::Timer, private grimoire::Listener
 {
 public:
     static constexpr int designW = 900, designH = 782;
@@ -206,6 +206,7 @@ public:
 
 private:
     void timerCallback() override;
+    void styleChanged() override;
     // a panel: its caption, and its controls placed in two columns
     struct Panel { juce::String name; juce::Rectangle<int> r; };
     AtMini& mini (int param, const juce::String& label);
@@ -214,6 +215,8 @@ private:
     void place (const Panel& p, std::initializer_list<juce::Component*> items);
 
     brand::Hook brandHook { *this };
+    grimoire::StyleSwitch styleSwitch;   // Dark | Light, like the standalones
+    grimoire::ScopedListener styleListener { *this };
     AtlasProcessor& typed;
     AtlasMap map;
     AtPresets presets;

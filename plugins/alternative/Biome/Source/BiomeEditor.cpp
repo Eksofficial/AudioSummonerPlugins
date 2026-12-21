@@ -252,6 +252,7 @@ BiomeEditor::BiomeEditor (BiomeProcessor& p)
     row (1, pLevel, "Level");
     row (1, pCeiling, "Ceiling");
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
 }
 

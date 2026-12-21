@@ -8,3 +8,6 @@ summoner_add_plugin(Puppeteer Pupt "Fx|Tools"
     ${CMAKE_CURRENT_LIST_DIR}/Source/PuppeteerDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/PuppeteerParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Puppeteer PUBLIC SK_LIGHT_PARCHMENT=1)

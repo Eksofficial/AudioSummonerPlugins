@@ -20,6 +20,7 @@ namespace
         P.accent = juce::Colour (0xffe8662f);
         P.accent2 = juce::Colour (0xfff2e5d0);
         P.glow = juce::Colour (0xffff8a4a);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     // the little watching eye beside the title
@@ -32,7 +33,7 @@ namespace
         p.closeSubPath();
         g.setColour (c);
         g.fillPath (p);
-        g.setColour (sk::rite::pal().bg);
+        g.setColour (sk::rite::cardOrPal().bg);
         g.fillEllipse (r.getCentreX() - r.getWidth() * 0.13f, r.getCentreY() - r.getHeight() * 0.3f, r.getWidth() * 0.26f, r.getHeight() * 0.6f);
     }
 
@@ -72,7 +73,7 @@ namespace
     {
         static const float sx[kCreatures] = { 1.0f, 1.28f, 0.82f, 1.12f, 1.38f, 1.05f, 0.95f, 1.0f, 1.32f, 1.12f };
         static const float sy[kCreatures] = { 1.0f, 0.96f, 0.80f, 0.98f, 1.04f, 1.02f, 1.05f, 0.92f, 1.0f, 0.95f };
-        const auto& P = sk::rite::pal();
+        const auto& P = sk::rite::cardOrPal();
         const auto dark = juce::Colour (0xff060304).withAlpha (alpha);
         const auto rim = P.accent.withAlpha (0.75f * alpha);
         const auto bone = P.accent2.withAlpha (0.9f * alpha);
@@ -354,7 +355,7 @@ void OnoStage::update (float dt)
 void OnoStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = pal();
+    const auto& P = sk::rite::cardOrPal();
     const auto c = centre();
     const float t = (float) time;
     const int cr = juce::jlimit (0, kCreatures - 1, juce::roundToInt (param (pCreature)));
@@ -854,6 +855,8 @@ OnoEditor::OnoEditor (OnoProcessor& p)
     : Editor (p, { "ONO", kAbout, drawMark }), typed (p), set (p), stage (p, set)
 {
     setStage (stage);
+    sk::rite::dialsOnCard() = true;
+    enableLightMode (onoPalette);   // the Light mode row, first in the settings
 
     // six dials in the corners: left Size, Pitch, Spread; right Length, Rasp, Body
     node (pSize, "Size", 305.0f, 226.0f);

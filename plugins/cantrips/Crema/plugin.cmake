@@ -8,3 +8,6 @@ summoner_add_plugin(Crema Crem "Dynamics"
     ${CMAKE_CURRENT_LIST_DIR}/Source/CremaDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CremaParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Crema PUBLIC SK_LIGHT_PARCHMENT=1)

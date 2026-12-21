@@ -8,3 +8,6 @@ summoner_add_plugin(Biome Biom "Generator|Spatial|Reverb"
     ${CMAKE_CURRENT_LIST_DIR}/Source/BiomeDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/BiomeParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Biome PUBLIC SK_LIGHT_PARCHMENT=1)

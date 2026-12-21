@@ -1571,6 +1571,7 @@ AshesEditor::AshesEditor (AshesProcessor& p)
         body (1, std::move (b));
     }
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
     // card effects: on at Calm unless its own ON / OFF switch in the gear says OFF; a card shows them only while the pointer is on it
     sk::fx::useOwnSwitch ("ashes");
