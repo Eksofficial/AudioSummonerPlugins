@@ -63,7 +63,7 @@ namespace sgc
         sk::cont ("reach",       "Route Length",    20.0f, 300.0f, 1.0f, 150.0f, 0, "m", 120.0f),
         sk::cont ("walk",        "Walk Time",        0.0f, 120.0f, 1.0f,   0.0f, 0, "s"),
         sk::cont ("tide",        "Tide",          -100.0f, 100.0f, 1.0f,   0.0f, 0, "%"),
-        sk::cont ("ebb",         "Ebb and Flow",     0.0f, 100.0f, 1.0f,  35.0f, 0, "%"),
+        sk::cont ("ebb",         "Ebb",     0.0f, 100.0f, 1.0f,  35.0f, 0, "%"),
         sk::cont ("wall",        "Shield Wall",      0.0f, 100.0f, 1.0f,  80.0f, 0, "%"),
         sk::cont ("wallDist",    "Wall Distance",    5.0f, 300.0f, 1.0f,  60.0f, 0, "m", 60.0f),
         sk::cont ("wallBear",    "Wall Bearing",  -180.0f, 180.0f, 1.0f,   0.0f, 0, "deg"),
@@ -73,23 +73,23 @@ namespace sgc
         sk::cont ("cavalry",     "Cavalry",          0.0f, 100.0f, 1.0f,  20.0f, 0, "%"),
         sk::cont ("cavDist",     "Cavalry Distance", 5.0f, 300.0f, 1.0f,  90.0f, 0, "m", 60.0f),
         sk::cont ("cavBear",     "Cavalry Bearing", -180.0f, 180.0f, 1.0f, -50.0f, 0, "deg"),
-        sk::cont ("siege",       "Siege Engines",    0.0f, 100.0f, 1.0f,  20.0f, 0, "%"),
+        sk::cont ("siege",       "Siege",    0.0f, 100.0f, 1.0f,  20.0f, 0, "%"),
         sk::cont ("siegeDist",   "Siege Distance",   5.0f, 300.0f, 1.0f, 200.0f, 0, "m", 60.0f),
         sk::cont ("siegeBear",   "Siege Bearing",  -180.0f, 180.0f, 1.0f, 30.0f, 0, "deg"),
         sk::cont ("murmur",      "Murmur",           0.0f, 100.0f, 1.0f,  30.0f, 0, "%"),
         sk::cont ("roar",        "Army Roar",        0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
-        sk::cont ("drums",       "War Drums",        0.0f, 100.0f, 1.0f,  45.0f, 0, "%"),
-        sk::cont ("horns",       "War Horns",        0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
+        sk::cont ("drums",       "Drums",        0.0f, 100.0f, 1.0f,  45.0f, 0, "%"),
+        sk::cont ("horns",       "Horns",        0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
         sk::toggle ("drumSync",  "Drums on Tempo",   false),
         sk::cont ("pitchSpread", "Pitch Spread",     0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
         sk::cont ("variation",   "Variation",        0.0f, 100.0f, 1.0f,  60.0f, 0, "%"),
         sk::cont ("reverb",      "Reverb",           0.0f, 100.0f, 1.0f,  25.0f, 0, "%"),
-        sk::cont ("decay",       "Reverb Decay",     0.3f,   6.0f, 0.1f,   2.2f, 1, "s", 1.6f),
+        sk::cont ("decay",       "Decay",     0.3f,   6.0f, 0.1f,   2.2f, 1, "s", 1.6f),
         sk::cont ("level",       "Battle Level",   -24.0f,  12.0f, 0.1f,   4.0f, 1, "dB"),
         sk::cont ("dry",         "Dry",              0.0f, 100.0f, 1.0f,   0.0f, 0, "%"),
         sk::cont ("ceiling",     "Ceiling",        -12.0f,   0.0f, 0.1f,  -1.0f, 1, "dB"),
         sk::toggle ("fromInput", "Build From Input", true),
-        sk::cont ("haze",        "Distance Haze",    0.0f, 100.0f, 1.0f,  80.0f, 0, "%"),
+        sk::cont ("haze",        "Haze",    0.0f, 100.0f, 1.0f,  80.0f, 0, "%"),
         sk::cont ("echo",        "Distant Echo",     0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
     };
 
@@ -190,7 +190,7 @@ namespace sgc
             case pHorns: return "War horns, from your Horns sounds: the call to arms, the advance, the charge, and the recall when the enemy falls back.";
             case pDrumSync: return "The drums keep the host tempo (8th notes) instead of following Fury.";
             case pJourney: return "Where you stand on your route through the battlefield: 0 at the start, 100 at the end. The regiments stay put and you walk past them. Automate it, or use Walk Time.";
-            case pRoute: return "Advance: straight ahead through the lines. Flank: an arc round the side, looking at the fight.";
+            case pRoute: return "Advance: straight ahead through the lines. Flank: an arc round the side, looking at the fight. It only matters once you walk it: raise Journey or Walk Time.";
             case pReach: return "How long the route is.";
             case pWalk: return "Walk the route by itself, there and back, in this many seconds each way. 0 = you place yourself with Journey.";
             case pTide: return "Pushes the whole battle toward you (+) or away from you (-). Automate it.";
@@ -212,9 +212,9 @@ namespace sgc
             case pReverb: return "Amount of battlefield reverb.";
             case pDecay: return "Length of the battlefield reverb.";
             case pLevel: return "Level of the battle.";
-            case pDry: return "Your original sound mixed in.";
+            case pDry: return "Your original sound mixed in. At 0 the track you play into Siegecraft is not heard, only the battle Build From Input makes from it.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
-            case pFromInput: return "Siegecraft listens to its track and builds its banks from what it hears: hits become steel, impacts, hooves, drums and siege booms, pads and tones become horns and the ambience, noise becomes arrows in flight; renewed as you play. Sounds you load always come first; an empty slot fills from your input. Off: only your loaded sounds.";
+            case pFromInput: return "Siegecraft listens to its track and builds its banks from what it hears: hits become steel, impacts, hooves, drums and siege booms, pads and tones become horns and the ambience, noise becomes arrows in flight; renewed as you play. Sounds you load always come first; an empty slot fills from your input. Off: only your loaded sounds. Nothing reaches the input on an empty track: play sound into it, load your own, or use STARTER SOUNDS.";
             default: return "";
         }
     }

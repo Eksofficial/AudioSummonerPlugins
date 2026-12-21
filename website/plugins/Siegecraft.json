@@ -29,15 +29,15 @@
    "title": "What it is",
    "paras": [
     "Siegecraft turns a handful of recordings into a battle that never repeats. You bring the sounds: swords, arrows, hooves, impacts, siege fire, drums, horns and ambience (wind, fields, camps). It places them in four regiments (Shield Wall, Archers, Cavalry, Siege) and lets them act on their own. There are no voices: no shouts, orders or screams, only foley and ambience.",
-    "Every sound has a place, arrives after its real time of flight, bends with doppler and is panned live as you and it move. **Distance Haze** and **Distant Echo** make the whole battle sound as far away as you like. **Siegecraft makes no sounds of its own.** A bank with nothing in it is silent; fill the banks by dropping files, by pointing them at a folder of your own sounds, or by letting them build from what you play into the track."
+    "Every sound has a place, arrives after its real time of flight, bends with doppler and is panned live as you and it move. **Haze** and **Distant Echo** make the whole battle sound as far away as you like. **Siegecraft plays your sounds.** A bank with nothing in it is silent; fill the banks by dropping files, by pointing them at a folder of your own sounds, by letting them build from what you play into the track, or with **STARTER SOUNDS**, a plain kit Siegecraft makes for you to try it with."
    ]
   },
   {
    "title": "Getting started",
    "steps": [
     "Windows: copy **Siegecraft.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
-    "Put Siegecraft on a stereo track as an insert. Mono, stereo, 5.1 and 7.1 inputs are accepted; the output may be stereo, 5.1 or 7.1. The track can be silent: the battle plays by itself.",
-    "First test: choose the preset **The Battle Unfolds**, then press **YOUR SOUNDS...**. Drop a few sound files on the Steel row, the Drums row and the Ambience row, or press **FOLDER...** and pick a folder of your own sounds: Siegecraft sorts them into the banks by their names and by how they sound. Then close the popup.",
+    "Put Siegecraft on a stereo track as an insert. Mono, stereo, 5.1 and 7.1 inputs are accepted; the output may be stereo, 5.1 or 7.1. The track can be silent: the battle plays by itself once the banks have sounds.",
+    "First test: choose the preset **The Battle Unfolds**, then press **YOUR SOUNDS...**. Drop a few sound files on the Steel row, the Drums row and the Ambience row, or press **FOLDER...** and pick a folder of your own sounds: Siegecraft sorts them into the banks by their names and by how they sound. To try it before you have sounds, press **STARTER SOUNDS**. Then close the popup.",
     "Press play. The map shows each sound as it happens. Raise **Fury** to make the whole battle fiercer, or drag a regiment on the map to move it. The small map shows only the essentials; press the expand button in its corner for the full map with distances, legend and gauges.",
     "Or leave **Build From Input** on and play drums, hits and ambience into the track. Siegecraft builds its banks from what it hears."
    ]
@@ -56,13 +56,13 @@
     "Ceiling limiter"
    ],
    "paras": [
-    "Your sounds are cut, re-pitched and varied each time they play. The regiments and the host (drums, horns, ambience) choose when, driven by Fury, Swell and Battle Flow. Each sound is then placed by its distance and bearing, delayed by its flight, panned, and dulled by Distance Haze; Distant Echo sends the far army back from the hills. **Wave Length dims** while Battle Flow is Endless, because only Waves uses it. Headphones dims on 5.1 and 7.1 outputs, and LFE Send dims on stereo."
+    "Your sounds are cut, re-pitched and varied each time they play. The regiments and the host (drums, horns, ambience) choose when, driven by Fury, Swell and Battle Flow. Each sound is then placed by its distance and bearing, delayed by its flight, panned, and dulled by Haze; Distant Echo sends the far army back from the hills. **Wave Length dims** while Battle Flow is Endless, because only Waves uses it. Route dims until you walk it (Journey or Walk Time above 0). Headphones dims on 5.1 and 7.1 outputs, and LFE Send dims on stereo."
    ]
   },
   {
    "title": "The controls",
    "paras": [
-    "The window is a plate over a row of six cards (The Lines, The Fury, The Host, The March, The Field, The Spoils). On the plate: the battle map, **Battle Flow** (Endless or Waves, default Waves) on the left and **Route** (Advance, Flank Left, Flank Right) on the right. Drag a regiment to set its distance and bearing; drag YOU along the dotted route to set Journey (not while Walk Time is above 0); double-click resets. **Endless** rages on with Swell. **Waves** repeats muster, clash, melee, falter and lull. **YOUR SOUNDS...** (or clicking the map's sound strip, or dropping files on the window) opens the banks. The gear opens the extras below, and the button beside it blows the map up to fill the window (and back)."
+    "The window is a plate over a row of six cards (The Lines, The Fury, The Host, The March, The Field, The Spoils). On the plate: the battle map, **Battle Flow** (Endless or Waves, default Waves) on the left, with **FURY NOW** (how fierce the battle is at this moment), **Headphones**, **Lock Randomness** and **NEW BATTLE** under it, and **Route** (Advance, Flank Left, Flank Right) on the right. The sound strip under the map says when Siegecraft is listening to the track and how loud the input is; the footer shows the input level, how many sounds the banks hold and whether the battle is locked. Hover over the map for a reminder that it can be dragged. Drag a regiment to set its distance and bearing; drag YOU along the dotted route to set Journey (not while Walk Time is above 0); double-click resets. **Endless** rages on with Swell. **Waves** repeats muster, clash, melee, falter and lull. **YOUR SOUNDS...** (or clicking the map's sound strip, or dropping files on the window) opens the banks. The gear opens the extras below (with RENDER), and the button beside it blows the map up to fill the window (and back)."
    ],
    "table": {
     "cols": [
@@ -122,7 +122,7 @@
       "Pushes the whole battle toward you (+) or away from you (-). Automate it."
      ],
      [
-      "Ebb and Flow",
+      "Ebb",
       "0–100 %",
       "How much the front surges and falls back on its own, slowly."
      ],
@@ -172,7 +172,7 @@
       "Which way the cavalry comes from."
      ],
      [
-      "Siege Engines",
+      "Siege",
       "0–100 %",
       "Siege Engines: your Siege sounds heard after their time of flight, a shell (a Flight sound slowed right down) and a landing. 0 = absent."
      ],
@@ -197,12 +197,12 @@
       "The swell of the whole field: overlapping slices of your Ambience sounds from where the fighting is. It rises with Fury and bursts at the clash."
      ],
      [
-      "War Drums",
+      "Drums",
       "0–100 %",
       "War drums, from your Drums sounds: the enemy's drummers by their lines, yours behind you at the muster. They beat faster and harder as Fury rises, and stop in the lull."
      ],
      [
-      "War Horns",
+      "Horns",
       "0–100 %",
       "War horns, from your Horns sounds: the call to arms, the advance, the charge, and the recall when the enemy falls back."
      ],
@@ -227,7 +227,7 @@
       "Amount of battlefield reverb."
      ],
      [
-      "Reverb Decay",
+      "Decay",
       "0.3–6 s",
       "Length of the battlefield reverb."
      ],
@@ -252,7 +252,7 @@
       "Siegecraft listens to its track and builds its banks from what it hears: hits become steel, impacts, hooves, drums and siege booms, pads and tones become horns and the ambience, noise becomes arrows in flight; renewed as you play. Sounds you load always come first; an empty slot fills from your input. Off: only your loaded sounds."
      ],
      [
-      "Distance Haze",
+      "Haze",
       "0–100 %",
       "How far away everything sounds. Even the near sounds lose their top end and sit back, and the far ones are mostly low end. Low is a clear, close battle; high is a battle heard across a valley."
      ],
@@ -276,7 +276,7 @@
      [
       "Distance, per regiment",
       "5–300 m",
-      "Shield Wall 60, Archers 140, Cavalry 90, Siege 200. The map reaches to 480 m."
+      "Shield Wall 60, Archers 140, Cavalry 90, Siege 200. The map reaches to 300 m."
      ],
      [
       "Bearing, per regiment",
@@ -294,9 +294,9 @@
       "Drums keep the host tempo (8th notes) instead of following Fury."
      ],
      [
-      "Headphones (Binaural)",
+      "Headphones (on the map, left)",
       "off / on",
-      "Stereo output only."
+      "Binaural for headphones. Stereo output only."
      ],
      [
       "LFE Send",
@@ -304,14 +304,24 @@
       "Low end sent to the LFE channel. 5.1 and 7.1 only."
      ],
      [
-      "Lock Randomness",
+      "Lock Randomness (on the map, left)",
       "off / on",
       "Every playback from the same point is the same battle."
      ],
      [
-      "NEW BATTLE (RESEED)",
+      "NEW BATTLE (on the map, left)",
       "button",
       "Rolls new random choices for every sound."
+     ],
+     [
+      "RENDER 60 S",
+      "button",
+      "Plays the battle as set now for 60 s offline and saves a stereo WAV; drag it from the chip below onto a track (right-click to save a copy). With Lock Randomness on, the same take every time."
+     ],
+     [
+      "STARTER SOUNDS",
+      "button",
+      "Fills the empty tiles with a plain kit Siegecraft makes the way Build From Input does (struck metal, thumps, drums, a horn, wind, whooshes, hooves). Sounds you loaded are kept."
      ],
      [
       "Build From Input",
@@ -343,13 +353,13 @@
     "32 factory presets, plus your own (save, save over, delete in the preset menu). Examples: Shield Wall Clash, Arrow Storm, Cavalry Charge, Duel, Castle Breach, Trebuchet Barrage, The Battle Unfolds, Rout, Arena Gladiators."
    ],
    "bullets": [
-    "Load sounds first. With empty banks there is nothing to hear.",
+    "Load sounds first, or press STARTER SOUNDS. With empty banks there is nothing to hear.",
     "Point FOLDER... at a folder named like your library (Footsteps, Swords, Wind): a file needs a word in its names or a clear fit to one kind. Press RESHUFFLE for other picks. The sorting is a first version: check the banks it fills.",
     "Record dry, close, single hits. They re-pitch and layer better than a finished loop.",
     "For a story, use Waves and set Wave Length to the length of your cue.",
     "To walk the front, set Route and Walk Time, or automate Journey. Tide pushes the fight toward or away.",
-    "For a distant war, raise Distance Haze and Distant Echo, add Reverb and Decay and lift Battle Level (try War in the Far Hills).",
-    "Turn on Lock Randomness before you bounce so playback repeats.",
+    "For a distant war, raise Haze and Distant Echo, add Reverb and Decay and lift Battle Level (try War in the Far Hills).",
+    "Turn on Lock Randomness before you bounce so playback repeats, or use RENDER 60 S in the gear panel.",
     "Press the expand button in the map's corner to read distances, the colour legend, Tide, and the drums, horns and roar meters."
    ],
    "note": "Undo and Redo (Ctrl/Cmd + Z) step back through what you did in the window, not host automation."
@@ -440,7 +450,7 @@
    "Press the expand button in the map's corner for the full map."
   ],
   "notes": [
-   "It makes no sounds of its own: a bank with nothing in it is silent.",
+   "With empty banks it is silent: load your sounds, play into the track, or press STARTER SOUNDS.",
    "Build From Input fills empty slots from your track. Loaded sounds always come first.",
    "About 1.5 ms of latency.",
    "Licence key needed. Without one the sound mutes for 5 s every 50 s.",

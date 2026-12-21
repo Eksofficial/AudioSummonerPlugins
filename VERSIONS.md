@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.14.1 | Leviathan | 1.14.0 |
 | Warband | 1.23.1 | Loot | 2.9.0 |
 | Beastiary | 1.36.1 | Lich | 3.7.0 |
-| Siegecraft | 2.13.0 |  |  |
+| Siegecraft | 2.14.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.14.0 |
 | Hearth | 1.5.1 | Mimic | 1.16.0 |
@@ -121,6 +121,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Siegecraft 2.14.0 (2026-12-21): UI and workflow audit fixes, a roomier map, starter sounds, render
+Owner asked for the fixes from the UI and workflow audit (`siegecraft/Siegecraft-UI-workflow-audit-2026-12-21.md` in the project files) and for more space between the regiments on the small map ("quite crampt").
+- **The small map is roomier.** YOU stands lower (y 140, was 128), the rings reach almost to the top (the legend row is only drawn blown up) and YOU's emblem is drawn at 72 %, so the regiments have about 40 % more room: at the defaults the Shield Wall and the Archers sit about 30 px apart (were about 22). The sides are held inside the field (the side scale follows the height). Dragging maps back the same way. The blown-up map is unchanged.
+- **It says what it is doing on a new instance.** Build From Input is on by default, but the small map said "No sounds yet: click to load." The strip now says it is listening to the track, with the input level ("nothing heard yet" until something arrives), and offers your own or the starter sounds. The blown-up map's longer line also says the track itself is not heard at Dry 0. The text reads the Build From Input setting itself: before the engine had run a block, the blown-up map told you to turn on Build From Input while it was on.
+- **STARTER SOUNDS** (sounds panel): fills the empty tiles with a plain kit Siegecraft makes the way Build From Input does: a fixed 30 s take of synthetic struck metal, thumps, low drums, a brassy swell, wind, whooshes and hoof-like knocks (`SiegecraftStarter.h`) is played into a private engine on a background thread (about 1 s at 48 kHz), and every slot it builds goes into a slot that is empty or was built from your input. Sounds you loaded are never replaced. All 22 slots fill; the kit is the same every time.
+- **RENDER 60 S** (gear panel): plays the battle as set now, with your sounds and the current seed, for 60 s on a private engine and saves a stereo WAV to drag from the chip into your DAW (right-click to save a copy; `Audio Summoner/Renders/Siegecraft`, the newest 12 kept). With Lock Randomness on, the same take every time. Rendered as stereo (not binaural or surround).
+- **Headphones, Lock Randomness and NEW BATTLE** moved from the gear panel to the plate's left column, under Battle Flow. The gear keeps the places, Route Length, Drums on Tempo, LFE Send and RENDER.
+- **FURY NOW**: the map's FURY gauge shows how fierce the battle is at this moment (Fury, Swell and the wave), not the Fury knob; it read about a tenth of its bar in the muster beside a 55 % knob.
+- **Route is dimmed until you walk it** (Journey and Walk Time both 0), with "Set Journey or Walk Time to walk it" under it; it stays clickable.
+- **One name per control:** the host now shows the window's names (Siege, Drums, Horns, Ebb, Haze, Decay; were Siege Engines, War Drums, War Horns, Ebb and Flow, Distance Haze, Reverb Decay); the parameter IDs are unchanged, so sessions and automation load as before. The blown-up map's legend says "Army Roar" (was "Clamor"), and the sounds panel's banks name the same controls.
+- **Footer:** INPUT (level, or - when nothing arrives), SOUNDS (n of 22) and BATTLE (LOCKED or FREE), instead of Fury, Journey, Tide and Ceiling, which the cards already show.
+- **Hover the small map** and a line says it can be dragged (it was only on the blown-up map).
+- Help: Route, Dry and Build From Input say the above. Website text (`website/plugins/Siegecraft.json`): the new names and controls (manual not rebuilt).
+- Tests: `tests/t_starter.cpp` (new: the kit fills every bank, repeats, cancels, and all 47 presets on it are finite, heard (quietest -28.5 dBFS RMS) and peak at 0.89); `t_sgc` passes. The window was compiled with JUCE 8.0.6 and drawn on Linux (rest, with sound in, blown up, both panels, the hover line); not built for a DAW, not heard. The starter kit and a render were not run inside the window here (the drawing tool does not wait for background threads); both use the same loading and render code as the other kit plugins.
 ### Trim 0.3.0 and Scour 0.3.0 (2026-12-21): the Rite's own dials and rows, Trim's Auto Balance
 - **Rite 2.0** (`SkRite2.h`): the knobs and sliders are now the ones the Rites already have, on Kristoff's word: the three dials are the Rite's
   sigil dial (`sk::rite::Node`; the middle one drawn 1.45 times larger) and the foot holds one or two of the Rite's setting rows (`sk::rite::Row`,

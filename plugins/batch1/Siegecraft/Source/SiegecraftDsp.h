@@ -115,6 +115,7 @@ namespace sgc
         }
 
         int getLatencySamples() const { return limiter.latency(); }
+        bool finished() const { return false; }   // 2.14.0: a battle never ends (sk::render::renderOneShot renders a set length)
 
         void setOutput (sk::OutMode m, double lfe)
         {

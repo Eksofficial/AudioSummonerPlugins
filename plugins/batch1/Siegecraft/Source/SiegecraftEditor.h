@@ -3,6 +3,9 @@
 #include "SiegecraftProcessor.h"
 #include "SkUI.h"
 #include "SkBank.h"
+#include "SkRender.h"
+#include "SiegecraftStarter.h"
+#include <memory>
 
 //==============================================================================
 // The battlefield seen from your position: four regiments you drag into place, steel
@@ -23,6 +26,7 @@ public:
     void mouseDoubleClick (const juce::MouseEvent& e) override;
     void resized() override;
     void mouseMove (const juce::MouseEvent& e) override;
+    void mouseExit (const juce::MouseEvent& e) override;
 
     std::function<void()> onSounds;   // a click on the sounds strip
 
@@ -33,12 +37,15 @@ private:
     juce::Point<float> youPos() const;
     void caption (juce::Graphics& g, const juce::String& t, float x, float y);
     int active = -1;
+    bool hover = false;   // 2.14.0: the pointer is over the small map (its hint shows)
     static constexpr int MAXE = sgc::Dsp::MAXE;
 
     void tick() override;
     juce::Point<float> listener() const;
     juce::Point<float> toScreen (float xm, float ym) const;
     float radiusFor (float m) const;
+    float maxRadius() const;   // 2.14.0: the small map uses more of its height
+    float kxNow() const;       // ... and keeps its sides inside the field
 
     SiegecraftProcessor& typed;
     sgc::Dsp::View view {};
@@ -64,6 +71,22 @@ private:
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
     void openExtras();
     void openSounds();
+
+public:
+    // 2.14.0: STARTER SOUNDS and RENDER, run on background threads (the panels that start them come and go)
+    void makeStarter();
+    void renderBed();
+    bool starterBusy() const { return starterJob.busy(); }
+    bool bedBusy() const { return bedJob.busy(); }
+    juce::File bedFile() const { return bedJob.latest(); }
+    static constexpr double kBedSeconds = 60.0;
+
+private:
+    struct StarterResult { juce::CriticalSection lock; bool ready = false; sgc::starter::Kit kit; };
+    std::shared_ptr<StarterResult> starterResult = std::make_shared<StarterResult>();
+    sk::render::Renderer starterJob, bedJob;
+    juce::Component* routeList = nullptr;
+    juce::Component* phonesRow = nullptr;
 
     SiegecraftProcessor& typed;
     SiegeMap map;
