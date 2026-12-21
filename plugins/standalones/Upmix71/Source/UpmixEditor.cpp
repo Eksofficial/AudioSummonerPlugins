@@ -480,8 +480,18 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
         grimoire::background (g, getLocalBounds().toFloat());
         g.setColour (fab::bar.withAlpha (0.6f));
         g.fillRect (0, 0, kW, 40);
-        g.setColour (fab::border);
-        g.fillRect (0, 40, kW, 1);
+        #ifdef GRIMOIRE_LIGHT
+        if (grimoire::lightOn())
+        {
+            g.setColour (grimoire::col::lineSoft);   // (soft, and inside the frame: the full-width brown rule clashed with it)
+            g.fillRect (12, 40, kW - 24, 1);
+        }
+        else
+        #endif
+        {
+            g.setColour (fab::border);
+            g.fillRect (0, 40, kW, 1);
+        }
         grimoire::title (g, "Upmix ", "7.1", juce::Rectangle<float> (20.0f, 2.0f, 160.0f, 38.0f), 22.0f);
 
     }

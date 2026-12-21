@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.7.1 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.8.1 | Castbound | 1.19.0 |
+| Upmix71 | 2.8.2 | Castbound | 1.19.0 |
 | Matterize | 1.14.1 | Leviathan | 1.14.0 |
 | Warband | 1.23.1 | Loot | 2.9.0 |
 | Beastiary | 1.36.1 | Lich | 3.7.0 |
@@ -110,7 +110,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ashes | 0.3.0 |
 | | | Trim | 0.2.0 |
 | | | Scour | 0.2.0 |
-| DownmixCheck | 1.14.1 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.14.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
 | Masonry | 1.21.0 | | |
@@ -120,6 +120,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### DownmixCheck 1.14.2 and Upmix71 2.8.2 (2026-12-21): softer header rule in Light
+The full-width brown rule under the header clashed with the double-rule frame; in Light it is now the soft line, inside the frame. Slate unchanged. Drawn on Linux only.
 
 ### Light skin audit fixes (2026-12-21): Warband 1.23.1, Matterize 1.14.1, QuickSolo71 1.7.1, DownmixCheck 1.14.1, Upmix71 2.8.1, Beastiary 1.36.1, Ouroboros 1.20.2, Aether 1.21.1, Corruption 1.16.1, Grindstone 1.17.1, Vessel 2.12.1
 - Readability: disabled and inactive controls keep at least alpha 0.62 on paper (`grimoire::dimmed`, `skc::dimmedAlpha`; was 2:1, now about 4:1); panel borders darker (`#a89770`); the ENTER KEY key on Rites is a raised key; Beastiary's "PACK BEHAVIOUR (OFF)" fits; Vessel's tagline has room.
