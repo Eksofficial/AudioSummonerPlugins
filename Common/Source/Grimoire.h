@@ -62,9 +62,10 @@ namespace grimoire
     {
         if (s == Style::classic)
         {
-            col::bg = juce::Colour (0xff131519); col::bg2 = juce::Colour (0xff1f2328); col::glow = juce::Colour (0xff23272c);
-            col::line = juce::Colour (0xff353c44); col::lineSoft = juce::Colour (0xff2a3036);
-            col::fg = juce::Colour (0xffe9eaed); col::muted = juce::Colour (0xff8f9299); col::ink = juce::Colour (0xff15130f);
+            // Dark (was Slate): charcoal with a little of the Grimoire's soot and bone in it (2026-12-21: it was cool blue-grey)
+            col::bg = juce::Colour (0xff161316); col::bg2 = juce::Colour (0xff211c1e); col::glow = juce::Colour (0xff2a2321);
+            col::line = juce::Colour (0xff3d3532); col::lineSoft = juce::Colour (0xff2e2826);
+            col::fg = juce::Colour (0xffe9e4da); col::muted = juce::Colour (0xff9d9588); col::ink = juce::Colour (0xff15130f);
            #ifdef GRIMOIRE_LIGHT
             col::ember = juce::Colour (0xffd9622e); col::emberHi = juce::Colour (0xfff08a52);   // back from the light skin's darker accents
             col::bone = juce::Colour (0xffc9a46a); col::blood = juce::Colour (0xffa8463c);
@@ -133,6 +134,14 @@ namespace grimoire
    #endif
 
     // Disabled / inactive controls: on the light skin they stay readable (about 4:1 instead of 2:1).
+    // A cool grey turned warm, keeping its lightness (the Dark skins of the standalones use it on their own hard-coded greys).
+    inline juce::Colour warm (juce::Colour c, float amount = 0.75f)
+    {
+        const float l = (c.getFloatRed() + c.getFloatGreen() + c.getFloatBlue()) / 3.0f;
+        const auto w = juce::Colour::fromFloatRGBA (juce::jmin (1.0f, l * 1.06f + 0.01f), l * 0.97f, l * 0.91f, c.getFloatAlpha());
+        return c.interpolatedWith (w, amount);
+    }
+
     inline float dimmed (float alpha)
     {
        #ifdef GRIMOIRE_LIGHT
@@ -526,7 +535,7 @@ namespace grimoire
             g.fillRoundedRectangle ((grim ? right : left).reduced (2.0f), slate() ? (b.getHeight() - 4.0f) * 0.5f : 2.0f);
             g.setFont (display (12.0f));
             g.setColour (grim ? (isMouseOver() ? col::fg : col::muted) : col::ink);
-            g.drawText ("Slate", left, juce::Justification::centred, false);
+            g.drawText ("Dark", left, juce::Justification::centred, false);
             g.setColour (grim ? col::ink : (isMouseOver() ? col::fg : col::muted));
            #ifdef GRIMOIRE_LIGHT
             g.drawText ("Light", right, juce::Justification::centred, false);

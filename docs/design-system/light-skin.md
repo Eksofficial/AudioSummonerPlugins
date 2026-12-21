@@ -55,7 +55,7 @@ Rules: text is at least 4.5:1 (labels 7:1); anything you must see to operate (ou
 - **Credit line:** full strength `muted` (small text on paper).
 
 ## One rule for every plugin (audit 2026-12-21)
-- **One setting.** `AudioSummoner/light-mode.txt` (`light=1`) decides for every plugin that has the skin, standalones included (their "Slate | Light" switch writes it too). Where the switch sits differs by family: a Slate | Light switch (standalones), a key in the header or settings row (kit), a LIGHT MODE button in the drawer (Cantrips).
+- **One setting.** `AudioSummoner/light-mode.txt` (`light=1`) decides for every plugin that has the skin, standalones included (their "Dark | Light" switch writes it too). Where the switch sits differs by family: a Dark | Light switch (standalones), a key in the header or settings row (kit), a LIGHT MODE button in the drawer (Cantrips).
 - **Fill colour.** A fill is the plugin's own accent: gold in Warband and the Cantrips (their accent), ember or the plugin colour elsewhere. Never a fixed colour across plugins.
 - **Plates.** Screens that show data or pictures (analysers, the Rite dial card, Vessel's plate, Cantrip scenes) stay dark in a light window. Only Warband's map is paper, as in the mock-up.
 - **Keys.** Raised everywhere the shared drawing is used (`grimoire::button`, `grimoire::lightRaised`, `skc::raisedKey`); the Cantrips keep their flat pixel look on purpose (pixel font), with paper colours.
