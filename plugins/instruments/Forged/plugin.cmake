@@ -15,3 +15,6 @@ summoner_add_instrument(Forged Frgd "Instrument|Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ForgedParams.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ForgedRender.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Forged PUBLIC SK_LIGHT_PARCHMENT=1)

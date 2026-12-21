@@ -797,6 +797,7 @@ CarrionEditor::CarrionEditor (CarrionProcessor& p)
     buildPlate();
     buildLayerPage();
     buildMasterPage();
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
     // card effects: on at Calm unless its own ON / OFF switch in the gear says OFF; a card shows them only while the pointer is on it
     // (or one of its controls is turned), then they fade

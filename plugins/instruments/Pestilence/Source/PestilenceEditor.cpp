@@ -1133,6 +1133,7 @@ PestilenceEditor::PestilenceEditor (PestilenceProcessor& p)
     note (1, "Renders run in the background while you play. Drag a set onto your DAW or a folder; right-click it to save copies "
              "or show the files. Sets never dragged out are removed when the window closes.", 4);
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
     // card effects: on at Calm unless its own ON / OFF switch in the gear says OFF; a card shows them only while the pointer is on it
     // (or one of its controls is turned), then they fade

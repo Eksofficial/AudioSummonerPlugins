@@ -403,6 +403,7 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
     row (0, pFatigue, "Fatigue");
     row (0, pAlternate, "Alternate");
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
 }
 

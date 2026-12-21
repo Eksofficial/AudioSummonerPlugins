@@ -49,3 +49,6 @@ target_link_libraries(Apothecary
 
 # the version shown in the editor (Brand.h)
 target_compile_definitions(Apothecary PRIVATE "SK_PLUGIN_VERSION=\"${Apothecary_VERSION}\"")
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Apothecary PUBLIC GRIMOIRE_LIGHT=1)

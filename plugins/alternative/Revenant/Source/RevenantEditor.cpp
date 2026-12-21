@@ -18,6 +18,7 @@ namespace
         P.accent = juce::Colour (0xff8f7bff);
         P.accent2 = juce::Colour (0xffbfeaff);
         P.glow = juce::Colour (0xff6ad7ff);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     // the mark beside the title: a swell rising to a bar
@@ -66,7 +67,7 @@ void RevenantStage::update (float)
 void RevenantStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = pal();
+    const auto& P = sk::rite::cardOrPal();
     const auto c = centre();
 
     glow (g, c, 140.0f, P.accent, 0.05f + 0.18f * levelSm + 0.05f * stateSm);
@@ -156,6 +157,8 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
       })
 {
     setStage (stage);
+    sk::rite::dialsOnCard() = true;
+    enableLightMode (revenantPalette);   // the Light mode row, first in the settings
 
     revNodes = { node (pSwell,   "Tail",     0.0f),  node (pSource,  "Phrase",  45.0f), node (pSize,    "Size",    90.0f), node (pPitch,   "Pitch",  135.0f),
                  node (pShimmer, "Shimmer", 180.0f), node (pDark,    "Tone",   225.0f), node (pCurve,   "Curve",  270.0f), node (pGap,     "Gap",    315.0f) };

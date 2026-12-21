@@ -22,6 +22,7 @@ namespace
         P.accent = juce::Colour (0xff77ad88);
         P.accent2 = juce::Colour (0xfff0e3c4);
         P.glow = juce::Colour (0xff8fd0a4);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     // the little mark beside the title: a bell
@@ -64,7 +65,7 @@ BellOfSilenceStage::BellOfSilenceStage (BellOfSilenceProcessor& p) : Stage (p), 
 void BellOfSilenceStage::build()
 {
     built = true;
-    const auto& P = sk::rite::pal();
+    const auto& P = sk::rite::cardOrPal();
     namespace art = bos::art;
 
     // the stipple: dark moss to pale verdigris
@@ -221,7 +222,7 @@ void BellOfSilenceStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
     if (! built) build();
-    const auto& P = pal();
+    const auto& P = sk::rite::cardOrPal();
     const float sil = silenceSm;
     const juce::Point<float> bellC (kArtX + art::pivotX, kArtY + 190.0f);
 
@@ -273,6 +274,8 @@ BellOfSilenceEditor::BellOfSilenceEditor (BellOfSilenceProcessor& p)
     : Editor (p, { "Bell of Silence", kAbout, drawMark }), typed (p), stage (p)
 {
     setStage (stage);
+    sk::rite::dialsOnCard() = true;
+    enableLightMode (bellPalette);   // the Light mode row, first in the settings
 
     static const struct { int param; const char* label; } dials[8] = {
         { pHush, "Hush" }, { pWearer, "Wearer" }, { pRadius, "Radius" }, { pMuffle, "Muffle" },

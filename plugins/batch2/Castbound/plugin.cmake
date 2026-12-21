@@ -8,3 +8,6 @@ summoner_add_plugin(Castbound Cstb "Generator|Reverb"
     ${CMAKE_CURRENT_LIST_DIR}/Source/CastboundDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CastboundParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Castbound PUBLIC SK_LIGHT_PARCHMENT=1)

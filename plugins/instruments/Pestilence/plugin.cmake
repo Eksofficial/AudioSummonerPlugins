@@ -14,3 +14,6 @@ summoner_add_instrument(Pestilence Pstl "Instrument|Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/PestilenceParams.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/PestilenceRender.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Pestilence PUBLIC SK_LIGHT_PARCHMENT=1)

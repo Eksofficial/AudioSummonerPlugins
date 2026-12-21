@@ -9,3 +9,6 @@ summoner_add_plugin(Bramble Brmb "Generator"
     ${CMAKE_CURRENT_LIST_DIR}/Source/BrambleRender.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/BrambleParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Bramble PUBLIC SK_LIGHT_PARCHMENT=1)

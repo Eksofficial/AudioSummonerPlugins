@@ -44,3 +44,6 @@ target_link_libraries(Scribe
 
 # the version shown in the editor (Brand.h)
 target_compile_definitions(Scribe PRIVATE "SK_PLUGIN_VERSION=\"${Scribe_VERSION}\"")
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Scribe PUBLIC GRIMOIRE_LIGHT=1)

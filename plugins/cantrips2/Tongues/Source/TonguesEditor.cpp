@@ -20,6 +20,7 @@ namespace
         P.accent = juce::Colour (0xffb48cf0);
         P.accent2 = juce::Colour (0xffe6d8ff);
         P.glow = juce::Colour (0xffc8a0ff);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     // the little tongue-of-flame / speech mark beside the title
@@ -374,7 +375,7 @@ void TonguesStage::update (float dt)
 void TonguesStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = pal();
+    const auto& P = sk::rite::cardOrPal();
     const auto c = centre();
     const float t = (float) time;
     const int lang = juce::jlimit (0, kLanguages - 1, juce::roundToInt (param (pLanguage)));
@@ -517,6 +518,8 @@ TonguesEditor::TonguesEditor (TonguesProcessor& p)
     : Editor (p, { "Tongues", kAbout, drawMark }), typed (p), set (p), stage (p, set)
 {
     setStage (stage);
+    sk::rite::dialsOnCard() = true;
+    enableLightMode (tonguesPalette);   // the Light mode row, first in the settings
 
     // seven dials on the ring
     static const struct { int param; const char* label; } dials[7] = {

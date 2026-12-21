@@ -19,6 +19,7 @@ namespace
         P.accent = kGold;
         P.accent2 = juce::Colour (0xffd98a5b);
         P.glow = juce::Colour (0xffffe3a8);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     // the mark beside the title: three small heads in a row
@@ -74,7 +75,7 @@ void ThrongStage::update (float)
 void ThrongStage::drawPerson (juce::Graphics& g, juce::Point<float> foot, float scale, float weight, float level, int semis, int index)
 {
     using namespace sk::rite;
-    const auto& P = pal();
+    const auto& P = sk::rite::cardOrPal();
     const bool harm = semis != 0;
     const auto base = harm ? kBlue : kGold;
     const float hr = 6.2f * scale, sw = 12.5f * scale, sh = 15.0f * scale;
@@ -99,7 +100,7 @@ void ThrongStage::drawPerson (juce::Graphics& g, juce::Point<float> foot, float 
 void ThrongStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = pal();
+    const auto& P = sk::rite::cardOrPal();
     const juce::Rectangle<float> plate (22.0f, 16.0f, 476.0f, 208.0f);
 
     g.setColour (juce::Colour (0xff120d0a)); g.fillRoundedRectangle (plate, 5.0f);
@@ -177,6 +178,8 @@ ThrongEditor::ThrongEditor (ThrongProcessor& p)
     : Editor (p, { "Throng", kAbout, drawMark }), typed (p), stage (p)
 {
     setStage (stage);
+    sk::rite::dialsOnCard() = true;
+    enableLightMode (throngPalette);   // the Light mode row, first in the settings
 
     auto place = [this] (int param, const char* label, float cx, float cy) { auto* n = node (param, label, 0.0f); n->setBounds ((int) (20.0f + cx - 42.0f), (int) (70.0f + cy - 42.0f), 84, 84); };
     place (pGroup,   "Group",    46.0f, 372.0f);

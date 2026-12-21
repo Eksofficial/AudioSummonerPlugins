@@ -19,6 +19,7 @@ namespace
         P.accent = juce::Colour (0xffe6a24a);
         P.accent2 = juce::Colour (0xfffbe9c2);
         P.glow = juce::Colour (0xffffb25a);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     // the little hooded flame beside the title
@@ -31,7 +32,7 @@ namespace
         p.closeSubPath();
         g.setColour (c);
         g.fillPath (p);
-        g.setColour (sk::rite::pal().bg);
+        g.setColour (sk::rite::cardOrPal().bg);
         g.fillEllipse (r.getCentreX() - 2.0f, r.getCentreY() - 2.0f, 4.0f, 5.0f);
     }
 
@@ -86,7 +87,7 @@ void CongregationStage::update (float)
 void CongregationStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = pal();
+    const auto& P = sk::rite::cardOrPal();
     const auto c = centre();
     const float t = (float) time;
     const int n = haveView ? juce::jlimit (1, Dsp::kMax, view.members) : juce::jlimit (1, Dsp::kMax, juce::roundToInt (param (pFaithful)));
@@ -313,6 +314,8 @@ CongregationEditor::CongregationEditor (CongregationProcessor& p)
     : Editor (p, { "Congregation", kAbout, drawMark }), typed (p), stage (p), loop (p), sound (p, cng::Dsp::kMaxSeconds)
 {
     setStage (stage);
+    sk::rite::dialsOnCard() = true;
+    enableLightMode (congregationPalette);   // the Light mode row, first in the settings
 
     // nine dials on the ring, 40 degrees apart
     static const struct { int param; const char* label; } dials[9] = {

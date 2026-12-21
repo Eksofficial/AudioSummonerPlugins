@@ -248,6 +248,7 @@ ChangelingEditor::ChangelingEditor (ChangelingProcessor& p)
     row (0, pMix, "Mix");
     row (0, pOutput, "Output");
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
 }
 

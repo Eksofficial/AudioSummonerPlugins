@@ -10,3 +10,6 @@ summoner_add_plugin(Coven Covn "Mastering|EQ|Analyzer"
     ${CMAKE_CURRENT_LIST_DIR}/Source/CovenLink.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CovenParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Coven PUBLIC SK_LIGHT_PARCHMENT=1)

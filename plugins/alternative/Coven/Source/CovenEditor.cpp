@@ -985,6 +985,7 @@ CovenEditor::CovenEditor (CovenProcessor& p)
     toggle (0, pKeepLoud, "Keep loud");
     note (0, "The Master never changes the audio.", 2);
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
 }
 

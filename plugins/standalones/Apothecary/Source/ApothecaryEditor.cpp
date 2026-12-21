@@ -987,7 +987,7 @@ void ApothecaryAudioProcessorEditor::paintStrips (juce::Graphics& g)
     if (stripsR.getRight() - right > 160.0f)
     {
         const auto card = juce::Rectangle<float> (right + 12.0f, stripsR.getY(), stripsR.getRight() - right - 12.0f, stripsR.getHeight());
-        g.setColour (fab::barBg.withAlpha (0.5f));
+        g.setColour (grimoire::lightOn() ? fab::strip : fab::barBg.withAlpha (0.5f));   // (light: a paper card, not a grey block)
         g.fillRoundedRectangle (card, 8.0f);
         g.setColour (fab::border);
         g.drawRoundedRectangle (card.reduced (0.5f), 8.0f, 1.0f);

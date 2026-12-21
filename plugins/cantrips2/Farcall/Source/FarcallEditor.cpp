@@ -18,6 +18,7 @@ namespace
         P.accent = juce::Colour (0xff6fc0d8);
         P.accent2 = juce::Colour (0xffd9f1f7);
         P.glow = juce::Colour (0xff6ad7ff);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
@@ -124,7 +125,7 @@ void FarcallStage::update (float dt)
 void FarcallStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = pal();
+    const auto& P = sk::rite::cardOrPal();
     const auto c = centre();
     const float R = 124.0f;
     const float rangeM = typed.getParam (pRange), distPct = typed.getParam (pDistance);
@@ -234,6 +235,8 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
     : Editor (p, { "Farcall", kAbout, drawMark }), typed (p), stage (p)
 {
     setStage (stage);
+    sk::rite::dialsOnCard() = true;
+    enableLightMode (farcallPalette);   // the Light mode row, first in the settings
 
     node (pDistance, "Distance",  0.0f);
     node (pRange,    "Range",    45.0f);

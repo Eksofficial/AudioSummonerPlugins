@@ -14,3 +14,6 @@ summoner_add_instrument(Ashes Ashe "Instrument|Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/AshesAnalysis.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/AshesParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Ashes PUBLIC SK_LIGHT_PARCHMENT=1)

@@ -8,3 +8,6 @@ summoner_add_plugin(Congregation Cong "Generator|Spatial"
     ${CMAKE_CURRENT_LIST_DIR}/Source/CongregationDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CongregationParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Congregation PUBLIC SK_LIGHT_PARCHMENT=1)

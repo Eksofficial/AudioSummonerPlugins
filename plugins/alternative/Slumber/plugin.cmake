@@ -11,3 +11,6 @@ summoner_add_plugin(Slumber Slmb "Delay|Reverb"
     ${CMAKE_CURRENT_LIST_DIR}/Source/WhorlDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/WhorlParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Slumber PUBLIC SK_LIGHT_PARCHMENT=1)

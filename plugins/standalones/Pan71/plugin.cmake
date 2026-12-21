@@ -45,3 +45,6 @@ target_link_libraries(Pan71
 
 # the version shown in the editor (Brand.h)
 target_compile_definitions(Pan71 PRIVATE "SK_PLUGIN_VERSION=\"${Pan71_VERSION}\"")
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Pan71 PUBLIC GRIMOIRE_LIGHT=1)

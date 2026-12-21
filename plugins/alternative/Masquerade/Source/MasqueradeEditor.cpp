@@ -1389,6 +1389,7 @@ MasqueradeEditor::MasqueradeEditor (MasqueradeProcessor& p)
     row (0, pCeiling);
     toggle (0, pMatch, "Match");
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
 }
 

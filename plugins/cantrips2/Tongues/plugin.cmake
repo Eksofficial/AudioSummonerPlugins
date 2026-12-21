@@ -9,3 +9,6 @@ summoner_add_plugin(Tongues Tngs "Pitch Shift|Generator"
     ${CMAKE_CURRENT_LIST_DIR}/Source/TonguesParams.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/TonguesVoice.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Tongues PUBLIC SK_LIGHT_PARCHMENT=1)

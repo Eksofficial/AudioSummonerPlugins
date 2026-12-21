@@ -768,6 +768,7 @@ CastboundEditor::CastboundEditor (CastboundProcessor& p)
     row (0, pDry, "Dry Input");
     row (0, pCeiling, "Ceiling");
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
     lastEl = elementIndex (typed.getParam (pElement));
     applyElement (lastEl);

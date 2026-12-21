@@ -1251,6 +1251,7 @@ HeraldEditor::HeraldEditor (HeraldProcessor& p)
     dial (0, pOutput, "Output", 62);
     row (0, pCeiling);
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
 }
 

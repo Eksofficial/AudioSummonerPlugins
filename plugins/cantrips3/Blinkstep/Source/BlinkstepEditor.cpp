@@ -801,6 +801,7 @@ BlinkstepEditor::BlinkstepEditor (BlinkstepProcessor& p)
     row (0, pCeiling, "Ceiling");
     row (0, pEdge, "Edges");
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
     tick();
 }

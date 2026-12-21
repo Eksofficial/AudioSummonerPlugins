@@ -23,6 +23,7 @@ namespace
         P.accent = juce::Colour (0xffc9a24a);
         P.accent2 = juce::Colour (0xfff0e3c4);
         P.glow = juce::Colour (0xffe0b84a);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     // the little mark beside the title: a seal with a bar through it
@@ -104,9 +105,9 @@ void HallmarkStage::draw (juce::Graphics& g)
     if (! built)
     {
         built = true;
-        card = sk::card::makeCard ((int) kCardW, (int) kCardH, pal().bg, kGold);
+        card = sk::card::makeCard ((int) kCardW, (int) kCardH, sk::rite::cardOrPal().bg, kGold);
     }
-    const auto& P = pal();
+    const auto& P = sk::rite::cardOrPal();
     g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
 
     const auto c = centre();
@@ -199,6 +200,8 @@ HallmarkEditor::HallmarkEditor (HallmarkProcessor& p)
     : Editor (p, { "Hallmark", kAbout, drawMark }), typed (p), stage (p)
 {
     setStage (stage);
+    sk::rite::dialsOnCard() = true;
+    enableLightMode (hallmarkPalette);   // the Light mode row, first in the settings
 
     node (pMix,     "Mix Target",   0.0f);
     node (pPush,    "Push",        72.0f);

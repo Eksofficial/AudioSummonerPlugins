@@ -310,6 +310,7 @@ CataclysmEditor::CataclysmEditor (CataclysmProcessor& p)
     row (1, pCeiling, "Ceiling");
     row (1, pOutput, "Output");
 
+    enableLightMode();   // the light mode key (SkLight.h)
     finish();
 }
 

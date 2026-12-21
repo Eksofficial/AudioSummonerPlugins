@@ -18,3 +18,6 @@ summoner_add_instrument(Carrion Crrn "Instrument|Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/CarrionParams.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CarrionRender.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Carrion PUBLIC SK_LIGHT_PARCHMENT=1)

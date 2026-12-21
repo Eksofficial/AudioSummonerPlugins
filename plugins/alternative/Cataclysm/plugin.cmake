@@ -8,3 +8,6 @@ summoner_add_plugin(Cataclysm Ctcl "Fx|Distortion"
     ${CMAKE_CURRENT_LIST_DIR}/Source/CataclysmDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CataclysmParams.h
 )
+
+# light mode (docs/design-system/light-skin.md)
+target_compile_definitions(Cataclysm PUBLIC SK_LIGHT_PARCHMENT=1)
