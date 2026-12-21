@@ -125,7 +125,7 @@ public:
         {
             inactive = shouldBeInactive;
             inactiveNote = why;
-            setAlpha (inactive ? 0.42f : 1.0f);
+            setAlpha (inactive ? grimoire::dimmed (0.42f) : 1.0f);
             repaint();
         }
     }

@@ -1351,7 +1351,21 @@ namespace sk::rite
         Glyph gear { Glyph::gear }, help { Glyph::help };
         std::function<void()> lightPalette;
         RiteButton* lightButton = nullptr;
-        juce::TextButton licenseButton { "ENTER KEY" };   // shown only while the plugin is unlicensed
+        // (in the parchment Light mode the key is a raised cream key with the kit's lettering, not a system button)
+        struct LicenseKey : juce::TextButton
+        {
+            using juce::TextButton::TextButton;
+            void paintButton (juce::Graphics& g, bool over, bool down) override
+            {
+                if (! skc::parch()) { juce::TextButton::paintButton (g, over, down); return; }
+                const auto& P = pal();
+                const auto b = getLocalBounds().toFloat().reduced (1.5f);
+                skc::raisedKey (g, b, 5.0f, false, over, down, P.accent, P.panel);
+                g.setColour (P.ink);
+                g.setFont (cinzel (11.0f).withExtraKerningFactor (0.14f));
+                g.drawFittedText (getButtonText().toUpperCase(), b.toNearestInt().reduced (4, 0), juce::Justification::centred, 1, 0.75f);
+            }
+        } licenseButton { "ENTER KEY" };   // shown only while the plugin is unlicensed
         // 1.x: the tip is a window of its own (no parent): as a child of the scaled editor it was painted under or over its neighbours and left blocks (Reaver, Vessel, Slumber)
         struct SoftTip : sk::help::StyledTipWindow { using sk::help::StyledTipWindow::StyledTipWindow; };   // always on (no "?" gate), the kit's tip card
         SoftTip tips;

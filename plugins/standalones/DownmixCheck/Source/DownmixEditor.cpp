@@ -200,11 +200,11 @@ void DownmixCheckAudioProcessorEditor::timerCallback()
     for (auto* k : { &kCentre, &kSide, &kRear })
     {
         k->setEnabled (custom);
-        k->setAlpha (custom ? 1.0f : 0.5f);
+        k->setAlpha (custom ? 1.0f : grimoire::dimmed (0.5f));
     }
     const bool foldOn = raw ("foldLfe") > 0.5f;
-    kLfeFold.setAlpha (foldOn ? 1.0f : 0.45f);
-    kXover.setAlpha ((int) raw ("bassMode") == dmx::bassSpeakers ? 1.0f : 0.45f);
+    kLfeFold.setAlpha (foldOn ? 1.0f : grimoire::dimmed (0.45f));
+    kXover.setAlpha ((int) raw ("bassMode") == dmx::bassSpeakers ? 1.0f : grimoire::dimmed (0.45f));
     repaint();
 }
 
@@ -722,6 +722,9 @@ void DownmixCheckAudioProcessorEditor::paint (juce::Graphics& g)
     strip (guardRect, { { "LFE GUARD: BASS MANAGEMENT", 0, 3, fab::violet }, { "LFE LIMITER AND CHECKS", 3, 5, fab::amber } });
     drawGuardReadout (g);
 
+   #ifdef GRIMOIRE_LIGHT
+    grimoire::lightFrame (g, getLocalBounds().toFloat());
+   #endif
     grimoire::credit (g, juce::Rectangle<float> (lowRect.getX() + 4.0f, lowRect.getBottom() + 4.0f, lowRect.getWidth() - 8.0f, 16.0f),
                       fab::dim.withAlpha (0.8f));
 }

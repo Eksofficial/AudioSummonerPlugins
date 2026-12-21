@@ -264,7 +264,7 @@ void Upmix71AudioProcessorEditor::timerCallback()
     redoButton.setEnabled (undo.canRedo());
     const bool stereoOut = proc.outputChannels() == 2;
     sPreview.setEnabled (! stereoOut);
-    sPreview.setAlpha (stereoOut ? 0.5f : 1.0f);
+    sPreview.setAlpha (stereoOut ? grimoire::dimmed (0.5f) : 1.0f);
     repaint();
 }
 
@@ -651,6 +651,9 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
         g.fillRect (x0, stripRect.getY() + 30.0f, x1 - x0, 1.0f);
     }
 
+   #ifdef GRIMOIRE_LIGHT
+    grimoire::lightFrame (g, getLocalBounds().toFloat());
+   #endif
     grimoire::credit (g, juce::Rectangle<float> (stripRect.getX() + 4.0f, stripRect.getBottom() + 5.0f, stripRect.getWidth() - 8.0f, 16.0f),
                       fab::dim.withAlpha (0.8f));
 }

@@ -75,7 +75,7 @@ namespace grimoire
         {
             // Opt-in light skin (a plugin defines GRIMOIRE_LIGHT): parchment and dark ink, with the accents darkened so they read on a light ground.
             col::bg = juce::Colour (0xfff2ebda); col::bg2 = juce::Colour (0xfffbf7ec); col::glow = juce::Colour (0xffe6d9ba);
-            col::line = juce::Colour (0xffc4b392); col::lineSoft = juce::Colour (0xffd9ccae);
+            col::line = juce::Colour (0xffa89770); col::lineSoft = juce::Colour (0xffd9ccae);
             col::fg = juce::Colour (0xff2b2018); col::muted = juce::Colour (0xff66553f); col::ink = juce::Colour (0xfffdf6e6);
             col::ember = juce::Colour (0xffb04416); col::emberHi = juce::Colour (0xffcc5a22);
             col::bone = juce::Colour (0xff80601f); col::blood = juce::Colour (0xff9a3a30);
@@ -109,18 +109,37 @@ namespace grimoire
         return s;
     }
    #else
+   #ifdef GRIMOIRE_LIGHT
+    // The light skin shares the kit's setting (AudioSummoner/light-mode.txt, `light=1`), so one choice covers every plugin that has it.
+    inline juce::File lightFile()
+    {
+        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("AudioSummoner").getChildFile ("light-mode.txt");
+    }
+   #endif
     inline Style& currentRef()
     {
         static Style s = []
         {
             juce::PropertiesFile f (settingsOptions());
-            const Style st = f.getIntValue ("uiStyle", GRIMOIRE_DEFAULT_STYLE) == 1 ? Style::grimoire : Style::classic;
+            Style st = f.getIntValue ("uiStyle", GRIMOIRE_DEFAULT_STYLE) == 1 ? Style::grimoire : Style::classic;
+           #ifdef GRIMOIRE_LIGHT
+            if (lightFile().existsAsFile()) st = lightFile().loadFileAsString().contains ("light=1") ? Style::grimoire : Style::classic;
+           #endif
             applyPalette (st);
             return st;
         }();
         return s;
     }
    #endif
+
+    // Disabled / inactive controls: on the light skin they stay readable (about 4:1 instead of 2:1).
+    inline float dimmed (float alpha)
+    {
+       #ifdef GRIMOIRE_LIGHT
+        if (currentRef() != Style::classic) return juce::jmax (alpha, 0.62f);
+       #endif
+        return alpha;
+    }
 
     // Always true: both styles are drawn by the Grimoire code (Slate only changes the palette and rounds the panels). Kept for the plugins' old branches.
     inline bool on() { (void) currentRef(); return true; }
@@ -150,6 +169,10 @@ namespace grimoire
         juce::PropertiesFile f (settingsOptions());
         f.setValue ("uiStyle", (int) s);
         f.saveIfNeeded();
+       #ifdef GRIMOIRE_LIGHT
+        lightFile().getParentDirectory().createDirectory();
+        lightFile().replaceWithText (s == Style::grimoire ? "light=1" : "light=0");
+       #endif
         for (auto* l : listeners())
             l->styleChanged();
     }
@@ -218,6 +241,50 @@ namespace grimoire
     //==========================================================================
     // Drawing helpers
 
+   #ifdef GRIMOIRE_LIGHT
+    // The light skin's shared parts (docs/design-system/light-skin.md): paper grain, a double rule, raised keys.
+    inline bool lightOn() { return currentRef() != Style::classic; }
+    inline const juce::Image& paperGrain()
+    {
+        static const juce::Image img = []
+        {
+            juce::Image im (juce::Image::ARGB, 192, 192, true);
+            juce::Random rnd (7);
+            for (int y = 0; y < 192; ++y)
+                for (int x = 0; x < 192; ++x)
+                {
+                    const float n = rnd.nextFloat();
+                    if (n < 0.28f)      im.setPixelAt (x, y, juce::Colour (0xff6b5440).withAlpha (0.015f + 0.05f * rnd.nextFloat()));
+                    else if (n > 0.93f) im.setPixelAt (x, y, juce::Colours::white.withAlpha (0.10f * rnd.nextFloat()));
+                }
+            return im;
+        }();
+        return img;
+    }
+    // a double rule round the window (call after the content, inside the window bounds)
+    inline void lightFrame (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        if (! lightOn()) return;
+        g.setColour (col::muted);
+        g.drawRect (r.reduced (5.0f), 1.6f);
+        g.setColour (col::muted.withAlpha (0.55f));
+        g.drawRect (r.reduced (9.0f), 0.8f);
+    }
+    // a raised key: soft shadow, a cream face, an edge; ember when on
+    inline void lightRaised (juce::Graphics& g, juce::Rectangle<float> r, float radius, bool on, bool over, bool down)
+    {
+        if (down) r = r.translated (0.0f, 1.0f);
+        g.setColour (juce::Colours::black.withAlpha (down ? 0.05f : 0.12f));
+        g.fillRoundedRectangle (r.translated (0.0f, 1.6f), radius);
+        const auto top = on ? col::ember.brighter (over ? 0.25f : 0.12f) : col::bg2;
+        const auto bot = on ? col::ember.darker (0.12f) : juce::Colour (0xffeee5cf);
+        g.setGradientFill (juce::ColourGradient (top, 0.0f, r.getY(), bot, 0.0f, r.getBottom(), false));
+        g.fillRoundedRectangle (r, radius);
+        g.setColour (on ? col::ember.darker (0.35f) : (over ? col::ember : juce::Colour (0xff8c7a58)));
+        g.drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f);
+    }
+   #endif
+
     // Soot background with the warm glow at the top, like the site's body.
     inline void background (juce::Graphics& g, juce::Rectangle<float> r)
     {
@@ -226,6 +293,9 @@ namespace grimoire
         g.setGradientFill (juce::ColourGradient (col::glow.withAlpha (0.95f), r.getCentreX(), r.getY() - r.getHeight() * 0.05f,
                                                  col::glow.withAlpha (0.0f), r.getCentreX() + r.getWidth() * 0.45f, r.getY() - r.getHeight() * 0.05f, true));
         g.fillRect (r.withHeight (r.getHeight() * 0.55f));
+       #ifdef GRIMOIRE_LIGHT
+        if (lightOn()) { g.setTiledImageFill (paperGrain(), 0, 0, 1.0f); g.fillRect (r); }
+       #endif
     }
 
     // A panel: slightly lifted soot with a hairline border.
@@ -365,6 +435,16 @@ namespace grimoire
     inline void button (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& text,
                         bool primary, bool hover, float fontHeight = 13.0f)
     {
+       #ifdef GRIMOIRE_LIGHT
+        if (lightOn())
+        {
+            lightRaised (g, r.reduced (1.5f), 5.0f, primary, hover, false);
+            g.setColour (primary ? col::ink : col::fg);
+            g.setFont (display (fontHeight));
+            g.drawFittedText (text, r.toNearestInt(), juce::Justification::centred, 1, 0.8f);
+            return;
+        }
+       #endif
         r = r.reduced (0.5f);
         if (primary)
         {

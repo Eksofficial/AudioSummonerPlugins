@@ -97,6 +97,14 @@ namespace skc
    #else
     inline bool parch() { return false; }
    #endif
+    // Disabled / inactive controls keep about 4:1 in the parchment skin (the dark skin's 0.3 to 0.45 is too faint on paper).
+    inline float dimmedAlpha (float a)
+    {
+       #ifdef SK_LIGHT_PARCHMENT
+        if (sk::lightmode::on()) return juce::jmax (a, 0.62f);
+       #endif
+        return a;
+    }
     inline juce::Colour parchEdge() { return juce::Colour (0xff8c7a58); }     // outlines of controls, slider tracks (about 3:1 on the paper)
     inline juce::Colour parchInk()  { return juce::Colour (0xfffdf6e6); }     // text on an accent fill
     // a raised key: soft shadow, a lit top, `edge` outline; filled with the plugin's accent when on
@@ -1268,7 +1276,7 @@ namespace sk::ui
             if (shouldDim != dimmed || why != note)
             {
                 dimmed = shouldDim; note = why;
-                setAlpha (dimmed ? 0.4f : 1.0f);
+                setAlpha (dimmed ? skc::dimmedAlpha (0.4f) : 1.0f);
                 repaint();
             }
         }
@@ -1435,7 +1443,7 @@ namespace sk::ui
             if (text != note)
             {
                 note = text;
-                setAlpha (note.isEmpty() ? 1.0f : 0.45f);
+                setAlpha (note.isEmpty() ? 1.0f : skc::dimmedAlpha (0.45f));
                 setInterceptsMouseClicks (note.isEmpty(), false);
                 repaint();
             }
@@ -2952,7 +2960,7 @@ namespace sk::ui
             else if (grimoire::on())
             {
                 if (over || down) { g.setColour (skc::brass.withAlpha (down ? 0.3f : 0.15f)); g.fillRoundedRectangle (b, 2.0f); }
-                g.setColour (skc::brass.withAlpha (isEnabled() ? 1.0f : 0.35f));
+                g.setColour (skc::brass.withAlpha (isEnabled() ? 1.0f : skc::dimmedAlpha (0.35f)));
                 g.drawRoundedRectangle (b, 2.0f, 1.0f);
             }
             else
@@ -2973,7 +2981,7 @@ namespace sk::ui
             arc.lineTo (P (-3.0f, 6.5f));
             juce::Path head;
             head.addTriangle (P (-8.5f, -3.5f), P (-3.5f, -8.0f), P (-3.5f, 1.0f));
-            g.setColour (((grimoire::on() && ! skc::parch()) ? skc::brass : skc::text).withAlpha (isEnabled() ? 1.0f : 0.3f));
+            g.setColour (((grimoire::on() && ! skc::parch()) ? skc::brass : skc::text).withAlpha (isEnabled() ? 1.0f : skc::dimmedAlpha (0.3f)));
             g.strokePath (arc, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             g.fillPath (head);
         }
@@ -3519,7 +3527,7 @@ namespace sk::ui
             if (lfeRow != nullptr) lfeRow->setDimmed (! surround, "5.1 / 7.1 only");
             if (headphonesRow != nullptr)
             {
-                headphonesRow->setAlpha (surround ? 0.4f : 1.0f);
+                headphonesRow->setAlpha (surround ? skc::dimmedAlpha (0.4f) : 1.0f);
                 headphonesRow->setInterceptsMouseClicks (! surround, ! surround);
             }
             tick();
@@ -3671,7 +3679,7 @@ namespace sk::ui
             g.setColour (skc::text); g.setFont (skc::sans (21.0f).withExtraKerningFactor (0.3f));
             g.drawText (t, 74, 8, 300, 28, juce::Justification::centredLeft, false);
             g.setColour (skc::dim); g.setFont (skc::sans (9.5f).withExtraKerningFactor (0.12f));
-            g.drawFittedText (spec.grimoireTagline, 75, 36, 215, 16, juce::Justification::centredLeft, 1, 0.55f);
+            g.drawFittedText (spec.grimoireTagline, 75, 34, 215, 20, juce::Justification::centredLeft, 1, 0.55f);
             if (skc::wideHand) skc::softPanel (g, sceneRect().toFloat(), skc::softRadius + 2.0f, false);   // (no runes on the plate)
             // the old gilt borders, kept: a bracket in each corner of the window and of the plate, in the plugin's accent
             if (skc::parch())
@@ -3734,7 +3742,7 @@ namespace sk::ui
                 tw = juce::GlyphArrangement::getStringWidth (grimoire::display (30.0f), spec.grimoireTitleA + spec.grimoireTitleB);
                 g.setColour (skc::dim);
                 g.setFont (grimoire::italic (14.0f));
-                g.drawText (spec.grimoireTagline, 75, 36, 380, 18, juce::Justification::centredLeft, false);
+                g.drawText (spec.grimoireTagline, 75, 36, licenseButton.isVisible() && licenseButton.getX() > 160 ? juce::jmin (380, licenseButton.getX() - 83) : 380, 18, juce::Justification::centredLeft, true);   // (cut with … before the UNLICENSED key, not under it)
             }
             else
             {

@@ -25,11 +25,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.7.0 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.8.0 | Castbound | 1.19.0 |
-| Matterize | 1.14.0 | Leviathan | 1.14.0 |
-| Warband | 1.23.0 | Loot | 2.9.0 |
-| Beastiary | 1.36.0 | Lich | 3.7.0 |
+| QuickSolo71 | 1.7.1 | Gauntlet | 1.16.10 |
+| Upmix71 | 2.8.1 | Castbound | 1.19.0 |
+| Matterize | 1.14.1 | Leviathan | 1.14.0 |
+| Warband | 1.23.1 | Loot | 2.9.0 |
+| Beastiary | 1.36.1 | Lich | 3.7.0 |
 | Siegecraft | 2.13.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.14.0 |
@@ -40,12 +40,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.9.0 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.14.0 |
-| Legion | 3.8.0 | Corruption | 1.16.0 |
+| Legion | 3.8.0 | Corruption | 1.16.1 |
 | Inferno | 1.6.0 | Congregation | 1.16.0 |
 | Liturgy | 1.18.0 | Ono | 1.12.0 |
-| Harbinger | 1.23.0 | Grindstone | 1.17.0 |
+| Harbinger | 1.23.0 | Grindstone | 1.17.1 |
 | | | Tongues | 1.13.0 |
-| | | Ouroboros | 1.20.1 |
+| | | Ouroboros | 1.20.2 |
 | | | Farcall | 3.3.0 |
 | | | Changeling | 1.16.0 |
 | | | Wayfarer | 1.12.0 |
@@ -55,12 +55,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.23.0 |
-| | | Vessel | 2.12.0 |
+| | | Vessel | 2.12.1 |
 | | | Exorcist | 2.3.0 |
 | | | Herald | 1.8.0 |
 | | | Coven | 1.9.0 |
 | | | Masquerade | 2.3.0 |
-| | | Aether | 1.21.0 |
+| | | Aether | 1.21.1 |
 | | | Reaver | 2.3.0 |
 | | | Revenant | 2.3.0 |
 | | | Slumber | 0.18.0 |
@@ -110,7 +110,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ashes | 0.3.0 |
 | | | Trim | 0.1.0 |
 | | | Scour | 0.1.0 |
-| DownmixCheck | 1.14.0 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.14.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
 | Masonry | 1.21.0 | | |
@@ -120,6 +120,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Light skin audit fixes (2026-12-21): Warband 1.23.1, Matterize 1.14.1, QuickSolo71 1.7.1, DownmixCheck 1.14.1, Upmix71 2.8.1, Beastiary 1.36.1, Ouroboros 1.20.2, Aether 1.21.1, Corruption 1.16.1, Grindstone 1.17.1, Vessel 2.12.1
+- Readability: disabled and inactive controls keep at least alpha 0.62 on paper (`grimoire::dimmed`, `skc::dimmedAlpha`; was 2:1, now about 4:1); panel borders darker (`#a89770`); the ENTER KEY key on Rites is a raised key; Beastiary's "PACK BEHAVIOUR (OFF)" fits; Vessel's tagline has room.
+- Consistency: the four standalones get the paper grain, the double rule and raised keys through the shared `Grimoire.h` (`lightFrame`, `lightRaised`); the Slate | Light switch now reads and writes the kit's `light-mode.txt`, so one choice covers every plugin. The rules are in `docs/design-system/light-skin.md` ("One rule for every plugin"). Dark skins unchanged. Drawn on Linux only; not built for a DAW.
 
 ### Delve retired (2026-12-21)
 Moved to `retired/Delve` (docs `DELVE.md` and `website.json` with it); out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `build-alternative.yml` and Build Set 4. Not built any more; last version 1.4.0.

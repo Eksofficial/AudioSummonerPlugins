@@ -984,7 +984,7 @@ void WarbandAudioProcessorEditor::timerCallback()
     if (wrapRow != nullptr) wrapRow->setDimmed (mode == 0, "surround / binaural");
     if (headphonesToggle != nullptr)
     {
-        headphonesToggle->setAlpha (mode >= 2 ? 0.4f : 1.0f);
+        headphonesToggle->setAlpha (mode >= 2 ? grimoire::dimmed (0.4f) : 1.0f);
         headphonesToggle->setInterceptsMouseClicks (mode < 2, mode < 2);
     }
     repaint (badgeArea());
@@ -1119,11 +1119,6 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
     if (grimoire::on())
     {
         grimoire::background (g, getLocalBounds().toFloat());
-        if (wt::light())
-        {
-            g.setTiledImageFill (wt::grain(), 0, 0, 1.0f);   // paper
-            g.fillRect (getLocalBounds());
-        }
         grimoire::title (g, "War", "band", juce::Rectangle<float> (20.0f, 12.0f, 200.0f, 40.0f), 32.0f);
         g.setColour (wt::dim);
         g.setFont (grimoire::italic (16.0f));

@@ -49,9 +49,18 @@ Rules: text is at least 4.5:1 (labels 7:1); anything you must see to operate (ou
 - **Tab:** text only, `muted`; the active one in `accent` with a 2 px underline 28 px wide.
 - **Toggle (pill):** off: `bg-raised` with `edge`; on: ember with `ink-on-accent` knob.
 - **Dial:** unchanged drawing (value arc in the accent, ring of ticks, pointer in ink).
-- **Disabled:** 40% alpha, and the row says why in the value slot.
+- **Disabled:** alpha 0.62 at least (about 4:1 on paper; `grimoire::dimmed()` in standalones, `skc::dimmedAlpha()` in the kit; the dark skin keeps its 0.3 to 0.45), and the row says why in the value slot.
+- **Licence key (ENTER KEY / UNLICENSED):** a raised key in the kit's lettering, never a system button.
 - **Map:** voice dots larger (x1.4), Voice in `accent`, Deep `blue`, Giant `rust` ring, High dark gold; trees `#a9b48a`.
 - **Credit line:** full strength `muted` (small text on paper).
+
+## One rule for every plugin (audit 2026-12-21)
+- **One setting.** `AudioSummoner/light-mode.txt` (`light=1`) decides for every plugin that has the skin, standalones included (their "Slate | Light" switch writes it too). Where the switch sits differs by family: a Slate | Light switch (standalones), a key in the header or settings row (kit), a LIGHT MODE button in the drawer (Cantrips).
+- **Fill colour.** A fill is the plugin's own accent: gold in Warband and the Cantrips (their accent), ember or the plugin colour elsewhere. Never a fixed colour across plugins.
+- **Plates.** Screens that show data or pictures (analysers, the Rite dial card, Vessel's plate, Cantrip scenes) stay dark in a light window. Only Warband's map is paper, as in the mock-up.
+- **Keys.** Raised everywhere the shared drawing is used (`grimoire::button`, `grimoire::lightRaised`, `skc::raisedKey`); the Cantrips keep their flat pixel look on purpose (pixel font), with paper colours.
+- **Frame.** Paper grain (`grimoire::background`) and a double rule (`grimoire::lightFrame`, `parchFrame`) on every window.
+- **Lines.** Panel borders `#a89770` (about 2.6:1); control outlines `edge` `#8c7a58` (3:1 and over); pure decoration may stay `line`.
 
 ## Dark cards inside a light window
 A popup, drawer or plate that stays dark must draw with the dark look, not the parchment one, or its keys become cream with cream text (this happened in Beastiary's output settings). In the kit this is automatic: those cards swap `skc::text` to the light text, and `skc::parch()` is false while it is light. Anything new that sits on a dark card needs the same swap.
@@ -71,4 +80,4 @@ A popup, drawer or plate that stays dark must draw with the dark look, not the p
 ## Seen in Beastiary and Ouroboros (2026-12-21)
 - Works: paper, double rule, outlined sliders, raised keys, the preset on an accent key, dark plates and cards in a light frame. Beastiary's green and Ouroboros's pale green needed darkening (x0.45 and x0.55) to read as text.
 - Fixed on the way: the version label at the top of a Rite sat under the double rule and the help button (the credit line at the foot already carries the version, so it is not drawn in parchment); cream keys on a dark popup (above).
-- Open: card values under the dials are the darkened accent at partial strength (readable, a little light); on a dark card the darkened accent is dimmer than before (slider fills in Beastiary's output settings); "PACK BEHAVIOUR (OFF BY DEFAULT)" is cut off in that popup (also in dark, not from this skin); Rite pages other than the main window and the settings drawer, the About page and tooltips were not looked at; nothing is built for a DAW.
+- Open: card values under the dials are the darkened accent at partial strength (readable, a little light); on a dark card the darkened accent is dimmer than before (slider fills in Beastiary's output settings); "PACK BEHAVIOUR" now reads (OFF) so it fits; Rite pages other than the main window and the settings drawer, the About page and tooltips were not looked at; nothing is built for a DAW.

@@ -171,6 +171,9 @@ void QuickSolo71AudioProcessorEditor::paintGrimoire (juce::Graphics& g)
     const bool any = proc.anySoloActive();
 
     grimoire::title (g, "Quick ", "Solo 7.1", juce::Rectangle<float> (margin + 3.0f, 4.0f, 220.0f, 26.0f), 20.0f);
+   #ifdef GRIMOIRE_LIGHT
+    grimoire::lightFrame (g, getLocalBounds().toFloat());
+   #endif
     grimoire::credit (g, juce::Rectangle<float> (margin + 3.0f, (float) getHeight() - 21.0f, (float) getWidth() - 2.0f * margin - 6.0f, 16.0f), {});
 
     g.setColour (gc::muted);

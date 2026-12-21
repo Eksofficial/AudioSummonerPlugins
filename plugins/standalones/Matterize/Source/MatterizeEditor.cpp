@@ -668,6 +668,9 @@ void MatterizeAudioProcessorEditor::paintGrimoire (juce::Graphics& g)
     drawCaption (g, "LOW END", mzui::violet, contentX + 0 * cell2, 500, cell2 * 4 - 10);
     drawCaption (g, "OUTPUT",  mzui::amber,  contentX + 4 * cell2, 500, cell2 * 2);
 
+   #ifdef GRIMOIRE_LIGHT
+    grimoire::lightFrame (g, getLocalBounds().toFloat());
+   #endif
     grimoire::credit (g, juce::Rectangle<float> ((float) contentX + 208.0f, (float) kH - 26.0f, (float) (kW - 16 - contentX - 208), 18.0f), mzui::dim,   // (clear of the DELTA and MATCH buttons)
                       juce::Justification::centred);
 }

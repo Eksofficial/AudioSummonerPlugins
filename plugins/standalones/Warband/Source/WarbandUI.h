@@ -332,7 +332,7 @@ public:
         {
             dimmed = shouldDim;
             note = why;
-            setAlpha (dimmed ? 0.4f : 1.0f);
+            setAlpha (dimmed ? grimoire::dimmed (0.4f) : 1.0f);
             repaint();
         }
     }
@@ -485,7 +485,7 @@ public:
         if (text != note)
         {
             note = text;
-            setAlpha (note.isEmpty() ? 1.0f : 0.45f);
+            setAlpha (note.isEmpty() ? 1.0f : grimoire::dimmed (0.45f));
             setInterceptsMouseClicks (note.isEmpty(), false);
             repaint();
         }
@@ -752,7 +752,7 @@ public:
         arc.lineTo (P (-3.0f, 6.5f));
         juce::Path head;
         head.addTriangle (P (-8.5f, -3.5f), P (-3.5f, -8.0f), P (-3.5f, 1.0f));
-        g.setColour ((wt::light() ? wt::text : wt::brass).withAlpha (isEnabled() ? 1.0f : 0.3f));
+        g.setColour ((wt::light() ? wt::text : wt::brass).withAlpha (isEnabled() ? 1.0f : grimoire::dimmed (0.3f)));
         g.strokePath (arc, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         g.fillPath (head);
     }

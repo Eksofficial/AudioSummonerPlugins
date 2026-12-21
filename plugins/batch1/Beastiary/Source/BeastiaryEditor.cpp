@@ -561,7 +561,7 @@ namespace
             g.setColour (skc::brass);
             g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
             g.drawText ("LISTENING & RENDERING", 14, 8, 272, 16, juce::Justification::centredLeft, false);
-            g.drawText ("PACK BEHAVIOUR (OFF BY DEFAULT)", 14, extrasY, 272, 16, juce::Justification::centredLeft, false);
+            g.drawText ("PACK BEHAVIOUR (OFF)", 14, extrasY, 272, 16, juce::Justification::centredLeft, false);
         }
 
     private:

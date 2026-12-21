@@ -254,7 +254,7 @@ public:
     void setReason (const juce::String& r, bool dimmed)
     {
         if (reason != r) { reason = r; repaint(); }
-        setAlpha (dimmed ? 0.42f : 1.0f);
+        setAlpha (dimmed ? grimoire::dimmed (0.42f) : 1.0f);
     }
     FabSwitch (const juce::String& text, const juce::Colour& accentColour)
         : juce::Button (text), accentRef (&accentColour)
