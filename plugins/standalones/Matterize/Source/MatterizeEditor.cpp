@@ -152,9 +152,15 @@ void MzSpectrumView::paint (juce::Graphics& g)
 {
     const auto b = getLocalBounds().toFloat();
     const auto plot = plotArea();
+   #ifdef GRIMOIRE_LIGHT
+    const bool lightSkin = grimoire::on();   // the light skin keeps the analyser a dark plate
+   #else
+    const bool lightSkin = false;
+   #endif
+    const auto scText = lightSkin ? juce::Colour (0xfff3e7cc) : mzui::text, scDim = lightSkin ? juce::Colour (0xffb8a58a) : mzui::dim;
 
     g.setGradientFill (juce::ColourGradient (mzui::navyTop, b.getX(), b.getY(),
-                                             mzui::navyBot, b.getRight(), b.getBottom(), false));
+                                             lightSkin ? juce::Colour (0xff120d0c) : mzui::navyBot, b.getRight(), b.getBottom(), false));
     g.fillRoundedRectangle (b, 12.0f);
 
     juce::Path clipPath;
@@ -190,7 +196,7 @@ void MzSpectrumView::paint (juce::Graphics& g)
     }
 
     g.setFont (mzui::sans (9.0f, true));
-    g.setColour (mzui::dim.withAlpha (0.8f));
+    g.setColour (scDim.withAlpha (0.8f));
     const struct { float f; const char* t; } marks[] = { { 100, "100" }, { 1000, "1k" }, { 10000, "10k" } };
     for (auto& m : marks)
         g.drawText (m.t, juce::Rectangle<float> (xForFreq (m.f) - 20.0f, b.getBottom() - 16.0f, 40.0f, 12.0f),
@@ -279,14 +285,14 @@ void MzSpectrumView::paint (juce::Graphics& g)
         g.drawLine (x - 2.0f, gy - 2.5f, x - 2.0f, gy + 2.5f, 1.0f);
         g.drawLine (x + 2.0f, gy - 2.5f, x + 2.0f, gy + 2.5f, 1.0f);
 
-        g.setColour (mzui::text);
+        g.setColour (scText);
         g.setFont (mzui::sans (10.0f, true));
         g.drawText (mzui::formatValue (h == 1 ? mz::pXover1 : mz::pXover2, hz),
                     juce::Rectangle<float> (x - 34.0f, gy - 26.0f, 68.0f, 14.0f), juce::Justification::centred, false);
     }
 
     // Limiter readout
-    g.setColour (mzui::dim);
+    g.setColour (scDim);
     g.setFont (mzui::sans (9.0f, true));
     g.drawText ("LIMITER  " + grText (grShown[3]),
                 juce::Rectangle<float> (b.getX() + 14.0f, b.getBottom() - 16.0f, 140.0f, 12.0f),

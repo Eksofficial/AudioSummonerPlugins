@@ -25,9 +25,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.7.0 | Castbound | 1.19.0 |
-| Matterize | 1.13.0 | Leviathan | 1.14.0 |
+| QuickSolo71 | 1.7.0 | Gauntlet | 1.16.10 |
+| Upmix71 | 2.8.0 | Castbound | 1.19.0 |
+| Matterize | 1.14.0 | Leviathan | 1.14.0 |
 | Warband | 1.23.0 | Loot | 2.9.0 |
 | Beastiary | 1.36.0 | Lich | 3.7.0 |
 | Siegecraft | 2.13.0 |  |  |
@@ -108,7 +108,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Crema | 1.0.1 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.3.0 |
-| DownmixCheck | 1.13.0 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.14.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
 | Masonry | 1.21.0 | | |
@@ -118,6 +118,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Matterize 1.14.0, QuickSolo71 1.7.0, DownmixCheck 1.14.0, Upmix71 2.8.0 (2026-12-21): the Light skin on the four standalones
+Their second skin is now Light (parchment, as Warband 1.22.0 / 1.23.0) instead of the dark Grimoire; Slate stays. Opt-in `GRIMOIRE_LIGHT` in each `plugin.cmake`. Matterize's analyser stays a dark plate. Sound unchanged. Drawn on Linux only (default window); not built for a DAW; popups and the other pages not looked at.
 
 ### Gnomicide 1.14.0 and Mimic 1.16.0 (2026-12-21): a parchment Light mode for Cantrips
 New LIGHT MODE button in the settings drawer (same `light-mode.txt` as the other plugins). Paper ground, dark ink, outlined bars with a gold fill, raised keys; the pixel scene stays a dark plate. Opt-in: `SK_LIGHT_PARCHMENT` in each `plugin.cmake`, code in `SkCantrip.h`. Sound unchanged. Drawn on Linux only; not built for a DAW.

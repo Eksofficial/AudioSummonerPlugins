@@ -42,3 +42,4 @@ target_link_libraries(QuickSolo71
 
 # the version shown in the editor (Brand.h)
 target_compile_definitions(QuickSolo71 PRIVATE "SK_PLUGIN_VERSION=\"${QuickSolo71_VERSION}\"")
+target_compile_definitions(QuickSolo71 PUBLIC GRIMOIRE_LIGHT=1)

@@ -43,3 +43,4 @@ target_link_libraries(DownmixCheck
 
 # the version shown in the editor (Brand.h)
 target_compile_definitions(DownmixCheck PRIVATE "SK_PLUGIN_VERSION=\"${DownmixCheck_VERSION}\"")
+target_compile_definitions(DownmixCheck PUBLIC GRIMOIRE_LIGHT=1)

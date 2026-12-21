@@ -50,3 +50,4 @@ target_include_directories(Upmix71 PRIVATE
 
 # the version shown in the editor (Brand.h)
 target_compile_definitions(Upmix71 PRIVATE "SK_PLUGIN_VERSION=\"${Upmix71_VERSION}\"")
+target_compile_definitions(Upmix71 PUBLIC GRIMOIRE_LIGHT=1)

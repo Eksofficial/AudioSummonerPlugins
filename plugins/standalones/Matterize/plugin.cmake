@@ -46,3 +46,4 @@ target_link_libraries(Matterize
 
 # the version shown in the editor (Brand.h)
 target_compile_definitions(Matterize PRIVATE "SK_PLUGIN_VERSION=\"${Matterize_VERSION}\"")
+target_compile_definitions(Matterize PUBLIC GRIMOIRE_LIGHT=1)
