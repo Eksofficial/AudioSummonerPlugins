@@ -407,7 +407,9 @@ bool WarbandAudioProcessor::loadRecruit (int slot, const juce::File& file)
     reader->read (&buf, 0, len, 0, true, nch > 1);
     auto r = wb::prepareRecruit (buf.getArrayOfReadPointers(), nch, len, reader->sampleRate, file.getFileNameWithoutExtension().toStdString());
     if (r.empty()) return false;
+    const juce::ScopedLock sl (bankLock);
     sounds[(size_t) slot] = std::move (r);
+    ++soundVersion[(size_t) slot];
     recruitPaths[(size_t) slot] = file.getFullPathName();
     rebuildBank();
     return true;
@@ -427,8 +429,10 @@ int WarbandAudioProcessor::loadRecruits (const juce::StringArray& files)
 
 void WarbandAudioProcessor::removeRecruit (int slot)
 {
+    const juce::ScopedLock sl (bankLock);
     if (! hasRecruit (slot)) return;
     sounds[(size_t) slot] = wb::RecruitSound {};
+    ++soundVersion[(size_t) slot];
     recruitPaths[(size_t) slot].clear();
     rebuildBank();
 }
@@ -439,13 +443,28 @@ void WarbandAudioProcessor::rebuildBank()
 {
     const juce::ScopedLock sl (bankLock);
     auto b = std::make_unique<wb::RecruitBank>();
-    for (int k = 0; k < wb::kMaxRecruits; ++k) b->slot[(size_t) k] = sounds[(size_t) k];
+    // 2.0.1: each sound converted once to the engine's rate (windowed sinc), so the engine plays it sample for sample
+    const double engineRate = dsp.ringSize() > 0 ? dsp.sampleRate() : 0.0;
+    for (size_t k = 0; k < (size_t) wb::kMaxRecruits; ++k)
+    {
+        const auto& src = sounds[k];
+        if (engineRate <= 0.0 || src.empty() || std::abs (src.rate - engineRate) < 0.5) { b->slot[k] = src; continue; }
+        if (convertedVersion[k] != soundVersion[k] || convertedRate[k] != engineRate || converted[k].empty())
+        {
+            converted[k] = wb::resampleRecruit (src, engineRate);
+            convertedVersion[k] = soundVersion[k]; convertedRate[k] = engineRate;
+        }
+        b->slot[k] = converted[k];
+    }
     b->makeRings (dsp.ringSize());
     const auto g = nextGen++;
     auto* raw = b.get();
     banks.push_back ({ std::move (b), g });
     pendingGen.store (g);
-    pendingBank.store (raw);
+    // 2.0.1: a bank the engine never took is freed at once (it can no longer take it), so changes made while the host
+    // is not running audio do not pile up 16 MB each
+    if (auto* old = pendingBank.exchange (raw))
+        banks.erase (std::remove_if (banks.begin(), banks.end(), [old] (const OwnedBank& o) { return o.bank.get() == old; }), banks.end());
     if (onRecruitsChanged) onRecruitsChanged();
 }
 
@@ -461,10 +480,12 @@ void WarbandAudioProcessor::pollRecruits()
             auto r = wb::prepareRecruit (ch, 1, (int) take.size(), dsp.sampleRate(), ("Take " + juce::String (++enlistCount)).toStdString());
             if (! r.empty())
             {
+                const juce::ScopedLock sl (bankLock);
                 r.enlisted = true;
                 int slot = freeRecruitSlot();
                 if (slot < 0) slot = wb::kMaxRecruits - 1;
                 sounds[(size_t) slot] = std::move (r);
+                ++soundVersion[(size_t) slot];
                 recruitPaths[(size_t) slot].clear();
                 rebuildBank();
             }
@@ -669,6 +690,7 @@ void WarbandAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("uiScale", uiScale, nullptr);
     // the recruits travel with the session: 16-bit mono at their own rate, with their names and where they came from
     juce::ValueTree rec ("RECRUITS");
+    const juce::ScopedLock sl (bankLock);
     rec.setProperty ("takes", enlistCount, nullptr);
     for (int k = 0; k < wb::kMaxRecruits; ++k)
     {
@@ -702,7 +724,9 @@ void WarbandAudioProcessor::setStateInformation (const void* data, int sizeInByt
         tree.removeProperty ("uiScale", nullptr);
         {
             // 2.0 recruits (a 1.x session has none)
+            const juce::ScopedLock sl (bankLock);
             for (auto& r : sounds) r = wb::RecruitSound {};
+            for (auto& v : soundVersion) ++v;
             for (auto& p : recruitPaths) p.clear();
             const auto rec = tree.getChildWithName ("RECRUITS");
             if (rec.isValid())

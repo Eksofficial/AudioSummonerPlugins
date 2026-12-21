@@ -262,6 +262,111 @@ int main()
         CHECK (hf > 2.0, "Charge does not brighten the army (closer)");
     }
 
+
+    // ===== 2.0.1 =====
+    // ---- Charge glide: a sweep re-seats the soldiers with a crossfade, none drops out ----
+    {
+        WarbandDsp d; d.prepare (SR); d.regenerate (5);
+        float pre[3] = {}, post[3] = {}; d.setTone (pre, post, 0.6, 6.0); d.setOutput (sk::OutMode::stereo, 0.3, 0.3);
+        float lay[20] = {}; d.setLayers (lay);
+        float base[kNumParams]; std::memcpy (base, kPresets[3].v, sizeof base);
+        double o[sk::MaxOut], lo = 1e9; bool fin = true;
+        std::vector<double> e;
+        double acc = 0; int cnt = 0;
+        for (int i = 0; i < (int) (SR * 5); ++i)
+        {
+            if (i % 256 == 0) { float v[kNumParams]; std::memcpy (v, base, sizeof v); const double c = i < SR ? 0.0 : (i < SR * 3 ? (i - SR) / (SR * 2) : 1.0); applyCharge (v, (float) c); d.setParams (v); }
+            const double x = 0.2 * std::sin (2 * M_PI * 220.0 * i / SR);
+            d.process (x, x, o); fin = fin && std::isfinite (o[0]);
+            acc += o[0] * o[0]; if (++cnt == 480) { e.push_back (acc / cnt); acc = 0; cnt = 0; }
+        }
+        (void) lo;
+        std::printf ("Charge sweep 0 -> 100 %% over 2 s, 64 voices: %ld crossfaded re-seats, %ld drop-outs\n", d.reseats, d.dropouts);
+        CHECK (fin, "Charge sweep: NaN");
+        CHECK (d.dropouts == 0, "Charge still drops soldiers out: %ld", d.dropouts);
+        CHECK (d.reseats > 0, "the sweep re-seated nobody (test not testing)");
+    }
+    // ---- resampling: a 96 kHz recruit's top end does not fold down into a 48 kHz session ----
+    {
+        RecruitSound r; r.rate = 96000.0; r.data.resize (96000);
+        for (int i = 0; i < 96000; ++i) r.data[(size_t) i] = (float) (0.3 * std::sin (2 * M_PI * 1000.0 * i / 96000.0) + 0.3 * std::sin (2 * M_PI * 30000.0 * i / 96000.0));
+        auto c = resampleRecruit (r, 48000.0);
+        std::vector<double> x (c.data.begin(), c.data.end());
+        const double a1 = goertzel (x, 2000, 46000, 1000.0), al = goertzel (x, 2000, 46000, 18000.0);
+        std::printf ("96 -> 48 kHz: 1 kHz at %.2f dB, the 30 kHz tone folded to 18 kHz at %.1f dB\n", db (a1 / 0.15), db (al / 0.15));
+        CHECK (std::abs (db (a1 / 0.15)) < 0.2, "resampling changes the level at 1 kHz: %.2f dB", db (a1 / 0.15));
+        CHECK (db (al / 0.15) < -60.0, "the top end folds down: %.1f dB", db (al / 0.15));
+        auto u = resampleRecruit (bank.slot[1], 48000.0);   // the 44.1 kHz recruit
+        CHECK (std::abs ((double) u.data.size() / bank.slot[1].data.size() - 48000.0 / 44100.0) < 0.001, "44.1 -> 48 kHz length wrong");
+    }
+    // ---- loudness, not strength: a dark and a bright recruit come out at the same K-weighted loudness ----
+    {
+        std::mt19937 r (4); std::normal_distribution<double> g (0, 1);
+        std::vector<float> dark (96000), bright (96000);
+        double l1 = 0, l2 = 0, h1 = 0;
+        for (int i = 0; i < 96000; ++i)
+        {
+            const double w = g (r) * 0.1;
+            l1 += 0.03 * (w - l1); l2 += 0.03 * (l1 - l2);    // a dark noise
+            h1 += 0.6 * (w - h1);
+            dark[(size_t) i] = (float) (l2 * 8.0);
+            bright[(size_t) i] = (float) (w - h1);            // a bright one
+        }
+        const float* c1[1] = { dark.data() }; const float* c2[1] = { bright.data() };
+        auto a = prepareRecruit (c1, 1, 96000, 48000, "dark"), b = prepareRecruit (c2, 1, 96000, 48000, "bright");
+        auto pr = [] (const RecruitSound& q) { double s = 0; for (float y : q.data) s += (double) y * y; return std::sqrt (s / q.data.size()); };
+        std::printf ("levelled by loudness: plain level of the bright recruit %.1f dB re the dark one\n", db (pr (b) / pr (a)));
+        CHECK (db (pr (b) / pr (a)) < -1.5, "a bright recruit is not set lower than a dark one (plain level, not loudness)");
+    }
+    // ---- Lock Randomness restart: nothing stale from before is heard, though the rings are not cleared ----
+    {
+        WarbandDsp d; Setup s; s.bank = &bank; s.loop = true;
+        std::vector<double> silent ((size_t) (SR * 2), 0.0);
+        run (s, silent, &d);                                  // the rings now hold two seconds of crowd
+        d.setRecruitMix (1.0, false);                         // Follow, and a restart
+        d.reset();
+        double o[sk::MaxOut], pk = 0;
+        for (int i = 0; i < (int) SR; ++i) { d.process (0, 0, o); pk = std::max (pk, std::abs (o[0]) + std::abs (o[1])); }
+        CHECK (pk < 1e-9, "a restart plays stale recruits: peak %g", pk);
+    }
+    // ---- Rally on Loop with an empty track hears the recruits ----
+    {
+        WarbandDsp d; Setup s; s.bank = &bank; s.loop = true; s.rally = 1.0;
+        float v[kNumParams]; std::memcpy (v, kPresets[0].v, sizeof v); v[pSize] = 64; s.preset = v;
+        std::vector<double> silent ((size_t) (SR * 3), 0.0);
+        run (s, silent, &d);
+        std::printf ("Rally 100 %%, Loop, empty track: %d of 64 voices\n", d.liveVoices());
+        CHECK (d.liveVoices() > 30, "Rally on Loop shrinks the crowd to %d", d.liveVoices());
+    }
+    // ---- Pre EQ reaches the recruits (a noise recruit, Grit 0, so nothing makes new highs after the EQ) ----
+    {
+        RecruitBank nb;
+        {
+            std::mt19937 r (8); std::normal_distribution<double> g (0, 1);
+            std::vector<float> nz (96000); for (auto& y : nz) y = (float) (0.1 * g (r));
+            const float* ch[1] = { nz.data() };
+            nb.slot[0] = prepareRecruit (ch, 1, 96000, 48000, "noise");
+        }
+        std::vector<double> silent ((size_t) (SR * 3), 0.0);
+        auto runEq = [&] (float hi)
+        {
+            WarbandDsp d; d.prepare (SR); d.regenerate (5);
+            float pre[3] = { 0, 0, hi }, post[3] = {};
+            d.setTone (pre, post, 0.0, 6.0); d.setOutput (sk::OutMode::stereo, 0.3, 0.3);
+            float lay[20] = {}; d.setLayers (lay);
+            nb.makeRings (d.ringSize()); d.setRecruits (&nb); d.setRecruitMix (1.0, true);
+            float v[kNumParams]; std::memcpy (v, kPresets[0].v, sizeof v); v[pGrit] = 0; v[pDistance] = 0; v[pAir] = 0; v[pForest] = 0;
+            d.setParams (v);
+            std::vector<double> out (silent.size()); double o[sk::MaxOut];
+            for (size_t i = 0; i < silent.size(); ++i) { d.process (0, 0, o); out[i] = o[0] + o[1]; }
+            double hf = 0; for (double f : { 6000.0, 7000.0, 8000.0, 9000.0 }) hf += goertzel (out, (size_t) SR, out.size(), f);
+            return hf;
+        };
+        const double flat = runEq (0.0f), cut = runEq (-12.0f);
+        std::printf ("Pre EQ High -12 dB on a noise recruit: %.1f dB at 6 to 9 kHz\n", db (cut / flat));
+        CHECK (db (cut / flat) < -8.0, "Pre EQ does not reach the recruits (%.1f dB)", db (cut / flat));
+    }
+
     std::printf ("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

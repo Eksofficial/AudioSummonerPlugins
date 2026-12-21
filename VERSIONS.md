@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.3 | Castbound | 1.19.0 |
 | Matterize | 1.14.2 | Leviathan | 1.14.0 |
-| Warband | 2.0.0 | Loot | 2.10.0 |
+| Warband | 2.1.0 | Loot | 2.10.0 |
 | Beastiary | 1.36.2 | Lich | 3.8.0 |
 | Siegecraft | 2.14.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -120,6 +120,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Warband 2.1.0 (2026-12-21): audit fixes and a smooth Charge
+From an audit of 2.0.0. Sessions with no recruits and Charge left alone sound as before (every 3rd preset bit for bit in stereo, 5.1 and binaural); sessions with recruits sound a little different (Pre EQ, loudness), hence MINOR.
+- **Charge glides:** a soldier whose timing moves far (Charge, or Timing or Depth automated) is re-seated with a 25 ms equal-power crossfade from his old reading instead of dipping out; a 2 s sweep of Charge on Horizon Battle Line went from 93 drop-outs of about 10 ms to none. A change of recruit crossfades the same way. Babble's jumps keep their dip.
+- **Lock Randomness:** a restart no longer clears the recruits' rings on the audio thread (up to 16 MB at 48 kHz); the voices read nothing older than what has been written since.
+- **Memory:** a recruit bank the engine never took is freed at once, so changes made while the host is not running audio no longer pile up 16 MB each.
+- **Loop on an empty track:** with recruits on Loop, Warband reports an endless tail, so a host that suspends silent tracks (Cubase) keeps it running.
+- **Pre EQ** now shapes the recruits as well as your voice (their own filters, the same settings).
+- **Rally on Loop** hears the recruits too, so an empty track no longer shrinks the crowd to a handful.
+- **Sample rate:** each recruit is converted once to the session's rate with a windowed-sinc filter (`resampleRecruit`): a 30 kHz tone in a 96 kHz file folds into a 48 kHz session at -87 dB, where the old cubic read let it through.
+- **Loudness:** recruits are levelled by K-weighted loudness (ITU-R BS.1770 filters), not plain level: a bright voice is set about 6 dB lower in plain level than a dark one of the same loudness.
+- **Session restore:** the recruit list is read and written under one lock, so a host restoring a project on another thread cannot change it while the window reads it.
+- `tests/t_recruits.cpp`: 40 checks (10 new: the Charge sweep's drop-outs, the 96 to 48 kHz fold-down, 44.1 to 48 kHz length, loudness levelling, no stale sound after a restart, Rally on Loop, Pre EQ on a noise recruit); the old tests pass. Processor and window compiled with JUCE 8.0.6 and drawn on Linux (0 layout notes); not built for a DAW, not heard.
 
 ### Warband 2.0.0 (2026-12-21): Recruits, Enlist, Rally and Charge, and the muster roll
 - **Recruits:** up to eight other voices the army speaks with. Drop recordings anywhere on the window (or click an empty shield): each is trimmed to its first and last sound, faded and levelled to -20 dBFS RMS over its voiced part (`WarbandRecruits.h`), and up to 30 s is kept. Each recruit plays into a ring of its own, written in step with the input ring, so a soldier who speaks with a recruit keeps his own timing, pitch, place, distance, tone, layer and babble. **Recruits** (default 100 %) is the share of the army that speaks with them (spread through the army by the golden ratio, the recruits taken in turn); **Loop** off: each recruit starts its line when you start a phrase (a detector on what the army hears: a sound after 0.35 s of quiet) and follows your loudness, stopping 0.35 s after you do; on: they talk on their own, round and round (a 30 ms crossfade), with no input. A soldier changes voice through the same short fade the babble jumps use. Recruits travel inside the session (16-bit mono at their own rate), so a project opens with its voices on any computer.

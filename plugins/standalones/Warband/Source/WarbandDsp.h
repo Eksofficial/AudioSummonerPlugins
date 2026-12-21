@@ -110,6 +110,7 @@ namespace wb
             rlA = std::exp (-1.0 / (0.015 * sr));  rlR = std::exp (-1.0 / (0.3 * sr));  rlRefC = std::exp (-1.0 / (6.0 * sr));
             rlK = 1.0 - std::exp (-(double) ctlN / (0.12 * sr));
             rallyGainK = 1.0 - std::exp (-1.0 / (0.12 * sr));
+            xfStepK = 1.0 / (0.025 * sr);
             enCap = (int) (12.0 * sr);
             enBuf.assign ((size_t) enCap, 0.0f);
             bank = nullptr; rcN = 0;
@@ -307,6 +308,7 @@ namespace wb
             if (eqChanged || toneDirty)
             {
                 preLo.lowShelf (sr, 220.0, preDb[0]);  preMid.peaking (sr, 1000.0, 0.7, preDb[1]);  preHi.highShelf (sr, 4500.0, preDb[2]);
+                for (auto& q : rcPre) { copyBq (q[0], preLo); copyBq (q[1], preMid); copyBq (q[2], preHi); }   // 2.0.1: the recruits hear the Pre EQ too
                 sk::Biquad lo, mid, hi;
                 lo.lowShelf (sr, 220.0, postDb[0]);    mid.peaking (sr, 1000.0, 0.7, postDb[1]);   hi.highShelf (sr, 4500.0, postDb[2]);
                 for (auto& pc : post8) { copyBq (pc.lo, lo); copyBq (pc.mid, mid); copyBq (pc.hi, hi); }
@@ -371,6 +373,7 @@ namespace wb
             {
                 rcRing[k] = nullptr; rcData[k] = nullptr; rcLen[k] = 0;
                 rcA[k] = Head {}; rcB[k] = Head {};
+                for (auto& q : rcPre[(size_t) k]) q.reset();
                 if (bank == nullptr) continue;
                 const auto& sd = bank->slot[(size_t) k];
                 if (sd.empty() || (int) bank->ring[(size_t) k].size() != BUF) continue;
@@ -582,7 +585,7 @@ namespace wb
                 if (phi < 0.0) phi += 1.0;
                 v.phi = phi;
 
-                double sv = voiceTaps (v, vi >= GB || (smallCrowd && smallMode > 1), smallCrowd || vi >= GB, phi);
+                double sv = readVoice (v, vi >= GB || (smallCrowd && smallMode > 1), smallCrowd || vi >= GB, phi);
 
                 v.hpS = v.hpC * v.hpS + (1.0 - v.hpC) * sv;
                 sv -= v.hpS;
@@ -804,7 +807,7 @@ namespace wb
                 if (phi < 0.0) phi += 1.0;
                 v.phi = phi;
 
-                double sv = voiceTaps (v, vi >= GB || (smallCrowd && smallMode > 1), smallCrowd || vi >= GB, phi);
+                double sv = readVoice (v, vi >= GB || (smallCrowd && smallMode > 1), smallCrowd || vi >= GB, phi);
                 v.hpS = v.hpC * v.hpS + (1.0 - v.hpC) * sv;
                 sv -= v.hpS;
                 const double yq = v.b0 * sv + v.z1;
@@ -1020,6 +1023,7 @@ namespace wb
         }
 
         double outLevel = 0.0;
+        long reseats = 0, dropouts = 0;   // counts for the tests: crossfaded re-seats, and dips (Babble's jumps)
 
         void fillView (std::array<VoiceView, NV>& dest) const
         {
@@ -1058,6 +1062,7 @@ namespace wb
             double panEff = 0, totD = 0, still = 0, stillT = 0, tnA = 0, tnB = 0, xfE = 0.5;
             int kind = 0;
             int src = -1, srcT = -1;   // what the voice reads: -1 the input, else a recruit's ring (srcT: where it is going)
+            double xf = 0.0, xfDelay = 0.0; int xfSrc = -1;   // 2.0.1: a re-seat crossfades from the old reading (xf: its weight, 1 -> 0)
             double outG = 0, lp3 = 0, adx = 0, adF = 0;
             bool adOk = false, babJump = false;
             double babOff = 0;
@@ -1225,11 +1230,11 @@ namespace wb
             return ((c3 * f + c2) * f + c1) * f + y0;
         }
         // What a voice hears: your input, or its recruit.
-        inline double tapRead (const Voice& v, bool cubic, double d) const
+        inline double tapReadS (int src, bool cubic, double d) const
         {
-            if (v.src < 0) return rdIn (cubic, d);
-            const float* b = rcRing[v.src];
-            if (b == nullptr) return 0.0;
+            if (src < 0) return rdIn (cubic, d);
+            const float* b = rcRing[src];
+            if (b == nullptr || d >= rcFresh - 3.0) return 0.0;   // nothing written there since the last restart (2.0.1: the rings are not cleared)
             return cubic ? readRcC (b, d) : readRc (b, d);
         }
 
@@ -1275,10 +1280,26 @@ namespace wb
         // The voice's read of the input: a pair or triple of crossfading taps (the pitch shift), or, when the voice is not
         // shifted at all (Pitch Spread and Wobble both 0), one plain read at the taps' average delay. Standing still the taps
         // would only make a comb filter and a hollow, delayed sound; a plain read keeps the voice's timing and stays clean.
-        inline double voiceTaps (const Voice& v, bool three, bool cubic, double phi) const
+        inline double voiceTaps (const Voice& v, bool three, bool cubic, double phi) const { return voiceTapsAt (v, three, cubic, phi, v.delay, v.src); }
+
+        // A voice's reading, with the crossfade from its old reading while it re-seats (2.0.1).
+        inline double readVoice (Voice& v, bool three, bool cubic, double phi)
+        {
+            double sv = voiceTaps (v, three, cubic, phi);
+            if (v.xf > 0.0)
+            {
+                const double so = voiceTapsAt (v, three, cubic, phi, v.xfDelay, v.xfSrc);
+                const double w = v.xf;   // equal power: two readings far apart in time are not alike
+                sv = sv * sin01 (0.25 * (1.0 - w)) + so * sin01 (0.25 * w);
+                v.xf = std::max (0.0, v.xf - xfStepK);
+            }
+            return sv;
+        }
+
+        inline double voiceTapsAt (const Voice& v, bool three, bool cubic, double phi, double delay, int src) const
         {
             const double vw = v.win;
-            const double plain = (v.still > 0.0) ? tapRead (v, true, v.delay + 0.5 * vw) : 0.0;
+            const double plain = (v.still > 0.0) ? tapReadS (src, true, delay + 0.5 * vw) : 0.0;
             if (v.still >= 1.0) return plain;
 
             if (cleanVoices)
@@ -1288,22 +1309,22 @@ namespace wb
                 const double g = trapGain (phi, v.xfE);
                 double q = phi + 0.5;
                 if (q >= 1.0) q -= 1.0;
-                const double a = g > 0.0 ? tapRead (v, cubic, v.delay + phi * vw) : 0.0;
-                const double b = g < 1.0 ? tapRead (v, cubic, v.delay + q * vw) : 0.0;
+                const double a = g > 0.0 ? tapReadS (src, cubic, delay + phi * vw) : 0.0;
+                const double b = g < 1.0 ? tapReadS (src, cubic, delay + q * vw) : 0.0;
                 const double mc = a * g + b * (1.0 - g);
                 return v.still > 0.0 ? mc + (plain - mc) * v.still : mc;
             }
-            const double s1 = tapRead (v, cubic, v.delay + phi * vw);
+            const double s1 = tapReadS (src, cubic, delay + phi * vw);
             double ph2 = phi + (three ? 0.33333333 : 0.5);
             if (ph2 >= 1.0) ph2 -= 1.0;
-            const double s2 = tapRead (v, cubic, v.delay + ph2 * vw);
+            const double s2 = tapReadS (src, cubic, delay + ph2 * vw);
             const double g1 = hann01 (phi);
             double m;
             if (three)
             {
                 double ph3 = phi + 0.66666667;
                 if (ph3 >= 1.0) ph3 -= 1.0;
-                const double s3 = tapRead (v, cubic, v.delay + ph3 * vw);
+                const double s3 = tapReadS (src, cubic, delay + ph3 * vw);
                 m = (s1 * g1 + s2 * hann01 (ph2) + s3 * hann01 (ph3)) * 0.66666667;
             }
             else m = s1 * g1 + s2 * (1.0 - g1);
@@ -1436,10 +1457,18 @@ namespace wb
                     const double tgtD = std::min (v.delayT + v.babOff, (double) BUF - 0.12 * sr - 8.0);
 
                     double dd = tgtD - v.delay;
-                    if (std::abs (dd) > 0.04 * sr || v.babJump || v.src != v.srcT)
+                    if ((std::abs (dd) > 0.04 * sr || v.src != v.srcT) && ! v.babJump && v.xf <= 0.0)
+                    {
+                        // 2.0.1: a re-seat (Charge, Timing or Depth moved far, or a new recruit) crossfades from the old reading
+                        // instead of dipping the voice out (a sweep of Charge used to drop each soldier for ~10 ms)
+                        v.xfDelay = v.delay; v.xfSrc = v.src; v.xf = 1.0;
+                        v.delay = tgtD; v.src = v.srcT;
+                        ++reseats;
+                    }
+                    else if (std::abs (dd) > 0.04 * sr || v.babJump || v.src != v.srcT)
                     {
                         v.duck = std::min (v.duck + 0.12, 1.0);
-                        if (v.duck >= 1.0) { v.delay = tgtD; v.babJump = false; v.src = v.srcT; }
+                        if (v.duck >= 1.0) { v.delay = tgtD; v.babJump = false; v.src = v.srcT; ++dropouts; }
                     }
                     else
                     {
@@ -1470,6 +1499,7 @@ namespace wb
                     v.delay = std::min (v.delayT + v.babOff, (double) BUF - 0.12 * sr - 8.0);
                     v.babJump = false;
                     v.src = v.srcT;
+                    v.xf = 0.0;
                     v.lvlC  = v.lvlT;
                     v.panLC = v.panLT;
                     v.panRC = v.panRT;
@@ -1765,6 +1795,10 @@ namespace wb
         Head rcA[kMaxRecruits], rcB[kMaxRecruits];
         double rcShare = 1.0;
         bool rcLoop = false;
+        double rcFresh = 0.0;          // samples written into the rings since the last restart (they are not cleared)
+        double rcLevel = 0.0;          // the recruits' own level (Rally hears it in Loop)
+        double xfStepK = 0.001;
+        std::array<std::array<sk::Biquad, 3>, kMaxRecruits> rcPre;
         // the phrase detector (on what the army hears)
         double dtEnv = 0, dtFloor = 0.0005, dtA = 0, dtR = 0, dtFloorUp = 0;
         bool dtOpen = false;
@@ -1799,8 +1833,11 @@ namespace wb
             for (int k = 0; k < kMaxRecruits; ++k)
             {
                 rcA[k] = Head {}; rcB[k] = Head {};
-                if (rcRing[k] != nullptr) std::fill (rcRing[k], rcRing[k] + BUF, 0.0f);
+                for (auto& q : rcPre[(size_t) k]) q.reset();
             }
+            // 2.0.1: the rings are not cleared here (up to 16 MB on the audio thread at every Lock Randomness restart): the
+            // voices read nothing older than what has been written since (rcFresh)
+            rcFresh = 0.0; rcLevel = 0.0;
             dtEnv = 0.0; dtFloor = 0.0005; dtOpen = false; dtHold = 0; dtQuiet = 1 << 30;
             rideMs = 0.0; rideS = 1.0; gF = 0.0;
             rlEnv = 0.0; rlRef = 0.003; rlCount = nActive; nLive = nActive;
@@ -1839,7 +1876,8 @@ namespace wb
             else dtHold = 0;
 
             // Rally hears the input too
-            rlEnv = ax > rlEnv ? rlA * rlEnv + (1.0 - rlA) * ax : rlR * rlEnv + (1.0 - rlR) * ax;
+            const double rx = (rcLoop && rcN > 0) ? std::max (ax, rcLevel) : ax;   // 2.0.1: in Loop, Rally hears the recruits too
+            rlEnv = rx > rlEnv ? rlA * rlEnv + (1.0 - rlA) * rx : rlR * rlEnv + (1.0 - rlR) * rx;
             rlRef = std::max (std::max (rlEnv, rlRef * rlRefC), 0.003);
 
             // Enlist: from the phrase's first sound (with 40 ms before it) to its end
@@ -1859,6 +1897,7 @@ namespace wb
             }
 
             if (rcN <= 0) return;
+            if (rcFresh < BUF) rcFresh += 1.0;
 
             // how loud you are while you speak: the recruits follow it
             if (dtOpen)
@@ -1873,6 +1912,7 @@ namespace wb
             const double xfIn = 1.0 / std::max (1.0, 0.002 * sr), xfOut = 1.0 / std::max (1.0, 0.025 * sr);
             const double loopXf = std::max (1.0, 0.03 * sr);
             const double drive = rcLoop ? 1.0 : rideS * gF;
+            double lvl = 0.0;
             for (int j = 0; j < rcN; ++j)
             {
                 const int k = rcIdx[j];
@@ -1902,8 +1942,12 @@ namespace wb
                     h->pos += step;
                     if ((h->dg < 0.0 && h->g <= 0.0) || h->pos >= len - 1) h->on = false;
                 }
-                rcRing[k][(size_t) wp] = (float) (val * drive);
+                double y = val * drive;
+                if (preOn) { auto& q = rcPre[(size_t) k]; y = q[2].process (q[1].process (q[0].process (y))); }
+                rcRing[k][(size_t) wp] = (float) y;
+                lvl = std::max (lvl, std::abs (y));
             }
+            rcLevel = lvl;
         }
 
         // Rally: how many of the army's voices are in, from how loud you are against your recent loudest

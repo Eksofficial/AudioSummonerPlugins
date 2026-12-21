@@ -8,6 +8,7 @@
 #include <array>
 #include <atomic>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <vector>
 #include "WarbandDsp.h"
@@ -46,6 +47,8 @@ public:
             echo = fb < 0.02 ? trip : trip * std::log (1000.0) / std::log (1.0 / fb);
         }
         const double mass = g (wb::pMass) / 100.0;
+        // 2.0.1: recruits on Loop talk with no input, so the host must never put the track to sleep
+        if (g (wb::pRecruitLoop) > 0.5 && recruitCount() > 0) return std::numeric_limits<double>::infinity();
         return std::min (60.0, std::max (rev, echo) + g (wb::pTiming) * 0.001 * (1.0 + mass) + g (wb::pDepth) * (1.0 + 0.5 * mass) / 343.0 + 0.5);
     }
 
@@ -118,11 +121,12 @@ public:
     bool loadRecruit (int slot, const juce::File& file);              // slot -1: the first free one (or the last if all are taken)
     int  loadRecruits (const juce::StringArray& files);               // several at once, into free slots; returns how many
     void removeRecruit (int slot);
-    bool hasRecruit (int slot) const { return juce::isPositiveAndBelow (slot, wb::kMaxRecruits) && ! sounds[(size_t) slot].empty(); }
-    juce::String recruitName (int slot) const { return hasRecruit (slot) ? juce::String (sounds[(size_t) slot].name) : juce::String(); }
-    bool recruitEnlisted (int slot) const { return hasRecruit (slot) && sounds[(size_t) slot].enlisted; }
-    int  recruitCount() const { int n = 0; for (auto& r : sounds) n += r.empty() ? 0 : 1; return n; }
-    int  freeRecruitSlot() const { for (int k = 0; k < wb::kMaxRecruits; ++k) if (sounds[(size_t) k].empty()) return k; return -1; }
+    // (2.0.1: every read and write of the sounds holds bankLock: a host may restore a session on another thread)
+    bool hasRecruit (int slot) const { const juce::ScopedLock sl (bankLock); return juce::isPositiveAndBelow (slot, wb::kMaxRecruits) && ! sounds[(size_t) slot].empty(); }
+    juce::String recruitName (int slot) const { const juce::ScopedLock sl (bankLock); return hasRecruit (slot) ? juce::String (sounds[(size_t) slot].name) : juce::String(); }
+    bool recruitEnlisted (int slot) const { const juce::ScopedLock sl (bankLock); return hasRecruit (slot) && sounds[(size_t) slot].enlisted; }
+    int  recruitCount() const { const juce::ScopedLock sl (bankLock); int n = 0; for (auto& r : sounds) n += r.empty() ? 0 : 1; return n; }
+    int  freeRecruitSlot() const { const juce::ScopedLock sl (bankLock); for (int k = 0; k < wb::kMaxRecruits; ++k) if (sounds[(size_t) k].empty()) return k; return -1; }
     // Enlist: the next phrase on the track becomes a recruit. 0 idle, 1 waiting for you to speak, 2 recording.
     void armEnlist() { dsp.armEnlist(); }
     void cancelEnlist() { dsp.cancelEnlist(); }
@@ -152,9 +156,13 @@ private:
     // recruits: the master copy of the sounds (message thread), and the banks handed to the engine
     std::array<wb::RecruitSound, wb::kMaxRecruits> sounds;
     std::array<juce::String, wb::kMaxRecruits> recruitPaths;
+    // 2.0.1: each sound converted to the engine's rate, kept until the sound or the rate changes
+    std::array<wb::RecruitSound, wb::kMaxRecruits> converted;
+    std::array<juce::uint32, wb::kMaxRecruits> soundVersion {}, convertedVersion {};
+    std::array<double, wb::kMaxRecruits> convertedRate {};
     struct OwnedBank { std::unique_ptr<wb::RecruitBank> bank; juce::int64 gen = 0; };
     std::vector<OwnedBank> banks;                                     // message thread; freed once the engine has moved on
-    juce::CriticalSection bankLock;                                   // a host may restore a session off the message thread
+    mutable juce::CriticalSection bankLock;                                   // a host may restore a session off the message thread
     std::atomic<wb::RecruitBank*> pendingBank { nullptr };
     std::atomic<juce::int64> bankGenInUse { 0 };
     std::atomic<juce::int64> pendingGen { 0 };
