@@ -8,3 +8,5 @@ summoner_add_plugin(Orbit Orbt "Fx|Spatial"
     ${CMAKE_CURRENT_LIST_DIR}/Source/OrbitDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/OrbitParams.h
 )
+
+target_compile_definitions(Orbit PUBLIC SK_LIGHT_PARCHMENT=1)

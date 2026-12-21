@@ -1647,6 +1647,7 @@ LichEditor::LichEditor (LichProcessor& p)
     stageCard = custom (0, std::make_unique<LichStageCard> (typed), 184);
     if (chain != nullptr) chain->renderInfo = [this] { return stageCard != nullptr ? stageCard->renderInfo() : juce::String(); };
 
+    enableLightMode();
     finish();
     selectStage (stage);
 }

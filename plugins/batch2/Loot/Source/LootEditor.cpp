@@ -318,7 +318,7 @@ void LootStage::update (float dt)
 void LootStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = pal();
+    const auto& P = screenOrPal();   // (light mode: the loot card is a dark screen on the paper)
     // the rarity it plays: the knob moved by Rarity blend, rounded as the engine rounds it (the notes change halfway)
     const double rarityF = juce::jlimit (0.0, 5.0, (double) std::lround (param (pRarity)) + param (pRarityBlend) / 100.0);
     const int kind = kindIndex (param (pKind)), rarity = juce::jlimit (0, 5, (int) std::lround (rarityF));
@@ -423,6 +423,7 @@ LootEditor::LootEditor (LootProcessor& p)
 {
     setStage (stage);
     applyLook (kindIndex (p.getParam (pKind)));
+    enableLightMode ([this] { applyLook (lastKind); });   // the Light mode row, first in the settings
 
     // eleven dials round the ring, clockwise from the top
     static const struct { int param; const char* label; } d[11] = {
@@ -471,6 +472,7 @@ void LootEditor::applyLook (int kind)
     P.accent = l.accent;
     P.accent2 = l.hi;
     P.glow = l.accent;
+    sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
 }
 
 void LootEditor::soundMenu()

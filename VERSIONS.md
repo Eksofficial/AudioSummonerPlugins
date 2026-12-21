@@ -28,18 +28,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.2 | Castbound | 1.19.0 |
 | Matterize | 1.14.1 | Leviathan | 1.14.0 |
-| Warband | 1.23.2 | Loot | 2.9.0 |
-| Beastiary | 1.36.2 | Lich | 3.7.0 |
-| Siegecraft | 2.13.0 |  |  |
+| Warband | 1.23.2 | Loot | 2.10.0 |
+| Beastiary | 1.36.2 | Lich | 3.8.0 |
+| Siegecraft | 2.14.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.14.0 |
 | Hearth | 1.5.1 | Mimic | 1.16.0 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.16.0 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.17.0 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.13.0 |
+|  |  | GoblinGate | 1.14.0 |
 |  |  | Bramble | 1.9.0 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.14.0 |
+|  |  | SirLongbody | 1.15.0 |
 | Legion | 3.8.0 | Corruption | 1.16.2 |
 | Inferno | 1.6.0 | Congregation | 1.16.0 |
 | Liturgy | 1.18.0 | Ono | 1.12.0 |
@@ -81,10 +81,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | |  |  |
 | | | Atlas | 1.16.0 |
 | | | Cataclysm | 2.5.0 |
-| | | Orbit | 1.4.0 |
+| | | Orbit | 1.5.0 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.4.0 |
-| | | Horizon | 1.3.0 |
+| | | Horizon | 1.4.0 |
 | | | Reach | 1.3.0 |
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 2.30.0 |
@@ -120,6 +120,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Light mode for the plugins due by 2027-02-21: Siegecraft 2.14.0, Lich 3.8.0, Orbit 1.5.0, Loot 2.10.0, Horizon 1.4.0, Bonecrawl 1.17.0, GoblinGate 1.14.0, SirLongbody 1.15.0
+The parchment Light mode (`docs/design-system/light-skin.md`; `SK_LIGHT_PARCHMENT` in each `plugin.cmake`, the same `light-mode.txt` as the other plugins). Hand windows (Siegecraft, Lich, Orbit) get the key in the header; the Rites (Loot, Horizon) a Light mode row first in the settings, their card and plate staying dark on the paper (`screenOrPal()` in `SkRite.h`); the Cantrips (Bonecrawl, GoblinGate, SirLongbody) a LIGHT MODE button in the drawer, the pixel scene staying dark. Consoles (Anvil, Chantry, Nimbus, Prism, Reckoner, Vane) keep their own skin. Sound unchanged. Drawn on Linux only (default window); not built for a DAW; popups and other pages not looked at.
 
 ### Slider thumbs no longer cut off (2026-12-21): Warband 1.23.2, Beastiary 1.36.2, Ouroboros 1.20.3, Aether 1.21.2, Corruption 1.16.2, Grindstone 1.17.2, Vessel 2.12.2
 The diamond thumb and its halo were drawn larger than the slider's own height (and, when lifted or enlarged under the mouse, wider than the room at the ends of the track), so a moving slider was clipped. The thumb now fits the height and the track ends leave room for it (`SkUI.h`, `WarbandUI.h`), in the dark and the Light skin. The other kit plugins pick this up (a 1 px shift of the track ends) at their next build; their versions are bumped with their next change. Checked as still frames on Linux; not dragged with a mouse.

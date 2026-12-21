@@ -10,3 +10,5 @@ summoner_add_plugin(Bonecrawl Bncr "Distortion|Modulation"
     ${CMAKE_CURRENT_LIST_DIR}/Source/BonecrawlGame.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/BonecrawlArt.h
 )
+
+target_compile_definitions(Bonecrawl PUBLIC SK_LIGHT_PARCHMENT=1)

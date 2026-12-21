@@ -29,6 +29,7 @@ namespace sk::rite
     inline Palette& pal() { static Palette p; return p; }
     inline bool& dialsOnCard() { static bool v = false; return v; }   // light mode: the dials and the stage sit on a dark card (the plugin draws it)
     inline Palette& screenPal() { static Palette p; return p; }   // light mode: the dark palette, for the dark screens a plugin keeps
+    inline const Palette& screenOrPal() { return sk::lightmode::on() ? screenPal() : pal(); }   // light mode: a plugin's own dark screen (its dials stay on the paper)
     inline const Palette& cardOrPal() { return sk::lightmode::on() && dialsOnCard() ? screenPal() : pal(); }
 
     // Light mode (SkLight.h): a plugin calls this last in its palette function; with the mode on the dark greys become light greys (accents stay)

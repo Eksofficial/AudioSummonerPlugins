@@ -217,6 +217,7 @@ OrbitEditor::OrbitEditor (OrbitProcessor& p)
     row (0, pGain, "Output");
     row (0, pCeiling, "Ceiling");
 
+    enableLightMode();
     finish();
 }
 

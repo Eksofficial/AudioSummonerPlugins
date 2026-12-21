@@ -9,3 +9,5 @@ summoner_add_plugin(Siegecraft Sgcr "Spatial|Generator"
     ${CMAKE_CURRENT_LIST_DIR}/Source/SiegecraftParams.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/SiegecraftFolder.h
 )
+
+target_compile_definitions(Siegecraft PUBLIC SK_LIGHT_PARCHMENT=1)

@@ -10,3 +10,5 @@ summoner_add_plugin(SirLongbody Slgb "Pitch Shift|Tools"
     ${CMAKE_CURRENT_LIST_DIR}/Source/SirLongbodyArt.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/SirLongbodyParams.h
 )
+
+target_compile_definitions(SirLongbody PUBLIC SK_LIGHT_PARCHMENT=1)

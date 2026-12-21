@@ -8,3 +8,5 @@ summoner_add_plugin(GoblinGate Gbgt "Pitch Shift"
     ${CMAKE_CURRENT_LIST_DIR}/Source/GoblinGateDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/GoblinGateParams.h
 )
+
+target_compile_definitions(GoblinGate PUBLIC SK_LIGHT_PARCHMENT=1)

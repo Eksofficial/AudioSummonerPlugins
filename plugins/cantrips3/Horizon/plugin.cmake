@@ -8,3 +8,5 @@ summoner_add_plugin(Horizon Hrzn "Fx|Modulation"
     ${CMAKE_CURRENT_LIST_DIR}/Source/HorizonDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/HorizonParams.h
 )
+
+target_compile_definitions(Horizon PUBLIC SK_LIGHT_PARCHMENT=1)

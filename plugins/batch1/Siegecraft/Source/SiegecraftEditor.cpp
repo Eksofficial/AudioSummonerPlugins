@@ -1014,6 +1014,7 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     row (0, pDry, "Dry");
     row (0, pCeiling, "Ceiling");
 
+    enableLightMode();
     finish();
 }
 

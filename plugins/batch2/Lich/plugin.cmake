@@ -8,3 +8,5 @@ summoner_add_plugin(Lich Lich "Pitch Shift|Distortion"
     ${CMAKE_CURRENT_LIST_DIR}/Source/LichDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/LichParams.h
 )
+
+target_compile_definitions(Lich PUBLIC SK_LIGHT_PARCHMENT=1)

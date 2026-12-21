@@ -18,6 +18,7 @@ namespace
         P.accent = juce::Colour (0xffe8e8e8);
         P.accent2 = juce::Colour (0xffbcbcbc);
         P.glow = juce::Colour (0xffffffff);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     // the mark beside the title: a ring with a flat disc through it
@@ -156,7 +157,7 @@ void HorizonStage::drawWord (juce::Graphics& g, juce::Rectangle<float> r, float 
             if (gone) continue;
             g.saveState();
             g.reduceClipRegion (juce::Rectangle<float> (x - 6.0f, sy, w + 12.0f, sh + 0.5f).toNearestInt());
-            g.setColour (juce::Colours::white.withAlpha (0.94f));
+            g.setColour (sk::lightmode::on() ? pal().ink.withAlpha (0.94f) : juce::Colours::white.withAlpha (0.94f));   // (the word sits on the paper in light mode)
             g.drawText (ch, juce::Rectangle<float> (x + dx, r.getY(), w + 4.0f, r.getHeight()), juce::Justification::centredLeft, false);
             g.restoreState();
         }
@@ -167,7 +168,8 @@ void HorizonStage::drawWord (juce::Graphics& g, juce::Rectangle<float> r, float 
 void HorizonStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = pal();
+    const auto& P = screenOrPal();   // (light mode: the plate is a dark screen on the paper)
+    const auto& T = pal();            // (the title and the lines under the plate are on the paper)
     const juce::Rectangle<float> plate (22.0f, 16.0f, 476.0f, 208.0f);
 
     g.setColour (juce::Colours::black); g.fillRect (plate);
@@ -205,11 +207,11 @@ void HorizonStage::draw (juce::Graphics& g)
 
     // the word, eaten
     drawWord (g, juce::Rectangle<float> (30.0f, 232.0f, 380.0f, 60.0f), erodeSm);
-    g.setColour (P.dim); g.setFont (cinzel (9.5f).withExtraKerningFactor (0.08f));
+    g.setColour (T.dim); g.setFont (cinzel (9.5f).withExtraKerningFactor (0.08f));
     g.drawFittedText ("Nothing that falls in comes back the same.", juce::Rectangle<float> (30.0f, 296.0f, 250.0f, 14.0f).toNearestInt(), juce::Justification::centredLeft, 1);
     g.setFont (mono (8.0f));
     g.drawText ("INFINITE DILATION", juce::Rectangle<float> (360.0f, 300.0f, 140.0f, 10.0f), juce::Justification::centredRight, false);
-    g.setColour (P.line);
+    g.setColour (T.line);
     g.drawLine (30.0f, 316.0f, 498.0f, 316.0f, 0.8f);
 
     if (dropping)
@@ -254,6 +256,7 @@ HorizonEditor::HorizonEditor (HorizonProcessor& p)
 {
     set.useLinkValues (true);   // 1.2.1: the takes render with Summoner Link's moves, as you hear them (they used the knobs alone)
     setStage (stage);
+    enableLightMode (horizonPalette);   // the Light mode row, first in the settings
 
     auto place = [this] (int param, const char* label, float cx, float cy) { auto* n = node (param, label, 0.0f); n->setBounds ((int) (20.0f + cx - 42.0f), (int) (70.0f + cy - 42.0f), 84, 84); };
     place (pLength,   "Fall Time", 70.0f,  372.0f);

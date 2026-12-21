@@ -8,3 +8,5 @@ summoner_add_plugin(Loot Loot "Generator|Pitch Shift"
     ${CMAKE_CURRENT_LIST_DIR}/Source/LootDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/LootParams.h
 )
+
+target_compile_definitions(Loot PUBLIC SK_LIGHT_PARCHMENT=1)
