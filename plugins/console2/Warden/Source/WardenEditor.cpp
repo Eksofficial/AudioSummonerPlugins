@@ -277,6 +277,11 @@ void WardenConsole::autoPress (int k)
 {
     if (autoTicks[k] > 0) { autoFinish (k); return; }
     const int modeP = k == 0 ? pGMode : pDMode;
+    if (k == 1 && typed.getParam (pDMode) > 2.5f)      // Clicks has no Threshold: it used to write one nothing reads
+    {
+        autoShow[k] = 90; if (auto* b = autoKeys[k]) { b->text = "NOT IN CLICKS"; b->repaint(); }
+        return;
+    }
     if (typed.getParam (modeP) < 0.5f) typed.setParamFromUi (modeP, 1.0f);
     autoHeard[k].clear(); autoTicks[k] = 1; autoShow[k] = 0;
 }
@@ -359,7 +364,7 @@ WardenConsole::WardenConsole (WardenProcessor& p) : Console (p, "Warden", "Gate 
     // the de-esser
     card ({ 308, 286, 284, 254 }, "DE-ESSER");
     autoKeys[1] = key ("AUTO", { 506, 289, 78, 20 }, 9.0f, [this] { return autoTicks[1] > 0; }, [this] { autoPress (1); },
-                       "Auto Threshold for the de-esser: play the voice and click. Warden listens for up to 8 s (click again to stop sooner) and sets the Threshold so the loudest s sounds are turned down and the rest of the voice is not. Turns the de-esser on (Split Band) if it is off.");
+                       "Auto Threshold for the de-esser: play the voice and click. Warden listens for up to 8 s (click again to stop sooner) and sets the Threshold so the loudest s sounds are turned down and the rest of the voice is not. Turns the de-esser on (Split Band) if it is off. Not for Clicks, which has no Threshold.");
     dial (pDFreq, "Frequency", { 314, 312, 90, 100 }); dial (pDWidth, "Width", { 404, 312, 90, 100 }); dial (pDThr, "Threshold", { 494, 312, 90, 100 });
     dial (pDRatio, "Ratio", { 314, 412, 90, 98 }); dial (pDRange, "Range", { 404, 412, 90, 98 }); dial (pDRel, "Release", { 494, 412, 90, 98 });
     toggleKey (pDListen, "LISTEN", { 316, 510, 132, 24 }, 10.0f); toggleKey (pDFind, "FIND THE S", { 452, 510, 132, 24 }, 10.0f);

@@ -286,6 +286,7 @@ private:
     void setPage (int p);
     void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
     void roomDown (juce::Point<float> p, juce::Rectangle<float> r);                // drag a stream's dot in the room: angle and distance; the wheel is its gain
+    void roomPick (juce::Point<float> p, juce::Rectangle<float> r);
     void roomDrag (juce::Point<float> p, juce::Rectangle<float> r);
     void roomWheel (juce::Point<float> p, float dy, juce::Rectangle<float> r);
     int dragStream = -1;

@@ -436,7 +436,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
               {
                   // one stream alone: a private engine with only that stream soloed at 0 dB, straight to the output
                   auto q = s.params;
-                  q[(size_t) pMode] = (float) mode; q[(size_t) pMix] = 100.0f;
+                  q[(size_t) pMode] = (float) mode; q[(size_t) pMix] = 100.0f; q[(size_t) pMotion] = 0.0f;   // (the file is one channel: an Orbit would pump it)
                   for (int k = 0; k < kStreams; ++k)
                   {
                       q[(size_t) streamParam (k, fGain)] = 0.0f; q[(size_t) streamParam (k, fPan)] = 0.0f; q[(size_t) streamParam (k, fMute)] = 0.0f;
@@ -1274,12 +1274,15 @@ void TemperConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> scr)
         }
     }
     // what the mode is cutting on
-    auto yOf = [&] (float db) { return in.getBottom() - in.getHeight() * juce::jlimit (0.0f, 1.0f, (db + 90.0f) / 80.0f); };
     g.setColour (kText.withAlpha (0.6f));
     if (md == mLoud)
     {
-        g.drawHorizontalLine ((int) yOf (typed.getParam (pLdLoud) - 18.0f), in.getX(), in.getRight());
-        g.drawHorizontalLine ((int) yOf (typed.getParam (pLdQuiet) - 18.0f), in.getX(), in.getRight());
+        // the two levels as the engine uses them: against the loudest bin with Relative on, and leaning with the Tilt (0 at 1 kHz)
+        juce::Graphics::ScopedSaveState ss (g); g.reduceClipRegion (in.toNearestInt());
+        const float ref = haveView ? view.loudRef : 0.0f, tilt = typed.getParam (pLdTilt), loud = typed.getParam (pLdLoud), quiet = juce::jmin (typed.getParam (pLdQuiet), loud - 3.0f);
+        auto yRaw = [&] (float db) { return in.getBottom() - in.getHeight() * (db + 90.0f) / 80.0f; };
+        for (float db : { loud + ref, quiet + ref })
+            g.drawLine (in.getX(), yRaw (db - tilt * std::log2 (0.04f)), in.getRight(), yRaw (db - tilt * std::log2 (16.0f)), 1.0f);
     }
     else if (md == mHarmonic)
     {
@@ -1288,7 +1291,9 @@ void TemperConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> scr)
         if (haveView && view.f0 > 20.0f)
             for (int h = 1; h < 40 && view.f0 * (float) h < 16000.0f; ++h)
             {
-                g.setColour ((h % 2 == 1 ? kStream[0] : kStream[1]).withAlpha (0.85f));
+                const int gr = juce::roundToInt (typed.getParam (pHaGroups));
+                const bool firstGroup = gr == gEvery2 ? h % 2 == 1 : (gr == gEvery3 ? h % 3 == 1 : h == 1);
+                g.setColour ((firstGroup ? kStream[0] : kStream[1]).withAlpha (0.85f));
                 g.fillRect (xOfHz (view.f0 * (float) h) - 1.0f, in.getY(), 2.0f, 6.0f);
             }
     }
@@ -1603,6 +1608,9 @@ static float dotAngle (const sk::SkProcessorBase& p, int s, float ma, bool stere
     return p.getParam (pAngle0 + s) + ma + pan * 90.0f;
 }
 
+// a stream sent to an output pair this track has; without the pair the engine plays it in the Main Mix
+static bool onOwnPair (const sk::SkProcessorBase& p, int s, int slots) { const int d = juce::roundToInt (p.getParam (pDest0 + s)); return d > 0 && 2 * d + 1 < slots; }
+
 void TemperConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
 {
     using namespace tcon;
@@ -1631,7 +1639,7 @@ void TemperConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
     const int nS = kStreamCount[mode()];
     for (int s = 0; s < nS; ++s)
     {
-        const bool main = juce::roundToInt (typed.getParam (pDest0 + s)) == 0;
+        const bool main = ! onOwnPair (typed, s, slots);
         const float ang = dotAngle (typed, s, ma, slots <= 2);
         const auto p = main ? at (R * (0.3f + 0.6f * dist), ang) : at (R * 1.18f, 150.0f + 40.0f * (float) juce::roundToInt (typed.getParam (pDest0 + s)));
         const float lv = haveView ? juce::jlimit (0.0f, 1.0f, view.stream[(size_t) s]) : 0.3f;
@@ -1651,17 +1659,21 @@ namespace
 
 void TemperConsole::roomDown (juce::Point<float> p, juce::Rectangle<float> r)
 {
+    roomPick (p, r);
+    if (dragStream >= 0) roomDrag (p, r);
+}
+void TemperConsole::roomPick (juce::Point<float> p, juce::Rectangle<float> r)
+{
     const auto k = ringOf (r);
     const float dist = typed.getParam (pDistance) * 0.01f, ma = haveView ? view.motionAngle : 0.0f;
     float best = 18.0f; dragStream = -1;
     for (int s = 0; s < kStreamCount[mode()]; ++s)
     {
-        if (juce::roundToInt (typed.getParam (pDest0 + s)) != 0) continue;               // a stream on its own output pair has no place in the room
+        if (onOwnPair (typed, s, haveView ? view.slots : 2)) continue;               // a stream on its own output pair has no place in the room
         const float a = juce::degreesToRadians (dotAngle (typed, s, ma, ! haveView || view.slots <= 2)), rad = k.R * (0.3f + 0.6f * dist);
         const float dd = p.getDistanceFrom ({ k.c.x + std::sin (a) * rad, k.c.y - std::cos (a) * rad });
         if (dd < best) { best = dd; dragStream = s; }
     }
-    if (dragStream >= 0) roomDrag (p, r);
 }
 
 void TemperConsole::roomDrag (juce::Point<float> p, juce::Rectangle<float> r)
@@ -1697,7 +1709,7 @@ void TemperConsole::roomDrag (juce::Point<float> p, juce::Rectangle<float> r)
 
 void TemperConsole::roomWheel (juce::Point<float> p, float dy, juce::Rectangle<float> r)
 {
-    roomDown (p, r);
+    roomPick (p, r);                                                       // (only finds the dot: the wheel does not move it)
     if (dragStream < 0) return;
     const int idx = streamParam (dragStream, fGain); const auto& gi = typed.info (idx);
     typed.setParamFromUi (idx, juce::jlimit (gi.lo, gi.hi, typed.getParam (idx) + dy * 6.0f));

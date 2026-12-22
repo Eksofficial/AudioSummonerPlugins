@@ -147,7 +147,7 @@ namespace tpr
             add ("Fundamental Alone", { { pMode, mHarmonic }, { pHaGroups, gFundamental }, solo (0), { pBinSmooth, 10 }, { pEdge, 2 }, { pHaLow, 60 }, { pHaHigh, 450 }, { pHaSens, 60 }, { pHaTilt, -1 }, { pHaThresh, -66 }, { pQuality, 2 }, { pShareMs, 20 }, { pBleed, 8 } });
             add ("Hollow Tone",      { { pMode, mHarmonic }, g (1, -12.0f), g (2, -3.0f), { pBleed, 15 }, { pLayStart1, 40 }, { pHaLow, 60 }, { pHaHigh, 450 }, { pHaGroups, 0 }, { pHaSens, 60 }, { pHaTilt, -1 }, { pHaThresh, -66 }, { pQuality, 2 }, { pBinSmooth, 15 }, { pShareMs, 20 } });
             add ("Stems to Outputs", { { pMode, mTransient }, { pDest0, 1 }, { pDest0 + 1, 2 }, { pDest0 + 2, 3 }, { pTrDecay, 140 }, { pTrSmooth, 41 }, { pTrTilt, 0 }, { pEdge, 1 }, { pShareMs, 8 }, { pBleed, 10 } });
-            add ("Hits Out the Back", { { pMode, mTransient }, { pDest0, 1 }, { pAngle0, 150 }, { pTrDecay, 80 }, { pTrSmooth, 29 }, { pTrTilt, 10 }, { pEdge, 0 }, { pShareMs, 8 }, { pBleed, 7 } });
+            add ("Hits Out the Back", { { pMode, mTransient }, { pAngle0, 180 }, { pTrDecay, 80 }, { pTrSmooth, 29 }, { pTrTilt, 10 }, { pEdge, 0 }, { pShareMs, 8 }, { pBleed, 7 } });
             add ("Hits Front, Tails Round", { { pMode, mTransient }, { pAngle0, 0 }, { pAngle0 + 1, -110 }, { pAngle0 + 2, 110 }, { pDistance, 100 }, { pTrDecay, 80 }, { pTrSmooth, 33 }, { pTrTilt, 10 }, { pEdge, 0 }, { pShareMs, 8 }, { pBleed, 8 } });
             add ("Orbiting Tones", { { pMode, mTransient }, { pMotion, 1 }, { pMotionRate, 40 }, { pDistance, 100 }, { pTrDecay, 140 }, { pTrSmooth, 37 }, { pTrTilt, 0 }, { pEdge, 1 }, { pShareMs, 8 }, { pBleed, 9 } });
             add ("Clean Split, Fine", { { pQuality, 2 }, { pOverlap, 1 }, { pEdge, 0 }, { pBinSmooth, 0 }, { pBleed, 0 }, { pTrDecay, 140 }, { pTrSmooth, 37 }, { pTrTilt, 0 }, { pShareMs, 8 } });
@@ -197,9 +197,9 @@ namespace tpr
             case pMatDamp:  return "How damped it is: low rings with sharp peaks, high is dull and broad.";
             case pMatS0: case pMatS1: case pMatS2: case pMatS3: return "How much of the material this stream gets (100 is all of it).";
             case pIntens:   return "How heavy the event is, from 0 to 100. Streams come in as it rises, each at the point set below. 100 plays every stream (the default).";
-            case pLayStart0: case pLayStart1: case pLayStart2: case pLayStart3: return "The Intensity at which this stream starts to come in. 0 keeps it always on.";
+            case pLayStart0: case pLayStart1: case pLayStart2: case pLayStart3: return "The Intensity at which this stream is all the way in: it fades in over the Layer Fade Width below that. 0 keeps it always on.";
             case pIntensFollow: return "Makes the Intensity follow the loudness of the input: at 0 it stays where the Intensity dial is; at 100 the dial is the most it reaches, and a quiet input plays only the streams that come in early while a loud one plays them all. It follows quickly up and a little slower down.";
-            case pLayWidth: return "How wide the fade-in of each stream is.";
+            case pLayWidth: return "How far below its point each stream starts to fade in (in steps of Intensity).";
             case pMode:     return "How the sound is taken apart. Transient: hits against tones. Freq: the spectrum dealt out to four streams, like a bank of filters. Loud: the loud, middle and quiet parts of the spectrum. Harmonic: the odd harmonics, the even harmonics and everything that is not a harmonic. The streams always add back to the input.";
             case pQuality:  return "How finely the spectrum is cut: Fast is 21 ms of delay, Normal 43 ms, Fine 85 ms (finer sounds cleaner on low, steady notes). The delay is reported to the host.";
             case pTrTilt:   return "Transient Split: tips the balance. Up calls more of the sound a hit, down leaves more as tone.";
@@ -223,7 +223,7 @@ namespace tpr
             case pMix:      return "The split sound against the sound as it came in (time aligned). With every stream at 0 dB the two are the same.";
             case pOutput:   return "Output level.";
             case pExport:   return "What the drag chip gives you: the streams of the mode you are in, or the streams of all four modes, each stream as its own file.";
-            case pDest0: case pDest0 + 1: case pDest0 + 2: case pDest0 + 3: return "Where this stream goes: Main Mix (placed in the room by its angle) or its own output pair (the stream keeps its stereo image). On a 7.1 track the pairs are C and LFE, Ls and Rs, Lsr and Rsr.";
+            case pDest0: case pDest0 + 1: case pDest0 + 2: case pDest0 + 3: return "Where this stream goes: Main Mix (placed in the room by its angle) or its own output pair (the stream keeps its stereo image). On a 7.1 track the pairs are C and LFE, Ls and Rs, Lsr and Rsr. A pair the track does not have (all of them on stereo, Out 7-8 on 5.1) is the Main Mix.";
             case pAngle0: case pAngle0 + 1: case pAngle0 + 2: case pAngle0 + 3: return "Where this stream sits in the room (when it goes to the Main Mix): 0 is in front, positive to the right, 180 behind. On a stereo track its place is the Pan (drag the dot in the room to set it); with BIN on, the angle is used.";
             case pDistance: return "How far from the middle of the room the streams sit. 0 spreads each over every speaker. It also sets the level: 100 is the plain level, nearer is louder by the inverse-distance law (up to 9 dB at the middle).";
             case pRearLvl:  return "The level of the rear speakers (on 5.1 and 7.1).";

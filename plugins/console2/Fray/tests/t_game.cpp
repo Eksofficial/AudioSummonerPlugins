@@ -34,9 +34,15 @@ int main()
     check (mx > 2.0 * mn, "Health 0 brings a tremolo in (the level swings)");
     const auto lo = run (x, { { pHealth, 0 }, { pHDrive, 0 }, { pHTrem, 0 }, { pHOut, -12 }, { pHGlide, 20 } });
     check (rms (lo, (size_t) (2 * sr), (size_t) (2.5 * sr)) < 0.3 * rms (base, (size_t) (2 * sr), (size_t) (2.5 * sr)), "Health 0 with -12 dB lowers the level by 12 dB");
-    // glide: a slow glide is still near clean right after the start
-    const auto slow = run (x, { { pMode0, 8 }, { pHealth, 0 }, { pHDrive, 100 }, { pHGlide, 3000 } });
-    check (thd (slow, (size_t) (0.05 * sr), (size_t) (0.15 * sr)) < thd (dead, (size_t) (0.05 * sr), (size_t) (0.15 * sr)), "A long Health Glide moves slowly");
+    // glide: a drop while it plays is still near clean right after (the first setting is taken at once)
+    auto drop = [&] (float glide)
+    {
+        float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
+        v[pMode0] = 8; v[pHDrive] = 100; v[pHGlide] = glide; Dsp d; d.prepare (sr); d.setParams (v); std::vector<double> y (x.size()); double o[8], in[2];
+        for (size_t i = 0; i < x.size(); ++i) { if (i == 48000) { v[pHealth] = 0; d.setParams (v); } in[0] = in[1] = x[i]; d.processMulti (in, 2, o); y[i] = o[0]; }
+        return y;
+    };
+    check (thd (drop (3000), (size_t) (1.05 * sr), (size_t) (1.15 * sr)) < thd (drop (20), (size_t) (1.05 * sr), (size_t) (1.15 * sr)), "A long Health Glide moves slowly");
     // Hit reaction: FIRE adds drive that dies away
     const auto hit = run (x, { { pMode0, 8 }, { pHitAmt, 100 }, { pHitTime, 400 }, { pHitThr, 0 } }, (int) (1.0 * sr));
     const double d0 = thd (hit, (size_t) (1.0 * sr + 100), (size_t) (1.0 * sr + 2400)), d1 = thd (hit, (size_t) (1.8 * sr), (size_t) (2.0 * sr)), dBase = thd (clean, (size_t) (1.0 * sr + 100), (size_t) (1.0 * sr + 2400));

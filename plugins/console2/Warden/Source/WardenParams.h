@@ -109,7 +109,7 @@ namespace wdn
             case pGHold:   return "How long the gate stays open after the sound falls under the threshold, so the end of a note is not cut.";
             case pGRel:    return "How fast the gate closes after the hold.";
             case pGHyst:   return "The gate opens at the threshold and closes this many dB lower, so a sound hovering at the threshold does not chatter.";
-            case pDMode:   return "Off. Split Band: turns down only the sibilant band (the rest of the voice is not touched). Wide Band: turns down the whole sound when the band is too loud (a stronger, less transparent fix). Clicks: catches the very short bright clicks of a mouth or a cable and softens them.";
+            case pDMode:   return "Off. Split Band: turns down only the sibilant band (the rest of the voice is not touched). Wide Band: turns down the whole sound when the band is too loud (a stronger, less transparent fix). Clicks: catches the very short bright clicks of a mouth or a cable and softens them; it uses only Click Sensitivity and Range (and may take 6 dB more than Range), each channel by itself.";
             case pDFreq:   return "The middle of the band the de-esser listens to (and turns down in Split Band). Sibilance of most voices sits between 5 and 9 kHz.";
             case pDWidth:  return "How wide the band is, in octaves. Narrow for one hissy peak, wide for a general bright voice.";
             case pDThr:    return "The level of the band above which it is turned down.";
@@ -122,7 +122,7 @@ namespace wdn
             case pLOn:     return "The limiter at the end of the chain. Off passes the sound through (still delayed, so the chain stays in time).";
             case pInput:   return "Pushes the sound into the limiter. The limiter then turns it down to the ceiling, so this is how much louder it comes out.";
             case pCeiling: return "The highest level that gets out (the true peak, found between samples too, so an export or an MP3 does not clip).";
-            case pLRel:    return "How fast the limiter lets go after a peak. Short is loud and can pump; long is smooth. Ignored while Auto Release is on (it is the base time then).";
+            case pLRel:    return "How fast the limiter lets go after a peak. Short is loud and can pump; long is smooth. While Auto Release is on this is the base time it works from.";
             case pLAuto:   return "Releases fast after a lone peak and slowly after a long loud passage, so it pumps less. The Release dial sets the middle of its range.";
             case pLChar:   return "Clean: only gain. Soft: the loudest peaks are rounded off first (a soft clip), so the limiter has less to do. Warm: the same with a little even-harmonic colour.";
             case pLink:    return "How much the channels follow each other: 100 % turns every channel down together (the stereo or surround image does not shift), 0 % lets each channel limit alone. The gate and the de-esser follow the same link.";

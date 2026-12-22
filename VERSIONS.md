@@ -69,7 +69,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.7.1 |
 | | | BellOfSilence | 1.7.0 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.25.2 |
+| | | Temper | 2.26.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -94,10 +94,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reckoner | 1.26.1 |
 | | | Nimbus | 1.23.1 |
 | | | Anvil | 1.19.1 |
-| | | Warden | 1.8.2 |
-| | | Fray | 1.13.2 |
+| | | Warden | 1.9.0 |
+| | | Fray | 1.14.0 |
 | | | Vault | 1.14.1 |
-| | | Thud | 1.13.5 |
+| | | Thud | 1.14.0 |
 | | | Throng | 1.2.2 |
 | | | Conflagration | 0.13.2 |
 | | | Sanctum | 0.15.2 |
@@ -122,6 +122,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Pillars II audit (2026-12-22): Fray 1.14.0, Temper 2.26.0, Thud 1.14.0, Warden 1.9.0
+Each has a new `tests/t_audit.cpp`. All on synthetic sound. In all four, switches and dials that clicked now glide or cross over, detectors and followers keep their speed at every sample rate, and one broken input sample no longer stays.
+- **Fray 1.14.0**: the DC the drive makes is taken out (the help said so, but it never ran); Mix under 100 and a clean band beside a driven one no longer comb (a notch of up to 27 dB); Health applies from the first sample, and 100 is clean again; Damage no longer cuts the first sample's attack; no jump at the edge of the Saw, Engine and Power Fail tremolos; Delta plays only what was added; Engine Idle and Power Failing play the tremolo they are named after; help for Spread, Shape and Health Rate. Sessions with an asymmetric mode, Bias, Damage, Health or Mix under 100 change slightly. Three old checks in `t_fry.cpp` and `t_game.cpp` were rewritten (they held the old behaviour).
+- **Temper 2.26.0**: a moving control with a Material on no longer overloads the CPU (1370 % to 2.3 % at 48 kHz in the worst case); the split and its delay are the same at every sample rate (88.2 kHz and up change); wide stereo sounds are judged by their real level, so soloed streams no longer flicker on them (one real cause of the solo / mute warble); no ghost of a hit on the first sample, also in exported streams; exports ignore Orbit; switching to Transient keeps a held tone; Out 7-8 on 5.1 plays in the Main Mix; Hits Out the Back really goes to the back; the wheel on a room dot only changes its level; the Loud lines sit where the engine cuts. Quality still has a short gap (the delay changes).
+- **Thud 1.14.0**: Click plays on every hit (with Phase Align on it was missing on hits that start downward); 12 whoosh presets follow the sound again (a hidden Swell of 30 held them; they are 0.5 to 2 dB louder; a saved session made from one keeps the old value until the preset is loaded again); Pre-roll no longer loses hits or takes a thump's level from a later hit; Low-End Lock works in Whoosh; no left-over tone on returning to Whoosh; Sub 2 starts on the right note; help for the Bass controls. The check in `t_thd.cpp` about energy above 1.2 kHz was wrong since Punch (1.7.0) and is rewritten.
+- **Warden 1.9.0**: the limiter reads the true peak with a 32-tap sinc: bright, hard-pushed sound went up to 4.7 dB over the Ceiling, now within about 0.2 dB (such sound comes out up to 1.4 dB quieter); switching the limiter off no longer lets 3 ms out at the full Input gain; Find and Loudness hear the centre and surrounds; Listen is silent on the LFE; Warm no longer flips very loud negative peaks; no CPU spike on long falls (7.1 at 192 kHz: 178 % to 23 %), but ordinary use costs more (7.1 at 48 kHz: 4.7 % to 8 %); AUTO on the de-esser says NOT IN CLICKS in Clicks mode.
 
 ### Anvil 1.19.1, Chantry 1.30.1, Nimbus 1.23.1, Prism 2.31.1, Vane 1.24.1, Thud 1.13.5 and Reckoner 1.26.1 (2026-12-22): Distance stays under the Ceiling; a preset that did nothing dynamic
 - **Distance** adds a small room and an echo after the limiter, and loud sound could pass the Ceiling (up to 7 dB in the harshest test: the same full-scale sound on all eight channels). That room is now held back just as far as needed and comes back in 80 ms; the direct sound is never touched, there is no added latency, and anything that stayed under the Ceiling sounds the same, bit for bit. Opt-in in the kit (`kGameDistanceCeiling`). Fray, Temper and Vault have a Distance but no Ceiling, so nothing changes there.

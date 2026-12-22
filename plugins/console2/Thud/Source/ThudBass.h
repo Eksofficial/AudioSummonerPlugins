@@ -15,14 +15,25 @@
 
 namespace thd
 {
+    // a setting that moves to its new value in about 10 ms instead of jumping (still: it is the value itself, bit for bit)
+    struct Glide
+    {
+        double v = 0.0, t = 0.0;
+        explicit Glide (double x = 0.0) : v (x), t (x) {}
+        void tick (double k) { if (v != t) { v += (t - v) * k; if (std::abs (t - v) < 1.0e-5) v = t; } }
+        void snap() { v = t; }
+        bool on() const { return v > 0.0 || t > 0.0; }
+    };
+
     struct Bass
     {
         // settings (set by Dsp::setParams)
-        bool s1On = false, s2On = false, s1Follow = false, s2Inv = false, tube = true;
-        double s1Gain = 0.5, s1Freq = 45.0, s1Att = 0.02, s1Dec = 0.15;
-        double s2Gain = 0.5, s2Freq = 80.0, s2Width = 0.6, s2Smooth = 0.05;
-        double toneAmt = 0.0, stabAmt = 0.0;
-        bool any() const { return s1On || s2On || toneAmt > 0.0 || stabAmt > 0.0; }
+        bool s1On = false, s2On = false, s1Follow = false, tube = true;
+        Glide s1Gain { 0.5 }; double s1Freq = 45.0, s1Att = 0.02, s1Dec = 0.15;
+        Glide s2Gain { 0.5 }; double s2Freq = 80.0, s2Width = 0.6, s2Smooth = 0.05;
+        Glide toneAmt, stabAmt;          // s2Gain is negative when Sub 2 is inverted
+        bool any() const { return s1On || s2On || s1Sw.v > 0.0 || s2Sw.v > 0.0 || toneAmt.on() || stabAmt.on() || stSw.v > 0.0; }
+        void snap() { s1Sw.t = s1On; s2Sw.t = s2On; stSw.t = stabAmt.t > 0.0; for (auto* g : { &s1Gain, &s2Gain, &toneAmt, &stabAmt, &s1Sw, &s2Sw, &stSw }) g->snap(); }   // the first settings: no glide
 
         // read-outs for the window
         double vIn = 0.0, vS1 = 0.0, vS2 = 0.0, vF = 0.0, vGr = 0.0;
@@ -31,13 +42,15 @@ namespace thd
 
         void prepare (double sampleRate)
         {
-            sr = sampleRate; reset(); setBands();
+            sr = sampleRate; auto kOf = [this] (double sec) { return 1.0 - std::exp (-1.0 / (sec * sr)); };
+            k2 = kOf (0.002); k4 = kOf (0.004); k10 = kOf (0.010); k40 = kOf (0.040); k50 = kOf (0.050); k150 = kOf (0.150);
+            gk = sr == 48000.0 ? 0.002 : 1.0 - std::pow (0.998, 48000.0 / sr); reset(); setBands();
         }
         void reset()
         {
             for (auto* b : { &lo1, &lo2, &trHp, &trLp1, &trLp2, &stLp1, &toLp, &toDc }) b->reset();
             env = trEnv = stEnv = amp1 = amp2 = 0.0; ph1 = ph2 = 0.0; f1 = 45.0; f2 = 40.0; tgt = 0.0; lastX = 0.0; since = 0; fHist[0] = fHist[1] = fHist[2] = 0.0;
-            vIn = vS1 = vS2 = vF = vGr = 0.0;
+            vIn = vS1 = vS2 = vF = vGr = 0.0; snap();
         }
         void setBands()
         {
@@ -51,16 +64,18 @@ namespace thd
         Out process (double x, double lowDryKept)
         {
             Out o;
+            s1Sw.t = s1On; s2Sw.t = s2On; stSw.t = stabAmt.t > 0.0;                // a module switched off fades, it does not stop dead
+            for (auto* g : { &s1Gain, &s2Gain, &toneAmt, &stabAmt, &s1Sw, &s2Sw, &stSw }) g->tick (gk);
             const double low = lo2.process (lo1.process (x));                    // the input's low range
             const double a = std::abs (low);
-            env += (a - env) * (a > env ? 1.0 - std::exp (-1.0 / (0.002 * sr)) : 1.0 - std::exp (-1.0 / (0.040 * sr)));
+            env += (a - env) * (a > env ? k2 : k40);
             const double envDb = 20.0 * std::log10 (env + 1.0e-9);
             const double gate = std::clamp ((envDb + 66.0) / 6.0, 0.0, 1.0);    // under -66 dB: nothing is made
             vIn = env;
             // the tracker: a band around Freq, rising zero crossings with a hysteresis of a fifth of the band's own level
             const double tb = trLp2.process (trLp1.process (trHp.process (x)));
             const double ta = std::abs (tb);
-            trEnv += (ta - trEnv) * (ta > trEnv ? 1.0 - std::exp (-1.0 / (0.004 * sr)) : 1.0 - std::exp (-1.0 / (0.050 * sr)));
+            trEnv += (ta - trEnv) * (ta > trEnv ? k4 : k50);
             ++since;
             const double thr = 0.25 * trEnv;
             if (trEnv > 1.0e-4 && lastX <= thr && tb > thr && since > (int) (sr / (trHi * 1.2)))
@@ -70,11 +85,11 @@ namespace thd
                 since = 0;
             }
             lastX = tb;
-            if (since > (int) (sr * 0.2)) { tgt = 0.0; since = (int) (sr * 0.2); }       // nothing heard for 200 ms: let go
+            if (since > (int) (sr * 0.2)) { tgt = 0.0; since = (int) (sr * 0.2); fHist[0] = fHist[1] = fHist[2] = 0.0; }       // nothing heard for 200 ms: let go
             vF = tgt;
 
             // SUB 1
-            if (s1On)
+            if (s1On || s1Sw.v > 0.0)
             {
                 double fT = s1Freq;
                 if (s1Follow && tgt > 0.0)
@@ -86,41 +101,42 @@ namespace thd
                 const double tgtA = env * gate;
                 amp1 += (tgtA - amp1) * (tgtA > amp1 ? 1.0 - std::exp (-1.0 / (std::max (0.001, s1Att) * sr)) : 1.0 - std::exp (-1.0 / (std::max (0.01, s1Dec) * sr)));
                 ph1 += f1 / sr; if (ph1 >= 1.0) ph1 -= 1.0;
-                o.s1 = std::sin (6.283185307179586 * ph1) * amp1 * s1Gain * 1.4142;
-                vS1 = amp1 * s1Gain;
+                o.s1 = std::sin (6.283185307179586 * ph1) * amp1 * s1Gain.v * 1.4142 * s1Sw.v;
+                vS1 = amp1 * s1Gain.v * s1Sw.v;
             }
             else { amp1 = 0.0; vS1 = 0.0; }
             // SUB 2
-            if (s2On)
+            if (s2On || s2Sw.v > 0.0)
             {
                 const double fT = tgt > 0.0 ? tgt * 0.5 : f2;
                 f2 += (fT - f2) * (1.0 - std::exp (-1.0 / (std::max (0.002, s2Smooth) * sr)));
                 const double tgtA = (tgt > 0.0 ? trEnv : 0.0) * gate;
                 amp2 += (tgtA - amp2) * (tgtA > amp2 ? 1.0 - std::exp (-1.0 / (0.006 * sr)) : 1.0 - std::exp (-1.0 / (0.060 * sr)));
                 ph2 += f2 / sr; if (ph2 >= 1.0) ph2 -= 1.0;
-                o.s2 = std::sin (6.283185307179586 * ph2) * amp2 * s2Gain * 1.4142 * (s2Inv ? -1.0 : 1.0);
-                vS2 = amp2 * s2Gain;
+                o.s2 = std::sin (6.283185307179586 * ph2) * amp2 * s2Gain.v * 1.4142 * s2Sw.v;
+                vS2 = amp2 * std::abs (s2Gain.v) * s2Sw.v;
             }
             else { amp2 = 0.0; vS2 = 0.0; }
             const double kept = low * lowDryKept, gen = o.s1 * 0.7071 + o.s2 * 0.7071;           // the mono level the generators add
             // TONE: the harmonics that saturating the lows and the bass together would make
-            if (toneAmt > 0.0)
+            if (toneAmt.on())
             {
-                const double xin = kept + gen, k = 1.0 + 5.0 * toneAmt;
+                const double xin = kept + gen, k = 1.0 + 5.0 * toneAmt.v;
                 const double s = tube ? (std::tanh (k * (xin + 0.25 * xin * std::abs (xin))) / k) : std::tanh (k * xin) / k;
-                o.tone = toLp.process (toDc.process (s - xin)) * toneAmt * 1.4142;
+                o.tone = toLp.process (toDc.process (s - xin)) * toneAmt.v * 1.4142;
             }
+            else { toLp.reset(); toDc.reset(); }
             // STABILISE: a compressor under 150 Hz on everything the low end is made of
-            if (stabAmt > 0.0)
+            if (stabAmt.on() || stSw.v > 0.0)
             {
                 const double sum = x * lowDryKept + gen + o.tone * 0.7071, lb = stLp1.process (sum), ab = std::abs (lb);   // one 12 dB split keeps the phase close to the dry sound's
-                stEnv += (ab - stEnv) * (ab > stEnv ? 1.0 - std::exp (-1.0 / (0.010 * sr)) : 1.0 - std::exp (-1.0 / (0.150 * sr)));
-                const double thr = -3.0 - 30.0 * stabAmt, lv = 20.0 * std::log10 (stEnv + 1.0e-9), gr = std::max (0.0, (lv - thr) * 0.75);   // 4:1
+                stEnv += (ab - stEnv) * (ab > stEnv ? k10 : k150);
+                const double thr = -3.0 - 30.0 * stabAmt.v, lv = 20.0 * std::log10 (stEnv + 1.0e-9), gr = std::max (0.0, (lv - thr) * 0.75);   // 4:1
                 vGr = gr;
                 const double g = std::pow (10.0, (-gr + 0.6 * gr * gate) / 20.0);     // make-up follows the reduction
-                o.stab = (g - 1.0) * lb * 1.4142;
+                o.stab = (g - 1.0) * lb * 1.4142 * stSw.v;
             }
-            else vGr = 0.0;
+            else { vGr = 0.0; stEnv = 0.0; stLp1.reset(); }
             return o;
         }
 
@@ -130,5 +146,6 @@ namespace thd
         sk::Biquad lo1, lo2, trHp, trLp1, trLp2, stLp1, toLp, toDc;
         double env = 0.0, trEnv = 0.0, stEnv = 0.0, amp1 = 0.0, amp2 = 0.0, ph1 = 0.0, ph2 = 0.0, f1 = 45.0, f2 = 40.0, tgt = 0.0, lastX = 0.0, fHist[3] = {};
         int since = 0;
+        Glide s1Sw, s2Sw, stSw; double gk = 0.002, k2 = 0.0, k4 = 0.0, k10 = 0.0, k40 = 0.0, k50 = 0.0, k150 = 0.0;     // Sub 1, Sub 2 and Stabilise in and out
     };
 }

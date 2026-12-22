@@ -11,7 +11,8 @@
 //     Harmonic (3: Odds, Evens, Nons): the fundamental in Low..High from a harmonic product spectrum, each bin's harmonic number, a bin within Sensitivity
 //                 of a harmonic and over the Threshold belongs to it; the first two streams are the groups (every 2nd, every 3rd, the fundamental), the third the rest.
 //   Each stream has a Gain, a Pan, Mute and Solo, applied in the spectrum (one inverse FFT per frame). Mix blends with the input (the same delay).
-//   Latency = N - 1 samples (21 / 43 / 85 ms at 48 kHz).
+//   Latency = N - 1 samples (21 / 43 / 85 ms at 48 kHz). At 88.2 / 96 kHz N is doubled and at 176.4 / 192 kHz it is four times as long, so the bins and the
+//   frames cover the same hertz and milliseconds (the split is the same) at every rate.
 //   Stems: run a private Dsp with one stream soloed at 0 dB, Mix 100: its output is that stream.
 
 #include "SkDsp.h"
@@ -50,7 +51,7 @@ namespace tpr
             std::array<float, kStreams> audible {};                       // 2.17: the stream's gain now (0 when muted or not soloed), capped at 1
             std::array<float, kStreams> maskAct {};                       // 2.17: how much the stream's mask is moving (0..1)
             std::array<float, kStreams> pan {};                           // 2.17: the stream's stereo pan now, with the Orbit (-1..1)
-            float intensEff = 1.0f, distGainDb = 0.0f, follow = 0.0f, envLevel = 0.0f;
+            float loudRef = 0.0f, intensEff = 1.0f, distGainDb = 0.0f, follow = 0.0f, envLevel = 0.0f;
         };
 
         //======================================================================
@@ -63,7 +64,9 @@ namespace tpr
             capture.prepare (sr, 6.0);
             cOut = sk::timeCoef (0.010, sr); fCa = sk::timeCoef (0.004, sr); fCr = sk::timeCoef (0.150, sr); followEnv = 0.0;
             last.fill (-1.0e9f);
+            rateShift = sr >= 150000.0 ? 2 : (sr >= 75000.0 ? 1 : 0); overlapOpt = 1; pending = false; curveKey.fill (-1.0);
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
+            configure (2);          // the longest first: a change of Quality on the audio thread then never allocates
             configure (1);
             derive();
             reset();
@@ -74,13 +77,18 @@ namespace tpr
             std::fill (inL.begin(), inL.end(), 0.0); std::fill (inR.begin(), inR.end(), 0.0);
             std::fill (olaL.begin(), olaL.end(), 0.0); std::fill (olaR.begin(), olaR.end(), 0.0);
             std::fill (refMag.begin(), refMag.end(), 0.0); std::fill (tSm.begin(), tSm.end(), 0.0); std::fill (lv.begin(), lv.end(), -200.0);
+            for (auto& v : inX) std::fill (v.begin(), v.end(), 0.0);
+            for (auto& v : olaX) std::fill (v.begin(), v.end(), 0.0);
             first = true; tIdx = 0; spinPh = 0.0; f0s = 0.0; f0Hold = 0; peakLv = -100.0;
-            capture.reset(); outG = tOut;
+            followEnv = 0.0; motionPh = 0.0; snapShares = true; smMode = -1; drain = 0; fade = 1.0; fadeFrom = 0;
+            if (motionAng != 0.0) { motionAng = 0.0; placeStreams(); }
+            if (follow > 0.0) { intensEff = 1.0; gainsDirty = true; }
+            capture.reset(); outG = tOut; mixG = mix;
             viewIn = viewOut = 0.0; viewStream.fill (0.0); view = {};
         }
 
         int getLatencySamples() const { return N - 1; }
-        int maxLatencySamples() const { return 4095; }
+        int maxLatencySamples() const { return (4096 << rateShift) - 1; }
         void setOutput (sk::OutMode, double) {}
         void regenerate (unsigned int) {}
         void setTransport (double, double, bool) {}
@@ -110,12 +118,15 @@ namespace tpr
             if (! changed) return;
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i];
             const int q = std::clamp ((int) std::lround (prm[pQuality]), 0, 2), ov = std::clamp ((int) std::lround (prm[pOverlap]), 0, 1);
-            if (q != quality || ov != overlapOpt) { overlapOpt = ov; configure (q); }
+            wantQ = q; wantOv = ov;
+            pending = q != quality;                                              // (processMulti fades out, changes the frame length and fades in; an Overlap waits for its frame)
+            if (tIdx == 0) applyPending();                                       // nothing has played yet: at once
             follow = prm[pIntensFollow] * 0.01; if (follow <= 0.0) intensEff = prm[pIntens] * 0.01;
             shareMs = prm[pShareMs]; binSm = prm[pBinSmooth] * 0.01; bleed = prm[pBleed] * 0.01; { const int e = std::clamp ((int) std::lround (prm[pEdge]), 0, 2); edgeP = e == 0 ? 3.0 : (e == 2 ? 0.5 : 1.0); }
             motion = std::clamp ((int) std::lround (prm[pMotion]), 0, 1); motionRate = 0.02 + 0.5 * prm[pMotionRate] * 0.01; distance = prm[pDistance] * 0.01; distGain = 1.0 / std::max (distance, kDistFloor); rearLin = sk::dbToLin (prm[pRearLvl]);
             derive();
-            buildGains();
+            gainsDirty = true;                                                    // the next frame builds them (the kit may call this every 32 samples)
+            if (tIdx == 0) { outG = tOut; mixG = mix; buildGains(); }
         }
 
         //======================================================================
@@ -125,19 +136,28 @@ namespace tpr
         {
             const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
             const int os = n >= 6 ? n : 2;
-            if (os != outSlots) { outSlots = os; placeStreams(); }
-            double l = in[0], r = n >= 2 ? in[1] : in[0];
-            if (! std::isfinite (l)) l = 0.0;
-            if (! std::isfinite (r)) r = 0.0;
-            { const double a = std::max (std::abs (l), std::abs (r)); followEnv += (a - followEnv) * (a > followEnv ? 1.0 - fCa : 1.0 - fCr); }
+            if (os != outSlots)
+            {   // the frames begun for the old layout play out under the ones for the new: a crossfade
+                if ((os > 2) != (outSlots > 2) && tIdx > 0) drain = N;
+                outSlots = os; placeStreams();
+            }
+            if (pending)
+            {
+                fade -= 1.0 / (0.005 * sr);
+                if (fade <= 0.0) { fade = 0.0; applyPending(); }
+            }
+            else if (fade < 1.0 && tIdx >= fadeFrom) fade = std::min (1.0, fade + 1.0 / (0.005 * sr));
+            const double l = clean (in[0]), r = n >= 2 ? clean (in[1]) : l;
+            { const double a = std::min (8.0, std::max (std::abs (l), std::abs (r))); followEnv += (a - followEnv) * (a > followEnv ? 1.0 - fCa : 1.0 - fCr); }
             if ((capture.armed || capture.recording) && capture.process (0.5 * (l + r), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
             if (motion == 1) { motionPh += motionRate / sr; if (motionPh > 1.0e6) motionPh = 0.0; motionAng = std::fmod (motionPh, 1.0) * 360.0; if ((tIdx & 255) == 0) placeStreams(); }
             else if (motionAng != 0.0) { motionAng = 0.0; placeStreams(); }
 
             const int64_t t = tIdx++;
             inL[(size_t) (t % N)] = l; inR[(size_t) (t % N)] = r;
-            if (os > 2) for (int c = 2; c < n; ++c) inX[(size_t) c][(size_t) (t % N)] = std::isfinite (in[c]) ? in[c] : 0.0;
-            if ((t + 1) % hop == 0) frame (t);
+            if (os > 2) for (int c = 2; c < n; ++c) inX[(size_t) c][(size_t) (t % N)] = clean (in[c]);
+            if (wantOv != overlapOpt && ! pending && (t + 1) % (N / 4) == 0) changeHop (t);
+            else if ((t + 1) % hop == 0) frame (t);
 
             double wet[8] = {}, dry[8] = {};
             const int64_t o = t - (N - 1);
@@ -148,12 +168,25 @@ namespace tpr
                 else for (int c = 0; c < 8; ++c) { wet[c] = olaX[(size_t) c][idx]; olaX[(size_t) c][idx] = 0.0; }
                 dry[0] = inL[idx]; dry[1] = inR[idx];
                 if (os > 2) for (int c = 2; c < n; ++c) dry[c] = inX[(size_t) c][idx];
+                if (drain > 0)
+                {
+                    --drain;
+                    if (os > 2) { wet[0] += olaL[idx]; wet[1] += olaR[idx]; olaL[idx] = 0.0; olaR[idx] = 0.0; }
+                    else for (int c = 0; c < 8; ++c)                             // (a stereo track has no other speakers: what is left in them is folded in)
+                    {
+                        const double y = olaX[(size_t) c][idx]; olaX[(size_t) c][idx] = 0.0;
+                        if (c == 2) { wet[0] += 0.70710678 * y; wet[1] += 0.70710678 * y; }
+                        else if (c != 3) wet[c & 1] += (c < 2 ? 1.0 : 0.70710678) * y;
+                    }
+                }
             }
             outG += (tOut - outG) * (1.0 - cOut);
+            mixG = std::abs (mix - mixG) < 1.0e-6 ? mix : mixG + (mix - mixG) * (1.0 - cOut);
             double peak = 0.0;
             for (int c = 0; c < 8; ++c)
             {
-                double y = c < n ? ((1.0 - mix) * dry[c] + mix * wet[c]) * outG : 0.0;
+                double y = c < n ? ((1.0 - mixG) * dry[c] + mixG * wet[c]) * outG : 0.0;
+                if (fade < 1.0) y *= fade;
                 if (! std::isfinite (y)) y = 0.0;
                 out[c] = y; peak = std::max (peak, std::abs (y));
             }
@@ -166,15 +199,16 @@ namespace tpr
         void fillView (View& vw) const
         {
             vw = view;
+            vw.loudRef = prm[pLdRel] > 0.5f ? (float) peakLv : 0.0f;             // what the Loud Split's two levels are measured from (dB)
             vw.mode = mode; vw.slots = outSlots; vw.motionAngle = (float) motionAng; vw.armed = capture.armed; vw.recording = capture.recording;
             vw.captures = capture.captures; vw.memVersion = memVersion;
             {
-                const int mat = std::clamp ((int) std::lround (prm[pMaterial]), 0, 6); const double amount = prm[pMatAmount] * 0.01;
+                const double amount = curveMat > 0 ? prm[pMatAmount] * 0.01 : 0.0;
                 for (int s = 0; s < kStreams; ++s)
                 {
                     vw.layer[(size_t) s] = (float) layerMul[(size_t) s];
                     for (int b = 0; b < kDisp; ++b)
-                        vw.matDb[(size_t) s][(size_t) b] = mat > 0 ? (float) (amount * prm[(size_t) (pMatS0 + s)] * 0.01 * matResp (mat, prm[pMatSize] * 0.01, prm[pMatDamp] * 0.01, std::sqrt (dispLo[(size_t) b] * dispHi[(size_t) b]))) : 0.0f;
+                        vw.matDb[(size_t) s][(size_t) b] = curveMat > 0 ? (float) (amount * prm[(size_t) (pMatS0 + s)] * 0.01 * curveDisp[(size_t) b]) : 0.0f;
                 }
                 vw.intens = (float) (follow > 0.0 ? intensEff : prm[pIntens] * 0.01);
                 vw.intensEff = vw.intens; vw.follow = (float) follow; vw.envLevel = (float) envLevel01();
@@ -220,10 +254,27 @@ namespace tpr
 
         static double ss (double x) { x = std::clamp (x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 
+        // a broken sample (NaN, infinity, 1e30) must not stay in the followers
+        static double clean (double x) { return std::isfinite (x) ? std::clamp (x, -1000.0, 1000.0) : 0.0; }
+
+        void applyPending()
+        {
+            pending = false;
+            if (wantQ != quality || (wantOv != overlapOpt && tIdx == 0)) { overlapOpt = wantOv; configure (wantQ); }
+        }
+        // a new Overlap while playing: no gap. Called where both spacings have a frame; that frame is weighed with the mean of the two, so the windows
+        // still add up (to a fraction of a dB while the change passes)
+        void changeHop (int64_t t)
+        {
+            const int h0 = hop, h1 = N / (wantOv == 0 ? 4 : 8);
+            hopW = 0.5 * (h0 + h1); frame (t);
+            overlapOpt = wantOv; hop = h1; hopW = h1;
+        }
+
         void configure (int q)
         {
             quality = q;
-            N = q == 0 ? 1024 : (q == 1 ? 2048 : 4096); hop = N / (overlapOpt == 0 ? 4 : 8); K = N / 2;                  // 87.5 % overlap: each bin's share changes in smaller steps, so muting or soloing does not warble
+            N = (q == 0 ? 1024 : (q == 1 ? 2048 : 4096)) << rateShift; hop = N / (overlapOpt == 0 ? 4 : 8); hopW = hop; K = N / 2;                  // 87.5 % overlap: each bin's share changes in smaller steps, so muting or soloing does not warble
             fft.init (N);
             win.assign ((size_t) N, 0.0);
             for (int i = 0; i < N; ++i) win[(size_t) i] = 0.5 - 0.5 * std::cos (6.283185307179586 * i / N);
@@ -244,8 +295,10 @@ namespace tpr
             for (int k = 1; k <= K; ++k) pos[(size_t) k] = std::clamp (std::log2 (std::max (k * binHz, 20.0) / 20.0) / std::log2 (20000.0 / 20.0), 0.0, 1.0);
             for (int b = 0; b < kDisp; ++b) { dispLo[(size_t) b] = 40.0 * std::pow (16000.0 / 40.0, (double) b / kDisp); dispHi[(size_t) b] = 40.0 * std::pow (16000.0 / 40.0, (double) (b + 1) / kDisp); }
             for (auto& v : sg) v.assign ((size_t) K + 1, 1.0);
+            for (auto& v : mg) v.assign ((size_t) K + 1, 1.0);
+            curve.assign ((size_t) K + 1, 0.0); curveKey.fill (-1.0); mgAmt.fill (0.0); drain = 0;
             gActive = false; buildGains();
-            first = true; tIdx = 0;
+            first = true; tIdx = 0; fadeFrom = N - 1;
         }
 
         void derive()
@@ -288,9 +341,10 @@ namespace tpr
             {
                 for (int c = 0; c < 8; ++c) pa[(size_t) s][c] = pb[(size_t) s][c] = 0.0;
                 const double g = streamGain[(size_t) s], pan = streamPan[(size_t) s];
-                const int d = std::clamp ((int) std::lround (prm[pDest0 + s]), 0, 3);
+                int d = std::clamp ((int) std::lround (prm[pDest0 + s]), 0, 3);
+                if (2 * d + 1 >= outSlots) d = 0;                                 // a pair this track does not have (Out 7-8 on 5.1): the Main Mix, as on a stereo track
                 if (g == 0.0) continue;
-                if (d == 0 || outSlots < 6)
+                if (d == 0)
                 {
                     if (outSlots <= 2)
                     {
@@ -304,7 +358,6 @@ namespace tpr
                 else
                 {
                     const int c1 = 2 * d, c2 = 2 * d + 1;
-                    if (c2 >= outSlots) continue;
                     pa[(size_t) s][c1] = g * (pan > 0.0 ? 1.0 - pan : 1.0); pb[(size_t) s][c2] = g * (pan < 0.0 ? 1.0 + pan : 1.0);
                 }
             }
@@ -317,9 +370,13 @@ namespace tpr
         static double matResp (int mat, double size01, double damp01, double f)
         {
             if (mat <= 0 || mat > 6) return 0.0;
+            return std::clamp (matRaw (mat, size01, damp01, f) - matLevel (mat, size01, damp01), -40.0, 18.0);
+        }
+        static double matLevel (int mat, double size01, double damp01)
+        {
             double p = 0.0;
             for (int i = 0; i < 32; ++i) p += std::pow (10.0, 0.1 * matRaw (mat, size01, damp01, 100.0 * std::pow (80.0, i / 31.0)));
-            return std::clamp (matRaw (mat, size01, damp01, f) - 10.0 * std::log10 (p / 32.0), -40.0, 18.0);
+            return 10.0 * std::log10 (p / 32.0);
         }
         static double matRaw (int mat, double size01, double damp01, double f)
         {
@@ -356,21 +413,38 @@ namespace tpr
                 for (int k = 0; k <= K; ++k) v[(size_t) k] = layerMul[(size_t) s] * m[(size_t) k];
             }
         }
+        // The material's curve (dB per bin, before the amounts) is worked out only when the material, its size or its damping moves, and a stream's gains
+        // only when its amount or the curve does: it is by far the dearest part of a frame.
+        void buildCurve (int mat, double size, double damp)
+        {
+            const std::array<double, 3> key { (double) mat, size, damp };
+            if (key == curveKey) return;
+            curveKey = key; curveMat = mat; mgAmt.fill (-1.0);
+            const double binHz = sr / N, lev = mat > 0 ? matLevel (mat, size, damp) : 0.0;
+            for (int k = 0; k <= K; ++k) curve[(size_t) k] = mat > 0 ? std::clamp (matRaw (mat, size, damp, std::max (1.0, k * binHz)) - lev, -40.0, 18.0) : 0.0;
+            for (int b = 0; b < kDisp; ++b) curveDisp[(size_t) b] = matResp (mat, size, damp, std::sqrt (dispLo[(size_t) b] * dispHi[(size_t) b]));
+        }
         void buildGains()
         {
+            gainsDirty = false;
             const int mat = std::clamp ((int) std::lround (prm[pMaterial]), 0, 6);
-            const double amount = prm[pMatAmount] * 0.01, size = prm[pMatSize] * 0.01, damp = prm[pMatDamp] * 0.01, binHz = sr / N;
+            const double amount = prm[pMatAmount] * 0.01;
             bool any = false;
             for (int s = 0; s < kStreams; ++s) { layerMul[(size_t) s] = layerFor (s); if (layerMul[(size_t) s] != 1.0) any = true; }
             const bool matOn = mat > 0 && amount > 0.0;
             gActive = any || matOn || follow > 0.0;
+            buildCurve (mat, prm[pMatSize] * 0.01, prm[pMatDamp] * 0.01);
             if (! gActive) return;
             for (int s = 0; s < kStreams; ++s)
             {
-                auto& v = sg[(size_t) s]; if ((int) v.size() != K + 1) v.assign ((size_t) K + 1, 1.0);
-                const double a = amount * prm[(size_t) (pMatS0 + s)] * 0.01;
-                auto& m = mg[(size_t) s]; if ((int) m.size() != K + 1) m.assign ((size_t) K + 1, 1.0);
-                for (int k = 0; k <= K; ++k) { m[(size_t) k] = matOn && a > 0.0 ? sk::dbToLin (a * matResp (mat, size, damp, std::max (1.0, k * binHz))) : 1.0; v[(size_t) k] = layerMul[(size_t) s] * m[(size_t) k]; }
+                const double a = matOn ? amount * prm[(size_t) (pMatS0 + s)] * 0.01 : 0.0;
+                auto& v = sg[(size_t) s]; auto& m = mg[(size_t) s];
+                if (a != mgAmt[(size_t) s])
+                {
+                    mgAmt[(size_t) s] = a;
+                    for (int k = 0; k <= K; ++k) m[(size_t) k] = a > 0.0 ? sk::dbToLin (a * curve[(size_t) k]) : 1.0;
+                }
+                for (int k = 0; k <= K; ++k) v[(size_t) k] = layerMul[(size_t) s] * m[(size_t) k];
             }
         }
 
@@ -378,6 +452,7 @@ namespace tpr
         void frame (int64_t t)
         {
             const double dt = (double) hop / sr, binHz = sr / N;
+            if (gainsDirty) buildGains();
             if (follow > 0.0 && gActive) followLayers();
             const int64_t base = t + 1 - N; frameBase = base;
             for (int i = 0; i < N; ++i)
@@ -392,11 +467,16 @@ namespace tpr
                 const double zr = re[(size_t) k], zi = im[(size_t) k], cr = re[(size_t) kk], ci = -im[(size_t) kk];
                 xlr[(size_t) k] = 0.5 * (zr + cr); xli[(size_t) k] = 0.5 * (zi + ci);
                 xrr[(size_t) k] = 0.5 * (zi - ci); xri[(size_t) k] = -0.5 * (zr - cr);
-                mag[(size_t) k] = std::hypot (0.5 * (xlr[(size_t) k] + xrr[(size_t) k]), 0.5 * (xli[(size_t) k] + xri[(size_t) k]));
+                // how loud the bin is: the middle, or the sides where they are louder (a wide sound, or one with a side turned over, cancels in the middle and
+                // would count as silence)
+                const double mr = 0.5 * (xlr[(size_t) k] + xrr[(size_t) k]), mi = 0.5 * (xli[(size_t) k] + xri[(size_t) k]);
+                const double dr = 0.5 * (xlr[(size_t) k] - xrr[(size_t) k]), di = 0.5 * (xli[(size_t) k] - xri[(size_t) k]);
+                mag[(size_t) k] = dr * dr + di * di > mr * mr + mi * mi ? std::hypot (dr, di) : std::hypot (mr, mi);
             }
             // a sound level per bin in dB (a full-scale sine is N / 4 in this window)
             for (int k = 0; k <= K; ++k) lm[(size_t) k] = 20.0 * std::log10 (mag[(size_t) k] / (0.25 * N) + 1.0e-9);
 
+            if (mode != smMode && smMode >= 0) first = true;                      // the followers of this mode are as old as its last use: they start from the sound now
             const int nS = kStreamCount[mode];
             for (int s = 0; s < kStreams; ++s) std::fill (wts[(size_t) s].begin(), wts[(size_t) s].end(), 0.0);
             switch (mode)
@@ -446,10 +526,10 @@ namespace tpr
                 im[(size_t) k] = g1 * li + g2 * rr;
             }
             fft.run (re.data(), im.data(), true);
-            const double scale = 1.0 / (0.375 * N * ((double) N / hop));      // the Hann squared adds up to 3/8 x (N / hop) over the overlapping frames
-            for (int i = 0; i < N; ++i)
+            const double scale = 1.0 / (0.375 * N * ((double) N / hopW));     // the Hann squared adds up to 3/8 x (N / hop) over the overlapping frames
+            for (int i = (int) std::max<int64_t> (0, -base); i < N; ++i)          // (before the first sample there is no place: it would come out a whole frame late)
             {
-                const size_t idx = (size_t) (((base + i) % N + N) % N);
+                const size_t idx = (size_t) ((base + i) % N);
                 olaL[idx] += re[(size_t) i] * win[(size_t) i] * scale;
                 olaR[idx] += im[(size_t) i] * win[(size_t) i] * scale;
             }
@@ -475,10 +555,10 @@ namespace tpr
                     re[(size_t) k] = o1r - o2i; im[(size_t) k] = o1i + o2r;
                 }
                 fft.run (re.data(), im.data(), true);
-                const double scale = 1.0 / (0.375 * N * ((double) N / hop));
-                for (int i = 0; i < N; ++i)
+                const double scale = 1.0 / (0.375 * N * ((double) N / hopW));
+                for (int i = (int) std::max<int64_t> (0, -base); i < N; ++i)
                 {
-                    const size_t idx = (size_t) (((base + i) % N + N) % N);
+                    const size_t idx = (size_t) ((base + i) % N);
                     olaX[(size_t) c1][idx] += re[(size_t) i] * win[(size_t) i] * scale;
                     olaX[(size_t) c2][idx] += im[(size_t) i] * win[(size_t) i] * scale;
                 }
@@ -657,6 +737,8 @@ namespace tpr
         double sr = 48000.0;
         std::array<std::vector<double>, kStreams> prevW;
         double shareA = 0.4; bool snapShares = true; int smMode = -1;
+        int rateShift = 0, wantQ = 1, wantOv = 1, drain = 0; bool pending = false, gainsDirty = false; double hopW = 256.0, fade = 1.0, mixG = 1.0; int64_t fadeFrom = 0;
+        std::vector<double> curve; std::array<double, 3> curveKey { -1.0, -1.0, -1.0 }; std::array<double, kDisp> curveDisp {}; int curveMat = 0; std::array<double, kStreams> mgAmt {};
         // page 2
         int overlapOpt = 1, outSlots = 2, motion = 0; int64_t frameBase = 0;
         double shareMs = 10.0, binSm = 0.0, bleed = 0.0, edgeP = 1.0, motionRate = 0.17, motionPh = 0.0, motionAng = 0.0, distance = 1.0, rearLin = 1.0;

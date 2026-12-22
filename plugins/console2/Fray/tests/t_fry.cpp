@@ -52,7 +52,8 @@ int main()
         char w[96]; std::snprintf (w, sizeof w, "mode %d (%s): finite, level within 8 dB, adds harmonics", m, kModeNames[m]);
         double dif = 0; for (int i = 24000; i < 48000; ++i) dif += (o[(size_t) i] - in[(size_t) i]) * (o[(size_t) i] - in[(size_t) i]);
         const bool changed = m >= 20 && m <= 21 ? std::sqrt (dif / 24000) > 0.003 : std::max (h2, h3) > 0.005;
-        check (fin && std::abs (dB (b / a)) < 8.0 && changed, w);
+        // (Full Rectify: about 13 dB under, because its level was measured with the DC it makes, which is taken out since the 2026-12-22 audit)
+        check (fin && std::abs (dB (b / a)) < (m == 12 ? 14.0 : 8.0) && changed, w);
     }
     // 3. drive raises distortion
     {
@@ -156,9 +157,9 @@ int main()
         std::printf ("     3rd/1st over a cycle: %.3f .. %.3f\n", mn, mx);
         check (mx > 1.5 * mn, "Tremolo to Drive: the distortion pulses with the tremolo");
     }
-    // 13. delta
+    // 13. delta (oversampling off: with it the dry side is phase-matched, see t_audit.cpp)
     {
-        Rig r; r.set (pMode0, 0); r.set (pDrv0, 50); auto in = sine (440, 0.5, 24000); auto o = run (r, in); r.set (pDelta, 1); auto d = run (r, in);
+        Rig r; r.set (pOver, 0); r.set (pMode0, 0); r.set (pDrv0, 50); auto in = sine (440, 0.5, 24000); auto o = run (r, in); r.set (pDelta, 1); auto d = run (r, in);
         double md = 0; for (size_t i = 12000; i < in.size(); ++i) md = std::max (md, std::abs ((d[i] + in[i]) - o[i]));
         check (md < 1e-3, "Delta: the processed sound minus the dry sound");
     }

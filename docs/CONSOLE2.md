@@ -21,7 +21,7 @@ Not done: a batch pass over a folder, loudness targets beyond Safe Export.
 - **Tremolo:** Sine, Triangle, Square, Saw Up / Down, Opto (fast attack, slow fade), Harmonic (lows and highs swing against each other), Stutter Gate, Random Steps, Smooth Random, Ducker (the sound ducks after its own loud hits), Engine, Power Fail (a wobble that slows and dies, over and over). Rate or Sync (note value, locked to the host position), Depth, Shape (wave skew, or the on-width for Square and Stutter). Order: Drive then Tremolo, or Tremolo then Drive.
 - **Tremolo to Drive / Follow / Bias:** the tremolo or the sound's own level move the drive; Bias pushes the wave off centre for even harmonics (DC removed).
 - **Damage and Seed:** Damage adds drive to every band and random dropouts (2 to 40 ms dips, more often as it rises). Random modes and dropouts are functions of the Seed: same seed, same pattern.
-- **Surround:** every channel is driven alone. Spread offsets the tremolo phase per speaker: stereo, the right lags the left; 5.1 / 7.1, it travels L, C, R, rear, side (360 = one turn). LFE untouched unless switched on. No latency.
+- **Surround:** every channel is driven alone. Spread offsets the tremolo phase per speaker: stereo, the right leads the left; 5.1 / 7.1, it travels L, C, R, rear, side (360 = one turn). LFE untouched unless switched on. No latency.
 Not done: a modulation matrix, per-band tremolo, a Course / one-dial render of the whole journey from clean to broken.
 
 ## Vault (1.0.0): reverb

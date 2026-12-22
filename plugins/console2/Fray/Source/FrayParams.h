@@ -138,8 +138,8 @@ namespace fry
             { "Stutter Gate",     { { pTrMode, 7 }, { pTrSync, 1 }, { pTrNote, 5 }, { pTrDepth, 100 }, { pTrShape, 35 } } },
             { "Random Steps",     { { pTrMode, 8 }, { pTrRate, 7 }, { pTrDepth, 80 }, { pTrShape, 40 } } },
             { "Sidechain Pump",   { { pTrMode, 10 }, { pTrDepth, 70 }, { pTrRate, 2 }, { pTrShape, 60 } } },
-            { "Engine Idle",      { { pTrMode, 11 }, { pTrRate, 9 }, { pTrDepth, 45 }, { pMode0, 1 }, { pDrv0, 30 }, { pBias, 25 }, { pHealth, 80 }, { pHDrive, 50 }, { pHTrem, 60 }, { pHRate, 55 }, { pHTrMode, 11 }, { pHGlide, 600 }, { pTrToDrv, 25 }, { pTrShape, 45 }, { pHOut, -3 } } },
-            { "Power Failing",    { { pTrMode, 12 }, { pTrRate, 6 }, { pTrDepth, 85 }, { pMode0, 20 }, { pDrv0, 25 }, { pDamage, 40 }, { pFollow, -40 }, { pHealth, 70 }, { pHDrive, 40 }, { pHTrem, 70 }, { pHRate, 30 }, { pHTrMode, 12 }, { pHOut, -6 }, { pHGlide, 1200 }, { pBias, 11 }, { pTrToDrv, 25 }, { pTrShape, 45 } } },
+            { "Engine Idle",      { { pTrMode, 11 }, { pTrRate, 9 }, { pTrDepth, 45 }, { pMode0, 1 }, { pDrv0, 30 }, { pBias, 25 }, { pHealth, 80 }, { pHDrive, 50 }, { pHTrem, 60 }, { pHRate, 55 }, { pHTrMode, 12 }, { pHGlide, 600 }, { pTrToDrv, 25 }, { pTrShape, 45 }, { pHOut, -3 } } },
+            { "Power Failing",    { { pTrMode, 12 }, { pTrRate, 6 }, { pTrDepth, 85 }, { pMode0, 20 }, { pDrv0, 25 }, { pDamage, 40 }, { pFollow, -40 }, { pHealth, 70 }, { pHDrive, 40 }, { pHTrem, 70 }, { pHRate, 30 }, { pHTrMode, 13 }, { pHOut, -6 }, { pHGlide, 1200 }, { pBias, 11 }, { pTrToDrv, 25 }, { pTrShape, 45 } } },
             { "Pulsing Distortion", { { pMode0, 3 }, { pDrv0, 45 }, { pTrMode, 0 }, { pTrRate, 3 }, { pTrDepth, 30 }, { pTrToDrv, 80 }, { pBias, 15 }, { pTrShape, 60 }, { pTrSpread, 60 } } },
             { "Breathing Drive",  { { pMode0, 1 }, { pDrv0, 40 }, { pFollow, 70 }, { pBias, 20 }, { pTone, -8 } } },
             { "Rotating Trem",    { { pTrMode, 0 }, { pTrRate, 3 }, { pTrDepth, 70 }, { pTrSpread, 300 }, { pTrShape, 60 } } },
@@ -193,8 +193,8 @@ namespace fry
             case pTrSync:   return "Locks the tremolo to the song's tempo, with the note value you choose.";
             case pTrNote:   return "The note value when Sync is on.";
             case pTrDepth:  return "How deep the tremolo is. 0 is off.";
-            case pTrShape:  return "Reshapes the wave: for Square and Stutter the width of the on part, for others how soft or sharp the swing is.";
-            case pTrSpread: return "How far the tremolo is out of step from speaker to speaker. On stereo, the right is that far behind the left; on a surround track the tremolo travels round the room (360 is a full turn). 0 moves every channel together.";
+            case pTrShape:  return "Reshapes the wave: for Square and Stutter Gate the width of the on part, for Sine, Triangle and the Saws how soft or sharp the swing is. The other modes do not use it.";
+            case pTrSpread: return "How far the tremolo is out of step from speaker to speaker. On stereo, the right is that far ahead of the left; on a surround track the tremolo travels round the room (360 is a full turn). 0 moves every channel together.";
             case pTrToDrv:  return "Lets the tremolo move the drive, so the distortion pulses with it. Negative: the distortion grows as the sound dips.";
             case pX1:       return "Where the low band ends and the mid band begins (3 Bands).";
             case pX2:       return "Where the mid band ends and the high band begins (3 Bands).";
@@ -206,7 +206,7 @@ namespace fry
             case pHealth:   return "How healthy the thing is, from 100 (clean, nothing added) to 0 (broken). The four Health dials say what it does on the way: more drive, a tremolo, a faster tremolo and a lower level. One value for the game to drive.";
             case pHDrive:   return "How much extra drive Health adds in every band when it is at 0.";
             case pHTrem:    return "How much tremolo depth Health adds at 0.";
-            case pHRate:    return "How much faster the tremolo gets at Health 0 (up to three times).";
+            case pHRate:    return "How much faster the tremolo gets at Health 0 (up to three times). With Sync on the tremolo stays on the beat and this does nothing.";
             case pHOut:     return "The level at Health 0, so a broken sound can sit lower (or a little higher) in the mix.";
             case pHGlide:   return "How slowly Health's changes follow the value, so a drop in health is a slide and not a jump.";
             case pHTrMode:  return "The tremolo Health brings in as it falls. As Set uses the mode on the main page; the others swap it, for instance a Stutter Gate for a dying radio.";

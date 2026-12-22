@@ -145,9 +145,11 @@ int main()
         bool ok = true; double worst = -200;
         for (int shp = 0; shp < 5; ++shp) { Rig r; r.set (pShape, (float) shp); r.set (pDetune, 60); const double lv = hf (r, 4.0 * 4.0 * 62.0); std::printf ("  shape %d: %.1f dB\n", shp, lv); worst = std::max (worst, lv); if (lv > -45.0) ok = false; }
         std::printf ("every shape, energy above 4 x Lock: worst %.1f dB\n", worst); check (ok, "no shape has energy above 4 x Lock");
-        ok = true; worst = -200; int cnt = 0;
-        for (size_t k = 0; k < presets().size(); ++k) { Rig r; r.preset ((int) k); if (r.v[pClick] > 0 || r.v[pAir] > 0 || r.v[pMode] == 1) continue; const double lv = hf (r, 1200.0 * 1.0); ++cnt; if (lv > worst) worst = lv; if (lv > -45.0) { ok = false; std::printf ("  preset %zu %s: %.1f dB\n", k, presets()[k].name, lv); } }
-        std::printf ("%d presets without Click and Air, worst %.1f dB above 1.2 kHz\n", cnt, worst); check (ok, "no preset without Click and Air has energy above 1.2 kHz");
+        ok = true; worst = -200; int cnt = 0; double worstP = -200;
+        for (size_t k = 0; k < presets().size(); ++k) { Rig r; r.preset ((int) k); if (r.v[pClick] > 0 || r.v[pAir] > 0 || r.v[pMode] == 1) continue; const double punched = hf (r, 1200.0); Rig q; q.preset ((int) k); q.set (pPunch, 0); const double lv = hf (q, 1200.0); ++cnt; worst = std::max (worst, lv); worstP = std::max (worstP, punched);
+            // Punch (1.7.0) opens the lock up to 1.6 kHz for the first moment of a hit, on purpose: the tone itself is judged with Punch at 0
+            if (lv > -45.0 || punched > -40.0) { ok = false; std::printf ("  preset %zu %s: %.1f dB\n", k, presets()[k].name, lv); } }
+        std::printf ("%d presets without Click and Air, above 1.2 kHz: worst %.1f dB with Punch 0, %.1f dB with its own Punch\n", cnt, worst, worstP); check (ok, "no preset without Click and Air has energy above 1.2 kHz (-45 dB; -40 dB with its Punch)");
     }
     // 8. velocity
     {
