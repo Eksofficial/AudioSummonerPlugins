@@ -164,7 +164,7 @@ Each plugin has a new `tests/t_audit.cpp`, the kit `tests/t_kit_audit.cpp` (58 c
   - Monitor key (consoles, Sanctum, Trim): quad and 5.0 tracks are heard with their centre and surrounds. Distance (consoles, Sanctum) is right from the first sample of a bounce, and no old room sound comes back.
 
 ### Hollow 1.24.1 (2026-12-22): furnished rooms
-- Stone Hall, Chapel, Crypt and Warehouse presets have people and furniture (Occupancy 40, 60, 40, 35 %): mid ring about 3.4, 2.3, 2.0 and 4.6 s at Character 100 (were 5.3, 4.0, 2.8, 9).
+- Stone Hall, Chapel, Crypt and Warehouse presets have people and furniture (Occupancy 40, 60, 40, 35 %): mid ring about 3.4, 2.3, 2.0 and 4.6 s at Character 100 (were about 5.2, 3.7, 2.8, 9.1).
 
 ### Masonry 1.25.0, Hollow 1.24.0, Atlas 1.26.0 (2026-12-22): materials that sound apart; wall and object thickness; door materials; one preset list
 - **Material Character** (all three, 0 to 100 %): 0 is the measured absorption table, 100 a game table pushed apart (`SkRoom.h`). New instances open at 100; saved sessions stay at 0. It changes reverb and reflections, not what gets through walls and doors.
