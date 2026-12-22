@@ -211,7 +211,7 @@
    "title": "Recent changes",
    "bullets": [
     "A Light look for the window, warm parchment with the pixel scene left dark: the LIGHT MODE button in the settings drawer (1.17.0).",
-    "A broken sample arriving from another plugin no longer gets stuck in this one (1.17.1).",
+    "With Lock random on, playback uses your project's tempo from its first moment (1.17.1).",
     "The swing, hurt, whirl and potion noise bursts fade out instead of stopping dead (1.16.0)."
    ]
   },
