@@ -946,7 +946,7 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
     sPreview.setVisible (true);
     modeSwitch.setVisible (true);
     optionsButton.onClick = [this] { showOptions(); };
-    optionsButton.setTooltip ("Extra settings: centre speaker, stereo sources, number of bounces, LFE send.");
+    optionsButton.setTooltip ("Extra settings: centre speaker, stereo sources, what a stereo track gets, all channels, number of bounces, LFE send.");
 
     for (auto* b : { &linkButton, &allWallsButton })
         addChildComponent (*b);
@@ -954,9 +954,19 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
     allWallsButton.setTooltip ("Sets all six surfaces (four walls, floor and ceiling) to one material in one go. You can still change any of them after.");
     linkButton.onClick = [this]
     {
-        if (auto* l = proc.roomLink()) { l->setLinked (! l->linked()); linkButton.setButtonText (l->linked() ? "ROOM LINK: LINKED" : "ROOM LINK: UNLINKED"); }
+        if (auto* l = proc.roomLink())
+        {
+            auto m = l->menu();
+            m.setLookAndFeel (&fab::lnf());
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&linkButton),
+                             [safe = juce::Component::SafePointer<MasonryAudioProcessorEditor> (this)] (int r)
+                             {
+                                 if (safe == nullptr || r <= 0) return;
+                                 if (auto* side = safe->proc.roomLink()) side->pick (r);
+                             });
+        }
     };
-    linkButton.setTooltip ("Linked: the room (size, walls, positions, seed) is shared live with every other linked Masonry, Hollow and Atlas on this computer: change it in one and the others follow. Click to unlink this one.");
+    linkButton.setTooltip ("The room (size, walls, positions, distance, seed) is shared live with every Masonry, Hollow and Atlas in the same linked room on this computer: change it in one and the others follow. Click for the menu: unlink this one, put it in another room (up to eight, for different places in one project), or keep its own source and listener positions.");
 
     auto& s = proc.apvts;
     auto sl = [&] (const char* id, juce::Slider& c) { sliderAtts.push_back (std::make_unique<SliderAtt> (s, id, c)); };
@@ -1016,6 +1026,11 @@ void MasonryAudioProcessorEditor::showOptions()
     m.addItem (1, "Centre speaker", true, proc.raw (mp::UseCentre) > 0.5f);
     m.addItem (2, "Stereo sources (L and R one metre apart)", true, proc.raw (mp::Stereo) > 0.5f);
     m.addItem (3, "Physical surfaces (shared absorption table)", true, proc.raw (mp::Physical) > 0.5f);
+    m.addItem (4, "Hear all channels (centre and surrounds make reflections too)", true, proc.raw (mp::FeedAll) > 0.5f);
+    m.addSeparator();
+    m.addSectionHeader ("ON A STEREO TRACK");
+    const char* const wet[3] = { "Headphones, dry too (as before 1.23)", "Headphones (the dry sound stays as it is)", "Speakers (the dry sound stays as it is)" };
+    for (int i : { 1, 2, 0 }) m.addItem (40 + i, wet[i], true, (int) std::lround (proc.raw (mp::StereoWet)) == i);
     m.addSeparator();
     m.addSectionHeader ("BOUNCES");
     for (int i = 1; i <= 4; ++i) m.addItem (10 + i, "Up to " + juce::String (i), true, (int) std::lround (proc.raw (mp::MaxOrder)) == i);
@@ -1032,6 +1047,8 @@ void MasonryAudioProcessorEditor::showOptions()
                          if (r == 1) e.setParamGesture (mp::UseCentre, e.proc.raw (mp::UseCentre) > 0.5f ? 0.0f : 1.0f);
                          else if (r == 2) e.setParamGesture (mp::Stereo, e.proc.raw (mp::Stereo) > 0.5f ? 0.0f : 1.0f);
                          else if (r == 3) e.setParamGesture (mp::Physical, e.proc.raw (mp::Physical) > 0.5f ? 0.0f : 1.0f);
+                         else if (r == 4) e.setParamGesture (mp::FeedAll, e.proc.raw (mp::FeedAll) > 0.5f ? 0.0f : 1.0f);
+                         else if (r >= 40 && r <= 42) e.setParamGesture (mp::StereoWet, (float) (r - 40));
                          else if (r >= 11 && r <= 14) e.setParamGesture (mp::MaxOrder, (float) (r - 10));
                          else if (r >= 20 && r <= 23) e.setParamGesture (mp::LfeSend, lfe[r - 20]);
                      });
@@ -1053,7 +1070,7 @@ void MasonryAudioProcessorEditor::timerCallback()
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     if (presetBar.overrideName != proc.editorState.userPreset) { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); }
     undo.tick();
-    if (auto* l = proc.roomLink()) { const juce::String t = l->linked() ? "LINKED" : "UNLINKED"; if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
+    if (auto* l = proc.roomLink()) { const juce::String t = "ROOM LINK: " + l->label(); if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
     const bool slap = proc.raw (mp::Mode) > 0.5f;
     if (slap != shownSlap) { shownSlap = slap; applyModeLayout(); }
     undoButton.setEnabled (undo.canUndo());

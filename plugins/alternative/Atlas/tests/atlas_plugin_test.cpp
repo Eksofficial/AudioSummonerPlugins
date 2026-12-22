@@ -1,9 +1,8 @@
 // Atlas plugin-side audit harness (plain C++, no JUCE): parameter table, scenes (presets), help text, the live room-link mapping,
-// the multi-writer room lock, and the engine fed hostile parameter values. SYNTHETIC only.
+// and the engine fed hostile parameter values. SYNTHETIC only.
 // g++ -std=c++17 -O1 -g -fsanitize=address,undefined -I Common/Source/SummonerKit -I plugins/alternative/Atlas/Source plugins/alternative/Atlas/tests/atlas_plugin_test.cpp -o /tmp/atlas_plugin_test && /tmp/atlas_plugin_test
 #include "AtlasDsp.h"
 #include "AtlasRoomShare.h"
-#include "SkRoomPack.h"
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -84,7 +83,10 @@ struct FakeProc
     void set (int i, float x) { const auto& p = params()[i]; x = std::min (p.hi, std::max (p.lo, x)); if (p.kind != 0 || p.step >= 1.0f) x = std::round (x); else x = std::round (x * 100.0f) / 100.0f; v[(size_t) i] = x; }   // what the APVTS does: clamp, snap
 };
 
-static bool sameRoom (const sk::room::RoomData& a, const sk::room::RoomData& b) { return sk::roompack::same (a, b); }
+static bool sameRoom (const sk::room::RoomData& a, const sk::room::RoomData& b) { float x[9] = { a.w, a.d, a.h, a.srcX, a.srcY, a.srcZ, a.lisX, a.lisY, a.lisZ }, y[9] = { b.w, b.d, b.h, b.srcX, b.srcY, b.srcZ, b.lisX, b.lisY, b.lisZ };
+    for (int i = 0; i < 9; ++i) if (std::abs (x[i] - y[i]) > 0.01f) return false;
+    for (int i = 0; i < 6; ++i) if (a.material[i] != b.material[i]) return false;
+    return std::abs (a.distScale - b.distScale) < 0.01f; }
 
 // the mapping of 1.17.0 and before (AtlasProcessor.h), kept to show what the fix changed
 template <class Get> static void legacyRead (sk::room::RoomData& rd, Get get)
@@ -124,6 +126,16 @@ static void roomLink()
 
     std::printf ("  1.17.0 mapping: %d of %d shared rooms came back from Atlas as a different room (the fix: 0)\n", legacyBad, total);
 
+    // 1b. Masonry's Distance moves the source: Atlas shows it there and does not publish a different room back
+    for (float ds : { 0.5f, 2.0f, 4.0f })
+    {
+        FakeProc p;
+        sk::room::RoomData shared; shared.distScale = ds; shared.w = 20; shared.d = 14; shared.srcX = 5; shared.srcY = 4; shared.lisX = 12; shared.lisY = 9; sk::room::clamp (shared);
+        roomShareApply (shared, [&] (int i) { return p.get (i); }, [&] (int i, float x) { p.set (i, x); });
+        sk::room::RoomData cur = shared; roomShareRead (cur, [&] (int i) { return p.get (i); });
+        CHECK (sameRoom (cur, shared), "Distance %g: Atlas publishes a different room back", ds);
+    }
+
     // 2. a source the user put outside Room 1 stays where it is when the room changes
     {
         FakeProc p;
@@ -148,8 +160,7 @@ static void roomLink()
         const float bad[] = { NAN, INFINITY, -INFINITY, 1e30f, -1e30f, 0.0f, -5.0f };
         for (float b : bad)
         {
-            float rec[sk::roompack::kFloats]; for (auto& x : rec) x = b;
-            sk::room::RoomData rd; sk::roompack::unpack (rec, rd);
+            sk::room::RoomData rd; rd.w = rd.d = rd.h = rd.srcX = rd.srcY = rd.srcZ = rd.lisX = rd.lisY = rd.lisZ = rd.sizeScale = rd.distScale = b; sk::room::clamp (rd);
             FakeProc p;
             roomShareApply (rd, [&] (int i) { return p.get (i); }, [&] (int i, float x) { p.set (i, x); });
             for (int i = 0; i < kNumParams; ++i)
@@ -160,48 +171,6 @@ static void roomLink()
             CHECK (rd.material[0] >= 0 && rd.material[0] < sk::room::kNumMaterials, "hostile record: material %d", rd.material[0]);
         }
     }
-}
-
-//==================================================================================================================================
-// the room file's lock with two writers (two processes, or two hosts)
-static void roomLock()
-{
-    // threads stand for processes: each writes a record whose 20 floats are all the same number; a reader must never see a mixed one
-    sk::roompack::Shared sh; std::memset ((void*) &sh, 0, sizeof sh);
-    std::atomic<bool> stop { false };
-    std::atomic<long> torn { 0 }, reads { 0 }, writes { 0 };
-    auto writer = [&] (float base, uint64_t id)
-    {
-        float x = base;
-        while (! stop.load())
-        {
-            float v[sk::roompack::kFloats]; for (auto& f : v) f = x;
-            if (sk::roompack::writeLocked (sh, id, v, 1000, [] (int64_t) { return true; })) ++writes;
-            x += 1.0f;
-        }
-    };
-    auto reader = [&]
-    {
-        while (! stop.load())
-        {
-            float v[sk::roompack::kFloats]; uint64_t w; int32_t ver;
-            if (sk::roompack::readLocked (sh, v, w, ver)) { ++reads; for (int i = 1; i < sk::roompack::kFloats; ++i) if (v[i] != v[0]) { ++torn; break; } }
-        }
-    };
-    std::thread a (writer, 0.0f, 1), b (writer, 1.0e6f, 2), c (writer, 2.0e6f, 3), r1 (reader), r2 (reader);
-    std::this_thread::sleep_for (std::chrono::milliseconds (400));
-    stop = true; a.join(); b.join(); c.join(); r1.join(); r2.join();
-    CHECK (torn.load() == 0, "%ld of %ld reads were torn with three writers", torn.load(), reads.load());
-    CHECK (writes.load() > 100 && reads.load() > 100, "lock test did no work (%ld writes, %ld reads)", writes.load(), reads.load());
-    CHECK ((sh.seq.load() & 1u) == 0, "lock left odd");
-    CHECK (sh.version == (int32_t) writes.load(), "version %d vs %ld writes", sh.version, writes.load());
-
-    // a writer that died mid-write leaves the lock odd: a stale heartbeat lets the next one take it over; a live one does not
-    sh.seq.store (7); sh.beat.store (100);
-    float v[sk::roompack::kFloats]; for (auto& f : v) f = 5.f;
-    CHECK (! sk::roompack::writeLocked (sh, 9, v, 1000, [] (int64_t) { return true; }), "took a lock held by a live writer");
-    CHECK (sk::roompack::writeLocked (sh, 9, v, 1000, [] (int64_t) { return false; }), "could not take over a dead writer's lock");
-    CHECK ((sh.seq.load() & 1u) == 0 && sh.v[3] == 5.f, "takeover left the record odd or unwritten");
 }
 
 //==================================================================================================================================
@@ -315,7 +284,7 @@ static void tail()
 
 int main (int argc, char**)
 {
-    paramTable(); scenes(); help(); roomLink(); roomLock();
+    paramTable(); scenes(); help(); roomLink();
     if (argc > 1) { tail(); hostile(); }   // slow (about a minute): pass any argument
     std::printf (fails ? "%d FAILED\n" : "all plugin-side checks passed\n", fails);
     return fails ? 1 : 0;

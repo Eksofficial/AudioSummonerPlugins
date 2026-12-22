@@ -327,16 +327,31 @@ public:
 
     int getLatencySamples() const { return 0; }
 
+    // Seconds from an input to the last thing the engine plays for these settings (the host's tail length).
+    static double tailSeconds (const Params& p, double bpm)
+    {
+        const double pre = std::clamp ((double) p.preDelayMs, 0.0, 250.0) * 0.001;
+        if (p.mode == ModeSlapback)
+        {
+            const double t1 = p.slapSync ? slapNoteBeats (p.slapNote) * 60.0 / std::clamp (bpm, 20.0, 999.0) : 2.0 * p.slapDistM / kSpeedOfSound;
+            const double t2 = p.slap2On ? 2.0 * p.slap2DistM / kSpeedOfSound : 0.0;
+            const double n = p.slapRepeats > 0.0f ? 7.0 : 1.0;
+            return std::clamp (pre + n * std::clamp (std::max (t1, t2), 0.002, 4.0) + 0.1, 0.2, 11.0);
+        }
+        return std::clamp (pre + p.fadeOutMs * 0.001 * std::max (1.0f, p.giant) + 0.1, 0.2, 11.0);
+    }
+
     //--------------------------------------------------------------------------
     void prepare (double sampleRate, int /*maxBlock*/)
     {
         sr_ = sampleRate > 1000.0 ? sampleRate : 48000.0;
-        const size_t need = (size_t) std::ceil (4.6 * sr_) + 16;
+        const size_t need = (size_t) std::ceil (7.4 * sr_) + 16;   // seven echoes off a wall 170 m away end at 6.94 s, plus 250 ms of pre-delay (2026-12-22: it was 4.6 s and the last echoes piled up at its end)
         size_t n = 1;
         while (n < need) n <<= 1;
         for (auto& l : line_) l.assign (n, 0.f);
         mask_ = (uint32_t) (n - 1);
         maxDelay_ = (double) (n - 16);
+        shLo_ = sk::room::onePole (sk::room::kShelfLoHz, sr_); shHi_ = sk::room::onePole (sk::room::kShelfHiHz, sr_);
         geomEvery_ = std::max (1, (int) std::lround (0.0025 * sr_ / P));
         prepared_ = true;
         reset();
@@ -417,7 +432,7 @@ public:
 
     void setTransport (double bpm, bool playing)
     {
-        if (std::isfinite (bpm) && bpm > 1.0 && bpm != bpm_)
+        if (std::isfinite (bpm) && bpm > 1.0 && std::clamp (bpm, 20.0, 999.0) != bpm_)
         {
             bpm_ = std::clamp (bpm, 20.0, 999.0);
             if (p_.slapSync) dirty_ = true;
@@ -547,6 +562,7 @@ private:
         float gm = 0.f, pm[7] = {}, lpm = 1.f, hpm = 0.f, mixM = 0.f;   // first smoothing stage (two-pole smoothing: no slope jumps)
         // diffusion micro-read (room taps): offset (samples) and relative level
         double tOff = 0.0, offS = 0.0, offE = 0.0; float tMix = 0.f, mixS = 0.f, mixE = 0.f;
+        float tSh[3] = { 1.f, 0.f, 0.f }, shS[3] = { 1.f, 0.f, 0.f }, shE[3] = { 1.f, 0.f, 0.f }, shM[3] = { 1.f, 0.f, 0.f }, zShL = 0.f, zShH = 0.f;   // physical surfaces: two shelves (sk::room::fitShelves)
         int line = 0, group = 0;
     };
     struct DelayCfg { double k; double maxStep; double jump; };
@@ -681,6 +697,9 @@ private:
         }
         // per-image material constants and diffusion level jitter (change only on param edits)
         float refl[6], ifc[6], ihp[6], scat[6];
+        bool shelved[6] = {}, refit = shelfPhysical_ != p_.physical || shelfSr_ != sr_;   // the shelves are fitted again only when a surface changes
+        for (int w = 0; w < 6; ++w) refit = refit || shelfMat_[w] != p_.material[w];
+        if (refit) { shelfPhysical_ = p_.physical; shelfSr_ = sr_; std::memcpy (shelfMat_, p_.material, sizeof shelfMat_); }
         for (int w = 0; w < 6; ++w)
         {
             const auto& m = detail::material (p_.material[w]);
@@ -691,10 +710,11 @@ private:
             if (p_.physical && p_.material[w] != MatOpenAir)   // the shared table: reflectance and tone follow the absorption per band (Open air keeps its far-wall echo)
             {
                 const auto ps = sk::room::physicalSurface (p_.material[w]);
-                refl[w] = ps.reflectance; ifc[w] = 1.f / (ps.cutoffHz * ps.cutoffHz); ihp[w] = ps.hpHz * ps.hpHz;
+                refl[w] = ps.reflectance; ifc[w] = 0.f; ihp[w] = 0.f; shelved[w] = true;   // 1.23.0: its tone is the two shelves below (one low-pass and one high-pass per tap were up to 11 dB out after four bounces)
                 scat[w] = detail::kPhysScatter[std::clamp (p_.material[w], 0, kNumMaterials - 1)];   // how rough a material is, not the classic number
             }
         }
+        float refl0[6]; std::memcpy (refl0, refl, sizeof refl0);
         if (p_.material[5] == MatOpenAir) refl[5] = 0.f;   // 2026-12-14 audit: an open ceiling is the sky, it sends nothing back (the far-wall echo is for the four sides)
         const auto& tab = detail::images();
         for (int j = 0; j < detail::kNumImg; ++j)
@@ -711,6 +731,23 @@ private:
                 }
             imgRefl_[j] = rp; imgIfc_[j] = fsum; imgHp_[j] = std::sqrt (hsum);
             imgScat_[j] = nh > 0 ? ssum / (float) nh : 0.5f;
+            if (refit)
+            {
+                float* c = imgShelf_[j]; c[0] = 1.f; c[1] = c[2] = 0.f;
+                float tgt[sk::room::kAlphaBands]; bool any = false;
+                for (int b = 0; b < sk::room::kAlphaBands; ++b)
+                {
+                    tgt[b] = 1.f;
+                    for (int w = 0; w < 6; ++w)
+                        if (im.hits[w] && shelved[w])
+                        {
+                            any = true;
+                            const float rr = std::sqrt (std::max (0.f, 1.f - sk::room::materialAlpha7 (p_.material[w], b))) / std::max (1.0e-3f, refl0[w]);
+                            tgt[b] *= im.hits[w] == 1 ? rr : rr * rr;
+                        }
+                }
+                if (any) sk::room::fitShelves (tgt, sr_, c);
+            }
         }
         for (int i = 0; i < kRoomMain; ++i) jitGain_[i] = std::exp (uL_[i] * p_.diffuse * 0.23f);
         computeRoomTargets();
@@ -832,6 +869,7 @@ private:
             panRing (az_[si], h_[si], useC, s.tPan);
             s.tLp = lpCoef (ifcTot_[si]);
             s.tHp = imgHp_[si % kNumImg] > 0.f ? hpCoef (imgHp_[si % kNumImg]) : 0.f;   // per-material bass loss
+            std::memcpy (s.tSh, imgShelf_[si % kNumImg], sizeof s.tSh);
             // diffusion micro-tap on order 1-2 taps: a second read 1.5..12 ms later
             // through the same filter/pan, at 0.2..0.45 x diffuse of the tap level
             const int j = si % kNumImg;
@@ -872,9 +910,9 @@ private:
                 const int si = kSlapBase + w * 7 + k;
                 Slot& s = slots_[si];
                 s.group = 1;
-                const float lin = (wOn && g > 1e-5f) ? g : 0.f;
-                s.tGain = lin;
                 const double ms = p_.preDelayMs + (k + 1) * T * 1000.0;
+                const float lin = (wOn && g > 1e-5f && ms * 0.001 * sr_ <= maxDelay_) ? g : 0.f;   // an echo past the end of the line is dropped, not clamped to it
+                s.tGain = lin;
                 s.tDelay = msToSamples (ms);
                 const float ang = p_.slapWidth * pattern[k] * (w == 0 ? 1.f : -1.f);
                 detail::panRing (ang, 1.f, useC, s.tPan);
@@ -973,6 +1011,9 @@ private:
         s.dAs = s.dAe; s.dBs = s.dBe; s.xfs = s.xfe; s.gs = s.ge;
         s.offS = s.offE; s.mixS = s.mixE; s.lpS = s.lp;
         std::memcpy (s.ps, s.pe, sizeof s.ps);
+        std::memcpy (s.shS, s.shE, sizeof s.shS);
+        if (std::fabs (s.zShL) < 1e-15f) s.zShL = 0.f;
+        if (std::fabs (s.zShH) < 1e-15f) s.zShH = 0.f;
         if (std::fabs (s.zLp) < 1e-15f) s.zLp = 0.f;
         if (std::fabs (s.zHp) < 1e-15f) s.zHp = 0.f;
 
@@ -985,9 +1026,10 @@ private:
             std::memcpy (s.pe, s.tPan, sizeof s.pe);
             std::memcpy (s.pm, s.tPan, sizeof s.pm);
             s.lp = s.lpS = s.lpm = s.tLp; s.hp = s.hpm = s.tHp;
+            std::memcpy (s.shS, s.tSh, sizeof s.shS); std::memcpy (s.shE, s.tSh, sizeof s.shE); std::memcpy (s.shM, s.tSh, sizeof s.shM);
             s.offS = s.offE = s.tOff; s.mixS = s.mixE = s.mixM = s.tMix;
             if (snap_ || bankEntering) { s.gs = s.ge = s.gm = s.tGain; if (snap_) return; }
-            s.zLp = s.zHp = 0.f;
+            s.zLp = s.zHp = s.zShL = s.zShH = 0.f;
             if (bankEntering) return;
             s.gs = 0.f;
             s.gm = s.tGain * kG;
@@ -1002,6 +1044,7 @@ private:
         };
         sm2 (s.gm, s.ge, s.tGain);
         for (int k = 0; k < 7; ++k) sm2 (s.pm[k], s.pe[k], s.tPan[k]);
+        for (int k = 0; k < 3; ++k) sm2 (s.shM[k], s.shE[k], s.tSh[k]);
         sm2 (s.lpm, s.lp, s.tLp);
         sm2 (s.hpm, s.hp, s.tHp);
         sm2 (s.mixM, s.mixE, s.tMix);
@@ -1053,7 +1096,8 @@ private:
         const bool xf = ! (s.xfs < 0.f && s.xfe < 0.f);
         const bool hp = s.hp > 0.f;
         if (xf)            renderT<true, true> (s, o, len, fsLin, feLin, micro);
-        else if (micro)    renderT<false, true> (s, o, len, fsLin, feLin, true);
+        else if (micro && hp) renderT<false, true, true> (s, o, len, fsLin, feLin, true);
+        else if (micro)    renderT<false, true, false> (s, o, len, fsLin, feLin, true);
         else if (hp)       renderT<false, false, true> (s, o, len, fsLin, feLin, false);
         else               renderT<false, false, false> (s, o, len, fsLin, feLin, false);
     }
@@ -1092,18 +1136,50 @@ private:
         };
 
         const Ramp ra (s.dAs, s.dAe);
+        bool still = false;
         if constexpr (! XF)
         {
-            for (int i = 0; i < len; ++i)
+            // a source that stands still (most of the time): the read is a fixed four-point filter over a straight run of the line
+            still = s.dAs == s.dAe && (! microOn || s.offS == s.offE);
+            if (still)
             {
-                const int k = o + i + 1;
-                const float x = readAt (ra, k, w0 + (uint32_t) i, m0 + dm * (float) k);
-                z += (a0 + da * (float) k) * (x - z);
-                z = std::fabs (z) < 1e-20f ? 0.f : z;
-                float y = z;
-                if constexpr (HP) { zh += b * (y - zh); zh = std::fabs (zh) < 1e-20f ? 0.f : zh; y -= zh; }
-                tmp_[i] = y * (g0 + dg * (float) k);
+                const int fi = (int) ra.f0;
+                const float t = 1.f - (ra.f0 - (float) fi), t2 = t * t, t3 = t2 * t;
+                const float h0 = -0.5f * t3 + t2 - 0.5f * t, h1 = 1.5f * t3 - 2.5f * t2 + 1.f, h2 = -1.5f * t3 + 2.f * t2 + 0.5f * t, h3 = 0.5f * t3 - 0.5f * t2;
+                const uint32_t b0 = (w0 - (uint32_t) (ra.base + fi) - 2u) & mask;
+                float mfr = 0.f; uint32_t m0i = 1u;
+                if (microOn)
+                {
+                    const float fm = ra.f0 + o0; const int mi = (int) fm; mfr = fm - (float) mi;
+                    m0i = (w0 - (uint32_t) (ra.base + mi) - 1u) & mask;
+                }
+                const float* q = buf + b0; const float* qm = buf + m0i;
+                if (b0 + (uint32_t) len + 3u <= mask && (! microOn || m0i + (uint32_t) len + 1u <= mask))
+                {
+                    if (microOn)
+                        for (int i = 0; i < len; ++i)
+                            tmp_[i] = h0 * q[i] + h1 * q[i + 1] + h2 * q[i + 2] + h3 * q[i + 3] + (m0 + dm * (float) (o + i + 1)) * (qm[i + 1] + mfr * (qm[i] - qm[i + 1]));
+                    else
+                        for (int i = 0; i < len; ++i) tmp_[i] = h0 * q[i] + h1 * q[i + 1] + h2 * q[i + 2] + h3 * q[i + 3];
+                }
+                else   // across the end of the line: the same sums, index by index
+                    for (int i = 0; i < len; ++i)
+                    {
+                        auto at = [buf, mask] (uint32_t j) { return buf[j & mask]; };
+                        const uint32_t j = b0 + (uint32_t) i, jm = m0i + (uint32_t) i;
+                        tmp_[i] = h0 * at (j) + h1 * at (j + 1u) + h2 * at (j + 2u) + h3 * at (j + 3u);
+                        if (microOn) tmp_[i] += (m0 + dm * (float) (o + i + 1)) * (at (jm + 1u) + mfr * (at (jm) - at (jm + 1u)));
+                    }
             }
+        }
+        if constexpr (! XF)
+        {
+            if (! still)
+                for (int i = 0; i < len; ++i)
+                {
+                    const int k = o + i + 1;
+                    tmp_[i] = readAt (ra, k, w0 + (uint32_t) i, m0 + dm * (float) k);
+                }
         }
         else
         {
@@ -1117,16 +1193,53 @@ private:
                 const float t = (float) k * invP;
                 const uint32_t W = w0 + (uint32_t) i;
                 const float mix = m0 + dm * (float) k;
-                const float x = (wA0 + (wA1 - wA0) * t) * readAt (ra, k, W, mix)
+                tmp_[i] = (wA0 + (wA1 - wA0) * t) * readAt (ra, k, W, mix)
                               + (wB0 + (wB1 - wB0) * t) * readAt (rb, k, W, mix);
-                z += (a0 + da * (float) k) * (x - z);
-                z = std::fabs (z) < 1e-20f ? 0.f : z;
-                float y = z;
-                if (b > 0.f) { zh += b * (y - zh); zh = std::fabs (zh) < 1e-20f ? 0.f : zh; y -= zh; }
-                tmp_[i] = y * (g0 + dg * (float) k);
             }
         }
-        s.zLp = z; s.zHp = zh;
+
+        // the filters and the level, in one loop: air and tone low-pass, the bass loss of a classic surface, the shelves of a physical one
+        {
+            const bool shelf = s.shS[1] != 0.f || s.shE[1] != 0.f || s.shS[2] != 0.f || s.shE[2] != 0.f || s.shS[0] != 1.f || s.shE[0] != 1.f;
+            const int kb = o + 1;   // every ramp is read at its place in the control period, so the host's block size changes nothing
+            if (! shelf)
+                for (int i = 0; i < len; ++i)
+                {
+                    z += (a0 + da * (float) (kb + i)) * (tmp_[i] - z);
+                    float y = z;
+                    if constexpr (HP) { zh += b * (y - zh); y -= zh; }
+                    tmp_[i] = y * (g0 + dg * (float) (kb + i));
+                }
+            else
+            {
+                const float al = shLo_, ah = shHi_;
+                const float d0 = (s.shE[0] - s.shS[0]) * invP, d1 = (s.shE[1] - s.shS[1]) * invP, d2 = (s.shE[2] - s.shS[2]) * invP;
+                const float c0 = s.shS[0], c1 = s.shS[1], c2 = s.shS[2];
+                const bool fixed = d0 == 0.f && d1 == 0.f && d2 == 0.f;
+                float zl = s.zShL, zu = s.zShH;
+                if (fixed)
+                    for (int i = 0; i < len; ++i)
+                    {
+                        z += (a0 + da * (float) (kb + i)) * (tmp_[i] - z);
+                        float y = z;
+                        if constexpr (HP) { zh += b * (y - zh); y -= zh; }
+                        zl += al * (y - zl); zu += ah * (y - zu);
+                        tmp_[i] = (c0 * y + c1 * zl + c2 * (y - zu)) * (g0 + dg * (float) (kb + i));
+                    }
+                else
+                    for (int i = 0; i < len; ++i)
+                    {
+                        const float fi = (float) (kb + i);
+                        z += (a0 + da * fi) * (tmp_[i] - z);
+                        float y = z;
+                        if constexpr (HP) { zh += b * (y - zh); y -= zh; }
+                        zl += al * (y - zl); zu += ah * (y - zu);
+                        tmp_[i] = ((c0 + d0 * fi) * y + (c1 + d1 * fi) * zl + (c2 + d2 * fi) * (y - zu)) * (g0 + dg * fi);
+                    }
+                s.zShL = std::fabs (zl) < 1e-20f ? 0.f : zl; s.zShH = std::fabs (zu) < 1e-20f ? 0.f : zu;
+            }
+        }
+        s.zLp = std::fabs (z) < 1e-20f ? 0.f : z; s.zHp = std::fabs (zh) < 1e-20f ? 0.f : zh;
 
         for (int c = 0; c < 7; ++c)
         {
@@ -1202,6 +1315,9 @@ private:
     float vDelayMs_[kNumSlots] = {}, vLevel_[kNumSlots] = {}, vAzS_[kSlap] = {};
     float uD_[kRoomMain] = {}, uL_[kRoomMain] = {}, uMo_[kRoomMain] = {}, uMl_[kRoomMain] = {}, wallJit_[6] = {};
     int seedCached_ = INT_MIN;
+    float imgShelf_[detail::kNumImg][3] = {}, shLo_ = 0.04f, shHi_ = 0.28f;
+    int shelfMat_[6] = { -1, -1, -1, -1, -1, -1 }, shelfPhysical_ = -1;
+    double shelfSr_ = 0.0;
 
     double motPhase_ = 0.0, pathPerim_ = 1.0;
     bool motStopped_ = false;

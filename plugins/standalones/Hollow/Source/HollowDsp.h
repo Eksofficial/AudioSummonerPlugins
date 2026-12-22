@@ -154,6 +154,8 @@ struct Params
     float tailLevelDb = 0.0f;        // -60..+12 dB main room + chamber (<= -60 = off)
     int   autoTiming = 0;            // 1 = the pre-delay and the onset follow the room (the dials then multiply them: 10 ms and 40 ms are x1)
     int   natural = 0;               // 1: the tail sits where physics puts it for the source-listener distance (dry = 1/r), see View.naturalDb and View.criticalDistance
+    int   afterMasonry = 0;          // the input already carries Masonry's reflections (inserts in series): it is turned down by their energy, so the tail keeps the
+                                     //   level the dry sound alone would give. 0 off, 1 a stereo track (the whole ring arrives on L and R), 2 a surround track (only the front pair does)
     float lfeSend = 0.0f;            // 0..1 share of the 120 Hz low-passed tail sent to LFE
     float trimDb = 0.0f;             // -24..+12 dB output trim (everything)
 
@@ -205,6 +207,7 @@ struct View
     float meanFreePath;     // m, 4V/S of the main room
     float criticalDistance; // m, where the direct sound and the reverberant field are equally loud (sqrt (S a / (16 pi (1 - a))), mid band)
     float naturalDb;        // dB, the gain Natural adds to the tail for the current source-listener distance (0 when Natural is off)
+    float afterMasonryDb;   // dB the input is turned down by After Masonry (0 when off)
     float roomW, roomD, roomH; // m after Size
     float preDelayMsEff, onsetMsEff;   // ms actually used (after Auto Timing worked the dials into multipliers)
 };
@@ -480,8 +483,9 @@ namespace detail
             for (int b = 0; b < kB; ++b)
                 for (int l = 0; l < N; ++l) { gS1[b][l] = gS2[b][l] = gBase[b][l] = gT[b][l]; gInc[b][l] = 0; }
         }
-        void stepGains (float a, float invK)
+        bool stepGains (float a, float invK)   // true while a gain moves
         {
+            bool moved = false;
             for (int b = 0; b < kB; ++b)
                 for (int l = 0; l < N; ++l)
                 {
@@ -489,7 +493,9 @@ namespace detail
                     gS1[b][l] += a * (gT[b][l] - gS1[b][l]); if (std::fabs (gT[b][l] - gS1[b][l]) < 1e-9f) gS1[b][l] = gT[b][l];
                     gS2[b][l] += a * (gS1[b][l] - gS2[b][l]); if (std::fabs (gS1[b][l] - gS2[b][l]) < 1e-9f) gS2[b][l] = gS1[b][l];
                     gBase[b][l] = prev; gInc[b][l] = (gS2[b][l] - prev) * invK;
+                    moved = moved || gS2[b][l] != prev;
                 }
+            return moved;
         }
 
         // One sample. `in` must hold what is added to each line's input.
@@ -563,7 +569,7 @@ namespace detail
         float scatter;               // cross-group energy exchange rate (1/s)
         float r2, k12, k21;          // chamber mid rate, couplings (1/s)
         float mainOut, chOut, extOut, extE0, extPre;
-        float openArea, doorArea, volume, chamberVolume, mfp, W, D, H, exteriorDb, critDist, naturalDb, preMs, onMs;
+        float openArea, doorArea, volume, chamberVolume, mfp, W, D, H, exteriorDb, critDist, naturalDb, afterDb, preMs, onMs;
         bool  chamber;
     };
 } // namespace detail
@@ -615,7 +621,7 @@ public:
     {
         if (! prepared_) return;
         main_.clearAudio(); ch_.clearAudio(); ext_.clearAudio();
-        srcMix_ = 0.f; echoG_ = 0.f; for (float& x : echoLp_) x = 0.f;
+        for (float& x : echoLp_) x = 0.f;
         std::fill (histL_.begin(), histL_.end(), 0.f);
         std::fill (histR_.begin(), histR_.end(), 0.f);
         std::fill (histM_.begin(), histM_.end(), 0.f);
@@ -688,6 +694,17 @@ public:
         q.lfeSend = fin (q.lfeSend, 0.f, 0.f, 1.f);
         q.trimDb = fin (q.trimDb, 0.f, -24.f, 12.f);
 
+        q.afterMasonry = std::clamp (q.afterMasonry, 0, 2);
+        if (hasParams_ && std::memcmp (&q, &p_, sizeof (Params)) == 0) return;   // nothing moved: the model and the filters stand
+
+        // the shares are measured (tests/pair_test.cpp): how much of the reflections reaches the tail through (L + R) / 2 of a stereo track, and of a surround track, where most of them sit in other channels
+        inT_ = 1.f;
+        if (q.afterMasonry != 0)
+        {
+            sk::room::RoomData rd; q.toRoom (rd);
+            inT_ = 1.f / std::sqrt (1.f + (q.afterMasonry == 1 ? 0.38f : 0.08f) * sk::room::earlyEnergy (rd));
+        }
+
         const bool geom = ! hasParams_ || q.roomW != p_.roomW || q.roomD != p_.roomD || q.roomH != p_.roomH
                           || q.sizeScale != p_.sizeScale || q.seed != p_.seed || q.chamberSize != p_.chamberSize;
         const bool seedCh = ! hasParams_ || q.seed != p_.seed;
@@ -758,7 +775,7 @@ public:
         for (int c = 0; c < kNumOut; ++c) v.outPeakDb[c] = s.peakDb[c];
         v.rtExterior = m.rtExterior; v.exteriorDb = m.exteriorDb;
         v.openArea = m.openArea; v.doorArea = m.doorArea; v.volume = m.volume;
-        v.chamberVolume = m.chamber ? m.chamberVolume : 0.f; v.meanFreePath = m.mfp; v.criticalDistance = m.critDist; v.naturalDb = m.naturalDb;
+        v.chamberVolume = m.chamber ? m.chamberVolume : 0.f; v.meanFreePath = m.mfp; v.criticalDistance = m.critDist; v.naturalDb = m.naturalDb; v.afterMasonryDb = m.afterDb;
         v.roomW = m.W; v.roomD = m.D; v.roomH = m.H;
         computeEdc (m, v);
     }
@@ -1032,6 +1049,7 @@ private:
                 naturalG = std::sqrt (ratio / std::max (0.55f * mo_.rt60[1], 1e-3f));
                 naturalG = std::clamp (naturalG, 0.05f, 12.f);
             }
+            mo_.afterDb = p_.afterMasonry ? 20.f * std::log10 (std::max (inT_, 1.0e-3f)) : 0.f;
             mo_.naturalDb = p_.natural ? 20.f * std::log10 (naturalG) : 0.f;
         }
         const float tail = dbToLin (p_.tailLevelDb) * naturalG;
@@ -1113,6 +1131,13 @@ private:
         using namespace detail;
         openEff_ = p_.openness;
         extType_ = p_.outsideType; extFade_ = 1.f;
+        srcMix_ = srcT_ = (p_.chamberOn && p_.sourceChamber) ? 1.f : 0.f;   // (2026-12-22: these glided in from 0, so the first hit after a start was in the wrong room)
+        inG_ = inT_;
+        aEcho_ = 1.f - (float) std::pow (1.0 - 0.002, 48000.0 / sr_);
+        aEchoLp_ = 1.f - (float) std::pow (1.0 - 0.45, 48000.0 / sr_);
+        echoTy_ = std::clamp (extType_, 0, kNumOutsideTypes - 1);
+        setEchoDelays();
+        echoG_ = echoT_ = echoTarget (echoTy_);
         makeInj (injCur_); injFading_ = false;
         computeDelayTargets (false);
         const double t0 = (double) sampleCount_ / sr_;
@@ -1123,6 +1148,23 @@ private:
         for (Ramp* r : globals()) r->snap (r->t);
         for (auto& row : wSpk_) for (auto& r : row) r.snap (r.t);
         modelDirty_ = false;
+    }
+
+    // the first echoes off what stands outside
+    void setEchoDelays()
+    {
+        using namespace detail;
+        static const float kEchoMs[kNumOutsideTypes][kSpk] = {
+            { 19.f, 27.f, 34.f, 41.f, 23.f, 52.f, 31.f },     // courtyard: slapback off the far walls
+            { 48.f, 62.f, 75.f, 56.f, 69.f, 44.f, 72.f },     // canyon: late, distant
+            {  7.f, 12.f, 17.f, 22.f, 10.f, 28.f, 15.f },     // forest: close trees
+            { 30.f, 38.f, 46.f, 34.f, 42.f, 26.f, 50.f } };   // open air: faint and far
+        for (int sp = 0; sp < kSpk; ++sp) echoD_[sp] = (uint32_t) std::lround (kEchoMs[echoTy_][sp] * 0.001 * sr_);
+    }
+    float echoTarget (int ty) const
+    {
+        using namespace detail;
+        return p_.outsideLevelDb <= -59.f ? 0.f : std::sqrt (std::max (0.f, openEff_)) * dbToLin (p_.outsideLevelDb) * dbToLin (outside (ty).levelDb) * 0.6f;
     }
 
     struct GlobalList { detail::Ramp* const* b; int n; detail::Ramp* const* begin() const { return b; } detail::Ramp* const* end() const { return b + n; } };
@@ -1160,6 +1202,11 @@ private:
             }
             dirty = true;
         }
+        else if (extFade_ < 1.f)   // changed back before the swap: fade in again (2026-12-22: it stayed at whatever level it had reached)
+        {
+            extFade_ = std::min (1.f, extFade_ + fstep);
+            dirty = true;
+        }
 
         // onset / pre-delay / seed: crossfade to a new injector config
         if (injFading_ && sampleCount_ >= injFadeStart_ + injFadeLen_) { injCur_ = injNext_; injFading_ = false; }
@@ -1178,8 +1225,9 @@ private:
         dirty |= ext_.stepDelays (tEnd, maxStep, aDelay_, invK);
 
         if (dirty) computeModel();
-        main_.stepGains (aSmooth_, invK); ch_.stepGains (aSmooth_, invK); ext_.stepGains (aSmooth_, invK);
-        main_.updateFilters (co_); ch_.updateFilters (co_); ext_.updateFilters (co_);
+        if (main_.stepGains (aSmooth_, invK)) main_.updateFilters (co_);   // (the filters are designed again only while a gain moves)
+        if (ch_.stepGains (aSmooth_, invK))   ch_.updateFilters (co_);
+        if (ext_.stepGains (aSmooth_, invK))  ext_.updateFilters (co_);
         for (Ramp* r : globals()) r->step (aSmooth_, invK);
         for (auto& row : wSpk_) for (auto& r : row) r.step (aSmooth_, invK);
 
@@ -1191,19 +1239,14 @@ private:
         quiet (chRun_ ? ch_.maxAbsY() : 0.f, chQuiet_);
         quiet (extRun_ ? ext_.maxAbsY() : 0.f, extQuiet_);
         {
-            static const float kEchoMs[kNumOutsideTypes][kSpk] = {
-                { 19.f, 27.f, 34.f, 41.f, 23.f, 52.f, 31.f },     // courtyard: slapback off the far walls
-                { 48.f, 62.f, 75.f, 56.f, 69.f, 44.f, 72.f },     // canyon: late, distant
-                {  7.f, 12.f, 17.f, 22.f, 10.f, 28.f, 15.f },     // forest: close trees
-                { 30.f, 38.f, 46.f, 34.f, 42.f, 26.f, 50.f } };   // open air: faint and far
             const int ty = std::clamp (extType_, 0, kNumOutsideTypes - 1);
             // a new outside type fades the echoes out, changes their delays while silent, and fades them back in (no clicks)
             if (ty != echoTy_ && echoG_ < 1.0e-4f)
             {
                 echoTy_ = ty;
-                for (int sp = 0; sp < kSpk; ++sp) echoD_[sp] = (uint32_t) std::lround (kEchoMs[ty][sp] * 0.001 * sr_);
+                setEchoDelays();
             }
-            echoT_ = (ty != echoTy_ || p_.outsideLevelDb <= -59.f) ? 0.f : std::sqrt (std::max (0.f, openEff_)) * dbToLin (p_.outsideLevelDb) * dbToLin (outside (ty).levelDb) * 0.6f;
+            echoT_ = ty != echoTy_ ? 0.f : echoTarget (ty);
         }
         srcT_ = (p_.chamberOn && p_.sourceChamber) ? 1.f : 0.f;
         const bool chWant = p_.chamberOn && (kap12_.t > 0.f || kap12_.s2 > 0.f || srcT_ > 0.f || srcMix_ > 0.001f);
@@ -1253,6 +1296,8 @@ private:
             if (! std::isfinite (xl)) xl = 0.f;
             if (! std::isfinite (xr)) xr = 0.f;
             if (xl != 0.f || xr != 0.f) lastInput_ = sampleCount_ + j;
+            if (inG_ != inT_) { inG_ += (inT_ - inG_) * aEcho_; if (std::fabs (inT_ - inG_) < 1.0e-6f) inG_ = inT_; }
+            if (inG_ != 1.f) { xl *= inG_; xr *= inG_; }
             HL[hw_] = xl; HR[hw_] = xr; HM[hw_] = 0.5f * (xl + xr);
 
             // onset injector
@@ -1275,7 +1320,7 @@ private:
             irw_ = (irw_ + 1u) & irMask_;
 
             // main (the sound goes to the chamber instead when it is made there)
-            srcMix_ += (srcT_ - srcMix_) * 0.002f;
+            srcMix_ += (srcT_ - srcMix_) * aEcho_;
             const float inMain = 1.f - srcMix_;
             const float injC = st <= 0.f ? injM : (st >= 1.f ? 0.5f * (injL + injR) : injM);
             const float mono = inMain * (1.f - st) * injM, sl = inMain * st * injL, sr = inMain * st * injR;
@@ -1333,13 +1378,13 @@ private:
             }
 
             // the openings' echoes: the raw sound thrown back from outside, one tap per speaker
-            echoG_ += (echoT_ - echoG_) * 0.002f;
+            echoG_ += (echoT_ - echoG_) * aEcho_;
             if (echoG_ > 1.0e-5f)
             {
                 for (int sp = 0; sp < kSpk; ++sp)
                 {
                     const float e = HM[(echoHw_ - echoD_[sp]) & m] * ((sp & 1) ? -1.f : 1.f);
-                    echoLp_[sp] += (e - echoLp_[sp]) * 0.45f;   // outside air takes the highs
+                    echoLp_[sp] += (e - echoLp_[sp]) * aEchoLp_;   // outside air takes the highs
                     bus[sp] += echoLp_[sp] * echoG_;
                 }
             }
@@ -1517,6 +1562,8 @@ private:
     // open doors and windows also throw back discrete echoes from outside (1.2): one tap per speaker, each a different delay
     uint32_t echoD_[detail::kSpk] {}, echoHw_ = 0; int echoTy_ = -1;
     float echoT_ = 0.f, echoG_ = 0.f, echoLp_[detail::kSpk] {};
+    float inT_ = 1.f, inG_ = 1.f;           // After Masonry: the input's level
+    float aEcho_ = 0.002f, aEchoLp_ = 0.45f;   // the echoes' glide and tone, at this sample rate
     float srcT_ = 0.f, srcMix_ = 0.f;   // sound made in the chamber: target and smoothed share
     detail::Ramp gMain_, gCh_, gExt_, extIn_, kap12_, kap21_, trim_, lfe_, stereo_, mixC_, mixS_;
     detail::Ramp* gl_[11] = { &gMain_, &gCh_, &gExt_, &extIn_, &kap12_, &kap21_, &trim_, &lfe_, &stereo_, &mixC_, &mixS_ };

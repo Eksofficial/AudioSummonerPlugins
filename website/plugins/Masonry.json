@@ -238,7 +238,7 @@
      [
       "Headphone Preview",
       "On / off",
-      "Renders all speakers binaurally to outputs 1 and 2, for checking. Always on with a stereo output."
+      "Renders all speakers binaurally to outputs 1 and 2, for checking. For a stereo track see Stereo Track in the options menu."
      ],
      [
       "OPTIONS",
@@ -247,8 +247,8 @@
      ],
      [
       "LINKED / UNLINKED",
-      "button",
-      "Share the room with Hollow. See below."
+      "menu",
+      "Share the room with Hollow and Atlas: unlink, pick one of eight rooms, or keep your own positions. See below."
      ],
      [
       "Classic / Grimoire",
@@ -279,7 +279,7 @@
     "**Live room link:** every Masonry, Hollow and Atlas on the computer shares one room (size, positions, materials, seed). Change it in one and the others follow within a tenth of a second. The LINKED button in each window turns it off for that instance; new instances start linked and join the room the others are in. The old SAVE ROOM, LOAD ROOM and USE LAST ROOM buttons are gone.",
     "**Ready-made rooms:** twelve .room text files (Closet, Tiled Bathroom, Stone Crypt, Dungeon, Bunker, Sewer Pipe, Wooden Hall, Throne Room, Cathedral, Warehouse, Canyon, Forest Clearing) are in the project's docs/rooms folder as a reference.",
     "**Licence:** one-time key, entered in the window (works offline). **Latency:** 0 ms. **CPU:** light. Every control is automatable; settings are saved with the project.",
-    "**Layouts:** mono or stereo input (the first two channels are used). Outputs: 7.1 (L R C LFE Lb Rb Ls Rs), 5.1 (sides and rears share the surrounds) or stereo (always the headphone preview).",
+    "**Layouts:** the first two channels make the reflections; the other channels of a surround track pass through (or join in with Hear All Channels). Outputs: 7.1 (L R C LFE Lb Rb Ls Rs), 5.1 (sides and rears share the surrounds) or stereo, where the dry sound is left alone and the reflections are made for headphones or for speakers (options menu).",
     "**Physical Surfaces** (1.10, in the options menu, on by default): a surface's reflection follows its real absorption in seven octave bands, so stone stays bright and loud, wood and plaster lose their highs, and tapestry and carpet soak the reflections up. Off gives the older, deader table. **Bounces** go up to 4 (the default); the scatter of a wall follows its material (rough stone scatters little, carpet a lot). Sessions saved before 1.10 sound a little different."
    ]
   },
@@ -309,7 +309,7 @@
    "Licensed, one key (works offline).",
    "Exaggerate, Brightness and Giant bend the room beyond physics.",
    "Zero latency. 24 factory presets.",
-   "Outputs 7.1, 5.1 or stereo (stereo is always the headphone preview).",
+   "Outputs 7.1, 5.1 or stereo (reflections for headphones or speakers).",
    "Linked live with Hollow and Atlas: change the room in one and the others follow.",
    "Hover any control for a tooltip."
   ]

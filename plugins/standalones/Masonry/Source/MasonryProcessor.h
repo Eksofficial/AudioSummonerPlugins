@@ -25,6 +25,7 @@ namespace mp
         Mix, Preview,
         Exaggerate, Bright, Giant,   // 1.7: artistic controls
         Physical,                    // 1.10: the shared surface table
+        StereoWet, FeedAll,          // 1.23: what a stereo track gets, and whether the room hears every input channel
         Count
     };
 
@@ -37,7 +38,8 @@ namespace mp
         "slapDistM", "slapSync", "slapNote", "slapLevelDb", "slapRepeats", "slapToneHz", "slapWidth", "slap2On", "slap2DistM", "slap2LevelDb",
         "mix", "preview",
         "exaggerate", "brightness", "giant",
-        "physical"
+        "physical",
+        "stereoTrack", "feedAll"
     };
 }
 
@@ -65,7 +67,7 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 6.0; }
+    double getTailLengthSeconds() const override { return masonry::Engine::tailSeconds (readParams(), bpm.load()); }
 
     int getNumPrograms() override;
     int getCurrentProgram() override { return currentPreset.load(); }
@@ -94,6 +96,7 @@ public:
     // openness are ignored) and leaves Mix, Output, Preview and the slapback / motion settings alone.
     juce::String roomToText() const;
     bool applyRoomText (const juce::String& text);
+    void applyRoom (const sk::room::RoomData&, bool quiet);   // quiet: an edit from another linked instance, no undo step
 
     juce::AudioProcessorValueTreeState apvts;
 
@@ -116,7 +119,7 @@ private:
 
     std::unique_ptr<masonry::Engine> engine;   // ~120 KB: heap only
 
-    float inL[chunk] = {}, inR[chunk] = {};
+    float inL[chunk] = {}, inR[chunk] = {}, inAll[numOut][chunk] = {}, fold[2][chunk] = {};
     float eOut[numOut][chunk] = {};
 
     double fs = 44100.0;

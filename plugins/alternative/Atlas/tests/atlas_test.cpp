@@ -426,6 +426,117 @@ int main()
         }
         CHECK (bad == 0, "%d scene problems", bad);
     }
+    // 19. Mix (1.18.0): 0 is the track itself, in time and at its level, in every layout; 100 does not touch it; in between it does not comb, with
+    //     Doppler on or off; crossing 100 (which takes the travel time out) makes no click
+    {
+        for (int m = 0; m < 4; ++m)
+        {
+            const auto mode = (sk::OutMode) m; const int n = mode == sk::OutMode::surround71 ? 8 : (mode == sk::OutMode::surround51 ? 6 : 2);
+            Scene sc; sc.set (pMix, 0.f); sc.set (pCeiling, 0.f);
+            Dsp d; d.prepare (SR); const Gen g = [] (long long i, int c) { return 0.1 * std::sin (2 * M_PI * (200.0 + 130.0 * c) * (double) i / SR); };
+            const auto o = run (d, sc, (long long) SR, n, g, mode);
+            double worst = 0.0; const int lat = d.getLatencySamples() + 1;
+            for (long long i = 24000; i < 47000; ++i) for (int c = 0; c < n; ++c) worst = std::max (worst, std::abs (o.y[(size_t) i][(size_t) c] - g (i - lat, c)));
+            std::printf ("  Mix 0, mode %d: worst difference from the track %.2e (one sample after the latency)\n", m, worst);
+            CHECK (worst < 1e-6, "Mix 0 is not the track (mode %d)", m);
+        }
+        // no rooms, one source 6.6 m ahead: at Mix 50 every tone keeps its level (a comb would take some of them away)
+        for (int dop = 0; dop < 2; ++dop)
+        {
+            double lo = 1e9, hi = -1e9;
+            for (double f = 200.0; f < 3000.0; f *= 1.13)
+            {
+                Scene sc; sc.noRooms(); sc.only (0); sc.src (0, 0, -6.6f, 1.7f); sc.lis (0, 0); sc.set (pRefDist, 10); sc.set (pAir, 0); sc.set (pMix, 50); sc.set (pDoppler, (float) dop); sc.set (pCeiling, 0);
+                Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 0.6), 1, sineIn (f, 0.2)); const double db = rmsDb (o, 0, 0.3, 0.6); lo = std::min (lo, db); hi = std::max (hi, db);
+            }
+            std::printf ("  Mix 50, Doppler %s: tones from 200 to 3000 Hz within %.2f dB\n", dop ? "on" : "off", hi - lo);
+            CHECK (hi - lo < 0.5, "Mix 50 combs: %.2f dB", hi - lo);
+        }
+        Scene sc; sc.set (pReverb, -36); sc.set (pEarly, -36); sc.src (0, 16, 8, 1.7f); sc.only (0);
+        double jump[2] = {};
+        for (int k = 0; k < 2; ++k)
+        {
+            Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 2.0), 1, sineIn (300.0, 0.2), sk::OutMode::stereo, [&] (long long i, Scene& s) { s.set (pMix, k == 1 && ((i / 9600) % 2) ? 98.f : 100.f); });
+            for (size_t i = 9600; i < o.y.size(); ++i) jump[k] = std::max (jump[k], std::abs (o.y[i][0] - 2.0 * o.y[i - 1][0] + o.y[i - 2][0]));
+        }
+        std::printf ("  crossing Mix 100 five times a second: sharpest bend %.5f, steady %.5f\n", jump[1], jump[0]);
+        CHECK (jump[1] < 4.0 * jump[0], "crossing Mix 100 clicks");
+        // and the travel time is there again at 100
+        Scene s2; s2.noRooms(); s2.only (0); s2.src (0, 0, -34.3f, 1.7f); s2.lis (0, 0); s2.set (pRefDist, 10); s2.set (pAir, 0);
+        Dsp d; d.prepare (SR); const auto o = run (d, s2, (long long) (SR * 1.5), 1, impulseIn (48000), sk::OutMode::stereo, [] (long long i, Scene& s) { s.set (pMix, i < 24000 ? 50.f : 100.f); });
+        size_t at = 0; for (size_t i = 0; i < o.y.size(); ++i) if (std::abs (o.y[i][0]) > std::abs (o.y[at][0])) at = i;
+        std::printf ("  back at Mix 100: 34.3 m is heard after %.2f ms\n", ((double) at - 48000.0 - d.getLatencySamples()) / SR * 1000.0);
+        CHECK (std::abs ((double) at - 48000.0 - d.getLatencySamples() - 4800.0) < 4.0, "the travel time did not come back");
+    }
+
+    // 20. aimed sources (1.18.0)
+    {
+        // outdoors: on the axis nothing changes, behind it is 12 dB down and dull, and the same to either side
+        auto level = [&] (double f, float focus, float aim, bool track)
+        {
+            Scene sc; sc.noRooms(); sc.only (0); sc.src (0, 0, -5, 1.7f); sc.lis (0, 0); sc.set (pAir, 0); sc.set (pDoppler, 0); sc.set (pAim (0, afFocus), focus); sc.set (pAim (0, afAim), aim); sc.set (pAim (0, afTrack), track ? 1.f : 0.f);
+            Dsp d; d.prepare (SR); return rmsDb (run (d, sc, (long long) (SR * 0.6), 1, sineIn (f, 0.2)), 0, 0.3, 0.6);
+        };
+        const double ref = level (200, 0, 0, false), refHi = level (6000, 0, 0, false);
+        const double on = level (200, 100, 180, false) - ref, tr = level (200, 100, 0, true) - ref, back = level (200, 100, 0, false) - ref, backHi = level (6000, 100, 0, false) - refHi;
+        const double e = level (1000, 100, 90, false), w = level (1000, 100, -90, false), none = level (1000, 0, 45, false) - level (1000, 0, 180, true);
+        std::printf ("  Focus 100: on the axis %.2f dB, at you %.2f, behind %.1f (200 Hz) and %.1f (6 kHz), east / west %.2f / %.2f\n", on, tr, back, backHi, e, w);
+        CHECK (std::abs (on) < 0.05 && std::abs (tr) < 0.05, "the axis is not at the source's level");
+        CHECK (back < -11.0 && back > -14.0 && backHi < back - 15.0, "behind: %.1f and %.1f dB", back, backHi);
+        CHECK (std::abs (e - w) < 0.01 && std::abs (none) < 1e-6, "sides differ, or Aim is heard at Focus 0");
+        // in the hall: turned away, the direct sound falls and the reverb stays, so the room is louder against it
+        auto hall = [&] (float aim)
+        {
+            Scene sc; sc.only (0); sc.src (0, 16, 11, 1.7f); sc.lis (16, 15); sc.set (pAim (0, afFocus), 100); sc.set (pAim (0, afAim), aim); sc.set (pAim (0, afTrack), 0);
+            Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 1.6), 1, noiseIn (0.2, 0.6, 4)); return std::pair<double, double> { powDb (o, 0.3, 0.6), powDb (o, 0.75, 1.3) };
+        };
+        const auto to = hall (180), away = hall (0);
+        std::printf ("  hall, at you / away: sound %.1f / %.1f dB, tail %.1f / %.1f dB\n", to.first, away.first, to.second, away.second);
+        CHECK (to.first - away.first > 3.0 && std::abs (to.second - away.second) < 0.5, "turning away does not make it roomier");
+        // the first echo leaves the right way: a source in front of a wall, pointing at it, keeps that wall's echo and loses the direct sound
+        auto wallEcho = [&] (float aim)
+        {
+            Scene sc; sc.noRooms(); sc.room (0, 0, 0, 20, 20, 10, sk::room::MatStone, sk::room::MatStone, sk::room::MatStone); sc.only (0); sc.src (0, 10, 3, 5); sc.lis (10, 9); sc.set (pLisZ, 5); sc.set (pReverb, -36); sc.set (pScatter, 0); sc.set (pEarlyOrder, 1); sc.set (pAir, 0); sc.set (pRefDist, 1);
+            sc.set (pAim (0, afFocus), 100); sc.set (pAim (0, afAim), aim); sc.set (pAim (0, afTrack), 0);
+            Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 1.2), 1, impulseIn (48000)); const long long base = 48000 + d.getLatencySamples();
+            auto peak = [&] (double m) { const long long c = base + (long long) (m / 343.0 * SR); double p = 0; for (long long i = c - 12; i < c + 40; ++i) p = std::max (p, std::abs (o.y[(size_t) i][0])); return 20 * std::log10 (p + 1e-12); };
+            return std::pair<double, double> { peak (6.0), peak (12.0) };   // the direct way 6 m; by the north wall 3 + 9 = 12 m
+        };
+        const auto n = wallEcho (0), so = wallEcho (180);
+        std::printf ("  a wall behind the source: aimed at the wall direct %.1f, echo %.1f dB; aimed at you direct %.1f, echo %.1f dB\n", n.first, n.second, so.first, so.second);
+        CHECK (n.first < so.first - 10.0 && n.second > so.second + 10.0, "the wall echo does not follow the aim");
+        // walking round and through an aimed source: no jump
+        Scene sc; sc.noRooms(); sc.only (0); sc.src (0, 0, 0, 1.7f); sc.set (pAim (0, afFocus), 100); sc.set (pAim (0, afTrack), 0); sc.set (pAim (0, afAim), 90); sc.set (pDoppler, 0);
+        Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 4.0), 1, sineIn (400, 0.2), sk::OutMode::stereo, [] (long long i, Scene& s) { s.lis (-4.f + 2.f * (float) i / 48000.f, 0.02f); });
+        double worst = 0; for (double t = 0.2; t < 3.9; t += 0.02) worst = std::max (worst, std::abs (powDb (o, t, t + 0.02) - powDb (o, t + 0.02, t + 0.04)));
+        std::printf ("  walking through an aimed source at 2 m/s: biggest step between 20 ms windows %.1f dB\n", worst);
+        CHECK (worst < 3.0, "a jump of %.1f dB", worst);
+    }
+
+    // 21. all of it at once, wildly, in every layout, the headphone switch included: finite, under the ceiling, repeatable
+    {
+        for (int nIn : { 1, 2, 6, 8 })
+        {
+            double sum[2] = {}, pk = 0; bool ok = true;
+            for (int rep = 0; rep < 2; ++rep)
+            {
+                std::mt19937 r (77); std::uniform_real_distribution<float> u (0, 1); Dsp d; d.prepare (SR); Scene sc; double in[8], out[8]; std::mt19937 nr (5); std::uniform_real_distribution<double> un (-0.5, 0.5);
+                for (long long i = 0; i < 48000 * 3; ++i)
+                {
+                    if (i % 2400 == 0) { sc.set (pMix, u (r) < 0.4f ? 100.f : 100.f * u (r)); sc.set (pDoppler, u (r) < 0.7f ? 1.f : 0.f); sc.lis (10 + 12 * u (r), 10 + 9 * u (r));
+                                         for (int s = 0; s < kSources; ++s) { sc.set (pAim (s, afFocus), u (r) < 0.3f ? 0.f : 100.f * u (r)); sc.set (pAim (s, afAim), 360.f * u (r) - 180.f); sc.set (pAim (s, afTrack), u (r) < 0.5f ? 1.f : 0.f); } }
+                    if (i % 12000 == 0) d.setOutput (nIn == 6 ? sk::OutMode::surround51 : nIn == 8 ? sk::OutMode::surround71 : (i / 12000) % 2 ? sk::OutMode::binaural : sk::OutMode::stereo, 0.3);
+                    if (i % 256 == 0) d.setParams (sc.p.data());
+                    for (int c = 0; c < 8; ++c) in[c] = c < nIn ? un (nr) : 0.0;
+                    d.processMulti (in, nIn, out);
+                    for (double v : out) { ok = ok && std::isfinite (v); pk = std::max (pk, std::abs (v)); sum[rep] += v * v; }
+                }
+            }
+            std::printf ("  wild, %d in: peak %.2f dBFS\n", nIn, 20 * std::log10 (pk));
+            CHECK (ok && pk <= std::pow (10.0, -1.0 / 20.0) + 1e-6 && sum[0] == sum[1], "wild changes, %d channels", nIn);
+        }
+    }
+
     std::printf (fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;
 }

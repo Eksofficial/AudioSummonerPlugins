@@ -219,7 +219,7 @@ class HollowAudioProcessorEditor : public juce::Component,
                                    private grimoire::Listener
 {
 public:
-    static constexpr int designW = 940, designH = 850;
+    static constexpr int designW = 940, designH = 886;
 
     explicit HollowAudioProcessorEditor (HollowAudioProcessor&);
     ~HollowAudioProcessorEditor() override;
@@ -258,7 +258,7 @@ private:
     HlMiniSlider mW, mD, mH, mSize;
     HlMiniSlider mCSize, mCDecay, mDoorway, mCLevel;
     HlMiniSlider mOpenSpeed, mOutLevel;
-    FabSwitch sChamber, sSource, sNatural, sAuto, sPreview;
+    FabSwitch sChamber, sSource, sNatural, sAuto, sAfter, sPreview;
     std::unique_ptr<HlChoice> mats[6];
     HlChoice chamberMat, outsideType;
     HlTextButton linkButton { "LINKED" };

@@ -169,7 +169,7 @@ namespace
     }
 
     // 1.12.0: the rooms Hollow and Masonry share (SkRoomPresets.h) come first, in the same order and with the same names in both plugins; a room
-    // Hollow already had keeps its own numbers, one it did not have is built from the shared table. Hollow's own extras (the coupled chambers and
+    // Hollow already had keeps its own tail, one it did not have gets a default one; size, walls, seed and places are the shared table's (1.22.0). Hollow's own extras (the coupled chambers and
     // the openings) follow.
     const std::vector<Preset>& presets()
     {
@@ -181,15 +181,11 @@ namespace
             {
                 bool found = false;
                 for (size_t i = 0; i < own.size(); ++i)
-                    if (! used[i] && std::string (own[i].name) == rp.name) { out.push_back (own[i]); used[i] = true; found = true; break; }
+                    if (! used[i] && std::string (own[i].name) == rp.name) { out.push_back (own[i]); sk::room::setPresetRoom (out.back().p, rp); used[i] = true; found = true; break; }
                 if (found) continue;
                 Params p;
-                p.roomW = rp.w; p.roomD = rp.d; p.roomH = rp.h;
-                p.srcX = rp.w * 0.5f; p.srcY = rp.d * 0.33f; p.srcZ = std::min (1.6f, rp.h);
-                p.lisX = rp.w * 0.5f; p.lisY = rp.d * 0.66f; p.lisZ = std::min (1.6f, rp.h);
-                for (int k = 0; k < 4; ++k) p.material[k] = rp.walls[k];
-                p.material[4] = rp.floor; p.material[5] = rp.ceil;
-                p.seed = rp.seed; p.preDelayMs = rp.preDelayMs; p.onsetMs = rp.onsetMs; p.axisAmount = rp.axis;
+                sk::room::setPresetRoom (p, rp);
+                p.preDelayMs = rp.preDelayMs; p.onsetMs = rp.onsetMs; p.axisAmount = rp.axis;
                 out.push_back ({ rp.name, p });
             }
             for (size_t i = 0; i < own.size(); ++i) if (! used[i]) out.push_back (own[i]);
@@ -241,6 +237,7 @@ void HollowAudioProcessor::applyPreset (int index)
         return;
     float v[hp::Count] = {};
     valuesOf (presets()[(size_t) index].p, v);
+    setLinkDistance (1.0f);
     for (int i = 0; i < numPresetIdx; ++i)
         if (auto* p = param (presetIdx[i]))
             p->setValueNotifyingHost (p->convertTo0to1 (v[presetIdx[i]]));
@@ -329,6 +326,9 @@ juce::String HollowAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "lfeSend")     return "Share of the low end of the tail sent to the LFE channel. 0 keeps the LFE silent.";
     if (id == "trimDb")      return "Overall output level (dry and tail together).";
     if (id == "mix")         return "Balance between the dry sound and the tail. At 50% both are at their natural level; above, the dry sound fades out; 100% is the tail only (for a send).";
+    if (id == "afterMasonry") return "After Masonry: turn it on when Hollow comes after Masonry on the same track. The tail is then also fed by Masonry's reflections, which makes it several dB too loud (more in hard rooms and at a distance); this turns the feed down by just that much, worked out from the room, for Masonry at Mix 50% and Reflect 100%. Leave it off when the two are on parallel sends.";
+    if (id == "stereoTrack") return "What a stereo track gets. Headphones: the dry sound is untouched and the tail goes round your head. Speakers: the dry sound is untouched and the surround channels are folded into left and right. Headphones, dry too: the way it was before (the dry sound passes the headphone model as well, about 6 dB quieter), kept for older sessions. No effect on a surround track.";
+    if (id == "feedAll")     return "Off: the room hears the front left and right of a surround track. On: it hears the centre and the surrounds too (3 dB down, never the LFE). Either way the other channels stay in the track as dry sound.";
     if (id == "preview")     return "Hear the surround result on headphones: all the speakers are rendered binaurally to outputs 1 and 2. For checking only, turn it off to render.";
     return {};
 }
@@ -417,6 +417,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout HollowAudioProcessor::create
 
     addF (hp::Mix, "Mix", 0.0f, 100.0f, 1.0f, 35.0f, "%");
     addB (hp::Preview, "Headphone Preview", false);
+    addC (hp::StereoWet, "Stereo Track", { "Headphones, dry too", "Headphones", "Speakers" }, 1);
+    addB (hp::FeedAll, "Hear All Channels", false);
+    addB (hp::AfterMasonry, "After Masonry", false);
     addB (hp::SourceRoom, "Sound In Coupled Room", false);
 
     return layout;
@@ -440,8 +443,8 @@ HollowAudioProcessor::HollowAudioProcessor()
 
     // the live room link: Hollow owns everything in the room, occupancy and openings included
     roomSide = std::make_unique<sk::roomlink::Side> (apvts.state,
-        [this] (sk::room::RoomData& rd) { readParams().toRoom (rd); },
-        [this] (const sk::room::RoomData& rd) { applyRoomText (juce::String (sk::room::toText (rd))); });
+        [this] (sk::room::RoomData& rd) { currentRoom (rd); },
+        [this] (const sk::room::RoomData& rd) { applyRoom (rd, true); });
 }
 
 bool HollowAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -458,7 +461,7 @@ hollow::Params HollowAudioProcessor::readParams() const
     auto n = [&f] (int i) { return (int) std::lround (f (i)); };
 
     p.roomW = f (hp::RoomW); p.roomD = f (hp::RoomD); p.roomH = f (hp::RoomH);
-    p.srcX = f (hp::SrcX); p.srcY = f (hp::SrcY); p.srcZ = f (hp::SrcZ);
+    sourcePosition (p.srcX, p.srcY, p.srcZ);
     p.lisX = f (hp::LisX); p.lisY = f (hp::LisY); p.lisZ = f (hp::LisZ);
     p.sizeScale = f (hp::Size); p.seed = n (hp::Seed);
     p.material[0] = n (hp::MatW); p.material[1] = n (hp::MatE); p.material[2] = n (hp::MatN);
@@ -471,6 +474,7 @@ hollow::Params HollowAudioProcessor::readParams() const
     p.decayMult = f (hp::Decay); p.brightness = f (hp::Bright); p.endless = f (hp::Endless);
     p.sourceChamber = n (hp::SourceRoom); p.preDelayMs = f (hp::PreDelay); p.onsetMs = f (hp::Onset); p.stereoIn = n (hp::StereoIn); p.natural = n (hp::Natural); p.autoTiming = n (hp::AutoTiming);
     p.tailLevelDb = f (hp::TailLevel); p.lfeSend = f (hp::LfeSend);
+    p.afterMasonry = f (hp::AfterMasonry) < 0.5f ? 0 : (outChannels.load() == 2 || f (hp::FeedAll) > 0.5f) ? 1 : 2;
     p.trimDb = 0.0f;   // the output trim is applied here, to dry and tail together
     return p;
 }
@@ -501,12 +505,15 @@ void HollowAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce:
     }
 
     const bool stereoInput = numIn >= 2;
-    const bool preview     = outCh == 2 || raw (hp::Preview) > 0.5f;
+    const bool preview     = outCh == 2 ? raw (hp::StereoWet) < 0.5f : raw (hp::Preview) > 0.5f;
 
     engine->setParams (readParams());   // once per block, audio thread
 
+    // a stereo track: the dry sound stays as it is, unless the old way (all of it through the headphone model) is chosen
+    outStage.stereoMode = (int) std::lround (raw (hp::StereoWet));
     outStage.setTargets (raw (hp::Mix), raw (hp::Trim));
 
+    const int nIn = juce::jmin (numIn, (int) numOut, buffer.getNumChannels());
     float* ch[numOut] = {};
     for (int i = 0; i < juce::jmin (numOut, buffer.getNumChannels()); ++i)
         ch[i] = buffer.getWritePointer (i);
@@ -521,21 +528,57 @@ void HollowAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce:
             inL[n] = ch[0][s0 + n];
             inR[n] = stereoInput && ch[1] != nullptr ? ch[1][s0 + n] : inL[n];
         }
+        // the track's other channels (a 5.1 or 7.1 track): they stay in the track as dry sound, and the room hears them if asked to
+        const float* all[numOut] = {};
+        for (int c = 0; c < nIn; ++c) { std::copy (ch[c] + s0, ch[c] + s0 + len, inAll[c]); all[c] = inAll[c]; }
+        const float* feedL = inL; const float* feedR = inR;
+        if (nIn > 2 && raw (hp::FeedAll) > 0.5f)
+        {
+            for (int n = 0; n < len; ++n) sk::sa::foldInput (all, nIn, n, fold[0][n], fold[1][n]);
+            feedL = fold[0]; feedR = fold[1];
+        }
 
         float* eo[numOut];
         for (int c = 0; c < numOut; ++c) eo[c] = eOut[c];
-        engine->process (inL, stereoInput ? inR : nullptr, eo, len);
+        engine->process (feedL, stereoInput ? feedR : nullptr, eo, len);
 
-        outStage.render (eo, inL, inR, getTotalNumInputChannels() < 2 ? 0.7071f : 1.0f, ch, outCh, preview, s0, len);   // (2026-12-14: a mono track's dry went to L and R at full level, 3 dB hot; the stage documents 0.7071)
+        outStage.render (eo, inL, inR, getTotalNumInputChannels() < 2 ? 0.7071f : 1.0f, ch, outCh, preview, s0, len, nIn > 2 ? all : nullptr, nIn);   // (2026-12-14: a mono track's dry went to L and R at full level, 3 dB hot; the stage documents 0.7071)
     }
 }
 
 //==============================================================================
 // Room link
+void HollowAudioProcessor::currentRoom (sk::room::RoomData& rd) const
+{
+    auto p = readParams();
+    p.srcX = raw (hp::SrcX); p.srcY = raw (hp::SrcY); p.srcZ = raw (hp::SrcZ);
+    p.toRoom (rd);
+    rd.distScale = linkDist.load();
+}
+
+void HollowAudioProcessor::sourcePosition (float& x, float& y, float& z) const
+{
+    sk::room::RoomData rd;
+    rd.w = raw (hp::RoomW); rd.d = raw (hp::RoomD); rd.h = raw (hp::RoomH); rd.sizeScale = raw (hp::Size);
+    rd.srcX = raw (hp::SrcX); rd.srcY = raw (hp::SrcY); rd.srcZ = raw (hp::SrcZ);
+    rd.lisX = raw (hp::LisX); rd.lisY = raw (hp::LisY); rd.lisZ = raw (hp::LisZ);
+    rd.distScale = linkDist.load();
+    sk::room::effectiveSource (rd, x, y, z);
+}
+
+void HollowAudioProcessor::bakeDistance()
+{
+    if (linkDist.load() == 1.0f) return;
+    float v[3]; sourcePosition (v[0], v[1], v[2]);
+    setLinkDistance (1.0f);
+    for (int i = 0; i < 3; ++i)
+        if (auto* q = param (hp::SrcX + i)) q->setValueNotifyingHost (q->convertTo0to1 (v[i]));
+}
+
 juce::String HollowAudioProcessor::roomToText() const
 {
     sk::room::RoomData rd;
-    readParams().toRoom (rd);
+    currentRoom (rd);
     return juce::String (sk::room::toText (rd));
 }
 
@@ -543,9 +586,15 @@ bool HollowAudioProcessor::applyRoomText (const juce::String& text)
 {
     // start from the current room, so keys missing in the file keep their value
     sk::room::RoomData rd;
-    readParams().toRoom (rd);
+    currentRoom (rd);
     if (! sk::room::fromText (text.toStdString(), rd))
         return false;
+    applyRoom (rd, false);
+    return true;
+}
+
+void HollowAudioProcessor::applyRoom (const sk::room::RoomData& rd, bool quiet)
+{
     const hollow::Params q = hollow::Params::fromRoom (rd);
 
     const struct { int idx; float v; } set[] = {
@@ -560,8 +609,9 @@ bool HollowAudioProcessor::applyRoomText (const juce::String& text)
     std::vector<std::pair<juce::RangedAudioParameter*, float>> changes;
     for (auto& c : set)
         changes.push_back ({ param (c.idx), c.v });
-    sk::sa::applyAsOneUndo (undoParams(), editorState, changes);   // one gesture group, exactly one undo step
-    return true;
+    if (quiet) sk::sa::applyQuiet (undoParams(), editorState, changes);
+    else       sk::sa::applyAsOneUndo (undoParams(), editorState, changes);   // one gesture group, exactly one undo step
+    setLinkDistance (rd.distScale);
 }
 
 //==============================================================================
@@ -581,8 +631,11 @@ void HollowAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 void HollowAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     const int p = sk::sa::loadState (apvts, editorState, data, sizeInBytes, presetCount());
-    if (p >= 0)
-        currentPreset.store (p);
+    if (p < 0) return;
+    currentPreset.store (p);
+    linkDist.store (juce::jlimit (0.25f, 4.0f, (float) (double) apvts.state.getProperty ("linkDist", 1.0)));
+    if (! sk::sa::stateHasParam (data, sizeInBytes, hp::ids[hp::StereoWet]))   // a session from before it existed keeps its sound on a stereo track
+        if (auto* q = param (hp::StereoWet)) q->setValueNotifyingHost (0.0f);
 }
 
 SK_STANDALONE_ENTRY (HollowAudioProcessor)

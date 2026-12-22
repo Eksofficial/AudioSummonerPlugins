@@ -35,7 +35,11 @@ namespace atl
         const int wall = (int) std::lround (get (pRoom (0, rfWall)));
         if (wall != rd.material[0]) for (int i = 0; i < 4; ++i) rd.material[i] = wall;
         rd.material[4] = (int) std::lround (get (pRoom (0, rfFloor))); rd.material[5] = (int) std::lround (get (pRoom (0, rfCeil)));
-        rd.srcX = fromParam (pSource (0, sfX), rx, was.srcX); rd.srcY = fromParam (pSource (0, sfY), ry, was.srcY); rd.srcZ = fromParam (pSource (0, sfZ), 0.0f, was.srcZ);
+        // Source 1 stands where Masonry's Distance has put it (the effective source): if that is where the parameters are, the shared record stays as it is
+        float ex, ey, ez; sk::room::effectiveSource (was, ex, ey, ez);
+        const bool srcSame = std::abs (get (pSource (0, sfX)) - roomShareFit (pSource (0, sfX), rx + ex * sz)) < 0.02f && std::abs (get (pSource (0, sfY)) - roomShareFit (pSource (0, sfY), ry + ey * sz)) < 0.02f
+                          && std::abs (get (pSource (0, sfZ)) - roomShareFit (pSource (0, sfZ), ez * sz)) < 0.02f;
+        if (! srcSame) { rd.distScale = 1.0f; rd.srcX = (get (pSource (0, sfX)) - rx) / sz; rd.srcY = (get (pSource (0, sfY)) - ry) / sz; rd.srcZ = get (pSource (0, sfZ)) / sz; }
         rd.lisX = fromParam (pLisX, rx, was.lisX); rd.lisY = fromParam (pLisY, ry, was.lisY); rd.lisZ = fromParam (pLisZ, 0.0f, was.lisZ);
         sk::room::clamp (rd);
     }
@@ -56,7 +60,8 @@ namespace atl
             if (std::abs (rel - shared) < 0.01f) return;
             set (param, origin + shared * sz);
         };
-        place (pSource (0, sfX), rx, rd.srcX, rd.w); place (pSource (0, sfY), ry, rd.srcY, rd.d); place (pSource (0, sfZ), 0.0f, rd.srcZ, rd.h);
+        float sx, sy, sz1; sk::room::effectiveSource (rd, sx, sy, sz1);   // (where Masonry's Distance has moved it)
+        place (pSource (0, sfX), rx, sx, rd.w); place (pSource (0, sfY), ry, sy, rd.d); place (pSource (0, sfZ), 0.0f, sz1, rd.h);
         place (pLisX, rx, rd.lisX, rd.w); place (pLisY, ry, rd.lisY, rd.d); place (pLisZ, 0.0f, rd.lisZ, rd.h);
     }
 }

@@ -118,6 +118,33 @@ private:
 };
 
 //==============================================================================
+// Undo and Redo of what you do in the window (1.18.0), kept on the processor like the kit windows', so closing the window loses nothing. A step is taken
+// when a gesture in the window ends; automation and Puppeteer fold in and are never undone by themselves.
+class AtUndo : private juce::MouseListener
+{
+public:
+    AtUndo (juce::Component& root, sk::SkProcessorBase& p) : rootComp (root), proc (p) { rootComp.addMouseListener (this, true); }
+    ~AtUndo() override { rootComp.removeMouseListener (this); }
+    void ignore (juce::Component* c) { ignored.push_back (c); }
+    void tick();             // from the editor's timer
+    void step (bool back);
+    bool canUndo() const { return ! proc.undoStack.empty(); }
+    bool canRedo() const { return ! proc.redoStack.empty(); }
+    bool key (const juce::KeyPress& k);   // Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl/Cmd+Y
+private:
+    std::vector<float> snapshot() const;
+    void touched (juce::Component* c) { for (auto* i : ignored) if (c == i) return; touchTicks = kTouch; }
+    void mouseDown (const juce::MouseEvent& e) override { touched (e.eventComponent); }
+    void mouseUp (const juce::MouseEvent& e) override { touched (e.eventComponent); }      // (a drag can last longer than the ticks after its first click)
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails&) override { touched (e.eventComponent); }   // the wheel over a door or a slider
+    static constexpr int kTouch = 12;    // ticks (10 a second) a change still counts as yours after the click that made it
+    juce::Component& rootComp;
+    sk::SkProcessorBase& proc;
+    std::vector<juce::Component*> ignored;
+    int touchTicks = 0;
+};
+
+//==============================================================================
 // The scene from above (north up, x east, y south): rooms as boxes, doors on their walls, objects, a dot for each source, you with a heading, and the
 // path you walk. Drag anything: a room by its body (or an edge to resize it), a door along the walls (click it to open or close it), an object, a source,
 // you, a waypoint. Click anything to select it: its numbers are in the panel beside the plan. Right-click removes it. The wheel zooms (over a door it sets
@@ -125,7 +152,7 @@ private:
 class AtlasMap : public juce::Component, private juce::Timer
 {
 public:
-    enum Kind { kNone = 0, kListener, kSource, kWaypoint, kPortal, kPortalJamb, kPortalExit, kObstacle, kRoomBody, kRoomW, kRoomE, kRoomN, kRoomS };
+    enum Kind { kNone = 0, kListener, kSource, kSourceAim, kWaypoint, kPortal, kPortalJamb, kPortalExit, kObstacle, kRoomBody, kRoomW, kRoomE, kRoomN, kRoomS };
     struct Hit { Kind kind = kNone; int idx = -1; };
     explicit AtlasMap (AtlasProcessor& p);
     ~AtlasMap() override { stopTimer(); }
@@ -145,12 +172,17 @@ public:
     void requestFit() { fitPending = true; }
     static std::vector<std::pair<int, juce::String>> itemsFor (const Hit& h, juce::String& title, bool& removable);
     void removeHit (const Hit& h);
+    AtButton undoButton { "UNDO" }, redoButton { "REDO" };   // (the editor wires them)
 
 private:
+    static constexpr float kAimR = 27.0f;                    // how far from the source its aim handle sits (pixels)
+    double aimOf (int s) const;                              // the way source s points (radians, 0 north, clockwise)
+    juce::Point<float> aimHandle (int s) const;
+    bool aimShown (int s) const;
     void timerCallback() override;
     void updateView();         // the plan's frame, and (once, when asked) the zoom that fits the whole scene
     void fitToScene();
-    void select (const Hit& h) { if (sel.kind != h.kind || sel.idx != h.idx) { sel = h; if (onSelect) onSelect(); } repaint(); }
+    void select (Hit h) { if (h.kind == kSourceAim) h.kind = kSource; if (sel.kind != h.kind || sel.idx != h.idx) { sel = h; if (onSelect) onSelect(); } repaint(); }
     juce::Point<float> toScreen (double x, double y) const { return { viewR.getCentreX() + (float) ((x - cx) * sc), viewR.getCentreY() + (float) ((y - cy) * sc) }; }
     juce::Point<double> toWorld (juce::Point<float> p) const { return { cx + (p.x - viewR.getCentreX()) / sc, cy + (p.y - viewR.getCentreY()) / sc }; }
     Hit hitTest (juce::Point<float> p) const;
@@ -203,6 +235,7 @@ public:
     ~AtlasEditor() override { stopTimer(); }
     void paint (juce::Graphics& g) override;
     void resized() override;
+    bool keyPressed (const juce::KeyPress& k) override { return undo.key (k); }
 
 private:
     void timerCallback() override;
@@ -219,6 +252,7 @@ private:
     grimoire::ScopedListener styleListener { *this };
     AtlasProcessor& typed;
     AtlasMap map;
+    AtUndo undo;
     AtPresets presets;
     AtButton pathButton { "PATH FROM 0" }, removeButton { "REMOVE" };
     sk::help::Button helpButton;

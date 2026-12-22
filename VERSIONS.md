@@ -60,7 +60,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.8.0 |
 | | | Coven | 1.9.0 |
 | | | Masquerade | 2.3.0 |
-| | | Aether | 1.21.2 |
+| | | Aether | 1.22.0 |
 | | | Reaver | 2.3.0 |
 | | | Revenant | 2.3.0 |
 | | | Slumber | 0.18.0 |
@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.9.0 |
 | | |  |  |
-| | | Atlas | 1.17.0 |
+| | | Atlas | 1.19.0 |
 | | | Cataclysm | 2.5.0 |
 | | | Orbit | 1.5.0 |
 | | | Gallows | 1.0.1 |
@@ -114,13 +114,42 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.15.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.1 | | |
-| Masonry | 1.22.1 | | |
-| Hollow | 1.21.0 | | |
+| Masonry | 1.23.0 | | |
+| Hollow | 1.22.0 | | |
 | Pan71 | 1.13.0 | Sieve | 1.13.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Masonry 1.23.0, Hollow 1.22.0, Atlas 1.19.0 (2026-12-22): the room pair audited
+From an audit of both plugins and of what happens between them (`docs/AUDIT_ROOMS.md`, "Second audit"). Synthetic tests only.
+
+**Together**
+- **After Masonry** (Hollow, ROOM panel; off by default): with Hollow on the same track after Masonry the reflections fed the tail again and it came out up to 9 dB too loud (Cathedral, stereo). On, Hollow works out the energy of Masonry's reflections from the shared room and turns its input down: within 1.5 dB of the right level in the ten rooms measured, stereo and 7.1. Leave it off when Hollow is on a send.
+- **Room link rewritten** (`SkRoomLink.h`): opening a saved project could overwrite its rooms with whatever room was live; now a saved room waits, and takes a free room if the live one is different. **Eight rooms** (click the link button for the menu), **Share Positions** can be turned off, Masonry's **Distance** is shared (Hollow and Atlas used the wrong source position), changes from next door no longer fill the undo list or get undone, small moves are no longer dropped, and a lock left by a crashed host is released.
+- The 32 shared presets are the same room in both (Throne Room was not: Masonry's is now 20 x 34 x 12 m).
+- **On a stereo track** (OPTIONS): the dry sound went through the headphone filter in each plugin, so twice in a chain. New instances leave the dry sound alone and put only the wet on headphones, or fold it for speakers. Old sessions keep the old way.
+- On a surround track, channels 3 and up were thrown away; they now pass as dry. **Hear All Channels** (OPTIONS, off) feeds them to the room too. The ceiling holds after the 5.1 and quad folds.
+
+**Masonry**: slapback echoes past the end of the delay line piled up on its last sample (a wall 170 m away lost its 6th and 7th echo); Physical Surfaces follow the absorption table (worst 0.2 dB after one bounce; they were one low-pass, so the lows and mids were off); the tail length told to the host follows the settings; on a mono track the dry sound is 3 dB quieter (it was 3 dB hot, as Hollow's was until December 14); still rooms cost less CPU (4.2 to 3.0 % of a core).
+**Hollow**: a quick change of Outside and back left the exterior tail quiet; the first hit into the chamber after a start was at the wrong level; chamber echo filters changed with the sample rate; filters are only redesigned when they change (2.7 to 1.8 % of a core). The window is 36 px taller for the new switch.
+**Atlas**: the link menu, and Source 1 stands where Masonry's Distance puts it.
+Tests: `Hollow/tests/pair_test.cpp` (both engines and the output stage) and `Hollow/tests/link_test.sh` (both real processors; needs the screenshot build).
+
+### Aether 1.22.0 (2026-12-22): Chord mode
+- **Mode: Chord**, the fourth: moves single notes inside a chord, also when it is already distorted, together with the sum and difference tones the distortion made from them. Set up to three sounding notes and how far each one moves (settings drawer; six new parameters at the end of the list, all automatable; octaves above a note move with it); Pitch and Fine move them all. Two presets (38). `AetherChord.h`; the other modes' engine is untouched.
+- 181 ms of delay (reported), about 20-25 % of one core on the test machine (Linux, one core, 48 kHz). Formant, Keep Formants, Tonality, Transients, Weight, Punch, Body, Quality and Stereo Link do nothing in this mode.
+- Real single guitar notes through a simulated amp, against the same chord really played: error 5.9 dB in the bands that should change (15.1 untouched, 9.5 when only the notes' own harmonics move). Weaker on clean chords; drums in the same track get smeared. Not measured on real amp recordings, strumming or bends.
+- Host automation of Mode made before this version points at another mode (the list has one more entry); saved sessions and presets open the same.
+
+### Atlas 1.18.0 (2026-12-21): Mix, a Headphones switch, Undo and aimed sources
+From a comparison with Version One Audio's Liminal. Engine tested offline on synthetic sounds (`tests/atlas_test.cpp` 19 to 21, all pass); the window was drawn and driven with a mouse on Linux. With the new controls at their defaults the engine is bit for bit 1.17.0 (all 50 scenes, 100 renders over the four outputs).
+- **Mix** (OUTPUT, 100 by default): the dry track against the scene. At 0 it is the track itself, in every layout. Under 100 the travel time and Doppler are left out (DOPPLER says "MIX is under 100"), or the direct sound would comb against the dry track: tones from 200 to 3000 Hz stay within 0.01 dB at Mix 50. Crossing 100 dips the voices for 24 ms while their delays move, and the reverb goes on.
+- **Headphones** is a switch in the window (OUTPUT). The binaural mode was there, but only in the host's parameter list. On a 5.1 or 7.1 track it is dimmed.
+- **Undo and Redo** (above the plan, Ctrl/Cmd + Z, Shift + Z): everything done in the window, scenes and the wheel over a door included, 100 steps, kept when the window closes. Automation is not a step.
+- **Aimed sources**: each source has Focus (0 by default: as before), Aim and Aim at You. The loss is 12 dB x Focus straight behind, with a low-pass from 20 kHz on the axis to 1.2 kHz behind; the first echoes, the outdoor echoes, the doors and the walls each go by the way the sound leaves the source. The room gets the mean over every direction, so turning away makes a source roomier. Click a source and drag its arrow; double-click the arrow to aim it at you, right-click it to stop aiming. The 12 dB and 1.2 kHz are first guesses to tune by ear.
+- An OUTPUT panel holds Mix, Headphones, Output, Ceiling and Keep Level (out of WORLD and ROOMS). The plan's hint line moved under its toolbar: the buttons covered it.
 
 ### Sanctum 0.15.0 (2026-12-21): it changes the sound
 Kristoff found Sanctum changed the sound too little. An offline audit (every control at both ends, every preset, harmonics, top end,

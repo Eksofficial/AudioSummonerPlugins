@@ -6,6 +6,7 @@
 #include "SkSpatial.h"
 #include "AetherParams.h"
 #include "AetherEngine.h"
+#include "AetherChord.h"
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -28,20 +29,21 @@ namespace aet
         {
             sr = sampleRate;
             eng.prepare (sr);
+            chord.prepare (sr);
             prm.fill (0.0f);
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
             apply();
             reset();
         }
 
-        void reset() { eng.reset(); inLvl = outLvl = 0.0; outGain = outGainT; }
+        void reset() { eng.reset(); chord.reset(); inLvl = outLvl = 0.0; outGain = outGainT; }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
         void command (int) {}
         void setTransport (double, double, bool) {}
 
-        int getLatencySamples() const { return eng.latency(); }
-        int maxLatencySamples() const { return aether::Engine::kMaxN; }
+        int getLatencySamples() const { return inChord ? chord.latency() : eng.latency(); }
+        int maxLatencySamples() const { return std::max ((int) aether::Engine::kMaxN, chord.latency()); }
 
         void setParams (const float* v)
         {
@@ -63,7 +65,8 @@ namespace aet
         inline void process (double inL, double inR, double* out)
         {
             float a = 0.0f, b = 0.0f;
-            eng.process ((float) inL, (float) inR, a, b);
+            if (inChord) chord.process ((float) inL, (float) inR, a, b);
+            else eng.process ((float) inL, (float) inR, a, b);
             outGain += (outGainT - outGain) * 0.002;
             const double yl = std::isfinite (a) ? safe (a * outGain) : 0.0, yr = std::isfinite (b) ? safe (b * outGain) : 0.0;
             out[0] = yl; out[1] = yr;
@@ -78,7 +81,7 @@ namespace aet
         {
             if (k == 0)
             {
-                const double hz = eng.voiceHz();
+                const double hz = inChord ? 0.0 : eng.voiceHz();
                 return hz > 50.0 ? (float) std::min (1.0, std::log2 (hz / 50.0) / std::log2 (20.0)) : 0.0f;
             }
             return (float) std::min (1.0, std::max (0.0, (double) eng.transientAmount()));
@@ -88,12 +91,12 @@ namespace aet
         {
             v.in = (float) std::min (1.0, inLvl * 1.5);
             v.out = (float) std::min (1.0, outLvl * 1.5);
-            v.ratio = eng.ratio();
-            v.transient = eng.transientAmount();
-            v.latencyMs10 = (int) std::lround (1.0e4 * eng.latency() / sr);
+            v.ratio = inChord ? std::pow (2.0f, (prm[pPitch] + prm[pFine] * 0.01f) / 12.0f) : eng.ratio();
+            v.transient = inChord ? 0.0f : eng.transientAmount();
+            v.latencyMs10 = (int) std::lround (1.0e4 * getLatencySamples() / sr);
             v.quality = (int) std::lround (prm[pQuality]);
             v.mode = (int) std::lround (prm[pMode]);
-            v.voiceHz = eng.voiceHz();
+            v.voiceHz = inChord ? 0.0f : eng.voiceHz();
         }
 
     private:
@@ -105,8 +108,15 @@ namespace aet
             p.transient = prm[pTrans] * 0.01f; p.attack = prm[pTrans] * 0.01f; p.link = prm[pLink] > 0.5f;
             p.mix = prm[pMix] * 0.01f; p.quality = (int) std::lround (prm[pQuality]);
             p.weight = prm[pWeight] * 0.01f; p.punch = prm[pPunch] * 0.01f;      // (1.1.0 never passed these on)
-            p.mode = (int) std::lround (prm[pMode]); p.body = prm[pBody] * 0.01f;
+            const int md = (int) std::lround (prm[pMode]);
+            p.mode = std::min (md, 2); p.body = prm[pBody] * 0.01f;
             p.formantTrack = prm[pFTrack] > 0.5f; p.lowDetail = prm[pLowDetail] > 0.5f;
+            aether::ChordParams c;
+            const int notes[3] = { pNote1, pNote2, pNote3 }, moves[3] = { pMove1, pMove2, pMove3 };
+            for (int j = 0; j < 3; ++j) { c.from[j] = (float) noteMidi (prm[(size_t) notes[j]]); c.move[j] = prm[(size_t) moves[j]]; }
+            c.shift = p.semitones + p.cents * 0.01f; c.mix = p.mix;
+            chord.set (c);
+            if ((md == 3) != inChord) { inChord = md == 3; if (inChord) chord.reset(); else eng.reset(); }     // the one that was idle starts clean
             eng.set (p);
             outGainT = sk::dbToLin (prm[pOutput]);
         }
@@ -114,5 +124,7 @@ namespace aet
         double sr = 48000.0, inLvl = 0.0, outLvl = 0.0, outGain = 1.0, outGainT = 1.0;
         std::array<float, kNumParams> prm {};
         aether::Engine eng;
+        aether::Chord chord;       // Mode = Chord
+        bool inChord = false;
     };
 }

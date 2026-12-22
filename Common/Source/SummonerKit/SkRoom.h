@@ -16,7 +16,7 @@
 //   ...
 //   matWest=Plaster              <- materials are stored BY NAME (case-insensitive on read)
 // Keys: width depth height srcX srcY srcZ lisX lisY lisZ sizeScale seed
-//       matWest matEast matNorth matSouth matFloor matCeiling occupancy openness
+//       matWest matEast matNorth matSouth matFloor matCeiling occupancy openness distScale
 // Unknown keys, blank lines and lines starting with '#' are ignored; a key
 // whose value does not parse (or names an unknown material) keeps its value;
 // every value is clamped to its legal range.
@@ -104,6 +104,61 @@ inline PhysSurface physicalSurface (int i)
     return s;
 }
 
+//==============================================================================
+// Two shelves in one step, for a reflection that has to follow the absorption table per octave (Masonry 1.23.0; the pair of one-pole filters
+// physicalSurface() gives was up to 11 dB out in the bass after four bounces):
+//     y = c[0] x + c[1] LP300 (x) + c[2] (x - LP2500 (x))
+// fitShelves finds c for a target magnitude per band of kAlphaHz (weighted least squares on the relative error; the phase is the filter's own).
+// One bounce off any material lands within about 0.3 dB, four within about 2 dB.
+constexpr float kShelfLoHz = 300.0f, kShelfHiHz = 2500.0f;
+inline float onePole (float hz, double sr) { return (float) (1.0 - std::exp (-2.0 * 3.14159265358979323846 * hz / sr)); }
+inline void fitShelves (const float* target, double sr, float* c)
+{
+    double L[kAlphaBands][2], H[kAlphaBands][2], phr[kAlphaBands], phi[kAlphaBands];
+    int nb = 0;
+    const double al = onePole (kShelfLoHz, sr), ah = onePole (kShelfHiHz, sr);
+    for (int b = 0; b < kAlphaBands; ++b)
+    {
+        if (kAlphaHz[b] > 0.42 * sr) break;
+        const double w = 2.0 * 3.14159265358979323846 * kAlphaHz[b] / sr, zr = std::cos (w), zi = -std::sin (w);
+        auto lp = [zr, zi] (double a, double* o) { const double dr = 1.0 - (1.0 - a) * zr, di = -(1.0 - a) * zi, m = dr * dr + di * di; o[0] = a * dr / m; o[1] = -a * di / m; };
+        lp (al, L[nb]);
+        double h[2]; lp (ah, h); H[nb][0] = 1.0 - h[0]; H[nb][1] = -h[1];
+        phr[nb] = 1.0; phi[nb] = 0.0; ++nb;
+    }
+    double x[3] = { 1.0, 0.0, 0.0 };
+    for (int it = 0; it < 8; ++it)
+    {
+        double A[3][4] = {};
+        for (int b = 0; b < nb; ++b)
+        {
+            const double t = std::max (1.0e-4, (double) target[b]), q = 1.0 / (t * t);
+            const double m[3][2] = { { 1.0, 0.0 }, { L[b][0], L[b][1] }, { H[b][0], H[b][1] } };
+            for (int i = 0; i < 3; ++i)
+            {
+                for (int j = 0; j < 3; ++j) A[i][j] += q * (m[i][0] * m[j][0] + m[i][1] * m[j][1]);
+                A[i][3] += q * t * (m[i][0] * phr[b] + m[i][1] * phi[b]);
+            }
+        }
+        for (int i = 0; i < 3; ++i)   // Gauss with pivoting
+        {
+            int pv = i;
+            for (int k = i + 1; k < 3; ++k) if (std::abs (A[k][i]) > std::abs (A[pv][i])) pv = k;
+            for (int j = 0; j < 4; ++j) std::swap (A[i][j], A[pv][j]);
+            if (std::abs (A[i][i]) < 1.0e-12) { c[0] = target[3]; c[1] = c[2] = 0.0f; return; }
+            for (int k = 0; k < 3; ++k)
+                if (k != i) { const double f = A[k][i] / A[i][i]; for (int j = i; j < 4; ++j) A[k][j] -= f * A[i][j]; }
+        }
+        for (int i = 0; i < 3; ++i) x[i] = A[i][3] / A[i][i];
+        for (int b = 0; b < nb; ++b)
+        {
+            const double re = x[0] + x[1] * L[b][0] + x[2] * H[b][0], im = x[1] * L[b][1] + x[2] * H[b][1], m = std::sqrt (re * re + im * im);
+            if (m > 1.0e-9) { phr[b] = re / m; phi[b] = im / m; }
+        }
+    }
+    for (int i = 0; i < 3; ++i) c[i] = (float) x[i];
+}
+
 namespace detail
 {
     inline std::string lower (std::string s)
@@ -164,7 +219,18 @@ struct RoomData
     int   material[6] = { MatPlaster, MatPlaster, MatPlaster, MatPlaster, MatFlagstone, MatWood }; // W E N S Floor Ceiling
     float occupancy = 0.0f;                        // 0..1 people / furniture
     float openness  = 0.0f;                        // 0..1 doors / windows open
+    float distScale = 1.0f;                        // 0.25..4: Masonry's Distance, the source's offset from the listener (2026-12-22)
 };
+
+// Where the source really is once Distance has moved it (nominal metres, before sizeScale), inside the room as Masonry keeps it.
+inline void effectiveSource (const RoomData& r, float& x, float& y, float& z)
+{
+    if (r.distScale == 1.0f) { x = r.srcX; y = r.srcY; z = r.srcZ; return; }
+    const float e = 0.05f / std::max (0.25f, r.sizeScale);
+    x = std::clamp (r.lisX + (r.srcX - r.lisX) * r.distScale, e, r.w - e);
+    y = std::clamp (r.lisY + (r.srcY - r.lisY) * r.distScale, e, r.d - e);
+    z = std::clamp (r.lisZ + (r.srcZ - r.lisZ) * r.distScale, e, r.h - e);
+}
 
 inline void clamp (RoomData& r)
 {
@@ -179,6 +245,38 @@ inline void clamp (RoomData& r)
     for (int& m : r.material) m = std::clamp (m, 0, (int) kNumMaterials - 1);
     r.occupancy = fin (r.occupancy, 0.f, 0.f, 1.f);
     r.openness  = fin (r.openness, 0.f, 0.f, 1.f);
+    r.distScale = fin (r.distScale, 1.f, 0.25f, 4.f);
+}
+
+// The energy of the early reflections Masonry plays for this room, against the direct sound (1 = as loud as the dry sound): every image up to
+// four bounces, by distance and by what the surfaces keep at 500 Hz to 2 kHz. Hollow's After Masonry uses it.
+inline float earlyEnergy (const RoomData& in)
+{
+    RoomData r = in; clamp (r);
+    float sx, sy, sz; effectiveSource (r, sx, sy, sz);
+    const float S = r.sizeScale, src[3] = { sx * S, sy * S, sz * S }, lis[3] = { r.lisX * S, r.lisY * S, r.lisZ * S }, L[3] = { r.w * S, r.d * S, r.h * S };
+    float keep[6];
+    for (int i = 0; i < 6; ++i) keep[i] = 1.0f - materialAlpha (r.material[i], BandMid);
+    const float d2 = std::max (0.09f, (src[0] - lis[0]) * (src[0] - lis[0]) + (src[1] - lis[1]) * (src[1] - lis[1]) + (src[2] - lis[2]) * (src[2] - lis[2]));
+    float ax[3][9], g[3][9];   // per axis, image -4..4: the squared offset and the surfaces' share
+    for (int a = 0; a < 3; ++a)
+        for (int n = -4; n <= 4; ++n)
+        {
+            const float x = (n % 2 == 0 ? (float) n * L[a] + src[a] : (float) (n + 1) * L[a] - src[a]) - lis[a];
+            const int an = std::abs (n), big = (an + 1) / 2, small = an / 2;
+            ax[a][n + 4] = x * x;
+            g[a][n + 4] = std::pow (keep[2 * a], (float) (n > 0 ? small : big)) * std::pow (keep[2 * a + 1], (float) (n > 0 ? big : small));
+        }
+    float e = 0.0f;
+    for (int i = -4; i <= 4; ++i)
+        for (int j = -4; j <= 4; ++j)
+            for (int k = -4; k <= 4; ++k)
+            {
+                const int o = std::abs (i) + std::abs (j) + std::abs (k);
+                if (o >= 1 && o <= 4)
+                    e += std::min (1.0f, d2 / std::max (1.0e-4f, ax[0][i + 4] + ax[1][j + 4] + ax[2][k + 4])) * g[0][i + 4] * g[1][j + 4] * g[2][k + 4];
+            }
+    return e;
 }
 
 inline const char* surfaceKey (int s)
@@ -205,6 +303,7 @@ inline std::string toText (const RoomData& in)
     for (int s = 0; s < 6; ++s) os << surfaceKey (s) << "=" << materialName (r.material[s]) << "\n";
     os << "occupancy=" << r.occupancy << "\n";
     os << "openness=" << r.openness << "\n";
+    if (r.distScale != 1.0f) os << "distScale=" << r.distScale << "\n";
     return os.str();
 }
 
@@ -270,6 +369,7 @@ inline bool fromText (const std::string& text, RoomData& r)
             else if (key == "sizeScale") detail::setF (q.sizeScale, val);
             else if (key == "occupancy") detail::setF (q.occupancy, val);
             else if (key == "openness")  detail::setF (q.openness, val);
+            else if (key == "distScale") detail::setF (q.distScale, val);
             else if (key == "seed")
             {
                 double v;
