@@ -117,7 +117,8 @@ int main (int argc, char** argv)
             double w0 = 0, w1 = 0; int n = 0; for (double t = 1.6; t < 2.9; t += 0.1) { w0 += std::pow (10.0, powDb (f0, t, t + 0.1) / 10.0); w1 += std::pow (10.0, powDb (f1, t, t + 0.1) / 10.0); ++n; }
             const double gain = 10 * std::log10 (w1 / w0);
             std::printf ("1b. the hall's tail heard from the closet (the source in the hall, a 1 s noise burst): 0.6 to 1.9 s after it ends, Coupling 100 is %.1f dB against 0\n", gain);
-            CHECK (gain > 0.5 && gain < 9.0, "the closet rings with the hall's tail (%.1f dB)", gain);
+            CHECK (gain > 0.5 && gain < 12.0,   /* 1.22.0: was 9, a guess; tests/ray_test.cpp holds this case to a ray tracer (about 7 dB at 1 kHz, Atlas 3 to 4 dB over it) */
+                   "the closet rings with the hall's tail (%.1f dB)", gain);
         }
 
         // (c) the worst case: four long rooms, six open doors, Coupling 100, a loud burst, then silence: finite, bounded, and the sound dies away
@@ -140,6 +141,30 @@ int main (int argc, char** argv)
             CHECK (decays, "the tail dies away window by window");
             CHECK (d.couplingLoopGain() <= 0.85 + 1e-9 && d.couplingLoopGain() > 0.3, "the energy a room gives on stays under 85 %% of what its doors take away (%.2f)", d.couplingLoopGain());
         }
+    }
+
+    // (d) 1.22.0: what goes through the door is the sound, not noise of its power: a chord in the hall is still a chord in the closet
+    {
+        Scene sc; closetAndHall (sc); sc.set (pCoupling, 100); sc.only (0); sc.src (0, 20.f, 2.f); sc.lis (2.5f, 2.f);
+        const double fq[3] = { 220.0, 554.4, 1318.5 };
+        Dsp d; d.prepare (SR);
+        const Out o = run (d, sc, SR, (long long) (4.2 * SR), 1, [&] (long long i, int c) { const double t = (double) i / SR; double y = 0; if (c == 0 && t < 2) for (double f : fq) y += 0.2 * std::sin (2 * M_PI * f * t); return y; }, sk::OutMode::stereo);
+        double r[2]; int k = 0;
+        for (double t : { 1.0, 2.6 }) { double ton = 0, rest = 0; for (int c : { 0, 1 }) { const auto p = spectrum (o, c, (size_t) (t * SR), 65536); for (size_t i = 20; i < p.size(); ++i) { const double f = (double) i * SR / 65536; bool n = false; for (double q : fq) n = n || std::abs (f - q) < q * 0.02 + 4; (n ? ton : rest) += p[i]; } } r[k++] = 10 * std::log10 (ton / rest); }
+        std::printf ("1d. a chord in the hall, heard in the closet, Coupling 100: the notes are %.1f dB over everything else while it plays, %.1f dB in the tail\n", r[0], r[1]);
+        CHECK (r[0] > 12.0 && r[1] > 10.0, "the coupled sound keeps its pitch (%.1f, %.1f dB)", r[0], r[1]);
+    }
+    // (e) 1.22.0: small hard rooms with very big doors, where a plain feedback of the sound rings for ever
+    for (int m : { (int) sk::room::MatStone, (int) sk::room::MatMetal, (int) sk::room::MatGlass })
+    {
+        Scene sc; sc.noRooms(); sc.set (pKeepLevel, 0); sc.set (pCeiling, 0); sc.set (pRefDist, 1); sc.set (pOutput, -20); sc.set (pCoupling, 100);
+        for (int r = 0; r < 4; ++r) sc.room (r, 6.f * (float) (r % 2), 6.f * (float) (r / 2), 6, 6, 6, m, m, m);
+        sc.door (0, 6, 3, 4, 100, 5); sc.door (1, 3, 6, 4, 100, 5); sc.door (2, 9, 6, 4, 100, 5); sc.door (3, 6, 9, 4, 100, 5);
+        sc.only (0); sc.src (0, 3, 3); sc.lis (2, 3); Dsp d; d.prepare (SR);
+        const Out o = run (d, sc, SR, (long long) (9 * SR), 1, noiseIn (0.3, 1.0, SR), sk::OutMode::stereo);
+        const double a = powDb (o, 1, 3), b = powDb (o, 4, 6), c = powDb (o, 7, 9);
+        std::printf ("1e. four 6 m rooms of one hard material, 4 x 5 m doors: %.0f, %.0f, %.0f dB at 1, 4 and 7 s\n", a, b, c);
+        CHECK (b < a - 15 && (c < b - 15 || c < -120), "the loop dies away");
     }
 
     // ---- 2. Tail Position -------------------------------------------------------------------------------------------------------------------

@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.9.0 |
 | | |  |  |
-| | | Atlas | 1.21.0 |
+| | | Atlas | 1.22.0 |
 | | | Cataclysm | 2.5.0 |
 | | | Orbit | 1.5.0 |
 | | | Gallows | 1.0.1 |
@@ -121,6 +121,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Atlas 1.22.0 (2026-12-22): Coupling carries the sound, not hiss
+- **Coupling** handed the next room noise with the power of the tail (three bands), so a chord, a voice or a bell through an open door came through as hiss, 3 to 7 dB over the notes. It now hands on the sound itself: the notes are 17 to 21 dB over everything else. A slowly wandering phase and an energy model that can only lose energy keep rooms that feed each other from ringing (small stone, metal and glass rooms with 4 x 5 m doors die away). With Coupling at 0 nothing changes, bit for bit.
+- **Ray test** (`tests/ray_test.cpp`): a small ray tracer as the judge of seven scenes at 1 kHz, not part of the plugin. Results and what they mean: `docs/ATLAS.md` "1.22.0". Synthetic tests only.
 
 ### Masonry 1.23.0, Hollow 1.22.0, Atlas 1.19.0 (2026-12-22): the room pair audited
 From an audit of both plugins and of what happens between them (`docs/AUDIT_ROOMS.md`, "Second audit"). Synthetic tests only.

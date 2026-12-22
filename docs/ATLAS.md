@@ -59,3 +59,18 @@ Three new Rooms-panel controls, appended after the old parameters, so a scene sa
 - **Routes (1 to 3)**: the tail of another room reaches you by up to that many of its best routes (before: the best two). Each route has its own delay, level and direction; they are summed as power: the second route reads a second, uncorrelated mix of the room's reverb and the third reads the first 61 ms later. Two equal open doors: +2.9 dB (not +6), the energy moves towards the second door's speaker (+14 dB on Rsr against R in 7.1); a third, off-line door adds 0.4 dB over Routes 2. Closing a door fades its route (no 100 ms window moves more than 0.9 dB). Routes 1 is the old path, bit for bit.
 - Checks: `tests/atlas_rooms2.cpp` (the defaults give the 1.20.1 renders; the closet's two slopes; stability; the leans; symmetry; smoothness; the routes; 60 runs of 8 to 192 kHz, 4 layouts, 1 to 8 inputs, the three at 0, 100, 1e9, -5, 99 and NaN: clean under `-fsanitize=address,undefined`). A feedback of the waveform (the first version) fails the stability test; routes that read the same mix fail the +3 dB test (+6 dB).
 - Cost: Coupling wakes rooms that had nothing in them, and a live room is Hollow's whole cost; at 96 kHz, block 512, with the busiest scene and all three on the worst block is about 120 % of real time on the test machine (about 58 % at 48 kHz), Tail Position and Routes about +0 to 3 %.
+
+## 1.22.0: Coupling carries the sound; the ray test (`tests/ray_test.cpp`; synthetic only)
+- **Coupling** (this replaces the noise hand-over described under 1.21.0; the amounts are the same): each room's field goes to the neighbour as it is, its phase turned slowly at random (`kTurnHz`, 2.5 Hz rms), so a loop adds up as power. That alone was not enough (small hard rooms with big doors rang for ever), so an energy model runs beside the rooms: each is fed by its own sound and its neighbours, loses energy at its reverb's rate and gives on at most 85 % of what it loses. A door never passes more than twice the model's power.
+- **The rays** (20000, 1 kHz, doors as holes without diffraction) against Atlas, energy after 80 ms:
+
+| Scene | Rays against Atlas |
+|---|---|
+| Sound in a stone hall, you in a dead closet | Coupling 0 is 6 to 9 dB too quiet; Coupling 100 within 5 dB in every window |
+| Sound and you in the closet, the hall next door | Coupling 0 has no second decay; Coupling 100 within 3 dB after 0.3 s |
+| Two like rooms, one or two doors | Coupling 0 is about 40 dB too quiet (the tail is treated as a point in the middle of the room that has to bend round the door); Coupling 100 is 2 to 7 dB over the rays in the first second |
+| One closed hall | Atlas is 2 to 6 dB over in the first second and dies away slower (9 dB over at 1 to 2 s) |
+| **A stone hall split by a tapestry screen** | **Atlas is 15 to 21 dB over in the first second and rings for seconds longer: an object does not absorb the tail at all** |
+
+- **Rays in the plugin?** Not now. 8000 rays cost about 10 ms an update and still spread 6 dB between seeds; 32000 cost 38 ms and spread under 2 dB. The gaps they show have plain formulas: Coupling closes the doors' one, and adding an object's surface to its room's absorption would close most of the screen's.
+- **Still open**: objects absorb nothing; Coupling 0 leaves the tail of the next room far too quiet when the doorway is off the line; Atlas's tail as a whole sits about 3 dB over the rays.
