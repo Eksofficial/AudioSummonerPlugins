@@ -5,6 +5,7 @@
 //   layoutOk         the bus check: 8, 6, 4 (quad) or 2 outputs, inputs in [minIn, maxIn]
 //   readTransport    tempo, song position and play state from the host
 //   saveState / loadState   the APVTS state plus the window state and the factory-preset index
+//   applyQuiet       set a batch of parameters without an undo step (an edit that came from another instance)
 //   applyAsOneUndo   set a batch of parameters as one host gesture and ONE undo step
 //   SK_STANDALONE_ENTRY(Class)   defines createPluginFilter() (put it at the end of the .cpp)
 
@@ -70,6 +71,38 @@ namespace sk::sa
         es.load (tree);
         apvts.replaceState (tree);
         return juce::jlimit (0, juce::jmax (0, numPresets - 1), (int) apvts.state.getProperty ("preset", 0));
+    }
+
+    // Does a saved state hold this parameter? (a session from before it existed does not)
+    inline bool stateHasParam (const void* data, int size, const juce::String& id)
+    {
+        std::unique_ptr<juce::XmlElement> xml (juce::AudioProcessor::getXmlFromBinary (data, size));
+        if (xml != nullptr)
+            for (auto* e : xml->getChildIterator())
+                if (e->getStringAttribute ("id") == id) return true;
+        return false;
+    }
+
+    // Message thread. Somebody else's edit (the room link): sets what differs, records no undo step, and writes the new values into the steps already
+    // recorded, so an undo here takes back only what was done here.
+    inline void applyQuiet (const sk::extra::ParamSet& undoSet, sk::extra::EditorState& es,
+                            const std::vector<std::pair<juce::RangedAudioParameter*, float>>& changes)
+    {
+        const auto before = undoSet.values();
+        for (auto& c : changes)
+            if (c.first != nullptr)
+            {
+                const float v = c.first->convertTo0to1 (c.second);
+                if (std::abs (v - c.first->getValue()) < 1.0e-6f) continue;
+                c.first->beginChangeGesture();
+                c.first->setValueNotifyingHost (v);
+                c.first->endChangeGesture();
+            }
+        const auto after = undoSet.values();
+        auto patch = [&] (std::vector<float>& v) { if (v.size() == after.size()) for (size_t i = 0; i < v.size(); ++i) if (after[i] != before[i]) v[i] = after[i]; };
+        for (auto& v : es.undoStack) patch (v);
+        for (auto& v : es.redoStack) patch (v);
+        patch (es.undoSnap);
     }
 
     // Message thread. Begins a gesture on every parameter, sets them all, ends them all, then

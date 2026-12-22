@@ -200,7 +200,9 @@ int main()
             {
                 hollow::Engine e; e.prepare (SR, 512); hollow::Params p; p.roomW = (float) R.W; p.roomD = (float) R.D; p.roomH = (float) R.H; for (int i = 0; i < 6; ++i) p.material[i] = R.mat[i];
                 p.natural = 1; p.srcX = 0.5f; p.srcY = 1; p.srcZ = 1.5f; p.lisX = 0.5f + (k == 0 ? 1.5f : 3.f); p.lisY = 1; p.lisZ = 1.5f; e.setParams (p);
-                const auto o = renderH (e, (int) (SR * 12)); dbAt[k] = 10 * std::log10 (totalE (power (o)) + 1e-30);
+                const auto o = renderH (e, (int) (SR * 12));
+                Buf dry (1, std::vector<float> (4800, 0.f)); dry.resize (8, dry[0]); dry[0][0] = dry[1][0] = 1.f;   // (the sound goes into L and R, and its dry comes out of both)
+                dbAt[k] = 10 * std::log10 (totalE (bandPower (o, 1000.0)) / totalE (bandPower (dry, 1000.0)) + 1e-30);   // in the 1 kHz octave, where the theory below is worked out (2026-12-22: it was the whole band, whose highs die sooner in a cathedral's air)
                 hollow::View v; e.fillView (v);
                 if (k == 1)
                 {

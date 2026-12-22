@@ -38,6 +38,7 @@ inline void AtlasTraits::roomRead (sk::SkProcessorBase& p, sk::room::RoomData& r
     const int wall = (int) std::lround (p.getParam (pRoom (0, rfWall)));
     if (wall != rd.material[0]) for (int i = 0; i < 4; ++i) rd.material[i] = wall;
     rd.material[4] = (int) std::lround (p.getParam (pRoom (0, rfFloor))); rd.material[5] = (int) std::lround (p.getParam (pRoom (0, rfCeil)));
+    rd.distScale = 1.0f;   // Atlas has no Distance: its Source 1 stands where the sound really is
     rd.srcX = (p.getParam (pSource (0, sfX)) - rx) / sz; rd.srcY = (p.getParam (pSource (0, sfY)) - ry) / sz; rd.srcZ = p.getParam (pSource (0, sfZ)) / sz;
     rd.lisX = (p.getParam (pLisX) - rx) / sz; rd.lisY = (p.getParam (pLisY) - ry) / sz; rd.lisZ = p.getParam (pLisZ) / sz;
     sk::room::clamp (rd);
@@ -52,6 +53,7 @@ inline void AtlasTraits::roomApply (sk::SkProcessorBase& p, const sk::room::Room
     set (pRoom (0, rfW), rd.w * sz); set (pRoom (0, rfD), rd.d * sz); set (pRoom (0, rfH), rd.h * sz);
     set (pRoom (0, rfWall), (float) rd.material[0]); set (pRoom (0, rfFloor), (float) rd.material[4]); set (pRoom (0, rfCeil), (float) rd.material[5]);
     const float rx = p.getParam (pRoom (0, rfX)), ry = p.getParam (pRoom (0, rfY));
-    set (pSource (0, sfX), rx + rd.srcX * sz); set (pSource (0, sfY), ry + rd.srcY * sz); set (pSource (0, sfZ), rd.srcZ * sz);
+    float sx, sy, sz1; sk::room::effectiveSource (rd, sx, sy, sz1);   // (where Masonry's Distance has moved it)
+    set (pSource (0, sfX), rx + sx * sz); set (pSource (0, sfY), ry + sy * sz); set (pSource (0, sfZ), sz1 * sz);
     set (pLisX, rx + rd.lisX * sz); set (pLisY, ry + rd.lisY * sz); set (pLisZ, rd.lisZ * sz);
 }

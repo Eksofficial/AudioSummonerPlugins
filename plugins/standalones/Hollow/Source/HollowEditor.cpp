@@ -13,12 +13,12 @@ namespace
     const juce::Rectangle<int> sketchRect (564, 58, 176, 164);
     const juce::Rectangle<int> rtRect     (748, 58, 176, 164);
     const juce::Rectangle<int> spkRect    (564, 230, 360, 78);
-    const juce::Rectangle<float> roomPanel   (16.0f, 316.0f, 292.0f, 330.0f);
+    const juce::Rectangle<float> roomPanel   (16.0f, 316.0f, 292.0f, 366.0f);
     const juce::Rectangle<float> couplePanel (316.0f, 316.0f, 608.0f, 140.0f);
-    const juce::Rectangle<float> openPanel   (316.0f, 464.0f, 276.0f, 182.0f);
-    const juce::Rectangle<float> anisoPanel  (600.0f, 464.0f, 196.0f, 182.0f);
-    const juce::Rectangle<float> occPanel    (804.0f, 464.0f, 120.0f, 182.0f);
-    const juce::Rectangle<float> stripRect   (16.0f, 654.0f, 908.0f, 140.0f);
+    const juce::Rectangle<float> openPanel   (316.0f, 464.0f, 276.0f, 218.0f);
+    const juce::Rectangle<float> anisoPanel  (600.0f, 464.0f, 196.0f, 218.0f);
+    const juce::Rectangle<float> occPanel    (804.0f, 464.0f, 120.0f, 218.0f);
+    const juce::Rectangle<float> stripRect   (16.0f, 690.0f, 908.0f, 140.0f);
 
     constexpr int kStripKnobs = 10;   // (Axis, Occupancy and Openness live in their panels only; Size is in the ROOM panel)
     constexpr float kKnobScale = 0.8f;
@@ -177,8 +177,8 @@ juce::Point<float> SketchView::markPos (int which) const
 {
     const float bw = std::max (0.1f, proc.apvts.getRawParameterValue ("roomW")->load());
     const float bd = std::max (0.1f, proc.apvts.getRawParameterValue ("roomD")->load());
-    const float x = proc.apvts.getRawParameterValue (which == 0 ? "srcX" : "lisX")->load();
-    const float y = proc.apvts.getRawParameterValue (which == 0 ? "srcY" : "lisY")->load();
+    float x = proc.apvts.getRawParameterValue ("lisX")->load(), y = proc.apvts.getRawParameterValue ("lisY")->load(), z = 0.0f;
+    if (which == 0) proc.sourcePosition (x, y, z);   // where it really is: a linked Masonry's Distance moves it
     return { roomRect.getX() + juce::jlimit (0.0f, 1.0f, x / bw) * roomRect.getWidth(),
              roomRect.getY() + juce::jlimit (0.0f, 1.0f, y / bd) * roomRect.getHeight() };
 }
@@ -204,6 +204,7 @@ void SketchView::mouseDown (const juce::MouseEvent& e)
     const float dl = q.getDistanceFrom (markPos (1)), ds = sourceDraggable ? q.getDistanceFrom (markPos (0)) : 1e9f;
     if (std::min (dl, ds) > 14.0f) return;
     dragging = ds <= dl ? 0 : 1;
+    if (dragging == 0) proc.bakeDistance();
     for (const char* id : { dragging == 0 ? "srcX" : "lisX", dragging == 0 ? "srcY" : "lisY" })
         if (auto* prm = proc.apvts.getParameter (id)) prm->beginChangeGesture();
     moveTo (dragging, q);
@@ -333,10 +334,12 @@ void SketchView::paint (juce::Graphics& g)
             const auto a = markPos (0), l = markPos (1);
             g.drawLine (a.x, a.y, l.x, l.y, 1.0f);
             const float sc = std::max (0.1f, proc.apvts.getRawParameterValue ("sizeScale")->load());
-            const float dx = (proc.apvts.getRawParameterValue ("srcX")->load() - proc.apvts.getRawParameterValue ("lisX")->load()) * sc;
-            const float dy = (proc.apvts.getRawParameterValue ("srcY")->load() - proc.apvts.getRawParameterValue ("lisY")->load()) * sc;
-            const float dz = (proc.apvts.getRawParameterValue ("srcZ")->load() - proc.apvts.getRawParameterValue ("lisZ")->load()) * sc;
+            float sx, sy, sz; proc.sourcePosition (sx, sy, sz);
+            const float dx = (sx - proc.apvts.getRawParameterValue ("lisX")->load()) * sc;
+            const float dy = (sy - proc.apvts.getRawParameterValue ("lisY")->load()) * sc;
+            const float dz = (sz - proc.apvts.getRawParameterValue ("lisZ")->load()) * sc;
             juce::String t = "DIST " + juce::String (std::sqrt (dx * dx + dy * dy + dz * dz), 1) + " m  CRIT " + juce::String (view.criticalDistance, 1) + " m";
+            if (view.afterMasonryDb < -0.05f) t << "  IN " << juce::String (view.afterMasonryDb, 1);
             if (std::abs (view.naturalDb) > 0.05f) t << "  " << (view.naturalDb > 0 ? "+" : "") << juce::String (view.naturalDb, 1) << " dB";
             g.setColour (fab::dim);
             g.setFont (fab::sans (8.5f));
@@ -490,6 +493,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
       sSource ("SOUND IN CHAMBER", fab::amber),
       sNatural ("NATURAL LEVEL", fab::teal),
       sAuto ("AUTO TIMING", fab::teal),
+      sAfter ("AFTER MASONRY", fab::teal),
       sPreview ("HEADPHONE PREVIEW", fab::teal),
       chamberMat  (p.apvts, "chamberMaterial", [] { juce::StringArray s; for (int i = 0; i < hollow::Engine::numMaterials(); ++i) s.add (hollow::Engine::materialName (i)); return s; }(), "CHAMBER MATERIAL", -1),
       outsideType (p.apvts, "outsideType", [] { juce::StringArray s; for (int i = 0; i < hollow::Engine::numOutsideTypes(); ++i) s.add (hollow::Engine::outsideTypeName (i)); return s; }(), "OUTSIDE", -1),
@@ -547,7 +551,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     presetBar.overrideName = proc.editorState.userPreset;
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     presetBar.setTooltip ("Click for the list (and your own presets); the arrows step through.");
-    for (auto* s : { &sChamber, &sSource, &sNatural, &sAuto, &sPreview })
+    for (auto* s : { &sChamber, &sSource, &sNatural, &sAuto, &sAfter, &sPreview })
         s->setPill (72.0f, 26.0f, 10.5f);   // 32 px high controls (docs/design-system)
     setSize (kW, kH);
 
@@ -566,7 +570,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     for (auto* k : { &kOpen, &kAxis, &kOcc })
         addAndMakeVisible (*k);
     for (auto* c : std::initializer_list<juce::Component*> { &mW, &mD, &mH, &mSize, &mCSize, &mCDecay, &mDoorway, &mCLevel, &mOpenSpeed, &mOutLevel,
-                                                            &sChamber, &sSource, &sNatural, &sAuto, &sPreview, &chamberMat, &outsideType,
+                                                            &sChamber, &sSource, &sNatural, &sAuto, &sAfter, &sPreview, &chamberMat, &outsideType,
                                                             &linkButton, &optionsButton, &allWallsButton })
         addAndMakeVisible (*c);
 
@@ -574,11 +578,21 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     allWallsButton.setTooltip ("Sets all six surfaces (four walls, floor and ceiling) to one material in one go. You can still change any of them after.");
     linkButton.onClick = [this]
     {
-        if (auto* l = proc.roomLink()) { l->setLinked (! l->linked()); linkButton.setButtonText (l->linked() ? "ROOM LINK: LINKED" : "ROOM LINK: UNLINKED"); }
+        if (auto* l = proc.roomLink())
+        {
+            auto m = l->menu();
+            m.setLookAndFeel (&fab::lnf());
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&linkButton),
+                             [safe = juce::Component::SafePointer<HollowAudioProcessorEditor> (this)] (int r)
+                             {
+                                 if (safe == nullptr || r <= 0) return;
+                                 if (auto* side = safe->proc.roomLink()) side->pick (r);
+                             });
+        }
     };
-    linkButton.setTooltip ("Linked: the room (size, walls, positions, seed, occupancy, openings) is shared live with every other linked Masonry, Hollow and Atlas on this computer: change it in one and the others follow. Click to unlink this one.");
+    linkButton.setTooltip ("The room (size, walls, positions, seed, occupancy, openings) is shared live with every Masonry, Hollow and Atlas in the same linked room on this computer: change it in one and the others follow. Click for the menu: unlink this one, put it in another room (up to eight, for different places in one project), or keep its own source and listener positions.");
     optionsButton.onClick = [this] { showOptions(); };
-    optionsButton.setTooltip ("Extra settings: stereo input, LFE send, seed.");
+    optionsButton.setTooltip ("Extra settings: what a stereo track gets, all channels, stereo input, LFE send, seed.");
 
     auto& s = proc.apvts;
     auto sl = [&] (const char* id, juce::Slider& c) { sliderAtts.push_back (std::make_unique<SliderAtt> (s, id, c)); };
@@ -590,7 +604,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     sl ("roomW", mW); sl ("roomD", mD); sl ("roomH", mH); sl ("sizeScale", mSize);
     sl ("chamberSize", mCSize); sl ("chamberDecay", mCDecay); sl ("doorway", mDoorway); sl ("chamberLevelDb", mCLevel);
     sl ("openSpeed", mOpenSpeed); sl ("outsideLevelDb", mOutLevel);
-    bt ("chamberOn", sChamber); bt ("sourceRoom", sSource); bt ("natural", sNatural); bt ("autoTiming", sAuto); bt ("preview", sPreview);
+    bt ("chamberOn", sChamber); bt ("sourceRoom", sSource); bt ("natural", sNatural); bt ("autoTiming", sAuto); bt ("afterMasonry", sAfter); bt ("preview", sPreview);
 
     const std::pair<juce::Component*, const char*> helps[] = {
         { &kSize, "sizeScale" }, { &kPre, "preDelayMs" }, { &kOnset, "onsetMs" }, { &kTail, "tailLevelDb" },
@@ -601,7 +615,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
         { &mW, "roomW" }, { &mD, "roomD" }, { &mH, "roomH" }, { &mSize, "sizeScale" },
         { &mCSize, "chamberSize" }, { &mCDecay, "chamberDecay" }, { &mDoorway, "doorway" }, { &mCLevel, "chamberLevelDb" },
         { &mOpenSpeed, "openSpeed" }, { &mOutLevel, "outsideLevelDb" },
-        { &sChamber, "chamberOn" }, { &sSource, "sourceRoom" }, { &sNatural, "natural" }, { &sAuto, "autoTiming" }, { &sPreview, "preview" }, { &chamberMat, "chamberMaterial" }, { &outsideType, "outsideType" } };
+        { &sChamber, "chamberOn" }, { &sSource, "sourceRoom" }, { &sNatural, "natural" }, { &sAuto, "autoTiming" }, { &sAfter, "afterMasonry" }, { &sPreview, "preview" }, { &chamberMat, "chamberMaterial" }, { &outsideType, "outsideType" } };
     for (auto& h : helps)
         if (auto* tc = dynamic_cast<juce::SettableTooltipClient*> (h.first)) tc->setTooltip (proc.paramHelp (h.second));
 
@@ -644,6 +658,11 @@ void HollowAudioProcessorEditor::showOptions()
     m.addItem (1, "Stereo input (left and right feed different parts of the tail)", true, proc.raw (hp::StereoIn) > 0.5f);
     m.addItem (2, "Natural level (the tail follows the Source-Listener distance)", true, proc.raw (hp::Natural) > 0.5f);
     m.addItem (3, "Auto timing (pre-delay and onset follow the room; the dials scale them)", true, proc.raw (hp::AutoTiming) > 0.5f);
+    m.addItem (4, "Hear all channels (centre and surrounds feed the tail too)", true, proc.raw (hp::FeedAll) > 0.5f);
+    m.addSeparator();
+    m.addSectionHeader ("ON A STEREO TRACK");
+    const char* const wet[3] = { "Headphones, dry too (as before 1.22)", "Headphones (the dry sound stays as it is)", "Speakers (the dry sound stays as it is)" };
+    for (int i : { 1, 2, 0 }) m.addItem (40 + i, wet[i], true, (int) std::lround (proc.raw (hp::StereoWet)) == i);
     m.addSeparator();
     m.addSectionHeader ("LFE SEND");
     const float lfe[4] = { 0.0f, 0.25f, 0.5f, 1.0f };
@@ -660,6 +679,8 @@ void HollowAudioProcessorEditor::showOptions()
                          if (r == 1) e.setParamGesture (hp::StereoIn, e.proc.raw (hp::StereoIn) > 0.5f ? 0.0f : 1.0f);
                          else if (r == 2) e.setParamGesture (hp::Natural, e.proc.raw (hp::Natural) > 0.5f ? 0.0f : 1.0f);
                          else if (r == 3) e.setParamGesture (hp::AutoTiming, e.proc.raw (hp::AutoTiming) > 0.5f ? 0.0f : 1.0f);
+                         else if (r == 4) e.setParamGesture (hp::FeedAll, e.proc.raw (hp::FeedAll) > 0.5f ? 0.0f : 1.0f);
+                         else if (r >= 40 && r <= 42) e.setParamGesture (hp::StereoWet, (float) (r - 40));
                          else if (r >= 20 && r <= 23) e.setParamGesture (hp::LfeSend, lfe[r - 20]);
                          else if (r == 30) e.setParamGesture (hp::Seed, (float) juce::Random::getSystemRandom().nextInt (1000));
                      });
@@ -682,7 +703,7 @@ void HollowAudioProcessorEditor::timerCallback()
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     if (presetBar.overrideName != proc.editorState.userPreset) { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); }
     undo.tick();
-    if (auto* l = proc.roomLink()) { const juce::String t = l->linked() ? "ROOM LINK: LINKED" : "ROOM LINK: UNLINKED"; if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
+    if (auto* l = proc.roomLink()) { const juce::String t = "ROOM LINK: " + l->label(); if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
     undoButton.setEnabled (undo.canUndo());
     redoButton.setEnabled (undo.canRedo());
     const bool stereoOut = proc.outputChannels() == 2;
@@ -790,6 +811,7 @@ void HollowAudioProcessorEditor::resized()
         linkButton.setBounds (x, y + 214, 268, kCtl);
         sNatural.setBounds (x, y + 250, 268, kCtl);
         sAuto.setBounds (x, y + 286, 268, kCtl);
+        sAfter.setBounds (x, y + 322, 268, kCtl);
     }
 
     // coupled room

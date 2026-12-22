@@ -36,7 +36,7 @@
   {
    "title": "Getting started",
    "paras": [
-    "**Windows:** copy Hollow.vst3 into C:\\Program Files\\Common Files\\VST3, then rescan in your DAW. Hollow needs a track with a **7.1**, **5.1** or **stereo** output (stereo plays the headphone preview). Use it as an insert, or on a send with Mix at 100 %. The input can be mono or stereo."
+    "**Windows:** copy Hollow.vst3 into C:\\Program Files\\Common Files\\VST3, then rescan in your DAW. Hollow needs a track with a **7.1**, **5.1** or **stereo** output (stereo plays the tail for headphones or speakers). Use it as an insert, or on a send with Mix at 100 %. The input can be mono or stereo."
    ],
    "steps": [
     "Put Hollow on a track with a surround output and play a dry sound through it: a voice, a footstep, a door slam.",
@@ -60,7 +60,7 @@
     "Mix and Output"
    ],
    "paras": [
-    "Axis, Low decay, High decay and the three cinematic controls (Decay, Brightness, Endless) reshape the room's decay. The eight outputs are decorrelated, so the tail does not collapse to a point. The dry sound goes to front L and R only. Chamber controls dim while Chamber on is off, Outside level dims while Openness is 0, and Headphone preview is disabled on a stereo output. Live displays show the decay curve, a top view, reverb times and the speakers."
+    "Axis, Low decay, High decay and the three cinematic controls (Decay, Brightness, Endless) reshape the room's decay. The eight outputs are decorrelated, so the tail does not collapse to a point. The dry sound stays in the channels it came in on. Chamber controls dim while Chamber on is off, Outside level dims while Openness is 0, and Headphone preview is disabled on a stereo output. Live displays show the decay curve, a top view, reverb times and the speakers."
    ]
   },
   {
@@ -127,7 +127,12 @@
      [
       "Room link: LINKED / UNLINKED",
       "button",
-      "Shares the room (size, walls, positions, seed) with every linked Masonry and Hollow on the computer, live. Unlink it to work on a separate room. It replaces Save room, Load room and Use last room."
+      "Shares the room (size, walls, positions, seed) with every linked Masonry and Hollow on the computer, live. Click for the menu: unlink, pick one of eight rooms, or keep your own positions."
+     ],
+     [
+      "After Masonry",
+      "off / on",
+      "Turn it on when Hollow comes after Masonry on the same track: the reflections no longer make the tail too loud. Leave it off on a send."
      ],
      [
       "Occupancy",
@@ -271,7 +276,7 @@
      [
       "Headphone preview",
       "off / on",
-      "Renders all speakers binaurally to outputs 1 and 2. For checking only; turn it off to render. Always on with a stereo output."
+      "Renders all speakers binaurally to outputs 1 and 2. For checking only; turn it off to render. For a stereo track see Stereo Track in the options menu."
      ],
      [
       "Options: Stereo input",
@@ -326,7 +331,7 @@
    "Tail only. Use Masonry for early reflections.",
    "Linked live with Masonry and Atlas: change the room in one and the others follow.",
    "Zero latency, licensed.",
-   "On a stereo output you hear the headphone preview."
+   "On a stereo track the tail is made for headphones or for speakers (options menu)."
   ]
  }
 }

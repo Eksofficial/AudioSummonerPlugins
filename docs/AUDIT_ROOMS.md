@@ -2,6 +2,22 @@
 
 All numbers are SYNTHETIC (offline impulse responses, noise, formulas). Nothing was heard and nothing was run in a DAW. Published material values are quoted from memory, not checked against a copy. Per-plugin notes with full tables: `audit_rooms_masonry.md`, `audit_rooms_atlas.md`, `audit_rooms_hollow.md`.
 
+## Second audit: Masonry and Hollow as a pair (2026-12-22, Masonry 1.23.0, Hollow 1.22.0)
+All synthetic. The list of faults and fixes is in VERSIONS.md under the same versions; this keeps the numbers.
+
+| Room | Tail in series, stereo | with After Masonry | 7.1 | with After Masonry |
+|---|---|---|---|---|
+| Tavern | +2.9 dB | -0.3 | +0.1 dB | -0.7 |
+| Stone Hall | +5.5 | -0.6 | +1.7 | -0.5 |
+| Cathedral | +8.9 | -1.2 | +6.1 | +1.4 |
+| Throne Room | +7.9 | -0.9 | +3.2 | -0.6 |
+| Padded Booth | +1.7 | +0.5 | +0.1 | -0.2 |
+
+- **After Masonry**: input gain 1 / sqrt(1 + s x E), where E is the reflections' energy (`earlyEnergy` in `SkRoom.h`, within 1.1 dB of what Masonry plays) and s is the share that reaches Hollow's (L+R)/2 input: 0.38 on a stereo track, 0.08 on a surround one (only the front pair is heard). It assumes Masonry at its default level and 100 % of its reflections in the signal: a low Mix in Masonry makes it turn down too much.
+- **Natural Level is right**: against the dry sound as it plays (a centred sound on L and R, energy 2) the 1 kHz tail is within +0.4 / -2.4 dB of theory over 30 presets. `room_audit.cpp` compared the whole band with a dry energy of 1; its check now uses the 1 kHz octave and both channels. A sound in one channel only gets a tail about 3 dB lower than that.
+- **Chain for 7.1**: Masonry, then Hollow, on an 8-channel track. The front pair feeds the tail unless Hear All Channels is on.
+- **Still weak**: After Masonry does not read Masonry's Mix, Exaggerate or Reflect; four bounces off the same surface are up to 1.9 dB off the table; room modes are still not modelled.
+
 ## Summary
 
 | | Workflow | Layout | Clarity | Design-system | Physics |

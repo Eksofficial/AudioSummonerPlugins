@@ -139,10 +139,20 @@ AtlasMap::AtlasMap (AtlasProcessor& p) : typed (p)
     doorButton.setTooltip ("Adds a door on the first room's east wall. Drag it along any wall, click it to open or close it, drag an end to make it wider; its numbers are in the panel on the right.");
     roomButton.onClick = [this] { addRoom(); };
     doorButton.onClick = [this] { addDoor(); };
-    linkButton.setTooltip ("Linked: Room 1, Source 1 and you follow the room in Masonry and Hollow (change one, the others follow), and they follow you. Click to unlink this Atlas.");
+    linkButton.setTooltip ("Linked: Room 1, Source 1 and you follow the room in Masonry and Hollow (change one, the others follow), and they follow you. Click for the menu: link or unlink this Atlas, pick another of the eight linked rooms, or keep its own positions.");
     linkButton.onClick = [this]
     {
-        if (auto* l = typed.roomLink()) { l->setLinked (! l->linked()); linkButton.setButtonText (l->linked() ? "LINKED" : "UNLINKED"); }
+        if (auto* l = typed.roomLink())
+        {
+            auto m = l->menu();
+            m.setLookAndFeel (&fab::lnf());
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&linkButton),
+                                     [safe = juce::Component::SafePointer<AtlasMap> (this)] (int r)
+                                     {
+                                         if (safe == nullptr || r <= 0) return;
+                                         if (auto* side = safe->typed.roomLink()) side->pick (r);
+                                     });
+        }
     };
     objectButton.setTooltip ("Adds an object (a pillar, a car, a block) in the middle of the view. It fills the whole height of the space, like a pillar: sound that has to pass it is stopped by its material and bends round its corners. Drag it; its size and material are in the panel on the right.");
     objectButton.onClick = [this] { addObject(); };
@@ -195,7 +205,7 @@ void AtlasMap::timerCallback()
     haveView = typed.copyView (view) || haveView;
     twistPhase = std::fmod (twistPhase + 0.07f, 1.0f);
     repaint();
-    if (auto* l = typed.roomLink()) { const juce::String t = l->linked() ? "LINKED" : "UNLINKED"; if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
+    if (auto* l = typed.roomLink()) { const juce::String t = l->label(); if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
     float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = typed.getParam (i);
     world.read (v); worldRead = true;
     if (fitPending) { needFit = true; fitPending = false; }   // (after the world was read: a new scene frames itself once)

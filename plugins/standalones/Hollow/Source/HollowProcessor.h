@@ -27,6 +27,8 @@ namespace hp
         Decay, Bright, Endless,   // 1.4: cinematic overrides
         Natural,                  // 1.9: the tail at its physical level for the source-listener distance
         AutoTiming,               // pre-delay and onset follow the room
+        AfterMasonry,             // 1.22: the input already carries Masonry's reflections: the tail keeps its level
+        StereoWet, FeedAll,       // 1.22: what a stereo track gets, and whether the room hears every input channel
         Count
     };
 
@@ -40,7 +42,8 @@ namespace hp
         "mix", "preview",
         "sourceRoom",
         "decayMult", "brightness", "endless",
-        "natural", "autoTiming"
+        "natural", "autoTiming",
+        "afterMasonry", "stereoTrack", "feedAll"
     };
 }
 
@@ -93,8 +96,13 @@ public:
     // Room link (message thread). roomToText: the room as the text of a .room file.
     // applyRoomText: false if the text is not a room file; otherwise sets the room parameters
     // (size, walls, positions, seed, occupancy, openness) as ONE undo step and leaves the rest alone.
+    void currentRoom (sk::room::RoomData&) const;   // the room as the parameters have it (the source before Masonry's Distance)
+    void sourcePosition (float& x, float& y, float& z) const;   // where the source really is: Masonry's Distance, through the room link, moves it
+    void bakeDistance();        // before the source is placed by hand here: Masonry's Distance goes into the position (and back to 1 in every linked window)
+    void setLinkDistance (float d) { linkDist.store (d); apvts.state.setProperty ("linkDist", d, nullptr); }
     juce::String roomToText() const;
     bool applyRoomText (const juce::String& text);
+    void applyRoom (const sk::room::RoomData&, bool quiet);   // quiet: an edit from another linked instance, no undo step
 
     juce::AudioProcessorValueTreeState apvts;
 
@@ -112,10 +120,11 @@ private:
     std::array<std::atomic<float>*, hp::Count> pv {};
     std::atomic<int> currentPreset { 0 };
     std::atomic<int> outChannels { 8 };
+    std::atomic<float> linkDist { 1.0f };   // Masonry's Distance, from the room link
 
     std::unique_ptr<hollow::Engine> engine;   // heap only
 
-    float inL[chunk] = {}, inR[chunk] = {};
+    float inL[chunk] = {}, inR[chunk] = {}, inAll[numOut][chunk] = {}, fold[2][chunk] = {};
     float eOut[numOut][chunk] = {};
 
     double fs = 44100.0;

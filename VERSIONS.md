@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.9.0 |
 | | |  |  |
-| | | Atlas | 1.18.0 |
+| | | Atlas | 1.19.0 |
 | | | Cataclysm | 2.5.0 |
 | | | Orbit | 1.5.0 |
 | | | Gallows | 1.0.1 |
@@ -114,13 +114,28 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.15.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.1 | | |
-| Masonry | 1.22.1 | | |
-| Hollow | 1.21.0 | | |
+| Masonry | 1.23.0 | | |
+| Hollow | 1.22.0 | | |
 | Pan71 | 1.13.0 | Sieve | 1.13.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Masonry 1.23.0, Hollow 1.22.0, Atlas 1.19.0 (2026-12-22): the room pair audited
+From an audit of both plugins and of what happens between them (`docs/AUDIT_ROOMS.md`, "Second audit"). Synthetic tests only.
+
+**Together**
+- **After Masonry** (Hollow, ROOM panel; off by default): with Hollow on the same track after Masonry the reflections fed the tail again and it came out up to 9 dB too loud (Cathedral, stereo). On, Hollow works out the energy of Masonry's reflections from the shared room and turns its input down: within 1.5 dB of the right level in the ten rooms measured, stereo and 7.1. Leave it off when Hollow is on a send.
+- **Room link rewritten** (`SkRoomLink.h`): opening a saved project could overwrite its rooms with whatever room was live; now a saved room waits, and takes a free room if the live one is different. **Eight rooms** (click the link button for the menu), **Share Positions** can be turned off, Masonry's **Distance** is shared (Hollow and Atlas used the wrong source position), changes from next door no longer fill the undo list or get undone, small moves are no longer dropped, and a lock left by a crashed host is released.
+- The 32 shared presets are the same room in both (Throne Room was not: Masonry's is now 20 x 34 x 12 m).
+- **On a stereo track** (OPTIONS): the dry sound went through the headphone filter in each plugin, so twice in a chain. New instances leave the dry sound alone and put only the wet on headphones, or fold it for speakers. Old sessions keep the old way.
+- On a surround track, channels 3 and up were thrown away; they now pass as dry. **Hear All Channels** (OPTIONS, off) feeds them to the room too. The ceiling holds after the 5.1 and quad folds.
+
+**Masonry**: slapback echoes past the end of the delay line piled up on its last sample (a wall 170 m away lost its 6th and 7th echo); Physical Surfaces follow the absorption table (worst 0.2 dB after one bounce; they were one low-pass, so the lows and mids were off); the tail length told to the host follows the settings; on a mono track the dry sound is 3 dB quieter (it was 3 dB hot, as Hollow's was until December 14); still rooms cost less CPU (4.2 to 3.0 % of a core).
+**Hollow**: a quick change of Outside and back left the exterior tail quiet; the first hit into the chamber after a start was at the wrong level; chamber echo filters changed with the sample rate; filters are only redesigned when they change (2.7 to 1.8 % of a core). The window is 36 px taller for the new switch.
+**Atlas**: the link menu, and Source 1 stands where Masonry's Distance puts it.
+Tests: `Hollow/tests/pair_test.cpp` (both engines and the output stage) and `Hollow/tests/link_test.sh` (both real processors; needs the screenshot build).
 
 ### Atlas 1.18.0 (2026-12-21): Mix, a Headphones switch, Undo and aimed sources
 From a comparison with Version One Audio's Liminal. Engine tested offline on synthetic sounds (`tests/atlas_test.cpp` 19 to 21, all pass); the window was drawn and driven with a mouse on Linux. With the new controls at their defaults the engine is bit for bit 1.17.0 (all 50 scenes, 100 renders over the four outputs).

@@ -146,7 +146,7 @@ namespace
     }
 
     // 1.13.0: the rooms Masonry and Hollow share (SkRoomPresets.h) come first, in the same order and with the same names in both plugins; a room
-    // Masonry already had keeps its own numbers, one it did not have is built from the shared table. Masonry's own extras (the slapbacks and the
+    // Masonry already had keeps its own reflections, one it did not have gets a default set; size, walls, seed and places are the shared table's (1.23.0). Masonry's own extras (the slapbacks and the
     // moving sources) follow.
     const std::vector<Preset>& presets()
     {
@@ -158,15 +158,12 @@ namespace
             {
                 bool found = false;
                 for (size_t i = 0; i < own.size(); ++i)
-                    if (! used[i] && std::string (own[i].name) == rp.name) { out.push_back (own[i]); used[i] = true; found = true; break; }
+                    if (! used[i] && std::string (own[i].name) == rp.name) { out.push_back (own[i]); sk::room::setPresetRoom (out.back().p, rp); used[i] = true; found = true; break; }
                 if (found) continue;
                 Params p;
                 p.mode = ModeRoom; p.preDelayMs = rp.preDelayMs;
-                p.roomW = rp.w; p.roomD = rp.d; p.roomH = rp.h;
-                p.srcX = rp.w * 0.5f; p.srcY = rp.d * 0.3f; p.srcZ = 1.6f; p.lisX = rp.w * 0.5f; p.lisY = rp.d * 0.62f; p.lisZ = 1.6f;
-                for (int k = 0; k < 4; ++k) p.material[k] = rp.walls[k];
-                p.material[4] = rp.floor; p.material[5] = rp.ceil;
-                p.fadeOutMs = std::clamp (80.0f * std::cbrt (rp.w * rp.d * rp.h), 100.0f, 1800.0f); p.reflectPct = 100.0f; p.diffuse = 0.35f; p.seed = rp.seed;
+                sk::room::setPresetRoom (p, rp);
+                p.fadeOutMs = std::clamp (80.0f * std::cbrt (rp.w * rp.d * rp.h), 100.0f, 1800.0f); p.reflectPct = 100.0f; p.diffuse = 0.35f;
                 out.push_back ({ rp.name, p });
             }
             for (size_t i = 0; i < own.size(); ++i) if (! used[i]) out.push_back (own[i]);
@@ -310,6 +307,8 @@ juce::String MasonryAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "slap2DistM")  return "Distance to the second wall, in metres.";
     if (id == "slap2LevelDb") return "Level of the first echo of the second wall, in dB.";
     if (id == "mix")         return "Balance between the dry sound and the reflections. At 50% both are at their natural level; above, the dry sound fades out; 100% is reflections only (for a send).";
+    if (id == "stereoTrack") return "What a stereo track gets. Headphones: the dry sound is untouched and the room goes round your head. Speakers: the dry sound is untouched and the surround channels are folded into left and right. Headphones, dry too: the way it was before (the dry sound passes the headphone model as well, about 6 dB quieter), kept for older sessions. No effect on a surround track.";
+    if (id == "feedAll")     return "Off: the room hears the front left and right of a surround track. On: it hears the centre and the surrounds too (3 dB down, never the LFE). Either way the other channels stay in the track as dry sound.";
     if (id == "preview")     return "Hear the surround result on headphones: all the speakers are rendered binaurally to outputs 1 and 2. For checking only, turn it off to render.";
     return {};
 }
@@ -407,6 +406,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout MasonryAudioProcessor::creat
 
     addF (mp::Mix, "Mix", 0.0f, 100.0f, 1.0f, 50.0f, "%");
     addB (mp::Preview, "Headphone Preview", false);
+    addC (mp::StereoWet, "Stereo Track", { "Headphones, dry too", "Headphones", "Speakers" }, 1);
+    addB (mp::FeedAll, "Hear All Channels", false);
 
     return layout;
 }
@@ -432,7 +433,7 @@ MasonryAudioProcessor::MasonryAudioProcessor()
     // the live room link: Masonry owns the size, positions, materials and seed; occupancy and openness stay as the others have them
     roomSide = std::make_unique<sk::roomlink::Side> (apvts.state,
         [this] (sk::room::RoomData& rd) { const float o = rd.occupancy, p = rd.openness; currentRoom (pv, rd); rd.occupancy = o; rd.openness = p; },
-        [this] (const sk::room::RoomData& rd) { applyRoomText (juce::String (sk::room::toText (rd))); });
+        [this] (const sk::room::RoomData& rd) { applyRoom (rd, true); });
 }
 
 bool MasonryAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -501,7 +502,7 @@ void MasonryAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
     }
 
     const bool stereoIn = numIn >= 2;
-    const bool preview  = outCh == 2 || raw (mp::Preview) > 0.5f;
+    const bool preview  = outCh == 2 ? raw (mp::StereoWet) < 0.5f : raw (mp::Preview) > 0.5f;
 
     // transport (tempo for the synced echo; restarts the movement when playback starts)
     {
@@ -511,8 +512,11 @@ void MasonryAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
     }
     engine->setParams (readParams());
 
+    // a stereo track: the dry sound stays as it is, unless the old way (all of it through the headphone model) is chosen
+    outStage.stereoMode = (int) std::lround (raw (mp::StereoWet));
     outStage.setTargets (raw (mp::Mix), raw (mp::Trim));
 
+    const int nIn = juce::jmin (numIn, (int) numOut, buffer.getNumChannels());
     float* ch[numOut] = {};
     for (int i = 0; i < juce::jmin (numOut, buffer.getNumChannels()); ++i)
         ch[i] = buffer.getWritePointer (i);
@@ -527,12 +531,21 @@ void MasonryAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
             inL[n] = ch[0][s0 + n];
             inR[n] = stereoIn && ch[1] != nullptr ? ch[1][s0 + n] : inL[n];
         }
+        // the track's other channels (a 5.1 or 7.1 track): they stay in the track as dry sound, and the room hears them if asked to
+        const float* all[numOut] = {};
+        for (int c = 0; c < nIn; ++c) { std::copy (ch[c] + s0, ch[c] + s0 + len, inAll[c]); all[c] = inAll[c]; }
+        const float* feedL = inL; const float* feedR = inR;
+        if (nIn > 2 && raw (mp::FeedAll) > 0.5f)
+        {
+            for (int n = 0; n < len; ++n) sk::sa::foldInput (all, nIn, n, fold[0][n], fold[1][n]);
+            feedL = fold[0]; feedR = fold[1];
+        }
 
         float* eo[numOut];
         for (int c = 0; c < numOut; ++c) eo[c] = eOut[c];
-        engine->process (inL, stereoIn ? inR : nullptr, eo, len);
+        engine->process (feedL, stereoIn ? feedR : nullptr, eo, len);
 
-        outStage.render (eo, inL, inR, 1.0f, ch, outCh, preview, s0, len);
+        outStage.render (eo, inL, inR, stereoIn ? 1.0f : 0.7071f, ch, outCh, preview, s0, len, nIn > 2 ? all : nullptr, nIn);   // (a mono track's dry goes to L and R at -3 dB, as in Hollow)
     }
 }
 
@@ -548,7 +561,7 @@ namespace
         rd.w = f (mp::RoomW); rd.d = f (mp::RoomD); rd.h = f (mp::RoomH);
         rd.srcX = f (mp::SrcX); rd.srcY = f (mp::SrcY); rd.srcZ = f (mp::SrcZ);
         rd.lisX = f (mp::LisX); rd.lisY = f (mp::LisY); rd.lisZ = f (mp::LisZ);
-        rd.sizeScale = f (mp::Size); rd.seed = n (mp::Seed);
+        rd.sizeScale = f (mp::Size); rd.distScale = f (mp::Dist); rd.seed = n (mp::Seed);
         rd.material[0] = n (mp::MatW); rd.material[1] = n (mp::MatE); rd.material[2] = n (mp::MatN);
         rd.material[3] = n (mp::MatS); rd.material[4] = n (mp::MatFloor); rd.material[5] = n (mp::MatCeil);
         rd.occupancy = 0.0f; rd.openness = 0.0f;
@@ -570,20 +583,25 @@ bool MasonryAudioProcessor::applyRoomText (const juce::String& text)
     currentRoom (pv, rd);
     if (! sk::room::fromText (text.toStdString(), rd))
         return false;
+    applyRoom (rd, false);
+    return true;
+}
 
+void MasonryAudioProcessor::applyRoom (const sk::room::RoomData& rd, bool quiet)
+{
     const struct { int idx; float v; } set[] = {
         { mp::RoomW, rd.w }, { mp::RoomD, rd.d }, { mp::RoomH, rd.h },
         { mp::SrcX, rd.srcX }, { mp::SrcY, rd.srcY }, { mp::SrcZ, rd.srcZ },
         { mp::LisX, rd.lisX }, { mp::LisY, rd.lisY }, { mp::LisZ, rd.lisZ },
-        { mp::Size, rd.sizeScale }, { mp::Seed, (float) juce::jlimit (0, 999, rd.seed) },
+        { mp::Size, rd.sizeScale }, { mp::Dist, rd.distScale }, { mp::Seed, (float) juce::jlimit (0, 999, rd.seed) },
         { mp::MatW, (float) rd.material[0] }, { mp::MatE, (float) rd.material[1] }, { mp::MatN, (float) rd.material[2] },
         { mp::MatS, (float) rd.material[3] }, { mp::MatFloor, (float) rd.material[4] }, { mp::MatCeil, (float) rd.material[5] } };
 
     std::vector<std::pair<juce::RangedAudioParameter*, float>> changes;
     for (auto& c : set)
         changes.push_back ({ param (c.idx), c.v });
-    sk::sa::applyAsOneUndo (undoParams(), editorState, changes);   // one gesture group, exactly one undo step
-    return true;
+    if (quiet) sk::sa::applyQuiet (undoParams(), editorState, changes);
+    else       sk::sa::applyAsOneUndo (undoParams(), editorState, changes);   // one gesture group, exactly one undo step
 }
 
 //==============================================================================
@@ -603,8 +621,10 @@ void MasonryAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 void MasonryAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     const int p = sk::sa::loadState (apvts, editorState, data, sizeInBytes, presetCount());
-    if (p >= 0)
-        currentPreset.store (p);
+    if (p < 0) return;
+    currentPreset.store (p);
+    if (! sk::sa::stateHasParam (data, sizeInBytes, mp::ids[mp::StereoWet]))   // a session from before it existed keeps its sound on a stereo track
+        if (auto* q = param (mp::StereoWet)) q->setValueNotifyingHost (0.0f);
 }
 
 SK_STANDALONE_ENTRY (MasonryAudioProcessor)

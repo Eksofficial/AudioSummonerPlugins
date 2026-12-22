@@ -2,7 +2,7 @@
 
 // The room presets that Hollow and Masonry share (plain C++, no JUCE). Both plugins list exactly these rooms, in this order, with these names, so a
 // room picked in one is in the other's list too (they are linked live: SkRoomLink.h). Each plugin adds its own extras after them (Hollow's coupled
-// chambers and openings, Masonry's slapbacks and moving sources) and takes the rest of a preset (source and listener places, fade, reflections...) from
+// chambers and openings, Masonry's slapbacks and moving sources) and takes the rest of a preset (fade, reflections, occupancy...) from
 // its own earlier presets of the same name, or from defaults.
 
 #include "SkRoom.h"
@@ -58,5 +58,31 @@ namespace sk::room
             { "Marble Bath",       6, 9, 4,      { MatGlass, MatGlass, MatFlagstone, MatFlagstone }, MatFlagstone, MatGlass, 41, 0, 25, 0.3f },
         };
         return v;
+    }
+
+    // Where the sound and the listener stand in a shared room (2026-12-22: one place for both plugins; each had its own, so the same preset in
+    // Hollow and Masonry disagreed about the distance, and Hollow's Natural Level and Auto Timing with it). Most are Masonry's, where they are heard most.
+    struct RoomPlace { const char* name; float srcX, srcY, lisX, lisY; };
+    inline RoomPlace roomPlace (const RoomPreset& p)
+    {
+        static const RoomPlace own[] = {
+            { "Corridor", 1.5f, 6, 1.5f, 12 },     { "Crypt", 3, 2.5f, 3, 7 },            { "Courtyard", 10, 8, 10, 17 },   { "Tavern", 4.5f, 2.5f, 4.5f, 5 },
+            { "Cellar", 2.5f, 1.8f, 2.5f, 4.4f },  { "Throne Room", 10, 5.1f, 10, 25.5f }, { "Cave Mouth", 7, 8, 7, 17 },    { "Wooden Hut", 2.5f, 1.2f, 2.5f, 3 },
+            { "Glass Atrium", 8, 4, 8, 11 },       { "Stone Stairwell", 1.8f, 1.2f, 1.8f, 2.4f }, { "Library", 7, 3, 7, 7 }, { "Dungeon Cell", 1.5f, 0.8f, 1.5f, 2.2f },
+            { "Chapel", 4, 3, 4, 13 },             { "Ship's Hold", 4, 6, 4, 19 },        { "Bathhouse", 6, 4, 6, 10 },     { "Cathedral", 12, 8, 12, 44 },
+            { "Padded Booth", 1.2f, 0.8f, 1.2f, 1.7f }, { "Warehouse", 15, 10, 15, 36 },  { "Marble Bath", 3, 2, 3, 6.5f } };
+        for (const auto& o : own) if (std::string (o.name) == p.name) return o;
+        return { p.name, p.w * 0.5f, p.d * 0.3f, p.w * 0.5f, p.d * 0.62f };
+    }
+
+    // The room part of a preset (size, walls, seed, places), the same in both plugins. Works on either engine's Params.
+    template <class P> void setPresetRoom (P& p, const RoomPreset& rp)
+    {
+        const auto at = roomPlace (rp);
+        p.roomW = rp.w; p.roomD = rp.d; p.roomH = rp.h;
+        p.srcX = at.srcX; p.srcY = at.srcY; p.srcZ = std::min (1.6f, rp.h); p.lisX = at.lisX; p.lisY = at.lisY; p.lisZ = std::min (1.6f, rp.h);
+        for (int k = 0; k < 4; ++k) p.material[k] = rp.walls[k];
+        p.material[4] = rp.floor; p.material[5] = rp.ceil;
+        p.seed = rp.seed; p.sizeScale = 1.0f;
     }
 }
