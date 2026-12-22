@@ -46,12 +46,18 @@ namespace atl
         pTwistBase,                                                // 1.5.0: impossible doors, 3 each (where it leads, exit x, exit y)
         pDensityBase = pTwistBase + kPortals * 3,                  // 1.7.0: how dense each object is (appended, so old sessions keep their numbers)
         pKeepLevel = pDensityBase + kObstacles,                    // 1.7.0: never louder than the input
-        kNumParams
+        pMix,                                                      // 1.18.0: the dry track against the scene
+        pAimBase,                                                  // 1.18.0: aimed sources, 3 each (how focused, which way, always at you)
+        kNumParams = pAimBase + kSources * 3
     };
     inline constexpr int pDensity (int o) { return pDensityBase + o; }
     enum TwistField { twTo = 0, twX, twY, kTW };
     inline constexpr int pTwist (int q, int f) { return pTwistBase + q * kTW + f; }
     inline constexpr int pWay (int w, int f) { return pWayBase + w * 3 + f; }
+
+    enum AimField { afFocus = 0, afAim, afTrack, kAF };
+    inline constexpr int pAim (int s, int f) { return pAimBase + s * kAF + f; }
+    inline constexpr float kMixFull = 99.95f;   // at or above this the scene is alone, as before 1.18.0
 
     enum FaceMode { faceFixed = 0, faceWalk, faceSource };
     inline const char* const kOutdoorNames[] = { "None", "Courtyard", "Canyon", "Forest", "Open air" };
@@ -177,6 +183,14 @@ namespace atl
                 for (int o = 0; o < kObstacles; ++o)
                     cont ("obj" + std::to_string (o + 1) + "Density", "Object " + std::to_string (o + 1) + " Density", 0.1f, 4.f, 0.01f, 1.f, 2, "x", 1.f);
                 toggle ("keepLevel", "Keep Level", true);
+                cont ("mix", "Mix", 0.f, 100.f, 1.f, 100.f, 0, "%");
+                for (int s = 0; s < kSources; ++s)
+                {
+                    const std::string n = std::to_string (s + 1), id = "src" + n, nm = std::string ("Source ") + n + " (" + kSourceNames[s] + ")";
+                    cont (id + "Focus", nm + " Focus", 0.f, 100.f, 1.f, 0.f, 0, "%");
+                    cont (id + "Aim", nm + " Aim", -180.f, 180.f, 1.f, 180.f, 0, "deg");
+                    toggle (id + "Track", nm + " Aims at You", true);
+                }
             }
         };
     }
@@ -617,7 +631,7 @@ namespace atl
                                                 "How high the opening is: a door is 2.1 m, a window 1 m or less (it sets the area that lets sound and reverb through)." };
             return t[(p - pPortalBase) % kQF];
         }
-        if (p >= pTwistBase && p < kNumParams)
+        if (p >= pTwistBase && p < pDensityBase)
         {
             static const char* const t[kTW] = { "Where this door really leads. As built: into the room (or the open) the wall says. A room: the door opens into THAT room instead, wherever it stands, at the exit point. An impossible door: walk through and you are somewhere the map cannot place. Sound goes in at the door and comes out at the exit, so it arrives from there, with the distance only counted on either side of it.",
                                                 "Where the sound comes out, east of the target room's centre (metres). Drag the ring on the map.",
@@ -626,6 +640,15 @@ namespace atl
         }
         if (p >= pDensityBase && p < pKeepLevel)
             return "How dense this object is. 1 is what its material is (a stone block stops 45 dB, wood 22). Higher stops more sound (a thick, heavy thing) and bounces more of it back; lower lets more through (a thin screen, a crowd). The sound that goes round its corners is shadowed deeper the denser it is.";
+        if (p == pMix)
+            return "The dry track against the scene. 100 is the scene alone. Below that the track itself comes in, untouched and in time, with the echoes and reverb around it: the travel time and Doppler are left out, so the two line up. 0 is the dry track.";
+        if (p >= pAimBase && p < kNumParams)
+        {
+            static const char* const t[kAF] = { "How much this source beams its sound one way. 0 sends it everywhere alike. Higher is more like a voice, then a loudspeaker: behind it the direct sound is up to 12 dB quieter and dull, so you hear more of the room.",
+                                                "Which way the source points: 0 is north (up the plan), 90 east. Drag the arrow on the plan. It is heard once Focus is above 0.",
+                                                "On: the source keeps pointing at you, wherever you go. Off: it points where Aim says, and walking round it changes the sound." };
+            return t[(p - pAimBase) % kAF];
+        }
         if (p == pKeepLevel)
             return "On: the sound is never louder than what went in. A small hard room piles the direct sound, echoes and reverb on top of each other and can come out 10 dB louder than it went in; this holds that down (slowly, so it does not pump) and leaves everything quieter than the input alone. Off: the physical level, which may clip.";
         if (p >= pObstacleBase && p < pListenerBase)

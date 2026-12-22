@@ -77,6 +77,8 @@ namespace atl
             st->lisX = st->lisY = 0.0; st->first = true; st->geomChanged = true;
             for (auto& m : st->meter) m = 0.0;
             limiter.reset(); outG = tOut; inP = outP = 0.0; klG = 1.0;
+            mixG = tMix; duck = duckT = 1.0; alignKnown = snapDelays = false;
+            for (auto& z : st->feedZ) z = 0.0;
             st->v.fill (-1.0e9f); dirty = true;   // 2026-12-14 audit: the voices are cleared above, so their targets must be worked out again (reset() did not equal a fresh instance)
             st->bus.n = spatial.channels(); st->bus.clear();
         }
@@ -96,6 +98,7 @@ namespace atl
             dirty = false;
             st->world.read (v);
             tOut = std::pow (10.0, v[pOutput] / 20.0); limiter.setCeiling (std::pow (10.0, v[pCeiling] / 20.0)); keepLevel = v[pKeepLevel] > 0.5f;
+            tMix = v[pMix] >= kMixFull ? 1.0 : std::clamp ((double) v[pMix] * 0.01, 0.0, 1.0);
             kS = 1.0 - std::exp (-1.0 / (std::max (0.002, (double) v[pSmooth] * 0.001) * (sr > 0 ? sr : 48000.0)));
             st->geomChanged = true;
         }
@@ -112,7 +115,14 @@ namespace atl
                 const double x = s < n ? in[s] : 0.0;
                 S.srcRing[(size_t) s][(size_t) S.wpos] = (float) x;
                 S.meter[(size_t) s] = std::max (std::abs (x), S.meter[(size_t) s] * 0.9997);
-                if (S.srcOn[s]) { const int node = S.srcRoom[s] >= 0 && S.srcRoom[s] < kRooms ? S.srcRoom[s] : kOutside; if (S.roomOn[node]) S.hollowIn[(size_t) node][(size_t) S.hollowFill] += (float) (x * S.srcLin[s]); }
+                if (S.srcOn[s])
+                {
+                    const int node = S.srcRoom[s] >= 0 && S.srcRoom[s] < kRooms ? S.srcRoom[s] : kOutside;
+                    // 1.18.0: a focused source puts less sound into the room in all, and less of the highs (Focus 0: exactly what it was)
+                    double xr = x;
+                    if (S.feedG[s] < 1.0) { S.feedZ[s] += (x - S.feedZ[s]) * S.feedLp[s]; xr = S.feedZ[s] * S.feedG[s]; }
+                    if (S.roomOn[node]) S.hollowIn[(size_t) node][(size_t) S.hollowFill] += (float) (xr * S.srcLin[s]);
+                }
             }
             if (--S.ctl <= 0) { S.ctl = kCtl; control(); }
 
@@ -133,6 +143,8 @@ namespace atl
                 if (vo.dying && vo.g < 1.0e-6) { vo.live = false; vo.dying = false; }
             }
             S.soundingNow = sounding;
+            if (duck != duckT) duck = duckT > duck ? std::min (duckT, duck + 1.0 / (0.012 * sr)) : std::max (duckT, duck - 1.0 / (0.012 * sr));
+            if (duck < 1.0) S.bus.scaleAll (duck);   // the voices dip while their delays change at once (see control(): Mix crossing 100)
 
             // the rooms' and the outdoors' reverb: collected in blocks, one block late; two channels for a door (left-ish and right-ish)
             const int hb = S.hollowFill;
@@ -163,6 +175,10 @@ namespace atl
                     S.hollowIn[(size_t) r].fill (0.0f);
                 }
             }
+            // the dry track for Mix: one sample back, where a direct sound with no travel time reads the ring too, so the two add in step
+            double dry[8] = {};
+            const bool mixing = mixG < 1.0 || tMix < 1.0;
+            if (mixing) for (int c = 0; c < n; ++c) dry[c] = S.srcRing[(size_t) c][(size_t) ((S.wpos - 1) & ringMask)];
             S.wpos = (S.wpos + 1) & ringMask;
 
             double o8[8];
@@ -187,6 +203,13 @@ namespace atl
             }
             else klG += (1.0 - klG) * 0.002;
             for (int c = 0; c < 8; ++c) o8[c] *= outG * klG;
+            if (mixing)
+            {
+                mixG += (tMix - mixG) * (1.0 / (0.015 * sr));
+                if (std::abs (tMix - mixG) < 1.0e-5) mixG = tMix;
+                double d8[8]; dryToOut (dry, n, d8);
+                for (int c = 0; c < 8; ++c) o8[c] = o8[c] * mixG + d8[c] * outG * (1.0 - mixG);
+            }
             limiter.process (o8, 8);
             for (int c = 0; c < 8; ++c) { out[c] = o8[c]; S.peak[(size_t) c] = std::max (std::abs (o8[c]), S.peak[(size_t) c] * 0.99995); }
         }
@@ -217,6 +240,8 @@ namespace atl
             sk::Pan pan {}, panT {};
         };
 
+        struct Beam { double focus = 0.0, ax = 0.0, ay = -1.0; };   // an aimed source: how focused, and the way it points on the plan
+
         struct State
         {
             double velHeading = 0.0;
@@ -229,6 +254,8 @@ namespace atl
             std::array<std::array<float, 8 * kHollowBlock>, kRN> roomOut {};
             std::array<std::array<float, 14>, kRN> hollowKey {};
             std::array<Voice, kVoices> voice;
+            Beam beam[kSources];
+            double feedG[kSources] = { 1, 1, 1, 1, 1, 1, 1, 1 }, feedLp[kSources] = {}, feedZ[kSources] = {};
             double srcX[kSources] = {}, srcY[kSources] = {}, srcZ[kSources] = {}, srcLin[kSources] = {}, srcDist[kSources] = {}, srcDirectDb[kSources] = {};
             int srcRoom[kSources] = {}, srcHops[kSources] = {};
             bool srcOn[kSources] = {}, srcThrough[kSources] = {};
@@ -265,6 +292,36 @@ namespace atl
             }
         }
 
+        // the track's own channels (kit order) on the output's speakers: the same speaker where there is one, folded where there is not
+        void dryToOut (const double* d, int n, double* o) const
+        {
+            for (int c = 0; c < 8; ++c) o[c] = 0.0;
+            if (n <= 1) { o[0] = o[1] = d[0]; return; }
+            switch (mode)
+            {
+                case sk::OutMode::surround71: for (int c = 0; c < 8; ++c) o[c] = d[c]; break;
+                case sk::OutMode::surround51:
+                    for (int c = 0; c < 6; ++c) o[c] = d[c];
+                    if (n > 6) { o[4] = 0.7071 * (d[4] + d[6]); o[5] = 0.7071 * (d[5] + d[7]); }
+                    break;
+                default: o[0] = d[0] + 0.7071 * (d[2] + d[4] + d[6]); o[1] = d[1] + 0.7071 * (d[2] + d[5] + d[7]); break;
+            }
+        }
+
+        // ---- aimed sources (1.18.0) -----------------------------------------------------------------------------------
+        // A source with a Focus beams its sound along its aim. t is 0 on the axis and 1 straight behind: the loss is 12 dB x Focus x t, and the highs go
+        // sooner (a low-pass from 20 kHz on the axis to 1.2 kHz behind at full Focus), as with a voice or a loudspeaker. (dx, dy, dz) is the way the sound
+        // LEAVES the source. Focus 0 returns nothing at all, so a scene without it renders exactly as before.
+        static void beam (const Beam& b, double dx, double dy, double dz, double& g, double& ifc)
+        {
+            if (b.focus <= 0.0) return;
+            const double len = std::sqrt (dx * dx + dy * dy + dz * dz);
+            const double c = (dx * b.ax + dy * b.ay) / std::max (len, 0.3);   // (closer than 30 cm the way it points fades out: no jump when you walk through a source)
+            const double ft = b.focus * 0.5 * (1.0 - std::clamp (c, -1.0, 1.0));
+            g *= std::pow (10.0, -12.0 * ft / 20.0);
+            ifc += ft * ft * ft * (1.0 / (1200.0 * 1200.0) - 1.0 / (20000.0 * 20000.0));
+        }
+
         // ---- the voices ---------------------------------------------------------------------------------------------
         void setVoice (int i, bool on, int kind, int idx, double delay, double gain, double ifc, double az, double scatter = 0.0, double scatterDelay = 0.0)
         {
@@ -287,6 +344,7 @@ namespace atl
             vo.mST = std::sqrt (1.0 - s * s); vo.sST = scatter < 0.0 ? -s : s; vo.sD = scatterDelay;
             double dStep = (delay - vo.d) / (double) kCtl;
             if (! doppler) dStep = std::clamp (dStep, -0.002, 0.002);   // no pitch shift: a delay that moves, moves slowly
+            if (snapDelays) { vo.d = delay; dStep = 0.0; }
             vo.dStep = dStep;
         }
 
@@ -348,7 +406,19 @@ namespace atl
         void control()
         {
             auto& S = *st; const float* v = S.v.data(); const double dt = (double) kCtl / sr;
-            doppler = v[pDoppler] > 0.5f;
+            // Mix under 100 (1.18.0) leaves the travel time out, or the direct sound would comb against the dry track. Crossing over changes every delay at
+            // once, so the voices dip for a moment (12 ms down, 12 up) and their delays move while nothing is heard; the reverb goes on.
+            {
+                const bool align = v[pMix] < kMixFull, dop = v[pDoppler] > 0.5f;
+                if (! alignKnown) { alignKnown = true; aligned = align; }
+                else if (align != aligned)
+                {
+                    if (! dop) aligned = align;
+                    else { duckT = 0.0; if (duck <= 0.0) { aligned = align; snapDelays = true; duckT = 1.0; } }
+                }
+                else duckT = 1.0;
+                doppler = dop && ! aligned;
+            }
             for (int s = 0; s < kSources; ++s)
             {
                 S.srcX[s] = v[pSource (s, sfX)]; S.srcY[s] = v[pSource (s, sfY)]; S.srcZ[s] = v[pSource (s, sfZ)];
@@ -358,6 +428,21 @@ namespace atl
             }
             updateListener (dt);
             const geo::V2 lis { S.lisX, S.lisY };
+            for (int s = 0; s < kSources; ++s)
+            {
+                auto& b = S.beam[s];
+                b.focus = std::clamp ((double) v[pAim (s, afFocus)] * 0.01, 0.0, 1.0);
+                if (v[pAim (s, afTrack)] > 0.5f)
+                {
+                    const double dx = lis.x - S.srcX[s], dy = lis.y - S.srcY[s], l = std::hypot (dx, dy);
+                    if (l > 0.05) { b.ax = dx / l; b.ay = dy / l; }   // (standing on the source: it keeps the way it pointed)
+                }
+                else { const double a = v[pAim (s, afAim)] * geo::kPi / 180.0; b.ax = std::sin (a); b.ay = -std::cos (a); }
+                // what the room gets: the mean power over every direction (its square root), and duller, whichever way the source points
+                const double k = 1.2 * b.focus * 2.302585093;
+                S.feedG[s] = b.focus > 0.0 ? std::sqrt ((1.0 - std::exp (-k)) / k) : 1.0;
+                S.feedLp[s] = 1.0 - std::exp (-2.0 * geo::kPi * std::min (0.45 * sr, 20000.0 / (1.0 + 3.0 * b.focus)) / sr);
+            }
             const double wallScale = v[pWallLoss];
             double erWeight = 1.0;   // the room's first echoes fade in over the first metres inside a doorway (outside there are none), so walking in has no step
             if (S.lisRoom >= 0 && S.lisRoom < kRooms)
@@ -404,9 +489,10 @@ namespace atl
                         const double L = std::sqrt (r.len * r.len + dz * dz);
                         if (k == 0) Lref = L;
                         const double wgt = k == 0 ? w1 : 1.0 - w1;
-                        const double g = S.srcLin[s] * distGain (L) * r.gain * wgt;
+                        double g = S.srcLin[s] * distGain (L) * r.gain * wgt, ifcB = 0.0;
+                        { const geo::V2 first = r.n > 0 ? r.pt[0] : lis; beam (S.beam[s], first.x - src.x, first.y - src.y, r.n > 0 ? 0.0 : -dz, g, ifcB); }
                         const double az = azimuthOf (r.firstFromEnd.x - lis.x, r.firstFromEnd.y - lis.y, S.heading);
-                        setVoice (slot, true, 0, s, doppler ? L / geo::kSound * sr : 0.0, g, airIfc (L) + r.ifc, az);
+                        setVoice (slot, true, 0, s, doppler ? L / geo::kSound * sr : 0.0, g, airIfc (L) + r.ifc + ifcB, az);
                         if (k == 0) S.srcDirectDb[s] = 20.0 * std::log10 (g + 1.0e-9);
                     }
                     else setVoice (slot, false, 0, s, 0, 0, 0, 0);
@@ -421,9 +507,10 @@ namespace atl
                 S.srcThrough[s] = crosses;
                 if (crosses && tl1 < 100.0)
                 {
-                    const double g = S.srcLin[s] * distGain (straight) * std::pow (10.0, -tl / 20.0);
+                    double g = S.srcLin[s] * distGain (straight) * std::pow (10.0, -tl / 20.0), ifcB = 0.0;
+                    beam (S.beam[s], lis.x - src.x, lis.y - src.y, -dz, g, ifcB);
                     const double fcTl = 9000.0 / (1.0 + tl / 9.0) + 11000.0 * std::exp (-tl / 3.0);   // (1.6.0: was 6000 / (1 + tl / 6): a plaster wall left under 1 kHz); no loss: no dulling
-                    setVoice (base + 1, true, 0, s, doppler ? straight / geo::kSound * sr : 0.0, g, airIfc (straight) + std::max (0.0, 1.0 / (fcTl * fcTl) - 1.0 / (20000.0 * 20000.0)), azimuthOf (src.x - lis.x, src.y - lis.y, S.heading));
+                    setVoice (base + 1, true, 0, s, doppler ? straight / geo::kSound * sr : 0.0, g, airIfc (straight) + ifcB + std::max (0.0, 1.0 / (fcTl * fcTl) - 1.0 / (20000.0 * 20000.0)), azimuthOf (src.x - lis.x, src.y - lis.y, S.heading));
                 }
                 else setVoice (base + 1, false, 0, s, 0, 0, 0, 0);
 
@@ -460,7 +547,10 @@ namespace atl
                         const double dd = std::max (0.3, std::sqrt (vx * vx + vy * vy + vz * vz));
                         const double sc = hits > 0 ? std::clamp (rs / hits * scatterAmt, 0.0, 0.9) : 0.0;
                         const double h = std::sin ((double) (uint32_t) ((uint32_t) (nx + 4) * 73856093u ^ (uint32_t) (ny + 4) * 19349663u ^ (uint32_t) (nz + 4) * 83492791u ^ (uint32_t) s * 7919u));   // a fixed sign and delay per image
-                        cand[nc++] = { S.srcLin[s] * distGain (dd) * rp * earlyLin * earlyOcc, dd, airIfc (dd) + ifcw, azimuthOf (vx, vy, S.heading), h < 0.0 ? -sc : sc, (2.0 + 6.0 * std::abs (h)) * 0.001 * sr * sc };
+                        double g = S.srcLin[s] * distGain (dd) * rp * earlyLin * earlyOcc, ifcB = 0.0;
+                        // the way it left the source: from the image to you, turned back over every axis it was mirrored on an odd number of times
+                        beam (S.beam[s], nx % 2 == 0 ? -vx : vx, ny % 2 == 0 ? -vy : vy, vz, g, ifcB);
+                        cand[nc++] = { g, dd, airIfc (dd) + ifcw + ifcB, azimuthOf (vx, vy, S.heading), h < 0.0 ? -sc : sc, (2.0 + 6.0 * std::abs (h)) * 0.001 * sr * sc };
                     }
                 }
                 // objects bounce sound too (1.7.0): the four faces of each box are mirrors, with the material's reflectance, weaker the less dense the object is (a thin screen hardly bounces anything)
@@ -487,7 +577,9 @@ namespace atl
                             if (vert ? (hit < O.y || hit > O.y1()) : (hit < O.x || hit > O.x1())) continue;
                             const double vx = img.x - lis.x, vy = img.y - lis.y;
                             const double dd = std::max (0.3, std::sqrt (vx * vx + vy * vy + dz * dz));
-                            cand[nc++] = { S.srcLin[s] * distGain (dd) * refl * earlyLin, dd, airIfc (dd) + 1.0 / ((double) ps.cutoffHz * ps.cutoffHz), azimuthOf (vx, vy, S.heading), 0.0, 0.0 };
+                            double g = S.srcLin[s] * distGain (dd) * refl * earlyLin, ifcB = 0.0;
+                            beam (S.beam[s], vert ? vx : -vx, vert ? -vy : vy, dz, g, ifcB);
+                            cand[nc++] = { g, dd, airIfc (dd) + 1.0 / ((double) ps.cutoffHz * ps.cutoffHz) + ifcB, azimuthOf (vx, vy, S.heading), 0.0, 0.0 };
                         }
                     }
                 std::sort (cand, cand + nc, [] (const Img& a, const Img& b) { return a.g > b.g; });
@@ -515,9 +607,10 @@ namespace atl
                         {
                             const double ix = src.x - 2.0 * ds * nxv, iy = src.y - 2.0 * ds * nyv;
                             const double vx = ix - lis.x, vy = iy - lis.y, Le = std::sqrt (vx * vx + vy * vy + dz * dz);
-                            const double g = S.srcLin[s] * distGain (Le) * echoLin;
+                            double g = S.srcLin[s] * distGain (Le) * echoLin, ifcB = 0.0;
+                            { const double ox = -vx, oy = -vy, on = ox * nxv + oy * nyv; beam (S.beam[s], ox - 2.0 * on * nxv, oy - 2.0 * on * nyv, dz, g, ifcB); }
                             const double delay = doppler ? Le / geo::kSound * sr : std::max (0.0, Le - Lref) / geo::kSound * sr;
-                            setVoice (base + 2 + kEarly + e, true, 0, s, delay, g, airIfc (Le) + 1.0 / (3000.0 * 3000.0), azimuthOf (vx, vy, S.heading));
+                            setVoice (base + 2 + kEarly + e, true, 0, s, delay, g, airIfc (Le) + 1.0 / (3000.0 * 3000.0) + ifcB, azimuthOf (vx, vy, S.heading));
                             done = true;
                         }
                     }
@@ -605,7 +698,7 @@ namespace atl
                     if (! okv) { setVoice (vi, false, 1, r, 0, 0, 0, 0); setVoice (vi + 1, false, 2, r, 0, 0, 0, 0); }
                 }
             }
-            S.geomChanged = false;
+            S.geomChanged = false; snapDelays = false;
         }
 
         std::unique_ptr<State> st;
@@ -613,6 +706,7 @@ namespace atl
         sk::OutMode mode = sk::OutMode::stereo;
         sk::Limiter limiter;
         double sr = 0.0, tOut = 1.0, outG = 1.0, inP = 0.0, outP = 0.0, klG = 1.0; bool keepLevel = true; double kS = 0.001, kScatterLp = 0.3;
+        double tMix = 1.0, mixG = 1.0, duck = 1.0, duckT = 1.0; bool alignKnown = false, aligned = false, snapDelays = false;   // Mix (1.18.0)
         int ringLen = 1, ringMask = 0;
         bool prepared = false, dirty = true, doppler = true, transportPlaying = true, haveTransport = false, hostValid = false;
         long long hostPos = 0;

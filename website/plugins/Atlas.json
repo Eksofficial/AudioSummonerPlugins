@@ -81,6 +81,15 @@
    ]
   },
   {
+   "title": "New in 1.18.0",
+   "bullets": [
+    "**Mix:** blends the dry track with the scene. 100 is the scene alone. Below that the travel time and Doppler are left out, so the two stay in time.",
+    "**Headphones:** switch it on for a binaural render on a stereo track.",
+    "**Undo and Redo:** above the plan, or Ctrl/Cmd + Z and Ctrl/Cmd + Shift + Z.",
+    "**Aimed sources:** click a source and drag its arrow to point it. **Focus** sets how narrow the beam is; **Aim at you** keeps it on the listener. Behind an aimed source the sound is quieter and duller, and you hear more of the room."
+   ]
+  },
+  {
    "title": "New in 1.13.0",
    "bullets": [
     "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."

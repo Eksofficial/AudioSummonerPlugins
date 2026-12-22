@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.9.0 |
 | | |  |  |
-| | | Atlas | 1.17.0 |
+| | | Atlas | 1.18.0 |
 | | | Cataclysm | 2.5.0 |
 | | | Orbit | 1.5.0 |
 | | | Gallows | 1.0.1 |
@@ -121,6 +121,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Atlas 1.18.0 (2026-12-21): Mix, a Headphones switch, Undo and aimed sources
+From a comparison with Version One Audio's Liminal. Engine tested offline on synthetic sounds (`tests/atlas_test.cpp` 19 to 21, all pass); the window was drawn and driven with a mouse on Linux. With the new controls at their defaults the engine is bit for bit 1.17.0 (all 50 scenes, 100 renders over the four outputs).
+- **Mix** (OUTPUT, 100 by default): the dry track against the scene. At 0 it is the track itself, in every layout. Under 100 the travel time and Doppler are left out (DOPPLER says "MIX is under 100"), or the direct sound would comb against the dry track: tones from 200 to 3000 Hz stay within 0.01 dB at Mix 50. Crossing 100 dips the voices for 24 ms while their delays move, and the reverb goes on.
+- **Headphones** is a switch in the window (OUTPUT). The binaural mode was there, but only in the host's parameter list. On a 5.1 or 7.1 track it is dimmed.
+- **Undo and Redo** (above the plan, Ctrl/Cmd + Z, Shift + Z): everything done in the window, scenes and the wheel over a door included, 100 steps, kept when the window closes. Automation is not a step.
+- **Aimed sources**: each source has Focus (0 by default: as before), Aim and Aim at You. The loss is 12 dB x Focus straight behind, with a low-pass from 20 kHz on the axis to 1.2 kHz behind; the first echoes, the outdoor echoes, the doors and the walls each go by the way the sound leaves the source. The room gets the mean over every direction, so turning away makes a source roomier. Click a source and drag its arrow; double-click the arrow to aim it at you, right-click it to stop aiming. The 12 dB and 1.2 kHz are first guesses to tune by ear.
+- An OUTPUT panel holds Mix, Headphones, Output, Ceiling and Keep Level (out of WORLD and ROOMS). The plan's hint line moved under its toolbar: the buttons covered it.
 
 ### Sanctum 0.15.0 (2026-12-21): it changes the sound
 Kristoff found Sanctum changed the sound too little. An offline audit (every control at both ends, every preset, harmonics, top end,
