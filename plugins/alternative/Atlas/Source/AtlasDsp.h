@@ -146,7 +146,7 @@ namespace atl
             for (int s = 0; s < kSources; ++s) for (int nx = -3; nx <= 3; ++nx) for (int ny = -3; ny <= 3; ++ny) for (int nz = -3; nz <= 3; ++nz)
                 st->imgHash[(size_t) (((s * 7 + nx + 3) * 7 + ny + 3) * 7 + nz + 3)] = std::sin ((double) (uint32_t) ((uint32_t) (nx + 4) * 73856093u ^ (uint32_t) (ny + 4) * 19349663u ^ (uint32_t) (nz + 4) * 83492791u ^ (uint32_t) s * 7919u));   // a fixed sign and delay per image
             kScatterLp = 1.0 - std::exp (-2.0 * geo::kPi * 3000.0 / sr);
-            cplKe = 1.0 - std::exp (-1.0 / (0.02 * sr)); cplTurnK = 1.0 - std::exp (-(double) kCtl / (0.25 * sr));
+            cplKe = 1.0 - std::exp (-1.0 / (0.02 * sr)); cplKo = 1.0 - std::exp (-1.0 / (1.0 * sr)); cplKa = 1.0 - std::exp (-1.0 / (0.01 * sr)); cplKr = 1.0 - std::exp (-1.0 / (0.1 * sr)); cplKh = 1.0 - std::exp (-1.0 / (2.0 * sr)); cplTurnK = 1.0 - std::exp (-(double) kCtl / (0.25 * sr));
             reset();
         }
         void reset()
@@ -168,8 +168,8 @@ namespace atl
             for (auto& z : st->feedZ) z = 0.0;
             for (auto& row : st->cpl) for (auto& x : row) x = 0.0;
             for (auto& row : st->cplT) for (auto& x : row) x = 0.0;
-            st->cplActive = st->tpActive = false;
-            for (int a = 0; a < kRooms; ++a) { st->cHil[a] = Hilbert(); st->cEnv[a] = st->cMod[a] = 0.0; for (int b = 0; b < kRooms; ++b) { st->cTurn[a][b] = Turn(); st->cRng[a][b] = 2463534242u + 7919u * (uint32_t) (a * kRooms + b + 1); } }
+            st->cLive = st->cHeld = 0.0; st->cplActive = st->tpActive = false;
+            for (int a = 0; a < kRooms; ++a) { st->cHil[a] = Hilbert(); st->cEnv[a] = st->cMod[a] = st->cOwn[a] = 0.0; for (int b = 0; b < kRooms; ++b) { st->cTurn[a][b] = Turn(); st->cRng[a][b] = 2463534242u + 7919u * (uint32_t) (a * kRooms + b + 1); } }
             for (int r = 0; r < kRN; ++r) for (int c = 0; c < 8; ++c) st->tpG[r][c] = st->tpGT[r][c] = 1.0;
             st->v.fill (-1.0e9f); dirty = true;   // 2026-12-14 audit: the voices are cleared above, so their targets must be worked out again (reset() did not equal a fresh instance)
             st->bus.n = spatial.channels(); st->bus.clear();
@@ -264,14 +264,18 @@ namespace atl
                 // gives on at most 85 % of what it loses, so it can only die away, and no door passes more than twice the model's power: whatever the reverbs do, so do they.
                 for (int hbc = S.hollowFill; hbc < S.hollowFill + m; ++hbc)
                 {
-                double em[kRooms];
+                double em[kRooms], live = 0.0;
                 for (int a = 0; a < kRooms; ++a)
                 {
                     const double x = S.roomOn[a] ? (double) S.hollowIn[(size_t) a][(size_t) hbc] : 0.0;
+                    live += x * x;
+                    S.cOwn[a] += (x * x - S.cOwn[a]) * cplKo;   // (1.25.0) what the room's own sources put in: it sets which way each door carries
                     double in = x * x; for (int b = 0; b < kRooms; ++b) if (b != a) in += S.cpl[b][a] * S.cpl[b][a] * S.cMod[b];
                     em[a] = S.cMod[a] + (in * S.cGain[a] - S.cMod[a]) * S.cRate[a];
                 }
                 for (int a = 0; a < kRooms; ++a) S.cMod[a] = em[a];
+                S.cLive += (live - S.cLive) * (live > S.cLive ? cplKa : cplKr);   // all the sources together, now (10 ms up, 100 ms down) and as they were (2 s)
+                S.cHeld = std::max (S.cLive, S.cHeld * (1.0 - cplKh));
                 for (int a = 0; a < kRooms; ++a)
                 {
                     double f = 0.0;
@@ -491,7 +495,7 @@ namespace atl
             // 1.21.0 (opt-in, see docs/ATLAS.md "Coupled rooms, tail position, routes")
             double rOpen[kRN] = {};                                  // openness each room's Hollow was given (0 to 1)
             double cpl[kRooms][kRooms] = {}, cplT[kRooms][kRooms] = {};   // amplitude of the tail of room A put into room B's reverb input, now and at its target
-            Hilbert cHil[kRooms]; double cEnv[kRooms] = {}, cMod[kRooms] = {}, cGain[kRooms] = {}, cRate[kRooms] = {}, rRT[kRN] = {}; Turn cTurn[kRooms][kRooms]; uint32_t cRng[kRooms][kRooms] = {};   // each room's field in quadrature, its power (20 ms), and the slow turn of the phase each way
+            Hilbert cHil[kRooms]; double cEnv[kRooms] = {}, cOwn[kRooms] = {}, cLive = 0.0, cHeld = 0.0, cMod[kRooms] = {}, cGain[kRooms] = {}, cRate[kRooms] = {}, rRT[kRN] = {}; Turn cTurn[kRooms][kRooms]; uint32_t cRng[kRooms][kRooms] = {};   // each room's field in quadrature, its power (20 ms), and the slow turn of the phase each way
             bool cplActive = false; double cplLoop = 0.0;                   // the largest share of a room's own field it gives on through its doors (at most 0.85 x Coupling)
             double tpG[kRN][8], tpGT[kRN][8]; bool tpActive = false;      // the tail's gain on each of the 8 reverb outputs (Tail Position)
             State() { for (int r = 0; r < kRN; ++r) for (int c = 0; c < 8; ++c) tpG[r][c] = tpGT[r][c] = 1.0; }
@@ -754,6 +758,21 @@ namespace atl
                     S.cplLoop = std::max (S.cplLoop, sc * amt * tot / aAbs);
                     for (int b = 0; b < kRooms; ++b) S.cplT[a][b] = Se[a][b] > 0.0 ? std::sqrt (sc * amt * Se[a][b] / (16.0 * geo::kPi)) * trimInv : 0.0;
                 }
+                // (1.25.0) One way while a sound plays. Sent both ways, it went round a loop of two reverbs, which rang where both happened to be strong: a steady sound
+                // swung by 11 dB. So a door carries from the louder room to the quieter one only (a room's level is its own sources' or what reaches it from its
+                // neighbours), and both ways again when the sources fall away (10 to 20 dB under what they were), so a long hall still rings back into a small room.
+                const double drop = 10.0 * std::log10 ((S.cLive + 1.0e-30) / (S.cHeld + 1.0e-30)), back = S.cLive < 1.0e-10 ? 1.0 : std::clamp ((-10.0 - drop) / 10.0, 0.0, 1.0);
+                double lvl[kRooms];
+                for (int a = 0; a < kRooms; ++a) lvl[a] = S.roomOn[a] ? S.cOwn[a] : 0.0;
+                for (int pass = 1; pass < kRooms; ++pass)
+                    for (int a = 0; a < kRooms; ++a) for (int b = 0; b < kRooms; ++b)
+                        if (a != b && Se[a][b] > 0.0) lvl[b] = std::max (lvl[b], lvl[a] * std::min (0.85, Se[a][b] / roomAbsorption (S.world.room[a], S.rOpen[a], S.rObj[a])));
+                for (int a = 0; a < kRooms; ++a) for (int b = 0; b < kRooms; ++b)
+                    if (S.cplT[a][b] > 0.0)   // (within 3 dB of each other the two ways cross over, so nothing switches)
+                    {
+                        const double way = std::clamp (0.5 + 10.0 * std::log10 ((lvl[a] + 1.0e-30) / (lvl[b] + 1.0e-30)) / 6.0, 0.0, 1.0);
+                        S.cplT[a][b] *= std::sqrt (way + (1.0 - way) * back);
+                    }
             }
             S.cplActive = amt > 0.0 || maxNow > 1.0e-7;
             if (S.cplActive)   // the turn of the phase: a rate that wanders round 0, about 2.5 Hz rms, over a quarter of a second
@@ -1202,7 +1221,7 @@ namespace atl
         sk::Limiter limiter;
         double sr = 0.0, tOut = 1.0, outG = 1.0, inP = 0.0, outP = 0.0, klG = 1.0; bool keepLevel = true; double kS = 0.001, kScatterLp = 0.3;
         double tMix = 1.0, mixG = 1.0, duck = 1.0, duckT = 1.0; bool alignKnown = false, aligned = false, snapDelays = false;   // Mix (1.18.0)
-        double cplKe = 0.0, cplTurnK = 0.0;   // Coupling: the 20 ms power follower, and the smoothing of the phase's turn per control step
+        double cplKe = 0.0, cplKo = 0.0, cplKa = 0.0, cplKr = 0.0, cplKh = 0.0, cplTurnK = 0.0;   // Coupling: the 20 ms power follower, and the smoothing of the phase's turn per control step
         int ringLen = 1, ringMask = 0;
         bool prepared = false, dirty = true, doppler = true, transportPlaying = true, haveTransport = false, hostValid = false;
         long long hostPos = 0;

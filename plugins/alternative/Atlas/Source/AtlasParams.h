@@ -194,7 +194,7 @@ namespace atl
                     cont (id + "Aim", nm + " Aim", -180.f, 180.f, 1.f, 180.f, 0, "deg");
                     toggle (id + "Track", nm + " Aims at You", true);
                 }
-                cont ("coupling", "Coupling", 0.f, 100.f, 1.f, 25.f, 0, "%");   // 1.24.0: on (25 %: higher amounts flutter on steady sounds) in new instances (sessions saved before the parameter stay at 0: AtlasTraits::upgradeState)
+                cont ("coupling", "Coupling", 0.f, 100.f, 1.f, 100.f, 0, "%");   // 1.25.0: on in new instances (sessions saved before the parameter stay at 0: AtlasTraits::upgradeState)
                 cont ("tailPos", "Tail Position", 0.f, 100.f, 1.f, 0.f, 0, "%");
                 cont ("routes", "Routes", 1.f, 3.f, 1.f, 1.f, 0, "");
             }

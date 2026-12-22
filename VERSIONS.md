@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.10.1 |
 | | |  |  |
-| | | Atlas | 1.24.0 |
+| | | Atlas | 1.25.0 |
 | | | Cataclysm | 2.6.1 |
 | | | Orbit | 1.5.1 |
 | | | Biome | 1.4.1 |
@@ -162,6 +162,11 @@ Each plugin has a new `tests/t_audit.cpp`, the kit `tests/t_kit_audit.cpp` (58 c
   - Lock Randomness: the first block has the host's tempo and position (it had 120 bpm at bar 1), and takes with Distance repeat exactly. A host tempo of 0 counts as 120.
   - A NaN or infinite sample no longer stays in the headphone output, Distance, Occlusion, the placement or the meters.
   - Monitor key (consoles, Sanctum, Trim): quad and 5.0 tracks are heard with their centre and surrounds. Distance (consoles, Sanctum) is right from the first sample of a bounce, and no old room sound comes back.
+
+### Atlas 1.25.0 (2026-12-22): Coupling no longer flutters, and is on at 100 %
+- A steady sound through an open door swung in level by up to 11 dB at Coupling 100 %; now about 2 dB (no coupling: 0.6). Start-stop sound: about 1 dB against 7 to 10.
+- While a sound plays, a door carries it from the louder room to the quieter one only; the way back opens when the sound falls away, so a long hall still rings back into a small room.
+- New instances open with Coupling 100 % (was 25). Sessions saved without it stay at 0. Sessions that use Coupling sound different (steadier). Synthetic signals.
 
 ### Masonry 1.24.0, Hollow 1.23.0, Atlas 1.24.0 (2026-12-22): bass resonances; Coupling on in new Atlas
 - **Bass Modes** (Masonry and Hollow, 0 to 200 %, off by default): the box room's own resonances below about 200 Hz (`SkRoomModes.h`, up to 48), from its size, its surfaces and where the source and listener stand. At most 15 dB over the direct sound; a large hall has few or none. Turn it on in one of the two when both are on a track. Off is bit for bit the old sound. A moving Masonry source does not move the modes; Atlas has none. `tests/modes_test.cpp`, synthetic.

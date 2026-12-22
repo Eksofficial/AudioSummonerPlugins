@@ -83,3 +83,10 @@ Three new Rooms-panel controls, appended after the old parameters, so a scene sa
 ## 1.24.0: Coupling on by default; the flutter at high amounts
 New instances open with Coupling 25 %. Sessions without the parameter are kept at 0 (`AtlasTraits::upgradeState`).
 **Open fault:** with steady noise, a source in a stone room and an open door to the listener, the level swings over 100 ms windows by 0.6 dB (Coupling 0), 1.5 (25), 5 (50), 8 (70) and 11 dB (100). A resonance builds in the loop between the two rooms; the slow phase turn (`kTurnHz`, 2.5 Hz) does not break it up. 10 Hz brought 100 % down to 6 dB but detunes notes more. It needs a different way of handing the sound on before higher amounts are recommended; the ray test's figures at 100 % are energy averages and do not show it.
+
+## 1.25.0: the flutter fixed; Coupling on at 100 %
+The cause was the loop: A's reverb into B's, B's back into A's. A Hollow reverb is up to about 10 dB over its own average at some frequencies, so the loop rang where both were, and the turning phase moved the ringing about.
+- Each room has a level: its own sources' power (1 s), or what reaches it from a neighbour. A door carries from the higher to the lower (crossing over within 3 dB).
+- When all sources together drop 10 to 20 dB under what they were (10 ms up, 100 ms down, held 2 s), both ways open, so the tail passes back as before.
+- Level swing over 100 ms windows, steady noise, Coupling 100: 2.2 dB at worst (was 10.7; 0.6 with no coupling), 1.1 with sources in both rooms. Ray test figures within 1 dB of 1.24.0 (the closet tail beside a hall), most within 0.5.
+- Left: while a sound plays, the louder room does not get the quieter room's field back into its own reverb. `audit_robust` "reset != fresh" fails as it did before this change.

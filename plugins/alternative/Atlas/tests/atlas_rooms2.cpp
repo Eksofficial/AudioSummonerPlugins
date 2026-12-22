@@ -75,7 +75,7 @@ int main (int argc, char** argv)
         int same = 0;
         for (size_t i = 0; i < 9; ++i) { const bool ok = fnv (renderScene (ks[i], 3.0)) == want[i]; same += ok; CHECK (ok, "scene %zu (%s) no longer renders as it did in 1.20.1", ks[i], presets()[ks[i]].name); }
         std::printf ("0. defaults: %d of 9 scenes are bit for bit what 1.20.1 rendered (Coupling 0, Tail Position 0, Routes 1)\n", same);
-        CHECK (params()[pCoupling].def == 25.f && params()[pTailPos].def == 0.f && params()[pRoutes].def == 1.f, "Coupling is on by default (1.24.0), Tail Position and Routes off");
+        CHECK (params()[pCoupling].def == 100.f && params()[pTailPos].def == 0.f && params()[pRoutes].def == 1.f, "Coupling is on by default (1.25.0), Tail Position and Routes off");
         CHECK (pCoupling == kNumParams - 3 && pTailPos == kNumParams - 2 && pRoutes == kNumParams - 1, "the new parameters are last in the list");
     }
 
