@@ -22,21 +22,16 @@
 #include <memory>
 #include "SkLink.h"
 #include "SkRoom.h"
+#include "SkRoomPack.h"
 
 namespace sk::roomlink
 {
-    constexpr uint32_t kMagic = 0x4d4f4f52u;   // "ROOM"
-    constexpr int kFloats = 20;
-
-    struct Shared
-    {
-        std::atomic<uint32_t> magic;
-        std::atomic<uint32_t> seq;
-        std::atomic<int64_t> beat;
-        uint64_t writer;
-        int32_t version, pad;
-        float v[kFloats];
-    };
+    using sk::roompack::kMagic;
+    using sk::roompack::kFloats;
+    using sk::roompack::Shared;
+    using sk::roompack::pack;
+    using sk::roompack::unpack;
+    using sk::roompack::same;
 
     inline juce::File roomFile (int fileId = 1)
     {
@@ -75,30 +70,6 @@ namespace sk::roomlink
         return s;
     }
 
-    inline void pack (const sk::room::RoomData& r, float* v)
-    {
-        int k = 0;
-        v[k++] = r.w; v[k++] = r.d; v[k++] = r.h; v[k++] = r.srcX; v[k++] = r.srcY; v[k++] = r.srcZ; v[k++] = r.lisX; v[k++] = r.lisY; v[k++] = r.lisZ;
-        v[k++] = r.sizeScale; v[k++] = (float) r.seed;
-        for (int i = 0; i < 6; ++i) v[k++] = (float) r.material[i];
-        v[k++] = r.occupancy; v[k++] = r.openness; v[k++] = 0.0f;
-    }
-    inline void unpack (const float* v, sk::room::RoomData& r)
-    {
-        int k = 0;
-        r.w = v[k++]; r.d = v[k++]; r.h = v[k++]; r.srcX = v[k++]; r.srcY = v[k++]; r.srcZ = v[k++]; r.lisX = v[k++]; r.lisY = v[k++]; r.lisZ = v[k++];
-        r.sizeScale = v[k++]; r.seed = (int) std::lround (v[k++]);
-        for (int i = 0; i < 6; ++i) r.material[i] = (int) std::lround (v[k++]);
-        r.occupancy = v[k++]; r.openness = v[k++];
-        sk::room::clamp (r);
-    }
-    inline bool same (const sk::room::RoomData& a, const sk::room::RoomData& b)
-    {
-        float x[kFloats], y[kFloats]; pack (a, x); pack (b, y);
-        for (int i = 0; i < kFloats; ++i) if (std::abs (x[i] - y[i]) > 0.01f) return false;
-        return true;
-    }
-
     class Side : private juce::Timer
     {
     public:
@@ -127,7 +98,7 @@ namespace sk::roomlink
             const int64_t now = sk::link::nowUs();
 
             float v[kFloats]; int32_t ver = 0; uint64_t writer = 0; int64_t beat = 0;
-            const bool ok = sk::link::seqRead (sh->seq, [&] { std::memcpy (v, sh->v, sizeof v); ver = sh->version; writer = sh->writer; beat = sh->beat.load(); });
+            const bool ok = sk::roompack::readLocked (*sh, v, writer, ver, &beat);
             sk::room::RoomData shared; if (ok) unpack (v, shared);
             const bool alive = ok && ver > 0 && sk::link::fresh (beat, now);
 
@@ -137,7 +108,8 @@ namespace sk::roomlink
             {
                 joining = false;
                 if (alive) { apply (shared); lastSync = shared; lastVersion = ver; sh->beat.store (now); return; }
-                publish (*sh, cur, now); return;
+                if (! publish (*sh, cur, now)) joining = true;   // another writer had the record: join again next tick
+                return;
             }
             if (ok && ver != lastVersion && writer != id && ver > 0)
             {
@@ -147,12 +119,14 @@ namespace sk::roomlink
             else sh->beat.store (now);
         }
 
-        void publish (Shared& sh, const sk::room::RoomData& r, int64_t now)
+        // false: another writer (another process) had the record, nothing was written; the next tick tries again
+        bool publish (Shared& sh, const sk::room::RoomData& r, int64_t now)
         {
             float v[kFloats]; pack (r, v);
-            int32_t ver = 0;
-            sk::link::seqWrite (sh.seq, [&] { ver = sh.version + 1; sh.version = ver; sh.writer = id; std::memcpy (sh.v, v, sizeof v); sh.beat.store (now); });
+            const int32_t ver = sh.version + 1;
+            if (! sk::roompack::writeLocked (sh, id, v, now, [now] (int64_t b) { return sk::link::fresh (b, now); })) return false;
             lastSync = r; lastVersion = ver;
+            return true;
         }
 
         juce::ValueTree& state;

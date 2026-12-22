@@ -617,7 +617,7 @@ namespace atl
                                                 "How high the opening is: a door is 2.1 m, a window 1 m or less (it sets the area that lets sound and reverb through)." };
             return t[(p - pPortalBase) % kQF];
         }
-        if (p >= pTwistBase && p < kNumParams)
+        if (p >= pTwistBase && p < pDensityBase)   // (1.17.1: was kNumParams, so Object Density and Keep Level answered with this text)
         {
             static const char* const t[kTW] = { "Where this door really leads. As built: into the room (or the open) the wall says. A room: the door opens into THAT room instead, wherever it stands, at the exit point. An impossible door: walk through and you are somewhere the map cannot place. Sound goes in at the door and comes out at the exit, so it arrives from there, with the distance only counted on either side of it.",
                                                 "Where the sound comes out, east of the target room's centre (metres). Drag the ring on the map.",

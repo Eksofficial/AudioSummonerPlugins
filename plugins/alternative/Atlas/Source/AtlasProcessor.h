@@ -2,6 +2,7 @@
 
 #include "SkProcessor.h"
 #include "AtlasDsp.h"
+#include "AtlasRoomShare.h"
 
 struct AtlasTraits
 {
@@ -10,6 +11,7 @@ struct AtlasTraits
     static constexpr int kNumParams = atl::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::atlas;
     static constexpr bool hasMemory = false;
+    static constexpr bool kSanitizeInput = true;   // 1.17.1: a non-finite sample is zeroed and the engine starts again from its clean copy (one NaN parameter used to poison it for good)
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can open and close a door, move a source or the listener
     static constexpr int kCeilingParam = atl::pCeiling;
     static constexpr bool kRoomLinkDefaultOn = false;   // 2026-12-14 audit: a scene is a whole map; a peer's room would overwrite its Room 1 and Source 1, so Atlas joins only when you click LINK
@@ -26,32 +28,13 @@ struct AtlasTraits
 
 using AtlasProcessor = sk::SkProcessor<AtlasTraits>;
 
-// The shared room is Room 1 of the scene (its size, materials, and where Source 1 and the listener stand inside it). Atlas has one wall material
-// and Masonry six surfaces: Atlas takes the west wall, and leaves the other three as they are in the shared room unless its own wall changes.
+// The shared room is Room 1 of the scene: the mapping (and why) is in AtlasRoomShare.h.
 inline void AtlasTraits::roomRead (sk::SkProcessorBase& p, sk::room::RoomData& rd)
 {
-    using namespace atl;
-    if (p.getParam (pRoom (0, rfOn)) < 0.5f) return;   // no Room 1: nothing to share
-    const float sz = rd.sizeScale > 0.0f ? rd.sizeScale : 1.0f;
-    const float rx = p.getParam (pRoom (0, rfX)), ry = p.getParam (pRoom (0, rfY));
-    rd.w = p.getParam (pRoom (0, rfW)) / sz; rd.d = p.getParam (pRoom (0, rfD)) / sz; rd.h = p.getParam (pRoom (0, rfH)) / sz;
-    const int wall = (int) std::lround (p.getParam (pRoom (0, rfWall)));
-    if (wall != rd.material[0]) for (int i = 0; i < 4; ++i) rd.material[i] = wall;
-    rd.material[4] = (int) std::lround (p.getParam (pRoom (0, rfFloor))); rd.material[5] = (int) std::lround (p.getParam (pRoom (0, rfCeil)));
-    rd.srcX = (p.getParam (pSource (0, sfX)) - rx) / sz; rd.srcY = (p.getParam (pSource (0, sfY)) - ry) / sz; rd.srcZ = p.getParam (pSource (0, sfZ)) / sz;
-    rd.lisX = (p.getParam (pLisX) - rx) / sz; rd.lisY = (p.getParam (pLisY) - ry) / sz; rd.lisZ = p.getParam (pLisZ) / sz;
-    sk::room::clamp (rd);
+    atl::roomShareRead (rd, [&p] (int i) { return p.getParam (i); });
 }
 
 inline void AtlasTraits::roomApply (sk::SkProcessorBase& p, const sk::room::RoomData& rd)
 {
-    using namespace atl;
-    auto set = [&p] (int i, float v) { if (std::abs (p.getParam (i) - v) > 0.004f) p.setParamFromUi (i, v); };
-    const float sz = rd.sizeScale > 0.0f ? rd.sizeScale : 1.0f;
-    set (pRoom (0, rfOn), 1.0f);
-    set (pRoom (0, rfW), rd.w * sz); set (pRoom (0, rfD), rd.d * sz); set (pRoom (0, rfH), rd.h * sz);
-    set (pRoom (0, rfWall), (float) rd.material[0]); set (pRoom (0, rfFloor), (float) rd.material[4]); set (pRoom (0, rfCeil), (float) rd.material[5]);
-    const float rx = p.getParam (pRoom (0, rfX)), ry = p.getParam (pRoom (0, rfY));
-    set (pSource (0, sfX), rx + rd.srcX * sz); set (pSource (0, sfY), ry + rd.srcY * sz); set (pSource (0, sfZ), rd.srcZ * sz);
-    set (pLisX, rx + rd.lisX * sz); set (pLisY, ry + rd.lisY * sz); set (pLisZ, rd.lisZ * sz);
+    atl::roomShareApply (rd, [&p] (int i) { return p.getParam (i); }, [&p] (int i, float v) { p.setParamFromUi (i, v); });
 }
