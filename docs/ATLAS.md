@@ -97,3 +97,8 @@ The cause was the loop: A's reverb into B's, B's back into A's. A Hollow reverb 
 - Walls: `kTransmissionLossDb` at 500 Hz, +20 log10(thickness), never under 0.3 of the table figure; corner `kWallCutHz / sqrt(thickness)`. Objects the same, with thickness = way through the box / 1.5 m.
 - Doors: `kDoorLossDb`, `kDoorCutHz`; Plain is the door before 1.26.0.
 - Limits: a free-standing hard object sounds nearly the same whatever it is made of (sound goes round it); an open-air ceiling does not let outside sound over the walls.
+
+## 1.27.0: object shadow and height
+
+- Shadow: `shade = clamp(detour / 0.06, 0, 1) * min(1.5, density)`; up to 4 dB and a 3.5 kHz low-pass on the way round (`geo::obstruct`).
+- Height: a third way over the top when the object is under the ceiling. Doors and room tails use the source and listener heights roughly; the plan view does not show height.

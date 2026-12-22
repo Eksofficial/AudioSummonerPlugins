@@ -1303,7 +1303,7 @@ std::vector<std::pair<int, juce::String>> AtlasMap::itemsFor (const Hit& h, juce
         case kObstacle:
         {
             const int o = h.idx; title = "OBJECT " + juce::String (o + 1);
-            items = { { pObstacle (o, ofMat), "Material" }, { pDensity (o), "Density" }, { pObstacle (o, ofW), "Width" }, { pObstacle (o, ofD), "Depth" }, { pObstacle (o, ofX), "West side x" }, { pObstacle (o, ofY), "North side y" } };
+            items = { { pObstacle (o, ofMat), "Material" }, { pDensity (o), "Density" }, { pObstacle (o, ofW), "Width" }, { pObstacle (o, ofD), "Depth" }, { pObjHeight (o), "Height" }, { pObstacle (o, ofX), "West side x" }, { pObstacle (o, ofY), "North side y" } };
             break;
         }
         case kWaypoint:

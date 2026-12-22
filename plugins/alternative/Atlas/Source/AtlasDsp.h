@@ -919,7 +919,7 @@ namespace atl
                 const double dz = S.srcZ[s] - S.lisZ;
                 const double straight = std::sqrt (geo::dist (src, lis) * geo::dist (src, lis) + dz * dz);
                 const int A = S.srcRoom[s], B = S.lisRoom;
-                geo::Route rt[2]; const int nrt = geo::findRoutes (S.world, src, A, lis, B, rt, wallScale);
+                geo::Route rt[2]; const int nrt = geo::findRoutes (S.world, src, A, lis, B, rt, wallScale, 2, S.srcZ[s], S.lisZ);
                 S.srcDist[s] = straight; S.srcHops[s] = nrt > 0 ? rt[0].n : -1; for (int k = 0; k < 3; ++k) S.srcVia[s][k] = nrt > 0 && k < rt[0].n ? rt[0].portalIdx[k] : -1;
                 double Lref = straight;
                 // an object in the way takes the room's first echoes too, by half its dB (they come by other ways, so a free-standing block takes little of them
@@ -1031,6 +1031,7 @@ namespace atl
                             if (t <= 0.0 || t >= 1.0) continue;
                             const double hit = vert ? img.y + t * (lis.y - img.y) : img.x + t * (lis.x - img.x);
                             if (vert ? (hit < O.y || hit > O.y1()) : (hit < O.x || hit > O.x1())) continue;
+                            if (S.srcZ[s] + (S.lisZ - S.srcZ[s]) * t > O.h) continue;   // 1.27.0: it goes over the top of a low object
                             const double vx = img.x - lis.x, vy = img.y - lis.y;
                             const double dd = std::max (0.3, std::sqrt (vx * vx + vy * vy + dz * dz));
                             double g = S.srcLin[s] * distGain (dd) * refl * earlyLin, ifcB = 0.0;
@@ -1103,9 +1104,10 @@ namespace atl
                         const auto& O = S.world.obstacle[o]; if (! O.on) continue;
                         const double x0 = std::max (O.x, R.x), x1 = std::min (O.x1(), R.x1()), y0 = std::max (O.y, R.y), y1 = std::min (O.y1(), R.y1());
                         if (x1 - x0 <= 1.0e-6 || y1 - y0 <= 1.0e-6) continue;
-                        const double area = R.h * ((x1 - x0) * ((O.y > R.y + 0.01) + (O.y1() < R.y1() - 0.01)) + (y1 - y0) * ((O.x > R.x + 0.01) + (O.x1() < R.x1() - 0.01)));   // (a side against a wall is hidden)
+                        const double area = std::min (R.h, O.h) * ((x1 - x0) * ((O.y > R.y + 0.01) + (O.y1() < R.y1() - 0.01)) + (y1 - y0) * ((O.x > R.x + 0.01) + (O.x1() < R.x1() - 0.01)));   // (a side against a wall is hidden)
+                        const double top = O.h < R.h - 0.05 ? (x1 - x0) * (y1 - y0) : 0.0;
                         const double dens = std::pow (std::clamp (O.density, 0.0, 1.0), 0.7);
-                        for (int b = 0; b < 7; ++b) objA[(size_t) b] += (float) (area * dens * sk::room::materialAlpha7 (O.mat, b, ch));
+                        for (int b = 0; b < 7; ++b) objA[(size_t) b] += (float) ((area + top) * dens * sk::room::materialAlpha7 (O.mat, b, ch));
                     }
                 for (auto& x : objA) x = std::round (x * 50.0f) * 0.02f;   // (so moving an object about a room does not set the reverb again for a rounding error)
                 S.rObj[r] = (double) objA[3];
@@ -1156,7 +1158,7 @@ namespace atl
                     // heard from the doors of the room: two channels, a little apart
                     const geo::V2 centre = isOut ? centroid : geo::V2 { R.x + 0.5 * R.w, R.y + 0.5 * R.d };
                     const int nWays = std::clamp ((int) std::lround (v[pRoutes]), 1, kTailRoutes);
-                    geo::Route rt[3]; const int nrt = geo::findRoutes (S.world, centre, r, lis, S.lisRoom, rt, wallScale, nWays > 1 ? nWays : 2);
+                    geo::Route rt[3]; const int nrt = geo::findRoutes (S.world, centre, r, lis, S.lisRoom, rt, wallScale, nWays > 1 ? nWays : 2, 1.5, S.lisZ);
                     bool okv = false;
                     if (nWays == 1)
                     {

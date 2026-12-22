@@ -15,7 +15,7 @@ static std::vector<float> renderScene (size_t k, double secs)
 {
     const auto& P = presets();
     std::vector<float> p ((size_t) numParams());
-    for (int i = 0; i < numParams(); ++i) p[(size_t) i] = (i == pCoupling || i == pCharacter || i >= pDoorMatBase ? 0.f : params()[i].def);   // (these checks were written with Coupling off)
+    for (int i = 0; i < numParams(); ++i) p[(size_t) i] = (i == pCoupling || i == pCharacter || (i >= pDoorMatBase && i < pObjHeightBase) ? 0.f : params()[i].def);   // (these checks were written with Coupling off)
     for (auto& kv : P[k].values) p[(size_t) kv.first] = kv.second;
     Dsp d; d.prepare (SR); d.setOutput (sk::OutMode::stereo, 0.0); d.setParams (p.data());
     std::mt19937 rng (11 + (unsigned) k); std::uniform_real_distribution<double> u (-1, 1);
@@ -300,7 +300,7 @@ int main (int argc, char** argv)
                 {
                     const auto& P = presets();
                     std::vector<float> p ((size_t) numParams());
-                    for (int i = 0; i < numParams(); ++i) p[(size_t) i] = (i == pCoupling || i == pCharacter || i >= pDoorMatBase ? 0.f : params()[i].def);   // (these checks were written with Coupling off)
+                    for (int i = 0; i < numParams(); ++i) p[(size_t) i] = (i == pCoupling || i == pCharacter || (i >= pDoorMatBase && i < pObjHeightBase) ? 0.f : params()[i].def);   // (these checks were written with Coupling off)
                     for (auto& kv : P[presetsToUse[pi]].values) p[(size_t) kv.first] = kv.second;
                     p[(size_t) pCoupling] = vals[0][vi]; p[(size_t) pTailPos] = vals[1][vi]; p[(size_t) pRoutes] = vals[2][vi];
                     Dsp d; d.prepare (sr); d.setOutput (modes[(pi + (size_t) vi) % 4], 0.0); d.setParams (p.data());

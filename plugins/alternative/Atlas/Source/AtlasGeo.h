@@ -37,7 +37,7 @@ namespace geo
         double area() const { return width * height; }
         V2 pointIn (int node) const { return warp && node == b ? exitPt : V2 { x, y }; }   // where the door is, as seen from a room
     };
-    struct Obstacle { bool on = false; double x = 0, y = 0, w = 1, d = 1; int mat = 0; double density = 1.0;
+    struct Obstacle { bool on = false; double h = 1.0e9; double x = 0, y = 0, w = 1, d = 1; int mat = 0; double density = 1.0;
                       double x1() const { return x + w; } double y1() const { return y + d; } };
 
     struct World
@@ -61,6 +61,7 @@ namespace geo
                 O.on = v[pObstacle (o, ofOn)] > 0.5f; O.x = v[pObstacle (o, ofX)]; O.y = v[pObstacle (o, ofY)]; O.w = v[pObstacle (o, ofW)]; O.d = v[pObstacle (o, ofD)];
                 O.mat = (int) std::lround (v[pObstacle (o, ofMat)]);
                 O.density = std::clamp ((double) v[pDensity (o)], 0.1, 4.0);
+                O.h = v[pObjHeight (o)] > kFullHeight - 0.05f ? 1.0e9 : std::max (0.3, (double) v[pObjHeight (o)]);
             }
             for (int q = 0; q < kPortals; ++q)
             {
@@ -160,7 +161,7 @@ namespace geo
     struct Obstruction { double extra = 0.0, gain = 1.0, ifc = 0.0; bool blocked = false; };
     // Where a box is in the way the sound either goes through it (its material's loss, dull) or round the corners (a longer way); whichever is louder wins.
     // The result is added to the route.
-    inline Obstruction obstruct (const World& w, V2 a, V2 b, double lossScale)
+    inline Obstruction obstruct (const World& w, V2 a, V2 b, double lossScale, double za = 1.5, double zb = 1.5)
     {
         Obstruction r;
         for (int o = 0; o < kObstacles; ++o)
@@ -168,6 +169,9 @@ namespace geo
             const auto& O = w.obstacle[o]; if (! O.on) continue;
             double t0, t1; if (! clipBoxXY (O.x, O.y, O.x1(), O.y1(), a, b, t0, t1)) continue;
             const double straight = dist (a, b);
+            // 1.27.0: how tall it is. A line that stays above it is not stopped at all.
+            const double zIn = za + (zb - za) * t0, zOut = za + (zb - za) * t1;
+            if (std::min (zIn, zOut) >= O.h) continue;
             const int om = std::clamp (O.mat, 0, sk::room::kNumMaterials - 1);
             const double chord = std::clamp ((t1 - t0) * straight, 0.2, 6.0);   // 1.26.0: 6 dB more for each doubling of the way through (1.5 m: the figure as it stands)
             const double tl = kTransmissionLossDb[om] <= 0.0f ? 0.0 : std::max (0.3 * kTransmissionLossDb[om], kTransmissionLossDb[om] + 20.0 * std::log10 (chord / 1.5)) * lossScale * O.density;
@@ -188,11 +192,22 @@ namespace geo
                 const int side = ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) >= 0.0 ? 0 : 1;
                 bestLen[side] = std::min (bestLen[side], len);
             }
-            const double nearLen = std::min (bestLen[0], bestLen[1]);   // 1e18 when nothing can be passed: the edge gain is then 0 and the material decides
+            double nearLen = std::min (bestLen[0], bestLen[1]);   // 1e18 when nothing can be passed: the edge gain is then 0 and the material decides
             double p = 0.0; for (double len : bestLen) if (len < 1e17) { const double g = objectEdgeGain (len - straight, O.density); p += g * g; }
-            const double gEdge = std::min (1.0, std::sqrt (p));
+            // 1.27.0: and over the top, when it does not reach the ceiling
+            const double ceiling = host >= 0 && host < kRooms ? w.room[host].h : 1.0e9;
+            if (O.h < std::min (ceiling - 0.05, 1.0e8))
+            {
+                const double s0 = t0 * straight, s1 = t1 * straight, straight3 = std::hypot (straight, zb - za);
+                const double over = std::hypot (s0, O.h - za) + (s1 - s0) + std::hypot (straight - s1, zb - O.h) - straight3;
+                const double g = objectEdgeGain (over, O.density); p += g * g;
+                nearLen = std::min (nearLen, straight + std::max (0.0, over));
+            }
+            // 1.27.0: a shadow behind things about a person's size. The two ways round a small box added up to no loss at all; in a game you expect to hear yourself step behind a pillar.
+            const double shade = nearLen < 1.0e17 ? std::clamp ((nearLen - straight) / 0.06, 0.0, 1.0) * std::min (1.5, O.density) : 0.0;
+            const double gEdge = std::min (1.0, std::sqrt (p)) * std::pow (10.0, -4.0 * shade / 20.0);
             r.blocked = true;
-            if (gEdge >= gThrough && nearLen < 1.0e17) { r.extra += nearLen - straight; r.gain *= gEdge; r.ifc += edgeIfc (nearLen - straight, 1.0); }
+            if (gEdge >= gThrough && nearLen < 1.0e17) { r.extra += nearLen - straight; r.gain *= gEdge; r.ifc += edgeIfc (nearLen - straight, 1.0) + shade * std::max (0.0, 1.0 / (3500.0 * 3500.0) - 1.0 / (20000.0 * 20000.0)); }
             else { r.gain *= gThrough; r.ifc += tIfc; }
         }
         return r;
@@ -231,7 +246,7 @@ namespace geo
     }
 
     // the best routes (distinct portal sets, at most maxOut: 2 unless asked for more, up to 3) from a point in node A to a point in node B; same node: the straight line. Returns how many.
-    inline int findRoutes (const World& w, V2 from, int nodeA, V2 to, int nodeB, Route* out, double lossScale, int maxOut = 2)
+    inline int findRoutes (const World& w, V2 from, int nodeA, V2 to, int nodeB, Route* out, double lossScale, int maxOut = 2, double za = 1.5, double zb = 1.5)
     {
         Route cand[24]; int nc = 0;
         auto consider = [&] (int n, const int* idx)
@@ -255,11 +270,11 @@ namespace geo
                 const Portal& P = w.portal[idx[k]];
                 const V2 next = (k + 1 < n) ? r.pt[k + 1] : to;
                 const double delta = wp[k] ? 0.0 : dist (prev, r.pt[k]) + dist (r.pt[k], next) - dist (prev, next);   // 0 where the line goes through the opening
-                const auto ob = obstruct (w, prev, r.pt[k], lossScale);
+                const auto ob = obstruct (w, prev, r.pt[k], lossScale, k == 0 ? za : 0.5 * (za + zb), 0.5 * (za + zb));
                 r.len += dist (prev, r.pt[k]) + ob.extra; r.gain *= apertureGain (P.open, doorLeak (P)) * edgeGain (delta) * ob.gain; r.ifc += edgeIfc (delta, P.open, doorCut (P)) + ob.ifc;
                 prev = r.out[k];   // through an impossible door the way goes on from its exit: nothing is counted between the two
             }
-            const auto ob = obstruct (w, prev, to, lossScale);
+            const auto ob = obstruct (w, prev, to, lossScale, n == 0 ? za : 0.5 * (za + zb), zb);
             r.len += dist (prev, to) + ob.extra; r.gain *= ob.gain; r.ifc += ob.ifc;
             r.firstFromEnd = n > 0 ? r.out[n - 1] : from;
             r.bendAtEnd = n > 0 ? angleAt (n > 1 ? r.out[n - 2] : from, r.out[n - 1], to) : 0.0;

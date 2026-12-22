@@ -54,11 +54,14 @@ namespace atl
         pCharacter,                                                // 1.26.0: how the materials sound, measured (0) to the game table (100)
         pThickBase,                                                // 1.26.0: one per room, how thick its walls are (100 % = the usual for the material)
         pDoorMatBase = pThickBase + kRooms,                        // 1.26.0: one per door, what it is made of (Plain: as before)
-        kNumParams = pDoorMatBase + kPortals
+        pObjHeightBase = pDoorMatBase + kPortals,                    // 1.27.0: one per object, how tall it is (10 m: floor to ceiling, as before)
+        kNumParams = pObjHeightBase + kObstacles
     };
     inline constexpr int pDensity (int o) { return pDensityBase + o; }
     inline constexpr int pThick (int r) { return pThickBase + r; }
     inline constexpr int pDoorMat (int q) { return pDoorMatBase + q; }
+    inline constexpr int pObjHeight (int o) { return pObjHeightBase + o; }
+    inline constexpr float kFullHeight = 10.0f;
     inline const char* const kDoorMatNames[sk::room::kNumMaterials + 1] = { "Plain", "Stone", "Wood", "Plaster", "Curtain", "Glass", "Flagstone", "Vaulted stone", "Open air", "Carpet", "Metal", "Earth", "Water" };
     enum TwistField { twTo = 0, twX, twY, kTW };
     inline constexpr int pTwist (int q, int f) { return pTwistBase + q * kTW + f; }
@@ -223,6 +226,8 @@ namespace atl
                     cont ("room" + std::to_string (r + 1) + "Thick", "Room " + std::to_string (r + 1) + " Wall Thickness", 25.f, 400.f, 1.f, 100.f, 0, "%", 100.f);
                 for (int q = 0; q < kPortals; ++q)
                     choice ("portal" + std::to_string (q + 1) + "Mat", "Door " + std::to_string (q + 1) + " Material", kDoorMatNames, 2);   // Wood
+                for (int o = 0; o < kObstacles; ++o)
+                    cont ("object" + std::to_string (o + 1) + "Height", "Object " + std::to_string (o + 1) + " Height", 0.3f, kFullHeight, 0.1f, kFullHeight, 1, "m", 2.f);
             }
         };
     }
@@ -698,7 +703,9 @@ namespace atl
             return "How the materials sound. 0 is measured absorption: stone, flagstone, metal and water are all hard and close to each other. 100 pushes each towards what a game would give it: wood warm and short, glass bright, carpet and cloth dead, metal ringing, stone long. It changes reverb and reflections, not how much gets through a wall or a door.";
         if (p >= pThickBase && p < pDoorMatBase)
             return "How thick this room's walls are, against the usual for the material. Twice as thick stops about 6 dB more and lets less of the highs through; half as thick the reverse. A wall between two rooms takes the more blocking of the two.";
-        if (p >= pDoorMatBase && p < kNumParams)
+        if (p >= pObjHeightBase && p < kNumParams)
+            return "How tall this object is. At 10 m it reaches the ceiling and sound can only go round or through it. Lower than the line between a source and your ears and the sound passes over it; a little higher and it bends over the top.";
+        if (p >= pDoorMatBase && p < pObjHeightBase)
             return "What this door is made of. It only matters while the door is not fully open: cloth barely muffles, wood passes a dull murmur, stone, metal and glass stop much more. Plain is the door as it was before 1.26.0.";
         if (p == pRoutes)
             return "How many ways the tail of another room reaches you. 1 is the best way only, as before. 2 or 3 add the next best ways through other doors, each with its own delay, level and direction, added as separate sounds (not in phase): two equal open doors give a tail about 3 dB louder, from two directions. A door you close fades its way out.";

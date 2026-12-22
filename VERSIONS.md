@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.10.1 |
 | | |  |  |
-| | | Atlas | 1.26.0 |
+| | | Atlas | 1.27.0 |
 | | | Cataclysm | 2.6.1 |
 | | | Orbit | 1.5.1 |
 | | | Biome | 1.4.1 |
@@ -162,6 +162,10 @@ Each plugin has a new `tests/t_audit.cpp`, the kit `tests/t_kit_audit.cpp` (58 c
   - Lock Randomness: the first block has the host's tempo and position (it had 120 bpm at bar 1), and takes with Distance repeat exactly. A host tempo of 0 counts as 120.
   - A NaN or infinite sample no longer stays in the headphone output, Distance, Occlusion, the placement or the meters.
   - Monitor key (consoles, Sanctum, Trim): quad and 5.0 tracks are heard with their centre and surrounds. Distance (consoles, Sanctum) is right from the first sample of a bounce, and no old room sound comes back.
+
+### Atlas 1.27.0 (2026-12-22): small objects shadow; objects have a height
+- **A shadow behind small objects**: up to 4 dB and dulled above about 3.5 kHz, growing with the detour, so a 1 m pillar is heard (it was 0 dB). Cloth and open air, which the sound goes through, are unchanged.
+- **Object Height** (0.3 to 10 m; 10 m, the default, is floor to ceiling as before): a line above the object passes clear, and a taller one bends the sound over the top. Low objects do not reflect what passes above them and soak up less of the tail.
 
 ### Hollow 1.24.1 (2026-12-22): furnished rooms
 - Stone Hall, Chapel, Crypt and Warehouse presets have people and furniture (Occupancy 40, 60, 40, 35 %): mid ring about 3.4, 2.3, 2.0 and 4.6 s at Character 100 (were about 5.2, 3.7, 2.8, 9.1).
