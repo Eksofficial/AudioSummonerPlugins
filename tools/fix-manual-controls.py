@@ -18,7 +18,7 @@ def load(tsv):
 def fmt(v): return str(int(v)) if abs(v - round(v)) < 1e-6 else ('%g' % round(v, 3))
 def rng(p):
     if p['ch']: return p['ch']
-    if p['hi'] - p['lo'] == 1 and not p['unit'] and p['lo'] == 0: return 'on / off'
+    if p['hi'] - p['lo'] == 1 and not p['unit'] and p['lo'] == 0: return 'on / off' if p['kind'] else '0–1'
     return f"{fmt(p['lo'])}–{fmt(p['hi'])} {p['unit']}".strip()
 def short(h):
     s = re.split(r'(?<=[.!?])\s+', h.strip())

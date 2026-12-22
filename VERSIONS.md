@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.9.0 |
 | | |  |  |
-| | | Atlas | 1.23.2 |
+| | | Atlas | 1.23.3 |
 | | | Cataclysm | 2.5.0 |
 | | | Orbit | 1.5.0 |
 | | | Gallows | 1.0.1 |
@@ -122,9 +122,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
-### Hollow 1.22.2 and Masonry 1.23.1 (2026-12-22): a bad sample no longer breaks the headphone render
+### Hollow 1.22.2, Masonry 1.23.1 and Atlas 1.23.3 (2026-12-22): a bad sample no longer breaks the headphone render
 - A single NaN or infinite sample from the plugin before it, with Headphone Preview (or "Headphones, dry too" on a stereo track) on, got into the headphone filters and the output stayed broken until the plugin was loaded again. Both now turn such a sample into silence as it comes in. Everything else sounds the same.
-- From a quick bug check of Hollow, Masonry and Atlas: random settings, rooms, block sizes and sample rates under the address and undefined-behaviour sanitizers (synthetic sound), and Hollow's longest tails held at full level for 40 s. No other fault found; Atlas is unchanged. New check in `Hollow/tests/link_test.cpp`, on the real processors.
+- From a quick bug check of Hollow, Masonry and Atlas: random settings, rooms, block sizes and sample rates under the address and undefined-behaviour sanitizers (synthetic sound), and Hollow's longest tails held at full level for 40 s. No other fault found. New check in `Hollow/tests/link_test.cpp`, on the real processors.
+- Masonry's window: the echogram key says "2ND-4TH" (it said 2nd/3rd; bounces go up to 4), and the second wall's echoes are described in the colour they have, gold.
+- Masonry's material help quotes the losses of the shared absorption table (it still had those of the classic surfaces: tapestry 12 dB, carpet 15 dB).
+- **Atlas 1.23.3**: the hover text of a source, waypoint, object, door and room says that a right-click opens a menu (it said it removes the thing; it has not since 1.23.0). No sound changes.
 
 ### Atlas 1.23.2 (2026-12-22): every voice runs 32 samples at a time (same output bit for bit)
 - The engine worked through all its voices (about 145 in a full scene) for each sample; now each voice runs a stretch of up to 32 samples in one go, its delay reads two at a time. On a cloud machine, heavy scene at 96 kHz: mean 40 to 32 % of real time; with Coupling, Tail Position and Routes on: 59 to 52 %.

@@ -225,9 +225,12 @@ static int heroMode (juce::AudioProcessor& p, juce::AudioProcessorEditor& ed, co
 {
     auto dir = outDir.getChildFile (name + "_hero"); dir.deleteRecursively(); dir.createDirectory();
     // several parameters can be given, separated by commas; each is swept on its own phase (a name matches exactly first, else by a part of it)
-    std::vector<juce::AudioProcessorParameter*> prms;
-    for (auto& w : juce::StringArray::fromTokens (part, ",", ""))
+    std::vector<juce::AudioProcessorParameter*> prms; std::vector<std::pair<float, float>> span;   // "Name" or "Name:lo:hi" (0 to 1 of the control's travel)
+    for (auto& token : juce::StringArray::fromTokens (part, ",", ""))
     {
+        const auto bits = juce::StringArray::fromTokens (token, ":", ""); const juce::String w = bits[0];
+        if (w == "-") continue;   // "-": sweep nothing, film the plugin's own movement
+        span.push_back (bits.size() > 2 ? std::pair<float, float> { bits[1].getFloatValue(), bits[2].getFloatValue() } : std::pair<float, float> { 0.15f, 0.9f });
         juce::AudioProcessorParameter* f = nullptr;
         for (auto* q : p.getParameters()) if (q->getName (64).equalsIgnoreCase (w.trim())) { f = q; break; }
         if (f == nullptr) for (auto* q : p.getParameters()) if (q->getName (64).containsIgnoreCase (w.trim())) { f = q; break; }
@@ -236,10 +239,22 @@ static int heroMode (juce::AudioProcessor& p, juce::AudioProcessorEditor& ed, co
     }
     const int nOut = juce::jmax (2, p.getTotalNumOutputChannels()), nIn = juce::jmax (0, p.getTotalNumInputChannels());
     juce::AudioBuffer<float> buf (juce::jmax (nOut, nIn), 512); juce::MidiBuffer midi; juce::Random rnd (7);
-    const float lo = 0.15f, hi = 0.9f;
+    const int heroIn = std::getenv ("HERO_INPUTS") != nullptr ? std::atoi (std::getenv ("HERO_INPUTS")) : buf.getNumChannels();   // how many input channels carry the sound (the rest are silent)
     const int heroBlocks = juce::jmax (1, juce::SystemStats::getEnvironmentVariable ("HERO_BLOCKS", "3").getIntValue());  // audio blocks per frame: fewer is smoother for a heavy engine
-    for (auto* q : prms) q->setValueNotifyingHost (lo);
+    for (size_t k = 0; k < prms.size(); ++k) prms[k]->setValueNotifyingHost (span[k].first);
     juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+    auto heroRect = ed.getLocalBounds();   // HERO_RECT="x,y,w,h": draw only this part of the window (many more frames a second for a close-up)
+    if (const auto r = juce::StringArray::fromTokens (juce::SystemStats::getEnvironmentVariable ("HERO_RECT", {}), ",", ""); r.size() == 4) heroRect = { r[0].getIntValue(), r[1].getIntValue(), r[2].getIntValue(), r[3].getIntValue() };
+    struct Transport : juce::AudioPlayHead   // HERO_PLAY=1: a host that is playing, its position following the clip's own time (Atlas's walk needs it)
+    {
+        double seconds = 0.0;
+        juce::Optional<PositionInfo> getPosition() const override
+        {
+            PositionInfo i; i.setIsPlaying (true); i.setBpm (120.0); i.setTimeInSeconds (seconds); i.setTimeInSamples ((juce::int64) (seconds * 48000.0)); i.setPpqPosition (seconds * 2.0); return i;
+        }
+    } transport;
+    if (std::getenv ("HERO_PLAY") != nullptr) p.setPlayHead (&transport);
+    const struct Unhook { juce::AudioProcessor& p; ~Unhook() { p.setPlayHead (nullptr); } } unhook { p };
     const double t0 = juce::Time::getMillisecondCounterHiRes();
     juce::JPEGImageFormat jpg; jpg.setQuality (0.9f);
     juce::String times; int frame = 0;
@@ -247,16 +262,17 @@ static int heroMode (juce::AudioProcessor& p, juce::AudioProcessorEditor& ed, co
     {
         const double t = (juce::Time::getMillisecondCounterHiRes() - t0) * 0.001;
         if (t > total) break;
-        for (size_t k = 0; k < prms.size(); ++k) prms[k]->setValueNotifyingHost (lo + (hi - lo) * (float) (0.5 - 0.5 * std::cos (6.283185307 * (t / total - 0.25 * (double) k))));  // seamless: each one comes back to where it started
+        for (size_t k = 0; k < prms.size(); ++k) prms[k]->setValueNotifyingHost (span[k].first + (span[k].second - span[k].first) * (float) (0.5 - 0.5 * std::cos (6.283185307 * (t / total - 0.25 * (double) k))));  // seamless: each one comes back to where it started
         // hits: a noise burst every 0.5 s with a quick decay, over a quiet floor
         const float env = (float) std::exp (-std::fmod (t, 0.5) / 0.1), amp = 0.04f + 0.7f * env;
         for (int b = 0; b < heroBlocks; ++b)
         {
-            for (int ch = 0; ch < buf.getNumChannels(); ++ch) for (int i = 0; i < 512; ++i) buf.setSample (ch, i, amp * (rnd.nextFloat() * 2.0f - 1.0f));
+            transport.seconds = t + b * 512.0 / 48000.0;
+            for (int ch = 0; ch < buf.getNumChannels(); ++ch) for (int i = 0; i < 512; ++i) buf.setSample (ch, i, ch < heroIn ? amp * (rnd.nextFloat() * 2.0f - 1.0f) : 0.0f);
             p.processBlock (buf, midi);
         }
         juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
-        const auto img = ed.createComponentSnapshot (ed.getLocalBounds(), true, (float) juce::SystemStats::getEnvironmentVariable ("HERO_SCALE", "0.85").getDoubleValue());
+        const auto img = ed.createComponentSnapshot (heroRect, true, (float) juce::SystemStats::getEnvironmentVariable ("HERO_SCALE", "0.85").getDoubleValue());
         juce::FileOutputStream fos (dir.getChildFile (juce::String::formatted ("f%04d.jpg", frame))); jpg.writeImageToStream (img, fos);
         times << juce::String (t, 3) << "\n"; ++frame;
     }
@@ -609,6 +625,12 @@ int main (int argc, char** argv)
     std::unique_ptr<juce::AudioProcessor> p (createPluginFilter_plugin());
     if (argc > 4 && juce::String (argv[3]) == "multitest") { const int r = multiTestMode (*p, argc, argv); p.reset(); return r; }
     p->setPlayConfigDetails (2, 2, 48000.0, 512);
+    if (std::getenv ("SHOT_71") != nullptr)   // SHOT_71=1: a 7.1 track (in and out), so surround meters and sources have something to show
+    {
+        juce::AudioProcessor::BusesLayout l; l.inputBuses.add (juce::AudioChannelSet::create7point1()); l.outputBuses.add (juce::AudioChannelSet::create7point1());
+        if (! p->setBusesLayout (l)) std::printf ("%s: no 7.1 layout\n", argv[2]);
+        p->setRateAndBufferSizeDetails (48000.0, 512);
+    }
     p->prepareToPlay (48000.0, 512);
     if (argc > 3 && (juce::String (argv[3]) == "list" || juce::String (argv[3]).startsWith ("list:") || juce::String (argv[3]).startsWith ("click:"))) { const int r = popupMode (*p, argc, argv); p.reset(); return r; }
     // third argument "set:name=value" (fourth = file suffix): sets one attribute of the saved state before the window opens
@@ -655,6 +677,29 @@ int main (int argc, char** argv)
     ed->setVisible (true);
     juce::MessageManager::getInstance()->runDispatchLoopUntil (700);
     if (argc > 5 && juce::String (argv[3]) == "audiotest") return audioTestMode (*p, argv[4], (float) juce::String (argv[5]).getDoubleValue());
+    if (const char* sp = std::getenv ("SHOT_PRESET"))   // SHOT_PRESET=n: load factory preset n first (and fit the window around it)
+    {
+        p->setCurrentProgram (std::atoi (sp)); juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+        if (auto* b = findButton (*ed, "Fit the whole")) b->triggerClick();
+    }
+    if (const char* sk = std::getenv ("SHOT_SET2"))     // SHOT_SET2=id=value[,...]: parameters in their own units, after SHOT_PRESET
+        for (const auto& pair : juce::StringArray::fromTokens (juce::String (sk), ",", ""))
+            for (auto* q : p->getParameters())
+                if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (q))
+                    if (r->paramID == pair.upToFirstOccurrenceOf ("=", false, false)) r->setValueNotifyingHost (r->convertTo0to1 (pair.fromFirstOccurrenceOf ("=", false, false).getFloatValue()));
+    if (const char* sc = std::getenv ("SHOT_CLICK"))    // SHOT_CLICK=x,y[;x,y...]: real clicks at window pixels, before anything is drawn (needs the atoms of xatoms.c on a bare Xvfb)
+    {
+        ed->addToDesktop (0); ed->setVisible (true); juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+        for (const auto& at : juce::StringArray::fromTokens (juce::String (sc), ";", ""))
+            for (int k = 0; k < 3; ++k)
+            {
+                const juce::Point<float> pt ((float) at.upToFirstOccurrenceOf (",", false, false).getIntValue(), (float) at.fromFirstOccurrenceOf (",", false, false).getIntValue());
+                if (auto* peer = ed->getPeer())
+                    peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->getComponent().getLocalPoint (ed.get(), pt), k == 1 ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier) : juce::ModifierKeys(), 1.0f, 0.0f, juce::Time::currentTimeMillis());
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (60);
+            }
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+    }
     if (argc > 3 && juce::String (argv[3]) == "presetmenu") { const int r = presetMenuMode (*ed, out, argv[2], argc > 4 ? juce::String (argv[4]) : juce::String()); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "dragtest") { const int r = dragTestMode (*p, *ed, argv[2]); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "slidertest") { const int r = sliderTestMode (*p, *ed, argv[2]); ed.reset(); p.reset(); return r; }
@@ -673,11 +718,6 @@ int main (int argc, char** argv)
         std::printf ("%-10s idle window: %.0f %% of a core (cpu %.2f s in %.2f s); one full paint %.1f ms\n", argv[2], 100.0 * cpu / wall, cpu, wall, (juce::Time::getMillisecondCounterHiRes() - t0) / 20.0);
         ed.reset(); p.reset();
         return 0;
-    }
-    if (const char* sp = std::getenv ("SHOT_PRESET"))   // SHOT_PRESET=n: load factory preset n first (and fit the window around it)
-    {
-        p->setCurrentProgram (std::atoi (sp)); juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
-        if (auto* b = findButton (*ed, "Fit the whole")) b->triggerClick();
     }
     if (const char* sf = std::getenv ("SHOT_PATCH"))    // SHOT_PATCH=file: a text patch (Conflagration) loaded as the session's extra state
     {
@@ -709,10 +749,11 @@ int main (int argc, char** argv)
     }
     if (std::getenv ("SHOT_AUDIO") != nullptr)   // run a second of sound (a tone and a little noise) first, so meters, signals and animations have something to show
     {
-        juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi; juce::Random rnd (7); int n = 0;
+        const int shotCh = juce::jmax (2, p->getTotalNumInputChannels(), p->getTotalNumOutputChannels()), shotIn = std::getenv ("HERO_INPUTS") != nullptr ? std::atoi (std::getenv ("HERO_INPUTS")) : 2;
+        juce::AudioBuffer<float> buf (shotCh, 512); juce::MidiBuffer midi; juce::Random rnd (7); int n = 0;
         for (int blk = 0; blk < 110; ++blk)
         {
-            for (int i = 0; i < 512; ++i, ++n) { const float v = 0.3f * std::sin (0.0288f * (float) n) + 0.05f * (rnd.nextFloat() - 0.5f); buf.setSample (0, i, v); buf.setSample (1, i, v); }
+            for (int i = 0; i < 512; ++i, ++n) { const float v = 0.3f * std::sin (0.0288f * (float) n) + 0.05f * (rnd.nextFloat() - 0.5f); for (int c = 0; c < shotCh; ++c) buf.setSample (c, i, c < shotIn ? v : 0.0f); }
             midi.clear(); p->processBlock (buf, midi);
             juce::MessageManager::getInstance()->runDispatchLoopUntil (4);
         }

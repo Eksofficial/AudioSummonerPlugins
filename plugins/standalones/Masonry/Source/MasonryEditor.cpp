@@ -15,7 +15,7 @@ namespace
     const juce::Rectangle<float> panelC  (634.0f, 334.0f, 210.0f, 182.0f);
     const juce::Rectangle<float> stripRect (16.0f, 524.0f, 828.0f, 168.0f);
 
-    const char* const surfaceNames[7] = { "West wall", "East wall", "North wall", "South wall", "Floor", "Ceiling", "2nd / 3rd order" };
+    const char* const surfaceNames[7] = { "West wall", "East wall", "North wall", "South wall", "Floor", "Ceiling", "2nd to 4th order" };
     const int meterEngineIdx[8] = { 0, 1, 2, 3, 6, 7, 4, 5 };   // processor order L R C LFE Lb Rb Ls Rs -> engine index
 
     void drawDisplay (juce::Graphics& g, juce::Rectangle<float> r)
@@ -173,7 +173,7 @@ void EchogramView::paint (juce::Graphics& g)
     else if (! slap)
     {
         float x = 96.0f;   // right of the DIRECT label, which sits at the same height
-        const char* nm[7] = { "W", "E", "N", "S", "FLOOR", "CEIL", "2ND/3RD" };
+        const char* nm[7] = { "W", "E", "N", "S", "FLOOR", "CEIL", "2ND-4TH" };
         g.setFont (fab::caps (8.0f));
         for (int s = 0; s < 7; ++s)
         {
@@ -1280,7 +1280,7 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
     {
         g.drawFittedText (proc.raw (mp::SlapSync) > 0.5f ? "tempo " + juce::String (proc.hostBpm(), 1) + " bpm" : "set by the wall distance",
                     juce::Rectangle<float> (panelA.getX() + 144.0f, panelA.getY() + 64.0f, 116.0f, 32.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-        g.drawText ("the second wall adds its own echoes, drawn teal",
+        g.drawText ("the second wall adds its own echoes, drawn in gold",
                     juce::Rectangle<float> (panelB.getX() + 12.0f, panelB.getY() + 110.0f, 308.0f, 16.0f), juce::Justification::centredLeft, false);
     }
 

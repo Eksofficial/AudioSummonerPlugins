@@ -514,14 +514,14 @@ juce::String AtlasMap::status() const
     switch (hover.kind)
     {
         case kListener: return "You: drag to move (when the path is off); the numbers are in the panel on the right";
-        case kSource: return juce::String ("Source ") + juce::String (hover.idx + 1) + " (" + kSourceNames[hover.idx] + "): drag to place it, right-click to remove it";
+        case kSource: return juce::String ("Source ") + juce::String (hover.idx + 1) + " (" + kSourceNames[hover.idx] + "): drag to place it, right-click for its menu";
         case kSourceAim: return juce::String ("Source ") + juce::String (hover.idx + 1) + ": drag the arrow to aim it, double-click to aim it at you, right-click to send its sound everywhere";
-        case kWaypoint: return juce::String ("Waypoint ") + juce::String (hover.idx + 1) + ": drag to move, right-click to remove it";
-        case kObstacle: return juce::String ("Object ") + juce::String (hover.idx + 1) + ": drag to move it, right-click to remove it";
-        case kPortal: return juce::String ("Door ") + juce::String (hover.idx + 1) + ": click to open or close it, drag it along a wall, wheel for how open, right-click to remove it";
+        case kWaypoint: return juce::String ("Waypoint ") + juce::String (hover.idx + 1) + ": drag to move, right-click for its menu";
+        case kObstacle: return juce::String ("Object ") + juce::String (hover.idx + 1) + ": drag to move it, right-click for its menu";
+        case kPortal: return juce::String ("Door ") + juce::String (hover.idx + 1) + ": click to open or close it, drag it along a wall, wheel for how open, right-click for its menu";
         case kPortalJamb: return juce::String ("Door ") + juce::String (hover.idx + 1) + ": drag this end to make the door wider or narrower";
         case kPortalExit: return juce::String ("IMPOSSIBLE DOOR ") + juce::String (hover.idx + 1) + ": this is where its sound comes out, in Room " + juce::String (world.portal[hover.idx].b + 1) + ". Drag to move it";
-        case kRoomBody: return juce::String ("Room ") + juce::String (hover.idx + 1) + ": drag to move it, drag an edge to resize it, right-click to remove it";
+        case kRoomBody: return juce::String ("Room ") + juce::String (hover.idx + 1) + ": drag to move it, drag an edge to resize it, right-click for its menu";
         case kRoomW: case kRoomE: case kRoomN: case kRoomS: return "Drag the edge to resize the room";
         default: return "Drag anything to move it, right-click it for its menu. The wheel zooms (over a door: how open it is), dragging the empty plan moves the view.";
     }

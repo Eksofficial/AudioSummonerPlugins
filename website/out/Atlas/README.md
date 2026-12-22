@@ -1,32 +1,33 @@
 # Atlas
 
-*A scene of rooms, doors and sources with a listener who walks a path: sound travels the way it does in a game.*
+*A scene of rooms, doors and sounds with a listener who walks through it: sound travels the way it does in a game.*
 
-**4** rooms in a scene · **6** doors, each open or shut · **8** sources (your input channels) · **Key** one-time, works offline
+**4** rooms, 6 doors · **8** sources (your channels) · **52** scenes · **1.23.3** current version
 
 ## What it is
 
-Atlas is a scene of up to four rooms, six doors and eight sources, with a listener who can walk a timed path. Sound travels the way it does in a game: through doors, through walls, with the right echoes and each room's own reverb.
+Atlas is a scene of up to four rooms, six doors, four objects and eight sources, with a listener who can walk a timed path. Sound goes through doors and walls and round corners, and every room has its own reverb.
 
 
 ## Install
 
-1. Copy Atlas.vst3 into C:\Program Files\Common Files\VST3.
+1. Copy Atlas.vst3 into C:\Program Files\Common Files\VST3 (Mac: ~/Library/Audio/Plug-Ins/VST3).
 2. Rescan plugins in your DAW.
-3. Put Atlas on a track with a stereo, 5.1 or 7.1 output.
+3. Put Atlas on a mono, stereo, quad, 5.1 or 7.1 track.
 
 ## First minute
 
-1. Pick the preset Atlas (one hall) and play a dry sound.
-2. Drag the listener around the room.
-3. Add a room and a door, then open and close the door.
-4. Turn on Walk Path to walk a route in time with the track.
+1. Pick the scene Two Rooms and a Door and play a dry sound.
+2. Turn Walk the Path off and drag the listener yourself.
+3. Click the door to shut it; turn the wheel over it to set how far it is open.
+4. Add rooms, doors and objects with the buttons above the plan.
+5. Look at HEARD NOW to see how each sound reaches you.
 
 ## Good to know
 
-- Free, no key.
-- Shares Room 1 with Masonry and Hollow (LINKED).
-- Zero-config: every input channel is a source.
+- Can share Room 1 with Masonry and Hollow (starts unlinked).
+- Right-click anything on the plan for its menu.
+- Needs a licence key; works fully without one, with a short silence every 50 seconds.
 
 ## More
 
