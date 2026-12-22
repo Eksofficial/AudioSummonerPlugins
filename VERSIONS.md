@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.9.0 |
 | | |  |  |
-| | | Atlas | 1.19.0 |
+| | | Atlas | 1.20.0 |
 | | | Cataclysm | 2.5.0 |
 | | | Orbit | 1.5.0 |
 | | | Gallows | 1.0.1 |
@@ -513,6 +513,12 @@ Agents audited Trim, Scour, Crema, Throng, Thud, Blinkstep, Gurdy, Ashes and For
 - **Warband 2.2.1** (review): the engine's bank generation is read from the bank it takes (a bank could be freed while still read after rapid drops); getTailLengthSeconds uses a lock-free recruit count. Open: rebuildBank still resamples under bankLock.
 - **Apothecary 1.10.1** (review): a side effect needs a rise of 3 dB (was 1.5), so a programme change in the 10 s check no longer makes Auto Doctor revert a good fix.
 - **DownmixCheck 1.15.1** (review): a new issue counts as a side effect of a fix only if its badness is at least 1 and it is not another face of the same polarity fault (phase, mono, cancel). Open: in Bypass the flip toggle reads 0.
+
+### Atlas 1.20.0 (2026-12-22): the plan is alive, engine audit
+Synthetic tests only; the motion was judged from frame sequences, nothing was heard or run in a host.
+- **The plan**: live sources send rings of sound that stay in their room and pass through open doors; rooms are textured by floor material and glow with their live reverb energy; doors have a swinging leaf and spill light; each source has a level ring with a peak mark and throws embers when hot; aimed sources show a cone; you have a facing cone, a level halo and fading footprints. Hover chips (distance, dB, doors, Doppler cents), drag guides with coordinates and a snap ghost, pop-in of new things, a glide for FIT and new scenes. Reduced motion keeps the plan static; timers run only while visible. Map paint about 3 ms per frame in the software renderer (`AtlasView.h`, `AtlasEditor.cpp`); 0 layout faults.
+- **Engine**: a delay that had to move far in one control step (a jump of the listener or a source, Doppler switched on, an early echo changing slot while walking) was crossed at up to hundreds of samples per sample, a zipper (Doppler on from off: 176 times a pure tone's second difference; a 3 m source jump 25 times). The rate is limited to 0.3 samples per sample (about 100 m/s): walking and ordinary Doppler are bit for bit as before; 44 of the 50 scenes are identical, six that walk (Open-Plan Loft, Throne Room, Pillared Hall, Car Park, Hospital Ward, Cloister) differ by -30 to -52 dB in their first half second. `reset()` kept the heading and the walk; a NaN or infinite parameter is replaced by its default (a NaN Facing stayed in the heading for good). Distance law, Doppler, echo timing, mirror symmetry, reciprocity and a 160-set parameter fuzz at 8 to 192 kHz (ASan, UBSan) are clean. Tests `tests/atlas_regress.cpp`, `audit_*.cpp`.
+- **Open**: Hollow's tail differs by -48 dB after `reset()`; RT60 is 5 to 25 % over Eyring (dead and glass or metal rooms 40 to 75 % over); 8 moving sources, 4 rooms and 6 animated doors run at 1.0 to 1.4 times real time at 96 kHz (control-step spikes overrun a block); early-echo slots are assigned by gain rank, so they swap while walking.
 
 ### Crema 1.0.1 (2026-12-15): builds
 - `createPluginFilter` returned the wrong type, so the first Windows build stopped. Sound and window unchanged.
