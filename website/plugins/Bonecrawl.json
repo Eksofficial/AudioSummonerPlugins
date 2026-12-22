@@ -208,15 +208,17 @@
    ]
   },
   {
-   "title": "New in 1.16.0",
+   "title": "Recent changes",
    "bullets": [
-    "The swing, hurt, whirl and potion noise bursts fade out instead of stopping dead."
+    "A Light look for the window, warm parchment with the pixel scene left dark: the LIGHT MODE button in the settings drawer (1.17.0).",
+    "A broken sample arriving from another plugin no longer gets stuck in this one (1.17.1).",
+    "The swing, hurt, whirl and potion noise bursts fade out instead of stopping dead (1.16.0)."
    ]
   },
   {
-   "title": "Presets and version 1.17.0",
+   "title": "Presets and version 1.17.1",
    "paras": [
-    "**8 presets** ship with Bonecrawl 1.17.0."
+    "**8 presets** ship with Bonecrawl 1.17.1."
    ],
    "bullets": [
     "Fresh Recruit",
@@ -238,7 +240,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Bonecrawl is free: no key is needed. Version 1.16.0."
+    "Bonecrawl is free: no key is needed. Version 1.17.1."
    ]
   }
  ],
