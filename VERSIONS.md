@@ -115,7 +115,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.1 | | |
 | Masonry | 1.23.0 | | |
-| Hollow | 1.22.0 | | |
+| Hollow | 1.22.1 | | |
 | Pan71 | 1.13.0 | Sieve | 1.13.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.0 | | |
@@ -526,6 +526,9 @@ Agents audited Trim, Scour, Crema, Throng, Thud, Blinkstep, Gurdy, Ashes and For
 - **Warband 2.2.1** (review): the engine's bank generation is read from the bank it takes (a bank could be freed while still read after rapid drops); getTailLengthSeconds uses a lock-free recruit count. Open: rebuildBank still resamples under bankLock.
 - **Apothecary 1.10.1** (review): a side effect needs a rise of 3 dB (was 1.5), so a programme change in the 10 s check no longer makes Auto Doctor revert a good fix.
 - **DownmixCheck 1.15.1** (review): a new issue counts as a side effect of a fix only if its badness is at least 1 and it is not another face of the same polarity fault (phase, mono, cancel). Open: in Bypass the flip toggle reads 0.
+
+### Hollow 1.22.1 and Atlas 1.21.1 (2026-12-22): the reverb runs four lines at a time
+Same sound, bit for bit (Hollow on 20 settings at 48 and 96 kHz; all 50 Atlas scenes at 96 kHz 7.1; the plain C++ fallback too). Hollow's line filters, Hadamard mix and speaker taps use SSE2 (NEON on ARM, not run). Hollow takes about 30 % less CPU; Atlas gains less (heavy scene at 48 kHz: mean 34 to 27 % of the block), as most of its time is in its own per-voice loop. Atlas with Coupling, Tail Position and Routes all on at 96 kHz can still overrun (about 1.3 times real time worst case on the test machine). Timings are from a shared test machine.
 
 ### Atlas 1.21.0 (2026-12-22): rooms feed each other, CPU
 Synthetic tests only; nothing was heard or run in a host.

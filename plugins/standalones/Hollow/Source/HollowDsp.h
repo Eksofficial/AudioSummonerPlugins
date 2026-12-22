@@ -97,6 +97,14 @@
 #include <cstdint>
 #include <cstring>
 #include <vector>
+// 1.22.1: the decay filters of the delay lines run four lines at a time (SSE2 or NEON; plain C++ elsewhere)
+#if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
+ #include <emmintrin.h>
+ #define HOLLOW_SSE 1
+#elif defined(__ARM_NEON) || defined(_M_ARM64)
+ #include <arm_neon.h>
+ #define HOLLOW_NEON 1
+#endif
 
 namespace hollow
 {
@@ -280,9 +288,47 @@ namespace detail
         return true;
     }
 
+    // acc[0..7] += w[0..7] * y
+    inline void mac8 (float* acc, const float* w, float y)
+    {
+       #if HOLLOW_SSE
+        const __m128 v = _mm_set1_ps (y);
+        _mm_storeu_ps (acc,     _mm_add_ps (_mm_loadu_ps (acc),     _mm_mul_ps (_mm_loadu_ps (w), v)));
+        _mm_storeu_ps (acc + 4, _mm_add_ps (_mm_loadu_ps (acc + 4), _mm_mul_ps (_mm_loadu_ps (w + 4), v)));
+       #elif HOLLOW_NEON
+        const float32x4_t v = vdupq_n_f32 (y);
+        vst1q_f32 (acc,     vaddq_f32 (vld1q_f32 (acc),     vmulq_f32 (vld1q_f32 (w), v)));
+        vst1q_f32 (acc + 4, vaddq_f32 (vld1q_f32 (acc + 4), vmulq_f32 (vld1q_f32 (w + 4), v)));
+       #else
+        for (int i = 0; i < 8; ++i) acc[i] += w[i] * y;
+       #endif
+    }
     template <int N> inline void fwht (float* a)
     {
-        for (int h = 1; h < N; h <<= 1)
+        int h = 1;
+       #if HOLLOW_SSE
+        if constexpr (N % 4 == 0)
+        {
+            // the first two stages inside each four (the same sums and differences as the loop below)
+            const __m128 odd = _mm_setr_ps (0.0f, -0.0f, 0.0f, -0.0f), half = _mm_setr_ps (0.0f, 0.0f, -0.0f, -0.0f);
+            for (int i = 0; i < N; i += 4)
+            {
+                const __m128 x = _mm_loadu_ps (a + i);
+                const __m128 y = _mm_add_ps (_mm_shuffle_ps (x, x, _MM_SHUFFLE (2, 2, 0, 0)), _mm_xor_ps (_mm_shuffle_ps (x, x, _MM_SHUFFLE (3, 3, 1, 1)), odd));
+                _mm_storeu_ps (a + i, _mm_add_ps (_mm_movelh_ps (y, y), _mm_xor_ps (_mm_movehl_ps (y, y), half)));
+            }
+            for (h = 4; h < N; h <<= 1)
+                for (int i = 0; i < N; i += 2 * h)
+                    for (int j = i; j < i + h; j += 4)
+                    {
+                        const __m128 x = _mm_loadu_ps (a + j), y = _mm_loadu_ps (a + j + h);
+                        _mm_storeu_ps (a + j, _mm_add_ps (x, y));
+                        _mm_storeu_ps (a + j + h, _mm_sub_ps (x, y));
+                    }
+            return;
+        }
+       #endif
+        for (; h < N; h <<= 1)
             for (int i = 0; i < N; i += 2 * h)
                 for (int j = i; j < i + h; ++j) { const float x = a[j], y = a[j + h]; a[j] = x + y; a[j + h] = x - y; }
     }
@@ -300,6 +346,31 @@ namespace detail
         s1 = c.b1 * x - c.a1 * y + s2;
         s2 = c.b2 * x - c.a2 * y;
         return y;
+    }
+    // one biquad step for four lines at once: the same operations in the same order as bq() for each of them
+    inline void bq4 (const float* b0, const float* b1, const float* b2, const float* a1, const float* a2, float* xy, float* s1, float* s2)
+    {
+       #if HOLLOW_SSE
+        const __m128 x = _mm_loadu_ps (xy);
+        const __m128 y = _mm_add_ps (_mm_mul_ps (_mm_loadu_ps (b0), x), _mm_loadu_ps (s1));
+        _mm_storeu_ps (s1, _mm_add_ps (_mm_sub_ps (_mm_mul_ps (_mm_loadu_ps (b1), x), _mm_mul_ps (_mm_loadu_ps (a1), y)), _mm_loadu_ps (s2)));
+        _mm_storeu_ps (s2, _mm_sub_ps (_mm_mul_ps (_mm_loadu_ps (b2), x), _mm_mul_ps (_mm_loadu_ps (a2), y)));
+        _mm_storeu_ps (xy, y);
+       #elif HOLLOW_NEON
+        const float32x4_t x = vld1q_f32 (xy);
+        const float32x4_t y = vaddq_f32 (vmulq_f32 (vld1q_f32 (b0), x), vld1q_f32 (s1));
+        vst1q_f32 (s1, vaddq_f32 (vsubq_f32 (vmulq_f32 (vld1q_f32 (b1), x), vmulq_f32 (vld1q_f32 (a1), y)), vld1q_f32 (s2)));
+        vst1q_f32 (s2, vsubq_f32 (vmulq_f32 (vld1q_f32 (b2), x), vmulq_f32 (vld1q_f32 (a2), y)));
+        vst1q_f32 (xy, y);
+       #else
+        for (int i = 0; i < 4; ++i)
+        {
+            const float x = xy[i], y = b0[i] * x + s1[i];
+            s1[i] = b1[i] * x - a1[i] * y + s2[i];
+            s2[i] = b2[i] * x - a2[i] * y;
+            xy[i] = y;
+        }
+       #endif
     }
     // Butterworth (Q = 1/sqrt2) bilinear, prewarped; lp/hp and the matching allpass
     inline void design (double fc, double sr, BQ& lp, BQ& hp, BQ& ap)
@@ -403,8 +474,9 @@ namespace detail
         float dTarget[N] {}, dGlide[N] {}, dS1[N] {}, dS2[N] {}, dEnd[N] {}, dBase[N] {}, dInc[N] {};
         float modDepth[N] {}, modRate[N] {}, modPhase[N] {};
         float gT[kB][N] {}, gS1[kB][N] {}, gS2[kB][N] {}, gBase[kB][N] {}, gInc[kB][N] {};
-        BQ fc[kB][N] {};
-        float zf[2 * kB][N] {};
+        static_assert (N % 4 == 0, "the filters run four lines at a time");
+        float fb0[kB][N] {}, fb1[kB][N] {}, fb2[kB][N] {}, fa1[kB][N] {}, fa2[kB][N] {};   // the lines' decay filters, one array a coefficient
+        float zf1[kB][N] {}, zf2[kB][N] {};
         float ap[N] {};
         int   lastM[N] {};
         float z[12][N] {};
@@ -421,7 +493,7 @@ namespace detail
         void clearAudio()
         {
             std::fill (buf.begin(), buf.end(), 0.f);
-            std::memset (ap, 0, sizeof (ap)); std::memset (z, 0, sizeof (z)); std::memset (zf, 0, sizeof (zf)); std::memset (lastM, 0, sizeof (lastM));
+            std::memset (ap, 0, sizeof (ap)); std::memset (z, 0, sizeof (z)); std::memset (zf1, 0, sizeof (zf1)); std::memset (zf2, 0, sizeof (zf2)); std::memset (lastM, 0, sizeof (lastM));
             std::memset (y, 0, sizeof (y)); std::memset (in, 0, sizeof (in));
             w = 0;
         }
@@ -475,7 +547,9 @@ namespace detail
                 for (int b = 0; b < kB; ++b)
                 {
                     double f = 0; for (int j = 0; j < kB; ++j) f += c.inv[b][j] * g[j];
-                    c.design (fc[b][l], b, std::clamp (f, -90.0, 0.0));   // never above 0 dB: the loop cannot gain
+                    BQ q;
+                    c.design (q, b, std::clamp (f, -90.0, 0.0));   // never above 0 dB: the loop cannot gain
+                    fb0[b][l] = q.b0; fb1[b][l] = q.b1; fb2[b][l] = q.b2; fa1[b][l] = q.a1; fa2[b][l] = q.a2;
                 }
             }
         }
@@ -530,12 +604,10 @@ namespace detail
                 xr[l] = x;
             }
             // the seven-band decay filter of every line
-            for (int l = 0; l < N; ++l)
-            {
-                float x = xr[l];
-                for (int b = 0; b < kB; ++b) x = bq (fc[b][l], x, zf[2 * b][l], zf[2 * b + 1][l]);
-                y[l] = x;
-            }
+            for (int l = 0; l < N; ++l) y[l] = xr[l];
+            for (int b = 0; b < kB; ++b)
+                for (int l = 0; l < N; l += 4)
+                    bq4 (fb0[b] + l, fb1[b] + l, fb2[b] + l, fa1[b] + l, fa2[b] + l, y + l, zf1[b] + l, zf2[b] + l);
             float m[N];
             for (int l = 0; l < N; ++l) m[l] = y[l];
             if constexpr (N == 16)
@@ -1333,16 +1405,16 @@ private:
 
             float bus[kSpk];
             {
-                float P[kSpk][3] = {};
+                float P[3][8] = {};   // one row a line group, a lane a speaker (the eighth is spare)
                 for (int l = 0; l < kMainLines; ++l)
                 {
                     const float y = main_.y[l] * main_.tw[l];
                     const int a = std::min (l >> 2, 2);   // z and oblique groups route the same
-                    for (int s = 0; s < kSpk; ++s) P[s][a] += hM_[s][l] * y;
+                    mac8 (P[a], hMt_[l], y);
                 }
                 const float g = gMain_.at (kf);
                 for (int s = 0; s < kSpk; ++s)
-                    bus[s] = g * (wSpk_[s][0].at (kf) * P[s][0] + wSpk_[s][1].at (kf) * P[s][1] + wSpk_[s][2].at (kf) * P[s][2]);
+                    bus[s] = g * (wSpk_[s][0].at (kf) * P[0][s] + wSpk_[s][1].at (kf) * P[1][s] + wSpk_[s][2].at (kf) * P[2][s]);
             }
             if (runCh)
             {
@@ -1356,12 +1428,9 @@ private:
                 for (int l = 0; l < kSideLines; ++l) { yw[l] = ch_.tw[l] * ch_.y[l]; s2 += u2_[l] * yw[l]; }
                 s2Prev_ = s2;
                 const float g = gCh_.at (kf);
-                for (int s = 0; s < kSpk; ++s)
-                {
-                    float acc = 0;
-                    for (int l = 0; l < kSideLines; ++l) acc += hS_[s][l] * yw[l];
-                    bus[s] += g * acc;
-                }
+                float acc[8] = {};
+                for (int l = 0; l < kSideLines; ++l) mac8 (acc, hSt_[l], yw[l]);
+                for (int s = 0; s < kSpk; ++s) bus[s] += g * acc[s];
             }
             if (runExt)
             {
@@ -1371,12 +1440,9 @@ private:
                 float yw[kSideLines];
                 for (int l = 0; l < kSideLines; ++l) yw[l] = ext_.tw[l] * ext_.y[l];
                 const float g = gExt_.at (kf);
-                for (int s = 0; s < kSpk; ++s)
-                {
-                    float acc = 0;
-                    for (int l = 0; l < kSideLines; ++l) acc += hS_[(s + 3) % kSpk][l] * yw[l];
-                    bus[s] += g * acc;
-                }
+                float acc[8] = {};
+                for (int l = 0; l < kSideLines; ++l) mac8 (acc, hSt_[l], yw[l]);
+                for (int s = 0; s < kSpk; ++s) bus[s] += g * acc[(s + 3) % kSpk];
             }
 
             // the openings' echoes: the raw sound thrown back from outside, one tap per speaker
@@ -1443,8 +1509,8 @@ private:
         static const int rowsS[kSpk] = { 1, 2, 3, 4, 5, 6, 7 };
         for (int s = 0; s < kSpk; ++s)
         {
-            for (int l = 0; l < kMainLines; ++l) hM_[s][l] = hadamard (rowsM[s], l) * 0.25f;
-            for (int l = 0; l < kSideLines; ++l) hS_[s][l] = hadamard (rowsS[s], l) * 0.35355339f;
+            for (int l = 0; l < kMainLines; ++l) hMt_[l][s] = hadamard (rowsM[s], l) * 0.25f;
+            for (int l = 0; l < kSideLines; ++l) hSt_[l][s] = hadamard (rowsS[s], l) * 0.35355339f;
         }
     }
 
@@ -1552,7 +1618,7 @@ private:
     int velLen_ = 0; uint32_t velMask_ = 0, vw_ = 0;
     int   velP_[detail::kSpk][detail::kVelTaps] {};
     float velA_[detail::kSpk][detail::kVelTaps] {};
-    float hM_[detail::kSpk][kMainLines] {}, hS_[detail::kSpk][kSideLines] {};
+    float hMt_[kMainLines][8] {}, hSt_[kSideLines][8] {};   // the speaker taps, a line's row of speakers
 
     float bM_[kMainLines] {}, bL_[kMainLines] {}, bR_[kMainLines] {}, u1_[kMainLines] {}, v1_[kMainLines] {};
     float v2_[kSideLines] {}, u2_[kSideLines] {}, bX_[kSideLines] {};
