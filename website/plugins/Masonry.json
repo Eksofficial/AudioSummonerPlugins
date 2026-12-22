@@ -317,13 +317,13 @@
    "bullets": [
     "**In series:** Masonry first, then Hollow on the same track, with **After Masonry** on in Hollow.",
     "**Parallel:** both on sends at Mix 100 %, After Masonry off.",
-    "The first 32 presets of both plugins are the same rooms under the same names."
+    "Masonry and Hollow have the same presets under the same names."
    ]
   },
   {
    "title": "Presets and tips",
    "paras": [
-    "**38 factory presets:** 32 rooms, three slapbacks (Canyon Slap, Castle Slap, Street Slap), two moving sources (Moving Footsteps, Flyby) and the Default Room. Your own presets are saved from the same menu. Undo and Redo cover every control except Headphone Preview."
+    "**48 factory presets**, the same names as Hollow, including three slapbacks (Canyon Slap, Castle Slap, Street Slap), two moving sources (Moving Footsteps, Flyby) and the Default Room. **Character** sets how far the materials are pushed from measured absorption (0) towards a game sound (100). Your own presets are saved from the same menu. Undo and Redo cover every control except Headphone Preview."
    ],
    "bullets": [
     "Start from a preset, then change the surfaces. Swapping stone for tapestry shows what a material does faster than any knob.",

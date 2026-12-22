@@ -85,12 +85,48 @@ inline float       materialAlpha (int i, int band)
     switch (std::clamp (band, 0, 2)) { case 0: return 0.5f * (a[0] + a[1]); case 1: return (a[2] + a[3] + a[4]) / 3.0f; default: return 0.5f * (a[5] + a[6]); }
 }
 
+// GAME CHARACTER (opt-in, 2026-12-22). Measured absorption leaves the hard materials within a decibel or so of each other; a game wants to hear what a wall is made of.
+// A second table says how each material SOUNDS, and `character` (0 = the measured figures, 1 = this table) blends the two in what a bounce keeps.
+//                                                      125     250     500     1k      2k      4k      8k
+inline float materialAlphaGame (int i, int b)
+{
+    static const float t[kNumMaterials][kAlphaBands] = {
+        { 0.050f, 0.050f, 0.055f, 0.065f, 0.080f, 0.100f, 0.130f },   // Stone: solid, a few seconds, a little dark at the top
+        { 0.120f, 0.100f, 0.120f, 0.220f, 0.380f, 0.500f, 0.580f },   // Wood: warm
+        { 0.140f, 0.130f, 0.130f, 0.140f, 0.180f, 0.240f, 0.300f },   // Plaster: the plain room
+        { 0.200f, 0.400f, 0.650f, 0.820f, 0.900f, 0.940f, 0.950f },   // Tapestry: soft and dead
+        { 0.500f, 0.350f, 0.200f, 0.110f, 0.065f, 0.048f, 0.045f },   // Glass: thin and bright
+        { 0.040f, 0.040f, 0.045f, 0.050f, 0.055f, 0.065f, 0.085f },   // Flagstone: hard, a brighter slap than stone
+        { 0.025f, 0.028f, 0.032f, 0.040f, 0.052f, 0.072f, 0.100f },   // Vaulted stone: the longest and deepest
+        { 1.000f, 1.000f, 1.000f, 1.000f, 1.000f, 1.000f, 1.000f },   // Open air
+        { 0.080f, 0.200f, 0.450f, 0.720f, 0.860f, 0.920f, 0.940f },   // Carpet: keeps the lows, kills the top
+        { 0.120f, 0.085f, 0.055f, 0.035f, 0.026f, 0.026f, 0.030f },   // Metal: rings bright
+        { 0.180f, 0.280f, 0.450f, 0.620f, 0.760f, 0.860f, 0.900f },   // Earth: muffled
+        { 0.070f, 0.055f, 0.045f, 0.040f, 0.048f, 0.065f, 0.095f },   // Water: wet and clear
+    };
+    return t[std::clamp (i, 0, (int) kNumMaterials - 1)][std::clamp (b, 0, kAlphaBands - 1)];
+}
+inline float materialAlpha7 (int i, int b, float character)
+{
+    const float real = materialAlpha7 (i, b);
+    if (character <= 0.0f) return real;
+    const float c = std::min (character, 1.0f), a = 1.0f - real, g = 1.0f - materialAlphaGame (i, b);
+    if (a <= 0.0f || g <= 0.0f) return (1.0f - c) * real + c * materialAlphaGame (i, b);
+    return 1.0f - std::pow (a, 1.0f - c) * std::pow (g, c);
+}
+inline float materialAlpha (int i, int band, float character)
+{
+    if (character <= 0.0f) return materialAlpha (i, band);
+    auto a = [i, character] (int b) { return materialAlpha7 (i, b, character); };
+    switch (std::clamp (band, 0, 2)) { case 0: return 0.5f * (a (0) + a (1)); case 1: return (a (2) + a (3) + a (4)) / 3.0f; default: return 0.5f * (a (5) + a (6)); }
+}
+
 // Masonry's PHYSICAL surface for a material: the pressure reflectance sqrt (1 - alpha) averaged over 500 Hz to 2 kHz, a one-pole low-pass that
 // matches how much the 4 and 8 kHz reflection falls short of it, and a one-pole high-pass for what 125 and 250 Hz lose. One source of truth with Hollow.
 struct PhysSurface { float reflectance, cutoffHz, hpHz; };
-inline PhysSurface physicalSurface (int i)
+inline PhysSurface physicalSurface (int i, float character = 0.0f)
 {
-    const auto& a = material (i).alpha7;
+    float a[kAlphaBands]; for (int b = 0; b < kAlphaBands; ++b) a[b] = materialAlpha7 (i, b, character);
     auto r = [] (float al) { return std::sqrt (std::max (0.0f, 1.0f - al)); };
     const float mid = (r (a[2]) + r (a[3]) + r (a[4])) / 3.0f;
     const float hi = 0.5f * (r (a[5]) + r (a[6])), lo = 0.5f * (r (a[0]) + r (a[1]));

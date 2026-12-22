@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.10.1 |
 | | |  |  |
-| | | Atlas | 1.25.1 |
+| | | Atlas | 1.26.0 |
 | | | Cataclysm | 2.6.1 |
 | | | Orbit | 1.5.1 |
 | | | Biome | 1.4.1 |
@@ -115,8 +115,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.15.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.1 | | |
-| Masonry | 1.24.0 | | |
-| Hollow | 1.23.0 | | |
+| Masonry | 1.25.0 | | |
+| Hollow | 1.24.0 | | |
 | Pan71 | 1.13.1 | Sieve | 1.14.1 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.0 | | |
@@ -162,6 +162,13 @@ Each plugin has a new `tests/t_audit.cpp`, the kit `tests/t_kit_audit.cpp` (58 c
   - Lock Randomness: the first block has the host's tempo and position (it had 120 bpm at bar 1), and takes with Distance repeat exactly. A host tempo of 0 counts as 120.
   - A NaN or infinite sample no longer stays in the headphone output, Distance, Occlusion, the placement or the meters.
   - Monitor key (consoles, Sanctum, Trim): quad and 5.0 tracks are heard with their centre and surrounds. Distance (consoles, Sanctum) is right from the first sample of a bounce, and no old room sound comes back.
+
+### Masonry 1.25.0, Hollow 1.24.0, Atlas 1.26.0 (2026-12-22): materials that sound apart; wall and object thickness; door materials; one preset list
+- **Material Character** (all three, 0 to 100 %): 0 is the measured absorption table, 100 a game table pushed apart (`SkRoom.h`). New instances open at 100; saved sessions stay at 0. It changes reverb and reflections, not what gets through walls and doors.
+- **Atlas: Wall Thickness** per room (25 to 400 %), and blocking that goes by pitch (6 dB per doubling of thickness; each material has its own corner). Objects count how far the sound goes through them. This changes the sound of through-wall and behind-object scenes in saved sessions too. A thin wall or screen still stops something; an Open-air wall no longer renders silent.
+- **Atlas: Door Material** (6 doors; Wood in new instances, Plain, the old door, in saved sessions). An open door is the same for every material.
+- **Masonry and Hollow list the same 48 presets** (same names, order, rooms, materials). Hollow's "Default Hall" is now "Default Room". Some program numbers now point to other presets.
+- `tests/material_test.cpp` (Atlas): walls, doors, objects and outdoors, on synthetic noise. Five reference renders in `atlas_rooms2.cpp` re-recorded.
 
 ### Atlas 1.25.1 (2026-12-22): Coupling no longer flutters, and is on at 100 %; a reset scene equals a fresh one
 - A steady sound through an open door swung in level by up to 11 dB at Coupling 100 %; now about 2 dB (no coupling: 0.6). Start-stop sound: about 1 dB against 7 to 10.

@@ -162,7 +162,22 @@ namespace
                 auto& p = room ("Hay Barn", 12.0f, 20.0f, 7.0f, MatWood, MatWood, MatWood, MatWood, MatEarth, MatWood, 49, 10.f, 35.f, 0.4f);
                 p.openness = 0.2f; p.outsideType = hollow::OutsideForest; p.outsideLevelDb = -3.f; p.occupancy = 0.15f;
             }
-            { Params d; d.autoTiming = 1; L.push_back ({ "Default Hall", d }); }   // (the Auto Timing switch is on in a new instance)   // 1.18.0: what a new instance opens as (it opened as "Tavern *" over this room)
+            // 1.24.0: Masonry's slapbacks and moving sources as Hollow can give them (the tail of the same place)
+            {
+                auto& p = room ("Canyon Slap", 36.0f, 60.0f, 20.0f, MatStone, MatStone, MatStone, MatOpenAir, MatEarth, MatOpenAir, 1, 90.f, 80.f, 0.3f);
+                p.openness = 1.0f; p.outsideType = hollow::OutsideCanyon; p.outsideLevelDb = 4.f;
+            }
+            {
+                auto& p = room ("Castle Slap", 30.6f, 51.0f, 17.85f, MatStone, MatStone, MatStone, MatOpenAir, MatEarth, MatOpenAir, 1, 60.f, 60.f, 0.3f);
+                p.openness = 1.0f; p.outsideType = hollow::OutsideCourtyard; p.outsideLevelDb = 3.f;
+            }
+            {
+                auto& p = room ("Street Slap", 18.6f, 31.0f, 10.85f, MatStone, MatStone, MatStone, MatOpenAir, MatEarth, MatOpenAir, 1, 40.f, 40.f, 0.3f);
+                p.openness = 1.0f; p.outsideType = hollow::OutsideCourtyard; p.outsideLevelDb = 0.f;
+            }
+            room ("Moving Footsteps", 14.0f, 12.0f, 4.5f, MatStone, MatStone, MatPlaster, MatStone, MatFlagstone, MatWood, 6, 8.f, 30.f, 0.3f);
+            room ("Flyby", 24.0f, 16.0f, 8.0f, MatStone, MatStone, MatStone, MatStone, MatFlagstone, MatOpenAir, 8, 10.f, 40.f, 0.3f);
+            { Params d; d.autoTiming = 1; L.push_back ({ "Default Room", d }); }   // (the Auto Timing switch is on in a new instance)   // 1.18.0: what a new instance opens as (it opened as "Tavern *" over this room)
             return L;
         }();
         return list;
@@ -326,6 +341,7 @@ juce::String HollowAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "lfeSend")     return "Share of the low end of the tail sent to the LFE channel. 0 keeps the LFE silent.";
     if (id == "trimDb")      return "Overall output level (dry and tail together).";
     if (id == "mix")         return "Balance between the dry sound and the tail. At 50% both are at their natural level; above, the dry sound fades out; 100% is the tail only (for a send).";
+    if (id == "character")   return "MATERIAL CHARACTER: how far apart the materials sound. At 0% they behave as measured, where stone, metal and vaulted stone differ very little. At 100% they behave as a game would have them: stone long, wood warm, glass thin and bright, metal ringing, cloth and carpet dead, earth muffled.";
     if (id == "bassModes")   return "BASS MODES: the room rings at its own low frequencies, as a real box room does below about 200 Hz. Which notes boom follows the room's size; how strongly follows where the source and the listener stand; how long follows the surfaces. 100% is the level of the room, 0% is off. A large hall has few or none. With Masonry and Hollow on the same track, turn it on in one of them only.";
     if (id == "afterMasonry") return "After Masonry: turn it on when Hollow comes after Masonry on the same track. The tail is then also fed by Masonry's reflections, which makes it several dB too loud (more in hard rooms and at a distance); this turns the feed down by just that much, worked out from the room, for Masonry at Mix 50% and Reflect 100%. Leave it off when the two are on parallel sends.";
     if (id == "stereoTrack") return "What a stereo track gets. Headphones: the dry sound is untouched and the tail goes round your head. Speakers: the dry sound is untouched and the surround channels are folded into left and right. Headphones, dry too: the way it was before (the dry sound passes the headphone model as well, about 6 dB quieter), kept for older sessions. No effect on a surround track.";
@@ -421,6 +437,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout HollowAudioProcessor::create
     addC (hp::StereoWet, "Stereo Track", { "Headphones, dry too", "Headphones", "Speakers" }, 1);
     addB (hp::FeedAll, "Hear All Channels", false);
     addF (hp::BassModes, "Bass Modes", 0.0f, 200.0f, 1.0f, 0.0f, "%");
+    addF (hp::Character, "Material Character", 0.0f, 100.0f, 1.0f, 100.0f, "%");
     addB (hp::AfterMasonry, "After Masonry", false);
     addB (hp::SourceRoom, "Sound In Coupled Room", false);
 
@@ -478,6 +495,7 @@ hollow::Params HollowAudioProcessor::readParams() const
     p.tailLevelDb = f (hp::TailLevel); p.lfeSend = f (hp::LfeSend);
     p.afterMasonry = f (hp::AfterMasonry) < 0.5f ? 0 : (outChannels.load() == 2 || f (hp::FeedAll) > 0.5f) ? 1 : 2;
     p.bassModes = f (hp::BassModes) * 0.01f;
+    p.character = f (hp::Character) * 0.01f;
     p.trimDb = 0.0f;   // the output trim is applied here, to dry and tail together
     return p;
 }
@@ -644,6 +662,8 @@ void HollowAudioProcessor::setStateInformation (const void* data, int sizeInByte
     linkDist.store (juce::jlimit (0.25f, 4.0f, (float) (double) apvts.state.getProperty ("linkDist", 1.0)));
     if (! sk::sa::stateHasParam (data, sizeInBytes, hp::ids[hp::StereoWet]))   // a session from before it existed keeps its sound on a stereo track
         if (auto* q = param (hp::StereoWet)) q->setValueNotifyingHost (0.0f);
+    if (! sk::sa::stateHasParam (data, sizeInBytes, hp::ids[hp::Character]))   // and one from before the game materials keeps the measured ones
+        if (auto* q = param (hp::Character)) q->setValueNotifyingHost (0.0f);
 }
 
 SK_STANDALONE_ENTRY (HollowAudioProcessor)

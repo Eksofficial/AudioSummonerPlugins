@@ -346,7 +346,7 @@
   {
    "title": "Presets and tips",
    "paras": [
-    "**43 factory presets:** the first 32 are rooms that Masonry has too, under the same names. The rest show what only Hollow does: Hall with Chapel, Cave with Back Chamber, Door Ajar, Full Tavern, Empty Tavern, Chapel Behind the Door, Party Next Door, Open Doors, Courtyard, Window on the Canyon, Forest Cabin. Your own presets are saved from the same menu. Undo and Redo cover every control except Headphone Preview."
+    "**48 factory presets**, the same names as Masonry, including chambers, crowds and openings (Hall with Chapel, Door Ajar, Party Next Door), three wide open places (Canyon, Castle and Street Slap) and the Default Room. **Character** sets how far the materials are pushed from measured absorption (0) towards a game sound (100). Your own presets are saved from the same menu. Undo and Redo cover every control except Headphone Preview."
    ],
    "bullets": [
     "The room first, the dials second. If a tail is too long, try a softer ceiling before you turn Decay down.",

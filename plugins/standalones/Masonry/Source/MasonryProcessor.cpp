@@ -164,6 +164,13 @@ namespace
                 p.mode = ModeRoom; p.preDelayMs = rp.preDelayMs;
                 sk::room::setPresetRoom (p, rp);
                 p.fadeOutMs = std::clamp (80.0f * std::cbrt (rp.w * rp.d * rp.h), 100.0f, 1800.0f); p.reflectPct = 100.0f; p.diffuse = 0.35f;
+                // the rooms that are Hollow's (a crowd, a chamber, an opening): Masonry has no tail for those, so a crowd scatters and soaks the
+                // reflections, and a second room behind them keeps a longer fade
+                const std::string n (rp.name);
+                if (n == "Full Tavern")       { p.reflectPct = 80.0f;  p.diffuse = 0.65f; p.fadeOutMs = 180.0f; }
+                else if (n == "Empty Tavern") { p.reflectPct = 105.0f; p.diffuse = 0.25f; p.fadeOutMs = 280.0f; }
+                else if (n == "Party Next Door") { p.diffuse = 0.5f; }
+                else if (n == "Chapel Behind the Door" || n == "Hall with Chapel" || n == "Cave with Back Chamber") { p.fadeOutMs = std::min (1800.0f, p.fadeOutMs * 1.25f); }
                 out.push_back ({ rp.name, p });
             }
             for (size_t i = 0; i < own.size(); ++i) if (! used[i]) out.push_back (own[i]);
@@ -286,6 +293,7 @@ juce::String MasonryAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "matS")        return "Material of the south wall (bottom of the plan, behind you). " + materials;
     if (id == "matFloor")    return "Material of the floor. " + materials;
     if (id == "matCeil")     return "Material of the ceiling. " + materials;
+    if (id == "character")   return "MATERIAL CHARACTER: how far apart the materials sound. At 0% they behave as measured, where stone, metal and vaulted stone differ very little. At 100% they behave as a game would have them: stone long, wood warm, glass thin and bright, metal ringing, cloth and carpet dead, earth muffled.";
     if (id == "bassModes")   return "BASS MODES: the room rings at its own low frequencies, as a real box room does below about 200 Hz. Which notes boom follows the room's size; how strongly follows where the source and the listener stand; how long follows the surfaces. 100% is the level of the room, 0% is off. A large hall has few or none. With Masonry and Hollow on the same track, turn it on in one of them only.";
     if (id == "physical")    return "On: every surface comes from the same absorption table as Hollow and Atlas (stone and metal bounce nearly all of the sound back, carpet and tapestry absorb the highs). Off: the older, deader classic surfaces.";
     if (id == "maxOrder")    return "How many bounces are followed: 1 is the walls only, 2 to 4 add reflections that bounce off two to four surfaces (4 fills the early field more, and costs more).";
@@ -410,6 +418,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MasonryAudioProcessor::creat
     addC (mp::StereoWet, "Stereo Track", { "Headphones, dry too", "Headphones", "Speakers" }, 1);
     addB (mp::FeedAll, "Hear All Channels", false);
     addF (mp::BassModes, "Bass Modes", 0.0f, 200.0f, 1.0f, 0.0f, "%");
+    addF (mp::Character, "Material Character", 0.0f, 100.0f, 1.0f, 100.0f, "%");
 
     return layout;
 }
@@ -468,6 +477,7 @@ masonry::Params MasonryAudioProcessor::readParams() const
     p.maxOrder = n (mp::MaxOrder);
     p.physical = n (mp::Physical);
     p.bassModes = f (mp::BassModes) * 0.01f;
+    p.character = f (mp::Character) * 0.01f;
     p.stereoSources = n (mp::Stereo);
     p.moveMode = n (mp::Move); p.moveSpeed = f (mp::Speed); p.moveLoop = n (mp::Loop);
     p.lineAx = f (mp::LineAx); p.lineAy = f (mp::LineAy); p.lineBx = f (mp::LineBx); p.lineBy = f (mp::LineBy);
@@ -633,6 +643,8 @@ void MasonryAudioProcessor::setStateInformation (const void* data, int sizeInByt
     currentPreset.store (p);
     if (! sk::sa::stateHasParam (data, sizeInBytes, mp::ids[mp::StereoWet]))   // a session from before it existed keeps its sound on a stereo track
         if (auto* q = param (mp::StereoWet)) q->setValueNotifyingHost (0.0f);
+    if (! sk::sa::stateHasParam (data, sizeInBytes, mp::ids[mp::Character]))   // and one from before the game materials keeps the measured ones
+        if (auto* q = param (mp::Character)) q->setValueNotifyingHost (0.0f);
 }
 
 SK_STANDALONE_ENTRY (MasonryAudioProcessor)

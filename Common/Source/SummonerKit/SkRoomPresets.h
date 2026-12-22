@@ -1,8 +1,8 @@
 #pragma once
 
 // The room presets that Hollow and Masonry share (plain C++, no JUCE). Both plugins list exactly these rooms, in this order, with these names, so a
-// room picked in one is in the other's list too (they are linked live: SkRoomLink.h). Each plugin adds its own extras after them (Hollow's coupled
-// chambers and openings, Masonry's slapbacks and moving sources) and takes the rest of a preset (fade, reflections, occupancy...) from
+// room picked in one is in the other's list too (they are linked live: SkRoomLink.h). Both list the same names (what one plugin cannot do, a chamber
+// in Masonry or a slapback in Hollow, is given as the nearest it can) and each takes the rest of a preset (fade, reflections, occupancy...) from
 // its own earlier presets of the same name, or from defaults.
 
 #include "SkRoom.h"
@@ -56,6 +56,22 @@ namespace sk::room
             { "Padded Booth",      2.5f, 2.5f, 2.3f, { MatTapestry, MatTapestry, MatTapestry, MatTapestry }, MatCarpet, MatTapestry, 33, 0, 8, 0.2f },
             { "Warehouse",         30, 50, 9,    { MatMetal, MatMetal, MatMetal, MatMetal }, MatFlagstone, MatMetal, 37, 10, 40, 0.3f },
             { "Marble Bath",       6, 9, 4,      { MatGlass, MatGlass, MatFlagstone, MatFlagstone }, MatFlagstone, MatGlass, 41, 0, 25, 0.3f },
+            // 1.25.0 / 1.24.0 (2026-12-22): what were each plugin's own extras, so that the two lists are one
+            { "Hall with Chapel", 16, 28, 10, { MatStone, MatStone, MatStone, MatStone }, MatFlagstone, MatStone, 3, 18, 60, 0.5f },
+            { "Cave with Back Chamber", 20, 35, 12, { MatStone, MatStone, MatStone, MatStone }, MatEarth, MatStone, 21, 20, 80, 0.4f },
+            { "Door Ajar", 10, 8, 3.5f, { MatPlaster, MatPlaster, MatStone, MatPlaster }, MatFlagstone, MatWood, 6, 8, 30, 0.3f },
+            { "Full Tavern", 9, 7, 3, { MatWood, MatWood, MatPlaster, MatTapestry }, MatWood, MatWood, 9, 6, 20, 0.3f },
+            { "Empty Tavern", 9, 7, 3, { MatWood, MatWood, MatPlaster, MatTapestry }, MatWood, MatWood, 9, 6, 20, 0.3f },
+            { "Chapel Behind the Door", 16, 28, 10, { MatStone, MatStone, MatStone, MatStone }, MatFlagstone, MatStone, 3, 18, 60, 0.5f },
+            { "Party Next Door", 9, 7, 3, { MatPlaster, MatPlaster, MatPlaster, MatPlaster }, MatCarpet, MatPlaster, 9, 6, 20, 0.3f },
+            { "Open Doors, Courtyard", 10, 8, 3.5f, { MatPlaster, MatPlaster, MatStone, MatPlaster }, MatFlagstone, MatWood, 6, 8, 30, 0.3f },
+            { "Window on the Canyon", 8, 6, 3, { MatStone, MatStone, MatStone, MatStone }, MatFlagstone, MatWood, 12, 6, 25, 0.3f },
+            { "Forest Cabin", 5, 4, 2.6f, { MatWood, MatWood, MatWood, MatWood }, MatWood, MatWood, 2, 2, 10, 0.2f },
+            { "Canyon Slap", 36, 60, 20, { MatStone, MatStone, MatStone, MatOpenAir }, MatEarth, MatOpenAir, 1, 0, 80, 0.3f },
+            { "Castle Slap", 30.6f, 51, 17.85f, { MatStone, MatStone, MatStone, MatOpenAir }, MatEarth, MatOpenAir, 1, 0, 60, 0.3f },
+            { "Street Slap", 18.6f, 31, 10.85f, { MatStone, MatStone, MatStone, MatOpenAir }, MatEarth, MatOpenAir, 1, 0, 40, 0.3f },
+            { "Moving Footsteps", 14, 12, 4.5f, { MatStone, MatStone, MatPlaster, MatStone }, MatFlagstone, MatWood, 6, 0, 30, 0.3f },
+            { "Flyby", 24, 16, 8, { MatStone, MatStone, MatStone, MatStone }, MatFlagstone, MatOpenAir, 8, 0, 40, 0.3f },
         };
         return v;
     }
@@ -70,6 +86,8 @@ namespace sk::room
             { "Cellar", 2.5f, 1.8f, 2.5f, 4.4f },  { "Throne Room", 10, 5.1f, 10, 25.5f }, { "Cave Mouth", 7, 8, 7, 17 },    { "Wooden Hut", 2.5f, 1.2f, 2.5f, 3 },
             { "Glass Atrium", 8, 4, 8, 11 },       { "Stone Stairwell", 1.8f, 1.2f, 1.8f, 2.4f }, { "Library", 7, 3, 7, 7 }, { "Dungeon Cell", 1.5f, 0.8f, 1.5f, 2.2f },
             { "Chapel", 4, 3, 4, 13 },             { "Ship's Hold", 4, 6, 4, 19 },        { "Bathhouse", 6, 4, 6, 10 },     { "Cathedral", 12, 8, 12, 44 },
+            { "Canyon Slap", 18, 2, 18, 3 }, { "Castle Slap", 15.3f, 2, 15.3f, 3 }, { "Street Slap", 9.3f, 2, 9.3f, 3 },
+            { "Moving Footsteps", 7, 6, 7, 6 }, { "Flyby", 12, 3, 12, 12 },
             { "Padded Booth", 1.2f, 0.8f, 1.2f, 1.7f }, { "Warehouse", 15, 10, 15, 36 },  { "Marble Bath", 3, 2, 3, 6.5f } };
         for (const auto& o : own) if (std::string (o.name) == p.name) return o;
         return { p.name, p.w * 0.5f, p.d * 0.3f, p.w * 0.5f, p.d * 0.62f };

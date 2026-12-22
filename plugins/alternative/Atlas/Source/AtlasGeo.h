@@ -23,13 +23,13 @@ namespace geo
     struct V2 { double x = 0, y = 0; };
     inline double dist (V2 a, V2 b) { return std::hypot (a.x - b.x, a.y - b.y); }
 
-    struct Room { bool on = false; double x = 0, y = 0, w = 12, d = 9, h = 4; int wall = 0, floor = 0, ceil = 0;
+    struct Room { bool on = false; double x = 0, y = 0, w = 12, d = 9, h = 4; int wall = 0, floor = 0, ceil = 0; double thick = 1.0;
                   double x1() const { return x + w; } double y1() const { return y + d; }
                   bool contains (double px, double py, double pad = 0.0) const { return on && px >= x - pad && px <= x + w + pad && py >= y - pad && py <= y + d + pad; }
                   double wallArea() const { return 2.0 * (w + d) * h; } double surface() const { return 2.0 * (w * d + w * h + d * h); } };
     struct Portal
     {
-        bool on = false; double x = 0, y = 0, width = 1, open = 1, height = 2.1; int a = -1, b = -1;   // the two nodes it joins (a room index, or kOutside); -1 = not on a wall
+        bool on = false; double x = 0, y = 0, width = 1, open = 1, height = 2.1; int mat = -1; int a = -1, b = -1;   // -1: a plain door (as before 1.26.0); the two nodes it joins (a room index, or kOutside); -1 = not on a wall
         bool horizontal = true;    // the wall runs east-west (a north or south wall)
         V2 e0, e1;                 // the two jambs
         bool warp = false;         // an impossible door: it joins the room it stands in (a) and a room it does not touch (b); the sound comes out at 'exit'
@@ -53,6 +53,7 @@ namespace geo
                 auto& R = room[r];
                 R.on = v[pRoom (r, rfOn)] > 0.5f; R.x = v[pRoom (r, rfX)]; R.y = v[pRoom (r, rfY)]; R.w = v[pRoom (r, rfW)]; R.d = v[pRoom (r, rfD)]; R.h = v[pRoom (r, rfH)];
                 R.wall = (int) std::lround (v[pRoom (r, rfWall)]); R.floor = (int) std::lround (v[pRoom (r, rfFloor)]); R.ceil = (int) std::lround (v[pRoom (r, rfCeil)]);
+                R.thick = std::clamp ((double) v[pThick (r)] * 0.01, 0.25, 4.0);
             }
             for (int o = 0; o < kObstacles; ++o)
             {
@@ -66,6 +67,7 @@ namespace geo
                 auto& P = portal[q];
                 P.on = v[pPortal (q, qfOn)] > 0.5f; P.x = v[pPortal (q, qfX)]; P.y = v[pPortal (q, qfY)]; P.width = v[pPortal (q, qfWidth)]; P.open = v[pPortal (q, qfOpen)] * 0.01;
                 P.height = v[pPortal (q, qfHeight)];
+                P.mat = (int) std::lround (v[pDoorMat (q)]) - 1;
                 P.a = P.b = -1;
                 if (! P.on) continue;
                 int hit[kRooms], n = 0;
@@ -99,7 +101,10 @@ namespace geo
 
     // ---- openings -------------------------------------------------------------------------------------------------
     // what an opening lets through: an open one all of it, a closed one a leak (-18 dB) that keeps the lows
-    inline double apertureGain (double open) { const double o = std::clamp (open, 0.0, 1.0); return std::pow (o, 0.8) + (1.0 - o) * 0.22; }   // 1.6.0: a closed door leaks -13 dB (was -18)
+    inline double apertureGain (double open, double leak = 0.22) { const double o = std::clamp (open, 0.0, 1.0); return std::min (1.0, std::pow (o, 0.8) + (1.0 - o) * leak); }
+    // what gets through a closed door of this kind (amplitude), and above which pitch it goes dull
+    inline double doorLeak (const Portal& P) { return P.mat < 0 ? 0.22 : std::pow (10.0, -(double) kDoorLossDb[std::clamp (P.mat, 0, sk::room::kNumMaterials - 1)] / 20.0); }
+    inline double doorCut (const Portal& P) { return P.mat < 0 ? 2800.0 : (double) kDoorCutHz[std::clamp (P.mat, 0, sk::room::kNumMaterials - 1)]; }   // 1.6.0: a closed door leaks -13 dB (was -18)
     // Diffraction round an edge (Maekawa): the sound that has to go round gets a path longer by delta than the straight line; the Fresnel number at 1 kHz is
     // N = 2 delta / lambda, the loss 10 log10 (3 + 20 N) dB (at most 24), eased in over the first 12 cm of delta so a line that just grazes the edge has no jump.
     // The highs lose more: the cut-off falls as the way round gets longer. delta = 0 (the line goes through the opening) is no loss.
@@ -110,10 +115,10 @@ namespace geo
         const double a = std::min (24.0, 10.0 * std::log10 (3.0 + 20.0 * fresnelN (delta))) * std::min (1.0, delta / 0.12);
         return std::pow (10.0, -a / 20.0);
     }
-    inline double edgeIfc (double delta, double open)
+    inline double edgeIfc (double delta, double open, double closedHz = 2800.0)
     {
         const double fcDiff = std::max (700.0, 20000.0 / (1.0 + 2.5 * fresnelN (delta)));   // 1.11.1: an opening the line goes straight through (delta 0) does not darken the sound at all (it was 14 kHz, -3 dB on white noise)
-        const double o = std::clamp (open, 0.0, 1.0), fc = 2800.0 + (fcDiff - 2800.0) * o;   // closed: the leak is dull (1.6.0: 2.8 kHz, was 1.5)
+        const double o = std::clamp (open, 0.0, 1.0), fc = closedHz + (fcDiff - closedHz) * o;   // closed: the leak is dull (1.6.0: 2.8 kHz, was 1.5)
         return std::max (0.0, 1.0 / (fc * fc) - 1.0 / (20000.0 * 20000.0));   // 20 kHz is where every voice already sits (airIfc): an open, straight opening adds nothing
     }
 
@@ -163,8 +168,10 @@ namespace geo
             const auto& O = w.obstacle[o]; if (! O.on) continue;
             double t0, t1; if (! clipBoxXY (O.x, O.y, O.x1(), O.y1(), a, b, t0, t1)) continue;
             const double straight = dist (a, b);
-            const double tl = kTransmissionLossDb[std::clamp (O.mat, 0, sk::room::kNumMaterials - 1)] * lossScale * O.density;
-            const double gThrough = std::pow (10.0, -tl / 20.0), fcT = 9000.0 / (1.0 + tl / 9.0);
+            const int om = std::clamp (O.mat, 0, sk::room::kNumMaterials - 1);
+            const double chord = std::clamp ((t1 - t0) * straight, 0.2, 6.0);   // 1.26.0: 6 dB more for each doubling of the way through (1.5 m: the figure as it stands)
+            const double tl = kTransmissionLossDb[om] <= 0.0f ? 0.0 : std::max (0.3 * kTransmissionLossDb[om], kTransmissionLossDb[om] + 20.0 * std::log10 (chord / 1.5)) * lossScale * O.density;
+            double tIfc = 0.0; const double gThrough = lossFilter (tl, kWallCutHz[om] / std::sqrt (std::max (0.25, chord / 1.5)), tIfc);
             // the corners, a little outside the box; the best one on each side of the line
             // (1.4.3: a corner only counts if there is room to go round it, in the same room as the box: a block that touches a wall, or leaves less
             // than 30 cm to it, cannot be passed on that side, and one from wall to wall cannot be passed at all, so only its material stops the sound)
@@ -186,7 +193,7 @@ namespace geo
             const double gEdge = std::min (1.0, std::sqrt (p));
             r.blocked = true;
             if (gEdge >= gThrough && nearLen < 1.0e17) { r.extra += nearLen - straight; r.gain *= gEdge; r.ifc += edgeIfc (nearLen - straight, 1.0); }
-            else { r.gain *= gThrough; r.ifc += 1.0 / (fcT * fcT); }
+            else { r.gain *= gThrough; r.ifc += tIfc; }
         }
         return r;
     }
@@ -249,7 +256,7 @@ namespace geo
                 const V2 next = (k + 1 < n) ? r.pt[k + 1] : to;
                 const double delta = wp[k] ? 0.0 : dist (prev, r.pt[k]) + dist (r.pt[k], next) - dist (prev, next);   // 0 where the line goes through the opening
                 const auto ob = obstruct (w, prev, r.pt[k], lossScale);
-                r.len += dist (prev, r.pt[k]) + ob.extra; r.gain *= apertureGain (P.open) * edgeGain (delta) * ob.gain; r.ifc += edgeIfc (delta, P.open) + ob.ifc;
+                r.len += dist (prev, r.pt[k]) + ob.extra; r.gain *= apertureGain (P.open, doorLeak (P)) * edgeGain (delta) * ob.gain; r.ifc += edgeIfc (delta, P.open, doorCut (P)) + ob.ifc;
                 prev = r.out[k];   // through an impossible door the way goes on from its exit: nothing is counted between the two
             }
             const auto ob = obstruct (w, prev, to, lossScale);
@@ -307,31 +314,36 @@ namespace geo
 
     // ---- through the walls ------------------------------------------------------------------------------------------
     // transmission loss (dB) of the straight line between two points: every wall it crosses, by the material of that room's walls
-    inline double wallLossDb (const World& w, V2 a, V2 b, double scale)
+    inline double wallLossDb (const World& w, V2 a, V2 b, double scale, double* ifcOut = nullptr, double* gainOut = nullptr, int* crossedOut = nullptr)
     {
         // Every wall the line crosses, by the material of the room it belongs to. Two rooms side by side share one wall: where the way out of one and
         // the way into the next are within 60 cm of each other it is one wall, and the heavier of the two counts (1.4.3: both were counted, so two
         // plaster rooms lost 64 dB and two stone rooms 90).
-        struct Cross { double t, loss; };
+        struct Cross { double t, loss, cut; };
         Cross xs[2 * kRooms]; int n = 0;
         for (int r = 0; r < kRooms; ++r)
         {
             if (! w.room[r].on) continue;
             double t0, t1; if (! clipBox (w.room[r], a, b, t0, t1)) continue;
             const bool aIn = w.room[r].contains (a.x, a.y), bIn = w.room[r].contains (b.x, b.y);
-            const double loss = kTransmissionLossDb[std::clamp (w.room[r].wall, 0, sk::room::kNumMaterials - 1)];
-            if (! aIn) xs[n++] = { t0, loss };
-            if (! bIn) xs[n++] = { t1, loss };
+            const int m = std::clamp (w.room[r].wall, 0, sk::room::kNumMaterials - 1);
+            const double loss = kTransmissionLossDb[m] <= 0.0f ? 0.0 : std::max (0.3 * kTransmissionLossDb[m], kTransmissionLossDb[m] + 20.0 * std::log10 (w.room[r].thick));   // 1.26.0: the mass law, 6 dB a doubling; even a thin wall stops something
+            const double cut = kWallCutHz[m] / std::sqrt (w.room[r].thick);
+            if (! aIn) xs[n++] = { t0, loss, cut };
+            if (! bIn) xs[n++] = { t1, loss, cut };
         }
         std::sort (xs, xs + n, [] (const Cross& p, const Cross& q) { return p.t < q.t; });
         const double len = std::max (dist (a, b), 1.0e-6);
-        double tl = 0.0;
+        double tl = 0.0, gain = 1.0, ifc = 0.0;
         for (int i = 0; i < n;)
         {
-            double heavy = xs[i].loss; int j = i + 1;
-            while (j < n && (xs[j].t - xs[i].t) * len < 0.6) { heavy = std::max (heavy, xs[j].loss); ++j; }
-            tl += heavy; i = j;
+            double heavy = xs[i].loss, cut = xs[i].cut; int j = i + 1;
+            while (j < n && (xs[j].t - xs[i].t) * len < 0.6) { if (xs[j].loss > heavy) { heavy = xs[j].loss; cut = xs[j].cut; } ++j; }
+            tl += heavy; gain *= lossFilter (heavy * scale, cut, ifc); i = j;
         }
+        if (ifcOut != nullptr) *ifcOut = ifc;
+        if (crossedOut != nullptr) *crossedOut = n;
+        if (gainOut != nullptr) *gainOut = gain;
         return tl * scale;
     }
 }

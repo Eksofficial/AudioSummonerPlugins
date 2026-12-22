@@ -10,12 +10,12 @@ static bool quick = false;
 // ---- helpers ------------------------------------------------------------------------------------------------------------------------
 static uint64_t fnv (const std::vector<float>& v) { uint64_t h = 0xcbf29ce484222325ull; const unsigned char* p = (const unsigned char*) v.data(); for (size_t i = 0; i < v.size() * 4; ++i) { h ^= p[i]; h *= 0x100000001b3ull; } return h; }
 
-// the same render as tests/atlas_dump.cpp (stereo, 8 noise channels, 3 s): the numbers below are the 1.20.1 renders of these scenes
+// the same render as tests/atlas_dump.cpp (stereo, 8 noise channels, 3 s): the numbers below are the recorded renders of these scenes
 static std::vector<float> renderScene (size_t k, double secs)
 {
     const auto& P = presets();
     std::vector<float> p ((size_t) numParams());
-    for (int i = 0; i < numParams(); ++i) p[(size_t) i] = (i == pCoupling ? 0.f : params()[i].def);   // (these checks were written with Coupling off)
+    for (int i = 0; i < numParams(); ++i) p[(size_t) i] = (i == pCoupling || i == pCharacter || i >= pDoorMatBase ? 0.f : params()[i].def);   // (these checks were written with Coupling off)
     for (auto& kv : P[k].values) p[(size_t) kv.first] = kv.second;
     Dsp d; d.prepare (SR); d.setOutput (sk::OutMode::stereo, 0.0); d.setParams (p.data());
     std::mt19937 rng (11 + (unsigned) k); std::uniform_real_distribution<double> u (-1, 1);
@@ -68,15 +68,15 @@ int main (int argc, char** argv)
     const bool explore = argc > 1 && std::strcmp (argv[1], "explore") == 0;
     (void) explore;
 
-    // ---- 0. the defaults are exactly what 1.20.1 rendered ----------------------------------------------------------------------------------
+    // ---- 0. reference renders: scenes with nothing in the way are still 1.20.1's; 1, 7, 20, 33 and 45 were re-recorded at 1.26.0 (walls and objects filter anew) ----------------------------------------------------------------------------------
     {
         const size_t ks[] = { 0, 1, 3, 4, 7, 12, 20, 33, 45 };
-        const uint64_t want[] = { 0xb127e9ba89bb484dull, 0x1bece4e6c2fbdbb1ull, 0x996f2aa5f285f562ull, 0x43598bc8f94c4533ull, 0x2fe0f98398984024ull, 0x8336f0810bef5e64ull, 0x2daaff4d2dd095a4ull, 0x17bbcb6561694947ull, 0xdf239eb487ab5f83ull };
+        const uint64_t want[] = { 0xb127e9ba89bb484dull, 0x473f007632916664ull, 0x996f2aa5f285f562ull, 0x43598bc8f94c4533ull, 0xf5254d84470fa71bull, 0x8336f0810bef5e64ull, 0x6c3b1a77d22cb56bull, 0x648fb0932dd6e1e3ull, 0xb23ec4cb15aec82ull };
         int same = 0;
-        for (size_t i = 0; i < 9; ++i) { const bool ok = fnv (renderScene (ks[i], 3.0)) == want[i]; same += ok; CHECK (ok, "scene %zu (%s) no longer renders as it did in 1.20.1", ks[i], presets()[ks[i]].name); }
-        std::printf ("0. defaults: %d of 9 scenes are bit for bit what 1.20.1 rendered (Coupling 0, Tail Position 0, Routes 1)\n", same);
+        for (size_t i = 0; i < 9; ++i) { const bool ok = fnv (renderScene (ks[i], 3.0)) == want[i]; same += ok; CHECK (ok, "scene %zu (%s) no longer renders as recorded", ks[i], presets()[ks[i]].name); if (! ok) std::printf ("   now 0x%llxull\n", (unsigned long long) fnv (renderScene (ks[i], 3.0))); }
+        std::printf ("0. defaults: %d of 9 scenes are bit for bit what is recorded (Coupling 0, Tail Position 0, Routes 1)\n", same);
         CHECK (params()[pCoupling].def == 100.f && params()[pTailPos].def == 0.f && params()[pRoutes].def == 1.f, "Coupling is on by default (1.25.0), Tail Position and Routes off");
-        CHECK (pCoupling == kNumParams - 3 && pTailPos == kNumParams - 2 && pRoutes == kNumParams - 1, "the new parameters are last in the list");
+        CHECK (pTailPos == pCoupling + 1 && pRoutes == pCoupling + 2 && pCharacter == pCoupling + 3, "the parameters keep their places");
     }
 
     // ---- 1. Coupling ------------------------------------------------------------------------------------------------------------------------
@@ -300,7 +300,7 @@ int main (int argc, char** argv)
                 {
                     const auto& P = presets();
                     std::vector<float> p ((size_t) numParams());
-                    for (int i = 0; i < numParams(); ++i) p[(size_t) i] = (i == pCoupling ? 0.f : params()[i].def);   // (these checks were written with Coupling off)
+                    for (int i = 0; i < numParams(); ++i) p[(size_t) i] = (i == pCoupling || i == pCharacter || i >= pDoorMatBase ? 0.f : params()[i].def);   // (these checks were written with Coupling off)
                     for (auto& kv : P[presetsToUse[pi]].values) p[(size_t) kv.first] = kv.second;
                     p[(size_t) pCoupling] = vals[0][vi]; p[(size_t) pTailPos] = vals[1][vi]; p[(size_t) pRoutes] = vals[2][vi];
                     Dsp d; d.prepare (sr); d.setOutput (modes[(pi + (size_t) vi) % 4], 0.0); d.setParams (p.data());

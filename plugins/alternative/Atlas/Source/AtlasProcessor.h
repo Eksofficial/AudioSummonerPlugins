@@ -14,10 +14,16 @@ struct AtlasTraits
     // a session saved before Coupling existed (1.21.0) keeps its sound: without this it would open at the new default
     static void upgradeState (juce::ValueTree& state)
     {
-        if (state.getChildWithProperty ("id", "coupling").isValid()) return;
-        juce::ValueTree p ("PARAM");
-        p.setProperty ("id", "coupling", nullptr); p.setProperty ("value", 0.0, nullptr);
-        state.appendChild (p, nullptr);
+        auto keep = [&state] (const juce::String& id, double value)   // a session from before the parameter keeps its sound
+        {
+            if (state.getChildWithProperty ("id", id).isValid()) return;
+            juce::ValueTree p ("PARAM");
+            p.setProperty ("id", id, nullptr); p.setProperty ("value", value, nullptr);
+            state.appendChild (p, nullptr);
+        };
+        keep ("coupling", 0.0);
+        keep ("character", 0.0);
+        for (int q = 0; q < atl::kPortals; ++q) keep ("portal" + juce::String (q + 1) + "Mat", 0.0);
     }
     static constexpr bool kSanitizeInput = true;   // a non-finite sample is zeroed and the engine starts again from its clean copy (one NaN parameter used to poison it for good)
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can open and close a door, move a source or the listener

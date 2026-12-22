@@ -30,6 +30,7 @@ namespace hp
         AfterMasonry,             // 1.22: the input already carries Masonry's reflections: the tail keeps its level
         StereoWet, FeedAll,       // 1.22: what a stereo track gets, and whether the room hears every input channel
         BassModes,                // 1.23: the room's own bass resonances
+        Character,                // 1.24: how the materials sound: measured (0) to the game table (100)
         Count
     };
 
@@ -45,7 +46,7 @@ namespace hp
         "decayMult", "brightness", "endless",
         "natural", "autoTiming",
         "afterMasonry", "stereoTrack", "feedAll",
-        "bassModes"
+        "bassModes", "character"
     };
 }
 

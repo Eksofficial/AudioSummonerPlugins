@@ -51,9 +51,15 @@ namespace atl
         pCoupling = pAimBase + kSources * 3,                       // 1.21.0 (all opt-in, appended: saved sessions keep their numbers): rooms feed each other through their open doors
         pTailPos,                                                  // the tail of the room you stand in leans towards its open doors and its more reflective end
         pRoutes,                                                   // how many ways a room's tail reaches you through the doors (1 = the best, as before)
-        kNumParams
+        pCharacter,                                                // 1.26.0: how the materials sound, measured (0) to the game table (100)
+        pThickBase,                                                // 1.26.0: one per room, how thick its walls are (100 % = the usual for the material)
+        pDoorMatBase = pThickBase + kRooms,                        // 1.26.0: one per door, what it is made of (Plain: as before)
+        kNumParams = pDoorMatBase + kPortals
     };
     inline constexpr int pDensity (int o) { return pDensityBase + o; }
+    inline constexpr int pThick (int r) { return pThickBase + r; }
+    inline constexpr int pDoorMat (int q) { return pDoorMatBase + q; }
+    inline const char* const kDoorMatNames[sk::room::kNumMaterials + 1] = { "Plain", "Stone", "Wood", "Plaster", "Curtain", "Glass", "Flagstone", "Vaulted stone", "Open air", "Carpet", "Metal", "Earth", "Water" };
     enum TwistField { twTo = 0, twX, twY, kTW };
     inline constexpr int pTwist (int q, int f) { return pTwistBase + q * kTW + f; }
     inline constexpr int pWay (int w, int f) { return pWayBase + w * 3 + f; }
@@ -78,6 +84,21 @@ namespace atl
     // wall transmission loss at the mid frequencies (dB, one layer), for the material of a room's walls: a first guess from typical constructions
     // (1.6.0: about two thirds of what it was: through a wall or a closed door the sound was too dull and too quiet; Wall Loss still scales it)
     inline constexpr float kTransmissionLossDb[sk::room::kNumMaterials] = { 30.f, 14.f, 20.f, 4.f, 16.f, 30.f, 34.f, 0.f, 4.f, 24.f, 28.f, 28.f };
+
+    // 1.26.0: how the loss goes with pitch. A solid wall lets the lows through and takes about 6 dB more for each octave above this (the mass law);
+    // cloth and carpet stop little and only the top. The figure in kTransmissionLossDb holds at 500 Hz.
+    inline constexpr float kWallCutHz[sk::room::kNumMaterials] = { 450.f, 900.f, 800.f, 5000.f, 2500.f, 450.f, 350.f, 20000.f, 3500.f, 1200.f, 250.f, 600.f };
+    // a closed door of each material (dB at 500 Hz) and where it starts to take the highs
+    inline constexpr float kDoorLossDb[sk::room::kNumMaterials] = { 32.f, 18.f, 14.f, 4.f, 13.f, 32.f, 36.f, 0.f, 6.f, 28.f, 24.f, 20.f };
+    inline constexpr float kDoorCutHz[sk::room::kNumMaterials] = { 700.f, 1500.f, 1800.f, 6000.f, 4000.f, 700.f, 600.f, 20000.f, 4500.f, 2200.f, 500.f, 900.f };
+
+    // the filter for a loss of tl dB through something whose highs go above fc: returns the gain (tl at 500 Hz) and adds its 1 / fc^2 to ifc
+    inline double lossFilter (double tl, double fc, double& ifc)
+    {
+        const double amt = std::clamp (tl / 10.0, 0.0, 1.0), k = amt * std::max (0.0, 1.0 / (fc * fc) - 1.0 / (20000.0 * 20000.0));   // next to no loss, next to no dulling
+        ifc += k;
+        return std::min (1.0, std::pow (10.0, -tl / 20.0) * std::sqrt (1.0 + 500.0 * 500.0 * k));
+    }
 
     namespace detail
     {
@@ -197,6 +218,11 @@ namespace atl
                 cont ("coupling", "Coupling", 0.f, 100.f, 1.f, 100.f, 0, "%");   // 1.25.0: on in new instances (sessions saved before the parameter stay at 0: AtlasTraits::upgradeState)
                 cont ("tailPos", "Tail Position", 0.f, 100.f, 1.f, 0.f, 0, "%");
                 cont ("routes", "Routes", 1.f, 3.f, 1.f, 1.f, 0, "");
+                cont ("character", "Material Character", 0.f, 100.f, 1.f, 100.f, 0, "%");
+                for (int r = 0; r < kRooms; ++r)
+                    cont ("room" + std::to_string (r + 1) + "Thick", "Room " + std::to_string (r + 1) + " Wall Thickness", 25.f, 400.f, 1.f, 100.f, 0, "%", 100.f);
+                for (int q = 0; q < kPortals; ++q)
+                    choice ("portal" + std::to_string (q + 1) + "Mat", "Door " + std::to_string (q + 1) + " Material", kDoorMatNames, 2);   // Wood
             }
         };
     }
@@ -668,6 +694,12 @@ namespace atl
             return "How much the rooms feed each other through their open doors. 0 is as before: you hear another room's tail through the door but it never excites the room you are in. Up, the reverberant sound of a room flows through each open door (by its area and how open it is) into its neighbour's reverb, and that room's own walls shape it: a cathedral heard from a closet makes the closet ring, and a dead room beside a live one gets a second, slower decay. 100 is the physical amount; it cannot run away (the energy given on is always less than the room loses through the doors).";
         if (p == pTailPos)
             return "The tail of the room you stand in is the same everywhere by default. Up, it leans: more of it comes from the direction of the open doors and of the more reflective end of the room (a wall without a door), and it is a little louder towards the reflective end and quieter by a door. It follows you as you walk, smoothly. 0 is as before; the total energy stays within 1.5 dB.";
+        if (p == pCharacter)
+            return "How the materials sound. 0 is measured absorption: stone, flagstone, metal and water are all hard and close to each other. 100 pushes each towards what a game would give it: wood warm and short, glass bright, carpet and cloth dead, metal ringing, stone long. It changes reverb and reflections, not how much gets through a wall or a door.";
+        if (p >= pThickBase && p < pDoorMatBase)
+            return "How thick this room's walls are, against the usual for the material. Twice as thick stops about 6 dB more and lets less of the highs through; half as thick the reverse. A wall between two rooms takes the more blocking of the two.";
+        if (p >= pDoorMatBase && p < kNumParams)
+            return "What this door is made of. It only matters while the door is not fully open: cloth barely muffles, wood passes a dull murmur, stone, metal and glass stop much more. Plain is the door as it was before 1.26.0.";
         if (p == pRoutes)
             return "How many ways the tail of another room reaches you. 1 is the best way only, as before. 2 or 3 add the next best ways through other doors, each with its own delay, level and direction, added as separate sounds (not in phase): two equal open doors give a tail about 3 dB louder, from two directions. A door you close fades its way out.";
         if (p >= pAimBase && p < pCoupling)

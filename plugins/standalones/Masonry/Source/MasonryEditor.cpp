@@ -868,6 +868,7 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
       mS2Dist  ("WALL 2 DISTANCE", " m", 1, fab::teal),
       mS2Level ("WALL 2 LEVEL", " dB", 1, fab::teal),
       mBass    ("BASS MODES", " %", 0, fab::violet),
+      mChar   ("CHARACTER", " %", 0, fab::violet),
       noteButton (p.apvts, "slapNote", [] { juce::StringArray s; for (int i = 0; i < masonry::Engine::numSlapNotes(); ++i) s.add (masonry::Engine::slapNoteName (i)); return s; }(), "ECHO NOTE", -1),
       undo (*this, p.editorState, p.undoParams())
 {
@@ -942,7 +943,7 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
     for (auto* k : { &kSize, &kDist, &kPre, &kFade, &kReflect, &kExag, &kBright, &kGiant, &kDiffuse, &kSeed, &kMix, &kOut, &kSDist, &kSLevel, &kSRep, &kSTone, &kSWidth })
         addChildComponent (*k);
     for (auto* c : std::initializer_list<juce::Component*> { &modeSwitch, &moveSwitch, &sLoop, &sDoppler, &sSync, &sSlap2, &sPreview,
-                                                            &mSpeed, &mRadius, &mS2Dist, &mS2Level, &mBass, &noteButton, &optionsButton })
+                                                            &mSpeed, &mRadius, &mS2Dist, &mS2Level, &mBass, &mChar, &noteButton, &optionsButton })
         addChildComponent (*c);
     sPreview.setVisible (true);
     modeSwitch.setVisible (true);
@@ -975,7 +976,7 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
     sl ("sizeScale", kSize); sl ("distScale", kDist); sl ("preDelayMs", kPre); sl ("fadeOutMs", kFade); sl ("reflectPct", kReflect); sl ("exaggerate", kExag); sl ("brightness", kBright); sl ("giant", kGiant);
     sl ("diffuse", kDiffuse); sl ("seed", kSeed); sl ("mix", kMix); sl ("trimDb", kOut);
     sl ("slapDistM", kSDist); sl ("slapLevelDb", kSLevel); sl ("slapRepeats", kSRep); sl ("slapToneHz", kSTone); sl ("slapWidth", kSWidth);
-    sl ("moveSpeed", mSpeed); sl ("orbitRadius", mRadius); sl ("slap2DistM", mS2Dist); sl ("slap2LevelDb", mS2Level); sl ("bassModes", mBass);
+    sl ("moveSpeed", mSpeed); sl ("orbitRadius", mRadius); sl ("slap2DistM", mS2Dist); sl ("slap2LevelDb", mS2Level); sl ("bassModes", mBass); sl ("character", mChar);
     bt ("moveLoop", sLoop); bt ("doppler", sDoppler); bt ("slapSync", sSync); bt ("slap2On", sSlap2); bt ("preview", sPreview);
 
     const std::pair<juce::Component*, const char*> helps[] = {
@@ -984,7 +985,7 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
         { &kSDist, "slapDistM" }, { &kSLevel, "slapLevelDb" }, { &kSRep, "slapRepeats" }, { &kSTone, "slapToneHz" }, { &kSWidth, "slapWidth" },
         { &modeSwitch, "mode" }, { &moveSwitch, "moveMode" }, { &sLoop, "moveLoop" }, { &sDoppler, "doppler" }, { &sSync, "slapSync" },
         { &sSlap2, "slap2On" }, { &sPreview, "preview" }, { &mSpeed, "moveSpeed" }, { &mRadius, "orbitRadius" },
-        { &mS2Dist, "slap2DistM" }, { &mS2Level, "slap2LevelDb" }, { &mBass, "bassModes" }, { &noteButton, "slapNote" } };
+        { &mS2Dist, "slap2DistM" }, { &mS2Level, "slap2LevelDb" }, { &mBass, "bassModes" }, { &mChar, "character" }, { &noteButton, "slapNote" } };
     for (auto& h : helps)
         if (auto* tc = dynamic_cast<juce::SettableTooltipClient*> (h.first)) tc->setTooltip (proc.paramHelp (h.second));
 
@@ -1001,7 +1002,7 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
     kSWidth.setDoubleClickReturnValue (true, d.slapWidth);
     mSpeed.setDoubleClickReturnValue (true, d.moveSpeed); mRadius.setDoubleClickReturnValue (true, d.orbitRadius);
     mS2Dist.setDoubleClickReturnValue (true, d.slap2DistM); mS2Level.setDoubleClickReturnValue (true, d.slap2LevelDb);
-    mBass.setDoubleClickReturnValue (true, 0.0);
+    mBass.setDoubleClickReturnValue (true, 0.0); mChar.setDoubleClickReturnValue (true, 100.0);
 
     shownSlap = proc.raw (mp::Mode) > 0.5f;
     proc.getView (view);
@@ -1144,6 +1145,7 @@ void MasonryAudioProcessorEditor::applyModeLayout()
         k->setVisible (shownSlap);
     for (auto& m : mats) m->setVisible (! shownSlap);
     for (auto* b : { &linkButton, &allWallsButton }) b->setVisible (! shownSlap);
+    mChar.setVisible (! shownSlap);
     for (auto* c : std::initializer_list<juce::Component*> { &moveSwitch, &sLoop, &sDoppler, &mSpeed, &mRadius, &mBass })
         c->setVisible (! shownSlap);
     for (auto* c : std::initializer_list<juce::Component*> { &sSync, &sSlap2, &mS2Dist, &mS2Level, &noteButton })
@@ -1203,10 +1205,11 @@ void MasonryAudioProcessorEditor::resized()
     styleSwitch.setBounds (kW - kIn - 110, 8, 110, kCtl);
 
     // panel A / B (Room: surfaces + moving source; Slapback: echo timing + second wall)
-    allWallsButton.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 24, 246, kCtl);
+    allWallsButton.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 22, 246, 28);
     for (int i = 0; i < 6; ++i)
-        mats[i]->setBounds ((int) panelA.getX() + 12 + (i % 3) * 83, (int) panelA.getY() + 60 + (i / 3) * 40, 80, 36);
-    linkButton.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 142, 246, kCtl);
+        mats[i]->setBounds ((int) panelA.getX() + 12 + (i % 3) * 83, (int) panelA.getY() + 52 + (i / 3) * 38, 80, 36);
+    linkButton.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 128, 246, 25);
+    mChar.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 155, 246, 25);
     sSync.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 26, 246, kCtl);
     noteButton.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 64, 120, kCtl);
 

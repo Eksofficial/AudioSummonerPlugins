@@ -168,6 +168,7 @@ struct Params
                                      //   level the dry sound alone would give. 0 off, 1 a stereo track (the whole ring arrives on L and R), 2 a surround track (only the front pair does)
     float lfeSend = 0.0f;            // 0..1 share of the 120 Hz low-passed tail sent to LFE
     float trimDb = 0.0f;             // -24..+12 dB output trim (everything)
+    float character = 0.0f;          // 0..1: the materials as measured (0) to as a game would have them (SkRoom.h)
     float bassModes = 0.0f;          // 1.23: 0..2, the room's own bass resonances (SkRoomModes.h); 0 = off, as before
 
     static Params fromRoom (const sk::room::RoomData& r)
@@ -725,7 +726,7 @@ public:
         q.srcX = fin (q.srcX, 6.f, 0.f, q.roomW); q.srcY = fin (q.srcY, 3.f, 0.f, q.roomD); q.srcZ = fin (q.srcZ, 1.6f, 0.f, q.roomH);
         q.lisX = fin (q.lisX, 6.f, 0.f, q.roomW); q.lisY = fin (q.lisY, 6.f, 0.f, q.roomD); q.lisZ = fin (q.lisZ, 1.6f, 0.f, q.roomH);
         q.sizeScale = fin (q.sizeScale, 1.f, 0.25f, 4.f);
-        q.bassModes = fin (q.bassModes, 0.f, 0.f, 2.f);
+        q.bassModes = fin (q.bassModes, 0.f, 0.f, 2.f); q.character = fin (q.character, 0.f, 0.f, 1.f);
         for (int& m : q.material) m = std::clamp (m, 0, sk::room::kNumMaterials - 1);
         q.occupancy = fin (q.occupancy, 0.f, 0.f, 1.f);
         for (auto& x : q.extraAbsorb) x = fin (x, 0.f, 0.f, 1.0e5f);
@@ -1018,7 +1019,7 @@ private:
         for (int s = 0; s < 6; ++s)
             for (int b = 0; b < kB; ++b)
             {
-                const float a0 = R::materialAlpha7 (p_.material[s], b);
+                const float a0 = R::materialAlpha7 (p_.material[s], b, p_.character);
                 alpha[s][b] = s < 4 ? (1.f - fOpen) * a0 + fOpen : a0;
             }
 
@@ -1093,7 +1094,7 @@ private:
         float rate2[3], loss2Mid = 0, A2mid = 1;
         for (int b = 0; b < 3; ++b)
         {
-            const float A = Sc * R::materialAlpha (p_.chamberMaterial, b) + Adoor;
+            const float A = Sc * R::materialAlpha (p_.chamberMaterial, b, p_.character) + Adoor;
             const float ab = std::min (A / Sc, 0.98f);
             const float loss = c / (4.f * Vc) * (-Sc * std::log (1.f - ab));
             const float rt = std::clamp (kLn60 / (loss + c * kAirM[b]) * p_.chamberDecay * mult[b], 0.05f, 30.f);

@@ -79,6 +79,7 @@ struct Params
     float exaggerate    = 0.0f;   // 0..1: lifts the quiet reflections most and everything a little, so the room is more obvious than physics says
     float brightness    = 0.0f;   // -100..100: darker .. brighter reflections (moves every tap's low-pass cutoff by up to a factor 2.8)
     float giant         = 1.0f;   // 1..10: stretches every reflection's excess delay, so the same room sounds that many times bigger (the tail window stays as set)
+    float character     = 0.0f;   // 0..1: the materials as measured (0) to as a game would have them (SkRoom.h)
     float bassModes     = 0.0f;   // 1.24: 0..2, the room's own bass resonances (SkRoomModes.h); 0 = off, as before
     float diffuse       = 0.3f;   // 0..1: seeded per-tap delay/level jitter + sparse micro-taps on order 1-2 taps
     int   seed          = 1;      // any int. 0 = exact geometry (no wall jitter); != 0 = walls jittered up to +-1.5 % each (dims up to ~3 %)
@@ -403,6 +404,7 @@ public:
         q.brightness = fin (q.brightness, 0.f, -100.f, 100.f);
         q.giant = fin (q.giant, 1.f, 1.f, 10.f);
         q.bassModes = fin (q.bassModes, 0.f, 0.f, 2.f);
+        q.character = fin (q.character, 0.f, 0.f, 1.f);
         q.diffuse    = fin (q.diffuse, 0.f, 0.f, 1.f);
         for (int& m : q.material) m = std::clamp (m, 0, kNumMaterials - 1);
         q.maxOrder      = std::clamp (q.maxOrder, 1, 4);
@@ -712,9 +714,9 @@ private:
         }
         // per-image material constants and diffusion level jitter (change only on param edits)
         float refl[6], ifc[6], ihp[6], scat[6];
-        bool shelved[6] = {}, refit = shelfPhysical_ != p_.physical || shelfSr_ != sr_;   // the shelves are fitted again only when a surface changes
+        bool shelved[6] = {}, refit = shelfPhysical_ != p_.physical || shelfSr_ != sr_ || shelfChar_ != p_.character;   // the shelves are fitted again only when a surface changes
         for (int w = 0; w < 6; ++w) refit = refit || shelfMat_[w] != p_.material[w];
-        if (refit) { shelfPhysical_ = p_.physical; shelfSr_ = sr_; std::memcpy (shelfMat_, p_.material, sizeof shelfMat_); }
+        if (refit) { shelfPhysical_ = p_.physical; shelfSr_ = sr_; shelfChar_ = p_.character; std::memcpy (shelfMat_, p_.material, sizeof shelfMat_); }
         for (int w = 0; w < 6; ++w)
         {
             const auto& m = detail::material (p_.material[w]);
@@ -724,7 +726,7 @@ private:
             scat[w] = m.scatter;
             if (p_.physical && p_.material[w] != MatOpenAir)   // the shared table: reflectance and tone follow the absorption per band (Open air keeps its far-wall echo)
             {
-                const auto ps = sk::room::physicalSurface (p_.material[w]);
+                const auto ps = sk::room::physicalSurface (p_.material[w], p_.character);
                 refl[w] = ps.reflectance; ifc[w] = 0.f; ihp[w] = 0.f; shelved[w] = true;   // 1.23.0: its tone is the two shelves below (one low-pass and one high-pass per tap were up to 11 dB out after four bounces)
                 scat[w] = detail::kPhysScatter[std::clamp (p_.material[w], 0, kNumMaterials - 1)];   // how rough a material is, not the classic number
             }
@@ -757,7 +759,7 @@ private:
                         if (im.hits[w] && shelved[w])
                         {
                             any = true;
-                            const float rr = std::sqrt (std::max (0.f, 1.f - sk::room::materialAlpha7 (p_.material[w], b))) / std::max (1.0e-3f, refl0[w]);
+                            const float rr = std::sqrt (std::max (0.f, 1.f - sk::room::materialAlpha7 (p_.material[w], b, p_.character))) / std::max (1.0e-3f, refl0[w]);
                             tgt[b] *= im.hits[w] == 1 ? rr : rr * rr;
                         }
                 }
@@ -1333,7 +1335,7 @@ private:
     int seedCached_ = INT_MIN;
     float imgShelf_[detail::kNumImg][3] = {}, shLo_ = 0.04f, shHi_ = 0.28f;
     int shelfMat_[6] = { -1, -1, -1, -1, -1, -1 }, shelfPhysical_ = -1;
-    double shelfSr_ = 0.0;
+    double shelfSr_ = 0.0; float shelfChar_ = 0.f;
 
     double motPhase_ = 0.0, pathPerim_ = 1.0;
     bool motStopped_ = false;

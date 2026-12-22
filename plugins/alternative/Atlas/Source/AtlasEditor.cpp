@@ -1283,13 +1283,13 @@ std::vector<std::pair<int, juce::String>> AtlasMap::itemsFor (const Hit& h, juce
         {
             const int r = h.idx; title = "ROOM " + juce::String (r + 1);
             items = { { pRoom (r, rfX), "West wall x" }, { pRoom (r, rfY), "North wall y" }, { pRoom (r, rfW), "Width" }, { pRoom (r, rfD), "Depth" }, { pRoom (r, rfH), "Height" },
-                      { pRoom (r, rfWall), "Walls" }, { pRoom (r, rfFloor), "Floor" }, { pRoom (r, rfCeil), "Ceiling" } };
+                      { pRoom (r, rfWall), "Walls" }, { pThick (r), "Wall thickness" }, { pRoom (r, rfFloor), "Floor" }, { pRoom (r, rfCeil), "Ceiling" } };
             break;
         }
         case kPortal: case kPortalJamb: case kPortalExit:
         {
             const int q = h.idx; title = "DOOR " + juce::String (q + 1);
-            items = { { pPortal (q, qfOpen), "Open" }, { pPortal (q, qfWidth), "Width" }, { pPortal (q, qfHeight), "Height" }, { pPortal (q, qfX), "x" }, { pPortal (q, qfY), "y" },
+            items = { { pPortal (q, qfOpen), "Open" }, { pDoorMat (q), "Material" }, { pPortal (q, qfWidth), "Width" }, { pPortal (q, qfHeight), "Height" }, { pPortal (q, qfX), "x" }, { pPortal (q, qfY), "y" },
                       { pTwist (q, twTo), "Leads to" }, { pTwist (q, twX), "Exit east of centre" }, { pTwist (q, twY), "Exit south of centre" } };
             break;
         }
@@ -1415,10 +1415,12 @@ void AtlasMap::materialsPopup()
         if (typed.getParam (pRoom (r, rfOn)) > 0.5f)
         {
             const auto n = "Room " + juce::String (r + 1);
-            items.push_back ({ pRoom (r, rfWall), n + " walls" }); items.push_back ({ pRoom (r, rfFloor), n + " floor" }); items.push_back ({ pRoom (r, rfCeil), n + " ceiling" });
+            items.push_back ({ pRoom (r, rfWall), n + " walls" }); items.push_back ({ pThick (r), n + " thickness" }); items.push_back ({ pRoom (r, rfFloor), n + " floor" }); items.push_back ({ pRoom (r, rfCeil), n + " ceiling" });
         }
     for (int o = 0; o < kObstacles; ++o)
         if (typed.getParam (pObstacle (o, ofOn)) > 0.5f) items.push_back ({ pObstacle (o, ofMat), "Object " + juce::String (o + 1) });
+    for (int q = 0; q < kPortals; ++q)
+        if (typed.getParam (pPortal (q, qfOn)) > 0.5f) items.push_back ({ pDoorMat (q), "Door " + juce::String (q + 1) });
     if (items.empty()) return;   // nothing to set yet
     auto content = std::make_unique<ParamPopup> (typed, "MATERIALS", std::move (items), nullptr);
     juce::CallOutBox::launchAsynchronously (std::move (content), localAreaToGlobal (materialsButton.getBounds()), nullptr);
@@ -1993,6 +1995,7 @@ AtlasEditor::AtlasEditor (AtlasProcessor& p) : typed (p), map (p), undo (*this, 
     add (4, toggle (pEchoOn, "Outdoor echoes")); add (4, mini (pEchoRefl, "ECHO LEVEL")); add (4, mini (pEchoDist, "SURFACE 1")); add (4, mini (pEchoDist + 1, "SURFACE 2"));
     add (4, choice (pOutdoor, "Outdoor air")); add (4, mini (pOutdoorLevel, "AIR LEVEL"));
     add (5, mini (pMix, "MIX")); add (5, toggle (typed.headphonesParam(), "Headphones")); add (5, mini (pOutput, "OUTPUT")); add (5, mini (pCeiling, "CEILING")); add (5, toggle (pKeepLevel, "Keep level"));   // (1.18.0)
+    add (5, mini (pCharacter, "CHARACTER"));   // 1.26.0: how the materials sound (the one free place)
     removeButton.setTooltip ("Takes the selected thing away (or right-click it on the plan).");
     removeButton.onClick = [this] { map.removeHit (map.selected()); };
     addChildComponent (removeButton);

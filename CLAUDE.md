@@ -36,6 +36,7 @@ before opening its headers; open only the parts a task needs.
 - Keep answers short; list only what I need to act on.
 
 ## Open items
+- **Materials round (2026-12-22; VERSIONS.md "Masonry 1.25.0, Hollow 1.24.0, Atlas 1.26.0")**: Character (game materials, 100 % in new instances), Atlas wall / object thickness and door materials, Masonry and Hollow share 48 presets. To do: a build; tune from listening notes. Offered, not asked for yet: furnishings for Stone Hall, Chapel, Crypt and Warehouse (they ring long).
 - **Pillars II audit (2026-12-22; VERSIONS.md "Pillars II audit" and "Vault 1.15.0")**: Fray 1.14.0, Temper 2.26.0, Thud 1.14.0, Warden 1.9.0, Vault 1.15.0. To do: a build; tune from listening notes (Vault's longer highs and in-tune shimmer, Thud's whoosh presets, Fray without its DC, Temper at 96 kHz). Then Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling). Left on purpose: Vault is about 5 dB wetter in 7.1 than in stereo.
 - **Pillars audit (2026-12-22; VERSIONS.md "Pillars audit")**: Anvil, Chantry, Nimbus, Prism, Reckoner, Vane (sold as Pillars) and the kit; 65 plugins bumped. To do: a build; tune from listening notes (Chantry's Glide is now as slow as it says, Prism's Smear presets, Vane's Comb presets).
 - **Atlas 1.25.0 (2026-12-22; `docs/ATLAS.md` "1.25.0")**: Coupling flutter fixed (one way while a sound plays) and on at 100 % in new instances. To do: a build; listen to a door with dialogue and a steady bed.

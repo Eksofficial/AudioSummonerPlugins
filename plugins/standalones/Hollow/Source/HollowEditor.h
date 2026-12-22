@@ -257,7 +257,7 @@ private:
     FabKnob kOpen, kAxis, kOcc;
     HlMiniSlider mW, mD, mH, mSize;
     HlMiniSlider mCSize, mCDecay, mDoorway, mCLevel;
-    HlMiniSlider mOpenSpeed, mOutLevel, mBass;
+    HlMiniSlider mOpenSpeed, mOutLevel, mBass, mChar;
     FabSwitch sChamber, sSource, sNatural, sAuto, sAfter, sPreview;
     std::unique_ptr<HlChoice> mats[6];
     HlChoice chamberMat, outsideType;

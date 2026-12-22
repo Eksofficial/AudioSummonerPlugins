@@ -27,6 +27,7 @@ namespace mp
         Physical,                    // 1.10: the shared surface table
         StereoWet, FeedAll,          // 1.23: what a stereo track gets, and whether the room hears every input channel
         BassModes,                   // 1.24: the room's own bass resonances
+        Character,                   // 1.25: how the materials sound: measured (0) to the game table (100)
         Count
     };
 
@@ -41,7 +42,7 @@ namespace mp
         "exaggerate", "brightness", "giant",
         "physical",
         "stereoTrack", "feedAll",
-        "bassModes"
+        "bassModes", "character"
     };
 }
 
