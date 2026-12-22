@@ -171,6 +171,25 @@ int main()
         }
         check (nonf == 0 && over == 0, fmt ("60 extreme settings: %d bad samples, %d over the Ceiling", nonf, over)); check (stray == 0 && lean == 0, fmt ("%d samples on channels the track does not have, %d where left is not right", stray, lean)); check (rep == 0, fmt ("the same after a restart and at blocks of 1 and 480 (%d samples differ)", rep));
     }
+    {   // 1.15.0: Click and Air are as loud as the hit and the Level ask; Tube has the octave, Tape has not, and they are about as loud
+        for (int which : { (int) pClick, (int) pAir })
+        {
+            auto added = [&] (double a, float level, float vel)
+            {
+                const KV k { { pLevel, level }, { pVelocity, vel }, { pSens, 80 }, { pGate, -60 }, { pHuman, 0 } }; const Fn f = [a] (double t) { const double u = t - 0.1; return u < 0.0 ? 0.0 : a * std::exp (-u / 0.05) * std::sin (P2 * 80.0 * u); };
+                Rig p (48000.0, k), q (48000.0, k); q.set ({ { which, 60 } }); auto x = p.run (0.35, f), y = q.run (0.35, f); for (size_t i = 0; i < x.size(); ++i) y[i] -= x[i]; return dB (rms (y));
+            };
+            const double base = added (0.5, 0, 1), quiet = added (0.05, 0, 1), down = added (0.5, -12, 1), fixed = added (0.05, 0, 3); const char* nm = which == pClick ? "Click" : "Air";
+            check (std::abs (quiet - base + 20.0) < 1.5 && std::abs (down - base + 12.0) < 0.5 && std::abs (fixed - base) < 1.5, fmt ("%s: a hit 20 dB down %.1f dB, Level -12 %.1f dB, Fixed %.1f dB", nm, quiet - base, down - base, fixed - base));
+        }
+        double h2[2], all[2];
+        for (int k = 0; k < 2; ++k)
+        {
+            Rig r (48000.0, { { pToneAmt, 60 }, { pToneType, (float) k }, { pBassSolo, 3 }, { pSens, 0 } }); auto y = r.run (2.0, [] (double t) { return 0.4 * std::sin (P2 * 50.0 * t); }); y.erase (y.begin(), y.begin() + 48000);
+            double c = 0, q = 0; for (size_t i = 0; i < y.size(); ++i) { c += y[i] * std::cos (P2 * 100.0 * i / 48000.0); q += y[i] * std::sin (P2 * 100.0 * i / 48000.0); } h2[k] = dB (std::hypot (c, q) / 24000.0); all[k] = dB (rms (y));
+        }
+        check (h2[0] > -32.0 && h2[1] < -80.0 && std::abs (all[0] - all[1]) < 3.0, fmt ("the octave: Tube %.1f dB, Tape %.1f dB; all of it %.1f and %.1f dB", h2[0], h2[1], all[0], all[1]));
+    }
     std::printf ("%d checks, %d failed\n", total, fails);
     return fails != 0;
 }

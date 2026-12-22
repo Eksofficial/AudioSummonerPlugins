@@ -316,6 +316,7 @@ namespace thd
                 }
                 else if (v.clickAmp != 0.0 && t < 0.004) { const double nz = rng.bip(); cl = (nz - v.prevN) * 0.5 * std::exp (-t / 0.0007) * v.clickAmp; v.prevN = nz; }
                 if (sr <= 48000.0 && v.airAmp > 0.0) { v.airS += (rng.bip() - v.airS) * 0.12; cl += v.airS * std::exp (-6.907755 * t / (v.len * 0.7)) * v.airAmp; }
+                cl *= std::abs (v.ampS) * 1.41421356;                   // 1.15.0: Click and Air are as loud as the hit, the Velocity and the Level say (as they were for a hit of -6 dB at Level 0)
                 tl += l * e; tc += c * e + cl; tr += r * e;
                 envSum += e < 0.0 ? -e : e; pn = std::max (pn, fr2);
                 duckT = std::max (duckT, ramp * std::clamp (1.6 * (1.0 - te / v.len), 0.0, 1.0) * std::min (1.0, std::abs (v.amp) * 12.0));

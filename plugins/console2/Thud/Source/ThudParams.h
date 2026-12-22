@@ -220,8 +220,8 @@ namespace thd
             case pScale:    return "Which notes Snap to Key can land on.";
             case pFine:     return "Detunes the thump from the note, in cents.";
             case pSmall:    return "Adds the octave above the thump so it can be heard on a laptop or a phone speaker.";
-            case pClick:    return "A very short tick on the front of the thump. One of two things Thud makes above the low end (the other is Air).";
-            case pAir:      return "A soft burst of noise in the tail of the thump. Above the low end, like Click.";
+            case pClick:    return "A very short tick on the front of the thump. One of two things Thud makes above the low end (the other is Air). It follows the hit, the Velocity and the Level, like the thump.";
+            case pAir:      return "A soft burst of noise in the tail of the thump. Above the low end, like Click, and as loud as the hit asks.";
             case pHuman:    return "Each thump is a little different in pitch and level, the same way every time for the same Seed.";
             case pSeed:     return "Which random draw Humanize and the Super Saw use. The same number gives the same hits.";
             case pAlign:    return "Matches the thump's direction to the first low half-wave of the hit, so the two add instead of cancel.";
@@ -256,7 +256,7 @@ namespace thd
             case pS2Smooth: return "How slowly Sub 2 glides to a new note: up to 200 ms.";
             case pS2Inv:    return "Turns Sub 2's polarity over. Try it when the sub makes the lows thinner.";
             case pToneAmt:  return "Saturates the sound's lows and the added bass together, so they can be heard on small speakers. Only what the saturation changes is added.";
-            case pToneType: return "The saturation curve: Tube or Tape.";
+            case pToneType: return "Tube bends one side of the wave more than the other: warmer, with the octave in it. Tape bends both the same: firmer.";
             case pStabAmt:  return "Evens out the low end under 150 Hz: loud notes come down, and part of that is given back as level.";
             case pSwapAmt:  return "Takes the sound's own lows out so the added bass can stand in for them.";
             case pSwapFreq: return "Low-End Swap takes out what is below this.";

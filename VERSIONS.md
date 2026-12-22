@@ -94,10 +94,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reckoner | 1.26.1 |
 | | | Nimbus | 1.23.1 |
 | | | Anvil | 1.19.1 |
-| | | Warden | 1.9.0 |
+| | | Warden | 1.10.0 |
 | | | Fray | 1.14.0 |
 | | | Vault | 1.15.0 |
-| | | Thud | 1.14.0 |
+| | | Thud | 1.15.0 |
 | | | Throng | 1.2.2 |
 | | | Conflagration | 0.13.2 |
 | | | Sanctum | 0.15.2 |
@@ -122,6 +122,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Thud 1.15.0 and Warden 1.10.0 (2026-12-22): decisions after the Pillars II audit
+- **Warden**: a preset sets the Ceiling too, so Impact Guard (-0.5), Streaming Master (-1.5) and Transparent Ceiling (-0.3) do what they are named for. A preset that names no Ceiling puts it back to -1 dB. Saved sessions keep theirs.
+- **Thud**: Click and Air follow the hit, the Velocity and the Level, like the thump (they played at full strength on every hit); unchanged for a hit of -6 dB at Level 0. Tube has its own curve, one side of the wave bent sooner than the other: it adds the octave, where it was nearly the same as Tape; Tape is unchanged. Sessions that use Click, Air or Tone on Tube sound different.
+- Vault's 7.1 level is left as it is, so saved surround sessions keep their sound.
 
 ### Vault 1.15.0 (2026-12-22): Pillars II audit
 New `tests/t_audit.cpp` (42 checks); `t_vlt.cpp` adjusted (dials set before the first sample are taken at once; the four-voice check averages eight rooms). All on synthetic sound.

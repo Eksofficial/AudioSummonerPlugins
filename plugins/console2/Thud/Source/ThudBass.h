@@ -121,8 +121,8 @@ namespace thd
             // TONE: the harmonics that saturating the lows and the bass together would make
             if (toneAmt.on())
             {
-                const double xin = kept + gen, k = 1.0 + 5.0 * toneAmt.v;
-                const double s = tube ? (std::tanh (k * (xin + 0.25 * xin * std::abs (xin))) / k) : std::tanh (k * xin) / k;
+                const double xin = kept + gen, k = 1.0 + 5.0 * toneAmt.v, kt = tube ? k * (xin > 0.0 ? 1.5 : 0.45) : k;      // Tube bends one side sooner than the other (the octave comes in: warmer), Tape both the same
+                const double s = std::tanh (kt * xin) / kt;
                 o.tone = toLp.process (toDc.process (s - xin)) * toneAmt.v * 1.4142;
             }
             else { toLp.reset(); toDc.reset(); }
