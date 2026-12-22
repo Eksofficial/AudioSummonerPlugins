@@ -11,9 +11,14 @@
 #include "SkLicenseUI.h"
 #include "../../../standalones/Upmix71/Source/FabUI.h"
 #include "Brand.h"
+#include "AtlasView.h"
+#include "SummonerKit/SkAnim.h"
+#include <array>
 #include <functional>
 #include <memory>
 #include <vector>
+
+static constexpr int kRoomsN = 4, kDoorsN = 6, kObjsN = 4, kSrcN = 8;
 
 namespace atui
 {
@@ -156,6 +161,7 @@ public:
     struct Hit { Kind kind = kNone; int idx = -1; };
     explicit AtlasMap (AtlasProcessor& p);
     ~AtlasMap() override { stopTimer(); }
+    void mouseExit (const juce::MouseEvent&) override { hover = {}; repaint(); }
     void paint (juce::Graphics& g) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent& e) override;
@@ -198,7 +204,6 @@ private:
     void beginClip (juce::Graphics& g);
     void endClip (juce::Graphics& g);
     void grid (juce::Graphics& g);
-    static void glow (juce::Graphics& g, juce::Point<float> p, float radius, juce::Colour c, float alpha);
 
     // a gesture over up to two parameters (vertical, horizontal)
     void dragBegin (int a, int b);
@@ -224,6 +229,46 @@ private:
     juce::Point<double> grab;     // where in the room the mouse took hold
     std::vector<std::pair<int, float>> carried;   // 2026-12-14 audit: what a room carries along when it is moved (doors on its walls, sources and the listener inside): parameter, start value
     double grabRoom[4] = {};      // the room as it was (x, y, right, bottom) when an edge was taken
+
+    // ---- the live look (1.18.0, AtlasView.h): advanced by the timer, only read by paint ----
+    void tick (float dt);
+    void setRate (int hz) { if (hz != timerHz) { timerHz = hz; startTimerHz (hz); } }
+    void spawnRipple (double x, double y, int kind);
+    void drawGlow (juce::Graphics& g, juce::Point<float> p, float radius, juce::Colour c, float alpha) const;
+    void drawGlowBox (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c, float alpha) const;
+    void drawWaves (juce::Graphics& g);
+    void drawDoor (juce::Graphics& g, int q);
+    void drawGuides (juce::Graphics& g);
+    void chip (juce::Graphics& g, juce::Point<float> at, const juce::String& text, juce::Colour accent, bool above = true) const;
+    float sourceLevel (int s) const { return lvl[s]; }
+    int timerHz = 0;
+    double lastTick = 0.0;
+    float simT = 0.0f;                              // seconds of animation (stands still when motion is off)
+    juce::Point<float> mousePos, dragMouse;
+    float hoverAmt = 0.0f;
+    mutable atview::Sprites sprites;
+    std::vector<atview::Wave> waves;
+    std::vector<atview::Ripple> ripples;
+    std::array<atview::Step, 40> steps {};
+    int stepCount = 0, stepHead = 0, stepSide = 0;
+    juce::Point<float> lastStep, lisPrev, lisVel;   // (world metres, metres per second)
+    bool haveLis = false;
+    atview::Appear appRoom[kRoomsN], appDoor[kDoorsN], appObj[kObjsN], appSrc[kSrcN], appLis;
+    float emitAcc[kSrcN] = {}, lvl[kSrcN] = {}, peak[kSrcN] = {}, peakAge[kSrcN] = {}, smoothDb[kSrcN] = {};
+    float openS[kDoorsN] = {}, roomS[kRoomsN] = {}, moteT[kRoomsN] = {}, doorAct[kDoorsN] = {}, outLvl = 0.0f, appearClock = 0.0f;
+    bool firstWorld = true;
+    double tsc = 10.0, tcx = 0.0, tcy = 0.0;        // where the view is heading (FIT and a new scene glide there)
+    bool easeView = false, viewPrimed = false;
+    float openT[kDoorsN] = {};
+    int linkTick = 0;
+    sk::anim::Embers embers { *this };
+    juce::Path scratch;
+    juce::Image bgImg;   // the plate (gradient, vignette, grid), redrawn only when the view, the size or the skin changes
+    struct BgKey { double sc = -1, cx = 0, cy = 0, snap = -1; int w = 0, h = 0; juce::uint32 skin = 0; float scale = 0; bool operator== (const BgKey& o) const { return sc == o.sc && cx == o.cx && cy == o.cy && snap == o.snap && w == o.w && h == o.h && skin == o.skin && scale == o.scale; } } bgKey;
+    juce::Font fSmall, fTiny, fCaps;
+    juce::uint32 fontKey = 0;
+    juce::String srcName[8], roomName[4], doorName[6], dims[4];
+    double dimsKey[4][3] = {};
 };
 
 //==============================================================================

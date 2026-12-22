@@ -134,7 +134,7 @@ bool AtUndo::key (const juce::KeyPress& k)
 //==============================================================================
 AtlasMap::AtlasMap (AtlasProcessor& p) : typed (p)
 {
-    startTimerHz (15);
+    setRate (30);
     roomButton.setTooltip ("Adds a room (the first free one of four) in the middle of the view.");
     doorButton.setTooltip ("Adds a door on the first room's east wall. Drag it along any wall, click it to open or close it, drag an end to make it wider; its numbers are in the panel on the right.");
     roomButton.onClick = [this] { addRoom(); };
@@ -202,13 +202,23 @@ void AtlasMap::resized()
 
 void AtlasMap::timerCallback()
 {
+    bool shown = true;   // (visible all the way up; not isShowing(): that is also false for a window not yet on the desktop)
+    for (auto* c = static_cast<juce::Component*> (this); c != nullptr; c = c->getParentComponent()) if (! c->isVisible()) { shown = false; break; }
+    if (! shown) { setRate (4); lastTick = 0.0; return; }   // timers only while visible
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    const float dt = lastTick > 0.0 ? (float) juce::jlimit (0.0, 0.05, (now - lastTick) * 0.001) : 0.016f;
+    lastTick = now;
     haveView = typed.copyView (view) || haveView;
-    twistPhase = std::fmod (twistPhase + 0.07f, 1.0f);
-    repaint();
-    if (auto* l = typed.roomLink()) { const juce::String t = l->label(); if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
+    if (++linkTick >= 20)
+    {
+        linkTick = 0;
+        if (auto* l = typed.roomLink()) { const juce::String t = l->label(); if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
+    }
     float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = typed.getParam (i);
     world.read (v); worldRead = true;
     if (fitPending) { needFit = true; fitPending = false; }   // (after the world was read: a new scene frames itself once)
+    tick (dt);
+    repaint();
     // what was selected may have been removed (or a scene loaded): then nothing is selected
     if (sel.kind != kNone)
     {
@@ -224,6 +234,161 @@ void AtlasMap::timerCallback()
         }
         if (! ok) select ({});
     }
+}
+
+void AtlasMap::spawnRipple (double x, double y, int kind)
+{
+    if (! sk::motion::on() || ripples.size() >= 24) return;
+    atview::Ripple r; r.x = (float) x; r.y = (float) y; r.kind = kind; ripples.push_back (r);
+}
+
+// One step of everything that moves: levels, rings of sound, doors, footprints, the glide of the view. Runs in the timer; paint only reads.
+void AtlasMap::tick (float dt)
+{
+    using namespace atview;
+    const bool mo = sk::motion::on();
+    if (mo) simT += dt;
+    const float kUp = 1.0f - std::exp (-dt * 18.0f), kDn = 1.0f - std::exp (-dt * 5.0f), kSlow = 1.0f - std::exp (-dt * 6.0f);
+    bool busy = false;
+
+    // ---- things that popped in (a scene loading builds up: rooms, doors, objects, sources, you) ----
+    appearClock += dt;
+    auto track = [&] (Appear& a, bool on, float delay, double x, double y, int kind)
+    {
+        if (on && ! a.was) { a.was = true; a.t = mo ? -delay : 1.0f; if (mo && ! firstWorld) spawnRipple (x, y, kind); }
+        else if (! on) { a.was = false; a.t = 1.0f; }
+        if (a.t < 1.0f) { a.t = std::min (1.0f, a.t + dt / 0.45f); busy = true; }
+    };
+    for (int r = 0; r < kRooms; ++r) { const auto& R = world.room[r]; track (appRoom[r], R.on, 0.05f * (float) r, R.x + 0.5 * R.w, R.y + 0.5 * R.d, 0); }
+    for (int q = 0; q < kPortals; ++q) { const auto& P = world.portal[q]; track (appDoor[q], P.on, 0.3f + 0.05f * (float) q, P.x, P.y, P.warp ? 1 : 0); }
+    for (int o = 0; o < kObstacles; ++o) { const auto& O = world.obstacle[o]; track (appObj[o], O.on, 0.3f + 0.05f * (float) o, O.x + 0.5 * O.w, O.y + 0.5 * O.d, 0); }
+    for (int s = 0; s < kSources; ++s) track (appSrc[s], typed.getParam (pSource (s, sfOn)) > 0.5f, 0.45f + 0.04f * (float) s, typed.getParam (pSource (s, sfX)), typed.getParam (pSource (s, sfY)), 0);
+    track (appLis, true, 0.7f, 0, 0, 0);
+    firstWorld = false;
+
+    // ---- levels, the rings of sound each live source sends out ----
+    float loud = 0.0f;
+    for (int s = 0; s < kSources; ++s)
+    {
+        const bool on = typed.getParam (pSource (s, sfOn)) > 0.5f;
+        const bool live = on && haveView && view.src[s].active;
+        const float tgt = live ? juce::jlimit (0.0f, 1.0f, (view.src[s].meterDb + 60.0f) / 60.0f) : 0.0f;
+        lvl[s] = mo ? lvl[s] + (tgt - lvl[s]) * (tgt > lvl[s] ? kUp : kDn) : tgt;
+        if (lvl[s] >= peak[s]) { peak[s] = lvl[s]; peakAge[s] = 0.0f; }
+        else { peakAge[s] += dt; if (peakAge[s] > 0.9f) peak[s] = std::max (lvl[s], peak[s] - dt * 0.6f); }
+        loud = std::max (loud, lvl[s]);
+        if (lvl[s] > 0.01f) busy = true;
+        if (mo && live && lvl[s] > 0.04f && waves.size() < 110)
+        {
+            emitAcc[s] += dt * (0.7f + 2.6f * lvl[s]);
+            if (emitAcc[s] >= 1.0f)
+            {
+                emitAcc[s] -= 1.0f;
+                Wave w; w.x = typed.getParam (pSource (s, sfX)); w.y = typed.getParam (pSource (s, sfY));
+                w.amp = 0.25f + 0.75f * lvl[s]; w.maxR = 4.5f + 15.0f * lvl[s]; w.room = juce::jlimit (0, kRooms, view.src[s].room); w.through = view.src[s].through;
+                waves.push_back (w);
+            }
+        }
+        else emitAcc[s] = std::min (emitAcc[s], 0.9f);
+    }
+    outLvl += (loud - outLvl) * (loud > outLvl ? kUp : kSlow);
+
+    // ---- rooms: the live reverb energy, and the dust that stirs with it ----
+    for (int r = 0; r < kRooms; ++r)
+    {
+        const float t = haveView ? juce::jlimit (0.0f, 1.0f, view.roomWeight[r]) : 0.0f;
+        roomS[r] = mo ? roomS[r] + (t - roomS[r]) * kSlow : t;
+        if (mo) moteT[r] += dt * (0.5f + 1.8f * roomS[r]);
+    }
+
+    // ---- doors: the leaf swings to where the parameter is (a throw leaves a ring), light spills with the sound beside it ----
+    for (int q = 0; q < kPortals; ++q)
+    {
+        const auto& P = world.portal[q]; if (! P.on) continue;
+        const float t = (float) P.open;
+        if (std::abs (t - openT[q]) > 0.4f && appDoor[q].t >= 1.0f) spawnRipple (P.x, P.y, 2);
+        openT[q] = t;
+        openS[q] = mo ? openS[q] + (t - openS[q]) * (1.0f - std::exp (-dt * 9.0f)) : t;
+        if (std::abs (t - openS[q]) > 0.003f) busy = true;
+        float a = 0.0f;
+        for (int s = 0; s < kSources; ++s) if (view.src[s].active && haveView && (view.src[s].room == P.a || view.src[s].room == P.b)) a = std::max (a, lvl[s]);
+        doorAct[q] += (a - doorAct[q]) * kSlow;
+    }
+
+    // ---- you: a footprint every few metres, your own velocity (for the Doppler cue) ----
+    {
+        const float lx = haveView ? view.lisX : typed.getParam (pLisX), ly = haveView ? view.lisY : typed.getParam (pLisY);
+        if (! haveLis) { haveLis = true; lisPrev = lastStep = { lx, ly }; lisVel = {}; }
+        else
+        {
+            const juce::Point<float> p { lx, ly };
+            const auto vv = (p - lisPrev) * (1.0f / std::max (dt, 0.004f));
+            lisVel += (vv - lisVel) * 0.25f; lisPrev = p;
+            const float d = p.getDistanceFrom (lastStep);
+            if (d > 6.0f) { lastStep = p; stepCount = 0; lisVel = {}; }   // a scene loaded or you were thrown: no trail across the gap
+            else if (mo && d > 0.8f)
+            {
+                const float ang = std::atan2 (p.x - lastStep.x, -(p.y - lastStep.y));
+                stepSide ^= 1;
+                const float off = stepSide ? 0.22f : -0.22f;
+                if (stepCount == (int) steps.size()) { std::move (steps.begin() + 1, steps.end(), steps.begin()); --stepCount; }
+                steps[(size_t) stepCount++] = { p.x + off * std::cos (ang), p.y + off * std::sin (ang), ang, 0.0f };
+                lastStep = p;
+            }
+        }
+        for (int i = 0; i < stepCount; ++i) steps[(size_t) i].age += dt;
+        while (stepCount > 0 && (steps[0].age > 7.0f || ! mo)) { std::move (steps.begin() + 1, steps.begin() + stepCount, steps.begin()); --stepCount; }
+        if (stepCount > 0) busy = true;
+        if (haveView && view.walking) busy = true;
+    }
+
+    // ---- rings of sound: they grow, a wave that reaches an open door of its room sends a weaker one out the other side ----
+    constexpr float kSpeed = 9.0f;   // metres a second on the plan (the real 343 m/s would be a flash)
+    for (size_t i = 0; i < waves.size(); ++i)
+    {
+        auto& w = waves[i];
+        w.r += kSpeed * dt;
+        if (w.depth < 2 && waves.size() < 120)
+            for (int q = 0; q < kPortals; ++q)
+            {
+                const auto& P = world.portal[q];
+                if (! P.on || (w.doors >> q & 1u) || openS[q] < 0.06f) continue;
+                if (! (P.a == w.room || (P.b == w.room && ! P.warp))) continue;
+                const float d = std::hypot (w.x - (float) P.x, w.y - (float) P.y);
+                if (w.r < d) continue;
+                w.doors |= 1u << q;
+                Wave c; c.depth = w.depth + 1; c.through = w.through;
+                const bool fromA = P.a == w.room;
+                const int other = fromA ? P.b : P.a;
+                if (other < 0) continue;
+                c.room = other;
+                if (P.warp && fromA) { c.x = (float) P.exitPt.x; c.y = (float) P.exitPt.y; } else { c.x = (float) P.x; c.y = (float) P.y; }
+                c.amp = w.amp * (0.25f + 0.5f * openS[q]) * (1.0f - w.r / w.maxR); c.maxR = std::max (2.0f, (w.maxR - d)) * 0.9f; c.r = 0.0f;
+                if (c.amp > 0.05f) waves.push_back (c);   // (the vector may move: w is not used again below)
+                break;
+            }
+    }
+    waves.erase (std::remove_if (waves.begin(), waves.end(), [] (const Wave& w) { return w.r >= w.maxR || ! (w.amp > 0.0f); }), waves.end());
+    if (! mo) waves.clear();
+    if (! waves.empty()) busy = true;
+
+    for (auto& rp : ripples) rp.age += dt / 0.8f;
+    ripples.erase (std::remove_if (ripples.begin(), ripples.end(), [] (const Ripple& r) { return r.age >= 1.0f; }), ripples.end());
+    if (! ripples.empty()) busy = true;
+
+    // ---- hover, and the glide of the view ----
+    const float hv = hover.kind != kNone ? 1.0f : 0.0f;
+    hoverAmt = mo ? hoverAmt + (hv - hoverAmt) * (1.0f - std::exp (-dt * 14.0f)) : hv;
+    if (active.kind != kNone || std::abs (hv - hoverAmt) > 0.01f) busy = true;
+    if (easeView)
+    {
+        const float k = 1.0f - std::exp (-dt * 7.5f);
+        sc = std::exp (std::log (sc) + (std::log (tsc) - std::log (sc)) * k);
+        cx += (tcx - cx) * k; cy += (tcy - cy) * k;
+        if (std::abs (std::log (tsc / sc)) < 0.002 && std::hypot (tcx - cx, tcy - cy) * sc < 0.4) { sc = tsc; cx = tcx; cy = tcy; easeView = false; }
+        busy = true;
+    }
+    setRate (! mo ? 10 : (busy ? 60 : 30));
 }
 
 // The plan's frame. The zoom is the user's: it only changes when they ask (the wheel, FIT), when a scene is loaded, and the first time it is shown.
@@ -246,8 +411,11 @@ void AtlasMap::fitToScene()
     x0 -= 2; x1 += 2; y0 -= 2; y1 += 2;   // (2026-12-14: was 3 and a 20 x 10 minimum; one small room filled 40 % of the plan)
     if (x1 - x0 < 14) { const double m = 0.5 * (x0 + x1); x0 = m - 7; x1 = m + 7; }
     if (y1 - y0 < 8) { const double m = 0.5 * (y0 + y1); y0 = m - 4; y1 = m + 4; }
-    sc = std::min ((double) viewR.getWidth() / (x1 - x0), (double) viewR.getHeight() / (y1 - y0));
-    cx = 0.5 * (x0 + x1); cy = 0.5 * (y0 + y1);
+    tsc = std::min ((double) viewR.getWidth() / (x1 - x0), (double) viewR.getHeight() / (y1 - y0));
+    tcx = 0.5 * (x0 + x1); tcy = 0.5 * (y0 + y1);
+    if (! viewPrimed || ! sk::motion::on()) { sc = tsc; cx = tcx; cy = tcy; easeView = false; }
+    else easeView = true;   // FIT and a new scene glide to their frame
+    viewPrimed = true;
 }
 
 AtlasMap::Hit AtlasMap::hitTest (juce::Point<float> p) const
@@ -308,56 +476,300 @@ juce::String AtlasMap::status() const
     }
 }
 
+void AtlasMap::drawGlow (juce::Graphics& g, juce::Point<float> p, float radius, juce::Colour c, float alpha) const
+{
+    if (alpha <= 0.004f || sprites.glow.isNull()) return;
+    g.setOpacity (juce::jlimit (0.0f, 1.0f, alpha));
+    g.drawImage (sprites.glowIn (c), juce::Rectangle<float> (p.x - radius, p.y - radius, radius * 2.0f, radius * 2.0f), juce::RectanglePlacement::stretchToFit, false);
+}
+void AtlasMap::drawGlowBox (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c, float alpha) const
+{
+    if (alpha <= 0.004f || sprites.glow.isNull()) return;
+    g.setOpacity (juce::jlimit (0.0f, 1.0f, alpha));
+    g.drawImage (sprites.glowIn (c), r.expanded (r.getWidth() * 0.18f, r.getHeight() * 0.18f), juce::RectanglePlacement::stretchToFit, false);
+}
+
+// a small label on a dark pill, with a coloured edge, beside a point on the plan
+void AtlasMap::chip (juce::Graphics& g, juce::Point<float> at, const juce::String& text, juce::Colour accent, bool above) const
+{
+    const float w = fSmall.getStringWidthFloat (text) + 14.0f, h = 16.0f;
+    juce::Rectangle<float> r (at.x - w * 0.5f, above ? at.y - h - 6.0f : at.y + 6.0f, w, h);
+    r = r.withPosition (juce::jlimit (viewR.getX() + 2.0f, std::max (viewR.getX() + 2.0f, viewR.getRight() - w - 2.0f), r.getX()),
+                        juce::jlimit (viewR.getY() + 2.0f, std::max (viewR.getY() + 2.0f, viewR.getBottom() - h - 2.0f), r.getY()));
+    g.setColour (fab::bg.withAlpha (0.92f)); g.fillRoundedRectangle (r, 5.0f);
+    g.setColour (accent.withAlpha (0.9f)); g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.0f);
+    g.setColour (fab::text); g.setFont (fSmall); g.drawText (text, r, juce::Justification::centred, false);
+}
+
+// the rings of sound, each clipped to the room it travels in (outdoors: everywhere but the rooms), so a wave stops at a wall and goes on only through a door
+void AtlasMap::drawWaves (juce::Graphics& g)
+{
+    if (waves.empty()) return;
+    const bool light = ! grimoire::slate();
+    for (int room = 0; room <= kRooms; ++room)
+    {
+        bool any = false; for (const auto& w : waves) if (w.room == room) { any = true; break; }
+        if (! any) continue;
+        g.saveState();
+        if (room < kRooms)
+        {
+            const auto& R = world.room[room];
+            g.reduceClipRegion (juce::Rectangle<float> (toScreen (R.x, R.y), toScreen (R.x1(), R.y1())).reduced (1.5f).toNearestInt());
+        }
+        else
+        {
+            g.reduceClipRegion (viewR.toNearestInt());
+            for (int r = 0; r < kRooms; ++r) if (world.room[r].on) g.excludeClipRegion (juce::Rectangle<float> (toScreen (world.room[r].x, world.room[r].y), toScreen (world.room[r].x1(), world.room[r].y1())).toNearestInt());
+        }
+        for (const auto& w : waves)
+        {
+            if (w.room != room) continue;
+            const float u = juce::jlimit (0.0f, 1.0f, w.r / w.maxR);
+            const float a = w.amp * std::pow (1.0f - u, 1.6f) * (w.depth ? 0.75f : 1.0f) * std::min (1.0f, w.r * 3.0f);
+            const auto c = toScreen (w.x, w.y);
+            const float rr = w.r * (float) sc;
+            const auto col = w.through ? juce::Colour (0xffe06a5a) : (w.depth ? atui::goldHi() : atui::gold());
+            if (a > 0.2f) { g.setColour (col.withAlpha (a * (light ? 0.26f : 0.18f))); g.drawEllipse (c.x - rr, c.y - rr, rr * 2.0f, rr * 2.0f, 4.5f); }
+            g.setColour (col.withAlpha (a * (light ? 0.95f : 0.75f))); g.drawEllipse (c.x - rr, c.y - rr, rr * 2.0f, rr * 2.0f, 1.3f);
+        }
+        g.restoreState();
+    }
+}
+
+// a door: the gap, the leaf swinging to where Open is (a thin sector under it), light spilling out both sides when sound is beside it
+void AtlasMap::drawDoor (juce::Graphics& g, int q)
+{
+    using namespace atview;
+    const auto& P = world.portal[q];
+    const auto c = toScreen (P.x, P.y);
+    const float pop = easeOutBack (appDoor[q].t), open = juce::jlimit (0.0f, 1.0f, openS[q]);
+    const bool hz = P.horizontal;
+    const float half = (float) (0.5 * P.width * sc) * pop, len = half * 2.0f;
+    const juce::Point<float> u = hz ? juce::Point<float> (1, 0) : juce::Point<float> (0, 1), perp = hz ? juce::Point<float> (0, 1) : juce::Point<float> (1, 0);
+    const auto p0 = c - u * half, p1 = c + u * half;
+    // the side the leaf swings into: the room it is "a" of
+    float side = 1.0f;
+    if (P.a >= 0 && P.a < kRooms) { const auto& R = world.room[P.a]; const auto rc = toScreen (R.x + 0.5 * R.w, R.y + 0.5 * R.d); side = ((rc - c).x * perp.x + (rc - c).y * perp.y) > 0 ? 1.0f : -1.0f; }
+    const auto n = perp * side;
+    const bool warp = P.warp;
+    const auto col = warp ? impossible().interpolatedWith (juce::Colour (0xff3a2d55), 1.0f - open) : atui::gold().interpolatedWith (juce::Colour (0xffe06a5a), 1.0f - open);
+    // light and sound leaking through
+    const float act = doorAct[q], leak = open * (0.12f + 0.75f * act);
+    if (leak > 0.03f)
+    {
+        const float depth = std::min (90.0f, 18.0f + len * 1.4f);
+        for (int sd = -1; sd <= 1; sd += 2)
+        {
+            const auto o = c + perp * (float) sd * 0.0f;
+            juce::Rectangle<float> r = hz ? juce::Rectangle<float> (p0.x, sd > 0 ? o.y : o.y - depth, len, depth) : juce::Rectangle<float> (sd > 0 ? o.x : o.x - depth, p0.y, depth, len);
+            const auto tip = c + perp * (float) sd * depth;
+            g.setGradientFill (juce::ColourGradient (col.withAlpha (std::min (0.55f, leak * 0.6f)), c.x, c.y, col.withAlpha (0.0f), tip.x, tip.y, false));
+            g.fillRect (r);
+        }
+    }
+    g.setColour (fab::bg); g.drawLine (p0.x, p0.y, p1.x, p1.y, 7.0f);
+    // the swing: a faint sector from closed to where the leaf is now, and the leaf
+    const float th = open * 1.45f;
+    const auto tipPt = p0 + u * (len * std::cos (th)) + n * (len * std::sin (th));
+    if (open > 0.04f && pop > 0.3f)
+    {
+        scratch.clear(); scratch.startNewSubPath (p0);
+        constexpr int seg = 10;
+        for (int i = 0; i <= seg; ++i) { const float a = th * (float) i / (float) seg; scratch.lineTo (p0 + u * (len * std::cos (a)) + n * (len * std::sin (a))); }
+        scratch.closeSubPath();
+        g.setColour (col.withAlpha (0.10f)); g.fillPath (scratch);
+        g.setColour (col.withAlpha (0.25f)); g.strokePath (scratch, juce::PathStrokeType (0.8f));
+    }
+    g.setColour (col.withAlpha (0.55f)); g.drawLine (p0.x, p0.y, p1.x, p1.y, 3.0f);   // the opening (red when shut)
+    g.setColour (fab::text.withAlpha (0.95f)); g.drawLine (p0.x, p0.y, tipPt.x, tipPt.y, 2.4f);
+    g.setColour (col); g.fillEllipse (p0.x - 2.5f, p0.y - 2.5f, 5.0f, 5.0f);   // the hinge
+    g.setColour (fab::text); g.setFont (fTiny);
+    g.drawText (doorName[q], juce::Rectangle<float> (c.x - 8.0f, c.y - 19.0f, 16.0f, 12.0f), juce::Justification::centred, false);
+}
+
+// while something is dragged: lines to the plan's edges with its coordinates, and a ghost where the mouse is when the grid has pulled it elsewhere
+void AtlasMap::drawGuides (juce::Graphics& g)
+{
+    if (active.kind == kNone || ! moved || panning) return;
+    juce::Point<double> w {};
+    juce::String size;
+    switch (active.kind)
+    {
+        case kListener: w = { typed.getParam (pLisX), typed.getParam (pLisY) }; break;
+        case kSource: w = { typed.getParam (pSource (active.idx, sfX)), typed.getParam (pSource (active.idx, sfY)) }; break;
+        case kWaypoint: w = { typed.getParam (pWay (active.idx, 0)), typed.getParam (pWay (active.idx, 1)) }; break;
+        case kPortal: w = { world.portal[active.idx].x, world.portal[active.idx].y }; break;
+        case kPortalExit: w = { world.portal[active.idx].exitPt.x, world.portal[active.idx].exitPt.y }; break;
+        case kObstacle: { const auto& O = world.obstacle[active.idx]; w = { O.x, O.y }; break; }
+        case kRoomBody: case kRoomW: case kRoomE: case kRoomN: case kRoomS: { const auto& R = world.room[active.idx]; w = { R.x, R.y }; size = juce::String (R.w, 1) + " x " + juce::String (R.d, 1) + " m"; break; }
+        default: return;
+    }
+    const auto p = toScreen (w.x, w.y);
+    const bool light = ! grimoire::slate();
+    g.saveState(); g.reduceClipRegion (viewR.toNearestInt());
+    juce::ScopeGuard restore { [&] { g.restoreState(); } };
+    g.setColour (atui::gold().withAlpha (light ? 0.55f : 0.40f));
+    const float dd[2] = { 3.0f, 4.0f };
+    g.drawDashedLine (juce::Line<float> (viewR.getX(), p.y, viewR.getRight(), p.y), dd, 2, 1.0f);
+    g.drawDashedLine (juce::Line<float> (p.x, viewR.getY(), p.x, viewR.getBottom()), dd, 2, 1.0f);
+    auto edgeLabel = [&] (const juce::String& t, juce::Rectangle<float> r)
+    {
+        g.setColour (fab::bg.withAlpha (0.9f)); g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (atui::goldHi()); g.setFont (fTiny); g.drawText (t, r, juce::Justification::centred, false);
+    };
+    edgeLabel ("x " + juce::String (w.x, 2), juce::Rectangle<float> (juce::jlimit (viewR.getX(), viewR.getRight() - 56.0f, p.x - 28.0f), viewR.getBottom() - 14.0f, 56.0f, 13.0f));
+    edgeLabel ("y " + juce::String (w.y, 2), juce::Rectangle<float> (viewR.getX() + 2.0f, juce::jlimit (viewR.getY(), viewR.getBottom() - 14.0f, p.y - 6.5f), 56.0f, 13.0f));
+    if (size.isNotEmpty()) { const float wd = fSmall.getStringWidthFloat (size) + 14.0f; chip (g, { p.x + wd * 0.5f + 8.0f, p.y + 22.0f }, size, atui::gold(), false); }
+    // the ghost: where the mouse is, when the snap (or a wall's pull) put the thing somewhere else
+    if (active.kind != kRoomBody && active.kind < kRoomW && dragMouse.getDistanceFrom (p) > 6.0f)
+    {
+        g.setColour (atui::goldHi().withAlpha (0.8f)); g.drawEllipse (dragMouse.x - 7.0f, dragMouse.y - 7.0f, 14.0f, 14.0f, 1.2f);
+        g.setColour (atui::gold().withAlpha (0.35f)); g.drawLine (dragMouse.x, dragMouse.y, p.x, p.y, 1.0f);
+    }
+}
+
 //------------------------------------------------------------------------------
 void AtlasMap::paint (juce::Graphics& g)
 {
-    beginClip (g);
+    using namespace atview;
     updateView();
-    grid (g);
+    const bool light = ! grimoire::slate(), mo = sk::motion::on();
+    const juce::uint32 key = fab::bg.getARGB() * 31u + (light ? 1u : 0u);
+    if (key != fontKey) { fontKey = key; fSmall = fab::sans (9.0f, true); fTiny = fab::sans (8.0f, true); fCaps = fab::sans (10.0f, true); }
+    {
+        juce::Colour mc[12]; for (int m = 0; m < 12; ++m) mc[m] = materialColour (m);
+        sprites.ensure (key, light, getWidth(), getHeight(), fab::bg, mc);
+    }
+    if (srcName[0].isEmpty())
+    {
+        for (int s = 0; s < 8; ++s) srcName[s] = kSourceNames[s];
+        for (int r = 0; r < 4; ++r) roomName[r] = juce::String ("ROOM ") + juce::String (r + 1);
+        for (int q = 0; q < 6; ++q) doorName[q] = juce::String (q + 1);
+    }
+    beginClip (g);
+    {   // the plate: gradient, vignette and grid in one image at device resolution
+        const float scale = (float) g.getInternalContext().getPhysicalPixelScaleFactor();
+        const BgKey k { sc, cx, cy, snapStep, getWidth(), getHeight(), key, scale };
+        if (! (k == bgKey) || bgImg.isNull())
+        {
+            bgKey = k;
+            bgImg = juce::Image (juce::Image::ARGB, juce::jmax (1, (int) std::ceil (getWidth() * scale)), juce::jmax (1, (int) std::ceil (getHeight() * scale)), false);
+            juce::Graphics gi (bgImg);
+            gi.addTransform (juce::AffineTransform::scale (scale));
+            gi.setGradientFill (juce::ColourGradient (fab::displayTop, 0.0f, 0.0f, fab::displayBot, 0.0f, (float) getHeight(), false));
+            gi.fillAll();
+            gi.drawImage (sprites.vignette, getLocalBounds().toFloat());
+            grid (gi);
+        }
+        g.saveState(); scratch.clear(); scratch.addRoundedRectangle (getLocalBounds().toFloat(), 8.0f); g.reduceClipRegion (scratch);
+        g.drawImage (bgImg, getLocalBounds().toFloat()); g.restoreState();
+    }
 
     // scale bar and compass
     {
         const double barM = sc * 10.0 > 70.0 ? 10.0 : (sc * 50.0 < 400.0 ? 50.0 : 100.0);
-        const float x = viewR.getX() + 6.0f, y = viewR.getBottom() - 8.0f;
-        g.setColour (fab::dim); g.drawLine (x, y, x + (float) (barM * sc), y, 1.5f); g.setFont (fab::sans (9.0f, true));
-        g.drawText (juce::String ((int) barM) + " m", juce::Rectangle<float> (x + (float) (barM * sc) + 4.0f, y - 7.0f, 40.0f, 12.0f), juce::Justification::centredLeft, false);
-        g.drawText ("N", juce::Rectangle<float> (viewR.getRight() - 24.0f, viewR.getY() + 2.0f, 14.0f, 12.0f), juce::Justification::centred, false);
+        const float x = viewR.getX() + 6.0f, y = viewR.getBottom() - 8.0f, bw = (float) (barM * sc);
+        g.setColour (fab::dim); g.drawLine (x, y, x + bw, y, 1.5f);
+        g.drawVerticalLine ((int) x, y - 3.0f, y + 3.0f); g.drawVerticalLine ((int) (x + bw), y - 3.0f, y + 3.0f);
+        g.setFont (fSmall);
+        g.drawText (juce::String ((int) barM) + " m", juce::Rectangle<float> (x + bw + 4.0f, y - 7.0f, 40.0f, 12.0f), juce::Justification::centredLeft, false);
+        const juce::Point<float> cc (viewR.getRight() - 22.0f, viewR.getY() + 26.0f);   // a small rose: N is the ember
+        g.setColour (fab::dim.withAlpha (0.5f)); g.drawEllipse (cc.x - 10.0f, cc.y - 10.0f, 20.0f, 20.0f, 1.0f);
+        g.drawLine (cc.x - 10.0f, cc.y, cc.x + 10.0f, cc.y, 0.8f); g.drawLine (cc.x, cc.y, cc.x, cc.y + 10.0f, 0.8f);
+        g.setColour (atui::gold()); g.drawLine (cc.x, cc.y - 13.0f, cc.x, cc.y, 2.0f);
+        g.setFont (fSmall); g.drawText ("N", juce::Rectangle<float> (cc.x - 7.0f, cc.y - 26.0f, 14.0f, 12.0f), juce::Justification::centred, false);
     }
 
-    // rooms
+    // rooms: floors with their material, the live reverb as a glow and a pulse at the edges, a little dust that stirs with it
     for (int r = 0; r < kRooms; ++r)
     {
         const auto& R = world.room[r]; if (! R.on) continue;
         const juce::Rectangle<float> box (toScreen (R.x, R.y), toScreen (R.x1(), R.y1()));
-        const float act = haveView ? juce::jlimit (0.0f, 1.0f, view.roomWeight[r]) : 0.0f;
-        g.setColour (materialColour (R.floor).withAlpha (0.14f + 0.12f * act)); g.fillRect (box);
-        if (act > 0.02f) glow (g, box.getCentre(), (float) (0.5 * std::hypot ((double) box.getWidth(), (double) box.getHeight())), atui::gold(), 0.18f * act);
-        g.setColour (materialColour (R.wall).withAlpha (0.95f)); g.drawRect (box, 3.0f);
-        g.setColour (fab::text.withAlpha (0.85f)); g.setFont (fab::sans (10.0f, true));
-        g.drawText (juce::String ("ROOM ") + juce::String (r + 1), box.withHeight (14.0f).translated (6.0f, 3.0f), juce::Justification::centredLeft, false);
-        g.setColour (fab::dim); g.setFont (fab::sans (9.0f, false));
-        g.drawText (juce::String (R.w, 1) + " x " + juce::String (R.d, 1) + " x " + juce::String (R.h, 1) + " m", box.withTrimmedTop (box.getHeight() - 14.0f).translated (6.0f, 0.0f), juce::Justification::centredLeft, false);
+        const float ap = smooth (appRoom[r].t), act = roomS[r];
+        const float breath = mo ? 0.85f + 0.15f * std::sin (simT * 1.6f + (float) r * 1.7f) : 1.0f;
+        {   // the floor: tint and texture in one cached image (rebuilt when the room's size, floor or the skin changes)
+            auto& F = sprites.floor[r]; const int bw = juce::jmax (1, (int) box.getWidth()), bh = juce::jmax (1, (int) box.getHeight());
+            if (F.w != bw || F.h != bh || F.mat != R.floor || F.key != key)
+            {
+                F.w = bw; F.h = bh; F.mat = R.floor; F.key = key; F.img = juce::Image (juce::Image::ARGB, bw, bh, true);
+                juce::Graphics gi (F.img);
+                gi.fillAll (materialColour (R.floor).withAlpha (light ? 0.22f : 0.14f));
+                if (const auto& t = sprites.tile[juce::jlimit (0, 11, R.floor)]; ! t.isNull()) { gi.setTiledImageFill (t, 0, 0, 0.55f); gi.fillAll(); }
+            }
+            g.setOpacity (ap); g.drawImageAt (F.img, (int) box.getX(), (int) box.getY());
+            if (act > 0.01f) { g.setColour (materialColour (R.floor).withAlpha (0.10f * act)); g.fillRect (box); }
+        }
+        if (act > 0.02f)
+        {
+            g.saveState(); g.reduceClipRegion (box.toNearestInt());
+            drawGlowBox (g, box, atui::gold(), (light ? 0.38f : 0.50f) * act * breath);
+            g.restoreState();
+            for (int i = 0; i < 3; ++i) { g.setColour (atui::gold().withAlpha ((0.16f - 0.04f * (float) i) * act * breath)); g.drawRect (box.reduced (2.0f + 2.5f * (float) i), 2.0f); }
+        }
+        if (mo)   // dust in the air: six motes a room on slow loops, quicker when the room rings
+        {
+            for (int i = 0; i < 6; ++i)
+            {
+                const float f = (float) i, tt = moteT[r] * (0.11f + 0.017f * f);
+                const float px = box.getX() + box.getWidth() * (0.5f + 0.44f * std::sin (tt * 1.3f + f * 2.1f + (float) r));
+                const float py = box.getY() + box.getHeight() * (0.5f + 0.42f * std::sin (tt * 0.9f + f * 1.3f + 0.7f * (float) r + 1.0f));
+                const float a = (0.10f + 0.10f * std::sin (tt * 4.0f + f)) * ap;
+                g.setColour (atui::bone().withAlpha (a + 0.1f * act)); g.fillEllipse (px - 1.1f, py - 1.1f, 2.2f, 2.2f);
+            }
+        }
     }
-    // doors
-    for (int q = 0; q < kPortals; ++q)
+
+    drawWaves (g);
+
+    // walls, labels, what is in each room
+    for (int r = 0; r < kRooms; ++r)
     {
-        const auto& P = world.portal[q]; if (! P.on) continue;
-        const auto c = toScreen (P.x, P.y);
-        // along the wall it stands on: horizontal walls (north, south) run east-west
-        bool horizontal = true;
-        for (int r = 0; r < kRooms; ++r) if (world.room[r].on && (std::abs (P.x - world.room[r].x) < 0.45 || std::abs (P.x - world.room[r].x1()) < 0.45) && P.y > world.room[r].y + 0.3 && P.y < world.room[r].y1() - 0.3) horizontal = false;
-        const float half = (float) (0.5 * P.width * sc);
-        const auto col = P.warp ? impossible().interpolatedWith (juce::Colour (0xff3a2d55), (float) (1.0 - P.open))
-                                : atui::gold().interpolatedWith (juce::Colour (0xffe06a5a), (float) (1.0 - P.open));
-        g.setColour (fab::bg); g.drawLine (horizontal ? c.x - half : c.x, horizontal ? c.y : c.y - half, horizontal ? c.x + half : c.x, horizontal ? c.y : c.y + half, 6.0f);
-        g.setColour (col); g.drawLine (horizontal ? c.x - half : c.x, horizontal ? c.y : c.y - half, horizontal ? c.x + half : c.x, horizontal ? c.y : c.y + half, 3.0f);
-        g.setFont (fab::sans (9.0f, true)); g.setColour (fab::text);
-        g.drawText (juce::String (q + 1), juce::Rectangle<float> (c.x - 8.0f, c.y - 18.0f, 16.0f, 12.0f), juce::Justification::centred, false);
+        const auto& R = world.room[r]; if (! R.on) continue;
+        const juce::Rectangle<float> box (toScreen (R.x, R.y), toScreen (R.x1(), R.y1()));
+        const float ap = smooth (appRoom[r].t);
+        g.setColour (fab::bg.withAlpha (0.75f * ap)); g.drawRect (box.expanded (1.5f), 1.5f);
+        g.setColour (materialColour (R.wall).withAlpha (0.95f * ap)); g.drawRect (box, 3.0f);
+        g.setColour (juce::Colours::white.withAlpha ((light ? 0.30f : 0.10f) * ap)); g.drawRect (box.reduced (2.0f), 1.0f);
+        const bool here = haveView && view.lisRoom == r;
+        if (here)   // you stand in this room: corner brackets
+        {
+            const float p = mo ? 0.65f + 0.35f * std::sin (simT * 2.4f) : 1.0f, L = std::min (14.0f, std::min (box.getWidth(), box.getHeight()) * 0.25f);
+            g.setColour (atui::goldHi().withAlpha (0.9f * p));
+            const auto b = box.expanded (5.0f);
+            for (int cx_ = 0; cx_ < 2; ++cx_) for (int cy_ = 0; cy_ < 2; ++cy_)
+            {
+                const float x = cx_ ? b.getRight() : b.getX(), y = cy_ ? b.getBottom() : b.getY(), dx = cx_ ? -L : L, dy = cy_ ? -L : L;
+                g.drawLine (x, y, x + dx, y, 1.8f); g.drawLine (x, y, x, y + dy, 1.8f);
+            }
+        }
+        g.setColour (fab::text.withAlpha (0.88f)); g.setFont (fCaps);
+        g.drawText (roomName[r] + (here ? "  \xc2\xb7  YOU" : ""), box.withHeight (14.0f).translated (7.0f, 4.0f), juce::Justification::centredLeft, false);
+        const double dk[3] = { R.w, R.d, R.h };
+        if (std::memcmp (dk, dimsKey[r], sizeof dk) != 0) { std::memcpy (dimsKey[r], dk, sizeof dk); dims[r] = juce::String (R.w, 1) + " x " + juce::String (R.d, 1) + " x " + juce::String (R.h, 1) + " m"; }
+        g.setColour (fab::dim); g.setFont (fSmall);
+        g.drawText (dims[r], box.withTrimmedTop (box.getHeight() - 15.0f).translated (7.0f, 0.0f), juce::Justification::centredLeft, false);
+        if (box.getWidth() > 120.0f && box.getHeight() > 60.0f)
+        {   // wall, floor and ceiling as three chips; the room's reverb as a bar
+            const int mats[3] = { R.wall, R.floor, R.ceil };
+            for (int i = 0; i < 3; ++i)
+            {
+                const juce::Rectangle<float> chipR (box.getRight() - 12.0f - 12.0f * (float) (2 - i), box.getBottom() - 14.0f, 9.0f, 9.0f);
+                g.setColour (materialColour (mats[i])); g.fillRoundedRectangle (chipR, 2.0f);
+                g.setColour (fab::bg.withAlpha (0.8f)); g.drawRoundedRectangle (chipR, 2.0f, 1.0f);
+            }
+            const juce::Rectangle<float> bar (box.getRight() - 46.0f, box.getY() + 9.0f, 38.0f, 3.5f);
+            g.setColour (fab::faint.withAlpha (0.8f)); g.fillRoundedRectangle (bar, 1.7f);
+            g.setColour (atui::gold()); g.fillRoundedRectangle (bar.withWidth (std::max (2.0f, bar.getWidth() * roomS[r])), 1.7f);
+        }
     }
+
+    // doors
+    for (int q = 0; q < kPortals; ++q) if (world.portal[q].on) drawDoor (g, q);
+
     // impossible doors: the door is violet and ringed, a dashed violet way runs from it to its exit in the other room, which is
     // outlined in violet and says which door opens into it. A pill at the foot of the plan counts them, so it is never missed.
     {
-        const float pulse = 0.5f + 0.5f * std::sin (twistPhase * juce::MathConstants<float>::twoPi);
+        const float pulse = mo ? 0.5f + 0.5f * std::sin (simT * 2.2f) : 0.5f;
         juce::String list; int nWarp = 0;
         for (int q = 0; q < kPortals; ++q)
         {
@@ -368,26 +780,31 @@ void AtlasMap::paint (juce::Graphics& g)
             const juce::Rectangle<float> box (toScreen (T.x, T.y), toScreen (T.x1(), T.y1()));
             g.setColour (impossible().withAlpha (0.07f + 0.05f * pulse)); g.fillRect (box);
             { juce::Path rp; rp.addRectangle (box.reduced (2.0f)); const float dd[2] = { 6.0f, 4.0f }; juce::Path dp; juce::PathStrokeType (2.0f).createDashedStroke (dp, rp, dd, 2); g.setColour (impossible().withAlpha (0.9f)); g.fillPath (dp); }
-            g.setFont (fab::sans (9.0f, true)); g.setColour (impossible());
-            g.drawText (juce::String ("DOOR ") + juce::String (q + 1) + " OPENS HERE", box.withTrimmedTop (16.0f).withHeight (13.0f).translated (6.0f, 0.0f), juce::Justification::centredLeft, false);
-            // the way: a curve that bulges to one side, so it cannot be mistaken for a wall or a path
+            g.setFont (fSmall); g.setColour (impossible());
+            g.drawText (juce::String ("DOOR ") + juce::String (q + 1) + " OPENS HERE", box.withTrimmedTop (18.0f).withHeight (13.0f).translated (7.0f, 0.0f), juce::Justification::centredLeft, false);
+            // the way: a curve that bulges to one side, so it cannot be mistaken for a wall or a path; light runs along it
             const juce::Point<float> mid { 0.5f * (a.x + b.x) + 0.18f * (b.y - a.y), 0.5f * (a.y + b.y) - 0.18f * (b.x - a.x) };
-            juce::Path way; way.startNewSubPath (a); way.quadraticTo (mid, b);
-            const float dd[2] = { 7.0f, 5.0f }; juce::Path dashed; juce::PathStrokeType (2.2f).createDashedStroke (dashed, way, dd, 2);
-            g.setColour (fab::bg); g.strokePath (way, juce::PathStrokeType (4.5f)); g.setColour (impossible()); g.fillPath (dashed);
-            // the ring on the door
+            scratch.clear(); scratch.startNewSubPath (a); scratch.quadraticTo (mid, b);
+            const float dd[2] = { 7.0f, 5.0f }; juce::Path dashed; juce::PathStrokeType (2.2f).createDashedStroke (dashed, scratch, dd, 2);
+            g.setColour (fab::bg); g.strokePath (scratch, juce::PathStrokeType (4.5f)); g.setColour (impossible()); g.fillPath (dashed);
+            if (mo)
+                for (int i = 0; i < 3; ++i)
+                {
+                    const float t = std::fmod (simT * 0.45f + (float) i / 3.0f, 1.0f), mt = 1.0f - t;
+                    const juce::Point<float> pt = a * (mt * mt) + mid * (2.0f * mt * t) + b * (t * t);
+                    drawGlow (g, pt, 9.0f, impossible(), 0.8f * std::sin (t * juce::MathConstants<float>::pi));
+                }
             g.setColour (impossible().withAlpha (0.35f + 0.4f * pulse)); g.drawEllipse (a.x - 10.0f - 3.0f * pulse, a.y - 10.0f - 3.0f * pulse, 20.0f + 6.0f * pulse, 20.0f + 6.0f * pulse, 2.0f);
-            // the exit: a filled ring with the door's number, pulsing
-            glow (g, b, 14.0f + 6.0f * pulse, impossible(), 0.35f);
+            drawGlow (g, b, 18.0f + 8.0f * pulse, impossible(), 0.55f);
             g.setColour (fab::bg); g.fillEllipse (b.x - 9.0f, b.y - 9.0f, 18.0f, 18.0f);
             g.setColour (impossible()); g.drawEllipse (b.x - 9.0f, b.y - 9.0f, 18.0f, 18.0f, 2.4f);
-            g.setFont (fab::sans (10.0f, true)); g.drawText (juce::String (q + 1), juce::Rectangle<float> (b.x - 8.0f, b.y - 7.0f, 16.0f, 14.0f), juce::Justification::centred, false);
+            g.setFont (fCaps); g.drawText (doorName[q], juce::Rectangle<float> (b.x - 8.0f, b.y - 7.0f, 16.0f, 14.0f), juce::Justification::centred, false);
         }
         if (nWarp > 0)
         {
             const juce::Rectangle<float> pill (viewR.getCentreX() - 105.0f, viewR.getBottom() - 25.0f, 210.0f, 18.0f);
             g.setColour (impossible().withAlpha (0.92f)); g.fillRoundedRectangle (pill, 9.0f);
-            g.setColour (juce::Colour (0xff1a1230)); g.setFont (fab::sans (10.0f, true));
+            g.setColour (juce::Colour (0xff1a1230)); g.setFont (fCaps);
             g.drawText (juce::String ("IMPOSSIBLE DOORS ON: ") + list, pill, juce::Justification::centred, false);
         }
     }
@@ -395,65 +812,185 @@ void AtlasMap::paint (juce::Graphics& g)
     for (int o = 0; o < kObstacles; ++o)
     {
         const auto& O = world.obstacle[o]; if (! O.on) continue;
-        const juce::Rectangle<float> box (toScreen (O.x, O.y), toScreen (O.x1(), O.y1()));
-        g.setColour (materialColour (O.mat).withAlpha (0.55f)); g.fillRect (box);
-        g.setColour (materialColour (O.mat)); g.drawRect (box, 1.5f);
-        g.setColour (fab::text.withAlpha (0.8f)); g.setFont (fab::sans (8.0f, true));
-        g.drawText (juce::String (o + 1), box, juce::Justification::centred, false);
+        const float ap = smooth (appObj[o].t);
+        const juce::Rectangle<float> box = juce::Rectangle<float> (toScreen (O.x, O.y), toScreen (O.x1(), O.y1())).withSizeKeepingCentre (std::abs (toScreen (O.x1(), O.y1()).x - toScreen (O.x, O.y).x) * (0.6f + 0.4f * easeOutBack (appObj[o].t)), std::abs (toScreen (O.x1(), O.y1()).y - toScreen (O.x, O.y).y) * (0.6f + 0.4f * easeOutBack (appObj[o].t)));
+        g.setColour (fab::bg.withAlpha (0.55f * ap)); g.fillRect (box.translated (2.5f, 2.5f));   // a soft drop so it stands in the room
+        g.setColour (materialColour (O.mat).withAlpha (0.55f * ap)); g.fillRect (box);
+        if (const auto& t = sprites.tile[juce::jlimit (0, 11, O.mat)]; ! t.isNull()) { g.setTiledImageFill (t, (int) box.getX(), (int) box.getY(), 0.8f * ap); g.fillRect (box); }
+        g.setColour (materialColour (O.mat).withAlpha (ap)); g.drawRect (box, 1.5f);
+        g.setColour (fab::text.withAlpha (0.8f * ap)); g.setFont (fTiny);
+        g.drawText (doorName[o], box, juce::Justification::centred, false);
     }
-    // the path
+    // the path: a dashed line that marches towards the next waypoint, and where you are on it
     if (typed.getParam (pPathOn) > 0.5f)
     {
         const int n = juce::jlimit (2, kWay, (int) std::lround (typed.getParam (pPathCount)));
-        juce::Path pth;
-        for (int w = 0; w < n; ++w) { const auto p = toScreen (typed.getParam (pWay (w, 0)), typed.getParam (pWay (w, 1))); if (w == 0) pth.startNewSubPath (p); else pth.lineTo (p); }
-        const float dash[2] = { 5.0f, 4.0f }; juce::Path d; juce::PathStrokeType (1.4f).createDashedStroke (d, pth, dash, 2);
+        scratch.clear();
+        for (int w = 0; w < n; ++w) { const auto p = toScreen (typed.getParam (pWay (w, 0)), typed.getParam (pWay (w, 1))); if (w == 0) scratch.startNewSubPath (p); else scratch.lineTo (p); }
+        const float dash[2] = { 5.0f, 4.0f }; juce::Path d; juce::PathStrokeType (1.4f).createDashedStroke (d, scratch, dash, 2, juce::AffineTransform(), 1.0f);
         g.setColour (atui::bone().withAlpha (0.8f)); g.fillPath (d);
         for (int w = 0; w < n; ++w)
         {
             const auto p = toScreen (typed.getParam (pWay (w, 0)), typed.getParam (pWay (w, 1)));
-            g.setColour (fab::bg); g.fillEllipse (p.x - 5.0f, p.y - 5.0f, 10.0f, 10.0f); g.setColour (atui::bone()); g.drawEllipse (p.x - 5.0f, p.y - 5.0f, 10.0f, 10.0f, 1.5f);
-            g.setFont (fab::sans (9.0f, true)); g.drawText (juce::String (typed.getParam (pWay (w, 2)), 1) + " s", juce::Rectangle<float> (p.x + 6.0f, p.y - 6.0f, 46.0f, 12.0f), juce::Justification::centredLeft, false);
+            const bool h = (hover.kind == kWaypoint && hover.idx == w) || (sel.kind == kWaypoint && sel.idx == w);
+            g.setColour (fab::bg); g.fillEllipse (p.x - 5.5f, p.y - 5.5f, 11.0f, 11.0f); g.setColour (h ? atui::goldHi() : atui::bone()); g.drawEllipse (p.x - 5.5f, p.y - 5.5f, 11.0f, 11.0f, h ? 2.0f : 1.5f);
+            g.setFont (fTiny); g.drawText (juce::String (w + 1), juce::Rectangle<float> (p.x - 6.0f, p.y - 5.5f, 12.0f, 11.0f), juce::Justification::centred, false);
+            g.setFont (fSmall); g.setColour (atui::bone()); g.drawText (juce::String (typed.getParam (pWay (w, 2)), 1) + " s", juce::Rectangle<float> (p.x + 7.0f, p.y - 6.0f, 46.0f, 12.0f), juce::Justification::centredLeft, false);
         }
     }
-    // the sources
+
+    // the lines from each live source to you: brighter the louder, dotted when the sound has to go through a wall
+    const auto lisP = toScreen (haveView ? view.lisX : typed.getParam (pLisX), haveView ? view.lisY : typed.getParam (pLisY));
+    if (haveView)
+        for (int s = 0; s < kSources; ++s)
+        {
+            if (lvl[s] < 0.03f || typed.getParam (pSource (s, sfOn)) < 0.5f) continue;
+            const auto p = toScreen (typed.getParam (pSource (s, sfX)), typed.getParam (pSource (s, sfY)));
+            g.setColour ((view.src[s].through ? juce::Colour (0xffe06a5a) : atui::gold()).withAlpha (0.05f + 0.22f * lvl[s]));
+            if (view.src[s].through || view.src[s].hops > 0) { const float dd[2] = { 2.0f, 4.0f }; g.drawDashedLine (juce::Line<float> (p, lisP), dd, 2, 1.0f); }
+            else g.drawLine (p.x, p.y, lisP.x, lisP.y, 1.0f);
+        }
+
+    // the sources: a dot, its level as a ring round it (with a peak mark), a glow that follows the level, sparks when it runs hot
     for (int s = 0; s < kSources; ++s)
     {
         if (typed.getParam (pSource (s, sfOn)) < 0.5f) continue;
         const auto p = toScreen (typed.getParam (pSource (s, sfX)), typed.getParam (pSource (s, sfY)));
-        const float lvl = haveView ? juce::jlimit (0.0f, 1.0f, (view.src[s].meterDb + 60.0f) / 60.0f) : 0.0f;
-        const bool live = haveView && view.src[s].active;
-        if (live) glow (g, p, 10.0f + 22.0f * lvl, atui::gold(), 0.15f + 0.5f * lvl);
+        const float L = lvl[s], pop = easeOutBack (appSrc[s].t), rad = 6.5f * pop;
+        const bool live = haveView && view.src[s].active, hot = (hover.kind == kSource && hover.idx == s) || (sel.kind == kSource && sel.idx == s);
+        if (live) drawGlow (g, p, 14.0f + 30.0f * L, atui::gold(), (light ? 0.35f : 0.20f) + 0.55f * L);
+        if (appSrc[s].t < 1.0f && appSrc[s].t > 0.0f) { g.setColour (atui::goldHi().withAlpha (0.6f * (1.0f - appSrc[s].t))); const float rr = 6.0f + 22.0f * appSrc[s].t; g.drawEllipse (p.x - rr, p.y - rr, rr * 2.0f, rr * 2.0f, 1.2f); }
         if (aimShown (s))   // the beam (narrower and brighter the more focused) and the arrow to drag
         {
             const float f = typed.getParam (pAim (s, afFocus)) * 0.01f, a = (float) aimOf (s);
             if (f > 0.0f)
             {
                 const float half = juce::degreesToRadians (120.0f - 90.0f * f), len = kAimR + 30.0f; const auto c = atui::goldHi();
-                juce::Path wedge; wedge.addPieSegment (p.x - len, p.y - len, 2.0f * len, 2.0f * len, a - half, a + half, 0.0f);
-                g.setGradientFill (juce::ColourGradient (c.withAlpha (0.3f + 0.25f * f), p.x, p.y, c.withAlpha (0.03f), p.x + len, p.y, true)); g.fillPath (wedge);
+                scratch.clear(); scratch.addPieSegment (p.x - len, p.y - len, 2.0f * len, 2.0f * len, a - half, a + half, 0.0f);
+                g.setGradientFill (juce::ColourGradient (c.withAlpha (0.3f + 0.25f * f), p.x, p.y, c.withAlpha (0.03f), p.x + len, p.y, true)); g.fillPath (scratch);
+                g.setColour (c.withAlpha (0.35f + 0.3f * L)); g.strokePath (scratch, juce::PathStrokeType (0.8f));   // an aimed source is a cone, like the one you carry
             }
             const auto h = aimHandle (s); const auto col = f > 0.0f ? atui::goldHi() : fab::dim;
             g.setColour (col.withAlpha (0.85f)); g.drawLine (juce::Line<float> (p, h).withShortenedStart (8.0f).withShortenedEnd (4.0f), 1.6f);
-            juce::Path head; head.addTriangle (0.0f, -6.0f, 5.0f, 4.0f, -5.0f, 4.0f); head.applyTransform (juce::AffineTransform::rotation (a).translated (h.x, h.y));
-            g.setColour (col); g.fillPath (head); g.setColour (fab::bg); g.strokePath (head, juce::PathStrokeType (1.0f));
+            scratch.clear(); scratch.addTriangle (0.0f, -6.0f, 5.0f, 4.0f, -5.0f, 4.0f); scratch.applyTransform (juce::AffineTransform::rotation (a).translated (h.x, h.y));
+            g.setColour (col); g.fillPath (scratch); g.setColour (fab::bg); g.strokePath (scratch, juce::PathStrokeType (1.0f));
         }
-        g.setColour (live ? atui::gold() : fab::dim); g.fillEllipse (p.x - 6.0f, p.y - 6.0f, 12.0f, 12.0f);
-        g.setColour (fab::bg); g.setFont (fab::sans (8.0f, true)); g.drawText (kSourceNames[s], juce::Rectangle<float> (p.x - 8.0f, p.y - 6.0f, 16.0f, 12.0f), juce::Justification::centred, false);
-        if (haveView && live && view.src[s].through) { g.setColour (juce::Colour (0xffe06a5a)); g.drawEllipse (p.x - 9.0f, p.y - 9.0f, 18.0f, 18.0f, 1.2f); }
+        // level ring: 270 degrees, open at the bottom
+        const float a0 = -0.75f * juce::MathConstants<float>::pi, sweep = 1.5f * juce::MathConstants<float>::pi, ringR = 11.5f;
+        scratch.clear(); scratch.addCentredArc (p.x, p.y, ringR, ringR, 0.0f, a0, a0 + sweep, true);
+        g.setColour (fab::dim.withAlpha (light ? 0.35f : 0.28f)); g.strokePath (scratch, juce::PathStrokeType (2.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        if (L > 0.01f)
+        {
+            scratch.clear(); scratch.addCentredArc (p.x, p.y, ringR, ringR, 0.0f, a0, a0 + sweep * L, true);
+            g.setColour ((L > 0.92f ? juce::Colour (0xffe06a5a) : (L > 0.75f ? atui::goldHi() : atui::gold())));
+            g.strokePath (scratch, juce::PathStrokeType (2.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        if (peak[s] > 0.03f)
+        {
+            const float ang = a0 + sweep * peak[s];
+            g.setColour (fab::text); g.drawLine (p.x + std::sin (ang) * (ringR - 3.2f), p.y - std::cos (ang) * (ringR - 3.2f), p.x + std::sin (ang) * (ringR + 3.2f), p.y - std::cos (ang) * (ringR + 3.2f), 1.6f);
+        }
+        embers.feed ({ p.x, p.y - ringR }, L, 0.0f, -1.0f, s);
+        // the dot
+        const auto body = live ? atui::gold().interpolatedWith (atui::goldHi(), L) : fab::dim;
+        g.setColour (fab::bg); g.fillEllipse (p.x - rad - 1.5f, p.y - rad - 1.5f, (rad + 1.5f) * 2.0f, (rad + 1.5f) * 2.0f);
+        g.setColour (body); g.fillEllipse (p.x - rad, p.y - rad, rad * 2.0f, rad * 2.0f);
+        if (hot) { g.setColour (atui::goldHi()); g.drawEllipse (p.x - rad - 1.0f, p.y - rad - 1.0f, rad * 2.0f + 2.0f, rad * 2.0f + 2.0f, 1.4f); }
+        g.setColour (light ? juce::Colour (0xfffdf6e6) : fab::bg); g.setFont (fTiny); g.drawText (srcName[s], juce::Rectangle<float> (p.x - 8.0f, p.y - 6.0f, 16.0f, 12.0f), juce::Justification::centred, false);
+        if (haveView && live && view.src[s].through) { g.setColour (juce::Colour (0xffe06a5a)); g.drawEllipse (p.x - 16.0f, p.y - 16.0f, 32.0f, 32.0f, 1.0f); }
     }
-    // you
+
+    // you: a cone of where you face, a halo that swells with what you hear, a trail of footprints that fades
     {
-        const double lx = haveView ? view.lisX : typed.getParam (pLisX), ly = haveView ? view.lisY : typed.getParam (pLisY);
-        const float hd = haveView ? view.heading : 0.0f;
-        const auto p = toScreen (lx, ly);
-        juce::Path tri; tri.addTriangle (0.0f, -11.0f, 7.0f, 7.0f, -7.0f, 7.0f);
-        tri.applyTransform (juce::AffineTransform::rotation (hd).translated (p.x, p.y));
-        g.setColour (fab::text); g.fillPath (tri);
-        g.setColour (fab::bg); g.strokePath (tri, juce::PathStrokeType (1.2f));
-        if (haveView && view.walking) { g.setColour (fab::dim); g.setFont (fab::sans (9.0f, false)); g.drawText (juce::String (view.speed, 1) + " m/s", juce::Rectangle<float> (p.x + 10.0f, p.y + 4.0f, 60.0f, 12.0f), juce::Justification::centredLeft, false); }
+        const float hd = haveView ? view.heading : 0.0f, pop = easeOutBack (appLis.t);
+        const bool lh = hover.kind == kListener || sel.kind == kListener;
+        for (int i = 0; i < stepCount; ++i)
+        {
+            const auto& st = steps[(size_t) i];
+            const float a = juce::jlimit (0.0f, 1.0f, 1.0f - st.age / 7.0f);
+            const auto sp = toScreen (st.x, st.y);
+            scratch.clear(); scratch.addEllipse (-1.7f, -2.8f, 3.4f, 5.6f);
+            scratch.applyTransform (juce::AffineTransform::rotation (st.ang).translated (sp.x, sp.y));
+            g.setColour (fab::text.withAlpha (a * a * 0.55f)); g.fillPath (scratch);
+        }
+        const float cone = juce::jlimit (28.0f, 90.0f, (float) (3.2 * sc)), half = 0.66f;
+        scratch.clear(); scratch.addPieSegment (lisP.x - cone, lisP.y - cone, cone * 2.0f, cone * 2.0f, hd - half, hd + half, 0.0f);
+        g.setGradientFill (juce::ColourGradient (fab::text.withAlpha (light ? 0.34f : 0.26f), lisP.x, lisP.y, fab::text.withAlpha (0.0f), lisP.x + std::sin (hd) * cone, lisP.y - std::cos (hd) * cone, false));
+        g.fillPath (scratch);
+        g.setColour (fab::text.withAlpha (0.28f)); g.strokePath (scratch, juce::PathStrokeType (0.8f));
+        drawGlow (g, lisP, (18.0f + 22.0f * outLvl + (mo ? 2.0f * std::sin (simT * 2.0f) : 0.0f)) * pop, atui::bone(), (light ? 0.45f : 0.35f) + 0.4f * outLvl);
+        scratch.clear(); scratch.addTriangle (0.0f, -12.0f * pop, 7.5f * pop, 8.0f * pop, -7.5f * pop, 8.0f * pop);
+        scratch.applyTransform (juce::AffineTransform::rotation (hd).translated (lisP.x, lisP.y));
+        g.setColour (fab::text); g.fillPath (scratch);
+        g.setColour (fab::bg); g.strokePath (scratch, juce::PathStrokeType (1.4f));
+        if (lh) { g.setColour (atui::goldHi()); g.drawEllipse (lisP.x - 15.0f, lisP.y - 15.0f, 30.0f, 30.0f, 1.2f); }
+        if (haveView && view.walking) { g.setColour (fab::dim); g.setFont (fSmall); g.drawText (juce::String (view.speed, 1) + " m/s", juce::Rectangle<float> (lisP.x + 12.0f, lisP.y + 6.0f, 60.0f, 12.0f), juce::Justification::centredLeft, false); }
     }
-    // what is selected: a gold ring (its numbers are in the panel on the right)
+
+    // a cue between you and one source (hovered, selected, or the loudest while you walk): the distance, what reaches you, and the Doppler shift
+    if (haveView)
+    {
+        int cue = hover.kind == kSource ? hover.idx : (sel.kind == kSource ? sel.idx : -1);
+        if (cue < 0 && view.walking) { float best = 0.08f; for (int s = 0; s < kSources; ++s) if (lvl[s] > best) { best = lvl[s]; cue = s; } }
+        if (cue >= 0 && typed.getParam (pSource (cue, sfOn)) > 0.5f)
+        {
+            const auto& sv = view.src[cue];
+            const auto sp = toScreen (typed.getParam (pSource (cue, sfX)), typed.getParam (pSource (cue, sfY)));
+            const float dd[2] = { 4.0f, 3.0f };
+            g.setColour (atui::goldHi().withAlpha (0.8f)); g.drawDashedLine (juce::Line<float> (lisP, sp), dd, 2, 1.2f);
+            juce::String t = juce::String (srcName[cue]) + "  " + juce::String (sv.distance, 1) + " m  " + juce::String (juce::roundToInt (sv.directDb)) + " dB";
+            if (sv.hops > 0) t += "  via " + juce::String (sv.hops) + (sv.hops == 1 ? " door" : " doors");
+            else if (sv.through) t += "  through a wall";
+            if (view.walking && typed.getParam (pDoppler) > 0.5f)
+            {
+                const float dx = (float) (typed.getParam (pSource (cue, sfX))) - view.lisX, dy = (float) (typed.getParam (pSource (cue, sfY))) - view.lisY, dl = std::max (0.01f, std::hypot (dx, dy));
+                const float lv = std::hypot (lisVel.x, lisVel.y), sp_ = view.speed > 0.05f && lv > 0.05f ? view.speed / lv : 0.0f;   // the engine's speed, along the way you are moving
+                const float vr = (lisVel.x * dx + lisVel.y * dy) / dl * sp_;   // m/s towards the source
+                const float cents = 1200.0f * std::log2 (1.0f + juce::jlimit (-40.0f, 40.0f, vr) / 343.0f);
+                if (std::abs (cents) > 1.5f) t += juce::String ("  ") + (cents > 0 ? "+" : "") + juce::String (juce::roundToInt (cents)) + " c";
+            }
+            chip (g, { 0.5f * (lisP.x + sp.x), 0.5f * (lisP.y + sp.y) }, t, atui::goldHi());
+        }
+    }
+
+    // rings where something was added or a door was thrown
+    for (const auto& rp : ripples)
+    {
+        const auto c = toScreen (rp.x, rp.y);
+        const float u = rp.age, rr = 8.0f + 46.0f * (1.0f - (1.0f - u) * (1.0f - u));
+        g.setColour ((rp.kind == 1 ? impossible() : atui::goldHi()).withAlpha (0.8f * (1.0f - u))); g.drawEllipse (c.x - rr, c.y - rr, rr * 2.0f, rr * 2.0f, 1.8f * (1.0f - u) + 0.4f);
+    }
+
+    // what the pointer is over: a soft halo (and how to use it); what is selected: a ring that breathes
+    if (hover.kind != kNone && active.kind == kNone && hoverAmt > 0.02f)
+    {
+        juce::Rectangle<float> r; bool circle = true;
+        switch (hover.kind)
+        {
+            case kRoomBody: case kRoomW: case kRoomE: case kRoomN: case kRoomS: { const auto& R = world.room[hover.idx]; r = juce::Rectangle<float> (toScreen (R.x, R.y), toScreen (R.x1(), R.y1())); circle = false; break; }
+            case kObstacle: { const auto& O = world.obstacle[hover.idx]; r = juce::Rectangle<float> (toScreen (O.x, O.y), toScreen (O.x1(), O.y1())).expanded (3.0f); circle = false; break; }
+            case kPortal: case kPortalJamb: { const auto c = toScreen (world.portal[hover.idx].x, world.portal[hover.idx].y); r = juce::Rectangle<float> (c.x - 14.0f, c.y - 14.0f, 28.0f, 28.0f); break; }
+            case kPortalExit: { const auto c = toScreen (world.portal[hover.idx].exitPt.x, world.portal[hover.idx].exitPt.y); r = juce::Rectangle<float> (c.x - 16.0f, c.y - 16.0f, 32.0f, 32.0f); break; }
+            case kSource: { const auto c = toScreen (typed.getParam (pSource (hover.idx, sfX)), typed.getParam (pSource (hover.idx, sfY))); r = juce::Rectangle<float> (c.x - 16.0f, c.y - 16.0f, 32.0f, 32.0f); break; }
+            case kWaypoint: { const auto c = toScreen (typed.getParam (pWay (hover.idx, 0)), typed.getParam (pWay (hover.idx, 1))); r = juce::Rectangle<float> (c.x - 12.0f, c.y - 12.0f, 24.0f, 24.0f); break; }
+            case kListener: r = juce::Rectangle<float> (lisP.x - 16.0f, lisP.y - 16.0f, 32.0f, 32.0f); break;
+            default: break;
+        }
+        if (! r.isEmpty())
+        {
+            if (circle) { drawGlow (g, r.getCentre(), r.getWidth() * 0.9f, atui::goldHi(), 0.7f * hoverAmt); g.setColour (atui::goldHi().withAlpha (0.5f * hoverAmt)); g.drawEllipse (r.reduced (3.0f), 1.0f); }
+            else { g.setColour (atui::goldHi().withAlpha (0.07f * hoverAmt)); g.fillRect (r); }
+            if (hover.kind == kRoomW || hover.kind == kRoomE || hover.kind == kRoomN || hover.kind == kRoomS)   // the edge you would take
+            {
+                const auto& R = world.room[hover.idx]; const auto a = toScreen (R.x, R.y), b = toScreen (R.x1(), R.y1());
+                g.setColour (atui::goldHi().withAlpha (0.95f * hoverAmt));
+                if (hover.kind == kRoomW) g.drawLine (a.x, a.y, a.x, b.y, 4.0f); else if (hover.kind == kRoomE) g.drawLine (b.x, a.y, b.x, b.y, 4.0f);
+                else if (hover.kind == kRoomN) g.drawLine (a.x, a.y, b.x, a.y, 4.0f); else g.drawLine (a.x, b.y, b.x, b.y, 4.0f);
+            }
+            if (hover.kind == kPortal) chip (g, { toScreen (world.portal[hover.idx].x, world.portal[hover.idx].y).x, toScreen (world.portal[hover.idx].x, world.portal[hover.idx].y).y - 14.0f }, world.portal[hover.idx].open > 0.5 ? "click: close  \xc2\xb7  wheel: open amount" : "click: open  \xc2\xb7  wheel: open amount", atui::gold());
+            else if (hover.kind == kListener && haveView) chip (g, { lisP.x, lisP.y - 12.0f }, juce::String (view.walking ? "walking " + juce::String (view.speed, 1) + " m/s" : "standing") + (view.lisRoom < kRooms ? "  in room " + juce::String (view.lisRoom + 1) : juce::String ("  outdoors")), atui::gold());
+        }
+    }
     {
         juce::Rectangle<float> r; bool circle = false;
         switch (sel.kind)
@@ -462,34 +999,41 @@ void AtlasMap::paint (juce::Graphics& g)
             case kObstacle: { const auto& O = world.obstacle[sel.idx]; r = juce::Rectangle<float> (toScreen (O.x, O.y), toScreen (O.x1(), O.y1())).expanded (4.0f); break; }
             case kPortal: case kPortalJamb: { const auto c = toScreen (world.portal[sel.idx].x, world.portal[sel.idx].y); r = juce::Rectangle<float> (c.x - 13.0f, c.y - 13.0f, 26.0f, 26.0f); circle = true; break; }
             case kPortalExit: { const auto c = toScreen (world.portal[sel.idx].exitPt.x, world.portal[sel.idx].exitPt.y); r = juce::Rectangle<float> (c.x - 15.0f, c.y - 15.0f, 30.0f, 30.0f); circle = true; break; }
-            case kSource: { const auto c = toScreen (typed.getParam (pSource (sel.idx, sfX)), typed.getParam (pSource (sel.idx, sfY))); r = juce::Rectangle<float> (c.x - 12.0f, c.y - 12.0f, 24.0f, 24.0f); circle = true; break; }
+            case kSource: { const auto c = toScreen (typed.getParam (pSource (sel.idx, sfX)), typed.getParam (pSource (sel.idx, sfY))); r = juce::Rectangle<float> (c.x - 18.0f, c.y - 18.0f, 36.0f, 36.0f); circle = true; break; }
             case kWaypoint: { const auto c = toScreen (typed.getParam (pWay (sel.idx, 0)), typed.getParam (pWay (sel.idx, 1))); r = juce::Rectangle<float> (c.x - 11.0f, c.y - 11.0f, 22.0f, 22.0f); circle = true; break; }
-            case kListener: { const auto c = toScreen (haveView ? view.lisX : typed.getParam (pLisX), haveView ? view.lisY : typed.getParam (pLisY)); r = juce::Rectangle<float> (c.x - 14.0f, c.y - 14.0f, 28.0f, 28.0f); circle = true; break; }
+            case kListener: { r = juce::Rectangle<float> (lisP.x - 17.0f, lisP.y - 17.0f, 34.0f, 34.0f); circle = true; break; }
             default: break;
         }
         if (! r.isEmpty())
         {
-            g.setColour (atui::goldHi().withAlpha (0.9f));
-            if (circle) g.drawEllipse (r, 1.6f);
-            else { const float dd[2] = { 6.0f, 3.0f }; juce::Path rp; rp.addRectangle (r); juce::Path dp; juce::PathStrokeType (1.6f).createDashedStroke (dp, rp, dd, 2); g.fillPath (dp); }
+            const float br = mo ? 0.5f + 0.5f * std::sin (simT * 3.0f) : 1.0f;
+            g.setColour (atui::goldHi().withAlpha (0.55f + 0.4f * br));
+            if (circle) g.drawEllipse (r.expanded (br * 1.2f), 1.6f);
+            else
+            {
+                const float dd[2] = { 6.0f, 3.0f }; juce::Path rp; rp.addRectangle (r); juce::Path dp;
+                juce::PathStrokeType (1.6f).createDashedStroke (dp, rp, dd, 2, juce::AffineTransform(), 1.0f); g.fillPath (dp);
+            }
         }
     }
+    drawGuides (g);
+    embers.draw (g, atui::goldHi(), atui::gold());
     g.setColour (fab::dim); g.setFont (fab::sans (10.0f, false));
     g.drawText (status(), juce::Rectangle<float> (viewR.getX() + 6.0f, viewR.getY() + 1.0f, viewR.getWidth() - 40.0f, 14.0f), juce::Justification::centredLeft, true);   // (1.18.0: under the toolbar; the buttons covered it)
     endClip (g);
 }
-
 //------------------------------------------------------------------------------
 void AtlasMap::mouseMove (const juce::MouseEvent& e)
 {
-    updateView(); hover = hitTest (e.position);
+    updateView(); mousePos = e.position;
+    { const auto nh = hitTest (e.position); if (nh.kind != hover.kind || nh.idx != hover.idx) hoverAmt = 0.0f; hover = nh; }
     setMouseCursor (hover.kind == kNone ? juce::MouseCursor::NormalCursor : (hover.kind == kRoomW || hover.kind == kRoomE || (hover.kind == kPortalJamb && world.portal[hover.idx].horizontal) ? juce::MouseCursor::LeftRightResizeCursor
                     : (hover.kind == kRoomN || hover.kind == kRoomS || hover.kind == kPortalJamb ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::DraggingHandCursor)));
 }
 
 void AtlasMap::mouseDown (const juce::MouseEvent& e)
 {
-    updateView(); active = hitTest (e.position); moved = false; panning = false;
+    updateView(); active = hitTest (e.position); moved = false; panning = false; dragMouse = e.position;
     if (e.mods.isPopupMenu()) { removeHit (active); active = {}; return; }   // right-click removes what is under it
     if (active.kind == kNone)
     {   // the empty plan: a click selects nothing, a drag moves the view
@@ -531,7 +1075,8 @@ void AtlasMap::mouseDown (const juce::MouseEvent& e)
 
 void AtlasMap::mouseDrag (const juce::MouseEvent& e)
 {
-    if (panning) { cx = panC0.x - (e.position.x - panFrom.x) / sc; cy = panC0.y - (e.position.y - panFrom.y) / sc; return; }
+    dragMouse = e.position;
+    if (panning) { cx = panC0.x - (e.position.x - panFrom.x) / sc; cy = panC0.y - (e.position.y - panFrom.y) / sc; tcx = cx; tcy = cy; tsc = sc; easeView = false; return; }
     if (active.kind == kNone) return;
     if (e.getDistanceFromDragStart() > 3) moved = true;
     if (! moved) return;
@@ -630,6 +1175,7 @@ void AtlasMap::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheel
     const auto before = toWorld (e.position);
     sc = juce::jlimit (0.4, 300.0, sc * std::exp ((double) w.deltaY * 1.1));
     cx = before.x - (e.position.x - viewR.getCentreX()) / sc; cy = before.y - (e.position.y - viewR.getCentreY()) / sc;
+    tsc = sc; tcx = cx; tcy = cy; easeView = false;
     repaint();
 }
 
@@ -802,10 +1348,7 @@ void AtlasMap::addDoor()
 // the plan's look and gestures (what a kit MapBase gave the old window)
 void AtlasMap::beginClip (juce::Graphics& g)
 {
-    juce::Path clip; clip.addRoundedRectangle (getLocalBounds().toFloat(), 8.0f);
-    g.saveState(); g.reduceClipRegion (clip);
-    g.setGradientFill (juce::ColourGradient (fab::displayTop, 0.0f, 0.0f, fab::displayBot, 0.0f, (float) getHeight(), false));
-    g.fillAll();
+    g.saveState(); g.reduceClipRegion (getLocalBounds().reduced (1));   // (a plain rectangle: a rounded clip makes every later draw slower; the plate image carries the round corners)
 }
 void AtlasMap::endClip (juce::Graphics& g)
 {
@@ -815,17 +1358,11 @@ void AtlasMap::endClip (juce::Graphics& g)
 void AtlasMap::grid (juce::Graphics& g)
 {
     // a line every ten metres (and fainter every five when zoomed in)
-    g.setColour (fab::faint.withAlpha (0.5f));
+    g.setColour (fab::faint.withAlpha (grimoire::slate() ? 0.5f : 0.30f));
     const auto a = toWorld (viewR.getTopLeft()), b = toWorld (viewR.getBottomRight());
     const double step = (snapStep > 0.0 && sc * snapStep >= 7.0) ? snapStep : (sc * 10.0 > 40.0 ? 5.0 : 10.0);
     for (double x = std::floor (a.x / step) * step; x <= b.x; x += step) { const float px = toScreen (x, 0).x; g.drawVerticalLine ((int) px, viewR.getY(), viewR.getBottom()); }
     for (double y = std::floor (a.y / step) * step; y <= b.y; y += step) { const float py = toScreen (0, y).y; g.drawHorizontalLine ((int) py, viewR.getX(), viewR.getRight()); }
-}
-void AtlasMap::glow (juce::Graphics& g, juce::Point<float> p, float radius, juce::Colour c, float alpha)
-{
-    if (alpha <= 0.005f) return;
-    g.setGradientFill (juce::ColourGradient (c.withAlpha (juce::jlimit (0.0f, 1.0f, alpha)), p.x, p.y, c.withAlpha (0.0f), p.x + radius, p.y, true));
-    g.fillEllipse (p.x - radius, p.y - radius, radius * 2.0f, radius * 2.0f);
 }
 void AtlasMap::dragBegin (int a, int b)
 {
