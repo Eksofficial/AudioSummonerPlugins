@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.9.0 |
 | | |  |  |
-| | | Atlas | 1.20.1 |
+| | | Atlas | 1.21.0 |
 | | | Cataclysm | 2.5.0 |
 | | | Orbit | 1.5.0 |
 | | | Gallows | 1.0.1 |
@@ -513,6 +513,14 @@ Agents audited Trim, Scour, Crema, Throng, Thud, Blinkstep, Gurdy, Ashes and For
 - **Warband 2.2.1** (review): the engine's bank generation is read from the bank it takes (a bank could be freed while still read after rapid drops); getTailLengthSeconds uses a lock-free recruit count. Open: rebuildBank still resamples under bankLock.
 - **Apothecary 1.10.1** (review): a side effect needs a rise of 3 dB (was 1.5), so a programme change in the 10 s check no longer makes Auto Doctor revert a good fix.
 - **DownmixCheck 1.15.1** (review): a new issue counts as a side effect of a fix only if its badness is at least 1 and it is not another face of the same polarity fault (phase, mono, cancel). Open: in Bypass the flip toggle reads 0.
+
+### Atlas 1.21.0 (2026-12-22): rooms feed each other, CPU
+Synthetic tests only; nothing was heard or run in a host.
+- **Three opt-in controls in ROOMS** (default off; with them off all 50 existing scenes render bit for bit as before):
+  **Coupling** (0 to 100 %): a room's reverb power flows through open doors into its neighbours, so a closet off a cathedral rings and a dead room beside a live one gets a second, slower decay (closet next to a 22 s hall: late T60 24 s, early slope still 0.29 s; bounded).
+  **Tail Position** (0 to 100 %): the tail leans towards open doors and reflective walls from where you stand and face (total energy -0.95 to +0.78 dB across a room).
+  **Routes** (1 to 3): a room's tail reaches you by up to three door routes, summed as power (two equal doors +2.87 dB). Two new scenes: Closet off the Cathedral, Two Doors, Two Ways.
+- **CPU**: 17 % fewer instructions on the heavy scene at 96 kHz (control step -55 %). Target (worst block under half of real time at 96 kHz) not met: the reverb (Hollow) is about 60 % of the cost. With all three new controls on, the busiest scene at 96 kHz is about 1.2 times real time worst case (58 % at 48 kHz); Coupling is the cost, as it wakes rooms that would otherwise idle.
 
 ### Atlas 1.20.1 (2026-12-22): room link read-back
 Plugin-side audit (`tests/atlas_plugin_test.cpp`, synthetic only; not built for a DAW, not heard). The room link reads back what it applied (`AtlasRoomShare.h`): a size clamped to Atlas's range, or Source 1 or the listener outside Room 1, was published to Masonry and Hollow as a different room (34 of 60 test rooms, now 0). One NaN parameter (a host or Puppeteer overshoot) no longer poisons the engine for good (`kSanitizeInput`, 15 of 16 parameters recover; a NaN Facing is fixed by 1.20.0's `reset()`). Help for Object Density and Keep Level showed the impossible-door text (already fixed on main). Open: sessions from before 1.7.0 load with Keep Level on.
