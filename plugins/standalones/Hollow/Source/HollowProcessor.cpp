@@ -518,6 +518,11 @@ void HollowAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce:
     for (int i = 0; i < juce::jmin (numOut, buffer.getNumChannels()); ++i)
         ch[i] = buffer.getWritePointer (i);
 
+    // a bad sample (NaN or infinity) from the plugin before this one becomes silence: it stayed in the headphone filters until a reload
+    for (int c = 0; c < nIn; ++c)
+        for (int n = 0; n < numSamples; ++n)
+            if (! std::isfinite (ch[c][n])) ch[c][n] = 0.0f;
+
     for (int s0 = 0; s0 < numSamples; s0 += chunk)
     {
         const int len = juce::jmin (chunk, numSamples - s0);

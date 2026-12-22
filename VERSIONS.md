@@ -114,13 +114,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.15.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.1 | | |
-| Masonry | 1.23.0 | | |
-| Hollow | 1.22.1 | | |
+| Masonry | 1.23.1 | | |
+| Hollow | 1.22.2 | | |
 | Pan71 | 1.13.0 | Sieve | 1.13.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Hollow 1.22.2 and Masonry 1.23.1 (2026-12-22): a bad sample no longer breaks the headphone render
+- A single NaN or infinite sample from the plugin before it, with Headphone Preview (or "Headphones, dry too" on a stereo track) on, got into the headphone filters and the output stayed broken until the plugin was loaded again. Both now turn such a sample into silence as it comes in. Everything else sounds the same.
+- From a quick bug check of Hollow, Masonry and Atlas: random settings, rooms, block sizes and sample rates under the address and undefined-behaviour sanitizers (synthetic sound), and Hollow's longest tails held at full level for 40 s. No other fault found; Atlas is unchanged. New check in `Hollow/tests/link_test.cpp`, on the real processors.
 
 ### Atlas 1.23.2 (2026-12-22): every voice runs 32 samples at a time (same output bit for bit)
 - The engine worked through all its voices (about 145 in a full scene) for each sample; now each voice runs a stretch of up to 32 samples in one go, its delay reads two at a time. On a cloud machine, heavy scene at 96 kHz: mean 40 to 32 % of real time; with Coupling, Tail Position and Routes on: 59 to 52 %.
