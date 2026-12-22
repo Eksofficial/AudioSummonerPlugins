@@ -10,6 +10,9 @@
 #include <random>
 using namespace atl;
 
+#ifndef ATL_FRAMES
+#define ATL_FRAMES 1   // 0: one sample at a time (engines before 1.23.2)
+#endif
 #ifndef ATL_HAVE_ROOMS2
 #define ATL_HAVE_ROOMS2 0
 #endif
@@ -68,11 +71,21 @@ int main (int argc, char** argv)
             if (! std::getenv ("ATL_STATIC_DOORS")) for (int qd = 0; qd < kPortals; ++qd) q[(size_t) pPortal (qd, qfOpen)] = (float) (50.0 + 50.0 * std::sin (t * (1.0 + 0.3 * qd)));
             const auto t0 = std::chrono::steady_clock::now();
             d.setParams (q.data());
+           #if ATL_FRAMES
+            for (int i = 0; i < block; i += 32)   // as the plug-in calls it since 1.23.2
+            {
+                double fi[8 * 32], fo[8 * 32]; const int m = std::min (32, block - i);
+                for (int c = 0; c < 8 * m; ++c) fi[c] = 0.1 * u (rng);
+                d.processFrames (fi, 8, fo, m);
+            }
+            (void) in; (void) out;
+           #else
             for (int i = 0; i < block; ++i)
             {
                 for (int c = 0; c < 8; ++c) in[c] = 0.1 * u (rng);
                 d.processMulti (in, 8, out);
             }
+           #endif
             const double dt = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / ((double) block / sr);
             if (rep == 0) times.push_back (dt); else times[bi] = std::min (times[bi], dt);
         }

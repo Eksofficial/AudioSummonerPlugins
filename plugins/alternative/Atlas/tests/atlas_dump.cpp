@@ -26,6 +26,8 @@ int main (int argc, char** argv)
         const long long n = (long long) (secs * sr);
         std::vector<float> o; o.reserve ((size_t) n * 8);
         double in[8], out[8];
+        const int frames = std::getenv ("ATL_FRAMES") ? std::min (256, std::atoi (std::getenv ("ATL_FRAMES"))) : 0; int fn = 0;
+        std::vector<double> fi (8 * 256), fo (8 * 256);
         for (long long i = 0; i < n; ++i)
         {
             if (i % 256 == 0)
@@ -40,8 +42,9 @@ int main (int argc, char** argv)
             }
             const double env = std::fmod ((double) i / sr, 1.0) < 0.5 ? 1.0 : 0.15;
             for (int c = 0; c < 8; ++c) in[c] = 0.2 * env * u (rng);
-            d.processMulti (in, 8, out);
-            for (int c = 0; c < 8; ++c) o.push_back ((float) out[c]);
+            if (! frames) { d.processMulti (in, 8, out); for (int c = 0; c < 8; ++c) o.push_back ((float) out[c]); continue; }
+            for (int c = 0; c < 8; ++c) fi[(size_t) (8 * fn + c)] = in[c];   // ATL_FRAMES=n: the same through processFrames, in runs of up to n (cut at every setParams)
+            if (++fn == frames || (i + 1) % 256 == 0 || i + 1 == n) { d.processFrames (fi.data(), 8, fo.data(), fn); for (int c = 0; c < 8 * fn; ++c) o.push_back ((float) fo[(size_t) c]); fn = 0; }
         }
         char name[512]; std::snprintf (name, sizeof name, "%s/%03zu.f32", dir.c_str(), k);
         FILE* f = std::fopen (name, "wb"); if (f) { std::fwrite (o.data(), 4, o.size(), f); std::fclose (f); }

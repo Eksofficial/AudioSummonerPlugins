@@ -38,6 +38,8 @@
 // Optional: processMulti (const double* in, int numIn, double* out): the engine gets every
 // input channel in kit order (L R C LFE Ls Rs Lsr Rsr; numIn = 1, 2, 6 or 8) instead of the
 // stereo fold, and process() is not called (Exorcist: per-channel cleanup with linked detection).
+// Optional, with processMulti: processFrames (const double* in, int numIn, double* out, int count): the same for a run of up to 32
+// samples (8 numbers a sample in both), for engines that are cheaper that way (Atlas).
 // Optional: sidechain (const double* sc, int numSc): the plugin gets a second input bus
 // "Sidechain" (mono or stereo, the host may disable it) and the engine is handed its samples
 // (numSc = 0 when the bus is off) once per sample, just before process() / processMulti();
@@ -271,6 +273,12 @@ namespace sk
     template <class D, class = void> struct HasProcessMulti : std::false_type {};
     template <class D>
     struct HasProcessMulti<D, std::void_t<decltype (std::declval<D&>().processMulti ((const double*) nullptr, 2, (double*) nullptr))>> : std::true_type {};
+
+    // Can the engine take several samples at once? (optional Dsp::processFrames (in, numIn, out, count): 8 numbers a sample in both, the same result as
+    // processMulti called count times.) The kit then hands it runs of up to 32 samples, never across a change of parameters. Not used with MIDI or a sidechain.
+    template <class D, class = void> struct HasProcessFrames : std::false_type {};
+    template <class D>
+    struct HasProcessFrames<D, std::void_t<decltype (std::declval<D&>().processFrames ((const double*) nullptr, 2, (double*) nullptr, 1))>> : std::true_type {};
 
     // Opt-in: a Traits type with `static constexpr bool kAllLayouts = true;` (and an engine with processMulti) takes the host's
     // own layouts, input = output: LFE only, mono, stereo, quad (L R Ls Rs), 5.0, 5.1 and 7.1. Channels are placed by type, not by
@@ -674,6 +682,12 @@ namespace sk
             [[maybe_unused]] float linkPkIn = 0.0f, linkPkOut = 0.0f;
             [[maybe_unused]] double distT = 0.0;
             if constexpr (HasGameDistance<T>::value) distT = juce::jlimit (0.0, 1.0, (double) (linked ? vMod : v)[T::kGameDistance] / 100.0);
+            // engines with processFrames: the run of samples in work (see below)
+            constexpr bool kFrames = HasProcessFrames<Dsp>::value && HasProcessMulti<Dsp>::value && ! HasSidechain<Dsp>::value
+                                     && ! ((IsInstrument<T>::value || TakesMidi<T>::value) && HasMidi<Dsp>::value);
+            constexpr int kRun = 32;
+            static_assert (! HasLink<T>::value || sk::link::kSub % kRun == 0, "a run may not cross a modulation step");
+            [[maybe_unused]] double frIn[kFrames ? kRun * sk::MaxOut : 1], frOut[kFrames ? kRun * sk::MaxOut : 1];
             for (int i = 0; i < n; ++i)
             {
                 if constexpr (HasLink<T>::value)
@@ -718,7 +732,30 @@ namespace sk
                     const int monMode = HasBinaural<T>::value ? monitor.load (std::memory_order_relaxed) : 0;
                     const bool bin = monMode != sk::mon::off;
                     if (monMode != lastMonitor) { binHead.reset(); lastMonitor = monMode; }
-                    dsp.processMulti (inK, bin && outCh <= 2 ? 8 : (layoutMultiN > 0 ? layoutMultiN : inUse), out);   // BIN on a stereo host: virtual 7.1
+                    const int numK = bin && outCh <= 2 ? 8 : (layoutMultiN > 0 ? layoutMultiN : inUse);   // BIN on a stereo host: virtual 7.1
+                    if constexpr (kFrames)
+                    {
+                        const int at = i % kRun;
+                        if (at == 0)   // the next run: its inputs are read before any of its outputs are written over them
+                        {
+                            const int m = juce::jmin (kRun, n - i);
+                            for (int j = 0; j < m; ++j)
+                            {
+                                double* f = frIn + sk::MaxOut * j;
+                                for (int c = 0; c < sk::MaxOut; ++c) f[c] = 0.0;
+                                for (int c = 0; c < inUse; ++c)
+                                {
+                                    float x = ch[c][i + j];
+                                    if constexpr (SanitizesInput<T>::value) if (! std::isfinite (x)) x = 0.0f;
+                                    if (inKit[c] >= 0) f[inKit[c]] = x;
+                                }
+                            }
+                            dsp.processFrames (frIn, numK, frOut, m);
+                        }
+                        for (int k = 0; k < sk::MaxOut; ++k) out[k] = frOut[sk::MaxOut * at + k];
+                    }
+                    else
+                        dsp.processMulti (inK, numK, out);
                     if constexpr (HasGameDistance<T>::value) distStage.process (out, distT);
                     if (bin)
                     {

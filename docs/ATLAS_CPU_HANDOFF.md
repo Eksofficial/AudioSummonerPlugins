@@ -14,6 +14,7 @@ Lower Atlas's CPU, above all at 96 kHz with many sources and Coupling, Tail Posi
 - Atlas 1.21.0: per-room surface tables, image hash, voice caches (total instructions -17 %).
 - Hollow 1.22.1 / Atlas 1.21.1: Hollow's line filters, Hadamard and speaker taps in SSE2/NEON. Hollow about 30 % faster.
 - Atlas 1.23.1: voice smoothing and panning in SSE2/NEON. About 3 to 5 %.
+- Atlas 1.23.2: voices run in stretches of up to 32 samples (`processFrames`, `renderStretch`, `runVoice`, `readRun`), called by the kit in runs of 32. See "1.23.2" at the end; the table under "Where the time goes" and ideas 1 and 2 are out of date.
 - Note: another session released Atlas 1.22.0 and 1.23.0 the same day (Coupling now carries the sound, not noise; objects absorb the tail; new main screen). Check `git log origin/main` before starting.
 
 ## Where the time goes (cycle counters, 96 kHz; measured just before Atlas 1.22.0, so the all-three column may have moved)
@@ -60,3 +61,20 @@ mkdir /tmp/before /tmp/after
 python3 -I plugins/alternative/Atlas/tests/atlas_cmp.py /tmp/before /tmp/after   # wants "identical: 52"
 ```
 Tests: `atlas_test`, `atlas_regress`, `atlas_rooms2`, `atlas_plugin_test` (same folder, same flags, add `-lpthread`); Hollow's in `plugins/standalones/Hollow/tests/` (also `-I Common/Source`). All pass at 1.23.1 / 1.22.1, with `ray_test`. Everything is synthetic; nothing was run in a DAW or on ARM.
+
+## 1.23.2 (2026-12-22)
+Seven alternating single runs of 2 s, best / median, per cent of real time, 1.23.1 against 1.23.2:
+
+| | mean before | mean after |
+|---|---|---|
+| 48 kHz heavy | 19.4 / 20.3 | 15.8 / 16.0 |
+| 96 kHz heavy | 39.9 / 41.1 | 32.2 / 34.2 |
+| 96 kHz heavy, all three | 59.2 / 59.7 | 51.6 / 56.5 |
+
+Worst block at 96 kHz (each block's fastest of four runs, two tries): heavy 65 / 65 before, 32 / 37 after; all three 60 / 71 before, 57 / 53 after. The machine is noisy: only the best of several runs means much. The target (worst under 50 %) is met for heavy and just missed with all three on.
+
+- **Idea 1 (fewer voices) gains nothing where it matters**: in the heavy scene 3 % of the voices are more than 30 dB under the sum of all (9 % with all three on). In the ordinary scene, which is cheap already, 38 %.
+- **Idea 2** is done for the reads (two at a time). The low-passes still run one voice at a time; two voices side by side would be the next bit-identical step.
+- With all three on, most of the rest is the rooms' reverbs. Idea 4 (8 lines in rooms you are not in) is the one left with a gain there, and it changes the sound: ask first.
+- `atlas_cpu.cpp` now calls `processFrames`; build with `-DATL_FRAMES=0` for engines before 1.23.2. `atlas_dump` takes `ATL_FRAMES=37` to render through `processFrames`.
+- ARM: `aarch64-linux-gnu-g++ -static -ffp-contract=off` and `qemu-aarch64-static` (apt) run the tests here.

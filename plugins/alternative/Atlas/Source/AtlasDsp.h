@@ -33,6 +33,70 @@
 
 namespace atl
 {
+    // two doubles side by side (1.23.2): the same arithmetic as one at a time, in the same order
+    struct D2
+    {
+       #if ATL_SSE
+        __m128d v;
+        static D2 of (double x) { return { _mm_set1_pd (x) }; }
+        static D2 of (double a, double b) { return { _mm_set_pd (b, a) }; }
+        static D2 load (const double* q) { return { _mm_loadu_pd (q) }; }
+        void store (double* q) const { _mm_storeu_pd (q, v); }
+        double lo() const { return _mm_cvtsd_f64 (v); }
+        double hi() const { return _mm_cvtsd_f64 (_mm_unpackhi_pd (v, v)); }
+        friend D2 operator+ (D2 a, D2 b) { return { _mm_add_pd (a.v, b.v) }; }
+        friend D2 operator- (D2 a, D2 b) { return { _mm_sub_pd (a.v, b.v) }; }
+        friend D2 operator* (D2 a, D2 b) { return { _mm_mul_pd (a.v, b.v) }; }
+        static D2 atLeast (D2 a, double lo) { return { _mm_max_pd (a.v, _mm_set1_pd (lo)) }; }
+        D2 floorTo (int& a, int& b) const   // the whole number under each (they fit an int), also as ints
+        {
+            const __m128i t = _mm_cvttpd_epi32 (v);
+            const __m128d f = _mm_cvtepi32_pd (t), up = _mm_cmpgt_pd (f, v);
+            const __m128i i = _mm_add_epi32 (t, _mm_shuffle_epi32 (_mm_castpd_si128 (up), _MM_SHUFFLE (3, 3, 2, 0)));
+            a = _mm_cvtsi128_si32 (i); b = _mm_cvtsi128_si32 (_mm_shuffle_epi32 (i, 1));
+            return { _mm_sub_pd (f, _mm_and_pd (up, _mm_set1_pd (1.0))) };
+        }
+        // four floats from a and four from b, turned into four pairs
+        static void quads (const float* a, const float* b, D2& y0, D2& y1, D2& y2, D2& y3)
+        {
+            const __m128 x = _mm_loadu_ps (a), y = _mm_loadu_ps (b), l = _mm_unpacklo_ps (x, y), h = _mm_unpackhi_ps (x, y);
+            y0.v = _mm_cvtps_pd (l); y1.v = _mm_cvtps_pd (_mm_movehl_ps (l, l)); y2.v = _mm_cvtps_pd (h); y3.v = _mm_cvtps_pd (_mm_movehl_ps (h, h));
+        }
+       #elif ATL_NEON
+        float64x2_t v;
+        static D2 of (double x) { return { vdupq_n_f64 (x) }; }
+        static D2 of (double a, double b) { return { vsetq_lane_f64 (b, vdupq_n_f64 (a), 1) }; }
+        static D2 load (const double* q) { return { vld1q_f64 (q) }; }
+        void store (double* q) const { vst1q_f64 (q, v); }
+        double lo() const { return vgetq_lane_f64 (v, 0); }
+        double hi() const { return vgetq_lane_f64 (v, 1); }
+        friend D2 operator+ (D2 a, D2 b) { return { vaddq_f64 (a.v, b.v) }; }
+        friend D2 operator- (D2 a, D2 b) { return { vsubq_f64 (a.v, b.v) }; }
+        friend D2 operator* (D2 a, D2 b) { return { vmulq_f64 (a.v, b.v) }; }
+        static D2 atLeast (D2 a, double lo) { return { vmaxq_f64 (a.v, vdupq_n_f64 (lo)) }; }
+        D2 floorTo (int& a, int& b) const { const float64x2_t f = vrndmq_f64 (v); a = (int) vgetq_lane_f64 (f, 0); b = (int) vgetq_lane_f64 (f, 1); return { f }; }
+        static void quads (const float* a, const float* b, D2& y0, D2& y1, D2& y2, D2& y3)
+        {
+            const float32x4_t x = vld1q_f32 (a), y = vld1q_f32 (b), l = vzip1q_f32 (x, y), h = vzip2q_f32 (x, y);
+            y0.v = vcvt_f64_f32 (vget_low_f32 (l)); y1.v = vcvt_f64_f32 (vget_high_f32 (l)); y2.v = vcvt_f64_f32 (vget_low_f32 (h)); y3.v = vcvt_f64_f32 (vget_high_f32 (h));
+        }
+       #else
+        double a, b;
+        static D2 of (double x) { return { x, x }; }
+        static D2 of (double x, double y) { return { x, y }; }
+        static D2 load (const double* q) { return { q[0], q[1] }; }
+        void store (double* q) const { q[0] = a; q[1] = b; }
+        double lo() const { return a; }
+        double hi() const { return b; }
+        friend D2 operator+ (D2 x, D2 y) { return { x.a + y.a, x.b + y.b }; }
+        friend D2 operator- (D2 x, D2 y) { return { x.a - y.a, x.b - y.b }; }
+        friend D2 operator* (D2 x, D2 y) { return { x.a * y.a, x.b * y.b }; }
+        static D2 atLeast (D2 x, double lo) { return { std::max (lo, x.a), std::max (lo, x.b) }; }
+        D2 floorTo (int& x, int& y) const { x = (int) a; y = (int) b; x -= (double) x > a; y -= (double) y > b; return { (double) x, (double) y }; }
+        static void quads (const float* p, const float* q, D2& y0, D2& y1, D2& y2, D2& y3) { y0 = { p[0], q[0] }; y1 = { p[1], q[1] }; y2 = { p[2], q[2] }; y3 = { p[3], q[3] }; }
+       #endif
+    };
+
     constexpr int kCtl = 64;                         // control period (samples)
     constexpr int kEarly = 16, kEchoes = 3;
     constexpr int kVoicesPerSource = 2 + kEarly + kEchoes + 1;   // direct, wall, early, echoes, the second route
@@ -139,27 +203,57 @@ namespace atl
         }
 
         //======================================================================
-        inline void processMulti (const double* in, int numIn, double* out)
+        inline void processMulti (const double* in, int numIn, double* out) { processFrames (in, numIn, out, 1); }
+
+        // Several samples at once (1.23.2; `in` and `out` hold 8 numbers a sample): exactly what processMulti gives one at a time, for much less work. Between two control
+        // steps and two blocks of the reverbs nothing a voice reads depends on what the voices play, so the rings are filled first and each voice then runs through the
+        // whole stretch with its state in registers.
+        void processFrames (const double* in, int numIn, double* out, int count)
         {
             auto& S = *st;
             const int n = std::min (numIn, (int) kSources);
             S.numIn = n;
-            ++S.sinceHost;
+            while (count > 0)
+            {
+                int m = std::min (count, kHollowBlock - S.hollowFill);
+                feedSources (in, n, 0, 1);
+                if (--S.ctl <= 0) { S.ctl = kCtl; control(); }
+                m = std::min (m, S.ctl);
+                if (m > 1) { feedSources (in, n, 1, m); S.ctl -= m - 1; }
+                renderStretch (n, out, m);
+                in += 8 * m; out += 8 * m; count -= m;
+            }
+        }
+
+    private:
+        void feedSources (const double* in, int n, int j0, int j1)
+        {
+            auto& S = *st;
+            S.sinceHost += j1 - j0;
             for (int s = 0; s < kSources; ++s)
             {
-                const double x = s < n ? in[s] : 0.0;
-                S.srcRing[(size_t) s][(size_t) S.wpos] = (float) x;
-                S.meter[(size_t) s] = std::max (std::abs (x), S.meter[(size_t) s] * 0.9997);
-                if (S.srcOn[s])
+                float* ring = S.srcRing[(size_t) s].data();
+                double me = S.meter[(size_t) s];
+                const int node = S.srcRoom[s] >= 0 && S.srcRoom[s] < kRooms ? S.srcRoom[s] : kOutside;
+                const bool on = S.srcOn[s], aimed = S.feedG[s] < 1.0, room = S.roomOn[node];
+                for (int j = j0; j < j1; ++j)
                 {
-                    const int node = S.srcRoom[s] >= 0 && S.srcRoom[s] < kRooms ? S.srcRoom[s] : kOutside;
+                    const double x = s < n ? in[8 * j + s] : 0.0;
+                    ring[(S.wpos + j) & ringMask] = (float) x;
+                    me = std::max (std::abs (x), me * 0.9997);
+                    if (! on) continue;
                     // 1.18.0: a focused source puts less sound into the room in all, and less of the highs (Focus 0: exactly what it was)
                     double xr = x;
-                    if (S.feedG[s] < 1.0) { S.feedZ[s] += (x - S.feedZ[s]) * S.feedLp[s]; xr = S.feedZ[s] * S.feedG[s]; }
-                    if (S.roomOn[node]) S.hollowIn[(size_t) node][(size_t) S.hollowFill] += (float) (xr * S.srcLin[s]);
+                    if (aimed) { S.feedZ[s] += (x - S.feedZ[s]) * S.feedLp[s]; xr = S.feedZ[s] * S.feedG[s]; }
+                    if (room) S.hollowIn[(size_t) node][(size_t) (S.hollowFill + j)] += (float) (xr * S.srcLin[s]);
                 }
+                S.meter[(size_t) s] = me;
             }
-            if (--S.ctl <= 0) { S.ctl = kCtl; control(); }
+        }
+
+        void renderStretch (int n, double* outs, int m)
+        {
+            auto& S = *st;
             if (S.cplActive)
             {
                 // Coupling (1.21.0, the way it travels 1.22.0): the reverberant field of one room goes through the open doors into the reverb of the next. The field itself is
@@ -168,7 +262,8 @@ namespace atl
                 // (1.21.0 handed on noise of the field's power in three bands instead: a chord next door came through as hiss.)
                 // The bound: a model of the rooms' energy runs beside them (each fed by its own sound and by its neighbours, each losing it at its own rate). In it every room
                 // gives on at most 85 % of what it loses, so it can only die away, and no door passes more than twice the model's power: whatever the reverbs do, so do they.
-                const int hbc = S.hollowFill;
+                for (int hbc = S.hollowFill; hbc < S.hollowFill + m; ++hbc)
+                {
                 double em[kRooms];
                 for (int a = 0; a < kRooms; ++a)
                 {
@@ -201,53 +296,60 @@ namespace atl
                         S.hollowIn[(size_t) b][(size_t) hbc] += (float) std::clamp (g * lim * (w.c * re - w.s * im), -kCouplingClip, kCouplingClip);
                     }
                 }
+                }
             }
 
-            S.bus.clear();
-            const int nv = S.bus.n;
+            // the rooms' and the outdoors' reverb: collected in blocks, one block late; two channels for a door (left-ish and right-ish)
+            for (int r = 0; r < kRN; ++r)
+            {
+                if (! S.roomOn[r]) continue;
+                const float* ro = S.roomOut[(size_t) r].data();
+                float* L1 = S.roomRingL[(size_t) r].data(); float* R1 = S.roomRingR[(size_t) r].data(); float* L2 = S.roomRingL2[(size_t) r].data(); float* R2 = S.roomRingR2[(size_t) r].data();
+                for (int j = 0; j < m; ++j)
+                {
+                    const int hb = S.hollowFill + j, w = (S.wpos + j) & ringMask;
+                    const double l = (ro[hb] + 0.707 * ro[2 * kHollowBlock + hb] + ro[4 * kHollowBlock + hb] + ro[6 * kHollowBlock + hb]) * 0.378;
+                    const double rr = (ro[kHollowBlock + hb] + 0.707 * ro[2 * kHollowBlock + hb] + ro[5 * kHollowBlock + hb] + ro[7 * kHollowBlock + hb]) * 0.378;
+                    L1[w] = (float) l; R1[w] = (float) rr;
+                    // the other two mixes: (0 - 4) and (1 - 5), at the same power as the pair above and orthogonal to it (the reverb's outputs are not alike)
+                    L2[w] = (float) ((ro[hb] - ro[4 * kHollowBlock + hb]) * 0.5);
+                    R2[w] = (float) ((ro[kHollowBlock + hb] - ro[5 * kHollowBlock + hb]) * 0.5);
+                }
+            }
+
+            const int nv = S.bus.n, row = (nv + 1) & ~1;   // the speakers of the bus, and the same in whole pairs (the odd one out is silent)
+            double mixBus[kHollowBlock * sk::MaxV];
+            std::fill (mixBus, mixBus + m * row, 0.0);
             int sounding = 0;
             for (int i = 0; i < kVoices; ++i)
             {
                 Voice& vo = S.voice[(size_t) i];
                 if (! vo.live) continue;
-                vo.d += vo.dStep;
-                smoothVoice (vo, kS);
-                double y = vo.mS * readRing (vo, vo.d);
-                if (vo.sS != 0.0) { vo.z3 += (readRing (vo, vo.d + vo.sD) - vo.z3) * kScatterLp; y += vo.sS * vo.z3; }
-                vo.z1 += (y - vo.z1) * vo.lp; vo.z2 += (vo.z1 - vo.z2) * vo.lp; y = vo.z2 * vo.g;
-                panVoice (vo.pan.g, vo.panT.g, S.bus.v, nv, y, kS);
-                if (vo.g > 1.0e-5) ++sounding;
-                if (vo.dying && vo.g < 1.0e-6) { vo.live = false; vo.dying = false; }
+                if (row == 2)      runVoice<1> (vo, mixBus, m);   // stereo
+                else if (row == 6) runVoice<3> (vo, mixBus, m);   // 5.1
+                else if (row == 8) runVoice<4> (vo, mixBus, m);   // 7.1
+                else               runVoice<6> (vo, mixBus, m);   // binaural (12)
+                if (vo.live && vo.g > 1.0e-5) ++sounding;
             }
             S.soundingNow = sounding;
-            if (duck != duckT) duck = duckT > duck ? std::min (duckT, duck + 1.0 / (0.012 * sr)) : std::max (duckT, duck - 1.0 / (0.012 * sr));
-            if (duck < 1.0) S.bus.scaleAll (duck);   // the voices dip while their delays change at once (see control(): Mix crossing 100)
 
-            // the rooms' and the outdoors' reverb: collected in blocks, one block late; two channels for a door (left-ish and right-ish)
-            const int hb = S.hollowFill;
+            double hvs[kHollowBlock][8] = {};
             for (int r = 0; r < kRN; ++r)
             {
                 if (! S.roomOn[r]) continue;
-                const auto& ro = S.roomOut[(size_t) r];
-                const double l = (ro[(size_t) hb] + 0.707 * ro[(size_t) (2 * kHollowBlock + hb)] + ro[(size_t) (4 * kHollowBlock + hb)] + ro[(size_t) (6 * kHollowBlock + hb)]) * 0.378;
-                const double rr = (ro[(size_t) (kHollowBlock + hb)] + 0.707 * ro[(size_t) (2 * kHollowBlock + hb)] + ro[(size_t) (5 * kHollowBlock + hb)] + ro[(size_t) (7 * kHollowBlock + hb)]) * 0.378;
-                S.roomRingL[(size_t) r][(size_t) S.wpos] = (float) l; S.roomRingR[(size_t) r][(size_t) S.wpos] = (float) rr;
-                // the other two mixes: (0 - 4) and (1 - 5), at the same power as the pair above and orthogonal to it (the reverb's outputs are not alike)
-                S.roomRingL2[(size_t) r][(size_t) S.wpos] = (float) ((ro[(size_t) hb] - ro[(size_t) (4 * kHollowBlock + hb)]) * 0.5);
-                S.roomRingR2[(size_t) r][(size_t) S.wpos] = (float) ((ro[(size_t) (kHollowBlock + hb)] - ro[(size_t) (5 * kHollowBlock + hb)]) * 0.5);
+                const float* ro = S.roomOut[(size_t) r].data();
+                for (int j = 0; j < m; ++j)
+                {
+                    const int hb = S.hollowFill + j; double* hv = hvs[j];
+                    S.wDiffuse[r] += (S.wDiffuseT[r] - S.wDiffuse[r]) * 0.002;
+                    if (S.wDiffuse[r] < 1.0e-5) continue;
+                    if (S.tpActive)   // Tail Position (1.21.0): each speaker's share of the tail follows where you stand
+                        for (int c = 0; c < 8; ++c) { S.tpG[r][c] += (S.tpGT[r][c] - S.tpG[r][c]) * 0.002; hv[c] += ro[c * kHollowBlock + hb] * S.wDiffuse[r] * S.tpG[r][c]; }
+                    else
+                        for (int c = 0; c < 8; ++c) hv[c] += ro[c * kHollowBlock + hb] * S.wDiffuse[r];
+                }
             }
-            double hv[8] = {};
-            for (int r = 0; r < kRN; ++r)
-            {
-                if (! S.roomOn[r]) continue;
-                S.wDiffuse[r] += (S.wDiffuseT[r] - S.wDiffuse[r]) * 0.002;
-                if (S.wDiffuse[r] < 1.0e-5) continue;
-                if (S.tpActive)   // Tail Position (1.21.0): each speaker's share of the tail follows where you stand
-                    for (int c = 0; c < 8; ++c) { S.tpG[r][c] += (S.tpGT[r][c] - S.tpG[r][c]) * 0.002; hv[c] += S.roomOut[(size_t) r][(size_t) (c * kHollowBlock + hb)] * S.wDiffuse[r] * S.tpG[r][c]; }
-                else
-                    for (int c = 0; c < 8; ++c) hv[c] += S.roomOut[(size_t) r][(size_t) (c * kHollowBlock + hb)] * S.wDiffuse[r];
-            }
-            if (++S.hollowFill >= kHollowBlock)
+            if ((S.hollowFill += m) >= kHollowBlock)
             {
                 S.hollowFill = 0;
                 for (int r = 0; r < kRN; ++r)
@@ -258,6 +360,14 @@ namespace atl
                     S.hollowIn[(size_t) r].fill (0.0f);
                 }
             }
+
+            for (int j = 0; j < m; ++j)
+            {
+            double* out = outs + 8 * j;
+            const double* hv = hvs[j];
+            for (int c = 0; c < nv; ++c) S.bus.v[c] = mixBus[j * row + c];
+            if (duck != duckT) duck = duckT > duck ? std::min (duckT, duck + 1.0 / (0.012 * sr)) : std::max (duckT, duck - 1.0 / (0.012 * sr));
+            if (duck < 1.0) S.bus.scaleAll (duck);   // the voices dip while their delays change at once (see control(): Mix crossing 100)
             // the dry track for Mix: one sample back, where a direct sound with no travel time reads the ring too, so the two add in step
             double dry[8] = {};
             const bool mixing = mixG < 1.0 || tMix < 1.0;
@@ -295,7 +405,10 @@ namespace atl
             }
             limiter.process (o8, 8);
             for (int c = 0; c < 8; ++c) { out[c] = o8[c]; S.peak[(size_t) c] = std::max (std::abs (o8[c]), S.peak[(size_t) c] * 0.99995); }
+            }
         }
+
+    public:
 
         // diagnostics for the tests (1.21.0): the biggest share of its own field any room passes on through its doors (the bound on the loop gain: below 0.85), and the gain
         // Tail Position now puts on speaker c (0 to 7) of the room you stand in (1 when it is off or you are outside)
@@ -325,7 +438,7 @@ namespace atl
             bool live = false, dying = false;
             int kind = 0, idx = 0;                  // kind 0: a source's ring; 1: a room's left channel; 2: its right; 3, 4: the second pair of mixes (Routes)
             double d = 0.0, dStep = 0.0, z1 = 0.0, z2 = 0.0, z3 = 0.0;
-            double g = 0.0, lp = 1.0, mS = 1.0, sS = 0.0;                // smoothed towards the four below (kept side by side: see smoothVoice)
+            double g = 0.0, lp = 1.0, mS = 1.0, sS = 0.0;                // smoothed towards the four below (kept side by side: see runVoice)
             double gT = 0.0, lpT = 1.0, mST = 1.0, sST = 0.0, sD = 0.0;  // mS, sS: the mirrored share and the scattered share of an echo; sD: how much later the scattered part comes
             sk::Pan pan {}, panT {};
             bool cOk = false; double cIfc = 0.0, cLp = 1.0, cAz = 0.0; sk::Pan cPan {};   // what setVoice worked out last time for the same tone and direction (a voice that stands still costs no exp, sin or pan law)
@@ -389,54 +502,67 @@ namespace atl
         };
 
         //----------------------------------------------------------------------
-        // g, lp, mS and sS each a step towards their targets
-        static inline void smoothVoice (Voice& vo, double k)
+        const float* ringOf (const Voice& vo) const
         {
-           #if ATL_SSE
-            const __m128d kk = _mm_set1_pd (k);
-            const __m128d a = _mm_loadu_pd (&vo.g), b = _mm_loadu_pd (&vo.mS);
-            _mm_storeu_pd (&vo.g,  _mm_add_pd (a, _mm_mul_pd (_mm_sub_pd (_mm_loadu_pd (&vo.gT),  a), kk)));
-            _mm_storeu_pd (&vo.mS, _mm_add_pd (b, _mm_mul_pd (_mm_sub_pd (_mm_loadu_pd (&vo.mST), b), kk)));
-           #else
-            vo.g += (vo.gT - vo.g) * k; vo.lp += (vo.lpT - vo.lp) * k; vo.mS += (vo.mST - vo.mS) * k; vo.sS += (vo.sST - vo.sS) * k;
-           #endif
+            const size_t i = (size_t) vo.idx;
+            switch (vo.kind) { case 0: return st->srcRing[i].data(); case 1: return st->roomRingL[i].data(); case 2: return st->roomRingR[i].data(); case 3: return st->roomRingL2[i].data(); default: return st->roomRingR2[i].data(); }
         }
-        // every speaker's gain a step towards its target, and the voice's sample added to the bus through it
-        static inline void panVoice (double* g, const double* t, double* v, int n, double y, double k)
+        // Cubic reads at m samples in a row, d[j] samples behind the place the ring is being written at sample j (w0 + j). Two at a time: a read feeds back into nothing.
+        static inline void readRun (const float* ring, int mask, int w0, const double* d, double extra, double* y, int m)
         {
-            int i = 0;
-           #if ATL_SSE
-            const __m128d kk = _mm_set1_pd (k), yy = _mm_set1_pd (y);
-            for (; i + 2 <= n; i += 2)
+            const D2 ex = D2::of (extra), h = D2::of (0.5), k15 = D2::of (1.5), k20 = D2::of (2.0), k25 = D2::of (2.5);
+            for (int j = 0; j < m; j += 2)   // (d and y have room for an even number: an odd run works out one sample too many, which nobody uses)
             {
-                __m128d a = _mm_loadu_pd (g + i);
-                a = _mm_add_pd (a, _mm_mul_pd (_mm_sub_pd (_mm_loadu_pd (t + i), a), kk));
-                _mm_storeu_pd (g + i, a);
-                _mm_storeu_pd (v + i, _mm_add_pd (_mm_loadu_pd (v + i), _mm_mul_pd (yy, a)));
+                const D2 pos = D2::of ((double) (w0 + j), (double) (w0 + j + 1)) - D2::atLeast (D2::load (d + j) + ex, 1.0);
+                int ia, ib;
+                const D2 f = pos - pos.floorTo (ia, ib);
+                ia = (ia - 1) & mask; ib = (ib - 1) & mask;
+                D2 y0, y1, y2, y3;
+                if (std::max (ia, ib) <= mask - 3) D2::quads (ring + ia, ring + ib, y0, y1, y2, y3);
+                else
+                {
+                    auto at = [&] (int k) { return D2::of ((double) ring[(ia + k) & mask], (double) ring[(ib + k) & mask]); };
+                    y0 = at (0); y1 = at (1); y2 = at (2); y3 = at (3);
+                }
+                const D2 c1 = h * (y2 - y0), c2 = y0 - k25 * y1 + k20 * y2 - h * y3, c3 = h * (y3 - y0) + k15 * (y1 - y2);
+                (((c3 * f + c2) * f + c1) * f + y1).store (y + j);
             }
-           #elif ATL_NEON
-            const float64x2_t kk = vdupq_n_f64 (k), yy = vdupq_n_f64 (y);
-            for (; i + 2 <= n; i += 2)
-            {
-                float64x2_t a = vld1q_f64 (g + i);
-                a = vaddq_f64 (a, vmulq_f64 (vsubq_f64 (vld1q_f64 (t + i), a), kk));
-                vst1q_f64 (g + i, a);
-                vst1q_f64 (v + i, vaddq_f64 (vld1q_f64 (v + i), vmulq_f64 (yy, a)));
-            }
-           #endif
-            for (; i < n; ++i) { g[i] += (t[i] - g[i]) * k; v[i] += y * g[i]; }
         }
 
-        inline double readRing (const Voice& vo, double delay) const
+        // One voice through m samples: its reads, its two low-passes, and its sample on every speaker of the bus (m rows of 2 x NP numbers). Every gain takes a step towards
+        // its target each sample.
+        template <int NP> void runVoice (Voice& vo, double* bus, int m)
         {
-            const auto& ring = vo.kind == 0 ? st->srcRing[(size_t) vo.idx] : (vo.kind == 1 ? st->roomRingL[(size_t) vo.idx] : (vo.kind == 2 ? st->roomRingR[(size_t) vo.idx] : (vo.kind == 3 ? st->roomRingL2[(size_t) vo.idx] : st->roomRingR2[(size_t) vo.idx])));
-            const double dd = std::max (1.0, delay);
-            const double pos = (double) st->wpos - dd;
-            double fl = (double) (long long) pos; if (fl > pos) fl -= 1.0; const double f = pos - fl;   // (floor, without the library call: this runs for every voice at every sample)
-            const int i1 = (int) fl & ringMask, i0 = (i1 - 1) & ringMask, i2 = (i1 + 1) & ringMask, i3 = (i1 + 2) & ringMask;
-            const double y0 = ring[(size_t) i0], y1 = ring[(size_t) i1], y2 = ring[(size_t) i2], y3 = ring[(size_t) i3];
-            const double c0 = y1, c1 = 0.5 * (y2 - y0), c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3, c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
-            return ((c3 * f + c2) * f + c1) * f + c0;
+            const float* ring = ringOf (vo);
+            double d[kHollowBlock + 1], ya[kHollowBlock + 1], yb[kHollowBlock + 1];
+            for (int j = 0; j < m; ++j) d[j] = (vo.d += vo.dStep);
+            d[m] = vo.d;
+            readRun (ring, ringMask, st->wpos, d, 0.0, ya, m);
+            const bool scat = vo.sS != 0.0 || vo.sST != 0.0;
+            if (scat) readRun (ring, ringMask, st->wpos, d, vo.sD, yb, m);
+
+            const D2 k = D2::of (kS), gT = D2::load (&vo.gT), mT = D2::load (&vo.mST);
+            D2 gl = D2::load (&vo.g), ms = D2::load (&vo.mS);   // (g, lp) and (mS, sS)
+            D2 p[NP], t[NP];
+            for (int c = 0; c < NP; ++c) { p[c] = D2::load (vo.pan.g + 2 * c); t[c] = D2::load (vo.panT.g + 2 * c); }
+            double z1 = vo.z1, z2 = vo.z2, z3 = vo.z3;
+            const double slp = kScatterLp;
+            const bool dying = vo.dying;
+            for (int j = 0; j < m; ++j, bus += 2 * NP)
+            {
+                gl = gl + (gT - gl) * k;
+                ms = ms + (mT - ms) * k;
+                double y = ms.lo() * ya[j];
+                if (scat) { const double sS = ms.hi(); if (sS != 0.0) { z3 += (yb[j] - z3) * slp; y += sS * z3; } }
+                const double lp = gl.hi();
+                z1 += (y - z1) * lp; z2 += (z1 - z2) * lp;
+                const D2 out = D2::of (z2 * gl.lo());
+                for (int c = 0; c < NP; ++c) { p[c] = p[c] + (t[c] - p[c]) * k; (D2::load (bus + 2 * c) + out * p[c]).store (bus + 2 * c); }
+                if (dying && gl.lo() < 1.0e-6) { vo.live = false; vo.dying = false; break; }
+            }
+            vo.z1 = z1; vo.z2 = z2; vo.z3 = z3;
+            gl.store (&vo.g); ms.store (&vo.mS);
+            for (int c = 0; c < NP; ++c) p[c].store (vo.pan.g + 2 * c);
         }
 
         void foldReverb (const double* h, double* o) const

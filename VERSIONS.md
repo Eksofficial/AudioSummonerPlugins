@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.9.0 |
 | | |  |  |
-| | | Atlas | 1.23.1 |
+| | | Atlas | 1.23.2 |
 | | | Cataclysm | 2.5.0 |
 | | | Orbit | 1.5.0 |
 | | | Gallows | 1.0.1 |
@@ -121,6 +121,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Atlas 1.23.2 (2026-12-22): every voice runs 32 samples at a time (same output bit for bit)
+- The engine worked through all its voices (about 145 in a full scene) for each sample; now each voice runs a stretch of up to 32 samples in one go, its delay reads two at a time. On a cloud machine, heavy scene at 96 kHz: mean 40 to 32 % of real time; with Coupling, Tail Position and Routes on: 59 to 52 %.
+- Checked the same bit for bit: all 52 scenes with doors and sources moving, every output mode, the plug-in itself with blocks of 1 to 1000 samples, the plain C++ and the ARM code (emulated). New test `tests/frames_test.cpp`.
+- Kit: an engine may offer `processFrames` (opt-in, `SkProcessor.h`); only Atlas does, every other plugin runs the code it had.
 
 ### Atlas 1.23.0 (2026-12-22): objects absorb the room's tail; a new main screen
 - **Objects absorb**: the sides of an object that face into a room now soak up that room's reverb, by its material and Density. Scenes with objects are drier: of the factory scenes Hospital Ward (tail -4 dB) and Classroom (-3 dB) change audibly, the rest by under 1 dB. Without an object in a room nothing changes. (The reverb engine shared with Hollow has a new input for this, 0 in Hollow: bit for bit the same.)
