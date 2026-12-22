@@ -16,6 +16,14 @@
 #include "SkSpatial.h"
 #include "AtlasGeo.h"
 #include "../../../standalones/Hollow/Source/HollowDsp.h"
+// 1.21.2: the voices' smoothing, panning and sample reads run two numbers at a time (SSE2 or 64-bit NEON; plain C++ elsewhere)
+#if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
+ #include <emmintrin.h>
+ #define ATL_SSE 1
+#elif defined(__aarch64__) || defined(_M_ARM64)
+ #include <arm_neon.h>
+ #define ATL_NEON 1
+#endif
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -203,11 +211,11 @@ namespace atl
                 Voice& vo = S.voice[(size_t) i];
                 if (! vo.live) continue;
                 vo.d += vo.dStep;
-                vo.g += (vo.gT - vo.g) * kS; vo.lp += (vo.lpT - vo.lp) * kS; vo.mS += (vo.mST - vo.mS) * kS; vo.sS += (vo.sST - vo.sS) * kS;
+                smoothVoice (vo, kS);
                 double y = vo.mS * readRing (vo, vo.d);
                 if (vo.sS != 0.0) { vo.z3 += (readRing (vo, vo.d + vo.sD) - vo.z3) * kScatterLp; y += vo.sS * vo.z3; }
                 vo.z1 += (y - vo.z1) * vo.lp; vo.z2 += (vo.z1 - vo.z2) * vo.lp; y = vo.z2 * vo.g;
-                for (int k = 0; k < nv; ++k) { vo.pan.g[k] += (vo.panT.g[k] - vo.pan.g[k]) * kS; S.bus.v[k] += y * vo.pan.g[k]; }
+                panVoice (vo.pan.g, vo.panT.g, S.bus.v, nv, y, kS);
                 if (vo.g > 1.0e-5) ++sounding;
                 if (vo.dying && vo.g < 1.0e-6) { vo.live = false; vo.dying = false; }
             }
@@ -316,8 +324,9 @@ namespace atl
         {
             bool live = false, dying = false;
             int kind = 0, idx = 0;                  // kind 0: a source's ring; 1: a room's left channel; 2: its right; 3, 4: the second pair of mixes (Routes)
-            double d = 0.0, dStep = 0.0, g = 0.0, gT = 0.0, lp = 1.0, lpT = 1.0, z1 = 0.0, z2 = 0.0, z3 = 0.0;
-            double mS = 1.0, mST = 1.0, sS = 0.0, sST = 0.0, sD = 0.0;   // the mirrored share and the scattered share of an echo, and how much later the scattered part comes
+            double d = 0.0, dStep = 0.0, z1 = 0.0, z2 = 0.0, z3 = 0.0;
+            double g = 0.0, lp = 1.0, mS = 1.0, sS = 0.0;                // smoothed towards the four below (kept side by side: see smoothVoice)
+            double gT = 0.0, lpT = 1.0, mST = 1.0, sST = 0.0, sD = 0.0;  // mS, sS: the mirrored share and the scattered share of an echo; sD: how much later the scattered part comes
             sk::Pan pan {}, panT {};
             bool cOk = false; double cIfc = 0.0, cLp = 1.0, cAz = 0.0; sk::Pan cPan {};   // what setVoice worked out last time for the same tone and direction (a voice that stands still costs no exp, sin or pan law)
         };
@@ -380,6 +389,44 @@ namespace atl
         };
 
         //----------------------------------------------------------------------
+        // g, lp, mS and sS each a step towards their targets
+        static inline void smoothVoice (Voice& vo, double k)
+        {
+           #if ATL_SSE
+            const __m128d kk = _mm_set1_pd (k);
+            const __m128d a = _mm_loadu_pd (&vo.g), b = _mm_loadu_pd (&vo.mS);
+            _mm_storeu_pd (&vo.g,  _mm_add_pd (a, _mm_mul_pd (_mm_sub_pd (_mm_loadu_pd (&vo.gT),  a), kk)));
+            _mm_storeu_pd (&vo.mS, _mm_add_pd (b, _mm_mul_pd (_mm_sub_pd (_mm_loadu_pd (&vo.mST), b), kk)));
+           #else
+            vo.g += (vo.gT - vo.g) * k; vo.lp += (vo.lpT - vo.lp) * k; vo.mS += (vo.mST - vo.mS) * k; vo.sS += (vo.sST - vo.sS) * k;
+           #endif
+        }
+        // every speaker's gain a step towards its target, and the voice's sample added to the bus through it
+        static inline void panVoice (double* g, const double* t, double* v, int n, double y, double k)
+        {
+            int i = 0;
+           #if ATL_SSE
+            const __m128d kk = _mm_set1_pd (k), yy = _mm_set1_pd (y);
+            for (; i + 2 <= n; i += 2)
+            {
+                __m128d a = _mm_loadu_pd (g + i);
+                a = _mm_add_pd (a, _mm_mul_pd (_mm_sub_pd (_mm_loadu_pd (t + i), a), kk));
+                _mm_storeu_pd (g + i, a);
+                _mm_storeu_pd (v + i, _mm_add_pd (_mm_loadu_pd (v + i), _mm_mul_pd (yy, a)));
+            }
+           #elif ATL_NEON
+            const float64x2_t kk = vdupq_n_f64 (k), yy = vdupq_n_f64 (y);
+            for (; i + 2 <= n; i += 2)
+            {
+                float64x2_t a = vld1q_f64 (g + i);
+                a = vaddq_f64 (a, vmulq_f64 (vsubq_f64 (vld1q_f64 (t + i), a), kk));
+                vst1q_f64 (g + i, a);
+                vst1q_f64 (v + i, vaddq_f64 (vld1q_f64 (v + i), vmulq_f64 (yy, a)));
+            }
+           #endif
+            for (; i < n; ++i) { g[i] += (t[i] - g[i]) * k; v[i] += y * g[i]; }
+        }
+
         inline double readRing (const Voice& vo, double delay) const
         {
             const auto& ring = vo.kind == 0 ? st->srcRing[(size_t) vo.idx] : (vo.kind == 1 ? st->roomRingL[(size_t) vo.idx] : (vo.kind == 2 ? st->roomRingR[(size_t) vo.idx] : (vo.kind == 3 ? st->roomRingL2[(size_t) vo.idx] : st->roomRingR2[(size_t) vo.idx])));
