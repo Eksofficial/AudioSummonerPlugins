@@ -89,4 +89,4 @@ The cause was the loop: A's reverb into B's, B's back into A's. A Hollow reverb 
 - Each room has a level: its own sources' power (1 s), or what reaches it from a neighbour. A door carries from the higher to the lower (crossing over within 3 dB).
 - When all sources together drop 10 to 20 dB under what they were (10 ms up, 100 ms down, held 2 s), both ways open, so the tail passes back as before.
 - Level swing over 100 ms windows, steady noise, Coupling 100: 2.2 dB at worst (was 10.7; 0.6 with no coupling), 1.1 with sources in both rooms. Ray test figures within 1 dB of 1.24.0 (the closet tail beside a hall), most within 0.5.
-- Left: while a sound plays, the louder room does not get the quieter room's field back into its own reverb. `audit_robust` "reset != fresh" fails as it did before this change.
+- Left: while a sound plays, the louder room does not get the quieter room's field back into its own reverb. A reset scene now equals a fresh one (`reset()` had kept which sources and rooms were on).

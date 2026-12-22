@@ -166,6 +166,7 @@ namespace atl
             limiter.reset(); outG = tOut; inP = outP = 0.0; klG = 1.0;
             mixG = tMix; duck = duckT = 1.0; alignKnown = snapDelays = false;
             for (auto& z : st->feedZ) z = 0.0;
+            for (auto& on : st->srcOn) on = false; for (auto& on : st->roomOn) on = false;   // 1.25.0: kept, a reset scene fed its reverbs before the first control step, unlike a fresh one
             for (auto& row : st->cpl) for (auto& x : row) x = 0.0;
             for (auto& row : st->cplT) for (auto& x : row) x = 0.0;
             st->cLive = st->cHeld = 0.0; st->cplActive = st->tpActive = false;
