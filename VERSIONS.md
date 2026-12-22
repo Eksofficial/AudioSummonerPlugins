@@ -96,7 +96,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Anvil | 1.19.1 |
 | | | Warden | 1.9.0 |
 | | | Fray | 1.14.0 |
-| | | Vault | 1.14.1 |
+| | | Vault | 1.15.0 |
 | | | Thud | 1.14.0 |
 | | | Throng | 1.2.2 |
 | | | Conflagration | 0.13.2 |
@@ -122,6 +122,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Vault 1.15.0 (2026-12-22): Pillars II audit
+New `tests/t_audit.cpp` (42 checks); `t_vlt.cpp` adjusted (dials set before the first sample are taken at once; the four-voice check averages eight rooms). All on synthetic sound.
+- Shimmer plays its intervals in tune (110 Hz an octave up came out as 204 and 251 Hz) and no longer grows without end with several voices.
+- Freeze holds its level and its highs (in a minute it lost about 8 dB, and 36 dB of the top).
+- The highs ring as long as the decay map says, at every sample rate: 8 kHz reached 63 % of the dial in Hall and 42 % in Plate, now 96 to 98 %. Bright, long presets have more top: all 57 change a little (0.25 dB in level at most; above 5 kHz mostly under 0.6 dB, Freeze-Ready Pad 2 dB).
+- Dials, Room Seed and Algorithm no longer click when they jump. 44.1 kHz is no longer duller at some pre-delays; Cut is as fast at every sample rate.
+- Reverb the LFE no longer replays old sound; a broken input sample no longer stays in the tail; a restart with Freeze on repeats. The host is told of a 40 s tail (was 12).
+- About 45 % less CPU while nothing moves.
 
 ### Pillars II audit (2026-12-22): Fray 1.14.0, Temper 2.26.0, Thud 1.14.0, Warden 1.9.0
 Each has a new `tests/t_audit.cpp`. All on synthetic sound. In all four, switches and dials that clicked now glide or cross over, detectors and followers keep their speed at every sample rate, and one broken input sample no longer stays.

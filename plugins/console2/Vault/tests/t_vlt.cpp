@@ -11,14 +11,14 @@ static double dB (double x) { return 20.0 * std::log10 (std::max (1e-12, x)); }
 
 struct Rig
 {
-    Dsp d; float v[kNumParams];
+    Dsp d; float v[kNumParams]; bool playing = false;      // before the first sample a dial is simply where it is set; later it glides
     Rig() { d.prepare (SR); for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pMix] = 100; v[pEarly] = 0; v[pMod] = 0; d.setParams (v); }
-    void set (int p, float x) { v[p] = x; d.setParams (v); }
+    void set (int p, float x) { v[p] = x; d.setParams (v); if (! playing) d.reset(); }
 };
 // run n samples of input (a lambda) and collect the two outputs
 template <class F> static void run (Rig& r, int n, F in, std::vector<double>& L, std::vector<double>* R = nullptr)
 {
-    L.assign ((size_t) n, 0.0); if (R) R->assign ((size_t) n, 0.0); double o[8];
+    r.playing = true; L.assign ((size_t) n, 0.0); if (R) R->assign ((size_t) n, 0.0); double o[8];
     for (int i = 0; i < n; ++i) { const double x = in (i); r.d.process (x, x, o); L[(size_t) i] = o[0]; if (R) (*R)[(size_t) i] = o[1]; }
 }
 // T60 from a Schroeder integral (the time the energy takes to fall from -5 to -35 dB, times 2)
@@ -106,7 +106,7 @@ int main()
     // 7. freeze holds the tail
     {
         Rig r; std::vector<double> in (SR * 8); for (size_t i = 0; i < in.size(); ++i) in[i] = i < 24000 ? nd (rng) : 0.0;
-        r.set (pDecay, 1.0f);
+        r.set (pDecay, 1.0f); r.playing = true;
         std::vector<double> a; double o[8]; a.assign (in.size(), 0.0);
         for (size_t i = 0; i < in.size(); ++i) { if (i == 24000) r.set (pFreeze, 1); r.d.process (in[i], in[i], o); a[i] = o[0]; }
         const double e1 = rms (a, 48000, 72000), e2 = rms (a, 340000, 364000); std::printf ("     frozen tail at 1 s %.4f, at 7 s %.4f (%.1f dB)\n", e1, e2, dB (e2 / e1));
@@ -161,7 +161,7 @@ int main()
     }
     // 12. changing the size while playing stays finite and bounded
     {
-        Rig r; double mx = 0; bool fin = true; double o[8];
+        Rig r; r.playing = true; double mx = 0; bool fin = true; double o[8];
         for (int i = 0; i < 480000; ++i) { if (i % 4800 == 0) r.set (pSize, (float) (10 + 80 * (0.5 + 0.5 * std::sin (i * 0.0001)))); const double x = nd (rng); r.d.process (x, x, o); if (! std::isfinite (o[0])) fin = false; mx = std::max (mx, std::abs (o[0])); }
         check (fin && mx < 4.0, "Size swept while playing: finite and bounded");
     }
@@ -181,7 +181,7 @@ int main()
             run (r, SR * 4, [&] (int i) { return i < 48000 ? 0.4 * std::sin (PI2 * 440 * i / SR) : 0.0; }, L);
         };
         std::vector<double> a, b, c, d, all, leg, v0;
-        tailOf ({ { pVoiceUp12, 100 } }, a); tailOf ({ { pVoiceUp7, 100 } }, b); tailOf ({ { pVoiceDn12, 100 } }, c); tailOf ({ { pVoiceDn7, 100 } }, d);
+        tailOf ({ { pVoiceUp12, 100 } }, a); tailOf ({ { pVoiceUp12, 0 }, { pVoiceUp7, 100 } }, b); tailOf ({ { pVoiceUp12, 0 }, { pVoiceDn12, 100 } }, c); tailOf ({ { pVoiceUp12, 0 }, { pVoiceDn7, 100 } }, d);
         tailOf ({ { pVoiceUp12, 100 }, { pVoiceUp7, 100 }, { pVoiceDn12, 100 }, { pVoiceDn7, 100 } }, all);
         const double f[4] = { 880.0, 659.26, 220.0, 293.66 };
         std::vector<double>* one[4] = { &a, &b, &c, &d };
@@ -190,7 +190,16 @@ int main()
             const double inK = bin (*one[k], f[k], 60000, 120000), other = bin (*one[(k + 1) % 4], f[k], 60000, 120000);
             std::printf ("     voice %d alone: %.4f at its pitch, %.4f in the next voice's tail\n", k, inK, other);
             check (inK > 1.5 * other && inK > 0.0003, "each voice makes its own pitch");
-            check (bin (all, f[k], 60000, 120000) > 0.5 * inK * 0.7, "with all four on, each pitch is still there");
+            // over eight rooms: in one room a single pitch can fall in a dip
+            double al = 0, on = 0; std::vector<double> q;
+            for (int seed = 1; seed <= 8; ++seed)
+                for (int every = 0; every < 2; ++every)
+                {
+                    Rig r; for (auto kv : { std::pair<int, float> { pShim, 80 }, { pDecay, 6 }, { pDamp, 0 }, { pSeed, (float) seed } }) r.set (kv.first, kv.second);
+                    for (int j = 0; j < 4; ++j) r.set (pVoiceUp12 + j, every || j == k ? 100.0f : 0.0f);
+                    run (r, 120000, [&] (int i) { return i < 48000 ? 0.4 * std::sin (PI2 * 440 * i / SR) : 0.0; }, q); const double b = bin (q, f[k], 60000, 120000); (every ? al : on) += b * b;
+                }
+            check (al > 0.35 * 0.35 * on, "with all four on, each pitch is still there");
         }
         double pk = 0; for (double x : all) pk = std::max (pk, std::abs (x));
         std::printf("     all four at 100, shimmer 80, decay 6 s: peak %.2f\n", pk);

@@ -290,7 +290,7 @@ VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . 
         g.setColour (kText); g.setFont (mono (9.5f));
         g.drawFittedText (txt[a], r.reduced (10.0f, 8.0f).withTrimmedBottom (20.0f).toNearestInt(), juce::Justification::topLeft, 8);
         g.setColour (kTextDim); g.setFont (mono (8.0f));
-        g.drawFittedText ("SIZE, DECAY AND DAMPING ACT THE SAME IN EVERY ALGORITHM", r.reduced (10.0f, 4.0f).withTrimmedTop (r.getHeight() - 28.0f).toNearestInt(), juce::Justification::bottomLeft, 2);
+        g.drawFittedText ("SIZE AND DECAY ACT THE SAME IN EVERY ALGORITHM; DAMPING IS GENTLER IN PLATE", r.reduced (10.0f, 4.0f).withTrimmedTop (r.getHeight() - 28.0f).toNearestInt(), juce::Justification::bottomLeft, 2);
     });
     card ({ 448, 352, 212, 188 }, "THE DUCKER");
     screen ({ 456, 374, 196, 158 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)

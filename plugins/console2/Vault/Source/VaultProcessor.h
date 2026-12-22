@@ -20,7 +20,7 @@ struct VaultTraits
     static const std::vector<sk::Preset>& presets() { return vlt::presets(); }
     static const char* presetGroups() { return vlt::presetGroups(); }
     static const char* name() { return "Vault"; }
-    static double tailSeconds() { return 12.0; }
+    static double tailSeconds() { return 40.0; }   // was 12 s: Vast Void was still at -36 dB then, and falls to -60 dB at 28 s
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
     static const char* help (int i) { return vlt::help (i); }
 };
