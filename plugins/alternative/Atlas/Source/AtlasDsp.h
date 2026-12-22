@@ -31,6 +31,7 @@ namespace atl
     constexpr int kRN = kRooms + 1;                  // the rooms and the outdoors
     constexpr int kVoices = kSources * kVoicesPerSource + 2 * kRN;
     constexpr int kHollowBlock = 32;
+    constexpr double kMaxDelayRate = 0.3;            // the most a voice's delay may change per sample (see setVoice)
 
     class Dsp
     {
@@ -75,6 +76,8 @@ namespace atl
             for (int r = 0; r < kRN; ++r) { st->hollow[r].reset(); st->hollowIn[(size_t) r].fill (0.0f); st->roomOut[(size_t) r].fill (0.0f); st->wDiffuse[r] = 0.0; st->hollowKey[(size_t) r].fill (-1.0e9f); }
             st->hollowFill = 0; st->wpos = 0; st->ctl = 0; st->pathT = 0.0; st->haveHeading = false;
             st->lisX = st->lisY = 0.0; st->first = true; st->geomChanged = true;
+            st->heading = 0.0; st->velHeading = 0.0; st->speed = 0.0; st->pathU = 0.0; st->walking = false; st->sinceHost = 0; st->soundingNow = 0;   // 1.17.1: the heading and the walking state were kept, so a reset scene turned its head from where the last run left it
+            for (auto& pk : st->peak) pk = 0.0;
             for (auto& m : st->meter) m = 0.0;
             limiter.reset(); outG = tOut; inP = outP = 0.0; klG = 1.0;
             mixG = tMix; duck = duckT = 1.0; alignKnown = snapDelays = false;
@@ -90,12 +93,19 @@ namespace atl
         void setTransport (double, double, bool playing) { transportPlaying = playing; haveTransport = true; }
         void setPlayhead (long long samplePos, bool valid) { hostPos = samplePos; hostValid = valid; if (st) st->sinceHost = 0; }
 
-        void setParams (const float* v)
+        void setParams (const float* in)
         {
+            // 1.17.1: a NaN or infinite value (a broken automation lane or a bad session) is replaced by the parameter's default; a NaN used to reach the heading,
+            // which is smoothed from its own last value and so stayed NaN for good, and made every call look like a change (NaN != NaN)
             bool changed = false;
-            for (int i = 0; i < kNumParams; ++i) if (v[i] != st->v[(size_t) i]) { changed = true; st->v[(size_t) i] = v[i]; }
+            for (int i = 0; i < kNumParams; ++i)
+            {
+                const float x = std::isfinite (in[i]) ? in[i] : params()[i].def;
+                if (x != st->v[(size_t) i]) { changed = true; st->v[(size_t) i] = x; }
+            }
             if (! changed && ! dirty) return;
             dirty = false;
+            const float* v = st->v.data();
             st->world.read (v);
             tOut = std::pow (10.0, v[pOutput] / 20.0); limiter.setCeiling (std::pow (10.0, v[pCeiling] / 20.0)); keepLevel = v[pKeepLevel] > 0.5f;
             tMix = v[pMix] >= kMixFull ? 1.0 : std::clamp ((double) v[pMix] * 0.01, 0.0, 1.0);
@@ -343,6 +353,10 @@ namespace atl
             const double s = std::clamp (std::abs (scatter), 0.0, 0.95);
             vo.mST = std::sqrt (1.0 - s * s); vo.sST = scatter < 0.0 ? -s : s; vo.sD = scatterDelay;
             double dStep = (delay - vo.d) / (double) kCtl;
+            // 1.17.1: a delay that has to move far in one control step (a listener or source jump, Doppler switched on, a preset) used to be crossed at up to
+            // hundreds of samples per sample: a zipper of backwards and fast-forward reading (a Doppler of many times the speed of sound). The rate is limited to
+            // 0.3 samples per sample (about 100 m/s: up to 1.3 times the pitch); walking, cars and anything under that are bit for bit as before.
+            dStep = std::clamp (dStep, -kMaxDelayRate, kMaxDelayRate);
             if (! doppler) dStep = std::clamp (dStep, -0.002, 0.002);   // no pitch shift: a delay that moves, moves slowly
             if (snapDelays) { vo.d = delay; dStep = 0.0; }
             vo.dStep = dStep;
