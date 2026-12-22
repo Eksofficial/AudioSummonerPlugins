@@ -29,7 +29,6 @@ namespace atview
     struct Sprites
     {
         juce::Image glow;                 // single channel: drawImage with a colour tints it
-        juce::Image tile[12];             // the floor of each material (ARGB, tiled from the room's corner)
         juce::Image vignette;             // the plate's edge shading
         struct Tinted { juce::uint32 argb; juce::Image img; };
         std::vector<Tinted> tinted;       // the glow in each colour used (ARGB draws much faster than a tinted one-channel image)
@@ -50,7 +49,7 @@ namespace atview
         juce::uint32 skinKey = 0;
         int vw = 0, vh = 0;
 
-        void ensure (juce::uint32 key, bool light, int w, int h, juce::Colour edge, const juce::Colour* matCol)
+        void ensure (juce::uint32 key, bool light, int w, int h, juce::Colour edge)
         {
             if (glow.isNull())
             {
@@ -67,7 +66,6 @@ namespace atview
             if (key != skinKey)
             {
                 skinKey = key;
-                for (int m = 0; m < 12; ++m) buildTile (m, light, matCol[m]);
                 tinted.clear(); for (auto& f : floor) f = {};
                 vw = 0;
             }
@@ -84,41 +82,5 @@ namespace atview
             }
         }
 
-    private:
-        void buildTile (int m, bool light, juce::Colour c)
-        {
-            tile[m] = juce::Image (juce::Image::ARGB, 24, 24, true);
-            juce::Graphics g (tile[m]);
-            const auto line = light ? c.darker (0.5f).withAlpha (0.55f) : c.brighter (0.5f).withAlpha (0.50f);
-            g.setColour (line);
-            switch (m)
-            {
-                case 0: case 5: case 6:   // stone: courses of blocks
-                    g.drawHorizontalLine (0, 0.0f, 24.0f); g.drawHorizontalLine (12, 0.0f, 24.0f);
-                    g.drawVerticalLine (0, 0.0f, 12.0f); g.drawVerticalLine (12, 12.0f, 24.0f); break;
-                case 1:                    // wood: planks with a joint
-                    g.drawHorizontalLine (0, 0.0f, 24.0f); g.drawHorizontalLine (8, 0.0f, 24.0f); g.drawHorizontalLine (16, 0.0f, 24.0f);
-                    g.drawVerticalLine (7, 0.0f, 8.0f); g.drawVerticalLine (17, 8.0f, 16.0f); g.drawVerticalLine (4, 16.0f, 24.0f); break;
-                case 2:                    // plaster: a few flecks
-                    for (auto p : { juce::Point<int> (3, 4), juce::Point<int> (14, 9), juce::Point<int> (8, 18), juce::Point<int> (20, 20) }) g.fillRect (p.x, p.y, 1, 1);
-                    break;
-                case 3: case 8:            // tapestry, carpet: a weave
-                    for (int y = 0; y < 24; y += 4) for (int x = (y / 4) % 2 * 2; x < 24; x += 4) g.fillRect (x, y, 2, 2);
-                    break;
-                case 4:                    // glass: diagonal glints
-                    g.drawLine (0.0f, 24.0f, 24.0f, 0.0f, 1.0f); g.drawLine (-12.0f, 24.0f, 12.0f, 0.0f, 1.0f); g.drawLine (12.0f, 24.0f, 36.0f, 0.0f, 1.0f); break;
-                case 9:                    // metal: brushed
-                    for (int y = 1; y < 24; y += 3) g.drawHorizontalLine (y, (float) (y * 5 % 9), (float) (14 + y * 5 % 9)); break;
-                case 7:                    // open air / grass: ticks
-                    for (auto p : { juce::Point<int> (2, 20), juce::Point<int> (11, 10), juce::Point<int> (18, 21), juce::Point<int> (6, 6), juce::Point<int> (20, 4) }) g.drawVerticalLine (p.x, (float) p.y - 3.0f, (float) p.y);
-                    break;
-                case 11:                   // water: waves
-                    for (int y = 4; y < 24; y += 8) { juce::Path p; p.startNewSubPath (0.0f, (float) y); p.quadraticTo (6.0f, (float) y - 3.0f, 12.0f, (float) y); p.quadraticTo (18.0f, (float) y + 3.0f, 24.0f, (float) y); g.strokePath (p, juce::PathStrokeType (1.0f)); }
-                    break;
-                default:                   // earth: grit
-                    for (auto p : { juce::Point<int> (3, 3), juce::Point<int> (10, 14), juce::Point<int> (19, 7), juce::Point<int> (15, 21), juce::Point<int> (5, 19) }) g.fillRect (p.x, p.y, 2, 1);
-                    break;
-            }
-        }
     };
 }

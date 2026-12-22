@@ -3,6 +3,7 @@
 #include "HollowProcessor.h"
 #include "../../Upmix71/Source/FabUI.h"   // look and feel shared with the other standalones
 #include "SummonerKit/SkHelp.h"
+#include "SummonerKit/SkMaterialArt.h"
 #include "SummonerKit/SkLicenseUI.h"
 #include <functional>
 #include <memory>
@@ -124,9 +125,11 @@ public:
         auto inner = b.reduced (6.0f, 2.0f);
         if (surface >= 0)
         {
-            g.setColour (hollowSurfaceColour (surface));
-            g.fillRoundedRectangle (inner.getX(), inner.getY() + 3.0f, 3.0f, inner.getHeight() - 6.0f, 1.5f);
-            inner.removeFromLeft (8.0f);
+            // a swatch of the material, edged in the surface's own colour (the one the plan and the legend use)
+            const juce::Rectangle<float> sw (inner.getX() - 1.0f, inner.getY() + 2.0f, 12.0f, inner.getHeight() - 4.0f);
+            sk::matart::fill (g, sw, index, isEnabled() ? 1.0f : 0.4f, 0.55f);
+            g.setColour (hollowSurfaceColour (surface)); g.drawRect (sw, 1.4f);
+            inner.removeFromLeft (16.0f);
         }
         if (caption.isNotEmpty())
         {

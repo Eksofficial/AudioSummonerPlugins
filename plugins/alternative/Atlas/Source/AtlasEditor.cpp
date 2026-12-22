@@ -1,16 +1,12 @@
 #include "AtlasEditor.h"
+#include "SummonerKit/SkMaterialArt.h"
 #include <cmath>
 
 using namespace atl;
 
 namespace
 {
-    juce::Colour materialColour (int m)
-    {
-        static const juce::Colour c[12] = { juce::Colour (0xff8d9296), juce::Colour (0xff9c6f45), juce::Colour (0xffc8bfae), juce::Colour (0xff9a4d5a), juce::Colour (0xff6fa8c4), juce::Colour (0xff7a7f82),
-                                            juce::Colour (0xff6b6f78), juce::Colour (0xff5f8a5a), juce::Colour (0xff6d4f7a), juce::Colour (0xffb0b8c0), juce::Colour (0xff7b6a46), juce::Colour (0xff3f78a8) };
-        return c[juce::jlimit (0, 11, m)];
-    }
+    inline juce::Colour materialColour (int m) { return sk::matart::colour (m); }
 
     // a small window of the numbers of one thing in the scene: sliders, switches and lists wired straight to the parameters
     class ParamPopup : public juce::Component
@@ -632,7 +628,15 @@ void AtlasMap::drawDoor (juce::Graphics& g, int q)
         g.setColour (col.withAlpha (0.25f)); g.strokePath (scratch, juce::PathStrokeType (0.8f));
     }
     g.setColour (col.withAlpha (0.55f)); g.drawLine (p0.x, p0.y, p1.x, p1.y, 3.0f);   // the opening (red when shut)
-    g.setColour (fab::text.withAlpha (0.95f)); g.drawLine (p0.x, p0.y, tipPt.x, tipPt.y, 2.4f);
+    if (P.mat >= 0 && P.mat != 7)   // the leaf, in what the door is made of
+    {
+        scratch.clear(); scratch.startNewSubPath (p0); scratch.lineTo (tipPt);
+        juce::Path leafPath; juce::PathStrokeType (6.0f).createStrokedPath (leafPath, scratch);
+        g.setFillType (juce::FillType (sk::matart::tile (P.mat), juce::AffineTransform::scale (0.2f).translated (p0.x, p0.y)));
+        g.fillPath (leafPath);
+        g.setColour (fab::text.withAlpha (0.75f)); g.strokePath (leafPath, juce::PathStrokeType (0.9f));
+    }
+    else { g.setColour (fab::text.withAlpha (0.95f)); g.drawLine (p0.x, p0.y, tipPt.x, tipPt.y, 2.4f); }
     g.setColour (col); g.fillEllipse (p0.x - 2.5f, p0.y - 2.5f, 5.0f, 5.0f);   // the hinge
     const auto lab = hz ? juce::Point<float> (c.x, c.y - 13.0f * side) : juce::Point<float> (c.x - 14.0f * side, c.y);   // (on the side the leaf does not swing to)
     tag (g, lab, P.open < 0.05 ? doorName[q] + " shut" : doorName[q], fab::text);
@@ -688,8 +692,7 @@ void AtlasMap::paint (juce::Graphics& g)
     const juce::uint32 key = fab::bg.getARGB() * 31u + (light ? 1u : 0u);
     if (key != fontKey) { fontKey = key; fSmall = fab::sans (9.5f, true); fTiny = fab::sans (9.5f, true);   /* 1.23.0: was 9 and 8 */ fCaps = fab::sans (10.0f, true); }
     {
-        juce::Colour mc[12]; for (int m = 0; m < 12; ++m) mc[m] = materialColour (m);
-        sprites.ensure (key, light, getWidth(), getHeight(), fab::bg, mc);
+        sprites.ensure (key, light, getWidth(), getHeight(), fab::bg);
     }
     if (srcName[0].isEmpty())
     {
@@ -744,8 +747,7 @@ void AtlasMap::paint (juce::Graphics& g)
             {
                 F.w = bw; F.h = bh; F.mat = R.floor; F.key = key; F.img = juce::Image (juce::Image::ARGB, bw, bh, true);
                 juce::Graphics gi (F.img);
-                gi.fillAll (materialColour (R.floor).withAlpha (light ? 0.22f : 0.14f));
-                if (const auto& t = sprites.tile[juce::jlimit (0, 11, R.floor)]; ! t.isNull()) { gi.setTiledImageFill (t, 0, 0, 0.55f); gi.fillAll(); }
+                sk::matart::fill (gi, F.img.getBounds().toFloat(), R.floor, light ? 0.34f : 0.30f);   // the floor, quiet enough for what stands on it
             }
             g.setOpacity (ap); g.drawImageAt (F.img, (int) box.getX(), (int) box.getY());
             if (act > 0.01f) { g.setColour (materialColour (R.floor).withAlpha (0.10f * act)); g.fillRect (box); }
@@ -779,9 +781,19 @@ void AtlasMap::paint (juce::Graphics& g)
         const juce::Rectangle<float> box (toScreen (R.x, R.y), toScreen (R.x1(), R.y1()));
         const float ap = smooth (appRoom[r].t);
         g.setColour (fab::bg.withAlpha (0.75f * ap)); g.drawRect (box.expanded (1.5f), 1.5f);
-        g.setColour (materialColour (R.wall).withAlpha (0.95f * ap)); g.drawRect (box, 3.0f);
-        g.setColour (juce::Colours::white.withAlpha ((light ? 0.30f : 0.10f) * ap)); g.drawRect (box.reduced (2.0f), 1.0f);
-        const bool here = haveView && view.lisRoom == r;
+        {   // the walls, drawn in their material and as thick as they are
+            const float th = juce::jlimit (4.0f, 13.0f, 7.0f * std::sqrt ((float) R.thick));
+            if (R.wall != 7)
+            {
+                sk::matart::wall (g, box.getTopLeft(), box.getTopRight(), th, R.wall, ap);
+                sk::matart::wall (g, box.getBottomLeft(), box.getBottomRight(), th, R.wall, ap);
+                sk::matart::wall (g, box.getTopLeft(), box.getBottomLeft(), th, R.wall, ap);
+                sk::matart::wall (g, box.getTopRight(), box.getBottomRight(), th, R.wall, ap);
+            }
+            else { const float dash[] = { 5.0f, 4.0f }; g.setColour (materialColour (7).brighter (0.6f).withAlpha (ap));   // open air: no wall to draw
+                   for (auto l : { juce::Line<float> (box.getTopLeft(), box.getTopRight()), juce::Line<float> (box.getBottomLeft(), box.getBottomRight()), juce::Line<float> (box.getTopLeft(), box.getBottomLeft()), juce::Line<float> (box.getTopRight(), box.getBottomRight()) }) g.drawDashedLine (l, dash, 2, 1.5f); }
+        }
+                const bool here = haveView && view.lisRoom == r;
         if (here)   // you stand in this room: corner brackets
         {
             const float p = mo ? 0.65f + 0.35f * std::sin (simT * 2.4f) : 1.0f, L = std::min (14.0f, std::min (box.getWidth(), box.getHeight()) * 0.25f);
@@ -805,7 +817,7 @@ void AtlasMap::paint (juce::Graphics& g)
             for (int i = 0; i < 3; ++i)
             {
                 const juce::Rectangle<float> chipR (box.getRight() - 12.0f - 12.0f * (float) (2 - i), box.getBottom() - 14.0f, 9.0f, 9.0f);
-                g.setColour (materialColour (mats[i])); g.fillRoundedRectangle (chipR, 2.0f);
+                sk::matart::fill (g, chipR, mats[i], 1.0f, 0.3f);
                 g.setColour (fab::bg.withAlpha (0.8f)); g.drawRoundedRectangle (chipR, 2.0f, 1.0f);
             }
             const juce::Rectangle<float> bar (box.getRight() - 46.0f, box.getY() + 9.0f, 38.0f, 3.5f);
@@ -882,10 +894,9 @@ void AtlasMap::paint (juce::Graphics& g)
         const float ap = smooth (appObj[o].t);
         const juce::Rectangle<float> box = juce::Rectangle<float> (toScreen (O.x, O.y), toScreen (O.x1(), O.y1())).withSizeKeepingCentre (std::abs (toScreen (O.x1(), O.y1()).x - toScreen (O.x, O.y).x) * (0.6f + 0.4f * easeOutBack (appObj[o].t)), std::abs (toScreen (O.x1(), O.y1()).y - toScreen (O.x, O.y).y) * (0.6f + 0.4f * easeOutBack (appObj[o].t)));
         g.setColour (fab::bg.withAlpha (0.55f * ap)); g.fillRect (box.translated (2.5f, 2.5f));   // a soft drop so it stands in the room
-        g.setColour (materialColour (O.mat).withAlpha (0.55f * ap)); g.fillRect (box);
-        if (const auto& t = sprites.tile[juce::jlimit (0, 11, O.mat)]; ! t.isNull()) { g.setTiledImageFill (t, (int) box.getX(), (int) box.getY(), 0.8f * ap); g.fillRect (box); }
+        sk::matart::fill (g, box, O.mat, 0.95f * ap, 0.5f);
         g.setColour (materialColour (O.mat).interpolatedWith (fab::text, 0.45f).withAlpha (ap)); g.drawRect (box, 2.0f);
-        if (ap > 0.5f) tag (g, box.getCentre(), "obj " + doorName[o], fab::text);
+        if (ap > 0.5f) tag (g, box.getHeight() < 34.0f || box.getWidth() < 46.0f ? juce::Point<float> (box.getCentreX(), box.getBottom() + 10.0f) : box.getCentre(), "obj " + doorName[o] + (O.h < 100.0 ? juce::String ("  ") + juce::String (O.h, 1) + " m high" : juce::String()), fab::text);
     }
     // the path: a dashed line that marches towards the next waypoint, and where you are on it
     if (typed.getParam (pPathOn) > 0.5f)

@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.10.1 |
 | | |  |  |
-| | | Atlas | 1.27.0 |
+| | | Atlas | 1.27.1 |
 | | | Cataclysm | 2.6.1 |
 | | | Orbit | 1.5.1 |
 | | | Biome | 1.4.1 |
@@ -115,8 +115,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.15.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.1 | | |
-| Masonry | 1.25.0 | | |
-| Hollow | 1.24.1 | | |
+| Masonry | 1.25.1 | | |
+| Hollow | 1.24.2 | | |
 | Pan71 | 1.13.1 | Sieve | 1.14.1 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.0 | | |
@@ -162,6 +162,10 @@ Each plugin has a new `tests/t_audit.cpp`, the kit `tests/t_kit_audit.cpp` (58 c
   - Lock Randomness: the first block has the host's tempo and position (it had 120 bpm at bar 1), and takes with Distance repeat exactly. A host tempo of 0 counts as 120.
   - A NaN or infinite sample no longer stays in the headphone output, Distance, Occlusion, the placement or the meters.
   - Monitor key (consoles, Sanctum, Trim): quad and 5.0 tracks are heard with their centre and surrounds. Distance (consoles, Sanctum) is right from the first sample of a bounce, and no old room sound comes back.
+
+### Masonry 1.25.1, Hollow 1.24.2, Atlas 1.27.1 (2026-12-22): materials you can see (look only; the sound is unchanged)
+- One painted texture per material, shared by all three (`Common/Source/SummonerKit/SkMaterialArt.h`, opt-in): on the floor plans, on the walls and on the material buttons. An open-air wall is a dashed line.
+- Atlas draws each wall as thick as it is, a door's leaf in its material, an object's height on its label, and moves the label off a small object.
 
 ### Atlas 1.27.0 (2026-12-22): small objects shadow; objects have a height
 - **A shadow behind small objects**: up to 4 dB and dulled above about 3.5 kHz, growing with the detour, so a 1 m pillar is heard (it was 0 dB). Cloth and open air, which the sound goes through, are unchanged.

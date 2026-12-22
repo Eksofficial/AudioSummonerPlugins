@@ -3,6 +3,7 @@
 #include "MasonryProcessor.h"
 #include "../../Upmix71/Source/FabUI.h"   // look and feel shared with the other standalones
 #include "SummonerKit/SkHelp.h"
+#include "SummonerKit/SkMaterialArt.h"
 #include "SummonerKit/SkLicenseUI.h"
 #include "../../Hollow/Source/RoomFiles.h"   // room link: the shared last-room file
 #include <functional>
@@ -174,15 +175,17 @@ public:
         auto inner = b.reduced (6.0f, 2.0f);
         if (surface >= 0)
         {
-            g.setColour (masonrySurfaceColour (surface));
-            g.fillRoundedRectangle (inner.getX(), inner.getY() + 3.0f, 3.0f, inner.getHeight() - 6.0f, 1.5f);
-            inner.removeFromLeft (8.0f);
+            // a swatch of the material, edged in the surface's own colour (the one the plan and the legend use)
+            const juce::Rectangle<float> sw (inner.getX() - 1.0f, inner.getY() + 2.0f, 12.0f, inner.getHeight() - 4.0f);
+            sk::matart::fill (g, sw, index, isEnabled() ? 1.0f : 0.4f, 0.55f);
+            g.setColour (masonrySurfaceColour (surface)); g.drawRect (sw, 1.4f);
+            inner.removeFromLeft (16.0f);
         }
         if (caption.isNotEmpty())
         {
             g.setColour (fab::dim);
             g.setFont (fab::caps (8.0f));
-            g.drawText (caption, inner.removeFromTop (inner.getHeight() * 0.42f), juce::Justification::centredLeft, false);
+            g.drawFittedText (caption, inner.removeFromTop (inner.getHeight() * 0.42f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
         }
         g.setColour (isEnabled() ? fab::text : fab::dim);
         g.setFont (fab::sans (10.5f, true));

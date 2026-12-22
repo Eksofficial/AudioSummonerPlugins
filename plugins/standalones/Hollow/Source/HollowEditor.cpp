@@ -227,7 +227,7 @@ void SketchView::paint (juce::Graphics& g)
     caption (g, "ROOM  -  TOP VIEW", { 16.0f, 8.0f, 150.0f, 16.0f });
 
     const float rw = view.roomW > 0.1f ? view.roomW : 12.0f, rd = view.roomD > 0.1f ? view.roomD : 9.0f;
-    const auto area = b.withTrimmedLeft (22.0f).withTrimmedRight (22.0f).withTrimmedTop (36.0f).withTrimmedBottom (36.0f);
+    const auto area = b.withTrimmedLeft (22.0f).withTrimmedRight (22.0f).withTrimmedTop (41.0f).withTrimmedBottom (41.0f);
 
     // the coupled room, drawn beside the main one (same proportions, joined by the doorway)
     const bool hasCh = view.rtChamber > 0.0f && view.chamberVolume > 0.0f;
@@ -249,6 +249,8 @@ void SketchView::paint (juce::Graphics& g)
 
     g.setColour (fab::body.withAlpha (0.6f));
     g.fillRect (room);
+    auto matOf = [this] (int w) { return juce::jlimit (0, 11, (int) std::lround (proc.apvts.getRawParameterValue (hp::ids[hp::MatW + w])->load())); };
+    sk::matart::fill (g, room, matOf (4), 0.34f);   // the floor
 
     // axis weights: lobe + arrows from the centre (x east-west, y north-south), z as a ring
     const float wx = view.axisWeight[0], wy = view.axisWeight[1], wz = view.axisWeight[2];
@@ -274,24 +276,35 @@ void SketchView::paint (juce::Graphics& g)
     // walls in the surface colours; an open wall has a gap in the middle (with a small arrow going out)
     const float gap = juce::jlimit (0.0f, 0.3f, view.eff_open * 0.3f);
     const float doorFrac = hasCh ? juce::jlimit (0.12f, 0.6f, view.doorArea / std::max (1.0f, std::min (rd, rd * kc) * std::max (0.5f, view.roomH))) : 0.0f;
-    auto wall = [&] (juce::Point<float> a, juce::Point<float> e, juce::Colour col, float gp)
+    auto wall = [&] (juce::Point<float> a, juce::Point<float> e, juce::Colour col, float gp, int m, juce::Point<float> centre)
     {
-        g.setColour (col);
         const auto m0 = a + (e - a) * (0.5f - gp * 0.5f), m1 = a + (e - a) * (0.5f + gp * 0.5f);
-        g.drawLine (a.x, a.y, m0.x, m0.y, 3.0f);
-        g.drawLine (m1.x, m1.y, e.x, e.y, 3.0f);
+        if (m != 7) { sk::matart::wall (g, a, m0, 8.0f, m); sk::matart::wall (g, m1, e, 8.0f, m); }   // the wall in its material
+        // a thin line of the surface's colour along the inside; alone, and dashed, for open air
+        const bool upright = std::abs (a.x - e.x) < 0.5f;
+        const juce::Point<float> in = upright ? juce::Point<float> (centre.x > a.x ? 5.5f : -5.5f, 0.0f) : juce::Point<float> (0.0f, centre.y > a.y ? 5.5f : -5.5f);
+        const auto along = (e - a) * (5.5f / std::max (6.0f, a.getDistanceFrom (e)));
+        g.setColour (col);
+        for (auto l : { juce::Line<float> (a + in + along, m0 + in), juce::Line<float> (m1 + in, e + in - along) })
+        {
+            if (m != 7) g.drawLine (l, 1.6f);
+            else { const float dash[] = { 5.0f, 4.0f }; g.drawDashedLine (l, dash, 2, 2.0f); }
+        }
     };
-    wall (room.getTopLeft(),    room.getBottomLeft(),  hollowSurfaceColour (0), gap);   // west
-    wall (room.getTopRight(),   room.getBottomRight(), hollowSurfaceColour (1), hasCh ? doorFrac : gap);   // east (the doorway when a room is coupled)
-    wall (room.getTopLeft(),    room.getTopRight(),    hollowSurfaceColour (2), gap);   // north
-    wall (room.getBottomLeft(), room.getBottomRight(), hollowSurfaceColour (3), gap);   // south
+    const auto mc = room.getCentre();
+    wall (room.getTopLeft(),    room.getBottomLeft(),  hollowSurfaceColour (0), gap, matOf (0), mc);   // west
+    wall (room.getTopRight(),   room.getBottomRight(), hollowSurfaceColour (1), hasCh ? doorFrac : gap, matOf (1), mc);   // east (the doorway when a room is coupled)
+    wall (room.getTopLeft(),    room.getTopRight(),    hollowSurfaceColour (2), gap, matOf (2), mc);   // north
+    wall (room.getBottomLeft(), room.getBottomRight(), hollowSurfaceColour (3), gap, matOf (3), mc);   // south
     if (hasCh)
     {
         const auto col = fab::amber;
-        wall (chRoom.getTopLeft(),    chRoom.getBottomLeft(),  col, doorFrac);
-        wall (chRoom.getTopRight(),   chRoom.getBottomRight(), col, 0.0f);
-        wall (chRoom.getTopLeft(),    chRoom.getTopRight(),    col, 0.0f);
-        wall (chRoom.getBottomLeft(), chRoom.getBottomRight(), col, 0.0f);
+        const int chMat = juce::jlimit (0, 11, (int) std::lround (proc.apvts.getRawParameterValue (hp::ids[hp::ChamberMat])->load()));
+        sk::matart::fill (g, chRoom, chMat, 0.18f);
+        wall (chRoom.getTopLeft(),    chRoom.getBottomLeft(),  col, doorFrac, chMat, chRoom.getCentre());
+        wall (chRoom.getTopRight(),   chRoom.getBottomRight(), col, 0.0f, chMat, chRoom.getCentre());
+        wall (chRoom.getTopLeft(),    chRoom.getTopRight(),    col, 0.0f, chMat, chRoom.getCentre());
+        wall (chRoom.getBottomLeft(), chRoom.getBottomRight(), col, 0.0f, chMat, chRoom.getCentre());
         // the doorway: a dashed link between the two gaps
         g.setColour (col.withAlpha (0.7f));
         const float dy = room.getCentreY();

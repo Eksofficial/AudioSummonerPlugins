@@ -436,6 +436,8 @@ void PlanView::paint (juce::Graphics& g)
     const juce::Rectangle<float> room (tl, br);
     g.setColour (grimoire::lightOn() ? grimoire::col::glow.withAlpha (0.85f) : fab::body.withAlpha (0.45f));   // (light: a parchment plan, not a grey block)
     g.fillRect (room);
+    auto matOf = [this] (int w) { return juce::jlimit (0, 11, (int) std::lround (proc.raw (mp::MatW + w))); };
+    sk::matart::fill (g, room, matOf (4), grimoire::lightOn() ? 0.30f : 0.26f);   // the floor
 
     const int fw = focus != nullptr ? focus->shown() : -1;   // hovered / selected surface
 
@@ -506,14 +508,16 @@ void PlanView::paint (juce::Graphics& g)
     {
         auto wallBar = [&] (int w, juce::Rectangle<float> r)
         {
-            const bool on = w == fw;
-            if (on)
-            {
-                g.setColour (masonrySurfaceColour (w).withAlpha (0.3f));
-                g.fillRoundedRectangle (r.expanded (r.getWidth() < r.getHeight() ? 3.0f : 0.0f, r.getWidth() < r.getHeight() ? 0.0f : 3.0f), 4.0f);
-            }
+            const bool on = w == fw, upright = r.getWidth() < r.getHeight();
+            const auto band = r.expanded (upright ? 4.0f : 3.0f, upright ? 3.0f : 4.0f);   // as thick as a wall, in its material
+            if (on) { g.setColour (masonrySurfaceColour (w).withAlpha (0.35f)); g.fillRoundedRectangle (band.expanded (4.0f), 4.0f); }
+            if (matOf (w) != 7) { sk::matart::fill (g, band, matOf (w), 1.0f, 0.45f); g.setColour (juce::Colours::black.withAlpha (0.6f)); g.drawRect (band, 1.0f); }
+            // a thin line of the surface's colour along the inside (the one its rays and echoes are drawn in); alone, and dashed, for open air
+            const auto c = room.getCentre();
+            const juce::Line<float> in = upright ? juce::Line<float> (r.getCentreX() + (r.getCentreX() < c.x ? 6.5f : -6.5f), r.getY() + 6.0f, r.getCentreX() + (r.getCentreX() < c.x ? 6.5f : -6.5f), r.getBottom() - 6.0f)
+                                                 : juce::Line<float> (r.getX() + 6.0f, r.getCentreY() + (r.getCentreY() < c.y ? 6.5f : -6.5f), r.getRight() - 6.0f, r.getCentreY() + (r.getCentreY() < c.y ? 6.5f : -6.5f));
             g.setColour (on ? masonrySurfaceColour (w).brighter (0.3f) : masonrySurfaceColour (w));
-            g.fillRoundedRectangle (on ? r.expanded (r.getWidth() < r.getHeight() ? 1.0f : 0.0f, r.getWidth() < r.getHeight() ? 0.0f : 1.0f) : r, 2.0f);
+            if (matOf (w) == 7) { const float dash[] = { 5.0f, 4.0f }; g.drawDashedLine (in, dash, 2, 2.0f); } else g.drawLine (in, on ? 2.6f : 1.6f);
         };
         wallBar (0, { tl.x - 2.0f, tl.y, 4.0f, br.y - tl.y });
         wallBar (1, { br.x - 2.0f, tl.y, 4.0f, br.y - tl.y });
@@ -528,11 +532,12 @@ void PlanView::paint (juce::Graphics& g)
         {
             const auto r = chipRect (w);
             const bool on = w == fw;
-            g.setColour (masonrySurfaceColour (w).withAlpha (on ? 0.4f : 0.15f));
+            sk::matart::fill (g, r, matOf (w), on ? 0.85f : 0.55f, 0.5f);
+            g.setColour (juce::Colours::black.withAlpha (0.35f));
             g.fillRoundedRectangle (r, 4.0f);
             g.setColour (masonrySurfaceColour (w).withAlpha (on ? 1.0f : 0.7f));
             g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, on ? 1.6f : 1.0f);
-            g.setColour (on ? fab::text : fab::dim);
+            g.setColour (juce::Colours::white.withAlpha (on ? 1.0f : 0.9f));
             g.setFont (fab::caps (8.0f));
             g.drawFittedText (nm[w - 4], r.toNearestInt(), juce::Justification::centred, 1, 0.7f);
         }
