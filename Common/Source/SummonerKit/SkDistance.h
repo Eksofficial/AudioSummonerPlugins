@@ -24,7 +24,7 @@ namespace sk::dist
         static constexpr int kCh = 8;
         void prepare (double sampleRate)
         {
-            sr = sampleRate; smooth = 1.0 - std::exp (-1.0 / (0.4 * sr));
+            sr = sampleRate; smooth = 1.0 - std::exp (-1.0 / (0.4 * sr)); holdRel = 1.0 - std::exp (-1.0 / (0.08 * sr));
             static const double combMs[4] = { 29.7, 37.1, 41.1, 43.7 }, apMs[2] = { 5.0, 1.7 }, decMs[kCh] = { 0.0, 3.1, 4.7, 0.0, 6.3, 7.9, 9.4, 11.1 };
             for (int i = 0; i < 4; ++i) comb[i].init ((int) (combMs[i] * 0.001 * sr));
             for (int i = 0; i < 2; ++i) ap[i].init ((int) (apMs[i] * 0.001 * sr));
@@ -40,10 +40,11 @@ namespace sk::dist
         void clearPlace()
         {
             for (auto& c : comb) c.clear(); for (auto& a : ap) a.clear(); for (auto& d : dec) d.clear();
-            std::fill (echo.begin(), echo.end(), 0.0); ePos = 0; eLp = 0.0; rLp = 0.0;
+            std::fill (echo.begin(), echo.end(), 0.0); ePos = 0; eLp = 0.0; rLp = 0.0; hold = 1.0;
         }
-        // once per sample; target 0..1; x: kCh samples, changed in place
-        void process (double* x, double target)
+        // once per sample; target 0..1; x: kCh samples, changed in place. ceiling (linear, 0 = none): the sound comes in under it and is only turned down
+        // here, but the room is added on top and could pass it: the room (never the direct sound) is then held back, at once, and comes back in 80 ms.
+        void process (double* x, double target, double ceiling = 0.0)
         {
             for (int k = 0; k < kCh; ++k) if (! std::isfinite (x[k])) x[k] = 0.0;       // a bad sample would stay in the room for good
             if (fresh) { fresh = false; u = target; }                                  // a bounce does not start close to the listener and move away
@@ -75,7 +76,15 @@ namespace sk::dist
             eLp += (e - eLp) * c;
             echo[(size_t) ePos] = in + 0.28 * eLp; ePos = (ePos + 1) % (int) echo.size();
             const double w = placeLevel (u) * g, wet = (0.75 * rLp + 0.5 * eLp) * w;
-            for (int k = 0; k < kCh; ++k) if (k != 3) x[k] += dec[k].run (k % 2 == 0 ? wet : -wet * 0.9 + 0.1 * wet, 0.5);   // decorrelated per speaker
+            double room[kCh] = {}, fit = 1.0;
+            for (int k = 0; k < kCh; ++k) if (k != 3) room[k] = dec[k].run (k % 2 == 0 ? wet : -wet * 0.9 + 0.1 * wet, 0.5);   // decorrelated per speaker
+            if (ceiling > 0.0)
+                for (int k = 0; k < kCh; ++k)
+                    if (k != 3 && std::abs (x[k] + room[k]) > ceiling && room[k] != 0.0)
+                        fit = std::min (fit, std::max (0.0, ceiling - (room[k] > 0.0 ? x[k] : -x[k])) / std::abs (room[k]));
+            if (hold < 1.0) { hold += (1.0 - hold) * holdRel; if (hold > 0.99999) hold = 1.0; }
+            hold = std::min (hold, fit);
+            for (int k = 0; k < kCh; ++k) if (k != 3) x[k] += room[k] * hold;
         }
         double current() const { return u; }
     private:
@@ -93,7 +102,7 @@ namespace sk::dist
             void clear() { std::fill (b.begin(), b.end(), 0.0); }
             double run (double x, double g) { const double d = b[(size_t) p], y = d - g * x; b[(size_t) p] = x + g * y; p = (p + 1) % (int) b.size(); return y; }
         };
-        double sr = 48000.0, smooth = 0.0001, u = 0.0, lp[kCh] = {}, lp2[kCh] = {}, eLp = 0.0, rLp = 0.0;
+        double sr = 48000.0, smooth = 0.0001, u = 0.0, lp[kCh] = {}, lp2[kCh] = {}, eLp = 0.0, rLp = 0.0, hold = 1.0, holdRel = 0.001;
         Comb comb[4]; Ap ap[2]; Ap dec[kCh];
         std::vector<double> echo; int ePos = 0; bool fresh = true;
     };

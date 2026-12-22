@@ -259,7 +259,7 @@ namespace rkn
             { "Carve Sender, Mids", { { pCarveMode, 1 }, { pCarveSlot, 0 }, { pCarveDepth, 60 }, { pCvAtk, 10 }, { pCvRel, 150 }, { pCvWidth, 2.0f }, { pCvRange, 2 }, { pCv2Slot, 2 }, { pCv2Depth, 40 } } },
             { "Carve Receiver, Lows", { { pCarveMode, 2 }, { pCarveSlot, 0 }, { pCarveDepth, 50 }, { pCvRange, 1 }, { pCvRel, 250 }, { pCvAtk, 25 }, { pCvWidth, 1 } } },
             { "Centre Presence Only", { { pChOn0, 0 }, { pChOn0 + 3, 0 }, { pChOn0 + 4, 0 }, { pG (3), 3.0f }, { pF (3), 3500 }, { pQ (3), 1.0f } } },
-            { "Quick Dynamic Bell", { { pG (3), -4.0f }, { pF (3), 2800 }, { pQ (3), 1.6f }, { pDynAtk, 2 }, { pDynRel, 60 } } },
+            { "Quick Dynamic Bell", { { pG (3), -4.0f }, { pF (3), 2800 }, { pQ (3), 1.6f }, { pD (3), -60 }, { pDynAtk, 2 }, { pDynRel, 60 } } },
             // 1.15.0: presets that use the node types, the order, the dynamic shelves, the filter resonance, ALL NODES, the channel pairs, a second Carve channel and the band gains
             { "Hum Notches (50 Hz)", { { pTypeBase + 0, 3 }, { pF (0), 50 }, { pQ (0), 8 }, { pTypeBase + 1, 3 }, { pF (1), 100 }, { pQ (1), 8 }, { pTypeBase + 2, 3 }, { pF (2), 150 }, { pQ (2), 8 }, { pTypeBase + 3, 3 }, { pF (3), 200 }, { pQ (3), 8 } } },
             { "Band Limit (Cut Nodes)", { { pTypeBase + 0, 4 }, { pF (0), 90 }, { pQ (0), 0.7f }, { pTypeBase + 5, 5 }, { pF (5), 12000 }, { pQ (5), 0.7f } } },

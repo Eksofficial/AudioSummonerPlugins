@@ -87,6 +87,21 @@ static void stages()
         bool same = true; sk::dist::Stage e; e.prepare (48000.0); for (int i = 0; i < 1000; ++i) { double x[8], y[8]; for (int k = 0; k < 8; ++k) x[k] = y[k] = noise (s); e.process (x, 0.0); for (int k = 0; k < 8; ++k) same = same && x[k] == y[k]; }
         ck (same, "Distance 0 is the sound untouched");
     }
+    // Distance under a Ceiling: full-scale noise, the same on every channel (the worst case), stays under it; quiet sound is not touched
+    for (int n : { 1, 2, 6, 8 }) for (double t : { 0.1, 0.4, 0.7, 1.0 }) for (double lin : { 1.0, 0.25 })
+    {
+        sk::dist::Stage a, b, q0, q1; for (auto* p : { &a, &b, &q0, &q1 }) p->prepare (48000.0);
+        unsigned s = 11; double pk = 0.0, was = 0.0, dq = 0.0, held = 0.0;
+        for (int i = 0; i < 96000; ++i)
+        {
+            double x[8] = {}, y[8], z[8], w[8]; if (i % 48 == 0) held = noise (s) > 0.0 ? lin : -lin; const double v = held;   // full scale all the time
+            for (int k = 0; k < n; ++k) x[k] = v;
+            for (int k = 0; k < 8; ++k) { y[k] = x[k]; z[k] = w[k] = x[k] * 0.05; }
+            a.process (x, t, lin); b.process (y, t); q0.process (z, t); q1.process (w, t, lin);
+            for (int k = 0; k < 8; ++k) { pk = std::max (pk, std::abs (x[k]) / lin); was = std::max (was, std::abs (y[k]) / lin); dq = std::max (dq, std::abs (z[k] - w[k])); }
+        }
+        ck (pk <= 1.0 + 1.0e-12, "Distance stays under the Ceiling (now, without it)", pk, was); ck (dq == 0.0, "and leaves quiet sound alone", dq);
+    }
     // Place: total power 1, left and right mirrored, nothing in the LFE
     {
         double worst = 0.0, asym = 0.0, lfe = 0.0; static const int mir[8] = { 1, 0, 2, 3, 5, 4, 7, 6 };

@@ -88,16 +88,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.4.1 |
 | | | Reach | 1.4.1 |
 | | | Delve (retired) | 1.4.0 |
-| | | Prism | 2.31.0 |
-| | | Vane | 1.24.0 |
-| | | Chantry | 1.30.0 |
-| | | Reckoner | 1.26.0 |
-| | | Nimbus | 1.23.0 |
-| | | Anvil | 1.19.0 |
+| | | Prism | 2.31.1 |
+| | | Vane | 1.24.1 |
+| | | Chantry | 1.30.1 |
+| | | Reckoner | 1.26.1 |
+| | | Nimbus | 1.23.1 |
+| | | Anvil | 1.19.1 |
 | | | Warden | 1.8.2 |
 | | | Fray | 1.13.2 |
 | | | Vault | 1.14.1 |
-| | | Thud | 1.13.4 |
+| | | Thud | 1.13.5 |
 | | | Throng | 1.2.2 |
 | | | Conflagration | 0.13.2 |
 | | | Sanctum | 0.15.2 |
@@ -123,6 +123,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Anvil 1.19.1, Chantry 1.30.1, Nimbus 1.23.1, Prism 2.31.1, Vane 1.24.1, Thud 1.13.5 and Reckoner 1.26.1 (2026-12-22): Distance stays under the Ceiling; a preset that did nothing dynamic
+- **Distance** adds a small room and an echo after the limiter, and loud sound could pass the Ceiling (up to 7 dB in the harshest test: the same full-scale sound on all eight channels). That room is now held back just as far as needed and comes back in 80 ms; the direct sound is never touched, there is no added latency, and anything that stayed under the Ceiling sounds the same, bit for bit. Opt-in in the kit (`kGameDistanceCeiling`). Fray, Temper and Vault have a Distance but no Ceiling, so nothing changes there.
+- **Reckoner**: the preset "Quick Dynamic Bell" was a plain 4 dB cut. Its node now has Dynamic -60: 4 dB on quiet sound, about 11 dB on a loud 2.8 kHz tone.
+
 ### Pillars audit (2026-12-22): Anvil 1.19.0, Chantry 1.30.0, Nimbus 1.23.0, Prism 2.31.0, Reckoner 1.26.0, Vane 1.24.0, and the kit
 Each plugin has a new `tests/t_audit.cpp`, the kit `tests/t_kit_audit.cpp` (58 checks; 49 fail on the old kit). All on synthetic sound.
 - **All six**: a mono track on a stereo output plays on both sides (the right was silent). Dials and switches that clicked when they jumped glide or cross over. A broken input sample no longer silences the effect. The sideways scroll of a mouse no longer turns a dial down.
@@ -137,7 +141,6 @@ Each plugin has a new `tests/t_audit.cpp`, the kit `tests/t_kit_audit.cpp` (58 c
   - Lock Randomness: the first block has the host's tempo and position (it had 120 bpm at bar 1), and takes with Distance repeat exactly. A host tempo of 0 counts as 120.
   - A NaN or infinite sample no longer stays in the headphone output, Distance, Occlusion, the placement or the meters.
   - Monitor key (consoles, Sanctum, Trim): quad and 5.0 tracks are heard with their centre and surrounds. Distance (consoles, Sanctum) is right from the first sample of a bounce, and no old room sound comes back.
-- Known, not changed: Distance's room is added after the limiter and can pass the Ceiling (worst case 0.5 dB in stereo, 6.7 dB in 7.1); Reckoner's "Quick Dynamic Bell" does not react to the sound.
 
 ### Hollow 1.22.2, Masonry 1.23.1 and Atlas 1.23.3 (2026-12-22): a bad sample no longer breaks the headphone render
 - A single NaN or infinite sample from the plugin before it, with Headphone Preview (or "Headphones, dry too" on a stereo track) on, got into the headphone filters and the output stayed broken until the plugin was loaded again. Both now turn such a sample into silence as it comes in. Everything else sounds the same.

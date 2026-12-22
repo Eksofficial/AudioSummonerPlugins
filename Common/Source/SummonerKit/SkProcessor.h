@@ -336,6 +336,9 @@ namespace sk
     template <class X> struct SanitizesInput<X, std::void_t<decltype (X::kSanitizeInput)>> : std::bool_constant<X::kSanitizeInput> {};
     // Opt-in: Traits `static constexpr int kGameDistance = <the plugin's Distance parameter>;` the kit applies SkDistance.h's curve to every output channel
     // after the engine (0 = untouched). Each plugin keeps its own value (it is not shared between plugins or projects).
+    // `static constexpr int kGameDistanceCeiling = <the Ceiling parameter, in dB>;` (engines that end in a limiter): the room Distance adds stays under it.
+    template <class X, class = void> struct GameDistanceCeiling : std::integral_constant<int, -1> {};
+    template <class X> struct GameDistanceCeiling<X, std::void_t<decltype (X::kGameDistanceCeiling)>> : std::integral_constant<int, X::kGameDistanceCeiling> {};
     template <class X, class = void> struct HasGameDistance : std::false_type {};
     template <class X> struct HasGameDistance<X, std::void_t<decltype (X::kGameDistance)>> : std::true_type {};
     template <class X, class = void> struct HasLink : std::false_type {};
@@ -688,7 +691,8 @@ namespace sk
             [[maybe_unused]] const auto midiEnd = midi.end();
 
             [[maybe_unused]] float linkPkIn = 0.0f, linkPkOut = 0.0f;
-            [[maybe_unused]] double distT = 0.0;
+            [[maybe_unused]] double distT = 0.0, distCeil = 0.0;
+            if constexpr (GameDistanceCeiling<T>::value >= 0) distCeil = sk::dbToLin ((double) (linked ? vMod : v)[GameDistanceCeiling<T>::value]);
             if constexpr (HasGameDistance<T>::value) distT = juce::jlimit (0.0, 1.0, (double) (linked ? vMod : v)[T::kGameDistance] / 100.0);
             // engines with processFrames: the run of samples in work (see below)
             constexpr bool kFrames = HasProcessFrames<Dsp>::value && HasProcessMulti<Dsp>::value && ! HasSidechain<Dsp>::value
@@ -704,6 +708,7 @@ namespace sk
                         linkSide->target.modulate (v, vMod, i);
                         dsp.setParams (vMod);
                         if constexpr (HasGameDistance<T>::value) distT = juce::jlimit (0.0, 1.0, (double) vMod[T::kGameDistance] / 100.0);
+                        if constexpr (GameDistanceCeiling<T>::value >= 0) distCeil = sk::dbToLin ((double) vMod[GameDistanceCeiling<T>::value]);
                     }
                 if constexpr ((IsInstrument<T>::value || TakesMidi<T>::value) && HasMidi<Dsp>::value)
                 {
@@ -770,7 +775,7 @@ namespace sk
                     else
                         dsp.processMulti (inK, numK, out);
                     if constexpr (SanitizesInput<T>::value) checkFinite (out);   // before the Distance and the monitor, which would keep a bad sample
-                    if constexpr (HasGameDistance<T>::value) distStage.process (out, distT);
+                    if constexpr (HasGameDistance<T>::value) distStage.process (out, distT, distCeil);
                     if (bin)
                     {
                         if (layoutSurround) out[3] = 0.0;   // quad and 5.0 run as 5.1: what the track has no speaker for is not heard
@@ -786,7 +791,7 @@ namespace sk
                     for (int c = 0; c < juce::jmax (2, inUse); ++c) { inL += in[c] * inFoldL[c]; inR += in[c] * inFoldR[c]; }
                     dsp.process (inL, inR, out);
                     if constexpr (SanitizesInput<T>::value) checkFinite (out);
-                    if constexpr (HasGameDistance<T>::value) distStage.process (out, distT);
+                    if constexpr (HasGameDistance<T>::value) distStage.process (out, distT, distCeil);
                 }
 
                 const float w = wetSmooth.getNextValue();

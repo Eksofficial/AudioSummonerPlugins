@@ -16,6 +16,7 @@ struct AnvilTraits
     static constexpr bool kBinaural = true;        // the monitor key: Binaural, Lo/Ro, Lt/Rt, Mono (virtual 7.1 on a stereo track)
     static constexpr int kGameDistance = anv::pGDist;   // the game Distance, the same curve on every console (SkDistance.h)
     static constexpr int kCeilingParam = anv::pCeiling;
+    static constexpr int kGameDistanceCeiling = anv::pCeiling;   // the room Distance adds stays under the Ceiling (SkDistance.h)
     static const sk::ParamInfo* params() { return anv::kParams; }
     static const std::vector<sk::Preset>& presets() { return anv::presets(); }
     static const char* presetGroups() { return anv::presetGroups(); }
