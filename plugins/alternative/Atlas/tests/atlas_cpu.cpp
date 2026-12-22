@@ -41,7 +41,7 @@ int main (int argc, char** argv)
     for (int w = 0; w < 4; ++w) { p[(size_t) pWay (w, 0)] = wx[w]; p[(size_t) pWay (w, 1)] = wy[w]; p[(size_t) pWay (w, 2)] = 4.f * (float) w; }
     for (int s = 0; s < kSources; ++s) p[(size_t) pSource (s, sfOn)] = 1;
 #if ATL_HAVE_ROOMS2
-    if (all3) { p[(size_t) pCoupling] = 100; p[(size_t) pTailPos] = 100; p[(size_t) pRoutes] = 3; }
+    if (all3) { const char* o = std::getenv ("ATL_ONLY"); const bool any = o == nullptr; if (any || std::strchr (o, 'c')) p[(size_t) pCoupling] = 100; if (any || std::strchr (o, 't')) p[(size_t) pTailPos] = 100; if (any || std::strchr (o, 'r')) p[(size_t) pRoutes] = 3; }   // ATL_ONLY=c, t, r or a mix: only those
 #else
     (void) all3;
 #endif

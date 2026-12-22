@@ -275,7 +275,7 @@ private:
 class AtlasEditor : public juce::Component, private juce::Timer, private grimoire::Listener
 {
 public:
-    static constexpr int designW = 900, designH = 782;
+    static constexpr int designW = 900, designH = 820;
     explicit AtlasEditor (AtlasProcessor& p);
     ~AtlasEditor() override { stopTimer(); }
     void paint (juce::Graphics& g) override;

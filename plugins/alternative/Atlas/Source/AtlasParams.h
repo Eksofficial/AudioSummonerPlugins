@@ -48,7 +48,10 @@ namespace atl
         pKeepLevel = pDensityBase + kObstacles,                    // 1.7.0: never louder than the input
         pMix,                                                      // 1.18.0: the dry track against the scene
         pAimBase,                                                  // 1.18.0: aimed sources, 3 each (how focused, which way, always at you)
-        kNumParams = pAimBase + kSources * 3
+        pCoupling = pAimBase + kSources * 3,                       // 1.21.0 (all opt-in, appended: saved sessions keep their numbers): rooms feed each other through their open doors
+        pTailPos,                                                  // the tail of the room you stand in leans towards its open doors and its more reflective end
+        pRoutes,                                                   // how many ways a room's tail reaches you through the doors (1 = the best, as before)
+        kNumParams
     };
     inline constexpr int pDensity (int o) { return pDensityBase + o; }
     enum TwistField { twTo = 0, twX, twY, kTW };
@@ -191,6 +194,9 @@ namespace atl
                     cont (id + "Aim", nm + " Aim", -180.f, 180.f, 1.f, 180.f, 0, "deg");
                     toggle (id + "Track", nm + " Aims at You", true);
                 }
+                cont ("coupling", "Coupling", 0.f, 100.f, 1.f, 0.f, 0, "%");
+                cont ("tailPos", "Tail Position", 0.f, 100.f, 1.f, 0.f, 0, "%");
+                cont ("routes", "Routes", 1.f, 3.f, 1.f, 1.f, 0, "");
             }
         };
     }
@@ -609,6 +615,22 @@ namespace atl
             way (v, 0, 11.5f, 11.5f, 0.f); way (v, 1, 30.f, 11.5f, 18.f); walk (v, 2, loopPingPong);
             v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1.2f }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f });
         });
+        add ("Closet off the Cathedral", [] (Vals& v)
+        {   // a dead tapestry closet beside a stone nave, the door open: with Coupling the nave's tail leaks in and rings the closet (a second, slower decay)
+            room (v, 0, 10, 10, 5, 4, 2.6f, MatTapestry, MatCarpet, MatTapestry); room (v, 1, 15, 2, 30, 20, 12, MatVaultedStone, MatFlagstone, MatVaultedStone); roomsOff (v, 2);
+            door (v, 0, 15.f, 12.f, 1.8f, 100.f);
+            source (v, 0, 11.5f, 11.5f, 1.4f); source (v, 1, 35.f, 12.f, 1.6f); srcOnly (v, 2); listener (v, 13.5f, 12.f);
+            v.push_back ({ pCoupling, 70.f }); v.push_back ({ pTailPos, 50.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
+        });
+        add ("Two Doors, Two Ways", [] (Vals& v)
+        {   // two stone halls joined by two doors far apart: Routes 2 lets the second door be heard on its own side; Tail Position leans the tail towards the open doors as you walk
+            room (v, 0, 10, 10, 12, 10, 4, MatStone, MatFlagstone, MatVaultedStone); room (v, 1, 22, 10, 12, 10, 4, MatStone, MatFlagstone, MatVaultedStone); roomsOff (v, 2);
+            door (v, 0, 22.f, 12.5f, 1.2f, 100.f); door (v, 1, 22.f, 17.5f, 1.2f, 100.f);
+            source (v, 0, 30.f, 15.f, 1.5f); srcOnly (v, 1); listener (v, 14.f, 15.f); way (v, 0, 14.f, 15.f, 0.f); way (v, 1, 19.f, 15.f, 6.f); way (v, 2, 12.f, 12.f, 12.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pRoutes, 2.f }); v.push_back ({ pTailPos, 60.f }); v.push_back ({ pCoupling, 30.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
+        });
         return ps;
     }
     inline const std::vector<sk::Preset>& presets() { static const std::vector<sk::Preset> p = makePresets(); return p; }
@@ -642,7 +664,13 @@ namespace atl
             return "How dense this object is. 1 is what its material is (a stone block stops 45 dB, wood 22). Higher stops more sound (a thick, heavy thing) and bounces more of it back; lower lets more through (a thin screen, a crowd). The sound that goes round its corners is shadowed deeper the denser it is.";
         if (p == pMix)
             return "The dry track against the scene. 100 is the scene alone. Below that the track itself comes in, untouched and in time, with the echoes and reverb around it: the travel time and Doppler are left out, so the two line up. 0 is the dry track.";
-        if (p >= pAimBase && p < kNumParams)
+        if (p == pCoupling)
+            return "How much the rooms feed each other through their open doors. 0 is as before: you hear another room's tail through the door but it never excites the room you are in. Up, the reverberant sound of a room flows through each open door (by its area and how open it is) into its neighbour's reverb, and that room's own walls shape it: a cathedral heard from a closet makes the closet ring, and a dead room beside a live one gets a second, slower decay. 100 is the physical amount; it cannot run away (the energy given on is always less than the room loses through the doors).";
+        if (p == pTailPos)
+            return "The tail of the room you stand in is the same everywhere by default. Up, it leans: more of it comes from the direction of the open doors and of the more reflective end of the room (a wall without a door), and it is a little louder towards the reflective end and quieter by a door. It follows you as you walk, smoothly. 0 is as before; the total energy stays within 1.5 dB.";
+        if (p == pRoutes)
+            return "How many ways the tail of another room reaches you. 1 is the best way only, as before. 2 or 3 add the next best ways through other doors, each with its own delay, level and direction, added as separate sounds (not in phase): two equal open doors give a tail about 3 dB louder, from two directions. A door you close fades its way out.";
+        if (p >= pAimBase && p < pCoupling)
         {
             static const char* const t[kAF] = { "How much this source beams its sound one way. 0 sends it everywhere alike. Higher is more like a voice, then a loudspeaker: behind it the direct sound is up to 12 dB quieter and dull, so you hear more of the room.",
                                                 "Which way the source points: 0 is north (up the plan), 90 east. Drag the arrow on the plan. It is heard once Focus is above 0.",

@@ -223,8 +223,8 @@ namespace geo
         const double y = prev.y + t * dy; return { P.x, std::clamp (y, P.e0.y, P.e1.y) };
     }
 
-    // the two best routes (distinct portal sets) from a point in node A to a point in node B; same node: the straight line. Returns how many (0 to 2).
-    inline int findRoutes (const World& w, V2 from, int nodeA, V2 to, int nodeB, Route* out, double lossScale)
+    // the best routes (distinct portal sets, at most maxOut: 2 unless asked for more, up to 3) from a point in node A to a point in node B; same node: the straight line. Returns how many.
+    inline int findRoutes (const World& w, V2 from, int nodeA, V2 to, int nodeB, Route* out, double lossScale, int maxOut = 2)
     {
         Route cand[24]; int nc = 0;
         auto consider = [&] (int n, const int* idx)
@@ -279,15 +279,29 @@ namespace geo
                     }
                 }
             }
-        int best = -1, second = -1;
-        for (int i = 0; i < nc; ++i)
+        if (maxOut <= 2)
         {
-            if (best < 0 || cand[i].score > cand[best].score) { second = best; best = i; }
-            else if (second < 0 || cand[i].score > cand[second].score) second = i;
+            int best = -1, second = -1;
+            for (int i = 0; i < nc; ++i)
+            {
+                if (best < 0 || cand[i].score > cand[best].score) { second = best; best = i; }
+                else if (second < 0 || cand[i].score > cand[second].score) second = i;
+            }
+            int n = 0;
+            if (best >= 0) out[n++] = cand[best];
+            if (second >= 0 && maxOut >= 2) out[n++] = cand[second];
+            return n;
         }
+        // more than two: the best first, each next the best of the rest (the first of equals wins, as above)
+        bool used[24] = {};
         int n = 0;
-        if (best >= 0) out[n++] = cand[best];
-        if (second >= 0) out[n++] = cand[second];
+        for (; n < std::min (maxOut, 3); ++n)
+        {
+            int b = -1;
+            for (int i = 0; i < nc; ++i) if (! used[i] && (b < 0 || cand[i].score > cand[b].score)) b = i;
+            if (b < 0) break;
+            used[b] = true; out[n] = cand[b];
+        }
         return n;
     }
 

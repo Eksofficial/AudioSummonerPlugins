@@ -1527,7 +1527,7 @@ void AtPresets::mouseDown (const juce::MouseEvent& e)
     static const std::pair<const char*, const char*> groupOf[] = {
         { "Cottage and Yard", "Homes" }, { "Two Rooms and a Door", "Homes" }, { "Bathroom", "Homes" }, { "Bedroom, Carpet", "Homes" }, { "Open-Plan Loft", "Homes" },
         { "Tavern and Kitchen", "Homes" }, { "Hallway, Flat Door Shut", "Homes" }, { "Closed Door, Next Room", "Homes" }, { "Open Door, Next Room", "Homes" },
-        { "Window to the Yard", "Homes" }, { "Dry Studio (no rooms)", "Homes" }, { "Behind the Wall", "Homes" }, { "Impossible Door", "Homes" },
+        { "Window to the Yard", "Homes" }, { "Dry Studio (no rooms)", "Homes" }, { "Behind the Wall", "Homes" }, { "Impossible Door", "Homes" }, { "Closet off the Cathedral", "Halls" }, { "Two Doors, Two Ways", "Halls" },
         { "Atlas (one hall)", "Halls" }, { "Cathedral Nave", "Halls" }, { "Warehouse", "Halls" }, { "Sports Hall", "Halls" }, { "Throne Room", "Halls" }, { "Pillared Hall", "Halls" },
         { "Concert Hall", "Halls" }, { "Antechamber and Throne", "Halls" }, { "Cloister", "Halls" }, { "Car Park", "Halls" }, { "Subway Platform", "Halls" }, { "Elevator Shaft", "Halls" },
         { "Courtyard Echoes", "Outdoors" }, { "Cave Mouth", "Outdoors" }, { "Street Corner", "Outdoors" }, { "Forest Clearing", "Outdoors" }, { "Canyon Shout", "Outdoors" },
@@ -1581,17 +1581,19 @@ AtlasEditor::AtlasEditor (AtlasProcessor& p) : typed (p), map (p), undo (*this, 
     licenseButton.setVisible (! typed.licensed.load());
 
     // the panels: a control in each cell of two columns. The tall one on the right shows the numbers of whatever was clicked last on the plan.
-    const int pw = 284, ph = 188, gx = sk::metrics::kInset, y1 = 366, y2 = y1 + ph + sk::metrics::kGap;   // 16 px inset, 8 px gaps
+    const int pw = 284, ph = 188, ph1 = 226, gx = sk::metrics::kInset, y1 = 366, y2 = y1 + ph1 + sk::metrics::kGap;   // (1.21.0: the first row is 38 px taller, for three more ROOMS controls)
+       // 16 px inset, 8 px gaps
     auto P = [this] (const char* n, int x, int y, int w, int h) { panels.push_back ({ n, { x, y, w, h } }); return (int) panels.size() - 1; };
-    P ("WORLD", gx, y1, pw, ph); P ("ROOMS", gx + pw + 8, y1, pw, ph); P ("SELECTED", gx + 2 * (pw + 8), y1, pw, 2 * ph + 8 - 158);
+    P ("WORLD", gx, y1, pw, ph1); P ("ROOMS", gx + pw + 8, y1, pw, ph1); P ("SELECTED", gx + 2 * (pw + 8), y1, pw, ph1 + ph + 8 - 158);
     P ("THE WALK", gx, y2, pw, ph); P ("OUTDOORS", gx + pw + 8, y2, pw, ph);
-    P ("OUTPUT", gx + 2 * (pw + 8), y1 + 2 * ph + 8 - 150, pw, 150);
+    P ("OUTPUT", gx + 2 * (pw + 8), y1 + ph1 + ph + 8 - 150, pw, 150);
     layout.resize (panels.size());
     auto add = [this] (int panel, juce::Component& c) { layout[(size_t) panel].push_back (&c); addAndMakeVisible (c); };
     add (0, mini (pRolloff, "ROLLOFF")); add (0, mini (pRefDist, "REFERENCE")); add (0, mini (pMaxDist, "MAX DISTANCE")); add (0, mini (pSmooth, "SMOOTHING"));
     add (0, toggle (pDoppler, "Doppler")); add (0, toggle (pAir, "Air absorption"));
     add (1, mini (pReverb, "REVERB")); add (1, mini (pEarly, "EARLY ECHOES")); add (1, mini (pEarlyOrder, "EARLY ORDER")); add (1, mini (pScatter, "SCATTERING"));
-    add (1, mini (pWallLoss, "WALL LOSS")); add (1, mini (pTimeScale, "TIMING SCALE")); add (1, toggle (pAutoTime, "Auto timing"));   // (2026-12-14: Keep level moved here, nine controls overflowed the 160 px WORLD panel onto THE WALK)
+    add (1, mini (pWallLoss, "WALL LOSS")); add (1, mini (pTimeScale, "TIMING SCALE")); add (1, toggle (pAutoTime, "Auto timing"));
+    add (1, mini (pCoupling, "COUPLING")); add (1, mini (pTailPos, "TAIL POSITION")); add (1, mini (pRoutes, "ROUTES"));   // (1.21.0)   // (2026-12-14: Keep level moved here, nine controls overflowed the 160 px WORLD panel onto THE WALK)
     add (3, toggle (pPathOn, "Walk the path")); add (3, toggle (pPathSync, "Follow the host")); add (3, mini (pPathSpeed, "SPEED")); add (3, mini (pPathCount, "WAYPOINTS"));
     add (3, choice (pPathLoop, "At the end")); add (3, choice (pFaceMode, "Facing")); add (3, pathButton);
     pathButton.setTooltip ("Starts the walk again from its first waypoint.");
