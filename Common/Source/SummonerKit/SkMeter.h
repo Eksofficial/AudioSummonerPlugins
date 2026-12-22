@@ -37,6 +37,8 @@ namespace sk
 
         inline void process (double l, double r)
         {
+            if (! std::isfinite (l)) l = 0.0;                                           // a bad sample would stay in the readings
+            if (! std::isfinite (r)) r = 0.0;
             const double a = kw[0].process (l), b = kw[1].process (r);
             const double p = a * a + b * b;
             msMom += (p - msMom) * cMom; msShort += (p - msShort) * cShort;

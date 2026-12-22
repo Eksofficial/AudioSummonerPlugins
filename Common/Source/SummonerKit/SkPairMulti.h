@@ -31,6 +31,7 @@ namespace sk
     {
     public:
         using View = typename D::View;
+        static constexpr bool kMonoAsStereo = true;   // (SkProcessor.h) one input channel: the front pair's engine writes both sides, not only the left
         static constexpr int kPairs = 5;   // (L R) (C) (LFE) (Ls Rs) (Lsr Rsr)
 
         static unsigned int seedFor (unsigned int seed, int pair) { return seed ^ (0x9E3779B9u * (unsigned int) pair); }

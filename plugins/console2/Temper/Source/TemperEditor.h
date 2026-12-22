@@ -193,7 +193,7 @@ namespace tcon
         void mouseDrag (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu() && onDrag) onDrag (e); }
         void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu() && onUp) onUp (e); }
         void mouseDoubleClick (const juce::MouseEvent& e) override { if (onDouble) onDouble (e); }
-        void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { if (onWheel) onWheel (e, w.deltaY); }
+        void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { if (onWheel && w.deltaY != 0.0f) onWheel (e, w.deltaY); }
         void mouseEnter (const juce::MouseEvent&) override { over = true; repaint(); }
         void mouseExit (const juce::MouseEvent&) override { over = false; repaint(); }
     private:
@@ -241,7 +241,7 @@ namespace tcon
         void mouseDown (const juce::MouseEvent& e) override { if (onDown) onDown (e.position); }
         void mouseDrag (const juce::MouseEvent& e) override { if (onDrag) onDrag (e.position); }
         void mouseUp (const juce::MouseEvent&) override { if (onUp) onUp(); }
-        void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { if (onWheel) onWheel (e.position, w.deltaY); }
+        void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { if (onWheel && w.deltaY != 0.0f) onWheel (e.position, w.deltaY); }
     };
 }
 

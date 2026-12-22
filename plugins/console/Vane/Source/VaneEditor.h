@@ -53,6 +53,7 @@ private:
     sk::rite::TakeSet<VaneProcessor> set;
     sk::rite::DragSet chip;
     sk::con::Key* armKey = nullptr;
+    double bpmSeen = 120.0; int bpmTicks = 0;
     juce::String msg; int msgTicks = 0, lastCaptures = -1, blinkT = 0;
     friend class Hit;
 };

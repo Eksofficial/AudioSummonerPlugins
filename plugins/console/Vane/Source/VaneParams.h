@@ -181,7 +181,7 @@ namespace vne
             case pOutput:    return "Output level.";
             case pCeiling:   return "Maximum output level (look-ahead limiter, on every pair of channels).";
             case pPath:      return "The path the Orbit's bright spot takes: Circle round the room, a Figure 8, Ping-pong (it swings from side to side) or Random (it wanders).";
-            case pPhaseSpread: return "Twists the Orbit so the speakers are out of step with each other: 0 is the plain orbit, 100 turns it a full circle further round the room.";
+            case pPhaseSpread: return "How much of the Orbit's turn the speakers share: 0 is the plain orbit, each speaker opening as the spot passes it; higher brings them closer together, and at 100 (Circle, Figure 8) every speaker opens and closes at once. In Ping-pong it puts them out of step instead.";
             case pSmooth:    return "How fast a cutoff glides when it changes. Short is a jump, long is a slow glide (no zipper noise).";
             case pResoFB:    return "Makes the rear speakers more resonant than the front (positive) or the other way round (negative).";
             case pLinkPairs: return "Each pair of speakers (Left and Right, the surrounds, the rears) takes the average of its two offsets, so a pair always sounds the same.";
@@ -193,7 +193,7 @@ namespace vne
             case pStereo:    return "Treats the track as a stereo pair first: the filter has a left and a right side only. Left / Right, the Left and Right dials and the Orbit work on those two sides (the Orbit becomes a stereo sweep, left against right), Front / Back is ignored, and on a 5.1 or 7.1 track the other speakers copy the side they are on (the centre takes the average).";
             case pSolo0: case pSolo1: case pSolo2: case pSolo3: case pSolo4: case pSolo5: case pSolo6: case pSolo7: return "Listen to this speaker alone. With any speaker soloed, the others are silent.";
             case pPreview:   return "Monitoring only: folds the speakers down to a stereo headphone mix (the head's delay and shadow between the ears, a duller rear), so you can hear the Orbit with headphones. Switch it off for the real output.";
-            case pPassKind:  return "Pass: your sound goes through the filter once, with the Orbit running at its own Rate (or the song's tempo). Sweep: the Orbit makes exactly Sweep Turns turns over the length of the sound, whatever the Rate. Fly-by: your sound is flown past you once (set on the GAME page) over its Fly Time.";
+            case pPassKind:  return "Pass: your sound goes through the filter once, with the Orbit running at its own Rate (or the song's tempo). Sweep: the Orbit makes exactly Sweep Turns turns over the length of the sound, whatever the Rate. Fly-by: your sound is flown past you once over its own length, on the path set on the GAME page (Fly Time is not used).";
             case pTurns:     return "For Sweep: how many whole turns the Orbit makes over the length of your sound.";
             case pPassLayout: return "How many speakers the exported pass has: Stereo, 5.1 or 7.1. Your sound is sent to every speaker, so the Orbit's bright spot is what moves it round the room.";
             case pOcc:       return "A wall between the source and the speakers on one side: how much it blocks. The speakers behind the wall go dull and quieter. A game can drive this one value as a door shuts or a wall comes between.";

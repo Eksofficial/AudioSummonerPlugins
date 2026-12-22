@@ -78,7 +78,8 @@ namespace vne
         struct View
         {
             std::array<float, 8> level {}, cutHz {};            // the peak of each slot (0..1) and the cutoff it has now
-            float orbit = 0.0f;                                // the angle of the bright spot, radians from the front, clockwise
+            float orbit = 0.0f;                                // the Orbit's phase, radians
+            float spot = 0.0f;                                 // the angle of the bright spot on its path, radians from the front, clockwise (Circle: the phase itself)
             int slots = 2;                                      // how many channels are in use
             bool rears = false;                                 // 7.1 (side and rear pairs) rather than 5.1
             float inLevel = 0.0f, outLevel = 0.0f, env = 0.0f;
@@ -93,18 +94,21 @@ namespace vne
         {
             sr = sampleRate;
             for (auto& f : filt) f.prepare (sr);
+            for (auto& f : filtOld) f.prepare (sr);                                       // its delay lines too: the first change of Filter allocated them on the audio thread
             cap = (int) (kMaxSeconds * sr); mAudio.assign ((size_t) (SLOTS * cap), 0.0f); mMeta.assign ((size_t) (SLOTS * 3), 0.0f); capture.prepare (sr, 6.0); bin.prepare (sr);
-            for (auto* l : { &lim[0], &lim[1], &lim[2], &lim[3] }) { l->prepare (sr, 1.5, 80.0, true); }
+            for (auto* l : { &lim[0], &lim[1], &lim[2], &lim[3] }) { l->prepare (sr, 1.5, 80.0, true); } pvLim.prepare (sr, 1.5, 80.0, true);
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
             // 1.21.0: big enough for the longest delay the settings allow (Closest 60 m, Reach 85, Doppler 300 %: about 5.5 s); it was 2 s, so far flights were clamped
             flyBuf.assign ((size_t) (kFlyMaxSec * sr) + 8, 0.0f); flyBufLfe.assign (flyBuf.size(), 0.0f); flyW = 0;
-            cached = false; snapped = false; gSnap = false; smK = 1.0 - sk::timeCoef (0.010, sr);
+            cached = false; gSnap = false; randK = at48 (0.002); flyFadeK = at48 (0.0008); spreadUp = at48 (0.0007); spreadDn = at48 (0.0005); peakK = 1.0 - at48 (0.0003); smK = 1.0 - sk::timeCoef (0.010, sr); soloK = 1.0 - std::exp (-1.0 / (0.005 * sr)); for (double& o : occAt) o = -1.0;
             reset();
         }
         void reset()
         {
             for (auto& f : filt) f.reset();
+            for (auto& f : filtOld) f.reset();
             for (auto& l : lim) l.reset();
+            pvLim.reset(); pvWarm = 0; snapped = false; flyInit = false; mixS = mix; outS = outG; rng = sk::Rng(); randT = randTgt = randAng = 0.0; envNow = folLevel = inPk = outPk = 0.0; sinceT = 0.0;   // a reset gives the same render again (the Random path, the follower)
             for (auto& v : peak) v = 0.0;
             tick = 0; phase = 0.0; capture.reset(); bin.reset();
             quietRun = 0; spreadG = 0.0; std::fill (flyBuf.begin(), flyBuf.end(), 0.0f); std::fill (flyBufLfe.begin(), flyBufLfe.end(), 0.0f); flyW = 0; surroundSeen = false; soloInit = false; pvG = preview ? 1.0 : 0.0; xfLeft = 0; flyPosS = flyPosS1 = flyPosP; flyPosInit = false; flyGainInit = false; flyRestartReq = false; flyXf = 0; flyGnStep = 0.0; for (auto& g : flyGainStep) g = 0.0; flyT = 0.0; flyRun = false; flyG = 0.0; flyLp = 0.0; flyDly = flyDlyT = flyDlyStep = 0.0; for (auto& o : occLp) o = 0.0; for (auto& o : occLp2) o = 0.0; for (auto& o : occS) o = 0.0; occNowS = 0.0;
@@ -124,7 +128,7 @@ namespace vne
             ++memVersion;
         }
         void setOrbitPhase (double ph, bool on) { extPhase = on; phaseExt = ph; }
-        void setTransport (double bpm_, double ppq_, bool playing_) { bpm = bpm_ > 20.0 && bpm_ < 400.0 ? bpm_ : 120.0; ppq = ppq_; playing = playing_; }
+        void setTransport (double bpm_, double ppq_, bool playing_) { bpm = bpm_ > 1.0 && bpm_ < 1000.0 ? bpm_ : 120.0; ppq = std::isfinite (ppq_) ? ppq_ : 0.0; playing = playing_; sinceT = 0.0; }
         int getLatencySamples() const { return lim[0].latency(); }
         int maxLatencySamples() const { return getLatencySamples(); }
 
@@ -143,8 +147,10 @@ namespace vne
             folAmt = v[pFolAmt]; folAtk = sk::timeCoef (v[pFolAtk] * 0.001, sr); folRel = sk::timeCoef (v[pFolRel] * 0.001, sr); folWho = std::clamp ((int) (v[pFolWho] + 0.5f), 0, 2);
             soloMask = 0; for (int k = 0; k < 8; ++k) if (v[pSolo0 + k] > 0.5f) soloMask |= 1 << k;
             for (auto& l : lim) l.setCeiling (sk::dbToLin (v[pCeiling]));
+            pvLim.setCeiling (sk::dbToLin (v[pCeiling]));
             occAmt = v[pOcc] * 0.01; occSide = v[pOccSide]; occWidth = v[pOccWidth]; occLeak = v[pOccLeak] * 0.01;
-            flyOnP = v[pFly] > 0.5f; flyAuto = v[pFlyAuto] > 0.5f; flyTime = v[pFlyTime]; flyPosP = v[pFlyPos] * 0.01; flyAxis = v[pFlyAxis]; flyReach = v[pFlyReach]; flyDist = v[pFlyDist]; flyDopp = v[pFlyDopp] * 0.01; flyLoop = v[pFlyLoop] > 0.5f;
+            flyOnP = v[pFly] > 0.5f; flyAuto = v[pFlyAuto] > 0.5f; if (flyRun && v[pFlyTime] != flyTime) flyT *= v[pFlyTime] / flyTime;    // a new Time during a flight goes on from the same place on the path (it jumped)
+            flyTime = v[pFlyTime]; flyPosP = v[pFlyPos] * 0.01; flyAxis = v[pFlyAxis]; flyReach = v[pFlyReach]; flyDist = v[pFlyDist]; flyDopp = v[pFlyDopp] * 0.01; flyLoop = v[pFlyLoop] > 0.5f;
         }
         // for the offline export: the flight by hand (position 0..1 on the path, on or off)
         void setFlyPosition (double p, bool on) { extFly = on; extFlyPos = p; }
@@ -152,13 +158,13 @@ namespace vne
         void fillView (View& v) const
         {
             for (int k = 0; k < 8; ++k) { v.level[(size_t) k] = (float) std::min (1.0, peak[(size_t) k]); v.cutHz[(size_t) k] = (float) curHz[k]; }
-            v.orbit = (float) std::fmod (phase, 6.283185307179586); v.slots = slotsUsed; v.rears = slotsUsed >= 8;
+            v.orbit = (float) std::fmod (phase, 6.283185307179586); v.spot = path == 2 && ! (hold && ! extPhase) ? (float) (1.2 * std::sin (phase)) : (path == 3 ? (float) randAng : v.orbit); v.slots = slotsUsed; v.rears = slotsUsed >= 8;
             v.armed = capture.armed; v.recording = capture.recording; v.captures = capture.captures; v.memVersion = memVersion;
             for (int k = 0; k < 8; ++k) v.occW[(size_t) k] = (float) occWt[k];
             for (int k = 0; k < 8; ++k) v.flyK[(size_t) k] = (float) (flyGains[k] * flyG);
             v.occNow = (float) occNowS; v.occCut = (float) occCutHz;
             v.flyPos = (float) flyPosNow; v.flyAngle = (float) flyAng; v.flyDist = (float) flyR; v.flyGain = (float) flyGn; v.flyRatio = (float) flyRatioNow; v.flyOn = (float) flyG; v.flyTimeNow = (float) flyT;
-            v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.env = (float) std::min (1.0, envNow * 2.0); v.anySolo = soloMask != 0;
+            v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.env = (float) folLevel; v.anySolo = soloMask != 0;
         }
 
         // the angle of a slot from the front, clockwise, in radians
@@ -191,7 +197,8 @@ namespace vne
             switch (path)
             {
                 case 1:  return std::cos (2.0 * (a - p));                                             // a figure 8: two bright spots opposite each other
-                case 2:  return std::cos (a - 1.2 * std::sin (p));                                    // ping-pong: swings from side to side
+                case 2:  if (hold && ! extPhase) return std::cos (a - p);                              // held: the spot stands at the Orbit Angle (180, behind, lit the front)
+                         return std::cos (a - 1.2 * std::sin (p));                                    // ping-pong: swings from side to side
                 case 3:  return std::cos (a - randAng);                                               // random: wanders
                 default: return std::cos (a - p);
             }
@@ -209,55 +216,65 @@ namespace vne
         void processMulti (const double* in, int numIn, double* out)
         {
             const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
-            slotsUsed = n;
+            slotsUsed = n; sinceT += 1.0;
             if ((capture.armed || capture.recording) && capture.process (0.5 * (in[0] + (n >= 2 ? in[1] : in[0])), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
             if ((tick++ & 7) == 0) update (n);
             // a stereo source on a surround track (or on a stereo track with BIN: virtual 7.1): the other speakers get no input at all, so the filter
             // would have nothing to move round the room. When they have been silent for half a second the left and right are fed to every speaker
-            double x[8]; for (int k = 0; k < 8; ++k) x[k] = k < n ? in[k] : 0.0;
+            double x[8]; for (int k = 0; k < 8; ++k) x[k] = k < n && std::isfinite (in[k]) ? std::clamp (in[k], -1000.0, 1000.0) : 0.0;       // a broken sample (NaN, 1e30) must not stay in the filters or the follower
             if (n > 2)
             {
                 // 1.21.0: once the centre or a surround has carried any sound, the source is a real surround mix and is never spread again (until the host resets);
                 // it used to copy the front into them in every quiet half second of a real 5.1 mix
-                double oth = 0.0; for (int k : { 2, 4, 5, 6, 7 }) if (k < n) oth = std::max (oth, std::abs (in[k]));
+                double oth = 0.0; for (int k : { 2, 4, 5, 6, 7 }) if (k < n) oth = std::max (oth, std::abs (x[k]));
                 if (oth >= 1.0e-4) surroundSeen = true;
                 if (oth < 1.0e-4) { if (quietRun < 1000000) ++quietRun; } else quietRun = 0;
                 const double tgt = ! surroundSeen && quietRun > (int) (0.5 * sr) ? 1.0 : 0.0;
-                spreadG += (tgt - spreadG) * (tgt > spreadG ? 0.0007 : 0.0005);
+                spreadG += (tgt - spreadG) * (tgt > spreadG ? spreadUp : spreadDn);
                 if (spreadG < 1.0e-5 && tgt == 0.0) spreadG = 0.0;
                 if (spreadG > 0.0)
                 {
-                    const double L = in[0], R = in[1];
+                    const double L = x[0], R = x[1];
                     for (int k = 2; k < n; ++k)
                     {
                         if (k == 3) continue;
                         const double s = k == 2 ? 0.5 * (L + R) : ((k & 1) ? R : L);
-                        x[k] = in[k] * (1.0 - spreadG) + s * spreadG;
+                        x[k] = x[k] * (1.0 - spreadG) + s * spreadG;
                     }
                 }
             }
             else { quietRun = 0; spreadG = 0.0; }
             double wet[8] = {}, dry[8] = {};
             double ip = 0.0;
-            { double mx = 0.0; for (int k = 0; k < n; ++k) mx = std::max (mx, std::abs (in[k])); envNow = mx > envNow ? folAtk * envNow + (1.0 - folAtk) * mx : folRel * envNow + (1.0 - folRel) * mx; }
+            { double mx = 0.0; for (int k = 0; k < n; ++k) if (std::isfinite (in[k])) mx = std::max (mx, std::min (8.0, std::abs (in[k]))); envNow = mx > envNow ? folAtk * envNow + (1.0 - folAtk) * mx : folRel * envNow + (1.0 - folRel) * mx; }
+            // Drive is worked out here and not in Meridian, so it can fade in and out over 10 ms (0 to anything is a jump of 0.7 dB or more there); LFE Too and Mute fade as well
+            driveW = drive > 0.01 ? std::min (1.0, driveW + fadeStep) : std::max (0.0, driveW - fadeStep);
+            if (lfeOn && lfeW <= 0.0) filt[3].reset();
+            lfeW = lfeOn ? std::min (1.0, lfeW + fadeStep) : std::max (0.0, lfeW - fadeStep);
+            lfeCut = lfeMute ? std::min (1.0, lfeCut + fadeStep) : std::max (0.0, lfeCut - fadeStep);
             for (int k = 0; k < 8; ++k)
             {
                 dry[k] = x[k];
                 ip = std::max (ip, std::abs (dry[k]));
                 if (k >= n) { wet[k] = 0.0; continue; }
-                wet[k] = (k == 3 && ! lfeOn) ? dry[k] : filt[(size_t) k].process (dry[k]);
-                if (xfLeft > 0 && ! (k == 3 && ! lfeOn))                                // 1.21.0: a change of Filter or Mode crossfades from the old filter over 10 ms (it jumped)
+                const bool thru = k == 3 && lfeW <= 0.0;
+                double fx = dry[k];
+                if (driveW > 0.0 && ! thru) { const double sat = std::tanh (fx * driveG) * driveC; fx = driveW >= 1.0 ? sat : fx + driveW * (sat - fx); }
+                wet[k] = thru ? dry[k] : filt[(size_t) k].process (fx);
+                if (xfLeft > 0 && ! thru)                                // 1.21.0: a change of Filter or Mode crossfades from the old filter over 10 ms (it jumped)
                 {
-                    const double g = (double) xfLeft / (double) xfLen, old = filtOld[(size_t) k].process (dry[k]);
+                    const double g = (double) xfLeft / (double) xfLen, old = filtOld[(size_t) k].process (fx);
                     if (std::isfinite (old)) wet[k] = old * std::sin (g * 1.5707963267948966) + wet[k] * std::cos (g * 1.5707963267948966);
                 }
                 if (! std::isfinite (wet[k])) { wet[k] = 0.0; filt[(size_t) k].reset(); }
+                if (k == 3 && lfeW > 0.0 && lfeW < 1.0) wet[k] = dry[k] + lfeW * (wet[k] - dry[k]);
             }
             if (xfLeft > 0) --xfLeft;
             double o[8];
             mixS += (mix - mixS) * smK; outS += (outG - outS) * smK;                   // 1.18.0: Mix and Output glide
             for (int k = 0; k < 8; ++k) o[k] = (dry[k] * (1.0 - mixS) + wet[k] * mixS) * outS;
-            if (lfeMute) o[3] = 0.0;
+            if (lfeCut > 0.0) o[3] *= 1.0 - lfeCut;
+            occLeakS += (occLeak - occLeakS) * smK;
             // a wall between the source and some speakers: duller, quieter, with a little leaking through
             if (occNowS > 0.0005)
                 for (int k = 0; k < n; ++k)
@@ -266,13 +283,13 @@ namespace vne
                     if (k == 3 || occS[k] < 0.0005) { occLp[k] = occLp2[k] = x; continue; }
                     const double e = occS[k], m = std::min (1.0, e * 8.0);
                     occLp[k] += (x - occLp[k]) * occA[k]; occLp2[k] += (occLp[k] - occLp2[k]) * occA[k];
-                    const double blocked = (occLp2[k] * (1.0 - occLeak) + x * occLeak) * (1.0 - 0.5 * e * (1.0 - occLeak));
+                    const double blocked = (occLp2[k] * (1.0 - occLeakS) + x * occLeakS) * (1.0 - 0.5 * e * (1.0 - occLeakS));
                     o[k] = x * (1.0 - m) + blocked * m;
                 }
             // a fly-by: the sound is a thing that passes you on a straight path
-            flyG += ((flyActive ? 1.0 : 0.0) - flyG) * 0.0008;
+            flyG += ((flyActive ? 1.0 : 0.0) - flyG) * flyFadeK;
             {   // 1.21.0: the delay line always listens, so a flight starts with sound in it (it started empty: a drop-out for distance / 343 seconds)
-                double src = 0.5 * (o[0] + (n >= 2 ? o[1] : o[0])); if (n >= 6) src += 0.7071 * o[2];
+                double src = 0.5 * (o[0] + (n >= 2 ? o[1] : o[0])); if (n >= 6 && surroundSeen) src += 0.7071 * (1.0 - spreadG) * o[2];     // a centre that is only the front copied into it (see above) is not added again: a flight got 4.6 dB louder after half a second
                 flyBuf[(size_t) flyW] = (float) src; flyBufLfe[(size_t) flyW] = (float) (n >= 6 ? o[3] : 0.0); flyW = flyW + 1 >= (int) flyBuf.size() ? 0 : flyW + 1;
             }
             if (flyG > 0.0005)
@@ -303,32 +320,35 @@ namespace vne
                 // 1.21.0: the LFE flies too: the same delay and distance level, no panning (it stayed as it was)
                 if (n >= 6) o[3] = o[3] * (1.0 - flyG) + yl * flyG;
             }
-            for (int pr = 0; pr < 4; ++pr) lim[(size_t) pr].process (o[pr * 2], o[pr * 2 + 1], o[pr * 2], o[pr * 2 + 1]);
             // 1.21.0: Solo and Preview fade over 5 ms (they switched at once)
+            const double fk = soloK;
+            for (int k = 0; k < 8; ++k)
             {
-                const double fk = 1.0 - std::exp (-1.0 / (0.005 * sr));
-                for (int k = 0; k < 8; ++k)
-                {
-                    const double t = (soloMask == 0 || (soloMask & (1u << k))) ? 1.0 : 0.0;
-                    if (! soloInit) soloG[k] = t; else soloG[k] += (t - soloG[k]) * fk;
-                    o[k] *= soloG[k];
-                }
-                soloInit = true;
-                pvG += ((preview ? 1.0 : 0.0) - pvG) * fk; if (pvG < 1.0e-6 && ! preview) pvG = 0.0; if (pvG > 1.0 - 1.0e-6 && preview) pvG = 1.0;
-                if (pvG > 0.0)
-                {
-                    double l, r; bin.process (o, n, l, r);
-                    for (int k = 0; k < 8; ++k) o[k] = o[k] * (1.0 - pvG) + pvG * (k == 0 ? l : (k == 1 ? r : 0.0));
-                }
+                const double t = (soloMask == 0 || (soloMask & (1u << k))) ? 1.0 : 0.0;
+                if (! soloInit) soloG[k] = t; else soloG[k] += (t - soloG[k]) * fk;
             }
+            soloInit = true;
+            if (preview && pvG <= 0.0) { if (pvWarm++ == 0) { bin.reset(); pvLim.reset(); } } else pvWarm = 0;       // its delays fill (3 ms) before it is heard
+            const bool pvOn = preview && (pvG > 0.0 || pvWarm > 2 * getLatencySamples());
+            pvG += ((pvOn ? 1.0 : 0.0) - pvG) * fk; if (pvG < 1.0e-6 && ! preview) pvG = 0.0; if (pvG > 1.0 - 1.0e-6 && preview) pvG = 1.0;
+            // the headphone fold has its own limiter, beside the speakers' (the same delay): eight limited speakers added up went 9 dB over the Ceiling
+            double pl = 0.0, pr = 0.0;
+            if (pvG > 0.0 || pvWarm > 0)
+            {
+                double f[8]; for (int k = 0; k < 8; ++k) f[k] = o[k] * soloG[k];
+                bin.process (f, n, pl, pr); pvLim.process (pl, pr, pl, pr);
+            }
+            for (int p = 0; p < 4; ++p) lim[(size_t) p].process (o[p * 2], o[p * 2 + 1], o[p * 2], o[p * 2 + 1]);
+            for (int k = 0; k < 8; ++k) o[k] *= soloG[k];
+            if (pvG > 0.0) for (int k = 0; k < 8; ++k) o[k] = o[k] * (1.0 - pvG) + pvG * (k == 0 ? pl : (k == 1 ? pr : 0.0));
             double op = 0.0;
             for (int k = 0; k < 8; ++k)
             {
                 out[k] = (k < n || (pvG > 0.0 && k < 2)) ? o[k] : 0.0;
                 const double a = std::abs (out[k]); op = std::max (op, a);
-                peak[(size_t) k] = std::max (peak[(size_t) k] * 0.9997, a);
+                peak[(size_t) k] = std::max (peak[(size_t) k] * peakK, a);
             }
-            inPk = std::max (inPk * 0.9997, ip); outPk = std::max (outPk * 0.9997, op);
+            inPk = std::max (inPk * peakK, ip); outPk = std::max (outPk * peakK, op);
         }
         // a stereo entry for tests and hosts without processMulti
         void process (double inL, double inR, double* out) { const double i2[2] = { inL, inR }; processMulti (i2, 2, out); }
@@ -340,11 +360,11 @@ namespace vne
             const double step = 8.0 / sr;
             if (extPhase) phase = phaseExt;
             else if (hold) phase = std::fmod (holdAng + 6.283185307179586, 6.283185307179586);      // the Orbit by hand: the bright spot stands where it was put
-            else if (sync && playing) phase = 6.283185307179586 * std::fmod (ppq / kDivBeats[div] , 1.0);
+            else if (sync && playing) phase = 6.283185307179586 * std::fmod ((ppq + sinceT * bpm / (60.0 * sr)) / kDivBeats[div], 1.0);     // the host tells the place once a block: count on from there (the cutoff moved in steps of a block)
             else phase += 6.283185307179586 * step * (sync ? bpm / 60.0 / kDivBeats[div] : rate / 60.0);
             if (phase > 1.0e6) phase = std::fmod (phase, 6.283185307179586);
             randT += step * (sync ? bpm / 60.0 / kDivBeats[div] : rate / 60.0) * 6.283185307179586; if (randT > 1.0) { randT = 0.0; randTgt = (rng.uni() * 2.0 - 1.0) * 3.14159265358979; }
-            if (hold) randAng = std::fmod (holdAng + 9.42477796076938, 6.283185307179586) - 3.14159265358979; else randAng += (randTgt - randAng) * 0.002;
+            if (hold) randAng = std::fmod (holdAng + 9.42477796076938, 6.283185307179586) - 3.14159265358979; else randAng += (randTgt - randAng) * randK;
             folLevel = std::clamp ((20.0 * std::log10 (std::max (envNow, 1.0e-6)) + 60.0) / 60.0, 0.0, 1.0);
             // the wall: each speaker's cover by the wall's arc (a raised-cosine bump), smoothed
             {
@@ -360,8 +380,11 @@ namespace vne
                     }
                     occWt[k] = w;
                     occS[k] += (occAmt * w - occS[k]) * sm; mxe = std::max (mxe, occS[k]);
-                    const double fc = 20000.0 * std::pow (2.0, -5.0 * occS[k]);
-                    occA[k] = 1.0 - std::exp (-6.283185307179586 * std::min (fc, 0.45 * sr) / sr);
+                    if (occS[k] != occAt[k])                                                 // worked out again only when it moves
+                    {
+                        occAt[k] = occS[k]; const double fc = 20000.0 * std::pow (2.0, -5.0 * occS[k]);
+                        occA[k] = 1.0 - std::exp (-6.283185307179586 * std::min (fc, 0.45 * sr) / sr);
+                    }
                 }
                 occNowS = mxe; occCutHz = 20000.0 * std::pow (2.0, -5.0 * occAmt);
             }
@@ -385,41 +408,75 @@ namespace vne
                     const double g = 1.0 - std::exp (-step / kFlyGlide);
                     flyPosS1 += (flyPosP - flyPosS1) * g; flyPosS += (flyPosS1 - flyPosS) * g;
                 }
+                // Closest, Reach, Doppler and Pass Side glide like the position (they jumped); a change that would move the delay by more than 50 ms crossfades instead
+                const double hT = flyReach * 0.017453292519943295, DT = std::max (1.0, flyDist);
+                if (! snapped) { flyH = flyH1 = hT; flyD = flyD1 = DT; flyA = flyA1 = flyAxis; flyDp = flyDp1 = flyDopp; flyAutoWas = flyAuto; }
+                else
+                {
+                    if (flyAuto != flyAutoWas) { flyAutoWas = flyAuto; crossFrom(); }
+                    const double g = 1.0 - std::exp (-step / kFlyGlide);
+                    const double farT = (DT / std::cos (hT) - DT) * flyDopp, farS = (flyD / std::cos (flyH) - flyD) * flyDp;
+                    if (std::abs (farT - farS) > 0.05 * 343.0)
+                    {
+                        if (flyXf == 0) { crossFrom(); flyH = flyH1 = hT; flyD = flyD1 = DT; flyA = flyA1 = flyAxis; flyDp = flyDp1 = flyDopp; }
+                    }
+                    else
+                    {
+                        flyH1 += (hT - flyH1) * g; flyH += (flyH1 - flyH) * g; flyD1 += (DT - flyD1) * g; flyD += (flyD1 - flyD) * g; flyDp1 += (flyDopp - flyDp1) * g; flyDp += (flyDp1 - flyDp) * g;
+                        flyA1 += sk::Place::wrap (flyAxis - flyA1) * g; flyA += sk::Place::wrap (flyA1 - flyA) * g;
+                    }
+                }
                 const double pos = extFly ? extFlyPos : (flyAuto ? std::clamp (flyT / std::max (0.1, flyTime), 0.0, 1.0) : flyPosS);
                 flyPosNow = pos;
-                const double h = flyReach * 0.017453292519943295, s = std::tan (h) * (2.0 * pos - 1.0), D = std::max (1.0, flyDist);
-                const double r = D * std::sqrt (1.0 + s * s), angDeg = flyAxis + std::atan (s) * 57.29577951308232;
+                const double h = flyH, s = std::tan (h) * (2.0 * pos - 1.0), D = flyD;
+                const double r = D * std::sqrt (1.0 + s * s), angDeg = flyA + std::atan (s) * 57.29577951308232;
                 flyAng = sk::Place::wrap (angDeg); flyR = r; flyGn = std::min (2.0, D / r);
                 sk::Place::gains (n, flyAng, 1.0, flyGains);
                 if (! flyGainInit || ! snapped) { flyGnS = flyGn; for (int k = 0; k < 8; ++k) flyGainsS[k] = flyGains[k]; flyGainInit = true; }
                 flyGnStep = (flyGn - flyGnS) / 8.0; for (int k = 0; k < 8; ++k) flyGainStep[k] = (flyGains[k] - flyGainsS[k]) / 8.0;
-                const double dly = (r - D) / 343.0 * sr * flyDopp;
+                const double dly = (r - D) / 343.0 * sr * flyDp;
                 flyDlyT = dly; if (! flyInit) { flyDly = dly; flyInit = true; }
                 flyDlyStep = (flyDlyT - flyDly) / 8.0;
                 // the pitch ratio: 1 - d(delay)/dt (in seconds); from the speed of the source along the line
                 const double v = 2.0 * D * std::tan (h) / std::max (0.1, flyTime), vr = v * (s / std::sqrt (1.0 + s * s));
-                flyRatioNow = 1.0 - (flyAuto || extFly ? 1.0 : 0.0) * (flyActive ? vr / 343.0 * flyDopp : 0.0);
+                flyRatioNow = 1.0 - (flyAuto || extFly ? 1.0 : 0.0) * (flyActive ? vr / 343.0 * flyDp : 0.0);
                 flyLpA = 1.0 - std::exp (-6.283185307179586 * std::min (0.45 * sr, 20000.0 / (1.0 + (r - D) / 12.0)) / sr);
             }
-            if (! snapped) { kindCur = kind; modeCur = mode; phaseS = phaseAmt; }
-            else if (kind != kindCur || mode != modeCur)
+            if (! snapped)
+            {
+                kindCur = kind; modeCur = mode; phaseS = phaseAmt; driveS = drive; driveW = drive > 0.01 ? 1.0 : 0.0; lfeW = lfeOn ? 1.0 : 0.0; lfeCut = lfeMute ? 1.0 : 0.0;
+                occLeakS = occLeak; flyG = flyActive ? 1.0 : 0.0;                    // a sound that starts in flight starts in flight: the plain sound was heard first, for 50 ms (in every fly-by export too)
+            }
+            else if (xfLeft == 0 && (kind != kindCur || mode != modeCur))             // a second change waits for the crossfade that is running (10 ms)
             {
                 filtOld = filt; kindOld = kindCur; modeOld = modeCur; kindCur = kind; modeCur = mode;
                 for (auto& f : filt) f.reset();
                 xfLen = std::max (1, (int) (0.01 * sr)); xfLeft = xfLen;
             }
             phaseS += (phaseAmt - phaseS) * (1.0 - std::exp (-step / 0.02));          // 1.21.0: Phase glides (a jump clicked)
+            if (drive > 0.01) driveS = driveW <= 0.0 ? drive : driveS + (drive - driveS) * (1.0 - std::exp (-step / 0.02));     // turned off: it fades out as it was
+            driveG = 1.0 + driveS * 8.0; driveC = 0.5 / std::tanh (0.5 * driveG); fadeStep = 1.0 / (0.01 * sr);
+            const double cutK = 1.0 - std::exp (-step / std::max (0.0005, smoothMs * 0.001)), resoK = 1.0 - std::exp (-step / 0.015);
             for (int k = 0; k < n; ++k)
             {
                 const double want = cut * std::pow (2.0, std::clamp (offsetOf (k, n, phase), -8.0, 8.0));
                 if (! snapped) curHz[k] = want;
-                curHz[k] += (want - curHz[k]) * (1.0 - std::exp (-step / std::max (0.0005, smoothMs * 0.001)));
-                const double rk = std::clamp (reso + (stereoFirst ? 0.0 : resoFB * 0.5 * (-std::cos (angleOf (k, n)))), 0.0, 1.0);
-                filt[(size_t) k].set (curHz[k], sk::Meridian::normOf (curHz[k]), rk, kindCur, modeCur, drive, phaseS);
-                if (xfLeft > 0) filtOld[(size_t) k].set (curHz[k], sk::Meridian::normOf (curHz[k]), rk, kindOld, modeOld, drive, phaseS);
+                curHz[k] += (want - curHz[k]) * cutK;
+                const double rT = std::clamp (reso + (stereoFirst ? 0.0 : resoFB * 0.5 * (-std::cos (angleOf (k, n)))), 0.0, 1.0);
+                if (! snapped) resoS1[k] = resoS[k] = rT;
+                resoS1[k] += (rT - resoS1[k]) * resoK; resoS[k] += (resoS1[k] - resoS[k]) * resoK;       // Reso glides (a jump clicked, loudest in Comb and Formant)
+                const double norm = sk::Meridian::normOf (curHz[k]), rk = resoS[k];
+                filt[(size_t) k].set (tuned (curHz[k], kindCur), norm, rk, kindCur, modeCur, 0.0, phaseS);
+                if (xfLeft > 0) filtOld[(size_t) k].set (tuned (curHz[k], kindOld), norm, rk, kindOld, modeOld, 0.0, phaseS);
             }
             snapped = true;
         }
+
+        // Meridian's comb reads its delay line one sample late (Ring::read (0) is the last sample pushed): ask for one sample less, so it rings at the cutoff at every
+        // sample rate (5 kHz at 48 kHz rang 171 cents flat, at 192 kHz 45)
+        double tuned (double hz, int kd) const { return kd == sk::Meridian::comb ? sr / std::max (3.0, sr / std::max (20.0, hz) - 1.0) : hz; }
+        // a one-pole step chosen at 48 kHz, for the sample rate in use
+        double at48 (double k) const { return sr == 48000.0 ? k : 1.0 - std::pow (1.0 - k, 48000.0 / sr); }
 
         // the wall and the fly-by
         double occAmt = 0.0, occSide = 90.0, occWidth = 140.0, occLeak = 0.15, occWt[8] {}, occS[8] {}, occA[8] {}, occLp[8] {}, occLp2[8] {}, occNowS = 0.0, occCutHz = 20000.0;
@@ -432,6 +489,9 @@ namespace vne
         double flyGnS = 1.0, flyGnStep = 0.0, flyGainsS[8] {}, flyGainStep[8] {}; bool flyGainInit = false, flyRestartReq = false;
         double flyOldDly = 0.0, flyOldLp = 0.0, flyOldGn = 1.0, flyOldLpA = 0.5, flyOldG[8] {}; int flyXf = 0, flyXfLen = 1;
         int kindCur = 0, modeCur = 0, kindOld = 0, modeOld = 0, xfLeft = 0, xfLen = 480; std::array<sk::Meridian, 8> filtOld;
+        // 1.24.0
+        double driveS = 0.0, driveW = 0.0, driveG = 1.0, driveC = 1.0, fadeStep = 0.002, lfeW = 0.0, lfeCut = 0.0, occLeakS = 0.15, resoS[8] {}, resoS1[8] {}, randK = 0.002, flyFadeK = 0.0008, spreadUp = 0.0007, spreadDn = 0.0005, soloK = 0.004, occAt[8] {}, peakK = 0.9997;
+        double flyH = 1.2, flyH1 = 1.2, flyD = 8.0, flyD1 = 8.0, flyA = 0.0, flyA1 = 0.0, flyDp = 1.0, flyDp1 = 1.0; bool flyAutoWas = true; double sinceT = 0.0; sk::Limiter pvLim; int pvWarm = 0;
         double mixS = 1.0, outS = 1.0, smK = 0.002; bool gSnap = false;
         double sr = 48000.0, cut = 1200.0, reso = 0.3, drive = 0.0, phaseAmt = 0.0, fb = 0.0, lr = 0.0, orbit = 0.0, rate = 12.0, mix = 1.0, outG = 1.0;
         int path = 0, folWho = 0; unsigned soloMask = 0; bool linkPairs = false, lfeFollow = false, lfeMute = false;

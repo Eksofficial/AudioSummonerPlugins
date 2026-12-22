@@ -41,7 +41,7 @@ public:
 private:
     void set (const juce::MouseEvent& e)
     {
-        const float u = juce::jlimit (0.0f, 1.0f, (e.position.x - 4.0f) / std::max (1.0f, (float) getWidth() - 8.0f));
+        const float u = juce::jlimit (0.0f, 1.0f, (e.position.x - 8.0f) / std::max (1.0f, (float) getWidth() - 16.0f));
         prm->setValueNotifyingHost (prm->convertTo0to1 (u * 100.0f));
     }
     ChantryConsole& owner;

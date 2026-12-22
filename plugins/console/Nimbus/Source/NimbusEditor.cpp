@@ -243,7 +243,7 @@ void NimbusConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
             const auto p = speakerAt (c, R * dist, gr.ang), env = juce::Point<float> (0, 0); (void) env;
             const float a = juce::jlimit (0.0f, 1.0f, gr.amp) * (0.3f + 0.7f * std::sin (juce::MathConstants<float>::pi * juce::jlimit (0.0f, 1.0f, gr.prog)));
             g.setColour (lit.withAlpha (0.15f + 0.55f * a)); g.fillEllipse (p.x - 3.0f, p.y - 3.0f, 6.0f, 6.0f);
-            for (size_t i = 0; i < sp.size(); ++i) { const float d = std::abs (juce::degreesToRadians (sp[i].a - gr.ang)); glow[i] = std::max (glow[i], a * std::max (0.0f, std::cos (std::min (d, 1.5f)))); }
+            for (size_t i = 0; i < sp.size(); ++i) { const float d = std::abs (juce::degreesToRadians ((float) sk::Place::wrap (sp[i].a - gr.ang))); glow[i] = std::max (glow[i], a * std::max (0.0f, std::cos (std::min (d, 1.5f)))); }
         }
     for (size_t i = 0; i < sp.size(); ++i)
     {

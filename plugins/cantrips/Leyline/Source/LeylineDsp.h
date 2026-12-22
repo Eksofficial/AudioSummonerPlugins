@@ -64,6 +64,7 @@ namespace lyl
     class Dsp
     {
     public:
+        static constexpr bool kMonoAsStereo = true;    // a mono track comes in as a pair (SkProcessor.h): the right side was silent
         struct View
         {
             float gain = 0;        // dB being applied now

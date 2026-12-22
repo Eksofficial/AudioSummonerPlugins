@@ -269,6 +269,9 @@ void AnvilConsole::tick()
     if (listening)
     {
         const float sec = haveView && view.analysing ? view.anaSec : 0.0f;       // the first views after the press may still be the last listening's
+        // the engine was restarted while it listened (Lock Randomness at a play start, a new sample rate): ask again, or the key would stay stuck
+        if (haveView && view.analysing) lostTicks = 0;
+        else if (++lostTicks >= 15) { typed.sendCommand (Dsp::cmdAnalyse); lostTicks = 0; }
         if (sec >= 10.0f) autoFinish();
     }
     else if (autoShow > 0) --autoShow;
@@ -283,7 +286,7 @@ void AnvilConsole::tick()
 // AUTO PLACE: the first press starts listening to the input (play the sound); the next press, or ten seconds of sound heard, places the three crossovers.
 void AnvilConsole::autoPress()
 {
-    if (! listening) { typed.sendCommand (Dsp::cmdAnalyse); listening = true; view.analysing = false; view.anaSec = 0.0f; return; }
+    if (! listening) { typed.sendCommand (Dsp::cmdAnalyse); listening = true; lostTicks = 0; view.analysing = false; view.anaSec = 0.0f; return; }
     if (! haveView || ! view.analysing || view.anaSec < 0.5f) { autoText = "PLAY IT"; autoShow = 90; return; }
     autoFinish();
 }

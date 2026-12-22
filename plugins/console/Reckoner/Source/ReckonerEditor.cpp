@@ -42,6 +42,7 @@ public:
     {
         if (k < 0) return;
         if (e.getDistanceFromDragStart() > 3) moved = true;
+        if (! moved) return;                                          // a click that shakes a little is not a drag (it moved the node, and pulled a gain past +-10 dB back to 10)
         const auto r = area();
         const double u = juce::jlimit (0.0, 1.0, (double) ((e.position.x - r.getX()) / r.getWidth()));
         const double f = kFLo * std::pow (kFHi / kFLo, u);
@@ -53,7 +54,7 @@ public:
     {
         if (pf) pf->endChangeGesture(); if (pg) pg->endChangeGesture(); pf = pg = nullptr;
         const int n = k; k = -1;
-        if (n >= 0 && wasSel && ! moved) owner.typeMenu (n);         // a click on the node that is already chosen: what is it? (1.22.0: a left click too; mouseUp still holds the button released, so only a right click opened it)
+        if (n >= 0 && wasSel && ! moved && e.getNumberOfClicks() < 2) owner.typeMenu (n);         // a click on the node that is already chosen: what is it? (1.22.0: a left click too; mouseUp still holds the button released, so only a right click opened it)
     }
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
@@ -64,7 +65,7 @@ public:
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
     {
         int n = pick (e.position); if (n < 0) n = owner.sel;
-        if (n >= kNodes) return;
+        if (n >= kNodes || w.deltaY == 0.0f) return;
         if (auto* q = proc.state->getParameter (proc.info (pQ (n)).id))
         {
             const float v = juce::jlimit (0.3f, 8.0f, proc.getParam (pQ (n)) * (w.deltaY > 0 ? 1.12f : 1.0f / 1.12f));
@@ -316,8 +317,7 @@ void ReckonerConsole::drawComp (juce::Graphics& g, juce::Rectangle<float> r)
     g.setColour (kTextDim.withAlpha (0.4f)); g.drawRect (box, 1.0f);
     g.setColour (kTextDim.withAlpha (0.25f)); g.drawLine (X (-60), Y (-60), X (0), Y (0), 1.0f);
     const double thr = typed.getParam (pCompThresh), ratio = typed.getParam (pRatio), knee = typed.getParam (pKnee);
-    const bool autoOn = typed.getParam (pAuto) > 0.5f;
-    const double mk = typed.getParam (pMakeup) + (autoOn ? std::min (18.0, -thr * (1.0 - 1.0 / std::max (1.0, ratio)) * 0.5) : 0.0);
+    const double mk = typed.getParam (pMakeup) + (haveView ? view.autoMakeup : 0.0f);              // what Auto Makeup adds now (it follows the reduction)
     juce::Path p; bool first = true;
     for (int i = 0; i <= 60; ++i)
     {
@@ -852,16 +852,19 @@ void ReckonerConsole::galeFinish()
 
 void ReckonerConsole::tick()
 {
+    // a host that stops calling the plugin while the transport is stopped leaves the last picture standing: LEARN and AUTO LEVELS must not learn it over and over
+    const auto specWas = view.specLearn; const float levelWas = view.inLevel;
     if (typed.copyView (view)) haveView = true;
+    const bool fresh = haveView && (view.inLevel != levelWas || view.specLearn != specWas);
     if (galeListening)
     {
         ++galeTicks;
-        if (haveView && view.galeLevelDb > -70.0f) galeHeard.push_back (view.galeLevelDb);
+        if (fresh && view.galeLevelDb > -70.0f) galeHeard.push_back (view.galeLevelDb);
         galeAutoKey->text = "LISTENING " + juce::String ((float) galeTicks / 30.0f, 1) + " S . PRESS WHEN DONE"; galeAutoKey->repaint();
         if (galeTicks >= 15 * 30) galeFinish();
     }
     else if (galeShow > 0 && --galeShow == 0) { galeAutoKey->text = "AUTO LEVELS"; galeAutoKey->repaint(); }
-    if (learning && haveView) learner.feed (view.specLearn, view.inLevel, 1.0 / 30.0);
+    if (learning && fresh) learner.feed (view.specLearn, view.inLevel, 1.0 / 30.0);
     if (haveFull && typed.getParam (pLearnAmt) != lastAmt) applyAmount();                     // Amount scales what LEARN found, live
     { static bool once = false; if (! once && getPage() == 0) { once = true; if (std::getenv ("SK_EXPAND") != nullptr) setExpanded (true); } }     // for the screenshot tool
     if (expanded && getPage() != 0) setExpanded (false);

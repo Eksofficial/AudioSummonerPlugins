@@ -140,6 +140,7 @@ namespace tcon
     void Dial::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
     {
         if (prm == nullptr) return;
+        if (w.deltaY == 0.0f) return;   // a sideways scroll is not a step down
         prm->beginChangeGesture(); setNorm (norm() + (w.deltaY > 0 ? 0.03f : -0.03f)); prm->endChangeGesture();
     }
 
@@ -375,6 +376,7 @@ namespace tcon
     void Strip::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
     {
         if (prm == nullptr) return;
+        if (w.deltaY == 0.0f) return;
         prm->beginChangeGesture(); prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, prm->getValue() + (w.deltaY > 0 ? 0.02f : -0.02f))); prm->endChangeGesture();
     }
 }
@@ -497,7 +499,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     prevKey.text = "<"; nextKey.text = ">";
     prevKey.font = nextKey.font = 14.0f;
     prevKey.setTooltip ("Previous preset"); nextKey.setTooltip ("Next preset");
-    prevKey.onClick = [this] { const int n = typed.numPresets(); if (n > 0) typed.applyPreset ((typed.getPresetIndex() + n - 1) % n); };
+    prevKey.onClick = [this] { const int n = typed.numPresets(); if (n > 0) typed.applyPreset ((juce::jmax (0, typed.getPresetIndex()) + n - 1) % n); };
     nextKey.onClick = [this] { const int n = typed.numPresets(); if (n > 0) typed.applyPreset ((typed.getPresetIndex() + 1) % n); };
     addAndMakeVisible (prevKey); addAndMakeVisible (nextKey);
 

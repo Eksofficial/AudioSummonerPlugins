@@ -31,6 +31,7 @@ namespace snc
     class Dsp
     {
     public:
+        static constexpr bool kMonoAsStereo = true;    // a mono track comes in as a pair (SkProcessor.h): the right side was silent
         static constexpr int kBays = 8, kChapel = 6, kTapAfter = 2;
 
         struct View

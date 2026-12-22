@@ -155,6 +155,7 @@ namespace pcon
     void Dial::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
     {
         if (prm == nullptr) return;
+        if (w.deltaY == 0.0f) return;   // a sideways scroll is not a step down
         prm->beginChangeGesture(); setNorm (norm() + (w.deltaY > 0 ? 0.03f : -0.03f)); prm->endChangeGesture();
     }
 
@@ -356,6 +357,7 @@ namespace pcon
     void Strip::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
     {
         if (prm == nullptr) return;
+        if (w.deltaY == 0.0f) return;
         prm->beginChangeGesture(); prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, prm->getValue() + (w.deltaY > 0 ? 0.02f : -0.02f))); prm->endChangeGesture();
     }
 }
@@ -398,6 +400,8 @@ namespace
     };
     const juce::Colour kLineCols[4] = { juce::Colour (0xffff9bb8), juce::Colour (0xff8fd1ff), juce::Colour (0xff9be88a), juce::Colour (0xffffc46b) };
     const juce::Colour kTableB (0xffffb066);
+    // Room Size stretches every line's time: what you see, drag and tap is the time you hear, so the Time dial gets it divided by this
+    float sizeFactor (const PrismProcessor& p) { return std::pow (2.0f, (p.getParam (pSize) - 50.0f) / 50.0f); }
     constexpr int GX = 30, GW = 840, CW = 102;                                // the glass: x 30 to 870, three cells down each side (102 wide)
 }
 
@@ -435,7 +439,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     prevKey.text = "<"; nextKey.text = ">";
     prevKey.font = nextKey.font = 14.0f;
     prevKey.setTooltip ("Previous preset"); nextKey.setTooltip ("Next preset");
-    prevKey.onClick = [this] { const int n = typed.numPresets(); if (n > 0) typed.applyPreset ((typed.getPresetIndex() + n - 1) % n); };
+    prevKey.onClick = [this] { const int n = typed.numPresets(); if (n > 0) typed.applyPreset ((juce::jmax (0, typed.getPresetIndex()) + n - 1) % n); };
     nextKey.onClick = [this] { const int n = typed.numPresets(); if (n > 0) typed.applyPreset ((typed.getPresetIndex() + 1) % n); };
     addAndMakeVisible (prevKey); addAndMakeVisible (nextKey);
 
@@ -544,7 +548,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
         h->setTooltip (tables ? "Drag a circle (table A) or a square (table B) to place a line: its angle and how far out it sits. The wheel over one is its level."
                               : "Drag a dot to place its line: its angle and how far out it sits. It stays where you put it while the Echo Path turns it; the ring is where it sounds now. The wheel over a dot is its level.");
         h->onDown = [this, h, tables] (const juce::MouseEvent& e) { roomDown (e.position, h->getLocalBounds().toFloat(), tables); if (dragLine >= 0) { sel = dragLine; repaint(); } };
-        h->onDrag = [this, h] (const juce::MouseEvent& e) { roomDrag (e.position, h->getLocalBounds().toFloat()); };
+        h->onDrag = [this, h] (const juce::MouseEvent& e) { if (e.mouseWasDraggedSinceMouseDown()) roomDrag (e.position, h->getLocalBounds().toFloat()); };
         h->onUp = [this] (const juce::MouseEvent&) { dragLine = -1; };
         h->onWheel = [this, h, tables] (const juce::MouseEvent& e, float dy) { roomWheel (e.position, dy, h->getLocalBounds().toFloat(), tables); };
     };
@@ -672,14 +676,14 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
                  if (! taps.empty() && now - taps.back() > 2200.0) taps.clear();
                  taps.push_back (now); if (taps.size() > 5) taps.erase (taps.begin());
                  if (taps.size() < 2) return;
-                 const double ms = juce::jlimit (10.0, 2000.0, (taps.back() - taps.front()) / (double) (taps.size() - 1));
+                 const double ms = juce::jlimit (10.0, 2000.0, (taps.back() - taps.front()) / (double) (taps.size() - 1) / (double) sizeFactor (typed));
                  const float old0 = std::max (10.0f, typed.getParam (pL (0, lTime)));
                  for (int i = 0; i < kLines; ++i) typed.setParamFromUi (pL (i, lTime), (float) juce::jlimit (10.0, 2000.0, ms * typed.getParam (pL (i, lTime)) / old0));
              }, "Tap the beat: the Time of every line follows the last few taps (their ratios stay). With Tempo Sync on, the song's tempo rules instead.");
         note ({ 30, 474, 406, 58 }, [this]
         {
             if (typed.getParam (pSync) > 0.5f) return juce::String ("TAP: TEMPO SYNC IS ON, THE SONG'S TEMPO RULES. SWING DELAYS EVERY OTHER ECHO, HUMANIZE LOOSENS THE TIMING, GLIDE IS HOW SLOWLY A TIME CHANGE SLIDES.");
-            const float ms = typed.getParam (pL (0, lTime));
+            const float ms = typed.getParam (pL (0, lTime)) * sizeFactor (typed);
             return "TAP: LINE 1 IS " + juce::String (juce::roundToInt (ms)) + " MS (" + juce::String (60000.0f / juce::jmax (10.0f, ms), 1) + " BPM IN QUARTERS). SWING DELAYS EVERY OTHER ECHO, HUMANIZE LOOSENS THE TIMING, GLIDE IS HOW SLOWLY A TIME CHANGE SLIDES.";
         }, 8.5f);
 
@@ -898,12 +902,12 @@ void PrismConsole::roomDown (juce::Point<float> p, juce::Rectangle<float> r, boo
         }
     }
     dragTables = tables;
-    if (dragLine >= 0) { materialiseAngles (dragB); roomDrag (p, r); }
 }
 
 void PrismConsole::roomDrag (juce::Point<float> p, juce::Rectangle<float> r)
 {
     if (dragLine < 0) return;
+    materialiseAngles (dragB);                                                     // (on a drag only: a click on a dot, or the wheel over it, moved the line)
     const auto k = ringOf (r);
     const float dx = p.x - k.c.x, dy = p.y - k.c.y, len = std::sqrt (dx * dx + dy * dy), frac = radFrac (k, len);
     if (len > 5.0f) typed.setParamFromUi (dragB ? pBAngle0 + dragLine : pAngle0 + dragLine, (float) juce::roundToInt (juce::radiansToDegrees (std::atan2 (dx, -dy))));
@@ -1210,7 +1214,7 @@ float PrismConsole::lineMsShown (int i) const
 {
     const bool sync = typed.getParam (pSync) > 0.5f;
     if ((sync || padLine != i) && haveView && view.lineMs[(size_t) i] > 5.0f) return view.lineMs[(size_t) i];
-    return typed.getParam (pL (i, lTime));
+    return typed.getParam (pL (i, lTime)) * sizeFactor (typed);
 }
 float PrismConsole::padX (float ms, juce::Rectangle<float> r) const { return r.getX() + 14.0f + (r.getWidth() - 28.0f) * std::log (juce::jlimit (10.0f, 2000.0f, ms) / 10.0f) / std::log (200.0f); }
 float PrismConsole::padMs (float x, juce::Rectangle<float> r) const { return 10.0f * std::pow (200.0f, juce::jlimit (0.0f, 1.0f, (x - r.getX() - 14.0f) / (r.getWidth() - 28.0f))); }
@@ -1237,12 +1241,12 @@ void PrismConsole::padDrag (juce::Point<float> p, juce::Rectangle<float> r, bool
     {
         // in sync the point snaps to the note lengths: the nearest to where you drag it, at the song's tempo
         const int cur = juce::jlimit (0, 8, juce::roundToInt (typed.getParam (pL (i, lDiv))));
-        const float beat = haveView && view.lineMs[(size_t) i] > 5.0f ? view.lineMs[(size_t) i] / (float) prm::kDivBeats[cur] : 500.0f;
+        const float beat = 60000.0f / (float) juce::jlimit (1.0, 2000.0, typed.hostBpm.load (std::memory_order_relaxed)) * sizeFactor (typed);   // from the tempo: the view still shows the old note while it crossfades
         int best = cur; float bd = 1.0e9f;
         for (int k = 0; k < 9; ++k) { const float d = std::abs (std::log ((float) prm::kDivBeats[k] * beat / ms)); if (d < bd) { bd = d; best = k; } }
         typed.setParamFromUi (pL (i, lDiv), (float) best);
     }
-    else typed.setParamFromUi (pL (i, lTime), (float) juce::roundToInt (ms));
+    else typed.setParamFromUi (pL (i, lTime), (float) juce::jlimit (10, 2000, juce::roundToInt (ms / sizeFactor (typed))));
 }
 
 void PrismConsole::drawPad (juce::Graphics& g, juce::Rectangle<float> r)

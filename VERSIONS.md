@@ -26,50 +26,50 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.7.2 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.8.3 | Castbound | 1.19.0 |
-| Matterize | 1.14.2 | Leviathan | 1.14.0 |
-| Warband | 2.2.1 | Loot | 2.10.0 |
-| Beastiary | 1.36.2 | Lich | 3.8.0 |
-| Siegecraft | 2.14.1 |  |  |
+| Upmix71 | 2.8.4 | Castbound | 1.20.1 |
+| Matterize | 1.14.3 | Leviathan | 1.14.0 |
+| Warband | 2.2.2 | Loot | 2.10.1 |
+| Beastiary | 1.36.3 | Lich | 3.8.1 |
+| Siegecraft | 2.14.2 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
-| Incant | 1.3.1 | Gnomicide | 1.14.0 |
-| Hearth | 1.5.1 | Mimic | 1.16.0 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.17.0 |
+| Incant | 1.3.1 | Gnomicide | 1.14.1 |
+| Hearth | 1.5.1 | Mimic | 1.16.1 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.17.1 |
 |  |  | ItsComing | 1.4.1 |
 |  |  | GoblinGate | 1.14.0 |
-|  |  | Bramble | 1.9.0 |
+|  |  | Bramble | 1.10.1 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.15.0 |
-| Legion | 3.8.0 | Corruption | 1.16.2 |
-| Inferno | 1.6.0 | Congregation | 1.16.0 |
-| Liturgy | 1.18.0 | Ono | 1.12.0 |
-| Harbinger | 1.23.0 | Grindstone | 1.17.2 |
-| | | Tongues | 1.13.0 |
-| | | Ouroboros | 1.20.3 |
-| | | Farcall | 3.3.0 |
-| | | Changeling | 1.16.0 |
-| | | Wayfarer | 1.12.0 |
+| Legion | 3.8.0 | Corruption | 1.16.3 |
+| Inferno | 1.6.0 | Congregation | 1.17.1 |
+| Liturgy | 1.19.1 | Ono | 1.13.1 |
+| Harbinger | 1.24.1 | Grindstone | 1.17.3 |
+| | | Tongues | 1.14.1 |
+| | | Ouroboros | 1.20.4 |
+| | | Farcall | 3.4.1 |
+| | | Changeling | 1.17.1 |
+| | | Wayfarer | 1.13.1 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.12.3 |
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
-| | | Conflux | 1.23.0 |
-| | | Vessel | 2.12.2 |
+| | | Conflux | 1.23.2 |
+| | | Vessel | 2.12.3 |
 | | | Exorcist | 2.3.0 |
-| | | Herald | 1.8.0 |
-| | | Coven | 1.9.0 |
+| | | Herald | 1.9.1 |
+| | | Coven | 1.10.1 |
 | | | Masquerade | 2.3.0 |
-| | | Aether | 1.22.0 |
-| | | Reaver | 2.3.0 |
-| | | Revenant | 2.3.0 |
-| | | Slumber | 0.18.0 |
+| | | Aether | 1.22.1 |
+| | | Reaver | 2.4.1 |
+| | | Revenant | 2.4.1 |
+| | | Slumber | 0.19.1 |
 | | | Canopy | 1.13.1 |
-| | | Leyline | 1.8.0 |
-| | | Hallmark | 1.6.0 |
+| | | Leyline | 1.9.1 |
+| | | Hallmark | 1.7.1 |
 | | | BellOfSilence | 1.7.0 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.25.0 |
+| | | Temper | 2.25.2 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -77,50 +77,67 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Dwindling | 1.7.12 |
 | | | Shellshock | 2.2.0 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.9.0 |
+| | | Puppeteer | 1.10.1 |
 | | |  |  |
-| | | Atlas | 1.23.3 |
-| | | Cataclysm | 2.5.0 |
-| | | Orbit | 1.5.0 |
+| | | Atlas | 1.23.4 |
+| | | Cataclysm | 2.6.1 |
+| | | Orbit | 1.5.1 |
+| | | Biome | 1.4.1 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.4.0 |
-| | | Horizon | 1.4.0 |
-| | | Reach | 1.3.0 |
+| | | Starchaser | 1.5.1 |
+| | | Horizon | 1.4.1 |
+| | | Reach | 1.4.1 |
 | | | Delve (retired) | 1.4.0 |
-| | | Prism | 2.30.0 |
-| | | Vane | 1.23.0 |
-| | | Chantry | 1.29.0 |
-| | | Reckoner | 1.25.0 |
-| | | Nimbus | 1.22.0 |
-| | | Anvil | 1.18.0 |
-| | | Warden | 1.8.0 |
-| | | Fray | 1.13.0 |
-| | | Vault | 1.14.0 |
-| | | Thud | 1.13.3 |
-| | | Throng | 1.2.1 |
-| | | Conflagration | 0.13.0 |
-| | | Sanctum | 0.15.1 |
-| | | Gurdy | 0.7.1 |
-| | | Forged | 0.6.1 |
-| | | Pestilence | 0.7.0 |
+| | | Prism | 2.31.0 |
+| | | Vane | 1.24.0 |
+| | | Chantry | 1.30.0 |
+| | | Reckoner | 1.26.0 |
+| | | Nimbus | 1.23.0 |
+| | | Anvil | 1.19.0 |
+| | | Warden | 1.8.2 |
+| | | Fray | 1.13.2 |
+| | | Vault | 1.14.1 |
+| | | Thud | 1.13.4 |
+| | | Throng | 1.2.2 |
+| | | Conflagration | 0.13.2 |
+| | | Sanctum | 0.15.2 |
+| | | Gurdy | 0.7.2 |
+| | | Forged | 0.7.1 |
+| | | Pestilence | 0.7.1 |
 | | | Carrion | 0.8.1 |
-| | | Blinkstep | 0.4.0 |
-| | | Crema | 1.1.1 |
+| | | Blinkstep | 0.5.1 |
+| | | Crema | 1.1.2 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.5.2 |
-| | | Trim | 0.4.1 |
-| | | Scour | 0.6.1 |
-| | | Effigy | 0.2.0 |
+| | | Trim | 0.4.2 |
+| | | Scour | 0.6.2 |
+| | | Effigy | 0.2.1 |
 | DownmixCheck | 1.15.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.1 | | |
 | Masonry | 1.23.1 | | |
 | Hollow | 1.22.2 | | |
-| Pan71 | 1.13.0 | Sieve | 1.13.0 |
+| Pan71 | 1.13.1 | Sieve | 1.14.1 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Pillars audit (2026-12-22): Anvil 1.19.0, Chantry 1.30.0, Nimbus 1.23.0, Prism 2.31.0, Reckoner 1.26.0, Vane 1.24.0, and the kit
+Each plugin has a new `tests/t_audit.cpp`, the kit `tests/t_kit_audit.cpp` (58 checks; 49 fail on the old kit). All on synthetic sound.
+- **All six**: a mono track on a stereo output plays on both sides (the right was silent). Dials and switches that clicked when they jumped glide or cross over. A broken input sample no longer silences the effect. The sideways scroll of a mouse no longer turns a dial down.
+- **Anvil 1.19.0**: the first hit has the Intensity you set (it was 4.2 dB off); no stall of about 22 ms when a saturator is used for the first time; Busy Mix right with the monitor key, hard-panned and mono sound in M/S; AUTO PLACE hears the centre and surrounds and no longer sticks; 15 to 25 % less CPU. 29 of 53 presets differ, in their first 0.26 s only.
+- **Chantry 1.30.0**: tuned lines ring at their note (up to 16 cents flat in the test); Glide takes the time it shows (it ran 16 times too fast), so length changes slide slower; Tempo Sync holds a 1/2 note down to 60 bpm; a lone line turned behind you is in both rear speakers; Early Reflections no longer lean left; Pentatonic Hall, Drone Fifths, Blues Scale Choir and Eb Lydian Cloud play only their own notes; less CPU. 31 of 65 presets change, by at most 0.11 dB in level.
+- **Nimbus 1.23.0**: grains no longer play sound from 8 s ago (Pitch up in Stretch, slow or reversed long grains); Freeze On Beat / Bar no longer misses beats; the surround Looping Delay's Feedback no longer holds for good from about 76 %; no long wait after Density is turned up or Freeze off; Room Size reaches 200 %; the same speeds at every sample rate. In stereo 3 of 68 presets change (Voice Harmoniser, Stretch Up Fifth, Square Gate Cloud); in 7.1 most do, usually by 0.4 dB or less.
+- **Prism 2.31.0**: 18 synced presets were 1.4 % late (Size 51, now 50; a saved session keeps 51); Smear no longer moves the echoes in time (15 presets change); Freeze with Pitch no longer dies away; no old echoes after Tail Fade; tempo from 1 to 2000 bpm; Crush, Adrift and Humanize at 88.2 kHz and up match 48.
+- **Reckoner 1.26.0**: a recorded session keeps Fix Timeline; Solo is right with three bands; Listen has no DC; the detector's timing is the same at every sample rate; Carve's Q; about 40 % less CPU on 7.1. "Dynamic Tracking Notch" changes at 48 kHz; at 96 kHz 24 of 59 presets change slightly.
+- **Vane 1.24.0**: the headphone preview and export stay under the Ceiling (they were about 9 dB over); a fly-by export no longer starts with unflown sound, and is no longer 4.6 dB hot on 5.1 / 7.1; Comb is in tune; Orbit Sync no longer steps. Comb Room, Metal Pipes, Odd Harmonic Hall, Notch Circle and Hand-Placed Fly-by change.
+- **The kit, every plugin bumped by a PATCH in the table with this entry** (Aether, Atlas, Beastiary, Biome, Blinkstep, Bonecrawl, Bramble, Castbound, Cataclysm, Changeling, Conflagration, Conflux, Congregation, Corruption, Coven, Crema, Effigy, Farcall, Forged, Fray, Gnomicide, Grindstone, Gurdy, Hallmark, Harbinger, Herald, Horizon, Leyline, Lich, Liturgy, Loot, Matterize, Mimic, Ono, Orbit, Ouroboros, Pan71, Pestilence, Puppeteer, Reach, Reaver, Revenant, Sanctum, Scour, Siegecraft, Sieve, Slumber, Starchaser, Temper, Throng, Thud, Tongues, Trim, Upmix71, Vault, Vessel, Warband, Warden, Wayfarer):
+  - Mono tracks play on both sides, and LFE-only tracks keep their level: Fray, Temper, Thud, Vault, Warden, Vessel, Leyline, Crema, Sanctum, and Conflux, Cataclysm, Aether, Liturgy, Sieve (an engine opts in with `kMonoAsStereo`).
+  - Lock Randomness: the first block has the host's tempo and position (it had 120 bpm at bar 1), and takes with Distance repeat exactly. A host tempo of 0 counts as 120.
+  - A NaN or infinite sample no longer stays in the headphone output, Distance, Occlusion, the placement or the meters.
+  - Monitor key (consoles, Sanctum, Trim): quad and 5.0 tracks are heard with their centre and surrounds. Distance (consoles, Sanctum) is right from the first sample of a bounce, and no old room sound comes back.
+- Known, not changed: Distance's room is added after the limiter and can pass the Ceiling (worst case 0.5 dB in stereo, 6.7 dB in 7.1); Reckoner's "Quick Dynamic Bell" does not react to the sound.
 
 ### Hollow 1.22.2, Masonry 1.23.1 and Atlas 1.23.3 (2026-12-22): a bad sample no longer breaks the headphone render
 - A single NaN or infinite sample from the plugin before it, with Headphone Preview (or "Headphones, dry too" on a stereo track) on, got into the headphone filters and the output stayed broken until the plugin was loaded again. Both now turn such a sample into silence as it comes in. Everything else sounds the same.

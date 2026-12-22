@@ -270,7 +270,7 @@ namespace sk::con
         }
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override
         {
-            if (prm == nullptr || ! active()) return;
+            if (prm == nullptr || ! active() || w.deltaY == 0.0f) return;   // (a sideways scroll is not a step down)
             prm->beginChangeGesture(); setNorm (norm() + (w.deltaY > 0 ? 0.03f : -0.03f)); prm->endChangeGesture();
         }
         void refresh()
@@ -600,7 +600,7 @@ namespace sk::con
         }
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override
         {
-            if (prm == nullptr) return;
+            if (prm == nullptr || w.deltaY == 0.0f) return;
             prm->beginChangeGesture(); prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, prm->getValue() + (w.deltaY > 0 ? 0.02f : -0.02f))); prm->endChangeGesture();
         }
         float labelW = 44.0f, pillW = 70.0f;
@@ -650,7 +650,7 @@ namespace sk::con
             presetScreen.addMouseListener (this, false);
             prevKey.text = "<"; nextKey.text = ">"; prevKey.font = nextKey.font = 14.0f;
             prevKey.setTooltip ("Previous preset"); nextKey.setTooltip ("Next preset");
-            prevKey.onClick = [this] { const int n = proc.numPresets(); if (n > 0) proc.applyPreset ((proc.getPresetIndex() + n - 1) % n); };
+            prevKey.onClick = [this] { const int n = proc.numPresets(); if (n > 0) proc.applyPreset ((juce::jmax (0, proc.getPresetIndex()) + n - 1) % n); };   // (-1 = no preset: < goes to the last one)
             nextKey.onClick = [this] { const int n = proc.numPresets(); if (n > 0) proc.applyPreset ((proc.getPresetIndex() + 1) % n); };
             addAndMakeVisible (prevKey); addAndMakeVisible (nextKey);
             bypassKey.text = "BYPASS"; bypassKey.lit = kRed; bypassKey.font = 11.0f;
@@ -782,7 +782,7 @@ namespace sk::con
             h->onDrag = [h] (const juce::MouseEvent& e) { if (h->gest != nullptr) h->gest->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, h->startNorm - (float) e.getDistanceFromDragStartY() / (e.mods.isShiftDown() ? 700.0f : 170.0f))); };
             h->onUp = [h] (const juce::MouseEvent&) { if (h->gest != nullptr) h->gest->endChangeGesture(); h->gest = nullptr; };
             h->onDouble = [this, h] (const juce::MouseEvent&) { const int i = h->paramIndex(); if (auto* p = paramOf (i)) { p->beginChangeGesture(); p->setValueNotifyingHost (p->convertTo0to1 (proc.info (i).def)); p->endChangeGesture(); } };
-            h->onWheel = [this, h] (const juce::MouseEvent&, float dy) { if (auto* p = paramOf (h->paramIndex())) { p->beginChangeGesture(); p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, p->getValue() + (dy > 0 ? 0.03f : -0.03f))); p->endChangeGesture(); } };
+            h->onWheel = [this, h] (const juce::MouseEvent&, float dy) { if (dy == 0.0f) return; if (auto* p = paramOf (h->paramIndex())) { p->beginChangeGesture(); p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, p->getValue() + (dy > 0 ? 0.03f : -0.03f))); p->endChangeGesture(); } };
         }
         GlassHit* valueCell (juce::Rectangle<int> r, const juce::String& top, std::function<int()> param, std::function<bool()> grey = {})
         {
@@ -1186,7 +1186,7 @@ namespace sk::con
             sk::clip::addItems (m, proc, proc.getName());                                 // PLACE: copy / paste between consoles (SkPlaceClip.h)
             m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
-                             [this] (int r) { if (sk::clip::handle (r, proc, proc.getName())) return; if (r > 0) proc.applyPreset (r - 1); });
+                             [this] (int r) { if (r <= 0 || sk::clip::handle (r, proc, proc.getName())) return; proc.applyPreset (r - 1); });   // 0: dismissed, and the window may be gone already
         }
 
         void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent == &presetScreen) presetMenu(); }

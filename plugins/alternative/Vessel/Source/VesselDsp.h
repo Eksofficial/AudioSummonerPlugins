@@ -38,6 +38,7 @@ namespace vsl
     class Dsp
     {
     public:
+        static constexpr bool kMonoAsStereo = true;    // a mono track comes in as a pair (SkProcessor.h): the right side was silent
         static constexpr int kN = 96, kMaxB = 64, kMaxW = 8, kSub = 32, kCtl = 16;
 #ifndef VSL_HEAT_OS
         static constexpr int kHeatOS = 4;          // Heat's shapers run at 4x the sample rate (VesselOversample.h)

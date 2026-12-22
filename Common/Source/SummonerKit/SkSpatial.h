@@ -135,7 +135,8 @@ namespace sk
 
         inline void process (double x, double gain, double& outL, double& outR)
         {
-            ring.push (x * gain);
+            const float v = (float) (x * gain);
+            ring.push (std::isfinite (v) ? v : 0.0f);                                 // a bad sample would stay in the filters
             dL += (tdL - dL) * 0.004; dR += (tdR - dR) * 0.004;
             gL += (tgL - gL) * 0.004; gR += (tgR - gR) * 0.004;
             double l = ring.read (dL), r = ring.read (dR);
@@ -284,7 +285,7 @@ namespace sk
                 double L = 0.0, R = 0.0;
                 for (int v = 0; v < nv; ++v)
                 {
-                    ring[(size_t) v].push (b.v[v]);
+                    ring[(size_t) v].push (std::isfinite ((float) b.v[v]) ? b.v[v] : 0.0);   // a bad sample would stay in the filters
                     const double xl = ring[(size_t) v].read (dL[v]);
                     const double xr = ring[(size_t) v].read (dR[v]);
                     L += ear[(size_t) v][2].process (ear[(size_t) v][1].process (ear[(size_t) v][0].process (xl))) * gLe[v];
@@ -298,7 +299,10 @@ namespace sk
             out[0] += b.dryL;
             out[1] += b.dryR;
             if (! stereo())
-                out[3] = lfeB.process (lfeA.process (b.sum())) * lfe * 0.5;
+            {
+                const double s = b.sum();
+                out[3] = lfeB.process (lfeA.process (std::isfinite (s) ? s : 0.0)) * lfe * 0.5;
+            }
         }
 
     private:

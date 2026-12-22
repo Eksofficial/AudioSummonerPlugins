@@ -302,6 +302,12 @@ namespace sk
     template <class D>
     struct KeptOf<D, std::void_t<typename D::Kept>> { using type = typename D::Kept; static constexpr bool has = true; };
 
+    // One input channel reaches processMulti / processFrames as a pair (the same sound in slots 0 and 1, numIn = 2) when Dsp::kMonoAsStereo = true, and for
+    // every engine with a monitor key. For engines that answer numIn = 1 on out[0] only: a mono track on a stereo output was silent on the right.
+    // Engines that write both sides themselves (Atlas, Coven, Herald, Lich, Throng...) do not set it and get numIn = 1.
+    template <class D, class = void> struct MonoAsStereo : std::false_type {};
+    template <class D> struct MonoAsStereo<D, std::void_t<decltype (D::kMonoAsStereo)>> : std::bool_constant<D::kMonoAsStereo> {};
+
     // Does the engine take a sidechain input? (optional Dsp::sidechain (sc, numSc)): the plugin
     // then has a second, optional input bus. Engines without it keep the single input bus.
     template <class D, class = void> struct HasSidechain : std::false_type {};
@@ -570,10 +576,19 @@ namespace sk
                 if (const auto pos = ph->getPosition())
                 {
                     playing = pos->getIsPlaying();
-                    if (const auto b = pos->getBpm()) bpm = *b;
-                    if (const auto q = pos->getPpqPosition()) ppq = *q;
+                    if (const auto b = pos->getBpm(); b && std::isfinite (*b) && *b > 0.0) bpm = *b;   // a host without a tempo may say 0: 120 then
+                    if (const auto q = pos->getPpqPosition(); q && std::isfinite (*q)) ppq = *q;
                 }
             hostBpm.store (bpm, std::memory_order_relaxed); hostPpq.store (ppq, std::memory_order_relaxed); hostPlaying.store (playing, std::memory_order_relaxed);
+            // (before setTransport() and setPlayhead(): the restart puts back an engine that has not heard them, and its first block would run at the default tempo from bar 1)
+            if (locked && playing && ! wasPlaying) restartPending = true;
+            wasPlaying = playing;
+            if (restartPending && (! lockAudio || memLocked))
+            {
+                restartEngine();
+                if constexpr (HasGameDistance<T>::value) distStage.reset();   // its room is part of the sound: without this a locked render began with the last one's tail
+                restartPending = false;
+            }
             if constexpr (HasTransport<Dsp>::value)
                 dsp.setTransport (bpm, ppq, playing);
             if constexpr (HasPlayhead<Dsp>::value)
@@ -587,13 +602,6 @@ namespace sk
                             posValid = pos->getIsPlaying() || pos->getIsRecording();
                         }
                 dsp.setPlayhead (samplePos, posValid);
-            }
-            if (locked && playing && ! wasPlaying) restartPending = true;
-            wasPlaying = playing;
-            if (restartPending && (! lockAudio || memLocked))
-            {
-                restartEngine();
-                restartPending = false;
             }
 
             if (const int cmds = pendingCmd.exchange (0); cmds != 0)
@@ -720,7 +728,8 @@ namespace sk
 
                 if constexpr (HasSidechain<Dsp>::value)
                 {
-                    const double sc[2] = { scN > 0 ? (double) scCh[0][i] : 0.0, scN > 1 ? (double) scCh[1][i] : 0.0 };
+                    double sc[2] = { scN > 0 ? (double) scCh[0][i] : 0.0, scN > 1 ? (double) scCh[1][i] : 0.0 };
+                    if constexpr (SanitizesInput<T>::value) for (auto& s : sc) if (! std::isfinite (s)) s = 0.0;
                     dsp.sidechain (sc, scN);
                 }
                 double out[sk::MaxOut] = {};   // cleared: an engine that writes only left and right leaves the other channels silent, not whatever was in memory
@@ -732,7 +741,10 @@ namespace sk
                     const int monMode = HasBinaural<T>::value ? monitor.load (std::memory_order_relaxed) : 0;
                     const bool bin = monMode != sk::mon::off;
                     if (monMode != lastMonitor) { binHead.reset(); lastMonitor = monMode; }
-                    const int numK = bin && outCh <= 2 ? 8 : (layoutMultiN > 0 ? layoutMultiN : inUse);   // BIN on a stereo host: virtual 7.1
+                    constexpr bool kPair = (HasBinaural<T>::value || MonoAsStereo<Dsp>::value) && ! HasAllLayouts<T>::value;
+                    const bool pair = kPair && inUse == 1;   // a mono track feeds both sides (also through the monitor key)
+                    if (pair) inK[0] = inK[1] = in[0];
+                    const int numK = bin && outCh <= 2 ? 8 : (layoutMultiN > 0 ? layoutMultiN : (pair ? 2 : inUse));   // BIN on a stereo host: virtual 7.1
                     if constexpr (kFrames)
                     {
                         const int at = i % kRun;
@@ -748,6 +760,7 @@ namespace sk
                                     float x = ch[c][i + j];
                                     if constexpr (SanitizesInput<T>::value) if (! std::isfinite (x)) x = 0.0f;
                                     if (inKit[c] >= 0) f[inKit[c]] = x;
+                                    if (pair) f[0] = f[1] = x;
                                 }
                             }
                             dsp.processFrames (frIn, numK, frOut, m);
@@ -756,10 +769,12 @@ namespace sk
                     }
                     else
                         dsp.processMulti (inK, numK, out);
+                    if constexpr (SanitizesInput<T>::value) checkFinite (out);   // before the Distance and the monitor, which would keep a bad sample
                     if constexpr (HasGameDistance<T>::value) distStage.process (out, distT);
                     if (bin)
                     {
-                        double l = 0.0, r = 0.0; binHead.process (out, outCh <= 2 ? 8 : (outCh >= 8 ? 8 : (outCh >= 6 ? 6 : 2)), monMode, l, r);
+                        if (layoutSurround) out[3] = 0.0;   // quad and 5.0 run as 5.1: what the track has no speaker for is not heard
+                        double l = 0.0, r = 0.0; binHead.process (out, outCh <= 2 || outCh >= 8 ? 8 : 6, monMode, l, r);
                         for (int k = 0; k < sk::MaxOut; ++k) out[k] = 0.0;
                         out[0] = l; out[1] = r;
                     }
@@ -770,14 +785,10 @@ namespace sk
                     double inL = 0.0, inR = 0.0;
                     for (int c = 0; c < juce::jmax (2, inUse); ++c) { inL += in[c] * inFoldL[c]; inR += in[c] * inFoldR[c]; }
                     dsp.process (inL, inR, out);
+                    if constexpr (SanitizesInput<T>::value) checkFinite (out);
                     if constexpr (HasGameDistance<T>::value) distStage.process (out, distT);
                 }
 
-                if constexpr (SanitizesInput<T>::value)
-                {
-                    for (int k = 0; k < sk::MaxOut; ++k)
-                        if (! std::isfinite (out[k])) { out[k] = 0.0; engineNonFinite = true; }
-                }
                 const float w = wetSmooth.getNextValue();
                 const float dg = presetDip.next();
                 const float ng = nag.next (isLicensedNow);
@@ -834,6 +845,8 @@ namespace sk
                 for (int c = 0; c < outCh; ++c) if (outInternal[c] >= 0) mask |= 1 << outInternal[c];
                 for (size_t k = 0; k < 8; ++k)
                 {
+                    if (! std::isfinite (meterBlk[k])) meterBlk[k] = 0.0f;   // (infinity never falls)
+                    if (! std::isfinite (wetBlk[k])) wetBlk[k] = 0.0f;
                     meterOut[k].store (juce::jmax (meterBlk[k], meterOut[k].load (std::memory_order_relaxed) * fall), std::memory_order_relaxed);
                     meterWet[k].store (juce::jmax (wetBlk[k], meterWet[k].load (std::memory_order_relaxed) * fall), std::memory_order_relaxed);
                     meterBlk[k] = 0.0f; wetBlk[k] = 0.0f;
@@ -1387,7 +1400,7 @@ namespace sk
                 for (int s = 0; s < inSlots; ++s)
                 {
                     const int len = (int) meta[(size_t) (2 + s * 3)];
-                    if (s < slots && off + (size_t) len <= audio.size())
+                    if (s < slots && len >= 0 && off + (size_t) len <= audio.size())
                     {
                         const int outLen = juce::jmin (cap, (int) (len / ratio));
                         sk::resampleSinc (audio.data() + off, len, ratio, a.data() + (size_t) s * (size_t) cap, outLen);
@@ -1499,6 +1512,13 @@ namespace sk
                 fold (CS::leftSurroundSide, 0.5, 0.0); fold (CS::rightSurroundSide, 0.0, 0.5);
                 fold (CS::leftSurroundRear, 0.4, 0.0); fold (CS::rightSurroundRear, 0.0, 0.4);
             }
+        }
+
+        // kSanitizeInput: an engine that turned non-finite gives silence, and is restarted at the next block
+        void checkFinite (double* out)
+        {
+            for (int k = 0; k < sk::MaxOut; ++k)
+                if (! std::isfinite (out[k])) { out[k] = 0.0; engineNonFinite = true; }
         }
 
         // Back to the clean copy, keeping the captured audio (no allocation: the

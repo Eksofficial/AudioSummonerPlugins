@@ -20,7 +20,7 @@ namespace rkn
 
         void prepare (double sampleRate)
         {
-            sr = sampleRate; xs[0] = xs[1] = xs[2] = -1.0;
+            sr = sampleRate; xs[0] = xs[1] = xs[2] = -1.0; live = false; k002 = sr == 48000.0 ? 0.002 : 1.0 - std::pow (0.998, 48000.0 / sr); kGl = 1.0 - std::exp (-1.0 / (0.010 * sr));
             holdN = (int) std::lround (0.013 * sr); pkRel = std::exp (-1.0 / (0.005 * sr));
             reset();
         }
@@ -29,15 +29,17 @@ namespace rkn
             for (auto& c : ch) { for (auto& q : c.lpM) q.reset(); for (auto& q : c.hpM) q.reset(); for (auto& q : c.lp1) q.reset(); for (auto& q : c.hp1) q.reset();
                                  for (auto& q : c.lp3) q.reset(); for (auto& q : c.hp3) q.reset(); c.ap1.reset(); c.ap3.reset(); }
             for (int b = 0; b < kMax; ++b) { gr[b] = 0.0; grPrev[b] = 0.0; pw[b] = 0.0; lvDb[b] = -120.0; pk[b] = 0.0; hold[b] = 0; }
+            live = false; cnt = 0;
         }
 
         // n = 3 or 4 bands, f = the crossover frequencies (x1 < x2 < x3), bands = one setting for each band
         void setup (int n_, const double* f, const Band* bands, double knee_, double character_, bool rms_, int solo_)
         {
-            n = std::clamp (n_, 3, 4);
+            n_ = std::clamp (n_, 3, 4); if (n_ != n) { n = n_; reset(); }
             double x1 = std::clamp (f[0], 30.0, 8000.0), x2 = std::clamp (f[1], x1 * 1.25, 12000.0), x3 = std::clamp (f[2], x2 * 1.25, sr * 0.45);
-            if (x1 != xs[0] || x2 != xs[1] || x3 != xs[2]) { xs[0] = x1; xs[1] = x2; xs[2] = x3; redo(); }
-            knee = knee_; character = character_; rms = rms_; solo = solo_;
+            want[0] = x1; want[1] = x2; want[2] = x3;
+            if (! live && (x1 != xs[0] || x2 != xs[1] || x3 != xs[2])) { xs[0] = x1; xs[1] = x2; xs[2] = x3; redo(); }     // while it runs they glide there (process)
+            knee = knee_; character = character_; rms = rms_; solo = solo_ > n ? 0 : solo_;                             // (a Solo of a band that is not in use is no Solo: it was silence)
             for (int b = 0; b < n; ++b)
             {
                 band[b] = bands[b];
@@ -52,6 +54,13 @@ namespace rkn
         // compressed self x mk (the makeup) x extra (a further turn-down from the pair link, on the compressed part).
         void process (const double* in, double* out, double mix = 1.0, double mk = 1.0, double extra = 1.0)
         {
+            if (! live) { for (int i = 0; i < kMax; ++i) { gNow[i] = gLin[i]; sNow[i] = solo == 0 || solo == i + 1 ? 1.0 : 0.0; } live = true; }
+            if ((++cnt & 15) == 0 && (xs[0] != want[0] || xs[1] != want[1] || xs[2] != want[2]))
+            {
+                const double a = 1.0 - std::exp (-16.0 / (0.010 * sr));
+                for (int i = 0; i < 3; ++i) { const double q = want[i] / xs[i]; xs[i] = std::abs (q - 1.0) < 5.0e-4 ? want[i] : xs[i] * std::pow (q, a); }
+                redo();
+            }
             double b[2][4] = {};
             for (int c = 0; c < 2; ++c) split (ch[c], in[c], b[c]);
             double sumL = 0.0, sumR = 0.0;
@@ -59,7 +68,7 @@ namespace rkn
             {
                 const double pl = std::abs (b[0][i]), pr = std::abs (b[1][i]);
                 double lv;
-                if (rms) { pw[i] += (std::max (b[0][i] * b[0][i], b[1][i] * b[1][i]) - pw[i]) * 0.002; lv = 10.0 * std::log10 (std::max (1.0e-12, pw[i])) + 3.01; }
+                if (rms) { pw[i] += (std::max (b[0][i] * b[0][i], b[1][i] * b[1][i]) - pw[i]) * k002; lv = 10.0 * std::log10 (std::max (1.0e-12, pw[i])) + 3.01; }
                 else
                 {   // the peak, held over a cycle of a low note, then falling (a raw |x| made the gain follow the waveform)
                     const double a = std::max (pl, pr);
@@ -70,8 +79,9 @@ namespace rkn
                 const double target = grFromSlope (lv - character * grPrev[i], band[i].thr, slope[i], knee);
                 gr[i] = target > gr[i] ? target + (gr[i] - target) * atkC[i] : target + (gr[i] - target) * relC[i];
                 grPrev[i] = gr[i];
-                const double g = (1.0 - mix) + mix * std::pow (10.0, -gr[i] / 20.0) * gLin[i] * mk * extra;
-                if (solo == 0 || solo == i + 1) { sumL += b[0][i] * g; sumR += b[1][i] * g; }
+                gNow[i] += (gLin[i] - gNow[i]) * kGl; sNow[i] += ((solo == 0 || solo == i + 1 ? 1.0 : 0.0) - sNow[i]) * kGl;       // Gain and Solo glide over about 10 ms
+                const double g = ((1.0 - mix) + mix * std::pow (10.0, -gr[i] / 20.0) * gNow[i] * mk * extra) * sNow[i];
+                sumL += b[0][i] * g; sumR += b[1][i] * g;
             }
             out[0] = sumL; out[1] = sumR;
         }
@@ -145,8 +155,8 @@ namespace rkn
             }
         }
 
-        double sr = 48000.0, xs[3] = { -1.0, -1.0, -1.0 }, knee = 6.0, character = 0.0;
-        int n = 3, solo = 0; bool rms = false;
+        double sr = 48000.0, xs[3] = { -1.0, -1.0, -1.0 }, want[3] = { -1.0, -1.0, -1.0 }, k002 = 0.002, kGl = 0.002, gNow[kMax] = { 1, 1, 1, 1 }, sNow[kMax] = { 1, 1, 1, 1 }, knee = 6.0, character = 0.0;
+        int n = 3, solo = 0; bool rms = false, live = false; unsigned cnt = 0;
         Chan ch[2]; Band band[kMax];
         double atkC[kMax] = {}, relC[kMax] = {}, gLin[kMax] = { 1, 1, 1, 1 }, gr[kMax] = {}, grPrev[kMax] = {}, pw[kMax] = {}, lvDb[kMax] = { -120, -120, -120, -120 };
         double slope[kMax] = { 0.5, 0.5, 0.5, 0.5 }, pk[kMax] = {}, pkRel = 0.996; int hold[kMax] = {}, holdN = 624;

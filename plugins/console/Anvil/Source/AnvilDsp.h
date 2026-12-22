@@ -28,6 +28,7 @@ namespace anv
         enum Command { cmdNone = 0, cmdAnalyse = 1, cmdStopAnalyse = 2 };      // Analyse: listen to the input to place the crossovers (AUTO PLACE)
         static constexpr int kSpecN = 32;                          // the listening bank: 32 log-spaced bands from 30 Hz to 14 kHz
         static constexpr double kSpecLo = 30.0, kSpecHi = 14000.0;
+        static constexpr double kInMax = 1000.0;                   // +60 dBFS: a wild input sample is held here, or the followers and the limiter stay away for many seconds
         static constexpr int kDelay = 20;                          // samples: the oversampler's round trip (1.11.0: 4x, was 2x and 7 samples)
         struct View
         {
@@ -107,8 +108,11 @@ namespace anv
                     coef[k] = (n == 0.0 ? 0.25 : 0.25 * std::sin (x) / x) * i0 (beta * std::sqrt (std::max (0.0, 1.0 - r * r))) / den; s += coef[k];
                 }
                 for (auto& c : coef) c /= s;
+                for (int m = 0; m < 4; ++m) for (int k = 0; k < kUpW; ++k) { const int j = m + 4 * k; coefU[m][kUpW - 1 - k] = j < kTaps ? coef[j] : 0.0; }
+                for (int j = 0; j < kDnW; ++j) coefD[kDnW - 1 - j] = j < kTaps ? coef[j] : 0.0;
             }
-            cached = false; snapped = false; ran = false; ana = false; smK = 1.0 - sk::timeCoef (0.010, sr);
+            (void) antider (0, 0.0);                                   // fill the curve tables here: on first use they took about 20 ms on the audio thread
+            ana = false; smK = 1.0 - sk::timeCoef (0.010, sr);
             dcK = 1.0 - 240.0 / sr;                                    // the residue's DC blocker: about 38 Hz at every rate (was 0.995 at every rate: 153 Hz at 192 kHz)
             onStep = 1.0 / (0.003 * sr); xfStep = 1.0 / (0.010 * sr);   // a saturator fades in and out over 3 ms when it starts or stops (Drive or Sat Blend to 0); a new type crossfades over 10 ms
             reset();
@@ -117,8 +121,11 @@ namespace anv
         {
             for (auto& c : ch) c = Chan();
             for (auto& l : lim) l.reset();
-            setupCrossovers();
-            inPk = outPk = 0.0; tick = 0; intS = busyS = rate = 0.0; hitOn = false;
+            xS[0] = x1; xS[1] = x2; xS[2] = x3; xMoving = false; setupCrossovers();
+            inPk = outPk = 0.0; tick = 0; intS = busyS = rate = 0.0; hitOn = false; msFlip = 0; lfeS = 0.0; lfeWarm = 0;
+            for (auto& x : lfeRaw) x = 0.0;
+            for (int i = 0; i < 4; ++i) vGain[i] = vHit[i] = vDrive[i] = vLvl[i] = 0.0;
+            cached = false; snapped = false; ran = false;               // the next setParams takes every dial at once, as after prepare()
         }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
@@ -170,8 +177,16 @@ namespace anv
             }
             centreAmt = v[pCentre] * 0.01; rearAmt = v[pRear] * 0.01; lfeOn = v[pLfe] > 0.5f; delta = v[pDelta] > 0.5f;
             for (auto& l : lim) l.setCeiling (sk::dbToLin (v[pCeiling]));
-            if (! snapped || ! ran) { for (int i = 0; i < 4; ++i) { lvlS[i] = lvl[i]; drvS[i] = drv[i]; audS[i] = (anySolo ? solo[i] : ! muted[i]) ? 1.0 : 0.0; } mixS = mix; outS = outG; satMixS = satMix; snapped = true; }
-            setupCrossovers();
+            if (! snapped || ! ran)
+            {   // the first values after a start: no glide (the Intensity map too: the first hit of a render used to be lighter than the next)
+                intS = intTgt;
+                for (int i = 0; i < 4; ++i) if (intS > 0.0) { drv[i] = std::clamp (drvB[i] + gD[i] * intS, 0.0, 1.0); lvl[i] = sk::dbToLin (lvlB[i] + gL[i] * intS); }
+                xS[0] = x1; xS[1] = x2; xS[2] = x3; xMoving = false; setupCrossovers();
+                centreS = centreAmt; rearS = rearAmt; hitSatS = hitSat; posS = satAfter ? 1.0 : 0.0; overS = over ? 1.0 : 0.0; deltaS = delta ? 1.0 : 0.0; lfeS = lfeOn ? 1.0 : 0.0; lfeWarm = 0;
+                for (int i = 0; i < 4; ++i) depthS[i] = depth[i];
+                for (int i = 0; i < 4; ++i) { lvlS[i] = lvl[i]; drvS[i] = drv[i]; audS[i] = (anySolo ? solo[i] : ! muted[i]) ? 1.0 : 0.0; } mixS = mix; outS = outG; satMixS = satMix; snapped = true;
+            }
+            if (xS[0] != x1 || xS[1] != x2 || xS[2] != x3) xMoving = true;       // the crossovers glide there (a jump clicked)
             static const double bs[4] = { 4.0, 2.0, 1.0, 0.6 };      // the lows need longer followers (a bass cycle is long)
             for (int i = 0; i < 4; ++i)
             {
@@ -216,10 +231,11 @@ namespace anv
             rate *= rateDecay;
             double x[8] = {}, dry[8] = {};
             double ip = 0.0;
-            for (int c = 0; c < n; ++c) { x[c] = std::isfinite (in[c]) ? in[c] : 0.0; ip = std::max (ip, std::abs (x[c])); }
+            for (int c = 0; c < n; ++c) { x[c] = std::isfinite (in[c]) ? std::clamp (in[c], -kInMax, kInMax) : 0.0; ip = std::max (ip, std::abs (x[c])); }
             if (ana)                                                               // AUTO PLACE listens (the sound itself is not touched)
             {
-                const double m = n >= 2 ? 0.5 * (x[0] + x[1]) : x[0];
+                double m = n >= 2 ? 0.5 * (x[0] + x[1]) : x[0];
+                if (n >= 6) { m += x[2]; for (int c = 4; c < n; ++c) m += 0.5 * x[c]; }          // the centre and the surrounds too (dialogue on 5.1 was not heard at all)
                 anaEnv = std::max (std::abs (m), anaEnv * 0.9995);
                 if (anaEnv > 0.0015)                                              // about -57 dBFS: silence is not listened to
                 {
@@ -230,23 +246,39 @@ namespace anv
             const bool ms = stMode == 2 && n >= 2;
             if (msFlip != 0) { if (n >= 2) msState (msFlip > 0 ? 0.5 : 1.0); msFlip = 0; }
             if (ms) { const double m = 0.5 * (x[0] + x[1]), s = 0.5 * (x[0] - x[1]); x[0] = m; x[1] = s; }
+            // the switches and the amounts glide (about 10 ms), so none of them clicks
+            auto ramp = [this] (double& v, bool on) { if (on) v = std::min (1.0, v + xfStep); else v = std::max (0.0, v - xfStep); };
+            ramp (posS, satAfter); ramp (overS, over); ramp (deltaS, delta);
+            centreS += (centreAmt - centreS) * smK; rearS += (rearAmt - rearS) * smK; hitSatS += (hitSat - hitSatS) * smK;
+            for (int i = 0; i < 4; ++i) depthS[i] += (depth[i] - depthS[i]) * smK;
+            if (xMoving && (tick++ & 7) == 0) glideCrossovers();
+            if (n >= 6)
+            {
+                if (lfeOn && lfeS <= 0.0 && lfeWarm == 0) { wake (ch[3]); lfeWarm = (int) (0.03 * sr); }     // Shape the LFE switched on: from empty filters, heard once they have settled
+                if (lfeWarm > 0) { --lfeWarm; if (! lfeOn) lfeWarm = 0; }
+                if (lfeWarm == 0) ramp (lfeS, lfeOn);
+            }
             // which channels are shaped, and by how much
-            double amt[8]; bool act[8];
+            double amt[8], amtD[8]; bool act[8];
             for (int c = 0; c < n; ++c)
             {
-                act[c] = c != 3 || lfeOn;
+                act[c] = c != 3 || lfeS > 0.0 || lfeWarm > 0;
                 amt[c] = c == 2 ? centreAmt : (c >= 4 ? rearAmt : 1.0);
+                amtD[c] = c == 2 ? centreS : (c >= 4 ? rearS : 1.0);
             }
             // the dry sound, delayed to line up with the bands; on a shaped channel it also goes through the all-pass the four bands add up to, so Mix
             // and Delta do not comb at the crossovers
+            double rawL = 0.0;                                                      // the LFE as it came in, for when it is not shaped
             for (int c = 0; c < n; ++c)
             {
                 Chan& h = ch[(size_t) c];
                 const double ap = h.apD[2].process (h.apD[1].process (h.apD[0].process (x[c])));
-                h.dry[h.dp] = act[c] ? ap : x[c]; dry[c] = h.dry[(h.dp + 32 - kDelay) & 31]; h.dp = (h.dp + 1) & 31;
+                h.dry[h.dp] = ap; dry[c] = h.dry[(h.dp + 32 - kDelay) & 31];
+                if (c == 3) { lfeRaw[h.dp] = x[c]; rawL = lfeRaw[(h.dp + 32 - kDelay) & 31]; if (! act[c]) dry[c] = rawL; }
+                h.dp = (h.dp + 1) & 31;
             }
             // 1. split; 2. each band's followers and gain; 3. saturate; 4. sum
-            double band[8][4]; double gTgt[4][8]; double hitNow[4][8]; double sumG[4] = {}, sumW[4] = {}; int nAct = 0;
+            double band[8][4]; double gTgt[4][8]; double hitNow[4][8]; double wgt[4][8] = {}; double sumG[4] = {}, sumW[4] = {}; int nAct = 0;
             for (int c = 0; c < n; ++c)
             {
                 if (! act[c]) continue;
@@ -263,14 +295,16 @@ namespace anv
                     }
                     b.f = a > b.f ? fA[i] * b.f + (1.0 - fA[i]) * a : fR[i] * b.f + (1.0 - fR[i]) * a;
                     b.s = a > b.s ? sA[i] * b.s + (1.0 - sA[i]) * a : sR[i] * b.s + (1.0 - sR[i]) * a;
+                    if (c == 3 && lfeWarm > 0) b.s = b.f;                               // switching the LFE on is not a hit
                     const double d = 20.0 * std::log10 ((b.f + 1.0e-9) / (b.s + 1.0e-9));          // dB: positive while a hit is coming in
                     const double t = std::clamp (d / 8.0, 0.0, 1.0), tr = t * t * (3.0 - 2.0 * t);
                     const double sDb = 20.0 * std::log10 (b.s + 1.0e-9), pres = std::clamp ((sDb - floorDb) / 12.0, 0.0, 1.0);
                     gTgt[i][c] = (atk[i] * range * tr + sus[i] * range * (1.0 - tr) * pres) * depth[i];
                     // Linked: a channel counts by whether it has sound in this band (fully above -80 dB, not at all under -100 dB), so silent slots
                     // (a stereo track run as 7.1 for the monitor key, a quiet centre) do not water the gain down
-                    const double w = std::clamp ((b.f - 1.0e-5) * (1.0 / 9.0e-5), 0.0, 1.0);
-                    hitNow[i][c] = tr; sumG[i] += gTgt[i][c] * w; sumW[i] += w;
+                    double w = std::clamp ((b.f - 1.0e-5) * (1.0 / 9.0e-5), 0.0, 1.0);
+                    if (c == 3) w *= lfeS;
+                    wgt[i][c] = w; hitNow[i][c] = tr; sumG[i] += gTgt[i][c] * w; sumW[i] += w;
                 }
             }
             for (int i = 0; i < 4; ++i)                                             // 1.11.0: Level, Drive and Mute / Solo glide (about 10 ms)
@@ -282,7 +316,7 @@ namespace anv
             satMixS += (satMix - satMixS) * smK; if (satMix == 0.0 && satMixS < 1.0e-5) satMixS = 0.0;     // Sat Blend glides too
             const double link = stMode == 0 ? 1.0 : 0.0;
             double wet[8] = {};
-            double vg[4] = {}, vh[4] = {}, vd[4] = {}, vl[4] = {};
+            double vg[4] = {}, vh[4] = {}, vd[4] = {}, vl[4] = {}, vgw[4] = {};
             for (int c = 0; c < n; ++c)
             {
                 if (! act[c]) { wet[c] = dry[c]; continue; }
@@ -294,23 +328,24 @@ namespace anv
                     const double g = (gTgt[i][c] * (1.0 - link) + mean * link) * amt[c];
                     b.g = g + gK[i] * (b.g - g);
                     b.tr = hitNow[i][c] + hitK * (b.tr - hitNow[i][c]);
-                    const double lin = sk::dbToLin (b.g);
                     // the drive, following the hit if asked
-                    const double k = 1.0 + hitSat * (2.0 * b.tr - 1.0);
-                    const double dEff = std::clamp (drvS[i] * depth[i] * amt[c] * k, 0.0, 1.5);
+                    const double k = 1.0 + hitSatS * (2.0 * b.tr - 1.0);
+                    const double dEff = std::clamp (drvS[i] * depthS[i] * amtD[c] * k, 0.0, 1.5);
                     double y;
-                    if (satAfter) y = saturate (ch[(size_t) c], i, band[c][i] * lin, dEff);
-                    else          y = saturate (ch[(size_t) c], i, band[c][i], dEff) * lin;
+                    if (posS >= 1.0)      y = saturate (ch[(size_t) c], i, band[c][i] * sk::dbToLin (b.g), dEff);
+                    else if (posS <= 0.0) y = saturate (ch[(size_t) c], i, band[c][i], dEff) * sk::dbToLin (b.g);
+                    else                  y = saturate (ch[(size_t) c], i, band[c][i] * sk::dbToLin (b.g * posS), dEff) * sk::dbToLin (b.g * (1.0 - posS));   // moving over
                     y *= lvlS[i];
                     acc += y * audS[i];
-                    vg[i] += b.g; vh[i] += b.tr; vd[i] += dEff; vl[i] = std::max (vl[i], std::abs (y));
+                    vg[i] += b.g; vgw[i] += b.g * wgt[i][c]; vh[i] += b.tr * wgt[i][c]; vd[i] += dEff; vl[i] = std::max (vl[i], std::abs (y));
                 }
                 wet[c] = acc;
             }
             for (int i = 0; i < 4; ++i)
             {
-                const double d = nAct > 0 ? 1.0 / nAct : 0.0;
-                vGain[i] = vg[i] * d; vHit[i] = vh[i] * d; vDrive[i] = std::min (1.0, vd[i] * d); vLvl[i] = std::max (vLvl[i] * 0.9997, vl[i]);
+                // a channel counts by whether it has sound in this band, as in the linked gain: with a silent side, centre or surround no hit was ever counted
+                const double d = nAct > 0 ? 1.0 / nAct : 0.0, dw = sumW[i] > 1.0e-3 ? 1.0 / sumW[i] : 0.0;
+                vGain[i] = dw > 0.0 ? vgw[i] * dw : vg[i] * d; vHit[i] = vh[i] * dw; vDrive[i] = std::min (1.0, vd[i] * d); vLvl[i] = std::max (vLvl[i] * 0.9997, vl[i]);
             }
             {   // hits per two seconds: a rising edge of the low bands' hit light
                 const double h = std::max (vHit[0], vHit[1]);
@@ -319,14 +354,18 @@ namespace anv
             double o[8] = {};
             for (int c = 0; c < n; ++c)
             {
-                double s = delta ? wet[c] - dry[c] : dry[c] * (1.0 - mixS) + wet[c] * mixS;
+                const double df = wet[c] - dry[c];
+                double s = deltaS >= 1.0 ? df : dry[c] * (1.0 - mixS) + wet[c] * mixS;
+                if (deltaS > 0.0 && deltaS < 1.0) s += (df - s) * deltaS;
+                if (c == 3 && act[c] && lfeS < 1.0) { const double u = rawL * (1.0 - deltaS); s = u + (s - u) * lfeS; }
                 o[c] = s;
             }
             if (ms) { const double m = o[0], s = o[1]; o[0] = m + s; o[1] = m - s; }
             for (int c = 0; c < n; ++c) o[c] *= outS;
             for (int pr = 0; pr < 4; ++pr) lim[(size_t) pr].process (o[pr * 2], o[pr * 2 + 1], o[pr * 2], o[pr * 2 + 1]);
             double op = 0.0;
-            for (int k = 0; k < 8; ++k) { out[k] = k < n ? o[k] : 0.0; op = std::max (op, std::abs (out[k])); }
+            if (n == 1) o[1] = o[0];                                                // a mono track into a stereo output: both sides (the right was silent)
+            for (int k = 0; k < 8; ++k) { out[k] = k < std::max (2, n) ? o[k] : 0.0; op = std::max (op, std::abs (out[k])); }
             if (! std::isfinite (op)) { for (int k = 0; k < 8; ++k) out[k] = 0.0; reset(); }
             inPk = std::max (inPk * 0.9997, ip); outPk = std::max (outPk * 0.9997, op);
         }
@@ -344,10 +383,11 @@ namespace anv
 
     private:
         static constexpr int kTaps = 81, kUpN = 32, kDnN = 128;      // the filter, and the rings of the base-rate input and of the 4x residue
+        static constexpr int kUpW = 24, kDnW = 84;               // (each ring is written twice, so the filters read one unbroken run of this many)
         struct Chan
         {
-            struct Band { double f = 0.0, s = 0.0, g = 0.0, tr = 0.0, dc = 0.0, dcPrev = 0.0, hu[kUpN] = {}, hd[kDnN] = {}; int pu = 0, pd = 0;
-                          double hold = 0.0, holdPrev = 0.0; int holdLeft = 0; double cD = -1.0, cG = 1.0, cComp = 1.0; int cType = -1; double av = 0.0, aF = 0.0, au = 0.0, on = 0.0, oComp = 1.0, aFo = 0.0, xf = 0.0; int oType = 0; bool cold = true; };
+            struct Band { double f = 0.0, s = 0.0, g = 0.0, tr = 0.0, dc = 0.0, dcPrev = 0.0, hu[2 * kUpN] = {}, hd[2 * kDnN] = {}; int pu = 0, pd = 0;
+                          double hold = 0.0, holdPrev = 0.0; int holdLeft = 0; double cD = -1.0, cG = 1.0, cComp = 1.0; int cType = -1; double av = 0.0, aF = 0.0, au = 0.0, on = 0.0, oComp = 1.0, aFo = 0.0, xf = 0.0; int oType = 0; bool cold = true, live = false; };
             sk::Biquad lp2[2], hp2[2], lp1[2], hp1[2], lp3[2], hp3[2], ap1, ap3, apD[3];
             Band b[4]; double dry[32] = {}; int dp = 0;
             double sig[8][4] = {}; double dl[4][32] = {}; int dlp[4] = {};
@@ -359,17 +399,39 @@ namespace anv
         }
         void setupCrossovers()
         {
-            for (auto& c : ch)
+            Chan& c = ch[0]; const double f1 = xS[0], f2 = xS[1], f3 = xS[2];
+            c.lp2[0].lowpass (sr, f2); c.hp2[0].highpass (sr, f2);
+            c.lp1[0].lowpass (sr, f1); c.hp1[0].highpass (sr, f1);
+            c.lp3[0].lowpass (sr, f3); c.hp3[0].highpass (sr, f3);
+            allpassCoef (c.ap1, sr, f1); allpassCoef (c.ap3, sr, f3);
+            allpassCoef (c.apD[0], sr, f1, 0.7071); allpassCoef (c.apD[1], sr, f2, 0.7071); allpassCoef (c.apD[2], sr, f3, 0.7071);   // the bands' sum (same Q as the splits)
+            auto cp = [] (sk::Biquad& to, const sk::Biquad& q) { to.b0 = q.b0; to.b1 = q.b1; to.b2 = q.b2; to.a1 = q.a1; to.a2 = q.a2; };
+            for (auto& d : ch)
             {
                 for (int k = 0; k < 2; ++k)
                 {
-                    c.lp2[k].lowpass (sr, x2); c.hp2[k].highpass (sr, x2);
-                    c.lp1[k].lowpass (sr, x1); c.hp1[k].highpass (sr, x1);
-                    c.lp3[k].lowpass (sr, x3); c.hp3[k].highpass (sr, x3);
+                    cp (d.lp2[k], c.lp2[0]); cp (d.hp2[k], c.hp2[0]); cp (d.lp1[k], c.lp1[0]); cp (d.hp1[k], c.hp1[0]); cp (d.lp3[k], c.lp3[0]); cp (d.hp3[k], c.hp3[0]);
                 }
-                allpassCoef (c.ap1, sr, x1); allpassCoef (c.ap3, sr, x3);
-                allpassCoef (c.apD[0], sr, x1, 0.7071); allpassCoef (c.apD[1], sr, x2, 0.7071); allpassCoef (c.apD[2], sr, x3, 0.7071);   // the bands' sum (same Q as the splits)
+                cp (d.ap1, c.ap1); cp (d.ap3, c.ap3); for (int k = 0; k < 3; ++k) cp (d.apD[k], c.apD[k]);
             }
+        }
+        // the crossovers move to where they are set in about 10 ms (a step every 8 samples); at rest nothing is worked out
+        void glideCrossovers()
+        {
+            const double to[3] = { x1, x2, x3 }, k = 1.0 - std::pow (1.0 - smK, 8.0); bool more = false;
+            for (int j = 0; j < 3; ++j)
+            {
+                xS[j] *= std::pow (to[j] / xS[j], k);
+                if (std::abs (xS[j] / to[j] - 1.0) < 1.0e-4) xS[j] = to[j]; else more = true;
+            }
+            xMoving = more; setupCrossovers();
+        }
+        // a channel that starts being shaped: empty bands (what they held is from the last time)
+        static void wake (Chan& c)
+        {
+            for (int k = 0; k < 2; ++k) { c.lp2[k].reset(); c.hp2[k].reset(); c.lp1[k].reset(); c.hp1[k].reset(); c.lp3[k].reset(); c.hp3[k].reset(); }
+            c.ap1.reset(); c.ap3.reset();
+            for (int i = 0; i < 4; ++i) { c.b[i] = Chan::Band(); c.dlp[i] = 0; for (auto& x : c.dl[i]) x = 0.0; }
         }
         static void split (Chan& c, double x, double* b)
         {
@@ -431,12 +493,12 @@ namespace anv
             // the delay of the clean signal (same for every path)
             c.dl[i][c.dlp[i]] = x; const double xd = c.dl[i][(c.dlp[i] + 32 - kDelay) & 31]; c.dlp[i] = (c.dlp[i] + 1) & 31;
             // keep the oversampler's history moving
-            b.hu[b.pu] = x; const int p0 = b.pu; b.pu = (b.pu + 1) & (kUpN - 1);
+            b.hu[b.pu] = b.hu[b.pu + kUpN] = x; const int p0 = b.pu; b.pu = (b.pu + 1) & (kUpN - 1);
             // the saturator fades in and out (3 ms) instead of starting and stopping at once (Drive 0, Sat Blend 0, Hit Sat between hits)
             b.on = d >= 1.0e-4 && satMixS >= 1.0e-4 ? std::min (1.0, b.on + onStep) : std::max (0.0, b.on - onStep);
             if (b.on <= 0.0)
             {
-                b.cold = true; b.xf = 0.0; for (int m = 0; m < 4; ++m) { b.hd[b.pd] = 0.0; b.pd = (b.pd + 1) & (kDnN - 1); }
+                b.cold = true; b.live = false; b.xf = 0.0; for (int m = 0; m < 4; ++m) { push (b, 0.0); b.pd = (b.pd + 1) & (kDnN - 1); }
                 const double tail = dcBlock (b, 0.0);                                 // the DC blocker's own tail rings out (cutting it clicked)
                 if (std::abs (b.dc) < 1.0e-15) b.dc = 0.0;
                 return xd + tail;
@@ -448,7 +510,7 @@ namespace anv
             {
                 if (type[i] != b.cType)                                   // a new type crossfades from the old curve over 10 ms, and the
                 {                                                          // anti-aliasing step starts on the new curve (it clicked on a type change)
-                    if (b.cType >= 0 && ! b.cold) { b.oType = b.cType; b.oComp = b.cComp; b.aFo = b.aF; b.xf = 1.0; }
+                    if (b.cType >= 0 && b.live) { b.oType = b.cType; b.oComp = b.cComp; b.aFo = b.aF; b.xf = 1.0; }
                     b.aF = antider (type[i], b.av);
                 }
                 b.cD = d; b.cType = type[i]; b.cG = sk::dbToLin (36.0 * d);
@@ -456,16 +518,17 @@ namespace anv
                 b.cComp = type[i] == 3 ? 0.63662 * std::pow (b.cG, -0.37) : 0.25 / std::max (0.1, 0.5 * (std::abs (shape (type[i], ref)) + std::abs (shape (type[i], -ref))));
             }
             const double g = b.cG, comp = b.cComp;
-            if (over)
+            b.live = true;
+            double yOver = 0.0;
+            if (overS > 0.0)
             {
                 // up: four slots per sample (the sample and three zeros) through the low-pass, in its four phases (x4 for the zero stuffing)
                 int dOut = 0;
                 for (int m = 0; m < 4; ++m)
                 {
-                    double u = 0.0;
-                    for (int k = 0, j = m; j < kTaps; ++k, j += 4) u += coef[j] * b.hu[(p0 - k) & (kUpN - 1)];
+                    double u = dot (coefU[m], b.hu + p0 + kUpN - (kUpW - 1), kUpW);
                     u *= 4.0;
-                    if (b.cold) { b.au = u; b.av = u * g; b.aF = antider (type[i], b.av); b.cold = false; }   // starting again: no stale step
+                    if (b.cold) { b.au = u; b.av = u * g; b.aF = antider (type[i], b.av); if (b.xf > 0.0) b.aFo = antider (b.oType, b.av); b.cold = false; }   // starting again: no stale step
                     // the residue (what the saturator adds) with first-order anti-derivative anti-aliasing: the curve's mean over the step from the
                     // last 4x sample to this one (1.11.0); half a 4x sample late, so the plain part is taken half a sample late too
                     const double v = u * g, Fv = antider (type[i], v), dv = v - b.av;
@@ -476,23 +539,30 @@ namespace anv
                         const double Fo = antider (b.oType, v), so = std::abs (dv) > 1.0e-4 ? (Fo - b.aFo) / dv : shape (b.oType, 0.5 * (v + b.av));
                         b.aFo = Fo; shc += (so * b.oComp - shc) * b.xf;
                     }
-                    b.hd[b.pd] = shc - 0.5 * (u + b.au);
+                    push (b, shc - 0.5 * (u + b.au));
                     b.av = v; b.aF = Fv; b.au = u;
                     if (m == 0) dOut = b.pd;
                     b.pd = (b.pd + 1) & (kDnN - 1);
                 }
                 // down: the residue through the same low-pass, one output in four (taken at the first slot, so the round trip is 80 / 4 = 20 samples)
-                double y = 0.0;
-                for (int j = 0; j < kTaps; ++j) y += coef[j] * b.hd[(dOut - j) & (kDnN - 1)];
-                b.xf = std::max (0.0, b.xf - xfStep);
-                return xd + dcBlock (b, y * sm);
+                const double y = dot (coefD, b.hd + dOut + kDnN - (kDnW - 1), kDnW);
+                if (overS >= 1.0) { b.xf = std::max (0.0, b.xf - xfStep); return xd + dcBlock (b, y * sm); }
+                yOver = y;
             }
-            // not oversampled: on the delayed signal itself
-            b.cold = true;
+            else { b.cold = true; for (int m = 0; m < 4; ++m) { push (b, 0.0); b.pd = (b.pd + 1) & (kDnN - 1); } }      // an empty ring for when it is switched on again
+            // not oversampled (or fading to or from it): on the delayed signal itself
             double s0 = shape (type[i], xd * g) * comp;
             if (b.xf > 0.0) { s0 += (shape (b.oType, xd * g) * b.oComp - s0) * b.xf; b.xf = std::max (0.0, b.xf - xfStep); }
-            const double r0 = s0 - xd;
+            double r0 = s0 - xd; if (overS > 0.0) r0 += (yOver - r0) * overS;
             return xd + dcBlock (b, r0 * sm);
+        }
+        static void push (Chan::Band& b, double y) { b.hd[b.pd] = b.hd[b.pd + kDnN] = y; }
+        // the filters' sum in four strands (n a multiple of 4): the same result to the last digit or two, and faster
+        static double dot (const double* a, const double* b, int n)
+        {
+            double s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0;
+            for (int k = 0; k < n; k += 4) { s0 += a[k] * b[k]; s1 += a[k + 1] * b[k + 1]; s2 += a[k + 2] * b[k + 2]; s3 += a[k + 3] * b[k + 3]; }
+            return (s0 + s1) + (s2 + s3);
         }
         double dcBlock (Chan::Band& b, double y) const { const double o = y - b.dcPrev + dcK * b.dc; b.dcPrev = y; b.dc = o; return o; }
         // Linked / Dual <-> Mid / Side: turn the linear memories of channels 0 and 1 into the new pair (k 0.5: L R to M S; k 1: M S to L R)
@@ -508,8 +578,8 @@ namespace anv
             {
                 for (int j = 0; j < 32; ++j) mx (A.dl[i][j], B.dl[i][j]);
                 Chan::Band& a = A.b[i]; Chan::Band& b2 = B.b[i];
-                for (int j = 0; j < kUpN; ++j) mx (a.hu[j], b2.hu[j]);
-                for (int j = 0; j < kDnN; ++j) mx (a.hd[j], b2.hd[j]);
+                for (int j = 0; j < 2 * kUpN; ++j) mx (a.hu[j], b2.hu[j]);
+                for (int j = 0; j < 2 * kDnN; ++j) mx (a.hd[j], b2.hd[j]);
                 mx (a.dc, b2.dc); mx (a.dcPrev, b2.dcPrev); mx (a.au, b2.au);
                 a.av = a.au * a.cG; b2.av = b2.au * b2.cG;
                 if (a.cType >= 0) a.aF = antider (a.cType, a.av);
@@ -518,12 +588,14 @@ namespace anv
         }
 
         double dcK = 0.995, onStep = 0.007, xfStep = 0.002, satMixS = 1.0; int msFlip = 0;
+        double xS[3] = { 150.0, 900.0, 4500.0 }, centreS = 1.0, rearS = 1.0, hitSatS = 0.0, depthS[4] { 1, 1, 1, 1 }, posS = 1.0, overS = 1.0, deltaS = 0.0, lfeS = 0.0, lfeRaw[32] = {};
+        int lfeWarm = 0; bool xMoving = false;
         double sr = 48000.0, x1 = 150.0, x2 = 900.0, x3 = 4500.0, speed = 1.0, mix = 1.0, outG = 1.0, hitSat = 0.0, satMix = 1.0, range = 12.0, floorDb = -60.0, fastMs = 1.0, slowMs = 35.0, centreAmt = 1.0, rearAmt = 1.0;
         double atkB[4] {}, susB[4] {}, drvB[4] {}, lvlB[4] {}, gA[4] {}, gS[4] {}, gD[4] {}, gL[4] {}, intTgt = 0.0, intS = 0.0, busyAmt = 0.0, busyS = 0.0, intK = 0.9, busyK = 0.9, rate = 0.0, rateDecay = 1.0;
         int weapon = 0; bool dynMap = false, hitOn = false;
         double lvlS[4] { 1, 1, 1, 1 }, drvS[4] {}, audS[4] { 1, 1, 1, 1 }, mixS = 1.0, outS = 1.0, smK = 0.002; int holdN[2] { 600, 160 };
         double atk[4] {}, sus[4] {}, drv[4] {}, lvl[4] { 1, 1, 1, 1 }, depth[4] { 1, 1, 1, 1 }, fA[4] {}, fR[4] {}, sA[4] {}, sR[4] {}, gK[4] {}, hitK = 0.9;
-        double vGain[4] {}, vHit[4] {}, vDrive[4] {}, vLvl[4] {}, inPk = 0.0, outPk = 0.0, coef[kTaps] {};
+        double vGain[4] {}, vHit[4] {}, vDrive[4] {}, vLvl[4] {}, inPk = 0.0, outPk = 0.0, coef[kTaps] {}, coefU[4][kUpW] {}, coefD[kDnW] {};
         int type[4] {}, stMode = 0, tick = 0, slotsUsed = 2;
         bool muted[4] {}, solo[4] {}, anySolo = false, satAfter = true, over = true, lfeOn = false, delta = false, cached = false, snapped = false, ran = false;
         float last[kNumParams] {};

@@ -6,7 +6,7 @@
 //   air     = a 12 dB / octave low-pass from 20 kHz down to 3 kHz at 32 m
 //   place   = a small room and a soft echo (80 to 140 ms) that rise with the distance (none at 0, about -9 dB under the sound at 100)
 // Applied to every output channel after the engine (the LFE is only turned down). Distance 0 is the sound untouched (bit for bit). It moves
-// slowly (a 0.4 s glide), so a game value that jumps does not jump the sound.
+// slowly (a 0.4 s glide), so a game value that jumps does not jump the sound; the first sample after prepare() or reset() starts at the value it is given.
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -34,14 +34,24 @@ namespace sk::dist
         }
         void reset()
         {
-            u = 0.0; for (auto& s : lp) s = 0.0; for (auto& s : lp2) s = 0.0;
+            u = 0.0; fresh = true; for (auto& s : lp) s = 0.0; for (auto& s : lp2) s = 0.0;
+            clearPlace();
+        }
+        void clearPlace()
+        {
             for (auto& c : comb) c.clear(); for (auto& a : ap) a.clear(); for (auto& d : dec) d.clear();
             std::fill (echo.begin(), echo.end(), 0.0); ePos = 0; eLp = 0.0; rLp = 0.0;
         }
         // once per sample; target 0..1; x: kCh samples, changed in place
         void process (double* x, double target)
         {
-            if (u <= 1.0e-6 && target <= 0.0) { u = 0.0; for (int k = 0; k < kCh; ++k) lp[k] = lp2[k] = x[k]; return; }   // off: ready to start
+            for (int k = 0; k < kCh; ++k) if (! std::isfinite (x[k])) x[k] = 0.0;       // a bad sample would stay in the room for good
+            if (fresh) { fresh = false; u = target; }                                  // a bounce does not start close to the listener and move away
+            if (u <= 1.0e-6 && target <= 0.0)                                          // off: ready to start, with an empty room (it used to play its last sound when Distance came back)
+            {
+                if (u > 0.0) clearPlace();
+                u = 0.0; for (int k = 0; k < kCh; ++k) lp[k] = lp2[k] = x[k]; return;
+            }
             u += (target - u) * smooth;
             const double g = std::exp (0.11512925464970229 * gainDb (u)), fc = airHz (u);
             const double c = fc >= 0.45 * sr ? 1.0 : 1.0 - std::exp (-6.283185307179586 * fc / sr);
@@ -85,6 +95,6 @@ namespace sk::dist
         };
         double sr = 48000.0, smooth = 0.0001, u = 0.0, lp[kCh] = {}, lp2[kCh] = {}, eLp = 0.0, rLp = 0.0;
         Comb comb[4]; Ap ap[2]; Ap dec[kCh];
-        std::vector<double> echo; int ePos = 0;
+        std::vector<double> echo; int ePos = 0; bool fresh = true;
     };
 }

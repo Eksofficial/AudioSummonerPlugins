@@ -83,8 +83,10 @@ namespace sk::mon
         }
 
         // x: the eight kit slots; slots: how many are in use (5.1 = 6, 7.1 = 8; 2 = stereo); the two outputs come back in l and r
-        void process (const double* x, int slots, int mode, double& l, double& r)
+        void process (const double* in, int slots, int mode, double& l, double& r)
         {
+            double x[8];                                                               // a NaN or infinite sample counts as silence: it would stay in the filters
+            for (int k = 0; k < 8; ++k) x[k] = std::isfinite (in[k]) ? in[k] : 0.0;
             const int n = slots >= 8 ? 8 : (slots >= 6 ? 6 : std::max (1, std::min (2, slots)));
             const double C = 0.70710678118654752;
             if (mode == loro || mode == mono || mode == ltrt)
@@ -109,11 +111,11 @@ namespace sk::mon
             for (int k = 0; k < n; ++k)
             {
                 Spk& s = sp[(size_t) k];
-                const double in = x[k] * (k == 3 ? 1.0 : s.norm);
-                if (k == 3) { dl += 0.5 * in; dr += 0.5 * in; continue; }                // LFE: at both ears
+                const double v = x[k] * (k == 3 ? 1.0 : s.norm);
+                if (k == 3) { dl += 0.5 * v; dr += 0.5 * v; continue; }                // LFE: at both ears
                 for (int e = 0; e < 2; ++e)
                 {
-                    s.ring[(size_t) e][(size_t) pos] = in;
+                    s.ring[(size_t) e][(size_t) pos] = v;
                     const double lag = s.lag[e]; const int li = (int) lag; const double fr = lag - li;
                     double d = s.ring[(size_t) e][(size_t) ((pos - li) & (ringN - 1))] * (1.0 - fr) + s.ring[(size_t) e][(size_t) ((pos - li - 1) & (ringN - 1))] * fr;
                     const double y = s.b0[e] * d + s.b1[e] * s.sx[e] - s.a1[e] * s.sy[e];   // head shadow (one pole, one zero)

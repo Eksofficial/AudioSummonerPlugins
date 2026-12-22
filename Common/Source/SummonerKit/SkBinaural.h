@@ -21,7 +21,7 @@ namespace sk
             for (int k = 0; k < n; ++k)
             {
                 Spk& s = sp[(size_t) k];
-                s.ring[0][pos] = s.ring[1][pos] = x[k];
+                s.ring[0][pos] = s.ring[1][pos] = std::isfinite (x[k]) ? x[k] : 0.0;   // (a bad sample would stay in the filters)
                 const double a = k == 3 ? 0.0 : angle (k, n), sn = std::sin (a), cs = std::cos (a), lat = std::abs (std::asin (std::clamp (sn, -1.0, 1.0)));
                 const double itd = sr * 0.0875 / 343.0 * (lat + std::sin (lat));             // samples: the far ear is later
                 const double lagL = sn > 0.0 ? itd : 0.0, lagR = sn < 0.0 ? itd : 0.0;

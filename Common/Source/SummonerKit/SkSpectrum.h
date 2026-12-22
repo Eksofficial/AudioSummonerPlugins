@@ -41,7 +41,7 @@ namespace sk
 
         inline void push (double x)
         {
-            ring[(size_t) pos] = (float) x; pos = (pos + 1) & (kN - 1);
+            const float v = (float) x; ring[(size_t) pos] = std::isfinite (v) ? v : 0.0f; pos = (pos + 1) & (kN - 1);
             if (++count >= kHop) { count = 0; analyse(); }
         }
         const std::array<float, kCols>& cols() const { return shown; }

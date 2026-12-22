@@ -16,6 +16,7 @@ public:
     static constexpr int kW = 900, kH = 624;
     static constexpr float kCellH = 34.0f;
     explicit AnvilConsole (AnvilProcessor& p);
+    ~AnvilConsole() override { if (listening) typed.sendCommand (anv::Dsp::cmdStopAnalyse); }      // the engine does not go on listening behind a closed window
     void tick() override;
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
 
@@ -39,7 +40,7 @@ private:
     int histPos = 0;
     std::vector<std::pair<sk::con::Key*, int>> cycles;
     juce::String autoText;                    // what the AUTO PLACE cell says after a press
-    bool listening = false; int autoShow = 0;
+    bool listening = false; int autoShow = 0, lostTicks = 0;
     // page 3
     static constexpr int kH3 = 360;
     float rateHist[kH3] {}, tightHist[kH3] {}, hitHist[kH3] {};

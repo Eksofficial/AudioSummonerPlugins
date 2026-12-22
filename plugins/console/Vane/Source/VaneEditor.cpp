@@ -1,5 +1,6 @@
 #include "VaneEditor.h"
 #include "VaneAssets.h"
+#include "VanePass.h"
 #include <algorithm>
 #include <cmath>
 
@@ -49,7 +50,7 @@ public:
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
     {
         const int s = pick (e.position);
-        if (s < 0) return;
+        if (s < 0 || w.deltaY == 0.0f) return;
         if (auto* q = proc.state->getParameter (proc.info (pS0 + s).id))
         {
             q->beginChangeGesture(); q->setValueNotifyingHost (q->convertTo0to1 (juce::jlimit (-4.0f, 4.0f, proc.getParam (pS0 + s) + (w.deltaY > 0 ? 0.1f : -0.1f)))); q->endChangeGesture();
@@ -124,7 +125,7 @@ void VaneConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r, bool co
     const bool held = typed.getParam (pOrbHold) > 0.5f;
     if (haveView && (typed.getParam (pOrbit) > 0.01f || held))
     {
-        const double a = held ? (double) typed.getParam (pOrbAngle) * 0.017453292519943295 : (double) view.orbit;
+        const double a = held ? (double) typed.getParam (pOrbAngle) * 0.017453292519943295 : (double) view.spot;
         const juce::Point<float> tip (c.x + R * 1.12f * (float) std::sin (a), c.y - R * 1.12f * (float) std::cos (a));
         juce::Path wedge; wedge.startNewSubPath (c);
         for (int i = -6; i <= 6; ++i) { const double b = a + i * 0.06; wedge.lineTo (c.x + R * 1.05f * (float) std::sin (b), c.y - R * 1.05f * (float) std::cos (b)); }
@@ -251,8 +252,8 @@ void VaneConsole::drawPath (juce::Graphics& g, juce::Rectangle<float> r)
     for (int i = 0; i <= 90; ++i)
     {
         const float a = (float) i / 90.0f * juce::MathConstants<float>::twoPi - juce::MathConstants<float>::pi, q = ph + sp * a;
-        float v = path == 1 ? std::cos (2.0f * (a - q)) : (path == 2 ? std::cos (a - 1.2f * std::sin (q)) : std::cos (a - q));
-        if (path == 3) v = std::cos (a - ph * 0.5f - std::sin (ph * 1.7f));
+        float v = path == 1 ? std::cos (2.0f * (a - q)) : (path == 2 && typed.getParam (pOrbHold) < 0.5f ? std::cos (a - 1.2f * std::sin (q)) : std::cos (a - q));
+        if (path == 3) v = std::cos (a - (haveView ? view.spot : 0.0f));
         const float rr = R * (0.55f + 0.4f * v), x = c.x + std::sin (a) * rr, y = c.y - std::cos (a) * rr;
         if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
     }
@@ -291,6 +292,10 @@ void VaneConsole::tick()
         const bool changed = sound.poll (view.memVersion);
         if (lastCaptures >= 0 && view.captures != lastCaptures) sound.captured();
         lastCaptures = view.captures;
+        // the pass with Orbit Sync on follows the song's tempo: made again once a new tempo has stood still for a moment
+        const double bpm = typed.hostBpm.load (std::memory_order_relaxed);
+        if (std::abs (bpm - bpmSeen) > 0.01) { bpmSeen = bpm; bpmTicks = 15; }
+        else if (bpmTicks > 0 && --bpmTicks == 0 && typed.getParam (pSync) > 0.5f && juce::roundToInt (typed.getParam (pPassKind)) == 0) set.renderNow();
         set.poll (changed, sound.hasSound());
         if (armKey) { const juce::String t = view.recording ? "RECORDING" : (view.armed ? "ARMED..." : "ARM INPUT"); if (armKey->text != t) { armKey->text = t; armKey->repaint(); } }
     }
@@ -308,55 +313,21 @@ void VaneConsole::tick()
 
 //==============================================================================
 // the pass: your sound through the filter with the Orbit at work, once per speaker, and a headphone fold of the same
-static bool passJob (const sk::rite::TakeSet<VaneProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<VaneProcessor>::Out& out)
+static bool passJob (const sk::rite::TakeSet<VaneProcessor>::Snapshot& s, double bpm, const std::atomic<bool>& cancel, sk::rite::TakeSet<VaneProcessor>::Out& out)
 {
     const double ratio = s.meta[0] > 1000.0f ? s.meta[0] / s.rate : 1.0;
     const int srcLen = juce::jmin ((int) s.meta[2], (int) s.audio.size());
     const int len = juce::jmax (1, (int) (srcLen / ratio));
     std::vector<float> rs ((size_t) len);
     sk::resampleSinc (s.audio.data(), srcLen, ratio, rs.data(), len);
-    const int lay = juce::jlimit (0, 2, juce::roundToInt (s.params[(size_t) pPassLayout])), n = lay == 0 ? 2 : (lay == 1 ? 6 : 8);
+    PassOut p;                                                                          // the render itself: VanePass.h
+    if (! renderPass (rs, s.params, s.rate, bpm, [&cancel] { return cancel.load(); }, p)) return false;
+    if (! p.hpL.empty()) { out.labels.push_back ("Headphones"); out.L.push_back (std::move (p.hpL)); out.R.push_back (std::move (p.hpR)); }
     const int kindX = juce::jlimit (0, 2, juce::roundToInt (s.params[(size_t) pPassKind]));
-    const bool sweep = kindX == 1, fly = kindX == 2;
-    const double turns = juce::jmax (1.0, (double) s.params[(size_t) pTurns]);
-    auto q = s.params; q[(size_t) pPreview] = 0.0f;
-    Dsp d; d.prepare (s.rate); d.setParams (q.data());
-    // 1.21.0: a fly-by's tail also covers the flight's delay at the far end of the path (a fixed 0.4 s could cut the flown sound off)
-    double flyTail = 0.0;
-    if (fly)
-    {
-        const double h = juce::jlimit (0.0, 89.0, (double) s.params[(size_t) pFlyReach]) * 0.017453292519943295, D = juce::jmax (1.0, (double) s.params[(size_t) pFlyDist]);
-        flyTail = (D / std::cos (h) - D) / 343.0 * juce::jmax (0.0, (double) s.params[(size_t) pFlyDopp]) * 0.01;
-    }
-    const int lat = d.getLatencySamples(), tail = (int) ((0.4 + flyTail) * s.rate), N = len + lat + tail;
-    std::vector<std::vector<float>> spk ((size_t) n);
-    for (auto& v : spk) v.reserve ((size_t) len + (size_t) tail);
-    sk::Biquad lfe; lfe.lowpass (s.rate, 120.0, 0.7071);
-    double in[8] = {}, o[8];
-    for (int i = 0; i < N; ++i)
-    {
-        if ((i & 1023) == 0 && cancel.load()) return false;
-        const double x = i < len ? (double) rs[(size_t) i] : 0.0;
-        if (sweep) d.setOrbitPhase (6.283185307179586 * turns * (double) juce::jmin (i, len) / (double) len, true);
-        if (fly) d.setFlyPosition ((double) juce::jmin (i, len) / (double) len, true);
-        for (int c = 0; c < n; ++c) in[c] = c == 3 ? lfe.process (x) : x;
-        d.processMulti (in, n, o);
-        if (i >= lat) for (int c = 0; c < n; ++c) spk[(size_t) c].push_back ((float) o[c]);
-    }
-    const size_t end = spk[0].size(), fade = juce::jmin (end, (size_t) (0.01 * s.rate));
-    for (auto& v : spk) for (size_t i = 0; i < fade; ++i) v[end - 1 - i] *= (float) i / (float) fade;
     static const char* nm[8] = { "L", "R", "C", "LFE", "Ls", "Rs", "Lsr", "Rsr" };
-    if (s.params[(size_t) pPassBin] > 0.5f)
+    for (size_t c = 0; c < p.spk.size(); ++c)
     {
-        Binaural b; b.prepare (s.rate);
-        std::vector<float> L (end), R (end); double x[8] = {};
-        for (size_t i = 0; i < end; ++i) { for (int c = 0; c < n; ++c) x[c] = spk[(size_t) c][i]; double l, r; b.process (x, n, l, r); L[i] = (float) l; R[i] = (float) r; }
-        out.labels.push_back ("Headphones"); out.L.push_back (std::move (L)); out.R.push_back (std::move (R));
-    }
-    for (int c = 0; c < n; ++c)
-    {
-        if (c == 3 && s.params[(size_t) pLfe] < 0.5f && false) continue;
-        out.labels.push_back (juce::String (fly ? "Fly-by " : (sweep ? "Sweep " : "Pass ")) + nm[c]); out.L.push_back (std::move (spk[(size_t) c])); out.R.emplace_back();
+        out.labels.push_back (juce::String (kindX == 2 ? "Fly-by " : (kindX == 1 ? "Sweep " : "Pass ")) + nm[c]); out.L.push_back (std::move (p.spk[c])); out.R.emplace_back();
     }
     return true;
 }
@@ -403,7 +374,7 @@ void VaneConsole::drawFiles (juce::Graphics& g, juce::Rectangle<float> r)
     const auto files = set.files();
     if (files.empty()) { g.setColour (kTextDim); g.drawFittedText (sound.hasSound() ? (set.busy() ? "Rendering the pass..." : "Nothing rendered yet.") : "Needs a sound first.", r.reduced (10.0f, 26.0f).toNearestInt(), juce::Justification::topLeft, 2); return; }
     g.setColour (kTextDim);
-    for (size_t i = 0; i < files.size() && i < 8; ++i)
+    for (size_t i = 0; i < files.size() && i < 9; ++i)
     {
         auto nm = files[i].getFileNameWithoutExtension(); const auto k = nm.lastIndexOf (" - ");
         g.drawText (juce::String ((int) i + 1) + "  " + (k >= 0 ? nm.substring (k + 3) : nm), juce::Rectangle<float> (r.getX() + 10.0f, r.getY() + 26.0f + 12.0f * (float) i, r.getWidth() - 20.0f, 12.0f), juce::Justification::centredLeft, false);
@@ -554,7 +525,8 @@ void VaneConsole::drawSpeakers (juce::Graphics& g, juce::Rectangle<float> r)
 }
 
 //==============================================================================
-VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filter", kW, kH), typed (p), sound (p, Dsp::kMaxSeconds), set (p, "Vane", passJob)
+VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filter", kW, kH), typed (p), sound (p, Dsp::kMaxSeconds), set (p, "Vane", [&p] (const sk::rite::TakeSet<VaneProcessor>::Snapshot& s, const std::atomic<bool>& c, sk::rite::TakeSet<VaneProcessor>::Out& o)
+                                                                                                                                       { return passJob (s, p.hostBpm.load (std::memory_order_relaxed), c, o); })
 {
     footFaders (pMix, pOutput);                                                     // Mix and Output, long faders at the foot of every page
 
@@ -664,7 +636,7 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
     card ({ 20, 438, 560, 102 }, "THE PASS");
     screen ({ 28, 460, 544, 72 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
     { g.setColour (kTextDim); g.setFont (mono (9.0f));
-      g.drawFittedText ("PASS: the sound goes through the filter once with the orbit standing still at its Phase; every speaker is saved as its own file.\nSWEEP: the orbit turns Turns times over the length of the sound.\nFLY-BY: your sound flies past you once over its own length, on the path set on the GAME page.\nThe LFE file is the low channel only. HEADPHONES FILE adds a stereo fold of the whole pass.", r.reduced (10.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 8); });
+      g.drawFittedText ("PASS: the sound goes through the filter once with the orbit turning at its own rate (or the song's); every speaker is saved as its own file.\nSWEEP: the orbit turns Turns times over the length of the sound.\nFLY-BY: your sound flies past you once over its own length, on the path set on the GAME page.\nThe LFE file is the low channel only. HEADPHONES FILE adds a stereo fold of the whole pass.", r.reduced (10.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 8); });
     card ({ 588, 438, 292, 102 }, "THE FILES");
     screen ({ 596, 504, 276, 28 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
     { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("One mono file for each speaker. Right-click to save a copy.", r.reduced (8.0f, 3.0f).toNearestInt(), juce::Justification::centredLeft, 2); });

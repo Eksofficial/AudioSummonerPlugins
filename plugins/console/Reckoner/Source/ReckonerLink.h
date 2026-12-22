@@ -8,7 +8,10 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <atomic>
 #include <cstring>
+#include <memory>
+#include <mutex>
 #include <string>
 
 #if defined (_WIN32)
@@ -41,6 +44,15 @@ namespace rkn
         ~Link() { close(); }
         Link (const Link&) = delete; Link& operator= (const Link&) = delete;
 
+        // one mapping for every engine in this process. Engines share it, so replacing an engine by its clean copy on the audio thread never closes the file there.
+        static std::shared_ptr<Link> shared()
+        {
+            static std::mutex m; static std::weak_ptr<Link> w;
+            const std::lock_guard<std::mutex> l (m);
+            auto s = w.lock(); if (! s || ! s->ok()) { s = std::make_shared<Link>(); w = s; }
+            return s;
+        }
+
         bool ok() const { return mem != nullptr; }
         static uint64_t nowMs() { return (uint64_t) std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count(); }
 
@@ -49,6 +61,7 @@ namespace rkn
             if (mem == nullptr || channel < 0 || channel >= kChannels) return;
             Slot& s = mem[channel];
             std::memcpy (const_cast<float*> (s.bands), bands, sizeof (float) * kBands);
+            std::atomic_thread_fence (std::memory_order_release);
             s.stamp = nowMs();
         }
         // false when the channel is empty (nobody has written it for half a second)
@@ -58,6 +71,7 @@ namespace rkn
             const Slot& s = mem[channel];
             const uint64_t st = s.stamp, now = nowMs();
             if (st == 0 || now < st || now - st > 500) return false;
+            std::atomic_thread_fence (std::memory_order_acquire);
             std::memcpy (bands, const_cast<const float*> (s.bands), sizeof (float) * kBands);
             if (ageMs) *ageMs = now - st;
             return true;

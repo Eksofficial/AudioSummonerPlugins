@@ -27,6 +27,7 @@ namespace crm
     class Dsp
     {
     public:
+        static constexpr bool kMonoAsStereo = true;    // a mono track comes in as a pair (SkProcessor.h): the right side was silent
         struct View
         {
             float pull = 0.0f, shot = 0.0f;

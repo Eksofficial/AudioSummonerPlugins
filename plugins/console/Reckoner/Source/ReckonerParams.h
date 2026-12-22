@@ -359,7 +359,7 @@ namespace rkn
             case pChMode0: case pChMode0 + 1: case pChMode0 + 2: case pChMode0 + 3: case pChMode0 + 4: return "What the EQ works on for this pair: Main follows the EQ On setting on the main page; or Stereo, Mid or Side.";
             case pDetMode:    return "What the compressor measures: Peak (every peak counts: tight, fast) or RMS (the average level over about 10 ms: smoother, like a person hears it).";
             case pTilt:       return "Tilts what the compressor listens to: positive hears the highs louder and the lows quieter (less pumping from bass), negative the opposite.";
-            case pListen:     return "Plays what the compressor listens to (after its high-pass and tilt) instead of the sound, to set them by ear.";
+            case pListen:     return "Plays what the compressor listens to (after its high-pass and tilt) instead of the sound, to set them by ear. With 3 or 4 Bands each band listens to itself, so this plays the sound that goes in.";
             case pCvAtk:      return "How fast Carve turns a band down when the other track takes it.";
             case pCvRel:      return "How fast Carve lets a band back.";
             case pCvWidth:    return "How narrow each ducked band is: a high Q is a narrow notch, a low Q a broad dip.";
@@ -375,7 +375,7 @@ namespace rkn
             case pCalmAt:     return "Calm level: the loudness of the sound (dB, about the last third of a second) at or under which the EQ sits on its Calm curve. Lower it and the EQ starts to move at quieter sounds.";
             case pGaleAt:     return "Gale level: the loudness (dB) at or over which the EQ sits fully on its Gale curve. Between Calm level and Gale level it morphs smoothly (it is always at least 3 dB above Calm level).";
             case pGust:       return "Gust: how slowly the morph follows the level, in seconds. Short follows every hit; long ignores single hits and follows the swell of a whole scene.";
-            case pMbMode:     return "How many bands the compressor works in. 1 Band is the single compressor on the main page. 3 or 4 Bands split the sound at the crossovers and give every band its own threshold, ratio, attack, release and gain (page 2, MULTIBAND). The Threshold, Ratio, Attack and Release dials on page 1 are not used then; Knee, Character, Mix, Makeup and Auto still are.";
+            case pMbMode:     return "How many bands the compressor works in. 1 Band is the single compressor on the main page. 3 or 4 Bands split the sound at the crossovers and give every band its own threshold, ratio, attack, release and gain (the COMP page). On the main page Ratio, Attack, Release, Side HP and the detector's Tilt are not used then; Threshold moves every band's threshold together (-18 dB leaves them as they are); Knee, Character, Mix, Makeup and Auto still work.";
             case pMbX0: case pMbX1: case pMbX2: return "A crossover between two bands. They keep their order (1 below 2 below 3).";
             case pMbSolo:     return "Plays one band alone, to set it by ear.";
             default:

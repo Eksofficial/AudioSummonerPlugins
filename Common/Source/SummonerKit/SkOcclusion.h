@@ -66,6 +66,7 @@ namespace sk::occ
             if (now <= 0.0005) return;
             for (int k = 0; k < slots; ++k)
             {
+                if (! std::isfinite (o[k])) o[k] = 0.0;                                   // a bad sample would stay in the filters
                 const double x = o[k];
                 if (k == 3 || s[k] < 0.0005) { lp[k] = lp2[k] = x; continue; }
                 const double e = s[k], m = std::min (1.0, e * 8.0);

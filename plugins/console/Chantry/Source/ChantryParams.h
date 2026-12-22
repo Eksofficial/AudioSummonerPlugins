@@ -162,8 +162,8 @@ namespace chn
             { "Whisper Room",       { { pDensity, 94 }, { pSize, 35 }, { pDecay, 1.6f }, { pDamping, 75 }, { pMix, 28 }, { pEarly, 70 }, { pRtHigh, 0.6 }, { pCrowd, 6 }, { pCrowdType, 0 }, { pCrowdLvl, -12 } } },
             { "From Chorus to Room", { { pDensity, 62 }, { pSize, 45 }, { pDecay, 1.8f }, { pFeedback, 40 }, { pTune, 40 }, { pMix, 40 }, { pJMode, 1 }, { pJFrom, 20 }, { pJTo, 80 }, { pJBars, 16 } } },
             { "Metal Room",         { { pDensity, 90 }, { pSize, 25 }, { pDecay, 3.0f }, { pTune, 100 }, { pScale, 3 }, { pDamping, 20 }, { pMix, 40 }, { pRtHigh, 1.6 }, { pDiffuse, 10 }, { pEarly, 60 }, { pMenace, 25 } } },
-            { "Pentatonic Hall", { { pDensity, 62 }, { pScale, 9 }, { pTune, 80 }, { pNote0, 1 }, { pNote0 + 2, 1 }, { pNote0 + 4, 1 }, { pNote0 + 7, 1 }, { pNote0 + 9, 1 }, { pMix, 45 }, { pGlide, 150 }, { pOctSpread, 50 } } },
-            { "Drone Fifths", { { pDensity, 40 }, { pScale, 9 }, { pTune, 100 }, { pNote0, 1 }, { pNote0 + 7, 1 }, { pDecay, 5 }, { pMix, 50 }, { pGlide, 500 }, { pRtLow, 1.4 } } },
+            { "Pentatonic Hall", { { pDensity, 62 }, { pScale, 9 }, { pTune, 80 }, { pNote0, 1 }, { pNote0 + 5, 0 }, { pNote0 + 11, 0 }, { pNote0 + 2, 1 }, { pNote0 + 4, 1 }, { pNote0 + 7, 1 }, { pNote0 + 9, 1 }, { pMix, 45 }, { pGlide, 150 }, { pOctSpread, 50 } } },
+            { "Drone Fifths", { { pDensity, 40 }, { pScale, 9 }, { pTune, 100 }, { pNote0, 1 }, { pNote0 + 2, 0 }, { pNote0 + 4, 0 }, { pNote0 + 5, 0 }, { pNote0 + 9, 0 }, { pNote0 + 11, 0 }, { pNote0 + 7, 1 }, { pDecay, 5 }, { pMix, 50 }, { pGlide, 500 }, { pRtLow, 1.4 } } },
             { "Journey Rise", { { pJMode, 1 }, { pJFrom, 5 }, { pJTo, 90 }, { pJBars, 8 }, { pMix, 50 }, { pJCurve, 70 } } },
             { "Journey on a Note", { { pJMode, 2 }, { pJFrom, 90 }, { pJTo, 10 }, { pJBars, 4 }, { pMix, 50 } } },
             { "Glide Choir", { { pDensity, 70 }, { pScale, 4 }, { pTune, 70 }, { pGlide, 250 }, { pMix, 50 } } },
@@ -206,8 +206,8 @@ namespace chn
             { "Sixteen Lines, Fanned", { { pDensity, 75 }, { pSize, 65 }, { pDecay, 4 }, { pMix, 45 }, { pSpread, 100 }, { pCeiling, -2 },
                 { pLvl0 + 8, -4 }, { pLvl0 + 9, -4 }, { pLvl0 + 10, -6 }, { pLvl0 + 11, -6 }, { pLvl0 + 12, -8 }, { pLvl0 + 13, -8 }, { pLvl0 + 14, -10 }, { pLvl0 + 15, -10 },
                 { pPan0 + 8, -80 }, { pPan0 + 9, 80 }, { pPan0 + 10, -55 }, { pPan0 + 11, 55 }, { pPan0 + 12, -30 }, { pPan0 + 13, 30 }, { pPan0 + 14, -100 }, { pPan0 + 15, 100 } } },
-            { "Blues Scale Choir",   { { pDensity, 58 }, { pScale, 9 }, { pTune, 90 }, { pNote0, 1 }, { pNote0 + 3, 1 }, { pNote0 + 5, 1 }, { pNote0 + 6, 1 }, { pNote0 + 7, 1 }, { pNote0 + 10, 1 }, { pMix, 48 }, { pGlide, 120 }, { pOctSpread, 40 }, { pDecay, 3.5f } } },
-            { "Eb Lydian Cloud",     { { pDensity, 66 }, { pScale, 9 }, { pTune, 100 }, { pNote0, 1 }, { pNote0 + 2, 1 }, { pNote0 + 3, 1 }, { pNote0 + 5, 1 }, { pNote0 + 7, 1 }, { pNote0 + 9, 1 }, { pNote0 + 10, 1 }, { pMix, 50 }, { pSize, 75 }, { pDecay, 6 } } },
+            { "Blues Scale Choir",   { { pDensity, 58 }, { pScale, 9 }, { pTune, 90 }, { pNote0, 1 }, { pNote0 + 2, 0 }, { pNote0 + 4, 0 }, { pNote0 + 9, 0 }, { pNote0 + 11, 0 }, { pNote0 + 3, 1 }, { pNote0 + 5, 1 }, { pNote0 + 6, 1 }, { pNote0 + 7, 1 }, { pNote0 + 10, 1 }, { pMix, 48 }, { pGlide, 120 }, { pOctSpread, 40 }, { pDecay, 3.5f } } },
+            { "Eb Lydian Cloud",     { { pDensity, 66 }, { pScale, 9 }, { pTune, 100 }, { pNote0, 1 }, { pNote0 + 4, 0 }, { pNote0 + 11, 0 }, { pNote0 + 2, 1 }, { pNote0 + 3, 1 }, { pNote0 + 5, 1 }, { pNote0 + 7, 1 }, { pNote0 + 9, 1 }, { pNote0 + 10, 1 }, { pMix, 50 }, { pSize, 75 }, { pDecay, 6 } } },
             { "Long Held Hall",      { { pDensity, 70 }, { pSize, 80 }, { pDecay, 16 }, { pDamping, 55 }, { pMix, 55 }, { pSpread, 70 }, { pFrzOut, 4 } } },
             { "Game: Far Chapel",    { { pDensity, 50 }, { pSize, 85 }, { pDecay, 5.5f }, { pDamping, 60 }, { pMix, 40 }, { pGDist, 70 }, { pPreDelay, 35 }, { pCeiling, -3 } } },
         };
@@ -252,7 +252,7 @@ namespace chn
             case pJFrom: case pJTo: return "Where the journey starts and ends on the Density axis (0 is Flange, 100 is Room).";
             case pJBars:    return "How long the journey takes, in bars at the song's tempo.";
             case pJCurve:   return "The shape of the journey: below 50 it hurries at the start, above 50 it lingers.";
-            case pPlace:    return "How the lines are laid out in the room: Spread evenly, in Pairs, odd lines Rear (behind you), or Rings that turn in opposite directions.";
+            case pPlace:    return "How the lines are laid out in the room: Spread evenly, in Pairs, odd lines Rear (behind you), or Rings that turn in opposite directions. Only on 5.1 and 7.1 (or with the monitor key on): a stereo track has just its two sides.";
             case pSend:     return "Channel sends each line whole to one channel (one speaker on 5.1 and 7.1), left and right in turn, so the wet sound weighs the same on both sides. Pan places a line between channels as before.";
             case pRotate:   return "Turns the whole layout round the room. On a stereo track it turns the pair's picture: 90 moves every line to one side, 180 swaps left and right (with BIN on, you hear the 7.1 room turn).";
             case pRearLvl:  return "The level of the rear speakers (on 5.1 and 7.1).";
