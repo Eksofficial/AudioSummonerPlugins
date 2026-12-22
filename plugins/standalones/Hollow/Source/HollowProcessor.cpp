@@ -326,6 +326,7 @@ juce::String HollowAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "lfeSend")     return "Share of the low end of the tail sent to the LFE channel. 0 keeps the LFE silent.";
     if (id == "trimDb")      return "Overall output level (dry and tail together).";
     if (id == "mix")         return "Balance between the dry sound and the tail. At 50% both are at their natural level; above, the dry sound fades out; 100% is the tail only (for a send).";
+    if (id == "bassModes")   return "BASS MODES: the room rings at its own low frequencies, as a real box room does below about 200 Hz. Which notes boom follows the room's size; how strongly follows where the source and the listener stand; how long follows the surfaces. 100% is the level of the room, 0% is off. A large hall has few or none. With Masonry and Hollow on the same track, turn it on in one of them only.";
     if (id == "afterMasonry") return "After Masonry: turn it on when Hollow comes after Masonry on the same track. The tail is then also fed by Masonry's reflections, which makes it several dB too loud (more in hard rooms and at a distance); this turns the feed down by just that much, worked out from the room, for Masonry at Mix 50% and Reflect 100%. Leave it off when the two are on parallel sends.";
     if (id == "stereoTrack") return "What a stereo track gets. Headphones: the dry sound is untouched and the tail goes round your head. Speakers: the dry sound is untouched and the surround channels are folded into left and right. Headphones, dry too: the way it was before (the dry sound passes the headphone model as well, about 6 dB quieter), kept for older sessions. No effect on a surround track.";
     if (id == "feedAll")     return "Off: the room hears the front left and right of a surround track. On: it hears the centre and the surrounds too (3 dB down, never the LFE). Either way the other channels stay in the track as dry sound.";
@@ -419,6 +420,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout HollowAudioProcessor::create
     addB (hp::Preview, "Headphone Preview", false);
     addC (hp::StereoWet, "Stereo Track", { "Headphones, dry too", "Headphones", "Speakers" }, 1);
     addB (hp::FeedAll, "Hear All Channels", false);
+    addF (hp::BassModes, "Bass Modes", 0.0f, 200.0f, 1.0f, 0.0f, "%");
     addB (hp::AfterMasonry, "After Masonry", false);
     addB (hp::SourceRoom, "Sound In Coupled Room", false);
 
@@ -475,6 +477,7 @@ hollow::Params HollowAudioProcessor::readParams() const
     p.sourceChamber = n (hp::SourceRoom); p.preDelayMs = f (hp::PreDelay); p.onsetMs = f (hp::Onset); p.stereoIn = n (hp::StereoIn); p.natural = n (hp::Natural); p.autoTiming = n (hp::AutoTiming);
     p.tailLevelDb = f (hp::TailLevel); p.lfeSend = f (hp::LfeSend);
     p.afterMasonry = f (hp::AfterMasonry) < 0.5f ? 0 : (outChannels.load() == 2 || f (hp::FeedAll) > 0.5f) ? 1 : 2;
+    p.bassModes = f (hp::BassModes) * 0.01f;
     p.trimDb = 0.0f;   // the output trim is applied here, to dry and tail together
     return p;
 }

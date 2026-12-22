@@ -15,7 +15,7 @@ static std::vector<float> renderScene (size_t k, double secs)
 {
     const auto& P = presets();
     std::vector<float> p ((size_t) numParams());
-    for (int i = 0; i < numParams(); ++i) p[(size_t) i] = params()[i].def;
+    for (int i = 0; i < numParams(); ++i) p[(size_t) i] = (i == pCoupling ? 0.f : params()[i].def);   // (these checks were written with Coupling off)
     for (auto& kv : P[k].values) p[(size_t) kv.first] = kv.second;
     Dsp d; d.prepare (SR); d.setOutput (sk::OutMode::stereo, 0.0); d.setParams (p.data());
     std::mt19937 rng (11 + (unsigned) k); std::uniform_real_distribution<double> u (-1, 1);
@@ -75,7 +75,7 @@ int main (int argc, char** argv)
         int same = 0;
         for (size_t i = 0; i < 9; ++i) { const bool ok = fnv (renderScene (ks[i], 3.0)) == want[i]; same += ok; CHECK (ok, "scene %zu (%s) no longer renders as it did in 1.20.1", ks[i], presets()[ks[i]].name); }
         std::printf ("0. defaults: %d of 9 scenes are bit for bit what 1.20.1 rendered (Coupling 0, Tail Position 0, Routes 1)\n", same);
-        CHECK (params()[pCoupling].def == 0.f && params()[pTailPos].def == 0.f && params()[pRoutes].def == 1.f, "the new parameters default to off");
+        CHECK (params()[pCoupling].def == 25.f && params()[pTailPos].def == 0.f && params()[pRoutes].def == 1.f, "Coupling is on by default (1.24.0), Tail Position and Routes off");
         CHECK (pCoupling == kNumParams - 3 && pTailPos == kNumParams - 2 && pRoutes == kNumParams - 1, "the new parameters are last in the list");
     }
 
@@ -300,7 +300,7 @@ int main (int argc, char** argv)
                 {
                     const auto& P = presets();
                     std::vector<float> p ((size_t) numParams());
-                    for (int i = 0; i < numParams(); ++i) p[(size_t) i] = params()[i].def;
+                    for (int i = 0; i < numParams(); ++i) p[(size_t) i] = (i == pCoupling ? 0.f : params()[i].def);   // (these checks were written with Coupling off)
                     for (auto& kv : P[presetsToUse[pi]].values) p[(size_t) kv.first] = kv.second;
                     p[(size_t) pCoupling] = vals[0][vi]; p[(size_t) pTailPos] = vals[1][vi]; p[(size_t) pRoutes] = vals[2][vi];
                     Dsp d; d.prepare (sr); d.setOutput (modes[(pi + (size_t) vi) % 4], 0.0); d.setParams (p.data());

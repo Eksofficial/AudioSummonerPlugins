@@ -286,6 +286,7 @@ juce::String MasonryAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "matS")        return "Material of the south wall (bottom of the plan, behind you). " + materials;
     if (id == "matFloor")    return "Material of the floor. " + materials;
     if (id == "matCeil")     return "Material of the ceiling. " + materials;
+    if (id == "bassModes")   return "BASS MODES: the room rings at its own low frequencies, as a real box room does below about 200 Hz. Which notes boom follows the room's size; how strongly follows where the source and the listener stand; how long follows the surfaces. 100% is the level of the room, 0% is off. A large hall has few or none. With Masonry and Hollow on the same track, turn it on in one of them only.";
     if (id == "physical")    return "On: every surface comes from the same absorption table as Hollow and Atlas (stone and metal bounce nearly all of the sound back, carpet and tapestry absorb the highs). Off: the older, deader classic surfaces.";
     if (id == "maxOrder")    return "How many bounces are followed: 1 is the walls only, 2 to 4 add reflections that bounce off two to four surfaces (4 fills the early field more, and costs more).";
     if (id == "stereoSources") return "Off: the left and right inputs are mixed into one source. On: left and right are two sources one metre apart.";
@@ -408,6 +409,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MasonryAudioProcessor::creat
     addB (mp::Preview, "Headphone Preview", false);
     addC (mp::StereoWet, "Stereo Track", { "Headphones, dry too", "Headphones", "Speakers" }, 1);
     addB (mp::FeedAll, "Hear All Channels", false);
+    addF (mp::BassModes, "Bass Modes", 0.0f, 200.0f, 1.0f, 0.0f, "%");
 
     return layout;
 }
@@ -465,6 +467,7 @@ masonry::Params MasonryAudioProcessor::readParams() const
     p.material[3] = n (mp::MatS); p.material[4] = n (mp::MatFloor); p.material[5] = n (mp::MatCeil);
     p.maxOrder = n (mp::MaxOrder);
     p.physical = n (mp::Physical);
+    p.bassModes = f (mp::BassModes) * 0.01f;
     p.stereoSources = n (mp::Stereo);
     p.moveMode = n (mp::Move); p.moveSpeed = f (mp::Speed); p.moveLoop = n (mp::Loop);
     p.lineAx = f (mp::LineAx); p.lineAy = f (mp::LineAy); p.lineBx = f (mp::LineBx); p.lineBy = f (mp::LineBy);

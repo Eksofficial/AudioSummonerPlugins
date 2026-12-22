@@ -30,6 +30,7 @@
 #pragma once
 
 #include "SkRoom.h"
+#include "SkRoomModes.h"
 #include <algorithm>
 #include <atomic>
 #include <climits>
@@ -78,6 +79,7 @@ struct Params
     float exaggerate    = 0.0f;   // 0..1: lifts the quiet reflections most and everything a little, so the room is more obvious than physics says
     float brightness    = 0.0f;   // -100..100: darker .. brighter reflections (moves every tap's low-pass cutoff by up to a factor 2.8)
     float giant         = 1.0f;   // 1..10: stretches every reflection's excess delay, so the same room sounds that many times bigger (the tail window stays as set)
+    float bassModes     = 0.0f;   // 1.24: 0..2, the room's own bass resonances (SkRoomModes.h); 0 = off, as before
     float diffuse       = 0.3f;   // 0..1: seeded per-tap delay/level jitter + sparse micro-taps on order 1-2 taps
     int   seed          = 1;      // any int. 0 = exact geometry (no wall jitter); != 0 = walls jittered up to +-1.5 % each (dims up to ~3 %)
     int   material[6]   = { MatPlaster, MatPlaster, MatPlaster, MatPlaster, MatFlagstone, MatWood }; // W E N S Floor Ceiling, 0..numMaterials()-1
@@ -345,6 +347,7 @@ public:
     void prepare (double sampleRate, int /*maxBlock*/)
     {
         sr_ = sampleRate > 1000.0 ? sampleRate : 48000.0;
+        modes_.prepare (sr_);
         const size_t need = (size_t) std::ceil (7.4 * sr_) + 16;   // seven echoes off a wall 170 m away end at 6.94 s, plus 250 ms of pre-delay (2026-12-22: it was 4.6 s and the last echoes piled up at its end)
         size_t n = 1;
         while (n < need) n <<= 1;
@@ -360,6 +363,7 @@ public:
     void reset()
     {
         for (auto& l : line_) std::fill (l.begin(), l.end(), 0.f);
+        modes_.reset();
         w_ = 0; pos_ = 0; geomCount_ = 0;
         for (auto& s : slots_) { s = Slot{}; }
         for (int i = 0; i < kNumSlots; ++i) slots_[i].line = slotLine (i);
@@ -398,6 +402,7 @@ public:
         q.exaggerate = fin (q.exaggerate, 0.f, 0.f, 1.f);
         q.brightness = fin (q.brightness, 0.f, -100.f, 100.f);
         q.giant = fin (q.giant, 1.f, 1.f, 10.f);
+        q.bassModes = fin (q.bassModes, 0.f, 0.f, 2.f);
         q.diffuse    = fin (q.diffuse, 0.f, 0.f, 1.f);
         for (int& m : q.material) m = std::clamp (m, 0, kNumMaterials - 1);
         q.maxOrder      = std::clamp (q.maxOrder, 1, 4);
@@ -428,6 +433,9 @@ public:
             p_ = q;
             dirty_ = true;
         }
+        const double sc = p_.sizeScale;   // the bass resonances: the room modes only (a slapback wall has none)
+        modes_.set (p_.roomW * sc, p_.roomD * sc, p_.roomH * sc, p_.srcX * sc, p_.srcY * sc, p_.srcZ * sc, p_.lisX * sc, p_.lisY * sc, p_.lisZ * sc,
+                    p_.material, 0.0, p_.mode == ModeRoom ? p_.bassModes : 0.0);
     }
 
     void setTransport (double bpm, bool playing)
@@ -513,6 +521,13 @@ public:
                     pk = std::max (pk, std::fabs (y));
                 }
                 peakBlock_[OutLFE] = std::max (peakBlock_[OutLFE], pk);
+            }
+
+            if (modes_.active())
+            {
+                float mono[P];
+                for (int i = 0; i < len; ++i) mono[i] = lm[(w_ + (uint32_t) i) & mask_];
+                modes_.process (mono, out[0] + done, out[1] + done, len, trimE_);
             }
 
             w_ += (uint32_t) len;
@@ -1300,6 +1315,7 @@ private:
     bool prepared_ = false, playing_ = false, dirty_ = true, snap_ = true, wasMoving_ = false;
     std::vector<float> line_[3];             // 0 mono (L+R)/2, 1 L, 2 R
     uint32_t mask_ = 0, w_ = 0;
+    sk::room::Modes modes_;
     double maxDelay_ = 2.0;
     int pos_ = 0, geomEvery_ = 2, geomCount_ = 0;
 

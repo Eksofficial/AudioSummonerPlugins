@@ -11,6 +11,14 @@ struct AtlasTraits
     static constexpr int kNumParams = atl::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::atlas;
     static constexpr bool hasMemory = false;
+    // a session saved before Coupling existed (1.21.0) keeps its sound: without this it would open at the new default
+    static void upgradeState (juce::ValueTree& state)
+    {
+        if (state.getChildWithProperty ("id", "coupling").isValid()) return;
+        juce::ValueTree p ("PARAM");
+        p.setProperty ("id", "coupling", nullptr); p.setProperty ("value", 0.0, nullptr);
+        state.appendChild (p, nullptr);
+    }
     static constexpr bool kSanitizeInput = true;   // a non-finite sample is zeroed and the engine starts again from its clean copy (one NaN parameter used to poison it for good)
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can open and close a door, move a source or the listener
     static constexpr int kCeilingParam = atl::pCeiling;

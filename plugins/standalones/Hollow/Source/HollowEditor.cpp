@@ -489,6 +489,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
       mCLevel ("LEVEL",   " dB", 1, fab::amber),
       mOpenSpeed ("OPEN SPEED", " s", 2, fab::teal),
       mOutLevel  ("OUTSIDE LEVEL", " dB", 1, fab::teal),
+      mBass   ("BASS MODES", " %", 0, fab::blue),
       sChamber ("CHAMBER ON", fab::amber),
       sSource ("SOUND IN CHAMBER", fab::amber),
       sNatural ("NATURAL LEVEL", fab::teal),
@@ -569,7 +570,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     }
     for (auto* k : { &kOpen, &kAxis, &kOcc })
         addAndMakeVisible (*k);
-    for (auto* c : std::initializer_list<juce::Component*> { &mW, &mD, &mH, &mSize, &mCSize, &mCDecay, &mDoorway, &mCLevel, &mOpenSpeed, &mOutLevel,
+    for (auto* c : std::initializer_list<juce::Component*> { &mW, &mD, &mH, &mSize, &mCSize, &mCDecay, &mDoorway, &mCLevel, &mOpenSpeed, &mOutLevel, &mBass,
                                                             &sChamber, &sSource, &sNatural, &sAuto, &sAfter, &sPreview, &chamberMat, &outsideType,
                                                             &linkButton, &optionsButton, &allWallsButton })
         addAndMakeVisible (*c);
@@ -603,7 +604,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     sl ("openness", kOpen); sl ("axisAmount", kAxis); sl ("occupancy", kOcc);
     sl ("roomW", mW); sl ("roomD", mD); sl ("roomH", mH); sl ("sizeScale", mSize);
     sl ("chamberSize", mCSize); sl ("chamberDecay", mCDecay); sl ("doorway", mDoorway); sl ("chamberLevelDb", mCLevel);
-    sl ("openSpeed", mOpenSpeed); sl ("outsideLevelDb", mOutLevel);
+    sl ("openSpeed", mOpenSpeed); sl ("outsideLevelDb", mOutLevel); sl ("bassModes", mBass);
     bt ("chamberOn", sChamber); bt ("sourceRoom", sSource); bt ("natural", sNatural); bt ("autoTiming", sAuto); bt ("afterMasonry", sAfter); bt ("preview", sPreview);
 
     const std::pair<juce::Component*, const char*> helps[] = {
@@ -614,7 +615,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
         { &kOpen, "openness" }, { &kAxis, "axisAmount" }, { &kOcc, "occupancy" },
         { &mW, "roomW" }, { &mD, "roomD" }, { &mH, "roomH" }, { &mSize, "sizeScale" },
         { &mCSize, "chamberSize" }, { &mCDecay, "chamberDecay" }, { &mDoorway, "doorway" }, { &mCLevel, "chamberLevelDb" },
-        { &mOpenSpeed, "openSpeed" }, { &mOutLevel, "outsideLevelDb" },
+        { &mOpenSpeed, "openSpeed" }, { &mOutLevel, "outsideLevelDb" }, { &mBass, "bassModes" },
         { &sChamber, "chamberOn" }, { &sSource, "sourceRoom" }, { &sNatural, "natural" }, { &sAuto, "autoTiming" }, { &sAfter, "afterMasonry" }, { &sPreview, "preview" }, { &chamberMat, "chamberMaterial" }, { &outsideType, "outsideType" } };
     for (auto& h : helps)
         if (auto* tc = dynamic_cast<juce::SettableTooltipClient*> (h.first)) tc->setTooltip (proc.paramHelp (h.second));
@@ -634,6 +635,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     mCSize.setDoubleClickReturnValue (true, d.chamberSize); mCDecay.setDoubleClickReturnValue (true, d.chamberDecay);
     mDoorway.setDoubleClickReturnValue (true, d.doorway);   mCLevel.setDoubleClickReturnValue (true, d.chamberLevelDb);
     mOpenSpeed.setDoubleClickReturnValue (true, d.openSpeed); mOutLevel.setDoubleClickReturnValue (true, d.outsideLevelDb);
+    mBass.setDoubleClickReturnValue (true, 0.0);
 
     proc.getView (view);
     sk::motion::finishEditor (*this, ambient, "Hollow");   // ambient layer + shift = fine on every slider
@@ -834,6 +836,7 @@ void HollowAudioProcessorEditor::resized()
     }
 
     kAxis.setBounds ((int) anisoPanel.getX() + 6, (int) anisoPanel.getY() + 30, 104, 120);
+    mBass.setBounds ((int) anisoPanel.getX() + 8, (int) anisoPanel.getY() + 176, 180, kCtl);
     kOcc.setBounds ((int) occPanel.getX() + 8, (int) occPanel.getY() + 30, 104, 120);
 
     storeLink.setBounds (kIn, kH - kIn - kCtl, 240, kCtl);

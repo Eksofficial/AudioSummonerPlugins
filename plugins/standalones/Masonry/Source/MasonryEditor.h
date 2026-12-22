@@ -361,7 +361,7 @@ private:
     FabModeSwitch modeSwitch;
     SegSwitch moveSwitch;
     FabSwitch sLoop, sDoppler, sSync, sSlap2, sPreview;
-    MiniSlider mSpeed, mRadius, mS2Dist, mS2Level;
+    MiniSlider mSpeed, mRadius, mS2Dist, mS2Level, mBass;
     std::unique_ptr<ChoiceButton> mats[6];
     ChoiceButton noteButton;
     MsTextButton optionsButton { "OPTIONS" };

@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.10.1 |
 | | |  |  |
-| | | Atlas | 1.23.4 |
+| | | Atlas | 1.24.0 |
 | | | Cataclysm | 2.6.1 |
 | | | Orbit | 1.5.1 |
 | | | Biome | 1.4.1 |
@@ -115,8 +115,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.15.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.1 | | |
-| Masonry | 1.23.1 | | |
-| Hollow | 1.22.2 | | |
+| Masonry | 1.24.0 | | |
+| Hollow | 1.23.0 | | |
 | Pan71 | 1.13.1 | Sieve | 1.14.1 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.0 | | |
@@ -162,6 +162,12 @@ Each plugin has a new `tests/t_audit.cpp`, the kit `tests/t_kit_audit.cpp` (58 c
   - Lock Randomness: the first block has the host's tempo and position (it had 120 bpm at bar 1), and takes with Distance repeat exactly. A host tempo of 0 counts as 120.
   - A NaN or infinite sample no longer stays in the headphone output, Distance, Occlusion, the placement or the meters.
   - Monitor key (consoles, Sanctum, Trim): quad and 5.0 tracks are heard with their centre and surrounds. Distance (consoles, Sanctum) is right from the first sample of a bounce, and no old room sound comes back.
+
+### Masonry 1.24.0, Hollow 1.23.0, Atlas 1.24.0 (2026-12-22): bass resonances; Coupling on in new Atlas
+- **Bass Modes** (Masonry and Hollow, 0 to 200 %, off by default): the box room's own resonances below about 200 Hz (`SkRoomModes.h`, up to 48), from its size, its surfaces and where the source and listener stand. At most 15 dB over the direct sound; a large hall has few or none. Turn it on in one of the two when both are on a track. Off is bit for bit the old sound. A moving Masonry source does not move the modes; Atlas has none. `tests/modes_test.cpp`, synthetic.
+- **Atlas: Coupling is 25 % in new instances** and in factory scenes that do not set it. Sessions saved before Coupling existed stay at 0; later ones keep what they saved. More CPU when a door is open.
+- **Known fault (Coupling since 1.22.0, not fixed):** at high amounts the level of a steady sound wanders: about 1.5 dB at 25 %, 5 dB at 50 %, 11 dB at 100 % in one test scene. That is why the default is 25 % and not 100 %.
+- Kit: `Traits::upgradeState` (opt-in) lets a plugin fill in what an older session lacks.
 
 ### Hollow 1.22.2, Masonry 1.23.1 and Atlas 1.23.3 (2026-12-22): a bad sample no longer breaks the headphone render
 - A single NaN or infinite sample from the plugin before it, with Headphone Preview (or "Headphones, dry too" on a stereo track) on, got into the headphone filters and the output stayed broken until the plugin was loaded again. Both now turn such a sample into silence as it comes in. Everything else sounds the same.

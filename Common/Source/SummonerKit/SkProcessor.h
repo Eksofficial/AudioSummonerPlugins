@@ -256,6 +256,10 @@ namespace sk
     template <class X, class = void> struct IsInstrument : std::false_type {};
     template <class X> struct IsInstrument<X, std::void_t<decltype (X::isInstrument)>> : std::bool_constant<X::isInstrument> {};
     // Opt-in: a Traits type may declare `static constexpr float kDefaultUiScale = 2.0f;` to open its window larger by default
+    // opt-in: Traits::upgradeState (ValueTree&) fills in what an older session lacks, before it is loaded
+    template <class X, class = void> struct HasUpgradeState : std::false_type {};
+    template <class X> struct HasUpgradeState<X, std::void_t<decltype (X::upgradeState (std::declval<juce::ValueTree&>()))>> : std::true_type {};
+
     template <class X, class = void> struct HasDefaultUiScale : std::false_type {};
     template <class X> struct HasDefaultUiScale<X, std::void_t<decltype (X::kDefaultUiScale)>> : std::true_type {};
 
@@ -1241,6 +1245,7 @@ namespace sk
             }
             uiScale = juce::jlimit (0.7f, 2.5f, (float) (double) tree.getProperty ("uiScale", (double) uiScale));
             tree.removeProperty ("uiScale", nullptr);
+            if constexpr (HasUpgradeState<T>::value) T::upgradeState (tree);
             apvts.replaceState (tree);
             undoStack.clear(); redoStack.clear(); undoSnap.clear();
             currentPreset.store ((int) apvts.state.getProperty ("preset", 0));

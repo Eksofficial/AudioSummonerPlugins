@@ -89,6 +89,7 @@
 #pragma once
 
 #include "SkRoom.h"
+#include "SkRoomModes.h"
 
 #include <algorithm>
 #include <atomic>
@@ -167,6 +168,7 @@ struct Params
                                      //   level the dry sound alone would give. 0 off, 1 a stereo track (the whole ring arrives on L and R), 2 a surround track (only the front pair does)
     float lfeSend = 0.0f;            // 0..1 share of the 120 Hz low-passed tail sent to LFE
     float trimDb = 0.0f;             // -24..+12 dB output trim (everything)
+    float bassModes = 0.0f;          // 1.23: 0..2, the room's own bass resonances (SkRoomModes.h); 0 = off, as before
 
     static Params fromRoom (const sk::room::RoomData& r)
     {
@@ -663,6 +665,7 @@ public:
     {
         using namespace detail;
         sr_ = sampleRate > 1000.0 ? sampleRate : 48000.0;
+        modes_.prepare (sr_);
         int need = (int) std::ceil (0.25 * sr_) + 8, n = 1;
         while (n < need) n <<= 1;
         main_.allocate (n); ch_.allocate (n); ext_.allocate (n);
@@ -693,6 +696,7 @@ public:
     void reset()
     {
         if (! prepared_) return;
+        modes_.reset();
         main_.clearAudio(); ch_.clearAudio(); ext_.clearAudio();
         for (float& x : echoLp_) x = 0.f;
         std::fill (histL_.begin(), histL_.end(), 0.f);
@@ -721,6 +725,7 @@ public:
         q.srcX = fin (q.srcX, 6.f, 0.f, q.roomW); q.srcY = fin (q.srcY, 3.f, 0.f, q.roomD); q.srcZ = fin (q.srcZ, 1.6f, 0.f, q.roomH);
         q.lisX = fin (q.lisX, 6.f, 0.f, q.roomW); q.lisY = fin (q.lisY, 6.f, 0.f, q.roomD); q.lisZ = fin (q.lisZ, 1.6f, 0.f, q.roomH);
         q.sizeScale = fin (q.sizeScale, 1.f, 0.25f, 4.f);
+        q.bassModes = fin (q.bassModes, 0.f, 0.f, 2.f);
         for (int& m : q.material) m = std::clamp (m, 0, sk::room::kNumMaterials - 1);
         q.occupancy = fin (q.occupancy, 0.f, 0.f, 1.f);
         for (auto& x : q.extraAbsorb) x = fin (x, 0.f, 0.f, 1.0e5f);
@@ -783,6 +788,7 @@ public:
                           || q.sizeScale != p_.sizeScale || q.seed != p_.seed || q.chamberSize != p_.chamberSize;
         const bool seedCh = ! hasParams_ || q.seed != p_.seed;
         p_ = q;
+        updateModes (q);
         if (seedCh) regenRandoms();
         if (geom)  computeDelayTargets (false);
         modelDirty_ = true;
@@ -791,6 +797,28 @@ public:
 
     //--------------------------------------------------------------------------
     void process (const float* inL, const float* inR, float* const* out, int n)
+    {
+        if (! modes_.active() || ! prepared_ || n <= 0 || out == nullptr || inL == nullptr)
+        {
+            processTail (inL, inR, out, n);
+            return;
+        }
+        for (int c = 0; c < kNumOut; ++c) if (out[c] == nullptr) return;
+        // the bass resonances are fed from a copy of the input, so an output that shares a buffer with an input does no harm
+        for (int done = 0; done < n; )
+        {
+            const int len = std::min (256, n - done);
+            float mono[256];
+            for (int i = 0; i < len; ++i) mono[i] = 0.5f * (inL[done + i] + (inR != nullptr ? inR : inL)[done + i]);
+            float* o[kNumOut]; for (int c = 0; c < kNumOut; ++c) o[c] = out[c] + done;
+            processTail (inL + done, inR != nullptr ? inR + done : nullptr, o, len);
+            modes_.process (mono, o[0], o[1], len, std::pow (10.0f, p_.trimDb / 20.0f));
+            done += len;
+        }
+    }
+
+private:
+    void processTail (const float* inL, const float* inR, float* const* out, int n)
     {
         using namespace detail;
         if (! prepared_ || n <= 0 || out == nullptr)
@@ -825,6 +853,7 @@ public:
         }
     }
 
+public:
     // Any thread (seqlock snapshot of the control-rate model, ~30 x per second
     // of processed audio). Computes the EDC on the caller's thread.
     void fillView (View& v) const
@@ -1645,6 +1674,13 @@ private:
     int64_t sampleCount_ = 0, lastInput_ = 0;
     int k_ = 0;
     bool idle_ = true, chRun_ = false, extRun_ = false;
+    sk::room::Modes modes_;
+    void updateModes (const Params& q)
+    {
+        const double sc = q.sizeScale, W = q.roomW * sc, D = q.roomD * sc, H = q.roomH * sc;
+        const double open = 0.3 * std::clamp ((double) q.openness, 0.0, 1.0) * 2.0 * (W + D) * H;
+        modes_.set (W, D, H, q.srcX * sc, q.srcY * sc, q.srcZ * sc, q.lisX * sc, q.lisY * sc, q.lisZ * sc, q.material, open, q.bassModes);
+    }
     int mainQuiet_ = 0, chQuiet_ = 0, extQuiet_ = 0;
 
     detail::Model mo_ {};

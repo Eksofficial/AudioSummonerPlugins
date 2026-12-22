@@ -26,6 +26,7 @@ namespace mp
         Exaggerate, Bright, Giant,   // 1.7: artistic controls
         Physical,                    // 1.10: the shared surface table
         StereoWet, FeedAll,          // 1.23: what a stereo track gets, and whether the room hears every input channel
+        BassModes,                   // 1.24: the room's own bass resonances
         Count
     };
 
@@ -39,7 +40,8 @@ namespace mp
         "mix", "preview",
         "exaggerate", "brightness", "giant",
         "physical",
-        "stereoTrack", "feedAll"
+        "stereoTrack", "feedAll",
+        "bassModes"
     };
 }
 

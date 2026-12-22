@@ -29,6 +29,7 @@ namespace hp
         AutoTiming,               // pre-delay and onset follow the room
         AfterMasonry,             // 1.22: the input already carries Masonry's reflections: the tail keeps its level
         StereoWet, FeedAll,       // 1.22: what a stereo track gets, and whether the room hears every input channel
+        BassModes,                // 1.23: the room's own bass resonances
         Count
     };
 
@@ -43,7 +44,8 @@ namespace hp
         "sourceRoom",
         "decayMult", "brightness", "endless",
         "natural", "autoTiming",
-        "afterMasonry", "stereoTrack", "feedAll"
+        "afterMasonry", "stereoTrack", "feedAll",
+        "bassModes"
     };
 }
 
