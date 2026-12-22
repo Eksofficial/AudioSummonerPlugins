@@ -64,6 +64,9 @@ namespace atl
             limiter.prepare (sr);
             for (int r = 0; r < kRN; ++r) st->hollow[r].prepare (sr, kHollowBlock);
             st->v.fill (-1.0e9f); dirty = true; prepared = true;
+            st->imgHash.assign ((size_t) kSources * 7 * 7 * 7, 0.0);
+            for (int s = 0; s < kSources; ++s) for (int nx = -3; nx <= 3; ++nx) for (int ny = -3; ny <= 3; ++ny) for (int nz = -3; nz <= 3; ++nz)
+                st->imgHash[(size_t) (((s * 7 + nx + 3) * 7 + ny + 3) * 7 + nz + 3)] = std::sin ((double) (uint32_t) ((uint32_t) (nx + 4) * 73856093u ^ (uint32_t) (ny + 4) * 19349663u ^ (uint32_t) (nz + 4) * 83492791u ^ (uint32_t) s * 7919u));   // a fixed sign and delay per image
             kScatterLp = 1.0 - std::exp (-2.0 * geo::kPi * 3000.0 / sr);
             reset();
         }
@@ -89,7 +92,7 @@ namespace atl
         int maxLatencySamples() const { return limiter.latency(); }
         void regenerate (unsigned int) {}
         void command (int c) { if (c == 0) { st->pathT = 0.0; } }
-        void setOutput (sk::OutMode m, double lfe) { if (m != mode) { mode = m; spatial.setMode (m); st->bus.n = spatial.channels(); } spatial.setLfe (lfe); }
+        void setOutput (sk::OutMode m, double lfe) { if (m != mode) { mode = m; spatial.setMode (m); st->bus.n = spatial.channels(); for (auto& vo : st->voice) vo.cOk = false; } spatial.setLfe (lfe); }
         void setTransport (double, double, bool playing) { transportPlaying = playing; haveTransport = true; }
         void setPlayhead (long long samplePos, bool valid) { hostPos = samplePos; hostValid = valid; if (st) st->sinceHost = 0; }
 
@@ -248,6 +251,7 @@ namespace atl
             double d = 0.0, dStep = 0.0, g = 0.0, gT = 0.0, lp = 1.0, lpT = 1.0, z1 = 0.0, z2 = 0.0, z3 = 0.0;
             double mS = 1.0, mST = 1.0, sS = 0.0, sST = 0.0, sD = 0.0;   // the mirrored share and the scattered share of an echo, and how much later the scattered part comes
             sk::Pan pan {}, panT {};
+            bool cOk = false; double cIfc = 0.0, cLp = 1.0, cAz = 0.0; sk::Pan cPan {};   // what setVoice worked out last time for the same tone and direction (a voice that stands still costs no exp, sin or pan law)
         };
 
         struct Beam { double focus = 0.0, ax = 0.0, ay = -1.0; };   // an aimed source: how focused, and the way it points on the plan
@@ -274,6 +278,10 @@ namespace atl
             double lisX = 0, lisY = 0, lisZ = 1.7, heading = 0, speed = 0, pathT = 0, pathU = 0, pathDur = 0;
             int lisRoom = kOutside; bool walking = false, haveHeading = false, first = true, geomChanged = true;
             sk::Bus bus;
+            // 2026-12-22 (CPU): per-room surface tables worked out once per control step (not once per source) and the fixed sign / delay hash of every image (a constant)
+            struct RoomSurf { bool valid = false; sk::room::PhysSurface surf[6] {}; float rough[6] {}; double rpow[6][4] {}; };
+            RoomSurf roomSurf[kRooms];
+            std::vector<double> imgHash;
             int wpos = 0, ctl = 0, hollowFill = 0, numIn = 2, soundingNow = 0;
             long long sinceHost = 0;
             double peak[8] = {}, meter[kSources] = {};
@@ -285,7 +293,7 @@ namespace atl
             const auto& ring = vo.kind == 0 ? st->srcRing[(size_t) vo.idx] : (vo.kind == 1 ? st->roomRingL[(size_t) vo.idx] : st->roomRingR[(size_t) vo.idx]);
             const double dd = std::max (1.0, delay);
             const double pos = (double) st->wpos - dd;
-            const double fl = std::floor (pos); const double f = pos - fl;
+            double fl = (double) (long long) pos; if (fl > pos) fl -= 1.0; const double f = pos - fl;   // (floor, without the library call: this runs for every voice at every sample)
             const int i1 = (int) fl & ringMask, i0 = (i1 - 1) & ringMask, i2 = (i1 + 1) & ringMask, i3 = (i1 + 2) & ringMask;
             const double y0 = ring[(size_t) i0], y1 = ring[(size_t) i1], y2 = ring[(size_t) i2], y3 = ring[(size_t) i3];
             const double c0 = y1, c1 = 0.5 * (y2 - y0), c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3, c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
@@ -341,13 +349,19 @@ namespace atl
                 if (vo.live && ! vo.dying) { vo.dying = true; vo.gT = 0.0; vo.dStep = 0.0; }
                 return;
             }
-            const double fc = ifc > 1.0 / (15000.0 * 15000.0) ? 1.0 / std::sqrt (ifc) : 0.0;
-            const double lpT = fc > 0.0 ? 1.0 - std::exp (-2.0 * geo::kPi * fc / sr) : 1.0;
-            sk::Pan tgt; spatial.placePan (tgt, az, 0.0, std::clamp (std::sin (az), -1.0, 1.0));
+            double lpT; sk::Pan tgt;
+            if (vo.cOk && vo.cIfc == ifc && vo.cAz == az) { lpT = vo.cLp; tgt = vo.cPan; }
+            else
+            {
+                const double fc = ifc > 1.0 / (15000.0 * 15000.0) ? 1.0 / std::sqrt (ifc) : 0.0;
+                lpT = fc > 0.0 ? 1.0 - std::exp (-2.0 * geo::kPi * fc / sr) : 1.0;
+                spatial.placePan (tgt, az, 0.0, std::clamp (std::sin (az), -1.0, 1.0));
+            }
             if (! vo.live)
             {
                 vo = Voice(); vo.live = true; vo.d = delay; vo.g = 0.0; vo.lp = lpT; vo.pan = tgt;
             }
+            vo.cOk = true; vo.cIfc = ifc; vo.cAz = az; vo.cLp = lpT; vo.cPan = tgt;
             vo.dying = false; vo.kind = kind; vo.idx = idx;
             vo.gT = gain; vo.lpT = lpT; vo.panT = tgt;
             const double s = std::clamp (std::abs (scatter), 0.0, 0.95);
@@ -366,7 +380,8 @@ namespace atl
         {
             const auto& v = st->v;
             const double ref = v[pRefDist], maxD = v[pMaxDist];
-            double g = std::pow (ref / std::max (L, ref), (double) v[pRolloff]);
+            const double ratio = ref / std::max (L, ref);
+            double g = v[pRolloff] == 1.0f ? ratio : std::pow (ratio, (double) v[pRolloff]);   // (pow (x, 1) is x exactly: Rolloff 1 is the usual case)
             if (L > maxD) g *= std::max (0.0, 1.0 - (L - maxD) / (0.25 * maxD));
             return g;
         }
@@ -441,6 +456,7 @@ namespace atl
                 S.srcLin[s] = std::pow (10.0, v[pSource (s, sfLevel)] / 20.0);
             }
             updateListener (dt);
+            for (auto& rs : S.roomSurf) rs.valid = false;
             const geo::V2 lis { S.lisX, S.lisY };
             for (int s = 0; s < kSources; ++s)
             {
@@ -536,11 +552,17 @@ namespace atl
                     const auto& R = S.world.room[A];
                     const double L[3] = { R.w, R.d, R.h };
                     const double sp[3] = { src.x - R.x, src.y - R.y, S.srcZ[s] }, lp[3] = { lis.x - R.x, lis.y - R.y, S.lisZ };
-                    sk::room::PhysSurface surf[6]; float rough[6];   // W E N S floor ceiling
-                    for (int w = 0; w < 4; ++w) { surf[w] = sk::room::physicalSurface (R.wall); rough[w] = kScatter[std::clamp (R.wall, 0, sk::room::kNumMaterials - 1)]; }
-                    surf[4] = sk::room::physicalSurface (R.floor); rough[4] = kScatter[std::clamp (R.floor, 0, sk::room::kNumMaterials - 1)];
-                    surf[5] = sk::room::physicalSurface (R.ceil);  rough[5] = kScatter[std::clamp (R.ceil, 0, sk::room::kNumMaterials - 1)];
-                    for (int nx = -3; nx <= 3; ++nx) for (int ny = -3; ny <= 3; ++ny) for (int nz = -3; nz <= 3; ++nz)
+                    auto& RS = S.roomSurf[A];   // W E N S floor ceiling; worked out once per control step for every source (they were once per source)
+                    if (! RS.valid)
+                    {
+                        for (int w = 0; w < 4; ++w) { RS.surf[w] = sk::room::physicalSurface (R.wall); RS.rough[w] = kScatter[std::clamp (R.wall, 0, sk::room::kNumMaterials - 1)]; }
+                        RS.surf[4] = sk::room::physicalSurface (R.floor); RS.rough[4] = kScatter[std::clamp (R.floor, 0, sk::room::kNumMaterials - 1)];
+                        RS.surf[5] = sk::room::physicalSurface (R.ceil);  RS.rough[5] = kScatter[std::clamp (R.ceil, 0, sk::room::kNumMaterials - 1)];
+                        for (int w = 0; w < 6; ++w) for (int k = 0; k < 4; ++k) RS.rpow[w][k] = std::pow (RS.surf[w].reflectance, k);
+                        RS.valid = true;
+                    }
+                    const auto* surf = RS.surf; const auto* rough = RS.rough;
+                    for (int nx = -earlyOrder; nx <= earlyOrder; ++nx) for (int ny = -earlyOrder; ny <= earlyOrder; ++ny) for (int nz = -earlyOrder; nz <= earlyOrder; ++nz)
                     {
                         const int ord = std::abs (nx) + std::abs (ny) + std::abs (nz);
                         if (ord < 1 || ord > earlyOrder || nc >= 64) continue;
@@ -552,7 +574,7 @@ namespace atl
                             pos[a] = (n % 2 == 0) ? (double) n * L[a] + sp[a] : (double) (n + 1) * L[a] - sp[a];
                             const int lowHits = n > 0 ? small : big, highHits = n > 0 ? big : small;
                             const auto& sl = surf[2 * a], & sh = surf[2 * a + 1];
-                            rp *= std::pow (sl.reflectance, lowHits) * std::pow (sh.reflectance, highHits);
+                            rp *= RS.rpow[2 * a][lowHits] * RS.rpow[2 * a + 1][highHits];
                             ifcw += lowHits / (sl.cutoffHz * sl.cutoffHz) + highHits / (sh.cutoffHz * sh.cutoffHz);
                             rs += lowHits * rough[2 * a] + highHits * rough[2 * a + 1]; hits += lowHits + highHits;
                         }
@@ -560,7 +582,7 @@ namespace atl
                         const double vx = pos[0] - lp[0], vy = pos[1] - lp[1], vz = pos[2] - lp[2];
                         const double dd = std::max (0.3, std::sqrt (vx * vx + vy * vy + vz * vz));
                         const double sc = hits > 0 ? std::clamp (rs / hits * scatterAmt, 0.0, 0.9) : 0.0;
-                        const double h = std::sin ((double) (uint32_t) ((uint32_t) (nx + 4) * 73856093u ^ (uint32_t) (ny + 4) * 19349663u ^ (uint32_t) (nz + 4) * 83492791u ^ (uint32_t) s * 7919u));   // a fixed sign and delay per image
+                        const double h = S.imgHash[(size_t) (((s * 7 + nx + 3) * 7 + ny + 3) * 7 + nz + 3)];   // a fixed sign and delay per image
                         double g = S.srcLin[s] * distGain (dd) * rp * earlyLin * earlyOcc, ifcB = 0.0;
                         // the way it left the source: from the image to you, turned back over every axis it was mirrored on an odd number of times
                         beam (S.beam[s], nx % 2 == 0 ? -vx : vx, ny % 2 == 0 ? -vy : vy, vz, g, ifcB);
@@ -653,7 +675,8 @@ namespace atl
                 const float openness = isOut ? 1.0f : (float) std::clamp (openArea / (0.3 * std::max (R.wallArea(), 1.0)), 0.0, 1.0);
                 const std::array<float, 14> key = isOut ? std::array<float, 14> { 1000.f, (float) outdoor, v[pOutdoorLevel], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
                                                           : std::array<float, 14> { (float) R.w, (float) R.d, (float) R.h, (float) R.wall, (float) R.floor, (float) R.ceil, openness, v[pReverb], autoT ? 1.f : 0.f, tScale, 0, 0, 0, 0 };
-                if (key != S.hollowKey[(size_t) r] || S.geomChanged)
+                // 2026-12-22 (CPU): a room's reverb is set again only when what it is made of changes (it used to be set again at every parameter change, whatever changed)
+                if (key != S.hollowKey[(size_t) r])
                 {
                     hollow::Params hp;
                     if (isOut)
