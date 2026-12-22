@@ -37,7 +37,7 @@ namespace
         "Aether moves the pitch of any sound, live, and keeps it clean. It does not stretch: the sound keeps its length, and with Keep Formants on a voice keeps its own character, so it can sing higher without turning into a chipmunk.\n\n"
         "Under the hood every steady note is tracked as it moves, so its partials stay locked together as they shift (no phasiness, no warble). Hits are detected and kept sharp, everything above the Tonality Limit is left alone so cymbals and breath stay natural, and the two stereo channels are shifted together so the image does not smear.\n\n"
         "Drag the dial up and down to set the pitch; the small mark on the inner ring is where the formants sit. Quality trades delay for cleanliness: Live 21 ms, Balanced 43 ms, Ultra 85 ms, the one to use for low, close chords (Low Detail, in the settings, doubles the delay and keeps bass notes apart). The delay is reported to the host.\n\n"
-        "MODE: Spectral for anything; Voice locks the harmonics of a single voice together; PSOLA cuts a single voice into grains at each period (the most natural for speech with Keep Formants, 33 ms at any Quality). Body, in the settings, fills the gaps that pitching up leaves between the harmonics with the voice's own breath.";
+        "MODE: Spectral for anything; Voice locks the harmonics of a single voice together; PSOLA cuts a single voice into grains at each period (the most natural for speech with Keep Formants, 33 ms at any Quality); Chord changes single notes inside a chord, even one that is already distorted. Body, in the settings, fills the gaps that pitching up leaves between the harmonics with the voice's own breath.";
 }
 
 juce::AudioProcessorEditor* AetherTraits::createEditor (sk::SkProcessorBase& p)
@@ -117,7 +117,22 @@ void AetherStage::draw (juce::Graphics& g)
     g.setFont (cinzel (10.0f).withExtraKerningFactor (0.3f));
     g.drawText ("SEMITONES", juce::Rectangle<float> (c.x - 56.0f, c.y + 4.0f, 112.0f, 14.0f), juce::Justification::centred, false);
     g.setColour (P.dim);
-    g.drawText (lock ? "FORMANTS KEPT" : "FORMANTS FOLLOW", juce::Rectangle<float> (c.x - 100.0f, c.y + 20.0f, 200.0f, 14.0f), juce::Justification::centred, false);
+    juce::String under = lock ? "FORMANTS KEPT" : "FORMANTS FOLLOW";
+    if ((int) std::lround (param (pMode)) == 3)
+    {
+        // Chord mode: the notes that sound, and what they become
+        juce::String from, to;
+        for (int j = 0; j < 3; ++j)
+        {
+            const int m = noteMidi (param (pNote1 + j)); if (m == 0) continue;
+            const int t = m + juce::roundToInt (param (pMove1 + j) + setSt);
+            from << (from.isEmpty() ? "" : " ") << juce::MidiMessage::getMidiNoteName (m, true, true, 4);
+            to << (to.isEmpty() ? "" : " ") << juce::MidiMessage::getMidiNoteName (juce::jlimit (0, 127, t), true, true, 4);
+        }
+        under = from.isEmpty() ? juce::String ("NO NOTES SET") : from;
+        if (from.isNotEmpty()) g.drawText ("to " + to, juce::Rectangle<float> (c.x - 100.0f, c.y + 32.0f, 200.0f, 14.0f), juce::Justification::centred, false);
+    }
+    g.drawText (under, juce::Rectangle<float> (c.x - 100.0f, c.y + 20.0f, 200.0f, 14.0f), juce::Justification::centred, false);
 }
 
 void AetherStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
@@ -180,12 +195,12 @@ AetherEditor::AetherEditor (AetherProcessor& p)
     {
         auto* prm = proc.state->getParameter (proc.info (pMode).id);
         if (prm == nullptr) return;
-        const int next = ((int) std::lround (proc.getParam (pMode)) + 1) % 3;
+        const int next = ((int) std::lround (proc.getParam (pMode)) + 1) % 4;
         prm->beginChangeGesture();
         prm->setValueNotifyingHost (prm->convertTo0to1 ((float) next));
         prm->endChangeGesture();
     });
-    modeButton->setTooltip ("Spectral: anything. Voice: the harmonics of one voice move as a locked set. PSOLA: one voice cut into grains at each period (33 ms).");
+    modeButton->setTooltip ("Spectral: anything. Voice: the harmonics of one voice move as a locked set. PSOLA: one voice cut into grains at each period (33 ms). Chord: moves single notes inside a chord, distorted or not (set them in the settings; 181 ms).");
 
     sk::rite::dialsOnCard() = true;
     enableLightMode (aetherPalette);   // the Light mode row, first in the settings
@@ -194,6 +209,12 @@ AetherEditor::AetherEditor (AetherProcessor& p)
     setting (pBody, "Body");
     setting (pFTrack, "Formant tracking");
     setting (pLowDetail, "Low detail");
+    setting (pNote1, "Chord note 1");
+    setting (pMove1, "Move note 1");
+    setting (pNote2, "Chord note 2");
+    setting (pMove2, "Move note 2");
+    setting (pNote3, "Chord note 3");
+    setting (pMove3, "Move note 3");
     enableCardFx (sk::fx::calm, sk::fx::embersFx);   // card effects, always Calm with embers (no switch in the drawer; delete this line for the original window)
 }
 
@@ -212,7 +233,7 @@ void AetherEditor::tick()
         linkButton->setButtonText (ln ? "STEREO LINK: ON" : "STEREO LINK: OFF");
         linkButton->repaint();
     }
-    const int md = juce::jlimit (0, 2, (int) std::lround (proc.getParam (pMode)));
+    const int md = juce::jlimit (0, 3, (int) std::lround (proc.getParam (pMode)));
     if (md != lastMode && modeButton != nullptr)
     {
         lastMode = md;
@@ -229,9 +250,10 @@ void AetherEditor::tick()
 void AetherEditor::status (juce::String& s)
 {
     const auto& v = stage.view;
-    const int md = juce::jlimit (0, 2, v.mode);
-    s = juce::String (kModeNames[md]) + (md == 2 ? juce::String() : "   .   " + juce::String (kQualityNames[juce::jlimit (0, 2, v.quality)]))
+    const int md = juce::jlimit (0, 3, v.mode);
+    s = juce::String (kModeNames[md]) + (md >= 2 ? juce::String() : "   .   " + juce::String (kQualityNames[juce::jlimit (0, 2, v.quality)]))
         + "   .   latency " + juce::String ((double) v.latencyMs10 * 0.1, 1) + " ms";
-    if (md > 0) s += v.voiceHz > 0.0f ? "   .   voice " + juce::String (juce::roundToInt (v.voiceHz)) + " Hz" : juce::String ("   .   no voice heard");
+    if (md == 3) s += "   .   set the chord in the settings";
+    else if (md > 0) s += v.voiceHz > 0.0f ? "   .   voice " + juce::String (juce::roundToInt (v.voiceHz)) + " Hz" : juce::String ("   .   no voice heard");
     else s += "   .   drag the dial to set the pitch";
 }

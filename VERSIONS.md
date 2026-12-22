@@ -60,7 +60,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.8.0 |
 | | | Coven | 1.9.0 |
 | | | Masquerade | 2.3.0 |
-| | | Aether | 1.21.2 |
+| | | Aether | 1.22.0 |
 | | | Reaver | 2.3.0 |
 | | | Revenant | 2.3.0 |
 | | | Slumber | 0.18.0 |
@@ -136,6 +136,12 @@ From an audit of both plugins and of what happens between them (`docs/AUDIT_ROOM
 **Hollow**: a quick change of Outside and back left the exterior tail quiet; the first hit into the chamber after a start was at the wrong level; chamber echo filters changed with the sample rate; filters are only redesigned when they change (2.7 to 1.8 % of a core). The window is 36 px taller for the new switch.
 **Atlas**: the link menu, and Source 1 stands where Masonry's Distance puts it.
 Tests: `Hollow/tests/pair_test.cpp` (both engines and the output stage) and `Hollow/tests/link_test.sh` (both real processors; needs the screenshot build).
+
+### Aether 1.22.0 (2026-12-22): Chord mode
+- **Mode: Chord**, the fourth: moves single notes inside a chord, also when it is already distorted, together with the sum and difference tones the distortion made from them. Set up to three sounding notes and how far each one moves (settings drawer; six new parameters at the end of the list, all automatable; octaves above a note move with it); Pitch and Fine move them all. Two presets (38). `AetherChord.h`; the other modes' engine is untouched.
+- 181 ms of delay (reported), about 20-25 % of one core on the test machine (Linux, one core, 48 kHz). Formant, Keep Formants, Tonality, Transients, Weight, Punch, Body, Quality and Stereo Link do nothing in this mode.
+- Real single guitar notes through a simulated amp, against the same chord really played: error 5.9 dB in the bands that should change (15.1 untouched, 9.5 when only the notes' own harmonics move). Weaker on clean chords; drums in the same track get smeared. Not measured on real amp recordings, strumming or bends.
+- Host automation of Mode made before this version points at another mode (the list has one more entry); saved sessions and presets open the same.
 
 ### Atlas 1.18.0 (2026-12-21): Mix, a Headphones switch, Undo and aimed sources
 From a comparison with Version One Audio's Liminal. Engine tested offline on synthetic sounds (`tests/atlas_test.cpp` 19 to 21, all pass); the window was drawn and driven with a mouse on Linux. With the new controls at their defaults the engine is bit for bit 1.17.0 (all 50 scenes, 100 renders over the four outputs).
