@@ -210,14 +210,14 @@ namespace
             // Only a value still at its default is set, so a room that already had its own numbers keeps them. First guesses, not heard.
             struct Colour { const char* name; float low, high, occupancy; };
             static const Colour colours[] = {
-                { "Tavern", 0.9f, 0.9f, -1 },            { "Stone Hall", 1.0f, 0.9f, 0.05f },    { "Crypt", -1, 0.85f, -1 },
+                { "Tavern", 0.9f, 0.9f, -1 },            { "Stone Hall", 1.0f, 0.9f, 0.4f },    { "Crypt", -1, 0.85f, 0.4f },
                 { "Cellar", 1.0f, 0.85f, -1 },           { "Wooden Hut", 0.9f, 0.9f, -1 },        { "Corridor", 1.0f, 0.95f, -1 },
                 { "Tower", 1.1f, 1.0f, -1 },             { "Stone Stairwell", 1.0f, 0.9f, -1 },  { "Library", 0.85f, 0.8f, -1 },
                 { "Dungeon Cell", 1.15f, 0.85f, -1 },    { "Ship's Hold", 0.9f, 0.8f, 0.05f },    { "Bathhouse", 0.9f, 1.15f, 0.05f },
                 { "Blacksmith Forge", 1.0f, 0.9f, -1 },  { "Wizard's Study", 0.85f, 0.8f, -1 },   { "Wine Cellar", 1.1f, 0.8f, -1 },
                 { "Armoury", 1.0f, 1.1f, 0.05f },        { "Prison Corridor", 1.1f, 0.9f, -1 },   { "Hay Barn", 0.9f, 0.75f, -1 },
                 { "Courtyard", 1.0f, 1.0f, 0.05f },      { "Cave Mouth", 1.0f, 0.8f, -1 },        { "Glass Atrium", 0.9f, 1.2f, 0.05f },
-                { "Chapel", 1.1f, 0.9f, 0.1f },          { "Padded Booth", 0.8f, 0.6f, -1 },      { "Warehouse", 1.1f, 1.1f, -1 },
+                { "Chapel", 1.1f, 0.9f, 0.6f },          { "Padded Booth", 0.8f, 0.6f, -1 },      { "Warehouse", 1.1f, 1.1f, 0.35f },
                 { "Marble Bath", 0.9f, 1.2f, -1 },       { "Door Ajar", 1.0f, 0.95f, 0.1f },      { "Open Doors, Courtyard", 1.0f, 0.95f, 0.1f },
                 { "Window on the Canyon", 1.0f, 0.95f, -1 }, { "Forest Cabin", 0.9f, 0.85f, -1 }, { "Chapel Behind the Door", 1.0f, 0.9f, 0.05f },
                 { "Party Next Door", 0.9f, 0.9f, -1 },   { "Watchtower Top", 1.0f, 1.05f, -1 }

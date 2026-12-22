@@ -116,7 +116,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.1 | | |
 | Masonry | 1.25.0 | | |
-| Hollow | 1.24.0 | | |
+| Hollow | 1.24.1 | | |
 | Pan71 | 1.13.1 | Sieve | 1.14.1 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.0 | | |
@@ -162,6 +162,9 @@ Each plugin has a new `tests/t_audit.cpp`, the kit `tests/t_kit_audit.cpp` (58 c
   - Lock Randomness: the first block has the host's tempo and position (it had 120 bpm at bar 1), and takes with Distance repeat exactly. A host tempo of 0 counts as 120.
   - A NaN or infinite sample no longer stays in the headphone output, Distance, Occlusion, the placement or the meters.
   - Monitor key (consoles, Sanctum, Trim): quad and 5.0 tracks are heard with their centre and surrounds. Distance (consoles, Sanctum) is right from the first sample of a bounce, and no old room sound comes back.
+
+### Hollow 1.24.1 (2026-12-22): furnished rooms
+- Stone Hall, Chapel, Crypt and Warehouse presets have people and furniture (Occupancy 40, 60, 40, 35 %): mid ring about 3.4, 2.3, 2.0 and 4.6 s at Character 100 (were 5.3, 4.0, 2.8, 9).
 
 ### Masonry 1.25.0, Hollow 1.24.0, Atlas 1.26.0 (2026-12-22): materials that sound apart; wall and object thickness; door materials; one preset list
 - **Material Character** (all three, 0 to 100 %): 0 is the measured absorption table, 100 a game table pushed apart (`SkRoom.h`). New instances open at 100; saved sessions stay at 0. It changes reverb and reflections, not what gets through walls and doors.
