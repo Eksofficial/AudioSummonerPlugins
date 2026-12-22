@@ -12,6 +12,7 @@ Propose 3 design-system directions for the WHOLE suite. Each must be portable to
 5. Proof of portability: render each direction applied to Beastiary, Apothecary and Masonry using the SAME kit and the real parameter lists.
 
 ## Polish bar
+- Make visuals look better.
 - Pixel-aligned grid, one spacing scale, consistent corner radius and stroke weight.
 - No stock circles/rectangles. Every control uses the kit with highlight, shadow and material.
 - Min text size 11px at 1x; check label collisions.
