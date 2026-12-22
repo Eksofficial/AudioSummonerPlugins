@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.9.0 |
 | | |  |  |
-| | | Atlas | 1.22.0 |
+| | | Atlas | 1.23.0 |
 | | | Cataclysm | 2.5.0 |
 | | | Orbit | 1.5.0 |
 | | | Gallows | 1.0.1 |
@@ -121,6 +121,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Atlas 1.23.0 (2026-12-22): objects absorb the room's tail; a new main screen
+- **Objects absorb**: the sides of an object that face into a room now soak up that room's reverb, by its material and Density. Scenes with objects are drier: of the factory scenes Hospital Ward (tail -4 dB) and Classroom (-3 dB) change audibly, the rest by under 1 dB. Without an object in a room nothing changes. (The reverb engine shared with Hollow has a new input for this, 0 in Hollow: bit for bit the same.)
+- **IN THIS SCENE**: while nothing is selected the panel lists everything as chips; a dashed one is left out, click it to put it in (a removed source had no way back but Undo).
+- **HEARD NOW**: the doors a source comes through and how loud, how much of each room's tail reaches you, output peaks, limiter and Keep Level.
+- **TIMELINE** under the plan: drag the waypoint times, double-click to add one (also on the path itself).
+- **BETWEEN ROOMS**: Coupling, Routes, Wall Loss and Tail Position together; pointing at one lights the doors or walls it works on; dimmed with the reason when there is no door.
+- New doors go on a free stretch of wall of the selected room, a shared wall first; + ROOM / DOOR / OBJECT show when they are full; right-click opens a short menu instead of removing at once; a dimmed switch keeps its name; Light dims to 62 % as the house rule says.
+- The plan: larger labels on dark chips, sources that would cover each other stand side by side, "wall" and "shut" in words, stronger objects. A sound that comes through doors is no longer marked as coming through a wall. The window is 36 px taller (856).
 
 ### Atlas 1.22.0 (2026-12-22): Coupling carries the sound, not hiss
 - **Coupling** handed the next room noise with the power of the tail (three bands), so a chord, a voice or a bell through an open door came through as hiss, 3 to 7 dB over the notes. It now hands on the sound itself: the notes are 17 to 21 dB over everything else. A slowly wandering phase and an energy model that can only lose energy keep rooms that feed each other from ringing (small stone, metal and glass rooms with 4 x 5 m doors die away). With Coupling at 0 nothing changes, bit for bit.

@@ -70,7 +70,7 @@ public:
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent&) override;   // right-click: type a value (2026-12-14 audit: every slider was NoTextBox)
     void sync();      // follow the parameter (host automation, presets) unless it is being dragged
-    void setReason (const juce::String& r, bool dimmed) { if (reason != r) { reason = r; repaint(); } setAlpha (dimmed ? sk::metrics::kDimAlpha : 1.0f); }   // docs/design-system: dim, and say why in the value slot
+    void setReason (const juce::String& r, bool dimmed) { if (reason != r) { reason = r; repaint(); } setAlpha (dimmed ? grimoire::dimmed (sk::metrics::kDimAlpha) : 1.0f); }   // docs/design-system: dim, and say why in the value slot
     int param;
 private:
     sk::SkProcessorBase& proc;
@@ -84,7 +84,7 @@ public:
     AtToggle (sk::SkProcessorBase& p, int paramIndex, const juce::String& labelText);
     void paintButton (juce::Graphics& g, bool over, bool down) override;
     void sync();
-    void setReason (const juce::String& r, bool dimmed) { if (reason != r) { reason = r; repaint(); } setAlpha (dimmed ? sk::metrics::kDimAlpha : 1.0f); }
+    void setReason (const juce::String& r, bool dimmed) { if (reason != r) { reason = r; repaint(); } setAlpha (dimmed ? grimoire::dimmed (sk::metrics::kDimAlpha) : 1.0f); }
     int param;
 private:
     sk::SkProcessorBase& proc;
@@ -101,7 +101,7 @@ public:
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
     void sync() { const int v = juce::roundToInt (proc.getParam (param)); if (v != index) { index = v; repaint(); } }
-    void setReason (const juce::String& r, bool dimmed) { if (reason != r) { reason = r; repaint(); } setAlpha (dimmed ? sk::metrics::kDimAlpha : 1.0f); }
+    void setReason (const juce::String& r, bool dimmed) { if (reason != r) { reason = r; repaint(); } setAlpha (dimmed ? grimoire::dimmed (sk::metrics::kDimAlpha) : 1.0f); }
     int param;
 private:
     sk::SkProcessorBase& proc;
@@ -176,8 +176,20 @@ public:
     Hit selected() const { return sel; }
     std::function<void()> onSelect;
     void requestFit() { fitPending = true; }
+    // ---- for the scene list, the timeline and the panels (1.23.0) ----
+    void choose (Hit h) { select (h); }                      // {} : nothing selected, the list shows
+    void point (Hit h) { if (h.kind != hover.kind || h.idx != hover.idx) { hover = h; hoverAmt = 0.0f; } }   // the list's chip under the mouse lights the thing on the plan
+    void add (Kind k, int which);                            // puts room, door, object or source `which` in the scene and selects it
+    void menuFor (const Hit& h, juce::Component* at = nullptr);   // the short menu of a right-click
+    bool insertWaypoint (double t, const juce::Point<double>* at = nullptr);   // at a time (and a place; without one it lies on the way that is walked then)
+    int waypoints() const { return juce::jlimit (2, atl::kWay, (int) std::lround (typed.getParam (atl::pPathCount))); }
+    const atl::geo::World& scene() const { return world; }
+    void setHint (int param) { hint = param; }               // the control under the mouse: the plan lights the doors or walls it works on (-1: none)
+    static bool walled (const atl::Dsp::SourceView& s) { return s.through && s.hops <= 0; }   // only through a wall: a way through doors is the one you hear
+    int cueSource() const;                                   // the source the readouts are about: hovered, selected, or the loudest you hear (-1: none)
+    void syncButtons();                                      // + ROOM and the like: how many are left, dim when full
     static std::vector<std::pair<int, juce::String>> itemsFor (const Hit& h, juce::String& title, bool& removable);
-    void removeHit (const Hit& h);
+    void removeHit (const Hit& h, bool ask = true);
     AtButton undoButton { "UNDO" }, redoButton { "REDO" };   // (the editor wires them)
 
 private:
@@ -192,9 +204,14 @@ private:
     juce::Point<float> toScreen (double x, double y) const { return { viewR.getCentreX() + (float) ((x - cx) * sc), viewR.getCentreY() + (float) ((y - cy) * sc) }; }
     juce::Point<double> toWorld (juce::Point<float> p) const { return { cx + (p.x - viewR.getCentreX()) / sc, cy + (p.y - viewR.getCentreY()) / sc }; }
     Hit hitTest (juce::Point<float> p) const;
-    void addRoom();
-    void addDoor();
-    void addObject();
+    void addRoom (int which = -1);
+    void addDoor (int which = -1);
+    void addObject (int which = -1);
+    juce::Point<float> srcAt (int s) const { return srcPos[s]; }   // where a source is drawn: its place, or beside it when two would cover each other
+    void fanSources();
+    void tag (juce::Graphics& g, juce::Point<float> centre, const juce::String& text, juce::Colour ink) const;   // a small label on a dark chip
+    juce::Point<float> srcPos[kSrcN];
+    int hint = -1;
     double snap (double v) const { return snapStep > 0.0 ? std::round (v / snapStep) * snapStep : v; }
     double magnet (double v, bool isX, int exclude) const;     // pulls a room edge onto another room's edge when it is within 40 cm
     void cycleSnap();
@@ -272,10 +289,74 @@ private:
 };
 
 //==============================================================================
+// Everything in the scene, one chip each (1.23.0; shown while nothing is selected): click one to select it; a dashed one is left out: click it to put it in.
+class AtScene : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    AtScene (AtlasProcessor& p, AtlasMap& m);
+    void paint (juce::Graphics& g) override;
+    void mouseMove (const juce::MouseEvent& e) override { hoverTo (at (e.position)); }
+    void mouseExit (const juce::MouseEvent&) override { hoverTo (-1); }
+    void mouseDown (const juce::MouseEvent& e) override;
+    void tick();                 // from the editor's timer: redraws only when the scene changed
+private:
+    struct Chip { AtlasMap::Hit hit; juce::Rectangle<float> r; juce::String text; bool on = false; };
+    void build();
+    int at (juce::Point<float> p) const { for (size_t i = 0; i < chips.size(); ++i) if (chips[i].r.contains (p)) return (int) i; return -1; }
+    void hoverTo (int i);
+    juce::String about (const Chip& c) const;
+    AtlasProcessor& proc; AtlasMap& map;
+    std::vector<Chip> chips;
+    int over = -1;
+    juce::String shown;
+};
+
+// When you reach each waypoint, on a line (1.23.0): drag a time, double-click the line to add a waypoint, right-click one for its menu.
+class AtWalk : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    AtWalk (AtlasProcessor& p, AtlasMap& m);
+    void paint (juce::Graphics& g) override;
+    void mouseMove (const juce::MouseEvent& e) override { const int o = at (e.position); if (o != over) { over = o; map.point (o >= 0 ? AtlasMap::Hit { AtlasMap::kWaypoint, o } : AtlasMap::Hit()); repaint(); } }
+    void mouseExit (const juce::MouseEvent&) override { over = -1; map.point ({}); repaint(); }
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override;
+    void tick();
+private:
+    static constexpr float kLeft = 104.0f, kRight = 150.0f, kY = 23.0f;   // (the button PATH FROM 0 sits in the right end)
+    float xOf (double t) const { return kLeft + (float) (t / tMax) * ((float) getWidth() - kLeft - kRight); }
+    double tOf (float x) const { return (double) ((x - kLeft) / ((float) getWidth() - kLeft - kRight)) * tMax; }
+    float timeOf (int w) const { return proc.getParam (atl::pWay (w, 2)); }
+    int at (juce::Point<float> p) const;
+    AtlasProcessor& proc; AtlasMap& map;
+    double tMax = 10.0, play = -1.0;
+    int over = -1, drag = -1;
+    juce::String shown;
+};
+
+// What you hear now (1.23.0): the way one source reaches you and how loud, how much of each room's tail does, and the output.
+class AtHeard : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
+{
+public:
+    AtHeard (AtlasProcessor& p, AtlasMap& m);
+    ~AtHeard() override { stopTimer(); }
+    void paint (juce::Graphics& g) override;
+private:
+    void timerCallback() override;
+    AtlasProcessor& proc; AtlasMap& map;
+    atl::Dsp::View v {};
+    bool have = false;
+    float out[8] = {}, tail[5] = {};
+    int idle = 0;
+};
+
+//==============================================================================
 class AtlasEditor : public juce::Component, private juce::Timer, private grimoire::Listener
 {
 public:
-    static constexpr int designW = 900, designH = 820;
+    static constexpr int designW = 900, designH = 856;
     explicit AtlasEditor (AtlasProcessor& p);
     ~AtlasEditor() override { stopTimer(); }
     void paint (juce::Graphics& g) override;
@@ -298,8 +379,11 @@ private:
     AtlasProcessor& typed;
     AtlasMap map;
     AtUndo undo;
+    AtScene sceneList;
+    AtWalk walk;
+    AtHeard heard;
     AtPresets presets;
-    AtButton pathButton { "PATH FROM 0" }, removeButton { "REMOVE" };
+    AtButton pathButton { "PATH FROM 0" }, removeButton { "REMOVE" }, listButton { "SCENE LIST" };
     sk::help::Button helpButton;
     AtButton licenseButton { "UNLICENSED" };   // a paid plugin: it asks for a key like the others (shown only while unlicensed)
     sk::help::TooltipWindow tooltips { this, 650 };

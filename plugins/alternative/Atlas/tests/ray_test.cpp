@@ -94,7 +94,7 @@ int main (int argc, char** argv)
     auto pair = [&] (int q, float lx) { auto s = base(); s.room (0, 0, 0, 10, 10, 4, MatPlaster, MatFlagstone, MatWood); s.room (1, 10, 0, 10, 10, 4, MatPlaster, MatFlagstone, MatWood); s.door (0, 10, 2, 1.5f, 100); if (q > 1) s.door (1, 10, 8, 1.5f, 100); s.src (0, 17, 5); s.lis (lx, 5); return s; };
     cs.push_back ({ "two like rooms, one door", pair (1, 5) }); cs.push_back ({ "two like rooms, two doors", pair (2, 5) });
     { auto s = base(); s.room (0, 0, 0, 20, 10, 5, MatStone, MatStone, MatStone); s.door (0, 0, 5, 3, 100, 3); s.src (0, 14, 3); s.lis (2, 5); cs.push_back ({ "a stone hall open to outside, you by the door", s }); }
-    { auto s = base(); s.room (0, 0, 0, 20, 10, 5, MatStone, MatStone, MatStone); s.src (0, 16, 5); s.lis (4, 5); Vals v; object (v, 0, 9, 0.5f, 1, 9, MatTapestry); s.apply (v); cs.push_back ({ "a hall split by a tapestry screen", s }); }
+    { auto s = base(); s.room (0, 0, 0, 20, 10, 5, MatStone, MatStone, MatStone); s.src (0, 16, 5); s.lis (4, 5); Vals v; object (v, 0, 9, 0.5f, 1, 9, MatTapestry); s.apply (v); cs.push_back ({ "a hall split by a tapestry screen", s }); s.src (0, 6, 8); s.lis (3, 3); cs.push_back ({ "the same, sound and you on one side of the screen", s }); }
     std::printf ("energy at the listener re the direct sound at 1 m, 1 kHz octave, dB, in windows of 0-80 ms, 80-300 ms, 0.3-1 s, 1-2 s, 2-4 s; then left/right and front/rear after 80 ms\n");
     auto show = [] (const char* n, const Field& f) { std::printf ("  %-26s", n); for (double e : f.e) std::printf (" %7.1f", 10 * std::log10 (e + 1e-12)); std::printf ("   L/R %+5.1f  F/R %+5.1f", 10 * std::log10 ((f.left + 1e-15) / (f.right + 1e-15)), 10 * std::log10 ((f.front + 1e-15) / (f.rear + 1e-15))); if (f.ms > 0) std::printf ("   %.0f ms, %.0f ns a bounce", f.ms, 1e6 * f.ms / (double) f.bounces); std::printf ("\n"); };
     for (auto& c : cs)
@@ -102,6 +102,7 @@ int main (int argc, char** argv)
         if (only >= 0 && &c != &cs[(size_t) only]) continue;
         std::printf ("%s\n", c.name); const Field ray = trace (c.sc, 20000, 4.0); show ("rays (20000)", ray);
         auto s = c.sc; show ("Atlas, all three off", atlas (s)); s.set (pCoupling, 100); const Field cp = atlas (s); show ("Coupling 100", cp);
+        if (&c == &cs.back()) for (int k = 1; k < 4; ++k) CHECK (std::abs (10 * std::log10 (cp.e[k] / ray.e[k])) < 7.5, "%s: window %d is %.1f dB from the rays (an object absorbs the tail)", c.name, k, 10 * std::log10 (cp.e[k] / ray.e[k]));
         if (&c == &cs[1]) for (int k = 1; k < 5; ++k) CHECK (std::abs (10 * std::log10 (cp.e[k] / ray.e[k])) < 5.5, "%s: window %d is %.1f dB from the rays", c.name, k, 10 * std::log10 (cp.e[k] / ray.e[k])); s.set (pRoutes, 3); s.set (pTailPos, 100); show ("and Routes 3, Tail Pos 100", atlas (s));
     }
     if (only >= 0) return 0;

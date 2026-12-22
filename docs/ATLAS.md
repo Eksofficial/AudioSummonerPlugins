@@ -73,4 +73,9 @@ Three new Rooms-panel controls, appended after the old parameters, so a scene sa
 | **A stone hall split by a tapestry screen** | **Atlas is 15 to 21 dB over in the first second and rings for seconds longer: an object does not absorb the tail at all** |
 
 - **Rays in the plugin?** Not now. 8000 rays cost about 10 ms an update and still spread 6 dB between seeds; 32000 cost 38 ms and spread under 2 dB. The gaps they show have plain formulas: Coupling closes the doors' one, and adding an object's surface to its room's absorption would close most of the screen's.
-- **Still open**: objects absorb nothing; Coupling 0 leaves the tail of the next room far too quiet when the doorway is off the line; Atlas's tail as a whole sits about 3 dB over the rays.
+- **Still open** (objects absorb since 1.23.0, see below): Coupling 0 leaves the tail of the next room far too quiet when the doorway is off the line; Atlas's tail as a whole sits about 3 dB over the rays.
+
+## 1.23.0: objects absorb the tail; the new main screen
+- **Objects** (`objA` in `AtlasDsp.h`, `extraAbsorb` in Hollow's `Params`): area of the sides that face into the room (a side against a wall does not count) x the material's absorption per octave band x Density^0.7 (up to 1), added to the room's absorption, so decay, level and Coupling all follow. Against the rays, the stone hall with a tapestry screen: sound and you on one side, 2 to 6 dB over in the first two seconds, like any closed room; on opposite sides about 12 dB over (it was 12 to 21), because the tail is still one field for the whole room: **a screen does not divide a room's tail.**
+- **The window** (`AtScene`, `AtWalk`, `AtHeard` in `AtlasEditor`): see VERSIONS.md. Driven with simulated clicks and drags on Linux (add, select, remove, timeline drag and insert, undo, the menu opening, fanned sources) and drawn in both skins.
+- **Wave simulation**: considered and not used. Its cost grows with about the fourth power of the highest frequency, and it starts again whenever a door or a source moves. The bass resonances of a box room have a formula, if wanted.

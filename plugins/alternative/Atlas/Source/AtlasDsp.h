@@ -39,7 +39,7 @@ namespace atl
     class Dsp
     {
     public:
-        struct SourceView { float x = 0, y = 0, z = 0; int room = kOutside; float meterDb = -120; float distance = 0; float directDb = -120; int hops = 0; bool through = false; bool active = false; };
+        struct SourceView { float x = 0, y = 0, z = 0; int room = kOutside; float meterDb = -120; float distance = 0; float directDb = -120; int hops = 0; bool through = false; bool active = false; int via[3] = { -1, -1, -1 }; };   // via: the doors it comes through, from the source to you
         struct View
         {
             float lisX = 0, lisY = 0, heading = 0, speed = 0;
@@ -49,6 +49,7 @@ namespace atl
             SourceView src[kSources];
             float roomWeight[kRN] = {};
             float outPeakDb[8] = {};
+            float limitDb = 0, keepDb = 0;                 // what the limiter and Keep Level take off now (dB, 0 or under)
             float voices = 0;
         };
 
@@ -302,11 +303,12 @@ namespace atl
             {
                 auto& o = vw.src[s]; o.x = (float) S.srcX[s]; o.y = (float) S.srcY[s]; o.z = (float) S.srcZ[s]; o.room = S.srcRoom[s];
                 o.meterDb = (float) (20.0 * std::log10 (S.meter[(size_t) s] + 1.0e-9)); o.distance = (float) S.srcDist[s]; o.directDb = (float) S.srcDirectDb[s]; o.hops = S.srcHops[s];
-                o.through = S.srcThrough[s]; o.active = S.srcOn[s] && s < S.numIn;
+                o.through = S.srcThrough[s]; o.active = S.srcOn[s] && s < S.numIn; for (int k = 0; k < 3; ++k) o.via[k] = S.srcVia[s][k];
             }
             for (int r = 0; r < kRN; ++r) vw.roomWeight[r] = (float) S.wDiffuse[r];
             for (int c = 0; c < 8; ++c) vw.outPeakDb[c] = (float) (20.0 * std::log10 (S.peak[(size_t) c] + 1.0e-9));
             vw.voices = (float) S.soundingNow;
+            vw.limitDb = (float) (20.0 * std::log10 (std::max (limiter.gainReduction(), 1.0e-6))); vw.keepDb = (float) (20.0 * std::log10 (std::max (klG, 1.0e-6)));
         }
 
     private:
@@ -348,12 +350,13 @@ namespace atl
             hollow::Engine hollow[kRN];
             std::array<std::array<float, kHollowBlock>, kRN> hollowIn {};
             std::array<std::array<float, 8 * kHollowBlock>, kRN> roomOut {};
-            std::array<std::array<float, 14>, kRN> hollowKey {};
+            std::array<std::array<float, 21>, kRN> hollowKey {};
             std::array<Voice, kVoices> voice;
             Beam beam[kSources];
             double feedG[kSources] = { 1, 1, 1, 1, 1, 1, 1, 1 }, feedLp[kSources] = {}, feedZ[kSources] = {};
             double srcX[kSources] = {}, srcY[kSources] = {}, srcZ[kSources] = {}, srcLin[kSources] = {}, srcDist[kSources] = {}, srcDirectDb[kSources] = {};
-            int srcRoom[kSources] = {}, srcHops[kSources] = {};
+            int srcRoom[kSources] = {}, srcHops[kSources] = {}, srcVia[kSources][3] = {};
+            double rObj[kRN] = {};         // 1.23.0: what the objects in each room absorb (m^2 at 1 kHz)
             bool srcOn[kSources] = {}, srcThrough[kSources] = {};
             bool roomOn[kRN] = {};
             double wDiffuse[kRN] = {}, wDiffuseT[kRN] = {};
@@ -530,11 +533,11 @@ namespace atl
 
         // the equivalent absorption area of a room (Hollow's own sum at 1 kHz, with its openness), A' = S a / (1 - a), a = min (A / S, 0.98): the reverberant field of
         // unit source power has energy 16 pi / A' (the same law Hollow's Natural level follows)
-        static double roomAbsorption (const geo::Room& R, double openness)
+        static double roomAbsorption (const geo::Room& R, double openness, double objects)
         {
             const double Sx = R.d * R.h, Sy = R.w * R.h, Sz = R.w * R.d, S = 2.0 * (Sx + Sy + Sz), fo = 0.3 * openness;
             const double aw = (1.0 - fo) * sk::room::materialAlpha7 (R.wall, 3) + fo;
-            const double A = 2.0 * Sx * aw + 2.0 * Sy * aw + Sz * ((double) sk::room::materialAlpha7 (R.floor, 3) + (double) sk::room::materialAlpha7 (R.ceil, 3));
+            const double A = 2.0 * Sx * aw + 2.0 * Sy * aw + Sz * ((double) sk::room::materialAlpha7 (R.floor, 3) + (double) sk::room::materialAlpha7 (R.ceil, 3)) + objects;
             const double a = std::min (A / S, 0.98);
             return S * a / (1.0 - a);
         }
@@ -567,14 +570,14 @@ namespace atl
                 {
                     if (S.roomOn[a] && S.wpos % (16 * kCtl) < kCtl) { hollow::View hv; S.hollow[a].fillView (hv); S.rRT[a] = std::max ({ hv.rt60[0], hv.rt60[1], hv.rt60[2] }); }   // (now and then: the reverb works it out as it runs)
                     if (S.rRT[a] <= 0.0) S.rRT[a] = 1.0;
-                    S.cGain[a] = S.roomOn[a] ? 16.0 * geo::kPi / (roomAbsorption (S.world.room[a], S.rOpen[a]) * trimInv * trimInv) : 0.0;
+                    S.cGain[a] = S.roomOn[a] ? 16.0 * geo::kPi / (roomAbsorption (S.world.room[a], S.rOpen[a], S.rObj[a]) * trimInv * trimInv) : 0.0;
                     S.cRate[a] = std::min (1.0, 13.8155 / (std::max (S.rRT[a], 0.05) * sr));
                 }
                 for (int a = 0; a < kRooms; ++a)
                 {
                     double tot = 0.0; for (int b = 0; b < kRooms; ++b) tot += Se[a][b];
                     if (tot <= 0.0) continue;
-                    const double aAbs = roomAbsorption (S.world.room[a], S.rOpen[a]), cap = 0.85 * aAbs, sc = std::min (1.0, cap / tot);
+                    const double aAbs = roomAbsorption (S.world.room[a], S.rOpen[a], S.rObj[a]), cap = 0.85 * aAbs, sc = std::min (1.0, cap / tot);
                     S.cplLoop = std::max (S.cplLoop, sc * amt * tot / aAbs);
                     for (int b = 0; b < kRooms; ++b) S.cplT[a][b] = Se[a][b] > 0.0 ? std::sqrt (sc * amt * Se[a][b] / (16.0 * geo::kPi)) * trimInv : 0.0;
                 }
@@ -721,7 +724,7 @@ namespace atl
                 const double straight = std::sqrt (geo::dist (src, lis) * geo::dist (src, lis) + dz * dz);
                 const int A = S.srcRoom[s], B = S.lisRoom;
                 geo::Route rt[2]; const int nrt = geo::findRoutes (S.world, src, A, lis, B, rt, wallScale);
-                S.srcDist[s] = straight; S.srcHops[s] = nrt > 0 ? rt[0].n : -1;
+                S.srcDist[s] = straight; S.srcHops[s] = nrt > 0 ? rt[0].n : -1; for (int k = 0; k < 3; ++k) S.srcVia[s][k] = nrt > 0 && k < rt[0].n ? rt[0].portalIdx[k] : -1;
                 double Lref = straight;
                 // an object in the way takes the room's first echoes too, by half its dB (they come by other ways, so a free-standing block takes little of them
                 // and one from wall to wall takes most)
@@ -896,8 +899,23 @@ namespace atl
                 for (int q = 0; q < kPortals; ++q) { const auto& P = S.world.portal[q]; if (P.on && (P.a == r || P.b == r)) openArea += P.area() * P.open; }
                 const float openness = isOut ? 1.0f : (float) std::clamp (openArea / (0.3 * std::max (R.wallArea(), 1.0)), 0.0, 1.0);
                 S.rOpen[r] = (double) openness;
-                const std::array<float, 14> key = isOut ? std::array<float, 14> { 1000.f, (float) outdoor, v[pOutdoorLevel], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
-                                                          : std::array<float, 14> { (float) R.w, (float) R.d, (float) R.h, (float) R.wall, (float) R.floor, (float) R.ceil, openness, v[pReverb], autoT ? 1.f : 0.f, tScale, 0, 0, 0, 0 };
+                // 1.23.0: what stands in the room absorbs its tail: the sides of each object that face into the room, by its material (less the thinner it is)
+                std::array<float, 7> objA {};
+                if (! isOut)
+                    for (int o = 0; o < kObstacles; ++o)
+                    {
+                        const auto& O = S.world.obstacle[o]; if (! O.on) continue;
+                        const double x0 = std::max (O.x, R.x), x1 = std::min (O.x1(), R.x1()), y0 = std::max (O.y, R.y), y1 = std::min (O.y1(), R.y1());
+                        if (x1 - x0 <= 1.0e-6 || y1 - y0 <= 1.0e-6) continue;
+                        const double area = R.h * ((x1 - x0) * ((O.y > R.y + 0.01) + (O.y1() < R.y1() - 0.01)) + (y1 - y0) * ((O.x > R.x + 0.01) + (O.x1() < R.x1() - 0.01)));   // (a side against a wall is hidden)
+                        const double dens = std::pow (std::clamp (O.density, 0.0, 1.0), 0.7);
+                        for (int b = 0; b < 7; ++b) objA[(size_t) b] += (float) (area * dens * sk::room::materialAlpha7 (O.mat, b));
+                    }
+                for (auto& x : objA) x = std::round (x * 50.0f) * 0.02f;   // (so moving an object about a room does not set the reverb again for a rounding error)
+                S.rObj[r] = (double) objA[3];
+                std::array<float, 21> key = isOut ? std::array<float, 21> { 1000.f, (float) outdoor, v[pOutdoorLevel], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+                                                          : std::array<float, 21> { (float) R.w, (float) R.d, (float) R.h, (float) R.wall, (float) R.floor, (float) R.ceil, openness, v[pReverb], autoT ? 1.f : 0.f, tScale, 0, 0, 0, 0 };
+                std::copy (objA.begin(), objA.end(), key.begin() + 14);
                 // 2026-12-22 (CPU): a room's reverb is set again only when what it is made of changes (it used to be set again at every parameter change, whatever changed)
                 if (key != S.hollowKey[(size_t) r])
                 {
@@ -914,6 +932,7 @@ namespace atl
                         for (int w = 0; w < 4; ++w) hp.material[w] = R.wall;
                         hp.material[4] = R.floor; hp.material[5] = R.ceil;
                         hp.natural = 1; hp.seed = 100 + r; hp.openness = openness; hp.outsideLevelDb = -60.f;
+                        for (int b = 0; b < 7; ++b) hp.extraAbsorb[b] = objA[(size_t) b];
                         hp.tailLevelDb = v[pReverb];
                         hp.autoTiming = autoT ? 1 : 0; hp.preDelayMs = autoT ? 10.f * tScale : 6.f; hp.onsetMs = autoT ? 40.f * tScale : 30.f;
                     }

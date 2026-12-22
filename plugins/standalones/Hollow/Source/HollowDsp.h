@@ -123,6 +123,7 @@ struct Params
                           sk::room::MatPlaster, sk::room::MatFlagstone, sk::room::MatWood }; // W E N S Floor Ceiling
     float occupancy = 0.0f;          // 0..1 people/furniture absorption
     float openness  = 0.0f;          // 0..1 doors/windows open (up to 30 % of the wall area)
+    float extraAbsorb[7] = {};       // m^2 of absorption that stands in the room, per octave band 125 Hz to 8 kHz (Atlas's objects; 0 everywhere else)
 
     // ---- openings / exterior ----
     float openSpeed = 0.5f;          // 0.05..5 s: time for openness to travel 0 -> 1
@@ -650,6 +651,7 @@ public:
         q.sizeScale = fin (q.sizeScale, 1.f, 0.25f, 4.f);
         for (int& m : q.material) m = std::clamp (m, 0, sk::room::kNumMaterials - 1);
         q.occupancy = fin (q.occupancy, 0.f, 0.f, 1.f);
+        for (auto& x : q.extraAbsorb) x = fin (x, 0.f, 0.f, 1.0e5f);
         q.openness  = fin (q.openness, 0.f, 0.f, 1.f);
         q.openSpeed = fin (q.openSpeed, 0.5f, 0.05f, 5.f);
         q.outsideType = std::clamp (q.outsideType, 0, kNumOutsideTypes - 1);
@@ -932,7 +934,7 @@ private:
         float rate[kB], Amid = 1.f, lossMid = 0.f;
         for (int b = 0; b < kB; ++b)
         {
-            float A = Adoor + Nocc * kPerson7[b];
+            float A = Adoor + Nocc * kPerson7[b] + p_.extraAbsorb[b];
             for (int s = 0; s < 6; ++s) A += area[s] * alpha[s][b];
             const float ab = std::min (A / S, 0.98f);
             const float loss = c / (4.f * V) * (-S * std::log (1.f - ab));
