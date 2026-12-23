@@ -376,6 +376,7 @@ namespace hrb
 
         void prepare (double sampleRate)
         {
+            for (auto* q : { &thkLp, &thkLp2, &thkSh }) q->assign (8, 0.0);   // (here, so that Play allocates nothing)
             sr = sampleRate;
             gK = 1.0 - std::exp (-1.0 / (0.01 * sr));
             for (int l = 0; l < kLayers; ++l) gT[l] = gS[l] = 1.0;
@@ -384,6 +385,7 @@ namespace hrb
             revCap = (int) (kRevMaxSec * sr) + 16;
             revPlay.assign ((size_t) (8 * revCap), 0.0f);
             revPrep.assign ((size_t) (8 * revCap), 0.0f);
+            fdnT.prepare (sr, 3.8, 99u);   // (room for the biggest ring: Play asks for it, and must not allocate)
             fdnT.prepare (sr, 2.5, 99u);
             preBuf.assign ((size_t) (0.26 * sr) + 8, 0.0);
             fdnR.prepare (sr, 2.5, 77u);

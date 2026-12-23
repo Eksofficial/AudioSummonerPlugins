@@ -199,6 +199,9 @@ namespace cfl
             compile();
         }
 
+        // Every module of the patch starts over, as after prepare(): tails, phases, dice. Any thread; the audio thread does it at its next sample.
+        void restart() { again.store (true, std::memory_order_release); }
+
         // while a Batch is alive, edits only check the patch; one plan is published when the last Batch ends (a preset or a pasted patch then makes one swap, not dozens)
         struct Batch { Graph& g; explicit Batch (Graph& x) : g (x) { ++g.batch; } ~Batch() { if (--g.batch == 0) g.flush(); } };
 
@@ -495,6 +498,7 @@ namespace cfl
             for (double& d : multi) d = 0.0;
             if (active == nullptr) return;
             const Plan& pl = *active;
+            if (again.exchange (false, std::memory_order_acq_rel)) startOver (pl);
             Val in[kMaxIn], out[kMaxOut];
                         // one fuse's signal arriving: delay compensation, the fuse's amount, the clock stretch, and mono or stereo to suit the jack
             auto fetch = [&] (int m, int t, const Plan::In& e) -> Val
@@ -740,6 +744,21 @@ namespace cfl
         int compiles = 0;
         std::atomic<const Plan*> cur { nullptr };
         std::atomic<int> activeVersion { 0 };
+        std::atomic<bool> again { false };
+        void startOver (const Plan& pl)
+        {
+            for (int k = 0; k < pl.count; ++k)
+            {
+                const int m = pl.order[k];
+                pl.mod[m]->snapParams(); pl.mod[m]->reset();
+                for (int o = 0; o < kMaxOut; ++o) vals[m][o] = held[m][o] = {};
+                for (int t = 0; t < kMaxTargets; ++t)
+                {
+                    conv[m][t] = 0.0; bs[m][t] = 0.0;
+                    if (const Plan::In& e = pl.in[m][t]; e.comp > 0 && e.dl != nullptr) { std::fill (e.dl->buf.begin(), e.dl->buf.end(), Val {}); e.dl->w = 0; }
+                }
+            }
+        }
         // audio thread
         const Plan* active = nullptr;
         Val vals[kMaxModules][kMaxOut] {}, held[kMaxModules][kMaxOut] {};

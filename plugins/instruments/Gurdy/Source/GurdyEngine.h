@@ -847,6 +847,7 @@ namespace gdy
             std::memset (pk, 0, sizeof (pk)); st = -1; stS = 0; stL = 1; stP = 0; ts = 0; tsR = 1; tsOn = false;
             lpC = 20000; hpC = 15; for (auto& f : flp) f.clear(); for (auto& f : fhp) f.clear(); cr[0] = cr[1] = 0; crc = 0;
             stX = tsX = crX = lpX = hpX = 0; smInit = false; muteState = 0; muteG = 1; bendNow = bendTarget;
+            for (auto& stem : dcOut) for (auto& d : stem) d = DcOut {};
         }
 
         void defaults()
@@ -1250,6 +1251,7 @@ namespace gdy
             }
             const std::int64_t m = rn - 1;
             const bool stOn = st >= 0;
+            const double dcK = std::exp (-TAU * 5.0 / sr);
             for (int i = 0; i < n; ++i)
             {
                 sm.vol += (p.vol - sm.vol) * aGain; sm.rv += (tRv - sm.rv) * aGain; sm.ec += (p.ec - sm.ec) * aGain; sm.cons += (p.cons - sm.cons) * aGain;
@@ -1308,6 +1310,7 @@ namespace gdy
                 // All Sound Off: down over 5 ms, the tails cleared at silence, then up again
                 if (muteState == 1) { muteG -= 1.0 / (0.005 * sr); if (muteG <= 0.0) { muteG = 0.0; muteState = 2; clearTails(); } }
                 else if (muteState == 2) { muteG += 1.0 / (0.005 * sr); if (muteG >= 1.0) { muteG = 1.0; muteState = 0; } }
+                if (! proto) { l = dcOut[stMix][0].run (l, dcK); r = dcOut[stMix][1].run (r, dcK); }   // the drive leaves a small constant offset: taken off (below 5 Hz)
                 L[off + i] = std::tanh (l * sm.vol) * muteG; R[off + i] = std::tanh (r * sm.vol) * muteG;
                 if (stems != nullptr)
                 {
@@ -1315,16 +1318,22 @@ namespace gdy
                     stems->L[stMix][off + i] = L[off + i]; stems->R[stMix][off + i] = R[off + i];
                     for (int c = 1; c < kStems; ++c)
                     {
-                        stems->L[c][off + i] = std::tanh (driveOf (sx[c][0], sm.drive, k, kn) * sm.vol);
-                        stems->R[c][off + i] = std::tanh (driveOf (sx[c][1], sm.drive, k, kn) * sm.vol);
+                        stems->L[c][off + i] = std::tanh (noDc (c, 0, driveOf (sx[c][0], sm.drive, k, kn), dcK) * sm.vol);
+                        stems->R[c][off + i] = std::tanh (noDc (c, 1, driveOf (sx[c][1], sm.drive, k, kn), dcK) * sm.vol);
                     }
                 }
             }
         }
 
+        // a one-pole DC blocker per stem and side
+        struct DcOut { double x = 0.0, y = 0.0; double run (double v, double c) { y = v - x + c * y; x = v; return y; } };
+        DcOut dcOut[kStems][2];
+        double noDc (int stem, int side, double v, double c) { return proto ? v : dcOut[stem][side].run (v, c); }
+
         void clearTails()
         {
             crypt.zero(); well.zero(); cons.zero();
+            for (auto& stem : dcOut) for (auto& d : stem) d = DcOut {};
             for (auto& f : flp) f.zero();
             for (auto& f : fhp) f.zero();
             std::memset (pk, 0, sizeof (pk)); st = -1; tsOn = false; stX = tsX = crX = 0;

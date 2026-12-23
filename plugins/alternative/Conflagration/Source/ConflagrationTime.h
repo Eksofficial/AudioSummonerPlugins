@@ -16,8 +16,8 @@ namespace cfl
         std::vector<PortDef> ins() const override { return { { "light", "Light", Sig::Gate } }; }
         std::vector<PortDef> outs() const override { return { { "tick", "Tick", Sig::Clock }, { "flame", "Flame", Sig::Control } }; }
         std::vector<ParamDef> params() const override { return { { "tempo", "Tempo", 0.4f }, { "burn", "Burn", 0.0f }, { "wind", "Wind", 0.0f }, { "beat", "Beat", 0.67f }, { "follow", "Follow", 0.25f, kOffOn, 2 } }; }
-        void prepare (double s) override { Module::prepare (s); drift.set (s, 2.0); rng.seed (99u); reset(); }
-        void reset() override { phase = 0.0; odd = false; age = 0.0; lastLight = false; wasPlaying = false; }
+        void prepare (double s) override { Module::prepare (s); drift.set (s, 2.0); reset(); }
+        void reset() override { rng.seed (99u); drift.v = drift.target = 0.5; drift.timer = 0.0; phase = 0.0; odd = false; age = 0.0; lastLight = false; wasPlaying = false; }
         static double bpmOf (double v) { return 40.0 + v * 160.0; }
         static int perBeat (double v) { static const int d[4] = { 1, 2, 4, 8 }; return d[std::clamp ((int) (v * 4.0), 0, 3)]; }
 
@@ -55,7 +55,7 @@ namespace cfl
         std::vector<PortDef> outs() const override { return { { "gate", "Gate", Sig::Gate }, { "pitch", "Pitch", Sig::Control }, { "word", "Word", Sig::Clock } }; }
         std::vector<ParamDef> params() const override { return { { "scale", "Scale", 0.0f }, { "range", "Range", 0.34f }, { "loop", "Loop", 0.75f, kOffOn, 2 }, { "rate", "Rate", stepValue (2, 4), kRateNames, 4 } }; }
         MorseModule() { setText ("SOS"); }
-        void reset() override { pos = 0; clockHigh = false; wasPlaying = false; hc.reset(); }
+        void reset() override { pos = 0; clockHigh = false; wasPlaying = false; hc.reset(); cur = 0.0; pitch = -1.0; }
 
         // message thread: the text becomes a list of units (1 = on, 0 = off), each with a letter number
         void setText (const std::string& text) override

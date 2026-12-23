@@ -306,8 +306,9 @@ namespace lot
             bus.mix (tailBus);
             if (flavour > 0 && flavAmt > 0.0) touch (bus);
             bus.scaleAll (outGain * (playT >= 0 ? fadeGain : 0.0));
-            bus.dryL = inL * dryAmt;
-            bus.dryR = inR * dryAmt;
+            const double dg = glidePass (dryAmt);
+            bus.dryL = inL * dg;
+            bus.dryR = inR * dg;
             spatial.render (bus, out);
             limiter.process (out, spatial.outputs());
         }
@@ -710,6 +711,9 @@ namespace lot
         int kind = 0, rarity = 2, numNotes = 0, nextNote = 0, flavour = 0;
         double rarityF = 2.0, flavAmt = 0.6;
         double rootRat = 1, step = 0.07, seedLv = 0.7, chimeLv = 0.6, sparkleLv = 0.5, shineLv = 0.4, subLv = 0.35, retro = 0;
+        // the dry level glides over 10 ms (it clicked when switched); the first value is taken at once
+        double passG = -1.0;
+        inline double glidePass (double to) { const double st = 100.0 / sr; if (passG < 0.0) passG = to; else passG += std::max (-st, std::min (st, to - passG)); return passG; }
         double width = 1, dryAmt = 1, outGain = 1, seedGain = 1, bits = 32768.0;
         std::array<float, MAXN> notes {};
 

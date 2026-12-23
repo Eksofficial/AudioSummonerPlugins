@@ -50,8 +50,8 @@ namespace cfl
         std::vector<PortDef> ins() const override { return { { "in", "In", Sig::Audio }, { "cv", "Time CV", Sig::Control } }; }
         std::vector<PortDef> outs() const override { return { { "out", "Out", Sig::Audio } }; }
         std::vector<ParamDef> params() const override { return { { "time", "Time", 0.5f }, { "fb", "Feedback", 0.4f }, { "tone", "Tone", 0.6f }, { "wow", "Wow", 0.0f }, { "mix", "Mix", 0.4f } }; }
-        void prepare (double s) override { Module::prepare (s); ringL.init ((int) (2.2 * s)); ringR.init ((int) (2.2 * s)); rng.seed (77u); drift.set (s, 0.6); reset(); }
-        void reset() override { ringL.clear(); ringR.clear(); lpL = lpR = 0.0; cur = -1.0; }
+        void prepare (double s) override { Module::prepare (s); ringL.init ((int) (2.2 * s)); ringR.init ((int) (2.2 * s)); drift.set (s, 0.6); reset(); }
+        void reset() override { rng.seed (77u); drift.v = drift.target = 0.5; drift.timer = 0.0; ringL.clear(); ringR.clear(); lpL = lpR = 0.0; cur = -1.0; n = 0; }
         static double secondsOf (double v) { return 0.01 * std::pow (150.0, v); }                     // 10 ms .. 1.5 s
         std::string valueText (int k, float v) const override { return k == 0 ? msText (secondsOf (v)) : k == 2 ? hzText (800.0 * std::pow (20.0, v)) : std::string(); }
         void process (const Context&, const Val* in, Val* out) override
@@ -85,7 +85,7 @@ namespace cfl
         std::vector<PortDef> outs() const override { return { { "out", "Out", Sig::Audio } }; }
         std::vector<ParamDef> params() const override { return { { "size", "Size", 0.5f }, { "decay", "Decay", 0.5f }, { "tone", "Tone", 0.6f }, { "mix", "Mix", 0.3f } }; }
         void prepare (double s) override { Module::prepare (s); fdn.prepare (s, 2.5, 5151u); reset(); }
-        void reset() override { fdn.reset(); last[0] = last[1] = last[2] = -1.0; tick = 0; }
+        void reset() override { fdn.restart(); last[0] = last[1] = last[2] = -1.0; tick = 0; }
         void process (const Context&, const Val* in, Val* out) override
         {
             if ((tick++ & 31) == 0 && (param (0) != last[0] || param (1) != last[1] || param (2) != last[2]))
@@ -111,7 +111,7 @@ namespace cfl
         std::vector<PortDef> outs() const override { return { { "out", "Out", Sig::Audio } }; }
         std::vector<ParamDef> params() const override { return { { "semi", "Pitch", 0.5f }, { "formant", "Formant", 0.5f }, { "mix", "Mix", 1.0f } }; }
         void prepare (double s) override { Module::prepare (s); engine.prepare (s); aether::Params p; p.quality = 0; p.mix = 1.0f; engine.set (p); reset(); }   // set now, so the latency is the Live one from the start
-        void reset() override { engine.reset(); lastSemi = 1e9; tick = 0; }
+        void reset() override { engine.reset(); dry.clear(); dryR.clear(); lastSemi = 1e9; lastFormant = -1.0; tick = 0; }
         int latency() const override { return engine.latency(); }
         void process (const Context&, const Val* in, Val* out) override
         {
@@ -135,10 +135,10 @@ namespace cfl
     private:
         struct Delay
         {
-            std::vector<double> buf; int pos = 0;
+            std::vector<double> buf = std::vector<double> (16384, 0.0); int pos = 0;
+            void clear() { std::fill (buf.begin(), buf.end(), 0.0); pos = 0; }
             double push (double x, int d)
             {
-                if (buf.size() < 16384) buf.assign (16384, 0.0);
                 buf[(size_t) pos] = x; const int rp = (pos - std::clamp (d, 0, 16000) + 16384) & 16383; pos = (pos + 1) & 16383; return buf[(size_t) rp];
             }
         };

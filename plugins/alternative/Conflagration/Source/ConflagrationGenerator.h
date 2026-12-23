@@ -3,6 +3,7 @@
 // The patch generator: Roll builds a patch from a seed and a style, Breed mixes two patches. Both work on a scratch Graph (never the one the audio thread
 // runs), render a second or two to be sure the result makes sound, place the cards so no cable crosses one, and hand back the patch as text. No JUCE here.
 
+#include <atomic>
 #include "ConflagrationAutoLayout.h"
 #include "ConflagrationRack.h"
 #include <cmath>
@@ -395,11 +396,13 @@ namespace cfl::gen
 
     //==========================================================================
     // Roll: `liveText` is the patch now (its locked cards stay)
-    inline Report roll (const std::string& liveText, const Options& opt, int maxTries = 10)
+    // stop: set when nobody waits for the patch any more (the window closed)
+    inline Report roll (const std::string& liveText, const Options& opt, int maxTries = 10, const std::atomic<bool>* stop = nullptr)
     {
         Report rep;
         for (int t = 0; t < maxTries; ++t)
         {
+            if (stop != nullptr && stop->load()) break;
             const unsigned seed = opt.seed + (unsigned) t * 7919u;
             Rng rng (seed);
             auto gp = std::make_unique<Graph>(); Graph& g = *gp;
@@ -445,13 +448,14 @@ namespace cfl::gen
         return true;
     }
 
-    inline Report breed (const std::string& textA, const std::string& textB, unsigned seed0, int maxTries = 10)
+    inline Report breed (const std::string& textA, const std::string& textB, unsigned seed0, int maxTries = 10, const std::atomic<bool>* stop = nullptr)
     {
         Report rep;
         Parent A, B;
         if (! readParent (A, textA) || ! readParent (B, textB)) { rep.note = "a parent would not load"; return rep; }
         for (int t = 0; t < maxTries; ++t)
         {
+            if (stop != nullptr && stop->load()) break;
             const unsigned seed = seed0 + (unsigned) t * 104729u;
             Rng rng (seed);
             const int cutA = A.maxLayer <= 1 ? 1 : 1 + rng.i (std::max (1, A.maxLayer - 1));

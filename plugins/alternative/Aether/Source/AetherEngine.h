@@ -50,6 +50,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <vector>
@@ -601,7 +602,15 @@ namespace aether
 
         struct Core
         {
-            Engine* E = nullptr;
+            // The engine this core sits in, kept as a distance and not an address: a copied engine's cores then belong to the copy
+            // (Lock Randomness copies a spare engine, and the cores went on reading the spare one's settings and sound).
+            struct Owner
+            {
+                std::ptrdiff_t off = 0;
+                void set (Engine* e) { off = reinterpret_cast<char*> (e) - reinterpret_cast<char*> (this); }
+                Engine* operator->() const { return reinterpret_cast<Engine*> (reinterpret_cast<char*> (const_cast<Owner*> (this)) + off); }
+            };
+            Owner E;
             detail::Fft fft;
             int N = 2048, ov = 4, hop = 512, K = 1024, pre = 0, counter = 0, lifterQ = 218;
             float norm = 1.0f, ownLo = 0.0f, ownHi = 1.0e9f, f0Sm = 0.0f, linkSign = 1.0f;
@@ -616,7 +625,7 @@ namespace aether
 
             void allocate (Engine* e, int maxN)
             {
-                E = e;
+                E.set (e);
                 fft.allocate (maxN);
                 win.assign ((size_t) maxN, 0.0f);
                 for (auto& r : acc) r.assign ((size_t) kRing, 0.0f);

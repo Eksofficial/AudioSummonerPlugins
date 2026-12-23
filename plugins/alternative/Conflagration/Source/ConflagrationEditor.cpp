@@ -261,7 +261,7 @@ PatchCanvas::PatchCanvas (cfl::Graph& g, ConflagrationLnf& look) : graph (g), ln
     startTimerHz (30);
 }
 
-PatchCanvas::~PatchCanvas() { stopTimer(); }
+PatchCanvas::~PatchCanvas() { stopTimer(); rollStop = true; if (roller.joinable()) roller.join(); }
 
 // every cord is a damped spring (about 1.6 swings a second, gone in two or three seconds); the bend goes to the audio thread
 void PatchCanvas::stepRopes()
@@ -1687,11 +1687,12 @@ void PatchCanvas::roll (cfl::gen::Style style, int size, unsigned seed)
     const std::string live = graph.saveText();
     say (juce::String ("Rolling a ") + cfl::gen::styleName (style) + " patch...");
     juce::Component::SafePointer<PatchCanvas> self (this);
-    std::thread ([self, live, o, style]
+    if (roller.joinable()) roller.join();
+    roller = std::thread ([this, self, live, o, style]
     {
-        const auto r = cfl::gen::roll (live, o);
+        const auto r = cfl::gen::roll (live, o, 10, &rollStop);
         juce::MessageManager::callAsync ([self, r, style] { if (self != nullptr) self->applyRolled (r, juce::String ("Rolled a ") + cfl::gen::styleName (style) + " patch"); });
-    }).detach();
+    });
 }
 
 void PatchCanvas::breedWith (int presetIndex, const std::string& otherText)
@@ -1701,7 +1702,8 @@ void PatchCanvas::breedWith (int presetIndex, const std::string& otherText)
     const unsigned seed = 1u + (unsigned) juce::Random::getSystemRandom().nextInt (999999);
     say ("Breeding...");
     juce::Component::SafePointer<PatchCanvas> self (this);
-    std::thread ([self, live, presetIndex, otherText, seed]
+    if (roller.joinable()) roller.join();
+    roller = std::thread ([this, self, live, presetIndex, otherText, seed]
     {
         std::string other = otherText;
         if (presetIndex >= 0)
@@ -1709,9 +1711,9 @@ void PatchCanvas::breedWith (int presetIndex, const std::string& otherText)
             auto gp = std::make_unique<cfl::Graph>(); gp->prepare (48000.0);
             cfl::loadStarterRaw (*gp, presetIndex); other = gp->saveText();
         }
-        const auto r = cfl::gen::breed (live, other, seed);
+        const auto r = cfl::gen::breed (live, other, seed, 10, &rollStop);
         juce::MessageManager::callAsync ([self, r] { if (self != nullptr) self->applyRolled (r, "Bred a new patch from the two"); });
-    }).detach();
+    });
 }
 
 void PatchCanvas::clearPatch() { locks.clear(); graph.removeAll(); say ("Patch cleared."); }

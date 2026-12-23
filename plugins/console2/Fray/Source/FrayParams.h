@@ -95,7 +95,7 @@ namespace fry
         sk::cont   ("follow", "Follow",          -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::choice ("order",  "Order",           kOrderNames, 0),
         sk::cont   ("seed",   "Seed",            1.0f, 999.0f, 1.0f, 1.0f, 0, ""),
-        sk::toggle ("lfe",    "Process the LFE", false),
+        sk::toggle ("lfeOn",    "Process the LFE", false),
         sk::toggle ("delta",  "Delta Listen",    false),
         sk::cont   ("health", "Health",          0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("hdrive", "Health Drive",    0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),

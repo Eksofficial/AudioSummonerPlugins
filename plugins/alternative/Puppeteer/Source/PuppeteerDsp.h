@@ -116,6 +116,13 @@ namespace ppt
             if (++ctl >= sk::link::kSub) { ctl = 0; control (sk::link::kSub); }
         }
 
+        // 5.1 and 7.1: every channel through untouched (they were folded to the front pair)
+        void processMulti (const double* in, int numIn, double* out)
+        {
+            process (in[0], numIn > 1 ? in[1] : in[0], out);
+            for (int c = 2; c < sk::MaxOut; ++c) out[c] = c < numIn ? in[c] : 0.0;
+        }
+
         void fillView (View& v) const
         {
             for (int s = 0; s < kNumSources; ++s) v.value[s] = val[(size_t) s];

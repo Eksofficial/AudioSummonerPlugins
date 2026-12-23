@@ -11,7 +11,7 @@
    "Sigils"
   ],
   [
-   "50",
+   "70",
    "presets"
   ],
   [
@@ -307,7 +307,7 @@
   {
    "title": "Presets and version 1.23.1",
    "paras": [
-    "**50 presets** ship with Conflux 1.23.1."
+    "**70 presets** ship with Conflux 1.23.1."
    ],
    "bullets": [
     "Init",

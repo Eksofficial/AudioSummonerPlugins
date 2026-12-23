@@ -20,6 +20,7 @@ struct VaneTraits
     static const sk::ParamInfo* params() { return vne::kParams; }
     static const std::vector<sk::Preset>& presets() { return vne::presets(); }
     static const char* presetGroups() { return vne::presetGroups(); }
+    static const char* oldId (const char* id) { return id != nullptr && juce::String (id) == "lfeOn" ? "lfe" : nullptr; }   // (the kit has a parameter called "lfe" too: a host moved that one)
     static const char* name() { return "Vane"; }
     static double tailSeconds() { return 1.5; }    // a Comb filter rings
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);

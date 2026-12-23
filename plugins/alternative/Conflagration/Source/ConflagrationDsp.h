@@ -19,7 +19,7 @@ namespace cfl
 
         Dsp() : sh (std::make_shared<Graph>()) {}
         Dsp (const Dsp&) = default;
-        Dsp& operator= (const Dsp& o) { if (this != &o) { bpm = o.bpm; } sinceBlock = 0; level = 0.0; return *this; }   // the patch stays
+        Dsp& operator= (const Dsp& o) { if (this != &o) { bpm = o.bpm; sh->restart(); reset(); } sinceBlock = 0; return *this; }   // the patch stays; its modules start over, so a locked play repeats
 
         void prepare (double sampleRate)
         {

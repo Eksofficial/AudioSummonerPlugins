@@ -6,7 +6,7 @@
 
 ## What it is
 
-A surround filter: Conflagration's Filter (OTA, Ladder, Comb and Formant; low-pass, high-pass, band-pass and notch) on every channel of the track, each speaker with its own cutoff. Dark behind you, tilted to one side, or an Orbit: a bright spot that travels round the room, free or with the song. Drag a speaker's dot on the room screen; with Orbit Sync on, the Orbit Rate dial becomes the length of one turn. Mono, stereo, 5.1 and 7.1; 24 presets.
+A surround filter: Conflagration's Filter (OTA, Ladder, Comb and Formant; low-pass, high-pass, band-pass and notch) on every channel of the track, each speaker with its own cutoff. Dark behind you, tilted to one side, or an Orbit: a bright spot that travels round the room, free or with the song. Drag a speaker's dot on the room screen; with Orbit Sync on, the Orbit Rate dial becomes the length of one turn. Mono, stereo, 5.1 and 7.1; 48 presets.
 
 
 ## Install

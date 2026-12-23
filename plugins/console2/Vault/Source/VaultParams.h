@@ -52,7 +52,7 @@ namespace vlt
         sk::choice ("shimpitch", "Shimmer Pitch", kPitchNames, 0),
         sk::toggle ("wetonly", "Wet Only",     false),
         sk::cont   ("seed",    "Room Seed",    1.0f, 999.0f, 1.0f, 1.0f, 0, ""),
-        sk::toggle ("lfe",     "Reverb the LFE", false),
+        sk::toggle ("lfeOn",     "Reverb the LFE", false),
         sk::cont   ("morph",   "Morph A to B", 0.0f, 100.0f, 0.1f, 0.0f, 1, "%"),
         sk::cont   ("travel",  "Travel Time",  0.2f, 30.0f, 0.01f, 3.0f, 2, "s", 3.0f),
         sk::cont   ("door",    "Door Muffle",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
