@@ -783,11 +783,10 @@ loud-and-close OTT sound, with a Pull that brews it into your sound. Mono, stere
 - Presets: House Blend, Gentle Crema, Morning Cup, Voice Forward, Drum Bus Glue, Pad Shimmer, Ristretto, Double Shot, Lungo, Sci-fi Grit, Riser Lift, Impact Bloom, UI Crisp.
 - Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips/Crema/Source plugins/cantrips/Crema/tests/t_crema.cpp -o t_crema && ./t_crema`
 
-## Blinkstep (cantrips3, 2026-12-15)
-A stutter and gate auto-panner for game and cinematic sounds (a Rite, free, wide Hand layout like Reaver; full description in `docs/BLINKSTEP.md`). One mode at a time:
-Stutter repeats a slice of the sound (Trigger: Grid, Free, Hits, MIDI, Hand; Roll, pitch steps or tape ramp, Reverse, colours Clean / Tape / Digital / Filter / Ring)
-or Gate chops it in a step pattern; either way each event lands at a new place on a path round the listener (stereo, 5.1, 7.1). It takes MIDI notes (Trigger MIDI)
-and renders game takes from a dropped sound: several seeds, an intensity ladder, keep length or loop, stereo and mono, matched to a loudness.
+## Blinkstep (cantrips3, redesigned in 0.6.0; full description in `docs/BLINKSTEP.md`)
+A playback buffer that fails (a Rite 2.0, free): one Damage dial from a rare glitch to total collapse, over a disc of 16 sectors that turns in time with the song. Four failures
+weighed against each other: Skip (stuck loops, ratchets, jumps back), Drag (tape stops, slews, intervals, reverse, scrubs), Drop (gaps, lost packets, hanging frames), Corrupt
+(crush, scramble, the wrong decoder). Every jump can be thrown round the listener (stereo, 5.1, 7.1). NEW SEED, KEEP, FREEZE, GLITCH, MIDI notes, and game takes (seeds, a Damage ladder, loops).
 Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Blinkstep/Source plugins/cantrips3/Blinkstep/tests/t_blinkstep.cpp -o t_bks && ./t_bks`
 
 ## Trim - gain, polarity and mid/side, with no latency (cantrips3, 2026-12-21)

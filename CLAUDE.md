@@ -49,7 +49,7 @@ Tune from my listening notes:
 
 Still to build or decide:
 - Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling).
-- Blinkstep: a drawn path, per-step gate levels, Build curve, Auto-pan sync and shape, one-channel mono files. Crema: per-band thresholds, a sidechain.
+- Blinkstep 0.6.0 (redesigned; `docs/BLINKSTEP.md`): tune the failures, Ticks, preset levels and the Damage curve. Crema: per-band thresholds, a sidechain.
 - The kit has no sidechain bus yet (wanted by the Prism duck, the Reckoner detector and Crema).
 - Free or paid: Colosseum, Scour, Forged, Gurdy. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
 - Conflagration is meant to be paid (product 54), but its key is off while testing: restore the `product` line in `ConflagrationProcessor.h`.

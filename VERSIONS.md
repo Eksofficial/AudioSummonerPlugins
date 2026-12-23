@@ -106,7 +106,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Forged | 0.7.3 |
 | | | Pestilence | 0.7.3 |
 | | | Carrion | 0.8.3 |
-| | | Blinkstep | 0.5.1 |
+| | | Blinkstep | 0.6.0 |
 | | | Crema | 1.1.2 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.5.3 |
@@ -123,6 +123,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Blinkstep 0.6.0 (2026-12-23): a playback buffer that fails
+- Redesigned from the engine to the window (Rite 2.0): a disc of 16 sectors that skips, drags, drops data and corrupts it. One Damage dial goes from a rare glitch to total collapse; turning it up keeps the glitches you hear and adds more.
+- Skip, Drag, Drop and Corrupt weights, Clock (synced or free), Start On (Clock, Hits, MIDI), Throw, Ticks, Mix; NEW SEED, KEEP, FREEZE, GLITCH; MIDI notes pick the failure. 27 new presets.
+- Takes are simpler: 4 or 8 seeds or a Damage Ladder, seamless loops, mono, loudness.
+- Removed: Gate mode, drawn paths and steps, SHAPES, Build, Follow, Tail, Hands Off, Air, the Tape, Filter Step and Ring colours, Dry/Wet mode, Export Both.
+- Sessions from before 0.6.0 open on the Default preset with their seed, kept sound, Output and Ceiling; user presets from before no longer apply.
 
 ### SirLongbody 1.16.0 (2026-12-23): recordings trim themselves and do not click
 - **ARM INPUT** cuts the silence at both ends of a take: under -54 dB of its peak or within 6 dB of the track's noise, keeping 5 ms before the sound and 20 ms after it (the start was not trimmed after the take, and 50 ms stayed at the end). A quiet blip that set the recording off early is cut with the silence behind it.
