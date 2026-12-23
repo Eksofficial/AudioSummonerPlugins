@@ -52,6 +52,7 @@
 #include <vector>
 
 #define LTG_HAS_SOURCE 1
+#define LTG_HAS_SINGER 1  // 1.20: Singer and Singer Size (the Cantor at 0 is the old sound)
 #define LTG_HAS_PAGE2 1   // 1.9: Choir Spread, Vault Pre-delay, Machine Tone, Glitch types (every default is the old sound)
 
 namespace ltg
@@ -77,6 +78,37 @@ namespace ltg
     inline const Vowel kVowelTab[kVowels] = {
         { 730, 1090, 2440 }, { 530, 1840, 2480 }, { 270, 2290, 3010 }, { 570, 840, 2410 },
         { 300, 870, 2240 }, { 660, 1720, 2410 }, { 400, 1400, 2500 }, { 850, 1250, 2700 } };
+
+    // 1.20: who sings the generated voice (pSinger, pSingerSize). It used to be one singer in every preset: one saw, one vowel table.
+    // Cantor is that singer, untouched. Every number is glided when the singer changes, so a switch morphs instead of clicking.
+    struct SingerDef
+    {
+        double size;                 // formant scale: below 1 a bigger throat, above 1 a smaller one
+        double saw, pulse, square;   // the throat's buzz
+        double breath;               // noise through the same vowels
+        double ring, ringRatio;      // the buzz times a sine at this ratio of the note: inharmonic, a bell or a sheet of iron
+        double flutRate, flutDepth;  // a beat in the loudness (Hz, 0 to 1)
+        double vibRate, vibCents;
+        double q, q2;                // sharpness of all formants, and of the second one on top
+        double g2, g3;               // level of the second and third formants against the Cantor's
+        double glide;                // 1 = the Cantor's vowel glide, lower is slower and slurred
+        double trimC, trimH, trimV;  // level of the cant, the choir and the chant against the Cantor's (set by tests/t_singer.cpp trim)
+        int vowel[8];                // which vowel stands for each of the eight
+        int choir[4];                // the choir's slow round of vowels
+    };
+    constexpr int kSingerN = 8;
+    inline constexpr SingerDef kSingerDefs[kSingerN] =
+    {
+        //            size  saw  pulse square breath ring ratio  flutter     vibrato    q    q2    g2    g3  glide  trims
+        /* Cantor   */ { 1.00, 1.0, 0.0, 0.0,  0.0, 0.0, 1.41,  0.0, 0.0,  0.0,  0.0, 1.0, 1.0, 1.0, 1.0, 1.0,  1.0, 1.0, 1.0, { 0, 1, 2, 3, 4, 5, 6, 7 }, { 0, 3, 4, 1 } },
+        /* Colossus */ { 0.60, 0.5, 0.7, 0.0,  0.0, 0.0, 1.41,  0.0, 0.0,  0.0,  0.0, 1.1, 1.0, 1.1, 0.7, 0.35, 1.71, 1.72, 0.63, { 3, 0, 4, 3, 4, 7, 3, 0 }, { 0, 3, 4, 3 } },
+        /* Hollow   */ { 0.85, 0.0, 0.0, 1.0,  0.0, 0.0, 1.41,  0.0, 0.0,  0.0,  0.0, 1.7, 1.0, 0.3, 0.12,0.6,  2.00, 2.50, 0.97, { 4, 3, 4, 3, 4, 4, 3, 4 }, { 4, 3, 4, 4 } },
+        /* Cherub   */ { 1.42, 0.3, 0.8, 0.0,  0.0, 0.0, 1.41,  0.0, 0.0,  5.6, 38.0, 1.0, 1.0, 1.1, 0.9, 1.3,  1.24, 1.24, 0.93, { 2, 1, 2, 5, 6, 1, 2, 0 }, { 2, 1, 0, 1 } },
+        /* Husk     */ { 1.15, 0.35,0.0, 0.5,  0.14,0.0, 1.41,  3.2, 0.55, 0.0,  0.0, 0.6, 1.0, 0.8, 0.2, 0.8,  2.87, 3.37, 1.15, { 7, 1, 6, 7, 6, 5, 6, 7 }, { 7, 6, 5, 6 } },
+        /* Locust   */ { 1.18, 0.0, 1.0, 0.0,  0.0, 0.0, 1.41, 21.0, 0.6,  0.0,  0.0, 1.6, 1.0, 1.5, 0.9, 1.6,  1.32, 1.28, 0.74, { 2, 5, 2, 1, 6, 5, 2, 1 }, { 5, 2, 1, 6 } },
+        /* Iron     */ { 0.95, 0.6, 0.0, 0.5,  0.0, 1.0, 2.76,  0.0, 0.0,  0.0,  0.0, 1.3, 1.0, 1.1, 0.8, 2.5,  2.46, 2.47, 0.66, { 0, 7, 1, 0, 6, 5, 6, 7 }, { 7, 6, 1, 0 } },
+        /* Overtone */ { 0.90, 1.0, 0.0, 0.0,  0.0, 0.0, 1.41,  0.0, 0.0,  4.0, 10.0, 0.9, 4.0, 3.2, 0.25,0.45, 0.86, 0.80, 0.46, { 4, 6, 2, 3, 1, 4, 6, 3 }, { 4, 3, 6, 1 } },
+    };
 
     // intervals (semitones) of each scale
     inline constexpr int kScaleN[5] = { 1, 2, 3, 4, 4 };
@@ -241,6 +273,8 @@ namespace ltg
             slam.reset();
             for (auto& b : anBp) b.reset();
             for (auto& c : carBp) for (auto& b : c) b.reset();
+            for (auto& c : sgBp) for (auto& b : c) b.reset();
+            sgFlPh = sgViPh = sgRingC = sgRingV = 0.0; sgRingH.fill (0.0); sgNz.fill (0.0);
             for (auto& e : bandEnv) e.v = 0.0;
             envFast.v = envSlow.v = 0.0; peak = 0.0;
             for (auto& r : combRing) r.clear();
@@ -260,7 +294,7 @@ namespace ltg
             for (auto& p : hph) p = 0.0;
             cphL = cphR = 0.0; ringPh = 0.0;
             crushL = crushR = 0.0; crushPh = 0.0;
-            pin = pw = 0.0; agc = 1.0;
+            pin = pw = pwHi = 0.0; agc = 1.0;
             gActive = false; gEnv = 0.0; gW = 0; gPos = 0; gLeft = 0; gCount = (int) (0.2 * sr);
             dcS.fill (0.0);
             outLvl = inLvl = 0.0; vocView = cantView = choirView = 0.0;
@@ -288,6 +322,7 @@ namespace ltg
         int testMute = 0;
         double testAgc = 0.0;
         double agcGain() const { return agc; }
+        void singerNow (double& breath, double& size) const { breath = sg.breath; size = sg.size; }   // where the glide is now
 
         void setOutput (sk::OutMode m, double lfe)
         {
@@ -490,8 +525,36 @@ namespace ltg
                         carL += yl * combNorm; carR += yr * combNorm;
                     }
                 }
+                // 1.20: another singer: the synth part of the chant gets that throat's buzz and goes through bands moved to its size
+                double sgL = 0.0, sgR = 0.0;
+                if (sgOn)
+                {
+                    sgRingV += sg.ringRatio * rootHz / sr; sgRingV -= std::floor (sgRingV);
+                    if (carrierType == 3)
+                    {   // Comb Noise is mostly hiss: another singer keeps a little of it over a hollow buzz on the same notes
+                        double bL = 0.0, bR = 0.0;
+                        for (int i = 0; i < kOsc; ++i)
+                        {
+                            const double a = slotA[(size_t) i], dt = slotInc[(size_t) i];
+                            if (a < 1.0e-5) continue;
+                            double p = ph[(size_t) i] + dt; if (p >= 1.0) p -= 1.0;
+                            ph[(size_t) i] = p;
+                            const double o = pulseOsc (p, dt, 0.5) * a;
+                            bL += o * slotGl[(size_t) i]; bR += o * slotGr[(size_t) i];
+                        }
+                        const double h = 1.0 - 0.75 * sgW;
+                        carL = carL * h + bL * sgW; carR = carR * h + bR * sgW;
+                    }
+                    const double rg = sg.ring * std::sin (sk::twoPi * sgRingV) * 1.41, bk = 1.0 - 0.75 * sg.breath;
+                    sgNz[0] += (sgRng.bip() - sgNz[0]) * aTone; sgNz[1] += (sgRng.bip() - sgNz[1]) * aTone;   // (breath is dull air, not white noise)
+                    carL = (carL + (carL * rg - carL * sg.ring) * 0.8) * bk + sgNz[0] * sg.breath * 0.6;
+                    carR = (carR + (carR * rg - carR * sg.ring) * 0.8) * bk + sgNz[1] * sg.breath * 0.6;
+                    sgL = carL * kGen * sgW * sg.trimV * sgFlut; sgR = carR * kGen * sgW * sg.trimV * sgFlut;
+                    carL *= 1.0 - sgW; carR *= 1.0 - sgW;
+                }
                 carL = carL * kGen + selfCar; carR = carR * kGen + selfCar;
-                const double nzL = rngN.bip() * kGen, nzR = rngN.bip() * kGen;
+                const double sib = kGen * (1.0 - 0.65 * sgW);   // 1.20: less hiss in the consonants of every singer but the Cantor
+                const double nzL = rngN.bip() * sib, nzR = rngN.bip() * sib;
                 const double hiNoise = 0.7 + 0.3 * sibilant;
                 for (int b = 0; b < kBands; ++b)
                 {
@@ -500,6 +563,12 @@ namespace ltg
                     const double w = wn[(size_t) b] * hiNoise;
                     vL += carBp[0][(size_t) b].process (carL * (1.0 - w) + nzL * w * 0.6) * e;
                     vR += carBp[1][(size_t) b].process (carR * (1.0 - w) + nzR * w * 0.6) * e;
+                    if (sgOn)
+                    {
+                        const double t = e * sgTilt[(size_t) b];
+                        vL += sgBp[0][(size_t) b].process (sgL * (1.0 - w)) * t;
+                        vR += sgBp[1][(size_t) b].process (sgR * (1.0 - w)) * t;
+                    }
                 }
                 vL *= kTrimV; vR *= kTrimV;
             }
@@ -517,10 +586,12 @@ namespace ltg
             {
                 cphL += incL; if (cphL >= 1.0) cphL -= 1.0;
                 cphR += incR; if (cphR >= 1.0) cphR -= 1.0;
-                const double sL = sawOsc (cphL, incL) * 0.6 * kGen + selfCar + dn, sR = sawOsc (cphR, incR) * 0.6 * kGen + selfCar + dn;
+                double bzL = sawOsc (cphL, incL), bzR = sawOsc (cphR, incR);
+                if (sgOn) { sgRingC += sg.ringRatio * incL; sgRingC -= std::floor (sgRingC); const double rg = std::sin (sk::twoPi * sgRingC); bzL = throat (cphL, incL, bzL, rg) * sg.trimC; bzR = throat (cphR, incR, bzR, rg) * sg.trimC; }   // (the trim is for this buzz only: your own voice sings the cant at its own level)
+                const double sL = bzL * 0.6 * kGen + selfCar + dn, sR = bzR * 0.6 * kGen + selfCar + dn;
                 const double amp = sylEnv * loudSm * vowelAmp;
-                cL = (cf[0][0].bp (sL, cC1) + 0.7 * cf[0][1].bp (sL, cC2) + 0.4 * cf[0][2].bp (sL, cC3)) * amp;
-                cR = (cf[1][0].bp (sR, cC1) + 0.7 * cf[1][1].bp (sR, cC2) + 0.4 * cf[1][2].bp (sR, cC3)) * amp;
+                cL = (cf[0][0].bp (sL, cC1) + 0.7 * sg.g2 * cf[0][1].bp (sL, cC2) + 0.4 * sg.g3 * cf[0][2].bp (sL, cC3)) * amp;
+                cR = (cf[1][0].bp (sR, cC1) + 0.7 * sg.g2 * cf[1][1].bp (sR, cC2) + 0.4 * sg.g3 * cf[1][2].bp (sR, cC3)) * amp;
                 if (conEnv > 0.0)
                 {
                     const double cn = conSvf.bp (rngN.bip(), cConC) * conEnv * conGain * loudSm * kGen;
@@ -540,12 +611,14 @@ namespace ltg
                     double p = hph[(size_t) i] + hInc[(size_t) i];
                     if (p >= 1.0) p -= 1.0;
                     hph[(size_t) i] = p;
-                    const double o = sawOsc (p, hInc[(size_t) i]) * (i < 4 ? 1.0 : 0.45);
+                    double o = sawOsc (p, hInc[(size_t) i]);
+                    if (sgOn) { double& rp = sgRingH[(size_t) i]; rp += sg.ringRatio * hInc[(size_t) i]; rp -= std::floor (rp); o = throat (p, hInc[(size_t) i], o, std::sin (sk::twoPi * rp)); }
+                    o *= (i < 4 ? 1.0 : 0.45);
                     aL += o * hGl[(size_t) i]; aR += o * hGr[(size_t) i];
                 }
                 aL = aL * 0.35 + dn; aR = aR * 0.35 + dn;
-                hL = (hf[0][0].bp (aL, hC1) + 0.8 * hf[0][1].bp (aL, hC2) + 0.5 * hf[0][2].bp (aL, hC3)) * chEnv * kTrimH;
-                hR = (hf[1][0].bp (aR, hC1) + 0.8 * hf[1][1].bp (aR, hC2) + 0.5 * hf[1][2].bp (aR, hC3)) * chEnv * kTrimH;
+                hL = (hf[0][0].bp (aL, hC1) + 0.8 * sg.g2 * hf[0][1].bp (aL, hC2) + 0.5 * sg.g3 * hf[0][2].bp (aL, hC3)) * chEnv * kTrimH * sg.trimH;
+                hR = (hf[1][0].bp (aR, hC1) + 0.8 * sg.g2 * hf[1][1].bp (aR, hC2) + 0.5 * sg.g3 * hf[1][2].bp (aR, hC3)) * chEnv * kTrimH * sg.trimH;
             }
 
             //---------------- sub-octave ----------------
@@ -600,6 +673,7 @@ namespace ltg
 
             //---------------- 1.9 machine tone: a tilt around 1.2 kHz on the machine voice (exactly off at 0) ----------------
             tlL += (bL - tlL) * aTone; tlR += (bR - tlR) * aTone;
+            { const double hi = 0.5 * (bL - tlL + bR - tlR); pwHi += (hi * hi - pwHi) * pK; }
             if (std::abs (sTone) > 1.0e-4)
             {
                 const double g = 0.6 * sTone;
@@ -667,6 +741,74 @@ namespace ltg
         }
 
     private:
+        // 1.20: the buzz of a singer's throat from one oscillator phase (saw is that phase's saw, already made)
+        inline double throat (double ph1, double dt, double saw, double ringSine)
+        {
+            double o = saw * sg.saw;
+            if (sg.pulse > 1.0e-4) o += pulseOsc (ph1, dt, 0.14) * sg.pulse * 0.9;
+            if (sg.square > 1.0e-4) o += pulseOsc (ph1, dt, 0.5) * sg.square * 0.7;
+            if (sg.ring > 1.0e-4) o += sg.ring * (o * ringSine * 1.41 - o) * 0.8;
+            if (sg.breath > 1.0e-4) o += sgRng.bip() * sg.breath * 0.9;
+            return o * sgFlut;
+        }
+
+        // the singer's numbers glide to the chosen one; for the Cantor at size 0 everything below is exactly the older engine
+        void singerControl()
+        {
+            const int n = juceClampInt ((int) std::lround (prm[pSinger]), 0, kSingerN - 1);
+            const SingerDef& d = kSingerDefs[n];
+            const double k = snap ? 1.0 : 0.07;
+            const double size = d.size * std::pow (2.0, -0.6 * prm[pSingerSize] * 0.01);
+            double* a[] = { &sg.saw, &sg.pulse, &sg.square, &sg.breath, &sg.ring, &sg.ringRatio, &sg.flutRate, &sg.flutDepth, &sg.vibRate, &sg.vibCents, &sg.q, &sg.q2, &sg.g2, &sg.g3, &sg.glide, &sg.trimC, &sg.trimH, &sg.trimV, &sg.size };
+            const double t[] = { d.saw, d.pulse, d.square, d.breath, d.ring, d.ringRatio, d.flutRate, d.flutDepth, d.vibRate, d.vibCents, d.q, d.q2, d.g2, d.g3, d.glide, d.trimC, d.trimH, d.trimV, size };
+            bool there = true;
+            for (int i = 0; i < 19; ++i)
+            {
+                *a[i] += (t[i] - *a[i]) * k;
+                if (std::abs (*a[i] - t[i]) < 1.0e-4) *a[i] = t[i]; else there = false;
+            }
+            for (int i = 0; i < 8; ++i) sg.vowel[i] = d.vowel[i];
+            for (int i = 0; i < 4; ++i) sg.choir[i] = d.choir[i];
+            const bool plain = n == 0 && std::abs (size - 1.0) < 1.0e-9;
+            sgW += ((plain ? 0.0 : 1.0) - sgW) * k;
+            if (plain && sgW < 1.0e-4) sgW = 0.0;
+            const bool was = sgOn;
+            sgOn = ! plain || ! there || sgW > 0.0;
+            if (! sgOn) { sgFlut = 1.0; sgVib = 0.0; return; }
+            if (! was) for (auto& c : sgBp) for (auto& b : c) b.reset();
+            if (! was || std::abs (sg.size - sgSizeApplied) > 1.0e-4 || voiceApplied != sgVoiceApplied)
+            {
+                sgSizeApplied = sg.size; sgVoiceApplied = voiceApplied;
+                for (int b = 0; b < kBands; ++b)
+                    for (int c = 0; c < 2; ++c) sgBp[(size_t) c][(size_t) b].bandpass (sr, std::min (fc[(size_t) b] * sg.size, sr * 0.42), 4.5);
+            }
+            // the chant leans the way the singer's formants do, and rings in the singer's own chest (the first vowel of the choir round)
+            const Vowel& body = kVowelTab[sg.choir[0]];
+            const double bf[3] = { body.f1 * sg.size, body.f2 * sg.size, body.f3 * sg.size }, bg[3] = { 1.0, 0.8 * sg.g2, 0.6 * sg.g3 };
+            for (int b = 0; b < kBands; ++b)
+            {
+                const double f = fc[(size_t) b] * sg.size, m2 = ss (700.0, 1400.0, f), m3 = ss (1900.0, 2800.0, f);
+                double peakG = 0.0;
+                for (int i = 0; i < 3; ++i) { const double o = std::log2 (f / bf[i]) / 0.42; peakG += std::min (1.6, bg[i]) * std::exp (-0.5 * o * o); }
+                const double tg = std::pow (sg.g2, m2 * (1.0 - m3)) * std::pow (sg.g3, m3) * (0.45 + 1.6 * peakG);
+                sgTilt[(size_t) b] = was ? sgTilt[(size_t) b] + (tg - sgTilt[(size_t) b]) * k : tg;
+            }
+            sgFlPh += sg.flutRate * kCtl / sr; sgFlPh -= std::floor (sgFlPh);
+            sgViPh += sg.vibRate * kCtl / sr; sgViPh -= std::floor (sgViPh);
+            sgFlut = 1.0 - sg.flutDepth * (0.5 - 0.5 * std::cos (sk::twoPi * sgFlPh));
+            sgVib = sg.vibCents * 0.01 * std::sin (sk::twoPi * sgViPh);
+        }
+
+        SingerDef sg = kSingerDefs[0];
+        bool sgOn = false;
+        double sgW = 0.0, sgSizeApplied = 1.0, sgFlPh = 0.0, sgViPh = 0.0, sgFlut = 1.0, sgVib = 0.0, sgRingC = 0.0, sgRingV = 0.0;
+        int sgVoiceApplied = -1;
+        std::array<double, 8> sgRingH {};
+        std::array<double, 2> sgNz {};
+        std::array<double, kBands> sgTilt {};
+        std::array<std::array<sk::Biquad, kBands>, 2> sgBp;
+        sk::Rng sgRng;
+
         static constexpr int kCtl = 32;
         // engine trims, calibrated offline so each voice alone sits near the level of the input
         static constexpr double kTrimV = 1.5, kTrimC = 1.0, kTrimH = 1.0, kTrimD = 0.35, kRevIn = 0.3;
@@ -823,6 +965,7 @@ namespace ltg
         void seedStreams()
         {
             rngN.seed (curSeed * 40503u + 5u);
+            sgRng.seed (curSeed * 30011u + 17u);
             grng.seed (curSeed * 69069u + 11u);
         }
 
@@ -897,7 +1040,10 @@ namespace ltg
                             gLfsr = (gLfsr >> 1) | (bit << 15);
                             gBit = (gLfsr & 1u) ? 1.0 : -1.0;
                         }
-                        const double a = std::sqrt (std::max (pw, 0.0)) * 1.0;
+                        // 1.20: pw is the machine's level before the level match, so without agc the burst came out up to 16 times too loud;
+                        // and full-band bits at the voice's own level still sting, so they sit 9 dB under it,
+                        // and lower still when most of that level is sub (pwHi: what the voice has above about 1.2 kHz)
+                        const double a = std::min (std::sqrt (std::max (pw, 0.0)) * agc * 0.35, 1.5 * std::sqrt (std::max (pwHi, 0.0)));
                         eL = eR = gBit * a;
                         break;
                     }
@@ -1046,6 +1192,8 @@ namespace ltg
             }
             carrierType = juceClampInt ((int) std::lround (P (pCarrier)), 0, 3);
 
+            singerControl();
+
             // the note
             const int key = juceClampInt ((int) std::lround (P (pRoot)), 0, 11);
             const int oct = juceClampInt ((int) std::lround (P (pOctave)), 1, 4);
@@ -1093,7 +1241,7 @@ namespace ltg
                     slotLfoPh[(size_t) i] += slotLfoRate[(size_t) i] * kCtl / sr;
                     slotLfoPh[(size_t) i] -= std::floor (slotLfoPh[(size_t) i]);
                     const double drift = std::sin (sk::twoPi * slotLfoPh[(size_t) i]) * 4.0 * loose;
-                    const double st = kScaleInt[scale][note] + wanderSt * 0.8 + (cents * spread + drift) * 0.01;
+                    const double st = kScaleInt[scale][note] + wanderSt * 0.8 + (cents * spread + drift) * 0.01 + sgVib;
                     const double fT = sk::clampd (rootHz * std::pow (2.0, st / 12.0), 20.0, sr * 0.2);
                     const double wgt = note == 0 ? 1.0 : 0.7;
                     const double aT = active ? wgt / std::sqrt ((double) (uni * nN)) : 0.0;
@@ -1123,15 +1271,15 @@ namespace ltg
             // cant voice
             {
                 double degSt = (loose > 0.12 && cur->alt) ? (double) kScaleInt[scale][cur->degree % nN] : 0.0;
-                const double st = degSt + wander * loose * 1.6;
+                const double st = degSt + wander * loose * 1.6 + sgVib;
                 double fT = sk::clampd (rootHz * std::pow (2.0, st / 12.0), 20.0, sr * 0.2);
                 // 1.7: the cant sings on your tuned pitch (up to Generated 50 %, then back to its own contour)
                 if (follow > 1.0e-3 && tunedHz > 20.0) fT = std::exp (std::log (fT) * (1.0 - follow) + std::log (sk::clampd (tunedHz, 20.0, sr * 0.2)) * follow);
                 if (snap) cF = fT; else cF += (fT - cF) * 0.25;
                 incL = cF * (1.0 - 0.0012) / sr; incR = cF * (1.0 + 0.0012) / sr;
                 double v1, v2, v3;
-                const Vowel& a = kVowelTab[cur->vA];
-                const Vowel& b = kVowelTab[cur->vB];
+                const Vowel& a = kVowelTab[sg.vowel[cur->vA]];
+                const Vowel& b = kVowelTab[sg.vowel[cur->vB]];
                 const double vu = ss (0.0, 1.0, u);
                 v1 = a.f1 + (b.f1 - a.f1) * vu; v2 = a.f2 + (b.f2 - a.f2) * vu; v3 = a.f3 + (b.f3 - a.f3) * vu;
                 double tgtAmp = 1.0;
@@ -1139,10 +1287,10 @@ namespace ltg
                 conTimer -= kCtl;
                 for (int i = 0; i < 3; ++i) {}
                 if (snap) { vNow[0] = v1; vNow[1] = v2; vNow[2] = v3; vowelAmp = tgtAmp; }
-                else { vNow[0] += (v1 - vNow[0]) * 0.3; vNow[1] += (v2 - vNow[1]) * 0.3; vNow[2] += (v3 - vNow[2]) * 0.3; vowelAmp += (tgtAmp - vowelAmp) * 0.3; }
-                cC1 = svfCoef (vNow[0], 6.0, sr);
-                cC2 = svfCoef (vNow[1], 9.0, sr);
-                cC3 = svfCoef (vNow[2], 12.0, sr);
+                else { const double gl = 0.3 * sg.glide; vNow[0] += (v1 - vNow[0]) * gl; vNow[1] += (v2 - vNow[1]) * gl; vNow[2] += (v3 - vNow[2]) * gl; vowelAmp += (tgtAmp - vowelAmp) * 0.3; }
+                cC1 = svfCoef (vNow[0] * sg.size, 6.0 * sg.q, sr);
+                cC2 = svfCoef (vNow[1] * sg.size, 9.0 * sg.q * sg.q2, sr);
+                cC3 = svfCoef (vNow[2] * sg.size, 12.0 * sg.q, sr);
                 // how loud your voice is now against its recent peak
                 const double nl = sk::clampd (envFast.v / std::max (peak, 1.0e-4), 0.0, 1.0);
                 loudSm += (std::sqrt (nl) - loudSm) * 0.25;
@@ -1152,19 +1300,19 @@ namespace ltg
             {
                 const double vph = vowelPh;
                 vowelPh += kCtl / sr / 14.0; vowelPh -= std::floor (vowelPh);
-                static const int seq[4] = { 0, 3, 4, 1 };
+                const int* seq = sg.choir;
                 const double pos = vph * 4.0;
                 const int i0 = (int) pos % 4, i1 = (i0 + 1) % 4;
                 const double fr = ss (0.0, 1.0, pos - std::floor (pos));
                 const Vowel& a = kVowelTab[seq[i0]];
                 const Vowel& b = kVowelTab[seq[i1]];
-                hC1 = svfCoef (a.f1 + (b.f1 - a.f1) * fr, 7.0, sr);
-                hC2 = svfCoef (a.f2 + (b.f2 - a.f2) * fr, 8.0, sr);
-                hC3 = svfCoef (a.f3 + (b.f3 - a.f3) * fr, 10.0, sr);
+                hC1 = svfCoef ((a.f1 + (b.f1 - a.f1) * fr) * sg.size, 7.0 * sg.q, sr);
+                hC2 = svfCoef ((a.f2 + (b.f2 - a.f2) * fr) * sg.size, 8.0 * sg.q * sg.q2, sr);
+                hC3 = svfCoef ((a.f3 + (b.f3 - a.f3) * fr) * sg.size, 10.0 * sg.q, sr);
                 for (int i = 0; i < 8; ++i)
                 {
                     const int note = i % nN;
-                    const double st = kScaleInt[scale][note] + hDet[(size_t) i] * 0.01 + wanderSt * 0.3;
+                    const double st = kScaleInt[scale][note] + hDet[(size_t) i] * 0.01 + wanderSt * 0.3 + sgVib;
                     const double f = sk::clampd (rootHz * std::pow (2.0, st / 12.0) * (i < 4 ? 1.0 : 2.0), 20.0, sr * 0.2);
                     if (snap) hF[(size_t) i] = f; else hF[(size_t) i] += (f - hF[(size_t) i]) * 0.2;
                     hInc[(size_t) i] = hF[(size_t) i] / sr;
@@ -1296,7 +1444,7 @@ namespace ltg
         sk::Slam slam;
         int voiceApplied = 0;
         double sMight = 0.0;
-        double pin = 0.0, pw = 0.0, pK = 0.0005, agc = 1.0;
+        double pin = 0.0, pw = 0.0, pwHi = 0.0, pK = 0.0005, agc = 1.0;
 
         // glitch
         sk::Rng grng, rngN;

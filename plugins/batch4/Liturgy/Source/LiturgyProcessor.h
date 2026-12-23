@@ -16,6 +16,17 @@ struct LiturgyTraits
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = ltg::pCeiling;
     static constexpr int kKeepParam = ltg::pDelta;   // presets leave Delta Solo alone
+    // a session saved before 1.20 has no Singer: it opens with the original one, whatever preset this instance had before
+    static void upgradeState (juce::ValueTree& state)
+    {
+        for (const char* id : { "singer", "singerSize" })
+        {
+            if (state.getChildWithProperty ("id", id).isValid()) continue;
+            juce::ValueTree p ("PARAM");
+            p.setProperty ("id", id, nullptr); p.setProperty ("value", 0.0, nullptr);
+            state.appendChild (p, nullptr);
+        }
+    }
     static const sk::ParamInfo* params() { return ltg::kParams; }
     static const std::vector<sk::Preset>& presets() { return ltg::presets(); }
     static const char* name() { return "Liturgy"; }

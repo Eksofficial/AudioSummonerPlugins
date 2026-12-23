@@ -50,10 +50,10 @@ private:
     juce::Point<float> centre() const;
 
     // ---- page 2: the map blown up to fill the window ("THE SIGIL"). Left: every continuous parameter as a bead on its own spoke;
-    // the shape the beads make is the sound. It is a display: each parameter has exactly one control, and the beads' parameters
-    // are controlled on page 1 or in the panels on the right. Right: THE FLOW (what is in the mix right now), THE TEARS (the
+    // the shape the beads make is the sound. A bead is a handle (drag it, drag its name, the wheel, a double click), and the middle
+    // gear is Awakening. Right: THE FLOW (what is in the mix right now), THE TEARS (the
     // glitches that fired, and the switch for each type), THE RITES (the listening options) and THE FINISHING (Choir Spread,
-    // Vault Pre-delay, Machine Tone, Shift, Formant). Its widgets are children of the map, shown only when it is blown up.
+    // Vault Pre-delay, Machine Tone, Shift, Formant). 1.20: under the sigil, who sings the generated voice (Singer, Singer Size). Its widgets are children of the map, shown only when it is blown up.
     struct Bead { int param; float angle; int sector; };
     void paintPage2 (juce::Graphics& g);
     void layoutPage2();
@@ -63,11 +63,15 @@ private:
 
     std::vector<Bead> beads;
     float beadStep = 12.0f;
-    int hoverBead = -1, dragBead = -1;
+    int hoverBead = -1, dragBead = -1, wheelBead = -1;
+    float dragOff = 0.0f, wheelAcc = 0.0f;
+    bool dragGear = false;
+    bool overGear (juce::Point<float> p) const;
+    juce::Rectangle<float> beadLabel (size_t i) const;
     void setBeadFrom (juce::Point<float> pos);
     juce::Rectangle<int> rFlow, rTears, rRites, rFinish;
     std::unique_ptr<sk::ui::ToggleRow> tgDelta, tgPhones, tgLock;
-    std::unique_ptr<sk::ui::Row> rowLfe, rowSpread, rowPre, rowTone, rowShift, rowFormant;
+    std::unique_ptr<sk::ui::Row> rowLfe, rowSpread, rowPre, rowTone, rowShift, rowFormant, rowSinger, rowSingerSize;
     std::array<std::unique_ptr<LiturgyChip>, 5> typeChips;
     int lastSurround = -1;
     std::array<int, 5> typeCount {};
