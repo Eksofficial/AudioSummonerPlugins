@@ -113,6 +113,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
 | | | Effigy | 0.3.0 |
+| | | Deadfall | 0.1.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -123,6 +124,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Deadfall 0.1.0 (2026-12-23): new plugin, a heavy weight on a spring for kicks, 808s and impacts
+- An instrument (group `instruments`, `docs/DEADFALL.md`). A hammer strikes a weight that hangs from a spring, and the weight's own swing is the note. Magnets brake it (Decay), shove it (Growl, four kinds) and can hold it and let it fall so that it lands on the beat (Fall).
+- Four things to hang (Iron, Bell, Three, Glass), four floors (Stone, Water, Plate, Drum), one voice with glide or four voices, 24 presets.
+- Takes: each hit new, eight in turn, or always the same. Rendered takes drag out as stereo, 5.1 or 7.1 files.
+- The window is a rite with ten knobs round a 3D machine. The hammer, weight, magnets, ring, floor and stone keys all move by hand, and the machine follows the sound.
+- Checked on Linux with a test program: in tune within 0.05 cent from 44.1 to 192 kHz, falls land within 0.03 ms. Not yet opened in a Windows host.
 
 ### Liturgy 1.20.0 (2026-12-23): the generated voice is a different singer in every preset; Bit Burst and page 2 fixed
 - The generated voice (the Cant, the synth choir and the synth part of the Vocoder) was one built-in singer: one saw, one table of vowels. On the same note the Cant and the choir were the same sound in all 48 presets; only the note, the mix and the effects after it differed, and neither Voice nor Formant reaches it.
