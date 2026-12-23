@@ -5,7 +5,7 @@
 import glob, os, re, subprocess, sys, tempfile
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 PLUGINS = ("Vessel Anvil Prism Loot Forged Chantry Nimbus Temper Vault Fray Thud Vane Cataclysm Horizon Reach Reaver Throng Shellshock Slumber "
-           "Carrion Pestilence Aether Reckoner Warden Masquerade Exorcist Herald Blinkstep Crema Gurdy Biome Ashes").split()
+           "Carrion Pestilence Aether Chisel Warden Masquerade Exorcist Herald Blinkstep Crema Gurdy Biome Ashes").split()
 names = {}
 for l in open(os.path.join(ROOT, 'Common', 'names.cmake')):
     m = re.match(r'set\(SUMMONER_NAME_(\w+) "(.*)"\)', l)

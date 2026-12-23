@@ -7,6 +7,7 @@
 #include "SkSlate.h"
 #include "SkHelp.h"
 #include "SkGame.h"
+#include "SkLitChannel.h"
 #include <array>
 #include <functional>
 #include <memory>

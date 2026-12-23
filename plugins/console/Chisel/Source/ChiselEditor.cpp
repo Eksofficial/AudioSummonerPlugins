@@ -1,5 +1,5 @@
-#include "ReckonerEditor.h"
-#include "ReckonerAssets.h"
+#include "ChiselEditor.h"
+#include "ChiselAssets.h"
 #include <algorithm>
 #include <cmath>
 
@@ -13,7 +13,7 @@ namespace
     constexpr double kFLo = 20.0, kFHi = 20000.0, kRange = 10.0;   // the screen shows +-10 dB (a node can go to +-18: its dot stays on the edge)
 }
 
-juce::AudioProcessorEditor* ReckonerTraits::createEditor (sk::SkProcessorBase& p)
+juce::AudioProcessorEditor* ChiselTraits::createEditor (sk::SkProcessorBase& p)
 {
     sk::con::crt = true;                                                            // the CRT look on the screens in the dark skin
     setColours (juce::Colour (0xffffd9a8), juce::Colour (0xffee8f2e), juce::Colour (0xff181410), juce::Colour (0xfff2e8d8), juce::Colour (0xff9a8a78));
@@ -21,15 +21,15 @@ juce::AudioProcessorEditor* ReckonerTraits::createEditor (sk::SkProcessorBase& p
     auto& P = sk::rite::pal();
     P.bg = juce::Colour (0xff181410); P.panel = juce::Colour (0xff232019); P.line = juce::Colour (0xff6f6a5d); P.ink = juce::Colour (0xfff2e8d8);
     P.dim = juce::Colour (0xff9a8a78); P.accent = juce::Colour (0xffffd9a8); P.accent2 = juce::Colour (0xfff2e8d8); P.glow = juce::Colour (0xffffb870);
-    auto content = std::make_unique<ReckonerConsole> (static_cast<ReckonerProcessor&> (p));
-    return new sk::ui::ScaledEditor (p, std::move (content), ReckonerConsole::kW, ReckonerConsole::kH, 0.7f);
+    auto content = std::make_unique<ChiselConsole> (static_cast<ChiselProcessor&> (p));
+    return new sk::ui::ScaledEditor (p, std::move (content), ChiselConsole::kW, ChiselConsole::kH, 0.7f);
 }
 
 // the mouse over the spectrum: pick a node, drag it (frequency and gain), wheel for Q, double-click to flatten (it draws the QUIET or the LOUD curve, whichever key is lit)
-class ReckonerConsole::SpecHit : public juce::Component
+class ChiselConsole::SpecHit : public juce::Component
 {
 public:
-    SpecHit (ReckonerConsole& o, sk::SkProcessorBase& p) : owner (o), proc (p) {}
+    SpecHit (ChiselConsole& o, sk::SkProcessorBase& p) : owner (o), proc (p) {}
     void mouseDown (const juce::MouseEvent& e) override
     {
         k = pick (e.position); moved = false;
@@ -87,15 +87,15 @@ private:
         }
         return best;
     }
-    ReckonerConsole& owner; sk::SkProcessorBase& proc;
+    ChiselConsole& owner; sk::SkProcessorBase& proc;
     juce::RangedAudioParameter *pf = nullptr, *pg = nullptr, *pp = nullptr; int k = -1; bool wasSel = false, moved = false;
 };
 
 //==============================================================================
-float ReckonerConsole::xOf (juce::Rectangle<float> r, double f) const { return r.getX() + r.getWidth() * (float) (std::log (std::max (kFLo, f) / kFLo) / std::log (kFHi / kFLo)); }
-float ReckonerConsole::yOf (juce::Rectangle<float> r, double db) const { return r.getY() + r.getHeight() * (float) (0.5 - db / (2.0 * kRange)); }
+float ChiselConsole::xOf (juce::Rectangle<float> r, double f) const { return r.getX() + r.getWidth() * (float) (std::log (std::max (kFLo, f) / kFLo) / std::log (kFHi / kFLo)); }
+float ChiselConsole::yOf (juce::Rectangle<float> r, double db) const { return r.getY() + r.getHeight() * (float) (0.5 - db / (2.0 * kRange)); }
 
-void ReckonerConsole::selectNode (int k)
+void ChiselConsole::selectNode (int k)
 {
     sel = juce::jlimit (0, kNodes, k);                                                  // kNodes is ALL NODES
     for (int n = 0; n < kNodes; ++n) for (auto* d : nodeDials[n]) d->setVisible (getPage() == 0 && n == sel && ! expanded);
@@ -103,7 +103,7 @@ void ReckonerConsole::selectNode (int k)
     repaint();
 }
 
-void ReckonerConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> scr)
+void ChiselConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> scr)
 {
     const auto lit = dark ? sk::slate::emberHi : kLit;
     const bool small = scr.getHeight() < 140.0f;                                      // the compact graph above the EXTRAS page
@@ -301,7 +301,7 @@ void ReckonerConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> sc
 }
 
 // the bands on a frequency axis: where the crossovers are, what each band takes off (the compact graph above the COMP page)
-void ReckonerConsole::drawBands (juce::Graphics& g, juce::Rectangle<float> r)
+void ChiselConsole::drawBands (juce::Graphics& g, juce::Rectangle<float> r)
 {
         const auto lit = dark ? sk::slate::emberHi : kLit;
         const int nb = juce::jmax (1, haveView ? view.mbBands : (juce::roundToInt (typed.getParam (pMbMode)) == 1 ? 3 : juce::roundToInt (typed.getParam (pMbMode)) == 2 ? 4 : 1));
@@ -333,7 +333,7 @@ void ReckonerConsole::drawBands (juce::Graphics& g, juce::Rectangle<float> r)
         }
 }
 
-void ReckonerConsole::drawComp (juce::Graphics& g, juce::Rectangle<float> r)
+void ChiselConsole::drawComp (juce::Graphics& g, juce::Rectangle<float> r)
 {
     const auto lit = dark ? sk::slate::emberHi : kLit;
     g.setColour (kText); g.setFont (mono (11.0f));
@@ -371,7 +371,7 @@ void ReckonerConsole::drawComp (juce::Graphics& g, juce::Rectangle<float> r)
     eyeIn (g, *compScreen, { r.getRight() - 20.0f, r.getY() + 14.0f }, 24.0f);
 }
 
-void ReckonerConsole::typeMenu (int n)
+void ChiselConsole::typeMenu (int n)
 {
     juce::PopupMenu m; m.addSectionHeader ("Node " + juce::String (n + 1) + " is a...");
     const int cur = juce::roundToInt (typed.getParam (pType (n)));
@@ -381,7 +381,7 @@ void ReckonerConsole::typeMenu (int n)
 }
 
 // Match mode: LEARN analyses the reference (press, play it, press again to store it); MATCH listens to another sound and sets the nodes and the compressor to make it sound like the reference
-void ReckonerConsole::matchPress()
+void ChiselConsole::matchPress()
 {
     if (typed.getParam (pLearnMode) < 1.5f) { learnNote = "Set the mode to MATCH first."; return; }
     if (! haveRef) { learnNote = "Set a reference first: press SET REFERENCE, play it, press STORE."; return; }
@@ -390,7 +390,7 @@ void ReckonerConsole::matchPress()
     learnPress();
 }
 
-void ReckonerConsole::learnPress()
+void ChiselConsole::learnPress()
 {
     const bool matchMode = typed.getParam (pLearnMode) > 1.5f;
     if (! learning) { learner.reset(); learning = true; matching = false; learnNote = ""; return; }
@@ -428,7 +428,7 @@ void ReckonerConsole::learnPress()
     repaint();
 }
 
-void ReckonerConsole::learnUndo()
+void ChiselConsole::learnUndo()
 {
     if (! haveUndo) { learnNote = "Nothing to undo."; return; }
     for (int k = 0; k < kNodes; ++k)
@@ -438,7 +438,7 @@ void ReckonerConsole::learnUndo()
     haveUndo = false; haveFull = false; learnNote = "Back to what it was.";
 }
 
-void ReckonerConsole::drawLearn (juce::Graphics& g, juce::Rectangle<float> r)
+void ChiselConsole::drawLearn (juce::Graphics& g, juce::Rectangle<float> r)
 {
     const auto lit = dark ? sk::slate::emberHi : kLit;
     const int mode = juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pLearnMode)));
@@ -468,7 +468,7 @@ void ReckonerConsole::drawLearn (juce::Graphics& g, juce::Rectangle<float> r)
     }
 }
 
-void ReckonerConsole::carveStatus (juce::String& a, juce::String& b, bool& on)
+void ChiselConsole::carveStatus (juce::String& a, juce::String& b, bool& on)
 {
     const int mode = juce::roundToInt (typed.getParam (pCarveMode));
     const juce::String ch = juce::String::charToString ((juce::juce_wchar) ('A' + juce::jlimit (0, 7, juce::roundToInt (typed.getParam (pCarveSlot)))));
@@ -479,7 +479,7 @@ void ReckonerConsole::carveStatus (juce::String& a, juce::String& b, bool& on)
         float mx = -120.0f; if (haveView) for (float v : view.own) mx = juce::jmax (mx, v);
         on = mx > -70.0f; a = "SENDING ON " + ch; b = on ? "THIS TRACK'S BANDS GO OUT." : "NO SOUND HERE YET: PLAY THIS TRACK.";
     }
-    else if (! haveView || ! view.carveLive) { a = "NO SIGNAL ON " + ch + ": SET ANOTHER RECKONER TO SEND ON " + ch; b = ""; }
+    else if (! haveView || ! view.carveLive) { a = "NO SIGNAL ON " + ch + ": SET ANOTHER CHISEL TO SEND ON " + ch; b = ""; }
     else
     {
         int bi = 0; for (int i = 1; i < 8; ++i) if (view.carveCut[(size_t) i] > view.carveCut[(size_t) bi]) bi = i;
@@ -492,7 +492,7 @@ void ReckonerConsole::carveStatus (juce::String& a, juce::String& b, bool& on)
 
 // Learn's Amount, live: what LEARN found is kept at full strength, and the node gains and the Fix layer's cuts are that times Amount (turn it after APPLY).
 // 1.22.0: a gain changed by hand since Learn wrote it is left alone (before, a turn of Amount wrote every node again and wiped the hand edits)
-void ReckonerConsole::applyAmount (bool all)
+void ChiselConsole::applyAmount (bool all)
 {
     if (! haveFull) return;
     const float amt = typed.getParam (pLearnAmt) * 0.01f;
@@ -515,7 +515,7 @@ void ReckonerConsole::applyAmount (bool all)
 
 //==============================================================================
 // MOVES
-int ReckonerConsole::movesOf (int k)
+int ChiselConsole::movesOf (int k)
 {
     if (k >= kNodes)
     {
@@ -526,12 +526,12 @@ int ReckonerConsole::movesOf (int k)
     const bool chase = typed.getParam (pTrk (k)) > 0.5f, loud = std::abs (typed.getParam (pD (k))) > 0.5f;
     return chase && loud ? mBoth : (chase ? mChase : (loud ? mLoudness : mFixed));
 }
-bool ReckonerConsole::canMove (int k, int m)
+bool ChiselConsole::canMove (int k, int m)
 {
     const int ty = juce::roundToInt (typed.getParam (pType (k)));
     return m == mFixed || (m == mLoudness && ty <= tHighShelf) || (m == mChase && (ty == tBell || ty == tNotch));
 }
-void ReckonerConsole::setMoves (int k, int m)
+void ChiselConsole::setMoves (int k, int m)
 {
     if (k >= kNodes) { for (int n = 0; n < kNodes; ++n) if (canMove (n, m)) setMoves (n, m); return; }
     const float loud = typed.getParam (pD (k));
@@ -541,7 +541,7 @@ void ReckonerConsole::setMoves (int k, int m)
     if ((typed.getParam (pTrk (k)) > 0.5f) != (m == mChase)) typed.setParamFromUi (pTrk (k), m == mChase ? 1.0f : 0.0f);
     repaint();
 }
-void ReckonerConsole::movesMenu (int k, juce::Component* at)
+void ChiselConsole::movesMenu (int k, juce::Component* at)
 {
     static const char* t[3] = { "FIXED: stays where you set it. Use it for normal tone shaping.",
                                 "WITH LOUDNESS: its gain moves when its band gets loud. Use it for harshness or mud that comes with the loud parts.",
@@ -557,7 +557,7 @@ void ReckonerConsole::movesMenu (int k, juce::Component* at)
     m.setLookAndFeel (&getLookAndFeel());
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (at), [this, k] (int r) { if (r > 0) setMoves (k, r - 1); });
 }
-juce::String ReckonerConsole::movesLine (int k)
+juce::String ChiselConsole::movesLine (int k)
 {
     const int ty = juce::jlimit (0, 5, juce::roundToInt (typed.getParam (pType (k)))), m = movesOf (k);
     if ((m == mChase || m == mBoth) && ! canMove (k, mChase)) return "SET TO CHASE, BUT ONLY A BELL OR A NOTCH CAN: IT STAYS WHERE IT IS SET.";
@@ -576,16 +576,16 @@ juce::String ReckonerConsole::movesLine (int k)
 // THE LOUD EQ. Its parameters start at 0 dB, so turning it up on its own used to flatten the EQ when the sound got loud. Now this window makes the loud curve
 // a copy of the quiet one when it is turned on, and moves the two together until a node is shaped on the LOUD curve. (Nothing here changes what a session or a
 // preset holds until the person turns something.)
-juce::RangedAudioParameter* ReckonerConsole::pairOf (int k)
+juce::RangedAudioParameter* ChiselConsole::pairOf (int k)
 {
     return loudOn() && ! loudView && juce::isPositiveAndBelow (k, kNodes) && sameLoud (k) ? paramOf (pGaleG0 + k) : nullptr;
 }
-void ReckonerConsole::setGain (int k, float db)
+void ChiselConsole::setGain (int k, float db)
 {
     const bool both = loudOn() && sameLoud (k);
     typed.setParamFromUi (pG (k), db); if (both) typed.setParamFromUi (pGaleG0 + k, db);
 }
-void ReckonerConsole::fillLoud()
+void ChiselConsole::fillLoud()
 {
     // which nodes had no loud shape of their own when it was last turned off here ("mask;g0;..;g5"); without a note: all of them if every loud gain is 0
     int mask = 0; bool zero = true;
@@ -596,7 +596,7 @@ void ReckonerConsole::fillLoud()
     if (good) mask = t[0].getIntValue(); else if (zero) mask = (1 << kNodes) - 1;
     for (int k = 0; k < kNodes; ++k) if ((mask & (1 << k)) != 0 && ! sameLoud (k)) typed.setParamFromUi (pGaleG0 + k, typed.getParam (pG (k)));
 }
-void ReckonerConsole::setLoudOn (bool on)
+void ChiselConsole::setLoudOn (bool on)
 {
     if (on == loudOn()) return;
     auto& st = typed.state->state;
@@ -615,7 +615,7 @@ void ReckonerConsole::setLoudOn (bool on)
     repaint();
 }
 // the two cells that change with MOVES keep the right tip
-void ReckonerConsole::refreshTips()
+void ChiselConsole::refreshTips()
 {
     const int m = movesOf (sel), now = sel * 16 + m * 2 + (loudView && loudOn() ? 1 : 0);
     if (now == tipState) return;
@@ -628,7 +628,7 @@ void ReckonerConsole::refreshTips()
         }
 }
 // the EQ fills the window: only the graph (and the BACK key) stay; the nodes are dragged on it as before
-void ReckonerConsole::setExpanded (bool on)
+void ChiselConsole::setExpanded (bool on)
 {
     if (on == expanded) return;
     expanded = on;
@@ -654,7 +654,7 @@ void ReckonerConsole::setExpanded (bool on)
 
 // EXTRAS, NODES view. The grey dashed curve is the EQ as it is set; the bright curve is what it is doing now. Each chasing node shows the stretch it searches,
 // the place it was set (a ring), where it is now (a bead) and where it has been (a trail).
-void ReckonerConsole::drawDynamic (juce::Graphics& g, juce::Rectangle<float> scr)
+void ChiselConsole::drawDynamic (juce::Graphics& g, juce::Rectangle<float> scr)
 {
     const auto lit = dark ? sk::slate::emberHi : kLit;
     static const juce::uint32 nodeCol[kNodes] = { 0xffa78bfa, 0xffe879f9, 0xfff472b6, 0xfffb7185, 0xff6366f1, 0xff86efac };
@@ -775,7 +775,7 @@ static const char* galeCaption (int i)
 
 // EXTRAS, LOUD EQ view: two curves (quiet = the node gains on the main page, loud = the loud gains), the curve the EQ has now between them,
 // and the level that drives it with the Quiet and Loud marks.
-void ReckonerConsole::drawGale (juce::Graphics& g, juce::Rectangle<float> scr)
+void ChiselConsole::drawGale (juce::Graphics& g, juce::Rectangle<float> scr)
 {
     const auto lit = dark ? sk::slate::emberHi : kLit;
     const auto calmCol = juce::Colour (0xff6ea8ff), galeCol = juce::Colour (0xffffa24c);
@@ -870,7 +870,7 @@ void ReckonerConsole::drawGale (juce::Graphics& g, juce::Rectangle<float> scr)
     if (dark) sk::slate::cracks (g, scr);
 }
 
-void ReckonerConsole::drawGaleNote (juce::Graphics& g, juce::Rectangle<float> r)
+void ChiselConsole::drawGaleNote (juce::Graphics& g, juce::Rectangle<float> r)
 {
     const auto lit = dark ? sk::slate::emberHi : kLit;
     g.setColour (kText); g.setFont (mono (9.5f)); g.drawText (">> WHEN TO USE THE LOUD EQ", r.withHeight (20.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, false);
@@ -892,7 +892,7 @@ void ReckonerConsole::drawGaleNote (juce::Graphics& g, juce::Rectangle<float> r)
     }
 }
 
-void ReckonerConsole::drawDynNote (juce::Graphics& g, juce::Rectangle<float> r)
+void ChiselConsole::drawDynNote (juce::Graphics& g, juce::Rectangle<float> r)
 {
     if (graphMode == 1) { drawGaleNote (g, r); return; }
     const auto lit = dark ? sk::slate::emberHi : kLit;
@@ -923,18 +923,18 @@ void ReckonerConsole::drawDynNote (juce::Graphics& g, juce::Rectangle<float> r)
     }
 }
 
-sk::con::Key* ReckonerConsole::cycleKey (int param, juce::Rectangle<int> b)
+sk::con::Key* ChiselConsole::cycleKey (int param, juce::Rectangle<int> b)
 {
     auto* k = key ({}, b, 9.5f, [] { return false; }, [this, param] { sk::slate::pickChoice (typed, param, cycles); }, typed.paramHelp (param) + (typed.info (param).numChoices > 2 ? " Click to choose." : " Click to change."));
     cycles.push_back ({ k, param }); markChoice (k, param); return k;
 }
 
-void ReckonerConsole::galeAutoPress()
+void ChiselConsole::galeAutoPress()
 {
     if (! galeListening) { galeListening = true; galeHeard.clear(); galeTicks = 0; return; }
     galeFinish();
 }
-void ReckonerConsole::galeFinish()
+void ChiselConsole::galeFinish()
 {
     galeListening = false;
     if (galeHeard.size() < 30) { galeAutoKey->text = "NOTHING HEARD . PLAY THE SOUND"; galeShow = 90; galeAutoKey->repaint(); return; }
@@ -947,7 +947,7 @@ void ReckonerConsole::galeFinish()
     galeAutoKey->text = "QUIET " + juce::String (calm, 1) + " . LOUD " + juce::String (gale, 1) + " dB"; galeShow = 150; galeAutoKey->repaint();
 }
 
-void ReckonerConsole::tick()
+void ChiselConsole::tick()
 {
     // a host that stops calling the plugin while the transport is stopped leaves the last picture standing: LEARN and AUTO LEVELS must not learn it over and over
     const auto specWas = view.specLearn; const float levelWas = view.inLevel;
@@ -1031,10 +1031,10 @@ void ReckonerConsole::tick()
     }
 }
 
-ReckonerConsole::~ReckonerConsole() {}
+ChiselConsole::~ChiselConsole() {}
 
 //==============================================================================
-ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner", "EQ . compressor . learn", kW, kH), typed (p)
+ChiselConsole::ChiselConsole (ChiselProcessor& p) : Console (p, "Chisel", "EQ . compressor . learn", kW, kH), typed (p)
 {
     // the foot of every page: Makeup and Output as long faders (made before the main page's parts, so the expanded EQ leaves them alone)
     footFaders (-1, pOutput);
@@ -1115,7 +1115,7 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     choiceKeys (pLearnMode, { "FIX THIS", "GIVE AWAY", "MATCH REF" }, { 456, 332, 70, 22 }, 73, 0, 8.0f);
     learnScreen = screen ({ 456, 358, 216, 74 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLearn (g, r); });
     learnKey = key ("LISTEN", { 456, 436, 216, 24 }, 10.0f, [this] { return learning && ! matching; }, [this] { learnPress(); }, "Fix and Copy: press LISTEN, play a sound, press APPLY. Match: press SET REFERENCE, play the sound to copy, press STORE, then use MATCH TO IT.");
-    matchKey = key ("MATCH TO IT", { 590, 436, 82, 24 }, 8.5f, [this] { return learning && matching; }, [this] { matchPress(); }, "After a reference is stored: press MATCH TO IT, play the sound to change, press APPLY. Reckoner sets the nodes and the compressor to make it sound like the reference.");
+    matchKey = key ("MATCH TO IT", { 590, 436, 82, 24 }, 8.5f, [this] { return learning && matching; }, [this] { matchPress(); }, "After a reference is stored: press MATCH TO IT, play the sound to change, press APPLY. Chisel sets the nodes and the compressor to make it sound like the reference.");
     fader (pLearnAmt, "AMOUNT", { 456, 463, 150, 24 }, 54.0f)->pillW = 46.0f;
     key ("UNDO", { 610, 463, 62, 24 }, 9.0f, [] { return false; }, [this] { learnUndo(); }, "Put the nodes and the compressor back as they were before the last Learn.");
     toggleKey (pFixOn, "FIX LAYER", { 456, 490, 70, 22 }, 8.5f);
@@ -1243,5 +1243,5 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     beginPage (0);
     if (learnKey != nullptr) keepFlat (*learnKey);                             // LISTEN grows and shrinks, MATCH TO IT comes and goes with the mode
     if (matchKey != nullptr) keepFlat (*matchKey);
-    enable3D (ReckonerAssets::getNamedResource, "Reckoner");                       // the 3D look (a test, off by default): plates for every page in Assets/
+    enable3D (ChiselAssets::getNamedResource, "Chisel");                       // the 3D look (a test, off by default): plates for every page in Assets/
 }

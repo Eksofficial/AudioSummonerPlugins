@@ -12,7 +12,7 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 PAID = {  # prices (USD since 2026-11-30, the same numbers as before when they were CAD), from VERSIONS.md "Licensing"
  'Aether':25,'Apothecary':30,'Beastiary':35,'Castbound':20,'Changeling':5,'Conflux':40,'Coven':40,'Exorcist':25,'Farcall':10,
- 'Temper':25,'Anvil':25,'Warden':25,'Vault':25,'Fray':25,'Thud':25,'Nimbus':25,'Prism':25,'Vane':25,'Chantry':25,'Reckoner':25,'GoblinGate':5,'Grindstone':10,'Hollow':40,'Leyline':10,'Lich':40,'Liturgy':20,'Loot':10,'Masonry':35,
+ 'Temper':25,'Anvil':25,'Warden':25,'Vault':25,'Fray':25,'Thud':25,'Nimbus':25,'Prism':25,'Vane':25,'Chantry':25,'Chisel':25,'GoblinGate':5,'Grindstone':10,'Hollow':40,'Leyline':10,'Lich':40,'Liturgy':20,'Loot':10,'Masonry':35,
  'Masquerade':30,'Matterize':20,'Mimic':5,'Ono':5,'Ouroboros':10,'Pan71':20,'Penrose':5,'Reaver':10,'Revenant':10,
  'Aeolus':10,'Siegecraft':40,'Augur':5,'Canopy':15,'Cataclysm':30,'Atlas':50,'Legion':40,'Portal':20,'Rift':10,'Shroom':10,'Fracture':10,'Dwindling':10,'Sieve':10,'SirLongbody':5,'Slumber':15,'Tongues':5,'Undercroft':5,'Upmix71':15,'Vessel':10,'Leviathan':10}
 SHOW = {'BellOfSilence':'Bell of Silence','SirLongbody':'Sir Longbody','GoblinGate':'Goblin Gate','Ono':'ONO','Upmix71':'Upmix71'}
@@ -140,7 +140,7 @@ NEWS = {  # what changed since the manual was written, in the player's words (fr
  'Vane': ['A **GAME page**: **Occlusion** (a wall over part of the room: the speakers behind it go duller and quieter, with a Leak) and a **Fly-by** (the sound passes you on a straight path, with Doppler). Fly-by is also an Export Kind. HEADPHONES (PREVIEW) folds the room to a stereo pair.'],
  'Chantry': ['A **GAME page** with a **Crowd** engine: 1 to 16 voices made from the wet sound (Whispers, Chant, Horde, Swarm) placed round the room, and one **Menace** value that widens, darkens and roughens them. Crowd 0 is the old sound.'],
  'Nimbus': ['**Tempo sync** for the Looping Delay and the cloud size, **Freeze On** (Now, Beat or Bar), a surround fold, and a GAME page with **Stability**, **Charge** and **Discharge**.'],
- 'Reckoner': ['A **MULTIBAND** page: 1, 3 or 4 compressor bands, each with its own Threshold, Ratio, Attack, Release and Gain, and a Solo. 1 Band is the old compressor.'],
+ 'Chisel': ['A **MULTIBAND** page: 1, 3 or 4 compressor bands, each with its own Threshold, Ratio, Attack, Release and Gain, and a Solo. 1 Band is the old compressor.'],
  'Aether': ['Keep Formants works: its id clashed with the kit\'s Lock Randomness, so clicking it used to freeze pitch and formant.'],
  'Behemoth': ['The front of the window now follows a dual-band subharmonic design: **Sub** and **Deep** (the two subharmonics), **Drive** and a new **Low-pass** that only touches the added notes.', 'A **Band** choice (Low, Mid, High) sets the range it follows: half, once or twice the Range. Gate, Range, Weight, Octave Up, Grit and Slam are in the gear.', 'Five new presets (Smooth Bass Reinforcement, Kick Support, Growling Bass, Voice of the Deep, Clean Sub Only).'],
  'Changeling': ['Ten more presets for creatures and vocals: Growl Variations, Monster Roars, Creature Snarls, Hiss and Screech, Zombie Moans, Pain Grunts, Efforts and Breaths, Crowd Shouts, Laugh and Giggle, Vocal Chops.'],
@@ -162,7 +162,7 @@ NEWS_MORE = {  # the 2026-12-09 and 12-10 rounds
  'Chantry': ["Stronger: the Mix, the depth of the lines and the Crowd are all more pronounced. The EXTRAS page gets Freeze Mode, Freeze In / Out, Duck Release and the Ceiling. A line that comes back on starts silent instead of replaying old sound."],
  'Nimbus': ["Changing **Quality** keeps what is recorded. Five more Quality modes (Stereo 2 s, 4 s and 8 s, and two crushed ones), 14 new presets, and Freeze is off in every preset."],
  'Prism': ["A place table's angles now sound as drawn, and the **Magic Trail** goes into the delay lines. Echoes no longer go dull when Time falls between samples, and a line you switch off fades out and rings out."],
- 'Reckoner': ["**AUTO LEVELS** on the Gale page listens for up to 15 seconds and sets **Calm At** and **Gale At**. Multiband has a 1 / 3 / 4 band switch and a SOLO key for each band, and 12 new game presets."],
+ 'Chisel': ["**AUTO LEVELS** on the Gale page listens for up to 15 seconds and sets **Calm At** and **Gale At**. Multiband has a 1 / 3 / 4 band switch and a SOLO key for each band, and 12 new game presets."],
  'Vane': ["GAME page: **LOOP** makes the fly-by run again and again. The FLY-BY key is gone (FIRE and AUTO turn it on). The window is a little taller so the footer clears the knobs."],
  'Temper': ["Every stream now starts centred in front. **Material** is about twice as strong and level-matched, so the material presets stay within about 3 dB of their old loudness."],
  'Fray': ["SPLIT and MORE are small knobs in the DAMAGE panel, and there are 14 new presets."],
@@ -187,7 +187,7 @@ NEWS_1214 = {  # the 2026-12-10 to 12-14 rounds: new windows, the 3D look, audit
  'Anvil': ["A new window, the same sound: the three crossovers and the gain over time on a glass screen, the four bands as cards, and Mix and Output as long faders on every page. It sits on rendered 3D plates in both skins. Mix and Delta no longer comb at the crossovers, and switching a saturator makes no click. The Distance track link is gone."],
  'Chantry': ["A new window, the same sound: the Density axis and the lines on a glass screen, with cards for the lines, the region, the notes and the wet sound, on rendered 3D plates in both skins. Surround rings no longer lean to one side on 5.1 and 7.1. The Distance track link is gone."],
  'Nimbus': ["A new window, the same sound, on rendered 3D plates in both skins: the buffer and its grains on a glass screen, with cards for the cloud, the mode, the buffer and the reverb. New after Clouds: a **Clouds Texture** key, **Delay Glide** (the Looping Delay bends in pitch as its time moves), a grain-count level that keeps bursts from hitting the limiter, a feedback high-pass and a freeze bloom. The Distance track link is gone."],
- 'Reckoner': ["A new window, the same sound: the spectrum and the chosen node on a glass screen, cards for the compressor, Learn and the filters, and a COMP page for the bands, on rendered 3D plates in both skins. The Fix Timeline survives Lock Randomness."],
+ 'Chisel': ["A new window, the same sound: the spectrum and the chosen node on a glass screen, cards for the compressor, Learn and the filters, and a COMP page for the bands, on rendered 3D plates in both skins. The Fix Timeline survives Lock Randomness."],
  'Temper': ["A new window, the same sound: the streams graph on a glass screen, with cards for the split and the streams, on rendered 3D plates in both skins. The Distance track link is gone."],
  'Vane': ["A new window, the same sound: the room on a tall glass screen (drag a dot for its cutoff, drag the room for the Orbit), cards for the room and every speaker, and an EXPORT page, on rendered 3D plates in both skins. No clicks when the fly-by jumps. The Distance track link is gone."],
  'Aether': ["The window draws carved stone behind the dials, fading out toward the middle, with embers that rise when the sound is loud. Always at its calm level; the sound is unchanged."],
@@ -204,7 +204,7 @@ NEWS_1214 = {  # the 2026-12-10 to 12-14 rounds: new windows, the 3D look, audit
  'Congregation': ["Loading a voice no longer stalls the audio, timings match across sample rates, Level and Dry glide, and a 15 Hz tone passes untouched."],
 }
 for _k, _v in NEWS_1214.items(): NEWS[_k] = NEWS.get(_k, []) + _v
-RICHER = ['Wayfarer','Masquerade','Lich','Slumber','Biome','Starchaser','Chantry','Reckoner','Exorcist','Herald','Prism','Beastiary','Revenant','Siegecraft','Nimbus','Cataclysm','Reaver','Farcall','Atlas','Conflux','Harbinger','Puppeteer','Orbit','GoblinGate','SirLongbody','Vane','Temper','Anvil','Apothecary','Warband','Hollow','Pan71']
+RICHER = ['Wayfarer','Masquerade','Lich','Slumber','Biome','Starchaser','Chantry','Chisel','Exorcist','Herald','Prism','Beastiary','Revenant','Siegecraft','Nimbus','Cataclysm','Reaver','Farcall','Atlas','Conflux','Harbinger','Puppeteer','Orbit','GoblinGate','SirLongbody','Vane','Temper','Anvil','Apothecary','Warband','Hollow','Pan71']
 for _k in RICHER: NEWS[_k] = NEWS.get(_k, []) + ['More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin.']
 
 def build(name, new, skip_table=False):

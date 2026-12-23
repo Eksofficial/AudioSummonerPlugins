@@ -1,18 +1,18 @@
 #pragma once
 
-#include "ReckonerProcessor.h"
-#include "ReckonerLearn.h"
+#include "ChiselProcessor.h"
+#include "ChiselLearn.h"
 #include "SkConsole.h"
 #include "SkRite.h"
 #include <atomic>
 
-// Reckoner's window (1.21.0, the path pad): the glass holds the spectrum with the EQ curve and its six nodes (drag them, click the chosen one to say what it is)
+// Chisel's window (1.21.0, the path pad): the glass holds the spectrum with the EQ curve and its six nodes (drag them, click the chosen one to say what it is)
 // between the chosen node's cells; under it the compressor, Learn (play a sound; the nodes and the compressor are placed for it), the filters and Carve.
-class ReckonerConsole : public sk::con::Console
+class ChiselConsole : public sk::con::Console
 {
 public:
-    explicit ReckonerConsole (ReckonerProcessor& p);
-    ~ReckonerConsole() override;
+    explicit ChiselConsole (ChiselProcessor& p);
+    ~ChiselConsole() override;
     static constexpr int kW = 900, kH = 624;
 
     void tick() override;
@@ -68,7 +68,7 @@ private:
     float xOf (juce::Rectangle<float> r, double f) const;
     float yOf (juce::Rectangle<float> r, double db) const;
 
-    ReckonerProcessor& typed;
+    ChiselProcessor& typed;
     rkn::Multi::View view {};
     bool haveView = false;
     int sel = 2;

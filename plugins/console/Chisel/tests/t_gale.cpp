@@ -1,5 +1,5 @@
-// Reckoner Gale (1.5.0): g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Reckoner/Source plugins/console/Reckoner/tests/t_gale.cpp
-#include "ReckonerDsp.h"
+// Chisel Gale (1.5.0): g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Chisel/Source plugins/console/Chisel/tests/t_gale.cpp
+#include "ChiselDsp.h"
 #include <cstdio>
 using namespace rkn;
 static int fails = 0;

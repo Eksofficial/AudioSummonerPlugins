@@ -1,6 +1,6 @@
-// Reckoner 1.9.0: ALL NODES, the Fix layer (helpers learned from a sound whose problem comes and goes, and following it) and the Timeline.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Reckoner/Source plugins/console/Reckoner/tests/t_fix.cpp
-#include "ReckonerLearn.h"
+// Chisel 1.9.0: ALL NODES, the Fix layer (helpers learned from a sound whose problem comes and goes, and following it) and the Timeline.
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Chisel/Source plugins/console/Chisel/tests/t_fix.cpp
+#include "ChiselLearn.h"
 #include <cstdio>
 #include <random>
 using namespace rkn;

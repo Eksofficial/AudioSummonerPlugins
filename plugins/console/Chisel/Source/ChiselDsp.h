@@ -1,6 +1,6 @@
 #pragma once
 
-// Reckoner DSP (plain C++, no JUCE): a six-node EQ (low shelf, four bells, high shelf; a high-pass and a low-pass; every node can be dynamic and the
+// Chisel DSP (plain C++, no JUCE): a six-node EQ (low shelf, four bells, high shelf; a high-pass and a low-pass; every node can be dynamic and the
 // whole EQ can work on Mid or Side only), a compressor (a Character that blends listening to the input with listening to its own output, a
 // sidechain high-pass, a knee, parallel mix, auto makeup; before or after the EQ), Carve (eight bands ducked where another instance on the same
 // channel is louder) and a look-ahead limiter. A 32-band analyser reads the sound before and after for the window and for Carve.
@@ -12,18 +12,18 @@
 //                 held for 13 ms (a cycle of a low note) and then falling, so a steady tone gets the dial's ratio; the slope makes up for
 //                 Character's feedback, so the static ratio is the dial's at any Character. Auto Makeup adds back half of the average reduction
 //                 (followed over about a second), so a sound under the threshold is left as it is.
-//   Carve:        Send writes this instance's eight band levels to a channel (ReckonerLink.h); Receive reads the channel and, in each band, turns this
+//   Carve:        Send writes this instance's eight band levels to a channel (ChiselLink.h); Receive reads the channel and, in each band, turns this
 //                 sound down by Depth x 12 dB x clamp ((theirs - ours + 6) / 18).
 // Latency is the limiter's (1.5 ms).
 
 #include "SkDsp.h"
 #include "SkMeter.h"
 #include "SkSpectrum.h"
-#include "ReckonerSpec.h"
+#include "ChiselSpec.h"
 #include "SkSpatial.h"
-#include "ReckonerParams.h"
-#include "ReckonerLink.h"
-#include "ReckonerMb.h"
+#include "ChiselParams.h"
+#include "ChiselLink.h"
+#include "ChiselMb.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -151,7 +151,7 @@ namespace rkn
         {
             std::array<float, kBands> inBands {}, outBands {};     // dB, 0 = a full-scale sine
             std::array<float, sk::SpecAnalyser::kCols> specIn {}, specOut {};   // the live spectrum, as Matterize draws it (SkSpectrum.h)
-            std::array<float, sk::SpecAnalyser::kCols> specLearn {};             // the input for LEARN: the same columns, finer, untilted (ReckonerSpec.h)
+            std::array<float, sk::SpecAnalyser::kCols> specLearn {};             // the input for LEARN: the same columns, finer, untilted (ChiselSpec.h)
             std::array<float, kNodes> nodeLevel {}, nodeOffset {}; // each node's band level (dB) and what its dynamic adds now (dB)
             std::array<float, 8> carveCut {}, partner {}, own {};  // Carve: what is taken off each band (dB), what the other instance sends, what this one measures
             std::array<float, kHelpers> helperGain {};             // the Fix layer: what each helper takes off now (dB)

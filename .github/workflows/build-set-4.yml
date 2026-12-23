@@ -56,8 +56,8 @@ on:
         description: '79. Chantry'
         type: boolean
         default: false
-      reckoner:
-        description: '80. Reckoner'
+      chisel:
+        description: '80. Chisel'
         type: boolean
         default: false
       nimbus:
@@ -195,11 +195,11 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  reckoner:
-    if: ${{ inputs.reckoner }}
+  chisel:
+    if: ${{ inputs.chisel }}
     uses: ./.github/workflows/build-plugin.yml
     with:
-      plugin: Reckoner
+      plugin: Chisel
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

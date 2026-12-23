@@ -74,7 +74,7 @@ PRODUCTS = { 'warband': 1, 'beastiary': 2, 'siegecraft': 3, 'haunt': 4, 'incant'
              'prism': 55,
              'vane': 56,
              'chantry': 57,
-             'reckoner': 58,
+             'chisel': 58,
              'nimbus': 59,
              'anvil': 60,
              'warden': 61, 'vault': 62, 'fray': 63, 'thud': 64,

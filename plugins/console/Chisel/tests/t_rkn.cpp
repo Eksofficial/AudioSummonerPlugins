@@ -1,5 +1,5 @@
-// Reckoner engine test. g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Reckoner/Source plugins/console/Reckoner/tests/t_rkn.cpp
-#include "ReckonerDsp.h"
+// Chisel engine test. g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Chisel/Source plugins/console/Chisel/tests/t_rkn.cpp
+#include "ChiselDsp.h"
 #include <chrono>
 #include <cstdio>
 #include <random>

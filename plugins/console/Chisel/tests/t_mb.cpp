@@ -1,5 +1,5 @@
-// Reckoner multiband compressor test (1.10.0). g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Reckoner/Source plugins/console/Reckoner/tests/t_mb.cpp
-#include "ReckonerDsp.h"
+// Chisel multiband compressor test (1.10.0). g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Chisel/Source plugins/console/Chisel/tests/t_mb.cpp
+#include "ChiselDsp.h"
 #include <cstdio>
 using namespace rkn;
 static int fails = 0;

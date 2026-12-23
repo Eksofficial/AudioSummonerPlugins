@@ -1,6 +1,6 @@
 #pragma once
 
-// Reckoner parameter table and presets: a six-node EQ with a dynamic amount on every node, a compressor with a Punch/Body character, Carve (duck the bands
+// Chisel parameter table and presets: a six-node EQ with a dynamic amount on every node, a compressor with a Punch/Body character, Carve (duck the bands
 // another instance is using) and a Learn section (play a sound and it places the nodes and the compressor for you).
 
 #include "SkParams.h"
@@ -325,12 +325,12 @@ namespace rkn
             case pAuto:       return "Adds back about half of what the compressor takes off on average (it follows the reduction over about a second). Nothing is added while the sound stays under the threshold.";
             case pOrder:      return "Whether the EQ comes before the compressor or after it.";
             case pCompOn:     return "Switch the compressor off.";
-            case pCarveMode:  return "Carve ducks the bands another instance of Reckoner is using. Send: this track's spectrum goes out on the channel. Receive: this track gets out of the way of what is sent on the channel.";
+            case pCarveMode:  return "Carve ducks the bands another instance of Chisel is using. Send: this track's spectrum goes out on the channel. Receive: this track gets out of the way of what is sent on the channel.";
             case pCarveSlot:  return "The channel (A to H) that Send and Receive use. Instances on the same computer and with the same letter talk to each other.";
             case pCarveDepth: return "How far a band is turned down, up to 18 dB at 100%. A band is turned down fully once the other track is as loud as this one in it, and less when it is quieter.";
             case pHPRes:      return "Resonance of the high-pass: 0 is the plain, flat filter; up, it rings at its corner like a synth filter (a peak of up to about 17 dB).";
             case pLPRes:      return "Resonance of the low-pass: 0 is the plain, flat filter; up, it rings at its corner.";
-            case pLearnMode:  return "Match: ANALYSE a reference sound, then MATCH another sound: Reckoner EQs and compresses it to sound like the reference (the average spectrum and how peaky it is). Fix: Learn places the nodes to even out what is off in the sound you played (cuts the peaks, fills the holes). Copy: it places them to give other sounds that sound's character.";
+            case pLearnMode:  return "Match: ANALYSE a reference sound, then MATCH another sound: Chisel EQs and compresses it to sound like the reference (the average spectrum and how peaky it is). Fix: Learn places the nodes to even out what is off in the sound you played (cuts the peaks, fills the holes). Copy: it places them to give other sounds that sound's character.";
             case pD (0): case pD (1): case pD (2): case pD (3): case pD (4): case pD (5):
                 return "Loudness: how far this node's gain moves with how loud its own band is. Use it for harshness or mud that only comes with the loud parts. 0 is a fixed node. Negative cuts more the louder the band gets; positive lifts more. It moves up to 12 dB at 100, and only above Loud Above.";
             case pDT (0): case pDT (1): case pDT (2): case pDT (3): case pDT (4): case pDT (5):

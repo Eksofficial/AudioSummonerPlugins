@@ -69,7 +69,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.7.3 |
 | | | BellOfSilence | 1.8.1 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.27.0 |
+| | | Temper | 2.28.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -89,16 +89,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.5.0 |
 | | | Reach | 1.5.0 |
 | | | Delve (retired) | 1.4.0 |
-| | | Prism | 2.31.1 |
-| | | Vane | 1.25.0 |
-| | | Chantry | 1.30.2 |
-| | | Reckoner | 1.27.0 |
-| | | Nimbus | 1.23.1 |
-| | | Anvil | 1.19.2 |
-| | | Warden | 1.10.0 |
-| | | Fray | 1.14.1 |
-| | | Vault | 1.15.1 |
-| | | Thud | 1.15.1 |
+| | | Prism | 2.32.0 |
+| | | Vane | 1.26.0 |
+| | | Chantry | 1.31.0 |
+| | | Chisel | 1.28.0 |
+| | | Nimbus | 1.24.0 |
+| | | Anvil | 1.20.0 |
+| | | Warden | 1.11.0 |
+| | | Fray | 1.15.0 |
+| | | Vault | 1.16.0 |
+| | | Thud | 1.16.0 |
 | | | Throng | 1.2.2 |
 | | | Conflagration | 0.13.4 |
 | | | Sanctum | 0.15.3 |
@@ -140,6 +140,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Page 2**: a bead at 0 stood under the middle gear, so it could not be seen or grabbed (Helmet has no other control). Beads now start clear of it; the wheel turns the bead under the pointer; a bead's name can be dragged; a held bead does not jump; the middle gear turns Awakening as on page 1.
 - Sessions and your own presets from before 1.20 sound the same apart from Bit Burst (Cantor, size 0; bit for bit in all 48 presets with Bit Burst off, `LiturgyTraits::upgradeState`).
 - `tests/t_singer.cpp`. Measured on synthetic speech. The window was built and clicked through on Linux at three sizes and in Light. The heaviest preset takes about 8 % of a core (was 4 %).
+
+### Chisel 1.28.0 (was Reckoner), and lit channel sliders on all the Pillars (2026-12-23): Anvil 1.20.0, Chantry 1.31.0, Nimbus 1.24.0, Prism 2.32.0, Vane 1.26.0, Fray 1.15.0, Temper 2.28.0, Thud 1.16.0, Vault 1.16.0, Warden 1.11.0
+- **Reckoner is now Chisel**: the plugin's name, its file (`Chisel.vst3`), window, help, manual, workflows and folder. Entries below this one keep the old name. The plugin code (`Rcnr`), the parameter ids, the licence number (58) and the Carve link's shared file are the same, and sessions and user presets saved as Reckoner load (Traits `oldName()`, new in `SkProcessor.h`; tested with a renamed session, a preset and another plugin's session). Take the old `Reckoner.vst3` out of the plugin folder: two files with one id confuse a host.
+- **The lit channel** (`SkLitChannel.h`): the sliders have no knob any more. A recessed channel fills with the plugin's light up to a bright edge. It is on every console slider, the foot strips of Prism and Temper, the slider on the GAME pages and Vault's four shimmer voices. Dragging, the wheel, double-click and the lock work as before. It covers the slot on the 3D plates, so they were not rendered again.
+- The sound is unchanged: Chisel's 59 presets are bit-identical and no other engine was touched.
 
 ### Reckoner 1.27.0 (2026-12-23): Gale is the LOUD EQ, one MOVES key a node, a graph that shows what you hear
 - **Fault**: the main graph left Gale out, so it drew a flat line while the sound was changed (preset "Loud Gets Bright" at 90 %). It now draws what is heard.

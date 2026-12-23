@@ -1,5 +1,5 @@
-// Reckoner Learn on a synthetic spectrum: a sound with a peak at 3 kHz and a hole at 250 Hz on a tilted shape.
-#include "ReckonerLearn.h"
+// Chisel Learn on a synthetic spectrum: a sound with a peak at 3 kHz and a hole at 250 Hz on a tilted shape.
+#include "ChiselLearn.h"
 #include <cstdio>
 using namespace rkn;
 static int fails = 0;

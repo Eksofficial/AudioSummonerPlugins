@@ -1,6 +1,6 @@
-// Reckoner audit test (2026-12-22): one check or more for every fault fixed in that audit. Synthetic signals only.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Reckoner/Source plugins/console/Reckoner/tests/t_audit.cpp
-#include "ReckonerLearn.h"
+// Chisel audit test (2026-12-22): one check or more for every fault fixed in that audit. Synthetic signals only.
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Chisel/Source plugins/console/Chisel/tests/t_audit.cpp
+#include "ChiselLearn.h"
 #include <cstdio>
 #include <functional>
 #include <random>

@@ -1,6 +1,6 @@
-// Reckoner 1.15 test: Dynamic nodes (the Follows setting, Range, Speed): a node follows a peak in the sound, a cut fades when the peak goes, a static node is untouched.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Reckoner/Source plugins/console/Reckoner/tests/t_trk.cpp
-#include "ReckonerDsp.h"
+// Chisel 1.15 test: Dynamic nodes (the Follows setting, Range, Speed): a node follows a peak in the sound, a cut fades when the peak goes, a static node is untouched.
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Chisel/Source plugins/console/Chisel/tests/t_trk.cpp
+#include "ChiselDsp.h"
 #include <cstdio>
 #include <random>
 using namespace rkn;

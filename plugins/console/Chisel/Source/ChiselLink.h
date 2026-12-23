@@ -1,6 +1,6 @@
 #pragma once
 
-// Reckoner's Carve link (plain C++, no JUCE): eight channels, each holding the level of eight bands, in a small block of memory shared by every instance
+// Chisel's Carve link (plain C++, no JUCE): eight channels, each holding the level of eight bands, in a small block of memory shared by every instance
 // on the computer (a file in the temporary folder, mapped; on Windows a named mapping). An instance on Send writes its bands to a channel about fifty
 // times a second; an instance on Receive reads the same channel. A channel nobody has written for half a second counts as empty.
 // A separate block from the Summoner Link (SkLink.h): that one is untouched.
@@ -90,7 +90,7 @@ namespace rkn
         {
             const size_t size = sizeof (Slot) * kChannels;
            #if defined (_WIN32)
-            hMap = CreateFileMappingA (INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, (DWORD) size, "Local\\AudioSummonerReckonerCarve1");
+            hMap = CreateFileMappingA (INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, (DWORD) size, "Local\\AudioSummonerChiselCarve1");
             if (hMap == nullptr) return;
             mem = static_cast<Slot*> (MapViewOfFile (hMap, FILE_MAP_ALL_ACCESS, 0, 0, size));
            #else

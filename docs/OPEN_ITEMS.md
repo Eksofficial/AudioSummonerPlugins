@@ -6,6 +6,7 @@ Older entries describe their own date: many of the plugins they name have since 
 (`retired/`), and `VERSIONS.md` is the record of what each version holds.
 When an item grows past two lines in `CLAUDE.md`, put the detail here (or in the plugin's own doc) and leave one line there.
 
+- **Reckoner is Chisel since 2026-12-23** (1.28.0): the items below keep the old name.
 - **Deadfall 0.1.0 (2026-12-23; `docs/DEADFALL.md`, VERSIONS.md "Deadfall 0.1.0")**: a weight on a spring for kicks, 808s and impacts (group `instruments`, workflow `Build Instruments`, Build Set 5 (96)). To do: a build; look at how smoothly the 3D machine draws on Windows (the test picture took 1 ms at normal size and 7 ms at double size on Linux); tune presets from listening notes; free or paid; no Light mode.
 - **Materials round (2026-12-22; VERSIONS.md "Masonry 1.25.0, Hollow 1.24.0, Atlas 1.26.0")**: Character (game materials, 100 % in new instances), Atlas wall / object thickness, door materials, object shadow and height (1.27.0), Masonry and Hollow share 48 presets. To do: a build; tune from listening notes.
 - **Pillars II audit (2026-12-22; VERSIONS.md "Pillars II audit" and "Vault 1.15.0")**: Fray 1.14.0, Temper 2.26.0, Thud 1.14.0, Warden 1.9.0, Vault 1.15.0. To do: a build; tune from listening notes (Vault's longer highs and in-tune shimmer, Thud's whoosh presets, Fray without its DC, Temper at 96 kHz). Then Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling). Left on purpose: Vault is about 5 dB wetter in 7.1 than in stereo.

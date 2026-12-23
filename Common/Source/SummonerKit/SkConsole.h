@@ -1,6 +1,6 @@
 #pragma once
 
-// The console: the retro control-room window of Temper and Prism, as a kit base class for the plugins that follow them (Vane, Chantry, Reckoner).
+// The console: the retro control-room window of Temper and Prism, as a kit base class for the plugins that follow them (Vane, Chantry, Chisel).
 // Cream plastic and dark CRT screens with a DARK key that turns it into the family's slate (SkSlate.h: nails, runes, the haunting).
 // A plugin derives from `Console`, adds panels and captions, makes keys, dials and screens, and overrides tick() and levels().
 // Temper and Prism keep their own copies of these widgets for now.
@@ -16,6 +16,7 @@
 #include "SkRandom.h"
 #include "SkGameBand.h"
 #include "SkPlaceClip.h"
+#include "SkLitChannel.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -226,7 +227,7 @@ namespace sk::con
         bool active() const { return ! enabledIf || enabledIf(); }
         // opt-in: while greyOn() is true the dial is drawn dimmed (the setting is not used right now); it still takes the mouse (Vane: Fly Position while Auto is on)
         std::function<bool()> greyOn;
-        // opt-in: drawn as a vertical fader (a slot, a lit fill and a cap) instead of a knob; the mouse works the same (Anvil: the band Drives)
+        // opt-in: drawn as a vertical fader (the lit channel, standing up) instead of a knob; the mouse works the same (Anvil: the band Drives)
         bool fader = false;
         bool plated = false;                                   // the 3D look: the collar and the cap are on the plate (never a fader)
         Dial (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), baseIndex (idx), label (lbl), baseLabel (lbl)
@@ -293,7 +294,7 @@ namespace sk::con
             auto dir = [] (float t) { const float a = juce::degreesToRadians (-135.0f + 270.0f * t); return juce::Point<float> (std::sin (a), -std::cos (a)); };
             if (fader)
             {
-                // the slot from the top of the box to the label, the fill from the bottom, a cap at the value
+                // the lit channel, standing up, from the top of the box to the label
                 const auto slot = juce::Rectangle<float> (b.getCentreX() - 4.0f, b.getY() + 10.0f, 8.0f, b.getHeight() - valueH - labelH - 34.0f);
                 const juce::Colour fillC = hw ? col (0xfff4f6f8) : (dark ? sk::slate::ember : kArc);
                 g.setColour (kTick);
@@ -303,15 +304,8 @@ namespace sk::con
                     g.drawLine (slot.getX() - 4.0f - w, y, slot.getX() - 4.0f, y, i % 5 == 0 ? 1.4f : 1.0f);
                     g.drawLine (slot.getRight() + 4.0f, y, slot.getRight() + 4.0f + w, y, i % 5 == 0 ? 1.4f : 1.0f);
                 }
-                g.setColour (dark || hw ? juce::Colours::black.withAlpha (0.6f) : kRing); g.fillRoundedRectangle (slot, 4.0f);
                 const float y = slot.getBottom() - slot.getHeight() * n;
-                if (n > 0.002f) { g.setColour (fillC); g.fillRoundedRectangle (slot.withTop (y), 4.0f); }
-                const auto cap = juce::Rectangle<float> (juce::jmin (46.0f, b.getWidth() - 12.0f), 16.0f).withCentre ({ b.getCentreX(), y });
-                for (int i = 3; i >= 1; --i) { g.setColour (juce::Colours::black.withAlpha (0.08f)); g.fillRoundedRectangle (cap.expanded ((float) i * 1.4f).translated (0.0f, 2.0f), 4.0f); }
-                if (dark || hw) g.setGradientFill (juce::ColourGradient (col (0xff4a4f58), cap.getX(), cap.getY(), col (0xff101114), cap.getX(), cap.getBottom(), false));
-                else g.setGradientFill (juce::ColourGradient (col (0xfff6f9fd), cap.getX(), cap.getY(), col (0xffc3cfdf), cap.getX(), cap.getBottom(), false));
-                g.fillRoundedRectangle (cap, 4.0f);
-                g.setColour (dark || hw ? fillC : col (0xff4a5668)); g.fillRect (cap.getX() + 5.0f, cap.getCentreY() - 1.0f, cap.getWidth() - 10.0f, 2.0f);
+                sk::litch::drawUp (g, slot.withSizeKeepingCentre (4.0f, slot.getHeight()), n, fillC, dark || hw);
                 if (linkOff != 0.0f) { g.setColour (sk::slate::emberHi.withAlpha (0.8f)); const float ly = slot.getBottom() - slot.getHeight() * juce::jlimit (0.0f, 1.0f, n + linkOff); g.drawLine (slot.getRight() + 2.0f, y, slot.getRight() + 2.0f, ly, 2.0f); }
                 caption (g, label.toUpperCase(), { 0.0f, b.getBottom() - valueH - labelH - 2.0f, b.getWidth(), labelH }, kInk, juce::Justification::centred);
             }
@@ -562,28 +556,14 @@ namespace sk::con
             const auto tr = track();
             const float n = prm != nullptr ? prm->convertTo0to1 (proc.getParam (index)) : 0.0f;
             const auto lit = dark ? sk::slate::emberHi : kArc;
-            const bool p3 = plated && plated3D (*this);
-            caption (g, label, { 0.0f, 0.0f, labelW, b.getHeight() }, hw ? kInk : kInk);
-            if (! p3) { g.setColour (dark ? sk::slate::line : kCreamLo.darker (0.35f)); g.fillRoundedRectangle (tr, 2.0f); }
-            g.setColour (lit); g.fillRoundedRectangle (tr.withWidth (juce::jmax (2.0f, tr.getWidth() * n)), 2.0f);
-            if (dark && n > 0.02f) sk::slate::halo (g, { tr.getX() + tr.getWidth() * n, tr.getCentreY() }, 10.0f, lit, 0.3f);
-            const juce::Rectangle<float> th (tr.getX() + tr.getWidth() * n - 5.0f, b.getCentreY() - 9.0f, 10.0f, 18.0f);
-            if (p3)
-            {   // the lit plate has the thumb at the middle of the slot: its cap only, with a soft shadow of its own
-                for (int i = 3; i >= 1; --i) { g.setColour (juce::Colours::black.withAlpha (0.09f)); g.fillRoundedRectangle (th.expanded ((float) i * 0.8f).translated (0.8f, 1.6f), 3.0f + (float) i * 0.8f); }
-                drawLitPlate (g, *this, th.expanded (0.6f), { tr.getWidth() * (0.5f - n), 0.0f });
-            }
-            else
-            {
-                g.setColour (dark ? sk::slate::ink : kCreamHi); g.fillRoundedRectangle (th, 3.0f);
-                g.setColour (juce::Colours::black.withAlpha (0.45f)); g.drawRoundedRectangle (th, 3.0f, 1.0f);
-            }
+            caption (g, label, { 0.0f, 0.0f, labelW, b.getHeight() }, kInk);
+            const auto edge = sk::litch::draw (g, tr, n, lit, dark);
             const juce::Rectangle<float> pill (b.getRight() - pillW, b.getCentreY() - 9.0f, pillW - 2.0f, 18.0f);
             g.setColour (kScreen); g.fillRoundedRectangle (pill, 3.0f);
             g.setColour (kText); g.setFont (mono (9.5f));
             g.drawText (skc::formatValue (proc.info (index), proc.getParam (index)), pill, juce::Justification::centred, true);
             if (sk::rnd::isLocked (proc, index)) sk::rnd::drawLock (g, pill, kLit);
-            if (atMax()) maxRunes (g, { th.getCentreX(), th.getY() + 2.0f }, index, th.getY());
+            if (atMax()) maxRunes (g, { edge.x, edge.y - 7.0f }, index, b.getCentreY() - 9.0f);
         }
         void mouseDown (const juce::MouseEvent& e) override
         {
@@ -937,7 +917,7 @@ namespace sk::con
             int splitY = 0;                                                                         // main page: things at or below this y move down by the graph's room
             std::vector<juce::Component*> stretch;                                                  // the main page's top screens that grow by that room
             std::function<float()> inLevel;                                                         // 0..1, for the IN block (may be empty)
-            const char* thirdLegend = "G GAME"; const char* thirdLetters = "MEG";                   // the third page's legend and tag letter (Reckoner: "B BANDS", "MEB")
+            const char* thirdLegend = "G GAME"; const char* thirdLetters = "MEG";                   // the third page's legend and tag letter (Chisel: "B BANDS", "MEB")
             std::function<bool (int page, juce::Graphics&, juce::Rectangle<float>)> pageDraw;       // optional: draws the shared graph of one page itself (return true), or draws nothing there (return true and do nothing)
             std::vector<int> noGraph;                                                               // pages that get no shared graph (the strip alone), e.g. Vane's export page
         };

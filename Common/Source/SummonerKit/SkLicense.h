@@ -25,7 +25,7 @@ namespace sk::lic
     enum Product : uint8_t
     {
         warband = 1, beastiary = 2, siegecraft = 3, haunt = 4, incant = 5, weathercaller = 6, hearth = 7, upmix = 8,
-        aether = 9, apothecary = 10, castbound = 11, changeling = 12, conflux = 13, coven = 14, exorcist = 15, farcall = 16, temper = 17, goblingate = 18, grindstone = 19, hollow = 20, leyline = 21, lich = 22, liturgy = 23, loot = 24, masonry = 25, masquerade = 26, matterize = 27, mimic = 28, ono = 29, ouroboros = 30, pan71 = 31, penrose = 32, reaver = 33, revenant = 34, aeolus = 35, sieve = 36, sirlongbody = 37, slumber = 38, tongues = 39, undercroft = 40, vessel = 41, leviathan = 42, visage = 43, augur = 44, canopy = 45, cataclysm = 46, atlas = 47, legion = 48, portal = 49, rift = 50, shroom = 51, fracture = 52, dwindling = 53, conflagration = 54, prism = 55, vane = 56, chantry = 57, reckoner = 58, nimbus = 59, anvil = 60,
+        aether = 9, apothecary = 10, castbound = 11, changeling = 12, conflux = 13, coven = 14, exorcist = 15, farcall = 16, temper = 17, goblingate = 18, grindstone = 19, hollow = 20, leyline = 21, lich = 22, liturgy = 23, loot = 24, masonry = 25, masquerade = 26, matterize = 27, mimic = 28, ono = 29, ouroboros = 30, pan71 = 31, penrose = 32, reaver = 33, revenant = 34, aeolus = 35, sieve = 36, sirlongbody = 37, slumber = 38, tongues = 39, undercroft = 40, vessel = 41, leviathan = 42, visage = 43, augur = 44, canopy = 45, cataclysm = 46, atlas = 47, legion = 48, portal = 49, rift = 50, shroom = 51, fracture = 52, dwindling = 53, conflagration = 54, prism = 55, vane = 56, chantry = 57, chisel = 58, nimbus = 59, anvil = 60,
         warden = 61, vault = 62, fray = 63, thud = 64,   // Console2 (2026-12-07)
         bundleConsole = 206, bundleConsole2 = 207,   // the seven slate consoles (2026-12-07)
         everything = 255
@@ -282,7 +282,7 @@ namespace sk::lic
         if (keyProd == everything || keyProd == (int) mine) return true;
         switch (keyProd)
         {
-            case bundleConsole:   return mine == prism || mine == vane || mine == chantry || mine == reckoner || mine == nimbus || mine == anvil;
+            case bundleConsole:   return mine == prism || mine == vane || mine == chantry || mine == chisel || mine == nimbus || mine == anvil;
             case bundleConsole2:  return mine == temper || mine == warden || mine == vault || mine == fray || mine == thud;
             default:              return false;
         }

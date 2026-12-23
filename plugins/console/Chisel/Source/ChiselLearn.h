@@ -1,6 +1,6 @@
 #pragma once
 
-// Reckoner Learn (plain C++, no JUCE): listen to a sound and place the six nodes and the compressor for it.
+// Chisel Learn (plain C++, no JUCE): listen to a sound and place the six nodes and the compressor for it.
 //   feed()  is called a few times a second with the live spectrum (LearnSpec columns, dB: SpecAnalyser's columns, finer and untilted) and the input level while
 //           Learn is listening.
 //   fit()   finds what stands out of the sound's average spectrum (against its own smooth shape: a straight line fitted one octave either way, leaving out
@@ -11,7 +11,7 @@
 //           The compressor's threshold comes from the sound's level and its ratio from how peaky it is.
 
 #include "SkSpectrum.h"
-#include "ReckonerDsp.h"
+#include "ChiselDsp.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

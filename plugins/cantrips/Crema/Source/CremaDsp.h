@@ -4,7 +4,7 @@
 // Plain C++ (no JUCE).
 //
 // The sound is split into low, mid and high by Linkwitz-Riley crossovers (24 dB per octave) that add back flat (the same split as
-// Reckoner's multiband: split at High Split, the low half split again at Low Split, the high band carries the all-pass of the low split).
+// Chisel's multiband: split at High Split, the low half split again at Low Split, the high band carries the all-pass of the low split).
 // Each band has a peak detector (13 ms hold, 5 ms fall), and one gain in dB that is the lift from Up (below the Up line, up to 4:1,
 // at most +24 dB, faded out over the 6 dB above Floor) minus the cut from Down (above the Down line, up to 20:1), smoothed with the
 // band's attack (gain falling) and release (gain rising). Linked: both channels share the band's gain; Dual: each has its own.

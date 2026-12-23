@@ -1,7 +1,7 @@
-// Reckoner page-2 test: the pairs of a surround track (on, trim, link, mode), the detector (peak / RMS, tilt, listen), Carve's attack, release, range and extra
+// Chisel page-2 test: the pairs of a surround track (on, trim, link, mode), the detector (peak / RMS, tilt, listen), Carve's attack, release, range and extra
 // channels, the analyzer speed and the dynamic nodes' smoothing.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Reckoner/Source plugins/console/Reckoner/tests/t_rkn2.cpp
-#include "ReckonerDsp.h"
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Chisel/Source plugins/console/Chisel/tests/t_rkn2.cpp
+#include "ChiselDsp.h"
 #include <cstdio>
 #include <functional>
 #include <random>

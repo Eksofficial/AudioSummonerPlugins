@@ -1,6 +1,6 @@
 #pragma once
 
-// Reckoner's own spectrum for LEARN and the Dynamic (following) nodes (plain C++, no JUCE). The kit's SpecAnalyser (SkSpectrum.h) is made for the
+// Chisel's own spectrum for LEARN and the Dynamic (following) nodes (plain C++, no JUCE). The kit's SpecAnalyser (SkSpectrum.h) is made for the
 // display: 2048 points whatever the rate (94 Hz a bin at 192 kHz), a +3 dB per octave tilt and a smoothing counted in FFT frames. This one keeps
 // the same 192 log columns (25 Hz to 20 kHz, so SpecAnalyser::colHz still names them) but:
 //   - the FFT grows with the rate (4096 points up to 48 kHz, 8192 at 96, 16384 at 192): about 12 Hz a bin at every rate;

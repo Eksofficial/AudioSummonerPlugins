@@ -1,9 +1,9 @@
-// Reckoner's multiband compressor (1.10.0): the sound is split into 3 or 4 bands by Linkwitz-Riley (24 dB per octave) crossovers that add back flat,
+// Chisel's multiband compressor (1.10.0): the sound is split into 3 or 4 bands by Linkwitz-Riley (24 dB per octave) crossovers that add back flat,
 // every band has its own compressor (threshold, ratio, attack, release, gain), both channels of a pair turn down together, and the bands add back up.
 // The detector holds each band's peak (13 ms, then a 5 ms fall), so a steady tone is compressed by the dial's ratio; Character's feedback is
 // made up for in the slope, so the static ratio is the dial's at any Character. Comp Mix blends dry and compressed band by band (the dry
 // signal carries the crossovers' phase too, so nothing cancels at the crossovers).
-// Plain C++ (no JUCE). In 1 Band mode Reckoner's own single compressor runs and none of this is touched.
+// Plain C++ (no JUCE). In 1 Band mode Chisel's own single compressor runs and none of this is touched.
 #pragma once
 #include "SkDsp.h"
 #include <algorithm>

@@ -1,5 +1,5 @@
 {
- "name": "Reckoner",
+ "name": "Chisel",
  "tagline": "An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own MOVES key (fixed, moving with loudness, or chasing a peak that changes pitch), a Loud EQ (a second curve the EQ slides to when the sound gets loud), plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 59 presets.",
  "stats": [
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.27.0",
+   "1.28.0",
    "current version"
   ],
   [
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Reckoner 1.27.0",
+ "caption": "Chisel 1.28.0",
  "cover": {
   "motif": "wave",
   "seed": 26
@@ -34,7 +34,7 @@
   {
    "title": "Getting started",
    "steps": [
-    "Copy **Reckoner.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Copy **Chisel.vst3** into C:\\Program Files\\Common Files\\VST3.",
     "Rescan plugins in your DAW.",
     "Put it on a track that has sound playing: it is an effect and needs audio.",
     "Open the preset menu and try **Clean Low End**, then move the dials.",
@@ -188,7 +188,7 @@
      [
       "Carve",
       "Off / Send / Receive",
-      "Carve ducks the bands another instance of Reckoner is using. Send: this track's spectrum goes out on the channel. Receive: this track gets out of the way of what is sent on the channel."
+      "Carve ducks the bands another instance of Chisel is using. Send: this track's spectrum goes out on the channel. Receive: this track gets out of the way of what is sent on the channel."
      ],
      [
       "Carve Channel",
@@ -203,7 +203,7 @@
      [
       "Learn Mode",
       "Fix / Copy / Match",
-      "Match: ANALYSE a reference sound, then MATCH another sound: Reckoner EQs and compresses it to sound like the reference (the average spectrum and how peaky it is). Fix: Learn places the nodes to even out what is off in the sound you played (cuts the peaks, fills the holes). Copy: it places them to give other sounds that sound's character."
+      "Match: ANALYSE a reference sound, then MATCH another sound: Chisel EQs and compresses it to sound like the reference (the average spectrum and how peaky it is). Fix: Learn places the nodes to even out what is off in the sound you played (cuts the peaks, fills the holes). Copy: it places them to give other sounds that sound's character."
      ],
      [
       "Learn Amount",
@@ -469,8 +469,10 @@
    }
   },
   {
-   "title": "New in 1.27.0",
+   "title": "New in 1.28.0",
    "bullets": [
+    "Chisel was called **Reckoner** until 1.28.0. Sessions and presets saved with the old name still open. Take the old **Reckoner.vst3** out of your plugin folder.",
+    "New sliders: a channel that fills with light up to a bright edge.",
     "**LOUD EQ** (it was called Gale) is now on the main page: press **LOUD EQ**, then **QUIET** or **LOUD**, and drag the nodes to draw each curve. The EQ slides from one to the other as the sound gets louder. Use it on wind, crowds, engines and long booms.",
     "The loud curve starts as a copy of your EQ, so nothing changes until you shape it. The graph shows both curves and what you hear now.",
     "Each node has one **MOVES** key: **FIXED** for normal tone shaping, **WITH LOUDNESS** for harshness or mud in the loud parts, **CHASE** for a ring or a whistle that changes pitch.",
@@ -479,9 +481,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.27.0",
+   "title": "Presets and version 1.28.0",
    "paras": [
-    "**59 presets** ship with Reckoner 1.27.0."
+    "**59 presets** ship with Chisel 1.28.0."
    ],
    "bullets": [
     "Neutral",
@@ -529,7 +531,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Reckoner is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.27.0."
+    "Chisel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.28.0."
    ]
   }
  ],
