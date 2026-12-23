@@ -72,36 +72,36 @@ namespace tnk
         {
             { "Tank",              {} },
             // plain springs
-            { "Tavern Amp",        { { pMaterial, matAmp }, { pSprings, 2 }, { pDecay, 1.8f }, { pChirp, -70 }, { pHeat, 25 }, { pTone, -10 }, { pMix, 32 } } },
+            { "Tavern Amp",        { { pMaterial, matAmp }, { pSprings, 2 }, { pDecay, 1.8f }, { pChirp, -70 }, { pHeat, 25 }, { pTone, -10 }, { pMix, 32 }, { pOutput, 2 } } },
             { "Long Dungeon Tank", { { pMaterial, matStudio }, { pSprings, 6 }, { pDecay, 5.5f }, { pChirp, -35 }, { pHeat, 5 }, { pTone, -15 }, { pMix, 45 }, { pWidth, 100 } } },
-            { "Dripping Cave",     { { pMaterial, matAmp }, { pSprings, 3 }, { pDecay, 3.2f }, { pChirp, -100 }, { pHeat, 0 }, { pTone, 35 }, { pMix, 60 }, { pWidth, 100 } } },
+            { "Dripping Cave",     { { pMaterial, matAmp }, { pSprings, 3 }, { pDecay, 3.2f }, { pChirp, -100 }, { pHeat, 0 }, { pTone, 35 }, { pMix, 60 }, { pWidth, 100 }, { pOutput, 2 } } },
             // lasers: a short hit in, or KICK
-            { "Blaster",           { { pMaterial, matCable }, { pSprings, 1 }, { pDecay, 0.5f }, { pChirp, 85 }, { pStretch, 35 }, { pHeat, 30 }, { pForce, 45 }, { pTone, 25 }, { pMix, 100 }, { pWidth, 30 } } },
-            { "Plasma Rifle",      { { pMaterial, matCable }, { pSprings, 2 }, { pDecay, 1.0f }, { pChirp, 100 }, { pStretch, 60 }, { pHeat, 65 }, { pHowl, 1800 }, { pForce, 60 }, { pTone, 15 }, { pMix, 100 } } },
-            { "Reverse Ray",       { { pMaterial, matSlinky }, { pSprings, 1 }, { pDecay, 0.8f }, { pChirp, -100 }, { pStretch, 50 }, { pHeat, 35 }, { pForce, 50 }, { pTone, 20 }, { pMix, 100 }, { pWidth, 40 } } },
-            { "Ion Cannon",        { { pMaterial, matCable }, { pSprings, 6 }, { pDecay, 3.5f }, { pChirp, 95 }, { pStretch, -45 }, { pHeat, 55 }, { pHowl, 220 }, { pForce, 90 }, { pMix, 100 }, { pWidth, 100 } } },
-            { "Toy Raygun",        { { pMaterial, matFence }, { pSprings, 1 }, { pDecay, 0.7f }, { pChirp, 100 }, { pStretch, 30 }, { pHeat, 20 }, { pTone, 35 }, { pMix, 100 }, { pWidth, 0 } } },
+            { "Blaster",           { { pMaterial, matCable }, { pSprings, 1 }, { pDecay, 0.5f }, { pChirp, 85 }, { pStretch, 35 }, { pHeat, 30 }, { pForce, 45 }, { pTone, 25 }, { pMix, 100 }, { pWidth, 30 }, { pOutput, 2 } } },
+            { "Plasma Rifle",      { { pMaterial, matCable }, { pSprings, 2 }, { pDecay, 1.0f }, { pChirp, 100 }, { pStretch, 60 }, { pHeat, 65 }, { pHowl, 1800 }, { pForce, 60 }, { pTone, 15 }, { pMix, 100 }, { pOutput, -2 } } },
+            { "Reverse Ray",       { { pMaterial, matSlinky }, { pSprings, 1 }, { pDecay, 0.8f }, { pChirp, -100 }, { pStretch, 50 }, { pHeat, 35 }, { pForce, 50 }, { pTone, 20 }, { pMix, 100 }, { pWidth, 40 }, { pOutput, 4 } } },
+            { "Ion Cannon",        { { pMaterial, matCable }, { pSprings, 6 }, { pDecay, 3.5f }, { pChirp, 95 }, { pStretch, -45 }, { pHeat, 55 }, { pHowl, 220 }, { pForce, 90 }, { pMix, 100 }, { pWidth, 100 }, { pOutput, -2 } } },
+            { "Toy Raygun",        { { pMaterial, matFence }, { pSprings, 1 }, { pDecay, 0.7f }, { pChirp, 100 }, { pStretch, 30 }, { pHeat, 20 }, { pTone, 35 }, { pMix, 100 }, { pWidth, 0 }, { pOutput, 5 } } },
             // thunder and weather
-            { "Thunder Sheet",     { { pMaterial, matGarage }, { pSprings, 6 }, { pDecay, 7.0f }, { pChirp, -25 }, { pStretch, -50 }, { pHeat, 45 }, { pHowl, 110 }, { pForce, 100 }, { pTone, -45 }, { pMix, 80 }, { pWidth, 100 }, { pRattle, 50 } } },
+            { "Thunder Sheet",     { { pMaterial, matGarage }, { pSprings, 6 }, { pDecay, 7.0f }, { pChirp, -25 }, { pStretch, -50 }, { pHeat, 45 }, { pHowl, 110 }, { pForce, 100 }, { pTone, -45 }, { pMix, 80 }, { pWidth, 100 }, { pRattle, 50 }, { pOutput, -3 } } },
             { "Storm Cables",      { { pMaterial, matCable }, { pSprings, 5 }, { pDecay, 9.0f }, { pChirp, 60 }, { pStretch, -70 }, { pHeat, 35 }, { pHowl, 160 }, { pForce, 85 }, { pTone, -30 }, { pMix, 65 }, { pWidth, 100 } } },
             // doors and metal
-            { "Blast Door",        { { pMaterial, matGarage }, { pSprings, 4 }, { pDecay, 2.6f }, { pChirp, 40 }, { pHeat, 40 }, { pHowl, 240 }, { pForce, 95 }, { pRattle, 65 }, { pMix, 55 } } },
+            { "Blast Door",        { { pMaterial, matGarage }, { pSprings, 4 }, { pDecay, 2.6f }, { pChirp, 40 }, { pHeat, 40 }, { pHowl, 240 }, { pForce, 95 }, { pRattle, 65 }, { pMix, 55 }, { pOutput, -2 } } },
             { "Garage at Night",   { { pMaterial, matGarage }, { pSprings, 2 }, { pDecay, 3.6f }, { pChirp, -75 }, { pHeat, 10 }, { pTone, -20 }, { pForce, 75 }, { pRattle, 35 }, { pMix, 45 } } },
-            { "Loose Shield Rack", { { pMaterial, matFence }, { pSprings, 6 }, { pDecay, 1.4f }, { pChirp, -40 }, { pHeat, 25 }, { pBreak, 34 }, { pForce, 85 }, { pRattle, 100 }, { pMix, 60 }, { pWidth, 100 } } },
-            { "Barbed Wire",       { { pMaterial, matFence }, { pSprings, 5 }, { pDecay, 1.8f }, { pChirp, 70 }, { pStretch, 40 }, { pHeat, 50 }, { pHowl, 2200 }, { pRattle, 40 }, { pTone, 25 }, { pMix, 60 } } },
+            { "Loose Shield Rack", { { pMaterial, matFence }, { pSprings, 6 }, { pDecay, 1.4f }, { pChirp, -40 }, { pHeat, 25 }, { pBreak, 34 }, { pForce, 85 }, { pRattle, 100 }, { pMix, 60 }, { pWidth, 100 }, { pOutput, 3 } } },
+            { "Barbed Wire",       { { pMaterial, matFence }, { pSprings, 5 }, { pDecay, 1.8f }, { pChirp, 70 }, { pStretch, 40 }, { pHeat, 50 }, { pHowl, 2200 }, { pRattle, 40 }, { pTone, 25 }, { pMix, 60 }, { pOutput, 4 } } },
             // horror
-            { "Meat Hooks",        { { pMaterial, matSlinky }, { pSprings, 4 }, { pDecay, 8.0f }, { pChirp, 80 }, { pStretch, -35 }, { pHeat, 55 }, { pHowl, 480 }, { pBreak, 25 }, { pForce, 65 }, { pTone, -10 }, { pMix, 70 }, { pWidth, 100 } } },
+            { "Meat Hooks",        { { pMaterial, matSlinky }, { pSprings, 4 }, { pDecay, 8.0f }, { pChirp, 80 }, { pStretch, -35 }, { pHeat, 55 }, { pHowl, 480 }, { pBreak, 25 }, { pForce, 65 }, { pTone, -10 }, { pMix, 70 }, { pWidth, 100 }, { pOutput, 2 } } },
             { "Howling Vent",      { { pMaterial, matStudio }, { pSprings, 3 }, { pDecay, 6.0f }, { pChirp, -45 }, { pStretch, -20 }, { pHeat, 92 }, { pHowl, 330 }, { pTone, -20 }, { pMix, 60 }, { pOutput, -4 } } },
-            { "Possessed Radio",   { { pMaterial, matAmp }, { pSprings, 2 }, { pDecay, 2.2f }, { pChirp, 60 }, { pStretch, 45 }, { pHeat, 85 }, { pHowl, 1500 }, { pBreak, 60 }, { pTone, 15 }, { pMix, 65 }, { pWidth, 50 }, { pOutput, -2 } } },
+            { "Possessed Radio",   { { pMaterial, matAmp }, { pSprings, 2 }, { pDecay, 2.2f }, { pChirp, 60 }, { pStretch, 45 }, { pHeat, 85 }, { pHowl, 1500 }, { pBreak, 60 }, { pTone, 15 }, { pMix, 65 }, { pWidth, 50 }, { pOutput, 0 } } },
             { "Lift Shaft",        { { pMaterial, matCable }, { pSprings, 6 }, { pDecay, 12.0f }, { pChirp, 35 }, { pStretch, -90 }, { pHeat, 15 }, { pTone, -40 }, { pForce, 80 }, { pMix, 55 }, { pWidth, 100 } } },
             // cartoon
-            { "Mattress King",     { { pMaterial, matSlinky }, { pSprings, 2 }, { pDecay, 2.0f }, { pChirp, 50 }, { pStretch, 10 }, { pHeat, 20 }, { pBoing, 100 }, { pForce, 55 }, { pMix, 80 }, { pWidth, 60 } } },
+            { "Mattress King",     { { pMaterial, matSlinky }, { pSprings, 2 }, { pDecay, 2.0f }, { pChirp, 50 }, { pStretch, 10 }, { pHeat, 20 }, { pBoing, 100 }, { pForce, 55 }, { pMix, 80 }, { pWidth, 60 }, { pOutput, 4 } } },
             { "Jack in the Box",   { { pMaterial, matAmp }, { pSprings, 1 }, { pDecay, 1.5f }, { pChirp, 90 }, { pStretch, 55 }, { pHeat, 30 }, { pBoing, -90 }, { pMix, 85 }, { pWidth, 20 } } },
-            { "Goblin Trampoline", { { pMaterial, matGarage }, { pSprings, 3 }, { pDecay, 1.6f }, { pChirp, 95 }, { pStretch, 80 }, { pHeat, 25 }, { pBoing, 100 }, { pRattle, 45 }, { pMix, 70 } } },
+            { "Goblin Trampoline", { { pMaterial, matGarage }, { pSprings, 3 }, { pDecay, 1.6f }, { pChirp, 95 }, { pStretch, 80 }, { pHeat, 25 }, { pBoing, 100 }, { pRattle, 45 }, { pMix, 70 }, { pOutput, -1 } } },
             // overheated and wrecked
             { "Overheated Core",   { { pMaterial, matStudio }, { pSprings, 4 }, { pDecay, 3.0f }, { pChirp, 30 }, { pHeat, 100 }, { pHowl, 140 }, { pTone, -10 }, { pMix, 70 }, { pOutput, -5 } } },
             { "Junkyard Robot",    { { pMaterial, matAmp }, { pSprings, 5 }, { pDecay, 1.2f }, { pChirp, -80 }, { pStretch, 25 }, { pHeat, 70 }, { pHowl, 900 }, { pBreak, 65 }, { pForce, 80 }, { pRattle, 80 }, { pMix, 75 } } },
-            { "Total Wreck",       { { pMaterial, matGarage }, { pSprings, 6 }, { pDecay, 2.0f }, { pChirp, -50 }, { pHeat, 60 }, { pHowl, 400 }, { pBreak, 100 }, { pForce, 100 }, { pRattle, 100 }, { pMix, 85 }, { pWidth, 100 } } },
+            { "Total Wreck",       { { pMaterial, matGarage }, { pSprings, 6 }, { pDecay, 2.0f }, { pChirp, -50 }, { pHeat, 60 }, { pHowl, 400 }, { pBreak, 100 }, { pForce, 100 }, { pRattle, 100 }, { pMix, 85 }, { pWidth, 100 }, { pOutput, -5 } } },
             { "Bridge Collapse",   { { pMaterial, matCable }, { pSprings, 6 }, { pDecay, 6.5f }, { pChirp, 75 }, { pStretch, -100 }, { pHeat, 60 }, { pHowl, 95 }, { pBreak, 50 }, { pForce, 100 }, { pRattle, 70 }, { pTone, -20 }, { pMix, 75 }, { pWidth, 100 } } },
         };
         return p;

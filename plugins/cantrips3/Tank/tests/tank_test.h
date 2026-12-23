@@ -6,6 +6,7 @@
 #include <cstring>
 #include <functional>
 #include <memory>
+#include <string>
 #if TNK_SSE
  #include <xmmintrin.h>
 #endif

@@ -115,18 +115,19 @@ namespace tnk
         double contact;       // ms at a gentle slap
         double pan;           // the pan's lowest mode, Hz
         double drift;         // how unsteady it is
-        double level;
+        double level, slap;   // loudness: of the springs, of a slap
+        double toneHz, toneQ, toneDb;   // the set's own colour
     };
     inline const Spec& specOf (int m)
     {
         static const Spec s[kNumMaterials] =
-        {   // trip    each spring's length                       fc    N    maxA  hf    damp  cut   swing bounce ms    pan  drift level
-            { 0.037, { 1.0, 1.123, 0.891, 1.217, 0.837, 1.061 }, 4300,  88, 0.66, 0.50, 0.55, 110.0, 14.0, 0.66, 0.35, 185.0, 0.6, 1.00 },   // Amp Tank
-            { 0.064, { 1.0, 1.093, 0.911, 1.187, 0.853, 1.043 }, 5600, 120, 0.55, 0.32, 0.80,  70.0,  9.0, 0.62, 0.45, 140.0, 0.4, 1.00 },   // Studio Tank
-            { 0.104, { 1.0, 1.171, 0.873, 1.303, 0.797, 1.087 }, 1900,  64, 0.70, 0.16, 0.40,  35.0,  5.0, 0.74, 1.10,  62.0, 0.8, 1.15 },   // Garage Door
-            { 0.150, { 1.0, 1.137, 0.883, 1.271, 0.811, 1.069 }, 6000, 256, 0.70, 0.30, 0.65, 190.0,  3.2, 0.80, 0.25, 210.0, 2.4, 1.00 },   // Slinky
-            { 0.092, { 1.0, 1.111, 0.907, 1.229, 0.829, 1.051 }, 8000, 256, 0.84, 0.45, 0.90,  42.0,  4.2, 0.72, 0.18,  48.0, 0.3, 1.10 },   // Bridge Cable
-            { 0.0185, { 1.0, 1.189, 0.841, 1.335, 0.749, 1.091 }, 12000, 88, 0.80, 0.70, 0.75, 160.0, 17.0, 0.70, 0.10, 270.0, 1.6, 0.95 },   // Wire Fence
+        {   // trip    each spring's length                       fc    N    maxA  hf    damp  cut   swing bounce ms    pan  drift level slap, colour
+            { 0.037, { 1.0, 1.123, 0.891, 1.217, 0.837, 1.061 }, 4300,  88, 0.66, 0.50, 0.55, 110.0, 14.0, 0.66, 0.35, 185.0, 0.6, 0.90, 1.45, 1150.0, 0.8, 6.0 },   // Amp Tank
+            { 0.064, { 1.0, 1.093, 0.911, 1.187, 0.853, 1.043 }, 5600, 120, 0.55, 0.24, 0.70,  60.0,  9.0, 0.62, 0.45, 140.0, 0.4, 1.00, 1.25, 330.0, 0.6, 3.5 },   // Studio Tank
+            { 0.104, { 1.0, 1.171, 0.873, 1.303, 0.797, 1.087 }, 1900,  64, 0.70, 0.16, 0.40,  35.0,  5.0, 0.74, 1.10,  62.0, 0.8, 0.72, 0.75, 210.0, 1.0, 7.0 },   // Garage Door
+            { 0.150, { 1.0, 1.137, 0.883, 1.271, 0.811, 1.069 }, 6000, 256, 0.70, 0.45, 0.75, 340.0,  3.2, 0.80, 0.25, 230.0, 2.4, 0.80, 1.75, 2500.0, 0.7, 9.0 },   // Slinky
+            { 0.092, { 1.0, 1.111, 0.907, 1.229, 0.829, 1.051 }, 8000, 256, 0.84, 0.45, 0.90,  42.0,  4.2, 0.72, 0.18,  48.0, 0.3, 0.95, 0.85, 105.0, 0.8, 5.0 },   // Bridge Cable
+            { 0.0185, { 1.0, 1.189, 0.841, 1.335, 0.749, 1.091 }, 12000, 88, 0.80, 0.70, 0.75, 160.0, 17.0, 0.70, 0.10, 270.0, 1.6, 0.80, 1.85, 3900.0, 0.9, 8.0 },   // Wire Fence
         };
         return s[std::clamp (m, 0, (int) kNumMaterials - 1)];
     }
@@ -193,8 +194,10 @@ namespace tnk
 
         void reset()
         {
+            if (pendingSeed != 0u) { seed = pendingSeed; pendingSeed = 0u; }
             capture.reset();
             restart();
+            widthWas = -1.0f;   // (the places and drives are set afresh)
             for (auto& c : aaIn) for (auto& b : c) b.reset();
             for (auto& c : aaOut) for (auto& b : c) b.reset();
             spatial.reset(); lim.reset();
@@ -233,18 +236,17 @@ namespace tnk
             for (int i = 0; i < kNumParams; ++i) if (v[i] != prm[(size_t) i]) ++changed;
             const bool preset = changed >= 5;            // a preset, not a hand: no kick, no crack
             const bool kickWas = prm[pKick] > 0.5f, first = fresh || ! haveParams;
-            const int matWas = material;
             std::copy (v, v + kNumParams, prm.begin());
             haveParams = true;
             derive();
             if (first) { snap(); return; }
-            if (material != matWas) { ducking = true; }
             if (! preset)
             {
                 if (prm[pKick] > 0.5f && ! kickWas) kick (prm[pForce] * 0.01);
                 if (brokenNow > brokenWas)
                     for (int k = brokenWas; k < brokenNow; ++k) snapSpring (orderOf (k));
             }
+            else for (int i = 0; i < kSprings; ++i) if (tBroken[(size_t) i] && ! broken[(size_t) i]) { broken[(size_t) i] = true; swP[(size_t) i] = restOf (i); swV[(size_t) i] = 0.0; }
             brokenWas = brokenNow;
         }
 
@@ -277,7 +279,7 @@ namespace tnk
             ++kicks; kickForce = (float) force;
             shake (force, 1.0);
             // the pan itself: a push, longer when softer
-            shoveA = 0.30 * std::pow (force, 1.3); shoveT = 0.0; shoveLen = std::max (8.0, (0.0085 - 0.0055 * force) * sr);
+            shoveA = 0.22 * std::pow (force, 1.3); shoveT = 0.0; shoveLen = std::max (8.0, (0.0085 - 0.0055 * force) * sr);
         }
 
         void pluck (int i, double b)
@@ -381,7 +383,7 @@ namespace tnk
         {
             wantMaterial = std::clamp ((int) std::lround (prm[pMaterial]), 0, (int) kNumMaterials - 1);
             if (fresh) applyMaterial();
-            else if (wantMaterial != material) ducking = true;
+            else if (wantMaterial != material) ducking = true;   // a short dip, then the other springs
             springs = std::clamp ((int) std::lround (prm[pSprings]), 1, kSprings);
             const double h = sk::clampd (prm[pHeat] * 0.01, 0.0, 1.0);
             heat = h;
@@ -416,14 +418,15 @@ namespace tnk
             high.set (24, 1);
             const double fc = std::min (sr * 0.45, sr / (2.0 * K) * 0.96);
             lpA.lowpass (sr, fc, 0.5412); lpB.lowpass (sr, fc, 1.3066);
-            hpHf.highpass (sr, std::min (fc * 0.85, 7000.0), 0.6); lpHf.lowpass (sr, 15000.0, 0.7);
-            hpC = std::exp (-sk::twoPi * spec->lowCut / sr);
+            hpHf.highpass (sr, std::min (fc * 1.15, 9000.0), 0.7); lpHf.lowpass (sr, 15000.0, 0.7);
+            hpC = std::exp (-sk::twoPi * 22.0 / sr); cutC = 1.0 - std::exp (-sk::twoPi * spec->lowCut / sr);   // the loop only loses rumble; the spring's own thin low end is on the way in
             for (int i = 0; i < kModes; ++i)
             {
-                static const double ratio[kModes] = { 1.0, 1.59, 2.31, 3.47, 5.12 }, secs[kModes] = { 0.17, 0.13, 0.10, 0.07, 0.045 };
+                static const double ratio[kModes] = { 1.0, 1.59, 2.31, 3.47, 5.12, 8.30, 13.1, 20.7 }, secs[kModes] = { 0.065, 0.055, 0.045, 0.038, 0.032, 0.028, 0.022, 0.017 };
                 const double f = std::min (spec->pan * ratio[i], sr * 0.4), r = std::exp (-1.0 / (secs[i] * sr * std::sqrt (185.0 / std::max (45.0, spec->pan)) * 0.9));
-                mdA[i] = 2.0 * r * std::cos (sk::twoPi * f / sr); mdB[i] = -r * r; mdG[i] = std::sin (sk::twoPi * f / sr) * (i == 0 ? 1.0 : 0.75 / (1.0 + 0.35 * i));
+                mdA[i] = 2.0 * r * std::cos (sk::twoPi * f / sr); mdB[i] = -r * r; mdG[i] = std::sin (sk::twoPi * f / sr) * (i == 0 ? 1.0 : 0.75 / (1.0 + 0.22 * i));
             }
+            colour.peaking (sr, spec->toneHz, spec->toneQ, spec->toneDb);
             clearAudio();
         }
 
@@ -434,9 +437,9 @@ namespace tnk
             low.clear(); high.clear(); wpos = 0;
             for (int i = 0; i < kLanes; ++i)
             {
-                fb[i] = fbHf[i] = dampS[i] = hpX[i] = hpY[i] = toneS[i] = 0.0; env[(size_t) i] = 0.0; envIn[(size_t) i] = 0.0; dcX[i] = dcY[i] = 0.0;
+                cutS[i] = fb[i] = fbHf[i] = dampS[i] = hpX[i] = hpY[i] = toneS[i] = 0.0; env[(size_t) i] = 0.0; envIn[(size_t) i] = 0.0; dcX[i] = dcY[i] = 0.0;
                 impA[i] = impN[i] = nLp[i] = 0.0; impT[i] = 1.0e9;
-                for (auto* z : { &zA, &zB, &zHp, &zLp, &zHot }) (*z)[i] = { 0.0, 0.0 };
+                for (auto* z : { &zA, &zB, &zHp, &zLp, &zHot, &zCol, &zHp2 }) (*z)[i] = { 0.0, 0.0 };
             }
             for (int i = 0; i < kModes; ++i) md1[i] = md2[i] = 0.0;
             shoveT = 1.0e9; shoveA = 0.0;
@@ -452,10 +455,9 @@ namespace tnk
                 for (int q = 0; q < 3; ++q) { drPh[(size_t) i][(size_t) q] = r.uni(); drHz[(size_t) i][(size_t) q] = r.range (0.17, 0.6) * (1.0 + 2.1 * q); }
             }
             rng.seed (seed * 1664525u + 1013904223u);
-            for (int i = 0; i < kSprings; ++i) { swP[(size_t) i] = swV[(size_t) i] = pullP[(size_t) i] = pullV[(size_t) i] = slapShow[(size_t) i] = 0.0; }
-            for (int i = 0; i < kLanes; ++i) lineA[i] = 0.0f;
+            for (int i = 0; i < kSprings; ++i) { swP[(size_t) i] = swV[(size_t) i] = dlyStep[(size_t) i] = dlyHfStep[(size_t) i] = pullP[(size_t) i] = pullV[(size_t) i] = slapShow[(size_t) i] = 0.0; }
             kicks = snaps = 0; kickForce = 0; held = -1; wheel = 0.0; noteOct = noteS = 0.0;
-            tick = 0; laneTurn = 0; quiet = 0; asleep = true; onsetHold = 0; envFast.v = envSlow.v = 0.0; glow = 0.0; eightLanes = false;
+            tick = tickPos = rattlePend = 0; laneTurn = 0; quiet = 0; asleep = true; onsetHold = 0; envFast.v = envSlow.v = 0.0; glow = 0.0; eightLanes = false;
             clearAudio();
         }
 
@@ -476,8 +478,9 @@ namespace tnk
             }
             eightLanes = springs > 4;
             shapeHeat();
-            for (int i = 0; i < kSprings; ++i) { lineA[i] = (float) coefNow(); setLoss (i); }
-            for (int i = 0; i < kLanes; ++i) { aLow[i] = (float) coefNow(); aHigh[i] = (float) (-0.62 * chirpS); }
+            for (int i = 0; i < kLanes; ++i) { aLow[i] = (float) (coefNow() * (i < kSprings && broken[(size_t) i] ? 0.6 : 1.0)); aHigh[i] = (float) (-0.62 * chirpS); aStep[i] = 0.0f; inG[i] = outG[i] = inStep[i] = outStep[i] = 0.0; }
+            for (int i = 0; i < kSprings; ++i) { setLoss (i); loss[i] = lossS[i] = lossT[i]; lossStep[i] = 0.0; norm[i] = normT[i]; inG[i] = on[(size_t) i]; outG[i] = outGain (i); }
+            driveNow = drive; driveStep = 0.0; bodyS = 1.0 / springs;
         }
 
         //---------------------------------------------------------------- where the springs stand
@@ -529,10 +532,11 @@ namespace tnk
         // a slap or a pluck: a contact pulse (shorter when harder) and a scrape of metal
         void strike (int i, double force, double sign)
         {
-            force = sk::clampd (force, 0.0, 1.4);
-            impA[i] = (impT[i] < impLen[i] ? 0.4 * impA[i] : 0.0) + sign * 1.05 * std::pow (force, 1.25);
+            force = sk::clampd (force, 0.0, 1.4); const double g = spec->slap;
+            impA[i] = (impT[i] < impLen[i] ? 0.4 * impA[i] : 0.0) + sign * 1.05 * g * std::pow (force, 1.6);
             impT[i] = 0.0; impLen[i] = std::max (3.0, spec->contact * 0.001 * sr * (1.9 - 1.35 * std::min (1.0, force)));
-            impN[i] = std::max (impN[i], 0.55 * std::pow (force, 1.5));
+            impN[i] = std::max (impN[i], (broken[(size_t) i] ? 1.5 : 0.55) * g * std::pow (force, 1.9));
+            if (broken[(size_t) i]) impLen[i] = std::max (3.0, 0.4 * impLen[i]);   // a loose end clatters
             slapShow[(size_t) i] = std::max (slapShow[(size_t) i], std::min (1.0, force));
         }
 
@@ -597,10 +601,10 @@ namespace tnk
             // what the damping and the low cut take at 500 Hz is given back, as far as the loop stays below 1
             const double h5 = (1.0 - p) / std::sqrt (1.0 - 2.0 * p * std::cos (w5) + p * p);
             const double c5 = std::sqrt ((2.0 - 2.0 * std::cos (w5)) / (1.0 - 2.0 * hpC * std::cos (w5) + hpC * hpC)) * 0.5 * (1.0 + hpC);
-            loss[i] = std::min (0.9995, g / std::max (0.2, h5 * c5));
+            lossT[i] = std::min (0.9995, g / std::max (0.2, h5 * c5));
             lossHf[i] = std::min (0.98, std::pow (10.0, -3.0 * (dlyHf[k] + high.meanDelay()) / sr / (rt * 0.45 * share)));
             // louder when it dies fast, quieter when it piles up, so Decay does not change the loudness much
-            norm[i] = std::pow (1.0 - std::min (0.999, loss[i] * loss[i]), 0.30);
+            normT[i] = std::pow (1.0 - std::min (0.999, lossT[i] * lossT[i]), 0.30);
         }
 
         void shapeHeat()
@@ -610,7 +614,29 @@ namespace tnk
             satB0 = sk::sat (satB); satG = 1.0 / (satD * (((27.0 + 3.0 * b2) * n - satB * (27.0 + b2) * 18.0 * satB) / (n * n)));
             const double u = sk::clampd ((heatS - 0.30) / 0.70, 0.0, 1.0);
             hotAmt = std::pow (u, 1.4);
-            makeup = std::pow (drive, -0.62) * (1.0 + 0.9 * hotAmt);
+            makeup = std::pow (drive, -0.62) * (1.0 + 2.4 * hotAmt);
+        }
+
+        double outGain (int i) const { return norm[i] * makeup / std::sqrt ((double) springs) * on[(size_t) i] * 1.55 * spec->level; }
+
+        // the dip that hides a change of springs or of seed: down in 12 ms, the change once it is silent, up in 25 ms
+        double nextDuck()
+        {
+            if (ducking && duck <= 0.0)
+            {
+                ducking = false;
+                if (pendingSeed != 0u) { seed = pendingSeed; pendingSeed = 0u; fresh = true; restart(); widthWas = -1.0f; derive(); snap(); duck = 0.0; }
+                else
+                {
+                    applyMaterial();
+                    for (int i = 0; i < kSprings; ++i) { setDelayTarget (i); dly[(size_t) i] = dlyT[(size_t) i]; dlyHf[(size_t) i] = dlyHfT[(size_t) i]; dlyStep[(size_t) i] = dlyHfStep[(size_t) i] = 0.0; aLow[i] = (float) coefNow(); aStep[i] = 0.0f; setLoss (i); loss[i] = lossS[i] = lossT[i]; lossStep[i] = 0.0; norm[i] = normT[i]; }
+                }
+                for (int i = 0; i < kLanes; ++i) inG[i] = outG[i] = 0.0;
+                asleep = false; quiet = 0;
+            }
+            else if (ducking) duck = std::max (0.0, duck - dt / 0.012);
+            else if (duck < 1.0) duck = std::min (1.0, duck + dt / 0.025);
+            return duck * duck * (3.0 - 2.0 * duck);
         }
 
         void control()
@@ -619,7 +645,7 @@ namespace tnk
             stretchS += (prm[pStretch] * 0.01 - stretchS) * kS; noteS += (noteOct - noteS) * kS; chirpS += (prm[pChirp] * 0.01 - chirpS) * kF;
             drive += (tDrive - drive) * kF; heatS += (heat - heatS) * kF;
             toneLo += (tToneLo - toneLo) * kF; toneHi += (tToneHi - toneHi) * kF;
-            if ((tick & 7) == 0) shapeHeat();
+            shapeHeat();
             const double w = spec->swing * sk::twoPi;
             const float aNow = (float) coefNow();
             bool any5 = false;
@@ -629,7 +655,8 @@ namespace tnk
                 const bool act = i < springs;
                 on[k] += ((act ? 1.0 : 0.0) - on[k]) * kF; if (! act && on[k] < 1.0e-4) on[k] = 0.0;
                 if (i >= 4 && (act || on[k] > 0.0)) any5 = true;
-                aLow[i] = broken[k] ? aNow * 0.6f : aNow; aHigh[i] = (float) (-0.62 * chirpS);
+                aStep[i] = ((broken[k] ? aNow * 0.6f : aNow) - aLow[i]) / kTick; aHigh[i] = (float) (-0.62 * chirpS);
+                lossS[i] += (lossT[i] - lossS[i]) * kF; lossStep[i] = (lossS[i] - loss[i]) / kTick; norm[i] += (normT[i] - norm[i]) * kF;
                 if (broken[k] != tBroken[k]) { broken[k] = tBroken[k]; }
                 wear[k] += (tWear[k] - wear[k]) * kS;
 
@@ -643,15 +670,15 @@ namespace tnk
                 }
 
                 // the swing across the pan, between its walls
-                const double ww = broken[k] ? 0.55 * w : w, rest = restOf (i);
-                if (broken[k] && envIn[k] > 1.0e-4) swV[k] += ww * std::min (1.0, envIn[k] * 3.0) * rng.bip() * 0.75;   // sound rattles a loose end
+                const double ww = broken[k] ? 2.1 * w : w, rest = restOf (i);
+                if (broken[k] && envIn[k] > 1.0e-4) swV[k] += ww * std::min (1.0, envIn[k] * 3.0) * rng.bip() * 0.22;   // sound rattles a loose end
                 swV[k] += (-ww * ww * (swP[k] - rest) - 0.11 * ww * swV[k]) * dt; swP[k] += swV[k] * dt;
                 if (std::abs (swP[k]) > 1.0)
                 {
                     const double sg = swP[k] > 0 ? 1.0 : -1.0, f = std::abs (swV[k]) / (w * 5.6);
                     if (swV[k] * sg > 0.0)
                     {
-                        if (act && f > 0.02) strike (i, broken[k] ? 0.75 * f : f, sg);
+                        if (act && f > 0.02) strike (i, broken[k] ? std::min (1.2, 1.2 * f + 0.03) : f, sg);
                         swV[k] *= -spec->bounce * rng.range (0.85, 1.1);
                     }
                     swP[k] = sg;
@@ -661,7 +688,7 @@ namespace tnk
                 setDelayTarget (i);
                 dlyStep[k] = sk::clampd ((dlyT[k] - dly[k]) / kTick, -0.62, 0.62);
                 dlyHfStep[k] = sk::clampd ((dlyHfT[k] - dlyHf[k]) / kTick, -0.62, 0.62);
-                for (int v = 0; v < spatial.channels(); ++v) pan[k].g[v] += (panT[k].g[v] - pan[k].g[v]) * kF;
+                for (int v = 0; v < spatial.channels(); ++v) pan[k].g[v] += (panT[k].g[v] - pan[k].g[v]) * 0.3 * kF;
                 for (int c = 0; c < 8; ++c) driveM[i][c] += (driveT[i][c] - driveM[i][c]) * kF;
             }
             if (laneTurn < kSprings) setLoss (laneTurn);
@@ -672,21 +699,12 @@ namespace tnk
                 eightLanes = false;
                 for (int i = 4; i < kLanes; ++i) { fb[i] = fbHf[i] = 0.0; env[(size_t) i] = 0.0; }
             }
+            // what goes into each spring and what comes out, as ramps to the next step
+            const double duckTo = nextDuck();
+            for (int i = 0; i < kSprings; ++i) { inStep[i] = (on[(size_t) i] * duckTo - inG[i]) / kTick; outStep[i] = (outGain (i) * duckTo - outG[i]) / kTick; }
+            driveStep = (drive - driveNow) / kTick; bodyS += (1.0 / springs - bodyS) * kF;
             glow += (sk::clampd (heatS * (0.35 + 2.0 * loudest), 0.0, 1.0) - glow) * 0.02;
 
-            // the dip that hides a change of springs or of seed
-            if (ducking)
-            {
-                duck -= dt / 0.012;
-                if (duck <= 0.0)
-                {
-                    duck = 0.0; ducking = false;
-                    if (pendingSeed != 0u) { seed = pendingSeed; pendingSeed = 0u; wantMaterial = std::clamp ((int) std::lround (prm[pMaterial]), 0, (int) kNumMaterials - 1); applyMaterial(); restart(); derive(); snap(); }
-                    else { applyMaterial(); for (int i = 0; i < kSprings; ++i) { setDelayTarget (i); dly[(size_t) i] = dlyT[(size_t) i]; dlyHf[(size_t) i] = dlyHfT[(size_t) i]; aLow[i] = (float) coefNow(); setLoss (i); } }
-                    asleep = false; quiet = 0;
-                }
-            }
-            else if (duck < 1.0) duck = std::min (1.0, duck + dt / 0.012);
             ++tick;
         }
 
@@ -740,43 +758,45 @@ namespace tnk
 
             const int n = eightLanes ? kSprings : 4;
             float toLow[kLanes] = {}, toHigh[kLanes] = {}, fromLow[kLanes], fromHigh[kLanes];
-            double slaps = 0.0;
+            double slaps = 0.0, hitNow[kLanes] = {};
             for (int i = 0; i < n; ++i)
             {
                 const size_t k = (size_t) i;
                 double x = 0.0; for (int c = 0; c < nx; ++c) x += in[c] * driveM[i][c];
-                x *= on[k];
+                x *= inG[i]; inG[i] += inStep[i]; aLow[i] += aStep[i];
                 envIn[k] = std::max (std::abs (x), envIn[k] * envC);
+
+                cutS[i] += cutC * (x - cutS[i]); x -= cutS[i];
 
                 double hit = 0.0;
                 if (impT[i] < impLen[i]) { hit = impA[i] * std::sin (sk::pi * impT[i] / impLen[i]); impT[i] += 1.0; }
                 if (impN[i] > 1.0e-6) { const double nz = rng.bip(); nLp[i] += 0.35 * (nz - nLp[i]); hit += impN[i] * (nz - 0.7 * nLp[i]) * 0.55; impN[i] *= impDec; }
-                slaps += hit;
+                slaps += hit; hitNow[i] = hit;
 
                 // into the spring through the valve; the feedback comes back with it
-                const double exc = drive * (x + 0.45 * hit + 0.30 * push);
+                const double exc = driveNow * (x + 1.25 * hit + 0.30 * push);
                 const double s = (sk::sat (satD * (exc + fb[i]) + satB) - satB0) * satG;
                 dcY[i] = s - dcX[i] + 0.9985 * dcY[i]; dcX[i] = s;
                 line[(size_t) (wpos * kLanes + i)] = (float) dcY[i];
-                toLow[i] = (float) (readLine (line, ringMask, i, dly[k]) + drive * 0.8 * hit);   // a slap is heard at once
+                toLow[i] = (float) (readLine (line, ringMask, i, dly[k]) + driveNow * 1.6 * hit);   // a slap is heard at once
                 dly[k] += dlyStep[k];
 
                 // above the transition: shorter, quieter
-                const double h = run (hpHf, zHp[i], x * drive + 0.7 * drive * hit);
+                const double h = run (hpHf, zHp2[i], run (hpHf, zHp[i], x * driveNow + 1.1 * driveNow * hit));
                 lineHf[(size_t) ((wpos & (ringSize / 2 - 1)) * kLanes + i)] = (float) (sk::sat (0.6 * (h + fbHf[i])) / 0.6);
-                toHigh[i] = (float) (readLine (lineHf, ringSize / 2 - 1, i, dlyHf[k]) + 0.4 * drive * hit);
+                toHigh[i] = (float) (readLine (lineHf, ringSize / 2 - 1, i, dlyHf[k]) + 1.0 * driveNow * hit);
                 dlyHf[k] += dlyHfStep[k];
             }
+            driveNow += driveStep;
             wpos = (wpos + 1) & ringMask;
             low.process (toLow, aLow, fromLow, eightLanes);
             high.process (toHigh, aHigh, fromHigh, eightLanes);
 
             double body = 0.0;
-            const double strikeIn = 0.55 * push + 0.10 * slaps;
+            const double strikeIn = 0.085 * push + 0.045 * slaps;
             for (int m = 0; m < kModes; ++m) { const double y = mdG[m] * strikeIn + mdA[m] * md1[m] + mdB[m] * md2[m]; md2[m] = md1[m]; md1[m] = y; body += y; }
 
-            const double share = 1.0 / std::sqrt ((double) springs);
-            const double hfG = spec->hf, bodyG = 0.9 * duck / springs;
+            const double hfG = spec->hf, bodyG = 0.9 * duck * bodyS;
             loudest = 0.0;
             for (int i = 0; i < n; ++i)
             {
@@ -786,6 +806,7 @@ namespace tnk
                 const double hp = 0.5 * (1.0 + hpC) * (y - hpX[i]) + hpC * hpY[i]; hpX[i] = y; hpY[i] = hp; y = hp;
                 const double hotY = run (hot, zHot[i], y);
                 // Heat: the favoured band is fed back a little harder than it dies, so it grows until the valve stops it
+                loss[i] += lossStep[i];
                 fb[i] = y * loss[i] + (broken[k] ? 0.35 : 1.0) * hotY * hotAmt * std::max (0.0, 1.30 - loss[i]);
                 const double yh = run (lpHf, zLp[i], fromHigh[i]);
                 fbHf[i] = yh * lossHf[i];
@@ -793,17 +814,20 @@ namespace tnk
                 double o = y + hfG * yh;
                 env[k] = std::max (std::abs (o), env[k] * envC);
                 loudest = std::max (loudest, env[k]);
+                o += (broken[k] ? 1.1 : 0.25) * hitNow[i];   // metal on metal
                 if (wear[k] > 0.01)
                 {
                     // it buzzes where it touches the pan
                     const double b = broken[k] ? 1.0 : 0.4 * wear[k] * wear[k];
                     const double near = broken[k] ? sk::clampd (1.15 - std::abs (std::abs (swP[k]) - 1.0) / 0.32, 0.12, 1.0) : 0.5 + 0.5 * std::abs (swP[k]);
                     const double e = env[k] + 1.0e-6, bz = sk::sat (5.0 * o / e) * e;
-                    o += b * (0.95 * near * (bz - 0.4 * o) - 0.45 * o);
+                    o += b * (0.28 * near * bz - 0.72 * o);
                 }
+                o = run (colour, zCol[i], o);
                 toneS[i] += toneC * (o - toneS[i]);
                 o = toneS[i] * toneLo + (o - toneS[i]) * toneHi;
-                const double lane = (o * norm[i] * makeup * share * on[k] * duck * 1.55 * spec->level) + (i < springs ? body * bodyG : 0.0);
+                const double lane = o * outG[i] + body * bodyG * on[k];
+                outG[i] += outStep[i];
                 for (int v = 0; v < nv; ++v) out[v] += lane * pan[k].g[v];
             }
 
@@ -812,7 +836,7 @@ namespace tnk
         }
 
         //---------------------------------------------------------------- state
-        static constexpr int kModes = 5;
+        static constexpr int kModes = 8;
         static constexpr double kGlide = 0.0095, kFast = 0.012, kPull = 0.02;   // a control step (0.33 ms): 35, 28 and 17 ms
         double hostRate = 48000.0, sr = 48000.0, dt = 16.0 / 48000.0, hostK = 0.002;
         int over = 1, phase = 0;
@@ -824,15 +848,16 @@ namespace tnk
 
         Chain low, high;
         std::vector<float> line, lineHf; int ringSize = 0, ringMask = 0, wpos = 0;
-        float aLow[kLanes] = {}, aHigh[kLanes] = {}, lineA[kLanes] = {};
+        float aLow[kLanes] = {}, aHigh[kLanes] = {}, aStep[kLanes] = {};
+        double lossT[kLanes] = {}, lossS[kLanes] = {}, lossStep[kLanes] = {}, bodyS = 0.3, normT[kLanes] = {}, inG[kLanes] = {}, inStep[kLanes] = {}, outG[kLanes] = {}, outStep[kLanes] = {}, driveNow = 1.0, driveStep = 0.0;
         std::array<double, kSprings> dly {}, dlyT {}, dlyStep {}, dlyHf {}, dlyHfT {}, dlyHfStep {}, tune {}, on {}, wear {}, tWear {};
         std::array<bool, kSprings> broken {}, tBroken {};
         std::array<int, kSprings> order = breakOrder (1);
         double fb[kLanes] = {}, fbHf[kLanes] = {}, loss[kLanes] = {}, lossHf[kLanes] = {}, norm[kLanes] = {}, dampS[kLanes] = {}, dampP[kLanes] = {}, hpX[kLanes] = {}, hpY[kLanes] = {}, toneS[kLanes] = {}, dcX[kLanes] = {}, dcY[kLanes] = {};
         std::array<double, kLanes> env {}, envIn {};
-        std::array<Z, kLanes> zA {}, zB {}, zHp {}, zLp {}, zHot {};
-        sk::Biquad lpA, lpB, hpHf, lpHf, hot;
-        double hpC = 0.99, toneC = 0.11;
+        std::array<Z, kLanes> zA {}, zB {}, zHp {}, zLp {}, zHot {}, zCol {}, zHp2 {};
+        sk::Biquad lpA, lpB, hpHf, lpHf, hot, colour;
+        double hpC = 0.99, toneC = 0.11, cutC = 0.01, cutS[kLanes] = {};
         double drive = 1.0, tDrive = 1.0, heat = 0.0, heatS = 0.0, satD = 0.55, satB = 0.0, satB0 = 0.0, satG = 1.8, hotAmt = 0.0, makeup = 1.0;
         double toneLo = 1.0, toneHi = 1.0, tToneLo = 1.0, tToneHi = 1.0, stretchS = 0.0, chirpS = 0.0;
         // the swing, the pull, the slaps, the pan
