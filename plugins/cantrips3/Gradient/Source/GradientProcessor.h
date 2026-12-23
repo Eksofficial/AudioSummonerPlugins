@@ -49,7 +49,25 @@ public:
     }
 
     // The sounds were changed from the window: the builder looks at them again (without waiting for the audio to run).
-    void soundsChanged() { edits.fetch_add (1); }
+    void soundsChanged() { waitingFrom.store (engineForUi().memoryVersion()); edits.fetch_add (1); }
+
+    // The kit saves the sounds the audio thread has taken over. A host that saves before any audio ran after a drop would lose them,
+    // so what is still waiting is put into the state here (the same layout as the kit's).
+    void getStateInformation (juce::MemoryBlock& dest) override
+    {
+        Base::getStateInformation (dest);
+        if (waitingFrom.load() != engineForUi().memoryVersion()) return;
+        std::vector<float> audio, meta;
+        readLatestMemory (audio, meta);
+        const auto xml = getXmlFromBinary (dest.getData(), (int) dest.getSize());
+        if (meta.empty() || xml == nullptr) return;
+        juce::MemoryOutputStream out;
+        out.writeInt (1); out.writeInt ((int) meta.size()); for (float m : meta) out.writeFloat (m);
+        out.writeInt ((int) audio.size()); for (float a : audio) out.writeShort ((short) juce::jlimit (-32767, 32767, juce::roundToInt (a * 32767.0f)));
+        auto tree = juce::ValueTree::fromXml (*xml);
+        tree.setProperty ("memory", juce::var (out.getMemoryBlock()), nullptr);
+        if (const auto x = tree.createXml()) { dest.reset(); copyXmlToBinary (*x, dest); }
+    }
     bool settled() const { return ! ready.load() || builtKey.load() == keyNow(); }
     float progress() const { return worker.builder.progress.load(); }
     std::shared_ptr<const grd::Set> latestSet() const { const juce::ScopedLock sl (setLock); return latest; }
@@ -147,7 +165,7 @@ private:
     juce::CriticalSection fetchLock;
     std::shared_ptr<const grd::Set> latest;
     std::atomic<juce::uint64> builtKey { 0 };
-    std::atomic<int> edits { 0 };
+    std::atomic<int> edits { 0 }, waitingFrom { -1 };
     std::array<std::atomic<int>, grd::kLayers> lengths {};
     std::atomic<bool> ready { false };
     Worker worker { *this };
