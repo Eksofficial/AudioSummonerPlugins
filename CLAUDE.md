@@ -44,14 +44,14 @@ One line each, two at most; detail goes in `docs/OPEN_ITEMS.md` (search it by pl
 Tune from my listening notes:
 - **Rooms** (Masonry, Hollow, Atlas): materials, After Masonry's amount, the surface tone, Coupling, the drier object scenes. Atlas CPU at 96 kHz: `docs/ATLAS_CPU_HANDOFF.md`. After Masonry does not read Masonry's Mix, Exaggerate or Reflect.
 - **Pillars** (Anvil, Chantry, Nimbus, Prism, Reckoner, Vane) and **Pillars II** (Fray, Temper, Thud, Vault, Warden): the 2026-12-22 audits, Distance, shimmer level, the auto keys.
-- **Instruments** (Ashes, Carrion, Forged, Gurdy, Pestilence): levels and presets; Ashes' Likeness default; Carrion's five bodies.
+- **Instruments** (Ashes, Carrion, Deadfall, Forged, Gurdy, Pestilence): levels and presets; Deadfall's drawing speed on Windows; Ashes' Likeness default; Carrion's five bodies.
 - **Effigy, Scour, Trim, Throng, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings.
 
 Still to build or decide:
 - Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling).
 - Blinkstep: a drawn path, per-step gate levels, Build curve, Auto-pan sync and shape, one-channel mono files. Crema: a sidechain.
 - The kit has no sidechain bus yet (wanted by the Prism duck, the Reckoner detector and Crema).
-- Free or paid: Colosseum, Scour, Forged, Gurdy. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
+- Free or paid: Colosseum, Deadfall, Scour, Forged, Gurdy. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
 - Conflagration is meant to be paid (product 54), but its key is off while testing: restore the `product` line in `ConflagrationProcessor.h`.
 - Summoner Link is missing on Apothecary, Hollow, Masonry, Scribe and Warband (own processors).
 - Warband (keep its current art): a polish pass was offered (parameter smoothing, click-free bypass and preset switches first), and its manual PDF needs a rebuild for Recruits.

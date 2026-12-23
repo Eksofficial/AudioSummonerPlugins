@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | SirLongbody | 1.16.0 |
 | Legion | 3.8.0 | Corruption | 1.18.0 |
 | Inferno | 1.6.0 | Congregation | 1.17.2 |
-| Liturgy | 1.19.1 | Ono | 1.15.0 |
+| Liturgy | 1.20.0 | Ono | 1.15.0 |
 | Harbinger (retired) | 1.24.3 | Grindstone | 1.18.0 |
 | | | Tongues | 1.16.0 |
 | | | Ouroboros | 1.21.0 |
@@ -113,6 +113,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
 | | | Effigy | 0.3.0 |
+| | | Deadfall | 0.1.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -139,6 +140,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Window faults:** ARM is off (and says why) while Lock random is on; a click on a setting's name does nothing; two open Loot windows keep their own colours; a recording made with the window closed, or a file loaded with no audio running, shows its name; the window rests when nothing moves (about 5 % of a core here, was about 26 %).
 - **Kit, all opt-in:** `Spec::keyR`, `gearTip` and `trackOnly`, `Stage::wantsRepaint()` (`SkRite.h`), `OneShot::labelFn` and `latestMemory` (`SkRender.h`). No other plugin changes.
 - Tests: `tests/t_v3.cpp` (44.1 to 192 kHz, stereo, 5.1, 7.1), `t_take.cpp`, `t_rarity.cpp`.
+
+### Deadfall 0.1.0 (2026-12-23): new plugin, a heavy weight on a spring for kicks, 808s and impacts
+- An instrument (group `instruments`, `docs/DEADFALL.md`). A hammer strikes a weight that hangs from a spring, and the weight's own swing is the note. Magnets brake it (Decay), shove it (Growl, four kinds) and can hold it and let it fall so that it lands on the beat (Fall).
+- Four things to hang (Iron, Bell, Three, Glass), four floors (Stone, Water, Plate, Drum), one voice with glide or four voices, 24 presets.
+- Takes: each hit new, eight in turn, or always the same. Rendered takes drag out as stereo, 5.1 or 7.1 files.
+- The window is a rite with ten knobs round a 3D machine. The hammer, weight, magnets, ring, floor and stone keys all move by hand, and the machine follows the sound.
+- Checked on Linux with a test program: in tune within 0.05 cent from 44.1 to 192 kHz, falls land within 0.03 ms. Not yet opened in a Windows host.
+
+### Liturgy 1.20.0 (2026-12-23): the generated voice is a different singer in every preset; Bit Burst and page 2 fixed
+- The generated voice (the Cant, the synth choir and the synth part of the Vocoder) was one built-in singer: one saw, one table of vowels. On the same note the Cant and the choir were the same sound in all 48 presets; only the note, the mix and the effects after it differed, and neither Voice nor Formant reaches it.
+- **Singer** (Cantor, Colossus, Hollow, Cherub, Husk, Locust, Iron, Overtone) and **Singer Size** (-100 to 100 %), on page 2 under the sigil; Singer Size has a bead. The note does not move, the level is matched between singers, and a change glides.
+- 46 presets have a Singer and size of their own (Deep Cantor keeps the Cantor, larger). Ancient Core is unchanged; Choir of One has no generated voice. The other values of every preset are as they were. A preset with low Generated changes little, because your own voice leads there.
+- **Bit Burst no longer jumps out**: its level was taken before the level match, so it came out up to 16 times the voice (24 dB in the highs in Juggernaut Rite). It now stays with the voice. This changes older sessions too, wherever a Bit Burst fires.
+- **Page 2**: a bead at 0 stood under the middle gear, so it could not be seen or grabbed (Helmet has no other control). Beads now start clear of it; the wheel turns the bead under the pointer; a bead's name can be dragged; a held bead does not jump; the middle gear turns Awakening as on page 1.
+- Sessions and your own presets from before 1.20 sound the same apart from Bit Burst (Cantor, size 0; bit for bit in all 48 presets with Bit Burst off, `LiturgyTraits::upgradeState`).
+- `tests/t_singer.cpp`. Measured on synthetic speech. The window was built and clicked through on Linux at three sizes and in Light. The heaviest preset takes about 8 % of a core (was 4 %).
 
 ### Reckoner 1.27.0 (2026-12-23): Gale is the LOUD EQ, one MOVES key a node, a graph that shows what you hear
 - **Fault**: the main graph left Gale out, so it drew a flat line while the sound was changed (preset "Loud Gets Bright" at 90 %). It now draws what is heard.
