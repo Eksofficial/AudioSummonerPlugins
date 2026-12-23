@@ -501,7 +501,7 @@ ForsakenEditor::ForsakenEditor (ForsakenProcessor& p)
     playPill = &actionPill ("Play", [this] { return stage.view.playing || stage.view.playEnding; }, [this]
     {
         if (stage.view.playing || stage.view.playEnding) { typed.sendCommand (cmdStop); return; }
-        if (! sound.hasSound()) { say ("No sound yet: drop one on the screen, or Arm"); return; }
+        if (! sound.hasSound()) { say (stage.hasSound() ? "The host is not running audio: start it and press Play" : "No sound yet: drop one on the screen, or Arm"); return; }
         stage.live = false; stage.audition (stage.place (stage.chosen()), -1.0f);
     }, "Plays your sound from the start up to the chosen exit point, and then its ending.");
 
@@ -547,7 +547,7 @@ bool ForsakenEditor::load (const juce::File& file)
     typed.state->state.setProperty ("soundName", file.getFileNameWithoutExtension(), nullptr);
     sk::render::setMemorySlots (typed, in);
     sound.refresh(); readSound(); set.renderNow();
-    stage.live = false;
+    stage.live = ! stage.hasSound();
     say (cutShort ? juce::String ("Only its first 20 seconds are kept") : "Loaded " + file.getFileNameWithoutExtension());
     return true;
 }
@@ -563,7 +563,7 @@ void ForsakenEditor::browse()
 void ForsakenEditor::readSound()
 {
     std::vector<float> a, m;
-    typed.readMemory (a, m);
+    typed.readLatestMemory (a, m);   // (a load shows at once, also while the host is not running audio)
     events.clear();
     const int n = m.size() >= 5 ? juce::jmin ((int) a.size(), (int) m[2]) : 0;
     if (n < 256) { stage.setSound ({}, 0.0); return; }
@@ -596,9 +596,11 @@ void ForsakenEditor::tick()
     {
         const auto& v = stage.view;
         const bool changed = sound.poll (v.memVersion);
-        if (lastCaptures >= 0 && v.captures != lastCaptures) { sound.captured(); stage.live = false; }
+        bool captured = false;
+        if (lastCaptures >= 0 && v.captures != lastCaptures) { sound.captured(); captured = true; }
         lastCaptures = v.captures;
-        if (changed) readSound();
+        if (changed || captured) readSound();
+        if (captured) stage.live = ! stage.hasSound();
         set.poll (changed, sound.hasSound());
         const juce::String c = v.cancelled && juce::roundToInt (typed.getParam (pRearm)) == raReleased ? "Release" : "Cancel", pl = v.playing || v.playEnding ? "Stop" : "Play";
         if (cancelPill->getButtonText() != c) cancelPill->setButtonText (c);
@@ -626,9 +628,9 @@ void ForsakenEditor::status (juce::String& s)
         s = r == raReleased ? "Cut. Silent until released" : r == raNextSound ? "Cut. Waiting for the next sound" : "Cut. Back after the ending";
         return;
     }
-    if (! sound.hasSound()) { s = "Passing the track through until you cancel it"; return; }
+    if (! stage.hasSound()) { s = "Passing the track through until you cancel it"; return; }
     std::vector<float> prm ((size_t) kNumParams); for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = typed.getParam (i);
-    const int want = juce::roundToInt (prm[pVariations]), fit = variationsThatFit (prm.data(), sound.seconds());
+    const int want = juce::roundToInt (prm[pVariations]), fit = variationsThatFit (prm.data(), stage.seconds());
     s = set.busy() ? juce::String ("Making the endings...") : juce::String (set.takeCount()) + (set.takeCount() == 1 ? " file ready" : " files ready");
     if (fit < want) s << "   .   only " << fit << " of " << want << " variations fit";
 }

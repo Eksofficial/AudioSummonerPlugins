@@ -47,6 +47,8 @@ public:
     int points() const { return juce::jlimit (1, fsk::kMaxPoints, juce::roundToInt (typed.getParam (fsk::pPoints))); }
     float place (int i) const { return typed.getParam (fsk::pExit1 + i) * 0.01f; }          // 0..1 of the sound
     void setPlaces (const std::vector<float>& at);                                          // all of them (0..1)
+    bool hasSound() const { return secs > 0.0; }
+    double seconds() const { return secs; }
     int chosen() const { return juce::jlimit (0, points() - 1, sel); }
     void audition (float at, float runUp);                                                  // runUp < 0: from the start
 
