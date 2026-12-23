@@ -14,6 +14,9 @@ Load a preset and play a hit. On the plate, the list on the left chooses what yo
 - The keys on the right are shapes to start from; click again for another of the same kind. The key in the corner makes the plate fill the window.
 - **Play** throws your own sound (dropped, or caught with **Arm**) through the echoes; the SOUND page exports eight variations of it.
 
+There are 34 presets; the first, Sixteen Stones, is the plugin as it opens. A preset that uses the falling stone brings the plate to TERRAIN.
+Dials that do nothing as it is set (Length in Terrain or in sync, Bounce and Gravity in Drawn) are dimmed.
+
 The gold diamond in the list shows where the times come from. In Terrain, time, level and place belong to the stone (the lanes say so and offer
 to copy the stone's landings into them); Pitch and Filter stay yours.
 
@@ -65,6 +68,10 @@ preset, switching; `cpu` for the speed). All use synthetic sounds: they show tha
 (Echo Level) were set by the numbers of `t_presets`; they are for tuning by ear.
 
 ## Known limits
+- CPU at the most it can do (16 pitched echoes, metal, 8 pieces, Repeat), on a 2.3 GHz server core: about 6 to 12 % at 48 kHz, 11 to 30 % at 96 kHz,
+  binaural the heaviest; the worst block of 256 samples 63 % (binaural, 96 kHz). 16 plain echoes in stereo: 1 to 3 % at 48 kHz.
+- On more than about 20 hits a second the shards run out and Shatter gets quieter (-6.4 dB in the test).
+- Arcane Buzz, Ricochet and Plucked From Nothing are made for hits: on a held tone their echoes are 9 to 18 dB under the dry sound.
 - Each echo is mono: the input is folded, so a sound with opposite sides loses level in the echoes.
 - Above about 9.6 kHz (48 kHz) an echo pitched up more than 6 semitones loses its top before it is shifted, to keep it from folding back.
 - Terrain has one surface for the whole ground.

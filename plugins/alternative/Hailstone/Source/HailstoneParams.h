@@ -7,6 +7,7 @@
 #include "HailstoneTerrain.h"
 #include <array>
 #include <deque>
+#include <cstdint>
 #include <string>
 
 namespace hail

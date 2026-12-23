@@ -4,6 +4,10 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
+
+// this thread's own CPU time, so that other programs on the machine are not counted
+static double threadSeconds() { timespec t; clock_gettime (CLOCK_THREAD_CPUTIME_ID, &t); return (double) t.tv_sec + 1.0e-9 * (double) t.tv_nsec; }
 using namespace hail;
 static int fails = 0;
 #define CHECK(c, ...) do { const bool ok_ = (c); printf ("%s ", ok_ ? "ok  " : "FAIL"); printf (__VA_ARGS__); printf ("\n"); if (! ok_) ++fails; } while (0)
@@ -22,7 +26,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::strcmp (argv[1], "cpu") == 0)
     {
         auto time = [&] (const std::vector<float>& p, double sr, OutMode m, int kind) { auto d = std::make_unique<Dsp>(); d->prepare (sr); d->setOutput (m, 1); d->setParams (p.data()); Roll r (3); const int n = (int) (sr * 3); double worst = 0, acc = 0; V in ((size_t) n); const int per = (int) (sr / 6); for (int i = 0; i < n; ++i) in[(size_t) i] = kind == 0 ? 0 : 0.5 * r.bip() * (kind == 1 ? std::exp (-(i % per) / (0.03 * sr)) : 1.0);
-            for (int b = 0; b + 256 <= n; b += 256) { auto t0 = std::chrono::steady_clock::now(); for (int i = 0; i < 256; ++i) { double y[8]; d->process (in[(size_t) (b + i)], in[(size_t) (b + i)], y); acc += y[0]; } const double t = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / (256 / sr) * 100; if (b > sr) worst = std::max (worst, t); else worst = 0; (void) worst; static double sum = 0; static int cnt = 0; if (b == 0) { sum = 0; cnt = 0; } sum += t; ++cnt; if (b + 512 > n) { printf ("%5.1f %% of a core, worst block %5.1f %%", sum / cnt, worst); } } return acc; };
+            for (int b = 0; b + 256 <= n; b += 256) { auto t0 = threadSeconds(); for (int i = 0; i < 256; ++i) { double y[8]; d->process (in[(size_t) (b + i)], in[(size_t) (b + i)], y); acc += y[0]; } const double t = (threadSeconds() - t0) / (256 / sr) * 100; if (b > sr) worst = std::max (worst, t); else worst = 0; (void) worst; static double sum = 0; static int cnt = 0; if (b == 0) { sum = 0; cnt = 0; } sum += t; ++cnt; if (b + 512 > n) { printf ("%5.1f %% of a core, worst block %5.1f %%", sum / cnt, worst); } } return acc; };
         std::vector<float> p = sk::presetValues ({ "x", {} }, params(), kNumParams); double s = 0;
         printf ("16 plain echoes, stereo, 48 kHz, hits:             "); s += time (p, 48000, OutMode::stereo, 1); puts ("");
         printf ("silence, 48 kHz:                                   "); s += time (p, 48000, OutMode::stereo, 0); puts ("");
