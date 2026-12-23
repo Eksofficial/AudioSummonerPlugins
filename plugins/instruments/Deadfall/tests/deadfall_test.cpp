@@ -138,6 +138,9 @@ static std::vector<double> bars (Dsp& d, const std::vector<float>& v, double bpm
 }
 static void stepsTest()
 {
+    {   // a button that changes a setting and strikes: the kit hands over the hit before that block's settings
+        auto v = defaults(); v[pTakes] = 1; auto w = v; w[pHang] = 1; w[pOver] = 2; w[pFloor] = 70; Dsp a, b; a.prepare (48000); b.prepare (48000); double o[8], q[8], m = 0; a.setParams (v.data()); b.setParams (w.data()); a.process (0, 0, o); b.process (0, 0, q);
+        a.event (Dsp::evStrike, 31, 1, 0); a.setParams (w.data()); b.setParams (w.data()); b.event (Dsp::evStrike, 31, 1, 0); for (int i = 0; i < 24000; ++i) { a.process (0, 0, o); b.process (0, 0, q); m = std::max (m, std::abs (o[0] - q[0])); } check (m < 1e-9, "a hit from the window has the settings that came with it", m); }
     auto v = defaults(); v[pTakes] = 1;
     {   Dsp a, b; a.prepare (48000); b.prepare (48000); b.pattern().on[0] = b.pattern().on[6] = 1; b.pattern().velocity[6] = 40; b.pattern().note = 31;
         auto y = bars (b, v, 120, 400, 240); Dsp c; c.prepare (48000); std::vector<double> z; double o[8]; c.setParams (v.data());

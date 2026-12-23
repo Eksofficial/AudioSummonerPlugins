@@ -131,7 +131,7 @@ namespace dfl
         void reset()
         {
             for (auto& m : voice) m.reset();
-            echo.reset(); yard.reset(); pool.reset(); player.reset(); nHeld = 0; shown = 0; env = 0.0; sub1 = sub2 = 0.0; hopN = 0; hopPk = 0.0f; count = 0; snap = true; bend = 0.0; redHold = 1.0;
+            echo.reset(); yard.reset(); pool.reset(); player.reset(); nWait = 0; nHeld = 0; shown = 0; env = 0.0; sub1 = sub2 = 0.0; hopN = 0; hopPk = 0.0f; count = 0; snap = true; bend = 0.0; redHold = 1.0;
         }
         void regenerate (unsigned int s) { seed = s ? s : 0x9e3779b9u; count = 0; }
         void setOutput (sk::OutMode m, double lfeSend) { format = m == sk::OutMode::surround71 ? 2 : m == sk::OutMode::surround51 ? 1 : 0; lfe = std::clamp (lfeSend, 0.0, 1.0); }
@@ -171,7 +171,11 @@ namespace dfl
                 default: break;
             }
         }
-        void event (int type, float a, float b, float)
+        // the window's events wait for the next sample: the kit hands them over before it gives the engine the block's settings, and a
+        // button that changes a setting and strikes has to be heard with the new one
+        void event (int type, float a, float b, float) { if (nWait == kWait) runEvents(); wait[nWait++] = { type, a, b }; }
+        void runEvents() { const int n = nWait; nWait = 0; for (int i = 0; i < n; ++i) apply (wait[i].type, wait[i].a, wait[i].b); }
+        void apply (int type, float a, float b)
         {
             switch (type)
             {
@@ -186,6 +190,7 @@ namespace dfl
 
         inline void process (double, double, double* out)
         {
+            if (nWait > 0) runEvents();
             player.tick (steps, [this] (const sk::steps::Hit& h) { landIn = player.lead > 0.0 ? h.early : -1.0; noteOn (h.note, 1.0 - velSens * (1.0 - h.velocity / 127.0)); landIn = -1.0; }, [this] (int n) { noteOff (n); });
             Frame f; double pos[3] = { 0, 0, 0 };
             for (int i = 0; i < kVoices; ++i)
@@ -296,6 +301,7 @@ namespace dfl
         Machine voice[kVoices]; Pars own[kVoices], live; int noteOf[kVoices] = { 31, 31, 31, 31 };
         sk::inst::VoicePool<kVoices> pool; int heldKeys[16] {}, nHeld = 0, shown = 0;
         SpringEcho echo; Yard yard; Trace trace;
+        static constexpr int kWait = 32; struct Waiting { int type; float a, b; } wait[kWait] {}; int nWait = 0;
         mutable sk::steps::Pattern steps; sk::steps::Player player; double landIn = -1.0;
         double rate = 48000.0, bpm = 120.0, glide = 0.0, velSens = 0.8, tune = 0.0, bend = 0.0, lfe = 0.3;
         double tEcho = 0, tYard = 0, tWidth = 0.5, tGain = 0.8, gEcho = 0, gYard = 0, gWidth = 0.5, gGain = 0.8, smooth = 0.01, limC = 0.9997, env = 0.0, redHold = 1.0, subC = 0.01, sub1 = 0.0, sub2 = 0.0;

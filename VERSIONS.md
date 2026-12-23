@@ -118,7 +118,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.1.1 |
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
-| | | Deadfall | 0.2.0 |
+| | | Deadfall | 0.2.1 |
 | | | Caltrop | 0.1.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -130,6 +130,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Deadfall 0.2.1 (2026-12-23): a button's first hit uses its new setting
+- Fall, Cast lots and a tap on the ring magnet change a setting and strike at once. That first hit still used the old weight, floor or fall; now it uses the new one. Notes, patterns and presets sound the same.
 
 ### Caltrop 0.1.0 (2026-12-23): new plugin, snares and hi-hats from one lidded machine
 - The partner of Deadfall: something to strike (skin, bronze, iron, glass, bone, six tuned irons), loose things lying on it (gut strings, caltrops, teeth, coins, sand) and a lid on a press above them. Shut, half open and open are one machine, so an open hat is choked by the next shut one, by a foot pedal, or by the lever in your hand while it rings.
