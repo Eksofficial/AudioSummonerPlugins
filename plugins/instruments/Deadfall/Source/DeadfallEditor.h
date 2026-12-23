@@ -5,6 +5,7 @@
 #include "DeadfallSprites.h"
 #include "SkRender.h"
 #include "SkRite.h"
+#include "SkStepsUI.h"
 #include <array>
 #include <atomic>
 #include <mutex>
@@ -119,9 +120,11 @@ public:
     ~DeadfallEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
+    static constexpr int kHeight = 712, kStripY = 545;          // the usual window with the step sequencer under the buttons
     static int stepsOf (int param);
     void cycle (int param);                                    // the next choice of a button
     void castLots();
+    void keyPicked (int note) { strip.chooseKey (note); }       // a stone key was pressed: the steps play it too
     void drawRunes (juce::Graphics&, juce::Rectangle<float> area) const;   // (the stage draws the ones behind the machine)
 
 private:
@@ -156,6 +159,7 @@ private:
     DeadfallProcessor& typed;
     Runes runes;
     DeadfallStage stage;
+    sk::steps::Strip strip;
     TakeChip chip;
     sk::rite::RiteButton *hang = nullptr, *over = nullptr, *letGo = nullptr, *cast = nullptr, *takesB = nullptr, *formatB = nullptr, *watchB = nullptr;
     std::shared_ptr<Out> out = std::make_shared<Out>();

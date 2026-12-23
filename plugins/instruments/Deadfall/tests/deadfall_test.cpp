@@ -1,4 +1,4 @@
-// Deadfall's engine checks, no JUCE: deadfall_test <part> (tune, land, random, takes, play, surround, cpu, presets [outdir])
+// Deadfall's engine checks, no JUCE: deadfall_test <part> (tune, land, random, takes, play, surround, cpu, steps, presets [outdir])
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -131,9 +131,38 @@ static void presetTest (const char* dir)
         if (dir != nullptr) { char f[300]; std::snprintf (f, sizeof f, "%s/%02d.f32", dir, i + 1); if (FILE* o = std::fopen (f, "wb")) { std::fwrite (a.data(), 4, a.size(), o); std::fclose (o); } }
     }
 }
+// the step sequencer inside the engine (its clock has a test of its own: Common/Source/SummonerKit/tests/steps_test.cpp)
+static std::vector<double> bars (Dsp& d, const std::vector<float>& v, double bpm, int blocks, int block, double ppq = 0.0, bool playing = true)
+{
+    std::vector<double> out; double o[8]; for (int b = 0; b < blocks; ++b) { d.setTransport (bpm, ppq, playing); d.setParams (v.data()); for (int i = 0; i < block; ++i) { d.process (0, 0, o); out.push_back (o[0]); } ppq += block * bpm / 60.0 / 48000.0; } return out;
+}
+static void stepsTest()
+{
+    auto v = defaults(); v[pTakes] = 1;
+    {   Dsp a, b; a.prepare (48000); b.prepare (48000); b.pattern().on[0] = b.pattern().on[6] = 1; b.pattern().velocity[6] = 40; b.pattern().note = 31;
+        auto y = bars (b, v, 120, 400, 240); Dsp c; c.prepare (48000); std::vector<double> z; double o[8]; c.setParams (v.data());
+        for (int i = 0; i < 96000; ++i) { if (i == 0) c.midiEvent (1, 1, 31, 100); if (i == 5400) c.midiEvent (2, 1, 31, 0); if (i == 36000) c.midiEvent (1, 1, 31, 40); if (i == 41400) c.midiEvent (2, 1, 31, 0); c.process (0, 0, o); z.push_back (o[0]); }
+        double m = 0; for (size_t i = 0; i < z.size(); ++i) m = std::max (m, std::abs (z[i] - y[i])); check (m < 1e-9, "a pattern sounds exactly like the same notes over MIDI", m);
+        auto e = bars (a, v, 120, 100, 480); m = 0; for (double q : e) m = std::max (m, std::abs (q)); check (m == 0, "an empty pattern is silent", m);
+        const auto was = b.pattern().save(); Dsp clean; clean.prepare (48000); b = clean; check (b.pattern().save() == was, "Lock random's restart leaves the pattern", 0);
+        Dsp k; k.loadExtra (b.saveExtra()); check (k.saveExtra() == was, "saved and loaded", 0);
+        auto y1 = bars (b, v, 120, 1500, 64), y2 = [&] { b = clean; return bars (b, v, 120, 96, 1000); }(); m = 0; for (size_t i = 0; i < y1.size(); ++i) m = std::max (m, std::abs (y1[i] - y2[i])); check (m < 1e-6, "the buffer size changes nothing", m); }
+    // falls land on their steps, however close together
+    for (int kind : { 1, 2, 3 })
+    {
+        Dsp d; d.prepare (48000); auto w = v; w[pLetGo] = (float) kind; for (int i : { 4, 8, 11, 14 }) d.pattern().on[i] = 1; const auto& t = d.motionTrace(); std::uint32_t ev = 0; double worst = 0, o[8], ppq = 0; int landings = 0; bool up = false; const double bpm = 132;
+        for (long i = 0; i < 48000 * 12; ++i)
+        {
+            if (i % 256 == 0) { d.setTransport (bpm, ppq, true); d.setParams (w.data()); }
+            d.process (0, 0, o); ppq += bpm / 60 / 48000;
+            for (; ev != t.evAt.load(); ++ev) { const int k = t.evKind[ev % 64].load(); if (k == 0) up = true; if (k == 2 && up && t.evValue[ev % 64].load() > 0.1f) { up = false; ++landings; const double at = ppq * 4 - 1.0 * bpm / 60 / 48000 * 4, near = std::round (at); worst = std::max (worst, std::abs (at - near) / 4 * 60 / bpm * 1000); const int st = ((int) near % 16 + 16) % 16; if (st != 4 && st != 8 && st != 11 && st != 14) worst = 999; } }
+        }
+        char n[80]; std::snprintf (n, sizeof n, "%s: %d falls land on their steps (worst miss in ms)", kLetGoNames[kind], landings); check (landings >= 22 && worst < 0.1, n, worst);
+    }
+}
 int main (int argc, char** argv)
 {
     const std::string p = argc > 1 ? argv[1] : "all"; const bool all = p == "all";
-    if (all || p == "tune") tune(); if (all || p == "land") land(); if (all || p == "random") random (argc > 2 ? std::atoi (argv[2]) : 1); if (all || p == "takes") takesTest(); if (all || p == "play") play(); if (all || p == "surround") surround(); if (all || p == "cpu") cpu(); if (all || p == "presets") presetTest (argc > 2 ? argv[2] : nullptr);
+    if (all || p == "tune") tune(); if (all || p == "land") land(); if (all || p == "random") random (argc > 2 ? std::atoi (argv[2]) : 1); if (all || p == "takes") takesTest(); if (all || p == "play") play(); if (all || p == "surround") surround(); if (all || p == "cpu") cpu(); if (all || p == "steps") stepsTest(); if (all || p == "presets") presetTest (argc > 2 ? argv[2] : nullptr);
     std::printf ("%s: %d failed\n", p.c_str(), fails); return fails ? 1 : 0;
 }

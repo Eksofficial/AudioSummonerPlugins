@@ -12,6 +12,7 @@
 #include <vector>
 #include "SkInstrument.h"
 #include "SkSpatial.h"
+#include "SkSteps.h"
 #include "DeadfallMachine.h"
 #include "DeadfallParams.h"
 
@@ -122,7 +123,7 @@ namespace dfl
         {
             rate = sr > 0.0 ? sr : 48000.0;
             for (auto& m : voice) m.prepare (rate);
-            echo.prepare (rate); yard.prepare (rate);
+            echo.prepare (rate); yard.prepare (rate); player.prepare (rate);
             smooth = 1.0 - std::exp (-1.0 / (0.008 * rate)); limC = std::pow (0.9997, 48000.0 / rate); subC = 1.0 - std::exp (-kTau * 90.0 / rate);
             hop = std::max (1, (int) std::lround (rate / kStepRate));
             reset();
@@ -130,11 +131,21 @@ namespace dfl
         void reset()
         {
             for (auto& m : voice) m.reset();
-            echo.reset(); yard.reset(); pool.reset(); nHeld = 0; shown = 0; env = 0.0; sub1 = sub2 = 0.0; hopN = 0; hopPk = 0.0f; count = 0; snap = true; bend = 0.0; redHold = 1.0;
+            echo.reset(); yard.reset(); pool.reset(); player.reset(); nHeld = 0; shown = 0; env = 0.0; sub1 = sub2 = 0.0; hopN = 0; hopPk = 0.0f; count = 0; snap = true; bend = 0.0; redHold = 1.0;
         }
         void regenerate (unsigned int s) { seed = s ? s : 0x9e3779b9u; count = 0; }
         void setOutput (sk::OutMode m, double lfeSend) { format = m == sk::OutMode::surround71 ? 2 : m == sk::OutMode::surround51 ? 1 : 0; lfe = std::clamp (lfeSend, 0.0, 1.0); }
-        void setTransport (double b, double, bool) { if (b > 1.0 && std::isfinite (b)) bpm = b; }
+        void setTransport (double b, double ppq, bool playing)
+        {
+            if (b > 1.0 && std::isfinite (b)) bpm = b;
+            // a weight that falls lands on its step: its hit comes early by the time it is in the air (Tumble lands at once)
+            player.lead = live.fall && live.fallKind != 3 ? live.beat * bpm / 60.0 : 0.0;
+            player.begin (steps, bpm, ppq, playing);
+        }
+        // the step sequencer's pattern (SkSteps.h): the window writes it, it is saved with the session and presets leave it alone
+        sk::steps::Pattern& pattern() const { return steps; }
+        std::string saveExtra() const { return steps.save(); }
+        bool loadExtra (const std::string& s) { steps.load (s); return true; }
         void command (int) {}
         int getLatencySamples() const { return 0; }
 
@@ -175,6 +186,7 @@ namespace dfl
 
         inline void process (double, double, double* out)
         {
+            player.tick (steps, [this] (const sk::steps::Hit& h) { landIn = player.lead > 0.0 ? h.early : -1.0; noteOn (h.note, 1.0 - velSens * (1.0 - h.velocity / 127.0)); landIn = -1.0; }, [this] (int n) { noteOff (n); });
             Frame f; double pos[3] = { 0, 0, 0 };
             for (int i = 0; i < kVoices; ++i)
             {
@@ -248,7 +260,7 @@ namespace dfl
             std::uint32_t s = seed * 0x9E3779B1u + (n + 1u) * 0x85EBCA77u; s ^= s >> 15; s *= 0x2C1B3C6Du; s ^= s >> 12; return s | 1u;
         }
 
-        void hit (int i, int note, double vel) { own[i] = live; noteOf[i] = note; shown = i; voice[i].strike (own[i], hzOf (note), vel, takeSeed()); }
+        void hit (int i, int note, double vel) { own[i] = live; if (landIn >= 0.0) own[i].beat = std::max (0.03, landIn); noteOf[i] = note; shown = i; voice[i].strike (own[i], hzOf (note), vel, takeSeed()); }
 
         void noteOn (int note, double vel)
         {
@@ -284,6 +296,7 @@ namespace dfl
         Machine voice[kVoices]; Pars own[kVoices], live; int noteOf[kVoices] = { 31, 31, 31, 31 };
         sk::inst::VoicePool<kVoices> pool; int heldKeys[16] {}, nHeld = 0, shown = 0;
         SpringEcho echo; Yard yard; Trace trace;
+        mutable sk::steps::Pattern steps; sk::steps::Player player; double landIn = -1.0;
         double rate = 48000.0, bpm = 120.0, glide = 0.0, velSens = 0.8, tune = 0.0, bend = 0.0, lfe = 0.3;
         double tEcho = 0, tYard = 0, tWidth = 0.5, tGain = 0.8, gEcho = 0, gYard = 0, gWidth = 0.5, gGain = 0.8, smooth = 0.01, limC = 0.9997, env = 0.0, redHold = 1.0, subC = 0.01, sub1 = 0.0, sub2 = 0.0;
         int takes = 0, format = 0, hop = 32, hopN = 0; float hopPk = 0.0f; bool four = false, snap = true;

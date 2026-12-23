@@ -1,4 +1,4 @@
-# Deadfall (0.1.0)
+# Deadfall (0.2.0)
 
 A heavy weight on a spring makes tuned kicks, 808 lines, bells and big impacts. A hammer strikes it; magnets brake it, make it growl,
 or hold it up and drop it on the beat. Every sound is worked out from the motion the window shows, nothing is sampled. Group
@@ -32,6 +32,12 @@ One voice: the last key wins; with Glide, a key pressed over another slides ther
 machine. Hold keeps the swing alive while a key is down. Pitch bend is two semitones. No latency.
 Takes: New each hit, The same, Eight in turn. Vary sets how much the strength, the face and the spot differ. Lock random repeats them.
 
+## Steps (0.2.0)
+The kit's step sequencer (`SkSteps.h`, `SkStepsUI.h`) under the buttons: up to 32 steps with a velocity each, one key. It calls the same `noteOn` and
+`noteOff` as MIDI. The pattern is the engine's extra state (`saveExtra` / `loadExtra`), so it is saved with the project and not in presets. With Hum, Hoist or
+Clunk a hit comes early by Lands after, or by 60 % of the gap to the step before when that is shorter, and lands on its step. When playback starts too
+close to such a step, the weight falls in the time that is left (at least 0.03 s). A key pressed in the window becomes the pattern's; until then it follows the preset.
+
 ## Speakers
 The low note stays in the middle. Width spreads the rubble, the splash, the partials of the bell, the echo and the yard; the sides cancel in mono.
 5.1 and 7.1: the hit across the front with some of it in the centre, rubble and yard all round, LFE Send to the sub (90 Hz).
@@ -43,5 +49,5 @@ nothing is drawn at rest. Strobe picks real positions of the weight so that the 
 speed. The drawing speed on Windows (the kit's software renderer) has to be looked at in a host. No Light mode yet.
 
 ## Tests
-- `tests/deadfall_test.cpp` (parts: tune, land, random, takes, play, surround, cpu, presets): `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Deadfall/Source ...`
+- `tests/deadfall_test.cpp` (parts: tune, land, random, takes, play, surround, cpu, steps, presets): `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Deadfall/Source ...`
 - `tests/reference.sh`: 22 cases against `reference/engine.js`, sample by sample (needs node).

@@ -118,7 +118,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.1.1 |
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
-| | | Deadfall | 0.1.0 |
+| | | Deadfall | 0.2.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -129,6 +129,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Deadfall 0.2.0 (2026-12-23): a step sequencer
+- Under the buttons: 16 steps (up to 32), each with a small velocity slider. Click or drag to paint steps, right-drag to clear them, and draw across the sliders. Step length 1/4 to 1/32 with triplets, Swing, a Key (the last stone key you pressed), and an Edit menu with fill, shift, vary, clear and undo.
+- The pattern follows the project from bar 1 (With host), or runs from its own Play button at the project's tempo. It is saved with the project, and presets leave it alone. An empty pattern plays nothing, so 0.1.0 sessions sound the same.
+- A weight that falls (Fall) starts early in the pattern, so that it lands on its step.
+- The sequencer is a kit part any instrument can use: `SkSteps.h` (clock and pattern) and `SkStepsUI.h` (the strip for a Rite). The window is 100 pixels taller.
+- Checked with a test program: 200 random patterns land within one sample of their place, and a pattern sounds exactly like the same MIDI notes.
 
 ### Atlas 1.28.1, Masonry 1.26.1, Hollow 1.25.1 (2026-12-23): they compile on Windows again
 - The Link button's menu used `this` in a capture inside another lambda, which the Windows compiler refuses. The menu does the same as before.

@@ -40,7 +40,8 @@ namespace
         "The hammer strikes it and the weight's swing is the note: a tuned kick, an 808, a bell or a slam. The two side magnets brake the swing (Decay). The ring magnet shoves it as it moves (Growl; tap the ring for another of its four kinds). The top magnet can hold the weight and drop it so that it lands a beat later (Fall), on stone, water, an iron plate or a drum skin (Over). Hang changes what is on the spring.\n\n"
         "The parts work by hand too. Press or slide across the stone keys, pull the hammer back and let go, tap the weight or drag it and let go, slide the magnets, raise the floor or the ring. Drag the weight up to the top magnet and it stays there until it falls. The wheel over the keys changes the octave.\n\n"
         "Notes play it, one machine or four (Voices). With one, Glide slides to a key pressed over another. Hold keeps the note alive while the key is down. Takes makes every hit a little different, always the same, or eight in turn.\n\n"
-        "Click the chip to render takes of this sound, then drag them into your project: stereo, 5.1 or 7.1. On a surround track the rubble and the yard come from all round, and the LFE send feeds the sub. The knobs under the gear shape the hammer, the timber, the rubble and the yard.";
+        "Click the chip to render takes of this sound, then drag them into your project: stereo, 5.1 or 7.1. On a surround track the rubble and the yard come from all round, and the LFE send feeds the sub.\n\n"
+        "The steps at the bottom play it as a pattern, in time with your project or from the Play button. The slider under a step is its velocity. A weight that falls lands on its step.";
 
     juce::String num (int i) { return juce::String (i).paddedLeft ('0', 2); }
     juce::String noteName (int n) { return juce::MidiMessage::getMidiNoteName (n, true, true, 3); }
@@ -514,7 +515,7 @@ void DeadfallStage::stageDown (juce::Point<float> lp, const juce::MouseEvent& e)
     }
     switch (held.kind)
     {
-        case key:       keyDown = held.index; strike (juce::jlimit (0.5f, 1.0f, 1.0f), 24 + 12 * octave + keyDown); break;
+        case key:       keyDown = held.index; strike (1.0f, 24 + 12 * octave + keyDown); ed.keyPicked (lastNote); break;
         case hammer:    hamPull = 0.0f; pulled = 0.3f; break;
         case brake:     dragBegin (pDecay); break;
         case floorPart: dragBegin (pFloor); break;
@@ -531,7 +532,7 @@ void DeadfallStage::stageDrag (juce::Point<float> lp, const juce::MouseEvent&)
     auto turn = [this] (int i, float amount) { const auto& in = proc.info (i); if (auto* q = proc.state->getParameter (in.id)) dragSet (q->convertFrom0to1 (juce::jlimit (0.0f, 1.0f, q->convertTo0to1 (param (i)) + amount))); };
     switch (held.kind)
     {
-        case key: { const auto h = hitAt (p); if (h.kind == key && h.index != keyDown) { const int was = keyDown; keyDown = h.index; held = h; strike (1.0f, 24 + 12 * octave + keyDown); typed.postEvent (Dsp::evOff, (float) (24 + 12 * octave + was)); } break; }
+        case key: { const auto h = hitAt (p); if (h.kind == key && h.index != keyDown) { const int was = keyDown; keyDown = h.index; held = h; strike (1.0f, 24 + 12 * octave + keyDown); ed.keyPicked (lastNote); typed.postEvent (Dsp::evOff, (float) (24 + 12 * octave + was)); } break; }
         case hammer: hamPull = juce::jlimit (0.0f, 1.0f, (from.y - p.y) / 78.0f); pulled = 0.3f + 0.7f * hamPull; break;
         case brake: { const float u = juce::jlimit (0.0f, 1.0f, decayPos() + d.x * (float) held.index / (0.92f * kU)); dragSet (0.12f * std::pow (4.0f / 0.12f, u)); break; }
         case floorPart: turn (pFloor, -d.y / ((footRest() - art::kFloorLow) * kU * 0.8660254f)); break;
@@ -617,10 +618,12 @@ void DeadfallEditor::drawRunes (juce::Graphics& g, juce::Rectangle<float> area) 
 
 //==============================================================================
 DeadfallEditor::DeadfallEditor (DeadfallProcessor& p)
-    : Editor (p, { "Deadfall", kAbout, drawMark, 0, 0 }), typed (p), runes (p, *this), stage (p, *this)
+    : Editor (p, { "Deadfall", kAbout, drawMark, 560, kHeight }), typed (p), runes (p, *this), stage (p, *this), strip (p, p.engineForUi().pattern())
 {
     setStage (stage);
     addAndMakeVisible (runes); runes.toBack();
+
+    addAndMakeVisible (strip); strip.noteName = noteName;
 
     // ten dials round the machine, where the rites have theirs
     auto place = [this] (int i, const char* label, float cx, float cy) { auto* d = node (i, label, 0.0f); d->setBounds (juce::roundToInt (cx) - 42, juce::roundToInt (cy) - 33, 84, 84); return d; };
@@ -663,7 +666,9 @@ DeadfallEditor::~DeadfallEditor()
 
 void DeadfallEditor::resized()
 {
+    stageR = stageRect;                                       // (the machine, the panels and the buttons stay where a Rite has them)
     Editor::resized();
+    strip.setBounds (18, kStripY, W - 36, sk::steps::Strip::kHeight);
     stage.setBounds (DeadfallStage::kArea); runes.setBounds (getLocalBounds());
     chip.setBounds (W - 18 - 186, H - 76, 186, 28);
 }
@@ -759,6 +764,9 @@ void DeadfallEditor::tick()
     { auto* over_ = getComponentAt (juce::Point<int> (280, 300)); const bool front = over_ != nullptr && over_ != this && over_ != &stage && ! stage.isParentOf (over_); if (stage.isVisible() == front) stage.setVisible (! front); }
     const int idx = typed.getPresetIndex();
     if (idx != presetSeen) { if (presetSeen != -2 && idx >= 0 && idx < kNumPresets) stage.lastNote = presetExtra (idx).note; presetSeen = idx; }
+    // the pattern's key: the last one picked by hand, or the preset's own
+    const auto& pat = typed.engineForUi().pattern();
+    if (pat.keyChosen.load() && ! pat.empty()) stage.lastNote = pat.note.load(); else if (pat.note.load() != stage.lastNote) strip.suggestKey (stage.lastNote);
     relabel(); chip.repaint();
 }
 
