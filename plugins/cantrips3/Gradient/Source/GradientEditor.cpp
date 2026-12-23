@@ -92,7 +92,7 @@ namespace
 
     juce::String pitchText (const LayerInfo& l)
     {
-        if (l.pitched) return juce::String (l.hz, l.hz < 100 ? 1 : 0) + " Hz";
+        if (l.pitched) return (l.hz < 100 ? juce::String (l.hz, 1) : juce::String (juce::roundToInt (l.hz))) + " Hz";
         return "NOISE";
     }
 }
@@ -191,9 +191,13 @@ void GradientStage::buildPicture()
 void GradientStage::update()
 {
     time += 1.0 / 30.0;
-    if (typed.copyView (view)) haveView = true;
-    set = typed.latestSet();
     const auto p = typed.values();
+    const double was = view.x;
+    if (typed.copyView (view)) haveView = true;
+    if (view.steps != lastSteps) { lastSteps = view.steps; stale = 0; }
+    else if (++stale > 15) { view.x = was + (p[pIntensity] / 100.0 - was) * 0.3; view.playing = false; }   // no audio is running: show where the Intensity stands
+    for (int i = 0; i < kLayers; ++i) view.length[(size_t) i] = typed.layerLength (i);
+    set = typed.latestSet();
     ladder.params (p.data());
     juce::uint64 k = set != nullptr ? set->key : 0;
     k = k * 31u + (juce::uint64) std::lround (p[pOverlap]) * 7u + (juce::uint64) std::lround (p[pLaw]) + 1u;
@@ -298,7 +302,7 @@ void GradientStage::drawLadder (juce::Graphics& g)
     const auto top = r.withHeight (16.0f).reduced (7.0f, 0.0f);
     if (has)
     {
-        juce::String s = juce::String (view.x * 100.0, 0) + " %";
+        juce::String s = juce::String (juce::roundToInt (view.x * 100.0)) + " %";
         int i = 0; const int n = (int) set->loops.size(); while (i < n - 1 && view.x > 0.5 * (set->loops[(size_t) i].x + set->loops[(size_t) i + 1].x)) ++i;
         if (before < 0.5f && set->loops[(size_t) i].hz > 0) s << "   " << juce::String ((set->mode == modeKeep ? set->loops[(size_t) i].hz : set->refHz * set->rateAt (view.x)) * std::pow (2.0, ladder.rise * view.x / 12.0), 1) << " Hz";
         g.drawText (s, top, juce::Justification::centredLeft, false);
@@ -483,7 +487,7 @@ GradientEditor::GradientEditor (GradientProcessor& p)
 
     // the cells: what grows on the way up (left), how it moves (right)
     cell (false, 0, pSwell, "Swell", Icon::gain);
-    cell (false, 1, pBrighten, "Brighten", Icon::ess);
+    cell (false, 1, pBrighten, "Brighten", Icon::lowcut);
     cell (false, 2, pGrit, "Grit", Icon::noise);
     cell (true, 0, pRise, "Rise", Icon::wave);
     cell (true, 1, pInertia, "Inertia", Icon::clock);
@@ -495,7 +499,7 @@ GradientEditor::GradientEditor (GradientProcessor& p)
 
     segments ({ { "Glide", Icon::none }, { "Match", Icon::none }, { "Keep", Icon::none } }).bindChoice (p, pMode);
     playPill = &actionPill ("Play", [this] { return stage.view.playing; },
-                            [this] { if (stage.view.hasSet || stage.view.playing) typed.sendCommand (cmdPlay); else say ("Nothing to play yet: drop your sounds on the tiles"); },
+                            [this] { if ((stage.set != nullptr && ! stage.set->loops.empty()) || stage.view.playing) typed.sendCommand (cmdPlay); else say ("Nothing to play yet: drop your sounds on the tiles"); },
                             "Plays the ladder. It also plays with your DAW, unless you turn that off under the gear.");
     pill (pBefore, "Before");
 
@@ -524,7 +528,7 @@ GradientEditor::GradientEditor (GradientProcessor& p)
     stage.onMove = [this] (int a, int b) { move (a, b); };
 
     for (auto [param, label] : { std::pair<int, const char*> { pMatchTo, "Match to" }, { pBody, "Keep body" }, { pLock, "Phase lock" }, { pLaw, "Fade law" }, { pEven, "Even out" }, { pDrift, "Drift" },
-                                 { pJoin, "Loop join" }, { pFollow, "Play with transport" }, { pSweepFile, "Export a sweep" }, { pOutput, "Output" } })
+                                 { pJoin, "Loop join" }, { pFollow, "Follow transport" }, { pSweepFile, "Export a sweep" }, { pOutput, "Output" } })
         setting (param, label);
     settingButton ("LOAD FILES", [this] { browse (juce::jmax (0, firstEmpty())); });
     settingButton ("CLEAR ALL", [this]

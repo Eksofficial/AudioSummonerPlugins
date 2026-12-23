@@ -263,6 +263,7 @@ namespace grd
             std::array<int, kLayers> length {};      // samples loaded in each layer
             int memVersion = 0, captures = 0, recSlot = 0, recState = 0;
             bool playing = false, pressed = false, hasSet = false;
+            unsigned steps = 0;                      // counts up while the audio runs
         };
 
         Dsp() = default;
@@ -333,7 +334,7 @@ namespace grd
         {
             if (! std::isfinite (inL)) inL = 0;
             if (! std::isfinite (inR)) inR = 0;
-            if (tick == 0) control();
+            if (tick == 0) { control(); ++steps; }
             tick = (tick + 1) % Player::kStep;
 
             double l = 0, r = 0;
@@ -371,10 +372,11 @@ namespace grd
         {
             v.x = x2; v.place = now.place(); v.level = (float) meter; v.before = (float) beforeMix;
             v.length = len; v.memVersion = version.load(); v.captures = rec.captures; v.recSlot = rec.slot; v.recState = (int) rec.state; v.recProgress = rec.progress();
-            v.playing = wantGate; v.pressed = pressed; v.hasSet = now.set != nullptr && ! now.set->loops.empty();
+            v.playing = wantGate; v.pressed = pressed; v.steps = steps; v.hasSet = now.set != nullptr && ! now.set->loops.empty();
         }
 
     private:
+        unsigned steps = 0;
         void rewind()
         {
             if (gate > 1.0e-4 && now.set != nullptr) { old = now; old.freeze(); fade = 0; if (ex != nullptr) ex->held[1].store (now.set); }

@@ -53,6 +53,7 @@ public:
     bool settled() const { return ! ready.load() || builtKey.load() == keyNow(); }
     float progress() const { return worker.builder.progress.load(); }
     std::shared_ptr<const grd::Set> latestSet() const { const juce::ScopedLock sl (setLock); return latest; }
+    int layerLength (int i) const { return lengths[(size_t) i].load(); }   // samples in a layer (known without the audio running)
     std::vector<float> values() const { std::vector<float> v ((size_t) grd::kNumParams); for (int i = 0; i < grd::kNumParams; ++i) v[(size_t) i] = getParam (i); return v; }
 
     juce::String layerName (int i) const { return state->state.getProperty ("grdName" + juce::String (i), "").toString(); }
@@ -87,9 +88,16 @@ private:
             const int mv = proc.engineForUi().memoryVersion(), ed = proc.edits.load(); const double sr = proc.engineSampleRate();
             if (mv != memVersion || ed != edited || sr != rate) { fetch(); memVersion = mv; edited = ed; rate = sr; }
             const auto v = proc.values();
-            auto set = builder.build (sources, grd::BuildSettings::from (v.data(), proc.currentSeed()), sr, &cancel);
+            const auto settings = grd::BuildSettings::from (v.data(), proc.currentSeed());
+            // the same sounds and settings as last time (the audio thread took over what was loaded, a preset came back): nothing to do
+            juce::uint64 content = settings.key();
+            for (auto& s : sources) content = (content ^ s.hash) * 1099511628211ull + 7;
+            content = (content ^ (juce::uint64) std::llround (sr)) * 1099511628211ull | 1u;
+            if (content == made) { proc.builtKey.store (key); return; }
+            auto set = builder.build (sources, settings, sr, &cancel);
             if (cancel.load()) return;
-            if (set != nullptr) set->key = key;
+            made = content;
+            if (set != nullptr) set->key = content;
             {
                 const juce::ScopedLock sl (proc.setLock);
                 proc.latest = set;
@@ -116,6 +124,7 @@ private:
                 }
                 if (s.R.size() != s.L.size()) s.R = s.L;       // (a mono sound)
                 s.rehash();
+                proc.lengths[(size_t) i].store ((int) s.L.size());
             }
         }
         // sets the engine has let go of
@@ -130,6 +139,7 @@ private:
         grd::Cancel cancel { false };
         int memVersion = -1, edited = -1;
         double rate = 0;
+        juce::uint64 made = 0;
     };
 
     grd::Exchange exchange;
@@ -138,6 +148,7 @@ private:
     std::shared_ptr<const grd::Set> latest;
     std::atomic<juce::uint64> builtKey { 0 };
     std::atomic<int> edits { 0 };
+    std::array<std::atomic<int>, grd::kLayers> lengths {};
     std::atomic<bool> ready { false };
     Worker worker { *this };
 };

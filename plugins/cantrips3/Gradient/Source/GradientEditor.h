@@ -36,7 +36,7 @@ public:
     std::function<void (int, int)> onMove;
     grd::Dsp::View view {};
     std::shared_ptr<const grd::Set> set;
-    bool haveView = false;
+    unsigned lastSteps = 0; int stale = 0; bool haveView = false;
 
 private:
     struct Spark { float x = 0, y = 0, vx = 0, vy = 0, life = 0, size = 1; };
