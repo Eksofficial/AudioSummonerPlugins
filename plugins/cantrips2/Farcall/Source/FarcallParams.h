@@ -16,7 +16,7 @@ namespace fcl
         pSpace,         // what kind of place
         pBarrier,       // what stands between
         pAmount,        // how thick the wall / how tight the corner / how deep the water
-        pMatch,         // renders: bring every take to the loudness of the clean sound
+        pMatch,         // 3.7: the output is held at the loudness of what comes in (its id was "match" when it only did renders)
         pOutput, pCeiling,
         // 2.0: motion (merged from Distance)
         pMotion, pSpeed, pClosest, pDoppler, pGo,
@@ -53,7 +53,7 @@ namespace fcl
         sk::choice ("space",  "Space",    kSpaces, 0),
         sk::choice ("barrier","Barrier",  kBarriers, 0),
         sk::cont ("amount",   "Amount",   0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
-        sk::toggle ("match",  "Match levels", true),
+        sk::toggle ("matchlevel", "Match levels", false),
         sk::cont ("output",   "Output",  -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont ("ceiling",  "Ceiling", -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
         sk::choice ("motion", "Motion",  kMotions, 1),
@@ -153,7 +153,7 @@ namespace fcl
             case pSpace:    return "What kind of place: Open Field, Forest, Canyon (echoes), Hall, Cave.";
             case pBarrier:  return "What stands between: nothing, a Wall, a Corner (only the bent sound arrives), Water, Glass (a window: the lows are lost, the thin highs ring) or a Pipe (hollow, tinny, with a metallic ring).";
             case pAmount:   return "How thick the wall or glass is, how tight the corner is, how deep the water is or how long and narrow the pipe is. It builds slowly at first and bites at the top.";
-            case pMatch:    return "Renders only: bring every take to the loudness of the clean sound, so your game engine does the fading with its own distance curve.";
+            case pMatch:    return "Holds the output at the loudness of the sound that comes in, whatever the distance, the barrier and the place take off (up to 30 dB). The distance stays in the tone and the space; the fading is left to you, or to your game engine's own distance curve. A moving sound keeps an even level too. Output still turns it up or down.";
             case pOutput:   return "Output level.";
             case pCeiling:  return "Maximum output level (look-ahead limiter).";
             default:        return "";

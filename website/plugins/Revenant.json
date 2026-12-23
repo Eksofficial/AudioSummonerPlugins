@@ -11,7 +11,7 @@
    "presets"
   ],
   [
-   "2",
+   "3",
    "modes"
   ],
   [
@@ -39,7 +39,7 @@
     "Press **ARM INPUT** and play your sound once. It is recorded when you stop playing.",
     "The render appears in the background. Press **AUDITION** to hear it on the track.",
     "Drag **THE RENDER** out into your project: one file with the voice and swell, one with only the swell.",
-    "Or drop a sound file on the disc, or use LOAD FILE in the gear."
+    "Or drop a sound file on the window, or press **LOAD**."
    ]
   },
   {
@@ -211,7 +211,10 @@
       "Tension: level of the blow and its aftermath."
      ]
     ]
-   }
+   },
+   "paras": [
+    "**Along the top:** the three modes, Render, Live and Tension. **On the left:** the disc and your sound (ARM INPUT, AUDITION, LOAD, FORGET and the box you drag the files from). **On the right:** the swell, the tension and the track; what the mode does not use is dimmed. The gear holds Light mode and Lock random."
+   ]
   },
   {
    "title": "Tips",
@@ -224,16 +227,18 @@
    "note": "Render mode adds no delay to the track."
   },
   {
-   "title": "New in 2.3.0",
+   "title": "New in 2.7.0",
    "bullets": [
-    "The bottom row no longer overlaps the drag chip; **Mode** and **Swell Only** are buttons in the gear.",
-    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+    "A new, wider window with the settings that were in the gear on it. The sound, the presets and your old projects are unchanged.",
+    "**AUDITION** plays the whole sound with its swell, exactly as you drag it out. It used to stop about 2 seconds into a longer sound.",
+    "The three modes stand along the top, each with a line that says what it does.",
+    "Undo and redo (Ctrl/Cmd + Z). A control that does nothing right now is dimmed."
    ]
   },
   {
-   "title": "Presets and version 2.3.0",
+   "title": "Presets and version 2.7.0",
    "paras": [
-    "**25 presets** ship with Revenant 2.3.0."
+    "**25 presets** ship with Revenant 2.7.0."
    ],
    "bullets": [
     "Classic Reverse Reverb",
@@ -266,7 +271,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Revenant is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.3.0."
+    "Revenant is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.7.0."
    ]
   }
  ],
@@ -281,7 +286,7 @@
    "Pick The Lich King.",
    "Press ARM INPUT and play your sound once.",
    "Press AUDITION to hear it, then drag THE RENDER out.",
-   "Or switch Mode to Live to use it on a playing track."
+   "Or click Live along the top to use it on a playing track."
   ],
   "notes": [
    "Live mode reports its look-ahead as latency, so it is for playback and bounce, not for monitoring while recording.",

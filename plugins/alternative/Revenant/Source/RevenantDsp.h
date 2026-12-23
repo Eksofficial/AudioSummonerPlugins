@@ -28,6 +28,8 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <memory>
+#include <thread>
 #include <vector>
 
 namespace rev
@@ -176,10 +178,58 @@ namespace rev
         return true;
     }
 
+    // What you drag out, kept for the audition: the wet file, where the sound belongs in it, and which sound it was made from.
+    struct Take
+    {
+        std::vector<float> L, R;
+        int start = 0, len = 0;
+        double rate = 0.0;
+        unsigned long long mark = 0;
+        static unsigned long long markOf (const float* x, int n)
+        {
+            unsigned long long h = 1469598103934665603ull;
+            for (int i = 0; i < 256; ++i) { unsigned int b; std::memcpy (&b, x + (long long) (n - 1) * i / 255, sizeof b); h = (h ^ b) * 1099511628211ull; }
+            return h;
+        }
+    };
+
+    // Hands takes from the render thread to the audio thread. The audio thread never waits and never frees one: the box keeps
+    // every take until nobody plays it.
+    class TakeBox
+    {
+    public:
+        TakeBox() = default;
+        TakeBox (const TakeBox&) {}                                  // (the engine is put back to new by assignment:
+        TakeBox& operator= (const TakeBox&) { return *this; }        //  the box keeps what it holds, another thread may be in it)
+        void offer (std::shared_ptr<const Take> t)
+        {
+            while (busy.test_and_set (std::memory_order_acquire)) std::this_thread::yield();
+            all.erase (std::remove_if (all.begin(), all.end(), [] (const std::shared_ptr<const Take>& p) { return p.use_count() == 1; }), all.end());
+            latest = t.get();
+            if (t != nullptr) all.push_back (std::move (t));
+            busy.clear (std::memory_order_release);
+        }
+        std::shared_ptr<const Take> take()
+        {
+            std::shared_ptr<const Take> r;
+            if (busy.test_and_set (std::memory_order_acquire)) return r;
+            for (auto& p : all) if (p.get() == latest) r = p;
+            busy.clear (std::memory_order_release);
+            return r;
+        }
+    private:
+        std::atomic_flag busy = ATOMIC_FLAG_INIT;
+        std::vector<std::shared_ptr<const Take>> all;
+        const Take* latest = nullptr;
+    };
+
     //==========================================================================
     class Dsp
     {
     public:
+        // The editor's render, for AUDITION to play (any thread but the audio thread).
+        void offerTake (std::shared_ptr<const Take> t) const { box.offer (std::move (t)); }
+
         static constexpr int SLOTS = 1;
         static constexpr double kMaxSeconds = 60.0;
         static constexpr double kWetSeconds = 10.0;      // the longest sound + tail the streaming engine (Live, audition) makes in one go
@@ -248,8 +298,21 @@ namespace rev
                 }
                 resetEngine();
                 srcRate = sr;                                   // memory is kept at the host's rate
-                const int tail = std::min (swellLen, wetCap / 2);
-                soundLen = std::min ({ (int) mMeta[0], (int) mAudio.size(), wetCap - tail });
+                const int whole = std::min ((int) mMeta[0], (int) mAudio.size());
+                // the render you drag out, whole, with the voice on top: what you hear is what you get
+                playTake = box.take();
+                if (playTake != nullptr && (playTake->len != whole || playTake->rate != sr || playTake->mark != Take::markOf (mAudio.data(), whole))) playTake.reset();
+                if (playTake != nullptr)
+                {
+                    soundLen = whole;
+                    playTotal = std::max ((int) playTake->L.size(), playTake->start + whole) + (int) (0.05 * sr);
+                    playPos = 0; playing = true; ++phrases;
+                    return;
+                }
+                // no render at hand: the streaming engine, as much as it holds (about 10 s with the tail)
+                const int tail = std::max ((int) (0.2 * sr), std::min ((int) (prm[pSwell] * sr), wetCap / 2));
+                soundLen = std::min ({ whole, wetCap - tail, M - 4096 - tail - gapS - (int) (1.0 * sr) });
+                playTail = tail;
                 // the audition runs the same engine with a look-ahead made to fit this sound
                 lookEff = soundLen + tail + gapS + (int) (1.0 * sr);
                 lookEff = std::min (lookEff, M - 4096);
@@ -281,6 +344,7 @@ namespace rev
                 mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
                 mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             }
+            if (playTake != nullptr) { playing = false; playTake.reset(); }   // another sound: the take no longer fits it
             ++memVersion;
         }
 
@@ -317,7 +381,7 @@ namespace rev
             if (playing)
             {
                 playSample (out);
-                if (playPos >= playTotal) { playing = false; resetEngine(); }
+                if (playPos >= playTotal) { playing = false; playTake.reset(); resetEngine(); }
                 return;
             }
             // not auditioning: the track passes straight through
@@ -331,10 +395,37 @@ namespace rev
         inline void playSample (double* out)
         {
             double x = 0.0;
+            if (playTake != nullptr) { playTakeSample (out); return; }
             const long long k = playPos - playPre;
             if (k >= 0 && k < (long long) soundLen) x = mAudio[(size_t) k];
             processEngine (x, x, out);
             ++playPos;
+        }
+
+        inline void playTakeSample (double* out)
+        {
+            const Take& t = *playTake;
+            const size_t p = (size_t) playPos;
+            const long long k = playPos - t.start;
+            const double v = k >= 0 && k < (long long) soundLen ? (double) mAudio[(size_t) k] : 0.0;
+            const double sl = p < t.L.size() ? t.L[p] : 0.0, sr_ = p < t.R.size() ? t.R[p] : 0.0, vg = solo ? 0.0 : voiceG;
+            outGain += (outGainT - outGain) * 0.002;
+            out[0] = softLimit ((v * vg + sl) * outGain); out[1] = softLimit ((v * vg + sr_) * outGain);
+            for (int c = 2; c < 8; ++c) out[c] = 0.0;
+            lvl = std::max (lvl * 0.9997, std::abs (out[0]) + std::abs (out[1]));
+            meter (2.0 * std::abs (v), std::abs (sl) + std::abs (sr_));
+            ++playPos;
+        }
+
+        // the level history the disc draws
+        inline void meter (double voice, double swell)
+        {
+            histVoice = std::max (histVoice, voice); histSwell = std::max (histSwell, swell);
+            if (++histTick < (int) (sr * 0.05)) return;
+            histTick = 0;
+            for (int i = 0; i < kHist - 1; ++i) { hv[(size_t) i] = hv[(size_t) i + 1]; hs[(size_t) i] = hs[(size_t) i + 1]; }
+            hv[kHist - 1] = (float) std::min (1.0, histVoice * 1.2); hs[kHist - 1] = (float) std::min (1.0, histSwell * 1.5);
+            histVoice = histSwell = 0.0;
         }
 
         // the engine itself (Live mode and the audition)
@@ -378,14 +469,7 @@ namespace rev
             out[0] = std::isfinite (yl) ? yl : 0.0; out[1] = std::isfinite (yr) ? yr : 0.0;
             for (int k = 2; k < 8; ++k) out[k] = 0.0;      // the host's other channels (7.1 tracks): silent
             lvl = std::max (lvl * 0.9997, std::abs (out[0]) + std::abs (out[1]));
-            histVoice = std::max (histVoice, std::abs (vl) + std::abs (vr)); histSwell = std::max (histSwell, std::abs (sl) + std::abs (sr_));
-            if (++histTick >= (int) (sr * 0.05))
-            {
-                histTick = 0;
-                for (int i = 0; i < kHist - 1; ++i) { hv[(size_t) i] = hv[(size_t) i + 1]; hs[(size_t) i] = hs[(size_t) i + 1]; }
-                hv[kHist - 1] = (float) std::min (1.0, histVoice * 1.2); hs[kHist - 1] = (float) std::min (1.0, histSwell * 1.5);
-                histVoice = histSwell = 0.0;
-            }
+            meter (std::abs (vl) + std::abs (vr), std::abs (sl) + std::abs (sr_));
         }
 
         void fillView (View& v) const
@@ -410,7 +494,7 @@ namespace rev
         void derive()
         {
             look = (int) (kLookSecs[std::clamp ((int) std::lround (prm[pLook]), 0, 3)] * sr);
-            lookEff = look;
+            if (! playing) lookEff = look;                      // (the audition keeps its own while it plays)
             gapS = (int) (prm[pGap] * 0.001 * sr);
             pauseS = (long long) (prm[pPause] * 0.001 * sr);
             const int margin = (int) (0.45 * sr);
@@ -429,7 +513,8 @@ namespace rev
         // the phrase [onset, onset + n) is in: make its reverse reverb
         void beginBuild (long long n)
         {
-            n = std::max<long long> (0, std::min<long long> (n, maxPhrase));
+            const bool aud = playing && mode == mRender;        // the audition is not held to Live's phrase and look-ahead
+            n = std::max<long long> (0, std::min<long long> (n, aud ? (long long) soundLen : maxPhrase));
             if (n < 256) { stage = 0; quietFor = 0; forceEnd = -1; return; }
             std::vector<float>& tmp = phraseBuf;
             for (long long i = 0; i < n; ++i)
@@ -438,12 +523,13 @@ namespace rev
                 tmp[(size_t) i] = 0.5f * (dry[0][q] + dry[1][q]);
             }
             auto s = Reverser::settingsFrom (prm.data(), sr);
-            s.tail = swellLen; s.gap = gapS;
+            const int tail = aud ? playTail : swellLen;
+            s.tail = tail; s.gap = gapS;
             if (! rv.begin (tmp.data(), (int) n, s)) { stage = 0; quietFor = 0; forceEnd = -1; return; }
             // enough work per call to finish inside ~0.3 s of the timeline
             const long long units = n * 2 + (long long) rv.length() + (long long) rv.length() / 4;
             budget = (int) std::max<long long> (8, units / (long long) (0.3 * sr) + 1);
-            wrote = 0; target = onset - gapS - (long long) swellLen; rvActive = true; stage = 2;
+            wrote = 0; target = onset - gapS - (long long) tail; rvActive = true; stage = 2;
         }
 
         // a few samples of the job per call
@@ -479,7 +565,9 @@ namespace rev
         std::array<float, kHist> hv {}, hs {};
         int stage = 0, phrases = 0, memVersion = 0;
         bool solo = false, captureAllowed = true, playing = false, rvActive = false;
-        int mode = 0, playPre = 0, playTotal = 0;
+        int mode = 0, playPre = 0, playTotal = 0, playTail = 0;
+        mutable TakeBox box;
+        std::shared_ptr<const Take> playTake;
         ten::Voice tv;
         double tOut = 1.0;
         long long playPos = 0;

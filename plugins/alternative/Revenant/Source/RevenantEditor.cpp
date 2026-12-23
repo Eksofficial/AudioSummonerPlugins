@@ -35,10 +35,10 @@ namespace
 
     const char* const kAbout =
         "Revenant is the classic reverse reverb: it reverses your sound, puts a reverb on it, lets that ring out, and reverses it back. The swell starts before the sound, builds into it, and carries on under the whole sound.\n\n"
-        "Render (the default): press ARM INPUT and play your sound once (or drop a file). It is rendered 100 % wet, the whole sound, and ready to drag out: lay your sound on it where the file says it starts (the Tail Length in). AUDITION plays the sound with its swell on the track. The track itself passes straight through, with no delay.\n\n"
-        "Live: the look-ahead works on the track itself. The plugin delays everything by the Look-ahead and tells your host, which moves the other tracks to match, so it works in playback and when you bounce, but not for monitoring while you record. The look-ahead has to hold the phrase, its tail and the pause: the tail and the longest phrase are shortened for you if not.\n\n"
-        "Tail Length is the reverb time. Swell Pitch drops (or lifts) the swell (0 is the classic); Shimmer adds an octave-up ghost choir; Tone, Curve, Width and Size shape it; Gap leaves a breath of silence before the sound. Pause is the quiet that ends a phrase.\n\n"
-        "You can also drop a sound file on the disc (or LOAD FILE) instead of recording it.";
+        "RENDER (the default): press ARM INPUT and play your sound once (or drop a file, or LOAD). It is rendered 100 % wet, the whole sound, and ready to drag out: lay your sound on it where the file says it starts (the Tail in). AUDITION plays the sound with its swell on the track.\n\n"
+        "LIVE: the look-ahead works on the track itself. The plugin delays everything by the Look-ahead and tells your host, which moves the other tracks to match, so it works in playback and when you bounce, but not for monitoring while you record. The Look-ahead has to hold the longest phrase, its tail and the Pause.\n\n"
+        "TENSION: a build, a hush and your own sound as the blow. It drags out three files: the whole take, the build and the blow.\n\n"
+        "The Swell plate shapes Render and Live, the Tension plate shapes Tension; the one that does nothing now is dimmed. Look-ahead, Phrase, Pause and Sensitivity belong to Live.";
 }
 
 juce::AudioProcessorEditor* RevenantTraits::createEditor (sk::SkProcessorBase& p)
@@ -67,8 +67,8 @@ void RevenantStage::update (float)
 void RevenantStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = sk::rite::cardOrPal();
-    const auto c = centre();
+    const auto& P = sk::rite::pal();
+    const auto c = mid();
 
     glow (g, c, 140.0f, P.accent, 0.05f + 0.18f * levelSm + 0.05f * stateSm);
     g.setColour (P.panel.withAlpha (0.85f));
@@ -112,7 +112,7 @@ void RevenantStage::draw (juce::Graphics& g)
     g.drawText (label, juce::Rectangle<float> (c.x - 115.0f, c.y + 54.0f, 230.0f, 14.0f), juce::Justification::centred, false);
     g.setColour (P.dim);
     g.setFont (cinzel (9.0f).withExtraKerningFactor (0.2f));
-    g.drawText (tension ? juce::String ("TENSION") : "LOOK-AHEAD " + juce::String (view.lookSec, 1) + " S", juce::Rectangle<float> (c.x - 100.0f, c.y - 84.0f, 200.0f, 12.0f), juce::Justification::centred, false);
+    g.drawText (tension ? juce::String ("TENSION") : proc.getParam (pMode) < 0.5f ? juce::String ("RENDER") : "LOOK-AHEAD " + juce::String (view.lookSec, 1) + " S", juce::Rectangle<float> (c.x - 100.0f, c.y - 84.0f, 200.0f, 12.0f), juce::Justification::centred, false);
     if (dropping)
     {
         g.setColour (P.ink);
@@ -122,16 +122,54 @@ void RevenantStage::draw (juce::Graphics& g)
 }
 
 //==============================================================================
+RevenantModes::RevenantModes (RevenantProcessor& p) : typed (p)
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    setTooltip (p.paramHelp (pMode));
+}
+
+juce::Rectangle<float> RevenantModes::tile (int i) const
+{
+    const float w = ((float) getWidth() - 12.0f) / 3.0f;
+    return juce::Rectangle<float> ((float) i * (w + 6.0f), 0.0f, w, (float) getHeight()).reduced (1.0f);
+}
+
+void RevenantModes::mouseDown (const juce::MouseEvent& e)
+{
+    const int i = at (e.position);
+    if (i >= 0) { sk::rite::wide::setOnce (typed, pMode, (float) i); follow(); }
+}
+
+void RevenantModes::paint (juce::Graphics& g)
+{
+    const auto& P = sk::rite::pal();
+    static const char* const what[3] = { "arm, play once, drag out the swell", "the swell on the track itself (it delays it)", "a build, a hush, and your sound as the blow" };
+    const int cur = (int) std::lround (typed.getParam (pMode));
+    for (int i = 0; i < 3; ++i)
+    {
+        const auto r = tile (i);
+        const bool on = i == cur, over = i == hover;
+        g.setColour (on ? P.accent.withAlpha (0.26f) : P.panel); g.fillRoundedRectangle (r, 5.0f);
+        g.setColour (on || over ? P.accent : P.line); g.drawRoundedRectangle (r, 5.0f, on ? 1.8f : 1.0f);
+        g.setColour (on || over ? P.ink : P.dim); g.setFont (sk::rite::cinzel (14.0f).withExtraKerningFactor (0.14f));
+        g.drawText (juce::String (kModeNames[i]).toUpperCase(), r.withHeight (28.0f), juce::Justification::centred, false);
+        g.setColour (on ? P.accent2 : P.dim); g.setFont (sk::rite::mono (10.5f, 0.0f));
+        g.drawFittedText (what[i], r.withTrimmedTop (25.0f).withTrimmedBottom (4.0f).toNearestInt(), juce::Justification::centred, 1, 0.9f);
+    }
+}
+
+//==============================================================================
 RevenantEditor::RevenantEditor (RevenantProcessor& p)
-    : Editor (p, { "Revenant", kAbout, drawMark }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
-      set (p, "Revenant", [] (const sk::rite::TakeSet<RevenantProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<RevenantProcessor>::Out& out)
+    : Window (p, sk::rite::wide::spec ("Revenant", kAbout, drawMark)), typed (p), modes (p), stage (p), sound (p, Dsp::kMaxSeconds),
+      set (p, "Revenant", [&p] (const sk::rite::TakeSet<RevenantProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<RevenantProcessor>::Out& out)
       {
           const double ratio = s.meta[0] > 1000.0f ? s.meta[0] / s.rate : 1.0;
           const int srcLen = juce::jmin ((int) s.meta[2], (int) s.audio.size());
           const int len = juce::jmax (1, (int) (srcLen / ratio));
           if (len < 100) return false;
           std::vector<float> src ((size_t) len);
-          sk::resampleSinc (s.audio.data(), srcLen, ratio, src.data(), len);
+          if (std::abs (ratio - 1.0) < 1.0e-6) std::copy (s.audio.begin(), s.audio.begin() + len, src.begin());   // the very samples the engine holds
+          else sk::resampleSinc (s.audio.data(), srcLen, ratio, src.data(), len);
           // the classic: reverse the sound, reverb it, reverse it. 100 % wet, the whole sound; the sound belongs 'soundStart' in
           std::vector<float> prm (s.params.begin(), s.params.begin() + kNumParams);
           if (prm[pMode] > 1.5f)
@@ -151,76 +189,84 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
           if (! rev::renderWet (src.data(), len, s.rate, prm.data(), L, R, soundStart, &cancel)) return false;
           const float pk = [&] { float m = 1.0e-9f; for (size_t i = 0; i < L.size(); ++i) m = juce::jmax (m, juce::jmax (std::abs (L[i]), std::abs (R[i]))); return m; }();
           if (pk > 0.98f) for (size_t i = 0; i < L.size(); ++i) { L[i] *= 0.98f / pk; R[i] *= 0.98f / pk; }
+          {   // AUDITION plays this very take, with your sound on top
+              auto t = std::make_shared<rev::Take>();
+              t->L = L; t->R = R; t->start = soundStart; t->len = len; t->rate = s.rate; t->mark = rev::Take::markOf (src.data(), len);
+              p.engineForUi().offerTake (std::move (t));
+          }
           out.labels.push_back ("wet (sound starts at " + juce::String (soundStart / s.rate, 2) + " s)");
           out.L.push_back (std::move (L)); out.R.push_back (std::move (R));
           return true;
       })
 {
-    setStage (stage);
-    sk::rite::dialsOnCard() = true;
     enableLightMode (revenantPalette);   // the Light mode row, first in the settings
+    at (modes, { 20, 72, 840, 48 });
+    setStage (stage);
+    at (stage, { 20, 128, 288, 268 });
 
-    revNodes = { node (pSwell,   "Tail",     0.0f),  node (pSource,  "Phrase",  45.0f), node (pSize,    "Size",    90.0f), node (pPitch,   "Pitch",  135.0f),
-                 node (pShimmer, "Shimmer", 180.0f), node (pDark,    "Tone",   225.0f), node (pCurve,   "Curve",  270.0f), node (pGap,     "Gap",    315.0f) };
-    tenNodes = { node (pTLength, "Length",    0.0f), node (pTShape,  "Shape",   45.0f), node (pTHush,   "Hush",    90.0f), node (pTAfter,   "Aftermath", 135.0f),
-                 node (pTOpen,   "Open",    180.0f), node (pTClosed, "Closed", 225.0f), node (pTSag,    "Sag",    270.0f), node (pTPulse,   "Pulse",   315.0f) };
+    plateAt ({ 20, 404, 288, 160 }, "YOUR SOUND");
+    at (soundName, { 28, 429, 272, 20 });
+    armButton = key ("ARM INPUT", { 30, 451, 130, 30 }, [this] { typed.sendCommand (cmdArm); }, "Arm, then play your sound once on the track: it is recorded and rendered, ready to drag out. Click again to cancel.");
+    playButton = key ("AUDITION", { 168, 451, 130, 30 }, [this] { audition(); }, "Hear your sound with its swell on the track, the whole of it (again to stop).");
+    key ("LOAD", { 30, 485, 130, 26 }, [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) say (e); }); }, "Load a sound file (or drop one on the disc).");
+    forgetButton = key ("FORGET", { 168, 485, 130, 26 }, [this] { sound.forget(); }, "Forget the sound kept here.");
 
-    armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
-    armButton->setTooltip ("Arm, then play your sound once on the track: it is recorded and rendered 100 % wet, ready to drag out. Click again to cancel.");
-    playButton = button ("AUDITION", [this] { typed.sendCommand (cmdPlay); });
-    playButton->setTooltip ("Hear the sound with its reverse reverb on the track (again to stop).");
-    modeButton = settingButton ("MODE: RENDER", [this]
-    {
-        auto* prm = proc.state->getParameter (proc.info (pMode).id);
-        if (prm == nullptr) return;
-        prm->beginChangeGesture();
-        prm->setValueNotifyingHost ((float) (((int) std::lround (proc.getParam (pMode)) + 1) % 3) / 2.0f);   // Render, Live, Tension
-        prm->endChangeGesture();
-    });
-    modeButton->setTooltip ("Render: arm, play your sound once, drag out the render. Live: the look-ahead works on the track itself (it delays the track). Tension: a build, a hush and your own sound as the blow (Gallows, folded in).");
-    soloButton = settingButton ("SWELL ONLY: OFF", [this]
-    {
-        auto* prm = proc.state->getParameter (proc.info (pSolo).id);
-        if (prm == nullptr) return;
-        prm->beginChangeGesture();
-        prm->setValueNotifyingHost (proc.getParam (pSolo) > 0.5f ? 0.0f : 1.0f);
-        prm->endChangeGesture();
-    });
-    soloButton->setTooltip ("Plays only the swells: a bed to layer under your own recording of the line.");
+    static const struct { int param; const char* label; } sw[7] = { { pSwell, "Tail" }, { pSize, "Size" }, { pPitch, "Pitch" }, { pShimmer, "Shimmer" }, { pDark, "Tone" }, { pCurve, "Curve" }, { pGap, "Gap" } };
+    static const struct { int param; const char* label; } te[8] = { { pTLength, "Length" }, { pTShape, "Shape" }, { pTHush, "Hush" }, { pTAfter, "Aftermath" }, { pTOpen, "Open" }, { pTClosed, "Closed" }, { pTSag, "Sag" }, { pTPulse, "Pulse" } };
+    constexpr int X = 330, W2 = 254, X2 = X + W2 + 12;
+    plateAt ({ 320, 128, 540, 146 }, "THE SWELL");
+    for (int i = 0; i < 7; ++i) swell.push_back (dial (sw[i].param, sw[i].label, 320 + 540 * (2 * i + 1) / 14, 156));
+    swell.push_back (level (pLevel, "Swell level", { X, 246, W2, 24 }));
+    swell.push_back (level (pWidth, "Width", { X2, 246, W2, 24 }));
+
+    plateAt ({ 320, 282, 540, 170 }, "TENSION");
+    for (int i = 0; i < 8; ++i) tension.push_back (dial (te[i].param, te[i].label, 320 + 540 * (2 * i + 1) / 16, 308, 66));
+    tension.push_back (level (pTPulseDepth, "Pulse depth", { X, 399, W2, 24 }));
+    tension.push_back (level (pTTone, "After tone", { X2, 399, W2, 24 }));
+    tension.push_back (level (pTBuildLvl, "Build level", { X, 424, W2, 24 }));
+    tension.push_back (level (pTBlowLvl, "Blow level", { X2, 424, W2, 24 }));
+
+    plateAt ({ 320, 460, 540, 104 }, "THE TRACK");
+    at (lookName, { X2 - 72, 464, 72, 24 });
+    live.push_back (&lookName);
+    live.push_back (choice (pLook, { X2, 464, W2, 24 }, false));
+    live.push_back (level (pSource, "Phrase", { X, 490, W2, 24 }));
+    live.push_back (level (pPause, "Pause", { X2, 490, W2, 24 }));
+    track.push_back (level (pVoice, "Voice", { X, 514, W2, 24 }));
+    live.push_back (level (pSens, "Sensitivity", { X2, 514, W2, 24 }));
+    track.push_back (flip ("SWELL ONLY", pSolo, { X, 539, W2, 21 }));
+    level (pOutput, "Output", { X2, 538, W2, 24 });
 
     chip.readyText = "DRAG THE RENDER";
     chip.busyText = "RAISING...";
     chip.files = [this] { return set.files(); };
     chip.busy = [this] { return set.busy(); };
     chip.onDragged = [this] (const std::vector<juce::File>& f) { set.keep (f); };
-    chip.setTooltip ("Drag out the 100 % wet reverse reverb of your sound (the sound belongs where the file name says). Right-click to save a copy.");
+    chip.setTooltip ("Drag out the 100 % wet reverse reverb of your sound (the sound belongs where the file name says); in Tension the whole take, the build and the blow. Right-click to save a copy.");
     setDragSet (chip);
+    at (chip, { 30, 516, 268, 38 });
 
     stage.onFile = [this] (const juce::File& f)
     {
         juce::String err;
-        if (sound.load (f, err)) { msg = "Raised: " + f.getFileNameWithoutExtension(); typed.sendCommand (cmdPlay); }
-        else msg = err;
-        msgTicks = 30;
+        if (sound.load (f, err)) { say ("Raised: " + f.getFileNameWithoutExtension()); if (pick (pMode) != mLive) wantPlay = 6; }
+        else say (err);
     };
-
-    setting (pLook, "Look-ahead");
-    setting (pTPulseDepth, "Pulse depth");
-    setting (pTTone, "Aftermath tone");
-    setting (pTBuildLvl, "Build level");
-    setting (pTBlowLvl, "Blow level");
-    setting (pWidth, "Width");
-    setting (pSens, "Sensitivity");
-    setting (pPause, "Pause");
-    setting (pVoice, "Voice");
-    setting (pLevel, "Swell level");
-    setting (pOutput, "Output");
-    settingButton ("LOAD FILE", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); });
-    settingButton ("FORGET SOUND", [this] { sound.forget(); });
+    outputSettings();
+    finish();
 }
 
-void RevenantEditor::tick()
+void RevenantEditor::audition()
 {
+    if (stage.haveView && stage.view.playing) { typed.sendCommand (cmdPlay); return; }   // (stops it)
+    if (wantPlay > 0) { wantPlay = 0; return; }
+    if (pick (pMode) == mTension || ! set.busy()) typed.sendCommand (cmdPlay); else wantPlay = 1;
+}
+
+void RevenantEditor::follow()
+{
+    using sk::rite::wide::setEnabledLook;
+    modes.follow();
     if (stage.haveView)
     {
         const auto& v = stage.view;
@@ -230,19 +276,26 @@ void RevenantEditor::tick()
         lastCaptures = v.captures;
         set.poll (changed, sound.hasSound());
         armButton->setToggleState (v.armed || v.recording, juce::dontSendNotification);
-        armButton->setButtonText (v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
+        words (armButton, v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
         playButton->setToggleState (v.playing, juce::dontSendNotification);
+        if (wantPlay > 0)   // pressed while the render is still being made: it starts when that is ready
+        {
+            if (v.armed || v.recording || pick (pMode) == mLive) wantPlay = 0;
+            else if (wantPlay > 1) --wantPlay;
+            else if (pick (pMode) == mTension || ! set.busy()) { wantPlay = 0; if (sound.hasSound()) typed.sendCommand (cmdPlay); }
+        }
+        words (playButton, v.playing ? "STOP" : (wantPlay > 0 ? "RAISING..." : "AUDITION"));
     }
-    const int modeNow = (int) std::lround (proc.getParam (pMode));
-    if (modeButton != nullptr) modeButton->setButtonText (modeNow == 2 ? "MODE: TENSION" : (modeNow == 1 ? "MODE: LIVE" : "MODE: RENDER"));
-    for (auto* n : revNodes) if (n != nullptr) n->setVisible (modeNow != 2);
-    for (auto* n : tenNodes) if (n != nullptr) n->setVisible (modeNow == 2);
-    const bool solo = proc.getParam (pSolo) > 0.5f;
-    if (soloButton != nullptr)
-    {
-        soloButton->setButtonText (solo ? "SWELL ONLY: ON" : "SWELL ONLY: OFF");
-        soloButton->setToggleState (solo, juce::dontSendNotification);
-    }
+    const int m = pick (pMode);
+    const bool has = sound.hasSound();
+    chip.readyText = m == mTension ? "DRAG THE THREE TAKES" : "DRAG THE RENDER";
+    soundName.show (has ? sound.soundName() + "  (" + juce::String (sound.seconds(), 2) + " s)" : juce::String ("none yet: arm, load or drop one"), has);
+    setEnabledLook (*forgetButton, has);
+    setEnabledLook (*playButton, has && m != mLive);   // (the audition is not heard in Live)
+    for (auto* c : swell) setEnabledLook (*c, m != mTension);
+    for (auto* c : track) setEnabledLook (*c, m != mTension);
+    for (auto* c : tension) setEnabledLook (*c, m == mTension);
+    for (auto* c : live) setEnabledLook (*c, m == mLive);
     if (msgTicks > 0) --msgTicks;
 }
 

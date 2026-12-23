@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.3 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.5 | Castbound | 1.21.1 |
 | Matterize | 1.14.4 | Leviathan | 1.14.0 |
-| Warband | 2.4.0 | Loot | 3.0.1 |
+| Warband | 2.4.0 | Loot | 3.0.2 |
 | Beastiary | 1.36.4 | Lich | 3.9.1 |
 | Siegecraft | 2.14.4 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -37,7 +37,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Weathercaller | 1.4.1 | Bonecrawl | 1.17.3 |
 |  |  | ItsComing | 1.4.1 |
 |  |  | GoblinGate | 1.15.1 |
-|  |  | Bramble | 1.10.4 |
+|  |  | Bramble | 1.11.1 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.16.1 |
 | Legion | 3.8.0 | Corruption | 1.18.1 |
@@ -46,9 +46,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger (retired) | 1.24.3 | Grindstone | 1.18.1 |
 | | | Tongues | 1.16.1 |
 | | | Ouroboros | 1.21.1 |
-| | | Farcall | 3.5.1 |
+| | | Farcall | 3.7.1 |
 | | | Changeling | 1.17.1 |
-| | | Wayfarer | 1.13.4 |
+| | | Wayfarer | 1.14.1 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.12.3 |
@@ -62,7 +62,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Masquerade | 2.5.1 |
 | | | Aether | 1.22.3 |
 | | | Reaver | 2.4.2 |
-| | | Revenant | 2.5.1 |
+| | | Revenant | 2.7.1 |
 | | | Slumber | 0.19.1 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.9.2 |
@@ -86,7 +86,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Colosseum | 0.1.0 |
 | | | Hailstone | 0.1.1 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.6.1 |
+| | | Starchaser | 1.7.1 |
 | | | Horizon | 1.5.1 |
 | | | Reach | 1.5.1 |
 | | | Delve (retired) | 1.4.0 |
@@ -138,7 +138,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Kit: a sound dropped while the host is not running audio is no longer lost (2026-12-23), 31 plugins
 - Save the session, or change the sample rate or buffer size, before any audio has run after a drop, and the plugin kept the sound from before. It now keeps the new one (`SkProcessor.h`, `exportMemory`). Reproduced in the real processors, then checked in all 31 (`tools/kit-verify/memory_test.cpp`). The sound is unchanged.
-- Biome 1.4.3, Blinkstep 0.7.1, Bramble 1.10.4, Castbound 1.21.1, Congregation 1.17.3, Corruption 1.18.1, Effigy 0.3.1, Farcall 3.5.1, Forsaken 0.1.1, GoblinGate 1.15.1, Gradient 0.1.1, Grindstone 1.18.1, Hailstone 0.1.1, Horizon 1.5.1, Lich 3.9.1, Loot 3.0.1, Masquerade 2.5.1, Ono 1.15.1, Ouroboros 1.21.1, Reach 1.5.1, Revenant 2.5.1, Siegecraft 2.14.4, SirLongbody 1.16.1, Starchaser 1.6.1, Tank 0.1.1, Temper 2.28.1, Tongues 1.16.1, Vane 1.26.1, Wayfarer 1.13.4. Gradient had a fix of its own for saving, now removed.
+- Biome 1.4.3, Blinkstep 0.7.1, Bramble 1.11.1, Castbound 1.21.1, Congregation 1.17.3, Corruption 1.18.1, Effigy 0.3.1, Farcall 3.7.1, Forsaken 0.1.1, GoblinGate 1.15.1, Gradient 0.1.1, Grindstone 1.18.1, Hailstone 0.1.1, Horizon 1.5.1, Lich 3.9.1, Loot 3.0.2, Masquerade 2.5.1, Ono 1.15.1, Ouroboros 1.21.1, Reach 1.5.1, Revenant 2.7.1, Siegecraft 2.14.4, SirLongbody 1.16.1, Starchaser 1.7.1, Tank 0.1.1, Temper 2.28.1, Tongues 1.16.1, Vane 1.26.1, Wayfarer 1.14.1. Gradient had a fix of its own for saving, now removed.
+- **Kit, a build fault:** `Spec::panelBottom` (added with the five wide Rites below) stood in the middle of `Spec` and stopped the 21 Rites that fill it in by position from compiling. It is at the end now; no window changes.
 
 ### Forsaken 0.1.0 (2026-12-23): a new plugin, the sound of a cancelled spell
 - A free Rite 2.0 (group `cantrips3`): cuts a sound at any moment and gives it one of ten endings made from its own last instant (Fizzle, Choke, Drop, Snap Back, Shatter, Gutter, Smother, Backfire, Dispel, Jam). Up to eight exit points, spread evenly or at the sound's own events, exported in up to eight variations as endings that join the source at the time in their name, or as whole cancelled sounds. Live: Cancel by click, automation or MIDI, on mono to 7.1 tracks: every channel stops at the same sample and ends from its own last moment. An optional synthesised thump or spark, off by default. 22 presets. The audition and the files are stereo; the only latency is the limiter's 1.5 ms.
@@ -172,6 +173,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - ARM keeps the clean recording mode it got in the entry below (first released as 0.6.0 on another branch).
 - Removed: Gate mode, drawn paths and steps, SHAPES, Build, Follow, Tail, Hands Off, Air, the Tape, Filter Step and Ring colours, Dry/Wet mode, Export Both.
 - Sessions from before 0.7.0 open on the Default preset with their seed, kept sound, Output and Ceiling; user presets from before no longer apply.
+
+### Farcall 3.7.0, Revenant 2.7.0 (2026-12-23): Match levels works again, AUDITION plays the whole sound
+- **Farcall, MATCH:** holds the output at the loudness of what comes in, whatever the distance, the barrier and the place take off (up to 30 dB); the distance stays in the tone and the space. It listens over about 1.2 s and holds still in pauses and tails. Output still turns it up or down; Make-up is dimmed while it is on. It had done nothing since the renders were removed. It is off by default under a new id (`matchlevel`; the old `match` was saved as on in every session and is dropped), so old sessions and all 39 presets sound the same (bit-identical). On a synthetic test every preset lands within 2 dB of the input (from as much as 30 dB below). Test: `tests/t_fcl_match.cpp`.
+- **Revenant, AUDITION:** plays the very render you drag out, whole, with your sound on top (Voice, Swell only and Output still act). It used Live's engine and its limits, so at the default settings the swell stopped about 2 s into a longer sound. Pressed while the render is being made, it starts when that is ready. Turning a knob no longer upsets a running audition. Look-ahead, Phrase and Pause only act in Live and are dimmed elsewhere. Live, Tension and the dragged files are unchanged (Live and Tension bit-identical in all 25 presets).
+
+### Five more wide Rites (2026-12-23): Farcall 3.6.0, Wayfarer 1.14.0, Bramble 1.11.0, Starchaser 1.7.0, Revenant 2.6.0, Loot 3.0.1
+- **All five:** the wide window of Loot and Crema (880 x 640), with the settings that hid in the gear on the window. Each keeps its own picture. Undo and redo (Ctrl/Cmd + Z). A control that does nothing right now is dimmed and does not move. The engines, parameters and presets are not touched, so they sound the same and old sessions open the same.
+- **Farcall:** eight places with a small picture across the top (one click sets space, barrier and haunting), the disc, and plates for Motion, Place, Barrier and Haunting. The gear keeps Light mode, Ceiling and Lock random. **Match levels** is gone from the window: it did nothing since the rendered takes were removed. The parameter stays, for old sessions.
+- **Wayfarer and Bramble:** the pixel scene is the same, at exactly twice its size. Surfaces (or Bush and Mode) run across the top; your recording, the export, the dials and the trigger are all in view, and your recording's name is shown. Light mode is new for both. The gear keeps Light mode, Ceiling, RENDER AGAIN and Lock random.
+- **Starchaser:** the sky runs across the top. Eight rows show each sound's name, waveform, Habit, Rate and Level, with ARM, LOAD (several files at once) and CLEAR; BACK brings a cleared sound back while the window is open. File names are kept with the session. Clicking the sky with an empty row selected says so, and no longer places a star you cannot see. The gear keeps Light mode, Play with song, Dry, Ceiling and Lock random.
+- **Revenant:** Render, Live and Tension across the top, each with a line that says what it does; the swell, the tension and the track each have a plate, dimmed when the mode does not use them. The gear keeps Light mode and Lock random. A file dropped in Live mode does not play by itself.
+- **Loot 3.0.1:** Flavour's Amount no longer moves when you drag it while Flavour is off.
+- **Kit:** `sk::rite::wide::Window` in `SkRiteWide.h` (plates, levels, choices, dials, seed number, undo and dimming in one base class), and `Spec::panelBottom` in `SkRite.h` (opt-in: how far down the settings and help panels reach).
 
 ### Crema 2.0.0 (2026-12-23): a wide Rite with the three bands in view
 - **The window:** no Cantrip any more, still free and still the pixel machine. The two splits run across the top (drag them); the machine stands on the left with its whole lever, a shelf and a counter; on the right every band has a meter, Up, Down, Level and SOLO; under them Pull, Up, Down, Time, Input, Floor and Output, then PULL A SHOT, LEVEL MATCH and DELTA. The gear went from 20 settings to Stereo Link, Ceiling and Light mode. Lock random is gone from it (nothing in Crema is random).

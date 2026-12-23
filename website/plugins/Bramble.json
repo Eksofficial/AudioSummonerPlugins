@@ -39,7 +39,7 @@
     "Rescan plugins in your DAW.",
     "Put Bramble on a stereo track. It makes sound by itself, so the track can be empty. In Brush Through or Impact you can feed it a footstep track as a trigger.",
     "Pick **Gentle Breeze** and press play: in Sway mode the bush sways on its own. Press the big button (**GUST**) or click the bush.",
-    "A moment after your last change, the box under the button says **DRAG 5 LOOPS**. Drag it onto a track to place all the files at once."
+    "A moment after your last change, the box at the bottom right says **DRAG 5 LOOPS**. Drag it onto a track to place all the files at once."
    ]
   },
   {
@@ -60,7 +60,8 @@
   {
    "title": "The controls",
    "paras": [
-    "**On the main screen:** the preset chip, the gear (opens the drawer: **Bush**, **Motion**, **Export**, **Output**; it also has LOAD LEAVES, BUILT-IN, NEW SEED, RENDER AGAIN and SAVE ALL) and **?** help. Under the scene: **Bush** and **Mode** (click the left or right half to step), a row that follows the mode, **SEED**, the big button and the export box."
+    "**Along the top:** the bush and what happens to it (Sway, Brush Through, Impact). **On the left:** the bush itself (click it), **Your leaves** (load a leaf recording, or go back to the built-in ones) and **Export** (Seed, Variations, Loop Length, NEW SEED, SAVE ALL). **On the right:** the bush's dials, the motion's dials, and the trigger, distance, width and levels; what the mode does not use is dimmed.",
+    "**At the bottom:** the big button (GUST, PUSH THROUGH or DROP IT, by mode) and the box you drag the files from. The gear holds Light mode, Ceiling, RENDER AGAIN and Lock random."
    ],
    "table": {
     "cols": [
@@ -213,9 +214,18 @@
    ]
   },
   {
-   "title": "Presets and version 1.9.0",
+   "title": "New in 1.11.0",
+   "bullets": [
+    "A new, wider window with the settings that were in the gear on it. The sound, the presets and your old projects are unchanged.",
+    "The name of your own leaf recording is shown.",
+    "Undo and redo (Ctrl/Cmd + Z). A control that does nothing right now is dimmed.",
+    "A Light mode, in the gear."
+   ]
+  },
+  {
+   "title": "Presets and version 1.11.0",
    "paras": [
-    "**15 presets** ship with Bramble 1.9.0."
+    "**15 presets** ship with Bramble 1.11.0."
    ],
    "bullets": [
     "Garden Shrub",
@@ -238,7 +248,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Bramble is free: no key is needed. Version 1.9.0."
+    "Bramble is free: no key is needed. Version 1.11.0."
    ]
   }
  ],
@@ -252,7 +262,7 @@
   "quickstart": [
    "Pick the Garden Shrub or Gentle Breeze preset and press play.",
    "Press the big button, or click the bush, to set it off.",
-   "Change Bush and Mode, then fine-tune in the drawer.",
+   "Change Bush and Mode, then fine-tune with the dials.",
    "Wait a moment, then drag the DRAG LOOPS box onto a track."
   ],
   "notes": [

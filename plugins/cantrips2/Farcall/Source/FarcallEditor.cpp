@@ -31,9 +31,11 @@ namespace
 
     const char* const kAbout =
         "Farcall puts your sound somewhere else: far away, behind a wall, around a corner, under water, in a crypt. Live on the track, no files.\n\n"
-        "The disc is the field seen from above. You stand in the middle; the rings are metres (the Range dial is the outer ring). Drag the puck out and the sound goes far away: the highs close, the level falls, the room grows.\n\n"
-        "Pick a PLACE under the disc to set the space, the barrier and the haunting in one click, then tune with the dials: Distance, Range, Air, Room, Amount (how thick the wall, how tight the corner, how deep the water), Make-up (how much of the lost level comes back), Motion and Speed.\n\n"
-        "Motion sends the sound on its way (GO): Approach, Recede or Pass By, from where the puck is, with a true Doppler. The gear has everything else: Space, Barrier, Material, Opening, Body, the haunting (Echoes, Whispers, Presence, Weather), Ground, Scatter, Jitter, Closest, Doppler.";
+        "The disc is the field seen from above. You stand in the middle; the rings are metres (Range is the outer ring). Drag the puck out and the sound goes far away: the highs close, the level falls, the room grows.\n\n"
+        "Pick a place along the top to set the space, the barrier and the haunting in one click, then tune.\n\n"
+        "The Place is what the sound stands in: Space, the Ground it bounces off, Scatter (wind and heat) and Jitter (early reflections). The Barrier is what stands between: its shape, its Material, the Amount (how thick the wall, how tight the corner, how deep the water), an Opening in it and the Body it keeps. The Haunting adds a crypt, a cathedral or an abyss with echoes, whispers, a presence and weather.\n\n"
+        "The Motion sends the sound on its way when you press GO: Approach, Recede or Pass By, from where the puck is, with a true Doppler. Make-up puts back some of the level the distance takes off; MATCH holds the output at the loudness of what comes in, so only the tone and the space say how far it is.\n\n"
+        "What does nothing right now is dimmed: the barrier's Amount with no barrier, the echoes with no haunting, Speed while Motion is Still.";
 
     struct Place { const char* name; std::vector<std::pair<int, float>> set; };
     const std::vector<Place>& places()
@@ -54,15 +56,6 @@ namespace
     // a place resets what the others set, so the choice is clean
     const int kReset[] = { pSpace, pBarrier, pHaunt, pMaterial, pOpening, pJitter, pScatter, pGround };
 
-    void setP (sk::SkProcessorBase& proc, int idx, float v)
-    {
-        if (auto* prm = proc.state->getParameter (proc.info (idx).id))
-        {
-            prm->beginChangeGesture();
-            prm->setValueNotifyingHost (prm->convertTo0to1 (v));
-            prm->endChangeGesture();
-        }
-    }
 }
 
 juce::AudioProcessorEditor* FarcallTraits::createEditor (sk::SkProcessorBase& p)
@@ -74,42 +67,20 @@ juce::AudioProcessorEditor* FarcallTraits::createEditor (sk::SkProcessorBase& p)
 //==============================================================================
 FarcallStage::FarcallStage (FarcallProcessor& p) : Stage (p), typed (p) {}
 
-juce::Rectangle<float> FarcallStage::placeRect (int i) const
-{
-    constexpr float w = 116.0f, h = 17.0f, gx = 6.0f, gy = 3.0f, x0 = 20.0f, y0 = 383.0f;   // under the ring's nodes (the bottom node is left out)
-    return { x0 + (float) (i % 4) * (w + gx), y0 + (float) (i / 4) * (h + gy), w, h };
-}
-
-int FarcallStage::placeAt (juce::Point<float> p) const
-{
-    for (int i = 0; i < (int) places().size(); ++i) if (placeRect (i).contains (p)) return i;
-    return -1;
-}
-
 void FarcallStage::setDistanceFrom (juce::Point<float> p)
 {
-    const auto c = centre();
+    const auto c = mid();
     const float dx = p.x - c.x, dy = p.y - c.y, r = std::sqrt (dx * dx + dy * dy);
     angle = std::atan2 (dy, dx);
-    const float u = juce::jlimit (0.0f, 1.0f, (r - 16.0f) / 100.0f);
-    setP (typed, pDistance, u * 100.0f);
+    dragSet (juce::jlimit (0.0f, 1.0f, (r - 16.0f) / 100.0f) * 100.0f);
 }
 
 void FarcallStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
 {
-    const int pl = placeAt (p);
-    if (pl >= 0)
-    {
-        for (int k : kReset) setP (typed, k, typed.info (k).def);
-        for (auto& kv : places()[(size_t) pl].set) setP (typed, kv.first, kv.second);
-        return;
-    }
-    const auto c = centre();
-    if (p.getDistanceFrom (c) < 132.0f) { dragging = true; setDistanceFrom (p); }
+    if (p.getDistanceFrom (mid()) < 132.0f) { dragging = true; dragBegin (pDistance); setDistanceFrom (p); }
 }
 
 void FarcallStage::stageDrag (juce::Point<float> p, const juce::MouseEvent&) { if (dragging) setDistanceFrom (p); }
-void FarcallStage::stageMove (juce::Point<float> p) { hover = placeAt (p); }
 
 void FarcallStage::update (float dt)
 {
@@ -125,8 +96,8 @@ void FarcallStage::update (float dt)
 void FarcallStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
-    const auto& P = sk::rite::cardOrPal();
-    const auto c = centre();
+    const auto& P = sk::rite::pal();
+    const auto c = mid();
     const float R = 124.0f;
     const float rangeM = typed.getParam (pRange), distPct = typed.getParam (pDistance);
     const float metres = haveView && view.metres > 0.0f ? view.metres : rangeM * distPct * 0.01f;
@@ -213,72 +184,157 @@ void FarcallStage::draw (juce::Graphics& g)
     g.setColour (P.bg); g.fillEllipse (puck.x - 3.0f, puck.y - 3.0f, 6.0f, 6.0f);
     g.setColour (P.ink); g.setFont (cinzel (9.5f));
     g.drawText (juce::String (metres < 10.0f ? juce::String (metres, 1) : juce::String (juce::roundToInt (metres))) + " m", juce::Rectangle<float> (puck.x - 30.0f, puck.y + 10.0f, 60.0f, 12.0f), juce::Justification::centred, false);
+}
 
-    // the places
-    g.setFont (cinzel (8.5f).withExtraKerningFactor (0.1f));
-    for (int i = 0; i < (int) places().size(); ++i)
+//==============================================================================
+FarcallPlaces::FarcallPlaces (FarcallProcessor& p) : typed (p)
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    setTooltip ("A place sets the space, the barrier and the haunting in one click. Everything else stays as you set it.");
+}
+
+juce::Rectangle<float> FarcallPlaces::tile (int i) const
+{
+    const float n = (float) ::places().size(), w = ((float) getWidth() - 6.0f * (n - 1.0f)) / n;
+    return juce::Rectangle<float> ((float) i * (w + 6.0f), 0.0f, w, (float) getHeight()).reduced (1.0f);
+}
+
+int FarcallPlaces::at (juce::Point<float> p) const
+{
+    for (int i = 0; i < (int) ::places().size(); ++i) if (tile (i).contains (p)) return i;
+    return -1;
+}
+
+// the place the settings are (the last one that matches: the ones after say more), or -1
+int FarcallPlaces::current() const
+{
+    int found = -1;
+    for (int i = 0; i < (int) ::places().size(); ++i)
     {
-        const auto r = placeRect (i);
+        const auto& set = ::places()[(size_t) i].set;
         bool on = true;
-        for (auto& kv : places()[(size_t) i].set) if (std::abs (typed.getParam (kv.first) - kv.second) > 0.5f) { on = false; break; }
-        if (on) for (int k : { (int) pMaterial, (int) pOpening }) if (typed.getParam (k) > 0.5f) on = false;
-        g.setColour (on ? P.accent.withAlpha (0.28f) : (hover == i ? P.line.withAlpha (0.8f) : P.panel));
-        g.fillRoundedRectangle (r, 6.0f);
-        g.setColour (on ? P.accent : P.line); g.drawRoundedRectangle (r, 6.0f, 1.0f);
-        g.setColour (on ? P.accent2 : P.dim);
-        g.drawText (places()[(size_t) i].name, r, juce::Justification::centred, false);
+        for (auto& kv : set) if (std::abs (typed.getParam (kv.first) - kv.second) > 0.5f) on = false;
+        for (int k : kReset)   // what this place clears has to be clear
+            if (std::none_of (set.begin(), set.end(), [k] (auto& kv) { return kv.first == k; }) && std::abs (typed.getParam (k) - typed.info (k).def) > 0.5f) on = false;
+        if (on) found = i;
+    }
+    return found;
+}
+
+void FarcallPlaces::mouseDown (const juce::MouseEvent& e)
+{
+    const int pl = at (e.position);
+    if (pl < 0) return;
+    const auto& set = ::places()[(size_t) pl].set;
+    for (int k : kReset)   // a place clears what the others set, so the choice is clean
+        if (std::none_of (set.begin(), set.end(), [k] (auto& kv) { return kv.first == k; })) sk::rite::wide::setOnce (typed, k, typed.info (k).def);
+    for (auto& kv : set) sk::rite::wide::setOnce (typed, kv.first, kv.second);
+    follow();
+}
+
+void FarcallPlaces::paint (juce::Graphics& g)
+{
+    const auto& P = sk::rite::pal();
+    const int cur = current();
+    for (int i = 0; i < (int) ::places().size(); ++i)
+    {
+        const auto r = tile (i);
+        const bool on = i == cur, over = i == hover;
+        g.setColour (on ? P.accent.withAlpha (0.26f) : P.panel); g.fillRoundedRectangle (r, 5.0f);
+        g.setColour (on || over ? P.accent : P.line); g.drawRoundedRectangle (r, 5.0f, on ? 1.8f : 1.0f);
+
+        // a small picture: you (a dot), what stands between, and the sound
+        const auto c = r.getCentre().translated (0.0f, -7.0f);
+        const float x0 = c.x - 20.0f, x1 = c.x + 20.0f;
+        const auto ink = on || over ? P.accent2 : P.dim;
+        g.setColour (ink);
+        g.fillEllipse (x0 - 2.5f, c.y - 2.5f, 5.0f, 5.0f); g.drawEllipse (x1 - 3.0f, c.y - 3.0f, 6.0f, 6.0f, 1.2f);
+        const auto line = [&] (float ax, float ay, float bx, float by, float t) { g.drawLine (c.x + ax, c.y + ay, c.x + bx, c.y + by, t); };
+        switch (i)
+        {
+            case 0: line (-12, 0, 12, 0, 1.0f); break;
+            case 1: for (int k = -1; k <= 1; ++k) { const float x = (float) k * 9.0f; line (x, 7, x, 1, 1.2f); juce::Path t; t.addTriangle (c.x + x - 4.0f, c.y + 2.0f, c.x + x + 4.0f, c.y + 2.0f, c.x + x, c.y - 8.0f); g.fillPath (t); } break;
+            case 2: line (-12, -8, -7, 7, 1.4f); line (12, -8, 7, 7, 1.4f); line (-7, 7, 7, 7, 1.4f); break;
+            case 3: line (0, -8, 0, 8, 4.0f); break;
+            case 4: line (-3, -8, -3, 4, 2.2f); line (-3, 4, 9, 4, 2.2f); break;
+            case 5: for (int k = -1; k <= 1; ++k) { juce::Path w; for (int q = 0; q <= 12; ++q) { const float x = c.x - 12.0f + 2.0f * (float) q, y = c.y + (float) k * 5.0f + std::sin ((float) q * 1.05f) * 1.6f; if (q == 0) w.startNewSubPath (x, y); else w.lineTo (x, y); } g.strokePath (w, juce::PathStrokeType (1.2f)); } break;
+            case 6: { juce::Path a; a.startNewSubPath (c.x - 9.0f, c.y + 8.0f); a.lineTo (c.x - 9.0f, c.y - 1.0f); a.quadraticTo (c.x - 7.0f, c.y - 7.0f, c.x, c.y - 9.0f); a.quadraticTo (c.x + 7.0f, c.y - 7.0f, c.x + 9.0f, c.y - 1.0f); a.lineTo (c.x + 9.0f, c.y + 8.0f); g.strokePath (a, juce::PathStrokeType (1.5f)); break; }
+            default: { juce::Path a; a.startNewSubPath (c.x - 13.0f, c.y + 8.0f); a.quadraticTo (c.x - 11.0f, c.y - 9.0f, c.x, c.y - 8.0f); a.quadraticTo (c.x + 12.0f, c.y - 7.0f, c.x + 13.0f, c.y + 8.0f); g.strokePath (a, juce::PathStrokeType (1.5f)); for (float x : { -5.0f, 0.0f, 5.0f }) line (x, -7, x, -3, 1.2f); break; }
+        }
+        g.setColour (on || over ? P.ink : P.dim); g.setFont (sk::rite::cinzel (10.5f).withExtraKerningFactor (0.05f));
+        g.drawFittedText (::places()[(size_t) i].name, r.withTrimmedTop (r.getHeight() - 18.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }
 }
 
 //==============================================================================
-FarcallEditor::FarcallEditor (FarcallProcessor& p)
-    : Editor (p, { "Farcall", kAbout, drawMark }), typed (p), stage (p)
+FarcallEditor::FarcallEditor (FarcallProcessor& p) : Window (p, sk::rite::wide::spec ("Farcall", kAbout, drawMark)), typed (p), places (p), stage (p)
 {
-    setStage (stage);
-    sk::rite::dialsOnCard() = true;
     enableLightMode (farcallPalette);   // the Light mode row, first in the settings
+    at (places, { 20, 72, 840, 48 });
+    setStage (stage);
+    at (stage, { 20, 128, 288, 284 });
 
-    node (pDistance, "Distance",  0.0f);
-    node (pRange,    "Range",    45.0f);
-    node (pAir,      "Air",      90.0f);
-    node (pRoom,     "Room",    135.0f);
-    node (pAmount,   "Amount",  225.0f);
-    node (pSpeed,    "Speed",   270.0f);
-    node (pMotion,   "Motion",  315.0f);
+    plateAt ({ 20, 420, 288, 144 }, "MOTION");
+    choice (pMotion, { 30, 446, 268, 24 });
+    const auto addTo = [this] (std::vector<juce::Component*>& v, int param, const char* label, juce::Rectangle<int> r) { v.push_back (level (param, label, r)); return v.back(); };
+    addTo (moving, pSpeed, "Speed", { 30, 476, 184, 26 });
+    addTo (moving, pClosest, "Closest", { 30, 504, 184, 26 });
+    addTo (moving, pDoppler, "Doppler", { 30, 532, 184, 26 });
+    moving.push_back (key ("GO", { 224, 478, 74, 78 }, [this] { typed.sendCommand (cmdGo); },
+                           "Send the sound on its way: Approach, Recede or Pass By, from where the puck is, at the Speed you set, with the pitch bending as it moves. Automate Go to start it at a set point."));
 
-    goButton = button ("GO", [this] { typed.sendCommand (cmdGo); });
-    goButton->setTooltip ("Send the sound on its way: Approach, Recede or Pass By (the Motion dial), from where the puck is, at the Speed you set, with the pitch bending as it moves.");
+    constexpr int X = 330, W2 = 254, X2 = X + W2 + 12;
+    plateAt ({ 320, 128, 540, 92 }, "PLACE");
+    choice (pSpace, { 450, 132, 400, 24 });
+    level (pGround, "Ground", { X, 163, W2, 24 });
+    level (pScatter, "Scatter", { X2, 163, W2, 24 });
+    level (pJitter, "Jitter", { X, 189, W2, 24 });
 
-    setting (pMakeup, "Make-up");
-    setting (pSpace, "Space");
-    setting (pBarrier, "Barrier");
-    setting (pMaterial, "Material");
-    setting (pOpening, "Opening");
-    setting (pBody, "Barrier body");
-    setting (pHaunt, "Haunting");
-    setting (pHEchoes, "Echoes");
-    setting (pHWhispers, "Whispers");
-    setting (pHPresence, "Presence");
-    setting (pHWeather, "Weather");
-    setting (pGround, "Ground");
-    setting (pScatter, "Scatter");
-    setting (pJitter, "Jitter");
-    setting (pClosest, "Closest");
-    setting (pDoppler, "Doppler");
-    setting (pMatch, "Match levels");
-    setting (pOutput, "Output");
-    settingsPage();
+    plateAt ({ 320, 228, 540, 124 }, "BARRIER");
+    choice (pBarrier, { 450, 232, 400, 24 });
+    at (materialName, { X, 262, 78, 24 });
+    choice (pMaterial, { X + 78, 262, 442, 24 });
+    amount = level (pAmount, "Amount", { X, 293, W2, 24 });
+    level (pOpening, "Opening", { X2, 293, W2, 24 });
+    body = level (pBody, "Body", { X, 319, W2, 24 });
+
+    plateAt ({ 320, 360, 540, 92 }, "HAUNTING");
+    choice (pHaunt, { 450, 364, 400, 24 })->names = { "OFF", "CRYPT", "CATHEDRAL", "CAVE", "TUNNEL", "CATACOMBS", "ABYSS" };
+    addTo (haunting, pHEchoes, "Echoes", { X, 395, W2, 24 });
+    addTo (haunting, pHWhispers, "Whispers", { X2, 395, W2, 24 });
+    addTo (haunting, pHPresence, "Presence", { X, 421, W2, 24 });
+    addTo (haunting, pHWeather, "Weather", { X2, 421, W2, 24 });
+
+    plateAt ({ 320, 460, 540, 104 }, {});
+    static const struct { int param; const char* label; } d[6] = { { pDistance, "Distance" }, { pRange, "Range" }, { pAir, "Air" }, { pRoom, "Room" }, { pMakeup, "Make-up" }, { pOutput, "Output" } };
+    for (int i = 0; i < 6; ++i) { auto* c = dial (d[i].param, d[i].label, 361 + 71 * i, 472, 70); if (d[i].param == pMakeup) makeup = c; }
+    flip ("MATCH", pMatch, { 754, 496, 98, 30 });
+
     setting (pCeiling, "Ceiling");
     outputSettings();
+    finish();
 }
 
-void FarcallEditor::tick() {}
+void FarcallEditor::follow()
+{
+    using sk::rite::wide::setEnabledLook;
+    places.follow();
+    const bool barrier = pick (pBarrier) > 0;
+    setEnabledLook (*amount, barrier || pick (pMaterial) > 0 || typed.getParam (pOpening) > 0.0f);
+    setEnabledLook (*body, barrier);
+    for (auto* c : haunting) setEnabledLook (*c, pick (pHaunt) > 0);
+    setEnabledLook (*makeup, ! on (pMatch));   // (the match makes up for all of it)
+    for (auto* c : moving) setEnabledLook (*c, pick (pMotion) > 0);
+}
 
 void FarcallEditor::status (juce::String& s)
 {
-    static const char* const bar[] = { "in the open", "behind a wall", "around a corner", "under water", "behind glass", "down a pipe" };
+    static const char* const bars[] = { "in the open", "behind a wall", "around a corner", "under water", "behind glass", "down a pipe" };
     static const char* const space[] = { "an open field", "a forest", "a canyon", "a hall", "a cave" };
     const float rangeM = typed.getParam (pRange) * typed.getParam (pDistance) * 0.01f;
-    s = juce::String (juce::roundToInt (rangeM)) + " m away, " + bar[juce::jlimit (0, 5, juce::roundToInt (typed.getParam (pBarrier)))] + ", in "
-        + space[juce::jlimit (0, 4, juce::roundToInt (typed.getParam (pSpace)))] + ".  Drag the puck, or pick a place.";
+    const int bar = juce::jlimit (0, 5, pick (pBarrier)), mat = juce::jlimit (0, 6, pick (pMaterial));
+    juce::String between = bars[bar];
+    if (mat > 0) between = (bar > 0 ? between + ", " : juce::String ("behind ")) + juce::String (kMaterials[mat]).toLowerCase();
+    s = juce::String (juce::roundToInt (rangeM)) + " m away, " + between + ", in "
+        + space[juce::jlimit (0, 4, juce::roundToInt (typed.getParam (pSpace)))] + ".";
 }

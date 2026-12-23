@@ -9,19 +9,38 @@ namespace
 {
     void wayfarerPalette()
     {
-        auto& P = sk::cantrip::pal();
-        P.panel = juce::Colour (0xff17140f); P.edge = juce::Colour (0xff54442c); P.gold = juce::Colour (0xffd9a441);
-        P.ink = juce::Colour (0xfff1e8d2); P.dim = juce::Colour (0xffa39a82); P.well = juce::Colour (0xff0d0b08);
-        P.btn = juce::Colour (0xff7a5a2c); P.btnInk = juce::Colour (0xfffcf2dc);
+        auto& P = sk::rite::pal();   // (the road keeps its own pixel colours)
+        P.bg = juce::Colour (0xff100d0a); P.panel = juce::Colour (0xff1c1811); P.line = juce::Colour (0xff54442c);
+        P.ink = juce::Colour (0xfff1e8d2); P.dim = juce::Colour (0xffa39a82);
+        P.accent = juce::Colour (0xffd9a441); P.accent2 = juce::Colour (0xffffe3a6); P.glow = juce::Colour (0xffd9a441);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     bool indoors (int s) { return s == sStone || s == sWood || s == sGrate || s == sPlate || s == sTile; }
+
+    // the mark beside the title: two footprints
+    void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+    {
+        g.setColour (c);
+        for (int i = 0; i < 2; ++i)
+        {
+            const float x = r.getX() + r.getWidth() * (i ? 0.70f : 0.28f), y = r.getY() + r.getHeight() * (i ? 0.02f : 0.30f);
+            g.fillEllipse (x - 3.0f, y, 6.0f, 8.0f); g.fillEllipse (x - 2.2f, y + 9.0f, 4.4f, 4.0f);
+        }
+    }
+
+    const char* const kAbout =
+        "A footstep generator for games and film. The track is only a trigger, or it walks by itself while the transport plays (or WALK is on).\n\n"
+        "Pick the surface along the top, then the Gait and the shoe. Weight, Pace, Stagger and Left-Right make it a person; Wetness, Body, Shoe and Texture shape the step itself. Press TAKE A STEP, or click the road.\n\n"
+        "Set Trigger to Input Hits and every hit on your track is one step. Sensitivity is how quiet a hit can be.\n\n"
+        "Drop a short recording of one footstep on the window (or LOAD) and it replaces the heel and toe contact; Recording is how much of it you hear.\n\n"
+        "The export renders every variation by itself: drag them all into your DAW, or SAVE ALL into a folder. The same Seed always gives the same walk.";
 }
 
 juce::AudioProcessorEditor* WayfarerTraits::createEditor (sk::SkProcessorBase& p)
 {
     wayfarerPalette();
-    return sk::cantrip::makeEditor<WayfarerEditor> (static_cast<WayfarerProcessor&> (p));
+    return sk::rite::makeEditor<WayfarerEditor> (static_cast<WayfarerProcessor&> (p));
 }
 
 //==============================================================================
@@ -235,18 +254,19 @@ void Exporter::poll()
     }
 }
 
-juce::StringArray Exporter::files() const
+std::vector<juce::File> Exporter::files() const
 {
     const juce::ScopedLock sl (session->lock);
     if (session->batchHash != lastHash || pending) return {};
-    for (auto& f : session->batch) if (! juce::File (f).existsAsFile()) return {};
-    return session->batch;
+    std::vector<juce::File> list;
+    for (auto& f : session->batch) { list.emplace_back (f); if (! list.back().existsAsFile()) return {}; }
+    return list;
 }
 
-void Exporter::kept (const juce::StringArray& f)
+void Exporter::kept (const std::vector<juce::File>& f)
 {
     const juce::ScopedLock sl (session->lock);
-    for (auto& s : f) session->kept.addIfNotAlreadyThere (s);
+    for (auto& file : f) session->kept.addIfNotAlreadyThere (file.getFullPathName());
 }
 
 void Exporter::request()
@@ -299,220 +319,71 @@ void Exporter::request()
 void Exporter::saveAll()
 {
     const auto f = files();
-    if (f.isEmpty()) return;
+    if (f.empty()) return;
     chooser = std::make_unique<juce::FileChooser> ("Save all variations into a folder", juce::File::getSpecialLocation (juce::File::userDesktopDirectory));
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
         [f] (const juce::FileChooser& fc)
         {
             const auto dir = fc.getResult();
             if (dir == juce::File() || ! dir.isDirectory()) return;
-            for (auto& s : f) { const juce::File src (s); src.copyFileTo (dir.getChildFile (src.getFileName())); }
+            for (auto& src : f) src.copyFileTo (dir.getChildFile (src.getFileName()));
         });
 }
 
-void Exporter::reveal() const
-{
-    const auto f = files();
-    if (! f.isEmpty()) juce::File (f[0]).revealToUser();
-    else sk::render::renderFolder ("Wayfarer").revealToUser();
-}
-
 //==============================================================================
-ExportChip::ExportChip (WayfarerProcessor& p, Exporter& e) : proc (p), exporter (e)
+WayfarerEditor::WayfarerEditor (WayfarerProcessor& p) : Window (p, sk::rite::wide::spec ("Wayfarer", kAbout, drawMark)), typed (p), scene (p), exporter (p)
 {
-    setMouseCursor (juce::MouseCursor::DraggingHandCursor);
-    setTooltip ("Drag every variation (a walk of Length seconds each) onto your DAW at once. Right-click to save them into a folder.");
-}
+    enableLightMode (wayfarerPalette);
+    choice (pSurface, { 20, 72, 840, 48 }, false)->columns = 6;
+    at (scene, { 20, 128, 448, 252 });   // the 224 x 126 road at twice its size
 
-void ExportChip::paint (juce::Graphics& g)
-{
-    const auto& P = sk::cantrip::pal();
-    const auto f = exporter.files();
-    g.setColour (P.well); g.fillRect (getLocalBounds());
-    if (f.isEmpty() && exporter.busy())
-    {
-        g.setColour (P.gold.withAlpha (0.35f));
-        g.fillRect (2, 2, (int) ((float) (getWidth() - 4) * exporter.progress()), getHeight() - 4);
-    }
-    g.setColour (dragging || isMouseOver() ? P.gold : P.edge); g.drawRect (getLocalBounds(), 2);
-    juce::String t;
-    if (f.isEmpty()) t = exporter.busy() ? "RENDERING" : "...";
-    else t = "DRAG " + juce::String (f.size()) + (f.size() == 1 ? " WALK" : " WALKS");
-    sk::cantrip::drawText (g, t, (getWidth() - sk::cantrip::textWidth (t, 2)) / 2, getHeight() / 2 - 7, 2, f.isEmpty() ? P.dim : P.ink, false);
-}
+    plateAt ({ 20, 388, 220, 132 }, "YOUR STEP");
+    at (soundName, { 28, 416, 204, 20 });
+    key ("LOAD", { 30, 442, 96, 26 }, [this] { browseSteps(); }, "Load a recording of one footstep (or drop it on the window).");
+    resetButton = key ("RESET", { 134, 442, 96, 26 }, [this] { forgetSteps(); }, "Forget your recording and go back to the built-in step.");
+    recording = level (pRecording, "Recording", { 30, 480, 200, 26 }, 74);
 
-void ExportChip::mouseDown (const juce::MouseEvent& e)
-{
-    if (! e.mods.isPopupMenu()) return;
-    const bool ok = ! exporter.files().isEmpty();
-    juce::PopupMenu m;
-    m.addItem (1, "Save all into a folder...", ok);
-    m.addItem (2, "Show the renders folder");
-    m.addItem (3, "Render again");
-    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
-        [safe = juce::Component::SafePointer<ExportChip> (this)] (int r)
-        {
-            if (safe == nullptr) return;
-            if (r == 1) safe->exporter.saveAll();
-            else if (r == 2) safe->exporter.reveal();
-            else if (r == 3) safe->exporter.renderNow();
-        });
-}
+    plateAt ({ 248, 388, 220, 132 }, "EXPORT");
+    number (pSeed, "Seed", { 258, 414, 200, 22 });
+    level (pVariations, "Variations", { 258, 437, 200, 22 });
+    level (pLength, "Length", { 258, 460, 200, 22 });
+    key ("NEW SEED", { 258, 486, 96, 26 }, [this] { typed.setParamFromUi (pSeed, (float) (1 + juce::Random::getSystemRandom().nextInt (9999))); }, "Another walk: a new random seed.");
+    saveButton = key ("SAVE ALL", { 362, 486, 96, 26 }, [this] { exporter.saveAll(); }, "Save every variation into a folder.");
 
-void ExportChip::mouseDrag (const juce::MouseEvent& e)
-{
-    if (dragging || e.mods.isPopupMenu() || e.getDistanceFromDragStart() < 5) return;
-    const auto f = exporter.files();
-    if (f.isEmpty()) return;
-    dragging = true;
-    exporter.kept (f);   // many DAWs play the file from where it is: keep it
-    repaint();
-    juce::DragAndDropContainer::performExternalDragDropOfFiles (f, false, this,
-        [safe = juce::Component::SafePointer<ExportChip> (this)] { if (safe != nullptr) { safe->dragging = false; safe->repaint(); } });
-}
+    const auto four = [this] (int y, const int* params, const char* const* names) { for (int i = 0; i < 4; ++i) dial (params[i], names[i], 480 + 380 * (2 * i + 1) / 8, y); };
+    plateAt ({ 480, 128, 380, 154 }, "GAIT");
+    choice (pGait, { 556, 133, 296, 24 });
+    { const int q[] = { pWeight, pPace, pStagger, pLeftRight }; const char* const n[] = { "Weight", "Pace", "Stagger", "Left-Right" }; four (164, q, n); }
+    at (syncName, { 492, 250, 60, 24 });
+    choice (pSync, { 556, 250, 296, 24 }, false);
 
-//==============================================================================
-SeedRow::SeedRow (WayfarerProcessor& p) : proc (p)
-{
-    setTooltip (juce::String (help (pSeed)) + " Click the arrows to step (shift: by 100), the number to type one.");
-    setMouseCursor (juce::MouseCursor::PointingHandCursor);
-}
+    plateAt ({ 480, 290, 380, 142 }, "SHOE AND GROUND");
+    choice (pFootwear, { 490, 316, 362, 24 })->names = { "BAREFOOT", "SOFT", "LEATHER", "HOBNAIL", "SANDAL", "PLATE" };
+    { const int q[] = { pShoe, pBody, pTexture, pWetness }; const char* const n[] = { "Shoe", "Body", "Texture", "Wetness" }; four (346, q, n); }
 
-void SeedRow::paint (juce::Graphics& g)
-{
-    const auto& P = sk::cantrip::pal();
-    sk::cantrip::drawText (g, "SEED", 0, 4, 2, isMouseOver() ? P.ink : P.dim);
-    const auto v = juce::String ((int) std::lround (proc.getParam (pSeed)));
-    sk::cantrip::drawText (g, "<", 150, 4, 2, P.dim);
-    sk::cantrip::drawText (g, ">", getWidth() - 12, 4, 2, P.dim);
-    const int mid = (150 + getWidth()) / 2;
-    sk::cantrip::drawText (g, v, mid - sk::cantrip::textWidth (v, 2) / 2, 4, 2, P.ink);
-}
+    plateAt ({ 480, 440, 380, 80 }, {});
+    at (triggerName, { 490, 443, 60, 24 });
+    choice (pTrigger, { 550, 443, 126, 24 });
+    sensitivity = level (pSensitivity, "Sensitivity", { 682, 443, 170, 24 }, 72);
+    level (pDistance, "Distance", { 490, 468, 180, 24 }, 66);
+    level (pWidth, "Width", { 682, 468, 170, 24 }, 72);
+    level (pDry, "Dry", { 490, 493, 180, 24 }, 66);
+    level (pOutput, "Output", { 682, 493, 170, 24 }, 72);
 
-void SeedRow::mouseDown (const juce::MouseEvent& e)
-{
-    const int cur = (int) std::lround (proc.getParam (pSeed));
-    const int step = e.mods.isShiftDown() ? 100 : 1;
-    auto set = [this] (int s) { proc.setParamFromUi (pSeed, (float) ((s - 1 + 9999 * 4) % 9999 + 1)); repaint(); };
-    if (e.x < 150 + 30) { set (cur - step); return; }
-    if (e.x > getWidth() - 30) { set (cur + step); return; }
-    auto* w = new juce::AlertWindow ("Seed", "Type a seed (1 to 9999).", juce::MessageBoxIconType::NoIcon, this);
-    w->addTextEditor ("seed", juce::String (cur));
-    w->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
-    w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<SeedRow> (this), w] (int res)
-    {
-        if (safe == nullptr || res != 1) return;
-        const int s = w->getTextEditorContents ("seed").trim().getIntValue();
-        if (s >= 1 && s <= 9999) { safe->proc.setParamFromUi (pSeed, (float) s); safe->repaint(); }
-    }), true);
-}
+    key ("TAKE A STEP", { 20, 528, 220, 36 }, [this] { typed.sendCommand (cmdStep); }, "One step (or click the road). To step at set points in your song, automate Step.");
+    walkButton = flip ("WALK", pWalk, { 248, 528, 220, 36 });
+    chip.busyText = "WALKING...";
+    chip.files = [this] { return exporter.files(); };
+    chip.busy = [this] { return exporter.busy(); };
+    chip.onDragged = [this] (const std::vector<juce::File>& f) { exporter.kept (f); };   // many DAWs play the file from where it is: keep it
+    chip.setTooltip ("Drag every variation (a walk of Length seconds each) onto your DAW at once. Right-click to save them into a folder.");
+    setDragSet (chip);
+    at (chip, { 480, 528, 380, 36 });
 
-//==============================================================================
-ChoiceRow::ChoiceRow (WayfarerProcessor& p, int param, int labelWidth) : proc (p), index (param), labelW (labelWidth)
-{
-    setTooltip (proc.paramHelp (index));
-}
-
-void ChoiceRow::paint (juce::Graphics& g)
-{
-    const auto& P = sk::cantrip::pal();
-    const auto& in = proc.info (index);
-    sk::cantrip::drawText (g, juce::String (in.name).toUpperCase(), 0, 4, 2, isMouseOver() ? P.ink : P.dim);
-    const auto v = skc::formatValue (in, proc.getParam (index)).toUpperCase();
-    sk::cantrip::drawText (g, "<", labelW, 4, 2, P.dim);
-    sk::cantrip::drawText (g, ">", getWidth() - 10, 4, 2, P.dim);
-    const int mid = (labelW + 12 + getWidth() - 12) / 2;
-    const int room = getWidth() - 12 - (labelW + 12) - 6;   // a long name ("LEATHER BOOT") would touch both arrows: draw it smaller
-    const int sc = sk::cantrip::textWidth (v, 2) > room ? 1 : 2;
-    sk::cantrip::drawText (g, v, mid - sk::cantrip::textWidth (v, sc) / 2, sc == 2 ? 4 : 7, sc, P.ink);
-}
-
-void ChoiceRow::mouseDown (const juce::MouseEvent& e)
-{
-    const int n = proc.info (index).numChoices;
-    const int cur = (int) std::lround (proc.getParam (index));
-    const int step = e.x < (labelW + getWidth()) / 2 ? -1 : 1;
-    proc.setParamFromUi (index, (float) ((cur + step + n) % n));
-    repaint();
-}
-
-//==============================================================================
-WalkRow::WalkRow (WayfarerProcessor& p) : proc (p)
-{
-    setTooltip (juce::String (help (pWalk)));
-}
-
-void WalkRow::paint (juce::Graphics& g)
-{
-    const auto& P = sk::cantrip::pal();
-    const bool on = proc.getParam (pWalk) > 0.5f;
-    sk::cantrip::drawText (g, "WALK", 0, 2, 2, isMouseOver() ? P.ink : P.dim);
-    g.setColour (P.well); g.fillRect (104, 1, 16, 16);
-    g.setColour (P.edge); g.drawRect (104, 1, 16, 16, 2);
-    if (on) { g.setColour (P.gold); g.fillRect (109, 6, 6, 6); }
-}
-
-void WalkRow::mouseDown (const juce::MouseEvent&)
-{
-    proc.setParamFromUi (pWalk, proc.getParam (pWalk) > 0.5f ? 0.0f : 1.0f);
-    repaint();
-}
-
-//==============================================================================
-WayfarerEditor::WayfarerEditor (WayfarerProcessor& p)
-    : Editor (p, { "Wayfarer", sk::ui::Emblem::stairs,
-                   "A footstep generator for games and film. The track is only a trigger, or it walks by itself while the transport plays "
-                   "(or Walk is on). Pick the Surface, the Footwear and the Gait; Weight, Pace, Stagger and Left-Right make it a person. "
-                   "Trigger Input Hits makes every hit on your track one step. Press the button, or click the road, to take a step. "
-                   "Drop a short recording of one footstep on the window and it replaces the heel and toe contact. "
-                   "The export renders every variation by itself: drag them all into your DAW. The same Seed always gives the same walk." }),
-      typed (p), scene (p), exporter (p), chip (p, exporter), surfaceRow (p, pSurface, 100), footwearRow (p, pFootwear, 100), gaitRow (p, pGait, 100), walkRow (p), seedRow (p)
-{
-    setScene (scene);
-    row (surfaceRow);
-    row (footwearRow);
-    row (gaitRow);
-    row (walkRow);
-    button ("STEP", [this] { typed.sendCommand (cmdStep); });
-    placeUnder (chip);
-
-    settingPage ("Walk");
-    setting (pWeight);
-    setting (pPace);
-    setting (pSync);
-    setting (pStagger);
-    setting (pLeftRight);
-    setting (pTrigger);
-    setting (pSensitivity);
-    setting (pWalk);
-    setting (pStep);
-
-    settingPage ("Ground");
-    setting (pWetness);
-    setting (pDistance);
-    setting (pBody);
-    setting (pShoe);
-    setting (pTexture);
-    setting (pWidth);
-    setting (pRecording);
-    settingButton ("LOAD STEPS", [this] { browseSteps(); });
-    settingButton ("BUILT-IN", [this] { forgetSteps(); });
-
-    settingPage ("Export");
-    settingRow (seedRow);
-    setting (pVariations);
-    setting (pLength);
-    settingButton ("NEW SEED", [this] { typed.setParamFromUi (pSeed, (float) (1 + juce::Random::getSystemRandom().nextInt (9999))); });
+    setting (pCeiling, "Ceiling");
     settingButton ("RENDER AGAIN", [this] { exporter.renderNow(); });
-    settingButton ("SAVE ALL...", [this] { exporter.saveAll(); });
-
-    settingPage ("Output");
-    setting (pDry);
-    setting (pOutput);
-    setting (pCeiling);
     outputSettings();
+    finish();
 }
 
 bool WayfarerEditor::isInterestedInFileDrag (const juce::StringArray& files)
@@ -558,24 +429,27 @@ void WayfarerEditor::forgetSteps()
     exporter.bumpMemory();
 }
 
-void WayfarerEditor::tick()
+void WayfarerEditor::follow()
 {
+    using sk::rite::wide::setEnabledLook;
     exporter.poll();
-    gaitRow.repaint(); walkRow.repaint();
+    Dsp::View v;
+    const bool rec = typed.copyView (v) && v.recording, hits = on (pTrigger);
+    const auto name = typed.state->state.getProperty ("stepSound", "").toString();
+    soundName.show (rec ? (name.isNotEmpty() ? name : juce::String ("Your recording")) : juce::String ("Built-in step"), rec);
+    setEnabledLook (*recording, rec);
+    setEnabledLook (*resetButton, rec);
+    setEnabledLook (*sensitivity, hits);
+    setEnabledLook (*walkButton, ! hits);   // (with Input Hits only your track makes it step)
+    const auto files = exporter.files();
+    setEnabledLook (*saveButton, ! files.empty());
+    const int n = juce::jmax (1, pick (pVariations));
+    chip.readyText = "DRAG " + juce::String (n) + (n == 1 ? " WALK" : " WALKS") + " OF " + juce::String (pick (pLength)) + " S";
     chip.repaint();
-    surfaceRow.repaint();
-    footwearRow.repaint();
 }
 
-void WayfarerEditor::footer (juce::String& left, juce::String& right)
+void WayfarerEditor::status (juce::String& s)
 {
-    const int seed = (int) std::lround (typed.getParam (pSeed));
-    const int n = (int) std::lround (typed.getParam (pVariations));
-    left = "Seed " + juce::String (seed) + "  -  " + juce::String (n) + (n == 1 ? " walk of " : " walks of ")
-         + juce::String ((int) std::lround (typed.getParam (pLength))) + " s";
-    Dsp::View v;
-    const bool rec = typed.copyView (v) && v.recording;
-    const auto name = typed.state->state.getProperty ("stepSound", "").toString();
-    right = rec ? "Steps: " + (name.isNotEmpty() ? name.substring (0, 16) : juce::String ("yours"))
-                : juce::String (kSurfaces[juce::jlimit (0, kNumSurfaces - 1, (int) std::lround (typed.getParam (pSurface)))]);
+    s = juce::String (kFootwears[juce::jlimit (0, kNumFootwear - 1, pick (pFootwear))]) + " on " + juce::String (kSurfaces[juce::jlimit (0, kNumSurfaces - 1, pick (pSurface))]) + "   .   "
+      + (on (pTrigger) ? "every hit on the track is a step" : (on (pWalk) ? "walking" : "it walks while the song plays"));
 }

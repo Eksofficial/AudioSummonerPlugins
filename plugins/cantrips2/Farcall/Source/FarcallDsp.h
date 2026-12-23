@@ -77,6 +77,8 @@ namespace fcl
             envOut.set (sr, 0.01, 0.15);
             envIn.set (sr, 0.005, 0.2);
             dcC = sk::lpCoef (15.0, sr);
+            for (size_t i = 0; i < kwHp.size(); ++i) { kwHp[i].highpass (sr, 60.0, 0.5); kwSh[i].highShelf (sr, 1500.0, 4.0); }
+            mFast = std::exp (-1.0 / (0.025 * sr)); mSlow = 1.0 / (1.2 * sr); mGlide = std::exp (-1.0 / (0.25 * sr));
             reset();
         }
 
@@ -93,6 +95,7 @@ namespace fcl
             envOut.v = envIn.v = 0.0;
             playing = false; playPos = 0; tailQuiet = 0; sinceEnd = 0;
             wobPh1 = wobPh2 = 0.0; groundG = scatG = 0.0; groundD = 0.001; scPh1 = scPh2 = scPh3 = 0.0; ctl = 0; outLvl = inLvl = 0.0;
+            resetMatch(); matchLin = 1.0; matchDb = 0.0;
             dcS.fill (0.0);
             lastSpace = -1;
             snap = true;
@@ -254,6 +257,7 @@ namespace fcl
                 haunt.process (hin, hin, ho);
                 for (int c = 0; c < spatial.outputs(); ++c) out[c] += ho[c];
             }
+            if (matchOn || matchLin != 1.0) levelMatch (inL + pl, inR + pl, out);
             limiter.process (out, spatial.outputs());
             const double ol = std::abs (out[0]) + std::abs (out[1]);
             outLvl = std::max (outLvl * 0.9996, ol);
@@ -285,7 +289,47 @@ namespace fcl
             v.seconds = mMeta.size() >= 3 ? (float) (mMeta[0] / sr) : 0.0f;
         }
 
+        double matchGainDb() const { return matchDb; }
+
     private:
+        // 3.7 Match levels: the loudness (highs lifted, lows eased) of what comes in against what goes out, over about 1.2 s, only while
+        // something comes in, so a pause or a ringing tail does not move it. The first moments are a plain average, so it settles at once.
+        void resetMatch()
+        {
+            for (auto& b : kwHp) b.reset();
+            for (auto& b : kwSh) b.reset();
+            mIn = mOut = mNow = 0.0; mCount = 0;
+        }
+
+        void levelMatch (double l, double r, double* out)
+        {
+            if (matchOn)
+            {
+                const double a = kwSh[0].process (kwHp[0].process (l)), b = kwSh[1].process (kwHp[1].process (r));
+                double po = 0.0;
+                for (int c = 0; c < spatial.outputs(); ++c) { const double y = kwSh[(size_t) (c + 2)].process (kwHp[(size_t) (c + 2)].process (out[c])); po += y * y; }
+                const double pi = a * a + b * b;
+                mNow = pi + (mNow - pi) * mFast;
+                double target = matchDb;                        // (held while nothing comes in)
+                if (mNow > std::max (1.0e-6, 0.01 * mIn))     // (a tail ringing on after the sound does not count)
+                {
+                    ++mCount;
+                    const double k = std::max (mSlow, 1.0 / (double) mCount);
+                    mIn += (pi - mIn) * k; mOut += (po - mOut) * k;
+                    if (mCount > (long long) (0.03 * sr) && mOut > 1.0e-12)
+                        target = sk::clampd (10.0 * std::log10 (mIn / mOut) + 20.0 * std::log10 (std::max (1.0e-6, gainS)), -12.0, 30.0);
+                }
+                matchDb = target + (matchDb - target) * mGlide;
+            }
+            else { matchDb *= mGlide; if (std::abs (matchDb) < 1.0e-3) matchDb = 0.0; }
+            matchLin = sk::dbToLin (matchDb);
+            for (int c = 0; c < spatial.outputs(); ++c) out[c] *= matchLin;
+        }
+        std::array<sk::Biquad, 10> kwHp, kwSh;                  // in (2), out (up to 8)
+        double mIn = 0.0, mOut = 0.0, mNow = 0.0, mFast = 0.0, mSlow = 0.0, mGlide = 0.0, matchDb = 0.0, matchLin = 1.0;
+        long long mCount = 0;
+        bool matchOn = false;
+
         static constexpr int kCtl = 64;
         static constexpr double kTrim = 0.8;
         static constexpr double kWetPow = 0.15, CA = -1.2, CB = 0.0;   // calibrated offline (tests/t_fcl_body.cpp)
@@ -462,6 +506,11 @@ namespace fcl
             }
             controlMaterial();
             gainT = sk::dbToLin (P (pOutput));
+            {
+                const bool m = P (pMatch) > 0.5;
+                if (m && ! matchOn) resetMatch();
+                matchOn = m;
+            }
             limiter.setCeiling (sk::dbToLin (P (pCeiling)));
             if (snap) gainS = gainT;   // (otherwise Output glides per sample in process: a block-rate step clicked)
             snap = false;

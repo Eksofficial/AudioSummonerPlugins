@@ -3,6 +3,7 @@
 #include "WayfarerProcessor.h"
 #include "SkCantrip.h"
 #include "SkRender.h"
+#include "SkRiteWide.h"
 
 //==============================================================================
 // The road: a little walker on the chosen ground, footprints left behind and
@@ -49,12 +50,11 @@ public:
     void poll();                       // the editor's timer (10 Hz)
     void bumpMemory() { ++memVersion; }
     void renderNow() { lastHash = 0; quiet = 99; }
-    juce::StringArray files() const;   // the newest finished set (empty while stale)
+    std::vector<juce::File> files() const;   // the newest finished set (empty while stale)
     bool busy() const { return renderer.busy() || pending; }
     float progress() const { return (float) session->done.load() / (float) juce::jmax (1, session->total.load()); }
-    void kept (const juce::StringArray& f);
+    void kept (const std::vector<juce::File>& f);
     void saveAll();
-    void reveal() const;
 
 private:
     struct Session
@@ -77,65 +77,9 @@ private:
 };
 
 //==============================================================================
-// "DRAG 5 WALKS": picks up every variation at once.
-class ExportChip : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    ExportChip (WayfarerProcessor& p, Exporter& e);
-    void paint (juce::Graphics& g) override;
-    void mouseDown (const juce::MouseEvent& e) override;
-    void mouseDrag (const juce::MouseEvent& e) override;
-    void mouseUp (const juce::MouseEvent&) override { dragging = false; repaint(); }
-    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
-    void mouseExit (const juce::MouseEvent&) override { repaint(); }
-
-private:
-    WayfarerProcessor& proc;
-    Exporter& exporter;
-    bool dragging = false;
-};
-
-// "SEED  < 1234 >": click the arrows to step (shift: by 100), the number to type one.
-class SeedRow : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    explicit SeedRow (WayfarerProcessor& p);
-    void paint (juce::Graphics& g) override;
-    void mouseDown (const juce::MouseEvent& e) override;
-
-private:
-    WayfarerProcessor& proc;
-};
-
-// A choice on the main screen, "SURFACE  < GRAVEL >".
-class ChoiceRow : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    ChoiceRow (WayfarerProcessor& p, int param, int labelWidth);
-    void paint (juce::Graphics& g) override;
-    void mouseDown (const juce::MouseEvent& e) override;
-    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
-    void mouseExit (const juce::MouseEvent&) override { repaint(); }
-
-private:
-    WayfarerProcessor& proc;
-    int index, labelW;
-};
-
-// The fourth row: the Walk switch (its own row, so it does not read as part of the Gait choice).
-class WalkRow : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    explicit WalkRow (WayfarerProcessor& p);
-    void paint (juce::Graphics& g) override;
-    void mouseDown (const juce::MouseEvent& e) override;
-
-private:
-    WayfarerProcessor& proc;
-};
-
-//==============================================================================
-class WayfarerEditor : public sk::cantrip::Editor, public juce::FileDragAndDropTarget
+// Wayfarer 1.14.0: the wide Rite (SkRiteWide.h). The surfaces across the top, the pixel road on the left with your recording and the export
+// under it, the walk and the step on the right. The gear holds only Light mode, Ceiling, Render again and Lock random.
+class WayfarerEditor : public sk::rite::wide::Window, public juce::FileDragAndDropTarget
 {
 public:
     explicit WayfarerEditor (WayfarerProcessor& p);
@@ -146,8 +90,8 @@ public:
     void filesDropped (const juce::StringArray& files, int, int) override;
 
 private:
-    void tick() override;
-    void footer (juce::String& left, juce::String& right) override;
+    void follow() override;
+    void status (juce::String& s) override;
     void loadSteps (const juce::File& f);
     void browseSteps();
     void forgetSteps();
@@ -155,9 +99,10 @@ private:
     WayfarerProcessor& typed;
     RoadScene scene;
     Exporter exporter;
-    ExportChip chip;
-    ChoiceRow surfaceRow, footwearRow, gaitRow;
-    WalkRow walkRow;
-    SeedRow seedRow;
+    sk::rite::DragSet chip;
+    sk::rite::wide::SoundName soundName;
     std::unique_ptr<juce::FileChooser> chooser;
+    sk::rite::wide::Label syncName { "Sync" }, triggerName { "Trigger" };
+    juce::Component *sensitivity = nullptr, *recording = nullptr;
+    sk::rite::RiteButton *walkButton = nullptr, *resetButton = nullptr, *saveButton = nullptr;
 };

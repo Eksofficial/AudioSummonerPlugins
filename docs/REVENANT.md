@@ -9,4 +9,7 @@ Reverse the sound, reverb it, let the reverb ring out (the Tail), reverse it. Th
 The plugin reports a latency L. A phrase is found (onset, then Pause of quiet), taken whole (up to Longest Phrase), and its reverse reverb is made a few samples per call and written into the output timeline starting Tail + Gap before the phrase. Needs L >= phrase + Tail + Gap + Pause + 0.45 s; Tail and the longest phrase are shortened to fit.
 
 ## Modes
-Render (default): ARM INPUT records the next sound (memory slot 0, saved with the session) or drop a file; the editor's TakeSet renders one take, 100 % wet. AUDITION plays the sound with its swell on the track (up to about 10 s including the tail). Latency 0, the track passes through. Live: as above.
+Render (default): ARM INPUT records the next sound (memory slot 0, saved with the session) or drop a file; the editor's TakeSet renders one take, 100 % wet. AUDITION plays the whole sound with its swell on the track. Latency 0, the track passes through. Live: as above. Since 2.7.0 the audition plays the dragged render itself: the editor hands it over (`Dsp::offerTake`, `rev::Take`) and the engine adds the voice at the take's start. A take made from another sound is refused; without one the streaming engine plays as much as it holds (about 10 s with the tail).
+
+## Window (2.6.0)
+The wide Rite of `SkRiteWide.h`, 880 x 640: Render, Live and Tension across the top; the disc and YOUR SOUND (ARM INPUT, AUDITION, LOAD, FORGET, the drag chip) on the left; THE SWELL, TENSION and THE TRACK on the right, dimmed when the mode does not use them. The gear has only Light mode and Lock random.

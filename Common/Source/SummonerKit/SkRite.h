@@ -878,6 +878,8 @@ namespace sk::rite
         juce::Rectangle<int> keyR {};
         juce::String gearTip {};
         bool trackOnly = false;
+        int panelBottom = 0;                                                 // opt-in: how far down the settings and help panels reach (0 = the stage)
+        // (new fields go here, at the end: most windows fill this in by position)
     };
 
     // The whole Rite window.
@@ -1051,6 +1053,7 @@ namespace sk::rite
             if (stage != nullptr) stage->setBounds (stageR);
             drawer.setBounds (stageR);
             about.setBounds (stageR);
+            if (spec.panelBottom > 0) { drawer.setBounds (stageR.withBottom (spec.panelBottom)); about.setBounds (stageR.withBottom (spec.panelBottom)); }
             // the buttons keep clear of the drag chip: narrower when there is not room for 150 each
             const int nb = (int) buttons.size();
             const int room = (dragSet != nullptr ? W - 18 - 214 - 10 : W - 18) - 18;

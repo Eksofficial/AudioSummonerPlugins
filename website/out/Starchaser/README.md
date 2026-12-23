@@ -2,7 +2,7 @@
 
 *An ambience bed built from your own one-shots, scattered over a day: eight sounds, each with a habit (dawn, midday, dusk, night), a rate, a level, a random pitch, place and distance, flurries, and a night sky you can place stars on; the bed loops without a seam and is exported as files*
 
-**13** presets · **18** controls · **1.4.0** current version · **Free** no key needed
+**13** presets · **18** controls · **1.7.0** current version · **Free** no key needed
 
 ## What it is
 
@@ -16,14 +16,14 @@ An ambience bed built from your own one-shots, scattered over a day: eight sound
 
 ## First minute
 
-1. Put it on a track with sound.
-2. Try the preset Dawn Chorus.
-3. Open the gear for more settings.
+1. Drop a few short recordings on the rows, or ARM a row and play a sound on the track.
+2. Try the preset Dawn Chorus and press AUDITION.
+3. Drag THE BED into your project.
 
 ## Good to know
 
 - Free: no key.
-- Version 1.0.0.
+- Version 1.7.0.
 
 ## More
 

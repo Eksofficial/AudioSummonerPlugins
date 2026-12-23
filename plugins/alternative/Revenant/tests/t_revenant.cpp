@@ -144,6 +144,54 @@ int main()
         check (firstSwell >= 0 && firstSwell < (int) (2.0 * SR), "the audition starts at once (the swell rises from silence over the tail)");
         check (lastLoud > (int) ((2.0 + 1.2) * SR) && mx <= 1.0, "it plays the whole thing, through the sound, without clipping");
     }
+    // 5. AUDITION plays the whole of what you drag out, with the voice on top; without a render it still plays all it can hold
+    {
+        auto ok = [&] (double secs, bool withTake, double wantHeard, const char* what)
+        {
+            float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+            auto d = std::make_unique<Dsp>(); d->prepare (SR); d->setParams (w); d->memorySwapped();
+            const int n = (int) (secs * SR); sk::Rng r; for (int i = 0; i < n; ++i) d->memAudio()[(size_t) i] = 0.2f * (float) r.bip();
+            d->memMeta()[0] = (float) n; d->memMeta()[1] = 0.2f; d->memMeta()[2] = 1.0f;
+            auto t = std::make_shared<Take>();
+            if (withTake)
+            {
+                renderWet (d->memAudio().data(), n, SR, w, t->L, t->R, t->start); t->len = n; t->rate = SR; t->mark = Take::markOf (d->memAudio().data(), n);
+                d->offerTake (t);
+            }
+            d->command (cmdPlay);
+            double o[8], worst = 0.0; int last = -1; bool bad = false; const int N = (int) ((secs + 10.0) * SR);
+            for (int i = 0; i < N; ++i)
+            {
+                d->process (0.0, 0.0, o);
+                if (! std::isfinite (o[0]) || std::abs (o[0]) > 1.0) bad = true;
+                if (std::abs (o[0]) > 0.02) last = i;
+                if (withTake && i < (int) t->L.size())
+                {
+                    const int k = i - t->start; const double v = k >= 0 && k < n ? d->memAudio()[(size_t) k] : 0.0, y = v + t->L[(size_t) i];
+                    if (std::abs (y) < 0.8) worst = std::max (worst, std::abs (y - o[0]));
+                }
+            }
+            Dsp::View vw; d->fillView (vw);
+            std::printf ("audition of %.0f s (%s): heard to %.2f s, off the file by %.1e\n", secs, withTake ? "render" : "engine", last / SR, worst);
+            check (! bad && last >= (int) (wantHeard * SR) && worst < 1.0e-5 && ! vw.playing, what);
+        };
+        const double tail = kParams[pSwell].def;
+        ok (2.0, true, tail + 1.9, "audition: 2 s, the whole render");
+        ok (8.0, true, tail + 7.9, "audition: 8 s, the whole render");
+        ok (55.0, true, tail + 54.9, "audition: 55 s, the whole render");
+        ok (4.0, false, tail + 3.9, "audition without a render: 4 s, not cut");
+        ok (20.0, false, 9.0, "audition without a render: a very long sound plays what the engine holds");
+        // a take made from another sound is not played, and a knob turned while it plays does no harm
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+        auto d = std::make_unique<Dsp>(); d->prepare (SR); d->setParams (w); d->memorySwapped();
+        const int n = (int) SR; for (int i = 0; i < n; ++i) d->memAudio()[(size_t) i] = 0.2f * (float) std::sin (i * 0.05);
+        d->memMeta()[0] = (float) n; d->memMeta()[1] = 0.2f; d->memMeta()[2] = 1.0f;
+        auto t = std::make_shared<Take>(); t->L.assign ((size_t) n, 0.77f); t->R = t->L; t->len = n; t->rate = SR; t->mark = 1; d->offerTake (t);
+        d->command (cmdPlay); double o[8]; bool wrong = false, fin = true; int last = 0;
+        for (int i = 0; i < (int) (SR * 9.0); ++i) { if (i % 4800 == 0) { w[pVoice] = -(float) (i / 48000); d->setParams (w); } d->process (0, 0, o); wrong |= std::abs (o[0] - 0.77) < 1.0e-4 && i < 1000; fin = fin && std::isfinite (o[0]); if (std::abs (o[0]) > 0.02) last = i; }
+        check (! wrong && fin && last > (int) ((tail + 0.8) * SR), "another sound's render is not played; turning a knob does not break the audition");
+        t.reset(); d->offerTake (nullptr);
+    }
     std::printf (fails ? "FAILED %d\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;
 }

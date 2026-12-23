@@ -17,10 +17,10 @@ Wayfarer is a footstep generator for games and film. Choose the ground, the foot
 
 ## First minute
 
-1. Start playback: it walks while the host plays. Or press STEP.
-2. Pick a SURFACE, FOOTWEAR and GAIT, or choose a preset.
-3. Open the gear drawer and set Weight, Pace and Distance.
-4. Wait for the chip to say DRAG, then drag the finished walks into your DAW.
+1. Start playback: it walks while the host plays. Or press TAKE A STEP.
+2. Pick a surface, a gait and a shoe, or choose a preset.
+3. Set Weight, Pace and Distance.
+4. Wait for the box to say DRAG, then drag the finished walks into your DAW.
 5. Drop a recording of one footstep on the window to use your own.
 
 ## Good to know
