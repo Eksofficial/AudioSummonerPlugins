@@ -162,6 +162,7 @@ namespace rkn
             std::array<float, kNodes> nodeF {}, nodeG {}, nodeQ {}, trkLevel {}, trkExcess {};
             std::array<bool, kNodes> trkOn {};
             // 1.16.0: Gale: how far the EQ is from the Calm curve toward the Gale curve now (0..1, before the Gale amount), and the level that drives it (dB)
+            std::array<float, kNodes> nodeLoud {};                  // 1.27.0: what the Loud EQ adds to each node now (dB)
             float galeMorph = 0.0f, galeLevelDb = -120.0f;
         };
 
@@ -364,7 +365,7 @@ namespace rkn
         {
             for (int b = 0; b < kBands; ++b) { v.inBands[(size_t) b] = (float) bandDb (0, b); v.outBands[(size_t) b] = (float) bandDb (1, b); }
             v.specIn = specIn.cols(); v.specOut = specOut.cols(); v.specLearn = specLearn.cols();
-            for (int k = 0; k < kNodes; ++k) { v.nodeLevel[(size_t) k] = (float) nodeEnv[k]; v.nodeOffset[(size_t) k] = (float) nodeOff[k]; }
+            for (int k = 0; k < kNodes; ++k) { v.nodeLevel[(size_t) k] = (float) nodeEnv[k]; v.nodeOffset[(size_t) k] = (float) nodeOff[k]; v.nodeLoud[(size_t) k] = (float) nodeLoud[k]; }
             for (int i = 0; i < 8; ++i) { v.carveCut[(size_t) i] = (float) cutNow[i]; v.partner[(size_t) i] = (float) partnerDb[i]; v.own[(size_t) i] = (float) ownDb[i]; }
             for (int h = 0; h < kHelpers; ++h) v.helperGain[(size_t) h] = (float) hGain[h];
             v.mbBands = mbN; for (int b = 0; b < 4; ++b) { v.mbGr[(size_t) b] = b < mbN ? (compActive() ? (float) mb.grOf (b) : 0.0f) : 0.0f; v.mbLevel[(size_t) b] = b < mbN ? (float) mb.levelOf (b) : -120.0f; }
@@ -592,7 +593,8 @@ namespace rkn
             }
             for (int k = 0; k < kNodes; ++k)
             {
-                const double add = nodeOff[k] + galeAmt * galeM * ((double) v[pGaleG0 + k] - (double) v[pG (k)]);
+                nodeLoud[k] = galeAmt * galeM * ((double) v[pGaleG0 + k] - (double) v[pG (k)]);
+                const double add = nodeOff[k] + nodeLoud[k];
                 const double key[5] = { v[pType (k)], v[pF (k)], v[pG (k)], v[pQ (k)], add };
                 if (std::equal (key, key + 5, ncKey[k])) continue;                                                  // nothing moved: the same filter
                 std::copy (key, key + 5, ncKey[k]);
@@ -769,7 +771,7 @@ namespace rkn
         std::array<Bq, kHelpers> hDet; std::array<std::array<Bq, kHelpers>, 2> hq;
         double hPw[kHelpers] {}, hMean[kHelpers] = {}, hGain[kHelpers] {}, hRaw[kHelpers] {}, hF[kHelpers] {}, tlRaw[kHelpers] {}, bPw = 0.0, aMean = -120.0, fixFollow = 1.0;
         bool hAct[kHelpers] {}, helpersLive = false, tlOn = false, fixOn = true, aMeanSeed = true;
-        double galePw = 0.0, galeM = 0.0, galeAmt = 0.0;
+        double galePw = 0.0, galeM = 0.0, galeAmt = 0.0, nodeLoud[kNodes] {};
         float wk[kNumParams] {};                                                  // the parameters with the dynamic nodes' frequency, gain and Q folded in
         bool trkAny = false, trkOnK[kNodes] {}; double trkRange = 0.5, trkTau = 0.2; int trkTick = 0;
         double trkLogF[kNodes] {}, trkLogQ[kNodes] {}, trkLvl[kNodes] {}, trkTgtLogF[kNodes] {}, trkTgtLogQ[kNodes] {}, trkTgtLvl[kNodes] {}, trkExc[kNodes] {};

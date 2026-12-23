@@ -92,7 +92,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Prism | 2.31.1 |
 | | | Vane | 1.25.0 |
 | | | Chantry | 1.30.2 |
-| | | Reckoner | 1.26.2 |
+| | | Reckoner | 1.27.0 |
 | | | Nimbus | 1.23.1 |
 | | | Anvil | 1.19.2 |
 | | | Warden | 1.10.0 |
@@ -132,6 +132,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Window faults:** ARM is off (and says why) while Lock random is on; a click on a setting's name does nothing; two open Loot windows keep their own colours; a recording made with the window closed, or a file loaded with no audio running, shows its name; the window rests when nothing moves (about 5 % of a core here, was about 26 %).
 - **Kit, all opt-in:** `Spec::keyR`, `gearTip` and `trackOnly`, `Stage::wantsRepaint()` (`SkRite.h`), `OneShot::labelFn` and `latestMemory` (`SkRender.h`). No other plugin changes.
 - Tests: `tests/t_v3.cpp` (44.1 to 192 kHz, stereo, 5.1, 7.1), `t_take.cpp`, `t_rarity.cpp`.
+
+### Reckoner 1.27.0 (2026-12-23): Gale is the LOUD EQ, one MOVES key a node, a graph that shows what you hear
+- **Fault**: the main graph left Gale out, so it drew a flat line while the sound was changed (preset "Loud Gets Bright" at 90 %). It now draws what is heard.
+- **Fault**: turning Gale up on its own flattened your EQ when the sound got loud (+6 dB became 0 dB), because the loud gains start at 0. Turned on in the window, the loud curve is a copy of your EQ, and a node's two gains move together until you shape it on the loud curve.
+- **LOUD EQ** (was Gale), with QUIET and LOUD keys over the main graph: drag the nodes to draw either curve. Both show, with a marker of where the sound is now.
+- **MOVES** on each node, in place of LOUDNESS against DYNAMIC / FOLLOWS: FIXED, WITH LOUDNESS or CHASE. Each says when to use it. While a node chases, its last two cells are Chase Range and Chase Speed.
+- "Dynamic", "Gale", "Calm" and "Gust" are gone from the window, help, manual and presets. The parameter ids are the same; the names a host lists changed. Nine presets have new names, in the same places.
+- HP RES and LP RES are next to the filters; EQ ON, CARVE and CHANNEL have labels; the Fix layer's amount is in LEARN. New 3D plates for the main page.
+- The sound is unchanged: all 59 presets are bit-identical to 1.26.2. The window was driven with real clicks and drags (30 checks, 0 failed).
 
 ### Corruption 1.18.0, Ono 1.15.0, Tongues 1.16.0 (2026-12-23): dropped files lose the silence at the end too
 - A dropped or loaded file is trimmed at both ends (under -54 dB of its peak; only the start was, at -50) and faded outside the sound. A file that starts hard on its first sample keeps its attack, and a quiet tick before the sound stays: it is your file.
