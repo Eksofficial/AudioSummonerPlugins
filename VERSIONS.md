@@ -121,6 +121,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Deadfall | 0.2.1 |
 | | | Caltrop | 0.1.0 |
 | | | Springald | 0.1.0 |
+| | | Testudo | 0.1.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -131,6 +132,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Testudo 0.1.0 (2026-12-23): new plugin, claps, toms and cymbals from a wall of five shields
+- The fourth machine beside Deadfall, Caltrop and Springald. Five shields, small to large, each with its own Wall (Palms claps, Hide toms, Bronze cymbals, Oak, Iron, Shell) and its own striker (Palm, Fist, Stick, Felt, Blade), so one window can hold a clap, three toms and a crash.
+- One to twelve hands strike a shield. Spread to the right is a crowd that lands together; to the left the hands come in order and grow louder, for flams and rolls.
+- A tortoise-shell roof falls shut and cuts everything off, the yard too: by hand, by key 41 or 42, by the mod wheel, on a step, or by itself after each hit (Shut).
+- Ten dials: Hands, Spread, Tune, Bend (Wash on bronze and iron) and Ring for the shields, all five or one (Knobs); Spot, Smooth, Drive, Yard and Shut for the wall. Cast lots draws a new wall.
+- 24 presets, each with a pattern of its own (Edit menu, or Play when the pattern is empty). Takes render to stereo, 5.1 or 7.1.
+- The shared sequencer can now hold one of an engine's own sounds on each step (`Pattern::voices`) and a mark without a hit (`Pattern::markAlone`). Both are opt-in: Deadfall, Caltrop and Springald pass their step tests and their windows are the same to the pixel.
+- The bronze was reworked after the first preview's was too noisy: 400 ringing tones in place of 74 and far less noise above them.
+- Checked with test programs: 22 cases match the preview's engine, 240 random walls gave no bad sample and none was silent, hide is in tune within 2 cents from 44.1 to 192 kHz, a pattern sounds exactly like its MIDI notes, and every part of the window answered when it was clicked and dragged (Linux). One bronze shield is light; five that ring at once take about 14 % of a core at 48 kHz and 27 % at 96 kHz. Not opened in Windows or a DAW yet.
 
 ### Springald 0.1.0 (2026-12-23): new plugin, a bolt thrower for bass, chords and plucks
 - The tuned partner of Deadfall and Caltrop. Four strings are drawn back and let go, and the note sounds while its bolt is in the air (Range). Lands stops it dead in straw, oak, iron or a bell.

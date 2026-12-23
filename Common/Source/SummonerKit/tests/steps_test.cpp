@@ -53,5 +53,10 @@ int main()
         int wrong = 0; for (size_t i = 0; i < r.on.size(); ++i) if (r.on[i].h.note != want[i % 4]) ++wrong; for (size_t i = 0; i < r.off.size(); ++i) if (r.off[i].note != want[i % 4]) ++wrong; check (r.on.size() == 4 && wrong == 0, "tuned: each step plays its own note and lets go of that one", wrong);
         Pattern a, b, c; a.tuned = b.tuned = true; a.scale = 4; a.note = 33; for (int i = 0; i < 32; ++i) { a.on[i] = R (0, 1); a.row[i] = (std::uint8_t) R (0, 14); } b.load (a.save()); check (a.save() == b.save() && b.scale == 4 && b.noteOf (3) == a.noteOf (3), "tuned: save and load");
         c.load (a.save()); check (c.note == 33 && c.on[5] == a.on[5], "a plain pattern reads a tuned one"); a.load (plain.save()); check (a.scale == 0 && a.row[9] == 0 && a.note == 40, "and a tuned one a plain one"); b.load ("steps1;16;3;0;36;1;0;1:100;tune1;9;99,,-3"); check (b.scale < kScales && b.row[0] < kRows, "tuned: nonsense is held in range"); }
+    {   // voices: a row is one of the engine's own sounds, and a mark may stand alone
+        Run r; r.p.tuned = true; r.p.voices = 5; r.p.markAlone = true; r.p.note = 36; r.p.on[0] = r.p.on[8] = 1; r.p.row[8] = 4; r.p.mark[4] = r.p.mark[8] = 1; for (int b = 0; b < 190; ++b) r.block (480);
+        check (r.on.size() == 3 && r.on[0].h.note == 36 && r.on[0].h.on && ! r.on[0].h.mark && ! r.on[1].h.on && r.on[1].h.mark && r.on[1].h.step == 4 && r.on[2].h.note == 40 && r.on[2].h.on && r.on[2].h.mark, "voices: the row picks the sound, a mark plays by itself", (double) r.on.size());
+        Pattern a, b; for (auto* q : { &a, &b }) { q->tuned = true; q->voices = 5; q->markAlone = true; } a.mark[3] = 1; a.on[7] = 1; a.row[7] = 3; b.load (a.save()); check (a.save() == b.save() && ! b.empty() && b.noteOf (7) == 39, "voices: save and load"); b.load ("steps1;16;3;0;36;1;0;1:100;tune1;0;9"); check (b.row[0] == 4, "voices: a row outside is held in range", b.row[0]);
+        Pattern m; m.mark[3] = 1; check (m.empty() && ! m.plays (3), "without markAlone a mark alone still plays nothing"); }
     std::printf ("%d failed\n", fails); return fails;
 }

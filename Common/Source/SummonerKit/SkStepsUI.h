@@ -10,6 +10,10 @@
 //   a tuned pattern (SkSteps.h) also gets the Scale and shows each step's note; the wheel over a step moves it along the scale.
 //   strip.ownPattern = [this] { ... };   fills the pattern with the preset's own: it is in the Edit menu, and Play uses it when the pattern is empty
 //
+//   a pattern with voices (Pattern::voices, Testudo) shows the voice's number on a step and has a button for the voice the next step gets:
+//   strip.voiceName = "Shield";   strip.pen = 2;   strip.onPen = [] (int voice) { ... };   the wheel over a step moves it to another voice.
+//   strip.drawMark draws the second state in the plugin's own way. With Pattern::markAlone a Shift-click marks a step without switching it on.
+//
 // Click a step to switch it, drag to paint, right-drag to clear. Drag across the sliders to draw velocities; the wheel moves one; a
 // double click puts it back. Everything the strip changes is saved with the project, not in presets.
 
@@ -26,6 +30,7 @@ namespace sk { namespace steps
         std::function<juce::String (int)> noteName = [] (int n) { return juce::MidiMessage::getMidiNoteName (n, true, true, 3); };
 
         std::function<void()> ownPattern;
+        juce::String voiceName = "Voice"; int pen = 0; std::function<void (int)> onPen; std::function<void (juce::Graphics&, juce::Rectangle<float>, bool on, float alpha)> drawMark;
 
         Strip (SkProcessorBase& p, Pattern& q) : proc (p), pat (q) { startTimerHz (30); }
         ~Strip() override { stopTimer(); }
@@ -44,7 +49,8 @@ namespace sk { namespace steps
                 case cRate:  return "How long a step is. Click for the next one, right-click for the list.";
                 case cSwing: return "Drag up or down. Every second step comes later: 67 is a triplet feel, 100 half a step.";
                 case cSteps: return "How many steps before the pattern starts again, 1 to 32. Drag up or down.";
-                case cScale: return "The scale the steps climb. Click for the next one.";
+                case cScale: if (pat.voices > 0) return voiceName + " " + juce::String (pen + 1) + " goes on the next step you switch on. Click for the next one. The wheel over a step moves it to another.";
+                             return "The scale the steps climb. Click for the next one.";
                 case cKey:   if (pat.tuned) return "The key: the note the bottom row plays. Drag to move the whole pattern up or down.";
                              return "The note the pattern plays: the last key you pressed in this window. Drag to change it.";
                 case cEdit:  return "Clear, fill, shift and undo.";
@@ -75,7 +81,7 @@ namespace sk { namespace steps
                 else { juce::Path t; t.addTriangle (c.x - 3.0f, c.y - 4.5f, c.x - 3.0f, c.y + 4.5f, c.x + 4.5f, c.y); g.fillPath (t); }
             }
             text (cHost, "With host", {}, pat.withHost.load()); text (cRate, "Step", rateName (pat.rate.load()), false); text (cSwing, "Swing", juce::String (pat.swing.load()), false);
-            text (cSteps, "Steps", juce::String (len), false); text (cKey, "Key", noteName (pat.note.load()), false); text (cEdit, "Edit", {}, false); if (pat.tuned) text (cScale, scaleAt (pat.scale.load()).name, {}, false);
+            text (cSteps, "Steps", juce::String (len), false); if (pat.voices <= 0) text (cKey, "Key", noteName (pat.note.load()), false); text (cEdit, "Edit", {}, false); if (pat.voices > 0) text (cScale, voiceName, juce::String (pen + 1), false); else if (pat.tuned) text (cScale, scaleAt (pat.scale.load()).name, {}, false);
 
             // the steps, in fours that change colour, and the sliders under them
             for (int i = 0; i < n; ++i)
@@ -86,9 +92,11 @@ namespace sk { namespace steps
                 if (playing && in) rite::glow (g, r.getCentre(), r.getWidth() * 0.95f, P.glow, on ? 0.55f : 0.25f);
                 g.setGradientFill (juce::ColourGradient (body.brighter (on ? 0.25f : 0.1f).withMultipliedAlpha (a), r.getX(), r.getY(), body.darker (0.25f).withMultipliedAlpha (a), r.getX(), r.getBottom(), false)); g.fillRoundedRectangle (r, 2.5f);
                 g.setColour ((playing ? P.accent2 : on ? P.accent2.withAlpha (0.55f) : hoverStep == i ? P.accent : P.bg.brighter (0.05f)).withMultipliedAlpha (a)); g.drawRoundedRectangle (r.reduced (0.5f), 2.5f, playing ? 1.5f : 1.0f);
-                if (pat.tuned && on) { g.setColour (P.bg.withAlpha (0.85f * a)); g.setFont (rite::mono (n > 16 ? 6.5f : 8.5f)); g.drawText (noteName (pat.noteOf (i)), r.expanded (2.0f, 0.0f), juce::Justification::centred, false); }
+                if (pat.voices > 0 && on) { g.setColour (P.bg.withAlpha (0.9f * a)); g.setFont (rite::cinzel (n > 16 ? 9.5f : 12.0f)); g.drawText (juce::String (pat.row[i].load() + 1), r, juce::Justification::centred, false); }
+                else if (pat.tuned && on) { g.setColour (P.bg.withAlpha (0.85f * a)); g.setFont (rite::mono (n > 16 ? 6.5f : 8.5f)); g.drawText (noteName (pat.noteOf (i)), r.expanded (2.0f, 0.0f), juce::Justification::centred, false); }
                 if (i % 4 == 0 && ! on) { g.setColour (P.dim.withAlpha (0.7f * a)); g.setFont (rite::mono (8.0f)); g.drawText (juce::String (i + 1), r, juce::Justification::centred, false); }
-                if (pat.mark[i].load() && markName.isNotEmpty()) { const float d = juce::jmin (9.0f, r.getWidth() * 0.5f); g.setColour ((on ? P.ink : P.dim).withMultipliedAlpha (a)); g.drawEllipse (juce::Rectangle<float> (d, d).withCentre (r.getCentre()), 1.5f); }
+                if (pat.mark[i].load() && drawMark) drawMark (g, r, on, a);
+                else if (pat.mark[i].load() && markName.isNotEmpty()) { const float d = juce::jmin (9.0f, r.getWidth() * 0.5f); g.setColour ((on ? P.ink : P.dim).withMultipliedAlpha (a)); g.drawEllipse (juce::Rectangle<float> (d, d).withCentre (r.getCentre()), 1.5f); }
 
                 const auto track = s.withSizeKeepingCentre (juce::jlimit (4.0f, 8.0f, s.getWidth() * 0.32f), s.getHeight()); const float y = track.getBottom() - track.getHeight() * v;
                 g.setColour (P.bg.brighter (0.08f).withMultipliedAlpha (a)); g.fillRoundedRectangle (track, 2.0f); g.setColour (P.line.withMultipliedAlpha (a)); g.drawRoundedRectangle (track.reduced (0.25f), 2.0f, 0.8f);
@@ -119,6 +127,7 @@ namespace sk { namespace steps
                 downValue = c == cSwing ? pat.swing.load() : c == cSteps ? pat.length.load() : pat.note.load(); dragCell = c;
                 if (c == cSwing || c == cSteps || c == cKey) drag = dCell;
                 else if (c == cPlay) { if (! pat.play.load() && pat.empty() && ownPattern) { ownPattern(); dirty = true; } pat.play.store (! pat.play.load()); }
+                else if (c == cScale && pat.voices > 0) { pen = (pen + 1) % pat.voices; if (onPen) onPen (pen); }
                 else if (c == cScale) { pat.scale.store ((pat.scale.load() + 1) % kScales); dirty = true; }
                 else if (c == cHost) { pat.withHost.store (! pat.withHost.load()); dirty = true; }
                 else if (c == cRate) { if (e.mods.isPopupMenu()) rateMenu(); else { pat.rate.store ((pat.rate.load() + 1) % kRates); dirty = true; } }
@@ -127,7 +136,7 @@ namespace sk { namespace steps
             }
             if (e.position.y >= kSlidersY) { drag = dSlider; sliderTo (e.position, e.position); return; }
             const int i = stepAt (e.position.x); if (i < 0 || i >= pat.length.load()) return;
-            if (e.mods.isShiftDown() && markName.isNotEmpty()) { pat.mark[i].store (pat.mark[i].load() ? 0 : 1); if (pat.mark[i].load()) pat.on[i].store (1); dirty = true; repaint(); return; }
+            if (e.mods.isShiftDown() && markName.isNotEmpty()) { pat.mark[i].store (pat.mark[i].load() ? 0 : 1); if (pat.mark[i].load() && ! pat.markAlone) pat.on[i].store (1); dirty = true; repaint(); return; }
             drag = dPaint; painting = ! e.mods.isPopupMenu() && pat.on[i].load() == 0; setStep (i);
         }
         void mouseDrag (const juce::MouseEvent& e) override
@@ -156,7 +165,7 @@ namespace sk { namespace steps
         {
             const float d = w.isReversed ? -w.deltaY : w.deltaY; const int c = cellAt (e.position), i = stepAt (e.position.x); if (std::abs (d) < 0.001f || drag != dNone) return;
             const int by = d > 0.0f ? 1 : -1; const auto was = pat.save();
-            if (c < 0 && i >= 0 && pat.tuned && e.position.y < kSlidersY) { if (t0Wheel()) return; pat.row[i].store ((std::uint8_t) juce::jlimit (0, kRows - 1, (int) pat.row[i].load() + by)); }
+            if (c < 0 && i >= 0 && pat.tuned && e.position.y < kSlidersY) { if (t0Wheel()) return; pat.row[i].store ((std::uint8_t) juce::jlimit (0, pat.rows() - 1, (int) pat.row[i].load() + by)); }
             else if (c < 0 && i >= 0) pat.velocity[i].store ((std::uint8_t) juce::jlimit (1, 127, (int) pat.velocity[i].load() + by * 5));
             else if (c == cSwing) pat.swing.store (juce::jlimit (0, 100, pat.swing.load() + by * 2));
             else return;
@@ -176,9 +185,10 @@ namespace sk { namespace steps
         juce::Rectangle<float> cell (int c) const
         {
             static const float plain[] = { 34, 82, 84, 84, 80, 84, 48 }, wide[] = { 30, 74, 72, 74, 68, 66, 42, 74 }; static const int order[] = { cPlay, cHost, cRate, cSwing, cSteps, cKey, cScale, cEdit };   // (a tuned pattern has one more)
-            if (! pat.tuned && c == cScale) return {};
-            const float* w = pat.tuned ? wide : plain; const int n = pat.tuned ? 8 : 7; float sum = 0.0f, x = 0.0f; for (int i = 0; i < n; ++i) sum += w[i];
-            const float k = ((float) getWidth() - 6.0f * (float) (n - 1)) / sum; for (int q : order) { if (q == c) break; if (q != cScale || pat.tuned) x += w[q] * k + 6.0f; }
+            if ((! pat.tuned && c == cScale) || (pat.voices > 0 && c == cKey)) return {};
+            static const float voiced[] = { 34, 82, 80, 84, 80, 0, 48, 92 };           // (voices have no key: the engine's own keys play them)
+            const float* w = pat.voices > 0 ? voiced : pat.tuned ? wide : plain; const int n = pat.voices > 0 ? 7 : pat.tuned ? 8 : 7, m = pat.tuned ? 8 : 7; float sum = 0.0f, x = 0.0f; for (int i = 0; i < m; ++i) sum += w[i];
+            const float k = ((float) getWidth() - 6.0f * (float) (n - 1)) / sum; for (int q : order) { if (q == c) break; if ((q != cScale || pat.tuned) && (q != cKey || pat.voices <= 0)) x += w[q] * k + 6.0f; }
             return { x, 0.0f, w[c] * k, 18.0f };
         }
 
@@ -195,7 +205,7 @@ namespace sk { namespace steps
         int cellAt (juce::Point<float> p) const { if (p.y < 20.0f) for (int c = 0; c < kCells; ++c) if (cell (c).contains (p)) return c; return p.y < (float) kStepsY - 3.0f ? (int) kCells : -1; }
         int stepAt (float x) const { const int n = shownSteps(); for (int i = 0; i < n; ++i) if (x < column (i).getRight() + 2.5f) return i; return n - 1; }
 
-        void setStep (int i) { if (i < pat.length.load() && (pat.on[i].load() != 0) != painting) { pat.on[i].store (painting ? 1 : 0); if (! painting) pat.mark[i].store (0); dirty = true; repaint(); } }
+        void setStep (int i) { if (i < pat.length.load() && (pat.on[i].load() != 0) != painting) { pat.on[i].store (painting ? 1 : 0); if (! painting && ! pat.markAlone) pat.mark[i].store (0); if (painting && pat.voices > 0) pat.row[i].store ((std::uint8_t) juce::jlimit (0, pat.voices - 1, pen)); dirty = true; repaint(); } }
         void sliderTo (juce::Point<float> a, juce::Point<float> b)
         {
             const int ia = stepAt (a.x), ib = stepAt (b.x), lo = juce::jmin (ia, ib), hi = juce::jmax (ia, ib);
@@ -216,7 +226,7 @@ namespace sk { namespace steps
         {
             juce::PopupMenu m; m.addItem (1, "Undo", ! history.empty()); m.addSeparator();
             m.addItem (2, "Fill every 2 steps"); m.addItem (3, "Fill every 4 steps"); m.addItem (4, "Fill every 8 steps"); m.addSeparator();
-            m.addItem (5, "Shift left"); m.addItem (6, "Shift right"); m.addItem (7, "Vary the velocities"); m.addItem (8, "Reset the velocities"); m.addSeparator(); if (ownPattern) m.addItem (10, "The preset's own pattern"); if (pat.tuned) m.addItem (11, "Vary the notes"); m.addItem (9, "Clear");
+            m.addItem (5, "Shift left"); m.addItem (6, "Shift right"); m.addItem (7, "Vary the velocities"); m.addItem (8, "Reset the velocities"); m.addSeparator(); if (ownPattern) m.addItem (10, "The preset's own pattern"); if (pat.tuned) m.addItem (11, pat.voices > 0 ? "Vary the " + voiceName.toLowerCase() + "s" : juce::String ("Vary the notes")); m.addItem (9, "Clear");
             show (m, cEdit, [this] (int r)
             {
                 if (r == 1) { undo(); return; }
@@ -231,7 +241,7 @@ namespace sk { namespace steps
                 if (r == 8) for (int i = 0; i < n; ++i) pat.velocity[i].store (kDefaultVelocity);
                 if (r == 9) pat.clear();
                 if (r == 10 && ownPattern) ownPattern();
-                if (r == 11) for (int i = 0; i < n; ++i) if (pat.on[i].load() && i > 0) pat.row[i].store ((std::uint8_t) juce::jlimit (0, kRows - 1, (int) pat.row[i].load() + juce::Random::getSystemRandom().nextInt (5) - 2));
+                if (r == 11) for (int i = 0; i < n; ++i) if (pat.on[i].load() && i > 0) pat.row[i].store ((std::uint8_t) juce::jlimit (0, pat.rows() - 1, (int) pat.row[i].load() + juce::Random::getSystemRandom().nextInt (5) - 2));
                 remember(); changed(); repaint();
             });
         }

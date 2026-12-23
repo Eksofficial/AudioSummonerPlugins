@@ -76,6 +76,10 @@ on:
         description: '103. Springald'
         type: boolean
         default: false
+      testudo:
+        description: '104. Testudo'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -219,5 +223,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Springald
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  testudo:
+    if: ${{ inputs.testudo }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Testudo
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
