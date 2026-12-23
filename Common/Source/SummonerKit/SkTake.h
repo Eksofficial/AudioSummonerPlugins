@@ -15,8 +15,8 @@ namespace sk
         // How many samples of near-silence x has at its start (or, fromEnd, at its end), in 2.5 ms steps: under -54 dB of
         // the peak, or within 6 dB of the track's noise floor (floorPow: its mean square, 0 = not known). A lone blip (up
         // to 20 ms long, 24 dB or more under the peak, with 150 ms of silence between it and the rest) counts as silence.
-        // r: the right channel, or null for a mono sound.
-        inline int silentEdge (const float* l, const float* r, int n, double peak, double floorPow, double sr, bool fromEnd)
+        // r: the right channel, or null for a mono sound. dropBlips false: a blip is sound (a file somebody chose).
+        inline int silentEdge (const float* l, const float* r, int n, double peak, double floorPow, double sr, bool fromEnd, bool dropBlips = true)
         {
             if (r == nullptr) r = l;
             const int B = std::max (16, (int) (0.0025 * sr)), blocks = n / B;
@@ -37,6 +37,7 @@ namespace sk
             int b = 0;
             while (b < blocks && ! loud (b)) ++b;
             if (b >= blocks) return 0;   // nothing stands out: leave it alone
+            if (! dropBlips) return b * B;
             for (;;)
             {
                 int end = b, k = b;      // the first run of sound: up to its last loud step before a long gap
@@ -59,13 +60,14 @@ namespace sk
 
         // Cuts the near-silence at both ends (5 ms stay before the sound, 20 ms after it) and fades those pads, so an
         // attack is untouched; only a sound that starts or stops in the middle is faded itself. In place; returns the new
-        // length. startFaded: the first samples already have their fade, so an untrimmed start gets no second one.
-        inline int tidy (float* l, float* r, int n, double peak, double floorPow, double sr, bool startFaded)
+        // length. startFaded: the first samples already have their fade, so an untrimmed start gets no second one
+        // (or: leave the start of a file that begins hard on its first sample).
+        inline int tidy (float* l, float* r, int n, double peak, double floorPow, double sr, bool startFaded, bool dropBlips = true)
         {
             if (n < 64) return n;
             const int padIn = (int) (0.005 * sr), padOut = (int) (0.02 * sr);
-            int first = std::max (0, silentEdge (l, r, n, peak, floorPow, sr, false) - padIn);
-            const int last = std::min (n, n - silentEdge (l, r, n, peak, floorPow, sr, true) + padOut);
+            int first = std::max (0, silentEdge (l, r, n, peak, floorPow, sr, false, dropBlips) - padIn);
+            const int last = std::min (n, n - silentEdge (l, r, n, peak, floorPow, sr, true, dropBlips) + padOut);
             int len = last - first;
             if (len < 64) { first = 0; len = n; }
             for (float* x : { l, r })

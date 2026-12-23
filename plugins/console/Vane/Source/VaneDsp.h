@@ -95,7 +95,7 @@ namespace vne
             sr = sampleRate;
             for (auto& f : filt) f.prepare (sr);
             for (auto& f : filtOld) f.prepare (sr);                                       // its delay lines too: the first change of Filter allocated them on the audio thread
-            cap = (int) (kMaxSeconds * sr); mAudio.assign ((size_t) (SLOTS * cap), 0.0f); mMeta.assign ((size_t) (SLOTS * 3), 0.0f); capture.prepare (sr, 6.0); bin.prepare (sr);
+            cap = (int) (kMaxSeconds * sr); mAudio.assign ((size_t) (SLOTS * cap), 0.0f); mMeta.assign ((size_t) (SLOTS * 3), 0.0f); capture.prepare (sr, 6.0); capture.setTidy (true); bin.prepare (sr);
             for (auto* l : { &lim[0], &lim[1], &lim[2], &lim[3] }) { l->prepare (sr, 1.5, 80.0, true); } pvLim.prepare (sr, 1.5, 80.0, true);
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
             // 1.21.0: big enough for the longest delay the settings allow (Closest 60 m, Reach 85, Doppler 300 %: about 5.5 s); it was 2 s, so far flights were clamped
@@ -217,7 +217,7 @@ namespace vne
         {
             const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
             slotsUsed = n; sinceT += 1.0;
-            if ((capture.armed || capture.recording) && capture.process (0.5 * (in[0] + (n >= 2 ? in[1] : in[0])), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
+            if (capture.process (0.5 * (in[0] + (n >= 2 ? in[1] : in[0])), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
             if ((tick++ & 7) == 0) update (n);
             // a stereo source on a surround track (or on a stereo track with BIN: virtual 7.1): the other speakers get no input at all, so the filter
             // would have nothing to move round the room. When they have been silent for half a second the left and right are fed to every speaker

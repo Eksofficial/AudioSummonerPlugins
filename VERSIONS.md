@@ -26,10 +26,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.7.3 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.8.5 | Castbound | 1.20.1 |
+| Upmix71 | 2.8.5 | Castbound | 1.21.0 |
 | Matterize | 1.14.4 | Leviathan | 1.14.0 |
 | Warband | 2.4.0 | Loot | 2.11.0 |
-| Beastiary | 1.36.4 | Lich | 3.8.2 |
+| Beastiary | 1.36.4 | Lich | 3.9.0 |
 | Siegecraft | 2.14.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.14.2 |
@@ -40,13 +40,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.10.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.16.0 |
-| Legion | 3.8.0 | Corruption | 1.16.4 |
+| Legion | 3.8.0 | Corruption | 1.17.0 |
 | Inferno | 1.6.0 | Congregation | 1.17.2 |
-| Liturgy | 1.19.1 | Ono | 1.13.2 |
-| Harbinger (retired) | 1.24.3 | Grindstone | 1.17.5 |
-| | | Tongues | 1.14.2 |
-| | | Ouroboros | 1.20.6 |
-| | | Farcall | 3.4.1 |
+| Liturgy | 1.19.1 | Ono | 1.14.0 |
+| Harbinger (retired) | 1.24.3 | Grindstone | 1.18.0 |
+| | | Tongues | 1.15.0 |
+| | | Ouroboros | 1.21.0 |
+| | | Farcall | 3.5.0 |
 | | | Changeling | 1.17.1 |
 | | | Wayfarer | 1.13.3 |
 | | | Alembic | 1.3.1 |
@@ -59,17 +59,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Exorcist | 2.4.0 |
 | | | Herald | 1.9.1 |
 | | | Coven | 1.10.1 |
-| | | Masquerade | 2.4.0 |
+| | | Masquerade | 2.5.0 |
 | | | Aether | 1.22.3 |
 | | | Reaver | 2.4.2 |
-| | | Revenant | 2.4.2 |
+| | | Revenant | 2.5.0 |
 | | | Slumber | 0.19.1 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.9.2 |
 | | | Hallmark | 1.7.3 |
 | | | BellOfSilence | 1.8.1 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.26.1 |
+| | | Temper | 2.27.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -85,12 +85,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Biome | 1.4.2 |
 | | | Colosseum | 0.1.0 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.5.3 |
-| | | Horizon | 1.4.2 |
-| | | Reach | 1.4.2 |
+| | | Starchaser | 1.6.0 |
+| | | Horizon | 1.5.0 |
+| | | Reach | 1.5.0 |
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 2.31.1 |
-| | | Vane | 1.24.2 |
+| | | Vane | 1.25.0 |
 | | | Chantry | 1.30.2 |
 | | | Reckoner | 1.26.2 |
 | | | Nimbus | 1.23.1 |
@@ -106,13 +106,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Forged | 0.7.3 |
 | | | Pestilence | 0.7.3 |
 | | | Carrion | 0.8.3 |
-| | | Blinkstep | 0.5.1 |
+| | | Blinkstep | 0.6.0 |
 | | | Crema | 1.1.2 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.5.3 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
-| | | Effigy | 0.2.2 |
+| | | Effigy | 0.3.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -123,6 +123,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### ARM INPUT trims itself, does not click and works on a noisy track (2026-12-23): Temper 2.27.0, Revenant 2.5.0, Masquerade 2.5.0, Corruption 1.17.0, Ouroboros 1.21.0, Tongues 1.15.0, Farcall 3.5.0, Ono 1.14.0, Grindstone 1.18.0, Effigy 0.3.0, Horizon 1.5.0, Starchaser 1.6.0, Blinkstep 0.6.0, Reach 1.5.0, Castbound 1.21.0, Lich 3.9.0, Vane 1.25.0
+The shared recorder (`SkCapture.h`) has a clean mode, `setTidy (true)`, now on in these 17 plugins; without it the recorder is bit-identical to before.
+- **Silence:** both ends of a take are trimmed (`SkTake.h`: under -54 dB of its peak; 5 ms stay before the sound, 20 ms after it) and faded there. About 0.35 s of silence used to stay after every sound.
+- **Noisy tracks:** the recorder always listens and learns the track's noise. A take starts on a sound that stands above it and ends when it is back down to it. Before, noise at -50 dB could keep a take from ever ending, and at -42 dB arming recorded the noise at once, up to the limit.
+- **A lone quiet tick** (under 20 ms, under -30 dB) still becomes the sound, but the recorder stays armed, so the sound you meant replaces it.
+- Arming in the middle of a sound no longer clicks (-18 dB before, -104 now).
+- Sounds already in a session stay as they were recorded. Tests: `Common/Source/SummonerKit/tests/capture_test.cpp`.
 
 ### GoblinGate 1.15.0, Loot 2.11.0 (2026-12-23): recordings trim themselves and do not click
 - **Goblin Gate:** ARM INPUT cuts the silence at both ends of a take and fades them outside the sound, by the rules of Sir Longbody 1.16.0 (now in the kit: `SkTake.h`). Over a loud noise floor (-50 dB and up) it no longer keeps up to a second of noise after the sound. Dropped files are still not trimmed.
