@@ -51,8 +51,9 @@ struct Players {                      // chord player > arpeggiator > note routi
     struct Out { int type; int ch, note; float velocity; int offset; std::uint8_t layerMask; bool slide; float lengthSamples; };
     int block (const State&, const float* host, int n, Out* out, int cap);              // events of the next n samples, in order
 };
-struct Fx {                           // the ten effects in three lanes; 8 channels, linked detectors
-    void prepare (double sr);  void reset();
+struct Effects {                      // the ten effects in three lanes; 8 channels, linked detectors (enum Fx names them, so the class cannot be Fx)
+    void prepare (double sr);  void seed (std::uint32_t);  void reset();      // seed before reset
+    void note (int note, bool down);                                          // every note on and off (Tape stop's key)
     void process (float* const ch[8], int numCh, const float* const keyL[8], const float* const keyR[8], const State&, const float* host, double bpm, double ppq, int n);
     void fillView (View&) const;
 };
@@ -75,7 +76,32 @@ struct Dsp { /* the kit's contract, plus: */ void restart();  void setState (con
 | Idol | sync: off, 2 to 1 | ring | FM 2 to 1 % | start phase | - | - |
 | Witness | mode: keys, slices, drums | play: forward, reverse, ping-pong | loop on | robin: off, turn, random | - | - |
 
+Further option slots (there are ten; 7 to 10 are written by number): Codex 7 = amount of the second warp in % (100 = full; 0 with a second warp chosen counts as 50). Flame 7 to 10 = Fine of operators 1 to 4, -100 to +100 ct.
+Codex table 99 = drawn by hand, 100 = cut from the sound. Flame operator envelope time = 10 x^3 s; a fixed pitch is Ratio x 100 Hz. Witness slices start at key 36, 16 equal ones when none are set. A tie FM value of 1.0 is 8 radians.
+Strings bowed, lips and flute have their own first six dials: `dialInfo (engine, d, mode)` with mode = option 1.
 A zero is always the plain, useful default. (Relic odd and even: 0 means 100 %, stored as what is taken away.)
+
+## Effect options (`fxS (f, vA..vC)`) and what the window draws
+| Effect | vA | vB | vC | fxA | fxB | fxPos |
+|---|---|---|---|---|---|---|
+| Drive | Tape, Tube, Transformer, Soft clip, Hard clip, Diode, Fold, Rectify, Fuzz, Crush | 0 = 4x, 1 = 8x, 2 = 1x | match level: 0 on, 1 off | last 256 samples in | the same out | input peak |
+| Chorus | ensemble, flanger, comb | - | - | [0-7] left, [8-15] right voice delay / 66 ms | [0-7] level, [8-15] detune / 50 ct | LFO phase |
+| Transient | full, lows, mids, highs | left and right, mid | soft clip | gain history, 0.5 = 0 dB, +-18 dB | level history, -60..0 dB | gain now |
+| EQ | analyser: before, after, both | hear band alone: 0 off, 1-8 | - | spectrum before | spectrum after | soloed band |
+| Compressor | key: 0 itself, 1-8 a layer | - | - | reduction history, 1 = 24 dB | detector history, -60..0 dB | reduction / 24 dB |
+| Tape stop | button: 1 while pressed | by itself: off, 1, 2, 4 bars | key: 0 none, n = note 23 + n | speed history | level history | speed |
+| Delay | clean, tape, dark, crushed | 0 synced, 1 free (`Effects::delayMs`) | ping-pong | line i at [4i]: seconds, echo peak, pan, level | wet history | ducking gain |
+| Grain | freeze | - | - | grain i at [4i]: age / 4 s, pan, envelope, ratio | recording's level | grains / 64 |
+| Afterimage | hold | - | - | held tones | incoming spectrum | tones / 96 |
+| Reverb | hall, room, plate, cave, spring | - | - | tail history, -72..0 dB | tail spectrum | wet peak |
+
+A history is 256 points over 4 s, newest last; a spectrum 256 log steps, 20 Hz to 20 kHz, -90..0 dB as 0..1. Curves come from the engine's own `driveCurve`, `compOut`, `eqResponse`, `eqSlope`, `reverbDecay`.
+
+## Rules between the window, the players and the filters
+- Dropping an LFO, random or key source on a dial sets `both`; a row on an engine's dial or option sets `engine`. Picking a filter type sets its fourth dial to that type's start value (`flt::ownInfo`; 50 % where it is a Size).
+- Choosing Parallel or Left, right turns on "To filter 2" for every layer that goes to filter 1; Series turns it off again for those that go to both. One undo step.
+- A hand-set arpeggiator step plays as drawn when the lowest held key is C3 and moves with that key. Strum is the time of the whole strum. A key outside the scale plays the chord of the scale note below. Split divides C1 to C6 equally unless a layer has its own key limits. Lane locks only protect against randomising.
+- Envelope cursor x is stage + progress (0..6) with dials, or the drawn curve's own x. A drawn envelope's last point is the end of the release; a held note waits at the one before.
 
 ## The look: what changed from the brief
 - Colours only through `Theme` tokens. Lilac = selected or on (page, tab, segment, button, lamp), on every page. Cream = an ordinary value: effects, both filters, macros, main meter. Modulator panels use their family colour. **A layer's colour belongs to its slot number, not its engine.** The engine picker and browser show engines by name and picture, uncoloured. Gold never marks a value.

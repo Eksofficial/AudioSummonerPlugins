@@ -12,7 +12,7 @@
 namespace cnc
 {
     constexpr int kBlock = 32;          // samples: the block of ties, at every sample rate
-    constexpr int kLayers = 8, kTies = 16, kMaxVoices = 32, kDials = 12, kOpts = 6, kRows = 64;
+    constexpr int kLayers = 8, kTies = 16, kMaxVoices = 32, kDials = 12, kOpts = 10, kRows = 64;
     constexpr int kBands = 24;          // the Vocode fallback's bands, 80 Hz to 12 kHz, log spaced
 
     enum Engine { eRelic, eCodex, eDust, eIron, eStrings, eBreath, eChoir, eFlame, eIdol, eWitness, kEngines, eEmpty = kEngines };
@@ -26,7 +26,8 @@ namespace cnc
         double sr = 48000.0, rootHz = 0.0;   // rootHz 0 = unknown
         std::vector<float> L, R;        // R empty = mono
         std::uint64_t id = 0;           // content hash
-        std::shared_ptr<const void> analysis;   // Relic: partials; Codex: tables; built off thread, type private to the engine
+        std::shared_ptr<const void> analysis;   // Relic: partials; Codex: tables; built off thread, type private to the engine (Relic's own)
+        std::shared_ptr<const void> codexTable, witnessAux;   // Codex: the table cut from it; Witness: its helper data
     };
 
     struct CurvePt { float x = 0, y = 0, bend = 0; };   // x, y 0..1; bend -1..1 shapes the segment that starts here
@@ -44,7 +45,7 @@ namespace cnc
         std::vector<float> slices;                              // Witness: 0..1 positions
     };
 
-    struct NoteInfo { int note = 60; float velocity = 1, hz = 261.63f; float random = 0; bool legato = false; int unison = 0, unisonCount = 1; };
+    struct NoteInfo { int note = 60; float velocity = 1, hz = 261.63f; float random = 0; bool legato = false; int unison = 0, unisonCount = 1; int turn = 0; };   // turn: how many notes this layer has started since restart (round robin)
 
     struct SpiritBlock                  // one layer, one voice, kBlock samples
     {

@@ -3,3 +3,7 @@
 file(GLOB _conclave_src CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/Source/*.h ${CMAKE_CURRENT_LIST_DIR}/Source/*.cpp)
 summoner_add_instrument(Conclave Cncv "Instrument|Synth" ${_conclave_src})
 target_include_directories(Conclave PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../Ashes/Source ${CMAKE_CURRENT_LIST_DIR}/../Gurdy/Source ${CMAKE_CURRENT_LIST_DIR}/../Forged/Source)
+# IBM Plex Sans Condensed (SIL OFL, Common/Fonts/OFL-IBMPlex.txt), for this window only. The name <Plugin>Assets is what tools/screenshots links.
+juce_add_binary_data(ConclaveAssets HEADER_NAME ConclaveFonts.h NAMESPACE ConclaveFonts
+    SOURCES ${CMAKE_CURRENT_LIST_DIR}/../../../Common/Fonts/IBMPlexSansCondensed-Regular.ttf ${CMAKE_CURRENT_LIST_DIR}/../../../Common/Fonts/IBMPlexSansCondensed-Medium.ttf ${CMAKE_CURRENT_LIST_DIR}/../../../Common/Fonts/IBMPlexSansCondensed-SemiBold.ttf)
+target_link_libraries(Conclave PRIVATE ConclaveAssets)

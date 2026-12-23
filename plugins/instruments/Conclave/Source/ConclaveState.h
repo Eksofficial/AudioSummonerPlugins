@@ -8,7 +8,8 @@ namespace cnc
 {
     constexpr int kStateVersion = 1;
     struct Tie { std::int8_t from = -1, to = -1, kind = tExcite; bool used() const { return from >= 0 && to >= 0 && from != to; } };
-    struct Row { std::int16_t source = mNone, via = mNone, dest = -1; bool on = false, both = false; float rise = 0, fall = 0, viaDepth = 100, low = 0, high = 100, offset = 0, bend = 0; bool drawn = false; Curve<16> curve, viaCurve; bool used() const { return source > 0 && dest >= 0; } };
+    struct Row { std::int16_t source = mNone, via = mNone, dest = -1; bool on = false, both = false; float rise = 0, fall = 0, viaDepth = 100, low = 0, high = 100, offset = 0, bend = 0; bool drawn = false, shared = false; std::int8_t engine = -1; Curve<16> curve, viaCurve; bool used() const { return source > 0 && dest >= 0; } };
+    // Row: low, high, offset, viaDepth in %; bend -1..1; rise, fall in s; shared = one smoothing for all notes; engine = the engine a dial or option row was made for (-1 = any)
     struct SeqStep { float value = 0, chance = 100, length = 100; bool slide = false; };
     struct ArpStep { std::int8_t note = -1, octave = 0, layer = 0; std::uint8_t velocity = 100, chance = 100, length = 100; bool slide = false, rest = false; };   // note -1 = follows the order
     struct Pattern { std::array<ArpStep, 64> step {}; std::array<std::uint8_t, 7> laneLen { 64,64,64,64,64,64,64 }; std::uint8_t locks = 0; };
@@ -28,6 +29,9 @@ namespace cnc
         std::array<std::int8_t, kChain> chain {}; int chainLen = 0;
         int nPath = 0; std::array<CurvePt, kPath> path {};       // mix pad, x and y -1..1
         std::array<std::uint8_t, kFx> fxOrder { 0,1,2,3,4,5,6,7,8,9 };
+        std::array<std::uint8_t, 2> fxSendAt { 10, 10 }, fxReturnAt { 10, 10 };   // Send A, B leave / return after this many entries of fxOrder; a return before its send moves up to it
+        std::int8_t fxSolo = -1;                        // the effect heard alone, -1 = none
+        bool fxBypass = false;                          // the whole chain
         int nStutter = 0; std::array<Block, kStutters> stutter {};
         std::array<std::array<std::int8_t, 7>, 7> customChord {};
         std::array<double, 128> tuning {}; int tuningNotes = 12; bool tuned = false;   // cents from 12 equal, per key

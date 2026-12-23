@@ -119,7 +119,7 @@ namespace cnc
             {
                 const auto i = "l" + n (l) + "s_"; const auto N = "L" + n (l) + " ";
                 o (i + "engine", N + "Engine", engine, l == 1 ? eIdol : eEmpty);
-                for (int k = 1; k <= kOpts; ++k) c (i + "opt" + n (k), N + "Option " + n (k), 0, 100, 0, "", 2);   // meaning per engine: docs/CONCLAVE.md
+                for (int k = 1; k <= kOpts; ++k) c (i + "opt" + n (k), N + "Option " + n (k), -100, 100, 0, "", 2);   // meaning per engine: docs/CONCLAVE.md
                 c (i + "delay", N + "Amp delay", 0, 10, 0, "s", 3, 0.5f); c (i + "hold", N + "Amp hold", 0, 10, 0, "s", 3, 0.5f); c (i + "curve", N + "Amp curve", -100, 100, 30); c (i + "vel", N + "Amp velocity", 0, 100, 55, "%");
                 b (i + "sync", N + "Amp in beats", false); b (i + "loop", N + "Amp loop", false); b (i + "f1", N + "To filter 1", true); b (i + "f2", N + "To filter 2", false); b (i + "fx", N + "To effects", false); b (i + "dir", N + "Direct", false);
                 c (i + "root", N + "Root key", 0, 127, 60); c (i + "rand", N + "Random start", 0, 100, 0, "%"); c (i + "klo", N + "Lowest key", 0, 127, 0); c (i + "khi", N + "Highest key", 0, 127, 127); c (i + "vlo", N + "Lowest velocity", 1, 127, 1); c (i + "vhi", N + "Highest velocity", 1, 127, 127);

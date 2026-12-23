@@ -48,10 +48,16 @@ namespace cnc
     inline const char* const kBreathTab[3] = { "Reed", "Lips", "Jet" };
     inline const DialInfo kLips[6] = { {"Tension",60,1200,220,"Hz",260,0},{"Opening",0.1f,5,1.4f,"mm",1,2},{"Damping",0,100,30,"%",0,0},{"Buzz",0,100,30,"%",0,0},{"Hiss",0,100,15,"%",0,0},{"Growl",0,100,0,"%",0,0} };
     inline const DialInfo kJet[6]  = { {"Width",0,100,50,"%",0,0},{"Distance",2,15,6,"mm",0,1},{"Damping",0,100,30,"%",0,0},{"Chiff",0,100,20,"%",0,0},{"Hiss",0,100,25,"%",0,0},{"Growl",0,100,0,"%",0,0} };
-    inline const DialInfo& dialInfo (int engine, int d, int breathKind = 0)
+    // Source tab by mode: bowed strings, lips and flute have their own first six
+    inline const DialInfo kBowedSrc[6] = { {"Place",0,50,12,"%",0,1},{"Force",0,100,50,"%",0,0},{"Speed",1,100,20,"cm/s",20,0},{"Rosin",0,100,50,"%",0,0},{"Pickup",0,50,25,"%",0,1},{"Body mix",0,100,60,"%",0,0} };
+    inline const DialInfo kLipsSrc[6]  = { {"Pressure",0,10,2.5f,"kPa",2.5f,2},{"Vibrato",0,100,0,"ct",0,0},{"Length",-12,12,0,"st",0,1},{"Cone",0,100,20,"%",0,0},{"Bell",10,300,110,"mm",80,0},{"Mute",0,100,0,"%",0,0} };
+    inline const DialInfo kFluteSrc[6] = { {"Pressure",0,1.6f,0.4f,"kPa",0.4f,2},{"Vibrato",0,100,10,"ct",0,0},{"Length",-12,12,0,"st",0,1},{"Cone",0,100,0,"%",0,0},{"Bell",10,300,20,"mm",80,0},{"Holes",0,7,0,"",0,0} };
+    // mode = the layer's option 1 (sOpt + 0), rounded: Strings 0 plucked, 1 bowed; Breath 0 reed, 1 lips, 2 flute; ignored by the others
+    inline const DialInfo& dialInfo (int engine, int d, int mode = 0)
     {
-        if (engine == eBreath && d >= 6 && breathKind == 1) return kLips[d - 6];
-        if (engine == eBreath && d >= 6 && breathKind == 2) return kJet[d - 6];
+        if (engine == eStrings && mode == 1 && d < 6) return kBowedSrc[d];
+        if (engine == eBreath && mode == 1) return d < 6 ? kLipsSrc[d] : kLips[d - 6];
+        if (engine == eBreath && mode == 2) return d < 6 ? kFluteSrc[d] : kJet[d - 6];
         return kDial[engine < 0 || engine >= kEngines ? 0 : engine][d];
     }
     // normalised <-> own unit; a power curve through centre at 0.5
