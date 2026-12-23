@@ -1706,12 +1706,12 @@ void AtPresets::mouseDown (const juce::MouseEvent& e)
     juce::PopupMenu m;
     // 2026-12-14 audit: 50 scenes in one flat list; now four groups (the scenes keep their order and numbers)
     static const std::pair<const char*, const char*> groupOf[] = {
-        { "Cottage and Yard", "Homes" }, { "Two Rooms and a Door", "Homes" }, { "Bathroom", "Homes" }, { "Bedroom, Carpet", "Homes" }, { "Open-Plan Loft", "Homes" },
+        { "Cottage and Yard", "Homes" }, { "Thin Motel Wall", "Homes" }, { "Two Rooms and a Door", "Homes" }, { "Bathroom", "Homes" }, { "Bedroom, Carpet", "Homes" }, { "Open-Plan Loft", "Homes" },
         { "Tavern and Kitchen", "Homes" }, { "Hallway, Flat Door Shut", "Homes" }, { "Closed Door, Next Room", "Homes" }, { "Open Door, Next Room", "Homes" },
         { "Window to the Yard", "Homes" }, { "Dry Studio (no rooms)", "Homes" }, { "Behind the Wall", "Homes" }, { "Impossible Door", "Homes" }, { "Closet off the Cathedral", "Halls" }, { "Two Doors, Two Ways", "Halls" },
-        { "Atlas (one hall)", "Halls" }, { "Cathedral Nave", "Halls" }, { "Warehouse", "Halls" }, { "Sports Hall", "Halls" }, { "Throne Room", "Halls" }, { "Pillared Hall", "Halls" },
+        { "Atlas (one hall)", "Halls" }, { "Round the Guard", "Halls" }, { "Close Voice, Stone Room", "Halls" }, { "Cathedral Nave", "Halls" }, { "Warehouse", "Halls" }, { "Sports Hall", "Halls" }, { "Throne Room", "Halls" }, { "Pillared Hall", "Halls" },
         { "Concert Hall", "Halls" }, { "Antechamber and Throne", "Halls" }, { "Cloister", "Halls" }, { "Car Park", "Halls" }, { "Subway Platform", "Halls" }, { "Elevator Shaft", "Halls" },
-        { "Courtyard Echoes", "Outdoors" }, { "Cave Mouth", "Outdoors" }, { "Street Corner", "Outdoors" }, { "Forest Clearing", "Outdoors" }, { "Canyon Shout", "Outdoors" },
+        { "Courtyard Echoes", "Outdoors" }, { "Low Cover", "Outdoors" }, { "Cave Mouth", "Outdoors" }, { "Street Corner", "Outdoors" }, { "Forest Clearing", "Outdoors" }, { "Canyon Shout", "Outdoors" },
         { "Open Field", "Outdoors" }, { "Market Square", "Outdoors" }, { "Cave System", "Outdoors" }, { "Castle Gate", "Outdoors" }, { "Mountain Pass", "Outdoors" },
         { "Rooftop", "Outdoors" }, { "City Alley", "Outdoors" }, { "Cabin in the Woods", "Outdoors" }, { "Lighthouse", "Outdoors" }, { "Greenhouse", "Outdoors" }
     };

@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.10.3 |
 | | |  |  |
-| | | Atlas | 1.27.1 |
+| | | Atlas | 1.28.0 |
 | | | Cataclysm | 2.6.1 |
 | | | Orbit | 1.5.1 |
 | | | Biome | 1.4.3 |
@@ -108,7 +108,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Pestilence | 0.7.3 |
 | | | Carrion | 0.8.3 |
 | | | Blinkstep | 0.7.1 |
-| | | Crema | 2.0.0 |
+| | | Crema | 2.1.0 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
@@ -122,13 +122,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
-| Masonry | 1.25.2 | | |
-| Hollow | 1.24.3 | | |
+| Masonry | 1.26.0 | | |
+| Hollow | 1.25.0 | | |
 | Pan71 | 1.13.2 | Sieve | 1.14.2 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Crema 2.1.0, Atlas 1.28.0, Masonry 1.26.0, Hollow 1.25.0 (2026-12-23): presets for the newer settings
+- All added at the end of each list: the old presets keep their numbers and values.
+- **Crema**: six presets that move the bands' Up and Down lines: Whisper Lift, Room Behind the Drums, Hold the Boom, Tame the Harsh Top, Footstep Detail, Trailer Slab.
+- **Atlas**: six scenes: Bank Vault (metal door, thick stone), Thin Motel Wall (Wall Thickness 35 %), Behind the Curtain (a cloth door), Low Cover (Object Height), Round the Guard (an aimed voice you walk round), Close Voice, Stone Room (Mix 45 %). `tests/scenes_1_28_test.cpp`.
+- **Masonry and Hollow**: four small rooms with Bass Modes on: Shipping Container, Boomy Bedroom, Garage, Door Shut, Bunker Room (`modeRooms()` in `SkRoomPresets.h`, `Hollow/tests/mode_rooms_test.cpp`). **Every other preset now turns Bass Modes off**, and so does a preset you saved before this version. Sessions keep theirs. New instances still open on Default Room.
 
 ### Ashes 0.7.0 and Ashes FX 0.7.0 (2026-12-23): the pitch wheel bends the notes
 - The pitch wheel bends what the notes play by two semitones, as the settings always said. Before, it never reached the pages. **Old sessions with recorded wheel moves sound different.**

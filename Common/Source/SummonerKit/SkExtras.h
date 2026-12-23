@@ -46,6 +46,7 @@ namespace sk::extra
     {
         juce::AudioProcessorValueTreeState& apvts;
         juce::StringArray ids;
+        std::vector<std::pair<juce::String, float>> ifMissing {};   // opt-in: the value a control takes from a preset file saved before it was part of presets
 
         std::vector<float> values() const
         {
@@ -120,6 +121,8 @@ namespace sk::extra
             auto x = juce::XmlDocument::parse (folder().getChildFile (safeName (name) + ".aspreset"));
             if (x == nullptr) return false;
             auto v = ps.values();
+            for (const auto& d : ps.ifMissing)
+                if (const int i = ps.ids.indexOf (d.first); i >= 0) v[(size_t) i] = d.second;
             for (auto* e : x->getChildWithTagNameIterator ("param"))
             {
                 const int i = ps.ids.indexOf (e->getStringAttribute ("id"));

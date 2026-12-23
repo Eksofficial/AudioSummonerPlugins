@@ -24,7 +24,8 @@ namespace
         hp::Occupancy, hp::Openness, hp::OpenSpeed, hp::OutsideType, hp::OutsideLevel,
         hp::ChamberOn, hp::ChamberSize, hp::ChamberMat, hp::ChamberDecay, hp::Doorway, hp::ChamberLevel,
         hp::Axis, hp::LowDecay, hp::HighDecay, hp::PreDelay, hp::Onset, hp::TailLevel, hp::SourceRoom,
-        hp::Decay, hp::Bright, hp::Endless, hp::Natural, hp::AutoTiming, hp::StereoIn, hp::LfeSend   // 2026-12-14 audit: a preset no longer leaves these behind
+        hp::Decay, hp::Bright, hp::Endless, hp::Natural, hp::AutoTiming, hp::StereoIn, hp::LfeSend,   // 2026-12-14 audit: a preset no longer leaves these behind
+        hp::BassModes   // 1.25.0: some presets turn it on, so every preset sets it
     };
     constexpr int numPresetIdx = (int) (sizeof (presetIdx) / sizeof (presetIdx[0]));
 
@@ -46,6 +47,7 @@ namespace
         v[hp::Decay] = p.decayMult; v[hp::Bright] = p.brightness; v[hp::Endless] = p.endless;
         v[hp::Natural] = (float) p.natural; v[hp::AutoTiming] = (float) p.autoTiming; v[hp::StereoIn] = (float) p.stereoIn; v[hp::LfeSend] = p.lfeSend;
         v[hp::PreDelay] = p.preDelayMs; v[hp::Onset] = p.onsetMs; v[hp::TailLevel] = p.tailLevelDb;
+        v[hp::BassModes] = p.bassModes * 100.0f;
     }
 
     const std::vector<Preset>& ownPresets()
@@ -204,6 +206,13 @@ namespace
                 out.push_back ({ rp.name, p });
             }
             for (size_t i = 0; i < own.size(); ++i) if (! used[i]) out.push_back (own[i]);
+            for (const auto& mr : sk::room::modeRooms())   // 1.25.0: last, after "Default Room"
+            {
+                Params p;
+                sk::room::setPresetRoom (p, mr.room);
+                p.preDelayMs = mr.room.preDelayMs; p.onsetMs = mr.room.onsetMs; p.axisAmount = mr.room.axis; p.bassModes = mr.bassModes;
+                out.push_back ({ mr.room.name, p });
+            }
 
             // 1.16.0: the old rooms use more of the settings. What a room is full of, and what its surfaces do to the lows and the highs beyond the
             // materials' own numbers (books, hay, earth and hangings soak up highs; bare stone and metal ring brighter; wet tile rings bright).
@@ -233,6 +242,12 @@ namespace
             return out;
         }();
         return list;
+    }
+
+    int defaultPreset()   // what a new instance opens as
+    {
+        for (size_t i = 0; i < presets().size(); ++i) if (std::string (presets()[i].name) == "Default Room") return (int) i;
+        return 0;
     }
 
     constexpr float presetEps = 0.0005f;
@@ -280,7 +295,7 @@ sk::extra::ParamSet HollowAudioProcessor::presetParams()
     juce::StringArray ids;
     for (int i = 0; i < numPresetIdx; ++i) ids.add (hp::ids[presetIdx[i]]);
     ids.add (hp::ids[hp::Trim]);
-    return { apvts, ids };
+    return { apvts, ids, { { hp::ids[hp::BassModes], 0.0f } } };   // a preset saved before Bass Modes was part of presets has it off
 }
 
 sk::extra::ParamSet HollowAudioProcessor::undoParams()
@@ -454,7 +469,7 @@ HollowAudioProcessor::HollowAudioProcessor()
 {
     for (int i = 0; i < hp::Count; ++i)
         pv[(size_t) i] = apvts.getRawParameterValue (hp::ids[i]);
-    currentPreset.store (presetCount() - 1);   // "Default Hall", the last one: a new instance is that room (a saved state sets its own)
+    currentPreset.store (defaultPreset());   // "Default Room": a new instance is that room (a saved state sets its own)
 
     // a valid View for an editor opened before the first prepareToPlay (like Masonry)
     engine->setParams (readParams());

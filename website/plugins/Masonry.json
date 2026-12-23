@@ -323,7 +323,7 @@
   {
    "title": "Presets and tips",
    "paras": [
-    "**48 factory presets**, the same names as Hollow, including three slapbacks (Canyon Slap, Castle Slap, Street Slap), two moving sources (Moving Footsteps, Flyby) and the Default Room. **Character** sets how far the materials are pushed from measured absorption (0) towards a game sound (100). Your own presets are saved from the same menu. Undo and Redo cover every control except Headphone Preview."
+    "**52 factory presets**, the same names as Hollow, including three slapbacks (Canyon Slap, Castle Slap, Street Slap), two moving sources (Moving Footsteps, Flyby) and the Default Room, and four small rooms with **Bass Modes** on (Shipping Container, Boomy Bedroom, Garage, Door Shut, Bunker Room); every other preset turns it off. With Masonry and Hollow on one track, keep Bass Modes on in only one of them. **Character** sets how far the materials are pushed from measured absorption (0) towards a game sound (100). Your own presets are saved from the same menu. Undo and Redo cover every control except Headphone Preview."
    ],
    "bullets": [
     "Start from a preset, then change the surfaces. Swapping stone for tapestry shows what a material does faster than any knob.",

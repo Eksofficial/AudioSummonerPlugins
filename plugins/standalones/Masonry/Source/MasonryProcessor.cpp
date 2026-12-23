@@ -30,7 +30,8 @@ namespace
         mp::Move, mp::Speed, mp::Loop, mp::LineAx, mp::LineAy, mp::LineBx, mp::LineBy, mp::Orbit, mp::PathScale, mp::Doppler,
         mp::SlapDist, mp::SlapSync, mp::SlapNote, mp::SlapLevel, mp::SlapRepeats, mp::SlapTone, mp::SlapWidth,
         mp::Slap2On, mp::Slap2Dist, mp::Slap2Level,
-        mp::Exaggerate, mp::Bright, mp::Giant, mp::Physical   // 2026-12-14 audit: a preset sets these too
+        mp::Exaggerate, mp::Bright, mp::Giant, mp::Physical,   // 2026-12-14 audit: a preset sets these too
+        mp::BassModes   // 1.26.0: some presets turn it on, so every preset sets it
     };
     constexpr int numPresetIdx = (int) (sizeof (presetIdx) / sizeof (presetIdx[0]));
 
@@ -49,6 +50,7 @@ namespace
         add (p.slapDistM); add ((float) p.slapSync); add ((float) p.slapNote); add (p.slapLevelDb); add (p.slapRepeats);
         add (p.slapToneHz); add (p.slapWidth); add ((float) p.slap2On); add (p.slap2DistM); add (p.slap2LevelDb);
         add (p.exaggerate); add (p.brightness); add (p.giant); add ((float) p.physical);
+        add (p.bassModes * 100.0f);
         return v;
     }
 
@@ -174,6 +176,16 @@ namespace
                 out.push_back ({ rp.name, p });
             }
             for (size_t i = 0; i < own.size(); ++i) if (! used[i]) out.push_back (own[i]);
+            const size_t defaultAt = out.size() - 1;       // "Default Room"
+            for (const auto& mr : sk::room::modeRooms())   // 1.26.0: last, after "Default Room"
+            {
+                const auto& rp = mr.room;
+                Params p;
+                p.mode = ModeRoom; p.preDelayMs = 0.0f;
+                sk::room::setPresetRoom (p, rp);
+                p.fadeOutMs = std::clamp (80.0f * std::cbrt (rp.w * rp.d * rp.h), 100.0f, 1800.0f); p.reflectPct = 100.0f; p.diffuse = 0.3f; p.bassModes = mr.bassModes;
+                out.push_back ({ rp.name, p });
+            }
             // 1.14.0: every preset sets both modes. A room gets the slapback its far wall would give (the echo from the far wall, toned by its material);
             // a slapback gets an open yard with a wall at that distance, so switching Mode after a preset always lands on something fitting.
             for (auto& pr : out)
@@ -202,10 +214,16 @@ namespace
                     q.fadeOutMs = 800.0f; q.reflectPct = 100.0f; q.diffuse = 0.4f;
                 }
             }
-            out.back().p = Params {};   // 1.19.0: "Default Room" is exactly the default (the pass above would give it the slapback of its far wall)
+            out[defaultAt].p = Params {};   // 1.19.0: "Default Room" is exactly the default (the pass above would give it the slapback of its far wall)
             return out;
         }();
         return list;
+    }
+
+    int defaultPreset()   // what a new instance opens as
+    {
+        for (size_t i = 0; i < presets().size(); ++i) if (std::string (presets()[i].name) == "Default Room") return (int) i;
+        return 0;
     }
 
     constexpr float presetEps = 0.0005f;
@@ -247,7 +265,7 @@ sk::extra::ParamSet MasonryAudioProcessor::presetParams()
     juce::StringArray ids;
     for (int i = 0; i < numPresetIdx; ++i) ids.add (mp::ids[presetIdx[i]]);
     for (int i : { (int) mp::Trim, (int) mp::LfeSend, (int) mp::UseCentre, (int) mp::Stereo }) ids.add (mp::ids[i]);
-    return { apvts, ids };
+    return { apvts, ids, { { mp::ids[mp::BassModes], 0.0f } } };   // a preset saved before Bass Modes was part of presets has it off
 }
 
 sk::extra::ParamSet MasonryAudioProcessor::undoParams()
@@ -435,7 +453,7 @@ MasonryAudioProcessor::MasonryAudioProcessor()
 {
     for (int i = 0; i < mp::Count; ++i)
         pv[(size_t) i] = apvts.getRawParameterValue (mp::ids[i]);
-    currentPreset.store (presetCount() - 1);   // "Default Room", the last one: a new instance is that room (a saved state sets its own)
+    currentPreset.store (defaultPreset());   // "Default Room": a new instance is that room (a saved state sets its own)
 
     // a valid View for an editor opened before the first prepareToPlay
     engine->setParams (readParams());

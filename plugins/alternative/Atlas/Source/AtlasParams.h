@@ -662,6 +662,49 @@ namespace atl
             v.push_back ({ pRoutes, 2.f }); v.push_back ({ pTailPos, 60.f }); v.push_back ({ pCoupling, 30.f });
             v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
         });
+        // 1.28.0: scenes for wall thickness, door materials, object heights, aimed sources and Mix
+        add ("Bank Vault", [] (Vals& v)
+        {   // an alarm in a stone vault behind a shut metal door (the door is the weak point, not the walls): automate its Open to let it out
+            room (v, 0, 10, 10, 9, 6, 3, MatPlaster, MatCarpet, MatPlaster); room (v, 1, 19, 10, 5, 6, 2.8f, MatStone, MatMetal, MatStone); roomsOff (v, 2);
+            v.push_back ({ pThick (1), 400.f }); door (v, 0, 19.f, 13.f, 1.2f, 0.f); v.push_back ({ pDoorMat (0), (float) (MatMetal + 1) });
+            source (v, 0, 21.5f, 12.5f, 1.8f); source (v, 1, 21.5f, 13.5f, 1.8f); srcOnly (v, 2); listener (v, 14.f, 13.f);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
+        });
+        add ("Thin Motel Wall", [] (Vals& v)
+        {   // the neighbours through a wall a third as thick as it should be, no door between
+            room (v, 0, 10, 10, 5, 6, 2.5f, MatPlaster, MatCarpet, MatPlaster); room (v, 1, 15, 10, 5, 6, 2.5f, MatPlaster, MatCarpet, MatPlaster); roomsOff (v, 2);
+            v.push_back ({ pThick (0), 35.f }); v.push_back ({ pThick (1), 35.f });
+            source (v, 0, 17.f, 12.5f, 1.2f); source (v, 1, 17.5f, 13.5f, 1.2f); srcOnly (v, 2); listener (v, 12.5f, 13.f);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
+        });
+        add ("Behind the Curtain", [] (Vals& v)
+        {   // a wide doorway closed by a heavy curtain between a stage and the wings: next to the metal door of the vault, cloth hardly stops anything
+            room (v, 0, 10, 10, 6, 8, 5, MatWood, MatWood, MatPlaster); room (v, 1, 16, 10, 14, 8, 6, MatWood, MatWood, MatPlaster); roomsOff (v, 2);
+            door (v, 0, 16.f, 14.f, 3.0f, 0.f, 3.5f); v.push_back ({ pDoorMat (0), (float) (MatTapestry + 1) });
+            source (v, 0, 22.f, 13.5f, 1.6f); source (v, 1, 22.f, 14.5f, 1.6f); srcOnly (v, 2); listener (v, 13.f, 14.f);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
+        });
+        add ("Low Cover", [] (Vals& v)
+        {   // chest-high stone blocks in the open: standing you hear over them; bring Listener Height down to 0.8 to crouch behind one
+            noRooms (v);
+            object (v, 0, 21.8f, 14.5f, 0.8f, 5.f, MatStone); object (v, 1, 17.f, 9.f, 0.8f, 4.f, MatStone); object (v, 2, 26.f, 21.f, 0.8f, 4.f, MatStone);
+            v.push_back ({ pObjHeight (0), 1.3f }); v.push_back ({ pObjHeight (1), 1.3f }); v.push_back ({ pObjHeight (2), 1.3f });
+            source (v, 0, 13.f, 16.8f, 1.5f); source (v, 1, 13.f, 17.2f, 1.5f); srcOnly (v, 2); listener (v, 23.3f, 17.f);
+            v.push_back ({ pOutdoor, 4 }); v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 4 }); v.push_back ({ pMaxDist, 200 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 2 }); v.push_back ({ pLisZ, 1.7f });
+        });
+        add ("Round the Guard", [] (Vals& v)
+        {   // a voice that faces one way in a stone hall; you walk round behind it and back, and it dulls as it turns away from you
+            room (v, 0, 10, 10, 14, 12, 5, MatStone, MatFlagstone, MatWood); roomsOff (v, 1);
+            source (v, 0, 17.f, 16.f, 1.6f); srcOnly (v, 1); v.push_back ({ pAim (0, afFocus), 85.f }); v.push_back ({ pAim (0, afAim), 180.f }); v.push_back ({ pAim (0, afTrack), 0.f });
+            listener (v, 17.f, 19.f); way (v, 0, 17.f, 19.f, 0.f); way (v, 1, 20.f, 17.5f, 2.5f); way (v, 2, 20.f, 14.5f, 5.f); way (v, 3, 17.f, 13.f, 7.5f); way (v, 4, 14.f, 14.5f, 10.f); way (v, 5, 14.f, 17.5f, 12.5f); walk (v, 6, loopPingPong);
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
+        });
+        add ("Close Voice, Stone Room", [] (Vals& v)
+        {   // Mix: the dry track stays in front and in time, with the room around it
+            room (v, 0, 10, 10, 8, 10, 4, MatStone, MatFlagstone, MatVaultedStone); roomsOff (v, 1);
+            source (v, 0, 14.f, 13.f, 1.6f); srcOnly (v, 1); listener (v, 14.f, 17.f); v.push_back ({ pMix, 45.f });
+            v.push_back ({ pRolloff, 1 }); v.push_back ({ pRefDist, 2.5f }); v.push_back ({ pMaxDist, 80 }); v.push_back ({ pAir, 1 }); v.push_back ({ pScatter, 1 }); v.push_back ({ pEarlyOrder, 3 }); v.push_back ({ pLisZ, 1.7f }); v.push_back ({ pWallLoss, 1 });
+        });
         return ps;
     }
     inline const std::vector<sk::Preset>& presets() { static const std::vector<sk::Preset> p = makePresets(); return p; }

@@ -76,6 +76,21 @@ namespace sk::room
         return v;
     }
 
+    // 2026-12-23: small hard rooms with their own bass resonances on (Bass Modes, SkRoomModes.h). Both plugins list them after "Default Room", so the
+    // numbers of the presets before them stay. Every other preset sets Bass Modes to 0.
+    struct ModeRoom { RoomPreset room; float bassModes; };
+    inline const std::vector<ModeRoom>& modeRooms()
+    {
+        static const std::vector<ModeRoom> v =
+        {
+            { { "Shipping Container",       2.4f, 6, 2.5f,  { MatMetal, MatMetal, MatMetal, MatMetal }, MatWood, MatMetal, 51, 2, 10, 0.6f }, 1.3f },
+            { { "Boomy Bedroom",            4, 4, 2.6f,     { MatPlaster, MatPlaster, MatPlaster, MatPlaster }, MatCarpet, MatPlaster, 53, 2, 10, 0.2f }, 1.0f },
+            { { "Garage, Door Shut",        5.5f, 6, 2.6f,  { MatStone, MatStone, MatStone, MatMetal }, MatFlagstone, MatPlaster, 55, 3, 14, 0.3f }, 1.0f },
+            { { "Bunker Room",              4, 5, 2.4f,     { MatVaultedStone, MatVaultedStone, MatVaultedStone, MatVaultedStone }, MatFlagstone, MatVaultedStone, 57, 3, 14, 0.3f }, 1.6f },
+        };
+        return v;
+    }
+
     // Where the sound and the listener stand in a shared room (2026-12-22: one place for both plugins; each had its own, so the same preset in
     // Hollow and Masonry disagreed about the distance, and Hollow's Natural Level and Auto Timing with it). Most are Masonry's, where they are heard most.
     struct RoomPlace { const char* name; float srcX, srcY, lisX, lisY; };
@@ -88,7 +103,9 @@ namespace sk::room
             { "Chapel", 4, 3, 4, 13 },             { "Ship's Hold", 4, 6, 4, 19 },        { "Bathhouse", 6, 4, 6, 10 },     { "Cathedral", 12, 8, 12, 44 },
             { "Canyon Slap", 18, 2, 18, 3 }, { "Castle Slap", 15.3f, 2, 15.3f, 3 }, { "Street Slap", 9.3f, 2, 9.3f, 3 },
             { "Moving Footsteps", 7, 6, 7, 6 }, { "Flyby", 12, 3, 12, 12 },
-            { "Padded Booth", 1.2f, 0.8f, 1.2f, 1.7f }, { "Warehouse", 15, 10, 15, 36 },  { "Marble Bath", 3, 2, 3, 6.5f } };
+            { "Padded Booth", 1.2f, 0.8f, 1.2f, 1.7f }, { "Warehouse", 15, 10, 15, 36 },  { "Marble Bath", 3, 2, 3, 6.5f },
+            // (near the walls, where the resonances are strongest)
+            { "Shipping Container", 0.7f, 0.8f, 1.6f, 5.2f }, { "Boomy Bedroom", 0.6f, 0.6f, 3.3f, 3.3f }, { "Garage, Door Shut", 0.9f, 0.9f, 4.6f, 5.0f }, { "Bunker Room", 0.6f, 0.7f, 3.3f, 4.2f } };
         for (const auto& o : own) if (std::string (o.name) == p.name) return o;
         return { p.name, p.w * 0.5f, p.d * 0.3f, p.w * 0.5f, p.d * 0.62f };
     }

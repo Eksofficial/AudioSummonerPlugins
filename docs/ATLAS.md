@@ -102,3 +102,7 @@ The cause was the loop: A's reverb into B's, B's back into A's. A Hollow reverb 
 
 - Shadow: `shade = clamp(detour / 0.06, 0, 1) * min(1.5, density)`; up to 4 dB and a 3.5 kHz low-pass on the way round (`geo::obstruct`).
 - Height: a third way over the top when the object is under the ceiling. Doors and room tails use the source and listener heights roughly; the plan view does not show height.
+
+## 1.28.0: scenes for the newer settings (`tests/scenes_1_28_test.cpp`; synthetic only)
+
+Six scenes at the end of the list. White noise, the setting against its default: Thin Motel Wall is 10.6 dB louder than at 100 % thickness; Behind the Curtain 13.6 dB louder than a wooden door; Bank Vault's metal door 9.6 dB quieter than wood (its thick walls change the level by only 0.5 dB: the door is the weak point); Low Cover drops 8.8 dB and dulls when you crouch (Listener Height 0.8); Round the Guard falls 8.8 dB behind the voice, 0.9 dB without Focus. Objects are placed by their north-west corner, not their middle.

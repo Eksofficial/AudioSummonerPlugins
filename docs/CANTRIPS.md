@@ -759,7 +759,7 @@ A multiband transient shaper with a saturator in every band (paid, licence produ
 Any voice, mostly speech, becomes a choir, a chant or a crowd (a Rite, free, adapted from Warband's group idea; `ThrongDsp.h`, `docs` in VERSIONS.md "Throng 1.0.0"). Chantry is a tuned delay bank; Throng is individual people. The voice is cleaned first (plosive softener, look-ahead de-esser, 60 Hz high-pass) and copied to up to sixteen people, each reading it through a grain pitch shifter with their own timing, drifting tuning, size of voice, tone, breath and place. Style (Choir, Chant, Crowd), Group, Variety, Harmony (Octaves, Fifths, Major, Minor on a share of the people, no pitch tracking), Spread (front of a stereo field, or round a 5.1 / 7.1 listener), Room (Hall, Chapel, Open Air), De-ess, Lead Voice, Crowd Seed. The group is levelled to the voice (power division plus a slow RMS follower), so it stays as loud as the voice at any size. Latency 64 ms. Engine tested offline on synthetic speech (`plugins/cantrips3/Throng/tests/t_thr.cpp`, 17 checks); not heard: every timing, detune, size and level is a first guess; the Chant style is the least distinct (looser timing and no vibrato). Not done: tempo-synced chant, per-person pitch tracking, export of takes.
 
 ## Crema - three-band crema for anything (cantrips, 2026-12-15)
-(2.0.0; free; 13 presets; group `cantrips`; engine tested offline with synthetic signals.) Upward and downward compression in three bands, the
+(2.1.0; free; 19 presets; group `cantrips`; engine tested offline with synthetic signals.) Upward and downward compression in three bands, the
 loud-and-close OTT sound, with a Pull that brews it into your sound. Mono, stereo, 5.1 and 7.1; latency 1.5 ms (the Ceiling limiter).
 - **On screen (2.0.0, a wide Rite: `SkRiteWide.h`, no longer a Cantrip window; the folder and group stay `cantrips`)**: across the top Low Split (40 to 400 Hz, 88) and
   High Split (1 to 8 kHz, 2.5 k), dragged on a 20 Hz to 20 kHz strip whose bands are tinted by what they do. Left, the pixel machine (`CremaScene`, 144 x 197, drawn at 2x; the
@@ -781,7 +781,7 @@ loud-and-close OTT sound, with a Pull that brews it into your sound. Mono, stere
   (5 and 126.5 set); Level match within 0.06 dB on every preset; silence in = silence out at 44.1 to 192 kHz; block sizes 1 to 4096 identical; no denormals in a
   10 s tail; CPU about 0.8 % of one core in stereo, 3 % in 7.1.
 - **Still missing**: a sidechain (the kit has no bus for it yet).
-- Presets: House Blend, Gentle Crema, Morning Cup, Voice Forward, Drum Bus Glue, Pad Shimmer, Ristretto, Double Shot, Lungo, Sci-fi Grit, Riser Lift, Impact Bloom, UI Crisp.
+- Presets: House Blend, Gentle Crema, Morning Cup, Voice Forward, Drum Bus Glue, Pad Shimmer, Ristretto, Double Shot, Lungo, Sci-fi Grit, Riser Lift, Impact Bloom, UI Crisp; since 2.1.0, with their own Up and Down lines: Whisper Lift, Room Behind the Drums, Hold the Boom, Tame the Harsh Top, Footstep Detail, Trailer Slab.
 - Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips/Crema/Source plugins/cantrips/Crema/tests/t_crema.cpp -o t_crema && ./t_crema`
 
 ## Blinkstep (cantrips3, redesigned in 0.7.0; full description in `docs/BLINKSTEP.md`)

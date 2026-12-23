@@ -80,6 +80,13 @@ namespace crm
             { "Riser Lift",      { { pPull, 60 }, { pUp, 85 }, { pDown, 45 }, { pTime, 60 }, { pHiUp, 140 }, { pLoUp, 60 } } },
             { "Impact Bloom",    { { pPull, 65 }, { pUp, 80 }, { pDown, 55 }, { pTime, 70 }, { pLoUp, 130 }, { pLoLevel, 1.5f }, { pFloor, -64 } } },
             { "UI Crisp",        { { pPull, 50 }, { pUp, 50 }, { pDown, 60 }, { pTime, 20 }, { pLoUp, 30 }, { pLoLevel, -3 }, { pHiUp, 130 }, { pHiLevel, 1 } } },
+            // 2.1.0: presets that move the bands' own lines
+            { "Whisper Lift",    { { pPull, 60 }, { pUp, 75 }, { pDown, 30 }, { pTime, 55 }, { pLoUp, 0 }, { pFloor, -66 }, { pLoUpLine, -60 }, { pMidUpLine, -28 }, { pHiUpLine, -34 }, { pMidDownLine, -14 }, { pHiDownLine, -20 } } },
+            { "Room Behind the Drums", { { pPull, 55 }, { pUp, 85 }, { pDown, 20 }, { pTime, 20 }, { pLoUp, 40 }, { pFloor, -62 }, { pMidUpLine, -24 }, { pHiUpLine, -28 }, { pLoDownLine, -8 }, { pMidDownLine, -8 }, { pHiDownLine, -10 } } },
+            { "Hold the Boom",   { { pPull, 100 }, { pUp, 0 }, { pDown, 80 }, { pTime, 60 }, { pXLo, 140 }, { pLoDownLine, -34 }, { pMidDownLine, 0 }, { pHiDownLine, 0 } } },
+            { "Tame the Harsh Top", { { pPull, 100 }, { pUp, 0 }, { pDown, 70 }, { pTime, 25 }, { pXHi, 3500 }, { pLoDownLine, 0 }, { pMidDownLine, 0 }, { pHiDownLine, -42 } } },
+            { "Footstep Detail", { { pPull, 65 }, { pUp, 90 }, { pDown, 45 }, { pTime, 30 }, { pLoUp, 0 }, { pFloor, -72 }, { pMidUpLine, -30 }, { pHiUpLine, -26 }, { pMidDownLine, -18 }, { pHiDownLine, -18 } } },
+            { "Trailer Slab",    { { pPull, 90 }, { pUp, 80 }, { pDown, 90 }, { pTime, 35 }, { pLoLevel, 1.5f }, { pLoUpLine, -30 }, { pMidUpLine, -32 }, { pHiUpLine, -36 }, { pLoDownLine, -28 }, { pMidDownLine, -30 }, { pHiDownLine, -34 } } },
         };
         return p;
     }
