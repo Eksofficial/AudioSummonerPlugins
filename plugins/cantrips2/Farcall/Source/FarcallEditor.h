@@ -55,7 +55,7 @@ private:
 };
 
 //==============================================================================
-// Farcall 3.6.0: the wide Rite (SkRiteWide.h). The places across the top, the field and its motion on the left, the place, the barrier and
+// Farcall 3.7.0: the wide Rite (SkRiteWide.h). The places across the top, the field and its motion on the left, the place, the barrier and
 // the haunting on the right, the dials under them. The gear holds only Light mode, Ceiling and Lock random.
 class FarcallEditor : public sk::rite::wide::Window
 {
@@ -71,5 +71,5 @@ private:
     FarcallStage stage;
     sk::rite::wide::Label materialName { "Material" };
     std::vector<juce::Component*> haunting, moving;
-    juce::Component *amount = nullptr, *body = nullptr;
+    juce::Component *amount = nullptr, *body = nullptr, *makeup = nullptr;
 };

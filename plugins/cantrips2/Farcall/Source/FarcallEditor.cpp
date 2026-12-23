@@ -34,7 +34,7 @@ namespace
         "The disc is the field seen from above. You stand in the middle; the rings are metres (Range is the outer ring). Drag the puck out and the sound goes far away: the highs close, the level falls, the room grows.\n\n"
         "Pick a place along the top to set the space, the barrier and the haunting in one click, then tune.\n\n"
         "The Place is what the sound stands in: Space, the Ground it bounces off, Scatter (wind and heat) and Jitter (early reflections). The Barrier is what stands between: its shape, its Material, the Amount (how thick the wall, how tight the corner, how deep the water), an Opening in it and the Body it keeps. The Haunting adds a crypt, a cathedral or an abyss with echoes, whispers, a presence and weather.\n\n"
-        "The Motion sends the sound on its way when you press GO: Approach, Recede or Pass By, from where the puck is, with a true Doppler. Make-up puts back some of the level the distance takes off.\n\n"
+        "The Motion sends the sound on its way when you press GO: Approach, Recede or Pass By, from where the puck is, with a true Doppler. Make-up puts back some of the level the distance takes off; MATCH holds the output at the loudness of what comes in, so only the tone and the space say how far it is.\n\n"
         "What does nothing right now is dimmed: the barrier's Amount with no barrier, the echoes with no haunting, Speed while Motion is Still.";
 
     struct Place { const char* name; std::vector<std::pair<int, float>> set; };
@@ -307,7 +307,8 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p) : Window (p, sk::rite::wide::
 
     plateAt ({ 320, 460, 540, 104 }, {});
     static const struct { int param; const char* label; } d[6] = { { pDistance, "Distance" }, { pRange, "Range" }, { pAir, "Air" }, { pRoom, "Room" }, { pMakeup, "Make-up" }, { pOutput, "Output" } };
-    for (int i = 0; i < 6; ++i) dial (d[i].param, d[i].label, 320 + 540 * (2 * i + 1) / 12, 472);
+    for (int i = 0; i < 6; ++i) { auto* c = dial (d[i].param, d[i].label, 361 + 71 * i, 472, 70); if (d[i].param == pMakeup) makeup = c; }
+    flip ("MATCH", pMatch, { 754, 496, 98, 30 });
 
     setting (pCeiling, "Ceiling");
     outputSettings();
@@ -322,6 +323,7 @@ void FarcallEditor::follow()
     setEnabledLook (*amount, barrier || pick (pMaterial) > 0 || typed.getParam (pOpening) > 0.0f);
     setEnabledLook (*body, barrier);
     for (auto* c : haunting) setEnabledLook (*c, pick (pHaunt) > 0);
+    setEnabledLook (*makeup, ! on (pMatch));   // (the match makes up for all of it)
     for (auto* c : moving) setEnabledLook (*c, pick (pMotion) > 0);
 }
 

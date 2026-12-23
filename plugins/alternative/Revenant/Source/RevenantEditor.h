@@ -56,7 +56,7 @@ private:
 };
 
 //==============================================================================
-// Revenant 2.6.0: the wide Rite (SkRiteWide.h). The mode across the top, the vigil and your sound on the left, the swell, the tension and
+// Revenant 2.7.0: the wide Rite (SkRiteWide.h). The mode across the top, the vigil and your sound on the left, the swell, the tension and
 // the track on the right. The gear holds only Light mode and Lock random.
 class RevenantEditor : public sk::rite::wide::Window
 {
@@ -66,6 +66,7 @@ public:
 private:
     void follow() override;
     void status (juce::String& s) override;
+    void audition();
     void say (const juce::String& t) { msg = t; msgTicks = 30; }
 
     RevenantProcessor& typed;
@@ -77,9 +78,9 @@ private:
     sk::rite::wide::SoundName soundName;
     sk::rite::wide::Label lookName { "Look-ahead" };
     sk::rite::RiteButton *armButton = nullptr, *playButton = nullptr, *forgetButton = nullptr;
-    std::vector<juce::Component*> swell, tension, track;   // what the swell uses, what Tension uses, what the swell needs on the track
-    juce::Component* sensitivity = nullptr;
+    std::vector<juce::Component*> swell, tension, track, live;   // what the swell uses, what Tension uses, the voice on the track, what only Live uses
     int lastCaptures = -1;
+    int wantPlay = 0;   // AUDITION is asked for: 1 = as soon as the render is ready; more = first give a new file a moment to arrive
     juce::String msg;
     int msgTicks = 0;
 };
