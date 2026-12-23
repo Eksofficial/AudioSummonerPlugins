@@ -3,10 +3,12 @@
 // Forsaken's engine (plain C++, no JUCE). The track passes through untouched (the only latency is the ceiling limiter's 1.5 ms
 // look-ahead) while its last 1.5 s are remembered. A cancel (the Cancel setting, a MIDI note, the button) stops it between two
 // samples and plays an ending (ForsakenVoice.h) from there; then silence until the sound may return (Sound Returns).
+// Every channel of the track (mono, stereo, quad, 5.0, 5.1, 7.1) is passed, cut, ended and brought back on its own, all at the same sample.
 // The kept sound (a file or ARM INPUT, stereo) is auditioned in the window through a voice of its own, the track muted meanwhile.
 
 #include "ForsakenVoice.h"
 #include "SkSpatial.h"   // (sk::OutMode)
+#include "SkLayout.h"
 
 namespace fsk
 {
@@ -88,6 +90,34 @@ namespace fsk
         sk::Env fast, slow, env;
     };
 
+    // The engine's memory of the last moments: written twice, so that the last kHistory lies in one piece wherever the writing is.
+    // A piece handed out stays untouched for `spare` samples more, by when the voice has its own copy.
+    class History
+    {
+    public:
+        void prepare (int history, int spare, int channels) { H = history; N = history + spare; have = 0; allocate (channels); for (auto& m : sum) m.assign ((size_t) (2 * N), 0.0f); w = 0; }
+        void allocate (int channels) { for (; have < std::min (channels, kMaxCh); ++have) ch[have].assign ((size_t) (2 * N), 0.0f); }
+        void clear() { for (auto& c : ch) std::fill (c.begin(), c.end(), 0.0f); for (auto& m : sum) std::fill (m.begin(), m.end(), 0.0f); w = 0; }
+        void push (const float* x, int n)
+        {
+            for (int c = 0; c < n; ++c) ch[c][(size_t) w] = ch[c][(size_t) (w + N)] = x[c];
+            float m[2]; sums (x, n, m[0], m[1]);
+            for (int k = 0; k < 2; ++k) sum[k][(size_t) w] = sum[k][(size_t) (w + N)] = m[k];
+            if (++w >= N) w = 0;
+        }
+        Past last() const
+        {
+            Past p; const int at = w + N - H;
+            for (int c = 0; c < have; ++c) p.ch[c] = ch[c].data() + at;
+            for (int k = 0; k < 2; ++k) p.sum[k] = sum[k].data() + at;
+            return p;
+        }
+        int channels() const { return have; }
+    private:
+        int H = 1, N = 1, w = 0, have = 0;
+        std::vector<float> ch[kMaxCh], sum[2];
+    };
+
     // The last kHistory before `at` of a stereo sound, into a voice (silence before its start). The right may be null (mono).
     inline void giveHistory (Voice& v, const Settings& set, const float* L, const float* R, int at)
     {
@@ -98,6 +128,8 @@ namespace fsk
             std::fill (h + (H - want), h + (H - n), 0.0f);
             if (n > 0) std::memcpy (h + (H - n), src + (at - n), sizeof (float) * (size_t) n);
         }
+        const float* a = v.history (0); const float* b = v.history (1); float* p = v.historySum (0); float* m = v.historySum (1);
+        for (int i = H - want; i < H; ++i) { p[i] = a[i] + b[i]; m[i] = a[i] - b[i]; }
     }
 
     class Dsp
@@ -106,6 +138,7 @@ namespace fsk
         static constexpr int SLOTS = 2;                    // the kept sound: left, right
         static constexpr double kMaxSeconds = 20.0;
         static constexpr int kVoices = 3;
+        static constexpr bool kMonoAsStereo = true;        // a mono track is heard on both sides
 
         struct View
         {
@@ -122,10 +155,10 @@ namespace fsk
         void prepare (double sampleRate)
         {
             sr = sampleRate;
-            for (auto& v : voices) v.prepare (sr);
+            for (auto& v : voices) v.prepare (sr, nch);
             aud.prepare (sr);
             H = aud.historyLength();
-            for (auto& r : ring) r.assign ((size_t) H, 0.0f);
+            ring.prepare (H, H / Voice::kCopy + 256, nch);
             cap = (int) (kMaxSeconds * sr);
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
@@ -139,15 +172,22 @@ namespace fsk
 
         void reset()
         {
-            for (auto& r : ring) std::fill (r.begin(), r.end(), 0.0f);
-            w = 0; for (auto& v : voices) v.stop();
+            ring.clear(); for (auto& v : voices) v.stop();
             aud.stop(); capture.reset(); lim.reset();
             cancelled = false; gate = 1.0; gateStep = 0.0; cuts = 0; lastVoice = 0; midiHeld = 0; wasOn = false; quietN = 0; heardQuiet = false; level.v = 0;
             playing = false; mute = 1.0; outG = outT;
         }
 
         void regenerate (unsigned int s) { seed = s ? s : 1u; }
-        void setOutput (sk::OutMode, double) {}
+        void setOutput (sk::OutMode m, double) { stereoOut = m == sk::OutMode::stereo || m == sk::OutMode::binaural; }
+        // Which speakers the track has (from the kit when a layout is set, never while audio runs: room is made for its channels here, so a
+        // stereo track does not pay for eight). Without it the engine is stereo.
+        void setLayoutMask (int mask)
+        {
+            layout.set (mask);
+            nch = std::max (nch, std::max (2, layout.nch));
+            ring.allocate (nch); for (auto& v : voices) v.allocate (nch);
+        }
         int getLatencySamples() const { return lim.latency(); }
         int maxLatencySamples() const { return lim.latency(); }
 
@@ -162,7 +202,7 @@ namespace fsk
         {
             if (c == cmdArm) { stopAudition(); capture.toggle(); }
             else if (c == cmdStop) stopAudition();
-            else if (c == cmdCancel) cut();
+            else if (c == cmdCancel) cut (lastN);
         }
         void event (int type, float a, float b, float)
         {
@@ -177,7 +217,7 @@ namespace fsk
         void midiEvent (int type, int, int, int d2)
         {
             if (! midiOn) return;
-            if (type == 1 && d2 > 0) { ++midiHeld; cut(); }
+            if (type == 1 && d2 > 0) { ++midiHeld; cut (lastN); }
             else if (type == 2 || (type == 1 && d2 == 0)) midiHeld = std::max (0, midiHeld - 1);
             else if (type == 3) midiHeld = 0;
         }
@@ -200,27 +240,35 @@ namespace fsk
         }
         int soundLength() const { return mMeta.size() < 3 ? 0 : std::max (0, std::min (cap, (int) mMeta[0])); }
 
-        inline void process (double inL, double inR, double* out)
+        void process (double inL, double inR, double* out) { const double x[2] = { inL, inR }; processMulti (x, 2, out); }
+
+        // in and out in the kit's order: L R C LFE Ls Rs Lsr Rsr
+        void processMulti (const double* in, int numIn, double* out)
         {
-            if (! std::isfinite (inL)) inL = 0.0;
-            if (! std::isfinite (inR)) inR = 0.0;
+            const int n = std::min (numIn < 2 ? 2 : numIn, ring.channels());
+            float x[kMaxCh] = {}; double y[kMaxCh] = {}, loud = 0.0;
+            for (int c = 0; c < n; ++c) { const double v = in[c < numIn ? c : 0]; x[c] = std::isfinite (v) ? (float) v : 0.0f; loud = std::max (loud, (double) std::abs (x[c])); }
             // the Cancel setting: its rising edge cuts
-            if (cancelOn != wasOn) { wasOn = cancelOn; if (cancelOn) cut(); }
-            if (cancelled) maybeReturn (inL, inR);
+            if (cancelOn != wasOn) { wasOn = cancelOn; if (cancelOn) cut (n); }
+            if (cancelled) maybeReturn (loud);
 
-            double l = 0.0, r = 0.0;
             if (gate < 1.0 && ! cancelled) gate = std::min (1.0, gate + gateStep);
-            if (! cancelled) { l = inL * gate; r = inR * gate; }
-            ring[0][(size_t) w] = (float) inL; ring[1][(size_t) w] = (float) inR; if (++w >= H) w = 0;
-            for (auto& v : voices) if (v.isActive()) { double a, b; v.process (a, b); l += a; r += b; }
+            if (! cancelled) for (int c = 0; c < n; ++c) y[c] = x[c] * gate;
+            ring.push (x, n); lastN = n;
+            for (auto& v : voices) if (v.isActive()) v.process (y);
 
-            if ((capture.armed || capture.recording) && capture.process (inL, inR, captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
+            if (capture.armed || capture.recording)
+            {   // (what is kept is stereo: the front pair as it is, the others folded into it, the LFE left out)
+                double l = x[0], r = x[1];
+                if (n > 2) { l += 0.7071 * (x[2] + x[4] + x[6]); r += 0.7071 * (x[2] + x[5] + x[7]); }
+                if (capture.process (l, r, captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
+            }
 
             // the audition stands in for the track
             const bool aOn = playing || aud.isActive();
             const double mt = aOn ? 0.0 : 1.0;
             if (mute != mt) mute = mt > mute ? std::min (1.0, mute + muteStep) : std::max (0.0, mute - muteStep);
-            l *= mute; r *= mute;
+            if (mute != 1.0) for (int c = 0; c < n; ++c) y[c] *= mute;
             if (playing)
             {
                 if (readPos >= cutPos)
@@ -232,18 +280,22 @@ namespace fsk
                 else
                 {
                     const double f = readFrom > 0 ? std::min (1.0, (readPos - readFrom) / (0.004 * sr)) : 1.0;
-                    l += mAudio[(size_t) readPos] * f; r += (right() != nullptr ? right()[readPos] : mAudio[(size_t) readPos]) * f;
+                    y[0] += mAudio[(size_t) readPos] * f; y[1] += (right() != nullptr ? right()[readPos] : mAudio[(size_t) readPos]) * f;
                     ++readPos;
                 }
             }
-            if (aud.isActive()) { double a, b; aud.process (a, b); l += a; r += b; }
+            if (aud.isActive()) aud.process (y);
 
+            if (stereoOut && n > 2)
+            {   // a surround track into two speakers
+                y[0] += 0.7071 * (y[2] + y[4] + y[6]); y[1] += 0.7071 * (y[2] + y[5] + y[7]);
+                for (int c = 2; c < n; ++c) y[c] = 0.0;
+            }
             outG += (outT - outG) * outC;
             if (std::abs (outT - outG) < 1.0e-6) outG = outT;
-            double io[2] = { l * outG, r * outG };
-            lim.process (io, 2);
-            out[0] = std::isfinite (io[0]) ? io[0] : 0.0; out[1] = std::isfinite (io[1]) ? io[1] : 0.0;
-            for (int k = 2; k < 8; ++k) out[k] = 0.0;
+            for (int c = 0; c < n; ++c) y[c] *= outG;
+            lim.process (y, limN = std::max (limN, n));
+            for (int c = 0; c < 8; ++c) out[c] = c < n && std::isfinite (y[c]) ? y[c] : 0.0;
         }
 
         void fillView (View& v) const
@@ -268,26 +320,19 @@ namespace fsk
             aud.fadeOut();
         }
 
-        void cut()
+        void cut (int channels)
         {
             if (cancelled) return;
             cancelled = true; heardQuiet = false; quietN = 0;
             int k = 0; for (int i = 0; i < kVoices; ++i) { if (! voices[(size_t) i].isActive()) { k = i; break; } if (i == kVoices - 1) k = (lastVoice + 1) % kVoices; }
             auto& v = voices[(size_t) k]; lastVoice = k;
-            const int want = v.historyNeeded (now), tail = std::min (want, w), head = want - tail;   // (the ring's newest sample is just before w)
-            for (int c = 0; c < 2; ++c)
-            {
-                float* h = v.history (c) + (H - want);
-                if (head > 0) std::memcpy (h, ring[c].data() + (H - head), sizeof (float) * (size_t) head);
-                if (tail > 0) std::memcpy (h + head, ring[c].data() + (w - tail), sizeof (float) * (size_t) tail);
-            }
-            v.start (now, seed, cuts, gate);
+            v.start (now, seed, cuts, gate, ring.last(), channels);
             cutLevel = v.level(); ++cuts; gate = 0.0;
         }
 
-        void maybeReturn (double l, double r)
+        void maybeReturn (double loud)
         {
-            const double e = level.process (std::max (std::abs (l), std::abs (r)));
+            const double e = level.process (loud);
             bool open = false;
             if (rearm == raReleased) { if (! cancelOn && midiHeld == 0) { open = true; gateStep = 1.0 / (returnS * sr); } }
             else if (rearm == raEnding)
@@ -321,10 +366,11 @@ namespace fsk
         std::array<float, kNumParams> prm {};
         Settings now;
         // live
-        std::vector<float> ring[2];
-        int H = 0, w = 0, cuts = 0, lastVoice = 0, midiHeld = 0, rearm = 0, quietN = 0;
+        History ring;
+        sk::Layout layout;
+        int H = 0, nch = 2, lastN = 2, limN = 2, cuts = 0, lastVoice = 0, midiHeld = 0, rearm = 0, quietN = 0;
         std::array<Voice, kVoices> voices;
-        bool cancelled = false, cancelOn = false, wasOn = false, midiOn = true, heardQuiet = false;
+        bool stereoOut = false, cancelled = false, cancelOn = false, wasOn = false, midiOn = true, heardQuiet = false;
         double gate = 1, gateStep = 0, returnS = 0.008, cutLevel = 0;
         sk::Env level;
         // the kept sound
