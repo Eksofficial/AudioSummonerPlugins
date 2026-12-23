@@ -3,6 +3,7 @@
 #include "LootProcessor.h"
 #include "SkRite.h"
 #include "SkRender.h"
+#include "SkRiteWide.h"
 #include <array>
 
 //==============================================================================
@@ -48,7 +49,7 @@ private:
 //==============================================================================
 namespace lootui
 {
-    class KindStrip; class RarityTrack; class FlavourStrip; class LayerRow; class Level; class SetChip; class Arrow;
+    class KindStrip; class RarityTrack; class LayerRow; class SetChip;
 }
 
 class LootEditor : public sk::rite::Editor, public juce::FileDragAndDropTarget
@@ -96,11 +97,11 @@ private:
     sk::rite::RiteButton *playButton = nullptr, *takeButton = nullptr;
     std::unique_ptr<lootui::KindStrip> kinds;
     std::unique_ptr<lootui::RarityTrack> rarity;
-    std::unique_ptr<lootui::FlavourStrip> flavours;
-    std::unique_ptr<lootui::Level> flavourAmount;
+    std::unique_ptr<sk::rite::wide::Segments> flavours;
+    std::unique_ptr<sk::rite::wide::Level> flavourAmount;
     std::array<std::unique_ptr<lootui::LayerRow>, 4> layers;
     std::unique_ptr<lootui::SetChip> raritySet, takeSet;
-    std::unique_ptr<lootui::Arrow> undoButton, redoButton;
+    std::unique_ptr<sk::rite::wide::Arrow> undoButton, redoButton;
     std::vector<sk::rite::Node*> dials;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::String error, shownTop;

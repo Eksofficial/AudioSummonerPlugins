@@ -3,6 +3,9 @@
 #include <cmath>
 
 using namespace lot;
+using sk::rite::wide::plate;
+using sk::rite::wide::setOnce;
+using sk::rite::wide::setEnabledLook;
 
 namespace
 {
@@ -133,76 +136,15 @@ namespace
     }
 
     double rarityOf (const sk::SkProcessorBase& p) { return juce::jlimit (0.0, 5.0, (double) std::lround (p.getParam (pRarity)) + (double) p.getParam (pRarityBlend) / 100.0); }
-    void setEnabledLook (juce::Component& c, bool on) { if (c.isEnabled() != on) { c.setEnabled (on); c.setAlpha (on ? 1.0f : 0.42f); } }
 
-    // one value, wrapped in a gesture (a click)
-    void setOnce (sk::SkProcessorBase& p, int i, float v) { if (std::abs (p.getParam (i) - v) > 1.0e-6f) p.setParamFromUi (i, v); }
 
-    // the drawer's card, for the plates of the main page
-    void plate (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& name)
-    {
-        const auto& P = sk::rite::pal();
-        const float k = 4.0f;
-        juce::Path c;
-        c.startNewSubPath (r.getX() + k, r.getY()); c.lineTo (r.getRight() - k, r.getY()); c.lineTo (r.getRight(), r.getY() + k); c.lineTo (r.getRight(), r.getBottom() - k);
-        c.lineTo (r.getRight() - k, r.getBottom()); c.lineTo (r.getX() + k, r.getBottom()); c.lineTo (r.getX(), r.getBottom() - k); c.lineTo (r.getX(), r.getY() + k); c.closeSubPath();
-        g.setGradientFill (juce::ColourGradient (P.panel.brighter (0.08f), 0.0f, r.getY(), P.panel.darker (0.15f), 0.0f, r.getBottom(), false));
-        g.fillPath (c);
-        g.setColour (P.line);
-        g.strokePath (c, juce::PathStrokeType (1.0f));
-        if (name.isEmpty()) return;
-        juce::Path d;
-        const float cx = r.getX() + 16.0f, cy = r.getY() + 13.0f;
-        d.addQuadrilateral (cx, cy - 3.5f, cx + 3.5f, cy, cx, cy + 3.5f, cx - 3.5f, cy);
-        g.setColour (P.accent);
-        g.fillPath (d);
-        g.setFont (sk::rite::cinzel (11.0f).withExtraKerningFactor (0.2f));
-        g.drawText (name, r.withTrimmedLeft (28.0f).withHeight (26.0f), juce::Justification::centredLeft, false);
-    }
 }
 
 //==============================================================================
 namespace lootui
 {
     using namespace sk::rite;
-
-    // A level: a thin track you click or drag, its value at the right. Only the track answers.
-    class Level : public juce::Slider
-    {
-    public:
-        Level (sk::SkProcessorBase& p, int param) : info (p.info (param))
-        {
-            setSliderStyle (juce::Slider::LinearHorizontal);
-            setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-            setTooltip (p.paramHelp (param));
-            sk::help::setTipTitle (*this, juce::String (info.name));
-            attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), *this, nullptr);
-            setDoubleClickReturnValue (true, info.def);
-        }
-        void paint (juce::Graphics& g) override
-        {
-            const auto& P = pal();
-            const float x0 = 6.0f, x1 = right(), cy = (float) getHeight() * 0.5f;
-            const bool hot = isMouseOverOrDragging();
-            const float norm = juce::jlimit (0.0f, 1.0f, sk::motion::animate (*this, (float) valueToProportionOfLength (getValue()), 0.002f).v), hx = x0 + (x1 - x0) * norm;
-            g.setColour (P.line); g.fillRect (x0, cy - 1.5f, x1 - x0, 3.0f);
-            g.setColour (P.accent); g.fillRect (x0, cy - 1.5f, hx - x0, 3.0f);
-            glow (g, { hx, cy }, 10.0f, P.glow, hot ? 0.6f : 0.3f);
-            g.setColour (P.accent2); g.fillEllipse (hx - 4.5f, cy - 4.5f, 9.0f, 9.0f);
-            g.setColour (hot ? P.ink : P.accent2);
-            g.setFont (mono (10.5f, 0.0f));
-            g.drawText (skc::formatValue (info, getValue()), juce::Rectangle<float> (x1 + 8.0f, 0.0f, (float) getWidth() - x1 - 8.0f, (float) getHeight()), juce::Justification::centredRight, false);
-        }
-        void mouseDown (const juce::MouseEvent& e) override { off = e.position.x > right() + 7.0f; if (! off) { juce::Slider::mouseDown (e); put (e); } }
-        void mouseDrag (const juce::MouseEvent& e) override { if (! off) put (e); }
-        void mouseUp (const juce::MouseEvent& e) override { if (! off) juce::Slider::mouseUp (e); }
-    private:
-        float right() const { return (float) getWidth() - 50.0f; }
-        void put (const juce::MouseEvent& e) { if (! e.mods.isPopupMenu()) setValue (proportionOfLengthToValue (juce::jlimit (0.0, 1.0, (double) (e.position.x - 6.0f) / (double) (right() - 6.0f))), juce::sendNotificationSync); }
-        const sk::ParamInfo& info;
-        std::unique_ptr<juce::SliderParameterAttachment> attachment;
-        bool off = false;
-    };
+    using namespace sk::rite::wide;
 
     // The eight kinds, one click each.
     class KindStrip : public juce::Component, public juce::TooltipClient
@@ -322,36 +264,6 @@ namespace lootui
         bool held = false;
     };
 
-    // Pure, Cursed, Corrupted, Divine, Ancient.
-    class FlavourStrip : public juce::Component, public juce::SettableTooltipClient
-    {
-    public:
-        explicit FlavourStrip (sk::SkProcessorBase& p) : proc (p) { setMouseCursor (juce::MouseCursor::PointingHandCursor); sk::help::setTipTitle (*this, "Flavour"); setTooltip (p.paramHelp (pFlavour)); }
-        void paint (juce::Graphics& g) override
-        {
-            const auto& P = pal();
-            const int cur = juce::jlimit (0, 4, (int) std::lround (proc.getParam (pFlavour)));
-            for (int i = 0; i < 5; ++i)
-            {
-                const auto r = tile (i);
-                const bool on = i == cur, over = i == hover;
-                g.setColour (on ? P.accent.withAlpha (0.24f) : P.bg.withAlpha (0.8f)); g.fillRoundedRectangle (r, 3.0f);
-                g.setColour (on || over ? P.accent : P.line); g.drawRoundedRectangle (r, 3.0f, on ? 1.6f : 1.0f);
-                g.setColour (on || over ? P.ink : P.dim); g.setFont (cinzel (11.0f).withExtraKerningFactor (0.05f));
-                g.drawFittedText (juce::String (kFlavours[i]).toUpperCase(), r.toNearestInt().reduced (3, 0), juce::Justification::centred, 1, 0.8f);
-            }
-        }
-        void mouseMove (const juce::MouseEvent& e) override { setHover (at (e.position)); }
-        void mouseExit (const juce::MouseEvent&) override { setHover (-1); }
-        void mouseDown (const juce::MouseEvent& e) override { const int i = at (e.position); if (i >= 0) { setOnce (proc, pFlavour, (float) i); repaint(); } }
-    private:
-        juce::Rectangle<float> tile (int i) const { const float w = ((float) getWidth() - 16.0f) / 5.0f; return juce::Rectangle<float> ((float) i * (w + 4.0f), 0.0f, w, (float) getHeight()).reduced (1.0f); }
-        int at (juce::Point<float> p) const { for (int i = 0; i < 5; ++i) if (tile (i).contains (p)) return i; return -1; }
-        void setHover (int h) { if (h != hover) { hover = h; repaint(); } }
-        sk::SkProcessorBase& proc;
-        int hover = -1;
-    };
-
     // One layer: its name and where its sound comes from, its level, and ARM, LOAD and RESET (back to the built-in sound).
     class LayerRow : public juce::Component
     {
@@ -404,27 +316,6 @@ namespace lootui
     private:
         juce::String name, source, shown;
         bool isOwn = false, dropping = false;
-    };
-
-    class Arrow : public juce::Button
-    {
-    public:
-        explicit Arrow (bool isRedo) : juce::Button (isRedo ? "Redo" : "Undo"), redo (isRedo) {}
-        void paintButton (juce::Graphics& g, bool over, bool down) override
-        {
-            const auto& P = pal();
-            const auto b = getLocalBounds().toFloat().reduced (1.5f);
-            g.setColour (down ? P.accent.withAlpha (0.25f) : P.bg.withAlpha (0.9f)); g.fillEllipse (b);
-            g.setColour (over && isEnabled() ? P.accent : P.line); g.drawEllipse (b, 1.2f);
-            const auto c = b.getCentre(); const float d = redo ? -1.0f : 1.0f;
-            auto at = [&] (float x, float y) { return juce::Point<float> (c.x + d * x * 0.72f, c.y + y * 0.72f); };
-            juce::Path a, h;
-            a.startNewSubPath (at (-4, -3.5f)); a.lineTo (at (1.5f, -3.5f)); a.quadraticTo (at (7, -3.5f), at (7, 1.5f)); a.quadraticTo (at (7, 6.5f), at (1.5f, 6.5f)); a.lineTo (at (-3, 6.5f));
-            h.addTriangle (at (-8.5f, -3.5f), at (-3.5f, -8), at (-3.5f, 1));
-            g.setColour (skc::parch() ? P.ink : P.accent2); g.strokePath (a, juce::PathStrokeType (1.5f)); g.fillPath (h);
-        }
-    private:
-        bool redo;
     };
 
     //==========================================================================
@@ -656,17 +547,12 @@ void LootStage::draw (juce::Graphics& g)
 //==============================================================================
 namespace
 {
-    constexpr int kWide = 880, kHigh = 640;
     const juce::Rectangle<int> kStageR { 20, 172, 250, 346 }, kLayersR { 280, 172, 580, 180 }, kFlavourR { 280, 358, 580, 54 }, kShapeR { 280, 418, 580, 100 };
 
     sk::rite::Spec lootSpec()
     {
-        sk::rite::Spec s;
-        s.title = "Loot"; s.about = kAbout; s.mark = drawMark;
-        s.w = kWide; s.h = kHigh;
-        s.keyR = { 416, 17, 108, 22 };
+        auto s = sk::rite::wide::spec ("Loot", kAbout, drawMark);
         s.gearTip = "Light mode, Trigger, Dry Input, Ceiling and Lock random";
-        s.trackOnly = true;
         return s;
     }
 
@@ -691,8 +577,8 @@ LootEditor::LootEditor (LootProcessor& p)
 
     kinds = std::make_unique<lootui::KindStrip> (p);
     rarity = std::make_unique<lootui::RarityTrack> (p);
-    flavours = std::make_unique<lootui::FlavourStrip> (p);
-    flavourAmount = std::make_unique<lootui::Level> (p, pFlavourAmt);
+    flavours = std::make_unique<sk::rite::wide::Segments> (p, pFlavour);
+    flavourAmount = std::make_unique<sk::rite::wide::Level> (p, pFlavourAmt);
     for (auto* c : std::initializer_list<juce::Component*> { kinds.get(), rarity.get(), flavours.get(), flavourAmount.get() }) addAndMakeVisible (c);
 
     static const struct { int param; const char* name; } lay[4] = { { pSeed, "Your Sound" }, { pChime, "Chime" }, { pSparkle, "Sparkle" }, { pShimmer, "Shine" } };
@@ -768,8 +654,8 @@ LootEditor::LootEditor (LootProcessor& p)
     addAndMakeVisible (*raritySet);
     addAndMakeVisible (*takeSet);
 
-    undoButton = std::make_unique<lootui::Arrow> (false);
-    redoButton = std::make_unique<lootui::Arrow> (true);
+    undoButton = std::make_unique<sk::rite::wide::Arrow> (false);
+    redoButton = std::make_unique<sk::rite::wide::Arrow> (true);
     undoButton->setTooltip ("Undo (Ctrl/Cmd + Z): the settings, the take, and a sound you replaced.");
     redoButton->setTooltip ("Redo (Ctrl/Cmd + Shift + Z)");
     undoButton->onClick = [this] { step (true); };
@@ -806,8 +692,8 @@ void LootEditor::resized()
     flavourAmount->setBounds (kFlavourR.getRight() - 12 - 160, kFlavourR.getY() + 20, 160, 27);
     for (int i = 0; i < (int) dials.size(); ++i)
         dials[(size_t) i]->setBounds (kShapeR.getX() + kShapeR.getWidth() * (2 * i + 1) / 12 - 42, kShapeR.getY() + 10, 84, 84);
-    undoButton->setBounds (540, 14, 28, 28);
-    redoButton->setBounds (572, 14, 28, 28);
+    undoButton->setBounds (sk::rite::wide::kUndoR);
+    redoButton->setBounds (sk::rite::wide::kRedoR);
     int x = 20;
     auto place = [&x] (juce::Component& c, int w) { c.setBounds (x, 528, w, 36); x += w + 8; };
     place (*playButton, 84); place (*takeButton, 140); place (drag, 220); place (*raritySet, 188); place (*takeSet, 176);
@@ -960,7 +846,7 @@ LootSnap LootEditor::snapshot() const
 // A change of yours goes on the list when the mouse is let go; automation and host changes fold in silently.
 void LootEditor::trackUndo()
 {
-    if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) return;
+    if (sk::rite::wide::mouseHeld()) return;
     if (juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0) { touch = kTouch; return; }
     auto cur = snapshot();
     if (cur.params != typed.now.params || cur.seed != typed.now.seed)

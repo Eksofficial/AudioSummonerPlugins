@@ -16,6 +16,9 @@ namespace crm
         pXLo, pXHi, pSolo,
         // II Feel
         pInput, pFloor, pLink, pMatch, pDelta, pOutput, pCeiling,
+        // 2.0.0: each band's two lines (at the end, so the order of the others stays)
+        pLoUpLine, pMidUpLine, pHiUpLine,
+        pLoDownLine, pMidDownLine, pHiDownLine,
         kNumParams
     };
 
@@ -52,6 +55,12 @@ namespace crm
         sk::toggle ("delta",  "Delta Listen",    false),
         sk::cont ("output",   "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont ("ceiling",  "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::cont ("loUpLine",   "Low Up Line",    -70.0f, -10.0f, 0.5f, -40.0f, 1, "dB"),
+        sk::cont ("midUpLine",  "Mid Up Line",    -70.0f, -10.0f, 0.5f, -40.0f, 1, "dB"),
+        sk::cont ("hiUpLine",   "High Up Line",   -70.0f, -10.0f, 0.5f, -40.0f, 1, "dB"),
+        sk::cont ("loDownLine", "Low Down Line",  -60.0f, 0.0f, 0.5f, -24.0f, 1, "dB"),
+        sk::cont ("midDownLine","Mid Down Line",  -60.0f, 0.0f, 0.5f, -24.0f, 1, "dB"),
+        sk::cont ("hiDownLine", "High Down Line", -60.0f, 0.0f, 0.5f, -24.0f, 1, "dB"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -103,6 +112,8 @@ namespace crm
             case pDelta: return "Plays only what Crema adds or takes away (the output minus your sound).";
             case pOutput: return "Output level.";
             case pCeiling: return "The most the output may reach (a 1.5 ms look-ahead limiter).";
+            case pLoUpLine: case pMidUpLine: case pHiUpLine: return "This band's Up line: sound quieter than this is lifted toward it (never below Floor). It cannot pass the Down line.";
+            case pLoDownLine: case pMidDownLine: case pHiDownLine: return "This band's Down line: sound louder than this is pressed down toward it.";
             default: return "";
         }
     }

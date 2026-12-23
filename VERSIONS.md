@@ -107,7 +107,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Pestilence | 0.7.3 |
 | | | Carrion | 0.8.3 |
 | | | Blinkstep | 0.6.0 |
-| | | Crema | 1.1.2 |
+| | | Crema | 2.0.0 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.5.3 |
 | | | Trim | 0.4.2 |
@@ -123,6 +123,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Crema 2.0.0 (2026-12-23): a wide Rite with the three bands in view
+- **The window:** no Cantrip any more, still free and still the pixel machine. The two splits run across the top (drag them); the machine stands on the left with its whole lever, a shelf and a counter; on the right every band has a meter, Up, Down, Level and SOLO; under them Pull, Up, Down, Time, Input, Floor and Output, then PULL A SHOT, LEVEL MATCH and DELTA. The gear went from 20 settings to Stereo Link, Ceiling and Light mode. Lock random is gone from it (nothing in Crema is random).
+- **New, each band's own lines:** drag the red line (louder is pressed) and the amber line (quieter is lifted) on its meter. Defaults -24 and -40 dB are the old fixed lines.
+- Undo and redo (Ctrl/Cmd + Z).
+- **The sound is unchanged:** all 13 presets are bit-identical to 1.1.2 (44.1 to 192 kHz, 7.1, linked and dual). Tests: `tests/t_crema.cpp`.
+- **Kit:** new `SkRiteWide.h`, the wide Rite layout that Loot 3.0.0 started, now shared (plate, level slider, choice strip, undo). Loot uses it too and looks the same to the pixel.
 
 ### Loot 3.0.0 (2026-12-23): a wide window with everything on it, undo, sets, and the audit's sound faults
 - **The window:** no ring any more. A strip of the eight Kinds, one Rarity track from Common to Mythic that also holds the Rarity Blend, the card with its notes, four layer rows (level, file name, ARM, LOAD, RESET), Flavour and its Amount, and six dials with Width. This takes back 2.0.0 and 2.2.0, which had put Width, Flavour, Rarity Blend and Reseed in the gear. The gear keeps Light mode, Trigger, Dry Input, Ceiling and Lock random.
