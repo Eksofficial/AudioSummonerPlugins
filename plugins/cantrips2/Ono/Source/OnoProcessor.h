@@ -5,6 +5,7 @@
 
 struct OnoTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = ono::Dsp;
     using View = ono::Dsp::View;
     static constexpr int kNumParams = ono::kNumParams;

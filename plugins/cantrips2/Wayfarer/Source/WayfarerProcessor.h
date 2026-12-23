@@ -5,6 +5,7 @@
 
 struct WayfarerTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = wyf::Dsp;
     using View = wyf::Dsp::View;
     static constexpr int kNumParams = wyf::kNumParams;

@@ -5,6 +5,7 @@
 
 struct ConflagrationTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = cfl::Dsp;
     using View = cfl::Dsp::View;
     static constexpr int kNumParams = cfl::kNumParams;

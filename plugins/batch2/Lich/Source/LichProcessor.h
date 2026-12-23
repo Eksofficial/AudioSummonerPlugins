@@ -5,6 +5,7 @@
 
 struct LichTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = lch::Dsp;
     using View = lch::Dsp::View;
     static constexpr int kNumParams = lch::kNumParams;

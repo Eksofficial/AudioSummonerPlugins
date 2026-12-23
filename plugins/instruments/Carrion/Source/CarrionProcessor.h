@@ -5,6 +5,7 @@
 
 struct CarrionTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = crn::Dsp;
     using View = crn::Dsp::View;
     static constexpr bool isInstrument = true;   // MIDI in (SkInstrument.h)

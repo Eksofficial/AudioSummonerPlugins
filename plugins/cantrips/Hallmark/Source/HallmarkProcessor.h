@@ -5,6 +5,7 @@
 
 struct HallmarkTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = hlm::Dsp;
     using View = hlm::Dsp::View;
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it

@@ -5,6 +5,7 @@
 
 struct ForgedTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = fgd::Dsp;
     using View = fgd::Dsp::View;
     static constexpr bool isInstrument = true;   // MIDI in (SkInstrument.h)

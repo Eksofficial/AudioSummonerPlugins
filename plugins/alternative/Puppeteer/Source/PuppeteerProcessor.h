@@ -8,6 +8,7 @@
 
 struct PuppeteerTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = ppt::Dsp;
     using View = ppt::Dsp::View;
     static constexpr int kNumParams = ppt::kNumParams;

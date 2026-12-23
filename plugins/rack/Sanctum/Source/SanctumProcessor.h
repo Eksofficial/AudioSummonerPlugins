@@ -5,6 +5,7 @@
 
 struct SanctumTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = snc::Dsp;
     using View = snc::Dsp::View;
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can move any control

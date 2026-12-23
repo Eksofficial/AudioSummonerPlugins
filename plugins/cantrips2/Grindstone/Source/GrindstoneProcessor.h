@@ -5,6 +5,7 @@
 
 struct GrindstoneTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = grn::Dsp;
     using View = grn::Dsp::View;
     static constexpr int kNumParams = grn::kNumParams;

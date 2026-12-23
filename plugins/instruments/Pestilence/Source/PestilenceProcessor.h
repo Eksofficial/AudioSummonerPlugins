@@ -5,6 +5,7 @@
 
 struct PestilenceTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = pst::Dsp;
     using View = pst::Dsp::View;
     static constexpr bool isInstrument = true;   // MIDI in (SkInstrument.h): held notes run the swarm, notes 36 to 39 fire actions

@@ -5,6 +5,7 @@
 
 struct EffigyTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = efg::Dsp;
     using View = efg::Dsp::View;
     static constexpr int kNumParams = efg::kNumParams;

@@ -5,6 +5,7 @@
 
 struct CorruptionTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = cor::Dsp;
     using View = cor::Dsp::View;
     static constexpr int kNumParams = cor::kNumParams;

@@ -10,6 +10,7 @@
 
 struct GurdyTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = gdy::Dsp;
     using View = gdy::Dsp::View;
     static constexpr bool isInstrument = true;   // MIDI in (SkInstrument.h)

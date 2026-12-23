@@ -212,13 +212,14 @@
    "bullets": [
     "A Light look for the window, warm parchment with the pixel scene left dark: the LIGHT MODE button in the settings drawer (1.17.0).",
     "With Lock random on, playback uses your project's tempo from its first moment (1.17.1).",
+    "A broken audio sample from another plugin in your chain no longer stops Bonecrawl until you reload it (1.17.2).",
     "The swing, hurt, whirl and potion noise bursts fade out instead of stopping dead (1.16.0)."
    ]
   },
   {
-   "title": "Presets and version 1.17.1",
+   "title": "Presets and version 1.17.2",
    "paras": [
-    "**8 presets** ship with Bonecrawl 1.17.1."
+    "**8 presets** ship with Bonecrawl 1.17.2."
    ],
    "bullets": [
     "Fresh Recruit",
@@ -240,7 +241,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Bonecrawl is free: no key is needed. Version 1.17.1."
+    "Bonecrawl is free: no key is needed. Version 1.17.2."
    ]
   }
  ],

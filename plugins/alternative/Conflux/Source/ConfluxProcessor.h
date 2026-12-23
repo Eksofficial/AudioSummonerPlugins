@@ -6,6 +6,7 @@
 
 struct ConfluxTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = sk::PairMulti<cfx::Dsp>;   // surround: one engine per channel pair (SkPairMulti.h)
     using View = cfx::Dsp::View;
     static constexpr int kNumParams = cfx::kNumParams;

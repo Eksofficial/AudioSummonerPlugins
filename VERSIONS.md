@@ -28,48 +28,48 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.4 | Castbound | 1.20.1 |
 | Matterize | 1.14.3 | Leviathan | 1.14.0 |
-| Warband | 2.2.2 | Loot | 2.10.1 |
-| Beastiary | 1.36.3 | Lich | 3.8.1 |
+| Warband | 2.2.2 | Loot | 2.10.2 |
+| Beastiary | 1.36.3 | Lich | 3.8.2 |
 | Siegecraft | 2.14.2 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
-| Incant | 1.3.1 | Gnomicide | 1.14.1 |
-| Hearth | 1.5.1 | Mimic | 1.16.1 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.17.1 |
+| Incant | 1.3.1 | Gnomicide | 1.14.2 |
+| Hearth | 1.5.1 | Mimic | 1.16.2 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.17.2 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.14.0 |
-|  |  | Bramble | 1.10.1 |
+|  |  | GoblinGate | 1.14.1 |
+|  |  | Bramble | 1.10.2 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.15.0 |
-| Legion | 3.8.0 | Corruption | 1.16.3 |
-| Inferno | 1.6.0 | Congregation | 1.17.1 |
-| Liturgy | 1.19.1 | Ono | 1.13.1 |
-| Harbinger | 1.24.1 | Grindstone | 1.17.3 |
-| | | Tongues | 1.14.1 |
-| | | Ouroboros | 1.20.4 |
+|  |  | SirLongbody | 1.15.1 |
+| Legion | 3.8.0 | Corruption | 1.16.4 |
+| Inferno | 1.6.0 | Congregation | 1.17.2 |
+| Liturgy | 1.19.1 | Ono | 1.13.2 |
+| Harbinger | 1.24.2 | Grindstone | 1.17.4 |
+| | | Tongues | 1.14.2 |
+| | | Ouroboros | 1.20.5 |
 | | | Farcall | 3.4.1 |
 | | | Changeling | 1.17.1 |
-| | | Wayfarer | 1.13.1 |
+| | | Wayfarer | 1.13.2 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.12.3 |
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
-| | | Conflux | 1.23.2 |
-| | | Vessel | 2.12.3 |
+| | | Conflux | 1.23.3 |
+| | | Vessel | 2.12.4 |
 | | | Exorcist | 2.3.0 |
 | | | Herald | 1.9.1 |
 | | | Coven | 1.10.1 |
 | | | Masquerade | 2.3.0 |
-| | | Aether | 1.22.1 |
+| | | Aether | 1.22.2 |
 | | | Reaver | 2.4.1 |
-| | | Revenant | 2.4.1 |
+| | | Revenant | 2.4.2 |
 | | | Slumber | 0.19.1 |
 | | | Canopy | 1.13.1 |
-| | | Leyline | 1.9.1 |
-| | | Hallmark | 1.7.1 |
-| | | BellOfSilence | 1.7.0 |
+| | | Leyline | 1.9.2 |
+| | | Hallmark | 1.7.2 |
+| | | BellOfSilence | 1.8.1 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.26.0 |
+| | | Temper | 2.26.1 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -77,16 +77,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Dwindling | 1.7.12 |
 | | | Shellshock | 2.2.0 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.10.1 |
+| | | Puppeteer | 1.10.2 |
 | | |  |  |
 | | | Atlas | 1.27.1 |
 | | | Cataclysm | 2.6.1 |
 | | | Orbit | 1.5.1 |
-| | | Biome | 1.4.1 |
+| | | Biome | 1.4.2 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.5.1 |
-| | | Horizon | 1.4.1 |
-| | | Reach | 1.4.1 |
+| | | Starchaser | 1.5.2 |
+| | | Horizon | 1.4.2 |
+| | | Reach | 1.4.2 |
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 2.31.1 |
 | | | Vane | 1.24.1 |
@@ -99,29 +99,32 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.15.0 |
 | | | Thud | 1.15.0 |
 | | | Throng | 1.2.2 |
-| | | Conflagration | 0.13.2 |
-| | | Sanctum | 0.15.2 |
-| | | Gurdy | 0.7.2 |
-| | | Forged | 0.7.1 |
-| | | Pestilence | 0.7.1 |
-| | | Carrion | 0.8.1 |
+| | | Conflagration | 0.13.3 |
+| | | Sanctum | 0.15.3 |
+| | | Gurdy | 0.7.3 |
+| | | Forged | 0.7.2 |
+| | | Pestilence | 0.7.2 |
+| | | Carrion | 0.8.2 |
 | | | Blinkstep | 0.5.1 |
 | | | Crema | 1.1.2 |
 | | | Thalassa | 1.1.0 |
-| | | Ashes | 0.5.2 |
+| | | Ashes | 0.5.3 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
-| | | Effigy | 0.2.1 |
+| | | Effigy | 0.2.2 |
 | DownmixCheck | 1.15.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.1 | | |
 | Masonry | 1.25.1 | | |
 | Hollow | 1.24.2 | | |
-| Pan71 | 1.13.1 | Sieve | 1.14.1 |
+| Pan71 | 1.13.1 | Sieve | 1.14.2 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### A broken sample from another plugin no longer sticks (2026-12-22): Aether 1.22.2, Biome 1.4.2, Conflagration 0.13.3, Conflux 1.23.3, Puppeteer 1.10.2, Revenant 2.4.2, Vessel 2.12.4, Lich 3.8.2, Loot 2.10.2, Harbinger 1.24.2, Bonecrawl 1.17.2, Bramble 1.10.2, Gnomicide 1.14.2, GoblinGate 1.14.1, Hallmark 1.7.2, Leyline 1.9.2, Mimic 1.16.2, Sieve 1.14.2, SirLongbody 1.15.1, Congregation 1.17.2, Corruption 1.16.4, Grindstone 1.17.4, Ono 1.13.2, Ouroboros 1.20.5, Tongues 1.14.2, Wayfarer 1.13.2, BellOfSilence 1.8.1, Effigy 0.2.2, Horizon 1.4.2, Reach 1.4.2, Starchaser 1.5.2, Temper 2.26.1, Ashes 0.5.3, Carrion 0.8.2, Forged 0.7.2, Gurdy 0.7.3, Pestilence 0.7.2, Sanctum 0.15.3
+One NaN or infinite sample from a failing plugin upstream stayed in the filters and delays of some engines, so the plugin gave no usable sound until it was reloaded (offline: Corruption 13 of 13 presets, Gnomicide 11 of 12, Bonecrawl 6 of 8 still broken after 3.4 s; Aether, Vessel, Grindstone and Ouroboros recovered on their own). The kit's guard (`kSanitizeInput`) is now on in every kit plugin: such a sample counts as silence. Nothing else changes: sound, presets and sessions are the same.
 
 ### Thud 1.15.0 and Warden 1.10.0 (2026-12-22): decisions after the Pillars II audit
 - **Warden**: a preset sets the Ceiling too, so Impact Guard (-0.5), Streaming Master (-1.5) and Transparent Ceiling (-0.3) do what they are named for. A preset that names no Ceiling puts it back to -1 dB. Saved sessions keep theirs.

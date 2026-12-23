@@ -5,6 +5,7 @@
 
 struct BrambleTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = brm::Dsp;
     using View = brm::Dsp::View;
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it

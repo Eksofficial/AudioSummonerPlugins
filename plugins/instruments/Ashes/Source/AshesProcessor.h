@@ -5,6 +5,7 @@
 
 struct AshesTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = ash::Dsp;
     using View = ash::Dsp::View;
     static constexpr bool isInstrument = true;   // MIDI in (SkInstrument.h): every note plays the likeness at its pitch

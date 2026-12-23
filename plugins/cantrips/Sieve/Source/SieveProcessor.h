@@ -6,6 +6,7 @@
 
 struct SieveTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = sk::PairMulti<siv::Dsp>;   // surround: one engine per channel pair (SkPairMulti.h)
     using View = siv::Dsp::View;
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it

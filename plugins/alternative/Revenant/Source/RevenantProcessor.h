@@ -5,6 +5,7 @@
 
 struct RevenantTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = rev::Dsp;
     using View = rev::Dsp::View;
     static constexpr int kNumParams = rev::kNumParams;

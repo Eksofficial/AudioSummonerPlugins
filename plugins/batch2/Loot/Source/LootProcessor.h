@@ -5,6 +5,7 @@
 
 struct LootTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = lot::Dsp;
     using View = lot::Dsp::View;
     static constexpr int kNumParams = lot::kNumParams;

@@ -5,6 +5,7 @@
 
 struct BiomeTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = bio::Dsp;
     using View = bio::Dsp::View;
     static constexpr bool kSnapToggles = true;

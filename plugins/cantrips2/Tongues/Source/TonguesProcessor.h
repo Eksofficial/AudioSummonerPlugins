@@ -5,6 +5,7 @@
 
 struct TonguesTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = tng::Dsp;
     using View = tng::Dsp::View;
     static constexpr int kNumParams = tng::kNumParams;

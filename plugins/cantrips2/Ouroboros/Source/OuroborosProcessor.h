@@ -5,6 +5,7 @@
 
 struct OuroborosTraits
 {
+    static constexpr bool kSanitizeInput = true;   // a NaN / Inf from upstream counts as silence (SkProcessor.h)
     using Dsp  = our::Dsp;
     using View = our::Dsp::View;
     static constexpr int kNumParams = our::kNumParams;
