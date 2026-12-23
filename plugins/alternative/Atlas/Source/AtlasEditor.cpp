@@ -142,8 +142,9 @@ AtlasMap::AtlasMap (AtlasProcessor& p) : typed (p)
         {
             auto m = l->menu();
             m.setLookAndFeel (&fab::lnf());
+            const juce::Component::SafePointer<AtlasMap> safe (this);   // made outside the capture: MSVC takes "this" in a nested lambda's capture for the outer lambda
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&linkButton),
-                                     [safe = juce::Component::SafePointer<AtlasMap> (this)] (int r)
+                                     [safe] (int r)
                                      {
                                          if (safe == nullptr || r <= 0) return;
                                          if (auto* side = safe->typed.roomLink()) side->pick (r);

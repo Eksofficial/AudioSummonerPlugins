@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.10.3 |
 | | |  |  |
-| | | Atlas | 1.28.0 |
+| | | Atlas | 1.28.1 |
 | | | Cataclysm | 2.6.1 |
 | | | Orbit | 1.5.1 |
 | | | Biome | 1.4.3 |
@@ -122,13 +122,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
-| Masonry | 1.26.0 | | |
-| Hollow | 1.25.0 | | |
+| Masonry | 1.26.1 | | |
+| Hollow | 1.25.1 | | |
 | Pan71 | 1.13.2 | Sieve | 1.14.2 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Atlas 1.28.1, Masonry 1.26.1, Hollow 1.25.1 (2026-12-23): they compile on Windows again
+- The Link button's menu used `this` in a capture inside another lambda, which the Windows compiler refuses. The menu does the same as before.
 
 ### Crema 2.1.0, Atlas 1.28.0, Masonry 1.26.0, Hollow 1.25.0 (2026-12-23): presets for the newer settings
 - All added at the end of each list: the old presets keep their numbers and values.
