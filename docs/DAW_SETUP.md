@@ -104,7 +104,6 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Aether | Pitch Shift, Tools | A live pitch and formant shifter that keeps sounds clean: tracked partials, kept hits, an untouched top end, a steady stereo image |
 | Coven | Mastering, EQ, Analyzer | A layer-stack coordinator for sound-effect layering: put one on every layer track of one effect (Impact, Body, Tail, Air, Sub, Texture) and one optional Master on the bus, and the layers find each other (same host process or a sidechain) and keep the stack clean: spectral carving where layers pile up, low-end ownership, time alignment, polarity, a Weight balance, a plain verdict with fix buttons, and a bounce of the whole stack to drag out. |
 | Liturgy | Fx, Modulation | A deep, cold machine voice intoned on a root note: vocoder, invented machine speech, choir, glitch and metal |
-| Harbinger | Generator, Spatial | Rise-and-impact designer: build, pre-hit gap, hit and tail, composed for stereo, binaural, 5.1 and 7.1 and dragged out as a file |
 | Conjure | Synth (Instrument) | Sound-effects instrument for game audio: layered one-shots and loops with seeded variation, RTPC lanes, switches and batch render |
 
 

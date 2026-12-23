@@ -1,4 +1,4 @@
-// Harbinger loudness target and tail trim: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch4/Harbinger/Source plugins/batch4/Harbinger/tests/t_loud.cpp
+// Harbinger loudness target and tail trim: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Harbinger/Source retired/Harbinger/tests/t_loud.cpp
 // The measurement here is written separately from the plugin's (fixed 48 kHz BS.1770-4 filter coefficients, direct block loops).
 #include "HarbingerDsp.h"
 #include <cstdio>

@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 3.8.0 | Corruption | 1.16.4 |
 | Inferno | 1.6.0 | Congregation | 1.17.2 |
 | Liturgy | 1.19.1 | Ono | 1.13.2 |
-| Harbinger | 1.24.3 | Grindstone | 1.17.5 |
+| Harbinger (retired) | 1.24.3 | Grindstone | 1.17.5 |
 | | | Tongues | 1.14.2 |
 | | | Ouroboros | 1.20.6 |
 | | | Farcall | 3.4.1 |
@@ -123,6 +123,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Harbinger retired (2026-12-23)
+Moved to `retired/Harbinger` (its doc is `HARBINGER.md` there); out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-batch4.yml` and Build Set 2. Last version 1.24.3. Nothing includes its engine. The live site still lists it (release 2027-04-02).
 
 ### SirLongbody 1.16.0 (2026-12-23): recordings trim themselves and do not click
 - **ARM INPUT** cuts the silence at both ends of a take: under -54 dB of its peak or within 6 dB of the track's noise, keeping 5 ms before the sound and 20 ms after it (the start was not trimmed after the take, and 50 ms stayed at the end). A quiet blip that set the recording off early is cut with the silence behind it.

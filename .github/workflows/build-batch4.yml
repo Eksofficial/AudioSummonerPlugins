@@ -11,10 +11,6 @@ on:
         description: 'Liturgy'
         type: boolean
         default: false
-      harbinger:
-        description: 'Harbinger'
-        type: boolean
-        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -30,13 +26,5 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Liturgy
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  harbinger:
-    if: ${{ inputs.harbinger }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Harbinger
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

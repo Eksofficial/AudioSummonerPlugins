@@ -1,4 +1,4 @@
-// Harbinger generator design (1.6): g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch4/Harbinger/Source plugins/batch4/Harbinger/tests/t_design.cpp
+// Harbinger generator design (1.6): g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Harbinger/Source retired/Harbinger/tests/t_design.cpp
 // Every new parameter: id matches the enum, moving it from its minimum to its maximum changes its lane audibly, no NaN, bounded.
 #include "HarbingerDsp.h"
 #include <cstdio>

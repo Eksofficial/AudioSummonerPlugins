@@ -1,4 +1,4 @@
-// Harbinger Synth layers: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch4/Harbinger/Source plugins/batch4/Harbinger/tests/t_synth.cpp
+// Harbinger Synth layers: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Harbinger/Source retired/Harbinger/tests/t_synth.cpp
 #include "HarbingerDsp.h"
 #include <cstdio>
 #include <cmath>
