@@ -39,7 +39,7 @@
     "Rescan plugins in your DAW.",
     "Put Sir Longbody as an insert on a mono or stereo track (or bus) that carries the sound you want to stretch. It only needs to hear the track while it records.",
     "Pick the **Four Dachshunds (4x)** preset.",
-    "Press **ARM INPUT**, then play your track. The next sound is recorded; the button reads RECORDING while it does. Press it again to stop, or let it stop after a silence.",
+    "Press **ARM INPUT**, then play your track. The next sound is recorded; the button reads RECORDING while it does. Press it again to stop, or let it stop after a silence. The silence at both ends is cut off by itself.",
     "Click the **forge** to listen. The first time at a new setting the smith needs a moment. Then **drag the scroll** (DRAG TO DAW) into an audio track."
    ]
   },
@@ -96,7 +96,7 @@
      [
       "Stop After Silence",
       "0.3–5 s",
-      "When recording from the track (ARM INPUT), it stops after this much silence (or at 30 seconds, or when you press it again)."
+      "When recording from the track (ARM INPUT), it stops after this much silence (or at 30 seconds, or when you press it again). The silence before and after the sound is cut off by itself."
      ],
      [
       "Level",
@@ -138,7 +138,7 @@
      [
       "Silence Stop",
       "0.3–5 s (1.5)",
-      "While recording, how long a silence ends the capture. A capture also ends at 30 s."
+      "While recording, how long a silence ends the capture. A capture also ends at 30 s. The silence before and after the sound is cut off, and both ends are faded so they do not click."
      ],
      [
       "Level",
@@ -206,9 +206,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.15.0",
+   "title": "Presets and version 1.16.0",
    "paras": [
-    "**16 presets** ship with Sir Longbody 1.15.0."
+    "**16 presets** ship with Sir Longbody 1.16.0."
    ],
    "bullets": [
     "Init",

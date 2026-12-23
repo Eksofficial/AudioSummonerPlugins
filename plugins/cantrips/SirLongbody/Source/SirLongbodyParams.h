@@ -63,7 +63,7 @@ namespace slb
             case pWag: return "The tail wag: the speed wobbles (no change of pitch) and the sound sways left and right and swells a little with it, so you hear it even on a held note. 0 = steady, 100 = a happy hound.";
             case pAttacks: return "Drum hits, plucks and consonants are copied in at their own speed, so only what is held between them is stretched. 0 = stretch everything, 100 = full protection.";
             case pVoice: return "Auto: when the sound is a single clear voice or instrument, the stretch switches to pitch-synchronous grains, which are cleanest for it. Off: never. Always: use them on any sound.";
-            case pSilence: return "When recording from the track (ARM INPUT), it stops after this much silence (or at 30 seconds, or when you press it again).";
+            case pSilence: return "When recording from the track (ARM INPUT), it stops after this much silence (or at 30 seconds, or when you press it again). The silence before and after the sound is cut off by itself.";
             case pLevel: return "Level of the sound (also in the dragged file).";
             case pDry: return "Your track passing through, under the sound when you listen.";
             case pCeiling: return "Maximum output level (look-ahead limiter, also in the dragged file).";

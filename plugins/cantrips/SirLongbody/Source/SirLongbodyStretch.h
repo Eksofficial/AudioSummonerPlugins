@@ -294,6 +294,12 @@ namespace slb
                 const double sd = std::sqrt (std::max (0.0, sq / c - mean * mean));
                 if (v < mean + 1.4 * sd + 0.02 * p90 || v < 0.25 * p90 || v < 1.5) continue;
                 if (t - last < minGap) continue;
+                if ((t - 3) * hop + N > n - (int) (0.02 * sr))
+                {   // a held sound that stops spreads over the spectrum like an attack: at the very end, only a rising level is one
+                    double now = 0.0, before = 0.0;
+                    for (int k = 1; k < K; ++k) { const double a = M[(size_t) t * K + k], b = M[(size_t) (t - 1) * K + k]; now += a * a; before += b * b; }
+                    if (now < before) continue;
+                }
                 last = t;
 
                 // refine to the sample: the steepest rise of the energy (1 ms blocks) near this frame
@@ -318,6 +324,28 @@ namespace slb
                 }
                 const int pos = r0 + std::max (0, bestJ - 1) * blk - (int) (0.003 * sr);
                 A->onsets.push_back (std::max (0, std::min (n - 1, pos)));
+            }
+            // A hit in the first 15 ms comes before the first frames that can show a rise: look for it directly, as a
+            // jump of 24 dB between two 1 ms blocks, up to within 20 dB of the loudest block of the first 30 ms.
+            if (A->onsets.empty() || *std::min_element (A->onsets.begin(), A->onsets.end()) > (int) (0.02 * sr))
+            {
+                const int blk = std::max (8, (int) (0.001 * sr)), nb = std::min (30, n / blk);
+                double e[30] = {}, top = 0.0;
+                for (int j = 0; j < nb; ++j)
+                {
+                    for (int i = std::max (1, j * blk); i < (j + 1) * blk; ++i)
+                    {
+                        const double dl = (double) L[i] - L[i - 1], dr = (double) R[i] - R[i - 1];
+                        e[j] += dl * dl + dr * dr;
+                    }
+                    top = std::max (top, e[j]);
+                }
+                for (int j = 1; j < std::min (nb, 15); ++j)
+                    if (e[j] > 0.01 * top && e[j] > 250.0 * e[j - 1])
+                    {
+                        A->onsets.push_back (std::max (0, j * blk - (int) (0.003 * sr)));
+                        break;
+                    }
             }
             std::sort (A->onsets.begin(), A->onsets.end());
             A->onsets.erase (std::unique (A->onsets.begin(), A->onsets.end()), A->onsets.end());
@@ -1015,6 +1043,20 @@ namespace slb
             if (i >= lat) { fl.push_back ((float) io[0]); fr.push_back ((float) io[1]); }
         }
         out->L.swap (fl); out->R.swap (fr);
+        // A sound that starts from silence starts from silence here too (the windows spread its first moments forward,
+        // and the grains can begin on a step): faded in until the place where the source first reaches half its peak
+        // (within its first 5 ms), so the fade ends where a hit begins and a sound that starts hard is left alone.
+        if (! identity)
+        {
+            float peak = 0.0f;
+            for (int i = 0; i < n; ++i) peak = std::max (peak, std::max (std::abs (L[i]), std::abs (R[i])));
+            const int riseMax = std::min (n, (int) (0.005 * sr));
+            int rise = 0;
+            while (rise < riseMax && std::max (std::abs (L[rise]), std::abs (R[rise])) < 0.5f * peak) ++rise;
+            int in = 0, seg = 0;
+            while (in < outN && map.srcAt ((double) in, seg, sr) < (double) rise) ++in;
+            for (int i = 0; i < in; ++i) { const float g = (float) (0.5 - 0.5 * std::cos (sk::pi * i / in)); out->L[(size_t) i] *= g; out->R[(size_t) i] *= g; }
+        }
         const size_t fade = std::min (out->L.size(), (size_t) (0.004 * sr));
         for (size_t i = 0; i < fade; ++i) { const float g = (float) i / (float) fade; out->L[out->L.size() - 1 - i] *= g; out->R[out->R.size() - 1 - i] *= g; }
         return out;

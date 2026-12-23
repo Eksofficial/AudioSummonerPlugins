@@ -39,7 +39,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | GoblinGate | 1.14.1 |
 |  |  | Bramble | 1.10.3 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.15.2 |
+|  |  | SirLongbody | 1.16.0 |
 | Legion | 3.8.0 | Corruption | 1.16.4 |
 | Inferno | 1.6.0 | Congregation | 1.17.2 |
 | Liturgy | 1.19.1 | Ono | 1.13.2 |
@@ -123,6 +123,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### SirLongbody 1.16.0 (2026-12-23): recordings trim themselves and do not click
+- **ARM INPUT** cuts the silence at both ends of a take: under -54 dB of its peak or within 6 dB of the track's noise, keeping 5 ms before the sound and 20 ms after it (the start was not trimmed after the take, and 50 ms stayed at the end). A quiet blip that set the recording off early is cut with the silence behind it.
+- Both ends get a smooth fade (5 ms in, 20 ms out; 1.3 and 2.7 ms before), outside the sound, so attacks are untouched. Only a take that starts or stops in the middle of a sound is faded itself.
+- **The stretch** (dropped files too): it could start on a step, and took the end of a held sound for an attack; both clicked. A hit in the first 10 ms is now kept as an attack (it came out up to 8 dB softer).
+- Dropped files are still not trimmed. A sound already in a session stays as it was recorded, but its stretch can differ at the very start and end. New test: `t_take.cpp`.
 
 ### Fault check of the Cantrips (2026-12-23): Bonecrawl 1.17.3, Mimic 1.16.3, Reaver 2.4.2, Hallmark 1.7.3, Wayfarer 1.13.3, Grindstone 1.17.5, Ouroboros 1.20.6, SirLongbody 1.15.2, Bramble 1.10.3, Starchaser 1.5.3
 - **Bonecrawl, Mimic** (`SkAffix.h`): equipping, swapping, soloing and automating effects fades over 20 ms instead of clicking (-25 dBFS before, -80 or lower now); an effect that comes on no longer replays what it heard the last time; Stutter, Tremolo and Reverse start on the song's beat, so bounces repeat. Settled sound unchanged (largest difference -132 dB); with Stutter, Tremolo or Reverse the place in the beat can differ from an old bounce.
