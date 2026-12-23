@@ -39,7 +39,7 @@
    ],
    "steps": [
     "Put it on a 7.1, 5.1 or quad track or bus, last in the chain, so it hears the final mix. Input and output must have the same layout (8, 6 or 4 channels); other layouts are refused.",
-    "Check that your DAW uses the usual order: 7.1 is L, R, C, LFE, side pair, rear pair; 5.1 is L, R, C, LFE, Ls, Rs; quad is L, R, Ls, Rs.",
+    "Check that your DAW uses the usual order: 7.1 is L, R, C, LFE, rear pair, side pair; 5.1 is L, R, C, LFE, Ls, Rs; quad is L, R, Ls, Rs.",
     "Load the preset **Check stereo** and play the loudest part of the mix.",
     "Read the verdict at the top of the Analysis panel: ALL CLEAR, WORTH A LOOK or N PROBLEMS TO FIX. Each problem has up to two buttons that apply the fix.",
     "Switch Listen as to **MONO**, then back to **7.1**, and compare. Leave the plug-in on bypass or remove it before you bounce."
@@ -103,7 +103,7 @@
      [
       "Fold-down coefficients",
       "ITU / Loud / Dolby style / Custom / Lt/Rt",
-      "ITU: centre, sides and rears all at -3 dB. Loud: surrounds at -1.5 dB. Dolby style: surrounds at -6 dB. Custom: your own three values. Lt/Rt: the surrounds are 90° shifted and out of phase between Lt and Rt, as a matrix encode does, so they cancel in mono."
+      "ITU: centre and sides at -3 dB; the rears are first added to the sides at -3 dB, so they arrive in the front pair at -6 dB. Loud: surrounds at -1.5 dB. Dolby style: surrounds at -6 dB. Custom: your own three values. Lt/Rt: the surrounds are 90° shifted and out of phase between Lt and Rt, as a matrix encode does, so they cancel in mono."
      ]
     ]
    }

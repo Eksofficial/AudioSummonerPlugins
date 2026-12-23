@@ -397,7 +397,7 @@ void ScribeEditor::runRename()
 void ScribeEditor::toggleRecord()
 {
     pullFields();
-    if (! proc.isRecording())
+    if (! proc.isRecording() && ! proc.takeWaiting())
     {
         if (proc.outputFolder.isEmpty()) { setStatus ("Choose an output folder first.", true); return; }
         const auto err = proc.startRecording (juce::File (proc.outputFolder));
@@ -405,16 +405,20 @@ void ScribeEditor::toggleRecord()
     }
     else
     {
+        const bool changed = proc.takeWaiting();   // the track's format ended it
         const auto f = proc.stopRecording (nameFor (0));
         if (f.existsAsFile() && proc.writeMeta) applyMeta (f);
-        setStatus (f.existsAsFile() ? "Saved " + f.getFileName() : "Nothing was saved.", ! f.existsAsFile());
+        setMode (1);                               // (first: it writes "Ready" over the message)
+        setStatus (f.existsAsFile() ? "Saved " + f.getFileName() + (changed ? ". The track's format changed, so the take ended." : "") + (proc.takeWarning.isNotEmpty() ? ". " + proc.takeWarning : juce::String()) : "Nothing was saved.", ! f.existsAsFile() || proc.takeWarning.isNotEmpty());
         if (f.existsAsFile()) { stamp ("take saved"); proc.noteRecent (proc.fields.catId); }
+        return;
     }
     setMode (1);
 }
 
 void ScribeEditor::timerCallback()
 {
+    if (proc.takeWaiting()) toggleRecord();        // the track's format changed and ended the take: name it and save it
     const auto want = mode == 0 ? "WRITE COPIES" : mode == 2 ? "SEND BAD ONES TO RENAME" : (proc.isRecording() ? "STOP AND SAVE" : "RECORD");
     if (goBtn.getButtonText() != want) goBtn.setButtonText (want);
     const bool stamping = juce::Time::getMillisecondCounterHiRes() * 0.001 - stampStart < 1.6;

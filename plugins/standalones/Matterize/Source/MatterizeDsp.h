@@ -437,7 +437,8 @@ namespace mz
             tameC  = std::exp (-2.0 * kPi * std::min ((double) v[pTame], sr * 0.45) / sr);
             tMix   = v[pMix] / 100.0;
             mixC   = 1.0 - std::exp (-1.0 / (0.02 * sr));
-            if (first) { mix = tMix; first = false; }
+            tameStep = 1.0 / std::max (1.0, 0.01 * sr);
+            if (first) { mix = tMix; tameG = tameOn ? 1.0 : 0.0; first = false; }
         }
 
         // wl/wr: processed (already delayed by oversampling). dl/dr: the raw input.
@@ -452,11 +453,12 @@ namespace mz
             minGain = std::min (minGain, lim.gainReduction());
             double yl = io[0], yr = io[1];
 
-            if (tameOn)
-            {
-                tmL1 = tameC * tmL1 + (1.0 - tameC) * yl;  tmL2 = tameC * tmL2 + (1.0 - tameC) * tmL1;  yl = tmL2;
-                tmR1 = tameC * tmR1 + (1.0 - tameC) * yr;  tmR2 = tameC * tmR2 + (1.0 - tameC) * tmR1;  yr = tmR2;
-            }
+            // the filter always runs and is faded in and out over 10 ms (switched at 19.5 kHz it started from old values: a loud click)
+            tmL1 = tameC * tmL1 + (1.0 - tameC) * yl;  tmL2 = tameC * tmL2 + (1.0 - tameC) * tmL1;
+            tmR1 = tameC * tmR1 + (1.0 - tameC) * yr;  tmR2 = tameC * tmR2 + (1.0 - tameC) * tmR1;
+            tameG = tameOn ? std::min (1.0, tameG + tameStep) : std::max (0.0, tameG - tameStep);
+            if (tameG >= 1.0) { yl = tmL2; yr = tmR2; }
+            else if (tameG > 0.0) { yl += (tmL2 - yl) * tameG; yr += (tmR2 - yr) * tameG; }
 
             wetL = yl; wetR = yr;
             dry[(size_t) (2 * dpos)] = dl;
@@ -478,6 +480,7 @@ namespace mz
         std::vector<double> dry;
         double tCeil = 0.89, ceilS = 0.89;
         bool tameOn = false, first = true;
+        double tameG = 0, tameStep = 0.002;
         double tameC = 0, tmL1 = 0, tmL2 = 0, tmR1 = 0, tmR2 = 0;
         double tMix = 1, mix = 1, mixC = 0.001;
     };

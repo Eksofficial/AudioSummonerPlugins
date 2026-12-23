@@ -23,7 +23,9 @@ public:
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
-    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { processInner (b, m); gate.apply (b, getSampleRate()); }
+    void reset() override { resetPending.store (true); }   // the host stopped: the next block starts without the old sound
+    std::atomic<bool> resetPending { false };
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { if (resetPending.exchange (false)) engine.clearAudio(); processInner (b, m); gate.apply (b, getSampleRate()); }
     void processInner (juce::AudioBuffer<float>&, juce::MidiBuffer&);
     sk::lic::Gate gate { sk::lic::apothecary };   // offline licence key; unlicensed copies go silent 5 s in every 50
     void processBlockBypassed (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { hostBypassed.store (true); processBlock (b, m); }

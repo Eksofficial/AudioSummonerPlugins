@@ -411,15 +411,16 @@ void Upmix71AudioProcessor::prepareToPlay (double sampleRate, int)
         s.setCurrentAndTargetValue (v);
     };
 
-    init (smCenter, pCenter->load() * 0.01f, 0.02);
-    init (smSide,   pSide->load()   * 0.01f, 0.02);
-    init (smRear,   pRear->load()   * 0.01f, 0.02);
-    init (smLfe,    pLfe->load()    * 0.01f, 0.02);
+    auto dial = [] (float pct) { return (float) upl::gain ((double) pct * 0.01, true); };   // (2.8.5: as in the block, so the first 20 ms are not too loud)
+    init (smCenter, dial (pCenter->load()), 0.02);
+    init (smSide,   dial (pSide->load()), 0.02);
+    init (smRear,   dial (pRear->load()), 0.02);
+    init (smLfe,    dial (pLfe->load()), 0.02);
     init (smInC, (float) upl::gain ((double) pInCenter->load()   * 0.01, true), 0.02);
     init (smInS, (float) upl::gain ((double) pInSurround->load() * 0.01, true), 0.02);
     init (smInL, (float) upl::gain ((double) pInLfe->load()      * 0.01, true), 0.02);
     init (smWidth,  pWidth->load()  * 0.01f, 0.02);
-    init (smFront,  pFront->load()  * 0.01f, 0.02);
+    init (smFront,  dial (pFront->load()), 0.02);
     init (smMaster, juce::Decibels::decibelsToGain (pMaster->load()), 0.02);
 
     bedEngine.prepare (fs);
@@ -431,6 +432,10 @@ void Upmix71AudioProcessor::prepareToPlay (double sampleRate, int)
     cnyEngine.setLayoutMask (0xFF);
     cnyEngine.reset();
     init (smModeGain, 1.0f, 0.01);
+    activeView = -1;
+    dryRing.assign ((size_t) (numOut * laSamples), 0.0f);
+    dryPart.assign ((size_t) (numOut * partLen), 0.0f);
+    dryPos = 0; bypassSet = false;
 
     float targets[numOut];
     computeMuteTargets (targets);
@@ -442,11 +447,53 @@ void Upmix71AudioProcessor::prepareToPlay (double sampleRate, int)
     grHold.store (1.0f);
 }
 
-void Upmix71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+void Upmix71AudioProcessor::runBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi, bool bypassed)
+{
+    if (resetPending.exchange (false)) needsReset = true;
+    sk::asWavOrder (*this, buffer, [&] (juce::AudioBuffer<float>& w)
+    {
+        float* c[numOut];
+        const int nc = juce::jmin ((int) numOut, w.getNumChannels()), n = w.getNumSamples();
+        for (int s = 0; s < n; s += partLen)
+        {
+            for (int i = 0; i < nc; ++i) c[i] = w.getWritePointer (i) + s;
+            juce::AudioBuffer<float> part (c, nc, juce::jmin (partLen, n - s));
+            processPart (part, midi, bypassed);
+        }
+    });
+}
+
+void Upmix71AudioProcessor::processPart (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi, bool bypassed)
 {
     sk::guard::clean (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples());
     if (needsReset) { needsReset = false; prepareToPlay (fs, 0); }   // a bad output last block: start clean (allocates, once, only then)
+    const int n = buffer.getNumSamples(), nc = juce::jmin ((int) numOut, buffer.getNumChannels()), nIn = getTotalNumInputChannels();
+    if (! dryRing.empty())
+        for (int i = 0; i < n; ++i)
+        {
+            for (int c = 0; c < nc; ++c)
+            {
+                float& r = dryRing[(size_t) (dryPos * numOut + c)];
+                dryPart[(size_t) (c * partLen + i)] = r;
+                r = c < nIn ? buffer.getSample (c, i) : 0.0f;
+            }
+            if (++dryPos >= laSamples) dryPos = 0;
+        }
+    if (! bypassSet) { bypassSet = true; bypassG = bypassed ? 1.0f : 0.0f; }
     processInner (buffer, midi);
+    if (bypassed || bypassG > 0.0f)
+    {
+        const float st = 1.0f / (float) juce::jmax (1.0, 0.015 * fs);
+        for (int i = 0; i < n; ++i)
+        {
+            bypassG = juce::jlimit (0.0f, 1.0f, bypassG + (bypassed ? st : -st));
+            for (int c = 0; c < nc; ++c)
+            {
+                const float w = buffer.getSample (c, i), d = dryPart[(size_t) (c * partLen + i)];
+                buffer.setSample (c, i, bypassG >= 1.0f ? d : w + (d - w) * bypassG);
+            }
+        }
+    }
     if (sk::guard::bad (buffer.getArrayOfReadPointers(), buffer.getNumChannels(), buffer.getNumSamples())) { needsReset = true; buffer.clear(); }
 }
 
@@ -464,7 +511,6 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
         buffer.clear();
         return;
     }
-    const bool preview = outCh == 2 || pPreview->load() > 0.5f;
     const bool lic = licensed.load (std::memory_order_relaxed);
     float blockPeak[numOut] = {};
 
@@ -495,19 +541,24 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
         case 3: src = numIn >= 6 ? 2 : 0; break;
         default: break;
     }
-    const bool mono = src == 0 && (pMono->load() > 0.5f || numIn < 2);
+    // the source, Mono Source and the preview change in the same dip as the mode (they clicked)
+    const int view = src | ((src == 0 && (pMono->load() > 0.5f || numIn < 2)) ? 4 : 0) | ((outCh == 2 || pPreview->load() > 0.5f) ? 8 : 0);
+    if (activeView < 0) activeView = view;
 
     // Mode switch: fade out, change at the block edge once silent, fade back in
-    if (modeIndex() != (activeBed ? 1 : (activeCanopy ? 2 : 0)))
+    if (modeIndex() != (activeBed ? 1 : (activeCanopy ? 2 : 0)) || view != activeView)
     {
         if (smModeGain.getTargetValue() > 0.0f)
             smModeGain.setTargetValue (0.0f);
         else if (! smModeGain.isSmoothing())
         {
+            activeView = view;
+            const bool newMode = modeIndex() != (activeBed ? 1 : (activeCanopy ? 2 : 0));
             activeBed = isBedMode();
             activeCanopy = isCanopyMode();
             bedPos = bedLen = 0;
-            if (activeBed) bedEngine.reset();
+            if (! newMode) {}
+            else if (activeBed) bedEngine.reset();
             else if (activeCanopy) cnyEngine.reset();
             else { std::fill (sideBuf.begin(), sideBuf.end(), 0.0f); std::fill (dirBufL.begin(), dirBufL.end(), 0.0f); std::fill (dirBufR.begin(), dirBufR.end(), 0.0f); }
             smModeGain.setTargetValue (1.0f);
@@ -517,6 +568,8 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
         smModeGain.setTargetValue (1.0f);
 
     const bool bedNow = activeBed, canopyNow = activeCanopy;
+    src = activeView & 3;
+    const bool mono = (activeView & 4) != 0, preview = (activeView & 8) != 0;
     if (canopyNow)
     {
         // Canopy's engine takes its own dials; Source and Mono Source say what is on the input (a 5.1 input counts as quad: its surrounds are the rears)

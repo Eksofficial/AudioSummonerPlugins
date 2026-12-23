@@ -22,7 +22,10 @@ public:
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
-    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { processLinked (b, m); gate.apply (b, getSampleRate()); }
+    void reset() override { resetPending.store (true); }   // the host stopped: the next block starts without the old sound
+    std::atomic<bool> resetPending { false };
+    void clearAudio();
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { if (resetPending.exchange (false)) clearAudio(); processLinked (b, m); gate.apply (b, getSampleRate()); }
     void processLinked (juce::AudioBuffer<float>&, juce::MidiBuffer&);   // the Summoner Link around processInner
     void updateTrackProperties (const TrackProperties& props) override { if (link != nullptr) link->setTrack (props); }
     void processInner (juce::AudioBuffer<float>&, juce::MidiBuffer&);

@@ -238,6 +238,14 @@ public:
         resetDyn();
     }
 
+    // the sound still on its way (the look-ahead), not the measurements: for a host that stops and starts again
+    void clearAudio()
+    {
+        lim.reset();
+        std::fill (dry.begin(), dry.end(), 0.0f); dryPos = 0;
+        std::memset (fin, 0, sizeof fin); std::memset (fout, 0, sizeof fout); fifoPos = 0;
+    }
+
     int getLatencySamples() const { return lim.latency() + kSub; }
     const Layout& layout() const { return lay; }
     double sampleRate() const { return fs; }

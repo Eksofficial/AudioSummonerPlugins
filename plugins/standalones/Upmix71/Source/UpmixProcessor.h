@@ -1,6 +1,7 @@
 #pragma once
 #include "SummonerKit/SkDsp.h"
 #include "SummonerKit/SkSafeClose.h"
+#include "SummonerKit/SkSpeakerOrder.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <array>
@@ -43,7 +44,12 @@ public:
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { runBlock (b, m, false); }
+    void processBlockBypassed (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { runBlock (b, m, true); }   // the input, as late as the sound is
+    void runBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&, bool bypassed);
+    void processPart (juce::AudioBuffer<float>&, juce::MidiBuffer&, bool bypassed);
+    void reset() override { resetPending.store (true); }   // the host stopped: the next block starts without the old sound
+    std::atomic<bool> resetPending { false };
     void processInner (juce::AudioBuffer<float>&, juce::MidiBuffer&);
 
     juce::AudioProcessorEditor* createEditor() override;
@@ -199,6 +205,13 @@ private:
     sk::Limiter lim;
     int laSamples = 1;
     bool needsReset = false;
+    // the host's bypass: the dry input in a delay of the same length, and the crossfade
+    static constexpr int partLen = 512;
+    std::vector<float> dryRing, dryPart;
+    int dryPos = 0;
+    float bypassG = 0.0f;
+    bool bypassSet = false;
+    int activeView = -1;                          // what is heard now: source, mono, headphone preview (changes at a block edge, in a fade)
 
     // Meters
     std::array<std::atomic<float>, numOut> meters;

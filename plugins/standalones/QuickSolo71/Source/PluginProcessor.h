@@ -1,5 +1,6 @@
 #pragma once
 #include "SummonerKit/SkSafeClose.h"
+#include "SummonerKit/SkSpeakerOrder.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <array>
@@ -17,7 +18,8 @@ public:
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override { sk::asWavOrder (*this, b, [this] (juce::AudioBuffer<float>& w) { processInner (w); }); }
+    void processInner (juce::AudioBuffer<float>&);
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }

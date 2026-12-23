@@ -185,7 +185,7 @@
    "title": "Good to know",
    "bullets": [
     "**Channels:** mono in, mono out, or stereo in, stereo out. A mono track is processed as dual mono. Surround layouts are not supported.",
-    "**Latency:** reported to the host. It is the oversampling filters plus a 1.5 ms look-ahead, and the dry signal is delayed to match, so Dry / Wet and Bypass stay in time.",
+    "**Latency:** reported to the host. It is the oversampling filters plus an 8 ms look-ahead (445 samples in all at 48 kHz), and the dry signal is delayed to match, so Dry / Wet and Bypass stay in time.",
     "**CPU:** moderate. The 4× oversampling is always on and is not a setting.",
     "**Automation:** every knob and the Ceiling slider can be automated, as can Bypass and Wet Only.",
     "**Saved with the project:** all settings, the current preset, Bypass, Wet Only, the Dark / Light choice and the window size. The window is resizable from 70 % to 250 %.",

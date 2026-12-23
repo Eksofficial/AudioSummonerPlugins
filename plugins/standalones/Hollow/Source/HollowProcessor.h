@@ -1,5 +1,6 @@
 #pragma once
 #include "SummonerKit/SkSafeClose.h"
+#include "SummonerKit/SkSpeakerOrder.h"
 #include "SummonerKit/SkLicense.h"
 #include "SummonerKit/SkRoomLink.h"
 
@@ -61,8 +62,15 @@ public:
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
+    void reset() override { resetPending.store (true); }   // the host stopped: the next block starts without the old sound
+    std::atomic<bool> resetPending { false };
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
-    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { processInner (b, m); gate.apply (b, getSampleRate()); }
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
+    {
+        if (resetPending.exchange (false)) { engine->reset(); outStage.prepare (fs, raw (hp::Mix), raw (hp::Trim)); }
+        sk::asWavOrder (*this, b, [&] (juce::AudioBuffer<float>& w) { processInner (w, m); });
+        gate.apply (b, getSampleRate());
+    }
     void processInner (juce::AudioBuffer<float>&, juce::MidiBuffer&);
     sk::lic::Gate gate { sk::lic::hollow };   // offline licence key; unlicensed copies go silent 5 s in every 50
 

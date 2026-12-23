@@ -82,7 +82,7 @@ void QuickSolo71AudioProcessor::prepareToPlay (double sampleRate, int)
     }
 }
 
-void QuickSolo71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void QuickSolo71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer)
 {
     juce::ScopedNoDenormals noDenormals;
 
@@ -96,7 +96,8 @@ void QuickSolo71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
     for (int ch = 0; ch < chans; ++ch)
     {
         // meters read the input, so a channel that is silenced by a solo or a mute still shows what is on it
-        const float peak = buffer.getMagnitude (ch, 0, numSamples);
+        float peak = buffer.getMagnitude (ch, 0, numSamples);
+        if (! std::isfinite (peak)) peak = 0.0f;   // one infinite sample kept the meter full for good
         auto& g = gains[(size_t) ch];
         g.setTargetValue (targetFor (ch, any));
 
@@ -254,7 +255,7 @@ void QuickSolo71AudioProcessor::pressChannel (int ch, bool invertMode)
     else
     {
         int nSolo = 0;
-        for (int i = 0; i < numCh; ++i)
+        for (int i = 0; i < channelCount(); ++i)   // (not a solo left on a channel this track does not have)
             if (isSoloed (i))
                 ++nSolo;
 

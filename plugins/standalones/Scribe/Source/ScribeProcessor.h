@@ -42,9 +42,12 @@ public:
     juce::String startRecording (const juce::File& folder);
     // Stops, and moves the take to `finalName` (no extension) in the same folder; never overwrites. Returns the file.
     juce::File stopRecording (const juce::String& finalName);
+    // the track's format changed and ended the take: it is written, and waits for its name (the window gives it one)
+    bool takeWaiting() const { return waiting.load(); }
+    juce::String takeWarning;                             // set by stopRecording: what is wrong with the file, or empty
     float peakLevel() const { return peak.load(); }       // 0..1, for the meter
     bool isRecording() const { return recording.load(); }
-    double recordedSeconds() const { return (double) recordedSamples.load() / juce::jmax (1.0, sampleRateHz.load()); }
+    double recordedSeconds() const { return (double) recordedSamples.load() / juce::jmax (1.0, takeRate.load()); }
 
     // What the editor shows and the state saves.
     scribe::Fields fields;
@@ -66,6 +69,12 @@ public:
     void saveRemembered() const;
 
 private:
+    void closeWriter();
+    bool push (const float* const* data, int numCh, int n);
+    std::atomic<bool> waiting { false };
+    std::atomic<juce::int64> lostSamples { 0 };
+    std::atomic<double> takeRate { 44100.0 };
+    int takeChannels = 0;
     static juce::File settingsFile();
     juce::TimeSliceThread writerThread { "Scribe writer" };
     std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> writer;

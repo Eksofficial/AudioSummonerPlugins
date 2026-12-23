@@ -24,7 +24,7 @@ QuickSolo71 is a one-click solo for the eight speakers of a 7.1 mix. Click a spe
 
 ## Good to know
 
-- Needs 8 channels in and out. It will not load on stereo or 5.1.
+- Works on 7.1, 5.1 and quad. It will not load on stereo.
 - Zero latency; changes fade over about 4 ms.
 - Free, no licence key. Multi mode: click adds, Shift+click solos one.
 

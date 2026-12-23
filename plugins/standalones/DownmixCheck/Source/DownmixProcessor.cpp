@@ -26,7 +26,7 @@ namespace
 juce::String DownmixCheckAudioProcessor::paramHelp (const juce::String& id) const
 {
     if (id == "listenMode")     return "What you hear: the 7.1 as it is, or the 5.1, stereo, mono or quad (L R Ls Rs) fold-down. The analysis shows all five whichever you pick.";
-    if (id == "coefSet")        return "How the centre and surrounds are folded: ITU (all at -3 dB), Loud surrounds (-1.5 dB), Dolby style (surrounds at -6 dB), your own values, or the Lt/Rt matrix (Dolby Surround: the surrounds 90 degrees shifted and out of phase between Lt and Rt, so they cancel in mono).";
+    if (id == "coefSet")        return "How the centre and surrounds are folded: ITU (centre and sides at -3 dB, rears at -6 dB), Loud surrounds (-1.5 dB), Dolby style (surrounds at -6 dB), your own values, or the Lt/Rt matrix (Dolby Surround: the surrounds 90 degrees shifted and out of phase between Lt and Rt, so they cancel in mono).";
     if (id == "customCentreDb") return "Custom coefficients: how much of the centre goes into left and right in the fold-down. -60 turns it off.";
     if (id == "customSideDb")   return "Custom coefficients: how much of the side surrounds goes into the front pair. -60 turns it off.";
     if (id == "customRearDb")   return "Custom coefficients: how much of the rear surrounds is added to the sides before the fold. -60 turns it off.";
@@ -173,6 +173,7 @@ void DownmixCheckAudioProcessor::prepareToPlay (double sampleRate, int maxBlock)
 void DownmixCheckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     sk::guard::clean (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples());
+    if (resetPending.exchange (false)) engine.clearAudio();
     processInner (buffer, midi);
     if (sk::guard::bad (buffer.getArrayOfReadPointers(), buffer.getNumChannels(), buffer.getNumSamples())) { engine.reset(); buffer.clear(); }   // never stay silent
 }

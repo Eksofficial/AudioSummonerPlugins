@@ -21,6 +21,8 @@ public:
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    void reset() override { resetPending.store (true); }   // the host stopped: the next block starts without the old sound
+    std::atomic<bool> resetPending { false };
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     void processInner (juce::AudioBuffer<float>&, juce::MidiBuffer&);
 

@@ -209,6 +209,15 @@ public:
         publish();
     }
 
+    // the sound still on its way (filters, look-ahead), not the readings: for a host that stops and starts again
+    void clearAudio()
+    {
+        for (auto& x : xo) x = {};
+        lfeLp1 = lfeLp2 = {};
+        std::fill (delayBuf.begin(), delayBuf.end(), 0.0f);
+        for (auto& h : hil) h.reset();
+    }
+
     void setParams (const Params& np)
     {
         Params q = np;
@@ -342,7 +351,7 @@ private:
             default: break;                                         // ITU-R BS.775
         }
         sC.t = c; sS.t = s; sR.t = r;
-        { const bool on = p.coefSet == coefLtRt; if (on && ! ltrt) for (auto& h : hil) h.reset(); ltrt = on; }
+        { const bool on = p.coefSet == coefLtRt; if (on && ! ltrt && ltG <= 0.0f) { for (auto& h : hil) h.reset(); ltG = -1.0f; } ltrt = on; }
         sLf.t = p.foldLfe ? db2lin (p.lfeFoldDb) : 0.0f;
         lfeFoldLin = db2lin (p.lfeFoldDb);   // what the LFE would add to a fold, folded or not (for the "lost without it" reading)
         sNorm.t = p.normalise ? 1.0f : 0.0f;
@@ -364,6 +373,7 @@ private:
         for (int c = 0; c < kNumCh; ++c) polY[c] = polT[c];
         xoverCur = xoverTarget;
         xoCoef.set (xoverCur, sr);
+        ltG = ltrt ? 1.0f : 0.0f;
     }
 
     void processChunk (const float* const* in, float** out, int off, int len)
@@ -449,13 +459,16 @@ private:
             const float ro0 = s[chR] + cC * s[chC] + cS * rs5 + cLf * s[chLFE];
             const float loQ = s[chL] + cC * s[chC] + cLf * s[chLFE], roQ = s[chR] + cC * s[chC] + cLf * s[chLFE];   // quad: the surrounds stay as they are
             float lo = lo0, ro = ro0;
-            if (ltrt)
+            // the matrix fades in and out (its phase shifters run for a moment first); switching it clicked
+            if (ltrt) ltG = std::min (1.0f, ltG + fadeStep); else ltG = ltG > 0.0f ? std::max (0.0f, ltG - fadeStep) : 0.0f;
+            if (ltrt || ltG > 0.0f)
             {
                 // Dolby Surround matrix: the surround sum (-3 dB) is 90 degrees shifted and goes out of phase into Lt, in phase into Rt
                 const float sS = 0.70710678f * (ls5 + rs5);
                 const float fL = hil[0].run (0, s[chL]), fR = hil[1].run (0, s[chR]), fC = hil[2].run (0, s[chC]), fS = hil[3].run (1, sS), fF = hil[4].run (0, s[chLFE]);
                 lo = fL + cC * fC - cS * fS + cLf * fF;
                 ro = fR + cC * fC + cS * fS + cLf * fF;
+                if (ltG < 1.0f) { const float q = std::max (0.0f, ltG); lo = lo0 + (lo - lo0) * q; ro = ro0 + (ro - ro0) * q; }
             }
             const float mo = 0.5f * (lo + ro);
 
@@ -729,6 +742,7 @@ private:
     float w[kNumModes] = { 1, 0, 0, 0, 0 }, wTarget[kNumModes] = { 1, 0, 0, 0, 0 };
     Hilbert90 hil[5];
     bool ltrt = false;
+    float ltG = 0.0f;
     float xoverCur = 80.0f, xoverTarget = 80.0f;
 
     // filters

@@ -25,9 +25,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.7.2 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.8.4 | Castbound | 1.20.1 |
-| Matterize | 1.14.3 | Leviathan | 1.14.0 |
+| QuickSolo71 | 1.7.3 | Gauntlet | 1.16.10 |
+| Upmix71 | 2.8.5 | Castbound | 1.20.1 |
+| Matterize | 1.14.4 | Leviathan | 1.14.0 |
 | Warband | 2.4.0 | Loot | 2.10.2 |
 | Beastiary | 1.36.3 | Lich | 3.8.2 |
 | Siegecraft | 2.14.2 |  |  |
@@ -113,16 +113,26 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
 | | | Effigy | 0.2.2 |
-| DownmixCheck | 1.15.1 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
-| Apothecary | 1.10.1 | | |
-| Masonry | 1.25.1 | | |
-| Hollow | 1.24.2 | | |
-| Pan71 | 1.13.1 | Sieve | 1.14.2 |
+| Apothecary | 1.10.2 | | |
+| Masonry | 1.25.2 | | |
+| Hollow | 1.24.3 | | |
+| Pan71 | 1.13.2 | Sieve | 1.14.2 |
 | Conjure | 1.16.9 | | |
-| Scribe | 1.5.0 | | |
+| Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Fault check of the plugins without the kit (2026-12-23): QuickSolo71 1.7.3, Upmix71 2.8.5, Matterize 1.14.4, DownmixCheck 1.15.2, Pan71 1.13.2, Hollow 1.24.3, Masonry 1.25.2, Apothecary 1.10.2, Scribe 1.5.1
+Found and repeated in the real plugins, then fixed. The settled sound of every preset is bit-identical (stereo, 5.1, 7.1).
+- **Sides and rears** (QuickSolo71, Upmix71, Pan71, Masonry, Hollow): on a track the host declares as 7.1, the side and rear pairs were exchanged. New `SkSpeakerOrder.h`. A mix made on such a track with the sides and rears exchanged by hand needs that taken out.
+- **Clicks:** Matterize's High Tame crossing 19.5 kHz (heard on many preset changes), Upmix71's Source, Mono Source and Headphone Preview, DownmixCheck to and from Lt/Rt, and the Headphone Preview of Pan71, Masonry and Hollow.
+- **Upmix71:** the host's bypass is delayed by the reported 96 samples and fades; the first 20 ms after a start are no longer up to 5 dB too loud in the centre.
+- **Scribe:** an offline render faster than real time lost most of the take (60 s kept 3 s); a take now ends cleanly when the track's channels or sample rate change (this could crash); a full disk or a name that is too long is reported.
+- **Stop and start** (all but QuickSolo71 and Scribe): `reset()` clears old sound when the host asks.
+- **QuickSolo71:** one infinite sample no longer keeps the meter full. **Hollow, Masonry:** a sample above +80 dBFS counts as bad.
+- Manuals: Matterize's look-ahead (8 ms), DownmixCheck's rears (-6 dB) and channel order, QuickSolo71's formats.
 
 ### Colosseum 0.1.0 (2026-12-23): new plugin, an action maker (`alternative`, free or paid undecided, no licence wired)
 Choose an action, drop your own files into twelve containers, and it performs the whole sequence with the hit on the frame you name. See `docs/COLOSSEUM.md`.

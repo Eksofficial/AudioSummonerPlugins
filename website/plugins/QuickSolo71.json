@@ -37,7 +37,7 @@
    "steps": [
     "Windows: copy **QuickSolo71.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
     "Put QuickSolo71 on a 7.1 track or bus, as the last insert, so you hear exactly what leaves that track. On your 7.1 master it checks the whole mix.",
-    "It needs 8 channels in and 8 out (7.1 or 8 discrete channels). It will not load on stereo or 5.1 tracks.",
+    "It works on 7.1, 5.1 and quad tracks, with the same channels in and out. It will not load on stereo tracks.",
     "First test: play a 7.1 mix and press **3**. You should hear the centre alone. Press **4** as well to add the LFE, then **0** to bring everything back."
    ]
   },
@@ -158,7 +158,7 @@
    "Press 0 (Clear) to bring everything back before you bounce."
   ],
   "notes": [
-   "Needs 8 channels in and out. It will not load on stereo or 5.1.",
+   "Works on 7.1, 5.1 and quad. It will not load on stereo.",
    "Zero latency; changes fade over about 4 ms.",
    "Free, no licence key. Multi mode: click adds, Shift+click solos one."
   ]

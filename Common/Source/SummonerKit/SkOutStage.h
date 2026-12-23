@@ -89,6 +89,7 @@ namespace sk::sa
             wet.setNow (mixWet (mixPct));
             dry.setNow (mixDry (mixPct));
             out.setNow (dbToGain (trimDb));
+            viewSet = false; viewG = 1.0f; viewStep = 1.0f / (float) std::max (1.0, 0.01 * fs);
         }
 
         // once per block, before render
@@ -110,11 +111,27 @@ namespace sk::sa
                      const float* const* extra = nullptr, int inCh = 0)
         {
             const int nx = extra != nullptr ? std::min (inCh, (int) numOut) : 0;
-            const bool sameLayout = nx > 2 && nx == outCh && ! preview;
-            const bool cleanDry = outCh == 2 && ! preview;   // the dry sound never passes the head model or a fold
+            // the preview or the stereo way was switched: the output dips to silence over 10 ms, changes there, and comes back (it clicked)
+            const bool wantPreview = preview;
+            const int wantMode = outCh == 2 ? stereoMode : 0;
+            if (! viewSet) { viewSet = true; nowPreview = wantPreview; nowMode = wantMode; }
+            preview = nowPreview;
+            bool sameLayout = nx > 2 && nx == outCh && ! preview;
+            bool cleanDry = outCh == 2 && ! preview;   // the dry sound never passes the head model or a fold
             for (int k = 0; k < n; ++k)
             {
-                const float w = wet.next(), d = dry.next(), og = out.next();
+                const float w = wet.next(), d = dry.next(); float og = out.next();
+                if (nowPreview != wantPreview || nowMode != wantMode)
+                {
+                    viewG -= viewStep;
+                    if (viewG <= 0.0f)
+                    {
+                        viewG = 0.0f; preview = nowPreview = wantPreview; nowMode = wantMode;
+                        sameLayout = nx > 2 && nx == outCh && ! preview; cleanDry = outCh == 2 && ! preview;
+                    }
+                }
+                else if (viewG < 1.0f) viewG = std::min (1.0f, viewG + viewStep);
+                if (viewG < 1.0f) og *= viewG;
 
                 // kit order L R C LFE Ls Rs Lsr Rsr -> processor order L R C LFE Lb Rb Ls Rs
                 float y[numOut] = { eng[0][k], eng[1][k], eng[2][k], eng[3][k],
@@ -148,7 +165,7 @@ namespace sk::sa
                     float xl = dryL[k], xr = dryR[k];
                     if (nx > 2) foldInput (extra, nx, k, xl, xr);
                     double l = 0.0, r = 0.0;
-                    if (stereoMode == 2)
+                    if (nowMode == 2)
                     {
                         l = y[0] + 0.70710678f * (y[2] + y[4] + y[6]);
                         r = y[1] + 0.70710678f * (y[2] + y[5] + y[7]);
@@ -200,6 +217,9 @@ namespace sk::sa
         }
 
         double fs = 44100.0;
+        bool viewSet = false, nowPreview = false;   // what is heard now (changes in the dip)
+        int nowMode = 0;
+        float viewG = 1.0f, viewStep = 0.002f;
         std::array<sk::BinObj, numOut> bin;
         Ramp wet, dry, out;
     };

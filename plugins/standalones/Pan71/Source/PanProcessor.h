@@ -1,6 +1,7 @@
 #pragma once
 #include "SummonerKit/SkGuard.h"
 #include "SummonerKit/SkSafeClose.h"
+#include "SummonerKit/SkSpeakerOrder.h"
 #include "SummonerKit/SkLicense.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -51,11 +52,14 @@ public:
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
+    void reset() override { resetPending.store (true); }   // the host stopped: the next block starts without the old sound
+    std::atomic<bool> resetPending { false };
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
     {
         sk::guard::clean (b.getArrayOfWritePointers(), b.getNumChannels(), b.getNumSamples());
-        processInner (b, m);
+        if (resetPending.exchange (false)) { engine->reset(); outStage.prepare (fs, raw (pp::Mix), raw (pp::TrimDb)); }
+        sk::asWavOrder (*this, b, [&] (juce::AudioBuffer<float>& w) { processInner (w, m); });
         if (sk::guard::bad (b.getArrayOfReadPointers(), b.getNumChannels(), b.getNumSamples())) { engine->reset(); b.clear(); }   // never stay silent
         gate.apply (b, getSampleRate());
     }

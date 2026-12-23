@@ -87,6 +87,13 @@ void MatterizeAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
 }
 
+void MatterizeAudioProcessor::clearAudio()
+{
+    if (oversampler != nullptr) oversampler->reset();
+    core.reset();
+    output.reset();
+}
+
 void MatterizeAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
