@@ -1,0 +1,48 @@
+#pragma once
+// Conclave: everything saved that is not a host parameter. Plain data, no heap: copied whole from the window to the engine
+// through a triple buffer. Sounds are held apart (processor's store) and named here by content hash. Text form: ConclaveStateText.h.
+#include "ConclaveParams.h"
+#include "ConclaveTable.h"
+
+namespace cnc
+{
+    constexpr int kStateVersion = 1;
+    struct Tie { std::int8_t from = -1, to = -1, kind = tExcite; bool used() const { return from >= 0 && to >= 0 && from != to; } };
+    struct Row { std::int16_t source = mNone, via = mNone, dest = -1; bool on = false, both = false; float rise = 0, fall = 0, viaDepth = 100, low = 0, high = 100, offset = 0, bend = 0; bool drawn = false; Curve<16> curve, viaCurve; bool used() const { return source > 0 && dest >= 0; } };
+    struct SeqStep { float value = 0, chance = 100, length = 100; bool slide = false; };
+    struct ArpStep { std::int8_t note = -1, octave = 0, layer = 0; std::uint8_t velocity = 100, chance = 100, length = 100; bool slide = false, rest = false; };   // note -1 = follows the order
+    struct Pattern { std::array<ArpStep, 64> step {}; std::array<std::uint8_t, 7> laneLen { 64,64,64,64,64,64,64 }; std::uint8_t locks = 0; };
+    struct Block { std::int8_t lane = 0; std::int16_t start = 0, len = 0; std::int8_t arg = 0; };   // stutter, in grid steps
+    enum { kPath = 16, kPatterns = 8, kChain = 16, kStutters = 64, kZones = 64 };
+    struct ZoneRef { std::uint64_t sound = 0; std::uint8_t keyLo = 0, keyHi = 127, velLo = 1, velHi = 127, root = 60, robin = 0; };
+
+    struct State
+    {
+        std::array<float, kNumSoft> soft {};
+        std::array<Tie, kTies> tie {};
+        std::array<Row, kRows> row {};
+        std::array<Curve<8>, 4> env {};                 // drawn, used when n > 0 (0 = ENV 1, per layer amp shares it)
+        std::array<Curve<32>, 6> lfo {};
+        std::array<std::array<SeqStep, 64>, 2> seq {};
+        std::array<Pattern, kPatterns> pattern {};
+        std::array<std::int8_t, kChain> chain {}; int chainLen = 0;
+        int nPath = 0; std::array<CurvePt, kPath> path {};       // mix pad, x and y -1..1
+        std::array<std::uint8_t, kFx> fxOrder { 0,1,2,3,4,5,6,7,8,9 };
+        int nStutter = 0; std::array<Block, kStutters> stutter {};
+        std::array<std::array<std::int8_t, 7>, 7> customChord {};
+        std::array<double, 128> tuning {}; int tuningNotes = 12; bool tuned = false;   // cents from 12 equal, per key
+        std::array<std::uint64_t, kLayers> sound {};
+        std::array<std::array<ZoneRef, kZones>, kLayers> zone {}; std::array<int, kLayers> nZones {};
+        std::array<Curve<16>, kLayers> layerCurve {};
+        std::array<std::array<Curve<8>, 4>, kLayers> opEnv {};
+        std::array<std::array<std::array<float, 64>, 8>, kLayers> drawn {};
+        std::array<Curve<4>, 3> mpeCurve {};            // bend, slide, press
+        struct Learn { std::int16_t cc = -1, channel = 0, dest = -1; float lo = 0, hi = 1; }; std::array<Learn, 32> learn {};
+        std::array<std::array<char, 16>, 8> macroName {};
+
+        State() { reset(); }
+        void reset() { for (int i = 0; i < kNumSoft; ++i) soft[(size_t) i] = control (kNumParams + i).def; }
+        float get (int c) const { return soft[(size_t) (c - kNumParams)]; }
+        void set (int c, float v) { soft[(size_t) (c - kNumParams)] = v; }
+    };
+}

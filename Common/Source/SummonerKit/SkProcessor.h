@@ -274,6 +274,16 @@ namespace sk
     template <class X, class = void> struct TakesMidi : std::false_type {};
     template <class X> struct TakesMidi<X, std::void_t<decltype (X::kMidiInput)>> : std::bool_constant<X::kMidiInput> {};
 
+    // Opt-in: an engine with `void restart()` (back to the state after prepare() and regenerate(), no allocation) is restarted in place by Lock
+    // Randomness and by kSanitizeInput. The kit then keeps no second, clean copy of it (Conclave: the copy would allocate on the audio thread).
+    template <class D, class = void> struct HasRestart : std::false_type {};
+    template <class D> struct HasRestart<D, std::void_t<decltype (std::declval<D&>().restart())>> : std::true_type {};
+
+    // Opt-in: Traits `static constexpr bool kAftertouch = true;`: midiEvent also gets type 6 (channel pressure: d1 = 0..127) and
+    // type 7 (poly aftertouch: d1 = note, d2 = 0..127).
+    template <class X, class = void> struct TakesAftertouch : std::false_type {};
+    template <class X> struct TakesAftertouch<X, std::void_t<decltype (X::kAftertouch)>> : std::bool_constant<X::kAftertouch> {};
+
     // Does the engine take MIDI? (optional Dsp::midiEvent (type, channel, d1, d2))
     template <class D, class = void> struct HasMidi : std::false_type {};
     template <class D>
@@ -484,9 +494,12 @@ namespace sk
             prepared = true;
 
             // a clean copy of the engine: Lock Randomness restarts from it on every play
+            if constexpr (! HasRestart<Dsp>::value)
+            {
             pristine = std::make_unique<Dsp>();
             pristine->prepare (sampleRate);
             pristine->regenerate (seed);
+            }
             if constexpr (T::hasMemory)
             {
                 std::vector<float>().swap (pristine->memAudio());   // captured audio is never copied
@@ -748,6 +761,11 @@ namespace sk
                         else if (m.isAllNotesOff() || m.isAllSoundOff()) dsp.midiEvent (3, c, 0, 0);
                         else if (m.isController())       dsp.midiEvent (4, c, m.getControllerNumber(), m.getControllerValue());
                         else if (m.isPitchWheel())       dsp.midiEvent (5, c, m.getPitchWheelValue(), 0);
+                        if constexpr (TakesAftertouch<T>::value)
+                        {
+                            if (m.isChannelPressure())   dsp.midiEvent (6, c, m.getChannelPressureValue(), 0);
+                            else if (m.isAftertouch())   dsp.midiEvent (7, c, m.getNoteNumber(), m.getAfterTouchValue());
+                        }
                         ++midiIt;
                     }
                 }
@@ -1575,6 +1593,9 @@ namespace sk
         // engine's buffers are all the same size as the copy's).
         void restartEngine()
         {
+            if constexpr (HasRestart<Dsp>::value) { dsp.restart(); dsp.regenerate (seed); return; }
+            else
+            {
             if (pristine == nullptr) return;
             if constexpr (T::hasMemory)
             {
@@ -1592,6 +1613,7 @@ namespace sk
                 dsp.memorySwapped();
             }
             dsp.regenerate (seed);
+            }
         }
 
         static constexpr const char* presetExt = ".aspreset";
