@@ -1,10 +1,13 @@
-# Ashes (0.5.0)
+# Ashes and Ashes FX (0.6.0)
 
 A resynthesis instrument in the spirit of Harmor: drop up to two sounds (pages A and B, up to 30 s each, saved with the session),
 Ashes reads them and plays them back from MIDI, rebuilt by one of four methods. Blend morphs A into B. Group `instruments`. Kit
 instrument (`SkInstrument.h`): MIDI in, stereo out, VST3, plugin code `Ashe`. Free (no licence key). Owner's brief: "a resynth, takes
 any sound and remakes it in various possible ways ... a little more like Harmor, just offering various reconstruction methods", "an
 experimental UI and animations", and "make sure the quality is high enough that words would still be audible".
+
+Since 0.6.0 one source makes two plugins: **Ashes** (the instrument) and **Ashes FX** (an effect for a track, code `AshX`,
+`plugins/instruments/AshesFX`). Both have Afterimage; see "0.6.0" below.
 
 ## Files
 - `Source/AshesAnalysis.h`: the analysis, plain C++, run on the audio thread a little each block with nothing allocated after
@@ -17,7 +20,8 @@ experimental UI and animations", and "make sure the quality is high enough that 
 - `Source/AshesDsp.h`: the kit's Dsp contract: the two memory slots (built-in sounds until you drop one: a sung vowel glide on A, a
   bell on B), 16 voices or mono with a note stack and glide, the sustain pedal, the pitch wheel (two semitones), the mod wheel (adds to
   Drift Depth), the drift modulator, the painting (64 times x 32 bands, saved with the session as `ashes1:` + hex), a peak limiter.
-- `Source/AshesParams.h`: 41 parameters, 16 presets, help for every control (it says which methods each one acts on).
+- `Source/AshesParams.h`: 64 parameters (41 and Afterimage's 23), 36 presets for Ashes and 17 for Ashes FX, help for every control (it says which methods each one acts on).
+- `Source/AshesImage.h`: Afterimage (0.6.0), plain C++: the snapshots, the tones, the repeats.
 - `Source/AshesProcessor.*`, `Source/AshesEditor.*`: the plugin and the window.
 - `tests/ashes_test.cpp`: the offline test. `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Ashes/Source
   plugins/instruments/Ashes/tests/ashes_test.cpp -o ashes_test && ./ashes_test` runs the checks; `./ashes_test speech.wav outdir [semitones]`
@@ -122,3 +126,44 @@ the old default 0.95, a 1.5 kHz low-pass 0.87, most tools at full 0.83 to 0.95.
   only), each followed over 40 ms; the ratio, within 12 dB, scales the note. Exactly 1 when no tool moves the level, so Likeness 100
   with no tools is the 0.4.0 sound (the difference is below one 16-bit step).
 - Tools for the audit: `/mnt/project-files/ashes/audit-2026-12-21/` (harness, sounds, results) outside the repo.
+
+## 0.6.0: Afterimage, and Ashes FX
+Owner's brief: "meld ashes with afterimage so it can be both an fx or a sound maker". Afterimage takes snapshots of a sound, plays each
+one back as at most 33 tones, smears one into the next, and sends them round an echo whose repeats remember fewer tones each time, until
+a ghost of three is left. The idea comes from Rossum's Panharmonium; the engine and controls are our own.
+
+**Two plugins from one source.** `plugins/instruments/AshesFX/plugin.cmake` builds `Ashes/Source` with `ASHES_FX=1`: `FxDsp` instead of
+`Dsp`, audio in, optional MIDI in, its own names, presets and VERSION. A change in `Ashes/Source` changes both, so bump both. In Ashes,
+Afterimage is off by default and works on what the notes play and on the optional input. In Ashes FX it is on, the window opens on its
+page, and the two pages are only heard with Notes on Pages. The gear's COPY and PASTE move a whole setup between them through the
+clipboard (settings, dropped sounds, painting, a held picture); `setStateInformation` accepts either plugin's state.
+
+**The AFTERIMAGE page**
+| Card | Controls |
+|---|---|
+| I The snapshot | Clock (Free, Hits, or a division locked to the host), Slice 10 to 4000 ms, Smear 0 to 8000 ms (how long one melts into the next), Glide (tones slide instead of crossfading), Fade 30 to 10000 ms (10000 is off: each lasts until the next) |
+| II The tones | Tones 1 to 33 (the loudest that stand apart), Wave, Warp (each tone moves by its own amount: the series squeezed or stretched), Shift, Spread |
+| III The echo | Echo, Echo Clock, Echo Time 20 to 2000 ms, Loss (how many tones each of the 8 repeats forgets), Climb (semitones a repeat) |
+| IV The flesh | Hits (lets the sound's own attacks through), Breath (its noise in 10 bands), Lowest, Highest |
+| V The hands | Notes (Pages, Tune: tones pulled to the held notes, Play: each note plays the snapshot, middle C as it is), Attack, Release, Mix, Output |
+
+Above the cards: ON, FREEZE (holds the picture, saved with the session) and the hall of mirrors. Its large mirror shows the tones as they
+move (drag: Warp across, Tones up and down); each smaller one is a repeat with its number of tones (drag: Echo across, Loss up and down).
+
+**How it works.** Two windows (4096 points below 640 Hz, 2048 above, longer at 96 and 192 kHz) read the last moments; the work is spread
+over 64 samples, so a snapshot sounds exactly 64 samples after its clock. Latency is 1.5 ms (72 samples at 48 kHz), reported, the same with
+Afterimage on or off. The image also trails the sound by part of its window (21 to 42 ms), which cannot be reported away. Mix is equal power.
+In 5.1 and 7.1 every channel's dry sound passes as it is, the image plays from the front and its repeats also from the sides.
+
+**Tests** (synthetic signals; none of this says how it sounds on a real track)
+- `tests/old_identity.sh`: with Afterimage off, 32 renders are bit for bit those of 0.5.3.
+- `tests/image_test.cpp` (99 checks): pitch at Warp 0 within 0.01 cent; the tone count; clocked snapshots 0 samples off at any block size;
+  tones per layer at Loss 60 with 33: 33 19 11 6 4 3 3 3 3; Freeze steady to 0.00 dB over 5 s; silence in gives silence; latency.
+- `tests/image_presets.cpp`: the effect's presets within 2 dB of each other on average, Ashes' 12 new ones within 3.8 dB.
+- CPU, share of one core on a busy test machine, 44.1 / 96 kHz: defaults 2 / 5 %, defaults with 6 notes on Play 10 / 15 %, everything at
+  its worst (10 ms slices, 8 full repeats) 12 / 23 %, and that with 6 notes on Play 44 / 66 %, where single blocks can overrun.
+
+**Known**
+- The pitch wheel has never bent the pages, although the gear says it does: in `Dsp::midiEvent` the member `bend` hides the event of the
+  same name. It was found here and left, so old sessions sound the same; the wheel does bend the image. The comment there has the fix.
+- Tones cannot carry words or dense noise: at Mix 100 speech becomes its melody. Hits and Breath bring some of it back.
