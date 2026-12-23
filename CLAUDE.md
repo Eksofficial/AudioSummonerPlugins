@@ -47,13 +47,14 @@ Tune from my listening notes:
 - **Instruments** (Ashes, Carrion, Forged, Gurdy, Pestilence): levels and presets; Ashes' Likeness default; Carrion's five bodies.
 - **Gradient** 0.1.0 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
 - **Afterimage** (Ashes 0.6.0, Ashes FX; `docs/ASHES.md`): Loss, Smear, levels; its worst settings with 6 notes on Play overrun at 96 kHz. The pitch wheel never bent the pages: decide.
+- **Hailstone** 0.1.0 (`docs/HAILSTONE.md`): preset levels, Shatter, the surfaces and Terrain's feel; echoes are mono inside.
 - **Effigy, Scour, Trim, Throng, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings.
 
 Still to build or decide:
 - Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling).
 - Blinkstep 0.6.0 (redesigned; `docs/BLINKSTEP.md`): tune the failures, Ticks, preset levels and the Damage curve. Crema: per-band thresholds, a sidechain.
 - The kit has no sidechain bus yet (wanted by the Prism duck, the Reckoner detector and Crema).
-- Free or paid: Colosseum, Scour, Forged, Gurdy. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
+- Free or paid: Hailstone, Colosseum, Scour, Forged, Gurdy. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
 - Conflagration is meant to be paid (product 54), but its key is off while testing: restore the `product` line in `ConflagrationProcessor.h`.
 - Summoner Link is missing on Apothecary, Hollow, Masonry, Scribe and Warband (own processors).
 - Warband (keep its current art): a polish pass was offered (parameter smoothing, click-free bypass and preset switches first), and its manual PDF needs a rebuild for Recruits.

@@ -52,6 +52,10 @@ on:
         description: '97. Ashes FX'
         type: boolean
         default: false
+      hailstone:
+        description: '98. Hailstone'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -147,5 +151,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: AshesFX
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  hailstone:
+    if: ${{ inputs.hailstone }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Hailstone
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

@@ -84,6 +84,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Orbit | 1.5.1 |
 | | | Biome | 1.4.2 |
 | | | Colosseum | 0.1.0 |
+| | | Hailstone | 0.1.0 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.5.3 |
 | | | Horizon | 1.4.2 |
@@ -125,6 +126,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Hailstone 0.1.0 (2026-12-23): new, a delay of 16 separate echoes
+- Each echo has its own time, level, pitch, filter and place (stereo, binaural, 5.1, 7.1), drawn on the plate; shapes to start from, tempo sync, pitch sets, Tighten into a tone, On Hits, Duck, Humanise and Freeze.
+- **Terrain**: draw the ground and throw a stone; every landing is an echo. **Shatter**: echoes break into pieces that bounce on. **Cast**: the hits of a recording, the input or your taps become the echoes.
+- Surfaces that ring (stone, metal, wood, ice, mud); eight variations of your own sound to drag out; 34 presets. `docs/HAILSTONE.md`.
 
 ### Ashes 0.6.0 and Ashes FX 0.6.0 (2026-12-23): Afterimage, for the instrument and as an effect
 - **Afterimage** (new, off by default in Ashes; `docs/ASHES.md` "0.6.0"): snapshots of the sound, each played back as up to 33 tones, smeared one into the next and sent round an echo whose 8 repeats remember fewer tones each time. Clock (free, hits, tempo), Slice, Smear, Glide, Fade, Freeze, Wave, Warp, Shift, Spread, Echo, Loss, Climb, Hits, Breath, a range, and Notes (Pages, Tune, Play). 23 parameters added at the end; a third tab, AFTERIMAGE, with its own plate.

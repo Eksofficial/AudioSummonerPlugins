@@ -64,6 +64,10 @@ on:
         description: 'Conflagration'
         type: boolean
         default: false
+      hailstone:
+        description: 'Hailstone'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -207,5 +211,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Colosseum
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  hailstone:
+    if: ${{ inputs.hailstone }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Hailstone
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
