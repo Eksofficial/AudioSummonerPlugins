@@ -26,29 +26,29 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.7.3 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.8.5 | Castbound | 1.21.0 |
+| Upmix71 | 2.8.5 | Castbound | 1.21.1 |
 | Matterize | 1.14.4 | Leviathan | 1.14.0 |
-| Warband | 2.4.0 | Loot | 3.0.0 |
-| Beastiary | 1.36.4 | Lich | 3.9.0 |
-| Siegecraft | 2.14.3 |  |  |
+| Warband | 2.4.0 | Loot | 3.0.1 |
+| Beastiary | 1.36.4 | Lich | 3.9.1 |
+| Siegecraft | 2.14.4 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.14.2 |
 | Hearth | 1.5.1 | Mimic | 1.16.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.17.3 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.15.0 |
-|  |  | Bramble | 1.10.3 |
+|  |  | GoblinGate | 1.15.1 |
+|  |  | Bramble | 1.10.4 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.16.0 |
-| Legion | 3.8.0 | Corruption | 1.18.0 |
-| Inferno | 1.6.0 | Congregation | 1.17.2 |
-| Liturgy | 1.20.0 | Ono | 1.15.0 |
-| Harbinger (retired) | 1.24.3 | Grindstone | 1.18.0 |
-| | | Tongues | 1.16.0 |
-| | | Ouroboros | 1.21.0 |
-| | | Farcall | 3.5.0 |
+|  |  | SirLongbody | 1.16.1 |
+| Legion | 3.8.0 | Corruption | 1.18.1 |
+| Inferno | 1.6.0 | Congregation | 1.17.3 |
+| Liturgy | 1.20.0 | Ono | 1.15.1 |
+| Harbinger (retired) | 1.24.3 | Grindstone | 1.18.1 |
+| | | Tongues | 1.16.1 |
+| | | Ouroboros | 1.21.1 |
+| | | Farcall | 3.5.1 |
 | | | Changeling | 1.17.1 |
-| | | Wayfarer | 1.13.3 |
+| | | Wayfarer | 1.13.4 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.12.3 |
@@ -59,17 +59,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Exorcist | 2.4.0 |
 | | | Herald | 1.9.1 |
 | | | Coven | 1.10.1 |
-| | | Masquerade | 2.5.0 |
+| | | Masquerade | 2.5.1 |
 | | | Aether | 1.22.3 |
 | | | Reaver | 2.4.2 |
-| | | Revenant | 2.5.0 |
+| | | Revenant | 2.5.1 |
 | | | Slumber | 0.19.1 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.9.2 |
 | | | Hallmark | 1.7.3 |
 | | | BellOfSilence | 1.8.1 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.28.0 |
+| | | Temper | 2.28.1 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -82,16 +82,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.27.1 |
 | | | Cataclysm | 2.6.1 |
 | | | Orbit | 1.5.1 |
-| | | Biome | 1.4.2 |
+| | | Biome | 1.4.3 |
 | | | Colosseum | 0.1.0 |
-| | | Hailstone | 0.1.0 |
+| | | Hailstone | 0.1.1 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.6.0 |
-| | | Horizon | 1.5.0 |
-| | | Reach | 1.5.0 |
+| | | Starchaser | 1.6.1 |
+| | | Horizon | 1.5.1 |
+| | | Reach | 1.5.1 |
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 2.32.0 |
-| | | Vane | 1.26.0 |
+| | | Vane | 1.26.1 |
 | | | Chantry | 1.31.0 |
 | | | Chisel | 1.28.0 |
 | | | Nimbus | 1.24.0 |
@@ -107,17 +107,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Forged | 0.7.3 |
 | | | Pestilence | 0.7.3 |
 | | | Carrion | 0.8.3 |
-| | | Blinkstep | 0.7.0 |
+| | | Blinkstep | 0.7.1 |
 | | | Crema | 2.0.0 |
 | | | Thalassa | 1.1.0 |
-| | | Ashes | 0.6.0 |
-| | | AshesFX | 0.6.0 |
+| | | Ashes | 0.7.0 |
+| | | AshesFX | 0.7.0 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
-| | | Effigy | 0.3.0 |
-| | | Gradient | 0.1.0 |
-| | | Tank | 0.1.0 |
-| | | Forsaken | 0.1.0 |
+| | | Effigy | 0.3.1 |
+| | | Gradient | 0.1.1 |
+| | | Tank | 0.1.1 |
+| | | Forsaken | 0.1.1 |
 | | | Deadfall | 0.1.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -129,6 +129,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Ashes 0.7.0 and Ashes FX 0.7.0 (2026-12-23): the pitch wheel bends the notes
+- The pitch wheel bends what the notes play by two semitones, as the settings always said. Before, it never reached the pages. **Old sessions with recorded wheel moves sound different.**
+- Notes on Tune: the wheel now moves the notes the tones are pulled to (before, they were pulled straight back). It bends once in every mode.
+- With the wheel at rest nothing changes: with Afterimage off, 32 renders are bit for bit those of 0.5.3. `tests/bend_test.cpp`.
+- Also the saving fix below.
+
+### Kit: a sound dropped while the host is not running audio is no longer lost (2026-12-23), 31 plugins
+- Save the session, or change the sample rate or buffer size, before any audio has run after a drop, and the plugin kept the sound from before. It now keeps the new one (`SkProcessor.h`, `exportMemory`). Reproduced in the real processors, then checked in all 31 (`tools/kit-verify/memory_test.cpp`). The sound is unchanged.
+- Biome 1.4.3, Blinkstep 0.7.1, Bramble 1.10.4, Castbound 1.21.1, Congregation 1.17.3, Corruption 1.18.1, Effigy 0.3.1, Farcall 3.5.1, Forsaken 0.1.1, GoblinGate 1.15.1, Gradient 0.1.1, Grindstone 1.18.1, Hailstone 0.1.1, Horizon 1.5.1, Lich 3.9.1, Loot 3.0.1, Masquerade 2.5.1, Ono 1.15.1, Ouroboros 1.21.1, Reach 1.5.1, Revenant 2.5.1, Siegecraft 2.14.4, SirLongbody 1.16.1, Starchaser 1.6.1, Tank 0.1.1, Temper 2.28.1, Tongues 1.16.1, Vane 1.26.1, Wayfarer 1.13.4. Gradient had a fix of its own for saving, now removed.
 
 ### Forsaken 0.1.0 (2026-12-23): a new plugin, the sound of a cancelled spell
 - A free Rite 2.0 (group `cantrips3`): cuts a sound at any moment and gives it one of ten endings made from its own last instant (Fizzle, Choke, Drop, Snap Back, Shatter, Gutter, Smother, Backfire, Dispel, Jam). Up to eight exit points, spread evenly or at the sound's own events, exported in up to eight variations as endings that join the source at the time in their name, or as whole cancelled sounds. Live: Cancel by click, automation or MIDI, on mono to 7.1 tracks: every channel stops at the same sample and ends from its own last moment. An optional synthesised thump or spark, off by default. 22 presets. The audition and the files are stereo; the only latency is the limiter's 1.5 ms.

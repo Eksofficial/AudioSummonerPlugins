@@ -474,8 +474,8 @@ namespace sk
             std::vector<float> keepAudio, keepMeta;
             if constexpr (T::hasMemory)
             {
-                // keep what was captured across a sample-rate / buffer change
-                if (prepared) exportMemory (keepAudio, keepMeta, currentSr);
+                // keep what was captured across a sample-rate / buffer change, and a load the audio thread has not taken in yet
+                if (prepared) exportMemory (keepAudio, keepMeta, currentSr, true);
             }
 
             currentSr = sampleRate;
@@ -1225,7 +1225,7 @@ namespace sk
             if constexpr (T::hasMemory)
             {
                 std::vector<float> audio, meta;
-                exportMemory (audio, meta, currentSr);
+                exportMemory (audio, meta, currentSr, true);   // (a sound dropped while the host is not running audio is saved too)
                 if (! meta.empty())
                 {
                     juce::MemoryOutputStream out;
@@ -1374,7 +1374,7 @@ namespace sk
         }
 
         // Captured audio as compact slots. Meta: [sr, slots, (length, peak, flag) * slots].
-        // staged: read a load still waiting for the audio thread, if there is one (readLatestMemory)
+        // staged: read a load still waiting for the audio thread, if there is one (readLatestMemory, a save, a new sample rate)
         void exportMemory (std::vector<float>& audio, std::vector<float>& meta, double sr, bool staged = false)
         {
             if constexpr (T::hasMemory)

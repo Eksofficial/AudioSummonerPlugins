@@ -15,7 +15,7 @@ static void play (const char* what, const std::vector<float>& p, double sr, bool
     {
         if (i == 100) for (int k : { 48, 55, 62 }) d->midiEvent (1, 1, k, 90 + k / 8);
         if (i == n / 4) d->midiEvent (4, 1, 1, 60);
-        if (i == n / 3) { d->midiEvent (4, 1, 64, 127); d->midiEvent (2, 1, 48, 0); d->midiEvent (5, 1, 9000, 0); }
+        if (i == n / 3) { d->midiEvent (4, 1, 64, 127); d->midiEvent (2, 1, 48, 0); d->midiEvent (5, 1, 8192, 0); }
         if (i == n / 2) d->midiEvent (4, 1, 64, 0);
         if (i == n * 5 / 8) { d->midiEvent (2, 1, 55, 0); d->event (3, 60, 100, 0); d->event (5, 0.4f, 0, 0); }
         if (i == n * 3 / 4) { d->event (4, 60, 0, 0); d->event (6, 0, 0, 0); d->midiEvent (3, 1, 0, 0); }

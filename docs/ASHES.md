@@ -1,4 +1,4 @@
-# Ashes and Ashes FX (0.6.0)
+# Ashes and Ashes FX (0.7.0)
 
 A resynthesis instrument in the spirit of Harmor: drop up to two sounds (pages A and B, up to 30 s each, saved with the session),
 Ashes reads them and plays them back from MIDI, rebuilt by one of four methods. Blend morphs A into B. Group `instruments`. Kit
@@ -164,7 +164,6 @@ In 5.1 and 7.1 every channel's dry sound passes as it is, the image plays from t
   its worst (10 ms slices, 8 full repeats) 12 / 23 %, and that with 6 notes on Play 44 / 66 %, where single blocks can overrun.
 
 **Known**
-- The pitch wheel has never bent the pages, although the gear says it does: in `Dsp::midiEvent` the member `bend` hides the event of the
-  same name. It was found here and left, so old sessions sound the same; the wheel does bend the image
-  (in Ashes with Notes on Tune or Play, in Ashes FX always). The comment there has the fix.
+- The pitch wheel (fixed in 0.7.0, `Dsp::applyBend`, `tests/bend_test.cpp`) bends what the notes play, once: the pages, or the image on Play. On
+  Tune the image hears bent pages, so only the notes it is pulled to move. A frozen image on Tune with no key held bends as a whole.
 - Tones cannot carry words or dense noise: at Mix 100 speech becomes its melody. Hits and Breath bring some of it back.

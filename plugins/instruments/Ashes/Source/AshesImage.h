@@ -132,7 +132,7 @@ namespace ash
             noteCount = 0; clockNote = 0; drone = set.notes == 2 ? 0.0 : 1.0;
             envFast = envSlow = gate = 0.0; inLevel = outLevel = 0.0f; snaps = hitsSeen = 0;
             for (auto& s : nState) for (auto& b : s) b = {};
-            warp = set.warp; shift = set.shift; spread = set.spread; climb = set.climb; hitGain = set.hits * 1.5; breath = set.breath; alive = frozen() ? 0.0 : 1.0;
+            warp = set.warp; shift = set.shift + moveBend; noteBend = bend; spread = set.spread; climb = set.climb; hitGain = set.hits * 1.5; breath = set.breath; alive = frozen() ? 0.0 : 1.0;
             rng.seed (seedV * 69069u + 5u);
             if (frozen()) relaunch = true;
             else { cur = {}; caught = false; publish(); }
@@ -181,7 +181,8 @@ namespace ash
         }
         void allOff() { noteCount = 0; for (auto& vo : voice) if (vo.held) { vo.held = false; vo.push ({ now, vo.note, 0.0f, false }); } }
         void panic() { noteCount = 0; for (auto& vo : voice) vo = Voice {}; }
-        void setBend (double semis) { bend = semis; }
+        // inputBent: the sound that comes in is bent already, so only the notes that Tune pulls to move
+        void setBend (double semis, bool inputBent) { bend = semis; moveBend = inputBent ? 0.0 : semis; }
 
         // one sample: the input in, the image out (front left / right and, with surround on, the repeats at the sides)
         inline void process (double inL, double inR, double& oL, double& oR, double& sL, double& sR)
@@ -567,7 +568,7 @@ namespace ash
             bufL.fill (0.0f); bufR.fill (0.0f); bufSL.fill (0.0f); bufSR.fill (0.0f);
 
             const double k20 = 1.0 - std::exp (-dt / 0.02), k30 = 1.0 - std::exp (-dt / 0.03);
-            warp += (set.warp - warp) * k30; shift += (set.shift + bend - shift) * k30; spread += (set.spread - spread) * k30; climb += (set.climb - climb) * k30;
+            warp += (set.warp - warp) * k30; shift += (set.shift + moveBend - shift) * k30; noteBend += (bend - noteBend) * k30; spread += (set.spread - spread) * k30; climb += (set.climb - climb) * k30;
             hitGain += (set.hits * 1.5 - hitGain) * k20;
             alive += ((frozen() ? 0.0 : 1.0) - alive) * (1.0 - std::exp (-dt / 0.25)); if (alive < 1.0e-4) alive = 0.0;
             const double drone0 = drone; drone += ((set.notes == 2 ? 0.0 : 1.0) - drone) * k20; if (std::abs (drone - (set.notes == 2 ? 0.0 : 1.0)) < 1.0e-4) drone = set.notes == 2 ? 0.0 : 1.0;
@@ -648,7 +649,7 @@ namespace ash
                     if (std::abs (warp) > 1.0e-4) st = L.ref + (st - L.ref) * stretch + warp * std::abs (warp) * 5.0 * wander (q.st, 1u);
                     if (k > 0) st += 0.02 * k * alive * wander (q.st, 10u + (std::uint32_t) k);   // the repeats drift a few cents apart, so they never cancel; a held picture stands still
                     st += off;
-                    const double snap = tune ? snapTo (st) : 0.0; q.snap += (float) ((snap - q.snap) * kSnap); st += q.snap;
+                    const double snap = tune ? snapTo (st - noteBend) : 0.0; q.snap += (float) ((snap - q.snap) * kSnap); st += q.snap;
                     q.shown = (float) st;
                     // its place
                     float gl = 1.0f, gr = 1.0f;
@@ -739,7 +740,7 @@ namespace ash
         long long now = 0, snapAt = -1, lastIdx = 0, hitAt = -1, ppqCount = 0; int stage = 0, hitWait = 0, quiet = 0, snaps = 0, hitsSeen = 0;
         double sinceSnap = 0.0, bpm = 120.0, ppq = 0.0; bool playing = false, surround = false;
         double cFast = 0, cSlow = 0, cGateUp = 0, cGateDn = 0, envFast = 0, envSlow = 0, gate = 0, hitGain = 0, breath = 0;
-        double warp = 0, shift = 0, spread = 0, climb = 0, drone = 1.0, alive = 1.0, bend = 0; float inLevel = 0, outLevel = 0;
+        double warp = 0, shift = 0, spread = 0, climb = 0, drone = 1.0, alive = 1.0, bend = 0, moveBend = 0, noteBend = 0; float inLevel = 0, outLevel = 0;
         unsigned int seedV = 1;
     };
 }

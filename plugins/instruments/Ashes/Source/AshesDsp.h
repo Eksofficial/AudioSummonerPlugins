@@ -55,7 +55,7 @@ namespace ash
         {
             if (this == &o) return *this;
             for (auto& v : voices) v.active = false;
-            heldStack = 0; lfoPh = 0.0; bend = 0.0; wheel = 0.0; lastMonoHz = 0.0;
+            heldStack = 0; lfoPh = 0.0; wheelBend = 0.0; applyBend(); wheel = 0.0; lastMonoHz = 0.0;
             limiter.reset(); outPos = kBlk; lvl = 0.0;
             img.seed (o.seedV); img.reset(); imgAmt = imageOn ? 1.0 : 0.0; pedalNotes = 0;
             paramsValid = false;
@@ -226,7 +226,16 @@ namespace ash
             s.hits = v[pImgHits] / 100.0; s.breath = v[pImgBreath] / 100.0; s.low = v[pImgLow]; s.high = v[pImgHigh];
             s.notes = notesMode; s.attack = ctx.attack; s.decay = ctx.decay; s.sustain = ctx.sustain; s.release = ctx.release; s.velocity = ctx.velocity;
             img.setParams (s);
-            img.setBend (fx || notesMode != inPages ? imgBend : 0.0);
+            applyBend();
+        }
+
+        // The pitch wheel (two semitones) bends what the notes play, once: the pages, or the image when the notes play that (Play).
+        // On Tune the notes play both: the image hears pages that are already bent, so only the notes it is pulled to move, unless it is frozen.
+        void applyBend()
+        {
+            const bool toImage = imageOn && notesMode != inPages, tuned = toImage && notesMode == inTune && ! fx;
+            pageBend = toImage && ! tuned ? 0.0 : wheelBend;
+            img.setBend (fx || toImage ? wheelBend : 0.0, tuned && ! imgFreeze);
         }
 
         void midiEvent (int type, int, int d1, int d2)
@@ -239,9 +248,7 @@ namespace ash
             else if (type == allOff) { for (auto& v : voices) v.release(); heldStack = 0; img.allOff(); pedalNotes = 0; }
             else if (type == cc && d1 == 1) wheel = d2 / 127.0;
             else if (type == cc && d1 == 64) { sustainPedal = d2 >= 64; if (! sustainPedal) { for (int i = 0; i < pedalNotes; ++i) img.noteOff (pedalNote[(size_t) i]); pedalNotes = 0; } if (! sustainPedal) for (int i = 0; i < kVoices; ++i) if (pedalHeld[(size_t) i]) { pedalHeld[(size_t) i] = false; if (voices[(size_t) i].active) voices[(size_t) i].release(); } }
-            else if (type == sk::inst::bend) { imgBend = (d1 - 8192) / 8192.0 * 2.0; img.setBend (fx || notesMode != inPages ? imgBend : 0.0); }
-            // The wheel does not reach the pages, and never has: up to 0.5.3 this line compared `type` with the member `bend`. To bend them too
-            // (as the gear's text says), add `this->bend = imgBend;` above; old sessions with wheel data will then sound different.
+            else if (type == sk::inst::bend) { wheelBend = (d1 - 8192) / 8192.0 * 2.0; applyBend(); }
         }
 
         inline void process (double inL, double inR, double* out)
@@ -407,7 +414,7 @@ namespace ash
                 case dtBlend:    ctx.dBlend = 0.5 * val; break;
                 default:         ctx.dCutoffOct = 4.0 * val; break;
             }
-            ctx.pitchSemis = basePitch + bend;
+            ctx.pitchSemis = basePitch + pageBend;
 
             outL.fill (0.0f); outR.fill (0.0f);
             bool any = false; for (auto& v : voices) any = any || v.active;
@@ -505,10 +512,10 @@ namespace ash
         std::atomic<bool> stagedPending { false }; int maskVersion = 1;   // set last by loadExtra (message thread), taken by setParams (audio thread)
         Ctx ctx;
         std::array<float, kNumParams> last {}; bool paramsValid = false;
-        double basePitch = 0.0, bend = 0.0, wheel = 0.0, outGain = 1.0, lfoPh = 0.0, driftRate = 0.3, driftDepth = 0.0, lvl = 0.0, lastMonoHz = 0.0;
+        double basePitch = 0.0, wheelBend = 0.0, pageBend = 0.0, wheel = 0.0, outGain = 1.0, lfoPh = 0.0, driftRate = 0.3, driftDepth = 0.0, lvl = 0.0, lastMonoHz = 0.0;
         int driftTarget = 0; bool mono = false;
         long long blocksSincePrepare = 0;
-        double imgStep = 0.001, dryT = 1.0, wetT = 1.0, inG = 1.0, imgBend = 0.0; bool imgFreeze = false; int notesMode = 0;
+        double imgStep = 0.001, dryT = 1.0, wetT = 1.0, inG = 1.0; bool imgFreeze = false; int notesMode = 0;
         std::array<int, 16> pedalNote {}; int pedalNotes = 0;
         sk::OutMode outMode = sk::OutMode::stereo;
         std::array<float, kBlk> outL {}, outR {}; int outPos = kBlk;
