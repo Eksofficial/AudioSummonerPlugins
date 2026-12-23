@@ -40,11 +40,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.10.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.16.0 |
-| Legion | 3.8.0 | Corruption | 1.17.0 |
+| Legion | 3.8.0 | Corruption | 1.18.0 |
 | Inferno | 1.6.0 | Congregation | 1.17.2 |
-| Liturgy | 1.19.1 | Ono | 1.14.0 |
+| Liturgy | 1.19.1 | Ono | 1.15.0 |
 | Harbinger (retired) | 1.24.3 | Grindstone | 1.18.0 |
-| | | Tongues | 1.15.0 |
+| | | Tongues | 1.16.0 |
 | | | Ouroboros | 1.21.0 |
 | | | Farcall | 3.5.0 |
 | | | Changeling | 1.17.1 |
@@ -123,6 +123,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Corruption 1.18.0, Ono 1.15.0, Tongues 1.16.0 (2026-12-23): dropped files lose the silence at the end too
+- A dropped or loaded file is trimmed at both ends (under -54 dB of its peak; only the start was, at -50) and faded outside the sound. A file that starts hard on its first sample keeps its attack, and a quiet tick before the sound stays: it is your file.
+- Opt-in in the kit (`loadPacked` / `loadFileToSlot (..., true)` in `SkRender.h`): every other plugin loads files as before. Test: `Common/Source/SummonerKit/tests/take_test.cpp`; the three windows are syntax-checked against JUCE.
 
 ### ARM INPUT trims itself, does not click and works on a noisy track (2026-12-23): Temper 2.27.0, Revenant 2.5.0, Masquerade 2.5.0, Corruption 1.17.0, Ouroboros 1.21.0, Tongues 1.15.0, Farcall 3.5.0, Ono 1.14.0, Grindstone 1.18.0, Effigy 0.3.0, Horizon 1.5.0, Starchaser 1.6.0, Blinkstep 0.6.0, Reach 1.5.0, Castbound 1.21.0, Lich 3.9.0, Vane 1.25.0
 The shared recorder (`SkCapture.h`) has a clean mode, `setTidy (true)`, now on in these 17 plugins; without it the recorder is bit-identical to before.

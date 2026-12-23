@@ -618,7 +618,7 @@ void TakeSet::captured()
 
 bool TakeSet::load (const juce::File& f, juce::String& error)
 {
-    if (! sk::render::loadFileToSlot (proc, f, 0, ono::Dsp::kMaxSeconds, error)) return false;
+    if (! sk::render::loadFileToSlot (proc, f, 0, ono::Dsp::kMaxSeconds, error, true)) return false;
     proc.state->state.setProperty ("soundName", f.getFileNameWithoutExtension(), nullptr);
     refresh();
     dirty = true;

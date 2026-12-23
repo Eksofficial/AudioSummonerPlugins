@@ -104,7 +104,7 @@ void TongueSet::captured()
 
 bool TongueSet::load (const juce::File& f, juce::String& error)
 {
-    if (! sk::render::loadFileToSlot (proc, f, 0, tng::Dsp::kMaxSeconds, error)) return false;
+    if (! sk::render::loadFileToSlot (proc, f, 0, tng::Dsp::kMaxSeconds, error, true)) return false;
     proc.state->state.setProperty ("soundName", f.getFileNameWithoutExtension(), nullptr);
     refresh();
     dirty = true;

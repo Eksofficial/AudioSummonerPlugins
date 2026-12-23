@@ -302,7 +302,7 @@ void StageSet::captured()
 
 bool StageSet::load (const juce::File& f, juce::String& error)
 {
-    if (! sk::render::loadFileToSlot (proc, f, 0, Dsp::kMaxSeconds, error)) return false;
+    if (! sk::render::loadFileToSlot (proc, f, 0, Dsp::kMaxSeconds, error, true)) return false;
     proc.state->state.setProperty ("soundName", f.getFileNameWithoutExtension(), nullptr);
     refresh();
     dirty = true;
