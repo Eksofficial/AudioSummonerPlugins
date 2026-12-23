@@ -134,7 +134,7 @@ a ghost of three is left. The idea comes from Rossum's Panharmonium; the engine 
 
 **Two plugins from one source.** `plugins/instruments/AshesFX/plugin.cmake` builds `Ashes/Source` with `ASHES_FX=1`: `FxDsp` instead of
 `Dsp`, audio in, optional MIDI in, its own names, presets and VERSION. A change in `Ashes/Source` changes both, so bump both. In Ashes,
-Afterimage is off by default and works on what the notes play and on the optional input. In Ashes FX it is on, the window opens on its
+Afterimage is off by default and works on what the notes play and on the optional input (which is ignored while it is off). In Ashes FX it is on, the window opens on its
 page, and the two pages are only heard with Notes on Pages. The gear's COPY and PASTE move a whole setup between them through the
 clipboard (settings, dropped sounds, painting, a held picture); `setStateInformation` accepts either plugin's state.
 
@@ -165,5 +165,6 @@ In 5.1 and 7.1 every channel's dry sound passes as it is, the image plays from t
 
 **Known**
 - The pitch wheel has never bent the pages, although the gear says it does: in `Dsp::midiEvent` the member `bend` hides the event of the
-  same name. It was found here and left, so old sessions sound the same; the wheel does bend the image. The comment there has the fix.
+  same name. It was found here and left, so old sessions sound the same; the wheel does bend the image
+  (in Ashes with Notes on Tune or Play, in Ashes FX always). The comment there has the fix.
 - Tones cannot carry words or dense noise: at Mix 100 speech becomes its melody. Hits and Breath bring some of it back.
