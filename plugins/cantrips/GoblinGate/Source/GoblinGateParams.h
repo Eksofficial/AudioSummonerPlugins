@@ -65,7 +65,7 @@ namespace ggt
             case pRamp: return "Tape Start: it spins up to speed. Tape Stop: it slows to a halt at the end. Or both.";
             case pRampTime: return "How long the tape takes to spin up or stop.";
             case pStumble: return "The tape catches: short drags in speed (and, higher up, dropouts). Click a goblin to trip it (more stumbles); right-click one to steady it (fewer).";
-            case pSilence: return "When recording from the track (ARM INPUT), it stops after this much silence (or at 30 seconds, or when you press it again).";
+            case pSilence: return "When recording from the track (ARM INPUT), it stops after this much silence (or at 30 seconds, or when you press it again). The silence before and after the sound is cut off by itself.";
             case pLevel: return "Level of the sound (also in the dragged file).";
             case pDry: return "Your track passing through, under the sound when you listen.";
             case pCeiling: return "Maximum output level (look-ahead limiter, also in the dragged file).";

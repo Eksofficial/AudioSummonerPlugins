@@ -39,7 +39,7 @@
     "Windows: copy **Loot.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
     "Put Loot as an insert on a track. Mono, stereo, 5.1 and 7.1 inputs work. The output can be stereo, 5.1 or 7.1. A surround input is folded to one signal for the engine.",
     "Load the preset **Rare Gem**. Click the loot card, or press **PLAY**. You hear the notes with the built-in tink.",
-    "Press **ARM**, then hit the input: a clap, a click, a short note. That hit is now your sound. Press PLAY again.",
+    "Press **ARM**, then hit the input: a clap, a click, a short note. That hit is now your sound, with the silence around it cut off. Press PLAY again.",
     "Turn the **Kind** dial (Coin, Gem, Level Up, Menu, Power-Up, Heal, Unlock, Error), then the **Rarity** dial. Watch the note ladder grow and the window change colour with the Kind.",
     "To get an audio file, drag the scroll (**DRAG LOOT TO DAW**) onto a track."
    ]
@@ -234,9 +234,9 @@
    ]
   },
   {
-   "title": "Presets and version 2.10.0",
+   "title": "Presets and version 2.11.0",
    "paras": [
-    "**39 presets** ship with Loot 2.10.0."
+    "**39 presets** ship with Loot 2.11.0."
    ],
    "bullets": [
     "Init",

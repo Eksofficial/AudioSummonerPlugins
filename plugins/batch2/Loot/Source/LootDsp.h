@@ -22,6 +22,7 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkTake.h"
 #include "LootParams.h"
 #include <array>
 
@@ -679,8 +680,14 @@ namespace lot
             {
                 recording = false;
                 armed = false;
-                const int n = std::max (0, recLen - quiet);
-                for (int i = 0; i < 64 && i < n; ++i) mAudio[(size_t) (capSlot * cap + n - 1 - i)] *= (float) (i / 64.0);   // fade the end
+                // the next hit's first moment is not part of this one: end 12 ms before it was heard
+                const int heard = nextHit ? recLen - (int) (0.012 * sr) : recLen;
+                if (nextHit)
+                {
+                    recPeak = 0.0;
+                    for (int i = 0; i < heard; ++i) recPeak = std::max (recPeak, (double) std::abs (mAudio[(size_t) (capSlot * cap + i)]));
+                }
+                const int n = sk::take::tidy (mAudio.data() + (size_t) (capSlot * cap), nullptr, heard, recPeak, 0.0, sr, false);
                 mMeta[(size_t) (capSlot * 3)] = (float) n;
                 mMeta[(size_t) (capSlot * 3 + 1)] = (float) recPeak;
                 mMeta[(size_t) (capSlot * 3 + 2)] = 1.0f;

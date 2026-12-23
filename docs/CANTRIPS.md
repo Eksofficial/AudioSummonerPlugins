@@ -178,7 +178,8 @@ that repeat, **Hunt** can be Free or one hunt every 4 / 8 / 16 / 32 bars, and **
 A quick way to pitch things down (or up) like tape: speed and pitch move
 together, with no pitch-shifter artifacts. **ARM INPUT** and play your track:
 the next sound is recorded in stereo (up to 30 s; it stops after **Stop After
-Silence**, at 30 s, or when you press it again). Or drop a file on the gate
+Silence**, at 30 s, or when you press it again). The take is trimmed and faded at
+both ends (as in Sir Longbody; `SkTake.h`). Or drop a file on the gate
 (kept exactly as it is, so it lines up again in your DAW), or LOAD FILE in
 the drawer. A file or recording is cut to its first 30 s.
 

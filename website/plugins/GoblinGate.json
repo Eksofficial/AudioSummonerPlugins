@@ -38,7 +38,7 @@
     "Copy **GoblinGate.vst3** into C:\\Program Files\\Common Files\\VST3.",
     "Rescan plugins in your DAW.",
     "Put Goblin Gate as an insert on a mono or stereo track (or bus) that carries the sound you want to pitch. The track plays through it unchanged until you choose otherwise.",
-    "Press **ARM INPUT**, then play the sound. The next sound is recorded; it stops when you press the button again, after a silence, or at 30 seconds. Or drop an audio file on the gate.",
+    "Press **ARM INPUT**, then play the sound. The next sound is recorded; it stops when you press the button again, after a silence, or at 30 seconds. The silence at both ends is cut off by itself. Or drop an audio file on the gate.",
     "Pick the **Half Speed (-12)** preset, or drag the wheel. Click the gate to listen.",
     "Drag the **DRAG TO DAW** scroll under the button onto a track."
    ]
@@ -101,7 +101,7 @@
      [
       "Stop After Silence",
       "0.3–5 s",
-      "When recording from the track (ARM INPUT), it stops after this much silence (or at 30 seconds, or when you press it again)."
+      "When recording from the track (ARM INPUT), it stops after this much silence (or at 30 seconds, or when you press it again). The silence before and after the sound is cut off by itself."
      ],
      [
       "Level",
@@ -218,9 +218,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.14.0",
+   "title": "Presets and version 1.15.0",
    "paras": [
-    "**17 presets** ship with Goblin Gate 1.14.0."
+    "**17 presets** ship with Goblin Gate 1.15.0."
    ],
    "bullets": [
     "Init",

@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.3 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.5 | Castbound | 1.20.1 |
 | Matterize | 1.14.4 | Leviathan | 1.14.0 |
-| Warband | 2.4.0 | Loot | 2.10.3 |
+| Warband | 2.4.0 | Loot | 2.11.0 |
 | Beastiary | 1.36.4 | Lich | 3.8.2 |
 | Siegecraft | 2.14.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -36,7 +36,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Hearth | 1.5.1 | Mimic | 1.16.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.17.3 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.14.1 |
+|  |  | GoblinGate | 1.15.0 |
 |  |  | Bramble | 1.10.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.16.0 |
@@ -123,6 +123,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### GoblinGate 1.15.0, Loot 2.11.0 (2026-12-23): recordings trim themselves and do not click
+- **Goblin Gate:** ARM INPUT cuts the silence at both ends of a take and fades them outside the sound, by the rules of Sir Longbody 1.16.0 (now in the kit: `SkTake.h`). Over a loud noise floor (-50 dB and up) it no longer keeps up to a second of noise after the sound. Dropped files are still not trimmed.
+- **Loot:** a recorded hit is trimmed the same way. When the next hit ended the recording, its first moment was kept and clicked at the end (-19 dB); it now ends 12 ms before that hit, and its level is measured without it.
+- Sounds already in a session stay as they were recorded. New tests: `t_take.cpp` in both.
 
 ### Harbinger retired (2026-12-23)
 Moved to `retired/Harbinger` (its doc is `HARBINGER.md` there); out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-batch4.yml` and Build Set 2. Last version 1.24.3. Nothing includes its engine. The live site still lists it (release 2027-04-02).
