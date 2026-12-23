@@ -476,6 +476,7 @@ namespace sk::rite
     public:
         int paramIndex = -1;
         std::function<juce::String (double)> valueFn;   // opt-in: the value's text of its own (null = the parameter's format)
+        bool trackOnly = false;                          // opt-in (Spec::trackOnly): a click on the name or the value does nothing
         Row (SkProcessorBase& p, int param, juce::String label)
             : paramIndex (param), info (p.info (param)), name (label.isEmpty() ? juce::String (p.info (param).name) : std::move (label))
         {
@@ -528,17 +529,21 @@ namespace sk::rite
         // (since 1.x a choice and an on / off row are dragged like any other row: a click jumps to the nearest step, a drag follows)
         void mouseDown (const juce::MouseEvent& e) override
         {
+            offTrack = trackOnly && (e.position.x < 146.0f || e.position.x > (float) getWidth() - 58.0f);
+            if (offTrack) return;
             if (e.mods.isPopupMenu()) { setValue (juce::jlimit (info.lo, info.hi, (float) valueAt (e.position.x)), juce::sendNotificationSync); return; }
             juce::Slider::mouseDown (e);                       // starts the gesture (and the double-click reset)
             setValue (valueAt (e.position.x), juce::sendNotificationSync);
         }
         void mouseDrag (const juce::MouseEvent& e) override
         {
-            if (e.mods.isPopupMenu()) return;
+            if (offTrack || e.mods.isPopupMenu()) return;
             setValue (valueAt (e.position.x), juce::sendNotificationSync);   // not Slider::mouseDrag: its track is not ours
         }
+        void mouseUp (const juce::MouseEvent& e) override { if (! offTrack) juce::Slider::mouseUp (e); }
 
     private:
+        bool offTrack = false;
         const ParamInfo& info;
         juce::String name;
         std::unique_ptr<juce::SliderParameterAttachment> attachment;
@@ -784,6 +789,7 @@ namespace sk::rite
 
     protected:
         virtual void update (float dt) = 0;
+        virtual bool wantsRepaint() { return true; }   // opt-in: false = nothing on the stage has changed since the last frame
         virtual void draw (juce::Graphics& g) = 0;
         virtual void stageDown (juce::Point<float>, const juce::MouseEvent&) {}
         virtual void stageDrag (juce::Point<float>, const juce::MouseEvent&) {}
@@ -857,7 +863,7 @@ namespace sk::rite
             const float dt = 1.0f / 30.0f;
             time += dt;
             update (dt);
-            repaint();
+            if (wantsRepaint()) repaint();
         }
     };
 
@@ -868,6 +874,10 @@ namespace sk::rite
         juce::String about;                                                  // shown when you press "?"
         std::function<void (juce::Graphics&, juce::Rectangle<float>, juce::Colour)> mark;   // the little sigil beside the title
         int w = 0, h = 0;                                                    // opt-in: a wider window (Conflagration); 0 = the usual 560 x 612. The stage grows with it.
+        // opt-in, for a window that lays itself out (Loot): where the ENTER KEY button stands, the gear's tip, and settings rows that only answer on their track
+        juce::Rectangle<int> keyR {};
+        juce::String gearTip {};
+        bool trackOnly = false;
     };
 
     // The whole Rite window.
@@ -883,7 +893,7 @@ namespace sk::rite
             addAndMakeVisible (chip);
             addAndMakeVisible (gear);
             addAndMakeVisible (help);
-            gear.setTooltip ("Output, ceiling and listening settings");
+            gear.setTooltip (spec.gearTip.isNotEmpty() ? spec.gearTip : juce::String ("Output, ceiling and listening settings"));
             help.setTooltip ("What this rite does");
             licenseButton.onClick = [this]
             {
@@ -952,6 +962,7 @@ namespace sk::rite
         {
             if (std::find (mainParams.begin(), mainParams.end(), param) != mainParams.end()) return;
             rows.push_back (std::make_unique<Row> (proc, param, label));
+            rows.back()->trackOnly = spec.trackOnly;
             drawer.add (*rows.back());
         }
         RiteButton* settingButton (const juce::String& text, std::function<void()> fn)
@@ -1035,6 +1046,7 @@ namespace sk::rite
             gear.setBounds (W - 18 - 28 - 6 - 28, 14, 28, 28);
             help.setBounds (W - 18 - 28, 14, 28, 28);
             licenseButton.setBounds (stageR.getRight() - 150, stageR.getY() + 16, 108, 20);   // inside the card's top-right corner (clear of the corner flourish), only while unlicensed
+            if (! spec.keyR.isEmpty()) licenseButton.setBounds (spec.keyR);
             licenseButton.toFront (false);
             if (stage != nullptr) stage->setBounds (stageR);
             drawer.setBounds (stageR);
@@ -1123,7 +1135,7 @@ namespace sk::rite
             brand::mark (brand::name, { 64.0f, 10.0f, 112.0f, 14.0f });
             {
                 const auto vr = skc::parch() ? juce::Rectangle<float> ((float) W - 18.0f - 64.0f, 10.0f, 64.0f, 9.0f)   // (inside the double rule)
-                                             : juce::Rectangle<float> ((float) W - 18.0f - 64.0f, 1.0f, 64.0f, 11.0f);
+                                             : juce::Rectangle<float> ((float) W - 18.0f - 64.0f, 1.0f, 64.0f, 11.0f).translated (spec.keyR.isEmpty() ? 0.0f : -10.0f, 0.0f);   // (opt-in: clear of the corner mark)
                 g.setFont (cinzel (skc::parch() ? 8.0f : 8.5f));
                 if (! skc::parch()) g.drawText (brand::versionLabel(), vr, juce::Justification::centredRight, false);   // (parchment: the credit line at the foot already carries it)
                 brand::mark (brand::versionTag, vr);

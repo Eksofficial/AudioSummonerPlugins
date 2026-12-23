@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.3 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.5 | Castbound | 1.21.0 |
 | Matterize | 1.14.4 | Leviathan | 1.14.0 |
-| Warband | 2.4.0 | Loot | 2.11.0 |
+| Warband | 2.4.0 | Loot | 3.0.0 |
 | Beastiary | 1.36.4 | Lich | 3.9.0 |
 | Siegecraft | 2.14.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -123,6 +123,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Loot 3.0.0 (2026-12-23): a wide window with everything on it, undo, sets, and the audit's sound faults
+- **The window:** no ring any more. A strip of the eight Kinds, one Rarity track from Common to Mythic that also holds the Rarity Blend, the card with its notes, four layer rows (level, file name, ARM, LOAD, RESET), Flavour and its Amount, and six dials with Width. This takes back 2.0.0 and 2.2.0, which had put Width, Flavour, Rarity Blend and Reseed in the gear. The gear keeps Light mode, Trigger, Dry Input, Ceiling and Lock random.
+- **Workflow:** undo and redo (settings, take and sounds; Ctrl/Cmd + Z). Drag out all six rarities or eight takes at once, named by sound, Kind and Rarity. A file dropped on a layer goes into that layer. Presets, your own too, leave Trigger, Dry Input and Loot Level as you set them. PLAY always gives the take you drag out; ANOTHER TAKE rolls a new one.
+- **Sound, so old sessions sound a little different:** the built-in tink is in tune with the chime. Mythic lands twice and its last notes answer an octave up. Takes differ slightly in tuning, balance and brightness. Preset levels are evened (from about 24 dB between the quietest and the loudest to about 13, synthetic measure); Init is unchanged.
+- **Sound faults:** Corrupted no longer swallows the first note, its stutter really repeats and follows the take; Thump does not click on a replay; saving during a recording keeps the recording; a sound loaded while the old one rings fades it out and its tail does not return; Ancient's dust ends with the loot; more voices.
+- **Window faults:** ARM is off (and says why) while Lock random is on; a click on a setting's name does nothing; two open Loot windows keep their own colours; a recording made with the window closed, or a file loaded with no audio running, shows its name; the window rests when nothing moves (about 5 % of a core here, was about 26 %).
+- **Kit, all opt-in:** `Spec::keyR`, `gearTip` and `trackOnly`, `Stage::wantsRepaint()` (`SkRite.h`), `OneShot::labelFn` and `latestMemory` (`SkRender.h`). No other plugin changes.
+- Tests: `tests/t_v3.cpp` (44.1 to 192 kHz, stereo, 5.1, 7.1), `t_take.cpp`, `t_rarity.cpp`.
 
 ### Corruption 1.18.0, Ono 1.15.0, Tongues 1.16.0 (2026-12-23): dropped files lose the silence at the end too
 - A dropped or loaded file is trimmed at both ends (under -54 dB of its peak; only the start was, at -50) and faded outside the sound. A file that starts hard on its first sample keeps its attack, and a quiet tick before the sound stays: it is your file.

@@ -93,7 +93,14 @@ layers. Drop a file, or **ARM INPUT** and the next hit becomes your sound.
 Chime, Sparkle and Shine can each be your own sound too (LAYERS page): the
 chime plays it on every note, sparkles are tiny high flecks of it, and the
 shine rings it out after the last note.
-Click the card or **PLAY**; drag **DRAG LOOT TO DAW** out like Castbound.
+Click the card or **PLAY**; drag **DRAG THIS LOOT** out like Castbound.
+
+**3.0.0:** a wide Rite window (880 x 640) that lays itself out (`LootEditor.h` has the map): Kind strip, one track for
+Rarity and Rarity Blend (`LootEditor.cpp`, `RarityTrack`), card and notes, four layer rows, Flavour, six dials. The sets (six
+rarities, eight takes) are rendered when the mouse is on their scroll (`SetChip`); one that was never dragged is deleted.
+Undo lives in `LootProcessor` (settings, seed, sounds), so it survives closing the window. PLAY restarts every random
+stream from the seed (it equals the dragged file); Input Hits run on. Left as they are: Input Hits have no velocity or
+sensitivity, 8-Bit does little under 20 %, own sounds are not tuned or levelled by ear.
 
 ## Lich - your voice, undead
 (1.18: mix-ready. **Polish** (adaptive noise expander, band-limited airy layers, soft top), **Leveler**, **Glue** and **Weight** (gear popup), K-weighted Auto Level that lands 2 dB above you, bass-safe limiter (latency about 48 ms), Rot default 0; 36 presets remade, named by creature, level within 2.2 dB of each other. See VERSIONS.md.)
@@ -197,4 +204,4 @@ deleted. Dragged ones are kept, because many DAWs play the file from there.
 - CI: `.github/workflows/build-gauntlet.yml`, `-castbound`, `-leviathan`, `-loot`, `-lich`, `-portal`.
 
 ## Loot 2.2.0 additions: Rarity Blend, Mythic, Flavour
-**Rarity Blend** moves the rarity between two steps (-100 to +100 %); the note pattern follows the nearest step, the scale of everything else (sparkle rate and decay, the shine, the tail, the thump, the length of a note) follows the blended value `rarityF` (0 to 5). **Mythic** is rarity 5: Legendary's notes with `rarityF` 5 (thump x1.25). **Flavour** (Pure, Cursed, Corrupted, Divine, Ancient) is a stage on the loot bus after the tail is mixed in and before the level and the dry input: Cursed (a 4.5 Hz tremolo up to 40 %, a low-pass falling to 2.8 kHz, a 4 ms wobbling delay mixed in), Corrupted (sample-rate hold up to 6, 12 down to 5 bits, a stutter of the last 60 ms for 0.1 to 0.35 s about 2.5 times a second at full amount), Divine (+air above 4 kHz, two chorus delays of 8 and 11 ms), Ancient (a 6 ms delay with a 0.7 Hz wow, a low-pass falling to 3 kHz, dust). Pure is bit for bit the old sound. Tests: `tests/t_rarity.cpp`.
+**Rarity Blend** moves the rarity between two steps (-100 to +100 %); the note pattern follows the nearest step, the scale of everything else (sparkle rate and decay, the shine, the tail, the thump, the length of a note) follows the blended value `rarityF` (0 to 5). **Mythic** is rarity 5: Legendary's notes with `rarityF` 5 (thump x1.25); since 3.0.0 a second thump on the chord and 4 answering notes an octave up (2 for Menu and Error). **Flavour** (Pure, Cursed, Corrupted, Divine, Ancient) is a stage on the loot bus after the tail is mixed in and before the level and the dry input: Cursed (a 4.5 Hz tremolo up to 40 %, a low-pass falling to 2.8 kHz, a 4 ms wobbling delay mixed in), Corrupted (sample-rate hold up to 6, 12 down to 5 bits, a stutter of the last 60 ms for 0.1 to 0.35 s about 2.5 times a second at full amount), Divine (+air above 4 kHz, two chorus delays of 8 and 11 ms), Ancient (a 6 ms delay with a 0.7 Hz wow, a low-pass falling to 3 kHz, dust). Pure is bit for bit the old sound. Tests: `tests/t_rarity.cpp`.
