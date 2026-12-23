@@ -350,8 +350,9 @@ namespace slb
             }
             for (int i = 0; i < 8; ++i) out[i] = 0.0;
             levelGlide += (level - levelGlide) * kGlide;   // Level: applied here (and to the file), gliding over 5 ms
-            out[0] = inL * dry + wl * levelGlide;
-            out[1] = inR * dry + wr * levelGlide;
+            const double dg = glidePass (dry);
+            out[0] = inL * dg + wl * levelGlide;
+            out[1] = inR * dg + wr * levelGlide;
             limiter.process (out, 2);
             outLvl = std::max (outLvl * 0.9995, (std::abs (wl) + std::abs (wr)) * levelGlide);
         }
@@ -534,6 +535,9 @@ namespace slb
         }
 
         double sr = 48000.0;
+        // the track's own level glides over 10 ms (it clicked when switched); the first value is taken at once
+        double passG = -1.0;
+        inline double glidePass (double to) { const double st = 100.0 / sr; if (passG < 0.0) passG = to; else passG += std::max (-st, std::min (st, to - passG)); return passG; }
         int cap = 48000;
         std::vector<float> mAudio, mMeta;
         unsigned int seed = 1u;

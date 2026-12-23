@@ -54,7 +54,7 @@ namespace mmc
         void setOutput (sk::OutMode m, double lfe) { spatial.setLfe (lfe); if (m != spatial.mode()) { spatial.setMode (m); dirty = true; } }
         void regenerate (unsigned int newSeed) { rng.seed (newSeed); }
         void command (int) {}
-        void setTransport (double newBpm, double, bool) { if (std::abs (newBpm - bpm) > 0.01) { bpm = newBpm; dirty = true; } }
+        void setTransport (double newBpm, double beats, bool playing) { chain.setSongPosition (beats, playing); if (std::abs (newBpm - bpm) > 0.01) { bpm = newBpm; dirty = true; } }
 
         // editor events: shake (seconds), reveal (rarity), bite (1 on / 0 off), hit
         void event (int type, float a, float, float)
@@ -93,9 +93,10 @@ namespace mmc
                     amts[t - 1] = 1.0f - (1.0f - amts[t - 1]) * (1.0f - a);
                 }
             chain.set (types, amts, bpm, NT);
-            mix = v[pMix] / 100.0;
+            const int gl = (int) (0.02 * sr);
+            mix.to (v[pMix] / 100.0, gl);
             fanfareLv = v[pFanfare] / 100.0;
-            outGain = sk::dbToLin (v[pOutput]);
+            outGain.to (sk::dbToLin (v[pOutput]), gl);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             reverb.set (1.4, 2.4, 9000.0, 0.5);
             spatial.placePan (centre, 0.0, 0.0, 0.0);
@@ -107,9 +108,10 @@ namespace mmc
         {
             // the item
             double l = inL, r = inR;
+            const double mx = mix.next(), og = outGain.next();
             chain.process (l, r);
-            l = inL + (l - inL) * mix;
-            r = inR + (r - inR) * mix;
+            l = inL + (l - inL) * mx;
+            r = inR + (r - inR) * mx;
 
             // the mimic chews on your track
             biteEnv += ((biting ? 1.0 : 0.0) - biteEnv) * 0.002;
@@ -177,9 +179,9 @@ namespace mmc
             reverb.processMulti (fx * 0.4, o, rl, rr);
             spatial.reverb (bus, o, rl, rr);
 
-            bus.scaleAll (outGain);
-            bus.dryL = l * outGain;
-            bus.dryR = r * outGain;
+            bus.scaleAll (og);
+            bus.dryL = l * og;
+            bus.dryR = r * og;
             spatial.render (bus, out);
             limiter.process (out, spatial.outputs());
             lvl = std::max (lvl * 0.9997, std::abs (out[0]) + std::abs (out[1]));
@@ -240,7 +242,8 @@ namespace mmc
         sk::Rng rng;
         std::array<float, kNumParams> last {};
         bool dirty = true, biting = false, chewOpen = true;
-        double mix = 1, fanfareLv = 0.7, outGain = 1, lvl = 0, fanNow = 0;
+        sk::affix::Glide mix, outGain;
+        double fanfareLv = 0.7, lvl = 0, fanNow = 0;
         sk::affix::Chain chain;
         std::array<Bell, NB> bells;
         int shakeT = 0, shakeLen = 0, creakT = 0, coinsT = 0, reveals = 0, hits = 0;

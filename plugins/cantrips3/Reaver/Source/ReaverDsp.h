@@ -63,9 +63,9 @@ namespace rvr
             tick = 0; u = 0.0; active = false; phaseT = 0.0; holdLeft = 0; hitPulse = 0.0; momentumReset();
             envIn.v = envSlow.v = 0.0; lvl = 0.0; speedSm = 0.0; prevX = prevY = 0.0; havePrev = false;
             gate.v = 0.0; gate.step = 0.0;
-            for (auto* r : ramps) { r->step = 0.0; }
+            for (auto* r : ramps()) { r->step = 0.0; }
             controlTick();
-            for (auto* r : ramps) r->v = r->t;
+            for (auto* r : ramps()) r->v = r->t;
         }
 
         void regenerate (unsigned int) {}
@@ -124,7 +124,7 @@ namespace rvr
             }
 
             if (--tick <= 0) { tick = kTick; controlTick(); }
-            for (auto* r : ramps) r->v += r->step;
+            for (auto* r : ramps()) r->v += r->step;
 
             double ol = 0.0, orr = 0.0;
             for (int ear = 0; ear < 2; ++ear)
@@ -441,7 +441,8 @@ namespace rvr
         std::array<Side, 8> side {};
         sk::Env envIn, envSlow;
         Ramp dL, dR, gainL, gainR, gLow, gMid, gHigh, apCoef, lvlGain, duck, gate;
-        std::array<Ramp*, 10> ramps { &dL, &dR, &gainL, &gainR, &gLow, &gMid, &gHigh, &apCoef, &lvlGain, &duck };
+        // (a function: stored pointers would point into the engine this one was copied from)
+        std::array<Ramp*, 10> ramps() { return { &dL, &dR, &gainL, &gainR, &gLow, &gMid, &gHigh, &apCoef, &lvlGain, &duck }; }
         double lastLow = 0, lastHigh = 0, whipAmt = 0, flutter = 1.0, pathPeak = 25.0;
         sk::Limiter lim;
         sk::Spatial spatial; sk::Bus bus; sk::Pan curPan; sk::OutMode outMode = sk::OutMode::stereo;

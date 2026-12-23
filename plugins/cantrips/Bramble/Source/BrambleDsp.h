@@ -366,8 +366,9 @@ namespace brm
             if (bus.n == 2) { bus.v[0] = hpL.process (bus.v[0]); bus.v[1] = hpR.process (bus.v[1]); }
 
             bus.scaleAll (outGain);
-            bus.dryL = inL * dryAmt;
-            bus.dryR = inR * dryAmt;
+            const double dg = glidePass (dryAmt);
+            bus.dryL = inL * dg;
+            bus.dryR = inR * dg;
             spatial.render (bus, out);
             limiter.process (out, spatial.outputs());
             lvl = std::max (lvl * 0.9997, std::abs (out[0]) + std::abs (out[1]));
@@ -922,6 +923,9 @@ namespace brm
         struct Step { bool on = false; double t = 0, amp = 0, pan = 0; };
 
         double sr = 48000.0;
+        // the track's own level glides over 10 ms (it clicked when switched); the first value is taken at once
+        double passG = -1.0;
+        inline double glidePass (double to) { const double st = 100.0 / sr; if (passG < 0.0) passG = to; else passG += std::max (-st, std::min (st, to - passG)); return passG; }
         sk::Rng rng;
         int seedParam = -1;
         std::array<float, kNumParams> last = [] { std::array<float, kNumParams> a {}; a.fill (-1.0e30f); return a; }();

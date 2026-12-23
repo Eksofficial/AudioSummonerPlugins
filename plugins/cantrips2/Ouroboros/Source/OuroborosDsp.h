@@ -413,7 +413,7 @@ namespace our
                 lp = a * mg;
             }
             lpS += (lp - lpS) * 1.0;
-            const double pass = prm[pPass] > 0.5f ? 1.0 : 0.0;
+            const double pass = glidePass (prm[pPass] > 0.5f ? 1.0 : 0.0);
             double oL = (inL * pass + lp) * kTrim * gainS, oR = (inR * pass + lp) * kTrim * gainS;
 
             spatial.begin (bus);
@@ -499,6 +499,9 @@ namespace our
 
         //======================================================================
         double sr = 48000.0;
+        // the track's own level glides over 10 ms (it clicked when switched); the first value is taken at once
+        double passG = -1.0;
+        inline double glidePass (double to) { const double st = 100.0 / sr; if (passG < 0.0) passG = to; else passG += std::max (-st, std::min (st, to - passG)); return passG; }
         int cap = 1440000, ctl = 0;
         bool snap = true, captureAllowed = true, building = false, keyValid = false, wantPlay = false;
         std::vector<float> old;

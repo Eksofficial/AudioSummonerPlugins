@@ -420,7 +420,9 @@ namespace wyf
         {
             const double rr = std::exp (-6.9078 / (std::max (decayS, 0.001) * sr));
             r.reset();
-            r.set (sr, std::min (hz, sr * 0.44), decayS, 0.5 / (1.0 - rr));
+            // the level of a struck mode follows 1 / sin (its angle per sample): as at 48 kHz (hard floors were 7 dB louder at 96 kHz)
+            const double lvl = std::sin (sk::twoPi * std::min (hz, sr * 0.44) / sr) / std::sin (sk::twoPi * std::min (hz, std::min (sr, 48000.0) * 0.44) / 48000.0);
+            r.set (sr, std::min (hz, sr * 0.44), decayS, 0.5 / (1.0 - rr) * lvl);
             return decayS;
         }
 

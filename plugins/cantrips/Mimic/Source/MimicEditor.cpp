@@ -421,6 +421,13 @@ MimicEditor::MimicEditor (MimicProcessor& p)
     outputSettings();
     settingButton ("RESET", [this] { resetAll(); });
 
+    readStash();
+}
+
+void MimicEditor::readStash()
+{
+    stash.clear();
+    lastStash = stashText();
     af::Item it;
     for (auto& tok : juce::StringArray::fromTokens (proc.state->state.getProperty ("stash", "").toString(), ";", ""))
         if (af::decode (tok, it)) stash.push_back (it);
@@ -472,6 +479,9 @@ void MimicEditor::saveStash()
     stacked.resize (stash.size(), false);
     for (bool b : stacked) on << (b ? "1" : "0");
     proc.state->state.setProperty ("stashOn", on, nullptr);
+    lastStash = stashText();
+    // the host opened another state while the window was open: show its stash (the next save wrote over it)
+    if (stashText() != lastStash) { readStash(); repaint(); }
     proc.state->state.setProperty ("solo", solo, nullptr);
 }
 

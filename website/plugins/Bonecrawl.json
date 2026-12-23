@@ -179,7 +179,7 @@
     ]
    },
    "paras": [
-    "**The gear drawer** (the gear button) holds Effect, Battle Sounds, Output, Ceiling, Lock random, the output options (Stereo, Binaural, 5.1, 7.1) and two buttons. **New Run** starts over. **Restore Run Progress** reloads the last automatic snapshot of your run and gear."
+    "**The gear drawer** (the gear button) holds Effect, Battle Sounds, Output, Ceiling, Lock random, the output options (Stereo, Binaural, 5.1, 7.1) and two buttons. **New Run** starts over. **Restore Run Progress** brings back the gear you last chose yourself, so you can try presets and return. After New Run it also brings back the run you left, until you pick new gear."
    ]
   },
   {
@@ -213,13 +213,16 @@
     "A Light look for the window, warm parchment with the pixel scene left dark: the LIGHT MODE button in the settings drawer (1.17.0).",
     "With Lock random on, playback uses your project's tempo from its first moment (1.17.1).",
     "A broken audio sample from another plugin in your chain no longer stops Bonecrawl until you reload it (1.17.2).",
+    "Equipping, swapping and rerolling gear fades instead of clicking, and gear never replays sound it heard the last time it was worn (1.17.3).",
+    "Stutter and Tremolo follow the beat of your song, so every playback and bounce is the same (1.17.3).",
+    "Restore Run Progress brings your own gear back after you try presets, and your old run after New Run (1.17.3).",
     "The swing, hurt, whirl and potion noise bursts fade out instead of stopping dead (1.16.0)."
    ]
   },
   {
-   "title": "Presets and version 1.17.2",
+   "title": "Presets and version 1.17.3",
    "paras": [
-    "**8 presets** ship with Bonecrawl 1.17.2."
+    "**8 presets** ship with Bonecrawl 1.17.3."
    ],
    "bullets": [
     "Fresh Recruit",
@@ -241,7 +244,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Bonecrawl is free: no key is needed. Version 1.17.2."
+    "Bonecrawl is free: no key is needed. Version 1.17.3."
    ]
   }
  ],

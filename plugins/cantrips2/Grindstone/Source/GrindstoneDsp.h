@@ -282,7 +282,7 @@ namespace grn
             }
             else main.clear();
 
-            const double pass = prm[pPass] > 0.5f ? 1.0 : 0.0;
+            const double pass = glidePass (prm[pPass] > 0.5f ? 1.0 : 0.0);
             const double oL = (inL * pass + l) * kTrim * gainS, oR = (inR * pass + r) * kTrim * gainS;
 
             spatial.begin (bus);
@@ -392,6 +392,9 @@ namespace grn
 
         //======================================================================
         double sr = 48000.0;
+        // the track's own level glides over 10 ms (it clicked when switched); the first value is taken at once
+        double passG = -1.0;
+        inline double glidePass (double to) { const double st = 100.0 / sr; if (passG < 0.0) passG = to; else passG += std::max (-st, std::min (st, to - passG)); return passG; }
         int cap = 1440000, ctl = 0;
         bool snap = true, captureAllowed = true;
         std::array<float, kNumParams> prm {};

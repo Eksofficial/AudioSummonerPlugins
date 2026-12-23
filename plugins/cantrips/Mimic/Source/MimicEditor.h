@@ -81,6 +81,9 @@ public:
     std::vector<bool> stacked;   // per stash item: its effect adds to what you wear
     int solo = -2;               // -2 none, -1 the worn item alone, 0.. one stash item alone
     void saveStash();
+    void readStash();
+    juce::String stashText() const { return proc.state->state.getProperty ("stash", "").toString() + "|" + proc.state->state.getProperty ("stashOn", "").toString(); }
+    juce::String lastStash;      // what this window last wrote or read
     void applyStack();           // the stack (and solo) into the parameters
     void toggleStack (int i);
     void setSolo (int i);

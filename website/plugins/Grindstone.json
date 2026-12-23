@@ -7,7 +7,7 @@
    "of stored sound"
   ],
   [
-   "18",
+   "28",
    "presets"
   ],
   [
@@ -171,9 +171,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.17.2",
+   "title": "Presets and version 1.17.5",
    "paras": [
-    "**18 presets** ship with Grindstone 1.17.2."
+    "**28 presets** ship with Grindstone 1.17.5."
    ],
    "bullets": [
     "Scrub",
@@ -193,7 +193,17 @@
     "Endless Rise",
     "Falling Forever",
     "Stairwell Drone",
-    "Half a Staircase"
+    "Half a Staircase",
+    "Reverse Crawl",
+    "Double Speed Scan",
+    "Rewind",
+    "Deep Cave Drone",
+    "Glass Rain",
+    "Middle Freeze",
+    "Low Fifth Swarm",
+    "Slow Stairs Down",
+    "Stair Siren",
+    "Quiet Tide"
    ]
   },
   {
@@ -223,7 +233,7 @@
    "Press RUN for a motor, or raise Moths or Stairs for a drone or an endless rise."
   ],
   "notes": [
-   "One-time key, works offline. 18 presets. Stores up to 30 seconds of sound, saved with the project.",
+   "One-time key, works offline. 28 presets. Stores up to 30 seconds of sound, saved with the project.",
    "It is silent until a sound is stored. Your track is heard only with Pass input on.",
    "Turn on Lock random (gear button) before you bounce, so the moths repeat.",
    "Reports 1.5 ms latency to the host and asks for a 3 second tail."

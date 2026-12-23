@@ -91,7 +91,8 @@ public:
     void sellBag();
     void reroll (int slot);
     void saveRun();
-    void snapshotActiveRun();
+    void keepGear();
+    void startNewRun();
     void restoreRun();
 
     BonecrawlProcessor& typed;
@@ -106,5 +107,6 @@ private:
     StatusRow goldRow;
     PotionButton potionButton;
     int saveTicks = 0;
+    juce::String lastRun;   // what this window last wrote or read
     sk::cantrip::BigButton* restButton = nullptr;
 };

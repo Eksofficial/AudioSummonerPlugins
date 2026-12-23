@@ -54,7 +54,7 @@ namespace bcr
         void setOutput (sk::OutMode m, double lfe) { spatial.setLfe (lfe); if (m != spatial.mode()) { spatial.setMode (m); dirty = true; } }
         void regenerate (unsigned int newSeed) { rng.seed (newSeed); }
         void command (int) {}
-        void setTransport (double newBpm, double, bool) { if (std::abs (newBpm - bpm) > 0.01) { bpm = newBpm; dirty = true; } }
+        void setTransport (double newBpm, double beats, bool playing) { chain.setSongPosition (beats, playing); if (std::abs (newBpm - bpm) > 0.01) { bpm = newBpm; dirty = true; } }
 
         // the fight, from the editor: (event, a, b = pan -1..1)
         void event (int type, float a, float b, float)
@@ -109,9 +109,10 @@ namespace bcr
                 amts[s] = v[slotAmount (s)] / 100.0f;
             }
             chain.set (types, amts, bpm, kSlots);
-            mix = v[pMix] / 100.0;
-            battle = v[pBattle] / 100.0;
-            outGain = sk::dbToLin (v[pOutput]);
+            const int gl = (int) (0.02 * sr);
+            mix.to (v[pMix] / 100.0, gl);
+            battle.to (v[pBattle] / 100.0, gl);
+            outGain.to (sk::dbToLin (v[pOutput]), gl);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             dirty = false;
         }
@@ -127,9 +128,10 @@ namespace bcr
             if (holdoff == 0 && f > 0.04 && f > s * 2.3) { ++onsets; holdoff = (int) (0.15 * sr); }
 
             double l = inL, r = inR;
+            const double mx = mix.next(), bt = battle.next(), og = outGain.next();
             chain.process (l, r);
-            l = inL + (l - inL) * mix;
-            r = inR + (r - inR) * mix;
+            l = inL + (l - inL) * mx;
+            r = inR + (r - inR) * mx;
 
             spatial.begin (bus);
             double send = 0.0;
@@ -154,7 +156,7 @@ namespace bcr
                     if (t > v.decay * 6.0) v.on = false;
                 }
                 ++v.n;
-                y *= battle;
+                y *= bt;
                 bus.add (y, v.pan);
                 send += y;
             }
@@ -166,7 +168,7 @@ namespace bcr
                 g.delay -= g.rate - 1.0;
                 double y = inRing.read (std::max (1.0, g.delay)) * std::sin (sk::pi * u) * g.amp * g.norm;
                 if (g.drive > 0.0) y = std::tanh (y * (1.0 + g.drive)) / (1.0 + 0.25 * g.drive);
-                y *= battle;
+                y *= bt;
                 bus.add (y, g.pan);
                 send += y;
                 if (++g.n >= g.len) g.on = false;
@@ -175,9 +177,9 @@ namespace bcr
             reverb.processMulti (send * 0.35, o, rl, rr);
             spatial.reverb (bus, o, rl, rr);
 
-            bus.scaleAll (outGain);
-            bus.dryL = l * outGain;
-            bus.dryR = r * outGain;
+            bus.scaleAll (og);
+            bus.dryL = l * og;
+            bus.dryR = r * og;
             spatial.render (bus, out);
             limiter.process (out, spatial.outputs());
             lvl = std::max (lvl * 0.9997, std::abs (out[0]) + std::abs (out[1]));
@@ -231,7 +233,8 @@ namespace bcr
         sk::Rng rng;
         std::array<float, kNumParams> last {};
         bool dirty = true;
-        double mix = 1, battle = 0.0, outGain = 1, lvl = 0, inLvl = 0, peakIn = 0.1;
+        sk::affix::Glide mix, battle, outGain;
+        double lvl = 0, inLvl = 0, peakIn = 0.1;
         int holdoff = 0, onsets = 0;
         sk::affix::Chain chain;
         sk::Ring inRing;

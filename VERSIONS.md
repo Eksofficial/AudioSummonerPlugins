@@ -33,22 +33,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Siegecraft | 2.14.2 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.14.2 |
-| Hearth | 1.5.1 | Mimic | 1.16.2 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.17.2 |
+| Hearth | 1.5.1 | Mimic | 1.16.3 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.17.3 |
 |  |  | ItsComing | 1.4.1 |
 |  |  | GoblinGate | 1.14.1 |
-|  |  | Bramble | 1.10.2 |
+|  |  | Bramble | 1.10.3 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.15.1 |
+|  |  | SirLongbody | 1.15.2 |
 | Legion | 3.8.0 | Corruption | 1.16.4 |
 | Inferno | 1.6.0 | Congregation | 1.17.2 |
 | Liturgy | 1.19.1 | Ono | 1.13.2 |
-| Harbinger | 1.24.2 | Grindstone | 1.17.4 |
+| Harbinger | 1.24.2 | Grindstone | 1.17.5 |
 | | | Tongues | 1.14.2 |
-| | | Ouroboros | 1.20.5 |
+| | | Ouroboros | 1.20.6 |
 | | | Farcall | 3.4.1 |
 | | | Changeling | 1.17.1 |
-| | | Wayfarer | 1.13.2 |
+| | | Wayfarer | 1.13.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.12.3 |
@@ -61,12 +61,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Coven | 1.10.1 |
 | | | Masquerade | 2.4.0 |
 | | | Aether | 1.22.2 |
-| | | Reaver | 2.4.1 |
+| | | Reaver | 2.4.2 |
 | | | Revenant | 2.4.2 |
 | | | Slumber | 0.19.1 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.9.2 |
-| | | Hallmark | 1.7.2 |
+| | | Hallmark | 1.7.3 |
 | | | BellOfSilence | 1.8.1 |
 | | | Aeolus | 1.5.3 |
 | | | Temper | 2.26.1 |
@@ -85,7 +85,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Biome | 1.4.2 |
 | | | Colosseum | 0.1.0 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.5.2 |
+| | | Starchaser | 1.5.3 |
 | | | Horizon | 1.4.2 |
 | | | Reach | 1.4.2 |
 | | | Delve (retired) | 1.4.0 |
@@ -123,6 +123,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Fault check of the Cantrips (2026-12-23): Bonecrawl 1.17.3, Mimic 1.16.3, Reaver 2.4.2, Hallmark 1.7.3, Wayfarer 1.13.3, Grindstone 1.17.5, Ouroboros 1.20.6, SirLongbody 1.15.2, Bramble 1.10.3, Starchaser 1.5.3
+- **Bonecrawl, Mimic** (`SkAffix.h`): equipping, swapping, soloing and automating effects fades over 20 ms instead of clicking (-25 dBFS before, -80 or lower now); an effect that comes on no longer replays what it heard the last time; Stutter, Tremolo and Reverse start on the song's beat, so bounces repeat. Settled sound unchanged (largest difference -132 dB); with Stutter, Tremolo or Reverse the place in the beat can differ from an old bounce.
+- **Bonecrawl:** RESTORE RUN PROGRESS brings back the gear you chose yourself after trying presets (it had been overwritten within 5 s), and after NEW RUN the run you left, until you choose new gear. A session opened while the window is open keeps its run; the same for **Mimic**'s stash.
+- **Reaver:** with Lock Randomness, every play start after the first was at the wrong level.
+- **Hallmark:** a tempo drop with Auto Export on no longer causes 6 s of silence.
+- **Wayfarer:** hard floors sound the same at every sample rate (they were 7 dB louder at 96 kHz); at 48 kHz unchanged.
+- **Grindstone, Ouroboros, SirLongbody, Bramble, Starchaser:** Pass input, Dry and Track glide over 10 ms (they clicked).
+- Manuals: Grindstone has 28 presets and Ouroboros 27 (they said 18 and 17).
 
 ### Fault check of the plugins without the kit (2026-12-23): QuickSolo71 1.7.3, Upmix71 2.8.5, Matterize 1.14.4, DownmixCheck 1.15.2, Pan71 1.13.2, Hollow 1.24.3, Masonry 1.25.2, Apothecary 1.10.2, Scribe 1.5.1
 Found and repeated in the real plugins, then fixed. The settled sound of every preset is bit-identical (stereo, 5.1, 7.1).

@@ -208,6 +208,7 @@ void Dungeon::upgradeMenu()
         safe->owner.equip (g);
         safe->typed.postEvent (bcr::evLevel, 0.0f, 0.0f);
         safe->say ("UPGRADED!", 0xffffd04au);
+        safe->owner.keepGear();
         safe->owner.saveRun();
     });
 }
@@ -343,21 +344,25 @@ BonecrawlEditor::BonecrawlEditor (BonecrawlProcessor& p)
     setting (pCeiling);
     outputSettings();
     settingButton ("RESTORE RUN PROGRESS", [this] { restoreRun(); });
-    settingButton ("NEW RUN", [this] { dungeon.game.newRun(); saveRun(); });
-    dungeon.game.load (proc.state->state.getProperty ("run", "").toString().toStdString());
+    settingButton ("NEW RUN", [this] { startNewRun(); });
+    lastRun = proc.state->state.getProperty ("run", "").toString();
+    dungeon.game.load (lastRun.toStdString());
+    if (! proc.state->state.hasProperty ("actGearT_0")) keepGear();   // the gear a project starts with
 }
 
 BonecrawlEditor::~BonecrawlEditor() { saveRun(); }
 
 void BonecrawlEditor::saveRun()
 {
-    proc.state->state.setProperty ("run", juce::String (dungeon.game.save()), nullptr);
-    snapshotActiveRun();
+    lastRun = juce::String (dungeon.game.save());
+    proc.state->state.setProperty ("run", lastRun, nullptr);
 }
 
-void BonecrawlEditor::snapshotActiveRun()
+// The gear you chose yourself (the bag, the anvil, a reroll). A preset changes what is worn but not this, so RESTORE brings it back.
+// Choosing gear also settles you into the run you are in: a run left with NEW RUN is let go.
+void BonecrawlEditor::keepGear()
 {
-    proc.state->state.setProperty ("actRun", juce::String (dungeon.game.save()), nullptr);
+    proc.state->state.removeProperty ("oldRun", nullptr);
     for (int s = 0; s < kSlots; ++s)
     {
         const auto g = equipped (s);
@@ -367,9 +372,18 @@ void BonecrawlEditor::snapshotActiveRun()
     }
 }
 
+void BonecrawlEditor::startNewRun()
+{
+    if (! proc.state->state.hasProperty ("oldRun"))
+        proc.state->state.setProperty ("oldRun", juce::String (dungeon.game.save()), nullptr);
+    dungeon.game.newRun();
+    saveRun();
+}
+
 void BonecrawlEditor::restoreRun()
 {
-    const auto r = proc.state->state.getProperty ("actRun", "").toString();
+    const auto r = proc.state->state.getProperty ("oldRun", "").toString();   // the run left with NEW RUN; otherwise you are still in yours
+    proc.state->state.removeProperty ("oldRun", nullptr);
     if (r.isNotEmpty())
         dungeon.game.load (r.toStdString());
     for (int s = 0; s < kSlots; ++s)
@@ -385,7 +399,7 @@ void BonecrawlEditor::restoreRun()
             equip (g);
         }
     }
-    proc.state->state.setProperty ("run", juce::String (dungeon.game.save()), nullptr);
+    saveRun();
     dungeon.say ("RUN PROGRESS RESTORED", 0xffffd04au);
     repaint();
 }
@@ -414,6 +428,7 @@ void BonecrawlEditor::equipBag()
     equip (dungeon.game.bag);
     dungeon.game.hasBag = false;
     if (old.type > 0) dungeon.game.gold += 8 * (old.rarity + 1);   // the old piece is sold
+    keepGear();
     saveRun();
 }
 
@@ -443,12 +458,15 @@ void BonecrawlEditor::reroll (int slot)
         gear.amount = lo[gear.rarity] + (hi[gear.rarity] - lo[gear.rarity]) * rnd.nextFloat();
         safe->dungeon.game.gold -= cost;
         safe->equip (gear);
+        safe->keepGear();
         safe->saveRun();
     });
 }
 
 void BonecrawlEditor::tick()
 {
+    // the host opened another state while the window was open: take its run (the next save wrote over it)
+    if (const auto r = proc.state->state.getProperty ("run", "").toString(); r != lastRun) { lastRun = r; dungeon.game.load (r.toStdString()); saveTicks = 0; }
     if (++saveTicks >= 50) { saveTicks = 0; saveRun(); }
     if (restButton != nullptr)
         restButton->setButtonText (dungeon.game.camping ? "BACK TO THE FIGHT" : (dungeon.game.canCamp() ? "REST AT CAMP" : "CAMP: CLEAR THE ROOM"));

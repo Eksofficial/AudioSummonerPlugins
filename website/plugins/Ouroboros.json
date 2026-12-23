@@ -11,7 +11,7 @@
    "dials on the ring"
   ],
   [
-   "17",
+   "27",
    "presets"
   ],
   [
@@ -128,7 +128,7 @@
   {
    "title": "Presets and tips",
    "paras": [
-    "There are 17 presets: **Whole, Joined** (the defaults), Ambience Bed, Engine Hum, Wind Loop, Machine Pulse, Choir Sustain, Crowd Murmur, Rain Bed, Quick Hit Loop, Long Drone, Tight Seam, Invisible Seam, From the Middle, **Breathing Bed**, **Seasick Drone**, **Ghost Loop** and **Slow Tide**. The last four use Breathe and Ghost. Click the preset chip for the menu, or save your own."
+    "There are 27 presets: **Whole, Joined** (the defaults), Ambience Bed, Engine Hum, Wind Loop, Machine Pulse, Choir Sustain, Crowd Murmur, Rain Bed, Quick Hit Loop, Long Drone, Tight Seam, Invisible Seam, From the Middle, **Breathing Bed**, **Seasick Drone**, **Ghost Loop** and **Slow Tide**. Those four use Breathe and Ghost. Also Late Take, Short Grab, Micro Loop, Free Length, Fog Loop, Gentle Sway, Ghost Choir, Heartbeat Pulse, Quiet Bed, Audition With Track. Click the preset chip for the menu, or save your own."
    ],
    "bullets": [
     "Steady sounds loop best: wind, rain, hum, room tone, crowds, drones.",
@@ -157,9 +157,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.20.3",
+   "title": "Presets and version 1.20.6",
    "paras": [
-    "**17 presets** ship with Ouroboros 1.20.3."
+    "**27 presets** ship with Ouroboros 1.20.6."
    ],
    "bullets": [
     "Whole, Joined",
@@ -178,7 +178,17 @@
     "Breathing Bed",
     "Seasick Drone",
     "Ghost Loop",
-    "Slow Tide"
+    "Slow Tide",
+    "Late Take",
+    "Short Grab",
+    "Micro Loop",
+    "Free Length",
+    "Fog Loop",
+    "Gentle Sway",
+    "Ghost Choir",
+    "Heartbeat Pulse",
+    "Quiet Bed",
+    "Audition With Track"
    ]
   },
   {
@@ -211,7 +221,7 @@
    "Steady sounds loop best. Hits and one-shots cannot really be looped.",
    "Pass input is off by default: you hear only the loop.",
    "Up to 30 seconds of sound. 1.5 ms latency, reported to the host.",
-   "17 presets. One-time key, works offline."
+   "27 presets. One-time key, works offline."
   ]
  }
 }

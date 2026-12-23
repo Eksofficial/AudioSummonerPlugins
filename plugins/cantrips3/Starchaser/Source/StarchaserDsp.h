@@ -546,7 +546,8 @@ namespace stc
                 if (bed.done()) playing = false;
             }
             outG += (cfg.outG - outG) * (1.0 - cOut);
-            double io[2] = { (l + cfg.dry * inL) * outG, (r + cfg.dry * inR) * outG };
+            const double dg = glidePass (cfg.dry);
+            double io[2] = { (l + dg * inL) * outG, (r + dg * inR) * outG };
             limiter.process (io, 2);
             out[0] = std::isfinite (io[0]) ? io[0] : 0.0; out[1] = std::isfinite (io[1]) ? io[1] : 0.0;
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
@@ -608,6 +609,9 @@ namespace stc
         }
 
         double sr = 48000.0, cOut = 0.99, outG = 1.0, lvl = 0.0;
+        // the track's own level glides over 10 ms (it clicked when switched); the first value is taken at once
+        double passG = -1.0;
+        inline double glidePass (double to) { const double st = 100.0 / sr; if (passG < 0.0) passG = to; else passG += std::max (-st, std::min (st, to - passG)); return passG; }
         int cap = 144000, armSlot = -1, memVersion = 0, rebuildWait = 0, nStars = 0, stagedN = 0;
         bool dirty = true, exact = false, playing = false, lastAuto = false, captureAllowed = true;
         std::array<float, kNumParams> prm {}, last {};

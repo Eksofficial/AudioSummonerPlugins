@@ -108,7 +108,7 @@ At camp the fire heals you quickly, the merchant sells potions, the chest
 gambles for a piece of gear (Uncommon or better; your bag must be empty) and the anvil upgrades one of
 your pieces a rarity (stronger sound, stronger you); prices rise with the floor. Drawer: **Effect** (how much of the gear you hear), **Battle Sounds**
 (the level of the fight; **0 by default**, so the dungeon is silent and only the gear is heard), **Output**, **Ceiling**, the output options, **NEW RUN**
-(starts over) and **RESTORE RUN PROGRESS** (reloads the last automatic snapshot of your run and gear). The run (level, gold, depth, bag) is
+(starts over) and **RESTORE RUN PROGRESS** (puts back the gear you last chose yourself from the bag, the anvil or a reroll, after trying presets; after NEW RUN also the run you left, until you choose new gear). The run (level, gold, depth, bag) is
 saved with the project. Presets set the gear only, never the run: Fresh Recruit, Veteran's Kit, Lich Slayer, Drowned Depths, Silent Dungeon
 Crawl, Berzerker's Frenzy, Astral Paladin, Shadow Assassin. Latency 1.5 ms (the limiter).
 

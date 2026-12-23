@@ -229,15 +229,15 @@ namespace hlm
         }
 
         // The pass ends by itself when the transport stops after having played.
-        void setTransport (double pos, double, bool playing)
+        void setTransport (double, double, bool playing)
         {
             if (autoOn)
             {
-                if ((playing && ! wasPlaying) || (playing && pos < lastPos - 0.5)) autoRestart();
-                wasPlaying = playing; lastPos = pos;
+                if (playing && ! wasPlaying) autoRestart();   // (not on a loop: the restart empties the look-ahead, and a short loop would never sound)
+                wasPlaying = playing;
                 return;
             }
-            wasPlaying = playing; lastPos = pos;
+            wasPlaying = playing;
             if (! armed) { played = false; return; }
             if (playing) played = true;
             else if (played) finishPass();
@@ -487,7 +487,7 @@ namespace hlm
         std::vector<float> adly;
         bool autoOn = false, wasPlaying = false, autoSeen = false, autoStarted = false;
         int autoLen = 0, ap = 0, quietHops = 0, autoHop = 0, sinceHop = 0;
-        double autoSecs = 0.0, autoTarget = -9.0, lastPos = 0.0;
+        double autoSecs = 0.0, autoTarget = -9.0;
 
         // parameters
         double mix = -12.0, push = 0.0, ceilDb = -1.0, minPsr = 6.0;
