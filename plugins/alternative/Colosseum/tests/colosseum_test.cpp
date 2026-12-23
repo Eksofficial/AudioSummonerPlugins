@@ -9,6 +9,7 @@
 #include <set>
 #include <thread>
 #include <cstdlib>
+#include <ctime>
 #include <new>
 #include "ColosseumRender.h"
 #include "ColosseumStandins.h"
@@ -226,19 +227,21 @@ static void edges()
     for (int i = 0; i < 6; ++i) for (double x : o.play()) CHECK (std::isfinite (x) && std::abs (x) <= 1.0, "odd file");
 }
 
+// this thread's own processor time, so other programs on the machine do not count
+static double now() { timespec t; clock_gettime (CLOCK_THREAD_CPUTIME_ID, &t); return (double) t.tv_sec + 1.0e-9 * (double) t.tv_nsec; }
 static void cpu()
 {
     std::puts ("cpu: share of real time while the action sounds, one core");
     for (double sr : { 48000.0, 96000.0, 192000.0 }) for (int act : { (int) aLight, (int) aHeavy, (int) aBlast, (int) aRun, (int) aChannel })
     {
         Rig r; r.v[pAction] = (float) act; r.v[pStand] = 1; r.start (sr); fill (r.d->library(), 3); r.play (Dsp::evPlay, 0.1); r.d->setParams (r.v.data()); r.d->event (Dsp::evPlay, 1, 0, 0);
-        const long n = (long) (std::min (2.5, r.d->lastPlan().length) * sr); std::vector<double> bl; bl.reserve (9000); double x[8]; const auto t0 = std::chrono::steady_clock::now(); auto t1 = t0; const long before = gAllocs;
-        for (long i = 0; i < n; ++i) { if (i % 256 == 0) { r.d->setParams (r.v.data()); const auto t = std::chrono::steady_clock::now(); bl.push_back (std::chrono::duration<double> (t - t1).count()); t1 = t; } r.d->process (0, 0, x); }
-        const double took = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count(); CHECK (gAllocs == before, "allocated on the audio side: %ld", gAllocs - before); std::sort (bl.begin(), bl.end());
+        const long n = (long) (std::min (2.5, r.d->lastPlan().length) * sr); std::vector<double> bl; bl.reserve (9000); double x[8]; const auto t0 = now(); auto t1 = t0; const long before = gAllocs;
+        for (long i = 0; i < n; ++i) { if (i % 256 == 0) { r.d->setParams (r.v.data()); const auto t = now(); bl.push_back (t - t1); t1 = t; } r.d->process (0, 0, x); }
+        const double took = now() - t0; CHECK (gAllocs == before, "allocated on the audio side: %ld", gAllocs - before); std::sort (bl.begin(), bl.end());
         std::printf ("  %6.0f Hz %-16s %5.1f%%, 95th percentile block of 256 %5.1f%%\n", sr, kActionNames[act], 100 * took / (n / sr), 100 * bl[bl.size() * 95 / 100] / (256 / sr)); CHECK (took / (n / sr) < 0.5, "too slow");
     }
     // the trigger itself (it builds the plan)
-    Rig r; r.v[pAction] = aBlast; r.start(); fill (r.d->library(), 200); r.play (Dsp::evPlay, 0.05); std::vector<double> tt; tt.reserve (300); const long before = gAllocs; for (int i = 0; i < 200; ++i) { const auto t = std::chrono::steady_clock::now(); r.d->event (Dsp::evPlay, 1, 0, 0); tt.push_back (std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count()); double x[8]; for (int k = 0; k < 100; ++k) r.d->process (0, 0, x); }
+    Rig r; r.v[pAction] = aBlast; r.start(); fill (r.d->library(), 200); r.play (Dsp::evPlay, 0.05); std::vector<double> tt; tt.reserve (300); const long before = gAllocs; for (int i = 0; i < 200; ++i) { const auto t = now(); r.d->event (Dsp::evPlay, 1, 0, 0); tt.push_back (now() - t); double x[8]; for (int k = 0; k < 100; ++k) r.d->process (0, 0, x); }
     const long made = gAllocs - before; std::sort (tt.begin(), tt.end()); const double w = tt[190];
     std::printf ("  a trigger with 200 files in every container: %.3f ms (95th percentile), %ld allocations\n", w * 1000, made); CHECK (made == 0 && w < 0.002, "trigger");
 }
