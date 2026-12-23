@@ -2,7 +2,7 @@
 
 *A backwards reverb that builds before every phrase and breaks into the voice: the rise before a lich speaks.*
 
-**4** look-aheads · **25** presets · **2** modes · **Key** one-time, works offline
+**4** look-aheads · **25** presets · **3** modes · **Key** one-time, works offline
 
 ## What it is
 
@@ -20,7 +20,7 @@ Revenant puts a reversed-reverb swell in front of every phrase, made from the ph
 1. Pick The Lich King.
 2. Press ARM INPUT and play your sound once.
 3. Press AUDITION to hear it, then drag THE RENDER out.
-4. Or switch Mode to Live to use it on a playing track.
+4. Or click Live along the top to use it on a playing track.
 
 ## Good to know
 

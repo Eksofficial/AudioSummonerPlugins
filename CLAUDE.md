@@ -60,6 +60,7 @@ Known and left:
 - Vault is about 5 dB wetter in 7.1 than in stereo, on purpose. Scour's and Atlas's limits are in their docs.
 - Loading several files one by one with `sk::render::loadFileToSlot` can keep only the last: decode them all and call `setMemorySlots` once, as Starchaser does.
 - Revenant's Live mode "stops in the middle" was never reproduced offline: ask which host.
+- Revenant's AUDITION stops the swell about 2 s into a longer sound at the default settings (the dragged file is whole): offered to fix.
 - After changing a Conflagration preset, run `tests/gen_layouts.cpp write .../ConflagrationLayouts.h`, then run it again to check.
 
 ## Where things are

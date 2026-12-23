@@ -19,7 +19,7 @@ Bramble makes bush foley from thousands of tiny leaf contacts, with creaking bra
 
 1. Pick the Garden Shrub or Gentle Breeze preset and press play.
 2. Press the big button, or click the bush, to set it off.
-3. Change Bush and Mode, then fine-tune in the drawer.
+3. Change Bush and Mode, then fine-tune with the dials.
 4. Wait a moment, then drag the DRAG LOOPS box onto a track.
 
 ## Good to know

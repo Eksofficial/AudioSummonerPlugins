@@ -29,7 +29,7 @@
    "title": "What it is",
    "paras": [
     "Wayfarer makes footsteps. It is built for game audio and film: you choose what is underfoot, what is on the foot and how the character moves, and it walks, with the left and right foot alternating across the stereo field. Each step is a heel contact and a toe contact. Loose ground (gravel, dirt, sand, grass, snow, mud) is built from many tiny grain contacts. Hard ground (stone, wood planks, metal grate, metal plate, cobbles, tile) rings with a few damped resonances.",
-    "Your track is only a trigger. The plugin can walk by itself while the host plays, take one step when you press **STEP**, or turn every hit on your track into a step. It also renders finished walks to files in the background, so you can drag a set of variations straight into your DAW. The window is small, with a pixel-art road on top: a little walker on the chosen ground, leaving footprints."
+    "Your track is only a trigger. The plugin can walk by itself while the host plays, take one step when you press **TAKE A STEP**, or turn every hit on your track into a step. It also renders finished walks to files in the background, so you can drag a set of variations straight into your DAW. The window shows a pixel-art road: a little walker on the chosen ground, leaving footprints."
    ]
   },
   {
@@ -38,9 +38,9 @@
     "Copy **Wayfarer.vst3** into C:\\Program Files\\Common Files\\VST3.",
     "Rescan plugins in your DAW.",
     "Put Wayfarer as an insert on a stereo track or bus. Wayfarer makes its own sound, so the track under it can be empty.",
-    "Start playback. With the default **Trigger** (Walk) it walks while the host plays. Or press **STEP**, or click the road, to take one step by hand.",
-    "Click the arrows beside **SURFACE**, **FOOTWEAR** and **GAIT** to change the character, or pick a preset from the chip at the top.",
-    "Open the gear drawer to shape the walk (Weight, Pace, Stagger) and the space (Distance, Wetness)."
+    "Start playback. With the default **Trigger** (Walk) it walks while the host plays. Or press **TAKE A STEP**, or click the road, to take one step by hand.",
+    "Pick the ground along the top, then the **Gait** and the shoe on the right, or choose a preset.",
+    "Shape the walk (Weight, Pace, Stagger, Left-Right) and the space (Wetness, Distance, Width)."
    ]
   },
   {
@@ -55,7 +55,7 @@
     "Ceiling limiter"
    ],
    "paras": [
-    "A step starts from the transport, the **Walk** switch, the **STEP** button, the **Step** parameter or a hit on your track. Each step plays a heel and a toe contact with the chosen **Gait**, **Footwear** and **Surface**. Three layers are mixed: the body thump, the shoe (click, creak, clank) and the ground (grains, rings, squelch). **Body**, **Shoe** and **Texture** trim them one by one.",
+    "A step starts from the transport, the **Walk** switch, the **TAKE A STEP** button, the **Step** parameter or a hit on your track. Each step plays a heel and a toe contact with the chosen **Gait**, **Footwear** and **Surface**. Three layers are mixed: the body thump, the shoe (click, creak, clank) and the ground (grains, rings, squelch). **Body**, **Shoe** and **Texture** trim them one by one.",
     "**Distance** makes the walker duller and quieter, adds a soft room tail and draws the two feet closer together. **Wetness** adds splashes and drips. **Width** and **Left-Right** place and differ the feet. Your own track is added at the **Dry** level (0 by default, so you hear only the steps). Everything goes through **Output** and a look-ahead limiter at the **Ceiling**.",
     "Everything random (the exact timing, force and pitch of each step) is driven by the **Seed**. The same Seed and settings always give the same walk."
    ]
@@ -63,8 +63,8 @@
   {
    "title": "The controls",
    "paras": [
-    "**On the main window:** the road scene (click it to take a step), four rows to the left of the picture (**SURFACE**, **FOOTWEAR**, **GAIT** and the **WALK** switch), the **STEP** button and the export chip. Each row has arrows to step through the choices, or click the name for a menu. A preset chip, a gear button for the settings drawer and a **?** help button sit at the top. The footer shows the Seed and the export size on the left, and the surface (or the name of your loaded recording) on the right.",
-    "**The gear drawer** has four pages: Walk, Ground, Export and Output."
+    "**Along the top:** the twelve surfaces. **On the left:** the road (click it to take a step), **Your step** (load a recording of one footstep, or go back to the built-in ones) and **Export** (Seed, Variations, Length, NEW SEED, SAVE ALL). **On the right:** the gait and its dials, the shoe and the ground, and the trigger, distance, width and levels.",
+    "**At the bottom:** TAKE A STEP, WALK and the box you drag the finished walks from. The gear holds Light mode, Ceiling, RENDER AGAIN and Lock random."
    ],
    "table": {
     "cols": [
@@ -209,7 +209,7 @@
    "bullets": [
     "Start from the preset nearest your scene, then change only **Footwear** or **Gait** to make a different character on the same ground.",
     "Use **Distance** for a walker moving away or across a big room, and **Wetness** for puddles and mud.",
-    "For a game, set **Variations** and **Length**, wait for the chip to say DRAG, and drag the files into your DAW or engine. Use **NEW SEED** to get a fresh set. Variation N uses Seed + N − 1, so you can make any one of them again by typing its seed.",
+    "For a game, set **Variations** and **Length**, wait for the box to say DRAG, and drag the files into your DAW or engine. Use **NEW SEED** to get a fresh set. Variation N uses Seed + N − 1, so you can make any one of them again by typing its seed.",
     "Set **Sync** to a note value to walk in time with the music, or use **Trigger: Input Hits** and put a rhythm on the track to play the steps from it.",
     "Load a recording of one real footstep and lower **Recording** to blend it with the built-in sound.",
     "To walk only part of a song, automate **Walk**, or automate **Step** for single steps at exact points."
@@ -223,20 +223,23 @@
     "**Tail:** the plugin tells the host to expect a tail of up to 3 seconds.",
     "**Saved with the project:** all settings, and your footstep recording.",
     "**Renders folder:** exported walks are also kept in the Audio Summoner Renders folder, under Wayfarer, in your application data. Existing files are never overwritten.",
-    "**Automation:** every parameter in the drawer and on the main window can be automated.",
+    "**Automation:** every control can be automated.",
     "**Licence:** free, no key needed."
    ]
   },
   {
-   "title": "New in 1.12.0",
+   "title": "New in 1.14.0",
    "bullets": [
-    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+    "A new, wider window with the settings that were in the gear on it. The sound, the presets and your old projects are unchanged.",
+    "The name of your own footstep recording is shown.",
+    "Undo and redo (Ctrl/Cmd + Z). A control that does nothing right now is dimmed.",
+    "A Light mode, in the gear."
    ]
   },
   {
-   "title": "Presets and version 1.12.0",
+   "title": "Presets and version 1.14.0",
    "paras": [
-    "**19 presets** ship with Wayfarer 1.12.0."
+    "**19 presets** ship with Wayfarer 1.14.0."
    ],
    "bullets": [
     "Forest Path",
@@ -263,7 +266,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Wayfarer is free: no key is needed. Version 1.12.0."
+    "Wayfarer is free: no key is needed. Version 1.14.0."
    ]
   }
  ],
@@ -275,10 +278,10 @@
    "Insert Wayfarer on a stereo track or bus."
   ],
   "quickstart": [
-   "Start playback: it walks while the host plays. Or press STEP.",
-   "Pick a SURFACE, FOOTWEAR and GAIT, or choose a preset.",
-   "Open the gear drawer and set Weight, Pace and Distance.",
-   "Wait for the chip to say DRAG, then drag the finished walks into your DAW.",
+   "Start playback: it walks while the host plays. Or press TAKE A STEP.",
+   "Pick a surface, a gait and a shoe, or choose a preset.",
+   "Set Weight, Pace and Distance.",
+   "Wait for the box to say DRAG, then drag the finished walks into your DAW.",
    "Drop a recording of one footstep on the window to use your own."
   ],
   "notes": [

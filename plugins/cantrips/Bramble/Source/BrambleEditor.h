@@ -3,6 +3,7 @@
 #include "BrambleProcessor.h"
 #include "SkCantrip.h"
 #include "SkRender.h"
+#include "SkRiteWide.h"
 
 //==============================================================================
 // The clearing: a pixel bush that sways with the wind, leaves fluttering off on
@@ -56,12 +57,11 @@ public:
     void poll();                       // the editor's timer (10 Hz)
     void bumpMemory() { ++memVersion; }
     void renderNow() { lastHash = 0; quiet = 99; }
-    juce::StringArray files() const;   // the newest finished set (empty while stale)
+    std::vector<juce::File> files() const;   // the newest finished set (empty while stale)
     bool busy() const { return renderer.busy() || pending; }
     float progress() const { return (float) session->done.load() / (float) juce::jmax (1, session->total.load()); }
-    void kept (const juce::StringArray& f);
+    void kept (const std::vector<juce::File>& f);
     void saveAll();
-    void reveal() const;
 
 private:
     struct Session
@@ -84,69 +84,9 @@ private:
 };
 
 //==============================================================================
-// "DRAG 5 LOOPS": picks up every variation at once.
-class ExportChip : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    ExportChip (BrambleProcessor& p, Exporter& e);
-    void paint (juce::Graphics& g) override;
-    void mouseDown (const juce::MouseEvent& e) override;
-    void mouseDrag (const juce::MouseEvent& e) override;
-    void mouseUp (const juce::MouseEvent&) override { dragging = false; repaint(); }
-    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
-    void mouseExit (const juce::MouseEvent&) override { repaint(); }
-
-private:
-    BrambleProcessor& proc;
-    Exporter& exporter;
-    bool dragging = false;
-};
-
-// "SEED  < 1234 >": click the arrows to step (shift: by 100), the number to type one.
-class SeedRow : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    explicit SeedRow (BrambleProcessor& p);
-    void paint (juce::Graphics& g) override;
-    void mouseDown (const juce::MouseEvent& e) override;
-
-private:
-    BrambleProcessor& proc;
-};
-
-// A choice on the main screen, "BUSH  < DRY BRAMBLE >", compact enough for long names.
-class ChoiceRow : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    ChoiceRow (BrambleProcessor& p, int param);
-    void paint (juce::Graphics& g) override;
-    void mouseDown (const juce::MouseEvent& e) override;
-    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
-    void mouseExit (const juce::MouseEvent&) override { repaint(); }
-    static constexpr int labelW = 80;
-
-private:
-    BrambleProcessor& proc;
-    int index;
-};
-
-// The third row on the main screen follows the mode: Wind, Force or Impact.
-class ModeRow : public juce::Component
-{
-public:
-    explicit ModeRow (BrambleProcessor& p);
-    void resized() override;
-    void follow();
-
-private:
-    BrambleProcessor& proc;
-    sk::cantrip::Bar wind, force;
-    ChoiceRow impact;
-    int shown = -1;
-};
-
-//==============================================================================
-class BrambleEditor : public sk::cantrip::Editor, public juce::FileDragAndDropTarget
+// Bramble 1.11.0: the wide Rite (SkRiteWide.h). The bush and what happens to it across the top, the pixel clearing on the left with your
+// recording and the export under it, the leaves and the motion on the right. The gear holds only Light mode, Ceiling, Render again and Lock random.
+class BrambleEditor : public sk::rite::wide::Window, public juce::FileDragAndDropTarget
 {
 public:
     explicit BrambleEditor (BrambleProcessor& p);
@@ -157,8 +97,8 @@ public:
     void filesDropped (const juce::StringArray& files, int, int) override;
 
 private:
-    void tick() override;
-    void footer (juce::String& left, juce::String& right) override;
+    void follow() override;
+    void status (juce::String& s) override;
     void loadLeaves (const juce::File& f);
     void browseLeaves();
     void forgetLeaves();
@@ -166,11 +106,11 @@ private:
     BrambleProcessor& typed;
     BushScene scene;
     Exporter exporter;
-    ExportChip chip;
-    ChoiceRow bushRow, modeChoice;
-    ModeRow modeRow;
-    SeedRow seedRow;
-    sk::cantrip::BigButton* goButton = nullptr;
+    sk::rite::DragSet chip;
+    sk::rite::wide::SoundName soundName;
     std::unique_ptr<juce::FileChooser> chooser;
-    int shownMode = -1;
+    sk::rite::wide::Label bushName { "Bush" }, modeName { "Mode" }, impactName { "Impact" }, triggerName { "Trigger" };
+    juce::Component *wind = nullptr, *air = nullptr, *speed = nullptr, *force = nullptr, *impact = nullptr;
+    juce::Component *trigger = nullptr, *sensitivity = nullptr, *recording = nullptr, *loopLength = nullptr;
+    sk::rite::RiteButton *goButton = nullptr, *resetButton = nullptr, *saveButton = nullptr;
 };

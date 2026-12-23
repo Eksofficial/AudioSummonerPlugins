@@ -872,6 +872,7 @@ namespace sk::rite
     {
         juce::String title;
         juce::String about;                                                  // shown when you press "?"
+        int panelBottom = 0;                                                 // opt-in: how far down the settings and help panels reach (0 = the stage)
         std::function<void (juce::Graphics&, juce::Rectangle<float>, juce::Colour)> mark;   // the little sigil beside the title
         int w = 0, h = 0;                                                    // opt-in: a wider window (Conflagration); 0 = the usual 560 x 612. The stage grows with it.
         // opt-in, for a window that lays itself out (Loot): where the ENTER KEY button stands, the gear's tip, and settings rows that only answer on their track
@@ -1051,6 +1052,7 @@ namespace sk::rite
             if (stage != nullptr) stage->setBounds (stageR);
             drawer.setBounds (stageR);
             about.setBounds (stageR);
+            if (spec.panelBottom > 0) { drawer.setBounds (stageR.withBottom (spec.panelBottom)); about.setBounds (stageR.withBottom (spec.panelBottom)); }
             // the buttons keep clear of the drag chip: narrower when there is not room for 150 each
             const int nb = (int) buttons.size();
             const int room = (dragSet != nullptr ? W - 18 - 214 - 10 : W - 18) - 18;

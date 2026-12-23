@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.4.0",
+   "1.7.0",
    "current version"
   ],
   [
@@ -19,7 +19,7 @@
    "no key needed"
   ]
  ],
- "caption": "Starchaser 1.0.0",
+ "caption": "Starchaser",
  "cover": {
   "motif": "wave",
   "seed": 1
@@ -29,10 +29,10 @@
    "title": "What it is",
    "paras": [
     "Starchaser builds an ambience bed out of your own one-shots. It never makes a sound of its own: it chooses when each of your recordings happens, how high, how loud, how far away and where in the stereo field, over a day.",
-    "Load recordings: drop sound files on the eight tiles (several files at once fill the tiles from the one you drop on), or click a tile, press ARM INPUT and play the sound on the track. Right-click a tile to clear it. A bird, a drip, a creak, a distant bell: anything short.",
-    "Each sound has a Habit (when in the day it likes to happen: dawn, midday, dusk, night...), a Rate (how many times a minute at its busiest hour) and a Level. Click a tile to see them under it. The bed is Day Length seconds long and lays Span hours, from Start Hour, over that time: a whole day in two minutes, or one dawn chorus in a few. The dashed arc is the sun.",
-    "Every star in the sky is one play of one recording. Colour is the sound, height is its pitch, size is its level. Click the empty sky to place a star of your own with the selected sound at that time and pitch; right-click a star to remove it. Flurries make a few more of a sound close together, drifting across the stereo field. Spacing keeps one sound from repeating like a machine. Distance makes some of the sounds far away: quieter, darker, more in the room.",
-    "SCATTER rolls a new sky (a new Seed); the same seed always makes the same sky. AUDITION plays the bed on the track. With Loop on, the bed has no seam, and the files you drag out loop: sounds that ring past the end carry over to the start. Play With Song starts it with the transport. Dry keeps the track's own sound (100 leaves it as it is)."
+    "Load recordings: drop sound files on the eight rows (several files at once fill the rows from the one you drop on), press LOAD, or press ARM and play the sound on the track. CLEAR empties a row; BACK brings the sound back while the window is open. A bird, a drip, a creak, a distant bell: anything short.",
+    "Each sound has a Habit (when in the day it likes to happen: dawn, midday, dusk, night...), a Rate (how many times a minute at its busiest hour) and a Level. They stand on the sound's own row. The bed is Day Length seconds long and lays Span hours, from Start Hour, over that time: a whole day in two minutes, or one dawn chorus in a few. The dashed arc is the sun.",
+    "Every star in the sky is one play of one recording. Colour is the sound, height is its pitch, size is its level. Click a row to select its sound, then click the empty sky to place a star of your own at that time and pitch; right-click a star to remove it. Flurries make a few more of a sound close together, drifting across the stereo field. Spacing keeps one sound from repeating like a machine. Distance makes some of the sounds far away: quieter, darker, more in the room.",
+    "SCATTER rolls a new sky (a new Seed); the same seed always makes the same sky. AUDITION plays the bed on the track. With Loop on, the bed has no seam, and the files you drag out loop: sounds that ring past the end carry over to the start. Play with song (in the gear) starts it with the transport. Dry keeps the track's own sound (100 leaves it as it is)."
    ]
   },
   {
@@ -42,7 +42,7 @@
     "Rescan plugins in your DAW.",
     "Put it on a track that has sound playing: it is an effect and needs audio.",
     "Open the preset menu and try **Dawn Chorus**, then move the dials.",
-    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+    "The gear holds Light mode, Play with song, Dry, Ceiling and Lock random, and **?** shows this plugin's help."
    ]
   },
   {
@@ -167,19 +167,20 @@
    "bullets": [
     "It is free: no key needed.",
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
-   ],
-   "note": "Version 1.0.0."
-  },
-  {
-   "title": "New in 1.4.0",
-   "bullets": [
-    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
    ]
   },
   {
-   "title": "Presets and version 1.4.0",
+   "title": "New in 1.7.0",
+   "bullets": [
+    "A new, wider window with the settings that were in the gear on it. The sound, the presets and your old projects are unchanged.",
+    "Eight rows show each sound's name, waveform, Habit, Rate and Level at once, with ARM, LOAD and CLEAR.",
+    "Undo and redo (Ctrl/Cmd + Z). A control that does nothing right now is dimmed."
+   ]
+  },
+  {
+   "title": "Presets and version 1.7.0",
    "paras": [
-    "**13 presets** ship with Starchaser 1.4.0."
+    "**13 presets** ship with Starchaser 1.7.0."
    ],
    "bullets": [
     "Starchaser",
@@ -200,7 +201,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Starchaser is free: no key is needed. Version 1.4.0."
+    "Starchaser is free: no key is needed. Version 1.7.0."
    ]
   }
  ],
@@ -211,13 +212,13 @@
    "Rescan plugins in your DAW."
   ],
   "quickstart": [
-   "Put it on a track with sound.",
-   "Try the preset Dawn Chorus.",
-   "Open the gear for more settings."
+   "Drop a few short recordings on the rows, or ARM a row and play a sound on the track.",
+   "Try the preset Dawn Chorus and press AUDITION.",
+   "Drag THE BED into your project."
   ],
   "notes": [
    "Free: no key.",
-   "Version 1.0.0."
+   "Version 1.7.0."
   ]
  }
 }

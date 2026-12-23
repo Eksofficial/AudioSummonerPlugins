@@ -8,7 +8,8 @@
 //   y 528-564   the buttons and what you drag out
 //   header      undo and redo left of the preset (ENTER KEY left of those); the gear holds only what is set once
 // Use: Editor (p, wide::spec (title, about, mark)), place your parts in resized() after Editor::resized(), draw the plates in paint()
-// after Editor::paint(). Parts here: plate(), Level (a slider), Segments (a choice in view), Arrow, ParamUndo.
+// after Editor::paint(). Parts here: plate(), Level (a slider), Segments (a choice in view), Arrow, ParamUndo; and Window, which does all of
+// that for you (Farcall, Wayfarer, Bramble, Starchaser, Revenant): name the parts and their places, it lays them out and keeps Undo.
 
 #include "SkRite.h"
 
@@ -81,13 +82,15 @@ namespace sk::rite::wide
             g.setColour (P.accent2); g.fillEllipse (hx - 4.5f, cy - 4.5f, 9.0f, 9.0f);
             g.setColour (hot ? P.ink : P.accent2);
             g.setFont (mono (10.5f, 0.0f));
-            g.drawText (skc::formatValue (info, getValue()), juce::Rectangle<float> (x1 + 8.0f, 0.0f, (float) getWidth() - x1 - 8.0f, (float) getHeight()), juce::Justification::centredRight, false);
+            g.drawText (text ? text (getValue()) : skc::formatValue (info, getValue()), juce::Rectangle<float> (x1 + 8.0f, 0.0f, (float) getWidth() - x1 - 8.0f, (float) getHeight()), juce::Justification::centredRight, false);
         }
-        void mouseDown (const juce::MouseEvent& e) override { off = e.position.x > right() + 7.0f; if (! off) { juce::Slider::mouseDown (e); put (e); } }
+        void mouseDown (const juce::MouseEvent& e) override { off = ! isEnabled() || e.position.x > right() + 7.0f; if (! off) { juce::Slider::mouseDown (e); put (e); } }
         void mouseDrag (const juce::MouseEvent& e) override { if (! off) put (e); }
         void mouseUp (const juce::MouseEvent& e) override { if (! off) juce::Slider::mouseUp (e); }
+        std::function<juce::String (double)> text;   // opt-in: the value without its unit (a column that names it)
+        float valueW = 50.0f;                        // opt-in: a narrower value, when its text is shorter
     private:
-        float right() const { return (float) getWidth() - 50.0f; }
+        float right() const { return (float) getWidth() - valueW; }
         void put (const juce::MouseEvent& e) { if (! e.mods.isPopupMenu()) setValue (proportionOfLengthToValue (juce::jlimit (0.0, 1.0, (double) (e.position.x - 6.0f) / (double) (right() - 6.0f))), juce::sendNotificationSync); }
         const sk::ParamInfo& info;
         std::unique_ptr<juce::SliderParameterAttachment> attachment;
@@ -110,14 +113,31 @@ namespace sk::rite::wide
                 g.setColour (on ? P.accent.withAlpha (0.24f) : P.bg.withAlpha (0.8f)); g.fillRoundedRectangle (r, 3.0f);
                 g.setColour (on || over ? P.accent : P.line); g.drawRoundedRectangle (r, 3.0f, on ? 1.6f : 1.0f);
                 g.setColour (on || over ? P.ink : P.dim); g.setFont (cinzel (11.0f).withExtraKerningFactor (0.05f));
-                g.drawFittedText (juce::String (proc.info (index).choices[i]).toUpperCase(), r.toNearestInt().reduced (3, 0), juce::Justification::centred, 1, 0.8f);
+                g.drawFittedText (word (i), r.toNearestInt().reduced (3, 0), juce::Justification::centred, 1, 0.8f);
             }
         }
         void mouseMove (const juce::MouseEvent& e) override { setHover (at (e.position)); }
         void mouseExit (const juce::MouseEvent&) override { setHover (-1); }
-        void mouseDown (const juce::MouseEvent& e) override { const int i = at (e.position); if (i >= 0) { setOnce (proc, index, (float) i); repaint(); } }
+        void mouseDown (const juce::MouseEvent& e) override { const int i = isEnabled() ? at (e.position) : -1; if (i >= 0) { setOnce (proc, index, (float) i); repaint(); } }
+        int columns = 0;              // opt-in: more than one row (0 = all in one)
+        bool fitted = false;          // opt-in: each tile as wide as its word needs (one row)
+        juce::StringArray names;      // opt-in: shorter words than the parameter's own
     private:
-        juce::Rectangle<float> tile (int i) const { const float w = ((float) getWidth() - 4.0f * (float) (n - 1)) / (float) n; return juce::Rectangle<float> ((float) i * (w + 4.0f), 0.0f, w, (float) getHeight()).reduced (1.0f); }
+        juce::String word (int i) const { return names.size() == n ? names[i] : juce::String (proc.info (index).choices[i]).toUpperCase(); }
+        juce::Rectangle<float> tile (int i) const
+        {
+            if (fitted && columns == 0)
+            {
+                const auto f = cinzel (11.0f).withExtraKerningFactor (0.05f);
+                float sum = 0.0f, before = 0.0f, mine = 0.0f;
+                for (int k = 0; k < n; ++k) { const float t = f.getStringWidthFloat (word (k)); sum += t; if (k < i) before += t; if (k == i) mine = t; }
+                const float pad = ((float) getWidth() - 4.0f * (float) (n - 1) - sum) / (float) n;
+                return juce::Rectangle<float> (before + (pad + 4.0f) * (float) i, 0.0f, mine + pad, (float) getHeight()).reduced (1.0f);
+            }
+            const int cols = columns > 0 ? columns : n, rows = (n + cols - 1) / cols;
+            const float w = ((float) getWidth() - 4.0f * (float) (cols - 1)) / (float) cols, h = ((float) getHeight() - 2.0f * (float) (rows - 1)) / (float) rows;
+            return juce::Rectangle<float> ((float) (i % cols) * (w + 4.0f), (float) (i / cols) * (h + 2.0f), w, h).reduced (1.0f);
+        }
         int at (juce::Point<float> p) const { for (int i = 0; i < n; ++i) if (tile (i).contains (p)) return i; return -1; }
         void setHover (int h) { if (h != hover) { hover = h; repaint(); } }
         sk::SkProcessorBase& proc;
@@ -217,5 +237,188 @@ namespace sk::rite::wide
         sk::SkProcessorBase& proc;
         Arrow undo { false }, redo { true };
         int touch = 0;
+    };
+
+    //==========================================================================
+    // The parts below came with Farcall 3.6.0, Wayfarer 1.14.0, Bramble 1.11.0, Starchaser 1.7.0 and Revenant 2.6.0.
+
+    // A level with its name before it.
+    class Field : public juce::Component
+    {
+    public:
+        Field (sk::SkProcessorBase& p, int param, juce::String label, int labelWidth) : level (p, param), name (std::move (label)), labelW (labelWidth)
+        {
+            addAndMakeVisible (level);
+            setInterceptsMouseClicks (false, true);
+        }
+        void resized() override { level.setBounds (labelW, 0, getWidth() - labelW, getHeight()); }
+        void paint (juce::Graphics& g) override
+        {
+            g.setColour (pal().ink.withAlpha (0.85f)); g.setFont (cinzel (10.5f).withExtraKerningFactor (0.06f));
+            g.drawFittedText (name.toUpperCase(), 0, 0, labelW - 2, getHeight(), juce::Justification::centredLeft, 1, 0.8f);
+        }
+        Level level;
+    private:
+        juce::String name;
+        int labelW;
+    };
+
+    // A name before a choice, in the look of a Field's.
+    class Label : public juce::Component
+    {
+    public:
+        explicit Label (juce::String t) : text (std::move (t)) { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override
+        {
+            g.setColour (pal().ink.withAlpha (0.85f)); g.setFont (cinzel (10.5f).withExtraKerningFactor (0.06f));
+            g.drawFittedText (text.toUpperCase(), getLocalBounds().withTrimmedRight (2), juce::Justification::centredLeft, 1, 0.8f);
+        }
+    private:
+        juce::String text;
+    };
+
+    // A whole number you step with its arrows (shift: by 100) or type: a seed.
+    class Number : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        Number (sk::SkProcessorBase& p, int param, juce::String label, int labelWidth) : proc (p), index (param), name (std::move (label)), labelW (labelWidth)
+        {
+            setMouseCursor (juce::MouseCursor::PointingHandCursor);
+            sk::help::setTipTitle (*this, juce::String (p.info (param).name));
+            setTooltip (juce::String (p.paramHelp (param)) + " Click the arrows to step (shift: by 100), the number to type one.");
+        }
+        void paint (juce::Graphics& g) override
+        {
+            const auto& P = pal();
+            const float h = (float) getHeight(), cy = h * 0.5f, x0 = (float) labelW, x1 = (float) getWidth();
+            g.setColour (P.ink.withAlpha (0.85f)); g.setFont (cinzel (10.5f).withExtraKerningFactor (0.06f));
+            g.drawFittedText (name.toUpperCase(), 0, 0, labelW - 2, getHeight(), juce::Justification::centredLeft, 1, 0.8f);
+            g.setColour (isMouseOver() ? P.accent : P.dim);
+            juce::Path a;
+            a.addTriangle (x0 + 6.0f, cy, x0 + 13.0f, cy - 5.0f, x0 + 13.0f, cy + 5.0f);
+            a.addTriangle (x1 - 6.0f, cy, x1 - 13.0f, cy - 5.0f, x1 - 13.0f, cy + 5.0f);
+            g.fillPath (a);
+            g.setColour (isMouseOver() ? P.ink : P.accent2); g.setFont (mono (11.0f, 0.0f));
+            g.drawText (juce::String (value()), juce::Rectangle<float> (x0 + 18.0f, 0.0f, x1 - x0 - 36.0f, h), juce::Justification::centred, false);
+        }
+        void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { repaint(); }
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.x < labelW || ! isEnabled()) return;
+            const int step = e.mods.isShiftDown() ? 100 : 1;
+            if (e.x < labelW + 24) { put (value() - step); return; }
+            if (e.x > getWidth() - 24) { put (value() + step); return; }
+            const auto& in = proc.info (index);
+            auto* w = new juce::AlertWindow (in.name, "Type a number (" + juce::String ((int) in.lo) + " to " + juce::String ((int) in.hi) + ").", juce::MessageBoxIconType::NoIcon, this);
+            w->addTextEditor ("n", juce::String (value()));
+            w->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
+            w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+            w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<Number> (this), w] (int res)
+            {
+                if (safe == nullptr || res != 1) return;
+                const auto t = w->getTextEditorContents ("n").trim();
+                const auto& r = safe->proc.info (safe->index);
+                if (t.isNotEmpty() && t.containsOnly ("0123456789") && t.getIntValue() >= (int) r.lo && t.getIntValue() <= (int) r.hi) safe->put (t.getIntValue());
+            }), true);
+        }
+    private:
+        int value() const { return (int) std::lround (proc.getParam (index)); }
+        void put (int v)   // (past an end it comes round)
+        {
+            const int lo = (int) proc.info (index).lo, n = (int) proc.info (index).hi - lo + 1;
+            setOnce (proc, index, (float) (((v - lo) % n + n) % n + lo));
+            repaint();
+        }
+        sk::SkProcessorBase& proc;
+        int index;
+        juce::String name;
+        int labelW;
+    };
+
+    // The name of a sound that is yours (filled mark) or built in (hollow mark).
+    class SoundName : public juce::Component
+    {
+    public:
+        SoundName() { setInterceptsMouseClicks (false, false); }
+        void show (const juce::String& t, bool isOwn) { if (t != text || isOwn != own) { text = t; own = isOwn; repaint(); } }
+        void paint (juce::Graphics& g) override
+        {
+            const auto& P = pal();
+            const float cy = (float) getHeight() * 0.5f;
+            juce::Path d; d.addQuadrilateral (6.0f, cy - 5.0f, 10.0f, cy, 6.0f, cy + 5.0f, 2.0f, cy);
+            g.setColour (own ? P.accent : P.dim);
+            if (own) g.fillPath (d); else g.strokePath (d, juce::PathStrokeType (1.2f));
+            g.setFont (mono (10.5f, 0.0f));
+            g.drawText (text, getLocalBounds().withTrimmedLeft (17), juce::Justification::centredLeft, true);
+        }
+    private:
+        juce::String text;
+        bool own = false;
+    };
+
+    // The window: undo and redo, and its parts at fixed places. In the constructor call at(), plateAt(), level(), choice(), dial(), key(),
+    // flip(), number(), and finish() last. follow() runs ten times a second: dim what does nothing now, change a button's words.
+    class Window : public sk::rite::Editor
+    {
+    public:
+        Window (sk::SkProcessorBase& p, Spec s) : Editor (p, full (std::move (s))), undo (p) {}
+        ~Window() override { removeMouseListener (this); }
+        void paint (juce::Graphics& g) override { Editor::paint (g); for (auto& pl : plates) plate (g, pl.first.toFloat(), pl.second); }
+        void resized() override { Editor::resized(); for (auto& a : placed) a.first->setBounds (a.second); }
+        bool keyPressed (const juce::KeyPress& k) override { return undo.key (k); }
+        void mouseDown (const juce::MouseEvent&) override { undo.touched(); }
+
+    protected:
+        using Area = juce::Rectangle<int>;
+        virtual void follow() {}
+        void finish()
+        {
+            undo.place (*this);
+            addMouseListener (this, true);   // to know when you touched something (for Undo)
+            setWantsKeyboardFocus (true);
+            done = true;
+            resized();
+            tick();
+        }
+        void tick() override
+        {
+            if (! done) return;
+            undo.track();
+            for (auto& f : flips) f.first->setToggleState (on (f.second), juce::dontSendNotification);
+            for (auto& w : watched) { const float v = proc.getParam (w.param); if (v != w.last) { w.last = v; w.c->repaint(); } }
+            follow();
+        }
+        bool on (int param) const { return proc.getParam (param) > 0.5f; }
+        int pick (int param) const { return (int) std::lround (proc.getParam (param)); }
+
+        void at (juce::Component& c, Area r) { if (c.getParentComponent() == nullptr) addAndMakeVisible (c); placed.emplace_back (&c, r); c.setBounds (r); }
+        void plateAt (Area r, const juce::String& name) { plates.emplace_back (r, name); }
+        Field* level (int param, const juce::String& label, Area r, int labelW = 78) { auto* f = own (new Field (proc, param, label, labelW)); at (*f, r); return f; }
+        Segments* choice (int param, Area r, bool fitted = true) { auto* c = own (new Segments (proc, param)); c->fitted = fitted; at (*c, r); watched.push_back ({ c, param, -1.0e9f }); return c; }
+        Number* number (int param, const juce::String& label, Area r, int labelW = 78) { auto* c = own (new Number (proc, param, label, labelW)); at (*c, r); watched.push_back ({ c, param, -1.0e9f }); return c; }
+        // the dial's ring stands 33 px under y; 84 high with its name
+        Node* dial (int param, const juce::String& label, int centreX, int y, int w = 76) { auto* n = node (param, label, 0.0f); at (*n, { centreX - w / 2, y, w, 84 }); return n; }
+        RiteButton* key (const juce::String& text, Area r, std::function<void()> fn, const juce::String& tip) { auto* b = button (text, std::move (fn)); b->setTooltip (tip); at (*b, r); return b; }
+        // a button that stays down: an on / off setting
+        RiteButton* flip (const juce::String& text, int param, Area r)
+        {
+            auto* b = key (text, r, [this, param] { proc.setParamFromUi (param, on (param) ? 0.0f : 1.0f); tick(); }, proc.paramHelp (param));
+            flips.emplace_back (b, param);
+            return b;
+        }
+        static void words (RiteButton* b, const juce::String& t) { if (b->getButtonText() != t) b->setButtonText (t); }
+
+    private:
+        static Spec full (Spec s) { s.panelBottom = 566; if (s.gearTip.isEmpty()) s.gearTip = "Light mode, and what you set once"; return s; }   // (the panels cover the plates and the buttons)
+        template <class T> T* own (T* c) { parts.push_back (std::unique_ptr<juce::Component> (c)); return c; }
+        struct Watch { juce::Component* c; int param; float last; };
+        ParamUndo undo;
+        std::vector<std::unique_ptr<juce::Component>> parts;
+        std::vector<std::pair<juce::Component*, Area>> placed;
+        std::vector<std::pair<Area, juce::String>> plates;
+        std::vector<std::pair<RiteButton*, int>> flips;
+        std::vector<Watch> watched;
+        bool done = false;
     };
 }

@@ -8,10 +8,11 @@ namespace
 {
     void bramblePalette()
     {
-        auto& P = sk::cantrip::pal();
-        P.panel = juce::Colour (0xff17150d); P.edge = juce::Colour (0xff4f4a2a); P.gold = juce::Colour (0xffd9a441);
-        P.ink = juce::Colour (0xfff1ead0); P.dim = juce::Colour (0xffa29d7c); P.well = juce::Colour (0xff0d0c07);
-        P.btn = juce::Colour (0xff4f7a2c); P.btnInk = juce::Colour (0xfffcf6dc);
+        auto& P = sk::rite::pal();   // (the clearing keeps its own pixel colours)
+        P.bg = juce::Colour (0xff0e0e09); P.panel = juce::Colour (0xff191a10); P.line = juce::Colour (0xff4f4a2a);
+        P.ink = juce::Colour (0xfff1ead0); P.dim = juce::Colour (0xffa29d7c);
+        P.accent = juce::Colour (0xff8fbf4a); P.accent2 = juce::Colour (0xffe2f0b4); P.glow = juce::Colour (0xff9ccf50);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
     }
 
     // Leaf colours per bush: [dark, mid, light, accent]
@@ -31,12 +32,32 @@ namespace
         if (mode == modeBrush) return "Brush Through";
         return kImpacts[juce::jlimit (0, 2, impact)];
     }
+
+    // the mark beside the title: a leaf
+    void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+    {
+        juce::Path l;
+        l.startNewSubPath (r.getX() + 1.0f, r.getBottom() - 1.0f);
+        l.quadraticTo (r.getX() + 1.0f, r.getY() + 2.0f, r.getRight() - 1.0f, r.getY() + 1.0f);
+        l.quadraticTo (r.getRight() - 2.0f, r.getBottom() - 2.0f, r.getX() + 1.0f, r.getBottom() - 1.0f);
+        g.setColour (c);
+        g.strokePath (l, juce::PathStrokeType (1.4f));
+        g.drawLine (r.getX() + 1.0f, r.getBottom() - 1.0f, r.getRight() - 6.0f, r.getY() + 6.0f, 1.2f);
+    }
+
+    const char* const kAbout =
+        "Bush foley made of thousands of tiny leaf contacts, with creaking branches, snapping twigs and gusting wind.\n\n"
+        "Pick the bush, then what happens to it. Sway: the bush in the wind (drag out seamless loops). Brush Through: someone pushing through it. Impact: something lands in it. Press the button, or click the bush.\n\n"
+        "Amount, Leaf Size, Dryness, Creak and Snap are the bush itself. Wind and Air belong to Sway, Speed to Brush Through, Force to Brush Through and Impact; what does nothing in this mode is dimmed.\n\n"
+        "In Brush Through and Impact, set Trigger to Input Hits and your track sets it off: a footstep track rustles the bush.\n\n"
+        "Drop a short leaf recording on the window (or LOAD) and its grains replace the built-in leaves; Recording is how much of it you hear.\n\n"
+        "The export renders every variation by itself: drag them all into your DAW, or SAVE ALL into a folder. The same Seed always gives the same sound.";
 }
 
 juce::AudioProcessorEditor* BrambleTraits::createEditor (sk::SkProcessorBase& p)
 {
     bramblePalette();
-    return sk::cantrip::makeEditor<BrambleEditor> (static_cast<BrambleProcessor&> (p));
+    return sk::rite::makeEditor<BrambleEditor> (static_cast<BrambleProcessor&> (p));
 }
 
 //==============================================================================
@@ -482,18 +503,19 @@ void Exporter::poll()
     }
 }
 
-juce::StringArray Exporter::files() const
+std::vector<juce::File> Exporter::files() const
 {
     const juce::ScopedLock sl (session->lock);
     if (session->batchHash != lastHash || pending) return {};
-    for (auto& f : session->batch) if (! juce::File (f).existsAsFile()) return {};
-    return session->batch;
+    std::vector<juce::File> list;
+    for (auto& f : session->batch) { list.emplace_back (f); if (! list.back().existsAsFile()) return {}; }
+    return list;
 }
 
-void Exporter::kept (const juce::StringArray& f)
+void Exporter::kept (const std::vector<juce::File>& f)
 {
     const juce::ScopedLock sl (session->lock);
-    for (auto& s : f) session->kept.addIfNotAlreadyThere (s);
+    for (auto& file : f) session->kept.addIfNotAlreadyThere (file.getFullPathName());
 }
 
 void Exporter::request()
@@ -545,226 +567,74 @@ void Exporter::request()
 void Exporter::saveAll()
 {
     const auto f = files();
-    if (f.isEmpty()) return;
+    if (f.empty()) return;
     chooser = std::make_unique<juce::FileChooser> ("Save all variations into a folder", juce::File::getSpecialLocation (juce::File::userDesktopDirectory));
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
         [f] (const juce::FileChooser& fc)
         {
             const auto dir = fc.getResult();
             if (dir == juce::File() || ! dir.isDirectory()) return;
-            for (auto& s : f) { const juce::File src (s); src.copyFileTo (dir.getChildFile (src.getFileName())); }
+            for (auto& src : f) src.copyFileTo (dir.getChildFile (src.getFileName()));
         });
 }
 
-void Exporter::reveal() const
-{
-    const auto f = files();
-    if (! f.isEmpty()) juce::File (f[0]).revealToUser();
-    else sk::render::renderFolder ("Bramble").revealToUser();
-}
-
 //==============================================================================
-ExportChip::ExportChip (BrambleProcessor& p, Exporter& e) : proc (p), exporter (e)
+BrambleEditor::BrambleEditor (BrambleProcessor& p) : Window (p, sk::rite::wide::spec ("Bramble", kAbout, drawMark)), typed (p), scene (p), exporter (p)
 {
-    setMouseCursor (juce::MouseCursor::DraggingHandCursor);
-    setTooltip ("Drag every variation onto your DAW at once (Sway: seamless loops; Brush and Impact: one-shots). Right-click to save them into a folder.");
-}
+    enableLightMode (bramblePalette);
+    at (bushName, { 24, 72, 56, 24 });
+    choice (pBush, { 80, 72, 780, 24 }, false);
+    at (modeName, { 24, 98, 56, 24 });
+    choice (pMode, { 80, 98, 780, 24 }, false);
+    at (scene, { 20, 128, 448, 252 });   // the 224 x 126 clearing at twice its size
 
-void ExportChip::paint (juce::Graphics& g)
-{
-    const auto& P = sk::cantrip::pal();
-    const auto f = exporter.files();
-    g.setColour (P.well); g.fillRect (getLocalBounds());
-    if (f.isEmpty() && exporter.busy())
-    {
-        g.setColour (P.gold.withAlpha (0.35f));
-        g.fillRect (2, 2, (int) ((float) (getWidth() - 4) * exporter.progress()), getHeight() - 4);
-    }
-    g.setColour (dragging || isMouseOver() ? P.gold : P.edge); g.drawRect (getLocalBounds(), 2);
-    juce::String t;
-    if (f.isEmpty()) t = exporter.busy() ? "RENDERING" : "...";
-    else
-    {
-        const bool loops = (int) std::lround (proc.getParam (pMode)) == modeSway;
-        t = "DRAG " + juce::String (f.size()) + (loops ? (f.size() == 1 ? " LOOP" : " LOOPS") : (f.size() == 1 ? " SHOT" : " SHOTS"));
-    }
-    sk::cantrip::drawText (g, t, (getWidth() - sk::cantrip::textWidth (t, 2)) / 2, getHeight() / 2 - 7, 2, f.isEmpty() ? P.dim : P.ink, false);
-}
+    plateAt ({ 20, 388, 220, 132 }, "YOUR LEAVES");
+    at (soundName, { 28, 416, 204, 20 });
+    key ("LOAD", { 30, 442, 96, 26 }, [this] { browseLeaves(); }, "Load a short leaf recording (or drop it on the window).");
+    resetButton = key ("RESET", { 134, 442, 96, 26 }, [this] { forgetLeaves(); }, "Forget your recording and go back to the built-in leaves.");
+    recording = level (pRecording, "Recording", { 30, 480, 200, 26 }, 74);
 
-void ExportChip::mouseDown (const juce::MouseEvent& e)
-{
-    if (! e.mods.isPopupMenu()) return;
-    const bool ok = ! exporter.files().isEmpty();
-    juce::PopupMenu m;
-    m.addItem (1, "Save all into a folder...", ok);
-    m.addItem (2, "Show the renders folder");
-    m.addItem (3, "Render again");
-    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
-        [safe = juce::Component::SafePointer<ExportChip> (this)] (int r)
-        {
-            if (safe == nullptr) return;
-            if (r == 1) safe->exporter.saveAll();
-            else if (r == 2) safe->exporter.reveal();
-            else if (r == 3) safe->exporter.renderNow();
-        });
-}
+    plateAt ({ 248, 388, 220, 132 }, "EXPORT");
+    number (pSeed, "Seed", { 258, 414, 200, 22 });
+    level (pVariations, "Variations", { 258, 437, 200, 22 });
+    loopLength = level (pLoopLength, "Loop length", { 258, 460, 200, 22 });
+    key ("NEW SEED", { 258, 486, 96, 26 }, [this] { typed.setParamFromUi (pSeed, (float) (1 + juce::Random::getSystemRandom().nextInt (9999))); }, "Another take: a new random seed.");
+    saveButton = key ("SAVE ALL", { 362, 486, 96, 26 }, [this] { exporter.saveAll(); }, "Save every variation into a folder.");
 
-void ExportChip::mouseDrag (const juce::MouseEvent& e)
-{
-    if (dragging || e.mods.isPopupMenu() || e.getDistanceFromDragStart() < 5) return;
-    const auto f = exporter.files();
-    if (f.isEmpty()) return;
-    dragging = true;
-    exporter.kept (f);   // many DAWs play the file from where it is: keep it
-    repaint();
-    juce::DragAndDropContainer::performExternalDragDropOfFiles (f, false, this,
-        [safe = juce::Component::SafePointer<ExportChip> (this)] { if (safe != nullptr) { safe->dragging = false; safe->repaint(); } });
-}
+    plateAt ({ 480, 128, 380, 122 }, "THE BUSH");
+    static const struct { int param; const char* label; } d[5] = { { pAmount, "Amount" }, { pLeafSize, "Leaf Size" }, { pDryness, "Dryness" }, { pCreak, "Creak" }, { pSnap, "Snap" } };
+    for (int i = 0; i < 5; ++i) dial (d[i].param, d[i].label, 480 + 380 * (2 * i + 1) / 10, 158, 74);
 
-//==============================================================================
-SeedRow::SeedRow (BrambleProcessor& p) : proc (p)
-{
-    setTooltip (juce::String (help (pSeed)) + " Click the arrows to step (shift: by 100), the number to type one.");
-    setMouseCursor (juce::MouseCursor::PointingHandCursor);
-}
+    plateAt ({ 480, 258, 380, 154 }, "THE MOTION");
+    wind  = dial (pWind,  "Wind",  527, 288);
+    air   = dial (pAir,   "Air",   622, 288);
+    speed = dial (pSpeed, "Speed", 717, 288);
+    force = dial (pForce, "Force", 812, 288);
+    at (impactName, { 490, 380, 60, 24 });
+    impact = choice (pImpact, { 550, 380, 302, 24 });
 
-void SeedRow::paint (juce::Graphics& g)
-{
-    const auto& P = sk::cantrip::pal();
-    sk::cantrip::drawText (g, "SEED", 0, 4, 2, isMouseOver() ? P.ink : P.dim);
-    const auto v = juce::String ((int) std::lround (proc.getParam (pSeed)));
-    sk::cantrip::drawText (g, "<", 150, 4, 2, P.dim);
-    sk::cantrip::drawText (g, ">", getWidth() - 12, 4, 2, P.dim);
-    const int mid = (150 + getWidth()) / 2;
-    sk::cantrip::drawText (g, v, mid - sk::cantrip::textWidth (v, 2) / 2, 4, 2, P.ink);
-}
+    plateAt ({ 480, 420, 380, 100 }, {});
+    at (triggerName, { 490, 427, 60, 24 });
+    trigger = choice (pTrigger, { 550, 427, 142, 24 });
+    sensitivity = level (pSensitivity, "Sensitivity", { 698, 427, 154, 24 }, 70);
+    level (pDistance, "Distance", { 490, 458, 180, 24 }, 66);
+    level (pWidth, "Width", { 682, 458, 170, 24 }, 72);
+    level (pDry, "Dry", { 490, 488, 180, 24 }, 66);
+    level (pOutput, "Output", { 682, 488, 170, 24 }, 72);
 
-void SeedRow::mouseDown (const juce::MouseEvent& e)
-{
-    const int cur = (int) std::lround (proc.getParam (pSeed));
-    const int step = e.mods.isShiftDown() ? 100 : 1;
-    auto set = [this] (int s) { proc.setParamFromUi (pSeed, (float) ((s - 1 + 9999 * 4) % 9999 + 1)); repaint(); };
-    if (e.x < 150 + 30) { set (cur - step); return; }
-    if (e.x > getWidth() - 30) { set (cur + step); return; }
-    auto* w = new juce::AlertWindow ("Seed", "Type a seed (1 to 9999).", juce::MessageBoxIconType::NoIcon, this);
-    w->addTextEditor ("seed", juce::String (cur));
-    w->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
-    w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<SeedRow> (this), w] (int res)
-    {
-        if (safe == nullptr || res != 1) return;
-        const int s = w->getTextEditorContents ("seed").trim().getIntValue();
-        if (s >= 1 && s <= 9999) { safe->proc.setParamFromUi (pSeed, (float) s); safe->repaint(); }
-    }), true);
-}
+    goButton = key ("GUST", { 20, 528, 448, 36 }, [this] { typed.sendCommand (cmdGo); }, "Set it off once (or click the bush). To do it at set points in your song, automate Rustle.");
+    chip.busyText = "RUSTLING...";
+    chip.files = [this] { return exporter.files(); };
+    chip.busy = [this] { return exporter.busy(); };
+    chip.onDragged = [this] (const std::vector<juce::File>& f) { exporter.kept (f); };   // many DAWs play the file from where it is: keep it
+    chip.setTooltip ("Drag every variation onto your DAW at once (Sway: seamless loops; Brush Through and Impact: one-shots). Right-click to save them into a folder.");
+    setDragSet (chip);
+    at (chip, { 480, 528, 380, 36 });
 
-//==============================================================================
-ChoiceRow::ChoiceRow (BrambleProcessor& p, int param) : proc (p), index (param)
-{
-    setTooltip (proc.paramHelp (index));
-}
-
-void ChoiceRow::paint (juce::Graphics& g)
-{
-    const auto& P = sk::cantrip::pal();
-    const auto& in = proc.info (index);
-    sk::cantrip::drawText (g, juce::String (in.name).toUpperCase(), 0, 4, 2, isMouseOver() ? P.ink : P.dim);
-    const auto v = skc::formatValue (in, proc.getParam (index)).toUpperCase();
-    sk::cantrip::drawText (g, "<", labelW, 4, 2, P.dim);
-    sk::cantrip::drawText (g, ">", getWidth() - 10, 4, 2, P.dim);
-    const int mid = (labelW + 12 + getWidth() - 12) / 2;
-    sk::cantrip::drawText (g, v, mid - sk::cantrip::textWidth (v, 2) / 2, 4, 2, P.ink);
-}
-
-void ChoiceRow::mouseDown (const juce::MouseEvent& e)
-{
-    const int n = proc.info (index).numChoices;
-    const int cur = (int) std::lround (proc.getParam (index));
-    const int step = e.x < (labelW + getWidth()) / 2 ? -1 : 1;
-    proc.setParamFromUi (index, (float) ((cur + step + n) % n));
-    repaint();
-}
-
-//==============================================================================
-ModeRow::ModeRow (BrambleProcessor& p) : proc (p), wind (p, pWind, {}), force (p, pForce, {}), impact (p, pImpact)
-{
-    wind.labelW = force.labelW = ChoiceRow::labelW;
-    addChildComponent (wind);
-    addChildComponent (force);
-    addChildComponent (impact);
-    follow();
-}
-
-void ModeRow::resized()
-{
-    wind.setBounds (getLocalBounds()); force.setBounds (getLocalBounds()); impact.setBounds (getLocalBounds());
-}
-
-void ModeRow::follow()
-{
-    const int m = juce::jlimit (0, 2, (int) std::lround (proc.getParam (pMode)));
-    if (m != shown)
-    {
-        shown = m;
-        wind.setVisible (m == modeSway);
-        force.setVisible (m == modeBrush);
-        impact.setVisible (m == modeImpact);
-    }
-    wind.repaint(); force.repaint(); impact.repaint();
-}
-
-//==============================================================================
-BrambleEditor::BrambleEditor (BrambleProcessor& p)
-    : Editor (p, { "Bramble", sk::ui::Emblem::leaf,
-                   "Bush foley made of thousands of tiny leaf contacts, with creaking branches, snapping twigs and gusting wind. "
-                   "Sway: the bush in the wind (drag out seamless loops). Brush Through: someone pushing through it (or set Trigger to Input Hits "
-                   "and your footstep track rustles it). Impact: something lands in it. Click the bush or press the button. "
-                   "Drop a short leaf recording on the window and its grains replace the synthesised leaves. "
-                   "The export renders every variation by itself: drag them all into your DAW. The same Seed always gives the same sound." }),
-      typed (p), scene (p), exporter (p), chip (p, exporter), bushRow (p, pBush), modeChoice (p, pMode), modeRow (p), seedRow (p)
-{
-    setScene (scene);
-    row (bushRow);
-    row (modeChoice);
-    row (modeRow);
-    goButton = &button ("GUST", [this] { typed.sendCommand (cmdGo); });
-    placeUnder (chip);
-
-    settingPage ("Bush");
-    setting (pAmount);
-    setting (pLeafSize);
-    setting (pDryness);
-    setting (pCreak);
-    setting (pSnap);
-    setting (pRecording);
-    setting (pWidth);
-    setting (pDistance);
-    settingButton ("LOAD LEAVES", [this] { browseLeaves(); });
-    settingButton ("BUILT-IN", [this] { forgetLeaves(); });
-
-    settingPage ("Motion");
-    setting (pWind);
-    setting (pAir);
-    setting (pSpeed);
-    setting (pForce);
-    setting (pImpact);
-    setting (pTrigger);
-    setting (pSensitivity);
-
-    settingPage ("Export");
-    settingRow (seedRow);
-    setting (pVariations);
-    setting (pLoopLength);
-    settingButton ("NEW SEED", [this] { typed.setParamFromUi (pSeed, (float) (1 + juce::Random::getSystemRandom().nextInt (9999))); });
+    setting (pCeiling, "Ceiling");
     settingButton ("RENDER AGAIN", [this] { exporter.renderNow(); });
-    settingButton ("SAVE ALL...", [this] { exporter.saveAll(); });
-
-    settingPage ("Output");
-    setting (pDry);
-    setting (pOutput);
-    setting (pCeiling);
     outputSettings();
+    finish();
 }
 
 bool BrambleEditor::isInterestedInFileDrag (const juce::StringArray& files)
@@ -810,31 +680,37 @@ void BrambleEditor::forgetLeaves()
     exporter.bumpMemory();
 }
 
-void BrambleEditor::tick()
+void BrambleEditor::follow()
 {
+    using sk::rite::wide::setEnabledLook;
     exporter.poll();
-    modeRow.follow();
-    const int m = juce::jlimit (0, 2, (int) std::lround (typed.getParam (pMode)));
-    if (m != shownMode && goButton != nullptr)
-    {
-        shownMode = m;
-        goButton->setButtonText (m == modeSway ? "GUST" : (m == modeBrush ? "PUSH THROUGH" : "DROP IT"));
-    }
-    chip.repaint();
-    bushRow.repaint();
-    modeChoice.repaint();
-}
-
-void BrambleEditor::footer (juce::String& left, juce::String& right)
-{
-    const int seed = (int) std::lround (typed.getParam (pSeed));
-    const int n = (int) std::lround (typed.getParam (pVariations));
-    const int m = (int) std::lround (typed.getParam (pMode));
-    left = "Seed " + juce::String (seed) + "  -  " + juce::String (n)
-         + (m == modeSway ? " loops of " + juce::String ((int) std::lround (typed.getParam (pLoopLength))) + " s" : juce::String (n == 1 ? " one-shot" : " one-shots"));
+    const int m = juce::jlimit (0, 2, pick (pMode));
+    words (goButton, m == modeSway ? "GUST" : (m == modeBrush ? "PUSH THROUGH" : "DROP IT"));
+    setEnabledLook (*wind, m == modeSway);
+    setEnabledLook (*air, m == modeSway);
+    setEnabledLook (*speed, m == modeBrush);
+    setEnabledLook (*force, m != modeSway);
+    setEnabledLook (*impact, m == modeImpact);
+    setEnabledLook (impactName, m == modeImpact);
+    setEnabledLook (*trigger, m != modeSway);       // (Sway does not listen to the track)
+    setEnabledLook (triggerName, m != modeSway);
+    setEnabledLook (*sensitivity, m != modeSway && on (pTrigger));
+    setEnabledLook (*loopLength, m == modeSway);
     Dsp::View v;
     const bool rec = typed.copyView (v) && v.recording;
     const auto name = typed.state->state.getProperty ("leafSound", "").toString();
-    right = rec ? "Leaves: " + (name.isNotEmpty() ? name.substring (0, 16) : juce::String ("yours"))
-                : juce::String (kBushes[juce::jlimit (0, 5, (int) std::lround (typed.getParam (pBush)))]);
+    soundName.show (rec ? (name.isNotEmpty() ? name : juce::String ("Your recording")) : juce::String ("Built-in leaves"), rec);
+    setEnabledLook (*recording, rec);
+    setEnabledLook (*resetButton, rec);
+    setEnabledLook (*saveButton, ! exporter.files().empty());
+    const int n = juce::jmax (1, pick (pVariations));
+    chip.readyText = "DRAG " + juce::String (n) + (m == modeSway ? (n == 1 ? " LOOP OF " : " LOOPS OF ") + juce::String (pick (pLoopLength)) + " S" : juce::String (n == 1 ? " SHOT" : " SHOTS"));
+    chip.repaint();
+}
+
+void BrambleEditor::status (juce::String& s)
+{
+    const int m = juce::jlimit (0, 2, pick (pMode));
+    s = juce::String (kBushes[juce::jlimit (0, 5, pick (pBush))]) + "   .   "
+      + (m == modeSway ? "it sways in the wind" : (on (pTrigger) ? "every hit on the track sets it off" : (m == modeBrush ? "press PUSH THROUGH, or click the bush" : "press DROP IT, or click the bush")));
 }

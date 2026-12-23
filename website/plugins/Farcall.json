@@ -1,10 +1,10 @@
 {
  "name": "Farcall",
- "tagline": "Ring the bell across the field: put any sound far away, behind a wall, around a corner or under water, then send it past.",
+ "tagline": "Put any sound far away, behind a wall, around a corner or under water, then send it past.",
  "stats": [
   [
-   "3",
-   "cards: where, what's between, what hears it"
+   "8",
+   "places in one click"
   ],
   [
    "6",
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Farcall with the Across the Field preset: the plate with its five lists and the field, and the three cards",
+ "caption": "Farcall with the Across the Field preset",
  "cover": {
   "motif": "room",
   "seed": 21
@@ -28,8 +28,8 @@
   {
    "title": "What it is",
    "paras": [
-    "Farcall moves a sound somewhere else. It can sit far off across a field, in the next room, round a corner or under a lake. You drag a little bell out across a dark field to set how far away the sound is. The sound gets quieter, the air eats its highs, and the place takes over from the direct sound.",
-    "It works live on your track: put it on a track or bus that has sound running through it, and bounce what you need. (Farcall 2.6 took out the dropped sound, the PLAY, LOAD and FORGET buttons and the DRAG THE SET chip: it only works on the track now.)",
+    "Farcall moves a sound somewhere else. It can sit far off across a field, in the next room, round a corner or under a lake. You drag a puck out across a disc seen from above to set how far away the sound is. The sound gets quieter, the air eats its highs, and the place takes over from the direct sound.",
+    "It works live on your track: put it on a track or bus that has sound running through it, and bounce what you need.",
     "**GO** sends the sound along a path: approaching, receding or passing by, with true Doppler pitch bend. An optional **haunted place** (crypt, cathedral, cave and more) adds echoes, whispers and a presence on top."
    ]
   },
@@ -39,15 +39,15 @@
     "Copy **Farcall.vst3** into C:\\Program Files\\Common Files\\VST3.",
     "Rescan plugins in your DAW.",
     "Put Farcall as an insert on a track or bus that has sound running through it. Stereo in and stereo out is the normal setup; mono, 5.1 and 7.1 inputs also work.",
-    "Start playback and drag the bell on the field, or turn the **Distance** dial. Listen to the sound move away.",
-    "Try the **Barrier** list: Wall, Corner, Water, Glass or Pipe. The **Amount** dial sets how thick or tight it is, and **Material** colours the barrier.",
+    "Start playback and drag the puck on the disc, or turn the **Distance** dial. Listen to the sound move away.",
+    "Click a place along the top, or pick a **Barrier**: Wall, Corner, Water, Glass or Pipe. The **Amount** dial sets how thick or tight it is, and **Material** colours the barrier.",
     "Set **Motion** to Approach, Recede or Pass By and press **GO** to send the sound on its way."
    ]
   },
   {
    "title": "How the sound flows",
    "flow": [
-    "Your track (or dropped sound)",
+    "Your track",
     "Doppler and Scatter",
     "Air + Ground",
     "Barrier",
@@ -65,8 +65,8 @@
   {
    "title": "The controls",
    "paras": [
-    "**The plate (top):** five lists, the field and the gear. On the left **Space** (Open Field, Forest, Canyon, Hall, Cave), **Motion** (Still, Approach, Recede, Pass By) with the **GO** button and **Speed** under it, and **Haunted** (Off, Crypt, Cathedral, Cave, Flooded Tunnel, Catacombs, Abyss). In the middle the **field**: the bell, you, rings marked in metres and the glowing bloom behind the bell; drag the bell to set how far away the sound is. On the right **Barrier** (Open, Wall, Corner, Water, Glass, Pipe) and **Material** (Off, Stone, Iron, Oak, Flesh, Mist, Stained Glass), and the gear for the settings drawer.",
-    "**The three cards (below):** **I Where** (the Distance dial, Range, Air, Make-up), **II What's between** (the Amount dial, Opening, Barrier Body) and **III What hears it** (Room, Echoes, Whispers, Presence, Weather, Jitter). A preset chip with arrows, undo and redo, Bypass and **?** help sit at the top; the footer shows the latency and the place."
+    "**Along the top:** eight places, each with a small picture. One click sets the space, the barrier and the haunting; then tune. On the left the **disc** is the field from above: you stand in the middle, the rings are metres, and you drag the puck to where the sound is. Under it **Motion** (Still, Approach, Recede, Pass By) with Speed, Closest, Doppler and the **GO** button.",
+    "**On the right:** **Place** (Space, Ground, Scatter, Jitter), **Barrier** (the barrier, its Material, Amount, Opening and Body) and **Haunting** (Echoes, Whispers, Presence, Weather), and under them the dials for Distance, Range, Air, Room, Make-up and Output. What does nothing right now is dimmed. The gear holds Light mode, Ceiling and Lock random; undo, redo, the presets and **?** help are at the top."
    ],
    "table": {
     "cols": [
@@ -78,7 +78,7 @@
      [
       "Distance",
       "0–100 %",
-      "How far away it is, as a share of the Range. Drag the sound out on the stage, or the ring."
+      "How far away it is, as a share of the Range. Drag the puck on the disc, or turn the dial."
      ],
      [
       "Range",
@@ -109,11 +109,6 @@
       "Amount",
       "0–100 %",
       "How thick the wall or glass is, how tight the corner is, how deep the water is or how long and narrow the pipe is. It builds slowly at first and bites at the top."
-     ],
-     [
-      "Match levels",
-      "on / off",
-      "Renders only: bring every take to the loudness of the clean sound, so your game engine does the fading with its own distance curve."
      ],
      [
       "Output",
@@ -219,30 +214,22 @@
     "**Channels:** the main output can be stereo, 5.1 or 7.1, with a mono, stereo, 5.1 or 7.1 input. The input is summed to one source.",
     "**Latency:** reported to the host. It is the look-ahead limiter only, about 1.5 ms.",
     "**Tail:** the plugin tells the host to expect a tail of 6 seconds.",
-    "**Automation:** every dial, list and switch, including Go, can be automated. Barriers fade in and out rather than switching.",
+    "**Automation:** every dial, choice and switch, including Go, can be automated. Barriers fade in and out rather than switching.",
     "**Licence:** one-time key, entered in the window (works offline)."
    ]
   },
   {
-   "title": "New since 2.3.0",
+   "title": "New in 3.6.0",
    "bullets": [
-    "**2.4:** a new **Make-up** control puts back part of the level the distance takes off, so a far sound is not too quiet. The plate became a card, and the lists were re-spaced.",
-    "**2.5:** a new plate: the five lists narrower and tidy, the field in a clear middle column, **Speed** and **GO** under Space and Motion.",
-    "**2.6:** Farcall works on the track, live: the sound card, **PLAY**, **LOAD**, **FORGET** and the **DRAG THE SET** chip are gone, so there is no dropped sound and no rendered set of takes."
+    "A new, wider window with the settings that were in the gear on it. The sound, the presets and your old projects are unchanged.",
+    "Eight places along the top set space, barrier and haunting in one click.",
+    "Undo and redo (Ctrl/Cmd + Z). A control that does nothing right now is dimmed."
    ]
   },
   {
-   "title": "New in 3.4.0",
-   "bullets": [
-    "A glowing orange \"bloom\" now sits behind the bell: it shrinks and dims as the Distance grows and darkens behind a wall.",
-    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin.",
-    "**3.4:** the window has a Light look (the stage stays on a dark card on the paper). The sound is unchanged."
-   ]
-  },
-  {
-   "title": "Presets and version 3.4.0",
+   "title": "Presets and version 3.6.0",
    "paras": [
-    "**39 presets** ship with Farcall 3.4.0."
+    "**39 presets** ship with Farcall 3.6.0."
    ],
    "bullets": [
     "Across the Field",
@@ -289,28 +276,28 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Farcall is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 3.4.0."
+    "Farcall is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 3.6.0."
    ]
   }
  ],
  "readme": {
-  "intro": "Farcall puts any sound far away, behind a wall, around a corner or under water, and sends it past with Doppler. It runs live on your track and renders a set of takes for games.",
+  "intro": "Farcall puts any sound far away, behind a wall, around a corner or under water, and sends it past with Doppler. It runs live on your track.",
   "install": [
    "Copy Farcall.vst3 into C:\\Program Files\\Common Files\\VST3.",
    "Rescan plugins in your DAW.",
    "Insert Farcall on a track or bus that carries audio."
   ],
   "quickstart": [
-   "Start playback and drag the bell out across the field.",
-   "Pick a Barrier and set Amount, or choose a Space and raise Room.",
+   "Start playback and drag the puck out across the disc.",
+   "Click a place along the top, or pick a Barrier and set Amount.",
    "Set Motion and press GO to send the sound along a path.",
-   "Open the gear for Closest, Doppler, Ground, Scatter and Output."
+   "The gear holds Light mode, Ceiling and Lock random."
   ],
   "notes": [
    "One-time key, works offline. 37 factory presets.",
-   "Three cards, six barriers, five places and six haunted places.",
+   "Eight one-click places, six barriers, five spaces and six hauntings.",
    "Reports a short latency (the look-ahead limiter) and asks for a 6 second tail.",
-   "Turn on Lock random in the drawer before you bounce a haunted preset."
+   "Turn on Lock random in the gear before you bounce a haunted preset."
   ]
  }
 }

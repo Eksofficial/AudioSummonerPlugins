@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.3 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.5 | Castbound | 1.21.0 |
 | Matterize | 1.14.4 | Leviathan | 1.14.0 |
-| Warband | 2.4.0 | Loot | 3.0.0 |
+| Warband | 2.4.0 | Loot | 3.0.1 |
 | Beastiary | 1.36.4 | Lich | 3.9.0 |
 | Siegecraft | 2.14.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -37,7 +37,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Weathercaller | 1.4.1 | Bonecrawl | 1.17.3 |
 |  |  | ItsComing | 1.4.1 |
 |  |  | GoblinGate | 1.15.0 |
-|  |  | Bramble | 1.10.3 |
+|  |  | Bramble | 1.11.0 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.16.0 |
 | Legion | 3.8.0 | Corruption | 1.18.0 |
@@ -46,9 +46,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger (retired) | 1.24.3 | Grindstone | 1.18.0 |
 | | | Tongues | 1.16.0 |
 | | | Ouroboros | 1.21.0 |
-| | | Farcall | 3.5.0 |
+| | | Farcall | 3.6.0 |
 | | | Changeling | 1.17.1 |
-| | | Wayfarer | 1.13.3 |
+| | | Wayfarer | 1.14.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.12.3 |
@@ -62,7 +62,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Masquerade | 2.5.0 |
 | | | Aether | 1.22.3 |
 | | | Reaver | 2.4.2 |
-| | | Revenant | 2.5.0 |
+| | | Revenant | 2.6.0 |
 | | | Slumber | 0.19.1 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.9.2 |
@@ -85,7 +85,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Biome | 1.4.2 |
 | | | Colosseum | 0.1.0 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.6.0 |
+| | | Starchaser | 1.7.0 |
 | | | Horizon | 1.5.0 |
 | | | Reach | 1.5.0 |
 | | | Delve (retired) | 1.4.0 |
@@ -124,6 +124,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Five more wide Rites (2026-12-23): Farcall 3.6.0, Wayfarer 1.14.0, Bramble 1.11.0, Starchaser 1.7.0, Revenant 2.6.0, Loot 3.0.1
+- **All five:** the wide window of Loot and Crema (880 x 640), with the settings that hid in the gear on the window. Each keeps its own picture. Undo and redo (Ctrl/Cmd + Z). A control that does nothing right now is dimmed and does not move. The engines, parameters and presets are not touched, so they sound the same and old sessions open the same.
+- **Farcall:** eight places with a small picture across the top (one click sets space, barrier and haunting), the disc, and plates for Motion, Place, Barrier and Haunting. The gear keeps Light mode, Ceiling and Lock random. **Match levels** is gone from the window: it did nothing since the rendered takes were removed. The parameter stays, for old sessions.
+- **Wayfarer and Bramble:** the pixel scene is the same, at exactly twice its size. Surfaces (or Bush and Mode) run across the top; your recording, the export, the dials and the trigger are all in view, and your recording's name is shown. Light mode is new for both. The gear keeps Light mode, Ceiling, RENDER AGAIN and Lock random.
+- **Starchaser:** the sky runs across the top. Eight rows show each sound's name, waveform, Habit, Rate and Level, with ARM, LOAD (several files at once) and CLEAR; BACK brings a cleared sound back while the window is open. File names are kept with the session. Clicking the sky with an empty row selected says so, and no longer places a star you cannot see. The gear keeps Light mode, Play with song, Dry, Ceiling and Lock random.
+- **Revenant:** Render, Live and Tension across the top, each with a line that says what it does; the swell, the tension and the track each have a plate, dimmed when the mode does not use them. The gear keeps Light mode and Lock random. A file dropped in Live mode does not play by itself.
+- **Loot 3.0.1:** Flavour's Amount no longer moves when you drag it while Flavour is off.
+- **Kit:** `sk::rite::wide::Window` in `SkRiteWide.h` (plates, levels, choices, dials, seed number, undo and dimming in one base class), and `Spec::panelBottom` in `SkRite.h` (opt-in: how far down the settings and help panels reach).
+- **Known, not changed:** Revenant's AUDITION stops the swell of a long sound at Longest Phrase or at what the Look-ahead can hold (about 2 s at the default settings). The file you drag out is whole.
 
 ### Crema 2.0.0 (2026-12-23): a wide Rite with the three bands in view
 - **The window:** no Cantrip any more, still free and still the pixel machine. The two splits run across the top (drag them); the machine stands on the left with its whole lever, a shelf and a counter; on the right every band has a meter, Up, Down, Level and SOLO; under them Pull, Up, Down, Time, Input, Floor and Output, then PULL A SHOT, LEVEL MATCH and DELTA. The gear went from 20 settings to Stereo Link, Ceiling and Light mode. Lock random is gone from it (nothing in Crema is random).

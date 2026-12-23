@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RevenantProcessor.h"
-#include "SkRite.h"
+#include "SkRiteWide.h"
 #include "SkRiteSound.h"
 #include <vector>
 
@@ -13,6 +13,7 @@ class RevenantStage : public sk::rite::Stage, public juce::FileDragAndDropTarget
 {
 public:
     explicit RevenantStage (RevenantProcessor& p);
+    void paint (juce::Graphics& g) override { sk::rite::wide::plate (g, getLocalBounds().toFloat(), {}); draw (g); }
 
     bool isInterestedInFileDrag (const juce::StringArray& files) override { return sk::rite::wantsAudio (files); }
     void filesDropped (const juce::StringArray& files, int, int) override;
@@ -25,6 +26,7 @@ public:
     bool haveView = false;
 
 private:
+    static juce::Point<float> mid() { return { 144.0f, 134.0f }; }
     void update (float dt) override;
     void draw (juce::Graphics& g) override;
 
@@ -34,25 +36,49 @@ private:
 };
 
 //==============================================================================
-class RevenantEditor : public sk::rite::Editor
+// The three modes, each with what it does in a line.
+class RevenantModes : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit RevenantModes (RevenantProcessor& p);
+    void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseMove (const juce::MouseEvent& e) override { hoverTo (at (e.position)); }
+    void mouseExit (const juce::MouseEvent&) override { hoverTo (-1); }
+    void follow() { const int m = (int) std::lround (typed.getParam (rev::pMode)); if (m != shown) { shown = m; repaint(); } }
+
+private:
+    juce::Rectangle<float> tile (int i) const;
+    int at (juce::Point<float> p) const { for (int i = 0; i < 3; ++i) if (tile (i).contains (p)) return i; return -1; }
+    void hoverTo (int i) { if (i != hover) { hover = i; repaint(); } }
+    RevenantProcessor& typed;
+    int hover = -1, shown = -1;
+};
+
+//==============================================================================
+// Revenant 2.6.0: the wide Rite (SkRiteWide.h). The mode across the top, the vigil and your sound on the left, the swell, the tension and
+// the track on the right. The gear holds only Light mode and Lock random.
+class RevenantEditor : public sk::rite::wide::Window
 {
 public:
     explicit RevenantEditor (RevenantProcessor& p);
 
 private:
-    void tick() override;
+    void follow() override;
     void status (juce::String& s) override;
+    void say (const juce::String& t) { msg = t; msgTicks = 30; }
 
     RevenantProcessor& typed;
+    RevenantModes modes;
     RevenantStage stage;
     sk::rite::SoundBox<RevenantProcessor> sound;
     sk::rite::TakeSet<RevenantProcessor> set;
     sk::rite::DragSet chip;
-    sk::rite::RiteButton* soloButton = nullptr;
-    sk::rite::RiteButton* armButton = nullptr;
-    sk::rite::RiteButton* playButton = nullptr;
-    sk::rite::RiteButton* modeButton = nullptr;
-    std::vector<sk::rite::Node*> revNodes, tenNodes;   // the ring of the swell, and the ring of Tension: one shows at a time
+    sk::rite::wide::SoundName soundName;
+    sk::rite::wide::Label lookName { "Look-ahead" };
+    sk::rite::RiteButton *armButton = nullptr, *playButton = nullptr, *forgetButton = nullptr;
+    std::vector<juce::Component*> swell, tension, track;   // what the swell uses, what Tension uses, what the swell needs on the track
+    juce::Component* sensitivity = nullptr;
     int lastCaptures = -1;
     juce::String msg;
     int msgTicks = 0;
