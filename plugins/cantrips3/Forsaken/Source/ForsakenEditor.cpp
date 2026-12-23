@@ -27,7 +27,7 @@ namespace
         "Drop a sound on the screen, or press Arm and play one on the track. The blade is the exit point: drag it. Click one of the ten endings to hear it from there; click anywhere on the waveform to hear the cancel at that spot, and double-click to put another blade there. Right-click a blade to take it away. Points spreads up to eight of them evenly, or finds the sound's own events. Play runs from the start.\n\n"
         "Length and Force are how long and how violent it is, Space the room it dies in. Pitch, Tone and Scatter shape the way down. The ending is made of your sound alone; Layer adds a synthesised thump or spark, and is off until you turn it.\n\n"
         "DRAG THE FILES gives every exit point in several variations. Ending only starts exactly at the exit point: stop the source there and start the file, and they join. The time to stop at is in the file's name. Start + ending is the whole cancelled sound.\n\n"
-        "Live, on a track: Cancel (a click, automation or any MIDI note) cuts whatever is passing and ends it. Under the gear: when the sound comes back, how much of the last moment is held (Grab) and how far apart the variations are.";
+        "Live, on a track: Cancel (a click, automation or any MIDI note) cuts whatever is passing and ends it, in every speaker of a surround track. Under the gear: when the sound comes back, how much of the last moment is held (Grab) and how far apart the variations are.";
 
     // each ending as nine bars
     void drawEnding (juce::Graphics& g, int e, juce::Rectangle<float> r, juce::Colour c)

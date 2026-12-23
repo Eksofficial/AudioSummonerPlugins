@@ -95,7 +95,7 @@ namespace fsk
     class History
     {
     public:
-        void prepare (int history, int spare, int channels) { H = history; N = history + spare; have = 0; allocate (channels); for (auto& m : sum) m.assign ((size_t) (2 * N), 0.0f); w = 0; }
+        void prepare (int history, int spare, int channels) { H = history; N = history + spare; have = 0; for (auto& c : ch) c.clear(); allocate (channels); for (auto& m : sum) m.assign ((size_t) (2 * N), 0.0f); w = 0; }
         void allocate (int channels) { for (; have < std::min (channels, kMaxCh); ++have) ch[have].assign ((size_t) (2 * N), 0.0f); }
         void clear() { for (auto& c : ch) std::fill (c.begin(), c.end(), 0.0f); for (auto& m : sum) std::fill (m.begin(), m.end(), 0.0f); w = 0; }
         void push (const float* x, int n)
@@ -155,6 +155,7 @@ namespace fsk
         void prepare (double sampleRate)
         {
             sr = sampleRate;
+            nch = lastN = limN = 2;                          // (setLayoutMask follows, and makes room for the rest)
             for (auto& v : voices) v.prepare (sr, nch);
             aud.prepare (sr);
             H = aud.historyLength();

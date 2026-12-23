@@ -84,7 +84,7 @@ namespace fsk
             for (int i = 0; i + 3 < n; i += 4) { const F y = load (b + i); s = add (s, mul (load (a + i), y)); z = add (z, mul (y, y)); }
             ab = sum (s); bb = sum (z);
         }
-        inline float peak (const float* a, int n) { F m = all (0.0f); for (int i = 0; i + 3 < n; i += 4) m = top (m, mag (load (a + i))); return most (m); }
+        inline float peak (const float* a, int n, int step = 4) { F m = all (0.0f); for (int i = 0; i + 3 < n; i += step) m = top (m, mag (load (a + i))); return most (m); }
     }
 
     using sk::clampd;
@@ -181,24 +181,27 @@ namespace fsk
         static constexpr double kHistory = 1.5, kHoldSeconds = 1.0;
         static constexpr int kGrains = 24, kShards = 12, kTick = 16, kFill = 5, kOrder = 16, kPad = 8, kLeast = 24;
         static constexpr int kCopy = 32;                 // history samples taken over per sample
-        static constexpr int kFirst = 384;               // how much of the Hold is there at the cut
+        static constexpr int kLater = 128;               // what can wait does until here
+        static constexpr int kFirst = 288;               // how much of the Hold is there at the cut
+        static constexpr int kAhead = 32;                // the join's prediction runs this far ahead
         static constexpr double kGrow = 1.6;
 
         void prepare (double sampleRate, int channels = 2)
         {
             sr = sampleRate;
             H = (int) (kHistory * sr); HL = (int) (kHoldSeconds * sr);
-            have = 0; allocate (channels);
+            have = 0; for (int c = 0; c < kMaxCh; ++c) for (auto* v : { &hist[c], &hold[c], &ahead[c] }) v->clear();
+            allocate (channels);
             for (auto& m : sum) m.assign ((size_t) H, 0.0f);
             holdSum.assign ((size_t) (HL + 16), 0.0f);
             corrN = (int) (0.008 * sr);
+            leap = sr > 60000.0 ? 16 : 8;                // (a level is found from some of the samples: reading the whole past would cost more than all the rest of the cut)
             lpcN = std::min (H, (int) (std::min (0.022, 1100.0 / sr) * sr)) & ~3;
             bf.assign ((size_t) lpcN + 8, 0.0f); bb.assign ((size_t) lpcN + 8, 0.0f); trace.assign ((size_t) lpcN, 0.0f);
             sk::Rng q; q.seed (12345u); for (auto& x : trace) x = (float) (0.001 * q.bip());
             for (auto& d : dec) d.assign ((size_t) (0.16 * sr) + 64, 0.0f);
-            pred.assign ((size_t) corrN + 32, 0.0f);
             ref.assign ((size_t) (0.02 * sr) + 16, 0.0f);
-            rev.prepare (sr, 2.0);
+            rev.prepare (sr, 2.0); rev.restart(); empty = true;
             (void) sinc();   // (made here, not on the audio thread)
             active = false; copyLeft = 0;
         }
@@ -207,7 +210,7 @@ namespace fsk
         {
             for (; have < std::min (channels, kMaxCh); ++have)
             {
-                hist[have].assign ((size_t) H, 0.0f); hold[have].assign ((size_t) (kPad + HL + 16), 0.0f); corr[have].assign ((size_t) (0.008 * sr) + 1, 0.0f);
+                hist[have].assign ((size_t) H, 0.0f); hold[have].assign ((size_t) (kPad + HL + 16), 0.0f); ahead[have].assign ((size_t) (kOrder + (int) (0.008 * sr) + 8), 0.0f);
             }
         }
 
@@ -245,9 +248,10 @@ namespace fsk
         void process (double* out)
         {
             if (! active) return;
-            if (copyLeft > 0) takeOver();
+            if (copyLeft > 0 && t >= kLater) takeOver();
             if (avail < HL) for (int i = 0; i < kFill && avail < HL; ++i) fill();
             else if (closing >= 0) closeLoop();
+            if (seek > 0 && t >= kLater) findSlam();
             const double u = (double) t / Tn;
             if (tick == 0) control (u);
             ++tick;
@@ -260,7 +264,7 @@ namespace fsk
                 const double gm = m0.main + (m1.main - m0.main) * fr;
                 double dry[kMaxCh], x[kMaxCh];
                 const Place p0 (pos);
-                for (int i = 0; i < lanes; ++i) { const int c = lane[i]; dry[c] = readTape (c, p0) + (t < corrN ? corr[c][(size_t) t] : 0.0f); x[c] = dry[c] * gm; }
+                for (int i = 0; i < lanes; ++i) { const int c = lane[i]; dry[c] = readTape (c, p0) + (t < corrN ? carriedOn (c) : 0.0); x[c] = dry[c] * gm; }
                 pos = wrap (pos + m0.rate + (m1.rate - m0.rate) * fr);
 
                 // Scatter: two copies that drift away, one to each side
@@ -320,14 +324,17 @@ namespace fsk
             const int tl = total - Tn, left = total - t;
             const double close = tl > 0 ? smooth ((double) left / std::max (1.0, 0.3 * tl)) : 1.0;
             double g = outGain * (t >= Tn ? close : 1.0);
-            if (kill < 1.0) { kill -= killStep; if (kill <= 0.0) { active = false; return; } g *= kill; }
+            if (kill < 1.0) { kill -= killStep; if (kill <= 0.0) { over(); return; } g *= kill; }
             for (int i = 0; i < lanes; ++i) out[lane[i]] += y[lane[i]] * g;
-            if (++t >= total) active = false;
+            if (++t >= total) over();
         }
         void process (double& outL, double& outR) { double o[kMaxCh] = {}; process (o); outL = o[0]; outR = o[1]; }   // (stereo)
 
     private:
         static constexpr int kLfe = 3;
+
+        // (the room is emptied when an ending is over, not when the next one is wanted)
+        void over() { active = false; if (! empty) { rev.restart(); empty = true; } }
 
         void begin (const Settings& set, unsigned seed, int variation, double gain)
         {
@@ -373,7 +380,7 @@ namespace fsk
                 for (int k = 0; k < (q.b < 0 ? 1 : 2); ++k)
                 {
                     const float* x = from.ch[k == 0 ? q.a : q.b] + H;
-                    p = std::max (p, (double) v4::peak (x - n60, n60)); e[k] = v4::dot (x - n20, x - n20, n20);
+                    p = std::max (p, (double) v4::peak (x - n60, n60, leap)); e[k] = v4::dot (x - n20, x - n20, n20);
                 }
                 if (q.b < 0) e[1] = e[0];
                 rmsG[n] = std::sqrt ((e[0] + e[1]) / (2.0 * n20)) + 1.0e-7; peakG[n] = p;
@@ -402,7 +409,7 @@ namespace fsk
             auto frame = [&] (int k)
             {
                 const int at = H - (k + 1) * fr, m = fr & ~3;
-                return 1.0e-9 + (first >= 0 ? std::max (v4::peak (from.sum[0] + at, m), v4::peak (from.sum[1] + at, m)) : v4::peak (match + at, m));
+                return 1.0e-9 + (first >= 0 ? std::max (v4::peak (from.sum[0] + at, m, 2 * leap), v4::peak (from.sum[1] + at, m, 2 * leap)) : v4::peak (match + at, m, 2 * leap));
             };
             for (int k = 0; k < std::min (64, want / fr); ++k)
             {
@@ -485,30 +492,46 @@ namespace fsk
             const int nLim = (int) (0.005 * sr), was = std::max (nLim, kOrder);
             for (int i = 0; i < lanes; ++i)
             {
-                const int c = lane[i]; const float* h = from.ch[c]; const double cg = curG[kGroupOf[c]];
-                float a[kOrder]; burg (h + H - lpcN, a, rmsG[kGroupOf[c]]);
-                // d: the last kOrder of the difference, then what is predicted (a reversed: a[0] belongs to the oldest)
-                float* d = pred.data(); double lim = 1.0e-9, v = curE / stepE;
+                const int c = lane[i]; const float* h = from.ch[c]; const double cg = curG[kGroupOf[c]]; Join& q = join[c];
+                float* d = ahead[c].data(); double lim = 1.0e-9, v = curE / stepE;       // d: the last kOrder of the difference, then what is predicted
                 for (int k = 1; k <= was; ++k, v /= stepE)
                 {
-                    const double q = h[H - k] - (cur - k >= 0 ? h[cur - k] * v * cg : 0.0);
-                    if (k <= kOrder) d[kOrder - k] = (float) q;
-                    if (k < nLim && (k & 1)) lim = std::max (lim, std::abs (q));    // how large the difference has been lately: a prediction that outgrows it is not worth following, and is gone by then
+                    const double e = h[H - k] - (cur - k >= 0 ? h[cur - k] * v * cg : 0.0);
+                    if (k <= kOrder) d[kOrder - k] = (float) e;
+                    if (k < nLim && (k & 1)) lim = std::max (lim, std::abs (e));    // how large the difference has been lately: a prediction that outgrows it is not worth following, and is gone by then
                 }
-                int reach = corrN; const float most = (float) (kGrow * lim);
-                float* w = corr[c].data(); std::fill (w, w + corrN, 0.0f);
-                for (int k = 0; k < reach; ++k)
+                q.most = (float) (kGrow * lim); q.done = 0; q.reach = corrN; q.from = -1;
+                // a slow wave (the LFE, a bass far under the sampling rate) has no use for prediction: its difference goes on as the curve it is on
+                const double d0 = d[kOrder - 1], s1 = (d0 - d[kOrder - 8]) / 7.0, s2 = (d[kOrder - 8] - d[kOrder - 15]) / 7.0;
+                q.bend = (s1 - s2) / 7.0; q.lean = s1 + 3.5 * q.bend; q.last = d0;
+                q.curve = c == kLfe || std::abs (q.bend) < 1.5e-4 * (48000.0 / sr) * (48000.0 / sr) * lim;
+                if (q.curve) q.reach = (int) clampd (std::min (2.0 * lim / (std::abs (q.lean) + 1.0e-12), 1.4 * std::sqrt (2.0 * lim / (std::abs (q.bend) + 1.0e-15))), 0.001 * sr, corrN);
+                else
                 {
-                    const float* past = d + k; float p = -v4::dot (a, past, kOrder);
-                    if (std::abs (p) > most) reach = std::max (kLeast, k);
-                    if (k >= reach) break;
-                    p = std::max (-2.0f * most, std::min (2.0f * most, p));
-                    d[kOrder + k] = p; w[k] = p;
+                    const int n = c < 2 ? lpcN : (lpcN / 2) & ~3;       // (half as much is looked at beside the front pair)
+                    burg (h + H - n, n, q.a, rmsG[kGroupOf[c]]);
+                    while (q.done < kAhead) predict (c);
                 }
-                for (int k = 0; k < corrN; ++k) w[k] = k < reach ? w[k] * (float) (1.0 - smooth ((double) k / std::max (1, reach))) : 0.0f;
                 v = curE / stepE; for (int k = 1; k <= kPad; ++k, v /= stepE) at (c)[-k] = (float) (h[std::max (0, cur - k)] * v * cg);
             }
             loopTo = V;
+        }
+        // One more sample of the difference; when it grows past what it was, it is to be gone by then.
+        void predict (int c)
+        {
+            Join& q = join[c]; if (q.done >= q.reach) { ++q.done; return; }
+            float* d = ahead[c].data() + q.done; const float p = -v4::dot (q.a, d, kOrder);
+            if (std::abs (p) > q.most) { q.reach = std::max (kLeast, q.done); q.from = std::max (0, q.reach - kAhead); }
+            d[kOrder] = std::max (-1.25f * q.most, std::min (1.25f * q.most, p)); ++q.done;
+        }
+        // what is left at t of the difference between the Hold and the real end of the sound
+        double carriedOn (int c)
+        {
+            Join& q = join[c]; if (t >= q.reach) return 0.0;
+            if (q.curve) { const double x = t + 1.0; return (q.last + q.lean * x + 0.5 * q.bend * x * x) * (1.0 - smooth ((double) t / q.reach)); }
+            const double v = ahead[c][(size_t) (kOrder + t)] * (1.0 - smooth ((double) t / corrN)) * (q.from >= 0 ? 1.0 - smooth ((double) (t - q.from) / (q.reach - q.from)) : 1.0);
+            predict (c);
+            return v;
         }
         void choosePiece()
         {
@@ -629,14 +652,14 @@ namespace fsk
             p = clampd (p, 1.0, (double) (H - 3)); const int i = (int) p; const float* h = from.ch[c] + i;
             return hermite (h[-1], h[0], h[1], h[2], p - i);
         }
-        // Linear prediction (Burg) from the last lpcN samples x; a: the oldest sample's number first
-        void burg (const float* x, float* out, double level)
+        // Linear prediction (Burg) from len samples x; a: the oldest sample's number first
+        void burg (const float* x, int len, float* out, double level)
         {
             // (a trace of noise, 60 dB down: without it a very smooth sound gives huge coefficients that blow up what they predict)
             float* f = bf.data(); float* b = bb.data(); const float lv = (float) level;
-            for (int i = 0; i < lpcN; ++i) f[i] = b[i] = x[i] + lv * trace[(size_t) i];
-            double a[kOrder + 1] = { 1.0 }, den = 2.0 * v4::dot (f, f, lpcN) + 1.0e-15;
-            int n = lpcN;
+            for (int i = 0; i < len; ++i) f[i] = b[i] = x[i] + lv * trace[(size_t) i];
+            double a[kOrder + 1] = { 1.0 }, den = 2.0 * v4::dot (f, f, len) + 1.0e-15;
+            int n = len;
             for (int m = 1; m <= kOrder; ++m)
             {   // f[i] and b[i]: the forward error, and the backward error one sample earlier
                 ++f; --n;
@@ -673,7 +696,7 @@ namespace fsk
             grainWait = 0; back[0] = back[1] = back[2] = 0.0;
             m0 = m1 = Move();
             wob = rng.uni(); burst = 0.0; gate = 1.0; gateTo = 1.0; gateLeft = (int) (std::min (0.03, 0.06 * s.T) * sr); gateN = 0; growl = 0.0; flap = 0.0; knock = 0.0; bendNow = 0.0; sideWalk[0] = sideWalk[1] = 0.0;
-            slam = 0; slamLeft = 0; slamAge = 1 << 28; slamStart = H - 1; slamG = 0.0;
+            slam = 0; seek = 0; slamLeft = 0; slamAge = 1 << 28; slamStart = H - 1; slamG = 0.0;
             const double f = s.force, sc = s.scatter;
             if (s.ending == eShatter)
                 for (int i = 0; i < kShards; ++i)
@@ -692,7 +715,7 @@ namespace fsk
                     for (int n = 0; n < 5; ++n) h.fol[n] = rmsG[n] * 0.35;
                     h.pos = rng.uni() * 200.0;
                 }
-            if (s.ending == eJam) findSlam();
+            if (s.ending == eJam) beginSlams();
             // the layer
             layerT = 0; thumpPh = 0.0; spark1.reset(); spark2.reset(); sparkE = 0.0;
             spark1.set (sr, 3300.0 + 900.0 * rng.uni(), 2.5); spark2.set (sr, 7000.0 + 1800.0 * rng.uni(), 3.0);
@@ -701,7 +724,8 @@ namespace fsk
             const double sp = s.effSpace(); spacious = sp > 0.004;
             if (spacious)
             {
-                rev.restart();
+                if (! empty) rev.restart();
+                empty = false;
                 const double damp = (s.ending == eSmother ? 1100.0 : (s.ending == eDispel ? 9500.0 : 5200.0)) * std::exp2 (1.6 * s.tone);
                 rev.set (0.45 + 1.1 * sp, s.rt60(), clampd (damp, 500.0, 16000.0), 1.0);
                 for (auto& w : revOut) w *= 0.10 + 1.15 * sp;
@@ -996,18 +1020,26 @@ namespace fsk
         }
 
         // Jam: the sharpest moment of the last 0.6 s is what slams
+        // (looked for a frame a sample, from kLater on; the first slam is 12 ms after the cut)
+        void beginSlams()
+        {
+            seekFr = std::max (8, (int) (0.004 * sr)); seek = std::min (150, (H - seekFr * 14) / seekFr); seekPrev = 1.0e-6; seekBest = -1.0; seekAt = H - (int) (0.05 * sr);
+            slams = 3 + (int) std::lround (3.0 * s.force);
+            double w = 0, g = 1; for (int i = 0; i < slams; ++i) { w += g; g *= 1.38; }
+            slamGap = 0.80 * Tn / w; slamLeft = std::max ((int) (0.012 * sr), kLater + seek + kTick);
+        }
         void findSlam()
         {
-            const int fr = std::max (8, (int) (0.004 * sr)), n = std::min (150, (H - fr * 14) / fr), step = std::max (1, (int) (sr / 24000.0));
-            double prev = 1.0e-6, best = -1.0, floor = 0.1 * loudest * fr / step; int at = H - (int) (0.05 * sr);
-            for (int k = n; k >= 12; --k)
+            if (seek >= 12)
             {
-                float e = 0; const int a = H - k * fr;
-                for (int i = 0; i < fr; i += step) e += std::max (std::abs (from.sum[0][a + i]), std::abs (from.sum[1][a + i]));
-                const double rise = e / (prev + floor) * std::sqrt (e);
-                if (rise > best) { best = rise; at = a; }
-                prev = 0.6 * prev + 0.4 * e;
+                const int a = H - seek * seekFr, step = std::max (1, (int) (sr / 12000.0));
+                float e = 0; for (int i = 0; i < seekFr; i += step) e += std::max (std::abs (from.sum[0][a + i]), std::abs (from.sum[1][a + i]));
+                const double rise = e / (seekPrev + 0.1 * loudest * seekFr / step) * std::sqrt (e);
+                if (rise > seekBest) { seekBest = rise; seekAt = a; }
+                seekPrev = 0.6 * seekPrev + 0.4 * e;
+                if (--seek >= 12) return;
             }
+            seek = 0; const int at = seekAt;
             slamStart = std::max (2, at - (int) (0.0015 * sr));
             const int len = std::min (H - slamStart, (int) (0.05 * sr)) & ~3;
             for (int i = 0; i < groups; ++i)
@@ -1016,9 +1048,6 @@ namespace fsk
                 const double p = 1.0e-9 + std::max (v4::peak (from.ch[q.a] + slamStart, len), v4::peak (from.ch[q.b < 0 ? q.a : q.b] + slamStart, len));
                 slamBase[m] = clampd (std::max (peakG[m], 2.0 * rmsG[m]) / p, 0.2, 6.0);
             }
-            slams = 3 + (int) std::lround (3.0 * s.force);
-            slamGap = 0.0; double w = 0, g = 1; for (int i = 0; i < slams; ++i) { w += g; g *= 1.38; }
-            slamGap = 0.80 * Tn / w; slamLeft = (int) (0.012 * sr);
         }
         void nextSlam()
         {
@@ -1069,9 +1098,11 @@ namespace fsk
         std::vector<float> hist[kMaxCh], hold[kMaxCh], sum[2], holdSum;
         Past from; const float* match = nullptr; int matchK = 0;
         // hold
-        int avail = 0, cur = 0, next = -1, pieceEnd = 0, ov = 0, loopTo = 0, corrN = 1, lpcN = 1, closing = -1, closeAt = 0;
+        int avail = 0, cur = 0, next = -1, pieceEnd = 0, ov = 0, loopTo = 0, corrN = 1, lpcN = 1, closing = -1, closeAt = 0, leap = 4;
         double curG[5] = {}, nextG[5] = {}, curE = 1, nextE = 1, like = 0, closeBest = 0;
-        std::vector<float> corr[kMaxCh], bf, bb, trace, pred, dec[2], ref;
+        struct Join { float a[kOrder] = {}, most = 0; int done = 0, reach = 0, from = -1; bool curve = false; double last = 0, lean = 0, bend = 0; };
+        Join join[kMaxCh];
+        std::vector<float> ahead[kMaxCh], bf, bb, trace, dec[2], ref;
         // ending
         Move m0, m1;
         double pos = 0, sidePos[2] = {}, sideRate[2] = { 1, 1 }, sideWalk[2] = {}, driveX[kMaxCh] = {}, bendNow = 0, toneSet = -1, shut0 = 0, shut1 = 0;
@@ -1082,11 +1113,12 @@ namespace fsk
         int grainWait = 0;
         double back[3] = {}, knock = 0, pastE[5] = {}, wob = 0, burst = 0, gate = 1, gateTo = 1, flap = 0, growl = 0;
         int gateLeft = 0, gateN = 0;
-        int slam = 0, slams = 3, slamLeft = 0, slamAge = 1 << 28, slamStart = 0;
+        int slam = 0, slams = 3, slamLeft = 0, slamAge = 1 << 28, slamStart = 0, seek = 0, seekFr = 1, seekAt = 0;
+        double seekPrev = 0, seekBest = 0;
         double slamG = 0, slamR = 1, slamD = 0.02, slamBase[5] = {}, slamGap = 1, slamPl = 1, slamPr = 1;
         int layerT = 0, layerAt = 0;
         double thumpPh = 0, sparkE = 0;
         sk::Fdn8 rev;
-        bool spacious = false, toned = false;
+        bool spacious = false, toned = false, empty = true;
     };
 }

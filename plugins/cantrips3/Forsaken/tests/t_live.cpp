@@ -1,12 +1,9 @@
 // The engine as a host runs it: the pass-through, a cancel at any place and block size, MIDI, the ways back, files against live, the
-// audition, ARM INPUT, random settings, and the cost.
+// audition, ARM INPUT, random settings. (Surround: t_surround; the cost: t_cost.)
 #include "fsk_test.h"
-#include <time.h>
-// this thread's own time: other programs on the machine do not count
-static double cpu() { timespec t; clock_gettime (CLOCK_THREAD_CPUTIME_ID, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }
 struct Host
 {
-    Dsp d; std::vector<float> p = defaults(); double sr; Buf L, R; double worstBlock = 0;
+    Dsp d; std::vector<float> p = defaults(); double sr; Buf L, R;
     explicit Host (double s, unsigned seed = 1) : sr (s) { d.prepare (sr); d.regenerate (seed); d.reset(); d.setParams (p.data()); }
     // at each place in `ev` (samples) fn is called at the start of a new block
     template <class F> void run (const St& s, int from, int to, int block, F at)
@@ -14,10 +11,8 @@ struct Host
         for (int i = from; i < to;)
         {
             at (i); d.setParams (p.data());
-            const double t0 = cpu();
             const int n = std::min (block, to - i);
             for (int k = 0; k < n; ++k, ++i) { double o[8]; const bool in = i < (int) s.L.size(); d.process (in ? s.L[(size_t) i] : 0, in ? s.R[(size_t) i] : 0, o); L.push_back ((float) o[0]); R.push_back ((float) o[1]); CHECK (o[2] == 0 && o[7] == 0, "unused channel"); }
-            worstBlock = std::max (worstBlock, (cpu() - t0) / (n / sr));
         }
     }
 };
@@ -86,17 +81,6 @@ int main()
             for (float x : h.L) { ok = ok && std::isfinite (x); top = std::max (top, (double) std::abs (x)); }
         }
         printf ("%.0f Hz, random settings: %s, top %.3f\n", fs, ok ? "finite" : "NOT FINITE", top); CHECK (ok && top < 0.967, "random");
-        // the cost: average with an ending always sounding, and the block of the cut
-        for (int block : { 64, 128, 512 })
-        {
-            double worst = 0, all = 0; const char* who = ""; for (int e = 0; e < kNumEndings; ++e)
-            {
-                Host c (fs); c.p[pEnding] = (float) e; c.p[pGrab] = 400; c.p[pLength] = 2; c.p[pScatter] = 60; double best = 1e9;
-                for (int rep = 0; rep < 3; ++rep) { c.worstBlock = 0; const double t0 = cpu(); c.run (s, 0, (int) (2.6 * fs), block, [&] (int i) { c.p[pCancel] = i > (int) (0.6 * fs); }); all += (cpu() - t0); best = std::min (best, c.worstBlock); }
-                if (best > worst) { worst = best; who = kEndingNames[e]; }
-            }
-            printf ("  blocks of %d: average %.1f %% of a core, the heaviest block (the cut, Grab 400) %.0f %% (%s)\n", block, 100 * all / (3 * kNumEndings * 2.6), 100 * worst, who); CHECK (worst < 1.0 || (fs > 90000 && block < 128), "the cut overruns a block of %d", block);
-        }
     }
     printf ("%s\n", fails ? "FAILED" : "ok"); return fails != 0;
 }

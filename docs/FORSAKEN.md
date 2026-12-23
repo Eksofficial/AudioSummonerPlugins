@@ -4,11 +4,11 @@ Cantrips III, Rite 2.0 window (`plugins/cantrips3/Forsaken`), free. Players canc
 
 | File | What it is |
 |---|---|
-| `ForsakenVoice.h` | One ending: the held last moment, the join, the ten endings, Space. Plain C++. |
+| `ForsakenVoice.h` | One ending of every channel: the held last moment, the join, the ten endings, Space. Plain C++. |
 | `ForsakenDsp.h` | The live engine: pass-through, cancel, the ways back, MIDI, ARM (stereo), the audition. |
 | `ForsakenRender.h` | The files (`renderCancel`), how many variations fit, and `findExits` (the sound's own events). |
 | `ForsakenParams.h` | Parameters, 22 presets, help. |
-| `tests/` | `t_join` (the join, how far the endings differ), `t_live` (the engine as a host runs it), `t_sets` (presets, controls, seeds, files), all sharing `fsk_test.h`. |
+| `tests/` | `t_join` (the join, how far the endings differ), `t_live` (the engine as a host runs it), `t_surround` (every layout), `t_cost` (the block with the cut), `t_sets` (presets, controls, seeds, files), all sharing `fsk_test.h`. |
 
 ## Using it
 Drop a sound on the screen (or Arm and play one on the track). Drag the blade to where the player cancels. Click an ending to hear it from there. A click on the waveform hears a cancel at that spot; a double-click puts another blade there (up to 8), a right-click on a blade removes it. Points spreads them evenly or puts them at the sound's own events (45 ms after each of the strongest new things in it, so something has begun and is interrupted). Play runs from the start to the chosen blade.
@@ -17,9 +17,13 @@ Files: every exit point times Variations. "Ending only" starts exactly at the ex
 
 Live: Cancel (a click, automation, any MIDI note) cuts what is passing between two samples. Sound Returns: when released; on the next sound (60 ms of quiet, then something new); after the ending. The only latency is the ceiling limiter's 1.5 ms.
 
+Surround: mono, stereo, quad, 5.0, 5.1 and 7.1 tracks (`processMulti`; a mono track feeds both sides). Every channel, the LFE too, passes unchanged, stops at the same sample, ends from its own last moment and comes back with the others. The audition and the files are stereo and play in the front pair. Arm on a surround track keeps a stereo fold (front as it is, centre, sides and rears at -3 dB, no LFE), and so does a surround track into a stereo output.
+
 ## How the ending is made
+One `Voice` carries all channels. What is decided once for all of them: the place that is held, its pieces, the speed, flickers, grains, shards and slams, so a sound between two speakers stays there. What each channel or pair has of its own: level, drive, join and filters. A pair that was silent stays silent. The LFE follows the speed, filters and gain only.
+
 1. **Hold.** At the cut the last moment (Grab, 20 to 400 ms) becomes a 1 s loop that goes on where the sound stopped: pieces of 25 to 60 ms, each laid over the last where the waveforms agree best, crossfaded at equal power. The region stops short of a big change of level (an attack just before the cut does not repeat), and a rising or falling level in it is evened out.
-2. **Join.** The difference between the first piece and the real end of the sound is carried on by linear prediction (Burg, order 16) and faded within 8 ms, sooner if the prediction outgrows the difference it started from. The sample at the cut follows from the one before it.
+2. **Join.** The difference between the first piece and the real end of the sound is carried on by linear prediction (Burg, order 16) and faded within 8 ms, sooner if the prediction outgrows the difference it started from. In the LFE, and under any wave that is very slow for the sampling rate, the difference goes on along its own curve instead (value, slope and bend). The sample at the cut follows from the one before it.
 3. **Ending.** The Hold is read like a tape at a moving speed, through moving filters, a drive that works on the sound's own level, and a gain. Every ending starts as the untouched Hold and leaves it in the first milliseconds.
 
 | Ending | What happens |
@@ -37,15 +41,20 @@ Live: Cancel (a click, automation, any MIDI note) cuts what is passing between t
 
 Variation 1 is exactly as set; the others move length, pitch, force, tone and scatter by Vary and use another seed. Live cancels walk through the same variations, and start over when the host restarts the engine, so a bounce repeats.
 
+Space is one room for all channels: each pair hears its own mixture of the eight echoes, as loud as its share of the sound.
+
+**Cost.** The cut only measures, finds the first place, and makes the join for 32 samples and 288 samples of the Hold. The rest runs on the ending's own clock, so it is the same in any block size: the Hold grows by 5 samples a sample, its loop is closed a few steps a sample, the join is predicted 32 samples ahead, and from the 128th sample the voice copies the past out of the engine's ring and Jam looks for its slam. Nothing is allocated while audio runs; `setLayoutMask` makes room for the channels the track has.
+
 An ending takes its settings at the cut: moving a dial changes the next one.
 
 ## Verdict rules (from the tests, synthetic sounds; they do not say it sounds good)
 - No jump in the first 8 ms larger than 1.6 times the sound's own in the 30 ms before (3000 cuts).
 - Live, audition and file are the same sample for sample, at any block size.
+- In every layout: passing and coming back are the same numbers as the input, no channel steps at the cut, empty speakers stay empty, and the front of a 7.1 track alone is the stereo ending sample for sample.
+- The heaviest block stays under 40 % of its time (64 samples, 96 kHz, 7.1 too), as the median of repeated runs.
 - The two most alike endings are at least 0.5 apart (1 = 6 dB or an octave all along).
 
 ## Limits
-- Stereo and mono: on a 5.1 or 7.1 track only left and right carry sound.
-- The block with the cut costs more than the others (building the Hold): at 96 kHz with 64-sample buffers it can take longer than the block, once per cancel.
+- Several cancels within one ending's length sound together (up to three), and each costs its share.
 - A cut in near silence has nothing to end.
 - After a short click (a reload cut 45 ms after one of its events) the ending starts about 0.7 octave darker or brighter than the click, because the held moment is the click dying away; level and join hold.
