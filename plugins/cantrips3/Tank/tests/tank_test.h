@@ -57,5 +57,6 @@ inline double magAt (const std::vector<float>& x, size_t a, size_t n, double f, 
 inline void writeWav (const char* path, const Out& o, double sr)
 { FILE* f = std::fopen (path, "wb"); const uint32_t n = (uint32_t) o.n(), r = (uint32_t) sr, by = n * 4, tot = 36 + by, br = r * 4, sixteen = 16; const uint16_t one = 1, two = 2, ba = 4, bits = 16;
   std::fwrite ("RIFF", 1, 4, f); std::fwrite (&tot, 4, 1, f); std::fwrite ("WAVEfmt ", 1, 8, f); std::fwrite (&sixteen, 4, 1, f); std::fwrite (&one, 2, 1, f); std::fwrite (&two, 2, 1, f); std::fwrite (&r, 4, 1, f); std::fwrite (&br, 4, 1, f); std::fwrite (&ba, 2, 1, f); std::fwrite (&bits, 2, 1, f); std::fwrite ("data", 1, 4, f); std::fwrite (&by, 4, 1, f);
-  for (uint32_t i = 0; i < n; ++i) for (int c = 0; c < 2; ++c) { const int16_t s = (int16_t) std::lround (32767.0 * std::clamp ((double) o.c[c][i], -1.0, 1.0)); std::fwrite (&s, 2, 1, f); } std::fclose (f); }
+  for (uint32_t i = 0; i < n; ++i) for (int c = 0; c < 2; ++c) { const int16_t s = (int16_t) std::lround (32767.0 * std::clamp ((double) o.c[c][i], -1.0, 1.0)); std::fwrite (&s, 2, 1, f); }
+  std::fclose (f); }
 inline int finish() { std::printf ("%d passed, %d failed\n", nPass, nFail); return nFail ? 1 : 0; }

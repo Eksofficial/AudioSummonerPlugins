@@ -216,7 +216,7 @@ juce::Colour TankStage::metal (int i, float light) const
     auto c = light < 0.5f ? w.shade.interpolatedWith (w.body, light * 2.0f) : w.body.interpolatedWith (w.light, (light - 0.5f) * 2.0f);
     const float wear = view.s[(size_t) i].wear;
     if (wear > 0.02f) c = c.interpolatedWith (juce::Colour (0xff9a4f25), 0.55f * wear * (1.0f - 0.4f * light));
-    const float h = juce::jlimit (0.0f, 1.0f, glow);
+    const float h = juce::jlimit (0.0f, 1.0f, (glow - 0.12f) * 1.14f);
     return h > 0.01f ? c.interpolatedWith (light > 0.6f ? juce::Colour (0xffffd08a) : juce::Colour (0xfff2571b).darker (0.7f * (1.0f - light)), juce::jmin (0.9f, h * 1.1f)) : c;
 }
 
@@ -234,7 +234,7 @@ void TankStage::drawSpring (juce::Graphics& g, int i)
         const float f = t * (float) (Dsp::kWave - 1); const int a = juce::jlimit (0, Dsp::kWave - 2, (int) f);
         const float v = wave[k][(size_t) a] + (wave[k][(size_t) a + 1] - wave[k][(size_t) a]) * (f - (float) a);
         const float env = std::sin (juce::MathConstants<float>::pi * t);
-        return { x0 + len * t + 2.0f * std::tanh (v * 6.0f), y0 + swing[k] * room * env + room * 0.75f * std::tanh (v * 5.0f) * juce::jmin (1.0f, 6.0f * t * (1.0f - t) + 0.1f) + 7.0f * wear * env };
+        return { x0 + len * t + 1.4f * std::tanh (v * 3.0f), y0 + swing[k] * room * env + room * 0.75f * std::tanh (v * 2.6f) * juce::jmin (1.0f, 6.0f * t * (1.0f - t) + 0.1f) + 7.0f * wear * env };
     };
     // its shadow on the floor
     juce::Path sh; for (int q = 0; q <= 24; ++q) { const auto p = at ((float) q / 24.0f).translated (3.0f, 7.0f); if (q == 0) sh.startNewSubPath (p); else sh.lineTo (p); }
@@ -243,9 +243,12 @@ void TankStage::drawSpring (juce::Graphics& g, int i)
     const float lvl = juce::jlimit (0.0f, 1.0f, view.s[k].level * 2.2f);
     if (glow > 0.03f || lvl > 0.02f)
     {
-        g.setColour ((glow > 0.25f ? kHot : kSteel).withAlpha (juce::jlimit (0.0f, 0.42f, 0.34f * glow + 0.16f * lvl)));
         juce::Path mid; for (int q = 0; q <= 24; ++q) { const auto p = at ((float) q / 24.0f); if (q == 0) mid.startNewSubPath (p); else mid.lineTo (p); }
-        g.strokePath (mid, juce::PathStrokeType (R * 2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        const float al = juce::jlimit (0.0f, 0.13f, 0.11f * glow + 0.06f * lvl);
+        for (float wd : { 4.6f, 3.7f, 2.9f, 2.1f })   // soft: four passes, wide to narrow
+        {
+            g.setColour ((glow > 0.25f ? kHot : kSteel).withAlpha (al)); g.strokePath (mid, juce::PathStrokeType (R * wd, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
     }
     // the coil: the far halves first, then the near ones, each lit by which way it faces
     for (int side = 0; side < 2; ++side)
@@ -328,7 +331,8 @@ void TankStage::drawChirp (juce::Graphics& g, juce::Rectangle<float> r)
     const double a = -param (pChirp) * 0.01 * sp.maxA, trip = sp.trip * std::pow (2.0, -(param (pStretch) * 0.01 + pull[0])) * 1000.0;
     auto disp = [&] (double hz) { const double w = juce::MathConstants<double>::twoPi * hz / sr; return sp.stages * K * ((1 - a * a) / (1 + 2 * a * std::cos (K * w) + a * a) - 1.0) / sr * 1000.0; };   // ms more or less than the trip
     const auto plot = r.withTrimmedLeft (62.0f).withTrimmedRight (8.0f).reduced (0.0f, 5.0f);
-    const double lo = 120.0, hi = sp.fc * 0.97, span = juce::jmax (120.0, 3.1 * (trip + juce::jmax (0.0, disp (lo))));
+    const double lo = 120.0, hi = sp.fc * 0.93, first = 0.85 * juce::jmax (1.0, trip + juce::jmin (disp (lo), disp (hi))),
+                 span = juce::jmax (40.0, 3.1 * (trip + juce::jmax (0.0, disp (lo))) - first);
     for (int m = 1; m < 5; ++m) { g.setColour (P.line.withAlpha (0.4f)); g.fillRect (plot.getX() + plot.getWidth() * (float) m / 5.0f, plot.getY(), 0.7f, plot.getHeight()); }
     g.saveState(); g.reduceClipRegion (plot.expanded (1.0f, 2.0f).toNearestInt());
     for (int n = 5; n >= 1; --n)
@@ -337,7 +341,7 @@ void TankStage::drawChirp (juce::Graphics& g, juce::Rectangle<float> r)
         for (int q = 0; q <= 40; ++q)
         {
             const double u = q / 40.0, hz = lo * std::pow (hi / lo, u), t = n * juce::jmax (1.0, trip + disp (hz));
-            const juce::Point<float> pt (plot.getX() + plot.getWidth() * (float) (t / span), plot.getBottom() - plot.getHeight() * (float) u);
+            const juce::Point<float> pt (plot.getX() + plot.getWidth() * (float) ((t - first) / span), plot.getBottom() - plot.getHeight() * (float) u);
             if (q == 0) p.startNewSubPath (pt); else p.lineTo (pt);
         }
         const float al = std::pow (0.62f, (float) (n - 1));
@@ -366,7 +370,7 @@ void TankStage::paint (juce::Graphics& g)
     g.drawText (juce::String (kMaterialNames[mat]).toUpperCase() + "  X " + juce::String (n), juce::Rectangle<float> (12.0f, 8.0f, 170.0f, 13.0f), juce::Justification::centredLeft, false);
     const int broken = haveView ? juce::jmin (n, view.broken) : 0;
     g.setColour (broken > 0 ? kHot.interpolatedWith (P.ink, 0.2f) : P.dim);
-    g.drawText (view.recording ? "RECORDING" : view.armed ? "ARMED" : broken > 0 ? juce::String (broken) + (broken == n ? " BROKEN: ALL" : " BROKEN") : juce::String ("INTACT"), juce::Rectangle<float> (182.0f, 8.0f, 120.0f, 13.0f), juce::Justification::centredRight, false);
+    g.drawText (view.recording ? "RECORDING" : view.armed ? "ARMED" : broken > 0 ? (broken == n ? juce::String ("ALL") : juce::String (broken)) + " BROKEN" : juce::String ("INTACT"), juce::Rectangle<float> (182.0f, 8.0f, 120.0f, 13.0f), juce::Justification::centredRight, false);
 
     g.saveState();
     g.addTransform (juce::AffineTransform::translation (joltX, joltY));
@@ -470,12 +474,12 @@ TankEditor::TankEditor (TankProcessor& p)
     takeChip.setBounds (30, 554, 246, 30); kickChip.setBounds (284, 554, 246, 30);
     takeChip.readyText = "Drag the takes"; takeChip.busyText = "Building...";
     takeChip.files = [this] { return takes.files(); };
-    takeChip.busy = [this] { return sound.hasSound() && takes.busy(); };
+    takeChip.busy = [this] { return sound.hasSound() && takes.files().empty() && takes.busy(); };
     takeChip.onDragged = [this] (const std::vector<juce::File>& f) { takes.keep (f); };
     takeChip.setTooltip ("Drag out eight takes of your sound through the tank: the first as you hear it, the others by Vary Takes. Drop a sound on the screen first, or ARM under the gear. Right-click to save a copy.");
     kickChip.readyText = "Drag the kicks"; kickChip.busyText = "Building...";
     kickChip.files = [this] { return kicks.files(); };
-    kickChip.busy = [this] { return kicks.busy(); };
+    kickChip.busy = [this] { return kicks.files().empty() && kicks.busy(); };
     kickChip.onDragged = [this] (const std::vector<juce::File>& f) { kicks.keep (f); };
     kickChip.setTooltip ("Drag out eight kicks of the tank alone, each different by Vary Takes. Right-click to save a copy.");
 
@@ -488,8 +492,12 @@ TankEditor::TankEditor (TankProcessor& p)
     for (int i : { (int) pForce, (int) pBoing, (int) pHowl, (int) pTone, (int) pWidth, (int) pKeys, (int) pVary, (int) pOutput, (int) pCeiling }) setting (i);
     armButton = settingButton ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
     armButton->setTooltip ("Keeps the next sound on the track, for the takes.");
-    settingButton ("LOAD SOUND", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) say (e); }); });
-    settingButton ("FORGET", [this] { sound.forget(); });
+    loadButton = settingButton ("LOAD SOUND", [this]
+    {
+        if (sound.hasSound()) sound.forget();
+        else sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) say (e); });
+    });
+    loadButton->setTooltip ("Loads a sound file for the takes, or forgets the one that is kept.");
     enableLightMode (tankPalette);
 }
 
@@ -508,6 +516,8 @@ void TankEditor::tick()
             changed = sound.poll (v.memVersion);
             if (lastCaptures >= 0 && v.captures != lastCaptures) sound.captured();
             lastCaptures = v.captures;
+            const juce::String load = sound.hasSound() ? "FORGET SOUND" : "LOAD SOUND";
+            if (loadButton->getButtonText() != load) loadButton->setButtonText (load);
             const juce::String arm = v.recording ? "RECORDING" : v.armed ? "ARMED" : "ARM INPUT";
             if (armButton->getButtonText() != arm) armButton->setButtonText (arm);
         }

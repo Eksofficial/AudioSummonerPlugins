@@ -85,7 +85,7 @@ private:
     sk::rite::TakeSet<TankProcessor> takes;
     sk::rite::ExportSet<TankProcessor> kicks;
     sk::rite::DragSet takeChip, kickChip;
-    sk::rite::RiteButton* armButton = nullptr;
+    sk::rite::RiteButton* armButton = nullptr, *loadButton = nullptr;
     int lastCaptures = -1, slowTick = 0;
     juce::String msg;
     int msgTicks = 0;
