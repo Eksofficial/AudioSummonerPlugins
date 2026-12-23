@@ -178,7 +178,8 @@ that repeat, **Hunt** can be Free or one hunt every 4 / 8 / 16 / 32 bars, and **
 A quick way to pitch things down (or up) like tape: speed and pitch move
 together, with no pitch-shifter artifacts. **ARM INPUT** and play your track:
 the next sound is recorded in stereo (up to 30 s; it stops after **Stop After
-Silence**, at 30 s, or when you press it again). Or drop a file on the gate
+Silence**, at 30 s, or when you press it again). The take is trimmed and faded at
+both ends (as in Sir Longbody; `SkTake.h`). Or drop a file on the gate
 (kept exactly as it is, so it lines up again in your DAW), or LOAD FILE in
 the drawer. A file or recording is cut to its first 30 s.
 
@@ -219,7 +220,10 @@ in the paddock (Pasture, Bullfrogs, Henhouse, Woolly, Snail Trail, Pigsty, Drago
 The mirror image of Goblin Gate: Goblin Gate moves pitch and speed together,
 Sir Longbody changes the length and keeps the pitch. **ARM INPUT** and play
 your track: the next sound is recorded in stereo (up to 30 s; it stops after
-**Stop After Silence**, at 30 s, or when you press it again). Or drop a file on
+**Stop After Silence**, at 30 s, or when you press it again). The take is then
+trimmed at both ends (under -54 dB of its peak, or within 6 dB of the track's noise; a lone
+quiet blip of up to 20 ms, 24 dB under the peak and 150 ms away, goes too), with 5 ms kept
+before the sound and 20 ms after it, both faded. Or drop a file on
 the armoury (kept exactly as it is), or LOAD FILE in the drawer.
 
 The picture is the royal armoury: stone wall, a shelf of six helmets, a forge with a

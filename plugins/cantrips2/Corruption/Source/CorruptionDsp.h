@@ -56,7 +56,7 @@ namespace cor
             cap = (int) (kMaxSeconds * sr);
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
-            capture.prepare (sr, 6.0);
+            capture.prepare (sr, 6.0); capture.setTidy (true);
             yin.prepare (sr);
             limiter.prepareBassSafe (sr);
             delta.prepare (sr);
@@ -183,7 +183,7 @@ namespace cor
 
             // ARM INPUT: the next thing you play on the track becomes your sound
             const double liveMono = 0.5 * (inL + inR);
-            if ((capture.armed || capture.recording) && capture.process (liveMono, captureAllowed, mAudio.data(), mMeta.data(), cap))
+            if (capture.process (liveMono, captureAllowed, mAudio.data(), mMeta.data(), cap))
             {
                 ++memVersion;
                 startPlay();

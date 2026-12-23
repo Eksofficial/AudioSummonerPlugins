@@ -1,4 +1,4 @@
-// Harbinger mixer (Mute / Solo / Level): g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch4/Harbinger/Source plugins/batch4/Harbinger/tests/t_mix.cpp
+// Harbinger mixer (Mute / Solo / Level): g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Harbinger/Source retired/Harbinger/tests/t_mix.cpp
 #include "HarbingerDsp.h"
 #include <cstdio>
 #include <cmath>

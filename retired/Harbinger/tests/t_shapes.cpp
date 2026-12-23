@@ -1,4 +1,4 @@
-// Harbinger build shapes: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch4/Harbinger/Source plugins/batch4/Harbinger/tests/t_shapes.cpp
+// Harbinger build shapes: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Harbinger/Source retired/Harbinger/tests/t_shapes.cpp
 // Each Character other than Cinematic has its own build; Cinematic is bit-identical (t_golden). Checks: lanes that change, NaN, bounded, seeds repeat, speed, and the shape itself.
 #include "HarbingerDsp.h"
 #include <chrono>

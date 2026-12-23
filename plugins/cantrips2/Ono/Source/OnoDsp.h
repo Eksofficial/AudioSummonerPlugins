@@ -37,7 +37,7 @@ namespace ono
             cap = (int) (kMaxSeconds * sr);
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
-            capture.prepare (sr, 8.0);
+            capture.prepare (sr, 8.0); capture.setTidy (true);
             limiter.prepare (sr);
             spatial.prepare (sr);
             spatial.place (panC, 0.0, 0.0, 0.7071, 0.7071);
@@ -95,7 +95,7 @@ namespace ono
         {
             // ARM INPUT: the next thing you play on the track becomes your performance (slot 0)
             const double liveMono = 0.5 * (inL + inR);
-            if ((capture.armed || capture.recording) && capture.process (liveMono, captureAllowed, mAudio.data(), mMeta.data(), cap))
+            if (capture.process (liveMono, captureAllowed, mAudio.data(), mMeta.data(), cap))
                 ++memVersion;
 
             double x = 0.0;

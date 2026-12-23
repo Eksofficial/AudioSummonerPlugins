@@ -71,7 +71,7 @@ namespace bks
             cap = (int) (kMaxSeconds * sr);
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
-            capture.prepare (sr, kMaxSeconds);
+            capture.prepare (sr, kMaxSeconds); capture.setTidy (true);
             spatial.prepare (sr); bus.n = spatial.channels();
             lim.prepare (sr, 1.5, 80.0, true);
             envFast.set (sr, 0.0008, 0.060); envSlow.set (sr, 0.040, 0.600); envFol.set (sr, 0.005, 0.150);
@@ -166,7 +166,7 @@ namespace bks
             if (! std::isfinite (inR)) inR = 0.0;
             ringL[(size_t) (widx & ringMask)] = (float) inL; ringR[(size_t) (widx & ringMask)] = (float) inR;
             ++widx;
-            if ((capture.armed || capture.recording) && capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
+            if (capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
 
             const double m = 0.5 * (inL + inR);
             const double ef = envFast.process (m), es = envSlow.process (m);

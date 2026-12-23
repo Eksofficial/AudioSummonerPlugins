@@ -1,5 +1,5 @@
 // Harbinger golden test: renders every Character (stereo and 7.1, three setups each, plus the live engine) and hashes the output.
-//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch4/Harbinger/Source plugins/batch4/Harbinger/tests/t_golden.cpp -o golden
+//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Harbinger/Source retired/Harbinger/tests/t_golden.cpp -o golden
 //   ./golden write FILE            (run on the code before a change; writes with the 1.5 Characters)
 //   ./golden check FILE legacy     (after: every Character, every hash must be bit-identical with the build shapes switched off)
 //   ./golden check FILE            (after: with the build shapes on, Cinematic must still be bit-identical; the others are meant to differ)

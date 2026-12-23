@@ -363,7 +363,7 @@ namespace stc
             cap = (int) (kMaxSeconds * sr);
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
-            capture.prepare (sr, kMaxSeconds);
+            capture.prepare (sr, kMaxSeconds); capture.setTidy (true);
             limiter.prepare (sr);
             cOut = sk::timeCoef (0.010, sr);
             bed.prepare (sr);
@@ -532,9 +532,10 @@ namespace stc
         {
             if (! std::isfinite (inL)) inL = 0.0;
             if (! std::isfinite (inR)) inR = 0.0;
-            if ((capture.armed || capture.recording) && armSlot >= 0
-                && capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data() + (size_t) armSlot * (size_t) cap, mMeta.data() + (size_t) armSlot * 3, cap))
-            { ++memVersion; armSlot = -1; dirty = true; }
+            // (always listening: it learns the track's noise between takes; with no slot armed it writes nothing)
+            const size_t capS = (size_t) std::max (0, armSlot);
+            if (capture.process (0.5 * (inL + inR), captureAllowed && armSlot >= 0, mAudio.data() + capS * (size_t) cap, mMeta.data() + capS * 3, cap))
+            { ++memVersion; if (! capture.armed) armSlot = -1; dirty = true; }
 
             // rebuild the schedule when something that shapes it changed (not more than every 40 ms while a dial is dragged)
             if (dirty && ++rebuildWait >= (int) (0.04 * sr)) { rebuildWait = 0; rebuildNow(); }

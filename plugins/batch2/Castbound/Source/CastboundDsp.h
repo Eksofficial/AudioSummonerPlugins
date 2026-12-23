@@ -76,7 +76,7 @@ namespace cbd
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             makeStarter();
-            capture.prepare (sr, 6.0);
+            capture.prepare (sr, 6.0); capture.setTidy (true);
             moverRing.init ((int) (0.4 * sr) + 64);
             shimRing.init ((int) (0.25 * sr));
             reverb.prepare (sr, 2.2, 31337u);
@@ -185,8 +185,7 @@ namespace cbd
         {
             const double mono = 0.5 * (inL + inR);
             // ARM INPUT: the next thing you play becomes your sound, and is cast
-            if ((capture.armed || capture.recording)
-                && capture.process (mono, captureAllowed, mAudio.data(), mMeta.data(), cap))
+            if (capture.process (mono, captureAllowed, mAudio.data(), mMeta.data(), cap))
             {
                 ++memVersion;
                 startCast();

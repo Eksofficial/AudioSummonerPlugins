@@ -1,4 +1,4 @@
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch4/Harbinger/Source plugins/batch4/Harbinger/tests/t_thick.cpp -o t_thick
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Harbinger/Source retired/Harbinger/tests/t_thick.cpp -o t_thick
 // Thick (1.13): renders each Character at 0 / 50 / 100 %: no NaN, peak under the ceiling, RMS and low-end energy rise, tail length unchanged.
 #include <cstdio>
 #include <cmath>

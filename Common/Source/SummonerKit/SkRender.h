@@ -21,6 +21,7 @@
 #include <memory>
 #include <vector>
 #include "SkUI.h"
+#include "SkTake.h"
 
 namespace sk::render
 {
@@ -33,7 +34,9 @@ namespace sk::render
 
     // Decodes a file to mono (at most maxSeconds, leading silence trimmed) as
     // packed memory for one slot: meta = [rate, 1, length, peak, 1].
-    inline bool loadPacked (const juce::File& file, double maxSeconds, std::vector<float>& audio, std::vector<float>& meta, juce::String& error)
+    // tidyEnds (opt-in): the silence at the end goes too, and both cuts are faded outside the sound (SkTake.h).
+    inline bool loadPacked (const juce::File& file, double maxSeconds, std::vector<float>& audio, std::vector<float>& meta, juce::String& error,
+                            bool tidyEnds = false)
     {
         juce::AudioFormatManager fm;
         fm.registerBasicFormats();
@@ -59,10 +62,11 @@ namespace sk::render
         }
         if (peak < 1.0e-5f) { error = "That file is silent."; return false; }
 
-        int start = 0;
-        while (start < n - 1 && std::abs (mono[(size_t) start]) < peak * 0.003f) ++start;
+        int start = 0, end = n;
+        if (tidyEnds) end = sk::take::tidy (mono.data(), nullptr, n, peak, 0.0, reader->sampleRate, true, false);
+        else while (start < n - 1 && std::abs (mono[(size_t) start]) < peak * 0.003f) ++start;
         start = juce::jmax (0, start - (int) (0.002 * reader->sampleRate));
-        const int len = juce::jmin (n - start, (int) (maxSeconds * reader->sampleRate));
+        const int len = juce::jmin (end - start, (int) (maxSeconds * reader->sampleRate));
         audio.assign (mono.begin() + start, mono.begin() + start + len);
         // a short fade at the end in case it was cut
         const int fade = juce::jmin (len, (int) (0.005 * reader->sampleRate));
@@ -458,10 +462,10 @@ namespace sk::render
 
     // Load a file into one memory slot (false + error if it can't be read).
     template <class Proc>
-    bool loadFileToSlot (Proc& proc, const juce::File& f, int slot, double maxSeconds, juce::String& error)
+    bool loadFileToSlot (Proc& proc, const juce::File& f, int slot, double maxSeconds, juce::String& error, bool tidyEnds = false)
     {
         std::vector<float> fa, fm;
-        if (! loadPacked (f, maxSeconds, fa, fm, error)) return false;
+        if (! loadPacked (f, maxSeconds, fa, fm, error, tidyEnds)) return false;
         setMemorySlot (proc, slot, fa, fm.size() >= 4 ? (double) fm[0] : 48000.0, fm.size() >= 4 ? fm[3] : 1.0f);
         return true;
     }

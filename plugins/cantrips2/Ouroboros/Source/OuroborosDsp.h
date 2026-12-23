@@ -318,7 +318,7 @@ namespace our
             cap = (int) (kMaxSeconds * sr);
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
-            capture.prepare (sr, kMaxSeconds);
+            capture.prepare (sr, kMaxSeconds); capture.setTidy (true);
             builder.prepare (cap);
             front.assign ((size_t) cap, 0.0f);
             old.assign ((size_t) cap, 0.0f);
@@ -387,7 +387,7 @@ namespace our
             if (--ctl <= 0) { ctl = kCtl; control(); }
 
             const double liveMono = 0.5 * (inL + inR);
-            if ((capture.armed || capture.recording) && capture.process (liveMono, captureAllowed, mAudio.data(), mMeta.data(), cap))
+            if (capture.process (liveMono, captureAllowed, mAudio.data(), mMeta.data(), cap))
             {
                 ++memVersion;
                 wantPlay = true;

@@ -1,5 +1,5 @@
 // Harbinger preset test: renders every preset (stereo, fixed seed) and measures how different they are, how loud, how safe.
-//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch4/Harbinger/Source plugins/batch4/Harbinger/tests/t_presets.cpp -o presets
+//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Harbinger/Source retired/Harbinger/tests/t_presets.cpp -o presets
 //   ./presets            diversity (pairwise distance), loudness spread, peaks, NaN, determinism; exits 1 on a failed check
 //   ./presets calib      also prints the Output each preset needs to land on the reference loudness
 //   ./presets matrix     also prints each preset's three nearest neighbours

@@ -459,7 +459,7 @@ namespace slb
             ready = false; readyBuf = nullptr;
             const int preN = (int) (0.012 * sr);           // keep the attack
             for (int i = preN - 1; i >= 0; --i) write (preL.readInt (i), preR.readInt (i));
-            for (int i = 0; i < 64 && i < recLen; ++i) { const float g = (float) (i / 64.0); mAudio[(size_t) i] *= g; mAudio[(size_t) (cap + i)] *= g; }
+            fadeEdge (recLen, std::min (recLen, (int) (0.005 * sr)), false);   // (inside those 12 ms, before the attack)
         }
 
         // one sample of a take (ms: the 20 ms power with it, msPrev: before it)
@@ -499,34 +499,71 @@ namespace slb
             mMeta[2] = mMeta[5] = 1.0f;
         }
 
+        // How many samples of near-silence the take has at its start (or, fromEnd, at its end), in 2.5 ms steps: under
+        // -54 dB of the peak, or within 6 dB of the track's noise floor. A lone blip (up to 20 ms long, 24 dB or more
+        // under the peak, with 150 ms of silence between it and the rest) counts as silence too.
+        int soundEdge (bool fromEnd) const
+        {
+            const int B = std::max (16, (int) (0.0025 * sr)), blocks = recLen / B;
+            const double thr = std::max ({ recPeak * recPeak * 4.0e-6, 4.0 * floorMs, 1.0e-10 });
+            const int gap = (int) (0.15 * sr) / B, blip = (int) (0.02 * sr) / B;
+            float pk = 0.0f;
+            auto loud = [&] (int b)
+            {
+                const int i0 = fromEnd ? recLen - (b + 1) * B : b * B;
+                double p = 0.0; pk = 0.0f;
+                for (int i = i0; i < i0 + B; ++i)
+                {
+                    const float l = mAudio[(size_t) i], r = mAudio[(size_t) (cap + i)];
+                    p += 0.5 * ((double) l * l + (double) r * r);
+                    pk = std::max (pk, std::max (std::abs (l), std::abs (r)));
+                }
+                return p / B > thr;
+            };
+            int b = 0;
+            while (b < blocks && ! loud (b)) ++b;
+            if (b >= blocks) return 0;   // nothing stands out: leave the take alone
+            for (;;)
+            {
+                int end = b, k = b;      // the first run of sound: up to its last loud step before a long gap
+                float runPk = 0.0f;
+                for (; k < blocks && k - end <= gap && end - b < blip; ++k)
+                    if (loud (k)) { end = k; runPk = std::max (runPk, pk); }
+                if (end - b >= blip || k - end <= gap || runPk > recPeak * 0.063) return b * B;
+                while (k < blocks && ! loud (k)) ++k;
+                if (k >= blocks) return b * B;
+                b = k;
+            }
+        }
+
+        // a raised-cosine fade over the first (or last) len samples of an n-sample take
+        void fadeEdge (int n, int len, bool atEnd)
+        {
+            for (int i = 0; i < len; ++i)
+            {
+                const float g = (float) (0.5 - 0.5 * std::cos (sk::twoPi * 0.5 * i / len));
+                const int at = atEnd ? n - 1 - i : i;
+                mAudio[(size_t) at] *= g; mAudio[(size_t) (cap + at)] *= g;
+            }
+        }
+
         void finish()
         {
             recording = false; armed = false; finishReq = false; tidy = false; held = 0;
-            // trim the silent tail: back to the last sample above -60 dB of the peak, plus 50 ms
-            const float thr = (float) std::max (recPeak * 0.001, 1.0e-5);
-            int lastLoud = recLen - 1;
-            if (3.0 * std::sqrt (floorMs) <= thr)   // (a floor well under the threshold: as before)
-                while (lastLoud > 0 && std::abs (mAudio[(size_t) lastLoud]) < thr && std::abs (mAudio[(size_t) (cap + lastLoud)]) < thr) --lastLoud;
-            else
-            {   // over a noise floor: back to the last 5 ms that stand 6 dB above it
-                const int B = std::max (16, (int) (0.005 * sr));
-                while (lastLoud > 0)
-                {
-                    const int b0 = std::max (0, lastLoud - B + 1);
-                    double p = 0.0;
-                    for (int i = b0; i <= lastLoud; ++i) p += 0.5 * ((double) mAudio[(size_t) i] * mAudio[(size_t) i] + (double) mAudio[(size_t) (cap + i)] * mAudio[(size_t) (cap + i)]);
-                    if (p / (lastLoud - b0 + 1) > 4.0 * floorMs) break;
-                    lastLoud = b0 - 1;
-                }
-                lastLoud = std::max (0, lastLoud);
-            }
-            const int n = std::max (64, std::min (recLen, lastLoud + 1 + (int) (0.05 * sr)));
-            for (int i = 0; i < 128 && i < n; ++i)
+            // Trim both ends to where the sound is, then fade them. The fades sit in the pads outside the sound, so an
+            // attack is untouched; only a take that starts or stops in the middle of a sound is faded itself.
+            const int padIn = (int) (0.005 * sr), padOut = (int) (0.02 * sr);
+            const int first = std::max (0, soundEdge (false) - padIn);
+            const int last = std::min (recLen, recLen - soundEdge (true) + padOut);
+            int n = last - first;
+            if (n >= 64)
             {
-                const float g = (float) (i / 128.0);
-                mAudio[(size_t) (n - 1 - i)] *= g;
-                mAudio[(size_t) (cap + n - 1 - i)] *= g;
+                if (first > 0)
+                    for (int c = 0; c < 2; ++c) std::memmove (mAudio.data() + (size_t) c * (size_t) cap, mAudio.data() + (size_t) c * (size_t) cap + first, (size_t) n * sizeof (float));
             }
+            else n = std::max (64, recLen);
+            if (first > 0) fadeEdge (n, std::min (padIn, n / 2), false);   // (an untrimmed start has the fade startTake() gave it)
+            fadeEdge (n, std::min (padOut, n / 2), true);
             mMeta[0] = mMeta[3] = (float) n;
             mMeta[1] = mMeta[4] = (float) recPeak;
             mMeta[2] = mMeta[5] = 1.0f;

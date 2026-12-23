@@ -57,7 +57,7 @@ namespace fcl
             cap = (int) (kMaxSeconds * sr);
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
-            capture.prepare (sr, 6.0);
+            capture.prepare (sr, 6.0); capture.setTidy (true);
             limiter.prepare (sr);
             spatial.prepare (sr);
             spatial.place (panL, -0.4, 0.0, 1.0, 0.0);
@@ -152,7 +152,7 @@ namespace fcl
             if (--ctl <= 0) { ctl = kCtl; control(); }
 
             const double liveMono = 0.5 * (inL + inR);
-            if ((capture.armed || capture.recording) && capture.process (liveMono, captureAllowed, mAudio.data(), mMeta.data(), cap))
+            if (capture.process (liveMono, captureAllowed, mAudio.data(), mMeta.data(), cap))
             {
                 ++memVersion;
                 startPlay();

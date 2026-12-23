@@ -1,4 +1,4 @@
-// Offline test: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch4/Harbinger/Source plugins/batch4/Harbinger/tests/t_harbinger.cpp
+// Offline test: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Harbinger/Source retired/Harbinger/tests/t_harbinger.cpp
 #include <cstdio>
 #include <cstring>
 #include <chrono>
