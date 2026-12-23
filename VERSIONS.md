@@ -117,6 +117,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Effigy | 0.2.2 |
 | | | Gradient | 0.1.0 |
 | | | Tank | 0.1.0 |
+| | | Forsaken | 0.1.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -127,6 +128,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Forsaken 0.1.0 (2026-12-23): a new plugin, the sound of a cancelled spell
+- A free Rite 2.0 (group `cantrips3`): cuts a sound at any moment and gives it one of ten endings made from its own last instant (Fizzle, Choke, Drop, Snap Back, Shatter, Gutter, Smother, Backfire, Dispel, Jam). Up to eight exit points, spread evenly or at the sound's own events, exported in up to eight variations as endings that join the source at the time in their name, or as whole cancelled sounds. Live: Cancel by click, automation or MIDI, on mono to 7.1 tracks: every channel stops at the same sample and ends from its own last moment. An optional synthesised thump or spark, off by default. 22 presets. The audition and the files are stereo; the only latency is the limiter's 1.5 ms.
+- `tests/t_join.cpp`, `t_live.cpp`, `t_sets.cpp`, `t_surround.cpp`, `t_cost.cpp`, on synthetic sounds: they check the joins, the layouts, the cost and that the endings differ, not how it sounds. Design and limits: `docs/FORSAKEN.md`.
 
 ### Tank 0.1.0 (2026-12-23): a new plugin, a spring reverb you can kick, stretch, overheat and break
 - Free, Cantrips III, Rite 2.0 window. One to six dispersive springs in six sets (Amp Tank, Studio Tank, Garage Door, Slinky, Bridge Cable, Wire Fence), spread across the stereo picture or round the speakers in 5.1 and 7.1.

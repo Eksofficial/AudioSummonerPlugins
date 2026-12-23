@@ -95,6 +95,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Scour/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Effigy/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Gradient/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Tank/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Forsaken/plugin.cmake)
 
 # Rack (Sanctum: the mixing rack)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/rack/Sanctum/plugin.cmake)
