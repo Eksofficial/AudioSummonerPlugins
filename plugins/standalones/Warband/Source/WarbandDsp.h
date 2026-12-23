@@ -144,6 +144,7 @@ namespace wb
             dtA = std::exp (-1.0 / (0.001 * sr));  dtR = std::exp (-1.0 / (0.060 * sr));
             dtFloorUp = 1.0 - std::exp (-1.0 / (5.0 * sr));
             dtHoldN = (int) (0.35 * sr);
+            dtPeakC = std::exp (-1.0 / (3.0 * sr));
             rideC = std::exp (-1.0 / (0.3 * sr));  rideK = 1.0 - std::exp (-1.0 / (0.05 * sr));
             gfA = 1.0 - std::exp (-1.0 / (0.003 * sr)); gfR = 1.0 - std::exp (-1.0 / (0.25 * sr));
             rlA = std::exp (-1.0 / (0.015 * sr));  rlR = std::exp (-1.0 / (0.3 * sr));  rlRefC = std::exp (-1.0 / (6.0 * sr));
@@ -157,8 +158,10 @@ namespace wb
             for (int k = 0; k < NBIN; ++k) vnB[k].make (sr, VG + VGS + k);   // the binaural positions: a burst each
             enCap = (int) (12.0 * sr);
             enBuf.assign ((size_t) enCap, 0.0f);
+            enPre.assign ((size_t) std::max (1, (int) (0.04 * sr)), 0.0f); enPrePos = enPreN = 0;
             bank = nullptr; rcN = 0;
-            for (int k = 0; k < kMaxRecruits; ++k) { rcRing[k] = nullptr; rcData[k] = nullptr; rcLen[k] = 0; }
+            bank = nullptr; rcN = 0;
+            for (int k = 0; k < kMaxRecruits; ++k) { rcRing[k] = rcRing[kMaxRecruits + k] = nullptr; rcData[k] = nullptr; rcLen[k] = 0; ghostLife[k] = 0; }
 
             reset();
         }
@@ -238,7 +241,7 @@ namespace wb
             for (auto& d : ea) std::fill (d.begin(), d.end(), 0.0);
 
             initStatics();
-            rbSeed = 0x2545F491u; smSnap = true; laySnap = true; duckEnv = duckRef = 0.0;
+            rbSeed = 0x2545F491u; smSnap = true; laySnap = true; velvetSnap = true; spatial.reset(); duckEnv = duckRef = 0.0;
             wp = ewp = erW = sbp = fdnW = mbp = 0;
             diffPos.fill (0); dfPos.fill (0); fdnLp.fill (0.0);
             eaPos[0] = eaPos[1] = 0;
@@ -413,23 +416,84 @@ namespace wb
         // ===== 2.0: Recruits, Enlist and Rally =====
         // The recruit bank (audio thread, at a block's start; nullptr = none). The engine reads the sounds and writes the
         // bank's rings; the caller keeps the bank alive until the next call. A bank made for another sample rate is ignored.
+        // 2.3.0: a recruit both banks share (same id) plays on; one that left or changed is crossfaded away (its ring is kept
+        // for a moment as a "ghost", source 8 + slot); a new one starts at once when it has something to say. The old bank must
+        // still be alive here: rings are exchanged with it, nothing is allocated.
         void setRecruits (RecruitBank* b)
         {
+            RecruitBank* old = bank;
             bank = (b != nullptr && b->ringSize == BUF) ? b : nullptr;
+            bool fresh[kMaxRecruits] = {};
+            bool kept = false;
             rcN = 0;
             for (int k = 0; k < kMaxRecruits; ++k)
             {
+                const auto z = (size_t) k;
+                const bool had = old != nullptr && rcRing[k] != nullptr;
+                const bool has = bank != nullptr && ! bank->slot[z].empty() && (int) bank->ring[z].size() == BUF;
+                const bool same = had && has && old != bank && bank->id[z] != 0 && bank->id[z] == old->id[z] && rcLen[k] == (int) bank->slot[z].data.size();
+                if (same) { std::swap (bank->ring[z], old->ring[z]); kept = true; }
+                else
+                {
+                    if (had && old != bank)
+                    {
+                        for (auto& v : voices) if (v.src == kMaxRecruits + k) v.src = v.srcT;     // an older ghost of this slot
+                        std::swap (ghost[z], old->ring[z]);
+                        rcRing[kMaxRecruits + k] = ghost[z].data();
+                        ghostLast[k] = ghost[z][(size_t) ((wp + BUF - 1) % BUF)];
+                        ghostLife[k] = (int) (0.2 * sr);
+                        for (auto& v : voices)
+                        {
+                            if (v.src == k) v.src = kMaxRecruits + k;
+                            if (v.xf > 0.0 && v.xfSrc == k) v.xfSrc = kMaxRecruits + k;
+                        }
+                    }
+                    rcA[k] = Head {}; rcB[k] = Head {}; rcBegun[k] = false;
+                    for (auto& q : rcPre[z]) q.reset();
+                    fresh[k] = has;
+                }
                 rcRing[k] = nullptr; rcData[k] = nullptr; rcLen[k] = 0;
-                rcA[k] = Head {}; rcB[k] = Head {};
-                for (auto& q : rcPre[(size_t) k]) q.reset();
-                if (bank == nullptr) continue;
-                const auto& sd = bank->slot[(size_t) k];
-                if (sd.empty() || (int) bank->ring[(size_t) k].size() != BUF) continue;
-                rcRing[k] = bank->ring[(size_t) k].data();
+                if (! has) continue;
+                const auto& sd = bank->slot[z];
+                rcRing[k] = bank->ring[z].data();
                 rcData[k] = sd.data.data();
                 rcLen[k]  = (int) sd.data.size();
                 rcStep[k] = sd.rate / sr;
                 rcIdx[rcN++] = k;
+            }
+            // Loop: a new recruit has been talking for a moment already, so nobody in the army waits for its first word
+            const int want = std::min ((int) (0.35 * sr), BUF / 2);
+            const int pre = rcLoop ? (kept ? std::min (want, (int) rcFresh) : want) : 0;
+            bool any = false;
+            for (int k = 0; k < kMaxRecruits; ++k)
+            {
+                if (! fresh[k]) continue;
+                any = true;
+                Head& a = rcA[k];
+                if (rcLoop)
+                {
+                    if (rcFresh <= 0.0) continue;                     // before the first sample: as at the start of playback
+                    a.on = true; a.g = 1.0; a.dg = 0.0; rcBegun[k] = true;
+                    a.pos = std::fmod (k * 0.37, 1.0) * rcLen[k];
+                    for (int i = 0; i < pre; ++i)
+                    {
+                        double y = readSnd (rcData[k], rcLen[k], a.pos);
+                        if (preOn) { auto& q = rcPre[(size_t) k]; y = q[2].process (q[1].process (q[0].process (y))); }
+                        rcRing[k][(size_t) ((wp - pre + i + BUF) % BUF)] = (float) y;
+                        a.pos += rcStep[k];
+                        if (a.pos >= rcLen[k] - 1) a.pos = 0.0;
+                    }
+                }
+                else if (dtOpen)
+                {
+                    a.on = true; a.pos = 0.0; a.g = 0.0; a.dg = 1.0 / std::max (1.0, 0.002 * sr);
+                }
+            }
+            if (any && ! kept && rcFresh > 0.0) rcFresh = std::max (rcFresh, (double) pre);
+            if (any && dtOpen && rideMs < 1.0e-8)
+            {
+                rideMs = 0.5 * dtEnv * dtEnv;
+                rideS = std::max (0.03, std::min (4.0, std::sqrt (rideMs) / kRecruitTargetRms));
             }
             assignSources();
         }
@@ -438,6 +502,7 @@ namespace wb
         void setRecruitMix (double share, bool loop)
         {
             rcLoop = loop;
+            if (rcFresh <= 0.0) loopG = loop ? 1.0 : 0.0;
             if (share != rcShare) { rcShare = share; assignSources(); }
         }
         // Rally (0..1): the army grows with your loudness: a whisper brings a handful, a shout the whole host.
@@ -451,6 +516,13 @@ namespace wb
         // State: 0 idle, 1 armed, 2 recording, 3 done (takeEnlist copies it out and goes back to idle). Any thread.
         void armEnlist() { int e = 0; enState.compare_exchange_strong (e, 1); }
         void cancelEnlist() { int e = 1; enState.compare_exchange_strong (e, 0); }
+        // 2.3.0: ends a take that is being recorded: what was heard so far is kept (under 0.1 s is dropped). While audio runs the
+        // audio thread does it at its next sample; audioStopped = true (no blocks are coming) does it here.
+        void finishEnlist (bool audioStopped)
+        {
+            if (! audioStopped) { enStop.store (true); return; }
+            int e = 2; enState.compare_exchange_strong (e, enLen > (int) (0.1 * sr) ? 3 : 0);
+        }
         int enlistState() const { return enState.load (std::memory_order_acquire); }
         bool takeEnlist (std::vector<float>& dest)
         {
@@ -606,7 +678,7 @@ namespace wb
         {
             smoothStep();
             inBuf[(size_t) wp] = preEq (0.5 * (inL + inR));
-            recruitStep (inBuf[(size_t) wp]);
+            recruitStep (inBuf[(size_t) wp], 0.5 * (inL + inR));
 
             double busL = 0.0, busR = 0.0, sumG = 0.0;
 
@@ -619,6 +691,7 @@ namespace wb
             // ===== Voices =====
             const int nLoop = std::max (std::max (loopN, nActive),
                                         std::max (nGiant > 0 ? GB + nGiant : 0, nUp > 0 ? UB + nUp : 0));
+            const bool velvetNow = velvetStep();
             for (int vi = 0; vi < nLoop; ++vi)
             {
                 auto& v = voices[(size_t) vi];
@@ -635,6 +708,7 @@ namespace wb
                 if (phi < 0.0) phi += 1.0;
                 v.phi = phi;
 
+                v.delay += v.dInc;   // 2.3.0: a moving delay glides every sample (it stepped every 16)
                 double sv = readVoice (v, vi >= GB || (smallCrowd && smallMode > 1), smallCrowd || vi >= GB, phi);
 
                 v.hpS = v.hpC * v.hpS + (1.0 - v.hpC) * sv;
@@ -656,13 +730,13 @@ namespace wb
                     sv = v.lp3;
                     lowSum += sv * 0.5 * (v.outL + v.outR) * (v.kind == 2 ? 1.0 : 0.6);
                 }
-                if (velvetOn) { vgL[vi & (VG - 1)] += sv * v.outL; vgR[vi & (VG - 1)] += sv * v.outR; }
+                if (velvetNow) { vgL[vi & (VG - 1)] += sv * v.outL; vgR[vi & (VG - 1)] += sv * v.outR; }
                 else { busL += sv * v.outL; busR += sv * v.outR; }
             }
-            if (velvetOn)
+            if (velvetNow)
                 for (int gI = 0; gI < VG; ++gI)
                 {
-                    busL += vnL[gI].process (vgL[gI]); busR += vnR[gI].process (vgR[gI]);
+                    busL += velvetMix (vnL[gI].process (vgL[gI]), vgL[gI]); busR += velvetMix (vnR[gI].process (vgR[gI]), vgR[gI]);
                     vgL[gI] = vgR[gI] = 0.0;
                 }
 
@@ -837,7 +911,7 @@ namespace wb
         {
             smoothStep();
             inBuf[(size_t) wp] = preEq (0.5 * (inL + inR));
-            recruitStep (inBuf[(size_t) wp]);
+            recruitStep (inBuf[(size_t) wp], 0.5 * (inL + inR));
             spatial.begin (bus);
             for (auto& b : vgBus) b.n = bus.n;
             const int nv = bus.n;
@@ -849,6 +923,7 @@ namespace wb
             // ===== Voices =====
             const int nLoop = std::max (std::max (loopN, nActive),
                                         std::max (nGiant > 0 ? GB + nGiant : 0, nUp > 0 ? UB + nUp : 0));
+            const bool velvetNow = velvetStep();
             for (int vi = 0; vi < nLoop; ++vi)
             {
                 auto& v = voices[(size_t) vi];
@@ -864,6 +939,7 @@ namespace wb
                 if (phi < 0.0) phi += 1.0;
                 v.phi = phi;
 
+                v.delay += v.dInc;   // 2.3.0: a moving delay glides every sample (it stepped every 16)
                 double sv = readVoice (v, vi >= GB || (smallCrowd && smallMode > 1), smallCrowd || vi >= GB, phi);
                 v.hpS = v.hpC * v.hpS + (1.0 - v.hpC) * sv;
                 sv -= v.hpS;
@@ -887,17 +963,17 @@ namespace wb
                     binSig[v.binA] += sv * v.outG * v.wA;
                     binSig[v.binB] += sv * v.outG * v.wB;
                 }
-                else if (velvetOn) vgBus[vi & (VGS - 1)].add (sv * v.outG, v.panCur);
+                else if (velvetNow) vgBus[vi & (VGS - 1)].add (sv * v.outG, v.panCur);
                 else bus.add (sv * v.outG, v.panCur);
             }
-            if (velvetOn)
+            if (velvetNow)
             {
                 if (binMode)
-                    for (int k = 0; k < NBIN; ++k) binSig[k] = vnB[k].process (binSig[k]);
+                    for (int k = 0; k < NBIN; ++k) binSig[k] = velvetMix (vnB[k].process (binSig[k]), binSig[k]);
                 else
                     for (int gI = 0; gI < VGS; ++gI)
                     {
-                        for (int c = 0; c < nv; ++c) { bus.v[c] += vnV[gI][c].process (vgBus[gI].v[c]); vgBus[gI].v[c] = 0.0; }
+                        for (int c = 0; c < nv; ++c) { bus.v[c] += velvetMix (vnV[gI][c].process (vgBus[gI].v[c]), vgBus[gI].v[c]); vgBus[gI].v[c] = 0.0; }
                     }
             }
             const double armyG = sArmy / std::pow (std::max (sumG, 1.0), 0.3);
@@ -1105,7 +1181,7 @@ namespace wb
                 d.depthM  = (float) v.totD;
                 d.level   = (float) v.lvlT;
                 d.kind    = v.kind;
-                d.src     = v.src;
+                d.src     = v.src >= kMaxRecruits ? v.srcT : v.src;
             }
         }
 
@@ -1130,6 +1206,7 @@ namespace wb
             double panEff = 0, totD = 0, still = 0, stillT = 0, tnA = 0, tnB = 0, xfE = 0.5;
             int kind = 0;
             int src = -1, srcT = -1;   // what the voice reads: -1 the input, else a recruit's ring (srcT: where it is going)
+            double dInc = 0.0;
             double xf = 0.0, xfDelay = 0.0; int xfSrc = -1;   // 2.0.1: a re-seat crossfades from the old reading (xf: its weight, 1 -> 0)
             double outG = 0, lp3 = 0, adx = 0, adF = 0;
             bool adOk = false, babJump = false;
@@ -1525,6 +1602,7 @@ namespace wb
                     const double tgtD = std::min (v.delayT + v.babOff, (double) BUF - 0.12 * sr - 8.0);
 
                     double dd = tgtD - v.delay;
+                    v.dInc = 0.0;
                     if ((std::abs (dd) > 0.04 * sr || v.src != v.srcT) && ! v.babJump && v.xf <= 0.0)
                     {
                         // 2.0.1: a re-seat (Charge, Timing or Depth moved far, or a new recruit) crossfades from the old reading
@@ -1541,7 +1619,7 @@ namespace wb
                     else
                     {
                         v.duck = std::max (v.duck - 0.06, 0.0);
-                        v.delay += std::max (std::min (dd * 0.05, 1.5 * ctlN / 16.0), -1.5 * ctlN / 16.0);
+                        v.dInc = std::max (std::min (dd * 0.05, 1.5 * ctlN / 16.0), -1.5 * ctlN / 16.0) / ctlN;
                     }
 
                     v.lvlC  += (v.lvlT  - v.lvlC)  * 0.15;
@@ -1566,6 +1644,7 @@ namespace wb
                 {
                     v.delay = std::min (v.delayT + v.babOff, (double) BUF - 0.12 * sr - 8.0);
                     v.babJump = false;
+                    v.dInc = 0.0;
                     v.src = v.srcT;
                     v.xf = 0.0;
                     v.lvlC  = v.lvlT;
@@ -1721,7 +1800,7 @@ namespace wb
             {
                 for (auto& v : voices)
                 {
-                    v.delay = v.delayT;
+                    v.delay = v.delayT; v.dInc = 0.0;
                     v.lvlC = v.lvlT;
                     v.panLC = v.panLT;
                     v.panRC = v.panRT;
@@ -1856,7 +1935,12 @@ namespace wb
         // ===== 2.0: Recruits, Enlist and Rally =====
         struct Head { double pos = 0.0, g = 0.0, dg = 0.0; bool on = false; };
         RecruitBank* bank = nullptr;
-        float* rcRing[kMaxRecruits] = {};
+        float* rcRing[2 * kMaxRecruits] = {};      // 8..15: ghosts (2.3.0): recruits on their way out
+        std::array<std::vector<float>, kMaxRecruits> ghost;
+        double ghostLast[kMaxRecruits] = {};
+        int ghostLife[kMaxRecruits] = {};
+        bool rcBegun[kMaxRecruits] = {};
+        double loopG = 0.0;                        // Loop's switch, over 20 ms
         const float* rcData[kMaxRecruits] = {};
         int rcLen[kMaxRecruits] = {}, rcIdx[kMaxRecruits] = {}, rcN = 0;
         double rcStep[kMaxRecruits] = {};
@@ -1870,13 +1954,35 @@ namespace wb
         // Velvet Spread
         static constexpr int VG = 8, VGS = 4;      // voice groups: stereo, and surround (each with a decorrelator per channel)
         bool velvetOn = false;
+        double velvetG = 0.0;                      // 2.3.0: switched over 20 ms
+        bool velvetSnap = true;
+        double velvetMix (double wet, double dry) const { return velvetG >= 1.0 ? wet : dry + (wet - dry) * std::max (0.0, velvetG); }
+        // once a sample: is the velvet path running?
+        bool velvetStep()
+        {
+            const double t = velvetOn ? 1.0 : 0.0;
+            if (velvetSnap) { velvetG = t; velvetSnap = false; }
+            if (velvetG == t) return velvetOn;
+            if (velvetG == 0.0)                    // coming on: nothing left from the last time, and the bursts fill (28 ms) before the fade
+            {
+                velvetG = -1.4;
+                for (auto& q : vnL) q.clear();
+                for (auto& q : vnR) q.clear();
+                for (auto& a : vnV) for (auto& q : a) q.clear();
+                for (auto& q : vnB) q.clear();
+            }
+            const double st = 1.0 / (0.02 * sr);
+            velvetG = velvetOn ? std::min (1.0, velvetG + st) : std::max (0.0, velvetG - st);
+            if (velvetG == 0.0) velvetG = velvetOn ? 1.0e-9 : 0.0;
+            return true;
+        }
         std::array<Velvet, VG> vnL, vnR;
         double vgL[VG] = {}, vgR[VG] = {};
         std::array<std::array<Velvet, sk::MaxV>, VGS> vnV;
         std::array<sk::Bus, VGS> vgBus;
         std::array<Velvet, NBIN> vnB;
         // the phrase detector (on what the army hears)
-        double dtEnv = 0, dtFloor = 0.0005, dtA = 0, dtR = 0, dtFloorUp = 0;
+        double dtEnv = 0, dtFloor = 0.0005, dtA = 0, dtR = 0, dtFloorUp = 0, dtPeak = 0, dtPeakC = 0;
         bool dtOpen = false;
         int dtHold = 0, dtQuiet = 1 << 30, dtHoldN = 1;
         double rideMs = 0, rideS = 1, rideC = 0, rideK = 0, gF = 0, gfA = 0, gfR = 0;
@@ -1886,6 +1992,9 @@ namespace wb
         // Enlist
         std::vector<float> enBuf;
         int enCap = 0, enLen = 0;
+        std::vector<float> enPre;                 // 2.3.0: the last 40 ms of your voice before the Pre EQ (it is applied to a take when it plays)
+        int enPrePos = 0, enPreN = 0;
+        std::atomic<bool> enStop { false };
         std::atomic<int> enState { 0 };
 
         // Which voices speak with which recruit: a share of the army (spread evenly through it by the golden ratio), each
@@ -1908,13 +2017,14 @@ namespace wb
         {
             for (int k = 0; k < kMaxRecruits; ++k)
             {
-                rcA[k] = Head {}; rcB[k] = Head {};
+                rcA[k] = Head {}; rcB[k] = Head {}; rcBegun[k] = false;
                 for (auto& q : rcPre[(size_t) k]) q.reset();
             }
+            loopG = rcLoop ? 1.0 : 0.0;
             // 2.0.1: the rings are not cleared here (up to 16 MB on the audio thread at every Lock Randomness restart): the
             // voices read nothing older than what has been written since (rcFresh)
             rcFresh = 0.0; rcLevel = 0.0;
-            dtEnv = 0.0; dtFloor = 0.0005; dtOpen = false; dtHold = 0; dtQuiet = 1 << 30;
+            dtEnv = 0.0; dtFloor = 0.0005; dtOpen = false; dtHold = 0; dtQuiet = 1 << 30; dtPeak = 0.0;
             rideMs = 0.0; rideS = 1.0; gF = 0.0;
             rlEnv = 0.0; rlRef = 0.003; rlCount = nActive; nLive = nActive;
             if (enState.load() == 2) enState.store (enLen > (int) (0.1 * sr) ? 3 : 1);
@@ -1933,12 +2043,15 @@ namespace wb
 
         // One sample of the 2.0 machinery: the phrase detector, Rally's ear, Enlist's capture and the recruits' rings.
         // None of it touches the sound when nothing is loaded, Rally is 0 and Enlist is idle.
-        inline void recruitStep (double x)
+        inline void recruitStep (double x, double dry)
         {
             const double ax = std::abs (x);
             dtEnv = ax > dtEnv ? dtA * dtEnv + (1.0 - dtA) * ax : dtR * dtEnv + (1.0 - dtR) * ax;
-            dtFloor = dtEnv < dtFloor ? dtEnv : dtFloor + (dtEnv - dtFloor) * dtFloorUp;
-            const double openT = std::max (0.004, dtFloor * 8.0), closeT = openT * 0.5;
+            // 2.3.0: the noise floor stands still while a phrase is open (it used to climb until a held shout counted as silence after
+            // about 2 s), and a phrase ends 20 dB under its own recent peak
+            dtFloor = dtEnv < dtFloor ? dtEnv : (dtOpen ? dtFloor : dtFloor + (dtEnv - dtFloor) * dtFloorUp);
+            const double openT = std::max (0.004, dtFloor * 8.0), closeT = std::max (openT * 0.5, dtPeak * 0.1);
+            dtPeak = dtOpen ? std::max (dtEnv, dtPeak * dtPeakC) : 0.0;
             bool onset = false, phraseEnd = false;
             if (! dtOpen)
             {
@@ -1947,7 +2060,7 @@ namespace wb
             }
             else if (dtEnv < closeT)
             {
-                if (++dtHold >= dtHoldN) { dtOpen = false; dtQuiet = dtHold; phraseEnd = true; }
+                if (++dtHold >= dtHoldN) { dtOpen = false; dtQuiet = dtHold; phraseEnd = true; dtFloor = std::max (dtFloor, dtEnv); }
             }
             else dtHold = 0;
 
@@ -1957,21 +2070,42 @@ namespace wb
             rlRef = std::max (std::max (rlEnv, rlRef * rlRefC), 0.003);
 
             // Enlist: from the phrase's first sound (with 40 ms before it) to its end
+            // (2.3.0: the voice before the Pre EQ: the recruits go through it when they play, so a take was equalised twice)
             const int es = enState.load (std::memory_order_relaxed);
-            if (es == 1 && onset)
+            if (es == 1)
             {
-                const int pre = std::min ((int) (0.04 * sr), enCap);
-                for (int i = 0; i < pre; ++i)
-                    enBuf[(size_t) i] = (float) inBuf[(size_t) ((wp - pre + 1 + i) & (BUF - 1))];
-                enLen = pre;
-                enState.store (2, std::memory_order_relaxed);
+                const int cap = (int) enPre.size();
+                enPre[(size_t) enPrePos] = (float) dry;
+                if (++enPrePos >= cap) enPrePos = 0;
+                enPreN = std::min (enPreN + 1, cap);
+                if (onset)
+                {
+                    const int pre = std::min (enPreN, enCap);
+                    for (int i = 0; i < pre; ++i) enBuf[(size_t) i] = enPre[(size_t) ((enPrePos - pre + i + cap) % cap)];
+                    enLen = pre; enPreN = 0;
+                    enStop.store (false, std::memory_order_relaxed);
+                    int one = 1; enState.compare_exchange_strong (one, 2);
+                }
             }
             else if (es == 2)
             {
-                if (enLen < enCap) enBuf[(size_t) enLen++] = (float) x;
+                if (enLen < enCap) enBuf[(size_t) enLen++] = (float) dry;
                 if (phraseEnd || enLen >= enCap) enState.store (3, std::memory_order_release);
+                else if (enStop.exchange (false, std::memory_order_relaxed)) enState.store (enLen > (int) (0.1 * sr) ? 3 : 0, std::memory_order_release);
             }
+            else enPreN = 0;
 
+            for (int k = 0; k < kMaxRecruits; ++k)
+            {
+                if (ghostLife[k] <= 0) continue;
+                rcRing[kMaxRecruits + k][(size_t) wp] = (float) (ghostLast[k] *= 0.995);
+                if (--ghostLife[k] == 0)
+                    for (auto& v : voices)
+                    {
+                        if (v.src == kMaxRecruits + k) v.src = v.srcT;
+                        if (v.xfSrc == kMaxRecruits + k) v.xf = 0.0;
+                    }
+            }
             if (rcN <= 0) return;
             if (rcFresh < BUF) rcFresh += 1.0;
 
@@ -1987,7 +2121,8 @@ namespace wb
 
             const double xfIn = 1.0 / std::max (1.0, 0.002 * sr), xfOut = 1.0 / std::max (1.0, 0.025 * sr);
             const double loopXf = std::max (1.0, 0.03 * sr);
-            const double drive = rcLoop ? 1.0 : rideS * gF;
+            loopG = std::max (0.0, std::min (1.0, loopG + (rcLoop ? 1.0 : -1.0) / (0.02 * sr)));
+            const double drive = loopG >= 1.0 ? 1.0 : (loopG <= 0.0 ? rideS * gF : loopG + (1.0 - loopG) * rideS * gF);
             double lvl = 0.0;
             for (int j = 0; j < rcN; ++j)
             {
@@ -1997,7 +2132,7 @@ namespace wb
                 const double step = rcStep[k];
                 if (rcLoop)
                 {
-                    if (! a.on) { a.on = true; a.pos = std::fmod (k * 0.37, 1.0) * len; a.g = 0.0; a.dg = 1.0 / loopXf; }
+                    if (! a.on) { a.on = true; a.pos = rcBegun[k] ? 0.0 : std::fmod (k * 0.37, 1.0) * len; rcBegun[k] = true; a.g = 0.0; a.dg = 1.0 / loopXf; }
                     if (a.pos >= len - 2 - loopXf * step && ! b.on && len > 4 * loopXf * step)
                     {
                         b = a; b.dg = -1.0 / loopXf;

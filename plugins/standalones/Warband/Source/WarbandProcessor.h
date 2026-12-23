@@ -21,7 +21,7 @@ public:
     using VoiceView = wb::WarbandDsp::VoiceView;
 
     WarbandAudioProcessor();
-    ~WarbandAudioProcessor() override { dipTimer.stopTimer(); recruitTimer.stopTimer(); sk::closeEditorFirst (*this); }
+    ~WarbandAudioProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -70,7 +70,7 @@ public:
     juce::String presetName (int index) const;
     // A preset switch dips the sound for about 15 ms (the wet only, over 3 ms), changes the settings in the silence and brings it back over 12 ms,
     // so the jumps in delay times, filters and voices are not heard as a click. applyPresetNow is the change itself.
-    void applyPreset (int index);
+    void applyPreset (int index, bool fromWindow = false);   // fromWindow: Undo takes it back
     void applyPresetNow (int index);
     int  getPresetIndex() const { return currentPreset.load(); }
     bool presetIsEdited() const;
@@ -87,6 +87,7 @@ public:
     float getMeterMono() const { return meterMono.load (std::memory_order_relaxed); }
     float getMeterCorr() const { return meterCorr.load (std::memory_order_relaxed); }
     float getParam (int index) const { return raw[(size_t) index]->load(); }
+    float getShown (int index) const;      // the value the army is heard at: Charge moves some of them (the map draws these)
     int getOutputMode() const { return outputMode.load(); }   // sk::OutMode as int
 
     // Copies the latest per-voice snapshot (returns false if none yet).
@@ -116,11 +117,21 @@ public:
     void recheckLicense() { licensed.store (sk::lic::isLicensed (sk::lic::warband)); }
 
     // ---- 2.0: Recruits (message thread) ----
-    // Up to eight other voices the army can speak with. Loading decodes, trims and levels the file (up to 30 s);
-    // the sounds are kept inside the session, so a project opens with its recruits on any computer.
-    bool loadRecruit (int slot, const juce::File& file);              // slot -1: the first free one (or the last if all are taken)
-    int  loadRecruits (const juce::StringArray& files);               // several at once, into free slots; returns how many
+    // Up to eight other voices the army can speak with. The sounds are kept inside the session, so a project opens with its
+    // recruits on any computer. 2.3.0: files are decoded, trimmed and levelled on a worker thread (up to 30 s each); what
+    // happened is said in recruitNote, and every change can be undone.
+    void addRecruits (const juce::StringArray& files, int slot = -1); // slot: where the first file goes (it may replace); the others take free shields
     void removeRecruit (int slot);
+    bool isLoading (int slot) const { return juce::isPositiveAndBelow (slot, wb::kMaxRecruits) && loadingSlot[(size_t) slot]; }
+    bool anyLoading() const { for (bool b : loadingSlot) if (b) return true; return false; }
+    double recruitSeconds (int slot) const { const juce::ScopedLock sl (bankLock); return hasRecruit (slot) ? (double) sounds[(size_t) slot].data.size() / sounds[(size_t) slot].rate : 0.0; }
+    juce::String recruitNote;                                         // the last thing to tell the user, shown by the muster roll for a few seconds
+    juce::uint32 recruitNoteTime = 0;
+    void say (const juce::String& text) { recruitNote = text; recruitNoteTime = juce::Time::getMillisecondCounter(); if (onRecruitsChanged) onRecruitsChanged(); }
+    // hear one recruit alone, over a muted army; the same shield again stops it
+    void auditionRecruit (int slot);
+    int  auditioning() const { return audSlot.load(); }
+    bool audioRunning() const { return blocksIdle < 5; }              // are blocks coming from the host?
     // (2.0.1: every read and write of the sounds holds bankLock: a host may restore a session on another thread)
     bool hasRecruit (int slot) const { const juce::ScopedLock sl (bankLock); return juce::isPositiveAndBelow (slot, wb::kMaxRecruits) && ! sounds[(size_t) slot].empty(); }
     juce::String recruitName (int slot) const { const juce::ScopedLock sl (bankLock); return hasRecruit (slot) ? juce::String (sounds[(size_t) slot].name) : juce::String(); }
@@ -128,15 +139,23 @@ public:
     int  recruitCount() const { const juce::ScopedLock sl (bankLock); int n = 0; for (auto& r : sounds) n += r.empty() ? 0 : 1; return n; }
     int  freeRecruitSlot() const { const juce::ScopedLock sl (bankLock); for (int k = 0; k < wb::kMaxRecruits; ++k) if (sounds[(size_t) k].empty()) return k; return -1; }
     // Enlist: the next phrase on the track becomes a recruit. 0 idle, 1 waiting for you to speak, 2 recording.
-    void armEnlist() { dsp.armEnlist(); }
-    void cancelEnlist() { dsp.cancelEnlist(); }
+    void clickEnlist();                                               // arm, stop waiting, or end the take being recorded
     int  enlistState() const { const int e = dsp.enlistState(); return e == 3 ? 2 : e; }
     std::function<void()> onRecruitsChanged;                          // the editor redraws its recruit row
     int  liveVoices() const { return liveVoicesNow.load (std::memory_order_relaxed); }
 
     float uiScale = 1.15f;                       // the editor's size, remembered with the project
-    std::vector<std::vector<float>> undoStack, redoStack;   // Undo / Redo of what you do in the editor
+    // Undo / Redo of what you do in the editor. 2.3.0: a step holds only what you changed (never what automation moved
+    // meanwhile), and a change of the roll holds the whole roll (the sounds are shared, not copied).
+    struct RollSlot { std::shared_ptr<const wb::RecruitSound> sound; juce::String path; };
+    using Roll = std::array<RollSlot, wb::kMaxRecruits>;
+    struct UndoStep { std::vector<std::pair<int, float>> params; std::shared_ptr<const Roll> roll; };
+    std::vector<UndoStep> undoStack, redoStack;
     std::vector<float> undoSnap;
+    std::array<std::atomic<bool>, wb::kNumAllParams> touched {};      // moved from the window since the last step (a gesture, a preset, a space)
+    void pushUndo (UndoStep step);
+    std::shared_ptr<const Roll> rollNow() const;
+    void setRoll (const Roll& roll);
 
 private:
     sk::lic::Nag nag;
@@ -152,6 +171,17 @@ private:
     float dipG = 1.0f, dipDownK = 0.01f, dipUpK = 0.002f;
     struct DipTimer : juce::Timer { std::function<void()> fn; void timerCallback() override { stopTimer(); if (fn) fn(); } } dipTimer;
     int pendingPreset = -1;
+    bool pendingFromWindow = false;
+    struct Gestures : juce::AudioProcessorListener   // a gesture starts in the window (host automation has none here)
+    {
+        explicit Gestures (WarbandAudioProcessor& p) : proc (p) { proc.addListener (this); }
+        ~Gestures() override { proc.removeListener (this); }
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+        void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int index) override;
+        WarbandAudioProcessor& proc;
+    };
+    std::unique_ptr<Gestures> gestures;
 
     // recruits: the master copy of the sounds (message thread), and the banks handed to the engine
     std::array<wb::RecruitSound, wb::kMaxRecruits> sounds;
@@ -171,7 +201,36 @@ private:
     std::atomic<int> liveVoicesNow { 24 };
     int enlistCount = 0;
     void rebuildBank();                                               // after any change of the sounds
-    void pollRecruits();                                              // the timer: Enlist's take, old banks
+    void pollRecruits();                                              // the timer: finished files, Enlist's take, old banks
+
+    // 2.3.0: files are read on a worker; the timer (message thread) puts the results on the roll
+    struct Loaded { int slot = -1; int epoch = 0; int batch = 0; wb::RecruitSound sound; juce::MemoryBlock packed; juce::String path, error, remark; };
+    juce::CriticalSection loadedLock;
+    std::vector<Loaded> loaded;
+    std::array<bool, wb::kMaxRecruits> loadingSlot {};
+    int loadEpoch = 0, loadBatch = 0, undoneBatch = 0;                // a restored session drops loads still running; one drop is one undo step
+    static Loaded readFile (const juce::File& file);
+    void placeLoaded();
+    wb::RecruitSound heldTake;                                        // a take that found the roll full waits for a free shield
+    void placeTake (wb::RecruitSound take);
+    // the sounds as the session stores them (FLAC), made once per sound
+    mutable std::array<juce::MemoryBlock, wb::kMaxRecruits> packed;
+    mutable std::array<juce::uint32, wb::kMaxRecruits> packedVersion {};
+    // sounds shared with the undo steps, made once per sound
+    mutable std::array<std::shared_ptr<const wb::RecruitSound>, wb::kMaxRecruits> shared;
+    mutable std::array<juce::uint32, wb::kMaxRecruits> sharedVersion {};
+
+    // audition
+    juce::SpinLock audLock;
+    std::shared_ptr<const std::vector<float>> audSound;               // at the engine's rate; swapped under audLock, freed on the message thread
+    int audPos = 0;
+    float audG = 0.0f;
+    std::atomic<int> audSlot { -1 };
+    std::atomic<juce::uint32> blockCount { 0 };
+    juce::uint32 lastBlockCount = 0;
+    int blocksIdle = 100;                                             // timer ticks (0.1 s) without a block
+
+    juce::ThreadPool loader { juce::ThreadPoolOptions{}.withThreadName ("Warband recruits").withNumberOfThreads (1) };   // last: gone first
     struct RecruitTimer : juce::Timer { std::function<void()> fn; void timerCallback() override { if (fn) fn(); } } recruitTimer;
 
     std::atomic<int> currentPreset { 0 };

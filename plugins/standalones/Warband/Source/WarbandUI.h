@@ -296,11 +296,12 @@ public:
 class WtRow : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    WtRow (juce::AudioProcessorValueTreeState& state, int paramIndex, const juce::String& labelText)
-        : idx (paramIndex), label (labelText)
+    WtRow (juce::AudioProcessorValueTreeState& apvts, int paramIndex, const juce::String& labelText)
+        : state (apvts), idx (paramIndex), label (labelText)
     {
         setTooltip (wb::help (paramIndex));
         slider.setTooltip (getTooltip());
+        slider.setTitle (wb::paramInfo (paramIndex).name);   // screen readers
         slider.setSliderStyle (juce::Slider::LinearHorizontal);
         slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
         slider.onValueChange = [this] { repaint(); };
@@ -319,7 +320,12 @@ public:
     void mouseUp (const juce::MouseEvent& e) override
     {
         if (! dimmed && e.x >= getWidth() - valueW && e.mouseWasClicked())
+            {
+            // a typed value is a change from the window, so Undo knows it
+            state.getParameter (wb::paramInfo (idx).id)->beginChangeGesture();
+            state.getParameter (wb::paramInfo (idx).id)->endChangeGesture();
             sk::motion::typeValue (*this, slider, label, [this] (double v) { return juce::String (v, wb::paramInfo (idx).decimals); });
+        }
     }
 
     void resized() override
@@ -370,6 +376,7 @@ public:
 
 private:
     static constexpr int valueW = 58;
+    juce::AudioProcessorValueTreeState& state;
     int labelW = 96, reserveW = 0;
     int idx;
     juce::String label, note;
@@ -385,6 +392,7 @@ public:
     WtMiniToggle (juce::AudioProcessorValueTreeState& state, int paramIndex, const juce::String& letter, bool isMute)
         : juce::Button (letter), mute (isMute)
     {
+        setTitle (wb::paramInfo (paramIndex).name);
         setTooltip (wb::help (paramIndex));
         setClickingTogglesState (true);
         attachment = std::make_unique<juce::ButtonParameterAttachment> (*state.getParameter (wb::paramInfo (paramIndex).id), *this, nullptr);
@@ -426,6 +434,7 @@ public:
         : label (labelText)
     {
         if (const int pi = wb::indexOf (paramId); pi >= 0) { setTooltip (wb::help (pi)); button.setTooltip (getTooltip()); }
+        button.setTitle (labelText);
         button.setClickingTogglesState (true);
         addAndMakeVisible (button);
         attachment = std::make_unique<juce::ButtonParameterAttachment> (*state.getParameter (paramId), button, nullptr);

@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <numeric>
 #include <string>
 #include <vector>
 
@@ -34,6 +36,7 @@ namespace wb
         std::array<RecruitSound, kMaxRecruits> slot;
         // one ring per slot, the size of the engine's input ring (made on the message thread, written by the engine)
         std::array<std::vector<float>, kMaxRecruits> ring;
+        std::array<uint32_t, kMaxRecruits> id {};   // 2.3.0: the same number: the same sound (0: unknown)
         int ringSize = 0;
         long long gen = 0;            // 2.2.1: set by the processor; the audio thread reads it from the bank it takes
 
@@ -73,6 +76,48 @@ namespace wb
             }
             return t;
         }();
+        // 2.3.0: whole-number rates need only a few hundred different kernels (44.1 to 48 kHz: 160), so each is worked out
+        // once and every sample is one short sum. Many times faster; the same filter.
+        const long long a = std::llround (in.rate), b = std::llround (newRate);
+        if (std::abs (in.rate - (double) a) < 1.0e-9 && std::abs (newRate - (double) b) < 1.0e-9 && a > 0 && b > 0)
+        {
+            const long long g = std::gcd (a, b), L = b / g, M = a / g;
+            const int len = (int) in.data.size(), reach = (int) std::floor (half), taps = 2 * reach + 1;
+            if (L <= 1280)
+            {
+                std::vector<float> k ((size_t) (L * taps));
+                std::vector<double> sums ((size_t) L);
+                for (long long p = 0; p < L; ++p)
+                {
+                    const double fr0 = (double) p / (double) L;           // the output sample sits this far past an input sample
+                    double sum = 0.0;
+                    for (int q = 0; q < taps; ++q)
+                    {
+                        const double pos = (((q - reach) - fr0) * fc + zc) * 512.0;
+                        const int pi0 = (int) std::floor (pos);
+                        double w = 0.0;
+                        if (pi0 >= 0 && pi0 < (int) table.size() - 1) { const double f = pos - pi0; w = table[(size_t) pi0] * (1.0 - f) + table[(size_t) pi0 + 1] * f; }
+                        k[(size_t) (p * taps + q)] = (float) w;
+                        sum += w;
+                    }
+                    sums[(size_t) p] = sum;
+                }
+                for (int j = 0; j < n; ++j)
+                {
+                    const long long at = (long long) j * M;
+                    const int i0 = (int) (at / L);
+                    const long long p = at % L;
+                    const float* w = k.data() + p * taps;
+                    const int q0 = std::max (0, reach - i0), q1 = std::min (taps - 1, reach + len - 1 - i0);
+                    const std::ptrdiff_t x0 = (std::ptrdiff_t) i0 - reach;   // only read from q0 on
+                    double acc = 0.0, wsum = sums[(size_t) p];
+                    if (q0 == 0 && q1 == taps - 1) { float s = 0.0f; for (int q = 0; q < taps; ++q) s += in.data[(size_t) (x0 + q)] * w[q]; acc = s; }
+                    else { wsum = 0.0; for (int q = q0; q <= q1; ++q) { acc += (double) in.data[(size_t) (x0 + q)] * w[q]; wsum += w[q]; } }
+                    out.data[(size_t) j] = (float) (wsum != 0.0 ? acc / wsum : 0.0);
+                }
+                return out;
+            }
+        }
         for (int j = 0; j < n; ++j)
         {
             const double t = j / ratio;

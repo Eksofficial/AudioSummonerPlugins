@@ -204,6 +204,14 @@ namespace sk
             for (auto& e : ear) for (auto& b : e) b.reset();
         }
 
+        // Forget the past (rings and filters) without touching the layout: for engines that must restart exactly (Warband).
+        void reset()
+        {
+            for (auto& r : ring) r.clear();
+            for (auto& e : ear) for (auto& b : e) b.reset();
+            lfeA.s = lfeB.s = 0.0;
+        }
+
         OutMode mode() const { return outMode; }
         bool stereo() const { return outMode == OutMode::stereo; }
         bool binaural() const { return outMode == OutMode::binaural; }

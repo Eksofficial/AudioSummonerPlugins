@@ -67,8 +67,31 @@ WarbandAudioProcessor::WarbandAudioProcessor()
     for (auto& e : inEnv)  e.store (0.0f);
     for (auto& e : outEnv) e.store (0.0f);
     refreshUserPresets();
+    gestures = std::make_unique<Gestures> (*this);
     recruitTimer.fn = [this] { pollRecruits(); };
     recruitTimer.startTimerHz (10);
+}
+
+WarbandAudioProcessor::~WarbandAudioProcessor()
+{
+    dipTimer.stopTimer(); recruitTimer.stopTimer();
+    loader.removeAllJobs (true, 20000);
+    sk::closeEditorFirst (*this);
+    gestures.reset();
+}
+
+void WarbandAudioProcessor::Gestures::audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int index)
+{
+    if (juce::isPositiveAndBelow (index, wb::kNumAllParams)) proc.touched[(size_t) index].store (true);   // the layout adds them in this order
+}
+
+float WarbandAudioProcessor::getShown (int index) const
+{
+    if (index >= wb::kNumParams || getParam (wb::pCharge) <= 0.0f) return getParam (index);
+    float v[wb::kNumParams];
+    for (int i = 0; i < wb::kNumParams; ++i) v[i] = getParam (i);
+    wb::applyCharge (v, getParam (wb::pCharge) / 100.0f);
+    return v[index];
 }
 
 bool WarbandAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -92,9 +115,10 @@ const juce::String WarbandAudioProcessor::getProgramName (int index)
 
 void WarbandAudioProcessor::prepareToPlay (double sampleRate, int)
 {
-    dsp.prepare (sampleRate);
-    dsp.regenerate (currentSeed);
     {
+        const juce::ScopedLock sl (bankLock);                         // the timer may be taking an enlisted take
+        dsp.prepare (sampleRate);
+        dsp.regenerate (currentSeed);
         // the recruits' rings follow the engine's input ring (its size depends on the rate)
         pendingBank.store (nullptr);
         rebuildBank();
@@ -294,6 +318,13 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     const bool isLicensedNow = licensed.load (std::memory_order_relaxed);
     const float inPkBlk = buffer.getMagnitude (0, n);   // for the link's In Level (before the block is overwritten)
 
+    blockCount.fetch_add (1, std::memory_order_relaxed);
+    const juce::SpinLock::ScopedTryLockType aud (audLock);   // hearing one recruit alone
+    const float* audD = aud.isLocked() && audSound != nullptr ? audSound->data() : nullptr;
+    const int audLen = audD != nullptr ? (int) audSound->size() : 0;
+    const float audStep = 1.0f / (float) juce::jmax (1.0, 0.01 * getSampleRate());
+    const float audCeil = juce::Decibels::decibelsToGain (vv[wb::pCeiling]);
+
     for (int i = 0; i < n; ++i)
     {
         float in[sk::MaxOut] = {};
@@ -313,6 +344,14 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
                 dsp.reset(); dsp.regenerate (currentSeed);
                 for (int k = 0; k < sk::MaxOut; ++k) out[k] = 0.0;
             }
+        }
+
+        if (audD != nullptr || audG > 0.0f)
+        {
+            const bool on = audD != nullptr && audPos < audLen;
+            audG = juce::jlimit (0.0f, 1.0f, audG + (on ? audStep : -audStep));
+            const double a = on ? juce::jlimit (-audCeil, audCeil, audD[audPos++]) : 0.0;
+            for (int k = 0; k < sk::MaxOut; ++k) out[k] = out[k] * (1.0 - audG) + (k < 2 ? a : 0.0);
         }
 
         // bypass crossfade against the input on the same channel, delayed to match
@@ -364,6 +403,7 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         link->target.publish (linkLvlIn, linkLvlOut, nullptr);
     }
 
+    if (audD != nullptr && audPos >= audLen) audSlot.store (-1, std::memory_order_relaxed);   // played to its end
     dsp.outLevel = 0.0;
     {
         const double e = cLL + cRR;
@@ -393,48 +433,218 @@ namespace
     }
 }
 
-bool WarbandAudioProcessor::loadRecruit (int slot, const juce::File& file)
+namespace
 {
-    if (slot < 0) slot = freeRecruitSlot();
-    if (slot < 0) slot = wb::kMaxRecruits - 1;
-    if (! juce::isPositiveAndBelow (slot, wb::kMaxRecruits)) return false;
-    std::unique_ptr<juce::AudioFormatReader> reader (formats().createReaderFor (file));
-    if (reader == nullptr || reader->sampleRate <= 0.0) return false;
-    const int len = (int) juce::jmin<juce::int64> (reader->lengthInSamples, (juce::int64) (wb::kRecruitMaxSeconds * reader->sampleRate));
-    const int nch = (int) juce::jlimit (1u, 2u, reader->numChannels);
-    if (len < 64) return false;
-    juce::AudioBuffer<float> buf (nch, len);
-    reader->read (&buf, 0, len, 0, true, nch > 1);
-    auto r = wb::prepareRecruit (buf.getArrayOfReadPointers(), nch, len, reader->sampleRate, file.getFileNameWithoutExtension().toStdString());
-    if (r.empty()) return false;
-    const juce::ScopedLock sl (bankLock);
-    sounds[(size_t) slot] = std::move (r);
-    ++soundVersion[(size_t) slot];
-    recruitPaths[(size_t) slot] = file.getFullPathName();
-    rebuildBank();
-    return true;
+    // The session keeps a recruit as 16-bit FLAC, at half scale (a levelled sound can peak at +6 dB).
+    juce::MemoryBlock packSound (const wb::RecruitSound& r)
+    {
+        juce::MemoryBlock mb;
+        if (r.empty()) return mb;
+        juce::HeapBlock<int> d (r.data.size());
+        for (size_t i = 0; i < r.data.size(); ++i) d[i] = juce::jlimit (-32767, 32767, (int) std::lround (r.data[i] * 0.5f * 32767.0f)) * 65536;
+        auto stream = std::make_unique<juce::MemoryOutputStream> (mb, false);
+        juce::FlacAudioFormat flac;
+        std::unique_ptr<juce::AudioFormatWriter> w (flac.createWriterFor (stream.get(), 48000.0, 1, 16, {}, 3));   // the true rate is stored beside it
+        if (w == nullptr) return {};
+        stream.release();                                             // the writer owns it now
+        const int* chans[] = { d.get(), nullptr };
+        const bool ok = w->write (chans, (int) r.data.size());
+        w.reset();
+        if (! ok) mb.reset();
+        return mb;
+    }
+
+    std::vector<float> unpackSound (const juce::MemoryBlock& mb)
+    {
+        std::vector<float> out;
+        juce::FlacAudioFormat flac;
+        std::unique_ptr<juce::AudioFormatReader> rd (flac.createReaderFor (new juce::MemoryInputStream (mb, false), true));
+        if (rd == nullptr || rd->lengthInSamples < 64 || rd->lengthInSamples > (juce::int64) (wb::kRecruitMaxSeconds * 400000.0)) return out;
+        const int n = (int) rd->lengthInSamples;
+        juce::HeapBlock<int> d ((size_t) n);
+        int* chans[] = { d.get() };
+        if (! rd->read (chans, 1, 0, n, false)) return out;
+        out.resize ((size_t) n);
+        for (int i = 0; i < n; ++i) out[(size_t) i] = (float) (d[i] / 65536) * (2.0f / 32767.0f);
+        return out;
+    }
 }
 
-int WarbandAudioProcessor::loadRecruits (const juce::StringArray& files)
+// On the worker: one file to a recruit (mono, trimmed, levelled, at most 48 kHz) and its stored form.
+WarbandAudioProcessor::Loaded WarbandAudioProcessor::readFile (const juce::File& file)
 {
-    int n = 0;
+    Loaded l;
+    l.path = file.getFullPathName();
+    const auto name = file.getFileName();
+    if (! file.existsAsFile()) { l.error = name + " is not there any more"; return l; }
+    std::unique_ptr<juce::AudioFormatReader> reader (formats().createReaderFor (file));
+    if (reader == nullptr || reader->sampleRate <= 0.0) { l.error = name + " can't be read: use WAV, AIFF, FLAC, OGG or MP3"; return l; }
+    const auto most = (juce::int64) (wb::kRecruitMaxSeconds * reader->sampleRate);
+    const int len = (int) juce::jmin<juce::int64> (reader->lengthInSamples, most);
+    const int nch = (int) juce::jlimit (1u, 8u, reader->numChannels);
+    if (len < 64) { l.error = name + " is too short"; return l; }
+    juce::AudioBuffer<float> buf (nch, len);
+    if (! reader->read (buf.getArrayOfWritePointers(), nch, 0, len)) { l.error = name + " is damaged"; return l; }
+    if (nch >= 6) buf.clear (3, 0, len);                              // 5.1 and 7.1: not the LFE
+    l.sound = wb::prepareRecruit (buf.getArrayOfReadPointers(), nch, len, reader->sampleRate, file.getFileNameWithoutExtension().toStdString());
+    if (l.sound.empty()) { l.error = name + " is silent"; return l; }
+    if (l.sound.rate > 48000.0) l.sound = wb::resampleRecruit (l.sound, 48000.0);
+    if (reader->lengthInSamples > most) l.remark = name + ": the first 30 s are used";
+    l.packed = packSound (l.sound);
+    return l;
+}
+
+void WarbandAudioProcessor::addRecruits (const juce::StringArray& files, int slot)
+{
+    const int batch = ++loadBatch;
+    int taken = 0;
     for (const auto& f : files)
     {
-        const int slot = freeRecruitSlot();
-        if (slot < 0) break;
-        if (loadRecruit (slot, juce::File (f))) ++n;
+        int k = taken == 0 && juce::isPositiveAndBelow (slot, wb::kMaxRecruits) && ! loadingSlot[(size_t) slot] ? slot : -1;
+        for (int i = 0; k < 0 && i < wb::kMaxRecruits; ++i) if (! hasRecruit (i) && ! loadingSlot[(size_t) i]) k = i;
+        if (k < 0) break;
+        loadingSlot[(size_t) k] = true;
+        ++taken;
+        loader.addJob ([this, k, batch, epoch = loadEpoch, file = juce::File (f)]
+        {
+            auto l = readFile (file);
+            l.slot = k; l.epoch = epoch; l.batch = batch;
+            const juce::ScopedLock sl (loadedLock);
+            loaded.push_back (std::move (l));
+        });
     }
-    return n;
+    if (taken == 0 && files.size() > 0) say ("The roll is full: dismiss a recruit, or drop on the one to replace");
+    else if (taken < files.size()) say (juce::String (taken) + " of " + juce::String (files.size()) + " joined: the roll is full");
+    else if (onRecruitsChanged) onRecruitsChanged();
+}
+
+void WarbandAudioProcessor::placeLoaded()
+{
+    std::vector<Loaded> done;
+    { const juce::ScopedLock sl (loadedLock); done.swap (loaded); }
+    bool changed = false;
+    juce::String note;
+    for (auto& l : done)
+    {
+        if (l.epoch != loadEpoch) continue;                           // asked for before another session was opened
+        loadingSlot[(size_t) l.slot] = false;
+        changed = true;
+        if (l.error.isNotEmpty()) { note = l.error; continue; }
+        if (undoneBatch != l.batch) { undoneBatch = l.batch; pushUndo ({ {}, rollNow() }); }   // one drop, one step
+        if (l.remark.isNotEmpty() && note.isEmpty()) note = l.remark;
+        const juce::ScopedLock sl (bankLock);
+        const auto k = (size_t) l.slot;
+        sounds[k] = std::move (l.sound);
+        ++soundVersion[k];
+        recruitPaths[k] = l.path;
+        packed[k] = std::move (l.packed); packedVersion[k] = soundVersion[k];
+        l.slot = -2;
+    }
+    bool rebuilt = false;
+    for (auto& l : done) if (l.slot == -2 && ! rebuilt) { rebuildBank(); rebuilt = true; }
+    if (note.isNotEmpty()) say (note);
+    else if (changed && ! rebuilt && onRecruitsChanged) onRecruitsChanged();
 }
 
 void WarbandAudioProcessor::removeRecruit (int slot)
 {
-    const juce::ScopedLock sl (bankLock);
     if (! hasRecruit (slot)) return;
-    sounds[(size_t) slot] = wb::RecruitSound {};
+    pushUndo ({ {}, rollNow() });
+    if (auditioning() == slot) auditionRecruit (slot);
+    const auto name = recruitName (slot);
+    {
+        const juce::ScopedLock sl (bankLock);
+        sounds[(size_t) slot] = wb::RecruitSound {};
+        ++soundVersion[(size_t) slot];
+        recruitPaths[(size_t) slot].clear();
+        rebuildBank();
+    }
+    say (name + " dismissed. Undo brings them back");
+}
+
+std::shared_ptr<const WarbandAudioProcessor::Roll> WarbandAudioProcessor::rollNow() const
+{
+    auto roll = std::make_shared<Roll>();
+    const juce::ScopedLock sl (bankLock);
+    for (size_t k = 0; k < (size_t) wb::kMaxRecruits; ++k)
+    {
+        if (sounds[k].empty()) continue;
+        if (shared[k] == nullptr || sharedVersion[k] != soundVersion[k]) { shared[k] = std::make_shared<const wb::RecruitSound> (sounds[k]); sharedVersion[k] = soundVersion[k]; }
+        (*roll)[k] = { shared[k], recruitPaths[k] };
+    }
+    return roll;
+}
+
+void WarbandAudioProcessor::setRoll (const Roll& roll)
+{
+    if (auditioning() >= 0) auditionRecruit (auditioning());
+    const juce::ScopedLock sl (bankLock);
+    for (size_t k = 0; k < (size_t) wb::kMaxRecruits; ++k)
+    {
+        const auto& r = roll[k];
+        if (r.sound != nullptr && shared[k] == r.sound && sharedVersion[k] == soundVersion[k]) continue;   // the same recruit
+        if (r.sound == nullptr && sounds[k].empty()) continue;
+        sounds[k] = r.sound != nullptr ? *r.sound : wb::RecruitSound {};
+        ++soundVersion[k];
+        recruitPaths[k] = r.path;
+        shared[k] = r.sound; sharedVersion[k] = soundVersion[k];
+    }
+    rebuildBank();
+}
+
+void WarbandAudioProcessor::pushUndo (UndoStep step)
+{
+    undoStack.push_back (std::move (step));
+    if (undoStack.size() > 100) undoStack.erase (undoStack.begin());
+    // old rolls hold sounds in memory: the last 12 are kept
+    int rolls = 0;
+    for (auto it = undoStack.rbegin(); it != undoStack.rend(); ++it)
+        if (it->roll != nullptr && ++rolls > 12) { undoStack.erase (undoStack.begin(), it.base()); break; }
+    redoStack.clear();
+}
+
+void WarbandAudioProcessor::clickEnlist()
+{
+    const int e = enlistState();
+    if (e == 1) dsp.cancelEnlist();
+    else if (e == 2) dsp.finishEnlist (! audioRunning());
+    else if (freeRecruitSlot() < 0) say ("The roll is full: dismiss a recruit first");
+    else { recruitNote.clear(); dsp.armEnlist(); }
+}
+
+void WarbandAudioProcessor::placeTake (wb::RecruitSound take)
+{
+    int slot = -1;
+    for (int k = 0; slot < 0 && k < wb::kMaxRecruits; ++k) if (! hasRecruit (k) && ! loadingSlot[(size_t) k]) slot = k;
+    if (slot < 0)
+    {
+        heldTake = std::move (take);
+        say ("The roll is full: your take waits for a free shield");
+        return;
+    }
+    pushUndo ({ {}, rollNow() });
+    const juce::ScopedLock sl (bankLock);
+    sounds[(size_t) slot] = std::move (take);
     ++soundVersion[(size_t) slot];
     recruitPaths[(size_t) slot].clear();
     rebuildBank();
+}
+
+void WarbandAudioProcessor::auditionRecruit (int slot)
+{
+    std::shared_ptr<const std::vector<float>> next;
+    if (slot != audSlot.load() && hasRecruit (slot))
+    {
+        const juce::ScopedLock sl (bankLock);
+        const auto k = (size_t) slot;
+        const double rate = dsp.sampleRate();
+        next = std::make_shared<const std::vector<float>> (std::abs (sounds[k].rate - rate) < 0.5 || rate <= 1000.0 ? sounds[k].data : wb::resampleRecruit (sounds[k], rate).data);
+        recruitNote.clear();
+        if (! audioRunning()) say ("Press play in your host to hear them");
+    }
+    audSlot.store (next != nullptr ? slot : -1);
+    { const juce::SpinLock::ScopedLockType sl (audLock); audSound.swap (next); audPos = 0; }
+    if (onRecruitsChanged) onRecruitsChanged();
 }
 
 // A new bank: a copy of the sounds and fresh rings, handed to the engine at its next block. Old banks are freed by
@@ -448,6 +658,7 @@ void WarbandAudioProcessor::rebuildBank()
     for (size_t k = 0; k < (size_t) wb::kMaxRecruits; ++k)
     {
         const auto& src = sounds[k];
+        b->id[k] = src.empty() ? 0u : (uint32_t) soundVersion[k];
         if (engineRate <= 0.0 || src.empty() || std::abs (src.rate - engineRate) < 0.5) { b->slot[k] = src; continue; }
         if (convertedVersion[k] != soundVersion[k] || convertedRate[k] != engineRate || converted[k].empty())
         {
@@ -472,27 +683,30 @@ void WarbandAudioProcessor::rebuildBank()
 
 void WarbandAudioProcessor::pollRecruits()
 {
+    placeLoaded();
+    const auto bc = blockCount.load();
+    blocksIdle = bc != lastBlockCount ? 0 : juce::jmin (100, blocksIdle + 1);
+    lastBlockCount = bc;
     // Enlist's take becomes a recruit
     if (dsp.enlistState() == 3)
     {
         std::vector<float> take;
-        if (dsp.takeEnlist (take) && ! take.empty())
+        bool got;
+        { const juce::ScopedLock sl (bankLock); got = dsp.takeEnlist (take); }
+        if (got && ! take.empty())
         {
             const float* ch[1] = { take.data() };
             auto r = wb::prepareRecruit (ch, 1, (int) take.size(), dsp.sampleRate(), ("Take " + juce::String (++enlistCount)).toStdString());
-            if (! r.empty())
+            if (r.empty()) say ("Nothing was heard: no take");
+            else
             {
-                const juce::ScopedLock sl (bankLock);
                 r.enlisted = true;
-                int slot = freeRecruitSlot();
-                if (slot < 0) slot = wb::kMaxRecruits - 1;
-                sounds[(size_t) slot] = std::move (r);
-                ++soundVersion[(size_t) slot];
-                recruitPaths[(size_t) slot].clear();
-                rebuildBank();
+                if (r.rate > 48000.0) r = wb::resampleRecruit (r, 48000.0);
+                placeTake (std::move (r));
             }
         }
     }
+    if (! heldTake.empty() && freeRecruitSlot() >= 0 && ! anyLoading()) { auto t = std::move (heldTake); heldTake = wb::RecruitSound {}; placeTake (std::move (t)); }
     // free the banks the engine has moved past
     const juce::ScopedLock sl (bankLock);
     const auto inUse = bankGenInUse.load();
@@ -508,7 +722,10 @@ void WarbandAudioProcessor::applySpace (int index)
                                           { wb::pEchoFb, sp.echoFb }, { wb::pForest, sp.forest }, { wb::pAir, sp.air } };
     for (const auto& kv : set)
         if (auto* p = apvts.getParameter (wb::kParams[kv.first].id))
+        {
+            touched[(size_t) kv.first].store (true);
             p->setValueNotifyingHost (p->convertTo0to1 (kv.second));
+        }
 }
 
 bool WarbandAudioProcessor::copyVoices (std::array<VoiceView, wb::WarbandDsp::NV>& dest) const
@@ -528,12 +745,13 @@ juce::String WarbandAudioProcessor::presetName (int index) const
     return {};
 }
 
-void WarbandAudioProcessor::applyPreset (int index)
+void WarbandAudioProcessor::applyPreset (int index, bool fromWindow)
 {
     if (! juce::isPositiveAndBelow (index, numPresets()))
         return;
     // the last click wins if several come within the dip
     pendingPreset = index;
+    pendingFromWindow = fromWindow;
     presetDip.store (true);
     dipTimer.fn = [this]
     {
@@ -558,10 +776,12 @@ void WarbandAudioProcessor::applyPresetNow (int index)
         if (i == wb::pCeiling)
             continue;
 
+        if (pendingFromWindow) touched[(size_t) i].store (true);
         if (auto* p = apvts.getParameter (wb::kParams[i].id))
             p->setValueNotifyingHost (p->convertTo0to1 (values[i]));
     }
 
+    pendingFromWindow = false;
     if (user)
     {
         // a user preset brings back its own voice personalities too
@@ -685,12 +905,18 @@ juce::AudioProcessorEditor* WarbandAudioProcessor::createEditor()
 
 void WarbandAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
+    // files still being read are part of what is saved
+    if (anyLoading() && juce::MessageManager::existsAndIsCurrentThread())
+    {
+        for (int i = 0; i < 500 && loader.getNumJobs() > 0; ++i) juce::Thread::sleep (10);
+        placeLoaded();
+    }
     apvts.state.setProperty ("preset", isUserPreset (currentPreset.load()) ? -1 : currentPreset.load(), nullptr);
     apvts.state.setProperty ("userPreset", currentUserName, nullptr);
     apvts.state.setProperty ("seed", (int) currentSeed, nullptr);
     auto state = apvts.copyState();
     state.setProperty ("uiScale", uiScale, nullptr);
-    // the recruits travel with the session: 16-bit mono at their own rate, with their names and where they came from
+    // the recruits travel with the session: 16-bit mono FLAC (2.3.0; plain samples before), with their names and where they came from
     juce::ValueTree rec ("RECRUITS");
     const juce::ScopedLock sl (bankLock);
     rec.setProperty ("takes", enlistCount, nullptr);
@@ -698,16 +924,18 @@ void WarbandAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     {
         const auto& r = sounds[(size_t) k];
         if (r.empty()) continue;
-        juce::MemoryBlock mb (r.data.size() * sizeof (juce::int16));
-        auto* d = static_cast<juce::int16*> (mb.getData());
-        for (size_t i = 0; i < r.data.size(); ++i) d[i] = (juce::int16) juce::jlimit (-32767, 32767, (int) std::lround (r.data[i] * 0.5f * 32767.0f));   // stored at half scale: levelled sounds can peak at +6 dB
+        if (packedVersion[(size_t) k] != soundVersion[(size_t) k] || packed[(size_t) k].isEmpty())
+        {
+            packed[(size_t) k] = packSound (r);
+            packedVersion[(size_t) k] = soundVersion[(size_t) k];
+        }
         juce::ValueTree t ("R");
         t.setProperty ("slot", k, nullptr);
         t.setProperty ("name", juce::String (r.name), nullptr);
         t.setProperty ("rate", r.rate, nullptr);
         t.setProperty ("enlisted", r.enlisted, nullptr);
         t.setProperty ("path", recruitPaths[(size_t) k], nullptr);
-        t.setProperty ("pcm", juce::var (mb), nullptr);
+        t.setProperty ("flac", juce::var (packed[(size_t) k]), nullptr);
         rec.appendChild (t, nullptr);
     }
     state.appendChild (rec, nullptr);
@@ -727,7 +955,13 @@ void WarbandAudioProcessor::setStateInformation (const void* data, int sizeInByt
         {
             // 2.0 recruits (a 1.x session has none)
             const juce::ScopedLock sl (bankLock);
+            ++loadEpoch;                                              // files still being read belonged to the old session
+            loadingSlot.fill (false);
+            heldTake = wb::RecruitSound {};
+            // 2.3.0: a sound the plugin already holds is not decoded and converted again (hosts restore a state at every undo)
+            auto before = std::move (sounds);
             for (auto& r : sounds) r = wb::RecruitSound {};
+            const auto versionWas = soundVersion;
             for (auto& v : soundVersion) ++v;
             for (auto& p : recruitPaths) p.clear();
             const auto rec = tree.getChildWithName ("RECRUITS");
@@ -737,12 +971,29 @@ void WarbandAudioProcessor::setStateInformation (const void* data, int sizeInByt
                 for (const auto& t : rec)
                 {
                     const int k = (int) t.getProperty ("slot", -1);
-                    const auto* mb = t.getProperty ("pcm").getBinaryData();
-                    if (! juce::isPositiveAndBelow (k, wb::kMaxRecruits) || mb == nullptr) continue;
+                    if (! juce::isPositiveAndBelow (k, wb::kMaxRecruits)) continue;
                     auto& r = sounds[(size_t) k];
-                    const auto* d = static_cast<const juce::int16*> (mb->getData());
-                    r.data.resize (mb->getSize() / sizeof (juce::int16));
-                    for (size_t i = 0; i < r.data.size(); ++i) r.data[i] = d[i] * (2.0f / 32767.0f);
+                    if (const auto* fl = t.getProperty ("flac").getBinaryData())
+                    {
+                        const auto z = (size_t) k;
+                        if (packedVersion[z] == versionWas[z] && ! before[z].empty() && packed[z] == *fl)
+                        {
+                            r = std::move (before[z]);
+                            soundVersion[z] = versionWas[z];
+                        }
+                        else
+                        {
+                            r.data = unpackSound (*fl);
+                            packed[z] = *fl; packedVersion[z] = soundVersion[z];
+                        }
+                    }
+                    else if (const auto* mb = t.getProperty ("pcm").getBinaryData())   // 2.0 to 2.2
+                    {
+                        const auto* d = static_cast<const juce::int16*> (mb->getData());
+                        r.data.resize (mb->getSize() / sizeof (juce::int16));
+                        for (size_t i = 0; i < r.data.size(); ++i) r.data[i] = d[i] * (2.0f / 32767.0f);
+                    }
+                    if (r.empty()) continue;
                     r.name = t.getProperty ("name", "Recruit").toString().toStdString();
                     r.rate = juce::jlimit (8000.0, 384000.0, (double) t.getProperty ("rate", 48000.0));
                     r.enlisted = (bool) t.getProperty ("enlisted", false);

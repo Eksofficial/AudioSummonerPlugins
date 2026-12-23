@@ -331,23 +331,23 @@ private:
 };
 
 //==============================================================================
-// 2.0: the muster roll: eight shields, one per recruit. Drop voices on it (or anywhere on the window), click an empty
-// shield to pick files, click a filled one's cross to dismiss it. ENLIST captures your next phrase into a free shield.
+// 2.0: the muster roll: eight shields, one per recruit. Drop voices on a shield (or anywhere on the window), click an empty
+// shield to pick files, click a filled one to hear it, its cross to dismiss it. ENLIST captures your next phrase into a free
+// shield. The line beside the title says what is going on (2.3.0). Keyboard: arrows, Return, Delete.
 class WtMusterRoll : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
 {
 public:
     explicit WtMusterRoll (WarbandAudioProcessor& p) : proc (p)
     {
-        setTooltip ("Your recruits: other voices the army speaks with. Drop recordings here or anywhere on the window, "
-                    "click an empty shield to choose files, or ENLIST your next phrase. Each soldier takes one recruit's voice.");
+        setTitle ("The muster roll");
+        setDescription ("Eight recruits. Arrow keys choose a shield, Return fills an empty one or plays a filled one, Delete dismisses.");
+        setWantsKeyboardFocus (true);
+        setTooltip ("Your recruits: other voices the army speaks with. Drop recordings on a shield or anywhere on the window, "
+                    "or click an empty shield to choose files. Click a recruit to hear it alone, right-click for more. Each soldier takes one recruit's voice.");
         addAndMakeVisible (enlist);
-        enlist.setTooltip ("Captures the next phrase on your track (from its first sound to a short pause, up to 12 s) as a new recruit. Click again to stop waiting.");
-        enlist.onClick = [this]
-        {
-            if (proc.enlistState() == 1) proc.cancelEnlist();
-            else if (proc.enlistState() == 0) proc.armEnlist();
-            refresh();
-        };
+        enlist.setTooltip ("Captures the next phrase on your track (from its first sound to a short pause, up to 12 s) as a new recruit, while your host plays. "
+                           "Click again to stop waiting, or to end the take.");
+        enlist.onClick = [this] { proc.clickEnlist(); refresh(); };
         startTimerHz (10);
     }
     ~WtMusterRoll() override { stopTimer(); }
@@ -364,11 +364,11 @@ public:
         g.setColour (wt::brass);
         g.setFont (wt::title (11.0f));
         wt::fitText (g, "THE MUSTER ROLL", 0, 0, 200, 14, juce::Justification::centredLeft);
-        if (proc.recruitCount() == 0)
         {
-            g.setColour (wt::dim);
+            const auto h = hint();
+            g.setColour (noteFresh() ? wt::text : wt::dim);
             g.setFont (wt::sans (9.5f));
-            wt::fitText (g, "drop voices here: each soldier takes one", 130, 0, 250, 14, juce::Justification::centredLeft);
+            wt::fitText (g, h, hintX, 0, getWidth() - hintX, 14, juce::Justification::centredLeft);
         }
         for (int k = 0; k < wb::kMaxRecruits; ++k)
         {
@@ -381,23 +381,24 @@ public:
             sh.lineTo (b.getX(), b.getY() + b.getHeight() * 0.55f);
             sh.closeSubPath();
             const bool has = proc.hasRecruit (k);
-            const bool over = hover == k;
+            const bool over = hover == k || dropOn == k || (hasKeyboardFocus (false) && focus == k);
+            const bool wait = proc.isLoading (k), playing = proc.auditioning() == k;
             if (has)
             {
                 const auto c = wt::recruit (k);
                 g.setColour (wt::light() ? c.withAlpha (0.25f) : c.withMultipliedBrightness (0.45f));
                 g.fillPath (sh);
                 g.setColour (c);
-                g.strokePath (sh, juce::PathStrokeType (over ? 1.8f : 1.2f));
+                g.strokePath (sh, juce::PathStrokeType (playing ? 2.6f : (over ? 1.8f : 1.2f)));
                 g.fillRect (b.getX() + 3.0f, b.getY() + 3.0f, b.getWidth() - 6.0f, 1.6f);
                 g.setColour (wt::light() ? wt::text : juce::Colour (0xfff5eee2));
                 g.setFont (wt::title (12.0f));
                 wt::fitText (g, juce::String (k + 1), b.withTrimmedBottom (b.getHeight() * 0.25f), juce::Justification::centred);
                 g.setColour (wt::text);
                 g.setFont (wt::sans (9.0f));
-                wt::fitText (g, proc.recruitName (k), juce::Rectangle<float> (b.getCentreX() - pitch * 0.5f, b.getBottom() + 1.0f, (float) pitch, 12.0f),
+                wt::fitText (g, wait ? juce::String ("...") : shortName (proc.recruitName (k)), juce::Rectangle<float> (b.getCentreX() - pitch * 0.5f, b.getBottom() + 1.0f, (float) pitch, 12.0f),
                              juce::Justification::centred);
-                if (over)
+                if (hover == k && dropOn < 0)
                 {
                     const auto x = crossBox (k);
                     g.setColour (wt::panel); g.fillEllipse (x);
@@ -410,16 +411,16 @@ public:
             {
                 g.setColour (wt::panel.withAlpha (0.6f));
                 g.fillPath (sh);
-                g.setColour (over || dropping ? wt::brass : wt::line);
+                g.setColour (over || (dropping && dropOn < 0) || wait ? wt::brass : wt::line);
                 const float dash[] = { 3.0f, 2.5f };
                 juce::Path dashed;
                 juce::PathStrokeType (1.0f).createDashedStroke (dashed, sh, dash, 2);
                 g.fillPath (dashed);
-                g.setColour (over || dropping ? wt::brass : wt::dim);
+                g.setColour (over || (dropping && dropOn < 0) || wait ? wt::brass : wt::dim);
                 g.setFont (wt::sans (13.0f));
-                wt::fitText (g, "+", b.withTrimmedBottom (b.getHeight() * 0.25f), juce::Justification::centred);
+                wt::fitText (g, wait ? "..." : "+", b.withTrimmedBottom (b.getHeight() * 0.25f), juce::Justification::centred);
                 g.setFont (wt::sans (9.0f));
-                wt::fitText (g, "drop", juce::Rectangle<float> (b.getCentreX() - pitch * 0.5f, b.getBottom() + 1.0f, (float) pitch, 12.0f), juce::Justification::centred);
+                wt::fitText (g, wait ? "loading" : "drop", juce::Rectangle<float> (b.getCentreX() - pitch * 0.5f, b.getBottom() + 1.0f, (float) pitch, 12.0f), juce::Justification::centred);
             }
         }
     }
@@ -430,25 +431,43 @@ public:
     {
         const int k = shieldAt (e.position);
         if (k < 0) return;
-        if (proc.hasRecruit (k))
+        focus = k;
+        if (! proc.hasRecruit (k)) { if (! proc.isLoading (k)) choose (k); return; }
+        if (e.mods.isPopupMenu())
         {
-            if (crossBox (k).expanded (3.0f).contains (e.position) || e.mods.isPopupMenu()) proc.removeRecruit (k);
+            juce::PopupMenu m;
+            m.addSectionHeader (proc.recruitName (k));
+            m.addItem (1, proc.auditioning() == k ? "Stop" : "Hear it alone");
+            m.addItem (2, "Replace...");
+            m.addItem (3, "Dismiss");
+            juce::Component::SafePointer<WtMusterRoll> self (this);
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (shieldBox (k).toNearestInt())), [self, k] (int res)
+            {
+                if (self == nullptr) return;
+                if (res == 1) self->proc.auditionRecruit (k);
+                else if (res == 2) self->choose (k);
+                else if (res == 3) self->proc.removeRecruit (k);
+            });
             return;
         }
-        chooser = std::make_unique<juce::FileChooser> ("Recruit voices", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
-        juce::Component::SafePointer<WtMusterRoll> self (this);
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
-                              [self, k] (const juce::FileChooser& fc)
-                              {
-                                  if (self == nullptr) return;
-                                  const auto files = fc.getResults();
-                                  if (files.size() == 1) self->proc.loadRecruit (k, files[0]);
-                                  else { juce::StringArray paths; for (auto& f : files) paths.add (f.getFullPathName()); self->proc.loadRecruits (paths); }
-                                  self->repaint();
-                              });
+        if (crossBox (k).expanded (3.0f).contains (e.position)) proc.removeRecruit (k);
+        else proc.auditionRecruit (k);
     }
 
-    void setDropping (bool d) { if (d != dropping) { dropping = d; repaint(); } }
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        const int c = key.getKeyCode();
+        if (c == juce::KeyPress::leftKey || c == juce::KeyPress::rightKey) { focus = juce::jlimit (0, wb::kMaxRecruits - 1, focus + (c == juce::KeyPress::rightKey ? 1 : -1)); repaint(); return true; }
+        if (c == juce::KeyPress::returnKey) { if (proc.hasRecruit (focus)) proc.auditionRecruit (focus); else if (! proc.isLoading (focus)) choose (focus); return true; }
+        if ((c == juce::KeyPress::deleteKey || c == juce::KeyPress::backspaceKey) && proc.hasRecruit (focus)) { proc.removeRecruit (focus); return true; }
+        return false;
+    }
+    void focusGained (FocusChangeType) override { repaint(); }
+    void focusLost (FocusChangeType) override { repaint(); }
+
+    // Which shield a drop at p (in this component) lands on; -1: none in particular
+    int dropTarget (juce::Point<float> p) const { return shieldAt (p); }
+    void setDropping (bool d, int on = -1) { if (d != dropping || on != dropOn) { dropping = d; dropOn = d ? on : -1; repaint(); } }
     void refresh()
     {
         const int e = proc.enlistState();
@@ -458,6 +477,38 @@ public:
     }
 
 private:
+    static constexpr int hintX = 122;
+    bool noteFresh() const { return proc.recruitNote.isNotEmpty() && juce::Time::getMillisecondCounter() - proc.recruitNoteTime < 5000u; }
+    juce::String hint() const
+    {
+        if (dropping && dropOn >= 0) return proc.hasRecruit (dropOn) ? "Replace " + proc.recruitName (dropOn) : "Recruit " + juce::String (dropOn + 1);
+        if (dropping && proc.freeRecruitSlot() < 0) return "The roll is full: drop on the recruit to replace";
+        if (noteFresh()) return proc.recruitNote;
+        const int e = proc.enlistState();
+        if (e != 0 && ! proc.audioRunning()) return e == 1 ? "Press play in your host, then speak" : "Playback stopped: click RECORDING to end the take";
+        if (e == 1) return "Listening: the next phrase joins the roll";
+        if (e == 2) return "Taking your phrase: it ends at a short pause";
+        const int k = hover >= 0 ? hover : (hasKeyboardFocus (false) ? focus : -1);
+        if (k >= 0 && proc.hasRecruit (k)) return proc.recruitName (k) + ", " + juce::String (proc.recruitSeconds (k), 1) + " s. Click to hear it";
+        if (proc.auditioning() >= 0) return "Hearing " + proc.recruitName (proc.auditioning());
+        if (proc.recruitCount() == 0) return "drop voices here: each soldier takes one";
+        return {};
+    }
+    // the start and the end of a long name, which is where files usually differ
+    static juce::String shortName (const juce::String& n) { return n.length() <= 9 ? n : n.substring (0, 3) + ".." + n.substring (n.length() - 4); }
+    void choose (int k)
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Recruit voices", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+        juce::Component::SafePointer<WtMusterRoll> self (this);
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
+                              [self, k] (const juce::FileChooser& fc)
+                              {
+                                  if (self == nullptr) return;
+                                  juce::StringArray paths;
+                                  for (auto& f : fc.getResults()) paths.add (f.getFullPathName());
+                                  if (! paths.isEmpty()) self->proc.addRecruits (paths, k);
+                              });
+    }
     int shieldAt (juce::Point<float> p) const
     {
         for (int k = 0; k < wb::kMaxRecruits; ++k)
@@ -465,13 +516,19 @@ private:
         return -1;
     }
     void setHover (int k) { if (k != hover) { hover = k; setMouseCursor (k >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor); repaint(); } }
-    void timerCallback() override { const int e = proc.enlistState(); if (e != lastEnlist || e != 0) { lastEnlist = e; refresh(); } }
+    void timerCallback() override
+    {
+        const int e = proc.enlistState();
+        const bool busy = e != 0 || noteFresh() || proc.auditioning() >= 0;
+        if (e != lastEnlist || busy || wasBusy) { lastEnlist = e; refresh(); }
+        wasBusy = busy;
+    }
 
     WarbandAudioProcessor& proc;
     WtTextButton enlist { "ENLIST" };
     std::unique_ptr<juce::FileChooser> chooser;
-    int hover = -1, lastEnlist = 0;
-    bool dropping = false;
+    int hover = -1, lastEnlist = 0, focus = 0, dropOn = -1;
+    bool dropping = false, wasBusy = false;
 };
 
 //==============================================================================
@@ -480,16 +537,17 @@ class WarbandAudioProcessorEditor : public juce::Component, public juce::FileDra
 public:
     // 2.0: drop recordings anywhere on the window and they join the muster roll
     bool isInterestedInFileDrag (const juce::StringArray& files) override;
-    void fileDragEnter (const juce::StringArray&, int, int) override { muster.setDropping (true); }
+    void fileDragEnter (const juce::StringArray&, int x, int y) override { muster.setDropping (true, dropShield (x, y)); }
+    void fileDragMove (const juce::StringArray&, int x, int y) override { muster.setDropping (true, dropShield (x, y)); }
     void fileDragExit (const juce::StringArray&) override { muster.setDropping (false); }
-    void filesDropped (const juce::StringArray& files, int, int) override;
+    void filesDropped (const juce::StringArray& files, int x, int y) override;
+    int dropShield (int x, int y) { return muster.dropTarget (muster.getLocalPoint (this, juce::Point<int> (x, y)).toFloat()); }
 
     explicit WarbandAudioProcessorEditor (WarbandAudioProcessor&);
     ~WarbandAudioProcessorEditor() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    void mouseDown (const juce::MouseEvent& e) override;
     bool keyPressed (const juce::KeyPress& k) override;
 
 private:
@@ -519,7 +577,7 @@ private:
     WtTextButton licenseButton { "UNLICENSED - ENTER KEY" };
     sk::help::Button helpButton;
     sk::help::TooltipWindow tooltips { this, 650 };
-    int touchTicks = 0;
+    int quietTicks = 0;
 
     std::array<std::unique_ptr<WtTextButton>, 6> tabs;
     std::array<WtPage, 6> pages;
