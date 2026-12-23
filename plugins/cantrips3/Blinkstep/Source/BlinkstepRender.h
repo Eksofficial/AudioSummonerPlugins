@@ -1,10 +1,10 @@
 #pragma once
 
 // Blinkstep's game exports (plain C++, so the tests can run them): the kept sound rendered through a private engine as
-// finished takes. Each take is a different seed (or, with the Intensity Ladder on, five steps of Intensity); Loop Length
-// makes a seamless loop (the source cycled, the end crossfaded into the start); Keep Length keeps the source's length;
-// Loudness matches every take to a target (BS.1770-4 integrated loudness, then a -1 dB ceiling); Export gives stereo,
-// mono (no movement, L+R folded) or both.
+// finished takes. 4 or 8 takes, each another seed; or the Damage Ladder: one seed at Damage 0, 25, 50, 75 and 100 (the
+// plan is nested, so every step keeps the glitches of the one below). Seamless Loop renders whole bars at the song's
+// tempo (the sound going round, the end crossfaded into the start); otherwise a take is as long as the sound. Loudness
+// matches every take to a target (BS.1770-4 integrated loudness, then a -1 dB ceiling).
 
 #include "BlinkstepDsp.h"
 #include <atomic>
@@ -72,65 +72,84 @@ namespace bks::render
         return cnt ? loud (sum / cnt) : -200.0;
     }
 
-    // One take through a private engine. mono: no movement and L+R folded to both channels.
+    // Where on the disc a take starts: a whole number of sectors, chosen so that the sectors that break first fall inside
+    // the sound, where it is loud (a short sound would otherwise often miss them), and not on its first one.
+    inline int startSector (Dsp& d, const std::vector<float>& src)
+    {
+        const double sec = d.sectorSamples();
+        const int n = std::clamp ((int) std::ceil (src.size() / sec), 1, kSteps);
+        std::array<double, kSteps> loud {}; double most = 1.0e-9;
+        for (size_t i = 0; i < src.size() && (int) (i / sec) < n; ++i) loud[(size_t) (i / sec)] += (double) src[i] * src[i];
+        for (double v : loud) most = std::max (most, v);
+        int best = 0; double top = -1.0;
+        for (int o = 0; o < kSteps; ++o)
+        {
+            double v = 0.0;
+            for (int i = 0; i < n; ++i)
+            {
+                const int r = d.rankOf ((o + i) % kSteps);
+                v += (i == 0 && n > 1 ? -0.8 : 0.1 + 0.9 * std::sqrt (loud[(size_t) i] / most)) * std::pow (0.6, r);
+            }
+            if (v > top + 1.0e-9) { top = v; best = o; }
+        }
+        return best;
+    }
+
+    // One take through a private engine. mono: no throws, and L+R folded to both channels.
     inline bool renderOne (std::vector<float> p, const std::vector<float>& src, double rate, unsigned int seed, double bpm,
-                           bool mono, Take& t, const std::atomic<bool>* cancel, const std::string& drawn = {})
+                           bool mono, Take& t, const std::atomic<bool>* cancel)
     {
         const int srcLen = (int) src.size();
         if (srcLen <= 0) return false;
-        if (mono) { p[(size_t) pWidth] = 0.0f; p[(size_t) pApDepth] = 0.0f; p[(size_t) pAir] = 0.0f; }
-        p[(size_t) pHold] = 0.0f;
-        const double loopS = p[(size_t) pLoopLen];
-        const bool loop = loopS > 0.05;
-        const bool keep = p[(size_t) pKeepLen] > 0.5f;
-        const int N = loop ? (int) (loopS * rate) : srcLen;
-        const int xf = loop ? std::min (N / 2, (int) (0.05 * rate)) : 0;
-        const int extra = loop || keep ? 0 : (int) (4.0 * rate);   // room for a stutter that runs past the sound's end
+        if (! (bpm > 20.0)) bpm = 120.0;
+        if (mono) p[(size_t) pThrow] = 0.0f;
+        p[(size_t) pFreeze] = 0.0f; p[(size_t) pGlitch] = 0.0f;
+        if (std::lround (p[(size_t) pStart]) == sMidi) p[(size_t) pStart] = (float) sClock;   // (no notes in a take)
+        const int bars = kLoopBars[std::clamp ((int) std::lround (p[(size_t) pLoop]), 0, 4)];
+        const bool loop = bars > 0;
+        const int N = loop ? (int) std::llround (bars * 4.0 * 60.0 / bpm * rate) : srcLen;
+        const int xf = loop ? std::min (N / 4, (int) (0.02 * rate)) : 0;
         auto d = std::make_unique<Dsp>();
-        d->prepare (rate); d->regenerate (seed); d->setOutput (sk::OutMode::stereo, 0.0); if (! drawn.empty()) d->loadExtra (drawn); d->setParams (p.data()); d->reset();
+        d->prepare (rate); d->regenerate (seed); d->setOutput (sk::OutMode::stereo, 0.0); d->setTransport (bpm, 0.0, false); d->setParams (p.data()); d->reset();
+        const double sec = d->sectorSamples();
+        const int first = startSector (*d, src);
+        d->reset();
         const int lat = d->getLatencySamples();
-        const int total = N + xf + extra + lat;
-        const int trig = (int) std::lround (p[(size_t) pTrigger]);
-        std::vector<float> L ((size_t) (N + xf + extra)), R ((size_t) (N + xf + extra));
+        // a loop is played once before it is kept, so its start already has a past
+        const int pre = loop ? N : 0, total = pre + N + xf + lat;
+        const double beatsPerSector = sec / rate * bpm / 60.0;
+        std::vector<float> L ((size_t) (N + xf)), R ((size_t) (N + xf));
         double o[8];
         for (int i = 0; i < total; ++i)
         {
             if ((i & 1023) == 0 && cancel != nullptr && cancel->load()) return false;
-            if ((i & 511) == 0) d->setTransport (bpm, (double) i / rate * bpm / 60.0, true);
-            if (i == 0 && (trig == tHand || trig == tMidi)) d->command (cmdStutter);
+            if ((i & 511) == 0) d->setTransport (bpm, first * beatsPerSector + (double) (loop ? i - pre : i) / rate * bpm / 60.0 + (loop ? 64.0 : 0.0) * beatsPerSector, true);
             double x = 0.0;
-            if (loop) x = src[(size_t) (i % srcLen)];
+            if (loop) x = src[(size_t) ((i % N) % srcLen)];
             else if (i < srcLen) x = src[(size_t) i];
             d->process (x, x, o);
-            if (i >= lat)
+            const int j = i - lat - pre;
+            if (j >= 0 && j < N + xf)
             {
-                const size_t j = (size_t) (i - lat);
-                if (mono) { const double m = 0.5 * (o[0] + o[1]); L[j] = R[j] = (float) m; }
-                else { L[j] = (float) o[0]; R[j] = (float) o[1]; }
+                if (mono) L[(size_t) j] = R[(size_t) j] = (float) (0.5 * (o[0] + o[1]));
+                else { L[(size_t) j] = (float) o[0]; R[(size_t) j] = (float) o[1]; }
             }
         }
         if (loop)
         {
-            // the end crossfades into the start (equal power), so the take loops without a seam
+            // what would have come next fades out under the start
             for (int i = 0; i < xf; ++i)
             {
-                const double a = std::sin (0.5 * sk::pi * (i + 0.5) / xf), b = std::cos (0.5 * sk::pi * (i + 0.5) / xf);
-                L[(size_t) i] = (float) (L[(size_t) i] * a + L[(size_t) (N + i)] * b);
-                R[(size_t) i] = (float) (R[(size_t) i] * a + R[(size_t) (N + i)] * b);
+                const double x = (i + 0.5) / xf, a = x * x * (3.0 - 2.0 * x);
+                L[(size_t) i] = (float) (L[(size_t) i] * a + L[(size_t) (N + i)] * (1.0 - a));
+                R[(size_t) i] = (float) (R[(size_t) i] * a + R[(size_t) (N + i)] * (1.0 - a));
             }
             L.resize ((size_t) N); R.resize ((size_t) N);
         }
         else
         {
-            int end = (int) L.size();
-            if (! keep)
-            {
-                const float floor = 1.0e-4f;   // -80 dB
-                while (end > srcLen && std::abs (L[(size_t) (end - 1)]) < floor && std::abs (R[(size_t) (end - 1)]) < floor) --end;
-            }
-            L.resize ((size_t) end); R.resize ((size_t) end);
-            const int fade = std::min (end, (int) (0.005 * rate));
-            for (int i = 0; i < fade; ++i) { const float g = (float) i / (float) fade; L[(size_t) (end - 1 - i)] *= g; R[(size_t) (end - 1 - i)] *= g; }
+            const int fade = std::min (N, (int) (0.005 * rate));
+            for (int i = 0; i < fade; ++i) { const float g = (float) i / (float) fade; L[(size_t) (N - 1 - i)] *= g; R[(size_t) (N - 1 - i)] *= g; }
         }
         t.L = std::move (L); t.R = std::move (R);
         return true;
@@ -163,49 +182,30 @@ namespace bks::render
 
     // Every take the settings ask for. src: the kept sound (mono) at 'rate'.
     inline bool renderTakes (const std::vector<float>& params, const std::vector<float>& src, double rate, unsigned int seed, double bpm,
-                             std::vector<Take>& out, const std::atomic<bool>* cancel = nullptr, const std::string& drawn = {})
+                             std::vector<Take>& out, const std::atomic<bool>* cancel = nullptr)
     {
         if (src.empty() || (int) params.size() < kNumParams) return false;
-        const int exp = std::clamp ((int) std::lround (params[(size_t) pExport]), 0, 2);
-        const bool ladder = params[(size_t) pLadder] > 0.5f;
-        const int loudIx = std::clamp ((int) std::lround (params[(size_t) pLoudness]), 0, 4);
-        const int nTakes = ladder ? 5 : std::clamp ((int) std::lround (params[(size_t) pTakes]), 1, 8);
-        const bool loop = params[(size_t) pLoopLen] > 0.05f;
+        const int kind = std::clamp ((int) std::lround (params[(size_t) pTakeSet]), 0, 2);
+        const int loudIx = std::clamp ((int) std::lround (params[(size_t) pLoud]), 0, 3);
+        const bool ladder = kind == tLadder, mono = params[(size_t) pMono] > 0.5f, loop = params[(size_t) pLoop] > 0.5f;
+        const int n = ladder ? 5 : (kind == tEight ? 8 : 4);
         std::vector<Take> made;
-        for (int k = 0; k < nTakes; ++k)
+        for (int k = 0; k < n; ++k)
         {
             auto p = params;
-            unsigned int sd = seed + (unsigned int) k;
-            if (params[(size_t) pAuto] > 0.5f)
-            {
-                // Hands Off: read the whole sound and choose for this take (Variety makes each take read it differently)
-                const auto c = autop::choiceForTake (src, rate, params.data(), sd * 7919u + 13u);
-                autop::apply (c, p.data(), (int) std::lround (params[(size_t) pMode]));
-                p[(size_t) pAuto] = 0.0f;
-            }
-            std::string label;
-            if (ladder) { p[(size_t) pIntensity] = 25.0f * (float) k; sd = seed; label = "Intensity " + std::to_string (25 * k); }
-            else { char b[8]; std::snprintf (b, sizeof b, "%02d", k + 1); label = b; }
-            for (int m = 0; m < 2; ++m)
-            {
-                const bool mono = m == 1;
-                if ((exp == eStereo && mono) || (exp == eMono && ! mono)) continue;
-                Take t;
-                if (! renderOne (p, src, rate, sd, bpm, mono, t, cancel, drawn)) return false;
-                t.label = label + (exp == eBoth ? (mono ? " Mono" : " Stereo") : "");
-                made.push_back (std::move (t));
-            }
+            Take t;
+            if (ladder) { p[(size_t) pDamage] = 25.0f * (float) k; t.label = "Damage " + std::to_string (25 * k); }
+            else { char b[8]; std::snprintf (b, sizeof b, "%02d", k + 1); t.label = b; }
+            if (! renderOne (p, src, rate, ladder ? seed : seed + (unsigned int) k * 101u, bpm, mono, t, cancel)) return false;
+            if (mono) t.label += " Mono";
+            made.push_back (std::move (t));
         }
-        // loudness: to the target; or, for the ladder with Loudness off, every step to the middle step's loudness
+        // to the target; or, for the ladder As It Is, every step to the middle one
         double target = kLoudTarget[loudIx];
-        bool doMatch = loudIx > 0;
-        if (! doMatch && ladder)
-        {
-            const size_t mid = exp == eBoth ? 4 : 2;
-            if (mid < made.size()) { target = lufs (made[mid].L, made[mid].R, rate); doMatch = target > -150.0; }
-        }
-        if (doMatch) for (auto& t : made) matchLoudness (t, rate, target, loop);
+        bool match = loudIx > 0;
+        if (! match && ladder) { target = lufs (made[2].L, made[2].R, rate); match = target > -150.0; }
+        if (match) for (auto& t : made) matchLoudness (t, rate, target, loop);
         out = std::move (made);
-        return ! out.empty();
+        return true;
     }
 }

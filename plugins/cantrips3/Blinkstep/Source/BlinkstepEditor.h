@@ -2,104 +2,85 @@
 
 #include "BlinkstepProcessor.h"
 #include "BlinkstepRender.h"
-#include "SkUI.h"
-#include "SkRite.h"
+#include "SkRite2.h"
 #include "SkRiteSound.h"
 #include <array>
 #include <atomic>
 #include <vector>
 
 //==============================================================================
-// The plate of the wide Hand (860 x 212): the room seen from above, you in the middle and ahead at the top. Each repeat
-// (or each open gate step) lights a spark where it threw the sound; the bright dot is where it is now. A ring round the
-// room fills as Build runs; in Gate mode the steps of the pattern sit round the room, lit as they play. Drop a sound
-// file on the room to keep it for the game exports. Left: the Trigger and Colour (Pattern in Gate mode) lists and three
-// rows, STUTTER NOW and GATE. Right: the Slice list (Rate in Gate mode), the export chip, ARM INPUT and LADDER.
-class BlinkstepMap : public sk::ui::MapBase, public juce::FileDragAndDropTarget
+// The screen: the buffer as a disc of 16 sectors, turning in time under a fixed picture. What came out is written round it as it plays,
+// in the colour of the failure that broke it; the rim shows the sectors that will break this turn. The laser is where the sound is read
+// from: when it skips, drags or runs back you see it leave the write mark and leap across the disc. Outside the rim a spark shows where
+// round you the sound was thrown. The hub names the failure. Drop a sound on it for the takes.
+class BlinkstepStage : public juce::Component, public juce::SettableTooltipClient, public juce::FileDragAndDropTarget
 {
 public:
-    explicit BlinkstepMap (BlinkstepProcessor& p);
+    explicit BlinkstepStage (BlinkstepProcessor& p);
+
+    bool isInterestedInFileDrag (const juce::StringArray& files) override { return sk::rite::wantsAudio (files); }
+    void filesDropped (const juce::StringArray& files, int x, int y) override;
+    void fileDragEnter (const juce::StringArray&, int, int) override { dropping = true; }
+    void fileDragExit (const juce::StringArray&) override { dropping = false; }
 
     void paint (juce::Graphics& g) override;
-    bool isInterestedInFileDrag (const juce::StringArray& files) override;
-    void fileDragEnter (const juce::StringArray&, int, int) override { dropping = true; repaint(); }
-    void fileDragExit (const juce::StringArray&) override { dropping = false; repaint(); }
-    void filesDropped (const juce::StringArray& files, int x, int y) override;
+    void update();   // from the editor's timer (30 a second)
 
-    const bks::Dsp::View& currentView() const { return view; }
-    bool hasView() const { return haveView; }
-    std::function<void (const juce::File&)> onFile;
-    std::function<void (int, float)> setParam;   // the editor's: sets a parameter now (a gesture to the host)
-    std::string drawnText() const;               // the drawn pattern and path as the engine saves them (for the game takes)
     void mouseDown (const juce::MouseEvent& e) override;
-    void mouseDrag (const juce::MouseEvent& e) override;
-    void mouseUp (const juce::MouseEvent& e) override;
-    void mouseDoubleClick (const juce::MouseEvent& e) override;
-    void mouseMove (const juce::MouseEvent& e) override;
-    void mouseExit (const juce::MouseEvent&) override { hoverAt = { -1000.0f, -1000.0f }; }
-    juce::String message;   // a line under the room (a file loaded, or why not)
-    int messageTicks = 0;
+
+    std::function<void (const juce::File&)> onFile;
+    std::function<void()> onSeedBack;
+    bool canGoBack = false;
+    bks::Dsp::View view {};
+    bool haveView = false;
 
 private:
-    void tick() override;
-    static constexpr float kCx = 520.0f, kCy = 106.0f, kR = 62.0f;   // the room: radius 62 px is distance 1 (the sound can go to 1.6)
-    // drawing on the room: in Stutter mode (or with Alt) click to put a place on the path, drag one to move it, right-click to take it away;
-    // in Gate mode drag round the room to set each step's level (further out = more open), right-drag to close steps
-    void roseEdit (juce::Point<float> p, bool rest);
-    void pathEdit (const juce::MouseEvent& e, bool down);
-    int nearestPoint (juce::Point<float> p, float within) const;
-    juce::Point<float> toPx (float az, float dist) const { return { kCx + std::sin (az) * dist * kR, kCy - std::cos (az) * dist * kR }; }
+    struct Shard { float x = 0, y = 0, vx = 0, vy = 0, w = 2, h = 1, life = 0; int fam = 0; };
+    static constexpr float kCx = 157.0f, kCy = 139.0f, kHub = 47.0f, kIn = 52.0f, kOut = 100.0f, kRim = 107.0f, kThrow = 122.0f;
+    static juce::Point<float> at (float turn, float r) { const float a = turn * juce::MathConstants<float>::twoPi; return { kCx + std::sin (a) * r, kCy - std::cos (a) * r }; }
+    static int mainFam (int bits) { return bits & 1 ? 0 : bits & 2 ? 1 : bits & 4 ? 2 : bits & 8 ? 3 : -1; }
+    void drawHub (juce::Graphics& g);
 
     BlinkstepProcessor& typed;
-    bks::Dsp::View view {};
-    bool haveView = false, dropping = false;
-    std::array<float, bks::Dsp::kEvents> sparkAge {};
-    int lastEvents = 0, lastEventsSeen = 0;
-    float levelSm = 0.0f;
-    juce::Image card;
-    // motion: a comet behind the sound, a ring where each repeat lands, embers thrown off, spokes that kick when their step plays,
-    // a sweep round the room in Gate mode, ripples where you draw, and a slow breath from the middle
-    struct Ember { float x, y, vx, vy, life, size, hue; };
-    struct Ripple { float x, y, age, big; };
-    std::vector<Ember> embers; std::vector<Ripple> ripples;
-    std::array<juce::Point<float>, 56> trail {}; int trailHead = 0, trailCount = 0;
-    std::array<float, 32> kick {}; std::array<float, 8> ptPulse {};
-    int lastStepSeen = -1; float sweepAng = 0.0f, animT = 0.0f, hoverStep = -1.0f; juce::Point<float> hoverAt { -1000.0f, -1000.0f };
-    juce::Random rng;
-    float rnd() { return rng.nextFloat(); }
-    void burst (juce::Point<float> p, int n, float speed);
-    int dragPt = -1, lastStep = -1, editKind = 0;   // editKind: 1 path, 2 rose
-    std::array<std::uint8_t, bks::Dsp::kMaxSteps> lvl {};
-    int nPts = 0; std::array<float, bks::Dsp::kMaxPts> pAz {}, pDist {};
+    std::array<std::array<float, 2>, 26> trail {};      // the read head's last places: turn, and how far it is from the write mark
+    std::array<Shard, 90> shards {};
+    std::array<float, bks::kSteps> glowS {};            // each sector's rim, easing in and out
+    float jolt = 0.0f, joltDir = 1.0f, spark = 0.0f, sparkAz = 0.0f;
+    int head = 0, lastJumps = 0, nextShard = 0;
+    juce::String name, shownName; int nameHold = 0, nameFam = -1;
+    bool dropping = false;
+    juce::Random rnd { 11 };
 };
 
 //==============================================================================
-class BlinkstepEditor : public sk::ui::Editor
+class BlinkstepEditor : public sk::rite2::Editor
 {
 public:
     explicit BlinkstepEditor (BlinkstepProcessor& p);
     ~BlinkstepEditor() override;
+    void resized() override;
+
+protected:
+    void tick() override;
+    void status (juce::String& s) override;
+    void footer (juce::String& left, juce::String& right) override;
 
 private:
-    void tick() override;
-    void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
-    void setParamNow (int param, float value);
-    void shapesMenu();
+    void say (const juce::String& s) { msg = s; msgTicks = 60; }
+    void newSeed();
+    void lastSeed();
 
     BlinkstepProcessor& typed;
-    BlinkstepMap map;
-    std::atomic<double> hostBpm { 120.0 };   // (before 'set': the takes render at the host's tempo)
+    BlinkstepStage stage;
+    std::atomic<double> takeBpm { 120.0 };              // (before 'set': the takes render at the song's tempo)
     sk::rite::SoundBox<BlinkstepProcessor> sound;
     sk::rite::TakeSet<BlinkstepProcessor> set;
     sk::rite::DragSet chip;
-    juce::CriticalSection drawnLock; std::string drawnShared;   // the map's drawn data for the takes' render thread
+    sk::rite::RiteButton armButton { "Arm" };
+    sk::rite2::Pill *seedPill = nullptr, *keepPill = nullptr, *freezePill = nullptr, *glitchPill = nullptr;
+    std::vector<unsigned int> seeds;                    // the seeds NEW SEED replaced, to go back to
+    bool glitchDown = false;
     int lastCaptures = -1;
-
-    sk::ui::TextButton *gateButton = nullptr, *armButton = nullptr, *ladderButton = nullptr, *holdButton = nullptr, *autoButton = nullptr;
-    sk::ui::Row *autoAmtRow = nullptr, *autoVarRow = nullptr;
-    std::vector<juce::Component*> stutterPlate, gatePlate;      // shown in one mode each
-    sk::ui::Row *everyRow = nullptr, *everyMsRow = nullptr, *sensRow = nullptr;   // the trigger's own row, one at a time
-    std::vector<sk::ui::Row*> stutterRows, gateRows;             // card I: the stutter's rows, or the gate's in the same places
-    sk::ui::Row *buildCurveRow = nullptr, *sliceMsRow = nullptr, *gateHzRow = nullptr, *apRateRow = nullptr, *buildTimeRow = nullptr, *buildEndRow = nullptr,
-                *followToRow = nullptr, *takesRow = nullptr, *pitchModeRow = nullptr, *dryRow = nullptr;
+    juce::String msg;
+    int msgTicks = 0;
 };
