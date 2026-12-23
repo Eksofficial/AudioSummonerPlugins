@@ -1941,7 +1941,9 @@ void AshesEditor::tick()
     if (freezeButton != nullptr && freezeButton->getToggleState() != v.freeze) freezeButton->setToggleState (v.freeze, juce::dontSendNotification);
 
     if (map.mirrors != nullptr && map.mirrors->isVisible() != imagePage) showImagePage (imagePage);
-    if (imageButton != nullptr && imageButton->getToggleState() != v.imageOn) { imageButton->setToggleState (v.imageOn, juce::dontSendNotification); imageButton->setButtonText (v.imageOn ? "ON" : "OFF"); }
+    const bool imageOn = proc.getParam (pImage) > 0.5f;
+    if (imageButton != nullptr && (imageButton->getToggleState() != imageOn || (imageButton->getButtonText() == "ON") != imageOn))
+    { imageButton->setToggleState (imageOn, juce::dontSendNotification); imageButton->setButtonText (imageOn ? "ON" : "OFF"); }
     const bool holdOn = proc.getParam (pImgFreeze) > 0.5f;
     if (holdButton != nullptr && holdButton->getToggleState() != holdOn) holdButton->setToggleState (holdOn, juce::dontSendNotification);
     if (rowSlice != nullptr) rowSlice->setDimmed (choiceOf (proc, pImgClock) != icFree, "Clock on Free");
