@@ -175,6 +175,7 @@ namespace cnc
     {
         double sr = 48000; int over = 2, driveOver = 2, filterOver = 2; int tickSamples = 16; float fadeStep = 0.03f;
         const State* st = nullptr; const Schedule* sch = nullptr; const float* host = nullptr; ModShared mod;
+        ModShared modMid;      // mod as it stood after the first of a block's two ticks: a note's first tick reads this one, its second reads mod, so nothing shared moves in steps of 32
         SpiritPool pool; FilterPool filters; LinePool lines; std::array<Held*, kLayers> layer {}; LayerData none;
         bool surround = false;
         std::array<bool, kLayers> mute {};
@@ -367,7 +368,7 @@ namespace cnc
             auto v = [this] (int c) { return mod.value (c); };
             for (int p = 0; p < parts; ++p)
             {
-                mod.tick (s.mod, st, s.host, s.tickSamples);
+                mod.tick (p + 1 < parts ? s.modMid : s.mod, st, s.host, s.tickSamples);
                 if (p == 0)
                 {
                     const float dr = v (glob (uDrift)) * 0.01f, q = driftT * driftT * (3 - 2 * driftT);

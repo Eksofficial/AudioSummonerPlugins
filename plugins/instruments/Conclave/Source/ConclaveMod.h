@@ -9,6 +9,8 @@
 //   So `both` alone decides whether a row pushes one way or both: the window should tick it when an LFO, random or key is dropped on a dial.
 //   via runs 0..1 (two-sided sources again (s + 1) / 2, then its curve); viaDepth 100 = all of it, 0 = the via does nothing.
 //   Row units: low, high, offset, viaDepth in %, bend -1..1, rise and fall in seconds (95 % of the way there).
+//   Row::shared: one rise and fall for all notes instead of one per note. The newest note steers it, it carries on from note to note, and every note hears the same value.
+//   Without a rise or a fall there is nothing to share and each note keeps its own value. When the newest note is gone the next newest takes over.
 // Rows add up in the control's normalised space (0..1 along the dial) and are clipped there. A row can aim at any control, also at a modulator's own dials and at another row's amount;
 // those take effect one tick later. Rate of shared LFOs, and random and steps when shared, cannot differ per voice and take no rows.
 // Drawn envelopes (2 to 8 points): the last point is the end of the release, the one before it is where a held note waits. The way there takes Attack + Hold + Decay, the last stretch Release.
@@ -17,7 +19,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <type_traits>
 
 namespace cnc
 {
@@ -40,17 +41,20 @@ namespace cnc
         }
         inline float sine (double ph) { float x = (float) (ph - std::floor (ph + 0.5)); x = x > 0.25f ? 0.5f - x : x < -0.25f ? -0.5f - x : x; const float z = x * x; return x * (6.28318531f + z * (-41.3417023f + z * (81.6052492f + z * (-76.7058597f + z * 42.0586940f)))); }
         inline bool twoSided (int s, const State& st) { return s == mKey || (s >= mLfo1 && s < mSeq1) || (s >= mSeq1 && s < mLayer1 && st.get (seqS (s - mSeq1, qBoth)) > 0.5f); }
-        // A row may carry the engine its target belongs to (`engine`, -1 = any). Row has no such field yet: this reads it when it appears.
-        template <class R, class = void> struct RowEngine { static int of (const R&) { return -1; } };
-        template <class R> struct RowEngine<R, std::void_t<decltype (std::declval<const R&>().engine)>> { static int of (const R& r) { return (int) r.engine; } };
-        template <class R> bool rowLives (const R& r, const State& st)   // does the target exist with the engine that is loaded?
+        inline bool rowLives (const Row& r, const State& st)   // does the target exist with the engine that is loaded?
         {
             if (! (r.source > 0 && r.source < kSources && r.dest >= 0 && r.dest < kNumControls)) return false;
             int l = -1; if (r.dest < pFilters) { if ((r.dest - pLayers) % kLayerP < kDials) l = (r.dest - pLayers) / kLayerP; }
             else if (r.dest >= sLayers && r.dest < sFilters) { const int k = (r.dest - sLayers) % kLayerS; if (k >= sOpt && k < sOpt + kOpts) l = (r.dest - sLayers) / kLayerS; }
             if (l < 0) return true;
-            const int e = (int) st.get (layerS (l, sEngine)), want = RowEngine<R>::of (r); return e != eEmpty && (want < 0 || want == e);
+            const int e = (int) st.get (layerS (l, sEngine)); return e != eEmpty && (r.engine < 0 || r.engine == e);   // engine: the one the row was made for, -1 = any
         }
+    }
+
+    namespace md
+    {
+        inline bool smoothsTogether (const Row& w) { return w.shared && (w.rise > 0.0005f || w.fall > 0.0005f); }
+        inline float glide (float y, float to, const Row& w, float dt) { const float T = to > y ? w.rise : w.fall; return T > 0.0005f ? y + (to - y) * (1 - std::exp (-3 * dt / T)) : to; }   // 95 % of the way after the time
     }
 
     // ---------------------------------------------------------------- envelopes
@@ -219,7 +223,7 @@ namespace cnc
         double sr = 48000, bpm = 120, ppq = 0; bool playing = false; float wheel = 0, press[16] = {}, slide[16] = {}, layerLevel[8] = {};   // 0..1; press and slide by channel - 1; layerLevel: peaks (see ModVoice::setLayerLevels)
 
         void prepare (double s) { sr = s; restart(); std::memset (slot, -1, sizeof slot); numSlots = numRows = 0; ++version; }
-        void restart() { ppq = beat = 0; freeSec = 0; located = playing = false; runs = 0; for (auto& l : lfo) l.start(); for (double& p : lfoPh) p = 0; rndPos[0] = rndPos[1] = 0; seqOut[0] = seqOut[1] = 0; }
+        void restart() { ppq = beat = 0; freeSec = 0; located = playing = false; runs = 0; for (auto& l : lfo) l.start(); for (double& p : lfoPh) p = 0; rndPos[0] = rndPos[1] = 0; seqOut[0] = seqOut[1] = 0; std::memset (sharedY, 0, sizeof sharedY); std::memset (sharedTo, 0, sizeof sharedTo); owner = 0; quiet = 0; }
         // The host's position at the next tick. Small disagreements (under 0.005 beats) are ignored, so the host's block size changes nothing; anything larger is a jump.
         void setTransport (double newBpm, double newPpq, bool play)
         {
@@ -246,8 +250,14 @@ namespace cnc
                 seqOut[n] = md::stepsAt (st, n, beat, salt, seqStep[n]);
             }
             located = false; buildRows (st);
+            if (++quiet > 8) owner = 0;   // the note that steered has stopped ticking: any other may take over
+            for (int i = 0; i < numRows; ++i) { const int r = rows[i]; const Row& w = st.row[(size_t) r]; if (md::smoothsTogether (w)) sharedY[r] = md::glide (sharedY[r], sharedTo[r], w, (float) dt); }
         }
         void fillView (View& v) const { v.seqStep = { seqStep[0], seqStep[1] }; }
+
+        // Rows with one smoothing for all: where they are and where the newest note wants them. Written by the voices' ticks, on the same thread.
+        float sharedY[kRows] = {}; mutable float sharedTo[kRows] = {}; mutable std::uint32_t claims = 0, owner = 0; mutable int quiet = 0;
+        bool steers (std::uint32_t id) const { if (id < owner) return false; owner = id; quiet = 0; return true; }
 
         // the rows that live now, and a short number for each control they reach
         int numRows = 0, numSlots = 0; std::uint32_t version = 0, salt = 0; std::uint8_t rows[kRows] = {}; std::int8_t slot[kNumControls]; std::int16_t dest[kRows] = {};
@@ -258,6 +268,7 @@ namespace cnc
             std::uint8_t r[kRows]; int n = 0; bool same = true; for (int i = 0; i < kRows; ++i) { const auto& q = st.row[(size_t) i]; if (q.on && md::rowLives (q, st)) { if (n >= numRows || rows[n] != i || cache[n] != q.dest) same = false; r[n++] = (std::uint8_t) i; } }
             if (same && n == numRows) return;
             for (int s = 0; s < numSlots; ++s) slot[dest[s]] = -1;
+            { bool live[kRows] = {}; for (int i = 0; i < n; ++i) live[r[i]] = true; for (int i = 0; i < kRows; ++i) if (! live[i]) sharedY[i] = sharedTo[i] = 0; }
             numSlots = 0; numRows = n; for (int i = 0; i < n; ++i) { rows[i] = r[i]; const auto d = st.row[r[i]].dest; cache[i] = d; if (slot[d] < 0) { dest[numSlots] = d; slot[d] = (std::int8_t) numSlots++; } }
             ++version;
         }
@@ -311,11 +322,12 @@ namespace cnc
             for (int l = 0; l < 8; ++l) { const float x = std::min (1.0f, 4 * std::fabs (ownLevels ? own[l] : m.layerLevel[l])); level[l] += (x - level[l]) * (x > level[l] ? up : down); if (level[l] < 1.0e-6f) level[l] = 0; srcV[mLayer1 + l] = level[l]; }
             for (int k = 0; k < 8; ++k) srcV[mMacro1 + k] = md::clip01 (value (pMacros + k) * 0.01f);
 
-            float sum[kRows] = {};
+            if (fresh) id = ++m.claims;
+            const bool steers = m.steers (id); float sum[kRows] = {};
             for (int i = 0; i < m.numRows; ++i)
             {
                 const int r = m.rows[i]; const Row& w = state.row[(size_t) r]; const float t = shape (w, state); float& y = rowY[r];
-                const float T = t > y ? w.rise : w.fall; y = T > 0.0005f ? y + (t - y) * (1 - std::exp (-3 * (float) dt / T)) : t;
+                if (md::smoothsTogether (w)) { if (steers) m.sharedTo[r] = t; y = m.sharedY[r]; } else y = md::glide (y, t, w, (float) dt);
                 rowOut[r] = y * value (pRows + r) * 0.01f; sum[slot[w.dest]] += rowOut[r];
             }
             for (int i = 0; i < numSlots; ++i)
@@ -359,7 +371,7 @@ namespace cnc
             if (w.via > 0 && w.via < kSources) { float g = srcV[w.via]; if (md::twoSided (w.via, state)) g = 0.5f * (g + 1); g = md::clip01 (g); if (w.viaCurve.n > 0) g = md::curveAt (w.viaCurve, g); u *= 1 + (g - 1) * md::clip01 (w.viaDepth * 0.01f); }
             return u;
         }
-        double sr = 48000, seqBeat = 0; const State* st = nullptr; const float* host = nullptr; NoteInfo note; std::uint32_t seed = 0, version = 0;
+        double sr = 48000, seqBeat = 0; const State* st = nullptr; const float* host = nullptr; NoteInfo note; std::uint32_t seed = 0, version = 0, id = 0;
         Env env[3]; md::Lfo lfo[6]; bool running = false, fresh = true, envStart = false, held = false, ownLevels = false; int channel = 0, coefFor = -1, numSlots = 0, seqStep[2] = { -1, -1 };
         float keyPress = 0, amp = 0, up = 1, down = 1, own[8] = {}, level[8] = {}, srcV[kSources] = {}, rowY[kRows] = {}, rowOut[kRows] = {}, val[kRows] = {}, live[kRows] = {}, off[kRows] = {}, baseWas[kRows] = {}, baseN[kRows] = {};
         std::int8_t slot[kNumControls]; std::int16_t dest[kRows] = {};

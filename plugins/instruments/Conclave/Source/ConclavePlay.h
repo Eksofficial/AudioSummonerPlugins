@@ -200,7 +200,8 @@ namespace cnc
         void freeStart (std::int64_t t) { shift = beatAt (t); kNext = origin = 0; playedStep = kNone; idle = false; firstStep = true; lastBar = -1; }
 
         // ---------------- notes out
-        void emit (std::int64_t t, const Out& o) { if (nOut < kOut) outQ[(size_t) nOut++] = { t, o }; }
+        // Events leave in the order they were made, however few fit into a block: a late note-off still comes before the next note-on of its key. When it is nearly full, controllers give way first, then note-ons and the pedal; the last places are for note-offs.
+        void emit (std::int64_t t, const Out& o) { const bool pedal = o.type == 4 && o.note == 64; if (nOut < (o.type < 4 ? kOut : kOut - kSound - 64 - (pedal ? 0 : 512))) outQ[(size_t) nOut++] = { t, o }; }
         bool room() const { return nOut < kOut - kSound - 64 && nSound < kSound; }   // a note-on is only sent while there is room for every note-off
         void endOne (int i, std::int64_t t) { const Sound q = sound[(size_t) i]; for (int j = i; j + 1 < nSound; ++j) sound[(size_t) j] = sound[(size_t) j + 1]; --nSound; emit (t, { 2, q.ch, q.note, 0, 0, q.mask, false, 0 }); }
         void endDue (std::int64_t t) { for (int i = 0; i < nSound;) if (sound[(size_t) i].off <= t) endOne (i, t); else ++i; }

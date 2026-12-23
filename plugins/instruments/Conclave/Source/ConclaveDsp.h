@@ -328,9 +328,9 @@ namespace cnc
                 case 1: noteOn (e, ch); break;
                 case 2: noteOff (e.note, ch); break;
                 case 3: nHeld = 0; fx.allNotesOff(); for (auto& v : voices) if (v.active) v.release(); break;
-                case 4: if (e.note == 1) s.mod.wheel = e.velocity; else if (e.note == 74) s.mod.slide[ch - 1] = e.velocity; break;
+                case 4: if (e.note == 1) s.mod.wheel = s.modMid.wheel = e.velocity; else if (e.note == 74) s.mod.slide[ch - 1] = s.modMid.slide[ch - 1] = e.velocity; break;
                 case 5: bendRaw[ch] = std::max (-1.0f, std::min (1.0f, e.velocity)); mpeSetup(); break;
-                case 6: s.mod.press[ch - 1] = e.velocity; break;
+                case 6: s.mod.press[ch - 1] = s.modMid.press[ch - 1] = e.velocity; break;
                 case 7: for (auto& v : voices) if (v.active && ! v.ghost && v.note == e.note && v.ch == ch) v.mod.setPress (e.velocity); break;
                 default: break;
             }
@@ -413,7 +413,7 @@ namespace cnc
             for (int k = 0; k < kTies; ++k) { const auto& t = s.sch->tie[(size_t) k]; if (t.used() && st.get (tieS (k, zNotes)) > 0.5f) s.wantAll[t.from] = true; }
             for (int l = 0; l < kLayers; ++l) s.mod.layerLevel[l] = 0;
             for (const auto& v : voices) if (v.active) for (int l = 0; l < kLayers; ++l) s.mod.layerLevel[l] = std::max (s.mod.layerLevel[l], v.layer[(size_t) l].level);
-            for (int p = 0; p < kBlock / s.tickSamples; ++p) s.mod.tick (st, s.host, s.tickSamples);
+            for (int p = kBlock / s.tickSamples; --p >= 0;) { s.mod.tick (st, s.host, s.tickSamples); if (p > 0) s.modMid = s.mod; }
 
             // ---- the events of the 32 samples just past, through the players
             players.setTransport (bpmBlock, ppqBlock, playBlock);

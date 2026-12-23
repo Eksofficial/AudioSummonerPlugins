@@ -340,7 +340,7 @@ namespace cnc
             const double force = clampv (b.dial[1] * 0.01f, 0.0f, 1.0f), speed = clampv (b.dial[2], 1.0f, 100.0f), rosin = std::pow (clampv (b.dial[3] * 0.01f, 0.0f, 1.0f), 2.5f), buzz = clampv (b.dial[9] * 0.01f, 0.0f, 1.0f);
             const bool on = ! released && ! choked && bowT != 0.0;
             // a faster bow needs more force to hold the string
-            const double grip = 0.55 * std::pow (11.0, force) * clampv (std::pow (200.0 / noteHz, 0.2), 0.9, 1.6) * clampv (std::pow (speed / 20.0, -0.3), 0.6, 1.6) * (0.8 + 0.3 * bowVel) * clampv (std::sqrt (0.12 / std::max (0.02, cur[0])), 0.7, 2.2);
+            const double grip = 0.70 * std::pow (22.0, force) * clampv (std::pow (200.0 / noteHz, 0.2), 0.9, 1.6) * clampv (std::pow (speed / 20.0, -0.3), 0.6, 1.6) * (0.8 + 0.3 * bowVel) * clampv (std::pow (0.12 / std::max (0.02, cur[0]), 1.2), 0.6, 5.0);
             const double onA = 1.0 - std::exp (-1.0 / ((bowUp ? 0.09 : 0.03) * (1.25 - 0.5 * bowVel) * R)), offA = 1.0 - std::exp (-1.0 / (0.018 * R));
             const double rough = (0.03 + 0.5 * rosin * rosin + 0.12 * rosin), steep = 2.5 + 3.0 * std::min (1.0, 0.35 + rosin);
             const double loud = 0.040 * (noteHz < 60.0 ? std::pow (60.0 / std::max (30.0, noteHz), 0.12) : 1.0) * std::pow (10.0, 0.075 * std::max (0.0, std::abs (std::log2 (noteHz / 185.0)) - 1.0)) * std::pow (speed / 20.0, 0.35) * std::pow (std::max (0.02, bowVel), 1.1) * (two ? 0.72 : 1.0) * (0.85 + 0.3 * force);

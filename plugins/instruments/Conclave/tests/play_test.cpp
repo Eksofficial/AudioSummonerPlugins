@@ -88,6 +88,21 @@ static void known()
     yes ("an empty pattern gives no file", [&] { for (auto& x : s.pattern[2].step) x.length = 0; return Players::patternMidi (s, nullptr, 2).empty(); }());
 }
 
+static void tinyCap()   // far more events than fit: late, but in order, and no off is overtaken by the next on of its key
+{
+    State s; s.set (glob (uArpOn), 1); s.set (glob (uArpRate), 0); s.set (glob (uArpOrder), 5); s.set (glob (uArpGate), 100); std::vector<Cmd> c { { 0, 1, 0, 0, 0, 0.0 } }; for (int i = 0; i < 12; ++i) c.push_back ({ 0, 0, 1, 40 + 3 * i, 100, 1 }); for (int i = 0; i < 12; ++i) c.push_back ({ 48000, 0, 2, 40 + 3 * i, 0, 1 });
+    const Run a = play (s, c, 300000, 64, 48000); balanced (a, "many events", 0); yes ("the same keys again and again", ons (a).size() == 32 * 12,   // 2 beats of 1/64, 12 keys
+         (double) ons (a).size());
+    for (int cap : { 1, 2, 3, 7 }) { const Run b = play (s, c, 300000, 64, 48000, cap); balanced (b, "tiny list", cap); bool same = a.ev.size() == b.ev.size(); long worst = 0; for (size_t i = 0; same && i < a.ev.size(); ++i) { same = a.ev[i].type == b.ev[i].type && a.ev[i].note == b.ev[i].note && b.ev[i].t >= a.ev[i].t; worst = std::max (worst, b.ev[i].t - a.ev[i].t); } yes ("tiny list: the same events in the same order", same, cap); std::printf ("event list of %d: at most %ld samples late\n", cap, worst); }
+    // a flood of controllers in between must not push a note-off out
+    std::vector<Cmd> f = c; for (int i = 0; i < 40000; ++i) f.push_back ({ 100 + i * 5 / 4, 0, 4, 11, i & 127, 1.0 }); std::stable_sort (f.begin(), f.end(), [] (const Cmd& x, const Cmd& y) { return x.t < y.t; });
+    f.push_back ({ 60000, 0, 4, 64, 127, 1.0 }); f.push_back ({ 60064, 0, 4, 64, 0, 1.0 }); std::stable_sort (f.begin(), f.end(), [] (const Cmd& x, const Cmd& y) { return x.t < y.t; });
+    for (int cap : { 1, 2 })
+    {
+        const Run b = play (s, f, 400000, 64, 48000, cap); balanced (b, "controller flood", cap); yes ("controller flood: no note is lost", ons (b).size() == ons (a).size(), (double) ons (b).size());
+        int down = -1; for (const auto& e : b.ev) if (e.type == 4 && e.note == 64) down = e.vel > 0.5f; yes ("controller flood: the pedal comes up again", down == 0, down);
+    }
+}
 static void randoms (int from, int to)
 {
     long events = 0, stut = 0; for (int seed = from; seed < to; ++seed)
@@ -110,13 +125,13 @@ static void randoms (int from, int to)
         const int sizes[5] = { 1, 17, 32, 441, 1024 }; for (int z = 0; z < 5; ++z) { if (sizes[z] == 1 && seed % 4) continue; if (sizes[z] != 1 && (seed + z) % 2) continue; const Run b = play (s, c, end, sizes[z], sr); const bool same = a.ev == b.ev, st = a.st == b.st; yes ("any block size: the same notes", same, seed * 10000 + sizes[z]); yes ("any block size: the same stutter", st, seed * 10000 + sizes[z]);
             if (! same && fails < 6) { size_t i = 0; while (i < a.ev.size() && i < b.ev.size() && a.ev[i] == b.ev[i]) ++i; for (const Run* r : { (const Run*) &a, &b }) if (i < r->ev.size()) std::printf ("    event %zu: t %ld type %d note %d mask %d vel %d\n", i, r->ev[i].t, r->ev[i].type, r->ev[i].note, r->ev[i].mask, r->ev[i].vel); }
             if (! st && fails < 6) { size_t i = 0; while (i < a.st.size() && i < b.st.size() && a.st[i] == b.st[i]) ++i; for (const Run* r : { (const Run*) &a, &b }) if (i < r->st.size()) std::printf ("    stutter %zu: t %ld lane %d block %d since %ld\n", i, r->st[i].t, r->st[i].lane, r->st[i].block, r->st[i].since); } }
-        if (seed % 10 == 0) { const Run b = play (s, c, end, 64, sr, 2); if (! a.left) balanced (b, "a tiny event list loses nothing", seed); }
+        if (seed % 3 == 0) { const Run b = play (s, c, len + (long) (45 * sr), 64, sr, 1 + seed % 4); balanced (b, "a tiny event list: order kept, nothing hangs", seed); }
     }
     std::printf ("random runs %d to %d: %ld events, %ld stutter changes\n", from, to, events, stut);
 }
 int main (int n, char** v)
 {
-    known(); randoms (0, n > 1 ? std::atoi (v[1]) : 400);
+    known(); tinyCap(); randoms (0, n > 1 ? std::atoi (v[1]) : 400);
     { State s; s.set (glob (uArpOn), 1); s.set (glob (uArpRate), 0); s.set (glob (uArpOrder), 5); s.set (glob (uArpOct), 4); std::vector<Cmd> c { { 0, 1, 0, 0, 0, 0.0 } }; for (int i = 0; i < 8; ++i) c.push_back ({ 0, 0, 1, 40 + 3 * i, 100, 1 }); const auto a = std::chrono::steady_clock::now(); (void) play (s, c, 48000 * 20, 64, 48000); std::printf ("cpu: 32 notes on every 1/64: %.2f %%", std::chrono::duration<double> (std::chrono::steady_clock::now() - a).count() * 5); s.set (glob (uArpOn), 0); const auto b = std::chrono::steady_clock::now(); (void) play (s, c, 48000 * 20, 64, 48000); std::printf (", idle %.3f %%; size %zu bytes\n", std::chrono::duration<double> (std::chrono::steady_clock::now() - b).count() * 5, sizeof (Players)); }
     std::printf ("%d checks, %d failed\n", checks, fails); return fails != 0;
 }

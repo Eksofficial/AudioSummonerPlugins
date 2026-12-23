@@ -129,6 +129,10 @@ static void misc()
         Rig r; r.engine (0, eRelic); r.prepare(); std::weak_ptr<const LayerData> w[6]; r.on (60); for (auto& x : w) { auto d = layerData (eRelic); x = d; r.d->setLayer (0, d); d.reset(); r.run (900); } r.off (60); r.run (48000); r.d->service(); int left = 0; for (auto& x : w) left += ! x.expired(); CHECK (left == 1, "%d sounds still held", left);
     }
     for (double sr : { 44100.0, 88200.0, 96000.0 }) { Rig r; scene (r, 1, 0); r.prepare (sr); r.on (60); r.on (64); r.run ((int) sr / 2); r.off (60); r.off (64); r.run ((int) sr); CHECK (r.finite && r.peak > 0.005, "at %.0f: %.4f", sr, r.peak); std::printf ("  %.0f Hz: peak %.3f, latency %d\n", sr, r.peak, r.d->getLatencySamples()); }
+    {   // the two ticks of a block: a note reads the clocks of the same half, so a Free LFO of its own moves every 16 samples
+        Rig r; r.engine (0, eIdol); r.st.set (lfoS (0, hPerVoice), 1); r.st.set (lfoS (0, hMode), 0); r.h[(size_t) lfoP (0, oRate)] = 5; auto& w = r.st.row[0]; w.on = true; w.source = mLfo1; w.dest = (std::int16_t) layerP (0, lPan); w.both = true; r.prepare(); r.on (60); r.run (4800);
+        const auto& sh = r.d->shared(); const double a = md::frac (sh.mod.lfoPh[0] - sh.modMid.lfoPh[0] + 1), want = md::frac (md::lfoRate (r.st, 0, 5, 120) * 16 / 48000); std::printf ("  LFO between the two ticks: %.7f of a turn, should be %.7f\n", a, want); CHECK (std::fabs (a - want) < 1e-9 && a > 0, "the shared clocks stand still inside a block");
+    }
     { Rig r; r.d->factory = &sines; r.engine (0, eIron); r.st.set (glob (uStutOn), 1); r.st.set (glob (uStutAlways), 1); r.st.nStutter = 5; for (int i = 0; i < 5; ++i) { r.st.stutter[(size_t) i].lane = (std::int8_t) i; r.st.stutter[(size_t) i].start = (std::int16_t) (i * 3); r.st.stutter[(size_t) i].len = 2; } r.prepare(); r.d->setTransport (120, 0, true); r.on (60); r.run (96000); CHECK (r.finite && r.peak < 1.01, "stutter %.3f", r.peak); std::printf ("  stutter: clicks %.1f dB\n", db (click (r.L, 6000, 96000) / (rms (r.L, 0, 96000) + 1e-9))); }
 }
 

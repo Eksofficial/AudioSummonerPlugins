@@ -222,9 +222,12 @@ namespace cnc
             float index() const { return amp * kFmCycles * 6.2831853f; }                                    // radians, before the limit
             float speed() const { return amp > 0 ? std::max (1.0e-5f, std::asin (std::min (1.0f, slope / (2 * amp))) * 0.318309886f) : 0.0f; }    // cycles per sample
             // top: the highest partial of the carrier that has to stay clean, cycles per sample; scales up[] in place
-            void hold (float* up, int n, int os, float top)
+            // steep (Idol): how much faster than its phase the wave's quickest smooth stretch turns. With it the limit keeps a margin, and a fast FM is held to what the
+            // bends of Idol's Path can follow: 3 radians at a 13th of the higher rate, falling with its cube to 1.
+            void hold (float* up, int n, int os, float top, float steep = 0)
             {
                 float g = 1; const float b = index(); if (b > 0.01f) g = std::min (1.0f, indexRoom (((float) os - 0.46f - top) / speed()) / b);
+                if (steep > 0 && b > 0.01f) { const float q = speed() * 13.1f / (float) os; g = std::min (1.0f, std::min (0.8f * indexRoom (((float) os - 0.46f - top) / speed()) / steep, std::max (1.0f, 3.0f / (q * q * q))) / b); }
                 if (g > gain) g = gain + (g - gain) * 0.01f;                                               // down at once, up slowly: a trembling limit would itself be heard
                 if (g < 1 || gain < 1) { const float d = (g - gain) / (float) n; for (int i = 0; i < n; ++i) up[i] *= gain + d * (float) (i + 1); } gain = g;
             }
@@ -303,30 +306,33 @@ namespace cnc
             bool still() const { return quiet > (int) (0.05 * sr); }
         };
 
-        // ---- band-limited step and ramp, as the difference from the plain ones. Row u: the event lies u samples before the newest sample.
+        // ---- band-limited step, ramp and parabola, as the difference from the plain ones. Row u: the event lies u samples before the newest sample.
         struct Blep
         {
             static constexpr int W = 32, S = 128;
-            float step[S + 1][W], ramp[S + 1][W];
+            float step[S + 1][W], ramp[S + 1][W], bend[S + 1][W];
             Blep()
             {
-                constexpr int R = S * 8, L = W * R; std::vector<double> h ((size_t) L + 1), I ((size_t) L + 1), J ((size_t) L + 1);
+                constexpr int R = S * 8, L = W * R; std::vector<double> h ((size_t) L + 1), I ((size_t) L + 1), J ((size_t) L + 1), K ((size_t) L + 1);
                 auto i0 = [] (double x) { double s = 1, t = 1; for (int k = 1; k < 40; ++k) { t *= (x / (2 * k)) * (x / (2 * k)); s += t; } return s; };
                 const double fc = 0.302; double sum = 0;
                 for (int i = 0; i <= L; ++i) { const double x = (double) (i - L / 2) / R, r = x / (W / 2); h[(size_t) i] = (x == 0 ? 2 * fc : std::sin (2 * kPi * fc * x) / (kPi * x)) * i0 (9.0 * std::sqrt (std::max (0.0, 1 - r * r))); }
                 I[0] = 0; for (int i = 1; i <= L; ++i) I[(size_t) i] = I[(size_t) i - 1] + 0.5 * (h[(size_t) i] + h[(size_t) i - 1]); sum = I[(size_t) L]; for (auto& v : I) v /= sum;
                 J[0] = 0; for (int i = 1; i <= L; ++i) { const double a = I[(size_t) i - 1] - (i - 1 >= L / 2 ? 1 : 0), b = I[(size_t) i] - (i > L / 2 ? 1 : 0); J[(size_t) i] = J[(size_t) i - 1] + 0.5 * (a + b) / R; }
+                K[0] = 0; for (int i = 1; i <= L; ++i) K[(size_t) i] = K[(size_t) i - 1] + 0.5 * (J[(size_t) i] + J[(size_t) i - 1]) / R;
+                { const double end = K[(size_t) L]; for (int i = 0; i <= L; ++i) K[(size_t) i] -= end * I[(size_t) i]; }                      // ends at exactly nothing
                 for (int u = 0; u <= S; ++u) for (int k = 0; k < W; ++k)
                 {
                     const int i = std::min (L, k * R + u * 8);
-                    step[u][k] = (float) (I[(size_t) i] - (k >= W / 2 ? 1 : 0)); ramp[u][k] = (float) J[(size_t) i];
+                    step[u][k] = (float) (I[(size_t) i] - (k >= W / 2 ? 1 : 0)); ramp[u][k] = (float) J[(size_t) i]; bend[u][k] = (float) K[(size_t) i];
                 }
             }
-            void add (float* out, float u, float jump, float slope) const
+            void add (float* out, float u, float jump, float slope, float curve = 0) const       // jumps of the value, of its slope per sample, and of its curvature per sample squared
             {
                 u = clampf (u, 0, 1) * S; int i = (int) u; if (i >= S) i = S - 1; const float f = u - (float) i, g = 1 - f;
                 if (jump != 0) { const float *a = step[i], *b = step[i + 1]; const float ja = jump * g, jb = jump * f; for (int k = 0; k < W; ++k) out[k] += ja * a[k] + jb * b[k]; }
                 if (slope != 0) { const float *a = ramp[i], *b = ramp[i + 1]; const float sa = slope * g, sb = slope * f; for (int k = 0; k < W; ++k) out[k] += sa * a[k] + sb * b[k]; }
+                if (curve != 0) { const float *a = bend[i], *b = bend[i + 1]; const float ca = curve * g, cb = curve * f; for (int k = 0; k < W; ++k) out[k] += ca * a[k] + cb * b[k]; }
             }
         };
         inline const Blep& blep() { static const Blep b; return b; }
@@ -370,16 +376,16 @@ namespace cnc
             const float hz = clampf (b.pitchHz[kBlock - 1], 1.0f, (float) (0.45 * sr));
             t.la = lev (b.dial[1]) * fadeHigh (hz * t.ra, sr); t.lb = lev (b.dial[3]) * fadeHigh (hz * t.rb, sr); t.ls = lev (b.dial[4]) * fadeHigh (hz * t.ra * 0.5f, sr); t.ln = lev (b.dial[5]);
             t.ring = clampf (b.opt[1] > 1 ? b.opt[1] * 0.01f : b.opt[1], 0, 1) * fadeHigh (hz * t.rb, sr); t.fm = clampf (b.opt[2], 0, 100) * 0.01f * (4.0f / 6.2831853f); t.colour = clampf (b.dial[10], 0, 3);
-            // a mod index that would throw partials past what the higher rate can hold is held back
-            { const float room = (float) (os * sr - 0.5 * sr) * 0.5f, dev = t.fm * 6.2831853f * hz * t.rb * 9.0f; if (dev > room) t.fm *= room / dev; }
-            const bool sync = b.opt[0] >= 0.5f; startPhase = clampf (b.opt[3], 0, 100) * 0.01f;
             const float hzOs = hz / (float) (os * sr);
             main.a.next.set (b.dial[0], b.dial[6], hzOs * t.ra); main.b.next.set (b.dial[2], b.dial[8], hzOs * t.rb);
+            // a mod index that would throw partials past what the higher rate can hold is held back
+            { const float room = (float) (os * sr - 0.5 * sr) * 0.5f, dev = t.fm * 6.2831853f * hz * t.rb * 9.0f * main.a.next.steep(); if (dev > room) t.fm *= room / dev; }
+            const bool sync = b.opt[0] >= 0.5f; startPhase = clampf (b.opt[3], 0, 100) * 0.01f;
             if (first) { cur = t; first = false; main.begin (startPhase + phaseRandom); }
             ghost.a.next = main.a.next; ghost.b.next = main.b.next;
 
-            float fmOs[kBlock * 4]; const float* fm = nullptr; if (b.fm) fmSeen = true;
-            if (fmSeen) { static const float zero[kBlock] {}; up.run (b.fm ? b.fm : zero, fmOs, kBlock, os); guard.read (b.fm, kBlock); guard.hold (fmOs, kBlock * os, os, (float) (3 * hz * std::max (t.ra, t.rb) / sr)); for (int i = 0; i < kBlock * os; ++i) fmOs[i] *= kFmCycles; fm = fmOs; }
+            float fmOs[kBlock * 8]; const float* fm = nullptr; if (b.fm) fmSeen = true;
+            if (fmSeen) { static const float zero[kBlock] {}; up.run (b.fm ? b.fm : zero, fmOs, kBlock, 2 * os); guard.read (b.fm, kBlock); guard.hold (fmOs, kBlock * os * 2, os, (float) (3 * hz * std::max (t.ra, t.rb) / sr), std::max (main.a.next.steep(), main.b.next.steep())); for (int i = 0; i < kBlock * os * 2; ++i) fmOs[i] *= kFmCycles; fm = fmOs; }
 
             float x[kBlock], g[kBlock]; int at = b.strikeAt >= 0 && b.strikeAt < kBlock ? b.strikeAt : -1; if (at >= 0) pendVel = b.strikeVel;
             int hitAt = -1; float hitVel = 0;
@@ -440,21 +446,23 @@ namespace cnc
                 const float k = p < w ? ka : kb, u = p < w ? (float) p * ka : 0.5f + (float) (p - w) * kb;
                 return k * ((s > 0 ? s * 6.2831853f * osc::sin1 (u + 0.25f) : 0) + t * (u < 0.25f || u >= 0.75f ? 4.0f : -4.0f) - 2 * r);
             }
+            float steep() const { return 1 + (std::max (ka, kb) - 1) * std::min (1.0f, 4 * s); }      // only the sine is curved between its corners
             float valueEnd() const { return -dc - r - q; }          // just before the cycle ends; s and t are 0 there
             float tangentEnd() const { return kb * (6.2831853f * s + 4 * t - 2 * r); }
         };
 
         struct Osc
         {
-            Shape sh, next; double phi = 0; float pm = 0, pmNext = 0, dp = 0; float tail[osc::Blep::W] {};
+            Shape sh, next; double phi = 0; float pm = 0, pmNext = 0, dp = 0, tie[3] {}; float tail[osc::Blep::W] {};
             // Moves the phase along d t + c t (t - 1), t from t0 to t1 inside this sample: d is the sample's whole step, c how much it bends (FM).
             // out[k] is the sample k later. Every corner on the way is placed exactly, and gets its band-limited step or ramp.
-            void walk (const osc::Blep& bl, double d, double c, double t0, double t1, float* out)
+            // off and len place that stretch in the sample: (0, 1) all of it, (0, 0.5) and (1, 0.5) its halves.
+            void walk (const osc::Blep& bl, double d, double c, double t0, double t1, float* out, double off, double len)
             {
-                if (c != 0) { const double turn = 0.5 - 0.5 * d / c; if (turn > t0 + 1.0e-6 && turn < t1 - 1.0e-6) { walk (bl, d, c, t0, turn, out); walk (bl, d, c, turn, t1, out); return; } }     // it turns round inside the sample: there, then back
+                if (c != 0) { const double turn = 0.5 - 0.5 * d / c; if (turn > t0 + 1.0e-6 && turn < t1 - 1.0e-6) { walk (bl, d, c, t0, turn, out, off, len); walk (bl, d, c, turn, t1, out, off, len); return; } }     // it turns round inside the sample: there, then back
                 const double p0 = t0 * (d + c * (t0 - 1)), full = t1 * (d + c * (t1 - 1)) - p0; double left = full; if (left == 0) return;
                 if (left > 4 || left < -4) { phi += left; phi -= std::floor (phi); return; }             // noise far past the band: nothing to correct
-                double when = t0; float v = 0;
+                double when = t0; float v = 0; const float acc = (float) (2 * c / (len * len));
                 auto place = [&] (double gone)          // the time of a corner: the root of the quadratic that lies in this stretch
                 {
                     double t = t0 + (t1 - t0) * gone / full;
@@ -463,7 +471,7 @@ namespace cnc
                         const double q = d - c, e = -(p0 + gone), r = q * q - 4 * c * e, w = -0.5 * (q + (q < 0 ? -1 : 1) * std::sqrt (r > 0 ? r : 0)), x = w / c, y = w != 0 ? e / w : t;
                         const double ex = x < t0 ? t0 - x : x > t1 ? x - t1 : 0, ey = y < t0 ? t0 - y : y > t1 ? y - t1 : 0; t = ey <= ex ? y : x;
                     }
-                    when = t > t0 ? (t < t1 ? t : t1) : t0; v = (float) std::fabs (d + c * (2 * when - 1)); return (float) (1 - when);
+                    when = t > t0 ? (t < t1 ? t : t1) : t0; v = (float) (std::fabs (d + c * (2 * when - 1)) / len); return (float) (1 - (when + off) * len);
                 };
                 int guard = 0;
                 while (left > 0 && ++guard < 24)
@@ -472,8 +480,8 @@ namespace cnc
                     for (int j = 0; j < sh.n; ++j) { const double q = (double) sh.at[j] - phi; if (q > 0 && q < best) { best = q; k = j; } }
                     if (best > left) { phi += left; return; }
                     left -= best; const float u = place (full - left);
-                    if (k >= 0) { phi = sh.at[k]; bl.add (out, u, sh.jump[k], sh.slope[k] * v); }
-                    else { const float a = sh.valueEnd(), s = sh.tangentEnd(); sh = next; phi = 0; bl.add (out, u, sh.value (0) - a, (sh.tangent (0) - s) * v); }
+                    if (k >= 0) { phi = sh.at[k]; bl.add (out, u, sh.jump[k], sh.slope[k] * v, sh.slope[k] * acc); }
+                    else { const float a = sh.valueEnd(), s = sh.tangentEnd(); sh = next; phi = 0; const float ds = sh.tangent (0) - s; bl.add (out, u, sh.value (0) - a, ds * v, ds * acc); }
                 }
                 while (left < 0 && ++guard < 24)
                 {
@@ -481,16 +489,33 @@ namespace cnc
                     for (int j = 0; j < sh.n; ++j) { const double q = phi - (double) sh.at[j]; if (q > 1.0e-12 && q < best) { best = q; k = j; } }
                     if (best >= -left) { phi += left; return; }
                     left += best; const float u = place (full - left);
-                    if (k >= 0) { phi = (double) sh.at[k] - 1.0e-9; bl.add (out, u, -sh.jump[k], sh.slope[k] * v); }
-                    else { const float a = sh.value (0), s = sh.tangent (0); sh = next; phi = 1.0 - 1.0e-9; bl.add (out, u, sh.valueEnd() - a, (s - sh.tangentEnd()) * v); }
+                    if (k >= 0) { phi = (double) sh.at[k] - 1.0e-9; bl.add (out, u, -sh.jump[k], sh.slope[k] * v, -sh.slope[k] * acc); }
+                    else { const float a = sh.value (0), s = sh.tangent (0); sh = next; phi = 1.0 - 1.0e-9; const float ds = s - sh.tangentEnd(); bl.add (out, u, sh.valueEnd() - a, ds * v, -ds * acc); }
                 }
             }
+        };
+        // How the phase moves through one sample: one bend without a tie, two with one, whose FM is read twice per sample so that every corner falls in its true place.
+        struct Path
+        {
+            int n = 1; double d[2] {}, c[2] {};
+            Path (Osc& o, double inc, float inner, const float* tie)                // inc: the oscillator's own step; inner: the other oscillator's FM; tie: the next two readings
+            {
+                const float p = o.pmNext, dp = p - o.pm; const double di = dp, ci = 0.25 * (double) ((inner - p) - o.dp); o.pm = p; o.dp = dp; o.pmNext = inner;
+                if (! tie) { d[0] = inc + di; c[0] = ci; return; }
+                const double e0 = o.tie[1] - o.tie[0], e1 = o.tie[2] - o.tie[1], e2 = tie[0] - o.tie[2], e3 = tie[1] - tie[0]; n = 2;
+                d[0] = 0.5 * (inc + di) - 0.25 * ci + e1; c[0] = 0.25 * ci + 0.25 * (e2 - e0); d[1] = 0.5 * (inc + di) + 0.25 * ci + e2; c[1] = 0.25 * ci + 0.25 * (e3 - e1);
+                o.tie[0] = o.tie[2]; o.tie[1] = tie[0]; o.tie[2] = tie[1];
+            }
+            void go (Osc& o, const osc::Blep& bl, double from, double to, float* out) const { for (int k = 0; k < n; ++k) { const double a = std::max (0.0, from * n - k), b = std::min (1.0, to * n - k); if (b > a) o.walk (bl, d[k], c[k], a, b, out, k, 1.0 / n); } }
+            double gone (double f) const { double p = 0; for (int k = 0; k < n; ++k) { const double t = std::min (1.0, std::max (0.0, f * n - k)); p += t * (d[k] + c[k] * (t - 1)); } return p; }
+            double speed (double f) const { const int k = f * n >= 1 && n == 2 ? 1 : 0; return (d[k] + c[k] * (2 * (f * n - k) - 1)) * n; }
+            double bend (double f) const { return 2 * c[f * n >= 1 && n == 2 ? 1 : 0] * n * n; }
         };
         struct Core
         {
             Osc a, b; double base = 0, sub = 0; float m1 = 0, m2 = 0, m3 = 0; osc::Down down;           // base: osc 1 without FM, the clock of the sync
             void begin (float p) { p -= std::floor (p); a.phi = b.phi = base = p; sub = p * 0.5; a.sh = a.next; b.sh = b.next; }
-            void restart (float p) { const Shape x = a.next, y = b.next; const Osc oa = a, ob = b; const float k1 = m1, k2 = m2, k3 = m3; *this = Core(); a.next = x; b.next = y; a.pm = oa.pm; a.pmNext = oa.pmNext; a.dp = oa.dp; b.pm = ob.pm; b.pmNext = ob.pmNext; b.dp = ob.dp; m1 = k1; m2 = k2; m3 = k3; begin (p); }
+            void restart (float p) { const Shape x = a.next, y = b.next; const Osc oa = a, ob = b; const float k1 = m1, k2 = m2, k3 = m3; *this = Core(); a.next = x; b.next = y; a.pm = oa.pm; a.pmNext = oa.pmNext; a.dp = oa.dp; b.pm = ob.pm; b.pmNext = ob.pmNext; b.dp = ob.dp; for (int i = 0; i < 3; ++i) { a.tie[i] = oa.tie[i]; b.tie[i] = ob.tie[i]; } m1 = k1; m2 = k2; m3 = k3; begin (p); }
         };
         static float subWave (float p) { return osc::sin1 (p) - 0.111f * osc::sin1 (3 * p); }
 
@@ -507,26 +532,26 @@ namespace cnc
                 const float la = cur.la + (t.la - cur.la) * f, lb = cur.lb + (t.lb - cur.lb) * f, ls = cur.ls + (t.ls - cur.ls) * f, rg = cur.ring + (t.ring - cur.ring) * f, mf = cur.fm + (t.fm - cur.fm) * f;
                 for (int o = 0; o < os; ++o, ++n)
                 {
-                    const float tie = fm ? fm[i * os + o] : 0.0f;
+                    const float* tie = fm ? fm + 2 * (i * os + o) : nullptr;
                     // osc 2, restarted by osc 1 where asked
-                    const float pb = c.b.pmNext, sb = pb - c.b.pm; const double db = ib + (double) sb, cb = 0.25 * (double) ((tie - pb) - c.b.dp); double nb = c.base + ia;
+                    const float pm0 = c.b.pmNext + c.b.tie[1]; const Path pb (c.b, ib, 0.0f, tie); double nb = c.base + ia;
                     if (nb >= 1)
                     {
                         nb -= 1;
                         if (sync)
                         {
-                            const double f1 = std::min (1.0, std::max (0.0, 1 - nb / ia)); c.b.walk (bl, db, cb, 0, f1, bb + n);
-                            const float v0 = c.b.sh.value (c.b.phi), s0 = c.b.sh.tangent (c.b.phi); c.b.sh = c.b.next; const double p = c.b.pm + f1 * (sb + cb * (f1 - 1)); c.b.phi = p - std::floor (p);
-                            bl.add (bb + n, (float) (1 - f1), c.b.sh.value (c.b.phi) - v0, (c.b.sh.tangent (c.b.phi) - s0) * (float) (db + cb * (2 * f1 - 1)));
-                            c.b.walk (bl, db, cb, f1, 1, bb + n);
+                            const double f1 = std::min (1.0, std::max (0.0, 1 - nb / ia)); pb.go (c.b, bl, 0, f1, bb + n);
+                            const float v0 = c.b.sh.value (c.b.phi), s0 = c.b.sh.tangent (c.b.phi); c.b.sh = c.b.next; const double p = pm0 + pb.gone (f1) - ib * f1; c.b.phi = p - std::floor (p);
+                            const float ds = c.b.sh.tangent (c.b.phi) - s0; bl.add (bb + n, (float) (1 - f1), c.b.sh.value (c.b.phi) - v0, ds * (float) pb.speed (f1), ds * (float) pb.bend (f1));
+                            pb.go (c.b, bl, f1, 1, bb + n);
                         }
-                        else c.b.walk (bl, db, cb, 0, 1, bb + n);
+                        else pb.go (c.b, bl, 0, 1, bb + n);
                     }
-                    else c.b.walk (bl, db, cb, 0, 1, bb + n);
-                    c.base = nb; c.b.pm = pb; c.b.dp = sb; c.b.pmNext = tie; bb[n + W / 2] += c.b.sh.value (c.b.phi); const float o2 = bb[n];
+                    else pb.go (c.b, bl, 0, 1, bb + n);
+                    c.base = nb; bb[n + W / 2] += c.b.sh.value (c.b.phi); const float o2 = bb[n];
                     // osc 1
                     if (fm2) { c.m1 += lp * (o2 - c.m1); c.m2 += lp * (c.m1 - c.m2); c.m3 += lp * (c.m2 - c.m3); c.m1 = osc::flush (c.m1); }
-                    const float to = fm2 ? tie + mf * c.m3 : tie, pa = c.a.pmNext, sa = pa - c.a.pm; c.a.walk (bl, ia + (double) sa, 0.25 * (double) ((to - pa) - c.a.dp), 0, 1, ba + n); c.a.pm = pa; c.a.dp = sa; c.a.pmNext = to;
+                    const Path pa (c.a, ia, fm2 ? mf * c.m3 : 0.0f, tie); pa.go (c.a, bl, 0, 1, ba + n);
                     ba[n + W / 2] += c.a.sh.value (c.a.phi); float o1 = ba[n]; if (rg > 0) o1 += (o1 * o2 * kRing - o1) * rg;
                     float y = la * o1 + lb * o2;
                     c.sub += ia * 0.5; if (c.sub >= 1) c.sub -= 1; if (ls > 0) y += ls * subWave ((float) c.sub);

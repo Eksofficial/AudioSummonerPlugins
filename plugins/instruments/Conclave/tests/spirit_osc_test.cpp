@@ -1,4 +1,4 @@
-// Conclave: Codex, Flame, Idol, Witness, offline. Run without arguments for everything, or with parts: sweep fuzz reuse effect level pitch alias clicks tables cpu clips=<folder>.
+// Conclave: Codex, Flame, Idol, Witness, offline. Run without arguments for everything, or with parts: sweep fuzz reuse effect robin level pitch alias clicks tables cpu clips=<folder>.
 // g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Conclave/Source plugins/instruments/Conclave/tests/spirit_osc_test.cpp -o spirit_osc_test
 #include "ConclaveParams.h"
 #include "SpiritCodex.h"
@@ -23,7 +23,7 @@ void operator delete (void* p, std::size_t) noexcept { std::free (p); }
 static int fails = 0; static void check (bool ok, const char* what, double v = 0) { if (! ok) { ++fails; std::printf ("  FAIL %s (%g)\n", what, v); } }
 static const int kEng[4] = { eCodex, eFlame, eIdol, eWitness };
 static std::unique_ptr<Spirit> make (int e) { if (e == eCodex) return std::make_unique<SpiritCodex>(); if (e == eFlame) return std::make_unique<SpiritFlame>(); if (e == eIdol) return std::make_unique<SpiritIdol>(); return std::make_unique<SpiritWitness>(); }
-static float gRandom = 0;     // NoteInfo::random for the next notes
+static float gRandom = 0; static int gTurn = 0;     // NoteInfo::random and turn for the next notes
 static double hzOf (double note) { return 440 * std::pow (2.0, (note - 69) / 12); }
 static double dB (double v) { return 20 * std::log10 (std::max (v, 1e-12)); }
 
@@ -33,7 +33,7 @@ struct Rig      // one engine, one note, fixed or moving dials
     Rig (int engine, Spirit& sp, double rate, double note, std::uint32_t seed = 5, const LayerData* ld = nullptr, float vel = 100 / 127.0f, int uni = 0, int uniCount = 1) : e (engine), s (sp), sr (rate), hz (hzOf (note)), hzNow (hz)
     {
         for (int d = 0; d < kDials; ++d) b.dial[d] = kDial[e][d].def;
-        b.pitchHz = ph; b.outL = l; b.outR = r; NoteInfo ni; ni.note = (int) std::lround (note); ni.velocity = vel; ni.hz = (float) hz; ni.unison = uni; ni.unisonCount = uniCount; ni.random = gRandom; gCount = true; s.start (ni, ld, seed); gCount = false;
+        b.pitchHz = ph; b.outL = l; b.outR = r; NoteInfo ni; ni.note = (int) std::lround (note); ni.velocity = vel; ni.hz = (float) hz; ni.unison = uni; ni.unisonCount = uniCount; ni.random = gRandom; ni.turn = gTurn; gCount = true; s.start (ni, ld, seed); gCount = false;
     }
     void step() { for (float& p : ph) p = (float) hzNow; gCount = true; s.render (b); gCount = false; n += kBlock; }
     float peak() const { float p = 0; for (int i = 0; i < kBlock; ++i) { if (! std::isfinite (l[i]) || ! std::isfinite (r[i])) return 1e9f; p = std::max (p, std::max (std::fabs (l[i]), std::fabs (r[i]))); } return p; }
@@ -197,10 +197,10 @@ static void effect (const Bench& bench)
         // the setting: what a control needs before it can do anything (noise for Colour, a second warp for its amount, a high note for Key damp, a loop that is reached ...)
         auto play = [&] (int dial, float v, int opt, float o, int forDial, int forOpt)
         {
-            const double note = e == eFlame && forDial == 11 ? 84 : 48; gRandom = 0.7f; Rig g (e, *s, 48000, note, 5, e == eWitness ? &bench.ld : nullptr, 0.4f, 0, e == eCodex && forDial == 2 ? 3 : 1); gRandom = 0;
+            const double note = e == eFlame && forDial == 11 ? 84 : 48; gRandom = 0.7f; gTurn = 1; Rig g (e, *s, 48000, note, 5, e == eWitness ? &bench.ld : nullptr, 0.4f, 0, e == eCodex && forDial == 2 ? 3 : 1); gRandom = 0; gTurn = 0;
             if (e == eFlame) { g.b.dial[2] = g.b.dial[3] = 40; g.b.dial[4] = 50; }
             if (e == eIdol) { g.b.dial[0] = 2.6f; g.b.dial[3] = 60; g.b.dial[4] = 20; if (forDial == 10) g.b.dial[5] = 50; }
-            if (e == eCodex) { g.b.dial[6] = 20; g.b.dial[0] = 40; if (forOpt == 1) { g.b.dial[1] = kDial[e][1].hi * 0.5f; g.b.opt[0] = 8; } if (forOpt == 3) { g.b.opt[2] = 1; } }
+            if (e == eCodex) { g.b.dial[6] = 20; g.b.dial[0] = 40; if (forOpt == 1) { g.b.dial[1] = kDial[e][1].hi * 0.5f; g.b.opt[0] = 8; } if (forOpt == 3) g.b.opt[2] = 4; if (forOpt == 6) g.b.opt[2] = 2; }
             if (e == eWitness) { if (forDial >= 3 && forDial <= 5) g.b.opt[2] = 1; if (forDial >= 3 || forOpt == 2) { g.b.dial[3] = 5; g.b.dial[4] = 10; } }
             if (dial >= 0) g.b.dial[dial] = v;
             if (opt >= 0) g.b.opt[opt] = o;
@@ -212,7 +212,29 @@ static void effect (const Bench& bench)
         auto far = [&] (const std::vector<float>& x, double& d, double& sp) { const auto q = bands (x); d = 0; for (size_t i = 0; i < x.size(); ++i) d += ((double) x[i] - base[i]) * ((double) x[i] - base[i]); d = 10 * std::log10 (d / eb + 1e-15); sp = 0; double top = 0; for (double v : bb) top = std::max (top, v); for (size_t i = 0; i < q.size(); ++i) sp += std::fabs (10 * std::log10 ((q[i] + top * 1e-6) / (bb[i] + top * 1e-6))) / (double) q.size(); };
         std::printf ("  %s\n", kEngineName[e]);
         for (int d = 0; d < kDials; ++d) { const auto& di = kDial[e][d]; if (! di.name || ! *di.name) continue; const float hi = di.hi == 360 ? 180 : di.hi; double D[2], S[2]; setBase (d, -1); far (play (d, di.lo, -1, 0, d, -1), D[0], S[0]); far (play (d, hi, -1, 0, d, -1), D[1], S[1]); std::printf ("    %-12s D %6.1f %6.1f   S %5.2f %5.2f\n", di.name, D[0], D[1], S[0], S[1]); check (std::max (D[0], D[1]) > -40, di.name, std::max (D[0], D[1])); }
-        const int kinds = e == eCodex ? 6 : e == eFlame ? 5 : 4; for (int o = 0; o < kinds; ++o) { double best = -200, sp = 0; setBase (-1, o); for (float v : { 0.0f, 1.0f, 2.0f, 3.0f, e == eCodex && o == 4 ? 100.0f : 9.0f }) { double D, S; far (play (-1, 0, o, v, -1, o), D, S); best = std::max (best, D); sp = std::max (sp, S); } std::printf ("    option %d     D %6.1f          S %5.2f\n", o, best, sp); check (best > -40, "option", o); }
+        const int kinds = e == eCodex ? 7 : e == eFlame ? 10 : 4; for (int o = 0; o < kinds; ++o) { if (e == eFlame && o == 5) continue; double best = -200, sp = 0; setBase (-1, o); for (float v : { 0.0f, 1.0f, 2.0f, 3.0f, o >= 6 || (e == eCodex && o == 4) ? 100.0f : 9.0f }) { double D, S; far (play (-1, 0, o, v, -1, o), D, S); best = std::max (best, D); sp = std::max (sp, S); } std::printf ("    option %d     D %6.1f          S %5.2f\n", o, best, sp); check (best > -40, "option", o); }
+    }
+}
+
+// Three zones a third apart, told apart by their pitch. Over many notes: off keeps to the first, turn goes round in order, random uses all of them unevenly and never depends on anything but the seed.
+static void robin()
+{
+    std::puts ("robin: three zones in three groups, 300 notes per setting; which zone each note took"); LayerData ld; auto s = make (eWitness); s->prepare (48000, 2); const double hz[3] = { 300, 1200, 4800 };
+    for (int z = 0; z < 3; ++z) { auto r = std::make_shared<Recording>(); r->sr = 48000; r->rootHz = hzOf (60); r->L.resize (9600); for (size_t i = 0; i < r->L.size(); ++i) r->L[i] = (float) (0.5 * std::sin (2 * osc::kPi * hz[z] * (double) i / 48000)); ld.zones.push_back ({ r, 0, 127, 1, 127, 60, z }); }
+    for (int mode = 0; mode < 3; ++mode)
+    {
+        int count[3] {}, same = 0, order = 0, last = -1, unsure = 0;
+        for (int n = 0; n < 300; ++n)
+        {
+            gTurn = n; Rig g (eWitness, *s, 48000, 60, (std::uint32_t) (n * 7919 + 11), &ld); gTurn = 0; g.b.opt[3] = (float) mode; const auto x = g.run (1920); int cross = 0; for (size_t i = 481; i < x.size(); ++i) cross += x[i - 1] < 0 && x[i] >= 0;
+            const double f = cross * 48000.0 / (double) (x.size() - 480); int z = 0; for (int k = 1; k < 3; ++k) if (std::fabs (std::log (f / hz[k])) < std::fabs (std::log (f / hz[z]))) z = k;
+            if (std::fabs (std::log2 (f / hz[z])) > 0.3) ++unsure;
+            ++count[z]; same += z == last; order += z == n % 3; last = z;
+        }
+        std::printf ("  %-7s %3d %3d %3d   same as the one before: %d\n", mode == 0 ? "off" : mode == 1 ? "turn" : "random", count[0], count[1], count[2], same); check (unsure == 0, "robin unsure", unsure);
+        if (mode == 0) check (count[0] == 300, "robin off");
+        if (mode == 1) check (order == 300, "robin turn", order);
+        if (mode == 2) check (count[0] > 70 && count[1] > 70 && count[2] > 70 && same > 60 && same < 140, "robin random", same);
     }
 }
 
@@ -355,6 +377,7 @@ static void clips (const std::string& dir)
 int main (int ac, char** av)
 {
     std::setvbuf (stdout, nullptr, _IOLBF, 0); auto want = [&] (const char* p) { if (ac < 2) return true; for (int i = 1; i < ac; ++i) if (std::strcmp (av[i], p) == 0) return true; return false; };
+    if (want ("robin")) robin();
     if (want ("level")) level();
     if (want ("pitch")) pitch();
     if (want ("alias")) alias();
