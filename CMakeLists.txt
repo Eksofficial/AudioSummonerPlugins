@@ -112,6 +112,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Cataclysm/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Orbit/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Conflagration/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Biome/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Colosseum/plugin.cmake)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Puppeteer/plugin.cmake)
 

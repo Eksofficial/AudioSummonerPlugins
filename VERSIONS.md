@@ -83,6 +83,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Cataclysm | 2.6.1 |
 | | | Orbit | 1.5.1 |
 | | | Biome | 1.4.2 |
+| | | Colosseum | 0.1.0 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.5.2 |
 | | | Horizon | 1.4.2 |
@@ -123,6 +124,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Colosseum 0.1.0 (2026-12-23): new plugin, an action maker (`alternative`, free or paid undecided, no licence wired)
+Choose an action, drop your own files into twelve containers, and it performs the whole sequence with the hit on the frame you name. See `docs/COLOSSEUM.md`.
+- Seventeen actions (melee, movement, spells), four characters, five weapons, 30 presets; Weight, Speed, Aggression, Distance, Armour.
+- Every play picks files without repeating; Reroll changes only unlocked layers; the same seed gives the same takes.
+- Export of 1 to 64 variations as 24-bit WAV, mixed and layer by layer, with drag-out. Sessions keep the files' paths, not their audio.
+- No kit change. Tests: `tests/colosseum_test.cpp` (engine) and `tests/plugin_test.cpp` (processor and window), all on synthetic sound.
+
 ### Warband 2.4.0 (2026-12-23): the recruits sound like a crowd (sound audit with real voices)
 - **A recruit's line repeats while you keep shouting** (Loop off): a phrase longer than the recruit's line left the army silent (a 1 s recruit under continuous speech: about 3 s of near silence).
 - **Recruits stand all over the line**: they were dealt in step with the places, so one recruit could stand at a single spot (Init, 4 recruits: L/R correlation 0.98 to 1.0 for three of them, now 0.47 to 0.79), and with 8 recruits at 50 % three got no soldier. They are dealt in shuffled rounds.
@@ -143,7 +151,6 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### A broken sample from another plugin no longer sticks (2026-12-22): Aether 1.22.2, Biome 1.4.2, Conflagration 0.13.3, Conflux 1.23.3, Puppeteer 1.10.2, Revenant 2.4.2, Vessel 2.12.4, Lich 3.8.2, Loot 2.10.2, Harbinger 1.24.2, Bonecrawl 1.17.2, Bramble 1.10.2, Gnomicide 1.14.2, GoblinGate 1.14.1, Hallmark 1.7.2, Leyline 1.9.2, Mimic 1.16.2, Sieve 1.14.2, SirLongbody 1.15.1, Congregation 1.17.2, Corruption 1.16.4, Grindstone 1.17.4, Ono 1.13.2, Ouroboros 1.20.5, Tongues 1.14.2, Wayfarer 1.13.2, BellOfSilence 1.8.1, Effigy 0.2.2, Horizon 1.4.2, Reach 1.4.2, Starchaser 1.5.2, Temper 2.26.1, Ashes 0.5.3, Carrion 0.8.2, Forged 0.7.2, Gurdy 0.7.3, Pestilence 0.7.2, Sanctum 0.15.3
 One NaN or infinite sample from a failing plugin upstream stayed in the filters and delays of some engines, so the plugin gave no usable sound until it was reloaded (offline: Corruption 13 of 13 presets, Gnomicide 11 of 12, Bonecrawl 6 of 8 still broken after 3.4 s; Aether, Vessel, Grindstone and Ouroboros recovered on their own). The kit's guard (`kSanitizeInput`) is now on in every kit plugin: such a sample counts as silence. Nothing else changes: sound, presets and sessions are the same.
-
 
 ### Thud 1.15.0 and Warden 1.10.0 (2026-12-22): decisions after the Pillars II audit
 - **Warden**: a preset sets the Ceiling too, so Impact Guard (-0.5), Streaming Master (-1.5) and Transparent Ceiling (-0.3) do what they are named for. A preset that names no Ceiling puts it back to -1 dB. Saved sessions keep theirs.
@@ -302,7 +309,6 @@ From an audit: Ashes rebuilt every sound too faithfully (`docs/ASHES.md` "0.5.0"
 - **Presets:** the first is now Remade in ash (the defaults, Likeness 40); Gilded likeness, the old first, is at the end with three new ones (Ember choir, Glass of the likeness, Burnt to the saw); Bell of the likeness, Hollow organ, Woven choir, Choir of saws, Ashes to ashes, Voice into bell, Struck bar choir and Swarm of ghosts are retuned; the others keep their places and settings.
 - CPU: Gilded about a fifth more below Likeness 100 (16 notes, Choir 40: 44 to 50 % of one core against 38 to 39 %); a smoothed partial that has died away is let go and no state runs into denormals.
 - Tests (`tests/ashes_test.cpp`): Likeness moves the sound and keeps the level (Gilded, Tapestry, Voice), the level hold within 2 dB for seven tools, Twins thins the even harmonics of the breath by 29 dB and of Voice by 56 dB, every preset plays. Measured on four synthetic sounds (a sung voice, drums, a plucked guitar, a saw pad): the first preset is 0.79 alike against 0.95 before (mel spectrogram correlation with the original); Likeness 0 from 0.07 to 0.58. Not heard with real recordings; the window was not drawn (editor syntax-checked against JUCE 8.0.6).
-
 
 ### Warband 2.2.0 (2026-12-21): Velvet Spread
 - **Velvet Spread** (TONE, PHASING; off by default, not part of the presets): the voices are split into groups (8 in stereo, 4 a channel in 5.1 and 7.1, one per position in binaural) and each group goes through its own velvet-noise decorrelator (Alary, Politis and Valimaki, DAFx-17): a 25 ms burst of 30 pulses, fading over about 7 ms, so the groups add like separate people instead of combing. The same burst serves every channel of a group, so the stereo image and the mono fold stay as they were (L/R correlation 0.70 -> 0.77, mono fold -0.7 -> -0.5 dB on a 64-voice locked unison). Plain random bursts have about 5.4 dB of ripple from 300 Hz to 8 kHz, which colours as much as the comb they remove; each pulse's gain is tuned flat offline, as in the optimized decorrelator (Schlecht et al., DAFx-18): `tools/warband_velvet.py` writes `WarbandVelvet.h`, 40 bursts, 1.2 dB ripple on average (3.1 at worst), no two correlated above 0.25. On a 64-voice locked unison (Timing 0, Chant Lock 100) the spectrum's unevenness falls from 4.2 to 3.5 dB; on looser crowds the measured change is small (their timing already decorrelates them). About 3 points of one core more (16 -> 19.5 % on average over every other preset in stereo, 7.1 and binaural, this machine). Level within 3.2 dB of off on every preset (the largest: Mono Radio Mob in binaural, its voices all at one place).
@@ -1804,11 +1810,9 @@ A DSP audit of the six Console plugins. Every number below comes from synthetic 
 
 Temper's folder is now `plugins/console2/Temper` and it builds from `Build Console II`; the bundle key 207 (Console II) opens it and the bundle key 206 (Console) no longer does (its own licence product 17 is unchanged). Console is now Prism, Vane, Chantry, Reckoner, Nimbus and Anvil (`SkLicense.h`, `tools/package-release.py`). No change to the sound or the window.
 
-
 ### Prism 2.15.0: back to the original window, with a drawer (2026-12-08)
 
 The window is 900 x 624 again and MAIN is as it was before the path strip (the strip and the extra graph row are gone from Prism; the kit helper stays for the other consoles). EXTRAS and GAME are a drawer: the echo graph stays on top, the settings sit below it. The two panels of dials for the lines (The Lines In The Room, Table B) are gone: drag a dot in the room (EXTRAS) or a circle / square in the place tables (GAME) to set its angle and distance (a table's Distance is shared by its lines), and use the wheel over it for its level. Duck and Freeze each keep one control on MAIN with a ... key beside it that opens a small panel for the rest (Duck: what it listens to, Attack, Release, Sensitivity; Freeze: Tail, Tail fade, Freeze length). The in-page GAME > / < EXTRAS keys are removed; the title-screen key and the header keys are the way between pages. Drawn on Linux in both skins; dragging and the panels are checked in screenshots only (a mouse has not been used on them); not built for a DAW.
-
 
 ### Throng 1.0.0 (new, 2026-12-08, group `cantrips3`, a Rite, free; engine tested offline on synthetic speech (`tests/t_thr.cpp`, 17 checks); window compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW, not heard)
 - **What it is:** any voice, mostly speech, becomes a choir, a chant or a crowd. Up to sixteen people read the voice through a grain pitch shifter of their own (Warband's `sk::Shifter`), each with a timing (a few ms to a few tens of ms, drifting), a tuning that drifts, a size of voice (a pitch step: formants move too), a tone, a breath and a place in the room. **Group** fades people in one after another (0 is the voice alone); **Style**: Choir (tight, vibrato), Chant (looser, no vibrato), Crowd (loose, a murmur of people 60 to 260 ms behind); **Variety** scales how different they are; **Crowd Seed** rolls who they are (same seed, same crowd, bit for bit).
@@ -1822,7 +1826,6 @@ The window is 900 x 624 again and MAIN is as it was before the path strip (the s
 ### Temper 2.15.3 (2026-12-08)
 
 GAME page: the lower panels end 26 px higher, so they no longer overlap the footer credit (the stream strip, Material and Comes In dials and the meters were re-fitted). Drawn on Linux; not built for a DAW.
-
 
 ### Path strip cleanup: Prism 2.14.2, Temper 2.15.2, Vault 1.3.2, Fray 1.3.2, Vane 1.10.2, Chantry 1.12.2, Nimbus 1.7.2, Anvil 1.4.2, Reckoner 1.13.2 (2026-12-08; Thud 1.0.0 unchanged)
 
@@ -1862,10 +1865,8 @@ A strip of blocks (name, two values, on / off, page tags M / E / G) sits above e
 ### Warden 1.0.0 (2026-12-07; group `console2`, paid 25 USD, licence product 61; engine tested offline on synthetic sound (`tests/t_wdn.cpp`, 30 checks); the window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard; every setting is a first guess)
 - A gate / expander, a de-esser and a look-ahead true-peak limiter in one chain (docs: `docs/CONSOLE2.md`). Gate: sidechain high-pass and low-pass, threshold with hysteresis and hold, Gate or Expander, a 2 ms look-ahead. De-esser: Split Band, Wide Band or Clicks, Listen, Find the S. Limiter: 3 ms look-ahead, true peak, Auto Release, Clean / Soft / Warm, Link, Input, Safe Export (ceiling at most -1 dB); a report of the highest peak, the most taken off and the loudness. 5 ms latency (reported). Takes mono through 7.1: the limiter links all channels (Link), the gate and de-esser follow the loudest channel and leave the LFE alone unless asked. 14 presets. Summoner Link on. New group `console2` (`Console II`), bundle key `console2` (207) for Warden, Vault and Fray. Not done: a folder batch pass, game loudness targets beyond Safe Export.
 
-
 ### Reckoner 1.11.0: a multiband compressor (2026-12-07; engine tested offline on synthetic sound (`tests/t_mb.cpp`, 19 checks, with the older tests); the window compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW, not heard)
 - New MULTIBAND page (a key on the extras page): Compressor Bands 1 / 3 / 4 (`ReckonerMb.h`, Linkwitz-Riley crossovers that add back flat), three crossovers, a Solo, and for every band its own Threshold, Ratio, Attack, Release and Gain with a live "takes off" read-out. The Threshold dial on page 1 moves all the band thresholds together; Knee, Character, Mix, Makeup, Auto and the surround Link still apply. 1 Band is bit for bit the old compressor. Three presets: Multiband Glue, Tame the Lows, De-Harsh Bands. Ratio, Attack and Release on page 1, the sidechain High-pass and Tilt are not used in the multiband modes (each band hears its own band).
-
 
 ### Game page (the third page, GAME >) on the consoles: Anvil 1.2.0, Fray 1.1.0, ... (2026-12-07; engines tested offline on synthetic sound, windows drawn on Linux; not built for a DAW, not heard)
 - Every console processor now keeps an output level for each speaker (`copyMeters`, `SkProcessor.h`), and `SkGame.h` draws them as 7.1 meters; each GAME page has them.
@@ -1886,15 +1887,12 @@ A strip of blocks (name, two values, on / off, page tags M / E / G) sits above e
 - Every choice key (`cycleKey`) in the seven consoles: two options still flip on a click, three or more open a menu under the key with the current one ticked (`sk::slate::pickChoice` in `SkSlate.h`). The preset arrows, the page keys and the skin key are unchanged.
 - Prism: the echo screen draws the echoes, the lane, the now line, the grid and the input smear brighter, and fading echoes keep a floor of brightness (they used to vanish after two or three repeats).
 
-
 ### Old bundles removed (2026-12-07; licence rules and tools only; no plugin version changed; NOT built)
 - Gone from `SkLicense.h`, `tools/keygen.py`, `keygen_all.py` and `package-release.py`: the six-pack (200), Voice (201), Space (202), Creatures (203), Sound design (204) and Game Audio Extras (205). Keys of those types no longer unlock anything (sales are on Cloudflare R2 and the site repo now, not Payhip). What stays: single-plugin keys, `console` (206, the seven Console plugins) and `everything` (255). The "Bundles (2026-11-17)" entry below is history only.
-
 
 ### The Console group and its bundle (2026-12-07; folders, workflow and licence rules only; no plugin version changed; NOT built)
 - Temper, Prism, Vane, Chantry, Reckoner, Nimbus and Anvil (the seven paid slate consoles, 25 USD each) moved from `plugins/cantrips3/` to `plugins/console/`. Paths in `CMakeLists.txt`, `docs/CANTRIPS.md` and the test recipes follow; everything else finds plugins by glob, so build sets and `Build All` are unchanged. They have their own workflow, `Build Console` (`build-console.yml`), and are out of `Build Cantrips III`.
 - New bundle key `console` (product 206, `bundleConsole` in `SkLicense.h`, `tools/keygen.py`; `keygen_all.py` makes it with the rest): unlocks those seven. Temper stays in `sounddesign` too. `tools/package-release.py --bundles` writes `Bundle-Console-Windows.zip`. Set the price and the Payhip product yourself; no keys were made. Older entries below still show the old paths.
-
 
 ### Reckoner 1.9.0: ALL NODES, the Fix layer (it follows the sound), a Timeline, and Dynamic explained (2026-12-03; engine tests pass offline on synthetic sound (`tests/t_fix.cpp`); window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard)
 - **ALL NODES:** a seventh key (ALL) beside the six node keys shows the node dials as one set that moves every node together: Freq (octaves), Gain (dB), Q, Dynamic, Dyn Thresh and a Mode of Add (on top of each node; a node left at 0 dB stays out) or Absolute (every node gets the same Q, Dynamic and threshold; Gain and Freq still add). The curve in the window shows what is heard.
@@ -2319,7 +2317,6 @@ The three were plain JUCE buttons (system font, flat navy). They are now `MzText
 - **Beastiary:** a creature that jumps (a Reaction Spread change) dipped in 15 % steps every 32 samples; the dip is now followed per sample (Reaction Spread no longer shows a jump). 14 of 31 reference renders change by at most 0.09 dB rms, 0.14 dB peak (the first milliseconds).
 - **Farcall:** the barrier fade and the Material / Opening weights fade over about 27 ms instead of 9 ms, and the Opening's leak gain follows the fade (Barrier and Opening no longer show a jump). 8 of 38 reference renders change by at most 0.08 dB rms, 0.82 dB peak (the first moments of a barrier preset). An unused helper was removed.
 - Still stepping, by design or needing a decision: Cataclysm Top Cut and Type, Reaver's swing-path settings, Dwindling Mode, Changeling Look-ahead, Exorcist Listen, Liturgy Crush, Gauntlet Filter Type, Beastiary Harmony and Size Variety, Farcall Go, Siegecraft Dry (switching it on adds your input).
-
 
 ### Conflagration 0.9.0: Atten and Invert, presets that use the dial inputs and route cleanly (2026-11-26; engine tested offline; the window compiled and drawn on Linux)
 - Atten and Invert: two tiny cards (120 x 66) that fit between modules. Atten turns a control or gate signal down (one dial); Invert turns it over (CV mode), or swaps on and off (Gate mode, a switch). Each has its own picture, a dial jack, and a jack each side.
@@ -3033,7 +3030,6 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 - **Siegecraft 2.0.1:** build fix (a leftover Voices colour in the map's strip).
 - **Siegecraft 2.0.0:** no voices (a tool for foley and ambience). The Voices bank, Battle Cries and every shout, scream, order, groan and roaring rider are gone; the Crowd bank is now **Ambience** (5 slots); 22 slots. New **Distance Haze** (default 80 %): the air cutoff is computed from the distance plus 60 m x Haze and a heavier damping, and Warband's occlusion deepens, so near things are already dull and far things mostly low end (a wall at 25 m: brightness -7.1 dB at 0 %, -9.5 dB at 70 %, -10.7 dB at 100 %, rms -12.3 / -14.9 / -18.3 dB; synthetic 1.8 kHz sounds, a real library will show more). New **Murmur** (replaces Cries, 30 %): Warband's murmur, a steady dark bed of Ambience sounds under everything (steady within 2 dB). THE FIELD card is rows only (Distance Haze, Reverb, Decay, Pitch Spread, Variation). Folder pick: no Voices target; Ambience takes wind, field and room tones, walla and fire UCS CatIDs. **MAJOR: banks moved.** `t_sgc.cpp` and `folder_test.cpp` pass.
 - **Legion 3.0.0:** no voices: the Voices bank and dial, shouts and chants gone (a horn now answers the charge); Foe Voice is Foe Pitch; the talk bed is "murmur". Banks 5, 4, 4, 2, 2, 5, 4 (26 slots). **A second Hand** replaces the gear's window: ARMY / CAMPAIGN buttons on the plate switch two rows of cards (THE WALK, THE SURGE, THE CAMPAIGN, FOE AND BANNERS, THE AIR, THE LISTENING); War Horns joined THE DIN; Weight, Pitch Spread and Variation stay in SOUNDS. **MAJOR.** `t_lgn.cpp` passes.
-
 
 ### Merged the old branch `ccr-0e01a8e8-154qyf`: Vessel 1.10.0, Harbinger 1.15.0, Masquerade 1.4.1 (2026-11-18)
 Three commits from 2026-11-16 had never reached `main`; merged by hand (all version numbers from `main` kept, then bumped).

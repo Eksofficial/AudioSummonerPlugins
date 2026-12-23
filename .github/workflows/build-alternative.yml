@@ -76,6 +76,10 @@ on:
         description: 'Biome'
         type: boolean
         default: false
+      colosseum:
+        description: 'Colosseum'
+        type: boolean
+        default: false
 
 jobs:
   conflux:
@@ -195,5 +199,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Biome
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  colosseum:
+    if: ${{ inputs.colosseum }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Colosseum
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
