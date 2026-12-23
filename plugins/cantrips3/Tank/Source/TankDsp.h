@@ -477,9 +477,9 @@ namespace tnk
                 setDelayTarget (i); dly[(size_t) i] = dlyT[(size_t) i]; dlyHf[(size_t) i] = dlyHfT[(size_t) i];
             }
             eightLanes = springs > 4;
-            shapeHeat();
+            shapeHeat(); shareS = 1.0 / std::sqrt ((double) springs);
             for (int i = 0; i < kLanes; ++i) { aLow[i] = (float) (coefNow() * (i < kSprings && broken[(size_t) i] ? 0.6 : 1.0)); aHigh[i] = (float) (-0.62 * chirpS); aStep[i] = 0.0f; inG[i] = outG[i] = inStep[i] = outStep[i] = 0.0; }
-            for (int i = 0; i < kSprings; ++i) { setLoss (i); loss[i] = lossS[i] = lossT[i]; lossStep[i] = 0.0; norm[i] = normT[i]; inG[i] = on[(size_t) i]; outG[i] = outGain (i); }
+            for (int i = 0; i < kSprings; ++i) { setLoss (i); loss[i] = lossS[i] = lossT[i]; lossStep[i] = 0.0; norm[i] = normT[i]; dampP[i] = dampT[i]; inG[i] = on[(size_t) i]; outG[i] = outGain (i); }
             driveNow = drive; driveStep = 0.0; bodyS = 1.0 / springs;
         }
 
@@ -597,7 +597,7 @@ namespace tnk
             const double share = spec->damp * (broken[k] ? 0.5 : 1.0);
             const double m = std::max (0.03, std::pow (10.0, -3.0 * T / rt * (1.0 / share - 1.0))), m2 = std::min (0.999999, m * m);
             const double B = (1.0 - m2 * std::cos (w4)) / (1.0 - m2), p = B - std::sqrt (std::max (0.0, B * B - 1.0));
-            dampP[i] = p;
+            dampT[i] = p;
             // what the damping and the low cut take at 500 Hz is given back, as far as the loop stays below 1
             const double h5 = (1.0 - p) / std::sqrt (1.0 - 2.0 * p * std::cos (w5) + p * p);
             const double c5 = std::sqrt ((2.0 - 2.0 * std::cos (w5)) / (1.0 - 2.0 * hpC * std::cos (w5) + hpC * hpC)) * 0.5 * (1.0 + hpC);
@@ -617,7 +617,7 @@ namespace tnk
             makeup = std::pow (drive, -0.62) * (1.0 + 2.4 * hotAmt);
         }
 
-        double outGain (int i) const { return norm[i] * makeup / std::sqrt ((double) springs) * on[(size_t) i] * 1.55 * spec->level; }
+        double outGain (int i) const { return norm[i] * makeup * shareS * on[(size_t) i] * 1.55 * spec->level; }
 
         // the dip that hides a change of springs or of seed: down in 12 ms, the change once it is silent, up in 25 ms
         double nextDuck()
@@ -629,7 +629,7 @@ namespace tnk
                 else
                 {
                     applyMaterial();
-                    for (int i = 0; i < kSprings; ++i) { setDelayTarget (i); dly[(size_t) i] = dlyT[(size_t) i]; dlyHf[(size_t) i] = dlyHfT[(size_t) i]; dlyStep[(size_t) i] = dlyHfStep[(size_t) i] = 0.0; aLow[i] = (float) coefNow(); aStep[i] = 0.0f; setLoss (i); loss[i] = lossS[i] = lossT[i]; lossStep[i] = 0.0; norm[i] = normT[i]; }
+                    for (int i = 0; i < kSprings; ++i) { setDelayTarget (i); dly[(size_t) i] = dlyT[(size_t) i]; dlyHf[(size_t) i] = dlyHfT[(size_t) i]; dlyStep[(size_t) i] = dlyHfStep[(size_t) i] = 0.0; aLow[i] = (float) coefNow(); aStep[i] = 0.0f; setLoss (i); loss[i] = lossS[i] = lossT[i]; lossStep[i] = 0.0; norm[i] = normT[i]; dampP[i] = dampT[i]; }
                 }
                 for (int i = 0; i < kLanes; ++i) inG[i] = outG[i] = 0.0;
                 asleep = false; quiet = 0;
@@ -656,7 +656,7 @@ namespace tnk
                 on[k] += ((act ? 1.0 : 0.0) - on[k]) * kF; if (! act && on[k] < 1.0e-4) on[k] = 0.0;
                 if (i >= 4 && (act || on[k] > 0.0)) any5 = true;
                 aStep[i] = ((broken[k] ? aNow * 0.6f : aNow) - aLow[i]) / kTick; aHigh[i] = (float) (-0.62 * chirpS);
-                lossS[i] += (lossT[i] - lossS[i]) * kF; lossStep[i] = (lossS[i] - loss[i]) / kTick; norm[i] += (normT[i] - norm[i]) * kF;
+                lossS[i] += (lossT[i] - lossS[i]) * kF; lossStep[i] = (lossS[i] - loss[i]) / kTick; norm[i] += (normT[i] - norm[i]) * kF; dampP[i] += (dampT[i] - dampP[i]) * kF;
                 if (broken[k] != tBroken[k]) { broken[k] = tBroken[k]; }
                 wear[k] += (tWear[k] - wear[k]) * kS;
 
@@ -699,6 +699,7 @@ namespace tnk
                 eightLanes = false;
                 for (int i = 4; i < kLanes; ++i) { fb[i] = fbHf[i] = 0.0; env[(size_t) i] = 0.0; }
             }
+            shareS += (1.0 / std::sqrt ((double) springs) - shareS) * kF;
             // what goes into each spring and what comes out, as ramps to the next step
             const double duckTo = nextDuck();
             for (int i = 0; i < kSprings; ++i) { inStep[i] = (on[(size_t) i] * duckTo - inG[i]) / kTick; outStep[i] = (outGain (i) * duckTo - outG[i]) / kTick; }
@@ -849,7 +850,7 @@ namespace tnk
         Chain low, high;
         std::vector<float> line, lineHf; int ringSize = 0, ringMask = 0, wpos = 0;
         float aLow[kLanes] = {}, aHigh[kLanes] = {}, aStep[kLanes] = {};
-        double lossT[kLanes] = {}, lossS[kLanes] = {}, lossStep[kLanes] = {}, bodyS = 0.3, normT[kLanes] = {}, inG[kLanes] = {}, inStep[kLanes] = {}, outG[kLanes] = {}, outStep[kLanes] = {}, driveNow = 1.0, driveStep = 0.0;
+        double lossT[kLanes] = {}, lossS[kLanes] = {}, lossStep[kLanes] = {}, bodyS = 0.3, shareS = 0.6, dampT[kLanes] = {}, normT[kLanes] = {}, inG[kLanes] = {}, inStep[kLanes] = {}, outG[kLanes] = {}, outStep[kLanes] = {}, driveNow = 1.0, driveStep = 0.0;
         std::array<double, kSprings> dly {}, dlyT {}, dlyStep {}, dlyHf {}, dlyHfT {}, dlyHfStep {}, tune {}, on {}, wear {}, tWear {};
         std::array<bool, kSprings> broken {}, tBroken {};
         std::array<int, kSprings> order = breakOrder (1);
