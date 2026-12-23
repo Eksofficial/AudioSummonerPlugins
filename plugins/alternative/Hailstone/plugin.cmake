@@ -10,6 +10,8 @@ summoner_add_plugin(Hailstone Hail "Fx|Delay"
     ${CMAKE_CURRENT_LIST_DIR}/Source/HailstonePattern.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/HailstoneTerrain.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/HailstoneCast.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/HailstonePresets.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/HailstoneRender.h
 )
 
 # light mode (docs/design-system/light-skin.md)

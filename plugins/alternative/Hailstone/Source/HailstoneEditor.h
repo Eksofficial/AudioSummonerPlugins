@@ -97,7 +97,7 @@ private:
     HailstoneSound& sound;
     hail::Dsp::View view {};
     bool haveView = false;
-    int shown = vTime;
+    int shown = vTime; bool wasTerrain = false;
     std::array<float, hail::kNumParams> par {};
     hail::Pattern pat; hail::Flight flight;          // as set (variation 0, no Humanise)
     struct Fly { float age = -1; hail::Pattern p; hail::Flight f; uint32_t var = 0; bool ok = false; };
@@ -133,5 +133,6 @@ private:
     HailstoneMap map;
     sk::rite::ExportSet<HailstoneProcessor> renders;
     SoundBox* soundBox = nullptr; ExportBox* exportBox = nullptr;
-    int page = 0;
+    juce::Component *dLength = nullptr, *dBounce = nullptr, *rGravity = nullptr; std::vector<juce::Component*> throwRows;
+    bool soundPage = false; juce::uint32 lastSeed = 0;
 };

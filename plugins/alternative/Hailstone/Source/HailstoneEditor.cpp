@@ -14,7 +14,7 @@ namespace
         skc::grimoireAccent() = { juce::Colour (0xff86c6de), juce::Colour (0xffe9f1f4), juce::Colour (0xff93a7b0), juce::Colour (0xff0a0e12) };
     }
 
-    using PV = std::function<float (int)>;
+    using ParamGet = std::function<float (int)>;
 
     juce::Colour surfaceColour (int s)
     {
@@ -25,7 +25,13 @@ namespace
     // ---- pictures for the cards
     void line (juce::Graphics& g, const juce::Path& p, juce::Colour c, float w = 2.0f) { g.setColour (c); g.strokePath (p, juce::PathStrokeType (w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); }
 
-    void artTime (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv)
+    // a word over the columns, on its own dark ground so that it reads on a tall one too
+    void tag (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& t) { g.setColour (juce::Colour (0xff0a0e12).withAlpha (0.8f)); g.fillRoundedRectangle (r, 2.5f); g.setColour (juce::Colour (0xffd5e0e4)); g.drawText (t, r, juce::Justification::centred, false); }
+
+    // the card pictures sit on a dark ground in both skins, so their colours do not follow the skin
+    const juce::Colour kPale (0xffe9f1f4), kGrey (0xff8b969d);
+
+    void artTime (juce::Graphics& g, juce::Rectangle<float> r, const ParamGet& pv)
     {
         const float tight = pv (pTighten) * 0.01f; r = r.reduced (10.0f, 6.0f);
         for (int i = 0; i < 9; ++i)
@@ -35,36 +41,36 @@ namespace
             g.setColour (kIce.withAlpha (1.0f - 0.07f * (float) i)); g.fillRoundedRectangle (r.getX() + u * (r.getWidth() - 4.0f), r.getBottom() - h, 3.0f, h, 1.5f);
         }
     }
-    void artStone (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv)
+    void artStone (juce::Graphics& g, juce::Rectangle<float> r, const ParamGet& pv)
     {
         const float b = pv (pBounce) * 0.01f; r = r.reduced (10.0f, 5.0f); juce::Path p; float x = r.getX(), w = r.getWidth() * 0.34f, h = r.getHeight() - 6.0f; const float y = r.getBottom() - 2.0f;
         p.startNewSubPath (x, y - h); p.quadraticTo (x + w * 0.3f, y - h, x + w * 0.4f, y); x += w * 0.4f; h *= juce::jmax (0.02f, b * b); w *= juce::jmax (0.1f, b);
         for (int i = 0; i < 9 && x + w < r.getRight() + 2.0f; ++i) { p.quadraticTo (x + w * 0.5f, y - 2.0f * h, x + w, y); x += w; h *= juce::jmax (0.02f, b * b); w *= juce::jmax (0.1f, b); }
-        line (g, p, kIce); const float s = 3.0f + pv (pSize) * 0.05f; g.setColour (skc::text); g.fillEllipse (r.getX() - 1.0f, r.getY(), s * 2, s * 2); g.setColour (skc::dim.withAlpha (0.6f)); g.fillRect (r.getX(), y + 1.0f, r.getWidth(), 1.0f);
+        line (g, p, kIce); const float s = 3.0f + pv (pSize) * 0.05f; g.setColour (kPale); g.fillEllipse (r.getX() - 1.0f, r.getY(), s * 2, s * 2); g.setColour (kGrey.withAlpha (0.6f)); g.fillRect (r.getX(), y + 1.0f, r.getWidth(), 1.0f);
     }
-    void artSound (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv)
+    void artSound (juce::Graphics& g, juce::Rectangle<float> r, const ParamGet& pv)
     {
         const int s = juce::roundToInt (pv (pSurface)); const float a = s == 0 ? 0.0f : pv (pSurfAmt) * 0.01f; r = r.reduced (10.0f, 5.0f); juce::Path p; const float ring[6] = { 10, 9, 2.2f, 5, 3, 14 }, f[6] = { 20, 26, 60, 20, 80, 9 };
         for (int i = 0; i <= 120; ++i) { const float u = (float) i / 120.0f, y = r.getCentreY() - r.getHeight() * 0.48f * ((1.0f - a) * std::exp (-u * 12.0f) * std::sin (u * 30.0f + 1.4f) + a * std::exp (-u * ring[s]) * std::sin (u * f[s] + 1.4f)); if (i == 0) p.startNewSubPath (r.getX(), y); else p.lineTo (r.getX() + u * r.getWidth(), y); }
         line (g, p, s == 0 ? kIce : surfaceColour (s).brighter (0.6f), 1.7f);
     }
-    void artShatter (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv)
+    void artShatter (juce::Graphics& g, juce::Rectangle<float> r, const ParamGet& pv)
     {
         const float a = pv (pShatter) * 0.01f; const int n = juce::roundToInt (pv (pPieces)); const auto c = juce::Point<float> (r.getCentreX(), r.getCentreY() + 4.0f); Roll q (4);
         const float s = 9.0f * (1.0f - 0.45f * a); g.setColour (kIce); g.fillEllipse (c.x - s, c.y - s, 2 * s, 2 * s);
-        if (a > 0.01f) for (int i = 0; i < n * 2; ++i) { const float an = (float) (q.uni() * 6.283), d = (12.0f + 26.0f * (float) q.uni()) * (0.4f + 0.6f * a), z = 1.4f + 2.2f * (float) q.uni(); g.setColour (skc::text.withAlpha (0.35f + 0.6f * a)); juce::Path t; const float x = c.x + std::cos (an) * d * 1.7f, y = c.y + std::sin (an) * d * 0.55f; t.addTriangle (x - z, y + z, x + z, y + z * 0.4f, x, y - z * 1.3f); g.fillPath (t); }
+        if (a > 0.01f) for (int i = 0; i < n * 2; ++i) { const float an = (float) (q.uni() * 6.283), d = (12.0f + 26.0f * (float) q.uni()) * (0.4f + 0.6f * a), z = 1.4f + 2.2f * (float) q.uni(); g.setColour (kPale.withAlpha (0.35f + 0.6f * a)); juce::Path t; const float x = c.x + std::cos (an) * d * 1.7f, y = c.y + std::sin (an) * d * 0.55f; t.addTriangle (x - z, y + z, x + z, y + z * 0.4f, x, y - z * 1.3f); g.fillPath (t); }
     }
-    void artPlace (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv)
+    void artPlace (juce::Graphics& g, juce::Rectangle<float> r, const ParamGet& pv)
     {
-        const auto c = r.getCentre().translated (0.0f, 10.0f); const float sp = pv (pSpread) * 0.01f, ro = pv (pRotate) * 0.0174533f, di = 0.55f + 0.45f * juce::jmin (1.0f, pv (pDistance) * 0.01f);
-        g.setColour (skc::dim.withAlpha (0.35f)); g.drawEllipse (c.x - 24, c.y - 24, 48, 48, 1.0f); g.setColour (skc::text); g.fillEllipse (c.x - 2.5f, c.y - 2.5f, 5, 5);
-        for (int i = 0; i < 9; ++i) { const float a = ((float) i / 4.0f - 1.0f) * 1.75f * sp + ro; g.setColour (kIce.withAlpha (0.9f)); g.fillEllipse (c.x + std::sin (a) * 24 * di - 2.5f, c.y - std::cos (a) * 24 * di - 2.5f, 5, 5); }
+        const auto c = r.getCentre().translated (0.0f, 6.0f); const float sp = pv (pSpread) * 0.01f, ro = pv (pRotate) * 0.0174533f, di = 0.55f + 0.45f * juce::jmin (1.0f, pv (pDistance) * 0.01f);
+        g.setColour (kGrey.withAlpha (0.35f)); g.drawEllipse (c.x - 17, c.y - 17, 34, 34, 1.0f); g.setColour (kPale); g.fillEllipse (c.x - 2.0f, c.y - 2.0f, 4, 4);
+        for (int i = 0; i < 9; ++i) { const float a = ((float) i / 4.0f - 1.0f) * 1.75f * sp + ro; g.setColour (kIce.withAlpha (0.9f)); g.fillEllipse (c.x + std::sin (a) * 17 * di - 2.0f, c.y - std::cos (a) * 17 * di - 2.0f, 4, 4); }
     }
-    void artOut (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
+    void artOut (juce::Graphics& g, juce::Rectangle<float> r, const ParamGet& pv, const Dsp::View* v)
     {
-        r = r.reduced (12.0f, 8.0f); const float m = pv (pMix) * 0.01f, dry = juce::jmin (1.0f, 2 * (1 - m)), wet = juce::jmin (1.0f, 2 * m), lv = v != nullptr ? juce::jlimit (0.0f, 1.0f, v->wet) : 0.0f;
-        g.setColour (skc::dim.withAlpha (0.25f)); g.fillRoundedRectangle (r.getX(), r.getY() + 4, r.getWidth(), 8, 3); g.fillRoundedRectangle (r.getX(), r.getBottom() - 12, r.getWidth(), 8, 3);
-        g.setColour (skc::dim); g.fillRoundedRectangle (r.getX(), r.getY() + 4, r.getWidth() * dry, 8, 3); g.setColour (kIce.withAlpha (0.45f)); g.fillRoundedRectangle (r.getX(), r.getBottom() - 12, r.getWidth() * wet, 8, 3); g.setColour (kIce.brighter (0.4f)); g.fillRoundedRectangle (r.getX(), r.getBottom() - 12, r.getWidth() * wet * lv, 8, 3);
+        r = r.reduced (12.0f, 5.0f); const float m = pv (pMix) * 0.01f, dry = juce::jmin (1.0f, 2 * (1 - m)), wet = juce::jmin (1.0f, 2 * m), lv = v != nullptr ? juce::jlimit (0.0f, 1.0f, v->wet) : 0.0f;
+        g.setColour (kGrey.withAlpha (0.25f)); g.fillRoundedRectangle (r.getX(), r.getY() + 1, r.getWidth(), 8, 3); g.fillRoundedRectangle (r.getX(), r.getBottom() - 9, r.getWidth(), 8, 3);
+        g.setColour (kGrey); g.fillRoundedRectangle (r.getX(), r.getY() + 1, r.getWidth() * dry, 8, 3); g.setColour (kIce.withAlpha (0.45f)); g.fillRoundedRectangle (r.getX(), r.getBottom() - 9, r.getWidth() * wet, 8, 3); g.setColour (kIce.brighter (0.4f)); g.fillRoundedRectangle (r.getX(), r.getBottom() - 9, r.getWidth() * wet * lv, 8, 3);
     }
 }
 
@@ -103,7 +109,7 @@ HailstoneMap::HailstoneMap (HailstoneProcessor& p, HailstoneSound& s) : MapBase 
     enableExpand();
     setMouseCursor (juce::MouseCursor::CrosshairCursor);
     shown = juce::jlimit (0, (int) kViews - 1, (int) typed.state->state.getProperty ("hailView", typed.getParam (pSource) > 0.5f ? (int) vTerrain : (int) vTime));
-    castName = typed.state->state.getProperty ("castName", "").toString();
+    castName = typed.state->state.getProperty ("castName", "").toString(); wasTerrain = terrain();
     refreshPattern();
 }
 
@@ -179,10 +185,11 @@ void HailstoneMap::refreshPattern()
 
 void HailstoneMap::tick()
 {
+    // a preset (or undo) that changes where the times come from brings the plate to what is played
+    if (const bool t = terrain(); t != wasTerrain) { wasTerrain = t; if (grab == gNone) { if (t && (shown == vTime || shown == vLevel || shown == vPlace)) show (vTerrain); else if (! t && shown == vTerrain) show (vTime); } }
     if (typed.copyView (view)) haveView = true;
     refreshPattern();
     double want = 0.05; for (auto& e : pat.e) if (e.on) want = juce::jmax (want, e.t);
-    if (terrain() && ! terrain()) want = secs;
     secs += (want * 1.06 - secs) * (grab == gStrip ? 0.0 : 0.3);
     if (msgTicks > 0) --msgTicks;
     // a set recorded into the plugin, from the session, or from a file
@@ -298,7 +305,7 @@ void HailstoneMap::paintLane (juce::Graphics& g)
         const float tip = c.getBottom() - u * c.getHeight(); g.setColour (skc::text.withAlpha (dim)); g.fillRect (c.getX(), tip - 1.0f, c.getWidth(), 2.0f);
     };
     auto rule = [&] (const juce::Rectangle<float>& r, float u) { g.setColour (skc::dim.withAlpha (0.35f)); g.fillRect (r.getX(), r.getBottom() - 2.0f - u * (r.getHeight() - 4.0f), r.getWidth(), 1.0f); };
-    auto name = [&] (const juce::Rectangle<float>& r, const char* t) { g.setColour (skc::text.withAlpha (0.75f)); g.setFont (skc::sans (10.0f)); g.drawText (t, r.reduced (5.0f, 2.0f), juce::Justification::topRight, false); };
+    auto name = [&] (const juce::Rectangle<float>& r, const juce::String& t) { g.setFont (skc::sans (10.0f)); tag (g, juce::Rectangle<float> (r.getRight() - 4.0f - (float) t.length() * 6.8f, r.getY() + 3.0f, (float) t.length() * 6.8f, 13.0f), t); };
     if (shown == vTime) { const auto r = band (0, 1); for (int i = 0; i < 16; ++i) bar (col (r, i), par[(size_t) (pTime0 + i)] * 0.01f, i, kIce); }
     else if (shown == vLevel) { const auto r = band (0, 1); for (int i = 0; i < 16; ++i) bar (col (r, i), par[(size_t) (pLevel0 + i)] * 0.01f, i, kIce); }
     else if (shown == vPitch)
@@ -309,7 +316,7 @@ void HailstoneMap::paintLane (juce::Graphics& g)
             const auto c = col (r, i); const float s = par[(size_t) (pSemi0 + i)]; bar (c, 0.5f + s / 48.0f, i, s >= 0 ? kIce : kWarm, 0.5f);
             const float heard = pat.e[i].on ? (float) pat.e[i].semis : s; if (std::abs (heard - s) > 0.05f) { const float y = c.getBottom() - juce::jlimit (0.0f, 1.0f, 0.5f + heard / 48.0f) * c.getHeight(); g.setColour (juce::Colours::white); g.fillEllipse (c.getCentreX() - 3.0f, y - 3.0f, 6.0f, 6.0f); }
         }
-        g.setColour (skc::dim); g.setFont (skc::sans (10.0f)); g.drawText ("+12", r.getX() - 2.0f, r.getY() + r.getHeight() * 0.25f - 12.0f, 26.0f, 12.0f, juce::Justification::centred, false); g.drawText ("-12", r.getX() - 2.0f, r.getY() + r.getHeight() * 0.75f - 12.0f, 26.0f, 12.0f, juce::Justification::centred, false);
+        g.setFont (skc::sans (10.0f)); for (int k = 0; k < 2; ++k) tag (g, { r.getX() + 1.0f, r.getY() + r.getHeight() * (k == 0 ? 0.25f : 0.75f) - 6.5f, 24.0f, 13.0f }, k == 0 ? "+12" : "-12");
     }
     else if (shown == vFilter)
     {
@@ -347,7 +354,7 @@ void HailstoneMap::paintLane (juce::Graphics& g)
     const auto foot = juce::Rectangle<float> (centre().getX(), l.getBottom() + 1.0f, centre().getWidth(), 14.0f).withTrimmedLeft (shown == vPlace ? l.getX() - centre().getX() : 0.0f);
     g.setColour (hoverText.isNotEmpty() ? skc::text : skc::dim); g.setFont (skc::sans (11.0f));
     static const char* const hint[5] = { "Drag across to draw when each of the 16 echoes comes. Double-click an echo to put it back.", "Drag across to draw the levels. At the very bottom an echo is off.", "Drag across to draw the pitches. Pitch Set (DETAIL) pulls them to a scale; a white dot is what you hear.", "Draw the cutoff and the resonance. Click a sign at the foot: low-pass, band-pass, high-pass.", "Draw angle and distance, or drag the stones round you." };
-    g.drawFittedText (message().isNotEmpty() ? message() : hoverText.isNotEmpty() ? hoverText : juce::String (hint[shown]), foot.toNearestInt(), juce::Justification::centred, 1, 0.8f);
+    g.drawFittedText (message().isNotEmpty() ? message() : hoverText.isNotEmpty() ? hoverText : taken ? juce::String() : juce::String (hint[shown]), foot.toNearestInt(), juce::Justification::centred, 1, 0.8f);
 }
 
 void HailstoneMap::paintTerrain (juce::Graphics& g)
@@ -702,37 +709,39 @@ HailstoneEditor::HailstoneEditor (HailstoneProcessor& p)
           return true;
       })
 {
-    setMap (map); setTightRows(); setPosterArtHeight (43);
+    setMap (map); setTightRows(); setPosterArtHeight (33);
     sound.refresh();
 
-    const PV pv = [this] (int i) { return typed.getParam (i); };
+    const ParamGet pv = [this] (int i) { return typed.getParam (i); };
     auto art = [this, pv] (int which) { return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, pv, which] (juce::Graphics& g, juce::Rectangle<float> b) { if (which == 0) artTime (g, b, pv); else if (which == 1) artStone (g, b, pv); else if (which == 2) artSound (g, b, pv); else if (which == 3) artShatter (g, b, pv); else if (which == 4) artPlace (g, b, pv); else artOut (g, b, pv, map.hasView() ? &map.current() : nullptr); }); };
 
-    wideCard (0, "I THE TIME", "how long, how tight", art (0));
-    dial (0, pLength, "Length"); row (0, pTighten, "Tighten"); row (0, pTone, "Tone"); row (0, pRepeat, "Repeat");
-    wideCard (0, "II THE STONE", "for Terrain, and the ring", art (1));
-    dial (0, pBounce, "Bounce"); row (0, pGravity, "Gravity"); row (0, pSize, "Stone size"); row (0, pHard, "Hardness");
-    wideCard (0, "III THE SURFACE", "what the echoes land on", art (2));
-    dial (0, pSurfAmt, "Ring"); row (0, pSurface, "Surface"); row (0, pPitch, "Pitch"); row (0, pFilter, "Filter shift");
-    wideCard (0, "IV SHATTER", "echoes that break", art (3));
-    dial (0, pShatter, "Shatter"); row (0, pPieces, "Pieces"); row (0, pScatter, "Scatter"); row (0, pShards, "Shard pitch");
-    wideCard (0, "V THE PLACE", "round you, near and far", art (4));
-    dial (0, pSpread, "Spread"); row (0, pRotate, "Rotate"); row (0, pDistance, "Distance"); row (0, pHuman, "Humanise");
-    wideCard (0, "VI THE OUTPUT", "dry, echoes, level", art (5));
-    dial (0, pMix, "Mix"); row (0, pDuck, "Duck"); row (0, pEcho, "Echo level"); row (0, pOutput, "Output");
+    // a dial and three rows over the card's name: the picture is lower than usual, and everything under it moves up into the room
+    auto lift = [] (juce::Component* c, int row) { c->setTopLeftPosition (c->getX(), c->getY() - 10 - 3 * juce::jmax (0, row - 1)); };
+    wideCard (0, "THE TIME", "how long, how tight", art (0));
+    dLength = dial (0, pLength, "Length"); lift (dLength, 0); lift (row (0, pTighten, "Tighten"), 1); lift (row (0, pTone, "Tone"), 2); lift (row (0, pRepeat, "Repeat"), 3);
+    wideCard (0, "THE STONE", "for Terrain, and the ring", art (1));
+    dBounce = dial (0, pBounce, "Bounce"); lift (dBounce, 0); rGravity = row (0, pGravity, "Gravity"); lift (rGravity, 1); lift (row (0, pSize, "Stone size"), 2); lift (row (0, pHard, "Hardness"), 3);
+    wideCard (0, "THE SURFACE", "what the echoes land on", art (2));
+    lift (dial (0, pSurfAmt, "Ring"), 0); lift (row (0, pSurface, "Surface"), 1); lift (row (0, pPitch, "Pitch"), 2); lift (row (0, pFilter, "Filter shift"), 3);
+    wideCard (0, "SHATTER", "echoes that break", art (3));
+    lift (dial (0, pShatter, "Shatter"), 0); lift (row (0, pPieces, "Pieces"), 1); lift (row (0, pScatter, "Scatter"), 2); lift (row (0, pShards, "Shard pitch"), 3);
+    wideCard (0, "THE PLACE", "round you, near and far", art (4));
+    lift (dial (0, pSpread, "Spread"), 0); lift (row (0, pRotate, "Rotate"), 1); lift (row (0, pDistance, "Distance"), 2); lift (row (0, pHuman, "Humanise"), 3);
+    wideCard (0, "THE OUTPUT", "dry, echoes, level", art (5));
+    lift (dial (0, pMix, "Mix"), 0); lift (row (0, pDuck, "Duck"), 1); lift (row (0, pEcho, "Echo level"), 2); lift (row (0, pOutput, "Output"), 3);
 
     wideCard (1, "TEMPO", "in time with the song");
-    toggle (1, pSync, "Tempo sync"); row (1, pDiv, "Synced length"); row (1, pGrid, "Grid"); row (1, pCount, "Echoes"); row (1, pSource, "Times from");
+    toggle (1, pSync, "Tempo sync"); row (1, pDiv, "Lasts"); row (1, pGrid, "Grid"); row (1, pCount, "Echoes"); row (1, pSource, "Times from");
     wideCard (1, "PITCH", "over all sixteen");
-    row (1, pPitch, "Pitch"); row (1, pPitchAmt, "Pitch range"); choices (1, pSet, 1, 17);
-    wideCard (1, "THE THROW", "Terrain");
-    row (1, pLaunch, "Launch"); row (1, pAngle, "Launch angle"); row (1, pStartX, "Drop from"); row (1, pStartY, "Height"); toggle (1, pWalls, "Walls"); toggle (1, pSkip, "Skip the fall");
+    row (1, pPitch, "Pitch"); row (1, pPitchAmt, "Pitch range"); choices (1, pSet, 1, 16);
+    wideCard (1, "THE THROW", "for Terrain");
+    throwRows = { row (1, pLaunch, "Launch"), row (1, pAngle, "Angle"), row (1, pStartX, "Drop from"), row (1, pStartY, "Height"), toggle (1, pWalls, "Walls"), toggle (1, pSkip, "Skip the fall") };
     wideCard (1, "THE HITS", "what is let in");
     choices (1, pTrigger, 1, 25); row (1, pHitLen, "Hit length"); row (1, pSens, "Sensitivity");
     wideCard (1, "VARIATION", "no two hits the same");
     row (1, pHuman, "Humanise"); toggle (1, pFreeze, "Freeze"); button (1, "RE-ROLL", [this] { typed.reroll(); })->setTooltip ("Another seed: other small changes, other shards.");
     wideCard (1, "LISTENING", "and rendering");
-    toggle (1, proc.headphonesParam(), "Headphones"); row (1, proc.lfeParam(), "LFE send"); toggle (1, proc.lockParam(), "Lock random"); row (1, pCeiling, "Ceiling");
+    toggle (1, proc.headphonesParam(), "Headphones"); row (1, proc.lfeParam(), "LFE send"); toggle (1, proc.lockParam(), "Lock"); row (1, pCeiling, "Ceiling");
 
     wideCard (2, "YOUR SOUND", "for Play and the variations", {}, 2);
     { auto b = std::make_unique<SoundBox> (*this); soundBox = custom (2, std::move (b), 130); }
@@ -741,7 +750,6 @@ HailstoneEditor::HailstoneEditor (HailstoneProcessor& p)
     wideCard (2, "EIGHT VARIATIONS", "the same throw, never the same twice", {}, 4);
     { auto b = std::make_unique<ExportBox> (*this); exportBox = custom (2, std::move (b), 200); }
 
-    onTab = [this] (int i) { page = i; if (i == 2) { sound.refresh(); renders.renderNow(); } };
     enableLightMode();
     finish();
 }
@@ -750,8 +758,19 @@ HailstoneEditor::~HailstoneEditor() { }
 
 void HailstoneEditor::tick()
 {
-    if (page == 2 && sound.has) renders.poll();
-    if (page == 2) { if (soundBox != nullptr) soundBox->repaint(); if (exportBox != nullptr) exportBox->repaint(); }
+    // what has nothing to do as it is set is dimmed (it can still be moved)
+    const bool stone = typed.getParam (pSource) > 0.5f, sync = typed.getParam (pSync) > 0.5f; const float off = skc::dimmedAlpha (0.4f);
+    if (dLength != nullptr) dLength->setAlpha (stone || sync ? off : 1.0f);
+    if (dBounce != nullptr) dBounce->setAlpha (stone ? 1.0f : off);
+    if (rGravity != nullptr) rGravity->setAlpha (stone ? 1.0f : off);
+    for (auto* r : throwRows) r->setAlpha (stone ? 1.0f : off);
+    // the tabs of this frame do not call onTab: the SOUND page is open when its tiles can be seen
+    const bool open = exportBox != nullptr && exportBox->isShowing(); if (! open) { soundPage = false; return; }
+    if (! soundPage) { soundPage = true; sound.refresh(); renders.renderNow(); }
+    if (typed.currentSeed() != lastSeed) { lastSeed = typed.currentSeed(); renders.renderNow(); }
+    if (sound.has) renders.poll();
+    if (soundBox != nullptr) soundBox->repaint();
+    exportBox->repaint();
 }
 
 void HailstoneEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
@@ -760,5 +779,5 @@ void HailstoneEditor::footer (juce::StringArray& labels, juce::StringArray& valu
     labels.add ("TIMES FROM"); values.add (typed.getParam (pSource) > 0.5f ? "the falling stone" : "what you drew");
     labels.add ("HITS"); values.add (v ? juce::String (w.hits) : juce::String ("-"));
     labels.add ("SHARDS"); values.add (v ? juce::String (w.shards) : juce::String ("-"));
-    rightLabel = "LIMITER"; rightValue = v ? juce::String (w.gr, 1) + " dB" : juce::String ("0.0 dB");
+    rightLabel = "LIMITER"; rightValue = v ? juce::String (std::abs (w.gr) < 0.05f ? 0.0f : w.gr, 1) + " dB" : juce::String ("0.0 dB");
 }

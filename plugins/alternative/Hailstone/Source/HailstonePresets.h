@@ -29,6 +29,8 @@ namespace hail
             auto sweep = [] (float* cut, float a, float b) { for (int i = 0; i < kEchoes; ++i) cut[i] = a * std::pow (b / a, (float) i / 15.0f); };
             auto all = [] (float* lane, float x) { for (int i = 0; i < kEchoes; ++i) lane[i] = x; };
 
+            v.push_back (drawnPreset ("Sixteen Stones", sBounce, 1, {}));   // the plugin as it opens
+
             // ---- the ground
             v.push_back (stonePreset ("Skipping Stone", gHills, 3, { { pSurface, 1 }, { pSurfAmt, 45 }, { pBounce, 80 }, { pLaunch, 2.4f }, { pShatter, 18 }, { pPieces, 3 }, { pHuman, 25 } }));
             v.push_back (stonePreset ("Dropped Coin", gFlat, 1, { { pSurface, 2 }, { pSurfAmt, 70 }, { pSize, 8 }, { pBounce, 83 }, { pGravity, 1.4f }, { pStartX, 40 }, { pStartY, 55 }, { pLaunch, 0.5f }, { pHuman, 30 } }, [=] (Lanes& l, Roll&) { line (l.semi, 0, 3); }));
@@ -75,9 +77,9 @@ namespace hail
             v.push_back (drawnPreset ("Hailstorm", sScatter, 30, { { pLength, 480 }, { pRepeat, 70 }, { pSurface, 4 }, { pSurfAmt, 45 }, { pSize, 0 }, { pShatter, 50 }, { pPieces, 4 }, { pScatter, 300 }, { pShards, 9 }, { pSpread, 180 }, { pHuman, 80 }, { pDuck, 3 } }, [=] (Lanes& l, Roll& r) { for (int i = 0; i < kEchoes; ++i) { l.semi[i] = (float) (12 * r.uni()); l.type[i] = 2; l.cut[i] = 700; } }));
 
             // Echo Level, so that on hits the echoes carry about as much as the dry sound (measured by tests/t_presets.cpp), in the order above
-            const float level[] = { 0.5f, 0.5f, 0.5f, 2, -2.5f, 2, 4.5f, 2, 13, 6, 7.5f, 2.5f, 1.5f, 11, 7, 10.5f, 0, 9, 7, 6, 4, -6, 2, 1, 1, 0, 0, -2, 3.5f, -7, 5.5f, 1, 12 };
-            static_assert (sizeof (level) / sizeof (float) == 33, "a level for every preset");
-            for (size_t i = 0; i < v.size() && i < 33; ++i) v[i].values.push_back ({ pEcho, level[i] });
+            const float level[] = { 0, 0.5f, 0.5f, 0.5f, 2, -2.5f, 2, 4.5f, 2, 13, 6, 7.5f, 2.5f, 1.5f, 11, 7, 10.5f, 0, 9, 7, 6, 4, -6, 2, 1, 1, 0, 0, -2, 3.5f, -7, 5.5f, 1, 12 };
+            static_assert (sizeof (level) / sizeof (float) == 34, "a level for every preset");
+            for (size_t i = 0; i < v.size() && i < 34; ++i) v[i].values.push_back ({ pEcho, level[i] });
             return v;
         }();
         return list;
