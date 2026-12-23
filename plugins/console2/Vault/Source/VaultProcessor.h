@@ -19,6 +19,7 @@ struct VaultTraits
     static const sk::ParamInfo* params() { return vlt::kParams; }
     static const std::vector<sk::Preset>& presets() { return vlt::presets(); }
     static const char* presetGroups() { return vlt::presetGroups(); }
+    static const char* oldId (const char* id) { return id != nullptr && juce::String (id) == "lfeOn" ? "lfe" : nullptr; }   // (the kit has a parameter called "lfe" too: a host moved that one)
     static const char* name() { return "Vault"; }
     static double tailSeconds() { return 40.0; }   // was 12 s: Vast Void was still at -36 dB then, and falls to -60 dB at 28 s
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);

@@ -71,6 +71,9 @@ namespace bst
 
         void reset()
         {
+            for (auto& b : ovA) b.reset();
+            for (auto& b : ovB) b.reset();   // (the overhead filters kept the last sound)
+            inSlow.v = 0.0; revHp.s = 0.0; excite = 0.0;
             inRing.clear();
             reverb.reset();
             limiter.reset();
@@ -133,7 +136,8 @@ namespace bst
             if (! changed && ! dirty) return;
 
             nActive   = std::max (1, std::min (NB, (int) std::floor (v[pPack] + 0.5f)));
-            sizeSt    = v[pSize];
+            sizeT     = v[pSize];
+            if (snap) sizeSt = sizeT; else sizeStep = std::abs (sizeT - sizeSt);   // else control() walks there in a quarter of a second (a jump clicked)
             throat    = v[pThroat];
             hunger    = v[pHunger] / 100.0;
             breath = wet = gutter = howl = 0.0;   // removed in 1.4: the pack is only voices circling you
@@ -495,6 +499,12 @@ namespace bst
 
         void control (double eIn)
         {
+            if (sizeSt != sizeT)
+            {
+                const double st = sizeStep * kCtl / (0.25 * sr);
+                sizeSt = std::abs (sizeT - sizeSt) <= st ? sizeT : sizeSt + (sizeT > sizeSt ? st : -st);
+                rebuild();
+            }
             const double dt = kCtl / sr;
 
             // input following: loudness relative to the recent peak
@@ -674,7 +684,7 @@ namespace bst
         int ctl = 0, ovCount = 0;
 
         int nActive = 6, formation = 0;
-        double sizeSt = -5, throat = 0, hunger = 0.35, breath = 0.3, wet = 0.25, gutter = 0.2, howl = 0.3, variety = 350, wobble = 25, reaction = 220;
+        double sizeT = -5, sizeStep = 0, sizeSt = -5, throat = 0, hunger = 0.35, breath = 0.3, wet = 0.25, gutter = 0.2, howl = 0.3, variety = 350, wobble = 25, reaction = 220;
         int harmony = 0;
         double answer = 0.0, charge = 0.0, flyTime = 2.5, rushAge = -1.0, flyAge = -1.0, flyDur = 2.5, chNow = 0.0, chScale = 1.0;
         int flyPath = 0;

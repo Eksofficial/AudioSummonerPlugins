@@ -106,7 +106,7 @@ namespace anv
         sk::choice ("stmode",  "Stereo",      kStModeNames, 0),
         sk::cont   ("centre",  "Centre Amount", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("rear",    "Rear Amount", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
-        sk::toggle ("lfe",     "Shape the LFE", false),
+        sk::toggle ("lfeOn",     "Shape the LFE", false),
         sk::toggle ("delta",   "Delta Listen", false),
         sk::cont   ("intens",  "Intensity",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::choice ("weapon",  "Weapon",      kWeaponNames, 0),

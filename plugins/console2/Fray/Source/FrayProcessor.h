@@ -19,6 +19,7 @@ struct FrayTraits
     static const sk::ParamInfo* params() { return fry::kParams; }
     static const std::vector<sk::Preset>& presets() { return fry::presets(); }
     static const char* presetGroups() { return fry::presetGroups(); }
+    static const char* oldId (const char* id) { return id != nullptr && juce::String (id) == "lfeOn" ? "lfe" : nullptr; }   // (the kit has a parameter called "lfe" too: a host moved that one)
     static const char* name() { return "Fray"; }
     static double tailSeconds() { return 0.05; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);

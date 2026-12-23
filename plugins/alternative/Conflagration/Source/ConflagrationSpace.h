@@ -244,7 +244,7 @@ namespace cfl
         {
             Module::prepare (s); fdn.prepare (s, 4.0, 90210u); pre.init ((int) (0.55 * s)); wet.init ((int) (3.0 * s)); reset();
         }
-        void reset() override { fdn.reset(); pre.clear(); wet.clear(); back = space::Backwards {}; lo.reset(); hi.reset(); loR.reset(); hiR.reset(); lastKey = -1.0; tick = 0; }
+        void reset() override { fdn.restart(); pre.clear(); wet.clear(); back = space::Backwards {}; lo.reset(); hi.reset(); loR.reset(); hiR.reset(); lastKey = -1.0; tick = 0; }
         void process (const Context&, const Val* in, Val* out) override
         {
             if ((tick++ & 31) == 0)

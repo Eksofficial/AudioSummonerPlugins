@@ -434,7 +434,7 @@ namespace sk
             for (int i = 0; i < NF; ++i)
             {
                 baseLen[i] = ms[i] * 0.001 * sr;
-                ph[i] = r.uni();
+                ph[i] = ph0[i] = r.uni();
                 phInc[i] = (0.07 + 0.25 * r.uni()) / sr;
                 line[(size_t) i].init ((int) (baseLen[i] * maxSize + 0.004 * sr + 64));
             }
@@ -451,6 +451,8 @@ namespace sk
             for (auto& d : diff) d.clear();
             lp.fill (0.0);
         }
+        // reset(), and the wobble starts over too: for an engine that must repeat itself exactly (reset() leaves the wobble where it is)
+        void restart() { reset(); for (int i = 0; i < NF; ++i) ph[i] = ph0[i]; }
 
         // size: line-length scale, rt60: seconds, dampHz: per-pass air absorption,
         // mod: line wobble (1 = Warband's amount; Haunt pushes it further).
@@ -504,7 +506,7 @@ namespace sk
         double sr = 44100.0, maxScale = 2.5;
         std::array<Ring, NF> line;
         std::array<Allpass, 4> diff;
-        double baseLen[NF] = {}, len[NF] = {}, g[NF] = {}, ph[NF] = {}, phInc[NF] = {};
+        double baseLen[NF] = {}, len[NF] = {}, g[NF] = {}, ph[NF] = {}, ph0[NF] {}, phInc[NF] = {};
         std::array<double, NF> lp {};
         double dampC = 0.5, modDepth = 10.0, diffG = 0.6;
     };

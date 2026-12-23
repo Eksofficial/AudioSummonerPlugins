@@ -68,7 +68,7 @@ namespace thd
         sk::cont   ("lfesend",  "LFE Send",     -60.0f, 0.0f, 0.5f, -6.0f, 1, "dB"),
         sk::choice ("listen",   "Listen",       kListenNames, 0),
         sk::cont   ("preroll",  "Pre-roll",     0.0f, 250.0f, 1.0f, 0.0f, 0, "ms"),
-        sk::cont   ("lock",     "Low-End Lock", 2.0f, 8.0f, 0.1f, 4.0f, 1, "x"),
+        sk::cont   ("lowLock",     "Low-End Lock", 2.0f, 8.0f, 0.1f, 4.0f, 1, "x"),
         sk::cont   ("pwidth",   "Pulse Width",  5.0f, 95.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont   ("pwmrate",  "PWM Rate",     0.1f, 8.0f, 0.1f, 1.0f, 1, "Hz", 1.0f),
         sk::cont   ("pwmdepth", "PWM Depth",    0.0f, 45.0f, 1.0f, 0.0f, 0, "%"),

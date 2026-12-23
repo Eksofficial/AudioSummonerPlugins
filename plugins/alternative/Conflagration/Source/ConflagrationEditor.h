@@ -9,6 +9,7 @@
 //   fuse to remove it; scroll over a fuse to change its amount (it can be negative); drag a card by its head; turn a dial by dragging it
 //   (double-click resets it); double-click a Morse card to type its word; drag empty space to pan; scroll to zoom. Hover for what things do.
 
+#include <thread>
 #include "ConflagrationProcessor.h"
 #include "SkRite.h"
 #include "ConflagrationLayout.h"
@@ -172,7 +173,8 @@ private:
     struct Rope { float x = 0.0f, v = 0.0f, target = 0.0f; bool held = false; };
     std::map<int, Rope> ropes;                            // by target module * 32 + input; x is how far the middle is off its rest place, in world units
     std::map<int, std::string> locks;                     // locked cards (id -> type, so a new patch's card with the same number is not locked)
-    std::atomic<bool> rolling { false };
+    std::atomic<bool> rolling { false }, rollStop { false };
+    std::thread roller;      // Roll and Breed work here; the window waits for it when it closes (a loose thread could outlive the plugin)
     void applyRolled (const cfl::gen::Report& r, const juce::String& what);
     void drawLock (juce::Graphics&, juce::Point<float> at) const;
     int heldRope = -1; juce::Point<float> ropeMid, ropeNormal;

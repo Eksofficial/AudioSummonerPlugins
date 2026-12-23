@@ -2,7 +2,7 @@
 
 *Nineteen occult effects on one ring: place them, tie them together and let living Sigils move them.*
 
-**19** Invocations · **8** Sigils · **50** presets · **Key** one-time, works offline
+**19** Invocations · **8** Sigils · **70** presets · **Key** one-time, works offline
 
 ## What it is
 

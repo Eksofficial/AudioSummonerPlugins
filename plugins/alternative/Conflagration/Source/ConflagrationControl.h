@@ -22,8 +22,8 @@ namespace cfl
             return { { "rate", "Rate", 0.4f }, { "shape", "Shape", 0.0f }, { "depth", "Depth", 0.8f },
                      { "wander", "Wander", 0.0f }, { "wane", "Wane", 0.0f }, { "moon", "Moon", 0.25f, kOffOn, 2 } };
         }
-        void prepare (double s) override { Module::prepare (s); drift.set (s, 3.0); rng.seed (4242u); reset(); }
-        void reset() override { phase = 0.0; age = 0.0; wasPlaying = false; }
+        void prepare (double s) override { Module::prepare (s); drift.set (s, 3.0); reset(); }
+        void reset() override { rng.seed (4242u); drift.v = drift.target = 0.5; drift.timer = 0.0; phase = 0.0; age = 0.0; wasPlaying = false; }
 
         static double rateHz (double v) { return 0.02 * std::pow (1000.0, v); }      // 0.02 .. 20 Hz
         std::string valueText (int k, float v) const override { return k == 0 && param (5) < 0.5f ? hzText (rateHz (v)) : std::string(); }
@@ -183,6 +183,7 @@ namespace cfl
             out[6] = { param (6) > 0.5f ? 1.0 : 0.0, 0.0 };
             out[7] = { param (7) > 0.5f ? 1.0 : 0.0, 0.0 };
         }
+        void reset() override { for (auto& x : sm) x = 0.0; }
     private:
         double sm[6] {};
     };

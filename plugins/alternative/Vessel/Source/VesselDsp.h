@@ -97,6 +97,8 @@ namespace vsl
             for (int i = 0; i < kN; ++i) { h[i] = 0.5; u[i] = 0.0; cvv[i] = 0.0; hotCell[i] = 0.0; fluxCell[i] = 0.0; }
             clearDyn();
             splitL.reset(); splitR.reset();
+            for (int i = 0; i < 4; ++i) { shL[i].reset(); shR[i].reset(); }   // (the last sound was left in them: a burst after a re-prepare)
+            for (double& p : pushNow) p = -1.0;
             tickCnt = tickLen; subCnt = kSub; ctlCnt = kCtl;
             hotHz = 0.0; hotDb = 0.0; outLvl = 0.0; dynMix = 0.0; xpL = xpR = 0.0;
             limiter.reset();
@@ -263,7 +265,14 @@ namespace vsl
                         gg = z.gn;
                     }
                     else { z.gn = 1.0; z.gnT = 1.0; z.eg = 0.0; }
-                    const double bl = bandL[zn] * gg * pushLin[zn], br = bandR[zn] * gg * pushLin[zn];
+                    // Loudness and the trims glide over 10 ms (they stepped 3000 times a second, and a jump clicked)
+                    if (pushNow[zn] >= 0.0 && pushNow[zn] != pushLin[zn])
+                    {
+                        const double st = pushStep[zn];
+                        pushNow[zn] = std::abs (pushLin[zn] - pushNow[zn]) <= std::abs (st) || st == 0.0 ? pushLin[zn] : pushNow[zn] + st;
+                    }
+                    const double pg = pushNow[zn] < 0.0 ? pushLin[zn] : pushNow[zn];   // (the first value is taken at once)
+                    const double bl = bandL[zn] * gg * pg, br = bandR[zn] * gg * pg;
                     const double P = 0.5 * (bl * bl + br * br);
                     z.ec += (P > z.ec ? fa : fr) * (P - z.ec);                 // steady detector (squash)
                     // 2.9.2, after Mutable Instruments Streams' follower: ride an ascending peak, snap and hold on each local maximum of the power, so the transient layers see the
@@ -564,7 +573,12 @@ namespace vsl
         {
             for (int zn = 0; zn < 3; ++zn)
             {
-                pushLin[zn] = std::exp (pushDb[zn] * 0.11512925);
+                if (const double pl = std::exp (pushDb[zn] * 0.11512925); pl != pushLin[zn] || pushNow[zn] < 0.0)
+                {
+                    pushLin[zn] = pl;
+                    if (pushNow[zn] < 0.0) pushNow[zn] = pl;
+                    pushStep[zn] = (pl - pushNow[zn]) / (0.01 * sr);
+                }
                 Zone& z = zone[zn];
                 const double Lf = 10.0 * std::log10 (z.ef + 1.0e-12), Lc = 10.0 * std::log10 (z.ec + 1.0e-12), Ls = 10.0 * std::log10 (z.es + 1.0e-12);
                 z.lf = Lf; z.lc = Lc; z.ls = Ls;
@@ -712,7 +726,7 @@ namespace vsl
         double zSplash[3] = {}, zPool[3] = {};
         double loud = 0, squash = 0, heat = 0, splash = 0, pool = 0, hush = 0, thrDyn = -18, ratio = 1;
         double gaG = 0.04, grG = 0.001, opK = 0.02, clK = 0.0004;
-        double pushT = 1.0, pushS = 1.0, clipT = 0.0, clipS = 0.0, pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
+        double pushT = 1.0, pushS = 1.0, clipT = 0.0, clipS = 0.0, pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, pushNow[3] = { -1, -1, -1 }, pushStep[3] = {}, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
         sk::Biquad shL[4], shR[4]; double shG[4] = {}, shT[4] = {}; bool shLive[4] = {}, shOn = false;
         double sz[3] = { 0.001, 0.001, 0.001 }, szr[3] = { 0.001, 0.001, 0.001 }, fa = 0.1, fr = 0.01, fa2z[3] = { 0.2, 0.2, 0.2 }, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wTr = 3300, wRel = 40, zeta = 0.85, stick = 0.0, repose = 0.0, grain = 0.0;
         uint32_t rng = 0x9e3779b9u;

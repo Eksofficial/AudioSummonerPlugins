@@ -260,6 +260,12 @@ namespace sk
     template <class X, class = void> struct HasUpgradeState : std::false_type {};
     template <class X> struct HasUpgradeState<X, std::void_t<decltype (X::upgradeState (std::declval<juce::ValueTree&>()))>> : std::true_type {};
 
+    // opt-in: Traits::oldId (const char* id): what a parameter was called in older versions (null when it never changed). Sessions and
+    // user presets saved under the old id load into the new one. Never use "bypass", "headphones", "lfe" or "lock" as a plugin's own id: the
+    // kit adds parameters with those ids, and a host then moves the kit's one (createLayout checks it).
+    template <class X, class = void> struct HasOldId : std::false_type {};
+    template <class X> struct HasOldId<X, std::void_t<decltype (X::oldId ((const char*) nullptr))>> : std::true_type {};
+
     template <class X, class = void> struct HasDefaultUiScale : std::false_type {};
     template <class X> struct HasDefaultUiScale<X, std::void_t<decltype (X::kDefaultUiScale)>> : std::true_type {};
 
@@ -305,6 +311,11 @@ namespace sk
     template <class D, class = void> struct KeptOf { struct type {}; static constexpr bool has = false; };
     template <class D>
     struct KeptOf<D, std::void_t<typename D::Kept>> { using type = typename D::Kept; static constexpr bool has = true; };
+
+    // Does the engine want a call at the end of prepareToPlay, once its saved sounds are back in memory? (optional Dsp::memoryReady(),
+    // not on the audio thread: slow work on the sounds, so that a render starts with it done)
+    template <class D, class = void> struct HasMemoryReady : std::false_type {};
+    template <class D> struct HasMemoryReady<D, std::void_t<decltype (std::declval<D&>().memoryReady())>> : std::true_type {};
 
     // One input channel reaches processMulti / processFrames as a pair (the same sound in slots 0 and 1, numIn = 2) when Dsp::kMonoAsStereo = true, and for
     // every engine with a monitor key. For engines that answer numIn = 1 on out[0] only: a mono track on a stereo output was silent on the right.
@@ -493,6 +504,7 @@ namespace sk
                     std::swap (dsp.memMeta(), stagedMeta);
                     dsp.memorySwapped();
                 }
+                if constexpr (HasMemoryReady<Dsp>::value) dsp.memoryReady();
             }
 
             latency = dsp.getLatencySamples();
@@ -1075,7 +1087,7 @@ namespace sk
                 for (int i = 0; i < N; ++i) v[(size_t) i] = T::params()[i].def;
                 for (auto* e : xml->getChildWithTagNameIterator ("Param"))
                     for (int i = 0; i < N; ++i)
-                        if (e->getStringAttribute ("id") == T::params()[i].id)
+                        if (e->getStringAttribute ("id") == T::params()[i].id || isOldId (e->getStringAttribute ("id"), i))
                             v[(size_t) i] = juce::jlimit (T::params()[i].lo, T::params()[i].hi, (float) e->getDoubleAttribute ("value"));
                 names.add (xml->getStringAttribute ("name", f.getFileNameWithoutExtension()));
                 values.push_back (std::move (v));
@@ -1245,6 +1257,11 @@ namespace sk
             }
             uiScale = juce::jlimit (0.7f, 2.5f, (float) (double) tree.getProperty ("uiScale", (double) uiScale));
             tree.removeProperty ("uiScale", nullptr);
+            if constexpr (HasOldId<T>::value)
+                for (int i = 0; i < N; ++i)
+                    if (const char* old = T::oldId (T::params()[i].id))
+                        if (! tree.getChildWithProperty ("id", T::params()[i].id).isValid())
+                            if (auto c = tree.getChildWithProperty ("id", old); c.isValid()) c.setProperty ("id", T::params()[i].id, nullptr);
             if constexpr (HasUpgradeState<T>::value) T::upgradeState (tree);
             apvts.replaceState (tree);
             undoStack.clear(); redoStack.clear(); undoSnap.clear();
@@ -1289,12 +1306,20 @@ namespace sk
         std::unique_ptr<sk::link::LinkSide> linkSide;
         std::unique_ptr<sk::roomlink::Side> roomSide;   // (only made with Traits kRoomLink)
         float linkLvlIn = 0.0f, linkLvlOut = 0.0f;
+        static bool isOldId (const juce::String& id, int i)
+        {
+            if constexpr (HasOldId<T>::value) { if (const char* old = T::oldId (T::params()[i].id)) return id == old; }
+            juce::ignoreUnused (id, i);
+            return false;
+        }
+
         static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         {
             juce::AudioProcessorValueTreeState::ParameterLayout layout;
             for (int i = 0; i < N; ++i)
             {
                 const auto& p = T::params()[i];
+                for (const char* taken : { "bypass", "headphones", "lfe", "lock" }) { jassert (juce::String (p.id) != taken); juce::ignoreUnused (taken); }
                 if (p.kind == 1 && SnapsToggles<T>::value)
                     layout.add (std::make_unique<SnapBool> (juce::ParameterID { p.id, 1 }, p.name, p.def > 0.5f, p.automatable));
                 else if (p.kind == 1)

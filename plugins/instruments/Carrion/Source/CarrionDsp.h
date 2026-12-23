@@ -49,7 +49,7 @@ namespace crn
         // the clean copy's random state, keep the pads and settings, allocate nothing.
         Dsp& operator= (const Dsp& o)
         {
-            if (this != &o) { eng->reset(); seedRng = o.seedRng; nq = 0; held = 0; }
+            if (this != &o) { eng->reset(); seedRng = o.seedRng; nq = 0; held = 0; pos = kBlk; }
             return *this;
         }
 

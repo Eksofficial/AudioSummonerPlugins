@@ -117,7 +117,8 @@ namespace pst
 
         void reset()
         {
-            fdn.reset();
+            fdn.restart();   // (the wobble too: two locked plays were not the same)
+            sp.reset();      // (the LFE filter)
             for (auto& d : dcb) d.y = 0.0;
             heft.clear(); weightS = s.weight; punchS = s.punch;
             limEnv = 0; gr = grHold = 1; for (auto& p : mpk) p = 0;

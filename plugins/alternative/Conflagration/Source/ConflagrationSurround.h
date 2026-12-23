@@ -30,12 +30,19 @@ namespace cfl
         {
             Module::prepare (s);
             eng = std::make_unique<cny::Dsp>(); eng->prepare (s); eng->setLayoutMask (0xFF); eng->regenerate (1u);
+            spare = std::make_unique<cny::Dsp> (*eng);
             for (double& d : o) d = 0.0;
             tick = 0;
             static const double ms[2][2] = { { 11.3, 17.9 }, { 13.7, 21.1 } };
             for (int c = 0; c < 2; ++c) for (int k = 0; k < 2; ++k) ap[c][k].init ((int) (ms[c][k] * 0.001 * s));
         }
-        void reset() override { if (eng) eng->reset(); for (double& d : o) d = 0.0; }
+        void reset() override
+        {
+            if (eng && spare) *eng = *spare;                             // a clean copy: the room, its wobble and its dice start over
+            for (auto& side : ap) for (auto& a : side) a.clear();
+            for (double& d : o) d = 0.0;
+            tick = 0;
+        }
 
         void process (const Context&, const Val* in, Val*) override
         {
@@ -76,10 +83,11 @@ namespace cfl
         {
             std::vector<double> d; size_t w = 0;
             void init (int n) { d.assign ((size_t) std::max (2, n), 0.0); w = 0; }
+            void clear() { std::fill (d.begin(), d.end(), 0.0); w = 0; }
             double run (double x) { const double z = d[w], y = -0.5 * x + z; d[w] = x + 0.5 * y; if (++w >= d.size()) w = 0; return y; }
         };
         Allpass ap[2][2];
-        std::unique_ptr<cny::Dsp> eng;
+        std::unique_ptr<cny::Dsp> eng, spare;
         double o[8] {};
         std::atomic<float> lv[8] {};
         unsigned tick = 0;

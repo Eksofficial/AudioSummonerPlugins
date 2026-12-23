@@ -158,6 +158,11 @@ namespace sgc
         std::vector<float>& memMeta() { return mMeta; }
         // 2.8.2: Build From Input waits while the session is being saved or a sound loaded, and while Lock Randomness holds the take
         void setCaptureAllowed (bool b) { captureOk = b; }
+        // what is known about your sounds stays through a restart (Lock Randomness): each locked play cleaned and faded the stored sounds
+        // once more, so two plays were never the same and the starts of the hits wore away
+        struct Kept { sk::SlotPrep prep; };
+        void keepSwap (Kept& k) { std::swap (prep, k.prep); }
+        void memoryReady() { prep.finish (mAudio, mMeta, kBankFirst, kBankCount, kBanks); }   // before a render: every sound at its level from the first moment
         void memorySwapped()
         {
             if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
@@ -166,7 +171,7 @@ namespace sgc
             }
             for (auto& e : ev) e.on = false;
             forge.abort();
-            prep.reset();
+            prep.recheck (mAudio, mMeta);   // (only what is another sound now is looked at again)
         }
 
         //======================================================================

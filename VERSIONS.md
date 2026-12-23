@@ -28,9 +28,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.3 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.5 | Castbound | 1.20.1 |
 | Matterize | 1.14.4 | Leviathan | 1.14.0 |
-| Warband | 2.4.0 | Loot | 2.10.2 |
-| Beastiary | 1.36.3 | Lich | 3.8.2 |
-| Siegecraft | 2.14.2 |  |  |
+| Warband | 2.4.0 | Loot | 2.10.3 |
+| Beastiary | 1.36.4 | Lich | 3.8.2 |
+| Siegecraft | 2.14.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.14.2 |
 | Hearth | 1.5.1 | Mimic | 1.16.3 |
@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 3.8.0 | Corruption | 1.16.4 |
 | Inferno | 1.6.0 | Congregation | 1.17.2 |
 | Liturgy | 1.19.1 | Ono | 1.13.2 |
-| Harbinger | 1.24.2 | Grindstone | 1.17.5 |
+| Harbinger | 1.24.3 | Grindstone | 1.17.5 |
 | | | Tongues | 1.14.2 |
 | | | Ouroboros | 1.20.6 |
 | | | Farcall | 3.4.1 |
@@ -54,13 +54,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.12.3 |
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
-| | | Conflux | 1.23.3 |
-| | | Vessel | 2.12.4 |
+| | | Conflux | 1.23.4 |
+| | | Vessel | 2.12.5 |
 | | | Exorcist | 2.4.0 |
 | | | Herald | 1.9.1 |
 | | | Coven | 1.10.1 |
 | | | Masquerade | 2.4.0 |
-| | | Aether | 1.22.2 |
+| | | Aether | 1.22.3 |
 | | | Reaver | 2.4.2 |
 | | | Revenant | 2.4.2 |
 | | | Slumber | 0.19.1 |
@@ -77,7 +77,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Dwindling | 1.7.12 |
 | | | Shellshock | 2.2.0 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.10.2 |
+| | | Puppeteer | 1.10.3 |
 | | |  |  |
 | | | Atlas | 1.27.1 |
 | | | Cataclysm | 2.6.1 |
@@ -90,22 +90,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reach | 1.4.2 |
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 2.31.1 |
-| | | Vane | 1.24.1 |
-| | | Chantry | 1.30.1 |
-| | | Reckoner | 1.26.1 |
+| | | Vane | 1.24.2 |
+| | | Chantry | 1.30.2 |
+| | | Reckoner | 1.26.2 |
 | | | Nimbus | 1.23.1 |
-| | | Anvil | 1.19.1 |
+| | | Anvil | 1.19.2 |
 | | | Warden | 1.10.0 |
-| | | Fray | 1.14.0 |
-| | | Vault | 1.15.0 |
-| | | Thud | 1.15.0 |
+| | | Fray | 1.14.1 |
+| | | Vault | 1.15.1 |
+| | | Thud | 1.15.1 |
 | | | Throng | 1.2.2 |
-| | | Conflagration | 0.13.3 |
+| | | Conflagration | 0.13.4 |
 | | | Sanctum | 0.15.3 |
-| | | Gurdy | 0.7.3 |
-| | | Forged | 0.7.2 |
-| | | Pestilence | 0.7.2 |
-| | | Carrion | 0.8.2 |
+| | | Gurdy | 0.7.4 |
+| | | Forged | 0.7.3 |
+| | | Pestilence | 0.7.3 |
+| | | Carrion | 0.8.3 |
 | | | Blinkstep | 0.5.1 |
 | | | Crema | 1.1.2 |
 | | | Thalassa | 1.1.0 |
@@ -123,6 +123,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Fault check of the alternative and batch plugins, the Pillars and the instruments (2026-12-23): Conflux 1.23.4, Aether 1.22.3, Vessel 2.12.5, Siegecraft 2.14.3, Conflagration 0.13.4, Loot 2.10.3, Beastiary 1.36.4, Puppeteer 1.10.3, Harbinger 1.24.3, Thud 1.15.1, Anvil 1.19.2, Vane 1.24.2, Fray 1.14.1, Vault 1.15.1, Pestilence 0.7.3, Forged 0.7.3, Carrion 0.8.3, Gurdy 0.7.4, Chantry 1.30.2, Reckoner 1.26.2
+The sound of every preset is bit-identical to the version before, except Gurdy (within 0.04 dB). Numbers are from synthetic sound, offline.
+- **Conflux:** choosing another preset while grains of the Echo Binding were playing could crash the host.
+- **Aether:** with Lock Randomness, every play start after the first ran on another engine's settings: 31 of 39 settings (38 presets and the defaults) came out different. They now match a fresh start exactly.
+- **Two parameters shared one id** (Thud, Anvil, Vane, Fray, Vault): automating Thud's Low-End Lock, or the LFE switch of the other four, did nothing. Thud also had Lock Randomness always on, with a 6 ms gap at every play start. The parameters have ids of their own now (`lowLock`, `lfeOn`); old sessions and user presets load as before (`Traits::oldId`).
+- **Siegecraft:** every locked play start cleaned and faded your stored sounds once more, so no two plays were the same and the starts of the hits wore away; the same happened at every session load. Looking at a long sound no longer blocks the audio (up to 5 ms in one block before), and a render starts with every sound at its level.
+- **Conflagration:** locked plays repeat exactly (they did not in any patch). Closing the window during Roll or Breed waits for it, where it could outlive the plugin.
+- **Pestilence, Forged, Carrion:** locked plays repeat exactly; Forged no longer clicks at a play start over a ringing hit.
+- **Vessel:** Loudness and the three zone trims glide (dragging them crackled), and a restart by the host no longer lets a burst of the old sound through (37 presets).
+- **Clicks and leftovers:** Loot's Dry Input glides; Beastiary's Size slides over a quarter of a second, and its old sound no longer returns after a host restart.
+- **Gurdy:** a constant offset of up to 0.014 in 15 presets is taken off (below 5 Hz).
+- **Puppeteer:** 5.1 and 7.1 pass through untouched, as its page says (only the front pair did). **Harbinger:** Play no longer allocates memory on the audio thread.
+- Preset counts put right: Conflux 70, Beastiary 42, Siegecraft 47 (manuals); Chantry 65, Reckoner 59, Vane 48 (descriptions).
 
 ### Fault check of the Cantrips (2026-12-23): Bonecrawl 1.17.3, Mimic 1.16.3, Reaver 2.4.2, Hallmark 1.7.3, Wayfarer 1.13.3, Grindstone 1.17.5, Ouroboros 1.20.6, SirLongbody 1.15.2, Bramble 1.10.3, Starchaser 1.5.3
 - **Bonecrawl, Mimic** (`SkAffix.h`): equipping, swapping, soloing and automating effects fades over 20 ms instead of clicking (-25 dBFS before, -80 or lower now); an effect that comes on no longer replays what it heard the last time; Stutter, Tremolo and Reverse start on the song's beat, so bounces repeat. Settled sound unchanged (largest difference -132 dB); with Stutter, Tremolo or Reverse the place in the beat can differ from an old bounce.

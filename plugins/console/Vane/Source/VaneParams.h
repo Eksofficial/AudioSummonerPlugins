@@ -50,7 +50,7 @@ namespace vne
         sk::cont   ("rate",      "Orbit Rate",    1.0f, 240.0f, 0.5f, 12.0f, 1, "rpm", 30.0f),
         sk::toggle ("sync",      "Orbit Sync",    false),
         sk::choice ("div",       "One Turn",      kDivNames, 2),
-        sk::toggle ("lfe",       "Filter the LFE", false),
+        sk::toggle ("lfeOn",       "Filter the LFE", false),
         sk::cont   ("s0",        "Left",          -4.0f, 4.0f, 0.05f, 0.0f, 2, "oct"),
         sk::cont   ("s1",        "Right",         -4.0f, 4.0f, 0.05f, 0.0f, 2, "oct"),
         sk::cont   ("s2",        "Centre",        -4.0f, 4.0f, 0.05f, 0.0f, 2, "oct"),

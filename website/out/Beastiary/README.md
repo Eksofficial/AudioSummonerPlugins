@@ -2,7 +2,7 @@
 
 *One growl, roar or screech becomes a pack of creatures circling you.*
 
-**32** creatures at most · **6** formations · **34** presets · **Key** one-time, works offline
+**32** creatures at most · **6** formations · **42** presets · **Key** one-time, works offline
 
 ## What it is
 

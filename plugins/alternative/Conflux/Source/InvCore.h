@@ -645,6 +645,7 @@ namespace cfx
         sk::Ring ringL, ringR;
         std::array<Grain, NG> g;
         sk::Rng rng;
+        const sk::Ring* lastL = nullptr; const sk::Ring* lastR = nullptr; int lastPos = -1;
         const sk::Ring* echoL = nullptr;                        // Echo Binding
         const sk::Ring* echoR = nullptr;
         double sr = 48000.0, srcN = 0.0, sizeMs = 100.0, rate = 12.0, scatter = 0.4, pitchSt = 0.0, mix = 0.35, spawnIn = 0.0, norm = 0.5, envW = 0.0;
@@ -706,20 +707,25 @@ namespace cfx
             double wl = 0.0, wr = 0.0;
             int active = 0;
             const double maxD = (double) ringL.size * 0.9;
+            // the binding was switched off: its last grains play to their end from the echo's own buffer (this read a null pointer and crashed the host)
+            if (echoL != nullptr) { lastL = echoL; lastR = echoR; }
+            const bool echoMoves = lastL != nullptr && lastL->pos != lastPos;
+            if (lastL != nullptr) lastPos = lastL->pos;
             for (auto& x : g)
             {
                 if (! x.on) continue;
+                if (x.echo && lastL == nullptr) { x.on = false; continue; }
                 const double d = x.d;
                 if (x.t >= x.len || d < 2.0 || d > maxD) { x.on = false; continue; }
                 ++active;
                 const double w = sk::hann01 (x.t / x.len);
-                const sk::Ring& a = x.echo ? *echoL : ringL;
-                const sk::Ring& b = x.echo ? *echoR : ringR;
+                const sk::Ring& a = x.echo ? *lastL : ringL;
+                const sk::Ring& b = x.echo ? *lastR : ringR;
                 const double sl = a.read (d) * w, sr2 = b.read (d) * w;
                 wl += sl * x.gl;
                 wr += sr2 * x.gr;
                 x.t += 1.0;
-                const double adv = x.echo ? 1.0 : wstep;
+                const double adv = x.echo ? (echoMoves || echoL != nullptr ? 1.0 : 0.0) : wstep;
                 x.d += x.rev ? x.ratio + adv : adv - x.ratio;
             }
             wl *= norm; wr *= norm;

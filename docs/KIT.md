@@ -63,6 +63,11 @@ alone, -1 none), optional `kKeepFirst` / `kKeepLast` (a run of parameters preset
 (bpm, ppq, playing)`, `maxLatencySamples()`, `finished()` (one-shot renders), `processMulti (in, numIn, out)` (every input channel in kit order instead of the stereo fold; Exorcist), `setPlayhead (long long samplePos, bool valid)` (the host's timeline position in samples of each block's first sample, valid = playing or recording; Herald's scanned map).
 With `hasMemory`: `memSlots()`, `memSlotCap()`, `memAudio()`, `memMeta()` (3
 floats per slot: length, peak, flag), `memorySwapped()`, `setCaptureAllowed()`.
+
+Optional: `memoryReady()` is called at the end of `prepareToPlay`, off the audio thread, once the saved sounds are back. `Kept` with
+`keepSwap()` keeps chosen state through a Lock Randomness restart. `Traits::oldId (id)` names what a parameter was called before, so old
+sessions and user presets still load. A plugin's own parameter must never be called `bypass`, `headphones`, `lfe` or `lock`: the kit has those.
+`sk::Fdn8::restart()` is `reset()` plus the wobble, for engines that must repeat exactly.
 Lock Randomness restarts the engine with `dsp = *pristine`: a Dsp with state of
 its own beside the parameters (Conjure's kit keys, routes, Rack) gives itself an
 `operator=` that restarts the engine and keeps that state. The editor can set the
