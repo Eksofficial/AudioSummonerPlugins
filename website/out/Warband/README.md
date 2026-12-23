@@ -2,7 +2,7 @@
 
 *One voice, summoned into an army: a battle cry, a chant or a crowd, multiplied into a host of up to 128 voices, placed in a real outdoor space.*
 
-**128** voices · **51** presets · **Stereo – 7.1** output formats · **Key** one-time, works offline
+**128** voices · **64** presets · **Stereo – 7.1** output formats · **Key** one-time, works offline
 
 ## What it is
 
@@ -24,7 +24,7 @@ Warband turns one voice into an army of up to 128 voices, placed at a distance i
 
 ## Good to know
 
-- 51 factory presets. Your own can be saved and copied between computers.
+- 64 factory presets. Your own can be saved and copied between computers.
 - Latency is about 1.5 ms. Surround and binaural modes included.
 - Needs a licence key to remove the 5 second pause every 50 seconds.
 

@@ -28,13 +28,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.4 | Castbound | 1.20.1 |
 | Matterize | 1.14.3 | Leviathan | 1.14.0 |
-<<<<<<< HEAD
-| Warband | 2.2.2 | Loot | 2.10.2 |
+| Warband | 2.3.0 | Loot | 2.10.2 |
 | Beastiary | 1.36.3 | Lich | 3.8.2 |
-=======
-| Warband | 2.3.0 | Loot | 2.10.1 |
-| Beastiary | 1.36.3 | Lich | 3.8.1 |
->>>>>>> warband-fixes
 | Siegecraft | 2.14.2 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.14.2 |
