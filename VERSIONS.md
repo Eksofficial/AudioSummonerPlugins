@@ -83,6 +83,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Cataclysm | 2.6.1 |
 | | | Orbit | 1.5.1 |
 | | | Biome | 1.4.1 |
+| | | Colosseum | 0.1.0 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.5.1 |
 | | | Horizon | 1.4.1 |
@@ -122,6 +123,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Colosseum 0.1.0 (2026-12-23): new plugin, an action maker (`alternative`, free or paid undecided, no licence wired)
+Choose an action, drop your own files into twelve containers, and it performs the whole sequence with the hit on the frame you name. See `docs/COLOSSEUM.md`.
+- Seventeen actions (melee, movement, spells), four characters, five weapons, 30 presets; Weight, Speed, Aggression, Distance, Armour.
+- Every play picks files without repeating; Reroll changes only unlocked layers; the same seed gives the same takes.
+- Export of 1 to 64 variations as 24-bit WAV, mixed and layer by layer, with drag-out. Sessions keep the files' paths, not their audio.
+- No kit change. Tests: `tests/colosseum_test.cpp` (engine) and `tests/plugin_test.cpp` (processor and window), all on synthetic sound.
 
 ### Thud 1.15.0 and Warden 1.10.0 (2026-12-22): decisions after the Pillars II audit
 - **Warden**: a preset sets the Ceiling too, so Impact Guard (-0.5), Streaming Master (-1.5) and Transparent Ceiling (-0.3) do what they are named for. A preset that names no Ceiling puts it back to -1 dB. Saved sessions keep theirs.

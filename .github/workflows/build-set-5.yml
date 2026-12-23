@@ -1,6 +1,6 @@
-name: Build Set 5 (plugins 87-94)
+name: Build Set 5 (plugins 87-95)
 
-# Plugins 87 to 94, oldest first. Builds only when you ask: Actions tab >
+# Plugins 87 to 95, oldest first. Builds only when you ask: Actions tab >
 # "Build Set 5" > Run workflow, tick the plugins you want (Windows always builds), and optionally
 # macOS / Linux. Each ticked plugin is its own job with its own download.
 # Added by hand like Set 4's later entries (two more in Set 4 would pass GitHub's limit of 25 inputs). workflow_dispatch only.
@@ -38,6 +38,10 @@ on:
         default: false
       effigy:
         description: '94. Effigy'
+        type: boolean
+        default: false
+      colosseum:
+        description: '95. Colosseum'
         type: boolean
         default: false
       mac:
@@ -111,5 +115,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Effigy
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  colosseum:
+    if: ${{ inputs.colosseum }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Colosseum
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
