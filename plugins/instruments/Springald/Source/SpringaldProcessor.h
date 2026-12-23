@@ -1,0 +1,24 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "SpringaldDsp.h"
+
+struct SpringaldTraits
+{
+    static constexpr bool kSanitizeInput = true;   // an engine that gives a NaN is restarted (SkProcessor.h)
+    using Dsp  = spr::Dsp;
+    using View = spr::Dsp::View;
+    static constexpr bool isInstrument = true;     // MIDI in (SkInstrument.h)
+    static constexpr bool kLink = true;            // Summoner Link: Puppeteer can move any control
+    static constexpr int kNumParams = spr::kNumParams;
+    static constexpr bool hasMemory = false;
+    static constexpr int kCeilingParam = -1;
+    static const sk::ParamInfo* params() { return spr::kParams; }
+    static const std::vector<sk::Preset>& presets() { return spr::presets(); }
+    static const char* name() { return "Springald"; }
+    static double tailSeconds() { return 10.0; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return spr::help (i); }
+};
+
+using SpringaldProcessor = sk::SkProcessor<SpringaldTraits>;

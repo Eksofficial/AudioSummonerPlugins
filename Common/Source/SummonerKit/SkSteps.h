@@ -17,6 +17,9 @@
 // empty pattern plays nothing, so an older session sounds as it did.
 // Two extras a plugin may use: `mark`, a second state for a step (a hat that is left open), and `lead`, for a sound that lands some
 // time after its note: Player::lead is that time in quarter notes, and each hit then comes early by Hit::early so that it lands on its step.
+// Opt-in, a note for each step (Springald): set `pattern.tuned = true` once in the engine's constructor. Every step then has a `row`, counted up a scale
+// from the key (row 0 is the key itself, seven rows an octave), Hit::note is that step's note, and the strip shows the scale and the notes.
+// Without it nothing changes: the same sound, the same saved text, the same strip.
 // Test: tests/steps_test.cpp.
 
 #include <algorithm>
@@ -32,12 +35,23 @@ namespace sk { namespace steps
     inline const char* rateName (int r) { static const char* const n[kRates] = { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" }; return n[std::clamp (r, 0, kRates - 1)]; }
     inline double rateQuarters (int r) { static const double q[kRates] = { 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 }; return q[std::clamp (r, 0, kRates - 1)]; }
 
+    // (tuned patterns) seven notes an octave
+    constexpr int kScales = 5, kRows = 15;                                             // two octaves and the key above them
+    struct Scale { const char* name; int note[7]; };
+    inline const Scale& scaleAt (int i)
+    {
+        static const Scale s[kScales] = { { "Minor", { 0, 2, 3, 5, 7, 8, 10 } }, { "Dorian", { 0, 2, 3, 5, 7, 9, 10 } }, { "Phrygian", { 0, 1, 3, 5, 7, 8, 10 } }, { "Major", { 0, 2, 4, 5, 7, 9, 11 } }, { "Harmonic", { 0, 2, 3, 5, 7, 8, 11 } } };
+        return s[std::clamp (i, 0, kScales - 1)];
+    }
+    inline int rowSemitones (int scale, int row) { row = std::clamp (row, 0, kRows - 1); return scaleAt (scale).note[row % 7] + 12 * (row / 7); }
+
     // What the window edits and the engine reads. Every value is written whole, from the message thread.
     struct Pattern
     {
         std::atomic<std::uint8_t> on[kMax] {}, velocity[kMax], mark[kMax] {};
         std::atomic<int> length { 16 }, rate { 3 }, swing { 0 }, note { 36 };          // swing 0..100: 100 puts every second step half a step late, 67 is a triplet
         std::atomic<bool> withHost { true }, keyChosen { false };                      // keyChosen: the player picked the note (otherwise it follows the preset)
+        std::atomic<std::uint8_t> row[kMax] {}; std::atomic<int> scale { 0 }; bool tuned = false;   // a note for each step; `tuned` is set once, before the pattern is used
         std::atomic<bool> play { false };                                              // the strip's own Play button; not saved
         std::atomic<int> now { -1 };                                                   // the step that is playing, for the window; -1 at rest
 
@@ -45,24 +59,27 @@ namespace sk { namespace steps
         Pattern (const Pattern&) = delete; Pattern& operator= (const Pattern&) = delete;
 
         bool empty() const { for (int i = 0; i < std::min (kMax, length.load()); ++i) if (on[i].load()) return false; return true; }
-        void clear() { for (int i = 0; i < kMax; ++i) { on[i].store (0); mark[i].store (0); velocity[i].store (kDefaultVelocity); } }
+        void clear() { for (int i = 0; i < kMax; ++i) { on[i].store (0); mark[i].store (0); velocity[i].store (kDefaultVelocity); row[i].store (0); } }
+        int noteOf (int i) const { return tuned ? std::clamp (note.load() + rowSemitones (scale.load(), row[i].load()), 0, 127) : note.load(); }
 
         std::string save() const
         {
             std::string s = "steps1;" + std::to_string (length.load()) + ";" + std::to_string (rate.load()) + ";" + std::to_string (swing.load()) + ";" + std::to_string (note.load())
                           + ";" + (withHost.load() ? "1" : "0") + ";" + (keyChosen.load() ? "1" : "0") + ";";
             for (int i = 0; i < kMax; ++i) s += (i ? "," : "") + std::to_string ((on[i].load() ? 1 : 0) + (mark[i].load() ? 2 : 0)) + ":" + std::to_string ((int) velocity[i].load());
+            if (tuned) { s += ";tune1;" + std::to_string (scale.load()) + ";"; for (int i = 0; i < kMax; ++i) s += (i ? "," : "") + std::to_string ((int) row[i].load()); }
             return s;
         }
         // text that is not a pattern (a session from before there was one) gives an empty one
         bool load (const std::string& s)
         {
-            clear(); length.store (16); rate.store (3); swing.store (0); withHost.store (true); keyChosen.store (false);
+            clear(); length.store (16); rate.store (3); swing.store (0); withHost.store (true); keyChosen.store (false); scale.store (0);
             if (s.rfind ("steps1;", 0) != 0) return false;
             const char* p = s.c_str() + 7;
             auto num = [&p] (int lo, int hi, int other) { char* e = nullptr; const long v = std::strtol (p, &e, 10); if (e == p) return other; p = e; if (*p != 0) ++p; return (int) std::clamp<long> (v, lo, hi); };
             length.store (num (1, kMax, 16)); rate.store (num (0, kRates - 1, 3)); swing.store (num (0, 100, 0)); note.store (num (0, 127, 36)); withHost.store (num (0, 1, 1) != 0); keyChosen.store (num (0, 1, 0) != 0);
             for (int i = 0; i < kMax && *p != 0; ++i) { const int f = num (0, 3, 0); on[i].store ((std::uint8_t) (f & 1)); mark[i].store ((std::uint8_t) (f >> 1)); velocity[i].store ((std::uint8_t) num (1, 127, kDefaultVelocity)); }
+            if (tuned && std::string (p).rfind ("tune1;", 0) == 0) { p += 6; scale.store (num (0, kScales - 1, 0)); for (int i = 0; i < kMax && *p != 0; ++i) row[i].store ((std::uint8_t) num (0, kRows - 1, 0)); }
             return true;
         }
     };
@@ -106,7 +123,7 @@ namespace sk { namespace steps
             {
                 const int i = wrap (nextK, p.length.load());
                 if (offAt != kNever) { offAt = kNever; onOff (held); }
-                Hit h; h.note = p.note.load(); h.velocity = std::clamp ((int) p.velocity[i].load(), 1, 127); h.step = i; h.mark = p.mark[i].load() != 0; h.early = std::max (0.0, (timeOf (nextK) - pos) / inc / rate);
+                Hit h; h.note = p.noteOf (i); h.velocity = std::clamp ((int) p.velocity[i].load(), 1, 127); h.step = i; h.mark = p.mark[i].load() != 0; h.early = std::max (0.0, (timeOf (nextK) - pos) / inc / rate);
                 held = h.note; offAt = timeOf (nextK) + gate * stepLen; last = nextK;
                 onHit (h);
                 seek (p);

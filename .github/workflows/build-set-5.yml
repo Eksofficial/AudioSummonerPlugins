@@ -1,6 +1,6 @@
-name: Build Set 5 (plugins 87-102)
+name: Build Set 5 (plugins 87-103)
 
-# Plugins 87 to 102, oldest first. Builds only when you ask: Actions tab >
+# Plugins 87 to 103, oldest first. Builds only when you ask: Actions tab >
 # "Build Set 5" > Run workflow, tick the plugins you want (Windows always builds), and optionally
 # macOS / Linux. Each ticked plugin is its own job with its own download.
 # Added by hand like Set 4's later entries (two more in Set 4 would pass GitHub's limit of 25 inputs). workflow_dispatch only.
@@ -70,6 +70,10 @@ on:
         default: false
       caltrop:
         description: '102. Caltrop'
+        type: boolean
+        default: false
+      springald:
+        description: '103. Springald'
         type: boolean
         default: false
       mac:
@@ -207,5 +211,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Caltrop
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  springald:
+    if: ${{ inputs.springald }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Springald
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

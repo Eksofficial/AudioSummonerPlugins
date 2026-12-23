@@ -120,6 +120,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Forsaken | 0.1.1 |
 | | | Deadfall | 0.2.1 |
 | | | Caltrop | 0.1.0 |
+| | | Springald | 0.1.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -130,6 +131,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Springald 0.1.0 (2026-12-23): new plugin, a bolt thrower for bass, chords and plucks
+- The tuned partner of Deadfall and Caltrop. Four strings are drawn back and let go, and the note sounds while its bolt is in the air (Range). Lands stops it dead in straw, oak, iron or a bell.
+- Six strings (Gut, Wire, Sinew, Skein, Throat, Glass) and ten chords, one bolt for each string. Ten dials: Draw, Spot, Buzz, Twist, Range, Bright, Bite, Swoop, Drive and Yard. A low, band or high filter, glide, a low note under it, and Cast lots.
+- The target is the step sequencer: across is the step, up is the note of a scale. Click or draw on it, or use the steps and velocity sliders under the buttons. Each preset has a pattern of its own (Edit menu, or Play when the pattern is empty).
+- The 3D machine works by hand: the strings, the windlass, the bar of nails, the ropes, the quivers and the target's frame.
+- 24 presets, up to four notes, pitch bend, mod wheel and pedal. The pattern renders as a seamless loop, or one shot as takes: stereo, 5.1 or 7.1.
+- The shared sequencer can now hold a note for each step (`Pattern::tuned`). It is opt-in: Deadfall and Caltrop sound, save and look as before, and their step tests pass.
+- Checked with test programs: 22 sounds match the preview's engine, 180 random settings gave no bad sample and none was silent, every string is in tune within half a cent from 44.1 to 192 kHz, a pattern sounds exactly like its MIDI notes, and every part of the window answered when it was clicked and dragged (Linux). At most 10 % of a core for four notes at 48 kHz. Not opened in Windows or a DAW yet, and not listened to.
 
 ### Deadfall 0.2.1 (2026-12-23): a button's first hit uses its new setting
 - Fall, Cast lots and a tap on the ring magnet change a setting and strike at once. That first hit still used the old weight, floor or fall; now it uses the new one. Notes, patterns and presets sound the same.
