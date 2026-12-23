@@ -71,7 +71,7 @@ int main (int argc, char** argv)
                 Rig r (p); auto o = r.run (1.6, [] (int s) { return 0.3 * std::min (1.0, s / 9600.0) * std::sin (sk::twoPi * 180 * s / 48000.0); }, [=] (int s, Rig& g) { if (s == 38400) g.p[(size_t) i] = (float) to; if (back && s == 57600) g.p[(size_t) i] = kParams[i].def; }, 64);
                 auto h = o.c[0]; sk::Biquad b1, b2; b1.highpass (48000, 7000); b2.highpass (48000, 7000); for (auto& v : h) v = (float) b2.process (b1.process (v)); double c = 0; for (size_t s = 38000; s < h.size(); ++s) c = std::max (c, (double) std::abs (h[s])); const double lv = std::max (rms (o.c[0], 20000, 38000), 0.02) * 1.414; if (db (c / lv) > worst) worst = db (c / lv);
             }
-            CHECK (worst < (i == pStretch || i == pPull || i == pChirp ? -28 : -34), "%-12s %6.1f dB", kParams[i].name, worst);
+            CHECK (worst < -34, "%-12s %6.1f dB", kParams[i].name, worst);
         }
     }
     if (part == 0 || part == 4)
