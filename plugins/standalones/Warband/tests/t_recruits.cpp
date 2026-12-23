@@ -149,11 +149,15 @@ int main()
         s.share = 0.5;
         auto half = run (s, in);
         {
-            // your 500 Hz harmonics (1 / 1.5 / 2 kHz) against the recruits'; none of the recruits' fundamentals divide 500 Hz
-            double y0 = 0, yH = 0, yN = 0;
-            for (double f : { 1000.0, 1500.0, 2000.0 }) { y0 += goertzel (withR, p0, p1, f); yH += goertzel (half, p0, p1, f); yN += goertzel (noR, p0, p1, f); }
-            std::printf ("your voice's harmonics: all recruits %.1f dB, half %.1f dB, no recruits 0 dB\n", db (y0 / yN), db (yH / yN));
-            CHECK (yH > y0 * 1.4, "Recruits 50 %% does not bring your own voice back");
+            // with silent recruits all that is left is your own voice: none of it at 100 %, about half the army at 50 %
+            RecruitBank mute;
+            for (int k = 0; k < 4; ++k) { mute.slot[(size_t) k].rate = SR; mute.slot[(size_t) k].data.assign ((size_t) SR, 0.0f); }
+            mute.makeRings (bank.ringSize);
+            Setup m = s; m.bank = &mute;
+            m.share = 1.0; const double y0 = rms (run (m, in), p0, p1);
+            m.share = 0.5; const double yH = rms (run (m, in), p0, p1);
+            std::printf ("your own voice: all recruits %.1f dB, half %.1f dB, no recruits 0 dB\n", db (y0 / lvN), db (yH / lvN));
+            CHECK (db (yH / lvN) > -9.0 && db (yH / lvN) < 0.5 && yH > y0 * 1.4, "Recruits 50 %% does not bring your own voice back");
         }
         // repeatable
         s.share = 1.0;

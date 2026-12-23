@@ -211,6 +211,7 @@ namespace wb
         v[pWidth]    += (100.0f - v[pWidth]) * 0.5f * c;
         v[pTiming]   *= 1.0f - 0.4f * c;
         v[pGrit]     += (100.0f - v[pGrit]) * 0.2f * c;
+        if (v[pLevel] > 0.0f) v[pLevel] *= 1.0f - 0.6f * c;   // 2.4.0: the boost a far army needs would drive the limiter up close
     }
 
     // Space types: they set the space controls below in one go (the controls stay free to change afterwards).

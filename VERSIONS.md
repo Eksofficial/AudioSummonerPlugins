@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.4 | Castbound | 1.20.1 |
 | Matterize | 1.14.3 | Leviathan | 1.14.0 |
-| Warband | 2.3.0 | Loot | 2.10.2 |
+| Warband | 2.4.0 | Loot | 2.10.2 |
 | Beastiary | 1.36.3 | Lich | 3.8.2 |
 | Siegecraft | 2.14.2 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -56,10 +56,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.23.3 |
 | | | Vessel | 2.12.4 |
-| | | Exorcist | 2.3.0 |
+| | | Exorcist | 2.4.0 |
 | | | Herald | 1.9.1 |
 | | | Coven | 1.10.1 |
-| | | Masquerade | 2.3.0 |
+| | | Masquerade | 2.4.0 |
 | | | Aether | 1.22.2 |
 | | | Reaver | 2.4.1 |
 | | | Revenant | 2.4.2 |
@@ -122,6 +122,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Warband 2.4.0 (2026-12-23): the recruits sound like a crowd (sound audit with real voices)
+- **A recruit's line repeats while you keep shouting** (Loop off): a phrase longer than the recruit's line left the army silent (a 1 s recruit under continuous speech: about 3 s of near silence).
+- **Recruits stand all over the line**: they were dealt in step with the places, so one recruit could stand at a single spot (Init, 4 recruits: L/R correlation 0.98 to 1.0 for three of them, now 0.47 to 0.79), and with 8 recruits at 50 % three got no soldier. They are dealt in shuffled rounds.
+- **Rally hears a first whisper as a whisper**: it brought 60 of 64 voices when it came before any shout, now about 14. Your loudest is remembered for 30 s (it was 6).
+- **Charge arrives**: a far preset's Army Level boost falls as the army comes, so the limiter no longer holds it down (Distant Thousands: over 3 dB of limiting for 39 % of an 18 s sweep, now 17 %). It still grows little on presets that start near the ceiling.
+- Recruits keep the level of your phrase (its closing pause pulled the next one down by up to 2.6 dB).
+- With no recruits, Rally 0 and Charge 0, all 64 presets are bit for bit those of 2.2.2. Projects that use recruits, Rally or Charge do sound different.
 
 ### Warband 2.3.0 (2026-12-23): the audit's fixes, and a muster roll you can trust
 - **Recruits are never lost**: a full roll refuses new files (it overwrote the eighth) and a take waits for a free shield; Undo brings back a recruit you replaced or dismissed. A drop lands on the shield under the mouse. Click a shield to hear that recruit alone; right-click: hear, replace, dismiss.

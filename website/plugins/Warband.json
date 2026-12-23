@@ -337,12 +337,13 @@
    ]
   },
   {
-   "title": "New in 2.3: the muster roll",
+   "title": "New in 2.3 and 2.4: the muster roll",
    "bullets": [
     "**Click a shield to hear that recruit alone**, over a silent army; click again to stop. Right-click it to replace or dismiss it. Drop a file on a shield to put it there. The line beside the title gives a recruit's full name and length, and says why a file could not be used.",
     "**Undo brings a recruit back**, and a full roll never overwrites one: a new take waits for a free shield.",
     "Long files load in the background, so the window never stops, and projects with recruits are much smaller.",
-    "A held shout is one phrase, however long: the recruits no longer fall silent under it after two seconds, and ENLIST takes the whole of it. Adding or removing a recruit while playing crossfades."
+    "A held shout is one phrase, however long: the recruits no longer fall silent under it after two seconds, and ENLIST takes the whole of it. Adding or removing a recruit while playing crossfades.",
+    "**2.4:** a recruit repeats its line while you keep shouting, the recruits spread over the whole line, Rally takes a first whisper as a whisper, and Charge arrives without being pressed down by the limiter."
    ]
   },
   {
@@ -376,7 +377,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Warband is a paid plugin. It works fully before you activate it, but from 45 seconds in the output goes silent for 5 seconds in every 50. A key removes that pause. Click UNLICENSED - ENTER KEY (bottom left), paste your key (AS-…) and click Activate. It is checked offline and saved for all your Audio Summoner plugins. A free trial is on the Warband page of audiosummoner.com. Version 2.3.0."
+    "Warband is a paid plugin. It works fully before you activate it, but from 45 seconds in the output goes silent for 5 seconds in every 50. A key removes that pause. Click UNLICENSED - ENTER KEY (bottom left), paste your key (AS-…) and click Activate. It is checked offline and saved for all your Audio Summoner plugins. A free trial is on the Warband page of audiosummoner.com. Version 2.4.0."
    ]
   }
  ],

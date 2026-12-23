@@ -147,7 +147,7 @@ namespace wb
             dtPeakC = std::exp (-1.0 / (3.0 * sr));
             rideC = std::exp (-1.0 / (0.3 * sr));  rideK = 1.0 - std::exp (-1.0 / (0.05 * sr));
             gfA = 1.0 - std::exp (-1.0 / (0.003 * sr)); gfR = 1.0 - std::exp (-1.0 / (0.25 * sr));
-            rlA = std::exp (-1.0 / (0.015 * sr));  rlR = std::exp (-1.0 / (0.3 * sr));  rlRefC = std::exp (-1.0 / (6.0 * sr));
+            rlA = std::exp (-1.0 / (0.015 * sr));  rlR = std::exp (-1.0 / (0.3 * sr));  rlRefC = std::exp (-1.0 / (30.0 * sr));
             rlK = 1.0 - std::exp (-(double) ctlN / (0.12 * sr));
             rallyGainK = 1.0 - std::exp (-1.0 / (0.12 * sr));
             xfStepK = 1.0 / (0.025 * sr);
@@ -1987,7 +1987,7 @@ namespace wb
         int dtHold = 0, dtQuiet = 1 << 30, dtHoldN = 1;
         double rideMs = 0, rideS = 1, rideC = 0, rideK = 0, gF = 0, gfA = 0, gfR = 0;
         // Rally
-        double rally = 0, rlEnv = 0, rlRef = 0.003, rlA = 0, rlR = 0, rlRefC = 0, rlK = 0, rlCount = 24, rallyGainK = 0.0001;
+        double rally = 0, rlEnv = 0, rlRef = 0.2, rlA = 0, rlR = 0, rlRefC = 0, rlK = 0, rlCount = 24, rallyGainK = 0.0001;
         int nLive = 24;
         // Enlist
         std::vector<float> enBuf;
@@ -2001,12 +2001,24 @@ namespace wb
         // of those taking the recruits in turn. With no recruits every voice reads your input, as in 1.x.
         void assignSources()
         {
+            // 2.4.0: dealt in shuffled rounds (every recruit once before any comes twice). Taken in plain turn they fell in step
+            // with the places in the line, so a recruit stood at one spot, and some got no soldier at all.
+            int order[kMaxRecruits] = {}, dealt = 0;
+            uint32_t rs = 0x9E3779B9u;
             for (int vi = 0; vi < NV; ++vi)
             {
                 auto& v = voices[(size_t) vi];
                 int s = -1;
                 if (rcN > 0 && rcShare > 0.0 && frac (vi * 0.6180339887 + 0.23) < rcShare)
-                    s = rcIdx[vi % rcN];
+                {
+                    const int at = dealt++ % rcN;
+                    if (at == 0)
+                    {
+                        for (int k = 0; k < rcN; ++k) order[k] = rcIdx[k];
+                        for (int k = rcN - 1; k > 0; --k) std::swap (order[k], order[xs32 (rs) % (uint32_t) (k + 1)]);
+                    }
+                    s = order[at];
+                }
                 v.srcT = s;
                 if (v.gain <= 0.0005 || (s >= 0 && rcRing[s] == nullptr)) v.src = s;
                 if (v.src >= 0 && rcRing[v.src] == nullptr) v.src = s;   // never read a ring that has gone
@@ -2026,7 +2038,7 @@ namespace wb
             rcFresh = 0.0; rcLevel = 0.0;
             dtEnv = 0.0; dtFloor = 0.0005; dtOpen = false; dtHold = 0; dtQuiet = 1 << 30; dtPeak = 0.0;
             rideMs = 0.0; rideS = 1.0; gF = 0.0;
-            rlEnv = 0.0; rlRef = 0.003; rlCount = nActive; nLive = nActive;
+            rlEnv = 0.0; rlRef = 0.2; rlCount = nActive; nLive = nActive;
             if (enState.load() == 2) enState.store (enLen > (int) (0.1 * sr) ? 3 : 1);
         }
 
@@ -2067,7 +2079,8 @@ namespace wb
             // Rally hears the input too
             const double rx = (rcLoop && rcN > 0) ? std::max (ax, rcLevel) : ax;   // 2.0.1: in Loop, Rally hears the recruits too
             rlEnv = rx > rlEnv ? rlA * rlEnv + (1.0 - rlA) * rx : rlR * rlEnv + (1.0 - rlR) * rx;
-            rlRef = std::max (std::max (rlEnv, rlRef * rlRefC), 0.003);
+            // 2.4.0: your loudest is remembered for about 30 s and starts at a normal speaking level, so a first whisper is a whisper
+            rlRef = std::max (std::max (rlEnv, rlRef * rlRefC), 0.02);
 
             // Enlist: from the phrase's first sound (with 40 ms before it) to its end
             // (2.3.0: the voice before the Pre EQ: the recruits go through it when they play, so a take was equalised twice)
@@ -2110,7 +2123,7 @@ namespace wb
             if (rcFresh < BUF) rcFresh += 1.0;
 
             // how loud you are while you speak: the recruits follow it
-            if (dtOpen)
+            if (dtOpen && dtHold == 0)   // (2.4.0: not in the pause that ends a phrase)
             {
                 if (onset && rideMs < 1.0e-8) rideMs = 0.5 * dtEnv * dtEnv;
                 rideMs = rideC * rideMs + (1.0 - rideC) * x * x;
@@ -2152,6 +2165,8 @@ namespace wb
                     h->g = std::max (0.0, std::min (1.0, h->g + h->dg));
                     h->pos += step;
                     if ((h->dg < 0.0 && h->g <= 0.0) || h->pos >= len - 1) h->on = false;
+                    // 2.4.0: your phrase is longer than the recruit's line: they say it again (the army fell silent)
+                    if (h == &a && ! h->on && h->dg >= 0.0 && ! rcLoop && dtOpen) { h->on = true; h->pos = 0.0; h->g = 0.0; h->dg = xfIn; }
                 }
                 double y = val * drive;
                 if (preOn) { auto& q = rcPre[(size_t) k]; y = q[2].process (q[1].process (q[0].process (y))); }

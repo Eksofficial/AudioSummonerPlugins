@@ -67,6 +67,30 @@ int main()
         std::printf ("30 s from 44.1 to 48 kHz: %.0f ms\n", std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count());
         CHECK (std::abs (o.data[700000] - 0.1f) < 1.0e-5f, "level kept");
     }
+    // 2.4.0: eight recruits at 50 %: every one has soldiers; a first whisper brings a handful; a short line lasts a long phrase
+    {
+        auto d = make (0.0f); d->regenerate (3u);
+        float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
+        v[pSize] = 24.0f; d->setParams (v);
+        RecruitBank bank; for (auto& s : bank.slot) { s.rate = 48000; s.data.resize (24000); for (int i = 0; i < 24000; ++i) s.data[(size_t) i] = (float) (0.2 * std::sin (0.03 * i)); }
+        bank.makeRings (d->ringSize()); d->setRecruitMix (0.5, false); d->setRecruits (&bank);
+        double out[sk::MaxOut]; double early = 0.0, late = 0.0;
+        for (int i = 0; i < 9600 + 48000 * 4; ++i) { const double x = inAt (i); d->process (x, x, out); if (i > 19200 && i < 28800) early += out[0] * out[0]; if (i > 9600 + 48000 * 3 && i < 19200 + 48000 * 3) late += out[0] * out[0]; }
+        std::array<WarbandDsp::VoiceView, WarbandDsp::NV> vw; d->fillView (vw);
+        int have[kMaxRecruits] = {}; for (int i = 0; i < 24; ++i) if (vw[(size_t) i].src >= 0) ++have[vw[(size_t) i].src];
+        int n = 0; for (int h : have) n += h > 0; CHECK (n == 8, "%d of 8 recruits have soldiers", n);
+        d->setRecruitMix (1.0, false); early = late = 0.0;
+        for (int i = 0; i < 48000; ++i) d->process (0, 0, out);
+        for (int i = 0; i < 48000 * 4; ++i) { const double x = 0.2 * std::sin (0.013 * i); d->process (x, x, out); if (i > 12000 && i < 24000) early += out[0] * out[0]; if (i > 156000 && i < 168000) late += out[0] * out[0]; }
+        CHECK (late > early * 0.2, "a 0.5 s line under a 4 s phrase: %.1f dB after 3 s", 10.0 * std::log10 (late / early));
+    }
+    for (double amp : { 0.0126, 0.2 })
+    {
+        auto d = make (0.0f); float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
+        v[pSize] = 64.0f; d->setParams (v); d->setRally (1.0); double out[sk::MaxOut];
+        for (int i = 0; i < 48000 * 2; ++i) { const double x = amp * std::sin (0.013 * i); d->process (x, x, out); }
+        CHECK (amp < 0.1 ? d->liveVoices() < 25 : d->liveVoices() > 50, "Rally: %d voices at %.0f dB", d->liveVoices(), 20.0 * std::log10 (amp));
+    }
     std::printf ("%d checks, %d failed\n", checks, fails);
     return fails != 0;
 }
