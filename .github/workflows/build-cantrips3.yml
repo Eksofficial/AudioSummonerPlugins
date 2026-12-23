@@ -48,6 +48,10 @@ on:
         description: 'Effigy'
         type: boolean
         default: false
+      gradient:
+        description: 'Gradient'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -136,5 +140,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Effigy
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  gradient:
+    if: ${{ inputs.gradient }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Gradient
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

@@ -45,6 +45,7 @@ Tune from my listening notes:
 - **Rooms** (Masonry, Hollow, Atlas): materials, After Masonry's amount, the surface tone, Coupling, the drier object scenes. Atlas CPU at 96 kHz: `docs/ATLAS_CPU_HANDOFF.md`. After Masonry does not read Masonry's Mix, Exaggerate or Reflect.
 - **Pillars** (Anvil, Chantry, Nimbus, Prism, Reckoner, Vane) and **Pillars II** (Fray, Temper, Thud, Vault, Warden): the 2026-12-22 audits, Distance, shimmer level, the auto keys.
 - **Instruments** (Ashes, Carrion, Forged, Gurdy, Pestilence): levels and presets; Ashes' Likeness default; Carrion's five bodies.
+- **Gradient** 0.1.0 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
 - **Effigy, Scour, Trim, Throng, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings.
 
 Still to build or decide:

@@ -44,6 +44,10 @@ on:
         description: '95. Colosseum'
         type: boolean
         default: false
+      gradient:
+        description: '96. Gradient'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -123,5 +127,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Colosseum
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  gradient:
+    if: ${{ inputs.gradient }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Gradient
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

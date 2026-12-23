@@ -113,6 +113,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
 | | | Effigy | 0.2.2 |
+| | | Gradient | 0.1.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -123,6 +124,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Gradient 0.1.0 (2026-12-23): a new plugin, intensity layers that crossfade without beating
+- A free Rite 2.0 plugin (group `cantrips3`; `docs/GRADIENT.md`): two to five sounds, lowest first, become loops of one exact length, in phase and evened in loudness, on a ladder you play with Intensity. Pitch: Glide (one common curve), Match or Keep. New Steps makes up to three morphed sounds between neighbours. Before plays the plain files. Exports 24-bit loops numbered by intensity, a sweep, and a text file with the crossfade ranges, shapes and pitch curve for Wwise and FMOD. 13 presets.
+- Tests: `tests/t_align.cpp` and `tests/t_play.cpp`, on synthetic sounds: beating halfway between two layers 2.3 dB before, 0.5 dB after; dip in the fades 0.03 dB with Phase Lock. Not tried on real recordings, or in Wwise or FMOD.
 
 ### Blinkstep 0.6.0 (2026-12-23): a playback buffer that fails
 - Redesigned from the engine to the window (Rite 2.0): a disc of 16 sectors that skips, drags, drops data and corrupts it. One Damage dial goes from a rare glitch to total collapse; turning it up keeps the glitches you hear and adds more.
