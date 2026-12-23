@@ -1,0 +1,167 @@
+#pragma once
+
+// Caltrop's controls, presets and help. The dials of the window come first (Bend and Wash share a place), then its buttons, then the drawer.
+
+#include "SkParams.h"
+#include "CaltropMachine.h"
+
+namespace clt
+{
+    enum Param
+    {
+        pTip = 0, pSpot, pTune, pBend, pWash, pRing, pLoose, pGap, pSmooth, pDrive, pYard,      // the dials
+        pUnder, pThings, pRoll, pRate,                                                           // the buttons and the wheel
+        pPress, pBody, pRattle, pYardTime, pWidth,                                               // the drawer
+        pVelocity, pTakes, pVary, pVolume,
+        kNumParams
+    };
+
+    inline const char* const kUnderNames[] = { "Skin", "Bronze", "Iron", "Glass", "Bone", "Six irons" };
+    inline const char* const kLooseNames[] = { "None", "Gut", "Caltrops", "Teeth", "Coins", "Sand" };
+    inline const char* const kRollNames[] = { "Off", "Flam", "Drag", "Bounce", "Ratchet", "Shake" };
+    inline const char* const kRateNames[] = { "1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32", "1/32 T", "1/64" };
+    inline constexpr double kRates[8] = { 4, 8, 12, 16, 24, 32, 48, 64 };
+    inline const char* const kTakeNames[] = { "New each hit", "The same", "Eight in turn" };
+    inline const char* const kPadNames[] = { "Shut", "Half open", "Open", "Foot" };
+
+    inline const sk::ParamInfo kParams[kNumParams] = {
+        sk::cont ("tip", "Tip", 0, 100, 1, 55, 0, "%"),
+        sk::cont ("spot", "Spot", 0, 100, 1, 35, 0, "%"),
+        sk::cont ("tune", "Tune", -24, 24, 0.01f, 0, 2, "st"),
+        sk::cont ("bend", "Bend", 0, 24, 0.1f, 4, 1, "st"),
+        sk::cont ("wash", "Wash", 0, 100, 1, 50, 0, "%"),
+        sk::cont ("ring", "Ring", 0, 100, 1, 42, 0, "%"),
+        sk::cont ("loose", "Loose", 0, 100, 1, 75, 0, "%"),
+        sk::cont ("gap", "Gap", 0, 100, 1, 50, 0, "%"),
+        sk::cont ("smooth", "Smooth", 0, 100, 1, 40, 0, "%"),
+        sk::cont ("drive", "Drive", 0, 100, 1, 20, 0, "%"),
+        sk::cont ("yard", "Yard", 0, 100, 1, 12, 0, "%"),
+        sk::choice ("under", "Under", kUnderNames, 0),
+        sk::choice ("things", "Loose things", kLooseNames, 1),
+        sk::choice ("roll", "Roll", kRollNames, 0),
+        sk::choice ("rate", "Roll speed", kRateNames, 3),
+        sk::cont ("press", "Press", 0, 100, 1, 50, 0, "%"),
+        sk::cont ("body", "Body", 0, 100, 1, 42, 0, "%"),
+        sk::cont ("rattle", "Rattle", 0, 200, 1, 100, 0, "%"),
+        sk::cont ("yardtime", "Yard length", 0.2f, 4, 0.1f, 0.7f, 1, "s", 1.0f),
+        sk::cont ("width", "Width", 0, 100, 1, 50, 0, "%"),
+        sk::cont ("velocity", "Velocity", 0, 100, 1, 80, 0, "%"),
+        sk::choice ("takes", "Takes", kTakeNames, 0),
+        sk::cont ("vary", "Vary", 0, 100, 1, 15, 0, "%"),
+        sk::cont ("volume", "Volume", -24, 12, 0.1f, 0, 1, "dB"),
+    };
+
+    inline const char* help (int i)
+    {
+        switch (i)
+        {
+            case pTip:       return "The tip of the sticks: soft and round at 0, hard and thin at 100.";
+            case pSpot:      return "Where the sticks land: the middle at 0, the edge at 100. You can also hit the drum itself anywhere.";
+            case pTune:      return "Tunes what is struck, in semitones.";
+            case pBend:      return "How far the pitch starts above its note and falls, in semitones. On metal this dial is Wash.";
+            case pWash:      return "How much a hard hit on metal spreads up into a wash. On a skin, glass or bone this dial is Bend.";
+            case pRing:      return "How long what is struck rings when the lid is off it.";
+            case pLoose:     return "How many loose things lie on it, and how lightly they fly.";
+            case pGap:       return "How far the lid opens when you strike Open or Half open. Pull the lever while it rings.";
+            case pSmooth:    return "Listens to the harsh band and turns down only what sticks out of it.";
+            case pDrive:     return "Saturation: thicker and louder.";
+            case pYard:      return "A short open-air tail round the machine.";
+            case pUnder:     return "What is struck: a skin, a bronze plate, iron, glass, bone, or six tuned irons.";
+            case pThings:    return "What lies loose on it: gut strings, caltrops, teeth, coins or sand. They jump and rattle for real.";
+            case pRoll:      return "What one key plays: one hit, a flam, a drag, a stick left to bounce, a ratchet or a shake for as long as the key is down.";
+            case pRate:      return "The speed of a roll, in beats of the host. You can also drag the wheel.";
+            case pPress:     return "How hard the lid is pressed down when it is shut: more is shorter and drier.";
+            case pBody:      return "How much of the low body you hear under the rattle and the metal.";
+            case pRattle:    return "The level of the loose things and of the hiss they make.";
+            case pYardTime:  return "How long the yard takes to fall silent.";
+            case pWidth:     return "How wide the rattle, the wash and the yard spread. The strike itself stays in the middle.";
+            case pVelocity:  return "How much a key's velocity changes the hit.";
+            case pTakes:     return "New each hit: every hit differs. The same: the rattle falls alike each time. Eight in turn: eight takes, round and round.";
+            case pVary:      return "How much hits differ in strength, tip and spot, like a hand.";
+            case pVolume:    return "Level, before the limiter that keeps the output under 0 dB.";
+            default:         return "";
+        }
+    }
+
+    // metal is struck and washes; a skin, glass and bone bend
+    inline bool isMetal (int under) { return under == bronze || under == iron || under == sixIrons; }
+
+    // ---------- presets ----------
+    struct Extra { int pad, kind; };   // the pad it is meant for (0 shut, 1 half, 2 open); 0 a snare, 1 a hat, 2 a roll or a shaker
+
+    // (values in the window's units; the first sixteen are the sounds of the browser preview)
+    inline const std::vector<sk::Preset>& presets()
+    {
+        static const std::vector<sk::Preset> v = []
+        {
+            std::vector<sk::Preset> all = {
+            { "War snare",     {} },   // (what the controls start at)
+            { "Tight snare",   { { pTip, 72 }, { pSpot, 45 }, { pTune, 5 }, { pBend, 6 }, { pRing, 30 }, { pLoose, 85 }, { pPress, 6 }, { pBody, 45 }, { pRattle, 110 }, { pVolume, -1.1f } } },
+            { "Strewn iron",   { { pThings, 2 }, { pTip, 60 }, { pSpot, 30 }, { pTune, -2 }, { pBend, 5 }, { pRing, 45 }, { pLoose, 70 }, { pGap, 70 }, { pBody, 40 }, { pSmooth, 55 }, { pYard, 15 }, { pVolume, 1.2f } } },
+            { "Tooth drum",    { { pThings, 3 }, { pTip, 50 }, { pSpot, 20 }, { pTune, -5 }, { pBend, 7 }, { pRing, 50 }, { pLoose, 100 }, { pGap, 80 }, { pBody, 40 }, { pRattle, 150 }, { pDrive, 30 }, { pVolume, .4f } } },
+            { "Sand drum",     { { pThings, 5 }, { pTip, 30 }, { pSpot, 50 }, { pTune, 2 }, { pBend, 2 }, { pRing, 35 }, { pLoose, 80 }, { pGap, 60 }, { pBody, 35 }, { pYard, 20 }, { pVolume, 1.2f } } },
+            { "Bone snap",     { { pUnder, 4 }, { pTip, 75 }, { pSpot, 60 }, { pTune, 3 }, { pBend, 3 }, { pRing, 40 }, { pLoose, 80 }, { pPress, 20 }, { pSmooth, 50 }, { pYard, 10 }, { pVolume, -1.7f } } },
+            { "Three hands",   { { pUnder, 4 }, { pThings, 5 }, { pTip, 55 }, { pSpot, 50 }, { pTune, -3 }, { pBend, 3 }, { pRing, 45 }, { pLoose, 100 }, { pGap, 70 }, { pRoll, 2 }, { pRattle, 160 }, { pYard, 30 }, { pYardTime, .6f }, { pVolume, -3 } } },
+            { "Glass snare",   { { pUnder, 3 }, { pTip, 50 }, { pSpot, 30 }, { pTune, -9 }, { pBend, 3 }, { pRing, 35 }, { pLoose, 90 }, { pGap, 40 }, { pBody, 80 }, { pSmooth, 55 }, { pYard, 25 }, { pVolume, -5.7f } } },
+            { "Plate hats",    { { pUnder, 1 }, { pThings, 0 }, { pTip, 85 }, { pSpot, 90 }, { pRing, 47 }, { pGap, 60 }, { pBend, 0 }, { pSmooth, 45 }, { pVolume, -4.6f } } },
+            { "Sizzle hats",   { { pUnder, 1 }, { pThings, 2 }, { pTip, 70 }, { pSpot, 80 }, { pRing, 50 }, { pLoose, 30 }, { pGap, 50 }, { pBend, 0 }, { pSmooth, 55 }, { pRattle, 60 }, { pVolume, -5 } } },
+            { "Six irons",     { { pUnder, 5 }, { pThings, 0 }, { pTip, 80 }, { pSpot, 80 }, { pRing, 50 }, { pGap, 60 }, { pBend, 0 }, { pSmooth, 35 }, { pVolume, -7.1f } } },
+            { "Iron hats",     { { pUnder, 2 }, { pThings, 5 }, { pTip, 75 }, { pSpot, 80 }, { pTune, 5 }, { pRing, 40 }, { pLoose, 50 }, { pGap, 50 }, { pBend, 0 }, { pSmooth, 50 }, { pDrive, 35 }, { pVolume, -5.2f } } },
+            { "Glass hats",    { { pUnder, 3 }, { pThings, 4 }, { pTip, 85 }, { pSpot, 90 }, { pTune, 7 }, { pRing, 45 }, { pLoose, 35 }, { pGap, 60 }, { pBend, 0 }, { pSmooth, 60 }, { pYard, 10 }, { pRattle, 70 }, { pVolume, -6.4f } } },
+            { "Trap roll",     { { pUnder, 1 }, { pThings, 5 }, { pTip, 90 }, { pSpot, 90 }, { pTune, 3 }, { pRing, 40 }, { pLoose, 40 }, { pPress, 70 }, { pBend, 0 }, { pSmooth, 45 }, { pRoll, 4 }, { pRate, 5 }, { pVolume, -10.2f } } },
+            { "Falling stick", { { pUnder, 2 }, { pThings, 2 }, { pTip, 72 }, { pSpot, 80 }, { pTune, 7 }, { pRing, 12 }, { pLoose, 40 }, { pGap, 70 }, { pBend, 0 }, { pSmooth, 60 }, { pRoll, 3 }, { pRate, 1 }, { pYard, 25 }, { pVolume, 1.2f } } },
+            { "Sand shaker",   { { pUnder, 4 }, { pThings, 5 }, { pTip, 50 }, { pLoose, 90 }, { pGap, 100 }, { pBend, 0 }, { pRoll, 5 }, { pRattle, 120 }, { pVolume, -1.9f } } },
+            // made for the plugin
+            { "Brush and hide", { { pThings, 5 }, { pTip, 12 }, { pSpot, 70 }, { pTune, 1 }, { pBend, 1 }, { pRing, 25 }, { pLoose, 100 }, { pGap, 20 }, { pBody, 30 }, { pRattle, 130 }, { pSmooth, 50 }, { pYard, 18 }, { pVary, 35 }, { pVolume, 3 } } },
+            { "Marching iron",  { { pThings, 2 }, { pRoll, 1 }, { pTip, 80 }, { pSpot, 40 }, { pTune, 3 }, { pBend, 5 }, { pRing, 38 }, { pLoose, 90 }, { pGap, 40 }, { pDrive, 40 }, { pSmooth, 60 }, { pYard, 30 }, { pYardTime, 1.1f }, { pVolume, -2 } } },
+            { "Wet gate",       { { pUnder, 2 }, { pTip, 45 }, { pSpot, 25 }, { pTune, -8 }, { pBend, 0 }, { pRing, 20 }, { pLoose, 95 }, { pGap, 45 }, { pBody, 90 }, { pDrive, 45 }, { pSmooth, 60 }, { pYard, 70 }, { pYardTime, .5f }, { pWidth, 75 }, { pVolume, -3.5f } } },
+            { "Cinder ride",    { { pUnder, 1 }, { pThings, 0 }, { pTip, 78 }, { pSpot, 25 }, { pTune, -4 }, { pBend, 0 }, { pRing, 66 }, { pGap, 100 }, { pWash, 80 }, { pBody, 70 }, { pSmooth, 60 }, { pVary, 30 }, { pWidth, 65 }, { pVolume, -10 } } },
+            { "Broken crash",   { { pUnder, 1 }, { pThings, 2 }, { pTip, 55 }, { pSpot, 100 }, { pTune, -2 }, { pBend, 0 }, { pRing, 62 }, { pLoose, 60 }, { pGap, 90 }, { pWash, 100 }, { pDrive, 50 }, { pSmooth, 70 }, { pYard, 20 }, { pWidth, 80 }, { pVolume, -5 } } },
+            { "Frost tick",     { { pUnder, 3 }, { pThings, 0 }, { pTip, 95 }, { pSpot, 100 }, { pTune, 10 }, { pBend, 0 }, { pRing, 28 }, { pGap, 40 }, { pPress, 85 }, { pSmooth, 55 }, { pYard, 35 }, { pYardTime, 1.4f }, { pVary, 30 }, { pVolume, 4.5f } } },
+            { "Knucklebones",   { { pUnder, 4 }, { pThings, 3 }, { pTip, 70 }, { pSpot, 55 }, { pTune, 2 }, { pBend, 2 }, { pRing, 45 }, { pLoose, 100 }, { pGap, 80 }, { pRoll, 4 }, { pRate, 3 }, { pRattle, 160 }, { pSmooth, 45 }, { pYard, 12 }, { pVary, 45 }, { pVolume, -2.5f } } },
+            { "Tithe box",      { { pUnder, 2 }, { pThings, 4 }, { pTip, 50 }, { pTune, 4 }, { pBend, 0 }, { pRing, 15 }, { pLoose, 80 }, { pGap, 100 }, { pRoll, 5 }, { pRate, 3 }, { pRattle, 130 }, { pSmooth, 60 }, { pWidth, 70 }, { pVolume, 0 } } },
+            };
+            // the other presets were made from these
+            for (size_t i = 1; i < all.size(); ++i)
+                for (const auto& b : { std::pair<int, float> { pYard, 0.0f }, { pYardTime, 1.0f }, { pBody, 60.0f } })
+                    if (std::none_of (all[i].values.begin(), all[i].values.end(), [&b] (const auto& q) { return q.first == b.first; })) all[i].values.push_back (b);
+            return all;
+        }();
+        return v;
+    }
+    constexpr int kNumPresets = 24;
+    inline Extra presetExtra (int i)
+    {
+        static const Extra e[kNumPresets] = { { 2, 0 }, { 0, 0 }, { 2, 0 }, { 2, 0 }, { 1, 0 }, { 0, 0 }, { 1, 0 }, { 2, 0 }, { 0, 1 }, { 0, 1 }, { 0, 1 }, { 0, 1 }, { 0, 1 }, { 0, 2 }, { 2, 2 }, { 2, 2 },
+                                              { 1, 0 }, { 2, 0 }, { 2, 0 }, { 2, 1 }, { 2, 1 }, { 0, 1 }, { 2, 2 }, { 2, 2 } };
+        return i >= 0 && i < kNumPresets ? e[i] : Extra { 2, 0 };
+    }
+
+    // the window's values in the machine's own units
+    inline Pars toPars (const float* v, double bpm)
+    {
+        auto pick = [v] (int i, int n) { return std::clamp ((int) (v[i] + 0.5f), 0, n - 1); };
+        Pars p;
+        p.under = pick (pUnder, kNumUnder); p.loose = pick (pThings, kNumLoose); p.roll = pick (pRoll, kNumRolls);
+        p.tip = v[pTip] / 100.0; p.spot = v[pSpot] / 100.0; p.tune = v[pTune]; p.bend = isMetal (p.under) ? 0.0 : (double) v[pBend]; p.wash = v[pWash] / 100.0; p.ring = v[pRing] / 100.0;
+        p.amount = v[pLoose] / 100.0; p.gap = v[pGap] / 100.0; p.smooth = v[pSmooth] / 100.0; p.drive = v[pDrive] / 100.0;
+        p.rate = kRates[pick (pRate, 8)]; p.bpm = std::clamp (bpm, 20.0, 400.0);
+        p.shut = v[pPress] / 100.0; p.low = v[pBody] / 100.0; p.noise = v[pRattle] / 100.0; p.vary = v[pVary] / 100.0;
+        return p;
+    }
+
+    // which pad a key plays, and how far it tunes the machine: one octave of pads, then an octave each of shut, half open and open
+    struct Pad { int how; double tune; };
+    inline Pad padOf (int note)
+    {
+        if (note < 36) return { shut, std::max (-24.0, (double) (note - 36)) };
+        if (note < 48) { static const int m[12] = { asItIs, rim, open, half, open, half, shut, half, foot, half, open, asItIs }; return { m[note - 36], 0.0 }; }
+        if (note < 60) return { shut, (double) (note - 48) };
+        if (note < 72) return { half, (double) (note - 60) };
+        return { open, std::min (24.0, (double) (note - 72)) };
+    }
+    // what a marked step of the sequencer plays: open where the row is shut, shut where it is open
+    inline int otherLid (int how) { return how == open || how == rim ? (int) shut : (int) open; }
+    // and the key that plays a pad of the window
+    inline int keyOf (int pad) { static const int k[4] = { 42, 41, 38, 44 }; return k[std::clamp (pad, 0, 3)]; }
+}

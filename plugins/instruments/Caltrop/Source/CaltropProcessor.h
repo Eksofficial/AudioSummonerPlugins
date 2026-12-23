@@ -1,0 +1,24 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "CaltropDsp.h"
+
+struct CaltropTraits
+{
+    static constexpr bool kSanitizeInput = true;   // an engine that gives a NaN is restarted (SkProcessor.h)
+    using Dsp  = clt::Dsp;
+    using View = clt::Dsp::View;
+    static constexpr bool isInstrument = true;     // MIDI in (SkInstrument.h)
+    static constexpr bool kLink = true;            // Summoner Link: Puppeteer can move any control
+    static constexpr int kNumParams = clt::kNumParams;
+    static constexpr bool hasMemory = false;
+    static constexpr int kCeilingParam = -1;
+    static const sk::ParamInfo* params() { return clt::kParams; }
+    static const std::vector<sk::Preset>& presets() { return clt::presets(); }
+    static const char* name() { return "Caltrop"; }
+    static double tailSeconds() { return 6.0; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return clt::help (i); }
+};
+
+using CaltropProcessor = sk::SkProcessor<CaltropTraits>;

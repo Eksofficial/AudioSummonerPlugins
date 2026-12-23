@@ -119,6 +119,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
 | | | Deadfall | 0.2.0 |
+| | | Caltrop | 0.1.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -129,6 +130,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Caltrop 0.1.0 (2026-12-23): new plugin, snares and hi-hats from one lidded machine
+- The partner of Deadfall: something to strike (skin, bronze, iron, glass, bone, six tuned irons), loose things lying on it (gut strings, caltrops, teeth, coins, sand) and a lid on a press above them. Shut, half open and open are one machine, so an open hat is choked by the next shut one, by a foot pedal, or by the lever in your hand while it rings.
+- Every sound is worked out from the motion: ringing modes, a lid that falls and rattles, and up to 16 loose particles that jump, land and ring. Nothing is sampled.
+- Ten dials: Tip, Spot, Tune, Bend (Wash on metal), Ring, Loose, Gap, Smooth (turns down only what is harsh), Drive and Yard. Rolls: flam, drag, a bouncing stick, a ratchet and a shake, in time with the project. Cast lots draws a new machine.
+- The 3D machine works by hand: four shields, the drum anywhere from the middle to the edge, both sticks, the lever, the lid and the wheel.
+- The step sequencer of Deadfall 0.2.0, with a velocity slider under each step. A ring on a step (Shift-click) opens the lid for it.
+- 24 presets, takes that differ or repeat, renders dragged out as WAV, stereo, 5.1 and 7.1.
+- Checked with test programs: 20 sounds match the browser preview sample by sample, 480 random settings gave no bad sample and none was silent, a pattern sounds exactly like its MIDI notes, and every part of the window answered when it was clicked and dragged (Linux). Not opened in Windows or a DAW yet, and not listened to.
 
 ### Deadfall 0.2.0 (2026-12-23): a step sequencer
 - Under the buttons: 16 steps (up to 32), each with a small velocity slider. Click or drag to paint steps, right-drag to clear them, and draw across the sliders. Step length 1/4 to 1/32 with triplets, Swing, a Key (the last stone key you pressed), and an Edit menu with fill, shift, vary, clear and undo.
