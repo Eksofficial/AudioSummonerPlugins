@@ -225,7 +225,7 @@ namespace fsk
         double level() const { return loudest; }
         int elapsed() const { return t; }
         const Settings& settings() const { return s; }
-        void stop() { active = false; }
+        void stop() { if (active) over(); }
         void fadeOut() { if (active && kill >= 1.0) { kill = 1.0 - 1.0e-9; killStep = 1.0 / (0.004 * sr); } }
 
         // The cut, from the voice's own history (stereo). gain: how loud the sound was being passed at this instant.
@@ -286,6 +286,7 @@ namespace fsk
 
                 // the strip: high-pass, low-pass (24 dB), drive on the sound's own level
                 const double g = m0.gain + (m1.gain - m0.gain) * fr, shut = shut0 + (shut1 - shut0) * fr;
+                const bool open = shut0 <= 0.0 && shut1 <= 0.0;            // wide open: nothing to do
                 const bool driven = m1.drive > 1.001 || m0.drive > 1.001;
                 const double k = m0.drive + (m1.drive - m0.drive) * fr;
                 const int left = Tn - t;
@@ -294,7 +295,7 @@ namespace fsk
                 {
                     const int c = lane[i];
                     double v = hp.highpass (c, x[c]);
-                    v += (lp2.lowpass (c, lp1.lowpass (c, v)) - v) * shut;
+                    if (! open) v += (lp2.lowpass (c, lp1.lowpass (c, v)) - v) * shut;
                     if (driven && c != kLfe)
                     {
                         const double lvl = rmsG[kGroupOf[c]], sh = shape (v, k, lvl), w = 0.5 * (sh + shape (0.5 * (v + driveX[c]), k, lvl));
@@ -371,7 +372,7 @@ namespace fsk
         // What each channel was at the cut; a pair that was silent stays silent
         void measure()
         {
-            const int n60 = std::min (H, (int) (0.06 * sr)) & ~3, n20 = std::min (H, (int) (0.02 * sr)) & ~3;
+            const int n20 = std::min (H, (int) (0.02 * sr)) & ~3;
             groups = lanes = 0; first = -1; peak = loudest = 0.0; double all = 0.0;
             for (int n = 0; n < 5; ++n)
             {
@@ -380,7 +381,7 @@ namespace fsk
                 for (int k = 0; k < (q.b < 0 ? 1 : 2); ++k)
                 {
                     const float* x = from.ch[k == 0 ? q.a : q.b] + H;
-                    p = std::max (p, (double) v4::peak (x - n60, n60, leap)); e[k] = v4::dot (x - n20, x - n20, n20);
+                    p = std::max (p, (double) v4::peak (x - n20, n20, leap / 2)); e[k] = v4::dot (x - n20, x - n20, n20);
                 }
                 if (q.b < 0) e[1] = e[0];
                 rmsG[n] = std::sqrt ((e[0] + e[1]) / (2.0 * n20)) + 1.0e-7; peakG[n] = p;
@@ -441,7 +442,7 @@ namespace fsk
             lo = std::max (lo, 0); hi = std::min (hi, H - len);
             if (hi <= lo) return clampi (lo, 0, std::max (0, H - len));
             // coarse: every `stride`-th place, over every second one of `sub` samples; the two interleaved copies lie flat in memory
-            const int sub = std::max (1, (int) (sr / 24000.0)), st = sub * 2, stride = sub * std::max (1, (hi - lo) / (500 * sub));
+            const int sub = std::max (1, (int) (sr / 24000.0)), st = sub * 2, stride = sub * std::max (1, (hi - lo) / (360 * sub));
             const int taps = std::min ((int) ref.size(), len / st) & ~3, room = (int) dec[0].size();
             for (int j = 0; j < taps; ++j) ref[(size_t) j] = match[at + j * st];
             for (int k = 0; k < 2; ++k) for (int i = lo + k * sub, j = 0; i < std::min (H, hi + len) && j < room; i += st, ++j) dec[k][(size_t) j] = match[i];
@@ -485,21 +486,18 @@ namespace fsk
             avail = 0; closing = -1; closeAt = 0;
             const int tpl = std::min (V, G / 3);
             cur = bestMatch (H - tpl, tpl, std::max (R0, H - 2 * V - tpl - (int) (0.12 * sr)), H - 2 * V - tpl, true) + tpl;      // a place that goes on as the end would have
-            pieceGain (cur, std::min (H - cur, (int) (0.03 * sr)), curG); curE = evenAt (cur);
+            pieceGain (cur, std::min (H - cur, (int) (0.02 * sr)), curG); curE = evenAt (cur);
             choosePiece();
             next = -1;
             // the difference to the real end of the sound, carried on by prediction and faded
-            const int nLim = (int) (0.005 * sr), was = std::max (nLim, kOrder);
+            const int nLim = (int) (0.005 * sr), skip = std::max (1, (int) (sr / 16000.0)); const double back1 = 1.0 / stepE, backN = std::pow (back1, skip);
             for (int i = 0; i < lanes; ++i)
             {
                 const int c = lane[i]; const float* h = from.ch[c]; const double cg = curG[kGroupOf[c]]; Join& q = join[c];
                 float* d = ahead[c].data(); double lim = 1.0e-9, v = curE / stepE;       // d: the last kOrder of the difference, then what is predicted
-                for (int k = 1; k <= was; ++k, v /= stepE)
-                {
-                    const double e = h[H - k] - (cur - k >= 0 ? h[cur - k] * v * cg : 0.0);
-                    if (k <= kOrder) d[kOrder - k] = (float) e;
-                    if (k < nLim && (k & 1)) lim = std::max (lim, std::abs (e));    // how large the difference has been lately: a prediction that outgrows it is not worth following, and is gone by then
-                }
+                auto apart = [&] (int k) { return h[H - k] - (cur - k >= 0 ? h[cur - k] * v * cg : 0.0); };
+                for (int k = 1; k <= kOrder; ++k, v *= back1) { const double e = apart (k); d[kOrder - k] = (float) e; lim = std::max (lim, std::abs (e)); }
+                for (int k = kOrder + 1; k < nLim; k += skip, v *= backN) lim = std::max (lim, std::abs (apart (k)));    // how large the difference has been lately: a prediction that outgrows it is not worth following, and is gone by then
                 q.most = (float) (kGrow * lim); q.done = 0; q.reach = corrN; q.from = -1;
                 // a slow wave (the LFE, a bass far under the sampling rate) has no use for prediction: its difference goes on as the curve it is on
                 const double d0 = d[kOrder - 1], s1 = (d0 - d[kOrder - 8]) / 7.0, s2 = (d[kOrder - 8] - d[kOrder - 15]) / 7.0;
@@ -543,7 +541,7 @@ namespace fsk
             const int hi = H - 2 * V - 1, lo = R0, w = (int) (0.006 * sr);
             const int target = lo + (int) (rng.uni() * std::max (1, hi - lo));
             next = bestMatch (cur, V, std::max (lo, target - w), std::min (hi, target + w));
-            pieceGain (next, std::min (H - next, (int) (0.03 * sr)), nextG); nextE = evenAt (next);
+            pieceGain (next, std::min (H - next, (int) (0.02 * sr)), nextG); nextE = evenAt (next);
             float xy, yy; const int n = V & ~3; v4::dot2 (match + cur, match + next, n, xy, yy); const float xx = v4::dot (match + cur, match + cur, n);
             like = clampd (xy / std::sqrt ((double) xx * yy + 1.0e-24), 0.0, 1.0); ov = 0;
         }
@@ -603,6 +601,18 @@ namespace fsk
             if (f == 0.0) return h[0];
             return hermite (h[-1], h[0], h[1], h[2], f);
         }
+        // the cubic's four numbers of one place, for every channel
+        struct Spot
+        {
+            int i; float w[4];
+            explicit Spot (double p) : i ((int) p)
+            {
+                const float f = (float) (p - i), f2 = f * f, f3 = f2 * f;
+                w[0] = 0.5f * (-f3 + 2.0f * f2 - f); w[1] = 0.5f * (3.0f * f3 - 5.0f * f2) + 1.0f; w[2] = 0.5f * (-3.0f * f3 + 4.0f * f2 + f); w[3] = 0.5f * (f3 - f2);
+            }
+        };
+        inline double readHold (int c, const Spot& p) const { const float* h = hold[c].data() + kPad + p.i; return v4::sum (v4::mul (v4::load (h - 1), v4::load (p.w))); }
+
         // the tape itself reads through 16 points, so the highs stay when its speed moves: the numbers of one place, for every channel
         struct Place
         {
@@ -681,7 +691,7 @@ namespace fsk
         // The endings
         struct Move { double main = 1, gain = 1, rate = 1, side = 0, sideDuck = 0, drive = 1; };
         struct Grain { bool on = false, soft = false; double pos = 0, rate = 1, gl = 0, gr = 0; int age = 0, len = 1; };
-        struct Shard { Svf bp; double fc = 1000, pos = 0, drift = 0, env = 0, dec = 0.999, pl = 1, pr = 1, fol[5] = {}, gap = 0, gapT = 0, amp = 0; int wait = 0, hits = 0, att = 0; };
+        struct Shard { Svf bp; double fc = 1000, pos = 0, drift = 0, env = 0, dec = 0.999, pl = 1, pr = 1, fol[5] = {}, rate = 1, gap = 0, gapT = 0, amp = 0; int wait = 0, hits = 0, att = 0; };
 
         void setUpEnding()
         {
@@ -854,6 +864,7 @@ namespace fsk
             }
             const double bend = s.pitch * std::pow (std::min (1.0, u * 1.15), 0.8);
             bendNow = bend;
+            if (s.ending == eShatter) for (auto& h : shards) h.rate = shardRate (h, u);
             if (s.ending == eShatter && s.pitch != 0.0)
                 for (auto& h : shards) h.bp.set (sr, clampd (h.fc * st2r (bend), 60.0, std::min (15000.0, sr * 0.4)), 3.0 + 4.0 * f);
             m.rate = clampd (st2r (st + bend), 0.03, 4.0);
@@ -862,7 +873,8 @@ namespace fsk
             for (int k = 0; k < 2; ++k)
                 sideRate[k] = clampd (m.rate * st2r (sc * ((k ? 1.0 : -1.0) * (0.5 + 8.5 * u) + 12.0 * sideWalk[k])), 0.03, 4.0);
             const double in = smooth (u / 0.18);
-            m.side = 0.95 * sc * in; m.sideDuck = sc * in;
+            m.side = 0.95 * sc * std::max (0.0, in - 0.002);   // (not before it can be heard)
+             m.sideDuck = sc * in;
             m.gain = 1.0 + (m.gain - 1.0) * smooth (t / (0.012 * sr));   // (every ending leaves from the sound's own level)
             m1 = m;
             // filters and the tilt
@@ -908,11 +920,14 @@ namespace fsk
                 if (! g.on) continue;
                 const double a = (double) g.age / g.len;
                 const double w = g.soft ? 0.5 - 0.5 * std::cos (sk::twoPi * a) : (g.age < at ? smooth (g.age / at) : 1.0) * std::exp (-3.2 * a) * (1.0 - a);
-                for (int i = 0; i < lanes; ++i) { const int c = lane[i]; if (c != kLfe) x[c] += readHold (c, g.pos) * w * panned (c, g.gl, g.gr); }
+                const Spot at4 (g.pos);
+                for (int i = 0; i < lanes; ++i) { const int c = lane[i]; if (c != kLfe) x[c] += readHold (c, at4) * w * panned (c, g.gl, g.gr); }
                 g.pos = wrap (g.pos + g.rate);
                 if (++g.age >= g.len) g.on = false;
             }
         }
+
+        double shardRate (const Shard& h, double u) const { return clampd (st2r (bendNow + h.drift * (0.4 + 0.9 * u)), 0.1, 4.0); }
 
         // what plays beside the tape
         void extras (double u, double* x)
@@ -982,19 +997,19 @@ namespace fsk
                         if (h.wait > 0) { --h.wait; h.pos = wrap (h.pos + 1.0); continue; }
                         if (h.env == 0.0 && h.hits > 0) { h.env = h.amp; h.att = 0; }
                         h.gapT += 1.0;
-                        if (h.hits > 1 && h.gapT >= h.gap) { h.gapT = 0; --h.hits; h.gap *= 0.72; h.amp *= 0.78; h.env = h.amp; h.att = 0; h.drift += 1.5; }
+                        if (h.hits > 1 && h.gapT >= h.gap) { h.gapT = 0; --h.hits; h.gap *= 0.72; h.amp *= 0.78; h.env = h.amp; h.att = 0; h.drift += 1.5; h.rate = shardRate (h, u); }
                         const double at = h.att < 48 ? smooth ((double) h.att / 48.0) : 1.0; ++h.att;
                         h.env *= h.dec;
-                        const double ff = 0.0007 * (48000.0 / sr);
+                        const double ff = 0.0007 * (48000.0 / sr); const Spot sp (h.pos);
                         for (int i = 0; i < groups; ++i)
                         {
                             const int n = group[i]; const Group& q = kGroups[n]; if (q.lfe) continue;
-                            const double in = q.b < 0 ? readHold (q.a, h.pos) : 0.5 * (readHold (q.a, h.pos) + readHold (q.b, h.pos)), b = h.bp.bandpass (n, in);
+                            const double in = q.b < 0 ? readHold (q.a, sp) : 0.5 * (readHold (q.a, sp) + readHold (q.b, sp)), b = h.bp.bandpass (n, in);
                             h.fol[n] += (std::abs (b) - h.fol[n]) * ff;
                             const double want = rmsG[n] * (0.42 + 0.25 * f), k = std::min (want / (h.fol[n] + 0.02 * rmsG[n]), 9.0), v = b * k * h.env * at;
                             if (q.b < 0) x[q.a] += v * 0.5 * (h.pl + h.pr); else { x[q.a] += v * h.pl * bal[n][0]; x[q.b] += v * h.pr * bal[n][1]; }
                         }
-                        h.pos = wrap (h.pos + clampd (st2r (bendNow + h.drift * (0.4 + 0.9 * u)), 0.1, 4.0));
+                        h.pos = wrap (h.pos + h.rate);
                     }
                     break;
                 case eJam:
