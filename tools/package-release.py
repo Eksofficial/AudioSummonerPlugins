@@ -20,7 +20,7 @@ is missing or has another version keeps only its Windows zip (reported). Each co
 "macOS - read me first.txt" (unsigned beta, where to put it, how to open it); --no-mac-note leaves it out. --all and --bundles use the combined zip where there is one.
 """
 BUNDLES = {
- 'Console': ['Prism', 'Vane', 'Chantry', 'Reckoner', 'Nimbus', 'Anvil'],
+ 'Console': ['Prism', 'Vane', 'Chantry', 'Chisel', 'Nimbus', 'Anvil'],
  'Console2': ['Temper', 'Warden', 'Vault', 'Fray', 'Thud'],
 }
 import os, sys, re, json, glob, io, zipfile

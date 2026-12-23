@@ -1,6 +1,6 @@
 #pragma once
 
-// Blinkstep DSP (plain C++, 0.6.0): a playback buffer that fails. The input goes into a ring; a disc of 16 sectors turns
+// Blinkstep DSP (plain C++, 0.7.0): a playback buffer that fails. The input goes into a ring; a disc of 16 sectors turns
 // over it (locked to the song, free, or restarted by hits), and each sector may be bad. An effect only: silence in is
 // silence out, and at Damage 0 the output is the input to the bit (after the limiter's 1.5 ms).
 //
@@ -76,7 +76,7 @@ namespace bks
             cap = (int) (kMaxSeconds * sr);
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
-            capture.prepare (sr, kMaxSeconds);
+            capture.prepare (sr, kMaxSeconds); capture.setTidy (true);
             spatial.prepare (sr); bus.n = spatial.channels();
             lim.prepare (sr, 1.5, 80.0, true);
             envFast.set (sr, 0.0008, 0.060); envSlow.set (sr, 0.040, 0.600);
@@ -162,7 +162,7 @@ namespace bks
         {
             if (! std::isfinite (inL)) inL = 0.0;
             if (! std::isfinite (inR)) inR = 0.0;
-            if ((capture.armed || capture.recording) && capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
+            if (capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
 
             // ---- the buffer: recording, or (Freeze) the last few sectors going round
             if (freezeT != frozen) setFrozen (freezeT);

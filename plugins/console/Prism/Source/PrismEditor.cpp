@@ -317,23 +317,9 @@ namespace pcon
         const auto tr = track();
         const float n = prm != nullptr ? prm->convertTo0to1 (proc.getParam (index)) : 0.0f;
         const auto lit = darkSkin ? sk::slate::emberHi : col (0xff5aa9ee);
-        const bool p3 = plated && on3D (*this);                              // 3D: the slot and the thumb are the plate's
         caption (g, label, { 0.0f, 0.0f, 44.0f, b.getHeight() }, kInk);
-        if (! p3) { g.setColour (darkSkin ? sk::slate::line : kCreamLo.darker (0.35f)); g.fillRoundedRectangle (tr, 2.0f); }
-        g.setColour (lit); g.fillRoundedRectangle (tr.withWidth (juce::jmax (2.0f, tr.getWidth() * n)), 2.0f);
-        if (darkSkin && n > 0.02f) sk::slate::halo (g, { tr.getX() + tr.getWidth() * n, tr.getCentreY() }, 10.0f, lit, 0.3f);
-        const juce::Rectangle<float> th (tr.getX() + tr.getWidth() * n - 5.0f, b.getCentreY() - 9.0f, 10.0f, 18.0f);
-        if (p3)
-        {   // the lit plate has the thumb at the middle of the slot: its cap only, with a soft shadow of its own
-            for (int i = 3; i >= 1; --i) { g.setColour (juce::Colours::black.withAlpha (0.09f)); g.fillRoundedRectangle (th.expanded ((float) i * 0.8f).translated (0.8f, 1.6f), 3.0f + (float) i * 0.8f); }
-            drawPlate (g, plates (pageOf (*this)).lit, windowPos (*this) - juce::Point<float> (tr.getWidth() * (n - 0.5f), 0.0f), th.expanded (0.6f));
-        }
-        else
-        {
-        g.setColour (darkSkin ? sk::slate::ink : kCreamHi); g.fillRoundedRectangle (th, 3.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.45f)); g.drawRoundedRectangle (th, 3.0f, 1.0f);
-        }
-        if (darkSkin && n >= 0.985f) maxRunes (g, { th.getCentreX(), th.getY() + 2.0f }, index, 16.0f);
+        const auto edge = sk::litch::draw (g, tr, n, lit, darkSkin);
+        if (darkSkin && n >= 0.985f) maxRunes (g, { edge.x, edge.y - 7.0f }, index, 16.0f);
         const juce::Rectangle<float> pill (b.getRight() - 70.0f, b.getCentreY() - 9.0f, 68.0f, 18.0f);
         g.setColour (kScreen); g.fillRoundedRectangle (pill, 3.0f);
         g.setColour (kText); g.setFont (mono (9.5f));

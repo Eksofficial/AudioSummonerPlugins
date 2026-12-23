@@ -205,7 +205,7 @@ namespace rev
             rv.prepare (sr, wetCap, wetCap);
             phraseBuf.assign ((size_t) wetCap, 0.0f);
             tv.prepare (sr);
-            capture.prepare (sr, kMaxSeconds);
+            capture.prepare (sr, kMaxSeconds); capture.setTidy (true);
             envFast.set (sr, 0.0005, 0.030);
             prm.fill (0.0f);
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
@@ -296,7 +296,7 @@ namespace rev
         {
             if (! std::isfinite (inL)) inL = 0.0;
             if (! std::isfinite (inR)) inR = 0.0;
-            if ((capture.armed || capture.recording) && capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
+            if (capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
             if (mode == mLive) { processEngine (inL, inR, out); return; }
             if (mode == mTension)
             {

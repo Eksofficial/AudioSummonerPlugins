@@ -80,7 +80,7 @@ namespace hail
             limiter.prepare (sr);
             slotCap = (int) (kSoundSeconds * sr);
             memAudio_.assign ((size_t) slotCap, 0.0f); memMeta_.assign (3, 0.0f);
-            capture.prepare (sr, kSoundSeconds);
+            capture.prepare (sr, kSoundSeconds); capture.setTidy (true);
             cast = std::make_shared<CastTake>(); cast->cap = (int) (kCastSeconds * sr); cast->l.assign ((size_t) cast->cap, 0.0f); cast->r.assign ((size_t) cast->cap, 0.0f); cast->rate = sr;
             fastRel = std::exp (-1.0 / (0.012 * sr)); slowUp = 1.0 - std::exp (-1.0 / (0.010 * sr)); slowDn = 1.0 - std::exp (-1.0 / (0.13 * sr));
             havePar = false;
@@ -153,7 +153,7 @@ namespace hail
         {
             // ---- the sound held for PLAY joins the input
             if (cast && cast->state.load (std::memory_order_relaxed) != castIdle) recordCast (inL, inR);
-            if (capture.armed || capture.recording) { if (capture.process (0.5 * (inL + inR), captureAllowed, memAudio_.data(), memMeta_.data(), slotCap)) ++memVersion; }
+            if (capture.process (0.5 * (inL + inR), captureAllowed, memAudio_.data(), memMeta_.data(), slotCap)) ++memVersion;   // every sample, armed or not: it learns the noise of the track
             if (playPos >= 0)
             {
                 const double s = playPos < slotCap ? memAudio_[(size_t) playPos] : 0.0; inL += s; inR += s;

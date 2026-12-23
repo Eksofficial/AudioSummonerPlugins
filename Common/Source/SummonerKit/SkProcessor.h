@@ -362,6 +362,16 @@ namespace sk
     template <class D>
     struct HasLinkSignals<D, std::void_t<decltype (D::linkSignalName (0)), decltype (float (std::declval<const D&>().linkSignal (0)))>> : std::true_type {};
 
+    // Opt-in for a renamed plugin: Traits `static const char* oldName() { return "Reckoner"; }`: sessions saved under the old name load, its user presets
+    // are read, and an existing user preset folder of the old name stays in use (nothing is moved on disk).
+    template <class X, class = void> struct HasOldName : std::false_type {};
+    template <class X> struct HasOldName<X, std::void_t<decltype (X::oldName())>> : std::true_type {};
+    template <class X> bool isOldName (const juce::String& n)
+    {
+        if constexpr (HasOldName<X>::value) return n == X::oldName();
+        else { juce::ignoreUnused (n); return false; }
+    }
+
     template <class X> bool licensedFor()
     {
         if constexpr (HasProduct<X>::value) return sk::lic::isLicensed (X::product);
@@ -1067,7 +1077,10 @@ namespace sk
            #if JUCE_MAC
             base = base.getChildFile ("Application Support");
            #endif
-            return base.getChildFile ("Audio Summoner").getChildFile ("Presets").getChildFile (T::name());
+            const auto all = base.getChildFile ("Audio Summoner").getChildFile ("Presets");
+            if constexpr (HasOldName<T>::value)
+                if (all.getChildFile (T::oldName()).isDirectory() && ! all.getChildFile (T::name()).isDirectory()) return all.getChildFile (T::oldName());
+            return all.getChildFile (T::name());
         }
 
         void refreshUserPresets() override
@@ -1082,7 +1095,7 @@ namespace sk
             {
                 auto xml = juce::XmlDocument::parse (f);
                 if (xml == nullptr || ! xml->hasTagName ("AudioSummonerPreset")) continue;
-                if (xml->getStringAttribute ("plugin") != T::name()) continue;
+                if (const auto by = xml->getStringAttribute ("plugin"); by != T::name() && ! isOldName<T> (by)) continue;
                 std::vector<float> v ((size_t) N);
                 for (int i = 0; i < N; ++i) v[(size_t) i] = T::params()[i].def;
                 for (auto* e : xml->getChildWithTagNameIterator ("Param"))
@@ -1244,7 +1257,9 @@ namespace sk
         void setStateInformation (const void* data, int sizeInBytes) override
         {
             std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
-            if (xml == nullptr || ! xml->hasTagName (apvts.state.getType())) return;
+            if (xml == nullptr) return;
+            if (isOldName<T> (xml->getTagName())) xml->setTagName (apvts.state.getType().toString());   // saved before the plugin was renamed
+            if (! xml->hasTagName (apvts.state.getType())) return;
 
             auto tree = juce::ValueTree::fromXml (*xml);
             const juce::var mem = tree.getProperty ("memory");

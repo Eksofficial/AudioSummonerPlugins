@@ -181,7 +181,7 @@ namespace tnk
             for (auto& c : aaOut) for (auto& b : c) b.lowpass (hostRate, 0.40 * sr, &b == &c[0] ? 0.5412 : 1.3066);
             spatial.prepare (hostRate);
             lim.prepare (hostRate); lim.setCeiling (sk::dbToLin (-1.0));
-            capture.prepare (hostRate, kMaxSeconds);
+            capture.prepare (hostRate, kMaxSeconds); capture.setTidy (true);
             cap = (int) (kMaxSeconds * hostRate) + 1;
             mAudio.assign ((size_t) cap, 0.0f); mMeta.assign (3, 0.0f);
             hostK = 1.0 - sk::timeCoef (0.012, hostRate);
@@ -302,7 +302,7 @@ namespace tnk
             if (numIn == 1) x[1] = x[0];
             if (nIn != inCount) { inCount = nIn; buildDrives(); }
             const int nx = std::max (2, nIn);
-            if (capture.armed || capture.recording)
+            // (every sample, armed or not: the recorder learns the noise of the track)
             {
                 double m = 0.0; for (int c = 0; c < nx; ++c) if (c != 3) m += x[c];
                 if (capture.process (nx > 2 ? 0.5 * m : 0.5 * (x[0] + x[1]), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;

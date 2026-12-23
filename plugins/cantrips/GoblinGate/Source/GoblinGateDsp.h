@@ -14,6 +14,7 @@
 //     the same TapeVoice with the same seed, so they sound the same.
 
 #include "SkDsp.h"
+#include "SkTake.h"
 #include "SkSpatial.h"
 #include "GoblinGateParams.h"
 #include <algorithm>
@@ -497,7 +498,7 @@ namespace ggt
             onFloor = true; fMin = 1.0e30; fMax = 0.0;
             const int preN = (int) (0.012 * sr);           // keep the attack
             for (int i = preN - 1; i >= 0; --i) write (preL.readInt (i), preR.readInt (i));
-            for (int i = 0; i < 64 && i < recLen; ++i) { const float g = (float) (i / 64.0); mAudio[(size_t) i] *= g; mAudio[(size_t) (cap + i)] *= g; }
+            for (float* x : { mAudio.data(), mAudio.data() + cap }) sk::take::fadeEdge (x, recLen, (int) (0.005 * sr), false);   // (inside those 12 ms, before the attack)
         }
 
         // one sample of a take (ms: the 20 ms power with it, msPrev: before it)
@@ -540,31 +541,8 @@ namespace ggt
         void finish()
         {
             recording = false; armed = false; finishReq = false; tidy = false; held = 0;
-            // trim the silent tail: back to the last sample above -60 dB of the peak, plus 50 ms
-            const float thr = (float) std::max (recPeak * 0.001, 1.0e-5);
-            int lastLoud = recLen - 1;
-            if (3.0 * std::sqrt (floorMs) <= thr)   // (a floor well under the threshold: as before)
-                while (lastLoud > 0 && std::abs (mAudio[(size_t) lastLoud]) < thr && std::abs (mAudio[(size_t) (cap + lastLoud)]) < thr) --lastLoud;
-            else
-            {   // over a noise floor: back to the last 5 ms that stand 6 dB above it
-                const int B = std::max (16, (int) (0.005 * sr));
-                while (lastLoud > 0)
-                {
-                    const int b0 = std::max (0, lastLoud - B + 1);
-                    double p = 0.0;
-                    for (int i = b0; i <= lastLoud; ++i) p += 0.5 * ((double) mAudio[(size_t) i] * mAudio[(size_t) i] + (double) mAudio[(size_t) (cap + i)] * mAudio[(size_t) (cap + i)]);
-                    if (p / (lastLoud - b0 + 1) > 4.0 * floorMs) break;
-                    lastLoud = b0 - 1;
-                }
-                lastLoud = std::max (0, lastLoud);
-            }
-            const int n = std::max (64, std::min (recLen, lastLoud + 1 + (int) (0.05 * sr)));
-            for (int i = 0; i < 128 && i < n; ++i)
-            {
-                const float g = (float) (i / 128.0);
-                mAudio[(size_t) (n - 1 - i)] *= g;
-                mAudio[(size_t) (cap + n - 1 - i)] *= g;
-            }
+            // both ends trimmed to where the sound is and faded outside it (SkTake.h)
+            const int n = std::max (64, sk::take::tidy (mAudio.data(), mAudio.data() + cap, recLen, recPeak, floorMs, sr, true));
             mMeta[0] = mMeta[3] = (float) n;
             mMeta[1] = mMeta[4] = (float) recPeak;
             mMeta[2] = mMeta[5] = 1.0f;

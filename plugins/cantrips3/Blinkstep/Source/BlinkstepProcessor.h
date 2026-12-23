@@ -22,7 +22,7 @@ struct BlinkstepTraits
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
     static const char* help (int i) { return bks::help (i); }
 
-    // A session from before 0.6.0 has none of today's settings: it opens on the default preset, with its kept sound and seed.
+    // A session from before 0.7.0 has none of today's settings: it opens on the default preset, with its kept sound and seed.
     static void upgradeState (juce::ValueTree& tree)
     {
         if (! tree.getChildWithProperty ("id", "damage").isValid())

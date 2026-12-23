@@ -4,7 +4,7 @@
 // Plain C++ (no JUCE).
 //
 // The sound is split into low, mid and high by Linkwitz-Riley crossovers (24 dB per octave) that add back flat (the same split as
-// Reckoner's multiband: split at High Split, the low half split again at Low Split, the high band carries the all-pass of the low split).
+// Chisel's multiband: split at High Split, the low half split again at Low Split, the high band carries the all-pass of the low split).
 // Each band has a peak detector (13 ms hold, 5 ms fall), and one gain in dB that is the lift from Up (below the Up line, up to 4:1,
 // at most +24 dB, faded out over the 6 dB above Floor) minus the cut from Down (above the Down line, up to 20:1), smoothed with the
 // band's attack (gain falling) and release (gain rising). Linked: both channels share the band's gain; Dual: each has its own.
@@ -38,8 +38,7 @@ namespace crm
             int solo = 0;
         };
 
-        static constexpr double kDownThr = -24.0;   // dBFS (after Input): where Down starts
-        static constexpr double kUpThr = -40.0;     // where Up starts lifting below
+        // where Down starts and where Up starts lifting below: each band's two lines (2.0.0; dBFS after Input, -24 and -40 by default)
         static constexpr double kMaxLift = 24.0;
 
         void prepare (double sampleRate)
@@ -90,6 +89,8 @@ namespace crm
                 atkC[b] = std::exp (-1.0 / (atkMs * timeScale[b] * 0.001 * sr));
                 relC[b] = std::exp (-1.0 / (relMs * timeScale[b] * 0.001 * sr));
                 levelT[b] = sk::dbToLin (lvl[b]);
+                downThr[b] = v[pLoDownLine + b];
+                upThr[b] = std::min ((double) v[pLoUpLine + b], downThr[b]);   // the lines never cross
             }
             inGain = sk::dbToLin (v[pInput]);
             floorDb = v[pFloor];
@@ -202,11 +203,11 @@ namespace crm
             const double lv = 20.0 * std::log10 (std::max (1.0e-9, d.pk));
             lvDb[i] += (lv - lvDb[i]) * 0.002;
             double target = 0.0;
-            if (lv > kDownThr) target -= (lv - kDownThr) * downSlope[i];
-            if (lv < kUpThr)
+            if (lv > downThr[i]) target -= (lv - downThr[i]) * downSlope[i];
+            if (lv < upThr[i])
             {
                 const double fade = std::clamp ((lv - floorDb) / 6.0, 0.0, 1.0);
-                target += std::min (kMaxLift, (kUpThr - lv) * upSlope[i]) * fade;
+                target += std::min (kMaxLift, (upThr[i] - lv) * upSlope[i]) * fade;
             }
             d.gDb = target < d.gDb ? target + (d.gDb - target) * atkC[i] : target + (d.gDb - target) * relC[i];
             if (std::abs (d.gDb) < 1.0e-12) d.gDb = 0.0;
@@ -255,7 +256,7 @@ namespace crm
         Chan ch[2];
         Det det[6];
         double lvDb[3] = { -120.0, -120.0, -120.0 };
-        double upSlope[3] = {}, downSlope[3] = {}, atkC[3] = {}, relC[3] = {}, levelT[3] = { 1, 1, 1 }, levelNow[3] = { 1, 1, 1 };
+        double upThr[3] = { -40.0, -40.0, -40.0 }, downThr[3] = { -24.0, -24.0, -24.0 }, upSlope[3] = {}, downSlope[3] = {}, atkC[3] = {}, relC[3] = {}, levelT[3] = { 1, 1, 1 }, levelNow[3] = { 1, 1, 1 };
         double pull = 0.4, pullNow = 0.4, inGain = 1.0, floorDb = -60.0, outT = 1.0, outNow = 1.0, inNow = 1.0;
         double smooth20 = 0.999, shotUp = 0.999, shotDown = 0.999, shotEnv = 0.0, matchPow = 0.9999, matchGlide = 0.9999;
         double pIn = 0.0, pWet = 0.0, matchDb = 0.0, matchLin = 1.0, outPow = 0.0, pkRel = 0.996;

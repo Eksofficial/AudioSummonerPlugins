@@ -22,6 +22,7 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkTake.h"
 #include "LootParams.h"
 #include <array>
 
@@ -30,7 +31,7 @@ namespace lot
     class Dsp
     {
     public:
-        static constexpr int NV = 14, NS = 20, MAXN = 12, SLOTS = 4;
+        static constexpr int NV = 36, NS = 20, MAXN = 12, SLOTS = 4, NANS = 4;
         static constexpr double kMaxSeconds = 3.0;
 
         struct View
@@ -39,6 +40,8 @@ namespace lot
             int kind = 0, rarity = 2, numNotes = 0, current = -1, playCount = 0, memVersion = 0;
             int armSlot = 0, captures = 0, lastCapSlot = 0;   // which memory slot an armed capture will fill; recordings so far; the slot of the last one
             bool chord = false;
+            int answers = 0;   // Mythic's answer: notes after the closing chord
+            std::array<int, 4> slotCaptures {};   // recordings so far, per slot (the window names them)
             std::array<float, MAXN> notes {};
             float t = 0, step = 0.07f, sampleSeconds = 0, level = 0, sparkle = 0;
             std::array<bool, 4> slotLoaded {};
@@ -72,6 +75,9 @@ namespace lot
             chord = rarity == 4 && kind != 3 && kind != 7;
             return n;
         }
+        // Mythic's own gesture (3.0.0): after the closing chord (or the last note of Menu and Error) the last notes answer
+        // an octave up, wide and quick. How many answer:
+        static int answersFor (int kind, int rounded) { return rounded < 5 ? 0 : (kind == 3 || kind == 7 ? 2 : NANS); }
 
         //======================================================================
         void prepare (double sampleRate)
@@ -81,6 +87,11 @@ namespace lot
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             makeStarter();
+            recBuf.assign ((size_t) cap, 0.0f);
+            int fl = 8192; while (fl < (int) (0.09 * sr)) fl *= 2;   // the Flavour's lines hold 90 ms at any rate (a 60 ms stutter)
+            flavMask = fl - 1;
+            for (auto& v : flavRing) v.assign ((size_t) fl, 0.0f);
+            for (auto& v : flavHist) v.assign ((size_t) fl, 0.0f);
             preRing.init ((int) (0.05 * sr) + 16);
             shimRing.init ((int) (0.25 * sr));
             reverb.prepare (sr, 1.8, 90210u);
@@ -98,10 +109,12 @@ namespace lot
 
         void reset()
         {
-            preRing.clear(); shimRing.clear(); reverb.reset(); limiter.reset();
+            preRing.clear(); quietRoom(); limiter.reset();
             for (auto& v : voices) v.on = false;
             for (auto& s : sparks) s.on = false;
-            playT = -1; armed = false; recording = false; holdoff = 0;
+            playT = -1; armed = false; recording = false; recPending = 0; holdoff = 0;
+            for (auto& t : subs) t.on = false;
+            shineT = -1; shineRel = 0; cutLen = 0; lastV.fill (0.0); clearFlavour();
             for (auto& h : hold) h = 0.0;
             holdN = 0.0;
             tailG = 1.0;
@@ -116,13 +129,14 @@ namespace lot
             if (m != spatial.mode()) { spatial.setMode (m); dirty = true; }
         }
 
-        void regenerate (unsigned int newSeed) { rng.seed (newSeed); }
+        void regenerate (unsigned int newSeed) { curSeed = newSeed; seedStreams(); }
 
         void command (int c)
         {
-            if (c == cmdPlay) startPlay();
+            if (c == cmdPlay) { seedStreams(); startPlay(); }   // PLAY is always the take you drag out; RESEED gives another
             else if (c == cmdArm) armFor (0);
             else if (c >= cmdArmChime && c <= cmdArmShine) armFor (c - cmdArmChime + 1);
+            else if (c == cmdDisarm) { armed = false; recording = false; recPending = 0; }
             else if (c == cmdForget) { if (mMeta.size() >= 3) { mMeta[0] = mMeta[1] = mMeta[2] = 0.0f; ++memVersion; } }
         }
 
@@ -130,8 +144,8 @@ namespace lot
         // Arming the slot that is already armed cancels; another slot just re-aims it.
         void armFor (int slot)
         {
-            if (armed && capSlot == slot) { armed = false; recording = false; return; }
-            armed = true; recording = false; capSlot = slot;
+            if (armed && capSlot == slot) { armed = false; recording = false; recPending = 0; return; }
+            armed = true; recording = false; recPending = 0; capSlot = slot;
         }
 
         // ---- your sound (saved with the session) ----
@@ -139,7 +153,9 @@ namespace lot
         int memSlotCap() const { return cap; }
         std::vector<float>& memAudio() { return mAudio; }
         std::vector<float>& memMeta() { return mMeta; }
-        void setCaptureAllowed (bool b) { captureAllowed = b; if (! b) recording = false; }
+        // false while the session is being saved (a block or two) or while Lock Randomness is on: a take is made in a buffer of its
+        // own and waits for its slot, so a save neither ends it nor touches the old sound
+        void setCaptureAllowed (bool b) { captureAllowed = b; }
         void memorySwapped()
         {
             if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
@@ -147,8 +163,8 @@ namespace lot
                 mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
                 mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             }
-            recording = false;
-            playT = -1;
+            recording = false; recPending = 0;
+            cutLoot();
             ++memVersion;
             updateSeedGain();
         }
@@ -201,8 +217,10 @@ namespace lot
             if (onset) holdoff = (int) (0.12 * sr);
 
             // capture: Arm, then the next hit becomes your sound
-            if (recording) recordSample (mono, onset);
-            else if (armed && onset && captureAllowed) startRecording();
+            sinceAllowed = captureAllowed ? 0 : std::min (sinceAllowed + 1, 1 << 28);
+            if (recPending > 0) installTake();
+            else if (recording) recordSample (mono, onset);
+            else if (armed && onset && sinceAllowed < (int) (0.5 * sr)) startRecording();   // (a save is a block or two; Lock Randomness lasts)
             else if (inputTrig && onset && ! armed) startPlay();
 
             spatial.begin (bus);
@@ -212,11 +230,16 @@ namespace lot
             if (playT >= 0)
             {
                 // fire the notes on schedule
-                while (nextNote < numNotes + (chord ? 1 : 0) && playT >= noteAt (nextNote))
+                while (nextNote < numEv && playT >= evT[(size_t) nextNote])
                 {
+                    const int cn = numNotes + (chord ? 1 : 0);
                     if (nextNote < numNotes) startNote (nextNote, false);
-                    else
+                    else if (nextNote < cn)
+                    {
                         for (int k = std::max (0, numNotes - 4); k < numNotes; ++k) startNote (k, true);
+                        if (answers > 0) startThump (0.85);   // Mythic lands twice
+                    }
+                    else startAnswer (nextNote - cn);
                     ++nextNote;
                 }
 
@@ -246,14 +269,16 @@ namespace lot
                     if (++sp.n >= sp.len) sp.on = false;
                 }
                 // thump
-                if (subT >= 0)
+                for (auto& th : subs)
                 {
-                    const double t = subT / sr;
-                    subPh += (38.0 + 50.0 * std::exp (-t * 18.0)) * rootRat / sr;
-                    if (subPh >= 1.0) subPh -= 1.0;
-                    const double s = (sk::sin01 (subPh) * std::exp (-t / 0.22) + subClick.process (t < 0.004 ? rng.bip() : 0.0) * 0.3) * subAmp;
+                    if (! th.on) continue;
+                    const double t = (double) th.n / sr;
+                    th.ph += (38.0 + 50.0 * std::exp (-t * 18.0)) * rootRat / sr;
+                    if (th.ph >= 1.0) th.ph -= 1.0;
+                    double s = (sk::sin01 (th.ph) * std::exp (-t / 0.22) + (&th == &subs[(size_t) subNow] ? subClick.process (t < 0.004 ? rng.bip() : 0.0) * 0.3 : 0.0)) * th.amp;
+                    if (th.rel > 0) { s *= (double) th.rel / relLen; if (--th.rel == 0) th.on = false; }   // an old thump fading under a new play
                     bus.add (s, centre);
-                    if (++subT > (long long) (1.2 * sr)) subT = -1;
+                    if (++th.n > (long long) (1.2 * sr)) th.on = false;
                 }
 
                 // 8-bit: hold and quantise every channel
@@ -306,6 +331,13 @@ namespace lot
             bus.mix (tailBus);
             if (flavour > 0 && flavAmt > 0.0) touch (bus);
             bus.scaleAll (outGain * (playT >= 0 ? fadeGain : 0.0));
+            for (int i = 0; i < bus.n; ++i) lastV[(size_t) i] = bus.v[i];
+            if (cutLen > 0)
+            {   // a new sound arrived while the loot rang: its last value eases to zero over 5 ms instead of stopping dead
+                const double u = (double) cutLen / cutFrom, g = u * u * (3.0 - 2.0 * u);
+                for (int i = 0; i < bus.n; ++i) bus.v[i] += cutV[(size_t) i] * g;
+                --cutLen;
+            }
             const double dg = glidePass (dryAmt);
             bus.dryL = inL * dg;
             bus.dryR = inR * dg;
@@ -318,7 +350,7 @@ namespace lot
         {
             const double a = flavAmt, t = (double) flavT / sr;
             ++flavT;
-            const int mask = kFlav - 1;
+            const int mask = flavMask;
             const int n = std::min (b.n, 8);
             const double tau2 = 2.0 * 3.14159265358979;
             if (flavour == 4 || flavour == 3 || flavour == 1)
@@ -362,8 +394,14 @@ namespace lot
                     {
                         x += a * (tap (0.006 * sr * (1.0 + 0.5 * a * std::sin (tau2 * 0.7 * t + (double) i))) - x);
                         flavLp[(size_t) i] += (1.0 - std::exp (-tau2 * (10000.0 - 7000.0 * a) / sr)) * (x - flavLp[(size_t) i]); x = flavLp[(size_t) i];
-                        if (flavNoise() < 8.0 * a / sr) flavDust = (flavNoise() * 2.0 - 1.0) * 0.05;
-                        flavDust *= 0.93; x += flavDust * (playT >= 0 ? 1.0 : 0.0);
+                        if (i == 0)
+                        {   // the dust lies on the loot: it fades with it
+                            const double lv = std::abs (b.v[0]) + (n > 1 ? std::abs (b.v[1]) : 0.0);
+                            dustEnv = std::max (lv, dustEnv * std::exp (-1.0 / (0.15 * sr)));
+                            if (flavNoise() < 16.0 * a / sr) flavDust = (flavNoise() * 2.0 - 1.0) * std::min (0.05, 0.25 * dustEnv);
+                            flavDust *= std::exp (-6966.0 / sr);
+                        }
+                        x += flavDust;
                         break;
                     }
                     default: break;
@@ -371,15 +409,24 @@ namespace lot
                 b.v[i] = x;
             }
             if (flavour == 2)
-            {   // the stutter: the last 60 ms over and over, for a moment
+            {   // the stutter: the last 60 ms over and over, for a moment. Never before the first note has been heard, at least once in
+                // every play, and the line is not written while it repeats (so it does repeat)
                 const int len = (int) (0.06 * sr);
-                for (int i = 0; i < n; ++i) flavHist[(size_t) i][(size_t) (flavW & mask)] = (float) b.v[i];
-                if (flavStut <= 0 && flavNoise() < 2.5 * a / sr) { flavStut = (int) ((0.1 + 0.25 * flavNoise()) * sr); flavFrom = flavW; }
+                if (flavStut <= 0 && playT >= 0 && playT >= stutAt && playT < endT)
+                {
+                    flavStut = flavStutLen = (int) ((0.1 + 0.25 * flavNoise()) * sr);
+                    stutAt = playT + flavStut + (long long) ((0.12 - std::log (std::max (1.0e-4, flavNoise())) / (2.5 * a)) * sr);
+                }
                 if (flavStut > 0)
                 {
-                    --flavStut;
-                    const int idx = (int) ((flavFrom - len + ((flavW - flavFrom + len) % len)) & mask);
+                    const int idx = (int) ((flavH - len + ((flavStutLen - flavStut) % len)) & mask);
                     for (int i = 0; i < n; ++i) b.v[i] = flavHist[(size_t) i][(size_t) idx];
+                    --flavStut;
+                }
+                else
+                {
+                    for (int i = 0; i < n; ++i) flavHist[(size_t) i][(size_t) (flavH & mask)] = (float) b.v[i];
+                    ++flavH;
                 }
             }
             ++flavW;
@@ -392,12 +439,13 @@ namespace lot
         void fillView (View& vw) const
         {
             vw.active = playT >= 0;
-            vw.armed = armed; vw.recording = recording; vw.usingStarter = usingStarter();
+            vw.armed = armed; vw.recording = recording || recPending > 0; vw.usingStarter = usingStarter();
             vw.kind = kind; vw.rarity = rarity;
             vw.numNotes = pattern (kind, rarity, vw.notes, vw.chord);
+            vw.answers = answersFor (kind, (int) std::lround (rarityF));
             vw.current = playT >= 0 ? nextNote - 1 : -1;
             vw.playCount = playCount; vw.memVersion = memVersion;
-            vw.armSlot = capSlot; vw.captures = captures; vw.lastCapSlot = lastCapSlot;
+            vw.armSlot = capSlot; vw.captures = captures; vw.lastCapSlot = lastCapSlot; vw.slotCaptures = slotCaptures;
             vw.t = playT >= 0 ? (float) (playT / sr) : 0.0f;
             vw.step = (float) step;
             vw.sampleSeconds = (float) (seedLen() / sr);
@@ -413,15 +461,52 @@ namespace lot
         {
             bool on = false, chordVoice = false;
             int n = 0, len = 1, chimeLen = 1, seedLen = 0, rel = 0;   // rel: samples left of a retrigger's fade-out (0 = none)
-            double semi = 0, seedPos = 0, seedInc = 1, ph = 0, mph = 0, f = 880, amp = 1, att = 64, chimePos = 0, chimeInc = 1;
+            double semi = 0, seedPos = 0, seedInc = 1, ph = 0, mph = 0, f = 880, amp = 1, att = 64, chimePos = 0, chimeInc = 1, bright = 1;
             sk::Pan pan;
         };
+        struct Thump { bool on = false; int rel = 0; long long n = 0; double ph = 0, amp = 0; };
         struct Spark { bool on = false; int n = 0, len = 1; double ph = 0, f = 6000, decay = 0.05, amp = 0.1, pos = 0, inc = 2; sk::Pan pan; };
 
         long long noteAt (int k) const
         {
             if (k < numNotes) return (long long) (k * step * sr);
             return (long long) ((numNotes * step + step * 0.6) * sr);   // the closing chord
+        }
+        double answerGap() const { return std::clamp (step * 0.6, 0.045, 0.09); }
+
+        // Every PLAY starts the random streams from the seed, so it is exactly the take you drag out (Input Hits runs on: no two alike).
+        void seedStreams()
+        {
+            rng.seed (curSeed);
+            vary.seed (curSeed * 2654435761u + 77u);
+            flavR = curSeed * 1597334677u + 12345u;
+        }
+        void clearFlavour()
+        {
+            for (auto& v : flavRing) std::fill (v.begin(), v.end(), 0.0f);
+            for (auto& v : flavHist) std::fill (v.begin(), v.end(), 0.0f);
+            flavLp.fill (0.0); flavSrc.fill (0.0);
+            flavStut = 0; flavDust = dustEnv = flavHold = 0.0;
+        }
+        // The sounds under the ringing loot are gone: everything stops, and process() eases the last value to zero.
+        void cutLoot()
+        {
+            if (playT >= 0) { cutV = lastV; cutFrom = cutLen = std::max (1, (int) (0.005 * sr)); }
+            finishPlay();
+            clearFlavour();
+        }
+        void startThump (double k)
+        {
+            if (subAmp * k <= 0.01 || kind == 3) return;
+            int best = 0;
+            for (int i = 0; i < (int) subs.size(); ++i)
+            {
+                if (! subs[(size_t) i].on) { best = i; break; }
+                if (subs[(size_t) i].n > subs[(size_t) best].n) best = i;
+            }
+            for (auto& th : subs) if (th.on && th.rel == 0) th.rel = relLen;
+            subs[(size_t) best] = { true, 0, 0, 0.0, subAmp * k };
+            subNow = best;
         }
 
         int seedLen() const { return usingStarter() ? (int) starter.size() : (int) mMeta[0]; }
@@ -481,6 +566,16 @@ namespace lot
             const int relFrom = std::max (1, (int) std::lround ((again ? fadeGain : 1.0) * relLen));
             if (again && fadeGain < 1.0) { tailG = std::max (0.0, fadeGain); tailGStep = (1.0 - tailG) / relLen; }
             numNotes = pattern (kind, rarity, notes, chord);
+            answers = answersFor (kind, (int) std::lround (rarityF));
+            // this take: a few cents, a little loose timing, its own balance and brightness, left to right or right to left
+            takeTune = std::pow (2.0, vary.bip() * 6.0 / 1200.0);
+            takeSeed = sk::dbToLin (vary.bip() * 1.5); takeChime = sk::dbToLin (vary.bip() * 1.0);
+            takeBright = 1.0 + 0.3 * vary.bip(); takeSide = vary.bip() < 0.0 ? -1.0 : 1.0;
+            numEv = numNotes + (chord ? 1 : 0);
+            const double loose = std::min (0.06 * step, 0.006);
+            for (int k = 0; k < numEv; ++k) evT[(size_t) k] = noteAt (k) + (k == 0 ? 0 : (long long) (vary.bip() * loose * sr));
+            const double ansFrom = (double) noteAt (chord ? numNotes : numNotes - 1) / sr + std::max (0.2, 1.8 * step);
+            for (int k = 0; k < answers; ++k) evT[(size_t) numEv++] = (long long) ((ansFrom + k * answerGap()) * sr);
             playT = 0;
             nextNote = 0;
             fadeGain = 1.0;
@@ -490,7 +585,13 @@ namespace lot
                 if (again && v.on) { v.rel = v.rel == 0 ? relFrom : std::min (v.rel, relFrom); }
                 else { v.on = false; v.rel = 0; }
             }
-            const double last = (numNotes + (chord ? 1.0 : 0.0)) * step;
+            if (! again) clearFlavour();
+            flavStut = 0;
+            const double last = answers > 0 ? ansFrom + answers * answerGap() : (numNotes + (chord ? 1.0 : 0.0)) * step;
+            {   // Corrupted: the first stutter falls somewhere in the run, after the first note has been heard
+                const double from = std::clamp (step, 0.09, 0.2), to = std::max (from + 0.08, last);
+                stutAt = (long long) ((from + (to - from) * flavNoise()) * sr);
+            }
             const double tail = chord ? 1.4 + 0.5 * rarityF : step * 1.5 + 0.25;
             sparkleUntil = (long long) ((last + tail * 0.7) * sr);
             endT = (long long) ((last + tail + 0.4 + (0.6 + 2.4 * rarityF / 4.0 + 1.5 * shineLv) * shineLv * 1.1) * sr);
@@ -501,29 +602,38 @@ namespace lot
             const double subK[6] = { 0.15, 0.3, 0.5, 0.8, 1.0, 1.25 };
             const int rb = std::min (4, (int) std::floor (rarityF)); const double rf = rarityF - (double) rb;
             subAmp = subLv * (subK[rb] + rf * (subK[rb + 1] - subK[rb])) * 0.9;
-            if (subAmp > 0.01 && kind != 3) { subT = 0; subPh = 0.0; } else subT = -1;
+            for (auto& th : subs) if (th.on) th.rel = th.rel == 0 ? relFrom : std::min (th.rel, relFrom);
+            startThump (1.0);
             level = tailLevel = 0.0;
+        }
+
+        // the room and everything with a phase, back to the start: the next play is the same take again
+        void quietRoom()
+        {
+            reverb.restart(); shimRing.clear(); shimSh.phi = 0.0; shimHp.s = 0.0; subClick.reset();
+            hold.fill (0.0); holdCount = 0.0; flavT = 0;
         }
 
         void finishPlay()
         {
             playT = -1;
             tailG = 1.0;
-            reverb.reset(); shimRing.clear();
+            quietRoom();
             for (auto& v : voices) v.on = false;
             for (auto& s : sparks) s.on = false;
-            subT = -1;
+            for (auto& t : subs) t.on = false;
+            shineT = -1; shineRel = 0;
         }
 
-        void startNote (int k, bool chordVoice)
+        void startNote (int k, bool chordVoice, double up = 0.0)
         {
             Voice* v = nullptr;
             for (auto& c : voices) if (! c.on) { v = &c; break; }
-            if (v == nullptr) v = &voices[(size_t) (k % NV)];
+            if (v == nullptr) { v = &voices[0]; for (auto& c : voices) if (c.rel > 0 ? v->rel == 0 || c.rel < v->rel : v->rel == 0 && c.n > v->n) v = &c; }   // (the one nearest its end)
             v->on = true;
             v->rel = 0;
             v->chordVoice = chordVoice;
-            v->semi = notes[(size_t) k];
+            v->semi = notes[(size_t) k] + up;
             v->n = 0;
             const double noteS = chordVoice ? 1.3 + 0.5 * rarityF : step * (1.3 + 0.45 * rarityF) + 0.07;
             v->len = (int) (noteS * sr);
@@ -531,20 +641,21 @@ namespace lot
             v->att = (kind == 5 ? 0.012 : 0.0015) * sr;
             const double ratio = rootRat * std::pow (2.0, v->semi / 12.0);
             const double fold = rootRat * std::pow (2.0, folded (v->semi) / 12.0);
-            v->seedInc = usingStarter() ? ratio : fold;
+            v->seedInc = (usingStarter() ? ratio * (kind == 3 ? 1318.5 : 880.0) / 1046.5 : fold) * takeTune;   // 3.0.0: the tink sounds the chime's note (it was a minor third above)
             v->seedPos = 0.0;
-            v->chimeInc = fold * (kind == 7 ? 0.5 : 1.0);
+            v->chimeInc = fold * (kind == 7 ? 0.5 : 1.0) * takeTune;
             v->chimePos = 0.0;
             // your own sound may ring on past the note (up to 1.2 s)
             v->seedLen = usingStarter() ? 0 : (int) std::min (1.2 * sr, seedLen() / std::max (0.25, v->seedInc));
-            if (k == numNotes - 1 && ! chordVoice && slotLen (3) > 0) { shineT = 0; shinePos = 0.0; shineRel = 0; }
+            if (k == numNotes - 1 && ! chordVoice && nextNote < numNotes && slotLen (3) > 0) { shineT = 0; shinePos = 0.0; shineRel = 0; }
             const double baseHz = kind == 7 ? 220.0 : (kind == 3 ? 1318.5 : 880.0);
-            v->f = baseHz * ratio;
+            v->f = baseHz * ratio * takeTune;
+            v->bright = takeBright;
             while (v->f > 9000.0) v->f *= 0.5;
             v->ph = v->mph = 0.0;
-            v->amp = chordVoice ? 0.55 : 1.0;
+            v->amp = (chordVoice ? 0.55 : 1.0) * (k == 0 && ! chordVoice ? 1.0 : sk::dbToLin (vary.bip() * 0.8));
             // the run climbs across the stereo field
-            const double pos = numNotes > 1 ? (double) k / (numNotes - 1) * 2.0 - 1.0 : 0.0;
+            const double pos = numNotes > 1 ? ((double) k / (numNotes - 1) * 2.0 - 1.0) * takeSide : 0.0;
             const double pan = chordVoice ? pos * 0.6 * width : pos * 0.7 * width;
             double gl, gr;
             sk::panGains (pan, gl, gr);
@@ -552,6 +663,21 @@ namespace lot
             // a little burst of sparkle on each note
             const int burst = (int) std::lround (sparkleLv * (1.0 + rarityF) * (chordVoice ? 0.5 : 1.0));
             for (int i = 0; i < burst; ++i) spawnSpark (1.0);
+            lastVoice = (int) (v - voices.data());
+        }
+
+        // one note of Mythic's answer: the last notes again, an octave up (Error keeps falling), left and right by turns
+        void startAnswer (int k)
+        {
+            const int from = std::max (0, numNotes - answers);
+            startNote (std::min (from + k, numNotes - 1), false, kind == 7 ? 0.0 : 12.0);
+            Voice& v = voices[(size_t) lastVoice];
+            v.amp *= 0.62;
+            v.len = v.chimeLen = (int) (0.9 * sr);
+            const double pan = std::clamp ((k & 1 ? 0.95 : -0.95) * takeSide * width, -1.0, 1.0);
+            double gl, gr;
+            sk::panGains (pan, gl, gr);
+            spatial.place (v.pan, pan * 1.6, 0.35, gl, gr);
         }
 
         void spawnSpark (double ampK)
@@ -598,9 +724,9 @@ namespace lot
             {
                 const double su = (double) v.n / v.seedLen;
                 const double senv = v.n < v.seedLen ? std::min (1.0, v.n / 48.0) * (su > 0.8 ? (1.0 - su) / 0.2 : 1.0) * std::exp (-su * 1.2) : 0.0;
-                s = seedSmp (v.seedPos) * seedGain * seedLv * 1.1 * senv * v.amp;
+                s = seedSmp (v.seedPos) * seedGain * seedLv * takeSeed * 1.1 * senv * v.amp;
             }
-            else s = seedSmp (v.seedPos) * seedGain * seedLv * 0.8 * env * v.amp;
+            else s = seedSmp (v.seedPos) * seedGain * seedLv * takeSeed * 0.8 * env * v.amp;
             v.seedPos += v.seedInc;
             double layered = 0.0;
 
@@ -621,7 +747,7 @@ namespace lot
                 switch (kind)
                 {
                     case 0: case 4: case 7:   // square-ish: odd harmonics
-                        c = sk::sin01 (p) + sk::sin01 (p * 3.0) / 3.0 + sk::sin01 (p * 5.0) / 5.0 + sk::sin01 (p * 7.0) / 7.0;
+                        c = sk::sin01 (p) + (sk::sin01 (p * 3.0) / 3.0 + sk::sin01 (p * 5.0) / 5.0 + sk::sin01 (p * 7.0) / 7.0) * v.bright;
                         c *= kind == 7 ? 0.5 : 0.45;
                         break;
                     case 1: case 6:           // glassy / metallic FM
@@ -629,24 +755,24 @@ namespace lot
                         const double ratio = kind == 1 ? 2.76 : 3.5;
                         v.mph += f * ratio / sr;
                         if (v.mph >= 1.0) v.mph -= 1.0;
-                        const double index = (kind == 1 ? 0.25 : 0.45) * std::exp (-t * 6.0) + 0.05;
+                        const double index = ((kind == 1 ? 0.25 : 0.45) * std::exp (-t * 6.0) + 0.05) * v.bright;
                         c = sk::sin01 (p + index * sk::sin01 (v.mph)) * 0.6;
                         break;
                     }
                     case 2:                   // brassy: a few harmonics, darker
-                        c = (sk::sin01 (p) + 0.5 * sk::sin01 (p * 2.0) + 0.33 * sk::sin01 (p * 3.0) + 0.2 * sk::sin01 (p * 4.0)) * 0.4;
+                        c = (sk::sin01 (p) + (0.5 * sk::sin01 (p * 2.0) + 0.33 * sk::sin01 (p * 3.0) + 0.2 * sk::sin01 (p * 4.0)) * v.bright) * 0.4;
                         break;
                     case 5:                   // soft
-                        c = (sk::sin01 (p) + 0.3 * sk::sin01 (p * 2.0)) * 0.5;
+                        c = (sk::sin01 (p) + 0.3 * v.bright * sk::sin01 (p * 2.0)) * 0.5;
                         break;
                     default:                  // menu blip
-                        c = (sk::sin01 (p) + 0.15 * sk::sin01 (p * 2.0)) * 0.6;
+                        c = (sk::sin01 (p) + 0.15 * v.bright * sk::sin01 (p * 2.0)) * 0.6;
                         break;
                 }
                 layered += c * chimeLv * 0.5;
             }
             if (++v.n >= std::max (v.len, v.seedLen)) v.on = false;
-            return s * 1.15 + layered * env * v.amp * 1.15;
+            return s * 1.15 + layered * takeChime * env * v.amp * 1.15;
         }
 
         void startRecording()
@@ -663,13 +789,12 @@ namespace lot
         void writeRec (double x)
         {
             if (recLen >= cap) return;
-            mAudio[(size_t) (capSlot * cap + recLen++)] = (float) x;
+            recBuf[(size_t) recLen++] = (float) x;
             recPeak = std::max (recPeak, std::abs (x));
         }
 
         void recordSample (double x, bool onset)
         {
-            if (! captureAllowed) { recording = false; return; }
             writeRec (x);
             const double e = recEnv.process (x);
             if (recLen > (int) (0.08 * sr) && e < recPeak * 0.004) ++quiet; else quiet = 0;
@@ -678,32 +803,52 @@ namespace lot
             if (recLen >= std::min (cap, (int) (1.5 * sr)) || quiet > (int) (0.15 * sr) || nextHit)
             {
                 recording = false;
-                armed = false;
-                const int n = std::max (0, recLen - quiet);
-                for (int i = 0; i < 64 && i < n; ++i) mAudio[(size_t) (capSlot * cap + n - 1 - i)] *= (float) (i / 64.0);   // fade the end
-                mMeta[(size_t) (capSlot * 3)] = (float) n;
-                mMeta[(size_t) (capSlot * 3 + 1)] = (float) recPeak;
-                mMeta[(size_t) (capSlot * 3 + 2)] = 1.0f;
-                lastCapSlot = capSlot;
-                ++captures;
-                ++memVersion;
-                updateSeedGain();
-                startPlay();   // play it straight back as loot
+                // the next hit's first moment is not part of this one: end 12 ms before it was heard
+                const int heard = nextHit ? recLen - (int) (0.012 * sr) : recLen;
+                if (nextHit)
+                {
+                    recPeak = 0.0;
+                    for (int i = 0; i < heard; ++i) recPeak = std::max (recPeak, (double) std::abs (recBuf[(size_t) i]));
+                }
+                takeLen = sk::take::tidy (recBuf.data(), nullptr, heard, recPeak, 0.0, sr, false);
+                recPending = std::max (1, (int) (4.0 * sr));   // (Lock Randomness switched on during the hit: the take is dropped after 4 s)
+                installTake();
             }
+        }
+
+        // The finished take goes into its slot as soon as the memory is ours.
+        void installTake()
+        {
+            if (! captureAllowed) { if (--recPending == 0) armed = false; return; }
+            recPending = 0;
+            armed = false;
+            cutLoot();   // what still rings plays from this slot
+            std::copy (recBuf.begin(), recBuf.begin() + takeLen, mAudio.begin() + (long) capSlot * cap);
+            mMeta[(size_t) (capSlot * 3)] = (float) takeLen;
+            mMeta[(size_t) (capSlot * 3 + 1)] = (float) recPeak;
+            mMeta[(size_t) (capSlot * 3 + 2)] = 1.0f;
+            lastCapSlot = capSlot;
+            ++captures; ++slotCaptures[(size_t) capSlot];
+            ++memVersion;
+            updateSeedGain();
+            seedStreams();
+            startPlay();   // play it straight back as loot
         }
 
         //======================================================================
         double sr = 48000.0;
         int cap = 192000;
-        std::vector<float> mAudio, mMeta, starter;
-        sk::Rng rng;
-        static constexpr int kFlav = 8192;   // the Flavour's delay lines (about 170 ms at 48 kHz)
-        std::array<std::array<float, kFlav>, 8> flavRing {}, flavHist {};
+        std::vector<float> mAudio, mMeta, starter, recBuf;
+        sk::Rng rng, vary;   // sparkles and the thump's click; what makes one take differ from the next
+        unsigned int curSeed = 1;
+        std::array<std::vector<float>, 8> flavRing, flavHist;   // the Flavour's delay lines and the stutter's
+        int flavMask = 8191;
         std::array<double, 8> flavLp {}, flavSrc {};
-        int flavW = 0, flavStut = 0, flavFrom = 0; long long flavT = 0; double flavHold = 0.0, flavDust = 0.0; uint32_t flavR = 12345u;
+        int flavW = 0, flavH = 0, flavStut = 0, flavStutLen = 0; long long flavT = 0, stutAt = 0; double flavHold = 0.0, flavDust = 0.0, dustEnv = 0.0; uint32_t flavR = 12345u;
         sk::Env fastEnv, slowEnv, recEnv;
         sk::Ring preRing;
-        int holdoff = 0, recLen = 0, quiet = 0, memVersion = 0, playCount = 0, capSlot = 0, captures = 0, lastCapSlot = 0;
+        int holdoff = 0, recLen = 0, quiet = 0, memVersion = 0, playCount = 0, capSlot = 0, captures = 0, lastCapSlot = 0, recPending = 0, takeLen = 0, sinceAllowed = 1 << 28;
+        std::array<int, 4> slotCaptures {};
         double recPeak = 0.0;
         bool armed = false, recording = false, captureAllowed = true, inputTrig = false, dirty = true, chord = false;
         std::array<float, kNumParams> last {};
@@ -717,11 +862,17 @@ namespace lot
         double width = 1, dryAmt = 1, outGain = 1, seedGain = 1, bits = 32768.0;
         std::array<float, MAXN> notes {};
 
-        long long playT = -1, endT = 0, sparkleUntil = 0, subT = -1, shineT = -1;
+        long long playT = -1, endT = 0, sparkleUntil = 0, shineT = -1;
+        std::array<long long, MAXN + 1 + NANS> evT {};   // when each note, the chord and the answer fall
+        int numEv = 0, answers = 0, subNow = 0, cutLen = 0, cutFrom = 1;
+        double takeTune = 1, takeSeed = 1, takeChime = 1, takeBright = 1, takeSide = 1;
+        std::array<double, sk::MaxV> lastV {}, cutV {};
+        std::array<Thump, 4> subs {};
+        int lastVoice = 0;
         double shinePos = 0.0;
         int relLen = 960, shineRel = 0;   // a retrigger's fade of the old notes and your own shine
         double tailG = 1.0, tailGStep = 0.0;   // the room's way back up from a closing fade a retrigger caught
-        double fadeGain = 1, subPh = 0, subAmp = 0, level = 0, tailLevel = 0;
+        double fadeGain = 1, subAmp = 0, level = 0, tailLevel = 0;
         std::array<Voice, NV> voices {};
         std::array<Spark, NS> sparks {};
         sk::Biquad subClick;

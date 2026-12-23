@@ -543,6 +543,7 @@ def dial(name, r):
 for i, e in enumerate(LAYOUT["dials"]):
     dial("dial %d" % i, tuple(e["r"]))
 
+# (since 2026-12-23 the plugins draw the lit channel, SkLitChannel.h, over this slot and no longer use the thumb)
 # a long fader (Mix, Output, and the cards' own): a slot with the lit fill (drawn by the plugin), a thumb at the middle (lit plate), a readout
 def fader(name, e):
     x, y, w, h = e["r"]

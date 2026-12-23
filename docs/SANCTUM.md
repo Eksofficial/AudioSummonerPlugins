@@ -107,7 +107,7 @@ panels as layered, photoreal skeuomorphism, not a flat illustration"):**
 - Tested offline (317 checks, synthetic). Drawn on Linux in three sets of cards; not yet heard in a host.
 
 ## Why it exists
-| | Conflagration | The consoles (Reckoner, Warden, Vault...) | Sanctum |
+| | Conflagration | The consoles (Chisel, Warden, Vault...) | Sanctum |
 |---|---|---|---|
 | Job | sound design: make something new | one deep processor each | finish a sound: the everyday insert |
 | Routing | free patching, modulation everywhere | one plugin per job | fixed left-to-right chain, one parallel lane |
@@ -115,7 +115,7 @@ panels as layered, photoreal skeuomorphism, not a flat illustration"):**
 | A full chain | a patch | 5 to 8 instances, each its own I/O, latency, meters | one instance, one DELTA / MATCH / monitor / latency |
 
 - Chain presets by asset type (Dialogue, Creature, Footsteps, Impacts, UI, Ambience, Music bus, Master) are the main way in.
-- It is the entry to the paid line: a module that needs more depth points to its console (Litany to Reckoner, Apse to Vault).
+- It is the entry to the paid line: a module that needs more depth points to its console (Litany to Chisel, Apse to Vault).
 - Lighter than stacking consoles: the console-based modules are simplified.
 - Overlap: Apothecary's Track mode and Vessel do part of this. Sanctum's answer is LISTEN AND SET for a whole chain (below); Apothecary stays a bus tool.
 
@@ -158,8 +158,8 @@ Console-based modules take the console's engine with fewer controls; new ones ar
 | Module | Function | From | Controls |
 |---|---|---|---|
 | Veil | Filter | Vane | High Pass, Low Pass, Slope (12 / 24 / 48), Drive |
-| Litany | EQ | Reckoner | 4 bands (Gain, Freq), Bell / Shelf |
-| Binding | Clean compressor (no colour since 0.9.0) | Reckoner | Character (Opto / VCA / FET / Glue, a `< >` picker), Threshold, Ratio, Attack, Release, Makeup, Auto, SC HP, needle meter |
+| Litany | EQ | Chisel | 4 bands (Gain, Freq), Bell / Shelf |
+| Binding | Clean compressor (no colour since 0.9.0) | Chisel | Character (Opto / VCA / FET / Glue, a `< >` picker), Threshold, Ratio, Attack, Release, Makeup, Auto, SC HP, needle meter |
 | Vigil | Gate | Warden | Threshold, Range, Attack, Release, AUTO |
 | Hush | De-esser | Warden | Frequency, Amount, AUTO, Listen |
 | Seal | Limiter | Warden | Ceiling, Release, Gain |

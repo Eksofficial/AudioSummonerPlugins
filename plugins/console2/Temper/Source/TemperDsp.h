@@ -61,7 +61,7 @@ namespace tpr
             cap = (int) (kMaxSeconds * sr);
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
-            capture.prepare (sr, 6.0);
+            capture.prepare (sr, 6.0); capture.setTidy (true);
             cOut = sk::timeCoef (0.010, sr); fCa = sk::timeCoef (0.004, sr); fCr = sk::timeCoef (0.150, sr); followEnv = 0.0;
             last.fill (-1.0e9f);
             rateShift = sr >= 150000.0 ? 2 : (sr >= 75000.0 ? 1 : 0); overlapOpt = 1; pending = false; curveKey.fill (-1.0);
@@ -149,7 +149,7 @@ namespace tpr
             else if (fade < 1.0 && tIdx >= fadeFrom) fade = std::min (1.0, fade + 1.0 / (0.005 * sr));
             const double l = clean (in[0]), r = n >= 2 ? clean (in[1]) : l;
             { const double a = std::min (8.0, std::max (std::abs (l), std::abs (r))); followEnv += (a - followEnv) * (a > followEnv ? 1.0 - fCa : 1.0 - fCr); }
-            if ((capture.armed || capture.recording) && capture.process (0.5 * (l + r), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
+            if (capture.process (0.5 * (l + r), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
             if (motion == 1) { motionPh += motionRate / sr; if (motionPh > 1.0e6) motionPh = 0.0; motionAng = std::fmod (motionPh, 1.0) * 360.0; if ((tIdx & 255) == 0) placeStreams(); }
             else if (motionAng != 0.0) { motionAng = 0.0; placeStreams(); }
 

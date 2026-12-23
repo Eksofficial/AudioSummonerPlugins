@@ -1,9 +1,9 @@
 #pragma once
 
-// Blinkstep parameter table and presets (0.6.0, the redesign): a failing playback buffer. One Damage dial takes it from a
+// Blinkstep parameter table and presets (0.7.0, the redesign): a failing playback buffer. One Damage dial takes it from a
 // rare glitch to total collapse; four kinds of failure (Skip, Drag, Drop, Corrupt) are weighed against each other; every
 // jump can throw the sound to another place round the listener. An effect only: silence in is silence out.
-// The ids are new on purpose: a session from before 0.6.0 opens on the new defaults (its old values are ignored).
+// The ids are new on purpose: a session from before 0.7.0 opens on the new defaults (its old values are ignored).
 
 #include "SkParams.h"
 #include <vector>

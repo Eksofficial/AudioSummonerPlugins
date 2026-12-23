@@ -953,7 +953,7 @@ namespace mum
             cap = (int) (kSlotSeconds * sr);
             mAudio.assign ((size_t) SLOTS * (size_t) cap, 0.0f);
             mMeta.assign ((size_t) SLOTS * 3, 0.0f);
-            capture.prepare (sr, kSourceSeconds);
+            capture.prepare (sr, kSourceSeconds); capture.setTidy (true);
             xfStep = 1.0 / (0.02 * sr);
             corrStep = 1.0 / (0.2 * sr);
             kdS.setShelf (sr); kdH.setHp (sr); kwS.setShelf (sr); kwH.setHp (sr);
@@ -1039,7 +1039,7 @@ namespace mum
             // ARM INPUT: the next line you play becomes your line (slot 0)
             double mono = 0.0; for (int c = 0; c < nch; ++c) if (! (lay.hasLfe && c == 3)) mono += in[c];
             mono /= (double) nProc;
-            if ((capture.armed || capture.recording) && capture.process (mono, captureAllowed, mAudio.data(), mMeta.data(), cap))
+            if (capture.process (mono, captureAllowed, mAudio.data(), mMeta.data(), cap))
                 ++memVersion;
 
             // take playback

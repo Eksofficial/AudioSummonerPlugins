@@ -1,6 +1,6 @@
-name: Build Set 5 (plugins 87-95)
+name: Build Set 5 (plugins 87-96)
 
-# Plugins 87 to 95, oldest first. Builds only when you ask: Actions tab >
+# Plugins 87 to 96, oldest first. Builds only when you ask: Actions tab >
 # "Build Set 5" > Run workflow, tick the plugins you want (Windows always builds), and optionally
 # macOS / Linux. Each ticked plugin is its own job with its own download.
 # Added by hand like Set 4's later entries (two more in Set 4 would pass GitHub's limit of 25 inputs). workflow_dispatch only.
@@ -44,24 +44,28 @@ on:
         description: '95. Colosseum'
         type: boolean
         default: false
+      deadfall:
+        description: '96. Deadfall'
+        type: boolean
+        default: false
       gradient:
-        description: '96. Gradient'
+        description: '97. Gradient'
         type: boolean
         default: false
       ashesfx:
-        description: '97. Ashes FX'
+        description: '98. Ashes FX'
         type: boolean
         default: false
       hailstone:
-        description: '98. Hailstone'
+        description: '99. Hailstone'
         type: boolean
         default: false
       tank:
-        description: '99. Tank'
+        description: '100. Tank'
         type: boolean
         default: false
       forsaken:
-        description: '100. Forsaken'
+        description: '101. Forsaken'
         type: boolean
         default: false
       mac:
@@ -143,6 +147,14 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Colosseum
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  deadfall:
+    if: ${{ inputs.deadfall }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Deadfall
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

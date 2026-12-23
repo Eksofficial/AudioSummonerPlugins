@@ -9,6 +9,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "SkProcessor.h"
 #include <functional>
+#include "SkLitChannel.h"
 
 namespace sk::band
 {
@@ -148,12 +149,8 @@ namespace sk::band
         Slider (Watch& wt, Look l) : w (wt), lk (std::move (l)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); setTooltip ("Drag: move the game dial as if the game sent it (ends a sweep)."); }
         void paint (juce::Graphics& g) override
         {
-            auto b = getLocalBounds().toFloat().reduced (7.0f, 0.0f);
-            const float h = 6.0f, y = b.getCentreY() - h * 0.5f, n = w.effNorm();
-            g.setColour (lk.grid); g.fillRoundedRectangle (b.getX(), y, b.getWidth(), h, h * 0.5f);
-            g.setColour (lk.lit.withAlpha (w.isSweeping() ? 1.0f : 0.7f)); g.fillRoundedRectangle (b.getX(), y, b.getWidth() * n, h, h * 0.5f);
-            const float x = b.getX() + b.getWidth() * n;
-            g.setColour (lk.text); g.fillEllipse (x - 7.0f, b.getCentreY() - 7.0f, 14.0f, 14.0f);
+            const auto b = getLocalBounds().toFloat().reduced (7.0f, 0.0f);
+            sk::litch::draw (g, b.withSizeKeepingCentre (b.getWidth(), 4.0f), w.effNorm(), lk.lit.withMultipliedBrightness (w.isSweeping() ? 1.0f : 0.85f), true);
         }
         void mouseDown (const juce::MouseEvent& e) override { mouseDrag (e); }
         void mouseDrag (const juce::MouseEvent& e) override { w.setNorm (((float) e.position.x - 7.0f) / (float) juce::jmax (1, getWidth() - 14)); repaint(); }

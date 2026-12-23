@@ -178,7 +178,8 @@ that repeat, **Hunt** can be Free or one hunt every 4 / 8 / 16 / 32 bars, and **
 A quick way to pitch things down (or up) like tape: speed and pitch move
 together, with no pitch-shifter artifacts. **ARM INPUT** and play your track:
 the next sound is recorded in stereo (up to 30 s; it stops after **Stop After
-Silence**, at 30 s, or when you press it again). Or drop a file on the gate
+Silence**, at 30 s, or when you press it again). The take is trimmed and faded at
+both ends (as in Sir Longbody; `SkTake.h`). Or drop a file on the gate
 (kept exactly as it is, so it lines up again in your DAW), or LOAD FILE in
 the drawer. A file or recording is cut to its first 30 s.
 
@@ -732,7 +733,7 @@ A surround filter. Conflagration's Filter (`SkMeridian.h`: OTA, Ladder, Comb, Fo
 Chorus, flanger, comb, choir and reverb in one bank of up to sixteen delay lines (`ChantryDsp.h`). Density morphs the count, the lengths (log interpolation between five keyframes: Flange, Chorus, Comb, Choir, Room), the feedback (each line on its own, signed, at the low end; a Householder matrix with the lengths' own decay gains, RT60 from Decay, at the top) and the mixing. Tune: a line's length becomes `period x round (length / period)` for the note its step of the scale gives (blended in log domain by Tune). Window: `SkConsole.h`; tests `tests/t_chn.cpp`.
 
 
-## Reckoner (cantrips3, 2026-12-01)
+## Chisel (was Reckoner until 2026-12-23; cantrips3, 2026-12-01)
 A six-node EQ (each node has its own type (bell, shelves, notch, cuts), dynamic amount and threshold; Stereo, Mid or Side) and a compressor with a Character that blends a feed-forward detector with a feedback one (`ReckonerDsp.h`). Carve: eight bands ducked where another instance on the same channel is louder, through a shared memory block (`ReckonerLink.h`). Learn (`ReckonerLearn.h`): while it listens the window averages the live spectrum; APPLY finds the six biggest deviations from the sound's own smooth shape and places a bell on each (Fix: the opposite way, Copy: the same way), sets the high-pass and the compressor's threshold and ratio from the level and the crest, and keeps an undo. Window: `SkConsole.h`, 900 x 720. Tests `tests/t_rkn.cpp`, `tests/t_learn.cpp`. **1.8.0:** Learn is one panel (tabs Fix / Give to others / Match a ref, one key that follows the steps, Amount and Undo beside it); Carve takes up to 18 dB, in full once the other track is as loud as this one in a band, and shows the other track on the spectrum and its state in a status screen. **1.9.0:** an ALL key moves every node as one (Add or Absolute); Fix also places a hidden Fix layer (up to eight dynamic cuts for bands that stick out only some of the time, with a Fix dynamic dial, LIVE / TIMELINE and REC TIMELINE); the node panel explains what Dynamic is doing. **1.15.0:** the third page is COMP (was BANDS: the multiband compressor); each Bell or Notch node is Static (stays put) or Dynamic (follows the sound: it searches Range octaves round its place for the peak it cuts or the dip it fills, and its frequency, gain and Q glide there at Speed; `trackNodes` in `ReckonerDsp.h`, test `tests/t_trk.cpp`); LEARN's Amount scales the result live; the Fix layer's Timeline keys are gone from the window (the engine and saved state remain); EXTRAS is a big graph of the dynamic nodes (Detector and Carve's extra settings are off the window, their parameters stay); an EXPAND key makes the EQ fill the window.
 
 ## Nimbus (cantrips3, 2026-12-02)
@@ -758,18 +759,19 @@ A multiband transient shaper with a saturator in every band (paid, licence produ
 Any voice, mostly speech, becomes a choir, a chant or a crowd (a Rite, free, adapted from Warband's group idea; `ThrongDsp.h`, `docs` in VERSIONS.md "Throng 1.0.0"). Chantry is a tuned delay bank; Throng is individual people. The voice is cleaned first (plosive softener, look-ahead de-esser, 60 Hz high-pass) and copied to up to sixteen people, each reading it through a grain pitch shifter with their own timing, drifting tuning, size of voice, tone, breath and place. Style (Choir, Chant, Crowd), Group, Variety, Harmony (Octaves, Fifths, Major, Minor on a share of the people, no pitch tracking), Spread (front of a stereo field, or round a 5.1 / 7.1 listener), Room (Hall, Chapel, Open Air), De-ess, Lead Voice, Crowd Seed. The group is levelled to the voice (power division plus a slow RMS follower), so it stays as loud as the voice at any size. Latency 64 ms. Engine tested offline on synthetic speech (`plugins/cantrips3/Throng/tests/t_thr.cpp`, 17 checks); not heard: every timing, detune, size and level is a first guess; the Chant style is the least distinct (looser timing and no vibrato). Not done: tempo-synced chant, per-person pitch tracking, export of takes.
 
 ## Crema - three-band crema for anything (cantrips, 2026-12-15)
-(1.0.1; free; 13 presets; group `cantrips`; engine tested offline with synthetic signals.) Upward and downward compression in three bands, the
+(2.0.0; free; 13 presets; group `cantrips`; engine tested offline with synthetic signals.) Upward and downward compression in three bands, the
 loud-and-close OTT sound, with a Pull that brews it into your sound. Mono, stereo, 5.1 and 7.1; latency 1.5 ms (the Ceiling limiter).
-- **On screen**: a lever espresso press on a counter. The lever sits at Pull (up = your sound, down = all crema), dips when a shot is pulled, and can be dragged to set Pull.
-  The gauge reads how hard the bands work (the mean of the three band gains, 0 to 12 dB, scaled by Pull), the three lamps on the column are low, mid, high
-  (amber lifting, red pressing, a white mark under a soloed band), the stream follows the output level and the cup fills with crema (thicker crema at more Pull)
-  and is swapped when full. Bars **Pull** (default 40 %), **Up**, **Down**, **Time** (50 % each) and the button **PULL A SHOT** (reads STOP THE SHOT while on).
-  Footer: each band's gain (LO MID HI, + lifted, - pressed) and the Level match gain.
-  Drawer, page **I Bands**: Low, Mid and High Level (+-12 dB, on the squeezed part), Low Split (40 to 400 Hz, 88), High Split (1 to 8 kHz, 2.5 k), Solo Band.
-  Page **II Shape**: each band's share of Up and of Down (0 to 200 %). Page **III Feel**: Input, Floor, Stereo Link (Linked / Dual), Level Match, Delta Listen, Output, Ceiling, Lock random.
+- **On screen (2.0.0, a wide Rite: `SkRiteWide.h`, no longer a Cantrip window; the folder and group stay `cantrips`)**: across the top Low Split (40 to 400 Hz, 88) and
+  High Split (1 to 8 kHz, 2.5 k), dragged on a 20 Hz to 20 kHz strip whose bands are tinted by what they do. Left, the pixel machine (`CremaScene`, 144 x 197, drawn at 2x; the
+  old picture moved by `kOx`, `kOy`): the lever sits at Pull (up = your sound, down = all crema), dips when a shot is pulled, and can be dragged. The gauge reads how hard the
+  bands work (the mean of the three band gains, 0 to 12 dB, scaled by Pull), the lamps are low, mid, high (amber lifting, red pressing, a white mark under a soloed band), the
+  stream follows the output level and the cup fills (thicker crema at more Pull) and is swapped when full. Right, a plate per band: the meter (level, the Down line in red and the
+  Up line in amber, both dragged, Floor dotted, the gain now as a thin bar), the band's share of Up and of Down (0 to 200 %), Level (+-12 dB, on the squeezed part), SOLO.
+  Under them **Pull** (default 40 %), **Up**, **Down**, **Time** (50 % each), Input, Floor, Output; then **PULL A SHOT** (STOP THE SHOT while on), LEVEL MATCH, DELTA.
+  Gear: Light mode, Stereo Link (Linked / Dual), Ceiling. Undo and redo in the header.
 - **Engine** (`CremaDsp.h`): Linkwitz-Riley crossovers (24 dB per octave) as in Reckoner's multiband, so the bands add back flat. Each band: a peak detector
-  (13 ms hold, 5 ms fall) and one gain in dB = the lift below -40 dBFS (Up: up to 4:1, at most +24 dB, faded out over the 6 dB above Floor) minus the cut above
-  -24 dBFS (Down: up to 20:1), smoothed with the band's attack (gain falling) and release (gain rising). Time sets 0.5 to 50 ms attack and 20 to 800 ms release
+  (13 ms hold, 5 ms fall) and one gain in dB = the lift below the band's Up line (-40 dBFS by default; it stops at the Down line; Up: up to 4:1, at most +24 dB, faded out over the 6 dB above Floor) minus the cut above
+  its Down line (-24 dBFS by default; Down: up to 20:1), smoothed with the band's attack (gain falling) and release (gain rising). Time sets 0.5 to 50 ms attack and 20 to 800 ms release
   (the low band x1.5, the high band x0.6). Each band comes out as its clean self x (1 - Pull) + Pull x its squeezed self x Level match x its Level. Input drives only
   the squeezed part. Level match turns the squeezed part toward the clean bands over about 400 ms (at most +-12 dB, held through silence). PULL A SHOT takes Pull
   toward 100 % (about 150 ms) and back (about 400 ms). Delta plays output minus the clean bands. Surround: every pair (L R, C, Ls Rs, Lsr Rsr) has its own Crema,
@@ -778,12 +780,11 @@ loud-and-close OTT sound, with a Pull that brews it into your sound. Mono, stere
   (20:1 says -23.1); Up 100 lifts a -50 dBFS tone 7.54 dB (4:1 says 7.5) and a tone under Floor 0 dB; attack 4.9 ms and release 127 ms after the hold at Time 50
   (5 and 126.5 set); Level match within 0.06 dB on every preset; silence in = silence out at 44.1 to 192 kHz; block sizes 1 to 4096 identical; no denormals in a
   10 s tail; CPU about 0.8 % of one core in stereo, 3 % in 7.1.
-- **Not in 1.0.0**: a per-band threshold (the Up and Down lines are fixed; Input moves the sound against them), a sidechain, and an Up and Down readout for each band
-  separately (one band is either lifting or pressing at a time, so the footer shows the band's one gain).
+- **Still missing**: a sidechain (the kit has no bus for it yet).
 - Presets: House Blend, Gentle Crema, Morning Cup, Voice Forward, Drum Bus Glue, Pad Shimmer, Ristretto, Double Shot, Lungo, Sci-fi Grit, Riser Lift, Impact Bloom, UI Crisp.
 - Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips/Crema/Source plugins/cantrips/Crema/tests/t_crema.cpp -o t_crema && ./t_crema`
 
-## Blinkstep (cantrips3, redesigned in 0.6.0; full description in `docs/BLINKSTEP.md`)
+## Blinkstep (cantrips3, redesigned in 0.7.0; full description in `docs/BLINKSTEP.md`)
 A playback buffer that fails (a Rite 2.0, free): one Damage dial from a rare glitch to total collapse, over a disc of 16 sectors that turns in time with the song. Four failures
 weighed against each other: Skip (stuck loops, ratchets, jumps back), Drag (tape stops, slews, intervals, reverse, scrubs), Drop (gaps, lost packets, hanging frames), Corrupt
 (crush, scramble, the wrong decoder). Every jump can be thrown round the listener (stereo, 5.1, 7.1). NEW SEED, KEEP, FREEZE, GLITCH, MIDI notes, and game takes (seeds, a Damage ladder, loops).

@@ -218,7 +218,7 @@
    "title": "Page 2: the Sigil",
    "paras": [
     "The button in the plate's top right corner blows the window up into **page 2**; press it again (it stays in the same corner) to come back. Each control lives in one place only, so page 2 holds the controls that are not on page 1, and shows the rest.",
-    "On the left is **The Sigil**: every continuous setting is a diamond bead on its own spoke, in five groups (The Voice, The Key, The Choir, The Ruin, The Vault). The farther from the middle, the more it is turned up; the beads join into a shape, so you see the character of a preset at a glance. The Vocoder, Cant, Choir and Glitch beads glow with live activity. Point at a bead for its name, value and what it does. The sigil is a display: you turn each control on page 1 or in the panels beside it.",
+    "On the left is **The Sigil**: every continuous setting is a diamond bead on its own spoke, in five groups (The Voice, The Key, The Choir, The Ruin, The Vault). The farther from the middle, the more it is turned up; the beads join into a shape, so you see the character of a preset at a glance. The Vocoder, Cant, Choir and Glitch beads glow with live activity. Point at a bead for its name, value and what it does. Drag a bead or its name in or out to turn the setting, or use the wheel; a double click puts it back. The gear in the middle is Awakening.",
     "On the right, **The Flow** shows how much of each path is in the mix right now: your voice and the generated stack, the tuned lead, the vocoder, the cant, the choir copies, the metal, the glitch and the vault (with the live level of each voice behind its bar). **The Tears** counts the glitches that fired, by type, and each cell is also the switch that allows or mutes that type."
    ],
    "bullets": [
@@ -264,7 +264,7 @@
   {
    "title": "Page 2: the finishing controls",
    "paras": [
-    "**The Finishing** panel holds five more controls. The first three are new in 1.9 and their defaults are the old sound, so older projects and presets sound the same."
+    "**The Finishing** panel holds five more controls; **Singer** and **Singer Size** stand under the Sigil. The first three are new in 1.9 and their defaults are the old sound, so older projects and presets sound the same."
    ],
    "table": {
     "cols": [
@@ -297,6 +297,16 @@
       "Formant",
       "-100–100 % (0)",
       "Moves the formants of your tuned voice, its octave and its choir without changing the pitch: down is a bigger, deeper throat, up a smaller one. 0 keeps your own."
+     ],
+     [
+      "Singer",
+      "Cantor to Overtone (Cantor)",
+      "Who sings the generated voice: Cantor (the original), Colossus (huge and slow), Hollow (dark and closed), Cherub (small and high), Husk (hoarse and trembling), Locust (a nasal rattle), Iron (struck metal) or Overtone (a throat singer). You hear more of it with Generated up."
+     ],
+     [
+      "Singer Size",
+      "-100–100 % (0)",
+      "How big the singer's throat is: up is larger and deeper, down is smaller and brighter. The note stays the same."
      ]
     ]
    }

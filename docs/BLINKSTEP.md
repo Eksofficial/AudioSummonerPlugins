@@ -2,7 +2,7 @@
 
 Cantrips III, Rite 2.0 window (`plugins/cantrips3/Blinkstep`), free. An effect only: silence in is silence out. Engine `BlinkstepDsp.h`, game takes `BlinkstepRender.h` (both plain C++). Tests: `tests/t_blinkstep.cpp` (`a`, `b`, `c` run a third each). Takes MIDI (the kit's opt-in `kMidiInput`, `docs/KIT.md`).
 
-Redesigned in 0.6.0: the stutter and gate workstation of 0.1 to 0.5 is gone (its history is in `VERSIONS.md`). Now it is a playback buffer that skips like a scratched CD, drags like a tape, drops data and decodes it wrongly. One dial, **Damage**, goes from a rare glitch to total collapse.
+Redesigned in 0.7.0: the stutter and gate workstation of 0.1 to 0.5 is gone (its history is in `VERSIONS.md`). Now it is a playback buffer that skips like a scratched CD, drags like a tape, drops data and decodes it wrongly. One dial, **Damage**, goes from a rare glitch to total collapse.
 
 ## How it is used
 Put it on a track and turn Damage. NEW SEED until you like the glitches, KEEP to hold the turn you hear, GLITCH (or a MIDI note) to break it by hand, FREEZE to catch what just played. Everything on the window is the sound; the gear has the fine tuning.
@@ -37,6 +37,6 @@ ARM keeps the next sound on the track (up to 10 s, saved with the session), or d
 The disc: what came out, bar by bar, in the colour of what broke it (Skip amber, Drag violet, Drop red, Corrupt green, in blocks); the rim: the sectors that will break this turn, thicker = worse, thin inner lines = the lanes that join in; the pale line: the write mark; the white line: where the sound is read from, with its path; the teal spark outside: where round you the sound went (ahead at the top); the hub: the failure's name and which part of the sector it is in. SEED (top left) goes back to the seed before.
 
 ## Numbers
-Latency 1.5 ms (the limiter), and at Damage 0 the output is the input to the bit. Buffer 5 s or more. Old sessions (before 0.6.0) open on the Default preset with their seed, kept sound, Output and Ceiling; their other settings are ignored (`upgradeState`).
+Latency 1.5 ms (the limiter), and at Damage 0 the output is the input to the bit. Buffer 5 s or more. Old sessions (before 0.7.0) open on the Default preset with their seed, kept sound, Output and Ceiling; their other settings are ignored (`upgradeState`).
 
 Known: a glitch is decided at the start of a sector, so a fast move of Damage is heard from the next sector on. Freeze holds the buffer from the moment it is pressed, not from the bar line. In the takes MIDI counts as Clock.

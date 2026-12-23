@@ -664,7 +664,7 @@ namespace efg
         void prepare (double sampleRate)
         {
             sr = sampleRate;
-            capture.prepare (sr, kMaxSeconds);
+            capture.prepare (sr, kMaxSeconds); capture.setTidy (true);
             eng.seed (seed); eng.prepare (sr);
             prm.fill (0.0f);
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
@@ -729,7 +729,7 @@ namespace efg
             if (! std::isfinite (inL)) inL = 0.0;
             if (! std::isfinite (inR)) inR = 0.0;
             double x = 0.5 * (inL + inR);
-            if ((capture.armed || capture.recording) && capture.process (x, captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
+            if (capture.process (x, captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
             if (playing)
             {   // the loaded take stands in for the track
                 const int len = std::min ((int) mMeta[0], cap);

@@ -40,10 +40,6 @@ on:
         description: '29. Hallmark'
         type: boolean
         default: false
-      harbinger:
-        description: '30. Harbinger'
-        type: boolean
-        default: false
       herald:
         description: '31. Herald'
         type: boolean
@@ -147,14 +143,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Hallmark
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  harbinger:
-    if: ${{ inputs.harbinger }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Harbinger
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

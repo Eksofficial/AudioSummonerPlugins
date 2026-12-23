@@ -26,27 +26,27 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.7.3 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.8.5 | Castbound | 1.20.1 |
+| Upmix71 | 2.8.5 | Castbound | 1.21.0 |
 | Matterize | 1.14.4 | Leviathan | 1.14.0 |
-| Warband | 2.4.0 | Loot | 2.10.3 |
-| Beastiary | 1.36.4 | Lich | 3.8.2 |
+| Warband | 2.4.0 | Loot | 3.0.0 |
+| Beastiary | 1.36.4 | Lich | 3.9.0 |
 | Siegecraft | 2.14.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.14.2 |
 | Hearth | 1.5.1 | Mimic | 1.16.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.17.3 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.14.1 |
+|  |  | GoblinGate | 1.15.0 |
 |  |  | Bramble | 1.10.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.16.0 |
-| Legion | 3.8.0 | Corruption | 1.16.4 |
+| Legion | 3.8.0 | Corruption | 1.18.0 |
 | Inferno | 1.6.0 | Congregation | 1.17.2 |
-| Liturgy | 1.19.1 | Ono | 1.13.2 |
-| Harbinger | 1.24.3 | Grindstone | 1.17.5 |
-| | | Tongues | 1.14.2 |
-| | | Ouroboros | 1.20.6 |
-| | | Farcall | 3.4.1 |
+| Liturgy | 1.20.0 | Ono | 1.15.0 |
+| Harbinger (retired) | 1.24.3 | Grindstone | 1.18.0 |
+| | | Tongues | 1.16.0 |
+| | | Ouroboros | 1.21.0 |
+| | | Farcall | 3.5.0 |
 | | | Changeling | 1.17.1 |
 | | | Wayfarer | 1.13.3 |
 | | | Alembic | 1.3.1 |
@@ -59,17 +59,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Exorcist | 2.4.0 |
 | | | Herald | 1.9.1 |
 | | | Coven | 1.10.1 |
-| | | Masquerade | 2.4.0 |
+| | | Masquerade | 2.5.0 |
 | | | Aether | 1.22.3 |
 | | | Reaver | 2.4.2 |
-| | | Revenant | 2.4.2 |
+| | | Revenant | 2.5.0 |
 | | | Slumber | 0.19.1 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.9.2 |
 | | | Hallmark | 1.7.3 |
 | | | BellOfSilence | 1.8.1 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.26.1 |
+| | | Temper | 2.28.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -86,20 +86,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Colosseum | 0.1.0 |
 | | | Hailstone | 0.1.0 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.5.3 |
-| | | Horizon | 1.4.2 |
-| | | Reach | 1.4.2 |
+| | | Starchaser | 1.6.0 |
+| | | Horizon | 1.5.0 |
+| | | Reach | 1.5.0 |
 | | | Delve (retired) | 1.4.0 |
-| | | Prism | 2.31.1 |
-| | | Vane | 1.24.2 |
-| | | Chantry | 1.30.2 |
-| | | Reckoner | 1.26.2 |
-| | | Nimbus | 1.23.1 |
-| | | Anvil | 1.19.2 |
-| | | Warden | 1.10.0 |
-| | | Fray | 1.14.1 |
-| | | Vault | 1.15.1 |
-| | | Thud | 1.15.1 |
+| | | Prism | 2.32.0 |
+| | | Vane | 1.26.0 |
+| | | Chantry | 1.31.0 |
+| | | Chisel | 1.28.0 |
+| | | Nimbus | 1.24.0 |
+| | | Anvil | 1.20.0 |
+| | | Warden | 1.11.0 |
+| | | Fray | 1.15.0 |
+| | | Vault | 1.16.0 |
+| | | Thud | 1.16.0 |
 | | | Throng | 1.2.2 |
 | | | Conflagration | 0.13.4 |
 | | | Sanctum | 0.15.3 |
@@ -107,17 +107,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Forged | 0.7.3 |
 | | | Pestilence | 0.7.3 |
 | | | Carrion | 0.8.3 |
-| | | Blinkstep | 0.6.0 |
-| | | Crema | 1.1.2 |
+| | | Blinkstep | 0.7.0 |
+| | | Crema | 2.0.0 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.6.0 |
 | | | AshesFX | 0.6.0 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
-| | | Effigy | 0.2.2 |
+| | | Effigy | 0.3.0 |
 | | | Gradient | 0.1.0 |
 | | | Tank | 0.1.0 |
 | | | Forsaken | 0.1.0 |
+| | | Deadfall | 0.1.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -154,12 +155,79 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - A free Rite 2.0 plugin (group `cantrips3`; `docs/GRADIENT.md`): two to five sounds, lowest first, become loops of one exact length, in phase and evened in loudness, on a ladder you play with Intensity. Pitch: Glide (one common curve), Match or Keep. New Steps makes up to three morphed sounds between neighbours. Before plays the plain files. Exports 24-bit loops numbered by intensity, a sweep, and a text file with the crossfade ranges, shapes and pitch curve for Wwise and FMOD. 13 presets.
 - Tests: `tests/t_align.cpp` and `tests/t_play.cpp`, on synthetic sounds: beating halfway between two layers 2.3 dB before, 0.5 dB after; dip in the fades 0.03 dB with Phase Lock. Not tried on real recordings, or in Wwise or FMOD.
 
-### Blinkstep 0.6.0 (2026-12-23): a playback buffer that fails
+### Blinkstep 0.7.0 (2026-12-23): a playback buffer that fails
 - Redesigned from the engine to the window (Rite 2.0): a disc of 16 sectors that skips, drags, drops data and corrupts it. One Damage dial goes from a rare glitch to total collapse; turning it up keeps the glitches you hear and adds more.
 - Skip, Drag, Drop and Corrupt weights, Clock (synced or free), Start On (Clock, Hits, MIDI), Throw, Ticks, Mix; NEW SEED, KEEP, FREEZE, GLITCH; MIDI notes pick the failure. 27 new presets.
 - Takes are simpler: 4 or 8 seeds or a Damage Ladder, seamless loops, mono, loudness.
+- ARM keeps the clean recording mode it got in the entry below (first released as 0.6.0 on another branch).
 - Removed: Gate mode, drawn paths and steps, SHAPES, Build, Follow, Tail, Hands Off, Air, the Tape, Filter Step and Ring colours, Dry/Wet mode, Export Both.
-- Sessions from before 0.6.0 open on the Default preset with their seed, kept sound, Output and Ceiling; user presets from before no longer apply.
+- Sessions from before 0.7.0 open on the Default preset with their seed, kept sound, Output and Ceiling; user presets from before no longer apply.
+
+### Crema 2.0.0 (2026-12-23): a wide Rite with the three bands in view
+- **The window:** no Cantrip any more, still free and still the pixel machine. The two splits run across the top (drag them); the machine stands on the left with its whole lever, a shelf and a counter; on the right every band has a meter, Up, Down, Level and SOLO; under them Pull, Up, Down, Time, Input, Floor and Output, then PULL A SHOT, LEVEL MATCH and DELTA. The gear went from 20 settings to Stereo Link, Ceiling and Light mode. Lock random is gone from it (nothing in Crema is random).
+- **New, each band's own lines:** drag the red line (louder is pressed) and the amber line (quieter is lifted) on its meter. Defaults -24 and -40 dB are the old fixed lines.
+- Undo and redo (Ctrl/Cmd + Z).
+- **The sound is unchanged:** all 13 presets are bit-identical to 1.1.2 (44.1 to 192 kHz, 7.1, linked and dual). Tests: `tests/t_crema.cpp`.
+- **Kit:** new `SkRiteWide.h`, the wide Rite layout that Loot 3.0.0 started, now shared (plate, level slider, choice strip, undo). Loot uses it too and looks the same to the pixel.
+
+### Loot 3.0.0 (2026-12-23): a wide window with everything on it, undo, sets, and the audit's sound faults
+- **The window:** no ring any more. A strip of the eight Kinds, one Rarity track from Common to Mythic that also holds the Rarity Blend, the card with its notes, four layer rows (level, file name, ARM, LOAD, RESET), Flavour and its Amount, and six dials with Width. This takes back 2.0.0 and 2.2.0, which had put Width, Flavour, Rarity Blend and Reseed in the gear. The gear keeps Light mode, Trigger, Dry Input, Ceiling and Lock random.
+- **Workflow:** undo and redo (settings, take and sounds; Ctrl/Cmd + Z). Drag out all six rarities or eight takes at once, named by sound, Kind and Rarity. A file dropped on a layer goes into that layer. Presets, your own too, leave Trigger, Dry Input and Loot Level as you set them. PLAY always gives the take you drag out; ANOTHER TAKE rolls a new one.
+- **Sound, so old sessions sound a little different:** the built-in tink is in tune with the chime. Mythic lands twice and its last notes answer an octave up. Takes differ slightly in tuning, balance and brightness. Preset levels are evened (from about 24 dB between the quietest and the loudest to about 13, synthetic measure); Init is unchanged.
+- **Sound faults:** Corrupted no longer swallows the first note, its stutter really repeats and follows the take; Thump does not click on a replay; saving during a recording keeps the recording; a sound loaded while the old one rings fades it out and its tail does not return; Ancient's dust ends with the loot; more voices.
+- **Window faults:** ARM is off (and says why) while Lock random is on; a click on a setting's name does nothing; two open Loot windows keep their own colours; a recording made with the window closed, or a file loaded with no audio running, shows its name; the window rests when nothing moves (about 5 % of a core here, was about 26 %).
+- **Kit, all opt-in:** `Spec::keyR`, `gearTip` and `trackOnly`, `Stage::wantsRepaint()` (`SkRite.h`), `OneShot::labelFn` and `latestMemory` (`SkRender.h`). No other plugin changes.
+- Tests: `tests/t_v3.cpp` (44.1 to 192 kHz, stereo, 5.1, 7.1), `t_take.cpp`, `t_rarity.cpp`.
+
+### Deadfall 0.1.0 (2026-12-23): new plugin, a heavy weight on a spring for kicks, 808s and impacts
+- An instrument (group `instruments`, `docs/DEADFALL.md`). A hammer strikes a weight that hangs from a spring, and the weight's own swing is the note. Magnets brake it (Decay), shove it (Growl, four kinds) and can hold it and let it fall so that it lands on the beat (Fall).
+- Four things to hang (Iron, Bell, Three, Glass), four floors (Stone, Water, Plate, Drum), one voice with glide or four voices, 24 presets.
+- Takes: each hit new, eight in turn, or always the same. Rendered takes drag out as stereo, 5.1 or 7.1 files.
+- The window is a rite with ten knobs round a 3D machine. The hammer, weight, magnets, ring, floor and stone keys all move by hand, and the machine follows the sound.
+- Checked on Linux with a test program: in tune within 0.05 cent from 44.1 to 192 kHz, falls land within 0.03 ms. Not yet opened in a Windows host.
+
+### Liturgy 1.20.0 (2026-12-23): the generated voice is a different singer in every preset; Bit Burst and page 2 fixed
+- The generated voice (the Cant, the synth choir and the synth part of the Vocoder) was one built-in singer: one saw, one table of vowels. On the same note the Cant and the choir were the same sound in all 48 presets; only the note, the mix and the effects after it differed, and neither Voice nor Formant reaches it.
+- **Singer** (Cantor, Colossus, Hollow, Cherub, Husk, Locust, Iron, Overtone) and **Singer Size** (-100 to 100 %), on page 2 under the sigil; Singer Size has a bead. The note does not move, the level is matched between singers, and a change glides.
+- 46 presets have a Singer and size of their own (Deep Cantor keeps the Cantor, larger). Ancient Core is unchanged; Choir of One has no generated voice. The other values of every preset are as they were. A preset with low Generated changes little, because your own voice leads there.
+- **Bit Burst no longer jumps out**: its level was taken before the level match, so it came out up to 16 times the voice (24 dB in the highs in Juggernaut Rite). It now stays with the voice. This changes older sessions too, wherever a Bit Burst fires.
+- **Page 2**: a bead at 0 stood under the middle gear, so it could not be seen or grabbed (Helmet has no other control). Beads now start clear of it; the wheel turns the bead under the pointer; a bead's name can be dragged; a held bead does not jump; the middle gear turns Awakening as on page 1.
+- Sessions and your own presets from before 1.20 sound the same apart from Bit Burst (Cantor, size 0; bit for bit in all 48 presets with Bit Burst off, `LiturgyTraits::upgradeState`).
+- `tests/t_singer.cpp`. Measured on synthetic speech. The window was built and clicked through on Linux at three sizes and in Light. The heaviest preset takes about 8 % of a core (was 4 %).
+
+### Chisel 1.28.0 (was Reckoner), and lit channel sliders on all the Pillars (2026-12-23): Anvil 1.20.0, Chantry 1.31.0, Nimbus 1.24.0, Prism 2.32.0, Vane 1.26.0, Fray 1.15.0, Temper 2.28.0, Thud 1.16.0, Vault 1.16.0, Warden 1.11.0
+- **Reckoner is now Chisel**: the plugin's name, its file (`Chisel.vst3`), window, help, manual, workflows and folder. Entries below this one keep the old name. The plugin code (`Rcnr`), the parameter ids, the licence number (58) and the Carve link's shared file are the same, and sessions and user presets saved as Reckoner load (Traits `oldName()`, new in `SkProcessor.h`; tested with a renamed session, a preset and another plugin's session). Take the old `Reckoner.vst3` out of the plugin folder: two files with one id confuse a host.
+- **The lit channel** (`SkLitChannel.h`): the sliders have no knob any more. A recessed channel fills with the plugin's light up to a bright edge. It is on every console slider, the foot strips of Prism and Temper, the slider on the GAME pages and Vault's four shimmer voices. Dragging, the wheel, double-click and the lock work as before. It covers the slot on the 3D plates, so they were not rendered again.
+- The sound is unchanged: Chisel's 59 presets are bit-identical and no other engine was touched.
+
+### Reckoner 1.27.0 (2026-12-23): Gale is the LOUD EQ, one MOVES key a node, a graph that shows what you hear
+- **Fault**: the main graph left Gale out, so it drew a flat line while the sound was changed (preset "Loud Gets Bright" at 90 %). It now draws what is heard.
+- **Fault**: turning Gale up on its own flattened your EQ when the sound got loud (+6 dB became 0 dB), because the loud gains start at 0. Turned on in the window, the loud curve is a copy of your EQ, and a node's two gains move together until you shape it on the loud curve.
+- **LOUD EQ** (was Gale), with QUIET and LOUD keys over the main graph: drag the nodes to draw either curve. Both show, with a marker of where the sound is now.
+- **MOVES** on each node, in place of LOUDNESS against DYNAMIC / FOLLOWS: FIXED, WITH LOUDNESS or CHASE. Each says when to use it. While a node chases, its last two cells are Chase Range and Chase Speed.
+- "Dynamic", "Gale", "Calm" and "Gust" are gone from the window, help, manual and presets. The parameter ids are the same; the names a host lists changed. Nine presets have new names, in the same places.
+- HP RES and LP RES are next to the filters; EQ ON, CARVE and CHANNEL have labels; the Fix layer's amount is in LEARN. New 3D plates for the main page.
+- The sound is unchanged: all 59 presets are bit-identical to 1.26.2. The window was driven with real clicks and drags (30 checks, 0 failed).
+
+### Corruption 1.18.0, Ono 1.15.0, Tongues 1.16.0 (2026-12-23): dropped files lose the silence at the end too
+- A dropped or loaded file is trimmed at both ends (under -54 dB of its peak; only the start was, at -50) and faded outside the sound. A file that starts hard on its first sample keeps its attack, and a quiet tick before the sound stays: it is your file.
+- Opt-in in the kit (`loadPacked` / `loadFileToSlot (..., true)` in `SkRender.h`): every other plugin loads files as before. Test: `Common/Source/SummonerKit/tests/take_test.cpp`; the three windows are syntax-checked against JUCE.
+
+### ARM INPUT trims itself, does not click and works on a noisy track (2026-12-23): Temper 2.27.0, Revenant 2.5.0, Masquerade 2.5.0, Corruption 1.17.0, Ouroboros 1.21.0, Tongues 1.15.0, Farcall 3.5.0, Ono 1.14.0, Grindstone 1.18.0, Effigy 0.3.0, Horizon 1.5.0, Starchaser 1.6.0, Blinkstep 0.6.0, Reach 1.5.0, Castbound 1.21.0, Lich 3.9.0, Vane 1.25.0
+The shared recorder (`SkCapture.h`) has a clean mode, `setTidy (true)`, now on in these 17 plugins; without it the recorder is bit-identical to before.
+- **Silence:** both ends of a take are trimmed (`SkTake.h`: under -54 dB of its peak; 5 ms stay before the sound, 20 ms after it) and faded there. About 0.35 s of silence used to stay after every sound.
+- **Noisy tracks:** the recorder always listens and learns the track's noise. A take starts on a sound that stands above it and ends when it is back down to it. Before, noise at -50 dB could keep a take from ever ending, and at -42 dB arming recorded the noise at once, up to the limit.
+- **A lone quiet tick** (under 20 ms, under -30 dB) still becomes the sound, but the recorder stays armed, so the sound you meant replaces it.
+- Arming in the middle of a sound no longer clicks (-18 dB before, -104 now).
+- Sounds already in a session stay as they were recorded. Tests: `Common/Source/SummonerKit/tests/capture_test.cpp`.
+
+### GoblinGate 1.15.0, Loot 2.11.0 (2026-12-23): recordings trim themselves and do not click
+- **Goblin Gate:** ARM INPUT cuts the silence at both ends of a take and fades them outside the sound, by the rules of Sir Longbody 1.16.0 (now in the kit: `SkTake.h`). Over a loud noise floor (-50 dB and up) it no longer keeps up to a second of noise after the sound. Dropped files are still not trimmed.
+- **Loot:** a recorded hit is trimmed the same way. When the next hit ended the recording, its first moment was kept and clicked at the end (-19 dB); it now ends 12 ms before that hit, and its level is measured without it.
+- Sounds already in a session stay as they were recorded. New tests: `t_take.cpp` in both.
+
+### Harbinger retired (2026-12-23)
+Moved to `retired/Harbinger` (its doc is `HARBINGER.md` there); out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-batch4.yml` and Build Set 2. Last version 1.24.3. Nothing includes its engine. The live site still lists it (release 2027-04-02).
 
 ### SirLongbody 1.16.0 (2026-12-23): recordings trim themselves and do not click
 - **ARM INPUT** cuts the silence at both ends of a take: under -54 dB of its peak or within 6 dB of the track's noise, keeping 5 ms before the sound and 20 ms after it (the start was not trimmed after the take, and 50 ms stayed at the end). A quiet blip that set the recording off early is cut with the silence behind it.

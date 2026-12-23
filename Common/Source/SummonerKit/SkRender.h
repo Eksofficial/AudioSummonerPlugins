@@ -21,6 +21,7 @@
 #include <memory>
 #include <vector>
 #include "SkUI.h"
+#include "SkTake.h"
 
 namespace sk::render
 {
@@ -33,7 +34,9 @@ namespace sk::render
 
     // Decodes a file to mono (at most maxSeconds, leading silence trimmed) as
     // packed memory for one slot: meta = [rate, 1, length, peak, 1].
-    inline bool loadPacked (const juce::File& file, double maxSeconds, std::vector<float>& audio, std::vector<float>& meta, juce::String& error)
+    // tidyEnds (opt-in): the silence at the end goes too, and both cuts are faded outside the sound (SkTake.h).
+    inline bool loadPacked (const juce::File& file, double maxSeconds, std::vector<float>& audio, std::vector<float>& meta, juce::String& error,
+                            bool tidyEnds = false)
     {
         juce::AudioFormatManager fm;
         fm.registerBasicFormats();
@@ -59,10 +62,11 @@ namespace sk::render
         }
         if (peak < 1.0e-5f) { error = "That file is silent."; return false; }
 
-        int start = 0;
-        while (start < n - 1 && std::abs (mono[(size_t) start]) < peak * 0.003f) ++start;
+        int start = 0, end = n;
+        if (tidyEnds) end = sk::take::tidy (mono.data(), nullptr, n, peak, 0.0, reader->sampleRate, true, false);
+        else while (start < n - 1 && std::abs (mono[(size_t) start]) < peak * 0.003f) ++start;
         start = juce::jmax (0, start - (int) (0.002 * reader->sampleRate));
-        const int len = juce::jmin (n - start, (int) (maxSeconds * reader->sampleRate));
+        const int len = juce::jmin (end - start, (int) (maxSeconds * reader->sampleRate));
         audio.assign (mono.begin() + start, mono.begin() + start + len);
         // a short fade at the end in case it was cut
         const int fade = juce::jmin (len, (int) (0.005 * reader->sampleRate));
@@ -458,10 +462,10 @@ namespace sk::render
 
     // Load a file into one memory slot (false + error if it can't be read).
     template <class Proc>
-    bool loadFileToSlot (Proc& proc, const juce::File& f, int slot, double maxSeconds, juce::String& error)
+    bool loadFileToSlot (Proc& proc, const juce::File& f, int slot, double maxSeconds, juce::String& error, bool tidyEnds = false)
     {
         std::vector<float> fa, fm;
-        if (! loadPacked (f, maxSeconds, fa, fm, error)) return false;
+        if (! loadPacked (f, maxSeconds, fa, fm, error, tidyEnds)) return false;
         setMemorySlot (proc, slot, fa, fm.size() >= 4 ? (double) fm[0] : 48000.0, fm.size() >= 4 ? fm[3] : 1.0f);
         return true;
     }
@@ -609,8 +613,12 @@ namespace sk::render
 
         DragChip chip;
         Renderer renderer;
+        // opt-in: the render's name when it is not an untouched preset (null = "Custom"), and a sound just loaded counts before the audio thread has it
+        std::function<juce::String()> labelFn;
+        bool latestMemory = false;
 
     private:
+        void readMem (std::vector<float>& a, std::vector<float>& m) { if (latestMemory) detail::readLatest (proc, a, m, 0); else proc.readMemory (a, m); }
         int lastCaptures = -1;
         struct Session { juce::CriticalSection lock; juce::StringArray written, kept; };
 
@@ -619,7 +627,7 @@ namespace sk::render
         void refreshWave()
         {
             std::vector<float> a, m;
-            proc.readMemory (a, m);
+            readMem (a, m);
             hasOwn = m.size() >= 5 && m[2] > 0.0f;
             seconds = hasOwn && m[0] > 0.0f ? m[2] / m[0] : 0.0;
             peaks = hasOwn ? waveformPeaks (a, m, 96) : std::vector<float>();
@@ -647,11 +655,11 @@ namespace sk::render
             for (int i = 0; i < proc.numParams(); ++i) params[(size_t) i] = proc.getParam (i);
             if (tweakParams) tweakParams (params);
             std::vector<float> a, m;
-            proc.readMemory (a, m);
+            readMem (a, m);
             const unsigned int sd = proc.currentSeed();
             const double rate = proc.engineSampleRate() > 1000.0 ? proc.engineSampleRate() : 48000.0;
             const int pi = proc.getPresetIndex();
-            juce::String label = juce::isPositiveAndBelow (pi, proc.numPresets()) && ! proc.presetIsEdited() ? proc.presetName (pi) : juce::String ("Custom");
+            juce::String label = juce::isPositiveAndBelow (pi, proc.numPresets()) && ! proc.presetIsEdited() ? proc.presetName (pi) : (labelFn ? labelFn() : juce::String ("Custom"));
             if (hasOwn) label = soundName() + " - " + label;
             const auto folder = renderFolder (pluginName);
             const auto name = juce::File::createLegalFileName (pluginName + " - " + label + " - " + juce::Time::getCurrentTime().formatted ("%H%M%S")

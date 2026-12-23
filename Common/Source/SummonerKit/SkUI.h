@@ -1808,7 +1808,7 @@ namespace sk::ui
     };
 
     //==========================================================================
-    // Summoner Link, for the console dials (Temper, Prism, Vane, Chantry, Reckoner, Nimbus, Anvil): Puppeteer's offset as a mint arc round the dial,
+    // Summoner Link, for the console dials (Temper, Prism, Vane, Chantry, Chisel, Nimbus, Anvil): Puppeteer's offset as a mint arc round the dial,
     // from the setting n (0..1) to n + off, with a dot at the end. Nothing is drawn when off is 0.
     inline void drawLinkArc (juce::Graphics& g, float cx, float cy, float radius, float n, float off)
     {

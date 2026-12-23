@@ -237,6 +237,39 @@ int main()
         }
     }
 
+    // 14. each band's own lines (2.0.0): moving one moves that band alone, by what the ratio says; an Up line over its Down line stops at it
+    for (double r : { 44100.0, 48000.0, 96000.0, 192000.0 })
+    {
+        const double hzs[3] = { 40.0, 500.0, 9000.0 };
+        auto level = [&] (std::vector<float> v, int b, double dBin)
+        {
+            v[pMatch] = 0; v[pPull] = 100; v[pSolo] = (float) (b + 1);   // (alone: a little of the tone passes the crossover into the next band)
+            Multi m; m.prepare (r); m.setParams (v.data()); m.reset();
+            const double a = std::pow (10.0, dBin / 20.0); double in[2], out[8], pk = 0; const int n = (int) (r * 1.6);
+            for (int i = 0; i < n; ++i) { in[0] = in[1] = a * std::sin (sk::twoPi * hzs[b] * i / r); m.processMulti (in, 2, out); if (i > n * 3 / 4) pk = std::max (pk, std::abs (out[0])); }
+            return db (pk);
+        };
+        bool own = true, others = true, press = true, lift = true;
+        for (int b = 0; b < 3; ++b)
+        {
+            auto v = defaults(); v[pUp] = 0; v[pDown] = 100;
+            const double ref = level (v, b, -10.0);
+            v[(size_t) (pLoDownLine + b)] = -34.0f; const double moved = level (v, b, -10.0);
+            if (r == 48000.0) std::printf ("     band %d: Down line -24: %.2f dB, -34: %.2f dB\n", b, ref, moved);
+            press = press && std::abs ((ref - moved) - 9.5) < 0.35;                       // 20:1, the line 10 dB lower
+            own = own && ref - moved > 6.0;
+            for (int o = 0; o < 3; ++o) if (o != b) { auto w = defaults(); w[pUp] = 0; w[pDown] = 100; others = others && std::abs (level (w, o, -10.0) - level (v, o, -10.0)) < 0.2; }
+            auto u = defaults(); u[pUp] = 100; u[pDown] = 0;
+            const double q = level (u, b, -50.0); u[(size_t) (pLoUpLine + b)] = -32.0f;
+            if (r == 48000.0) std::printf ("     band %d: Up line -40: %.2f dB, -32: %.2f dB\n", b, q, level (u, b, -50.0));
+            lift = lift && std::abs ((level (u, b, -50.0) - q) - 6.0) < 0.35;             // 4:1, the line 8 dB higher
+        }
+        std::printf ("     %g Hz: ", r);
+        check (own && others && press && lift, "a band's Up and Down lines move that band alone, by the ratio");
+        auto x = defaults(); x[pMidUpLine] = -10; x[pMidDownLine] = -45; auto y = x; y[pMidUpLine] = -45;
+        check (level (x, 1, -30.0) == level (y, 1, -30.0), "an Up line above the Down line counts as being on it");
+    }
+
     // 13. CPU
     {
         auto v = preset (0); Multi m; m.prepare (sr); m.setParams (v.data());

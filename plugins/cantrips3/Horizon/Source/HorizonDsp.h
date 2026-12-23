@@ -407,7 +407,7 @@ namespace hzn
         void prepare (double sampleRate)
         {
             sr = sampleRate;
-            capture.prepare (sr, kMaxSeconds);
+            capture.prepare (sr, kMaxSeconds); capture.setTidy (true);
             voice.prepare (sr);
             prm.fill (0.0f);
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
@@ -469,7 +469,7 @@ namespace hzn
         {
             if (! std::isfinite (inL)) inL = 0.0;
             if (! std::isfinite (inR)) inR = 0.0;
-            if ((capture.armed || capture.recording) && capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
+            if (capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
             // the sound's loudness for the next audition, measured a little at a time (1.2.0: was all at once on AUDITION)
             if (scanVer != memVersion) { scanVer = memVersion; scanPos = 0; scanE = 0.0; scanCnt = 0; scanLen = -1; }
             if (scanLen < 0 && mMeta.size() >= 3 && mMeta[0] >= 512.0f && ! capture.recording)

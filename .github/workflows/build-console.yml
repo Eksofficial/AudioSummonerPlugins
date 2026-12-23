@@ -1,6 +1,6 @@
 name: Build Console
 
-# Console (Prism, Vane, Chantry, Reckoner, Nimbus, Anvil: the slate consoles). Builds only when you ask: Actions tab >
+# Console (Prism, Vane, Chantry, Chisel, Nimbus, Anvil: the slate consoles). Builds only when you ask: Actions tab >
 # "Build Console" > Run workflow, tick the plugins you want (Windows always
 # builds), and optionally macOS / Linux. Each ticked plugin is its own job with
 # its own download.
@@ -20,8 +20,8 @@ on:
         description: 'Chantry'
         type: boolean
         default: false
-      reckoner:
-        description: 'Reckoner'
+      chisel:
+        description: 'Chisel'
         type: boolean
         default: false
       nimbus:
@@ -66,11 +66,11 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  reckoner:
-    if: ${{ inputs.reckoner }}
+  chisel:
+    if: ${{ inputs.chisel }}
     uses: ./.github/workflows/build-plugin.yml
     with:
-      plugin: Reckoner
+      plugin: Chisel
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

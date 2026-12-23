@@ -46,6 +46,7 @@ namespace
 
     // 1.9 page 2: the sigil's geometry (map coordinates when blown up)
     constexpr float kR0 = 44.0f, kR1 = 140.0f, kGapDeg = 3.2f;
+    constexpr float kB0 = 58.0f;   // 1.20: where a bead at 0 stands: clear of the middle gear (it was at kR0, under it, so a setting at 0 could not be seen or grabbed)
 
     struct SectorDef { const char* name; std::vector<int> params; };
     const std::vector<SectorDef>& sectorDefs()
@@ -54,7 +55,7 @@ namespace
         {
             { "THE VOICE", { pSource, pLead, pRobot, pShift, pFormant, pDepth } },
             { "THE KEY",   { pIntone, pOctave } },
-            { "THE CHOIR", { pVocoder, pCant, pCadence, pGate, pChoir, pDetune, pUnison, pSpread } },
+            { "THE CHOIR", { pVocoder, pCant, pCadence, pGate, pChoir, pDetune, pUnison, pSpread, pSingerSize } },
             { "THE RUIN",  { pMetal, pCrush, pMight, pTone, pGlitch, pGlitchRate, pGlitchChance } },
             { "THE ARMOUR", { pHelmet } },
             { "THE VAULT", { pChamber, pPreDelay, pMix, pOutput, pCeiling } },
@@ -104,10 +105,13 @@ LiturgyMap::LiturgyMap (LiturgyProcessor& p) : MapBase (p), typed (p)
     rowTone   = std::make_unique<sk::ui::Row> (p, pTone, "Machine Tone");
     rowShift  = std::make_unique<sk::ui::Row> (p, pShift, "Shift");        // (these two were in the gear's pop-up)
     rowFormant = std::make_unique<sk::ui::Row> (p, pFormant, "Formant");
+    rowSinger = std::make_unique<sk::ui::Row> (p, pSinger, "Singer");       // 1.20
+    rowSingerSize = std::make_unique<sk::ui::Row> (p, pSingerSize, "Singer Size");
     for (int t = 0; t < 5; ++t) typeChips[(size_t) t] = std::make_unique<LiturgyChip> (p, pGtStutter + t, kGlitchNames[t], &typeCount[(size_t) t], &typeHot[(size_t) t]);
     for (juce::Component* c : { (juce::Component*) tgDelta.get(), (juce::Component*) tgPhones.get(), (juce::Component*) rowLfe.get(), (juce::Component*) tgLock.get(),
                                 (juce::Component*) rowSpread.get(), (juce::Component*) rowPre.get(), (juce::Component*) rowTone.get(),
-                                (juce::Component*) rowShift.get(), (juce::Component*) rowFormant.get() })
+                                (juce::Component*) rowShift.get(), (juce::Component*) rowFormant.get(),
+                                (juce::Component*) rowSinger.get(), (juce::Component*) rowSingerSize.get() })
         addChildComponent (*c);
     for (auto& c : typeChips) addChildComponent (*c);
     expandBtn.setTooltip ("Page 2: the shape of the patch, the listening options and the finishing controls. Press again to come back.");
@@ -303,12 +307,21 @@ void LiturgyMap::paint (juce::Graphics& g)
 void LiturgyMap::mouseDown (const juce::MouseEvent& e)
 {
     if (expanded)
-    {   // page 2 (1.15.0): a bead is a handle: drag it in or out to turn its setting
+    {   // page 2 (1.15.0): a bead is a handle: drag it in or out to turn its setting. Its name takes hold of it too, and the middle gear is Awakening.
+        dragGear = overGear (e.position);
+        if (dragGear) { dragStart = e.position; dragBegin (pAwakening, -1); return; }
         dragBead = beadAt (e.position);
         if (dragBead >= 0)
         {
+            hoverBead = dragBead;
+            const float r = (e.position - sigilCentre()).getDistanceFromOrigin();
+            const float at = kB0 + (kR1 - kB0) * beadNorm (beads[(size_t) dragBead].param);
+            // held by the bead or by its name it moves with the hand; pressed elsewhere on the spoke it comes to the pointer
+            const bool held = std::abs (r - at) < 11.0f || r > kR1 + 11.0f;
+            dragOff = held ? at - r : 0.0f;
             if (auto* p = proc.state->getParameter (proc.info (beads[(size_t) dragBead].param).id)) p->beginChangeGesture();
-            setBeadFrom (e.position);
+            if (! held) setBeadFrom (e.position);
+            repaint();
         }
         return;
     }
@@ -319,31 +332,33 @@ void LiturgyMap::mouseDown (const juce::MouseEvent& e)
 void LiturgyMap::setBeadFrom (juce::Point<float> pos)
 {
     if (dragBead < 0) return;
-    const float r = (pos - sigilCentre()).getDistanceFromOrigin();
+    const float r = (pos - sigilCentre()).getDistanceFromOrigin() + dragOff;
     if (auto* p = proc.state->getParameter (proc.info (beads[(size_t) dragBead].param).id))
-        p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (r - kR0) / (kR1 - kR0)));
+        p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (r - kB0) / (kR1 - kB0)));
 }
 
 void LiturgyMap::mouseDrag (const juce::MouseEvent& e)
 {
-    if (expanded) { setBeadFrom (e.position); return; }
+    if (expanded && ! dragGear) { if (e.mouseWasDraggedSinceMouseDown()) setBeadFrom (e.position); return; }
     dragSet (pAwakening, dragV0 + (dragStart.y - e.position.y) / 2.2f);
 }
 
-void LiturgyMap::mouseUp (const juce::MouseEvent&)
+void LiturgyMap::mouseUp (const juce::MouseEvent& e)
 {
-    if (expanded)
+    if (expanded && ! dragGear)
     {
         if (dragBead >= 0) if (auto* p = proc.state->getParameter (proc.info (beads[(size_t) dragBead].param).id)) p->endChangeGesture();
         dragBead = -1;
+        mouseMove (e);
         return;
     }
+    dragGear = false;
     dragEnd();
 }
 
 void LiturgyMap::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (expanded)
+    if (expanded && ! overGear (e.position))
     {   // a double click puts the bead back to its default
         const int b = beadAt (e.position);
         if (b >= 0) resetParams ({ beads[(size_t) b].param });
@@ -354,16 +369,35 @@ void LiturgyMap::mouseDoubleClick (const juce::MouseEvent& e)
 
 void LiturgyMap::mouseMove (const juce::MouseEvent& e)
 {
-    if (! expanded) return;
-    const int b = beadAt (e.position);
-    if (b != hoverBead) { hoverBead = b; repaint(); }
+    const bool gear = ! expanded || overGear (e.position);
+    const int b = gear ? -1 : beadAt (e.position);
+    setMouseCursor (gear ? juce::MouseCursor::UpDownResizeCursor : (b >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor));
+    if (expanded && b != hoverBead) { hoverBead = b; repaint(); }
 }
 
-void LiturgyMap::mouseExit (const juce::MouseEvent&) { if (hoverBead != -1) { hoverBead = -1; repaint(); } }
+void LiturgyMap::mouseExit (const juce::MouseEvent&) { if (hoverBead != -1 && dragBead < 0) { hoverBead = -1; repaint(); } }
 
 void LiturgyMap::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
-    if (expanded) return;
+    if (expanded && ! overGear (e.position))
+    {   // 1.20: the wheel turns the bead under the pointer
+        const int b = beadAt (e.position);
+        if (b < 0 || dragBead >= 0) return;
+        if (b != wheelBead) { wheelBead = b; wheelAcc = 0.0f; }
+        wheelAcc += w.deltaY * (w.isReversed ? -0.25f : 0.25f);
+        if (auto* p = proc.state->getParameter (proc.info (beads[(size_t) b].param).id))
+        {
+            const auto& nr = p->getNormalisableRange();
+            const float step = juce::jmax (0.01f, nr.interval / juce::jmax (1.0e-6f, nr.end - nr.start));   // (Octave and Unison move one whole step at a time)
+            if (std::abs (wheelAcc) < juce::jmin (step, 0.045f)) return;
+            const float d = std::abs (wheelAcc) >= step ? wheelAcc : (wheelAcc > 0.0f ? step : -step);
+            wheelAcc = 0.0f;
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, p->getValue() + d));
+            p->endChangeGesture();
+        }
+        return;
+    }
     dragBegin (pAwakening, -1);
     dragSet (pAwakening, param (pAwakening) + w.deltaY * 25.0f);
     dragEnd();
@@ -382,11 +416,25 @@ float LiturgyMap::beadNorm (int param) const
     return 0.0f;
 }
 
+bool LiturgyMap::overGear (juce::Point<float> p) const { return p.getDistanceFrom (sigilCentre()) < kR0 + 4.0f; }
+
+// where a bead's name is written round the rim, as wide as the word
+juce::Rectangle<float> LiturgyMap::beadLabel (size_t i) const
+{
+    const float a = beads[i].angle * kPi / 180.0f, sx = std::sin (a), cy = std::cos (a);
+    const auto q = polar (sigilCentre(), kR1 + 24.0f, a);
+    const float w = juce::jmin (90.0f, juce::GlyphArrangement::getStringWidth (skc::sans (9.0f), proc.info (beads[i].param).name) + 6.0f);
+    if (sx > 0.12f)  return { q.x, q.y - 7.0f, w, 14.0f };
+    if (sx < -0.12f) return { q.x - w, q.y - 7.0f, w, 14.0f };
+    return { q.x - w * 0.5f, q.y - (cy > 0.0f ? 13.0f : 1.0f), w, 14.0f };
+}
+
 int LiturgyMap::beadAt (juce::Point<float> p) const
 {
+    for (size_t i = 0; i < beads.size(); ++i) if (beadLabel (i).contains (p)) return (int) i;   // (1.20: its name is part of it)
     const auto d = p - sigilCentre();
     const float r = d.getDistanceFromOrigin();
-    if (r < kR0 - 2.0f || r > kR1 + 16.0f) return -1;
+    if (r < kR0 + 4.0f || r > kR1 + 16.0f) return -1;
     float a = std::atan2 (d.x, -d.y) * 180.0f / kPi;
     if (a < 0.0f) a += 360.0f;
     int best = -1;
@@ -427,6 +475,9 @@ void LiturgyMap::layoutPage2()
         place (*rowShift, { x, y + 72, w, 22 });
         place (*rowFormant, { x, y + 96, w, 22 });
     }
+    // 1.20: the singer of the generated voice, side by side under the sigil and above the help line
+    place (*rowSinger, { 18, H - 80, 256, 22 });
+    place (*rowSingerSize, { 292, H - 80, 256, 22 });
 }
 
 void LiturgyMap::paintPage2 (juce::Graphics& g)
@@ -487,7 +538,7 @@ void LiturgyMap::paintPage2 (juce::Graphics& g)
     {
         const float a = beads[i].angle * kPi / 180.0f;
         const float nrm = beadNorm (beads[i].param);
-        pts.push_back (polar (c, kR0 + (kR1 - kR0) * nrm, a));
+        pts.push_back (polar (c, kB0 + (kR1 - kB0) * nrm, a));
         if (i == 0) poly.startNewSubPath (pts.back()); else poly.lineTo (pts.back());
     }
     poly.closeSubPath();
@@ -606,7 +657,7 @@ void LiturgyMap::paintPage2 (juce::Graphics& g)
         {
             g.setColour (skc::dim);
             g.setFont (grimoire::on() ? grimoire::italic (11.0f) : skc::sans (9.5f));
-            g.drawFittedText ("Point at a bead for its value and what it does. This page shows the patch; each control is on page 1, or in the panels on the right.", info, juce::Justification::topLeft, 2, 0.9f);
+            g.drawFittedText ("Drag a bead or its name in or out to turn a setting, or use the wheel; double-click puts it back. The middle gear is Awakening.", info, juce::Justification::topLeft, 2, 0.9f);
         }
     }
 

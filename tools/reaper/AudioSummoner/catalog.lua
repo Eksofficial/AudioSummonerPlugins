@@ -1031,7 +1031,7 @@ return {
     { "Formant Tracking", 0, 1, 1, 0, 0, 1, {} },
     { "Low Detail", 0, 1, 1, 0, 0, 1, {} },
   } },
-  ["Reckoner"] = { host = "Reckoner - EQ", params = {
+  ["Chisel"] = { host = "Chisel - EQ", params = {
     { "Low Shelf Freq", 20, 20000, 1, 90, 1000, 0, {} },
     { "Low Shelf Gain", -18, 18, 0.1, 0, 0, 0, {} },
     { "Low Shelf Q", 0.3, 8, 0.01, 0.7, 1, 0, {} },

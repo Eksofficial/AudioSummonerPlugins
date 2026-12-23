@@ -737,7 +737,7 @@ namespace lch
             cap = (int) (kMemSeconds * sr);
             mAudio.assign ((size_t) SLOTS * (size_t) cap, 0.0f);
             mMeta.assign ((size_t) SLOTS * 3, 0.0f);
-            capture.prepare (sr, kMemSeconds);
+            capture.prepare (sr, kMemSeconds); capture.setTidy (true);
             reset();
         }
 
@@ -960,7 +960,7 @@ namespace lch
             // ---- clean input: gate (on everything), de-ess (on what becomes the creature) ----
             const double raw = 0.5 * (inL + inR);
             ++liveN;
-            if ((capture.armed || capture.recording) && (int) mMeta.size() >= 3
+            if ((int) mMeta.size() >= 3
                 && capture.process (raw, captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;   // ARM INPUT: the take, slot 0
             if (gateOn)
             {

@@ -1,7 +1,7 @@
 name: Build Instruments
 
 # The instruments (Gurdy, the medieval groovebox; Forged, the cinematic hit designer; Pestilence, the swarm generator;
-# Carrion, creature bodies in motion; Ashes, the resynth). Builds only when you ask: Actions tab > "Build Instruments" > Run workflow,
+# Carrion, creature bodies in motion; Ashes, the resynth; Deadfall, the weight on a spring). Builds only when you ask: Actions tab > "Build Instruments" > Run workflow,
 # tick the plugins you want (Windows always builds), and optionally macOS / Linux. Each ticked plugin is its
 # own job with its own download.
 
@@ -26,6 +26,10 @@ on:
         default: false
       ashes:
         description: 'Ashes'
+        type: boolean
+        default: false
+      deadfall:
+        description: 'Deadfall'
         type: boolean
         default: false
       ashesfx:
@@ -75,6 +79,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Ashes
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+  deadfall:
+    if: ${{ inputs.deadfall }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Deadfall
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
