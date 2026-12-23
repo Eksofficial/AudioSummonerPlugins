@@ -52,6 +52,10 @@ on:
         description: 'Gradient'
         type: boolean
         default: false
+      tank:
+        description: 'Tank'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -148,5 +152,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Gradient
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  tank:
+    if: ${{ inputs.tank }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Tank
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

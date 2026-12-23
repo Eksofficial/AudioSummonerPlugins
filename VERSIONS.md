@@ -116,6 +116,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Scour | 0.6.2 |
 | | | Effigy | 0.2.2 |
 | | | Gradient | 0.1.0 |
+| | | Tank | 0.1.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -126,6 +127,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Tank 0.1.0 (2026-12-23): a new plugin, a spring reverb you can kick, stretch, overheat and break
+- Free, Cantrips III, Rite 2.0 window. One to six dispersive springs in six sets (Amp Tank, Studio Tank, Garage Door, Slinky, Bridge Cable, Wire Fence), spread across the stereo picture or round the speakers in 5.1 and 7.1.
+- **Chirp** makes every bounce fall (lasers) or rise (drips). **Stretch** and **Pull** bend what is ringing. **Heat** drives the springs into a howl at the Howl Tone. **Break** wears them out until they snap one by one (SNAP, REPAIR).
+- **Kick** it with the button, a click on the pan, a MIDI note, automation, or loud hits on the track (Rattle).
+- The screen shows the real springs: click one to pluck it, drag it and let go.
+- Drag out eight takes of a dropped or armed sound through the tank, or eight kicks alone. 26 presets. `docs/TANK.md`.
 
 ### Hailstone 0.1.0 (2026-12-23): new, a delay of 16 separate echoes
 - Each echo has its own time, level, pitch, filter and place (stereo, binaural, 5.1, 7.1), drawn on the plate; shapes to start from, tempo sync, pitch sets, Tighten into a tone, On Hits, Duck, Humanise and Freeze.
