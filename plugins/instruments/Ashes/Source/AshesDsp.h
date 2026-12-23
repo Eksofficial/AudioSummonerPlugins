@@ -2,9 +2,11 @@
 
 // ASHES: the engine shell (plain C++). Two pages of sound (memory slots A and B, up to 30 s each, saved with the
 // session; until you drop one, a built-in sound fills the page), each read by its own Analyzer a little every block;
-// 16 voices (or one, gliding); a slow modulator; the painting (a gain over time and band); a peak limiter.
+// 16 voices (or one, gliding); a slow modulator; the painting (a gain over time and band); Afterimage (AshesImage.h), skipped
+// whole while it is off; a peak limiter. Made with fx = true (FxDsp below, the plugin Ashes FX) the input is always heard.
 
 #include "AshesEngine.h"
+#include "AshesImage.h"
 #include "SkInstrument.h"
 #include "SkSpatial.h"
 #include <array>
@@ -23,7 +25,7 @@ namespace ash
         static constexpr int SLOTS = 2;
         static constexpr double kMaxSeconds = 30.0;
         enum Command { cmdPanic = 0 };
-        enum Event { evMaskCell = 1, evMaskReset = 2, evAudition = 3, evAuditionOff = 4, evScrub = 5, evScrubOff = 6 };
+        enum Event { evMaskCell = 1, evMaskReset = 2, evAudition = 3, evAuditionOff = 4, evScrub = 5, evScrubOff = 6, evImageNote = 7, evImageNoteOff = 8 };
 
         struct Pic
         {
@@ -43,9 +45,10 @@ namespace ash
             std::array<float, kVoices> vPos {}, vLevel {}; std::array<int, kVoices> vNote {}; std::array<bool, kVoices> vOn {};
             std::array<float, kPicTrk> liveF {}, liveA {};     // the newest note's loudest partials / resonators / bands
             std::array<std::uint8_t, kMaskCols * kB> mask {};
+            Afterimage::View image; bool imageOn = false; int imageNotes = 0;
         };
 
-        Dsp() { mask.fill (128); stagedMask.fill (128); }
+        explicit Dsp (bool asEffect = false) : fx (asEffect) { mask.fill (128); stagedMask.fill (128); }
 
         // Lock Randomness restarts from a clean copy: keep the sounds and their analysis, start the notes again.
         Dsp& operator= (const Dsp& o)
@@ -54,6 +57,7 @@ namespace ash
             for (auto& v : voices) v.active = false;
             heldStack = 0; lfoPh = 0.0; bend = 0.0; wheel = 0.0; lastMonoHz = 0.0;
             limiter.reset(); outPos = kBlk; lvl = 0.0;
+            img.seed (o.seedV); img.reset(); imgAmt = imageOn ? 1.0 : 0.0; pedalNotes = 0;
             paramsValid = false;
             seedV = o.seedV;
             return *this;
@@ -89,6 +93,7 @@ namespace ash
             ctx.sine = &sine; ctx.bands = &bank; ctx.bandNorm = &bankNorm; ctx.mask = mask.data();
             ctx.detune = &detune; ctx.pan = &pan;
             for (int k = 0; k < 4; ++k) ctx.noiseBands[k] = nBands[(size_t) k].data();
+            img.prepare (sr, sine); imgStep = 1.0 / (0.02 * sr);
             regenerate (seedV);
             reset();
         }
@@ -98,6 +103,7 @@ namespace ash
             for (auto& v : voices) v.active = false;
             heldStack = 0; limiter.reset(); outPos = kBlk; lfoPh = 0.0; lvl = 0.0; lastMonoHz = 0.0;
             outL.fill (0.0f); outR.fill (0.0f);
+            img.reset(); imgAmt = imageOn ? 1.0 : 0.0; dryG = dryT; wetG = wetT; inG = outGain; pedalNotes = 0;
         }
 
         void regenerate (unsigned int seed)
@@ -107,12 +113,14 @@ namespace ash
             for (int i = 0; i < kP; ++i) { detune[(size_t) i] = (float) r.bip(); pan[(size_t) i] = (float) r.bip(); }
             pan[0] = 0.0f; pan[1] = (float) (r.bip() * 0.3);
             for (int k = 0; k < 4; ++k) nRng[(size_t) k].seed (seed * 40503u + 101u * (unsigned) (k + 1));
+            img.seed (seed);
         }
 
         int getLatencySamples() const { return limiter.latency(); }
         void setOutput (sk::OutMode m, double) { outMode = m; }
 
-        void command (int c) { if (c == cmdPanic) for (auto& v : voices) if (v.active) v.kill(); }
+        void command (int c) { if (c == cmdPanic) { for (auto& v : voices) if (v.active) v.kill(); img.panic(); } }
+        void setTransport (double bpm, double ppq, bool playing) { img.setTransport (bpm, ppq, playing); }
 
         void event (int type, float a, float b, float c)
         {
@@ -122,8 +130,10 @@ namespace ash
                 if (col >= 0 && col < kMaskCols && band >= 0 && band < kB) { mask[(size_t) (col * kB + band)] = (std::uint8_t) std::clamp ((int) std::lround (c * 128.0f), 0, 255); ++maskVersion; }
             }
             else if (type == evMaskReset) { mask.fill (128); ++maskVersion; }
-            else if (type == evAudition) midiEvent (1, 1, (int) a, (int) b);
-            else if (type == evAuditionOff) midiEvent (2, 1, (int) a, 0);
+            else if (type == evAudition) { if ((int) b > 0) noteOnNow ((int) a, (int) b); }   // the pages, whatever the notes do
+            else if (type == evAuditionOff) noteOffNow ((int) a);
+            else if (type == evImageNote) img.noteOn ((int) a, (int) b, velOf ((int) b));
+            else if (type == evImageNoteOff) img.noteOff ((int) a);
             else if (type == evScrub) { ctx.scrub = std::clamp ((double) a, 0.0, 1.0); }
             else if (type == evScrubOff) ctx.scrub = -1.0;
         }
@@ -135,11 +145,13 @@ namespace ash
             std::string s = "ashes1:"; s.reserve (8 + m.size() * 2);
             static const char* hx = "0123456789abcdef";
             for (auto v : m) { s += hx[v >> 4]; s += hx[v & 15]; }
+            if (imageOn && imgFreeze) if (const auto t = img.save(); ! t.empty()) s += ";img1:" + t;   // a held picture
             return s;
         }
         bool loadExtra (const std::string& s)
         {
-            if (stagedPending.load (std::memory_order_acquire)) return false;
+            if (stagedPending.load (std::memory_order_acquire) || img.loadBusy()) return false;
+            if (const auto at = s.find (";img1:"); at != std::string::npos) img.load (s.c_str() + at + 6);
             if (s.rfind ("ashes1:", 0) != 0 || s.size() < 7 + stagedMask.size() * 2) { stagedMask.fill (128); stagedPending.store (true, std::memory_order_release); return true; }
             auto hv = [] (char ch) { return ch >= 'a' ? ch - 'a' + 10 : (ch >= 'A' ? ch - 'A' + 10 : ch - '0'); };
             for (size_t i = 0; i < stagedMask.size(); ++i) stagedMask[i] = (std::uint8_t) (hv (s[7 + i * 2]) * 16 + hv (s[8 + i * 2]));
@@ -177,6 +189,7 @@ namespace ash
         void setParams (const float* v)
         {
             if (stagedPending.load (std::memory_order_acquire)) { mask = stagedMask; stagedPending.store (false, std::memory_order_release); ++maskVersion; }
+            if (img.loadBusy()) paramsValid = false;
             bool same = paramsValid;
             if (same) for (int i = 0; i < kNumParams; ++i) if (v[i] != last[(size_t) i]) { same = false; break; }
             if (same) return;
@@ -202,26 +215,40 @@ namespace ash
             ctx.paint = v[pPaint] / 100.0; ctx.stretch = v[pStretch] / 100.0; ctx.scatter = v[pScatter] / 100.0; ctx.likeness = v[pLikeness] / 100.0;
             outGain = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
+
+            imageOn = v[pImage] > 0.5f; imgFreeze = v[pImgFreeze] > 0.5f; notesMode = std::clamp ((int) std::lround (v[pImgNotes]), 0, 2);
+            const double mx = v[pImgMix] / 100.0; dryT = mx >= 1.0 ? 0.0 : std::cos (mx * 1.5707963267948966); wetT = std::sin (mx * 1.5707963267948966);   // equal power
+            ImageSet s;
+            s.clock = std::clamp ((int) std::lround (v[pImgClock]), 0, icDiv + kDivs - 1); s.sliceMs = v[pImgSlice]; s.tones = std::clamp ((int) std::lround (v[pImgTones]), 1, kIT);
+            s.smearMs = v[pImgSmear]; s.glide = v[pImgGlide] / 100.0; s.fadeMs = v[pImgFade] >= kFadeHold - 0.5f ? 0.0 : v[pImgFade]; s.freeze = imgFreeze;
+            s.wave = std::clamp ((int) std::lround (v[pImgWave]), 0, 3); s.warp = v[pImgWarp] / 100.0; s.shift = v[pImgShift]; s.spread = v[pImgSpread] / 100.0;
+            s.echo = v[pImgEcho] / 100.0; s.echoClock = std::clamp ((int) std::lround (v[pImgEchoClock]), 0, kDivs); s.echoMs = v[pImgEchoTime]; s.loss = v[pImgLoss] / 100.0; s.climb = v[pImgClimb];
+            s.hits = v[pImgHits] / 100.0; s.breath = v[pImgBreath] / 100.0; s.low = v[pImgLow]; s.high = v[pImgHigh];
+            s.notes = notesMode; s.attack = ctx.attack; s.decay = ctx.decay; s.sustain = ctx.sustain; s.release = ctx.release; s.velocity = ctx.velocity;
+            img.setParams (s);
+            img.setBend (fx || notesMode != inPages ? imgBend : 0.0);
         }
 
         void midiEvent (int type, int, int d1, int d2)
         {
             using namespace sk::inst;
-            if (type == noteOn && d2 > 0) noteOnNow (d1, d2);
-            else if (type == noteOff || (type == noteOn && d2 == 0)) noteOffNow (d1);
-            else if (type == allOff) { for (auto& v : voices) v.release(); heldStack = 0; }
+            // where the notes go: the pages, unless Afterimage is on and takes them (in Ashes, Tune plays the pages as well)
+            const bool toImage = imageOn && notesMode != inPages, toPages = ! toImage || (notesMode == inTune && ! fx);
+            if (type == noteOn && d2 > 0) { if (toPages) noteOnNow (d1, d2); if (toImage) { img.noteOn (d1, d2, velOf (d2)); dropPedal (d1); } }
+            else if (type == noteOff || (type == noteOn && d2 == 0)) { noteOffNow (d1); if (sustainPedal && imageOn) keepPedal (d1); else img.noteOff (d1); }
+            else if (type == allOff) { for (auto& v : voices) v.release(); heldStack = 0; img.allOff(); pedalNotes = 0; }
             else if (type == cc && d1 == 1) wheel = d2 / 127.0;
-            else if (type == cc && d1 == 64) { sustainPedal = d2 >= 64; if (! sustainPedal) for (int i = 0; i < kVoices; ++i) if (pedalHeld[(size_t) i]) { pedalHeld[(size_t) i] = false; if (voices[(size_t) i].active) voices[(size_t) i].release(); } }
-            else if (type == bend) bend = (d1 - 8192) / 8192.0 * 2.0;
+            else if (type == cc && d1 == 64) { sustainPedal = d2 >= 64; if (! sustainPedal) { for (int i = 0; i < pedalNotes; ++i) img.noteOff (pedalNote[(size_t) i]); pedalNotes = 0; } if (! sustainPedal) for (int i = 0; i < kVoices; ++i) if (pedalHeld[(size_t) i]) { pedalHeld[(size_t) i] = false; if (voices[(size_t) i].active) voices[(size_t) i].release(); } }
+            else if (type == sk::inst::bend) { imgBend = (d1 - 8192) / 8192.0 * 2.0; img.setBend (fx || notesMode != inPages ? imgBend : 0.0); }
+            // The wheel does not reach the pages, and never has: up to 0.5.3 this line compared `type` with the member `bend`. To bend them too
+            // (as the gear's text says), add `this->bend = imgBend;` above; old sessions with wheel data will then sound different.
         }
 
-        inline void process (double, double, double* out)
+        inline void process (double inL, double inR, double* out)
         {
-            if (outPos >= kBlk) renderBlock();
-            const double l = outL[(size_t) outPos], r = outR[(size_t) outPos];
-            ++outPos;
+            double sL = 0.0, sR = 0.0;
             for (int c = 0; c < sk::MaxOut; ++c) out[c] = 0.0;
-            out[0] = l; out[1] = r;   // front left and right in every layout; the other channels stay silent
+            core (inL, inR, out[0], out[1], sL, sR);   // front left and right in every layout; the other channels stay silent
             limiter.process (out, 2);
         }
 
@@ -254,17 +281,52 @@ namespace ash
                 if (vo.active) { ++on; if (vo.age >= newest) { newest = vo.age; ni = i; } }
             }
             v.voicesOn = on;
+            v.imageOn = imageOn; v.imageNotes = notesMode; img.fillView (v.image);
             if (ni >= 0) for (int k = 0; k < kPicTrk; ++k) { v.liveF[(size_t) k] = voices[(size_t) ni].shownF[k]; v.liveA[(size_t) k] = voices[(size_t) ni].shownA[k]; }
             else v.liveA.fill (0.0f);
             if (v.maskVersion != maskVersion) { v.mask = mask; v.maskVersion = maskVersion; }
         }
 
         // tests
+        const Afterimage& image() const { return img; }
         const Sound& soundOf (int s) const { return sound[(size_t) s]; }
         bool analysisDone() const { return sound[0].ready() && sound[0].pagesReady && sound[1].ready() && sound[1].pagesReady; }
         void finishAnalysis() { for (int s = 0; s < SLOTS; ++s) an[(size_t) s].runAll (sound[(size_t) s]); }
 
+    protected:
+        // One sample of everything before the limiter: the notes, the live input, Afterimage. While Afterimage is off (and has faded out) the
+        // instrument is exactly what it was before 0.6.0: the input is not even looked at.
+        inline void core (double inL, double inR, double& l, double& r, double& sL, double& sR)
+        {
+            if (outPos >= kBlk) renderBlock();
+            l = outL[(size_t) outPos]; r = outR[(size_t) outPos];
+            ++outPos;
+            const bool live = imageOn || imgAmt > 0.0;
+            if (! live && ! fx) return;
+            // the sound itself: the live input at Output's level beside the notes (which have it already)
+            inG += (outGain - inG) * 0.002;
+            const double a = inL * inG, b = inR * inG;
+            if (! live) { l += a; r += b; return; }
+            const double was = imgAmt;
+            imgAmt = imageOn ? std::min (1.0, imgAmt + imgStep) : std::max (0.0, imgAmt - imgStep);
+            if (was == 0.0) img.reset();
+            const double x = l + a, y = r + b;
+            double wl, wr; img.process (x, y, wl, wr, sL, sR);
+            dryG += (dryT - dryG) * 0.002; wetG += (wetT - wetG) * 0.002;
+            // off, an instrument is its notes alone and an effect its input
+            const double kd = 1.0 + (dryG - 1.0) * imgAmt, w = wetG * imgAmt, ka = fx ? kd : dryG * imgAmt;
+            l = l * kd + a * ka + wl * w; r = r * kd + b * ka + wr * w; sL *= w; sR *= w;
+        }
+        double inputGain() const { return inG; }
+        sk::Limiter limiter; Afterimage img;
+        const bool fx;
+        bool imageOn = false; double dryG = 1.0, wetG = 1.0, imgAmt = 0.0;
+
     private:
+        double velOf (int vel) const { return (1.0 - ctx.velocity) + ctx.velocity * sk::inst::velToIntensity (vel, 1.6); }
+        void keepPedal (int note) { for (int i = 0; i < pedalNotes; ++i) if (pedalNote[(size_t) i] == note) return; if (pedalNotes < (int) pedalNote.size()) pedalNote[(size_t) pedalNotes++] = note; }
+        void dropPedal (int note) { int w = 0; for (int i = 0; i < pedalNotes; ++i) if (pedalNote[(size_t) i] != note) pedalNote[(size_t) w++] = pedalNote[(size_t) i]; pedalNotes = w; }
+
         // the audio a slot plays: your sound, or the built-in one
         std::uint32_t printOf (int s, const float*& a, int& len) const
         {
@@ -446,7 +508,42 @@ namespace ash
         double basePitch = 0.0, bend = 0.0, wheel = 0.0, outGain = 1.0, lfoPh = 0.0, driftRate = 0.3, driftDepth = 0.0, lvl = 0.0, lastMonoHz = 0.0;
         int driftTarget = 0; bool mono = false;
         long long blocksSincePrepare = 0;
-        sk::Limiter limiter; sk::OutMode outMode = sk::OutMode::stereo;
+        double imgStep = 0.001, dryT = 1.0, wetT = 1.0, inG = 1.0, imgBend = 0.0; bool imgFreeze = false; int notesMode = 0;
+        std::array<int, 16> pedalNote {}; int pedalNotes = 0;
+        sk::OutMode outMode = sk::OutMode::stereo;
         std::array<float, kBlk> outL {}, outR {}; int outPos = kBlk;
+    };
+
+    // The effect (Ashes FX): the same engine with the live input always heard, and a track's other channels passed on in time with it.
+    class FxDsp : public Dsp
+    {
+    public:
+        static constexpr bool kMonoAsStereo = true;
+        FxDsp() : Dsp (true) {}
+        FxDsp& operator= (const FxDsp& o) { Dsp::operator= (o); return *this; }
+
+        // in and out in the kit's order (L R C LFE Ls Rs Lsr Rsr). Afterimage hears everything but the LFE, folded to two; it answers from the
+        // front, and on a surround track its repeats move to the sides.
+        inline void processMulti (const double* in, int numIn, double* out)
+        {
+            for (int c = 0; c < sk::MaxOut; ++c) out[c] = 0.0;
+            if (numIn <= 2) { process (in[0], numIn == 2 ? in[1] : in[0], out); return; }
+            constexpr double h = 0.70710678;
+            const double el = in[2] * h + (in[4] + (numIn > 6 ? in[6] : 0.0)) * h, er = in[2] * h + (in[5] + (numIn > 6 ? in[7] : 0.0)) * h;
+            double sL = 0.0, sR = 0.0;
+            wide (in, el, er, numIn, out, sL, sR);
+            limiter.process (out, std::min (numIn, (int) sk::MaxOut));
+        }
+        void setOutput (sk::OutMode m, double d) { Dsp::setOutput (m, d); img.setSurround (m == sk::OutMode::surround51 || m == sk::OutMode::surround71); }
+    private:
+        inline void wide (const double* in, double el, double er, int numIn, double* out, double& sL, double& sR)
+        {
+            // the fold feeds the image only: the fold's extra part is taken off the dry sound again, and each channel's own dry put in its place
+            core (in[0] + el, in[1] + er, out[0], out[1], sL, sR);
+            const double kd = (1.0 + (dryG - 1.0) * imgAmt) * inputGain();
+            out[0] -= el * kd; out[1] -= er * kd;
+            for (int c = 2; c < numIn && c < sk::MaxOut; ++c) out[c] = in[c] * kd;
+            out[4] += sL; out[5] += sR;
+        }
     };
 }

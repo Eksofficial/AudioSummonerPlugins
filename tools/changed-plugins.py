@@ -64,6 +64,7 @@ for f in files:
         out(plugins)
     m = re.match(r"plugins/[^/]+/([^/]+)/", f)
     if m and m.group(1) in plugins: hit.add(m.group(1))
+    if f.startswith("plugins/instruments/Ashes/"): hit |= {"AshesFX"} & set(plugins)   # one source, two plugins
     if f.startswith("retired/"): hit |= {"Farcall"} & set(plugins)
     if f.startswith("retired/Canopy/"): hit |= {"Upmix71", "Conflagration"} & set(plugins)
 out([p for p in plugins if p in hit])

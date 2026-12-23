@@ -194,13 +194,36 @@ namespace
             root->setBounds (14, 56, 272, 22);
             addAndMakeVisible (*autoRoot);
             addAndMakeVisible (*root);
-            midi = std::make_unique<sk::ui::Note> ("MIDI on any channel. Every note plays the likeness at its pitch; with Auto Root on, the note of the "
+            midi = std::make_unique<sk::ui::Note> (AshesTraits::fx ? "Route MIDI to this effect and Notes on the AFTERIMAGE page says what it does. Tune: held notes pull the "
+                                                   "tones onto them. Play: each note plays the snapshot, middle C as it is. Pages: notes play the two pages as in "
+                                                   "Ashes, into the same afterimage. The sustain pedal holds and the pitch wheel bends the image two semitones."
+                                                                   : "MIDI on any channel. Every note plays the likeness at its pitch; with Auto Root on, the note of the "
                                                    "sound's own pitch plays it as recorded. The sustain pedal holds, the pitch wheel bends two semitones "
                                                    "and the mod wheel adds to the Drift. Press the illumination in the middle to hear it without a keyboard.");
             const int mh = midi->heightFor (272);
             midi->setBounds (14, 112, 272, mh);
             addAndMakeVisible (*midi);
-            setSize (300, 112 + mh + 12);
+            const int y = 112 + mh + 12;
+            for (int i = 0; i < 2; ++i)
+            {
+                auto& b = keys[(size_t) i];
+                b = std::make_unique<sk::ui::TextButton> (i == 0 ? "COPY" : "PASTE");
+                b->setTooltip (i == 0 ? "Copies everything (settings, sounds, painting, a held picture) to the clipboard, to paste into another Ashes or Ashes FX."
+                                      : "Puts a setup copied from Ashes or Ashes FX in place of this one.");
+                b->setBounds (14 + i * 140, y + 22, 132, 26);
+                addAndMakeVisible (*b);
+            }
+            keys[0]->onClick = [&p, this] { juce::MemoryBlock mb; p.getStateInformation (mb); juce::SystemClipboard::copyTextToClipboard ("ASHES:" + mb.toBase64Encoding()); keys[0]->setButtonText ("COPIED"); };
+            keys[1]->onClick = [&p, this]
+            {
+                const auto text = juce::SystemClipboard::getTextFromClipboard().trim();
+                juce::MemoryBlock mb;
+                const bool ok = text.startsWith ("ASHES:") && mb.fromBase64Encoding (text.substring (6)) && juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()) != nullptr;
+                if (ok) p.setStateInformation (mb.getData(), (int) mb.getSize());
+                keys[1]->setButtonText (ok ? "PASTED" : "NOTHING COPIED");
+            };
+            copyY = y;
+            setSize (300, y + 60);
             sk::motion::decorateSliders (*this);
         }
         void paint (juce::Graphics& g) override
@@ -210,11 +233,13 @@ namespace
             g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
             g.drawText ("TUNING THE PAGES", 14, 8, 272, 16, juce::Justification::centredLeft, false);
             g.drawText ("PLAYING IT FROM MIDI", 14, 90, 272, 16, juce::Justification::centredLeft, false);
+            g.drawText (AshesTraits::fx ? "TO ASHES AND BACK" : "TO ASHES FX AND BACK", 14, copyY, 272, 16, juce::Justification::centredLeft, false);
         }
     private:
         std::unique_ptr<sk::ui::ToggleRow> autoRoot;
         std::unique_ptr<sk::ui::Row> root;
         std::unique_ptr<sk::ui::Note> midi;
+        std::array<std::unique_ptr<sk::ui::TextButton>, 2> keys; int copyY = 0;
     };
 
     //==========================================================================
@@ -410,6 +435,76 @@ namespace
                 u.quadraticTo (cx - 26.0f, (top + bot) * 0.5f, cx - 14.0f, top); u.closeSubPath();
                 g.setColour (kEmber.withAlpha (0.15f + 0.7f * lv)); g.fillPath (u);
                 g.setColour (gold); g.strokePath (u, juce::PathStrokeType (1.3f));
+                break;
+            }
+            case 10:   // the snapshot: the pictures along time, each lingering under the next (Smear), sliding with Glide, dying with Fade
+            {
+                const int clock = choiceOf (p, pImgClock); const float slice = clock >= icDiv ? 250.0f * (float) divBeats (clock - icDiv) * 2.0f : prm (pImgSlice);
+                const float step = juce::jlimit (9.0f, 34.0f, 9.0f + 25.0f * std::sqrt (slice / 1500.0f)), tail = juce::jlimit (1.0f, 60.0f, step * 0.15f + 60.0f * std::sqrt (prm (pImgSmear) / 8000.0f)), sl = prm (pImgGlide) * 0.01f;
+                juce::Random rr (5); float yl = r.getCentreY();
+                g.saveState(); g.reduceClipRegion (r.toNearestInt());
+                for (float x = r.getX() + 2.0f; x < r.getRight(); x += clock == icHits ? step * (0.5f + rr.nextFloat()) : step)
+                {
+                    const float y = r.getY() + 5.0f + rr.nextFloat() * (r.getHeight() - 10.0f), len = juce::jmin (step + tail, prm (pImgFade) >= kFadeHold - 1.0f ? 200.0f : 4.0f + prm (pImgFade) * 0.03f);
+                    g.setGradientFill (juce::ColourGradient (gold, x, y, gold.withAlpha (0.0f), x + juce::jmax (4.0f, len), y, false));
+                    g.fillRect (x, y - 1.5f, len, 3.0f);
+                    if (sl > 0.02f && x > r.getX() + 3.0f) { g.setColour (kEmber.withAlpha (sl)); g.drawLine (x - step * 0.6f, yl, x, y, 1.3f); }
+                    g.setColour (kSecond.withAlpha (0.25f)); g.drawVerticalLine ((int) x, r.getY(), r.getBottom());
+                    yl = y;
+                }
+                g.restoreState();
+                if (prm (pImgFreeze) > 0.5f) frost (g, r, 1.0f, 0.0f);
+                break;
+            }
+            case 11:   // the tones: as many as Tones says, moved by Warp and Shift
+            {
+                const int n = juce::roundToInt (prm (pImgTones)); const float w = prm (pImgWarp) * 0.01f, sh = prm (pImgShift) / 24.0f * r.getWidth() * 0.25f;
+                for (int i = 0; i < n; ++i)
+                {
+                    const float u = std::log2 (1.0f + (float) i) / std::log2 (34.0f), wob = std::sin ((float) i * 2.7f) * std::abs (w) * w * 9.0f;
+                    const float x = r.getX() + 4.0f + u * (r.getWidth() - 8.0f) * (w > 0.0f ? 1.0f + 0.3f * w : 1.0f + 0.7f * w) + sh + wob, h = r.getHeight() * (0.95f - 0.6f * u);
+                    if (x < r.getX() || x > r.getRight() - 1.0f) continue;
+                    g.setColour (gold.interpolatedWith (kFrost, u * 0.6f)); g.fillRect (x, r.getBottom() - h, 2.0f, h);
+                }
+                break;
+            }
+            case 12:   // the echo: the repeats, each with fewer tones, climbing or sinking
+            {
+                const float e = prm (pImgEcho) * 0.01f, keep = 1.0f - 0.7f * prm (pImgLoss) * 0.01f, cl = prm (pImgClimb) / 12.0f;
+                float n = 8.0f, a = 1.0f;
+                for (int k = 0; k < 9; ++k)
+                {
+                    const float x = r.getX() + 3.0f + (float) k * (r.getWidth() - 14.0f) / 8.0f; const int m = juce::jmax (1, juce::roundToInt (n));
+                    for (int i = 0; i < m; ++i)
+                    {
+                        const float y = r.getBottom() - 3.0f - (r.getHeight() - 6.0f) * (float) ((i * 5) % 8) / 7.0f - cl * (float) k * 3.0f;
+                        if (y < r.getY() || y > r.getBottom()) continue;
+                        g.setColour (gold.interpolatedWith (kFrost, (float) k / 8.0f).withAlpha (juce::jmin (1.0f, a))); g.fillRect (x, y - 1.0f, 8.0f, 2.0f);
+                    }
+                    n *= keep; a *= e;
+                }
+                break;
+            }
+            case 13:   // the flesh: the sound's hits (spikes) and breath (dust) between Lowest and Highest
+            {
+                auto xOf = [&] (float hz) { return r.getX() + r.getWidth() * std::log (hz / 40.0f) / std::log (400.0f); };
+                const float a = xOf (prm (pImgLow)), b = juce::jmax (a + 4.0f, xOf (prm (pImgHigh)));
+                g.setColour (gold.withAlpha (0.16f)); g.fillRect (a, r.getY(), b - a, r.getHeight());
+                g.setColour (gold); g.drawLine (a, r.getY(), a, r.getBottom(), 1.3f); g.drawLine (b, r.getY(), b, r.getBottom(), 1.3f);
+                juce::Random rr (9); g.setColour (kFrost.withAlpha (0.8f));
+                for (int i = 0; i < (int) (prm (pImgBreath) * 1.4f); ++i) g.fillEllipse (a + rr.nextFloat() * (b - a), r.getY() + rr.nextFloat() * r.getHeight(), 1.4f, 1.4f);
+                g.setColour (kEmber);
+                for (int i = 0; i < 3; ++i) { const float x = r.getX() + r.getWidth() * (0.2f + 0.3f * (float) i), h = r.getHeight() * prm (pImgHits) * 0.01f; juce::Path q; q.addTriangle (x - 2.5f, r.getBottom(), x + 2.5f, r.getBottom(), x, r.getBottom() - h); g.fillPath (q); }
+                break;
+            }
+            case 14:   // the hands: an octave of keys, the held ones lit
+            {
+                const int mode = choiceOf (p, pImgNotes); const float w = r.getWidth() / 14.0f;
+                for (int i = 0; i < 14; ++i) { g.setColour (kSecond.withAlpha (mode == inPages ? 0.3f : 0.8f)); g.drawRect (r.getX() + w * (float) i, r.getY() + 2.0f, w + 1.0f, r.getHeight() - 4.0f, 1.0f); }
+                static const int black[] = { 0, 1, 3, 4, 5 };
+                for (int o = 0; o < 2; ++o) for (int q : black) { g.setColour (mode == inPages ? kSecond.withAlpha (0.4f) : gold); g.fillRect (r.getX() + w * (float) (o * 7 + q + 1) - w * 0.3f, r.getY() + 2.0f, w * 0.6f, r.getHeight() * 0.55f); }
+                const int lit = v.imageOn ? v.image.held : 0;
+                g.setColour (kEmber); for (int i = 0; i < juce::jmin (7, lit); ++i) g.fillEllipse (r.getX() + w * (float) (1 + 2 * i) - 3.0f + w * 0.5f, r.getBottom() - 11.0f, 6.0f, 6.0f);
                 break;
             }
             default: break;
@@ -973,6 +1068,7 @@ AshesMap::AshesMap (AshesProcessor& p) : MapBase (p), typed (p)
 
 void AshesMap::paintOverChildren (juce::Graphics& g)
 {
+    if (showImage) return;
     // the pointer's crosshair with a comet of light while the illumination is dragged (Blend left to right, Formant up and down)
     if (xyGesture && sk::motion::on())
     {
@@ -1070,6 +1166,7 @@ int AshesMap::auditionNote() const
 
 void AshesMap::mouseDown (const juce::MouseEvent& e)
 {
+    if (showImage) return;
     if (exportHit().contains (e.position)) { if (exportState.load() != 1) exportMenu(); return; }
     if (! scene.contains (e.position) || auditioning >= 0) return;
     auditioning = auditionNote();
@@ -1174,12 +1271,14 @@ void AshesMap::tick()
     }
     if (flip < 1.0f) flip = juce::jmin (1.0f, flip + dt / 0.35f);
 
+    if (showImage) { if (mirrors != nullptr) mirrors->step (dt); return; }
     for (auto* pv : pages) if (pv != nullptr) pv->step (dt);
 }
 
 void AshesMap::paint (juce::Graphics& g)
 {
     beginClip (g);
+    if (showImage) { endClip (g); return; }
     const auto& v = view;
     const auto r = scene;
     float amax = 1.0e-9f;
@@ -1434,6 +1533,178 @@ void AshesMap::drawBook (juce::Graphics& g, juce::Rectangle<float> r)
 }
 
 //==============================================================================
+// The hall of mirrors (the AFTERIMAGE page)
+//==============================================================================
+ImageView::ImageView (AshesProcessor& p, AshesMap& m) : proc (p), map (m)
+{
+    setTooltip ("The afterimage. In the large mirror: the tones of the snapshot as they move, low at the foot (a tick at the foot is a snapshot). In the small ones: the repeats, "
+                "each with the tones it still remembers. Drag in the large mirror: left and right is Warp, up and down is Tones. Drag over the small ones: left and right "
+                "is Echo, up and down is Loss. Double-click puts them back.");
+}
+
+juce::Rectangle<float> ImageView::mirror (int k) const
+{
+    const auto r = getLocalBounds().toFloat().reduced (1.0f).withTrimmedBottom (17.0f);
+    const float big = r.getWidth() * 0.42f;
+    if (k <= 0) return r.withWidth (big);
+    // each repeat 0.86 of the width and 0.91 of the height of the one before it
+    const float gap = 7.0f, room = r.getWidth() - big - gap * 8.0f; float w = room * (1.0f - 0.86f) / (1.0f - std::pow (0.86f, 8.0f)), h = r.getHeight() * 0.9f, x = r.getX() + big + gap;
+    for (int i = 1; i < k; ++i) { x += w + gap; w *= 0.86f; h *= 0.91f; }
+    return { x, r.getCentreY() - h * 0.5f, w, h };
+}
+float ImageView::yOf (float st, juce::Rectangle<float> r) { return r.getBottom() - 6.0f - (r.getHeight() - 12.0f) * juce::jlimit (0.0f, 1.0f, (st - 26.0f) / 108.0f); }
+
+void ImageView::step (float dt)
+{
+    const auto& v = map.current(); const auto& im = v.image;
+    t += dt; in += (im.in - in) * 0.4f;
+    shown += ((v.imageOn ? 1.0f : 0.0f) - shown) * 0.2f;
+    for (int k = 0; k < kIL; ++k)
+    {
+        float pw = 0.0f; for (int i = 0; i < im.lay[(size_t) k].n; ++i) pw = juce::jmax (pw, im.lay[(size_t) k].a[(size_t) i]);
+        const float want = v.imageOn ? juce::jlimit (0.0f, 1.0f, std::sqrt (pw * im.lay[(size_t) k].gain * 2.5f)) : 0.0f;
+        glow[(size_t) k] += (want - glow[(size_t) k]) * (want > glow[(size_t) k] ? 0.6f : 0.2f);
+    }
+    if (! isVisible()) return;
+    // the moving picture: a strip that is written once and read round
+    const int W = 340, H = 300;
+    if (! trail.isValid()) trail = juce::Image (juce::Image::ARGB, W, H, true);
+    for (int c = 0; c < 2; ++c)
+    {
+        trail.clear ({ trailAt, 0, 1, H });
+        if (v.imageOn)
+        {
+            juce::Image::BitmapData bd (trail, trailAt, 0, 1, H, juce::Image::BitmapData::readWrite);
+            const auto& L = im.lay[0]; const juce::Rectangle<float> box (0, 0, 1, (float) H);
+            for (int i = 0; i < L.n; ++i)
+            {
+                const float a = juce::jlimit (0.0f, 1.0f, std::pow (L.a[(size_t) i] * 6.0f, 0.45f)), y = yOf (L.st[(size_t) i], box);
+                const auto col = (im.frozen ? kFrost : kEmber).interpolatedWith (im.frozen ? juce::Colours::white : kAccentHi, a);
+                for (int d = -2; d <= 2; ++d)
+                {
+                    const int yy = (int) y + d; if (yy < 0 || yy >= H) continue;
+                    const float fall = 1.0f - std::abs ((float) yy + 0.5f - y) / 2.4f; if (fall <= 0.0f) continue;
+                    const auto was = bd.getPixelColour (0, yy); const auto now = col.withAlpha (a * fall);
+                    if (now.getFloatAlpha() > was.getFloatAlpha()) bd.setPixelColour (0, yy, now);
+                }
+            }
+            if (c == 0 && im.snaps != lastSnaps) for (int y = H - 9; y < H; ++y) bd.setPixelColour (0, y, kAccentHi.withAlpha (0.75f));
+        }
+        trailAt = (trailAt + 1) % W;
+    }
+    if (im.snaps != lastSnaps) { flash = 1.0f; lastSnaps = im.snaps; }
+    flash = juce::jmax (0.0f, flash - dt * 5.0f);
+    repaint();
+}
+
+void ImageView::paint (juce::Graphics& g)
+{
+    const auto& v = map.current(); const auto& im = v.image;
+    auto glass = [&] (juce::Rectangle<float> r, int k)
+    {
+        const float far = (float) k / 8.0f, gl = glow[(size_t) k];
+        const auto edge = kAccent.interpolatedWith (kAsh, juce::jmin (1.0f, 0.25f + far)).withAlpha ((0.75f - 0.45f * far) * (0.4f + 0.6f * shown));
+        g.setGradientFill (juce::ColourGradient (kInk.interpolatedWith (kEmber, 0.05f + 0.14f * gl), r.getCentreX(), r.getBottom(), kInk.interpolatedWith (juce::Colours::black, 0.4f), r.getCentreX(), r.getY(), false));
+        g.fillRoundedRectangle (r, 4.0f);
+        // the light across the glass
+        juce::Path sh; sh.addQuadrilateral (r.getX() + r.getWidth() * 0.62f, r.getY(), r.getX() + r.getWidth() * 0.8f, r.getY(), r.getX() + r.getWidth() * 0.45f, r.getBottom(), r.getX() + r.getWidth() * 0.27f, r.getBottom());
+        g.setColour (kFrost.withAlpha (0.035f)); g.fillPath (sh);
+        g.setColour (edge); g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, k == 0 ? 1.4f : 1.0f);
+    };
+    // the repeats, the furthest first
+    for (int k = kIL - 1; k >= 1; --k)
+    {
+        const auto r = mirror (k); glass (r, k);
+        const auto& L = im.lay[(size_t) k]; const float far = (float) k / 8.0f; const int n = glow[(size_t) k] > 0.03f ? L.tones : 0;
+        g.saveState(); g.reduceClipRegion (r.reduced (1.5f).toNearestInt());
+        if (v.imageOn)
+            for (int i = 0; i < L.n; ++i)
+            {
+                const float a0 = L.a[(size_t) i], a = juce::jlimit (0.0f, 1.0f, std::pow (a0 * L.gain * 9.0f, 0.4f));
+                if (a < 0.03f) continue;
+                const float y = yOf (L.st[(size_t) i], r), w = (r.getWidth() - 6.0f) * (0.35f + 0.65f * a) * 0.5f, cx = r.getCentreX(), wob = (0.8f + 1.6f * far) * (sk::motion::on() && ! im.frozen ? 1.0f : 0.4f);
+                juce::Path p;
+                for (int q = 0; q <= 8; ++q) { const float x = cx - w + 2.0f * w * (float) q / 8.0f, yy = y + wob * std::sin (t * (1.3f + 0.2f * (float) k) + (float) q * 0.9f + (float) i * 1.7f); if (q == 0) p.startNewSubPath (x, yy); else p.lineTo (x, yy); }
+                const auto col = kAccentHi.interpolatedWith (kFrost, juce::jmin (1.0f, far * 1.3f));
+                g.setColour (col.withAlpha (a * 0.22f)); g.strokePath (p, juce::PathStrokeType (4.0f));
+                g.setColour (col.withAlpha (a * 0.95f)); g.strokePath (p, juce::PathStrokeType (1.3f));
+            }
+        if (im.frozen) { g.setColour (kFrost.withAlpha (0.05f)); g.fillRect (r); }
+        g.restoreState();
+        if (n > 0) { g.setColour (kAccent.interpolatedWith (kAsh, far).withAlpha (0.9f)); g.setFont (smallCap (11.5f)); g.drawText (juce::String (n), r.withY (r.getBottom() - 15.0f).withHeight (13.0f), juce::Justification::centred, false); }
+    }
+    // the image itself
+    const auto m = mirror (0); glass (m, 0);
+    g.saveState(); g.reduceClipRegion (m.reduced (1.5f).toNearestInt());
+    for (int o = 1; o <= 7; ++o)
+    {
+        const float y = yOf ((float) (12 + 12 * o + 12), m); g.setColour (kAsh.withAlpha (0.08f)); g.drawHorizontalLine ((int) y, m.getX(), m.getRight());
+    }
+    if (trail.isValid())
+    {
+        // the strip in two parts, so its newest column is at the right edge
+        const int W = trail.getWidth(), H = trail.getHeight(); const float s = m.getWidth() / (float) W;
+        const int a = W - trailAt;   // columns from trailAt to the end are the oldest
+        g.setOpacity (1.0f);
+        g.drawImage (trail, juce::Rectangle<float> (m.getX(), m.getY(), (float) a * s, m.getHeight()).toNearestInt().getX(), (int) m.getY(), (int) std::ceil ((float) a * s), (int) m.getHeight(), trailAt, 0, a, H);
+        if (trailAt > 0) g.drawImage (trail, (int) (m.getX() + (float) a * s), (int) m.getY(), (int) std::ceil ((float) trailAt * s), (int) m.getHeight(), 0, 0, trailAt, H);
+    }
+    if (flash > 0.01f && sk::motion::on() && proc.getParam (pImgSlice) > 60.0f)
+    { g.setGradientFill (juce::ColourGradient (kAccentHi.withAlpha (0.13f * flash), m.getRight(), 0.0f, kAccentHi.withAlpha (0.0f), m.getRight() - 90.0f, 0.0f, false)); g.fillRect (m); }
+    if (im.frozen) frost (g, m, 1.0f, 0.0f);
+    g.restoreState();
+
+    auto say = [&] (const juce::String& s) { g.setColour (skc::text.withAlpha (0.9f)); g.setFont (grimoire::on() ? grimoire::italic (15.0f) : skc::sans (12.0f)); g.drawFittedText (s, m.reduced (20.0f, 10.0f).toNearestInt(), juce::Justification::centred, 3, 0.9f); };
+    if (! v.imageOn && map.isLive()) say ("Afterimage is off");
+    else if (! im.have && glow[0] < 0.02f)
+        say (v.imageNotes == inPlay && ! im.have ? (AshesTraits::fx ? "Play the track: the snapshot it takes is what your notes play" : "Notes on Play need a snapshot: freeze one with Notes on Pages, then come back to Play")
+                                                 : (AshesTraits::fx ? "Play the track to see its afterimage" : "Play a note to see its afterimage"));
+    else if (v.imageNotes == inPlay && im.voices == 0 && glow[0] < 0.02f) say ("Play a note");
+
+    // the line under the mirrors
+    juce::String s;
+    if (v.imageOn && im.have)
+    {
+        const int clock = choiceOf (proc, pImgClock), ec = choiceOf (proc, pImgEchoClock);
+        s << im.lay[0].tones << (im.lay[0].tones == 1 ? " tone" : " tones") << (im.frozen ? ", held" : (clock == icHits ? ", a snapshot on every hit" : (clock >= icDiv ? juce::String (", a snapshot every ") + kClockChoices[clock] : ", a snapshot every " + juce::String (juce::roundToInt (proc.getParam (pImgSlice))) + " ms")));
+        if (proc.getParam (pImgEcho) > 0.5f) s << (ec > 0 ? juce::String (", repeats ") + kEchoClockChoices[ec] + " apart" : ", repeats " + juce::String (juce::roundToInt (proc.getParam (pImgEchoTime))) + " ms apart");
+        if (v.imageNotes == inTune && im.held > 0) s << ", tuned to " << im.held << (im.held == 1 ? " note" : " notes");
+    }
+    else s = "Snapshots of the sound, played back as tones; each repeat remembers fewer of them";
+    g.setColour (skc::dim); g.setFont (grimoire::on() ? grimoire::italic (12.5f) : skc::sans (10.5f));
+    g.drawFittedText (s, getLocalBounds().removeFromBottom (15), juce::Justification::centredLeft, 1, 0.9f);
+}
+
+void ImageView::set (int param, float value, bool begin)
+{
+    if (auto* prm = proc.state->getParameter (proc.info (param).id)) { if (begin) prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 (value)); }
+}
+void ImageView::mouseDown (const juce::MouseEvent& e)
+{
+    drag = e.position.x < mirror (0).getRight() + 3.0f ? 1 : 2;
+    fromA = proc.getParam (drag == 1 ? pImgWarp : pImgEcho); fromB = proc.getParam (drag == 1 ? pImgTones : pImgLoss);
+    set (drag == 1 ? pImgWarp : pImgEcho, fromA, true); set (drag == 1 ? pImgTones : pImgLoss, fromB, true);
+}
+void ImageView::mouseDrag (const juce::MouseEvent& e)
+{
+    if (drag == 0) return;
+    const float dx = (float) e.getDistanceFromDragStartX(), dy = (float) e.getDistanceFromDragStartY();
+    if (drag == 1) { set (pImgWarp, juce::jlimit (-100.0f, 100.0f, fromA + dx * 0.6f), false); set (pImgTones, juce::jlimit (1.0f, 33.0f, fromB - dy * 0.22f), false); }
+    else           { set (pImgEcho, juce::jlimit (0.0f, 100.0f, fromA + dx * 0.35f), false); set (pImgLoss, juce::jlimit (0.0f, 100.0f, fromB + dy * 0.7f), false); }
+}
+void ImageView::mouseUp (const juce::MouseEvent&)
+{
+    if (drag == 0) return;
+    for (int i : { drag == 1 ? (int) pImgWarp : (int) pImgEcho, drag == 1 ? (int) pImgTones : (int) pImgLoss }) if (auto* prm = proc.state->getParameter (proc.info (i).id)) prm->endChangeGesture();
+    drag = 0;
+}
+void ImageView::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    const bool big = e.position.x < mirror (0).getRight() + 3.0f;
+    for (int i : { big ? (int) pImgWarp : (int) pImgEcho, big ? (int) pImgTones : (int) pImgLoss }) set (i, proc.info (i).def, false);
+}
+
+//==============================================================================
 juce::AudioProcessorEditor* AshesTraits::createEditor (sk::SkProcessorBase& p)
 {
     ashesPalette();
@@ -1444,8 +1715,10 @@ juce::AudioProcessorEditor* AshesTraits::createEditor (sk::SkProcessorBase& p)
 }
 
 AshesEditor::AshesEditor (AshesProcessor& p)
-    : Editor (p, { "As", "hes", "the likeness, rebuilt",
-                   "ASHES", "RESYNTH SUMMONER", { "LIKENESS", "BODY" }, sk::ui::Emblem::flame, 3, "BOOK I", 1, 5 }),
+    : Editor (p, { "As", AshesTraits::fx ? "hes FX" : "hes", AshesTraits::fx ? "what the sound leaves behind" : "the likeness, rebuilt",
+                   AshesTraits::fx ? "ASHES FX" : "ASHES", AshesTraits::fx ? "AFTERIMAGE SUMMONER" : "RESYNTH SUMMONER",
+                   AshesTraits::fx ? juce::StringArray { "AFTERIMAGE", "LIKENESS", "BODY" } : juce::StringArray { "LIKENESS", "BODY", "AFTERIMAGE" },
+                   sk::ui::Emblem::flame, 3, "BOOK I", 1, 5 }),
       typed (p), map (p)
 {
     setMap (map);
@@ -1454,19 +1727,20 @@ AshesEditor::AshesEditor (AshesProcessor& p)
 
     // ---- the plate (860 x 212): page A, the illumination, page B
     for (int s = 0; s < Dsp::SLOTS; ++s)
-        map.pages[(size_t) s] = plate (std::make_unique<PageView> (p, map, s), s == 0 ? juce::Rectangle<int> { 12, 6, 286, 200 } : juce::Rectangle<int> { 562, 6, 286, 200 });
+        plateSound.push_back (map.pages[(size_t) s] = plate (std::make_unique<PageView> (p, map, s), s == 0 ? juce::Rectangle<int> { 12, 6, 286, 200 } : juce::Rectangle<int> { 562, 6, 286, 200 }));
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pMethod, 4);
-        plate (std::move (cg), { 306, 22, 248, 26 });
+        plateSound.push_back (plate (std::move (cg), { 306, 22, 248, 26 }));
     }
-    plate (std::make_unique<Caption> ("METHOD", [this] { return juce::String (kMethodChoices[juce::jlimit (0, kMethods - 1, choiceOf (proc, pMethod))]); }), { 308, 2, 244, 18 });
+    plateSound.push_back (plate (std::make_unique<Caption> ("METHOD", [this] { return juce::String (kMethodChoices[juce::jlimit (0, kMethods - 1, choiceOf (proc, pMethod))]); }), { 308, 2, 244, 18 }));
     {
         auto b = std::make_unique<sk::ui::Row> (proc, pBlend, "Blend");
         b->setStacked (true);
-        plate (std::move (b), { 308, 177, 80, 27 });
+        plateSound.push_back (plate (std::move (b), { 308, 177, 80, 27 }));
         auto lk = std::make_unique<sk::ui::Row> (proc, pLikeness, "Likeness");   // 0.5.0: how much of the sound's own colour is kept
         lk->setStacked (true);
         rowLikeness = plate (std::move (lk), { 392, 177, 80, 27 });
+        plateSound.push_back (rowLikeness);
     }
     {
         auto f = std::make_unique<sk::ui::TextButton> ("FREEZE");
@@ -1482,12 +1756,34 @@ AshesEditor::AshesEditor (AshesProcessor& p)
             }
         };
         freezeButton = plate (std::move (f), { 476, 180, 50, 22 });
+        plateSound.push_back (freezeButton);
     }
     {
         auto gr = std::make_unique<Gear>();
         gr->onClick = [this] { openSettings(); };
         gear = plate (std::move (gr), { 530, 179, 24, 24 });
     }
+
+    // ---- the same plate on the AFTERIMAGE page: the hall of mirrors, a key for it and one to hold it
+    map.mirrors = plate (std::make_unique<ImageView> (p, map), { 12, 30, 836, 176 });
+    plateImage.push_back (map.mirrors);
+    plateImage.push_back (plate (std::make_unique<Caption> ("AFTERIMAGE"), { 14, 6, 150, 18 }));
+    auto key = [this] (int param, const juce::String& text, juce::Rectangle<int> r)
+    {
+        auto f = std::make_unique<sk::ui::TextButton> (text);
+        f->setTooltip (proc.paramHelp (param));
+        f->setClickingTogglesState (false);
+        f->onClick = [this, param]
+        {
+            if (auto* prm = proc.state->getParameter (proc.info (param).id))
+            {
+                prm->beginChangeGesture(); prm->setValueNotifyingHost (proc.getParam (param) > 0.5f ? 0.0f : 1.0f); prm->endChangeGesture();
+            }
+        };
+        auto* raw = plate (std::move (f), r); plateImage.push_back (raw); return raw;
+    };
+    imageButton = key (pImage, "ON", { 628, 4, 62, 22 });
+    holdButton = key (pImgFreeze, "FREEZE", { 698, 4, 112, 22 });
 
     // ---- the cards
     auto art = [this] (int which)
@@ -1502,77 +1798,113 @@ AshesEditor::AshesEditor (AshesProcessor& p)
     };
     auto rowOf = [this] (int param, const juce::String& label = {}) { return std::make_unique<sk::ui::Row> (proc, param, label); };
 
+    const int pgI = AshesTraits::fx ? 0 : 2, pgL = AshesTraits::fx ? 1 : 0, pgB = AshesTraits::fx ? 2 : 1;
     // page LIKENESS: what is read, at what pitch, and how it is rebuilt
-    wideCard (0, "THE READING", "where a note reads", art (0));
-    pageAnchor[0] = row (0, pStart);
-    row (0, pSpeed);
-    row (0, pEnd);
-    rowLoopFrom = row (0, pLoopFrom);
-    rowLoopTo = row (0, pLoopTo);
+    wideCard (pgL, "THE READING", "where a note reads", art (0));
+    pageAnchor[0] = row (pgL, pStart);
+    row (pgL, pSpeed);
+    row (pgL, pEnd);
+    rowLoopFrom = row (pgL, pLoopFrom);
+    rowLoopTo = row (pgL, pLoopTo);
 
-    wideCard (0, "THE PITCH", "what note it sings", art (1));
-    row (0, pPitch);
-    row (0, pFine);
-    row (0, pFormant);
-    toggle (0, pKeepFormant);
-    note (0, "Auto Root and Root are in the gear on the plate.", 2);
+    wideCard (pgL, "THE PITCH", "what note it sings", art (1));
+    row (pgL, pPitch);
+    row (pgL, pFine);
+    row (pgL, pFormant);
+    toggle (pgL, pKeepFormant);
+    note (pgL, "Auto Root and Root are in the gear on the plate.", 2);
 
-    wideCard (0, "THE GILDING", "partials and breath", art (2));
-    gildRows[0] = row (0, pPartials);
-    gildRows[1] = row (0, pNoise);
-    gildRows[2] = row (0, pPrism);
-    gildRows[3] = row (0, pBlur);
-    row (0, pChoir);
+    wideCard (pgL, "THE GILDING", "partials and breath", art (2));
+    gildRows[0] = row (pgL, pPartials);
+    gildRows[1] = row (pgL, pNoise);
+    gildRows[2] = row (pgL, pPrism);
+    gildRows[3] = row (pgL, pBlur);
+    row (pgL, pChoir);
 
-    wideCard (0, "THE RELIC", "carving the harmonics", art (3));
-    gildRows[4] = row (0, pTwins);
-    gildRows[5] = row (0, pComb);
-    gildRows[6] = row (0, pCombSpace, "Comb Space");
-    rowStretch = row (0, pStretch);
-    rowScatter = row (0, pScatter);
+    wideCard (pgL, "THE RELIC", "carving the harmonics", art (3));
+    gildRows[4] = row (pgL, pTwins);
+    gildRows[5] = row (pgL, pComb);
+    gildRows[6] = row (pgL, pCombSpace, "Comb Space");
+    rowStretch = row (pgL, pStretch);
+    rowScatter = row (pgL, pScatter);
 
-    wideCard (0, "THE CRAFT", "each method's own", art (4));
-    rowThread = row (0, pThread);
-    rowCarrier = row (0, pCarrier);
-    row (0, pPaint);
-    button (0, "UNDO STROKE", [this] { map.undoStroke(); })->setTooltip ("Takes back your last stroke of paint (up to 24 strokes back).");
-    button (0, "RESTORE PAGES", [this] { map.restoreAll(); })->setTooltip ("Washes all the painting off both pages (UNDO STROKE brings it back).");
+    wideCard (pgL, "THE CRAFT", "each method's own", art (4));
+    rowThread = row (pgL, pThread);
+    rowCarrier = row (pgL, pCarrier);
+    row (pgL, pPaint);
+    button (pgL, "UNDO STROKE", [this] { map.undoStroke(); })->setTooltip ("Takes back your last stroke of paint (up to 24 strokes back).");
+    button (pgL, "RESTORE PAGES", [this] { map.restoreAll(); })->setTooltip ("Washes all the painting off both pages (UNDO STROKE brings it back).");
 
     // page BODY: how a note lives
-    wideCard (1, "THE BREATH", "rise, fall, hold, fade", art (5));
-    pageAnchor[1] = row (1, pAttack);
-    row (1, pDecay);
-    row (1, pSustain);
-    row (1, pRelease);
-    row (1, pVelocity);
+    wideCard (pgB, "THE BREATH", "rise, fall, hold, fade", art (5));
+    pageAnchor[1] = row (pgB, pAttack);
+    row (pgB, pDecay);
+    row (pgB, pSustain);
+    row (pgB, pRelease);
+    row (pgB, pVelocity);
 
-    wideCard (1, "THE TONE", "a filter on each note", art (6));
+    wideCard (pgB, "THE TONE", "a filter on each note", art (6));
     {
         auto b = std::make_unique<CardBody> (proc, pCutoff);
         b->add (rowOf (pReso));
         b->add (rowOf (pBright));
         gildRows[7] = b->add (rowOf (pPluck));
-        body (1, std::move (b));
+        body (pgB, std::move (b));
     }
 
-    wideCard (1, "THE HANDS", "how many at once", art (7));
-    toggle (1, pMono);
-    rowGlide = row (1, pGlide);
-    note (1, "16 notes at once, or one that glides. The sustain pedal holds; the pitch wheel bends two semitones.", 4);
+    wideCard (pgB, "THE HANDS", "how many at once", art (7));
+    toggle (pgB, pMono);
+    rowGlide = row (pgB, pGlide);
+    note (pgB, "16 notes at once, or one that glides. The sustain pedal holds; the pitch wheel bends two semitones.", 4);
 
-    wideCard (1, "THE DRIFT", "a slow hand on it", art (8));
-    row (1, pDriftTarget, "Drifts");
-    row (1, pDriftRate);
-    row (1, pDriftDepth);
-    note (1, "The mod wheel adds to its depth.", 2);
+    wideCard (pgB, "THE DRIFT", "a slow hand on it", art (8));
+    row (pgB, pDriftTarget, "Drifts");
+    row (pgB, pDriftRate);
+    row (pgB, pDriftDepth);
+    note (pgB, "The mod wheel adds to its depth.", 2);
 
-    wideCard (1, "THE OUTPUT", "what leaves", art (9));
+    wideCard (pgB, "THE OUTPUT", "what leaves", art (9));
     {
         auto b = std::make_unique<CardBody> (proc, pOutput);
         b->add (rowOf (pCeiling));
         b->add (std::make_unique<sk::ui::ToggleRow> (proc, proc.lockParam(), "Lock Randomness"));
-        body (1, std::move (b));
+        body (pgB, std::move (b));
     }
+
+    // page AFTERIMAGE: what is taken, how it is played, how it comes back
+    wideCard (pgI, "THE SNAPSHOT", "when, and how long", art (10));
+    pageAnchor[2] = row (pgI, pImgClock, "Clock");
+    rowSlice = row (pgI, pImgSlice, "Slice");
+    row (pgI, pImgSmear, "Smear");
+    row (pgI, pImgGlide, "Glide");
+    rowFade = row (pgI, pImgFade, "Fade");
+
+    wideCard (pgI, "THE TONES", "what it is drawn with", art (11));
+    row (pgI, pImgTones, "Tones");
+    row (pgI, pImgWave, "Wave");
+    row (pgI, pImgWarp, "Warp");
+    row (pgI, pImgShift, "Shift");
+    row (pgI, pImgSpread, "Spread");
+
+    wideCard (pgI, "THE ECHO", "each time less of it", art (12));
+    row (pgI, pImgEcho, "Echo");
+    echoRows[0] = row (pgI, pImgEchoClock, "Echo Clock");
+    rowEchoTime = echoRows[1] = row (pgI, pImgEchoTime, "Echo Time");
+    echoRows[2] = row (pgI, pImgLoss, "Loss");
+    echoRows[3] = row (pgI, pImgClimb, "Climb");
+
+    wideCard (pgI, "THE FLESH", "hits, breath and range", art (13));
+    row (pgI, pImgHits, "Hits");
+    row (pgI, pImgBreath, "Breath");
+    row (pgI, pImgLow, "Lowest");
+    row (pgI, pImgHigh, "Highest");
+
+    wideCard (pgI, "THE HANDS", "what notes do, and how much", art (14));
+    row (pgI, pImgNotes, "Notes");
+    playRows[0] = row (pgI, pAttack);
+    playRows[1] = row (pgI, pRelease);
+    row (pgI, pImgMix, "Mix");
+    row (pgI, pOutput);
 
     enableLightMode();   // the light mode key (SkLight.h)
     finish();
@@ -1580,6 +1912,20 @@ AshesEditor::AshesEditor (AshesProcessor& p)
     sk::fx::useOwnSwitch ("ashes");
     cardFxWakeOnPointer();
     enableCardFx (true);
+    showImagePage (AshesTraits::fx);
+    addComponentListener (this);
+    imageHolder = pageAnchor[2];
+    while (imageHolder != nullptr && imageHolder->getParentComponent() != this) imageHolder = imageHolder->getParentComponent();
+    if (imageHolder != nullptr) imageHolder->addComponentListener (this);
+}
+
+void AshesEditor::showImagePage (bool on)
+{
+    imagePage = map.showImage = on;
+    for (auto* c : plateSound) if (c != nullptr) c->setVisible (! on);
+    for (auto* c : plateImage) if (c != nullptr) c->setVisible (on);
+    if (gear != nullptr) gear->setTopLeftPosition (on ? 820 : 530, on ? 3 : 179);
+    map.repaint();
 }
 
 void AshesEditor::openSettings()
@@ -1593,6 +1939,19 @@ void AshesEditor::tick()
     const auto& v = map.current();
     const int m = v.method;
     if (freezeButton != nullptr && freezeButton->getToggleState() != v.freeze) freezeButton->setToggleState (v.freeze, juce::dontSendNotification);
+
+    if (map.mirrors != nullptr && map.mirrors->isVisible() != imagePage) showImagePage (imagePage);
+    const bool imageOn = proc.getParam (pImage) > 0.5f;
+    if (imageButton != nullptr && (imageButton->getToggleState() != imageOn || (imageButton->getButtonText() == "ON") != imageOn))
+    { imageButton->setToggleState (imageOn, juce::dontSendNotification); imageButton->setButtonText (imageOn ? "ON" : "OFF"); }
+    const bool holdOn = proc.getParam (pImgFreeze) > 0.5f;
+    if (holdButton != nullptr && holdButton->getToggleState() != holdOn) holdButton->setToggleState (holdOn, juce::dontSendNotification);
+    if (rowSlice != nullptr) rowSlice->setDimmed (choiceOf (proc, pImgClock) != icFree, "Clock on Free");
+    if (rowFade != nullptr) rowFade->setLabel (proc.getParam (pImgFade) >= kFadeHold - 0.5f ? "Fade (off)" : "Fade");
+    const bool echoes = proc.getParam (pImgEcho) > 0.5f;
+    for (auto* r : echoRows) if (r != nullptr && r != rowEchoTime) r->setDimmed (! echoes, "Echo is 0");
+    if (rowEchoTime != nullptr) rowEchoTime->setDimmed (! echoes || choiceOf (proc, pImgEchoClock) != 0, echoes ? "Echo Clock on Free" : "Echo is 0");
+    for (auto* r : playRows) if (r != nullptr) r->setDimmed (AshesTraits::fx && choiceOf (proc, pImgNotes) == inTune, "Notes on Play");
 
     // what does not apply to the method now is dimmed, with the reason
     const bool gild = m == mGilded;
@@ -1622,6 +1981,17 @@ void AshesEditor::tick()
 
 void AshesEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
+    if (AshesTraits::fx)
+    {
+        const auto& im = map.current().image;
+        labels.add ("TONES"); values.add (fmt (pImgTones));
+        labels.add ("SMEAR"); values.add (fmt (pImgSmear));
+        labels.add ("ECHO");  values.add (fmt (pImgEcho));
+        labels.add ("NOTES"); values.add (fmt (pImgNotes));
+        rightLabel = "THE IMAGE";
+        rightValue = ! map.current().imageOn ? "off" : (im.frozen ? "held" : (im.have ? "moving" : "waiting for sound"));
+        return;
+    }
     labels.add ("METHOD"); values.add (fmt (pMethod));
     labels.add ("BLEND");  values.add (fmt (pBlend));
     labels.add ("LIKENESS"); values.add (fmt (pLikeness));
@@ -1662,12 +2032,18 @@ void AshesMap::exportWav (int kind, juce::File file)
     for (int i = 0; i < typed.numParams(); ++i) params[(size_t) i] = typed.getParam (i);
     std::string mask = "ashes1:"; static const char* hx = "0123456789abcdef";
     for (auto v : shadow) { mask += hx[v >> 4]; mask += hx[v & 15]; }
+    // a held picture goes along; without one, notes on Play would have nothing to play: they play the pages then
+    const bool image = params[(size_t) pImage] > 0.5f;
+    std::string held; if (image && params[(size_t) pImgFreeze] > 0.5f) held = typed.engineForUi().image().save();
+    if (! held.empty()) mask += ";img1:" + held;
+    else if (params[(size_t) pImgNotes] > 1.5f) params[(size_t) pImgNotes] = (float) inPages;
+    const double bpm = typed.hostBpm.load();
     const unsigned int seed = typed.currentSeed();
     const double rate = typed.engineSampleRate() > 1000.0 ? typed.engineSampleRate() : 48000.0;
     exportState = 1; repaint();
     if (exportJob.valid()) exportJob.wait();
     juce::Component::SafePointer<AshesMap> sp (this);
-    exportJob = std::async (std::launch::async, [this, sp, audio = std::move (audio), meta = std::move (meta), params = std::move (params), mask = std::move (mask), seed, rate, kind, file]
+    exportJob = std::async (std::launch::async, [this, sp, audio = std::move (audio), meta = std::move (meta), params = std::move (params), mask = std::move (mask), seed, rate, kind, file, image, bpm]
     {
         auto d = std::make_unique<Dsp>();
         d->prepare (rate);
@@ -1690,12 +2066,13 @@ void AshesMap::exportWav (int kind, juce::File file)
         d->finishAnalysis();
         d->loadExtra (mask);
         d->regenerate (seed);
+        if (image) d->setTransport (bpm, 0.0, false);
         d->setParams (params.data());
         const int root = kind == 3 ? 36 : 60;
         const int notes[3] = { root, root + 4, root + 7 };
         const int nn = kind == 2 ? 3 : 1;
         for (int i = 0; i < nn; ++i) d->midiEvent (sk::inst::noteOn, 0, notes[i], 100);
-        const int hold = (int) (3.0 * rate), total = hold + (int) (2.5 * rate);
+        const int hold = (int) (3.0 * rate), total = hold + (int) ((image ? 8.0 : 2.5) * rate);   // (the repeats need longer)
         std::vector<float> L, R; L.reserve ((size_t) total); R.reserve ((size_t) total);
         double out[sk::MaxOut];
         for (int i = 0; i < total; ++i)
@@ -1710,6 +2087,7 @@ void AshesMap::exportWav (int kind, juce::File file)
         while (last > (size_t) hold && std::abs (L[last - 1]) < 0.0005f && std::abs (R[last - 1]) < 0.0005f) --last;
         last = std::min (L.size(), last + (size_t) (0.05 * rate));
         L.resize (last); R.resize (last);
+        if (image) { const size_t n = std::min (last, (size_t) (0.3 * rate)); for (size_t i = 0; i < n; ++i) { const float q = (float) i / (float) n; L[last - 1 - i] *= q; R[last - 1 - i] *= q; } }
         const bool ok = sk::render::writeWav (file, L, R, rate);
         exportState = ok ? 2 : 3;
         juce::MessageManager::callAsync ([sp] { if (sp != nullptr) sp->repaint(); });

@@ -109,7 +109,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Blinkstep | 0.6.0 |
 | | | Crema | 1.1.2 |
 | | | Thalassa | 1.1.0 |
-| | | Ashes | 0.5.3 |
+| | | Ashes | 0.6.0 |
+| | | AshesFX | 0.6.0 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
 | | | Effigy | 0.2.2 |
@@ -124,6 +125,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Ashes 0.6.0 and Ashes FX 0.6.0 (2026-12-23): Afterimage, for the instrument and as an effect
+- **Afterimage** (new, off by default in Ashes; `docs/ASHES.md` "0.6.0"): snapshots of the sound, each played back as up to 33 tones, smeared one into the next and sent round an echo whose 8 repeats remember fewer tones each time. Clock (free, hits, tempo), Slice, Smear, Glide, Fade, Freeze, Wave, Warp, Shift, Spread, Echo, Loss, Climb, Hits, Breath, a range, and Notes (Pages, Tune, Play). 23 parameters added at the end; a third tab, AFTERIMAGE, with its own plate.
+- **Ashes FX** (new plugin, group `instruments`, code `AshX`): the same engine on a track's audio, with optional MIDI. 1.5 ms of latency, 17 presets. COPY and PASTE in the gear move a setup between Ashes and Ashes FX.
+- Ashes: 12 new presets at the end of the list. With Afterimage off it is bit for bit 0.5.3 (32 renders).
 
 ### Gradient 0.1.0 (2026-12-23): a new plugin, intensity layers that crossfade without beating
 - A free Rite 2.0 plugin (group `cantrips3`; `docs/GRADIENT.md`): two to five sounds, lowest first, become loops of one exact length, in phase and evened in loudness, on a ladder you play with Intensity. Pitch: Glide (one common curve), Match or Keep. New Steps makes up to three morphed sounds between neighbours. Before plays the plain files. Exports 24-bit loops numbered by intensity, a sweep, and a text file with the crossfade ranges, shapes and pitch curve for Wwise and FMOD. 13 presets.

@@ -11,6 +11,9 @@
 //  - Page LIKENESS: I the reading, II the pitch, III the gilding, IV the relic (harmonic surgery), V the craft (each method's
 //    own control, the painting). Page BODY: I the breath (envelope), II the tone, III the hands (mono, glide), IV the drift,
 //    V the output.
+//  - Page AFTERIMAGE (the first one in Ashes FX): the plate becomes the hall of mirrors (ImageView): the sound's tones as they
+//    move, and beside them every repeat in a smaller, colder mirror with the tones it still remembers. Cards: I the snapshot,
+//    II the tones, III the echo, IV the flesh (hits, noise, range), V the hands (what notes do, Mix).
 
 #include "AshesProcessor.h"
 #include "SkRender.h"
@@ -83,6 +86,28 @@ namespace ash::ui
     };
 
     //==========================================================================
+    // The plate of the AFTERIMAGE page: the hall of mirrors.
+    class ImageView : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        ImageView (AshesProcessor& p, AshesMap& m);
+        void step (float dt);
+        void paint (juce::Graphics& g) override;
+        void mouseDown (const juce::MouseEvent& e) override;
+        void mouseDrag (const juce::MouseEvent& e) override;
+        void mouseUp (const juce::MouseEvent& e) override;
+        void mouseDoubleClick (const juce::MouseEvent& e) override;
+    private:
+        juce::Rectangle<float> mirror (int k) const;   // 0 the image, 1..8 the repeats
+        static float yOf (float st, juce::Rectangle<float> r);
+        void set (int param, float value, bool begin);
+        AshesProcessor& proc; AshesMap& map;
+        juce::Image trail; int trailAt = 0, lastSnaps = 0; float t = 0.0f, flash = 0.0f, shown = 0.0f, in = 0.0f;
+        std::array<float, kIL> glow {};
+        int drag = 0; float fromA = 0.0f, fromB = 0.0f;   // 1 on the image (Warp, Tones), 2 on the repeats (Echo, Loss)
+    };
+
+    //==========================================================================
     // The plate: the two pages and, between them, the illumination of the method.
     class AshesMap : public sk::ui::MapBase, public juce::SettableTooltipClient, public juce::FileDragAndDropTarget
     {
@@ -129,6 +154,7 @@ namespace ash::ui
         float maskAt (int col, int band) const { return (float) shadow[(size_t) (col * kB + band)] / 128.0f; }
 
         std::array<PageView*, Dsp::SLOTS> pages {};
+        ImageView* mirrors = nullptr; bool showImage = false;   // the AFTERIMAGE page is open: its plate covers this one
         static inline const juce::Rectangle<float> scene { 306.0f, 56.0f, 248.0f, 116.0f };   // in plate coordinates
 
     private:
@@ -158,10 +184,11 @@ namespace ash::ui
     };
 
     //==========================================================================
-    class AshesEditor : public sk::ui::Editor
+    class AshesEditor : public sk::ui::Editor, private juce::ComponentListener
     {
     public:
         explicit AshesEditor (AshesProcessor& p);
+        ~AshesEditor() override { if (imageHolder != nullptr) imageHolder->removeComponentListener (this); removeComponentListener (this); }
 
     private:
         void tick() override;
@@ -172,7 +199,15 @@ namespace ash::ui
         AshesMap map;
         juce::Component* gear = nullptr;
         sk::ui::TextButton* freezeButton = nullptr;
-        std::array<juce::Component*, 2> pageAnchor {};   // a control on each page of cards: its page repaints the live pictures
+        void showImagePage (bool on);
+        void componentMovedOrResized (juce::Component& c, bool, bool resizedToo) override { if (&c == this && resizedToo) showImagePage (imagePage); }   // (the frame shows every plate control again when it lays them out)
+        // the kit calls onTab only in its other layouts: this window follows the visibility of the AFTERIMAGE page itself
+        void componentVisibilityChanged (juce::Component& c) override { if (&c == imageHolder && c.isVisible() != imagePage) showImagePage (c.isVisible()); }
+        juce::Component* imageHolder = nullptr; bool imagePage = AshesTraits::fx;
+        std::vector<juce::Component*> plateSound, plateImage;   // what stands on the plate with the pages, and with the mirrors
+        sk::ui::TextButton* imageButton = nullptr; sk::ui::TextButton* holdButton = nullptr;
+        sk::ui::Row* rowSlice = nullptr; sk::ui::Row* rowFade = nullptr; sk::ui::Row* rowEchoTime = nullptr; std::array<sk::ui::Row*, 4> echoRows {}; std::array<sk::ui::Row*, 2> playRows {};
+        std::array<juce::Component*, 3> pageAnchor {};   // a control on each page of cards: its page repaints the live pictures
         std::vector<sk::ui::Row*> dimRows;
         sk::ui::Row* rowStretch = nullptr; sk::ui::Row* rowScatter = nullptr;
         sk::ui::Row* rowThread = nullptr; sk::ui::Row* rowCarrier = nullptr; sk::ui::Row* rowGlide = nullptr; sk::ui::Row* rowLikeness = nullptr;

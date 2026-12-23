@@ -46,6 +46,7 @@ Tune from my listening notes:
 - **Pillars** (Anvil, Chantry, Nimbus, Prism, Reckoner, Vane) and **Pillars II** (Fray, Temper, Thud, Vault, Warden): the 2026-12-22 audits, Distance, shimmer level, the auto keys.
 - **Instruments** (Ashes, Carrion, Forged, Gurdy, Pestilence): levels and presets; Ashes' Likeness default; Carrion's five bodies.
 - **Gradient** 0.1.0 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
+- **Afterimage** (Ashes 0.6.0, Ashes FX; `docs/ASHES.md`): Loss, Smear, levels; its worst settings with 6 notes on Play overrun at 96 kHz. The pitch wheel never bent the pages: decide.
 - **Effigy, Scour, Trim, Throng, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings.
 
 Still to build or decide:
@@ -68,6 +69,7 @@ Known and left:
 - Docs in `docs/`: most plugins have `<NAME>.md` (design, API, verdict rules); small ones are in `CANTRIPS.md`, the ones without the kit in `STANDALONES.md`, Pillars II in `CONSOLE2.md`, older books in `NEW_PLUGINS.md`, `BATCH2_PLUGINS.md` and `BATCH4_PLUGINS.md`. Also `KIT.md`, `DAW_SETUP.md` (VST3 categories, descriptions, REAPER and Live tags), `AUDIT_ROOMS.md`. `VERSIONS.md` (versions and changelog) stays at root. The React studio app lives in `web/`.
 - Text size and window size: `sk::kTextScale` (`Common/Source/SkText.h`) and `sk::kDefaultUiScale` scale every window.
 - Plugins live in `plugins/<group>/<Plugin>/` (list the folder for what is in a group); each group has a workflow `Build <group>`. `console` is sold as Pillars (bundle key `console` 206), `console2` as Pillars II (`console2` 207), both 25 USD a plugin. Retired plugins live in `retired/<Plugin>/`, are never built, and some engines there are still included by live plugins (Farcall, Upmix71, Conflagration), so don't delete them.
+- Ashes FX (`plugins/instruments/AshesFX`) is built from `Ashes/Source`: a change there bumps both VERSION files.
 - Each plugin: `plugin.cmake`, `VERSION`, `Source/` with
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`
   (traits), `*Editor.h/.cpp` (UI). Add a plugin: its folder, a line in
