@@ -15,7 +15,7 @@ namespace lot
         kNumParams
     };
 
-    enum Command { cmdPlay = 0, cmdArm, cmdForget, cmdArmChime, cmdArmSparkle, cmdArmShine };
+    enum Command { cmdPlay = 0, cmdArm, cmdForget, cmdArmChime, cmdArmSparkle, cmdArmShine, cmdDisarm };
 
     inline const char* const kKinds[]    = { "Coin", "Gem", "Level Up", "Menu", "Power-Up", "Heal", "Unlock", "Error" };
     inline const char* const kRarities[] = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic" };
@@ -50,43 +50,43 @@ namespace lot
         {
             { "Init", {} },
             { "Coin Pickup",       { { pKind, 0 }, { pRarity, 1 }, { pSpeed, 60 }, { pSparkle, 30 }, { pShimmer, 20 }, { pSub, 0 }, { pChime, 51 }, { pWidth, 80 } } },
-            { "Coin Purse",        { { pKind, 0 }, { pRarity, 3 }, { pSpeed, 45 }, { pSparkle, 60 }, { pShimmer, 35 }, { pChime, 59 }, { pWidth, 115 }, { pRarityBlend, 25 } } },
-            { "Rare Gem",          { { pKind, 1 }, { pRarity, 2 }, { pRoot, 2 }, { pSpeed, 80 }, { pSparkle, 70 }, { pShimmer, 55 }, { pChime, 70 }, { pWidth, 100 }, { pRarityBlend, 20 } } },
-            { "Legendary Drop",    { { pKind, 1 }, { pRarity, 4 }, { pSpeed, 95 }, { pSparkle, 80 }, { pShimmer, 75 }, { pSub, 70 }, { pChime, 78 }, { pWidth, 125 }, { pFlavour, 3 }, { pFlavourAmt, 30 } } },
-            { "Level Up",          { { pKind, 2 }, { pRarity, 3 }, { pSpeed, 85 }, { pChime, 75 }, { pShimmer, 60 }, { pSub, 50 }, { pWidth, 115 }, { pRarityBlend, 30 } } },
-            { "Menu Select",       { { pKind, 3 }, { pRarity, 0 }, { pSpeed, 40 }, { pSparkle, 0 }, { pShimmer, 10 }, { pSub, 0 }, { pChime, 50 }, { pWidth, 60 } } },
-            { "Menu Confirm",      { { pKind, 3 }, { pRarity, 1 }, { pSpeed, 55 }, { pSparkle, 15 }, { pShimmer, 15 }, { pSub, 0 }, { pChime, 31 }, { pWidth, 75 } } },
-            { "Power-Up",          { { pKind, 4 }, { pRarity, 3 }, { pSpeed, 38 }, { pChime, 70 }, { pRetro, 30 }, { pShimmer, 30 }, { pWidth, 115 }, { pRarityBlend, 25 } } },
-            { "Healing Potion",    { { pKind, 5 }, { pRarity, 2 }, { pSpeed, 120 }, { pChime, 70 }, { pSparkle, 45 }, { pShimmer, 70 }, { pSub, 0 }, { pWidth, 100 }, { pRarityBlend, 20 } } },
-            { "Chest Unlock",      { { pKind, 6 }, { pRarity, 3 }, { pSpeed, 90 }, { pSparkle, 65 }, { pShimmer, 60 }, { pSub, 55 }, { pChime, 54 }, { pWidth, 115 }, { pFlavour, 4 }, { pFlavourAmt, 25 }, { pRarityBlend, 30 } } },
-            { "Can't Do That",     { { pKind, 7 }, { pRarity, 1 }, { pSpeed, 90 }, { pSparkle, 0 }, { pShimmer, 5 }, { pSub, 0 }, { pRetro, 25 }, { pChime, 16 }, { pWidth, 75 } } },
-            { "8-Bit Coin",        { { pKind, 0 }, { pRarity, 1 }, { pSpeed, 55 }, { pRetro, 85 }, { pSparkle, 0 }, { pShimmer, 0 }, { pSub, 0 }, { pSeed, 30 }, { pChime, 51 }, { pWidth, 80 } } },
-            { "8-Bit Level Up",    { { pKind, 2 }, { pRarity, 3 }, { pSpeed, 60 }, { pRetro, 80 }, { pSparkle, 0 }, { pShimmer, 10 }, { pSub, 20 }, { pSeed, 35 }, { pChime, 69 }, { pWidth, 115 } } },
-            { "Tiny Blip",         { { pKind, 0 }, { pRarity, 0 }, { pRoot, 5 }, { pSpeed, 28 }, { pSparkle, 0 }, { pShimmer, 0 }, { pSub, 0 }, { pChime, 35 }, { pWidth, 60 } } },
-            { "Gold Hoard",        { { pKind, 0 }, { pRarity, 4 }, { pSpeed, 32 }, { pSparkle, 85 }, { pShimmer, 55 }, { pSub, 40 }, { pWidth, 140 }, { pChime, 63 }, { pFlavour, 4 }, { pFlavourAmt, 30 } } },
-            { "Cursed Coin",       { { pKind, 0 }, { pRarity, 2 }, { pRoot, -7 }, { pSpeed, 130 }, { pSparkle, 10 }, { pShimmer, 25 }, { pSub, 60 }, { pChime, 20 }, { pRetro, 15 }, { pWidth, 100 }, { pFlavour, 1 }, { pFlavourAmt, 50 } } },
-            { "Crystal Shard",     { { pKind, 1 }, { pRarity, 1 }, { pRoot, 7 }, { pSpeed, 50 }, { pChime, 80 }, { pSparkle, 55 }, { pShimmer, 40 }, { pSub, 0 }, { pWidth, 80 } } },
-            { "Dragon Gem",        { { pKind, 1 }, { pRarity, 4 }, { pRoot, -5 }, { pSpeed, 110 }, { pSparkle, 55 }, { pShimmer, 85 }, { pSub, 85 }, { pWidth, 130 }, { pChime, 78 }, { pFlavour, 4 }, { pFlavourAmt, 40 } } },
-            { "Skill Unlocked",    { { pKind, 2 }, { pRarity, 2 }, { pSpeed, 65 }, { pChime, 80 }, { pSparkle, 60 }, { pShimmer, 45 }, { pSub, 20 }, { pWidth, 100 }, { pRarityBlend, 25 } } },
-            { "Mythic Drop",       { { pKind, 1 }, { pRarity, 5 }, { pSpeed, 110 }, { pSparkle, 85 }, { pShimmer, 85 }, { pSub, 85 }, { pChime, 82 }, { pWidth, 135 }, { pFlavour, 3 }, { pFlavourAmt, 50 } } },
-            { "Almost Legendary",  { { pKind, 1 }, { pRarity, 3 }, { pRarityBlend, 80 }, { pSpeed, 95 }, { pSparkle, 75 }, { pShimmer, 70 }, { pSub, 60 }, { pChime, 74 }, { pWidth, 115 } } },
-            { "Cursed Relic",      { { pKind, 1 }, { pRarity, 4 }, { pFlavour, 1 }, { pFlavourAmt, 80 }, { pRoot, -3 }, { pSpeed, 120 }, { pChime, 78 }, { pWidth, 125 } } },
-            { "Corrupted Chest",   { { pKind, 6 }, { pRarity, 3 }, { pFlavour, 2 }, { pFlavourAmt, 70 }, { pChime, 54 }, { pWidth, 115 } } },
-            { "Divine Blessing",   { { pKind, 5 }, { pRarity, 5 }, { pFlavour, 3 }, { pFlavourAmt, 80 }, { pShimmer, 80 }, { pChime, 82 }, { pWidth, 135 } } },
-            { "Ancient Coin",      { { pKind, 0 }, { pRarity, 3 }, { pFlavour, 4 }, { pFlavourAmt, 75 }, { pSpeed, 90 }, { pChime, 59 }, { pWidth, 115 } } },
-            { "Boss Defeated",     { { pKind, 2 }, { pRarity, 4 }, { pRoot, -3 }, { pSpeed, 120 }, { pChime, 70 }, { pSparkle, 70 }, { pShimmer, 80 }, { pSub, 90 }, { pWidth, 125 }, { pFlavour, 3 }, { pFlavourAmt, 35 } } },
-            { "Menu Back",         { { pKind, 3 }, { pRarity, 0 }, { pRoot, -4 }, { pSpeed, 45 }, { pSparkle, 0 }, { pShimmer, 5 }, { pSub, 0 }, { pChime, 40 }, { pWidth, 60 } } },
-            { "Toggle Click",      { { pKind, 3 }, { pRarity, 0 }, { pRoot, 3 }, { pSpeed, 22 }, { pSparkle, 0 }, { pShimmer, 0 }, { pSub, 0 }, { pChime, 25 }, { pRetro, 40 }, { pWidth, 60 } } },
-            { "Speed Boost",       { { pKind, 4 }, { pRarity, 2 }, { pRoot, 4 }, { pSpeed, 24 }, { pChime, 55 }, { pSparkle, 35 }, { pShimmer, 25 }, { pRetro, 15 }, { pWidth, 100 }, { pRarityBlend, 20 } } },
-            { "Shield Up",         { { pKind, 4 }, { pRarity, 3 }, { pRoot, -2 }, { pSpeed, 70 }, { pChime, 65 }, { pSparkle, 20 }, { pShimmer, 70 }, { pSub, 55 }, { pWidth, 115 }, { pFlavour, 3 }, { pFlavourAmt, 30 }, { pRarityBlend, 25 } } },
-            { "Mana Potion",       { { pKind, 5 }, { pRarity, 1 }, { pRoot, 5 }, { pSpeed, 140 }, { pChime, 60 }, { pSparkle, 55 }, { pShimmer, 80 }, { pWidth, 130 } } },
-            { "Full Heal",         { { pKind, 5 }, { pRarity, 4 }, { pSpeed, 100 }, { pChime, 80 }, { pSparkle, 70 }, { pShimmer, 90 }, { pSub, 35 }, { pWidth, 125 }, { pFlavour, 3 }, { pFlavourAmt, 40 } } },
-            { "Lockpick Success",  { { pKind, 6 }, { pRarity, 1 }, { pRoot, 2 }, { pSpeed, 60 }, { pSparkle, 35 }, { pShimmer, 20 }, { pSub, 20 }, { pChime, 46 }, { pWidth, 80 } } },
-            { "Vault Door",        { { pKind, 6 }, { pRarity, 4 }, { pRoot, -7 }, { pSpeed, 140 }, { pSparkle, 45 }, { pShimmer, 55 }, { pSub, 95 }, { pChime, 58 }, { pWidth, 125 }, { pFlavour, 4 }, { pFlavourAmt, 50 } } },
-            { "Access Denied",     { { pKind, 7 }, { pRarity, 2 }, { pRoot, -5 }, { pSpeed, 70 }, { pSparkle, 0 }, { pShimmer, 10 }, { pSub, 40 }, { pRetro, 55 }, { pChime, 20 }, { pWidth, 75 }, { pFlavour, 2 }, { pFlavourAmt, 35 } } },
-            { "Wrong Answer",      { { pKind, 7 }, { pRarity, 0 }, { pRoot, 2 }, { pSpeed, 110 }, { pSparkle, 0 }, { pShimmer, 0 }, { pSub, 15 }, { pChime, 30 }, { pWidth, 60 } } },
-            { "8-Bit Chest",       { { pKind, 6 }, { pRarity, 2 }, { pSpeed, 50 }, { pRetro, 90 }, { pSparkle, 0 }, { pShimmer, 0 }, { pSub, 10 }, { pSeed, 30 }, { pChime, 50 }, { pWidth, 100 } } },
-            { "8-Bit Error",       { { pKind, 7 }, { pRarity, 1 }, { pSpeed, 80 }, { pRetro, 100 }, { pSparkle, 0 }, { pShimmer, 0 }, { pSub, 0 }, { pSeed, 20 }, { pChime, 16 }, { pWidth, 75 } } },
+            { "Coin Purse",        { { pKind, 0 }, { pRarity, 3 }, { pSpeed, 45 }, { pSparkle, 54 }, { pShimmer, 35 }, { pChime, 53 }, { pWidth, 115 }, { pRarityBlend, 25 }, { pSeed, 63 }, { pSub, 31 } } },
+            { "Rare Gem",          { { pKind, 1 }, { pRarity, 2 }, { pRoot, 2 }, { pSpeed, 80 }, { pSparkle, 48 }, { pShimmer, 55 }, { pChime, 48 }, { pWidth, 100 }, { pRarityBlend, 20 }, { pSeed, 48 }, { pSub, 24 } } },
+            { "Legendary Drop",    { { pKind, 1 }, { pRarity, 4 }, { pSpeed, 95 }, { pSparkle, 55 }, { pShimmer, 75 }, { pSub, 49 }, { pChime, 54 }, { pWidth, 125 }, { pFlavour, 3 }, { pFlavourAmt, 30 }, { pSeed, 49 } } },
+            { "Level Up",          { { pKind, 2 }, { pRarity, 3 }, { pSpeed, 85 }, { pChime, 59 }, { pShimmer, 60 }, { pSub, 39 }, { pWidth, 115 }, { pRarityBlend, 30 }, { pSeed, 55 }, { pSparkle, 39 } } },
+            { "Menu Select",       { { pKind, 3 }, { pRarity, 0 }, { pSpeed, 40 }, { pSparkle, 0 }, { pShimmer, 10 }, { pSub, 0 }, { pChime, 60 }, { pWidth, 60 }, { pSeed, 84 } } },
+            { "Menu Confirm",      { { pKind, 3 }, { pRarity, 1 }, { pSpeed, 55 }, { pSparkle, 16 }, { pShimmer, 15 }, { pSub, 0 }, { pChime, 32 }, { pWidth, 75 }, { pSeed, 73 } } },
+            { "Power-Up",          { { pKind, 4 }, { pRarity, 3 }, { pSpeed, 38 }, { pChime, 54 }, { pRetro, 30 }, { pShimmer, 30 }, { pWidth, 115 }, { pRarityBlend, 25 }, { pSeed, 54 }, { pSparkle, 38 }, { pSub, 27 } } },
+            { "Healing Potion",    { { pKind, 5 }, { pRarity, 2 }, { pSpeed, 120 }, { pChime, 57 }, { pSparkle, 36 }, { pShimmer, 70 }, { pSub, 0 }, { pWidth, 100 }, { pRarityBlend, 20 }, { pSeed, 57 } } },
+            { "Chest Unlock",      { { pKind, 6 }, { pRarity, 3 }, { pSpeed, 90 }, { pSparkle, 93 }, { pShimmer, 60 }, { pSub, 79 }, { pChime, 77 }, { pWidth, 115 }, { pFlavour, 4 }, { pFlavourAmt, 25 }, { pRarityBlend, 30 }, { pSeed, 100 } } },
+            { "Can't Do That",     { { pKind, 7 }, { pRarity, 1 }, { pSpeed, 90 }, { pSparkle, 0 }, { pShimmer, 5 }, { pSub, 0 }, { pRetro, 25 }, { pChime, 23 }, { pWidth, 75 }, { pSeed, 100 } } },
+            { "8-Bit Coin",        { { pKind, 0 }, { pRarity, 1 }, { pSpeed, 55 }, { pRetro, 85 }, { pSparkle, 0 }, { pShimmer, 0 }, { pSub, 0 }, { pSeed, 44 }, { pChime, 75 }, { pWidth, 80 } } },
+            { "8-Bit Level Up",    { { pKind, 2 }, { pRarity, 3 }, { pSpeed, 60 }, { pRetro, 80 }, { pSparkle, 0 }, { pShimmer, 10 }, { pSub, 21 }, { pSeed, 37 }, { pChime, 74 }, { pWidth, 115 } } },
+            { "Tiny Blip",         { { pKind, 0 }, { pRarity, 0 }, { pRoot, 5 }, { pSpeed, 28 }, { pSparkle, 0 }, { pShimmer, 0 }, { pSub, 0 }, { pChime, 48 }, { pWidth, 60 }, { pSeed, 97 } } },
+            { "Gold Hoard",        { { pKind, 0 }, { pRarity, 4 }, { pSpeed, 32 }, { pSparkle, 83 }, { pShimmer, 55 }, { pSub, 39 }, { pWidth, 140 }, { pChime, 62 }, { pFlavour, 4 }, { pFlavourAmt, 30 }, { pSeed, 68 } } },
+            { "Cursed Coin",       { { pKind, 0 }, { pRarity, 2 }, { pRoot, -7 }, { pSpeed, 130 }, { pSparkle, 14 }, { pShimmer, 25 }, { pSub, 86 }, { pChime, 29 }, { pRetro, 15 }, { pWidth, 100 }, { pFlavour, 1 }, { pFlavourAmt, 50 }, { pSeed, 100 } } },
+            { "Crystal Shard",     { { pKind, 1 }, { pRarity, 1 }, { pRoot, 7 }, { pSpeed, 50 }, { pChime, 55 }, { pSparkle, 38 }, { pShimmer, 40 }, { pSub, 0 }, { pWidth, 80 }, { pSeed, 48 } } },
+            { "Dragon Gem",        { { pKind, 1 }, { pRarity, 4 }, { pRoot, -5 }, { pSpeed, 110 }, { pSparkle, 54 }, { pShimmer, 85 }, { pSub, 83 }, { pWidth, 130 }, { pChime, 76 }, { pFlavour, 4 }, { pFlavourAmt, 40 }, { pSeed, 68 } } },
+            { "Skill Unlocked",    { { pKind, 2 }, { pRarity, 2 }, { pSpeed, 65 }, { pChime, 55 }, { pSparkle, 41 }, { pShimmer, 45 }, { pSub, 14 }, { pWidth, 100 }, { pRarityBlend, 25 }, { pSeed, 48 } } },
+            { "Mythic Drop",       { { pKind, 1 }, { pRarity, 5 }, { pSpeed, 110 }, { pSparkle, 61 }, { pShimmer, 85 }, { pSub, 61 }, { pChime, 59 }, { pWidth, 135 }, { pFlavour, 3 }, { pFlavourAmt, 50 }, { pSeed, 50 } } },
+            { "Almost Legendary",  { { pKind, 1 }, { pRarity, 3 }, { pRarityBlend, 80 }, { pSpeed, 95 }, { pSparkle, 50 }, { pShimmer, 70 }, { pSub, 40 }, { pChime, 49 }, { pWidth, 115 }, { pSeed, 46 } } },
+            { "Cursed Relic",      { { pKind, 1 }, { pRarity, 4 }, { pFlavour, 1 }, { pFlavourAmt, 80 }, { pRoot, -3 }, { pSpeed, 120 }, { pChime, 100 }, { pWidth, 125 }, { pSeed, 90 }, { pSparkle, 64 }, { pSub, 45 } } },
+            { "Corrupted Chest",   { { pKind, 6 }, { pRarity, 3 }, { pFlavour, 2 }, { pFlavourAmt, 70 }, { pChime, 56 }, { pWidth, 115 }, { pSeed, 72 }, { pSparkle, 52 }, { pSub, 36 } } },
+            { "Divine Blessing",   { { pKind, 5 }, { pRarity, 5 }, { pFlavour, 3 }, { pFlavourAmt, 80 }, { pShimmer, 80 }, { pChime, 79 }, { pWidth, 135 }, { pSeed, 68 }, { pSparkle, 48 }, { pSub, 34 } } },
+            { "Ancient Coin",      { { pKind, 0 }, { pRarity, 3 }, { pFlavour, 4 }, { pFlavourAmt, 75 }, { pSpeed, 90 }, { pChime, 68 }, { pWidth, 115 }, { pSeed, 81 }, { pSparkle, 58 }, { pSub, 40 } } },
+            { "Boss Defeated",     { { pKind, 2 }, { pRarity, 4 }, { pRoot, -3 }, { pSpeed, 120 }, { pChime, 60 }, { pSparkle, 60 }, { pShimmer, 80 }, { pSub, 77 }, { pWidth, 125 }, { pFlavour, 3 }, { pFlavourAmt, 35 }, { pSeed, 60 } } },
+            { "Menu Back",         { { pKind, 3 }, { pRarity, 0 }, { pRoot, -4 }, { pSpeed, 45 }, { pSparkle, 0 }, { pShimmer, 5 }, { pSub, 0 }, { pChime, 54 }, { pWidth, 60 }, { pSeed, 95 } } },
+            { "Toggle Click",      { { pKind, 3 }, { pRarity, 0 }, { pRoot, 3 }, { pSpeed, 22 }, { pSparkle, 0 }, { pShimmer, 0 }, { pSub, 0 }, { pChime, 36 }, { pRetro, 40 }, { pWidth, 60 }, { pSeed, 100 } } },
+            { "Speed Boost",       { { pKind, 4 }, { pRarity, 2 }, { pRoot, 4 }, { pSpeed, 24 }, { pChime, 46 }, { pSparkle, 30 }, { pShimmer, 25 }, { pRetro, 15 }, { pWidth, 100 }, { pRarityBlend, 20 }, { pSeed, 59 }, { pSub, 30 } } },
+            { "Shield Up",         { { pKind, 4 }, { pRarity, 3 }, { pRoot, -2 }, { pSpeed, 70 }, { pChime, 67 }, { pSparkle, 20 }, { pShimmer, 70 }, { pSub, 56 }, { pWidth, 115 }, { pFlavour, 3 }, { pFlavourAmt, 30 }, { pRarityBlend, 25 }, { pSeed, 72 } } },
+            { "Mana Potion",       { { pKind, 5 }, { pRarity, 1 }, { pRoot, 5 }, { pSpeed, 140 }, { pChime, 44 }, { pSparkle, 40 }, { pShimmer, 80 }, { pWidth, 130 }, { pSeed, 51 }, { pSub, 26 } } },
+            { "Full Heal",         { { pKind, 5 }, { pRarity, 4 }, { pSpeed, 100 }, { pChime, 65 }, { pSparkle, 57 }, { pShimmer, 90 }, { pSub, 28 }, { pWidth, 125 }, { pFlavour, 3 }, { pFlavourAmt, 40 }, { pSeed, 57 } } },
+            { "Lockpick Success",  { { pKind, 6 }, { pRarity, 1 }, { pRoot, 2 }, { pSpeed, 60 }, { pSparkle, 39 }, { pShimmer, 20 }, { pSub, 22 }, { pChime, 51 }, { pWidth, 80 }, { pSeed, 78 } } },
+            { "Vault Door",        { { pKind, 6 }, { pRarity, 4 }, { pRoot, -7 }, { pSpeed, 140 }, { pSparkle, 47 }, { pShimmer, 55 }, { pSub, 100 }, { pChime, 61 }, { pWidth, 125 }, { pFlavour, 4 }, { pFlavourAmt, 50 }, { pSeed, 74 } } },
+            { "Access Denied",     { { pKind, 7 }, { pRarity, 2 }, { pRoot, -5 }, { pSpeed, 70 }, { pSparkle, 0 }, { pShimmer, 10 }, { pSub, 51 }, { pRetro, 55 }, { pChime, 26 }, { pWidth, 75 }, { pFlavour, 2 }, { pFlavourAmt, 35 }, { pSeed, 90 } } },
+            { "Wrong Answer",      { { pKind, 7 }, { pRarity, 0 }, { pRoot, 2 }, { pSpeed, 110 }, { pSparkle, 0 }, { pShimmer, 0 }, { pSub, 19 }, { pChime, 37 }, { pWidth, 60 }, { pSeed, 87 } } },
+            { "8-Bit Chest",       { { pKind, 6 }, { pRarity, 2 }, { pSpeed, 50 }, { pRetro, 90 }, { pSparkle, 0 }, { pShimmer, 0 }, { pSub, 16 }, { pSeed, 48 }, { pChime, 81 }, { pWidth, 100 } } },
+            { "8-Bit Error",       { { pKind, 7 }, { pRarity, 1 }, { pSpeed, 80 }, { pRetro, 100 }, { pSparkle, 0 }, { pShimmer, 0 }, { pSub, 0 }, { pSeed, 84 }, { pChime, 67 }, { pWidth, 75 } } },
         };
         return p;
     }
@@ -97,7 +97,7 @@ namespace lot
         switch (p)
         {
             case pKind: return "The note pattern and chime: coin, gem, level up, menu, power-up, heal, unlock or error.";
-            case pRarity: return "Common is a blip; Legendary climbs further, lands on a chord and adds a thump; Mythic is Legendary taken further (a longer ring, more glitter, a heavier thump).";
+            case pRarity: return "Common is a blip; Legendary climbs further, lands on a chord and adds a thump; Mythic lands twice, then its last notes answer an octave up.";
             case pRarityBlend: return "Between two rarities: +100 % is the next one up, -100 % the one below, so 73 % past Epic is nearly Legendary. The notes change halfway; the size, the ring, the glitter and the thump change smoothly.";
             case pFlavour: return "What has touched the loot: Cursed (darker, a slow tremble, a wobbling pitch), Corrupted (crushed, with a stutter of its own sound), Divine (airy, a slow chorus) or Ancient (dull, worn, with dust). Pure leaves it as made.";
             case pFlavourAmt: return "How strongly the Flavour is applied.";

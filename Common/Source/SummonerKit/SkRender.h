@@ -613,8 +613,12 @@ namespace sk::render
 
         DragChip chip;
         Renderer renderer;
+        // opt-in: the render's name when it is not an untouched preset (null = "Custom"), and a sound just loaded counts before the audio thread has it
+        std::function<juce::String()> labelFn;
+        bool latestMemory = false;
 
     private:
+        void readMem (std::vector<float>& a, std::vector<float>& m) { if (latestMemory) detail::readLatest (proc, a, m, 0); else proc.readMemory (a, m); }
         int lastCaptures = -1;
         struct Session { juce::CriticalSection lock; juce::StringArray written, kept; };
 
@@ -623,7 +627,7 @@ namespace sk::render
         void refreshWave()
         {
             std::vector<float> a, m;
-            proc.readMemory (a, m);
+            readMem (a, m);
             hasOwn = m.size() >= 5 && m[2] > 0.0f;
             seconds = hasOwn && m[0] > 0.0f ? m[2] / m[0] : 0.0;
             peaks = hasOwn ? waveformPeaks (a, m, 96) : std::vector<float>();
@@ -651,11 +655,11 @@ namespace sk::render
             for (int i = 0; i < proc.numParams(); ++i) params[(size_t) i] = proc.getParam (i);
             if (tweakParams) tweakParams (params);
             std::vector<float> a, m;
-            proc.readMemory (a, m);
+            readMem (a, m);
             const unsigned int sd = proc.currentSeed();
             const double rate = proc.engineSampleRate() > 1000.0 ? proc.engineSampleRate() : 48000.0;
             const int pi = proc.getPresetIndex();
-            juce::String label = juce::isPositiveAndBelow (pi, proc.numPresets()) && ! proc.presetIsEdited() ? proc.presetName (pi) : juce::String ("Custom");
+            juce::String label = juce::isPositiveAndBelow (pi, proc.numPresets()) && ! proc.presetIsEdited() ? proc.presetName (pi) : (labelFn ? labelFn() : juce::String ("Custom"));
             if (hasOwn) label = soundName() + " - " + label;
             const auto folder = renderFolder (pluginName);
             const auto name = juce::File::createLegalFileName (pluginName + " - " + label + " - " + juce::Time::getCurrentTime().formatted ("%H%M%S")

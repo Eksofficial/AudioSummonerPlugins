@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.3 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.5 | Castbound | 1.21.0 |
 | Matterize | 1.14.4 | Leviathan | 1.14.0 |
-| Warband | 2.4.0 | Loot | 2.11.0 |
+| Warband | 2.4.0 | Loot | 3.0.0 |
 | Beastiary | 1.36.4 | Lich | 3.9.0 |
 | Siegecraft | 2.14.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -107,7 +107,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Pestilence | 0.7.3 |
 | | | Carrion | 0.8.3 |
 | | | Blinkstep | 0.6.0 |
-| | | Crema | 1.1.2 |
+| | | Crema | 2.0.0 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.5.3 |
 | | | Trim | 0.4.2 |
@@ -124,6 +124,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Crema 2.0.0 (2026-12-23): a wide Rite with the three bands in view
+- **The window:** no Cantrip any more, still free and still the pixel machine. The two splits run across the top (drag them); the machine stands on the left with its whole lever, a shelf and a counter; on the right every band has a meter, Up, Down, Level and SOLO; under them Pull, Up, Down, Time, Input, Floor and Output, then PULL A SHOT, LEVEL MATCH and DELTA. The gear went from 20 settings to Stereo Link, Ceiling and Light mode. Lock random is gone from it (nothing in Crema is random).
+- **New, each band's own lines:** drag the red line (louder is pressed) and the amber line (quieter is lifted) on its meter. Defaults -24 and -40 dB are the old fixed lines.
+- Undo and redo (Ctrl/Cmd + Z).
+- **The sound is unchanged:** all 13 presets are bit-identical to 1.1.2 (44.1 to 192 kHz, 7.1, linked and dual). Tests: `tests/t_crema.cpp`.
+- **Kit:** new `SkRiteWide.h`, the wide Rite layout that Loot 3.0.0 started, now shared (plate, level slider, choice strip, undo). Loot uses it too and looks the same to the pixel.
+
+### Loot 3.0.0 (2026-12-23): a wide window with everything on it, undo, sets, and the audit's sound faults
+- **The window:** no ring any more. A strip of the eight Kinds, one Rarity track from Common to Mythic that also holds the Rarity Blend, the card with its notes, four layer rows (level, file name, ARM, LOAD, RESET), Flavour and its Amount, and six dials with Width. This takes back 2.0.0 and 2.2.0, which had put Width, Flavour, Rarity Blend and Reseed in the gear. The gear keeps Light mode, Trigger, Dry Input, Ceiling and Lock random.
+- **Workflow:** undo and redo (settings, take and sounds; Ctrl/Cmd + Z). Drag out all six rarities or eight takes at once, named by sound, Kind and Rarity. A file dropped on a layer goes into that layer. Presets, your own too, leave Trigger, Dry Input and Loot Level as you set them. PLAY always gives the take you drag out; ANOTHER TAKE rolls a new one.
+- **Sound, so old sessions sound a little different:** the built-in tink is in tune with the chime. Mythic lands twice and its last notes answer an octave up. Takes differ slightly in tuning, balance and brightness. Preset levels are evened (from about 24 dB between the quietest and the loudest to about 13, synthetic measure); Init is unchanged.
+- **Sound faults:** Corrupted no longer swallows the first note, its stutter really repeats and follows the take; Thump does not click on a replay; saving during a recording keeps the recording; a sound loaded while the old one rings fades it out and its tail does not return; Ancient's dust ends with the loot; more voices.
+- **Window faults:** ARM is off (and says why) while Lock random is on; a click on a setting's name does nothing; two open Loot windows keep their own colours; a recording made with the window closed, or a file loaded with no audio running, shows its name; the window rests when nothing moves (about 5 % of a core here, was about 26 %).
+- **Kit, all opt-in:** `Spec::keyR`, `gearTip` and `trackOnly`, `Stage::wantsRepaint()` (`SkRite.h`), `OneShot::labelFn` and `latestMemory` (`SkRender.h`). No other plugin changes.
+- Tests: `tests/t_v3.cpp` (44.1 to 192 kHz, stereo, 5.1, 7.1), `t_take.cpp`, `t_rarity.cpp`.
 
 ### Deadfall 0.1.0 (2026-12-23): new plugin, a heavy weight on a spring for kicks, 808s and impacts
 - An instrument (group `instruments`, `docs/DEADFALL.md`). A hammer strikes a weight that hangs from a spring, and the weight's own swing is the note. Magnets brake it (Decay), shove it (Growl, four kinds) and can hold it and let it fall so that it lands on the beat (Fall).
