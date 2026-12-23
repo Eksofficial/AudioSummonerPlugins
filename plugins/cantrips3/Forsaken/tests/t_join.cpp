@@ -29,11 +29,21 @@ int main()
                 CHECK ((int) L.size() <= cut + T + tail + 8, "too long: %s", kEndingNames[e]);
                 CHECK (rms (L, (int) L.size() - 48, (int) L.size()) < 0.001, "%s does not end in silence", kEndingNames[e]);
             }
-            if (sr == 48000.0) printf ("  %-8s level change %.2f dB, brightness %.2f oct (means), worst step %.2f\n", kSoundNames[snd], sl / std::max (1, m), sc / std::max (1, m), ss);
+            if (sr == 48000.0 && snd != sReload) printf ("  %-8s level change %.2f dB, brightness %.2f oct (means), worst step %.2f\n", kSoundNames[snd], sl / std::max (1, m), sc / std::max (1, m), ss);
         }
         if (sr == 48000.0) for (int e = 0; e < kNumEndings; ++e) printf ("  %-10s first 20 ms against the last 20: %.2f dB, %.2f oct\n", kEndingNames[e], eL[e] / eN, eC[e] / eN);
         printf ("%.0f Hz: %d cuts: step worst %.2f; level mean %.2f worst %.2f dB (%d over 3); centroid mean %.2f worst %.2f oct (%d over 0.5)\n", sr, n, worstStep, sumL / n, worstLvl, overL, sumC / n, worstCen, overC);
         CHECK (sumL / n < 1.8, "level"); CHECK (sumC / n < 0.27, "centroid");
+    }
+    {   // the reload, cut where Forsaken itself would cut it (just after each click), where it is dying away fast
+        const double fs = 48000; Voice q; q.prepare (fs); auto d = defaults(); Buf L, R; const St s = makeSound (sReload, fs); const int len = (int) s.L.size();
+        const auto at = findExits (s.L.data(), s.R.data(), len, fs, kMaxPoints); double lv = 0, ce = 0, st = 0, lw = 0; int m = 0;
+        for (int e = 0; e < kNumEndings; ++e) for (float a : at)
+        {
+            const int cut = cutSample (a, len, fs), w = 960; d[pEnding] = (float) e; renderCancel (q, s.L.data(), s.R.data(), len, cut, fs, d.data(), 1, 0, true, L, R);
+            const double dl = std::abs (db (rms (L, cut, cut + w)) - db (rms (L, cut - w, cut))); lv += dl; lw = std::max (lw, dl); ce += std::abs (std::log2 (centroid (L, cut, w, fs) / centroid (L, cut - w, w, fs))); st = std::max ({ st, stepAt (L, cut, fs), stepAt (R, cut, fs) }); ++m;
+        }
+        printf ("reload at its %d own exits, %d cuts: level change %.2f dB (worst %.2f), brightness %.2f oct, worst step %.2f\n", (int) at.size(), m, lv / m, lw, ce / m, st); CHECK (m > 0 && st < 1.6, "reload step");
     }
     {   // 3000 cuts all over five sounds: the first 8 ms never jump further than the sound itself did in the 30 ms before
         const double fs = 48000; Voice q; q.prepare (fs); auto d = defaults(); double worst = 0; int bad = 0; const char* who = "";

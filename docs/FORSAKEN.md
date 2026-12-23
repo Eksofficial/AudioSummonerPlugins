@@ -48,3 +48,4 @@ An ending takes its settings at the cut: moving a dial changes the next one.
 - Stereo and mono: on a 5.1 or 7.1 track only left and right carry sound.
 - The block with the cut costs more than the others (building the Hold): at 96 kHz with 64-sample buffers it can take longer than the block, once per cancel.
 - A cut in near silence has nothing to end.
+- After a short click (a reload cut 45 ms after one of its events) the ending starts about 0.7 octave darker or brighter than the click, because the held moment is the click dying away; level and join hold.
