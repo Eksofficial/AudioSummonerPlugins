@@ -92,7 +92,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Prism | 2.31.1 |
 | | | Vane | 1.24.2 |
 | | | Chantry | 1.30.2 |
-| | | Reckoner | 1.26.2 |
+| | | Reckoner | 1.27.0 |
 | | | Nimbus | 1.23.1 |
 | | | Anvil | 1.19.2 |
 | | | Warden | 1.10.0 |
@@ -123,6 +123,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Reckoner 1.27.0 (2026-12-23): Gale is the LOUD EQ, one MOVES key a node, a graph that shows what you hear
+- **Fault**: the main graph left Gale out, so it drew a flat line while the sound was changed (preset "Loud Gets Bright" at 90 %). It now draws what is heard.
+- **Fault**: turning Gale up on its own flattened your EQ when the sound got loud (+6 dB became 0 dB), because the loud gains start at 0. Turned on in the window, the loud curve is a copy of your EQ, and a node's two gains move together until you shape it on the loud curve.
+- **LOUD EQ** (was Gale), with QUIET and LOUD keys over the main graph: drag the nodes to draw either curve. Both show, with a marker of where the sound is now.
+- **MOVES** on each node, in place of LOUDNESS against DYNAMIC / FOLLOWS: FIXED, WITH LOUDNESS or CHASE. Each says when to use it. While a node chases, its last two cells are Chase Range and Chase Speed.
+- "Dynamic", "Gale", "Calm" and "Gust" are gone from the window, help, manual and presets. The parameter ids are the same; the names a host lists changed. Nine presets have new names, in the same places.
+- HP RES and LP RES are next to the filters; EQ ON, CARVE and CHANNEL have labels; the Fix layer's amount is in LEARN. New 3D plates for the main page.
+- The sound is unchanged: all 59 presets are bit-identical to 1.26.2. The window was driven with real clicks and drags (30 checks, 0 failed).
 
 ### Fault check of the alternative and batch plugins, the Pillars and the instruments (2026-12-23): Conflux 1.23.4, Aether 1.22.3, Vessel 2.12.5, Siegecraft 2.14.3, Conflagration 0.13.4, Loot 2.10.3, Beastiary 1.36.4, Puppeteer 1.10.3, Harbinger 1.24.3, Thud 1.15.1, Anvil 1.19.2, Vane 1.24.2, Fray 1.14.1, Vault 1.15.1, Pestilence 0.7.3, Forged 0.7.3, Carrion 0.8.3, Gurdy 0.7.4, Chantry 1.30.2, Reckoner 1.26.2
 The sound of every preset is bit-identical to the version before, except Gurdy (within 0.04 dB). Numbers are from synthetic sound, offline.

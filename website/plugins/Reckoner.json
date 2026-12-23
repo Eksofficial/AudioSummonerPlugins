@@ -1,6 +1,6 @@
 {
  "name": "Reckoner",
- "tagline": "An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own dynamic amount and threshold, plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 59 presets.",
+ "tagline": "An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own MOVES key (fixed, moving with loudness, or chasing a peak that changes pitch), a Loud EQ (a second curve the EQ slides to when the sound gets loud), plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 59 presets.",
  "stats": [
   [
    "59",
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.25.0",
+   "1.27.0",
    "current version"
   ],
   [
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Reckoner 1.7.0",
+ "caption": "Reckoner 1.27.0",
  "cover": {
   "motif": "wave",
   "seed": 26
@@ -28,7 +28,7 @@
   {
    "title": "What it is",
    "paras": [
-    "An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own dynamic amount and threshold, plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 59 presets."
+    "An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own MOVES key (fixed, moving with loudness, or chasing a peak that changes pitch), a Loud EQ (a second curve the EQ slides to when the sound gets loud), plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 59 presets."
    ]
   },
   {
@@ -66,9 +66,9 @@
       "How narrow a bell is (a higher number is narrower), or how steep a shelf is."
      ],
      [
-      "Low Shelf Dynamic",
+      "Low Shelf Loudness",
       "-100–100 %",
-      "Makes this node dynamic: negative cuts its gain more the louder this band gets (a de-esser or de-mud), positive lifts it. 0 is a plain EQ node."
+      "Moves this node's gain with how loud its own band is: negative cuts more the louder the band gets (a de-esser or de-mud), positive lifts it. 0 is a plain EQ node."
      ],
      [
       "Bell 1–4 Freq",
@@ -86,9 +86,9 @@
       "How narrow a bell is (a higher number is narrower), or how steep a shelf is."
      ],
      [
-      "Bell 1–4 Dynamic",
+      "Bell 1–4 Loudness",
       "-100–100 %",
-      "Makes this node dynamic: negative cuts its gain more the louder this band gets (a de-esser or de-mud), positive lifts it. 0 is a plain EQ node."
+      "Moves this node's gain with how loud its own band is: negative cuts more the louder the band gets (a de-esser or de-mud), positive lifts it. 0 is a plain EQ node."
      ],
      [
       "High Shelf Freq",
@@ -106,9 +106,9 @@
       "How narrow a bell is (a higher number is narrower), or how steep a shelf is."
      ],
      [
-      "High Shelf Dynamic",
+      "High Shelf Loudness",
       "-100–100 %",
-      "Makes this node dynamic: negative cuts its gain more the louder this band gets (a de-esser or de-mud), positive lifts it. 0 is a plain EQ node."
+      "Moves this node's gain with how loud its own band is: negative cuts more the louder the band gets (a de-esser or de-mud), positive lifts it. 0 is a plain EQ node."
      ],
      [
       "High Pass",
@@ -153,7 +153,7 @@
      [
       "Character",
       "0–100 %",
-      "0 listens to the input (smooth, modern, exact). 100 listens to its own output (the feedback of an old compressor: it breathes and punches). In between blends them."
+      "0 listens to the input (smooth, modern, exact). 100 listens to its own output (the feedback of an old compressor: it breathes and punches). In between blends them. The Ratio stays what the dial says, except above about 80, where the highest ratios top out (5:1 at 100)."
      ],
      [
       "Sidechain HP",
@@ -226,9 +226,9 @@
       "What this node is: a bell, a low or high shelf, a notch, or a low cut or high cut (the cuts and the notch have no gain). Click the node on the spectrum to choose."
      ],
      [
-      "Node 1–6 Dynamic Threshold",
+      "Node 1–6 Loud Above",
       "-60–0 dB",
-      "How loud this node's band has to be before its Dynamic amount starts to move it."
+      "How loud this node's own band has to be (dB) before Loudness starts to move its gain."
      ],
      [
       "Pair 1–5 On",
@@ -263,7 +263,7 @@
      [
       "Listen to the Detector",
       "on / off",
-      "Plays what the compressor listens to (after its high-pass and tilt) instead of the sound, to set them by ear."
+      "Plays what the compressor listens to (after its high-pass and tilt) instead of the sound, to set them by ear. With 3 or 4 Bands each band listens to itself, so this plays the sound that goes in."
      ],
      [
       "Carve Attack",
@@ -311,34 +311,34 @@
       "Tilts the analyzer up toward the highs (pink noise looks flat at 3 dB per octave; most music at 4.5). Display only."
      ],
      [
-      "Dynamic Attack",
+      "Loudness Attack",
       "1–100 ms",
-      "How fast a dynamic node moves when its band gets loud."
+      "How fast a node with Loudness moves when its band gets loud. One setting for every node."
      ],
      [
-      "Dynamic Release",
+      "Loudness Release",
       "10–1000 ms",
-      "How fast a dynamic node comes back."
+      "How fast a node with Loudness comes back. One setting for every node."
      ],
      [
-      "Gale",
+      "Loud EQ",
       "0–100 %",
-      "Gale (from Aeolus): how far the EQ may move from its Calm curve (the node gains on the main page) to its Gale curve (the Loud gains N1 to N6) when the sound is loud. 0 is off: Reckoner is a plain EQ, exactly as before. At 50 the loud curve is half-way."
+      "Loud EQ: a second EQ curve for when the sound is loud. The quiet curve is your normal EQ; as the whole sound gets louder, the EQ slides to the loud curve. Use it on sounds that swing between quiet and loud: wind, crowds, engines, long booms. On a steady sound it is just a fixed EQ. 0 is off, 50 goes half-way, 100 goes all the way."
      ],
      [
-      "Calm Level",
+      "Quiet Level",
       "-70–-10 dB",
-      "Calm level: the loudness of the sound (dB, about the last third of a second) at or under which the EQ sits on its Calm curve. Lower it and the EQ starts to move at quieter sounds."
+      "Quiet level: at this loudness (dB, over about the last third of a second) or quieter, the EQ sits on the quiet curve. AUTO LEVELS sets it for you."
      ],
      [
-      "Gale Level",
+      "Loud Level",
       "-50–0 dB",
-      "Gale level: the loudness (dB) at or over which the EQ sits fully on its Gale curve. Between Calm level and Gale level it morphs smoothly (it is always at least 3 dB above Calm level)."
+      "Loud level: at this loudness (dB) or louder, the EQ sits on the loud curve. Between the two levels it slides from one to the other (it is always at least 3 dB above Quiet Level). AUTO LEVELS sets it for you."
      ],
      [
-      "Gust",
+      "Loud EQ Glide",
       "0.05–3 s",
-      "Gust: how slowly the morph follows the level, in seconds. Short follows every hit; long ignores single hits and follows the swell of a whole scene."
+      "Glide: how slowly the Loud EQ follows the level, in seconds. Short follows every hit; long ignores single hits and follows the swell of a whole scene."
      ],
      [
       "High Pass Resonance",
@@ -351,14 +351,14 @@
       "Resonance of the low-pass: 0 is the plain, flat filter; up, it rings at its corner."
      ],
      [
-      "Node 1–6 Gale Gain",
+      "Node 1–6 Loud Gain",
       "-18–18 dB",
-      "Loud gain: where this node's gain goes when the sound is loud (on the Gale curve). The node's own Gain on the main page is where it sits when the sound is quiet. Same as the Calm gain = this node does not move."
+      "Loud gain: this node's gain on the LOUD curve, where it goes when the whole sound is loud. The node's own Gain is where it sits when the sound is quiet. The same as its Gain = this node does not move. It is easier to draw: press LOUD over the main graph and drag the node. A notch and the cuts have no gain, so they do not move."
      ],
      [
       "All Nodes Mode",
       "Add / Absolute",
-      "How the ALL NODES dials act. Add: on top of each node's own setting. Absolute: Q, Dynamic and Dyn Thresh are set to the same value on every node (Gain and Freq always add)."
+      "How the ALL NODES dials act. Add: on top of each node's own setting. Absolute: Q, Loudness and Loud Above are set to the same value on every node (Gain and Freq always add)."
      ],
      [
       "All Nodes Freq",
@@ -376,24 +376,24 @@
       "Makes every node narrower (up) or broader (down). In Absolute mode every node gets this Q (0 is Q 1)."
      ],
      [
-      "All Nodes Dynamic",
+      "All Nodes Loudness",
       "-100–100 %",
-      "Dynamic for every node at once: how far each node's gain moves with the loudness of its band. In Absolute mode every node gets this amount."
+      "Loudness for every node at once: how far each node's gain moves with the loudness of its band. In Absolute mode every node gets this amount."
      ],
      [
-      "All Nodes Threshold",
+      "All Nodes Loud Above",
       "-24–24 dB",
       "How loud a band has to be before its node moves, for every node at once. In Absolute mode every node gets -30 dB plus this."
      ],
      [
       "Fix Layer",
       "on / off",
-      "The Fix layer: cuts that LEARN places on its own (Fix mode) for problems that come and go, and that follow the sound. They are not nodes you edit. Off turns them off; the six nodes are untouched."
+      "The Fix layer: cuts that LEARN places on its own (Fix mode) for problems that come and go. They work only while a band sticks out. They are not nodes you edit. Off turns them off; the six nodes are untouched."
      ],
      [
-      "Fix Dynamic",
+      "Fix Layer Amount",
       "0–100 %",
-      "Dynamic: how much the Fix follows the sound moment to moment. 0 is only the fixed nodes (the average fix). 100 adds the Fix layer's cuts, which work only while a band sticks out and let go when it does not."
+      "Fix layer amount: how deep the Fix layer's own cuts go. 0 leaves only the nodes LEARN placed (the average fix). 100 adds the full cuts, which work only while a band sticks out and let go when it does not."
      ],
      [
       "Fix Layer Mode",
@@ -408,7 +408,7 @@
      [
       "Compressor Bands",
       "1 Band / 3 Bands / 4 Bands",
-      "How many bands the compressor works in. 1 Band is the single compressor on the main page. 3 or 4 Bands split the sound at the crossovers and give every band its own threshold, ratio, attack, release and gain (page 2, MULTIBAND)."
+      "How many bands the compressor works in. 1 Band is the single compressor on the main page. 3 or 4 Bands split the sound at the crossovers and give every band its own threshold, ratio, attack, release and gain (the COMP page). On the main page Ratio, Attack, Release, Side HP and the detector's Tilt are not used then; Threshold moves every band's threshold together (-18 dB leaves them as they are); Knee, Character, Mix, Makeup and Auto still work."
      ],
      [
       "Crossover 1–3",
@@ -446,49 +446,50 @@
       "Raises or lowers the band after the compressor."
      ],
      [
-      "Node 1–6 Follows",
-      "Static / Dynamic",
-      "Static: the node stays at the frequency, gain and Q you set (the main page). Dynamic: the node follows the sound: it moves to the peak (for a cut) or the dip (for a boost) it finds near its place, and its gain and Q move with it, within Range and at Speed. The gain you set is the most it does."
+      "Node 1–6 Chases",
+      "Stays / Chases",
+      "Stays: the node keeps the frequency, gain and Q you set. Chases: the node hunts for the peak (for a cut) or the dip (for a boost) near its place, and its gain and Q move with it, within Chase Range and at Chase Speed. Use it for a ring or a whistle that changes pitch. The gain you set is the most it does. Bell and Notch nodes only."
      ],
      [
-      "Dynamic Range",
+      "Chase Range",
       "0–100 %",
-      "How far a dynamic node may move from the place you set: how far it searches for a peak or a dip (in octaves), and how far its Q may change. Low stays close to its place; high roams."
+      "Chase range: how far a chasing node may move from the place you set: how far it searches for a peak or a dip (in octaves), and how far its Q may change. Low stays close to its place; high roams. One setting for every node that chases."
      ],
      [
-      "Dynamic Speed",
+      "Chase Speed",
       "0–100 %",
-      "How fast a dynamic node follows the sound: low is slow and smooth (about 0.8 s), high is quick (about 40 ms)."
+      "Chase speed: how fast a chasing node moves: low is slow and smooth (about 0.8 s), high is quick (about 40 ms). One setting for every node that chases."
      ],
      [
-      "Learn Makes Nodes Dynamic",
+      "Learn Makes Nodes Chase",
       "on / off",
-      "On: the nodes LEARN places are set to Dynamic, so they follow the sound instead of staying fixed. You can change each node afterwards (the Follows key under the node dials, or on the EXTRAS page)."
+      "On: the nodes LEARN places are set to CHASE, so they hunt the peak or dip instead of staying put. You can change each node afterwards with the MOVES key."
      ]
     ]
    }
   },
   {
-   "title": "New in 1.25.0",
+   "title": "New in 1.27.0",
    "bullets": [
-    "A **MULTIBAND** page: 1, 3 or 4 compressor bands, each with its own Threshold, Ratio, Attack, Release and Gain, and a Solo. 1 Band is the old compressor.",
-    "**AUTO LEVELS** on the Gale page listens for up to 15 seconds and sets **Calm At** and **Gale At**. Multiband has a 1 / 3 / 4 band switch and a SOLO key for each band, and 12 new game presets.",
-    "A new window, the same sound: the spectrum and the chosen node on a glass screen, cards for the compressor, Learn and the filters, and a COMP page for the bands, on rendered 3D plates in both skins. The Fix Timeline survives Lock Randomness.",
-    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+    "**LOUD EQ** (it was called Gale) is now on the main page: press **LOUD EQ**, then **QUIET** or **LOUD**, and drag the nodes to draw each curve. The EQ slides from one to the other as the sound gets louder. Use it on wind, crowds, engines and long booms.",
+    "The loud curve starts as a copy of your EQ, so nothing changes until you shape it. The graph shows both curves and what you hear now.",
+    "Each node has one **MOVES** key: **FIXED** for normal tone shaping, **WITH LOUDNESS** for harshness or mud in the loud parts, **CHASE** for a ring or a whistle that changes pitch.",
+    "The filters' resonance sits next to the filters, and every key on the main page has a label.",
+    "Old sessions, presets and automation keep working and sound the same."
    ]
   },
   {
-   "title": "Presets and version 1.25.0",
+   "title": "Presets and version 1.27.0",
    "paras": [
-    "**59 presets** ship with Reckoner 1.25.0."
+    "**59 presets** ship with Reckoner 1.27.0."
    ],
    "bullets": [
     "Neutral",
     "Clean Low End",
     "Warm Up",
     "Vocal Presence",
-    "De-Harsh (Dynamic)",
-    "De-Mud (Dynamic)",
+    "De-Harsh (Loudness)",
+    "De-Mud (Loudness)",
     "Drum Punch",
     "Multiband Glue",
     "Tame the Lows",
@@ -501,10 +502,10 @@
     "Mid Only Brighten",
     "Side Only Air",
     "Telephone",
-    "Gale: Loud Gets Bright",
-    "Gale: Loud Gets Thin",
-    "Gale: Distance Dulls",
-    "Gale: Wind Rising",
+    "Loud EQ: Bright",
+    "Loud EQ: Thin",
+    "Loud EQ: Distance Dulls",
+    "Loud EQ: Wind Rising",
     "Carve For Voice",
     "Send To Carve",
     "Surround Dialogue",
@@ -516,11 +517,11 @@
     "Carve Sender, Mids",
     "Carve Receiver, Lows",
     "Centre Presence Only",
-    "Quick Dynamic Bell",
+    "Quick Loudness Bell",
     "Hum Notches (50 Hz)",
     "Band Limit (Cut Nodes)",
     "Comp Then EQ Warmth",
-    "EQ Only, Dynamic Air",
+    "EQ Only, Loudness Air",
     "Resonant Radio",
     "Darker Everything"
    ]
@@ -528,12 +529,12 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Reckoner is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.25.0."
+    "Reckoner is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.27.0."
    ]
   }
  ],
  "readme": {
-  "intro": "An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own dynamic amount and threshold, plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 59 presets.",
+  "intro": "An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own MOVES key (fixed, moving with loudness, or chasing a peak that changes pitch), a Loud EQ (a second curve the EQ slides to when the sound gets loud), plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 59 presets.",
   "install": [
    "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
    "Rescan plugins in your DAW."
