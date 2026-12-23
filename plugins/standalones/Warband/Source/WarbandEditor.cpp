@@ -128,7 +128,7 @@ void WtMap::timerCallback()
     }
 
     // Echo: a wave from the hillside, lit by the input as it was one echo ago
-    const float echoAmt = proc.getParam (wb::pEcho) / 100.0f;
+    const float echoAmt = proc.getShown (wb::pEcho) / 100.0f;
     echoPulse = echoAmt * juce::jlimit (0.0f, 1.0f, envAgo (proc.getParam (wb::pEchoTime), false) / inRef);
 
     updateWrap();
@@ -234,7 +234,7 @@ void WtMap::paintWrap (juce::Graphics& g)
     for (float y = 0.0f; y < b.getHeight(); y += 30.0f) g.fillRect (0.0f, y, b.getWidth(), 1.0f);
 
     // the forest all round the field
-    const float forest = proc.getParam (wb::pForest) / 100.0f;
+    const float forest = proc.getShown (wb::pForest) / 100.0f;
     const int trees = (int) (forest * 46.0f);
     juce::Random tr (99);
     for (int i = 0; i < 46; ++i)
@@ -307,11 +307,11 @@ void WtMap::paintWrap (juce::Graphics& g)
     }
 
     // reverb haze round the army
-    const float reverb = proc.getParam (wb::pReverb) / 100.0f;
+    const float reverb = proc.getShown (wb::pReverb) / 100.0f;
     if (haveView && reverb > 0.01f)
     {
         const float a = (0.05f + 0.16f * outNow) * reverb;
-        const float hr = wrapRadius (proc.getParam (wb::pDistance) + proc.getParam (wb::pDepth) * 0.5f) + 60.0f;
+        const float hr = wrapRadius (proc.getShown (wb::pDistance) + proc.getShown (wb::pDepth) * 0.5f) + 60.0f;
         g.setGradientFill (juce::ColourGradient (wt::brass.withAlpha (0.0f), c.x, c.y, wt::brass.withAlpha (a), c.x + hr, c.y, true));
         g.fillEllipse (c.x - hr, c.y - hr, hr * 2.0f, hr * 2.0f);
     }
@@ -355,7 +355,7 @@ void WtMap::paintWrap (juce::Graphics& g)
 
     // distance, straight ahead
     {
-        const float distM = proc.getParam (wb::pDistance);
+        const float distM = proc.getShown (wb::pDistance);
         const float r = wrapRadius (distM);
         g.setColour (wt::text.withAlpha (0.45f));
         const float dash[] = { 4.0f, 4.0f };
@@ -461,7 +461,7 @@ void WtMap::paintFront (juce::Graphics& g)
     for (float y = 0.0f; y < b.getHeight(); y += 30.0f) g.fillRect (0.0f, y, b.getWidth(), 1.0f);
 
     // Tree line (Forest Density)
-    const float forest = proc.getParam (wb::pForest) / 100.0f;
+    const float forest = proc.getShown (wb::pForest) / 100.0f;
     const int trees = (int) (forest * 46.0f);
     juce::Random tr (99);
     for (int i = 0; i < 46; ++i)
@@ -525,7 +525,7 @@ void WtMap::paintFront (juce::Graphics& g)
     }
 
     // Reverb haze over the army
-    const float reverb = proc.getParam (wb::pReverb) / 100.0f;
+    const float reverb = proc.getShown (wb::pReverb) / 100.0f;
     if (count > 0 && reverb > 0.01f)
     {
         const juce::Point<float> c (cxSum / count, cySum / count);
@@ -583,7 +583,7 @@ void WtMap::paintFront (juce::Graphics& g)
     // Distance line and depth bracket
     if (count > 0)
     {
-        const float distM = proc.getParam (wb::pDistance);
+        const float distM = proc.getShown (wb::pDistance);
         g.setColour (wt::text.withAlpha (0.45f));
         const float dash[] = { 4.0f, 4.0f };
         g.drawDashedLine (juce::Line<float> (l.x, l.y - 14.0f, l.x, frontY + 8.0f), dash, 2, 1.0f);
@@ -592,7 +592,7 @@ void WtMap::paintFront (juce::Graphics& g)
         wt::fitText (g, "DISTANCE " + metres (distM), juce::Rectangle<float> (l.x + 8.0f, (l.y + frontY) * 0.5f - 6.0f, 120.0f, 12.0f),
                     juce::Justification::centredLeft);
 
-        const float depthM = proc.getParam (wb::pDepth);
+        const float depthM = proc.getShown (wb::pDepth);
         g.setColour (wt::brass);
         g.fillRect (36.0f, backY, 1.0f, juce::jmax (2.0f, frontY - backY));
         g.fillRect (30.0f, backY, 13.0f, 1.0f);
@@ -959,8 +959,13 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
 
     presetBar.onSelect = [this] (int i)
     {
-        proc.applyPreset (i);
+        proc.applyPreset (i, true);
         presetBar.setState (i, false);
+        // these stay as they are when a preset changes, so say so
+        juce::StringArray kept;
+        if (proc.getParam (wb::pCharge) > 0.5f) kept.add ("Charge " + juce::String (juce::roundToInt (proc.getParam (wb::pCharge))) + " %");
+        if (proc.getParam (wb::pRally) > 0.5f) kept.add ("Rally " + juce::String (juce::roundToInt (proc.getParam (wb::pRally))) + " %");
+        if (! kept.isEmpty()) proc.say (kept.joinIntoString (" and ") + (kept.size() > 1 ? " stay on with every preset" : " stays on with every preset"));
     };
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
 
@@ -1001,6 +1006,10 @@ void WarbandAudioProcessorEditor::timerCallback()
     if (lockRow != nullptr)   lockRow->setDimmed (! chant, "needs Chant");
     if (groupsRow != nullptr) groupsRow->setDimmed (! chant, "needs Chant");
     if (bandSpreadRow != nullptr) bandSpreadRow->setDimmed (proc.getParam (wb::pBands) < 1.5f, "2+ bands");
+
+    const bool roll = proc.recruitCount() > 0;
+    if (recruitsRow != nullptr) recruitsRow->setDimmed (! roll, "no recruits");
+    if (loopToggle != nullptr) loopToggle->setAlpha (roll ? 1.0f : grimoire::dimmed (0.4f));
 
     const int mode = proc.getOutputMode();
     if (lfeRow != nullptr)  lfeRow->setDimmed (mode < 2, "5.1 / 7.1 only");
@@ -1052,53 +1061,50 @@ std::vector<float> WarbandAudioProcessorEditor::snapshot() const
     return v;
 }
 
+// 2.3.0: a step is only what was moved from the window (its gestures, a preset, a space), so host automation neither makes
+// steps nor is taken back with one.
 void WarbandAudioProcessorEditor::trackUndo()
 {
     auto cur = snapshot();
     auto& snap = proc.undoSnap;
     if (snap.size() != cur.size()) snap = cur;
     if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) return;
-    if (juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0) { touchTicks = 30; return; }
-    if (cur != snap)
-    {
-        if (touchTicks > 0)
-        {
-            proc.undoStack.push_back (snap);
-            if (proc.undoStack.size() > 100) proc.undoStack.erase (proc.undoStack.begin());
-            proc.redoStack.clear();
-        }
-        snap = cur;
-    }
-    if (touchTicks > 0) --touchTicks;
+    if (juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0) return;   // a value being typed
+    WarbandAudioProcessor::UndoStep step;
+    for (size_t i = 0; i < cur.size(); ++i)
+        if (proc.touched[i].load() && cur[i] != snap[i]) { step.params.push_back ({ (int) i, snap[i] }); proc.touched[i].store (false); }
+    if (! step.params.empty()) proc.pushUndo (std::move (step));
+    if (cur == snap) { if (++quietTicks > 5) for (auto& t : proc.touched) t.store (false); }   // a gesture that changed nothing
+    else quietTicks = 0;
+    snap = cur;
     undoButton.setEnabled (! proc.undoStack.empty());
     redoButton.setEnabled (! proc.redoStack.empty());
 }
 
 void WarbandAudioProcessorEditor::stepUndo (bool back)
 {
+    trackUndo();                                                      // what was just moved is a step of its own
     auto& from = back ? proc.undoStack : proc.redoStack;
     auto& to = back ? proc.redoStack : proc.undoStack;
     if (from.empty()) return;
-    const auto target = from.back();
+    const auto step = from.back();
     from.pop_back();
-    to.push_back (snapshot());
-    for (int i = 0; i < (int) target.size(); ++i)
-        if (target[(size_t) i] != proc.getParam (i))
-            if (auto* p = proc.apvts.getParameter (wb::paramInfo (i).id))
-            {
-                p->beginChangeGesture();
-                p->setValueNotifyingHost (p->convertTo0to1 (target[(size_t) i]));
-                p->endChangeGesture();
-            }
+    WarbandAudioProcessor::UndoStep reverse;
+    for (const auto& kv : step.params) reverse.params.push_back ({ kv.first, proc.getParam (kv.first) });
+    if (step.roll != nullptr) reverse.roll = proc.rollNow();
+    to.push_back (std::move (reverse));
+    for (const auto& kv : step.params)
+        if (auto* p = proc.apvts.getParameter (wb::paramInfo (kv.first).id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (kv.second));
+            p->endChangeGesture();
+            proc.touched[(size_t) kv.first].store (false);
+        }
+    if (step.roll != nullptr) proc.setRoll (*step.roll);
     proc.undoSnap = snapshot();
-    touchTicks = 0;
     undoButton.setEnabled (! proc.undoStack.empty());
     redoButton.setEnabled (! proc.redoStack.empty());
-}
-
-void WarbandAudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
-{
-    if (e.eventComponent != &undoButton && e.eventComponent != &redoButton) touchTicks = 30;
 }
 
 bool WarbandAudioProcessorEditor::keyPressed (const juce::KeyPress& k)
@@ -1238,21 +1244,12 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
 }
 
 //==============================================================================
-// 2.0: recordings dropped anywhere on the window join the muster roll
-bool WarbandAudioProcessorEditor::isInterestedInFileDrag (const juce::StringArray& files)
-{
-    for (const auto& f : files)
-        if (juce::File (f).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3")) return true;
-    return false;
-}
+// 2.0: recordings dropped anywhere on the window join the muster roll. 2.3.0: a drop on a shield goes to that shield, and a
+// file that can't be read is named instead of being ignored.
+bool WarbandAudioProcessorEditor::isInterestedInFileDrag (const juce::StringArray& files) { return ! files.isEmpty(); }
 
-void WarbandAudioProcessorEditor::filesDropped (const juce::StringArray& files, int, int)
+void WarbandAudioProcessorEditor::filesDropped (const juce::StringArray& files, int x, int y)
 {
     muster.setDropping (false);
-    juce::StringArray audio;
-    for (const auto& f : files)
-        if (juce::File (f).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3")) audio.add (f);
-    if (audio.size() == 1 && proc.freeRecruitSlot() < 0) proc.loadRecruit (-1, juce::File (audio[0]));   // a full roll: the last shield takes it
-    else proc.loadRecruits (audio);
-    muster.refresh();
+    proc.addRecruits (files, dropShield (x, y));
 }

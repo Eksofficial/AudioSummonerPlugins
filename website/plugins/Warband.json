@@ -7,7 +7,7 @@
    "voices"
   ],
   [
-   "51",
+   "64",
    "presets"
   ],
   [
@@ -40,7 +40,7 @@
     "Pick the **War Party** preset, play the track, then change **Army Size** and drag the map up and down to move the army away."
    ],
    "paras": [
-    "On the map (the army from above, you at the bottom) each dot is a voice. Drag up and down for distance, sideways for width, double-click to reset. Tabs: ARMY, VOICES, SPACE, OUTPUT, TONE. With Surround Wrap above 0 in 5.1, 7.1 or binaural, the map shows the army around you."
+    "On the map (the army from above, you at the bottom) each dot is a voice. Drag up and down for distance, sideways for width, double-click to reset. Tabs: ARMY, VOICES, MIX, SPACE, TONE, OUTPUT. With Surround Wrap above 0 in 5.1, 7.1 or binaural, the map shows the army around you."
    ]
   },
   {
@@ -318,7 +318,7 @@
   {
    "title": "Presets and tips",
    "paras": [
-    "**51 factory presets**: Skirmish Band, War Party, Thousand Strong, Giants of the Mountain, Chanting Host, Tavern Crowd, Ghost Army, Orc Horde, Distant Thousands and more; **Init** is the plain default. Click the name for the menu or use the arrows. **Save as new preset…** keeps yours in %APPDATA%\\Audio Summoner\\Presets\\Warband as small files you can copy. Undo and Redo: Ctrl/Cmd + Z (add Shift to redo)."
+    "**64 factory presets**: Skirmish Band, War Party, Thousand Strong, Giants of the Mountain, Chanting Host, Tavern Crowd, Ghost Army, Orc Horde, Distant Thousands and more; **Init** is the plain default. Click the name for the menu or use the arrows. **Save as new preset…** keeps yours in %APPDATA%\\Audio Summoner\\Presets\\Warband as small files you can copy. Undo and Redo: Ctrl/Cmd + Z (add Shift to redo); they cover your own moves, presets and recruits, never automation. Charge and Rally stay as they are when you change preset."
    ],
    "bullets": [
     "Distance does most of the work. Push it past 100 m, then add Echo and a little Murmur.",
@@ -331,17 +331,26 @@
    "bullets": [
     "**Latency:** about 1.5 ms (limiter look-ahead), reported to the host. Tail up to 8 s.",
     "**Channels:** a mono input plays as both channels. Binaural is for stereo outputs. **Bypass** does not click. Every control can be automated.",
-    "**Saved with the project:** settings, preset, random seed (the army returns the same) and window size (70 to 250 %). A Dark | Light switch changes the look.",
+    "**Saved with the project:** settings, preset, random seed (the army returns the same) and window size (70 to 250 %). Recruits are stored inside the project too, so it opens with them on any computer. A Dark | Light switch changes the look.",
     "**Licence:** works fully before activation, but from 45 seconds in the output goes silent for 5 seconds in every 50. Click UNLICENSED - ENTER KEY (bottom left), paste your key (AS-…), click Activate. It is checked offline and saved in %APPDATA%\\Audio Summoner\\License\\keys.txt, shared by all plugins. An everything key also unlocks it; the bundle of six does not.",
     "**Support:** info@audiosummoner.com."
    ]
   },
   {
+   "title": "New in 2.3: the muster roll",
+   "bullets": [
+    "**Click a shield to hear that recruit alone**, over a silent army; click again to stop. Right-click it to replace or dismiss it. Drop a file on a shield to put it there. The line beside the title gives a recruit's full name and length, and says why a file could not be used.",
+    "**Undo brings a recruit back**, and a full roll never overwrites one: a new take waits for a free shield.",
+    "Long files load in the background, so the window never stops, and projects with recruits are much smaller.",
+    "A held shout is one phrase, however long: the recruits no longer fall silent under it after two seconds, and ENLIST takes the whole of it. Adding or removing a recruit while playing crossfades."
+   ]
+  },
+  {
    "title": "New in 2.0: Recruits, Enlist, Rally and Charge",
    "paras": [
-    "Warband 2.0 can build the army out of other voices as well as your own. Drop up to eight recordings (shouts, lines, war cries by other people) on the window: they appear as shields on **THE MUSTER ROLL** under the map, and each soldier takes one of them, still with his own timing, pitch, place and distance. On the map, each soldier wears his recruit's colour.",
+    "Warband 2.0 can build the army out of other voices as well as your own. Drop up to eight recordings (shouts, lines, war cries by other people; WAV, AIFF, FLAC, OGG or MP3, the first 30 seconds of each) on the window: they appear as shields on **THE MUSTER ROLL** under the map, and each soldier takes one of them, still with his own timing, pitch, place and distance. On the map, each soldier wears his recruit's colour.",
     "With **Loop** off, the recruits start their lines each time you start a phrase and follow how loud you are, so the army answers you in many voices. With Loop on, they talk on their own as a crowd that needs no input. **Recruits** sets how much of the army speaks with them; at 0 % everyone is you again.",
-    "**ENLIST** records your next phrase from the track into a free shield: say the line five times in five voices and you have five recruits. **Rally** makes the army grow with your loudness (a whisper brings a handful, a shout the whole host). **Charge** brings the army from where it stands right up to you in one move: automate it for a charge."
+    "**ENLIST** records your next phrase from the track into a free shield, while your host plays: from its first sound to a short pause, up to 12 seconds. Click ENLIST once for each take: five takes in five voices are five recruits. **Rally** makes the army grow with your loudness (a whisper brings a handful, a shout the whole host). **Charge** brings the army from where it stands right up to you in one move: automate it for a charge."
    ]
   },
   {
@@ -361,13 +370,13 @@
   {
    "title": "Dark and Light",
    "paras": [
-    "The window has two looks, Dark and Light. Dark is warm near-black with cream text; Light is warm parchment with dark brown ink. Switch with the Dark | Light switch in the top bar. The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
+    "The window has two looks, Dark and Light. Dark is warm near-black with cream text; Light is warm parchment with dark brown ink. Switch with the Dark | Light switch at the bottom of the window. The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Warband is a paid plugin. It works fully before you activate it, but from 45 seconds in the output goes silent for 5 seconds in every 50. A key removes that pause. Click UNLICENSED - ENTER KEY (bottom left), paste your key (AS-…) and click Activate. It is checked offline and saved for all your Audio Summoner plugins. A free trial is on the Warband page of audiosummoner.com. Version 1.23.3."
+    "Warband is a paid plugin. It works fully before you activate it, but from 45 seconds in the output goes silent for 5 seconds in every 50. A key removes that pause. Click UNLICENSED - ENTER KEY (bottom left), paste your key (AS-…) and click Activate. It is checked offline and saved for all your Audio Summoner plugins. A free trial is on the Warband page of audiosummoner.com. Version 2.3.0."
    ]
   }
  ],
@@ -385,7 +394,7 @@
    "Add Echo and Murmur for a distant host, or Chant Timing for chants."
   ],
   "notes": [
-   "51 factory presets. Your own can be saved and copied between computers.",
+   "64 factory presets. Your own can be saved and copied between computers.",
    "Latency is about 1.5 ms. Surround and binaural modes included.",
    "Needs a licence key to remove the 5 second pause every 50 seconds."
   ]

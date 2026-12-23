@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.7.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.8.4 | Castbound | 1.20.1 |
 | Matterize | 1.14.3 | Leviathan | 1.14.0 |
-| Warband | 2.2.2 | Loot | 2.10.1 |
+| Warband | 2.3.0 | Loot | 2.10.1 |
 | Beastiary | 1.36.3 | Lich | 3.8.1 |
 | Siegecraft | 2.14.2 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -122,6 +122,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.0 | | |
 
 ## Changelog
+
+### Warband 2.3.0 (2026-12-23): the audit's fixes, and a muster roll you can trust
+- **Recruits are never lost**: a full roll refuses new files (it overwrote the eighth) and a take waits for a free shield; Undo brings back a recruit you replaced or dismissed. A drop lands on the shield under the mouse. Click a shield to hear that recruit alone; right-click: hear, replace, dismiss.
+- **No more frozen window**: files are read on a worker thread (nine 30 s files held the window for 4 ms; one alone took 0.5 to 1 s, seven more 3 to 5 s), sample-rate conversion is much faster, and sessions store recruits as FLAC (older sessions still open).
+- **The roll says what happens**: a file that is silent, damaged, unreadable or cut at 30 s, a full roll, "press play" when ENLIST waits with the host stopped, the full name and length of the recruit under the mouse. Recruits and Loop dim while the roll is empty.
+- **A held shout is one phrase**: the phrase detector's noise floor climbed under a steady sound, so after about 2 s the recruits fell silent (-15 to -61 dB) and ENLIST ended its take (a 13 s sound gave 1.9 s, now the full 12 s). Clicking RECORDING ends the take.
+- **ENLIST records before the Pre EQ** (a take was equalised twice).
+- **Undo** holds only what you moved in the window: automation of Charge no longer fills it. The map's distances, forest, echo and reverb follow Charge.
+- **Smoother**: adding or removing a recruit while playing crossfades and the others play on; Loop and Velvet Spread switch without a click; Timing, Distance and Charge moves glide every sample. Lock Randomness now repeats exactly in 5.1, 7.1 and headphones too (`sk::Spatial::reset()`, new, used by no other plugin). Short recruits loop from their start; files with more than two channels are read whole.
+- Presets sound the same: all 64 are bit for bit those of 2.2.2 (offline, synthetic signals). New test `t_roll.cpp`. Keyboard and screen-reader names for the roll, the sliders and the switches. The manual is corrected (64 presets, the MIX tab, the Dark | Light switch).
 
 ### Thud 1.15.0 and Warden 1.10.0 (2026-12-22): decisions after the Pillars II audit
 - **Warden**: a preset sets the Ceiling too, so Impact Guard (-0.5), Streaming Master (-1.5) and Transparent Ceiling (-0.3) do what they are named for. A preset that names no Ceiling puts it back to -1 dB. Saved sessions keep theirs.
