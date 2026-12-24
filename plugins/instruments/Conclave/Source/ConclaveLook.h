@@ -23,6 +23,7 @@ namespace cnc::ui
     Str srcName (int source); Str srcShort (int source);
     juce::Font plex (float px, int weight = 0);                                            // 0 regular, 1 medium, 2 semibold; px = em size
     juce::Font mono (float px);                                                             // every number
+    juce::Font serif (float px); juce::Font named (const Str&, float room, float px = 13);
     juce::Font fell (float px);                                                             // the Conclave name and the page titles, nothing else
 
     // ---- drawing
@@ -146,7 +147,8 @@ namespace cnc::ui
         bool wasTouched = false; float from = 0, wasN = -1, wasL = 0, wheelSum = 0; int wasRows = 0, depthRow = -1, clicks = 0; bool dragging = false, moved = false;
     };
     struct Slim : ValueCtl { using ValueCtl::ValueCtl; void paint (G&) override; };      // a macro in the strip: name left, value right, a thin line for how far it is up
-    struct Knob : ValueCtl { using ValueCtl::ValueCtl; float rad = 22; bool side = false; void tick() override; P2 mid() const { return { side ? 9 + rad : (float) getWidth() * 0.5f, 8 + rad }; } void paint (G&) override; R valueArea() const override; };
+    struct Knob : ValueCtl { using ValueCtl::ValueCtl; float rad = 22; bool side = false; void tick() override; bool inside() const { return ! side && rad >= 17; } P2 mid() const { return { side ? 9 + rad : (float) getWidth() * 0.5f, (inside() ? 13 : 8) + rad }; }      // inside: the number stands in the ring
+        void paint (G&) override; R valueArea() const override; };
     struct Quiet : ValueCtl { using ValueCtl::ValueCtl; bool last = false; void paint (G&) override; };
     struct Num : ValueCtl { using ValueCtl::ValueCtl; void paint (G&) override; };       // one line: caption left, value right
     struct Slider : ValueCtl { using ValueCtl::ValueCtl; bool number = false; void paint (G&) override; void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; };
@@ -166,10 +168,9 @@ namespace cnc::ui
         void paint (G&) override; void tick() override { if (get() != was) { was = get(); repaint(); } } void mouseUp (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu() || ! getLocalBounds().contains (e.getPosition())) return; set (! get()); h.remake(); repaint(); } bool keyPressed (const juce::KeyPress& k) override { if (! k.isKeyCode (juce::KeyPress::returnKey)) return false; set (! get()); h.remake(); repaint(); return true; }
     };
     // one of a list: a box with an arrow, wheel and small step arrows
-    // ---- one material for every surface, lit from the top left. Each size is drawn once and kept as an image.
-    // Plate: a raised panel. Key: a raised button or the chosen segment. Down: a key pushed in. Tray: a recess for fields, sliders, segments. Glass: the frame a display lies under (its middle is clear).
-    // Cap: a dial in its well; rings: how many modulation grooves lie round it (a plate: 1 with the shadow it casts)
-    enum class Face { plate, key, down, tray, glass, cap };
+    // ---- one material for every surface, the family's (docs/design-system, SkRite2.h). Plate: a panel. Key: a button. Down: a key pushed in. Tray: fields, sliders, segments. Glass: the rim of a display.
+    enum class Face { plate, key, down, tray, glass };
+    void chosen (G&, R, Col, float corner); Col litCol (Col fill); Col litInk (Col);      // the lit outline of what is chosen; fill `sel` means the accent
     void face (G&, R, Face, float corner, Col body, Col around = {}, int rings = 0); void cap (G&, P2 middle, float radius, int rings, float strength = 1);
     // A small curve as light, quieter than the main displays: the moving point leaves a trail along the line, and `flash` relights all of it.
     struct Glim

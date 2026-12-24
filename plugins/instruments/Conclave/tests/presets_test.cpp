@@ -11,6 +11,17 @@
 //   ties   how much is missed when they are muted: the mean difference of the picture in time and frequency, dB. Under 2.5 a tie does not matter
 //   low, high   loudness an octave down and up, against the sound itself.   soft: at velocity 40
 //   macros the difference each makes at 100 %
+// Then a second line, for sounds that are held (Ambiences, Textures, Drones, Pads), played from keys (Basses, Keys, and Drones and Pads too) and risers:
+//   steady  the quietest and the loudest 3 s of 32 s held, against the preset's own loudness; drift: the last ten seconds against the first
+//   again   how alike the most alike two passages of 6 s are, 1 to 24 s apart: their difference over the usual one. Under 0.45 it repeats.  moves: the usual one, dB
+//   end     seconds from letting go until it is 40 dB down
+//   cents   the largest error of tuning over the keys (24 to 60 for basses, 36 to 72 else)    second: the same for a second note played over the first
+//   chord   peak, how much louder than one note, and CPU, of four notes (two in basses)       wheel: the difference it makes at the top
+//   arrives when the loudest 0.1 s of a riser comes, in parts of its gesture, and how far it stands above the 0.3 s before it
+// Then a line about how alive it is:
+//   repeat  the difference between the first and the second time the same note is played, dB: 0 is a machine. Under 1.0 is counted at the end
+//   top     energy above 10 kHz against the whole, dB
+//   even    even harmonics (2 to 10) against odd ones (3 to 11), dB, for sounds with a pitch: a saw -2.6 or so, symmetrical bends push it down
 #include "../Source/ConclaveVary.h"
 #include "../Source/ConclavePresets.h"
 #include <ctime>
@@ -28,7 +39,7 @@ static std::string str (const char* f, double a) { char b[48]; std::snprintf (b,
 struct Picture { int columns = 0; std::vector<float> db; double centre = 0; };
 static void fft (std::vector<double>& re, std::vector<double>& im)
 {
-    const int N = (int) re.size(); for (int i = 1, j = 0; i < N; ++i) { int b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) std::swap (re[(size_t) i], re[(size_t) j]); }
+    const int N = (int) re.size(); for (int i = 1, j = 0; i < N; ++i) { int b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { std::swap (re[(size_t) i], re[(size_t) j]); std::swap (im[(size_t) i], im[(size_t) j]); } }
     for (int len = 2; len <= N; len <<= 1) { const double an = -6.283185307179586 / len, wr = std::cos (an), wi = std::sin (an); for (int i = 0; i < N; i += len) { double cr = 1, ci = 0; for (int k = 0; k < len / 2; ++k) { const auto p = (size_t) (i + k), q = (size_t) (i + k + len / 2); const double x = re[q] * cr - im[q] * ci, y = re[q] * ci + im[q] * cr; re[q] = re[p] - x; im[q] = im[p] - y; re[p] += x; im[p] += y; const double t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } }
 }
 static Picture picture (const Clip& c, int bands = 32, int hop = 2205, double most = 8)
@@ -65,13 +76,61 @@ static void png (const std::string& path, int W, int H, const std::vector<std::u
 
 struct Result
 {
-    std::string name, flags, macros; int kind = 0, index = 0; float lufs = 0, peak = 0, limited = 0, length = 0, centre = 0, cpu = 0, ties = 0, low = 0, high = 0, soft = 0, main = 0; vary::Features f; Picture small; std::set<std::string> engines, kinds, filters, effects, models; int numTies = 0, layers = 0;
+    std::string name, flags, macros, more; float repeat = 0, top = 0, even = 99; int kind = 0, index = 0; float lufs = 0, peak = 0, limited = 0, length = 0, centre = 0, cpu = 0, ties = 0, low = 0, high = 0, soft = 0, main = 0; vary::Features f; Picture small; std::set<std::string> engines, kinds, filters, effects, models; int numTies = 0, layers = 0;
     void flag (const std::string& s) { flags += (flags.empty() ? "" : "; ") + s; }
 };
 static Sound soundOf (const factory::Preset& p) { Sound s = vary::plain(); for (int i = 0; i < kNumParams; ++i) s.host[(size_t) i] = p.host[(size_t) i]; s.st = p.st; return s; }
 static bool heldKind (int k) { return k == 3 || k == 6 || k == 9 || k == 10 || k == 11; }
 static float loud (const vary::Level& v, int kind, double seconds) { return heldKind (kind) && seconds >= 3 ? v.lufs : v.moment; }
 static vary::Score play (const factory::Preset& p, int shift, int vel) { const auto& g = p.st.gesture; const bool once = g.on && g.ends == 0; auto s = vary::Score::notes ({ std::max (0, std::min (127, g.note + shift)) }, once ? 0.08 : g.on ? std::max (p.hold, g.seconds) : p.hold, vel, 14); s.length = std::max (s.length, once ? (double) g.seconds : 0.0); return s; }
+
+static float burst (const Clip& c) { float m = -120; const auto w = (size_t) (0.1 * c.sr); for (size_t i = 0; i == 0 || i + w <= std::min (c.size(), (size_t) (8 * c.sr)); i += w / 2) m = std::max (m, vary::measure (c, i, i + w).moment); return m; }
+
+// ---- what sustained, played and rising sounds need
+static double centsOff (const Clip& c, double from, double hz)      // weighted by loudness over the harmonics (and the octaves below); 999: nothing in tune is heard there
+{
+    const int N = 65536; std::vector<double> re ((size_t) N), im ((size_t) N); const auto a = (size_t) (from * c.sr); for (int i = 0; i < N; ++i) { const auto k = a + (size_t) i; const double w = 0.5 - 0.5 * std::cos (6.283185307 * i / N); re[(size_t) i] = k < c.size() ? w * (c.ch[0][k] + c.ch[1][k]) : 0; im[(size_t) i] = k < c.size() ? w * (c.ch[0][k] - c.ch[1][k]) : 0; } fft (re, im);
+    auto mag = [&] (int k) { return std::sqrt (re[(size_t) k] * re[(size_t) k] + im[(size_t) k] * im[(size_t) k] + re[(size_t) (N - k)] * re[(size_t) (N - k)] + im[(size_t) (N - k)] * im[(size_t) (N - k)]); }; double top = 0; for (int k = 20; k < N / 6; ++k) top = std::max (top, mag (k)); double sum = 0, w = 0;
+    for (double h : { 0.25, 0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0 })
+    {
+        const double at = hz * h * N / c.sr, reach = std::max (2.5, at * 0.03); if (at < 20 || at > N / 6) continue; int best = 0; double m = 0, near = 0; int cnt = 0; for (int k = (int) (at - reach); k <= (int) (at + reach); ++k) { const double x = mag (k); if (x > m) { m = x; best = k; } } for (int k = (int) (at - 4 * reach); k <= (int) (at + 4 * reach); ++k) if (std::abs (k - best) > 4) { near += mag (k); ++cnt; } near /= std::max (1, cnt);
+        if (m < 0.03 * top || m < 6 * near) continue; double x = 0, y = 0; for (int k = best - 3; k <= best + 3; ++k) { const double q = mag (k); x += q * q * k; y += q * q; } sum += m * 1200 * std::log2 (x / y / at); w += m;
+    }
+    return w > 0 ? sum / w : 999;
+}
+static void further (vary::Renderer& r, const factory::Preset& p, const Sound& s, Result& o)
+{
+    const vary::Setup u; Clip c, d; const int k = p.kind; auto say = [&] (const char* f, double a, double b = 0) { char q[96]; std::snprintf (q, sizeof q, f, a, b); o.more += q; };
+    if (k == 6 || k == 9 || k == 10 || k == 11)
+    {
+        const double held = 32; r.render (s, vary::Score::notes ({ p.st.gesture.note }, held, 100, 20), u, c); const auto sr = (size_t) c.sr; float lo = 99, hi = -99, first = 0, last = 0; for (size_t t = 3; t + 3 <= (size_t) held; ++t) { const float v = vary::measure (c, t * sr, (t + 3) * sr).lufs; lo = std::min (lo, v); hi = std::max (hi, v); } first = vary::measure (c, 3 * sr, 13 * sr).lufs; { double a = 0, b = 0; for (int t = 0; t < 7; ++t) { a += std::pow (10, vary::measure (c, (size_t) (3 + t) * sr, (size_t) (6 + t) * sr).lufs / 10); b += std::pow (10, vary::measure (c, (size_t) (22 + t) * sr, (size_t) (25 + t) * sr).lufs / 10); } first = (float) (10 * std::log10 (a)); last = (float) (10 * std::log10 (b)); }
+        say ("  steady %+.1f %+.1f", lo - o.lufs, hi - o.lufs); say (" drift %+.1f", last - first); if (hi - o.lufs > 4) o.flag ("louder later " + str ("%+.1f", hi - o.lufs)); if (lo - o.lufs < -10) o.flag ("falls away while held " + str ("%.1f", lo - o.lufs)); if (std::fabs (last - first) > 4) o.flag ("drifts " + str ("%+.1f", last - first));
+        const auto pic = picture (c, 32, 4800, held); const int from = 30, len = 60; std::vector<float> all; float least = 99; double at = 0; float top = -120; for (float x : pic.db) top = std::max (top, x);
+        for (int a = from; a + len < pic.columns; a += 20) for (int lag = 10; lag <= 240 && a + lag + len <= pic.columns; ++lag) { double q = 0, w = 0; for (int t = 0; t < len; t += 1) for (int b = 0; b < 32; ++b) { const float x = std::max (top - 45, pic.db[(size_t) ((a + t) * 32 + b)]), y = std::max (top - 45, pic.db[(size_t) ((a + lag + t) * 32 + b)]), h = std::max (x, y) - top + 45; q += h * std::fabs (x - y); w += h; } const float v = (float) (q / std::max (1e-9, w)); all.push_back (v); if (v < least) { least = v; at = lag * 0.1; } }
+        std::nth_element (all.begin(), all.begin() + (long) all.size() / 2, all.end()); const float usual = all[all.size() / 2]; say (" again %.2f moves %.1f", least / std::max (0.01f, usual), usual); if (least < 0.45f * usual) o.flag ("repeats after " + str ("%.1f s", at)); if (usual < 1.2f) o.flag ("hardly moves");
+        const float before = vary::measure (c, (size_t) (31.6 * (double) sr), (size_t) held * sr).moment; double gone = 20; float after = -99; for (double t = held; t + 0.2 < c.seconds(); t += 0.05) { const float v = burst (c.size() ? [&] { Clip e; e.sr = c.sr; for (const auto& h : c.ch) e.ch.emplace_back (h.begin() + (long) (t * c.sr), h.begin() + (long) ((t + 0.2) * c.sr)); return e; }() : c); if (t < held + 0.06 && t > held + 0.04) after = v; if (v < before - 40) { gone = t - held; break; } } if (gone == 20 && c.seconds() < held + 19.5) gone = c.seconds() - held; say (" end %.1f", gone); if (gone < 0.25) o.flag ("breaks off"); if (gone > 14) o.flag ("rings on for too long"); (void) after;
+    }
+    if (k >= 10)
+    {
+        const bool bass = k == 12; double worst = 0; int none = 0; const double when = k == 13 ? 0.12 : k == 12 ? 0.4 : 2; const double len = when + 1.5; for (int n = bass ? 24 : 36; n <= (bass ? 60 : 72); n += 12) for (int up : { 0, 7 }) { r.render (s, vary::Score::notes ({ n + up }, len, 100, 0.2), u, d); const double q = centsOff (d, when, 440 * std::exp2 ((n + up - 69) / 12.0)); if (q > 900) ++none; else if (std::fabs (q) > std::fabs (worst)) worst = q; } say (" cents %+.1f", worst); if (none > 0) o.flag (str ("no pitch at %.0f of 8 keys", none)); if (std::fabs (worst) > 10) o.flag ("out of tune " + str ("%+.0f ct", worst));
+        const int n0 = p.st.gesture.note - (bass ? 12 : 0); { vary::Score q; q.ev = { { 0, 1, 1, n0, 100 }, { 0.8, 1, 1, n0 + 5, 100 }, { 0.9, 2, 1, n0, 0 }, { 3.0, 2, 1, n0 + 5, 0 } }; q.length = 3; q.tail = 0.2; q.sort(); r.render (s, q, u, d); const double x = centsOff (d, 1.5, 440 * std::exp2 ((n0 + 5 - 69) / 12.0)); say (" second %+.1f", x); if (std::fabs (x) > 12) o.flag ("second note " + str ("%+.0f ct", x)); }
+        const auto chord = bass ? std::vector<int> { n0, n0 + 7 } : std::vector<int> { n0, n0 + 7, n0 + 12, n0 + 16 }; const double hold = std::max (3.0, (double) p.hold); r.render (s, vary::Score::notes (chord, hold, 100, 6), u, d); const double t0 = cpuNow(); r.render (s, vary::Score::notes (chord, hold, 100, 6), u, d); const double cpu = 100 * (cpuNow() - t0) / std::max (0.1, d.seconds()); const auto v = vary::measure (d); const float by = loud (v, k, d.seconds()) - o.lufs; say (" chord %.1f %+.1f", v.peak, by); say (" CPU %.0f", cpu); if (v.peak > -1) o.flag ("chord peaks at " + str ("%.1f", v.peak)); if (cpu > 60) o.flag ("chord CPU " + str ("%.0f %%", cpu)); if (by > 9 || by < -2) o.flag ("chord " + str ("%+.1f dB", by));
+        { auto q = play (p, 0, 100); r.render (s, q, u, c); q.ev.push_back ({ 0, 4, 1, 1, 127 }); q.sort(); r.render (s, q, u, d); const float x = differ (picture (c), picture (d)); say (" wheel %.1f", x); if (x < 1.5f) o.flag ("the wheel does nothing"); }
+    }
+    if (k == 8)
+    {
+        r.render (s, play (p, 0, 100), u, c); const auto w = (size_t) (0.1 * c.sr); size_t at = 0; float top = -99; for (size_t i = 0; i + w <= c.size(); i += w / 4) { const float v = vary::measure (c, i, i + w).moment; if (v > top) { top = v; at = i; } } const auto b = (size_t) (0.4 * c.sr); const float under = at > b ? vary::measure (c, at - b, at - w).moment : -60; const double part = (double) at / c.sr / p.st.gesture.seconds; say ("  arrives %.2f %+.1f dB", part, top - under); if (top - under < 3) o.flag ("the arrival does not hit " + str ("%+.1f", top - under)); if (part < 0.5) o.flag ("arrives early " + str ("%.2f", part));
+    }
+}
+
+static void alive (vary::Renderer& r, const factory::Preset& p, const Sound& s, const Clip& c, Result& o)
+{
+    auto q = play (p, 0, 100); const double again = std::ceil ((c.seconds() + 0.1) * 48000 / 2205) * 2205 / 48000; const auto first = q.ev; for (auto e : first) { e.at += again; q.ev.push_back (e); } q.sort(); q.length += again; Clip d, a, b; r.render (s, q, {}, d); const auto n = (size_t) (again * d.sr); a.sr = b.sr = d.sr;
+    for (const auto& h : d.ch) { a.ch.emplace_back (h.begin(), h.begin() + (long) std::min (n, h.size())); b.ch.emplace_back (h.begin() + (long) std::min (n, h.size()), h.end()); } o.repeat = b.size() > 0 ? differ (picture (a), picture (b)) : 0;
+    const int N = 16384; std::vector<double> pw ((size_t) N / 2, 0.0); for (int at = 0; at == 0 || at + N / 2 < (int) std::min (c.size(), (size_t) (8 * c.sr)); at += N / 2) { std::vector<double> re ((size_t) N), im ((size_t) N); for (int i = 0; i < N; ++i) if ((size_t) (at + i) < c.size()) { const double w = 0.5 - 0.5 * std::cos (6.283185307 * i / N); re[(size_t) i] = w * c.ch[0][(size_t) (at + i)]; im[(size_t) i] = w * c.ch[1][(size_t) (at + i)]; } fft (re, im); for (int k = 1; k < N / 2; ++k) pw[(size_t) k] += re[(size_t) k] * re[(size_t) k] + im[(size_t) k] * im[(size_t) k] + re[(size_t) (N - k)] * re[(size_t) (N - k)] + im[(size_t) (N - k)] * im[(size_t) (N - k)]; }
+    double hi = 1e-20, all = 1e-20; for (int k = 7; k < N / 2; ++k) { all += pw[(size_t) k]; if (k * c.sr / N > 10000) hi += pw[(size_t) k]; } o.top = (float) (10 * std::log10 (hi / all));
+    int best = 7; for (int k = 7; k < N / 8; ++k) if (pw[(size_t) k] > pw[(size_t) best]) best = k; double f = best * c.sr / N; const double key = 440 * std::exp2 ((p.st.gesture.note - 69) / 12.0), oct = std::round (std::log2 (f / key)); if (std::fabs (1200 * std::log2 (f / key) - 1200 * oct) < 60 && oct < 2) { f = key * std::exp2 (oct); double e = 1e-20, d2 = 1e-20; for (int h = 2; h <= 11; ++h) { const int m = (int) std::lrint (f * h * N / c.sr), w = std::max (2, m / 80); for (int k = m - w; k <= m + w && k < N / 2; ++k) (h % 2 ? d2 : e) += pw[(size_t) k]; } o.even = (float) (10 * std::log10 (e / d2)); }
+}
 
 static void check (vary::Renderer& r, const factory::Preset& p, Result& o, bool quick, const std::string& clips)
 {
@@ -93,12 +152,14 @@ static void check (vary::Renderer& r, const factory::Preset& p, Result& o, bool 
     { r.render (s, play (p, 0, 40), u, d); o.soft = loud (vary::measure (d), p.kind, d.seconds()) - o.lufs; if (o.soft > -2.5f && differ (pic, picture (d)) < 3) o.flag ("velocity hardly matters"); }
     for (int up : { -12, 12 }) { const bool ok = r.render (s, play (p, up, 100), u, d); const float v = ok ? vary::measure (d).moment - lv.moment : -99; (up < 0 ? o.low : o.high) = v; if (v < -10 || v > 6) o.flag ((up < 0 ? "octave down " : "octave up ") + str ("%+.0f dB", v)); if (d.seconds() > 13.9 + play (p, up, 100).length) o.flag ("stuck tail at another key"); }
     if (quick) return;
+    alive (r, p, s, c, o); o.more += str ("  repeat %.1f", o.repeat) + str (" top %.0f", o.top) + (o.even < 90 ? str (" even %+.0f", o.even) : std::string (" even -"));
     if (o.numTies > 0) { Sound q = s; for (int k = 0; k < kTies; ++k) q.st.set (tieS (k, zMute), 1); r.render (q, play (p, 0, 100), u, d); o.ties = differ (pic, picture (d)); }
     for (int m = 0; m < 8; ++m)
     {
         Sound q = s; q.host[(size_t) (pMacros + m)] = 100; const std::string n (p.st.macroName[(size_t) m].data()); if (! r.render (q, play (p, 0, 100), u, d)) { o.flag (n + " NOT FINITE"); continue; } const auto v = vary::measure (d); const float by = loud (v, p.kind, d.seconds()) - o.lufs, x = differ (pic, picture (d)); o.macros += " " + str ("%.0f", x);
         if (by > 6) o.flag (n + str (" %+.0f dB", by)); if (by < -12) o.flag (n + str (" %.0f dB", by)); if (x < 1.5f) o.flag (n + " does little" + str (" (%.1f)", x)); if (d.seconds() > 13.9 + play (p, 0, 100).length) o.flag (n + ": stuck tail");
     }
+    further (r, p, s, o);
 }
 
 static std::string calibrate (vary::Renderer& r, const factory::Preset& p, float& gain)      // the Main (up to 8 dB) and Effects output (the rest) that bring it to -18
@@ -108,7 +169,6 @@ static std::string calibrate (vary::Renderer& r, const factory::Preset& p, float
     return str ("%.1f", s.host[(size_t) pMain]) + (gain > 8 ? str (" %.1f", s.host[(size_t) pFxOut]) : std::string());
 }
 
-static float burst (const Clip& c) { float m = -120; const auto w = (size_t) (0.1 * c.sr); for (size_t i = 0; i == 0 || i + w <= std::min (c.size(), (size_t) (8 * c.sr)); i += w / 2) m = std::max (m, vary::measure (c, i, i + w).moment); return m; }
 static std::vector<std::string> layerNames (const std::string& block) { std::vector<std::string> o; for (size_t i = 0; (i = block.find ("\nlayer ", i)) != std::string::npos; ++i) o.push_back (block.substr (i + 7, block.find (':', i) - i - 7)); return o; }
 static Sound alone (const Sound& s, int l) { Sound q = s; for (int k = 0; k < kLayers; ++k) q.host[(size_t) layerP (k, lMute)] = k != l; return q; }
 static std::vector<std::pair<int, std::string>> gText;      // kind and text of every preset
@@ -167,13 +227,14 @@ int main (int n, char** a)
     Result all; auto range = [&] (const char* what, auto get) { float lo = 1e9f, hi = -1e9f; for (const auto& r : res) { lo = std::min (lo, get (r)); hi = std::max (hi, get (r)); } std::printf ("  %s %.1f to %.1f", what, lo, hi); }; int missed = 0, used = 0;
     for (const auto& r : res)
     {
-        if (verbose || ! r.flags.empty()) std::printf ("%-18s %6.1f %6.1f %4.1f %5.1f %6.0f %4.0f %5.1f %+5.0f %+5.0f %+5.0f %s%s%s\n", r.name.c_str(), r.lufs, r.peak, r.limited, r.length, r.centre, r.cpu, r.ties, r.low, r.high, r.soft, r.macros.c_str(), r.flags.empty() ? "" : "   << ", r.flags.c_str());
+        if (verbose || ! r.flags.empty()) std::printf ("%-18s %6.1f %6.1f %4.1f %5.1f %6.0f %4.0f %5.1f %+5.0f %+5.0f %+5.0f %s%s%s\n", r.name.c_str(), r.lufs, r.peak, r.limited, r.length, r.centre, r.cpu, r.ties, r.low, r.high, r.soft, r.macros.c_str(), r.flags.empty() ? "" : "   << ", r.flags.c_str()); if ((verbose || ! r.flags.empty()) && ! r.more.empty()) std::printf ("      %s\n", r.more.c_str());
         bad += ! r.flags.empty(); used += r.numTies > 0; missed += r.ties >= 2.5f; for (auto [to, from] : { std::pair { &all.engines, &r.engines }, { &all.kinds, &r.kinds }, { &all.filters, &r.filters }, { &all.effects, &r.effects }, { &all.models, &r.models } }) to->insert (from->begin(), from->end());
     }
     if (! res.empty()) { range ("LUFS", [] (const Result& r) { return r.lufs; }); range ("peak", [] (const Result& r) { return r.peak; }); range ("limited", [] (const Result& r) { return r.limited; }); range ("seconds", [] (const Result& r) { return r.length; }); range ("Hz", [] (const Result& r) { return r.centre; }); range ("CPU", [] (const Result& r) { return r.cpu; }); std::printf ("\n"); }
     auto names_ = [] (const char* what, const std::set<std::string>& s) { std::printf ("  %s %d:", what, (int) s.size()); for (const auto& x : s) std::printf (" %s,", x.c_str()); std::printf ("\n"); }; if (verbose) { names_ ("engines", all.engines); names_ ("ties", all.kinds); names_ ("filters", all.filters); names_ ("effects", all.effects); names_ ("models", all.models); } else std::printf ("  engines %d, kinds of tie %d, filters %d, effects %d, models %d\n", (int) all.engines.size(), (int) all.kinds.size(), (int) all.filters.size(), (int) all.effects.size(), (int) all.models.size());
     { int hot = 0; for (const auto& r : res) hot += r.limited > 0.05f; if (hot > 0) std::printf ("  %d reach the limiter: measured with a Ceiling of %.1f dB, in the plugin they peak at the user's Ceiling\n", hot, (double) kTestCeiling); }
     std::printf ("  ties in %d, missed without them in %d;  %d presets played, %d with a flag;  in the list:", used, missed, (int) res.size(), bad); for (int k = 0; k < factory::kKinds; ++k) if (per[(size_t) k] > 0) std::printf (" %s %d", factory::kKind[k], per[(size_t) k]); std::printf ("\n");
+    if (! quick && ! res.empty()) { std::string same; int k = 0; for (const auto& r : res) if (r.repeat < 1) { ++k; same += " " + r.name + ","; } std::printf (" "); range ("repeat", [] (const Result& r) { return r.repeat; }); range ("above 10 kHz", [] (const Result& r) { return r.top; }); std::printf ("  the same twice: %d%s\n", k, k < 12 ? same.c_str() : ""); }
     if (! sheet.empty() && ! res.empty())
     {
         const int cw = 160, ch = 122, across = 6, down = ((int) res.size() + across - 1) / across, W = across * cw, H = down * ch; std::vector<std::uint8_t> im ((size_t) (W * H), 20);

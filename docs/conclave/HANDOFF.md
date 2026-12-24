@@ -4,6 +4,17 @@ Contract: `docs/CONCLAVE.md` (wins). Brief: `BRIEF.txt`. Coordinates: `COORDS.tx
 (000 main, 001 other tabs, 002 light, 003 engine picker, 004 SPIRITS tabs, 005 shared bar, 006-008 TIES, 009-011 CRYPT, 012-013 filter picker,
 014-015 FORCES, 016-018 RITES, 019-021 GRIMOIRE, 022-024 the ten engines, 025-026 panels and states).
 
+## Paused 2026-12-24, 10:36 am AST; resume 1:01 pm AST
+1. **Look, in progress (lead).** The owner said the new main page's knobs and panels are too different from the other plugins: follow Rite 2 (`pictures/family-trim-tank.png`,
+   `Common/Source/SummonerKit/SkRite2.h`, `SkRite.h` Node). `ConclaveLook.*`, `ConclaveColours.h`, `ConclaveEditor.cpp` are changed for it but NOT COMPILED OR DRAWN YET: flat slate panels with a line,
+   ring dials with the number inside, lit outlined pills for what is chosen, old-style lettering for dial names, parchment light theme, corner marks. Next: compile (scratchpad `lead/touch.sh`,
+   `nl/run.sh`), draw both themes, fix, show the owner, wait for a yes, then the other pages. The last version that compiled and passed is the commit before this one.
+   Frame time was 5.5 to 7 ms against a target of 4 ms on a busy machine: measure again. The lamp, the menu and the Page's `face` calls were not looked at yet.
+2. **Presets.** All 160 are in the list; the second 80 have the analog feel. Their helper was stopped mid-check. Left: the six waterphone presets on the final sound (Bow 0, Water 30, Rods 50 through Excite is
+   the owner's favourite; at least two built that way), rebalance the presets with drive (Match level changed: 32 differ, Drill Head -3.1 dB), clear the last flags, then the analog feel for the first 80.
+3. **Then:** the other pages, the Flight tab in RITES, `cnc::routable(c)` for matrix targets, a `flight.input` toggle in FX, the 13th lock `gFlight` in GRIMOIRE, CPU with many notes, the rename, QA, manual, registration,
+   `main`, one build.
+
 ## Decided on 2026-12-24
 - The name is Cabal, and Cabal FX. Still to do, in one commit once no helper is editing: folders, targets, classes, plugin codes, state tags, user folders, docs. Nothing was released, so no old name has to load.
 - The waterphone is settled (`docs/CONCLAVE.md`). Caltrop, Springald and Testudo went into a build of their own; Springald and Testudo built, Caltrop is being fixed in another chat. The last build is for Cabal and Cabal FX only, plus whatever is new and never built by then.

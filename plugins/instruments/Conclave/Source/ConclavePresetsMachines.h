@@ -221,7 +221,7 @@ macro Asleep: Head.level by -24, Seek.level by -24, Motor.High cut to 600
 R"(Drill Head
 A heavy drill bites, slips and bites. The key is its speed; try Bite and Slip.
 drill, tool, grind, metal
-main 7.5
+main 8.0 2.6
 layer Motor: Legion / Comb saw, Resonance 40, Comb pitch 45, Source 30, velocity 80, mix -4, level -14.8, octave -1, amp 0.2 1 100 0.3
 layer Gear: Legion / Pulse voice, Formant 65, Pulse 40, Clusters 55, velocity 80, mix -7, level -18.8, amp 0.2 1 100 0.3
 layer Work: Iron / Plate / Steel / Stick / Rings on, Hardness 90, Decay 0.5, Noise 60, Damping 30, velocity 90, mix 2, level -2.9, amp 0.02 1 100 0.3

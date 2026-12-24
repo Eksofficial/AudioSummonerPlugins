@@ -280,7 +280,15 @@ namespace cnc::factory
 #include "ConclavePresetsCreatures.h"
 #include "ConclavePresetsMachines.h"
 #include "ConclavePresetsWeapons.h"
+#include "ConclavePresetsMagic.h"
+#include "ConclavePresetsAmbiences.h"
 #include "ConclavePresetsInterface.h"
+#include "ConclavePresetsRisers.h"
+#include "ConclavePresetsTextures.h"
+#include "ConclavePresetsDrones.h"
+#include "ConclavePresetsPads.h"
+#include "ConclavePresetsBasses.h"
+#include "ConclavePresetsKeys.h"
 
 namespace cnc::factory
 {
@@ -288,7 +296,8 @@ namespace cnc::factory
     inline const std::vector<Source>& sources()
     {
         #define CNC_KIND(kind, list) Source { kind, list, (int) (sizeof (list) / sizeof (list[0])) - (list[0][0] == 0) }
-        static const std::vector<Source> s { CNC_KIND (0, kImpacts), CNC_KIND (1, kWhooshes), CNC_KIND (2, kCreatures), CNC_KIND (3, kMachines), CNC_KIND (4, kWeapons), CNC_KIND (7, kInterface) };
+        static const std::vector<Source> s { CNC_KIND (0, kImpacts), CNC_KIND (1, kWhooshes), CNC_KIND (2, kCreatures), CNC_KIND (3, kMachines), CNC_KIND (4, kWeapons), CNC_KIND (5, kMagic), CNC_KIND (6, kAmbiences), CNC_KIND (7, kInterface),
+                                             CNC_KIND (8, kRisers), CNC_KIND (9, kTextures), CNC_KIND (10, kDrones), CNC_KIND (11, kPads), CNC_KIND (12, kBasses), CNC_KIND (13, kKeys) };
         #undef CNC_KIND
         return s;
     }

@@ -26,7 +26,7 @@ namespace cnc::ui
         PageKey (Host& x, int n, std::function<void()> f) : Ctl (x), i (n), go (std::move (f)) { setWantsKeyboardFocus (true); setTitle (kPageName[n]); tip = Str (kPageName[n]) + ": " + kPageSub[n] + "."; } int i; std::function<void()> go;
         void paint (G& g) override
         {
-            const auto r = getLocalBounds().toFloat(); const bool o = h.page == i; if (o) face (g, r.reduced (1, 0.5f), Face::key, 4, col (T().accent)); ring (g, r, 4); const Str s = Str (kPageName[i]).toUpperCase(); snug (s, fell (14), r.getWidth()); text (g, s, r.expanded (6, 0).translated (0, 0.5f), fell (14), o ? inkOn (col (T().accent)) : col (hot ? T().text : T().text2), Just::centred);
+            const auto r = getLocalBounds().toFloat(); const bool o = h.page == i; if (o) chosen (g, r.reduced (2, 1.5f), col (T().accent), 14); ring (g, r, 4); const Str s = Str (kPageName[i]).toUpperCase(); snug (s, fell (14), r.getWidth()); text (g, s, r.expanded (6, 0).translated (0, 0.5f), fell (14), o ? litInk (col (T().accent)) : col (hot ? T().text : T().text2), Just::centred);
         }
         void mouseUp (const juce::MouseEvent& e) override { if (getLocalBounds().contains (e.getPosition()) && ! e.mods.isPopupMenu()) go(); } void heldOver() override { go(); } bool keyPressed (const juce::KeyPress& k) override { if (! k.isKeyCode (juce::KeyPress::returnKey)) return false; go(); return true; }
         std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override { return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::radioButton, juce::AccessibilityActions().addAction (juce::AccessibilityActionType::press, [this] { go(); })); }
@@ -111,7 +111,8 @@ namespace cnc::ui
     void Window::paint (G& g)
     {
         began = Host::nowMs(); auto seen = [&g] (int x, int y, int w, int hh) { return g.clipRegionIntersects ({ x, y, w, hh }); };
-        g.fillAll (col (T().bg)); g.setColour (col (T().line)); g.fillRect (0, 47, kW, 1); if (seen (186, 8, 420, 32)) { face (g, R (187, 8, 418, 32), Face::tray, 6, col (T().tabClosed)); }
+        g.fillAll (col (T().bg)); g.setColour (col (T().line)); g.fillRect (0, 47, kW, 1); if (seen (186, 8, 420, 32)) { face (g, R (187, 8, 418, 32), Face::tray, 16, col (T().tabClosed)); }
+        { g.setColour (col (T().accent, 0.8f)); const float a = 3, b = 15, W = (float) kW, H = (float) kH; juce::Path p; for (int c = 0; c < 4; ++c) { const float x = c & 1 ? W - a : a, y = c & 2 ? H - a : a, dx = c & 1 ? -b : b, dy = c & 2 ? -b : b; p.startNewSubPath (x + dx, y); p.lineTo (x, y); p.lineTo (x, y + dy); } g.strokePath (p, juce::PathStrokeType (1.4f)); }      // the family's corner marks
         if (seen (0, 0, 186, 46)) {
         const P2 m (29, 24); g.setColour (col (T().text2)); g.drawEllipse (R (26, 26).withCentre (m), 1.3f); for (int l = 0; l < kNodes; ++l) { const float a = 6.2831853f / (float) kNodes * (float) l; g.setColour (slotPage (l)); g.fillEllipse (R (4.4f, 4.4f).withCentre ({ m.x + 8 * std::sin (a), m.y - 8 * std::cos (a) })); }
         text (g, CONCLAVE_FX ? "CABAL FX" : "CABAL", R (50, 9, 134, 28), fell (25), col (T().text)); }

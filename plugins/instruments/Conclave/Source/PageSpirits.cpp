@@ -531,7 +531,7 @@ default:                                                                   // to
     // ---- the strip of eight
     static constexpr float kLess = 149.0f - kCell;                                          // how much narrower a card is beside the Input
     static float levelOf (float gain) { return juce::jlimit (0.05f, 1.0f, 1 + juce::Decibels::gainToDecibels (gain, -48.0f) / 48); }
-    static void card (G& g, R r, bool sel) { const R q = r.reduced (1.5f, 1).withTrimmedBottom (2); face (g, q, Face::key, 6, col (sel ? T().panel : T().card)); if (sel) { g.setColour (col (T().accent)); g.strokePath (tile (q.reduced (0.6f), 5.5f), juce::PathStrokeType (1.8f)); } }
+    static void card (G& g, R r, bool sel) { const R q = r.reduced (1.5f, 1).withTrimmedBottom (2); face (g, q, Face::key, 7, col (sel ? T().panel : T().card)); if (sel) { g.setColour (col (T().accent)); g.strokePath (tile (q.reduced (0.6f), 5.5f), juce::PathStrokeType (1.8f)); } }
     struct Cell : Ctl
     {
         Cell (Host& x, int n) : Ctl (x), l (n) { setWantsKeyboardFocus (true); setTitle ("Layer " + Str (n + 1)); tip = "Click to open a layer, double-click to change its engine, drag it onto another to swap them."; } int l; bool was = false; Light L; std::pair<Col, Tint> tint;

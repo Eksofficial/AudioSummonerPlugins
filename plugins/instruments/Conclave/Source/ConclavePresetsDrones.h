@@ -1,0 +1,387 @@
+#pragma once
+// Conclave: factory presets, drones. How they are written: ConclavePresets.h. In tune, held for as long as you like; the wheel opens each of them.
+namespace cnc::factory
+{
+    inline const char* const kDrones[] = {
+R"(Iron Meridian
+A bowed rail that goes round the world and comes back warmer. Low keys; the wheel leans on the bow.
+drone, metal, bowed, dark, cinematic
+main 6.7
+layer Rail: Strings / Bowed / Steel / Two / Apart 14, Speed 14, Force 55, Rosin 60, Place 8, Size -7, Body mix 60, mix 0, level -12.8, octave -1, amp 1.6 1 100 2.6, to f1, pan -20
+layer Core: Idol, Shape 1 2, Level 1 75, Tune 1 -0.07, Shape 2 2, Level 2 75, Tune 2 0.07, Sub 35, Noise 3, Drift 10, mix -2, level -15.5, octave -2, drive 7, amp 1.4 1 100 2.6, to f1
+layer Plate: Iron / Bar / Steel / Hand / Rings on, Hardness 20, Decay 9, Damping 25, mix -5, level -5.0, octave -1, amp 1.5 1 100 3, to f2, pan 30
+layer Breeze: Idol, Level 1 0, Noise 100, Colour 1, Drift 10, mix -10, level -20.9, amp 2 1 100 2, to f2
+tie Rail > Plate excite 90, own 0, focus 60, after 14
+tie Core > Rail ring 60, bias 45
+tie Core > Breeze vocode 70, bands 30, unvoiced 15
+random 1: rate 0.8, smooth 70, seed 41
+random 2: rate 0.23, smooth 60, seed 42
+route random 1 > Rail.Speed 16, both
+route random 1 > Rail.Force 14, both
+route random 1 > Core.fine 7, both
+route random 2 > f1.cutoff 9, both
+route random 2 > Plate.level 8, both
+lfo 1: Sine, rate 0.053
+lfo 2: Sine, rate 0.081, phase 120
+route lfo 1 > Rail.level 7, both
+route lfo 1 > f1.cutoff 8, both
+route lfo 2 > Core.level 7, both
+route lfo 2 > Rail.Place 18, both
+route lfo 2 > Breeze.level 9, both
+route wheel > f1.cutoff 28
+route wheel > Rail.Force 25
+route velocity > f1.cutoff 9
+filter 1: Ladder low-pass 24, cutoff 620, reso 20, drive 9, key follow 40
+filter 2: State low-pass, cutoff 3800, reso 5, drive 4
+set filter routing Parallel
+fx Reverb: Hall, size 70, decay 5, mix 24
+hold 8
+set Drift 20, Analog 35, Voice spread 20
+fx Drive: Tube, amount 5.8
+fx EQ: Low cut 22 0 0.7, High shelf 11166 -4.8 0.7
+macro Bow: Rail.level by 7, Rail.Force to 85
+macro Core: Core.level by 6, f1.cutoff to 1100
+macro Plate: Plate.level by 11, Rail.level by -7, Core.level by -5
+macro Octave up: Rail.octave to 0, Plate.octave to 0
+macro Glare: f1.cutoff to 5000, Rail.Place to 2
+macro Rust: Core.drive to 22, f1.drive to 20, f1.level to -4
+macro Shadow: f1.cutoff to 190, Breeze.level by -14
+macro Orbit: Reverb.mix to 65, Reverb.decay to 14
+)",
+R"(Monk Under Stone
+One man, one note, and the room that has learned it. The wheel lets the overtones out.
+drone, voice, throat, ritual, deep
+main -1.4
+layer Monk: Choir / Bass / Soft / from O / to E, Count 2, Throat -5, Tension 80, Air 15, Scatter 6, Vibrato 6, mix 0, level 2.0, octave -1, amp 0.7 1 100 1.4, to f1
+layer Chest: Idol, Shape 1 2.3, Level 1 70, Tune 1 -0.05, Shape 2 2, Level 2 60, Tune 2 0.05, Width 1 30, Noise 5, Colour 0.8, Drift 10, mix -3, level -2.5, octave -2, drive 6, amp 0.9 1 100 1.6, to f1
+layer Overtone: Idol, Shape 1 0.1, Level 1 90, Drift 10, mix -8, level -18.8, octave 2, amp 2.2 1 100 1.2, to effects, pan 20
+layer Stone: Iron / Drum / Stone / Hand / Rings on, Hardness 20, Decay 3, Damping 30, Size -5, mix -8, level 6.0, octave -1, amp 1.2 1 100 2.5, to f2, pan -25
+layer Bowl: Codex / Low Monk / Spectral, Frame 40, Spread 2, mix -7, level -8.3, octave -1, amp 2.6 1 100 2.6, voices 3, detune 9, to f2
+tie Monk > Stone excite 80, own 0, after 12
+tie Chest > Monk ring 80, bias 30
+tie Monk > Bowl vocode 60, bands 24
+tie Monk > Overtone ring 80, bias 30
+steps 1: rate 2 bars, count 9, smooth 40, values 0 0.4167 0.5833 0.3333 0.8333 0.5833 1 0.3333 0.5833
+route steps 1 > Overtone.semitone to 12
+random 1: rate 0.6, smooth 70, seed 81
+random 2: rate 0.21, smooth 50, seed 82
+route random 1 > Monk.fine 10, both
+route random 1 > Monk.Vowel 40
+route random 2 > f1.cutoff 9, both
+route random 2 > Bowl.Frame 35, both
+route random 2 > Overtone.level 11, both
+lfo 1: Sine, rate 0.067
+lfo 2: Sine, rate 0.043, phase 80
+route lfo 1 > Monk.level 6, both
+route lfo 2 > Chest.level 7, both
+route lfo 1 > Bowl.level 9, both
+route wheel > Overtone.level 18
+route wheel > Monk.Vowel 55
+route wheel > f1.cutoff 15
+filter 1: Vowel Ah to Oh, cutoff 500, reso 30, mix 55, drive 6
+filter 2: Ladder low-pass 12, cutoff 900, reso 18, drive 7
+set filter routing Parallel
+fx Reverb: Cave, size 50, decay 5, mix 26
+hold 8
+set Drift 22, Analog 33, Voice spread 12
+fx Drive: Tube, amount 3.2
+fx EQ: Low cut 22 0 0.7, High shelf 11500 -3.6 0.7
+macro Overtones: Overtone.level by 9
+macro Brothers: Monk.Count to 8, Monk.Scatter to 28, Monk.level by 4
+macro Chest: Chest.level by 6, Chest.drive to 12
+macro Bowl: Bowl.level by 12
+macro Growl: Monk.Tension to 100, Monk.drive to 18, Monk.Throat to -12
+macro Nuns: Monk.octave to 0, Monk.Throat to 3, Bowl.octave to 0
+macro Buried: f1.cutoff to 90, f2.cutoff to 260, Overtone.level by -20
+macro Sanctum: Reverb.mix to 65, Reverb.decay to 13
+)",
+R"(Black Harmonium
+Leaky reeds and tired bellows, played by nobody in particular. The wheel pumps harder.
+drone, organ, reed, folk, dark, chord
+main 1.1
+layer Reeds: Breath / Reed / Slurred, Pressure 3, Bell 60, Hiss 25, Stiffness 45, mix -1, level -8.0, octave -1, amp 0.5 1 100 0.8, to f1, pan -25
+layer Free reed: Idol, Shape 1 2.4, Level 1 70, Tune 1 -0.08, Shape 2 2.6, Level 2 70, Tune 2 0.08, Width 1 22, Width 2 34, Noise 4, Colour 1.2, Drift 6, mix 0, level -10.2, drive 5, amp 0.4 1 100 0.8, to f1, pan 20
+layer Pedal: Idol, Shape 1 1.6, Level 1 80, Sub 30, Drift 8, mix -4, level -13.1, octave -2, amp 0.6 1 100 1, to f2
+layer Bellows: Idol, Level 1 0, Noise 100, Colour 0.8, Drift 6, mix -12, level -24.5, amp 0.7 1 100 0.9, to f2
+layer Case: Iron / Plate / Wood / Hand / Rings on, Hardness 15, Decay 0.6, Damping 45, Size -10, mix -9, level -4.0, octave -1, amp 0.6 1 100 0.9, to f2
+tie Free reed > Reeds ring 75, bias 30
+tie Reeds > Case excite 80, own 0, after 14
+tie Reeds > Bellows vocode 60, bands 22, unvoiced 35
+tie Pedal > Free reed fm 6, range 1
+random 1: rate 1.1, smooth 80, seed 91
+random 2: rate 0.4, smooth 60, seed 92
+lfo 1: Sine, rate 0.23
+lfo 2: Sine, rate 0.31, phase 90
+lfo 3: Sine, rate 0.047
+route lfo 1 > Bellows.level 14, both
+route lfo 1 > Free reed.level 5, both
+route lfo 1 > f1.cutoff 6, both
+route lfo 2 > Reeds.level 6, both
+route lfo 3 > Pedal.level 7, both
+route lfo 3 > Free reed.Width 1 22, both
+route random 1 > Reeds.Pressure 5, both
+route random 1 > Free reed.fine 6, both
+route random 2 > f1.cutoff 7, both
+route random 2 > Reeds.level 6, both
+route wheel > lfo 1.rate 25
+route wheel > f1.cutoff 24
+route wheel > Free reed.level 5
+route velocity > f1.cutoff 10
+filter 1: OTA low-pass 12, cutoff 1300, reso 16, drive 8, key follow 50
+filter 2: State low-pass, cutoff 1500, reso 6, drive 4
+set filter routing Parallel
+fx Chorus: Ensemble, voices 3, rate 0.31, depth 2.4, mix 18
+fx Reverb: Room, size 40, decay 1.9, mix 20
+hold 8
+set Drift 14, Analog 33, Voice spread 21
+fx Drive: Tape, amount 5.8, bias 30
+fx EQ: Low cut 22 0 0.7, High shelf 9666 -5.0 0.7
+macro Reeds: Reeds.level by 8, Reeds.Pressure to 4.5
+macro Pedal: Pedal.level by 9
+macro Bellows: Bellows.level by 17, Case.level by 10
+macro Fifths: Free reed.Tune 2 to 7.08
+macro Seance: Chorus.mix to 80, Chorus.depth to 14, Chorus.rate to 0.9
+macro Closed box: f1.cutoff to 260, f2.cutoff to 400
+macro Bright stop: f1.cutoff to 6000, Free reed.octave to 1, Free reed.level by -3
+macro Chapel: Reverb.mix to 60, Reverb.size to 70, Reverb.decay to 7
+)",
+R"(Nine Fathoms
+A ring of bronze bowed under heavy water, sagging and recovering. Play low clusters; the wheel presses the bow.
+drone, horror, bronze, water, bowed
+main -2.9
+layer Ring: Legion / Water rods, Water 30, Bow 0, Rods 50, velocity 85, mix 0, level -10.3, octave -1, amp 1.6 1 100 6, to f1, pan -20
+layer Fifth ring: Legion / Water rods, Water 30, Bow 30, Rods 60, velocity 85, mix -4, level -7.8, semitone 7, octave -1, amp 2.6 1 100 6, to f1, pan 30
+layer Hull: Idol, Shape 1 1.9, Level 1 80, Tune 1 -0.05, Shape 2 1.6, Level 2 80, Tune 2 0.05, Width 1 30, Noise 4, Drift 5, velocity 85, mix -1, level -5.2, octave -2, drive 8, amp 1.4 1 100 3, to f2
+layer Bow: Idol, Shape 1 1.6, Level 1 80, Noise 8, Colour 0.5, octave -1, amp 1.2 2.6 60 1.4, loop, mute
+layer Pressure: Breath / Lips / Slurred, Pressure 2, Growl 30, Bell 160, Hiss 20, velocity 85, mix -7, level -4.0, octave -2, amp 2 1 100 2, to f2
+tie Bow > Ring excite 70
+tie Hull > Fifth ring ring 65, bias 40
+tie Ring > Pressure vocode 80, bands 20
+random 1: rate 0.37, smooth 70, seed 361
+random 2: rate 0.21, smooth 80, seed 362
+lfo 1: Sine, rate 0.043
+lfo 2: Sine, rate 0.069, phase 140
+route random 1 > Bow.level 5, both
+route random 2 > Ring.Water 18, both
+route random 1 > Bow.decay 9, both
+route random 2 > f2.cutoff 8, both
+route lfo 1 > Fifth ring.level 9, both
+route lfo 2 > f1.cutoff 10, both
+route lfo 2 > Pressure.level 8, both
+route velocity > f1.cutoff 16
+route wheel > Ring.Bow 40
+route wheel > Hull.drive 40
+filter 1: State low-pass, cutoff 1700, reso 14, drive 7, key follow 40
+filter 2: Ladder low-pass 24, cutoff 480, reso 30, drive 10, key follow 45
+set filter routing Parallel
+fx Drive: Tape, amount 5, bias 30
+fx Reverb: Cave, size 48, decay 4, mix 20
+fx EQ: Low cut 22 0 0.7, High shelf 9600 -4 0.7
+hold 8
+set Drift 14, Analog 26
+macro Bow: Ring.Bow to 95, Ring.level by 4
+macro Sagging: Ring.Water to 100, Fifth ring.Water to 100
+macro Fifth: Fifth ring.level by 11
+macro Hull: Hull.level by 8, f2.cutoff to 1300
+macro Pressure: Pressure.level by 13, Pressure.Growl to 90, Hull.level by -6, Ring.level by -5
+macro Tritone: Fifth ring.semitone to 6, Fifth ring.level by 7, Fifth ring.Bow to 65
+macro Buried: f1.cutoff to 260, f2.cutoff to 170
+macro Trench: Reverb.mix to 62, Reverb.decay to 11
+)",
+R"(Hollow Sun
+A huge warm disc, and nothing at all inside it. The wheel turns up the light.
+drone, warm, bright, space, chord
+main -3.5
+layer Disc: Idol, Shape 1 2, Level 1 75, Tune 1 -0.1, Shape 2 2, Level 2 75, Tune 2 0.1, Drift 6, mix 0, level -3.5, amp 2 1 100 3, voices 3, detune 15, to f1
+layer Corona: Codex / Power Climb / Spectral, Frame 30, Spread 4, mix -4, level -4.5, amp 2.6 1 100 3, voices 3, detune 11, to f2, pan 25
+layer Low rim: Idol, Shape 1 1.3, Level 1 90, Shape 2 1.3, Level 2 50, Tune 1 -0.04, Tune 2 0.04, Drift 7, mix -3, level -7.1, octave -2, drive 6, amp 1.6 1 100 2.6, to f1
+layer Wind: Idol, Level 1 0, Noise 100, Colour 1.3, Drift 6, mix -8, level -9.0, amp 3 1 100 2.6, to f2, pan -30
+tie Disc > Wind vocode 85, bands 32, unvoiced 5
+tie Wind > Corona ring 55, bias 40
+tie Low rim > Disc ring 20, bias 75
+random 1: rate 0.41, smooth 80, seed 111
+random 2: rate 0.19, smooth 60, seed 112
+route random 1 > Disc.fine 5, both
+route random 1 > Wind.level 9, both
+route random 2 > f1.cutoff 9, both
+route random 2 > Corona.Frame 35, both
+lfo 1: Sine, rate 0.034
+lfo 2: Sine, rate 0.057, phase 90
+lfo 3: Sine, rate 0.087, phase 180
+route lfo 1 > f1.cutoff 13, both
+route lfo 2 > f2.cutoff 12, both
+route lfo 3 > Corona.level 9, both
+route lfo 2 > Disc.Shape 1 12, both
+route lfo 3 > Wind.pan 60, both
+route lfo 1 > Low rim.level 5, both
+route wheel > f1.cutoff 28
+route wheel > Corona.level 7
+route velocity > f1.cutoff 9
+filter 1: Ladder low-pass 12, cutoff 700, reso 14, drive 9, key follow 45
+filter 2: State notch, cutoff 1200, reso 30, drive 4
+set filter routing Parallel
+fx Chorus: Ensemble, voices 5, rate 0.13, depth 4, mix 24
+fx Reverb: Hall, size 78, decay 6, mix 26
+hold 8
+set Drift 20, Analog 41, Voice spread 18
+fx Drive: Tape, amount 5.8, bias 29
+fx EQ: Low cut 22 0 0.7, High shelf 11166 -4.6 0.7
+macro Light: f1.cutoff to 7500
+macro Corona: Corona.level by 10, f2.reso to 65
+macro Rim: Low rim.level by 8
+macro Solar wind: Wind.level by 15
+macro Eclipse: f1.cutoff to 160, Corona.level by -14, Wind.level by -10
+macro Flare: Disc.drive to 18, f1.drive to 22, f1.reso to 55, f1.level to -5
+macro Fifths: Corona.semitone to 7, Corona.level by 5
+macro Vacuum: Reverb.mix to 65, Reverb.decay to 16
+)",
+R"(Ley Line
+A current in the ground that only dogs and glass can hear properly. The wheel brings it nearer.
+drone, ethereal, glass, magic, moving
+main 8.0 1.7
+layer Glass: Iron / Bell / Glass / Hand / Rings on, Hardness 15, Decay 12, Damping 12, mix -2, level -4.0, amp 1.4 1 100 3, to f2, pan -25
+layer Ground: Idol, Shape 1 1.5, Level 1 80, Tune 1 -0.06, Shape 2 1.8, Level 2 70, Tune 2 0.06, Sub 20, Noise 4, Drift 6, mix 0, level -21.0, octave -1, drive 6, amp 1.6 1 100 2.4, to f1
+layer Flute: Breath / Flute / Slurred, Pressure 0.9, Hiss 45, Bell 60, Vibrato 8, mix -3, level -21.6, amp 2 1 100 1.8, to f2, pan 30
+layer Current: Idol, Shape 1 2, Level 1 60, Noise 60, Colour 1, Drift 6, mix -6, level -19.0, octave -1, amp 2 1 100 2, to f1
+layer Pulse: Idol, Shape 1 1, Level 1 100, octave -4, mute, amp 0.5 1 100 2
+tie Flute > Glass excite 100, own 0, focus 50
+tie Pulse > Current ring 90, bias 20
+tie Ground > Flute vocode 35, bands 28
+tie Current > Glass ring 30, bias 60
+random 1: rate 0.53, smooth 70, seed 121
+random 2: rate 0.26, smooth 70, seed 122
+route random 1 > Pulse.semitone 40, both
+route random 1 > Flute.fine 9, both
+route random 2 > Flute.level 12, both
+route random 2 > f1.cutoff 9, both
+route random 2 > Glass.level 7, both
+lfo 1: Sine, rate 0.073
+lfo 2: Sine, rate 0.049, phase 130
+lfo 3: Triangle, rate 0.11
+route lfo 1 > f1.cutoff 12, both
+route lfo 2 > Current.level 9, both
+route lfo 3 > Current.pan 60, both
+route lfo 2 > f2.cutoff 14, both
+route lfo 1 > Ground.level 6, both
+route wheel > f1.cutoff 22
+route wheel > Flute.level 9
+route wheel > Pulse.semitone 20
+filter 1: Ladder low-pass 24, cutoff 560, reso 28, drive 9, key follow 45
+filter 2: Phaser 8, cutoff 900, reso 35, mix 60, drive 3
+set filter routing Parallel
+fx Afterimage: fade 4, smear 55, focus -46, mix 16
+fx Reverb: Hall, size 64, decay 4.6, mix 24
+hold 8
+set Drift 20, Analog 27, Voice spread 25
+fx Drive: Transformer, amount 3.0, bias 25
+fx EQ: Low cut 22 0 0.7, High shelf 11000 -5.6 0.7
+macro Glass: Glass.level by 10
+macro Current: Current.level by 10, Pulse.octave to -3
+macro Flute: Flute.level by 9
+macro Ground: Ground.level by 7, Ground.octave to -2
+macro Phase: f2.mix to 100, f2.reso to 80
+macro Broken: Glass.Stretch to 30, Flute.Growl to 60, Flute.Vibrato to 60
+macro Asleep: Current.level by -30, f1.cutoff to 200, Flute.level by -10
+macro Far hill: Reverb.mix to 65, Afterimage.mix to 60, Reverb.decay to 12
+)",
+R"(Engine of Night
+Something large turns over once a second, far under the key you are holding. The wheel gives it fuel.
+drone, engine, pulse, industrial, low
+main 1.5
+layer Stroke: Idol, velocity 100, Shape 1 2.7, Level 1 85, Tune 1 -0.06, Shape 2 2, Level 2 70, Tune 2 0.06, Width 1 35, Sub 50, Noise 6, Colour 0.6, Drift 10, mix 0, level -10.0, octave -2, drive 9, amp 0.8 1 100 1.4, to f1
+layer Iron lung: Breath / Lips / Slurred, velocity 100, Pressure 2.6, Growl 45, Bell 220, Hiss 25, mix -4, level -8.6, octave -2, amp 1 1 100 1.3, to f1, pan -20
+layer Shell: Iron / Plate / Armour / Hand / Rings on, Hardness 25, Decay 3, Damping 35, Size -9, mix -7, level -4.0, octave -1, amp 1 1 100 2, to f2, pan 30
+layer Leak: Idol, Level 1 0, Noise 100, Colour 1.1, Drift 10, mix -7, level -17.1, amp 1.2 1 100 1.2, to f2
+layer Turn: Idol, Shape 1 3, Level 1 100, key follow 0, amp 0.32 0.61 0 0.3, loop, mute
+tie Stroke > Shell excite 90, own 0, after 16
+tie Stroke > Iron lung vocode 85, bands 16
+tie Turn > Leak ring 100, bias 0
+tie Shell > Leak vocode 40, bands 20, unvoiced 45
+env 2: attack 0.32, decay 0.61, sustain 0, loop on
+route env 2 > f1.cutoff 15
+route env 2 > Leak.level 14
+route env 2 > Stroke.level 5
+random 1: rate 0.7, smooth 40, seed 131
+random 2: rate 0.29, smooth 60, seed 132
+route random 1 > env 2.decay 5, both
+route random 1 > Iron lung.Growl 40, both
+route random 1 > Stroke.fine 2, both
+route random 2 > f1.cutoff 8, both
+route random 2 > Shell.level 12, both
+lfo 1: Sine, rate 0.051
+lfo 2: Sine, rate 0.077, phase 150
+route lfo 1 > Iron lung.level 9, both
+route lfo 2 > f2.cutoff 14, both
+route lfo 1 > f1.cutoff 9, both
+route lfo 2 > Leak.pan 60, both
+route wheel > f1.cutoff 25
+route wheel > Stroke.drive 40
+filter 1: Ladder low-pass 24, cutoff 260, reso 34, drive 11, key follow 30
+filter 2: OTA band-pass, cutoff 1200, reso 25, drive 6
+set filter routing Parallel
+fx Compressor: threshold -14, ratio 2, attack 25, release 200, makeup 3
+fx Reverb: Cave, size 44, decay 2.6, mix 16
+hold 8
+set Drift 6, Analog 35, Voice spread 17
+fx Drive: Transformer, amount 5.8, bias 35
+fx EQ: Low cut 22 0 0.7, High shelf 11500 -4.4 0.7
+macro Fuel: f1.cutoff to 1300, Stroke.drive to 18
+macro Idle: env 2.attack to 0.8, env 2.decay to 2.4, Turn.decay to 1.5, Turn.attack to 0.8, Leak.level by 5
+macro Racing: env 2.attack to 0.05, env 2.decay to 0.1, Turn.decay to 0.13, Turn.attack to 0.05, f1.cutoff to 700, Leak.level by 6
+macro Lung: Iron lung.level by 9, Stroke.level by -9, Iron lung.Growl to 90
+macro Shell: Shell.level by 10, Shell.Decay to 9, Stroke.level by -8
+macro Leak: Leak.level by 13
+macro Below: f1.cutoff to 120, Leak.level by -20
+macro Tunnel: Reverb.mix to 60, Reverb.decay to 9
+route velocity > f1.cutoff 30
+)",
+R"(Pale Horizon
+The line between ice and sky, drawn with a very long bow. The wheel lets the sun touch it.
+drone, cold, thin, high, cinematic
+main -2.0
+layer Line: Strings / Bowed / Steel / Two / Apart 9, Speed 25, Force 28, Rosin 45, Place 14, Body mix 45, mix 0, level -1.0, octave 1, amp 1.8 1 100 2.4, to f1, pan -25
+layer Ice: Codex / Glass Flute / Spectral, Frame 40, Spread 4, Jitter 10, mix -3, level -9.1, octave 1, amp 2.4 1 100 2.8, voices 3, detune 9, to f2, pan 25
+layer Sky: Idol, Shape 1 1, Level 1 75, Tune 1 -0.05, Shape 2 1.4, Level 2 70, Tune 2 0.05, Noise 6, Colour 1.2, Drift 9, mix -1, level -7.9, drive 5, amp 2 1 100 2.6, to f1
+layer Breath: Choir / High / Breath / from U / to I, Count 2, Air 75, Scatter 10, mix -7, level -6.1, amp 3 1 100 2.4, to f2
+layer Below: Idol, Shape 1 0.8, Level 1 90, Sub 20, Drift 9, mix -5, level -9.9, octave -1, amp 2.2 1 100 2.4, to f1
+tie Line > Breath vocode 90, bands 28
+tie Sky > Ice ring 85, bias 15
+tie Breath > Line excite 40
+tie Below > Sky fm 5, range 1
+random 1: rate 0.47, smooth 80, seed 141
+random 2: rate 0.21, smooth 60, seed 142
+route random 1 > Line.Speed 14, both
+route random 1 > Line.fine 6, both
+route random 2 > Ice.Frame 40, both
+route random 2 > Breath.Vowel 60
+route random 2 > f1.cutoff 7, both
+lfo 1: Sine, rate 0.056
+lfo 2: Sine, rate 0.039, phase 100
+lfo 3: Sine, rate 5.3, rise 3
+route lfo 1 > Line.level 8, both
+route lfo 2 > Ice.level 10, both
+route lfo 1 > f2.cutoff 14, both
+route lfo 2 > Below.level 7, both
+route lfo 3 > Line.fine 4, both
+route wheel > f1.cutoff 22
+route wheel > Ice.level 9
+route wheel > Breath.level 7
+filter 1: State low-pass, cutoff 2600, reso 10, drive 6, key follow 30
+filter 2: State low to high, cutoff 1400, reso 14, character 35, drive 3
+set filter routing Parallel
+fx Reverb: Hall, size 80, decay 7, high decay 0.8, mix 30
+hold 8
+set Drift 20, Analog 30, Voice spread 24
+fx Drive: Tape, amount 6.8, bias 37
+fx EQ: Low cut 22 0 0.7, High shelf 11000 -5.4 0.7
+macro Ice: Ice.level by 11
+macro Bow: Line.level by 7, Line.Force to 60
+macro Voices: Breath.level by 12
+macro Ground: Below.level by 9, Below.octave to -2
+macro Thin: Below.level by -30, Sky.level by -12, f1.cutoff to 6000
+macro Harmonics: Line.Place to 1, Ice.octave to 2
+macro Overcast: f1.cutoff to 500, Ice.level by -8
+macro Further: Reverb.mix to 70, Reverb.decay to 18
+)",
+    };
+}

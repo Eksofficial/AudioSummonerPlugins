@@ -6,7 +6,7 @@ namespace cnc::factory
 R"(Grave Hound
 A dog that has been dead for a while: snarl first, then the bark. Try Teeth, and low keys for its mother.
 dog, growl, snarl, undead
-main 8.0 1.5
+main 8.0 3.8
 layer Cords: Legion / Buzz voice, Formant 2 45, Formant 1 30, Window 60, mix 0, level 2.0, octave -2, amp 0.01 1 100 0.15
 layer Rattle: Legion / Loopback, Ratio 25, Depth 65, Delay 40, mix -4, level -7.3, octave -3, amp 0.01 1 100 0.15
 layer Mouth: Choir / Bass / Hard / from U / to A, Count 1, Tension 90, Air 30, Throat -5, Vibrato 0, mix 0, level -3.3, octave -2, amp 0.005 1 100 0.12
