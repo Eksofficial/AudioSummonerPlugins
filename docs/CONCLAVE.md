@@ -103,6 +103,12 @@ A history is 256 points over 4 s, newest last; a spectrum 256 log steps, 20 Hz t
 - A hand-set arpeggiator step plays as drawn when the lowest held key is C3 and moves with that key. Strum is the time of the whole strum. A key outside the scale plays the chord of the scale note below. Split divides C1 to C6 equally unless a layer has its own key limits. Lane locks only protect against randomising.
 - Envelope cursor x is stage + progress (0..6) with dials, or the drawn curve's own x. A drawn envelope's last point is the end of the release; a held note waits at the one before.
 
+## Frequency shifter (25th filter type, agreed 2026-12-23)
+`spShift`, last in the list, family Special. Moves every partial by the same number of Hz (single sideband, a Hilbert pair). Cutoff is called Shift: the dial's 0 to 100 %
+gives 0 to 5,000 Hz, `5000 * x^3`, so slow beating under 1 Hz can be reached. Fourth dial Direction: 0 % down, 50 % both (ring modulation), 100 % up; it starts at 100 %.
+Resonance is feedback round the shifter (each pass shifts again, a spiral), limited so that it cannot run away. Drive, Mix, Pan and Level as in every type; key follow
+scales the shift with the key. Match level applies. It must take audio-rate movement and not alias audibly at the top.
+
 ## Sound design (agreed with the owner 2026-12-23; replaces the brief where they differ)
 Conclave is a sound design tool first. In 1.0:
 - **Gesture** (`State::gesture`, sources `mGest1..4`, family `famGesture`): a sound started by the Play button, a key or the host's transport and shaped over a
