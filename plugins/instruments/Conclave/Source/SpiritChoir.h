@@ -140,22 +140,32 @@ namespace cnc
                 }
             }
             // ---- the throats
-            float y[kBlock][kN]; std::memcpy (y, hiss, sizeof y);
+            float y[kBlock][kN]; if (lanes < kN) std::memset (y, 0, sizeof y);
+            if (fresh) for (int q = 0; q < kF; ++q) { std::memcpy (co[q][0], target[q][0], sizeof (float) * kN); std::memcpy (co[q][1], target[q][1], sizeof (float) * kN); std::memcpy (co[q][2], target[q][2], sizeof (float) * kN); std::memcpy (g[q], target[q][3], sizeof (float) * kN); }
+            for (int h = 0; h < lanes; h += 4)                           // four throats at a time, their resonances side by side: none waits for another
+            {
+                using spec::V4; struct Res { V4 e1, e2, e3, eg, f1, f2, f3, fg, w1, w2; } m[kF]; const V4 in4 = V4::all (inv);
+                for (int q = 0; q < kF; ++q)
+                {
+                    const float (&T)[4][kN] = target[q]; auto& r = m[q]; r.e1 = V4::at (co[q][0] + h); r.e2 = V4::at (co[q][1] + h); r.e3 = V4::at (co[q][2] + h); r.eg = V4::at (g[q] + h); r.w1 = V4::at (s1[q] + h); r.w2 = V4::at (s2[q] + h);
+                    r.f1 = (V4::at (T[0] + h) - r.e1) * in4; r.f2 = (V4::at (T[1] + h) - r.e2) * in4; r.f3 = (V4::at (T[2] + h) - r.e3) * in4; r.fg = (V4::at (T[3] + h) - r.eg) * in4;
+                }
+                for (int j = 0; j < kBlock; ++j)
+                {
+                    const V4 xj = V4::at (x[j] + h); V4 yj = V4::at (hiss[j] + h);
+                    for (int q = 0; q < kF; ++q)
+                    {
+                        auto& r = m[q]; r.e1 = r.e1 + r.f1; r.e2 = r.e2 + r.f2; r.e3 = r.e3 + r.f3; r.eg = r.eg + r.fg; const V4 v3 = xj - r.w2, v1 = r.e1 * r.w1 + r.e2 * v3, v2 = r.w2 + r.e2 * r.w1 + r.e3 * v3;
+                        r.w1 = v1 + v1 - r.w1; r.w2 = v2 + v2 - r.w2; yj = yj + (q == 0 ? v2 : v1) * r.eg;
+                    }
+                    yj.to (y[j] + h);
+                }
+                for (int q = 0; q < kF; ++q) { m[q].w1.to (s1[q] + h); m[q].w2.to (s2[q] + h); }
+            }
             for (int q = 0; q < kF; ++q)
             {
-                float c1[kN], c2[kN], c3[kN], d1[kN], d2[kN], d3[kN], gb[kN], gd[kN], z1[kN], z2[kN]; float (&T)[4][kN] = target[q];
-                for (int k = 0; k < kN; ++k) { if (fresh) { co[q][0][k] = T[0][k]; co[q][1][k] = T[1][k]; co[q][2][k] = T[2][k]; g[q][k] = T[3][k]; } c1[k] = co[q][0][k]; c2[k] = co[q][1][k]; c3[k] = co[q][2][k]; gb[k] = g[q][k]; d1[k] = (T[0][k] - c1[k]) * inv; d2[k] = (T[1][k] - c2[k]) * inv; d3[k] = (T[2][k] - c3[k]) * inv; gd[k] = (T[3][k] - gb[k]) * inv; z1[k] = s1[q][k]; z2[k] = s2[q][k]; }
-                for (int h = 0; h < lanes; h += 4)
-                {
-                    using spec::V4; V4 e1 = V4::at (c1 + h), e2 = V4::at (c2 + h), e3 = V4::at (c3 + h), eg = V4::at (gb + h), w1 = V4::at (z1 + h), w2 = V4::at (z2 + h); const V4 f1 = V4::at (d1 + h), f2 = V4::at (d2 + h), f3 = V4::at (d3 + h), fg = V4::at (gd + h);
-                    for (int j = 0; j < kBlock; ++j)
-                    {
-                        e1 = e1 + f1; e2 = e2 + f2; e3 = e3 + f3; eg = eg + fg; const V4 v3 = V4::at (x[j] + h) - w2, v1 = e1 * w1 + e2 * v3, v2 = w2 + e2 * w1 + e3 * v3;
-                        w1 = v1 + v1 - w1; w2 = v2 + v2 - w2; (V4::at (y[j] + h) + (q == 0 ? v2 : v1) * eg).to (y[j] + h);
-                    }
-                    w1.to (z1 + h); w2.to (z2 + h);
-                }
-                for (int k = 0; k < kN; ++k) { co[q][0][k] = T[0][k]; co[q][1][k] = T[1][k]; co[q][2][k] = T[2][k]; g[q][k] = T[3][k]; s1[q][k] = std::abs (z1[k]) < 1.0e-15f ? 0 : z1[k]; s2[q][k] = std::abs (z2[k]) < 1.0e-15f ? 0 : z2[k]; }
+                std::memcpy (co[q][0], target[q][0], sizeof (float) * kN); std::memcpy (co[q][1], target[q][1], sizeof (float) * kN); std::memcpy (co[q][2], target[q][2], sizeof (float) * kN); std::memcpy (g[q], target[q][3], sizeof (float) * kN);
+                for (int k = 0; k < kN; ++k) { if (std::abs (s1[q][k]) < 1.0e-15f) s1[q][k] = 0; if (std::abs (s2[q][k]) < 1.0e-15f) s2[q][k] = 0; }
             }
             // ---- out: every singer on their place
             const float spread = std::min (1.0f, (count - 1) / 2.0f) * 0.8f; float pl[kN], pr[kN], dl[kN], dr[kN];

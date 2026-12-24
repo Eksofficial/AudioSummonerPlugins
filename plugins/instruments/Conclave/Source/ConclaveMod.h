@@ -327,7 +327,7 @@ namespace cnc
                 const float hz = value (lfoP (n, oRate)), hz0 = host[lfoP (n, oRate)]; const double rate = md::lfoRate (state, n, hz, m.bpm); const bool free = (int) state.get (lfoS (n, hMode)) == 0; double ph = -1;
                 if (free)   // from the common phase; a rate that is modulated then goes its own way
                 { if (fresh) lfo[n].lead = 0; if (hz != hz0 && state.get (lfoS (n, hSync)) < 1) lfo[n].lead += (rate - md::lfoRate (state, n, hz0, m.bpm)) * dt; ph = md::frac (m.lfoPh[n] + lfo[n].lead); }
-                if (heard & bit (mLfo1 + n)) srcV[mLfo1 + n] = lfo[n].run (state, n, rate, ph, dt) * depth; else { lfo[n].pass (state, n, rate, ph, dt); srcV[mLfo1 + n] = 0; idle |= 1u << n; }
+                if ((heard & bit (mLfo1 + n)) != 0 || state.get (lfoS (n, hSmooth)) > 0) srcV[mLfo1 + n] = lfo[n].run (state, n, rate, ph, dt) * depth; else { lfo[n].pass (state, n, rate, ph, dt); srcV[mLfo1 + n] = 0; idle |= 1u << n; }
             }
             if (! fresh || samples > 0) seqBeat += dt * m.bpm / 60.0;
             for (int n = 0; n < 2; ++n) { srcV[mRnd1 + n] = m.rndOut[n]; if (state.get (seqS (n, qPerVoice)) > 0.5f) srcV[mSeq1 + n] = md::stepsAt (state, n, seqBeat, seed, seqStep[n]); else { srcV[mSeq1 + n] = m.seqOut[n]; seqStep[n] = m.seqStep[n]; } }

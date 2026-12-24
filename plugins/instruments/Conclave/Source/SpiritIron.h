@@ -23,6 +23,12 @@ namespace cnc
         constexpr double kPi = 3.14159265358979323846, kTau = 2.0 * kPi;
         template <class T> inline T clampv (T x, T a, T b) { return x > a ? (x < b ? x : b) : a; }       // NaN becomes a
         inline double semis (double st) { return std::exp2 (st / 12.0); }
+        // tanh for the loops: true to 1e-9 up to 3 and to 7e-6 where it is flat, for a fifth of the time
+        inline double bend (double x)
+        {
+            const double m = std::abs (x) < 6.6 ? x : x > 0 ? 6.6 : -6.6, q = m * m, y = m * (34459425.0 + q * (4729725.0 + q * (135135.0 + q * (990.0 + q)))) / (34459425.0 + q * (16216200.0 + q * (945945.0 + q * (13860.0 + q * 45.0))));
+            return y > 1 ? 1 : y < -1 ? -1 : y;
+        }
         inline double fine (double x, double alt = 0.0) { return std::isfinite (x) ? x : alt; }
         // straight up to 0.7, then bends; never over 1.5 (+3.5 dBFS)
         inline float softOut (float x)

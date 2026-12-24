@@ -271,7 +271,7 @@ namespace cnc
             double ret = farEnd (P); { const double y = c.ap * ret + apX; apX = ret - c.ap * y; ret = dcBlock (y); }
             side.write (lim (ret));
             const double v = side.near (1.0 + phys::clampv (c.theta * P, 1.0, side.m - 4.0)), rough = c.hiss * 1.1 * air + chiff * air * 1.6;
-            const double z = c.slope * (-v / std::max (0.35, pm) + c.lean * std::min (1.0, jetEnv * 1.6)) + rough, j = std::tanh (z);
+            const double z = c.slope * (-v / std::max (0.35, pm) + c.lean * std::min (1.0, jetEnv * 1.6)) + rough, j = phys::bend (z);
             jetEnv = std::max (std::abs (ret), jetEnv * 0.9998); const double grow = 1.0 + 5.0 * std::max (0.0, 1.0 - jetEnv * 5.0);          // a player blows a note on faster than the steady jet could
             jetLp += c.tip * (j - jetLp); opening = 0.5 + 0.5 * jetLp; flow = pm;
             bore.write (lim (ret + c.jet * grow * pm * jetLp + kick * 0.02 * press + wake));

@@ -534,6 +534,30 @@ namespace cnc
             const double k = 1.0 / (sr * os); const float n1 = 1.0f / kBlock; int n = 0; const bool fm2 = cur.fm > 0 || t.fm > 0;
             const bool second = fm2 || cur.lb > 0 || t.lb > 0 || cur.ring > 0 || t.ring > 0; const int tailFrom = (i1 - i0) * os - W;        // osc 2 is not heard: only what reaches into the next block is worked out
             const float lp = (float) (1 - std::exp (-2 * osc::kPi * 4000.0 / (sr * os)));         // the FM input is rounded: a bare jump of the phase would be all aliasing
+            auto calm = [] (const Osc& o) { return o.pm == 0 && o.pmNext == 0 && o.dp == 0 && o.tie[0] == 0 && o.tie[1] == 0 && o.tie[2] == 0; };
+            if (fm == nullptr && ! fm2 && ! sync && calm (c.a) && calm (c.b))
+            {   // nothing bends or restarts a phase: each oscillator runs on its own, and only its corners need care
+                double inc[2][kBlock]; float g[4][kBlock];
+                for (int i = i0; i < i1; ++i)
+                {
+                    const float f = (float) (i + 1) * n1; const double hz = osc::clampf (b.pitchHz[i], 1.0f, (float) (0.45 * sr)) * k; inc[0][i] = std::min (0.4, hz * (cur.ra + (t.ra - cur.ra) * f)); inc[1][i] = std::min (0.4, hz * (cur.rb + (t.rb - cur.rb) * f));
+                    g[0][i] = cur.la + (t.la - cur.la) * f; g[1][i] = cur.lb + (t.lb - cur.lb) * f; g[2][i] = cur.ls + (t.ls - cur.ls) * f; g[3][i] = cur.ring + (t.ring - cur.ring) * f;
+                }
+                const int all = (i1 - i0) * os;
+                auto line = [&] (Osc& o, const double* step, float* to, int heardFrom)
+                {
+                    auto next = [&] { double at = 1; for (int j = 0; j < o.sh.n; ++j) { const double q = (double) o.sh.at[j]; if (q > o.phi && q < at) at = q; } return at; };
+                    double at = next(); int m = 0;
+                    for (int i = i0; i < i1; ++i) for (int s = 0; s < os; ++s, ++m) { if (at - o.phi > step[i]) o.phi += step[i]; else { o.walk (bl, step[i], 0, 0, 1, to + m, 0, 1); at = next(); } if (m >= heardFrom) to[m + W / 2] += o.sh.value (o.phi); }
+                };
+                line (c.b, inc[1], bb, second ? 0 : tailFrom); line (c.a, inc[0], ba, 0); const bool under = cur.ls > 0 || t.ls > 0;
+                for (int i = i0; i < i1; ++i) for (int s = 0; s < os; ++s, ++n)
+                {
+                    c.base += inc[0][i]; if (c.base >= 1) c.base -= 1; float o1 = ba[n]; const float o2 = second ? bb[n] : 0; if (g[3][i] > 0) o1 += (o1 * o2 * kRing - o1) * g[3][i];
+                    float y = g[0][i] * o1 + g[1][i] * o2; c.sub += inc[0][i] * 0.5; if (c.sub >= 1) c.sub -= 1; if (under) y += g[2][i] * subWave ((float) c.sub); mix[n] = kGain * y;
+                }
+                std::memcpy (c.a.tail, ba + all, sizeof c.a.tail); std::memcpy (c.b.tail, bb + all, sizeof c.b.tail); c.down.run (mix, out + i0, i1 - i0, os); return;
+            }
             for (int i = i0; i < i1; ++i)
             {
                 const float f = (float) (i + 1) * n1; const double hz = osc::clampf (b.pitchHz[i], 1.0f, (float) (0.45 * sr)) * k;

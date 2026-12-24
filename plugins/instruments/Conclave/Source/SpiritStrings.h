@@ -348,6 +348,7 @@ namespace cnc
                 evenTo = std::pow (0.9 / std::max (0.05, bodyLift (noteHz, to[1], bodyTo)), 0.85); if (fresh) even = evenTo;
             }
             const double evenStep = (evenTo - even) / kBlock;
+            double placeAt = -1.0, place = 1.0;             // how loud this place of the bow is, worked out again only when it moves
             const double nl = 1.0 - std::exp (-phys::kTau * 5000.0 / R), exG = 0.5; const int n = two ? 2 : 1; double hp = 1.0 - std::exp (-phys::kTau * std::min (noteHz * 7.0, R * 0.3) / R);
             const double pull = 1.0027 * ear.ratio(); fmTop *= 0.98; float heard[kBlock]; double e2 = 0.0; bool busy = on || bowF > 1.0e-4 || b.excite != nullptr;
             for (int i = 0; i < kBlock; ++i)
@@ -387,7 +388,8 @@ namespace cnc
                         const double y1 = tap (t, cur[1], be, d1, P), y2 = tap (t, cur[2], be, d1, P), wl = two ? (s ? 0.75 : 1.25) : 1.0;
                         pL += y1 * wl; pR += y2 * (2.0 - wl);
                     }
-                    const double lv = loud * even * std::pow (std::max (0.02, cur[0]) / 0.12, 0.8); hL[o] = pL * lv; hR[o] = pR * lv;
+                    if (std::abs (cur[0] - placeAt) > 1.0e-9) { placeAt = cur[0]; place = std::pow (std::max (0.02, placeAt) / 0.12, 0.8); }
+                    const double lv = loud * even * place; hL[o] = pL * lv; hR[o] = pR * lv;
                 }
                 outL[i] = over == 2 ? halfL.run (hL[0], hL[1]) : (float) hL[0]; outR[i] = over == 2 ? halfR.run (hR[0], hR[1]) : (float) hR[0];
                 e2 += (double) outL[i] * outL[i]; heard[i] = outL[i];

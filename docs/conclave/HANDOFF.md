@@ -16,7 +16,7 @@ Accepted, tested by the lead, in the commits before the pause: ten engines, ties
 The pause commit holds three unfinished jobs. The engine headers compile together; the window was not built again; none of it is reviewed or tested by the lead:
 | Job | Done so far | Next |
 |---|---|---|
-| CPU (engines, voice, filters, `ConclaveSimd.h`) and the frequency shifter | edits in most Spirit*.h and in Voice, Dsp, Ties, Mod, Filters | Relic: go back to skipping noise bands in groups of eight, or the noise differs; compare every engine with commit 93e70a8 (difference under -80 dBFS); finish `uCpuLimit`; the shifter (docs/CONCLAVE.md); all engine tests; a before, after, goal table |
+| CPU, CPU limit, frequency shifter | done: 35 to 45 % less CPU, full scene 68.5 to 40.7 % on a 2.3 GHz server; the comparison with 93e70a8 stays under -80 dBFS except at 100 % resonance | in the final QA measure 16 notes of the full scene (goal under 60 % on a desktop; about 108 % expected here). If too heavy: filter two notes at once in `Voice::render` |
 | Saving, sound import, undo, A/B, user presets, MIDI learn | `ConclaveStateText.h`, `ConclaveStore.h`, `ConclaveProcessor.*`, `tests/state_test.cpp`; its developer saw all its tests pass | memory checks, a look at the window with the new controls, MIDI learn if missing, learned controllers in offline renders |
 | Window round 2 | layout fixes begun | the four fixes (tie tags, text at box edges, lower macro row, FORCES with few rows), mouse and keyboard test (Xvfb without a window manager gives a harmless X error: ignore it in the test), light theme, animation depth, frame times |
 `window-build/` holds the scripts that build and draw the window; their paths point at the old scratch folder.

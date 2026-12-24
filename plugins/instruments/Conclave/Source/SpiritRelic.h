@@ -162,20 +162,22 @@ namespace cnc
                 for (int b = 0; b < kNB; ++b) { const float t = target[b] * c.norm[b]; dg[b] = (t - g[b]) / (float) n; top = std::max (top, std::max (t, g[b])); }
                 if (top < 1.0e-7f) { for (auto& x : g) x = 0; return; }
                 V4 sum[kBlock]; for (int j = 0; j < n; ++j) sum[j] = V4::all (0);
-                const V4 unit = V4::all (4.656612873e-10f * 1.7320508f), zero = V4::all (0); float most = 0;
-                for (int i = 0; i < kNB; i += 4)
+                const V4 unit = V4::all (4.656612873e-10f * 1.7320508f), zero = V4::all (0);
+                struct Four { V4 a, d, b0, a1, a2, z0, z1, z2, z3; U4 q; };
+                for (int i = 0; i < kNB; i += 8)                        // eight bands sleep or wake together; the two halves do not wait for each other
                 {
-                    if ((i & 7) == 0) { most = 0; for (int k = i; k < i + 8; ++k) most = std::max (most, std::max (g[k], g[k] + dg[k] * (float) n)); }      // eight bands sleep or wake together
-                    if (most < 1.0e-6f) { for (int k = i; k < i + 8; ++k) g[k] = 0; i += 4; continue; }
-                    V4 a = V4::at (g + i), z0 = V4::at (st.z[0] + i), z1 = V4::at (st.z[1] + i), z2 = V4::at (st.z[2] + i), z3 = V4::at (st.z[3] + i); U4 q = U4::at (r + i);
-                    const V4 d = V4::at (dg + i), b0 = V4::at (c.b0 + i), a1 = V4::at (c.a1 + i), a2 = V4::at (c.a2 + i);
-                    for (int j = 0; j < n; ++j)
+                    float most = 0; for (int k = i; k < i + 8; ++k) most = std::max (most, std::max (g[k], g[k] + dg[k] * (float) n));
+                    if (most < 1.0e-6f) { for (int k = i; k < i + 8; ++k) g[k] = 0; continue; }
+                    auto load = [&] (int k) { return Four { V4::at (g + k), V4::at (dg + k), V4::at (c.b0 + k), V4::at (c.a1 + k), V4::at (c.a2 + k), V4::at (st.z[0] + k), V4::at (st.z[1] + k), V4::at (st.z[2] + k), V4::at (st.z[3] + k), U4::at (r + k) }; };
+                    auto keep = [&] (const Four& f, int k) { f.a.to (g + k); f.z0.to (st.z[0] + k); f.z1.to (st.z[1] + k); f.z2.to (st.z[2] + k); f.z3.to (st.z[3] + k); f.q.to (r + k); };
+                    auto step = [&] (Four& f)
                     {
-                        q.step(); a = a + d;
-                        const V4 bx = b0 * (q.real() * unit), v = bx + z0; z0 = z1 - a1 * v; z1 = zero - bx - a2 * v;
-                        const V4 bv = b0 * v, w = bv + z2; z2 = z3 - a1 * w; z3 = zero - bv - a2 * w; sum[j] = sum[j] + w * a;
-                    }
-                    a.to (g + i); z0.to (st.z[0] + i); z1.to (st.z[1] + i); z2.to (st.z[2] + i); z3.to (st.z[3] + i); q.to (r + i);
+                        f.q.step(); f.a = f.a + f.d;
+                        const V4 bx = f.b0 * (f.q.real() * unit), v = bx + f.z0; f.z0 = f.z1 - f.a1 * v; f.z1 = zero - bx - f.a2 * v;
+                        const V4 bv = f.b0 * v, w = bv + f.z2; f.z2 = f.z3 - f.a1 * w; f.z3 = zero - bv - f.a2 * w; return w * f.a;
+                    };
+                    Four lo = load (i), hi = load (i + 4); for (int j = 0; j < n; ++j) { const V4 w = step (lo); sum[j] = sum[j] + (w + step (hi)); }
+                    keep (lo, i); keep (hi, i + 4);
                 }
                 for (int j = 0; j < n; ++j) out[j] += sum4 (sum[j]);
             }

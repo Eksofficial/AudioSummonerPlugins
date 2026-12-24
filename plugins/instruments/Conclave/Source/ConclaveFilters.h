@@ -167,11 +167,12 @@ namespace cnc
         {
             static constexpr int M = 8; float x[2][M][4] = {}, y[2][M][4] = {}, was[2] = {}, back[2] = {}; double ph = 0; int side = 0; float key0 = 1, key1 = 1;
             struct Table { float c[M][4]; Table() { HalfBand<2 * M> h; h.design (16.0 / 96000.0); std::memcpy (c, h.c, sizeof c); } };
+            static const Table& taps() { static const Table t; return t; }              // worked out in prepare(), not at the first note
             void clear() { std::memset (x, 0, sizeof x); std::memset (y, 0, sizeof y); was[0] = was[1] = back[0] = back[1] = 0; ph = 0; side = 0; }
             void flushAll() { spec::tidy (x[0][0], 8 * M, 1.0e-15f, 1.0e6f); spec::tidy (y[0][0], 8 * M, 1.0e-15f, 1.0e6f); for (int c = 0; c < 2; ++c) { flush (was[c]); flush (back[c]); } }
             void run (const Coef& cf, const float* oct, float fs, float* L, float* R, int n, float keyAt, float keyStep)
             {
-                using namespace spec; static const Table table; V4 c[M], X[2][M], Y[2][M]; for (int m = 0; m < M; ++m) { c[m] = V4::at (table.c[m]); for (int h = 0; h < 2; ++h) { X[h][m] = V4::at (x[h][m]); Y[h][m] = V4::at (y[h][m]); } }
+                using namespace spec; const Table& table = taps(); V4 c[M], X[2][M], Y[2][M]; for (int m = 0; m < M; ++m) { c[m] = V4::at (table.c[m]); for (int h = 0; h < 2; ++h) { X[h][m] = V4::at (x[h][m]); Y[h][m] = V4::at (y[h][m]); } }
                 const float k = cf.k, up = cf.a, down = 1 - up, g = cf.gain; const double inv = 1.0 / fs;
                 for (int i = 0; i < n; ++i)
                 {
@@ -230,7 +231,7 @@ namespace cnc
             {
                 const float k = c.k, in = 1 + c.a * k * ((t == ladBP || t == ladHP) ? 0.0f : 1.0f), back = (t == ladBP || t == ladHP) ? 0.5f * c.a * (1 + k) : 0.0f;
                 if (c.b > 0) for (float* io : { L, R }) for (int i = 0; i < n; ++i) io[i] = (float) (int) (io[i] / c.b + (io[i] < 0 ? -0.5f : 0.5f)) * c.b;
-                using namespace spec; const V4 k27 = V4::all (27), k9 = V4::all (9), one = V4::all (1), kk = V4::all (k), three = V4::all (3), low3 = V4::all (-3), eight = V4::all (8), low8 = V4::all (-8);
+                using namespace spec; const V4 k27 = V4::all (27), k9 = V4::all (9), one = V4::all (1), kk = V4::all (k), three = V4::all (3), zero = V4::all (0), eight = V4::all (8), low8 = V4::all (-8);
                 float st[8]; for (int m = 0; m < 4; ++m) for (int h = 0; h < 2; ++h) st[2 * m + h] = s[h][m];
                 V4 A = V4::at (st), B = V4::at (st + 4);        // stages 1 and 2, 3 and 4, left and right each
                 for (int i = 0; i < n; ++i)
@@ -239,9 +240,10 @@ namespace cnc
                     const V4 xA = least (k9, A * A), pA = k27 + xA, wA = k27 + k9 * xA, iA = one / (wA + gg * pA), aA = pA * iA, vA = wA * iA;      // the stage's slope over 1 + g slope; 1 over it
                     const V4 xB = least (k9, B * B), pB = k27 + xB, wB = k27 + k9 * xB, iB = one / (wB + gg * pB), aB = pB * iB, vB = wB * iB;
                     const V4 a1 = upper (aA), v1 = upper (vA), v3 = upper (vB), S1 = upper (A), S3 = upper (B);                    // from here on lanes 0 and 1 count
-                    const V4 e = aB * (B + gg * (a1 * (S1 + gg * (aA * A)))), G = gg * aA * (gg * a1) * (gg * aB), kv = kk * v3;
-                    const V4 x = pair (L[i] * in, R[i] * in), u = most (least ((x - kv * (S3 + gg * e)) / (one + kv * (G * gg)), three), low3), u2 = u * u, y0 = u * (k27 + u2) / (k27 + k9 * u2);
-                    const V4 i0 = A + gg * y0, i1 = S1 + gg * (aA * i0), i2 = B + gg * (a1 * i1), i3 = S3 + gg * (aB * i2), yA = vA * i0, yB = v1 * i1, yC = vB * i2, yD = v3 * i3;
+                    // every stage is e + G y0, worked out before y0 is known: waiting for one stage after the other is what costs time here
+                    const V4 gA = gg * aA, g1 = gg * a1, gB = gg * aB, e1 = S1 + gA * A, gM = gB * g1, e2 = B + g1 * e1, e3 = (S3 + gB * B) + gM * e1, G1 = gA * gg, G2 = g1 * G1, G3 = gM * G1, kv = kk * v3;
+                    const V4 x = pair (L[i] * in, R[i] * in), den = one + kv * G3, top = three * den, u = most (least (x - kv * e3, top), zero - top), u2 = u * u, d2 = k27 * (den * den), y0 = u * (d2 + u2) / (den * (d2 + k9 * u2));     // u is held to 3 den, so one division does for both
+                    const V4 i0 = A + gg * y0, i1 = e1 + G1 * y0, i2 = e2 + G2 * y0, i3 = e3 + G3 * y0, yA = vA * i0, yB = v1 * i1, yC = vB * i2, yD = v3 * i3;
                     const V4 pq = join (yA, yB), rs = join (yC, yD); A = most (least (pq + pq - A, eight), low8); B = most (least (rs + rs - B, eight), low8);
                     if (t == ladLP4) split (yD, L[i], R[i]); else if (t == ladLP2) split (yB, L[i], R[i]);
                     else { const V4 four = V4::all (4), y = (t == ladBP ? four * (yB - (yC + yC) + yD) : y0 - four * yA + V4::all (6) * yB - four * yC + yD) + V4::all (back) * yD; split (y, L[i], R[i]); }
@@ -251,22 +253,23 @@ namespace cnc
             // OTA: each stage bends the difference it follows, so it slews; the fourth dial clips the way back
             void ota (int t, const Coef& c, const float* g, float* L, float* R, int n)
             {
-                float* io[2] = { L, R }; const float k = c.k, in = 1 + 0.5f * k, m = 1 + 7 * c.a;
+                using namespace spec; const float k = c.k, in = 1 + 0.5f * k, m = 1 + 7 * c.a; const V4 k27 = V4::all (27), k9 = V4::all (9), one = V4::all (1), kk = V4::all (k), three = V4::all (3), low3 = V4::all (-3), bend = V4::all (2.25f), mm = V4::all (m * m);
+                float st[8], ds[8]; for (int j = 0; j < 4; ++j) for (int h = 0; h < 2; ++h) { st[2 * j + h] = s[h][j]; ds[2 * j + h] = q[h][j]; }
+                V4 A = V4::at (st), B = V4::at (st + 4), dA = V4::at (ds), dB = V4::at (ds + 4), last = pair (z[0][0], z[1][0]);        // stages 1 and 2, 3 and 4, left and right each
                 for (int i = 0; i < n; ++i)
                 {
-                    const float gg = g[i]; float a[8], v[8];
-                    for (int j = 0; j < 8; ++j) { const float x2 = std::min (9.0f, 2.25f * q[0][j] * q[0][j]); const float pp = gg * (27 + x2), qq = 27 + 9 * x2, iv = 1 / (qq + pp); a[j] = pp * iv; v[j] = qq * iv; }   // a = ga/(1+ga), v = 1/(1+ga)
-                    for (int ch = 0; ch < 2; ++ch)
-                    {
-                        float* s4 = s[0] + 4 * ch; const float* aa = a + 4 * ch; const float* vv = v + 4 * ch; float* e = q[0] + 4 * ch;
-                        const float B = aa[3] * (aa[2] * (aa[1] * vv[0] * s4[0] + vv[1] * s4[1]) + vv[2] * s4[2]) + vv[3] * s4[3], A = aa[0] * aa[1] * aa[2] * aa[3];
-                        const float b2 = std::min (9.0f, m * m * z[ch][0] * z[ch][0]), kf = k * (27 + b2) / (27 + 9 * b2);
-                        const float y0 = sat ((io[ch][i] * in - kf * B) / (1 + kf * A));
-                        const float y1 = aa[0] * y0 + vv[0] * s4[0], y2 = aa[1] * y1 + vv[1] * s4[1], y3 = aa[2] * y2 + vv[2] * s4[2], y4 = aa[3] * y3 + vv[3] * s4[3];
-                        s4[0] = 2 * y1 - s4[0]; s4[1] = 2 * y2 - s4[1]; s4[2] = 2 * y3 - s4[2]; s4[3] = 2 * y4 - s4[3]; e[0] = y0 - y1; e[1] = y1 - y2; e[2] = y2 - y3; e[3] = y3 - y4; z[ch][0] = y4;
-                        io[ch][i] = t == otaLP4 ? y4 : t == otaLP2 ? y2 : t == otaBP ? 4 * (y2 - 2 * y3 + y4) : y0 - 4 * y1 + 6 * y2 - 4 * y3 + y4;
-                    }
+                    const V4 gg = V4::all (g[i]);
+                    const V4 xA = least (k9, bend * (dA * dA)), pA = gg * (k27 + xA), qA = k27 + k9 * xA, iA = one / (qA + pA), aA = pA * iA, vA = qA * iA * A;       // a = g / (1 + g), v = the state over 1 + g
+                    const V4 xB = least (k9, bend * (dB * dB)), pB = gg * (k27 + xB), qB = k27 + k9 * xB, iB = one / (qB + pB), aB = pB * iB, vB = qB * iB * B;
+                    const V4 a2 = upper (aA), a4 = upper (aB), aM = a4 * aB, e2 = a2 * vA + upper (vA), e3 = aB * e2 + vB, e4 = (a4 * vB + upper (vB)) + aM * e2, G2 = a2 * aA, G3 = aB * G2, G4 = aM * G2;     // every stage is e + G y0
+                    const V4 b2 = least (k9, mm * (last * last)), kf = kk * (k27 + b2) / (k27 + k9 * b2);
+                    const V4 u = most (least ((pair (L[i] * in, R[i] * in) - kf * e4) / (one + kf * G4), three), low3), u2 = u * u, y0 = u * (k27 + u2) / (k27 + k9 * u2);
+                    const V4 y1 = vA + aA * y0, y2 = e2 + G2 * y0, y3 = e3 + G3 * y0, y4 = e4 + G4 * y0, o = join (y1, y2), w = join (y3, y4);
+                    A = o + o - A; B = w + w - B; dA = join (y0 - y1, y1 - y2); dB = join (y2 - y3, y3 - y4); last = y4;
+                    if (t == otaLP4) split (y4, L[i], R[i]); else if (t == otaLP2) split (y2, L[i], R[i]);
+                    else { const V4 four = V4::all (4); split (t == otaBP ? four * (y2 - (y3 + y3) + y4) : y0 - four * y1 + V4::all (6) * y2 - four * y3 + y4, L[i], R[i]); }
                 }
+                A.to (st); B.to (st + 4); dA.to (ds); dB.to (ds + 4); split (last, z[0][0], z[1][0]); for (int j = 0; j < 4; ++j) for (int h = 0; h < 2; ++h) { s[h][j] = st[2 * j + h]; q[h][j] = ds[2 * j + h]; }
             }
             void state (int t, const Coef& c, const float* g1, const float* g2, float* L, float* R, int n)
             {
@@ -475,7 +478,7 @@ namespace cnc
     {
         struct Set { int type = 0; bool on = false; float cutoffHz = 20000, reso = 0, driveDb = 0, own = 0, mix = 1, pan = 0, levelDb = 0, keyOct = 0; };   // reso, own, mix 0..1; pan -1..1; keyOct: octaves the shifter's shift moves by with the key (nothing else reads it)
 
-        void prepare (double sampleRate) { sr = sampleRate; (void) flt::match(); for (auto& s : sec) for (auto& u : s.u) u.prepare (sr); reset(); }
+        void prepare (double sampleRate) { sr = sampleRate; (void) flt::match(); (void) flt::Shifter::taps(); for (auto& s : sec) for (auto& u : s.u) u.prepare (sr); reset(); }
         void reset() { for (auto& s : sec) s.clear(); cur = 0; fade = 0; fresh = true; have = false; }
 
         void set (const Set& f1, const Set& f2, int routing, float balance, int oversample, bool matchLevel)
