@@ -111,11 +111,18 @@ namespace cnc::ui
     void Window::paint (G& g)
     {
         began = Host::nowMs(); auto seen = [&g] (int x, int y, int w, int hh) { return g.clipRegionIntersects ({ x, y, w, hh }); };
-        g.fillAll (col (T().bg)); g.setColour (col (T().line)); g.fillRect (0, 47, kW, 1); if (seen (186, 8, 420, 32)) { face (g, R (187, 8, 418, 32), Face::tray, 16, col (T().tabClosed)); }
-        { g.setColour (col (T().accent, 0.8f)); const float a = 3, b = 15, W = (float) kW, H = (float) kH; juce::Path p; for (int c = 0; c < 4; ++c) { const float x = c & 1 ? W - a : a, y = c & 2 ? H - a : a, dx = c & 1 ? -b : b, dy = c & 2 ? -b : b; p.startNewSubPath (x + dx, y); p.lineTo (x, y); p.lineTo (x, y + dy); } g.strokePath (p, juce::PathStrokeType (1.4f)); }      // the family's corner marks
-        if (seen (0, 0, 186, 46)) {
-        const P2 m (29, 24); g.setColour (col (T().text2)); g.drawEllipse (R (26, 26).withCentre (m), 1.3f); for (int l = 0; l < kNodes; ++l) { const float a = 6.2831853f / (float) kNodes * (float) l; g.setColour (slotPage (l)); g.fillEllipse (R (4.4f, 4.4f).withCentre ({ m.x + 8 * std::sin (a), m.y - 8 * std::cos (a) })); }
-        text (g, CONCLAVE_FX ? "CABAL FX" : "CABAL", R (50, 9, 134, 28), fell (25), col (T().text)); }
+        g.fillAll (col (T().bg)); g.setColour (col (T().line)); g.fillRect (0, 47, kW, 1);
+        { g.setColour (col (T().accent, 0.8f)); const float W = (float) kW, H = (float) kH; for (int c = 0; c < 4; ++c) { const float x = c & 1 ? W - 3.7f : 2.3f, y = c & 2 ? H - 3.7f : 2.3f; g.fillRect (R (c & 1 ? W - 18 : 2.3f, y, 15.7f, 1.4f)); g.fillRect (R (x, c & 2 ? H - 18 : 3.7f, 1.4f, 14.3f)); } }      // the family's corner marks
+        if (seen (12, 4, 600, 40))                                                          // the mark, the name and the tray of the six pages: one picture, made when the theme or the size changes
+        {
+            const float z = g.getInternalContext().getPhysicalPixelScaleFactor(); const float ox = std::round (12 * z) / z, oy = std::round (4 * z) / z; const std::uint64_t k = stir (T().bg, z); if (top.isNull() || k != topKey || textHook != nullptr)
+            {
+                topKey = k; top = juce::Image (juce::Image::RGB, juce::roundToInt (600 * z), juce::roundToInt (40 * z), false); G q (top); q.addTransform (juce::AffineTransform::translation (-ox, -oy).scaled (z)); q.fillAll (col (T().bg)); face (q, R (187, 8, 418, 32), Face::tray, 16, col (T().tabClosed));
+                const P2 m (29, 24); q.setColour (col (T().text2)); q.drawEllipse (R (26, 26).withCentre (m), 1.3f); for (int l = 0; l < kNodes; ++l) { const float a = 6.2831853f / (float) kNodes * (float) l; q.setColour (slotPage (l)); q.fillEllipse (R (4.4f, 4.4f).withCentre ({ m.x + 8 * std::sin (a), m.y - 8 * std::cos (a) })); }
+                text (q, CONCLAVE_FX ? "CABAL FX" : "CABAL", R (50, 9, 134, 28), fell (25), col (T().text));
+            }
+            g.setOpacity (1); g.drawImageTransformed (top, juce::AffineTransform::scale (1 / z).translated (ox, oy));
+        }
         if (seen (1223, 4, 14, 40)) for (int c = 0; c < 2; ++c) { const float db = juce::Decibels::gainToDecibels (met[(size_t) c], -60.0f), l = (db + 60) / 60; for (int i = 0; i < 12; ++i) { g.setColour (l * 12 > (float) i + 0.2f ? col (i > 10 ? T().solo : T().meter, 0.9f) : col (T().line)); g.fillRect (R (1225 + 5.0f * (float) c, 39 - 2.8f * (float) i, 4, 2)); } }
         if (seen (0, 800, kW, 20)) { text (g, h.status, R (16, 800, 620, 17), plex (11.5f), col (T().text2)); text (g, "CPU " + Str (juce::roundToInt (h.v.cpu * 100)) + " %    1280 x 820, " + Str (juce::roundToInt (h.p.uiScale * 100)) + " %", R (1034, 800, 230, 17), mono (10), col (T().muted), Just::centredRight); }
     }

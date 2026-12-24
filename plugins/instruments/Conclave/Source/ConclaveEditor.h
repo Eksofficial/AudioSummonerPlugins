@@ -4,6 +4,7 @@
 namespace cnc::ui
 {
     // a number that is not in the control table: a field of the gesture
+    void flightTab (Panel&);                                                                // PageFlight.cpp: the first tab of RITES
     struct Field : Ctl
     {
         Field (Host& x, Str n, std::function<float()> g, std::function<void (float)> s, float a, float b, bool l) : Ctl (x), label (n), get (std::move (g)), set (std::move (s)), lo (a), hi (b), log (l) { setMouseCursor (juce::MouseCursor::UpDownResizeCursor); setTitle (n); setWantsKeyboardFocus (true); tip = n + ": drag or use the wheel."; }
@@ -51,7 +52,7 @@ namespace cnc::ui
         static constexpr int kW = 1280, kH = 820;
     private:
         void timerCallback() override { tick(); }
-        int quietTicks = 0, built = 0; Str lastStatus; std::array<float, 8> met {}; std::array<int, 6> readout {}; bool alarm = false; const Theme* worn; juce::Image old; double oldAt = 0, began = 0, spent = 0; int frames = 0;
+        int quietTicks = 0, built = 0; Str lastStatus; std::array<float, 8> met {}; std::array<int, 6> readout {}; bool alarm = false; const Theme* worn; juce::Image top; std::uint64_t topKey = 0; juce::Image old; double oldAt = 0, began = 0, spent = 0; int frames = 0;
     };
     struct Editor : juce::AudioProcessorEditor
     {

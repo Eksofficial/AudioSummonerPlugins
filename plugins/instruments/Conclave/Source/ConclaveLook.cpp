@@ -3,6 +3,7 @@
 #include "GrimoireFonts.h"
 #include "SkMotion.h"
 #include <map>
+#include <unordered_map>
 #include <tuple>
 
 namespace cnc::ui
@@ -78,22 +79,60 @@ namespace cnc::ui
     //========================================================================== drawing
     void (*textCheck) (const char*, const Str&, float, float) = nullptr;
     bool (*textHook) (G&, const Str&, R, const juce::Font&, Col, Just) = nullptr;
-    float wide (const Str& s, const juce::Font& f) { return juce::GlyphArrangement::getStringWidth (f, s); }
+    // Words are laid out once and kept: the same few hundred are drawn again in every frame.
+    struct Word { Str s; float h, kern, w, tall; const void* face; int just; bool operator== (const Word& o) const { return h == o.h && w == o.w && tall == o.tall && kern == o.kern && face == o.face && just == o.just && s == o.s; } };
+    struct WordHash { size_t operator() (const Word& k) const { size_t x = k.s.hash(); auto mix = [&x] (float v) { x = x * 1000003u + (size_t) (std::int64_t) (v * 64); }; mix (k.h); mix (k.w); mix (k.tall); mix (k.kern); return x * 31 + (size_t) k.just + ((size_t) k.face >> 4); } };
+    static Word word (const Str& s, const juce::Font& f, float w, float h, int j) { return { s, f.getHeight(), f.getExtraKerningFactor(), w, h, f.getTypefacePtr().get(), j }; }
+    float wide (const Str& s, const juce::Font& f) { static std::unordered_map<Word, float, WordHash> known; if (known.size() > 4000) known.clear(); const auto k = word (s, f, 0, 0, 0); if (const auto i = known.find (k); i != known.end()) return i->second; return known[k] = juce::GlyphArrangement::getStringWidth (f, s); }
     void snug (const Str& s, const juce::Font& f, float box) { if (textCheck != nullptr && s.isNotEmpty()) if (const float n = wide (s, f); n + 8 > box) textCheck ("TIGHT", s, n, box); }
-    void text (G& g, const Str& s, R r, const juce::Font& f, Col c, Just j) { if (s.isEmpty() || (textHook != nullptr && textHook (g, s, r, f, c, j))) return; if (textCheck != nullptr) if (const float n = wide (s, f); n > r.getWidth() + 0.6f) textCheck ("CUT", s, n, r.getWidth()); g.setFont (f); g.setColour (c); g.drawText (s, r, j, true); }
+    void text (G& g, const Str& s, R r, const juce::Font& f, Col c, Just j) { if (s.isEmpty() || (textHook != nullptr && textHook (g, s, r, f, c, j))) return; if (textCheck != nullptr) if (const float n = wide (s, f); n > r.getWidth() + 0.6f) textCheck ("CUT", s, n, r.getWidth()); 
+        if (! g.clipRegionIntersects (r.getSmallestIntegerContainer())) return; static std::unordered_map<Word, juce::GlyphArrangement, WordHash> laid; if (laid.size() > 2500) laid.clear(); const auto k = word (s, f, r.getWidth(), r.getHeight(), j.getFlags()); auto i = laid.find (k);
+        if (i == laid.end()) { juce::GlyphArrangement a; a.addCurtailedLineOfText (f, s, 0, 0, r.getWidth(), true); a.justifyGlyphs (0, a.getNumGlyphs(), 0, 0, r.getWidth(), r.getHeight(), j); i = laid.emplace (k, std::move (a)).first; } g.setFont (f); g.setColour (c); i->second.draw (g, juce::AffineTransform::translation (r.getX(), r.getY()));
+    }
     juce::Path tile (R r, float c) { juce::Path p; p.addRoundedRectangle (r, c); return p; }
     //========================================================================== surfaces
     // The family's own material (Rite 2.0: Trim, Tank): flat slate, one thin line round it, round corners; parchment in the light theme. What is chosen is a lit outline.
     static bool day() { return &T() == &kLight; }
-    void face (G& g, R r, Face f, float cr, Col body, Col around, int rings)
+    static float pixels (G& g) { return g.getInternalContext().getPhysicalPixelScaleFactor(); }
+    // A display's rim: its corners are pictures made once, its sides plain bars. At other scales than 1, 2, 3 it is drawn in full.
+    static bool rim (G& g, R r, float cr, Col around)
     {
+        const float z = pixels (g); const int S = (int) std::ceil (cr) + 4; auto even = [] (float v) { return std::abs (v - std::round (v)) < 1.0e-3f; }; if (! even (z) || z < 0.9f || ! even (r.getX()) || ! even (r.getY()) || ! even (r.getWidth()) || ! even (r.getHeight()) || r.getWidth() < (float) (2 * S) || r.getHeight() < (float) (2 * S)) return false;
+        static std::map<std::tuple<std::uint32_t, int, int, bool>, std::array<juce::Image, 4>> made; if (made.size() > 60) made.clear(); const int Z = juce::roundToInt (z); auto& m = made[{ around.getARGB(), juce::roundToInt (cr * 8), Z, day() }]; const float w = (float) S;
+        if (m[0].isNull()) for (int i = 0; i < 4; ++i) { m[(size_t) i] = juce::Image (juce::Image::ARGB, S * Z, S * Z, true); G q (m[(size_t) i]); q.addTransform (juce::AffineTransform::translation (i & 1 ? w - 96 : 0.0f, i & 2 ? w - 96 : 0.0f).scaled (z)); face (q, R (0, 0, 96, 96), Face::glass, cr, {}, around, -1); }
+        for (int i = 0; i < 4; ++i) { const P2 c (i & 1 ? r.getRight() - w : r.getX(), i & 2 ? r.getBottom() - w : r.getY()); if (g.clipRegionIntersects (R (c.x, c.y, w, w).toNearestInt())) { g.setOpacity (1); g.drawImageTransformed (m[(size_t) i], juce::AffineTransform::scale (1 / z).translated (c.x, c.y)); } }
+        const float W = r.getWidth() - 2 * w, H = r.getHeight() - 2 * w; auto bars = [&] (float from, float to) { const float t = to - from; g.fillRect (R (r.getX() + w, r.getY() + from, W, t)); g.fillRect (R (r.getX() + w, r.getBottom() - to, W, t)); g.fillRect (R (r.getX() + from, r.getY() + w, t, H)); g.fillRect (R (r.getRight() - to, r.getY() + w, t, H)); };
+        g.setColour (juce::Colours::black.withAlpha (0.35f)); bars (0.6f, 2.2f); g.setColour (col (day() ? T().line2 : T().panelLine)); bars (0, 0.75f); return true;
+    }
+    // A small panel, tray or button: one picture for each size and colour. The soft edge of a large panel: four corners and four bars.
+    static bool stamp (G& g, R r, Face f, float cr, Col body, Col around)
+    {
+        const float z = pixels (g); const int Z = juce::roundToInt (z); auto even = [] (float v) { return std::abs (v - std::round (v)) < 1.0e-3f; }; if (! even (z) || Z < 1 || ! even (r.getX()) || ! even (r.getY()) || ! even (r.getWidth()) || ! even (r.getHeight()) || r.getWidth() * r.getHeight() > 20000 || r.isEmpty()) return false;
+        struct Key { int w, h, z, f, c; std::uint32_t a, b; bool d; bool operator< (const Key& o) const { return std::tie (w, h, z, f, c, a, b, d) < std::tie (o.w, o.h, o.z, o.f, o.c, o.a, o.b, o.d); } }; static std::map<Key, juce::Image> made; if (made.size() > 160) made.clear();
+        const int w = juce::roundToInt (r.getWidth()), hh = juce::roundToInt (r.getHeight()); auto& m = made[{ w, hh, Z, (int) f, juce::roundToInt (cr * 8), body.getARGB(), around.getARGB(), day() }];
+        if (m.isNull()) { m = juce::Image (juce::Image::ARGB, (w + 2) * Z, (hh + 3) * Z, true); G q (m); q.addTransform (juce::AffineTransform::translation (1, 1).scaled (z)); face (q, r.withZeroOrigin(), f, cr, body, around, -1); }
+        g.setOpacity (1); g.drawImageTransformed (m, juce::AffineTransform::scale (1 / z).translated (r.getX() - 1, r.getY() - 1)); return true;
+    }
+    static bool edge (G& g, R r, float cr)
+    {
+        const float z = pixels (g); const int Z = juce::roundToInt (z), S = (int) std::ceil (cr) + 6; if (std::abs (z - (float) Z) > 1.0e-3f || Z < 1 || r.getWidth() < (float) (3 * S) || r.getHeight() < (float) (3 * S) || r != r.toNearestInt().toFloat()) return false;
+        static std::map<std::tuple<int, int, bool>, std::array<juce::Image, 4>> made; if (made.size() > 20) made.clear(); auto& m = made[{ juce::roundToInt (cr * 8), Z, day() }]; const float w = (float) S, o = 4;      // o: how far a corner picture reaches outside
+        if (m[0].isNull()) for (int i = 0; i < 4; ++i) { m[(size_t) i] = juce::Image (juce::Image::ARGB, S * Z, S * Z, true); G q (m[(size_t) i]); q.addTransform (juce::AffineTransform::translation (i & 1 ? w - 96 - o : o, i & 2 ? w - 96 - o : o).scaled (z)); face (q, R (0, 0, 96, 96), Face::plate, cr, {}, {}, -2); }
+        g.setOpacity (1); for (int i = 0; i < 4; ++i) g.drawImageTransformed (m[(size_t) i], juce::AffineTransform::scale (1 / z).translated (i & 1 ? r.getRight() + o - w : r.getX() - o, i & 2 ? r.getBottom() + o - w : r.getY() - o));
+        const float k = w - o, W = r.getWidth() - 2 * k, H = r.getHeight() - 2 * k; g.setColour (juce::Colours::black.withAlpha (day() ? 0.05f : 0.14f)); g.fillRect (R (r.getX() + k, r.getY() - 2.2f, W, 2)); g.fillRect (R (r.getX() + k, r.getBottom() + 0.2f, W, 2)); g.fillRect (R (r.getX() - 2.2f, r.getY() + k, 2, H)); g.fillRect (R (r.getRight() + 0.2f, r.getY() + k, 2, H)); return true;
+    }
+    void face (G& g, R r, Face f, float cr, Col body, Col around, int rings)                // rings below 0: draw it in full, never from a kept picture
+    {
+        if (f == Face::glass && rings >= 0 && rim (g, r, cr, around)) return;
+        if (f == Face::plate && rings > 0 && edge (g, r, cr)) return;
+        if (f != Face::glass && rings == 0 && stamp (g, r, f, cr, body, around)) return;
         g.setOpacity (1); cr = juce::jmin (cr, r.getHeight() * 0.5f);
         if (f == Face::glass)                                                               // round the display off, shade its rim, and a line round it
         {
             juce::Path p; p.setUsingNonZeroWinding (false); p.addRectangle (r.expanded (0.3f)); p.addRoundedRectangle (r, cr); g.setColour (around); g.fillPath (p); g.setColour (juce::Colours::black.withAlpha (0.35f)); g.drawRoundedRectangle (r.reduced (1.4f), cr, 1.6f);
             g.setColour (col (day() ? T().line2 : T().panelLine)); g.drawRoundedRectangle (r.reduced (0.2f), cr, 1.1f); return;
         }
-        if (f == Face::plate && rings > 0) { g.setColour (juce::Colours::black.withAlpha (day() ? 0.05f : 0.14f)); g.drawRoundedRectangle (r.expanded (1.2f), cr + 1, 2.0f); return; }      // from the page: only the soft edge outside it
+        if (f == Face::plate && (rings > 0 || rings == -2)) { g.setColour (juce::Colours::black.withAlpha (day() ? 0.05f : 0.14f)); g.drawRoundedRectangle (r.expanded (1.2f), cr + 1, 2.0f); return; }      // from the page: only the soft edge outside it
         if (day() && f == Face::key) { g.setColour (juce::Colours::black.withAlpha (0.12f)); g.fillRoundedRectangle (r.translated (0, 1.3f), cr); g.setGradientFill (juce::ColourGradient (body, 0, r.getY(), body.interpolatedWith (juce::Colour (0xffe2d6ba), 0.55f), 0, r.getBottom(), false)); }
         else g.setColour (f == Face::down ? body.darker (0.2f) : body);
         g.fillRoundedRectangle (r, cr); g.setColour (col (day() && f != Face::plate ? T().line2 : T().panelLine, day() && f == Face::tray ? 0.75f : 1.0f)); g.drawRoundedRectangle (r.reduced (0.5f), cr, 1.0f);
@@ -107,7 +146,6 @@ namespace cnc::ui
     Col tabCol (const Panel& p, int i) { if (! juce::isPositiveAndBelow (i, (int) p.tabs.size())) return col (T().accent); const auto& t = p.tabs[(size_t) i]; const Col c = t.source > 0 ? srcCol (t.source) : t.colour; return plain (c) ? col (T().accent) : c; }
     Col litCol (Col fill, const juce::Component* in) { if (fill != col (T().sel)) return fill; const auto* p = in != nullptr ? in->findParentComponentOfClass<Panel>() : nullptr; return p != nullptr ? tabCol (*p, p->cur) : col (T().accent); }      // a chosen thing takes the colour of the section it is in
     Col litInk (Col c) { return day() ? inkOn (c) : col (T().text); }
-    void cap (G& g, P2 c, float q, int, float strength) { g.setColour (col (T().panel, strength)); g.fillEllipse (R (2 * q, 2 * q).withCentre (c)); g.setColour (col (T().line2, strength)); g.drawEllipse (R (2 * q, 2 * q).withCentre (c), 1.2f); }
     void corners (G& g, R r, float c, Col k) { face (g, r, Face::glass, c, {}, k); }
     //========================================================================== small curves as light
     void Glim::take (const juce::Path& path)                                                // the line as 160 points, evenly spaced along it
@@ -116,13 +154,13 @@ namespace cnc::ui
     }
     void Glim::curve (Host& h, G& g, R whole, R r, Col c, float base, float rest, const P2* at, int points, bool ends, const std::function<void (G&)>& still)
     {
-        const auto& t = of (c); L.owner (&h); std::uint64_t k = T().inset; auto mix = [&k] (float f) { std::uint32_t u; std::memcpy (&u, &f, 4); k = (k ^ u) * 1099511628211ull; }; for (int i = 0; i < n; i += 3) mix (p[(size_t) i].y + p[(size_t) i].x * 7); mix (rest);
+        const auto& t = of (c); L.owner (&h); std::uint64_t k = T().inset ^ (mark << 24); auto mix = [&k] (float f) { std::uint32_t u; std::memcpy (&u, &f, 4); k = (k ^ u) * 1099511628211ull; }; for (int i = 0; i < n; i += 3) mix (p[(size_t) i].y + p[(size_t) i].x * 7); mix (rest);
         if (L.begin (g, whole, h.beat, k, still, 0.40f, 0.5f))
         {
             const float dt = L.dt(), fall = std::exp (-dt * 3.2f); for (auto& x : heat) x *= fall; flash *= std::exp (-dt * 3.5f); const bool on = points > 0;
             if (on && n > 1)                                                               // the newest note's point heats the line it runs over; a jump back is a new note or a new turn
             {
-                const float x = at[0].x, from = was; was = x; auto warm = [&] (float a, float b) { for (int i = 0; i < n; ++i) if (p[(size_t) i].x >= a - 1 && p[(size_t) i].x <= b + 1) heat[(size_t) i] = 1; }; if (from < 0) flash = 1; else if (x >= from - 0.5f) { if (x - from < r.getWidth() * 0.45f) warm (from, x); } else if (ends) { warm (from, r.getRight()); warm (r.getX(), x); } else { flash = 1; warm (r.getX(), x); }
+                const float x = at[0].x, from = was; was = x; auto warm = [&] (float a, float b) { for (int i = 0; i < n; ++i) if (p[(size_t) i].x >= a - 1 && p[(size_t) i].x <= b + 1) heat[(size_t) i] = 1; }; if (sways) { if (from >= 0) warm (juce::jmin (from, x), juce::jmax (from, x)); } else if (from < 0) flash = 1; else if (x >= from - 0.5f) { if (x - from < r.getWidth() * 0.45f) warm (from, x); } else if (ends) { warm (from, r.getRight()); warm (r.getX(), x); } else { flash = 1; warm (r.getX(), x); }
             } else was = -1;
             if (n > 1)
             {
@@ -132,6 +170,28 @@ namespace cnc::ui
             for (int i = points; --i >= 0;) { L.point (at[i], i == 0 ? 5.0f : 3.0f, t.main, i == 0 ? 0.8f : 0.35f); L.point (at[i], i == 0 ? 2.0f : 1.4f, t.hot, i == 0 ? 1.6f : 0.7f); }
         }
         L.show (g);
+    }
+    //========================================================================== traces as light
+    int trace (P2* o, const float* y, int n, R r, float lo, float hi) { for (int i = 0; i < n; ++i) o[i] = { r.getX() + r.getWidth() * (float) i / (float) juce::jmax (1, n - 1), r.getBottom() - juce::jlimit (0.0f, 1.0f, (y[i] - lo) / (hi - lo)) * r.getHeight() }; return n; }
+    void glow (Light& L, const P2* p, int n, const Tint& t, float base, float s, float fill, float w)
+    {
+        if (n < 2) return; std::array<P2, 320> o; n = juce::jmin (n, (int) o.size()); if (fill > 0) { for (int i = 0; i < n; ++i) o[(size_t) i] = { p[i].x, base }; L.ribbon (p, o.data(), n, t.deep, fill, fill * 0.12f); }
+        L.poly (p, n, t.main, s, w); L.poly (p, n, t.hot, s * 0.35f, w * 0.6f);
+    }
+    void spark (Light& L, P2 p, const Tint& t, float s) { L.point (p, 5, t.main, 0.8f * s); L.point (p, 2, t.hot, 1.5f * s); }
+    std::uint64_t stir (std::uint64_t k, float v) { std::uint32_t u; std::memcpy (&u, &v, 4); return (k ^ u) * 1099511628211ull; }
+    Display& lightBox (Display& d, KeyOf key, std::function<void (G&, R)> still, std::function<void (Light&, R)> strokes, std::function<void (G&, R)> words, float trail, float after)
+    {
+        struct Lit { Light L; std::uint64_t seen = 0; }; auto S = std::make_shared<Lit>(); auto* h = &d.h; S->L.owner (h); d.lit = true; auto* dp = &d;
+        d.draw = [S, h, dp, key, still, strokes, words, trail, after] (G& g, R r)
+        {
+            const auto k = key ? key() : 0; S->seen = k; if (S->L.begin (g, r, h->beat, k * 31 + T().inset, [&] (G& q) { plate (q, r, dp->grid); if (still) still (q, r); }, trail, after)) strokes (S->L, r); S->L.show (g); if (words) words (g, r);
+        };
+        d.liveWhen = [S, key] { return S->L.busy() || (key && key() != S->seen); }; return d;      // a changed setting is drawn at once, and an afterglow to its end
+    }
+    juce::StringArray wrapped (const Str& s, const juce::Font& f, float w)
+    {
+        juce::StringArray in, out; in.addTokens (s, " ", ""); Str line; for (const auto& q : in) { const Str next = line.isEmpty() ? q : line + " " + q; if (line.isNotEmpty() && wide (next, f) > w) { out.add (line); line = q; } else line = next; } if (line.isNotEmpty()) out.add (line); return out;
     }
     float headLine (G& g, R r, const Str& name, const Str& live, Col k)
     {
@@ -239,7 +299,7 @@ namespace cnc::ui
     }
     bool Host::connect (int source, int dest, float amount)
     {
-        int free = -1; for (int i = kRows; --i >= 0;) if (! st().row[(size_t) i].used()) free = i; if (free < 0) { status = "All 64 matrix rows are in use."; return false; }
+        if (! routable (dest)) { status = destName (dest) + " cannot be moved by a modulator."; return false; } int free = -1; for (int i = kRows; --i >= 0;) if (! st().row[(size_t) i].used()) free = i; if (free < 0) { status = "All 64 matrix rows are in use."; return false; }
         edit ([&] (State& s) { auto& r = s.row[(size_t) free]; r = Row {}; r.source = (std::int16_t) source; r.dest = (std::int16_t) dest; r.on = true; r.both = md::twoSided (source, s); int l = -1; if (dest < pFilters && dest % kLayerP < kDials) l = dest / kLayerP; else if (dest >= sLayers && dest < sFilters && (dest - sLayers) % kLayerS >= sOpt && (dest - sLayers) % kLayerS < sOpt + kOpts) l = (dest - sLayers) / kLayerS; if (l >= 0) r.engine = (std::int8_t) s.get (layerS (l, sEngine)); });
         change (pRows + free, amount); row = free; lastSrc = source; touched = dest; status = srcName (source) + " now moves " + destName (dest) + " by " + show (amount, "%", 0, true) + "."; remake(); return true;
     }
@@ -271,8 +331,8 @@ namespace cnc::ui
     void Host::dragSource (juce::Component& by, const juce::MouseEvent& e, int s)
     {
         if (s <= 0 || (dragSrc == 0 && e.getDistanceFromDragStart() <= 5)) return; const auto spot = [this] { return R (100, 40).withCentre (dragAt.translated (36, 0)).expanded (4).toNearestInt(); };
-        if (dragSrc > 0) root->repaint (spot()); dragSrc = s; dragFrom = &by; dragMinus = e.mods.isAltDown(); dragAt = root->getLocalPoint (&by, e.position); auto* over = ctlUnder (root->getComponentAt (dragAt.toInt())); const int d = over != nullptr && over != &by ? over->dropAt (over->getLocalPoint (root, dragAt)) : -1;
-        if (over != dragOver.getComponent()) { root->repaint(); dragOver = over; dragHeld = 0; } dragDest = d; root->repaint (spot()); status = d >= 0 ? "Let go: " + srcName (s) + " will move " + destName (d) + (dragMinus ? " downwards." : ". Hold Alt for the other way.") : srcName (s) + ": let go over a dial, a slider or a tie. Hold it over a tab or a page to open that.";
+        if (dragSrc > 0) root->repaint (spot()); dragSrc = s; dragFrom = &by; dragMinus = e.mods.isAltDown(); dragAt = root->getLocalPoint (&by, e.position); auto* over = ctlUnder (root->getComponentAt (dragAt.toInt())); int d = over != nullptr && over != &by ? over->dropAt (over->getLocalPoint (root, dragAt)) : -1; const int fixed_ = d; if (d >= 0 && ! routable (d)) d = -1;
+        if (over != dragOver.getComponent()) { root->repaint(); dragOver = over; dragHeld = 0; } dragDest = d; root->repaint (spot()); status = d >= 0 ? "Let go: " + srcName (s) + " will move " + destName (d) + (dragMinus ? " downwards." : ". Hold Alt for the other way.") : fixed_ >= 0 ? destName (fixed_) + " cannot be moved by a modulator." : srcName (s) + ": let go over a dial, a slider or a tie. Hold it over a tab or a page to open that.";
     }
     bool Host::dropSource (juce::Component&, const juce::MouseEvent& e)
     {
@@ -361,7 +421,7 @@ namespace cnc::ui
             juce::PopupMenu add; m.addItem ("Type a value", alive(), false, [this] { type(); }); m.addItem ("Back to default", alive(), false, [this] { reset(); });
             auto group = [&] (const char* n, int a, int b) { juce::PopupMenu s; for (int i = a; i < b; ++i) s.addItem (srcName (i), [this, i] { h.connect (i, c); }); add.addSubMenu (n, s); };
             group ("Played", mVel, mEnv1); group ("Envelopes", mEnv1, mLfo1); group ("LFOs", mLfo1, mRnd1); group ("Random and steps", mRnd1, mLayer1); group ("Layers", mLayer1, mMacro1); group ("Macros", mMacro1, mGest1); group ("Gesture", mGest1, mFlyAngle); group ("Flight", mFlyAngle, kSources);
-            m.addSeparator(); m.addSubMenu ("Move it with", add);
+            m.addSeparator(); if (routable (c)) m.addSubMenu ("Move it with", add);
             for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c) { juce::PopupMenu z; for (int a : { 100, 75, 50, 25, 10, -10, -25, -50, -75, -100 }) z.addItem ((a > 0 ? "+" : "") + Str (a) + " %", true, juce::roundToInt (h.get (pRows + i)) == a, [this, i, a] { h.change (pRows + i, (float) a); }); z.addSeparator(); z.addItem ("Remove", [this, i] { h.edit ([i] (State& s) { s.row[(size_t) i] = Row {}; }); h.change (pRows + i, 0); h.remake(); }); m.addSubMenu ("Moved by " + srcName (r.source) + ", " + show (h.get (pRows + i), "%", 0, true), z); }
             m.addSeparator();
         });
@@ -386,15 +446,37 @@ namespace cnc::ui
         const float n = norm(); auto &y = h.glide[(size_t) c]; auto &at = h.glideAt[(size_t) c]; const bool fresh = h.beat - at > 3 || at == 0; at = h.beat; if (fresh || dragging || ! Host::moves() || std::abs (n - y) < 0.004f) { if (y != n) { y = n; repaint(); } } else { y += (n - y) * 0.26f; repaint(); }      // 110 ms at 30 a second
         ValueCtl::tick();
     }
+    void ringDial (G& g, P2 m, float rad, float n, float z, Col colour, bool ok, bool hot, bool busy, bool in, bool ticks)
+    {
+        const Theme& t = T(); const bool dark = &t == &kDark; const float al = ok ? 1.0f : dimmed(), q = in ? rad + 3 : rad - 1, wd = juce::jlimit (1.5f, 2.4f, rad * 0.09f); const Col k = (busy || plain (colour) ? col (t.accent) : colour).withMultipliedAlpha (al);
+        g.setColour (col (dark ? t.tabClosed : t.card, 0.9f * al)); g.fillEllipse (R (2 * q + 2, 2 * q + 2).withCentre (m)); if (dark && ok) halo (g, m, q * 1.5f, k, hot || busy ? 0.26f : 0.13f);
+        arc (g, m, q, 0, 1, wd * 0.8f, col (dark ? t.line : t.line2, dark ? al : 0.7f * al)); if (in && ticks) for (int i = 0; i <= 6; ++i) { const float a = (float) i / 6; g.setColour (col (t.line2, 0.8f * al)); g.drawLine ({ onRing (m, q + 3.6f, a), onRing (m, q + 6, a) }, 1.0f); }
+        if (const float a = juce::jmin (n, z), b = juce::jmax (n, z); b - a > 0.002f) { if (dark) arc (g, m, q, a, b, wd * 2.3f, k.withMultipliedAlpha (0.42f)); arc (g, m, q, a, b, wd, k); }
+        const P2 b = onRing (m, q, n); const float s = juce::jlimit (3.2f, 5.0f, rad * 0.2f); if (dark && ok) halo (g, b, s * 1.7f, k, 0.7f); g.setColour (dark ? k.interpolatedWith (juce::Colours::white, 0.72f).withAlpha (al) : k.darker (0.25f)); g.fillEllipse (R (s, s).withCentre (b));
+    }
+    void Ring::paint (G& g)
+    {
+        const P2 m = mid(); g.setOpacity (1); ringDial (g, m, rad, toN (get()), lo < 0 ? toN (0) : 0.0f, colour ? colour() : col (T().accent), true, hot, dragging, true, true); if (key && hasKeyboardFocus (false)) { g.setColour (col (T().value)); g.drawEllipse (R (2 * rad + 17, 2 * rad + 17).withCentre (m), 1.2f); }
+        const auto u = label.toUpperCase(); text (g, u, R (0, 2 * rad + 29, (float) getWidth(), 15), named (u, (float) getWidth(), 11.5f), dragging ? col (T().accentText) : col (hot ? T().text : T().text2), Just::centred); if (box != nullptr) return;
+        const auto v = shown(); float px = 11.5f; while (px > 7.5f && wide (v, serif (px)) > 2 * rad - 6) px -= 0.25f; text (g, v, R (2 * rad + 6, 16).withCentre (m), serif (px), col (dragging ? T().accentText : T().text), Just::centred);
+    }
+    void Ring::type() { typeIn (valueArea(), shown(), [this] (const Str& s) -> Str { float v = 0; if (! readValue (s, unit, v) || v < lo - 1.0e-4f || v > hi + 1.0e-4f) return "Not understood, or out of range: " + show (lo, unit, dec, false) + " to " + show (hi, unit, dec, false) + "."; put (v); return {}; }); }
+    void Ring::mouseDown (const juce::MouseEvent& e)
+    {
+        ++clicks; from = toN (get()); if (! e.mods.isPopupMenu()) { dragging = true; repaint(); return; }
+        juce::PopupMenu m; juce::Component::SafePointer<Ring> s (this); m.addSectionHeader (label); m.addItem ("Type a value", [s] { if (s) s->type(); }); m.addItem ("Back to default", [s] { if (s) s->put (s->def); }); m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withParentComponent (h.root).withMousePosition());
+    }
+    void Ring::mouseDrag (const juce::MouseEvent& e) { if (e.mods.isPopupMenu() || e.getDistanceFromDragStart() < 2) return; put (toV (juce::jlimit (0.0f, 1.0f, from + (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / 190 * (e.mods.isShiftDown() ? 0.1f : 1.0f)))); }
+    void Ring::mouseUp (const juce::MouseEvent& e) { dragging = false; repaint(); if (e.getDistanceFromDragStart() > 2 || e.mods.isPopupMenu() || e.getNumberOfClicks() != 1 || ! valueArea().contains (e.position)) return; juce::Component::SafePointer<Ring> s (this); const int n = clicks; juce::Timer::callAfterDelay (260, [s, n] { if (s && s->clicks == n) s->type(); }); }
+    bool Ring::keyPressed (const juce::KeyPress& k)
+    {
+        using K = juce::KeyPress; if (k.isKeyCode (K::returnKey)) { type(); return true; } if (k.isKeyCode (K::deleteKey)) { put (def); return true; } const float d = k.isKeyCode (K::upKey) || k.isKeyCode (K::rightKey) ? 1.0f : k.isKeyCode (K::downKey) || k.isKeyCode (K::leftKey) ? -1.0f : 0.0f; if (d == 0) return false; put (toV (juce::jlimit (0.0f, 1.0f, toN (get()) + d * 0.01f))); return true;
+    }
     void Knob::paint (G& g)                                                                 // the family's sigil dial: a ring, its value lit along it with a bright point, the number in the middle; modulators ring it outside
     {
-        const P2 m = mid(); const bool ok = alive(), busy = ok && (dragging || h.touched == c), in = inside(); g.setOpacity (1); const float al = ok ? 1.0f : dimmed(), n = dragging || h.beat - h.glideAt[(size_t) c] > 3 ? norm() : h.glide[(size_t) c], q = in ? rad + 3 : rad - 1; const Theme& t = T(); const bool dark = &t == &kDark;
-        const Col k0 = busy ? col (t.accent) : plain (colour) ? col (t.accent) : colour, k = k0.withMultipliedAlpha (al); const float wd = juce::jlimit (1.5f, 2.4f, rad * 0.09f), z = twoSided() ? zero() : 0.0f;
-        g.setColour (col (dark ? t.tabClosed : t.card, 0.9f * al)); g.fillEllipse (R (2 * q + 2, 2 * q + 2).withCentre (m)); if (dark && ok) halo (g, m, q * 1.5f, k, hot || busy ? 0.26f : 0.13f);
+        const P2 m = mid(); const bool ok = alive(), busy = ok && (dragging || h.touched == c), in = inside(); g.setOpacity (1); const float al = ok ? 1.0f : dimmed(), n = dragging || h.beat - h.glideAt[(size_t) c] > 3 ? norm() : h.glide[(size_t) c], q = in ? rad + 3 : rad - 1; const Theme& t = T();
         int mods = 0; for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c && r.on) ++mods;
-        arc (g, m, q, 0, 1, wd * 0.8f, col (dark ? t.line : t.line2, dark ? al : 0.7f * al)); if (in && mods == 0) for (int i = 0; i <= 6; ++i) { const float a = (float) i / 6; g.setColour (col (t.line2, 0.8f * al)); g.drawLine ({ onRing (m, q + 3.6f, a), onRing (m, q + 6, a) }, 1.0f); }
-        if (const float a = juce::jmin (n, z), b = juce::jmax (n, z); b - a > 0.002f) { if (dark) arc (g, m, q, a, b, wd * 2.3f, k.withMultipliedAlpha (0.42f)); arc (g, m, q, a, b, wd, k); }
-        { const P2 b = onRing (m, q, n); const float s = juce::jlimit (3.2f, 5.0f, rad * 0.2f); if (dark && ok) halo (g, b, s * 1.7f, k, 0.7f); g.setColour (dark ? k.interpolatedWith (juce::Colours::white, 0.72f).withAlpha (al) : k.darker (0.25f)); g.fillEllipse (R (s, s).withCentre (b)); }
+        ringDial (g, m, rad, n, twoSided() ? zero() : 0.0f, colour, ok, hot, busy, in, mods == 0);
         int at_ = 0; for (int i = 0; i < kRows && at_ < 2; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c && r.on)
         {
             const float a = h.get (pRows + i) * 0.01f, lo = juce::jlimit (0.0f, 1.0f, r.both ? n - std::abs (a) : juce::jmin (n, n + a)), hi = juce::jlimit (0.0f, 1.0f, r.both ? n + std::abs (a) : juce::jmax (n, n + a)); const float d = q + 4.2f + 3.0f * (float) at_; const Col s = srcCol (r.source); arc (g, m, d, lo, hi, 1.7f, s);
@@ -482,19 +564,13 @@ namespace cnc::ui
 
     void CurveBox::paint (G& g)
     {
-        const auto r = area(); const bool has = ! drawn || drawn(); const auto c = get(); const float s = hot || grab >= 0 || bendAt >= 0 ? 1.0f : 0.7f; const bool light = path || points;
-        if (light)
+        const auto r = area(); const bool has = ! drawn || drawn(); const auto c = get(); const float s = hot || grab >= 0 || bendAt >= 0 ? 1.0f : 0.7f;
         {
-            glim.take (has && c.n > 0 ? pathOf (c, r) : path ? path (r) : juce::Path()); P2 at[8]; const int m = h.sounding && points ? points (r, at) : 0; const float base = centre ? r.getCentreY() : r.getBottom(); const auto all = getLocalBounds().toFloat();
-            glim.curve (h, g, all, r, colour, base, s * (h.sounding ? 0.26f : 0.30f), at, m, ends, [&] (G& q) { plate (q, all); if (centre) { q.setColour (col (kDark.line2, 0.7f)); q.fillRect (R (r.getX(), base, r.getWidth(), 0.8f)); } });
+            glim.take (has && c.n > 0 ? pathOf (c, r) : path ? path (r) : juce::Path()); P2 at[8]; const int m = h.sounding && points ? points (r, at) : 0; const float base = centre ? r.getCentreY() : r.getBottom(); const auto all = getLocalBounds().toFloat(); if (behindKey) glim.mark = (std::uint64_t) (std::int64_t) (behindKey() * 1024);
+            glim.curve (h, g, all, r, colour, base, s * (h.sounding ? 0.26f : 0.30f), at, m, ends, [&] (G& q) { plate (q, all, ! behind); if (centre) { q.setColour (col (kDark.line2, 0.7f)); q.fillRect (R (r.getX(), base, r.getWidth(), 0.8f)); } if (behind) behind (q, r); });
         }
-        else plate (g, getLocalBounds().toFloat()); if (under) under (g, r);
-        if (centre && ! light) { g.setColour (col (kDark.line2, 0.8f)); g.fillRect (R (r.getX(), r.getCentreY(), r.getWidth(), 0.8f)); }
-        if (has && c.n > 0)
-        {
-            if (! light) { auto p = pathOf (c, r); if (fill) { auto q = p; const float y = centre ? r.getCentreY() : r.getBottom(); q.lineTo (r.getRight(), y); q.lineTo (r.getX(), y); q.closeSubPath(); g.setColour (colour.withAlpha (0.16f * s)); g.fillPath (q); } g.setColour (colour.withAlpha (s)); g.strokePath (p, juce::PathStrokeType (2)); }
-            for (int i = 0; i < c.n; ++i) { const P2 q (r.getX() + c.p[(size_t) i].x * r.getWidth(), r.getBottom() - c.p[(size_t) i].y * r.getHeight()); g.setColour (i == grab ? colour : col (T().inset)); g.fillEllipse (R (7, 7).withCentre (q)); g.setColour (colour.withAlpha (s)); g.drawEllipse (R (7, 7).withCentre (q), 1.5f); }
-        }
+        if (under) under (g, r);
+        if (has && c.n > 0) for (int i = 0; i < c.n; ++i) { const P2 q (r.getX() + c.p[(size_t) i].x * r.getWidth(), r.getBottom() - c.p[(size_t) i].y * r.getHeight()); g.setColour (i == grab ? colour : col (T().inset)); g.fillEllipse (R (7, 7).withCentre (q)); g.setColour (colour.withAlpha (s)); g.drawEllipse (R (7, 7).withCentre (q), 1.5f); }
         if (over) over (g, r); const auto all = getLocalBounds().toFloat(); if (head.isNotEmpty() || says) headLine (g, all, name ? name() : head, says ? says() : Str(), saysCol); corners (g, all, 5, col (T().panel)); if (key) ring (g, all, 5);
     }
     void CurveBox::mouseDown (const juce::MouseEvent& e)
@@ -570,10 +646,13 @@ namespace cnc::ui
     {
         if (back) back (g); for (auto& c : parts) if (auto* q = dynamic_cast<Panel*> (c.get()); q != nullptr && q->isVisible() && ! q->bare) { const auto r = q->getBounds(); const auto o = r.expanded (12); const int e = 14; if (g.clipRegionIntersects (o.withHeight (e)) || g.clipRegionIntersects (o.withTop (o.getBottom() - e)) || g.clipRegionIntersects (o.withWidth (e)) || g.clipRegionIntersects (o.withLeft (o.getRight() - e))) face (g, r.toFloat(), Face::plate, 8, col (T().panel), {}, 1); }
     }
+    void Panel::parentHierarchyChanged() { setOpaque (! bare && dynamic_cast<Page*> (getParentComponent()) != nullptr); }
     void Panel::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); if (! bare) face (g, r, Face::plate, 8, col (T().panel));
-        if (tabs.size() > 1) face (g, tray(), Face::tray, 14, col (T().tabClosed));
+        const auto r = getLocalBounds().toFloat(); auto all = [&] (G& q) { if (! bare) face (q, r, Face::plate, 8, col (T().panel)); if (tabs.size() > 1) face (q, tray(), Face::tray, 14, col (T().tabClosed)); }; if (! isOpaque()) { all (g); return; }
+        const float z = pixels (g); const auto t = tray(); const auto at = (h.root != nullptr ? h.root->getLocalPoint (this, P2()) : P2()) * z; const P2 in (at.x - std::floor (at.x + 0.001f), at.y - std::floor (at.y + 0.001f)); const std::uint64_t k = stir (stir (stir (stir (stir (stir (stir (T().panel, z), t.getWidth()), t.getX()), r.getWidth()), r.getHeight()), in.x), in.y) + (tabs.size() > 1 ? 1 : 0);      // on a page: one picture of the panel and what is behind its corners, made when it changes
+        if (ground.isNull() || k != groundKey) { groundKey = k; ground = juce::Image (juce::Image::RGB, juce::jmax (1, (int) std::ceil (r.getWidth() * z + in.x - 0.001f)), juce::jmax (1, (int) std::ceil (r.getHeight() * z + in.y - 0.001f)), false); G q (ground); q.addTransform (juce::AffineTransform::scale (z).translated (in.x, in.y)); q.fillAll (col (T().bg)); face (q, r, Face::plate, 8, col (T().panel), {}, 1); all (q); }
+        g.setOpacity (1); g.drawImageTransformed (ground, juce::AffineTransform::translation (-in.x, -in.y).scaled (1 / z));      // set on whole pixels
     }
     Knob& Panel::dial (int c, float cx, float cy, float r, const Str& label, Col k, const DialInfo* d) { const float w = juce::jmax (68.0f, 2 * r + 34); auto& q = add<Knob> (R (cx - w / 2, cy - r - 8, w, 2 * r + 46), c, label, k, d); q.rad = r; return q; }
     Knob& Panel::sideDial (int c, float x, float cy, float r, float w, const Str& label, Col k) { auto& q = add<Knob> (R (x, cy - r - 8, w, 2 * r + 16), c, label, k, nullptr); q.rad = r; q.side = true; return q; }
@@ -591,33 +670,34 @@ namespace cnc::ui
     juce::StringArray list (const char* const* n, int k) { juce::StringArray a; for (int i = 0; i < k; ++i) a.add (n[i]); return a; }
 
     //========================================================================== a modulator's picture
+    static void shade (G& g, const juce::Path& p, R r, Col k) { g.setGradientFill (juce::ColourGradient (k.withMultipliedAlpha (0.34f), 0, r.getY(), k.withMultipliedAlpha (0.03f), 0, r.getBottom(), false)); g.fillPath (p); }
     void drawSource (G& g, R r, Host& h, int s, Col k, bool live)
     {
-        const State& st = h.st(); juce::Path p; const float now_ = h.v.mod[(size_t) s];
+        const State& st = h.st(); juce::Path p; const float now_ = h.v.mod[(size_t) s]; const Col core = k.interpolatedWith (juce::Colours::white.withAlpha (k.getFloatAlpha()), 0.25f); auto lit = [&] (const juce::Path& a) { g.setColour (k.withMultipliedAlpha (0.20f)); g.strokePath (a, juce::PathStrokeType (3.8f)); g.setColour (core); g.strokePath (a, juce::PathStrokeType (1.3f)); }; auto dot = [&] (P2 a) { halo (g, a, 7, k, 0.8f); g.setColour (col (kDark.value)); g.fillEllipse (R (3.6f, 3.6f).withCentre (a)); };
         if (s <= mWheel || (s >= mLayer1 && s < mGest1))
         {
-            const float v = s >= mMacro1 && s < mGest1 ? h.get (pMacros + s - mMacro1) * 0.01f : live && h.sounding ? now_ : 0.0f, u = md::twoSided (s, st) ? 0.5f * (v + 1) : v, y = r.getBottom() - juce::jlimit (0.0f, 1.0f, u) * r.getHeight(); g.setColour (k.withMultipliedAlpha (0.35f)); g.fillRect (R (r.getX(), y, r.getWidth(), r.getBottom() - y)); g.setColour (k); g.fillRect (R (r.getX(), juce::jmin (y, r.getBottom() - 1.4f), r.getWidth(), 1.4f)); return;
+            const float v = s >= mMacro1 && s < mGest1 ? h.get (pMacros + s - mMacro1) * 0.01f : live && h.sounding ? now_ : 0.0f, u = md::twoSided (s, st) ? 0.5f * (v + 1) : v, y = r.getBottom() - juce::jlimit (0.0f, 1.0f, u) * r.getHeight(); g.setGradientFill (juce::ColourGradient (k.withMultipliedAlpha (0.42f), 0, y, k.withMultipliedAlpha (0.06f), 0, r.getBottom() + 1, false)); g.fillRect (R (r.getX(), y, r.getWidth(), r.getBottom() - y)); const float yl = juce::jmin (y, r.getBottom() - 1.4f); g.setColour (k.withMultipliedAlpha (0.20f)); g.fillRect (R (r.getX(), yl - 1.2f, r.getWidth(), 3.8f).getIntersection (r)); g.setColour (core); g.fillRect (R (r.getX(), yl, r.getWidth(), 1.3f)); return;
         }
         if (s >= mFlyAngle)                                                                     // the flight: where the sound has just been, the newest at the right. At rest a calm line
         {
             const auto& past = h.flown[(size_t) juce::jmin (3, s - mFlyAngle)]; const int n = h.sounding ? h.flownMany : 0; const bool both = md::twoSided (s, st); auto yOf = [&] (float v) { return r.getBottom() - 1 - (r.getHeight() - 2) * juce::jlimit (0.0f, 1.0f, both ? 0.5f * (v + 1) : v); }; const float zero = yOf (0);
             if (n < 2) { g.setColour (k.withMultipliedAlpha (0.4f)); g.fillRect (R (r.getX(), zero - 0.6f, r.getWidth(), 1.2f)); return; }
             float last = 0; for (int i = 0; i < n; ++i) { const float v = past[(size_t) ((h.flownAt - n + 1 + i + Host::kFlown) % Host::kFlown)], x = r.getRight() - r.getWidth() * (float) (n - 1 - i) / (Host::kFlown - 1), y = yOf (v); if (i == 0 || (both && std::abs (v - last) > 1)) p.startNewSubPath (x, y); else p.lineTo (x, y); last = v; g.setColour (k.withMultipliedAlpha (0.22f)); g.fillRect (R (x - r.getWidth() / (Host::kFlown - 1), juce::jmin (y, zero), r.getWidth() / (Host::kFlown - 1), std::abs (y - zero)).getIntersection (r)); }      // past the back the angle jumps from one side to the other: no line there
-            g.setColour (k); g.strokePath (p, juce::PathStrokeType (1.4f)); if (live) { g.setColour (col (kDark.value)); g.fillEllipse (R (4, 4).withCentre ({ r.getRight() - 1, yOf (last) })); } return;
+            lit (p); if (live) dot ({ r.getRight() - 1, yOf (last) }); return;
         }
         if (s < mLfo1) { const int e = s - mEnv1; if (st.env[(size_t) e].n >= 2) p = pathOf (st.env[(size_t) e], r); else p = EnvPic (envOf (h, e, h.layer), r).path(); }
         else if (s < mRnd1) { const int n = s - mLfo1; const float d = h.get (lfoP (n, oDepth)) * 0.01f; float y[64]; for (int i = 0; i < 64; ++i) y[i] = d * md::lfoShape (h.geti (lfoS (n, hShape)), std::fmod (i / 63.0 * 0.9999 + st.get (lfoS (n, hPhase)) / 360.0, 1.0), st.lfo[(size_t) n]); curvePath (p, y, 64, r.reduced (0, 1), -1, 1); }
         else if (s < mSeq1) { float y[80]; for (int i = 0; i < 80; ++i) y[i] = md::randomAt (st, s - mRnd1, i / 10.0, 0); curvePath (p, y, 80, r.reduced (0, 1), -1, 1); }
         else if (s < mLayer1)
         {
-            const int n = s - mSeq1, N = juce::jlimit (1, 64, h.geti (seqS (n, qSteps))), M = juce::jmin (N, 16); const bool both = h.on (seqS (n, qBoth)); const float w = r.getWidth() / (float) M; for (int i = 0; i < M; ++i) { const float v = st.seq[(size_t) n][(size_t) i].value, a = both ? r.getCentreY() : r.getBottom(), y = a - v * r.getHeight() * (both ? 0.5f : 1.0f); g.setColour (k.withMultipliedAlpha (live && h.v.seqStep[(size_t) n] == i ? 1.0f : 0.7f)); g.fillRect (R (r.getX() + w * (float) i, juce::jmin (y, a - 0.8f), w - 1, juce::jmax (0.8f, std::abs (a - y)))); } return;
+            const int n = s - mSeq1, N = juce::jlimit (1, 64, h.geti (seqS (n, qSteps))), M = juce::jmin (N, 16); const bool both = h.on (seqS (n, qBoth)); const float w = r.getWidth() / (float) M; for (int i = 0; i < M; ++i) { const float v = st.seq[(size_t) n][(size_t) i].value, a = both ? r.getCentreY() : r.getBottom(), y = a - v * r.getHeight() * (both ? 0.5f : 1.0f); const bool on = live && h.sounding && h.v.seqStep[(size_t) n] == i; const R c (r.getX() + w * (float) i, juce::jmin (y, a - 0.8f), w - 1, juce::jmax (0.8f, std::abs (a - y))); g.setColour (k.withMultipliedAlpha (on ? 0.75f : 0.26f)); g.fillRect (c); g.setColour (on ? core : k); g.fillRect (R (c.getX(), y < a ? c.getY() : c.getBottom() - 1.2f, c.getWidth(), 1.2f)); } return;
         }
         else { const auto& c = st.gesture.lane[(size_t) (s - mGest1)]; if (c.n > 0) p = pathOf (c, r); else { g.setColour (k.withMultipliedAlpha (0.4f)); g.fillRect (R (r.getX(), r.getBottom() - 1.2f, r.getWidth(), 1.2f)); return; } }
-        auto q = p; q.lineTo (r.getRight(), r.getBottom()); q.lineTo (r.getX(), r.getBottom()); q.closeSubPath(); g.setColour (k.withMultipliedAlpha (0.18f)); g.fillPath (q); g.setColour (k); g.strokePath (p, juce::PathStrokeType (1.4f));
+        auto q = p; q.lineTo (r.getRight(), r.getBottom()); q.lineTo (r.getX(), r.getBottom()); q.closeSubPath(); shade (g, q, r, k); lit (p);
         if (! live || ! h.sounding) return;
-        if (s < mLfo1) { const int e = s - mEnv1; const auto& c = h.v.env[(size_t) e][0]; if (h.v.cursors > 0 && c.y > 0.001f) { const P2 d = st.env[(size_t) e].n >= 2 ? P2 (r.getX() + c.x * r.getWidth(), r.getBottom() - c.y * r.getHeight()) : EnvPic (envOf (h, e, h.layer), r).dot (c); g.setColour (col (kDark.value)); g.fillEllipse (R (4, 4).withCentre (d)); } }
-        else if (s < mRnd1) { const auto& c = h.v.lfo[(size_t) (s - mLfo1)][0]; const float d = h.get (lfoP (s - mLfo1, oDepth)) * 0.01f; if (h.v.cursors > 0) { const double ph = std::fmod (c.x - st.get (lfoS (s - mLfo1, hPhase)) / 360.0 + 1.0, 1.0); g.setColour (col (kDark.value)); g.fillEllipse (R (4, 4).withCentre ({ r.getX() + (float) ph * r.getWidth(), r.getCentreY() - c.y * d * (r.getHeight() - 2) * 0.5f })); } }
-        else if (s < mSeq1) { g.setColour (col (kDark.value)); g.fillRect (R (r.getRight() - 3, r.getCentreY() - now_ * r.getHeight() * 0.5f - 1, 3, 2)); }
+        if (s < mLfo1) { const int e = s - mEnv1; const auto& c = h.v.env[(size_t) e][0]; if (h.v.cursors > 0 && c.y > 0.001f) { const P2 d = st.env[(size_t) e].n >= 2 ? P2 (r.getX() + c.x * r.getWidth(), r.getBottom() - c.y * r.getHeight()) : EnvPic (envOf (h, e, h.layer), r).dot (c); dot (d); } }
+        else if (s < mRnd1) { const auto& c = h.v.lfo[(size_t) (s - mLfo1)][0]; const float d = h.get (lfoP (s - mLfo1, oDepth)) * 0.01f; if (h.v.cursors > 0) { const double ph = std::fmod (c.x - st.get (lfoS (s - mLfo1, hPhase)) / 360.0 + 1.0, 1.0); dot ({ r.getX() + (float) ph * r.getWidth(), r.getCentreY() - c.y * d * (r.getHeight() - 2) * 0.5f }); } }
+        else if (s < mSeq1) dot ({ r.getRight() - 2, r.getCentreY() - now_ * r.getHeight() * 0.5f });
     }
 
     //========================================================================== the mix pad
@@ -646,7 +726,7 @@ namespace cnc::ui
             const int lit = h.sounding ? h.v.keyLit[(size_t) n] : 0; const Col lc = lit > 0 ? slotCol (lit - 1) : Col(); if (isB (n)) { blacks.push_back ({ R (x - w * 0.31f, r.getY(), w * 0.62f, r.getHeight() * 0.62f), n }); continue; }
             const R k (x, r.getY(), w - 1, r.getHeight()); g.setGradientFill (juce::ColourGradient (lit ? lc : col (0xd9cdb2), 0, r.getY(), lit ? lc.brighter (0.15f) : col (0xefe5cf), 0, r.getBottom(), false)); g.fillRect (k); if (n % 12 == 0 && w > 13) text (g, noteName (n), k.withTrimmedTop (r.getHeight() - 14), plex (10), col (0x3a2c2a), Just::centred); x += w;
         }
-        for (auto& [k, n] : blacks) { const int lit = h.sounding ? h.v.keyLit[(size_t) n] : 0; g.setColour (col (0x0c0810)); g.fillRect (k); g.setColour (lit ? slotCol (lit - 1) : col (0x2a202c)); g.fillRect (k.reduced (1.2f, 0).withTrimmedBottom (4)); }
+        for (auto& [k, n] : blacks) { const int lit = h.sounding ? h.v.keyLit[(size_t) n] : 0; g.setColour (col (0x0c0d0e)); g.fillRect (k); g.setColour (lit ? slotCol (lit - 1) : col (0x23262c)); g.fillRect (k.reduced (1.2f, 0).withTrimmedBottom (4)); }
     }
     static int keyAt (P2 p, R r, int lo, int hi)
     {

@@ -143,7 +143,7 @@ namespace cnc::ui
     {
         const float m = juce::jmax (a0, a1); if (m <= 0) return; U16 col[4]; ink (col, l * m); a0 /= m; a1 /= m; x = (x - area.getX()) * sc; y0 = (y0 - area.getY()) * sc; y1 = (y1 - area.getY()) * sc; w *= sc; if (w < 1) { a0 *= w; a1 *= w; w = 1; } if (y0 > y1) { std::swap (y0, y1); std::swap (a0, a1); }
         const float lo = x - w * 0.5f, hi = x + w * 0.5f, ga = (a1 - a0) / juce::jmax (0.5f, y1 - y0); const int i0 = juce::jmax (0, (int) std::floor (lo)), i1 = juce::jmin (bw, (int) std::ceil (hi)), j0 = juce::jmax (0, (int) std::floor (y0)), j1 = juce::jmin (bh, (int) std::ceil (y1)); if (i0 >= i1 || j0 >= j1) return; const X2 c = get1 (col);
-        for (int j = j0; j < j1; ++j) { const float v = (juce::jmin (y1, (float) j + 1) - juce::jmax (y0, (float) j)) * (a0 + ga * juce::jmax (0.0f, (float) j + 0.5f - y0)); lit[(size_t) j] |= cellAt (i0) | cellAt (i1 - 1); U16* o = now.row (j); for (int i = i0; i < i1; ++i) add1 (o + 4 * i, c, v * (juce::jmin (hi, (float) i + 1) - juce::jmax (lo, (float) i))); }
+        for (int j = j0; j < j1; ++j) { const float v = (juce::jmin (y1, (float) j + 1) - juce::jmax (y0, (float) j)) * (a0 + ga * juce::jmax (0.0f, (float) j + 0.5f - y0)); for (int i = i0; i < i1; i += kCell) lit[(size_t) j] |= cellAt (i); lit[(size_t) j] |= cellAt (i1 - 1); U16* o = now.row (j); for (int i = i0; i < i1; ++i) add1 (o + 4 * i, c, v * (juce::jmin (hi, (float) i + 1) - juce::jmax (lo, (float) i))); }
     }
     void Light::point (P2 p, float r, Lux l, float s)
     {
