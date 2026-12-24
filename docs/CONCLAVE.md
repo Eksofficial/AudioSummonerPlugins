@@ -148,6 +148,9 @@ Conclave is a sound design tool first. In 1.0:
   6. Solid dials with one bold pointer, and a thin ring for the modulation range and its live position.
   7. Envelope, LFO and steps show a one-line summary and open to their full dials when clicked.
   8. Macros are a slim strip.
+  After seeing the living displays the owner added: less glow; envelopes, LFOs, steps and the other small displays get the same treatment; panels and dials with a neumorphic or skeuomorphic feel.
+  So: one light from the top left, raised plates, displays as inset glass, recessed trays and fields, dials with a real cap, shadow and engraved pointer in a shallow well, a lit groove for modulation.
+  Ivory enamel in light, near-black anodised in dark. No photo textures or fake screws, every control keeps a visible edge, text contrast 4.5 to 1. All of it drawn once and cached.
   Kept from before: a colour of its own for every layer, mute, solo and meters on the layer cards, a large ties circle that can be dragged on, and the old-style lettering for the Conclave name and the
   page titles only. SPIRITS first, shown to the owner, then the other pages.
 - **Flight: the motion page** (the owner's own idea, 2026-12-24, from two screenshots of a whoosh tool; our look, not a copy). It becomes the first tab of RITES, before Gesture.
