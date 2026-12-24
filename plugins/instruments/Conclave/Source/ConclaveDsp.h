@@ -109,7 +109,7 @@ namespace cnc
                 for (int k = 0; k < kTies; ++k) ties[(size_t) (v * kTies + k)].prepare (sr, fmMem.data() + (size_t) (2 * fl) * (size_t) (v * kTies + k), fl);
                 voices[(size_t) v].prepare (sr, ties.data() + v * kTies, s.filters.slot[(size_t) v].get()); voices[(size_t) v].index = v;
             }
-            s.lines.prepare (sr); s.mod.prepare (sr); players.prepare (sr); fx.prepare (sr); stutter.prepare (sr); spatial.prepare (sr);
+            s.lines.prepare (sr); s.mod.prepare (sr); players.prepare (sr); gestures.prepare (sr); s.gest = &gestures; fx.prepare (sr); stutter.prepare (sr); spatial.prepare (sr);
             limiter.prepare (sr, 1.5, 80.0, true);
             spec.assign (2048, 0.0f); for (int i = 0; i < 1024; ++i) { cosT[(size_t) i] = (float) std::cos (6.283185307 * i / 2048); sinT[(size_t) i] = (float) std::sin (6.283185307 * i / 2048); }
             prepared = true; for (int e = 0; e < kEngines; ++e) s.pool.grow (e, 2);
@@ -155,9 +155,9 @@ namespace cnc
         void regenerate (std::uint32_t seedNow) { seed = seedNow ? seedNow : 1u; noteCount = 0; fx.seed (seed); fx.reset(); s.mod.restart(); }
         void restart()                                              // back to the state after prepare() and regenerate(), nothing allocated
         {
-            take(); killAll(); s.clear(); s.mod.restart(); players.reset(); fx.seed (seed); fx.reset(); stutter.reset(); spatial.reset(); limiter.reset();
+            take(); killAll(); s.clear(); s.mod.restart(); players.reset(); gestures.reset(); fx.seed (seed); fx.reset(); stutter.reset(); spatial.reset(); limiter.reset();
             for (auto& o : outFifo) o.fill (0.0); for (auto& f : lfeZ) f = 0; for (auto& l : place) l = Place {};
-            pos = 0; noteCount = 0; order = 0; lastPitch = -1; spreadSide = 1; ppqNow = 0; ppqBlock = 0; playing = playBlock = false; bpmHost = 120; freeBeats = 0; nHeld = 0; nEv = 0;
+            pos = 0; noteCount = 0; order = 0; lastPitch = -1; spreadSide = 1; ppqNow = 0; ppqBlock = 0; playing = playBlock = false; bpmHost = 120; freeBeats = 0; nHeld = 0; nEv = 0; flooded = false;
             for (int c = 0; c < 17; ++c) bendRaw[c] = 0;
             for (auto& k : sustain) k = false; for (auto& c : pedal) c.fill (false); for (auto& k : keys) k = 0;
             s.mod.wheel = 0; for (int c = 0; c < 16; ++c) s.mod.press[c] = s.mod.slide[c] = 0;
@@ -170,11 +170,21 @@ namespace cnc
         {
             bpmHost = bpm > 1 && bpm < 2000 ? bpm : 120;
             if (play && ! playing && prepared && hostState().get (glob (uSameRandom)) > 0.5f) noteCount = 0;     // the same random numbers at each play
+            if (play != playing) gestures.host (play, pos);
             playing = play;
             if (std::fabs (ppq - ppqNow) > 2.0 * bpmHost / (60 * sr)) ppqNow = ppq;                              // the host jumped; else the running count is the better one
         }
-        void midiEvent (int type, int ch, int d1, int d2) { if (nEv < kEvents) ev[(size_t) nEv++] = { type, std::max (1, std::min (16, ch)), d1, d2, pos }; }
+        void midiEvent (int type, int ch, int d1, int d2)
+        {
+            // a flood: controllers give way first; if even the end of a sound no longer fits, everything is ended rather than left hanging
+            const bool lifts = type == 2 || (type == 1 && d2 == 0) || type == 3 || (type == 4 && ((d1 == 64 && d2 < 64) || d1 == 120 || d1 == 123));
+            if (nEv >= (type < 4 || lifts ? kEvents : kEvents - 128)) { flooded = flooded || lifts; return; }
+            ev[(size_t) nEv++] = { type, std::max (1, std::min (16, ch)), d1, d2, pos };
+        }
         void command (int) {}
+        void play (bool start) { gestures.play (start); }           // any thread
+        float gestureProgress() const { return gestures.progress(); }
+        bool gestureRunning() const { return gestures.running(); }
         void show (int layer, int tie) { shownLayer.store (layer, std::memory_order_relaxed); shownTie.store (tie, std::memory_order_relaxed); }      // any thread: what the window looks at
 
         void process (double, double, double* out)
@@ -243,7 +253,7 @@ namespace cnc
         Players players; Effects fx; Stutter stutter; sk::Spatial spatial; sk::Limiter limiter;
         std::array<float, (size_t) kNumParams> hostNow {}, hostBlock {}, hostMod {};
         std::array<std::array<double, 8>, kBlock> outFifo {};
-        struct Ev { int type, ch, d1, d2, at; }; enum { kEvents = 512 }; std::array<Ev, kEvents> ev {}; int nEv = 0;
+        struct Ev { int type, ch, d1, d2, at; }; enum { kEvents = 512 }; std::array<Ev, kEvents> ev {}; int nEv = 0; bool flooded = false;
         int pos = 0; std::uint32_t seed = 1, noteCount = 0; std::uint64_t order = 0; float lastPitch = -1, spreadSide = 1;
         double ppqNow = 0, ppqBlock = 0, bpmHost = 120, bpmBlock = 120, freeBeats = 0; bool playing = false, playBlock = false;
         float bendRaw[17] = {}; std::array<bool, 17> sustain {}; std::array<std::array<bool, 128>, 17> pedal {}; std::array<std::uint8_t, 128> keys {};
@@ -340,20 +350,21 @@ namespace cnc
         {
             const State& st = *s.st; const int mode = (int) (st.get (glob (uPoly)) + 0.5f); if (e.note < 0 || e.note > 127) return;
             const float c = st.get (glob (uVelCurve)) * 0.01f, vel = std::max (1.0f / 127, std::min (1.0f, c == 0 ? e.velocity : std::pow (e.velocity, std::pow (2.0f, -2 * c)))); const float g = glideTime (e.slide);
-            if (mode > 0)
+            if (evSlot < 0 && mode > 0)
             {
                 const bool gap = nHeld == 0; forget (e.note, ch); if (nHeld < (int) heldKeys.size()) heldKeys[(size_t) nHeld++] = { e.note, ch, vel, e.layerMask };
                 if ((mode == 2 && ! gap) || e.slide) if (auto* v = current()) if (v->held) { v->moveTo (e.note, g, ch); v->mask = e.layerMask; lastPitch = (float) e.note; return; }
                 startNote (e.note, ch, vel, e.layerMask, e.offset, g, true); return;
             }
-            if (e.slide) if (auto* v = current()) if (v->held) { v->moveTo (e.note, g, ch); lastPitch = (float) e.note; return; }
+            if (evSlot < 0 && e.slide) if (auto* v = current()) if (v->held) { v->moveTo (e.note, g, ch); lastPitch = (float) e.note; return; }
             if ((int) (st.get (glob (uSameNote)) + 0.5f) == 0) for (auto& v : voices) if (v.active && ! v.ghost && v.note == e.note && v.ch == ch && (v.mask & e.layerMask)) v.steal (sr);
-            startNote (e.note, ch, vel, e.layerMask, e.offset, g, false);
+            startNote (e.note, ch, vel, e.layerMask, e.offset, g, evSlot >= 0 && mode > 0);
         }
         void forget (int note, int ch) { for (int i = 0; i < nHeld; ++i) if (heldKeys[(size_t) i].note == note && heldKeys[(size_t) i].ch == ch) { for (int j = i; j + 1 < nHeld; ++j) heldKeys[(size_t) j] = heldKeys[(size_t) j + 1]; --nHeld; return; } }
         Voice* current() { Voice* b = nullptr; for (auto& v : voices) if (v.active && ! v.ghost && (b == nullptr || v.born > b->born)) b = &v; return b; }
         void noteOff (int note, int ch)
         {
+            if (evSlot >= 0) { for (auto& v : voices) if (v.active && v.held && v.gest == evSlot) { if (evCut) v.steal (sr); else v.release(); } return; }
             const int mode = (int) (s.st->get (glob (uPoly)) + 0.5f);
             if (mode > 0)
             {
@@ -362,7 +373,7 @@ namespace cnc
                 if (top) { const auto k = heldKeys[(size_t) nHeld - 1]; const float g = glideTime (false); auto* v = current(); if (mode == 2 && v && v->held) { v->moveTo (k.note, g, k.ch); lastPitch = (float) k.note; } else startNote (k.note, k.ch, k.vel, k.mask, evAt, g, true); }
                 return;
             }
-            for (auto& v : voices) if (v.active && v.held && v.note == note && v.ch == ch) v.release();
+            for (auto& v : voices) if (v.active && v.held && v.gest < 0 && v.note == note && v.ch == ch) v.release();
         }
         void startNote (int note, int ch, float vel, std::uint8_t mask, int at, float glide, bool one)
         {
@@ -388,15 +399,16 @@ namespace cnc
             if (f == nullptr) { for (auto& v : voices) if (v.ghost && (f == nullptr || v.fadeAt * f->fadeLen > f->fadeAt * v.fadeLen)) f = &v; if (f == nullptr) return; f->stop (s); }
             spreadSide = -spreadSide; s.mod.noteOn(); const std::uint32_t sd = mixSeed (seed, ++noteCount);
             f->tieShown = std::max (0, std::min (kTies - 1, shownTie.load (std::memory_order_relaxed)));
-            f->start (s, note, ch, vel, mask, sd, at, lastPitch, glide, spreadSide); f->born = ++order; s.newest = f->index; lastPitch = (float) note;
+            f->gest = evSlot; f->start (s, note, ch, vel, mask, sd, at, lastPitch, glide, spreadSide); f->born = ++order; s.newest = f->index; lastPitch = (float) note;
         }
-        int evAt = 0;
+        int evAt = 0, evSlot = -1; bool evCut = false; Gestures gestures;
 
         //---------------------------------------------------------------- 32 samples
         void block()
         {
             const auto t0 = std::chrono::steady_clock::now();
-            take(); const State& st = *s.st; hostBlock = hostNow; s.host = hostBlock.data(); s.surround = ! spatial.stereo();
+            take(); const State& st = *s.st; if (gestures.takeClear()) { killAll(); s.clear(); fx.seed (seed); fx.reset(); stutter.reset(); }
+            hostBlock = hostNow; s.host = hostBlock.data(); s.surround = ! spatial.stereo();
             for (int l = 0; l < kLayers; ++l) box->unison[(size_t) l].store ((int) (hostBlock[(size_t) layerP (l, lUniVoices)] + 0.5f), std::memory_order_relaxed);
             {   // Live quality is the engines' (fixed in prepare); the drive and the filters have their own, and a render its own for all
                 auto pick = [&st] (int g) { return 1 << std::max (0, std::min (3, (int) (st.get (glob (g)) + 0.5f))); }; const bool r = offline && st.get (glob (uRender)) > 0.5f;
@@ -418,14 +430,17 @@ namespace cnc
             // ---- the events of the 32 samples just past, through the players
             players.setTransport (bpmBlock, ppqBlock, playBlock);
             for (int i = 0; i < nEv; ++i) feedPlayers (ev[(size_t) i]);
+            if (flooded) { flooded = false; sustain.fill (false); feedPlayers ({ 3, 1, 0, 0, kBlock - 1 }); }       // clears the pedal's keys too
             nEv = 0; Players::Out out[256]; const int n = players.block (st, s.host, kBlock, out, 256); Players::Stut stut[16]; const int nst = players.stutter (stut, 16);
+
+            Gestures::Ev ge[Gestures::kEvents]; const int ng = gestures.block (st, out, n, ge);
 
             // ---- notes: every note's next 32 samples start at its own offset
             s.nextBlock(); int e = 0; bool any = false; for (const auto& v : voices) any = any || v.active;
-            if (any || n > 0)
+            if (any || ng > 0)
                 for (int at = 0; at < kBlock; ++at)
                 {
-                    evAt = at; while (e < n && out[e].offset <= at) { if (out[e].type == 1 || out[e].type == 2) fx.note (out[e].note, out[e].type == 1); handle (out[e++]); }
+                    evAt = at; while (e < ng && ge[e].o.offset <= at) { const auto& g = ge[e++]; if (g.o.type == 1 || g.o.type == 2) fx.note (g.o.note, g.o.type == 1); evSlot = g.slot; evCut = g.cut; handle (g.o); }
                     for (auto& v : voices) if (v.active && v.phase == at) { v.render (s); }
                 }
             for (auto& v : voices) if (v.active) for (const auto& y : v.layer) insidePeak = std::max (insidePeak, y.level);
@@ -448,10 +463,11 @@ namespace cnc
 
             // ---- main and the limiter
             const float mdb = hostMod[(size_t) pMain], mt = mdb <= -59.95f ? 0.0f : dbGain (mdb); if (mainG < 0) mainG = mt;
+            const float* gate = gestures.gate();
             const float m1 = mainG + (mt - mainG) * 0.2f; limiter.setCeiling (dbGain (std::min (0.0f, hostMod[(size_t) pCeiling])));
             for (int i = 0; i < kBlock; ++i)
             {
-                const double g = mainG + (m1 - mainG) * (float) (i + 1) / kBlock; double io[8] {}; for (int c = 0; c < nch; ++c) { const double x = (buf[c][i] + dir[c][i]) * g; io[c] = std::isfinite (x) ? x : 0.0; }
+                const double g = (mainG + (m1 - mainG) * (float) (i + 1) / kBlock) * (gate ? gate[i] : 1.0f); double io[8] {}; for (int c = 0; c < nch; ++c) { const double x = (buf[c][i] + dir[c][i]) * g; io[c] = std::isfinite (x) ? x : 0.0; }
                 spec[(size_t) specAt] = (float) (0.5 * (io[0] + io[1])); specAt = (specAt + 1) & 2047;
                 limiter.process (io, 8); auto& o = outFifo[(size_t) i]; for (int c = 0; c < 8; ++c) o[(size_t) c] = std::fabs (io[c]) < 1e-15 ? 0.0 : io[c];
             }

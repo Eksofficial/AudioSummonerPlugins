@@ -280,6 +280,7 @@ namespace cnc
     {
         void prepare (double rate) { sr = rate; for (auto& e : env) e.prepare (rate); std::memset (slot, -1, sizeof slot); numSlots = 0; version = 0; st = nullptr; host = nullptr; }
         void setChannel (int ch) { channel = std::min (15, std::max (0, ch - 1)); }        // MIDI channel 1..16, before start: whose press and slide
+        void setGesture (const float* four) { for (int i = 0; i < 4; ++i) srcV[mGest1 + i] = md::clip01 (four[i]); }   // the gesture's lanes, 0..1, after start and before each tick; without a call they are 0
         void setPress (float p) { keyPress = md::clip01 (p); }                              // poly aftertouch for this note, 0..1
         // This voice's own 8 layer peaks since the last tick (linear, 1 = 0 dBFS). Without a call the shared layerLevel is used. A peak of -12 dBFS, a normal note, reads as 1.
         void setLayerLevels (const float* p) { for (int i = 0; i < 8; ++i) own[i] = p[i]; ownLevels = true; }

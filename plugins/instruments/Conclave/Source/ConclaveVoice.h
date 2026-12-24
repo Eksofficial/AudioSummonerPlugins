@@ -6,6 +6,7 @@
 #include "ConclaveTies.h"
 #include "ConclaveFilters.h"
 #include "ConclaveMod.h"
+#include "ConclaveGesture.h"
 #include "ConclaveTable.h"
 #include "ConclaveView.h"
 #include <atomic>
@@ -174,7 +175,7 @@ namespace cnc
     struct Shared
     {
         double sr = 48000; int over = 2, driveOver = 2, filterOver = 2; int tickSamples = 16; float fadeStep = 0.03f;
-        const State* st = nullptr; const Schedule* sch = nullptr; const float* host = nullptr; ModShared mod;
+        const State* st = nullptr; const Schedule* sch = nullptr; const float* host = nullptr; ModShared mod; Gestures* gest = nullptr;
         ModShared modMid;      // mod as it stood after the first of a block's two ticks: a note's first tick reads this one, its second reads mod, so nothing shared moves in steps of 32
         SpiritPool pool; FilterPool filters; LinePool lines; std::array<Held*, kLayers> layer {}; LayerData none;
         bool surround = false;
@@ -293,7 +294,7 @@ namespace cnc
         float bendTarget (const Shared& s) const { return s.bend[ch] + s.masterBend[ch]; }
         float keySemis (const Shared& s) const
         {
-            float n = (float) note + glide; const State& t = *s.st;
+            float n = (float) note + glide + gestSemis; const State& t = *s.st;
             if (t.tuned) n += (float) t.tuning[(size_t) std::max (0, std::min (127, note))] * 0.01f;
             return n;
         }
@@ -359,6 +360,7 @@ namespace cnc
         void render (Shared& s)
         {
             const State& st = *s.st; const float dt = (float) (kBlock / s.sr);
+            gestSemis = s.gest->pitch (st, gest, phase); s.gest->gains (st, gest, phase, gestG);
             // drift: slow, smooth, its own for every note; 100 % is 15 cents and a tenth of an octave on the filters
             driftT += dt * 0.7f; if (driftT >= 1) { driftT -= 1; ++driftN; fgd::Rng r (mixSeed (seed, 1000 + driftN)); driftA = driftA2; driftB = driftB2; driftA2 = (float) r.sym(); driftB2 = (float) r.sym(); }
             // ---- modulation
@@ -368,6 +370,7 @@ namespace cnc
             auto v = [this] (int c) { return mod.value (c); };
             for (int p = 0; p < parts; ++p)
             {
+                float lanes[4]; s.gest->lanes (st, gest, phase + p * s.tickSamples, lanes); mod.setGesture (lanes);
                 mod.tick (p + 1 < parts ? s.modMid : s.mod, st, s.host, s.tickSamples);
                 if (p == 0)
                 {
@@ -461,7 +464,7 @@ namespace cnc
                     if (notes > 0) { const auto& b = notes == 1 ? s.all[t.from][pick] : s.newOne[t.from][pick]; sl = b.l + at; sr = b.r + at; }
                     else { const auto& b = pick == 0 ? from.pre : pick == 2 && ((ownFilter >> t.from) & 1) ? from.filt : from.post; sl = b[0]; sr = b[1]; }
                     tie[k].drive (sl, sr, c, want[k], starting, sch.loop[(size_t) k], s.fadeStep);
-                    tie[k].before (t.kind, y.accepts, in, from.hz, y.hz);
+                    tie[k].before (t.kind, y.accepts, in, from.hz, y.hz, y.engine == eIron ? kRingIron : y.engine == eStrings ? kRingStrings : 0.0f);
                 }
 
                 // ---- the engine
@@ -527,7 +530,7 @@ namespace cnc
                 else if (toF) { any = true; for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; ++i) { (c ? inR : inL)[0][i] += f1[c][i]; (c ? inR : inL)[1][i] += f2[c][i]; } }
                 if (r0[2] > 0 || y.route[2] > 0) out (s, l, at, fx, false);
                 if (r0[3] > 0 || y.route[3] > 0) out (s, l, at, dr, true);
-                if (audible) { for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; ++i) { const float t = (float) (i + 1) / kBlock; a[c][i] *= (nm + (y.muteG - nm) * t) * (fadeA + (fadeB - fadeA) * t); } Shared::add (s.key[l], at, a[0], a[1]); }
+                if (audible) { for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; ++i) { const float t = (float) (i + 1) / kBlock; a[c][i] *= (nm + (y.muteG - nm) * t) * (fadeA + (fadeB - fadeA) * t) * gestG[i]; } Shared::add (s.key[l], at, a[0], a[1]); }
                 if (s.wantAll[l]) shareSource (s, l, at, y);
                 if (y.amp.done()) endLayer (s, l);
             }
@@ -551,7 +554,7 @@ namespace cnc
             level = peak; starting = false;
             if (ghost && fadeAt >= fadeLen) stop (s);
         }
-        int index = 0;
+        int index = 0, gest = -1; float gestSemis = 0, gestG[kBlock] = {};   // gest: this note's gesture, -1 = none
 
         // ---- pieces of render()
         float fadeA = 1, fadeB = 1;
@@ -654,8 +657,8 @@ namespace cnc
         void out (Shared& s, int l, int at, const float (&x)[2][kBlock], bool direct)
         {
             auto& b = s.surround ? (direct ? s.dir[l] : s.fx[l]) : direct ? s.sumDir : s.sumFx;
-            if (fadeA == 1 && fadeB == 1) { Shared::add (b, at, x[0], x[1]); return; }
-            alignas (32) float q[2][kBlock]; for (int i = 0; i < kBlock; ++i) { const float g = fadeA + (fadeB - fadeA) * (float) (i + 1) / kBlock; q[0][i] = x[0][i] * g; q[1][i] = x[1][i] * g; }
+            if (gest < 0 && fadeA == 1 && fadeB == 1) { Shared::add (b, at, x[0], x[1]); return; }
+            alignas (32) float q[2][kBlock]; for (int i = 0; i < kBlock; ++i) { const float g = (fadeA + (fadeB - fadeA) * (float) (i + 1) / kBlock) * gestG[i]; q[0][i] = x[0][i] * g; q[1][i] = x[1][i] * g; }
             Shared::add (b, at, q[0], q[1]);
         }
         // this note's part of "all together", and of "newest"

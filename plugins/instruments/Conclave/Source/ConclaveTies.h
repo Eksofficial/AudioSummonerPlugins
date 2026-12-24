@@ -26,6 +26,7 @@ namespace cnc
         { {"Threshold",-60,0,-45,"dB",0,1}, {"Slope",1,20,20,": 1",0,1} },
     };
     inline const char* const kTieOwnName[kTieKinds] = { "Own hits", "Own drive", "Unvoiced", "Own mod", "Dry", "Floor" };
+    constexpr float kRingIron = 0.036f, kRingStrings = 0.034f;      // tie Excite into an engine that rings: the level its shadow may reach
     constexpr float kTieOwnDef[kTieKinds] = { 100, 100, 0, 100, 100, 0 };
     inline float tieDialValue (int kind, int k, float norm) { const auto& d = kTieDial[kind][k]; return warp (norm, d.lo, d.hi, d.centre); }
     inline float tieDialDefault (int kind, int k) { const auto& d = kTieDial[kind][k]; return unwarp (d.def, d.lo, d.hi, d.centre); }
@@ -235,7 +236,7 @@ namespace cnc
         float loopGain = 1, loopGain0 = 1, loopLev = 0, loopPrev = 0; int rising = 0;
         float pk = 0, fast = 0, slow = 0, best = 0; int dead = 0, wait = -1; float chokeE = 0, chokeS = 0, hitGate = 0;     // strike
         float t1 = 0, t2 = 0, i1 = 0, i2 = 0; fgd::SVF focus[6]; float focusHz = 0;                                         // excite
-        fgd::Modes<24> body; float bodyHz = 0, bodyRms = 0, bodyG = 1; bool bodyOn = false;
+        fgd::Modes<24> body; float bodyHz = 0, bodyRms = 0, bodyG = 1, ownRms = 0; bool bodyOn = false;
         Vocoder voc; float rmsIn = 0, rmsOut = 0, match = 0, natMix = 0; int bands = 0; float dip = 1; Svf2 air; bool freshVoc = true, freshOwn = true;     // vocode
         int fw = 0; float d0 = 0, cen = 0, fm0 = 0; bool freshFm = true, lineClean = false;               // fm
         float ms = 0, ringG = 1;                                        // ring
@@ -253,7 +254,7 @@ namespace cnc
             lo.reset(); hi.reset(); ref.reset(); env.reset(); ratio0 = 1; delayNow = 0; dw = 0;
             loopGain = loopGain0 = 1; loopLev = loopPrev = 0; rising = 0;
             pk = fast = slow = best = 0; dead = 0; wait = -1; chokeE = chokeS = hitGate = 0;
-            t1 = t2 = i1 = i2 = 0; for (auto& f : focus) f.clear(); focusHz = 0; body.clear(); bodyHz = bodyRms = 0; bodyG = 1; bodyOn = false;
+            t1 = t2 = i1 = i2 = 0; for (auto& f : focus) f.clear(); focusHz = 0; body.clear(); bodyHz = bodyRms = ownRms = 0; bodyG = 1; bodyOn = false;
             rmsIn = rmsOut = match = natMix = 0; bands = 0; dip = 1; air.reset(); freshVoc = freshOwn = true; fw = 0; d0 = cen = fm0 = 0; freshFm = true; lineClean = false;
             ms = 0; ringG = 1; duckG = 1; follow = 0; duckLeft = 0; level = flow = 0; hits = 0;
         }
@@ -393,9 +394,17 @@ namespace cnc
             i1 = tiny (i1); i2 = tiny (i2);
             for (auto& f : focus) { if (std::fabs (f.ic1) < 1e-18) f.ic1 = 0; if (std::fabs (f.ic2) < 1e-18) f.ic2 = 0; }
         }
-        void excite (TieIn& in, float targetHz)
+        // ring > 0 (Iron, Strings): the target rings up on a source that plays its own note, by 20 dB and more. Eight modes at the note tell how far a full force would go,
+        // and the force is lowered to what gives this level; it does not depend on the amount, so the dial stays even
+        void excite (TieIn& in, float targetHz, float ring)
         {
-            alignas (32) float f[kBlock]; makeForce (f, targetHz, true);
+            alignas (32) float f[kBlock]; makeForce (f, targetHz, false); float b = 1, sb = 0;
+            if (ring > 0)
+            {
+                tuneBody (targetHz, 8); float w = 0; for (int i = 0; i < kBlock; ++i) { const float m = (float) body.tick (f[i] * 0.9); w += m * m; }
+                settle (w); ramp (bodyG, bodyRms > ring ? ring / bodyRms : 1.0f, b, sb);
+            }
+            for (int i = 0; i < kBlock; ++i) { b += sb; f[i] *= am[i] * b; }
             if (! in.hasEx) { for (int i = 0; i < kBlock; ++i) in.ex[i] = 0; in.hasEx = true; }
             for (int i = 0; i < kBlock; ++i) in.ex[i] += f[i];
         }
@@ -406,10 +415,10 @@ namespace cnc
             const float to = c.after * fmScale (targetHz); float g, sg; if (freshFm) { fm0 = to; freshFm = false; } ramp (fm0, to, g, sg);
             for (int i = 0; i < kBlock; ++i) { g += sg; in.fm[i] += M[i] * (1 / kNormal) * am[i] * g; }
         }
-        void before (int kind, unsigned accepts, TieIn& in, float srcHz, float targetHz)
+        void before (int kind, unsigned accepts, TieIn& in, float srcHz, float targetHz, float ring)
         {
             if (kind == tStrike) strike (in, srcHz);
-            else if (kind == tExcite && (accepts & acExcite)) excite (in, targetHz);
+            else if (kind == tExcite && (accepts & acExcite)) excite (in, targetHz, ring);
             else if (kind == tFM && (accepts & acFM)) fm (in, targetHz);
         }
 
@@ -435,25 +444,34 @@ namespace cnc
         }
 
         // the fallback for Excite: 24 modes tuned to the note
-        void bodyBuild (float hz)
+        void bodyBuild (float hz, int modes)
         {
             body.clear(); bodyHz = hz; bodyOn = true;
-            for (int k = 1; k <= 24; ++k)
+            for (int k = 1; k <= modes; ++k)
             {
                 const double f = hz * k * std::sqrt (1 + 0.0006 * k * k), t60 = 2.2 / (1 + 0.22 * (k - 1)), r = std::exp (-6.9078 / (t60 * sr)), out = 1.0 / std::sqrt ((double) k);
                 const int j = body.n;
                 if (body.add (sr, f, t60, 1.0 / (sr * 6.283185307 * f), std::sqrt (1 - r), k & 1 ? out : -out)) body.psi[j] = (k / 2) & 1 ? out : -out;
             }
         }
-        void exciteBody (float* l, float* r, float targetHz)
+        void tuneBody (float targetHz, int modes)
         {
-            alignas (32) float f[kBlock], yl[kBlock], yr[kBlock]; makeForce (f, targetHz, false); for (int i = 0; i < kBlock; ++i) f[i] *= fade0 + (fade - fade0) * (float) (i + 1) / kBlock;
-            if (! bodyOn) bodyBuild (targetHz);
+            if (! bodyOn) bodyBuild (targetHz, modes);
             else if (std::fabs (targetHz / bodyHz - 1) > 1e-4f)
             {
                 const double q = targetHz / bodyHz; bodyHz = targetHz;
                 for (int k = 0; k < body.n; ++k) { body.f0[k] *= q; if (body.f0[k] < sr * 0.45) body.tune (k, 1.0); else body.cr[k] = body.ci[k] = 0; }
             }
+        }
+        void settle (float sum)     // the level of the modes, from the squares of a block
+        {
+            for (int k = 0; k < body.n; ++k) { if (std::fabs (body.u[k]) < 1e-16) body.u[k] = 0; if (std::fabs (body.v[k]) < 1e-16) body.v[k] = 0; }
+            const float w = std::sqrt (sum / kBlock); bodyRms += (w - bodyRms) * coef (w > bodyRms ? 2.0f : 80.0f, sr, kBlock);
+        }
+        void exciteBody (float* l, float* r, float targetHz)
+        {
+            alignas (32) float f[kBlock], yl[kBlock], yr[kBlock]; makeForce (f, targetHz, false); for (int i = 0; i < kBlock; ++i) f[i] *= fade0 + (fade - fade0) * (float) (i + 1) / kBlock;
+            tuneBody (targetHz, 24);
             float g, s; ramp (own0, 1 + (c.own - 1) * fade, g, s);
             const float side = c.mid ? 0.0f : 0.7f * c.width; float w = 0;
             for (int i = 0; i < kBlock; ++i)
@@ -461,9 +479,10 @@ namespace cnc
                 const float m = (float) body.tick (f[i] * 0.9), sd = (float) body.disp2() * side;
                 yl[i] = m + sd; yr[i] = m - sd; w += m * m;
             }
-            for (int k = 0; k < body.n; ++k) { if (std::fabs (body.u[k]) < 1e-16) body.u[k] = 0; if (std::fabs (body.v[k]) < 1e-16) body.v[k] = 0; }
-            w = std::sqrt (w / kBlock); bodyRms += (w - bodyRms) * coef (w > bodyRms ? 2.0f : 80.0f, sr, kBlock);
-            float b, sb; ramp (bodyG, bodyRms > 0.11f ? 0.11f / bodyRms : 1.0f, b, sb);     // a source on the same note would ring far too loud
+            settle (w); float o = 0; for (int i = 0; i < kBlock; ++i) o += 0.5f * (l[i] * l[i] + r[i] * r[i]);
+            o = std::sqrt (o / kBlock); ownRms += (o - ownRms) * coef (o > ownRms ? 5.0f : 1500.0f, sr, kBlock);
+            const float cap = std::max (0.045f, std::min (0.11f, 0.95f * ownRms));         // about as loud as the target's own note, so the two together are a few dB up
+            float b, sb; ramp (bodyG, bodyRms > cap ? cap / bodyRms : 1.0f, b, sb);
             for (int i = 0; i < kBlock; ++i) { g += s; b += sb; const float q = am[i]; l[i] = l[i] * g + softLimit (yl[i] * b) * q; r[i] = r[i] * g + softLimit (yr[i] * b) * q; }
         }
 

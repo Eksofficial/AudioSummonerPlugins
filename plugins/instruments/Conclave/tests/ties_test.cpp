@@ -1,4 +1,4 @@
-// Conclave, the ties: ties_test pairs [kind 0..5] | zero [kind] | loops [first] [count] | long | clips <folder>      (no argument: pairs, zero and 400 loops)
+// Conclave, the ties: ties_test pairs [kind 0..5] | zero [kind] | level | loops [first] [count] | long | clips <folder>      (no argument: pairs, zero and 400 loops)
 #include "rig.h"
 using namespace rig;
 
@@ -44,19 +44,27 @@ static void pairs (int k0, int k1)
         std::printf ("  least change %.1f dB, loudest layer %.1f dBFS\n", least, db (top));
     }
 }
-// near zero nothing may jump: +0.1 % and -0.1 % must sound like no tie (core_test clicks sweeps the dial through zero)
+// near zero nothing may jump: a tie at 0, +0.001 and -0.001 % must sound like no tie. What scales with the amount is gone by then (at 0.1 % it need not be); what is left was switched on by the tie itself.
+// Core_test clicks sweeps the dial through zero.
 static void zero (int k0, int k1)
 {
     for (int k = k0; k < k1; ++k)
     {
-        std::printf ("%s at +0.1 and -0.1 %% against no tie: dB apart", kKind[k]); float worst = 0; int wf = 0, wt = 0;
+        float worst = 0; int wf = 0, wt = 0, bad = 0;
         for (int f = 0; f < kEngines; ++f) for (int t = 0; t < kEngines; ++t)
         {
-            const auto a = tied (f, t, k, 0.1f, true), b = tied (f, t, k, -0.1f, true), o = tied (f, t, k, 0, false); const float x = std::max (change (a.x, o.x), change (b.x, o.x)); if (x > worst) { worst = x; wf = f; wt = t; }
-            CHECK (x < 6, "%s %s > %s: %.1f dB from no tie", kKind[k], kEngineName[f], kEngineName[t], x);
+            const auto o = tied (f, t, k, 0, false); float x = 0; for (float a : { 0.0f, 0.001f, -0.001f }) x = std::max (x, change (tied (f, t, k, a, true).x, o.x));
+            if (x > worst) { worst = x; wf = f; wt = t; } bad += x >= 0.5f; CHECK (x < 0.5f, "%s %s > %s: a step of %.1f dB at zero", kKind[k], kEngineName[f], kEngineName[t], x);
         }
-        std::printf (": worst %.1f (%s > %s)\n", worst, kEngineName[wf], kEngineName[wt]);
+        std::printf ("%s at 0 and +-0.001 %% against no tie: worst %.2f dB (%s > %s), %d pairs over 0.5\n", kKind[k], worst, kEngineName[wf], kEngineName[wt], bad);
     }
+}
+static float loudest (const std::vector<float>& x) { double m = 0; for (size_t i = 0; i + 4800 <= x.size(); i += 1200) { double s = 0; for (int j = 0; j < 4800; ++j) s += x[i + j] * x[i + j]; m = std::max (m, s / 4800); } return (float) (10 * std::log10 (m + 1e-18)); }
+static void excited()       // Excite at +90 %: how much louder the target's loudest 100 ms get
+{
+    std::printf ("Excite +90 %%: dB louder (rows: source)\n"); float top = -99;
+    for (int f = 0; f < kEngines; ++f) { std::printf ("  %-8s", kEngineName[f]); for (int t = 0; t < kEngines; ++t) { const float d = loudest (tied (f, t, tExcite, 90, true).x) - loudest (tied (f, t, tExcite, 0, false).x); top = std::max (top, d); std::printf (" %6.1f", d); CHECK (d < 7, "Excite %s > %s is %.1f dB louder", kEngineName[f], kEngineName[t], d); } std::printf ("\n"); }
+    std::printf ("  loudest rise %.1f dB\n", top);
 }
 static void randomTable (Rig& r, std::uint32_t seed)
 {
@@ -83,17 +91,18 @@ static void loops (int first, int count, int length)
     }
     std::printf ("loops %d..%d, %.2f s each: loudest layer %.1f dBFS, over +6 dBFS in %d, loop gain lowered %d times, %.0f s\n", first, first + count - 1, length / 48000.0, db (top), loud, turned, std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count());
 }
-static void clips (const std::string& dir)
+static void clips (const std::string& dir, const std::string& only)
 {
     struct C { const char* name; int from, to, kind; float amount; }; const C list[] = {
         { "1-strike-dust-hits-iron", eDust, eIron, tStrike, 90 }, { "1b-strike-negative-iron-chokes-choir", eIron, eChoir, tStrike, -90 }, { "2-excite-choir-rings-iron", eChoir, eIron, tExcite, 90 }, { "2b-excite-fallback-strings-ring-codex", eStrings, eCodex, tExcite, 80 },
         { "3-vocode-iron-through-choirs-mouth", eIron, eChoir, tVocode, 100 }, { "3b-vocode-bands-idol-through-relic", eIdol, eRelic, tVocode, 100 }, { "4-fm-strings-bend-idol", eStrings, eIdol, tFM, 60 }, { "5-ring-breath-times-choir", eBreath, eChoir, tRing, 80 }, { "6-duck-iron-ducks-codex", eIron, eCodex, tDuck, 100 }, { "6b-duck-negative-strings-open-choir", eStrings, eChoir, tDuck, -100 } };
     for (const auto& c : list)
     {
+        if (! only.empty() && std::string (c.name).find (only) == std::string::npos) continue;
         std::vector<float> L, R; float pk = 0;
         for (int part = 0; part < 3; ++part)        // the source alone, the target without the tie, the target with it
         {
-            Rig r; r.engine (0, c.from); r.engine (1, c.to); r.h[(size_t) layerP (part == 0 ? 1 : 0, lMute)] = 1; r.h[(size_t) layerP (0, lR)] = r.h[(size_t) layerP (1, lR)] = 0.6f; r.tie (0, 0, 1, c.kind, c.amount, part == 2); r.prepare();
+            Rig r; r.engine (0, c.from); r.engine (1, c.to); r.h[(size_t) layerP (part == 0 ? 1 : 0, lMute)] = 1; r.h[(size_t) layerP (0, lR)] = r.h[(size_t) layerP (1, lR)] = 0.6f; r.h[(size_t) pMain] = -8; r.tie (0, 0, 1, c.kind, c.amount, part == 2); r.prepare();
             const int seq[4][3] = { { 45, 57, 64 }, { 41, 57, 60 }, { 48, 55, 64 }, { 43, 59, 62 } }; for (auto& q : seq) { for (int n : q) r.on (n, 95); r.run (36000); for (int n : q) r.off (n); r.run (4000); } r.run (24000);
             L.insert (L.end(), r.L.begin(), r.L.end()); R.insert (R.end(), r.R.begin(), r.R.end()); pk = std::max (pk, r.peak);
         }
@@ -103,6 +112,6 @@ static void clips (const std::string& dir)
 int main (int c, char** v)
 {
     const std::string w = c > 1 ? v[1] : ""; const int k = c > 2 ? std::atoi (v[2]) : -1, a = k < 0 ? 0 : k, b = k < 0 ? (int) kTieKinds : k + 1;
-    if (w == "" || w == "pairs") pairs (a, b); if (w == "" || w == "zero") zero (a, b); if (w == "") loops (0, 400, 12000); if (w == "loops") loops (std::max (0, k), c > 3 ? std::atoi (v[3]) : 1000, 12000); if (w == "long") loops (100000, 6, 480000); if (w == "clips" && c > 2) clips (v[2]);
+    if (w == "" || w == "pairs") pairs (a, b); if (w == "" || w == "zero") zero (a, b); if (w == "" || w == "level") excited(); if (w == "") loops (0, 400, 12000); if (w == "loops") loops (std::max (0, k), c > 3 ? std::atoi (v[3]) : 1000, 12000); if (w == "long") loops (100000, 6, 480000); if (w == "clips" && c > 2) clips (v[2], c > 3 ? v[3] : "");
     std::printf (fails ? "%d FAILED\n" : "all passed\n", fails); return fails != 0;
 }

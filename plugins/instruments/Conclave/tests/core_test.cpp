@@ -129,6 +129,40 @@ static void misc()
         Rig r; r.engine (0, eRelic); r.prepare(); std::weak_ptr<const LayerData> w[6]; r.on (60); for (auto& x : w) { auto d = layerData (eRelic); x = d; r.d->setLayer (0, d); d.reset(); r.run (900); } r.off (60); r.run (48000); r.d->service(); int left = 0; for (auto& x : w) left += ! x.expired(); CHECK (left == 1, "%d sounds still held", left);
     }
     for (double sr : { 44100.0, 88200.0, 96000.0 }) { Rig r; scene (r, 1, 0); r.prepare (sr); r.on (60); r.on (64); r.run ((int) sr / 2); r.off (60); r.off (64); r.run ((int) sr); CHECK (r.finite && r.peak > 0.005, "at %.0f: %.4f", sr, r.peak); std::printf ("  %.0f Hz: peak %.3f, latency %d\n", sr, r.peak, r.d->getLatencySamples()); }
+    {   // the newer contract points: Strings' dials follow option 1, a layer counts its notes from restart, All Notes Off reaches every note
+        struct Look : Spirit
+        {
+            void prepare (double, int) override {}
+            void start (const NoteInfo& n, const LayerData*, std::uint32_t) override { seen().push_back (n.turn); }
+            void render (SpiritBlock& g) override { dial() = g.dial[2]; for (int i = 0; i < kBlock; ++i) g.outL[i] = g.outR[i] = 0.1f; }
+            void release() override {}
+            void choke() override {}
+            void view (SpiritView&) const override {}
+            bool silent() const override { return false; }
+            unsigned accepts() const override { return 0; }
+            static std::vector<int>& seen() { static std::vector<int> v; return v; }
+            static float& dial() { static float v; return v; }
+        };
+        Rig r; r.d->factory = [] (int) -> std::unique_ptr<Spirit> { return std::make_unique<Look>(); }; r.engine (0, eStrings, false); r.h[(size_t) layerP (0, lDial + 2)] = 0.8f; r.prepare(); float got[2];
+        for (int m = 0; m < 2; ++m) { r.st.set (layerS (0, sOpt), (float) m); r.push(); r.on (60 + m); r.run (4800); got[m] = Look::dial(); const auto& i = dialInfo (eStrings, 2, m); CHECK (std::fabs (got[m] - warp (0.8f, i.lo, i.hi, i.centre)) < 1e-3f, "Strings dial 3 in mode %d reads %.3f", m, got[m]); }
+        r.d->midiEvent (3, 1, 0, 0); r.run (96000); const int left = r.d->sounding(); CHECK (left == 0, "%d notes left after All Notes Off", left);
+        Look::seen().clear(); r.d->restart(); for (int i = 0; i < 3; ++i) { r.on (60 + i); r.run (480); } const auto& t = Look::seen(); CHECK (t.size() == 3 && t[0] == 0 && t[1] == 1 && t[2] == 2, "round robin counts wrong (%zu notes)", t.size());
+        std::printf ("  Strings dial 3 at 0.8: plucked %.2f, bowed %.2f; %d notes left after All Notes Off\n", got[0], got[1], left);
+    }
+    {   // floods inside one block of 32 samples: nothing may hang
+        for (int kind = 0; kind < 4; ++kind)
+        {
+            Rig r; r.d->factory = &sines; r.engine (0, eIron, false); r.prepare(); for (int i = 0; i < 4; ++i) r.on (60 + i); if (kind == 2) { r.d->midiEvent (4, 1, 64, 127); r.run (64); for (int i = 0; i < 4; ++i) r.off (60 + i); } r.run (4800); const int before = r.d->sounding();
+            if (kind < 3) for (int i = 0; i < 2000; ++i) r.d->midiEvent (4, 1, 1, i & 127);            // controllers alone fill the queue
+            else for (int i = 0; i < 700; ++i) r.on (30 + i % 20);                                     // so many notes that not even a note-off fits
+            if (kind == 0 || kind == 3) for (int i = 0; i < 4; ++i) r.off (60 + i);
+            if (kind == 1) r.d->midiEvent (3, 1, 0, 0);
+            if (kind == 2) r.d->midiEvent (4, 1, 64, 0);
+            r.run (96000); const int left = r.d->sounding(); CHECK (before == 4 && left == 0 && r.finite, "flood %d: %d notes before, %d hang", kind, before, left);
+            r.on (72); r.run (4800); r.off (72); const int again = r.d->sounding(); r.run (96000); CHECK (again == 1 && r.d->sounding() == 0, "flood %d: afterwards %d sound, %d stay", kind, again, r.d->sounding());
+        }
+        std::printf ("  floods of 2000 controllers and 700 notes: checked\n");
+    }
     {   // the two ticks of a block: a note reads the clocks of the same half, so a Free LFO of its own moves every 16 samples
         Rig r; r.engine (0, eIdol); r.st.set (lfoS (0, hPerVoice), 1); r.st.set (lfoS (0, hMode), 0); r.h[(size_t) lfoP (0, oRate)] = 5; auto& w = r.st.row[0]; w.on = true; w.source = mLfo1; w.dest = (std::int16_t) layerP (0, lPan); w.both = true; r.prepare(); r.on (60); r.run (4800);
         const auto& sh = r.d->shared(); const double a = md::frac (sh.mod.lfoPh[0] - sh.modMid.lfoPh[0] + 1), want = md::frac (md::lfoRate (r.st, 0, 5, 120) * 16 / 48000); std::printf ("  LFO between the two ticks: %.7f of a turn, should be %.7f\n", a, want); CHECK (std::fabs (a - want) < 1e-9 && a > 0, "the shared clocks stand still inside a block");
