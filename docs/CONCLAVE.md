@@ -112,6 +112,10 @@ Conclave is a sound design tool first. In 1.0:
   silence trimmed, loudness matched, short fades, named `<name>_01.wav`, 24 bit, previewed one by one, re-rolled one by one, dragged out together. A seed repeats exactly.
 - **Small sampler** (Witness): import by drop or file picker, or record the track input in Conclave FX. Start, end, loop, fades, root key, reverse; slice by hits, equal parts or
   by hand; keys play the slices, or one slice goes to one layer. Relic and Dust import the same way. Kept small on purpose: no library browser, no stem splitting.
+- **An eleventh engine** (agreed 2026-12-23, working name Legion): about 40 models in one menu, grouped Tonal, Noise, Physical, Drums, Voice, Digital. Ported from
+  github.com/lylepmills/eurorack (`plaits/dsp`, read at eccf089), MIT: the 22 stock models plus the most useful Braids, Labs and community ones for sound design. Keep every
+  copyright notice, list the authors in the manual, never use the names Mutable Instruments, Plaits or Braids; write our own versions of helper files without a licence
+  line; leave out Natural Speech (encoded recordings). The other models may follow after 1.0. It makes its own sound, so factory presets may use it.
 - **Presets**: 160, not 240. Impacts 18, whooshes 16, creatures 14, machines 14, weapons 12, magic 14, ambiences 16, interface 12, risers and falls 12, textures 12;
   musical 20 (drones 8, pads 4, basses 4, keys and plucks 4). At least 110 use ties. Loudness: -18 LUFS +-1.5, measured short-term, or over the whole sound when it is under 3 s.
   **No sounds ship with the plugin** (owner, 2026-12-23): no WAV or other audio in the installer, the binary or the presets. Factory presets use only the seven engines

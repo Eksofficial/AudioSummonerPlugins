@@ -25,6 +25,9 @@ they are written by `ties_test` / `core_test`. Compile another kit plugin once, 
 Sound design first: see "Sound design" in `docs/CONCLAVE.md` (gestures, variation sets, record and slice, 160 presets, simpler chords and arpeggiator).
 The owner also asked for lower usage: one or two developers at a time, tests at milestones.
 
+Order from here: the window's six pages as pictures (the owner wants to see them soon), gesture engine, the eleventh engine, animated displays,
+variations and slicing, presets, QA, manual, registration.
+
 ## What the owner asked for at the end (2026-12-23)
 When Conclave is done: push to `main`, and start a GitHub build of Conclave and of every other plugin created that day that was never built.
 Candidates by date: Caltrop, Deadfall, AshesFX, Hailstone, Tank, Forsaken, Gradient (Chisel is only a rename of Reckoner). Check each against the past
