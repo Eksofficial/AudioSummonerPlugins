@@ -6,9 +6,18 @@ Contract: `docs/CONCLAVE.md` (wins). Brief: `BRIEF.txt`. Coordinates: `COORDS.tx
 
 ## Owner's answers, 2026-12-24, about 1:30 pm AST
 - The Rite 2 look of the main page is approved ("Yes"); carry on with the other pages (item 1 below is done: compiled, drawn, 66 clicking checks pass).
-- PS5 controller: in 1.1 (direct USB/Bluetooth; sticks, triggers, tilt as sources; touchpad for the mix pad and Flight; buttons for notes, variations, recording). Not in 1.0.
 - Retire nothing because of Cabal; compare Ashes with Relic once Cabal is out.
-- Conflux is being studied for ideas (its modulators first). ASK THE OWNER BEFORE BUILDING ANYTHING FROM IT.
+- Conflux: its modulators are NOT wanted. From its effects, only the list below, and only in 1.1.
+
+### Planned for 1.1 (nothing of this in 1.0)
+- **PS5 controller**: read directly over USB or Bluetooth; sticks, triggers and tilt as sources; touchpad for the mix pad and Flight; buttons for notes, variations and recording; light bar in the
+  layer's colour, rumble over USB.
+- **From Conflux, written fresh for Cabal's quality and surround** (ideas in `plugins/alternative/Conflux/Source`):
+  - **Resonators**, a new effect on CRYPT: eight tuned bodies (bell, chamber, strings) in a key and scale, rung by hits. Display: rods that light up when struck. (`InvMore.h:328`)
+  - **Rend**, a new effect on CRYPT: a two-second buffer that tears, skips, reverses, drops in pitch and scratches. Display: a strip of sound you watch being torn. (`InvTime.h:415`)
+  - **Decay** as a Drive type: the curve is damaged by the sound passing through it, until Purify. (`InvCore.h:160`)
+  - **Aether** as a Reverb type: a shimmer, each pass of the tail climbs by a fifth or an octave. (`InvMore.h:122`)
+  - **The Echo** as a Delay type: repeats that age: they drift in pitch, dull and break up. (`InvCore.h:69`)
 
 ## Paused 2026-12-24, 10:36 am AST; resume 1:01 pm AST
 1. **Look, in progress (lead).** The owner said the new main page's knobs and panels are too different from the other plugins: follow Rite 2 (`pictures/family-trim-tank.png`,
