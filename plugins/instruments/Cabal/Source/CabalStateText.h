@@ -200,7 +200,7 @@ namespace cnc::text
     inline bool read (std::string_view t, State& into, float* host = nullptr)
     {
         while (! t.empty() && (unsigned char) t.front() <= ' ') t.remove_prefix (1);
-        if (t.size() > kMaxText || t.substr (0, 9) != "cabal=") return false;
+        if (t.size() > kMaxText || t.substr (0, 6) != "cabal=") return false;
         std::unordered_map<std::string_view, std::string_view> m; while (! t.empty()) { const auto k = t.find (';'); const auto item = t.substr (0, k); if (const auto e = item.find ('='); e != std::string_view::npos && e > 0) m[item.substr (0, e)] = item.substr (e + 1); if (k == std::string_view::npos) break; t.remove_prefix (k + 1); }
         auto s = std::make_unique<State>(), d = std::make_unique<State>(); if (host != nullptr) for (int c = 0; c < kNumParams; ++c) host[c] = control (c).def;
         for (const auto& [key, v] : m) if (key[0] == '~' || key[0] == '^')
