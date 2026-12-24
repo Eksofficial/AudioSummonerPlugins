@@ -1,6 +1,6 @@
-name: Build Set 5 (plugins 87-103)
+name: Build Set 5 (plugins 87-106)
 
-# Plugins 87 to 103, oldest first. Builds only when you ask: Actions tab >
+# Plugins 87 to 106, oldest first. Builds only when you ask: Actions tab >
 # "Build Set 5" > Run workflow, tick the plugins you want (Windows always builds), and optionally
 # macOS / Linux. Each ticked plugin is its own job with its own download.
 # Added by hand like Set 4's later entries (two more in Set 4 would pass GitHub's limit of 25 inputs). workflow_dispatch only.
@@ -78,6 +78,14 @@ on:
         default: false
       testudo:
         description: '104. Testudo'
+        type: boolean
+        default: false
+      cabal:
+        description: '105. Cabal'
+        type: boolean
+        default: false
+      cabalfx:
+        description: '106. Cabal FX'
         type: boolean
         default: false
       mac:
@@ -231,5 +239,21 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Testudo
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  cabal:
+    if: ${{ inputs.cabal }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Cabal
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  cabalfx:
+    if: ${{ inputs.cabalfx }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: CabalFX
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

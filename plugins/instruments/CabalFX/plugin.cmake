@@ -1,7 +1,7 @@
 # Cabal FX: Cabal as an effect for a track, from the same source as the instrument (plugins/instruments/Cabal/Source, built here with
 # CABAL_FX=1). The track is a ninth layer, "Input": it can drive the ties and be driven by them, strike notes, and be recorded into a layer. MIDI is
 # optional. Projects and presets are shared with Cabal. A change to Cabal/Source changes both: bump both VERSION files. VST3.
-# In development: not yet listed in the root CMakeLists.txt or the workflows. Doc: docs/CABAL.md.
+# Doc: docs/CABAL.md.
 set(SUMMONER_MIDI_IN_CabalFX TRUE)   # an effect that also takes MIDI (docs/KIT.md)
 set(_cabal_dir ${CMAKE_CURRENT_LIST_DIR}/../Cabal)
 file(GLOB _cabalfx_src CONFIGURE_DEPENDS ${_cabal_dir}/Source/*.h ${_cabal_dir}/Source/*.cpp)
