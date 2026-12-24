@@ -163,6 +163,7 @@ namespace cnc
         int getLatencySamples() const { return kBlock + limiter.latency(); }
         void reset() { restart(); }
         void regenerate (std::uint32_t seedNow) { seed = seedNow ? seedNow : 1u; s.anaSeed = seed; for (auto& v : voices) v.anaT = 0; noteCount = 0; fx.seed (seed); fx.reset(); s.mod.restart(); }
+        static constexpr bool kRestartsInPlace = true;              // tells the kit to use restart() and keep no second engine
         void restart()                                              // back to the state after prepare() and regenerate(), nothing allocated
         {
             take(); killAll(); s.clear(); s.anaSeed = seed; for (auto& v : voices) v.anaT = 0; s.mod.restart(); players.reset(); gestures.reset(); fx.seed (seed); fx.reset(); stutter.reset(); spatial.reset(); limiter.reset();

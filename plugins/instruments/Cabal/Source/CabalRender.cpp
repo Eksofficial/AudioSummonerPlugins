@@ -150,15 +150,40 @@ namespace cnc
     //========================================================================== similar
     static juce::CriticalSection& cacheLock() { static juce::CriticalSection l; return l; } static std::map<std::uint64_t, vary::Features>& cache() { static std::map<std::uint64_t, vary::Features> m; return m; }      // shared by every Cabal in the host
     static std::uint64_t keyFor (const vary::Sound& s) { const auto t = text::write (s.st, false, s.host.data()); std::uint64_t h = 1469598103934665603ull; for (char c : t) { h ^= (unsigned char) c; h *= 1099511628211ull; } return h; }
+    // What was heard is kept on disk, so a session does not start over: a head (what wrote it) and then key and features, one after the other. Another version of Cabal listens again.
+    static_assert (std::is_trivially_copyable_v<vary::Features>);
+    static juce::File heardFile() { return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("AudioSummoner").getChildFile ("cabal-heard.bin"); }
+    static std::uint64_t heardHead()
+    {
+       #ifdef SK_PLUGIN_VERSION
+        const std::string v = SK_PLUGIN_VERSION;
+       #else
+        const std::string v = "test";
+       #endif
+        std::uint64_t h = 1469598103934665603ull; for (char c : v + "/1/" + std::to_string (sizeof (vary::Features))) { h ^= (unsigned char) c; h *= 1099511628211ull; } return h;
+    }
+    static constexpr size_t kHeardRow = sizeof (std::uint64_t) + sizeof (vary::Features), kHeardMost = 4000;
+    static void readHeard()
+    {
+        static bool once = false; const juce::ScopedLock sl (cacheLock()); if (once) return; once = true; juce::MemoryBlock m; const auto f = heardFile(); if (f.getSize() < 8 || f.getSize() > (juce::int64) (8 + kHeardRow * kHeardMost) || ! f.loadFileAsData (m) || (m.getSize() - 8) % kHeardRow != 0) return;
+        const auto* d = static_cast<const char*> (m.getData()); std::uint64_t head = 0; std::memcpy (&head, d, 8); if (head != heardHead()) return;
+        for (size_t at = 8; at + kHeardRow <= m.getSize(); at += kHeardRow) { std::uint64_t key; vary::Features x; std::memcpy (&key, d + at, 8); std::memcpy (&x, d + at + 8, sizeof x); if (std::isfinite (vary::alike (x, x))) cache().emplace (key, x); }
+    }
+    static void writeHeard()
+    {
+        juce::MemoryBlock m; { const juce::ScopedLock sl (cacheLock()); const auto head = heardHead(); m.append (&head, 8); size_t n = 0; for (const auto& [key, x] : cache()) { if (n++ >= kHeardMost) break; m.append (&key, 8); m.append (&x, sizeof x); } }
+        const auto f = heardFile(); if (f.getParentDirectory().createDirectory().wasOk()) f.replaceWithData (m.getData(), m.getSize());
+    }
     void Shop::lookForSimilar()
     {
-        const int n = p.numPresets(); if (keysFor != p.presetsVersion() * 4096 + n) { keysFor = p.presetsVersion() * 4096 + n; keyOf.assign ((size_t) n, 0); likeAt = 0; like.clear(); waitingFor = -1; soundWaits = false; } if (likeStop == nullptr) likeStop = flag();
+        readHeard(); const int n = p.numPresets(); if (keysFor != p.presetsVersion() * 4096 + n) { keysFor = p.presetsVersion() * 4096 + n; keyOf.assign ((size_t) n, 0); likeAt = likeOut = likeGot = 0; ++likeTurn; like.clear(); soundWaits = false; } if (likeStop == nullptr) likeStop = flag();
         const auto t = juce::Time::getMillisecondCounter(); if (! mineBusy && t - mineAt > 1000) { mineAt = t; auto s = p.heard(); const auto x = text::write (s.st, false, s.host.data()); if (x != mineText) { mineText = x; mineBusy = true; auto o = std::make_shared<std::pair<vary::Sound, vary::Features>> (std::move (s), vary::Features {}); add ({ likeStop, [o] (vary::Renderer& r) { vary::Clip c; if (r.render (o->first, vary::trial (o->first), vary::quick(), c)) o->second = vary::features (std::move (c), o->first); }, [this, o] { mineBusy = false; mine = o->second; for (auto& l : like) { const juce::ScopedLock sl (cacheLock()); l.alike = vary::alike (mine, cache()[keyOf[(size_t) l.preset]]); } std::stable_sort (like.begin(), like.end(), [] (const Like& a, const Like& b) { return a.alike > b.alike; }); } }, true); } }
-        likeDone = n > 0 ? (float) likeAt / (float) n : 1.0f; if (waitingFor < 0 && likeAt < n && ! mineBusy)
+        likeDone = n > 0 ? (float) likeGot / (float) n : 1.0f; if (likeGot >= n && likeNew) { likeNew = false; writeHeard(); }
+        for (int go = 0; go < 6 && likeOut < workers.size() && likeAt < n && ! mineBusy; ++go)      // one for each thread; those already known take no thread
         {
-            if (! p.presetSound (likeAt, waitingSound, soundWaits)) { ++likeAt; return; } if (soundWaits) return; waitingFor = likeAt; const auto key = keyFor (waitingSound); keyOf[(size_t) likeAt] = key; bool known; { const juce::ScopedLock sl (cacheLock()); known = cache().count (key) > 0; } const int at = likeAt; auto o = std::make_shared<vary::Sound> (waitingSound);
-            auto done = [this, at, key, o] { if (waitingFor != at || at >= (int) keyOf.size() || keyOf[(size_t) at] != key) return; waitingFor = -1; likeAt = at + 1; Like l; l.preset = at; for (int k = 0; k < kLayers; ++k) l.layer[(size_t) k] = o->engine (k); { const juce::ScopedLock sl (cacheLock()); l.alike = vary::alike (mine, cache()[key]); } like.insert (std::upper_bound (like.begin(), like.end(), l, [] (const Like& a, const Like& b) { return a.alike > b.alike; }), l); };
-            if (known) done(); else add ({ likeStop, [o, key] (vary::Renderer& r) { vary::Clip c; vary::Features f; if (r.render (*o, vary::trial (*o), vary::quick(), c)) f = vary::features (std::move (c), *o); if (r.stopped()) return; const juce::ScopedLock sl (cacheLock()); cache()[key] = f; }, done });
+            if (! p.presetSound (likeAt, waitingSound, soundWaits)) { ++likeAt; ++likeGot; continue; } if (soundWaits) return; const int at = likeAt++, turn = likeTurn; const auto key = keyFor (waitingSound); keyOf[(size_t) at] = key; bool known; { const juce::ScopedLock sl (cacheLock()); known = cache().count (key) > 0; } auto o = std::make_shared<vary::Sound> (waitingSound); ++likeOut;
+            auto done = [this, at, turn, key, o] { if (turn != likeTurn) return; --likeOut; ++likeGot; Like l; l.preset = at; for (int q = 0; q < kLayers; ++q) l.layer[(size_t) q] = o->engine (q); { const juce::ScopedLock sl (cacheLock()); l.alike = vary::alike (mine, cache()[key]); } like.insert (std::upper_bound (like.begin(), like.end(), l, [] (const Like& x, const Like& y) { return x.alike > y.alike || (x.alike == y.alike && x.preset < y.preset); }), l); };
+            if (known) done(); else { likeNew = true; add ({ likeStop, [o, key] (vary::Renderer& r) { vary::Clip c; vary::Features f; if (r.render (*o, vary::trial (*o), vary::quick(), c)) f = vary::features (std::move (c), *o); if (r.stopped()) return; const juce::ScopedLock sl (cacheLock()); cache()[key] = f; }, done }); }
         }
     }
 

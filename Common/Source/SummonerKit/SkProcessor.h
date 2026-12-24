@@ -274,10 +274,10 @@ namespace sk
     template <class X, class = void> struct TakesMidi : std::false_type {};
     template <class X> struct TakesMidi<X, std::void_t<decltype (X::kMidiInput)>> : std::bool_constant<X::kMidiInput> {};
 
-    // Opt-in: an engine with `void restart()` (back to the state after prepare() and regenerate(), no allocation) is restarted in place by Lock
+    // Opt-in: an engine with `static constexpr bool kRestartsInPlace = true;` and a public `void restart()` (back to the state after prepare() and regenerate(), no allocation) is restarted in place by Lock
     // Randomness and by kSanitizeInput. The kit then keeps no second, clean copy of it (Cabal: the copy would allocate on the audio thread).
     template <class D, class = void> struct HasRestart : std::false_type {};
-    template <class D> struct HasRestart<D, std::void_t<decltype (std::declval<D&>().restart())>> : std::true_type {};
+    template <class D> struct HasRestart<D, std::void_t<decltype (D::kRestartsInPlace)>> : std::bool_constant<D::kRestartsInPlace> {};
 
     // Opt-in: Traits `static constexpr bool kAftertouch = true;`: midiEvent also gets type 6 (channel pressure: d1 = 0..127) and
     // type 7 (poly aftertouch: d1 = note, d2 = 0..127).

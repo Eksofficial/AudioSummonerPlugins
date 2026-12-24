@@ -99,7 +99,8 @@ namespace cnc
         CabalProcessor& p; juce::CriticalSection lock; std::deque<Job> jobs; std::vector<std::function<void()>> ready; std::atomic<int> open { 0 }; juce::OwnedArray<Worker> workers;
         vary::Sound rollFrom, rollLast; float rollWant = -18; bool rollKnown = false; FlagPtr rollStop, crossStop, setStop, likeStop;
         std::shared_ptr<const vary::Sound> setFrom; vary::SetPlan plan; std::string setText; int setGen = -1; bool setOld = false; double setBegan = 0;
-        vary::Features mine; std::string mineText; int mineGen = -1; juce::uint32 mineAt = 0; bool mineBusy = false; int likeAt = 0; std::vector<std::uint64_t> keyOf; int keysFor = -1, waitingFor = -1; vary::Sound waitingSound; bool soundWaits = false, partnerWaits = false;
+        vary::Features mine; std::string mineText; int mineGen = -1; juce::uint32 mineAt = 0; bool mineBusy = false; int likeAt = 0, likeOut = 0, likeGot = 0, likeTurn = 0; bool likeNew = false; std::vector<std::uint64_t> keyOf; int keysFor = -1;      // the next preset to hear, how many are being heard, how many are done; a new list is a new turn
+         vary::Sound waitingSound; bool soundWaits = false, partnerWaits = false;
         std::vector<ClipPtr> kept; std::atomic<const vary::Clip*> next { nullptr }; std::atomic<bool> fresh { false }; std::atomic<const vary::Clip*> shownClip { nullptr }, held { nullptr }; std::atomic<float> shownAt { 0 };
         struct Head { const vary::Clip* c = nullptr; double at = 0; float g = 1; bool out = false; } a, b;      // audio thread
     };
