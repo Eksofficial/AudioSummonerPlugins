@@ -3,6 +3,7 @@
 // Caltrop's controls, presets and help. The dials of the window come first (Bend and Wash share a place), then its buttons, then the drawer.
 
 #include "SkParams.h"
+#include "SkScatter.h"
 #include "CaltropMachine.h"
 
 namespace clt
@@ -14,8 +15,12 @@ namespace clt
         pPress, pBody, pRattle, pYardTime, pWidth,                                               // the drawer
         pVelocity, pTakes, pVary, pVolume,
         pHexKind, pHex, pCut, pReso,                                                             // after the machine: one effect with one dial, the low cut
-        kNumParams
+        pRow2, pRow3, pRowChannels,                                                              // the second and third row of the steps (0.3.0)
+        pRandom, pRandomEnd = pRandom + 11,                                                    // a random amount for each dial, in the order of kDials
+        kNumParams = pRandomEnd
     };
+    constexpr int kNumDials = 11;
+    inline constexpr int kDials[kNumDials] = { pTip, pSpot, pTune, pBend, pWash, pRing, pLoose, pGap, pSmooth, pDrive, pYard };
 
     inline const char* const kUnderNames[] = { "Skin", "Bronze", "Iron", "Glass", "Bone", "Six irons", "Analog", "Slap", "FM", "Noise", "Nine", "XOR", "Grains" };
     inline const char* const kLooseNames[] = { "None", "Gut", "Caltrops", "Teeth", "Coins", "Sand" };
@@ -55,6 +60,20 @@ namespace clt
         sk::cont ("hex", "Hex", 0, 100, 1, 0, 0, "%"),
         sk::cont ("lowcut", "Low cut", 20, 12000, 1, 20, 0, "Hz", 600.0f),
         sk::cont ("reso", "Low cut peak", 0, 100, 1, 0, 0, "%"),
+        sk::cont ("row2", "Row 2 level", -24, 6, 0.1f, 0, 1, "dB"),
+        sk::cont ("row3", "Row 3 level", -24, 6, 0.1f, 0, 1, "dB"),
+        sk::toggle ("rowchannels", "Channels play rows", false),
+        sk::scatter::amount ("tiprnd", "Tip random"),
+        sk::scatter::amount ("spotrnd", "Spot random"),
+        sk::scatter::amount ("tunernd", "Tune random"),
+        sk::scatter::amount ("bendrnd", "Bend random"),
+        sk::scatter::amount ("washrnd", "Wash random"),
+        sk::scatter::amount ("ringrnd", "Ring random"),
+        sk::scatter::amount ("loosernd", "Loose random"),
+        sk::scatter::amount ("gaprnd", "Gap random"),
+        sk::scatter::amount ("smoothrnd", "Smooth random"),
+        sk::scatter::amount ("drivernd", "Drive random"),
+        sk::scatter::amount ("yardrnd", "Yard random"),
     };
 
     inline const char* help (int i)
@@ -85,11 +104,14 @@ namespace clt
             case pTakes:     return "New each hit: every hit differs. The same: the rattle falls alike each time. Eight in turn: eight takes, round and round.";
             case pVary:      return "How much hits differ in strength, tip and spot, like a hand.";
             case pVolume:    return "Level, before the limiter that keeps the output under 0 dB.";
+            case pRow2:      return "How loud the second row of the steps is. Its sound is chosen from the Row button over the steps.";
+            case pRow3:      return "How loud the third row of the steps is. Its sound is chosen from the Row button over the steps.";
+            case pRowChannels: return "On: MIDI channels 1, 2 and 3 play the three rows. Off: every channel plays the sound of this window.";
             case pHexKind:   return "One effect after the machine. Ring: a bell-like ring modulator. Comb: a tuned echo that sings. Shards: folded and rung like scrap. Rust: fewer samples and fewer steps.";
             case pHex:       return "How deep the hex goes. At 0 it is off.";
             case pCut:       return "Cuts what lies under this pitch, before the yard. At 20 Hz it is off.";
             case pReso:      return "A peak right at the low cut: turn it up and sweep the cut.";
-            default:         return "";
+            default:         return i >= pRandom && i < pRandomEnd ? "How far each hit may move this dial by itself, either way, for that hit only. You can also right-drag the dial." : "";
         }
     }
 

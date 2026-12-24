@@ -496,9 +496,12 @@ TestudoEditor::TestudoEditor (TestudoProcessor& p)
     formatB = settingButton ("", [this] { sk::rite::openList (*formatB, { "The track's own", "Stereo", "5.1", "7.1" }, option ("renderFormat", 0), [this] (int i) { setOption ("renderFormat", i); }); });
     takesB->setTooltip ("How many takes the chip renders: 1, 4, 8 or 16."); formatB->setTooltip ("What the takes are rendered in: the track's own format, stereo, 5.1 or 7.1.");
     for (int i : { pVelocity, pTakes, pVary, pVolume }) setting (i);
-    setting (p.lfeParam(), "LFE send"); outputSettings(); listChoices();
+    setting (p.lfeParam(), "LFE send"); outputSettings();
+    settingsPage();
+    for (int i = 0; i < kNumDials; ++i) { setting (pRandom + i); for (const auto& k : nodes) for (int s = 0; s < kShields; ++s) if (k->param() == (i < 5 ? at (s, kDials[i]) : kDials[i])) k->scatter = pRandom + i; }
+    listChoices();
 
-    addAndMakeVisible (strip); strip.markName = "Roof"; strip.voiceName = "Shield"; strip.pen = sel; strip.onPen = [this] (int i) { choose (i); stage.strike (i); };
+    addAndMakeVisible (strip); strip.markName = "Roof"; strip.voiceName = "Shield"; strip.midiMark = 41; strip.pen = sel; strip.onPen = [this] (int i) { choose (i); stage.strike (i); };
     strip.ownPattern = [this] { showOff (typed.engineForUi().pattern(), juce::jlimit (0, kNumPresets - 1, typed.getPresetIndex())); };
     strip.drawMark = [] (juce::Graphics& g, juce::Rectangle<float> r, bool, float a)
     {   // the roof, in the corner of the step
@@ -661,6 +664,7 @@ void TestudoEditor::renderTakes()
 
 void TestudoEditor::tick()
 {
+    for (const auto& k : nodes) k->pollScatter();
     // the settings and the about page stand in front of the machine
     { auto* over_ = getComponentAt (juce::Point<int> (280, 300)); const bool front = over_ != nullptr && over_ != this && over_ != &stage && ! stage.isParentOf (over_); if (stage.isVisible() == front) stage.setVisible (! front); }
     const int idx = typed.getPresetIndex();

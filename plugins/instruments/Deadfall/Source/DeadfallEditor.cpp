@@ -651,7 +651,10 @@ DeadfallEditor::DeadfallEditor (DeadfallProcessor& p)
     stage.slow = option ("watchSlow", 0) != 0;
     settingsPage();
     for (int i : { pVoices, pGlide, pVelocity, pTakes, pVary, pCatch, pTune, pVolume }) setting (i);
-    setting (p.lfeParam(), "LFE send"); outputSettings(); listChoices();
+    setting (p.lfeParam(), "LFE send"); outputSettings();
+    settingsPage();
+    for (int i = 0; i < kNumDials; ++i) { setting (pRandom + i); for (const auto& k : nodes) if (k->param() == kDials[i]) k->scatter = pRandom + i; }
+    listChoices();
 
     addAndMakeVisible (chip);
     chip.files = [o = out] { std::lock_guard<std::mutex> g (o->m); return o->files; };
@@ -761,6 +764,7 @@ void DeadfallEditor::renderTakes()
 
 void DeadfallEditor::tick()
 {
+    for (const auto& k : nodes) k->pollScatter();
     // the settings and the about page stand in front of the machine
     { auto* over_ = getComponentAt (juce::Point<int> (280, 300)); const bool front = over_ != nullptr && over_ != this && over_ != &stage && ! stage.isParentOf (over_); if (stage.isVisible() == front) stage.setVisible (! front); }
     const int idx = typed.getPresetIndex();

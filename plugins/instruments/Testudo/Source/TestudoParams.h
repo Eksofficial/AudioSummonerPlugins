@@ -3,6 +3,7 @@
 // Testudo's controls, presets, keys and help. Every shield has seven settings of its own (at() finds them); the rest is shared by the wall.
 
 #include "SkParams.h"
+#include "SkScatter.h"
 #include "SkSteps.h"
 #include "TestudoMachine.h"
 
@@ -15,8 +16,11 @@ namespace tst
         pYardTime, pWidth,                                                                         // the drawer
         pVelocity, pTakes, pVary, pVolume,
         pSwell, pSwellTime, pSwellSpeed,                                                           // (0.2.0; at the end, so that older projects keep theirs)
-        kNumParams
+        pRandom, pRandomEnd = pRandom + 10,                                                    // a random amount for each dial, in the order of kDials
+        kNumParams = pRandomEnd
     };
+    constexpr int kNumDials = 10;
+    inline constexpr int kDials[kNumDials] = { oHands, oSpread, oTune, oBend, oRing, pSpot, pSmooth, pDrive, pYard, pShut };
     constexpr int at (int shield, int what) { return shield * kNumOne + what; }
 
     inline const char* const kWallNames[] = { "Palms", "Hide", "Bronze", "Oak", "Iron", "Shell" };
@@ -49,6 +53,16 @@ namespace tst
         sk::choice ("swell", "Swell", kSwellNames, 0),
         sk::cont ("swelltime", "Swell time", 0.2f, 8, 0.01f, 1.5f, 2, "s", 1.6f),
         sk::cont ("swellspeed", "Swell speed", 4, 40, 1, 16, 0, "/s", 16),
+        sk::scatter::amount ("handsrnd", "Hands random"),
+        sk::scatter::amount ("spreadrnd", "Spread random"),
+        sk::scatter::amount ("tunernd", "Tune random"),
+        sk::scatter::amount ("bendrnd", "Bend random"),
+        sk::scatter::amount ("ringrnd", "Ring random"),
+        sk::scatter::amount ("spotrnd", "Spot random"),
+        sk::scatter::amount ("smoothrnd", "Smooth random"),
+        sk::scatter::amount ("drivernd", "Drive random"),
+        sk::scatter::amount ("yardrnd", "Yard random"),
+        sk::scatter::amount ("shutrnd", "Shut random"),
     };
 #undef TST_SHIELD
 
@@ -81,7 +95,7 @@ namespace tst
             case pSwell:      return "While a key is held the hands go on: growing, steady or fading. A step does the same until the next step or the roof. Let go, or drop the roof, to end it.";
             case pSwellTime:  return "How long a swell takes to grow to its full strength, or to fade away.";
             case pSwellSpeed: return "How many times a second the hands land in a swell.";
-            default:         return "";
+            default:         return i >= pRandom && i < pRandomEnd ? "How far each hit may move this dial by itself, either way, for that hit only. You can also right-drag the dial." : "";
         }
     }
 
@@ -174,8 +188,8 @@ namespace tst
         p.clear(); p.length.store (16); p.rate.store (3); p.swing.store (0); p.note.store (kFirstKey);
         for (const auto& s : presetMade (preset).steps)
         {
-            p.on[s.step].store (s.strength > 0 ? 1 : 0); p.mark[s.step].store (s.roof ? 1 : 0); p.row[s.step].store ((std::uint8_t) s.shield);
-            if (s.strength > 0) p.velocity[s.step].store ((std::uint8_t) std::clamp ((int) std::lround (s.strength * 127.0f), 1, 127));
+            const int c = sk::steps::Pattern::cell (s.shield, s.step); p.on[c].store (s.strength > 0 ? 1 : 0); p.mark[c].store (s.roof ? 1 : 0);
+            if (s.strength > 0) p.velocity[c].store ((std::uint8_t) std::clamp ((int) std::lround (s.strength * 127.0f), 1, 127));
         }
     }
 

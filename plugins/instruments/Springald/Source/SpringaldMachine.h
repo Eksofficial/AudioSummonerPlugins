@@ -44,6 +44,7 @@ namespace spr
         double draw = .6, spot = .3, buzz = 0, twist = 0, range = .55, bright = .6, bite = .15, swoop = .4, drive = .2, yard = 0, yardT = 1 /* s */, drift = .15, glide = 0, knock = .3, wide = .5, sub = 0, vary = .2, hit = .7;
         double bend = 1.0;   // a factor on every pitch
         int wave = 0, envTo[2] = { toNone, toNone }; double envAmt[2] = { 0, 0 }, rise = 0 /* s */, fall = .3 /* s */, attack = 0 /* s */;
+        bool thrown = false; double by[6] {};      // what this shot has by chance on Buzz, Twist, Bright, Bite, Swoop, Drive
     };
 
     struct Rng
@@ -169,7 +170,7 @@ namespace spr
             if (! mono) for (auto& o : voice) if (o.on && o.note == note && &o != &v) o.cut = true;
             const double vy = p.vary; auto j = [&] (double a) { return 1.0 + (U() * 2.0 - 1.0) * a * vy; };
             if (was && (v.kind != p.kind || ! mono)) { pop[0] += v.out[0]; pop[1] += v.out[1]; rest (v); }
-            v.note = note; v.kind = p.kind; v.n = ch.n; v.vel = std::min (1.0, vel * j (.25)); v.t = 0; v.on = true; v.cut = v.rel = false;
+            v.glides = false; v.thrown = p.thrown; for (int i = 0; i < 6; ++i) v.by[i] = p.by[i]; v.note = note; v.kind = p.kind; v.n = ch.n; v.vel = std::min (1.0, vel * j (.25)); v.t = 0; v.on = true; v.cut = v.rel = false;
             v.draw = std::min (1.0, p.draw * j (.35)); v.spot = std::min (1.0, std::max (0.0, p.spot + (U() - .5) * .25 * vy)); v.T = rangeSec (p.range); v.held = p.range > kHeld; v.landed = false; v.act = 1.0;
             if (! was || ! mono) { v.amp = 0.0; v.sb = 0.0; }
             for (int k = 0; k < v.n; ++k)
@@ -184,6 +185,14 @@ namespace spr
             say ({ 0, note, step, v.vel, v.held ? 0.0 : v.T });
         }
         void release (int note = -1) { for (auto& v : voice) if (v.on && v.held && (note < 0 || v.note == note)) v.rel = true; }
+        // a step that slides: the newest shot of `from` goes to another note without being shot again, and flies as long again
+        bool slideFrom (int from, int note)
+        {
+            Voice* v = nullptr; for (auto& o : voice) if (o.on && ! o.cut && ! o.landed && o.note == from && (v == nullptr || o.id > v->id)) v = &o;
+            if (v == nullptr) return false;
+            for (int k = 0; k < v->n; ++k) v->s[k].ft *= std::pow (2.0, (note - from) / 12.0);
+            v->note = note; v->glides = true; v->rel = false; if (! v->held) v->T += v->t / sr; return true;
+        }
         // the note that is sounding slides to another (a key let go over one still down)
         void slideTo (const Pars& p, int note) { auto& v = voice[0]; if (! v.on) return; const auto& ch = kChords[std::clamp (p.chord, 0, kNumChords - 1)]; v.note = note; for (int k = 0; k < v.n; ++k) v.s[k].ft = 440.0 * std::pow (2.0, (note + ch.note[k] - 69) / 12.0); }
         void stop() { for (auto& v : voice) if (v.on) v.cut = true; }
@@ -231,6 +240,7 @@ namespace spr
         };
         struct Voice
         {
+            bool glides = false, thrown = false; double by[6] {};
             Str s[kStrings]; double l[8] {}, fm[12] {}, out[2] {}; Rng rng; bool on = false, cut = false, rel = false, held = false, landed = false, slid = false;
             int note = -1, kind = 0, n = 0, left = 0, id = 0; double t = 0, amp = 0, vel = 0, draw = 0, spot = 0, T = 1, sb = 0;
             // worked out every 16 samples
@@ -249,8 +259,9 @@ namespace spr
         void control (Voice& v, const Pars& dials)
         {
             const bool sent = (dials.envTo[0] != toNone && dials.envAmt[0] != 0.0) || (dials.envTo[1] != toNone && dials.envAmt[1] != 0.0); const double drawn = v.draw, spotted = v.spot; if (v.id == uid) envDrive = 0.0;
-            if (! sent) { settle (v, dials); return; }
+            if (! sent && ! v.thrown) { settle (v, dials); return; }
             Pars q = dials; const double at = v.t / sr, e = at < dials.rise ? at / dials.rise : std::exp (-(at - dials.rise) * 4.6 / std::max (.005, dials.fall)); q.draw = v.draw; q.spot = v.spot;
+            if (v.thrown) { auto add = [] (double& d, double x) { d = std::clamp (d + x, 0.0, 1.0); }; add (q.buzz, v.by[0]); add (q.twist, v.by[1]); add (q.bright, v.by[2]); add (q.bite, v.by[3]); add (q.swoop, v.by[4]); if (v.id == uid) envDrive += v.by[5]; }
             for (int i = 0; i < 2; ++i) { const double x = e * dials.envAmt[i]; if (dials.envTo[i] == toDrive) { if (v.id == uid) envDrive += x; } else send (q, dials.envTo[i], x); }
             v.draw = q.draw; v.spot = q.spot; settle (v, q); v.draw = drawn; v.spot = spotted;
         }
@@ -269,7 +280,7 @@ namespace spr
             if (p.attack > 0.0 && ! v.slid && ! v.cut && ! v.rel) v.aim *= std::min (1.0, (tm + kCtl / sr) / p.attack);
             v.bz = p.buzz;
             v.ak = 1.0 - std::exp (-1.0 / (sr * (v.cut ? .0014 : v.rel ? .05 : .0009 + (1.0 - v.draw) * (keeps ? .006 : .001))));
-            const double kick = std::pow (2.0, (keeps ? 5.0 : 1.6) * v.draw * v.draw * v.vel * std::exp (-tf / .011) / 12.0), gl = p.glide > 0.0 ? 1.0 - std::exp (-kCtl / (sr * (.004 + .12 * p.glide * p.glide))) : 1.0;
+            const double kick = std::pow (2.0, (keeps ? 5.0 : 1.6) * v.draw * v.draw * v.vel * std::exp (-tf / .011) / 12.0), gg = v.glides ? std::max (p.glide, .45) : p.glide, gl = gg > 0.0 ? 1.0 - std::exp (-kCtl / (sr * (.004 + .12 * gg * gg))) : 1.0;
             v.tw = p.twist * p.twist;
             // the filter
             const double track = std::pow (v.s[0].ft / 110.0, .45), fc = std::min (sr * .43, 55.0 * std::pow (2.0, p.bright * kOctaves[p.filter] + p.swoop * kSwoops[p.filter] * fe) * track), g = std::tan (kTau * .5 * fc / sr);

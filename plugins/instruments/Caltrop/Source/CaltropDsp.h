@@ -8,6 +8,8 @@
 //    hit sits across the front with some of it in the centre, the rattle and the yard come from all round, and the LFE Send feeds the sub.
 //  - The step sequencer (SkSteps.h) plays the pad of its key; a step marked with a ring plays the lid the other way (openOf), as an open hat
 //    between shut ones. It comes before the machine in process(), so a step and a MIDI note sound alike.
+//  - Three rows (0.3.0): the sequencer's first row plays the sound of the window, the second and third a sound of their own (a preset, or one kept
+//    from the window), each on a machine of its own (Core). A row that is not played costs nothing.
 //  - The window reads the machine from Trace, without locks.
 
 #include <atomic>
@@ -37,82 +39,35 @@ namespace clt
         }
     };
 
-    class Dsp
+    // one machine with what comes after it, up to the limiter that all rows share
+    struct Core
     {
-    public:
-        // events from the window (SkProcessor::postEvent): evStrike (pad, velocity 0..1, 1 = one stick only), evOff, evLid (how high), evLidGo, evPanic
-        enum Event { evStrike = 1, evOff, evLid, evLidGo, evPanic };
-        struct View { int pad = 2, awake = 0, rolling = 0, format = 0; float reduction = 1.0f, bpm = 120.0f, tune = 0.0f; };
+        Machine machine_; Pars live; Yard yard; Hex hex;
+        double velSens = 0.8, tune = 0.0, keyTune = 0.0, bend = 0.0, lfe = 0.3, tYard = 0, tWidth = 0.5, tGain = 0.9, gYard = 0, gWidth = 0.5, gGain = 0.9, smooth = 0.01, subC = 0.01, sub1 = 0.0, sub2 = 0.0;
+        float raw[kNumParams] {}; sk::scatter::Throw<kNumDials> thrown; double tempo = 120.0, volume = 1.0;
+        int takes = 0, format = 0, lastNote = -1; bool snap = true; std::uint32_t seed = 0x9e3779b9u, count = 0;
 
-        Dsp() = default;
-        Dsp (const Dsp&) = delete;
-        // Lock Randomness restarts the engine with `dsp = pristine`: silence and the clean copy's takes; nothing is allocated
-        Dsp& operator= (const Dsp& o) { if (this != &o) { seed = o.seed; reset(); } return *this; }
-
-        void prepare (double sr)
+        void prepare (double sr) { machine_.prepare (sr); yard.prepare (sr); hex.prepare (sr); smooth = 1.0 - std::exp (-1.0 / (0.008 * sr)); subC = 1.0 - std::exp (-kTau * 90.0 / sr); }
+        void reset() { machine_.reset(); yard.reset(); hex.reset(); sub1 = sub2 = 0.0; count = 0; snap = true; bend = keyTune = 0.0; lastNote = -1; thrown.clear(); }
+        void setOutput (int f, double send) { format = f; lfe = send; machine_.setWidth (f == 0 ? 1 : 2); }
+        void setParams (const float* v, double bpm, double level = 1.0)
         {
-            rate = sr > 0.0 ? sr : 48000.0; machine_.prepare (rate); yard.prepare (rate); hex.prepare (rate); player.prepare (rate);
-            smooth = 1.0 - std::exp (-1.0 / (0.008 * rate)); limC = std::pow (0.9997, 48000.0 / rate); subC = 1.0 - std::exp (-kTau * 90.0 / rate); hop = std::max (1, (int) std::lround (rate / 500.0));
-            reset();
-        }
-        void reset()
-        {
-            machine_.reset(); yard.reset(); hex.reset(); player.reset(); env = 0.0; sub1 = sub2 = 0.0; hopN = 0; count = 0; snap = true; bend = keyTune = 0.0; redHold = 1.0; lastNote = -1; nHands = 0;
-        }
-        void regenerate (unsigned int s) { seed = s ? s : 0x9e3779b9u; count = 0; }
-        void setOutput (sk::OutMode m, double lfeSend) { format = m == sk::OutMode::surround71 ? 2 : m == sk::OutMode::surround51 ? 1 : 0; lfe = std::clamp (lfeSend, 0.0, 1.0); machine_.setWidth (format == 0 ? 1 : 2); }
-        void setTransport (double b, double ppq, bool playing) { if (b > 1.0 && std::isfinite (b)) bpm = b; player.begin (steps, bpm, ppq, playing); }
-        // the step sequencer's pattern: the window writes it, it is saved with the session and presets leave it alone
-        sk::steps::Pattern& pattern() const { return steps; }
-        std::string saveExtra() const { return steps.save(); }
-        bool loadExtra (const std::string& s) { steps.load (s); return true; }
-        void command (int) {}
-        int getLatencySamples() const { return 0; }
-
-        void setParams (const float* v)
-        {
+            if (v != raw) std::copy (v, v + kNumParams, raw);
+            tempo = bpm; volume = level; float w[kNumParams]; if (thrown.any) { std::copy (raw, raw + kNumParams, w); thrown.apply (w, kParams, kDials); v = w; }
             live = toPars (v, bpm); tune = live.tune; send();
             velSens = v[pVelocity] / 100.0; takes = (int) (v[pTakes] + 0.5f);
-            tYard = v[pYard] / 100.0; tWidth = v[pWidth] / 100.0; tGain = 0.9 * std::pow (10.0, v[pVolume] / 20.0); yard.setLength (v[pYardTime]);
+            tYard = v[pYard] / 100.0; tWidth = v[pWidth] / 100.0; tGain = 0.9 * std::pow (10.0, v[pVolume] / 20.0) * level; yard.setLength (v[pYardTime]);
             hex.set ((int) (v[pHexKind] + 0.5f), v[pHex] / 100.0, v[pCut], v[pReso] / 100.0);
             if (snap) { hex.reset(); gYard = tYard; gWidth = tWidth; gGain = tGain; snap = false; }
         }
+        void noteOn (int note, int velocity, bool other = false) { const auto k = padOf (note); keyTune = k.tune; lastNote = note; hit (other ? otherLid (k.how) : k.how, 1.0 - velSens * (1.0 - velocity / 127.0), false); }
+        void noteOff (int note) { if (note == lastNote) { machine_.release(); lastNote = -1; } }
+        bool sounding() const { return machine_.isAwake() || hex.ringing() || yard.energy > 1.0e-10; }
 
-        void midiEvent (int type, int, int d1, int d2)
+        // adds itself to o
+        inline void process (double* sum)
         {
-            switch (type)
-            {
-                case 1: if (d2 > 0) { const auto k = padOf (d1); keyTune = k.tune; lastNote = d1; hit (k.how, 1.0 - velSens * (1.0 - d2 / 127.0), false); break; } [[fallthrough]];
-                case 2: if (d1 == lastNote) { machine_.release(); lastNote = -1; } break;
-                case 3: machine_.release(); lastNote = -1; break;
-                case 4: if (d1 == 1 || d1 == 4) { const double u = d1 == 1 ? d2 / 127.0 : 1.0 - d2 / 127.0; machine_.lidTo (-0.9 + u * (1.15 + 1.9 * live.gap)); } break;
-                case 5: bend = (d1 - 8192) / 8192.0 * 2.0; send(); break;
-                default: break;
-            }
-        }
-        void event (int type, float a, float b, float c)
-        {
-            switch (type)
-            {
-                case evStrike: case evOff: if (nHands < 16) hands[nHands++] = { type == evStrike, std::clamp ((int) a, 0, (int) asItIs), std::isfinite (b) ? std::clamp ((double) b, 0.02, 1.0) : 1.0, c > 0.5f }; break;   // (played with the next sample: the block's own settings come after its events)
-                case evLid:    if (std::isfinite (a)) machine_.lidTo (a); break;
-                case evLidGo:  machine_.letLidGo(); break;
-                case evPanic:  machine_.reset(); send(); yard.reset(); hex.reset(); break;
-                default: break;
-            }
-        }
-
-        inline void process (double, double, double* out)
-        {
-            if (nHands > 0)
-            {
-                for (int i = 0; i < nHands; ++i) { const auto& q = hands[i]; if (q.strike) { keyTune = 0.0; lastNote = -1; hit (q.pad, q.vel, q.single); } else machine_.release(); }
-                nHands = 0;
-            }
-            player.tick (steps, [this] (const sk::steps::Hit& h) { const auto q = padOf (h.note); keyTune = q.tune; lastNote = h.note; hit (h.mark ? otherLid (q.how) : q.how, 1.0 - velSens * (1.0 - h.velocity / 127.0), false); }, [this] (int n) { midiEvent (2, 1, n, 0); });
             Frame f = machine_.process();
-            for (int e = 0; e < machine_.nEv; ++e) trace.event (machine_.ev[e].kind, (float) machine_.ev[e].value, machine_.ev[e].stick);
-            machine_.nEv = 0;
             if (! hex.idle()) { double q[3] = { f.mid, f.side, f.rear }; hex.process (q, format == 0 ? 2 : 3); f.mid = q[0]; f.side = q[1]; f.rear = q[2]; }
             gYard += (tYard - gYard) * smooth; gWidth += (tWidth - gWidth) * smooth; gGain += (tGain - gGain) * smooth;
 
@@ -129,44 +84,177 @@ namespace clt
                 if (format == 1) { o[4] = back * y4[2] + r; o[5] = back * y4[3] - 0.8 * r; }
                 else { o[4] = back * 0.8 * y4[2] + 0.8 * r; o[5] = back * 0.8 * y4[3] - 0.7 * r; o[6] = back * 0.7 * (y4[1] + y4[3]) - 0.6 * r; o[7] = back * 0.7 * (y4[1] - y4[3]) + 0.7 * r; }
             }
-            // the preview's limiter, linked over every speaker: it catches a peak on its own sample, so nothing is delayed
-            double pk = 0.0; for (auto& q : o) { q *= gGain; pk = std::max (pk, std::abs (q)); }
-            env = std::max (pk, env * limC); const double red = 1.0 / std::max (1.0, env / 0.95); redHold = std::min (redHold, red);
-            for (int c = 0; c < 8; ++c) out[c] = o[c] * red;
-
-            trace.hear ((float) (0.5 * (out[0] + out[1])));
-            if (++hopN >= hop)
-            {
-                hopN = 0; const auto rl = std::memory_order_relaxed; trace.lid.store ((float) machine_.lid(), rl); trace.struck.store (machine_.isAwake() ? (float) machine_.struck() : 0.0f, rl); trace.rattle.store (machine_.isAwake() ? (float) machine_.rattle() : 0.0f, rl);
-                trace.shaking.store ((float) machine_.shaking(), rl); for (int i = 0; i < Trace::kThings; ++i) trace.thing[i].store ((float) machine_.height (i), rl);
-            }
+            for (int c = 0; c < 8; ++c) sum[c] += o[c] * gGain;
         }
 
-        void fillView (View& v)
-        {
-            v.pad = machine_.pad(); v.awake = machine_.isAwake() ? 1 : 0; v.rolling = machine_.rolling() || machine_.shaking() != 0.0 ? 1 : 0;
-            v.format = format; v.reduction = (float) redHold; redHold = 1.0; v.bpm = (float) bpm; v.tune = (float) (tune + keyTune + bend);
-        }
-
-        bool sounding() const { return nHands > 0 || machine_.isAwake() || hex.ringing() || yard.energy > 1.0e-10; }
-        bool pending() const { return nHands > 0 || machine_.pending(); }        // is a hit still to come?
-        void skipTakes (int k) { count = (std::uint32_t) std::max (0, k); }
-        const Trace& motionTrace() const { return trace; }
-        const Machine& machine() const { return machine_; }        // (tests)
-
-    private:
         void send() { Pars p = live; p.tune = std::clamp (tune + keyTune + bend, -48.0, 48.0); machine_.setPars (p); }
         std::uint32_t takeSeed()
         {
             const std::uint32_t n = takes == 1 ? 0u : takes == 2 ? count % 8u : count; ++count;
             std::uint32_t s = seed * 0x9E3779B1u + (n + 1u) * 0x85EBCA77u; s ^= s >> 15; s *= 0x2C1B3C6Du; s ^= s >> 12; return s | 1u;
         }
-        void hit (int how, double vel, bool single) { send(); machine_.reseed (takeSeed()); if (takes != 0) machine_.settle(); machine_.play (how, std::clamp (vel, 0.02, 1.0), single); }
+        void hit (int how, double vel, bool single) { const auto take = takeSeed(); const bool was = thrown.any; if (thrown.roll (raw, pRandom, take) || was) setParams (raw, tempo, volume); send(); machine_.reseed (take); if (takes != 0) machine_.settle(); machine_.play (how, std::clamp (vel, 0.02, 1.0), single); }
+    };
 
-        struct Hand { bool strike; int pad; double vel; bool single; } hands[16] {}; int nHands = 0;   // what the window did since the last block
-        Machine machine_; Pars live; Yard yard; Hex hex; Trace trace; mutable sk::steps::Pattern steps; sk::steps::Player player;
-        double rate = 48000.0, bpm = 120.0, velSens = 0.8, tune = 0.0, keyTune = 0.0, bend = 0.0, lfe = 0.3;
-        double tYard = 0, tWidth = 0.5, tGain = 0.9, gYard = 0, gWidth = 0.5, gGain = 0.9, smooth = 0.01, limC = 0.9997, env = 0.0, redHold = 1.0, subC = 0.01, sub1 = 0.0, sub2 = 0.0;
-        int takes = 0, format = 0, hop = 96, hopN = 0, lastNote = -1; bool snap = true; std::uint32_t seed = 0x9e3779b9u, count = 0;
+    class Dsp
+    {
+    public:
+        static constexpr int kRowsHere = 3;
+        // events from the window (SkProcessor::postEvent): evStrike (pad, velocity 0..1, 1 = one stick only), evOff, evLid (how high), evLidGo, evPanic, evRow (row, velocity 0..1)
+        enum Event { evStrike = 1, evOff, evLid, evLidGo, evPanic, evRow };
+        struct View { int pad = 2, awake = 0, rolling = 0, format = 0; float reduction = 1.0f, bpm = 120.0f, tune = 0.0f; };
+
+        Dsp() { steps.voices = kRowsHere; for (int r = 1; r < kRowsHere; ++r) usePreset (r, defaultSound (r)); }
+        Dsp (const Dsp&) = delete;
+        // Lock Randomness restarts the engine with `dsp = pristine`: silence and the clean copy's takes; nothing is allocated
+        Dsp& operator= (const Dsp& o) { if (this != &o) { regenerate (o.core[0].seed); reset(); } return *this; }
+
+        void prepare (double sr)
+        {
+            rate = sr > 0.0 ? sr : 48000.0; for (auto& c : core) c.prepare (rate); player.prepare (rate);
+            limC = std::pow (0.9997, 48000.0 / rate); hop = std::max (1, (int) std::lround (rate / 500.0));
+            reset();
+        }
+        void reset() { for (auto& c : core) c.reset(); player.reset(); env = 0.0; hopN = 0; redHold = 1.0; nHands = 0; }
+        void regenerate (unsigned int s) { s = s ? s : 0x9e3779b9u; for (int r = 0; r < kRowsHere; ++r) { core[r].seed = s + (unsigned) r * 7919u; core[r].count = 0; } }
+        void setOutput (sk::OutMode m, double lfeSend) { format = m == sk::OutMode::surround71 ? 2 : m == sk::OutMode::surround51 ? 1 : 0; for (auto& c : core) c.setOutput (format, std::clamp (lfeSend, 0.0, 1.0)); }
+        void setTransport (double b, double ppq, bool playing) { if (b > 1.0 && std::isfinite (b)) bpm = b; player.begin (steps, bpm, ppq, playing); }
+        // the step sequencer's pattern: the window writes it, it is saved with the session and presets leave it alone
+        sk::steps::Pattern& pattern() const { return steps; }
+
+        // ---- what the second and the third row play: a preset (its number), or a sound kept from the window (-1). Written by the window
+        static int defaultSound (int row) { return row == 1 ? 8 : 15; }                         // Plate hats, Sand shaker
+        int rowPreset (int row) const { return sound[row].preset.load(); }
+        void usePreset (int row, int preset) const { preset = std::clamp (preset, 0, kNumPresets - 1); put (row, sk::presetValues (presets()[(size_t) preset], kParams, kNumParams).data(), preset); steps.laneKey[row].store (keyOf (presetExtra (preset).pad)); }
+        void keepSound (int row, const float* v, int pad) const { put (row, v, -1); steps.laneKey[row].store (keyOf (pad)); }
+        std::string saveExtra() const
+        {
+            auto s = steps.save() + ";rows1"; char b[32];
+            for (int r = 1; r < kRowsHere; ++r) { s += ";" + std::to_string (rowPreset (r)); if (rowPreset (r) < 0) for (const auto& q : sound[r].v) { std::snprintf (b, sizeof b, ",%.6g", (double) q.load()); for (char* c = b + 1; *c != 0; ++c) if (*c == ',') *c = '.'; s += b; } }
+            return s;
+        }
+        bool loadExtra (const std::string& s)
+        {
+            const auto at = s.find (";rows1;"); steps.load (at == std::string::npos ? s : s.substr (0, at)); int keys[kRowsHere]; for (int r = 1; r < kRowsHere; ++r) { keys[r] = steps.laneKey[r].load(); usePreset (r, defaultSound (r)); }
+            steps.laneKey[0].store (-1); if (at == std::string::npos) return true;
+            const char* p = s.c_str() + at + 7;
+            for (int r = 1; r < kRowsHere; ++r)
+            {
+                char* e = nullptr; const long n = std::strtol (p, &e, 10); if (e == p) break; p = e;
+                if (n >= 0) usePreset (r, (int) std::min<long> (n, kNumPresets - 1));
+                else
+                {
+                    float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
+                    for (int i = 0; i < kNumParams && *p == ','; ++i) { const double x = number (++p, p); if (std::isfinite (x)) v[i] = std::clamp ((float) x, kParams[i].lo, kParams[i].hi); }
+                    put (r, v, -1);
+                }
+                if (keys[r] >= 0) steps.laneKey[r].store (keys[r]);
+                while (*p != 0 && *p != ';') ++p; if (*p == ';') ++p;
+            }
+            return true;
+        }
+        void command (int) {}
+        int getLatencySamples() const { return 0; }
+
+        void setParams (const float* v)
+        {
+            core[0].setParams (v, bpm); channels = v[pRowChannels] > 0.5f;
+            for (int r = 1; r < kRowsHere; ++r)
+            {
+                level[r] = std::pow (10.0, v[pRow2 + r - 1] / 20.0);
+                if (! awake[r] && ! player.isRunning() && ! channels && ! core[r].sounding()) continue;
+                float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = sound[r].v[i].load (std::memory_order_relaxed);
+                core[r].setParams (w, bpm, level[r]);
+            }
+        }
+
+        void midiEvent (int type, int channel, int d1, int d2)
+        {
+            auto& c = core[channels ? std::clamp (channel - 1, 0, kRowsHere - 1) : 0];
+            switch (type)
+            {
+                case 1: if (d2 > 0) { wake (c); c.noteOn (d1, d2); break; } [[fallthrough]];
+                case 2: c.noteOff (d1); break;
+                case 3: for (auto& q : core) { q.machine_.release(); q.lastNote = -1; } break;
+                case 4: if (d1 == 1 || d1 == 4) { const double u = d1 == 1 ? d2 / 127.0 : 1.0 - d2 / 127.0; c.machine_.lidTo (-0.9 + u * (1.15 + 1.9 * c.live.gap)); } break;
+                case 5: c.bend = (d1 - 8192) / 8192.0 * 2.0; c.send(); break;
+                default: break;
+            }
+        }
+        void event (int type, float a, float b, float c)
+        {
+            auto& m = core[0].machine_;
+            switch (type)
+            {
+                case evRow: case evStrike: case evOff: if (nHands < 16) hands[nHands++] = { type, std::clamp ((int) a, 0, (int) asItIs), std::isfinite (b) ? std::clamp ((double) b, 0.02, 1.0) : 1.0, c > 0.5f }; if (type == evRow) awake[std::clamp ((int) a, 0, kRowsHere - 1)] = true; break;   // (played with the next sample: the block's settings come first)
+                case evLid:    if (std::isfinite (a)) m.lidTo (a); break;
+                case evLidGo:  m.letLidGo(); break;
+                case evPanic:  for (auto& q : core) { q.machine_.reset(); q.send(); q.yard.reset(); q.hex.reset(); } break;
+                default: break;
+            }
+        }
+
+        inline void process (double, double, double* out)
+        {
+            if (nHands > 0)
+            {
+                for (int i = 0; i < nHands; ++i)
+                {
+                    const auto& q = hands[i]; auto& c = core[q.type == evRow ? std::min (q.pad, kRowsHere - 1) : 0];
+                    if (q.type == evStrike) { c.keyTune = 0.0; c.lastNote = -1; c.hit (q.pad, q.vel, q.single); } else if (q.type == evRow) { wake (c); c.noteOn (steps.noteOf (sk::steps::Pattern::cell (q.pad, 0)), (int) std::lround (q.vel * 127.0)); } else c.machine_.release();
+                }
+                nHands = 0;
+            }
+            player.tick (steps, [this] (const sk::steps::Hit& h) { auto& c = core[h.lane]; wake (c); c.noteOn (h.note, h.velocity, h.mark); }, [this] (int n) { for (auto& c : core) if (c.lastNote == n) c.noteOff (n); });
+            double o[8] = { 0, 0, 0, 0, 0, 0, 0, 0 }; auto& m = core[0].machine_;
+            core[0].process (o);
+            for (int e = 0; e < m.nEv; ++e) trace.event (m.ev[e].kind, (float) m.ev[e].value, m.ev[e].stick);
+            m.nEv = 0;
+            for (int r = 1; r < kRowsHere; ++r) if (awake[r]) { core[r].process (o); core[r].machine_.nEv = 0; if (hopN == 0 && ! core[r].sounding() && ! core[r].machine_.pending()) awake[r] = false; }
+            // the preview's limiter, linked over every speaker: it catches a peak on its own sample, so nothing is delayed
+            double pk = 0.0; for (auto& q : o) pk = std::max (pk, std::abs (q));
+            env = std::max (pk, env * limC); const double red = 1.0 / std::max (1.0, env / 0.95); redHold = std::min (redHold, red);
+            for (int c = 0; c < 8; ++c) out[c] = o[c] * red;
+
+            trace.hear ((float) (0.5 * (out[0] + out[1])));
+            if (++hopN >= hop)
+            {
+                hopN = 0; const auto rl = std::memory_order_relaxed; trace.lid.store ((float) m.lid(), rl); trace.struck.store (m.isAwake() ? (float) m.struck() : 0.0f, rl); trace.rattle.store (m.isAwake() ? (float) m.rattle() : 0.0f, rl);
+                trace.shaking.store ((float) m.shaking(), rl); for (int i = 0; i < Trace::kThings; ++i) trace.thing[i].store ((float) m.height (i), rl);
+            }
+        }
+
+        void fillView (View& v)
+        {
+            const auto& c = core[0]; const auto& m = c.machine_; v.pad = m.pad(); v.awake = m.isAwake() ? 1 : 0; v.rolling = m.rolling() || m.shaking() != 0.0 ? 1 : 0;
+            v.format = format; v.reduction = (float) redHold; redHold = 1.0; v.bpm = (float) bpm; v.tune = (float) (c.tune + c.keyTune + c.bend);
+        }
+
+        bool sounding() const { bool s = nHands > 0 || core[0].sounding(); for (int r = 1; r < kRowsHere; ++r) s = s || awake[r]; return s; }
+        bool pending() const { bool s = nHands > 0; for (const auto& c : core) s = s || c.machine_.pending(); return s; }        // is a hit still to come?
+        void skipTakes (int k) { for (auto& c : core) c.count = (std::uint32_t) std::max (0, k); }
+        const Trace& motionTrace() const { return trace; }
+        const Machine& machine() const { return core[0].machine_; }        // (tests)
+
+    private:
+        struct Sound { std::atomic<float> v[kNumParams] {}; std::atomic<int> preset { 0 }; };
+        void put (int row, const float* v, int preset) const { auto& s = sound[std::clamp (row, 1, kRowsHere - 1)]; for (int i = 0; i < kNumParams; ++i) s.v[i].store (v[i]); s.preset.store (preset); }
+        static double number (const char* p, const char*& after)       // (not strtod: it reads a comma in some countries)
+        {
+            double x = 0.0, scale = 1.0; bool minus = false, dot = false; if (*p == '-') { minus = true; ++p; }
+            for (; (*p >= '0' && *p <= '9') || (*p == '.' && ! dot); ++p) { if (*p == '.') { dot = true; continue; } x = x * 10.0 + (*p - '0'); if (dot) scale *= 10.0; }
+            x /= scale; if (*p == 'e' || *p == 'E') { char* e = nullptr; const long k = std::strtol (p + 1, &e, 10); p = e; x *= std::pow (10.0, (double) std::clamp<long> (k, -30, 30)); }
+            after = p; return minus ? -x : x;
+        }
+        void wake (Core& c)
+        {
+            const int r = (int) (&c - core); if (r == 0 || awake[r]) return;
+            awake[r] = true; float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = sound[r].v[i].load (std::memory_order_relaxed); c.setParams (w, bpm, level[r]);
+        }
+
+        struct Hand { int type, pad; double vel; bool single; } hands[16] {}; int nHands = 0;   // what the window did since the last block
+        Core core[kRowsHere]; mutable Sound sound[kRowsHere]; bool awake[kRowsHere] {}, channels = false; double level[kRowsHere] { 1.0, 1.0, 1.0 };
+        Trace trace; mutable sk::steps::Pattern steps; sk::steps::Player player;
+        double rate = 48000.0, bpm = 120.0, limC = 0.9997, env = 0.0, redHold = 1.0; int format = 0, hop = 96, hopN = 0;
     };
 }

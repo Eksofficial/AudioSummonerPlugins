@@ -3,6 +3,7 @@
 // Springald's controls, presets and help. The ten dials of the window come first, then its three buttons, then the drawer.
 
 #include "SkParams.h"
+#include "SkScatter.h"
 #include "SkSteps.h"
 #include "SpringaldMachine.h"
 
@@ -15,8 +16,11 @@ namespace spr
         pFilter, pLow, pWidth, pDrift, pGlide, pKnock, pHit, pYardTime,                       // the drawer
         pVelocity, pVary, pTakes, pTune, pVolume,
         pAttack, pEnvTo, pEnvAmt, pEnvTo2, pEnvAmt2, pEnvRise, pEnvFall,                      // (0.2.0; at the end, so that older projects keep theirs)
-        kNumParams
+        pRandom, pRandomEnd = pRandom + 10,                                                    // a random amount for each dial, in the order of kDials
+        kNumParams = pRandomEnd
     };
+    constexpr int kNumDials = 10;
+    inline constexpr int kDials[kNumDials] = { pDraw, pSpot, pBuzz, pTwist, pRange, pBright, pBite, pSwoop, pDrive, pYard };
 
     inline const char* const kStringNames[] = { "Gut", "Wire", "Sinew", "Skein", "Throat", "Glass",
                                                   "Supersaw", "Sync", "FM, self", "FM, row", "FM, bell", "Horn", "Choir", "Reed", "Beast", "Grille", "Stairs", "Your own" };
@@ -61,6 +65,16 @@ namespace spr
         sk::cont ("envamt2", "Second depth", -100, 100, 1, 0, 0, "%"),
         sk::cont ("envrise", "Envelope rise", 0, 3000, 1, 0, 0, "ms", 300),
         sk::cont ("envfall", "Envelope fall", 10, 8000, 1, 400, 0, "ms", 600),
+        sk::scatter::amount ("drawrnd", "Draw random"),
+        sk::scatter::amount ("spotrnd", "Spot random"),
+        sk::scatter::amount ("buzzrnd", "Buzz random"),
+        sk::scatter::amount ("twistrnd", "Twist random"),
+        sk::scatter::amount ("rangernd", "Range random"),
+        sk::scatter::amount ("brightrnd", "Bright random"),
+        sk::scatter::amount ("biternd", "Bite random"),
+        sk::scatter::amount ("swooprnd", "Swoop random"),
+        sk::scatter::amount ("drivernd", "Drive random"),
+        sk::scatter::amount ("yardrnd", "Yard random"),
     };
 
     inline const char* help (int i)

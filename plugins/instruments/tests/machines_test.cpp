@@ -1,0 +1,83 @@
+// What the four machines share (Deadfall, Caltrop, Springald, Testudo), no JUCE: machines_test <part> (random, rows, slide)
+//   I=plugins/instruments; g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I $I/Deadfall/Source -I $I/Caltrop/Source -I $I/Springald/Source -I $I/Testudo/Source $I/tests/machines_test.cpp -o /tmp/machines
+#include "DeadfallDsp.h"
+#include "CaltropDsp.h"
+#include "SpringaldDsp.h"
+#include "TestudoDsp.h"
+#include <cstdio>
+#include <memory>
+#include <string>
+#include <vector>
+using sk::steps::Pattern;
+static int fails = 0;
+static void check (bool ok, const std::string& what, double got) { std::printf ("%s  %-78s %g\n", ok ? "pass" : "FAIL", what.c_str(), got); if (! ok) ++fails; }
+template <class P> static std::vector<float> values (const P& info, int n) { std::vector<float> v; for (int i = 0; i < n; ++i) v.push_back (info[i].def); return v; }
+
+template <class D> struct Rig
+{
+    std::unique_ptr<D> d = std::make_unique<D>(); std::vector<float> v; double beat = 0; float peak = 0; bool bad = false;
+    Rig (std::vector<float> values) : v (std::move (values)) { d->prepare (48000); d->regenerate (7); d->reset(); }
+    Pattern& pat() { return const_cast<Pattern&> (d->pattern()); }
+    std::vector<float> play (double secs, bool host = true, int block = 256)
+    {
+        std::vector<float> o; const int n = (int) (secs * 48000); double y[8];
+        for (int i = 0; i < n; ++i) { if (i % block == 0) { d->setTransport (120, beat, host); d->setParams (v.data()); } d->process (0, 0, y); beat += 120.0 / 60 / 48000; for (double x : y) { if (! std::isfinite (x)) bad = true; peak = std::max (peak, (float) std::abs (x)); } o.push_back ((float) (y[0] + y[1])); }
+        return o;
+    }
+};
+static double energy (const std::vector<float>& a, size_t from, size_t to) { double e = 0; for (size_t i = from; i < to && i < a.size(); ++i) e += a[i] * a[i]; return e; }
+static double apart (const std::vector<float>& a, const std::vector<float>& b) { double d = 0; for (size_t i = 0; i < a.size(); ++i) d = std::max (d, (double) std::abs (a[i] - b[i])); return d; }
+
+// every dial's random amount: it changes the hits, a repeat of the transport with the same seed gives the same ones, and nothing leaves its range
+template <class D, class P> static void scatter (const std::string& name, const P& info, int n, int first, const int* which, int dials, int takes, const std::vector<float>& base0, int material, float other)
+{
+    auto base = base0; int moved = 0, same = 0; float peak = 0; bool bad = false; std::string dead;
+    auto go = [&] (const std::vector<float>& v) { Rig<D> r (v); for (int i = 0; i < 16; i += 4) r.pat().on[i] = 1; auto a = r.play (1.0); peak = std::max (peak, r.peak); bad = bad || r.bad; return a; };
+    base[(size_t) takes] = 1; (void) n;
+    for (int i = 0; i < dials; ++i) {   // (from three quarters of the dial: a floor below that is out of reach, and on a second material where the first has no use for it)
+        auto v = base; const int q = which[i]; v[(size_t) q] = 0.25f * info[q].lo + 0.75f * info[q].hi; auto still = go (v); v[(size_t) (first + i)] = 100; auto a = go (v), b = go (v); same += apart (a, b) == 0.0;
+        if (apart (a, still) <= 1.0e-4) { v[(size_t) material] = other; a = go (v); v[(size_t) (first + i)] = 0; still = go (v); }
+        if (apart (a, still) > 1.0e-4) ++moved; else dead += std::string (" ") + info[first + i].name;
+    }
+    check (moved == dials, name + ": every random amount moves its hits" + dead, moved); check (same == dials, name + ": and the same seed gives the same hits", same);
+    auto v = base; for (int i = 0; i < dials; ++i) v[(size_t) (first + i)] = 100; Rig<D> r (v); for (int i = 0; i < 16; ++i) r.pat().on[i] = 1; r.play (4.0); check (! (bad || r.bad) && std::max (peak, r.peak) <= 1.0f, name + ": all of them at once stay finite and under full scale", std::max (peak, r.peak));
+}
+static void randomTest()
+{
+    auto d = values (dfl::kParams, dfl::kNumParams); d[dfl::pGrowl] = 40; d[dfl::pHold] = 30; d[dfl::pEcho] = 40; d[dfl::pYard] = 30; d[dfl::pSpring] = 90; d[dfl::pDecay] = 2; scatter<dfl::Dsp> ("Deadfall", dfl::kParams, dfl::kNumParams, dfl::pRandom, dfl::kDials, dfl::kNumDials, dfl::pTakes, d, dfl::pOver, 1);
+    auto c = values (clt::kParams, clt::kNumParams); c[clt::pYard] = 30; c[clt::pBend] = 6; c[clt::pUnder] = 0; scatter<clt::Dsp> ("Caltrop", clt::kParams, clt::kNumParams, clt::pRandom, clt::kDials, clt::kNumDials, clt::pTakes, c, clt::pUnder, 3);
+    auto s = values (spr::kParams, spr::kNumParams); s[spr::pYard] = 30; scatter<spr::Dsp> ("Springald", spr::kParams, spr::kNumParams, spr::pRandom, spr::kDials, spr::kNumDials, spr::pTakes, s, spr::pString, 1);
+    auto t = values (tst::kParams, tst::kNumParams); t[tst::pYard] = 30; t[tst::pShut] = 40; scatter<tst::Dsp> ("Testudo", tst::kParams, tst::kNumParams, tst::pRandom, tst::kDials, tst::kNumDials, tst::pTakes, t, tst::oWall, 3);
+}
+
+static void rows()
+{   // Caltrop's three rows: each plays its own sound, and the first is the plugin as it was
+    auto v = values (clt::kParams, clt::kNumParams); v[clt::pTakes] = 1;
+    auto go = [&] (int row, int preset, std::string* text = nullptr) { Rig<clt::Dsp> r (v); if (preset >= 0 && row > 0) r.d->usePreset (row, preset); for (int i = 0; i < 16; i += 4) r.pat().on[Pattern::cell (row, i)] = 1; if (text) *text = r.d->saveExtra(); return r.play (1.0); };
+    std::string text; const auto one = go (0, -1), two = go (1, 3), other = go (1, 9, &text), three = go (2, 3); check (energy (one, 0, 48000) > 1 && energy (two, 0, 48000) > .1 && energy (three, 0, 48000) > .1, "Caltrop: every row sounds", energy (two, 0, 48000));
+    check (apart (one, two) > .01 && apart (two, other) > .01, "Caltrop: and with the sound it was given", apart (two, other));
+    { Rig<clt::Dsp> a (v); a.d->loadExtra (text); check (a.d->rowPreset (1) == 9 && a.d->saveExtra() == text && apart (a.play (1.0), other) == 0, "Caltrop: the rows' sounds are saved with the session", a.d->rowPreset (1)); }
+    { Rig<clt::Dsp> a (v), b (v); auto kept = sk::presetValues (clt::presets()[5], clt::kParams, clt::kNumParams); kept[clt::pTune] += 1.5f; a.d->keepSound (2, kept.data(), 0); const auto s = a.d->saveExtra(); b.d->loadExtra (s); check (b.d->saveExtra() == s && b.d->rowPreset (2) == -1, "Caltrop: a kept sound too, dial by dial", (double) s.size()); }
+    { auto w = v; w[clt::pRow2] = -24; Rig<clt::Dsp> r (w); r.d->usePreset (1, 3); for (int i = 0; i < 16; i += 4) r.pat().on[Pattern::cell (1, i)] = 1; const auto q = r.play (1.0); const double g = 10 * std::log10 (energy (q, 0, 48000) / energy (two, 0, 48000)); check (std::abs (g + 24) < 1.5, "Caltrop: a row's level is what it says (dB)", g); }
+    { auto w = v; w[clt::pRowChannels] = 1; Rig<clt::Dsp> r (w), q (v); r.play (.01); q.play (.01); r.d->midiEvent (1, 2, 42, 100); q.d->midiEvent (1, 2, 42, 100); const auto a = r.play (.5), b = q.play (.5); check (energy (a, 0, 24000) > .01 && apart (a, b) > .01, "Caltrop: MIDI channel 2 plays row 2 when asked, and the window's sound when not", apart (a, b)); }
+}
+
+template <class D, class P> static void glide (const std::string& name, const P& info, int n, int takes, std::vector<float> v)
+{   // a step that slides carries the sound on to the next note: no new hit, and no click
+    v[(size_t) takes] = 1; auto go = [&] (bool slide, bool second) { Rig<D> r (v); auto& p = r.pat(); p.on[0] = 1; p.row[0] = 0; if (second) { p.on[2] = 1; p.row[2] = 4; p.slide[2] = slide ? 1 : 0; } auto a = r.play (.5); check (! r.bad, name + ": finite", r.peak); return a; };
+    const auto s = go (true, true), h = go (false, true), one = go (false, false); auto jump = [] (const std::vector<float>& a) { double m = 0; for (size_t i = 11800; i < 13000; ++i) m = std::max (m, (double) std::abs (a[i] - 2 * a[i - 1] + a[i - 2])); return m; };
+    check (jump (s) < .7 * jump (h) || jump (s) < 2 * jump (one), name + ": a slide has no new hit", jump (s) / jump (h)); check (apart (s, one) > .01, name + ": but the note does move", apart (s, one)); (void) info; (void) n;
+}
+static void slide()
+{
+    auto d = values (dfl::kParams, dfl::kNumParams); d[dfl::pDecay] = 2; d[dfl::pHammer] = 80; glide<dfl::Dsp> ("Deadfall", dfl::kParams, dfl::kNumParams, dfl::pTakes, d);
+    auto s = values (spr::kParams, spr::kNumParams); s[spr::pRange] = 80; s[spr::pKnock] = 60; glide<spr::Dsp> ("Springald", spr::kParams, spr::kNumParams, spr::pTakes, s);
+    auto go = [&] (int mark) { auto v = s; v[spr::pTakes] = 1; Rig<spr::Dsp> r (v); r.pat().on[0] = 1; r.pat().velocity[0] = 70; r.pat().mark[0] = (std::uint8_t) mark; return energy (r.play (.4), 0, 19200); }; const double g = 10 * std::log10 (go (1) / go (0)); check (g > 1, "Springald: an accent is louder (dB)", g);
+}
+
+int main (int n, char** a)
+{
+    const std::string p = n > 1 ? a[1] : "all"; const bool all = p == "all";
+    if (all || p == "random") randomTest(); if (all || p == "rows") rows(); if (all || p == "slide") slide();
+    std::printf ("%s: %d failed\n", p.c_str(), fails); return fails;
+}

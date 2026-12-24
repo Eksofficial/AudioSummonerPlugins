@@ -53,7 +53,7 @@ namespace tst
         }
         void reset()
         {
-            machine_.reset(); player.reset(); env = sub1 = sub2 = 0.0; hopN = 0; for (auto& c : count) c = 0; snap = true; bend = 0.0; for (auto& k : keyTune) k = 0.0; redHold = 1.0; heldKey = -1; nHands = 0; stopRolls();
+            machine_.reset(); player.reset(); env = sub1 = sub2 = 0.0; hopN = 0; for (auto& c : count) c = 0; snap = true; bend = 0.0; for (auto& k : keyTune) k = 0.0; redHold = 1.0; heldKey = -1; nHands = 0; stopRolls(); for (auto& t : thrown) t.clear();
         }
         void regenerate (unsigned int s) { seed = s ? s : 0x9e3779b9u; for (auto& c : count) c = 0; }
         void setOutput (sk::OutMode m, double lfeSend) { format = m == sk::OutMode::surround71 ? 2 : m == sk::OutMode::surround51 ? 1 : 0; lfe = std::clamp (lfeSend, 0.0, 1.0); machine_.setSurround (format != 0); }
@@ -67,7 +67,10 @@ namespace tst
 
         void setParams (const float* v)
         {
-            live = toPars (v); send(); swell = (int) std::lround (v[pSwell]); swellTime = std::max (0.05, (double) v[pSwellTime]); swellGap = 1.0 / std::max (1.0, (double) v[pSwellSpeed]); velSens = v[pVelocity] / 100.0; takes = (int) std::lround (v[pTakes]); tGain = 0.9 * std::pow (10.0, v[pVolume] / 20.0); if (snap) { gGain = tGain; snap = false; }
+            if (v != raw) std::copy (v, v + kNumParams, raw);
+            float w[kNumParams]; std::copy (raw, raw + kNumParams, w); for (int i = 0; i < kShields; ++i) if (thrown[i].any) for (int k = 0; k < 5; ++k) { const int q = at (i, kDials[k]); w[q] = sk::scatter::moved (kParams[q], w[q], thrown[i].off[k]); }
+            if (thrown[lastShield].any) for (int k = 5; k < kNumDials; ++k) w[kDials[k]] = sk::scatter::moved (kParams[kDials[k]], w[kDials[k]], thrown[lastShield].off[k]);
+            live = toPars (w); send(); swell = (int) std::lround (v[pSwell]); swellTime = std::max (0.05, (double) v[pSwellTime]); swellGap = 1.0 / std::max (1.0, (double) v[pSwellSpeed]); velSens = v[pVelocity] / 100.0; takes = (int) std::lround (v[pTakes]); tGain = 0.9 * std::pow (10.0, v[pVolume] / 20.0); if (snap) { gGain = tGain; snap = false; }
         }
 
         void midiEvent (int type, int, int d1, int d2)
@@ -149,11 +152,11 @@ namespace tst
             auto& c = count[shield]; const std::uint32_t n = takes == 1 ? 0u : takes == 2 ? c % 8u : c; ++c;
             std::uint32_t s = (seed + (std::uint32_t) shield * 0x632BE5ABu) * 0x9E3779B1u + (n + 1u) * 0x85EBCA77u; s ^= s >> 15; s *= 0x2C1B3C6Du; s ^= s >> 12; return s | 1u;
         }
-        void hit (int shield, double vel, bool one) { lastShield = shield; send(); machine_.reseed (shield, takeSeed (shield)); if (takes != 0) machine_.settle (shield); machine_.strike (shield, std::clamp (vel, 0.02, 1.0), one); }
+        void hit (int shield, double vel, bool one) { lastShield = shield; const auto take = takeSeed (shield); bool was = false; for (const auto& t : thrown) was = was || t.any; if (thrown[shield].roll (raw, pRandom, take) || was) setParams (raw); send(); machine_.reseed (shield, take); if (takes != 0) machine_.settle (shield); machine_.strike (shield, std::clamp (vel, 0.02, 1.0), one); }
         // a step: the roof falls first, then the hand lands and opens it again. With nothing else to shut it, it falls once more just after the hit
         void step (const sk::steps::Hit& h)
         {
-            for (auto& r : rolls) if (r.key == kStep) r.key = kNone;
+            for (auto& r : rolls) if (r.key == kStep && r.t > 0.002) r.key = kNone;      // (not one that began on this same step)
             if (h.mark) { stopRolls(); machine_.drop(); }
             if (h.on) { const auto k = keyOf (h.note); keyTune[k.shield] = 0.0; const double vel = 1.0 - velSens * (1.0 - h.velocity / 127.0); if (h.mark) hit (k.shield, vel, false); else play (k.shield, vel, false, kStep, 1.0e9); if (h.mark && shutSec (live.shut) <= 0.0) machine_.drop (0.11); }
         }
@@ -182,6 +185,7 @@ namespace tst
             }
         }
 
+        float raw[kNumParams] {}; sk::scatter::Throw<kNumDials> thrown[kShields];
         struct Hand { int type, shield; double vel; bool one; } hands[16] {}; int nHands = 0;   // what the window did since the last block
         Machine machine_; Pars live; Trace trace; mutable sk::steps::Pattern steps; sk::steps::Player player;
         double rate = 48000.0, bpm = 120.0, velSens = 0.8, bend = 0.0, lfe = 0.3, keyTune[kShields] {};

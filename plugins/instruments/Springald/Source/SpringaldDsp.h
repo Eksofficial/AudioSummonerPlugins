@@ -45,7 +45,7 @@ namespace spr
             ease = 1.0 - std::exp (-kCtl / (0.008 * rate)); limC = std::pow (0.9997, 48000.0 / rate); subC = 1.0 - std::exp (-kTau * 90.0 / rate);
             reset();
         }
-        void reset() { machine.reset(); player.reset(); held.reset(); pedalled.reset(); nHeld = nHands = 0; pedal = false; env = sub1 = sub2 = 0.0; redHold = 1.0; count = 0; snap = true; bend = wheel = 0.0; hop = 0; }
+        void reset() { machine.reset(); player.reset(); held.reset(); pedalled.reset(); nHeld = nHands = 0; pedal = false; env = sub1 = sub2 = 0.0; redHold = 1.0; count = 0; snap = true; bend = wheel = 0.0; hop = 0; thrown.clear(); yardBy = 0.0; }
         void regenerate (unsigned int s) { seed = s ? s : 0x9e3779b9u; count = 0; }
         void setOutput (sk::OutMode m, double lfeSend) { format = m == sk::OutMode::surround71 ? 2 : m == sk::OutMode::surround51 ? 1 : 0; lfe = std::clamp (lfeSend, 0.0, 1.0); }
         void setTransport (double b, double ppq, bool playing) { if (b > 1.0 && std::isfinite (b)) bpm = b; player.begin (steps, bpm, ppq, playing); }
@@ -67,7 +67,7 @@ namespace spr
 
         void setParams (const float* v)
         {
-            const int kind = want.kind; want = toPars (v); velSens = v[pVelocity] / 100.0; takes = (int) (v[pTakes] + 0.5f); tune = v[pTune]; tGain = 0.85 * std::pow (10.0, v[pVolume] / 20.0);
+            std::copy (v, v + kNumParams, raw); const int kind = want.kind; want = toPars (v); velSens = v[pVelocity] / 100.0; takes = (int) (v[pTakes] + 0.5f); tune = v[pTune]; tGain = 0.85 * std::pow (10.0, v[pVolume] / 20.0);
             if (want.kind != kind && ! snap) machine.changedKind();
             if (snap) { pickOwn(); now = want; now.bend = std::pow (2.0, (bend + tune) / 12.0); now.bright = std::min (1.0, want.bright + 0.4 * wheel); gGain = tGain; snap = false; }
         }
@@ -102,7 +102,11 @@ namespace spr
         {
             // (the window's shots wait for this block's settings: a button changes one, then shoots)
             if (nHands > 0) { for (int i = 0; i < nHands; ++i) { if (hands[i].vel > 0.0) noteOn (hands[i].note, hands[i].vel, hands[i].step); else noteOff (hands[i].note); } nHands = 0; }
-            player.tick (steps, [this] (const sk::steps::Hit& h) { noteOn (h.note, 1.0 - velSens * (1.0 - h.velocity / 127.0), h.step); }, [this] (int n) { noteOff (n); });
+            player.tick (steps, [this] (const sk::steps::Hit& h) 
+            {
+                const int was = stepNote; stepNote = h.note; if (h.slide && machine.slideFrom (was, h.note)) return;
+                noteOn (h.note, h.mark ? 1.0 : 1.0 - velSens * (1.0 - h.velocity / 127.0), h.step, h.mark);
+            }, [this] (int n) { noteOff (n); });
             if (++hop >= kCtl) { hop = 0; control(); }
             double l = 0.0, r = 0.0, y[4] = { 0, 0, 0, 0 }; machine.process (now, l, r, y);
             for (int i = 0; i < machine.nEv; ++i) trace.add (machine.ev[i]);
@@ -144,16 +148,23 @@ namespace spr
             pickOwn();
             const Pars was = now; now = want; auto go = [this] (double& to, double from, double target) { to = std::abs (target - from) < 1.0e-6 ? target : from + (target - from) * ease; };
             go (now.buzz, was.buzz, want.buzz); go (now.twist, was.twist, want.twist); go (now.bite, was.bite, want.bite); go (now.swoop, was.swoop, want.swoop); go (now.drive, was.drive, want.drive);
-            go (now.yard, was.yard, want.yard); go (now.wide, was.wide, want.wide); go (now.sub, was.sub, want.sub); go (now.hit, was.hit, want.hit);
+            go (now.yard, was.yard, std::clamp (want.yard + yardBy, 0.0, 1.0)); go (now.wide, was.wide, want.wide); go (now.sub, was.sub, want.sub); go (now.hit, was.hit, want.hit);
             go (now.bright, was.bright, std::min (1.0, want.bright + 0.4 * wheel)); go (now.bend, was.bend, std::pow (2.0, (bend + tune) / 12.0));
         }
 
         std::uint32_t takeSeed() { const std::uint32_t n = takes == 1 ? 0u : takes == 2 ? count % 8u : count; ++count; return seedOf (seed, n); }
 
-        void noteOn (int note, double vel, int step = -1)
+        void noteOn (int note, double vel, int step = -1, bool accent = false)
         {
             if (step < 0) { held.set ((size_t) note); for (int q = 0; q < nHeld; ++q) if (keys[q] == note) { drop (q); break; } if (nHeld < 16) keys[nHeld++] = note; }
-            machine.shoot (now, note, vel, takeSeed(), step);
+            const auto take = takeSeed(); yardBy = 0.0; const bool rnd = thrown.roll (raw, pRandom, take); if (! accent && ! rnd) { machine.shoot (now, note, vel, take, step); return; }
+            Pars p = now;
+            if (rnd)
+            {
+                float w[kNumParams]; std::copy (raw, raw + kNumParams, w); thrown.apply (w, kParams, kDials); const Pars q = toPars (w); p.draw = q.draw; p.spot = q.spot; p.range = q.range; p.thrown = true; yardBy = q.yard - want.yard;
+                const double d[6] = { q.buzz - want.buzz, q.twist - want.twist, q.bright - want.bright, q.bite - want.bite, q.swoop - want.swoop, q.drive - want.drive }; for (int i = 0; i < 6; ++i) p.by[i] = d[i];
+            }
+            if (accent) { p.draw = std::min (1.0, p.draw + 0.3); p.knock = std::min (1.0, p.knock + 0.2); } machine.shoot (p, note, vel, take, step);      // an accent: pulled further back, at full strength
         }
         void noteOff (int note)
         {
@@ -167,7 +178,7 @@ namespace spr
         void allOff() { machine.release(); held.reset(); pedalled.reset(); nHeld = 0; pedal = false; }
 
         mutable WaveSet ownSet[2]; mutable std::atomic<int> ownAt { -1 }; mutable std::string ownText; mutable std::mutex ownLock;
-        Machine machine; Pars want, now; Trace trace; mutable sk::steps::Pattern steps; sk::steps::Player player; std::bitset<128> held, pedalled; int keys[16] {}, nHeld = 0, nHands = 0;
+        Machine machine; Pars want, now; Trace trace; mutable sk::steps::Pattern steps; sk::steps::Player player; std::bitset<128> held, pedalled; int keys[16] {}, nHeld = 0, nHands = 0, stepNote = 36; float raw[kNumParams] {}; sk::scatter::Throw<kNumDials> thrown; double yardBy = 0.0;
         struct Hand { int note, step; double vel; }; Hand hands[16] {};
         double rate = 48000.0, bpm = 120.0, velSens = 0.8, tune = 0.0, bend = 0.0, wheel = 0.0, lfe = 0.3, tGain = 0.85, gGain = 0.85, ease = 0.04, limC = 0.9997, subC = 0.01, sub1 = 0.0, sub2 = 0.0, env = 0.0, redHold = 1.0;
         int takes = 0, format = 0, hop = 0; bool snap = true, pedal = false; std::uint32_t seed = 0x9e3779b9u, count = 0;

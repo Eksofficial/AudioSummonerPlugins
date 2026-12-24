@@ -609,7 +609,7 @@ SpringaldEditor::SpringaldEditor (SpringaldProcessor& p)
 {
     setStage (stage);
     addAndMakeVisible (runes); runes.toBack();
-    addAndMakeVisible (strip); strip.noteName = noteName;
+    addAndMakeVisible (strip); strip.noteName = noteName; strip.markName = "Accent"; strip.midiEdit = [] (sk::steps::Hit& h) { if (h.mark) h.velocity = 127; };
     strip.ownPattern = [this] { showOff (typed.engineForUi().pattern(), presetNow()); };
 
     // ten dials round the machine, where the rites have theirs
@@ -637,7 +637,10 @@ SpringaldEditor::SpringaldEditor (SpringaldProcessor& p)
     takesB->setTooltip ("How many takes of one shot the chip renders: 1, 4, 8 or 16."); formatB->setTooltip ("What the files are rendered in: the track's own format, stereo, 5.1 or 7.1.");
     settingsPage();
     for (int i : { pEnvRise, pEnvTo2, pEnvAmt2, pVelocity, pVary, pTakes, pTune, pVolume }) setting (i);
-    setting (p.lfeParam(), "LFE send"); outputSettings(); listChoices();
+    setting (p.lfeParam(), "LFE send"); outputSettings();
+    settingsPage();
+    for (int i = 0; i < kNumDials; ++i) { setting (pRandom + i); for (const auto& k : nodes) if (k->param() == kDials[i]) k->scatter = pRandom + i; }
+    listChoices();
 
     addAndMakeVisible (chip);
     chip.files = [o = out] { std::lock_guard<std::mutex> g (o->m); return o->files; };
@@ -769,6 +772,7 @@ void SpringaldEditor::renderFiles()
 
 void SpringaldEditor::tick()
 {
+    for (const auto& k : nodes) k->pollScatter();
     // the settings and the about page stand in front of the machine
     { auto* over = getComponentAt (juce::Point<int> (280, 300)); const bool front = over != nullptr && over != this && over != &stage && ! stage.isParentOf (over); if (stage.isVisible() == front) stage.setVisible (! front); }
     // another preset: the pattern moves to its key unless the player chose one, and an empty pattern takes its scale too

@@ -630,10 +630,32 @@ CaltropEditor::CaltropEditor (CaltropProcessor& p)
     formatB = settingButton ("", [this] { sk::rite::openList (*formatB, { "The track's own", "Stereo", "5.1", "7.1" }, option ("renderFormat", 0), [this] (int i) { setOption ("renderFormat", i); }); });
     takesB->setTooltip ("How many takes the chip renders: 1, 4, 8 or 16."); formatB->setTooltip ("What the takes are rendered in: the track's own format, stereo, 5.1 or 7.1.");
     settingsPage();
-    for (int i : { pVelocity, pTakes, pVary, pVolume }) setting (i);
-    setting (p.lfeParam(), "LFE send"); outputSettings(); listChoices();
+    for (int i : { pVelocity, pTakes, pVary, pVolume, pRow2, pRow3, pRowChannels }) setting (i);
+    setting (p.lfeParam(), "LFE send"); outputSettings();
+    settingsPage();
+    for (int i = 0; i < kNumDials; ++i) { setting (pRandom + i); for (const auto& k : nodes) if (k->param() == kDials[i]) k->scatter = pRandom + i; }
+    listChoices();
 
-    addAndMakeVisible (strip); strip.markName = "Open";
+    addAndMakeVisible (strip); strip.markName = "Open"; strip.voiceName = "Row";
+    strip.voiceNames = [this] (int r) { if (r == 0) return juce::String ("This window"); const int i = typed.engineForUi().rowPreset (r); return i < 0 ? juce::String ("A kept sound") : juce::String (presets()[(size_t) i].name); };
+    strip.onPen = [this] (int r) { if (r > 0) typed.postEvent (Dsp::evRow, (float) r, 0.8f); };
+    strip.voiceMenu = [this] (juce::PopupMenu& m)
+    {   // rows 2 and 3 have a machine of their own: a preset, or this window's sound as it is now
+        if (strip.pen == 0) { m.addSectionHeader ("Choose row 2 or 3 to give it another sound"); return; }
+        juce::PopupMenu list; for (int i = 0; i < kNumPresets; ++i) list.addItem (101 + i, juce::String (presets()[(size_t) i].name), true, typed.engineForUi().rowPreset (strip.pen) == i);
+        m.addSubMenu ("The sound of row " + juce::String (strip.pen + 1), list); m.addItem (100, "Give it this window's sound");
+    };
+    strip.onVoiceMenu = [this] (int id)
+    {
+        const int r = strip.pen; if (r <= 0) return;
+        if (id == 100) { float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = typed.getParam (i); typed.engineForUi().keepSound (r, v, stage.lastPad); } else typed.engineForUi().usePreset (r, id - 101);
+        typed.postEvent (Dsp::evRow, (float) r, 0.8f); strip.repaint();
+    };
+    strip.midiEdit = [this] (sk::steps::Hit& h)
+    {   // a marked step is the other key: open where the row is shut, shut where it is open
+        if (! h.mark) return;
+        const auto k = padOf (h.note); const int how = otherLid (k.how == asItIs ? (int) open : k.how), t = juce::roundToInt (k.tune); h.note = how == open ? (t == 0 ? 38 : 72 + juce::jlimit (0, 24, t)) : (t == 0 ? 42 : 48 + juce::jlimit (0, 11, t));
+    };
     strip.noteName = [] (int n) { static const char* const w[6] = { "Shut", "Half", "Open", "Foot", "Rim", "As is" }; const auto k = padOf (n); juce::String s (w[juce::jlimit (0, 5, k.how)]); const int t = juce::roundToInt (k.tune); if (t != 0) s << (t > 0 ? " +" : " ") << t; return s; };
 
     addAndMakeVisible (chip);
@@ -749,6 +771,7 @@ void CaltropEditor::renderTakes()
 
 void CaltropEditor::tick()
 {
+    for (const auto& k : nodes) k->pollScatter();
     // the settings and the about page stand in front of the machine
     { auto* over_ = getComponentAt (juce::Point<int> (280, 300)); const bool front = over_ != nullptr && over_ != this && over_ != &stage && ! stage.isParentOf (over_); if (stage.isVisible() == front) stage.setVisible (! front); }
     const int idx = typed.getPresetIndex();

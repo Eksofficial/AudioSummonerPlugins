@@ -92,15 +92,15 @@ static void handsTest()
 static void steps()
 {
     // a pattern is the same as the MIDI notes it stands for
-    auto v = preset (6); double worst = 0; auto a = make (48000, v, 3), b = make (48000, v, 3); auto& p = a->pattern(); for (int i = 0; i < 16; i += 2) { p.on[i] = 1; p.velocity[i] = (std::uint8_t) (60 + 4 * i); p.row[i] = (std::uint8_t) (i / 2 % 5); }
+    auto v = preset (6); double worst = 0; auto a = make (48000, v, 3), b = make (48000, v, 3); auto& p = a->pattern(); for (int i = 0; i < 16; i += 2) { const int c = sk::steps::Pattern::cell (i / 2 % 5, i); p.on[c] = 1; p.velocity[c] = (std::uint8_t) (60 + 4 * i); }
     double o[8], q[8]; const double bpm = 125, per = bpm / 60 / 48000; int next = 0;
     for (int i = 0; i < 48000 * 4; ++i)
     {
         if (i % 256 == 0) { a->setTransport (bpm, i * per, true); b->setTransport (bpm, i * per, false); }
-        if (i == (int) std::ceil (next * .25 / per - .01)) { const int s = next % 16; if (p.on[s]) b->midiEvent (1, 1, 36 + p.row[s], p.velocity[s]); ++next; }
+        if (i == (int) std::ceil (next * .25 / per - .01)) { const int s = next % 16; for (int l = 0; l < 5; ++l) if (const int q0 = sk::steps::Pattern::cell (l, s); p.on[q0]) b->midiEvent (1, 1, 36 + l, p.velocity[q0]); ++next; }
         a->process (0, 0, o); b->process (0, 0, q); worst = std::max (worst, std::abs (o[0] - q[0]));
     }
-    check (worst == 0, "a pattern plays exactly what its MIDI notes play", worst); auto c = make (48000, v); c->loadExtra (a->saveExtra()); check (c->saveExtra() == a->saveExtra() && c->pattern().row[4] == 2, "it is saved with the project", (double) a->saveExtra().size());
+    check (worst == 0, "a pattern plays exactly what its MIDI notes play", worst); auto c = make (48000, v); c->loadExtra (a->saveExtra()); check (c->saveExtra() == a->saveExtra() && c->pattern().on[sk::steps::Pattern::cell (2, 4)] == 1, "it is saved with the project", (double) a->saveExtra().size());
     auto e = make (48000, v); e->setTransport (120, 0, true); double top = 0; run (*e, 48000, 1, &top); check (top == 0, "an empty pattern plays nothing", top);
     {   // Shut crash: a roof that falls on steps of its own
         auto w = preset (13); auto d = make (48000, w); showOff (d->pattern(), 13); d->setTransport (104, 0, true); double r[8]; std::vector<double> x; for (int i = 0; i < 60000; ++i) { if (i % 256 == 0) d->setTransport (104, i * 104.0 / 60 / 48000, true); d->process (0, 0, r); x.push_back (r[0]); }
@@ -132,7 +132,7 @@ static void swells()
     auto play = [] (int kind, float time, float speed, double sr, double held, int how = 0)
     {   // how 0: a key; 1: the window; 2: a step, then the roof; 3: a key, then the roof's key
         auto v = defaults(); every (v, oWall, hide); every (v, oHands, 1); v[pVary] = 0; v[pSwell] = (float) kind; v[pSwellTime] = time; v[pSwellSpeed] = speed; auto d = make (sr, v, 7); Got g; double o[8]; std::uint32_t seen = 0; const int off = (int) (held * sr);
-        if (how == 2) { auto& p = d->pattern(); p.on[0] = 1; p.row[0] = 2; p.velocity[0] = 127; p.mark[8] = 1; }
+        if (how == 2) { auto& p = d->pattern(); p.on[64] = 1; p.velocity[64] = 127; p.mark[8] = 1; }
         for (int i = 0; i < (int) (sr * (held + 1.5)); ++i)
         {
             if (how == 2 && i % 256 == 0) d->setTransport (120, i * 2.0 / sr, i * 2.0 / sr < 3.9);

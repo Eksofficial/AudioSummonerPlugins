@@ -138,7 +138,7 @@ namespace dfl
             float height = 1.0f, hum = 0.0f, reduction = 1.0f, hz = 49.0f, bpm = 120.0f;
         };
 
-        Dsp() = default;
+        Dsp() { steps.tuned = true; }
         Dsp (const Dsp&) = delete;
         // Lock Randomness restarts the engine with `dsp = pristine`: silence and the clean copy's takes; nothing is allocated
         Dsp& operator= (const Dsp& o) { if (this != &o) { reset(); seed = o.seed; count = 0; } return *this; }
@@ -155,7 +155,7 @@ namespace dfl
         void reset()
         {
             for (auto& m : voice) m.reset();
-            echo.reset(); yard.reset(); cut.reset(); pool.reset(); player.reset(); nWait = 0; nHeld = 0; shown = 0; env = 0.0; sub1 = sub2 = 0.0; hopN = 0; hopPk = 0.0f; count = 0; snap = true; bend = 0.0; redHold = 1.0;
+            echo.reset(); yard.reset(); cut.reset(); pool.reset(); player.reset(); nWait = 0; nHeld = 0; shown = 0; env = 0.0; sub1 = sub2 = 0.0; hopN = 0; hopPk = 0.0f; count = 0; snap = true; slid = false; for (auto& t : thrown) t.clear(); bend = 0.0; redHold = 1.0;
         }
         void regenerate (unsigned int s) { seed = s ? s : 0x9e3779b9u; count = 0; }
         void setOutput (sk::OutMode m, double lfeSend) { format = m == sk::OutMode::surround71 ? 2 : m == sk::OutMode::surround51 ? 1 : 0; lfe = std::clamp (lfeSend, 0.0, 1.0); }
@@ -175,12 +175,13 @@ namespace dfl
 
         void setParams (const float* v)
         {
-            live = toPars (v, bpm);
-            for (int i = 0; i < kVoices; ++i) keepShape (own[i], live);
+            std::copy (v, v + kNumParams, raw); live = toPars (v, bpm);
+            for (int i = 0; i < kVoices; ++i) { if (! thrown[i].any) keepShape (own[i], live); else { float w[kNumParams]; scattered (i, w); keepShape (own[i], toPars (w, bpm)); } }
+            float all[kNumParams]; if (thrown[shown].any) { scattered (shown, all); v = all; }
             four = v[pVoices] > 0.5f; glide = v[pGlide] * 0.001; velSens = v[pVelocity] / 100.0; takes = (int) (v[pTakes] + 0.5f); tune = v[pTune];
             tEcho = v[pEcho] / 100.0; tYard = v[pYard] / 100.0; tWidth = v[pWidth] / 100.0; tGain = 0.8 * std::pow (10.0, v[pVolume] / 20.0);
             yard.setLength (v[pYardTime]);
-            for (auto& m : voice) m.setGlide (glide);
+            for (auto& m : voice) m.setGlide (slid ? std::max (glide, kSlide) : glide);
             cut.set (v[pLowCut]);
             if (snap) { cut.reset(); gEcho = tEcho; gYard = tYard; gWidth = tWidth; gGain = tGain; snap = false; }
         }
@@ -216,7 +217,7 @@ namespace dfl
         inline void process (double, double, double* out)
         {
             if (nWait > 0) runEvents();
-            player.tick (steps, [this] (const sk::steps::Hit& h) { landIn = player.lead > 0.0 ? h.early : -1.0; noteOn (h.note, 1.0 - velSens * (1.0 - h.velocity / 127.0)); landIn = -1.0; }, [this] (int n) { noteOff (n); });
+            player.tick (steps, [this] (const sk::steps::Hit& h) { landIn = player.lead > 0.0 ? h.early : -1.0; if (h.slide && slideOn (h.note)) return; noteOn (h.note, 1.0 - velSens * (1.0 - h.velocity / 127.0)); landIn = -1.0; }, [this] (int n) { noteOff (n); });
             Frame f; double pos[3] = { 0, 0, 0 };
             for (int i = 0; i < kVoices; ++i)
             {
@@ -291,7 +292,18 @@ namespace dfl
             std::uint32_t s = seed * 0x9E3779B1u + (n + 1u) * 0x85EBCA77u; s ^= s >> 15; s *= 0x2C1B3C6Du; s ^= s >> 12; return s | 1u;
         }
 
-        void hit (int i, int note, double vel) { own[i] = live; if (landIn >= 0.0) own[i].beat = std::max (0.03, landIn); noteOf[i] = note; shown = i; voice[i].strike (own[i], hzOf (note), vel, takeSeed()); }
+        // a step that slides: the machine that swings goes to the new note without a hit. (With the hoist a hit is a fall, so there it is one)
+        bool slideOn (int note)
+        {
+            if (live.fall) return false;
+            int i = 0; if (four) { i = shown; if (! voice[i].isAwake()) return false; } else if (! voice[0].isAwake() || nHeld == 0) return false;
+            slid = true; for (auto& m : voice) m.setGlide (std::max (glide, kSlide)); noteOf[i] = note; voice[i].slideTo (hzOf (note));
+            if (! four && nHeld < 16) heldKeys[nHeld++] = note;
+            landIn = -1.0; return true;
+        }
+
+        void scattered (int i, float* w) const { std::copy (raw, raw + kNumParams, w); thrown[i].apply (w, kParams, kDials); }
+        void hit (int i, int note, double vel) { const auto take = takeSeed(); if (slid) { slid = false; for (auto& m : voice) m.setGlide (glide); } own[i] = live; if (thrown[i].roll (raw, pRandom, take)) { float w[kNumParams]; scattered (i, w); own[i] = toPars (w, bpm); tEcho = w[pEcho] / 100.0; tYard = w[pYard] / 100.0; } if (landIn >= 0.0) own[i].beat = std::max (0.03, landIn); noteOf[i] = note; shown = i; voice[i].strike (own[i], hzOf (note), vel, take); }
 
         void noteOn (int note, double vel)
         {
@@ -327,8 +339,9 @@ namespace dfl
         Machine voice[kVoices]; Pars own[kVoices], live; int noteOf[kVoices] = { 31, 31, 31, 31 };
         sk::inst::VoicePool<kVoices> pool; int heldKeys[16] {}, nHeld = 0, shown = 0;
         SpringEcho echo; Yard yard; LowCut cut; Trace trace;
+        float raw[kNumParams] {}; sk::scatter::Throw<kNumDials> thrown[kVoices];
         static constexpr int kWait = 32; struct Waiting { int type; float a, b; } wait[kWait] {}; int nWait = 0;
-        mutable sk::steps::Pattern steps; sk::steps::Player player; double landIn = -1.0;
+        mutable sk::steps::Pattern steps; sk::steps::Player player; double landIn = -1.0; bool slid = false; static constexpr double kSlide = 0.07;
         double rate = 48000.0, bpm = 120.0, glide = 0.0, velSens = 0.8, tune = 0.0, bend = 0.0, lfe = 0.3;
         double tEcho = 0, tYard = 0, tWidth = 0.5, tGain = 0.8, gEcho = 0, gYard = 0, gWidth = 0.5, gGain = 0.8, smooth = 0.01, limC = 0.9997, env = 0.0, redHold = 1.0, subC = 0.01, sub1 = 0.0, sub2 = 0.0;
         int takes = 0, format = 0, hop = 32, hopN = 0; float hopPk = 0.0f; bool four = false, snap = true;

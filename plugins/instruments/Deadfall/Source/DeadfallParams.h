@@ -3,6 +3,7 @@
 // Deadfall's controls, presets and help. The ten dials of the window come first, then its four buttons, then the drawer.
 
 #include "SkParams.h"
+#include "SkScatter.h"
 #include "DeadfallMachine.h"
 
 namespace dfl
@@ -14,8 +15,11 @@ namespace dfl
         pFallSync, pFallTime, pHeft, pSettle, pClick, pFrame, pRubble, pCoils, pYardTime, pWidth,   // the drawer
         pVoices, pGlide, pVelocity, pTakes, pVary, pCatch, pTune, pVolume,
         pFold, pClip, pLowCut,                                                                  // (0.3.0; at the end, so that older projects keep theirs)
-        kNumParams
+        pRandom, pRandomEnd = pRandom + 10,                                                    // a random amount for each dial, in the order of kDials
+        kNumParams = pRandomEnd
     };
+    constexpr int kNumDials = 10;
+    inline constexpr int kDials[kNumDials] = { pHammer, pDrop, pSpring, pDecay, pFloor, pGrowl, pHold, pEcho, pDrive, pYard };
 
     inline const char* const kHangNames[] = { "Iron", "Bell", "Bone", "Glass", "Two irons", "Three irons" };
     inline const char* const kOverNames[] = { "Stone", "Water", "Plate", "Drum" };
@@ -61,6 +65,16 @@ namespace dfl
         sk::cont ("fold", "Fold", 0, 100, 1, 0, 0, "%"),
         sk::cont ("clip", "Clip", 0, 100, 1, 0, 0, "%"),
         sk::cont ("lowcut", "Low cut", 15, 150, 1, 15, 0, "Hz", 45),
+        sk::scatter::amount ("hammerrnd", "Hammer random"),
+        sk::scatter::amount ("droprnd", "Drop random"),
+        sk::scatter::amount ("springrnd", "Spring random"),
+        sk::scatter::amount ("decayrnd", "Decay random"),
+        sk::scatter::amount ("floorrnd", "Floor random"),
+        sk::scatter::amount ("growlrnd", "Growl random"),
+        sk::scatter::amount ("holdrnd", "Hold random"),
+        sk::scatter::amount ("echornd", "Echo random"),
+        sk::scatter::amount ("drivernd", "Drive random"),
+        sk::scatter::amount ("yardrnd", "Yard random"),
     };
 
     inline const char* help (int i)
@@ -102,7 +116,7 @@ namespace dfl
             case pFold:      return "Folds the swing back on itself: a hit starts bright and buzzing and clears as it dies away.";
             case pClip:      return "Cuts the tops off flat: harder and louder than Drive, which rounds them.";
             case pLowCut:    return "Takes out what lies under it. At 30 Hz a kick loses only what speakers cannot play, and gets louder in the mix. All the way down is off.";
-            default:         return "";
+            default:         return i >= pRandom && i < pRandomEnd ? "How far each hit may move this dial by itself, either way, for that hit only. You can also right-drag the dial." : "";
         }
     }
 

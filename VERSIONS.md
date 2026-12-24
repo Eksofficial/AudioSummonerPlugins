@@ -120,10 +120,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.1.1 |
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
-| | | Deadfall | 0.3.0 |
-| | | Caltrop | 0.2.0 |
-| | | Springald | 0.2.0 |
-| | | Testudo | 0.2.0 |
+| | | Deadfall | 0.4.0 |
+| | | Caltrop | 0.3.0 |
+| | | Springald | 0.3.0 |
+| | | Testudo | 0.3.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -148,6 +148,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Known limits: with 16 notes held, most presets reach the CPU limit (75 % of a core), and Cabal then thins partials, unison and at last the quietest notes. Four notes stay under 65 % (2.3 GHz server core).
   Cross has no Swap, step rows cannot be dragged out as MIDI, and rooms and meters in SURROUND keep a plainer drawing.
 - The shared kit gained two switches that only Cabal uses (restart in place, aftertouch). Other plugins are unchanged.
+
+### Caltrop 0.3.0, Springald 0.3.0, Deadfall 0.4.0, Testudo 0.3.0 (2026-12-24): patterns and random amounts
+- Patterns of up to 32 steps on every row: Testudo's five shields and Caltrop's three rows each have 32 steps of their own, so several can be struck on one step. Every step has a strength, a chance and up to eight repeats (right-click a step, or let the sliders set them from Edit).
+- Four patterns, A to D: while it plays, another one comes in at the next bar. MIDI is dragged into the project as a file.
+- Deadfall and Springald slide into a step (the note moves with no new hit); Springald's steps can be accented; Deadfall's steps now have notes on a scale.
+- Caltrop's rows 2 and 3 have a machine of their own: any preset or this window's sound, kept with the project. "Channels play rows" lets MIDI channels 1 to 3 play them.
+- A random amount for every dial round the machine: right-drag the dial, or the last page of the settings. Each hit moves the dial by up to that much, for that hit only. A take with the same seed is the same take.
+- The kit: `SkSteps.h` and `SkStepsUI.h` (rows, chance, repeats, slides, four patterns, MIDI), `SkScatter.h` (random amounts), `Node::scatter` in `SkRite.h`. All opt-in; older projects load as they were, and every preset renders to the same samples as before.
 
 ### Testudo 0.2.0 (2026-12-24): lists and a swell
 - Wall, With and Knobs open a drop-down list; Knobs can now pick a shield by name. The choices in the settings, Takes and Files open lists too.
