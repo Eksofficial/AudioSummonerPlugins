@@ -128,6 +128,18 @@ Conclave is a sound design tool first. In 1.0:
   silence trimmed, loudness matched, short fades, named `<name>_01.wav`, 24 bit, previewed one by one, re-rolled one by one, dragged out together. A seed repeats exactly.
 - As built: Similar, Cross, Randomise and Save are tabs in GRIMOIRE's right panel, Variations in its middle one; Capture and Render open from the header menu. Renders are not
   normalised unless asked; dragged files stay in Documents/Conclave/Renders. Files: `ConclaveVary.h`, `ConclaveRender.*`; tests `vary_test`, `render_test`.
+- **Flight: the motion page** (the owner's own idea, 2026-12-24, from two screenshots of a whoosh tool; our look, not a copy). It becomes the first tab of RITES, before Gesture.
+  - *Draw how it passes you*: a large view of the room from above, you in the middle, FRONT, BEHIND, LEFT, RIGHT on its edges. One stroke of the mouse is the flight; its shape and the speed of
+    the hand are both kept. Draw again to replace it. Points can be moved, added and deleted afterwards. A field of fine dots fills the room and is combed and lit by the sound as it passes
+    (`ConclaveLight`), so the wake shows direction, speed and level.
+  - *Real movement*: from the path come angle, distance, level by distance, air absorption, Doppler from the true radial speed, and width when close. Stereo, 5.1 and 7.1. It drives the whole sound or
+    chosen layers, and each layer can have its own path or an offset from the main one. Angle, distance, speed and closeness are also modulation sources.
+  - *The hit*: the moment it is nearest, marked under the rendered waveform with its time in seconds. It can be dragged, it can strike layers (a blade's ring at the pass), and it is the point to line up
+    with a picture. Render keeps it as a marker in the file.
+  - *Shape*: Speed, Distance, Size, Wildness, Tone, for the whole flight or one layer, plus Reverse, Loop, Stop and length.
+  - *Material*: Air, Deep, Cloth, Stick, Blade, Fly-by, Fire, Shimmer, Tech: one click sets up a layer with an engine and sound made for it. Or drop in your own sound.
+  - *Out*: drag the finished whoosh from the waveform to the timeline; New take gives a relative with the same path.
+  - The older curve lanes stay in the Gesture tab for detail; a flight writes them, and they can be edited after.
 - **Small sampler** (Witness): import by drop or file picker, or record the track input in Conclave FX. Start, end, loop, fades, root key, reverse; slice by hits, equal parts or
   by hand; keys play the slices, or one slice goes to one layer. Relic and Dust import the same way. Kept small on purpose: no library browser, no stem splitting.
 - SPIRITS as built: the middle row is 348 high and the bottom row 100, which replaces the sizes below.
