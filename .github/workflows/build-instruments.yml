@@ -1,7 +1,7 @@
 name: Build Instruments
 
 # The instruments (Gurdy, the medieval groovebox; Forged, the cinematic hit designer; Pestilence, the swarm generator;
-# Carrion, creature bodies in motion; Ashes, the resynth; Deadfall, the weight on a spring; Caltrop, the lidded snare and hat machine). Builds only when you ask: Actions tab > "Build Instruments" > Run workflow,
+# Carrion, creature bodies in motion; Ashes, the resynth; Deadfall, the weight on a spring; Caltrop, the lidded snare and hat machine; Springald, the bolt thrower; Testudo, the wall of shields for claps, toms and cymbals). Builds only when you ask: Actions tab > "Build Instruments" > Run workflow,
 # tick the plugins you want (Windows always builds), and optionally macOS / Linux. Each ticked plugin is its
 # own job with its own download.
 
@@ -34,6 +34,14 @@ on:
         default: false
       caltrop:
         description: 'Caltrop'
+        type: boolean
+        default: false
+      springald:
+        description: 'Springald'
+        type: boolean
+        default: false
+      testudo:
+        description: 'Testudo'
         type: boolean
         default: false
       ashesfx:
@@ -106,5 +114,21 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: AshesFX
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  springald:
+    if: ${{ inputs.springald }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Springald
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  testudo:
+    if: ${{ inputs.testudo }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Testudo
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

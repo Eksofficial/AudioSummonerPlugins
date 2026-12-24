@@ -1,4 +1,4 @@
-# Deadfall (0.2.0)
+# Deadfall (0.2.1)
 
 A heavy weight on a spring makes tuned kicks, 808 lines, bells and big impacts. A hammer strikes it; magnets brake it, make it growl,
 or hold it up and drop it on the beat. Every sound is worked out from the motion the window shows, nothing is sampled. Group

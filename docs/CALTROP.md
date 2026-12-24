@@ -1,4 +1,4 @@
-# Caltrop (0.1.0)
+# Caltrop (0.1.1)
 
 One small machine for snares, hi-hats, rolls and shakers: something to strike (Under), loose things lying on it (Loose), and a lid on a press
 above them. The lid's height is the whole of open and closed: shut, it pins the loose things and stills the metal; open, both ring. The partner
