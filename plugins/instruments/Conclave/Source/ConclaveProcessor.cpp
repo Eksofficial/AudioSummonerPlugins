@@ -136,7 +136,9 @@ void ConclaveProcessor::getStateInformation (juce::MemoryBlock& out)
 }
 void ConclaveProcessor::setStateInformation (const void* data, int size)
 {
-    if (data == nullptr || size <= 0) return; auto xml = getXmlFromBinary (data, size); if (xml == nullptr || ! xml->hasTagName (apvts.state.getType())) return; const Lock sl (guard);
+    if (data == nullptr || size <= 0) return; auto xml = getXmlFromBinary (data, size); if (xml == nullptr) return;
+    if (xml->hasTagName (ConclaveTraits::oldName())) { xml->setTagName (apvts.state.getType().toString()); xml->removeAttribute ("linkId"); }      // a project of the other one of the two
+    if (! xml->hasTagName (apvts.state.getType())) return; const Lock sl (guard);
     auto s = std::make_unique<State>(), o = std::make_unique<State>(); Values v {}; int side = 0; bool two = false;
     if (auto* e = xml->getChildByName (kStateTag)) { side = e->getIntAttribute ("side") == 1 ? 1 : 0; if (! text::read (e->getStringAttribute ("text").toStdString(), *s)) say ("Part of this project is damaged: only the dials could be read."); }
     if (auto* e = xml->getChildByName (kOtherTag)) two = text::read (e->getStringAttribute ("text").toStdString(), *o, v.data());
@@ -153,7 +155,7 @@ void ConclaveProcessor::readAbout()       // from the head of each file: the sou
     for (const auto& f : userPresetFolder().findChildFiles (juce::File::findFiles, false, Str ("*") + kExt))
     {
         juce::FileInputStream in (f); if (! in.openedOk()) continue; juce::MemoryBlock mb; in.readIntoMemoryBlock (mb, 2 << 20); const auto t = Str::fromUTF8 ((const char*) mb.getData(), (int) mb.getSize()); const int r = t.indexOf ("<AudioSummonerPreset"); if (r < 0) continue;
-        auto root = juce::parseXML (t.substring (r).upToFirstOccurrenceOf (">", true, false).trimCharactersAtEnd ("/>") + "/>"); if (root == nullptr || root->getStringAttribute ("plugin") != ConclaveTraits::name()) continue; About a; a.file = f; a.name = root->getStringAttribute ("name", f.getFileNameWithoutExtension());
+        auto root = juce::parseXML (t.substring (r).upToFirstOccurrenceOf (">", true, false).trimCharactersAtEnd ("/>") + "/>"); if (root == nullptr || (root->getStringAttribute ("plugin") != ConclaveTraits::name() && root->getStringAttribute ("plugin") != ConclaveTraits::oldName())) continue; About a; a.file = f; a.name = root->getStringAttribute ("name", f.getFileNameWithoutExtension());
         if (const int q = t.indexOf (Str ("<") + kStateTag); q >= 0) if (auto e = juce::parseXML (t.substring (q).upToFirstOccurrenceOf ("/>", true, false))) { a.text = e->getStringAttribute ("text"); a.type = e->getIntAttribute ("type", -1); a.tags = e->getStringAttribute ("tags"); a.author = e->getStringAttribute ("author"); }
         about.push_back (std::move (a));
     }
@@ -285,7 +287,11 @@ void ConclaveProcessor::service()
     if (engine().needsPrepare() && getSampleRate() > 0 && ! isNonRealtime()) { suspendProcessing (true); prepareToPlay (getSampleRate(), getBlockSize()); suspendProcessing (false); }   // the audio lock first, then ours, as in a render
 }
 void ConclaveProcessor::timerCallback() { service(); }
-void ConclaveProcessor::prepareToPlay (double sr, int block) { const Lock sl (guard); Base::prepareToPlay (sr, block); capture.prepare (sr); engine().service(); }
+void ConclaveProcessor::prepareToPlay (double sr, int block) { const Lock sl (guard); Base::prepareToPlay (sr, block);
+#if CONCLAVE_FX
+    if (sr != tapeSr) { tapeSr = sr; for (auto& t : tape) t.assign ((size_t) (kTapeSeconds * sr), 0.0f); tapeAt = 0; takeFrom = -1; }
+#endif
+    capture.prepare (sr); engine().service(); }
 void ConclaveProcessor::setNonRealtime (bool b) noexcept { Base::setNonRealtime (b); engine().setOffline (b); }
 void ConclaveProcessor::playGesture (bool on) { capture.mark (on); playOn (engine(), on, 0); }
 float ConclaveProcessor::gestureProgress() const { return const_cast<ConclaveProcessor*> (this)->engine().gestureProgress(); }
@@ -306,9 +312,37 @@ void ConclaveProcessor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuf
         }
     }
     if (! isNonRealtime()) capture.block (m, b.getNumSamples(), [this] (int i) { return getParam (i); }, bpm.load(), ppq, playing);
+#if CONCLAVE_FX
+    if (const int in = getMainBusNumInputChannels(), n = b.getNumSamples(); in > 0 && ! tape[0].empty())
+    {
+        const auto size = (std::int64_t) tape[0].size(); auto at = tapeAt.load (std::memory_order_relaxed); const float* l = b.getReadPointer (0); const float* r = b.getReadPointer (in > 1 && b.getNumChannels() > 1 ? 1 : 0);
+        for (int i = 0; i < n; ++i, ++at) { const auto k = (size_t) (at % size); tape[0][k] = std::isfinite (l[i]) ? l[i] : 0.0f; tape[1][k] = std::isfinite (r[i]) ? r[i] : 0.0f; } tapeAt.store (at, std::memory_order_release);
+    }
+#endif
     Base::processBlock (b, m);
     if (! isNonRealtime()) { capture.level (b.getMagnitude (0, b.getNumSamples())); work->mix (b, getSampleRate()); }
 }
+
+juce::File ConclaveProcessor::userPresetFolder() const { return Base::userPresetFolder().getSiblingFile ("Conclave"); }
+
+#if CONCLAVE_FX
+void ConclaveProcessor::copyTape (float* peaks, int n, double seconds) const
+{
+    std::fill (peaks, peaks + n, 0.0f); const auto size = (std::int64_t) tape[0].size(), end = tapeAt.load (std::memory_order_acquire), len = (std::int64_t) (seconds * tapeSr); if (size == 0 || len < n) return;
+    const auto step = juce::jmax ((std::int64_t) 1, len / n / 64); for (int i = 0; i < n; ++i) for (auto t = end - len + len * i / n; t < end - len + len * (i + 1) / n; t += step) if (t >= 0) peaks[i] = juce::jmax (peaks[i], std::abs (tape[0][(size_t) (t % size)]), std::abs (tape[1][(size_t) (t % size)]));
+}
+// The stretch from here to now becomes a file of its own in Documents, Conclave, Takes, so that a project that keeps only the way to its sounds finds it again, and goes the way every sound goes
+bool ConclaveProcessor::keepInput (std::int64_t from, int layer)
+{
+    const auto size = (std::int64_t) tape[0].size(), end = tapeAt.load (std::memory_order_acquire); from = juce::jmax (from, (std::int64_t) 0, end - size + (std::int64_t) tapeSr / 2); const int n = (int) (end - from);
+    if (tapeSr <= 0 || n < (int) (0.05 * tapeSr)) { tell ("There is no input to keep yet: let the track play."); return false; }
+    juce::AudioBuffer<float> b (2, n); for (int c = 0; c < 2; ++c) for (int i = 0; i < n; ++i) b.setSample (c, i, tape[c][(size_t) ((from + i) % size)]);
+    const int fade = juce::jmin (n / 4, (int) (0.003 * tapeSr)); b.applyGainRamp (0, fade, 0, 1); b.applyGainRamp (n - fade, fade, 1, 0); if (b.getMagnitude (0, n) < 1.0e-5f) { tell ("The input was silent: nothing was kept."); return false; }
+    const auto dir = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Conclave").getChildFile ("Takes"); dir.createDirectory(); const auto f = dir.getNonexistentChildFile ("Take " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M.%S"), ".wav");
+    { auto out = f.createOutputStream(); std::unique_ptr<juce::AudioFormatWriter> w (out != nullptr ? juce::WavAudioFormat().createWriterFor (out.get(), tapeSr, 2, 24, {}, 0) : nullptr); if (w == nullptr) { tell ("The take could not be written to " + dir.getFullPathName() + "."); return false; } out.release(); if (! w->writeFromAudioSampleBuffer (b, 0, n)) { tell ("The take could not be written."); return false; } }
+    importSounds ({ f.getFullPathName() }, layer); tell ("The input, " + Str (n / tapeSr, 1) + " s, goes to layer " + Str (layer + 1) + " and stays in Documents, Conclave, Takes."); return true;
+}
+#endif
 
 juce::AudioProcessorEditor* ConclaveTraits::createEditor (sk::SkProcessorBase& p) { return cnc::ui::makeWindow (static_cast<ConclaveProcessor&> (p)); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new ConclaveProcessor(); }

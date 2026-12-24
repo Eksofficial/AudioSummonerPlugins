@@ -49,13 +49,14 @@ namespace cnc
         std::array<std::int8_t, kLayers> order { 0,1,2,3,4,5,6,7 };
         std::uint32_t version = 0;
 
+        static bool inside (const Tie& t) { return t.used() && t.from < kLayers && t.to < kLayers; }       // from layer to layer; the Input is ready before every layer and done after them, so it never closes a loop
         // on the message thread
         void build (const std::array<Tie, kTies>& t)
         {
             tie = t; loop = {};
-            for (auto& k : tie) if (! k.used() || k.from >= kLayers || k.to >= kLayers || k.kind < 0 || k.kind >= kTieKinds) k = Tie {};
+            for (auto& k : tie) if (! k.used() || k.from >= kNodes || k.to >= kNodes || k.kind < 0 || k.kind >= kTieKinds) k = Tie {};
             bool r[kLayers][kLayers] = {};
-            for (const auto& k : tie) if (k.used()) r[k.from][k.to] = true;
+            for (const auto& k : tie) if (inside (k)) r[k.from][k.to] = true;
             for (int m = 0; m < kLayers; ++m) for (int a = 0; a < kLayers; ++a) if (r[a][m]) for (int b = 0; b < kLayers; ++b) if (r[m][b]) r[a][b] = true;
             bool placed[kLayers] = {}; int pos[kLayers] = {};
             for (int n = 0; n < kLayers; ++n)
@@ -67,12 +68,12 @@ namespace cnc
                     bool first = true;                  // nothing outside its own loop still has to come before it
                     for (int u = 0; u < kLayers; ++u) if (! placed[u] && r[u][l] && ! r[l][u]) first = false;
                     if (! first) continue;
-                    int in = 0; for (const auto& k : tie) if (k.used() && k.to == l && ! placed[k.from]) ++in;
+                    int in = 0; for (const auto& k : tie) if (inside (k) && k.to == l && ! placed[k.from]) ++in;
                     if (in < bestIn) { bestIn = in; best = l; }
                 }
                 placed[best] = true; pos[best] = n; order[(size_t) n] = (std::int8_t) best;
             }
-            for (int k = 0; k < kTies; ++k) if (tie[(size_t) k].used()) loop[(size_t) k] = pos[tie[(size_t) k].from] > pos[tie[(size_t) k].to];
+            for (int k = 0; k < kTies; ++k) if (inside (tie[(size_t) k])) loop[(size_t) k] = pos[tie[(size_t) k].from] > pos[tie[(size_t) k].to];
         }
         bool same (const Schedule& o, int k) const
         {

@@ -15,8 +15,8 @@ namespace cnc::ui
     inline float dimmed() { return &T() == &kDark ? 0.42f : 0.66f; }                       // the strength of a disabled control; on parchment it needs more to stay readable
     Col inkOn (Col fill);                                                                  // the text colour that reads on a filled button, tab or cell
     inline Col col (std::uint32_t rgb, float a = 1) { return Col ((juce::uint8) (rgb >> 16), (juce::uint8) (rgb >> 8), (juce::uint8) rgb, a); }
-    inline Col slotCol (int l, float a = 1) { return col (kDark.slot[l & 7], a); }         // inside displays
-    inline Col slotPage (int l, float a = 1) { return col (T().slot[l & 7], a); }          // on the page
+    inline Col slotCol (int l, float a = 1) { return col (l == kInput ? kDark.input : kDark.slot[l & 7], a); }         // inside displays
+    inline Col slotPage (int l, float a = 1) { return col (l == kInput ? T().input : T().slot[l & 7], a); }          // on the page
     Col srcCol (int source, bool page = true);                                             // a modulator's family colour
     Str srcName (int source); Str srcShort (int source);
     juce::Font plex (float px, int weight = 0);                                            // 0 regular, 1 medium, 2 semibold; px = em size
@@ -40,6 +40,7 @@ namespace cnc::ui
 
     // the picture of an envelope set by dials: a width for each stage (longer times wider, not to scale), the engine's own bends
     struct EnvPic { EnvSet e; R r; std::array<float, 7> x {}; EnvPic (const EnvSet&, R); float y (float stage) const; P2 at (float stage) const; juce::Path path() const; P2 dot (const View::Cursor&) const; };
+    constexpr float kCellStep = kFxBuild ? 140.9f : 158.5f, kCell = kCellStep - 4;         // the strip of layers on SPIRITS: eight, or nine with the Input
     struct Host;
     EnvSet envOf (Host&, int e, int layer);                                                // e 0 = the layer's amp, 1..3 = ENV 2..4
 
@@ -73,10 +74,22 @@ namespace cnc::ui
         template <class F> void edit (F&& f) { p.edit (std::forward<F> (f)); }
         void change (int c, float v) { p.change (c, v); }
         void remake() { rebuild = true; }                                                   // panels build themselves again at the next tick
-        void look (int l, int t) { layer = l; tie = t; p.engine().show (l, t); remake(); }
-        int engineOf (int l) const { return geti (layerS (l, sEngine)); }
+        // a node: one of the eight layers, or in Conclave FX the Input (kInput) after them
+        bool onInput = false; void lookInput() { onInput = true; remake(); }                // SPIRITS shows the Input in place of a layer
+        static bool isInput (int l) { return l == kInput; } static Str num (int l) { return isInput (l) ? Str ("In") : Str (l + 1); }
+        static Str named (int l, const Str& n) { return isInput (l) ? Str ("Input") : Str (l + 1) + " " + n; } Str nodeName (int l) const { return named (l, layerName (l)); }
+        static int muteOf (int l)
+        {
+#if CONCLAVE_FX
+            if (isInput (l)) return pInMute;
+#endif
+            return layerP (l, lMute);
+        }
+        float level (int l) const { return isInput (l) ? v.inputLevel : v.layerLevel[(size_t) l]; }
+        void look (int l, int t) { if (l != layer || t == tie) onInput = false; layer = l; tie = t; p.engine().show (l, t); remake(); }
+        int engineOf (int l) const { return isInput (l) ? 0 : geti (layerS (l, sEngine)); }
         int mode (int l) const { const int e = engineOf (l); return e == eStrings || e == eBreath || e == eLegion ? geti (layerS (l, sOpt)) : 0; }
-        Str layerName (int l) const { return names::engine[juce::jlimit (0, (int) eEmpty, engineOf (l))]; }
+        Str layerName (int l) const { return isInput (l) ? Str ("Input") : names::engine[juce::jlimit (0, (int) eEmpty, engineOf (l))]; }
         bool connect (int source, int dest, float amount = 35);                            // a new matrix row; false when all 64 are used
         void setEngine (int l, int e);
         int newTie (int from, int to, int kind);                                           // with the kind's own start values; -1 when full
@@ -231,6 +244,9 @@ namespace cnc::ui
     };
     std::unique_ptr<Page> makeSpirits (Host&); std::unique_ptr<Page> makeTies (Host&); std::unique_ptr<Page> makeCrypt (Host&); std::unique_ptr<Page> makeForces (Host&); std::unique_ptr<Page> makeRites (Host&); std::unique_ptr<Page> makeGrimoire (Host&);
 
+#if CONCLAVE_FX
+    std::vector<Panel::Tab> inputTabs (Host&); void inputPanel (Panel&, int tab);           // the track's input on SPIRITS (PageInput.cpp)
+#endif
     // shared pieces: the three (or six) tabs at the foot, the mix pad, one modulator's picture
     Panel& footBar (Page&, R, int openTab, bool six);
     void drawSource (G&, R, Host&, int source, Col, bool live);                             // a small picture of a modulator's shape and where it is

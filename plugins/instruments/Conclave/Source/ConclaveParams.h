@@ -96,7 +96,13 @@ namespace cnc
     constexpr int pMain = pLfos + 6 * kLfoP, pCeiling = pMain + 1;
     constexpr int pTies = pCeiling + 1;
     constexpr int pRows = pTies + kTies * kTieP;   // matrix amounts
+#if CONCLAVE_FX
+    constexpr int pInput = pRows + kRows;          // the effect's own, after everything the two share: the instrument skips them by their ids
+    enum { pInLevel = pInput, pInPan, pInFilter, pInMute, pInSolo, pInTrig, pInThresh, pInHold, pInMix, kInputEnd };
+    constexpr int kNumParams = kInputEnd;
+#else
     constexpr int kNumParams = pRows + kRows;
+#endif
 
     constexpr int layerP (int l, int p) { return pLayers + l * kLayerP + p; }
     constexpr int filterP (int f, int p) { return pFilters + f * kFilterP + p; }
@@ -134,7 +140,13 @@ namespace cnc
     constexpr int sFx = sTies + kTies * kTieS;
     constexpr int sEqType = sFx + kFx * kFxS;               // 8 bands: type; then 8: channel (L R, Mid, Side)
     constexpr int sGlobal = sEqType + 16;
+#if CONCLAVE_FX
+    enum InputS { iNote, iPitch, iVel, iAzimuth, iDistance, iWidth, iLfe, kInputS };
+    constexpr int sInput = sGlobal + kGlobal, kNumControls = sInput + kInputS;
+    constexpr int inputS (int s) { return sInput + s; }
+#else
     constexpr int kNumControls = sGlobal + kGlobal;
+#endif
     constexpr int kNumSoft = kNumControls - kNumParams;
 
     constexpr int layerS (int l, int s) { return sLayers + l * kLayerS + s; }

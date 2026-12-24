@@ -22,12 +22,18 @@ struct ConclaveTraits
 {
     using Dsp = cnc::Dsp;
     using View = cnc::View;
-    static constexpr bool isInstrument = true, kLink = true, kSnapToggles = true, kSanitizeInput = true, kAftertouch = true, hasMemory = false;
+#if CONCLAVE_FX
+    static constexpr bool kMidiInput = true;        // an effect that also takes notes (plugins/instruments/ConclaveFX/plugin.cmake)
+#else
+    static constexpr bool isInstrument = true;
+#endif
+    static constexpr bool kLink = true, kSnapToggles = true, kSanitizeInput = true, kAftertouch = true, hasMemory = false;
     static constexpr float kDefaultUiScale = 1.0f;
     static constexpr int kNumParams = cnc::kNumParams, kCeilingParam = cnc::pCeiling;
     static const sk::ParamInfo* params() { return cnc::controls(); }
     static const std::vector<sk::Preset>& presets() { static const std::vector<sk::Preset> p { { "Plain", {} } }; return p; }
-    static const char* name() { return "Conclave"; }
+    static const char* name() { return cnc::kFxBuild ? "ConclaveFX" : "Conclave"; }
+    static const char* oldName() { return cnc::kFxBuild ? "Conclave" : "ConclaveFX"; }      // the other of the two: each opens the other's projects and presets. What only the effect has is skipped by the instrument
     static double tailSeconds() { return 30.0; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
 };
@@ -114,6 +120,17 @@ public:
     double tempo() const { return bpm.load(); }
     Str takeMessage() { const juce::ScopedLock sl (guard); return std::exchange (message, Str()); }   // for the status line
     int generation() const { return gen.load(); }   // goes up when undo, a preset or the project replaced everything: build the pages again
+#if CONCLAVE_FX
+    // ---- the track's input, the last half minute always kept, for the engines that play a sound
+    static constexpr int kTapeSeconds = 30;
+    double tapeSeconds() const { return tapeSr > 0 ? (double) juce::jmin ((std::int64_t) tape[0].size(), tapeAt.load()) / tapeSr : 0; }
+    void startTake() { takeFrom = tapeAt.load(); }
+    double takeSeconds() const { return takeFrom < 0 || tapeSr <= 0 ? -1 : (double) (tapeAt.load() - takeFrom) / tapeSr; }       // -1 = not recording
+    bool endTake (int layer) { const auto a = std::exchange (takeFrom, (std::int64_t) -1); return a >= 0 && keepInput (a, layer); }
+    bool keepLast (double seconds, int layer) { return keepInput (tapeAt.load() - (std::int64_t) (seconds * tapeSr), layer); }
+    void copyTape (float* peaks, int n, double seconds) const;                                 // the loudest of n equal stretches, to draw
+#endif
+    juce::File userPresetFolder() const override;                                              // one folder for the instrument and the effect
     juce::MidiKeyboardState keys;               // notes from the window's keyboard
 
     void prepareToPlay (double sr, int block) override;
@@ -141,6 +158,9 @@ private:
     template <class F> void rewrite (F&& f);    // the same correction in every state that is remembered
     void imported (int, const std::vector<std::uint64_t>&);
 
+#if CONCLAVE_FX
+    std::vector<float> tape[2]; std::atomic<std::int64_t> tapeAt { 0 }; double tapeSr = 0; std::int64_t takeFrom = -1; bool keepInput (std::int64_t from, int layer);
+#endif
     juce::CriticalSection guard;
     cnc::State st; std::atomic<int> gen { 0 }; int stateGen = 0; Shared lastShot; int lastShotGen = -1; Str message;
     std::array<std::shared_ptr<cnc::LayerData>, cnc::kLayers> layerNow {};

@@ -118,7 +118,7 @@ static void misc()
     for (auto m : { sk::OutMode::stereo, sk::OutMode::surround51, sk::OutMode::surround71 })
     {
         Rig r; r.d->factory = &sines; r.engine (0, eIron); r.engine (1, eChoir); r.st.set (filterS (0, gOn), 1); r.st.set (layerS (0, sAzimuth), -110); r.st.set (layerS (0, sWidth), 0); r.st.set (layerS (1, sAzimuth), 0); r.st.set (layerS (1, sWidth), 0); r.st.set (layerS (1, sLfe), 0); r.h[(size_t) pCeiling] = -6; r.h[(size_t) pMain] = 12;
-        r.d->setOutput (m, 0); r.prepare(); r.d->setOutput (m, 0); r.d->service(); r.on (36); r.on (43); r.on (48); r.run (48000); double mx = 0; for (double x : r.last) mx = std::max (mx, x); CHECK (mx <= dbGain (-6) + 1e-9 && mx > 0.4, "ceiling: %.4f", mx);
+        r.d->setOutput (m, 0.3); r.prepare(); r.d->setOutput (m, 0.3); r.d->service(); r.on (36); r.on (43); r.on (48); r.run (48000); double mx = 0; for (double x : r.last) mx = std::max (mx, x); CHECK (mx <= dbGain (-6) + 1e-9 && mx > 0.4, "ceiling: %.4f", mx);
         std::printf ("  out %d:", (int) m); for (double x : r.last) std::printf (" %.3f", x); std::printf ("\n"); if (m == sk::OutMode::surround71) CHECK (r.last[4] > 0.05 && r.last[2] > 0.05 && r.last[3] > 0.01 && r.last[5] < 0.01, "placement");
     }
     {

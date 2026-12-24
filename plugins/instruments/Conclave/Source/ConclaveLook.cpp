@@ -189,7 +189,7 @@ namespace cnc::ui
         if (t < 0 || a == b) { status = "All 16 ties are in use."; return -1; }
         edit ([&] (State& s) { auto& x = s.tie[(size_t) t]; x.from = (std::int8_t) a; x.to = (std::int8_t) b; x.kind = (std::int8_t) kind; for (int k = 0; k < kTieS; ++k) s.set (tieS (t, k), control (tieS (t, k)).def); });
         born[(size_t) t] = nowMs(); for (int k : { yAmount, yTone }) change (tieP (t, k), control (tieP (t, k)).def); setTieKind (t, kind); change (tieP (t, yOn), 1); look (layer, t);
-        status = "Tie " + Str (t + 1) + ": " + Str (a + 1) + " " + layerName (a) + " to " + Str (b + 1) + " " + layerName (b) + "."; return t;
+        status = "Tie " + Str (t + 1) + ": " + nodeName (a) + " to " + nodeName (b) + "."; return t;
     }
     void Host::setTieKind (int t, int kind)
     {

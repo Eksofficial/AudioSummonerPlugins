@@ -18,6 +18,8 @@ The full brief is `docs/conclave/BRIEF.txt` (sections by number); drawing coordi
 | `ConclaveFilters.h`, `ConclaveMod.h`, `ConclavePlay.h`, `ConclaveFx.h` | filters, modulators and matrix, players, effects |
 | `ConclaveProcessor.h/.cpp`, `ConclaveStore.h` | traits, sounds, undo, presets, state |
 | `ConclaveLook.h`, `ConclaveEditor.h/.cpp`, `Page*.h/.cpp` | shared controls; the window; one pair per page |
+| `ConclaveInput.h`, `PageInput.cpp` | Conclave FX only: the track as a ninth layer; its panel |
+| `PageSurround.cpp` | the Surround panel |
 | `ConclavePresets.h` | factory presets as data |
 
 The shared headers (first four rows) change only through the lead. Ask, do not edit.
@@ -148,6 +150,21 @@ Conclave is a sound design tool first. In 1.0:
 - Gold: an engraved double ring with fine ticks behind the ties, small corner marks on panels, a double hairline under the header. It never moves.
 - Light theme: parchment page and panels; displays stay dark (`kLight.inset`) and use the dark theme's text and colours inside.
 - Nothing else in sections 9 to 11 changes: 1280 x 820, tabs, sizes, states, keyboard use, motion that only shows real values, no figures or cartoons.
+
+## Surround
+Stereo, 5.1 (sides at 110) and 7.1 (30, 90, 145), set by the host. Each layer has Angle, Distance and Width (`sAzimuth`, `sDistance`, `sWidth`), which matrix rows
+and gesture lanes can move; Angle wraps at 180. The panner is Conclave's own (constant power, `point()` in `ConclaveDsp.h`), because the kit's puts the rears at 150.
+- With Follow mix pad, a layer's angle and distance come from the pad, and Angle is added to it. Far is duller takes highs off beyond 2 m.
+- The LFE holds only what a layer sends with To LFE, scaled by the kit's LFE Send (30 % = as set, 0 = off). The kit's own low send is not used.
+
+## Conclave FX
+`plugins/instruments/ConclaveFX/plugin.cmake` builds the same source with `CONCLAVE_FX=1` (`kFxBuild`, `kNodes` = 9, `kInput` = 8). A change to the source bumps both VERSION files.
+- FX-only controls stand after all shared ones and are saved by id, so the instrument skips them and any tie that ends at the Input. Each plugin opens the other's
+  projects, and both use the preset folder `Conclave`.
+- The Input joins after the gesture's gate, stutter and the effects: only Main and the limiter follow it. Ties to it are on time; ties from it are one block (32 samples) late.
+- "Picked up" before the amp is the raw track; the other two choices are after its level and pan.
+- The trigger listens for 1.5 ms before it plays a set note, and for 16 to 45 ms when it follows the pitch.
+- The last 30 s are always kept. A take is written to Documents/Conclave/Takes as a WAV and loaded like any other sound.
 
 ## Tests
 `plugins/instruments/Conclave/tests/`, one program per module, each under about a minute. Compile:

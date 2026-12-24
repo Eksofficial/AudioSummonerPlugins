@@ -194,16 +194,44 @@ namespace cnc
         // sound of the previous, this and the next block: 0..31, 32..63, 64..95
         enum { kLen = 3 * kBlock };
         struct Bus { float l[kLen] = {}, r[kLen] = {}; bool any = false; };
+        #if CONCLAVE_FX
+        Bus input[2]; std::array<bool, kLayers> toInput {};         // the track's sound as it came in, and after its level and pan; the layers that a tie takes to it
+        const Bus& inputAt (int pick) const { return input[pick > 0 ? 1 : 0]; }
+#endif
         Bus sumFx, sumDir, fx[kLayers], dir[kLayers], key[kLayers], all[kLayers][3], newOne[kLayers][3];
         TieIn in; std::array<int, kLayers> turn {};     // notes each layer has started since restart()
         std::uint32_t bad = 0;                          // blocks thrown away because they were not finite
         static void shift (Bus& b) { if (! b.any) return; bool some = false; for (int i = 0; i < 2 * kBlock; ++i) { b.l[i] = b.l[i + kBlock]; b.r[i] = b.r[i + kBlock]; some = some || b.l[i] != 0 || b.r[i] != 0; } for (int i = 2 * kBlock; i < kLen; ++i) b.l[i] = b.r[i] = 0; b.any = some; }
-        template <class F> void buses (F&& f) { f (sumFx); f (sumDir); for (int l = 0; l < kLayers; ++l) { f (fx[l]); f (dir[l]); f (key[l]); for (int p = 0; p < 3; ++p) { f (all[l][p]); f (newOne[l][p]); } } }
+        template <class F> void buses (F&& f) {
+#if CONCLAVE_FX
+            f (input[0]); f (input[1]);
+#endif
+            f (sumFx); f (sumDir); for (int l = 0; l < kLayers; ++l) { f (fx[l]); f (dir[l]); f (key[l]); for (int p = 0; p < 3; ++p) { f (all[l][p]); f (newOne[l][p]); } } }
         void nextBlock() { buses ([] (Bus& b) { shift (b); }); }
         void clear() { buses ([] (Bus& b) { b = Bus {}; }); }
         static void add (Bus& b, int at, const float* l, const float* r) { float* x = b.l + kBlock + at; float* y = b.r + kBlock + at; for (int i = 0; i < kBlock; ++i) { x[i] += l[i]; y[i] += r[i]; } b.any = true; }
     };
 
+    // one tie's controls in plain units. v: any control's value now
+    template <class V> TieCtl readTie (V&& v, int k, int kind, float vel)
+    {
+            TieCtl c;
+            c.amount = v (tieP (k, yAmount)) * 0.01f * (1 - v (tieS (k, zVel)) * 0.01f * (1 - vel));
+            c.tone = v (tieP (k, yTone)); c.d3 = tieDialValue (kind, 0, v (tieP (k, yThresh))); c.d4 = tieDialValue (kind, 1, v (tieS (k, zDial4)));
+            c.attack = v (tieS (k, zAttack)); c.hold = v (tieS (k, zHold)); c.release = v (tieS (k, zRelease));
+            const float b = v (tieS (k, zBefore)), a = v (tieS (k, zAfter)); c.before = b == 0 ? 1.0f : dbGain (b); c.after = a == 0 ? 1.0f : dbGain (a);
+            c.own = v (tieS (k, zOwn)) * 0.01f; c.width = v (tieS (k, zWidth)) * 0.01f; c.lowCut = v (tieS (k, zLowCut)); c.delay = v (tieS (k, zDelay)); c.mid = v (tieS (k, zStereo)) > 0.5f;
+            return c;
+    }
+
+#if CONCLAVE_FX
+    // Duck where one end is the Input: worked out at its full amount and mixed in by the fade. At a slope of 20 : 1 the amount alone, faded, jumps at its first step
+    inline void duckFaded (TieState& t, float* l, float* r)
+    {
+        alignas (32) float a[kBlock], b[kBlock]; for (int i = 0; i < kBlock; ++i) { a[i] = l[i]; b[i] = r[i]; t.am[i] = t.smooth; }
+        t.duck (a, b); for (int i = 0; i < kBlock; ++i) { const float q = t.fade0 + (t.fade - t.fade0) * (float) (i + 1) / kBlock; l[i] += (a[i] - l[i]) * q; r[i] += (b[i] - r[i]) * q; }
+    }
+#endif
     //==========================================================================
     struct Voice
     {
@@ -340,16 +368,7 @@ namespace cnc
         }
         static float uniPos (int u, int n) { return n < 2 ? 0.0f : -1 + 2 * (float) u / (float) (n - 1); }
 
-        TieCtl tieCtl (int k, int kind, const Shared&) const
-        {
-            auto v = [this] (int c) { return mod.value (c); }; TieCtl c;
-            c.amount = v (tieP (k, yAmount)) * 0.01f * (1 - v (tieS (k, zVel)) * 0.01f * (1 - vel));
-            c.tone = v (tieP (k, yTone)); c.d3 = tieDialValue (kind, 0, v (tieP (k, yThresh))); c.d4 = tieDialValue (kind, 1, v (tieS (k, zDial4)));
-            c.attack = v (tieS (k, zAttack)); c.hold = v (tieS (k, zHold)); c.release = v (tieS (k, zRelease));
-            const float b = v (tieS (k, zBefore)), a = v (tieS (k, zAfter)); c.before = b == 0 ? 1.0f : dbGain (b); c.after = a == 0 ? 1.0f : dbGain (a);
-            c.own = v (tieS (k, zOwn)) * 0.01f; c.width = v (tieS (k, zWidth)) * 0.01f; c.lowCut = v (tieS (k, zLowCut)); c.delay = v (tieS (k, zDelay)); c.mid = v (tieS (k, zStereo)) > 0.5f;
-            return c;
-        }
+        TieCtl tieCtl (int k, int kind, const Shared&) const { return readTie ([this] (int c) { return mod.value (c); }, k, kind, vel); }
 
         void filterSets (const Shared& s, Filters::Set* f) const
         {
@@ -420,11 +439,14 @@ namespace cnc
             bool drives[kLayers] = {}, pushed[kLayers] = {}, tiedTo[kLayers] = {}; float want[kTies] = {};
             for (int k = 0; k < kTies; ++k)
             {
-                const auto& t = sch.tie[(size_t) k]; if (! t.used()) continue;
+                const auto& t = sch.tie[(size_t) k]; if (! t.used() || t.to >= kLayers) continue;
                 tiedTo[t.to] = true; want[k] = s.host[tieP (k, yOn)] > 0.5f && st.get (tieS (k, zMute)) < 0.5f && ! (changed && ! sch.same (*s.sch, k)) ? 1.0f : 0.0f;
-                if (want[k] > 0 || tie[k].fade > 0) { drives[t.from] = true; if (t.kind == tStrike || t.kind == tExcite) pushed[t.to] = true; }
+                if (want[k] > 0 || tie[k].fade > 0) { if (t.from < kLayers) drives[t.from] = true; if (t.kind == tStrike || t.kind == tExcite) pushed[t.to] = true; }
             }
 
+#if CONCLAVE_FX
+            for (int l = 0; l < kLayers; ++l) drives[l] = drives[l] || s.toInput[(size_t) l];
+#endif
             for (int k = 0; k < kTies; ++k) tie[k].ran = false;
             padBlock (s, v);
             fadeNow (s);
@@ -470,11 +492,15 @@ namespace cnc
                     const TieCtl c = tieCtl (k, t.kind, s);
                     if (c.delay > 0.01f && tie[k].dly == nullptr) { const bool first = tie[k].fresh; if (s.lines.lend (tie[k]) && ! first) tie[k].delayNow = 0; }
                     const int pick = std::max (0, std::min (2, (int) (st.get (tieS (k, zPick)) + 0.5f))), notes = (int) (st.get (tieS (k, zNotes)) + 0.5f);
-                    const auto& from = layer[(size_t) t.from]; const float* sl; const float* sr;
+                    const auto& from = layer[(size_t) (t.from < kLayers ? t.from : 0)]; const float* sl; const float* sr;
+#if CONCLAVE_FX
+                    if (t.from == kInput) { const auto& b = s.inputAt (pick); sl = b.l + at; sr = b.r + at; }       // 32 samples late: a note runs ahead of the input
+                    else
+#endif
                     if (notes > 0) { const auto& b = notes == 1 ? s.all[t.from][pick] : s.newOne[t.from][pick]; sl = b.l + at; sr = b.r + at; }
                     else { const auto& b = pick == 0 ? from.pre : pick == 2 && ((ownFilter >> t.from) & 1) ? from.filt : from.post; sl = b[0]; sr = b[1]; }
                     tie[k].drive (sl, sr, c, want[k], starting, sch.loop[(size_t) k], s.fadeStep);
-                    tie[k].before (t.kind, y.accepts, in, from.hz, y.hz, y.engine == eIron ? kRingIron : y.engine == eStrings ? kRingStrings : 0.0f);
+                    tie[k].before (t.kind, y.accepts, in, t.from < kLayers ? from.hz : 110.0f, y.hz, y.engine == eIron ? kRingIron : y.engine == eStrings ? kRingStrings : 0.0f);
                 }
 
                 // ---- the engine
@@ -484,6 +510,9 @@ namespace cnc
                 if (tiedTo[l]) for (int q = 0; q < kTieKinds; ++q) for (int k = 0; k < kTies; ++k)
                 {
                     const auto& t = sch.tie[(size_t) k]; if (! t.used() || t.to != l || t.kind != kTieAfter[q] || ! tie[k].ran) continue;
+#if CONCLAVE_FX
+                    if (t.from == kInput && t.kind == tDuck) duckFaded (tie[k], y.pre[0], y.pre[1]); else
+#endif
                     tie[k].after (t.kind, y.accepts, y.engine == eIron, y.sp[0], y.pre[0], y.pre[1], y.hz);
                     if (want[k] <= 0 && tie[k].fade <= 0) { s.lines.giveBack (tie[k]); const auto h = tie[k].hits; const auto f = tie[k].flow; tie[k].start (t.kind); tie[k].hits = h; tie[k].flow = f; }
                 }
@@ -700,8 +729,8 @@ namespace cnc
 
         void tieWaves (const Layer& y)
         {
-            const auto& t = sch.tie[(size_t) tieShown]; const auto& f = layer[(size_t) t.from];
-            for (int i = 0; i < kBlock; i += 4) { tieWave[0][tieWaveAt] = 0.5f * (f.post[0][i] + f.post[1][i]); tieWave[1][tieWaveAt] = tie[tieShown].M[i]; tieWave[2][tieWaveAt] = 0.5f * (y.pre[0][i] + y.pre[1][i]); tieWaveAt = (tieWaveAt + 1) & 255; }
+            const auto& t = sch.tie[(size_t) tieShown]; const auto& f = layer[(size_t) (t.from < kLayers ? t.from : 0)];
+            for (int i = 0; i < kBlock; i += 4) { tieWave[0][tieWaveAt] = t.from < kLayers ? 0.5f * (f.post[0][i] + f.post[1][i]) : tie[tieShown].M[i]; tieWave[1][tieWaveAt] = tie[tieShown].M[i]; tieWave[2][tieWaveAt] = 0.5f * (y.pre[0][i] + y.pre[1][i]); tieWaveAt = (tieWaveAt + 1) & 255; }
         }
     };
 }

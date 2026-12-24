@@ -16,6 +16,9 @@
 #include "ConclavePlay.h"
 #include "ConclaveFx.h"
 #include "SkSpatial.h"
+#if CONCLAVE_FX
+ #include "ConclaveInput.h"
+#endif
 #include <chrono>
 #include <list>
 
@@ -113,6 +116,9 @@ namespace cnc
             }
             s.lines.prepare (sr); s.mod.prepare (sr); players.prepare (sr); gestures.prepare (sr); s.gest = &gestures; fx.prepare (sr); stutter.prepare (sr); spatial.prepare (sr);
             limiter.prepare (sr, 1.5, 80.0, true);
+#if CONCLAVE_FX
+            input.prepare (sr); mixK = 1 - std::exp (-1 / (0.01 * sr));
+#endif
             spec.assign (2048, 0.0f); for (int i = 0; i < 1024; ++i) { cosT[(size_t) i] = (float) std::cos (6.283185307 * i / 2048); sinT[(size_t) i] = (float) std::sin (6.283185307 * i / 2048); }
             prepared = true; for (int e = 0; e < kEngines; ++e) s.pool.grow (e, 2);
             service(); restart();
@@ -161,6 +167,9 @@ namespace cnc
         {
             take(); killAll(); s.clear(); s.mod.restart(); players.reset(); gestures.reset(); fx.seed (seed); fx.reset(); stutter.reset(); spatial.reset(); limiter.reset();
             for (auto& o : outFifo) o.fill (0.0); for (auto& f : lfeZ) f = 0; for (auto& l : place) l = Place {};
+#if CONCLAVE_FX
+            input.reset(); for (auto& d : dry) d.fill (0); dryAt = 0; mixNow = mixTo = hostNow[(size_t) pInMix] * 0.01;
+#endif
             pos = 0; noteCount = 0; order = 0; lastPitch = -1; spreadSide = 1; ppqNow = 0; ppqBlock = 0; playing = playBlock = false; bpmHost = 120; freeBeats = 0; nHeld = 0; nEv = 0; flooded = false;
             for (int c = 0; c < 17; ++c) bendRaw[c] = 0;
             for (auto& k : sustain) k = false; for (auto& c : pedal) c.fill (false); for (auto& k : keys) k = 0;
@@ -169,7 +178,7 @@ namespace cnc
             mpeSetup();
         }
         void setParams (const float* p) { std::memcpy (hostNow.data(), p, sizeof (float) * (size_t) kNumParams); }
-        void setOutput (sk::OutMode m, double lfeAmount) { if (m != spatial.mode()) { spatial.setMode (m); for (auto& l : place) l = Place {}; } spatial.setLfe (lfeAmount); box->surround.store (! spatial.stereo(), std::memory_order_relaxed); }
+        void setOutput (sk::OutMode m, double lfeAmount) { if (m != spatial.mode()) { spatial.setMode (m); for (auto& l : place) l = Place {}; } lfeTrim = (float) lfeAmount * (1 / 0.3f); box->surround.store (! spatial.stereo(), std::memory_order_relaxed); }
         void setTransport (double bpm, double ppq, bool play)
         {
             bpmHost = bpm > 1 && bpm < 2000 ? bpm : 120;
@@ -191,10 +200,23 @@ namespace cnc
         bool gestureRunning() const { return gestures.running(); }
         void show (int layer, int tie) { shownLayer.store (layer, std::memory_order_relaxed); shownTie.store (tie, std::memory_order_relaxed); }      // any thread: what the window looks at
 
+#if CONCLAVE_FX
+        static constexpr bool kMonoAsStereo = true;
+        void process (double l, double r, double* out) { const double in[8] = { l, r }; processMulti (in, 2, out); }
+        void processMulti (const double* in, int n, double* out)    // kit order: L R C LFE Ls Rs Lsr Rsr
+        {
+            if (pos == 0) { ppqBlock = ppqNow; playBlock = playing; bpmBlock = bpmHost; inputN = std::max (1, std::min (8, n)); }
+            for (int c = 0; c < 8; ++c) input.raw[c][pos] = c < n && std::isfinite (in[c]) ? in[c] : 0.0; if (n == 1) input.raw[1][pos] = input.raw[0][pos];
+            const auto& o = outFifo[(size_t) pos]; for (int c = 0; c < 8; ++c) out[c] = o[(size_t) c];
+            // Mix: the input as it came, late by exactly what is reported
+            const int late = getLatencySamples(); auto& d = dry[(size_t) dryAt]; for (int c = 0; c < 8; ++c) d[(size_t) c] = input.raw[c][pos]; const auto& w = dry[(size_t) ((dryAt - late) & 1023)]; dryAt = (dryAt + 1) & 1023;
+            mixNow += (mixTo - mixNow) * mixK; if (std::fabs (mixTo - mixNow) < 1e-5) mixNow = mixTo; if (mixNow < 1) for (int c = 0; c < 8; ++c) out[c] = w[(size_t) c] + (out[c] - w[(size_t) c]) * mixNow;
+#else
         void process (double, double, double* out)
         {
             if (pos == 0) { ppqBlock = ppqNow; playBlock = playing; bpmBlock = bpmHost; }
             const auto& o = outFifo[(size_t) pos]; for (int c = 0; c < 8; ++c) out[c] = o[(size_t) c];
+#endif
             if (playing) ppqNow += bpmHost / (60 * sr);
             if (++pos >= kBlock) { pos = 0; block(); }
         }
@@ -224,8 +246,17 @@ namespace cnc
                 const auto& x = q->tie[k]; if (q != tieFrom) hitBase[(size_t) k] = t.hits; t.drive = x.fade > 0 ? x.level : 0; t.flow = x.flow; t.hits = hitBase[(size_t) k] + x.hits;
             }
             tieFrom = q;
+            v.outputs = spatial.outputs(); for (int c = 0; c < 8; ++c) v.speaker[(size_t) c] = speaker[c]; for (int l = 0; l < kLayers; ++l) { v.spot[(size_t) l] = spotOf (l); v.spot[(size_t) l].level = v.layerLevel[(size_t) l]; }
+#if CONCLAVE_FX
+            v.inputLevel = input.level; v.inputRaw = input.rawPeak; for (int i = 0; i < 96; ++i) v.inputWave[(size_t) i] = input.wave[(input.waveAt + i) % 96];
+            v.spot[kLayers] = { val (inputS (iAzimuth)), val (inputS (iDistance)), val (inputS (iWidth)), input.level };
+            for (int k = 0; k < kTies; ++k) if (input.now[(size_t) k].to == kInput) { auto& t = v.tie[(size_t) k]; const auto& x = input.unit (k, 0); t.drive = x.fade > 0 ? x.level : 0; t.flow = x.flow; t.hits = x.hits; }
+#endif
             if (q) { v.padX = q->padX; v.padY = q->padY; v.padPhase = q->padPh; q->mod.fillView (v); for (int w = 0; w < 3; ++w) for (int i = 0; i < 256; ++i) v.tieWave[(size_t) w][(size_t) i] = q->tieWave[w][(q->tieWaveAt + i) & 255]; }
             else { v.padX = hostBlock[(size_t) pPadX]; v.padY = hostBlock[(size_t) pPadY]; for (auto& w : v.tieWave) w.fill (0); }
+#if CONCLAVE_FX
+            if (input.now[(size_t) v.tieShown].to == kInput) for (int w = 0; w < 3; ++w) for (int i = 0; i < 256; ++i) v.tieWave[(size_t) w][(size_t) i] = input.tieWave[w][(input.tieAt + i) & 255];
+#endif
             if (heavy)
             {
                 float hz[128]; for (int i = 0; i < 128; ++i) hz[i] = 20 * std::pow (1000.0f, (float) i / 127);
@@ -262,8 +293,11 @@ namespace cnc
         double ppqNow = 0, ppqBlock = 0, bpmHost = 120, bpmBlock = 120, freeBeats = 0; bool playing = false, playBlock = false;
         float bendRaw[17] = {}; std::array<bool, 17> sustain {}; std::array<std::array<bool, 128>, 17> pedal {}; std::array<std::uint8_t, 128> keys {};
         struct Key { int note, ch; float vel; std::uint8_t mask; }; std::array<Key, 64> heldKeys {}; int nHeld = 0;     // Mono and Legato: what is down, oldest first
-        float mainG = -1; float lfeZ[2] = {}; float cpu = 0, relief = 0; int wideFor = 0;
-        struct Place { bool fresh = true; sk::Pan l, r; float gain = 1, lpL = 0, lpR = 0, lpK = 1, lfe = 0, dL = 0, dR = 0; }; std::array<Place, kLayers> place {};
+        float mainG = -1; float lfeZ[4] = {}, lfeTrim = 1; float speaker[8] = {}; float cpu = 0, relief = 0; int wideFor = 0;
+        struct Place { bool fresh = true; sk::Pan l, r; float gain = 1, lpL = 0, lpR = 0, lpK = 1, lfe = 0, dL = 0, dR = 0, g0 = 1, k0 = 1, f0 = 0; sk::Pan l0, r0; }; std::array<Place, kNodes> place {};
+#if CONCLAVE_FX
+        InputLayer input; int inputN = 2; std::array<std::array<double, 8>, 1024> dry {}; int dryAt = 0; double mixNow = 1, mixTo = 1, mixK = 0.002;
+#endif
         std::vector<float> spec; int specAt = 0; std::array<float, 1024> cosT {}, sinT {};
         std::atomic<int> shownLayer { 0 }, shownTie { 0 }; const Voice* tieFrom = nullptr; std::array<std::uint32_t, kTies> hitBase {};
 
@@ -442,16 +476,32 @@ namespace cnc
             }
             bool solo = false; for (int l = 0; l < kLayers; ++l) solo = solo || hostBlock[(size_t) layerP (l, lSolo)] > 0.5f;
             for (int l = 0; l < kLayers; ++l) s.mute[(size_t) l] = hostBlock[(size_t) layerP (l, lMute)] > 0.5f || (solo && hostBlock[(size_t) layerP (l, lSolo)] <= 0.5f);
+#if CONCLAVE_FX
+            solo = solo || hostBlock[pInSolo] > 0.5f; if (hostBlock[pInSolo] > 0.5f) for (int l = 0; l < kLayers; ++l) s.mute[(size_t) l] = s.mute[(size_t) l] || hostBlock[(size_t) layerP (l, lSolo)] <= 0.5f;
+            const bool inMute = hostBlock[pInMute] > 0.5f || (solo && hostBlock[pInSolo] <= 0.5f); mixTo = hostBlock[pInMix] * 0.01;
+#endif
             const bool ownTempo = st.get (glob (uTempoOwn)) > 0.5f; const double bpm = ownTempo ? st.get (glob (uTempo)) : bpmBlock, beats = kBlock * bpm / (60 * sr);
             const double ppq = ownTempo ? freeBeats : ppqBlock; freeBeats += beats;
             s.bpm = bpm; s.pathBeats = (float) ((int) (st.get (glob (uPadStart)) + 0.5f) == 0 && (playBlock || ownTempo) ? ppq : freeBeats);
             s.mod.setTransport (bpm, ppq, playBlock || ownTempo); mpeSetup();
             for (auto& w : s.wantAll) w = false;
-            for (int k = 0; k < kTies; ++k) { const auto& t = s.sch->tie[(size_t) k]; if (t.used() && st.get (tieS (k, zNotes)) > 0.5f) s.wantAll[t.from] = true; }
+            for (int k = 0; k < kTies; ++k) { const auto& t = s.sch->tie[(size_t) k]; if (t.used() && t.from < kLayers && (t.to >= kLayers || st.get (tieS (k, zNotes)) > 0.5f)) s.wantAll[t.from] = true; }
+#if CONCLAVE_FX
+            for (auto& w : s.toInput) w = false;
+            for (int k = 0; k < kTies; ++k)
+            {
+                const auto& t = s.sch->tie[(size_t) k]; if (t.to == kInput && t.used() && ((hostBlock[(size_t) tieP (k, yOn)] > 0.5f && st.get (tieS (k, zMute)) < 0.5f) || input.busy (k))) s.toInput[(size_t) t.from] = true;
+                if (input.busy (k)) { const int l = input.now[(size_t) k].from; if (l >= 0 && l < kLayers) s.toInput[(size_t) l] = s.wantAll[l] = true; }       // a tie that was cut is still fading
+            }
+#endif
             for (int l = 0; l < kLayers; ++l) s.mod.layerLevel[l] = 0;
             for (const auto& v : voices) if (v.active) for (int l = 0; l < kLayers; ++l) s.mod.layerLevel[l] = std::max (s.mod.layerLevel[l], v.layer[(size_t) l].level);
             for (int p = kBlock / s.tickSamples; --p >= 0;) { s.mod.tick (st, s.host, s.tickSamples); if (p > 0) s.modMid = s.mod; }
 
+#if CONCLAVE_FX
+            s.nextBlock(); input.channels = inputN < 2 ? 2 : inputN; auto now = [this] (int c) { return val (c); }; input.before (s, now, inMute);
+            { InputLayer::Note tn[8]; const int m = input.listen (s, now, tn); for (int i = 0; i < m && nEv < kEvents; ++i) { int j = nEv++; for (; j > 0 && ev[(size_t) (j - 1)].at > tn[i].at; --j) ev[(size_t) j] = ev[(size_t) (j - 1)]; ev[(size_t) j] = { tn[i].type, 1, tn[i].note, tn[i].vel, tn[i].at }; } }
+#endif
             // ---- the events of the 32 samples just past, through the players
             players.setTransport (bpmBlock, ppqBlock, playBlock);
             for (int i = 0; i < nEv; ++i) feedPlayers (ev[(size_t) i]);
@@ -461,7 +511,8 @@ namespace cnc
             Gestures::Ev ge[Gestures::kEvents]; const int ng = gestures.block (st, out, n, ge);
 
             // ---- notes: every note's next 32 samples start at its own offset
-            s.nextBlock(); int e = 0; bool any = false; for (const auto& v : voices) any = any || v.active;
+            if (! kFxBuild) s.nextBlock();
+            int e = 0; bool any = false; for (const auto& v : voices) any = any || v.active;
             auto starts = [this] { std::uint32_t due = 0; for (const auto& v : voices) if (v.active) due |= 1u << (v.phase & 31); return due; }; std::uint32_t due = starts();        // the offsets at which a note begins its next 32 samples
             if (any || ng > 0)
                 for (int at = 0; at < kBlock; ++at)
@@ -472,6 +523,10 @@ namespace cnc
                 }
             for (auto& v : voices) if (v.active) for (const auto& y : v.layer) insidePeak = std::max (insidePeak, y.level);
 
+#if CONCLAVE_FX
+            input.noteHz = s.newest >= 0 && voices[(size_t) s.newest].active ? voices[(size_t) s.newest].hzAt (s, voices[(size_t) s.newest].keySemis (s)) : input.noteHz;       // Excite and FM on the Input are tuned to the last note
+            input.after (s, now, [this] (int c) { const auto* v = lead(); return v != nullptr && v->mod.moved (c); }, lead() != nullptr ? lead()->vel : 1.0f, std::max (0, std::min (kTies - 1, shownTie.load (std::memory_order_relaxed))));
+#endif
             // ---- placement
             alignas (32) float buf[8][kBlock] {}, dir[8][kBlock] {}; float* ch[8]; for (int c = 0; c < 8; ++c) ch[c] = buf[c];
             const int nch = spatial.outputs(); if (nch > 2) wideFor = (int) (0.02 * sr); else wideFor = std::max (0, wideFor - kBlock); const int wide = nch > 2 || wideFor > 0 ? 8 : 2;      // back in stereo, the other channels run on until the limiter's memory is empty
@@ -480,6 +535,9 @@ namespace cnc
                 for (int i = 0; i < kBlock; ++i) { buf[0][i] = s.sumFx.l[kBlock + i]; buf[1][i] = s.sumFx.r[kBlock + i]; dir[0][i] = s.sumDir.l[kBlock + i]; dir[1][i] = s.sumDir.r[kBlock + i]; }
             }
             else { placeAll (s.fx, buf, true); placeAll (s.dir, dir, false); }
+#if CONCLAVE_FX
+            alignas (32) float live[8][kBlock] {}; placeInput (live, nch);      // past the stutter, the effects and the end of a gesture: only Main and the limiter are after it
+#endif
             stutter.process (ch, nch, stut, nst, st, kBlock);
 
             // ---- effects: host values as the newest note's matrix has them
@@ -495,50 +553,124 @@ namespace cnc
             for (int i = 0; i < kBlock; ++i)
             {
                 const double g = (mainG + (m1 - mainG) * (float) (i + 1) / kBlock) * (gate ? gate[i] : 1.0f); double io[8] {}; for (int c = 0; c < nch; ++c) { const double x = (buf[c][i] + dir[c][i]) * g; io[c] = std::isfinite (x) ? x : 0.0; }
+#if CONCLAVE_FX
+                { const double m = mainG + (m1 - mainG) * (float) (i + 1) / kBlock; for (int c = 0; c < nch; ++c) io[c] += live[c][i] * m; }
+#endif
                 spec[(size_t) specAt] = (float) (0.5 * (io[0] + io[1])); specAt = (specAt + 1) & 2047;
-                limiter.process (io, wide); auto& o = outFifo[(size_t) i]; for (int c = 0; c < 8; ++c) o[(size_t) c] = std::fabs (io[c]) < 1e-15 ? 0.0 : io[c];
+                limiter.process (io, wide); auto& o = outFifo[(size_t) i]; for (int c = 0; c < 8; ++c) { o[(size_t) c] = std::fabs (io[c]) < 1e-15 ? 0.0 : io[c]; speaker[c] = std::max (speaker[c] * 0.9995f, std::fabs ((float) io[c])); }
             }
             mainG = m1;
             const double took = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count(); cpu += ((float) (took * sr / kBlock) - cpu) * 0.01f;
         }
 
-        // surround: every layer's own bus, as two points round its angle; farther is quieter and, if asked, duller
+        const Voice* lead() const { return s.newest >= 0 && voices[(size_t) s.newest].active ? &voices[(size_t) s.newest] : nullptr; }
+        float val (int c) const { const auto* v = lead(); return v != nullptr && v->mod.moved (c) ? v->mod.value (c) : c < kNumParams ? hostBlock[(size_t) c] : s.st->get (c); }       // as the newest note's matrix has it
+
+        // The gains of one point round the listener, equal power between the two speakers next to it. 7.1 here is 30, 90 and 145 degrees (the kit's own has the rears at 150), 5.1 is 30 and 110
+        void point (sk::Pan& p, float deg) const
+        {
+            if (spatial.binaural()) { spatial.place (p, deg * 0.01745329, 0, 1, 0); return; }
+            struct Sp { float at; int v; }; static const Sp five[5] = { {-110,3},{-30,0},{0,2},{30,1},{110,4} }, seven[7] = { {-145,5},{-90,3},{-30,0},{0,2},{30,1},{90,4},{145,6} };
+            const bool big = spatial.channels() == 7; const Sp* q = big ? seven : five; const int n = big ? 7 : 5; for (auto& g : p.g) g = 0; deg -= 360 * std::floor ((deg + 180) / 360);
+            for (int a = 0; a < n; ++a)
+            {
+                const auto& x = q[a]; const auto& y = q[(a + 1) % n]; const float gap = y.at - x.at + (a + 1 == n ? 360.0f : 0.0f); float d = deg - x.at; if (d < 0) d += 360; if (d > gap) continue;
+                const double t = d / gap * 1.5707963267949; p.g[x.v] = d == gap ? 0 : std::cos (t); p.g[y.v] = d == 0 ? 0 : d == gap ? 1 : std::sin (t); return;
+            }
+        }
+        // Left and right as two points, half the width either side. Both what the two share and what they differ in keep the power they have in stereo, so a layer is as loud
+        // anywhere round the circle and at any width; under 30 degrees what differs goes, until at 0 it is one point.
+        void pairOf (sk::Pan& l, sk::Pan& r, float az, float width) const
+        {
+            point (l, az - 0.5f * width); point (r, az + 0.5f * width); const int n = spatial.channels(); double mm = 0, dd = 0; for (int v = 0; v < n; ++v) { const double m = l.g[v] + r.g[v], d = l.g[v] - r.g[v]; mm += m * m; dd += d * d; }
+            const double keep = std::min (1.0f, width / 30), gm = mm > 1e-3 ? std::sqrt (2 / mm) : 1, gd = dd > 1e-9 ? std::sqrt (2 * keep / dd) : 0; if (std::fabs (gm - 1) < 1e-9 && std::fabs (gd - 1) < 1e-9) return;
+            for (int v = 0; v < n; ++v) { const double m = 0.5 * gm * (l.g[v] + r.g[v]), d = 0.5 * gd * (l.g[v] - r.g[v]); l.g[v] = m + d; r.g[v] = m - d; }
+        }
+
+        // one stereo sound into the room: farther is quieter and, if asked, duller. move: the first of a block's calls for this place
+        void placeOne (Place& p, const float* sl, const float* sr2, float az, float di, float width, float lfeDb, bool dull, bool move, float& zl, float& zr, sk::Bus* b, float* low, bool& anyLow)
+        {
+            const int nv = spatial.channels(); sk::Pan tl, tr; pairOf (tl, tr, az, width);
+            const float g = std::pow (2.0f / std::max (1.0f, di), 0.8f), lg = lfeDb <= -59.95f ? 0.0f : dbGain (lfeDb);
+            const float k = dull && di > 2 ? 1 - std::exp (-6.2831853f * (float) std::min (sr * 0.45, 20000 * std::pow (2.0 / di, 1.2)) / (float) sr) : 1.0f;
+            if (p.fresh) { p.l = p.l0 = tl; p.r = p.r0 = tr; p.gain = p.g0 = g; p.lpK = p.k0 = k; p.lfe = p.f0 = lg; p.fresh = false; }
+            else if (move)
+            {
+                const float q = 0.1f; p.l0 = p.l; p.r0 = p.r; p.g0 = p.gain; p.f0 = p.lfe; p.k0 = p.lpK; sk::approach (p.l, tl, q, nv); sk::approach (p.r, tr, q, nv);
+                p.gain += (g - p.gain) * q; p.lfe += (lg - p.lfe) * q; p.lpK += (k - p.lpK) * q; if (std::fabs (k - p.lpK) < 1e-4f) p.lpK = k; if (std::fabs (g - p.gain) < 1e-6f) p.gain = g; if (std::fabs (lg - p.lfe) < 1e-7f) p.lfe = lg;
+                for (int v = 0; v < nv; ++v) { if (std::fabs (p.l.g[v] - tl.g[v]) < 1e-7) p.l.g[v] = tl.g[v]; if (std::fabs (p.r.g[v] - tr.g[v]) < 1e-7) p.r.g[v] = tr.g[v]; }
+            }
+            if (sl == nullptr) return;
+            for (int i = 0; i < kBlock; ++i)
+            {
+                const float t = (float) (i + 1) / kBlock, gg = p.g0 + (p.gain - p.g0) * t, kk = p.k0 + (p.lpK - p.k0) * t; if (kk >= 1) { zl = sl[i]; zr = sr2[i]; } else { zl += (sl[i] - zl) * kk; zr += (sr2[i] - zr) * kk; }
+                const float xl = zl * gg, xr = zr * gg;
+                for (int v = 0; v < nv; ++v) b[i].v[v] += xl * (p.l0.g[v] + (p.l.g[v] - p.l0.g[v]) * t) + xr * (p.r0.g[v] + (p.r.g[v] - p.r0.g[v]) * t);
+                low[i] += (xl + xr) * (p.f0 + (p.lfe - p.f0) * t);
+            }
+            if (std::fabs (zl) < 1e-15f) zl = 0;
+            if (std::fabs (zr) < 1e-15f) zr = 0;
+            anyLow = anyLow || p.f0 > 0 || p.lfe > 0;
+        }
+        // the points of the room onto the speakers; the LFE has only what the layers send to it, low-passed at 110 Hz
+        void toSpeakers (const sk::Bus* b, const float* low, bool anyLow, float* z, float (&o)[8][kBlock], bool head)
+        {
+            const int nv = spatial.channels(); static const int five[5] = { 0, 1, 2, 4, 5 }, seven[7] = { 0, 1, 2, 4, 5, 6, 7 }; const float k = 1 - std::exp (-6.2831853f * 110 / (float) sr);
+            for (int i = 0; i < kBlock; ++i)
+            {
+                double x[8] {};
+                if (! spatial.binaural()) for (int v = 0; v < nv; ++v) x[nv == 5 ? five[v] : seven[v]] += b[i].v[v];
+                else if (head) spatial.render (b[i], x);
+                else for (int v = 0; v < nv; ++v) { const double a = std::sin (spatial.azimuth (v)); x[0] += b[i].v[v] * std::sqrt (0.5 - 0.5 * a); x[1] += b[i].v[v] * std::sqrt (0.5 + 0.5 * a); }
+                if (! spatial.binaural() && (anyLow || z[1] != 0)) { z[0] += (low[i] - z[0]) * k; z[1] += (z[0] - z[1]) * k; if (std::fabs (z[1]) < 1e-12f) z[0] = z[1] = 0; x[3] += z[1] * lfeTrim; }
+                for (int c = 0; c < 8; ++c) o[c][i] = (float) x[c];
+            }
+        }
+        // where a layer is now: its angle, distance and width as the newest note's matrix and gesture have them, or its direction from the mix pad's point
+        View::Spot spotOf (int l) const
+        {
+            View::Spot w; w.angle = val (layerS (l, sAzimuth)); w.distance = val (layerS (l, sDistance)); w.width = val (layerS (l, sWidth));
+            if (s.st->get (glob (uFollowPad)) > 0.5f)
+            {
+                const auto* n = lead(); const float px = n ? n->padX : hostBlock[(size_t) pPadX], py = n ? n->padY : hostBlock[(size_t) pPadY]; float lx, ly; padLayer (l, lx, ly); const float dx = lx - px, dy = ly - py, far = std::sqrt (dx * dx + dy * dy);
+                w.distance = 1 + 3 * far; if (far > 1e-4f) { const float a = std::atan2 (dx, dy) * 57.29578f + w.angle; w.angle = a - 360 * std::floor ((a + 180) / 360); }      // Angle turns it on from there
+            }
+            return w;
+        }
         void placeAll (const Shared::Bus* bus, float (&o)[8][kBlock], bool main)
         {
-            const State& st = *s.st; const bool follow = st.get (glob (uFollowPad)) > 0.5f, dull = st.get (glob (uFarDull)) > 0.5f; const int nv = spatial.channels();
-            const Voice* nw = s.newest >= 0 ? &voices[(size_t) s.newest] : nullptr; const float px = nw && nw->active ? nw->padX : hostBlock[(size_t) pPadX], py = nw && nw->active ? nw->padY : hostBlock[(size_t) pPadY];
-            sk::Bus b[kBlock]; for (auto& x : b) spatial.begin (x);
+            const bool dull = s.st->get (glob (uFarDull)) > 0.5f; sk::Bus b[kBlock]; for (auto& x : b) spatial.begin (x);
             alignas (32) float low[kBlock] {}; bool anyLow = false;
             for (int l = 0; l < kLayers; ++l)
             {
                 auto& p = place[(size_t) l]; const auto& u = bus[l]; if (! u.any && ! main) continue;
-                float az = st.get (layerS (l, sAzimuth)), di = st.get (layerS (l, sDistance));
-                if (follow) { float lx, ly; padLayer (l, lx, ly); az = std::atan2 (lx - px, ly - py) * 57.29578f; di = 1 + 3 * std::sqrt ((lx - px) * (lx - px) + (ly - py) * (ly - py)); }
-                const float half = 0.5f * st.get (layerS (l, sWidth)); sk::Pan tl, tr; spatial.place (tl, (az - half) * 0.01745329, 0, 1, 0); spatial.place (tr, (az + half) * 0.01745329, 0, 1, 0);
-                const float g = std::pow (2.0f / std::max (1.0f, di), 0.8f), lf = st.get (layerS (l, sLfe)), lg = lf <= -59.95f ? 0.0f : dbGain (lf);
-                const float k = dull && di > 2 ? 1 - std::exp (-6.2831853f * (float) std::min (sr * 0.45, 20000 * std::pow (2.0 / di, 1.2)) / (float) sr) : 1.0f;
-                if (p.fresh) { p.l = tl; p.r = tr; p.gain = g; p.lpK = k; p.lfe = lg; p.fresh = false; }
-                const float step = main ? 1.0f / kBlock : 0.0f, q = 0.1f; const sk::Pan l0 = p.l, r0 = p.r; const float g0 = p.gain, f0 = p.lfe, k0 = p.lpK;
-                if (main) { sk::approach (p.l, tl, q, nv); sk::approach (p.r, tr, q, nv); p.gain += (g - p.gain) * q; p.lfe += (lg - p.lfe) * q; p.lpK += (k - p.lpK) * q; if (std::fabs (k - p.lpK) < 1e-4f) p.lpK = k; }
-                if (! u.any) continue;
-                float& zl = main ? p.lpL : p.dL; float& zr = main ? p.lpR : p.dR;
-                for (int i = 0; i < kBlock; ++i)
-                {
-                    const float t = (float) (i + 1) * step, gg = g0 + (p.gain - g0) * t, kk = k0 + (p.lpK - k0) * t; zl += (u.l[kBlock + i] - zl) * kk; zr += (u.r[kBlock + i] - zr) * kk; const float xl = zl * gg, xr = zr * gg;
-                    for (int v = 0; v < nv; ++v) b[i].v[v] += xl * (l0.g[v] + (p.l.g[v] - l0.g[v]) * t) + xr * (r0.g[v] + (p.r.g[v] - r0.g[v]) * t);
-                    low[i] += (xl + xr) * (f0 + (p.lfe - f0) * t);
-                }
-                if (std::fabs (zl) < 1e-15f) zl = 0;
-                if (std::fabs (zr) < 1e-15f) zr = 0;
-                anyLow = anyLow || f0 > 0 || p.lfe > 0;
+                const auto w = spotOf (l); placeOne (p, u.any ? u.l + kBlock : nullptr, u.r + kBlock, w.angle, w.distance, w.width, val (layerS (l, sLfe)), dull, main, main ? p.lpL : p.dL, main ? p.lpR : p.dR, b, low, anyLow);
             }
-            for (int i = 0; i < kBlock; ++i)
-            {
-                double x[8]; if (main) spatial.render (b[i], x); else { for (auto& c : x) c = 0; static const int m5[5] = { 0, 1, 2, 4, 5 }, m7[7] = { 0, 1, 2, 4, 5, 6, 7 }; if (spatial.binaural()) { for (int v = 0; v < nv; ++v) { const double a = std::sin (spatial.azimuth (v)); x[0] += b[i].v[v] * std::sqrt (0.5 - 0.5 * a); x[1] += b[i].v[v] * std::sqrt (0.5 + 0.5 * a); } } else for (int v = 0; v < nv; ++v) x[nv == 5 ? m5[v] : m7[v]] += b[i].v[v]; }
-                if (! spatial.binaural() && (anyLow || lfeZ[1] != 0) && main) { const float k = 1 - std::exp (-6.2831853f * 110 / (float) sr); lfeZ[0] += (low[i] - lfeZ[0]) * k; lfeZ[1] += (lfeZ[0] - lfeZ[1]) * k; if (std::fabs (lfeZ[1]) < 1e-12f) lfeZ[0] = lfeZ[1] = 0; x[3] += lfeZ[1]; }
-                for (int c = 0; c < 8; ++c) o[c][i] = (float) x[c];
-            }
+            toSpeakers (b, low, anyLow, main ? lfeZ : lfeZ + 2, o, main);
         }
+#if CONCLAVE_FX
+        // The Input: stereo stays stereo; a surround track keeps its own channels; a stereo track in a surround output has a place like a layer (30 degrees either side at first: the two front speakers)
+        void placeInput (float (&o)[8][kBlock], int nch)
+        {
+            const auto& x = input.x; auto& p = place[(size_t) kInput]; const int n = input.channels;
+            if (nch <= 2)
+            {
+                for (int i = 0; i < kBlock; ++i) { o[0][i] = x[0][i]; o[1][i] = x[1][i]; }
+                if (n > 2) for (int i = 0; i < kBlock; ++i) { o[0][i] += 0.70710678f * (x[2][i] + x[4][i] + x[6][i]); o[1][i] += 0.70710678f * (x[2][i] + x[5][i] + x[7][i]); }
+                return;
+            }
+            sk::Bus b[kBlock]; for (auto& y : b) spatial.begin (y); alignas (32) float low[kBlock] {}; bool anyLow = false;
+            if (n > 2)
+            {
+                for (int c = 0; c < 8; ++c) for (int i = 0; i < kBlock; ++i) o[c][i] = x[c][i];
+                if (nch == 6 && n > 6) for (int i = 0; i < kBlock; ++i) { o[4][i] += o[6][i]; o[5][i] += o[7][i]; o[6][i] = o[7][i] = 0; }
+                return;
+            }
+            placeOne (p, x[0], x[1], val (inputS (iAzimuth)), val (inputS (iDistance)), val (inputS (iWidth)), val (inputS (iLfe)), s.st->get (glob (uFarDull)) > 0.5f, true, p.lpL, p.lpR, b, low, anyLow);
+            toSpeakers (b, low, anyLow, inLow, o, false);
+        }
+        float inLow[2] = {};
+#endif
 
         Filters::Set hostSet (int f) const
         {

@@ -67,7 +67,7 @@ namespace cnc::text
     inline void clean (State& s)
     {
         for (int i = 0; i < kNumSoft; ++i) s.soft[(size_t) i] = cleanValue (kNumParams + i, s.soft[(size_t) i]);
-        for (auto& t : s.tie) { t.from = lim (t.from, -1, kLayers - 1); t.to = lim (t.to, -1, kLayers - 1); t.kind = lim (t.kind, 0, kTieKinds - 1); }
+        for (auto& t : s.tie) { if (t.from >= kNodes || t.to >= kNodes) t = Tie {}; t.from = lim (t.from, -1, kNodes - 1); t.to = lim (t.to, -1, kNodes - 1); t.kind = lim (t.kind, 0, kTieKinds - 1); }
         for (auto& r : s.row)
         {
             r.source = lim (r.source, 0, kSources - 1); r.via = lim (r.via, 0, kSources - 1); r.dest = lim (r.dest, -1, kNumControls - 1); r.rise = limF (r.rise, 0, 60, 0); r.fall = limF (r.fall, 0, 60, 0); r.viaDepth = limF (r.viaDepth, 0, 100, 100);

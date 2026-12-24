@@ -35,7 +35,8 @@ namespace cnc::ui
         bool keyPressed (const juce::KeyPress& k) override { const int d = k.isKeyCode (juce::KeyPress::rightKey) || k.isKeyCode (juce::KeyPress::upKey) ? 1 : k.isKeyCode (juce::KeyPress::leftKey) || k.isKeyCode (juce::KeyPress::downKey) ? -1 : 0; if (d) put (get() + 0.01f * (float) d); return d != 0; }
     };
     void drawClip (G&, R, const Picture&, Col, float playAt = -1);                           // a rendered sound, scaled to its own peak
-    void openCapture (Host&); void openRender (Host&);                                       // the two panels over any page
+    void openCapture (Host&); void openRender (Host&); void openSurround (Host&);            // the panels over any page
+    void sheet (Host&, R, std::vector<Panel::Tab>, std::function<void (Panel&, int)>, int tab); void sheetHead (Panel&, const char* name, const Str& sub);      // what they are made with
     void chooseFolder (Host&, std::function<void (juce::File)>);                             // starts at the folder for renders
 
     struct Window : juce::Component, juce::FileDragAndDropTarget, private juce::Timer

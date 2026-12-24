@@ -12,6 +12,9 @@ namespace cnc
         float padX = 0, padY = 0, padPhase = 0;
         struct TieV { float drive = 0, flow = 0; std::uint32_t hits = 0; bool loop = false; }; std::array<TieV, kTies> tie {};   // drive: source level 0..1; flow: a running phase
         std::array<std::array<float, 256>, 3> tieWave {}; int tieShown = 0;   // source, drive, result of tieShown
+        // the room: where each layer is heard from now (degrees, 0 in front, right is plus; metres), the Input after them, and the peak of every speaker (L R C LFE Ls Rs Lsr Rsr)
+        struct Spot { float angle = 0, distance = 2, width = 30, level = 0; }; std::array<Spot, kLayers + 1> spot {}; std::array<float, 8> speaker {}; int outputs = 2;
+        float inputLevel = 0, inputRaw = 0; std::array<float, 96> inputWave {};       // Raw: as the trigger hears it, before its level
         std::array<int, kLayers> order {};
         std::array<float, kSources> mod {};             // newest note, -1..1
         std::array<float, kRows> rowOut {};             // what each row adds now, -1..1

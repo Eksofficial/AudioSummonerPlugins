@@ -89,6 +89,10 @@ namespace cnc
             c ("main", "Main", -60, 12, 0, "dB", 1, -8); c ("ceiling", "Ceiling", -24, 0, -0.3f, "dB", 1);
             for (int k = 1; k <= kTies; ++k) { const auto i = "t" + n2 (k) + "_"; const auto N = "Tie " + n (k) + " "; b (i + "on", N + "On", false); c (i + "amount", N + "Amount", -100, 100, 50, "%"); c (i + "tone", N + "Tone", 100, 18000, 18000, "Hz", 0, 1400); c (i + "dial3", N + "Dial 3", 0, 1, 0.5f, "", 3); }
             for (int r = 1; r <= kRows; ++r) c ("m" + n2 (r) + "_amount", "Matrix " + n (r) + " amount", -100, 100, 0, "%");
+#if CONCLAVE_FX
+            c ("in_level", "Input Level", -60, 12, 0, "dB", 1, -8); c ("in_pan", "Input Pan", -100, 100, 0, "%"); c ("in_filter", "Input to filters", 0, 100, 0, "%"); b ("in_mute", "Input Mute", false); b ("in_solo", "Input Solo", false);
+            b ("in_trig", "Input strikes notes", false); c ("in_thresh", "Trigger threshold", -60, 0, -24, "dB", 1); c ("in_hold", "Trigger hold", 5, 4000, 120, "ms", 0, 250); c ("in_mix", "Mix", 0, 100, 100, "%");
+#endif
             soft();
         }
 
@@ -153,6 +157,10 @@ namespace cnc
             b ("g_arp", "Arpeggiator", false); b ("g_step", "Steps set by hand", false); o ("g_order", "Order", order, 0); o ("g_arprate", "Arp rate", rate, 3); o ("g_arpfeel", "Arp feel", feel, 0); c ("g_arpsteps", "Arp steps", 1, 64, 16); c ("g_arpoct", "Arp octaves", 1, 4, 1); c ("g_gate", "Gate", 1, 200, 80, "%"); c ("g_swing", "Swing", 50, 75, 50, "%"); c ("g_rep", "Repeat", 1, 4, 1); b ("g_latch", "Latch", false); b ("g_retrig", "New chord starts again", true); b ("g_own", "Own tempo", false); c ("g_tempo", "Tempo", 20, 300, 120, "bpm", 1); o ("g_pattern", "Pattern", pattern, 0); b ("g_chain", "Play chain", false); b ("g_nextbar", "Change at the next bar", true);
             o ("g_notesto", "Notes go to", notesTo, 0); b ("g_stut", "Stutter", false); c ("g_stutkey", "Stutter key", 0, 127, 24); o ("g_stutgrid", "Stutter grid", rate, 2); c ("g_stutbars", "Stutter bars", 1, 4, 2); b ("g_stutnext", "Stutter on the next beat", true); b ("g_stutalways", "Stutter always on", false); c ("g_stuttone", "Stutter tone", 200, 20000, 20000, "Hz", 0, 2000); c ("g_stutfade", "Stutter fade", 0, 50, 4, "ms"); c ("g_stutstop", "Stutter stop time", 0.1f, 4, 0.5f, "s", 2); c ("g_stutmix", "Stutter mix", 0, 100, 100, "%");
             b ("g_follow", "Follow mix pad", false); b ("g_fardull", "Far is duller", true); b ("g_link", "Sounds as links", false);
+#if CONCLAVE_FX
+            c ("ins_note", "Trigger note", 0, 127, 60); b ("ins_pitch", "Trigger at the pitch heard", false); c ("ins_vel", "Trigger velocity", 0, 100, 70, "%");
+            c ("ins_az", "Input Angle", -180, 180, 0, "deg"); c ("ins_dist", "Input Distance", 1, 8, 2, "m", 1); c ("ins_wide", "Input Place width", 0, 180, 60, "deg"); c ("ins_lfe", "Input To LFE", -60, 6, -60, "dB", 1);
+#endif
         }
     };
     inline const Table& table() { static const Table t; return t; }

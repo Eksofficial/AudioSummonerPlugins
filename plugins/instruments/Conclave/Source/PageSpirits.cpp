@@ -296,18 +296,19 @@ namespace cnc::ui
     }
 
     // ---- the strip of eight
+    static constexpr float kLess = 154.5f - kCell;                                          // how much narrower a card is beside the Input
     struct Cell : Ctl
     {
         Cell (Host& x, int n) : Ctl (x), l (n) { setWantsKeyboardFocus (true); setTitle ("Layer " + Str (n + 1)); tip = "Click to open a layer, double-click to change its engine, drag it onto another to swap them."; } int l; bool was = false;
         void tick() override { if (h.sounding || was) repaint(); was = h.sounding; }
         void paint (G& g) override
         {
-            const auto r = getLocalBounds().toFloat(); const int e = h.engineOf (l); const bool sel = h.layer == l, mute = h.on (layerP (l, lMute)); const Col k = slotPage (l), kd = slotCol (l);
+            const auto r = getLocalBounds().toFloat(); const int e = h.engineOf (l); const bool sel = h.layer == l && ! h.onInput, mute = h.on (layerP (l, lMute)); const Col k = slotPage (l), kd = slotCol (l);
             if (e >= kEngines) { juce::Path p = cut (r.reduced (1)), d; const float q[] = { 4, 4 }; juce::PathStrokeType (1).createDashedStroke (d, p, q, 2); g.setColour (col (sel ? T().accent : T().line2)); g.fillPath (d); ring (g, r); text (g, Str (l + 1), R (10, 5, 20, 16), plex (12.5f, 2), k); text (g, "+", r, plex (20), col (T().muted), Just::centred); return; }
             g.setColour (col (sel ? T().panel : T().tabClosed)); g.fillPath (cut (r)); if (sel) { g.setColour (k.withAlpha (0.10f)); g.fillPath (cut (r)); } g.setColour (sel ? col (T().accent) : col (T().line2)); g.strokePath (cut (r.reduced (0.6f)), juce::PathStrokeType (sel ? 1.4f : 1.0f)); g.setColour (k); g.fillRect (R (0, 5, 2.6f, r.getHeight() - 10)); ring (g, r); const float a = mute ? 0.4f : 1.0f; const bool on = h.sounding && h.v.layerLevel[(size_t) l] > 0.0005f && ! mute;
-            if (on) halo (g, { 15, 13 }, 9, k, 0.8f); g.setColour (mute ? col (T().line2) : k); g.fillEllipse (R (7.6f, 7.6f).withCentre ({ 15, 13 })); text (g, Str (l + 1), R (24, 4, 12, 18), plex (12.5f, 2), k.withMultipliedAlpha (a)); text (g, names::engine[e], R (35, 4, 74, 18), fell (14), col (T().text, a));
-            const R w (8, 25, 74, 28); g.setColour (col (T().inset)); g.fillRect (w); if (on) { const auto& y = h.v.layerWave[(size_t) l]; float pk = 0.02f; for (float x : y) pk = juce::jmax (pk, std::abs (x)); juce::Path p; curvePath (p, y.data(), 96, w.reduced (2, 3), -pk, pk); g.setColour (kd); g.strokePath (p, juce::PathStrokeType (1.3f)); } else { g.setColour (kd.withAlpha (0.4f)); g.fillRect (R (w.getX() + 2, w.getCentreY(), w.getWidth() - 4, 1)); }
-            meterRow (g, R (90, 47, 58, 4), on ? juce::jlimit (0.0f, 1.0f, 1 + juce::Decibels::gainToDecibels (h.v.layerLevel[(size_t) l], -48.0f) / 48) : 0.0f, kd, 14);
+            if (on) halo (g, { 15, 13 }, 9, k, 0.8f); g.setColour (mute ? col (T().line2) : k); g.fillEllipse (R (7.6f, 7.6f).withCentre ({ 15, 13 })); text (g, Str (l + 1), R (24, 4, 12, 18), plex (12.5f, 2), k.withMultipliedAlpha (a)); text (g, names::engine[e], R (35, 4, 74 - kLess, 18), fell (14), col (T().text, a));
+            const R w (8, 25, 74 - kLess, 28); g.setColour (col (T().inset)); g.fillRect (w); if (on) { const auto& y = h.v.layerWave[(size_t) l]; float pk = 0.02f; for (float x : y) pk = juce::jmax (pk, std::abs (x)); juce::Path p; curvePath (p, y.data(), 96, w.reduced (2, 3), -pk, pk); g.setColour (kd); g.strokePath (p, juce::PathStrokeType (1.3f)); } else { g.setColour (kd.withAlpha (0.4f)); g.fillRect (R (w.getX() + 2, w.getCentreY(), w.getWidth() - 4, 1)); }
+            meterRow (g, R (90 - kLess, 47, 58, 4), on ? juce::jlimit (0.0f, 1.0f, 1 + juce::Decibels::gainToDecibels (h.v.layerLevel[(size_t) l], -48.0f) / 48) : 0.0f, kd, 14);
         }
         void mouseDown (const juce::MouseEvent& e) override
         {
@@ -330,17 +331,44 @@ namespace cnc::ui
             for (int i = 0; i < kLayerP; ++i) { h.change (layerP (a, i), B[(size_t) i]); h.change (layerP (o, i), A[(size_t) i]); } h.look (o, h.tie); h.status = "Layers " + Str (a + 1) + " and " + Str (o + 1) + " changed places, with their ties."; getParentComponent()->repaint();
         }
     };
+#if CONCLAVE_FX
+    struct InputCell : Ctl
+    {
+        explicit InputCell (Host& x) : Ctl (x) { setWantsKeyboardFocus (true); setTitle ("Input"); tip = "The track itself. Click to open it: its level, how it strikes notes, and how to record it."; } bool was = false;
+        void tick() override { if (h.sounding || was) repaint(); was = h.sounding; }
+        void paint (G& g) override
+        {
+            const auto r = getLocalBounds().toFloat(); const bool sel = h.onInput, mute = h.on (pInMute); const Col k = slotPage (kInput), kd = slotCol (kInput); const float a = mute ? 0.4f : 1.0f; const bool on = h.sounding && h.v.inputLevel > 0.0005f && ! mute;
+            g.setColour (col (sel ? T().panel : T().tabClosed)); g.fillPath (cut (r)); g.setColour (k.withAlpha (sel ? 0.14f : 0.06f)); g.fillPath (cut (r)); g.setColour (sel ? col (T().accent) : k.withAlpha (0.6f)); g.strokePath (cut (r.reduced (0.6f)), juce::PathStrokeType (sel ? 1.4f : 1.0f)); g.setColour (k); g.fillRect (R (0, 5, 2.6f, r.getHeight() - 10)); ring (g, r);
+            if (on) halo (g, { 15, 13 }, 9, k, 0.8f); g.setColour (mute ? col (T().line2) : k); g.fillEllipse (R (7.6f, 7.6f).withCentre ({ 15, 13 })); text (g, "Input", R (24, 4, 60, 18), fell (14), col (T().text, a));
+            const R w (8, 25, 74 - kLess, 28); g.setColour (col (T().inset)); g.fillRect (w); if (on) { float pk = 0.02f; for (float x : h.v.inputWave) pk = juce::jmax (pk, std::abs (x)); juce::Path p; curvePath (p, h.v.inputWave.data(), 96, w.reduced (2, 3), -pk, pk); g.setColour (kd); g.strokePath (p, juce::PathStrokeType (1.3f)); } else { g.setColour (kd.withAlpha (0.4f)); g.fillRect (R (w.getX() + 2, w.getCentreY(), w.getWidth() - 4, 1)); }
+            meterRow (g, R (90 - kLess, 47, 58, 4), on ? juce::jlimit (0.0f, 1.0f, 1 + juce::Decibels::gainToDecibels (h.v.inputLevel, -48.0f) / 48) : 0.0f, kd, 14);
+        }
+        void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) { h.lookInput(); getParentComponent()->repaint(); } }
+        bool keyPressed (const juce::KeyPress& k) override { if (! k.isKeyCode (juce::KeyPress::returnKey)) return false; h.lookInput(); getParentComponent()->repaint(); return true; }
+    };
+#endif
     struct Spirits : Page
     {
         explicit Spirits (Host& x) : Page (x)
         {
             for (int l = 0; l < kLayers; ++l)
             {
-                const float X = 8 + 158.5f * (float) l; add<Cell> (R (X, 50, 154.5f, 60), l); auto& m = add<Button> (R (X + 111, 55, 18, 16), "M", [this, l] { h.change (layerP (l, lMute), h.on (layerP (l, lMute)) ? 0.0f : 1.0f); }); m.on = [this, l] { return h.on (layerP (l, lMute)); }; m.fill = col (T().mute); m.tip = "Mute layer " + Str (l + 1); auto& s = add<Button> (R (X + 132, 55, 18, 16), "S", [this, l] { h.change (layerP (l, lSolo), h.on (layerP (l, lSolo)) ? 0.0f : 1.0f); }); s.on = [this, l] { return h.on (layerP (l, lSolo)); }; s.fill = col (T().solo); s.tip = "Hear layer " + Str (l + 1) + " alone"; m.px = s.px = 10.5f;
+                const float X = 8 + kCellStep * (float) l - kLess; add<Cell> (R (X + kLess, 50, kCell, 60), l); auto& m = add<Button> (R (X + 111, 55, 18, 16), "M", [this, l] { h.change (layerP (l, lMute), h.on (layerP (l, lMute)) ? 0.0f : 1.0f); }); m.on = [this, l] { return h.on (layerP (l, lMute)); }; m.fill = col (T().mute); m.tip = "Mute layer " + Str (l + 1); auto& s = add<Button> (R (X + 132, 55, 18, 16), "S", [this, l] { h.change (layerP (l, lSolo), h.on (layerP (l, lSolo)) ? 0.0f : 1.0f); }); s.on = [this, l] { return h.on (layerP (l, lSolo)); }; s.fill = col (T().solo); s.tip = "Hear layer " + Str (l + 1) + " alone"; m.px = s.px = 10.5f;
                 auto& pan = add<Slider> (R (X + 84, 74, 68, 16), layerP (l, lPan), "Pan", slotPage (l)); pan.setTitle ("Pan of layer " + Str (l + 1)); side[(size_t) l] = { &m, &s, &pan };
             }
+#if CONCLAVE_FX
+            {
+                const float X = 8 + kCellStep * 8 - kLess; add<InputCell> (R (X + kLess, 50, kCell, 60)); auto key = [&] (float x, const char* n, int c, Col k, const char* tip) { auto& b = add<Button> (R (X + x, 55, 18, 16), n, [this, c] { h.change (c, h.on (c) ? 0.0f : 1.0f); }); b.on = [this, c] { return h.on (c); }; b.fill = k; b.tip = tip; b.px = 10.5f; };
+                key (111, "M", pInMute, col (T().mute), "Mute the input"); key (132, "S", pInSolo, col (T().solo), "Hear the input alone"); add<Slider> (R (X + 84, 74, 68, 16), pInPan, "Pan", slotPage (kInput)).setTitle ("Pan of the input");
+            }
+#endif
             auto taller = [] (void (*b) (Panel&, int), float by) { return [b, by] (Panel& p, int t) { b (p, t); p.grow (100, by); }; };      // the displays take the room the foot gave up
+            #if CONCLAVE_FX
+            auto& sp = panel (R (8, 116, 600, 348), spiritTabs (h), taller ([] (Panel& p, int t) { if (p.h.onInput) inputPanel (p, juce::jmin (t, 2)); else spirit (p, t); }, 28)); sp.retab = [this] { return h.onInput ? inputTabs (h) : spiritTabs (h); };
+#else
             auto& sp = panel (R (8, 116, 600, 348), spiritTabs (h), taller (spirit, 28)); sp.retab = [this] { return spiritTabs (h); };
+#endif
             const Col a = col (T().accent); auto& ti = panel (R (612, 116, 360, 348), { { "Ties", a }, { "Mix pad", a }, { "All 0", a } }, [] (Panel& p, int t) { Host& H = p.h; if (t == 0) p.add<TieCircle> (R (8, 35, 344, 305), false); else if (t == 1) { const R r (8, 35, 344, 214); p.display (r, [&H] (G& g, R q) { drawPad (g, q, H, true); }).mouse = [&H, r] (const juce::MouseEvent& e, int w) { padMouse (H, e, w, r.withZeroOrigin()); }; const int c[4] = { pCloseness, pPadSpread, pPadSmooth, pPadDepth }; const char* n[4] = { "Closeness", "Spread", "Smooth", "Depth" }; for (int i = 0; i < 4; ++i) p.dial (c[i], 52 + 85.0f * (float) i, 279, 15, n[i], col (T().value)); } else tieList (p, 36, 34); }); ti.retab = [this, a] { return std::vector<Panel::Tab> { { "Ties", a }, { "Mix pad", a, 0, [this] { return h.rowsOf (pPadX) + h.rowsOf (pPadY) > 0 || h.get (pPadX) != 0 || h.get (pPadY) != 0; } }, { "All " + Str (tieCount (h)), a } }; };
             const Col v = col (T().value); panel (R (976, 116, 296, 348), { { "Filter 1", v, 0, [this] { return h.on (filterS (0, gOn)); } }, { "Filter 2", v, 0, [this] { return h.on (filterS (1, gOn)); } }, { "Routing", v } }, taller (filters, 28));
             auto mod = [this] (const char* n, int count, int first, Col k) { std::vector<Panel::Tab> t; for (int i = 0; i < count; ++i) t.push_back ({ Str (n) + Str (i + 1), k, first + i, [this, s = first + i] { return h.rowsFrom (s) > 0; } }); return t; }; panel (R (8, 470, 419, 220), mod ("Env ", 4, mEnv1, col (T().fam[famEnv])), taller (envs, 20)); panel (R (431, 470, 419, 220), mod ("LFO ", 6, mLfo1, col (T().fam[famLfo])), taller (lfos, 20));

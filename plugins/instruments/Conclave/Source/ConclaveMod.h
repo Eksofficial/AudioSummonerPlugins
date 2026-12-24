@@ -349,7 +349,7 @@ namespace cnc
                 const int c = dest[i]; const auto& p = control (c); const float b = raw (c);
                 if (b == baseWas[i] && sum[i] == off[i]) continue;
                 if (b != baseWas[i]) { baseWas[i] = b; baseN[i] = toNorm (p, b); } off[i] = sum[i];
-                const float n = md::clip01 (baseN[i] + (std::fabs (sum[i]) < 1.0e6f ? sum[i] : 0.0f)); live[i] = n - baseN[i]; val[i] = live[i] == 0 ? b : fromNorm (p, n);
+                float to = baseN[i] + (std::fabs (sum[i]) < 1.0e6f ? sum[i] : 0.0f); if (turns (c) && (to < 0 || to > 1)) to -= std::floor (to); const float n = md::clip01 (to); live[i] = n - baseN[i]; val[i] = live[i] == 0 ? b : fromNorm (p, n);
             }
             fresh = false;
         }
@@ -377,6 +377,8 @@ namespace cnc
         static float fromNorm (const sk::ParamInfo& p, float n) { float v = p.skewCentre == 0 ? p.lo + (p.hi - p.lo) * n : warp (n, p.lo, p.hi, p.skewCentre); if (p.step > 0) v = p.lo + std::floor ((v - p.lo) / p.step + 0.5f) * p.step; return std::min (p.hi, std::max (p.lo, v)); }
 
     private:
+        // an angle round the listener has no ends: past the back it goes on from the other side
+        static bool turns (int c) { return c >= sLayers && c < sFilters && (c - sLayers) % kLayerS == sAzimuth; }
         float raw (int c) const { return c < kNumParams ? host[c] : st->get (c); }
         float shape (const Row& w, const State& state) const
         {

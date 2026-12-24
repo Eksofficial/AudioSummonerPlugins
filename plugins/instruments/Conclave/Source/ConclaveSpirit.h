@@ -12,7 +12,12 @@
 namespace cnc
 {
     constexpr int kBlock = 32;          // samples: the block of ties, at every sample rate
-    constexpr int kLayers = 8, kTies = 16, kMaxVoices = 32, kDials = 12, kOpts = 10, kRows = 64;
+#ifndef CONCLAVE_FX
+ #define CONCLAVE_FX 0       // 1 = the effect: plugins/instruments/ConclaveFX, built from these same files
+#endif
+    constexpr bool kFxBuild = CONCLAVE_FX != 0;
+    constexpr int kLayers = 8, kInput = kLayers, kNodes = kLayers + (kFxBuild ? 1 : 0);     // what a tie can join: the layers, and in the effect the track's input
+    constexpr int kTies = 16, kMaxVoices = 32, kDials = 12, kOpts = 10, kRows = 64;
     constexpr int kBands = 24;          // the Vocode fallback's bands, 80 Hz to 12 kHz, log spaced
 
     enum Engine { eRelic, eCodex, eDust, eIron, eStrings, eBreath, eChoir, eFlame, eIdol, eWitness, eLegion, kEngines, eEmpty = kEngines };
