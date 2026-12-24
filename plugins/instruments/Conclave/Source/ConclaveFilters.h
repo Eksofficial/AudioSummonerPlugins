@@ -1,5 +1,5 @@
 #pragma once
-// Conclave: the filters of one voice. Two in stereo, 24 types in the order of names::filter (brief, section 6).
+// Conclave: the filters of one voice. Two in stereo, 25 types in the order of names::filter (brief, section 6).
 //
 // Set: reso, own and mix 0..1, pan -1..1 (a balance: at -1 only the left is left). balance 0..1, 0.5 = both in full. oversample: the FACTOR 1, 2, 4 or 8, not
 // the index of the menu (Ladder, OTA, Crushed ladder and Growl never run under 2). in2 is what the layers send to filter 2:
@@ -7,11 +7,13 @@
 //   Parallel    in1 > F1, in2 > F2, added. Balance turns one of them down.
 //   Left, right the left of in1 + in2 > F1, its right > F2.
 // A filter that is off lets its sound through. In the Formant family the cutoff is the vowel: 20 Hz to 20 kHz (log) = 0 to 100 %, see vowelOf().
-// "own" is always 0..1 here; ownInfo() has its name, range and unit for the window. NOTE Size: 0 = -12 st, 0.5 = 0 st, so the window should set 0.5 when a type with Size is picked.
+// "own" is always 0..1 here; ownInfo() has its name, range and unit for the window. NOTE Size: 0 = -12 st, 0.5 = 0 st, so the window should set ownStart() when a type is picked.
+// The frequency shifter has no response to draw (draws() is false); its cutoff is the Shift in Hz, see shiftHz(). keyOct moves that shift with the key, which a cutoff in octaves cannot.
 // A change of type, on, routing or quality cross-fades over 10 ms; everything else is ramped over the samples of one process() call.
 // matchLevel: gains worked out from the response, so that pink noise is equally loud through every type at cutoff 1 kHz, at any resonance and own.
 // Inside: all loops are zero-delay (or a delay line) with a limiter in the loop, so no cutoff movement can make them grow.
 #include "ConclaveParams.h"
+#include "ConclaveSimd.h"
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -22,7 +24,7 @@ namespace cnc
 {
     namespace flt
     {
-        enum Type { ladLP4, ladLP2, ladBP, ladHP, otaLP4, otaLP2, otaBP, otaHP, stLP, stHP, stNotch, stMorph, cbPlus, cbMinus, cbBody, cbPipe, fmAhOh, fmEeOo, fmWhisper, fmGrowl, spPh4, spPh8, spCrush, spPhone, kTypes };
+        enum Type { ladLP4, ladLP2, ladBP, ladHP, otaLP4, otaLP2, otaBP, otaHP, stLP, stHP, stNotch, stMorph, cbPlus, cbMinus, cbBody, cbPipe, fmAhOh, fmEeOo, fmWhisper, fmGrowl, spPh4, spPh8, spCrush, spPhone, spShift, kTypes };
         using cd = std::complex<double>;
         constexpr float kPi = 3.14159265358979f, kOctLo = 4.32192809f /* log2 20 */, kOctSpan = 9.96578428f /* log2 1000 */, kWMax = 0.46f * kPi;
         constexpr int kMaxOver = 8, kMaxN = 64 * kMaxOver;
@@ -40,7 +42,10 @@ namespace cnc
         inline float clip01 (float x) { return x < 0 ? 0.0f : x > 1 ? 1.0f : x; }
         inline void flush (float& x) { if (std::fabs (x) < 1.0e-15f || ! (std::fabs (x) < 1.0e6f)) x = 0.0f; }
 
-        inline bool isLoopSat (int t) { return t <= otaHP || t == spCrush || t == fmGrowl; }
+        inline bool isLoopSat (int t) { return t <= otaHP || t == spCrush || t == fmGrowl || t == spShift; }       // never under twice the rate
+        inline bool draws (int t) { return t != spShift; }                       // has a response that a curve can show
+        inline float shiftHz (float cutoffHz, float keyOct = 0) { const float x = std::min (1.0f, std::max (0.0f, (std::log2 (std::max (1.0f, cutoffHz)) - 4.32192809f) / 9.96578428f)); return std::min (20000.0f, 5000.0f * x * x * x * std::exp2 (keyOct)); }     // what the window shows for the shifter's cutoff
+        inline float ownStart (int t) { return t == fmAhOh || t == fmEeOo ? 0.5f : t == spShift ? 1.0f : 0.0f; }            // where the fourth dial begins
         inline bool isDelay (int t) { return t == cbPlus || t == cbMinus || t == cbPipe; }
         inline bool isFormant (int t) { return t >= fmAhOh && t <= fmGrowl; }
         inline float vowelOf (float hz) { return clip01 ((std::log2 (std::max (1.0f, hz)) - kOctLo) / kOctSpan); }
@@ -65,18 +70,22 @@ namespace cnc
                 }
             }
             void clear() { std::memset (ux, 0, sizeof ux); std::memset (uy, 0, sizeof uy); std::memset (dx, 0, sizeof dx); std::memset (dy, 0, sizeof dy); }
-            void chain (float* v, float (*x)[4], float (*y)[4]) const
-            { for (int j = 0; j < M; ++j) { float t[4]; for (int l = 0; l < 4; ++l) t[l] = (v[l] - y[j][l]) * c[j][l] + x[j][l]; for (int l = 0; l < 4; ++l) x[j][l] = v[l]; for (int l = 0; l < 4; ++l) y[j][l] = v[l] = t[l]; } }
-            void up (const float* L, const float* R, float* oL, float* oR, int n) { for (int i = 0; i < n; ++i) { float v[4] = { L[i], L[i], R[i], R[i] }; chain (v, ux, uy); oL[2 * i] = v[0]; oL[2 * i + 1] = v[1]; oR[2 * i] = v[2]; oR[2 * i + 1] = v[3]; } }
-            void down (const float* L, const float* R, float* oL, float* oR, int n) { for (int i = 0; i < n; ++i) { float v[4] = { L[2 * i + 1], L[2 * i], R[2 * i + 1], R[2 * i] }; chain (v, dx, dy); oL[i] = 0.5f * (v[0] + v[1]); oR[i] = 0.5f * (v[2] + v[3]); } }
-            void flushAll() { for (auto* p : { ux, uy, dx, dy }) for (int j = 0; j < M; ++j) for (int l = 0; l < 4; ++l) if (std::fabs (p[j][l]) < 1.0e-15f || ! (std::fabs (p[j][l]) < 1.0e6f)) p[j][l] = 0; }
+            struct Chain { spec::V4 c[M], x[M], y[M];
+                Chain (const float (*k)[4], const float (*px)[4], const float (*py)[4]) { for (int j = 0; j < M; ++j) { c[j] = spec::V4::at (k[j]); x[j] = spec::V4::at (px[j]); y[j] = spec::V4::at (py[j]); } }
+                inline spec::V4 run (spec::V4 v) { for (int j = 0; j < M; ++j) { const spec::V4 t = (v - y[j]) * c[j] + x[j]; x[j] = v; y[j] = v = t; } return v; }
+                void keep (float (*px)[4], float (*py)[4]) const { for (int j = 0; j < M; ++j) { x[j].to (px[j]); y[j].to (py[j]); } } };
+            void up (const float* L, const float* R, float* oL, float* oR, int n)
+            { Chain h (c, ux, uy); for (int i = 0; i < n; ++i) { const spec::V4 v = h.run (spec::twice (L[i], R[i])); spec::split (v, oL[2 * i], oL[2 * i + 1]); spec::split (spec::upper (v), oR[2 * i], oR[2 * i + 1]); } h.keep (ux, uy); }
+            void down (const float* L, const float* R, float* oL, float* oR, int n)
+            { Chain h (c, dx, dy); for (int i = 0; i < n; ++i) { const spec::V4 v = h.run (spec::join (spec::pair (L[2 * i + 1], L[2 * i]), spec::pair (R[2 * i + 1], R[2 * i]))); float t[4]; v.to (t); oL[i] = 0.5f * (t[0] + t[1]); oR[i] = 0.5f * (t[2] + t[3]); } h.keep (dx, dy); }
+            void flushAll() { for (auto* p : { ux, uy, dx, dy }) spec::tidy (p[0], M * 4, 1.0e-15f, 1.0e6f); }
         };
         struct Over
         {
             HalfBand<10> a; HalfBand<4> b, c;
             void prepare() { a.design (0.04); b.design (0.23); c.design (0.33); }
             void clear() { a.clear(); b.clear(); c.clear(); }
-            void flushAll() { a.flushAll(); b.flushAll(); c.flushAll(); }
+            void flushAll (int fac) { if (fac > 1) a.flushAll(); if (fac > 2) b.flushAll(); if (fac > 4) c.flushAll(); }      // only what this rate uses: the rest is 0
             void up (const float* L, const float* R, float* oL, float* oR, int n, int fac)
             {
                 float t[4][kMaxN / 2];
@@ -148,9 +157,39 @@ namespace cnc
                 if (t == fmGrowl) { c.a = 0.9f * o; c.b = 1 + 4 * o; }
             }
             else if (t == spPh4 || t == spPh8) { const int n = t == spPh4 ? 4 : 8; c.k = 0.93f * r; for (int m = 0; m < n; ++m) c.rat[m] = o * ((float) m - 0.5f * (float) (n - 1)) * (n == 4 ? 1.5f : 0.75f); c.gain = 1.0f - 0.5f * r; }
+            else if (t == spShift) { c.k = 0.95f * r; c.a = o; c.gain = std::sqrt (1 - c.k * c.k); }
             else if (t == spPhone) { c.k = 1.41421356f * exp2f_ (-2.4f * r); c.a = 0.5f * o; c.gain = 1.0f / (1.0f + 0.7f * r); }
             return c;
         }
+
+        // ---- the frequency shifter: a pair of all-pass chains 90 degrees apart (20 Hz up to the last 20 Hz of its rate, to 68 dB) turned by a sine and a cosine
+        struct Shifter
+        {
+            static constexpr int M = 8; float x[2][M][4] = {}, y[2][M][4] = {}, was[2] = {}, back[2] = {}; double ph = 0; int side = 0; float key0 = 1, key1 = 1;
+            struct Table { float c[M][4]; Table() { HalfBand<2 * M> h; h.design (16.0 / 96000.0); std::memcpy (c, h.c, sizeof c); } };
+            void clear() { std::memset (x, 0, sizeof x); std::memset (y, 0, sizeof y); was[0] = was[1] = back[0] = back[1] = 0; ph = 0; side = 0; }
+            void flushAll() { spec::tidy (x[0][0], 8 * M, 1.0e-15f, 1.0e6f); spec::tidy (y[0][0], 8 * M, 1.0e-15f, 1.0e6f); for (int c = 0; c < 2; ++c) { flush (was[c]); flush (back[c]); } }
+            void run (const Coef& cf, const float* oct, float fs, float* L, float* R, int n, float keyAt, float keyStep)
+            {
+                using namespace spec; static const Table table; V4 c[M], X[2][M], Y[2][M]; for (int m = 0; m < M; ++m) { c[m] = V4::at (table.c[m]); for (int h = 0; h < 2; ++h) { X[h][m] = V4::at (x[h][m]); Y[h][m] = V4::at (y[h][m]); } }
+                const float k = cf.k, up = cf.a, down = 1 - up, g = cf.gain; const double inv = 1.0 / fs;
+                for (int i = 0; i < n; ++i)
+                {
+                    const float d = std::min (1.0f, std::max (0.0f, (oct[i] - kOctLo) * (1.0f / kOctSpan))), hz = std::min (20000.0f, 5000.0f * d * d * d * (keyAt + keyStep * (float) (i + 1))); ph += hz * inv; if (ph >= 1) ph -= 1;
+                    const float l = L[i] + k * back[0], r = R[i] + k * back[1]; const float in[4] = { l, was[0], r, was[1] }; was[0] = l; was[1] = r;
+                    V4 v = V4::at (in); V4 *px = X[side], *py = Y[side]; side ^= 1;
+                    for (int m = 0; m < M; ++m) { const V4 t = (v + py[m]) * c[m] - px[m]; px[m] = v; py[m] = v = t; }
+                    float q[4]; v.to (q); const float a = (float) ph, co = wave (a + 0.25f), si = wave (a), cu = (up + down) * co, su = (down - up) * si;
+                    back[0] = lim (q[0] * cu + q[1] * su); back[1] = lim (q[2] * cu + q[3] * su); L[i] = back[0] * g; R[i] = back[1] * g;
+                }
+                for (int m = 0; m < M; ++m) for (int h = 0; h < 2; ++h) { X[h][m].to (x[h][m]); Y[h][m].to (y[h][m]); }
+            }
+            static float wave (float p)         // sin of 2 pi p, p from 0 to 1.25, to 1e-6
+            {
+                if (p >= 1) p -= 1; if (p > 0.5f) p -= 1; if (p > 0.25f) p = 0.5f - p; else if (p < -0.25f) p = -0.5f - p;
+                const float z = p * 6.28318531f, q = z * z; return z * (1.0f + q * (-0.166666667f + q * (0.00833333333f + q * (-0.000198412698f + q * (2.75573192e-6f - q * 2.50521084e-8f)))));
+            }
+        };
 
         // ---- one filter
         struct Line { std::vector<float> d; int mask = 0, w = 0; bool dirty = false;
@@ -166,20 +205,20 @@ namespace cnc
 
         struct Unit
         {
-            Line line[2]; float s[2][8] = {}, q[2][8] = {}, z[2][3] = {}, env[2] = {}; std::uint32_t rng[2] = { 1, 2 }; float gph = 0, gjit = 0; Over over;
+            Line line[2]; float s[2][8] = {}, q[2][8] = {}, z[2][3] = {}, env[2] = {}; std::uint32_t rng[2] = { 1, 2 }; float gph = 0, gjit = 0; Over over; Shifter shifter; bool shifted = false; float keyAt = 1, keyStep = 0;
 
             void prepare (double sr) { for (auto& l : line) l.prepare (sr); over.prepare(); clear(); }
             void clear()
             {
                 for (auto& l : line) l.clear();
-                std::memset (s, 0, sizeof s); std::memset (q, 0, sizeof q); std::memset (z, 0, sizeof z); env[0] = env[1] = 0; rng[0] = 0x9e3779b9u; rng[1] = 0x7f4a7c15u; gph = 0; gjit = 0; over.clear();
+                std::memset (s, 0, sizeof s); std::memset (q, 0, sizeof q); std::memset (z, 0, sizeof z); env[0] = env[1] = 0; rng[0] = 0x9e3779b9u; rng[1] = 0x7f4a7c15u; gph = 0; gjit = 0; over.clear(); if (shifted) shifter.clear(); shifted = false;
             }
-            void flushAll() { for (int c = 0; c < 2; ++c) { for (auto& v : s[c]) flush (v); for (auto& v : q[c]) flush (v); for (auto& v : z[c]) flush (v); flush (env[c]); } over.flushAll(); }
+            void flushAll (int fac) { spec::tidy (s[0], 16, 1.0e-15f, 1.0e6f); spec::tidy (q[0], 16, 1.0e-15f, 1.0e6f); for (int c = 0; c < 2; ++c) { for (auto& v : z[c]) flush (v); flush (env[c]); } over.flushAll (fac); if (shifted) shifter.flushAll(); }
             float noise (int c) { auto& x = rng[c]; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return (float) (std::int32_t) x * (1.0f / 2147483648.0f); }
 
             static void fillG (const float* oct, float add, float pif, float wmax, float* g, int n, bool still)
             {
-                if (still) { const float v = tan_ (std::min (wmax, pif * exp2f_ (oct[0] + add))); for (int i = 0; i < n; ++i) g[i] = v; return; }
+                if (still) { const float v = tan_ (std::min (wmax, pif * exp2f_ (oct[0] + add))); spec::fill (g, n, v); return; }
                 for (int i = 0; i < n; ++i) { const float o = std::min (20.0f, std::max (0.0f, oct[i] + add)); g[i] = tan_ (std::min (wmax, pif * exp2f_ (o))); }
             }
             struct Svf { float a1, a2, a3; Svf (float g, float R) { a1 = 1 / (1 + g * (g + R)); a2 = g * a1; a3 = g * a2; } };
@@ -191,20 +230,23 @@ namespace cnc
             {
                 const float k = c.k, in = 1 + c.a * k * ((t == ladBP || t == ladHP) ? 0.0f : 1.0f), back = (t == ladBP || t == ladHP) ? 0.5f * c.a * (1 + k) : 0.0f;
                 if (c.b > 0) for (float* io : { L, R }) for (int i = 0; i < n; ++i) io[i] = (float) (int) (io[i] / c.b + (io[i] < 0 ? -0.5f : 0.5f)) * c.b;
-                float S[4][2]; for (int m = 0; m < 4; ++m) for (int h = 0; h < 2; ++h) S[m][h] = s[h][m];   // [stage][side]: both sides go through every line together
+                using namespace spec; const V4 k27 = V4::all (27), k9 = V4::all (9), one = V4::all (1), kk = V4::all (k), three = V4::all (3), low3 = V4::all (-3), eight = V4::all (8), low8 = V4::all (-8);
+                float st[8]; for (int m = 0; m < 4; ++m) for (int h = 0; h < 2; ++h) st[2 * m + h] = s[h][m];
+                V4 A = V4::at (st), B = V4::at (st + 4);        // stages 1 and 2, 3 and 4, left and right each
                 for (int i = 0; i < n; ++i)
                 {
-                    const float gg = g[i]; float a[4][2], v[4][2], e[2], G[2], y0[2], y[4][2], d[2];
-                    for (int m = 0; m < 4; ++m) for (int h = 0; h < 2; ++h) { const float x2 = std::min (9.0f, S[m][h] * S[m][h]), p = 27 + x2, w = 27 + 9 * x2, iv = 1 / (w + gg * p); a[m][h] = p * iv; v[m][h] = w * iv; }   // the stage's slope over 1 + g slope; 1 over it
-                    for (int h = 0; h < 2; ++h) { e[h] = a[0][h] * S[0][h]; G[h] = gg * a[0][h]; }
-                    for (int m = 1; m < 3; ++m) for (int h = 0; h < 2; ++h) { e[h] = a[m][h] * (S[m][h] + gg * e[h]); G[h] *= gg * a[m][h]; }
-                    const float x[2] = { L[i] * in, R[i] * in };
-                    for (int h = 0; h < 2; ++h) { float u = (x[h] - k * v[3][h] * (S[3][h] + gg * e[h])) / (1 + k * G[h] * gg * v[3][h]); u = std::min (3.0f, std::max (-3.0f, u)); const float u2 = u * u; d[h] = y0[h] = u * (27.0f + u2) / (27.0f + 9.0f * u2); }
-                    for (int m = 0; m < 4; ++m) for (int h = 0; h < 2; ++h) { const float in1 = S[m][h] + gg * d[h]; y[m][h] = v[m][h] * in1; d[h] = a[m][h] * in1; S[m][h] = std::min (8.0f, std::max (-8.0f, 2 * y[m][h] - S[m][h])); }
-                    if (t == ladLP4) { L[i] = y[3][0]; R[i] = y[3][1]; } else if (t == ladLP2) { L[i] = y[1][0]; R[i] = y[1][1]; }
-                    else { float o[2]; for (int h = 0; h < 2; ++h) o[h] = (t == ladBP ? 4 * (y[1][h] - 2 * y[2][h] + y[3][h]) : y0[h] - 4 * y[0][h] + 6 * y[1][h] - 4 * y[2][h] + y[3][h]) + back * y[3][h]; L[i] = o[0]; R[i] = o[1]; }
+                    const V4 gg = V4::all (g[i]);
+                    const V4 xA = least (k9, A * A), pA = k27 + xA, wA = k27 + k9 * xA, iA = one / (wA + gg * pA), aA = pA * iA, vA = wA * iA;      // the stage's slope over 1 + g slope; 1 over it
+                    const V4 xB = least (k9, B * B), pB = k27 + xB, wB = k27 + k9 * xB, iB = one / (wB + gg * pB), aB = pB * iB, vB = wB * iB;
+                    const V4 a1 = upper (aA), v1 = upper (vA), v3 = upper (vB), S1 = upper (A), S3 = upper (B);                    // from here on lanes 0 and 1 count
+                    const V4 e = aB * (B + gg * (a1 * (S1 + gg * (aA * A)))), G = gg * aA * (gg * a1) * (gg * aB), kv = kk * v3;
+                    const V4 x = pair (L[i] * in, R[i] * in), u = most (least ((x - kv * (S3 + gg * e)) / (one + kv * (G * gg)), three), low3), u2 = u * u, y0 = u * (k27 + u2) / (k27 + k9 * u2);
+                    const V4 i0 = A + gg * y0, i1 = S1 + gg * (aA * i0), i2 = B + gg * (a1 * i1), i3 = S3 + gg * (aB * i2), yA = vA * i0, yB = v1 * i1, yC = vB * i2, yD = v3 * i3;
+                    const V4 pq = join (yA, yB), rs = join (yC, yD); A = most (least (pq + pq - A, eight), low8); B = most (least (rs + rs - B, eight), low8);
+                    if (t == ladLP4) split (yD, L[i], R[i]); else if (t == ladLP2) split (yB, L[i], R[i]);
+                    else { const V4 four = V4::all (4), y = (t == ladBP ? four * (yB - (yC + yC) + yD) : y0 - four * yA + V4::all (6) * yB - four * yC + yD) + V4::all (back) * yD; split (y, L[i], R[i]); }
                 }
-                for (int m = 0; m < 4; ++m) for (int h = 0; h < 2; ++h) s[h][m] = S[m][h];
+                A.to (st); B.to (st + 4); for (int m = 0; m < 4; ++m) for (int h = 0; h < 2; ++h) s[h][m] = st[2 * m + h];
             }
             // OTA: each stage bends the difference it follows, so it slews; the fourth dial clips the way back
             void ota (int t, const Coef& c, const float* g, float* L, float* R, int n)
@@ -303,6 +345,7 @@ namespace cnc
             // n samples at the rate fs, in place. oct: log2 of the cutoff, per sample
             void run (int t, const Coef& c, const float* oct, bool still, float fs, float* L, float* R, int n, int every)   // every: how often banks work out their cutoffs
             {
+                if (t == spShift) { shifted = true; shifter.run (c, oct, fs, L, R, n, keyAt, keyStep); keyAt += keyStep * (float) n; return; }
                 const float pif = kPi / fs; float g[kMaxN], g2[kMaxN];
                 switch (t)
                 {
@@ -372,6 +415,7 @@ namespace cnc
                 int a, b; float x; vowelAt (t, oct, a, b, x); cd y = 0; for (int m = 0; m < 5; ++m) y += (double) (c.w[m] * c.R[m]) * sv (tan_ (std::min (kWMax, pif * exp2f_ (kLV.v[a][m] + (kLV.v[b][m] - kLV.v[a][m]) * x + c.rat[m]))), c.R[m]).bp;
                 return y * (t == fmWhisper ? 1.0 - c.a : t == fmGrowl ? 1.0 - c.a * 8.0 / 15.0 : 1.0);
             }
+            if (t == spShift) { const double a = c.a, p = a * a + (1 - a) * (1 - a); return (double) c.gain * std::sqrt (p / (1 - (double) c.k * c.k * p)); }      // every partial moves, so only the loudness has a meaning; no two turns of the feedback meet at one pitch
             if (t == spPhone) return (double) c.gain * sv (G (-1.5145732f, kWMax), c.k).hp * sv (G (1.6780719f, kWMax), c.k).lp;
             const int n = t == spPh4 ? 4 : 8; cd a = 1; for (int m = 0; m < n; ++m) a *= 2.0 * lpN (tan_ (std::min (kWMax, pif * exp2f_ (oct + c.rat[m])))) - 1.0;
             return 0.5 * (double) c.gain * (1.0 + a / (1.0 - (double) c.k * a));
@@ -388,7 +432,7 @@ namespace cnc
             }
             static double power (int t, float r, float o)
             {
-                const bool loop = isLoopSat (t) && t != fmGrowl; const float r1 = r; const bool isOta = t >= otaLP4 && t <= otaHP; if (loop) r = std::min (r, isOta ? 0.76f - 0.1f * o : 0.8f - 0.05f * o);   // past this the loop's own bend sets the level, not the formula
+                const bool loop = isLoopSat (t) && t != fmGrowl && t != spShift; const float r1 = r; const bool isOta = t >= otaLP4 && t <= otaHP; if (loop) r = std::min (r, isOta ? 0.76f - 0.1f * o : 0.8f - 0.05f * o);   // past this the loop's own bend sets the level, not the formula
                 double s = 0; const int n = isDelay (t) ? 1000 : t == spPh4 || t == spPh8 ? 500 : 128;
                 if (t == cbBody && r > 0.2f) { const Coef c = makeCoef (t, r, o, std::log2 (1000.0f), 96000.0f); for (int m = 0; m < 8; ++m) s += c.w[m] * c.w[m] * 0.5 * kPi * c.R[m] / (1 + 0.2 * c.R[m]); s /= std::log (1000.0); }   // modes too narrow for a grid: each one's own area
                 else { for (int i = 0; i < n; ++i) s += std::norm (transfer (t, r, o, 1000.0f, 96000.0, 20.0 * std::pow (1000.0, (i + 0.5) / n))); s /= n; }
@@ -421,14 +465,15 @@ namespace cnc
                 case stMorph: return { "Morph", 0, 100, "%", 0 };     case cbPlus: case cbMinus: return { "Damp", 0, 100, "%", 0 };
                 case cbBody: return { "Material", 0, 100, "%", 0 };   case cbPipe: return { "Open end", 0, 100, "%", 0 };
                 case fmAhOh: case fmEeOo: return { "Size", -12, 12, "st", 1 }; case fmWhisper: return { "Breath", 0, 100, "%", 0 }; case fmGrowl: return { "Rough", 0, 100, "%", 0 };
-                case spPh4: case spPh8: return { "Spread", 0, 100, "%", 0 }; case spCrush: return { "Bits", 16, 2, "", 1 }; default: return { "Noise", 0, 100, "%", 0 };
+                case spPh4: case spPh8: return { "Spread", 0, 100, "%", 0 }; case spCrush: return { "Bits", 16, 2, "", 1 }; case spShift: return { "Direction", 0, 100, "%", 0 };      // 0 down, 50 both, 100 up
+                default: return { "Noise", 0, 100, "%", 0 };
             }
         }
     }
 
     struct Filters
     {
-        struct Set { int type = 0; bool on = false; float cutoffHz = 20000, reso = 0, driveDb = 0, own = 0, mix = 1, pan = 0, levelDb = 0; };   // reso, own, mix 0..1; pan -1..1
+        struct Set { int type = 0; bool on = false; float cutoffHz = 20000, reso = 0, driveDb = 0, own = 0, mix = 1, pan = 0, levelDb = 0, keyOct = 0; };   // reso, own, mix 0..1; pan -1..1; keyOct: octaves the shifter's shift moves by with the key (nothing else reads it)
 
         void prepare (double sampleRate) { sr = sampleRate; (void) flt::match(); for (auto& s : sec) for (auto& u : s.u) u.prepare (sr); reset(); }
         void reset() { for (auto& s : sec) s.clear(); cur = 0; fade = 0; fresh = true; have = false; }
@@ -442,7 +487,9 @@ namespace cnc
                 const Set& s = *f[i]; auto& t = tgt[i]; const int ty = std::min (flt::kTypes - 1, std::max (0, s.type));
                 const bool bend = s.driveDb > 0.01f || (have && want.type[i] == ty && want.over[i] > 1 && ! flt::isLoopSat (ty));   // once a drive has been used the note stays oversampled
                 want.type[i] = ty; want.on[i] = s.on; want.over[i] = ! s.on ? 1 : flt::isLoopSat (ty) ? std::max (2, fac) : bend ? fac : 1;
+                if (! s.on) continue;       // off: nothing to work out, and nothing to run
                 t.oct = std::log2 (std::min (20000.0f, std::max (20.0f, fin (s.cutoffHz, 20000)))); t.reso = flt::clip01 (fin (s.reso, 0)); t.drive = std::min (24.0f, std::max (0.0f, fin (s.driveDb, 0))); t.own = flt::clip01 (fin (s.own, 0));
+                t.key = ty == flt::spShift && s.keyOct != 0 ? std::exp2 (std::min (6.0f, std::max (-8.0f, fin (s.keyOct, 0)))) : 1.0f;
                 const float m = flt::clip01 (fin (s.mix, 1)), lv = std::exp2 (std::min (12.0f, std::max (-60.0f, fin (s.levelDb, 0))) * 0.16609640f), p = std::min (1.0f, std::max (-1.0f, fin (s.pan, 0)));
                 t.dry = 1 - m; t.wet = m * (matchLevel ? flt::match().at (ty, t.reso, t.own) : 1.0f); t.gL = lv * std::min (1.0f, 1 - p); t.gR = lv * std::min (1.0f, 1 + p);
             }
@@ -474,7 +521,7 @@ namespace cnc
         struct Shape { int type[2] = { 0, 0 }, over[2] = { 1, 1 }, route = 0; bool on[2] = { false, false };
             bool operator== (const Shape& o) const { return route == o.route && same (o, 0) && same (o, 1); }
             bool same (const Shape& o, int i) const { return on[i] == o.on[i] && (! on[i] || (type[i] == o.type[i] && over[i] == o.over[i])); } };
-        struct Dials { float oct = 14, reso = 0, drive = 0, own = 0, dry = 0, wet = 1, gL = 1, gR = 1; };
+        struct Dials { float oct = 14, reso = 0, drive = 0, own = 0, dry = 0, wet = 1, gL = 1, gR = 1, key = 1; };
         struct Section
         {
             Shape sh; flt::Unit u[2]; Dials now[2]; float lastOct[2] = { 14, 14 }, bal = 0.5f;
@@ -487,10 +534,11 @@ namespace cnc
                 float oL[kMaxN], oR[kMaxN], oc[kMaxN], dL[kMaxN], dR[kMaxN]; float *pL = L, *pR = R; const int N = n * fac; const float fs = (float) rate * (float) fac;
                 if (fac > 1) { un.over.up (L, R, oL, oR, n, fac); pL = oL; pR = oR; }
                 const float inv = 1.0f / (float) n, invN = 1.0f / (float) N; const bool still = cm == nullptr && p.oct == t.oct && lastOct[i] == t.oct;
-                if (still) for (int j = 0; j < N; ++j) oc[j] = t.oct;
+                if (still) spec::fill (oc, N, t.oct);
                 else { float prev = lastOct[i]; const float fi = 1.0f / (float) fac; for (int j = 0; j < n; ++j) { float o = p.oct + (t.oct - p.oct) * (float) (j + 1) * inv + (cm ? cm[j] : 0.0f); if (! (std::fabs (o) < 40.0f)) o = t.oct; o = std::min (14.43f, std::max (kOctLo, o)); for (int k = 0; k < fac; ++k) oc[j * fac + k] = prev + (o - prev) * (float) (k + 1) * fi; prev = o; } lastOct[i] = prev; }
                 const bool dry = p.dry > 0 || t.dry > 0; if (dry) { std::memcpy (dL, pL, sizeof (float) * (size_t) N); std::memcpy (dR, pR, sizeof (float) * (size_t) N); }
                 const bool moving = p.reso != t.reso || p.own != t.own || p.drive != t.drive || (! still && (sh.type[i] == cbBody || isFormant (sh.type[i]) || isDelay (sh.type[i]))); const int step = moving ? 8 * fac : N;
+                un.keyAt = p.key; un.keyStep = (t.key - p.key) * invN;
                 for (int a = 0; a < N; a += step)
                 {
                     const int m = std::min (step, N - a); const float x = (float) (a + m) * invN, dr = p.drive + (t.drive - p.drive) * x;
@@ -502,23 +550,28 @@ namespace cnc
                     const Coef c = makeCoef (sh.type[i], p.reso + (t.reso - p.reso) * x, p.own + (t.own - p.own) * x, oc[a + m / 2], fs);
                     un.run (sh.type[i], c, oc + a, still, fs, pL + a, pR + a, m, cm ? 1 : 4);
                 }
-                if (p.wet == t.wet && ! dry) for (int j = 0; j < N; ++j) { pL[j] *= t.wet; pR[j] *= t.wet; }
+                if (p.wet == t.wet && ! dry) { if (t.wet != 1) { spec::scale (pL, N, t.wet, t.wet); spec::scale (pR, N, t.wet, t.wet); } }
                 else for (int j = 0; j < N; ++j) { const float x = (float) (j + 1) * invN, w = p.wet + (t.wet - p.wet) * x, d = p.dry + (t.dry - p.dry) * x; pL[j] = pL[j] * w + (dry ? dL[j] * d : 0.0f); pR[j] = pR[j] * w + (dry ? dR[j] * d : 0.0f); }
                 if (fac > 1) { un.over.down (oL, oR, L, R, n, fac); } else if (align) roundTrip (un, sh.over[1 - i], L, R, n);
-                for (int j = 0; j < n; ++j) { const float x = (float) (j + 1) * inv; L[j] *= p.gL + (t.gL - p.gL) * x; R[j] *= p.gR + (t.gR - p.gR) * x; }
-                p = t; un.flushAll();
+                spec::scale (L, n, p.gL, t.gL); spec::scale (R, n, p.gR, t.gR);
+                p = t; un.flushAll (fac > 1 ? fac : align ? sh.over[1 - i] : 1);
             }
             static void roundTrip (flt::Unit& un, int fac, float* L, float* R, int n) { float a[flt::kMaxN], b[flt::kMaxN]; un.over.up (L, R, a, b, n, fac); un.over.down (a, b, L, R, n, fac); }   // the same delay as the oversampled neighbour, so that the two add up in phase
 
             void run (const Dials* t, float bal1, const float* cm1, const float* cm2, double rate, const float* aL, const float* aR, const float* bL, const float* bR, float* oL, float* oR, int n)
             {
                 float xL[64], xR[64], yL[64], yR[64]; const float b0 = bal, inv = 1.0f / (float) n; bal = bal1;
+                if (! sh.on[0] && ! sh.on[1] && b0 == 0.5f && bal1 == 0.5f && sh.route != 2) { for (int j = 0; j < n; ++j) { oL[j] = aL[j] + (bL ? bL[j] : 0.0f); oR[j] = aR[j] + (bR ? bR[j] : 0.0f); } for (int i = 0; i < 2; ++i) { now[i] = t[i]; lastOct[i] = t[i].oct; } return; }
                 const int f0 = sh.on[0] ? sh.over[0] : 1, f1 = sh.on[1] ? sh.over[1] : 1; const bool al0 = f1 > 1 && f0 == 1, al1 = f0 > 1 && f1 == 1;
                 if (sh.route == 0)
                 {
                     std::memcpy (xL, aL, sizeof (float) * (size_t) n); std::memcpy (xR, aR, sizeof (float) * (size_t) n); unit (0, t[0], cm1, rate, false, xL, xR, n);
-                    for (int j = 0; j < n; ++j) { const float b = b0 + (bal1 - b0) * (float) (j + 1) * inv, h = b > 0.5f ? 2 - 2 * b : 1.0f; yL[j] = aL[j] + h * (xL[j] - aL[j]) + (bL ? bL[j] : 0.0f); yR[j] = aR[j] + h * (xR[j] - aR[j]) + (bR ? bR[j] : 0.0f); }
+                    const bool middle = b0 == 0.5f && bal1 == 0.5f;           // both filters whole: nothing to weigh
+                    if (middle && ! bL && ! bR) { std::memcpy (yL, xL, sizeof (float) * (size_t) n); std::memcpy (yR, xR, sizeof (float) * (size_t) n); }
+                    else if (middle) { spec::sum (xL, bL, yL, n); spec::sum (xR, bR, yR, n); }
+                    else for (int j = 0; j < n; ++j) { const float b = b0 + (bal1 - b0) * (float) (j + 1) * inv, h = b > 0.5f ? 2 - 2 * b : 1.0f; yL[j] = aL[j] + h * (xL[j] - aL[j]) + (bL ? bL[j] : 0.0f); yR[j] = aR[j] + h * (xR[j] - aR[j]) + (bR ? bR[j] : 0.0f); }
                     unit (1, t[1], cm2, rate, false, yL, yR, n);
+                    if (middle) { std::memcpy (oL, yL, sizeof (float) * (size_t) n); std::memcpy (oR, yR, sizeof (float) * (size_t) n); return; }
                     for (int j = 0; j < n; ++j) { const float b = b0 + (bal1 - b0) * (float) (j + 1) * inv, h = b < 0.5f ? 2 * b : 1.0f; oL[j] = xL[j] + h * (yL[j] - xL[j]); oR[j] = xR[j] + h * (yR[j] - xR[j]); }
                     return;
                 }

@@ -200,26 +200,20 @@ namespace cnc
                 float yL = 0, yR = 0;
                 if (a > 0 && first > -T && first < n)
                 {
-                    float k[T], t[2][T]; const float* rL = xL + first; const float* rR = xR != nullptr ? xR + first : nullptr;
-                    const spec::V4 ww = spec::V4::all (w); for (int s = 0; s < T; s += 4) { const auto v = spec::V4::at (k0 + s); (v + (spec::V4::at (k1 + s) - v) * ww).to (k + s); }
+                    float t[2][T]; const float* rL = xL + first; const float* rR = xR != nullptr ? xR + first : nullptr;
                     if (first < 0 || first + T > n)   // over an end of the sound: silence out there
                     {
                         for (int s = 0; s < T; ++s) { const bool in = first + s >= 0 && first + s < n; t[0][s] = in ? xL[first + s] : 0; t[1][s] = in && xR != nullptr ? xR[first + s] : 0; }
                         rL = t[0]; if (xR != nullptr) rR = t[1];
                     }
-                    yL = dot<T> (rL, k); yR = rR != nullptr ? dot<T> (rR, k) : yL;
+                    using spec::V4; const V4 ww = V4::all (w); V4 a0 = V4::all (0), a1 = a0; auto at = [&] (int s) { const V4 v = V4::at (k0 + s); return v + (V4::at (k1 + s) - v) * ww; };
+                    if (rR == nullptr) { for (int s = 0; s < T; s += 8) { a0 = a0 + V4::at (rL + s) * at (s); a1 = a1 + V4::at (rL + s + 4) * at (s + 4); } yL = yR = spec::sum4 (a0 + a1); }
+                    else { for (int s = 0; s < T; s += 4) { const V4 k = at (s); a0 = a0 + V4::at (rL + s) * k; a1 = a1 + V4::at (rR + s) * k; } yL = spec::sum4 (a0); yR = spec::sum4 (a1); }
                 }
                 yL *= a * g.gl; yR *= a * g.gr; L[j] += yL; R[j] += yR; sumApart += yL * yL + yR * yR; g.pos += speed[j] * g.ratio * g.dir; g.age += 1;
             }
             apart += sumApart;
         }
-        template <int T> static float dot (const float* x, const float* k)
-        {
-            using spec::V4; V4 a = V4::at (x) * V4::at (k), b = V4::at (x + 4) * V4::at (k + 4);
-            for (int i = 8; i < T; i += 8) { a = a + V4::at (x + i) * V4::at (k + i); b = b + V4::at (x + i + 4) * V4::at (k + i + 4); }
-            return spec::sum4 (a + b);
-        }
-
         double sr = 48000, srIn = 48000, len = 1, root = 261.6256, travel = 0, next = 0, burstNext = 0, winPower = 0.375, apart = 0, pSum = 0, pApart = 0; std::shared_ptr<const Recording> fallback; const Recording* rec = nullptr; const dust::Analysis* an = nullptr; const float* sinc = nullptr; const float* sincFew = nullptr;
         NoteInfo info; spec::Rng rng; spec::Ending end; spec::Ear ear; std::array<Grain, dust::kGrains> grain {}; float win[dust::kWin + 2] = {}, winTo[dust::kWin + 2] = {}, shape[3] = { -1, -1, -1 };
         float gain = 1, vel = 1, level = 1, lastRand = 0, pitchNow = 0, scanAt = 0, blockHz = 1, even = 1, dcX[2] = {}, dcY[2] = {}; int burst = 0; bool stereo = false, fresh = true, moving = false;

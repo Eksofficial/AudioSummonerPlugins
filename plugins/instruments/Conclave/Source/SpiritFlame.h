@@ -18,6 +18,7 @@
 // LayerData::opEnv: no points = always full. x is time, seconds = 10 x^3; y is level (heard: squared). With three points or more the last stretch is the
 // release: the envelope waits at the point before it until the key comes up. With two it runs through and stays. envSeconds and envLevel serve the window too.
 
+#include "ConclaveSimd.h"
 #include "SpiritIdol.h"
 
 namespace cnc
@@ -190,24 +191,23 @@ namespace cnc
             float mix[kBlock * osc::kMaxOs]; int n = 0; const double k0 = 4294967296.0 / (sr * os); const unsigned h1 = heard (t.algo) | heard (a.algo); std::uint32_t inc[4]; const float *ta[4], *tb[4];
             // an algorithm change glides: each connection has its own depth, from the old set to the new one
             float m0[4][4], m1[4][4]; for (int k = 0; k < 4; ++k) for (int j = 0; j < 4; ++j) { m0[k][j] = (bends (a.algo, k) >> j & 1) ? a.index[j] : 0; m1[k][j] = (bends (t.algo, k) >> j & 1) ? t.index[j] : 0; }
+            unsigned used = 0; for (int k = 0; k < 4; ++k) for (int j = k + 1; j < 4; ++j) if (m0[k][j] != 0 || m1[k][j] != 0) used |= 1u << k;
             const bool turn = c.tab[0] != c.to[0] || c.tab[1] != c.to[1] || c.tab[2] != c.to[2] || c.tab[3] != c.to[3]; for (int k = 0; k < 4; ++k) { ta[k] = c.tab[k]; tb[k] = c.to[k]; }
             auto look = [] (const float* s, std::uint32_t p) { const std::uint32_t i = p >> (32 - kBits); const float f = (float) (p & ((1u << (32 - kBits)) - 1)) * (1.0f / (float) (1u << (32 - kBits))); return s[i] + (s[i + 1] - s[i]) * f; };
             auto cyc = [] (float x) { return (std::uint32_t) (std::int64_t) (x * 4294967296.0f); };
             for (int i = i0; i < i1; ++i)
             {
-                const float f = (float) (i + 1) / kBlock; const double hz = osc::clampf (pitch[i], 1.0f, (float) (0.45 * sr)); float lv[4], en[4], mm[4][4], fb[4];
-                for (int k = 0; k < 4; ++k)
-                {
-                    const double r = a.ratio[k] + (t.ratio[k] - a.ratio[k]) * f; inc[k] = (std::uint32_t) (std::int64_t) (std::min (0.49 * os * sr, (t.fixed[k] ? 100.0 : hz) * r) * k0);
-                    en[k] = c.env[k] + (c.envTo[k] - c.env[k]) * f; lv[k] = (a.level[k] + (t.level[k] - a.level[k]) * f) * en[k] * en[k]; fb[k] = (a.fb[k] + (t.fb[k] - a.fb[k]) * f) * 0.5f; for (int j = k + 1; j < 4; ++j) mm[k][j] = (m0[k][j] + (m1[k][j] - m0[k][j]) * f);
-                }
-                for (int j = 1; j < 4; ++j) for (int k = 0; k < j; ++k) mm[k][j] *= en[j];
+                using spec::V4; const float f = (float) (i + 1) / kBlock; const double hz = osc::clampf (pitch[i], 1.0f, (float) (0.45 * sr)), most = 0.49 * os * sr; float lv[4], mm[4][4], fb[4]; const V4 ff = V4::all (f);
+                for (int k = 0; k < 4; ++k) { const double r = a.ratio[k] + (t.ratio[k] - a.ratio[k]) * f; inc[k] = (std::uint32_t) (std::int64_t) (std::min (most, (t.fixed[k] ? 100.0 : hz) * r) * k0); }
+                auto go = [&] (const float* from, const float* to) { const V4 x = V4::at (from); return x + (V4::at (to) - x) * ff; };
+                const V4 en = go (c.env, c.envTo); (go (a.level, t.level) * en * en).to (lv); (go (a.fb, t.fb) * V4::all (0.5f)).to (fb);
+                for (int k = 0; k < 3; ++k) if (used >> k & 1) (go (m0[k], m1[k]) * en).to (mm[k]);
                 for (int o = 0; o < os; ++o, ++n)
                 {
                     float y[4], sum = 0; const float tie = fm ? fm[i * os + o] : 0.0f;
                     for (int k = 3; k >= 0; --k)
                     {
-                        float p = fb[k] * (c.y1[k] + c.y2[k]); for (int j = k + 1; j < 4; ++j) p += mm[k][j] * y[j]; if (h1 >> k & 1) p += tie;
+                        float p = fb[k] * (c.y1[k] + c.y2[k]); if (used >> k & 1) for (int j = k + 1; j < 4; ++j) p += mm[k][j] * y[j]; if (h1 >> k & 1) p += tie;
                         const std::uint32_t q = c.ph[k] + cyc (p); float v = look (ta[k], q); if (turn) v += (look (tb[k], q) - v) * f;
                         c.ph[k] += inc[k]; y[k] = v; c.y2[k] = c.y1[k]; c.y1[k] = v; sum += lv[k] * v;
                     }

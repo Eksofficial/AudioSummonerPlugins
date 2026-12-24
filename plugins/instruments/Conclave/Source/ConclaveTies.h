@@ -8,6 +8,7 @@
 
 #include "ConclaveSpirit.h"
 #include "ConclaveState.h"
+#include "ConclaveSimd.h"
 #include "ForgedCore.h"
 #include <algorithm>
 #include <array>
@@ -109,17 +110,19 @@ namespace cnc
     // a second-order state-variable low-pass or high-pass, stereo
     struct Svf2
     {
-        double g = 0, k = 1.41421356, a1 = 1, a2 = 0, a3 = 0, s1[2] {}, s2[2] {}; float hz = -1;
-        void reset() { s1[0] = s1[1] = s2[0] = s2[1] = 0; }
-        void set (double sr, float f) { if (f == hz) return; hz = f; g = std::tan (3.14159265358979 * std::min ((double) f, sr * 0.45) / sr); a1 = 1.0 / (1.0 + g * (g + k)); a2 = g * a1; a3 = g * a2; }
-        double tick (int c, double x, bool high)
+        float g = 0, a1 = 1, a2 = 0, hz = -1, s1[4] {}, s2[4] {};
+        void reset() { for (int c = 0; c < 4; ++c) s1[c] = s2[c] = 0; }
+        void set (double sr, float f) { if (f == hz) return; hz = f; const double w = std::tan (3.14159265358979 * std::min ((double) f, sr * 0.45) / sr), a = 1.0 / (1.0 + w * (w + 1.41421356)); g = (float) w; a1 = (float) a; a2 = (float) (w * a); }
+        struct Run      // the state in hand for a block; lanes 0 and 1 are left and right
         {
-            const double v3 = x - s2[c], v1 = a1 * s1[c] + a2 * v3, v2 = s2[c] + a2 * s1[c] + a3 * v3;
-            s1[c] = 2 * v1 - s1[c]; s2[c] = 2 * v2 - s2[c];
-            return high ? x - k * v1 - v2 : v2;
-        }
-        void flush() { for (int c = 0; c < 2; ++c) { if (std::fabs (s1[c]) < 1e-18) s1[c] = 0; if (std::fabs (s2[c]) < 1e-18) s2[c] = 0; } }
+            spec::V4 g, a1, a2, k, s1, s2;
+            explicit Run (const Svf2& f) : g (spec::V4::all (f.g)), a1 (spec::V4::all (f.a1)), a2 (spec::V4::all (f.a2)), k (spec::V4::all (1.41421356f)), s1 (spec::V4::at (f.s1)), s2 (spec::V4::at (f.s2)) {}
+            inline spec::V4 tick (spec::V4 x, bool high) { const spec::V4 v1 = a1 * s1 + a2 * (x - s2), v2 = s2 + g * v1; s1 = v1 + v1 - s1; s2 = v2 + v2 - s2; return high ? x - k * v1 - v2 : v2; }
+            void keep (Svf2& f) const { s1.to (f.s1); s2.to (f.s2); spec::tidy (f.s1, 4, 1.0e-18f); spec::tidy (f.s2, 4, 1.0e-18f); }
+        };
     };
+    inline spec::V4 softLimit (spec::V4 x)
+    { using spec::V4; const V4 a = x.abs(), h = V4::all (0.5f), d = most (a - h, V4::all (0)); return signed4 (least (a, h) + d / (V4::all (1) + d + d), x); }
 
     //==========================================================================
     // 8 to 32 bands, 80 Hz to 12 kHz: measured on the target, laid on the source. Fourth order each, eight at a time.
@@ -144,28 +147,33 @@ namespace cnc
                 g[b] = (float) t; a1[b] = (float) a; a2[b] = (float) (t * a); k[b] = on ? (float) kk : 0.0f;
             }
         }
-        static inline void band (const float* a1, const float* a2, const float* g, const float* k, const float* in, float* s1, float* s2, float* out)
+        // eight bands over a block, each two sections in a row: in once, out (sample, bands 0-3, bands 4-7)
+        template <class Out> inline void bands8 (int b, const float* x, int len, float (*st)[kMax], Out&& out) const
         {
-            for (int j = 0; j < 8; ++j)
+            using spec::V4; struct Q { V4 a1, a2, g, k, s[4]; } q[2];
+            for (int h = 0; h < 2; ++h) { const int i = b + 4 * h; q[h] = { V4::at (a1 + i), V4::at (a2 + i), V4::at (g + i), V4::at (k + i), { V4::at (st[0] + i), V4::at (st[1] + i), V4::at (st[2] + i), V4::at (st[3] + i) } }; }
+            for (int i = 0; i < len; ++i)
             {
-                const float v3 = in[j] - s2[j], v1 = a1[j] * s1[j] + a2[j] * v3, v2 = s2[j] + g[j] * v1;
-                s1[j] = 2 * v1 - s1[j]; s2[j] = 2 * v2 - s2[j]; out[j] = k[j] * v1;
+                const V4 in = V4::all (x[i]); V4 y[2];
+                for (int h = 0; h < 2; ++h)
+                {
+                    auto& t = q[h]; const V4 v1 = t.a1 * t.s[0] + t.a2 * (in - t.s[1]), v2 = t.s[1] + t.g * v1; t.s[0] = v1 + v1 - t.s[0]; t.s[1] = v2 + v2 - t.s[1]; const V4 m = t.k * v1;
+                    const V4 w1 = t.a1 * t.s[2] + t.a2 * (m - t.s[3]), w2 = t.s[3] + t.g * w1; t.s[2] = w1 + w1 - t.s[2]; t.s[3] = w2 + w2 - t.s[3]; y[h] = t.k * w1;
+                }
+                out (i, y[0], y[1]);
             }
+            for (int h = 0; h < 2; ++h) for (int j = 0; j < 4; ++j) { q[h].s[j].to (st[j] + b + 4 * h); spec::tidy (st[j] + b + 4 * h, 4); }
         }
         // the target's band levels; up, down: follower coefficients per sample
         void analyse (const float* x, int len, float up, float down)
         {
-            for (int i = 0; i < len; ++i)           // band groups innermost: they do not wait for each other
-                for (int b = 0; b < n; b += 8)
-                {
-                    alignas (32) float in[8], y[8];
-                    for (int j = 0; j < 8; ++j) in[j] = x[i];
-                    band (a1 + b, a2 + b, g + b, k + b, in, an[0] + b, an[1] + b, y);
-                    band (a1 + b, a2 + b, g + b, k + b, y, an[2] + b, an[3] + b, in);
-                    float* e = env + b; for (int j = 0; j < 8; ++j) { const float d = std::fabs (in[j]) - e[j]; e[j] += d * (d > 0 ? up : down); }
-                }
-            for (auto& a : an) for (auto& v : a) v = tiny (v);
-            for (auto& v : env) v = tiny (v);
+            using spec::V4; const V4 u = V4::all (up), d = V4::all (down), zero = V4::all (0);
+            for (int b = 0; b < n; b += 8)
+            {
+                V4 e0 = V4::at (env + b), e1 = V4::at (env + b + 4);
+                bands8 (b, x, len, an, [&] (int, V4 y0, V4 y1) { const V4 d0 = y0.abs() - e0, d1 = y1.abs() - e1; e0 = e0 + d0 * above (d0, zero, u, d); e1 = e1 + d1 * above (d1, zero, u, d); });
+                e0.to (env + b); e1.to (env + b + 4); spec::tidy (env + b, 8);
+            }
         }
         // target gains of the bands: shift in semitones, or the opposite spectrum
         void shape (float shift, bool opposite, float* to) const
@@ -188,24 +196,16 @@ namespace cnc
         {
             alignas (32) float gg[kMax], st[kMax]; for (int b = 0; b < kMax; ++b) { gg[b] = b < n ? gain[b] : 0; st[b] = ((b < n ? to[b] : 0) - gg[b]) / (float) len; }
             const int sides = outR != nullptr ? 2 : 1; const float* xs[2] = { x, x2 }; float* os[2] = { out, outR };
-            for (int i = 0; i < len; ++i)
+            for (int c = 0; c < sides; ++c)
             {
-                for (int b = 0; b < kMax; ++b) gg[b] += st[b];
-                for (int c = 0; c < sides; ++c)
+                using spec::V4; V4 sum[kBlock]; for (int i = 0; i < len; ++i) sum[i] = V4::all (0);
+                for (int b = 0; b < n; b += 8)
                 {
-                    alignas (32) float sum[8] {};
-                    for (int b = 0; b < n; b += 8)
-                    {
-                        alignas (32) float in[8], y[8];
-                        for (int j = 0; j < 8; ++j) in[j] = xs[c][i];
-                        band (a1 + b, a2 + b, g + b, k + b, in, sy[c][0] + b, sy[c][1] + b, y);
-                        band (a1 + b, a2 + b, g + b, k + b, y, sy[c][2] + b, sy[c][3] + b, in);
-                        for (int j = 0; j < 8; ++j) sum[j] += in[j] * gg[b + j];
-                    }
-                    os[c][i] = ((sum[0] + sum[4]) + (sum[1] + sum[5])) + ((sum[2] + sum[6]) + (sum[3] + sum[7]));
+                    V4 g0 = V4::at (gg + b), g1 = V4::at (gg + b + 4); const V4 s0 = V4::at (st + b), s1 = V4::at (st + b + 4);
+                    bands8 (b, xs[c], len, sy[c], [&] (int i, V4 y0, V4 y1) { g0 = g0 + s0; g1 = g1 + s1; sum[i] = sum[i] + (y0 * g0 + y1 * g1); });
                 }
+                for (int i = 0; i < len; ++i) os[c][i] = spec::sum4 (sum[i]);
             }
-            for (int c = 0; c < sides; ++c) for (auto& a : sy[c]) for (auto& v : a) v = tiny (v);
             if (sides == 1) for (int a = 0; a < 4; ++a) for (int b = 0; b < kMax; ++b) sy[1][a][b] = sy[0][a][b];
         }
         void take (const float* to) { for (int b = 0; b < n; ++b) gain[b] = to[b]; }
@@ -281,14 +281,14 @@ namespace cnc
             lo.set (sr, c.tone); hi.set (sr, std::max (20.0f, c.lowCut));       // the high-pass is also the loop's DC blocker
             const float b1 = c.before * loopGain, bs = before0 * loopGain0, sb = (b1 - bs) / kBlock; float b = bs; before0 = c.before; loopGain0 = loopGain;
             float w, sw; ramp (width0, c.mid ? 0.0f : c.width, w, sw);
+            Svf2::Run runLo (lo), runHi (hi);
             for (int i = 0; i < kBlock; ++i)
             {
                 b += sb; w += sw;
                 const float m = 0.5f * (sL[i] + sR[i]), s = 0.5f * (sL[i] - sR[i]) * w;
-                L[i] = softLimit ((float) lo.tick (0, hi.tick (0, m + s, true), false) * b);
-                R[i] = softLimit ((float) lo.tick (1, hi.tick (1, m - s, true), false) * b);
+                split (softLimit (runLo.tick (runHi.tick (spec::pair (m + s, m - s), true), false) * spec::V4::all (b)), L[i], R[i]);
             }
-            lo.flush(); hi.flush();
+            runLo.keep (lo); runHi.keep (hi);
 
             if (dly != nullptr)
             {
@@ -521,13 +521,14 @@ namespace cnc
             air.set (sr, 4000);
             if (freshOwn) { own0 = c.own; freshOwn = false; }
             float u, su; ramp (own0, c.own, u, su);
+            Svf2::Run runAir (air);
             for (int i = 0; i < kBlock; ++i)
             {
                 g += s; u += su; const float a = std::fabs (am[i]);
-                const float hl = (float) air.tick (0, l[i], true), hr = (float) air.tick (1, r[i], true);
+                float hl, hr; split (runAir.tick (spec::pair (l[i], r[i]), true), hl, hr);
                 l[i] = l[i] * (1 - a) + a * (softLimit (wl[i] * g) + u * hl); r[i] = r[i] * (1 - a) + a * (softLimit (wr[i] * g) + u * hr);
             }
-            air.flush();
+            runAir.keep (air);
         }
 
         // the fallback for FM: a delay of 0 to 5 ms moved by the source; no delay at all when the amount is 0

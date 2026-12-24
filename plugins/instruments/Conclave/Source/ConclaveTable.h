@@ -9,7 +9,7 @@ namespace cnc
         #define CNC_LIST(n, ...) inline const char* const n[] = { __VA_ARGS__ };
         CNC_LIST (engine, "Relic","Codex","Dust","Iron","Strings","Breath","Choir","Flame","Idol","Witness","Empty")
         CNC_LIST (filter, "Ladder low-pass 24","Ladder low-pass 12","Ladder band-pass","Ladder high-pass","OTA low-pass 24","OTA low-pass 12","OTA band-pass","OTA high-pass",
-                  "State low-pass","State high-pass","State notch","State low to high","Comb plus","Comb minus","Struck body","Pipe","Vowel, Ah to Oh","Vowel, Ee to Oo","Whisper","Growl","Phaser 4","Phaser 8","Crushed ladder","Telephone")
+                  "State low-pass","State high-pass","State notch","State low to high","Comb plus","Comb minus","Struck body","Pipe","Vowel, Ah to Oh","Vowel, Ee to Oo","Whisper","Growl","Phaser 4","Phaser 8","Crushed ladder","Telephone","Frequency shifter")
         CNC_LIST (routing, "Series","Parallel","Left, right")
         CNC_LIST (over, "Draft","Normal","High","Best")
         CNC_LIST (overRender, "As live","High","Best")

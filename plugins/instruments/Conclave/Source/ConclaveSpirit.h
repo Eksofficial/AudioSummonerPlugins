@@ -27,7 +27,7 @@ namespace cnc
         std::vector<float> L, R;        // R empty = mono
         std::uint64_t id = 0;           // content hash
         std::shared_ptr<const void> analysis;   // Relic: partials; Codex: tables; built off thread, type private to the engine (Relic's own)
-        std::shared_ptr<const void> codexTable, witnessAux;   // Codex: the table cut from it; Witness: its helper data
+        std::shared_ptr<const void> codexTable, witnessAux, dustAux;   // Codex: the table cut from it; Witness: its helper data; Dust: its slower copies (so Relic and Dust can share a sound)
     };
 
     struct CurvePt { float x = 0, y = 0, bend = 0; };   // x, y 0..1; bend -1..1 shapes the segment that starts here

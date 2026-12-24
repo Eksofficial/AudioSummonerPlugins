@@ -1,5 +1,5 @@
 // Conclave filters: response against the formula, matched level on pink noise, cutoff at audio rate, full resonance, all rates, clean changes, repeatable.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Conclave/Source plugins/instruments/Conclave/tests/filter_test.cpp    [resp|level|mod|misc|cpu]: one part; none = all
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Conclave/Source plugins/instruments/Conclave/tests/filter_test.cpp    [resp|level|mod|misc|shift|cpu]: one part; none = all
 #include "ConclaveTable.h"
 #include "ConclaveFilters.h"
 #include <chrono>
@@ -24,7 +24,7 @@ static void responses()
         double worst = 0; int wt = 0; float wf = 0, wd = 0; const bool full = sr == 48000.0 && over == 2; std::vector<float> tab ((size_t) sr); for (size_t i = 0; i < tab.size(); ++i) tab[i] = (float) std::sin (2 * 3.14159265358979 * (double) i / sr);
         for (int t = 0; t < flt::kTypes; ++t) for (int v = 0; v < 6; ++v)
         {
-            if (! full && v != 2 && v != 3) continue;
+            if ((! full && v != 2 && v != 3) || ! flt::draws (t)) continue;
             Set s; s.type = t; s.on = true; const float cut[6] = { 1000, 250, 6000, 1000, 90, 2500 }, re[6] = { 0, 0.5f, 0.3f, 0.8f, 0.4f, 0.65f }, ow[6] = { 0, 0.5f, 0.25f, 1, 0.7f, 0.1f }, mx[6] = { 1, 1, 1, 0.5f, 1, 1 };
             s.cutoffHz = cut[v]; s.reso = re[v]; s.own = ow[v]; s.mix = mx[v]; s.levelDb = v == 5 ? -6.0f : 0.0f; if (t == flt::spCrush) s.own = 0;
             if (t == flt::fmWhisper) s.own = 0;   // breath is noise, not a response
@@ -89,7 +89,7 @@ static void modulated()
         const double sr = k & 1 ? 44100 : 96000; Filters f; f.prepare (sr); std::vector<float> L (3200), oL, oR; for (auto& x : L) x = rnd() * (k % 5 == 0 ? 8.0f : 1.0f); if (k % 7 == 0) L[100] = 1e6f; std::vector<float> cm (3200); for (auto& x : cm) x = rnd() * 12;
         for (int j = 0; j < 4; ++j)
         {
-            Set s[2]; for (auto& q : s) { q.type = (int) ((rnd() + 1) * 12) % 24; q.on = rnd() > -0.6f; q.cutoffHz = 20 * std::pow (1000.0f, (rnd() + 1) / 2); q.reso = rnd() > 0 ? 1.0f : (rnd() + 1) / 2; q.own = rnd() > 0 ? 1.0f : 0.0f; q.driveDb = rnd() > 0 ? 24.0f : 0.0f; q.mix = (rnd() + 1) / 2; q.pan = rnd(); q.levelDb = 0; }
+            Set s[2]; for (auto& q : s) { q.type = (int) ((rnd() + 1) * 12.5f) % flt::kTypes; q.on = rnd() > -0.6f; q.cutoffHz = 20 * std::pow (1000.0f, (rnd() + 1) / 2); q.reso = rnd() > 0 ? 1.0f : (rnd() + 1) / 2; q.own = rnd() > 0 ? 1.0f : 0.0f; q.driveDb = rnd() > 0 ? 24.0f : 0.0f; q.mix = (rnd() + 1) / 2; q.pan = rnd(); q.levelDb = 0; }
             run (f, s[0], s[1], k % 3, 1 << (k % 4), k & 4, L, L, oL, oR, cm.data(), (rnd() + 1) / 2);
             if (k % 7) for (size_t i = 0; i < oL.size(); ++i) { if (! std::isfinite (oL[i]) || ! std::isfinite (oR[i])) { check (false, "random settings: not a number", s[0].type * 100 + s[1].type); break; } big = std::max (big, (double) std::max (std::fabs (oL[i]), std::fabs (oR[i]))); }
         }
@@ -110,16 +110,16 @@ static void misc()
     // clean changes: a sine through every type change, and through jumps of every dial; the largest step between samples of the second difference shows a click
     auto rough = [] (const std::vector<float>& y, size_t a, size_t b) { double m = 0; for (size_t i = a; i < b; ++i) m = std::max (m, (double) std::fabs (y[i] - 2 * y[i - 1] + y[i - 2])); return m; };
     for (size_t i = 0; i < L.size(); ++i) L[i] = (float) (0.25 * std::sin (2 * 3.14159265 * 110 * (double) i / sr));
-    double worst = 0; int wa = 0, wb = 0; for (int a = 0; a < 24; ++a) for (int b = 0; b < 24; b += 5)
+    double worst = 0; int wa = 0, wb = 0; for (int a = 0; a < flt::kTypes; ++a) for (int b = 0; b < flt::kTypes; b += 4)
     {
         Filters f; f.prepare (sr); Set s; s.on = true; s.cutoffHz = 900; s.reso = 0.3f; oL.assign (L.size(), 0); oR = oL; for (size_t i = 0; i + 32 <= 38400; i += 32) { s.type = i < 19200 ? a : b; f.set (s, {}, 0, 0.5f, 2, true); f.process (&L[i], &L[i], nullptr, nullptr, nullptr, nullptr, &oL[i], &oR[i], 32); }
         if (a == flt::fmWhisper || b == flt::fmWhisper) continue; const double base = std::max (rough (oL, 14400, 19100), rough (oL, 30000, 38000)), d = rough (oL, 19190, 20000) / (base + 1e-3); if (d > worst) { worst = d; wa = a; wb = b; }
     }
     std::printf ("type change: the roughest is %.1f x the steady sound's own (%s to %s; second difference, 0.001 floor)\n", worst, names::filter[wa], names::filter[wb]);
     // repeatable, and the same whether the caller hands over 32 or 16 at a time while nothing moves
-    for (auto& x : L) x = rnd() * 0.3f; for (int t = 0; t < 24; ++t)
+    for (auto& x : L) x = rnd() * 0.3f; for (int t = 0; t < flt::kTypes; ++t)
     {
-        Set s; s.type = t; s.on = true; s.cutoffHz = 1200; s.reso = 0.5f; s.own = 0.4f; s.driveDb = 6; Set s2 = s; s2.type = (t + 7) % 24; Filters f, g; f.prepare (sr); g.prepare (sr); run (f, s, s2, 1, 2, true, L, L, oL, oR); run (f, s, s2, 1, 2, true, L, L, oL, oR); f.reset(); run (f, s, s2, 1, 2, true, L, L, oL, oR); run (g, s, s2, 1, 2, true, L, L, pL, pR);
+        Set s; s.type = t; s.on = true; s.cutoffHz = 1200; s.reso = 0.5f; s.own = 0.4f; s.driveDb = 6; Set s2 = s; s2.type = (t + 7) % flt::kTypes; Filters f, g; f.prepare (sr); g.prepare (sr); run (f, s, s2, 1, 2, true, L, L, oL, oR); run (f, s, s2, 1, 2, true, L, L, oL, oR); f.reset(); run (f, s, s2, 1, 2, true, L, L, oL, oR); run (g, s, s2, 1, 2, true, L, L, pL, pR);
         check (oL == pL && oR == pR, "the same after reset()", t);
     }
     // off is transparent; the parallel sum of off and Ladder adds up in phase: a low-pass far above and dry
@@ -133,15 +133,43 @@ static void misc()
         std::printf ("alias, %s, 5 kHz, drive 12, x%d: %.0f dB\n", names::filter[t], over, 20 * std::log10 (al / fu + 1e-12));
     }
 }
+// the frequency shifter: where partials land, what is left on the wrong side, what else is there, full feedback, a shift moved at audio rate
+static double toneAt (const std::vector<float>& x, size_t from, double hz, double sr)
+{
+    double a = 0, b = 0, w = 0; const size_t n = x.size() - from; for (size_t i = 0; i < n; ++i) { const double q = 2 * 3.14159265358979 * (double) i / (double) n, h = 0.35875 - 0.48829 * std::cos (q) + 0.14128 * std::cos (2 * q) - 0.01168 * std::cos (3 * q), p = 2 * 3.14159265358979 * std::fmod (hz * (double) i / sr, 1.0); a += h * x[from + i] * std::cos (p); b += h * x[from + i] * std::sin (p); w += h; }
+    return 20 * std::log10 (2 * std::sqrt (a * a + b * b) / w + 1e-12);
+}
+static void shifter()
+{
+    auto dial = [] (double hz) { return (float) (20 * std::pow (1000.0, std::cbrt (hz / 5000))); }; check (std::fabs (flt::shiftHz (dial (250)) - 250) < 0.01 && flt::shiftHz (20) == 0 && std::fabs (flt::shiftHz (20000) - 5000) < 0.01 && std::fabs (flt::shiftHz (dial (100), 1) - 200) < 0.01, "shiftHz");
+    for (double sr : { 44100.0, 48000.0, 96000.0 })
+    {
+        double level = 0, wrong = -200, other = -200;
+        for (float own : { 1.0f, 0.0f }) for (double by : { 0.5, 250.0, 2000.0, 5000.0 }) for (double f : { 40.0, 1000.0, 9000.0, 19000.0 })
+        {
+            const double sign = own > 0.5f ? 1 : -1, to = std::fabs (f + sign * by), no = std::fabs (f - sign * by); if (std::fabs (to - no) < 3 && by > 1) continue; if (by < 1 && f != 1000) continue;
+            Set s; s.type = flt::spShift; s.on = true; s.own = own; s.cutoffHz = dial (by); std::vector<float> x ((size_t) ((int) (sr * (by < 1 ? 17 : 1.5)) / 32 * 32)), l, q; for (size_t i = 0; i < x.size(); ++i) x[i] = (float) (0.25 * std::sin (2 * 3.14159265358979 * std::fmod (f * (double) i / sr, 1.0))); Filters F; F.prepare (sr); run (F, s, {}, 0, 2, false, x, x, l, q);
+            const size_t from = (size_t) (sr * 0.5); if (to < 0.42 * sr) level = std::max (level, std::fabs (toneAt (l, from, to, sr) + 12.04)); if (no < 0.5 * sr) wrong = std::max (wrong, toneAt (l, from, no, sr) + 12.04);
+            if (by > 1 && sr == 48000) for (double h = 20; h < 22000; h += h < 1000 ? 31.7 : 303.3) if (std::fabs (h - to) > 12 && std::fabs (h - no) > 12) other = std::max (other, toneAt (l, from, h, sr) + 12.04);
+        }
+        std::printf ("shifter, %.0f Hz: level within %.3f dB, the wrong side at most %.1f dB, anything else %.1f dB\n", sr, level, wrong, other); check (level < 0.1 && wrong < -50 && other < -70, "shifter: one clean side", wrong);
+    }
+    double top = 0; for (float own : { 0.0f, 0.5f, 1.0f }) for (int m = 0; m < 3; ++m)
+    {
+        std::vector<float> x (96000), cm (96000), l, q; for (size_t i = 0; i < x.size(); ++i) { x[i] = 0.6f * (float) std::sin (0.03 * (double) i) + 0.3f * rnd(); cm[i] = m == 2 ? 6 * (float) std::sin (0.09 * (double) i) : 0; }
+        Set s; s.type = flt::spShift; s.on = true; s.own = own; s.reso = 1; s.cutoffHz = m == 0 ? 20.0f : 1000.0f; Filters F; F.prepare (48000); run (F, s, {}, 0, 2, true, x, x, l, q, cm.data()); for (float v : l) { check (std::isfinite (v), "shifter: finite"); top = std::max (top, (double) std::fabs (v)); }
+    }
+    std::printf ("shifter, feedback 100 %%, still and moved at audio rate: highest peak %.2f\n", top); check (top < 8, "shifter: feedback bounded", top);
+}
 static void cpu()
 {
     const double sr = 48000; std::vector<float> L (32 * 6000), oL, oR, cm (L.size()); for (auto& x : L) x = rnd() * 0.2f; for (size_t i = 0; i < cm.size(); ++i) cm[i] = (float) std::sin ((double) i * 0.1);
-    for (int t = 0; t < 24; ++t) { double r[3] = { 99, 99, 99 }; for (int q = 0; q < 12; ++q) { const int m = q % 3; Set s; s.type = t; s.on = true; s.cutoffHz = 900; s.reso = 0.5f; s.own = 0.3f; Filters f; f.prepare (sr); const auto a = std::chrono::steady_clock::now(); if (m == 2) { oL.resize (L.size()); oR = oL; for (size_t i = 0; i + 32 <= L.size(); i += 32) { s.cutoffHz = 900 + (float) (i % 6400); f.set (s, {}, 0, 0.5f, 2, true); f.process (&L[i], &L[i], nullptr, nullptr, nullptr, nullptr, &oL[i], &oR[i], 32); } } else run (f, s, {}, 0, 2, true, L, L, oL, oR, m == 1 ? cm.data() : nullptr); r[m] = std::min (r[m], std::chrono::duration<double> (std::chrono::steady_clock::now() - a).count() / ((double) L.size() / sr) * 100); } std::printf ("cpu of one voice, %-20s still %.2f %%   cutoff moving %.2f %%   audio rate %.2f %%\n", names::filter[t], r[0], r[2], r[1]); }
+    for (int t = 0; t < flt::kTypes; ++t) { double r[3] = { 99, 99, 99 }; for (int q = 0; q < 12; ++q) { const int m = q % 3; Set s; s.type = t; s.on = true; s.cutoffHz = 900; s.reso = 0.5f; s.own = 0.3f; Filters f; f.prepare (sr); const auto a = std::chrono::steady_clock::now(); if (m == 2) { oL.resize (L.size()); oR = oL; for (size_t i = 0; i + 32 <= L.size(); i += 32) { s.cutoffHz = 900 + (float) (i % 6400); f.set (s, {}, 0, 0.5f, 2, true); f.process (&L[i], &L[i], nullptr, nullptr, nullptr, nullptr, &oL[i], &oR[i], 32); } } else run (f, s, {}, 0, 2, true, L, L, oL, oR, m == 1 ? cm.data() : nullptr); r[m] = std::min (r[m], std::chrono::duration<double> (std::chrono::steady_clock::now() - a).count() / ((double) L.size() / sr) * 100); } std::printf ("cpu of one voice, %-20s still %.2f %%   cutoff moving %.2f %%   audio rate %.2f %%\n", names::filter[t], r[0], r[2], r[1]); }
     std::printf ("size of Filters: %zu bytes + lines\n", sizeof (Filters));
 }
 int main (int n, char** v)
 {
     const std::string w = n > 1 ? v[1] : ""; const auto a = std::chrono::steady_clock::now(); { (void) flt::match(); std::printf ("match table: %.1f ms\n", std::chrono::duration<double> (std::chrono::steady_clock::now() - a).count() * 1000); }
-    if (w.empty() || w == "resp") responses(); if (w.empty() || w == "level") levels(); if (w.empty() || w == "mod") modulated(); if (w.empty() || w == "misc") misc(); if (w == "cpu" || w.empty()) cpu();
+    if (w.empty() || w == "resp") responses(); if (w.empty() || w == "level") levels(); if (w.empty() || w == "mod") modulated(); if (w.empty() || w == "misc") misc(); if (w.empty() || w == "shift") shifter(); if (w == "cpu" || w.empty()) cpu();
     std::printf (fails ? "%d FAILED\n" : "all passed\n", fails); return fails != 0;
 }

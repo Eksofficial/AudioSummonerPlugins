@@ -16,6 +16,7 @@
 // Drawn envelopes (2 to 8 points): the last point is the end of the release, the one before it is where a held note waits. The way there takes Attack + Hold + Decay, the last stretch Release.
 #include "ConclaveState.h"
 #include "ConclaveView.h"
+#include "ConclaveSimd.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -25,7 +26,7 @@ namespace cnc
     namespace md
     {
         inline float clip01 (float x) { return x < 0 ? 0.0f : x > 1 ? 1.0f : x; }
-        inline double frac (double x) { return x - std::floor (x); }
+        inline double frac (double x) { if (! (std::fabs (x) < 1.0e15)) return x - std::floor (x); const double k = (double) (std::int64_t) x; return x < k ? x - (k - 1) : x - k; }       // floor() is a call on plain x64
         inline std::uint32_t hash (std::uint32_t a, std::uint32_t b, std::uint32_t c = 0)
         { std::uint32_t h = a * 0x9e3779b1u ^ (b + 0x7f4a7c15u) * 0x85ebca77u ^ (c + 0x165667b1u) * 0xc2b2ae3du; h ^= h >> 15; h *= 0x2c1b3c6du; h ^= h >> 12; h *= 0x297a2d39u; h ^= h >> 15; return h; }
         inline float hash01 (std::uint32_t a, std::uint32_t b, std::uint32_t c = 0) { return (float) (hash (a, b, c) >> 8) * (1.0f / 16777216.0f); }
@@ -175,13 +176,21 @@ namespace cnc
             // rate: cycles per second. freePhase >= 0: follow this phase (Free). Gives -1..1 before Depth
             float run (const State& st, int n, double rate, double freePhase, double dt)
             {
-                const float delay = st.get (lfoS (n, hDelay)), rise = st.get (lfoS (n, hRise)), smooth = st.get (lfoS (n, hSmooth)) * 0.01f; const int mode = (int) st.get (lfoS (n, hMode));
+                move (st, n, rate, freePhase, dt); const float smooth = st.get (lfoS (n, hSmooth)) * 0.01f, t = lfoShape ((int) st.get (lfoS (n, hShape)), pos, st.lfo[(size_t) n]);
+                if (smooth > 0 && ! fresh) y += (t - y) * (1 - std::exp (-(float) (dt * rate) / (0.3f * smooth * smooth))); else y = t;
+                fresh = false; return out = y * fade (st, n);
+            }
+            float fade (const State& st, int n) const { const float delay = st.get (lfoS (n, hDelay)), rise = st.get (lfoS (n, hRise)); return age < delay ? 0.0f : rise > 0 ? clip01 ((float) (age - delay) / rise) : 1.0f; }
+            // Nothing listens to it: only the time goes on, and the window asks for the value itself
+            void pass (const State& st, int n, double rate, double freePhase, double dt) { move (st, n, rate, freePhase, dt); fresh = true; }
+            float glance (const State& st, int n) const { return lfoShape ((int) st.get (lfoS (n, hShape)), pos, st.lfo[(size_t) n]) * fade (st, n); }
+            void move (const State& st, int n, double rate, double freePhase, double dt)
+            {
+                const float delay = st.get (lfoS (n, hDelay)); const int mode = (int) st.get (lfoS (n, hMode));
                 const double was = age; age += dt; const double go = std::max (0.0, age - std::max (was, (double) delay));   // the part of the tick after the delay
                 if (freePhase >= 0) ph = freePhase; else { ph += go * rate; if (mode == 2) ph = std::min (ph, 1.0); else ph = frac (ph); }
                 double q = ph + st.get (lfoS (n, hPhase)) / 360.0; if (mode != 2 || q > 1.0) q = mode == 2 && ph >= 1.0 ? frac (st.get (lfoS (n, hPhase)) / 360.0 - 1.0e-7) : frac (q);
-                pos = q; const float t = lfoShape ((int) st.get (lfoS (n, hShape)), q, st.lfo[(size_t) n]);
-                if (smooth > 0 && ! fresh) y += (t - y) * (1 - std::exp (-(float) (dt * rate) / (0.3f * smooth * smooth))); else y = t;
-                fresh = false; const float fade = age < delay ? 0.0f : rise > 0 ? clip01 ((float) (age - delay) / rise) : 1.0f; return out = y * fade;
+                pos = q;
             }
             double pos = 0;
         };
@@ -309,18 +318,22 @@ namespace cnc
                 env[e - 1].set (s); if (envStart) { env[e - 1].start (note.velocity, false); if (! held) env[e - 1].release(); } srcV[mEnv1 + e] = env[e - 1].advance (samples);
             }
             envStart = false; srcV[mEnv1] = md::clip01 (amp);
+            // the sources something listens to: rows, and the pad when it follows sources
+            idle = 0; std::uint64_t heard = 0; for (int i = 0; i < m.numRows; ++i) { const Row& w = state.row[(size_t) m.rows[i]]; heard |= bit (w.source) | bit (w.via); }
+            heard |= bit ((int) (state.get (glob (uPadFollowX)) + 0.5f)) | bit ((int) (state.get (glob (uPadFollowY)) + 0.5f));
             for (int n = 0; n < 6; ++n)
             {
                 const float depth = value (lfoP (n, oDepth)) * 0.01f; if (state.get (lfoS (n, hPerVoice)) <= 0.5f) { srcV[mLfo1 + n] = m.lfoOut[n] * depth; lfo[n].pos = md::frac (m.lfoPh[n] + state.get (lfoS (n, hPhase)) / 360.0); continue; }
-                const float hz = value (lfoP (n, oRate)); const double rate = md::lfoRate (state, n, hz, m.bpm); const bool free = (int) state.get (lfoS (n, hMode)) == 0; double ph = -1;
+                const float hz = value (lfoP (n, oRate)), hz0 = host[lfoP (n, oRate)]; const double rate = md::lfoRate (state, n, hz, m.bpm); const bool free = (int) state.get (lfoS (n, hMode)) == 0; double ph = -1;
                 if (free)   // from the common phase; a rate that is modulated then goes its own way
-                { if (fresh) lfo[n].lead = 0; if (state.get (lfoS (n, hSync)) < 1) lfo[n].lead += (rate - md::lfoRate (state, n, host[lfoP (n, oRate)], m.bpm)) * dt; ph = md::frac (m.lfoPh[n] + lfo[n].lead); }
-                srcV[mLfo1 + n] = lfo[n].run (state, n, rate, ph, dt) * depth;
+                { if (fresh) lfo[n].lead = 0; if (hz != hz0 && state.get (lfoS (n, hSync)) < 1) lfo[n].lead += (rate - md::lfoRate (state, n, hz0, m.bpm)) * dt; ph = md::frac (m.lfoPh[n] + lfo[n].lead); }
+                if (heard & bit (mLfo1 + n)) srcV[mLfo1 + n] = lfo[n].run (state, n, rate, ph, dt) * depth; else { lfo[n].pass (state, n, rate, ph, dt); srcV[mLfo1 + n] = 0; idle |= 1u << n; }
             }
             if (! fresh || samples > 0) seqBeat += dt * m.bpm / 60.0;
             for (int n = 0; n < 2; ++n) { srcV[mRnd1 + n] = m.rndOut[n]; if (state.get (seqS (n, qPerVoice)) > 0.5f) srcV[mSeq1 + n] = md::stepsAt (state, n, seqBeat, seed, seqStep[n]); else { srcV[mSeq1 + n] = m.seqOut[n]; seqStep[n] = m.seqStep[n]; } }
             if (samples != coefFor) { coefFor = samples; up = 1 - std::exp (-(float) dt / 0.005f); down = 1 - std::exp (-(float) dt / 0.080f); }
-            for (int l = 0; l < 8; ++l) { const float x = std::min (1.0f, 4 * std::fabs (ownLevels ? own[l] : m.layerLevel[l])); level[l] += (x - level[l]) * (x > level[l] ? up : down); if (level[l] < 1.0e-6f) level[l] = 0; srcV[mLayer1 + l] = level[l]; }
+            { using spec::V4; const float* from = ownLevels ? own : m.layerLevel; const V4 u4 = V4::all (up), d4 = V4::all (down), one = V4::all (1), four = V4::all (4), tiny = V4::all (1.0e-6f), zero = V4::all (0);
+              for (int l = 0; l < 8; l += 4) { const V4 was = V4::at (level + l), x = least (V4::at (from + l).abs() * four, one), y = was + (x - was) * above (x, was, u4, d4), z = above (tiny, y, zero, y); z.to (level + l); z.to (srcV + mLayer1 + l); } }
             for (int k = 0; k < 8; ++k) srcV[mMacro1 + k] = md::clip01 (value (pMacros + k) * 0.01f);
 
             if (fresh) id = ++m.claims;
@@ -341,14 +354,14 @@ namespace cnc
             fresh = false;
         }
         float value (int c) const { if (! st) return control (c).def; const int s = slot[c]; return s >= 0 && val[s] == val[s] ? val[s] : raw (c); }   // a control after modulation, in its own unit. Valid until the state or host array of the last tick goes away
-        float source (int s) const { return s > 0 && s < kSources ? srcV[s] : 0.0f; }
+        float source (int s) const { return s <= 0 || s >= kSources ? 0.0f : s >= mLfo1 && s < mLfo1 + 6 && (idle >> (s - mLfo1) & 1) ? lfo[s - mLfo1].glance (*st, s - mLfo1) * value (lfoP (s - mLfo1, oDepth)) * 0.01f : srcV[s]; }
         bool moved (int c) const { return slot[c] >= 0; }                                   // does any row reach this control now
         void setAmp (float a) { amp = a; }                                                   // ENV 1 as a source: the amp envelope of the layer chosen by the caller (0..1), before tick
         const Env& envelope (int e) const { return env[e - 1]; }                             // 1..3 = ENV 2..4
 
         void fillView (View& v) const   // the newest note
         {
-            for (int s = 0; s < kSources; ++s) v.mod[(size_t) s] = srcV[s];
+            for (int s = 0; s < kSources; ++s) v.mod[(size_t) s] = source (s);
             v.rowOut.fill (0); v.live.fill (0); if (st) for (int r = 0; r < kRows; ++r) if (st->row[(size_t) r].on && md::rowLives (st->row[(size_t) r], *st)) v.rowOut[(size_t) r] = std::min (1.0f, std::max (-1.0f, rowOut[r]));
             for (int i = 0; i < numSlots; ++i) v.live[(size_t) dest[i]] = live[i];
             v.seqStep = { seqStep[0], seqStep[1] };
@@ -357,7 +370,7 @@ namespace cnc
         void fillCursor (View& v, int s) const
         {
             if (s < 0 || s >= 8) return; for (int e = 0; e < 3; ++e) v.env[(size_t) e + 1][(size_t) s] = env[e].cursor();
-            for (int n = 0; n < 6; ++n) { const float d = value (lfoP (n, oDepth)) * 0.01f; v.lfo[(size_t) n][(size_t) s] = { (float) lfo[n].pos, d > 0.001f ? srcV[mLfo1 + n] / d : 0.0f }; } v.cursors = std::max (v.cursors, s + 1);
+            for (int n = 0; n < 6; ++n) { const float d = value (lfoP (n, oDepth)) * 0.01f; v.lfo[(size_t) n][(size_t) s] = { (float) lfo[n].pos, d > 0.001f ? source (mLfo1 + n) / d : 0.0f }; } v.cursors = std::max (v.cursors, s + 1);
         }
 
         static float toNorm (const sk::ParamInfo& p, float v) { return p.hi > p.lo ? p.skewCentre == 0 ? md::clip01 ((v - p.lo) / (p.hi - p.lo)) : unwarp (v, p.lo, p.hi, p.skewCentre) : 0.0f; }
@@ -372,6 +385,8 @@ namespace cnc
             if (w.via > 0 && w.via < kSources) { float g = srcV[w.via]; if (md::twoSided (w.via, state)) g = 0.5f * (g + 1); g = md::clip01 (g); if (w.viaCurve.n > 0) g = md::curveAt (w.viaCurve, g); u *= 1 + (g - 1) * md::clip01 (w.viaDepth * 0.01f); }
             return u;
         }
+        unsigned idle = 0;          // LFOs that only the window asks for
+        static std::uint64_t bit (int source) { return source > 0 && source < 64 ? std::uint64_t (1) << source : 0; }
         double sr = 48000, seqBeat = 0; const State* st = nullptr; const float* host = nullptr; NoteInfo note; std::uint32_t seed = 0, version = 0, id = 0;
         Env env[3]; md::Lfo lfo[6]; bool running = false, fresh = true, envStart = false, held = false, ownLevels = false; int channel = 0, coefFor = -1, numSlots = 0, seqStep[2] = { -1, -1 };
         float keyPress = 0, amp = 0, up = 1, down = 1, own[8] = {}, level[8] = {}, srcV[kSources] = {}, rowY[kRows] = {}, rowOut[kRows] = {}, val[kRows] = {}, live[kRows] = {}, off[kRows] = {}, baseWas[kRows] = {}, baseN[kRows] = {};

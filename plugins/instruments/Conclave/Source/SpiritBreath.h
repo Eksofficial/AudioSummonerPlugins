@@ -51,7 +51,7 @@ namespace cnc
                 std::fill_n (b.outL, kBlock, 0.0f); std::fill_n (b.outR, kBlock, 0.0f); outPk = 0; return;
             }
             const int N = kBlock * over; const double inv = 1.0 / N; Set s; const double* from = &c.P; const double* to = &d.P; double* step = &s.P;
-            for (int i = 0; i < Set::kN; ++i) step[i] = (to[i] - from[i]) * inv;
+            bool glides = false; for (int i = 0; i < Set::kN; ++i) { step[i] = (to[i] - from[i]) * inv; glides = glides || step[i] != 0; }
             const bool blow = on && ! released && ! choked, bent = b.fm != nullptr;
             const double upA = 1.0 - std::exp (-1.0 / (rise * R)), dnA = 1.0 - std::exp (-1.0 / ((choked ? 0.004 : 0.02) * R)), nA = 1.0 - std::exp (-phys::kTau * 6000.0 / R), nB = 1.0 - std::exp (-phys::kTau * 700.0 / R);
             const double hz0 = b.pitchHz != nullptr ? 0.0 : 261.63, ratio = ear.ratio() * d.Pfix;
@@ -66,7 +66,7 @@ namespace cnc
                 double o[2] = {}, w[2] = {};
                 for (int q = 0; q < over; ++q)
                 {
-                    double* x = &c.P; for (int k = 0; k < Set::kN; ++k) x[k] += step[k];
+                    if (glides) { double* x = &c.P; for (int k = 0; k < Set::kN; ++k) x[k] += step[k]; }
                     // the breath
                     if (hold > 0) --hold;
                     const double aim = blow && hold == 0 ? 1.0 : 0.0; press += (aim - press) * (aim > press ? upA : dnA); if (press < 1.0e-7) press = 0;

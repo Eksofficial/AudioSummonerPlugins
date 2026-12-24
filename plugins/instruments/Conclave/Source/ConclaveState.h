@@ -14,7 +14,8 @@ namespace cnc
     struct ArpStep { std::int8_t note = -1, octave = 0, layer = 0; std::uint8_t velocity = 100, chance = 100, length = 100; bool slide = false, rest = false; };   // note -1 = follows the order
     struct Pattern { std::array<ArpStep, 64> step {}; std::array<std::uint8_t, 7> laneLen { 64,64,64,64,64,64,64 }; std::uint8_t locks = 0; };
     struct Block { std::int8_t lane = 0; std::int16_t start = 0, len = 0; std::int8_t arg = 0; };   // stutter, in grid steps
-    enum { kPath = 16, kPatterns = 8, kChain = 16, kStutters = 64, kZones = 64 };
+    enum { kPath = 16, kPatterns = 8, kChain = 16, kStutters = 64, kZones = 64, kSlices = 64 };
+    enum LockGroup { gEngines, gSounds, gFilters, gEnvelopes, gModulators, gMatrix, gTies, gEffects, gPlayers, gGesture, gMacros, gMixPad, kLockGroups };
     struct ZoneRef { std::uint64_t sound = 0; std::uint8_t keyLo = 0, keyHi = 127, velLo = 1, velHi = 127, root = 60, robin = 0; };
 
     // A sound played over a set time, with or without a key: rules in docs/CONCLAVE.md, "Sound design". An empty curve does nothing.
@@ -52,6 +53,13 @@ namespace cnc
         struct Learn { std::int16_t cc = -1, channel = 0, dest = -1; float lo = 0, hi = 1; }; std::array<Learn, 32> learn {};
         std::array<std::array<char, 16>, 8> macroName {};
         Gesture gesture {};
+        std::array<std::array<float, kSlices>, kLayers> slice {}; std::array<int, kLayers> nSlices {};   // Witness: where each slice starts, 0..1 of the sound, rising; none = the engine's 16 equal ones
+        std::uint32_t lockGroups = 0; std::array<std::uint32_t, (kNumControls + 31) / 32> lockControl {};   // Randomise leaves these alone: enum LockGroup, and single controls. Belongs to the session, not to a preset
+        std::int8_t presetType = -1; std::array<char, 96> tags {}; std::array<char, 48> author {};           // GRIMOIRE's type (-1 = none), words with commas between them; UTF-8
+
+        bool locked (int c) const { return (lockControl[(size_t) (c >> 5)] >> (c & 31)) & 1u; }
+        void lock (int c, bool on) { auto& w = lockControl[(size_t) (c >> 5)]; const std::uint32_t b = 1u << (c & 31); w = on ? w | b : w & ~b; }
+        bool lockedGroup (int g) const { return (lockGroups >> g) & 1u; }
 
         State() { reset(); }
         void reset() { for (int i = 0; i < kNumSoft; ++i) soft[(size_t) i] = control (kNumParams + i).def; }

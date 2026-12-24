@@ -89,49 +89,55 @@ namespace cnc
     };
 
     //==========================================================================
-    // Twice the rate and back, by two all-pass branches (69 dB, no block delay)
+    // Twice the rate and back, by two all-pass branches (69 dB, no block delay); left and right together
     struct Half
     {
-        struct Path
+        float x[2][4][4] {}, y[2][4][4] {}, oddL = 0, oddR = 0;     // [up, down][stage][left even, left odd, right even, right odd]
+        void reset() { *this = Half(); }
+        struct Chain
         {
-            double x[4] {}, y[4] {};
-            void reset() { for (int i = 0; i < 4; ++i) x[i] = y[i] = 0; }
-            inline double run (double in, const double* a) { for (int i = 0; i < 4; ++i) { const double o = x[i] + a[i] * (in - y[i]); x[i] = in; y[i] = std::fabs (o) < 1e-18 ? 0 : o; in = y[i]; } return in; }
+            spec::V4 c[4], x[4], y[4];
+            Chain (const float (*px)[4], const float (*py)[4])
+            {
+                static const float a[4] = { 0.07711507983241622f, 0.4820706250610472f, 0.7968204713315797f, 0.9412514277740471f }, b[4] = { 0.2659685265210946f, 0.6651041532634957f, 0.8841015085506159f, 0.9820054141886075f };
+                for (int j = 0; j < 4; ++j) { const float k[4] = { a[j], b[j], a[j], b[j] }; c[j] = spec::V4::at (k); x[j] = spec::V4::at (px[j]); y[j] = spec::V4::at (py[j]); }
+            }
+            inline spec::V4 run (spec::V4 v) { for (int j = 0; j < 4; ++j) { const spec::V4 t = (v - y[j]) * c[j] + x[j]; x[j] = v; y[j] = v = t; } return v; }
+            void keep (float (*px)[4], float (*py)[4]) const { for (int j = 0; j < 4; ++j) { x[j].to (px[j]); y[j].to (py[j]); } spec::tidy (px[0], 16); spec::tidy (py[0], 16); }
         };
-        Path ua, ub, da, db; double odd = 0;
-        static const double* A() { static const double a[4] = { 0.07711507983241622, 0.4820706250610472, 0.7968204713315797, 0.9412514277740471 }; return a; }
-        static const double* B() { static const double b[4] = { 0.2659685265210946, 0.6651041532634957, 0.8841015085506159, 0.9820054141886075 }; return b; }
-        void reset() { ua.reset(); ub.reset(); da.reset(); db.reset(); odd = 0; }
-        void up (const double* in, double* out, int n) { for (int i = 0; i < n; ++i) { out[2 * i] = ua.run (in[i], A()); out[2 * i + 1] = ub.run (in[i], B()); } }
-        void down (const double* in, double* out, int n) { for (int i = 0; i < n; ++i) { const double e = da.run (in[2 * i], A()), o = db.run (odd, B()); odd = in[2 * i + 1]; out[i] = 0.5 * (e + o); } }
+        void up (const float* l, const float* r, float* ol, float* orr, int n)
+        { Chain h (x[0], y[0]); for (int i = 0; i < n; ++i) { const spec::V4 v = h.run (spec::twice (l[i], r[i])); spec::split (v, ol[2 * i], ol[2 * i + 1]); spec::split (spec::upper (v), orr[2 * i], orr[2 * i + 1]); } h.keep (x[0], y[0]); }
+        void down (const float* l, const float* r, float* ol, float* orr, int n)
+        {
+            Chain h (x[1], y[1]);
+            for (int i = 0; i < n; ++i) { const spec::V4 v = h.run (spec::join (spec::pair (l[2 * i], oddL), spec::pair (r[2 * i], oddR))); oddL = l[2 * i + 1]; oddR = r[2 * i + 1]; float t[4]; v.to (t); ol[i] = 0.5f * (t[0] + t[1]); orr[i] = 0.5f * (t[2] + t[3]); }
+            h.keep (x[1], y[1]);
+        }
     };
 
     // A layer's drive: 0 to 24 dB into a soft curve, as loud at a normal level as before
     struct LayerDrive
     {
-        Half h[2][3]; float amt = 0, wet = 0; bool on = false; int warm = 0;
-        void reset() { for (auto& c : h) for (auto& s : c) s.reset(); amt = wet = 0; on = false; warm = 0; }
+        Half h[3]; float amt = 0, wet = 0; bool on = false; int warm = 0;
+        void reset() { for (auto& s : h) s.reset(); amt = wet = 0; on = false; warm = 0; }
         void process (float* l, float* r, float db, int over)
         {
             const float to = dbGain (std::max (0.0f, db)) - 1; const bool want = to > 0.002f;
             if (! want && wet <= 0) { on = false; warm = 0; return; }
-            if (! on) { for (auto& c : h) for (auto& s : c) s.reset(); on = true; warm = 3; amt = std::max (0.002f, to); }
+            if (! on) { for (auto& s : h) s.reset(); on = true; warm = 3; amt = std::max (0.002f, to); }
             const float a0 = amt, a1 = want ? to : a0, w0 = wet, w1 = warm > 0 ? 0.0f : want ? std::min (1.0f, wet + 0.25f) : std::max (0.0f, wet - 0.25f); amt = a1; wet = w1; if (warm > 0) --warm;     // the filters settle before they are heard
             const int st = over >= 8 ? 3 : over >= 4 ? 2 : over >= 2 ? 1 : 0, n = kBlock << st;
-            float* x[2] = { l, r };
-            for (int c = 0; c < 2; ++c)
+            float a[2][kBlock * 8], b[2][kBlock * 8]; float (*p)[kBlock * 8] = a; float (*q)[kBlock * 8] = b;
+            std::copy (l, l + kBlock, p[0]); std::copy (r, r + kBlock, p[1]);
+            for (int s = 0; s < st; ++s) { h[s].up (p[0], p[1], q[0], q[1], kBlock << s); std::swap (p, q); }
+            using namespace spec; const float sg = 4 * (a1 - a0) / (float) n, ramp[4] = { 1, 2, 3, 4 }; const V4 first = V4::all (4 * a0) + V4::at (ramp) * V4::all (sg), quarter = V4::all (0.25f);
+            for (int i = 0; i < n; i += 4)
             {
-                double a[kBlock * 8], b[kBlock * 8]; double* p = a; double* q = b;
-                for (int i = 0; i < kBlock; ++i) p[i] = x[c][i];
-                for (int s = 0; s < st; ++s) { h[c][s].up (p, q, kBlock << s); std::swap (p, q); }
-                for (int i = 0; i < n; ++i)
-                {
-                    const double g = 4 * (a0 + (a1 - a0) * (i + 1) / n);                 // 4 x: a normal peak of 0.25 is 1
-                    p[i] = std::tanh (g * p[i]) * (0.25 / std::tanh (g * 0.25));
-                }
-                for (int s = st; s-- > 0;) { h[c][s].down (p, q, kBlock << s); std::swap (p, q); }
-                for (int i = 0; i < kBlock; ++i) { const float w = w0 + (w1 - w0) * (float) (i + 1) / kBlock; x[c][i] += ((float) p[i] - x[c][i]) * w; }
+                const V4 g = first + V4::all (sg * (float) i), k = quarter / tanh4 (g * quarter);                 // 4 x: a normal peak of 0.25 is 1
+                (tanh4 (g * V4::at (p[0] + i)) * k).to (p[0] + i); (tanh4 (g * V4::at (p[1] + i)) * k).to (p[1] + i);
             }
+            for (int s = st; s-- > 0;) { h[s].down (p[0], p[1], q[0], q[1], kBlock << s); std::swap (p, q); }
+            for (int i = 0; i < kBlock; ++i) { const float w = w0 + (w1 - w0) * (float) (i + 1) / kBlock; l[i] += (p[0][i] - l[i]) * w; r[i] += (p[1][i] - r[i]) * w; }
         }
     };
 
@@ -175,6 +181,7 @@ namespace cnc
     struct Shared
     {
         double sr = 48000; int over = 2, driveOver = 2, filterOver = 2; int tickSamples = 16; float fadeStep = 0.03f;
+        float fewer = 0, thinner = 0;                   // the CPU limit at work, 0..1 each: fewer partials and grains, then fewer unison copies
         const State* st = nullptr; const Schedule* sch = nullptr; const float* host = nullptr; ModShared mod; Gestures* gest = nullptr;
         ModShared modMid;      // mod as it stood after the first of a block's two ticks: a note's first tick reads this one, its second reads mod, so nothing shared moves in steps of 32
         SpiritPool pool; FilterPool filters; LinePool lines; std::array<Held*, kLayers> layer {}; LayerData none;
@@ -202,7 +209,8 @@ namespace cnc
     {
         struct Layer
         {
-            bool on = false, frozen = false; int engine = eEmpty, nUni = 0; Held* held = nullptr;
+            bool on = false, frozen = false; unsigned asleep = 0; int engine = eEmpty, nUni = 0;      // asleep: unison copies the CPU limit has faded out
+            Held* held = nullptr;
             Spirit* sp[8] {}; int idx[8] {}; unsigned accepts = 0;
             Env amp; LayerDrive drive;
             float swap = 1; int swapStep = 0;           // engine change: down over 20 ms, then the new engine
@@ -289,7 +297,7 @@ namespace cnc
         }
         float glideSec = 0;
         void release() { if (held) { held = false; relPending = true; } }
-        void steal (double sr) { if (! ghost) { ghost = true; held = false; fadeLen = std::max (1, (int) std::ceil (0.005 * sr / kBlock)); fadeAt = 0; } }
+        void steal (double sr, double seconds = 0.005) { if (! ghost) { ghost = true; held = false; fadeLen = std::max (1, (int) std::ceil (seconds * sr / kBlock)); fadeAt = 0; } }
 
         float bendTarget (const Shared& s) const { return s.bend[ch] + s.masterBend[ch]; }
         float keySemis (const Shared& s) const
@@ -316,7 +324,7 @@ namespace cnc
             const int want = std::max (1, std::min (8, (int) (v (layerP (l, lUniVoices)) + 0.5f)));
             y.semis = layerSemis (s, l, v); y.hz = hzAt (s, y.semis); y.hzOf = y.semis;
             int got = 0; for (; got < want; ++got) { const int i = s.pool.take (engine); if (i < 0) break; y.idx[got] = i; y.sp[got] = s.pool.at (engine, i); }
-            y.nUni = got; if (got == 0) { y.engine = eEmpty; return; }
+            y.nUni = got; y.asleep = 0; if (got == 0) { y.engine = eEmpty; return; }
             y.held = s.layer[(size_t) l]; if (y.held) y.held->users.fetch_add (1, std::memory_order_relaxed);
             const LayerData* d = y.held && y.held->data ? y.held->data.get() : &s.none;
             const int turn = s.turn[(size_t) l]; s.turn[(size_t) l] = (turn + 1) & 0x3fffffff;
@@ -350,7 +358,8 @@ namespace cnc
             {
                 f[i].on = s.st->get (filterS (i, gOn)) > 0.5f; f[i].type = (int) (s.st->get (filterS (i, gType)) + 0.5f);
                 const float kf = v (filterP (i, fKey)) * 0.01f, oct = ((float) note + glide - 60) / 12 * kf + driftC;
-                f[i].cutoffHz = std::max (20.0f, std::min (20000.0f, v (filterP (i, fCutoff)) * (oct == 0 ? 1.0f : std::pow (2.0f, oct))));
+                const bool shifts = f[i].type == flt::spShift; f[i].keyOct = shifts ? oct : 0;          // a shift in Hz follows the key by its size, not by the dial's octaves
+                f[i].cutoffHz = std::max (20.0f, std::min (20000.0f, v (filterP (i, fCutoff)) * (oct == 0 || shifts ? 1.0f : std::pow (2.0f, oct))));
                 f[i].reso = v (filterP (i, fReso)) * 0.01f; f[i].driveDb = v (filterP (i, fDrive)); f[i].own = v (filterP (i, fOwn)) * 0.01f; f[i].mix = v (filterP (i, fMix)) * 0.01f;
                 f[i].pan = v (filterP (i, fPan)) * 0.01f; f[i].levelDb = v (filterP (i, fLevel));
             }
@@ -408,11 +417,11 @@ namespace cnc
             }
 
             // ---- which layers are needed: heard, or driving a tie
-            bool drives[kLayers] = {}, pushed[kLayers] = {}; float want[kTies] = {};
+            bool drives[kLayers] = {}, pushed[kLayers] = {}, tiedTo[kLayers] = {}; float want[kTies] = {};
             for (int k = 0; k < kTies; ++k)
             {
                 const auto& t = sch.tie[(size_t) k]; if (! t.used()) continue;
-                want[k] = s.host[tieP (k, yOn)] > 0.5f && st.get (tieS (k, zMute)) < 0.5f && ! (changed && ! sch.same (*s.sch, k)) ? 1.0f : 0.0f;
+                tiedTo[t.to] = true; want[k] = s.host[tieP (k, yOn)] > 0.5f && st.get (tieS (k, zMute)) < 0.5f && ! (changed && ! sch.same (*s.sch, k)) ? 1.0f : 0.0f;
                 if (want[k] > 0 || tie[k].fade > 0) { drives[t.from] = true; if (t.kind == tStrike || t.kind == tExcite) pushed[t.to] = true; }
             }
 
@@ -454,7 +463,7 @@ namespace cnc
 
                 // ---- ties into this layer, before
                 TieIn& in = s.in; in.clear();
-                for (int k = 0; k < kTies; ++k)
+                if (tiedTo[l]) for (int k = 0; k < kTies; ++k)
                 {
                     const auto& t = sch.tie[(size_t) k]; if (! t.used() || t.to != l || (want[k] <= 0 && tie[k].fade <= 0)) continue;
                     const TieCtl c = tieCtl (k, t.kind, s);
@@ -471,18 +480,21 @@ namespace cnc
                 renderLayer (s, l, v, in);
                 const bool shown = sch.tie[(size_t) tieShown].used() && sch.tie[(size_t) tieShown].to == l;
                 // ---- ties, after
-                for (int q = 0; q < kTieKinds; ++q) for (int k = 0; k < kTies; ++k)
+                if (tiedTo[l]) for (int q = 0; q < kTieKinds; ++q) for (int k = 0; k < kTies; ++k)
                 {
                     const auto& t = sch.tie[(size_t) k]; if (! t.used() || t.to != l || t.kind != kTieAfter[q] || ! tie[k].ran) continue;
                     tie[k].after (t.kind, y.accepts, y.engine == eIron, y.sp[0], y.pre[0], y.pre[1], y.hz);
                     if (want[k] <= 0 && tie[k].fade <= 0) { s.lines.giveBack (tie[k]); const auto h = tie[k].hits; const auto f = tie[k].flow; tie[k].start (t.kind); tie[k].hits = h; tie[k].flow = f; }
                 }
-                float big = 0; bool finite = true;
-                for (int i = 0; i < kBlock; ++i)
+                using spec::V4; static const float upTo[4] = { 1, 2, 3, 4 }; const V4 t4 = V4::at (upTo) * V4::all (1.0f / kBlock), step4 = V4::all (4.0f / kBlock);
+                auto line = [&] (float from, float to, V4 t) { return V4::all (from) + V4::all (to - from) * t; };
+                auto peakOf = [] (V4 m) { float q[4]; m.to (q); return std::max (std::max (q[0], q[1]), std::max (q[2], q[3])); };
+                bool finite = true; for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; ++i) finite = finite & (std::fabs (y.pre[c][i]) < 1e9f);
+                float big = 0;
+                if (finite)
                 {
-                    const float sw = sw0 + (y.swap - sw0) * (float) (i + 1) / kBlock;
-                    float& a = y.pre[0][i]; float& b = y.pre[1][i]; if (! (std::fabs (a) + std::fabs (b) < 1e9f)) { finite = false; break; }
-                    a = guard (a * sw); b = guard (b * sw); big = std::max (big, std::max (std::fabs (a), std::fabs (b)));
+                    V4 m = V4::all (0); for (int c = 0; c < 2; ++c) { V4 t = t4; for (int i = 0; i < kBlock; i += 4, t = t + step4) { V4 x = V4::at (y.pre[c] + i); if (sw0 != 1 || y.swap != 1) x = x * line (sw0, y.swap, t); m = most (m, x.abs()); x.to (y.pre[c] + i); } }
+                    big = peakOf (m); if (big > 2.0f) { big = 0; for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; ++i) { y.pre[c][i] = guard (y.pre[c][i]); big = std::max (big, std::fabs (y.pre[c][i])); } }
                 }
                 if (! finite)       // never let one bad number out: this layer of this note ends here
                 {
@@ -490,15 +502,15 @@ namespace cnc
                 }
                 y.live = true;
                 // ---- silent layers stop: after the key is up at once, while it is held after four seconds
-                bool silent = big < 3e-5f; if (silent) for (int u = 0; u < y.nUni; ++u) silent = silent && y.sp[u]->silent();
+                bool silent = big < 3e-5f; if (silent) for (int u = 0; u < y.nUni; ++u) silent = silent && ((y.asleep >> u & 1) || y.sp[u]->silent());
                 y.quiet = silent ? y.quiet + kBlock : 0;
                 if (! pushed[l]) { if (! held && y.quiet > 0.05 * s.sr) { clearLayer (y); endLayer (s, l); continue; } if (held && y.quiet > 4 * s.sr && st.get (glob (uStopSilent)) > 0.5f) y.frozen = true; }
 
                 // ---- amp, drive
                 float pk = 0;
-                for (int i = 0; i < kBlock; ++i) { y.post[0][i] = y.pre[0][i] * env[i]; y.post[1][i] = y.pre[1][i] * env[i]; }
+                for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; i += 4) (V4::at (y.pre[c] + i) * V4::at (env + i)).to (y.post[c] + i);
                 y.drive.process (y.post[0], y.post[1], v (layerP (l, lDrive)), s.driveOver);
-                for (int i = 0; i < kBlock; ++i) { y.post[0][i] = guard (y.post[0][i]); y.post[1][i] = guard (y.post[1][i]); pk = std::max (pk, std::max (std::fabs (y.post[0][i]), std::fabs (y.post[1][i]))); }
+                { V4 m = V4::all (0); for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; i += 4) m = most (m, V4::at (y.post[c] + i).abs()); pk = peakOf (m); if (! (pk <= 2.0f)) { pk = 0; for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; ++i) { y.post[c][i] = guard (y.post[c][i]); pk = std::max (pk, std::fabs (y.post[c][i])); } } }
                 y.level = pk; peak = std::max (peak, pk);
                 if (shown && tieShown < kTies) tieWaves (y);
                 for (int i = 0; i < kBlock; i += 4) { y.wave[y.waveAt] = 0.5f * (y.post[0][i] + y.post[1][i]); y.waveAt = (y.waveAt + 1) % 96; }
@@ -509,12 +521,13 @@ namespace cnc
                 alignas (32) float a[2][kBlock], f1[2][kBlock], f2[2][kBlock], fx[2][kBlock], dr[2][kBlock];
                 const float n0l = first ? y.gl : gl0, n0r = first ? y.gr : gr0, nm = first ? y.muteG : m0; if (first) for (int i = 0; i < 4; ++i) r0[i] = y.route[i];
                 const bool own = (ownFilter >> l) & 1;
-                for (int i = 0; i < kBlock; ++i)
+                { V4 t = t4; for (int i = 0; i < kBlock; i += 4, t = t + step4) { (V4::at (y.post[0] + i) * line (n0l, y.gl, t)).to (a[0] + i); (V4::at (y.post[1] + i) * line (n0r, y.gr, t)).to (a[1] + i); } }
+                float (*to4[4])[kBlock] = { f1, f2, fx, dr };       // filter 1, filter 2, effects, straight out: only the ones in use
+                for (int q = 0; q < 4; ++q)
                 {
-                    const float t = (float) (i + 1) / kBlock, mu = nm + (y.muteG - nm) * t;
-                    a[0][i] = y.post[0][i] * (n0l + (y.gl - n0l) * t); a[1][i] = y.post[1][i] * (n0r + (y.gr - n0r) * t);
-                    const float g1 = (r0[0] + (y.route[0] - r0[0]) * t) * (own ? 1.0f : mu), g2 = (r0[1] + (y.route[1] - r0[1]) * t) * (own ? 1.0f : mu), g3 = (r0[2] + (y.route[2] - r0[2]) * t) * mu, g4 = (r0[3] + (y.route[3] - r0[3]) * t) * mu;
-                    for (int c = 0; c < 2; ++c) { f1[c][i] = a[c][i] * g1; f2[c][i] = a[c][i] * g2; fx[c][i] = a[c][i] * g3; dr[c][i] = a[c][i] * g4; }
+                    if (r0[q] <= 0 && y.route[q] <= 0) { if (q < 2) for (int c = 0; c < 2; ++c) std::fill (to4[q][c], to4[q][c] + kBlock, 0.0f); continue; }
+                    const float q0 = own && q < 2 ? 1.0f : nm, q1 = own && q < 2 ? 1.0f : y.muteG; V4 t = t4;
+                    for (int i = 0; i < kBlock; i += 4, t = t + step4) { const V4 g = line (r0[q], y.route[q], t) * line (q0, q1, t); (V4::at (a[0] + i) * g).to (to4[q][0] + i); (V4::at (a[1] + i) * g).to (to4[q][1] + i); }
                 }
                 const bool toF = r0[0] > 0 || r0[1] > 0 || y.route[0] > 0 || y.route[1] > 0;
                 if (own)
@@ -527,10 +540,10 @@ namespace cnc
                     }
                     else for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; ++i) y.filt[c][i] = a[c][i];
                 }
-                else if (toF) { any = true; for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; ++i) { (c ? inR : inL)[0][i] += f1[c][i]; (c ? inR : inL)[1][i] += f2[c][i]; } }
+                else if (toF) { any = true; for (int c = 0; c < 2; ++c) for (int q = 0; q < 2; ++q) if (r0[q] > 0 || y.route[q] > 0) { float* o = (c ? inR : inL)[q]; const float* f = to4[q][c]; for (int i = 0; i < kBlock; i += 4) (V4::at (o + i) + V4::at (f + i)).to (o + i); } }
                 if (r0[2] > 0 || y.route[2] > 0) out (s, l, at, fx, false);
                 if (r0[3] > 0 || y.route[3] > 0) out (s, l, at, dr, true);
-                if (audible) { for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; ++i) { const float t = (float) (i + 1) / kBlock; a[c][i] *= (nm + (y.muteG - nm) * t) * (fadeA + (fadeB - fadeA) * t) * gestG[i]; } Shared::add (s.key[l], at, a[0], a[1]); }
+                if (audible) { for (int c = 0; c < 2; ++c) { V4 t = t4; for (int i = 0; i < kBlock; i += 4, t = t + step4) (V4::at (a[c] + i) * line (nm, y.muteG, t) * line (fadeA, fadeB, t) * V4::at (gestG + i)).to (a[c] + i); } Shared::add (s.key[l], at, a[0], a[1]); }
                 if (s.wantAll[l]) shareSource (s, l, at, y);
                 if (y.amp.done()) endLayer (s, l);
             }
@@ -620,6 +633,11 @@ namespace cnc
                 b.dial[d] = y.unit[d];
             }
             if (y.engine == eRelic) b.dial[6] = std::min (b.dial[6], st.get (glob (uPartials)));       // Most partials
+            if (s.fewer > 0)            // over the CPU limit: down to 16 partials, a quarter of the grains
+            {
+                if (y.engine == eRelic) { const float top = std::max (16.0f, st.get (glob (uPartials))); b.dial[6] = std::min (b.dial[6], top * std::exp2 (-s.fewer * std::log2 (top / 16))); }
+                else if (y.engine == eDust) b.dial[3] *= 1 - 0.75f * s.fewer;
+            }
             y.seenKind = kind; const bool snap = y.snap; y.snap = false;
             for (int o = 0; o < kOpts; ++o) b.opt[o] = v (layerS (l, sOpt + o));
             alignas (32) float base[kBlock], hz[kBlock], ol[kBlock], ork[kBlock];
@@ -627,7 +645,9 @@ namespace cnc
             b.fm = in.hasFm ? in.fm : nullptr; b.excite = in.hasEx ? in.ex : nullptr; b.strikeAt = in.strikeAt; b.strikeVel = in.strikeVel;
             for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; ++i) y.pre[c][i] = 0;
             const int n = y.nUni; const float det = n > 1 ? v (layerP (l, lUniDetune)) : 0, bl = v (layerP (l, lUniBlend)) * 0.01f, wd = v (layerP (l, lUniWidth)) * 0.01f;
-            float w[8], sum = 0; for (int u = 0; u < n; ++u) { const float q = std::fabs (uniPos (u, n)); w[u] = q <= 1.0f / (float) std::max (1, n - 1) + 1e-3f ? 1.0f : bl; sum += w[u] * w[u]; }
+            float w[8], sum = 0; for (int u = 0; u < n; ++u) { const float q = std::fabs (uniPos (u, n)); w[u] = q <= 1.0f / (float) std::max (1, n - 1) + 1e-3f ? 1.0f : bl;
+                if (s.thinner > 0 && n > 2) { const int out = std::abs (2 * u - (n - 1)) / 2, most = (n + 1) / 2; w[u] *= std::min (1.0f, std::max (0.0f, (float) most - (float) (most - 1) * s.thinner - (float) out)); }     // the outer copies go first, in pairs
+                sum += w[u] * w[u]; }
             sum = 1 / std::sqrt (std::max (1e-6f, sum));
             for (int u = 0; u < n; ++u)
             {
@@ -636,8 +656,10 @@ namespace cnc
                 if (snap) { y.ratio[u] = r; y.uL[u] = gl; y.uR[u] = gr; }
                 if (n > 1) { const float q0 = y.ratio[u], q1 = r; for (int i = 0; i < kBlock; ++i) hz[i] = base[i] * (q0 + (q1 - q0) * (float) (i + 1) / kBlock); b.pitchHz = hz; } else b.pitchHz = base;
                 b.outL = ol; b.outR = ork; if (in.choke) y.sp[u]->choke();
+                if ((y.asleep >> u & 1) && (gl + gr <= 0 || ! held)) { y.ratio[u] = r; y.uL[u] = y.uR[u] = 0; continue; }
+                if (s.thinner > 0 && gl + gr <= 0 && y.uL[u] + y.uR[u] <= 0 && ! snap) { y.asleep |= 1u << u; continue; } y.asleep &= ~(1u << u);
                 y.sp[u]->render (b);
-                const float l0 = y.uL[u], r0 = y.uR[u]; for (int i = 0; i < kBlock; ++i) { const float t = (float) (i + 1) / kBlock; y.pre[0][i] += ol[i] * (l0 + (gl - l0) * t); y.pre[1][i] += ork[i] * (r0 + (gr - r0) * t); }
+                const float l0 = y.uL[u], r0 = y.uR[u]; { using spec::V4; static const float upTo[4] = { 1, 2, 3, 4 }; V4 t = V4::at (upTo) * V4::all (1.0f / kBlock); const V4 st4 = V4::all (4.0f / kBlock), a0 = V4::all (l0), a1 = V4::all (gl - l0), b0 = V4::all (r0), b1 = V4::all (gr - r0); for (int i = 0; i < kBlock; i += 4, t = t + st4) { (V4::at (y.pre[0] + i) + V4::at (ol + i) * (a0 + a1 * t)).to (y.pre[0] + i); (V4::at (y.pre[1] + i) + V4::at (ork + i) * (b0 + b1 * t)).to (y.pre[1] + i); } }
                 y.ratio[u] = r; y.uL[u] = gl; y.uR[u] = gr;
             }
         }

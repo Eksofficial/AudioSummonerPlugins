@@ -73,7 +73,7 @@ namespace rig
     struct Rig
     {
         std::unique_ptr<Dsp> d = std::make_unique<Dsp>(); State st; std::vector<float> h; std::vector<float> L, R; float peak = 0; bool finite = true, keep = true; double last[8] {};
-        Rig() { h.resize (kNumParams); for (int i = 0; i < kNumParams; ++i) h[(size_t) i] = control (i).def; }
+        Rig() { d->loadSays = 0; h.resize (kNumParams); for (int i = 0; i < kNumParams; ++i) h[(size_t) i] = control (i).def; }
         void engine (int l, int e, bool data = true)
         {
             st.set (layerS (l, sEngine), (float) e); if (e < kEngines) for (int k = 0; k < kDials; ++k) h[(size_t) layerP (l, k)] = unwarp (kDial[e][k].def, kDial[e][k].lo, kDial[e][k].hi, kDial[e][k].centre);

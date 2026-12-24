@@ -10,20 +10,13 @@
 
 #include "AshesAnalysis.h"      // ash::Fft
 #include "ConclaveSpirit.h"
+#include "ConclaveSimd.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstring>
 #include <map>
 #include <mutex>
-#if defined (__SSE2__) || defined (_M_X64) || (defined (_M_IX86_FP) && _M_IX86_FP >= 2)
- #define CNC_SSE 1
- #include <emmintrin.h>
-#elif defined (__ARM_NEON) || defined (_M_ARM64)
- #define CNC_NEON 1
- #include <arm_neon.h>
-#endif
-
 namespace cnc
 {
     namespace spec
@@ -68,30 +61,6 @@ namespace cnc
                 for (int k = 0; k < 8; ++k) y[i + k] = fb[k] * p[k];
             }
         }
-
-        // Four floats at once. Compilers turn the plain loops into this only at some settings (gcc loses it at -O3), so the busy loops
-        // say it outright; the last version is for machines without either.
-       #if CNC_SSE
-        struct V4 { __m128 v; static V4 at (const float* p) { return { _mm_loadu_ps (p) }; } static V4 all (float x) { return { _mm_set1_ps (x) }; } void to (float* p) const { _mm_storeu_ps (p, v); }
-            static V4 phase (const std::uint32_t* p) { return { _mm_cvtepi32_ps (_mm_loadu_si128 (reinterpret_cast<const __m128i*> (p))) }; } static void turn (std::uint32_t* p, V4 d) { auto* q = reinterpret_cast<__m128i*> (p); _mm_storeu_si128 (q, _mm_add_epi32 (_mm_loadu_si128 (q), _mm_cvttps_epi32 (d.v))); }
-            V4 abs() const { return { _mm_andnot_ps (_mm_set1_ps (-0.0f), v) }; } };
-        inline V4 operator+ (V4 a, V4 b) { return { _mm_add_ps (a.v, b.v) }; } inline V4 operator- (V4 a, V4 b) { return { _mm_sub_ps (a.v, b.v) }; } inline V4 operator* (V4 a, V4 b) { return { _mm_mul_ps (a.v, b.v) }; }
-        inline V4 least (V4 a, V4 b) { return { _mm_min_ps (a.v, b.v) }; } inline V4 most (V4 a, V4 b) { return { _mm_max_ps (a.v, b.v) }; }
-       #elif CNC_NEON
-        struct V4 { float32x4_t v; static V4 at (const float* p) { return { vld1q_f32 (p) }; } static V4 all (float x) { return { vdupq_n_f32 (x) }; } void to (float* p) const { vst1q_f32 (p, v); }
-            static V4 phase (const std::uint32_t* p) { return { vcvtq_f32_s32 (vreinterpretq_s32_u32 (vld1q_u32 (p))) }; } static void turn (std::uint32_t* p, V4 d) { vst1q_u32 (p, vaddq_u32 (vld1q_u32 (p), vreinterpretq_u32_s32 (vcvtq_s32_f32 (d.v)))); }
-            V4 abs() const { return { vabsq_f32 (v) }; } };
-        inline V4 operator+ (V4 a, V4 b) { return { vaddq_f32 (a.v, b.v) }; } inline V4 operator- (V4 a, V4 b) { return { vsubq_f32 (a.v, b.v) }; } inline V4 operator* (V4 a, V4 b) { return { vmulq_f32 (a.v, b.v) }; }
-        inline V4 least (V4 a, V4 b) { return { vminq_f32 (a.v, b.v) }; } inline V4 most (V4 a, V4 b) { return { vmaxq_f32 (a.v, b.v) }; }
-       #else
-        struct V4 { float v[4]; static V4 at (const float* p) { V4 r; for (int i = 0; i < 4; ++i) r.v[i] = p[i]; return r; } static V4 all (float x) { return { { x, x, x, x } }; } void to (float* p) const { for (int i = 0; i < 4; ++i) p[i] = v[i]; }
-            static V4 phase (const std::uint32_t* p) { V4 r; for (int i = 0; i < 4; ++i) r.v[i] = (float) (std::int32_t) p[i]; return r; } static void turn (std::uint32_t* p, V4 d) { for (int i = 0; i < 4; ++i) p[i] += (std::uint32_t) (std::int32_t) d.v[i]; }
-            V4 abs() const { V4 r; for (int i = 0; i < 4; ++i) r.v[i] = std::abs (v[i]); return r; } };
-        template <class F> inline V4 each (V4 a, V4 b, F f) { V4 r; for (int i = 0; i < 4; ++i) r.v[i] = f (a.v[i], b.v[i]); return r; }
-        inline V4 operator+ (V4 a, V4 b) { return each (a, b, [] (float x, float y) { return x + y; }); } inline V4 operator- (V4 a, V4 b) { return each (a, b, [] (float x, float y) { return x - y; }); } inline V4 operator* (V4 a, V4 b) { return each (a, b, [] (float x, float y) { return x * y; }); }
-        inline V4 least (V4 a, V4 b) { return each (a, b, [] (float x, float y) { return x < y ? x : y; }); } inline V4 most (V4 a, V4 b) { return each (a, b, [] (float x, float y) { return x > y ? x : y; }); }
-       #endif
-        inline float sum4 (V4 a) { float t[4]; a.to (t); return (t[0] + t[1]) + (t[2] + t[3]); }
 
         // a partial of the bank; lists are padded with silent ones to a multiple of 8
         struct BankList
@@ -192,17 +161,23 @@ namespace cnc
                 float dg[kNB]; float top = 0;
                 for (int b = 0; b < kNB; ++b) { const float t = target[b] * c.norm[b]; dg[b] = (t - g[b]) / (float) n; top = std::max (top, std::max (t, g[b])); }
                 if (top < 1.0e-7f) { for (auto& x : g) x = 0; return; }
-                float sum[kBlock][8] = {};
-                for (int i = 0; i < kNB; i += 8)
+                V4 sum[kBlock]; for (int j = 0; j < n; ++j) sum[j] = V4::all (0);
+                const V4 unit = V4::all (4.656612873e-10f * 1.7320508f), zero = V4::all (0); float most = 0;
+                for (int i = 0; i < kNB; i += 4)
                 {
-                    float a[8], d[8]; std::uint32_t q[8]; float most = 0;
-                    for (int k = 0; k < 8; ++k) { a[k] = g[i + k]; d[k] = dg[i + k]; q[k] = r[i + k]; most = std::max (most, std::max (a[k], a[k] + d[k] * (float) n)); }
-                    if (most < 1.0e-6f) { for (int k = 0; k < 8; ++k) g[i + k] = 0; continue; }
-                    bankGroup (c, st, i, n, [&] (int, float* x) { for (int k = 0; k < 8; ++k) { std::uint32_t v = q[k]; v ^= v << 13; v ^= v >> 17; v ^= v << 5; q[k] = v; x[k] = (float) (std::int32_t) v * (4.656612873e-10f * 1.7320508f); } },
-                                   [&] (int j, const float* y) { float* t = sum[j]; for (int k = 0; k < 8; ++k) { a[k] += d[k]; t[k] += y[k] * a[k]; } });
-                    for (int k = 0; k < 8; ++k) { g[i + k] = a[k]; r[i + k] = q[k]; }
+                    if ((i & 7) == 0) { most = 0; for (int k = i; k < i + 8; ++k) most = std::max (most, std::max (g[k], g[k] + dg[k] * (float) n)); }      // eight bands sleep or wake together
+                    if (most < 1.0e-6f) { for (int k = i; k < i + 8; ++k) g[k] = 0; i += 4; continue; }
+                    V4 a = V4::at (g + i), z0 = V4::at (st.z[0] + i), z1 = V4::at (st.z[1] + i), z2 = V4::at (st.z[2] + i), z3 = V4::at (st.z[3] + i); U4 q = U4::at (r + i);
+                    const V4 d = V4::at (dg + i), b0 = V4::at (c.b0 + i), a1 = V4::at (c.a1 + i), a2 = V4::at (c.a2 + i);
+                    for (int j = 0; j < n; ++j)
+                    {
+                        q.step(); a = a + d;
+                        const V4 bx = b0 * (q.real() * unit), v = bx + z0; z0 = z1 - a1 * v; z1 = zero - bx - a2 * v;
+                        const V4 bv = b0 * v, w = bv + z2; z2 = z3 - a1 * w; z3 = zero - bv - a2 * w; sum[j] = sum[j] + w * a;
+                    }
+                    a.to (g + i); z0.to (st.z[0] + i); z1.to (st.z[1] + i); z2.to (st.z[2] + i); z3.to (st.z[3] + i); q.to (r + i);
                 }
-                for (int j = 0; j < n; ++j) { const float* a = sum[j]; out[j] += (a[0] + a[1]) + (a[2] + a[3]) + ((a[4] + a[5]) + (a[6] + a[7])); }
+                for (int j = 0; j < n; ++j) out[j] += sum4 (sum[j]);
             }
         };
         // an engine's own spectrum in the 24 bands of the Vocode fallback: a filter bank on its output that only runs while it is asked for

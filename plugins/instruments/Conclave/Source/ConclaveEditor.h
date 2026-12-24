@@ -3,18 +3,19 @@
 #include "ConclaveLook.h"
 namespace cnc::ui
 {
-    struct Window : juce::Component, private juce::Timer
+    struct Window : juce::Component, juce::FileDragAndDropTarget, private juce::Timer
     {
         explicit Window (ConclaveProcessor&);
         ~Window() override;
         void paint (G&) override; void paintOverChildren (G&) override;
-        void go (int page); void tick();
-        void mouseUp (const juce::MouseEvent&) override;
+        void go (int page); void tick(); void step (bool back);
+        void mouseUp (const juce::MouseEvent&) override; bool keyPressed (const juce::KeyPress&) override;
+        bool isInterestedInFileDrag (const juce::StringArray&) override; void filesDropped (const juce::StringArray&, int x, int y) override;
         Host h; std::array<std::unique_ptr<Page>, 6> page; std::unique_ptr<Page> head; std::unique_ptr<juce::Component> picker;
         static constexpr int kW = 1280, kH = 820;
     private:
         void timerCallback() override { tick(); }
-        int quietTicks = 0; Str lastStatus; std::array<float, 8> met {}; std::array<int, 6> readout {}; bool alarm = false;
+        int quietTicks = 0, built = 0; Str lastStatus; std::array<float, 8> met {}; std::array<int, 6> readout {}; bool alarm = false;
     };
     struct Editor : juce::AudioProcessorEditor
     {

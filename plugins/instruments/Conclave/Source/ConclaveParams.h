@@ -140,7 +140,7 @@ namespace cnc
     // ---- modulation sources (matrix source and via)
     enum Source { mNone, mVel, mKey, mPress, mSlide, mWheel, mEnv1, mLfo1 = mEnv1 + 4, mRnd1 = mLfo1 + 6, mSeq1 = mRnd1 + 2, mLayer1 = mSeq1 + 2, mMacro1 = mLayer1 + 8, mGest1 = mMacro1 + 8, kSources = mGest1 + 4 };
     enum Family { famPlayed, famEnv, famLfo, famRnd, famSeq, famLayer, famMacro, famGesture };
-    inline int familyOf (int s) { return s >= mMacro1 ? famMacro : s >= mLayer1 ? famLayer : s >= mSeq1 ? famSeq : s >= mRnd1 ? famRnd : s >= mLfo1 ? famLfo : s >= mEnv1 ? famEnv : famPlayed; }
+    inline int familyOf (int s) { return s >= mGest1 ? famGesture : s >= mMacro1 ? famMacro : s >= mLayer1 ? famLayer : s >= mSeq1 ? famSeq : s >= mRnd1 ? famRnd : s >= mLfo1 ? famLfo : s >= mEnv1 ? famEnv : famPlayed; }
 
     const sk::ParamInfo* controls();                        // ConclaveTable.h: kNumControls entries
     inline const sk::ParamInfo& control (int i) { return controls()[i]; }

@@ -9,6 +9,7 @@
 // Stiffness move. Plain C++, no JUCE.
 
 #include "SpiritIron.h"
+#include "ConclaveSimd.h"
 
 namespace cnc
 {
@@ -410,6 +411,13 @@ namespace cnc
         // ---- the body, the strings beside, the way out
         void colour (const float* xL, const float* xR, float* oL, float* oR)
         {
+            // the body's modes, four at a time
+            using spec::V4; struct Q { V4 a1, a2, g, l, r, s1, s2; } bq[3]; const bool boxed = bodyMix > 1.0e-4 || bodyTo > 1.0e-4;
+            if (boxed) for (int h = 0; h < 3; ++h)
+            {
+                float t[7][4] = {}; for (int q = 0; q < 4 && 4 * h + q < kBody; ++q) { const int k = 4 * h + q; const auto& e = body[k]; const double z = e.k * kGain[k]; t[0][q] = (float) e.a1; t[1][q] = (float) e.a2; t[2][q] = (float) e.g; t[3][q] = (float) (z * (k & 1 ? 1.15 : 0.85)); t[4][q] = (float) (z * (k & 1 ? 0.85 : 1.15)); t[5][q] = (float) e.s1; t[6][q] = (float) e.s2; }
+                bq[h] = { V4::at (t[0]), V4::at (t[1]), V4::at (t[2]), V4::at (t[3]), V4::at (t[4]), V4::at (t[5]), V4::at (t[6]) };
+            }
             const double dc = std::exp (-phys::kTau * 12.0 / sr), inv = 1.0 / kBlock, db = (bodyTo - bodyMix) * inv, ds = (symTo - symAmt) * inv;
             double dl[kSym]; for (int k = 0; k < kSym; ++k) dl[k] = (sym[k].to - sym[k].len) * inv;
             for (int i = 0; i < kBlock; ++i)
@@ -427,10 +435,16 @@ namespace cnc
                 }
                 double y = l - dxL + dc * dcL; dxL = l; dcL = y; l = y; y = r - dxR + dc * dcR; dxR = r; dcR = y; r = y;
                 const double m = 0.5 * (l + r); double bl = 0.2 * l, br = 0.2 * r;
-                if (bodyMix > 1.0e-4) for (int k = 0; k < kBody; ++k) { auto& q = body[k]; q.run (m, q); const double z = q.bp * q.k * kGain[k]; bl += z * (k & 1 ? 1.15 : 0.85); br += z * (k & 1 ? 0.85 : 1.15); }
+                if (boxed)
+                {
+                    const V4 x = V4::all ((float) m); V4 zl = V4::all (0), zr = zl;
+                    for (auto& q : bq) { const V4 v1 = q.a1 * q.s1 + q.a2 * (x - q.s2), v2 = q.s2 + q.g * v1; q.s1 = v1 + v1 - q.s1; q.s2 = v2 + v2 - q.s2; zl = zl + v1 * q.l; zr = zr + v1 * q.r; }
+                    bl += spec::sum4 (zl); br += spec::sum4 (zr);
+                }
                 const double dry = 1.0 - 0.9 * bodyMix;
                 oL[i] = phys::softOut ((float) (l * dry + bl * bodyMix)); oR[i] = phys::softOut ((float) (r * dry + br * bodyMix));
             }
+            if (boxed) for (int h = 0; h < 3; ++h) { float a[4], c[4]; bq[h].s1.to (a); bq[h].s2.to (c); for (int q = 0; q < 4 && 4 * h + q < kBody; ++q) { body[4 * h + q].s1 = a[q]; body[4 * h + q].s2 = c[q]; } }
             for (auto& q : body) { if (std::abs (q.s1) < 1e-15) q.s1 = 0; if (std::abs (q.s2) < 1e-15) q.s2 = 0; }
             for (double* x : { &dcL, &dcR }) if (std::abs (*x) < 1e-15) *x = 0;
             for (auto& s : sym) if (std::abs (s.lp) < 1e-15) s.lp = 0;

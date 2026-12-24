@@ -117,24 +117,26 @@ namespace cnc
             float x[kBlock][kN]; const float f = hz0 * 1.03f * (b.fm != nullptr ? 2.0f : 1.0f); int mip = 0; while (mip < kMips - 1 && (float) (kHarm >> mip) * f > 0.47f * sr) ++mip;
             const float o1 = std::clamp (open, 0.0f, kOpen - 1.001f), dOpen = (o1 - openNow) / kBlock, dTilt = (tk - tiltK) / kBlock, back = 1.0f / hz0, inv = 1.0f / kBlock; float dI[kN], dV[kN], dN[kN], dD[kN]; for (int k = 0; k < kN; ++k) { dI[k] = (inc[k] - incNow[k]) * inv; dV[k] = (vo[k] - vNow[k]) * inv; dN[k] = (no[k] - nNow[k]) * inv; dD[k] = (di[k] - dNow[k]) * inv; }
             const float hpk = (float) (1 - std::exp (-spec::kTau * 2500.0 / sr)); float hiss[kBlock][kN]; const float shine = std::sqrt ((float) sr / 48000.0f);
+            // singers who are out, and were, make no sound: their half of the group rests
+            int lanes = kN; { bool rest = ! fresh; for (int k = 4; k < kN; ++k) rest = rest && amp[k] == 0 && pan[0][k] == 0 && pan[1][k] == 0; if (rest) { lanes = 4; std::memset (hiss, 0, sizeof hiss); } }
             for (int j = 0; j < kBlock; ++j)
             {
                 const float rt = (b.pitchHz != nullptr ? spec::okHz (b.pitchHz[j]) : hz0) * back; openNow += dOpen; tiltK += dTilt; const int o = std::min (kOpen - 2, (int) openNow); const float ow = openNow - o; const float* A = glot->at (o, mip); const float* B = glot->at (o + 1, mip);
                 float bend = 0; if (b.fm != nullptr) { const float q = b.fm[j]; bend = (q > -4 ? (q < 4 ? q : 4.0f) : -4.0f) * (spec::kFmIndex * 0.15915494f); } fmLast += (bend - fmLast) * 0.6f; if (std::abs (fmLast) < 1.0e-9f) fmLast = 0;
                 const std::uint32_t off = (std::uint32_t) (std::int64_t) (fmLast * 4294967296.0f); const float oq = 0.32f + 0.155f * openNow, inOq = 1.0f / oq;
                 float ex = 0; if (b.excite != nullptr) { ex = b.excite[j]; ex = (ex > -2 ? (ex < 2 ? ex : 2.0f) : -2.0f) * exNow; }
-                float src[kN], ph[kN];
-                for (int k = 0; k < kN; ++k)
+                using spec::V4; using spec::U4; const V4 zero = V4::all (0), one4 = V4::all (1), oq4 = V4::all (oq - 1.0f), io4 = V4::all (inOq), sh = V4::all (4.656612873e-10f * shine), tk4 = V4::all (tiltK), hp4 = V4::all (hpk), ex4 = V4::all (ex);
+                for (int h = 0; h < lanes; h += 4)
                 {
-                    incNow[k] += dI[k]; phase[k] += (std::uint32_t) (std::int32_t) std::min (2.0e9f, incNow[k] * rt); const std::uint32_t p = phase[k] + off; const int i = (int) (p >> 21); const float fr = (float) (p & 0x1fffffu) * (1.0f / 2097152.0f);
-                    const float a = A[i] + (A[i + 1] - A[i]) * fr, c = B[i] + (B[i + 1] - B[i]) * fr; src[k] = a + (c - a) * ow; ph[k] = (float) (p >> 8) * (1.0f / 16777216.0f);
-                }
-                for (int k = 0; k < kN; ++k)
-                {
-                    std::uint32_t v = noise[k]; v ^= v << 13; v ^= v >> 17; v ^= v << 5; noise[k] = v; const float white = (float) (std::int32_t) v * 4.656612873e-10f * shine;
-                    tilt[k] += (src[k] - tilt[k]) * tiltK; vNow[k] += dV[k]; nNow[k] += dN[k]; dNow[k] += dD[k];
-                    const float y = (ph[k] - 1.0f + oq) * inOq, gate = y > 0 ? 0.35f + 2.6f * y * (1 - y) : 0.35f;      // breath comes through while the folds are open
-                    x[j][k] = tilt[k] * vNow[k] + white * gate * nNow[k] + ex; hpf[k] += (white - hpf[k]) * hpk; hiss[j][k] = (white - hpf[k]) * dNow[k];
+                    const V4 in = V4::at (incNow + h) + V4::at (dI + h); in.to (incNow + h);
+                    const U4 now = U4::at (phase + h) + U4::whole (least (in * V4::all (rt), V4::all (2.0e9f))); now.to (phase + h); const U4 p = now + U4::all (off);
+                    std::uint32_t at[4]; p.down<21>().to (at); float a0[4], a1[4], b0[4], b1[4]; for (int q = 0; q < 4; ++q) { const auto i = at[q]; a0[q] = A[i]; a1[q] = A[i + 1]; b0[q] = B[i]; b1[q] = B[i + 1]; }
+                    const V4 fr = (p & U4::all (0x1fffffu)).real() * V4::all (1.0f / 2097152.0f), a = V4::at (a0) + (V4::at (a1) - V4::at (a0)) * fr, c = V4::at (b0) + (V4::at (b1) - V4::at (b0)) * fr, src = a + (c - a) * V4::all (ow), ph = p.down<8>().real() * V4::all (1.0f / 16777216.0f);
+                    U4 v = U4::at (noise + h); v.step(); v.to (noise + h); const V4 white = v.real() * sh;
+                    V4 t = V4::at (tilt + h); t = t + (src - t) * tk4; t.to (tilt + h);
+                    const V4 vn = V4::at (vNow + h) + V4::at (dV + h), nn = V4::at (nNow + h) + V4::at (dN + h), dn = V4::at (dNow + h) + V4::at (dD + h); vn.to (vNow + h); nn.to (nNow + h); dn.to (dNow + h);
+                    const V4 y = (ph + oq4) * io4, gate = V4::all (0.35f) + above (y, zero, V4::all (2.6f) * y * (one4 - y), zero);      // breath comes through while the folds are open
+                    (t * vn + white * gate * nn + ex4).to (x[j] + h); V4 lo = V4::at (hpf + h); lo = lo + (white - lo) * hp4; lo.to (hpf + h); ((white - lo) * dn).to (hiss[j] + h);
                 }
             }
             // ---- the throats
@@ -143,11 +145,15 @@ namespace cnc
             {
                 float c1[kN], c2[kN], c3[kN], d1[kN], d2[kN], d3[kN], gb[kN], gd[kN], z1[kN], z2[kN]; float (&T)[4][kN] = target[q];
                 for (int k = 0; k < kN; ++k) { if (fresh) { co[q][0][k] = T[0][k]; co[q][1][k] = T[1][k]; co[q][2][k] = T[2][k]; g[q][k] = T[3][k]; } c1[k] = co[q][0][k]; c2[k] = co[q][1][k]; c3[k] = co[q][2][k]; gb[k] = g[q][k]; d1[k] = (T[0][k] - c1[k]) * inv; d2[k] = (T[1][k] - c2[k]) * inv; d3[k] = (T[2][k] - c3[k]) * inv; gd[k] = (T[3][k] - gb[k]) * inv; z1[k] = s1[q][k]; z2[k] = s2[q][k]; }
-                const float low = q == 0 ? 1.0f : 0.0f, band = 1 - low;
-                for (int j = 0; j < kBlock; ++j) for (int k = 0; k < kN; ++k)
+                for (int h = 0; h < lanes; h += 4)
                 {
-                    c1[k] += d1[k]; c2[k] += d2[k]; c3[k] += d3[k]; gb[k] += gd[k]; const float v3 = x[j][k] - z2[k], v1 = c1[k] * z1[k] + c2[k] * v3, v2 = z2[k] + c2[k] * z1[k] + c3[k] * v3;
-                    z1[k] = 2 * v1 - z1[k]; z2[k] = 2 * v2 - z2[k]; y[j][k] += (v1 * band + v2 * low) * gb[k];
+                    using spec::V4; V4 e1 = V4::at (c1 + h), e2 = V4::at (c2 + h), e3 = V4::at (c3 + h), eg = V4::at (gb + h), w1 = V4::at (z1 + h), w2 = V4::at (z2 + h); const V4 f1 = V4::at (d1 + h), f2 = V4::at (d2 + h), f3 = V4::at (d3 + h), fg = V4::at (gd + h);
+                    for (int j = 0; j < kBlock; ++j)
+                    {
+                        e1 = e1 + f1; e2 = e2 + f2; e3 = e3 + f3; eg = eg + fg; const V4 v3 = V4::at (x[j] + h) - w2, v1 = e1 * w1 + e2 * v3, v2 = w2 + e2 * w1 + e3 * v3;
+                        w1 = v1 + v1 - w1; w2 = v2 + v2 - w2; (V4::at (y[j] + h) + (q == 0 ? v2 : v1) * eg).to (y[j] + h);
+                    }
+                    w1.to (z1 + h); w2.to (z2 + h);
                 }
                 for (int k = 0; k < kN; ++k) { co[q][0][k] = T[0][k]; co[q][1][k] = T[1][k]; co[q][2][k] = T[2][k]; g[q][k] = T[3][k]; s1[q][k] = std::abs (z1[k]) < 1.0e-15f ? 0 : z1[k]; s2[q][k] = std::abs (z2[k]) < 1.0e-15f ? 0 : z2[k]; }
             }

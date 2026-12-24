@@ -14,6 +14,7 @@
 // Start, End, Loop begin and Loop length are % of the sound (of the slice, in slices). Loop length 0 loops up to the end.
 // Stretch 0 = off; else the length in %, whatever key is played: 100 keeps the length, 800 is eight times as long. Release 10 s = play on.
 
+#include "ConclaveSimd.h"
 #include "SpiritIdol.h"
 
 namespace cnc
@@ -192,17 +193,25 @@ namespace cnc
             float w[160]; int m, i0;
             if (step <= 1.02f)
             {
-                m = 32; i0 = i - 15; const float q = f * Sinc::S; int j = (int) q; if (j >= Sinc::S) j = Sinc::S - 1; const float u = q - (float) j; const float *a = table->row[j], *b = table->row[j + 1]; for (int k = 0; k < 32; ++k) w[k] = a[k] + (b[k] - a[k]) * u;
+                m = 32; i0 = i - 15; const float q = f * Sinc::S; int j = (int) q; if (j >= Sinc::S) j = Sinc::S - 1; const float u = q - (float) j; const float *a = table->row[j], *b = table->row[j + 1]; const auto uu = spec::V4::all (u); for (int k = 0; k < 32; k += 4) { const auto x = spec::V4::at (a + k); (x + (spec::V4::at (b + k) - x) * uu).to (w + k); }
             }
             else
             {
                 const int half = std::min (80, (int) (16 * step) + 1); m = 2 * half; i0 = i - half + 1; const float shrink = 1.0f / step; float sum = 0;
                 const float edge = 16.0f * step > 80.0f ? 1.0f / 80.0f : 0.0f;                        // cut short: close the ends with a window of its own
-                for (int k = 0; k < m; ++k) { const float d = (float) (k - half + 1) - f, x = std::fabs (d) * shrink * Sinc::S; const int j = (int) x; float v = 0; if (j < Sinc::S * Sinc::Z) { v = table->k[j] + (table->k[j + 1] - table->k[j]) * (x - (float) j); if (edge > 0) { const float e = std::min (1.0f, std::fabs (d) * edge); v *= (1 - e * e) * (1 - e * e); } } w[k] = v; sum += v; }
-                if (sum > 1.0e-6f) { const float g = 1 / sum; for (int k = 0; k < m; ++k) w[k] *= g; }
+                using spec::V4; using spec::U4; static const float four[4] = { 0, 1, 2, 3 }; const V4 one = V4::all (1), zero = V4::all (0), sc = V4::all (shrink * Sinc::S), lim = V4::all ((float) (Sinc::S * Sinc::Z)), ed = V4::all (edge), first = V4::at (four) + V4::all ((float) (1 - half) - f);
+                V4 total = zero;
+                for (int k = 0; k < m; k += 4)      // four weights at a time; what lies past the last one is left out below
+                {
+                    const V4 d = (first + V4::all ((float) k)).abs(), x = d * sc; const U4 j = U4::whole (least (x, lim)); std::uint32_t at[4]; j.to (at); float a[4], b[4]; for (int q = 0; q < 4; ++q) { const int z = std::min ((int) at[q], Sinc::S * Sinc::Z - 1); a[q] = table->k[z]; b[q] = table->k[z + 1]; }
+                    const V4 lo = V4::at (a); V4 v = above (lim, x, lo + (V4::at (b) - lo) * (x - j.real()), zero); if (edge > 0) { const V4 e = least (one, d * ed), h = one - e * e; v = v * h * h; }
+                    if (k + 4 > m) { float t[4]; v.to (t); for (int q = m - k; q < 4; ++q) t[q] = 0; v = V4::at (t); }
+                    v.to (w + k); total = total + v;
+                }
+                sum = spec::sum4 (total); if (sum > 1.0e-6f) { const V4 g = V4::all (1 / sum); for (int k = 0; k < m; k += 4) (V4::at (w + k) * g).to (w + k); }
             }
             int k0 = 0, k1 = m; if (i0 < 0) k0 = std::min (m, -i0); if (i0 + m > n) k1 = std::max (k0, n - i0);
-            auto sum = [&] (const float* s) { float a = 0, b = 0, c = 0, d = 0; int k = k0; for (; k + 4 <= k1; k += 4) { a += w[k] * s[k]; b += w[k + 1] * s[k + 1]; c += w[k + 2] * s[k + 2]; d += w[k + 3] * s[k + 3]; } for (; k < k1; ++k) a += w[k] * s[k]; return a + b + c + d; };
+            auto sum = [&] (const float* s) { auto a = spec::V4::all (0); int k = k0; for (; k + 4 <= k1; k += 4) a = a + spec::V4::at (w + k) * spec::V4::at (s + k); float y = spec::sum4 (a); for (; k < k1; ++k) y += w[k] * s[k]; return y; };
             l = sum (L->data() + i0); r = R ? sum (R->data() + i0) : l;
         }
 

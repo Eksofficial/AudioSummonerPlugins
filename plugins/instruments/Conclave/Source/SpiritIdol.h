@@ -9,6 +9,7 @@
 //
 // Options: 0 sync (osc 1 restarts osc 2), 1 ring (osc 1 becomes osc 1 x osc 2), 2 FM 2 to 1 % (100 % = 4 radians), 3 start phase % of a cycle.
 
+#include "ConclaveSimd.h"
 #include "ConclaveSpirit.h"
 #include <algorithm>
 #include <cmath>
@@ -164,7 +165,7 @@ namespace cnc
                 float ev[kBlock * kMaxOs / 2], od[2 * PAIRS + kBlock * kMaxOs / 2]; const int nOd = nOut + 2 * PAIRS - 1;
                 for (int i = 0; i < nOut; ++i) ev[i] = 0.5f * b[2 * i + 1 + C];
                 for (int i = 0; i < nOd; ++i) od[i] = b[2 * i + 1];                             // the taps an odd distance from the centre
-                for (int j = 0; j < PAIRS; ++j) { const float c = t.c[j]; const float* p = od + PAIRS - 1 - j; const float* q = od + PAIRS + j; for (int i = 0; i < nOut; ++i) ev[i] += c * (p[i] + q[i]); }
+                for (int j = 0; j < PAIRS; ++j) { const float c = t.c[j]; const float* p = od + PAIRS - 1 - j; const float* q = od + PAIRS + j; int i = 0; for (const auto cc = spec::V4::all (c); i + 4 <= nOut; i += 4) (spec::V4::at (ev + i) + cc * (spec::V4::at (p + i) + spec::V4::at (q + i))).to (ev + i); for (; i < nOut; ++i) ev[i] += c * (p[i] + q[i]); }
                 std::memcpy (h, b + 2 * nOut, sizeof h);
                 for (int i = 0; i < nOut; ++i) out[i] = flush (ev[i]);
             }
@@ -203,7 +204,7 @@ namespace cnc
                 for (int j = 0; j < os; ++j)
                 {
                     if (j == 0) { for (int i = 0; i < n; ++i) out[i * os] = b[i + 11]; continue; }
-                    std::memset (t, 0, sizeof t); const float* c = tp.c[j * (kMaxOs / os)]; for (int k = 0; k < 24; ++k) { const float g = c[k]; for (int i = 0; i < n; ++i) t[i] += g * b[i + k]; }
+                    std::memset (t, 0, sizeof t); const float* c = tp.c[j * (kMaxOs / os)]; for (int k = 0; k < 24; ++k) { const float g = c[k]; int i = 0; for (const auto gg = spec::V4::all (g); i + 4 <= n; i += 4) (spec::V4::at (t + i) + gg * spec::V4::at (b + i + k)).to (t + i); for (; i < n; ++i) t[i] += g * b[i + k]; }
                     for (int i = 0; i < n; ++i) out[i * os + j] = t[i];
                 }
                 std::memcpy (h, b + n, sizeof h);
@@ -508,6 +509,11 @@ namespace cnc
                 d[0] = 0.5 * (inc + di) - 0.25 * ci + e1; c[0] = 0.25 * ci + 0.25 * (e2 - e0); d[1] = 0.5 * (inc + di) + 0.25 * ci + e2; c[1] = 0.25 * ci + 0.25 * (e3 - e1);
                 o.tie[0] = o.tie[2]; o.tie[1] = tie[0]; o.tie[2] = tie[1];
             }
+            void whole (Osc& o, const osc::Blep& bl, float* out) const          // the sample in one go; most samples hold no corner
+            {
+                if (n == 1 && c[0] == 0 && d[0] > 0 && d[0] <= 4) { double best = 1 - o.phi; for (int j = 0; j < o.sh.n; ++j) { const double q = (double) o.sh.at[j] - o.phi; if (q > 0 && q < best) best = q; } if (best > d[0]) { o.phi += d[0]; return; } }
+                go (o, bl, 0, 1, out);
+            }
             void go (Osc& o, const osc::Blep& bl, double from, double to, float* out) const { for (int k = 0; k < n; ++k) { const double a = std::max (0.0, from * n - k), b = std::min (1.0, to * n - k); if (b > a) o.walk (bl, d[k], c[k], a, b, out, k, 1.0 / n); } }
             double gone (double f) const { double p = 0; for (int k = 0; k < n; ++k) { const double t = std::min (1.0, std::max (0.0, f * n - k)); p += t * (d[k] + c[k] * (t - 1)); } return p; }
             double speed (double f) const { const int k = f * n >= 1 && n == 2 ? 1 : 0; return (d[k] + c[k] * (2 * (f * n - k) - 1)) * n; }
@@ -526,6 +532,7 @@ namespace cnc
             constexpr int W = osc::Blep::W; const auto& bl = *table;
             float ba[kBlock * 4 + W] {}, bb[kBlock * 4 + W] {}, mix[kBlock * 4]; std::memcpy (ba, c.a.tail, sizeof c.a.tail); std::memcpy (bb, c.b.tail, sizeof c.b.tail);
             const double k = 1.0 / (sr * os); const float n1 = 1.0f / kBlock; int n = 0; const bool fm2 = cur.fm > 0 || t.fm > 0;
+            const bool second = fm2 || cur.lb > 0 || t.lb > 0 || cur.ring > 0 || t.ring > 0; const int tailFrom = (i1 - i0) * os - W;        // osc 2 is not heard: only what reaches into the next block is worked out
             const float lp = (float) (1 - std::exp (-2 * osc::kPi * 4000.0 / (sr * os)));         // the FM input is rounded: a bare jump of the phase would be all aliasing
             for (int i = i0; i < i1; ++i)
             {
@@ -547,13 +554,13 @@ namespace cnc
                             const float ds = c.b.sh.tangent (c.b.phi) - s0; bl.add (bb + n, (float) (1 - f1), c.b.sh.value (c.b.phi) - v0, ds * (float) pb.speed (f1), ds * (float) pb.bend (f1));
                             pb.go (c.b, bl, f1, 1, bb + n);
                         }
-                        else pb.go (c.b, bl, 0, 1, bb + n);
+                        else pb.whole (c.b, bl, bb + n);
                     }
-                    else pb.go (c.b, bl, 0, 1, bb + n);
-                    c.base = nb; bb[n + W / 2] += c.b.sh.value (c.b.phi); const float o2 = bb[n];
+                    else pb.whole (c.b, bl, bb + n);
+                    c.base = nb; if (second || n >= tailFrom) bb[n + W / 2] += c.b.sh.value (c.b.phi); const float o2 = bb[n];
                     // osc 1
                     if (fm2) { c.m1 += lp * (o2 - c.m1); c.m2 += lp * (c.m1 - c.m2); c.m3 += lp * (c.m2 - c.m3); c.m1 = osc::flush (c.m1); }
-                    const Path pa (c.a, ia, fm2 ? mf * c.m3 : 0.0f, tie); pa.go (c.a, bl, 0, 1, ba + n);
+                    const Path pa (c.a, ia, fm2 ? mf * c.m3 : 0.0f, tie); pa.whole (c.a, bl, ba + n);
                     ba[n + W / 2] += c.a.sh.value (c.a.phi); float o1 = ba[n]; if (rg > 0) o1 += (o1 * o2 * kRing - o1) * rg;
                     float y = la * o1 + lb * o2;
                     c.sub += ia * 0.5; if (c.sub >= 1) c.sub -= 1; if (ls > 0) y += ls * subWave ((float) c.sub);

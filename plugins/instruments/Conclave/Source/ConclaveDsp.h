@@ -147,6 +147,8 @@ namespace cnc
             const int per = box->surround.load (std::memory_order_relaxed) ? layers : std::min (layers, picks);
             if (per > 0) s.filters.grow (kVoiceObjects + (vo + kGhosts / 2) * per);
         }
+        std::atomic<float> saving { 0 };                            // what the CPU limit takes away now: 0 nothing, to 1 partials and grains, to 2 unison, over 2 notes
+        float loadSays = -1;                                        // tests only: a load (1 = a whole core) in place of the measured one
         void setOffline (bool o) { offlineWanted = o; }             // a render: its own quality (needsPrepare() then says so)
         bool needsPrepare() const { return prepared && wantedOver() != over; }
         int engineObjects (int e) const { return s.pool.arena[(size_t) e].ready.load(); }
@@ -260,7 +262,7 @@ namespace cnc
         double ppqNow = 0, ppqBlock = 0, bpmHost = 120, bpmBlock = 120, freeBeats = 0; bool playing = false, playBlock = false;
         float bendRaw[17] = {}; std::array<bool, 17> sustain {}; std::array<std::array<bool, 128>, 17> pedal {}; std::array<std::uint8_t, 128> keys {};
         struct Key { int note, ch; float vel; std::uint8_t mask; }; std::array<Key, 64> heldKeys {}; int nHeld = 0;     // Mono and Legato: what is down, oldest first
-        float mainG = -1; float lfeZ[2] = {}; float cpu = 0;
+        float mainG = -1; float lfeZ[2] = {}; float cpu = 0, relief = 0; int wideFor = 0;
         struct Place { bool fresh = true; sk::Pan l, r; float gain = 1, lpL = 0, lpR = 0, lpK = 1, lfe = 0, dL = 0, dR = 0; }; std::array<Place, kLayers> place {};
         std::vector<float> spec; int specAt = 0; std::array<float, 1024> cosT {}, sinT {};
         std::atomic<int> shownLayer { 0 }, shownTie { 0 }; const Voice* tieFrom = nullptr; std::array<std::uint32_t, kTies> hitBase {};
@@ -405,12 +407,33 @@ namespace cnc
         }
         int evAt = 0, evSlot = -1; bool evCut = false, evAgain = false; Gestures gestures;
 
+        // The CPU limit. relief goes from 0 to 3 while the load is close to it and back when there is room: 0 to 1 takes partials and grains away, 1 to 2 the
+        // outer unison copies, and at 3 the quietest note fades out in 60 ms, then the load is measured again before the next one. A render never does this.
+        void relieve (const State& st)
+        {
+            const float load = loadSays >= 0 ? loadSays : cpu, x = load / std::max (0.05f, st.get (glob (uCpuLimit)) * 0.01f), dt = (float) (kBlock / sr);
+            if (offline) relief = 0;
+            else if (x > 0.92f)
+            {
+                bool dense = false, wide = false; for (const auto& v : voices) if (v.active) for (const auto& y : v.layer) if (y.on) { dense = dense || y.engine == eRelic || y.engine == eDust; wide = wide || y.nUni > 2; }
+                if (relief < 1 && ! dense) relief = 1; if (relief >= 1 && relief < 2 && ! wide) relief = 2;            // nothing to save there
+                relief += dt * std::min (8.0f, std::max (0.3f, (x - 0.92f) * 15));
+                if (relief >= 3)
+                {
+                    relief = 2.5f; Voice* w = nullptr; int n = 0; for (auto& v : voices) if (v.active && ! v.ghost) { ++n; if (v.index != s.newest && (w == nullptr || v.level < w->level || (v.level == w->level && v.born < w->born))) w = &v; }
+                    if (n > 1 && w != nullptr) w->steal (sr, 0.06);
+                }
+            }
+            else if (x < 0.75f) relief = std::max (0.0f, relief - dt * 0.35f);
+            s.fewer = std::min (1.0f, relief); s.thinner = std::min (1.0f, std::max (0.0f, relief - 1)); saving.store (relief, std::memory_order_relaxed);
+        }
+
         //---------------------------------------------------------------- 32 samples
         void block()
         {
             const auto t0 = std::chrono::steady_clock::now();
             take(); const State& st = *s.st; if (const int c = gestures.takeClear()) { if (c == 1) { killAll(); s.clear(); stutter.reset(); } else { fx.seed (seed); fx.reset(); } }      // the output is shut: in two blocks, to spread the load
-            hostBlock = hostNow; s.host = hostBlock.data(); s.surround = ! spatial.stereo();
+            hostBlock = hostNow; s.host = hostBlock.data(); relieve (st); s.surround = ! spatial.stereo();
             for (int l = 0; l < kLayers; ++l) box->unison[(size_t) l].store ((int) (hostBlock[(size_t) layerP (l, lUniVoices)] + 0.5f), std::memory_order_relaxed);
             {   // Live quality is the engines' (fixed in prepare); the drive and the filters have their own, and a render its own for all
                 auto pick = [&st] (int g) { return 1 << std::max (0, std::min (3, (int) (st.get (glob (g)) + 0.5f))); }; const bool r = offline && st.get (glob (uRender)) > 0.5f;
@@ -439,17 +462,19 @@ namespace cnc
 
             // ---- notes: every note's next 32 samples start at its own offset
             s.nextBlock(); int e = 0; bool any = false; for (const auto& v : voices) any = any || v.active;
+            auto starts = [this] { std::uint32_t due = 0; for (const auto& v : voices) if (v.active) due |= 1u << (v.phase & 31); return due; }; std::uint32_t due = starts();        // the offsets at which a note begins its next 32 samples
             if (any || ng > 0)
                 for (int at = 0; at < kBlock; ++at)
                 {
+                    const bool event = e < ng && ge[e].o.offset <= at; if (! event && ! (due >> at & 1)) continue;
                     evAt = at; while (e < ng && ge[e].o.offset <= at) { const auto& g = ge[e++]; if (g.o.type == 1 || g.o.type == 2) fx.note (g.o.note, g.o.type == 1); evSlot = g.slot; evCut = g.cut; evAgain = g.again; handle (g.o); }
-                    for (auto& v : voices) if (v.active && v.phase == at) { v.render (s); }
+                    if (event) due = starts(); for (auto& v : voices) if (v.active && v.phase == at) v.render (s);
                 }
             for (auto& v : voices) if (v.active) for (const auto& y : v.layer) insidePeak = std::max (insidePeak, y.level);
 
             // ---- placement
             alignas (32) float buf[8][kBlock] {}, dir[8][kBlock] {}; float* ch[8]; for (int c = 0; c < 8; ++c) ch[c] = buf[c];
-            const int nch = spatial.outputs();
+            const int nch = spatial.outputs(); if (nch > 2) wideFor = (int) (0.02 * sr); else wideFor = std::max (0, wideFor - kBlock); const int wide = nch > 2 || wideFor > 0 ? 8 : 2;      // back in stereo, the other channels run on until the limiter's memory is empty
             if (spatial.stereo())
             {
                 for (int i = 0; i < kBlock; ++i) { buf[0][i] = s.sumFx.l[kBlock + i]; buf[1][i] = s.sumFx.r[kBlock + i]; dir[0][i] = s.sumDir.l[kBlock + i]; dir[1][i] = s.sumDir.r[kBlock + i]; }
@@ -471,7 +496,7 @@ namespace cnc
             {
                 const double g = (mainG + (m1 - mainG) * (float) (i + 1) / kBlock) * (gate ? gate[i] : 1.0f); double io[8] {}; for (int c = 0; c < nch; ++c) { const double x = (buf[c][i] + dir[c][i]) * g; io[c] = std::isfinite (x) ? x : 0.0; }
                 spec[(size_t) specAt] = (float) (0.5 * (io[0] + io[1])); specAt = (specAt + 1) & 2047;
-                limiter.process (io, 8); auto& o = outFifo[(size_t) i]; for (int c = 0; c < 8; ++c) o[(size_t) c] = std::fabs (io[c]) < 1e-15 ? 0.0 : io[c];
+                limiter.process (io, wide); auto& o = outFifo[(size_t) i]; for (int c = 0; c < 8; ++c) o[(size_t) c] = std::fabs (io[c]) < 1e-15 ? 0.0 : io[c];
             }
             mainG = m1;
             const double took = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count(); cpu += ((float) (took * sr / kBlock) - cpu) * 0.01f;

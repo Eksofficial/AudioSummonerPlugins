@@ -9,6 +9,7 @@
 
 #include "ConclaveSpirit.h"
 #include "ForgedCore.h"
+#include "ConclaveSimd.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -84,17 +85,17 @@ namespace cnc
         struct Half
         {
             static constexpr int K = 12, N = 64;         // K side taps each way at the odd places; the middle tap is 0.5
-            double h[K] {}; float z[N] {}; int w = 0;
-            Half() { double s = 0; auto I0 = [] (double x) { double t = 1, a = 1; for (int i = 1; i < 30; ++i) { t *= (x / (2.0 * i)) * (x / (2.0 * i)); a += t; } return a; };
+            // `a` samples reach only the middle tap, `b` samples only the side taps: two histories, the second one kept twice so that it reads in one piece
+            float t[2 * K] {}, za[K] {}, zb[4 * K] {}; int w = 0, wa = 0;
+            Half() { double h[K], s = 0; auto I0 = [] (double x) { double t = 1, a = 1; for (int i = 1; i < 30; ++i) { t *= (x / (2.0 * i)) * (x / (2.0 * i)); a += t; } return a; };
                      for (int k = 0; k < K; ++k) { const double n = 2 * k + 1, q = n / 24.0; h[k] = std::sin (kPi * n * 0.5) / (kPi * n) * I0 (7.2 * std::sqrt (std::max (0.0, 1.0 - q * q))) / I0 (7.2); s += 2 * h[k]; }
-                     for (auto& x : h) x *= 0.5 / s; }
-            void clear() { std::fill_n (z, N, 0.0f); w = 0; }
+                     for (int k = 0; k < K; ++k) t[K - 1 - k] = t[K + k] = (float) (h[k] * 0.5 / s); }
+            void clear() { std::fill_n (za, K, 0.0f); std::fill_n (zb, 4 * K, 0.0f); w = wa = 0; }
             float run (double a, double b)
             {
-                z[w & (N - 1)] = (float) a; z[(w + 1) & (N - 1)] = (float) b; w = (w + 2) & (N - 1);
-                const int c = w - 1 - (2 * K - 1) + N; double y = 0.5 * z[c & (N - 1)];
-                for (int k = 0; k < K; ++k) y += h[k] * ((double) z[(c - 2 * k - 1) & (N - 1)] + (double) z[(c + 2 * k + 1) & (N - 1)]);
-                return (float) y;
+                using spec::V4; za[wa] = (float) a; if (++wa == K) wa = 0; zb[w] = zb[w + 2 * K] = (float) b; if (++w == 2 * K) w = 0;
+                const float* z = zb + w; V4 y = V4::at (z) * V4::at (t); for (int k = 4; k < 2 * K; k += 4) y = y + V4::at (z + k) * V4::at (t + k);
+                return 0.5f * za[wa] + spec::sum4 (y);          // za[wa]: eleven back, the oldest
             }
         };
         // a delay line cut from memory made in prepare; delay 1 = the sample written last
@@ -106,14 +107,19 @@ namespace cnc
             void write (double x) { b[w] = (float) x; w = (w + 1) & m; }
             double near (double d) const { const int i = (int) d; const double f = d - i, a = b[(w - i) & m]; return a + (b[(w - i - 1) & m] - a) * f; }
             // six-point Lagrange: d from 3 up. Its loss at the top of the range is small enough for a string that rings for 30 s
-            double read (double d) const
+            double read (double d)
             {
-                const int i = (int) d; const double f = d - i; const int p = w - i;
-                const double a = f + 2, c = f + 1, e = f - 1, g = f - 2, h = f - 3;
-                const double ac = a * c, gh = g * h, fe = f * e;
-                return b[(p + 2) & m] * (-c * fe * gh / 120.0) + b[(p + 1) & m] * (a * fe * gh / 24.0) + b[p & m] * (-ac * e * gh / 12.0)
-                     + b[(p - 1) & m] * (ac * f * gh / 12.0) + b[(p - 2) & m] * (-ac * fe * h / 24.0) + b[(p - 3) & m] * (ac * fe * g / 120.0);
+                if (d != at) weigh (d);
+                const int p = w - whole;
+                if (p >= 3 && p + 2 <= m) { const float* x = b + p; return x[2] * c[0] + x[1] * c[1] + x[0] * c[2] + x[-1] * c[3] + x[-2] * c[4] + x[-3] * c[5]; }
+                return b[(p + 2) & m] * c[0] + b[(p + 1) & m] * c[1] + b[p & m] * c[2] + b[(p - 1) & m] * c[3] + b[(p - 2) & m] * c[4] + b[(p - 3) & m] * c[5];
             }
+            void weigh (double d)           // a steady note reads at the same delay every time
+            {
+                at = d; whole = (int) d; const double f = d - whole, a = f + 2, k = f + 1, e = f - 1, g = f - 2, h = f - 3, ak = a * k, gh = g * h, fe = f * e;
+                c[0] = -k * fe * gh / 120.0; c[1] = a * fe * gh / 24.0; c[2] = -ak * e * gh / 12.0; c[3] = ak * f * gh / 12.0; c[4] = -ak * fe * h / 24.0; c[5] = ak * fe * g / 120.0;
+            }
+            double at = -1, c[6] {}; int whole = 0;
         };
         // phase delay in samples at w rad per sample: a low pass y += (1 - a)(x - y), and an all-pass (a + 1/z) / (1 + a/z)
         inline double poleDelay (double a, double w) { return std::atan2 (a * std::sin (w), 1.0 - a * std::cos (w)) / w; }
@@ -212,34 +218,34 @@ namespace cnc
             const int G = (num + 7) / 8;
             const bool couple = cAmt > 0.0f || cTo > 0.0f; const float dc = (cTo - cAmt) / kBlock;
             float peak = 0;
-            for (int i = 0; i < kBlock; ++i)
+            using spec::V4; const V4 zero = V4::all (0); float outs[2][kBlock];
+            auto ends = [&] (int i, V4 l0, V4 l1, V4 r0, V4 r1) { outs[0][i] = spec::sum4 (l0 + l1); outs[1][i] = spec::sum4 (r0 + r1); };
+            if (couple)
+                for (int i = 0; i < kBlock; ++i)
+                {
+                    V4 s0 = zero, s1 = zero; for (int o = 0; o < G * 8; o += 8) { s0 = s0 + V4::at (psiD + o) * V4::at (V + o); s1 = s1 + V4::at (psiD + o + 4) * V4::at (V + o + 4); }
+                    const float s = spec::sum4 (s0 + s1), s2 = s * s; cAmt += dc;
+                    const V4 kick = V4::all (-cAmt * s2 * (0.8f + s) / (1.0f + std::abs (s) + s2)), f = V4::all (F[i]), t = V4::all ((float) (i + 1));          // the force of a bent body on itself; it never pulls hard enough to buckle
+                    V4 l[2] = { zero, zero }, r[2] = { zero, zero };
+                    for (int o = 0; o < G * 8; o += 4)
+                    {
+                        const V4 v = V4::at (V + o), x = V4::at (U + o) + V4::at (phi + o) * f + V4::at (psi + o) * kick, c = V4::at (cr + o), q = V4::at (ci + o), nu = c * x - q * v; const int h = (o >> 2) & 1;
+                        nu.to (U + o); (q * x + c * v).to (V + o); l[h] = l[h] + (V4::at (wL + o) + t * V4::at (dL + o)) * nu; r[h] = r[h] + (V4::at (wR + o) + t * V4::at (dR + o)) * nu;
+                    }
+                    ends (i, l[0], l[1], r[0], r[1]);
+                }
+            else
             {
-                float kick = 0.0f;
-                if (couple)
+                V4 l[kBlock], r[kBlock]; for (int i = 0; i < kBlock; ++i) l[i] = r[i] = zero;
+                for (int o = 0; o < G * 8; o += 4)          // no mode hears another: each four go through the whole block
                 {
-                    alignas (32) float s8[8] = {};
-                    for (int g = 0; g < G; ++g) { const float *p = psiD + g * 8, *v = V + g * 8; for (int l = 0; l < 8; ++l) s8[l] += p[l] * v[l]; }
-                    float s = ((s8[0] + s8[4]) + (s8[1] + s8[5])) + ((s8[2] + s8[6]) + (s8[3] + s8[7]));
-                    const float s2 = s * s; cAmt += dc;
-                    kick = -cAmt * s2 * (0.8f + s) / (1.0f + std::abs (s) + s2);          // the force of a bent body on itself; it never pulls hard enough to buckle
+                    V4 u = V4::at (U + o), v = V4::at (V + o), t = zero; const V4 c = V4::at (cr + o), q = V4::at (ci + o), p = V4::at (phi + o), l0 = V4::at (wL + o), l1 = V4::at (dL + o), r0 = V4::at (wR + o), r1 = V4::at (dR + o), one = V4::all (1);
+                    for (int i = 0; i < kBlock; ++i) { t = t + one; const V4 x = u + p * V4::all (F[i]); u = c * x - q * v; v = q * x + c * v; l[i] = l[i] + (l0 + t * l1) * u; r[i] = r[i] + (r0 + t * r1) * u; }
+                    u.to (U + o); v.to (V + o);
                 }
-                alignas (32) float aL[8] = {}, aR[8] = {};
-                const float f = F[i], t = (float) (i + 1);
-                for (int g = 0; g < G; ++g)
-                {
-                    const int o = g * 8;
-                    float *u = U + o, *v = V + o; const float *c = cr + o, *s = ci + o, *p = phi + o, *q = psi + o, *l0 = wL + o, *r0 = wR + o, *l1 = dL + o, *r1 = dR + o;
-                    float nu[8], nv[8];
-                    for (int l = 0; l < 8; ++l) { const float x = u[l] + p[l] * f + q[l] * kick; nu[l] = c[l] * x - s[l] * v[l]; nv[l] = s[l] * x + c[l] * v[l]; }
-                    for (int l = 0; l < 8; ++l) { u[l] = nu[l]; v[l] = nv[l]; aL[l] += (l0[l] + t * l1[l]) * nu[l]; }
-                    for (int l = 0; l < 8; ++l) aR[l] += (r0[l] + t * r1[l]) * nu[l];
-                }
-                const float d = D[i];
-                const float L = ((aL[0] + aL[4]) + (aL[1] + aL[5])) + ((aL[2] + aL[6]) + (aL[3] + aL[7])) + d;
-                const float R = ((aR[0] + aR[4]) + (aR[1] + aR[5])) + ((aR[2] + aR[6]) + (aR[3] + aR[7])) + d;
-                b.outL[i] = phys::softOut (L); b.outR[i] = phys::softOut (R);
-                peak = std::max (peak, std::max (std::abs (b.outL[i]), std::abs (b.outR[i])));
+                for (int i = 0; i < kBlock; ++i) ends (i, l[i], zero, r[i], zero);
             }
+            for (int i = 0; i < kBlock; ++i) { b.outL[i] = phys::softOut (outs[0][i] + D[i]); b.outR[i] = phys::softOut (outs[1][i] + D[i]); peak = std::max (peak, std::max (std::abs (b.outL[i]), std::abs (b.outR[i]))); }
             cAmt = cTo;
             // levels, and tiny or broken state to zero
             double e = 0.0; bool bad = false;

@@ -1,4 +1,4 @@
-// Conclave, the core: core_test [part]   parts: same, clicks, voices, misc, cpu (none = all). Build line: docs/CONCLAVE.md, plus -I .../Conclave/tests/fakes last.
+// Conclave, the core: core_test [part]   parts: same, clicks, voices, misc, limit, cpu (none = all). Build line: docs/CONCLAVE.md, plus -I .../Conclave/tests/fakes last.
 #define RIG_WATCH_NEW
 #include "rig.h"
 using namespace rig;
@@ -170,6 +170,26 @@ static void misc()
     { Rig r; r.d->factory = &sines; r.engine (0, eIron); r.st.set (glob (uStutOn), 1); r.st.set (glob (uStutAlways), 1); r.st.nStutter = 5; for (int i = 0; i < 5; ++i) { r.st.stutter[(size_t) i].lane = (std::int8_t) i; r.st.stutter[(size_t) i].start = (std::int16_t) (i * 3); r.st.stutter[(size_t) i].len = 2; } r.prepare(); r.d->setTransport (120, 0, true); r.on (60); r.run (96000); CHECK (r.finite && r.peak < 1.01, "stutter %.3f", r.peak); std::printf ("  stutter: clicks %.1f dB\n", db (click (r.L, 6000, 96000) / (rms (r.L, 0, 96000) + 1e-9))); }
 }
 
+// the CPU limit, with a load made up here: what it takes away, in which order, without a click, and that it gives it back
+static void limit()
+{
+    std::printf ("the CPU limit\n");
+    {
+        Rig r; r.d->factory = &sines; r.engine (0, eIron); r.h[(size_t) layerP (0, lUniVoices)] = 7; r.h[(size_t) layerP (0, lUniDetune)] = 0; r.prepare(); for (int i = 0; i < 6; ++i) r.on (48 + i * 5, 60 + i * 10); r.run (24000);
+        r.d->loadSays = 1; r.run (48000); const int fewer = r.d->sounding(); const float at = r.d->saving; r.d->loadSays = 0.6f; r.run (24000); const float mid = r.d->saving; r.d->loadSays = 0.1f; r.run (48000 * 10); const float back = r.d->saving;
+        const double c = db (std::max (click (r.L, 24000, r.L.size()), click (r.R, 24000, r.R.size())) / rms (r.L, 15000, 24000)); std::printf ("  too much for a second: %.2f, %d of 6 notes left; then at 80 %% of the limit: %.2f; ten seconds with room: %.2f; clicks %.1f dB\n", at, fewer, mid, back, c);
+        CHECK (at >= 2 && fewer < 6 && fewer >= 1 && mid <= at + 0.5f && mid >= 2 && back == 0 && c < -60, "limit: sines");
+    }
+    {   // one note is never taken
+        Rig r; r.d->factory = &sines; r.engine (0, eIron); r.prepare(); r.on (60); r.run (4800); r.d->loadSays = 3; r.run (96000); CHECK (r.d->sounding() == 1, "limit: the last note stays"); }
+    {   // a render is the same whatever the load
+        std::vector<float> a[2]; for (int k = 0; k < 2; ++k) { Rig r; r.engine (0, eRelic); r.engine (1, eDust); r.d->setOffline (true); r.prepare(); r.d->loadSays = k ? 5.0f : 0.0f; for (int i = 0; i < 4; ++i) r.on (48 + i * 4); r.run (48000); a[k] = r.L; } CHECK (a[0] == a[1], "limit: a render changed"); }
+    for (int e : { eRelic, eDust, eChoir })
+    {   // what it saves, with seven copies
+        Rig r; r.engine (0, e); r.h[(size_t) layerP (0, lUniVoices)] = 7; r.keep = false; r.prepare(); for (int i = 0; i < 2; ++i) r.on (48 + i * 7); r.run (24000); auto take = [&] { double b = 1e9; for (int j = 0; j < 10; ++j) { const auto t = std::chrono::steady_clock::now(); r.run (1600); b = std::min (b, std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count()); } return b * 3000; };
+        const double full = take(); r.d->loadSays = 0.72f; int n = 0; while (r.d->saving < 1 && ++n < 300) r.run (480); const double one = take(); n = 0; while (r.d->saving < 1.95f && ++n < 300) r.run (480); r.d->loadSays = 0.65f; const double two = take(); std::printf ("  %-6s 2 notes of 7: %.1f %%, fewer partials and grains %.1f %%, one copy %.1f %%\n", kEngineName[e], full, one, two); CHECK (two < full * 0.6 && r.finite, "limit: saves");
+    }
+}
 static void cpu()
 {
     std::printf ("cpu at 48 kHz, of one core (measured while other jobs run)\n");
@@ -184,6 +204,6 @@ static void cpu()
 }
 int main (int c, char** v)
 {
-    const std::string w = c > 1 ? v[1] : ""; if (w == "" || w == "same") same(); if (w == "" || w == "clicks") clicks(); if (w == "" || w == "voices") voices(); if (w == "" || w == "misc") misc(); if (w == "" || w == "cpu") cpu();
+    const std::string w = c > 1 ? v[1] : ""; if (w == "" || w == "same") same(); if (w == "" || w == "clicks") clicks(); if (w == "" || w == "voices") voices(); if (w == "" || w == "misc") misc(); if (w == "" || w == "limit") limit(); if (w == "" || w == "cpu") cpu();
     std::printf (fails ? "%d FAILED\n" : "all passed\n", fails); return fails != 0;
 }
