@@ -128,6 +128,13 @@ Conclave is a sound design tool first. In 1.0:
   silence trimmed, loudness matched, short fades, named `<name>_01.wav`, 24 bit, previewed one by one, re-rolled one by one, dragged out together. A seed repeats exactly.
 - As built: Similar, Cross, Randomise and Save are tabs in GRIMOIRE's right panel, Variations in its middle one; Capture and Render open from the header menu. Renders are not
   normalised unless asked; dragged files stay in Documents/Conclave/Renders. Files: `ConclaveVary.h`, `ConclaveRender.*`; tests `vary_test`, `render_test`.
+- **A waterphone source** (asked for by the owner, 2026-12-24, for horror): the 41st model of the eleventh engine, group Physical, our own code, no recordings. Working name Water Rods, in case
+  "Waterphone" is a protected name.
+  - Bronze rods of uneven length on a steel bowl: some 12 to 16 rods, each with a few inharmonic partials, coupled through the bowl, so that one rod wakes its neighbours.
+  - Bowed by a real stick and slip model (squeals, jumps between partials, a rod that will not start), or struck with a soft or hard mallet, or both. A held key keeps bowing; velocity is bow pressure.
+  - Water in the bowl: a slowly sloshing level that bends and blurs all partials together, the sound everybody knows. Wheel and pressure tilt the bowl.
+  - Dials: Water (how much, how restless), Bow (mallet to light bow to scream), Rods (even to ragged tuning); then the common Decay, Strike, Grit, Spread. Takes Strike and Excite, so another layer can bow it.
+  - Chords and clusters must work: horror wants five keys at once. Then at least six presets with it (creatures, ambiences, risers).
 - **The new look** (the owner's concept of 2026-12-24, `docs/conclave/pictures/owner-concept.webp`; agreed by them). It replaces older rules of "The look" where they differ. Both themes: the concept is
   the direction for light, a near-black version of it for dark.
   1. One accent marks what is selected: page, layer, dial in use. Nothing else uses it, and it is not a layer colour.
