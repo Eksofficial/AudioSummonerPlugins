@@ -1,4 +1,4 @@
-# Conclave
+# Cabal (working name until 2026-12-24: Conclave)
 
 A layered synth: eight layers, eleven engines ("spirits"), and ties that let one layer drive another from the inside, note by note.
 The full brief is `docs/conclave/BRIEF.txt` (sections by number); drawing coordinates are in `docs/conclave/COORDS.txt`.
@@ -137,7 +137,7 @@ Conclave is a sound design tool first. In 1.0:
   - Bowed by a real stick and slip model (squeals, jumps between partials, a rod that will not start), or struck with a soft or hard mallet, or both. A held key keeps bowing; velocity is bow pressure.
   - Water in the bowl: a slowly sloshing level that bends and blurs all partials together, the sound everybody knows. Wheel and pressure tilt the bowl.
   - Dials: Water (how much, how restless), Bow (mallet to light bow to scream), Rods (even to ragged tuning); then the common Decay, Strike, Grit, Spread. Takes Strike and Excite, so another layer can bow it.
-  - As built, after the owner's choice (2026-12-24: "smooth creepy feel"): the dial is Touch. A wet finger's steady, dark tone drives the rods and the bowl; the bowl's ten fixed tones (171 Hz to 4.3 kHz) each swell in their own time. The mallet sits at the bottom of the dial and the rough bow only at the top, from about 80 %.
+  - As built, the owner's choice of three versions (2026-12-24): the first version's quiet bow, with a bowl that has ten tones of its own (171 Hz to 4.3 kHz, the same for every key). No added scrape or chatter: that was too noisy. The favourite sound is the rods driven by another layer through Excite, with Bow at 0.
   - Chords and clusters must work: horror wants five keys at once. Then at least six presets with it (creatures, ambiences, risers).
 - **The new look** (the owner's concept of 2026-12-24, `docs/conclave/pictures/owner-concept.webp`; agreed by them). It replaces older rules of "The look" where they differ. Both themes: the concept is
   the direction for light, a near-black version of it for dark.

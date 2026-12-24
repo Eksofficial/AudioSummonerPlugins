@@ -65,7 +65,7 @@ namespace cnc
         { "Toy keys",       { "Mangle",    "Crush",      "Clock"     }, mfFm | mfPitched, 0.247f, 0.246f, 0.907f },
         { "Loopback",       { "Ratio",     "Depth",      "Delay"     }, mfFm | mfPitched, 0.282f, 0.857f, 0 },
 
-        { "Water rods",     { "Water",      "Touch",     "Rods"      }, mfOwnEnd | mfExcite | mfFm | mfPitched, 0.26f, 0.26f, 0 },     // our own: SpiritWaterRods.h
+        { "Water rods",     { "Water",      "Bow",       "Rods"      }, mfOwnEnd | mfExcite | mfFm | mfPitched, 0.26f, 0.26f, 0 },     // our own: SpiritWaterRods.h
     };
     inline int modelIndex (float v) { return v > 0 ? v < kModels - 1 ? (int) (v + 0.5f) : kModels - 1 : 0; }
 }
