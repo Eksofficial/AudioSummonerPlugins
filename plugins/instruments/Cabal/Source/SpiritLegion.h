@@ -123,7 +123,7 @@ namespace cnc
 
         void view (SpiritView& v) const override        // a: the wave just heard, up to four cycles from an upward crossing; b: its spectrum
         {
-            v = SpiritView(); v.na = v.nb = 256; v.level = life.peak; v.pos = (float) std::max (0, model); constexpr int N = osc::Tap::N;
+            v = SpiritView(); v.na = v.nb = 256; v.level = life.peak; v.pos = (float) std::max (0, model); static constexpr int N = osc::Tap::N;
             const float cycle = (float) sr / std::max (20.0f, hz), len = osc::clampf (4 * cycle, 64.0f, (float) (N - 2) * 0.6f); auto x = [this] (int i) { return tap.r[(size_t) ((tap.w + i) & (N - 1))]; };
             int from = N - 2 - (int) len; for (int i = from, stop = std::max (1, from - (int) std::min (cycle * 1.1f, (float) from)); i > stop; --i) if (x (i - 1) <= 0 && x (i) > 0) { from = i; break; }
             for (int i = 0; i < 256; ++i) { const float q = (float) from + len * (float) i / 256; const int k = (int) q; v.a[(size_t) i] = x (k) + (x (k + 1) - x (k)) * (q - (float) k); }

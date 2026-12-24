@@ -431,7 +431,7 @@ namespace cnc
         // near the ends the long window stays inside the sound; the short measure below puts the attack and the end back in place
         std::vector<int> seen ((size_t) frames); for (int fr = 0; fr < frames; ++fr) { const double edge = 0.42 * N, c = centre[(size_t) fr], in2 = srcLen > 2 * edge ? std::clamp (c, edge, srcLen - edge) : 0.5 * srcLen; centre[(size_t) fr] = in2; seen[(size_t) fr] = std::clamp (fr + (int) std::lround ((in2 - c) / hop), 0, frames - 1); }
 
-        constexpr int kG = 5; const double gEdge[kG + 1] = { 0, 350, 1000, 2800, 7000, 1.0e9 }, gMid[kG] = { 180, 600, 1700, 4500, 10000 };
+        static constexpr int kG = 5; const double gEdge[kG + 1] = { 0, 350, 1000, 2800, 7000, 1.0e9 }, gMid[kG] = { 180, 600, 1700, 4500, 10000 };
         std::vector<float> shortP ((size_t) (frames * kG)); std::vector<double> resid ((size_t) (frames * kNB), 0.0);
         std::vector<Peak> all; std::vector<int> firstOf ((size_t) frames + 1, 0);
         std::vector<int> bandOf ((size_t) half + 1, -1), bins ((size_t) (frames * kNB), 0), shut ((size_t) (frames * kNB), 0); double bandsFor = 0;

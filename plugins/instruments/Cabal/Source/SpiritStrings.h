@@ -92,7 +92,7 @@ namespace cnc
         // period; pt: x = place on the string, y = shape there, s = its force or level, t = 0 pluck or bow, 1 and 2 the pickups
         void view (SpiritView& v) const override
         {
-            constexpr int K = 96, T = 24; v.na = v.nb = K; v.np = 3; v.level = outPk; v.pos = (float) (bowPhase - std::floor (bowPhase));
+            static constexpr int K = 96, T = 24; v.na = v.nb = K; v.np = 3; v.level = outPk; v.pos = (float) (bowPhase - std::floor (bowPhase));
             const auto& s = str[0]; const double P = std::max (8.0, s.per); double sh[K] = {}, sw[K] = {};
             const bool bowed = mode == 1; const double q = cur[0];
             for (int t = 0; t < T; ++t)

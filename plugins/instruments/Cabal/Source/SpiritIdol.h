@@ -529,7 +529,7 @@ namespace cnc
 
         void run (Core& c, const SpiritBlock& b, const Set& t, const float* fm, bool sync, int i0, int i1, float* out)
         {
-            constexpr int W = osc::Blep::W; const auto& bl = *table;
+            static constexpr int W = osc::Blep::W; const auto& bl = *table;
             float ba[kBlock * 4 + W] {}, bb[kBlock * 4 + W] {}, mix[kBlock * 4]; std::memcpy (ba, c.a.tail, sizeof c.a.tail); std::memcpy (bb, c.b.tail, sizeof c.b.tail);
             const double k = 1.0 / (sr * os); const float n1 = 1.0f / kBlock; int n = 0; const bool fm2 = cur.fm > 0 || t.fm > 0;
             const bool second = fm2 || cur.lb > 0 || t.lb > 0 || cur.ring > 0 || t.ring > 0; const int tailFrom = (i1 - i0) * os - W;        // osc 2 is not heard: only what reaches into the next block is worked out

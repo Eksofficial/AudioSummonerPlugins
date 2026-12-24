@@ -67,7 +67,8 @@ namespace cnc
         // One frame of factory table `id` at t = 0..1. Writes either one cycle x[n] (returns false) or partials A, B (returns true).
         inline bool frame (int id, float t, float* x, int n, float* A, float* B)
         {
-            using std::fabs; using std::exp; using std::pow; using std::sqrt; using std::tanh; constexpr int M = CodexTable::kPartials; constexpr double TP = 2 * osc::kPi;
+            using std::fabs; using std::exp; using std::pow; using std::sqrt; using std::tanh; static constexpr int M = CodexTable::kPartials; static constexpr double TP = 2 * osc::kPi;      // static: the lambdas below use them, and the Windows compiler wants anything else captured
+           
             auto fr = [] (double p) { return p - std::floor (p); }; auto si = [] (double p) { return std::sin (2 * osc::kPi * p); };
             auto saw = [&] (double p) { return 1 - 2 * fr (p); }; auto sq = [&] (double p) { return fr (p) < 0.5 ? 1.0 : -1.0; }; auto tri = [&] (double p) { p = fr (p); return p < 0.25 ? 4 * p : p < 0.75 ? 2 - 4 * p : 4 * p - 4; };
             auto wave = [&] (auto f) { for (int i = 0; i < n; ++i) x[i] = (float) f ((i + 0.5) / n); return false; };           // half a point in, so a jump falls between points
