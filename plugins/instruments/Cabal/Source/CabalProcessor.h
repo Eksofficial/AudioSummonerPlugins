@@ -54,6 +54,7 @@ public:
     void change (int c, float v) { begin (c); setValue (c, v); end (c); }
 
     const cnc::State& state() const { return st; }
+    std::atomic<bool> windowUp { false };                 // set by the window. Not getActiveEditor(): that takes a lock of JUCE's, which a host may hold while it waits for guard
     template <class F> void edit (F&& f) { const juce::ScopedLock sl (guard); open(); f (st); changed(); }
 
     // ---- undo, and the two sides A and B

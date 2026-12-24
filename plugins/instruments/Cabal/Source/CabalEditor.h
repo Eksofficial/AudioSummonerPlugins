@@ -56,7 +56,7 @@ namespace cnc::ui
     };
     struct Editor : juce::AudioProcessorEditor
     {
-        explicit Editor (CabalProcessor&); void resized() override; Window& inner() { return *w; }
+        explicit Editor (CabalProcessor&); ~Editor() override { pr.windowUp = false; } void resized() override; Window& inner() { return *w; }
         void theme (bool light); void rebuild();                                            // light or dark, remembered for every plugin that has a light skin
     private: CabalProcessor& pr; std::unique_ptr<Window> w; bool ready = false;
     };

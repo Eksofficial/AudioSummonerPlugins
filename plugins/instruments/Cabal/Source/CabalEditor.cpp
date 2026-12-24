@@ -271,7 +271,7 @@ namespace cnc::ui
     }
     Editor::Editor (CabalProcessor& p) : juce::AudioProcessorEditor (&p), pr (p), w (std::make_unique<Window> (dressed (p)))
     {
-        const float s = juce::jlimit (0.75f, 2.0f, p.uiScale); addAndMakeVisible (*w); setResizable (true, true); setResizeLimits (Window::kW * 3 / 4, Window::kH * 3 / 4, Window::kW * 2, Window::kH * 2); if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) Window::kW / Window::kH); setSize (juce::roundToInt (Window::kW * s), juce::roundToInt (Window::kH * s)); ready = true; resized();
+        const float s = juce::jlimit (0.75f, 2.0f, p.uiScale); addAndMakeVisible (*w); setResizable (true, true); setResizeLimits (Window::kW * 3 / 4, Window::kH * 3 / 4, Window::kW * 2, Window::kH * 2); if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) Window::kW / Window::kH); setSize (juce::roundToInt (Window::kW * s), juce::roundToInt (Window::kH * s)); ready = true; pr.windowUp = true; resized();
     }
     void Editor::resized() { const float s = (float) getWidth() / (float) Window::kW; w->setTransform (juce::AffineTransform::scale (s)); if (ready) pr.uiScale = s; }
     juce::AudioProcessorEditor* makeWindow (CabalProcessor& p) { return new Editor (p); }

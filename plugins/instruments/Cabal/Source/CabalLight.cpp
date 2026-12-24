@@ -70,7 +70,7 @@ namespace cnc::ui
     Light::~Light() { auto& v = lights(); v.erase (std::remove (v.begin(), v.end(), this), v.end()); }
     void Light::dropAll (const void* w) { for (auto* l : lights()) if (l->window == w) l->drop(); }
     void Light::drop() { for (auto* l : { &now, &trail, &l2, &l4, &l8, &l16, &tmp, &spread }) l->none(); for (auto& s : sum) std::vector<U16>().swap (s); std::vector<U16>().swap (half); std::vector<U16>().swap (glow); std::vector<U16>().swap (vert); std::vector<std::uint8_t>().swap (under); for (auto* m : { &lit, &old, &was }) std::vector<std::uint64_t>().swap (*m); ground = {}; out = {}; bw = bh = pw = ph = 0; beatAt = -1; z = 0; glowing = false; }
-    void Light::Level::size (int a, int b) { w = a; h = b; stride = (w + 2) * 4; d.assign ((size_t) ((h + 2) * stride), 0); }
+    void Light::Level::size (int a, int b) { w = a; h = b; stride = (w + 2) * 4; d.assign ((size_t) ((h + 2) * stride + 8), 0); }      // 8 more: two pixels are read at once, also when a row has an odd number
     void Light::Level::edges() { for (int y = 0; y < h; ++y) { U16* p = row (y); std::memcpy (p - 4, p, 8); std::memcpy (p + 4 * w, p + 4 * (w - 1), 8); } std::memcpy (row (-1) - 4, row (0) - 4, (size_t) stride * 2); std::memcpy (row (h) - 4, row (h - 1) - 4, (size_t) stride * 2); }
 
     bool Light::begin (juce::Graphics& g, R where, int beat, std::uint64_t key, const std::function<void (juce::Graphics&)>& still, float tail, float after)
