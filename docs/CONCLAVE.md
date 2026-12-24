@@ -1,6 +1,6 @@
 # Conclave
 
-A layered synth: eight layers, ten engines ("spirits"), and ties that let one layer drive another from the inside, note by note.
+A layered synth: eight layers, eleven engines ("spirits"), and ties that let one layer drive another from the inside, note by note.
 The full brief is `docs/conclave/BRIEF.txt` (sections by number); drawing coordinates are in `docs/conclave/COORDS.txt`.
 **This file wins over the brief where they differ.** In progress: `VERSION` stays under 1.0.0 until section 1's whole list is in and section 13's tests pass.
 
@@ -12,6 +12,7 @@ The full brief is `docs/conclave/BRIEF.txt` (sections by number); drawing coordi
 | `ConclaveState.h`, `ConclaveStateText.h` | saved state; its versioned text form |
 | `ConclaveView.h`, `ConclaveColours.h` | the snapshot the window draws from; colour tokens |
 | `Spirit<Name>.h` | one engine each, class `cnc::Spirit<Name> : Spirit` |
+| `SpiritLegion.h`, `LegionModels.h`, `legion/` | Legion: the engine, its menu, and the ported MIT code (authors in `legion/NOTICE.txt`) |
 | `ConclaveEngines.h` | `makeSpirit` |
 | `ConclaveTies.h`, `ConclaveVoice.h`, `ConclaveDsp.h` | ties and schedule; a voice; the kit's `Dsp` |
 | `ConclaveFilters.h`, `ConclaveMod.h`, `ConclavePlay.h`, `ConclaveFx.h` | filters, modulators and matrix, players, effects |
@@ -75,6 +76,13 @@ struct Dsp { /* the kit's contract, plus: */ void restart();  void setState (con
 | Flame | algorithm 0-10 | waves (8 shapes, 3 bits each, packed over 2 and 3) | - | phase reset | fixed-pitch bits | - |
 | Idol | sync: off, 2 to 1 | ring | FM 2 to 1 % | start phase | - | - |
 | Witness | mode: keys, slices, drums | play: forward, reverse, ping-pong | loop on | robin: off, turn, random | - | - |
+| Legion | model 0-39 (`LegionModels.h`, order fixed) | - | - | - | - | - |
+
+Legion: the models always run at 48 kHz in blocks of 12 samples, as they were made, and a windowed sinc brings them to the host's rate (nothing is resampled at 48 kHz). One arena a voice
+(51 KB) holds the chosen model; a new one is built in it inside a 3 ms fade. The names of the first three dials come from the model (`legionDial`), and so does what it takes from ties
+(`SpiritLegion::acceptsOf`, read by the voice every block): Strike always, FM in 31 models, Excite in Plucked string and Struck body, the shared fallbacks elsewhere. FM and Excite arrive about half a
+millisecond late. Blend goes to the model's second output; the four models without one get a folded copy. Strike 50 is neutral, Decay 20 s = none. Brass: Lip up to 50 opens on the note, above that it climbs the
+overtones. Spring web's partials beat evenly above and below the note, because its wave turns round. The gains in the menu table were measured (`spirit_legion_test gain`).
 
 Further option slots (there are ten; 7 to 10 are written by number): Codex 7 = amount of the second warp in % (100 = full; 0 with a second warp chosen counts as 50). Flame 7 to 10 = Fine of operators 1 to 4, -100 to +100 ct.
 Codex table 99 = drawn by hand, 100 = cut from the sound. Flame operator envelope time = 10 x^3 s; a fixed pitch is Ratio x 100 Hz. Witness slices start at key 36, 16 equal ones when none are set. A tie FM value of 1.0 is 8 radians.
@@ -119,10 +127,9 @@ Conclave is a sound design tool first. In 1.0:
 - **Small sampler** (Witness): import by drop or file picker, or record the track input in Conclave FX. Start, end, loop, fades, root key, reverse; slice by hits, equal parts or
   by hand; keys play the slices, or one slice goes to one layer. Relic and Dust import the same way. Kept small on purpose: no library browser, no stem splitting.
 - SPIRITS as built: the middle row is 348 high and the bottom row 100, which replaces the sizes below.
-- **An eleventh engine** (agreed 2026-12-23, working name Legion): about 40 models in one menu, grouped Tonal, Noise, Physical, Drums, Voice, Digital. Ported from
-  github.com/lylepmills/eurorack (`plaits/dsp`, read at eccf089), MIT: the 22 stock models plus the most useful Braids, Labs and community ones for sound design. Keep every
-  copyright notice, list the authors in the manual, never use the names Mutable Instruments, Plaits or Braids; write our own versions of helper files without a licence
-  line; leave out Natural Speech (encoded recordings). The other models may follow after 1.0. It makes its own sound, so factory presets may use it.
+- **An eleventh engine**: built as Legion, 40 models (Tonal 10, Noise 5, Physical 7, Drums 6, Voice 5, Digital 7), ported from github.com/lylepmills/eurorack (`plaits/dsp`, read at eccf089) and stmlib, MIT.
+  Every copyright notice stays with the code; the manual must list the authors in `Source/legion/NOTICE.txt`. The names Mutable Instruments, Plaits and Braids appear nowhere but in notices. Left out: every encoded
+  recording and every patch bank (the 32 six-operator sounds are ours). It makes its own sound, so factory presets may use it.
 - **Presets**: 160, not 240. Impacts 18, whooshes 16, creatures 14, machines 14, weapons 12, magic 14, ambiences 16, interface 12, risers and falls 12, textures 12;
   musical 20 (drones 8, pads 4, basses 4, keys and plucks 4). At least 110 use ties. Loudness: -18 LUFS +-1.5, measured short-term, or over the whole sound when it is under 3 s.
   **No sounds ship with the plugin** (owner, 2026-12-23): no WAV or other audio in the installer, the binary or the presets. Factory presets use only the seven engines

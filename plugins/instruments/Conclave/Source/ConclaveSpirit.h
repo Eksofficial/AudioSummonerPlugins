@@ -15,7 +15,7 @@ namespace cnc
     constexpr int kLayers = 8, kTies = 16, kMaxVoices = 32, kDials = 12, kOpts = 10, kRows = 64;
     constexpr int kBands = 24;          // the Vocode fallback's bands, 80 Hz to 12 kHz, log spaced
 
-    enum Engine { eRelic, eCodex, eDust, eIron, eStrings, eBreath, eChoir, eFlame, eIdol, eWitness, kEngines, eEmpty = kEngines };
+    enum Engine { eRelic, eCodex, eDust, eIron, eStrings, eBreath, eChoir, eFlame, eIdol, eWitness, eLegion, kEngines, eEmpty = kEngines };
     enum TieKind { tStrike, tExcite, tVocode, tFM, tRing, tDuck, kTieKinds };
     enum Accepts { acStrike = 1, acExcite = 2, acFM = 4, acBody = 8 };   // what an engine takes itself; the rest uses the fallback
 
@@ -70,6 +70,7 @@ namespace cnc
     // Flame    spectrum                        -                              operators: level, ratio, -, -   -
     // Idol     the sum, 4 cycles               osc 2 without sync             -                               -
     // Witness  -                               -                              playheads: position, level, zone, -    position
+    // Legion   the wave, up to 4 cycles        its spectrum, 20 Hz to 20 kHz  -                               model
     struct SpiritView { std::array<float, 256> a {}, b {}; int na = 0, nb = 0, np = 0; struct P { float x = 0, y = 0, s = 0, t = 0; }; std::array<P, 64> pt {}; float pos = 0, level = 0; };
 
     struct Spirit

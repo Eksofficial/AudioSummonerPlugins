@@ -141,6 +141,7 @@ namespace cnc::ui
             case eChoir: wave ([] (float t) { auto b = [t] (float c, float q) { const float d = (t - c) / q; return std::exp (-d * d); }; return 1.7f * (b (0.18f, 0.09f) + 0.7f * b (0.42f, 0.07f) + 0.4f * b (0.72f, 0.07f)) - 0.9f; }); break;
             case eFlame: for (int i = 0; i < 4; ++i) { p.addRectangle (R (11, 11).withCentre ({ x + w * (0.14f + 0.24f * (float) i), y })); if (i < 3) { p.startNewSubPath (x + w * (0.14f + 0.24f * (float) i) + 6, y); p.lineTo (x + w * (0.38f + 0.24f * (float) i) - 6, y); } } break;
             case eIdol: wave ([] (float t) { const float q = std::fmod (t * 3, 1.0f); return 0.85f - 1.7f * q; }); break;
+            case eLegion: for (int j = 0; j < 4; ++j) for (int i = 0; i < 10; ++i) { const P2 c (x + w * ((float) i + 0.5f) / 10, y + a * 1.8f * (((float) j + 0.5f) / 4 - 0.5f)); if ((i * 7 + j * 3) % 4 == 0) p.addRectangle (R (6, 6).withCentre (c)); else p.addEllipse (R (5, 5).withCentre (c)); } break;
             default: wave ([pi2] (float t) { return std::exp (-2.6f * t) * std::sin (pi2 * 11 * t); }); break;
         }
         g.setColour (k); g.strokePath (p, juce::PathStrokeType (1.4f));
@@ -152,7 +153,7 @@ namespace cnc::ui
         static constexpr int kCells = 12; R cell (int i) const { const auto b = box(); return { b.getX() + 14 + 208.0f * (float) (i % 4), b.getY() + 46 + 100.0f * (float) (i / 4), 204, 96 }; }   // room for the engines to come
         void paint (G& g) override
         {
-            g.fillAll (col (0x000000, 0.55f)); const auto b = box(); g.setColour (col (T().panel)); g.fillPath (cut (b)); g.setColour (col (T().accent, 0.8f)); g.strokePath (cut (b), juce::PathStrokeType (1.2f)); text (g, "Layer " + Str (layer + 1), R (b.getX() + 16, b.getY() + 12, 200, 22), fell (17), col (T().text)); text (g, "Arrows and Enter, or 1 to 0. Escape closes.", R (b.getRight() - 316, b.getY() + 14, 300, 18), plex (11), col (T().muted), Just::centredRight);
+            g.fillAll (col (0x000000, 0.55f)); const auto b = box(); g.setColour (col (T().panel)); g.fillPath (cut (b)); g.setColour (col (T().accent, 0.8f)); g.strokePath (cut (b), juce::PathStrokeType (1.2f)); text (g, "Layer " + Str (layer + 1), R (b.getX() + 16, b.getY() + 12, 200, 22), fell (17), col (T().text)); text (g, "Arrows and Enter, or 1 to 0 and -. Escape closes.", R (b.getRight() - 316, b.getY() + 14, 300, 18), plex (11), col (T().muted), Just::centredRight);
             for (int i = 0; i < kCells; ++i)
             {
                 const auto r = cell (i); if (i > kEngines) { g.setColour (col (T().line, 0.35f)); g.strokePath (cut (r.reduced (0.5f), 4), juce::PathStrokeType (1)); continue; } const bool o = i == sel; g.setColour (o ? col (T().accent, 0.2f) : col (T().inset)); g.fillPath (cut (r, 4)); g.setColour (o ? col (T().accent) : col (T().line2)); g.strokePath (cut (r.reduced (0.5f), 4), juce::PathStrokeType (o ? 1.4f : 1.0f)); const Col ink = col (&T() == &kLight ? kDark.text : T().text);
@@ -165,7 +166,7 @@ namespace cnc::ui
         void mouseUp (const juce::MouseEvent& e) override { const int i = at (e.position); if (i >= 0) done (i); else if (! box().contains (e.position)) done (-1); }
         bool keyPressed (const juce::KeyPress& k) override
         {
-            using K = juce::KeyPress; if (k.isKeyCode (K::escapeKey)) { done (-1); return true; } if (k.isKeyCode (K::returnKey)) { done (sel); return true; } const int c = k.getTextCharacter(); if (c >= '0' && c <= '9') { done (c == '0' ? 9 : c - '1'); return true; } if (c == ' ') return false;
+            using K = juce::KeyPress; if (k.isKeyCode (K::escapeKey)) { done (-1); return true; } if (k.isKeyCode (K::returnKey)) { done (sel); return true; } const int c = k.getTextCharacter(); if (c >= '0' && c <= '9') { done (c == '0' ? 9 : c - '1'); return true; } if (c == '-') { done (eLegion); return true; } if (c == ' ') return false;
             const int d = k.isKeyCode (K::rightKey) ? 1 : k.isKeyCode (K::leftKey) ? -1 : k.isKeyCode (K::downKey) ? 4 : k.isKeyCode (K::upKey) ? -4 : 0; if (d == 0) return false; sel = juce::jlimit (0, (int) kEngines, sel + d); repaint(); return true;
         }
     };

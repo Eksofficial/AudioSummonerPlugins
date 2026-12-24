@@ -463,6 +463,7 @@ namespace cnc
 
                 // ---- ties into this layer, before
                 TieIn& in = s.in; in.clear();
+                if (y.engine == eLegion) y.accepts = SpiritLegion::acceptsOf (modelIndex (st.get (layerS (l, sOpt))));      // it depends on the model
                 if (tiedTo[l]) for (int k = 0; k < kTies; ++k)
                 {
                     const auto& t = sch.tie[(size_t) k]; if (! t.used() || t.to != l || (want[k] <= 0 && tie[k].fade <= 0)) continue;

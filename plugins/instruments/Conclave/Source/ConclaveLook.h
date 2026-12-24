@@ -75,7 +75,7 @@ namespace cnc::ui
         void remake() { rebuild = true; }                                                   // panels build themselves again at the next tick
         void look (int l, int t) { layer = l; tie = t; p.engine().show (l, t); remake(); }
         int engineOf (int l) const { return geti (layerS (l, sEngine)); }
-        int mode (int l) const { const int e = engineOf (l); return e == eStrings || e == eBreath ? geti (layerS (l, sOpt)) : 0; }
+        int mode (int l) const { const int e = engineOf (l); return e == eStrings || e == eBreath || e == eLegion ? geti (layerS (l, sOpt)) : 0; }
         Str layerName (int l) const { return names::engine[juce::jlimit (0, (int) eEmpty, engineOf (l))]; }
         bool connect (int source, int dest, float amount = 35);                            // a new matrix row; false when all 64 are used
         void setEngine (int l, int e);

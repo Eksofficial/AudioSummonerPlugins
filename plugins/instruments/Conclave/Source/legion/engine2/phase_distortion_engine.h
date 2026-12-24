@@ -1,0 +1,204 @@
+#pragma once
+
+// Copyright 2021 Emilie Gillet.
+//
+// Author: Emilie Gillet (emilie.o.gillet@gmail.com)
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+// 
+// See http://creativecommons.org/licenses/MIT/ for more information.
+// Changed for Conclave: joined into one header, conditions resolved, brand names in comments removed.
+
+#include "../engine/engine.h"
+#include "../oscillator/variable_shape_oscillator.h"
+#include "../config.h"
+#include "../util/parameter_interpolator.h"
+#include "../oscillator/sine_oscillator.h"
+#include "../resources.h"
+#include <algorithm>
+
+// Phase distortion and phase modulation with an asymmetric triangle as the
+// modulator.
+// OUT: the hard-synced phase-distortion oscillator. AUX: a free-running
+// oscillator with the same settings, which drifts against the synced one.
+// Stereo is mid/side: the synced voice in the centre and the free-running
+// voice as the side, which then moves to mono_aux.
+
+
+
+namespace legion {
+
+// Stereo side level, and the gain that holds each channel's power at the mono
+// OUT's when the two voices are uncorrelated: 1 / sqrt(1 + side^2).
+const float kPhaseDistortionStereoSide = 0.6f;
+const float kPhaseDistortionStereoGain = 0.857493f;
+
+class PhaseDistortionEngine : public Engine {
+ public:
+  PhaseDistortionEngine() = default;
+  ~PhaseDistortionEngine() { }
+  
+  virtual void Init(legion_util::BufferAllocator* allocator);
+  virtual void Reset();
+  virtual void LoadUserData(const uint8_t* user_data) { }
+  virtual void Render(const EngineParameters& parameters,
+      float* out,
+      float* aux,
+      size_t size,
+      bool* already_enveloped);
+  virtual bool stereo_capable() const { return true; }
+  virtual bool linear_tzfm_capable() const { return true; }
+
+ private:
+  VariableShapeOscillator shaper_;
+  VariableShapeOscillator modulator_;
+  float* temp_buffer_;
+  
+  DISALLOW_COPY_AND_ASSIGN(PhaseDistortionEngine);
+};
+
+}  // namespace legion
+
+// Phase distortion and phase modulation with an asymmetric triangle as the
+// modulator.
+
+
+
+
+
+namespace legion {
+
+using namespace std;
+using namespace legion_util;
+
+inline void PhaseDistortionEngine::Init(BufferAllocator* allocator) {
+  modulator_.Init();
+  shaper_.Init();
+  temp_buffer_ = allocator->Allocate<float>(kMaxBlockSize * 4);
+}
+
+inline void PhaseDistortionEngine::Reset() {
+  
+}
+
+inline void PhaseDistortionEngine::Render(
+    const EngineParameters& parameters,
+    float* out,
+    float* aux,
+    size_t size,
+    bool* already_enveloped) {
+  const float f0 = 0.5f * NoteToFrequency(parameters.note);
+  const float modulator_octave = ApplyTwist(
+      1.0f, 0.5f, 2.0f, parameters.twist);
+  const float modulator_f = min(
+      0.25f,
+      f0 * modulator_octave * SemitonesToRatio(Interpolate(
+          lut_fm_frequency_quantizer,
+          parameters.harmonics,
+          128.0f)));
+  const float pw = 0.5f + parameters.morph * 0.49f;
+  const float amount = 8.0f * parameters.timbre * parameters.timbre * \
+      (1.0f - modulator_f * 3.8f);
+  
+  // AUX is a second, free-running oscillator of its own -- about half the
+  // engine. When the voice discards AUX, it is not rendered (its phase just
+  // pauses; it is free-running, so nothing downstream can tell).
+  const bool render_aux = !parameters.aux_discarded;
+
+  // Upsample by 2x
+  float* synced = &temp_buffer_[0];
+  float* free_running = &temp_buffer_[2 * size];
+  if (parameters.frequency_offset) {
+    float master_offset[2 * kMaxBlockSize];
+    float modulator_offset[2 * kMaxBlockSize];
+    const float modulator_ratio = modulator_f /
+        (f0 > 1.0e-9f ? f0 : 1.0e-9f);
+    for (size_t i = 0; i < size; ++i) {
+      const float root_offset = parameters.frequency_offset[i] * 0.5f;
+      master_offset[2 * i] = root_offset;
+      master_offset[2 * i + 1] = root_offset;
+      modulator_offset[2 * i] = root_offset * modulator_ratio;
+      modulator_offset[2 * i + 1] = root_offset * modulator_ratio;
+    }
+    shaper_.RenderLinearFm<true, true>(
+        f0,
+        modulator_f,
+        pw,
+        0.0f,
+        amount,
+        master_offset,
+        modulator_offset,
+        synced,
+        2 * size);
+    if (render_aux) modulator_.RenderLinearFm<false, true>(
+        f0,
+        modulator_f,
+        pw,
+        0.0f,
+        amount,
+        master_offset,
+        modulator_offset,
+        free_running,
+        2 * size);
+  } else {
+  shaper_.Render<true, true>(
+      f0, modulator_f, pw, 0.0f, amount, synced, 2 * size);
+  if (render_aux) modulator_.Render<false, true>(
+      f0, modulator_f, pw, 0.0f, amount, free_running, 2 * size);
+  }
+  
+  if (!render_aux) {
+    for (size_t i = 0; i < size; ++i) {
+      out[i] = 0.5f * Sine(*synced++ + 0.25f);
+      out[i] += 0.5f * Sine(*synced++ + 0.25f);
+    }
+    return;
+  }
+  if (kStereoPair) {
+    // Stereo: mid/side. The synced voice is the centre and the free-running
+    // voice the side, so as the two slip out of phase the image swings
+    // across rather than one channel simply drifting against the other. The
+    // free-running voice moves to mono_aux, where a mono render's AUX has it.
+    float* mono_aux = parameters.mono_aux;
+    for (size_t i = 0; i < size; ++i) {
+      float mid = 0.5f * Sine(*synced++ + 0.25f);
+      mid += 0.5f * Sine(*synced++ + 0.25f);
+      float side = 0.5f * Sine(*free_running++ + 0.25f);
+      side += 0.5f * Sine(*free_running++ + 0.25f);
+      if (mono_aux) {
+        mono_aux[i] = side;
+      }
+      out[i] = (mid + kPhaseDistortionStereoSide * side) *
+          kPhaseDistortionStereoGain;
+      aux[i] = (mid - kPhaseDistortionStereoSide * side) *
+          kPhaseDistortionStereoGain;
+    }
+    return;
+  }
+  for (size_t i = 0; i < size; ++i) {
+    // Naive 0.5x downsampling.
+    out[i] = 0.5f * Sine(*synced++ + 0.25f);
+    out[i] += 0.5f * Sine(*synced++ + 0.25f);
+    
+    aux[i] = 0.5f * Sine(*free_running++ + 0.25f);
+    aux[i] += 0.5f * Sine(*free_running++ + 0.25f);
+  }
+}
+
+}  // namespace legion

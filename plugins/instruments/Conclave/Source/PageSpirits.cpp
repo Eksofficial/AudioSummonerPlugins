@@ -11,7 +11,7 @@ namespace cnc::ui
     static void word (G& g, R r, const Str& s, Just j = Just::topLeft) { text (g, s, r.reduced (8, 5), plex (11), col (kDark.muted), j); }
     static bool files (int e) { return e == eRelic || e == eDust || e == eWitness; }
 
-    // ---- the ten engines. own: the second tab's picture
+    // ---- the eleven engines. own: the second tab's picture
     static void drawSpirit (G& g, R r, Host& h, int l, bool own, Past& past)
     {
         const int e = h.engineOf (l); const auto& v = h.v.spirit[(size_t) l]; const Col k = slotCol (l), ink = col (kDark.text); const bool on = h.sounding && v.level > 1e-5f; const float bottom = r.getBottom(), W = r.getWidth(), H = r.getHeight(); auto D = [&] (int d) { return h.get (layerP (l, d)); };
@@ -112,6 +112,14 @@ namespace cnc::ui
                 }
                 const float a = D (0), z = D (1); g.setColour (k.withAlpha (0.08f)); g.fillRect (R (r.getX() + 6 + (W - 12) * juce::jmin (a, z), r.getY(), (W - 12) * std::abs (z - a), H)); for (float q : { a, z }) { g.setColour (k); g.fillRect (R (r.getX() + 6 + (W - 12) * q, r.getY(), 1.4f, H)); } if (on) for (int i = 0; i < v.np; ++i) { const auto& q = v.pt[(size_t) i]; const float s = juce::jlimit (0.1f, 1.0f, q.y); const float x = r.getX() + 6 + (W - 12) * q.x; g.setColour (ink.withAlpha (0.3f + 0.7f * s)); g.fillRect (R (x, r.getY(), 1.4f, H)); halo (g, { x, r.getCentreY() }, 16, k, s); } break;
             }
+            case eLegion:                                                       // Source: the model's wave as it sounds; own tab: its spectrum, 20 Hz to 20 kHz
+            {
+                const int m = modelIndex (h.get (layerS (l, sOpt))); const auto b = r.reduced (8, 20); g.setColour (col (kDark.line2, 0.6f));
+                if (! own) { g.fillRect (R (b.getX(), b.getCentreY(), b.getWidth(), 0.7f)); if (on && v.na > 1) { float top = 0.05f; for (int i = 0; i < v.na; ++i) top = juce::jmax (top, std::abs (v.a[(size_t) i])); juce::Path p; curvePath (p, v.a.data(), v.na, b, -1.1f * top, 1.1f * top); lit (g, p, k, 1.8f); } }
+                else { for (float hz : { 100.0f, 1000.0f, 10000.0f }) { const float x = b.getX() + b.getWidth() * std::log10 (hz / 20) / 3; g.setColour (col (kDark.line)); g.fillRect (R (x, b.getY(), 0.8f, b.getHeight())); text (g, hz < 1000 ? "100 Hz" : Str (juce::roundToInt (hz / 1000)) + " kHz", R (x + 3, b.getBottom() + 3, 50, 12), plex (10), col (kDark.muted)); }
+                    if (on && v.nb > 1) { juce::Path p; curvePath (p, v.b.data(), v.nb, b, 0, 1); juce::Path q (p); q.lineTo (b.getBottomRight()); q.lineTo (b.getBottomLeft()); q.closeSubPath(); g.setColour (k.withAlpha (0.18f)); g.fillPath (q); lit (g, p, k, 1.6f); } }
+                text (g, Str (kModel[m].name) + (own ? ": its spectrum" : ": the wave now"), r.reduced (8, 5), plex (11), col (kDark.muted), Just::topRight); break;
+            }
             default: break;
         }
         if (files (e) && h.st().sound[(size_t) l] == 0 && h.st().nZones[(size_t) l] == 0) { const auto b = R (250, 40).withCentre (e == eRelic ? P2 (r.getX() + 140, r.getY() + 26) : r.getCentre().translated (0, own ? 0.0f : H * 0.5f - 28)); if (! own) { text (g, "Drop a sound here", b.withHeight (20), plex (14, 1), ink.withAlpha (0.85f), Just::centred); text (g, "or click to choose; until then a test tone plays", b.withTrimmedTop (20), plex (11), col (kDark.muted), Just::centred); } }
@@ -166,6 +174,12 @@ namespace cnc::ui
             case eFlame: if (! own) { juce::StringArray a; for (int i = 0; i < SpiritFlame::kAlgos; ++i) a.add ("Algorithm " + Str (i + 1) + " of " + Str ((int) SpiritFlame::kAlgos)); p.menu (R (214, y, 170, 21), o (0), a).colour = k; p.toggle (R (392, y, 90, 21), "Phase reset", o (3)); } else for (int q = 0; q < 4; ++q) { juce::StringArray w; for (int i = 0; i < SpiritFlame::kWaves; ++i) w.add (SpiritFlame::waveName (i)); const int c = o (q < 2 ? 1 : 2), sh = (q & 1) * 3; p.menu (R (214 + 95.0f * (float) q, y, 92, 21), w, [&h, c, sh] { return h.geti (c) >> sh & 7; }, [&h, c, sh] (int v) { h.change (c, (float) ((h.geti (c) & ~(7 << sh)) | v << sh)); }).arrows = false; } break;
             case eIdol: if (! own) { num (R (214, y, 100, 21), 3, "Start", 100, " %"); num (R (320, y, 90, 21), 2, "FM", 100, " %"); } else { p.toggle (R (214, y, 100, 21), "Sync 2 to 1", o (0)); p.toggle (R (320, y, 60, 21), "Ring", o (1)); num (R (386, y, 110, 21), 2, "FM 2 to 1", 100, " %"); } break;
             case eWitness: if (! own) { p.menu (R (214, y, 130, 21), o (1), { "Forward", "Reverse", "Ping-pong" }); p.toggle (R (350, y, 60, 21), "Loop", o (2)); } else { p.seg (R (214, y, 180, 21), o (0), { "Keys", "Slices", "Drums" }); p.menu (R (400, y, 130, 21), o (3), { "No round", "In turn", "Random" }); } break;
+            case eLegion:                                                       // the models by group, one step back and one on beside them; the dials keep their places, so that models can be compared
+            {
+                juce::StringArray t; std::vector<std::pair<int, Str>> hd; for (int i = 0; i < kModels; ++i) t.add (kModel[i].name); for (const auto& q : kModelGroup) hd.push_back ({ q.first, q.name });
+                auto go = [&h, c = o (0)] (int by) { h.change (c, (float) ((h.geti (c) + by + kModels) % kModels)); h.remake(); };
+                p.button (R (214, y, 24, 21), "<", [go] { go (-1); }).tip = "The model before."; auto& m = p.menu (R (242, y, 200, 21), t, [&h, c = o (0)] { return h.geti (c); }, [&h, c = o (0)] (int v) { h.change (c, (float) v); h.remake(); }); m.heads = hd; m.colour = k; m.arrows = false; m.tip = "The model. The first three dials on Source change with it."; p.button (R (446, y, 24, 21), ">", [go] { go (1); }).tip = "The next model."; break;
+            }
             default: break;
         }
     }

@@ -6,6 +6,7 @@
 
 #include "SkParams.h"
 #include "ConclaveSpirit.h"
+#include "LegionModels.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -18,9 +19,9 @@ namespace cnc
     // ---- engine dials: host value 0..1, shown and handed to the engine in these units
     struct DialInfo { const char* name; float lo, hi, def; const char* unit; float centre; int decimals; };   // centre: value at 0.5 (0 = linear)
     enum { srcTab = 0, ownTab = 6 };
-    inline const char* const kEngineName[kEngines + 1] = { "Relic", "Codex", "Dust", "Iron", "Strings", "Breath", "Choir", "Flame", "Idol", "Witness", "Empty" };
-    inline const char* const kEngineKind[kEngines + 1] = { "Resynth", "Wavetable", "Granular", "Modal", "String", "Wind", "Vocal", "FM", "Analog", "Sampler", "" };
-    inline const char* const kOwnTab[kEngines] = { "Partials", "Warp", "Grain", "Body", "String", "Reed", "Singers", "Operators", "Sync", "Zones" };
+    inline const char* const kEngineName[kEngines + 1] = { "Relic", "Codex", "Dust", "Iron", "Strings", "Breath", "Choir", "Flame", "Idol", "Witness", "Legion", "Empty" };
+    inline const char* const kEngineKind[kEngines + 1] = { "Resynth", "Wavetable", "Granular", "Modal", "String", "Wind", "Vocal", "FM", "Analog", "Sampler", "Models", "" };
+    inline const char* const kOwnTab[kEngines] = { "Partials", "Warp", "Grain", "Body", "String", "Reed", "Singers", "Operators", "Sync", "Zones", "Shape" };
 
     inline const DialInfo kDial[kEngines][kDials] = {
         { {"Position",0,100,0,"%",0,0},{"Speed",-400,400,100,"%",0,0},{"Jitter",0,100,0,"%",0,0},{"Smooth",0,100,10,"%",0,0},{"Formant",-24,24,0,"st",0,1},{"Tone",100,20000,20000,"Hz",1400,0},
@@ -43,6 +44,8 @@ namespace cnc
           {"Width 1",5,95,50,"%",0,0},{"Tune 1",-36,36,0,"st",0,2},{"Width 2",5,95,50,"%",0,0},{"Tune 2",-36,36,0,"st",0,2},{"Colour",0,3,1,"",0,2},{"Drift",0,20,2,"ct",0,1} },
         { {"Start",0,100,0,"%",0,1},{"End",0,100,100,"%",0,1},{"Speed",-400,400,100,"%",0,0},{"Loop begin",0,100,0,"%",0,1},{"Loop length",0,100,0,"%",0,1},{"Crossfade",0,2000,20,"ms",150,0},
           {"Velocity",0,100,50,"%",0,0},{"Low cut",20,2000,20,"Hz",150,0},{"High cut",200,20000,20000,"Hz",2000,0},{"Grit",0,100,0,"%",0,0},{"Stretch",0,800,0,"%",100,0},{"Release",0,10,10,"s",1,2} },
+        { {"Colour",0,100,50,"%",0,0},{"Timbre",0,100,50,"%",0,0},{"Morph",0,100,50,"%",0,0},{"Blend",0,100,0,"%",0,0},{"Drift",0,50,0,"ct",10,1},{"Tone",-12,12,0,"dB",0,1},
+          {"Decay",0.02f,20,20,"s",1.5f,2},{"Strike",0,100,50,"%",0,0},{"Grit",0,100,0,"%",0,0},{"Spread",0,100,0,"%",0,0},{"Low cut",10,2000,10,"Hz",150,0},{"High cut",200,20000,20000,"Hz",2000,0} },
     };
     // Breath: the last tab by kind (option 1). Same slots, other words and ranges.
     inline const char* const kBreathTab[3] = { "Reed", "Lips", "Jet" };
@@ -52,12 +55,19 @@ namespace cnc
     inline const DialInfo kBowedSrc[6] = { {"Place",0,50,12,"%",0,1},{"Force",0,100,50,"%",0,0},{"Speed",1,100,20,"cm/s",20,0},{"Rosin",0,100,50,"%",0,0},{"Pickup",0,50,25,"%",0,1},{"Body mix",0,100,60,"%",0,0} };
     inline const DialInfo kLipsSrc[6]  = { {"Pressure",0,10,2.5f,"kPa",2.5f,2},{"Vibrato",0,100,0,"ct",0,0},{"Length",-12,12,0,"st",0,1},{"Cone",0,100,20,"%",0,0},{"Bell",10,300,110,"mm",80,0},{"Mute",0,100,0,"%",0,0} };
     inline const DialInfo kFluteSrc[6] = { {"Pressure",0,1.6f,0.4f,"kPa",0.4f,2},{"Vibrato",0,100,10,"ct",0,0},{"Length",-12,12,0,"st",0,1},{"Cone",0,100,0,"%",0,0},{"Bell",10,300,20,"mm",80,0},{"Holes",0,7,0,"",0,0} };
-    // mode = the layer's option 1 (sOpt + 0), rounded: Strings 0 plucked, 1 bowed; Breath 0 reed, 1 lips, 2 flute; ignored by the others
+    // Legion: the first three dials are named by the model
+    inline const DialInfo& legionDial (int model, int d)
+    {
+        struct Names { DialInfo i[kModels][3]; Names() { for (int m = 0; m < kModels; ++m) for (int k = 0; k < 3; ++k) i[m][k] = { kModel[m].dial[k], 0, 100, 50, "%", 0, 0 }; } };
+        static const Names all; return all.i[model < 0 ? 0 : model >= kModels ? kModels - 1 : model][d];
+    }
+    // mode = the layer's option 1 (sOpt + 0), rounded: Strings 0 plucked, 1 bowed; Breath 0 reed, 1 lips, 2 flute; Legion the model; ignored by the others
     inline const DialInfo& dialInfo (int engine, int d, int mode = 0)
     {
         if (engine == eStrings && mode == 1 && d < 6) return kBowedSrc[d];
         if (engine == eBreath && mode == 1) return d < 6 ? kLipsSrc[d] : kLips[d - 6];
         if (engine == eBreath && mode == 2) return d < 6 ? kFluteSrc[d] : kJet[d - 6];
+        if (engine == eLegion && d < 3) return legionDial (mode, d);
         return kDial[engine < 0 || engine >= kEngines ? 0 : engine][d];
     }
     // normalised <-> own unit; a power curve through centre at 0.5

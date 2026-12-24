@@ -265,7 +265,7 @@ namespace cnc
             for (float h = 1; h <= all; h += step) { const int i = (int) h; const float a = source (i) * throat (i * f0); p += 0.5 * a * a * step; }
             double n = 0; for (int q = 0; q < kF; ++q) { const float F = nowHz[q], a = peak (q, F, nowHz[0]); n += a * a * width (q, F) * F * spec::kPi / 48000.0 * 0.333 * 0.35; }
             normTo = (float) (0.078 / std::sqrt ((p * voiced * voiced + n * breathy * breathy) * std::max (0.05f, power) + 1.0e-10)); normTo = std::min (normTo, 95.0f); (void) count;
-            exNow = (float) std::min (0.6, 0.078 * 1.1 / std::sqrt (n * 8.6 * std::max (0.05f, power) + 1.0e-10) / normTo);   // tie Excite is as loud whatever the voice does
+            exNow = (float) std::min (0.4, 0.078 * 1.1 / std::sqrt (n * 8.6 * std::max (0.05f, power) + 1.0e-10) / normTo);   // tie Excite is as loud whatever the voice does
             norm = fresh || norm < 0 ? normTo : norm + (normTo - norm) * (float) (1 - std::exp (-dt / (normTo < norm ? 0.003 : 0.02)));
         }
 
