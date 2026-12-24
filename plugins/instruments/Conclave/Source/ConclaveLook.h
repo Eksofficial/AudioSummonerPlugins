@@ -11,7 +11,9 @@ namespace cnc::ui
 
     // ---- tokens
     const Theme& T();                       // the page's theme
-    void setLight (bool);
+    void setLight (bool); bool savedLight(); void saveLight (bool);                         // one choice for every plugin that has a light skin (AudioSummoner/light-mode.txt)
+    inline float dimmed() { return &T() == &kDark ? 0.42f : 0.66f; }                       // the strength of a disabled control; on parchment it needs more to stay readable
+    Col inkOn (Col fill);                                                                  // the text colour that reads on a filled button, tab or cell
     inline Col col (std::uint32_t rgb, float a = 1) { return Col ((juce::uint8) (rgb >> 16), (juce::uint8) (rgb >> 8), (juce::uint8) rgb, a); }
     inline Col slotCol (int l, float a = 1) { return col (kDark.slot[l & 7], a); }         // inside displays
     inline Col slotPage (int l, float a = 1) { return col (T().slot[l & 7], a); }          // on the page
@@ -23,6 +25,7 @@ namespace cnc::ui
     // ---- drawing
     void text (G&, const Str&, R, const juce::Font&, Col, Just = Just::centredLeft);
     float wide (const Str&, const juce::Font&);                                            // how wide a word is drawn
+    extern bool (*textHook) (G&, const Str&, R, const juce::Font&, Col, Just);             // tests only: takes over the drawing of words, to measure their contrast
     extern void (*textCheck) (const char* what, const Str&, float need, float have);       // tests only: every word measured against its room
     void snug (const Str&, const juce::Font&, float box);                                  // tells textCheck when a word comes nearer than 4 px to the edge of its box
     juce::Path cut (R, float c = 5);                                                       // a box with cut corners
@@ -58,7 +61,7 @@ namespace cnc::ui
         void dragSource (juce::Component&, const juce::MouseEvent&, int source); bool dropSource (juce::Component&, const juce::MouseEvent&);   // drop: true when a drag was under way
         void learn (int c);                                                                 // MIDI learn: the next controller moved takes this control
         int learnt (int c) const { for (const auto& l : st().learn) if (l.dest == c) return l.cc; return -2; }   // -1 waiting, -2 none
-        std::array<float, kNumControls> glide {}; std::array<int, kNumControls> glideAt {}; int beat = 0;   // dials glide to a value set by a preset
+        std::array<float, kNumControls> glide {}; std::array<int, kNumControls> glideAt {}; int beat = 0; bool slow = false;   // dials glide to a value set by a preset
         std::array<double, kTies> born {}; Tie cutTieWas; double cutAt = 0;                 // a new tie draws itself, a cut one fades
         static bool moves(); static double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
 
@@ -66,6 +69,7 @@ namespace cnc::ui
         float get (int c) const { return p.value (c); }
         int geti (int c) const { return juce::roundToInt (p.value (c)); }
         bool on (int c) const { return p.value (c) > 0.5f; }
+        float moved (int c) const;                                                          // the value with what the modulators add to it now
         template <class F> void edit (F&& f) { p.edit (std::forward<F> (f)); }
         void change (int c, float v) { p.change (c, v); }
         void remake() { rebuild = true; }                                                   // panels build themselves again at the next tick
@@ -167,8 +171,9 @@ namespace cnc::ui
         Display (Host& x, std::function<void (G&, R)> f, bool l = true) : Ctl (x), draw (std::move (f)), live (l) {}
         std::function<void (G&, R)> draw; bool live, grid = true, box = true; std::function<void (const juce::MouseEvent&, int)> mouse;   // int: 0 down, 1 drag, 2 up, 3 double, 4 move
         std::function<void (float)> wheel; std::function<bool()> liveWhen; bool wasSounding = true, wasLive = false;
-        void paint (G& g) override { const auto r = getLocalBounds().toFloat(); if (box) plate (g, r, grid); draw (g, r); }
-        void tick() override { const bool l = liveWhen && liveWhen(); if ((live && (h.sounding || wasSounding)) || l || wasLive) repaint(); wasSounding = h.sounding; wasLive = l; }
+        void paint (G& g) override { const auto r = getLocalBounds().toFloat(); if (box) { g.fillAll (col (T().inset)); plate (g, r, grid); } draw (g, r); }
+        int turn = -1;                                    // 0 or 1: drawn 15 times a second, on even or odd ticks; -1: 30, or 15 while the window draws slowly
+        void tick() override { setOpaque (box); if (h.sounding && (turn >= 0 || h.slow) && ((h.beat + turn) & 1)) return; const bool l = liveWhen && liveWhen(); if ((live && (h.sounding || wasSounding)) || l || wasLive) repaint(); wasSounding = h.sounding; wasLive = l; }
         void mouseDown (const juce::MouseEvent& e) override { if (mouse) { mouse (e, 0); repaint(); } } void mouseDrag (const juce::MouseEvent& e) override { if (mouse) { mouse (e, 1); repaint(); } }
         void mouseUp (const juce::MouseEvent& e) override { if (mouse) { mouse (e, 2); repaint(); } } void mouseDoubleClick (const juce::MouseEvent& e) override { if (mouse) { mouse (e, 3); repaint(); } }
         void mouseMove (const juce::MouseEvent& e) override { if (mouse) mouse (e, 4); }
@@ -178,10 +183,10 @@ namespace cnc::ui
     struct CurveBox : Ctl
     {
         using C = Curve<32>;
-        CurveBox (Host& x, int most, std::function<C()> g, std::function<void (const C&)> s, Col k) : Ctl (x), cap (most), get (std::move (g)), set (std::move (s)), colour (k) { tip = "Double-click to add or remove a point, drag a line to bend it."; }
+        CurveBox (Host& x, int most, std::function<C()> g, std::function<void (const C&)> s, Col k) : Ctl (x), cap (most), get (std::move (g)), set (std::move (s)), colour (k) { setOpaque (true); tip = "Double-click to add or remove a point, drag a line to bend it."; }
         int cap; std::function<C()> get; std::function<void (const C&)> set; Col colour; std::function<void (G&, R)> under, over; bool centre = false, fill = true, live = true; std::function<bool()> drawn; std::function<C()> first; std::function<void()> clear; Str clearName = "Clear the curve"; int grab = -1, bendAt = -1; float bend0 = 0; std::function<bool (const juce::MouseEvent&, int)> handles;   // handles: drags on a curve that is still set by dials
         R area() const { return getLocalBounds().toFloat().reduced (7, 9); }
-        void paint (G&) override; void tick() override { if (live && h.sounding) repaint(); }
+        void paint (G&) override; void tick() override { if (live && (h.sounding ? ! h.slow || (h.beat & 1) == 0 : wasLive)) repaint(); wasLive = h.sounding; } bool wasLive = false;
         void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent& e) override { if (handles) handles (e, 2); grab = bendAt = -1; repaint(); } void mouseDoubleClick (const juce::MouseEvent&) override;
     };
     template <int N> CurveBox::C widen (const Curve<N>& c) { CurveBox::C o; o.n = std::min (c.n, 32); for (int i = 0; i < o.n; ++i) o.p[(size_t) i] = c.p[(size_t) i]; return o; }
@@ -237,8 +242,8 @@ namespace cnc::ui
         struct Bend { P2 a, c, b; P2 at (float u) const { const float v = 1 - u; return a * (v * v) + c * (2 * u * v) + b * (u * u); } }; Bend bend (int t) const; bool shown (int t) const;
         mutable std::array<P2, kTies> tag {}; mutable std::array<R, kTies> chip {}; void place() const; float disc() const { return big ? 12.0f : 8.5f; }   // the kind on a disc; the amount on a chip beside it
         int dropAt (P2 q) const override { const int t = tieAt (q); return t < 0 ? -1 : tieP (t, yAmount); }
-        void paint (G&) override; void tick() override; bool moving = false;
-        void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent&) override; void mouseMove (const juce::MouseEvent&) override; void mouseDoubleClick (const juce::MouseEvent&) override;
+        void still (G&) const; void paint (G&) override; void tick() override; bool moving = false; juce::Image ground; float groundAt = 0;            // ground: the parts that never move, drawn once for each size
+        void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent&) override; void mouseMove (const juce::MouseEvent&) override; void mouseDoubleClick (const juce::MouseEvent&) override; bool keyPressed (const juce::KeyPress&) override;
     };
     void tieList (Panel&, float top, float rowH);
     void pickDest (Host&, juce::Component& by, std::function<void (int)>);                  // every control a row may move, in a menu by place; the last used one first

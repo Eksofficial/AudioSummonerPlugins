@@ -2,6 +2,7 @@
 #include "ConclaveFonts.h"
 #include "GrimoireFonts.h"
 #include "SkMotion.h"
+#include <map>
 
 namespace cnc::ui
 {
@@ -9,6 +10,11 @@ namespace cnc::ui
     static const Theme* now = &kDark;
     const Theme& T() { return *now; }
     void setLight (bool l) { now = l ? &kLight : &kDark; }
+    static juce::File lightFile() { return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("AudioSummoner").getChildFile ("light-mode.txt"); }
+    bool savedLight() { return lightFile().loadFileAsString().contains ("light=1"); }
+    void saveLight (bool l) { const auto f = lightFile(); f.getParentDirectory().createDirectory(); f.replaceWithText (l ? "light=1\n" : "light=0\n"); }
+    static float lumOf (Col c) { auto f = [] (float x) { return x <= 0.03928f ? x / 12.92f : std::pow ((x + 0.055f) / 1.055f, 2.4f); }; return 0.2126f * f (c.getFloatRed()) + 0.7152f * f (c.getFloatGreen()) + 0.0722f * f (c.getFloatBlue()); }
+    Col inkOn (Col fill) { return &T() == &kDark || lumOf (fill) > 0.18f ? col (0x140d17) : col (0xfbf7ec); }
     static int famOf (int s) { return familyOf (s); }
     Col srcCol (int s, bool page)
     {
@@ -54,9 +60,10 @@ namespace cnc::ui
 
     //========================================================================== drawing
     void (*textCheck) (const char*, const Str&, float, float) = nullptr;
+    bool (*textHook) (G&, const Str&, R, const juce::Font&, Col, Just) = nullptr;
     float wide (const Str& s, const juce::Font& f) { return juce::GlyphArrangement::getStringWidth (f, s); }
     void snug (const Str& s, const juce::Font& f, float box) { if (textCheck != nullptr && s.isNotEmpty()) if (const float n = wide (s, f); n + 8 > box) textCheck ("TIGHT", s, n, box); }
-    void text (G& g, const Str& s, R r, const juce::Font& f, Col c, Just j) { if (s.isEmpty()) return; if (textCheck != nullptr) if (const float n = wide (s, f); n > r.getWidth() + 0.6f) textCheck ("CUT", s, n, r.getWidth()); g.setFont (f); g.setColour (c); g.drawText (s, r, j, true); }
+    void text (G& g, const Str& s, R r, const juce::Font& f, Col c, Just j) { if (s.isEmpty() || (textHook != nullptr && textHook (g, s, r, f, c, j))) return; if (textCheck != nullptr) if (const float n = wide (s, f); n > r.getWidth() + 0.6f) textCheck ("CUT", s, n, r.getWidth()); g.setFont (f); g.setColour (c); g.drawText (s, r, j, true); }
     juce::Path cut (R r, float c)
     {
         juce::Path p; p.startNewSubPath (r.getX() + c, r.getY()); p.lineTo (r.getRight() - c, r.getY()); p.lineTo (r.getRight(), r.getY() + c); p.lineTo (r.getRight(), r.getBottom() - c); p.lineTo (r.getRight() - c, r.getBottom());
@@ -70,7 +77,10 @@ namespace cnc::ui
     }
     void halo (G& g, P2 p, float r, Col c, float s)
     {
-        if (s < 0.02f) return; juce::ColourGradient q (c.withAlpha (0.55f * s), p.x, p.y, c.withAlpha (0.0f), p.x + r, p.y, true); q.addColour (0.45, c.withAlpha (0.20f * s)); g.setGradientFill (q); g.fillEllipse (R (2 * r, 2 * r).withCentre (p));
+        s *= c.getFloatAlpha(); if (s < 0.02f) return; const float z = juce::jmax (0.5f, g.getInternalContext().getPhysicalPixelScaleFactor()); const int n = juce::jmax (2, juce::roundToInt (r * z)); const auto rgb = c.getARGB() & 0xffffffu;
+        static std::map<std::pair<std::uint32_t, int>, juce::Image> made; if (made.size() > 400) made.clear(); auto& i = made[{ rgb, n }];      // one image for each colour and size: no gradient is worked out in a frame
+        if (i.isNull()) { i = juce::Image (juce::Image::ARGB, 2 * n, 2 * n, true); juce::Graphics q (i); const float m = (float) n; const Col k (rgb | 0xff000000u); juce::ColourGradient f (k.withAlpha (0.55f), m, m, k.withAlpha (0.0f), 2 * m, m, true); f.addColour (0.45, k.withAlpha (0.20f)); q.setGradientFill (f); q.fillEllipse (0, 0, 2 * m, 2 * m); }
+        g.setOpacity (juce::jmin (1.0f, s)); g.drawImageTransformed (i, juce::AffineTransform::scale (1 / z).translated ((std::round (p.x * z) - (float) n) / z, (std::round (p.y * z) - (float) n) / z));
     }
     void meterRow (G& g, R r, float level, Col c, int n)
     {
@@ -148,6 +158,7 @@ namespace cnc::ui
     }
 
     //========================================================================== host
+    float Host::moved (int c) const { const auto& q = control (c); return sounding ? valueOf (q, normOf (q, get (c)) + v.live[(size_t) c]) : get (c); }
     Str Host::destName (int d) const
     {
         if (d < 0) return "";
@@ -309,7 +320,7 @@ namespace cnc::ui
     }
     void Knob::paint (G& g)
     {
-        const P2 m = mid(); const bool ok = alive(); g.setOpacity (1); const float al = ok ? 1.0f : 0.42f, n = dragging || h.beat - h.glideAt[(size_t) c] > 3 ? norm() : h.glide[(size_t) c]; const bool dark = &T() == &kDark;
+        const P2 m = mid(); const bool ok = alive(); g.setOpacity (1); const float al = ok ? 1.0f : dimmed(), n = dragging || h.beat - h.glideAt[(size_t) c] > 3 ? norm() : h.glide[(size_t) c]; const bool dark = &T() == &kDark;
         arc (g, m, rad, 0, 1, 2.4f, col (T().line, al)); const float z = zero(); if (std::abs (n - z) > 0.002f) arc (g, m, rad, juce::jmin (n, z), juce::jmax (n, z), 2.4f, colour.withMultipliedAlpha (al));
         { const float q = rad * 0.74f; juce::ColourGradient cap (col (dark ? 0x3d2f45 : 0xfffaf0), m.x - q * 0.4f, m.y - q * 0.7f, col (dark ? 0x1d141f : 0xe6dac0), m.x + q * 0.3f, m.y + q, false); g.setGradientFill (cap); g.fillEllipse (R (2 * q, 2 * q).withCentre (m)); g.setColour (col (dark ? 0x4b3a55 : T().panelLine, al)); g.drawEllipse (R (2 * q, 2 * q).withCentre (m), 0.9f); }
         const float lv = juce::jlimit (0.0f, 1.0f, n + (h.sounding ? h.v.live[(size_t) c] : 0.0f)); int k = 0;
@@ -326,7 +337,7 @@ namespace cnc::ui
     }
     void Quiet::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); const float al = alive() ? 1.0f : 0.42f; if (box == nullptr) text (g, shown(), r.withHeight (17).translated (0, 1), plex (13, 1), hot && alive() ? colour : col (T().text, al), Just::centred); text (g, label, r.withTrimmedTop (18).withHeight (13), plex (11), col (T().muted, al), Just::centred);
+        const auto r = getLocalBounds().toFloat(); const float al = alive() ? 1.0f : dimmed(); if (box == nullptr) text (g, shown(), r.withHeight (17).translated (0, 1), plex (13, 1), hot && alive() ? colour : col (T().text, al), Just::centred); text (g, label, r.withTrimmedTop (18).withHeight (13), plex (11), col (T().muted, al), Just::centred);
         const int n = h.rowsOf (c); if (n > 0) { for (int i = 0, k = 0; i < kRows && k < 4; ++i) if (h.st().row[(size_t) i].used() && h.st().row[(size_t) i].dest == c) { g.setColour (srcCol (h.st().row[(size_t) i].source)); g.fillEllipse (r.getRight() - 9, 4 + 5.0f * (float) k++, 3.2f, 3.2f); } }
         if (! last) { g.setColour (col (T().line)); g.fillRect (r.getRight() - 1, 4.0f, 1.0f, r.getHeight() - 8); } if (key && hasKeyboardFocus (false)) ring (g, r);
     }
@@ -345,7 +356,7 @@ namespace cnc::ui
     void Button::tick() { const bool n = on && on(); if (n != was) { was = n; repaint(); } }
     void Button::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); const bool o = on && on(), ok = ! enabled || enabled(); const auto p = cut (r.reduced (0.5f), 3); const Col ink = o ? col (0x140d17) : col (hot ? T().text : T().text2, ok ? 1.0f : 0.42f);
+        const auto r = getLocalBounds().toFloat(); const bool o = on && on(), ok = ! enabled || enabled(); const auto p = cut (r.reduced (0.5f), 3); const Col ink = o ? inkOn (fill) : col (hot ? T().text : T().text2, ok ? 1.0f : dimmed());
         if (o) { g.setColour (fill); g.fillPath (p); } else { g.setColour (col (dashed ? T().panel : T().tabClosed)); g.fillPath (p); g.setColour (dashed ? col (T().accent, 0.7f) : col (T().line2, ok ? 1.0f : 0.5f)); if (dashed) { juce::Path d; const float l[] = { 4, 3 }; juce::PathStrokeType (1).createDashedStroke (d, p, l, 2); g.fillPath (d); } else g.strokePath (p, juce::PathStrokeType (1)); }
         if (ok) ring (g, r); if (icon) icon (g, r, ink); else { snug (label, plex (px, 1), r.getWidth()); text (g, label, r.reduced (3, 0), plex (px, 1), dashed && ! o ? col (T().accentText) : ink, Just::centred); }
     }
@@ -357,7 +368,7 @@ namespace cnc::ui
     void Lamp::paint (G& g)
     {
         const auto m = getLocalBounds().toFloat().getCentre(); const bool o = get(); if (o) { halo (g, m, 9, colour, 0.8f); g.setColour (colour); g.fillEllipse (R (9.2f, 9.2f).withCentre (m)); g.setColour (juce::Colours::white.withAlpha (0.55f)); g.fillEllipse (R (3, 3).withCentre (m.translated (-1.4f, -1.6f))); }
-        else { g.setColour (col (kDark.inset)); g.fillEllipse (R (9.2f, 9.2f).withCentre (m)); g.setColour (col (T().line2)); g.drawEllipse (R (9.2f, 9.2f).withCentre (m), 1); } if (hot || (key && hasKeyboardFocus (false))) { g.setColour (col (key ? T().value : T().accent, 0.8f)); g.drawEllipse (R (12.5f, 12.5f).withCentre (m), 1); }
+        else { g.setColour (col (T().inset)); g.fillEllipse (R (9.2f, 9.2f).withCentre (m)); g.setColour (col (T().line2)); g.drawEllipse (R (9.2f, 9.2f).withCentre (m), 1); } if (hot || (key && hasKeyboardFocus (false))) { g.setColour (col (key ? T().value : T().accent, 0.8f)); g.drawEllipse (R (12.5f, 12.5f).withCentre (m), 1); }
     }
 
     void Menu::paint (G& g)
@@ -385,7 +396,7 @@ namespace cnc::ui
     void Seg::paint (G& g)
     {
         const auto r = getLocalBounds().toFloat(); g.setColour (col (&T() == &kLight ? T().tabClosed : T().inset)); g.fillPath (cut (r.reduced (0.5f), 3)); g.setColour (col (T().line)); g.strokePath (cut (r.reduced (0.5f), 3), juce::PathStrokeType (1)); const int n = items.size(), c = get();
-        for (int i = 0; i < n; ++i) { const R q = cell (i); snug (items[i], plex (12, 1), q.getWidth()); if (i == c) { g.setColour (fill); g.fillPath (cut (q.reduced (1), 2.5f)); } text (g, items[i], q.expanded (1, 0), plex (12, 1), i == c ? (&T() == &kDark ? col (0x140d17) : col (0xfbf7ec)) : col (i == over ? T().text : T().text2), Just::centred); }
+        for (int i = 0; i < n; ++i) { const R q = cell (i); snug (items[i], plex (12, 1), q.getWidth()); if (i == c) { g.setColour (fill); g.fillPath (cut (q.reduced (1), 2.5f)); } text (g, items[i], q.expanded (1, 0), plex (12, 1), i == c ? inkOn (fill) : col (i == over ? T().text : T().text2), Just::centred); }
         if (key && hasKeyboardFocus (false)) ring (g, r);
     }
     bool Seg::keyPressed (const juce::KeyPress& k) { const int d = k.isKeyCode (juce::KeyPress::rightKey) ? 1 : k.isKeyCode (juce::KeyPress::leftKey) ? -1 : 0; if (d == 0) return false; set (juce::jlimit (0, items.size() - 1, get() + d)); h.remake(); repaint(); return true; }
@@ -397,7 +408,7 @@ namespace cnc::ui
         if (has && c.n > 0)
         {
             auto p = pathOf (c, r); if (fill) { auto q = p; const float y = centre ? r.getCentreY() : r.getBottom(); q.lineTo (r.getRight(), y); q.lineTo (r.getX(), y); q.closeSubPath(); g.setColour (colour.withAlpha (0.16f * s)); g.fillPath (q); } g.setColour (colour.withAlpha (s)); g.strokePath (p, juce::PathStrokeType (2));
-            for (int i = 0; i < c.n; ++i) { const P2 q (r.getX() + c.p[(size_t) i].x * r.getWidth(), r.getBottom() - c.p[(size_t) i].y * r.getHeight()); g.setColour (i == grab ? colour : col (kDark.inset)); g.fillEllipse (R (7, 7).withCentre (q)); g.setColour (colour.withAlpha (s)); g.drawEllipse (R (7, 7).withCentre (q), 1.5f); }
+            for (int i = 0; i < c.n; ++i) { const P2 q (r.getX() + c.p[(size_t) i].x * r.getWidth(), r.getBottom() - c.p[(size_t) i].y * r.getHeight()); g.setColour (i == grab ? colour : col (T().inset)); g.fillEllipse (R (7, 7).withCentre (q)); g.setColour (colour.withAlpha (s)); g.drawEllipse (R (7, 7).withCentre (q), 1.5f); }
         }
         if (over) over (g, r); ring (g, getLocalBounds().toFloat(), 1);
     }
@@ -416,7 +427,7 @@ namespace cnc::ui
     }
     void CurveBox::mouseDoubleClick (const juce::MouseEvent& e)
     {
-        if (e.mods.isPopupMenu()) return; bendAt = -1; auto c = get(); const auto r = area(); if ((c.n < 2 || (drawn && ! drawn())) && first) { set (first()); h.remake(); return; } if (c.n < 2) { c.n = 2; c.p[0] = { 0, centre ? 0.5f : 0, 0 }; c.p[1] = { 1, centre ? 0.5f : 1, 0 }; set (c); repaint(); return; }
+        if (e.mods.isPopupMenu()) return; bendAt = -1; auto c = get(); const auto r = area(); if ((c.n < 2 || (drawn && ! drawn())) && first) { c = first(); set (c); h.remake(); for (int i = 0; i < c.n; ++i) if (e.position.getDistanceFrom ({ r.getX() + c.p[(size_t) i].x * r.getWidth(), r.getBottom() - c.p[(size_t) i].y * r.getHeight() }) < 9) return; }      // the shape becomes a drawn one, and the point goes where the click was if (c.n < 2) { c.n = 2; c.p[0] = { 0, centre ? 0.5f : 0, 0 }; c.p[1] = { 1, centre ? 0.5f : 1, 0 }; set (c); repaint(); return; }
         for (int i = 1; i < c.n - 1; ++i) if (e.position.getDistanceFrom ({ r.getX() + c.p[(size_t) i].x * r.getWidth(), r.getBottom() - c.p[(size_t) i].y * r.getHeight() }) < 9) { for (int k = i; k + 1 < c.n; ++k) c.p[(size_t) k] = c.p[(size_t) k + 1]; --c.n; grab = -1; set (c); repaint(); return; }
         if (c.n >= cap) { h.status = "This curve is full: " + Str (cap) + " points."; return; } const float x = juce::jlimit (0.002f, 0.998f, (e.position.x - r.getX()) / r.getWidth()), y = juce::jlimit (0.0f, 1.0f, (r.getBottom() - e.position.y) / r.getHeight()); int at = 1; while (at < c.n - 1 && c.p[(size_t) at].x < x) ++at; for (int k = c.n; k > at; --k) c.p[(size_t) k] = c.p[(size_t) k - 1]; c.p[(size_t) at] = { x, y, 0 }; ++c.n; grab = at; set (c); repaint();
     }
@@ -520,7 +531,7 @@ namespace cnc::ui
     {
         const auto b = padBox (r); const P2 m = b.getCentre(); const float s = b.getWidth() / 2; float gains[kLayers]; const float x = h.sounding ? h.v.padX : h.get (pPadX), y = h.sounding ? h.v.padY : h.get (pPadY); padLevels (x, y, h.get (pCloseness) * 0.01f, h.get (pPadDepth) * 0.01f, h.get (pPadFloor), gains);
         g.setColour (col (kDark.gold, 0.45f)); g.drawEllipse (b, 0.8f); g.setColour (col (kDark.line)); g.fillRect (R (m.x - s, m.y, 2 * s, 0.7f)); g.fillRect (R (m.x, m.y - s, 0.7f, 2 * s)); const P2 at (m.x + x * s, m.y - y * s);
-        for (int l = 0; l < kLayers; ++l) { float lx, ly; padLayer (l, lx, ly); const P2 q (m.x + lx * s, m.y - ly * s); const bool on = h.engineOf (l) < kEngines; const float a = juce::jlimit (0.0f, 1.0f, gains[l] * 0.5f); const Col k = slotCol (l, on ? 1.0f : 0.35f); if (on) { g.setColour (k.withMultipliedAlpha (0.12f + 0.6f * a)); g.drawLine ({ at, q }, 0.6f + 1.6f * a); halo (g, q, 17, k, a); } g.setColour (col (kDark.inset)); g.fillEllipse (R (19, 19).withCentre (q)); g.setColour (k); g.drawEllipse (R (19, 19).withCentre (q), 1.6f); text (g, Str (l + 1), R (20, 16).withCentre (q), plex (12, 2), col (kDark.text, on ? 1.0f : 0.5f), Just::centred);
+        for (int l = 0; l < kLayers; ++l) { float lx, ly; padLayer (l, lx, ly); const P2 q (m.x + lx * s, m.y - ly * s); const bool on = h.engineOf (l) < kEngines; const float a = juce::jlimit (0.0f, 1.0f, gains[l] * 0.5f); const Col k = slotCol (l, on ? 1.0f : 0.35f); if (on) { g.setColour (k.withMultipliedAlpha (0.12f + 0.6f * a)); g.drawLine ({ at, q }, 0.6f + 1.6f * a); halo (g, q, 17, k, a); } g.setColour (col (T().inset)); g.fillEllipse (R (19, 19).withCentre (q)); g.setColour (k); g.drawEllipse (R (19, 19).withCentre (q), 1.6f); text (g, Str (l + 1), R (20, 16).withCentre (q), plex (12, 2), col (kDark.text, on ? 1.0f : 0.5f), Just::centred);
             if (nm && on) { const float ox = lx > 0.3f ? 14.0f : lx < -0.3f ? -74.0f : -30.0f, oy = std::abs (lx) <= 0.3f ? (ly > 0 ? -26.0f : 12.0f) : -7.0f; text (g, h.layerName (l), R (q.x + ox, q.y + oy, 60, 14), plex (11), col (kDark.text2), lx > 0.3f ? Just::centredLeft : lx < -0.3f ? Just::centredRight : Just::centred); } }
         if (h.st().nPath > 1) { juce::Path p; for (int i = 0; i <= 120; ++i) { float a, c; padPath (h.st(), (float) i / 120.0f, a, c); const P2 q (m.x + a * s, m.y - c * s); if (i == 0) p.startNewSubPath (q); else p.lineTo (q); } g.setColour (col (kDark.accent, 0.6f)); g.strokePath (p, juce::PathStrokeType (1.2f)); }
         halo (g, at, 14, col (kDark.value), 0.8f); g.setColour (col (kDark.value)); g.fillEllipse (R (8, 8).withCentre (at));
@@ -559,7 +570,8 @@ namespace cnc::ui
         for (int s = 1; s < kSources; ++s)
         {
             if (s >= mMacro1 && s < mGest1) continue; const R r (2 + one * (float) i++, 30, one - 2, (float) p.getHeight() - 33);
-            struct Cell : Display { using Display::Display; int s = 0; void mouseDown (const juce::MouseEvent&) override { h.dragSrc = 0; } void mouseDrag (const juce::MouseEvent& e) override { h.dragSource (*this, e, s); }
+            struct Cell : Display { using Display::Display; int s = 0; void tick() override { if (! h.sounding || ((h.beat + s) & 1) == 0) Display::tick(); }      // 15 a second
+                 void mouseDown (const juce::MouseEvent&) override { h.dragSrc = 0; } void mouseDrag (const juce::MouseEvent& e) override { h.dragSource (*this, e, s); }
                 void mouseUp (const juce::MouseEvent& e) override { if (h.dropSource (*this, e) || ! getLocalBounds().contains (e.getPosition())) return; auto* H = &h; const int q = s; h.lastSrc = q; pickDest (h, *this, [H, q] (int d) { H->connect (q, d); }); } };
             auto& c = p.add<Cell> (r, [&h, s] (G& g, R q) { const int used = h.rowsFrom (s); const Col k = srcCol (s, false).withMultipliedAlpha (used ? 1.0f : 0.5f); g.setColour (k); g.fillRect (q.withHeight (2)); text (g, srcShort (s), R (q.getX() + 3, q.getY() + 4, q.getWidth() - 4, 12), plex (10, 1), col (used ? kDark.text : kDark.muted)); if (used > 1) text (g, Str (used), R (q.getX(), q.getY() + 4, q.getWidth() - 4, 12), plex (10, 1), k, Just::centredRight); drawSource (g, q.withTrimmedTop (19).reduced (3, 3), h, s, k, true); }); c.s = s; c.grid = false; c.tip = "Drag " + srcName (s) + " onto a dial to make it move that dial, or click it for a list." + (h.rowsFrom (s) == 0 ? Str() : " It moves " + Str (h.rowsFrom (s)) + (h.rowsFrom (s) == 1 ? " control now." : " controls now."));
         }

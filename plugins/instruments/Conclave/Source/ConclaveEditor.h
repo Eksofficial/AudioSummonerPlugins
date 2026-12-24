@@ -15,11 +15,12 @@ namespace cnc::ui
         static constexpr int kW = 1280, kH = 820;
     private:
         void timerCallback() override { tick(); }
-        int quietTicks = 0, built = 0; Str lastStatus; std::array<float, 8> met {}; std::array<int, 6> readout {}; bool alarm = false;
+        int quietTicks = 0, built = 0; Str lastStatus; std::array<float, 8> met {}; std::array<int, 6> readout {}; bool alarm = false; const Theme* worn; juce::Image old; double oldAt = 0, began = 0, spent = 0; int frames = 0;
     };
     struct Editor : juce::AudioProcessorEditor
     {
         explicit Editor (ConclaveProcessor&); void resized() override; Window& inner() { return *w; }
+        void theme (bool light); void rebuild();                                            // light or dark, remembered for every plugin that has a light skin
     private: ConclaveProcessor& pr; std::unique_ptr<Window> w; bool ready = false;
     };
 }

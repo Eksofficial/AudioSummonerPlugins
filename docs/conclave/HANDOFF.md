@@ -18,7 +18,8 @@ The pause commit holds three unfinished jobs. The engine headers compile togethe
 |---|---|---|
 | CPU, CPU limit, frequency shifter | done: 35 to 45 % less CPU, full scene 68.5 to 40.7 % on a 2.3 GHz server; the comparison with 93e70a8 stays under -80 dBFS except at 100 % resonance | in the final QA measure 16 notes of the full scene (goal under 60 % on a desktop; about 108 % expected here). If too heavy: filter two notes at once in `Voice::render` |
 | Saving, sound import, undo, A/B, user presets, MIDI learn | done; 46 checks pass, sanitizers clean | a learned controller acts from the start of its audio block; nothing was tried in a DAW, on Windows or on macOS |
-| Window round 2 | layout fixes begun | the four fixes (tie tags, text at box edges, lower macro row, FORCES with few rows), mouse and keyboard test (Xvfb without a window manager gives a harmless X error: ignore it in the test), light theme, animation depth, frame times. The mouse script fails 11 of 57: Shift-drag, double-click default, typed value, nonsense input, Alt-drag depth, negative depth, Alt-click mute, Delete on a tie, a new curve point, quick start, Remove row; unknown whether the window or the script is wrong |
+| Window round 2 | done: layout, light theme, animation; mouse and keyboard script 66 of 66 | SPIRITS with Relic open draws in 4.6 / 12.4 ms (budget 4 / 10); most light tabs were not looked at; page fades not timed |
+| Eleventh engine | started 2026-12-24, about 5 am AST | `Source/SpiritLegion.h`, `Source/legion/`, `tests/spirit_legion_test.cpp` |
 `window-build/` holds the scripts that build and draw the window; their paths point at the old scratch folder.
 The owner trusts our judgment on layout, and wants pictures of the fixes. Then: the eleventh engine, Similar, Cross, Randomise, variation sets, slicing controls, surround, Conclave FX, presets, QA, manual.
 

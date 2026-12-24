@@ -118,6 +118,7 @@ Conclave is a sound design tool first. In 1.0:
   silence trimmed, loudness matched, short fades, named `<name>_01.wav`, 24 bit, previewed one by one, re-rolled one by one, dragged out together. A seed repeats exactly.
 - **Small sampler** (Witness): import by drop or file picker, or record the track input in Conclave FX. Start, end, loop, fades, root key, reverse; slice by hits, equal parts or
   by hand; keys play the slices, or one slice goes to one layer. Relic and Dust import the same way. Kept small on purpose: no library browser, no stem splitting.
+- SPIRITS as built: the middle row is 348 high and the bottom row 100, which replaces the sizes below.
 - **An eleventh engine** (agreed 2026-12-23, working name Legion): about 40 models in one menu, grouped Tonal, Noise, Physical, Drums, Voice, Digital. Ported from
   github.com/lylepmills/eurorack (`plaits/dsp`, read at eccf089), MIT: the 22 stock models plus the most useful Braids, Labs and community ones for sound design. Keep every
   copyright notice, list the authors in the manual, never use the names Mutable Instruments, Plaits or Braids; write our own versions of helper files without a licence

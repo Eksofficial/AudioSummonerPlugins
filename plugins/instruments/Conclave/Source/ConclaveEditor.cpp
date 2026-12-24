@@ -8,13 +8,14 @@ namespace cnc::ui
         void dress()
         {
             using P = juce::PopupMenu; using E = juce::TextEditor; setColour (P::backgroundColourId, col (T().tabClosed)); setColour (P::textColourId, col (T().text)); setColour (P::headerTextColourId, col (T().muted)); setColour (P::highlightedBackgroundColourId, col (T().accent, 0.28f)); setColour (P::highlightedTextColourId, col (T().text));
-            setColour (E::backgroundColourId, col (kDark.inset)); setColour (E::textColourId, col (kDark.text)); setColour (E::highlightColourId, col (kDark.accent, 0.4f)); setColour (E::highlightedTextColourId, col (kDark.text)); setColour (E::outlineColourId, col (T().line2)); setColour (E::focusedOutlineColourId, col (T().accent)); setColour (juce::CaretComponent::caretColourId, col (kDark.value));
+            setColour (E::backgroundColourId, col (T().inset)); setColour (E::textColourId, col (kDark.text)); setColour (E::highlightColourId, col (kDark.accent, 0.4f)); setColour (E::highlightedTextColourId, col (kDark.text)); setColour (E::outlineColourId, col (T().line2)); setColour (E::focusedOutlineColourId, col (T().accent)); setColour (juce::CaretComponent::caretColourId, col (kDark.value));
         }
         juce::Font getPopupMenuFont() override { return plex (12.5f, 1); }
         void drawPopupMenuBackground (G& g, int w, int hh) override { g.fillAll (col (T().tabClosed)); g.setColour (col (T().panelLine)); g.drawRect (0, 0, w, hh); }
         int getPopupMenuBorderSize() override { return 3; }
     };
     static Skin& skin() { static Skin s; return s; }
+    static void wear (bool light) { setLight (light); skin().dress(); }
 
     static const char* const kPageName[6] = { "Spirits", "Ties", "Crypt", "Forces", "Rites", "Grimoire" };
     static const char* const kPageSub[6] = { "voice", "routing", "effects", "modulation", "sequence", "presets" };
@@ -25,7 +26,7 @@ namespace cnc::ui
         PageKey (Host& x, int n, std::function<void()> f) : Ctl (x), i (n), go (std::move (f)) { setWantsKeyboardFocus (true); setTitle (kPageName[n]); } int i; std::function<void()> go;
         void paint (G& g) override
         {
-            const auto r = getLocalBounds().toFloat(); const bool o = h.page == i; if (o) { g.setColour (col (T().accent)); g.fillPath (cut (r, 4)); } ring (g, r); const Col k = o ? (&T() == &kDark ? col (0x140d17) : col (0xfbf7ec)) : col (hot ? T().text : T().text2);
+            const auto r = getLocalBounds().toFloat(); const bool o = h.page == i; if (o) { g.setColour (col (T().accent)); g.fillPath (cut (r, 4)); } ring (g, r); const Col k = o ? inkOn (col (T().accent)) : col (hot ? T().text : T().text2);
             snug (Str (kPageName[i]).toUpperCase(), fell (13.6f), r.getWidth()); text (g, Str (kPageName[i]).toUpperCase(), R (-6, 5, r.getWidth() + 12, 17), fell (13.6f), k, Just::centred); text (g, kPageSub[i], R (-4, 20, r.getWidth() + 8, 13), plex (10.5f), o ? k : col (T().muted), Just::centred);
         }
         void mouseUp (const juce::MouseEvent& e) override { if (getLocalBounds().contains (e.getPosition()) && ! e.mods.isPopupMenu()) go(); } void heldOver() override { go(); } bool keyPressed (const juce::KeyPress& k) override { if (! k.isKeyCode (juce::KeyPress::returnKey)) return false; go(); return true; }
@@ -38,7 +39,7 @@ namespace cnc::ui
         void tick() override { const Str n = name() + (h.p.presetIsEdited() ? "*" : ""); if (n != was) { was = n; repaint(); } }
         void paint (G& g) override
         {
-            const auto r = getLocalBounds().toFloat(); g.setColour (col (kDark.inset)); g.fillPath (cut (r.reduced (0.5f), 4)); g.setColour (col (T().line2)); g.strokePath (cut (r.reduced (0.5f), 4), juce::PathStrokeType (1)); ring (g, r);
+            const auto r = getLocalBounds().toFloat(); g.setColour (col (T().inset)); g.fillPath (cut (r.reduced (0.5f), 4)); g.setColour (col (T().line2)); g.strokePath (cut (r.reduced (0.5f), 4), juce::PathStrokeType (1)); ring (g, r);
             for (int i = 0; i < 4; ++i) { g.setColour (col (i == 3 ? kDark.accent : kDark.text2)); juce::Path b; const float x = 12 + 4.0f * (float) i; b.addLineSegment ({ x, 10, x + (i == 3 ? 3.0f : 0.0f), 24 }, 1.8f); g.fillPath (b); }
             g.setColour (col (kDark.line)); g.fillRect (R (34, 6, 1, r.getHeight() - 12)); text (g, name(), R (44, 3, r.getWidth() - 110, 16), fell (14), col (kDark.text)); const int i = h.p.getPresetIndex(); text (g, Str (h.p.isUserPreset (i) ? "Yours" : "Factory") + (h.p.presetIsEdited() ? ", changed" : ""), R (44, 18, r.getWidth() - 110, 13), plex (10.5f), col (kDark.muted));
             for (int k = 0; k < 2; ++k) { const float x = r.getRight() - 44 + 28.0f * (float) k, d = k == 0 ? -1.0f : 1.0f, y = r.getCentreY(); juce::Path a; a.startNewSubPath (x - 3 * d, y - 6); a.lineTo (x + 3 * d, y); a.lineTo (x - 3 * d, y + 6); g.setColour (col (kDark.text)); g.strokePath (a, juce::PathStrokeType (1.7f)); }
@@ -52,7 +53,7 @@ namespace cnc::ui
         bool keyPressed (const juce::KeyPress& k) override { if (k.isKeyCode (juce::KeyPress::rightKey)) { step (1); return true; } if (k.isKeyCode (juce::KeyPress::leftKey)) { step (-1); return true; } return false; }
     };
 
-    Window::Window (ConclaveProcessor& p) : h (p)
+    Window::Window (ConclaveProcessor& p) : h (p), worn (&T())
     {
         setOpaque (true); setSize (kW, kH); setLookAndFeel (&skin()); h.root = this; h.goTo = [this] (int i) { go (i); }; h.v = {}; p.copyView (h.v);
         page = { makeSpirits (h), makeTies (h), makeCrypt (h), makeForces (h), makeRites (h), makeGrimoire (h) }; for (auto& q : page) { q->setBounds (0, 0, kW, kH); q->setInterceptsMouseClicks (false, true); addChildComponent (*q); }
@@ -68,12 +69,16 @@ namespace cnc::ui
         auto& mainV = t.add<Quiet> (R (1185, 6, 48, 34), pMain, "Main", col (T().value)); mainV.last = true;
         auto& mn = t.add<Button> (R (1250, 8, 24, 30), "Menu", [this]
         {
-            juce::PopupMenu m, z; for (int s : { 75, 100, 125, 150, 175, 200 }) z.addItem (Str (s) + " %", true, std::abs (h.p.uiScale - (float) s / 100) < 0.02f, [this, s] { if (auto* e = findParentComponentOfClass<Editor>()) e->setSize (kW * s / 100, kH * s / 100); }); m.addSubMenu ("Window size", z); m.addItem (h.p.side() == 0 ? "Copy A to B" : "Copy B to A", [this] { h.p.copySide(); }); m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> (1240, 40, 30, 2))));
+            juce::PopupMenu m, z; for (int s : { 75, 100, 125, 150, 175, 200 }) z.addItem (Str (s) + " %", true, std::abs (h.p.uiScale - (float) s / 100) < 0.02f, [this, s] { if (auto* e = findParentComponentOfClass<Editor>()) e->setSize (kW * s / 100, kH * s / 100); }); m.addSubMenu ("Window size", z); m.addItem (h.p.side() == 0 ? "Copy A to B" : "Copy B to A", [this] { h.p.copySide(); }); m.addSeparator(); m.addItem ("Light theme", true, &T() == &kLight, [this] { juce::Component::SafePointer<Editor> e (findParentComponentOfClass<Editor>()); juce::MessageManager::callAsync ([e] { if (e) e->theme (&T() != &kLight); }); }); m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> (1240, 40, 30, 2))));
         }); mn.icon = [] (G& g, R r, Col c) { g.setColour (c); for (int i = -1; i < 2; ++i) g.fillRect (R (r.getCentreX() - 5.5f, r.getCentreY() - 0.8f + 5.0f * (float) i, 11, 1.6f)); };
         for (auto& c : t.parts) c->tick(); page[0]->setVisible (true); for (auto& q : page) q->make(); h.p.engine().show (0, 0); startTimerHz (30);
     }
     Window::~Window() { stopTimer(); h.p.keys.allNotesOff (0); setLookAndFeel (nullptr); }
-    void Window::go (int i) { if (i == h.page) return; h.page = i; for (int k = 0; k < 6; ++k) page[(size_t) k]->setVisible (k == i); page[(size_t) i]->make(); h.status = Str (kPageName[i]) + ": " + kPageSub[i] + "."; for (auto& c : head->parts) c->repaint(); }
+    void Window::go (int i)
+    {
+        if (i == h.page) return; if (isShowing() && Host::moves()) { old = {}; old = page[(size_t) h.page]->createComponentSnapshot ({ 0, 48, kW, 750 }, true, juce::jmin (1.0f, juce::Component::getApproximateScaleFactorForComponent (this))); oldAt = Host::nowMs(); }
+        h.page = i; for (int k = 0; k < 6; ++k) page[(size_t) k]->setVisible (k == i); page[(size_t) i]->make(); h.status = Str (kPageName[i]) + ": " + kPageSub[i] + "."; for (auto& c : head->parts) c->repaint();
+    }
     void Window::mouseUp (const juce::MouseEvent&) { picker.reset(); }
     void Window::step (bool back) { const bool did = back ? h.p.undo() : h.p.redo(); h.status = did ? (back ? "Undone." : "Done again.") : back ? "There is nothing to undo." : "There is nothing to redo."; }
     bool Window::keyPressed (const juce::KeyPress& k)
@@ -86,6 +91,8 @@ namespace cnc::ui
 
     void Window::tick()
     {
+        if (worn != &T()) { if (auto* e = findParentComponentOfClass<Editor>()) { worn = &T(); juce::Component::SafePointer<Editor> s (e); juce::MessageManager::callAsync ([s] { if (s) s->rebuild(); }); return; } }      // another window of this plugin changed the theme
+        if (! old.isNull()) { if (Host::nowMs() - oldAt > 120) old = {}; repaint (0, 48, kW, 750); }
         h.p.copyView (h.v); bool any = h.v.voices > 0; float m[8]; h.p.copyMeters (m); for (int c = 0; c < 2; ++c) { const float t = juce::jmax (m[c], met[(size_t) c] * 0.926f); if (std::abs (t - met[(size_t) c]) > 1e-4f) { met[(size_t) c] = t; repaint (1233, 4, 14, 38); } any = any || m[c] > 1e-4f; }
         quietTicks = any ? 0 : quietTicks + 1; h.sounding = quietTicks < 120;               // the pictures stand still four seconds after silence
         ++h.beat; if (h.dragSrc > 0 && h.dragOver != nullptr && ++h.dragHeld == 15) if (auto* o = dynamic_cast<Ctl*> (h.dragOver.getComponent())) { o->heldOver(); repaint(); }
@@ -102,15 +109,19 @@ namespace cnc::ui
 
     void Window::paint (G& g)
     {
+        began = Host::nowMs(); auto seen = [&g] (int x, int y, int w, int hh) { return g.clipRegionIntersects ({ x, y, w, hh }); };
         g.fillAll (col (T().bg)); g.setGradientFill (juce::ColourGradient (col (&T() == &kDark ? 0x241829 : 0xfbf7ec), 0, 0, col (T().bg), 0, 46, false)); g.fillRect (0, 0, kW, 46); g.setColour (col (T().gold, 0.6f)); g.fillRect (R (0, 45, (float) kW, 0.7f)); g.fillRect (R (0, 47, (float) kW, 0.5f));
+        if (seen (0, 0, 175, 46)) {
         const P2 m (23, 23); g.setColour (col (T().text2)); g.drawEllipse (R (26, 26).withCentre (m), 1.3f); for (int l = 0; l < kLayers; ++l) { const float a = 0.785398f * (float) l; g.setColour (slotPage (l)); g.fillEllipse (R (4.4f, 4.4f).withCentre ({ m.x + 8 * std::sin (a), m.y - 8 * std::cos (a) })); }
-        text (g, "CONCLAVE", R (43, 9, 132, 28), fell (21), col (T().text));
-        text (g, Str (juce::roundToInt (h.v.cpu * 100)) + " %", R (1102, 6, 42, 17), plex (13, 1), col (T().text), Just::centred); text (g, "CPU", R (1102, 23, 42, 13), plex (11), col (T().muted), Just::centred);
-        for (int c = 0; c < 2; ++c) { const float db = juce::Decibels::gainToDecibels (met[(size_t) c], -60.0f), l = (db + 60) / 60; for (int i = 0; i < 12; ++i) { g.setColour (l * 12 > (float) i + 0.2f ? col (i > 10 ? T().mute : T().meter, 0.9f) : col (T().line)); g.fillRect (R (1235 + 5.0f * (float) c, 38 - 2.8f * (float) i, 4, 2)); } }
-        text (g, h.status, R (10, 801, 560, 17), plex (11), col (T().text2)); text (g, "AUDIO SUMMONER", R (540, 801, 200, 17), fell (12), col (T().muted), Just::centred); text (g, "1280 x 820, " + Str (juce::roundToInt (h.p.uiScale * 100)) + " %", R (1100, 801, 170, 17), plex (11), col (T().muted), Just::centredRight);
+        text (g, "CONCLAVE", R (43, 9, 132, 28), fell (21), col (T().text)); }
+        if (seen (1102, 0, 42, 46)) {        text (g, Str (juce::roundToInt (h.v.cpu * 100)) + " %", R (1102, 6, 42, 17), plex (13, 1), col (T().text), Just::centred); text (g, "CPU", R (1102, 23, 42, 13), plex (11), col (T().muted), Just::centred); }
+        if (seen (1233, 4, 14, 38)) for (int c = 0; c < 2; ++c) { const float db = juce::Decibels::gainToDecibels (met[(size_t) c], -60.0f), l = (db + 60) / 60; for (int i = 0; i < 12; ++i) { g.setColour (l * 12 > (float) i + 0.2f ? col (i > 10 ? T().mute : T().meter, 0.9f) : col (T().line)); g.fillRect (R (1235 + 5.0f * (float) c, 38 - 2.8f * (float) i, 4, 2)); } }
+        if (seen (0, 800, kW, 20)) { text (g, h.status, R (10, 801, 560, 17), plex (11), col (T().text2)); text (g, "AUDIO SUMMONER", R (540, 801, 200, 17), fell (12), col (T().muted), Just::centred); text (g, "1280 x 820, " + Str (juce::roundToInt (h.p.uiScale * 100)) + " %", R (1100, 801, 170, 17), plex (11), col (T().muted), Just::centredRight); }
     }
     void Window::paintOverChildren (G& g)
     {
+        if (! old.isNull()) if (const float f = (float) (Host::nowMs() - oldAt) / 120; f < 1) { g.setOpacity (1 - juce::jmax (0.0f, f)); g.drawImage (old, R (0, 48, (float) kW, 750)); g.setOpacity (1); }      // the page just left fades over the new one
+        spent += Host::nowMs() - began; if (++frames >= 30) { const double mean = spent / frames; if (mean > 10) h.slow = true; else if (mean < 4) h.slow = false; spent = 0; frames = 0; }      // over 10 ms a frame for a second: the displays go to half their rate
         if (h.dragSrc <= 0) return; const Col k = srcCol (h.dragSrc); if (h.dragDest >= 0 && h.dragOver != nullptr) { auto* o = h.dragOver.getComponent(); auto b = getLocalArea (o, o->getLocalBounds()).toFloat(); if (auto* kn = dynamic_cast<Knob*> (o)) b = R (2 * kn->rad + 18, 2 * kn->rad + 18).withCentre (getLocalPoint (o, kn->mid())); juce::Path p, d; if (dynamic_cast<Knob*> (o) != nullptr) p.addEllipse (b); else if (b.getWidth() < 250) p = cut (b.expanded (2), 3); const float l[] = { 5, 4 }; juce::PathStrokeType (1.6f).createDashedStroke (d, p, l, 2); g.setColour (k); g.fillPath (d); }
          const R r (h.dragAt.x + 10, h.dragAt.y - 10, 66, 20); halo (g, h.dragAt, 14, k, 0.9f); g.setColour (col (T().panel)); g.fillPath (cut (r, 3)); g.setColour (k); g.strokePath (cut (r, 3), juce::PathStrokeType (1.2f)); text (g, (h.dragMinus ? "- " : "") + srcName (h.dragSrc), r, plex (11.5f, 1), col (T().text), Just::centred);
     }
@@ -161,7 +172,14 @@ namespace cnc::ui
     void openEnginePicker (Host& h, juce::Component&, int layer) { if (auto* w = dynamic_cast<Window*> (h.root)) { w->picker = std::make_unique<EnginePicker> (h, layer); w->addAndMakeVisible (*w->picker); w->picker->grabKeyboardFocus(); } }
 
     //========================================================================== the host's window
-    Editor::Editor (ConclaveProcessor& p) : juce::AudioProcessorEditor (&p), pr (p), w (std::make_unique<Window> (p))
+    static ConclaveProcessor& dressed (ConclaveProcessor& p) { wear (savedLight()); return p; }
+    void Editor::theme (bool light) { saveLight (light); wear (light); rebuild(); }
+    void Editor::rebuild()                                                                  // a new window in the theme worn now, with the same page and tabs open
+    {
+        const int pg = w->h.page, l = w->h.layer, t = w->h.tie, row = w->h.row, touched = w->h.touched; std::vector<int> open; for (auto& q : w->page) for (auto& c : q->parts) if (auto* z = dynamic_cast<Panel*> (c.get())) open.push_back (z->cur);
+        w.reset(); w = std::make_unique<Window> (pr); addAndMakeVisible (*w); auto& h = w->h; h.look (l, t); h.row = row; h.touched = touched; size_t i = 0; for (auto& q : w->page) { for (auto& c : q->parts) if (auto* z = dynamic_cast<Panel*> (c.get()); z != nullptr && i < open.size()) { z->cur = open[i++]; if (z->onTab) z->onTab (z->cur); } } w->go (pg); if (pg == 0) w->page[0]->make(); resized();
+    }
+    Editor::Editor (ConclaveProcessor& p) : juce::AudioProcessorEditor (&p), pr (p), w (std::make_unique<Window> (dressed (p)))
     {
         const float s = juce::jlimit (0.75f, 2.0f, p.uiScale); addAndMakeVisible (*w); setResizable (true, true); setResizeLimits (Window::kW * 3 / 4, Window::kH * 3 / 4, Window::kW * 2, Window::kH * 2); if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) Window::kW / Window::kH); setSize (juce::roundToInt (Window::kW * s), juce::roundToInt (Window::kH * s)); ready = true; resized();
     }
