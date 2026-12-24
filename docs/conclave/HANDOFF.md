@@ -26,6 +26,7 @@ The pause commit holds three unfinished jobs. The engine headers compile togethe
 | Presets, second 80 | started 2026-12-24 | magic, ambiences, risers and falls, textures, 6 interface, drones, pads, basses, keys and plucks |
 | Living displays (`ConclaveLight.*`) | step one started 2026-12-24: SPIRITS and TIES | the owner found the displays flat and sent references; show step one, then do CRYPT, FORCES, RITES, GRIMOIRE |
 | Owner's note on the presets | "a lot of the presets are missing an analog feel" | second 80: being made with it; then revise the first 80 (41 % of their layers are Legion, Drift is used in 3 lines) and fix what the engine itself lacks |
+| The new look | agreed with the owner; build after step one of the displays, SPIRITS first | "The new look" in `docs/CONCLAVE.md`; old-style lettering stays for the titles |
 | Flight, the motion page | to build after step one of the displays (it uses `ConclaveLight`) | the owner's idea; "Flight" in `docs/CONCLAVE.md` |
 | For the final QA | matrix routes to the settings of Random and Steps do nothing; Drive's match level is off on peaky sounds; preset descriptions are not shown on any page; 16-note CPU | |
 `window-build/` holds the scripts that build and draw the window; their paths point at the old scratch folder.

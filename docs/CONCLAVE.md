@@ -128,6 +128,18 @@ Conclave is a sound design tool first. In 1.0:
   silence trimmed, loudness matched, short fades, named `<name>_01.wav`, 24 bit, previewed one by one, re-rolled one by one, dragged out together. A seed repeats exactly.
 - As built: Similar, Cross, Randomise and Save are tabs in GRIMOIRE's right panel, Variations in its middle one; Capture and Render open from the header menu. Renders are not
   normalised unless asked; dragged files stay in Documents/Conclave/Renders. Files: `ConclaveVary.h`, `ConclaveRender.*`; tests `vary_test`, `render_test`.
+- **The new look** (the owner's concept of 2026-12-24, `docs/conclave/pictures/owner-concept.webp`; agreed by them). It replaces older rules of "The look" where they differ. Both themes: the concept is
+  the direction for light, a near-black version of it for dark.
+  1. One accent marks what is selected: page, layer, dial in use. Nothing else uses it, and it is not a layer colour.
+  2. Every display has one title line inside it: its name left, its live value right. It replaces the scattered small labels.
+  3. Numbers in a monospaced font (IBM Plex Mono, OFL).
+  4. Tabs sit as segments in a tray, not as folder tabs.
+  5. Wider gaps, fewer borders, room around dials.
+  6. Solid dials with one bold pointer, and a thin ring for the modulation range and its live position.
+  7. Envelope, LFO and steps show a one-line summary and open to their full dials when clicked.
+  8. Macros are a slim strip.
+  Kept from before: a colour of its own for every layer, mute, solo and meters on the layer cards, a large ties circle that can be dragged on, and the old-style lettering for the Conclave name and the
+  page titles only. SPIRITS first, shown to the owner, then the other pages.
 - **Flight: the motion page** (the owner's own idea, 2026-12-24, from two screenshots of a whoosh tool; our look, not a copy). It becomes the first tab of RITES, before Gesture.
   - *Draw how it passes you*: a large view of the room from above, you in the middle, FRONT, BEHIND, LEFT, RIGHT on its edges. One stroke of the mouse is the flight; its shape and the speed of
     the hand are both kept. Draw again to replace it. Points can be moved, added and deleted afterwards. A field of fine dots fills the room and is combed and lit by the sound as it passes
