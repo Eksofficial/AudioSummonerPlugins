@@ -28,7 +28,8 @@ namespace cnc
         struct Head { int lane = -1, arg = 0; long long from = 0; double t = 0, len = 1, grid = 1; };
         std::vector<float> mem[8]; int len = 0; long long w = 0; double sr = 48000; Head a, b; float x = 1, step = 1, lp[8] {}; bool used = false;
         void prepare (double rate) { sr = rate; len = (int) (5 * sr); for (auto& m : mem) m.assign ((size_t) len, 0.0f); reset(); }
-        void reset() { for (auto& m : mem) std::fill (m.begin(), m.end(), 0.0f); w = 0; a = b = Head {}; x = 1; for (auto& l : lp) l = 0; used = false; }
+        void reset() { w = 0;      // the ring keeps its old sound, but at() reads nothing from before w = 0: wiping 5 s of 8 channels took 1 to 5 ms
+            a = b = Head {}; x = 1; for (auto& l : lp) l = 0; used = false; }
         float at (int c, double p) const
         {
             if (p < 0 || p > (double) (w - 1) || p < (double) (w - len + 2)) return 0;
@@ -78,6 +79,7 @@ namespace cnc
                     x = 0; step = 1.0f / (float) std::max (0.002 * sr, st.get (glob (uStutFade)) * 0.001 * sr); used = true; ++e;
                 }
                 float live[8], y[8], z[8]; for (int c = 0; c < nch; ++c) { live[c] = ch[c][i]; mem[c][(size_t) (w % len)] = live[c]; }
+                for (int c = nch; c < 8; ++c) mem[c][(size_t) (w % len)] = 0;
                 ++w;
                 if (! used) continue;
                 read (a, live, y, nch, stop);
@@ -357,8 +359,8 @@ namespace cnc
                 startNote (e.note, ch, vel, e.layerMask, e.offset, g, true); return;
             }
             if (evSlot < 0 && e.slide) if (auto* v = current()) if (v->held) { v->moveTo (e.note, g, ch); lastPitch = (float) e.note; return; }
-            if ((int) (st.get (glob (uSameNote)) + 0.5f) == 0) for (auto& v : voices) if (v.active && ! v.ghost && v.note == e.note && v.ch == ch && (v.mask & e.layerMask)) v.steal (sr);
-            startNote (e.note, ch, vel, e.layerMask, e.offset, g, evSlot >= 0 && mode > 0);
+            if (! evAgain && (int) (st.get (glob (uSameNote)) + 0.5f) == 0) for (auto& v : voices) if (v.active && ! v.ghost && v.note == e.note && v.ch == ch && (v.mask & e.layerMask)) v.steal (sr);
+            startNote (e.note, ch, vel, e.layerMask, e.offset, g, evSlot >= 0 && mode > 0 && ! evAgain);      // a loop's next turn starts beside the last one, which rings on
         }
         void forget (int note, int ch) { for (int i = 0; i < nHeld; ++i) if (heldKeys[(size_t) i].note == note && heldKeys[(size_t) i].ch == ch) { for (int j = i; j + 1 < nHeld; ++j) heldKeys[(size_t) j] = heldKeys[(size_t) j + 1]; --nHeld; return; } }
         Voice* current() { Voice* b = nullptr; for (auto& v : voices) if (v.active && ! v.ghost && (b == nullptr || v.born > b->born)) b = &v; return b; }
@@ -401,13 +403,13 @@ namespace cnc
             f->tieShown = std::max (0, std::min (kTies - 1, shownTie.load (std::memory_order_relaxed)));
             f->gest = evSlot; f->start (s, note, ch, vel, mask, sd, at, lastPitch, glide, spreadSide); f->born = ++order; s.newest = f->index; lastPitch = (float) note;
         }
-        int evAt = 0, evSlot = -1; bool evCut = false; Gestures gestures;
+        int evAt = 0, evSlot = -1; bool evCut = false, evAgain = false; Gestures gestures;
 
         //---------------------------------------------------------------- 32 samples
         void block()
         {
             const auto t0 = std::chrono::steady_clock::now();
-            take(); const State& st = *s.st; if (gestures.takeClear()) { killAll(); s.clear(); fx.seed (seed); fx.reset(); stutter.reset(); }
+            take(); const State& st = *s.st; if (const int c = gestures.takeClear()) { if (c == 1) { killAll(); s.clear(); stutter.reset(); } else { fx.seed (seed); fx.reset(); } }      // the output is shut: in two blocks, to spread the load
             hostBlock = hostNow; s.host = hostBlock.data(); s.surround = ! spatial.stereo();
             for (int l = 0; l < kLayers; ++l) box->unison[(size_t) l].store ((int) (hostBlock[(size_t) layerP (l, lUniVoices)] + 0.5f), std::memory_order_relaxed);
             {   // Live quality is the engines' (fixed in prepare); the drive and the filters have their own, and a render its own for all
@@ -440,7 +442,7 @@ namespace cnc
             if (any || ng > 0)
                 for (int at = 0; at < kBlock; ++at)
                 {
-                    evAt = at; while (e < ng && ge[e].o.offset <= at) { const auto& g = ge[e++]; if (g.o.type == 1 || g.o.type == 2) fx.note (g.o.note, g.o.type == 1); evSlot = g.slot; evCut = g.cut; handle (g.o); }
+                    evAt = at; while (e < ng && ge[e].o.offset <= at) { const auto& g = ge[e++]; if (g.o.type == 1 || g.o.type == 2) fx.note (g.o.note, g.o.type == 1); evSlot = g.slot; evCut = g.cut; evAgain = g.again; handle (g.o); }
                     for (auto& v : voices) if (v.active && v.phase == at) { v.render (s); }
                 }
             for (auto& v : voices) if (v.active) for (const auto& y : v.layer) insidePeak = std::max (insidePeak, y.level);
@@ -463,7 +465,7 @@ namespace cnc
 
             // ---- main and the limiter
             const float mdb = hostMod[(size_t) pMain], mt = mdb <= -59.95f ? 0.0f : dbGain (mdb); if (mainG < 0) mainG = mt;
-            const float* gate = gestures.gate();
+            const float* gate = gestures.gate();      // the end of a gesture: for the synth only. Conclave FX must add its live input after this gain, or keep it out of buf and dir, never through it
             const float m1 = mainG + (mt - mainG) * 0.2f; limiter.setCeiling (dbGain (std::min (0.0f, hostMod[(size_t) pCeiling])));
             for (int i = 0; i < kBlock; ++i)
             {

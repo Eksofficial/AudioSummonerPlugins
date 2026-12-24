@@ -27,7 +27,7 @@ struct Rig   // stands in for the engine: voices that play a constant, each on i
         std::vector<Players::Out> in; in.reserve (400); Gestures::Ev out[Gestures::kEvents]; gate.reserve ((size_t) until + 64); sum.resize ((size_t) until + 128); semis.resize ((size_t) until + 128);
         while (t < until)
         {
-            in.clear(); if (g->takeClear()) { clears.push_back ((int) t); v.clear(); } if (f) f (*this, in);
+            in.clear(); if (const int c = g->takeClear()) { clears.push_back (c); v.clear(); } if (f) f (*this, in);
             const long before = allocs; const int n = g->block (s, in.data(), (int) in.size(), out); int last = 0;
             for (int i = 0; i < n; ++i) { const auto& e = out[i]; yes ("in order", e.o.offset >= last && e.o.offset < 32); last = e.o.offset; ev.push_back ({ t + e.o.offset, e.o.type, e.o.note, e.slot, e.cut }); if (e.o.type == 1) v.push_back ({ e.slot, e.o.offset, t + e.o.offset }); }
             const float* q = g->gate(); for (int i = 0; i < 32; ++i) gate.push_back (q ? q[i] : 1.0f);
@@ -49,7 +49,7 @@ int main()
         r.run (e + 5000, [&] (Rig& q, auto& in) { if (q.t == 320) in.push_back (on (64, at)); if (q.t == 960) in.push_back (off (64, 5)); });
         yes ("one on, one off", r.count (1) == 1 && r.count (2) == 1, r.count (2)); near ("starts on the sample", r.ev[0].t, 320 + at, 0); near ("ends on the sample", r.ev.back().t, e, 0); yes ("cut", r.ev.back().cut);
         bool z = true; for (size_t i = (size_t) e; i < r.gate.size(); ++i) z = z && r.gate[i] == 0 && r.sum[i] == 0; yes ("silent from the end on", z, sec); const size_t f = (size_t) std::lround (0.005 * sr);
-        yes ("whole until 5 ms before", r.gate[(size_t) e - f - 2] == 1 && r.sum[(size_t) e - f - 2] == 1); yes ("the fades are smooth", step (r.gate, 330 + (size_t) at, (size_t) e + 100) < 1.7f / (float) f && step (r.sum, 330 + (size_t) at, (size_t) e + 100) < 1.7f / (float) f); yes ("emptied once", r.clears.size() == 1);
+        yes ("whole until 5 ms before", r.gate[(size_t) e - f - 2] == 1 && r.sum[(size_t) e - f - 2] == 1); yes ("the fades are smooth", step (r.gate, 330 + (size_t) at, (size_t) e + 100) < 1.7f / (float) f && step (r.sum, 330 + (size_t) at, (size_t) e + 100) < 1.7f / (float) f); yes ("emptied once, in two steps", r.clears.size() == 2 && r.clears[0] == 1 && r.clears[1] == 2);
     }
     {   // curves
         Rig r; auto& g = r.s.gesture; g.seconds = 1; g.pitchRange = 12; draw (g.pitch, { { 0, 0.5f }, { 1, 1 } }); draw (g.level, { { 0, 1 }, { 0.5f, 0.5f }, { 0.5f, 0 }, { 0.75f, 0 }, { 0.75f, 1 } }); draw (g.lane[2], { { 0, 0 }, { 1, 1 } });
@@ -58,7 +58,8 @@ int main()
     }
     {   // loop and hold
         Rig r; auto& g = r.s.gesture; g.ends = 1; g.seconds = 0.1f; draw (g.pitch, { { 0, 0 }, { 1, 1 } }); draw (g.level, { { 0, 1 }, { 1, 0 } }); r.run (40000, [&] (Rig& q, auto& in) { if (q.t == 0) in.push_back (on (60, 0)); if (q.t == 9600) q.s.gesture.seconds = 0.2f; if (q.t == 32000) in.push_back (off (60, 7)); });
-        near ("loop: held until the key goes", r.ev.back().t, 32007, 0); yes ("loop: one note", r.count (1) == 1 && r.count (2) == 1); near ("loop: second time round", r.semis[4800 + 2400], 0, 0.1); near ("loop: the new length counts next time round", r.semis[14400 + 4800], 0, 0.1); yes ("loop: no click going round", step (r.sum, 0, 32000) < 0.009f, step (r.sum, 0, 32000)); yes ("loop: no gate", *std::min_element (r.gate.begin(), r.gate.end()) == 1);
+        const long at[5] = { 0, 4800, 9600, 19200, 28800 }; int k = 0; bool pairs = true; for (size_t i = 0; i < r.ev.size(); ++i) { const auto& e = r.ev[i]; if (e.type == 1 && k < 5) near ("loop: struck at each turn, the new length from the next one", (double) e.t, (double) at[k++], 0); if (e.type == 1 && i > 0) pairs = pairs && r.ev[i - 1].type == 2 && r.ev[i - 1].t == e.t && r.ev[i - 1].slot != e.slot && ! r.ev[i - 1].cut; }
+        yes ("loop: turns", r.count (1) == 5 && r.count (2) == 5, r.count (1)); yes ("loop: the old one is let go as the new one starts", pairs); near ("loop: held until the key goes", (double) r.ev.back().t, 32007, 0); near ("loop: each turn from the start", r.semis[4800 + 2400], 0, 0.1); near ("loop: longer turn", r.semis[9600 + 4800], 0, 0.1); near ("loop: the old one waits at its end", r.sum[4800], 1, 0.01); yes ("loop: no gate", *std::min_element (r.gate.begin(), r.gate.end()) == 1);
         Rig h; h.s.gesture.ends = 2; h.s.gesture.seconds = 0.1f; draw (h.s.gesture.pitch, { { 0, 0.5f }, { 1, 1 } }); h.run (30000, [&] (Rig& q, auto& in) { if (q.t == 0) in.push_back (on (60, 0)); if (q.t == 20000) in.push_back (off (60, 3)); }); near ("hold: waits at the end", h.semis[15000], 12, 1e-6); near ("hold: until released", h.ev.back().t, 20003, 0); yes ("hold: not cut", ! h.ev.back().cut);
     }
     {   // two keys: the first ends alone, the last shuts the output
