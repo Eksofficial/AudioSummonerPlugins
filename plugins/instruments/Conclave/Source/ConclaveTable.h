@@ -86,7 +86,7 @@ namespace cnc
                 c (i + "s", N + "Sustain", 0, 100, 50, "%"); c (i + "r", N + "Release", 0.001f, 30, 0.4f, "s", 3, 1); c (i + "curve", N + "Curve", -100, 100, 30, "", 0); c (i + "vel", N + "Velocity", 0, 100, 0, "%");
             }
             for (int f = 1; f <= 6; ++f) { const auto i = "lfo" + n (f) + "_"; const auto N = "LFO " + n (f) + " "; c (i + "rate", N + "Rate", 0.01f, 50, 1, "Hz", 2, 1.5f); c (i + "depth", N + "Depth", 0, 100, 100, "%"); }
-            c ("main", "Main", -60, 12, 0, "dB", 1, -8); c ("ceiling", "Ceiling", -24, 0, -0.3f, "dB", 1);
+            c ("main", "Main", -60, 12, 0, "dB", 1, -8); c ("ceiling", "Ceiling", -24, 0, -1.2f, "dB", 1);
             for (int k = 1; k <= kTies; ++k) { const auto i = "t" + n2 (k) + "_"; const auto N = "Tie " + n (k) + " "; b (i + "on", N + "On", false); c (i + "amount", N + "Amount", -100, 100, 50, "%"); c (i + "tone", N + "Tone", 100, 18000, 18000, "Hz", 0, 1400); c (i + "dial3", N + "Dial 3", 0, 1, 0.5f, "", 3); }
             for (int r = 1; r <= kRows; ++r) c ("m" + n2 (r) + "_amount", "Matrix " + n (r) + " amount", -100, 100, 0, "%");
 #if CONCLAVE_FX

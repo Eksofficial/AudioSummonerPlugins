@@ -22,7 +22,10 @@ The pause commit holds three unfinished jobs. The engine headers compile togethe
 | Eleventh engine (Legion, 40 models) | done, tests pass; notices in `Source/legion/NOTICE.txt` | the manual must list the authors; uneven levels: Byte music, Droplets, Talker, Brass; `Source/legion/` has two hand edits, do not generate it again |
 | Similar, Cross, Randomise, variation sets, render, capture, slices to layers | done; vary_test, render_test, state_test pass | Cross lacks Swap; Steps lanes do not drag as MIDI; measure Similar with all presets; not checked: dragging into a host, folder chooser, slices over keys, AIFF and FLAC output |
 | Surround panel, Conclave FX | done; surround_test, input_test 1 to 5 and the older tests pass | run core_test alone: one timing check fails on a busy machine. Not tried: quad, 5.0 and mono on FX; ConclaveFX/plugin.cmake compiled through CMake; contrast of the Input colour |
-| 160 factory presets | started 2026-12-24, in two halves | then independent QA, manual, registration, main and the one build |
+| Presets, first 80 (impacts, whooshes, creatures, machines, weapons, 6 interface) | done, presets_test has no flags | least sure: Pressure Burst, Thunder Step, Wet Blow, Coffin Lid, Blade Pass, Tide Mill, Small Devil, Hungry Door, Bone Launcher, Ember Drake; the format is explained at the top of `ConclavePresets.h` |
+| Presets, second 80 | started 2026-12-24 | magic, ambiences, risers and falls, textures, 6 interface, drones, pads, basses, keys and plucks |
+| Living displays (`ConclaveLight.*`) | step one started 2026-12-24: SPIRITS and TIES | the owner found the displays flat and sent references; show step one, then do CRYPT, FORCES, RITES, GRIMOIRE |
+| For the final QA | matrix routes to the settings of Random and Steps do nothing; Drive's match level is off on peaky sounds; preset descriptions are not shown on any page; 16-note CPU | |
 `window-build/` holds the scripts that build and draw the window; their paths point at the old scratch folder.
 The owner trusts our judgment on layout, and wants pictures of the fixes. Then: the eleventh engine, Similar, Cross, Randomise, variation sets, slicing controls, surround, Conclave FX, presets, QA, manual.
 

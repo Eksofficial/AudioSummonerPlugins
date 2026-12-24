@@ -1,5 +1,6 @@
 #include "ConclaveProcessor.h"
 #include "ConclaveEditor.h"
+#include "ConclavePresets.h"
 
 using namespace cnc;
 using Lock = juce::ScopedLock;
@@ -148,7 +149,30 @@ void ConclaveProcessor::setStateInformation (const void* data, int size)
 }
 
 //============================================================================== presets
-const ConclaveProcessor::About* ConclaveProcessor::aboutOf (int index) const { if (! isUserPreset (index)) return nullptr; const auto n = presetName (index); for (const auto& a : about) if (a.name == n) return &a; return nullptr; }
+namespace
+{
+    struct Factory      // Plain, then every preset of ConclavePresets.h, read once
+    {
+        std::vector<std::unique_ptr<factory::Preset>> read; std::vector<sk::Preset> list { { "Plain", {} } };
+        Factory()
+        {
+            const int n = factory::count(); read.reserve ((size_t) n); list.reserve ((size_t) n + 1);
+            for (int i = 0; i < n; ++i)
+            {
+                auto p = factory::read (i); jassert (p != nullptr && p->errors.empty());      // tests/presets_test.cpp names what is misspelt
+                sk::Preset q { p->name.c_str(), {} }; for (int c = 0; c < kNumParams; ++c) if (p->host[(size_t) c] != ConclaveTraits::params()[c].def) q.values.push_back ({ c, p->host[(size_t) c] });
+                read.push_back (std::move (p)); list.push_back (std::move (q));
+            }
+        }
+        static const Factory& get() { static const Factory f; return f; }
+    };
+}
+const std::vector<sk::Preset>& ConclaveTraits::presets() { return Factory::get().list; }
+
+const ConclaveProcessor::About* ConclaveProcessor::aboutOf (int index) const
+{
+    static const std::vector<About> made = [] { std::vector<About> o; for (const auto& p : Factory::get().read) { About a; a.name = Str::fromUTF8 (p->name.c_str()); a.description = Str::fromUTF8 (p->about.c_str()); a.tags = words (text::getWords (p->st.tags)); a.type = p->kind; a.text = words (text::write (p->st, false)); o.push_back (std::move (a)); } return o; }();
+    if (! isUserPreset (index)) return juce::isPositiveAndBelow (index - 1, (int) made.size()) ? &made[(size_t) index - 1] : nullptr; const auto n = presetName (index); for (const auto& a : about) if (a.name == n) return &a; return nullptr; }
 void ConclaveProcessor::readAbout()       // from the head of each file: the sounds stand behind it
 {
     about.clear(); ++aboutGen;
@@ -164,7 +188,7 @@ void ConclaveProcessor::refreshUserPresets() { Base::refreshUserPresets(); readA
 void ConclaveProcessor::applyPreset (int index)
 {
     if (! juce::isPositiveAndBelow (index, numPresets())) return; const Lock sl (guard); close(); open(); auto s = std::make_unique<State>();
-    if (const auto* a = aboutOf (index)) { if (a->text.isNotEmpty() && ! text::read (a->text.toStdString(), *s)) say (a->name + " is damaged: only its dials could be read."); if (auto xml = juce::parseXML (a->file)) store.load (*xml); }
+    if (const auto* a = aboutOf (index)) { if (a->text.isNotEmpty() && ! text::read (a->text.toStdString(), *s)) say (a->name + " is damaged: only its dials could be read."); if (isUserPreset (index)) if (auto xml = juce::parseXML (a->file)) store.load (*xml); }
     text::keepSetup (st, *s); step.touched.set(); Base::applyPreset (index); st = *s; changed(); ++gen; close();
 }
 bool ConclaveProcessor::saveUserPreset (const Str& name)
@@ -179,7 +203,7 @@ bool ConclaveProcessor::saveUserPreset (const Str& name)
 bool ConclaveProcessor::deleteUserPreset (int index) { const Lock sl (guard); return Base::deleteUserPreset (index); }
 bool ConclaveProcessor::renameUserPreset (int index, const Str& name)
 {
-    const Lock sl (guard); const auto* a = aboutOf (index); const auto clean = name.trim(); const auto legal = juce::File::createLegalFileName (clean); if (a == nullptr || clean.isEmpty() || legal.isEmpty()) return false; if (clean == a->name) return true;
+    const Lock sl (guard); const auto* a = aboutOf (index); const auto clean = name.trim(); const auto legal = juce::File::createLegalFileName (clean); if (a == nullptr || ! isUserPreset (index) || clean.isEmpty() || legal.isEmpty()) return false; if (clean == a->name) return true;
     const auto old = a->file, to = userPresetFolder().getChildFile (legal + kExt); if (userPresetExists (clean) || (to.existsAsFile() && to != old)) { say ("There is already a preset called " + clean + "."); return false; }
     auto xml = juce::parseXML (old); if (xml == nullptr) return false; const bool now = getPresetIndex() == index; xml->setAttribute ("name", clean); if (now && ! Base::saveUserPreset (clean)) return false;   // the kit's own way to call another preset the present one; the file is written over at once
     if (! xml->writeTo (to)) return false; if (to != old) old.deleteFile(); refreshUserPresets(); return true;
@@ -243,7 +267,8 @@ bool ConclaveProcessor::presetSound (int index, vary::Sound& o, bool& waiting, i
 {
     auto& lend = lent[(size_t) use]; int& whose = lentFor[(size_t) use];
     const bool waiting_ = std::exchange (waiting, false); if (! juce::isPositiveAndBelow (index, numPresets())) return false; const Lock sl (guard); if (waiting_ && whose == index && lend != nullptr) { o.st = *lend; o.lib = libOf (o.st, waiting); return true; }      // asked again: the dials are in o already
-    o = vary::plain(); lend = nullptr; whose = -1; const auto* a = aboutOf (index); if (a == nullptr) { const auto v = sk::presetValues (ConclaveTraits::presets()[(size_t) index], ConclaveTraits::params(), kNumParams); for (int i = 0; i < kNumParams; ++i) o.host[(size_t) i] = v[(size_t) i]; return true; }
+    o = vary::plain(); lend = nullptr; whose = -1; const auto* a = aboutOf (index); if (! isUserPreset (index)) { const auto v = sk::presetValues (ConclaveTraits::presets()[(size_t) index], ConclaveTraits::params(), kNumParams); for (int i = 0; i < kNumParams; ++i) o.host[(size_t) i] = v[(size_t) i]; if (a != nullptr) text::read (a->text.toStdString(), o.st); return true; }
+    if (a == nullptr) return false;
     auto xml = juce::parseXML (a->file); if (xml == nullptr) return false; for (auto* e : xml->getChildWithTagNameIterator ("Param")) if (auto i = text::ids().find (e->getStringAttribute ("id").toStdString()); i != text::ids().end() && i->second < kNumParams) o.host[(size_t) i->second] = text::cleanValue (i->second, (float) e->getDoubleAttribute ("value"));
     if (a->text.isNotEmpty()) text::read (a->text.toStdString(), o.st); store.load (*xml); lend = std::make_shared<const State> (o.st); whose = index; o.lib = libOf (o.st, waiting); return true;
 }

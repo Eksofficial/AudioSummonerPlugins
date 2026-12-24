@@ -124,12 +124,28 @@ static void sizeTests()
 
 static void presetTests()
 {
-    juce::WavAudioFormat wf; const auto f = wav ("preset.wav", 200, 1, 24, wf); P p; p.prepareToPlay (48000, 512); check (p.getPresetIndex() == 0 && p.presetName (0) == "Plain" && ! p.presetIsEdited(), "Plain is there and unchanged"); engineOn (p, 0, eWitness); p.importSounds ({ f.getFullPathName() }, 0); until ([&] { return p.sound (0) != nullptr; });
+    juce::WavAudioFormat wf; const auto f = wav ("preset.wav", 200, 1, 24, wf); P p; const int F = p.numFactoryPresets(); p.prepareToPlay (48000, 512); check (p.getPresetIndex() == 0 && p.presetName (0) == "Plain" && ! p.presetIsEdited(), "Plain is there and unchanged"); engineOn (p, 0, eWitness); p.importSounds ({ f.getFullPathName() }, 0); until ([&] { return p.sound (0) != nullptr; });
     p.edit ([] (State& s) { text::setWords (s.macroName[2], "Gr\xc3\xb6\xc3\x9f" "e; <x>"); text::setWords (s.tags, "dark, \"slow\" > fast"); text::setWords (s.author, "Me & you"); s.presetType = 4; s.tie[0] = { 0, 1, tRing }; s.set (glob (uMpe), 1); s.learn[0] = { 20, 0, (std::int16_t) pMain, 0, 1 }; }); p.change (pMain, -17.3f); p.settle(); check (p.presetIsEdited(), "a changed sound counts as changed");
-    const auto t = p.soundText (false); check (p.saveUserPreset ("My <sound>") && p.numPresets() == 2 && ! p.presetIsEdited() && p.getPresetIndex() == 1, "saved, and now unchanged"); check (p.presetType (1) == 4 && p.presetTags (1) == "dark, \"slow\" > fast" && p.presetAuthor (1) == "Me & you", "type, tags and author are listed"); f.deleteFile();
+    const auto t = p.soundText (false); check (p.saveUserPreset ("My <sound>") && p.numPresets() == F + 1 && ! p.presetIsEdited() && p.getPresetIndex() == F, "saved, and now unchanged"); check (p.presetType (F) == 4 && p.presetTags (F) == "dark, \"slow\" > fast" && p.presetAuthor (F) == "Me & you", "type, tags and author are listed"); f.deleteFile();
     p.applyPreset (0); check (p.state().sound[0] == 0 && p.state().get (glob (uMpe)) == 1 && p.state().learn[0].cc == 20 && ! p.presetIsEdited(), "Plain: a clean sound, the set-up stays"); p.undo(); check (p.soundText (false) == t, "loading a preset is one step of undo");
-    { P q; q.prepareToPlay (48000, 512); q.applyPreset (1); until ([&] { return q.sound (0) != nullptr; }); check (q.soundText (false) == t && q.sound (0) != nullptr && q.sound (0)->L == p.sound (0)->L && q.state().get (glob (uMpe)) == 0 && ! q.presetIsEdited(), "the preset in another instance: ties, names and its sound, not the set-up");
-        check (q.renameUserPreset (1, "Other") && q.presetName (1) == "Other" && q.getPresetIndex() == 1 && q.userPresetExists ("Other") && ! q.userPresetExists ("My <sound>") && ! q.presetIsEdited(), "rename"); check (q.deleteUserPreset (1) && q.numPresets() == 1, "delete"); }
+    { P q; q.prepareToPlay (48000, 512); q.applyPreset (F); until ([&] { return q.sound (0) != nullptr; }); check (q.soundText (false) == t && q.sound (0) != nullptr && q.sound (0)->L == p.sound (0)->L && q.state().get (glob (uMpe)) == 0 && ! q.presetIsEdited(), "the preset in another instance: ties, names and its sound, not the set-up");
+        check (q.renameUserPreset (F, "Other") && q.presetName (F) == "Other" && q.getPresetIndex() == F && q.userPresetExists ("Other") && ! q.userPresetExists ("My <sound>") && ! q.presetIsEdited(), "rename"); check (q.deleteUserPreset (F) && q.numPresets() == F, "delete"); }
+    const auto same = [] (const std::string& a, const std::string& b)       // the kit keeps a dial as 0..1, so its last digit may differ
+    {
+        State s[2]; vary::Sound h[2] { vary::plain(), vary::plain() }; if (! text::read (a, s[0], h[0].host.data()) || ! text::read (b, s[1], h[1].host.data()) || text::write (s[0], false) != text::write (s[1], false)) return false;
+        for (int i = 0; i < kNumParams; ++i) { const auto& c = control (i); if (std::fabs (h[0].host[(size_t) i] - h[1].host[(size_t) i]) > 1.0e-5f * (c.hi - c.lo)) return false; } return true;
+    };
+    P q; q.prepareToPlay (48000, 512); int bad = 0; juce::MemoryBlock m; bool w = false;       // each factory preset: loads unchanged, is what its text says, comes back from a project and from a preset of one's own, and can be lent
+    for (int i = 1; i < F; ++i)
+    {
+        p.applyPreset (i); const auto x = p.soundText (false); const auto r = factory::read (i - 1); vary::Sound o;
+        const bool plain = ! p.presetIsEdited() && p.presetType (i) == r->kind && p.presetDescription (i).isNotEmpty() && same (x, text::write (r->st, false, r->host.data()));
+        p.getStateInformation (m); q.setStateInformation (m.getData(), (int) m.getSize()); const bool project = same (q.soundText (false), x) && q.getPresetIndex() == i && ! q.presetIsEdited();
+        const bool lent = q.presetSound (i, o, w) && same (text::write (o.st, false, o.host.data()), x);
+        bool own = true; if (i % 8 == 1) { own = p.saveUserPreset ("Copy") && same (p.soundText (false), x); q.refreshUserPresets(); q.applyPreset (F); own = own && same (q.soundText (false), x) && ! p.renameUserPreset (i, "No") && p.deleteUserPreset (F); q.refreshUserPresets(); }
+        if (! (plain && project && lent && own)) { ++bad; std::printf ("   %s: loaded %d, project %d, lent %d, saved %d\n", r->name.c_str(), plain, project, lent, own); }
+    }
+    std::printf ("   %d factory presets\n", F - 1); check (bad == 0 && F > 1, "every factory preset loads, saves and reloads the same");
 }
 
 static void learnTests()

@@ -31,7 +31,7 @@ struct ConclaveTraits
     static constexpr float kDefaultUiScale = 1.0f;
     static constexpr int kNumParams = cnc::kNumParams, kCeilingParam = cnc::pCeiling;
     static const sk::ParamInfo* params() { return cnc::controls(); }
-    static const std::vector<sk::Preset>& presets() { static const std::vector<sk::Preset> p { { "Plain", {} } }; return p; }
+    static const std::vector<sk::Preset>& presets();      // Plain, then the factory presets of ConclavePresets.h
     static const char* name() { return cnc::kFxBuild ? "ConclaveFX" : "Conclave"; }
     static const char* oldName() { return cnc::kFxBuild ? "Conclave" : "ConclaveFX"; }      // the other of the two: each opens the other's projects and presets. What only the effect has is skipped by the instrument
     static double tailSeconds() { return 30.0; }
@@ -81,6 +81,7 @@ public:
     bool presetIsEdited() const override;
     bool userPresetExists (const Str& name) const { for (const auto& m : about) if (m.name == name.trim()) return true; return false; }
     int presetType (int index) const { const auto* a = aboutOf (index); return a != nullptr ? a->type : -1; }
+    Str presetDescription (int index) const { const auto* a = aboutOf (index); return a != nullptr ? a->description : Str(); }      // one or two sentences; factory presets only
     Str presetTags (int index) const { const auto* a = aboutOf (index); return a != nullptr ? a->tags : Str(); }
     Str presetAuthor (int index) const { const auto* a = aboutOf (index); return a != nullptr ? a->author : Str(); }
 
@@ -143,7 +144,7 @@ private:
     using Values = std::array<float, cnc::kNumParams>; using Shared = std::shared_ptr<const cnc::State>;
     struct Step { std::vector<std::array<float, 3>> par; Shared from, to; int abFrom = 0, abTo = 0; juce::uint32 when = 0; bool quick = false; };   // par: index, before, after; quick: made without holding the mouse (wheel, arrows)
     struct Side { Shared st; Values par {}; };
-    struct About { Str name, tags, author, text; int type = -1; juce::File file; };
+    struct About { Str name, tags, author, text, description; int type = -1; juce::File file; };
     struct Cc { std::uint8_t cc, channel, value; };
 
     void timerCallback() override; void handleAsyncUpdate() override { service(); }
