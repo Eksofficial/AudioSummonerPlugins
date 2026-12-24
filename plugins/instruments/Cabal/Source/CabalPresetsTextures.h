@@ -1,0 +1,569 @@
+#pragma once
+// Cabal: factory presets, textures. How they are written: CabalPresets.h. Surfaces rather than places: they run for as long as the key is held.
+namespace cnc::factory
+{
+    inline const char* const kTextures[] = {
+R"(Rust Bloom
+Iron going soft: flakes lift, scrape and fall in slow patches. Try Flakes and Acid.
+metal, rust, scrape, slow, organic
+main 7.2
+layer Sheet: Strings / Bowed / Steel / Two / Apart 85, Speed 4, Force 80, Rosin 100, Size -5, Stiffness 80, Body mix 20, mix 0, level -5.5, amp 1 1 100 1.4, to f1, pan -25
+layer Flakes: Legion / Scrap metal, Object 60, Hardness 45, Damping 70, mix -3, level -7.8, octave 1, amp 0.001 1 100 0.6, to effects, pan 35
+layer Peel: Idol, Shape 1 3, Level 1 100, amp 0 0.3 0 0.02, loop, mute, key follow 0
+layer Plate: Iron / Plate / Steel / Hand / Rings on, Hardness 20, Decay 2.4, Damping 35, Size -9, Stretch 12, mix -4, level -5.0, amp 0.6 1 100 2, to f1
+layer Under: Idol, Shape 1 2, Level 1 60, Shape 2 1.4, Level 2 60, Tune 2 6.1, Noise 20, Colour 0.7, Drift 10, mix -5, level -6.3, octave -1, drive 7, amp 1.5 1 100 1.8, to f2
+tie Peel > Flakes strike 70, own 0, threshold -40, hold 30, before 6
+tie Sheet > Plate excite 90, own 0, after 16
+tie Under > Sheet ring 50, bias 35
+tie Flakes > Under duck 40, threshold -34, release 240
+random 1: rate 3.1, seed 311
+random 2: rate 0.44, seed 312, smooth 50
+route random 1 > Peel.level 26, both
+route random 1 > Peel.decay 14, both
+route random 1 > Flakes.Object 25, both
+route random 1 > Flakes.pan 70, both
+route random 2 > Sheet.Speed 28, both
+route random 2 > Sheet.semitone 18, both
+route random 2 > Sheet.level 9, both
+lfo 1: Sine, rate 0.063
+lfo 2: Sine, rate 0.109, phase 90
+route lfo 1 > f1.cutoff 13, both
+route lfo 2 > f2.cutoff 14, both
+route lfo 2 > Plate.Size 14, both
+route lfo 1 > Under.level 9, both
+filter 1: Comb minus, cutoff 520, reso 48, drive 5, mix 65
+filter 2: Ladder low-pass 24, cutoff 800, reso 30, drive 10
+set filter routing Parallel
+fx Reverb: Room, size 22, decay 1.2, mix 16
+hold 8
+set Drift 18, Analog 37, Voice spread 17
+fx Drive: Transformer, amount 4.2, bias 34
+fx EQ: High shelf 10666 -4.4 0.7
+macro Flakes: Flakes.level by 9, Peel.decay to 0.12
+macro Acid: f1.reso to 85, Under.drive to 14
+macro Ring: Plate.level by 11, Plate.Decay to 9, Under.level by -8
+macro Scrape: Sheet.level by 4, Sheet.Speed to 20
+macro Dig: Under.octave to -2, Under.level by 8
+macro Copper: Plate.Size to 6, Sheet.octave to 1, Flakes.octave to 2
+macro Dust: Sheet.level by -16, Plate.level by -10, Flakes.Damping to 100
+macro Silo: Reverb.mix to 60, Reverb.decay to 6
+)",
+R"(Silk Static
+Charge crawling over cloth: warm, close and a little bit alive. Try Charge and Skin.
+static, electric, soft, close, noise
+main 3.3
+layer Cloth: Idol, velocity 85, Level 1 0, Noise 100, Colour 1.2, Drift 4, mix 0, level -9.2, amp 0.8 1 100 1, to f1
+layer Charge: Legion / Sparks, Scatter 95, Density 62, Filter 70, Low cut 900, mix -11, level -5.2, octave 1, amp 1 1 100 0.8, to effects, pan 30
+layer Skin: Idol / FM 40, velocity 85, Shape 1 0.5, Level 1 70, Shape 2 0, Level 2 60, Tune 2 0.3, Drift 4, mix -4, level -10.4, octave -1, amp 1.4 1 100 1.4, to f2
+layer Purr: Idol, Shape 1 1.5, Level 1 100, octave -4, semitone 9, mute, amp 0.4 1 100 1
+layer Glisten: Codex / Murmuration / Spectral, Frame 50, Spread 6, Jitter 25, mix -8, level -6.0, octave 1, amp 2 1 100 1.8, voices 3, detune 20, to f2, pan -30
+tie Purr > Cloth ring 95, bias 10
+tie Charge > Glisten strike 25, threshold -36
+tie Purr > Skin ring 60, bias 30
+tie Cloth > Glisten vocode 90, bands 28, unvoiced 15
+random 1: rate 1.7, smooth 70, seed 61
+random 2: rate 0.36, seed 62, smooth 60
+route random 1 > Purr.semitone 28, both
+route random 1 > Cloth.level 9, both
+route random 1 > Cloth.pan 60, both
+route random 2 > Charge.Density 16, both
+route random 2 > f1.cutoff 14, both
+route random 2 > Skin.fine 30, both
+lfo 1: Sine, rate 0.087
+lfo 2: Sine, rate 0.055, phase 150
+route lfo 1 > Glisten.Frame 45, both
+route lfo 1 > Charge.pan 55, both
+route lfo 2 > Skin.level 9, both
+route lfo 2 > Glisten.level 11, both
+filter 1: OTA band-pass, cutoff 1500, reso 30, drive 6
+filter 2: Ladder low-pass 12, cutoff 1800, reso 12, drive 6
+set filter routing Parallel
+fx Chorus: Ensemble, voices 4, rate 0.23, depth 5, mix 24
+fx Reverb: Room, size 12, decay 0.6, mix 12
+hold 8
+set Drift 21, Analog 29, Voice spread 14
+fx Drive: Transformer, amount 3.4, bias 20
+fx EQ: High shelf 11333 -4.0 0.7
+macro Charge: Charge.level by 9, Charge.Density to 90, Cloth.level by -4
+macro Skin: Skin.level by 9
+macro Purr: Purr.octave to -3, Cloth.level by 4
+macro Glisten: Glisten.level by 12, Glisten.octave to 2, Cloth.level by -7
+macro Wool: f1.cutoff to 420, Charge.level by -14
+macro Arc: Charge.Grit to 100, Skin.drive to 16, Charge.octave to 0, Charge.Density to 85
+macro Smooth: Purr.level by -60, Charge.level by -30, f1.reso to 0, f1.cutoff to 700
+macro Far cloth: Reverb.mix to 65, Reverb.size to 60, Reverb.decay to 5
+)",
+R"(Swarm of Glass
+Hundreds of slivers turning in the air without ever touching the floor. Try Cut and Slow.
+glass, swarm, bright, dangerous, shimmer
+main 0.6
+layer Slivers: Iron / Bar / Glass / Stick / Rings on, Hardness 95, Contact 0.15, Decay 0.5, Damping 12, Stretch 18, mix 0, level 1.0, octave 1, amp 0.001 1 100 0.7, to f1
+layer More: Iron / Bell / Glass / Stick / Rings on, Hardness 85, Contact 0.2, Decay 0.9, Damping 15, Stretch -14, mix -2, level -5.9, octave 1, semitone 5, amp 0.001 1 100 0.9, to f1
+layer Hand: Idol, Shape 1 3, Level 1 100, amp 0 0.11 0 0.015, loop, mute, key follow 0
+layer Other: Idol, Shape 1 3, Level 1 100, delay 0.07, amp 0 0.17 0 0.015, loop, mute, key follow 0
+layer Air: Idol, Shape 1 1, Level 1 30, Noise 100, Colour 1.6, Drift 9, mix -9, level -15.0, amp 1 1 100 1, to f2
+layer Rim: Codex / Glass Rim / Spectral, Frame 30, Spread 5, mix -5, level -14.4, amp 1.5 1 100 1.6, voices 3, detune 18, to f2
+tie Hand > Slivers strike 65, own 0, threshold -40, hold 18, before 6
+tie Other > More strike 60, own 0, threshold -40, hold 18, before 6
+tie Slivers > Rim ring 55, bias 40, release 200
+tie More > Air vocode 75, bands 28, release 260
+random 1: rate 9.7, seed 811
+random 2: rate 6.1, seed 812
+route random 1 > Slivers.semitone 50, both
+route random 1 > Hand.level 20, both
+route random 1 > Hand.decay 6, both
+route random 1 > Slivers.pan 85, both
+route random 2 > More.semitone 40, both
+route random 2 > Other.level 20, both
+route random 2 > Other.decay 7, both
+route random 2 > More.pan 85, both
+lfo 1: Sine, rate 0.073
+lfo 2: Triangle, rate 0.121, phase 200
+route lfo 1 > f1.cutoff 13, both
+route lfo 2 > Hand.level 12, both
+route lfo 1 > Other.level -14, both
+route lfo 2 > Rim.Frame 40, both
+route lfo 1 > Rim.level 9, both
+filter 1: State low to high, cutoff 2400, reso 18, character 45, drive 5
+filter 2: State low-pass, cutoff 5000, reso 8, drive 4
+set filter routing Parallel
+fx Reverb: Hall, size 34, decay 2.2, mix 22
+hold 8
+set Drift 13, Analog 33, Voice spread 18
+fx Drive: Tube, amount 3.6
+macro Cut: Slivers.level by 5, f1.character to 100
+macro Slow: Hand.decay to 0.6, Other.decay to 0.9
+macro Rim: Rim.level by 11
+macro Storm: Hand.decay to 0.03, Other.decay to 0.04, Air.level by 12
+macro Bottles: Slivers.octave to -1, More.octave to -1, Slivers.Hardness to 50
+macro Crooked: Slivers.Stretch to 50, More.Stretch to -50
+macro Sugar: Slivers.Damping to 90, More.Damping to 90, Rim.level by -10
+macro Halls: Reverb.mix to 65, Reverb.decay to 8
+)",
+R"(Molten Choir
+Voices poured into a mould and still moving. Try Heat and Skin over.
+voices, lava, dark, thick, organic
+main -0.3
+layer Pour: Idol, Shape 1 2, Level 1 80, Shape 2 1.7, Level 2 80, Tune 2 0.16, Sub 50, Noise 8, Colour 0.5, Drift 6, mix -3, level 2.0, octave -2, drive 9, amp 1.2 1 100 2, to f1
+layer Men: Choir / Bass / Soft / from O / to U, Count 5, Throat -4, Scatter 35, Tension 70, mix 0, level -3.6, octave -1, amp 1.4 1 100 1.8, to f2, pan -20
+layer Glow: Choir / Alto / Breath / from U / to E, Count 3, Scatter 40, Air 70, mix -5, level -9.6, amp 2.4 1 100 2, to f2, pan 35
+layer Bubble: Idol, Shape 1 0.3, Level 1 100, Drift 6, mix -2, level -15.8, octave -1, amp 0.01 0.19 0 0.1, loop, curve -60, to effects
+layer Slow: Idol, Shape 1 1.2, Level 1 80, Noise 60, Colour 0, octave -4, mute, amp 1 1 100 1.5
+tie Pour > Men vocode 60, bands 18, unvoiced 10
+tie Slow > Glow ring 80, bias 35
+tie Bubble > Pour duck 45, threshold -34, release 200
+tie Men > Pour fm 16, range 2, tone 900
+random 1: rate 5.3, seed 700
+random 2: rate 0.27, seed 701, smooth 70
+route random 1 > Bubble.fine 100, both
+route random 1 > Bubble.decay 12, both
+route random 1 > Bubble.level 16, both
+route random 1 > Bubble.semitone 40, both
+route random 2 > Men.Vowel 80
+route random 2 > Men.semitone 9, both
+route random 2 > Glow.Vowel 100
+route random 2 > f1.cutoff 11, both
+lfo 1: Sine, rate 0.049
+lfo 2: Sine, rate 0.083, phase 110
+route lfo 1 > Men.level 7, both
+route lfo 2 > Glow.level 10, both
+route lfo 2 > Glow.fine 40, both
+route lfo 1 > Pour.pan 30, both
+filter 1: Ladder low-pass 24, cutoff 420, reso 35, drive 11
+filter 2: Vowel Ee to Oo, cutoff 700, reso 35, mix 50, drive 5
+set filter routing Parallel
+fx Afterimage: fade 2.5, smear 75, focus -40, bend -15, mix 22
+fx Reverb: Cave, size 40, decay 2.6, mix 18
+hold 8
+set Drift 18, Analog 36, Voice spread 13
+fx Drive: Transformer, amount 6.0, bias 26
+fx EQ: High shelf 10500 -3.8 0.7
+macro Heat: f1.cutoff to 1800, Pour.level by 3
+macro Skin over: f1.cutoff to 130, Bubble.level by -14, Glow.level by -10
+macro Bubbles: Bubble.level by 9, Bubble.decay to 0.09
+macro Mouths: Men.level by 6, Glow.level by 9
+macro Sour melt: Glow.semitone to 1, Men.Scatter to 50, Pour.Tune 2 to 1.1
+macro Deep pour: Pour.octave to -3, Men.octave to -2
+macro Slag: Pour.drive to 20, f2.drive to 20, f2.level to -7
+macro Smoke: Afterimage.mix to 80, Afterimage.fade to 9
+)",
+R"(Paper Moths
+A box of dry wings, opened a crack. Try Panic and Box.
+wings, paper, dry, light, insects
+main 8.0 6.1
+layer Wings: Idol, Level 1 0, Noise 100, Colour 1.6, Drift 8, mix 0, level -29.4, amp 0.1 1 100 0.8, to f1, pan -40
+layer Wings two: Idol, Level 1 0, Noise 100, Colour 1.1, Drift 8, mix -3, level -34.7, amp 0.1 1 100 1, to f1, pan 40
+layer Beat: Idol, Shape 1 1.4, Level 1 100, Drift 20, octave -4, semitone 11, mute, amp 0.05 1 100 0.3
+layer Beat two: Idol, Shape 1 1.2, Level 1 100, Drift 20, octave -3, semitone 2, mute, amp 0.05 1 100 0.3
+layer Paper: Strings / Plucked / Nylon, Place 4, Force 40, Decay 0.12, Damping 100, Stiffness 90, Body mix 60, mix -4, level -11.2, octave 1, amp 0.001 1 100 0.1, to effects
+layer Legs: Idol, Shape 1 3, Level 1 100, amp 0 0.09 0 0.01, loop, mute, key follow 0
+layer Box: Iron / Plate / Wood / Hand / Rings on, Hardness 25, Decay 0.18, Damping 55, Size -4, mix -6, level -8.0, amp 0.001 1 100 0.2, to effects
+tie Beat > Wings ring 100, bias 0
+tie Beat two > Wings two ring 100, bias 0
+tie Legs > Paper strike 55, own 0, threshold -40, hold 20, before 6
+tie Paper > Box excite 85, own 0, after 14
+random 1: rate 2.3, seed 901
+random 2: rate 1.6, seed 902, smooth 30
+route random 1 > Wings.level 22, both
+route random 1 > Beat.semitone 35, both
+route random 1 > Legs.level 28, both
+route random 1 > Legs.decay 6, both
+route random 2 > Wings two.level 24, both
+route random 2 > Beat two.semitone 35, both
+route random 2 > Paper.semitone 40, both
+route random 2 > Paper.pan 80, both
+route random 1 > f1.cutoff 9, both
+lfo 1: Sine, rate 0.13
+route lfo 1 > Wings.pan 50, both
+route lfo 1 > Wings two.level 9, both
+filter 1: OTA band-pass, cutoff 1300, reso 22, drive 5
+fx Transient: Highs, attack 3
+fx Reverb: Room, size 5, decay 0.25, mix 14
+hold 8
+set Drift 12, Analog 21, Voice spread 25
+fx Drive: Transformer, amount 3.0, bias 31
+macro Panic: Beat.octave to -3, Beat two.octave to -2, Legs.decay to 0.03
+macro Box: Box.level by 14, Paper.level by 4
+macro Legs: Paper.level by 11
+macro Large ones: Beat.semitone to -5, f1.cutoff to 420, Beat two.octave to -4
+macro Foil: Wings.Colour to 3, f1.cutoff to 4500, Paper.Damping to 20
+macro One left: Wings two.level by -40, Legs.level by -14
+macro Leather: Wings.drive to 16, Wings two.drive to 16, f1.drive to 18, f1.cutoff to 600, f1.level to -5
+macro Attic: Reverb.mix to 60, Reverb.size to 30, Reverb.decay to 2
+)",
+R"(Burning Film
+An old reel jams in the gate and the picture blisters. Try Gate and Blister.
+film, burn, lo-fi, projector, crackle
+main 8.0 4.3
+layer Projector: Idol, Shape 1 2, Level 1 40, Noise 60, Colour 0.8, Drift 10, mix -2, level -17.3, octave -1, amp 0.2 1 100 0.3, to f1
+layer Gate: Idol, Shape 1 3, Level 1 100, amp 0 0.042 0 0.01, loop, mute, key follow 0
+layer Claw: Iron / Plate / Steel / Stick / Rings on, Hardness 60, Decay 0.05, Damping 60, Size -6, mix -2, level -7.0, amp 0.001 1 100 0.05, to f1
+layer Blister: Legion / Sparks, Scatter 80, Density 45, Filter 50, Low cut 300, mix -9, level -3.0, amp 0.4 1 100 0.6, to effects
+layer Score: Idol, Shape 1 1.6, Level 1 70, Shape 2 1.6, Level 2 70, Tune 2 0.1, Drift 10, mix 0, level -20.3, amp 0.8 1 100 0.8, voices 2, detune 12, to f2
+layer Score low: Idol, Shape 1 1.9, Level 1 80, Sub 40, Drift 10, mix -4, level -20.0, octave -1, semitone -5, amp 0.8 1 100 0.8, to f2, pan -20
+tie Gate > Claw strike 60, own 0, threshold -40, hold 12, before 6
+tie Claw > Projector ring 60, bias 40, release 25
+tie Blister > Score duck 65, threshold -40, release 90
+tie Projector > Score low ring 85, bias 20
+random 1: rate 1.1, seed 640, smooth 25
+random 2: rate 4.3, seed 641, smooth 60
+route random 1 > Score.fine 45, both
+route random 1 > Score low.fine 60, both
+route random 1 > Blister.Density 26, both
+route random 1 > Gate.decay 2, both
+route random 2 > Score.level 7, both
+route random 2 > f2.cutoff 6, both
+lfo 1: Sine, rate 0.71
+lfo 2: Sine, rate 0.067
+lfo 3: Sine, rate 0.093, phase 60
+route lfo 1 > Score.fine 11, both
+route lfo 1 > Score low.fine 9, both
+route lfo 2 > Score.semitone 16, both
+route lfo 2 > f2.cutoff 12, both
+route lfo 3 > Blister.level 10, both
+route lfo 3 > Projector.level 7, both
+filter 1: State low-pass, cutoff 2600, reso 10, drive 6
+filter 2: Telephone, cutoff 900, reso 20, mix 80, drive 8
+set filter routing Parallel
+fx Delay: Tape, ms, 1 time 0.0625, 1 level 60, feedback 10, waver 100, mix 30
+fx Reverb: Room, size 14, decay 0.7, mix 12
+hold 8
+set Drift 20, Analog 24, Voice spread 13
+fx Drive: Tube, amount 5.4
+fx EQ: High shelf 11000 -3.8 0.7
+macro Gate: Claw.level by 9, Gate.decay to 0.09
+macro Blister: Blister.Density to 85, Blister.level by 9, Score.level by -7, Projector.level by -5
+macro Score: Score.level by 6, Score low.level by 8
+macro Slipping: lfo 1.rate to 4.5, Score.fine to 100, Score low.fine to -100, Projector.fine to 100, Score.level by 5
+macro Melted: Score.octave to -1, Score low.octave to -2, f2.cutoff to 320
+macro Silent era: Score.level by -40, Score low.level by -40, Claw.level by 4
+macro Bright lamp: f1.cutoff to 9000, f2.cutoff to 2400
+macro Balcony: Reverb.mix to 60, Reverb.size to 40, Reverb.decay to 2.6
+)",
+R"(Gut and Bow
+Four bad bows on four worse strings, none of them listening. Try Bows and Rosin.
+strings, scrape, horror, organic, tension
+main 7.8
+layer One: Strings / Bowed / Gut / Two / Apart 40, Speed 6, Force 85, Rosin 90, Place 4, Size -4, mix 0, level -6.6, octave -1, amp 0.7 1 100 0.9, pan -60
+layer Two: Strings / Bowed / Gut, Speed 12, Force 70, Rosin 95, Place 2, Size 2, mix -2, level -13.7, semitone 1, amp 1.1 1 100 0.9, pan 50
+layer Three: Strings / Bowed / Wire, Speed 3, Force 100, Rosin 80, Place 9, mix -4, level -12.3, octave 1, semitone -5, amp 1.6 1 100 0.8, pan 15
+layer Box: Iron / Plate / Wood / Hand / Rings on, Hardness 30, Decay 0.5, Damping 50, Size -8, mix -4, level -6.0, octave -1, amp 0.5 1 100 0.8
+layer Sub: Idol, Shape 1 1.4, Level 1 80, Shape 2 1.4, Level 2 70, Tune 2 0.31, Noise 14, Colour 0.3, Drift 6, mix -5, level -17.1, octave -2, drive 8, amp 1.5 1 100 1.4
+tie One > Box excite 100, own 0, after 18
+tie One > Two ring 85, bias 15
+tie Two > Three excite 45, own 70
+tie Sub > One ring 75, bias 30
+random 1: rate 4.7, seed 501, smooth 40
+random 2: rate 3.1, seed 502, smooth 50
+route random 1 > One.Speed 28, both
+route random 1 > Two.Place 30, both
+route random 1 > Three.Force 35, both
+route random 2 > Two.Speed 28, both
+route random 2 > One.fine 45, both
+route random 2 > Three.fine 80, both
+lfo 1: Sine, rate 0.17
+lfo 2: Sine, rate 0.113, phase 120
+lfo 3: Sine, rate 0.079, phase 240
+route lfo 1 > One.level 10, both
+route lfo 2 > Two.level 12, both
+route lfo 3 > Three.level 13, both
+route lfo 3 > f1.cutoff 9, both
+filter 1: State low-pass, cutoff 3000, reso 10, drive 6
+fx Reverb: Room, size 18, decay 0.9, mix 16
+hold 8
+set Drift 21, Analog 36, Voice spread 20
+fx Drive: Tape, amount 4.4, bias 28
+fx EQ: High shelf 11333 -4.8 0.7
+macro Bows: One.Speed to 45, Two.Speed to 60
+macro Rosin: One.Rosin to 0, Two.Rosin to 0, Three.Rosin to 0, One.Force to 20
+macro Teeth: Three.level by 8, Three.octave to 2
+macro Box: Box.level by 12, Box.Decay to 2, One.level by -8, Two.level by -8
+macro Cellos: One.octave to -2, Two.octave to -1, Sub.level by 7
+macro Unison: Two.semitone to 0, Three.semitone to 0, Two.octave to -1, Three.octave to -1
+macro Muted: f1.cutoff to 420
+macro Theatre: Reverb.mix to 60, Reverb.size to 60, Reverb.decay to 4
+)",
+R"(Velvet Dark
+Nothing at all, but with a grain to it, and it is slowly turning to look at you. Try Look.
+dark, low, soft, suspense, minimal
+main -0.9
+layer Pile: Idol, Shape 1 1.1, Level 1 60, Shape 2 1.3, Level 2 60, Tune 2 0.09, Noise 55, Colour 0.3, Drift 6, mix 0, level -5.9, octave -1, amp 2 1 100 2.6, to f1
+layer Turning: Codex / Fog / Spectral, Frame 20, Spread 3, mix -3, level -5.9, octave -1, semitone 3, amp 3 1 100 3, voices 3, detune 15, to f1, pan -25
+layer Eye: Idol, Shape 1 0, Level 1 80, Shape 2 0, Level 2 60, Tune 2 0.05, Drift 6, mix -8, level -20.8, octave 2, semitone 2, amp 3.5 1 100 2.4, to effects, pan 30
+layer Swallow: Breath / Lips / Breath, Pressure 0.9, Hiss 100, Bell 300, Growl 40, mix -3, level -3.0, octave -2, amp 2.5 1 100 2.2, to f2
+layer Nap: Idol, Shape 1 0.8, Level 1 70, Noise 80, Colour 0, octave -4, mute, amp 1 1 100 2
+tie Nap > Pile ring 75, bias 30
+tie Pile > Turning vocode 60, bands 22, unvoiced 10
+tie Turning > Eye ring 45, bias 55
+tie Pile > Swallow excite 90, own 40
+random 1: rate 0.31, seed 221, smooth 80
+random 2: rate 0.19, seed 222, smooth 70
+route random 1 > Eye.fine 70, both
+route random 1 > Eye.level 13, both
+route random 2 > Turning.semitone 10, both
+route random 2 > Turning.Frame 40, both
+route random 1 > Swallow.Pressure 10, both
+route random 2 > f1.cutoff 11, both
+lfo 1: Sine, rate 0.041
+lfo 2: Sine, rate 0.067, phase 100
+lfo 3: Sine, rate 0.61
+route lfo 1 > Pile.level 6, both
+route lfo 2 > Turning.level 10, both
+route lfo 2 > Turning.pan 45, both
+route lfo 1 > Swallow.level 12, both
+route lfo 3 > Eye.fine 8, both
+filter 1: Ladder low-pass 24, cutoff 640, reso 18, drive 8
+filter 2: Ladder low-pass 12, cutoff 700, reso 15, drive 6
+set filter routing Parallel
+fx Reverb: Hall, size 50, decay 4, high decay 0.3, mix 22
+hold 8
+set Drift 20, Analog 28, Voice spread 13
+fx Drive: Tube, amount 3.0
+fx EQ: High shelf 11166 -3.8 0.7
+macro Look: Eye.level by 14, Eye.semitone to 1
+macro Closer: Swallow.level by 9, Swallow.Pressure to 2.4, Pile.level by -6, f2.cutoff to 2000
+macro Turning: Turning.level by 10, Turning.semitone to 6
+macro Nap: Pile.Colour to 1.6, f1.cutoff to 2400
+macro Deeper: Pile.octave to -2, f1.cutoff to 300
+macro Teeth: f1.reso to 85, f1.drive to 20
+macro Asleep: Eye.level by -30, Swallow.level by -20, Turning.level by -14
+macro Hall: Reverb.mix to 65, Reverb.decay to 12
+)",
+R"(Boiling Lead
+Heavy bubbles rise, swell and burst, each one too slow. Try Size and Boil.
+liquid, bubbles, heavy, metal, viscous
+main 8.0 4.0
+layer Big: Idol, velocity 85, Shape 1 0.2, Level 1 100, Noise 3, Drift 9, mix 0, level -22.7, octave -1, amp 0.09 0.33 0 0.1, loop, curve -30, pan -30, drive 5, to f1
+layer Mid: Idol, velocity 85, Shape 1 0.1, Level 1 100, Drift 9, mix -2, level -12.8, amp 0.05 0.21 0 0.08, loop, curve -30, delay 0.12, pan 40, drive 5, to f1
+layer Spit: Legion / Droplets, Scatter 70, Density 55, Chord 0, mix -7, level -21.5, octave 1, amp 0.5 1 100 0.5, to effects
+layer Pot: Iron / Drum / Steel / Mallet / Rings on, Hardness 25, Decay 1, Damping 45, Size -14, mix -3, level -6.0, octave -1, amp 0.3 1 100 1.2, to f2
+layer Fume: Idol, Level 1 0, Noise 100, Colour 0.7, Drift 9, mix -4, level -25.0, amp 1 1 100 1.5, to f2
+tie Big > Pot excite 90, own 0, after 18
+tie Mid > Pot excite 60, own 0, after 12
+tie Mid > Fume ring 60, bias 45, release 120
+tie Big > Mid duck 45, threshold -34, release 150
+random 1: rate 2.6, seed 44
+random 2: rate 3.9, seed 45
+route random 1 > Big.semitone 35, both
+route random 1 > Big.decay 14, both
+route random 1 > Big.level 12, both
+route random 2 > Mid.semitone 45, both
+route random 2 > Mid.decay 13, both
+route random 2 > Mid.level 14, both
+route random 2 > Pot.Size 9, both
+env 2: attack 0.09, decay 0.33, sustain 0, loop on
+env 3: attack 0.05, decay 0.21, sustain 0, loop on, delay 0.12
+route env 2 > Big.fine 100
+route env 3 > Mid.fine 100
+lfo 1: Sine, rate 0.071
+lfo 2: Sine, rate 0.13, phase 180
+route lfo 1 > Fume.level 9, both
+route lfo 1 > Spit.Density 18, both
+route lfo 2 > f2.cutoff 11, both
+filter 1: OTA low-pass 12, cutoff 1300, reso 25, drive 8
+filter 2: Ladder low-pass 12, cutoff 900, reso 20, drive 6
+set filter routing Parallel
+fx Reverb: Room, size 16, decay 0.8, mix 14
+hold 8
+set Drift 20, Analog 26, Voice spread 14
+fx Drive: Tube, amount 3.6
+fx EQ: High shelf 11166 -4.0 0.7
+macro Size: Big.octave to -2, Mid.octave to -1, Pot.Size to -24
+macro Boil: Big.decay to 0.1, Mid.decay to 0.06, Spit.Density to 95, Spit.level by 8, Big.octave to 0
+macro Pot: Pot.level by 12, Pot.Decay to 5, Big.level by -7, Mid.level by -7
+macro Spit: Spit.level by 14
+macro Fumes: Fume.level by 7, f2.cutoff to 2200
+macro Mercury: Big.octave to 1, Mid.octave to 1, f1.reso to 60
+macro Tar: Big.attack to 0.4, Mid.level by -14, f1.cutoff to 300, Big.octave to -2, Fume.level by -8
+macro Foundry: Reverb.mix to 60, Reverb.size to 60, Reverb.decay to 4
+)",
+R"(Nerve Garden
+Thin bronze stems touched by too many fingers; it tightens when you press harder. Try Fingers and Squeal.
+horror, bronze, nervous, bowed, cluster
+main 3.7
+layer Stems: Legion / Water rods, velocity 100, Water 30, Bow 40, Rods 100, mix 0, level -4.0, amp 0.6 1 100 4, to f1, pan -35
+layer More stems: Legion / Water rods, velocity 100, Water 50, Bow 34, Rods 85, mix -2, level -4.8, semitone 1, amp 0.9 1 100 4, to f1, pan 35
+layer Thorns: Legion / Water rods, Water 20, Bow 62, Rods 70, mix -9, level -13.2, octave 1, semitone -1, delay 1.1, amp 0.3 1.3 0 0.5, loop, to f1
+layer Fingers: Idol, Shape 1 2.3, Level 1 70, Noise 60, Colour 1.1, Drift 6, mix -8, level -9.7, octave -1, amp 0.03 0.21 0 0.06, loop, to f2, pan -15
+layer Soil: Idol, velocity 90, Shape 1 1.4, Level 1 75, Tune 1 -0.09, Shape 2 1.1, Level 2 70, Tune 2 0.1, Drift 8, mix -4, level -8.9, octave -2, drive 9, amp 1 1 100 2.5, to f2
+layer Twig: Iron / Bar / Bone / Stick / Rings on, Hardness 85, Contact 0.3, Decay 0.12, Damping 50, mix -14, level 0.0, octave 1, amp 0.001 1 100 0.3, to effects, pan 50
+tie Fingers > Stems excite 100, own 10
+tie Fingers > Twig strike 70, own 0, threshold -44, hold 90
+tie Soil > More stems ring 70, bias 25
+tie Thorns > Fingers duck 60, threshold -40, release 400
+random 1: rate 3.7, smooth 20, seed 351
+random 2: rate 0.31, smooth 70, seed 352
+lfo 1: Sine, rate 0.071
+lfo 2: Sine, rate 0.113, phase 90
+route random 1 > Fingers.decay 14, both
+route random 1 > Twig.Size 30, both
+route random 1 > Stems.Bow 12, both
+route random 2 > Thorns.decay 10, both
+route random 2 > More stems.fine 40, both
+route random 2 > Fingers.level 8, both
+route lfo 1 > More stems.level 7, both
+route lfo 2 > f1.cutoff 10, both
+route lfo 1 > Soil.level 5, both
+route velocity > f1.cutoff 25
+route wheel > Thorns.level 14
+filter 1: State low-pass, cutoff 3400, reso 16, drive 7, key follow 40
+filter 2: Ladder low-pass 24, cutoff 700, reso 28, drive 10
+set filter routing Parallel
+fx Drive: Tape, amount 5, bias 34
+fx Reverb: Plate, size 26, decay 2.2, mix 18
+fx EQ: Low cut 24 0 0.7, High shelf 11000 -3 0.7
+hold 7
+set Drift 24, Analog 36
+fx Compressor: threshold -30, ratio 2, attack 15, release 180, makeup 6
+macro Fingers: Fingers.level by 13, Fingers.decay to 0.06, Twig.level by 10, Soil.level by -6, More stems.level by -5
+macro Squeal: Thorns.level by 11, Thorns.Bow to 100
+macro Tighten: Stems.fine to 60, More stems.fine to -60, Stems.Bow to 70
+macro Soil: Soil.level by 8, Soil.drive to 18, f2.cutoff to 1800
+macro Watered: Stems.Water to 100, More stems.Water to 100
+macro Twigs: Twig.level by 14, Twig.Decay to 0.6, Twig.octave to 0, Soil.level by -5
+macro Asleep: Stems.Bow to 15, More stems.Bow to 15, Thorns.level by -30, Fingers.level by -20, Twig.level by -20, f1.cutoff to 700
+macro Greenhouse: Reverb.mix to 58, Reverb.decay to 7
+)",
+R"(Moss on Tape
+A soft old loop that has been left in the garden, and is being digested. Try Worn and Root.
+lo-fi, tape, warm, nostalgic, tonal
+main 8.0 4.9
+layer Loop: Idol, Shape 1 1.4, Level 1 70, Shape 2 0.8, Level 2 60, Tune 2 12.04, Noise 4, Drift 8, mix 0, level -17.5, amp 0.25 1.7 25 0.8, loop, to f1
+layer Reply: Flame / Algorithm 5, Level 1 80, Level 2 30, Ratio 2 3, Level 3 50, Ratio 3 2, Level 4 20, Ratio 4 2, Depth 30, Drift 14, mix -4, level -2.3, delay 0.9, amp 0.05 2.3 0 0.7, loop, pan 25, to f1
+layer Root: Idol, Shape 1 1.2, Level 1 90, Sub 30, Drift 8, mix -4, level -30.3, octave -1, amp 0.8 1 100 1.2, to f1
+layer Hiss: Idol, Level 1 0, Noise 100, Colour 1.5, Drift 8, mix -12, level -12.6, amp 0.3 1 100 0.8, to effects
+layer Moss: Legion / Droplets, Scatter 90, Density 48, Chord 0, High cut 3500, mix -9, level -19.1, amp 1 1 100 1, to f2, pan -40
+layer Rot: Idol, Shape 1 1, Level 1 60, Noise 90, Colour 0, octave -4, semitone 3, mute, amp 0.5 1 100 1
+tie Rot > Loop ring 55, bias 45
+tie Loop > Hiss duck 45, threshold -36, release 350
+tie Reply > Root fm 14, range 2
+tie Moss > Reply duck 40, threshold -40, release 200
+steps 1: rate 1 bar, count 7, values 0 0.25 0.5833 0.4167 0 0.8333 0.5833
+steps 2: rate 1/2, count 11, values 0.5833 0.8333 1 0.5833 0.4167 0.25 1 0.8333 0.25 0 0.4167
+route steps 1 > Loop.semitone to 12
+route steps 2 > Reply.semitone to 12
+random 1: rate 1.3, smooth 60, seed 71
+random 2: rate 0.35, seed 72, smooth 60
+route random 1 > Loop.fine 22, both
+route random 1 > Reply.fine 28, both
+route random 1 > Loop.level 7, both
+route random 2 > f1.cutoff 9, both
+route random 2 > Reply.level 10, both
+route random 2 > Loop.decay 12, both
+route random 2 > Reply.decay 14, both
+lfo 1: Sine, rate 0.53
+lfo 2: Sine, rate 6.7
+route lfo 1 > Loop.fine 14, both
+route lfo 1 > Root.fine 10, both
+route lfo 2 > Loop.fine 4, both
+route lfo 2 > Reply.fine 4, both
+filter 1: Ladder low-pass 12, cutoff 1300, reso 14, drive 9
+filter 2: State low-pass, cutoff 2400, reso 5
+set filter routing Parallel
+fx Delay: Tape, ms, Ping-pong, 1 time 0.47, 1 level 60, feedback 45, waver 80, high cut 3000, mix 22
+fx Reverb: Spring, size 20, decay 1.6, mix 16
+hold 8
+set Drift 18, Analog 30, Voice spread 9
+fx Drive: Tape, amount 4.6, bias 35
+fx EQ: High shelf 10500 -3.2 0.7
+macro Worn: Rot>Loop.bias to 0, Loop.fine by 35, Hiss.level by 10
+macro Root: Root.level by 8, Root.drive to 14
+macro Moss: Moss.level by 15
+macro Bright day: f1.cutoff to 9000, f1.drive to 3, Hiss.level by 9, Moss.level by 6
+macro Digested: f1.cutoff to 280, f1.drive to 18
+macro Music box: Reply.level by 9, Reply.octave to 2, Loop.level by -10
+macro Half speed: Loop.octave to -1, Reply.octave to -1, Root.octave to -2
+macro Garden: Delay.mix to 40, Reverb.mix to 40, Reverb.decay to 4, Loop.level by -3
+)",
+R"(Beetle Engine
+A nest that has learned to hum like a transformer. Try Legs and Hum.
+insects, machine, buzz, pulse, sci-fi
+main 8.0 6.0
+layer Hum: Idol, velocity 85, Shape 1 2.6, Level 1 70, Width 1 30, Shape 2 2, Level 2 70, Tune 2 0.21, Sub 30, Drift 4, mix -2, level -23.2, octave -2, drive 9, amp 0.8 1 100 0.9, to f1
+layer Shells: Iron / Bar / Bone / Stick / Rings on, velocity 85, Hardness 75, Contact 0.4, Decay 0.07, Damping 40, mix -1, level 2.0, octave 1, amp 0.001 1 100 0.08, to f2
+layer Legs: Idol, Shape 1 3, Level 1 100, amp 0 0.055 0 0.01, loop, mute, key follow 0
+layer Wing case: Idol, Shape 1 2.8, Level 1 70, Width 1 12, Noise 45, Colour 1.4, Drift 4, mix -4, level -20.9, octave 1, amp 0.5 1 100 0.5, to f2, pan 35
+layer Gate: Idol, Shape 1 2.4, Level 1 100, octave -4, semitone -2, mute, amp 0.1 1 100 0.5
+layer Queen: Breath / Reed / Slurred, Pressure 4, Growl 60, Bell 40, mix -6, level -26.8, octave -1, amp 1.6 1 100 1.2, to f1, pan -30
+tie Legs > Shells strike 60, own 0, threshold -40, hold 14, before 6
+tie Gate > Wing case ring 90, bias 5
+tie Hum > Queen vocode 65, bands 20
+tie Shells > Hum duck 35, threshold -34, release 60
+random 1: rate 6.7, seed 321
+random 2: rate 0.6, seed 322, smooth 40
+route random 1 > Shells.Size 30, both
+route random 1 > Shells.pan 85, both
+route random 1 > Legs.level 24, both
+route random 1 > Legs.decay 4, both
+route random 2 > Wing case.semitone 20, both
+route random 2 > Gate.semitone 25, both
+route random 2 > Wing case.level 14, both
+route random 2 > Queen.Growl 50, both
+lfo 1: Sine, rate 0.091
+lfo 2: Sine, rate 0.147, phase 60
+lfo 3: Triangle, rate 3.3
+route lfo 1 > Hum.level 7, both
+route lfo 1 > f1.cutoff 12, both
+route lfo 2 > Queen.level 12, both
+route lfo 2 > Legs.level 13, both
+route lfo 3 > Hum.fine 20, both
+filter 1: Growl, cutoff 600, reso 30, mix 60, drive 7
+filter 2: Phaser 4, cutoff 1500, reso 50, mix 60, drive 4
+set filter routing Parallel
+fx Compressor: threshold -24, ratio 2.5, attack 8, release 90, makeup 4
+fx Reverb: Room, size 11, decay 0.5, mix 14
+hold 8
+set Drift 20, Analog 24, Voice spread 12
+fx Drive: Transformer, amount 4.8, bias 20
+fx EQ: High shelf 11166 -3.6 0.7
+macro Legs: Shells.level by 7, Legs.decay to 0.028
+macro Hum: Hum.level by 6, Hum.Tune 2 to 0.6
+macro Wings: Wing case.level by 10, Gate.octave to -3
+macro Queen: Queen.level by 12
+macro Larvae: Shells.Damping to 100, Shells.octave to 0, Wing case.level by -14, f1.cutoff to 260
+macro Current: f1.drive to 22, f2.reso to 85, f1.level to -5
+macro Dormant: Legs.level by -50, Wing case.level by -20
+macro Warehouse: Reverb.mix to 60, Reverb.size to 60, Reverb.decay to 4
+)",
+    };
+}

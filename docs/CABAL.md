@@ -1,0 +1,218 @@
+# Cabal (called Conclave until 2026-12-24)
+
+A layered synth: eight layers, eleven engines ("spirits"), and ties that let one layer drive another from the inside, note by note.
+The full brief is `docs/cabal/BRIEF.txt` (sections by number); drawing coordinates are in `docs/cabal/COORDS.txt`.
+**This file wins over the brief where they differ.** In progress: `VERSION` stays under 1.0.0 until section 1's whole list is in and section 13's tests pass.
+
+## Files and who owns them
+| File | Holds |
+|---|---|
+| `CabalSpirit.h` | the engine contract, `LayerData`, `Recording`, `SpiritView` |
+| `CabalParams.h`, `CabalTable.h` | one table of all controls (host 0..553, soft after), index helpers, sources |
+| `CabalState.h`, `CabalStateText.h` | saved state; its versioned text form |
+| `CabalView.h`, `CabalColours.h` | the snapshot the window draws from; colour tokens |
+| `Spirit<Name>.h` | one engine each, class `cnc::Spirit<Name> : Spirit` |
+| `SpiritLegion.h`, `LegionModels.h`, `legion/` | Legion: the engine, its menu, and the ported MIT code (authors in `legion/NOTICE.txt`) |
+| `CabalEngines.h` | `makeSpirit` |
+| `CabalTies.h`, `CabalVoice.h`, `CabalDsp.h` | ties and schedule; a voice; the kit's `Dsp` |
+| `CabalFilters.h`, `CabalMod.h`, `CabalPlay.h`, `CabalFx.h` | filters, modulators and matrix, players, effects |
+| `CabalProcessor.h/.cpp`, `CabalStore.h` | traits, sounds, undo, presets, state |
+| `CabalLook.h`, `CabalEditor.h/.cpp`, `Page*.h/.cpp` | shared controls; the window; one pair per page |
+| `CabalInput.h`, `PageInput.cpp` | Cabal FX only: the track as a ninth layer; its panel |
+| `PageSurround.cpp` | the Surround panel |
+| `CabalPresets.h` | factory presets as data |
+
+The shared headers (first four rows) change only through the lead. Ask, do not edit.
+
+## Rules for the engine code
+Plain C++17, namespace `cnc`, no JUCE. No allocation, lock, file or `std::function` construction in the audio path. Header-only. Everything repeats from its seed.
+Host blocks never change the result: all work happens in whole blocks of `kBlock` = 32 samples on the voice's own grid.
+Never divide by an unguarded number, never let a filter or loop pass +24 dBFS inside, flush denormals by design (tiny state goes to 0).
+Reused headers from other plugins (`ash::`, `gdy::`, `fgd::`) are included, never edited.
+Levels: one note at velocity 100, all dials at default, peaks near -12 dBFS (range -15 to -9) for every engine.
+
+## Module interfaces
+```cpp
+struct Filters {                      // one voice (in surround one per layer): two filters, stereo
+    void prepare (double sr);  void reset();
+    struct Set { int type = 0; bool on = false; float cutoffHz = 20000, reso = 0, driveDb = 0, own = 0, mix = 1, pan = 0, levelDb = 0; };   // reso, own, mix 0..1; pan -1..1
+    void set (const Set& f1, const Set& f2, int routing, float balance, int oversample, bool matchLevel);     // every control tick
+    void process (const float* in1L, const float* in1R, const float* in2L, const float* in2R, const float* cutMod1, const float* cutMod2, float* outL, float* outR, int n);
+    static void response (const Set&, double sr, const float* hz, float* db, int n);                          // cutMod: octaves per sample, may be null
+};
+struct ModVoice {                     // one voice's modulators and matrix
+    void prepare (double sr);  void start (const NoteInfo&, std::uint32_t seed);  void release();
+    void tick (const ModShared&, const State&, const float* hostParams, int samples);   // a control tick: 16 samples up to 48 kHz, 32 above
+    float value (int control) const;  // host or soft control after modulation, in its own unit
+    float source (int s) const;       // -1..1 or 0..1
+};
+struct ModShared { double sr, bpm, ppq; bool playing; float wheel, press[16], slide[16]; float layerLevel[8]; /* and shared LFOs, random, steps */ };
+struct Players {                      // chord player > arpeggiator > note routing; stutter's timing
+    void prepare (double sr);  void reset();
+    void setTransport (double bpm, double ppq, bool playing);
+    void midiEvent (int type, int ch, int d1, int d2, int offset);
+    struct Out { int type; int ch, note; float velocity; int offset; std::uint8_t layerMask; bool slide; float lengthSamples; };
+    int block (const State&, const float* host, int n, Out* out, int cap);              // events of the next n samples, in order
+};
+struct Effects {                      // the ten effects in three lanes; 8 channels, linked detectors (enum Fx names them, so the class cannot be Fx)
+    void prepare (double sr);  void seed (std::uint32_t);  void reset();      // seed before reset
+    void note (int note, bool down);                                          // every note on and off (Tape stop's key)
+    void process (float* const ch[8], int numCh, const float* const keyL[8], const float* const keyR[8], const State&, const float* host, double bpm, double ppq, int n);
+    void fillView (View&) const;
+};
+struct TieBus { /* source blocks, detectors */ };   // CabalTies.h: schedule (sources first), a loop reads the source's previous block
+struct Dsp { /* the kit's contract, plus: */ void restart();  void setState (const State&);  void setLayer (int l, std::shared_ptr<const LayerData>); };
+```
+`Dsp::restart()` returns to the state after `prepare` + `regenerate` without allocating. Lifetimes of `LayerData` and old state are retired on the message thread, never freed on the audio thread.
+
+## Engine options (`sOpt` + 0..5; whole numbers)
+| Engine | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Relic | method: Gilded, Tapestry, Voice, Mirror | loop: off, forward, ping-pong, freeze | odd % | even % | curve over: level, pan, tune, decay | - |
+| Codex | table 0.. | morph: cross-fade, spectral | second warp: off, Bend, Sync, Fold, FM | FM ratio 1-8 | random phase % | edge: soft, hard |
+| Dust | start: position, random, note | clock: free, synced | window: Bell, Flat, Pluck, Swell | hold % | skew % | - |
+| Iron | body: bar, plate, drum, bell | material 0.. | strike: mallet, stick, hammer, hand | choke: key up, never | side ratio 1:1 to 1:3 (0-20) | - |
+| Strings | mode: plucked, bowed | string: gut, steel, nylon, wire | strings 1 or 2 | apart ct | stroke: down, up, turns | release: damp, ring |
+| Breath | kind: reed, lips, flute | onset: tongued, slurred, breath | overblow 0-3 | tip | mass | - |
+| Choir | range: bass, tenor, alto, high | from: I E A O U | to: I E A O U | onset: soft, hard, breath | end: soft, breath, cut | - |
+| Flame | algorithm 0-10 | waves (8 shapes, 3 bits each, packed over 2 and 3) | - | phase reset | fixed-pitch bits | - |
+| Idol | sync: off, 2 to 1 | ring | FM 2 to 1 % | start phase | - | - |
+| Witness | mode: keys, slices, drums | play: forward, reverse, ping-pong | loop on | robin: off, turn, random | - | - |
+| Legion | model 0-40 (`LegionModels.h`, order fixed) | - | - | - | - | - |
+
+Legion: the models always run at 48 kHz in blocks of 12 samples, as they were made, and a windowed sinc brings them to the host's rate (nothing is resampled at 48 kHz). One arena a voice
+(51 KB) holds the chosen model; a new one is built in it inside a 3 ms fade. The names of the first three dials come from the model (`legionDial`), and so does what it takes from ties
+(`SpiritLegion::acceptsOf`, read by the voice every block): Strike always, FM in 32 models, Excite in Plucked string, Struck body and Water rods, the shared fallbacks elsewhere. FM and Excite arrive about half a
+millisecond late. Blend goes to the model's second output; the four models without one get a folded copy. Strike 50 is neutral, Decay 20 s = none. Brass: Lip up to 50 opens on the note, above that it climbs the
+overtones. Spring web's partials beat evenly above and below the note, because its wave turns round. The gains in the menu table were measured (`spirit_legion_test gain`).
+
+Model 40, Water rods, is our own (`SpiritWaterRods.h`): 14 rods of 1, 6.27 and 17.55 times their note (six with a twin), a friction bow that can jump partial or rod, a mallet, and water that bends every mode. It is listed under a second Physical heading at the menu's end (`modelGroup()` gives a model's family). Pitch at Water 0 is within 7 cents from C2 to C6; five keys take about 5 % of a core (`spirit_legion_test water`). How it sounds is for the ear.
+
+Further option slots (there are ten; 7 to 10 are written by number): Codex 7 = amount of the second warp in % (100 = full; 0 with a second warp chosen counts as 50). Flame 7 to 10 = Fine of operators 1 to 4, -100 to +100 ct.
+Codex table 99 = drawn by hand, 100 = cut from the sound. Flame operator envelope time = 10 x^3 s; a fixed pitch is Ratio x 100 Hz. Witness slices start at key 36, 16 equal ones when none are set. A tie FM value of 1.0 is 8 radians.
+Strings bowed, lips and flute have their own first six dials: `dialInfo (engine, d, mode)` with mode = option 1.
+A zero is always the plain, useful default. (Relic odd and even: 0 means 100 %, stored as what is taken away.)
+
+## Effect options (`fxS (f, vA..vC)`) and what the window draws
+| Effect | vA | vB | vC | fxA | fxB | fxPos |
+|---|---|---|---|---|---|---|
+| Drive | Tape, Tube, Transformer, Soft clip, Hard clip, Diode, Fold, Rectify, Fuzz, Crush | 0 = 4x, 1 = 8x, 2 = 1x | match level: 0 on, 1 off | last 256 samples in | the same out | input peak |
+| Chorus | ensemble, flanger, comb | - | - | [0-7] left, [8-15] right voice delay / 66 ms | [0-7] level, [8-15] detune / 50 ct | LFO phase |
+| Transient | full, lows, mids, highs | left and right, mid | soft clip | gain history, 0.5 = 0 dB, +-18 dB | level history, -60..0 dB | gain now |
+| EQ | analyser: before, after, both | hear band alone: 0 off, 1-8 | - | spectrum before | spectrum after | soloed band |
+| Compressor | key: 0 itself, 1-8 a layer | - | - | reduction history, 1 = 24 dB | detector history, -60..0 dB | reduction / 24 dB |
+| Tape stop | button: 1 while pressed | by itself: off, 1, 2, 4 bars | key: 0 none, n = note 23 + n | speed history | level history | speed |
+| Delay | clean, tape, dark, crushed | 0 synced, 1 free (`Effects::delayMs`) | ping-pong | line i at [4i]: seconds, echo peak, pan, level | wet history | ducking gain |
+| Grain | freeze | - | - | grain i at [4i]: age / 4 s, pan, envelope, ratio | recording's level | grains / 64 |
+| Afterimage | hold | - | - | held tones | incoming spectrum | tones / 96 |
+| Reverb | hall, room, plate, cave, spring | - | - | tail history, -72..0 dB | tail spectrum | wet peak |
+
+A history is 256 points over 4 s, newest last; a spectrum 256 log steps, 20 Hz to 20 kHz, -90..0 dB as 0..1. Curves come from the engine's own `driveCurve`, `compOut`, `eqResponse`, `eqSlope`, `reverbDecay`.
+
+## Rules between the window, the players and the filters
+- Dropping an LFO, random or key source on a dial sets `both`; a row on an engine's dial or option sets `engine`. Picking a filter type sets its fourth dial to that type's start value (`flt::ownInfo`; 50 % where it is a Size).
+- Choosing Parallel or Left, right turns on "To filter 2" for every layer that goes to filter 1; Series turns it off again for those that go to both. One undo step.
+- A hand-set arpeggiator step plays as drawn when the lowest held key is C3 and moves with that key. Strum is the time of the whole strum. A key outside the scale plays the chord of the scale note below. Split divides C1 to C6 equally unless a layer has its own key limits. Lane locks only protect against randomising.
+- Envelope cursor x is stage + progress (0..6) with dials, or the drawn curve's own x. A drawn envelope's last point is the end of the release; a held note waits at the one before.
+
+## Frequency shifter (25th filter type, agreed 2026-12-23)
+`spShift`, last in the list, family Special. Moves every partial by the same number of Hz (single sideband, a Hilbert pair). Cutoff is called Shift: the dial's 0 to 100 %
+gives 0 to 5,000 Hz, `5000 * x^3`, so slow beating under 1 Hz can be reached. Fourth dial Direction: 0 % down, 50 % both (ring modulation), 100 % up; it starts at 100 %.
+Resonance is feedback round the shifter (each pass shifts again, a spiral), limited so that it cannot run away. Drive, Mix, Pan and Level as in every type; key follow
+scales the shift with the key. Match level applies. It must take audio-rate movement and not alias audibly at the top.
+
+## Sound design (agreed with the owner 2026-12-23; replaces the brief where they differ)
+Cabal is a sound design tool first. In 1.0:
+- **Gesture** (`State::gesture`, sources `mGest1..4`, family `famGesture`): a sound started by the Play button, a key or the host's transport and shaped over a
+  time in seconds: drawn Pitch, Level and four free lanes, which the matrix sends anywhere. `Dsp::play (bool)` starts and stops it from the window. Once releases
+  the note at the end; exact fades the last 5 ms, effects tails included, so the file is as long as it says. Hand movement can be recorded into a lane.
+- **Variation sets**: a batch of 1 to 64 related sounds from one seed. How far (0 to 100 %), locks as in Randomise, plus small changes of time, pitch and gesture;
+  silence trimmed, loudness matched, short fades, named `<name>_01.wav`, 24 bit, previewed one by one, re-rolled one by one, dragged out together. A seed repeats exactly.
+- As built: Similar, Cross, Randomise and Save are tabs in GRIMOIRE's right panel, Variations in its middle one; Capture and Render open from the header menu. Renders are not
+  normalised unless asked; dragged files stay in Documents/Cabal/Renders. Files: `CabalVary.h`, `CabalRender.*`; tests `vary_test`, `render_test`.
+- **Analog** (global control `g_analog`, 0 to 100 %, default 0 and then bit-identical; `CabalAnalog.h`, `tests/analog_test.cpp`): per voice card, by seed, fixed tolerances and slow wander in pitch (up to 18 cents at 100 %, 5.5 at 30 %), cutoff (20 %, 5.5 %), resonance, envelope times (22 %, 7 %) and level (1.2 dB, 0.4 dB), a little extra on unison copies, and a soft lopsided saturation on each layer before the mix. The Idol, filters and Drive were already saturating with level; what was missing was any difference between voices.
+- **A waterphone source** (asked for by the owner, 2026-12-24, for horror): the 41st model of the eleventh engine, group Physical, our own code, no recordings. Working name Water Rods, in case
+  "Waterphone" is a protected name.
+  - Bronze rods of uneven length on a steel bowl: some 12 to 16 rods, each with a few inharmonic partials, coupled through the bowl, so that one rod wakes its neighbours.
+  - Bowed by a real stick and slip model (squeals, jumps between partials, a rod that will not start), or struck with a soft or hard mallet, or both. A held key keeps bowing; velocity is bow pressure.
+  - Water in the bowl: a slowly sloshing level that bends and blurs all partials together, the sound everybody knows. Wheel and pressure tilt the bowl.
+  - Dials: Water (how much, how restless), Bow (mallet to light bow to scream), Rods (even to ragged tuning); then the common Decay, Strike, Grit, Spread. Takes Strike and Excite, so another layer can bow it.
+  - As built, the owner's choice of three versions (2026-12-24): the first version's quiet bow, with a bowl that has ten tones of its own (171 Hz to 4.3 kHz, the same for every key). No added scrape or chatter: that was too noisy. The favourite sound is the rods driven by another layer through Excite, with Bow at 0.
+  - Chords and clusters must work: horror wants five keys at once. Then at least six presets with it (creatures, ambiences, risers).
+- **The new look** (the owner's concept of 2026-12-24, `docs/cabal/pictures/owner-concept.webp`; agreed by them). It replaces older rules of "The look" where they differ. Both themes: the concept is
+  the direction for light, a near-black version of it for dark.
+  1. One accent marks what is selected: page, layer, dial in use. Nothing else uses it, and it is not a layer colour.
+  2. Every display has one title line inside it: its name left, its live value right. It replaces the scattered small labels.
+  3. Numbers in a monospaced font (IBM Plex Mono, OFL).
+  4. Tabs sit as segments in a tray, not as folder tabs.
+  5. Wider gaps, fewer borders, room around dials.
+  6. Solid dials with one bold pointer, and a thin ring for the modulation range and its live position.
+  7. Envelope, LFO and steps show a one-line summary and open to their full dials when clicked.
+  8. Macros are a slim strip.
+  After seeing the living displays the owner added: less glow; envelopes, LFOs, steps and the other small displays get the same treatment; panels and dials with a neumorphic or skeuomorphic feel.
+  So: one light from the top left, raised plates, displays as inset glass, recessed trays and fields, dials with a real cap, shadow and engraved pointer in a shallow well, a lit groove for modulation.
+  Ivory enamel in light, near-black anodised in dark. No photo textures or fake screws, every control keeps a visible edge, text contrast 4.5 to 1. All of it drawn once and cached.
+  Kept from before: a colour of its own for every layer, mute, solo and meters on the layer cards, a large ties circle that can be dragged on, and the old-style lettering for the Cabal name and the
+  page titles only. SPIRITS first, shown to the owner, then the other pages.
+- **Flight: the motion page** (the owner's own idea, 2026-12-24, from two screenshots of a whoosh tool; our look, not a copy). It becomes the first tab of RITES, before Gesture.
+  - *Draw how it passes you*: a large view of the room from above, you in the middle, FRONT, BEHIND, LEFT, RIGHT on its edges. One stroke of the mouse is the flight; its shape and the speed of
+    the hand are both kept. Draw again to replace it. Points can be moved, added and deleted afterwards. A field of fine dots fills the room and is combed and lit by the sound as it passes
+    (`CabalLight`), so the wake shows direction, speed and level.
+  - *Real movement*: from the path come angle, distance, level by distance, air absorption, Doppler from the true radial speed, and width when close. Stereo, 5.1 and 7.1. It drives the whole sound or
+    chosen layers, and each layer can have its own path or an offset from the main one. Angle, distance, speed and closeness are also modulation sources.
+  - *The hit*: the moment it is nearest, marked under the rendered waveform with its time in seconds. It can be dragged, it can strike layers (a blade's ring at the pass), and it is the point to line up
+    with a picture. Render keeps it as a marker in the file.
+  - *Shape*: Speed, Distance, Size, Wildness, Tone, for the whole flight or one layer, plus Reverse, Loop, Stop and length.
+  - *Material*: Air, Deep, Cloth, Stick, Blade, Fly-by, Fire, Shimmer, Tech: one click sets up a layer with an engine and sound made for it. Or drop in your own sound.
+  - *Out*: drag the finished whoosh from the waveform to the timeline; New take gives a relative with the same path.
+  - The older curve lanes stay in the Gesture tab for detail; a flight writes them, and they can be edited after.
+- **Small sampler** (Witness): import by drop or file picker, or record the track input in Cabal FX. Start, end, loop, fades, root key, reverse; slice by hits, equal parts or
+  by hand; keys play the slices, or one slice goes to one layer. Relic and Dust import the same way. Kept small on purpose: no library browser, no stem splitting.
+- SPIRITS as built: the middle row is 348 high and the bottom row 100, which replaces the sizes below.
+- **An eleventh engine**: built as Legion, 40 models (Tonal 10, Noise 5, Physical 7, Drums 6, Voice 5, Digital 7), ported from github.com/lylepmills/eurorack (`plaits/dsp`, read at eccf089) and stmlib, MIT.
+  Every copyright notice stays with the code; the manual must list the authors in `Source/legion/NOTICE.txt`. The names Mutable Instruments, Plaits and Braids appear nowhere but in notices. Left out: every encoded
+  recording and every patch bank (the 32 six-operator sounds are ours). It makes its own sound, so factory presets may use it.
+- **Presets**: 160, not 240. Impacts 18, whooshes 16, creatures 14, machines 14, weapons 12, magic 14, ambiences 16, interface 12, risers and falls 12, textures 12;
+  musical 20 (drones 8, pads 4, basses 4, keys and plucks 4). At least 110 use ties. Loudness: -18 LUFS +-1.5, measured short-term, or over the whole sound when it is under 3 s.
+  **No sounds ship with the plugin** (owner, 2026-12-23): no WAV or other audio in the installer, the binary or the presets. Factory presets use only the seven engines
+  that make their own sound (Codex, Flame, Idol, Iron, Strings, Breath, Choir). Relic, Dust and Witness are for the user's own files: empty they play the
+  plain test tone the engine calculates (already in the code, no audio file) and show "Drop a sound here". Presets the user saves do keep their sounds.
+- **RITES**: the page opens on Gesture; chords and arpeggiator share one simpler second tab (the engine keeps what is built). Times show in seconds unless Tempo is Host.
+- Not in 1.0: free patcher, loop recorder, stem splitting, more themes, AU and standalone.
+
+## The look: what changed from the brief
+- Colours only through `Theme` tokens. Lilac = selected or on (page, tab, segment, button, lamp), on every page. Cream = an ordinary value: effects, both filters, macros, main meter. Modulator panels use their family colour. **A layer's colour belongs to its slot number, not its engine.** The engine picker and browser show engines by name and picture, uncoloured. Gold never marks a value.
+- SPIRITS row, y 116, height 320: chosen spirit x 8 w 600, ties x 612 w 360, filters x 976 w 296 (gaps 4). Spread the spirit's six dials evenly over 600.
+- The SPIRITS ties panel is the circle alone (display 344 x 277, ring about 190 across), with kind and amount on each line; drag from one spirit to another to tie. The two rows and the "+ Tie" button are gone; the All tab has the list.
+- Envelope, LFO and step curves rest at 55 % strength and brighten to full under the pointer or while dragged. The moving dot is always at full strength. Dials and values never dim.
+- Gold: an engraved double ring with fine ticks behind the ties, small corner marks on panels, a double hairline under the header. It never moves.
+- Light theme: parchment page and panels; displays stay dark (`kLight.inset`) and use the dark theme's text and colours inside.
+- Nothing else in sections 9 to 11 changes: 1280 x 820, tabs, sizes, states, keyboard use, motion that only shows real values, no figures or cartoons.
+
+## Surround
+Stereo, 5.1 (sides at 110) and 7.1 (30, 90, 145), set by the host. Each layer has Angle, Distance and Width (`sAzimuth`, `sDistance`, `sWidth`), which matrix rows
+and gesture lanes can move; Angle wraps at 180. The panner is Cabal's own (constant power, `point()` in `CabalDsp.h`), because the kit's puts the rears at 150.
+- With Follow mix pad, a layer's angle and distance come from the pad, and Angle is added to it. Far is duller takes highs off beyond 2 m.
+- The LFE holds only what a layer sends with To LFE, scaled by the kit's LFE Send (30 % = as set, 0 = off). The kit's own low send is not used.
+
+## Cabal FX
+`plugins/instruments/CabalFX/plugin.cmake` builds the same source with `CABAL_FX=1` (`kFxBuild`, `kNodes` = 9, `kInput` = 8). A change to the source bumps both VERSION files.
+- FX-only controls stand after all shared ones and are saved by id, so the instrument skips them and any tie that ends at the Input. Each plugin opens the other's
+  projects, and both use the preset folder `Cabal`.
+- The Input joins after the gesture's gate, stutter and the effects: only Main and the limiter follow it. Ties to it are on time; ties from it are one block (32 samples) late.
+- "Picked up" before the amp is the raw track; the other two choices are after its level and pan.
+- The trigger listens for 1.5 ms before it plays a set note, and for 16 to 45 ms when it follows the pitch.
+- With Flight on and `Flight::input`, the Input travels the main path too (folded to two channels, after the gate like the still Input). Off, it is bit-identical and the latency is the same.
+- The last 30 s are always kept. A take is written to Documents/Cabal/Takes as a WAV and loaded like any other sound.
+
+## Behaviour to know
+- A written WAV of a flown sound has a cue point labelled "Hit" at the flight's nearest moment. Gesture renders last as long as the flight (or the gesture, if longer). "Flight" is a lockable part.
+- Matrix rows can move Random rate, spread, smooth and Steps rate, swing, smooth, depth, one tick late; `routable (c)` says which controls a row may target.
+- Drive's match level also measures the sound and takes off what is more than 2 dB away from the sine-based gain.
+
+## Tests
+`plugins/instruments/Cabal/tests/`, one program per module, each under about a minute. Compile:
+`g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Cabal/Source -I plugins/instruments/Ashes/Source -I plugins/instruments/Gurdy/Source -I plugins/instruments/Forged/Source <test>.cpp`
+
+| Test (section 13) | File | Last result |
+|---|---|---|

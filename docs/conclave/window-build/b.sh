@@ -1,5 +1,0 @@
-cd /tmp/claude-0/s/483428689030/scratchpad/ui; R=/home/user/AudioSummonerPlugins/plugins
-if [ -L src/plugins ]; then rm src/plugins; mkdir -p src/plugins/instruments; for d in $R/*; do [ $(basename $d) = instruments ] || ln -s $d src/plugins/; done; for d in $R/instruments/*; do [ $(basename $d) = Conclave ] || ln -s $d src/plugins/instruments/; done; fi
-mkdir -p src/plugins/instruments/Conclave; (cd $R/instruments/Conclave && tar cf - --exclude=tests .) | (cd src/plugins/instruments/Conclave && for f in 1; do mkdir -p /tmp/claude-0/s/483428689030/scratchpad/ui/new; tar xf - -C /tmp/claude-0/s/483428689030/scratchpad/ui/new; done)
-(cd new && find . -type f) | while read f; do cmp -s "new/$f" "src/plugins/instruments/Conclave/$f" || { mkdir -p "$(dirname "src/plugins/instruments/Conclave/$f")"; cp "new/$f" "src/plugins/instruments/Conclave/$f"; }; done
-timeout 580 ninja -C build -j2 -k 0 shot_Conclave > c1.log 2>&1; grep -a -E "error:|undefined" c1.log | sed 's#.*/Conclave/Source/##' | cut -c1-240 | sort -u | head -${1:-30}; tail -1 c1.log | cut -c1-200

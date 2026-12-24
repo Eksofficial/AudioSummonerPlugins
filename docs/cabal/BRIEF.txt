@@ -1,0 +1,926 @@
+                        Cabal 1.0: build document
+          Audio Summoner instrument, JUCE 8.0.6 VST3, C++17. For Claude Code. December 23, 2026.
+
+
+
+0. Read this first
+You are building Cabal, a large layered synth, in the Audio Summoner plugin repository. This document is the whole brief:
+sound, controls, window, motion, tests and order of work. The pictures at the end show every page; their exact coordinates are
+in Appendix B.
+Before any code
+   1.      Read CLAUDE.md, docs/KIT.md, docs/design-system/README.md and docs/design-system/light-skin.md.
+           CLAUDE.md and KIT.md win over this document. For Cabal’s own look, sections 9 to 11 win over the design system (its
+           fonts for labels, ember accent and 16 px edges).
+   2.      Never start a GitHub build unless Kristoff asks for one in that request. Do not change other plugins. Kit changes are opt-in
+           only.
+   3.      Work through the stages in section 14 in order. At the end of each stage, run its tests, render its clips, and stop for Kristoff to
+           listen.
+   4.      Nothing is released before all of 1.0 is in. The stages are an order of work, not smaller versions.
+How to read the words here
+   •       Must: agreed with Kristoff or needed for the rest to work.
+   •       Start value: a sensible first number of mine. Tune it by ear, and don’t treat it as measured.
+   •       Measured: comes from an offline test on synthetic sound, described in section 13.
+What Kristoff said about it
+   •       “I don’t want a small first version, let’s plan for the full 1.0 right away, every feature, the layout, the design, the motion
+           graphics, everything.”
+   •       The first window “looks like a toy, this one needs to be way more complex and professional. Look at serum, pigment,
+           massive x.”
+   •       “I think you had a right idea with the esthetic and pages but the main page and cartoons not so much.”
+   •       On the first dense window: “Maybe something where every screen has little tabs so it does not feel as clustered.” From two
+           tabbed layouts they chose “B, dense with tabs”.
+So: the house look and house page names stay, there are no figures or cartoons anywhere, the depth is that of Serum 2,
+Pigments and Massive X, and every panel shows one tab at a time, with big dials and one real display. Do not copy the
+layout, artwork, names or presets of those products or of Terrain (Waves Crate), which started the idea.
+
+
+
+1. What Cabal is
+Eight layers sound together. Each layer runs one of ten engines, called spirits. A tie makes one layer drive another from the
+inside, note by note: the choir’s breath rings the metal, or the metal sounds through the choir’s mouth. That is the reason to
+buy it, so it has its own page and is visible on the main page.
+ Part                                                                    In 1.0
+ Layers                                                                  8, each with any of 10 engines
+ Ties                                                                    up to 16, six kinds, amount -100 to +100 %
+ Mix pad                                                                 the eight layers on a ring, a point that sets their levels, a drawn
+                                                                         path
+ Filters                                                                 2, with 24 types, in series, parallel or split
+ Effects                                                                 10, any order, main lane and two send lanes
+ Modulators                                                              5 played sources, 4 envelopes, 6 LFOs, 2 random, 2 step rows,
+                                                                         8 layer followers, 8 macros
+ Matrix                                                                  64 rows, with a second source (“via”), curve and smoothing per
+                                                                         row
+ Players                                                                 chord player, 64-step arpeggiator, note routing to layers, stutter
+ Presets                                                                 240, with search, tags, cross two presets, randomise with locks
+ Out                                                                     stereo, 5.1, 7.1, each layer placed; capture; render
+ Also                                                                    MPE, tuning files, light theme, undo everywhere, full keyboard
+                                                                         use, Cabal FX
+Honest limit: there is no sample library, so it does not offer a convincing real piano or violin section. Win on new sounds, on
+the player’s own recordings, and on the ties.
+
+
+
+2. Repository and files
+Create plugins/instruments/Cabal/ in the way CLAUDE.md describes for a new plugin, and Cabal FX beside it, the
+way AshesFX is built from Ashes/Source.
+ File                                                            Holds
+ plugin.cmake, VERSION                                           summoner_add_instrument(Cabal ...); version 0.1.0
+                                                                 until 1.0 is released
+ Source/CabalParams.h                                         parameter table, ids, ranges, help texts
+ Source/CabalPresets.h                                        factory presets as data
+ Source/CabalState.h                                          everything that is not a parameter: ties, curves, steps, paths,
+                                                                 matrix rows, sounds; versioned text form
+ Source/CabalVoice.h                                          one note: its layers, tie schedule, filters, envelopes
+ Source/CabalSpirit.h                                         the engine interface, and one header per engine:
+                                                                 SpiritRelic.h, SpiritCodex.h, SpiritDust.h,
+                                                                 SpiritIron.h, SpiritStrings.h, SpiritBreath.h,
+                                                                 SpiritChoir.h, SpiritFlame.h, SpiritIdol.h,
+                                                                 SpiritWitness.h
+ Source/CabalTies.h                                           the six kinds, schedule, loop handling
+ Source/CabalFilters.h                                        24 types
+ Source/CabalMod.h                                            modulators and matrix
+ Source/CabalPlay.h                                           chords, arpeggiator, routing, stutter
+ Source/CabalFx.h                                             ten effects and three lanes
+ Source/CabalDsp.h                                            the kit’s Dsp contract, joining the above
+ Source/CabalProcessor.h/.cpp                                 Traits
+ Source/CabalLook.h                                           tokens and the shared controls of section 9
+ Source/CabalEditor.h/.cpp, Page*.h/.cpp                      one pair per page, plus panels
+ tests/                                                          section 13
+Traits: isInstrument, kLink, kSnapToggles, kSanitizeInput true and hasMemory false (see below); ceiling parameter set;
+saveExtra and loadExtra for CabalState. Engine headers are plain C++ with no JUCE, no allocation and no locks in
+process.
+What the kit does not do yet, checked in its code
+ Point                                      In the kit today                            What to do
+ Block work                                 SkProcessor calls process per sample,       use processFrames where it applies;
+                                            or the optional processFrames for runs      inside, render each voice in whole 32-
+                                            of up to 32                                 sample blocks into a ring buffer and start
+                                                                                        blocks early at MIDI events, so results
+                                                                                        don’t depend on the host’s blocks
+ Cabal FX                                needs its input before a tie can use it     report 32 samples of latency
+ Aftertouch                                 notes, controllers and bend reach           add an opt-in event for both in the kit, in
+                                            midiEvent with their channel; channel       stage 1; without it there is no MPE press
+                                            and poly aftertouch don’t
+ Sounds                                     hasMemory keeps fixed slots of one size     keep it false; give CabalProcessor
+                                            in the engine and saves them                its own store, packed with FLAC, by
+                                            uncompressed                                overriding getStateInformation and
+                                                                                        setStateInformation
+ Sidechain                                  none                                        the Compressor is keyed by Cabal’s
+                                                                                        own layers only
+Reuse, don’t rewrite. Include or lift these; keep their sound the same.
+ Source                                                          Use
+ Ashes/Source/AshesAnalysis.h (ash::Sound, Analyzer),            Relic: reading a sound and the Gilded, Tapestry and Voice
+ AshesEngine.h (ash::Voice, Ctx)                                 methods; Codex: tables cut from a sound (Ashes’ Pages)
+ Ashes Afterimage code                                           Relic’s Mirror method and the Afterimage effect
+ Gurdy/Source/GurdyEngine.h (gdy::Voice, Str,                    plucked Strings, Choir, mouths
+ Formants, initLute, initChoir)
+ gdy initHurdy, initReed, initFlute, initHorn                    tone reference only: these are waves through filters, with no
+                                                                 bow force, breath pressure or bore to drive. Bowed strings, reed
+                                                                 and flute are new models
+ Forged/Source/ForgedCore.h (fgd::Modes<N>, SVF,                 Iron, brass lips, the fallback body for Excite
+ TripleBuffer), ForgedModels.h (buildModes, material,
+ Strike, Brass)
+ Liturgy/Source/LiturgyDsp.h                                     Choir: a group of singers
+ Nimbus/Source/NimbusDsp.h                                       Dust and the Grain effect
+ Fray, Chantry, Prism, Anvil, Chisel, Vault *Dsp.h               Drive, Chorus, Delay, Transient, Compressor and EQ, Reverb
+Measured warning: these headers were written for their own plugins. gdy::Voice and fgd::Modes run per note as they are.
+Ashes ran only as a whole ash::Dsp per note in the prototype, which wastes memory; use ash::Voice with a shared Sound
+and Ctx instead.
+3. Signal flow
+MIDI > chord player > arpeggiator > note routing > voices
+voice: [layer 1..8] <ties> > layer amp > layer drive > pan, level x mix pad
+                       > filter 1 / filter 2 (per voice) > voice sum
+layers can also go to: filters (F1, F2), effects directly (FX), output directly (DIR)
+voice sum, per layer bus > placement (sk::Spatial) > stutter
+                       > effects main lane (+ send A, send B) > output > 8-channel limiter
+   •       Voices: 1 to 32, default 16. Steal: oldest, quietest (default), lowest, or none. A stolen voice fades in 5 ms.
+   •       Surround: a layer can only be placed while it is still separate. Keep one bus per layer through its filters, place it, then sum to
+           8 channels. Main effects run on every channel pair with linked detectors; sends A and B run in stereo and return as a bed
+           round the listener. In stereo, skip all of this and sum early.
+   •       Filters run once per voice in stereo, on the sum of the layers sent to them. In surround they run once per layer and voice,
+           with the same settings, so that layers stay apart.
+   •       Control rate: every 16 samples at 44.1 and 48 kHz, every 32 at 88.2 and 96. Smooth between control points.
+   •       Block of ties: 32 samples at every rate. All layers of a voice are computed in blocks of 32.
+   •       Any host block size must give the same result as any other. Split host blocks at MIDI events and at the 32-sample grid of the
+           voice.
+   •       Oversampling: Draft 1x, Normal 2x, High 4x, Best 8x, only for the parts that bend the wave (drive, ladder drive, FM ties, fold).
+           Live and render have their own setting; render starts at Best.
+Engine interface
+struct SpiritBlock {             // one layer, one voice, 32 samples
+    const float* pitchHz;        // per sample, after bend, glide, tune, unison
+    const float* fm;             // tie "FM": added phase or frequency, null if unused
+    const float* excite;         // tie "Excite": force into the body, null if unused
+    int strikeAt; float strikeVel; // tie "Strike": sample 0..31 or -1
+    float dial[12], opt[6];      // smoothed, after modulation
+    float* outL; float* outR;
+};
+struct Spirit {
+    virtual void start (const NoteInfo&, uint32_t seed) = 0;
+    virtual void release() = 0;
+    virtual void render (SpiritBlock&) = 0;       // no allocation, no locks
+    virtual bool silent() const = 0;              // below -90 dB for 50 ms
+    virtual void view (SpiritView&) const = 0;    // what the display needs
+    virtual unsigned accepts() const = 0;         // native strike / excite / fm / body
+    virtual void bodyFilter (const float* in, float* out, int n) = 0; // tie "Vocode"
+    virtual void bands (float out[24]) const = 0;                      // spectrum, for the fallback
+    virtual void choke() = 0;                     // tie "Strike" with a negative amount
+};
+// shared by all voices of a layer, swapped in whole: sound, tables, curves, zones, options
+struct LayerData;    // passed to start() and held as const LayerData*
+All voices of all engines are allocated in prepare, as one arena per engine type; a layer that changes engine fades out over 20
+ms, then the new engine starts.
+
+
+
+4. The ten engines
+Every engine has 12 dials of its own and up to 6 options, then the same Amp, Unison, Mix and Notes. In the window the twelve
+are split in two tabs of six: Source and one named after the engine (pictures 7a and 7b):
+ Engine                                          On Source                                      On its own tab
+ Relic                                           Position, Speed, Jitter, Smooth, Formant,      Partials: Count, Tilt, Stretch, Blur,
+                                                 Tone                                           Breath, Warmth
+ Codex                                           Frame, Morph, Spread, Jitter, Low cut,         Warp: Bend, Sync, Fold, Phase, Tilt, Odd
+                                                 High cut                                       / Even
+ Dust                                            Position, Spray, Scan, Density, Pitch,         Grain: Size, Fifths, Octaves, Tune,
+                                                 Stereo                                         Volume, Reverse
+ Iron                                            Hardness, Contact, Noise, Decay,               Body: Place, Mic place, Size, Stretch,
+                                                 Damping, Modes                                 Couple, Stereo
+ Strings                                         Place, Force, Width, Scrape, Pickup,           String: Decay, Damping, Stiffness, Buzz,
+                                                 Body mix                                       Size, Sympathy
+ Breath                                          Pressure, Vibrato, Length, Cone, Bell,         Reed: Stiffness, Opening, Damping,
+                                                 Holes                                          Slap, Hiss, Growl
+ Choir                                           Vowel, Throat, Open, Glide, Air, Tension       Singers: Count, Scatter, Timing, Size
+                                                                                                mix, Vibrato, Rate
+ Flame                                           Level 1, Level 2, Level 3, Level 4, Depth,     Operators: Ratio 1, Ratio 2, Ratio 3,
+                                                 Feedback                                       Ratio 4, Drift, Key damp
+ Idol                                            Shape 1, Level 1, Shape 2, Level 2, Sub,       Sync: Width 1, Tune 1, Width 2, Tune 2,
+                                                 Noise                                          Colour, Drift
+ Witness                                         Start, End, Speed, Loop begin, Loop            Zones: Velocity, Low cut, High cut, Grit,
+                                                 length, Crossfade                              Stretch, Release
+The groups below say what belongs together in the sound, not where a dial stands. Parameter order, fixed for good: d01 to
+d06 are Source from left to right, d07 to d12 the engine’s own tab from left to right.
+Start values in that order, and ranges. A dial whose range is not given below runs 0 to 100 %.
+ Engine                                         d01 to d06                                    d07 to d12
+ Relic                                          0 %, 100 %, 0 %, 10 %, 0 st, 20 kHz           256, 0 dB, 0 %, 0 %, 100 %, 0 %
+ Codex                                          0, 0 %, 0, 0 %, off, 20 kHz                   0 %, 1 x, 0 %, 0 degrees, 0 dB, 0 %
+ Dust                                           20 %, 200 ms, 0 %, 20 a second, 0 st, 60      120 ms, 0 %, 0 %, 0 ct, 10 %, 0 %
+                                                %
+ Iron                                           50 %, 2 ms, 10 %, 3 s, 30 %, 32               30 %, 70 %, 0 st, 0 %, 10 %, 50 %
+ Strings, plucked                               18 %, 50 %, 2 mm, 10 %, 25 %, 60 %            4 s, 30 %, 15 %, 0 %, 0 st, 20 %
+ Strings, bowed                                 12 %, 50 %, 20 cm/s, 50 %, 25 %, 60 %         the same
+ Breath, reed                                   2.5 kPa, 0 ct, 0 st, 50 %, 100 mm, all        50 %, 0.6 mm, 30 %, 10 %, 15 %, 0 %
+                                                closed
+ Breath, lips                                   2.5 kPa, 0 ct, 0 st, 20 %, 110 mm, off        the note’s own pitch, 1.4 mm, 30 %, 30
+                                                                                              %, 15 %, 0 %
+ Breath, flute                                  0.4 kPa, 10 ct, 0 st, 0 %, 20 mm, all         50 %, 6 mm, 30 %, 20 %, 25 %, 0 %
+                                                closed
+ Choir                                          0 %, 0 st, 50 %, 80 ms, 20 %, 50 %            4, 8 ct, 30 ms, 30 %, 20 ct, 5.2 Hz
+ Flame                                          0 dB, 50 %, off, off, 50 %, 0 %               1 x, 1 x, 1 x, 1 x, 0 ct, 30 %
+ Idol                                           saw, 80 %, saw, 0 %, 0 %, 0 %                 50 %, 0 st, 50 %, 0 st, pink, 2 ct
+ Witness                                        0 s, the end, 100 %, 0 s, off, 20 ms          50 %, 20 Hz, 20 kHz, 0 %, off, play on
+Shared by every layer: Octave -4 to +4, Semitone -12 to +12, Fine -100 to +100 ct, Key follow 0 to 200 % round a root key;
+Attack 0 to 20 s, Decay 1 ms to 30 s, Sustain 0 to 100 %, Release 1 ms to 30 s; Unison voices 1 to 8, Detune 0 to 100 ct,
+Blend 0 to 100 %, Width 0 to 100 %; F1/F2 balance, Drive 0 to 24 dB, Pan, Level -inf to +6 dB; Out to F1, F2, FX, DIR (any
+mix); Mute, Solo.
+The four AMP dials and ENV 1 are the same envelope: ENV 1 always shows the selected layer’s own amp envelope, with
+Delay, Hold, Curve and Velocity added.
+
+4.1 Relic, resynthesis
+A dropped sound (up to 30 s) is read into partials, a 32-band spectrum and a pitch track, off the audio thread. Methods: Gilded
+(up to 512 partials plus band noise), Tapestry (resonators on the note’s harmonics), Voice (a carrier through the sound’s
+bands) and Mirror (Afterimage: held tones that smear).
+   •       Read: Position 0 to 100 % (0); Speed -400 to +400 % (100); Jitter 0 to 100 % (0); Smooth 0 to 100 % (10).
+   •       Partials: Count 1 to 512 (256); Tilt -12 to +12 dB an octave (0); Stretch -5 to +5 % (0); Blur 0 to 100 % (0).
+   •       Body: Formant -24 to +24 st (0); Breath 0 to 200 % (100); Tone 100 Hz to 20 kHz (20 kHz); Warmth 0 to 100 % (0).
+   •       Options: Start (beginning, random amount), Loop (off, forward, ping-pong, freeze), Odd and Even 0 to 100 %, a drawn
+           curve over the partials for Level, Pan, Tune or Decay.
+   •       Main display: partials over time in relief, with the frame being played in cream; views 3D, Partials, Wave. Dragging across it
+           plays the position by hand.
+   •       Known cost, measured: Gilded is the heaviest engine, about 3 % of one core per note with 96 partials. Ashes uses 96; 512
+           needs a vectorised sine bank (process 8 partials at a time, skip those under -80 dB). Cap Relic at 16 notes over the whole
+           plugin, and lower the count of partials first when the CPU limit is reached.
+
+4.2 Codex, wavetable
+Up to 128 frames of 2048 points, band-limited per octave (mip levels), read with 4-point interpolation.
+   •       Frame: Frame 0 to 127; Morph 0 to 100 % (cross-fade to spectral); Spread 0 to 32 frames across unison; Jitter 0 to 100 %.
+   •       Warp: one kind at a time from the row over the display (Bend, Sync, Fold, FM; FM bends the phase with a sine at 1 to 8
+           times the note), and a second one from the menu. Bend -100 to +100 %; Sync 1 to 16 x; Fold 0 to 100 %; Phase 0 to 360
+           degrees.
+   •       Spectrum: Low cut off to 128 harmonics; High cut 200 Hz to 20 kHz; Tilt -12 to +12 dB; Odd/Even -100 to +100 %.
+   •       Options: start phase and its random amount, morph kind (cross-fade, spectral), second warp, edge.
+   •       Displays: the table in relief with the current frame lit; a frame editor (Draw, Partials, Phase) with 8 key frames; the warped
+           cycle.
+   •       Tables: about 100 calculated from formulas in code, plus any cut from the player’s sound. Do not ship tables from other
+           products.
+
+4.3 Dust, granular
+   •       Cloud: Position 0 to 100 %; Spray 0 to 2 s; Scan -200 to +200 %; Density 0.5 to 400 a second.
+   •       Grain: Size 2 ms to 1 s; Pitch -24 to +24 st; Fifths 0 to 100 %; Stereo 0 to 100 %.
+   •       Random: Tune 0 to 100 ct; Octaves 0 to 100 %; Volume 0 to 100 %; Reverse 0 to 100 %.
+   •       Options: start mode, clock (free or synced), window shape (Bell, Flat, Pluck, Swell) with Hold and Skew. Up to 64 grains a
+           layer, all from fixed pools.
+   •       Displays: grains as shapes over the waveform, placed by pan, pitch or level; the window shape over a real grain.
+4.4 Iron, struck bodies
+fgd::Modes with 8 to 64 modes. Bodies: bar, plate, drum, bell; materials from Forged plus wood, stone and glass.
+  •     Strike: Place 0 to 100 %; Hardness 0 to 100 %; Contact 0.1 to 10 ms; Noise 0 to 100 %.
+  •     Body: Decay 20 ms to 30 s; Damping 0 to 100 %; Stretch -50 to +50 %; Size -24 to +24 st.
+  •     Listen: Mic place 0 to 100 %; Stereo 0 to 100 %; Modes 8 to 64; Couple 0 to 100 %.
+  •     Options: strike (mallet, stick, hammer, hand), choke (key up, never), material, side ratio.
+  •     Displays: each mode as frequency, level and decay; the plate from above with the hit and the microphone, both draggable,
+        and its nodal lines.
+
+4.5 Strings, plucked or bowed
+Plucked: one or two Karplus-Strong courses, from initLute. Bowed: a new waveguide, two delay lines meeting at a friction
+curve at the bow point; compare its tone with Gurdy’s hurdy-gurdy.
+  •     Pluck: Place, Force, Width 0.2 to 10 mm, Scrape. Bow: Place, Force, Speed 1 to 100 cm/s, Rosin.
+  •     String: Decay 0.1 to 30 s; Damping; Stiffness; Buzz.
+  •     Body: Pickup 0 to 50 % of the string; Place the same; Size -12 to +12 st; Body mix; Sympathy.
+  •     Options: gut, steel, nylon, wire; one or two strings and how far apart; stroke; damp on release.
+  •     Displays: the string’s shape along its length, with pluck or bow point and two pickups; decay per partial, or the grip curve of
+        the bow.
+
+4.6 Breath, reeds, flutes and brass
+  •     Air: Pressure 0 to 10 kPa; Hiss; Growl; Vibrato 0 to 100 ct.
+  •     Reed or lips: Stiffness or Tension; Opening 0.1 to 5 mm; Damping; Slap or Buzz.
+  •     Bore: Length -12 to +12 st; Cone 0 % (cylinder) to 100 %; Bell 10 to 300 mm; Holes 0 to 7 open, or Mute 0 to 100 % for lips.
+  •     The tab changes its name with the kind: Reed (Stiffness, Opening, Damping, Slap, Hiss, Growl), Lips (Tension 60 to 1200
+        Hz, Opening, Damping, Buzz, Hiss, Growl) and Jet for the flute (Width, Distance 2 to 15 mm, Damping, Chiff, Hiss, Growl).
+        The flute is not drawn: show the air jet at the edge in place of the reed curve.
+  •     Options: Reed, Lips, Flute; onset (tongued, slurred, breath); overblow; tip and mass.
+  •     Displays: the pipe with pressure and flow along it, its resonances, its holes; the reed’s flow curve or the lip resonance.
+  •     Lips start from Forged’s fgd::Brass. Reed and flute are new waveguides: a bore of one or two delay lines with bell and
+        hole filters, driven by a reed curve or a jet. Use Gurdy’s pipe and flute as a tone reference.
+
+4.7 Choir, voices
+  •     Vowel: Vowel 0 to 100 % between two chosen vowels; Throat -12 to +12 st; Open; Glide 0 to 1 s.
+  •     Voice: Air; Tension; Vibrato 0 to 100 ct; Rate 3 to 8 Hz.
+  •     Singers: Count 1 to 8; Scatter 0 to 50 ct; Timing 0 to 150 ms; Size mix.
+  •     Options: bass, tenor, alto, high; onset; end; from and to vowel.
+  •     Displays: five formant peaks over the harmonics; a vowel map (I, E, A, O, U) with a dot per singer.
+
+4.8 Flame, FM with four operators
+  •     Ratio: Op 1 to 4, 0.25 to 32 x, in simple steps, or free with Shift. Level: Op 1 to 4, in dB for operators that are heard and in
+        % for those that modulate.
+  •     FM: Depth; Feedback; Drift 0 to 20 ct; Key damp. Fine -100 to +100 ct per operator.
+  •     Options: 11 algorithms, wave per operator (8 shapes), fixed frequency, phase reset, an envelope per operator.
+  •     Displays: the algorithm as blocks with ratio and level; the real spectrum; the chosen operator’s envelope.
+  •     New code. Phase modulation at 2x or more, 32-bit phase, one-pole smoothing on all levels.
+
+4.9 Idol, plain waves
+  •     Osc 1 and Osc 2: Shape (sine, triangle, saw, square, continuous between), Width 5 to 95 %, Tune -36 to +36 st, Level.
+  •     Sub, noise: Sub; Noise; Colour (brown, pink, white, blue); Drift 0 to 20 ct.
+  •     Options: hard sync, ring, FM between the two, start phase.
+  •     Displays: the four parts on small scopes, the sum on a large one; the sync or width picture.
+  •     New code. Band-limited steps (polyBLEP or better); alias products at least 70 dB down at 2x for notes up to C7.
+
+4.10 Witness, sampler
+  •     Sample: Start; End; Speed -400 to +400 %; Stretch off to 800 %. Loop: Begin; Length; Crossfade 0 to 2 s; Release 0 to 10
+        s, or play on to the end.
+  •     Tone: Low cut; High cut; Velocity; Grit.
+  •     Options: Keys, Slices or Drums; root key; forward, reverse, ping-pong; round robin up to 3; zones by key and velocity.
+  •     Displays: waveform with slices, loop handles and cross-fades; the zone map over a keyboard.
+  •     Up to 5 minutes a file, 256 MB a preset. Read whole into memory; no disk streaming in 1.0.
+5. Ties
+A tie has a source layer, a target layer, a kind, an amount and a few controls. At most 16, and one of each kind per ordered
+pair. A layer cannot be tied to itself. Where a pair has several ties, its cell in the Grid shows the strongest with a small count,
+and a click lists them. All of it works inside a voice: note against the same note.
+ Kind                                                                What it does (start formulas)
+ Strike                                                              A hit is when the source’s fast level (2 ms) is over 1.4 x its slow
+                                                                     level (60 ms) and above Threshold. Then a dead time (Hold,
+                                                                     default 30 ms). Each hit calls strikeAt on the target with a
+                                                                     force from Response.
+ Excite                                                              The source, low-cut and scaled, becomes a force into the
+                                                                     target’s body, bore or string.
+ Vocode                                                              The source passes through the target’s mouth or body: 24
+                                                                     bands measured on the target, or its formants directly for Choir.
+                                                                     The result replaces the target’s own sound by the amount.
+ FM                                                                  The source bends the target’s phase at audio rate. Depth 100 %
+                                                                     = an index of 8 at the source’s normal level.
+ Ring                                                                target x ((1 - abs a) + 2a x source), level-matched.
+ Duck                                                                e = the source’s envelope, 0 to 1, with Attack and Release. a
+                                                                     above 0: target / (1 + 20 a e). a below 0: target x (1 - abs a x (1
+                                                                     - e)), so the source opens it.
+A negative amount turns the phase for Excite, FM and Ring; makes Duck open the target; makes Vocode use the opposite
+spectrum; and makes Strike choke the target.
+What each engine takes itself. Where there is a dash, use the fallback, so that every pair does something musical.
+ Target                     Strike                     Excite                      Vocode                      FM
+ Iron                       new hit                    force on the modes          the modes as a filter       mode frequencies, slow
+                                                                                                               only
+ Strings                    new pluck                  force on the string         the body                    string length
+ Breath                     tongue                     breath noise                the bore                    bore length
+ Choir                      consonant                  throat noise                the mouth                   pitch
+ Codex, Flame, Idol         restart phase and          -                           -                           phase
+                            envelope
+ Relic, Witness             restart position           -                           spectrum of the sound       reading position
+ Dust                       a burst of grains          -                           -                           grain pitch
+Fallback for Excite: a 24-mode body tuned to the note (fgd::Modes<24>), mixed into the target. Fallback for Vocode: the
+target’s smoothed 24-band spectrum. Fallback for FM: a modulated delay line of up to 5 ms.
+Controls of a tie, by tab on the Ties page:
+   •    Drive: Amount -100 to +100 %; Tone 100 Hz to 18 kHz; and two dials that change with the kind, in the table below.
+   •    Envelope: Attack 0 to 500 ms; Hold 0 to 500 ms; Release 1 ms to 5 s; Velocity 0 to 100 %.
+   •    Level: Before and After -24 to +24 dB; the kind’s own dial; Width 0 to 100 %.
+   •    Path: where the source is picked up (before amp, after amp, after filter); Notes (each its own, all together, newest); Low cut;
+        Delay 0 to 50 ms; Stereo (both, mid only); Loop, which only reports.
+  •     Mute and Remove stand beside the kind.
+ Kind                            Dial 3                             Dial 4                            Own dial on Level
+ Strike                          Threshold -60 to 0 dB              Response -100 to +100 %,          Own hits: how much the target
+                                                                    soft to hard                      still plays by itself
+ Excite                          Colour -12 to +12 dB an            Focus 0 to 100 %, how closely Own drive
+                                 octave                             the drive keeps to the target’s
+                                                                    own modes
+ Vocode                          Bands 8 to 32 (24)                 Formant -12 to +12 st             Unvoiced: noise above 4 kHz
+                                                                                                      let through
+ FM                              Range 0 to 16, the index at        Key track 0 to 100 %              Own mod
+                                 Amount 100 % (8)
+ Ring                            Bias 0 to 100 %, offset added      Rectify 0 to 100 %                Dry
+                                 to the source
+ Duck                            Threshold -60 to 0 dB              Slope 1 : 1 to 20 : 1             Floor: the lowest level it may
+                                                                                                      reach
+Order and loops. When ties change, sort the layers so that sources come first (on the message thread, handed over as a
+ready schedule). A tie that closes a loop reads the source’s previous 32-sample block; the Ties page names it. In every loop
+put a soft limiter at 0 dB and a DC blocker, and lower the loop gain by 6 dB if the loop’s level rises for 200 ms in a row. A layer
+that is muted still drives its ties.
+A new tie starts at +50 % and fades in over 20 ms. Cutting one fades out over 20 ms.
+Measured: Excite into Iron, Vocode of the lute through a mouth, and Duck all ran on the existing engines, stayed finite and
+changed the sound. Strike, FM and Ring have not been built.
+5.1 Mix pad
+The layers stand on a circle at angle -90 + 45 x i degrees. The point P gives layer i the level
+w = 1 / (d^2 + 0.05)^p, g = w x sqrt(8 / sum of w^2), with d the distance from P to the layer on a circle of radius 1.
+p is 1.67 x Closeness (0 to 1), so at 0 % every layer has the level 1. Levels are constant power, then blended with 1 by Depth
+and held above Floor. The path is up to 16 points through a closed curve, 1/4 to 32 bars long, looping, once, or per note.
+Spread gives each note its own offset.
+ Control                                                               What it does
+ By hand, Path, Follow                                                 who moves the point: the player and the parameters, the drawn
+                                                                       path, or two modulators chosen under Across follows and Up
+                                                                       follows
+ Length, Speed                                                         1/4 to 32 bars; x 1/4, 1/2, 1, 2, 4
+ Repeat, Start                                                         loop, once or back and forth; with the host, with each note, or
+                                                                       free
+ Smooth                                                                0 to 2 s before the levels follow the point
+ Spread, Floor, Depth                                                  0 to 100 %; off or -60 to 0 dB; 0 to 100 %
+Pad X and Y are parameters, and also modulation targets.
+
+
+
+6. Filters
+Two per voice. Routing: Series, Parallel, Left and right (F1 left, F2 right). All types have the same seven dials: Cutoff 20 Hz to
+20 kHz (called Vowel in the Formant family), Resonance, Drive 0 to 24 dB, one dial that changes with the type, Mix, Pan,
+Level; and Key follow 0 to 200 %. Resonance 0 to 100 %, where 90 % is the edge of self-oscillation for Ladder and OTA; Mix 0
+to 100 %; Level -24 to +12 dB. The fourth dial runs 0 to 100 %, except Split 0 to 3 octaves, Size -12 to +12 st and Bits 16 to 2.
+Start at 20 kHz, 0 %, 0 dB, 0, 100 %, centre, 0 dB.
+ Family                                        Types                                          Fourth dial
+ Ladder                                        low-pass 24, low-pass 12, band-pass,           Fat: puts back lost bass
+                                               high-pass
+ OTA                                           low-pass 24, low-pass 12, band-pass,           Clip
+                                               high-pass
+ State                                         low-pass, high-pass, notch, low to high        Split; Morph for the last
+ Comb                                          plus, minus, struck body, pipe                 Damp, Damp, Material, Open end
+ Formant                                       Ah to Oh, Ee to Oo, whisper, growl             Size, Size, Breath, Rough
+ Special                                       phaser 4, phaser 8, crushed ladder,            Spread, Spread, Bits, Noise
+                                               telephone
+Ladder and OTA: zero-delay topology with saturation inside the loop, 2x or more. All types must take a cutoff moved at audio
+rate without blowing up. “Match level” keeps loudness within 1 dB on pink noise when the type changes.
+
+
+
+7. Modulation
+   •      Played: velocity, key, aftertouch, slide, mod wheel; bend goes to pitch. Full MPE: lower, upper or both zones, note bend up
+          to 96 st, curves for bend, slide and press.
+   •      ENV 1 is the selected layer’s own amp envelope. ENV 2 to 4 are free: delay, attack, hold, decay, sustain, release, curve,
+          velocity, loop, ms or beats, up to 8 points when drawn.
+   •      LFO 1 to 6: drawn (up to 32 points) or sine, triangle, saw, square; Hz 0.01 to 50 or synced 1/64 to 32 bars, straight, triplet,
+          dotted; phase, rise, delay, smooth, depth; free, retrigger or once; per voice or shared.
+   •      RND 1 and 2: steps or smooth, rate, spread, bias, seed, so it can repeat.
+   •      SEQ 1 and 2: 1 to 64 steps with value, chance, length and slide; swing, phase, one-way or both ways.
+   •      L1 to L8: each layer’s level, 5 ms up, 80 ms down, per voice.
+   •      Voicing (the SPIRITS tab and FORCES, Voices and Tuning, are the same settings): Poly, Mono (always restarts), Legato
+          (restarts only after a gap); Glide 0 to 5 s; Drift 0 to 100 %, slow random pitch and cutoff per voice, 100 % = 15 ct; Spread 0 to
+          100 %, alternate notes to the sides; Same note: restart or add a voice; velocity curve with one point; A4 400 to 480 Hz;
+          tuning files. Voicing in the chord player is another thing: how a chord is spread.
+   •      Macros 1 to 8: Light, Swell, Air, Closeness, Age, Grit, Drift, Depths by default; the name can be changed per preset.
+Matrix. 64 rows: on, source, via, amount -100 to +100 %, curve (drawn, 2 to 16 points), one way or both, rise and fall
+smoothing 0 to 2 s, destination. Value = amount x curve(source) x (via, or 1). Rows add up; the result is clipped to the control’s
+range. A macro counts as a source and uses rows like any other: drag its name onto a dial. Macros in use get their own
+columns at the right end of the Grid. A destination that is missing after an engine change is kept, dimmed, and comes back
+with its engine.
+One source of truth. The arcs on every knob, the dots on the tabs, the counts in the modulator strip, the grid on the Forces
+page and the list there must all be drawn from the same rows. The pictures were drawn by script and still disagree in places
+(section 16).
+8. Players, effects, presets
+8.1 Rites: the players
+   •      Chord player: key and church mode (all seven, plus harmonic minor and chromatic), chord (triad to thirteenth, sus, custom),
+          voicing (close, open, drop 2, spread), strum 0 to 80 ms up, down, in turns or all at once, tilt, human timing. Shows what each
+          key gives.
+   •      STEP switch beside the keyboard: on, the arpeggiator plays the notes set by hand in the pattern; off, it only follows the
+          order.
+   •      Arpeggiator: up to 64 steps. Lanes: note, octave, velocity, length 0 to 200 %, chance, slide, layer. Every lane has its own
+          length and a lock. A note step is set by hand or follows the order (up, down, up-down, as played, random, chord). Rate,
+          swing, gate, octaves, latch, retrigger. Patterns A to H, a chain of up to 16, change on the next bar. Drag out as MIDI.
+   •      Route notes: All, Split by key, Rotate, Random, over the layers that are ticked. With Rotate each new note goes to the next
+          layer.
+   •      Stutter: five lanes on a grid (repeat, reverse, tape stop, freeze, silence), held by a key or always on, starting now or on the
+          next beat. The top lane wins where two overlap.
+   •      More controls: Repeat x 1 to x 4 plays each step again; Tempo: Host, or Own 20 to 300 bpm for a host that stands still,
+          which a render keeps; New chord: Start again (called Retrig on SPIRITS) or Carry on; stutter Tone 200 Hz to 20 kHz (low-
+          pass on the repeats), Fade 0 to 50 ms, Stop time 0.1 to 4 s, Mix.
+   •      Steps 1 and 2: Per voice starts the row with each note, Shared runs one for all; Shapes fills the row with a sine, ramp,
+          random or Euclid pattern.
+   •      Everything here follows the host’s position when Tempo is Host, so a render matches what was heard.
+
+8.2 Crypt: the ten effects
+Lanes: Main, Send A, Send B. Any block can be dragged to any place in any lane, or its lane chosen with Main, Send A, Send
+B at the top of the open effect. Sends leave Main after the point shown and return where their return is placed. A module in a
+send lane is fully wet and shows no Mix; in Main it gains a Mix dial. An effect keeps its tab in the same panel whatever
+lane it is in.
+ Effect                                        Start from                                     Dials
+ Drive                                         Fray                                           Drive, Bias, Low keep, Tone, Output, Mix;
+                                                                                              type; 1x, 4x, 8x; match level
+ Chorus                                        Chantry                                        Voices, Rate, Depth, Delay, Feedback,
+                                                                                              Detune, Width, Mix; ensemble, flanger,
+                                                                                              comb
+ Transient                                     Anvil                                          Attack, Sustain, Speed, Length, Output,
+                                                                                              Mix; soft clip
+ EQ                                            Chisel, widened to 8 bands                     Frequency, Gain (Slope, 6 to 48 dB an
+                                                                                              octave, on the two cut bands), Q, Scale,
+                                                                                              Output, Mix; bell, shelf, cut, notch; LR,
+                                                                                              Mid, Side
+ Compressor                                    Chisel                                         Threshold, Ratio, Knee, Attack, Release,
+                                                                                              Key cut, Makeup, Mix; keyed by any layer
+ Tape stop                                     Fray, new                                      Stop, Hold, Start, Curve, Low pass, Mix;
+                                                                                              key
+ Delay                                         Prism                                          four lines with time, level and pan;
+                                                                                              Feedback, Low cut, High cut, Ducking,
+                                                                                              Waver, Width; ping-pong
+ Grain                                         Nimbus                                         Size, Density, Scatter, Octaves, Reverse;
+                                                                                              freeze
+ Afterimage                                    Ashes                                          Fade, Smear, Focus, Bend, Tilt; hold
+ Reverb                                        Vault                                          Size, Decay, Pre-delay, Low, High, Early,
+                                                                                              Motion; decay by pitch curve
+Mix in Main: it joins the end of the row of dials and the row spaces itself anew, so Delay then has seven, Grain and
+Afterimage six, Reverb six. In a send lane the others lose it and the row spreads out.
+ Control                                                              Meaning
+ S                                                                    hear only this effect (all others bypassed)
+ Lines menu at the top right                                          reset, copy, paste, save as start, remove from chain
+ Bypass all; Presets                                                  the whole chain; 40 chains to start from, saved apart from
+                                                                      presets
+ Returns; Output                                                      send and return per lane, -inf to +6 dB; Mix and Output of the
+                                                                      whole chain, with meter
+ Transient                                                            works on full range, lows, mids or highs; listens to left and right,
+                                                                      or mid
+ EQ                                                                   analyser before, after or both; “Hear band alone” while held
+ Delay; Reverb                                                        clean, tape, dark, crushed; hall, room, plate, cave, spring
+Ranges, start values in brackets. Drive 0 to 40 dB (6), Bias -100 to +100 % (0), Low keep off to 500 Hz (off), Tone 500 Hz to
+20 kHz (20 kHz). Chorus voices 1 to 8 (4), Rate 0.01 to 10 Hz (0.4), Depth 0 to 20 ms (3), Delay 0.5 to 40 ms (9), Feedback -
+95 to +95 % (0), Detune 0 to 50 ct (6). Transient Attack and Sustain -15 to +15 dB (0), Speed 1 to 100 ms (12), Length 20 to
+1000 ms (180). EQ 20 Hz to 20 kHz, -18 to +18 dB, Q 0.1 to 20 (1), Scale 0 to 200 % (100). Compressor Threshold -60 to 0 dB
+(-18), Ratio 1 : 1 to 20 : 1 (3 : 1), Knee 0 to 24 dB (6), Attack 0.1 to 200 ms (12), Release 5 ms to 2 s (140), Makeup 0 to 24 dB
+(0), Key cut off to 500 Hz (off). Tape stop times 1/32 to 1 bar (1/2, 1/8, 1/8). Delay 1/64 to 2 bars or 1 ms to 4 s (1/4), Feedback
+0 to 110 % (35), Ducking 0 to -24 dB (0), Waver 0 to 100 % (0). Grain Size 5 to 500 ms (90), Density 1 to 200 a second (28),
+Scatter 0 to 2 s (0.3). Afterimage Fade 0.1 to 30 s (3), Smear 0 to 100 % (40), Focus -60 to 0 dB (-38), Bend -100 to +100 ct
+(0), Tilt -12 to +12 dB (0). Reverb Size 2 to 80 m (25), Decay 0.1 to 30 s (2.5), Pre-delay 0 to 250 ms (15), Low and High
+decay x 0.1 to x 4 (1.2, 0.5), Early -inf to 0 dB (-8), Motion 0 to 100 % (20). Output -24 to +12 dB (0), Mix and Width 0 to 100 %
+(100).
+An effect that is off or silent costs nothing. Changing the order cross-fades over 30 ms.
+
+8.3 Grimoire: presets
+   •     240 factory presets: 28 pads, 16 drones, 19 basses, 19 leads, 18 keys, 18 plucks, 16 bells, 13 strings, 10 brass, 12 vocal, 10
+         percussion, 10 sequences, 8 textures, 43 to divide by ear. At least 160 use ties. Every one matched to -18 LUFS short-term,
+         give or take 1.5, on the same test phrase.
+   •     Factory presets that need a sound use sounds made in code or by Kristoff. No outside recordings without a licence.
+   •     Search with words and tokens (engine:dust, cpu<10), filters for bank, type, character, engine, author, number of ties and
+         load. Favourites and ratings live in a user file, not in the preset.
+   •     Cross two presets: choose A, Mix or B for engines, ties, filters, effects, modulators and macros; gives four children from a
+         seed.
+   •     Randomise with locks: locks per group and per control (“Lock while randomising”), How far 0 to 100 %, the last six rolls
+         kept, one undo step each. Never randomises output level, tuning or MIDI.
+   •     Capture: the last ten minutes of notes and movements are always kept; audio is made when dragged out. Render: note,
+         chord, up to 12 variations, loop, stems.
+   •     Surround: stereo, 5.1, 7.1. Each layer has angle, distance and width; far can make it duller; it can follow the mix pad.
+         Speakers in 7.1 at 30, 90 and 145 degrees. Use SkSpatial.h.
+   •     Cabal FX: the same plugin on an audio track. The track becomes a ninth layer that can be a source and a target of ties.
+
+
+
+9. The look
+Dark aubergine, cream text, lilac for values, thin gold lines, old book type for names and a condensed sans for everything
+small. One font from the repo and one new one:
+ Use                                                                Font
+ Logo, page names, module titles, engine and preset names           IM Fell English SC (in Common/Fonts)
+ Labels, values, tables, menus                                      IBM Plex Sans Condensed 400, 500, 600 (SIL Open Font
+                                                                    Licence; add it with its licence file)
+Load Plex through its own juce_add_binary_data target, and draw it without sk::kTextScale, which would make it 10 %
+larger than here.
+Sizes at 100 %: page name 13, name in a panel 13, tab 12, label and value under a dial 12, value in a quiet row 13 with its
+caption 11, menu 11.5, axis marks inside displays 10. Nothing under 10, and 10 only for axis marks, the modulator strip and
+the header. Digits are always Plex, because the digits of IM Fell are hard to read.
+Colours (dark theme)
+ Token                              Hex                                Use
+ bg                                 #0b0810                            window
+ tab-closed                         #191221                            closed tab
+ panel                              #21182b                            panel and open tab
+ panel-line                         #524460                            panel outline
+ inset                              #0d0912                            displays, boxes
+ line                               #32273e                            box outline
+ line-2                             #443750                            stronger outline
+ text                               #f2e8dc                            names, titles
+ text-2                             #c4b7c3                            labels
+ muted                              #92829f                            captions, closed tabs
+ faint                              #5b4c69                            off
+ accent                             #b59cf0                            value, on, selected
+ gold                               #d9b063                            hairlines, ring
+ env                                #eca24c                            envelopes
+ lfo                                #4cc4c8                            LFOs
+ rnd                                #e0709f                            random
+ seq                                #8ccf62                            steps, players
+ midi                               #7f9fe0                            played sources
+Layer and engine colours: Relic #d99a55, Codex #d46f6f, Dust #b3ab86, Iron #8fa6d4, Strings #74bd80, Breath #5bb9cb,
+Choir #e08fbd, Flame #ee7f4b, Idol #d8cd66, Witness #a3cfc0. Filter 2 is #e0c07a. Mute red #e0635a, solo yellow #e2c04e,
+meter green #79c67d.
+Rules
+   •       Lilac means a value, on, or selected. Each modulator family has one colour, everywhere. A layer’s colour means that layer
+           only.
+   •       Gold is for hairlines under headers and the ring behind the ties. It never marks a value.
+   •       Panels have 5 px cut corners, a 1 px outline and no header bar: tabs take its place. Four rows have no tabs, because they
+           are lists or strips: the layer strip, the signal chain, the patterns row and the search line. Displays are near black with a grid at
+           5.5 % white.
+   •       One open tab holds one real display (two at most), one row of 3 to 6 dials (Amp and the macros have 8; Output, Via and
+           Smooth have 1 or 2), and at most one quiet row of values or one row of buttons. If a thing does not fit, it gets a tab, not a
+           smaller size.
+   •       Light theme: parchment panels, dark text, displays stay dark (1c). Map colours by token, not by drawing twice.
+Controls (all in CabalLook.h; states in picture 8)
+ Control                                          Drawing                                        Behaviour
+ Tab                                              27 high, joined to its panel; the open one     click opens at once; arrows move along
+                                                  is lighter, has a 2 px line on top in its      when it has focus; wheel over the row
+                                                  colour and no line under it; closed ones       steps; a modulator held over it for 0.5 s
+                                                  are darker and 3 px lower; a 2.6 px dot at     opens it
+                                                  the right when something in it is in use
+ Knob                                             radius 15 to 31; track 270 degrees from        drag 190 px for the full range; Shift = a
+                                                  135; value arc 2.4 px in its colour; cream     tenth; wheel 1 %; double-click = default;
+                                                  bead with a soft halo; dark cap with a         click the value to type
+                                                  short pointer; label 15 and value 29.5
+                                                  below the ring
+ Gestures with Alt                                on a dial: changes the depth of the
+                                                  modulator touched last; while connecting:
+                                                  a negative depth; on a tie: mutes it
+ Modulation arc                                   1.5 px, 3.1 px outside the ring, second        Alt-drag changes the depth of the last
+                                                  one 2.6 further; bead shows the newest         one touched
+                                                  note’s live value
+ Slider                                           3 to 4 px track, diamond head                  the same
+ Quiet value                                      in a row under a hairline: value 13,           drag up or down, wheel, click to type
+                                                  caption 11 under it, thin lines between
+ Number box                                       19 high, caption left, value right             drag up or down, type
+ Menu                                             19 to 21 high, arrow; outer arrows step        wheel steps, letters search
+                                                  through
+ Segments, switch                                 19 to 22 high; on = filled, dark text          click, arrows
+ Lamp                                             round, 4.6 radius, lit in its colour           module on or off
+Every control has: normal, hover, focus (keyboard only, cream outline), active, disabled at 42 % with a reason, modulated,
+MIDI-learned. The right-click menu is the same everywhere: type a value, reset, copy, paste, moved by (with depths), add a
+modulator, MIDI learn, lock while randomising, set as default, host automation.
+Typing understands 2k, 1.9 kHz, -6, 1/8., C3, 30L, +7. Not understood: red outline, old value stays. Never take the space
+bar: it belongs to the host. One drag is one undo step.
+
+
+
+10. The window
+1280 x 820 at 100 %; sizes 75, 100, 125, 150, 175 and 200 %. Build it as one content component inside the kit’s
+ScaledEditor, with kDefaultUiScale = 1.0f in the Traits so that it opens at 100 %. None of the kit’s ready-made frames fits
+this window. Margin 8, gap 4 to 6. Header 46 high, status line 19 high; both are the same on every page. Coordinates of every
+panel follow; those of every control are in Appendix B.
+Tabs
+   •    Every panel has them. Which tab is open belongs to the session, not to the preset, and each panel remembers its own. A
+        new instance opens as in pictures 1 to 6.
+  •     A dot means in use: a modulator with at least one row; an effect, filter or player that is on; a mix pad with a path; a lane that
+        is not at its default; MIDI learn with at least one control. Its colour is that of the family.
+  •     Env, LFO, Steps and Random tabs are also the handles for modulation: drag the tab itself onto a dial.
+  •     Every page but SPIRITS ends in one shared bar (picture 1f) with the tabs Modulators (the 27 cells), Macros and
+        Keyboard. On TIES, CRYPT and FORCES it is 78 high and opens on Modulators; opening Macros or Keyboard slides it up
+        to 118 or 120 over the foot of the page, which does not move, and a click elsewhere on the page lets it down. On RITES and
+        GRIMOIRE it is always 120 high and opens on Keyboard.
+  •     Draw an open tab only. A closed one costs nothing, apart from its dot.
+ Page                                 Plain word under it                    Pictures
+ SPIRITS                              voice (the main page)                  1, 1b to 1e, 7a to 7c
+ TIES                                 routing                                2, 2b
+ Page                                  Plain word under it                   Pictures
+ CRYPT                                 effects                               3, 3b (filter picker 3c, 3d)
+ FORCES                                modulation                            4, 4b
+ RITES                                 sequence                              5, 5b
+ GRIMOIRE                              presets                               6, 6b
+SPIRITS
+                                                                                                                                heigh
+ Panel, by its tabs                                                                                         x     y     width   t
+ Layer strip, 8 cells, 154.5 wide, pitch 158.5                                                              8     50    1264    60
+ Source / Partials / Amp / Unison / Mix / Notes                                                             8     116   640     320
+ Ties / Mix pad / All 6                                                                                     652   116   292     320
+ Filter 1 / Filter 2 / Routing                                                                              948   116   324     320
+ Env 1 / Env 2 / Env 3 / Env 4                                                                              8     442   419     200
+ LFO 1 / LFO 2 / LFO 3 / LFO 4 / LFO 5 / LFO 6                                                              431   442   419     200
+ Steps 1 / Steps 2 / Random 1 / Random 2 / Hands / Layers                                                   854   442   418     200
+ Macros / Keyboard / Chord / Arp / Stutter / Voicing                                                        8     648   1264    148
+TIES
+                                                                                                                                heigh
+ Panel, by its tabs                                                                                         x     y     width   t
+ Circle / Grid / Patterns / Mix pad                                                                         8     50    640     664
+ Signal / Response / All 6                                                                                  654   50    618     458
+ Drive / Envelope / Level / Path                                                                            654   514   618     200
+ Modulators / Macros / Keyboard                                                                             8     720   1264    78
+CRYPT
+                                                                                                                                heigh
+ Panel, by its tabs                                                                                         x     y     width   t
+ Signal chain                                                                                               8     50    977     161
+ Returns / Output / Presets                                                                                 992   50    280     162
+ Drive / Chorus / Transient / EQ / Compressor / Tape stop                                                   8     218   629     496
+ Delay / Grain / Afterimage / Reverb                                                                        643   218   629     496
+ Modulators / Macros / Keyboard                                                                             8     720   1264    78
+FORCES
+                                                                                                                                heigh
+ Panel, by its tabs                                                                                         x     y     width   t
+ All 26 / Layers 12 / Filters 6 / Ties 2 / Effects 1 / Modulators 5 / Grid                                  8     50    800     664
+ Curve / Via / Smooth / In and out                                                                          814   50    458     394
+ MIDI learn / MPE zone / Voices / Tuning / Quality                                                          814   450   458     264
+ Modulators / Macros / Keyboard                                                                             8     720   1264    78
+RITES
+                                                                                                                                heigh
+ Panel, by its tabs                                                                                         x     y     width   t
+ Patterns row                                                                                               8     50    1264    42
+ Arpeggiator / Steps 1 / Steps 2 / Chords / Stutter                                                         8     98    1264    436
+ Octave / Velocity / Length / Chance / Slide / Layer / All lanes                                            16    350   1248    176
+ Order / Notes go to                                                                                        8     540   629     132
+ Timing / Randomise                                                                                         643   540   629     132
+ Modulators / Macros / Keyboard                                                                             8     678   1264    120
+GRIMOIRE
+                                                                                                                                heigh
+ Panel, by its tabs                                                                                         x     y     width   t
+ Search line                                                                                                8     50    1264    34
+ Type / Character / Engine / Bank / More                                                                    8     90    304     582
+ All presets / Favourites / Recent / Mine                                                                   318   90    544     582
+ Preset / Ties / Similar / Cross / Randomise / Save                                                         868   90    404     582
+ Modulators / Macros / Keyboard                                                                             8     678   1264    120
+Header, left to right (window pixels; y 7 to 39)
+ x                                                                       Control
+ 11 to 169                                                               mark and name; click for version and credits
+ 179, 246, 294, 353, 421, 475 (widths 62, 43, 54, 63, 49, 81)            the six page names
+ x                                                                   Control
+ 566 to 938                                                          preset field: books icon opens GRIMOIRE; click on the name for
+                                                                     a quick list; heart marks a favourite; arrows step through the list
+                                                                     as it is filtered
+ 946                                                                 Save; opens the Save tab of GRIMOIRE
+ 980                                                                 A over B: two states of the whole plugin, right-click copies one
+                                                                     to the other
+ 1010, 1036                                                          undo, redo
+ 1070, 1116                                                          voices now and at most; load of this instance
+ 1178                                                                Main dial, -inf to +12 dB, with its value and a meter of two
+                                                                     channels (8 when in surround)
+ 1263                                                                menu: Capture, Render, Surround, Settings, MIDI learn,
+                                                                     Manual. The first four open the floating panels of picture 8, in
+                                                                     the middle of the page; they can be dragged and Esc closes
+                                                                     them
+What lives in every tab
+ Page, panel           Tabs and their contents
+ SPIRITS, layer        no tabs: eight cells with lamp, number, engine, small wave, pan, meter, mute, solo. Click selects, double-
+ strip                 click opens the engine picker (1d), drag swaps two layers with their ties. An empty layer shows a dashed box
+                       and “+”
+ SPIRITS, the          Source: main display and six dials. The engine’s own tab (Partials, Warp, Grain, Body, String, Reed or
+ chosen spirit         Lips, Singers, Operators, Sync, Zones): second display, its options and the other six dials. Amp, Unison,
+                       Mix (level, pan, drive, F1/F2 and where it goes), Notes (octave, semitone, fine, key follow, root, start, key
+                       and velocity range). The last four are the same for every engine
+ SPIRITS, ties         Ties: the circle, this spirit’s ties as rows, “+ Tie”. Mix pad: the point and its path, Closeness, Spread,
+                       Smooth, Depth. All: every tie, with its number in the tab
+ SPIRITS, filters      Filter 1, Filter 2: type, curve over the live spectrum, Cutoff, Reso, Drive, and a quiet row (own dial, Mix, Pan,
+                       Level). Routing: series, parallel or left and right, key follow, balance, match level, drive quality
+ SPIRITS,              Env 1 to 4. The full set of eight dials for Env 1 is on the spirit’s Amp tab; for Env 2 to 4 a double-click on the
+ envelopes             display opens the same view, with all eight dials, in place of the spirit panel, and Esc goes back
+ SPIRITS, LFOs         LFO 1 to 6. Phase, delay, straight, triplet, dotted, one-shot and per voice are in the menu beside the shape
+ SPIRITS, more         Steps 1, Steps 2, Random 1, Random 2, Hands (velocity, key, pressure, slide, mod wheel), Layers (the
+ modulators            level of each spirit)
+ SPIRITS, foot         Macros, Keyboard, Chord, Arp, Stutter, Voicing. Chord, Arp and Stutter are the short form of the panels
+                       on RITES and share their settings
+ TIES, left            Circle, Grid (8 x 8), Patterns (eight shapes, roll, apply), Mix pad (large, with path and follow)
+ TIES, upper right     Signal (source, drive, result), Response (what this kind does), All. The first two hold from, to, turn round,
+                       mute, remove, the six kinds and what you hear
+ TIES, lower right     Drive, Envelope, Level, Path (section 5)
+ CRYPT, chain          no tabs: the three lanes with every block; click a block to open it below, drag it to move it
+ CRYPT, corner         Returns, Output, Presets
+ CRYPT, two large      left Drive, Chorus, Transient, EQ, Compressor, Tape stop; right Delay, Grain, Afterimage, Reverb. Two
+ panels                effects are always open side by side
+ FORCES, list          All, Layers, Filters, Ties, Effects, Modulators (the same list, filtered, with the count in the tab), Grid
+ FORCES, chosen        Curve (amount, bend, low, high, offset, one or both ways), Via (source, depth), Smooth (rise, fall, per note
+ row                   or shared), In and out (three live scopes)
+ FORCES, set-up        MIDI learn, MPE zone, Voices, Tuning, Quality. Quality is the same setting as Settings, Sound: Draft,
+                       Normal, High, Best live; As live, High, Best for a render. Modulation: Normal is the control rate of section 3,
+                       Fine is every 4 samples. The CPU limit is here too
+ RITES, top row        no tabs: patterns, chain, swing, randomise, copy, paste, clear, drag MIDI out
+ RITES, main           Arpeggiator (note lane always open; under it one lane by tab: Octave, Velocity, Length, Chance, Slide,
+                       Layer, All lanes), Steps 1, Steps 2, Chords, Stutter. All but the arpeggiator use the height down to the
+                       shared bar
+ RITES, lower          left Order, Notes go to; right Timing, Randomise
+ GRIMOIRE, filters     Type, Character, Engine, Bank, More (author; limits for ties, load, layers)
+ GRIMOIRE, list        All presets, Favourites, Recent, Mine
+ GRIMOIRE, right       Preset (preview, text, tags, macros), Ties, Similar, Cross, Randomise, Save
+ Panels over any       Capture: Notes, Level and wheel. Render: Note, Chord, Variations, Loop, Stems, File. Surround: Place,
+ page (8)              Levels. Settings: Window, Sound, Playing, Files
+Modulating: drag a tab, a cell of the strip or a box in Hands or Layers onto any dial, slider, tie, cell of the grid or path.
+Whatever accepts it gets a dashed ring. The first drop gives +35 %; moving up or down before letting go sets the depth.
+Status line: the name, value and movers of what is under the pointer, plus one hint. No tooltip needed for the basics; a tooltip
+comes after 0.6 s.
+Keyboard: the Tab key goes through everything in reading order, the row of tabs as one stop; arrows change values; Enter
+opens; Esc closes the top thing; Ctrl+Z and Ctrl+Shift+Z. In the pickers: arrows, Enter, Esc, and 1 to 0 for the ten engines.
+Give every control an accessible name, role and value.
+11. Motion
+Every movement shows something real: a level, a position, a value. Nothing moves for decoration. Drawing reads one copied
+snapshot of the engine (fillView, a triple buffer) and never waits for the audio thread.
+ Where                                         What moves                                        How often
+ Relic, Codex, Dust, Witness displays          the frame or grains being played                  30 a second
+ Iron, Strings, Breath, Choir, Flame, Idol     the calculated shape of the newest note           30
+ Knobs                                         arc beads follow the live modulated               30
+                                               value; the value arc itself moves only by
+                                               hand, automation or preset
+ Ties                                          beads run from source to target,                  30
+                                               brightness from the source’s level; Strike
+                                               sends one bead per hit
+ Mix pad                                       the point on its path; level bars                 30
+ Filters                                       the modulated curve and a spectrum                30, spectrum 15
+                                               behind it
+ Envelope and LFO editors                      a cursor and dot per sounding note, up to         30
+                                               8
+ Modulator strip                               the small pictures scroll or fill with the live   15
+                                               value
+ Meters                                        rise at once, fall 20 dB a second                 30
+ Effects                                       reduction history, taps, grains, tail, before     15 to 30
+                                               and after
+ Arpeggiator, steps, stutter                   playhead and lit step from the engine’s           30
+                                               position
+
+
+ Moment                                                                 Motion
+ Hover                                                                  outline to lilac in 40 ms, back in 220 ms
+ Knob set by a preset or typing                                         glides, time constant 110 ms
+ Page change                                                            cross-fade 120 ms, controls work at once
+ Tab opens                                                              its line slides to the new tab and the content cross-fades, both
+                                                                        90 ms; controls work at once
+ Modulator held over a tab                                              the line fills in 0.5 s, then the tab opens
+ Picker or panel opens                                                  fade and 6 px rise, 120 ms
+ New tie                                                                the line draws from source to target in 200 ms
+ Tie cut                                                                fades in 150 ms
+ Sound dropped                                                          the display fills from left to right with the real progress of the
+                                                                        analysis
+ Randomise                                                              changed knobs glide and ring once; locked ones stay still
+Motion setting: Full; Calm (no glides or fades, live values stay); Off (values only, 15 a second). The house switch “Reduce
+motion” always means Off. Nothing flashes more than three times a second. Four seconds after silence, all timers stop except
+the one for the host’s values.
+
+
+
+12. Speed and memory
+CPU goals at 48 kHz, Normal, on a current desktop core. Start values; measure and record them.
+ Case                                                   Goal
+ Init, one Idol layer, 8 notes                          under 4 %
+ Normal factory preset, 8 notes                         under 20 %
+ Heaviest factory preset, 16 notes                      under 60 %
+ Silent, window open                                    under 0.5 %
+Ways to get there, in this order: stop silent layers and voices, render a layer only if it is heard or drives a tie, vectorise partials
+and modes, share tables, then drop partials and grains when the load passes the CPU limit on FORCES, Quality.
+Drawing. The house windows draw in software on Windows. Budget: 4 ms a frame at 100 %, 10 ms at 200 %, on Windows.
+   •       Draw each page’s fixed parts once into an image per size and theme. Repaint only displays, beads, arcs and meters.
+   •       Halos are ready-made images per colour. No blur or new gradient in a frame.
+   •       One timer per window. If drawing averages over 10 ms for one second, halve the rate of displays first.
+   •       This has not been measured on Windows. Do it in stage 1 with a bare window of the main page (tabs should help,
+           because only open ones are drawn), before more pages are drawn. Offer the graphics card as an option only if it is needed.
+Memory: under 150 MB without sounds. Load time of an instance under 300 ms; build tables lazily or share them between
+instances.
+13. Parameters, state, tests
+Parameters. Ids are fixed forever once released: l1_level, l1_d01 to l1_d12 (the host always sees “L1 Dial 1”, because
+names cannot change while running; the window shows the engine’s own names), t01_amount, f1_cutoff, lfo2_rate,
+m01_amount, fx_delay_fb. Never bypass, headphones, lfe or lock, which the kit owns.
+ Group                                         Shown to the host                               Saved only
+ Each layer x 8                                engine dials 1 to 12 (0 to 1), level, pan,      engine, method, options, routes
+                                               F1/F2, drive, tune, amp envelope, unison,
+                                               mute, solo
+ Ties x 16                                     on, amount, tone, threshold                     the rest
+ Filters, macros, pad X and Y, LFO rate        yes                                             types, orders, curves
+ and depth, ENV 2 to 4, effect dials, matrix
+ amounts, output
+That is roughly 500 to 550 host parameters. In stage 1, check load time, session size and the parameter lists of Reaper, Live,
+FL Studio and Cubase with the full number, before building on it. If a host struggles, hide the matrix amounts and the lesser tie
+controls.
+Order of the table: layers, filters, macros, pad, effects, envelopes and LFOs first; tie controls and matrix amounts last,
+because Summoner Link carries only the first 384.
+State: parameters plus one versioned text block (saveExtra): ties, curves, steps, path, matrix rows, chords, routing, browser
+choices of this session. Sounds are kept in the session, FLAC-packed, or as a link when the player chooses. A newer version
+must open every older session; keep test files from every release.
+Undo and presets must cover all of it, 100 steps, sounds by reference. The kit’s ParamUndo and presets hold parameters only,
+so give Cabal its own undo and override applyPreset and saving (Gurdy’s processor overrides applyPreset; look there
+first).
+Tests, offline with g++ -std=c++17 -O2, each under about a minute, run side by side:
+   1.    Every engine at the ends and middle of every dial, notes 12 to 120, at 44.1, 48, 88.2 and 96 kHz: finite, peak under +6 dBFS
+         before the limiter, silent within its release.
+   2.    Pitch: within 2 cents of the note for all pitched engines, C1 to C7.
+   3.    Every kind of tie on every pair of engines (6 x 100 ordered pairs, same engine included): finite, changes the sound by more
+         than 1 dB somewhere, no jump when the amount crosses zero.
+   4.    5,000 random tables with loops, 10 s each at random dials: never over +12 dBFS inside, never NaN.
+   5.    Block sizes 1, 17, 32, 64, 441, 1024: the same output, sample for sample, or within -120 dB.
+   6.    The same seed twice: the same output.
+   7.    Filters: response against the formula within 1 dB; cutoff moved at audio rate for 10 s.
+   8.    Aliasing of Idol, Codex and Flame: at least 70 dB down at Normal, up to C7.
+   9.    Presets: all load, all sound, loudness in range, load recorded, none over the limit.
+   10.   State: save, load, save gives the same text; random junk never crashes.
+   11.   No allocation or lock in process (override new in the test).
+   12.   Window: tools/screenshots run (on request), no overlaps, no text cut, all sizes, both themes.
+What the prototype measured (four existing engines, synthetic notes, 48 kHz, one core of a cloud machine):
+ One note of                                           Load
+ Strings                                               up to 0.1 %
+ Choir                                                 up to 0.4 %
+ Iron                                                  up to 0.4 %
+ Relic, Gilded, 96 partials                            about 3 %
+An eight-note chord on all four comes to about 31 %. The other engines, three of the ties and higher rates were not measured.
+
+
+
+14. Order of work
+Each stage ends with its tests, a set of clips, and Kristoff’s ears.
+ Stage                                         Build                                           Done when
+ 1. The core                                   voices, layer frame, all six ties, loops, mix   tests 1, 3, 4, 5, 6 and 11 pass for four
+                                               pad, with Iron, Strings, Choir and Relic;       engines; hosts load the full parameter list;
+                                               the full parameter table as empty slots; a      drawing time on Windows is known; the
+                                               bare main page on Windows                       ties sound worth it
+ 2. All engines                                Codex, Dust, Breath, then Flame, Idol,          tests 1, 2, 3, 8 for ten engines; load per
+                                               Witness                                         engine recorded
+ 3. Filters and modulation                     24 types, all modulators, matrix, MPE           test 7; every knob can be modulated; one
+                                                                                               table feeds arcs, strip and grid
+ 4. Players and effects                        chords, arpeggiator, routing, stutter; ten      a render matches live; an effect that is off
+                                               effects and lanes                               costs nothing
+ 5. The window                                 all six pages with every tab, ten engines,      test 12; every item of sections 9 to 11
+                                               pickers, states, keyboard use, motion,
+                                               light theme
+ Stage                                        Build                                          Done when
+ 6. Around it                                 browser, cross, randomise, capture,            sessions from stage 3 still open
+                                              render, surround, Cabal FX
+ 7. Presets and release                       240 presets, manual, site page,                test 9; Kristoff’s go
+                                              VERSIONS.md, licence if paid
+The decision point is after stage 1. If the ties do not excite, stop there: most of the work is still ahead.
+For size: about 15,000 to 20,000 lines of plugin code. Forged has about 5,600 and Conflux about 10,800.
+
+
+
+15. Still Kristoff’s to decide
+   1.    Free or paid, and the price. It can wait until stage 7; leave the product line out until then.
+   2.    The name. Nothing in the repo uses Cabal, and a quick web search showed no synth called that. It is not a trademark
+         check.
+   3.    How many of the 43 undivided presets go where.
+   4.    AU and standalone versions: not in 1.0, because the kit builds VST3 only.
+Out of 1.0: a bundled sample library, free cabling (Conflagration does that), splitting songs into stems, a multitrack recorder,
+more than two themes.
+
+
+
+16. Where the pictures are wrong
+Follow the text when it differs from a picture.
+   •     Arcs, dots and counts do not all match the matrix in picture 4. In the plugin they come from one table.
+   •     The strip says ENV, RND, SEQ and AT; tabs and lists say Env, Random, Steps and Pressure. They are the same things.
+   •     The Steps display on SPIRITS shows 16 of the 64 steps, in one direction. It must show the same steps as RITES.
+   •     In 3b Tape stop stands on the right to fill the sheet. Its tab belongs to the left panel.
+   •     In picture 5 a long note at step 27 runs under the one at 28. A note ends where the next begins, unless it slides.
+   •     Picture 3b shows Grain and Tape stop on, picture 3 shows them off.
+   •     Not drawn, to be made after their neighbours: Steps 2, the filtered lists of FORCES, the lists Favourites, Recent and Mine,
+         Capture’s Level and wheel, Render’s Note, Chord, Loop and Stems, the other views of a display (Partials, Wave and so on),
+         and every page but SPIRITS in the light theme.
+   •     Preset names, ratings, loads and file names are examples. “Old choir, third take.wav” is not a real file to ship.
+   •     Dragging a module in the Crypt: lift it with a shadow, show a lilac line where it will land, and let the others slide 100 ms. No
+         picture shows this.
+

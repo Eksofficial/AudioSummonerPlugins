@@ -1,0 +1,274 @@
+Appendix B. Coordinates
+Window pixels at 100 %, origin top left. Written by the drawing scripts themselves, so they match the pictures. Every tab, display, dial, value row, menu, segment row and
+button that the drawing kit placed; a few hand-drawn things (the kinds of tie, the pattern shapes, number boxes in option rows, the pickers) are to be measured in the pictures,
+where 2 picture pixels are 1 window pixel. Pages are listed as they open, panel by panel. Every tab of a panel is listed once: the numbers of a control count from the top
+left corner of its panel, tabs included, so add the panel’s own place on the page. x,y is the top left corner; for dials and lamps it is the centre.
+
+
+Header, on every page
+Buttons: “SAVE” 946,8 w30; “A” 980,8 w22; “B” 980,24 w22.
+
+
+SPIRITS
+First cell of the layer strip, the others 158.5 further each (window pixels). Buttons: “M” 129.5,56 w14; “S” 145.5,56 w14. Lamps (centre): 23,63.
+Ties (292 x 320; tabs Ties / Mix pad / All 6). Displays: 8,35 276 x 186.
+Filter 1 (324 x 320; tabs Filter 1 / Filter 2 / Routing). Displays: 8,61 308 x 104. Dials (centre, radius): Cutoff 62,212 r31; Reso 162,216 r24; Drive 256,216 r24. Quiet values:
+8,278 w308: Fat / Mix / Pan / Level. Menus: “Ladder low-pass” 30,35 w286. Lamps (centre): 17,44.
+Env 1 (419 x 200; tabs Env 1 / Env 2 / Env 3 / Env 4). Displays: 8,35 403 x 82. Dials (centre, radius): Attack 48.3,144 r17; Decay 128.9,144 r17; Sustain 209.5,144 r17;
+Release 290.1,144 r17; Curve 370.7,144 r17.
+LFO 1 (419 x 200; tabs LFO 1 / LFO 2 / LFO 3 / LFO 4 / LFO 5 / LFO 6). Displays: 8,35 403 x 82. Dials (centre, radius): Rate 44,144 r17; Depth 116,144 r17; Rise 188,144
+r17; Smooth 260,144 r17. Menus: “Drawn” 306,131 w104. Segments: 306,156 w104: Free / Retrig.
+Steps 1 (418 x 200; tabs Steps 1 / Steps 2 / Random 1 / Random 2 / Hands / Layers). Displays: 8,35 402 x 82. Dials (centre, radius): Steps 48.2,144 r17; Rate 128.6,144
+r17; Swing 209,144 r17; Smooth 289.4,144 r17; Depth 369.8,144 r17.
+Macros (1264 x 148; tabs Macros / Keyboard / Chord / Arp / Stutter / Voicing). Dials (centre, radius): Light 87.8,70 r27; Swell 243.2,70 r27; Air 398.8,70 r27; Closeness
+554.2,70 r27; Age 709.8,70 r27; Grit 865.2,70 r27; Drift 1020.8,70 r27; Depths 1176.2,70 r27.
+Mix pad (292 x 320; tabs Ties / Mix pad / All 6). Displays: 8,35 276 x 186. Dials (centre, radius): Closeness 42.5,251 r15; Spread 111.5,251 r15; Smooth 180.5,251 r15;
+Depth 249.5,251 r15.
+All 6 (292 x 320; tabs Ties / Mix pad / All 6). Buttons: “+ Tie” 8,268 w135; “Open Ties page” 149,268 w135.
+Filter 2 (324 x 320; tabs Filter 1 / Filter 2 / Routing). Displays: 8,61 308 x 104. Dials (centre, radius): Vowel 62,212 r31; Reso 162,216 r24; Drive 256,216 r24. Quiet values:
+8,278 w308: Size / Mix / Pan / Level. Menus: “Vowel, Ah to Oh” 30,35 w286. Lamps (centre): 17,44.
+Routing (324 x 320; tabs Filter 1 / Filter 2 / Routing). Displays: 8,63 308 x 86. Dials (centre, radius): Filter 1 62,206 r20; Filter 2 162,206 r20; Balance 262,206 r20. Quiet
+values: 8,278 w308: Match level / Drive quality. Segments: 8,35 w308: Series / Parallel / Left, right.
+Env 2 (419 x 200; tabs Env 1 / Env 2 / Env 3 / Env 4). Displays: 8,35 403 x 82. Dials (centre, radius): Attack 48.3,144 r17; Decay 128.9,144 r17; Sustain 209.5,144 r17;
+Release 290.1,144 r17; Curve 370.7,144 r17.
+LFO 2 (419 x 200; tabs LFO 1 / LFO 2 / LFO 3 / LFO 4 / LFO 5 / LFO 6). Displays: 8,35 403 x 82. Dials (centre, radius): Rate 44,144 r17; Depth 116,144 r17; Rise 188,144
+r17; Smooth 260,144 r17. Menus: “Triangle” 306,131 w104. Segments: 306,156 w104: Free / Retrig.
+Random 1 (418 x 200; tabs Steps 1 / Steps 2 / Random 1 / Random 2 / Hands / Layers). Displays: 8,35 402 x 82. Dials (centre, radius): Rate 48.2,144 r17; Spread
+128.6,144 r17; Smooth 209,144 r17; Bias 289.4,144 r17; Seed 369.8,144 r17.
+Hands (418 x 200; tabs Steps 1 / Steps 2 / Random 1 / Random 2 / Hands / Layers). Displays: 13,44 65.6 x 80; 94.6,44 65.6 x 80; 176.2,44 65.6 x 80; 257.8,44 65.6 x 80;
+339.4,44 65.6 x 80.
+Layers (418 x 200; tabs Steps 1 / Steps 2 / Random 1 / Random 2 / Hands / Layers). Displays: 13,44 35 x 80; 64,44 35 x 80; 115,44 35 x 80; 166,44 35 x 80; 217,44 35 x 80;
+268,44 35 x 80; 319,44 35 x 80; 370,44 35 x 80.
+Keyboard (1264 x 148; tabs Macros / Keyboard / Chord / Arp / Stutter / Voicing). Segments: 1104,62 w152: All / Split / Rotate / Random. Lamps (centre): 79,59; 151,59;
+79,98; 151,98.
+Chord (1264 x 148; tabs Macros / Keyboard / Chord / Arp / Stutter / Voicing). Dials (centre, radius): Strum 932,70 r24; Spread 1020,70 r24; Tilt 1108,70 r24; Human 1196,70
+r24. Menus: “D” 176,56 w150; “Dorian” 336,56 w150; “Seventh” 176,106 w150; “Open” 336,106 w150. Buttons: “More in Rites” 12,111 w128. Lamps (centre): 17,48.
+Arp (1264 x 148; tabs Macros / Keyboard / Chord / Arp / Stutter / Voicing). Displays: 342,41 478 x 88. Dials (centre, radius): Steps 868,70 r24; Octaves 950,70 r24; Gate
+1032,70 r24; Swing 1114,70 r24. Menus: “Up” 176,56 w150; “1/8” 176,106 w66. Segments: 248,106 w78: S / T / D. Buttons: “More in Rites” 12,111 w128; “Latch” 1182,56
+w70; “Retrig” 1182,84 w70. Lamps (centre): 17,48.
+Stutter (1264 x 148; tabs Macros / Keyboard / Chord / Arp / Stutter / Voicing). Displays: 418,39 476 x 16.4; 418,57.6 476 x 16.4; 418,76.2 476 x 16.4; 418,94.8 476 x 16.4;
+418,113.4 476 x 16.4. Dials (centre, radius): Tone 1010,70 r21; Fade 1076,70 r21; Stop 1142,70 r21; Mix 1208,70 r21. Menus: “C1” 176,56 w104; “1/16” 288,56 w104; “2
+bars” 176,106 w104; “Next beat” 288,106 w104. Buttons: “More in Rites” 12,111 w128. Lamps (centre): 17,48.
+Voicing (1264 x 148; tabs Macros / Keyboard / Chord / Arp / Stutter / Voicing). Displays: 530,41 250 x 88. Dials (centre, radius): Glide 846,70 r24; Drift 942,70 r24; Spread
+1038,70 r24; Tuning 1134,70 r24. Menus: “16” 290,56 w104; “+2 / -2” 402,56 w104; “Restart” 290,106 w104; “12 equal” 402,106 w104. Segments: 14,56 w250: Poly / Mono /
+Legato; 14,106 w250: Oldest / Quietest / Lowest / None.
+
+
+TIES
+Circle (640 x 664; tabs Circle / Grid / Patterns / Mix pad). Displays: 8,63 624 x 559. Segments: 142,35 w150: All / Selected spirit; 372,35 w150: Signal / Amount. Buttons:
+“Cut all” 562,35 w70. Lamps (centre): 17,45.5.
+Signal (618 x 458; tabs Signal / Response / All 6). Displays: 8,100 602 x 322. Menus: “7 Choir” 70,35 w118; “4 Iron” 219,35 w118. Segments: 42,429 w246: Source / Drive /
+Result. Buttons: “Turn round” 345,35 w86; “Mute” 488,35 w52; “Remove” 544,35 w66. Lamps (centre): 17,45.5.
+Drive (618 x 200; tabs Drive / Envelope / Level / Path). Displays: 8,35 224 x 157. Dials (centre, radius): Amount 286.2,97 r31; Tone 378.8,102 r26; Colour 471.2,102 r26;
+Focus 563.8,102 r26.
+Patterns (640 x 664; tabs Circle / Grid / Patterns / Mix pad). Quiet values: 8,559 w624: Start from / Kind / Amount / Vary / How far. Segments: 398,35 w160: Factory / Yours;
+8,626 w130: Replace / Add; 146,626 w180: Shape / Shape + kinds. Buttons: “Save” 564,35 w68; “Roll” 334,626 w70; “Undo” 412,626 w70; “Apply 7 ties” 498,626 w134.
+Mix pad (640 x 664; tabs Circle / Grid / Patterns / Mix pad). Displays: 8,63 432 x 432; 448,63 184 x 432. Dials (centre, radius): Closeness 70.4,531 r23; Spread 195.2,531
+r23; Smooth 320,531 r23; Floor 444.8,531 r23; Depth 569.6,531 r23. Quiet values: 8,622 w624: Length / Speed / Repeat / Start / Across follows / Up follows. Segments:
+32,35 w210: By hand / Path / Follow. Lamps (centre): 17,45.5.
+Response (618 x 458; tabs Signal / Response / All 6). Displays: 8,100 602 x 322. Menus: “7 Choir” 70,35 w118; “4 Iron” 219,35 w118. Segments: 42,429 w246: Source /
+Drive / Result. Buttons: “Turn round” 345,35 w86; “Mute” 488,35 w52; “Remove” 544,35 w66. Lamps (centre): 17,45.5.
+Envelope (618 x 200; tabs Drive / Envelope / Level / Path). Displays: 8,35 224 x 157. Dials (centre, radius): Attack 286.2,102 r26; Hold 378.8,102 r26; Release 471.2,102
+r26; Velocity 563.8,102 r26.
+All 6 (618 x 458; tabs Signal / Response / All 6). Lamps (centre): 28,87; 28,144; 28,201; 28,258; 28,315; 28,372.
+Level (618 x 200; tabs Drive / Envelope / Level / Path). Displays: 8,35 224 x 157. Dials (centre, radius): Before 286.2,102 r26; After 378.8,102 r26; Own drive 471.2,102 r26;
+Width 563.8,102 r26.
+Path (618 x 200; tabs Drive / Envelope / Level / Path). Displays: 8,35 602 x 116. Quiet values: 8,158 w602: Notes / Low cut / Delay / Stereo / Loop.
+CRYPT
+Outside the tabbed panels (window pixels). Buttons: “Bypass all” 20,167 w82; “S” 181.3,75 w16; “S” 311.9,75 w16; “S” 480.8,75 w16; “S” 598.5,75 w16; “S” 755.3,75 w16;
+“S” 927.7,75 w16; “S” 577.7,122 w16; “S” 692.2,122 w16; “S” 606.5,169 w16; “S” 729.7,169 w16. Lamps (centre): 137.7,83; 259,83; 415.6,83; 558.5,83; 676.2,83; 860.9,83;
+531.9,130; 647.7,130; 531.9,177; 676.5,177.
+Returns (280 x 162; tabs Returns / Output / Presets). Dials (centre, radius): Send 43,91 r23; Return 105,91 r23; Send 175,91 r23; Return 237,91 r23.
+EQ (629 x 496; tabs Drive / Chorus / Transient / EQ / Compressor / Tape stop). Displays: 8,62 613 x 282. Dials (centre, radius): Freq 40.8,387 r25; Gain 114.2,387 r25; Q
+187.8,387 r25; Scale 261.2,387 r25; Output 334.8,387 r25; Mix 408.2,387 r25. Menus: “8 bands” 66.2,35 w100; “Band 6: Bell” 463,361 w158. Segments: 412,35 w158: Main /
+Send A / Send B; 314,35 w86: Pre / Post; 463,388 w158: L R / Mid / Side. Buttons: “S” 576,35 w22; “Hear band 6 alone” 463,415 w158. Lamps (centre): 17,44.5.
+Reverb (629 x 496; tabs Delay / Grain / Afterimage / Reverb). Displays: 8,62 214 x 282; 228,62 393 x 282. Dials (centre, radius): Size 69.3,387 r25; Decay 191.9,387 r25;
+Pre-delay 314.5,387 r25; Early 437.1,387 r25; Motion 559.7,387 r25. Menus: “Hall” 97.5,35 w130. Segments: 412,35 w158: Main / Send A / Send B. Buttons: “S” 576,35
+w22. Lamps (centre): 17,44.5.
+Output (280 x 162; tabs Returns / Output / Presets). Dials (centre, radius): Mix 58.2,82 r27; Output 145.3,82 r27.
+Presets (280 x 162; tabs Returns / Output / Presets). Menus: “Choir, wide and long *” 8,56 w264. Buttons: “Save” 8,90 w84; “Copy” 98,90 w84; “Clear” 188,90 w84.
+Drive (629 x 496; tabs Drive / Chorus / Transient / EQ / Compressor / Tape stop). Displays: 8,62 214 x 282; 228,62 393 x 282. Dials (centre, radius): Drive 59.1,387 r25;
+Bias 161.2,387 r25; Low keep 263.4,387 r25; Tone 365.6,387 r25; Output 467.8,387 r25; Mix 569.9,387 r25. Menus: “Tube” 87.6,35 w130. Segments: 412,35 w158: Main /
+Send A / Send B; 86.2,456.5 w150: 1x / 4x / 8x; 412.8,456.5 w110: Off / On. Buttons: “S” 576,35 w22. Lamps (centre): 17,44.5.
+Chorus (629 x 496; tabs Drive / Chorus / Transient / EQ / Compressor / Tape stop). Displays: 8,62 352 x 282; 366,62 255 x 282. Dials (centre, radius): Voices 59.1,387 r25;
+Rate 161.2,387 r25; Depth 263.4,387 r25; Delay 365.6,387 r25; Feedback 467.8,387 r25; Mix 569.9,387 r25. Menus: “Ensemble” 99.7,35 w130. Segments: 412,35 w158:
+Main / Send A / Send B. Buttons: “S” 576,35 w22. Lamps (centre): 17,44.5.
+Transient (629 x 496; tabs Drive / Chorus / Transient / EQ / Compressor / Tape stop). Displays: 8,62 613 x 197; 8,264 613 x 80. Dials (centre, radius): Attack 59.1,387 r25;
+Sustain 161.2,387 r25; Speed 263.4,387 r25; Length 365.6,387 r25; Output 467.8,387 r25; Mix 569.9,387 r25. Menus: “Full range” 119,35 w130. Segments: 412,35 w158:
+Main / Send A / Send B; 106.2,456.5 w110: L R / Mid; 412.8,456.5 w110: Off / On. Buttons: “S” 576,35 w22. Lamps (centre): 17,44.5.
+Compressor (629 x 496; tabs Drive / Chorus / Transient / EQ / Compressor / Tape stop). Displays: 8,62 214 x 282; 228,62 371 x 282. Dials (centre, radius): Threshold
+59.1,387 r25; Ratio 161.2,387 r25; Attack 263.4,387 r25; Release 365.6,387 r25; Makeup 467.8,387 r25; Mix 569.9,387 r25. Menus: “Key: 4 Iron” 132.1,35 w130. Segments:
+412,35 w158: Main / Send A / Send B. Buttons: “S” 576,35 w22. Lamps (centre): 17,44.5.
+Tape stop (629 x 496; tabs Drive / Chorus / Transient / EQ / Compressor / Tape stop). Displays: 8,62 613 x 180; 8,247 613 x 97. Dials (centre, radius): Stop 69.3,387 r25;
+Hold 191.9,387 r25; Start 314.5,387 r25; Curve 437.1,387 r25; Mix 559.7,387 r25. Segments: 412,35 w158: Main / Send A / Send B. Buttons: “S” 576,35 w22; “Stop now”
+114.3,35 w76. Lamps (centre): 17,44.5.
+Delay (629 x 496; tabs Delay / Grain / Afterimage / Reverb). Displays: 222,62 399 x 282. Dials (centre, radius): Feedback 59.1,387 r25; Low cut 161.2,387 r25; High cut
+263.4,387 r25; Ducking 365.6,387 r25; Waver 467.8,387 r25; Width 569.9,387 r25. Menus: “Tape” 87.8,35 w130; “1/8” 38,74.4 w76; “1/8 D” 38,146.1 w76; “1/4” 38,217.9 w76;
+“1/2” 38,289.6 w76. Segments: 412,35 w158: Main / Send A / Send B; 106.2,456.5 w110: Sync / ms; 412.8,456.5 w110: Off / On. Buttons: “S” 576,35 w22. Lamps (centre):
+17,44.5.
+Grain (629 x 496; tabs Delay / Grain / Afterimage / Reverb). Displays: 8,62 613 x 314. Dials (centre, radius): Size 69.3,423 r29; Density 191.9,423 r29; Scatter 314.5,423
+r29; Octaves 437.1,423 r29; Reverse 559.7,423 r29. Segments: 412,35 w158: Main / Send A / Send B. Buttons: “S” 576,35 w22; “Freeze” 89.5,35 w66. Lamps (centre):
+17,44.5.
+Afterimage (629 x 496; tabs Delay / Grain / Afterimage / Reverb). Displays: 8,62 613 x 314. Dials (centre, radius): Fade 69.3,423 r29; Smear 191.9,423 r29; Focus
+314.5,423 r29; Bend 437.1,423 r29; Tilt 559.7,423 r29. Segments: 412,35 w158: Main / Send A / Send B. Buttons: “S” 576,35 w22; “Hold” 128,35 w56. Lamps (centre):
+17,44.5.
+
+
+FORCES
+All 26 (800 x 664; tabs All 26 / Layers 12 / Filters 6 / Ties 2 / Effects 1 / Modulators 5 / Grid). Menus: “Every row” 298,35 w116; “Target” 474,35 w116. Buttons: “+ Add row”
+710,35 w82; “Copy” 634,636 w76; “Clear” 714,636 w66. Lamps (centre): 18,46; 24,104; 24,138; 24,172; 24,206; 24,240; 24,274; 24,308; 24,342; 24,376; 24,410; 24,444;
+24,478; 24,512; 24,546; 24,580; 24,614.
+Curve (458 x 394; tabs Curve / Via / Smooth / In and out). Displays: 8,65 442 x 192. Dials (centre, radius): Amount 52.2,293 r22; Bend 140.6,293 r22; Low 229,293 r22;
+High 317.4,293 r22; Offset 405.8,293 r22. Menus: “Drawn” 286,35 w108. Segments: 62,364 w176: One way / Both ways. Buttons: “Reset” 400,35 w50; “Snap points to 1/8”
+310,364 w140. Lamps (centre): 18,46.
+MIDI learn (458 x 264; tabs MIDI learn / MPE zone / Voices / Tuning / Quality). Menus: “Preset” 354,35 w96. Buttons: “Learn” 8,35 w64.
+Grid (800 x 664; tabs All 26 / Layers 12 / Filters 6 / Ties 2 / Effects 1 / Modulators 5 / Grid). Segments: 632,35 w160: Depth / Rows. Lamps (centre): 18,46; 100,630.
+Via (458 x 394; tabs Curve / Via / Smooth / In and out). Displays: 8,65 442 x 192. Dials (centre, radius): Depth 62,293 r24. Quiet values: 134,286 w316: Softest / Now /
+Hardest. Menus: “Velocity” 318,35 w132. Lamps (centre): 18,46.
+Smooth (458 x 394; tabs Curve / Via / Smooth / In and out). Displays: 8,65 442 x 192. Dials (centre, radius): Rise 62,293 r24; Fall 162,293 r24. Menus: “Each note by itself”
+262,290 w188. Lamps (centre): 18,46.
+In and out (458 x 394; tabs Curve / Via / Smooth / In and out). Displays: 8,65 442 x 103; 8,174 442 x 103; 8,283 442 x 103. Lamps (centre): 18,46.
+MPE zone (458 x 264; tabs MIDI learn / MPE zone / Voices / Tuning / Quality). Displays: 8,65 143.3 x 96; 157.3,65 143.3 x 96; 306.7,65 143.3 x 96. Quiet values: 8,210
+w442: Main channel / Note channels / Note bend / Wheel bend. Menus: “Pitch” 8,167 w143.3; “Slide” 157.3,167 w143.3; “Pressure” 306.7,167 w143.3. Segments: 230,35
+w220: Lower / Upper / Both. Lamps (centre): 18,46.
+Voices (458 x 264; tabs MIDI learn / MPE zone / Voices / Tuning / Quality). Displays: 8,65 442 x 62. Quiet values: 8,204 w442: Voices / Per layer / Bend up / Bend down.
+Segments: 92,35 w358: Poly / Mono / Legato; 92,134 w358: Oldest / Quietest / Lowest / None; 92,162 w358: Restart / Add a voice.
+Tuning (458 x 264; tabs MIDI learn / MPE zone / Voices / Tuning / Quality). Displays: 8,65 442 x 126. Quiet values: 8,210 w442: A4 / Root note / Notes per octave. Menus:
+“12 equal” 50,35 w330. Buttons: “Open” 388,35 w62.
+Quality (458 x 264; tabs MIDI learn / MPE zone / Voices / Tuning / Quality). Segments: 128,35 w322: Draft / Normal / High / Best; 128,65 w322: As live / High / Best; 128,95
+w322: Normal / Fine; 128,125 w322: 128 / 256 / 512. Buttons: “Stop silent layers” 8,190 w218; “Same random each play” 232,190 w218.
+
+
+RITES
+Outside the tabbed panels (window pixels). Buttons: “Play chain” 464,60 w66; “Copy” 960,60 w48; “Paste” 1013,60 w50; “Clear” 1068,60 w48.
+Arpeggiator (1264 x 436; tabs Arpeggiator / Steps 1 / Steps 2 / Chords / Stutter). Segments: 832,35 w196: 1 to 32 / 33 to 64; 1092,35 w164: 16 / 32 / 64. Lamps (centre):
+18,46.
+Order (629 x 132; tabs Order / Notes go to). Displays: 8,35 150 x 89. Dials (centre, radius): Steps 390,63 r20; Octaves 482,63 r20; Repeat 574,63 r20. Menus: “Up” 174,54
+w150. Buttons: “Latch” 174,102 w150.
+Timing (629 x 132; tabs Timing / Randomise). Dials (centre, radius): Gate 252,63 r20. Menus: “1/8” 14,54 w84; “At the next bar” 400,61 w221. Segments: 104,54 w96: S /
+T / D; 400,35 w221: Host / Own; 400,87 w221: Start again / Carry on.
+Keyboard (1264 x 120; tabs Modulators / Macros / Keyboard). Segments: 1104,48 w152: All / Split / Rotate / Random. Lamps (centre): 79,45; 151,45; 79,84; 151,84.
+Steps 1 (1264 x 574; tabs Arpeggiator / Steps 1 / Steps 2 / Chords / Stutter). Dials (centre, radius): Steps 132.8,506 r24; Depth 382.4,506 r24; Smooth 632,506 r24; Swing
+881.6,506 r24; Phase 1131.2,506 r24. Menus: “1/16” 62,35 w96; “Per voice” 482,35 w120; “Shapes” 608,35 w130. Segments: 164,35 w96: S / T / D; 276,35 w190: One way /
+Both ways. Lamps (centre): 18,46.
+Chords (1264 x 574; tabs Arpeggiator / Steps 1 / Steps 2 / Chords / Stutter). Displays: 948,67 308 x 200. Dials (centre, radius): Strum 1025,313 r28; Spread 1179,313 r28;
+Tilt 1025,411 r28; Human 1179,411 r28. Menus: “D” 60,35 w64; “Dorian” 176,35 w130; “Seventh” 362,35 w120; “Open” 546,35 w110. Segments: 948,534 w308: Down / Up /
+Turns / All at once. Buttons: “One key plays one chord” 1080,35 w176. Lamps (centre): 18,46.
+Stutter (1264 x 574; tabs Arpeggiator / Steps 1 / Steps 2 / Chords / Stutter). Displays: 100,318 1156 x 150. Dials (centre, radius): Tone 164,506 r24; Fade 476,506 r24; Stop
+time 788,506 r24; Mix 1100,506 r24. Menus: “C1” 88,35 w64; “1/16” 266,35 w84; “2” 398,35 w60. Segments: 514,35 w190: Now / Next beat. Buttons: “Learn” 158,35 w60;
+“Always on” 1136,35 w120. Lamps (centre): 18,46.
+Notes go to (629 x 132; tabs Order / Notes go to). Segments: 110,35 w511: All layers / Split keyboard / Rotate / Random.
+Randomise (629 x 132; tabs Timing / Randomise). Dials (centre, radius): How far 48,63 r20.
+
+
+GRIMOIRE
+Outside the tabbed panels (window pixels). Buttons: “Clear all” 1198,56 w66.
+Type (304 x 582; tabs Type / Character / Engine / Bank / More). Buttons: “Clear” 242,36 w54.
+All presets (544 x 582; tabs All presets / Favourites / Recent / Mine). Menus: “Name, A to Z” 272,35 w136; “Columns” 416,35 w120.
+Preset (404 x 582; tabs Preset / Ties / Similar / Cross / Randomise / Save). Displays: 8,62 388 x 52. Dials (centre, radius): Light 56.5,416 r18; Swell 153.5,416 r18; Air
+250.5,416 r18; Closeness 347.5,416 r18; Age 56.5,498 r18; Grit 153.5,498 r18; Drift 250.5,498 r18; Depths 347.5,498 r18. Quiet values: 8,318 w388: Layers / Ties / CPU /
+Bank. Menus: “Held chord” 48,189 w88. Buttons: “Loop” 141,189 w40; “Match tempo” 186,189 w80; “On hover” 271,189 w62.
+Ties (404 x 582; tabs Preset / Ties / Similar / Cross / Randomise / Save). Displays: 8,62 388 x 290. Buttons: “Change them on the Ties page” 8,550 w388.
+Cross (404 x 582; tabs Preset / Ties / Similar / Cross / Randomise / Save). Displays: 8,368 388 x 138. Segments: 108,186 w288: From A / Mix / From B; 108,215 w288: From
+A / Mix / From B; 108,244 w288: From A / Mix / From B; 108,273 w288: From A / Mix / From B; 108,302 w288: From A / Mix / From B; 108,331 w288: From A / Mix / From B;
+38,518 w164: 1 / 2 / 3 / 4. Buttons: “Swap” 342,36 w54; “Make four more” 210,518 w186; “Load number 2” 8,549 w388.
+Randomise (404 x 582; tabs Preset / Ties / Similar / Cross / Randomise / Save). Buttons: “Undo” 310,498 w86.
+Save (404 x 582; tabs Preset / Ties / Similar / Cross / Randomise / Save). Menus: “Pad” 74,106 w322; “Sketches” 74,144 w322. Buttons: “Cancel” 8,542 w88; “Replace”
+102,542 w108; “Save as new” 216,542 w180.
+Character (304 x 582; tabs Type / Character / Engine / Bank / More). Segments: 8,550 w288: Any of these / All of these.
+Engine (304 x 582; tabs Type / Character / Engine / Bank / More). Segments: 8,550 w288: Any of these / All of these.
+Bank (304 x 582; tabs Type / Character / Engine / Bank / More). Buttons: “Look for new files” 8,550 w288.
+More (304 x 582; tabs Type / Character / Engine / Bank / More). Displays: 8,222 288 x 46; 8,330 288 x 46; 8,438 288 x 46. Buttons: “Clear” 242,36 w54.
+
+
+The chosen spirit on SPIRITS, 640 x 320 at 8,116
+Relic: Source (640 x 320; tabs Source / Partials / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Position 60,257 r22; Speed 164,257 r22;
+Jitter 268,257 r22; Smooth 372,257 r22; Formant 476,257 r22; Tone 580,257 r22. Menus: “Resynth, Gilded” 104,35 w150; “old choir, third take.wav” 260,35 w206. Segments:
+476,35 w156: 3D / Partials / Wave. Lamps (centre): 17,44.
+Relic: Partials (640 x 320; tabs Source / Partials / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Count 60,257 r22; Tilt 164,257 r22; Stretch
+268,257 r22; Blur 372,257 r22; Breath 476,257 r22; Warmth 580,257 r22. Segments: 104,35 w200: Level / Pan / Tune / Decay. Lamps (centre): 17,44.
+Codex: Source (640 x 320; tabs Source / Warp / Amp / Unison / Mix / Notes). Displays: 8,61 396 x 160; 410,61 222 x 160. Dials (centre, radius): Frame 60,257 r22; Morph
+164,257 r22; Spread 268,257 r22; Jitter 372,257 r22; Low cut 476,257 r22; High cut 580,257 r22. Menus: “Wavetable” 104,35 w100.4; “Glass vowels” 210.4,35 w241.3.
+Segments: 567.9,35 w64.1: 3D / Flat; 415,66 w212: Draw / Partials / Phase. Lamps (centre): 17,44.
+Codex: Warp (640 x 320; tabs Source / Warp / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Bend 60,257 r22; Sync 164,257 r22; Fold
+268,257 r22; Phase 372,257 r22; Tilt 476,257 r22; Odd / Even 580,257 r22. Segments: 104,35 w200: Bend / Sync / Fold / FM. Lamps (centre): 17,44.
+Dust: Source (640 x 320; tabs Source / Grain / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Position 60,257 r22; Spray 164,257 r22; Scan
+268,257 r22; Density 372,257 r22; Pitch 476,257 r22; Stereo 580,257 r22. Menus: “Granular, Cloud” 104,35 w123.9; “rain on glass, long.wav” 233.9,35 w204.2. Segments:
+517.4,35 w114.6: Pan / Pitch / Level. Lamps (centre): 17,44.
+Dust: Grain (640 x 320; tabs Source / Grain / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Size 60,257 r22; Fifths 164,257 r22; Octaves
+268,257 r22; Tune 372,257 r22; Volume 476,257 r22; Reverse 580,257 r22. Segments: 104,35 w200: Bell / Flat / Pluck / Swell. Lamps (centre): 17,44.
+Iron: Source (640 x 320; tabs Source / Body / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Hardness 60,257 r22; Contact 164,257 r22;
+Noise 268,257 r22; Decay 372,257 r22; Damping 476,257 r22; Modes 580,257 r22. Menus: “Modal, Plate” 104,35 w109.4; “Bronze, thin” 219.4,35 w194.3. Segments:
+505.8,35 w126.2: 3D / Level / Decay. Lamps (centre): 17,44.
+Iron: Body (640 x 320; tabs Source / Body / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Place 60,257 r22; Mic place 164,257 r22; Size
+268,257 r22; Stretch 372,257 r22; Couple 476,257 r22; Stereo 580,257 r22. Segments: 104,35 w200: Bar / Plate / Drum / Bell. Lamps (centre): 17,44.
+Strings: Source (640 x 320; tabs Source / String / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Place 60,257 r22; Force 164,257 r22; Width
+268,257 r22; Scrape 372,257 r22; Pickup 476,257 r22; Body mix 580,257 r22. Menus: “String, Plucked” 104,35 w122.3; “Nylon, guitar body” 232.3,35 w153.9. Segments:
+484.5,35 w147.5: Shape / Partials / Body. Lamps (centre): 17,44.
+Strings, bowed: Source (640 x 320; tabs Source / String / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Place 60,257 r22; Force 164,257
+r22; Speed 268,257 r22; Rosin 372,257 r22; Pickup 476,257 r22; Body mix 580,257 r22. Menus: “String, Bowed” 104,35 w116.6; “Gut, cello body” 226.6,35 w159. Segments:
+484.5,35 w147.5: Shape / Partials / Body. Lamps (centre): 17,44.
+Strings: String (640 x 320; tabs Source / String / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Decay 60,257 r22; Damping 164,257 r22;
+Stiffness 268,257 r22; Buzz 372,257 r22; Size 476,257 r22; Sympathy 580,257 r22. Segments: 104,35 w200: Gut / Steel / Nylon / Wire. Lamps (centre): 17,44.
+Strings, bowed: String (640 x 320; tabs Source / String / Amp / Unison / Mix / Notes). Displays: 8,61 309 x 160; 323,61 309 x 160. Dials (centre, radius): Decay 60,257 r22;
+Damping 164,257 r22; Stiffness 268,257 r22; Buzz 372,257 r22; Size 476,257 r22; Sympathy 580,257 r22. Segments: 104,35 w200: Gut / Steel / Nylon / Wire. Lamps
+(centre): 17,44.
+Breath: Source (640 x 320; tabs Source / Reed / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Pressure 60,257 r22; Vibrato 164,257 r22;
+Length 268,257 r22; Cone 372,257 r22; Bell 476,257 r22; Holes 580,257 r22. Menus: “Wind, Reed” 104,35 w104.5; “Cone, seven holes” 214.5,35 w193. Segments: 507.4,35
+w124.6: Bore / Peaks / Holes. Lamps (centre): 17,44.
+Breath, lips: Source (640 x 320; tabs Source / Lips / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Pressure 60,257 r22; Vibrato 164,257
+r22; Length 268,257 r22; Cone 372,257 r22; Bell 476,257 r22; Mute 580,257 r22. Menus: “Wind, Lips” 104,35 w99.6; “Long brass, wide bell” 209.6,35 w198. Segments:
+507.4,35 w124.6: Bore / Peaks / Holes. Lamps (centre): 17,44.
+Breath: Reed (640 x 320; tabs Source / Reed / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Stiffness 60,257 r22; Opening 164,257 r22;
+Damping 268,257 r22; Slap 372,257 r22; Hiss 476,257 r22; Growl 580,257 r22. Segments: 104,35 w174: Reed / Lips / Flute. Lamps (centre): 17,44.
+Breath, lips: Lips (640 x 320; tabs Source / Lips / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Tension 60,257 r22; Opening 164,257 r22;
+Damping 268,257 r22; Buzz 372,257 r22; Hiss 476,257 r22; Growl 580,257 r22. Segments: 104,35 w174: Reed / Lips / Flute. Lamps (centre): 17,44.
+Choir: Source (640 x 320; tabs Source / Singers / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Vowel 60,257 r22; Throat 164,257 r22; Open
+268,257 r22; Glide 372,257 r22; Air 476,257 r22; Tension 580,257 r22. Menus: “Vocal, Choir” 104,35 w150; “Alto, close and dark” 260,35 w206. Segments: 476,35 w156:
+Peaks / Throat / Singers. Lamps (centre): 17,44.
+Choir: Singers (640 x 320; tabs Source / Singers / Amp / Unison / Mix / Notes). Displays: 8,61 374 x 160; 388,61 244 x 160. Dials (centre, radius): Count 60,257 r22;
+Scatter 164,257 r22; Timing 268,257 r22; Size mix 372,257 r22; Vibrato 476,257 r22; Rate 580,257 r22. Segments: 104,35 w200: Bass / Tenor / Alto / High. Lamps (centre):
+17,44.
+Flame: Source (640 x 320; tabs Source / Operators / Amp / Unison / Mix / Notes). Displays: 8,61 236 x 160; 250,61 382 x 160. Dials (centre, radius): Level 1 60,257 r22;
+Level 2 164,257 r22; Level 3 268,257 r22; Level 4 372,257 r22; Depth 476,257 r22; Feedback 580,257 r22. Menus: “FM, 4 operators” 104,35 w150; “Algorithm 6 of 11” 260,35
+w206. Segments: 476,35 w156: Spectrum / Wave / Grid. Lamps (centre): 17,44.
+Flame: Operators (640 x 320; tabs Source / Operators / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Ratio 1 60,257 r22; Ratio 2 164,257
+r22; Ratio 3 268,257 r22; Ratio 4 372,257 r22; Drift 476,257 r22; Key damp 580,257 r22. Segments: 104,35 w200: Op 1 / Op 2 / Op 3 / Op 4. Lamps (centre): 17,44.
+Idol: Source (640 x 320; tabs Source / Sync / Amp / Unison / Mix / Notes). Displays: 8,61 212 x 160; 226,61 406 x 160. Dials (centre, radius): Shape 1 60,257 r22; Level 1
+164,257 r22; Shape 2 268,257 r22; Level 2 372,257 r22; Sub 476,257 r22; Noise 580,257 r22. Menus: “Analog, Classic” 104,35 w150; “Saw and synced pulse” 260,35 w206.
+Segments: 476,35 w156: Scope / Spectrum / X / Y. Lamps (centre): 17,44.
+Idol: Sync (640 x 320; tabs Source / Sync / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Width 1 60,257 r22; Tune 1 164,257 r22; Width 2
+268,257 r22; Tune 2 372,257 r22; Colour 476,257 r22; Drift 580,257 r22. Segments: 104,35 w200: Width / Sync / Ring / FM. Lamps (centre): 17,44.
+Witness: Source (640 x 320; tabs Source / Zones / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Start 60,257 r22; End 164,257 r22; Speed
+268,257 r22; Loop begin 372,257 r22; Loop length 476,257 r22; Crossfade 580,257 r22. Menus: “Sampler, Multi” 104,35 w118.5; “felt piano, 12 files” 228.5,35 w188.2.
+Segments: 508.9,35 w123.1: Wave / Slices / Loop. Lamps (centre): 17,44.
+Witness: Zones (640 x 320; tabs Source / Zones / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Velocity 60,257 r22; Low cut 164,257 r22;
+High cut 268,257 r22; Grit 372,257 r22; Stretch 476,257 r22; Release 580,257 r22. Segments: 104,35 w174: Keys / Slices / Drums. Lamps (centre): 17,44.
+Every engine: Amp (640 x 320; tabs Source / Partials / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Delay 47,257 r20; Attack 125,257 r20;
+Hold 203,257 r20; Decay 281,257 r20; Sustain 359,257 r20; Release 437,257 r20; Curve 515,257 r20; Velocity 593,257 r20. Menus: “Poly” 502,35 w74. Segments: 376,35
+w120: ms / beats. Buttons: “Loop” 582,35 w50. Lamps (centre): 17,44.
+Every engine: Unison (640 x 320; tabs Source / Partials / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Voices 86,257 r22; Detune 242,257
+r22; Blend 398,257 r22; Width 554,257 r22. Lamps (centre): 17,44.
+Every engine: Mix (640 x 320; tabs Source / Partials / Amp / Unison / Mix / Notes). Displays: 8,61 430 x 160; 444,61 188 x 160. Dials (centre, radius): Level 57,257 r22; Pan
+155,257 r22; Drive 253,257 r22; F1 / F2 351,257 r22. Buttons: “Mute” 552,35 w37; “Solo” 595,35 w37. Lamps (centre): 17,44; 421,262.5; 536,262.5; 421,294.5; 536,294.5.
+Every engine: Notes (640 x 320; tabs Source / Partials / Amp / Unison / Mix / Notes). Displays: 8,61 624 x 160. Dials (centre, radius): Octave 57,257 r22; Semitone 155,257
+r22; Fine 253,257 r22; Key follow 351,257 r22. Lamps (centre): 17,44.
+
+
+Panels over any page
+Notes (631 x 316; tabs Notes / Level and wheel). Displays: 8,78 615 x 108. Buttons: “Play” 505,196 w56; “Clear” 567,196 w56.
+Variations (631 x 316; tabs Note / Chord / Variations / Loop / Stems / File). Quiet values: 8,214 w615: Notes / Hold / Tail / How many / How far. Buttons: “Keep locks” 509,36
+w82; “Stop” 561,275 w62.
+Place (414.7 x 446; tabs Place / Levels). Displays: 8,66 398.7 x 286. Quiet values: 8,360 w398.7: Layer / Angle / Distance / Width / To LFE. Segments: 208.7,36 w128:
+Stereo / 5.1 / 7.1. Buttons: “LFE” 342.7,36 w36; “Follow mix pad” 8,412 w129.6; “Far is duller” 142.6,412 w129.6; “Turn all” 277.1,412 w129.6.
+File (414.7 x 446; tabs Note / Chord / Variations / Loop / Stems / File). Displays: 8,300 398.7 x 116. Menus: “Documents, Cabal, Renders” 94,252 w312.7. Segments:
+94,72 w312.7: WAV / AIFF / FLAC; 94,108 w312.7: 44.1 / 48 / 88.2 / 96 kHz; 94,144 w312.7: 16 / 24 / 32 float; 94,180 w312.7: Mono / Stereo / Surround; 94,216 w312.7: As it
+is / Normalise.
+Window (309.5 x 328; tabs Window / Sound / Playing / Files). Segments: 88,70 w213.5: 75 / 100 / 125 / 150 / 175 / 200; 88,170 w213.5: Full / Calm / Off; 88,218 w213.5: 15 /
+30 / 60 a sec.
+Sound (309.5 x 328; tabs Window / Sound / Playing / Files). Displays: 8,144 293.5 x 98. Quiet values: 8,274 w293.5: Voices at most / In use now. Segments: 88,70 w213.5:
+Draft / Normal / High / Best; 88,106 w213.5: As live / High / Best.
+Playing (309.5 x 328; tabs Window / Sound / Playing / Files). Displays: 8,212 293.5 x 88. Menus: “48 semitones, MPE” 88,70 w213.5; “none, 12 equal steps” 88,106 w213.5.
+Segments: 88,142 w213.5: Up and down / Round.
+Files (309.5 x 328; tabs Window / Sound / Playing / Files). Buttons: “Change” 245.5,87 w56; “Change” 245.5,149 w56; “Change” 245.5,211 w56.
+

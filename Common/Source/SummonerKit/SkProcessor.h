@@ -275,7 +275,7 @@ namespace sk
     template <class X> struct TakesMidi<X, std::void_t<decltype (X::kMidiInput)>> : std::bool_constant<X::kMidiInput> {};
 
     // Opt-in: an engine with `void restart()` (back to the state after prepare() and regenerate(), no allocation) is restarted in place by Lock
-    // Randomness and by kSanitizeInput. The kit then keeps no second, clean copy of it (Conclave: the copy would allocate on the audio thread).
+    // Randomness and by kSanitizeInput. The kit then keeps no second, clean copy of it (Cabal: the copy would allocate on the audio thread).
     template <class D, class = void> struct HasRestart : std::false_type {};
     template <class D> struct HasRestart<D, std::void_t<decltype (std::declval<D&>().restart())>> : std::true_type {};
 
