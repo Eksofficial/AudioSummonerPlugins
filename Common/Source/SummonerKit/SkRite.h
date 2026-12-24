@@ -477,6 +477,7 @@ namespace sk::rite
         int paramIndex = -1;
         std::function<juce::String (double)> valueFn;   // opt-in: the value's text of its own (null = the parameter's format)
         bool trackOnly = false;                          // opt-in (Spec::trackOnly): a click on the name or the value does nothing
+        bool lists = false;                              // opt-in (Editor::listChoices): a choice opens as a list instead of stepping along a track
         Row (SkProcessorBase& p, int param, juce::String label)
             : paramIndex (param), info (p.info (param)), name (label.isEmpty() ? juce::String (p.info (param).name) : std::move (label))
         {
@@ -496,6 +497,13 @@ namespace sk::rite
             g.setColour (hot ? P.ink : P.dim);
             g.setFont (cinzel (11.0f).withExtraKerningFactor (0.08f));
             g.drawText (name.toUpperCase(), juce::Rectangle<float> (0.0f, 0.0f, 150.0f, b.getHeight()), juce::Justification::centredLeft, false);
+            if (asList())
+            {
+                g.setColour (P.line); g.fillRect (156.0f, b.getCentreY() + 9.0f, b.getWidth() - 156.0f, 1.0f);
+                g.setColour (hot ? P.accent2 : P.ink); g.setFont (cinzel (11.5f).withExtraKerningFactor (0.06f)); g.drawText (skc::formatValue (info, getValue()), juce::Rectangle<float> (160.0f, 0.0f, b.getWidth() - 182.0f, b.getHeight()), juce::Justification::centredLeft, false);
+                const float ax = b.getWidth() - 10.0f, ay = b.getCentreY() - 1.5f; juce::Path a; a.startNewSubPath (ax - 4.0f, ay); a.lineTo (ax, ay + 4.0f); a.lineTo (ax + 4.0f, ay); g.setColour (hot ? P.accent : P.dim); g.strokePath (a, juce::PathStrokeType (1.4f));
+                return;
+            }
             const float x0 = 156.0f, x1 = b.getWidth() - 64.0f;
             const float real = juce::jlimit (0.0f, 1.0f, (float) valueToProportionOfLength (getValue()));
             const float norm = juce::jlimit (0.0f, 1.0f, sk::motion::animate (*this, real, 0.002f).v);   // preset flip: a slow glide to a loaded preset
@@ -529,6 +537,7 @@ namespace sk::rite
         // (since 1.x a choice and an on / off row are dragged like any other row: a click jumps to the nearest step, a drag follows)
         void mouseDown (const juce::MouseEvent& e) override
         {
+            if (asList()) { offTrack = true; openList(); return; }
             offTrack = trackOnly && (e.position.x < 146.0f || e.position.x > (float) getWidth() - 58.0f);
             if (offTrack) return;
             if (e.mods.isPopupMenu()) { setValue (juce::jlimit (info.lo, info.hi, (float) valueAt (e.position.x)), juce::sendNotificationSync); return; }
@@ -543,6 +552,15 @@ namespace sk::rite
         void mouseUp (const juce::MouseEvent& e) override { if (! offTrack) juce::Slider::mouseUp (e); }
 
     private:
+        bool asList() const { return lists && info.numChoices > 1; }
+        void openList()
+        {
+            juce::PopupMenu m; const int now = juce::roundToInt (getValue());
+            for (int i = 0; i < info.numChoices; ++i) m.addItem (i + 1, info.choices[i], true, i == now);
+            m.setLookAndFeel (&getLookAndFeel());
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (getLocalBounds().withTrimmedLeft (156))).withStandardItemHeight (24).withItemThatMustBeVisible (now + 1),
+                             [safe = juce::Component::SafePointer<Row> (this)] (int r) { if (safe != nullptr && r > 0) { safe->startedDragging(); safe->setValue (r - 1, juce::sendNotificationSync); safe->stoppedDragging(); } });
+        }
         bool offTrack = false;
         const ParamInfo& info;
         juce::String name;
@@ -974,6 +992,8 @@ namespace sk::rite
             drawer.addButton (*dButtons.back());
             return dButtons.back().get();
         }
+        // opt-in: every choice in the drawer opens as a list (call it after the last setting())
+        void listChoices() { for (auto& q : rows) q->lists = true; }
         // opt-in: start a second page of settings (only if the first is full)
         void settingsPage() { drawer.newPage(); }
         // opt-in: card effects (SkCardFx.h), shared with the Hand windows: stone, a glow and a fog, and carved stone dials with a finish each,

@@ -1,4 +1,4 @@
-// Caltrop's engine checks, no JUCE: caltrop_test <part> (keys, random, takes, lid, rolls, steps, surround, cpu, presets [outdir])
+// Caltrop's engine checks, no JUCE: caltrop_test <part> (keys, random, takes, lid, rolls, steps, surround, cpu, volts, hex, presets [outdir])
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -132,9 +132,59 @@ static void presetTest (const char* dir)
         if (dir != nullptr) { char f[300]; std::snprintf (f, sizeof f, "%s/%02d.f32", dir, i + 1); if (FILE* o = std::fopen (f, "wb")) { std::fwrite (a.data(), 4, a.size(), o); std::fclose (o); } }
     }
 }
+// the seven circuits: tune, seeds, rates, dials, lid
+static double pitchOf (const std::vector<double>& a, double sr, double lo, double hi)
+{
+    double best = -1, at = 0; for (double f = lo; f < hi; f *= 1.0012) { double c = 0, s = 0; for (size_t i = 0; i < a.size(); ++i) { const double w = .5 - .5 * std::cos (kTau * (double) i / (double) a.size()), t = kTau * f * (double) i / sr; c += w * a[i] * std::cos (t); s += w * a[i] * std::sin (t); } const double e = c * c + s * s; if (e > best) { best = e; at = f; } } return at;
+}
+static double bright (const std::vector<double>& a) { double d = 0, e = 1e-12; for (size_t i = 1; i < a.size(); ++i) { const double x = a[i] - a[i - 1]; d += x * x; e += a[i] * a[i]; } return std::sqrt (d / e); }
+static void volts()
+{
+    auto play = [] (std::vector<float> v, double sr, int key, double secs, unsigned seed = 3) { Dsp d; d.prepare (sr); d.regenerate (seed); d.setParams (v.data()); d.midiEvent (1, 1, key, 110); std::vector<double> a; double o[8]; for (int i = 0; i < (int) (secs * sr); ++i) { d.process (0, 0, o); a.push_back (o[0]); } return a; };
+    auto patch = [] (int k) { auto v = defaults(); v[pUnder] = (float) (voltFirst + k); v[pThings] = 0; v[pYard] = 0; v[pBend] = 0; v[pVary] = 0; v[pDrive] = 0; return v; };
+    auto level = [] (const std::vector<double>& a, size_t from, size_t n) { double e = 0; for (size_t i = from; i < from + n && i < a.size(); ++i) e += a[i] * a[i]; return db (e / (double) n); };
+    for (int k = 0; k < kNumVolts; ++k)
+    {
+        const char* nm = kUnderNames[voltFirst + k]; char b[120]; auto say = [&] (const char* w) { std::snprintf (b, sizeof b, "%s: %s", nm, w); return b; }; auto v = patch (k);
+        const auto a = play (v, 48000, 72, 1), c = play (v, 48000, 72, 1); double m = 0; for (size_t i = 0; i < a.size(); ++i) m = std::max (m, std::abs (a[i] - c[i])); check (m == 0, say ("the same seed plays the same"), m);
+        double lo = 1e9, hi = -1e9; for (double sr : { 44100.0, 48000.0, 96000.0, 192000.0 }) { double e = 0; for (unsigned s = 1; s <= 6; ++s) { const auto q = play (v, sr, 72, .5, s); e += std::pow (10.0, level (q, 0, q.size()) / 10); } lo = std::min (lo, db (e / 6)); hi = std::max (hi, db (e / 6)); } check (hi - lo < 1.5, say ("as loud at every rate (dB apart)"), hi - lo);
+        v[pTip] = 15; const double dark = bright (play (v, 48000, 72, .3)); v[pTip] = 90; const double light = bright (play (v, 48000, 72, .3)); check (light > dark * 1.25, say ("Tip makes it brighter (times)"), light / dark); v[pTip] = 55;
+        v[pSpot] = 5; const auto s0 = play (v, 48000, 72, .4); v[pSpot] = 95; const auto s1 = play (v, 48000, 72, .4); double d = 0, e = 0; for (size_t i = 0; i < s0.size(); ++i) { d += (s0[i] - s1[i]) * (s0[i] - s1[i]); e += s0[i] * s0[i]; } check (db (d / e) > -6, say ("Spot changes its character (dB of the difference)"), db (d / e)); v[pSpot] = 40;
+        v[pRing] = 15; const auto r0 = play (v, 48000, 72, 1); v[pRing] = 85; const auto r1 = play (v, 48000, 72, 1); const double g = level (r1, 12000, 9600) - level (r0, 12000, 9600); check (g > 10, say ("Ring makes it longer (dB more after 0.25 s)"), g);
+        auto choke = [&] (bool shut) { Dsp x; x.prepare (48000); x.setParams (v.data()); x.midiEvent (1, 1, 72, 110); run (x, 48000, .1); const double was = db (run (x, 48000, .02)); if (shut) x.event (Dsp::evLid, -1, 0, 0); run (x, 48000, .1); return was - db (run (x, 48000, .02)); }; const double c1 = choke (true), c0 = choke (false); check (c1 > 18 && c1 > c0 + 8, say ("the lid chokes it (dB in 0.1 s)"), c1);
+        if (k == vAnalog || k == vFm || k == vXor)
+        {
+            v = patch (k); v[pTip] = 0; v[pSpot] = k == vXor ? 0.0f : 5.0f; v[pRing] = 90; const auto lo1 = play (v, 48000, 72, .5), hi1 = play (v, 48000, 84, .5); auto cut = [] (const std::vector<double>& z) { return std::vector<double> (z.begin() + 4800, z.begin() + 16800); };
+            const double f = pitchOf (cut (lo1), 48000, 60, 700), f2 = pitchOf (cut (hi1), 48000, 60, 1400), ct = 1200 * std::log2 (f2 / f) - 1200; check (std::abs (ct) < 12, say ("an octave up the keys is an octave (cents off)"), ct);
+        }
+        double top = 0; Dsp x; x.prepare (96000); auto w = patch (k); w[pTip] = w[pSpot] = 100; w[pRing] = 100; x.setParams (w.data()); double o[8]; const auto t0 = std::chrono::steady_clock::now(); for (int i = 0; i < 96000 * 2; ++i) { if (i % 9600 == 0) x.midiEvent (1, 1, 72, 120); x.process (0, 0, o); top = std::max (top, std::abs (o[0])); }
+        const double cpu1 = 50 * std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count(); check (cpu1 < 20 && top < .951, say ("everything up at 96 kHz (% of one core)"), cpu1);
+    }
+}
+// the hex and the low cut: nothing when off, no jumps when moved, sleep
+static void hexTest()
+{
+    Hex off; off.prepare (48000); off.set (hexOff, 1, 20, .9); double m = 0; for (int i = 0; i < 2000; ++i) { double x[3] = { R() - .5, R() - .5, R() - .5 }, y[3] = { x[0], x[1], x[2] }; off.process (x, 3); for (int c = 0; c < 3; ++c) m = std::max (m, std::abs (x[c] - y[c])); } check (m == 0 && off.idle(), "off, it lets every bit through", m);
+    // a steady tone; the dials move under it: the second difference shows a click
+    auto rough = [] (auto&& move, double* loud = nullptr) { Hex h; h.prepare (48000); double a = 0, b = 0, worst = 0, e = 0; for (int i = 0; i < 48000; ++i) { if (i % 64 == 0) move (h, i); double x[3] = { .3 * std::sin (kTau * 110 * i / 48000.0), 0, 0 }; h.process (x, 1); const double q = x[0] - 2 * a + b; b = a; a = x[0]; if (i > 200) worst = std::max (worst, std::abs (q)); if (i > 40000) e += x[0] * x[0]; } if (loud) *loud = db (e / 8000); return worst; };
+    const char* nm[] = { "Off", "Ring", "Comb", "Shards" };
+    for (int k : { (int) hexRing, (int) hexComb, (int) hexShards })
+    {
+        const double still = rough ([&] (Hex& h, int) { h.set (k, .4, 20, 0); }), sw = rough ([&] (Hex& h, int i) { h.set (i < 24000 ? k : k == hexRing ? hexComb : hexRing, .4, 20, 0); }), onOff = rough ([&] (Hex& h, int i) { h.set (i / 9600 % 2 ? k : 0, .4, 20, 0); });
+        const double other = rough ([&] (Hex& h, int) { h.set (k == hexRing ? hexComb : hexRing, .4, 20, 0); }), lim = 1.6 * std::max (still, other) + .004; char b[120]; std::snprintf (b, sizeof b, "%s: changing the kind while it sounds does not click (times the limit)", nm[k]); check (sw < lim, b, sw / lim); std::snprintf (b, sizeof b, "%s: nor does turning it on and off", nm[k]); check (onOff < lim, b, onOff / lim);
+    }
+    { const double sweep = rough ([] (Hex& h, int i) { h.set (0, 0, i / 6000 % 2 ? 2000.0 : 20.0, .3); }); check (sweep < .004, "the low cut thrown up and down does not click", sweep); }
+    { double a = 0, b = 0; rough ([] (Hex& h, int) { h.set (0, 0, 440, 0); }, &a); rough ([] (Hex& h, int) { h.set (0, 0, 110, 1); }, &b); check (a < -34 && a > -42, "the low cut two octaves above a tone takes about 24 dB (level)", a); check (b > -8 && b < 14, "the peak at its top sings but stays bounded (level)", b); }
+    for (int k = 1; k < kNumHexes; ++k)
+    {
+        double top = 0; int bad = 0; for (double sr : { 44100.0, 192000.0 }) { Hex h; h.prepare (sr); for (int i = 0; i < (int) sr; ++i) { h.set (k, .5 + .5 * std::sin (i * .0003), i % 30000 < 15000 ? 20 : 3000, 1); double x[3] = { i < sr / 2 ? R() * 2 - 1 : 0, i < sr / 2 ? R() * 2 - 1 : 0, 0 }; h.process (x, 3); for (double y : x) { if (! std::isfinite (y)) ++bad; top = std::max (top, std::abs (y)); } } }
+        char b[100]; std::snprintf (b, sizeof b, "kind %d with everything moving stays bounded (top)", k); check (bad == 0 && top < 9, b, top);
+        Dsp d; d.prepare (48000); auto v = defaults(); v[pHexKind] = (float) k; v[pHex] = 100; v[pCut] = 400; v[pReso] = 100; v[pYard] = 0; d.setParams (v.data()); d.midiEvent (1, 1, 38, 120); double o[8]; int i = 0; for (; i < 48000 * 12 && (i < 100 || d.sounding()); ++i) d.process (0, 0, o); std::snprintf (b, sizeof b, "kind %d at its deepest falls silent (s)", k); check (i < 48000 * 10, b, i / 48000.0);
+    }
+}
 int main (int argc, char** argv)
 {
     const std::string p = argc > 1 ? argv[1] : "all"; const bool all = p == "all";
-    if (all || p == "keys") keys(); if (all || p == "random") random (argc > 2 ? std::atoi (argv[2]) : 1); if (all || p == "takes") takesTest(); if (all || p == "lid") lid(); if (all || p == "rolls") rolls(); if (all || p == "steps") steps(); if (all || p == "surround") surround(); if (all || p == "cpu") cpu(); if (all || p == "presets") presetTest (argc > 2 ? argv[2] : nullptr);
+    if (all || p == "keys") keys(); if (all || p == "random") random (argc > 2 ? std::atoi (argv[2]) : 1); if (all || p == "takes") takesTest(); if (all || p == "lid") lid(); if (all || p == "rolls") rolls(); if (all || p == "steps") steps(); if (all || p == "volts") volts(); if (all || p == "hex") hexTest(); if (all || p == "surround") surround(); if (all || p == "cpu") cpu(); if (all || p == "presets") presetTest (argc > 2 ? argv[2] : nullptr);
     std::printf ("%s: %d failed\n", p.c_str(), fails); return fails ? 1 : 0;
 }

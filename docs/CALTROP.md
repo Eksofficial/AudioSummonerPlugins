@@ -9,7 +9,8 @@ not decided; no licence is wired.
 ## Files
 - `Source/CaltropMachine.h`: the model (plain C++). `Machine::play / release / lidTo / letLidGo / process`, and `Yard`, the tail.
 - `Source/CaltropDsp.h`: the kit engine: keys, takes, the step sequencer, speakers, the limiter, and `Trace` (the motion, for the window).
-- `Source/CaltropParams.h`: 24 parameters, 24 presets, help, `toPars` (the window's values in the model's units), `padOf` (what each key plays).
+- `Source/CaltropParams.h`: 28 parameters, 38 presets, help, `toPars` (the window's values in the model's units), `padOf` (what each key plays).
+- `Source/CaltropVolts.h`: the seven circuits (`Volts`), and the hex with the low cut (`Hex`). Neither touches the sound of the older choices.
 - `Source/CaltropRender.h`: offline takes and the WAV writer (24 bit; 5.1 and 7.1 with the speaker mask).
 - `Source/CaltropEditor.h/.cpp`: the window. `Source/CaltropSprites.h` (written by `art/pack.py`): where each picture is on the sheets.
 - `Assets/caltrop_0..8.png`: the sheets (0.6 MB). `art/machine.py` models and renders the machine in Blender (`python3 -I machine.py <out>`,
@@ -54,3 +55,12 @@ engine works out. How smoothly it draws on Windows has to be looked at in a host
 ## Tests
 - `tests/run.sh [part]`: keys, random, takes, lid, rolls, steps, surround, cpu, presets.
 - `tests/reference.sh`: 20 cases against `reference/engine.js`, sample by sample (needs node).
+
+## Circuits, hex and low cut (0.2.0)
+- Under holds six machines and, from `voltFirst`, seven circuits (`Volt`): Analog (two falling bodies and a band of noise), Slap (four hands and the room), FM (two pairs), Noise (a hiss through a filter that can sing), Nine (six squares and
+  a counter's noise in 6 bits), XOR (squares through a gate), Grains (a crowd of short tones). They use the machine's own strikes, lid, Bend and Ring; Tip is their brightness, Spot their character, Body what lies low.
+- After the machine and before the yard: Hex (`pHexKind`, `pHex`): Ring, Comb, Shards, Rust, one dial; then the low cut (`pCut`, off at 20 Hz) with a peak (`pReso`). Off, both let every bit through. A new kind waits until the old one has faded.
+- The new parameters stand at the end of the list, so old sessions keep theirs.
+- Window: `sk::rite::Pick` lists and `Bar` bars in two rows of four under the machine. A circuit is drawn as dark glass in the iron stand, with the last samples of the sound running round it.
+- Tests: `caltrop_test volts` (seed, rates, Tip, Spot, Ring, lid, octave, CPU) and `caltrop_test hex` (bits when off, clicks, limits, silence).
+- Later: the user's own sample as something to strike.

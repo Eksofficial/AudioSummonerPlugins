@@ -11,7 +11,7 @@ When an item grows past two lines in `CLAUDE.md`, put the detail here (or in the
   0. In every one of these steps, on all four (the owner, 2026-12-24): choices open a drop-down list instead of only stepping on a click. Now a click calls `cycle()`: Deadfall Hang, Over, Fall, Growl kind; Caltrop Under,
      Loose, Roll; Springald String, Chord, Lands and each quiver chord; Testudo each shield's Wall and With; and the render format in the settings of all four. The list marks the choice in use, choosing plays it,
      the mouse wheel over the button still steps. Each plugin gets it with its own round, before its new sources go in.
-  1. Caltrop: new electronic things to strike (Analog, Slap, FM, Noise, 909, XOR, Grains; layers only from the user's own samples), one effect with one dial (ring mod, comb, metallizer, lo-fi), a resonant high-pass.
+  1. (Done on the branch in Caltrop 0.2.0, with its lists; left: the user's own sample as a layer.) Caltrop: new electronic things to strike (Analog, Slap, FM, Noise, 909, XOR, Grains; layers only from the user's own samples), one effect with one dial (ring mod, comb, metallizer, lo-fi), a resonant high-pass.
   2. Springald: supersaw, sync, wavetables with import, more FM types, an attack, and an envelope that can be sent to other dials.
   3. Deadfall: a wavefolder and a hard clip beside the soft drive, a low cut at 30 Hz.
   4. All four: a random amount for each main dial.

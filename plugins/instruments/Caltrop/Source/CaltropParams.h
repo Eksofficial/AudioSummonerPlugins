@@ -13,15 +13,17 @@ namespace clt
         pUnder, pThings, pRoll, pRate,                                                           // the buttons and the wheel
         pPress, pBody, pRattle, pYardTime, pWidth,                                               // the drawer
         pVelocity, pTakes, pVary, pVolume,
+        pHexKind, pHex, pCut, pReso,                                                             // after the machine: one effect with one dial, the low cut
         kNumParams
     };
 
-    inline const char* const kUnderNames[] = { "Skin", "Bronze", "Iron", "Glass", "Bone", "Six irons" };
+    inline const char* const kUnderNames[] = { "Skin", "Bronze", "Iron", "Glass", "Bone", "Six irons", "Analog", "Slap", "FM", "Noise", "Nine", "XOR", "Grains" };
     inline const char* const kLooseNames[] = { "None", "Gut", "Caltrops", "Teeth", "Coins", "Sand" };
     inline const char* const kRollNames[] = { "Off", "Flam", "Drag", "Bounce", "Ratchet", "Shake" };
     inline const char* const kRateNames[] = { "1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32", "1/32 T", "1/64" };
     inline constexpr double kRates[8] = { 4, 8, 12, 16, 24, 32, 48, 64 };
     inline const char* const kTakeNames[] = { "New each hit", "The same", "Eight in turn" };
+    inline const char* const kHexNames[] = { "Off", "Ring", "Comb", "Shards", "Rust" };
     inline const char* const kPadNames[] = { "Shut", "Half open", "Open", "Foot" };
 
     inline const sk::ParamInfo kParams[kNumParams] = {
@@ -49,6 +51,10 @@ namespace clt
         sk::choice ("takes", "Takes", kTakeNames, 0),
         sk::cont ("vary", "Vary", 0, 100, 1, 15, 0, "%"),
         sk::cont ("volume", "Volume", -24, 12, 0.1f, 0, 1, "dB"),
+        sk::choice ("hexkind", "Hex kind", kHexNames, 0),
+        sk::cont ("hex", "Hex", 0, 100, 1, 0, 0, "%"),
+        sk::cont ("lowcut", "Low cut", 20, 12000, 1, 20, 0, "Hz", 600.0f),
+        sk::cont ("reso", "Low cut peak", 0, 100, 1, 0, 0, "%"),
     };
 
     inline const char* help (int i)
@@ -66,7 +72,7 @@ namespace clt
             case pSmooth:    return "Listens to the harsh band and turns down only what sticks out of it.";
             case pDrive:     return "Saturation: thicker and louder.";
             case pYard:      return "A short open-air tail round the machine.";
-            case pUnder:     return "What is struck: a skin, a bronze plate, iron, glass, bone, or six tuned irons.";
+            case pUnder:     return "What is struck. Machines: a skin, bronze, iron, glass, bone, six tuned irons. Circuits: Analog, Slap (hands), FM, Noise, Nine (a coarse old hat), XOR and Grains. The lid chokes every one of them. On a circuit, Tip is the brightness and Spot the character.";
             case pThings:    return "What lies loose on it: gut strings, caltrops, teeth, coins or sand. They jump and rattle for real.";
             case pRoll:      return "What one key plays: one hit, a flam, a drag, a stick left to bounce, a ratchet or a shake for as long as the key is down.";
             case pRate:      return "The speed of a roll, in beats of the host. You can also drag the wheel.";
@@ -79,6 +85,10 @@ namespace clt
             case pTakes:     return "New each hit: every hit differs. The same: the rattle falls alike each time. Eight in turn: eight takes, round and round.";
             case pVary:      return "How much hits differ in strength, tip and spot, like a hand.";
             case pVolume:    return "Level, before the limiter that keeps the output under 0 dB.";
+            case pHexKind:   return "One effect after the machine. Ring: a bell-like ring modulator. Comb: a tuned echo that sings. Shards: folded and rung like scrap. Rust: fewer samples and fewer steps.";
+            case pHex:       return "How deep the hex goes. At 0 it is off.";
+            case pCut:       return "Cuts what lies under this pitch, before the yard. At 20 Hz it is off.";
+            case pReso:      return "A peak right at the low cut: turn it up and sweep the cut.";
             default:         return "";
         }
     }
@@ -120,6 +130,21 @@ namespace clt
             { "Frost tick",     { { pUnder, 3 }, { pThings, 0 }, { pTip, 95 }, { pSpot, 100 }, { pTune, 10 }, { pBend, 0 }, { pRing, 28 }, { pGap, 40 }, { pPress, 85 }, { pSmooth, 55 }, { pYard, 35 }, { pYardTime, 1.4f }, { pVary, 30 }, { pVolume, 4.5f } } },
             { "Knucklebones",   { { pUnder, 4 }, { pThings, 3 }, { pTip, 70 }, { pSpot, 55 }, { pTune, 2 }, { pBend, 2 }, { pRing, 45 }, { pLoose, 100 }, { pGap, 80 }, { pRoll, 4 }, { pRate, 3 }, { pRattle, 160 }, { pSmooth, 45 }, { pYard, 12 }, { pVary, 45 }, { pVolume, -2.5f } } },
             { "Tithe box",      { { pUnder, 2 }, { pThings, 4 }, { pTip, 50 }, { pTune, 4 }, { pBend, 0 }, { pRing, 15 }, { pLoose, 80 }, { pGap, 100 }, { pRoll, 5 }, { pRate, 3 }, { pRattle, 130 }, { pSmooth, 60 }, { pWidth, 70 }, { pVolume, 0 } } },
+            // the circuits (0.2.0)
+            { "Night watch",    { { pUnder, 6 }, { pThings, 0 }, { pTip, 55 }, { pSpot, 45 }, { pTune, 0 }, { pBend, 7 }, { pRing, 42 }, { pBody, 60 }, { pVolume, -1.0f } } },
+            { "Hollow snare",   { { pUnder, 6 }, { pThings, 1 }, { pTip, 70 }, { pSpot, 70 }, { pTune, 3 }, { pBend, 5 }, { pRing, 38 }, { pLoose, 50 }, { pGap, 60 }, { pDrive, 45 }, { pVolume, -0.6f } } },
+            { "Four hands",     { { pUnder, 7 }, { pThings, 0 }, { pTip, 45 }, { pSpot, 40 }, { pTune, 0 }, { pBend, 0 }, { pRing, 45 }, { pYard, 20 }, { pYardTime, .6f }, { pVary, 30 }, { pWidth, 70 }, { pVolume, 5.6f } } },
+            { "Bell of wires",  { { pUnder, 8 }, { pThings, 0 }, { pTip, 40 }, { pSpot, 62 }, { pTune, 7 }, { pBend, 1 }, { pRing, 62 }, { pGap, 80 }, { pYard, 15 }, { pVolume, -7.0f } } },
+            { "Tin serpent",    { { pUnder, 8 }, { pThings, 3 }, { pTip, 75 }, { pSpot, 85 }, { pTune, -7 }, { pBend, 12 }, { pRing, 45 }, { pLoose, 60 }, { pDrive, 40 }, { pHexKind, 3 }, { pHex, 35 }, { pVolume, -11.8f } } },
+            { "Steam valve",    { { pUnder, 9 }, { pThings, 0 }, { pTip, 78 }, { pSpot, 30 }, { pTune, 0 }, { pBend, 10 }, { pRing, 40 }, { pGap, 70 }, { pVolume, 1.0f } } },
+            { "Whistling pipe", { { pUnder, 9 }, { pThings, 5 }, { pTip, 55 }, { pSpot, 92 }, { pTune, 0 }, { pBend, 18 }, { pRing, 48 }, { pLoose, 40 }, { pYard, 25 }, { pVolume, -7.2f } } },
+            { "Nine hats",      { { pUnder, 10 }, { pThings, 0 }, { pTip, 55 }, { pSpot, 45 }, { pTune, 0 }, { pBend, 0 }, { pRing, 50 }, { pGap, 60 }, { pSmooth, 30 }, { pVolume, 5.0f } } },
+            { "Nine ratchet",   { { pUnder, 10 }, { pThings, 0 }, { pTip, 75 }, { pSpot, 25 }, { pTune, 4 }, { pBend, 0 }, { pRing, 40 }, { pPress, 65 }, { pRoll, 4 }, { pRate, 5 }, { pVolume, 5.5f } } },
+            { "Broken gate",    { { pUnder, 11 }, { pThings, 2 }, { pTip, 60 }, { pSpot, 37 }, { pTune, -3 }, { pBend, 9 }, { pRing, 42 }, { pLoose, 40 }, { pDrive, 30 }, { pVolume, -3.6f } } },
+            { "XOR hats",       { { pUnder, 11 }, { pThings, 0 }, { pTip, 90 }, { pSpot, 80 }, { pTune, 19 }, { pBend, 0 }, { pRing, 44 }, { pGap, 55 }, { pSmooth, 50 }, { pCut, 3800 }, { pReso, 25 }, { pVolume, 3.4f } } },
+            { "Swarm",          { { pUnder, 12 }, { pThings, 0 }, { pTip, 70 }, { pSpot, 55 }, { pTune, 0 }, { pBend, 5 }, { pRing, 60 }, { pGap, 90 }, { pWidth, 85 }, { pYard, 18 }, { pVolume, 0.7f } } },
+            { "Rusted skin",    { { pThings, 1 }, { pTip, 60 }, { pSpot, 35 }, { pTune, 0 }, { pBend, 6 }, { pRing, 40 }, { pDrive, 40 }, { pHexKind, 4 }, { pHex, 55 }, { pVolume, -1.4f } } },
+            { "Combed bronze",  { { pUnder, 1 }, { pThings, 0 }, { pTip, 75 }, { pSpot, 80 }, { pTune, 0 }, { pBend, 0 }, { pRing, 48 }, { pGap, 60 }, { pHexKind, 2 }, { pHex, 62 }, { pCut, 1500 }, { pReso, 30 }, { pVolume, -5.0f } } },
             };
             // the other presets were made from these
             for (size_t i = 1; i < all.size(); ++i)
@@ -129,11 +154,12 @@ namespace clt
         }();
         return v;
     }
-    constexpr int kNumPresets = 24;
+    constexpr int kNumPresets = 38;
     inline Extra presetExtra (int i)
     {
         static const Extra e[kNumPresets] = { { 2, 0 }, { 0, 0 }, { 2, 0 }, { 2, 0 }, { 1, 0 }, { 0, 0 }, { 1, 0 }, { 2, 0 }, { 0, 1 }, { 0, 1 }, { 0, 1 }, { 0, 1 }, { 0, 1 }, { 0, 2 }, { 2, 2 }, { 2, 2 },
-                                              { 1, 0 }, { 2, 0 }, { 2, 0 }, { 2, 1 }, { 2, 1 }, { 0, 1 }, { 2, 2 }, { 2, 2 } };
+                                              { 1, 0 }, { 2, 0 }, { 2, 0 }, { 2, 1 }, { 2, 1 }, { 0, 1 }, { 2, 2 }, { 2, 2 },
+                                              { 2, 0 }, { 2, 0 }, { 2, 0 }, { 2, 0 }, { 2, 0 }, { 0, 1 }, { 2, 0 }, { 0, 1 }, { 0, 2 }, { 2, 0 }, { 0, 1 }, { 2, 0 }, { 2, 0 }, { 2, 1 } };
         return i >= 0 && i < kNumPresets ? e[i] : Extra { 2, 0 };
     }
 

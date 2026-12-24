@@ -51,13 +51,13 @@ namespace clt
 
         void prepare (double sr)
         {
-            rate = sr > 0.0 ? sr : 48000.0; machine_.prepare (rate); yard.prepare (rate); player.prepare (rate);
+            rate = sr > 0.0 ? sr : 48000.0; machine_.prepare (rate); yard.prepare (rate); hex.prepare (rate); player.prepare (rate);
             smooth = 1.0 - std::exp (-1.0 / (0.008 * rate)); limC = std::pow (0.9997, 48000.0 / rate); subC = 1.0 - std::exp (-kTau * 90.0 / rate); hop = std::max (1, (int) std::lround (rate / 500.0));
             reset();
         }
         void reset()
         {
-            machine_.reset(); yard.reset(); player.reset(); env = 0.0; sub1 = sub2 = 0.0; hopN = 0; count = 0; snap = true; bend = keyTune = 0.0; redHold = 1.0; lastNote = -1; nHands = 0;
+            machine_.reset(); yard.reset(); hex.reset(); player.reset(); env = 0.0; sub1 = sub2 = 0.0; hopN = 0; count = 0; snap = true; bend = keyTune = 0.0; redHold = 1.0; lastNote = -1; nHands = 0;
         }
         void regenerate (unsigned int s) { seed = s ? s : 0x9e3779b9u; count = 0; }
         void setOutput (sk::OutMode m, double lfeSend) { format = m == sk::OutMode::surround71 ? 2 : m == sk::OutMode::surround51 ? 1 : 0; lfe = std::clamp (lfeSend, 0.0, 1.0); machine_.setWidth (format == 0 ? 1 : 2); }
@@ -74,7 +74,8 @@ namespace clt
             live = toPars (v, bpm); tune = live.tune; send();
             velSens = v[pVelocity] / 100.0; takes = (int) (v[pTakes] + 0.5f);
             tYard = v[pYard] / 100.0; tWidth = v[pWidth] / 100.0; tGain = 0.9 * std::pow (10.0, v[pVolume] / 20.0); yard.setLength (v[pYardTime]);
-            if (snap) { gYard = tYard; gWidth = tWidth; gGain = tGain; snap = false; }
+            hex.set ((int) (v[pHexKind] + 0.5f), v[pHex] / 100.0, v[pCut], v[pReso] / 100.0);
+            if (snap) { hex.reset(); gYard = tYard; gWidth = tWidth; gGain = tGain; snap = false; }
         }
 
         void midiEvent (int type, int, int d1, int d2)
@@ -96,7 +97,7 @@ namespace clt
                 case evStrike: case evOff: if (nHands < 16) hands[nHands++] = { type == evStrike, std::clamp ((int) a, 0, (int) asItIs), std::isfinite (b) ? std::clamp ((double) b, 0.02, 1.0) : 1.0, c > 0.5f }; break;   // (played with the next sample: the block's own settings come after its events)
                 case evLid:    if (std::isfinite (a)) machine_.lidTo (a); break;
                 case evLidGo:  machine_.letLidGo(); break;
-                case evPanic:  machine_.reset(); send(); yard.reset(); break;
+                case evPanic:  machine_.reset(); send(); yard.reset(); hex.reset(); break;
                 default: break;
             }
         }
@@ -109,9 +110,10 @@ namespace clt
                 nHands = 0;
             }
             player.tick (steps, [this] (const sk::steps::Hit& h) { const auto q = padOf (h.note); keyTune = q.tune; lastNote = h.note; hit (h.mark ? otherLid (q.how) : q.how, 1.0 - velSens * (1.0 - h.velocity / 127.0), false); }, [this] (int n) { midiEvent (2, 1, n, 0); });
-            const Frame f = machine_.process();
+            Frame f = machine_.process();
             for (int e = 0; e < machine_.nEv; ++e) trace.event (machine_.ev[e].kind, (float) machine_.ev[e].value, machine_.ev[e].stick);
             machine_.nEv = 0;
+            if (! hex.idle()) { double q[3] = { f.mid, f.side, f.rear }; hex.process (q, format == 0 ? 2 : 3); f.mid = q[0]; f.side = q[1]; f.rear = q[2]; }
             gYard += (tYard - gYard) * smooth; gWidth += (tWidth - gWidth) * smooth; gGain += (tGain - gGain) * smooth;
 
             double y4[4] = { 0, 0, 0, 0 };
@@ -146,7 +148,7 @@ namespace clt
             v.format = format; v.reduction = (float) redHold; redHold = 1.0; v.bpm = (float) bpm; v.tune = (float) (tune + keyTune + bend);
         }
 
-        bool sounding() const { return nHands > 0 || machine_.isAwake() || yard.energy > 1.0e-10; }
+        bool sounding() const { return nHands > 0 || machine_.isAwake() || hex.ringing() || yard.energy > 1.0e-10; }
         bool pending() const { return nHands > 0 || machine_.pending(); }        // is a hit still to come?
         void skipTakes (int k) { count = (std::uint32_t) std::max (0, k); }
         const Trace& motionTrace() const { return trace; }
@@ -162,7 +164,7 @@ namespace clt
         void hit (int how, double vel, bool single) { send(); machine_.reseed (takeSeed()); if (takes != 0) machine_.settle(); machine_.play (how, std::clamp (vel, 0.02, 1.0), single); }
 
         struct Hand { bool strike; int pad; double vel; bool single; } hands[16] {}; int nHands = 0;   // what the window did since the last block
-        Machine machine_; Pars live; Yard yard; Trace trace; mutable sk::steps::Pattern steps; sk::steps::Player player;
+        Machine machine_; Pars live; Yard yard; Hex hex; Trace trace; mutable sk::steps::Pattern steps; sk::steps::Player player;
         double rate = 48000.0, bpm = 120.0, velSens = 0.8, tune = 0.0, keyTune = 0.0, bend = 0.0, lfe = 0.3;
         double tYard = 0, tWidth = 0.5, tGain = 0.9, gYard = 0, gWidth = 0.5, gGain = 0.9, smooth = 0.01, limC = 0.9997, env = 0.0, redHold = 1.0, subC = 0.01, sub1 = 0.0, sub2 = 0.0;
         int takes = 0, format = 0, hop = 96, hopN = 0, lastNote = -1; bool snap = true; std::uint32_t seed = 0x9e3779b9u, count = 0;

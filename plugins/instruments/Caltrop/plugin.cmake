@@ -13,6 +13,7 @@ summoner_add_instrument(Caltrop Clrp "Instrument|Drum|Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/CaltropDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CaltropMachine.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CaltropParams.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/CaltropVolts.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CaltropRender.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CaltropSprites.h
 )

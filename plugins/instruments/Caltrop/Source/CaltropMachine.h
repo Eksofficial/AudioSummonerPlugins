@@ -12,11 +12,12 @@
 #include <cstdint>
 #include <utility>
 #include <vector>
+#include "CaltropVolts.h"
 
 namespace clt
 {
     constexpr double kPi = 3.14159265358979323846, kTau = 2.0 * kPi;
-    enum Under { skin = 0, bronze, iron, glass, bone, sixIrons, kNumUnder };
+    enum Under { skin = 0, bronze, iron, glass, bone, sixIrons, voltFirst, kNumUnder = voltFirst + kNumVolts };   // after the irons: the circuits of CaltropVolts.h
     enum Loose { none = 0, gut, caltrops, teeth, coins, sand, kNumLoose };
     enum Roll { rollOff = 0, flam, drag, bounce, ratchet, shake, kNumRolls };
     enum How { shut = 0, half, open, foot, rim, asItIs };           // which pad was struck
@@ -30,7 +31,7 @@ namespace clt
     };
 
     struct Mode { double f, g, t; int edge = -1; };                 // edge: 1 a mode the middle moves, 0 one the edge moves, -1 neither
-    struct UnderDef { double f, hp; std::vector<Mode> m, lid; double shut, casc, wob, out; bool irons; };
+    struct UnderDef { double f, hp; std::vector<Mode> m, lid; double shut, casc, wob, out; bool irons; int volt = -1; };
     struct LooseDef { int k; double e; std::vector<Mode> m; double h, lo, hi, w; };
 
     // a dense plate: modes evenly spread in frequency, each pushed off its place, so that no chord can be heard in them
@@ -54,13 +55,17 @@ namespace clt
                                              { 4.06, .28, .11, 0 }, { 4.23, .24, .1, 0 }, { 4.6, .22, .09, 0 }, { 4.9, .2, .085, 1 }, { 5.13, .2, .08, 0 }, { 5.55, .18, .07, 0 }, { 6.15, .16, .06, 0 }, { 6.75, .14, .055, 0 }, { 7.4, .12, .05, 1 }, { 8.3, .1, .045, 0 } };
             std::vector<Mode> sk; for (const auto& q : S) sk.push_back ({ 182.0 * q[0], q[1], q[2], (int) q[3] });
             const std::vector<Mode> bn = { { 620, 1, .07 }, { 985, .8, .06 }, { 1480, .75, .05 }, { 2210, .6, .036 }, { 2890, .5, .03 }, { 3760, .42, .024 }, { 4920, .34, .018 }, { 6400, .26, .014 } };
-            return std::vector<UnderDef> {
+            std::vector<UnderDef> all_ {
                 { 182, 95, sk, plate (9, 190, 1500, 5, .09, .03, -.4, 1.4), .11, 0, 0, 1.0, false },
                 { 420, 330, plate (84, 330, 16500, 11, 1.7, .5, .42, 1.12), plate (56, 365, 16200, 23, 1.5, .45, .42, 1.12), .055, 1, .85, .15, false },
                 { 510, 260, plate (34, 390, 11500, 31, 1.5, .28, -.12, 1.55), plate (22, 440, 10800, 47, 1.1, .24, -.1, 1.5), .06, .45, .7, .27, false },
                 { 1150, 420, plate (15, 1150, 12500, 71, .7, .16, -.05, 1.35), plate (10, 1420, 11800, 83, .5, .13, -.05, 1.35), .05, .1, .6, .36, false },
                 { 620, 240, bn, plate (6, 520, 2600, 5, .05, .02, -.3, 1.3), .035, 0, 0, .75, false },
                 { 263, 420, plate (10, 2600, 12800, 91, .35, .16, 0, 1.2), plate (8, 3100, 11200, 97, .3, .12, 0, 1.2), .05, .2, .3, .5, true } };
+            // the circuits: no modes of their own, a dry little lid, and how fast the lid chokes each
+            static const double V[kNumVolts][4] = { { 184, 95, .10, 1.0 }, { 300, 300, .07, 1.0 }, { 214, 120, .07, 1.0 }, { 260, 90, .11, 1.0 }, { 420, 1500, .13, 1.0 }, { 236, 160, .10, 1.0 }, { 300, 180, .12, 1.0 } };
+            for (int i = 0; i < kNumVolts; ++i) all_.push_back ({ V[i][0], V[i][1], {}, plate (6, 520, 2600, 5, .05, .02, -.3, 1.3), V[i][2], 0, 0, V[i][3], false, i });
+            return all_;
         }();
         return all[(size_t) std::clamp (i, 0, kNumUnder - 1)];
     }
@@ -119,7 +124,7 @@ namespace clt
         void prepare (double sampleRate)
         {
             sr = sampleRate > 1000.0 ? sampleRate : 48000.0; per48 = 48000.0 / sr;
-            kEnvUp = k48 (.02); kWob = k48 (.022); kUp = k48 (.03); kDown = k48 (.002); kIron = k48 (.55); nz = std::sqrt (1.0 / per48); cz = std::sqrt (per48);
+            kEnvUp = k48 (.02); kWob = k48 (.022); kUp = k48 (.03); kDown = k48 (.002); kIron = k48 (.55); nz = std::sqrt (1.0 / per48); cz = std::sqrt (per48); volts.prepare (sr);
             reset();
         }
         void reset()
@@ -133,8 +138,8 @@ namespace clt
             U = Rng (s * 7919u + 13u); V = Rng (s * 104729u + 71u); for (auto& q : grav) q = std::pow (3.4, 2.0 * U() - 1.0); for (auto& q : where) q = .55 + .5 * U();
         }
         // ready for a hit that has to fall like an earlier one: the loose things lie still again (you cannot hear that) and the clocks start over
-        void settle() { for (int i = 0; i < kThings; ++i) z[i] = v[i] = 0; tick = 0; s0 = s1 = s2 = s16 = s17 = 0; if (ienv < .01) for (auto& f : ph) f = 0; for (int i = 0; i < 3; ++i) n1[i] = n2[i] = 0; }
-        void reseed (std::uint32_t s) { U = Rng (s * 7919u + 13u); V = Rng (s * 104729u + 71u); }
+        void settle() { for (int i = 0; i < kThings; ++i) z[i] = v[i] = 0; tick = 0; s0 = s1 = s2 = s16 = s17 = 0; if (ienv < .01) for (auto& f : ph) f = 0; for (int i = 0; i < 3; ++i) n1[i] = n2[i] = 0; volts.settle(); }
+        void reseed (std::uint32_t s) { volts.reseed (s); U = Rng (s * 7919u + 13u); V = Rng (s * 104729u + 71u); }
 
         void setPars (const Pars& q)
         {
@@ -243,11 +248,13 @@ namespace clt
                 }
                 s3 += kIron * (ir - s3); const double h1 = ir - s3; s4 += kIron * (h1 - s4); ir = (h1 - s4) * ienv * 1.9; ylow += std::sin (kTau * ph[0]) * ienv * .5;
             }
+            Volts::Out vo;
+            if (B.volt >= 0) { if ((tick & 15) == 0) voltBend = std::pow (2.0, p.bend / 12.0 * be); vo = volts.tick (D, voltBend, wide); jolt += std::min (.4, B.f * tnow * .5 / sr); if (jolt >= 1.0) jolt -= 1.0; ylow = std::sin (kTau * jolt) * volts.motion() * .5; }
             s16 += kWob * (w1 - s16); s17 += kWob * (s16 - s17); const double shimmer = .7 + s17 * 7.0; double lz = (lk[0] + lk[1] + lk[2]) * shimmer;
             if (B.wob > 0) { const double a = 1.0 - .55 * B.wob, m = B.wob * s17 * 13.0; hi *= a + m; lo *= a - m; hiS *= a - m; loS *= a + m; hiR *= a - m; loR *= a + m; }
             y = ylow * yn; const double ay = std::abs (y); env += (ay - env) * (ay > env ? kEnvUp : 1.0 / (.02 * sr)); if (env > 1.2) env = 1.2; else if (env < 1e-12) env = 0;
             const double lg = 2.5 * p.amount * p.noise * (p.under == bronze ? .55 : 1.0);
-            double x = (ylow * p.low * (B.irons ? .15 : p.under != skin ? .7 : 1.0) + hi) * B.out + ir * B.out + lo * B.out * .8 + lz * lg + hiss + fs * .8 * tipNow * tipNow / per48;
+            double x = B.volt >= 0 ? (vo.low * (.3 + p.low) + vo.hi) * B.out + lo * .5 + lz * lg + hiss : (ylow * p.low * (B.irons ? .15 : p.under != skin ? .7 : 1.0) + hi) * B.out + ir * B.out + lo * B.out * .8 + lz * lg + hiss + fs * .8 * tipNow * tipNow / per48;
             // everything after this line is the sound's way out: high-pass, Smooth, Drive
             const double cut0 = shape[0].filter (x, hp, bp); // (x is high-passed in place; cut0 is what lies in the band where the ear is sorest)
             const double e1 = std::abs (cut0), e2 = std::abs (x); f1 += (e1 - f1) * (e1 > f1 ? kUp : kDown); f2 += (e2 - f2) * (e2 > f2 ? kUp : kDown);
@@ -259,8 +266,8 @@ namespace clt
             {   // what spreads: the rattle and the high modes (the strike itself stays in the middle)
                 const double gain = dr * dg * 1.25 / (1.0 + .8 * std::abs (u));
                 auto rough = [this] (double* s) { const double n = (V() * 2.0 - 1.0) * nz; s[0] += nhi * (n - s[0]); s[1] += nhi * (s[0] - s[1]); s[2] += nlo * (s[1] - s[2]); return s[1] - s[2]; };
-                double a = (.7 * hiS + .7 * .8 * loS) * B.out + (lk[0] - lk[2]) * shimmer * lg * .8 + rough (n1) * hs * .7; const double c1 = shape[1].filter (a, hp, bp); a -= c1 * cut; shape[1].lp += air * (a - shape[1].lp); out.side = shape[1].lp * gain;
-                if (wide > 1) { double r = (.9 * hiR + .7 * loR) * B.out + (lk[1] - .5 * lk[0]) * shimmer * lg + rough (n2) * hs; const double c2 = shape[2].filter (r, hp, bp); r -= c2 * cut; shape[2].lp += air * (r - shape[2].lp); out.rear = shape[2].lp * gain; }
+                double a = vo.side * .8 + (.7 * hiS + .7 * .8 * loS) * B.out + (lk[0] - lk[2]) * shimmer * lg * .8 + rough (n1) * hs * .7; const double c1 = shape[1].filter (a, hp, bp); a -= c1 * cut; shape[1].lp += air * (a - shape[1].lp); out.side = shape[1].lp * gain;
+                if (wide > 1) { double r = vo.rear + (.9 * hiR + .7 * loR) * B.out + (lk[1] - .5 * lk[0]) * shimmer * lg + rough (n2) * hs; const double c2 = shape[2].filter (r, hp, bp); r -= c2 * cut; shape[2].lp += air * (r - shape[2].lp); out.rear = shape[2].lp * gain; }
             }
             if (ghost != 0.0) { out.mid += ghost; ghost *= ghostR; if (std::abs (ghost) < 1e-7) ghost = 0.0; }
             lastMid = out.mid; ++k; ++tick;
@@ -316,7 +323,7 @@ namespace clt
             tipNow = tip; const double T = std::max (3.0, sr * .0026 * std::pow (.02, tip) * std::pow (std::max (.1, vel), -.2)), v0 = vel * (.94 + .12 * U()); U();
             if (nP >= 6) { for (int j = 0; j + 1 < nP; ++j) pulse[j] = pulse[j + 1]; --nP; }
             pulse[nP++] = { 0, T, v0 };
-            note (evLand, vel, stick); be = std::max (be, vel); spotNow = spot * (.94 + .12 * U()); pushes();
+            note (evLand, vel, stick); be = std::max (be, vel); spotNow = spot * (.94 + .12 * U()); pushes(); if (ub->volt >= 0) volts.strike (v0, tip, spot);
         }
         void pushes()
         {
@@ -341,17 +348,17 @@ namespace clt
             if (! same && key >= 0) { ghost += lastMid; zl = std::max (zl, 0.0); env = ienv = 0; y = yo = 0; for (auto& s : shape) s = {}; lx = lF2 = 0; }   // something else is under the sticks: the old ring fades in 2 ms
             b.set (B.m, sr, tn, rg, sound); l.set (B.lid, sr, tn, rg, sound); o.set (L.m, sr, std::pow (tn, .35), 1.0, sound, apart, 3); on3 = (int) L.m.size(); key = now;
             nlow = 0; for (int i = 0; i < b.n; ++i) if (b.f[i] < 1500.0 * std::max (1.0, tn) || i < 3) nlow = i + 1;
-            double s = 0; for (int i = 0; i < nlow; ++i) s += b.g[i] / std::sin (b.w[i]); yn = B.irons ? 1.0 : (p.under == skin ? 1.25 : p.under == bronze ? 3.0 : 1.8) / std::max (1e-6, s);
+            double s = 0; for (int i = 0; i < nlow; ++i) s += b.g[i] / std::sin (b.w[i]); yn = B.irons || B.volt >= 0 ? 1.0 : (p.under == skin ? 1.25 : p.under == bronze ? 3.0 : 1.8) / std::max (1e-6, s);
             auto F = [this] (double f, double qq, double& a, double& c) { const double w = kTau * std::min (f, sr * .45) / sr; a = std::sin (w) / 2.0 / qq; c = std::cos (w); };
             double a, c; F (B.hp * std::pow (tn, .6), .707, a, c); hp[0] = (1 + c) / 2 / (1 + a); hp[1] = -(1 + c) / (1 + a); hp[2] = hp[0]; hp[3] = -2 * c / (1 + a); hp[4] = (1 - a) / (1 + a);
             F (4100, .75, a, c); bp[0] = a / (1 + a); bp[1] = 0; bp[2] = -bp[0]; bp[3] = -2 * c / (1 + a); bp[4] = (1 - a) / (1 + a);
             nlo = 1.0 - std::exp (-kTau * L.lo / sr); nhi = 1.0 - std::exp (-kTau * std::min (L.hi, sr * .4) / sr);
             Rng r (4021u); for (auto& q2 : pan) q2 = 0; for (int i = 0; i < Bank::kMax + 12; ++i) pan[i] = (i & 1 ? -1.0 : 1.0) * (.45 + .55 * r());
-            derived(); pushes();
+            derived(); pushes(); tnow = tn; if (B.volt >= 0) { volts.set (B.volt, tn, rg); } else volts.clear();
         }
         void still()
         {
-            b.clear(); l.clear(); o.clear(); for (int i = 0; i < kThings; ++i) z[i] = v[i] = 0; for (auto& s : shape) s = {}; for (auto& q2 : ph) q2 = 0; for (int i = 0; i < 3; ++i) n1[i] = n2[i] = 0;
+            b.clear(); l.clear(); o.clear(); volts.clear(); for (int i = 0; i < kThings; ++i) z[i] = v[i] = 0; for (auto& s : shape) s = {}; for (auto& q2 : ph) q2 = 0; for (int i = 0; i < 3; ++i) n1[i] = n2[i] = 0;
             y = yo = env = hE = 0; zl = std::max (0.0, gapT); vl = con = pin = 0; s0 = s1 = s2 = s3 = s4 = s16 = s17 = f1 = f2 = lx = lF2 = ienv = be = ghost = lastMid = 0; nP = nQ = 0; quiet = 0; bw = false;
         }
 
@@ -362,7 +369,7 @@ namespace clt
         double zl = 1, vl = 0, gapT = 1, lF = 1, con = 0, pin = 0, y = 0, yo = 0, env = 0, hE = 0, shA = 0, shk = 0, ienv = 0, ph[7] {}, be = 0;
         double wr = .02, dk = 1, g0 = 0, dr = 1, dg = 1, kb = .0016, ironR = 1, air = 1, yn = 1, nlo = 0, nhi = 0, hp[5] {}, bp[5] {}, tipNow = .5, spotNow = .4;
         double s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, s16 = 0, s17 = 0, f1 = 0, f2 = 0, lx = 0, lF2 = 0, n1[3] {}, n2[3] {}, ghost = 0, ghostR = 0, lastMid = 0; Shape shape[3];
-        double push[Bank::kMax] {}, pan[Bank::kMax + 12] {}; Bank b, l, o; int wide = 1;
+        double push[Bank::kMax] {}, pan[Bank::kMax + 12] {}; Bank b, l, o; int wide = 1; Volts volts; double voltBend = 1, jolt = 0, tnow = 1;
     };
 
     // a small open-air tail: eight damped feedback lines, read with four sign patterns so that every speaker hears its own (the first is the preview's)

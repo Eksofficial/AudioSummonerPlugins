@@ -121,7 +121,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
 | | | Deadfall | 0.2.1 |
-| | | Caltrop | 0.1.1 |
+| | | Caltrop | 0.2.0 |
 | | | Springald | 0.1.0 |
 | | | Testudo | 0.1.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
@@ -148,6 +148,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Known limits: with 16 notes held, most presets reach the CPU limit (75 % of a core), and Cabal then thins partials, unison and at last the quietest notes. Four notes stay under 65 % (2.3 GHz server core).
   Cross has no Swap, step rows cannot be dragged out as MIDI, and rooms and meters in SURROUND keep a plainer drawing.
 - The shared kit gained two switches that only Cabal uses (restart in place, aftertouch). Other plugins are unchanged.
+
+### Caltrop 0.2.0 (2026-12-24): lists, seven circuits, the hex and a low cut
+- Under, Loose and Roll open a drop-down list with a tick at the choice in use (the wheel over a button still steps, Alt-click goes back to the default). So do Roll speed, New each hit and the files' format in the settings.
+- Seven circuits can stand under the sticks instead of a drum or a plate: Analog, Slap, FM, Noise, Nine, XOR and Grains. All worked out on the spot, nothing sampled. The lid chokes them, loose things jump on them, rolls strike them. Tip is their brightness, Spot their character. The glass on the stand shows the sound itself.
+- After the machine: Hex, one effect with one dial (Ring, Comb, Shards, Rust), and a low cut up to 12 kHz with a peak. Both leave every bit alone when off.
+- 14 new presets (38 now). Cast lots can draw circuits and the hex. The 24 old presets sound the same to the last bit, and old sessions open the same.
+- Kit, opt-in: `SkRitePick.h` (`Pick`, a choice as a list; `Bar`, a value as a slim bar) and `Editor::listChoices()`. No other window changes.
 
 ### Caltrop 0.1.1 (2026-12-24): the Windows build no longer stops
 - The window's code used a function's own constant inside a lambda without capturing it, which the Windows compiler refuses (C3493). The constant now stands outside the function. Nothing changes in the sound or the window.

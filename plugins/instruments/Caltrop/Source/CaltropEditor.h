@@ -5,6 +5,7 @@
 #include "CaltropSprites.h"
 #include "SkRender.h"
 #include "SkRite.h"
+#include "SkRitePick.h"
 #include "SkStepsUI.h"
 #include <array>
 #include <atomic>
@@ -118,9 +119,8 @@ public:
     ~CaltropEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
-    static constexpr int kHeight = 712, kStripY = 545;          // the usual window with the step sequencer under the buttons
-    static int stepsOf (int param);
-    void cycle (int param);                                    // the next choice of a button
+    static constexpr int kHeight = 745, kStripY = 578;          // the usual window with a second row under the buttons, then the step sequencer
+    void openRolls() { if (roll != nullptr) roll->open(); }    // the wheel was tapped: its list
     void castLots();
     void padPicked (int pad) { strip.chooseKey (clt::keyOf (pad)); }   // a shield was pressed: the steps play it too
     void drawRunes (juce::Graphics&, juce::Rectangle<float> area) const;   // (the stage draws the ones behind the machine)
@@ -159,7 +159,9 @@ private:
     CaltropStage stage;
     sk::steps::Strip strip;
     TakeChip chip;
-    sk::rite::RiteButton *under = nullptr, *things = nullptr, *roll = nullptr, *cast = nullptr, *takesB = nullptr, *formatB = nullptr;
+    std::unique_ptr<sk::rite::Pick> under, things, roll, hex;
+    std::unique_ptr<sk::rite::Bar> hexAmount, cut, reso;
+    sk::rite::RiteButton *cast = nullptr, *takesB = nullptr, *formatB = nullptr;
     sk::rite::Node *bend = nullptr, *wash = nullptr, *loose = nullptr;
     std::shared_ptr<Out> out = std::make_shared<Out>();
     juce::uint64 renderedHash = 0; int renderNo = 0, presetSeen = -2;
