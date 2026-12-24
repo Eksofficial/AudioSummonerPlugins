@@ -169,7 +169,7 @@ Cabal is a sound design tool first. In 1.0:
 - **Small sampler** (Witness): import by drop or file picker, or record the track input in Cabal FX. Start, end, loop, fades, root key, reverse; slice by hits, equal parts or
   by hand; keys play the slices, or one slice goes to one layer. Relic and Dust import the same way. Kept small on purpose: no library browser, no stem splitting.
 - SPIRITS as built: the middle row is 348 high and the bottom row 100, which replaces the sizes below.
-- **An eleventh engine**: built as Legion, 40 models (Tonal 10, Noise 5, Physical 7, Drums 6, Voice 5, Digital 7), ported from github.com/lylepmills/eurorack (`plaits/dsp`, read at eccf089) and stmlib, MIT.
+- **An eleventh engine**: built as Legion, 41 models (Tonal 10, Noise 5, Physical 8 with our own Water rods, Drums 6, Voice 5, Digital 7), ported from github.com/lylepmills/eurorack (`plaits/dsp`, read at eccf089) and stmlib, MIT.
   Every copyright notice stays with the code; the manual must list the authors in `Source/legion/NOTICE.txt`. The names Mutable Instruments, Plaits and Braids appear nowhere but in notices. Left out: every encoded
   recording and every patch bank (the 32 six-operator sounds are ours). It makes its own sound, so factory presets may use it.
 - **Presets**: 160, not 240. Impacts 18, whooshes 16, creatures 14, machines 14, weapons 12, magic 14, ambiences 16, interface 12, risers and falls 12, textures 12;

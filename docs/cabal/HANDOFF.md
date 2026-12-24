@@ -1,8 +1,21 @@
-# Cabal: where the work stands (paused 2026-12-23, about 6 pm AST)
+# Cabal: where the work stands (2026-12-24, last stretch before 1.0)
 
 Contract: `docs/CABAL.md` (wins). Brief: `BRIEF.txt`. Coordinates: `COORDS.txt`. Pictures: `pictures/pic-NNN.webp`
 (000 main, 001 other tabs, 002 light, 003 engine picker, 004 SPIRITS tabs, 005 shared bar, 006-008 TIES, 009-011 CRYPT, 012-013 filter picker,
 014-015 FORCES, 016-018 RITES, 019-021 GRIMOIRE, 022-024 the ten engines, 025-026 panels and states).
+
+## Now (2026-12-24, about 3 pm AST). This section wins over the older ones below
+Done and pushed: all engines, ties, filters, effects, gestures, Flight, surround, Cabal FX; six pages in the Rite 2 look, both themes; 160 presets with the analog feel; the rename;
+the build lists (`build-instruments`, `build-set-5`), names and descriptions; the manuals (`website/plugins/Cabal.json`, `CabalFX.json`).
+Fixed today: two reads past the end of a light buffer (`CabalLight.cpp`, the likely cause of the rare crash while closing), and two locks taken in opposite orders
+(`windowUp` replaces `getActiveEditor()`). The thread checker saw no data race.
+Left, in order:
+1. Flight: the Material buttons and "Drag it out" (being built), then the "Keep sounds as links" menu entry and a few tooltips.
+2. The memory-checked clicking run; the preset test and the engine tests from the renamed folder; 30 clicking runs.
+3. CPU with real presets and 16 notes on a quiet machine; frame times (SPIRITS 6.0 / 11.9 ms on a busy machine, target 4 / 10); another kit plugin compiled to prove the `SkProcessor.h` hooks change nothing.
+4. All pages drawn in both themes; screenshots into the manuals; the PDFs built.
+5. VERSION 1.0.0 for both, `VERSIONS.md`, `CLAUDE.md`, `docs/OPEN_ITEMS.md`; `main`; ONE build (see the end of this file).
+Never edit a header while a window build runs: the object files mix and the window crashes. Build from a copy (`git archive`).
 
 ## Owner's answers, 2026-12-24, about 1:30 pm AST
 - The Rite 2 look of the main page is approved ("Yes"); carry on with the other pages (item 1 below is done: compiled, drawn, 66 clicking checks pass).
