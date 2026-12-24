@@ -8,6 +8,8 @@
 
 static thread_local bool watched = false; static std::atomic<int> allocations { 0 };
 void* operator new (std::size_t n) { if (watched) ++allocations; if (void* p = std::malloc (n > 0 ? n : 1)) return p; throw std::bad_alloc(); }
+void* operator new (std::size_t n, const std::nothrow_t&) noexcept { if (watched) ++allocations; return std::malloc (n > 0 ? n : 1); }
+void operator delete (void* p, const std::nothrow_t&) noexcept { std::free (p); }
 void operator delete (void* p) noexcept { std::free (p); }
 void operator delete (void* p, std::size_t) noexcept { std::free (p); }
 namespace cnc::ui { juce::AudioProcessorEditor* makeWindow (ConclaveProcessor&) { return nullptr; } }
@@ -42,23 +44,28 @@ static void rndState (Rnd& r, State& s, float full)
 }
 static bool sameState (const State& a, const State& b) { for (size_t i = 0; i < 128; ++i) if (std::abs (a.tuning[i] - b.tuning[i]) > 1.0e-9) return false; return a.soft == b.soft && a.sound == b.sound && a.slice == b.slice && a.drawn == b.drawn && a.lockControl == b.lockControl && a.macroName == b.macroName && a.tags == b.tags && a.nZones == b.nZones && a.fxOrder == b.fxOrder && std::memcmp (&a.pattern, &b.pattern, sizeof a.pattern) == 0 && std::memcmp (&a.lfo, &b.lfo, sizeof a.lfo) == 0 && std::memcmp (&a.gesture.lane, &b.gesture.lane, sizeof a.gesture.lane) == 0; }
 
+#if defined (__SANITIZE_ADDRESS__)
+static constexpr int kMany = 800, kDamaged = 2000;      // about five times slower there
+#else
+static constexpr int kMany = 2000, kDamaged = 5000;
+#endif
 static void textTests()
 {
     auto s = std::make_unique<State>(), t = std::make_unique<State>(), c = std::make_unique<State>(); Rnd r { 5 }; int wrong = 0, differs = 0; size_t most = 0; std::vector<std::string> some;
     std::vector<float> host ((size_t) kNumParams), host2 (host);
-    for (int k = 0; k < 2000; ++k)
+    for (int k = 0; k < kMany; ++k)
     {
         *s = State(); rndState (r, *s, k % 20 == 0 ? 1.0f : k % 4 == 0 ? 0.3f : 0.03f); for (int i = 0; i < kNumParams; ++i) host[(size_t) i] = r.p (0.1f) ? r.wild (control (i).lo, control (i).hi) : control (i).def; const auto a = text::write (*s, true, host.data()); most = std::max (most, a.size());
         if (! text::read (a, *t, host2.data()) || text::write (*t, true, host2.data()) != a) ++wrong; *c = *s; text::clean (*c); if (! sameState (*c, *t)) { if (differs++ == 0) std::printf ("      first: soft %d tuning %d sound %d slice %d drawn %d lock %d names %d %d zones %d fx %d arp %d lfo %d\n", c->soft == t->soft, c->tuning == t->tuning, c->sound == t->sound, c->slice == t->slice, c->drawn == t->drawn, c->lockControl == t->lockControl, c->macroName == t->macroName, c->tags == t->tags, c->nZones == t->nZones, c->fxOrder == t->fxOrder, std::memcmp (&c->pattern, &t->pattern, sizeof c->pattern) == 0, std::memcmp (&c->lfo, &t->lfo, sizeof c->lfo) == 0); } if (k % 20 < 5) some.push_back (a);
     }
-    std::printf ("      longest text %d bytes, a default state %d\n", (int) most, (int) text::write (State()).size()); check (wrong == 0, "2,000 random states: save, load, save gives the same text"); check (differs == 0, "2,000 random states: every value comes back exactly (tuning within a billionth of a cent)");
+    std::printf ("      %d random states, %d damaged texts\n", kMany, kDamaged); std::printf ("      longest text %d bytes, a default state %d\n", (int) most, (int) text::write (State()).size()); check (wrong == 0, "random states: save, load, save gives the same text"); check (differs == 0, "random states: every value comes back exactly (tuning within a billionth of a cent)");
     int odd = 0; const char* const junk[] = { "nan", "inf", "-1e999", "1e999999999999", "99999999999999999999999", ";", ",", "=", "-", "%", "%zz", "ffffffffffffffffff", "~l1s_engine=Nothing;", "row0=1,l1_level;", "slices0=64;", "path=16,1;", "stutter=2000000000;", "\xff\xfe" };
-    for (int k = 0; k < 5000; ++k)
+    for (int k = 0; k < kDamaged; ++k)
     {
         auto a = some[(size_t) r.i ((int) some.size())]; for (int n = 1 + r.i (12); n > 0 && ! a.empty(); --n) { const size_t at = k % 3 == 0 ? (size_t) r.i ((int) a.size()) : std::min (a.size() - 1, (size_t) (9 + r.i ((int) a.size()))); switch (r.i (5)) { case 0: a[at] = (char) r.i (256); break; case 1: a.insert (at, junk[r.i (18)]); break; case 2: a.erase (at, (size_t) r.i (40)); break; case 3: a.resize (at); break; default: { const auto piece = a.substr (at, (size_t) r.i (200)); a.insert ((size_t) r.i ((int) a.size()), piece); } } }
         *t = State(); if (! text::read (a, *t, host2.data())) { if (! sameState (*t, State())) ++odd; continue; } *c = *t; text::clean (*c); if (! sameState (*c, *t) || text::write (*c) != text::write (*t)) ++odd; for (int i = 0; i < kNumControls; ++i) { const float v = i < kNumParams ? host2[(size_t) i] : t->get (i); if (! (v >= control (i).lo && v <= control (i).hi)) ++odd; }
     }
-    check (odd == 0, "5,000 damaged texts: no crash, nothing out of range"); check (text::read ("conclave=9;~new_control=5;future=1,2,3;~g_voices=7;", *t) && t->get (glob (uVoices)) == 7, "a newer version's text is read as far as it is known");
+    check (odd == 0, "damaged texts: no crash, nothing out of range"); check (text::read ("conclave=9;~new_control=5;future=1,2,3;~g_voices=7;", *t) && t->get (glob (uVoices)) == 7, "a newer version's text is read as far as it is known");
 }
 
 static juce::File dir; static juce::File wav (const char* name, double hz, double seconds, int bits, juce::AudioFormat& f, double sr = 44100, bool hits = false)
@@ -107,6 +114,13 @@ static void soundTests()
     { auto z = juce::AudioProcessor::getXmlFromBinary (saved.getData(), (int) saved.getSize()); for (auto* e : z->getChildIterator()) if (e->hasTagName ("Sound")) e->deleteAllTextElements(); juce::MemoryBlock m; juce::AudioProcessor::copyXmlToBinary (*z, m); P q; q.setStateInformation (m.getData(), (int) m.getSize()); until ([&] { return q.soundTrouble (0).isNotEmpty(); }); const auto why = q.soundTrouble (0); std::printf ("      \"%s\"\n", why.toRawUTF8()); wav ("one.wav", 220, 2, 32, wf); q.importSounds ({ a.getFullPathName() }, 0); check (why.contains ("missing") && until ([&] { return q.soundTrouble (1).isEmpty() && q.sound (0) != nullptr; }), "a linked file that is missing says so; dropping it once mends every layer that uses it"); }
 }
 
+static void sizeTests()
+{
+    juce::WavAudioFormat wf; const auto f = wav ("size.wav", 210, 1, 24, wf); Store s; bool got = false; std::uint64_t id = 0; s.imported = [&] (int, std::vector<std::uint64_t> v) { id = v[0]; got = true; }; s.renamed = [] (std::uint64_t, std::uint64_t) {}; s.say = [] (const juce::String&) {};
+    s.import ({ f.getFullPathName() }, 0, eWitness); until ([&] { s.pump(); return got; }); auto saved = [&] (bool links, size_t most, int& told) { juce::XmlElement x ("X"); told = s.save (x, { id }, links, most, true).size(); const auto* e = x.getChildByName ("Sound"); return e != nullptr && e->getAllSubText().isNotEmpty(); };
+    int a = 0, b = 0, c = 0, d = 0; const bool in = saved (false, kMaxProject, a), big = saved (false, 1000, b), link = saved (true, kMaxProject, c); f.deleteFile(); const bool kept = saved (false, 1000, d); check (got && in && a == 0 && ! big && b == 1 && ! link && c == 0 && kept, "a sound over the size limit is saved as a link and named; without its file it is kept inside");
+}
+
 static void presetTests()
 {
     juce::WavAudioFormat wf; const auto f = wav ("preset.wav", 200, 1, 24, wf); P p; p.prepareToPlay (48000, 512); check (p.getPresetIndex() == 0 && p.presetName (0) == "Plain" && ! p.presetIsEdited(), "Plain is there and unchanged"); engineOn (p, 0, eWitness); p.importSounds ({ f.getFullPathName() }, 0); until ([&] { return p.sound (0) != nullptr; });
@@ -123,7 +137,13 @@ static void learnTests()
     p.edit ([] (State& s) { s.learn[5].dest = (std::int16_t) layerP (0, lPan); }); p.settle(); p.edit ([] (State& s) { s.learn[2].dest = (std::int16_t) glob (uGlide); s.learn[2].lo = 1; s.learn[2].hi = 0; }); p.settle(); send ({ { 1, 123, 0 }, { 3, 21, 64 } }); pump (120); check (p.state().learn[5].cc == 21 && p.state().learn[5].channel == 3 && p.state().learn[2].cc == -1, "learn: the entry that waited longest takes the controller, not All Notes Off"); send ({ { 1, 22, 10 } }); pump (120); check (p.state().learn[2].cc == 22, "then the next one");
     p.edit ([] (State& s) { s.learn[2].channel = 0; }); p.settle(); for (int i = 0; i <= 127; ++i) { send ({ { 3, 21, i }, { 1, 21, 5 }, { 9, 22, i } }); if (i % 8 == 0) pump (5); } pump (100); check (std::abs (p.value (layerP (0, lPan)) - 100) < 0.01f && p.value (glob (uGlide)) == 0, "a learned controller moves its control; channel 0 hears every channel; a range can be upside down");
     until ([&] { return p.canUndo(); }); pump (700); p.undo(); check (p.value (layerP (0, lPan)) == 0 && p.state().learn[5].cc == 21, "one movement is one step"); p.undo(); p.undo(); check (p.state().learn[2].dest == -1 && p.state().learn[5].cc == 21, "learning is one step"); p.undo(); check (p.state().learn[5].dest == -1 && ! p.canUndo(), "and so is the first one"); p.redo(); check (p.state().learn[5].cc == 21, "redo brings the controller back with it");
-    p.setNonRealtime (true); bool ok = true; for (int i = 0; i <= 127; i += 7) { send ({ { 3, 21, i } }); ok = ok && std::abs (p.value (layerP (0, lPan)) - (-100 + 200 * (float) i / 127)) < 0.01f; } check (ok, "in a render the control has moved within the same block"); 
+    p.setNonRealtime (true); bool ok = true; for (int i = 0; i <= 127; i += 7) { send ({ { 3, 21, i } }); ok = ok && std::abs (p.value (layerP (0, lPan)) - (-100 + 200 * (float) i / 127)) < 0.01f; } check (ok, "in a render the control has moved within the same block");
+    // and it is heard: the same note rendered with the controller at the start of block 100, against one that never gets it. No message loop runs in between.
+    juce::MemoryBlock base; { P q; q.getStateInformation (base); }   // the seed of an instance is in its project: both renders start from the same one
+    auto offline = [&base] (int dest, std::vector<float>& out) { P q; q.setNonRealtime (true); q.prepareToPlay (48000, 256); q.setStateInformation (base.getData(), (int) base.getSize()); q.edit ([&] (State& s) { s.learn[0] = { 20, 0, (std::int16_t) dest, 0, 1 }; }); q.settle();
+        for (int b = 0; b < 200; ++b) { juce::AudioBuffer<float> x (2, 256); x.clear(); juce::MidiBuffer m; if (b == 0) m.addEvent (juce::MidiMessage::noteOn (1, 60, 0.8f), 0); if (b == 100 && dest >= 0) m.addEvent (juce::MidiMessage::controllerEvent (1, 20, 0), 0); q.processBlock (x, m); out.push_back (x.getMagnitude (0, 256)); } };
+    std::vector<float> with, without; offline (pMain, with); offline (-1, without); bool sameBefore = true; for (size_t b = 0; b < 100; ++b) sameBefore = sameBefore && std::abs (with[b] - without[b]) < 1.0e-6f; int first = -1; for (int b = 100; b < 200 && first < 0; ++b) if (with[(size_t) b] < 0.8f * without[(size_t) b]) first = b;
+    std::printf ("      level before %.3f, falls in block %d, at the end %.5f against %.3f\n", with[99], first, with[199], without[199]); check (without[199] > 0.01f && sameBefore && first >= 100 && first <= 102 && with[199] < 0.01f * without[199], "in a render the engine is heard to follow a learned controller, from its own block on");
 }
 
 static void liveTests()
@@ -140,7 +160,7 @@ static void liveTests()
 int main (int n, char** a)
 {
     dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("conclave_state_test", ""); dir.createDirectory(); setenv ("XDG_CONFIG_HOME", dir.getFullPathName().toRawUTF8(), 1); setenv ("HOME", dir.getFullPathName().toRawUTF8(), 1);
-    { juce::ScopedJuceInitialiser_GUI init; const juce::String only (n > 1 ? a[1] : ""); std::pair<const char*, void (*)()> all[] = { { "text", textTests }, { "undo", undoTests }, { "sound", soundTests }, { "preset", presetTests }, { "learn", learnTests }, { "live", liveTests } };
+    { juce::ScopedJuceInitialiser_GUI init; const juce::String only (n > 1 ? a[1] : ""); std::pair<const char*, void (*)()> all[] = { { "text", textTests }, { "undo", undoTests }, { "sound", soundTests }, { "size", sizeTests }, { "preset", presetTests }, { "learn", learnTests }, { "live", liveTests } };
         for (auto& t : all) if (only.isEmpty() || only == t.first) { const auto t0 = juce::Time::getMillisecondCounter(); std::printf ("-- %s\n", t.first); t.second(); std::printf ("   %.1f s\n", (juce::Time::getMillisecondCounter() - t0) * 0.001); std::fflush (stdout); } }
     dir.deleteRecursively(); std::printf ("%s\n", bad == 0 ? "ALL PASSED" : "FAILED"); return bad;
 }
