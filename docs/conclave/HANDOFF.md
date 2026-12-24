@@ -21,6 +21,10 @@ Independent QA of every module; SPIRITS and TIES, then CRYPT, FORCES, RITES, GRI
 descriptions, VST3 categories, names, `VERSIONS.md` row, CMakeLists, workflows (dispatch only). Tie clips to the owner as early as possible:
 they are written by `ties_test` / `core_test`. Compile another kit plugin once, to prove the two opt-in hooks in SkProcessor.h change nothing.
 
+## Plan change, agreed 2026-12-23
+Sound design first: see "Sound design" in `docs/CONCLAVE.md` (gestures, variation sets, record and slice, 160 presets, simpler chords and arpeggiator).
+The owner also asked for lower usage: one or two developers at a time, tests at milestones.
+
 ## What the owner asked for at the end (2026-12-23)
 When Conclave is done: push to `main`, and start a GitHub build of Conclave and of every other plugin created that day that was never built.
 Candidates by date: Caltrop, Deadfall, AshesFX, Hailstone, Tank, Forsaken, Gradient (Chisel is only a rename of Reckoner). Check each against the past

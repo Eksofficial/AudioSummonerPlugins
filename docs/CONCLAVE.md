@@ -103,6 +103,21 @@ A history is 256 points over 4 s, newest last; a spectrum 256 log steps, 20 Hz t
 - A hand-set arpeggiator step plays as drawn when the lowest held key is C3 and moves with that key. Strum is the time of the whole strum. A key outside the scale plays the chord of the scale note below. Split divides C1 to C6 equally unless a layer has its own key limits. Lane locks only protect against randomising.
 - Envelope cursor x is stage + progress (0..6) with dials, or the drawn curve's own x. A drawn envelope's last point is the end of the release; a held note waits at the one before.
 
+## Sound design (agreed with the owner 2026-12-23; replaces the brief where they differ)
+Conclave is a sound design tool first. In 1.0:
+- **Gesture** (`State::gesture`, sources `mGest1..4`, family `famGesture`): a sound started by the Play button, a key or the host's transport and shaped over a
+  time in seconds: drawn Pitch, Level and four free lanes, which the matrix sends anywhere. `Dsp::play (bool)` starts and stops it from the window. Once releases
+  the note at the end; exact fades the last 5 ms, effects tails included, so the file is as long as it says. Hand movement can be recorded into a lane.
+- **Variation sets**: a batch of 1 to 64 related sounds from one seed. How far (0 to 100 %), locks as in Randomise, plus small changes of time, pitch and gesture;
+  silence trimmed, loudness matched, short fades, named `<name>_01.wav`, 24 bit, previewed one by one, re-rolled one by one, dragged out together. A seed repeats exactly.
+- **Record and slice**: record the track input (Conclave FX) or drop a file on any layer that plays recordings; slice by hits, by equal parts or by hand; keys play the
+  slices, or one slice goes to one layer. No stem splitting.
+- **Presets**: 160, not 240. Impacts 18, whooshes 16, creatures 14, machines 14, weapons 12, magic 14, ambiences 16, interface 12, risers and falls 12, textures 12;
+  musical 20 (drones 8, pads 4, basses 4, keys and plucks 4). At least 110 use ties. Loudness: -18 LUFS +-1.5, measured short-term, or over the whole sound when it is under 3 s.
+  Starting material is made in code or recorded by the owner.
+- **RITES**: the page opens on Gesture; chords and arpeggiator share one simpler second tab (the engine keeps what is built). Times show in seconds unless Tempo is Host.
+- Not in 1.0: free patcher, loop recorder, stem splitting, more themes, AU and standalone.
+
 ## The look: what changed from the brief
 - Colours only through `Theme` tokens. Lilac = selected or on (page, tab, segment, button, lamp), on every page. Cream = an ordinary value: effects, both filters, macros, main meter. Modulator panels use their family colour. **A layer's colour belongs to its slot number, not its engine.** The engine picker and browser show engines by name and picture, uncoloured. Gold never marks a value.
 - SPIRITS row, y 116, height 320: chosen spirit x 8 w 600, ties x 612 w 360, filters x 976 w 296 (gaps 4). Spread the spirit's six dials evenly over 600.

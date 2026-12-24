@@ -60,14 +60,15 @@ namespace cnc
         void reset()
         {
             now = cur = blockStart = anchorS = hostAnchorS = 0; anchorB = hostAnchorB = shift = 0; bpm = hostBpm = hostBpmWas = 120; hostPlaying = hostPlayNew = newT = wasOwn = overflow = false; nIn = nPend = nSound = nOut = nStut = nHeld = 0;
-            for (auto& k : keys) k.used = false; pedal = pedalOut = arpOn = arpWas = latch = latchWas = false; counter = rotate = strumTurn = orderNo = 0; idle = firstStep = true; origin = kNext = 0; playedStep = kNone; lastBar = -1; joinUntil = -1; curStep = -1; curPat = curChain = 0; stepBWas = -1;
+            for (auto& k : keys) k.used = false; pedalOut = 0; pedal = arpOn = arpWas = latch = latchWas = false; counter = rotate = strumTurn = orderNo = 0; idle = firstStep = true; origin = kNext = 0; playedStep = kNone; lastBar = -1; joinUntil = -1; curStep = -1; curPat = curChain = 0; stepBWas = -1;
             stOn = stMust = false; stStart = 0; stCur = 0; stPos = -1; stBlock = -1; stCycle = 0;
         }
         void setTransport (double newBpm, double ppq, bool play) { if (newBpm > 1 && newBpm < 2000) hostBpm = newBpm; hostPpq = std::isfinite (ppq) ? ppq : 0.0; hostPlayNew = play; newT = true; }
         void midiEvent (int type, int ch, int d1, int d2, int offset)
         {
             if (type == 1 && d2 == 0) type = 2;
-            if (nIn >= kIn) { if (type == 2 || type == 3) overflow = true; return; }   // full: everything is ended rather than a note-off lost
+            const bool lifts = type == 2 || type == 3 || (type == 4 && ((d1 == 64 && d2 < 64) || d1 == 120 || d1 == 123));   // what ends a sound
+            if (nIn >= (type < 4 || lifts ? kIn : kIn - 128)) { if (lifts) overflow = true; return; }   // full: controllers give way first; everything is ended rather than a note-off or a pedal-up lost
             const In e { now + std::max (0, offset), type, std::min (16, std::max (1, ch)), d1, d2 }; int i = nIn++; while (i > 0 && in[(size_t) i - 1].t > e.t) { in[(size_t) i] = in[(size_t) i - 1]; --i; } in[(size_t) i] = e;
         }
 
@@ -159,7 +160,7 @@ namespace cnc
             if (a != arpWas)
             {
                 arpWas = arpOn = a; endAll (now); nPend = 0; nHeld = 0; idle = true; curStep = -1;   // keys that are down go over to the arpeggiator; when it is switched off they are silent until pressed again
-                if (a) { if (pedalOut) { emit (now, { 4, 1, 64, 0, 0, 255, false, 0 }); pedalOut = false; } for (auto& k : keys) if (k.used) toArp (k, now); }
+                if (a) { pedalsUp (now); for (auto& k : keys) if (k.used) toArp (k, now); }
             }
             if (l != latchWas) { latchWas = latch = l; if (! l && ! pedal) dropLatched(); }
             if (stepB != stepBWas || swing != swingWas) { stepBWas = stepB; swingWas = swing; if (! idle) { kNext = firstAt (arpBeat (now) - 1.0e-6); playedStep = kNone; if (retrig) origin = kNext; } }   // the grid itself changed: go on from the next step of the new one
@@ -200,8 +201,15 @@ namespace cnc
         void freeStart (std::int64_t t) { shift = beatAt (t); kNext = origin = 0; playedStep = kNone; idle = false; firstStep = true; lastBar = -1; }
 
         // ---------------- notes out
-        // Events leave in the order they were made, however few fit into a block: a late note-off still comes before the next note-on of its key. When it is nearly full, controllers give way first, then note-ons and the pedal; the last places are for note-offs.
-        void emit (std::int64_t t, const Out& o) { const bool pedal = o.type == 4 && o.note == 64; if (nOut < (o.type < 4 ? kOut : kOut - kSound - 64 - (pedal ? 0 : 512))) outQ[(size_t) nOut++] = { t, o }; }
+        // Events leave in the order they were made, however few fit into a block: a late note-off still comes before the next note-on of its key. When it is nearly full, controllers give way first, then note-ons and the pedal going down.
+        // The last places are kept: one note-off for every note that sounds, and one pedal-up for every channel whose pedal is down out there.
+        void emit (std::int64_t t, const Out& o) { if (nOut < (o.type < 3 ? kOut : o.type == 3 ? kOut - kSound - 16 : kOut - kSound - 64 - 512)) outQ[(size_t) nOut++] = { t, o }; }
+        void sendPedal (std::int64_t t, int ch, float v)
+        {
+            const std::uint32_t bit = 1u << ch; const bool down = v >= 0.5f, owed = ! down && (pedalOut & bit) != 0; if (nOut >= (owed ? kOut : kOut - kSound - 64)) return;
+            outQ[(size_t) nOut++] = { t, { 4, ch, 64, v, 0, 255, false, 0 } }; pedalOut = down ? pedalOut | bit : pedalOut & ~bit;
+        }
+        void pedalsUp (std::int64_t t) { for (int ch = 1; ch <= 16; ++ch) if (pedalOut & (1u << ch)) sendPedal (t, ch, 0); }
         bool room() const { return nOut < kOut - kSound - 64 && nSound < kSound; }   // a note-on is only sent while there is room for every note-off
         void endOne (int i, std::int64_t t) { const Sound q = sound[(size_t) i]; for (int j = i; j + 1 < nSound; ++j) sound[(size_t) j] = sound[(size_t) j + 1]; --nSound; emit (t, { 2, q.ch, q.note, 0, 0, q.mask, false, 0 }); }
         void endDue (std::int64_t t) { for (int i = 0; i < nSound;) if (sound[(size_t) i].off <= t) endOne (i, t); else ++i; }
@@ -244,7 +252,7 @@ namespace cnc
                 case 3: runStutter (s, t); allOff (t); emit (t, { 3, e.ch, 0, 0, 0, 255, false, 0 }); return;
                 case 4:
                     if (e.a == 120 || e.a == 123) { runStutter (s, t); allOff (t); emit (t, { 3, e.ch, 0, 0, 0, 255, false, 0 }); return; }
-                    if (e.a == 64) { pedal = e.b >= 64; if (arpOn) { if (! pedal && ! latch) dropLatched(); return; } pedalOut = pedal; }   // with the arpeggiator the pedal holds the keys, not every note it plays
+                    if (e.a == 64) { pedal = e.b >= 64; if (arpOn) { if (! pedal && ! latch) dropLatched(); return; } sendPedal (t, e.ch, v); return; }   // with the arpeggiator the pedal holds the keys, not every note it plays
                     emit (t, { 4, e.ch, e.a, v, 0, 255, false, 0 }); return;
                 case 5: emit (t, { 5, e.ch, 0, (float) (e.a - 8192) / 8192, 0, 255, false, 0 }); return;
                 case 6: emit (t, { 6, e.ch, 0, (float) e.a / 127, 0, 255, false, 0 }); return;
@@ -252,7 +260,7 @@ namespace cnc
                 default: return;
             }
         }
-        void allOff (std::int64_t t) { nPend = 0; endAll (t); for (auto& k : keys) k.used = false; nHeld = 0; idle = true; curStep = -1; pedal = pedalOut = stOn = false; joinUntil = -1; }
+        void allOff (std::int64_t t) { nPend = 0; endAll (t); for (auto& k : keys) k.used = false; nHeld = 0; idle = true; curStep = -1; pedal = stOn = false; pedalsUp (t); joinUntil = -1; }
         int humanLate (std::uint32_t a, std::uint32_t b) const { return human > 0 ? (int) std::lround (human * 0.001 * sr * md::hash01 (0x4a3bu, a, b)) : 0; }
         int strumLate (int i, int n, bool down) const { const float x = n > 1 ? (float) i / (float) (n - 1) : 0.0f; return strumDir == 3 ? 0 : (int) std::lround (strumMs * 0.001 * sr * (down ? 1 - x : x)); }   // the whole strum takes Strum ms
 
@@ -381,9 +389,9 @@ namespace cnc
         static constexpr int kWork = kHeld * 4;
         double sr = 48000, bpm = 120, anchorB = 0, hostBpm = 120, hostBpmWas = 120, hostPpq = 0, hostAnchorB = 0, shift = 0, stepB = 0.5, stepBWas = -1, swing = 1, swingWas = 1, stStart = 0, stGrid = 0.25, stLen = 8;
         std::int64_t now = 0, cur = 0, blockStart = 0, anchorS = 0, hostAnchorS = 0, kNext = 0, origin = 0, playedStep = kNone, lastBar = -1, arpOff = 0, joinUntil = -1, stCur = 0, stCycle = 0;
-        int nIn = 0, nPend = 0, nSound = 0, nOut = 0, nStut = 0, nHeld = 0, order = 0, steps = 16, octs = 1, rep = 1, strumDir = 1, routeHow = 0, stutKey = 24, arpLayer = -1, curStep = -1, curPat = 0, curChain = 0, stBlock = -1; std::uint32_t counter = 0, rotate = 0, strumTurn = 0, orderNo = 0;
+        int nIn = 0, nPend = 0, nSound = 0, nOut = 0, nStut = 0, nHeld = 0, order = 0, steps = 16, octs = 1, rep = 1, strumDir = 1, routeHow = 0, stutKey = 24, arpLayer = -1, curStep = -1, curPat = 0, curChain = 0, stBlock = -1; std::uint32_t counter = 0, rotate = 0, strumTurn = 0, orderNo = 0, pedalOut = 0;   // pedalOut: a bit for every channel whose pedal was sent down and not up yet
         float gate = 0.8f, strumMs = 0, human = 0, ownBpm = 120, joinVel = 1, stPos = -1;
-        bool hostPlaying = false, hostPlayNew = false, newT = false, own = false, wasOwn = false, overflow = false, arpOn = false, arpWas = false, chordOn = false, latch = false, latchWas = false, retrig = true, hand = false, nextBar = true, chain = false, pedal = false, pedalOut = false, idle = true, firstStep = true, ownRanges = false, stutOn = false, stutAlways = false, stutNext = true, stOn = false, stMust = false;
+        bool hostPlaying = false, hostPlayNew = false, newT = false, own = false, wasOwn = false, overflow = false, arpOn = false, arpWas = false, chordOn = false, latch = false, latchWas = false, retrig = true, hand = false, nextBar = true, chain = false, pedal = false, idle = true, firstStep = true, ownRanges = false, stutOn = false, stutAlways = false, stutNext = true, stOn = false, stMust = false;
         std::array<In, kIn> in; std::array<Pend, kPend> pend; std::array<Sound, kSound> sound; std::array<Q, kOut> outQ; std::array<Key, kKeys> keys; std::array<Held, kHeld> held; std::array<Stut, kStq> stq; Pend work[kWork]; Lay lay[kLayers];
     };
 }

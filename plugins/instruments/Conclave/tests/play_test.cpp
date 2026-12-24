@@ -96,11 +96,21 @@ static void tinyCap()   // far more events than fit: late, but in order, and no 
     for (int cap : { 1, 2, 3, 7 }) { const Run b = play (s, c, 300000, 64, 48000, cap); balanced (b, "tiny list", cap); bool same = a.ev.size() == b.ev.size(); long worst = 0; for (size_t i = 0; same && i < a.ev.size(); ++i) { same = a.ev[i].type == b.ev[i].type && a.ev[i].note == b.ev[i].note && b.ev[i].t >= a.ev[i].t; worst = std::max (worst, b.ev[i].t - a.ev[i].t); } yes ("tiny list: the same events in the same order", same, cap); std::printf ("event list of %d: at most %ld samples late\n", cap, worst); }
     // a flood of controllers in between must not push a note-off out
     std::vector<Cmd> f = c; for (int i = 0; i < 40000; ++i) f.push_back ({ 100 + i * 5 / 4, 0, 4, 11, i & 127, 1.0 }); std::stable_sort (f.begin(), f.end(), [] (const Cmd& x, const Cmd& y) { return x.t < y.t; });
-    f.push_back ({ 60000, 0, 4, 64, 127, 1.0 }); f.push_back ({ 60064, 0, 4, 64, 0, 1.0 }); std::stable_sort (f.begin(), f.end(), [] (const Cmd& x, const Cmd& y) { return x.t < y.t; });
-    for (int cap : { 1, 2 })
+    for (int cap : { 1, 2 }) { const Run b = play (s, f, 400000, 64, 48000, cap); balanced (b, "controller flood", cap); yes ("controller flood: no note is lost", ons (b).size() == ons (a).size(), (double) ons (b).size()); }
+}
+static int pedalsLeft (const Run& r, int& downs) { std::map<int, bool> d; downs = 0; for (const auto& e : r.ev) if (e.type == 4 && e.note == 64) { d[e.ch] = e.vel >= 64; downs += e.vel >= 64; } int n = 0; for (auto& x : d) n += x.second; return n; }
+static void pedals()   // a pedal that went down out there always comes up again
+{
+    State s; auto check = [&] (const char* what, std::vector<Cmd> c, int cap, int wantDowns) { std::stable_sort (c.begin(), c.end(), [] (const Cmd& x, const Cmd& y) { return x.t < y.t; }); const Run r = play (s, c, 500000, 64, 48000, cap); int downs = 0; const int left = pedalsLeft (r, downs); yes (what, left == 0, left); yes ("the pedal went down at all", downs >= wantDowns, downs); balanced (r, what, cap); };
+    auto flood = [] (std::vector<Cmd>& c, int cc) { for (int i = 0; i < 40000; ++i) c.push_back ({ 100 + i * 5 / 4, 0, 4, cc, cc == 64 ? (i & 1) * 127 : i & 127, (double) (1 + (i / 2) % 16) }); };
+    for (int cap : { 1, 2, 256 })
     {
-        const Run b = play (s, f, 400000, 64, 48000, cap); balanced (b, "controller flood", cap); yes ("controller flood: no note is lost", ons (b).size() == ons (a).size(), (double) ons (b).size());
-        int down = -1; for (const auto& e : b.ev) if (e.type == 4 && e.note == 64) down = e.vel > 0.5f; yes ("controller flood: the pedal comes up again", down == 0, down);
+        std::vector<Cmd> c; for (int ch = 1; ch <= 16; ++ch) { c.push_back ({ 0, 0, 1, 40 + ch, 100, (double) ch }); c.push_back ({ 50, 0, 4, 64, 127, (double) ch }); c.push_back ({ 40000 + ch, 0, 4, 64, 0, (double) ch }); c.push_back ({ 41000, 0, 2, 40 + ch, 0, (double) ch }); }
+        check ("pedal, no flood", c, cap, 16); auto d = c; flood (d, 11); check ("pedal in a controller flood", d, cap, 16);
+        d = c; flood (d, 64); for (int ch = 1; ch <= 16; ++ch) d.push_back ({ 60000, 0, 4, 64, 0, (double) ch }); check ("pedal flood", d, cap, 16);
+        d = c; for (int i = 0; i < 2000; ++i) d.push_back ({ 40000, 0, 4, 11, i & 127, 1.0 }); check ("the input full of controllers", d, cap, 16);
+        d.clear(); for (int ch = 1; ch <= 16; ++ch) { d.push_back ({ 0, 0, 1, 40 + ch, 100, (double) ch }); d.push_back ({ 50, 0, 4, 64, 127, (double) ch }); } for (int i = 0; i < 600; ++i) d.push_back ({ 40000, 0, 1, 60 + i % 40, 100, 1.0 }); for (int ch = 1; ch <= 16; ++ch) d.push_back ({ 40000, 0, 4, 64, 0, (double) ch }); check ("the input full of notes: everything ends, the pedals too", d, cap, 16);
+        d.assign ({ { 0, 0, 1, 60, 100, 5 }, { 50, 0, 4, 64, 127, 5 }, { 20000, 3, glob (uArpOn), 0, 0, 1.0 }, { 40000, 0, 4, 64, 0, 5 }, { 41000, 0, 2, 60, 0, 5 } }); check ("the arpeggiator switched on under a pedal", d, cap, 1);
     }
 }
 static void randoms (int from, int to)
@@ -131,7 +141,7 @@ static void randoms (int from, int to)
 }
 int main (int n, char** v)
 {
-    known(); tinyCap(); randoms (0, n > 1 ? std::atoi (v[1]) : 400);
+    known(); tinyCap(); pedals(); randoms (0, n > 1 ? std::atoi (v[1]) : 400);
     { State s; s.set (glob (uArpOn), 1); s.set (glob (uArpRate), 0); s.set (glob (uArpOrder), 5); s.set (glob (uArpOct), 4); std::vector<Cmd> c { { 0, 1, 0, 0, 0, 0.0 } }; for (int i = 0; i < 8; ++i) c.push_back ({ 0, 0, 1, 40 + 3 * i, 100, 1 }); const auto a = std::chrono::steady_clock::now(); (void) play (s, c, 48000 * 20, 64, 48000); std::printf ("cpu: 32 notes on every 1/64: %.2f %%", std::chrono::duration<double> (std::chrono::steady_clock::now() - a).count() * 5); s.set (glob (uArpOn), 0); const auto b = std::chrono::steady_clock::now(); (void) play (s, c, 48000 * 20, 64, 48000); std::printf (", idle %.3f %%; size %zu bytes\n", std::chrono::duration<double> (std::chrono::steady_clock::now() - b).count() * 5, sizeof (Players)); }
     std::printf ("%d checks, %d failed\n", checks, fails); return fails != 0;
 }

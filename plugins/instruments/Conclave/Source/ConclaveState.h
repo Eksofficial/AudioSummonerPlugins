@@ -17,6 +17,14 @@ namespace cnc
     enum { kPath = 16, kPatterns = 8, kChain = 16, kStutters = 64, kZones = 64 };
     struct ZoneRef { std::uint64_t sound = 0; std::uint8_t keyLo = 0, keyHi = 127, velLo = 1, velHi = 127, root = 60, robin = 0; };
 
+    // A sound played over a set time, with or without a key: rules in docs/CONCLAVE.md, "Sound design". An empty curve does nothing.
+    struct Gesture
+    {
+        bool on = false, keys = true, follow = false, exact = true;   // keys: MIDI notes start it at their pitch; follow: starts with the host's transport; exact: the sound ends at `seconds`, tails included
+        std::int8_t ends = 0, note = 60;                              // ends: 0 once, 1 loop, 2 hold at the end until released; note: what the Play button plays
+        float seconds = 2, pitchRange = 12;                           // 0.05..60 s; semitones either way
+        Curve<32> pitch, level; std::array<Curve<32>, 4> lane {};     // x and y 0..1, x over the whole time; pitch 0.5 = no change; lanes are the sources mGest1..
+    };
     struct State
     {
         std::array<float, kNumSoft> soft {};
@@ -43,6 +51,7 @@ namespace cnc
         std::array<Curve<4>, 3> mpeCurve {};            // bend, slide, press
         struct Learn { std::int16_t cc = -1, channel = 0, dest = -1; float lo = 0, hi = 1; }; std::array<Learn, 32> learn {};
         std::array<std::array<char, 16>, 8> macroName {};
+        Gesture gesture {};
 
         State() { reset(); }
         void reset() { for (int i = 0; i < kNumSoft; ++i) soft[(size_t) i] = control (kNumParams + i).def; }
