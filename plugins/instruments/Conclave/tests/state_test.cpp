@@ -4,6 +4,7 @@
 #include <new>
 #define createPluginFilter conclaveFilterForTest
 #include "../Source/ConclaveProcessor.cpp"
+#include "../Source/ConclaveRender.cpp"
 #include <thread>
 
 static thread_local bool watched = false; static std::atomic<int> allocations { 0 };
@@ -39,10 +40,10 @@ static void rndState (Rnd& r, State& s, float full)
         rndCurve (r, s.layerCurve[l]); for (auto& c : s.opEnv[l]) rndCurve (r, c); for (auto& f : s.drawn[l]) if (on()) for (auto& v : f) v = r.wild (-1, 1); s.nSlices[l] = r.i (66); for (auto& v : s.slice[l]) v = r.wild (0, 1);
     }
     for (auto& e : s.learn) if (on()) e = { (std::int16_t) (r.i (140) - 5), (std::int16_t) r.i (18), (std::int16_t) (r.i (kNumControls) - 1), r.f (0, 1), r.f (0, 1) };
-    for (auto& n : s.macroName) if (on()) rndWords (r, n.data(), 16); if (on()) { rndWords (r, s.tags.data(), 96); rndWords (r, s.author.data(), 48); s.presetType = (std::int8_t) (r.i (16) - 1); s.lockGroups = r.s; for (auto& w : s.lockControl) w = r.s * 13 & r.s; }
+    for (auto& n : s.macroName) if (on()) rndWords (r, n.data(), 16); if (on()) { rndWords (r, s.tags.data(), 96); rndWords (r, s.author.data(), 48); s.presetType = (std::int8_t) (r.i (16) - 1); s.lockGroups = r.s; s.vary.seed = r.s; s.vary.reach = r.wild (0, 100); s.vary.count = (std::int16_t) r.i (90); for (auto& q : s.vary.turn) q = (std::uint8_t) r.i (5); for (auto& w : s.lockControl) w = r.s * 13 & r.s; }
     if (on()) { auto& g = s.gesture; g.on = r.p (0.5f); g.keys = r.p (0.5f); g.follow = r.p (0.5f); g.exact = r.p (0.5f); g.ends = (std::int8_t) r.i (4); g.note = (std::int8_t) r.i (128); g.seconds = r.wild (0, 70); g.pitchRange = r.f (0, 60); rndCurve (r, g.pitch); rndCurve (r, g.level); for (auto& c : g.lane) rndCurve (r, c); }
 }
-static bool sameState (const State& a, const State& b) { for (size_t i = 0; i < 128; ++i) if (std::abs (a.tuning[i] - b.tuning[i]) > 1.0e-9) return false; return a.soft == b.soft && a.sound == b.sound && a.slice == b.slice && a.drawn == b.drawn && a.lockControl == b.lockControl && a.macroName == b.macroName && a.tags == b.tags && a.nZones == b.nZones && a.fxOrder == b.fxOrder && std::memcmp (&a.pattern, &b.pattern, sizeof a.pattern) == 0 && std::memcmp (&a.lfo, &b.lfo, sizeof a.lfo) == 0 && std::memcmp (&a.gesture.lane, &b.gesture.lane, sizeof a.gesture.lane) == 0; }
+static bool sameState (const State& a, const State& b) { for (size_t i = 0; i < 128; ++i) if (std::abs (a.tuning[i] - b.tuning[i]) > 1.0e-9) return false; return a.soft == b.soft && a.sound == b.sound && a.slice == b.slice && a.drawn == b.drawn && a.lockControl == b.lockControl && a.vary.seed == b.vary.seed && a.vary.turn == b.vary.turn && a.vary.reach == b.vary.reach && a.macroName == b.macroName && a.tags == b.tags && a.nZones == b.nZones && a.fxOrder == b.fxOrder && std::memcmp (&a.pattern, &b.pattern, sizeof a.pattern) == 0 && std::memcmp (&a.lfo, &b.lfo, sizeof a.lfo) == 0 && std::memcmp (&a.gesture.lane, &b.gesture.lane, sizeof a.gesture.lane) == 0; }
 
 #if defined (__SANITIZE_ADDRESS__)
 static constexpr int kMany = 800, kDamaged = 2000;      // about five times slower there

@@ -141,7 +141,7 @@ namespace cnc::ui
     void soundMenu (Host& h, int l)
     {
         juce::PopupMenu m; const bool has = h.st().sound[(size_t) l] != 0 || h.st().nZones[(size_t) l] > 0, one = h.p.sound (l) != nullptr; m.addItem ("Choose a sound ...", [&h, l] { chooseSound (h, l); }); m.addItem ("Remove the sound", has, false, [&h, l] { h.p.clearSound (l); h.remake(); });
-        if (h.engineOf (l) == eWitness) { m.addSeparator(); m.addSectionHeader ("Slices, played from C2 up"); m.addItem ("One for each hit", one, false, [&h, l] { h.p.sliceHits (l); h.remake(); }); for (int n : { 4, 8, 16, 32, 64 }) m.addItem (Str (n) + " equal parts", [&h, l, n] { h.p.sliceEqual (l, n); h.remake(); }); m.addItem ("Remove the slices", h.st().nSlices[(size_t) l] > 0, false, [&h, l] { h.p.clearSlices (l); h.remake(); }); }
+        if (h.engineOf (l) == eWitness) { m.addSeparator(); m.addSectionHeader ("Slices, played from C2 up"); m.addItem ("One for each hit", one, false, [&h, l] { h.p.sliceHits (l); h.remake(); }); for (int n : { 4, 8, 16, 32, 64 }) m.addItem (Str (n) + " equal parts", [&h, l, n] { h.p.sliceEqual (l, n); h.remake(); }); { const bool any = h.st().sound[(size_t) l] != 0; m.addItem ("Spread them over the keys", any, false, [&h, l] { h.p.slicesOverKeys (l); h.remake(); }); m.addItem ("Send each to a layer of its own, up to eight", any, false, [&h, l] { h.p.slicesToLayers (l); h.remake(); }); } m.addItem ("Remove the slices", h.st().nSlices[(size_t) l] > 0, false, [&h, l] { h.p.clearSlices (l); h.remake(); }); }
         m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (h.root));
     }
     static void soundHands (Panel& p, int l, int e, bool own)

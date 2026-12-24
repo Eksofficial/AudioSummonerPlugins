@@ -14,6 +14,7 @@
 #include "ConclaveEngines.h"
 #include "ConclaveStateText.h"
 #include "ConclaveStore.h"
+#include "ConclaveRender.h"
 #include <bitset>
 #include <deque>
 
@@ -92,6 +93,19 @@ public:
     void toggleSlice (int layer, float at);     // by hand: removes the one within 1 %, else adds one
     void moveSlice (int layer, int index, float at);
 
+    void slicesToLayers (int layer);            // each slice of a Witness sound on an empty layer of its own, up to eight in all
+    void slicesOverKeys (int layer);            // the slices from key 36 up, a key each
+
+    // ---- one sound into many (ConclaveRender.h)
+    cnc::Capture capture;                       // the last ten minutes of playing
+    cnc::Shop& shop() { return *work; }
+    cnc::vary::Sound heard() const;             // the sound as it is now, with its recordings
+    void applySound (const cnc::vary::Sound&);  // one step of undo; what belongs to the session stays
+    bool presetSound (int index, cnc::vary::Sound&, bool& waiting, int use = 0);      // a preset without loading it; waiting: its recordings are still being read, ask again with the same Sound and waiting as it was
+    int presetsVersion() const { return aboutGen; }
+    std::vector<std::pair<std::int64_t, cnc::vary::Sound>> soundsBetween (std::int64_t from, std::int64_t to);      // the states heard in a stretch of the capture; the first is the one it began with
+    void tell (const Str& s) { const juce::ScopedLock sl (guard); say (s); }
+
     // ---- the window's questions and wishes
     cnc::Dsp& engine() { return const_cast<cnc::Dsp&> (engineForUi()); }
     void playGesture (bool on);
@@ -116,7 +130,7 @@ private:
     struct Cc { std::uint8_t cc, channel, value; };
 
     void timerCallback() override; void handleAsyncUpdate() override { service(); }
-    void service();                             // queue of controllers, finished sounds, the open step
+    void remember(); void service();                             // queue of controllers, finished sounds, the open step
     void open (bool byController = false); void changed(); void close(); void tryClose(); bool walk (bool);
     void push(); void syncLayers();
     Shared shot(); Values values() const { Values v; for (int i = 0; i < cnc::kNumParams; ++i) v[(size_t) i] = getParam (i); return v; }
@@ -136,5 +150,6 @@ private:
     std::atomic<bool> learning { false }; bool gaveUp = false; std::array<Cc, 2048> ccMem {}; juce::AbstractFifo ccQueue { 2048 }; std::array<std::uint32_t, 32> waiting {}; std::uint32_t waitCount = 0;
     std::atomic<double> bpm { 120.0 }; int ticks = 0;
     std::array<juce::RangedAudioParameter*, cnc::kNumParams> par {};
-    cnc::Store store;
+    cnc::Store store; std::shared_ptr<const cnc::vary::Lib> libOf (const cnc::State&, bool& waiting); std::array<Shared, 2> lent; std::array<int, 2> lentFor { -1, -1 }; std::deque<std::pair<std::int64_t, Shared>> past; juce::uint32 pastAt = 0;      // lent: the presets whose sounds Similar (0) and Cross (1) use; past: what the capture was played with
+    std::unique_ptr<cnc::Shop> work;
 };

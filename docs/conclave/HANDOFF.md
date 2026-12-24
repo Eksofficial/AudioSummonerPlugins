@@ -20,7 +20,8 @@ The pause commit holds three unfinished jobs. The engine headers compile togethe
 | Saving, sound import, undo, A/B, user presets, MIDI learn | done; 46 checks pass, sanitizers clean | a learned controller acts from the start of its audio block; nothing was tried in a DAW, on Windows or on macOS |
 | Window round 2 | done: layout, light theme, animation; mouse and keyboard script 66 of 66 | SPIRITS with Relic open draws in 4.6 / 12.4 ms (budget 4 / 10); most light tabs were not looked at; page fades not timed |
 | Eleventh engine (Legion, 40 models) | done, tests pass; notices in `Source/legion/NOTICE.txt` | the manual must list the authors; uneven levels: Byte music, Droplets, Talker, Brass; `Source/legion/` has two hand edits, do not generate it again |
-| Similar, Cross, Randomise, variation sets, render, capture, slices to layers | started 2026-12-24, about 6 am AST | then surround and Conclave FX |
+| Similar, Cross, Randomise, variation sets, render, capture, slices to layers | done; vary_test, render_test, state_test pass | Cross lacks Swap; Steps lanes do not drag as MIDI; measure Similar with all presets; not checked: dragging into a host, folder chooser, slices over keys, AIFF and FLAC output |
+| Surround panel, Conclave FX | started 2026-12-24, about 6:45 am AST | then the 160 presets |
 `window-build/` holds the scripts that build and draw the window; their paths point at the old scratch folder.
 The owner trusts our judgment on layout, and wants pictures of the fixes. Then: the eleventh engine, Similar, Cross, Randomise, variation sets, slicing controls, surround, Conclave FX, presets, QA, manual.
 

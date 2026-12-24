@@ -91,13 +91,13 @@ namespace cnc::text
         }
         for (auto& c : s.mpeCurve) cleanCurve (c);
         for (auto& e : s.learn) { if (e.cc < 0 || e.cc > 119 || e.dest < 0 || e.dest >= kNumControls) e = State::Learn {}; else { e.channel = lim (e.channel, 0, 16); e.lo = limF (e.lo, 0, 1, 0); e.hi = limF (e.hi, 0, 1, 1); } }   // an entry still waiting for its controller is not saved
-        for (auto& n : s.macroName) cleanWords (n); cleanWords (s.tags); cleanWords (s.author); s.presetType = lim (s.presetType, -1, 63); s.lockGroups &= (1u << kLockGroups) - 1; if (kNumControls & 31) s.lockControl.back() &= (1u << (kNumControls & 31)) - 1;
+        for (auto& n : s.macroName) cleanWords (n); cleanWords (s.tags); cleanWords (s.author); s.presetType = lim (s.presetType, -1, 63); s.lockGroups &= (1u << kLockGroups) - 1; { auto& v = s.vary; v.reach = limF (v.reach, 0, 100, 30); v.hold = limF (v.hold, 0.05f, 30, 1); v.count = lim (v.count, 1, 64); v.note = lim (v.note, 0, 127); } if (kNumControls & 31) s.lockControl.back() &= (1u << (kNumControls & 31)) - 1;
         auto& g = s.gesture; g.ends = lim (g.ends, 0, 2); g.note = lim (g.note, 0, 127); g.seconds = limF (g.seconds, 0.05f, 60, 2); g.pitchRange = limF (g.pitchRange, 0, 96, 12); cleanCurve (g.pitch); cleanCurve (g.level); for (auto& c : g.lane) cleanCurve (c);
     }
 
     // What belongs to this set-up and not to a sound: MIDI learn, the locks and these controls. Presets neither hold nor change it.
     inline bool isSetup (int c) { for (int g : { (int) uMpe, (int) uMpeBend, (int) uMpeChannels, (int) uLive, (int) uRender, (int) uModFine, (int) uPartials, (int) uCpuLimit, (int) uSaveLink }) if (c == glob (g)) return true; return false; }
-    inline void keepSetup (const State& from, State& to) { to.learn = from.learn; to.lockGroups = from.lockGroups; to.lockControl = from.lockControl; for (int c = kNumParams; c < kNumControls; ++c) if (isSetup (c)) to.set (c, from.get (c)); }
+    inline void keepSetup (const State& from, State& to) { to.learn = from.learn; to.lockGroups = from.lockGroups; to.lockControl = from.lockControl; to.vary = from.vary; for (int c = kNumParams; c < kNumControls; ++c) if (isSetup (c)) to.set (c, from.get (c)); }
 
     inline const std::unordered_map<std::string_view, int>& ids() { static const auto m = [] { std::unordered_map<std::string_view, int> q; for (int i = 0; i < kNumControls; ++i) q.emplace (control (i).id, i); return q; }(); return m; }
     inline int engineByName (std::string_view s) { for (int e = 0; e <= kEngines; ++e) if (s == kEngineName[e]) return e; return -1; }
@@ -156,7 +156,7 @@ namespace cnc::text
         a ("gesture", s.gesture, d.gesture, [] (auto& f, Gesture& g) { f (g.on); f (g.keys); f (g.follow); f (g.exact); f (g.ends); f (g.note); f (g.seconds); f (g.pitchRange); });
         a ("gpitch", s.gesture.pitch, d.gesture.pitch, curve); a ("glevel", s.gesture.level, d.gesture.level, curve); many ("glane", s.gesture.lane, d.gesture.lane, curve);
         a ("about", s, d, [] (auto& f, State& x) { f (x.presetType); f.words (x.tags); f.words (x.author); });
-        if (setup) { many ("learn", s.learn, d.learn, [] (auto& f, State::Learn& e) { f (e.cc); f (e.channel); f.id (e.dest); f (e.lo); f (e.hi); }); a ("lockgroups", s.lockGroups, d.lockGroups, [] (auto& f, std::uint32_t& v) { f (v); }); }
+        if (setup) { many ("learn", s.learn, d.learn, [] (auto& f, State::Learn& e) { f (e.cc); f (e.channel); f.id (e.dest); f (e.lo); f (e.hi); }); a ("lockgroups", s.lockGroups, d.lockGroups, [] (auto& f, std::uint32_t& v) { f (v); }); a ("vary", s.vary, d.vary, [] (auto& f, VarySet& v) { f (v.seed); f (v.reach); f (v.hold); f (v.count); f (v.note); f (v.time); f (v.pitch); f (v.gesture); for (auto& t : v.turn) f (t); }); }
     }
 
     struct Writer

@@ -124,6 +124,8 @@ Conclave is a sound design tool first. In 1.0:
   the note at the end; exact fades the last 5 ms, effects tails included, so the file is as long as it says. Hand movement can be recorded into a lane.
 - **Variation sets**: a batch of 1 to 64 related sounds from one seed. How far (0 to 100 %), locks as in Randomise, plus small changes of time, pitch and gesture;
   silence trimmed, loudness matched, short fades, named `<name>_01.wav`, 24 bit, previewed one by one, re-rolled one by one, dragged out together. A seed repeats exactly.
+- As built: Similar, Cross, Randomise and Save are tabs in GRIMOIRE's right panel, Variations in its middle one; Capture and Render open from the header menu. Renders are not
+  normalised unless asked; dragged files stay in Documents/Conclave/Renders. Files: `ConclaveVary.h`, `ConclaveRender.*`; tests `vary_test`, `render_test`.
 - **Small sampler** (Witness): import by drop or file picker, or record the track input in Conclave FX. Start, end, loop, fades, root key, reverse; slice by hits, equal parts or
   by hand; keys play the slices, or one slice goes to one layer. Relic and Dust import the same way. Kept small on purpose: no library browser, no stem splitting.
 - SPIRITS as built: the middle row is 348 high and the bottom row 100, which replaces the sizes below.

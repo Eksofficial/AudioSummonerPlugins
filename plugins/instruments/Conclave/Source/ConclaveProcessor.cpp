@@ -30,9 +30,9 @@ ConclaveProcessor::ConclaveProcessor()
     }
     store.wake = [this] { triggerAsyncUpdate(); }; store.say = [this] (const Str& s) { say (s); }; store.imported = [this] (int l, std::vector<std::uint64_t> ids) { imported (l, ids); };
     store.renamed = [this] (std::uint64_t from, std::uint64_t to) { rewrite ([=] (State& s) { bool hit = false; for (auto& x : s.sound) if (x == from) { x = to; hit = true; } for (auto& l : s.zone) for (auto& z : l) if (z.sound == from) { z.sound = to; hit = true; } return hit; }); };
-    readAbout(); push(); startTimerHz (30);
+    work = std::make_unique<Shop> (*this); readAbout(); push(); startTimerHz (30);
 }
-ConclaveProcessor::~ConclaveProcessor() { stopTimer(); sk::closeEditorFirst (*this); store.stop(); cancelPendingUpdate(); }
+ConclaveProcessor::~ConclaveProcessor() { stopTimer(); sk::closeEditorFirst (*this); work = nullptr; store.stop(); cancelPendingUpdate(); }
 
 //============================================================================== controls
 void ConclaveProcessor::put (int c, float v)
@@ -193,7 +193,7 @@ std::vector<std::uint64_t> ConclaveProcessor::soundsOf (const State& s) const { 
 void ConclaveProcessor::tidy()            // sounds nothing remembers any more
 {
     std::vector<std::uint64_t> all; std::vector<const State*> seen; auto add = [&] (const State* s) { if (s == nullptr || std::find (seen.begin(), seen.end(), s) != seen.end()) return; seen.push_back (s); for (auto id : soundsOf (*s)) all.push_back (id); };
-    add (&st); add (other.st.get()); add (step.from.get()); for (auto* q : { &back, &fwd }) for (auto& s : *q) { add (s.from.get()); add (s.to.get()); } store.prune ([&all] (std::uint64_t id) { return std::find (all.begin(), all.end(), id) != all.end(); });
+    add (&st); add (other.st.get()); add (step.from.get()); for (const auto& s : lent) add (s.get()); for (const auto& s : past) add (s.second.get()); for (auto* q : { &back, &fwd }) for (auto& s : *q) { add (s.from.get()); add (s.to.get()); } store.prune ([&all] (std::uint64_t id) { return std::find (all.begin(), all.end(), id) != all.end(); });
 }
 void ConclaveProcessor::importSounds (const juce::StringArray& paths, int l)
 {
@@ -224,6 +224,36 @@ void ConclaveProcessor::toggleSlice (int l, float at)
 }
 void ConclaveProcessor::moveSlice (int l, int i, float at) { edit ([&] (State& s) { const int n = s.nSlices[(size_t) l]; if (! juce::isPositiveAndBelow (i, n)) return; auto& v = s.slice[(size_t) l]; v[(size_t) i] = juce::jlimit (i > 0 ? v[(size_t) i - 1] : 0.0f, i + 1 < n ? v[(size_t) i + 1] : 1.0f, at); }); }
 
+void ConclaveProcessor::slicesToLayers (int l)
+{
+    const Lock sl (guard); if (st.sound[(size_t) l] == 0) { say ("There is no sound to slice yet."); return; } auto s = heard(); const int n = vary::slicesToLayers (s, l), all = st.nSlices[(size_t) l] > 0 ? st.nSlices[(size_t) l] : 16; applySound (s); say (Str (n) + (n == 1 ? " slice plays" : " slices play") + " on layers of their own" + (n < all ? ": there were no more empty layers." : "."));
+}
+void ConclaveProcessor::slicesOverKeys (int l) { if (st.nSlices[(size_t) l] == 0) sliceEqual (l, 16); else edit ([l] (State& s) { s.set (layerS (l, sOpt), 1); }); tell (Str (st.nSlices[(size_t) l]) + " slices, a key each from C2 up."); }
+
+//============================================================================== one sound into many
+std::shared_ptr<const vary::Lib> ConclaveProcessor::libOf (const State& s, bool& waiting)
+{
+    auto o = std::make_shared<vary::Lib>(); for (int l = 0; l < kLayers; ++l) { const int e = (int) std::lround (s.get (layerS (l, sEngine))); if (! cnc::takesSound (e)) continue; auto add = [&] (std::uint64_t id) { if (id != 0) if (auto r = store.get (id, e, l, waiting)) (*o)[{ id, e }] = r; }; add (s.sound[(size_t) l]); if (e == eWitness) for (int i = 0; i < juce::jlimit (0, (int) kZones, s.nZones[(size_t) l]); ++i) add (s.zone[(size_t) l][(size_t) i].sound); } return o;
+}
+vary::Sound ConclaveProcessor::heard() const { const Lock sl (guard); vary::Sound s; s.host = values(); s.st = st; bool w = false; s.lib = const_cast<ConclaveProcessor*> (this)->libOf (st, w); return s; }
+void ConclaveProcessor::applySound (const vary::Sound& x) { const Lock sl (guard); close(); open(); auto s = std::make_unique<State> (x.st); text::keepSetup (st, *s); text::clean (*s); replaceAll (x.host, *s); close(); }
+bool ConclaveProcessor::presetSound (int index, vary::Sound& o, bool& waiting, int use)
+{
+    auto& lend = lent[(size_t) use]; int& whose = lentFor[(size_t) use];
+    const bool waiting_ = std::exchange (waiting, false); if (! juce::isPositiveAndBelow (index, numPresets())) return false; const Lock sl (guard); if (waiting_ && whose == index && lend != nullptr) { o.st = *lend; o.lib = libOf (o.st, waiting); return true; }      // asked again: the dials are in o already
+    o = vary::plain(); lend = nullptr; whose = -1; const auto* a = aboutOf (index); if (a == nullptr) { const auto v = sk::presetValues (ConclaveTraits::presets()[(size_t) index], ConclaveTraits::params(), kNumParams); for (int i = 0; i < kNumParams; ++i) o.host[(size_t) i] = v[(size_t) i]; return true; }
+    auto xml = juce::parseXML (a->file); if (xml == nullptr) return false; for (auto* e : xml->getChildWithTagNameIterator ("Param")) if (auto i = text::ids().find (e->getStringAttribute ("id").toStdString()); i != text::ids().end() && i->second < kNumParams) o.host[(size_t) i->second] = text::cleanValue (i->second, (float) e->getDoubleAttribute ("value"));
+    if (a->text.isNotEmpty()) text::read (a->text.toStdString(), o.st); store.load (*xml); lend = std::make_shared<const State> (o.st); whose = index; o.lib = libOf (o.st, waiting); return true;
+}
+void ConclaveProcessor::remember()        // twice a second at most, and only when something was changed
+{
+    const auto t = juce::Time::getMillisecondCounter(); if (step.held > 0 || (! past.empty() && t - pastAt < 500)) return; const auto now = capture.now(); while (past.size() > 1 && past[1].first < capture.start()) past.pop_front(); if (past.size() > 120) past.erase (past.begin() + 1); const auto s = shot(); if (! past.empty() && past.back().second == s) return; past.push_back ({ now, s }); pastAt = t;
+}
+std::vector<std::pair<std::int64_t, vary::Sound>> ConclaveProcessor::soundsBetween (std::int64_t from, std::int64_t to)
+{
+    const Lock sl (guard); std::vector<std::pair<std::int64_t, vary::Sound>> o; bool w = false; for (const auto& q : past) { if (q.first >= to) break; vary::Sound s; s.st = *q.second; s.lib = libOf (s.st, w); if (q.first <= from) o.clear(); o.push_back ({ q.first, std::move (s) }); } return o;
+}
+
 //============================================================================== MIDI learn
 void ConclaveProcessor::noteWaiting() { bool any = false; for (size_t i = 0; i < 32; ++i) { const auto& e = st.learn[i]; any = any || e.dest >= 0; if (e.dest < 0 || e.cc >= 0) waiting[i] = 0; else if (waiting[i] == 0) waiting[i] = ++waitCount; } learning.store (any); }
 void ConclaveProcessor::controller (const Cc& m, bool offline)
@@ -251,19 +281,19 @@ void ConclaveProcessor::drainControllers (bool offline)
 //============================================================================== the host
 void ConclaveProcessor::service()
 {
-    { const Lock sl (guard); if (! isNonRealtime()) drainControllers (false); if (store.pump()) syncLayers(); tryClose(); if (++ticks % 6 == 0) { engine().service(); store.tables(); } }
+    { const Lock sl (guard); if (! isNonRealtime()) drainControllers (false); if (store.pump()) syncLayers(); tryClose(); if (++ticks % 6 == 0) { engine().service(); store.tables(); remember(); } } if (work != nullptr && juce::MessageManager::existsAndIsCurrentThread()) work->pump();
     if (engine().needsPrepare() && getSampleRate() > 0 && ! isNonRealtime()) { suspendProcessing (true); prepareToPlay (getSampleRate(), getBlockSize()); suspendProcessing (false); }   // the audio lock first, then ours, as in a render
 }
 void ConclaveProcessor::timerCallback() { service(); }
-void ConclaveProcessor::prepareToPlay (double sr, int block) { const Lock sl (guard); Base::prepareToPlay (sr, block); engine().service(); }
+void ConclaveProcessor::prepareToPlay (double sr, int block) { const Lock sl (guard); Base::prepareToPlay (sr, block); capture.prepare (sr); engine().service(); }
 void ConclaveProcessor::setNonRealtime (bool b) noexcept { Base::setNonRealtime (b); engine().setOffline (b); }
-void ConclaveProcessor::playGesture (bool on) { playOn (engine(), on, 0); }
+void ConclaveProcessor::playGesture (bool on) { capture.mark (on); playOn (engine(), on, 0); }
 float ConclaveProcessor::gestureProgress() const { return const_cast<ConclaveProcessor*> (this)->engine().gestureProgress(); }
 bool ConclaveProcessor::gestureReady() const { return canPlay<Dsp> (0); }
 
 void ConclaveProcessor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m)
 {
-    if (auto* h = getPlayHead()) if (auto pos = h->getPosition()) if (auto t = pos->getBpm()) bpm.store (*t);
+    double ppq = 0; bool playing = false; if (auto* h = getPlayHead()) if (auto pos = h->getPosition()) { if (auto t = pos->getBpm()) bpm.store (*t); if (auto q = pos->getPpqPosition()) ppq = *q; playing = pos->getIsPlaying(); }
     keys.processNextMidiBuffer (m, 0, b.getNumSamples(), true);
     if (learning.load()) for (const auto e : m) if (e.numBytes == 3 && (e.data[0] & 0xf0) == 0xb0 && e.data[1] < 120) ccQueue.write (1).forEach ([&] (int i) { ccMem[(size_t) i] = { e.data[1], (std::uint8_t) ((e.data[0] & 15) + 1), e.data[2] }; });
     if (isNonRealtime())   // a render may wait: for sounds still being read, and so that a learned controller moves its control in the block it comes in
@@ -275,7 +305,9 @@ void ConclaveProcessor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuf
             if ((taken && (! busy || gaveUp)) || (! busy && spent > 500)) break; if (spent > 60000) { gaveUp = true; break; } juce::Thread::sleep (2);
         }
     }
+    if (! isNonRealtime()) capture.block (m, b.getNumSamples(), [this] (int i) { return getParam (i); }, bpm.load(), ppq, playing);
     Base::processBlock (b, m);
+    if (! isNonRealtime()) { capture.level (b.getMagnitude (0, b.getNumSamples())); work->mix (b, getSampleRate()); }
 }
 
 juce::AudioProcessorEditor* ConclaveTraits::createEditor (sk::SkProcessorBase& p) { return cnc::ui::makeWindow (static_cast<ConclaveProcessor&> (p)); }
