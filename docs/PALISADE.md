@@ -1,0 +1,111 @@
+# Palisade (plan, 2026-12-24; nothing is built yet)
+
+A row of eight sharpened stakes, each tuned to a note of its own, for the hand percussion that plays between the kick and the snare: congas, bongos,
+tabla, talking drum, woodblock, claves, cowbell, agogo, bamboo, kalimba. Struck by hand, or by stones that bounce along the row and make the rhythm
+themselves. The fifth machine beside Deadfall, Caltrop, Springald and Testudo. Nothing is sampled. Name and accent colour are proposals.
+
+What it must do that the other four cannot: a **melodic line of strokes** (open, slap, mute, bass, with the hand bending the note), and **rhythms that
+come from bouncing stones**. If a feature serves neither, it is left out.
+
+## The sound
+Every stake is a set of 6 to 12 ringing modes. The ratios below are the starting points from acoustics; the ear decides after that.
+
+| Material | Modes | Starting ratios | For |
+|---|---|---|---|
+| Wood | 6 | free bar 1 : 2.76 : 5.40 : 8.93; one control towards a tuned bar, 1 : 4 : 10 | woodblock, clave, log, marimba |
+| Hide | 12 | drum skin 1 : 1.59 : 2.14 : 2.30 : 2.65 : 2.92, and the air in the body; "Loaded" pulls them to 1 : 2 : 3 : 4 : 5 | conga, bongo, talking drum; loaded is tabla |
+| Iron | 10 | two strong uneven partials (about 1 : 1.5) and a clangorous top | cowbell, agogo, bell |
+| Bamboo | 6 | an air column and a thin wall | bamboo, udu, "bonk" |
+| Tongue | 5 | clamped bar 1 : 6.27 : 17.5 : 34.4, and an optional buzz | kalimba, tongue drum |
+| Circuit | - | two-operator FM with a falling index and pitch | zaps, blips, electronic conga and cowbell |
+
+- **Contact.** Finger, palm, stick, mallet and stone each have a mass and a softness. The push lasts as long as the contact does, so a harder blow is
+  brighter without a filter. The place on the stake weighs the modes.
+- **Strokes.** Open: a short touch near the edge. Slap: a hard, fast touch at the very edge that stays a moment, so the low modes are choked and the high
+  ones speak. Mute: the hand stays. Bass: the palm in the middle, which speaks through the air in the body. On wood, iron and tongue they become
+  open, edge, held and flat.
+- **Press.** A hand resting on a ringing stake adds loss to the modes under it and tightens the skin: up to 7 semitones on hide, about 1 on
+  wood, iron and tongue. The pitch moves while it rings, with no new blow. This is the talking drum and the tabla's low "ge".
+- **Rail.** All stakes stand in one rail. A little of each blow reaches the others, which hum if their notes agree.
+- Slow things are worked out every 16 samples, blows land on their own sample, dead modes are left out, constants are held in seconds so that every
+  sample rate sounds alike: as in Testudo.
+
+## The stones
+Up to three. Each has a height, a speed and a stake it is flying to.
+- It falls, strikes with the speed it really has, loses energy by the material (iron gives much back, hide little) and leaves for the next stake. When it
+  has too little left it rattles faster and faster and lies still.
+- **Path**: along the row, there and back, by chance to a neighbour, or on one stake.
+- **Bounce** is how much each landing keeps. At the top the rail throws the stone back up, and it goes on until it is caught.
+- **Snap** puts landings on the project's grid. The next landing is known at every take-off, so Snap changes the *throw* (time in the air = 2 x speed /
+  gravity) and never the sound afterwards. What you see stays true.
+- Stones have dice of their own, so a take repeats exactly, and an offline render matches what was played.
+
+## The window
+A Rite window like the other four (644 x 857, ten dials round a rendered machine, no OpenGL, nothing drawn at rest). Proposed accent: moss green
+`#9CC65A`; teal, blue, rose and amber are taken.
+- **Left dials, for the chosen stake or all** (Testudo's "Knobs" rule): Tune, Ring, Spot, Body, Level.
+- **Right dials, for the row**: Bounce, Rail, Buzz, Drive, Yard.
+- **Buttons**: Stake (material), Struck by, Scale, Cast lots. Second row: Stones (0 to 3), Path, Snap, Press.
+- **By hand**: tap a stake high or low for the stroke, hold and push to bend it, drag its top to tune it (snaps to the scale), pick up a stone and
+  drop it anywhere, catch one in flight. Everything that moves in the picture is what is heard.
+- Every stake can be of its own material, so one window can hold two congas, a clave, a cowbell and a kalimba.
+- The gear: yard length, width, velocity, takes, vary, volume, lock random, LFE send, and a random amount for every dial.
+
+## Keys
+- 36 to 43 the eight stakes, open. 24 to 31 slap, on the same stakes an octave below. 44 mute, 45 bass, 46 drop a stone (all on the stake last struck), 47 catch them all.
+- From 48 up the stake last struck is played as a melody, up to eight notes at once.
+- Pitch wheel, channel pressure and polyphonic aftertouch press the hand on it (the range is set in the gear).
+
+## Patterns
+Eight rows of up to 32 steps, with everything the others have (A to D, chance, repeats, MIDI out). Right-click a step for its stroke; Shift-click drops a stone there.
+
+This needs two changes to the kit, and they are the only part that touches the four finished machines:
+1. `SkSteps.h` has at most five rows (`kLanes = 5`). It becomes 8. A saved step is numbered row x 32 + step, so old projects should load unchanged; a test has to prove it
+   with sessions saved by today's versions.
+2. The stroke of a step goes in the page's `row` value, which patterns with rows of voices do not use now.
+
+The Muster shares those pages between plugins, so its shared table changes size and must get a new file name (`table-2.bin`). **Old and new versions of the
+machines will then not see each other**, so all five have to be built and installed together, and the four get a new version number.
+
+## In the Muster
+A fifth kind, drawn with eight rows in the panel (it scrolls when all five are loaded). Reactions, off until chosen: ducks under the kick; the kick
+shakes the row and makes the stones jump; the roof stops the stakes and the stones.
+
+## Order of work
+Each stage ends with something to judge. Nothing goes on until stage 1 has been approved by ear.
+
+| Stage | Work | Ends with |
+|---|---|---|
+| 1 | The model for hide only: contact, strokes, press | **Audio for you:** a conga phrase with slaps, a tabla phrase with bends, a talking drum |
+| 2 | The other materials, the rail, the FM circuit | **Audio:** one phrase for each material, and one mixed row |
+| 3 | The stones: path, bounce, snap | **Audio:** free and snapped, one to three stones |
+| 4 | Parameters, keys, takes, speakers (stereo, 5.1, 7.1), 30 presets with patterns | **Audio:** the presets |
+| 5 | The machine modelled in Blender, and a still of the window | **A picture** to approve before the window is written |
+| 6 | The window, and the stakes, hands and stones worked by hand | **Screenshots** |
+| 7 | Eight rows in the kit, strokes on steps, the Muster | Old sessions of the four proved to load the same |
+| 8 | Full checks, docs, help, versions, build lists | Ready for `main`; a build when you ask |
+
+## Checks
+- Tuning: every material within 3 cents of its note over its range, at 44.1, 48 and 96 kHz.
+- Strokes measurably differ: a slap has less low end and is brighter than an open stroke, a mute is shorter, a bass is lower.
+- Press moves the pitch smoothly and never makes the sound louder.
+- Stones: energy never grows when Bounce is below the top; snapped landings fall on the grid to the sample; a stone always comes to rest or is caught.
+- Random patches: no bad samples, none silent, none over the ceiling. Takes and seeds repeat. Block size changes nothing.
+- CPU: aim for under 2 % of a core at 48 kHz with three stones and all eight stakes ringing.
+- The four finished machines: every preset bit-identical before and after stage 7.
+These numbers can show that it works, not that a conga sounds like a conga. That is what the audio is for.
+
+## Risks
+- **The slap** is the hardest sound here; it is mostly the hand's own noise and very fast loss. If the model will not do it, a burst of shaped noise like
+  Testudo's palms is added on top.
+- **The tabla's bend** needs the partials to stay in tune with each other while they move.
+- **Overlap**: Caltrop has six tuned irons and Testudo has hide toms. Palisade should be drier, more tuned and played by strokes; presets that sound like
+  theirs are dropped.
+- **Stones as a gimmick**: if stage 3 gives no rhythms worth keeping, they shrink to a roll on one stake.
+
+## Left out of the first version
+Loading your own sample as a stake, more than eight stakes, microtonal scale files, and rhythm styles that play by themselves.
+
+## To decide
+- The name and the accent colour.
+- Free or paid. No licence is wired until then.
