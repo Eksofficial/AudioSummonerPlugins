@@ -1,4 +1,4 @@
-// Testudo's engine checks, no JUCE: testudo_test <part> (keys, random [seed], takes, roof, hands, steps, surround, cpu, presets [outdir])
+// Testudo's engine checks, no JUCE: testudo_test <part> (keys, swell, random [seed], takes, roof, hands, steps, surround, cpu, presets [outdir])
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -125,6 +125,31 @@ static void cpu()
     }
     auto v = defaults(); auto d = make (48000, v); double o[8]; const auto t0 = std::chrono::steady_clock::now(); for (int i = 0; i < 48000 * 20; ++i) d->process (0, 0, o); const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count(); check (100 * s / 20 < .5, "waiting for a note (% of one core)", 100 * s / 20);
 }
+// the swell: how it grows, how fast the hands come, what ends it
+static void swells()
+{
+    struct Got { std::vector<double> at, how; };
+    auto play = [] (int kind, float time, float speed, double sr, double held, int how = 0)
+    {   // how 0: a key; 1: the window; 2: a step, then the roof; 3: a key, then the roof's key
+        auto v = defaults(); every (v, oWall, hide); every (v, oHands, 1); v[pVary] = 0; v[pSwell] = (float) kind; v[pSwellTime] = time; v[pSwellSpeed] = speed; auto d = make (sr, v, 7); Got g; double o[8]; std::uint32_t seen = 0; const int off = (int) (held * sr);
+        if (how == 2) { auto& p = d->pattern(); p.on[0] = 1; p.row[0] = 2; p.velocity[0] = 127; p.mark[8] = 1; }
+        for (int i = 0; i < (int) (sr * (held + 1.5)); ++i)
+        {
+            if (how == 2 && i % 256 == 0) d->setTransport (120, i * 2.0 / sr, i * 2.0 / sr < 3.9);
+            if (i == 0 && (how == 0 || how == 3)) d->midiEvent (1, 1, 38, 127); if (i == 0 && how == 1) d->event (Dsp::evPress, 2, 1, 0);
+            if (i == off) { if (how == 0) d->midiEvent (2, 1, 38, 0); if (how == 1) d->event (Dsp::evRelease, 0, 0, 0); if (how == 3) d->midiEvent (1, 1, 41, 100); }
+            d->process (0, 0, o); const auto& t = d->motionTrace(); for (; seen < t.evAt.load(); ++seen) if (t.evKind[seen % 128].load() == evStruck) { g.at.push_back (i / sr); g.how.push_back (t.evValue[seen % 128].load()); }
+        }
+        return g;
+    };
+    char s[100]; for (int how = 0; how < 4; ++how) { const double held = how == 2 ? 1.0 : 1.5; const auto g = play (1, 1.0f, 20, 48000, held, how); bool up = true; for (size_t i = 1; i < g.how.size() && g.at[i] < .95; ++i) if (g.how[i] < g.how[i - 1] - .22) up = false;
+        static const char* const n[4] = { "a key", "the window", "a step until the roof", "a key until the roof" }; const double rate = (double) g.at.size() / held; std::snprintf (s, sizeof s, "%s: 20 a second, growing (hands a second)", n[how]); check (rate > 18 && rate < 22 && up && g.how.front() < .15 && g.how.back() > .85, s, rate); std::snprintf (s, sizeof s, "%s: it ends when it is let go (last hand, s)", n[how]); check (g.at.back() < held + .002, s, g.at.back()); }
+    { const auto g = play (3, 1.0f, 12, 48000, 3); check (g.how.front() > .95 && g.at.back() < 1.0 && g.how.back() < .3, "fading: it dies away by itself (last hand, s)", g.at.back()); }
+    { const auto a = play (2, 1.0f, 30, 44100, 2), b = play (2, 1.0f, 30, 192000, 2); double off = a.at.size() == b.at.size() ? 0 : 9; for (size_t i = 0; i < std::min (a.at.size(), b.at.size()); ++i) off = std::max (off, std::abs (a.at[i] - b.at[i])); check (off < .002, "the same hands at 44.1 and 192 kHz (s apart)", off); }
+    { const auto g = play (0, 1.0f, 30, 48000, 2); check (g.at.size() == 1, "off: a held key is one hit", (double) g.at.size()); }
+    { auto v = preset (25); v[pSwellSpeed] = 40; auto d = make (48000, v); for (int k = 36; k <= 40; ++k) d->midiEvent (1, 1, k, 127); const auto t0 = std::chrono::steady_clock::now(); double top = 0; run (*d, 48000, 4, &top); const double c = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() * 25; check (c < 40 && top > .1 && top < .951, "five shields held at 40 a second (% of one core)", c); }
+    { render::Job j; j.params = preset (24); j.shield = 3; const auto a = render::take (j, 0); check (a.size() > 2 * 48000 * 2 && a.size() < 19 * 48000 * 2, "a rendered take holds the whole swell (s)", (double) a.size() / 96000); }
+}
 static void presetTest (const char* dir)
 {
     check ((int) presets().size() == kNumPresets, "presets", (double) presets().size()); { double off = 0; const auto d = defaults(); for (int i = 0; i < kShields; ++i) for (int w = 0; w < kNumOne; ++w) off = std::max (off, std::abs ((double) d[(size_t) at (i, w)] - valueOf (made()[0].one[i], w))); const auto& q = made()[0].all; for (auto s : { std::pair<int, float> { pSpot, q.spot }, { pSmooth, q.smooth }, { pDrive, q.drive }, { pShut, q.shut }, { pYard, q.yard }, { pYardTime, q.yardT }, { pVolume, q.volume }, { pWidth, q.width } }) off = std::max (off, std::abs ((double) d[(size_t) s.first] - s.second)); check (off < 1e-4, "the controls start at the first preset", off); }
@@ -139,6 +164,6 @@ static void presetTest (const char* dir)
 int main (int argc, char** argv)
 {
     const std::string p = argc > 1 ? argv[1] : "all"; const bool all = p == "all";
-    if (all || p == "keys") keys(); if (all || p == "random") random (argc > 2 ? std::atoi (argv[2]) : 1); if (all || p == "takes") takesTest(); if (all || p == "roof") roof(); if (all || p == "hands") handsTest(); if (all || p == "steps") steps(); if (all || p == "surround") surround(); if (all || p == "cpu") cpu(); if (all || p == "presets") presetTest (argc > 2 ? argv[2] : nullptr);
+    if (all || p == "keys") keys(); if (all || p == "swell") swells(); if (all || p == "random") random (argc > 2 ? std::atoi (argv[2]) : 1); if (all || p == "takes") takesTest(); if (all || p == "roof") roof(); if (all || p == "hands") handsTest(); if (all || p == "steps") steps(); if (all || p == "surround") surround(); if (all || p == "cpu") cpu(); if (all || p == "presets") presetTest (argc > 2 ? argv[2] : nullptr);
     std::printf ("%s: %d failed\n", p.c_str(), fails); return fails ? 1 : 0;
 }

@@ -520,7 +520,7 @@ void DeadfallStage::stageDown (juce::Point<float> lp, const juce::MouseEvent& e)
         case brake:     dragBegin (pDecay); break;
         case floorPart: dragBegin (pFloor); break;
         case ring:      dragBegin (pGrowl); break;
-        case crown:     ed.cycle (pLetGo); strikeAndLeave(); break;
+        case crown:     break;                                 // (its list opens when the mouse is let go)
         default: break;
     }
     say (held, p);
@@ -553,9 +553,10 @@ void DeadfallStage::stageUp (juce::Point<float> lp, const juce::MouseEvent&)
         case key:    typed.postEvent (Dsp::evOff, (float) (24 + 12 * octave + keyDown)); keyDown = -1; break;
         case hammer: { const float v = pulled; hamPull = -1.0f; strikeAndLeave (v); break; }
         case brake: case floorPart: dragEnd(); break;
+        case crown:  if (moved < 6.0f) ed.openFall(); break;
         case ring:
             dragEnd();
-            if (moved < 5.0f) { ed.cycle (pGrowlKind); if (param (pGrowl) < 30.0f) setParam (pGrowl, 70.0f); strikeAndLeave(); say (was, lp + kArea.getPosition().toFloat()); }
+            if (moved < 5.0f) ed.openGrowl();
             break;
         case weight:
             if (! dragging) { strikeAndLeave(); break; }
@@ -632,21 +633,25 @@ DeadfallEditor::DeadfallEditor (DeadfallProcessor& p)
     fl->labelFn = [this] { return juce::String (kOverNames[juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pOver)))]); };
     place (pGrowl, "Growl", 466, 106); place (pHold, "Hold", 503, 183); place (pEcho, "Echo", 517, 263); place (pDrive, "Drive", 517, 343); place (pYard, "Yard", 510, 423);
 
-    hang = button ("Hang", [this] { cycle (pHang); }); over = button ("Over", [this] { cycle (pOver); if (typed.getParam (pFloor) < 30.0f && typed.getParam (pLetGo) < 0.5f) typed.setParamFromUi (pFloor, 74.0f); });
-    letGo = button ("Fall", [this] { cycle (pLetGo); }); cast = button ("Cast lots", [this] { castLots(); });
-    hang->setTooltip (dfl::help (pHang)); over->setTooltip (dfl::help (pOver)); letGo->setTooltip (dfl::help (pLetGo)); cast->setTooltip ("A new machine: what hangs, what lies below, the magnets and the knobs, drawn by lot and kept musical. Undo brings the last one back.");
-    for (int i : { pHang, pOver, pLetGo, pGrowlKind }) claimMain (i);
+    auto pick = [this] (std::unique_ptr<sk::rite::Pick>& q, int i, const char* title) { q = std::make_unique<sk::rite::Pick> (typed, i, title); q->setTooltip (dfl::help (i)); addAndMakeVisible (*q); q->onPick = [this] { relabel(); stage.strikeAndLeave(); }; };
+    pick (hang, pHang, "Hang"); pick (over, pOver, "Over"); pick (letGo, pLetGo, "Fall"); pick (growl, pGrowlKind, "Growl"); letGo->lit = true;
+    over->onPick = [this] { if (typed.getParam (pFloor) < 30.0f && typed.getParam (pLetGo) < 0.5f) typed.setParamFromUi (pFloor, 74.0f); relabel(); stage.strikeAndLeave(); };
+    growl->onPick = [this] { if (typed.getParam (pGrowl) < 30.0f) typed.setParamFromUi (pGrowl, 70.0f); relabel(); stage.strikeAndLeave(); };
+    auto bar = [this] (std::unique_ptr<sk::rite::Bar>& q, int i, const char* title) { q = std::make_unique<sk::rite::Bar> (typed, i, title); q->setTooltip (dfl::help (i)); addAndMakeVisible (*q); q->onRelease = [this] { stage.strikeAndLeave(); }; };
+    bar (fold, pFold, "Fold"); bar (clip, pClip, "Clip"); bar (cut, pLowCut, "Low cut"); cut->show = [] (float v) { return v < 15.5f ? juce::String ("Off") : skc::formatValue (kParams[pLowCut], v); };
+    cast = button ("Cast lots", [this] { castLots(); }); cast->setTooltip ("A new machine: what hangs, what lies below, the magnets and the knobs, drawn by lot and kept musical. Undo brings the last one back.");
+    for (int i : { pHang, pOver, pLetGo, pGrowlKind, pFold, pClip, pLowCut }) claimMain (i);
 
     for (int i : { pFallSync, pFallTime, pHeft, pSettle, pClick, pFrame, pRubble, pCoils, pYardTime, pWidth }) setting (i);
-    takesB = settingButton ("", [this] { const int n = option ("renderTakes", 8); setOption ("renderTakes", n == 1 ? 4 : n == 4 ? 8 : n == 8 ? 16 : 1); });
-    formatB = settingButton ("", [this] { setOption ("renderFormat", (option ("renderFormat", 0) + 1) % 4); });
-    watchB = settingButton ("", [this] { stage.slow = ! stage.slow; setOption ("watchSlow", stage.slow ? 1 : 0); });
+    takesB = settingButton ("", [this] { const int n = option ("renderTakes", 8); sk::rite::openList (*takesB, { "1 take", "4 takes", "8 takes", "16 takes" }, n == 1 ? 0 : n == 4 ? 1 : n == 8 ? 2 : 3, [this] (int i) { static const int k[4] = { 1, 4, 8, 16 }; setOption ("renderTakes", k[i & 3]); }); });
+    formatB = settingButton ("", [this] { sk::rite::openList (*formatB, { "The track's own", "Stereo", "5.1", "7.1" }, option ("renderFormat", 0), [this] (int i) { setOption ("renderFormat", i); }); });
+    watchB = settingButton ("", [this] { sk::rite::openList (*watchB, { "Strobe", "Slow" }, stage.slow ? 1 : 0, [this] (int i) { stage.slow = i == 1; setOption ("watchSlow", stage.slow ? 1 : 0); }); });
     takesB->setTooltip ("How many takes the chip renders: 1, 4, 8 or 16."); formatB->setTooltip ("What the takes are rendered in: the track's own format, stereo, 5.1 or 7.1.");
     watchB->setTooltip ("A kick swings too fast to see. Strobe shows real positions picked so the eye can follow; Slow replays the last hit at an eighth of its speed.");
     stage.slow = option ("watchSlow", 0) != 0;
     settingsPage();
     for (int i : { pVoices, pGlide, pVelocity, pTakes, pVary, pCatch, pTune, pVolume }) setting (i);
-    setting (p.lfeParam(), "LFE send"); outputSettings();
+    setting (p.lfeParam(), "LFE send"); outputSettings(); listChoices();
 
     addAndMakeVisible (chip);
     chip.files = [o = out] { std::lock_guard<std::mutex> g (o->m); return o->files; };
@@ -670,6 +675,12 @@ void DeadfallEditor::resized()
     Editor::resized();
     strip.setBounds (18, kStripY, W - 36, sk::steps::Strip::kHeight);
     stage.setBounds (DeadfallStage::kArea); runes.setBounds (getLocalBounds());
+    if (cast != nullptr && cut != nullptr)
+    {
+        auto at = [] (int i, int y, int h) { return juce::Rectangle<int> (18 + i * 133, y, 125, h); }; const int y1 = stageRect.getBottom() + 10, y2 = y1 + 41;
+        hang->setBounds (at (0, y1, 36)); over->setBounds (at (1, y1, 36)); letGo->setBounds (at (2, y1, 36)); cast->setBounds (at (3, y1, 36));
+        growl->setBounds (at (0, y2, 28)); fold->setBounds (at (1, y2, 28)); clip->setBounds (at (2, y2, 28)); cut->setBounds (at (3, y2, 28));
+    }
     chip.setBounds (W - 18 - 186, H - 76, 186, 28);
 }
 
@@ -685,20 +696,10 @@ void DeadfallEditor::paint (juce::Graphics& g)
     sk::rite::tickRing (g, c, 235.7f, 72, 3.4f, P.line.withAlpha (0.7f), 0.0f, 6, 1.0f);
 }
 
-int DeadfallEditor::stepsOf (int i) { return kParams[i].numChoices; }
-
-void DeadfallEditor::cycle (int i)
-{
-    typed.setParamFromUi (i, (float) ((juce::roundToInt (typed.getParam (i)) + 1) % juce::jmax (1, stepsOf (i))));
-    relabel();
-}
-
 void DeadfallEditor::relabel()
 {
-    auto name = [this] (int i, int n) { return juce::jlimit (0, n - 1, juce::roundToInt (typed.getParam (i))); };
-    if (hang != nullptr)  hang->setButtonText ("Hang: " + juce::String (kShortHang[name (pHang, 6)]));
-    if (over != nullptr)  over->setButtonText ("Over: " + juce::String (kOverNames[name (pOver, 4)]));
-    if (letGo != nullptr) { letGo->setButtonText ("Fall: " + juce::String (kLetGoNames[name (pLetGo, 5)])); letGo->setToggleState (typed.getParam (pLetGo) > 0.5f, juce::dontSendNotification); }
+    for (auto* q : { hang.get(), over.get(), letGo.get(), growl.get() }) if (q != nullptr) q->poll();
+    for (auto* q : { fold.get(), clip.get(), cut.get() }) if (q != nullptr) q->poll();
     static const char* const f[4] = { "Track", "Stereo", "5.1", "7.1" }; const int n = option ("renderTakes", 8);
     if (takesB != nullptr)  takesB->setButtonText ("Takes: " + juce::String (n));
     if (formatB != nullptr) formatB->setButtonText ("Files: " + juce::String (f[juce::jlimit (0, 3, option ("renderFormat", 0))]));
@@ -716,7 +717,7 @@ void DeadfallEditor::castLots()
         { pHang, (float) hangs[r.nextInt (8)] }, { pOver, (float) r.nextInt (4) }, { pLetGo, chance (0.35f) ? 1.0f + (float) r.nextInt (4) : 0.0f }, { pGrowlKind, (float) r.nextInt (4) },
         { pHammer, 20.0f + 80.0f * R() }, { pDrop, 26.0f * R() }, { pSpring, 80.0f * R() }, { pDecay, 0.2f * std::pow (12.0f, R()) }, { pSettle, 15.0f + 50.0f * R() }, { pHeft, 20.0f + 50.0f * R() },
         { pFloor, chance (0.5f) ? 55.0f + 35.0f * R() : 0.0f }, { pGrowl, chance (0.45f) ? 30.0f + 65.0f * R() : 0.0f }, { pHold, chance (0.22f) ? 40.0f + 50.0f * R() : 0.0f }, { pEcho, chance (0.4f) ? 15.0f + 70.0f * R() : 0.0f },
-        { pDrive, 3.0f + 45.0f * R() }, { pYard, chance (0.6f) ? 80.0f * R() : 0.0f }, { pYardTime, 1.2f + 1.8f * R() }, { pRubble, 100.0f * R() }, { pFrame, 20.0f + 40.0f * R() } };
+        { pDrive, 3.0f + 45.0f * R() }, { pFold, chance (0.35f) ? 15.0f + 60.0f * R() : 0.0f }, { pClip, chance (0.3f) ? 20.0f + 60.0f * R() : 0.0f }, { pYard, chance (0.6f) ? 80.0f * R() : 0.0f }, { pYardTime, 1.2f + 1.8f * R() }, { pRubble, 100.0f * R() }, { pFrame, 20.0f + 40.0f * R() } };
     for (const auto& q : v) typed.setParamFromUi ((int) q[0], q[1]);
     relabel(); stage.lastNote = 24 + r.nextInt (12); stage.strikeAndLeave();
 }

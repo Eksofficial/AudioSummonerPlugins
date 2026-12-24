@@ -120,6 +120,23 @@ static void cpu()
         const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count(); char b[100]; std::snprintf (b, sizeof b, "%s (%% of one core)", c.n); check (100 * s / S < 35, b, 100 * s / S);
     }
 }
+// fold, clip and the low cut: nothing when off, more with the dial, even at every rate, no clicks, no folding back
+static void edges()
+{
+    auto play = [] (std::vector<float> v, double sr, double secs, int note = 33, int turn = -1) { Dsp d; d.prepare (sr); d.setParams (v.data()); d.midiEvent (1, 1, note, 110); std::vector<double> a; double o[8]; for (int i = 0; i < (int) (secs * sr); ++i) { if (turn >= 0 && i % 64 == 0) { v[(size_t) turn] = kParams[turn].lo + (kParams[turn].hi - kParams[turn].lo) * (float) (0.5 - 0.5 * std::cos (i / sr * 12.0)); d.setParams (v.data()); } d.process (0, 0, o); a.push_back (0.5 * (o[0] + o[1])); } return a; };
+    auto power = [] (const std::vector<double>& a, double from, double to, double sr) { double e = 0; const size_t i0 = (size_t) (from * sr), i1 = (size_t) (to * sr); for (size_t i = i0; i < i1; ++i) e += a[i] * a[i]; return 10 * std::log10 (e / (double) (i1 - i0) + 1e-14); };
+    auto tops = [] (const std::vector<double>& a, double sr) { double l[4] {}, h = 0, e = 1e-12; const double k = 1 - std::exp (-kTau * 400 / sr); for (size_t i = 0; i < (size_t) (sr * .5); ++i) { double x = a[i]; for (auto& q : l) { q += (x - q) * k; x -= q; } if (i > (size_t) (sr * .15)) { h += x * x; e += a[i] * a[i]; } } return 10 * std::log10 (h / e); };
+    auto v = defaults(); v[pDecay] = 1.5f; v[pHammer] = 30; v[pClick] = 0; v[pFrame] = 0;
+    for (int p : { (int) pFold, (int) pClip })
+    {
+        double was = -99, first = 0; bool up = true; char s[100]; for (float x : { 0.0f, 25.0f, 50.0f, 75.0f, 100.0f }) { v[(size_t) p] = x; const double t = tops (play (v, 48000, .6), 48000); if (x == 0.0f) first = t; if (t < was - (p == pFold ? 4.0 : 1.0)) up = false; std::printf ("      %.0f: %.1f dB\n", x, t); was = std::max (was, t); } std::snprintf (s, sizeof s, "%s: brighter as it is turned up (dB more over 400 Hz as it rings)", kParams[p].name); check (up && was - first > 20, s, was - first);
+        v[(size_t) p] = 70; double lo = 99, hi = -99; for (double sr : { 44100.0, 48000.0, 96000.0, 192000.0 }) { const auto a = play (v, sr, .6); const double l = power (a, 0, .5, sr); lo = std::min (lo, l); hi = std::max (hi, l); } std::snprintf (s, sizeof s, "%s: the same level at every rate (dB apart)", kParams[p].name); check (hi - lo < .5, s, hi - lo); v[(size_t) p] = 0;
+        const auto m = play (v, 48000, 1.0, 33, p); double jump = 0; for (size_t i = 6000; i < m.size(); ++i) jump = std::max (jump, std::abs (m[i] - m[i - 1])); std::snprintf (s, sizeof s, "%s: swept while it sounds (largest step)", kParams[p].name); check (jump < .5, s, jump);
+    }
+    auto low = v; const double a = power (play (low, 48000, 1.2, 24), .3, 1.0, 48000); low[pLowCut] = 130; const double b = power (play (low, 48000, 1.2, 24), .3, 1.0, 48000); check (a - b > 40 && a - b < 60, "the low cut two octaves over a note takes 48 dB (dB)", a - b);
+    low[pLowCut] = 30; const double c = power (play (low, 48000, 1.2, 33), .3, 1.0, 48000), c0 = power (play (v, 48000, 1.2, 33), .3, 1.0, 48000); check (std::abs (c - c0) < .5, "at 30 Hz it leaves A1 alone (dB)", c - c0);
+    const auto m = play (v, 48000, 1.0, 33, pLowCut); double jump = 0; for (size_t i = 6000; i < m.size(); ++i) jump = std::max (jump, std::abs (m[i] - m[i - 1])); check (jump < .05, "swept up, down and off, it does not click (largest step)", jump);
+}
 static void presetTest (const char* dir)
 {
     check ((int) presets().size() == kNumPresets, "presets", (double) presets().size());
@@ -166,6 +183,6 @@ static void stepsTest()
 int main (int argc, char** argv)
 {
     const std::string p = argc > 1 ? argv[1] : "all"; const bool all = p == "all";
-    if (all || p == "tune") tune(); if (all || p == "land") land(); if (all || p == "random") random (argc > 2 ? std::atoi (argv[2]) : 1); if (all || p == "takes") takesTest(); if (all || p == "play") play(); if (all || p == "surround") surround(); if (all || p == "cpu") cpu(); if (all || p == "steps") stepsTest(); if (all || p == "presets") presetTest (argc > 2 ? argv[2] : nullptr);
+    if (all || p == "tune") tune(); if (all || p == "edges") edges(); if (all || p == "land") land(); if (all || p == "random") random (argc > 2 ? std::atoi (argv[2]) : 1); if (all || p == "takes") takesTest(); if (all || p == "play") play(); if (all || p == "surround") surround(); if (all || p == "cpu") cpu(); if (all || p == "steps") stepsTest(); if (all || p == "presets") presetTest (argc > 2 ? argv[2] : nullptr);
     std::printf ("%s: %d failed\n", p.c_str(), fails); return fails ? 1 : 0;
 }

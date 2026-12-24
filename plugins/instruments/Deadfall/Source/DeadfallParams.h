@@ -13,6 +13,7 @@ namespace dfl
         pHang, pOver, pLetGo, pGrowlKind,                                                       // the buttons and the ring magnet
         pFallSync, pFallTime, pHeft, pSettle, pClick, pFrame, pRubble, pCoils, pYardTime, pWidth,   // the drawer
         pVoices, pGlide, pVelocity, pTakes, pVary, pCatch, pTune, pVolume,
+        pFold, pClip, pLowCut,                                                                  // (0.3.0; at the end, so that older projects keep theirs)
         kNumParams
     };
 
@@ -57,6 +58,9 @@ namespace dfl
         sk::toggle ("catch", "Catch it first", true),
         sk::cont ("tune", "Tune", -24, 24, 0.01f, 0, 2, "st"),
         sk::cont ("volume", "Volume", -24, 6, 0.1f, 0, 1, "dB"),
+        sk::cont ("fold", "Fold", 0, 100, 1, 0, 0, "%"),
+        sk::cont ("clip", "Clip", 0, 100, 1, 0, 0, "%"),
+        sk::cont ("lowcut", "Low cut", 15, 150, 1, 15, 0, "Hz", 45),
     };
 
     inline const char* help (int i)
@@ -95,6 +99,9 @@ namespace dfl
             case pCatch:     return "The weight is caught before each hit, so every kick starts alike. Off: a hit lands on a machine that is still moving.";
             case pTune:      return "Tunes the machine, in semitones.";
             case pVolume:    return "Level, before the limiter that keeps the output under 0 dB.";
+            case pFold:      return "Folds the swing back on itself: a hit starts bright and buzzing and clears as it dies away.";
+            case pClip:      return "Cuts the tops off flat: harder and louder than Drive, which rounds them.";
+            case pLowCut:    return "Takes out what lies under it. At 30 Hz a kick loses only what speakers cannot play, and gets louder in the mix. All the way down is off.";
             default:         return "";
         }
     }
@@ -136,6 +143,17 @@ namespace dfl
             { "Black ice",      { { pDecay, 1.3f }, { pDrop, 14 }, { pHammer, 88 }, { pHang, 3 }, { pOver, 1 }, { pFloor, 72 }, { pRubble, 90 }, { pEcho, 45 }, { pYard, 55 }, { pYardTime, 3 }, { pVary, 40 } } },
             { "Marrow roll",    { { pDecay, .5f }, { pDrop, 8 }, { pHammer, 70 }, { pHang, 2 }, { pOver, 3 }, { pLetGo, 4 }, { pRubble, 20 }, { pYard, 40 }, { pDrive, 15 }, { pVolume, -2 }, { pVary, 40 } } },
             { "The gate falls", { { pDecay, 3.4f }, { pDrop, 18 }, { pSettle, 80 }, { pHang, 5 }, { pOver, 2 }, { pLetGo, 1 }, { pFallSync, 4 }, { pRubble, 100 }, { pYard, 75 }, { pYardTime, 3.6f }, { pDrive, 36 }, { pWidth, 80 }, { pVolume, -2 }, { pVary, 40 } } },
+            // folded, clipped and cut (0.3.0)
+            { "Folded iron",    { { pDecay, .9f }, { pDrop, 16 }, { pHammer, 60 }, { pFold, 42 }, { pDrive, 18 }, { pLowCut, 30 }, { pVolume, -2.0f } } },
+            { "Warehouse door", { { pDecay, .55f }, { pDrop, 22 }, { pSettle, 24 }, { pHammer, 55 }, { pHeft, 35 }, { pClip, 72 }, { pDrive, 45 }, { pYard, 18 }, { pYardTime, .9f }, { pLowCut, 32 }, { pVolume, -2.8f } } },
+            { "Clipped 808",    { { pDecay, 2.2f }, { pDrop, 13 }, { pSpring, 15 }, { pHammer, 28 }, { pClip, 48 }, { pDrive, 30 }, { pGlide, 70 }, { pLowCut, 30 }, { pVolume, -3.0f } } },
+            { "Accordion",      { { pDecay, 2.4f }, { pDrop, 7 }, { pSpring, 35 }, { pHammer, 35 }, { pHold, 60 }, { pFold, 68 }, { pDrive, 12 }, { pLowCut, 28 }, { pVolume, -3.3f } } },
+            { "Rust eater",     { { pDecay, 2.0f }, { pDrop, 6 }, { pHammer, 50 }, { pGrowl, 70 }, { pGrowlKind, 2 }, { pHold, 50 }, { pFold, 55 }, { pClip, 40 }, { pDrive, 25 }, { pLowCut, 34 }, { pVolume, -4.1f } } },
+            { "Short fuse",     { { pDecay, .24f }, { pDrop, 30 }, { pSettle, 14 }, { pHammer, 80 }, { pClip, 60 }, { pFold, 25 }, { pDrive, 30 }, { pLowCut, 40 }, { pVolume, 1.9f } } },
+            { "Hard lesson",    { { pDecay, .42f }, { pDrop, 20 }, { pSettle, 20 }, { pSpring, 45 }, { pHammer, 70 }, { pClick, 70 }, { pClip, 90 }, { pDrive, 60 }, { pLowCut, 45 }, { pVolume, -1.8f } } },
+            { "Crushed bell",   { { pDecay, 1.8f }, { pDrop, 8 }, { pHammer, 80 }, { pHang, 1 }, { pFold, 38 }, { pClip, 35 }, { pYard, 45 }, { pYardTime, 2.4f }, { pEcho, 18 }, { pLowCut, 30 }, { pVary, 25 }, { pVolume, -3.6f } } },
+            { "Fault line",     { { pDecay, 3 }, { pDrop, 16 }, { pSettle, 70 }, { pHang, 5 }, { pLetGo, 1 }, { pFallSync, 3 }, { pHammer, 75 }, { pRubble, 90 }, { pFold, 50 }, { pDrive, 30 }, { pYard, 60 }, { pYardTime, 3 }, { pLowCut, 26 }, { pVary, 35 }, { pVolume, -2.6f } } },
+            { "Buzz saw oak",   { { pDecay, .7f }, { pDrop, 12 }, { pHammer, 65 }, { pGrowl, 60 }, { pGrowlKind, 1 }, { pFrame, 80 }, { pFold, 80 }, { pClip, 25 }, { pLowCut, 36 }, { pVary, 20 }, { pVolume, -3.2f } } },
             };
             // the other presets were made from these four
             for (size_t i = 1; i < all.size(); ++i)
@@ -145,11 +163,12 @@ namespace dfl
         }();
         return v;
     }
-    constexpr int kNumPresets = 24;
+    constexpr int kNumPresets = 34;
     inline Extra presetExtra (int i)
     {
         static const Extra e[kNumPresets] = { { 31, 0 }, { 29, 0 }, { 30, 0 }, { 24, 0 }, { 31, 0 }, { 26, 0 }, { 29, 0 }, { 31, 0 }, { 28, 0 }, { 34, 0 }, { 26, 0 }, { 33, 0 }, { 26, 1.4f }, { 24, 1.4f }, { 28, 0 }, { 36, 0 },
-                                              { 28, 0 }, { 29, 0 }, { 33, 0 }, { 26, 1.4f }, { 28, 0 }, { 34, 0 }, { 29, 0 }, { 24, 0 } };
+                                              { 28, 0 }, { 29, 0 }, { 33, 0 }, { 26, 1.4f }, { 28, 0 }, { 34, 0 }, { 29, 0 }, { 24, 0 },
+                                              { 31, 0 }, { 31, 0 }, { 29, 0 }, { 26, 1.4f }, { 26, 1.4f }, { 33, 0 }, { 31, 0 }, { 31, 0 }, { 24, 0 }, { 29, 0 } };
         return i >= 0 && i < kNumPresets ? e[i] : Extra { 31, 0.0f };
     }
 
@@ -159,7 +178,7 @@ namespace dfl
         Pars p;
         p.hard = v[pHammer] / 100.0; p.drop = v[pDrop]; p.stiff = v[pSpring] / 100.0; p.decay = v[pDecay];
         p.floorAt = v[pFloor] < 2.0f ? kFar : 1.74 * (1.0 - v[pFloor] / 100.0);
-        p.growl = v[pGrowl] / 100.0; p.hold = v[pHold] / 100.0; p.drive = 1.0 + 3.0 * v[pDrive] / 100.0;
+        p.growl = v[pGrowl] / 100.0; p.hold = v[pHold] / 100.0; p.drive = 1.0 + 3.0 * v[pDrive] / 100.0; p.fold = v[pFold] / 100.0; p.clip = v[pClip] / 100.0;
         const int hang = (int) (v[pHang] + 0.5f), go = (int) (v[pLetGo] + 0.5f), sync = (int) (v[pFallSync] + 0.5f);
         p.body = hang < 4 ? hang : (int) iron; p.stack = hang == 4 ? 2 : hang == 5 ? 3 : 1;
         p.ground = (int) (v[pOver] + 0.5f); p.fall = go > 0; p.fallKind = go > 0 ? go - 1 : 0; p.growlKind = (int) (v[pGrowlKind] + 0.5f);

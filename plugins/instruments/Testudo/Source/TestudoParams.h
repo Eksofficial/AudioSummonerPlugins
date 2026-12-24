@@ -14,12 +14,14 @@ namespace tst
         pSpot = kShields * kNumOne, pSmooth, pDrive, pYard, pShut,                                 // the dials on the right
         pYardTime, pWidth,                                                                         // the drawer
         pVelocity, pTakes, pVary, pVolume,
+        pSwell, pSwellTime, pSwellSpeed,                                                           // (0.2.0; at the end, so that older projects keep theirs)
         kNumParams
     };
     constexpr int at (int shield, int what) { return shield * kNumOne + what; }
 
     inline const char* const kWallNames[] = { "Palms", "Hide", "Bronze", "Oak", "Iron", "Shell" };
     inline const char* const kWithNames[] = { "Palm", "Fist", "Stick", "Felt", "Blade" };
+    inline const char* const kSwellNames[] = { "Off", "Grows", "Steady", "Fades" };
     inline const char* const kTakeNames[] = { "New each hit", "The same", "Eight in turn" };
 
     // (what the controls start at is the first preset, Whole kit: a clap, three toms and a crash)
@@ -44,6 +46,9 @@ namespace tst
         sk::choice ("takes", "Takes", kTakeNames, 0),
         sk::cont ("vary", "Vary", 0, 100, 1, 15, 0, "%"),
         sk::cont ("volume", "Volume", -24, 12, 0.1f, -1.6f, 1, "dB"),
+        sk::choice ("swell", "Swell", kSwellNames, 0),
+        sk::cont ("swelltime", "Swell time", 0.2f, 8, 0.01f, 1.5f, 2, "s", 1.6f),
+        sk::cont ("swellspeed", "Swell speed", 4, 40, 1, 16, 0, "/s", 16),
     };
 #undef TST_SHIELD
 
@@ -73,13 +78,16 @@ namespace tst
             case pTakes:     return "New each hit: every hit differs. The same: the hands land alike each time. Eight in turn: eight takes, round and round.";
             case pVary:      return "How much hits differ in strength and spot.";
             case pVolume:    return "Level, before the limiter that keeps the output under 0 dB.";
+            case pSwell:      return "While a key is held the hands go on: growing, steady or fading. A step does the same until the next step or the roof. Let go, or drop the roof, to end it.";
+            case pSwellTime:  return "How long a swell takes to grow to its full strength, or to fade away.";
+            case pSwellSpeed: return "How many times a second the hands land in a swell.";
             default:         return "";
         }
     }
 
     // ---------- presets ----------
     struct Step { int step, shield; float strength; bool roof; };                                  // strength 0: only the roof falls there
-    struct All { float spot = 30, smooth = 40, drive = 15, shut = 0, yard = 15, yardT = .9f, volume = 0, width = 70; };
+    struct All { float spot = 30, smooth = 40, drive = 15, shut = 0, yard = 15, yardT = .9f, volume = 0, width = 70, swell = 0, over = 1.5f, speed = 16; };
     struct Made { const char* name; All all; One one[kShields]; std::vector<Step> steps; };
 
     // (the first sixteen are the sounds of the browser preview, the rest were made for the plugin)
@@ -118,11 +126,18 @@ namespace tst
             add ("Iron bells",    { 15, 40, 10, 0, 30, 1.8f, 6.3f },     { iron, felt, 1, .3, 0, .1, .75 },    {}, { { 0, 4, 1 }, { 3, 2, .7f }, { 6, 1, .8f }, { 8, 3, .9f }, { 11, 0, .7f }, { 14, 2, .8f } });
             add ("Tortoise step", { 25, 50, 40, 66, 60, 1.2f, -8.2f },    { shell, fist, 3, .1, -4, .7, .8 },   {}, { { 0, 4, 1 }, { 3, 4, .7f }, { 6, 3, .9f }, { 8, 2, .8f }, { 10, 4, 1 }, { 13, 1, .8f }, { 14, 0, .7f } });
             add ("Kindling",      { 75, 40, 10, 0, 18, .5f, 0.8f },      { oak, stick, 2, .1, 9, 0, .22 },     { { 3, { oak, blade, 5, -.3, 4, 0, .2 } }, { 4, { oak, blade, 8, -.36, 0, 0, .2 } } }, { { 0, 1, 1 }, { 2, 0, .5f }, { 3, 0, .7f }, { 5, 2, .8f }, { 6, 1, .6f }, { 8, 3, .9f }, { 11, 0, .7f }, { 12, 1, 1 }, { 14, 4, .8f } });
+            // swells (0.2.0)
+            add ("Rising bronze", { 85, 40, 10, 0, 25, 1.6f, -1.2f, 80, 1, 1.9f, 18 },  { bronze, felt, 1, .3, 0, .7, .65 },  {}, { { 0, 3, 1 }, { 14, 0, 0, true } });
+            add ("Applause",      { 30, 40, 15, 0, 45, 1.4f, 0.7f, 100, 2, 1.5f, 34 }, { palms, palm, 3, .4, 0, .3, .4 },    {}, { { 0, 1, .9f }, { 4, 3, .8f }, { 8, 2, 1 }, { 12, 0, .7f } });
+            add ("Siege roll",    { 30, 40, 25, 0, 30, 1.5f, -5.0f, 70, 1, 1.6f, 20 },  { hide, felt, 1, .3, -3, .3, .55 },   {}, { { 0, 4, 1 }, { 12, 3, 1 }, { 15, 0, 0, true } });
+            add ("Dying gong",    { 45, 35, 15, 0, 40, 2.6f, 0.7f, 70, 3, 2.1f, 9 },   { bronze, felt, 1, .3, -9, .6, .7 },  {}, { { 0, 4, 1 } });
+            add ("Iron rain",     { 70, 55, 20, 0, 35, 1.6f, -0.1f, 100, 2, 2, 28 },    { iron, blade, 1, .3, 4, .35, .35 },  {}, { { 0, 0, .7f }, { 4, 2, .8f }, { 8, 1, .7f }, { 12, 4, 1 } });
+            add ("Oak stampede",  { 50, 40, 25, 0, 20, .8f, 0.3f, 80, 1, 1, 26 },      { oak, stick, 1, .3, -4, .2, .4 },    { { 4, { hide, fist, 1, .3, -5, .4, .55 } } }, { { 0, 2, 1 }, { 7, 4, 1 }, { 8, 3, 1 }, { 15, 4, 1 } });
             return a;
         }();
         return v;
     }
-    constexpr int kNumPresets = 24;
+    constexpr int kNumPresets = 30;
     // a shield's settings in the window's units
     inline float valueOf (const One& o, int what)
     {
@@ -139,7 +154,7 @@ namespace tst
                 if (! a.empty())
                 {
                     for (int i = 0; i < kShields; ++i) for (int w = 0; w < kNumOne; ++w) p.values.push_back ({ at (i, w), valueOf (m.one[i], w) });
-                    const auto& q = m.all; for (const auto& s : { std::pair<int, float> { pSpot, q.spot }, { pSmooth, q.smooth }, { pDrive, q.drive }, { pShut, q.shut }, { pYard, q.yard }, { pYardTime, q.yardT }, { pVolume, q.volume }, { pWidth, q.width } }) p.values.push_back (s);
+                    const auto& q = m.all; for (const auto& s : { std::pair<int, float> { pSpot, q.spot }, { pSmooth, q.smooth }, { pDrive, q.drive }, { pShut, q.shut }, { pYard, q.yard }, { pYardTime, q.yardT }, { pVolume, q.volume }, { pWidth, q.width }, { pSwell, q.swell }, { pSwellTime, q.over }, { pSwellSpeed, q.speed } }) p.values.push_back (s);
                 }
                 a.push_back (std::move (p));
             }

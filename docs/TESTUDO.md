@@ -1,4 +1,4 @@
-# Testudo (0.1.0)
+# Testudo (0.2.0)
 
 A wall of five shields for claps, toms and cymbals, struck by one to twelve hands, under a tortoise-shell roof that falls shut and cuts everything
 off. The fourth machine beside Deadfall, Caltrop and Springald. Each shield can be made of something else, so one window can hold a clap, three toms
@@ -8,7 +8,7 @@ and a crash. Nothing is sampled. Group `instruments`. Kit instrument (`SkInstrum
 ## Files
 - `Source/TestudoMachine.h`: the model (plain C++). `Shield`, and `Machine::strike / drop / hold / letGo / process`, with the yard in it.
 - `Source/TestudoDsp.h`: the kit engine: keys, takes, the step sequencer, speakers, the limiter, and `Trace` (the motion, for the window).
-- `Source/TestudoParams.h`: 46 parameters (seven for each shield, `at (shield, what)`, and eleven for the wall), 24 presets with their patterns
+- `Source/TestudoParams.h`: 49 parameters (seven for each shield, `at (shield, what)`, and fourteen for the wall), 30 presets with their patterns
   (`made`, `showOff`), help, `toPars` (the window's values in the model's units), `keyOf` (what each key plays).
 - `Source/TestudoRender.h`: offline takes and the WAV writer (24 bit; 5.1 and 7.1 with the speaker mask).
 - `Source/TestudoEditor.h/.cpp`: the window. `Source/TestudoSprites.h` (written by `art/pack.py`): where each picture is on the sheets.
@@ -37,6 +37,11 @@ No latency. Pitch bend is two semitones.
 - From 48 an octave for each shield, tuned from its C, the largest first (48 to 59 shield 5, 96 to 107 shield 1). Below 36: shield 5, tuned down.
 - The mod wheel and a foot pedal (CC 4) pull the roof down.
 Takes: New each hit, The same, Eight in turn, counted for each shield. Vary sets how much strength and spot differ. Lock random repeats them.
+
+## Swell (0.2.0)
+`Dsp::play / roll`. While a key is held, a shield is held in the window (`evPress`, `evRelease`) or a step is waiting for the next one, one hand after another strikes the
+same shield: Grows, Steady or Fades, over Swell time, Swell speed hands a second, never quite even. The hands come from their own dice, so a take repeats. The roof ends it.
+A step that also drops the roof does not swell. `evSwell` plays one whole swell and lets go: the render chip and the buttons use it.
 
 ## Steps
 The kit's step sequencer with a shield on each step (`Pattern::voices`): a step you switch on gets the shield struck last, the wheel over a step moves it

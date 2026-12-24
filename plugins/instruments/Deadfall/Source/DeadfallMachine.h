@@ -31,7 +31,7 @@ namespace dfl
     struct Pars
     {
         double decay = 0.5, drop = 12.0, settle = 0.03, stiff = 0.3, hard = 0.55, heft = 0.3;
-        double click = 0.5, frame = 0.3, rubble = 0.6, twang = 0.3, growl = 0.0, hold = 0.0, drive = 1.2;
+        double click = 0.5, frame = 0.3, rubble = 0.6, twang = 0.3, growl = 0.0, hold = 0.0, drive = 1.2, fold = 0.0, clip = 0.0;
         double floorAt = kFar;       // where the floor is, in x
         double beat = 0.577;         // seconds from the note to the landing
         double vary = 0.0;           // how much one hit differs from the next
@@ -336,7 +336,9 @@ namespace dfl
                          + 0.45 * (drop ? 4.0 : 1.0) * sg * floorMix[p.ground] + pk * pg + p.frame * 0.3 * fg + gr * 3.0 + 2.6 * gx + p.twang * 1.6 * cg + 0.6 * hm;
                 fmS += (fm - fmS) * 0.12; fmH += (fmS - fmH) * 0.004;
                 if (std::abs (fmS) + std::abs (fmH) > 1.0e-9) y += 0.34 * std::tanh (fmS - fmH);
+                if (p.fold > 0.0) { const double z = y * (0.6 + 6.4 * p.fold * p.fold); y += (0.95 * std::sin (kTau * 0.25 * z) - y) * std::min (1.0, p.fold * 5.0); }   // folded back on itself: the louder, the more folds
                 y = std::tanh (y * p.drive);
+                if (p.clip > 0.0) y += (std::clamp (y * (1.0 + 7.0 * p.clip * p.clip), -0.92, 0.92) - y) * std::min (1.0, p.clip * 8.0);                                // cut flat
                 lastY = y + resid; y = lastY; resid *= residC;
                 d0 += 0.45 * (y - d0); d1 += 0.45 * (d0 - d1);
                 side = 0.4 * (bodyMix[p.body] * sideB + pk * sideF) + gSide * 3.0;

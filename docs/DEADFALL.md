@@ -1,4 +1,4 @@
-# Deadfall (0.2.1)
+# Deadfall (0.3.0)
 
 A heavy weight on a spring makes tuned kicks, 808 lines, bells and big impacts. A hammer strikes it; magnets brake it, make it growl,
 or hold it up and drop it on the beat. Every sound is worked out from the motion the window shows, nothing is sampled. Group
@@ -8,7 +8,7 @@ decided; no licence is wired.
 ## Files
 - `Source/DeadfallMachine.h`: one voice of the model (plain C++). `Machine::strike / release / slideTo / grab / letGo / process`.
 - `Source/DeadfallDsp.h`: the kit engine: voices, takes, the spring echo, the yard, speakers, the limiter, and `Trace` (the motion, for the window).
-- `Source/DeadfallParams.h`: 32 parameters, 24 presets, help, and `toPars` (the window's values in the model's units).
+- `Source/DeadfallParams.h`: 35 parameters, 34 presets, help, and `toPars` (the window's values in the model's units).
 - `Source/DeadfallRender.h`: offline takes and the WAV writer (24 bit; 5.1 and 7.1 with the speaker mask).
 - `Source/DeadfallEditor.h/.cpp`: the window. `Source/DeadfallSprites.h` (written by `art/pack.py`): where each picture is on the sheets.
 - `Assets/deadfall_0..7.png`: the sheets (under 1 MB). `art/machine.py` models and renders the machine in Blender (`python3 -I machine.py <out>`,
@@ -26,6 +26,10 @@ The weight's position is stepped four times per sample at 44.1 and 48 kHz (twice
   bell and the drum skin follow the note; bone, glass, stone and the plate do not.
 - A weight that has landed is no longer pressed down after 0.1 s (the preview pressed for ever, which left a faint noise).
 - Notes above about F6 play an octave lower.
+
+## Fold, Clip, Low cut (0.3.0)
+- Fold and Clip sit either side of Drive in `DeadfallMachine.h`, for each voice, at the machine's raised rate: folded, then rounded, then cut flat at 0.92. At 0 they are left out, so older sounds do not change.
+- `LowCut` in `DeadfallDsp.h`: four poles on every speaker alike, before the limiter. The LFE Send goes through it as well.
 
 ## Playing
 One voice: the last key wins; with Glide, a key pressed over another slides there without a new hit. Four voices: the same key strikes the same
@@ -49,5 +53,5 @@ nothing is drawn at rest. Strobe picks real positions of the weight so that the 
 speed. The drawing speed on Windows (the kit's software renderer) has to be looked at in a host. No Light mode yet.
 
 ## Tests
-- `tests/deadfall_test.cpp` (parts: tune, land, random, takes, play, surround, cpu, steps, presets): `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Deadfall/Source ...`
+- `tests/deadfall_test.cpp` (parts: tune, land, edges, random, takes, play, surround, cpu, steps, presets): `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Deadfall/Source ...`
 - `tests/reference.sh`: 22 cases against `reference/engine.js`, sample by sample (needs node).

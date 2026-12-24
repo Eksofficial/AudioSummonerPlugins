@@ -37,7 +37,7 @@ namespace
         "The five dials on the left belong to the shields. Knobs says whether they turn all five or only the one you struck last. Hands goes from one to twelve. Spread to the right is a crowd that lands together; to the left the hands come in order and grow louder, for flams and rolls. The dials on the right are for the whole wall.\n\n"
         "The roof is the other half of the instrument. Tap it and it falls, and everything stops, the yard too. Pull it down and hold it, or let Shut drop it after each hit. The next hit throws it open.\n\n"
         "Keys 36 to 40 strike the shields from left to right. 41 drops the roof, 42 holds it shut, and 43 to 47 strike with one hand only. From key 48 up each shield has an octave of its own, the largest first. The mod wheel pulls the roof down.\n\n"
-        "The steps at the bottom play it as a pattern, in time with your project or from the Play button. A step you switch on gets the shield you struck last, and the slider under it is its strength. Shift-click a step to drop the roof there. The Edit menu has each preset's own pattern.\n\n"
+        "The steps at the bottom play it as a pattern, in time with your project or from the Play button. Swell keeps the hands going while a key is held, or until the next step: growing, steady or fading. A step you switch on gets the shield you struck last, and the slider under it is its strength. Shift-click a step to drop the roof there. The Edit menu has each preset's own pattern.\n\n"
         "Click the chip to render takes of the shield you struck last, then drag them into your project: stereo, 5.1 or 7.1.";
 
     juce::String num (int i) { return juce::String (i).paddedLeft ('0', 2); }
@@ -379,7 +379,7 @@ void TestudoStage::stageDown (juce::Point<float> lp, const juce::MouseEvent& e)
     }
     switch (held.kind)
     {
-        case shield:   ed.choose (held.index); strike (held.index, held.v); break;
+        case shield:   ed.choose (held.index); typed.postEvent (Dsp::evPress, (float) held.index, held.v, 0.0f); break;
         case hand:     ed.choose (held.index); handFrom = 0.0f; break;
         case roofPart: roofFrom = roof; break;
         default: break;
@@ -392,7 +392,7 @@ void TestudoStage::stageDrag (juce::Point<float> lp, const juce::MouseEvent&)
     const auto p = lp + kArea.getPosition().toFloat(), d = p - last; last = p; moved += std::abs (d.x) + std::abs (d.y);
     switch (held.kind)
     {
-        case shield: { const auto h = hitAt (p); if (h.kind == shield && h.index != held.index) { held = h; ed.choose (h.index); strike (h.index, h.v); } break; }
+        case shield: { const auto h = hitAt (p); if (h.kind == shield && h.index != held.index) { held = h; ed.choose (h.index); typed.postEvent (Dsp::evRelease); typed.postEvent (Dsp::evPress, (float) h.index, h.v, 0.0f); } break; }
         case hand:
             if (moved > 4.0f) { handFrom += (d.x - d.y) / 12.0f; const int by = (int) handFrom; if (by != 0) { handFrom -= (float) by; ed.turn (oHands, (float) by); } }
             break;
@@ -405,6 +405,7 @@ void TestudoStage::stageDrag (juce::Point<float> lp, const juce::MouseEvent&)
 void TestudoStage::stageUp (juce::Point<float>, const juce::MouseEvent&)
 {
     const auto was = held; held = {};
+    if (was.kind == shield) typed.postEvent (Dsp::evRelease);
     if (was.kind == hand) strike (was.index);
     if (was.kind == roofPart) typed.postEvent (moved > 4.0f ? Dsp::evLetGo : Dsp::evDrop);
 }
@@ -473,17 +474,29 @@ TestudoEditor::TestudoEditor (TestudoProcessor& p)
     spot->valueFn = [] (double v) { return v < 10.0 ? juce::String ("Middle") : v > 92.0 ? juce::String ("Edge") : juce::String (juce::roundToInt (v)) + " %"; };
     shut->valueFn = [] (double v) { const double t = shutSec (v * 0.01); return t <= 0.0 ? juce::String ("Never") : t < 1.0 ? juce::String (juce::roundToInt (t * 1000.0)) + " ms" : juce::String (t, 1) + " s"; };
 
-    wall = button ("Wall", [this] { next (oWall); }); with = button ("With", [this] { next (oWith); });
-    knobs = button ("Knobs", [this] { single = ! single; setOption ("oneShield", single ? 1 : 0); }); cast = button ("Cast lots", [this] { castLots(); });
-    wall->setTooltip (tst::help (oWall)); with->setTooltip (tst::help (oWith)); knobs->setTooltip ("What the dials on the left and the first two buttons work: all five shields, or only the one you struck last.");
+    auto names = [] (const char* const* n, int count) { juce::StringArray a; for (int i = 0; i < count; ++i) a.add (n[i]); return a; };
+    auto own = [this] (std::unique_ptr<sk::rite::Pick>& q, int what, const char* title, juce::StringArray list)
+    {
+        q = std::make_unique<sk::rite::Pick> (typed, title, list, [this, what] { return get (sel, what); }, [this, what] (int v) { pick (what, v); }); q->setTooltip (tst::help (what)); addAndMakeVisible (*q);
+        q->show = [this, what, list] (int v) { return single || same (what) ? list[v] : juce::String ("Mixed"); };
+    };
+    own (wall, oWall, "Wall", names (kWallNames, kNumWalls)); own (with, oWith, "With", names (kWithNames, kNumWith));
+    knobs = std::make_unique<sk::rite::Pick> (typed, "Knobs", juce::StringArray { "All five", "Shield 1", "Shield 2", "Shield 3", "Shield 4", "Shield 5" }, [this] { return single ? sel + 1 : 0; },
+                                              [this] (int i) { single = i > 0; setOption ("oneShield", single ? 1 : 0); if (i > 0) { choose (i - 1); stage.strike (i - 1); } relabel(); });
+    knobs->setTooltip ("What the dials on the left, Wall and With work: all five shields, or only one."); knobs->lit = true; addAndMakeVisible (*knobs);
+    swell = std::make_unique<sk::rite::Pick> (typed, pSwell, "Swell"); swell->setTooltip (tst::help (pSwell)); swell->lit = true; swell->onPick = [this] { relabel(); hearSwell(); }; addAndMakeVisible (*swell);
+    over = std::make_unique<sk::rite::Bar> (typed, pSwellTime, "Time"); over->setTooltip (tst::help (pSwellTime)); over->onRelease = [this] { hearSwell(); }; addAndMakeVisible (*over);
+    speed = std::make_unique<sk::rite::Bar> (typed, pSwellSpeed, "Speed"); speed->setTooltip (tst::help (pSwellSpeed)); speed->onRelease = [this] { hearSwell(); }; addAndMakeVisible (*speed);
+    for (int i : { pSwell, pSwellTime, pSwellSpeed }) claimMain (i);
+    cast = button ("Cast lots", [this] { castLots(); });
     cast->setTooltip ("A new wall: the shields, the hands and the knobs, drawn by lot and kept musical. The pattern stays. Undo brings the last one back.");
 
     for (int i : { pYardTime, pWidth }) setting (i);
-    takesB = settingButton ("", [this] { const int n = option ("renderTakes", 8); setOption ("renderTakes", n == 1 ? 4 : n == 4 ? 8 : n == 8 ? 16 : 1); });
-    formatB = settingButton ("", [this] { setOption ("renderFormat", (option ("renderFormat", 0) + 1) % 4); });
+    takesB = settingButton ("", [this] { const int n = option ("renderTakes", 8); sk::rite::openList (*takesB, { "1 take", "4 takes", "8 takes", "16 takes" }, n == 1 ? 0 : n == 4 ? 1 : n == 8 ? 2 : 3, [this] (int i) { static const int k[4] = { 1, 4, 8, 16 }; setOption ("renderTakes", k[i & 3]); }); });
+    formatB = settingButton ("", [this] { sk::rite::openList (*formatB, { "The track's own", "Stereo", "5.1", "7.1" }, option ("renderFormat", 0), [this] (int i) { setOption ("renderFormat", i); }); });
     takesB->setTooltip ("How many takes the chip renders: 1, 4, 8 or 16."); formatB->setTooltip ("What the takes are rendered in: the track's own format, stereo, 5.1 or 7.1.");
     for (int i : { pVelocity, pTakes, pVary, pVolume }) setting (i);
-    setting (p.lfeParam(), "LFE send"); outputSettings();
+    setting (p.lfeParam(), "LFE send"); outputSettings(); listChoices();
 
     addAndMakeVisible (strip); strip.markName = "Roof"; strip.voiceName = "Shield"; strip.pen = sel; strip.onPen = [this] (int i) { choose (i); stage.strike (i); };
     strip.ownPattern = [this] { showOff (typed.engineForUi().pattern(), juce::jlimit (0, kNumPresets - 1, typed.getPresetIndex())); };
@@ -515,6 +528,11 @@ void TestudoEditor::resized()
     Editor::resized();
     strip.setBounds (18, kStripY, W - 36, sk::steps::Strip::kHeight);
     stage.setBounds (TestudoStage::kArea); runes.setBounds (getLocalBounds());
+    if (cast != nullptr && speed != nullptr)
+    {
+        const int y1 = stageRect.getBottom() + 10, y2 = y1 + 41; auto at = [y1] (int i) { return juce::Rectangle<int> (18 + i * 133, y1, 125, 36); }; auto third = [y2] (int i) { return juce::Rectangle<int> (18 + (i * 532) / 3, y2, 169, 28); };
+        wall->setBounds (at (0)); with->setBounds (at (1)); knobs->setBounds (at (2)); cast->setBounds (at (3)); swell->setBounds (third (0)); over->setBounds (third (1)); speed->setBounds (third (2));
+    }
     chip.setBounds (W - 18 - 186, H - 76, 186, 28);
 }
 
@@ -555,9 +573,10 @@ void TestudoEditor::follow (int s, int what, int phase)
     }
 }
 
-void TestudoEditor::next (int what)
+void TestudoEditor::hearSwell() { typed.postEvent (typed.getParam (pSwell) > 0.5f ? Dsp::evSwell : Dsp::evStrike, (float) sel, 1.0f, 0.0f); }
+
+void TestudoEditor::pick (int what, int v)
 {
-    const int n = what == oWall ? (int) kNumWalls : (int) kNumWith, v = (get (sel, what) + 1) % n;
     for (int i = 0; i < kShields; ++i)
     {
         if (single && i != sel) continue;
@@ -573,10 +592,9 @@ void TestudoEditor::next (int what)
 
 void TestudoEditor::relabel()
 {
-    auto word = [this] (int what, const char* const* names, int n) { return single || same (what) ? juce::String (names[juce::jlimit (0, n - 1, get (sel, what))]) : juce::String ("Mixed"); };
-    if (wall != nullptr)  wall->setButtonText ("Wall: " + word (oWall, kWallNames, kNumWalls));
-    if (with != nullptr)  with->setButtonText ("With: " + word (oWith, kWithNames, kNumWith));
-    if (knobs != nullptr) { knobs->setButtonText (single ? "Knobs: " + juce::String (sel + 1) : juce::String ("Knobs: all")); knobs->setToggleState (single, juce::dontSendNotification); }
+    for (auto* q : { wall.get(), with.get(), knobs.get(), swell.get() }) if (q != nullptr) q->poll();
+    if (wall != nullptr) { const bool m = ! single && (! same (oWall) || ! same (oWith)); if (m || mixed) { wall->repaint(); with->repaint(); } mixed = m; }      // (the other shields can change under the same name)
+    for (auto* q : { over.get(), speed.get() }) if (q != nullptr) { q->poll(); const bool on = typed.getParam (pSwell) > 0.5f; if (q->isEnabled() != on) { q->setEnabled (on); q->repaint(); } }
     for (int s = 0; s < kShields; ++s)
         for (int w = oHands; w < kNumOne; ++w)
             if (auto* d = dials[(size_t) s][(size_t) w]) { if (d->isVisible() != (s == sel)) d->setVisible (s == sel); const float a = (w == oSpread && get (s, oHands) < 2) || (w == oBend && get (s, oWall) == palms) ? 0.4f : 1.0f; if (! juce::exactlyEqual (d->getAlpha(), a)) d->setAlpha (a); }

@@ -37,7 +37,7 @@ namespace tst
     {
     public:
         // events from the window (SkProcessor::postEvent): evStrike (shield, velocity 0..1, 1 = one hand only), evDrop, evHold (how open), evLetGo, evPanic
-        enum Event { evStrike = 1, evDrop, evHold, evLetGo, evPanic };
+        enum Event { evStrike = 1, evDrop, evHold, evLetGo, evPanic, evPress, evRelease, evSwell };   // evPress and evRelease (shield, velocity): a held shield; evSwell: one whole swell, let go by itself
         struct View { int shield = 0, awake = 0, format = 0; float reduction = 1.0f, bpm = 120.0f; };
 
         Dsp() { preparePattern (steps); }
@@ -53,7 +53,7 @@ namespace tst
         }
         void reset()
         {
-            machine_.reset(); player.reset(); env = sub1 = sub2 = 0.0; hopN = 0; for (auto& c : count) c = 0; snap = true; bend = 0.0; for (auto& k : keyTune) k = 0.0; redHold = 1.0; heldKey = -1; nHands = 0;
+            machine_.reset(); player.reset(); env = sub1 = sub2 = 0.0; hopN = 0; for (auto& c : count) c = 0; snap = true; bend = 0.0; for (auto& k : keyTune) k = 0.0; redHold = 1.0; heldKey = -1; nHands = 0; stopRolls();
         }
         void regenerate (unsigned int s) { seed = s ? s : 0x9e3779b9u; for (auto& c : count) c = 0; }
         void setOutput (sk::OutMode m, double lfeSend) { format = m == sk::OutMode::surround71 ? 2 : m == sk::OutMode::surround51 ? 1 : 0; lfe = std::clamp (lfeSend, 0.0, 1.0); machine_.setSurround (format != 0); }
@@ -67,7 +67,7 @@ namespace tst
 
         void setParams (const float* v)
         {
-            live = toPars (v); send(); velSens = v[pVelocity] / 100.0; takes = (int) std::lround (v[pTakes]); tGain = 0.9 * std::pow (10.0, v[pVolume] / 20.0); if (snap) { gGain = tGain; snap = false; }
+            live = toPars (v); send(); swell = (int) std::lround (v[pSwell]); swellTime = std::max (0.05, (double) v[pSwellTime]); swellGap = 1.0 / std::max (1.0, (double) v[pSwellSpeed]); velSens = v[pVelocity] / 100.0; takes = (int) std::lround (v[pTakes]); tGain = 0.9 * std::pow (10.0, v[pVolume] / 20.0); if (snap) { gGain = tGain; snap = false; }
         }
 
         void midiEvent (int type, int, int d1, int d2)
@@ -78,13 +78,13 @@ namespace tst
                     if (d2 > 0)
                     {
                         const auto k = keyOf (d1);
-                        if (k.kind == keyRoofFalls) machine_.drop(); else if (k.kind == keyRoofHeld) { heldKey = d1; machine_.hold (0.0); }
-                        else { keyTune[k.shield] = k.tune; hit (k.shield, 1.0 - velSens * (1.0 - d2 / 127.0), k.kind == keyOneHand); }
+                        if (k.kind == keyRoofFalls) { stopRolls(); machine_.drop(); } else if (k.kind == keyRoofHeld) { heldKey = d1; machine_.hold (0.0); }
+                        else { keyTune[k.shield] = k.tune; play (k.shield, 1.0 - velSens * (1.0 - d2 / 127.0), k.kind == keyOneHand, d1, 1.0e9); }
                         break;
                     }
                     [[fallthrough]];
-                case 2: if (d1 == heldKey) { heldKey = -1; machine_.letGo(); } break;
-                case 3: if (heldKey >= 0) { heldKey = -1; machine_.letGo(); } break;
+                case 2: for (auto& r : rolls) if (r.key == d1) r.key = kNone; if (d1 == heldKey) { heldKey = -1; machine_.letGo(); } break;
+                case 3: stopRolls(); if (heldKey >= 0) { heldKey = -1; machine_.letGo(); } break;
                 case 4: if (d1 == 1 || d1 == 4) { if (d2 > 0) machine_.hold (1.0 - d2 / 127.0); else machine_.letGo(); } break;
                 case 5: bend = (d1 - 8192) / 8192.0 * 2.0; send(); break;
                 default: break;
@@ -94,19 +94,23 @@ namespace tst
         {
             switch (type)
             {
-                case evStrike: if (nHands < 16) hands[nHands++] = { std::clamp ((int) a, 0, kShields - 1), std::isfinite (b) ? std::clamp ((double) b, 0.02, 1.0) : 1.0, c > 0.5f }; break;   // (played with the next sample: the block's own settings come after its events)
-                case evDrop:   machine_.drop(); break;
+                case evPress: case evRelease: case evSwell:
+                case evStrike: if (nHands < 16) hands[nHands++] = { type, std::clamp ((int) a, 0, kShields - 1), std::isfinite (b) ? std::clamp ((double) b, 0.02, 1.0) : 1.0, c > 0.5f }; break;   // (played with the next sample: the block's own settings come after its events)
+                case evDrop:   stopRolls(); machine_.drop(); break;
                 case evHold:   if (std::isfinite (a)) machine_.hold (a); break;
                 case evLetGo:  machine_.letGo(); break;
-                case evPanic:  machine_.reset(); send(); break;
+                case evPanic:  stopRolls(); machine_.reset(); send(); break;
                 default: break;
             }
         }
 
         inline void process (double, double, double* out)
         {
-            if (nHands > 0) { for (int i = 0; i < nHands; ++i) { const auto q = hands[i]; keyTune[q.shield] = 0.0; hit (q.shield, q.vel, q.one); } nHands = 0; }
+            if (nHands > 0) { for (int i = 0; i < nHands; ++i) { const auto q = hands[i];
+                if (q.type == evRelease) { for (auto& r : rolls) if (r.key == kHand) r.key = kNone; continue; }
+                keyTune[q.shield] = 0.0; if (q.type == evStrike) hit (q.shield, q.vel, q.one); else play (q.shield, q.vel, q.one, kHand, q.type == evSwell ? swellTime + 0.02 : 1.0e9); } nHands = 0; }
             player.tick (steps, [this] (const sk::steps::Hit& h) { step (h); }, [] (int) {});
+            if (rolling) roll();
             const Frame f = machine_.process();
             for (int e = 0; e < machine_.nEv; ++e) trace.event (machine_.ev[e]);
             machine_.nEv = 0; gGain += (tGain - gGain) * smooth;
@@ -132,8 +136,8 @@ namespace tst
 
         void fillView (View& v) { v.shield = lastShield; v.awake = machine_.isAwake() ? 1 : 0; v.format = format; v.reduction = (float) redHold; redHold = 1.0; v.bpm = (float) bpm; }
 
-        bool sounding() const { return nHands > 0 || machine_.isAwake(); }
-        bool pending() const { return nHands > 0 || machine_.pending(); }        // is a hand still to come?
+        bool sounding() const { return nHands > 0 || rolling || machine_.isAwake(); }
+        bool pending() const { return nHands > 0 || rolling || machine_.pending(); }        // is a hand still to come?
         void skipTakes (int k) { for (auto& c : count) c = (std::uint32_t) std::max (0, k); }
         const Trace& motionTrace() const { return trace; }
         const Machine& machine() const { return machine_; }        // (tests)
@@ -149,11 +153,36 @@ namespace tst
         // a step: the roof falls first, then the hand lands and opens it again. With nothing else to shut it, it falls once more just after the hit
         void step (const sk::steps::Hit& h)
         {
-            if (h.mark) machine_.drop();
-            if (h.on) { const auto k = keyOf (h.note); keyTune[k.shield] = 0.0; hit (k.shield, 1.0 - velSens * (1.0 - h.velocity / 127.0), false); if (h.mark && shutSec (live.shut) <= 0.0) machine_.drop (0.11); }
+            for (auto& r : rolls) if (r.key == kStep) r.key = kNone;
+            if (h.mark) { stopRolls(); machine_.drop(); }
+            if (h.on) { const auto k = keyOf (h.note); keyTune[k.shield] = 0.0; const double vel = 1.0 - velSens * (1.0 - h.velocity / 127.0); if (h.mark) hit (k.shield, vel, false); else play (k.shield, vel, false, kStep, 1.0e9); if (h.mark && shutSec (live.shut) <= 0.0) machine_.drop (0.11); }
         }
 
-        struct Hand { int shield; double vel; bool one; } hands[16] {}; int nHands = 0;   // what the window did since the last block
+        // ---- the swell: a held shield goes on being struck, one hand at a time
+        static constexpr int kNone = -1, kHand = -2, kStep = -3;
+        struct Roll { int key = kNone; double t = 0.0, next = 0.0, vel = 1.0, life = 0.0; } rolls[kShields]; bool rolling = false; Rng dice { 1u };
+        int swell = 0; double swellTime = 1.5, swellGap = 0.0625;
+        void stopRolls() { for (auto& r : rolls) r.key = kNone; rolling = false; }
+        double strengthAt (double t) const { const double u = std::min (1.0, t / swellTime); return swell == 1 ? 0.1 + 0.9 * std::pow (u, 1.5) : swell == 2 ? 0.75 : 1.0 - 0.92 * u; }
+        void play (int shield, double vel, bool one, int key, double life)
+        {
+            if (swell == 0) { hit (shield, vel, one); return; }
+            hit (shield, std::max (0.02, vel * strengthAt (0.0)), one || swell != 3);        // (a fading one starts with all its hands)
+            dice = Rng ((count[shield] + 1u) * 7919u + (std::uint32_t) shield * 131u + seed); rolls[shield] = { key, 0.0, gap(), vel, life }; rolling = true;
+        }
+        double gap() { return swellGap * (0.88 + 0.24 * dice()); }                             // (hands are never quite even)
+        void roll()
+        {
+            rolling = false; const double dt = 1.0 / rate; const bool run = player.isRunning();
+            for (int i = 0; i < kShields; ++i)
+            {
+                auto& r = rolls[i]; if (r.key == kNone) continue;
+                r.t += dt; if (swell == 0 || r.t > r.life || (r.key == kStep && ! run) || (swell == 3 && r.t > swellTime)) { r.key = kNone; continue; }
+                rolling = true; if (r.t >= r.next) { r.next += gap(); machine_.strike (i, std::clamp (r.vel * strengthAt (r.t) * (0.9 + 0.2 * dice()), 0.02, 1.0), true); }
+            }
+        }
+
+        struct Hand { int type, shield; double vel; bool one; } hands[16] {}; int nHands = 0;   // what the window did since the last block
         Machine machine_; Pars live; Trace trace; mutable sk::steps::Pattern steps; sk::steps::Player player;
         double rate = 48000.0, bpm = 120.0, velSens = 0.8, bend = 0.0, lfe = 0.3, keyTune[kShields] {};
         double tGain = 0.9, gGain = 0.9, smooth = 0.01, limC = 0.9997, env = 0.0, redHold = 1.0, subC = 0.01, sub1 = 0.0, sub2 = 0.0;

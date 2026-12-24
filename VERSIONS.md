@@ -120,10 +120,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.1.1 |
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
-| | | Deadfall | 0.2.1 |
+| | | Deadfall | 0.3.0 |
 | | | Caltrop | 0.2.0 |
 | | | Springald | 0.2.0 |
-| | | Testudo | 0.1.0 |
+| | | Testudo | 0.2.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -148,6 +148,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Known limits: with 16 notes held, most presets reach the CPU limit (75 % of a core), and Cabal then thins partials, unison and at last the quietest notes. Four notes stay under 65 % (2.3 GHz server core).
   Cross has no Swap, step rows cannot be dragged out as MIDI, and rooms and meters in SURROUND keep a plainer drawing.
 - The shared kit gained two switches that only Cabal uses (restart in place, aftertouch). Other plugins are unchanged.
+
+### Testudo 0.2.0 (2026-12-24): lists and a swell
+- Wall, With and Knobs open a drop-down list; Knobs can now pick a shield by name. The choices in the settings, Takes and Files open lists too.
+- New: Swell. While a key or a shield in the window is held, the hands go on, growing, steady or fading, with a time (0.2 to 8 s) and a speed (4 to 40 a second). A step swells until the next step. Dropping the roof ends it. Rendered takes hold one whole swell.
+- 6 new presets (30 now). The 24 old presets sound the same to the last bit, and old sessions open the same.
+
+### Deadfall 0.3.0 (2026-12-24): lists, Fold, Clip and a low cut
+- Hang, Over, Fall and Growl open a drop-down list, also from the crown and the ring magnet. The wheel over a button still steps. The choices in the settings, Takes, Files and Watch open lists too.
+- New under the buttons: Fold (a wavefolder), Clip (a hard clip beside the soft Drive) and Low cut (24 dB an octave, off to 150 Hz; at 30 Hz the note keeps its level).
+- 10 new presets (34 now). The 24 old presets sound the same to the last bit, and old sessions open the same.
 
 ### Springald 0.2.0 (2026-12-24): lists, circuits, wavetables, an envelope and an attack
 - String, Chord and Lands open a drop-down list with a tick at the choice in use, also from the quivers and the target's frame. The wheel over a button still steps, Alt-click goes back to the default. The choices in the settings open lists too.

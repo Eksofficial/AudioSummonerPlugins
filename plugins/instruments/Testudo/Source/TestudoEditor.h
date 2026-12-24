@@ -5,6 +5,7 @@
 #include "TestudoSprites.h"
 #include "SkRender.h"
 #include "SkRite.h"
+#include "SkRitePick.h"
 #include "SkStepsUI.h"
 #include <array>
 #include <atomic>
@@ -114,7 +115,7 @@ public:
     ~TestudoEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
-    static constexpr int kHeight = 712, kStripY = 545;          // the usual window with the step sequencer under the buttons
+    static constexpr int kHeight = 745, kStripY = 578;          // the usual window with a second row under the buttons, then the step sequencer
     void castLots();
     void choose (int shield);                                  // the shield the dials on the left and the next step belong to
     int  chosen() const { return sel; }
@@ -146,7 +147,8 @@ private:
     void status (juce::String&) override;
     void footer (juce::String& left, juce::String& right) override;
     void relabel();
-    void next (int what);                                      // the next wall or striker, for one shield or for all
+    void pick (int what, int v);                               // a wall or a striker, for one shield or for all
+    void hearSwell();
     void setOne (int shield, int what, float v) { typed.setParamFromUi (tst::at (shield, what), v); }
     int  get (int shield, int what) const { return juce::roundToInt (typed.getParam (tst::at (shield, what))); }
     bool same (int what) const { for (int i = 1; i < tst::kShields; ++i) if (get (i, what) != get (0, what)) return false; return true; }
@@ -161,7 +163,9 @@ private:
     TestudoStage stage;
     sk::steps::Strip strip;
     TakeChip chip;
-    sk::rite::RiteButton *wall = nullptr, *with = nullptr, *knobs = nullptr, *cast = nullptr, *takesB = nullptr, *formatB = nullptr;
+    std::unique_ptr<sk::rite::Pick> wall, with, knobs, swell;
+    std::unique_ptr<sk::rite::Bar> over, speed; bool mixed = false;
+    sk::rite::RiteButton *cast = nullptr, *takesB = nullptr, *formatB = nullptr;
     std::array<std::array<sk::rite::Node*, tst::kNumOne>, tst::kShields> dials {};   // (the wall and the striker have buttons, not dials)
     int sel = 0; bool single = false, following = false; std::array<float, tst::kShields> start {};
     std::shared_ptr<Out> out = std::make_shared<Out>();

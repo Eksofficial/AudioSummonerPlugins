@@ -29,7 +29,7 @@ namespace tst::render
         auto d = std::make_unique<Dsp>();
         d->prepare (j.sr); d->regenerate (j.seed); d->skipTakes (k); d->setTransport (j.bpm, 0.0, false);
         d->setOutput (j.format == 2 ? sk::OutMode::surround71 : j.format == 1 ? sk::OutMode::surround51 : sk::OutMode::stereo, j.lfe);
-        d->setParams (j.params.data()); d->event (Dsp::evStrike, (float) j.shield, (float) j.vel, 0.0f);
+        d->setParams (j.params.data()); d->event (j.params[(size_t) pSwell] > 0.5f ? Dsp::evSwell : Dsp::evStrike, (float) j.shield, (float) j.vel, 0.0f);
         const int nc = channelsOf (j.format); int map[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
         if (j.format == 2) { map[4] = 6; map[5] = 7; map[6] = 4; map[7] = 5; }
         const long maxN = (long) (j.maxSec * j.sr), quietN = (long) (0.5 * j.sr), minN = (long) (0.3 * j.sr);

@@ -49,6 +49,30 @@ namespace dfl
         double k1 = 0.42, k2 = 0.016;
     };
 
+    // the low cut: 24 dB an octave on every speaker alike, glides when it is moved, and is left out altogether at the bottom of its dial
+    struct LowCut
+    {
+        double sr = 48000.0, ease = 0.001, at = 0.0, want = 0.0, fade = 0.0, g = 0.0, z[8][4] {}; unsigned turn = 0;
+        void prepare (double r) { sr = r; ease = 1.0 - std::exp (-1.0 / (0.012 * sr)); reset(); }
+        void reset() { for (auto& c : z) for (auto& q : c) q = 0.0; at = want; fade = want > 0.0 ? 1.0 : 0.0; tune(); }
+        void set (double hz) { want = hz < 15.5 ? 0.0 : hz; }
+        void tune() { g = std::tan (kTau * 0.5 * std::max (5.0, at) / sr); }
+        inline void process (double* o)
+        {
+            if (want <= 0.0 && fade <= 0.0) return;
+            if (at <= 0.0) { at = want; tune(); }
+            fade += ((want > 0.0 ? 1.0 : 0.0) - fade) * ease; if (want > 0.0) at += (want - at) * ease; if ((++turn & 15) == 0) tune();
+            if (want <= 0.0 && fade < 1.0e-4) { fade = at = 0.0; for (auto& c : z) for (auto& q : c) q = 0.0; return; }
+            static constexpr double k[2] = { 1.847759, 0.765367 };
+            for (int c = 0; c < 8; ++c)
+            {
+                double x = o[c]; for (int s = 0; s < 2; ++s) { double* q = z[c] + s * 2; const double hi = (x - (g + k[s]) * q[0] - q[1]) / (1.0 + g * (g + k[s])), bp = g * hi + q[0], lp = g * bp + q[1]; q[0] = g * hi + bp; q[1] = g * bp + lp; x = hi; }
+                if (std::abs (z[c][0]) + std::abs (z[c][1]) + std::abs (z[c][2]) + std::abs (z[c][3]) < 1.0e-14) for (auto& q : { 0, 1, 2, 3 }) z[c][q] = 0.0;
+                o[c] += (x - o[c]) * fade;
+            }
+        }
+    };
+
     // a small open-air tail: six damped feedback lines, read with four sign patterns so that every speaker hears its own
     struct Yard
     {
@@ -123,7 +147,7 @@ namespace dfl
         {
             rate = sr > 0.0 ? sr : 48000.0;
             for (auto& m : voice) m.prepare (rate);
-            echo.prepare (rate); yard.prepare (rate); player.prepare (rate);
+            echo.prepare (rate); yard.prepare (rate); cut.prepare (rate); player.prepare (rate);
             smooth = 1.0 - std::exp (-1.0 / (0.008 * rate)); limC = std::pow (0.9997, 48000.0 / rate); subC = 1.0 - std::exp (-kTau * 90.0 / rate);
             hop = std::max (1, (int) std::lround (rate / kStepRate));
             reset();
@@ -131,7 +155,7 @@ namespace dfl
         void reset()
         {
             for (auto& m : voice) m.reset();
-            echo.reset(); yard.reset(); pool.reset(); player.reset(); nWait = 0; nHeld = 0; shown = 0; env = 0.0; sub1 = sub2 = 0.0; hopN = 0; hopPk = 0.0f; count = 0; snap = true; bend = 0.0; redHold = 1.0;
+            echo.reset(); yard.reset(); cut.reset(); pool.reset(); player.reset(); nWait = 0; nHeld = 0; shown = 0; env = 0.0; sub1 = sub2 = 0.0; hopN = 0; hopPk = 0.0f; count = 0; snap = true; bend = 0.0; redHold = 1.0;
         }
         void regenerate (unsigned int s) { seed = s ? s : 0x9e3779b9u; count = 0; }
         void setOutput (sk::OutMode m, double lfeSend) { format = m == sk::OutMode::surround71 ? 2 : m == sk::OutMode::surround51 ? 1 : 0; lfe = std::clamp (lfeSend, 0.0, 1.0); }
@@ -157,7 +181,8 @@ namespace dfl
             tEcho = v[pEcho] / 100.0; tYard = v[pYard] / 100.0; tWidth = v[pWidth] / 100.0; tGain = 0.8 * std::pow (10.0, v[pVolume] / 20.0);
             yard.setLength (v[pYardTime]);
             for (auto& m : voice) m.setGlide (glide);
-            if (snap) { gEcho = tEcho; gYard = tYard; gWidth = tWidth; gGain = tGain; snap = false; }
+            cut.set (v[pLowCut]);
+            if (snap) { cut.reset(); gEcho = tEcho; gYard = tYard; gWidth = tWidth; gGain = tGain; snap = false; }
         }
 
         void midiEvent (int type, int, int d1, int d2)
@@ -224,6 +249,7 @@ namespace dfl
                 if (format == 1) { o[4] = back * y4[2] + 0.7 * r - e; o[5] = back * y4[3] - 0.5 * r + e; }
                 else { o[4] = back * 0.8 * y4[2] + 0.6 * r - e; o[5] = back * 0.8 * y4[3] - 0.45 * r + e; o[6] = back * 0.7 * (y4[1] + y4[3]) - 0.4 * r; o[7] = back * 0.7 * (y4[1] - y4[3]) + 0.5 * r; }
             }
+            cut.process (o);
             // the preview's limiter, linked over every speaker: it catches a peak on its own sample, so nothing is delayed
             double pk = 0.0; for (auto& q : o) { q *= gGain; pk = std::max (pk, std::abs (q)); }
             env = std::max (pk, env * limC); const double red = 1.0 / std::max (1.0, env / 0.95); redHold = std::min (redHold, red);
@@ -300,7 +326,7 @@ namespace dfl
 
         Machine voice[kVoices]; Pars own[kVoices], live; int noteOf[kVoices] = { 31, 31, 31, 31 };
         sk::inst::VoicePool<kVoices> pool; int heldKeys[16] {}, nHeld = 0, shown = 0;
-        SpringEcho echo; Yard yard; Trace trace;
+        SpringEcho echo; Yard yard; LowCut cut; Trace trace;
         static constexpr int kWait = 32; struct Waiting { int type; float a, b; } wait[kWait] {}; int nWait = 0;
         mutable sk::steps::Pattern steps; sk::steps::Player player; double landIn = -1.0;
         double rate = 48000.0, bpm = 120.0, glide = 0.0, velSens = 0.8, tune = 0.0, bend = 0.0, lfe = 0.3;
