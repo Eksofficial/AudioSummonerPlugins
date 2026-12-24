@@ -25,6 +25,7 @@ The pause commit holds three unfinished jobs. The engine headers compile togethe
 | Presets, first 80 (impacts, whooshes, creatures, machines, weapons, 6 interface) | done, presets_test has no flags | least sure: Pressure Burst, Thunder Step, Wet Blow, Coffin Lid, Blade Pass, Tide Mill, Small Devil, Hungry Door, Bone Launcher, Ember Drake; the format is explained at the top of `ConclavePresets.h` |
 | Presets, second 80 | started 2026-12-24 | magic, ambiences, risers and falls, textures, 6 interface, drones, pads, basses, keys and plucks |
 | Living displays (`ConclaveLight.*`) | step one started 2026-12-24: SPIRITS and TIES | the owner found the displays flat and sent references; show step one, then do CRYPT, FORCES, RITES, GRIMOIRE |
+| Owner's note on the presets | "a lot of the presets are missing an analog feel" | second 80: being made with it; then revise the first 80 (41 % of their layers are Legion, Drift is used in 3 lines) and fix what the engine itself lacks |
 | For the final QA | matrix routes to the settings of Random and Steps do nothing; Drive's match level is off on peaky sounds; preset descriptions are not shown on any page; 16-note CPU | |
 `window-build/` holds the scripts that build and draw the window; their paths point at the old scratch folder.
 The owner trusts our judgment on layout, and wants pictures of the fixes. Then: the eleventh engine, Similar, Cross, Randomise, variation sets, slicing controls, surround, Conclave FX, presets, QA, manual.
