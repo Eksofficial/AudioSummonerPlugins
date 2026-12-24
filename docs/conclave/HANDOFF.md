@@ -4,6 +4,10 @@ Contract: `docs/CONCLAVE.md` (wins). Brief: `BRIEF.txt`. Coordinates: `COORDS.tx
 (000 main, 001 other tabs, 002 light, 003 engine picker, 004 SPIRITS tabs, 005 shared bar, 006-008 TIES, 009-011 CRYPT, 012-013 filter picker,
 014-015 FORCES, 016-018 RITES, 019-021 GRIMOIRE, 022-024 the ten engines, 025-026 panels and states).
 
+## Decided on 2026-12-24
+- The name is Cabal, and Cabal FX. Still to do, in one commit once no helper is editing: folders, targets, classes, plugin codes, state tags, user folders, docs. Nothing was released, so no old name has to load.
+- The waterphone is settled (`docs/CONCLAVE.md`). Caltrop, Springald and Testudo went into a build of their own; Springald and Testudo built, Caltrop is being fixed in another chat. The last build is for Cabal and Cabal FX only, plus whatever is new and never built by then.
+
 ## How to work (the owner, 2026-12-23: the full 1.0, nothing cut, but more efficient)
 - One helper at a time, a fresh one for each job, ended when the job is done. Do not resume the long-running helpers from the first day. A helper whose history
   gets long writes a short handover here and a new one goes on.
