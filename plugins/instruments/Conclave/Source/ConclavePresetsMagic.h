@@ -214,7 +214,7 @@ macro Name: Name.level by 8, Chant.level by -10, Below.level by -10, Name.delay 
 macro Chalk: Chalk.level by 13
 macro Chorus: Chant.level by 8, Chant.Count to 8
 macro Beast: Arrival.level by 6, Arrival.octave to -3, f1.mix to 100
-macro Floor: Floor.level by 9, Floor.Size to -24, Floor.Decay to 9
+macro Floor: Floor.level by 7.5, Floor.Size to -24, Floor.Decay to 9
 macro Small thing: Arrival.octave to 0, Floor.Size to 4, Chant.octave to 0
 macro Haste: Chalk.decay to 0.09, Chalk.attack to 0.02, Chalk.level by 10
 macro Under stone: Reverb.mix to 60, Reverb.decay to 12, f1.cutoff to 170

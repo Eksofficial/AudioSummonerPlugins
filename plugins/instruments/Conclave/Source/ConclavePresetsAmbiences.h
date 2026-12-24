@@ -41,8 +41,8 @@ fx EQ: High shelf 9833 -4.2 0.7
 macro Current: Lake.level by 6, f1.reso to 60, lfo 1.rate to 0.4
 macro Tolling: Rope.decay to 1.3, Great.level by 5
 macro Surface: f1.cutoff to 4200
-macro Shoal: Bubbles.level by 18, Bubbles.Density to 70
-macro Chimes: Small.level by 9, Fish.decay to 0.7
+macro Shoal: Bubbles.level by 13, Bubbles.Density to 70
+macro Chimes: Small.level by 7.5, Fish.decay to 0.7
 macro Abyss: Great.octave to -2, Small.octave to -1, f1.cutoff to 240
 macro Bent: Great.Stretch to -40, Small.Stretch to 35
 macro Silt: Great.level by -18, Small.level by -14

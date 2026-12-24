@@ -6,7 +6,7 @@ namespace cnc::factory
 R"(Amber Strings
 The string machine in the corner of a studio that closed in winter. Wide chords; the wheel opens it.
 pad, strings, warm, vintage, analog
-main -5.7
+main -4.8
 layer Ensemble: Idol, Shape 1 2, Level 1 75, Tune 1 -0.04, Shape 2 2, Level 2 75, Tune 2 0.05, Noise 2, Colour 1.2, Drift 8, mix 0, level -5.5, drive 5, amp 0.55 1 100 1.2, voices 2, detune 7, to f1
 layer Violas: Idol, Shape 1 2.6, Level 1 70, Width 1 35, Shape 2 2, Level 2 50, Tune 1 -0.04, Tune 2 0.04, Drift 8, mix -3, level -4.2, octave -1, amp 0.7 1 100 1.3, to f1, pan -20
 layer Rosin: Strings / Bowed / Gut, Speed 24, Force 35, Rosin 70, Body mix 80, mix -4, level -4.0, amp 0.5 1 100 1, to f2, pan 25
@@ -17,12 +17,12 @@ lfo 2: Sine, rate 5.4, rise 1.5
 lfo 3: Sine, rate 0.071
 route lfo 1 > Ensemble.Width 1 14, both
 route lfo 1 > Violas.Width 1 22, both
-route lfo 2 > Ensemble.fine 3, both
+route lfo 2 > Ensemble.fine 1.5, both
 route lfo 3 > f1.cutoff 7, both
 route lfo 3 > Rosin.level 9, both
 random 1: rate 0.9, smooth 70, seed 151
 random 2: rate 0.37, smooth 60, seed 152
-route random 1 > Ensemble.fine 2, both
+route random 1 > Ensemble.fine 1, both
 route random 1 > Violas.level 5, both
 route random 2 > f1.cutoff 5, both
 route random 2 > Ensemble.attack 6, both
@@ -33,10 +33,10 @@ route env 2 > f1.cutoff 11
 filter 1: OTA low-pass 24, cutoff 780, reso 12, drive 8, key follow 60
 filter 2: State low-pass, cutoff 3400, reso 5, drive 3
 set filter routing Parallel
-fx Chorus: Ensemble, voices 6, rate 0.55, depth 3.2, mix 42
+fx Chorus: Ensemble, voices 6, rate 0.55, depth 2.2, mix 32
 fx Reverb: Plate, size 34, decay 2.6, mix 20
 hold 6
-set Drift 16, Analog 24, Voice spread 18
+set Drift 9, Analog 18, Voice spread 18
 fx Drive: Tape, amount 5.0, bias 33
 fx EQ: Low cut 22 0 0.7, High shelf 10000 -4.6 0.7
 macro Rosin: Rosin.level by 12, Rosin.Force to 70
@@ -95,7 +95,7 @@ macro Transept: Reverb.mix to 65, Reverb.decay to 11
 R"(Faded Postcard
 A holiday nobody remembers properly: soft keys, soft brass, sun damage. The wheel adds wobble.
 pad, lo-fi, nostalgic, soft, tape
-main -2.7
+main -4.0
 layer Tine: Flame / Algorithm 5, Level 1 85, Level 2 22, Ratio 2 1, Level 3 45, Ratio 3 1, Level 4 12, Ratio 4 7, Depth 35, Drift 4, mix -2, level -1.0, op2 0:1 1.2:0.25 4:0.1, amp 0.04 3 65 1.3, to f1, pan 15
 layer Sun: Idol, Shape 1 1.7, Level 1 75, Tune 1 -0.03, Shape 2 1.5, Level 2 75, Tune 2 0.05, Noise 5, Colour 1.4, Drift 8, mix 0, level -3.6, drive 5, amp 0.35 1 100 1.3, to f1, pan -15
 layer Sea: Idol, Level 1 0, Noise 100, Colour 0.9, Drift 8, mix -13, level -15.5, amp 1.5 1 100 1.3, to f2
@@ -108,13 +108,13 @@ lfo 2: Sine, rate 6.1
 lfo 3: Sine, rate 0.097
 random 1: rate 1.4, smooth 70, seed 171
 random 2: rate 0.6, smooth 60, seed 172
-route lfo 1 > Sun.fine 1.5, both
-route lfo 1 > Tine.fine 1.5, both
-route lfo 2 > Sun.fine 2, both
-route lfo 2 > Tine.fine 2, both
+route lfo 1 > Sun.fine 1, both
+route lfo 1 > Tine.fine 1, both
+route lfo 2 > Sun.fine 1, both
+route lfo 2 > Tine.fine 1, both
 route lfo 3 > Sea.level 12, both
 route lfo 3 > f1.cutoff 6, both
-route random 1 > Sun.fine 2, both
+route random 1 > Sun.fine 1, both
 route random 1 > Tine.level 4, both
 route random 2 > f1.cutoff 6, both
 route random 2 > Sun.attack 8, both
@@ -127,10 +127,10 @@ filter 1: Ladder low-pass 12, cutoff 1000, reso 16, drive 9, key follow 55
 filter 2: OTA band-pass, cutoff 900, reso 10
 set filter routing Parallel
 fx Drive: Tape, amount 8, bias 34, tone 9000
-fx Delay: Tape, ms, Ping-pong, 1 time 0.36, 1 level 55, feedback 32, waver 40, high cut 3200, mix 14
+fx Delay: Tape, ms, Ping-pong, 1 time 0.36, 1 level 55, feedback 32, waver 28, high cut 3200, mix 14
 fx Reverb: Spring, size 18, decay 1.8, mix 18
 hold 6
-set Drift 8, Analog 29, Voice spread 12
+set Drift 6, Analog 18, Voice spread 12
 fx EQ: Low cut 22 0 0.7, High shelf 11000 -3.6 0.7
 macro Sun: f1.cutoff to 3800, Sun.level by 3
 macro Damage: Damage>Tine.bias to 0, Drive.amount to 20

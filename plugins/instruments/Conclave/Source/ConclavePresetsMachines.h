@@ -6,7 +6,7 @@ namespace cnc::factory
 R"(Sorrow Engine
 A great idle engine under the floor, never quite even. Hold low keys; try Load and Knock.
 engine, idle, diesel, low
-main -1.9
+main -1.5
 layer Pistons: Idol, Shape 1 3, Level 1 90, Width 1 25, Noise 12, Colour 0.4, velocity 90, mix 0, level 0.6, octave -4, semitone 5, amp 0.3 1 100 0.7
 layer Block: Iron / Plate / Steel / Hammer, Hardness 30, Decay 0.6, Size -14, velocity 90, mix -4, level -5.3, amp 0.2 1 100 0.6
 layer Exhaust: Breath / Lips, Pressure 3.6, Bell 180, Hiss 30, Growl 40, velocity 80, mix -3, level -4.0, octave -2, amp 0.4 1 100 0.8
@@ -30,6 +30,13 @@ macro Exhaust: Exhaust.level by 9, Exhaust.Bell to 60, Exhaust.octave to -1, Pis
 macro Rough: lfo 1.rate to 5, Pistons.Noise to 60, Pistons.Colour to 1.5
 macro Below: f1.cutoff to 140
 macro Hall: Reverb.mix to 60, Reverb.size to 80, Reverb.decay to 4
+random 2: rate 0.69, smooth 46, seed 254
+route random 2 > f1.cutoff 6, both
+route random 2 > Block.fine -9, both
+route random 2 > Valves.level 3, both
+lfo 6: Sine, rate 0.056, phase 315
+route lfo 6 > f1.cutoff 7, both
+set Drift 17, Analog 30, Voice spread 8
 )",
 R"(Bellows Pump
 An iron lung for a cathedral: in, valve, out, valve. Hold the key; try Pace and Leak.
@@ -62,6 +69,15 @@ macro Heavy: Thud.level by 14, Valve.level by 5, Steam.level by -4, Valve.Size t
 macro Whistle: Draw.level by 9, Draw.Hiss to 20, f1.reso to 75
 macro Nave: Reverb.mix to 60, Reverb.decay to 7
 macro Soft: Valve.level by -24, Thud.level by -24, Steam.level by -10
+random 2: rate 0.66, smooth 48, seed 957
+route random 2 > f1.cutoff 6, both
+route random 2 > Draw.fine 9, both
+route random 2 > Steam.fine -7, both
+route random 2 > Thud.level 5, both
+lfo 6: Sine, rate 0.071, phase 210
+route lfo 6 > f1.cutoff 6, both
+fx Drive: Tape, amount 3, bias 28
+set Drift 14, Analog 30, Voice spread 11
 )",
 R"(Clock of Teeth
 Small gears made of something that was alive. Hold the key; each key is another size of clock.
@@ -91,11 +107,20 @@ macro Tower: Tick.octave to -1, Tock.octave to -2, Tick.Decay to 1.5, Tock.Decay
 macro Watch: Tick.octave to 3, Tock.octave to 2, Gears.octave to 1
 macro Vault: Reverb.mix to 60, Reverb.size to 50, Reverb.decay to 4
 macro Limp: Two.delay to 0.33, Tock.fine to -100
+random 2: rate 0.72, smooth 41, seed 645
+route random 2 > f1.cutoff 7, both
+route random 2 > Tick.fine 9, both
+route random 2 > Tock.fine -7, both
+route random 2 > Spring.level 5, both
+lfo 6: Sine, rate 0.066, phase 315
+route lfo 6 > f1.cutoff 7, both
+fx Drive: Tape, amount 3, bias 22
+set Drift 12, Analog 35, Voice spread 13
 )",
 R"(Lift Shaft
 A cage goes up through an old house. The key is the motor; let go and it stops.
 motor, elevator, hum, cage
-main -2.1
+main -1.7
 layer Motor: Legion / Saw crowd, Scatter 10, Density 70, Overlap 70, mix -2, level -4.4, octave -2, amp 0.25 1 100 0.5
 layer Hum: Flame / Algorithm 4 / Waves Sine Triangle Sine Sine, Level 1 100, Level 2 70, Ratio 2 3, Level 3 50, Ratio 3 2, Level 4 40, Ratio 4 6.02, Depth 45, mix 0, level -4.9, octave -2, amp 0.3 1 100 0.5
 layer Cable: Strings / Bowed / Steel, Speed 14, Force 65, Rosin 70, mix -10, level -12.5, octave 1, amp 0.5 1 100 0.5
@@ -119,6 +144,15 @@ macro Goods: Motor.octave to -3, Hum.octave to -3, Floor.Size to -18
 macro Shaft: f1.mix to 100, f1.reso to 75
 macro Far below: Motor.High cut to 400, Hum.Depth to 5, Rattle.level by -20, Reverb.mix to 55, Cable.level by -20
 macro Failing: Motor.Scatter to 90, Motor>Hum.amount to 100, Motor>Hum.range to 12
+random 2: rate 0.69, smooth 64, seed 183
+route random 2 > f1.cutoff 7, both
+route random 2 > Motor.fine 8, both
+route random 2 > Hum.fine -6, both
+route random 2 > Rattle.level 5, both
+lfo 6: Sine, rate 0.066, phase 1
+route lfo 6 > f1.cutoff 5, both
+fx Drive: Tape, amount 3, bias 32
+set Drift 16, Analog 32, Voice spread 17
 )",
 R"(Coil Reactor
 A caged lightning that hums between strikes. Hold the key; try Arc and Unstable.
@@ -152,6 +186,14 @@ macro Mains: Mains.level by 9, Coil.level by -12
 macro Tube: f1.mix to 100, f1.reso to 90
 macro Chamber: Reverb.mix to 60, Reverb.decay to 6
 macro Contained: Coil.High cut to 300, Spit.level by -24, Arc.High cut to 600, f1.mix to 0
+random 2: rate 0.69, smooth 51, seed 168
+route random 2 > f1.cutoff 5, both
+route random 2 > Coil.fine 6, both
+route random 2 > Mains.fine -5, both
+route random 2 > Spit.level 3, both
+lfo 6: Sine, rate 0.061, phase 334
+route lfo 6 > f1.cutoff 5, both
+set Drift 17, Analog 36, Voice spread 8
 )",
 R"(Night Press
 A printing press three rooms away, or in this one. Try Room and the four-stroke Beat.
@@ -178,12 +220,20 @@ fx Reverb: Room, size 40, decay 1.1, mix 18
 hold 4
 macro Beat: Stroke.decay to 0.24, Sheet.decay to 0.12
 macro Paper: Paper.level by 9
-macro Wheel: Wheel.level by 12
+macro Wheel: Wheel.level by 11
 macro Weight: Bed.level by 5, Stamp.Size to -20
 macro Room: Reverb.mix to 65, Reverb.decay to 3.5
 macro Next door: Stamp.Hardness to 5, Stamp.level by -8, Paper.High cut to 600, Wheel.High cut to 400
 macro Tin: Stamp.Size to 8, Stamp.Damping to 5, Bed.level by -12
 macro Crunch: Drive.amount to 32, Drive.output to -8, Drive.mix to 100
+random 2: rate 0.51, smooth 64, seed 158
+route random 2 > f1.cutoff 7, both
+route random 2 > Stamp.fine 6, both
+route random 2 > Bed.fine -5, both
+route random 2 > Wheel.level 4, both
+lfo 6: Sine, rate 0.066, phase 158
+route lfo 6 > f1.cutoff 5, both
+set Drift 14, Analog 28, Voice spread 11
 )",
 R"(Data Crypt
 Old drives count something you should not have asked. Hold the key; try Seek and Core.
@@ -217,11 +267,20 @@ macro Fast: Clock.decay to 0.03, Motor.semitone to 7
 macro Rack: Chorus.mix to 80, Chorus.feedback to 85
 macro Vault: Reverb.mix to 60, Reverb.decay to 6
 macro Asleep: Head.level by -24, Seek.level by -24, Motor.High cut to 600
+random 2: rate 0.60, smooth 60, seed 190
+route random 2 > f1.cutoff 4, both
+route random 2 > Seek.fine 8, both
+route random 2 > Head.fine -6, both
+route random 2 > Fan.level 5, both
+lfo 6: Sine, rate 0.081, phase 276
+route lfo 6 > f1.cutoff 7, both
+fx Drive: Tape, amount 3, bias 33
+set Drift 16, Analog 33, Voice spread 18
 )",
 R"(Drill Head
 A heavy drill bites, slips and bites. The key is its speed; try Bite and Slip.
 drill, tool, grind, metal
-main 8.0 2.6
+main 8.0 4.2
 layer Motor: Legion / Comb saw, Resonance 40, Comb pitch 45, Source 30, velocity 80, mix -4, level -14.8, octave -1, amp 0.2 1 100 0.3
 layer Gear: Legion / Pulse voice, Formant 65, Pulse 40, Clusters 55, velocity 80, mix -7, level -18.8, amp 0.2 1 100 0.3
 layer Work: Iron / Plate / Steel / Stick / Rings on, Hardness 90, Decay 0.5, Noise 60, Damping 30, velocity 90, mix 2, level -2.9, amp 0.02 1 100 0.3
@@ -249,11 +308,19 @@ macro Dentist: Motor.octave to 1, Gear.octave to 2, Work.Size to 12
 macro Free run: Work.level by -40, Chips.level by -40, Motor.semitone to 3
 macro Tunnel: Reverb.mix to 60, Reverb.size to 60, Reverb.decay to 4
 macro Seized: Drive.amount to 36, Drive.output to -8, f2.reso to 90
+random 2: rate 0.57, smooth 44, seed 291
+route random 2 > f1.cutoff 6, both
+route random 2 > Motor.fine 8, both
+route random 2 > Gear.fine -6, both
+route random 2 > Chips.level 4, both
+lfo 6: Sine, rate 0.061, phase 69
+route lfo 6 > f1.cutoff 7, both
+set Drift 14, Analog 27, Voice spread 15
 )",
 R"(Tide Mill
 Water, a wheel, and wood that has worked for three hundred years. Hold; try Water and Creak.
 water, wood, wheel, calm
-main 8.0 7.0
+main 8.0 6.7
 layer Water: Legion / Shakers, Object 30, Shake 90, Decay 100, mix -2, level 2.0, amp 0.4 1 100 1
 layer Drops: Legion / Droplets, Scatter 90, Density 85, Chord 80, mix -5, level -14.8, octave 1, amp 0.3 1 100 1
 layer Stream: Idol, Level 1 0, Noise 100, Colour 0.9, mix -2, level -19.4, amp 0.5 1 100 1
@@ -282,6 +349,15 @@ macro Small: Blade.Size to 6, Axle.octave to 0, Drops.octave to 2
 macro Indoors: Water.High cut to 700, Drops.High cut to 900, Stream.Colour to 0.1
 macro Cavern: Reverb.mix to 60, Reverb.size to 80, Reverb.decay to 6
 macro Dry: Water.level by -24, Drops.level by -24, Stream.level by -18
+random 2: rate 0.48, smooth 69, seed 860
+route random 2 > f1.cutoff 4, both
+route random 2 > Water.fine 7, both
+route random 2 > Drops.fine -8, both
+route random 2 > Blade.level 4, both
+lfo 6: Sine, rate 0.085, phase 216
+route lfo 6 > f1.cutoff 5, both
+fx Drive: Tape, amount 4, bias 25
+set Drift 14, Analog 27, Voice spread 13
 )",
 R"(Warp Spindle
 A ship drive that turns space on a spindle. Hold a fifth; try Spin and Depth.
@@ -314,6 +390,15 @@ macro Jump: Spindle.octave to 0, Core.octave to -1
 macro Phase: f1.mix to 100, f1.reso to 92
 macro Hangar: Reverb.mix to 60, Reverb.decay to 11
 macro Stall: Core>Spindle.amount to 100, Core>Spindle.range to 16, lfo 1.rate to 1.1
+random 2: rate 0.60, smooth 55, seed 784
+route random 2 > f1.cutoff 5, both
+route random 2 > Spindle.fine 5, both
+route random 2 > Field.fine -7, both
+route random 2 > Core.level 4, both
+lfo 6: Sine, rate 0.076, phase 341
+route lfo 6 > f1.cutoff 4, both
+fx Drive: Tape, amount 3, bias 29
+set Drift 13, Analog 33, Voice spread 16
 )",
 R"(Chain Hoist
 A chain runs over an iron wheel, link by link. Hold for as long as the weight is moving.
@@ -345,11 +430,20 @@ macro Rust: Link.Damping to 90, Link.Noise to 90, Drag.level by 6
 macro Ring: Link.Decay to 3, Link.Damping to 5
 macro Dock: Reverb.mix to 60, Reverb.decay to 6
 macro Small: Link.octave to 2, Pawl.octave to 2, f1.cutoff to 500
+random 2: rate 0.63, smooth 68, seed 380
+route random 2 > f1.cutoff 5, both
+route random 2 > Link.fine 9, both
+route random 2 > Pawl.fine -7, both
+route random 2 > Beam.level 5, both
+lfo 6: Sine, rate 0.071, phase 325
+route lfo 6 > f1.cutoff 7, both
+fx Drive: Tape, amount 4, bias 34
+set Drift 19, Analog 26, Voice spread 12
 )",
 R"(Sick Generator
 A generator with a cough: it surges, sags and catches again. Try Cough, and leave it running.
 generator, broken, electric, horror
-main -3.5
+main -2.7
 layer Rotor: Legion / Filtered saw, Resonance 40, Cutoff 45, Wave 60, velocity 85, mix 0, level 1.0, octave -2, amp 0.2 1 100 0.6
 layer Cough: Legion / Loopback, Ratio 40, Depth 55, Delay 60, mix -5, level 2.0, octave -3, amp 0.2 1 100 0.5
 layer Casing: Iron / Plate / Steel / Hand / Rings on, Hardness 25, Decay 0.4, Size -6, Noise 20, mix -3, level -3.2, amp 0.1 1 100 0.5
@@ -374,11 +468,19 @@ macro Bits: f1.character to 100, f1.mix to 100
 macro Healthy: lfo 1.depth to 0, Cough>Rotor.amount to 0, Cough.level by -20
 macro Big: Rotor.octave to -3, Cough.octave to -4, Casing.Size to -16
 macro Cellar: Reverb.mix to 60, Reverb.size to 60, Reverb.decay to 3.5
+random 2: rate 0.66, smooth 68, seed 101
+route random 2 > f1.cutoff 5, both
+route random 2 > Rotor.fine 5, both
+route random 2 > Cough.fine -5, both
+route random 2 > Smoke.level 3, both
+lfo 6: Sine, rate 0.066, phase 30
+route lfo 6 > f1.cutoff 8, both
+set Drift 12, Analog 36, Voice spread 10
 )",
 R"(Servo Arm
 A robot arm turns, corrects itself and locks. Play short and long keys, up and down.
 robot, servo, motor, precise
-main -0.6
+main -0.1
 layer Servo: Legion / Bent phase, Ratio 30, Bend 60, Lean 45, velocity 80, mix 0, level -10.8, octave 1, amp 0.01 1 100 0.06
 layer Whine: Codex / Tangled Ring / then Sync, Frame 80, Sync 3, mix -8, level -17.7, octave 1, amp 0.02 1 100 0.06
 layer Gear: Legion / Buzz voice, Formant 2 70, Formant 1 60, Window 30, mix -5, level -8.0, octave -2, amp 0.01 1 100 0.06
@@ -402,6 +504,15 @@ macro Toy: Servo.octave to 2, Whine.octave to 2, Lock.Size to 14
 macro Dirt: Gear>Servo.amount to 100, Gear>Servo.bias to 0, Joint.level by 8
 macro Cockpit: f1.mix to 100, f1.character to 100
 macro Bay: Reverb.mix to 60, Reverb.size to 60, Reverb.decay to 3
+random 2: rate 0.51, smooth 47, seed 239
+route random 2 > f1.cutoff 5, both
+route random 2 > Servo.fine 6, both
+route random 2 > Whine.fine -5, both
+route random 2 > Lock.level 5, both
+lfo 6: Sine, rate 0.085, phase 8
+route lfo 6 > f1.cutoff 5, both
+fx Drive: Tape, amount 3, bias 24
+set Drift 16, Analog 30, Voice spread 10
 )",
 R"(Dying Terminal
 A screen, a fan and a voice that loses power. The key starts it; short notes only glitch.
@@ -433,6 +544,15 @@ macro Bits: f1.character to 100, f1.drive to 14
 macro Mainframe: Tone.octave to -3, Voice.octave to -1, Click.octave to 0
 macro Corridor: Reverb.mix to 60, Reverb.decay to 5
 macro Sync: Tone.Sync to 14, Tone.Fold to 60
+random 2: rate 0.54, smooth 62, seed 317
+route random 2 > f1.cutoff 7, both
+route random 2 > Tone.fine 5, both
+route random 2 > Voice.fine -5, both
+route random 2 > Relay.level 4, both
+lfo 6: Sine, rate 0.061, phase 90
+route lfo 6 > f1.cutoff 5, both
+fx Drive: Tape, amount 3, bias 27
+set Drift 12, Analog 31, Voice spread 10
 )",
     };
 }

@@ -6,7 +6,7 @@ namespace cnc::factory
 R"(Small Latch
 A tiny metal latch: two clicks a hair apart. Try it for tick boxes; high keys are smaller.
 click, metal, small, dry
-main 5.9
+main 6.2
 layer First: Iron / Bar / Steel / Stick, Hardness 90, Contact 0.2, Decay 0.25, Damping 25, mix -4, level 2.0, octave 2, velocity 100, amp 0 0.12 0 0.03
 layer Second: Iron / Plate / Bronze / Stick, Hardness 75, Contact 0.3, Decay 0.4, Damping 30, Size 2, velocity 100, mix 0, level 1.3, octave 1, amp 0 1 100 0.05
 layer Seat: Legion / Hand drum, Skin 40, Hit 30, Damping 85, mix -5, level -0.4, octave 1, amp 0 1 100 0.04
@@ -27,6 +27,7 @@ macro Apart: Cue.delay to 0.12
 macro Room: Reverb.mix to 55, Reverb.decay to 0.8
 macro Bent: First.Stretch to 45, Second.Stretch to 45
 macro Tick: Second.level by -24, Seat.level by -24
+set Analog 9, Voice spread 3
 )",
 R"(Warm Yes
 Two soft notes, a fourth up: accepted. Try other keys to fit your music, and Glow.
@@ -56,6 +57,7 @@ macro Echo: Delay.mix to 50, Delay.feedback to 65
 macro Hall: Reverb.mix to 60, Reverb.decay to 4
 macro Muted: f1.cutoff to 600
 macro Bigger: Bell.octave to -1, Wood.octave to -1, Breath.octave to -1
+set Analog 8, Voice spread 4
 )",
 R"(Refusal
 A short, dull no: two grey tones that rub. Try Harsh for alarms, low keys for doors.
@@ -80,11 +82,12 @@ macro Robot: Buzz.level by 10, Buzz.Formant to 90, Rub.level by -12
 macro Soft: f1.cutoff to 380, Knock.level by -12
 macro Hall: Reverb.mix to 55, Reverb.size to 30, Reverb.decay to 2.2
 macro Sour: Rub.Tune 2 to 6.3, Rub.Level 2 to 100
+set Analog 10, Voice spread 5
 )",
 R"(Rune Select
 Stone, a breath of choir and a spark: a carved sign lights up. Try scales for a wheel of runes.
 magic, select, stone, fantasy
-main 8.0 10.6
+main 8.0 10.3
 layer Stone: Iron / Bar / Stone / Mallet, Hardness 55, Decay 0.25, Damping 40, Noise 25, mix 0, level 2.0, amp 0 0.3 0 0.2
 layer Light: Choir / Alto / Soft / from O / to A, Count 4, Glide 200, Scatter 14, Air 45, mix -6, level -17.3, amp 0.02 0.5 0 0.5
 layer Spark: Legion / Six-tone FM, Sound 60, Brightness 70, Envelope 40, mix -8, level -19.9, octave 1, amp 0.001 0.6 0 0.5
@@ -107,6 +110,7 @@ macro Linger: Afterimage.mix to 90, Afterimage.fade to 8
 macro Temple: Reverb.mix to 65, Reverb.decay to 9
 macro Blur: Chorus.mix to 90, Chorus.depth to 16
 macro Dark: f1.character to 0, Light.octave to -1, Spark.octave to -1
+set Analog 8, Voice spread 6
 )",
 R"(Tally
 Beads run up a wire while a number counts. Hold the key as long as it counts; let go to stop.
@@ -135,6 +139,7 @@ macro Loose: Bead.fine to 80, Bead.Place to 95, Bead.Stretch to 35
 macro Hall: Reverb.mix to 45, Reverb.decay to 2, Bead.level by -3, Coin.level by -3
 macro Thin: f1.cutoff to 2200
 macro Pitch up: Bead.semitone to 7, Coin.octave to 3
+set Analog 6, Voice spread 3
 )",
 R"(Drawer Slide
 A panel glides open and settles on felt. Try short lengths for tabs, and Rail.
@@ -163,11 +168,12 @@ macro Air: f1.cutoff to 3500, Felt.level by 6
 macro Heavy: Stop.level by 7, Stop.octave to -2
 macro Room: Reverb.mix to 55, Reverb.size to 20, Reverb.decay to 1.4
 macro Glass: Rail.octave to 2, Rail.level by 0.5, Felt.octave to 2, Felt.level by -7
+set Analog 10, Voice spread 3
 )",
 R"(Ink Dot
 The smallest sound here: a drop of ink meeting paper. For hovering and lists; try other keys as you go down a list.
 hover, tiny, soft, tick
-main 8.0 7.9
+main 8.0 7.3
 layer Drop: Idol, Shape 1 0.4, Level 1 90, velocity 100, Drift 9, mix 0, level 2.0, octave 1, amp 0.002 0.08 0 0.03
 layer Paper: Idol, Level 1 0, Noise 100, Colour 1.3, velocity 100, Drift 9, mix -9, level -0.4, amp 0 0.022 0 0.02
 layer Body: Iron / Drum / Skin / Hand, Hardness 25, Decay 0.12, Damping 60, velocity 100, mix -5, level -0.3, octave 1, amp 0 0.12 0 0.03
@@ -196,6 +202,10 @@ macro Glass: Body.Hardness to 100, Body.Size to 24, Body.level by 9, Body.Dampin
 macro Dull: f1.cutoff to 500
 macro Trail: Delay.mix to 45
 macro Room: Reverb.mix to 60, Reverb.decay to 0.9, Reverb.size to 14
+random 1: rate 5.10, smooth 53, seed 29
+route random 1 > f1.cutoff 4, both
+route random 1 > Body.level 5, both
+set Analog 12, Voice spread 8
 )",
 R"(Glass Switch
 A glass toggle: down with a tick, up with a ring. Turn the wheel up for on, down for off.
@@ -231,11 +241,16 @@ macro Stone: Ring.Damping to 90, Ring.Decay to 0.15, Tick.level by 4
 macro Slow: Cue.delay to 0.17
 macro Cracked: Ring.Stretch to 45, Ring.Couple to 100, Tick.Stretch to -30
 macro Frost: Reverb.mix to 60, Reverb.decay to 3
+random 1: rate 7.20, smooth 59, seed 42
+route random 1 > f1.cutoff 5, both
+route random 1 > Tick.fine 7, both
+route random 1 > Air.level 4, both
+set Analog 16, Voice spread 7
 )",
 R"(Quest Marked
 Three plucked notes and a stamp of wax: something new is in the book. Try Fanfare.
 notification, quest, positive, medieval, tonal
-main -0.9
+main -0.0
 layer Lute: Strings / Plucked / Gut / Two / Apart 12, Place 14, Force 60, Decay 1.6, Damping 25, mix 0, level -3.3, amp 0.001 1 100 0.7, pan -15
 layer Horn: Breath / Lips / Tongued, Pressure 3, Bell 140, Hiss 10, mix -5, level -7.6, octave -1, amp 0.03 1 100 0.35, pan 20
 layer Stamp: Idol, delay 0.5, Shape 1 0.5, Level 1 90, Noise 30, Colour 0.3, Drift 6, mix -2, level -1.0, octave -2, drive 5, amp 0.001 0.09 0 0.06, to effects
@@ -266,11 +281,16 @@ macro Grim: Lute.octave to -1, Horn.octave to -2, f1.cutoff to 900
 macro Wire: Lute.Place to 3, Lute.Buzz to 70, Lute.Stiffness to 60
 macro Mute: Lute.Damping to 95, Lute.Decay to 0.15
 macro Hall: Reverb.mix to 60, Reverb.size to 50, Reverb.decay to 3
+random 1: rate 6.60, smooth 48, seed 461
+route random 1 > f1.cutoff 5, both
+route random 1 > Lute.fine 5, both
+route random 1 > Wax.level 3, both
+set Analog 18, Voice spread 7
 )",
 R"(Thin Blood
 A low warning for when little is left: two dull throbs under a sour hum. Try Urgent.
 warning, alert, health, low, tension
-main 1.0
+main 0.7
 layer Throb: Idol, velocity 90, Shape 1 0.8, Level 1 100, Sub 40, Drift 6, mix 0, level -6.0, octave -1, drive 6, amp 0.004 0.186 0 0.1, loop
 layer Sour: Idol, velocity 90, Shape 1 2, Level 1 80, Shape 2 3, Level 2 60, Tune 2 0.9, Width 2 30, Drift 6, mix -3, level -8.0, octave -1, amp 0.03 1 100 0.25
 layer Breath: Choir / Bass / Breath / from A / to U, Count 1, Air 90, mix -8, level -8.0, octave -1, amp 0.04 1 100 0.2
@@ -296,11 +316,15 @@ macro Buzz: Drive.amount to 32, Drive.output to -8, f1.cutoff to 2400
 macro Under: f1.cutoff to 170
 macro Alarm: Sour.octave to 2, Sour.level by 3, f1.cutoff to 5000
 macro Far: Reverb.mix to 65, Reverb.decay to 3
+random 1: rate 4.80, smooth 42, seed 247
+route random 1 > f1.cutoff 4, both
+route random 1 > Breath.level 4, both
+set Analog 15, Voice spread 7
 )",
 R"(Card Flick
 A stiff card snapped off a deck and laid on a table. Try Deck for a riffle.
 card, paper, game, snap, dry
-main 8.0 5.3
+main 8.0 5.9
 layer Bend: Idol, Shape 1 2, Level 1 20, Noise 100, Colour 1.2, Drift 6, mix -5, level -17.3, octave 1, amp 0.05 0.01 0 0.01, curve -50
 layer Snap: Strings / Plucked / Nylon, velocity 95, Place 8, Force 90, Decay 0.1, Damping 95, Stiffness 80, Body mix 30, mix 0, level -3.6, octave 1, amp 0.001 1 100 0.05
 layer Slap: Legion / Hand drum, velocity 95, Skin 60, Hit 80, Damping 85, mix -1, level -12.3, amp 0.001 1 100 0.06
@@ -330,11 +354,16 @@ macro Table: Table.level by 14, Table.Decay to 0.5
 macro Velvet: Slap.level by -18, Bend.level by 5
 macro Air: Bend.level by 11
 macro Cellar: Reverb.mix to 60, Reverb.decay to 1.6
+random 1: rate 5.10, smooth 70, seed 604
+route random 1 > f1.cutoff 5, both
+route random 1 > Bend.fine 5, both
+route random 1 > Table.level 5, both
+set Analog 18, Voice spread 12
 )",
 R"(Empty Purse
 Two fingers in a leather pouch, one lonely coin, and no. Try Silver.
 negative, coin, inventory, foley
-main 8.0 5.0
+main 8.0 4.6
 layer Leather: Strings / Bowed / Gut, Speed 9, Force 85, Rosin 90, Size -4, Body mix 70, mix -4, level 0.9, amp 0.02 0.12 0 0.05
 layer Rummage: Idol, Level 1 0, Noise 100, Colour 0.7, Drift 6, mix -7, level -20.4, amp 0.03 0.16 0 0.06
 layer Coin: Legion / Scrap metal, Object 45, Hardness 80, Damping 30, mix -1, level -6.4, octave 1, amp 0.001 1 100 0.4, to effects
@@ -365,6 +394,11 @@ macro Silver: Rim.Decay to 2, Coin.Damping to 5
 macro Bigger: Coin.octave to 0, Rim.Size to -4, No.octave to -2
 macro Dry: f1.cutoff to 500, Coin.level by -10
 macro Vault: Reverb.mix to 60, Reverb.decay to 2.4
+random 1: rate 7.20, smooth 50, seed 904
+route random 1 > f1.cutoff 4, both
+route random 1 > Leather.fine 8, both
+route random 1 > Rim.level 4, both
+set Analog 15, Voice spread 6
 )",
     };
 }

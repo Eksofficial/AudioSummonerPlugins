@@ -36,11 +36,17 @@ macro Smoke: Powder.decay to 0.6, Powder.level by 2
 macro Silencer: Crack.level by -24, f1.cutoff to 700, Boom.level by -12, Delay.mix to 0
 macro Valley: Reverb.mix to 60, Reverb.decay to 6
 macro Blown: Drive.amount to 36, Drive.output to -8
+random 2: rate 4.00, smooth 59, seed 605
+route random 2 > f1.cutoff 7, both
+route random 2 > Hammer.fine 9, both
+route random 2 > Powder.fine -9, both
+route random 2 > Slide.level 4, both
+set Drift 16, Analog 23, Voice spread 16
 )",
 R"(Quarrel
-A crossbow: trigger, string, bolt, and the thud down the hall. Try Draw and Target.
+A crossbow: trigger, string, bolt, and the thud down the hall. Try String and Target.
 crossbow, bow, arrow, wood
-main 8.0 5.5
+main 8.0 6.3
 layer Catch: Iron / Bar / Bronze / Stick, Hardness 85, Contact 0.3, Decay 0.08, Damping 45, mix -7, level -12.5, octave 1, amp 0 0.05 0 0.04
 layer String: Strings / Plucked / Gut / Down, Force 95, Decay 0.5, Buzz 60, Size -6, mix 3, level -3.5, octave -1, delay 0.03, amp 0 0.5 0 0.2
 layer Stock: Iron / Plate / Wood / Mallet, Hardness 45, Decay 0.2, Damping 45, Size -8, mix -2, level -10.7, amp 0 1 100 0.2
@@ -69,11 +75,18 @@ macro Ballista: String.octave to -2, Stock.Size to -18, Target.Size to -16
 macro Toy bow: String.octave to 1, Stock.Size to 8, Target.Size to 9
 macro Great hall: Reverb.mix to 60, Reverb.decay to 6
 macro Miss: Target.level by -40, Reverb.size to 80, Reverb.mix to 40
+random 2: rate 4.75, smooth 45, seed 128
+route random 2 > f1.cutoff 4, both
+route random 2 > Catch.fine 8, both
+route random 2 > String.fine -6, both
+route random 2 > Target.level 4, both
+fx Drive: Tape, amount 3, bias 25
+set Drift 11, Analog 24, Voice spread 16
 )",
 R"(Greatsword Bite
 Steel meets steel and keeps talking about it. Try Scrape and Parry; velocity is the strength of the blow.
 sword, steel, clash, ring
-main 8.0 0.4
+main 8.0 0.1
 layer Edge: Iron / Bar / Steel / Hammer, Hardness 95, Contact 0.2, Decay 1.6, Damping 15, Stretch 12, mix 0, level -5.9, octave 1, amp 0 2.2 0 0.8, velocity 80
 layer Other: Iron / Bar / Steel / Stick, Hardness 85, Contact 0.3, Decay 1.1, Damping 20, Stretch -14, mix -3, level -8.3, octave 1, semitone 6, delay 0.012, amp 0 1.6 0 0.8, velocity 80
 layer Scrape: Strings / Bowed / Steel, Speed 60, Force 85, Rosin 80, mix -9, level -14.7, octave 2, delay 0.02, amp 0.01 0.35 0 0.2
@@ -99,11 +112,15 @@ macro Dagger: Edge.octave to 2, Other.octave to 2, Weight.octave to 1, Edge.leve
 macro Maul: Edge.octave to -1, Other.octave to -1, Weight.level by 6
 macro Cursed: Edge>Other.bias to 0, Edge>Other.amount to 100, Other.level by 7
 macro Cathedral: Reverb.mix to 60, Reverb.decay to 8
+random 2: rate 4.75, smooth 60, seed 238
+route random 2 > f1.cutoff 5, both
+route random 2 > Spark.level 3, both
+set Drift 15, Analog 27, Voice spread 11
 )",
 R"(Ion Lance
 Charge, beam, discharge: a clean weapon for dirty work. Try short lengths, and Charge.
 laser, beam, sci-fi, energy
-main -4.5
+main -4.2
 layer Beam: Flame / Algorithm 1 / Waves Saw Sine Square Sine, Level 1 100, Level 2 75, Ratio 2 1.5, Level 3 50, Ratio 3 7, Level 4 30, Ratio 4 0.5, Depth 60, mix 0, level -0.7, amp 0.002 1 100 0.15, voices 3, detune 25
 layer Charge: Legion / Comb saw, Resonance 75, Comb pitch 40, Source 40, mix -5, level 2.0, octave -1, amp 0.03 1 100 0.1
 layer Fizz: Idol, Level 1 0, Noise 100, Colour 1.8, mix -8, level -10.5, amp 0.01 1 100 0.2
@@ -132,11 +149,17 @@ macro Hot: Charge>Beam.amount to 100, Charge>Beam.range to 16
 macro Ship: Beam.octave to -2, Charge.octave to -3
 macro Flange: Chorus.mix to 90, Chorus.feedback to 90
 macro Orbit: Reverb.mix to 60, Reverb.decay to 8
+random 2: rate 5.75, smooth 44, seed 670
+route random 2 > f1.cutoff 5, both
+route random 2 > Beam.fine 5, both
+route random 2 > Charge.fine -7, both
+route random 2 > Zap.level 5, both
+set Drift 15, Analog 22, Voice spread 13
 )",
 R"(Siege Engine
 Rope, beam, release: a tower's worth of wood throws a stone. Try Rope, and let it be long.
 catapult, trebuchet, wood, siege
-main 8.0 4.1
+main 8.0 2.2
 layer Rope: Strings / Bowed / Gut, Speed 4, Force 95, Rosin 95, Size -10, Body mix 60, mix -5, level -0.9, octave -1, amp 0.03 0.45 0 0.1
 layer Latch: Iron / Bar / Steel / Hammer / Rings on, Hardness 80, Contact 0.5, Decay 0.3, Damping 35, mix -4, level -6.5, amp 0.001 1 100 0.2
 layer Beam: Iron / Plate / Wood / Hammer / Rings on, Hardness 45, Decay 0.7, Size -18, Noise 30, mix 0, level 2.0, amp 0.001 1 100 0.6
@@ -164,11 +187,18 @@ macro Tower: Beam.octave to -1, Rope.octave to -2, Latch.octave to -1
 macro Model: Beam.Size to 2, Rope.octave to 0, Latch.octave to 1, Arm.octave to 0
 macro Body: f1.mix to 100, f1.reso to 75
 macro Valley: Reverb.mix to 60, Reverb.size to 80, Reverb.decay to 7
+random 2: rate 5.25, smooth 42, seed 313
+route random 2 > f1.cutoff 6, both
+route random 2 > Rope.fine 9, both
+route random 2 > Latch.fine -7, both
+route random 2 > Frame.level 4, both
+fx Drive: Tape, amount 4, bias 22
+set Drift 10, Analog 26, Voice spread 13
 )",
 R"(Repeater
 Nine shots a second for as long as you hold on, and brass on the floor. Try Rate and Brass.
 gun, machine gun, automatic, loop
-main -0.5
+main -0.2
 layer Shot: Legion / Snare drum, Noise 85, Shell 25, Decay 30, mix 0, level -7.1, octave -1, drive 10, amp 0.001 1 100 0.08, velocity 80
 layer Body: Legion / Bass drum, Attack 85, Brightness 60, Decay 25, mix 0, level -7.3, octave -2, amp 0.001 1 100 0.1, velocity 80
 layer Bolt: Iron / Plate / Steel / Stick / Rings on, Hardness 90, Contact 0.3, Decay 0.08, Damping 45, mix 0, level 2.0, octave 1, amp 0.001 1 100 0.06
@@ -196,6 +226,11 @@ macro Small: Shot.octave to 1, Body.level by -12, Bolt.octave to 2
 macro Distant: f1.cutoff to 500, Brass.level by -30, Reverb.mix to 45
 macro Street: Delay.mix to 55, Delay.feedback to 50
 macro Torn: Drive.amount to 34, Drive.output to -8
+random 2: rate 5.00, smooth 66, seed 499
+route random 2 > f1.cutoff 7, both
+route random 2 > Body.fine -7, both
+route random 2 > Brass.level 4, both
+set Drift 12, Analog 30, Voice spread 17
 )",
 R"(Bone Launcher
 Something under pressure spits a rib across the room. Try Wet, and chords for a volley.
@@ -230,6 +265,12 @@ macro Behemoth: Gulp.octave to -4, Spit.octave to -2, Rib.octave to -1, Rattle.o
 macro Mouth: f1.mix to 100, f1.reso to 85
 macro Pit: Reverb.mix to 60, Reverb.size to 70, Reverb.decay to 5
 macro Dry fire: Rib.level by -30, Rattle.level by -30
+random 2: rate 5.75, smooth 40, seed 577
+route random 2 > f1.cutoff 5, both
+route random 2 > Gulp.fine 9, both
+route random 2 > Spit.fine -7, both
+fx Drive: Tape, amount 4, bias 22
+set Drift 13, Analog 26, Voice spread 11
 )",
 R"(Rail Slug
 Capacitors sing, then a metre of metal is simply somewhere else. Try Charge and Crack.
@@ -263,6 +304,13 @@ macro Trail: Afterimage.mix to 90, Afterimage.fade to 9
 macro Canyon: Reverb.mix to 60, Reverb.decay to 9
 macro Overload: Drive.amount to 36, Drive.output to -8
 macro Misfire: Slam.level by -40, Crack.level by -30, Rail.level by -20
+random 2: rate 4.50, smooth 60, seed 741
+route random 2 > f1.cutoff 6, both
+route random 2 > Coils.fine 9, both
+route random 2 > Hum.fine -7, both
+route random 2 > Rail.level 5, both
+route velocity > f1.cutoff 24
+set Drift 10, Analog 23, Voice spread 14
 )",
 R"(Chain Flail
 The chain gathers, the head lands, the chain follows. Try Chain, Head and the low octave.
@@ -298,11 +346,17 @@ macro Fast: Clock.decay to 0.04, Links.Decay to 0.05
 macro Comb: f1.mix to 90, f1.reso to 85
 macro Hall: Reverb.mix to 60, Reverb.size to 65, Reverb.decay to 5
 macro Giant: Links.octave to -1, Head.octave to -2, Swing.octave to -1, Plate.octave to -1
+random 2: rate 5.50, smooth 61, seed 625
+route random 2 > f1.cutoff 6, both
+route random 2 > Links.fine 6, both
+route random 2 > Swing.fine -8, both
+route random 2 > Plate.level 3, both
+set Drift 14, Analog 26, Voice spread 16
 )",
 R"(Hex Bolt
 A curse leaves the hand, crosses the room and arrives. Try Word, and long lengths.
 spell, curse, projectile, dark
-main 8.0 2.7
+main 8.0 3.0
 layer Word: Choir / Bass / Breath / from I / to O, Count 2, Tension 70, Air 60, Throat -6, mix -10, level -6.0, drive 10, octave -1, amp 0.005 0.2 0 0.15
 layer Bolt: Legion / Wave map, Bank 60, Row 35, Column 40, mix -2, level 2.0, octave -1, amp 0.01 1 100 0.1
 layer Hiss: Legion / Tuned noise, Filter 55, Clock 75, Resonance 60, mix -5, level -18.8, octave 1, amp 0.01 1 100 0.1
@@ -335,6 +389,12 @@ macro Blast: Burst.level by 7, Burst.decay to 1
 macro Demon: Word.octave to -2, Bolt.octave to -3, Bell.octave to -2
 macro Echo: Afterimage.mix to 90, Afterimage.fade to 10
 macro Ward: Burst.level by -30, Bell.Stretch to 40, Bell.octave to 1
+random 2: rate 5.50, smooth 57, seed 587
+route random 2 > f1.cutoff 7, both
+route random 2 > Word.fine 6, both
+route random 2 > Bolt.fine -5, both
+route random 2 > Bell.level 5, both
+set Drift 16, Analog 23, Voice spread 10
 )",
 R"(Scrap Mine
 Three polite beeps, then the shed comes down. Try Metal, and move the length for a longer fuse.
@@ -370,11 +430,17 @@ macro Muffled: f1.cutoff to 60, f1.reso to 40, Hot.level by -30
 macro Yard: Reverb.mix to 60, Reverb.decay to 7
 macro Grit: Drive.amount to 36, Drive.output to -8
 macro Tins: Metal.octave to 2, Metal.Damping to 5
+random 2: rate 4.25, smooth 43, seed 485
+route random 2 > f1.cutoff 5, both
+route random 2 > Beep.fine 9, both
+route random 2 > Blast.fine -7, both
+route random 2 > Hot.level 5, both
+set Drift 13, Analog 29, Voice spread 15
 )",
 R"(Venom Dart
 A breath, a tick, and a small wet sting. Quiet on purpose; try Poison and Pipe.
 blowgun, dart, stealth, small
-main 8.0 2.6
+main 8.0 1.6
 layer Puff: Breath / Flute / Breath, Pressure 1.6, Hiss 90, Chiff 90, Bell 26, mix 0, level -7.7, amp 0.001 0.09 0 0.06
 layer Tube: Legion / Struck body, Material 40, Brightness 35, Damping 80, mix -5, level -6.2, octave -1, amp 0 0.15 0 0.1
 layer Flight: Legion / Tuned noise, Filter 75, Clock 80, Resonance 55, mix -5, level -18.7, octave 2, delay 0.06, amp 0.02 0.14 0 0.04
@@ -401,6 +467,13 @@ macro Spear: Puff.octave to -1, Tube.octave to -2, Sting.Size to -12, Flight.oct
 macro Needle: Puff.octave to 1, Sting.Size to 16, Flight.octave to 3
 macro Jungle: Reverb.mix to 60, Reverb.size to 60, Reverb.decay to 4
 macro Silent: Puff.level by -12, Tube.level by -20, Flight.level by -20
+random 2: rate 6.00, smooth 41, seed 951
+route random 2 > f1.cutoff 7, both
+route random 2 > Puff.fine 7, both
+route random 2 > Tube.fine -6, both
+route random 2 > Poison.level 5, both
+fx Drive: Tape, amount 5, bias 29
+set Drift 14, Analog 22, Voice spread 15
 )",
     };
 }

@@ -46,7 +46,7 @@ fx EQ: High shelf 10833 -4.8 0.7
 macro Lid: Lid.level by 6, Lid.Decay to 8
 macro Scream: Second whistle.level by 9, Whistle.level by 5, Second whistle.octave to 2, Water.level by -6
 macro Rattle: Rattle.level by 9, Shaking.level by 6, Water.level by -8, Whistle.level by -5
-macro Boil: Water.level by 12, Water.Colour to 1.4
+macro Boil: Water.level by 8.8, Water.Colour to 1.4
 macro Bigger pot: Lid.Size to -22, Burst.octave to -3, Whistle.octave to 0
 macro Pressure: f2.drive to 20, f2.level to -5, f1.reso to 75
 macro No lid: Lid.level by -40, Burst.level by -12
