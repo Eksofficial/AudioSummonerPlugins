@@ -110,11 +110,13 @@ Conclave is a sound design tool first. In 1.0:
   the note at the end; exact fades the last 5 ms, effects tails included, so the file is as long as it says. Hand movement can be recorded into a lane.
 - **Variation sets**: a batch of 1 to 64 related sounds from one seed. How far (0 to 100 %), locks as in Randomise, plus small changes of time, pitch and gesture;
   silence trimmed, loudness matched, short fades, named `<name>_01.wav`, 24 bit, previewed one by one, re-rolled one by one, dragged out together. A seed repeats exactly.
-- **Record and slice**: record the track input (Conclave FX) or drop a file on any layer that plays recordings; slice by hits, by equal parts or by hand; keys play the
-  slices, or one slice goes to one layer. No stem splitting.
+- **Small sampler** (Witness): import by drop or file picker, or record the track input in Conclave FX. Start, end, loop, fades, root key, reverse; slice by hits, equal parts or
+  by hand; keys play the slices, or one slice goes to one layer. Relic and Dust import the same way. Kept small on purpose: no library browser, no stem splitting.
 - **Presets**: 160, not 240. Impacts 18, whooshes 16, creatures 14, machines 14, weapons 12, magic 14, ambiences 16, interface 12, risers and falls 12, textures 12;
   musical 20 (drones 8, pads 4, basses 4, keys and plucks 4). At least 110 use ties. Loudness: -18 LUFS +-1.5, measured short-term, or over the whole sound when it is under 3 s.
-  Starting material is made in code or recorded by the owner.
+  **No sounds ship with the plugin** (owner, 2026-12-23): no WAV or other audio in the installer, the binary or the presets. Factory presets use only the seven engines
+  that make their own sound (Codex, Flame, Idol, Iron, Strings, Breath, Choir). Relic, Dust and Witness are for the user's own files: empty they are silent and
+  show "Drop a sound here". Presets the user saves do keep their sounds.
 - **RITES**: the page opens on Gesture; chords and arpeggiator share one simpler second tab (the engine keeps what is built). Times show in seconds unless Tempo is Host.
 - Not in 1.0: free patcher, loop recorder, stem splitting, more themes, AU and standalone.
 
