@@ -75,6 +75,28 @@ static void randomAndSteps()
     s.seq[0][0].chance = 30; int hits = 0; for (int i = 0; i < 1000; ++i) hits += at (4.0 * i + 0.5) != 0; yes ("chance 30 %", hits > 250 && hits < 350);
     fillSteps (s, 1, 3, 5); int n = 0; for (int i = 0; i < 16; ++i) n += s.seq[1][(size_t) i].value > 0.5f; yes ("Euclid 5 in 16", n == 5);
 }
+// rows on Random's and Steps' own settings: a macro moves each; one that cannot be moved is not offered and does nothing
+static void settingsRows()
+{
+    struct Run { std::vector<float> a, b; };
+    auto go = [] (int dest, float amount, bool perVoice, int via = mMacro1)
+    {
+        Rig q; q.h[(size_t) pMacros] = 100; q.s->set (rndS (0, rSmooth), 30); q.s->set (rndS (0, rSpread), 60); q.s->set (seqS (0, qSmooth), 10); q.s->set (seqS (0, qDepth), 60); q.s->set (seqS (0, qPerVoice), perVoice); q.s->set (seqS (0, qRate), 2);
+        for (int i = 0; i < 16; ++i) q.s->seq[0][(size_t) i].value = (float) ((i * 7) % 16) / 16; if (dest >= 0) q.row (0, via, dest, amount); q.on(); Run o; for (int i = 0; i < 6000; ++i) { q.tick (16); o.a.push_back (q.v->source (mRnd1)); o.b.push_back (q.v->source (mSeq1)); } return o;
+    };
+    for (bool pv : { false, true })
+    {
+        const auto plain = go (-1, 0, pv);
+        for (int k = 0; k < 3; ++k) { const int set = k == 0 ? rRate : k == 1 ? rSpread : rSmooth; const auto o = go (rndS (0, set), 30, pv); yes ("a row on Random moves it", o.a != plain.a && o.b == plain.b); }
+        for (int set : { qRate, qSwing, qSmooth, qDepth }) { const auto o = go (seqS (0, set), 30, pv); yes ("a row on Steps moves it", o.b != plain.b && o.a == plain.a); }
+        for (int c : { rndS (0, rSeed), rndS (0, rBias), seqS (0, qSteps), seqS (0, qPhase) }) { const auto o = go (c, 40, pv); yes ("what cannot be moved", ! routable (c) && o.a == plain.a && o.b == plain.b); }
+        // a moved rate has no jumps: smooth random under an LFO steps no further than 4 times as fast a plain one would
+        auto step = [] (const std::vector<float>& x) { double m = 0; for (size_t i = 1; i < x.size(); ++i) m = std::max (m, (double) std::fabs (x[i] - x[i - 1])); return m; };
+        const auto wob = go (rndS (0, rRate), 25, pv, mLfo1); yes ("a swept rate is smooth", step (wob.a) < 4 * step (plain.a) + 0.01);
+    }
+    // steps: rate moved is continuous too (each step still comes in order)
+    { Rig q; q.s->set (seqS (0, qSmooth), 100); q.s->set (seqS (0, qRate), 2); for (int i = 0; i < 16; ++i) q.s->seq[0][(size_t) i].value = (float) i / 16; q.row (0, mLfo1, seqS (0, qRate), 20).both = true; q.on(); float was = 0; double worst = 0; for (int i = 0; i < 3000; ++i) { q.tick (16); const float y = q.v->source (mSeq1); if (i > 3 && std::fabs (y - was) < 0.5f) worst = std::max (worst, (double) std::fabs (y - was)); was = y; } yes ("steps under a swept rate do not jump", worst < 0.05); }
+}
 static void matrix()
 {
     Rig r; const int cut = filterP (0, fCutoff), pan = layerP (0, lPan), res = filterP (0, fReso); r.h[(size_t) res] = 20; r.m->wheel = 0.5f;
@@ -128,4 +150,4 @@ static void junk()   // random tables: finite, inside every range, nothing alloc
     for (int rows : { 0, 8, 64 }) { Rig r; for (int i = 0; i < rows; ++i) r.row (i, mLfo1 + i % 6, layerP (i / 16, i % 16), 10); for (int l = 0; l < 4; ++l) r.s->set (layerS (l, sEngine), eIdol); r.on(); const int N = 60000; auto a = std::chrono::steady_clock::now(); for (int i = 0; i < N; ++i) r.m->tick (*r.s, r.h.data(), 16); auto b = std::chrono::steady_clock::now(); for (int i = 0; i < N; ++i) r.v->tick (*r.m, *r.s, r.h.data(), 16); auto c = std::chrono::steady_clock::now(); auto pc = [&] (auto x, auto y) { return std::chrono::duration<double> (y - x).count() / (N * 16 / 48000.0) * 100; }; std::printf ("cpu, %d rows: shared %.3f %%, one voice %.3f %%\n", rows, pc (a, b), pc (b, c)); }
     std::printf ("sizes: ModShared %zu, ModVoice %zu bytes\n", sizeof (ModShared), sizeof (ModVoice));
 }
-int main() { envelopes(); lfos(); randomAndSteps(); matrix(); together(); junk(); std::printf ("%d checks, %d failed\n", checks, fails); return fails != 0; }
+int main() { envelopes(); lfos(); randomAndSteps(); matrix(); settingsRows(); together(); junk(); std::printf ("%d checks, %d failed\n", checks, fails); return fails != 0; }

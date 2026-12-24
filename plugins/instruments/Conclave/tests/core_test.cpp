@@ -3,6 +3,15 @@
 #include "rig.h"
 using namespace rig;
 
+// Timing on a machine that does other things too: the two that are compared take turns, stretch by stretch, so that both meet the same load, and the middle one of the ratios counts.
+static double seconds (Rig& r, int n) { const auto t = std::chrono::steady_clock::now(); r.run (n); return std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count(); }
+struct Pair { double a, b, ratio; };                 // the middle time of each, and the middle of b over a
+static Pair turnAbout (Rig& a, Rig& b, int n, int times)
+{
+    std::vector<double> x, y, q; for (int i = 0; i < times; ++i) { const bool first = i & 1; double s = 0, t = 0; if (first) t = seconds (b, n); s = seconds (a, n); if (! first) t = seconds (b, n); x.push_back (s); y.push_back (t); q.push_back (t / std::max (1.0e-9, s)); }
+    auto mid = [] (std::vector<double>& v) { std::sort (v.begin(), v.end()); return v[v.size() / 2]; }; return { mid (x), mid (y), mid (q) };
+}
+
 // a busy piece: notes, bends, wheel, pedal, all kinds of ties and a loop, path on the pad, two routes. blocks: the host's block size
 static void scene (Rig& r, int seed, int mode)
 {
@@ -185,9 +194,10 @@ static void limit()
     {   // a render is the same whatever the load
         std::vector<float> a[2]; for (int k = 0; k < 2; ++k) { Rig r; r.engine (0, eRelic); r.engine (1, eDust); r.d->setOffline (true); r.prepare(); r.d->loadSays = k ? 5.0f : 0.0f; for (int i = 0; i < 4; ++i) r.on (48 + i * 4); r.run (48000); a[k] = r.L; } CHECK (a[0] == a[1], "limit: a render changed"); }
     for (int e : { eRelic, eDust, eChoir })
-    {   // what it saves, with seven copies
-        Rig r; r.engine (0, e); r.h[(size_t) layerP (0, lUniVoices)] = 7; r.keep = false; r.prepare(); for (int i = 0; i < 2; ++i) r.on (48 + i * 7); r.run (24000); auto take = [&] { double b = 1e9; for (int j = 0; j < 10; ++j) { const auto t = std::chrono::steady_clock::now(); r.run (1600); b = std::min (b, std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count()); } return b * 3000; };
-        const double full = take(); r.d->loadSays = 0.72f; int n = 0; while (r.d->saving < 1 && ++n < 300) r.run (480); const double one = take(); n = 0; while (r.d->saving < 1.95f && ++n < 300) r.run (480); r.d->loadSays = 0.65f; const double two = take(); std::printf ("  %-6s 2 notes of 7: %.1f %%, fewer partials and grains %.1f %%, one copy %.1f %%\n", kEngineName[e], full, one, two); CHECK (two < full * 0.6 && r.finite, "limit: saves");
+    {   // what it saves, with seven copies: a second rig that is over the limit, timed turn about with one that is not
+        auto set = [e] (Rig& r) { r.engine (0, e); r.h[(size_t) layerP (0, lUniVoices)] = 7; r.keep = false; r.prepare(); for (int i = 0; i < 2; ++i) r.on (48 + i * 7); r.run (24000); };
+        Rig r, f; set (r); set (f); r.d->loadSays = 0.72f; int n = 0; while (r.d->saving < 1 && ++n < 300) r.run (480); const double one = turnAbout (r, r, 1600, 5).a * 3000; n = 0; while (r.d->saving < 1.95f && ++n < 300) r.run (480); r.d->loadSays = 0.65f;
+        const Pair p = turnAbout (f, r, 1600, 15); std::printf ("  %-6s 2 notes of 7: %.1f %%, fewer partials and grains %.1f %%, one copy %.1f %% (%.2f of it)\n", kEngineName[e], p.a * 3000, one, p.b * 3000, p.ratio); CHECK (p.ratio < 0.6 && r.finite && f.finite, "limit: saves");
     }
 }
 static void cpu()
@@ -196,9 +206,11 @@ static void cpu()
     auto load = [] (Rig& r, int notes) { r.keep = false; r.prepare(); for (int i = 0; i < notes; ++i) r.on (48 + i * 3); r.run (9600); double best = 1e9; for (int j = 0; j < 8; ++j) { const auto t = std::chrono::steady_clock::now(); r.run (4800); best = std::min (best, std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count() / 0.1); } return best * 100; };
     { Rig r; const double x = load (r, 0); std::printf ("  silent                      %5.2f %%\n", x); }
     for (int e = 0; e < kEngines; ++e) { Rig r; r.engine (0, e); const double x = load (r, 8); std::printf ("  %-10s 8 notes          %5.2f %%\n", kEngineName[e], x); }
-    {   // tiny numbers: the same notes dying away for eight seconds may not cost more than while they sound
-        Rig r; scene (r, 0, 0); r.keep = false; for (int l = 0; l < 8; ++l) r.h[(size_t) layerP (l, lR)] = 20; r.prepare(); auto take = [&] { double b = 1e9; for (int j = 0; j < 4; ++j) { const auto t = std::chrono::steady_clock::now(); r.run (2400); b = std::min (b, std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count()); } return b; };
-        for (int i = 0; i < 6; ++i) r.on (48 + i * 3); r.run (9600); const double a = take(); for (int i = 0; i < 6; ++i) r.off (48 + i * 3); double worst = 0; for (int j = 0; j < 20; ++j) { r.run (9600); worst = std::max (worst, take()); } std::printf ("  six layers, seven ties, 6 notes: %.1f %%, dying away at worst %.1f %%\n", a * 2000, worst * 2000); CHECK (worst < a * 1.6, "slower while it dies away");
+    {   // tiny numbers: the same notes dying away for eight seconds may not cost more than while they sound. A second rig keeps them held, for the two to be timed turn about
+        auto set = [] (Rig& r) { scene (r, 0, 0); r.keep = false; for (int l = 0; l < 8; ++l) r.h[(size_t) layerP (l, lR)] = 20; r.st.set (glob (uStopSilent), 0); r.prepare(); for (int i = 0; i < 6; ++i) r.on (48 + i * 3); r.run (9600); };
+        Rig held, dying; set (held); set (dying); const double a = turnAbout (held, held, 2400, 5).a; for (int i = 0; i < 6; ++i) dying.off (48 + i * 3);
+        double worst = 0; for (int j = 0; j < 20; ++j) { dying.run (7680); held.run (7680); worst = std::max (worst, turnAbout (held, dying, 1920, 5).ratio); }
+        std::printf ("  six layers, seven ties, 6 notes: %.1f %%, dying away at worst %.2f of that\n", a * 2000, worst); CHECK (worst < 1.6, "slower while it dies away");
     }
     for (int k = 0; k < kTieKinds; ++k) for (int fall = 0; fall < 2; ++fall) { double x[2]; for (int t = 0; t < 2; ++t) { Rig r; r.d->factory = &sines; r.engine (0, eChoir); r.engine (1, fall ? eIdol : eIron); if (t) r.tie (0, 0, 1, k, 80); x[t] = load (r, 8); } std::printf ("  tie %-7s%-9s 8 notes %5.2f %%\n", kKind[k], fall ? "fallback" : "native", x[1] - x[0]); }
 }

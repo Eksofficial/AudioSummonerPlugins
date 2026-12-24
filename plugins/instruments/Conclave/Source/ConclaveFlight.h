@@ -178,11 +178,11 @@ namespace cnc
     };
 
     // what the audio thread needs to have been searched for: worked out in setState
-    struct FlightPlan { std::array<double, kLayers> near {}, hit {}; double main = 0; };   // the distance that has no delay, m; the nearest moment, s
+    struct FlightPlan { std::array<double, kLayers> near {}, hit {}; double main = 0, inNear = 0; };   // the distance that has no delay, m; the nearest moment, s
     inline FlightPlan planFlight (const Flight& f)
     {
         FlightPlan p; if (! f.on || f.n <= 0) return p;
-        p.main = flightNearest (f, -1);
+        p.main = flightNearest (f, -1); p.inNear = std::max (0.0, flightFar (flightAt (f, -1, p.main, nullptr)) - 2.5 * f.wild);
         for (int l = 0; l < kLayers; ++l)
         {
             p.hit[(size_t) l] = flightNearest (f, l);
@@ -194,12 +194,13 @@ namespace cnc
     class FlightRun
     {
     public:
+        enum { kIn = kLayers, kSlots };              // a slot more for Conclave FX's input, which flies the main path
         struct Pos { float x = 0, y = 2, speed = 0; };
 
         void prepare (double rate)
         {
             sr = rate; size_t n = 1024; while ((double) n < sr * (kFlightFar / kSoundSpeed) + 4 * kBlock) n *= 2;
-            mask = (long long) n - 1; line.assign (n * kLayers * 4, 0.0f); fade = std::max (kBlock, (int) (0.01 * sr)); reset();
+            mask = (long long) n - 1; line.assign (n * kSlots * 4, 0.0f); fade = std::max (kBlock, (int) (0.01 * sr)); reset();
         }
         void reset() { now = 0; cur = old = -1; f = nullptr; for (auto& t : tap) for (auto& q : t) q = Tap {}; from.fill (-1); last.fill (-1); for (auto& v : src) v = 0; pos = {}; }
         bool active() const { return f != nullptr; }
@@ -278,7 +279,8 @@ namespace cnc
 
     private:
         struct Tap { double u = 0, D = 0; bool live = false; };     // u: the path time now heard; D: its delay in samples
-        double delayOf (int l, double u) const { return std::max (0.0, flightFar (flightAt (*f, l, u, &wild)) - plan.near[(size_t) l]) / kSoundSpeed; }
+        double delayOf (int l, double u) const { return std::max (0.0, flightFar (flightAt (*f, path (l), u, &wild)) - (l == kIn ? plan.inNear : plan.near[(size_t) l])) / kSoundSpeed; }
+        static int path (int l) { return l == kIn ? -1 : l; }
         double solve (int l, double t, double& u) const            // t = u + delay (u); returns the delay in samples
         {
             double v = u; for (int i = 0; i < 6; ++i) { const double next = t - delayOf (l, v); const bool near = std::fabs (next - v) < 2.0e-7; v = next; if (near) break; }
@@ -286,7 +288,7 @@ namespace cnc
         }
         Pos look (int l, double u) const
         {
-            const FlightXY a = flightAt (*f, l, u - 0.001, &wild), b = flightAt (*f, l, u + 0.001, &wild), q = flightAt (*f, l, u, &wild);
+            l = path (l); const FlightXY a = flightAt (*f, l, u - 0.001, &wild), b = flightAt (*f, l, u + 0.001, &wild), q = flightAt (*f, l, u, &wild);
             const double t = u - (l >= 0 ? f->layer[(size_t) l].time : 0); const bool moving = cur >= 0 && t > 0 && t < flightSeconds (*f);
             return { q.x, q.y, moving ? (float) (std::hypot (b.x - a.x, b.y - a.y) / 0.002) : 0.0f };
         }
@@ -297,6 +299,6 @@ namespace cnc
             src[0] = std::atan2 (pos.x, pos.y) / kFlightPi; src[1] = std::min (1.0f, d / 50); src[2] = std::min (1.0f, pos.speed / 60); src[3] = 1 / (1 + d / 3);
         }
         double sr = 48000; long long now = 0, cur = -1, old = -1, dur = 1, mask = 0; int fade = 480; const Flight* f = nullptr; FlightPlan plan; FlightWild wild; Pos pos; float src[4] {};
-        std::array<std::array<Tap, 2>, kLayers> tap {}; std::array<long long, kLayers> from {}, last {}; std::vector<float> line;
+        std::array<std::array<Tap, 2>, kSlots> tap {}; std::array<long long, kSlots> from {}, last {}; std::vector<float> line;
     };
 }

@@ -28,7 +28,7 @@ namespace cnc::vary
     }
 
     //========================================================================== what may be rolled, and how reach
-    inline const char* const kGroupName[kLockGroups] = { "Engines", "Sounds", "Filters", "Envelopes", "LFOs and steps", "Matrix", "Ties", "Effects", "Players", "Gesture", "Macros", "Levels, pans, mix pad" };
+    inline const char* const kGroupName[kLockGroups] = { "Engines", "Sounds", "Filters", "Envelopes", "LFOs and steps", "Matrix", "Ties", "Effects", "Players", "Gesture", "Macros", "Levels, pans, mix pad", "Flight" };
     inline int groupOf (int c)                                                                // LockGroup, or -1: never rolled (output level, tuning, MIDI, key zones, mute and solo, quality)
     {
         if (c < pFilters) { const int p = c % kLayerP; return p < 12 ? gEngines : p == lLevel || p == lPan ? gMixPad : p == lBalance ? gFilters : p == lDrive || (p >= lUniVoices && p <= lUniWidth) ? gEngines : p >= lA && p <= lR ? gEnvelopes : -1; }
@@ -193,6 +193,7 @@ namespace cnc::vary
         // ---- players: only what is switched on
         if (open (gPlayers)) { if (s.geti (glob (uArpOn))) { choose (glob (uArpOrder), 5, 0.6f * reach_); if (can (glob (uArpOct)) && d.p (0.4f * reach_, 890)) s.st.set (glob (uArpOct), (float) (1 + d.i (3, 891))); if (s.geti (glob (uStepOn))) Players::randomise (s.st.pattern[(size_t) std::max (0, std::min (kPatterns - 1, s.geti (glob (uPattern))))], seed, reach_ * 0.6f); } if (s.geti (glob (uChordOn))) { choose (glob (uVoicing), 4, 0.6f * reach_); choose (glob (uStrumDir), 4, 0.5f * reach_); } }
         if (open (gGesture)) varyGesture (s.st.gesture, seedOf (seed, 5), reach_, { true, true, false, false });      // its length and its pitch stay
+        if (open (gFlight) && s.st.flight.on) varyFlight (s.st.flight, seedOf (seed, 6), reach_);
 
         // ---- every continuous control
         const float chance = std::min (1.0f, 0.3f + 1.1f * reach_);
@@ -239,7 +240,15 @@ namespace cnc::vary
         for (int m = 0; m < 8; ++m) { const bool b = fromB (cMacros, m); range (pMacros + m, pMacros + m + 1, b, pick[cMacros] == 1, 40 + m); s.st.macroName[(size_t) m] = (b ? B : A).st.macroName[(size_t) m]; }
         int at = 0; std::array<Row, kRows> rows {}; std::array<float, kRows> amount {}; for (const auto* q : { &A, &B }) for (int k = 0; k < kRows && at < kRows; ++k)      // a row comes along when its source does and what it moves is still there
         { const auto& r = q->st.row[(size_t) k]; if (! r.used()) continue; const bool b = q == &B, macro = familyOf (r.source) == famMacro; const Part p = macro ? cMacros : cMods; const int i = macro ? r.source - mMacro1 : r.source >= mSeq1 && r.source < mSeq1 + 2 ? 24 + r.source - mSeq1 : r.source >= mRnd1 && r.source < mRnd1 + 2 ? 20 + r.source - mRnd1 : r.source >= mLfo1 && r.source < mLfo1 + 6 ? 10 + r.source - mLfo1 : r.source >= mEnv1 && r.source < mEnv1 + 4 ? r.source - mEnv1 : 30 + k; if (fromB (p, i) != b || ! md::rowLives (r, s.st)) continue; rows[(size_t) at] = r; amount[(size_t) at++] = q->host[(size_t) (pRows + k)]; }
-        s.st.row = rows; for (int k = 0; k < kRows; ++k) s.host[(size_t) (pRows + k)] = amount[(size_t) k]; bool mixed = false; for (int p : pick) mixed = mixed || p == 1; text::keepSetup (A.st, s.st); text::clean (s.st); if (! mixed && child > 0) roll (s, seedOf (seed, child, 3), 0.12f * (float) child); return s;      // nothing to mix: the four differ by a small roll
+        s.st.row = rows;
+        // the flight: B's when everything is B's, A's when everything is A's, else either (one that is on rather than one that is off)
+        if (! keep.lockedGroup (gFlight))
+        {
+            bool allA = true, allB = true; for (int p : pick) { allA = allA && p == 0; allB = allB && p == 2; }
+            const bool b = allB || (! allA && (A.st.flight.on != B.st.flight.on ? B.st.flight.on : d.u (130) >= fromA)); if (b) s.st.flight = B.st.flight;
+            if (! allA && ! allB && s.st.flight.on && child > 0) varyFlight (s.st.flight, seedOf (seed, child, 6), 0.12f * (float) child);
+        }
+        for (int k = 0; k < kRows; ++k) s.host[(size_t) (pRows + k)] = amount[(size_t) k]; bool mixed = false; for (int p : pick) mixed = mixed || p == 1; text::keepSetup (A.st, s.st); text::clean (s.st); if (! mixed && child > 0) roll (s, seedOf (seed, child, 3), 0.12f * (float) child); return s;      // nothing to mix: the four differ by a small roll
     }
 
     //========================================================================== playing it offline
@@ -248,11 +257,19 @@ namespace cnc::vary
         struct Ev { double at = 0; int type = 1, ch = 1, a = 0, b = 0; float v = 0; };         // seconds; types as in Dsp::midiEvent, and: 20 play the gesture, 21 stop it, 22 a host parameter a takes v, 23 the transport (a: playing, v: bpm, b: ppq * 1000), 24 states[a]
         std::vector<Ev> ev; double length = 1, tail = 8; bool until = true;                    // length: at least this long; then until it is silent, tail at most
         std::vector<std::shared_ptr<const Sound>> states;
+        // the Play button: the gesture, the flight's length when a flight is on (Dsp stands a held note in for a gesture that is off)
+        static Score play (const State& st, double tail = 8)
+        {
+            Gesture g = st.gesture; const bool fly = st.flight.on && st.flight.n > 0; const double run = fly ? flightRunSeconds (st.flight) : 0;
+            if (fly && ! g.on) { g.seconds = (float) run; g.ends = st.flight.loop ? 1 : 0; }
+            Score s = gesture (g, tail); s.length = std::max (s.length, run); return s;
+        }
         static Score notes (std::vector<int> n, double hold, int vel = 100, double tail = 8) { Score s; for (int k : n) { s.ev.push_back ({ 0, 1, 1, k, vel }); s.ev.push_back ({ hold, 2, 1, k, 0 }); } s.length = hold; s.tail = tail; s.sort(); return s; }
         static Score gesture (const Gesture& g, double tail = 8) { Score s; s.ev.push_back ({ 0, 20 }); s.length = g.seconds; if (g.ends != 0) s.ev.push_back ({ g.seconds, 21 }); s.tail = tail; return s; }
         void sort() { std::stable_sort (ev.begin(), ev.end(), [] (const Ev& a, const Ev& b) { return a.at < b.at; }); }
     };
-    struct Clip { double sr = 48000; std::vector<std::vector<float>> ch; float gainDb = 0; size_t size() const { return ch.empty() ? 0 : ch[0].size(); } double seconds() const { return (double) size() / sr; } };
+    // hit: where a flight passes nearest, in samples (-1: no flight, or not in this clip); turn: a looping flight's period in samples
+    struct Clip { double sr = 48000; std::vector<std::vector<float>> ch; float gainDb = 0; long long hit = -1, turn = 0; size_t size() const { return ch.empty() ? 0 : ch[0].size(); } double seconds() const { return (double) size() / sr; } };
     struct Setup { double sr = 48000; bool best = false; int voices = 0; sk::OutMode mode = sk::OutMode::stereo; double lfe = 0; std::uint32_t seed = 1; double bpm = 120; };
 
     class Renderer                                                                            // one per thread
@@ -276,9 +293,18 @@ namespace cnc::vary
                 d.process (0, 0, o); float m = 0; for (int c = 0; c < nc; ++c) { if (! std::isfinite (o[c])) return false; m = std::max (m, (float) std::fabs (o[c])); } if (i < lat) continue; for (int c = 0; c < nc; ++c) out.ch[(size_t) c].push_back ((float) o[c]);
                 peak = std::max (peak, m); quiet = m > std::max (3.0e-5f, 1.0e-4f * peak) ? 0 : quiet + 1; if (i - lat >= least && e >= sc.ev.size() && quiet > hush) break;
             }
-            if (d.badBlocks() > 0) return false; if (progress != nullptr) progress->store (1); return true;
+            mark (s.st, sc, out); if (d.badBlocks() > 0) return false; if (progress != nullptr) progress->store (1); return true;
         }
     private:
+        static void mark (const State& st, const Score& sc, Clip& c)
+        {
+            c.hit = -1; c.turn = 0; if (! st.flight.on || st.flight.n <= 0) return;
+            for (const auto& e : sc.ev) if (e.type == 1 || e.type == 20)      // the first note, or Play, starts it
+            {
+                const long long at = std::llround ((e.at + planFlight (st.flight).main) * c.sr); if (at < (long long) c.size()) c.hit = at;
+                if (st.flight.loop) c.turn = std::llround (flightRunSeconds (st.flight) * c.sr); return;
+            }
+        }
         double rate = 0; Host h {}; bool dirty = false; std::array<std::shared_ptr<const LayerData>, kLayers> data {};
         void hand (const Sound& s, const Setup& u)
         {
@@ -331,6 +357,7 @@ namespace cnc::vary
     {
         float pk = 0; for (const auto& k : c.ch) for (float x : k) pk = std::max (pk, std::fabs (x)); if (pk <= 0) return; const size_t n = c.size(); size_t a = n, b = 0; for (const auto& k : c.ch) { size_t i = 0; while (i < n && std::fabs (k[i]) < pk * 0.001f) ++i; a = std::min (a, i); size_t j = n; while (j > 0 && std::fabs (k[j - 1]) < pk * 0.0005f) --j; b = std::max (b, j); }
         const auto h = (size_t) (head * c.sr), t = (size_t) (tail * c.sr); a = a > h ? a - h : 0; b = std::min (n, b + t); if (b <= a) return; for (auto& k : c.ch) k = std::vector<float> (k.begin() + (long) a, k.begin() + (long) b);
+        if (c.hit >= 0) { c.hit -= (long long) a; if (c.hit < 0 || c.hit >= (long long) (b - a)) c.hit = -1; }
     }
     inline void fades (Clip& c, double in, double out) { const size_t n = c.size(), a = std::min (n / 4, (size_t) (in * c.sr)), b = std::min (n / 4, (size_t) (out * c.sr)); for (auto& k : c.ch) { for (size_t i = 0; i < a; ++i) k[i] *= 0.5f - 0.5f * std::cos (3.14159265f * (float) i / (float) a); for (size_t i = 0; i < b; ++i) k[n - 1 - i] *= 0.5f - 0.5f * std::cos (3.14159265f * (float) i / (float) b); } }
     inline void scale (Clip& c, float g) { for (auto& k : c.ch) for (auto& x : k) x *= g; }
@@ -343,12 +370,12 @@ namespace cnc::vary
     //========================================================================== variation sets
     struct SetPlan { std::uint32_t seed = 1; float reach_ = 0.3f, hold = 1, lufs = -18; int note = 60; Extra extra; Setup setup; };
     inline std::uint32_t slotSeed (const SetPlan& p, int slot, int turn) { return seedOf (p.seed, slot, turn); }
-    inline Score planScore (const Sound& s, const SetPlan& p, float stretch = 1) { return s.st.gesture.on ? Score::gesture (s.st.gesture) : Score::notes ({ p.note }, p.hold * stretch); }
+    inline Score planScore (const Sound& s, const SetPlan& p, float stretch = 1) { if (s.st.gesture.on) return Score::play (s.st); const double run = s.st.flight.on && s.st.flight.n > 0 ? flightRunSeconds (s.st.flight) : 0.0; return Score::notes ({ p.note }, std::max ((double) (p.hold * stretch), run)); }
     inline void aim (Renderer& r, const Sound& s, SetPlan& p) { Clip c; if (r.render (s, planScore (s, p), p.setup, c)) { trim (c); const auto v = measure (c); if (v.lufs > kSilent) p.lufs = std::max (-36.0f, std::min (-18.0f, v.lufs - 4 - v.peak)); } }      // as loud as the sound itself with its peak at -4 dBFS, -18 LUFS at most (the presets' own loudness)
     // slot `slot` in its `turn`th reroll. The same plan and sound give the same samples on any thread, in any order.
     inline bool vary (Renderer& r, const Sound& from, const SetPlan& p, int slot, int turn, Clip& c, Sound* made = nullptr)
     {
-        const auto first = slotSeed (p, slot, turn); for (int k = 0; k < 10; ++k) { if (r.stopped()) return false; Sound s = from; const auto sd = k == 0 ? first : seedOf (first, 2000 + k); const float f = k < 7 ? p.reach_ : p.reach_ * 0.4f; roll (s, sd, f); const float t = shift (s, sd, f, p.extra); if (s.st.gesture.on && ! p.extra.gesture) { const auto secs = s.st.gesture.seconds; const auto pitch = s.st.gesture.pitch; s.st.gesture = from.st.gesture; if (p.extra.time) s.st.gesture.seconds = secs; if (p.extra.pitch) s.st.gesture.pitch = pitch; } if (made != nullptr) *made = s; if (r.render (s, planScore (s, p, t), p.setup, c) && finish (c, p.lufs)) return true; } return false;
+        const auto first = slotSeed (p, slot, turn); for (int k = 0; k < 10; ++k) { if (r.stopped()) return false; Sound s = from; const auto sd = k == 0 ? first : seedOf (first, 2000 + k); const float f = k < 7 ? p.reach_ : p.reach_ * 0.4f; roll (s, sd, f); const float t = shift (s, sd, f, p.extra); if (! p.extra.time) s.st.flight.seconds = from.st.flight.seconds; if (s.st.gesture.on && ! p.extra.gesture) { const auto secs = s.st.gesture.seconds; const auto pitch = s.st.gesture.pitch; s.st.gesture = from.st.gesture; if (p.extra.time) s.st.gesture.seconds = secs; if (p.extra.pitch) s.st.gesture.pitch = pitch; } if (made != nullptr) *made = s; if (r.render (s, planScore (s, p, t), p.setup, c) && finish (c, p.lufs)) return true; } return false;
     }
 
     // A loop of `seconds` cut from a longer sound: lead is left out, what follows the loop is faded into its beginning, so the end runs into the start as the sound itself went on.
@@ -359,6 +386,7 @@ namespace cnc::vary
         { const int win = (int) std::min (x, (size_t) (0.05 * c.sr)), reach = (int) std::min ({ (double) (n / 8), 0.025 * c.sr, (double) (c.size() - a - n - x - 1) }); double top = -2; int at = 0; const auto& y = c.ch[0]; const auto& y2 = c.ch.size() > 1 ? c.ch[1] : y; for (int o = -reach; o <= reach; ++o) { double s = 0, p = 1e-12, q = 1e-12; for (int i = 0; i < win; i += 2) { const size_t j = a + (size_t) i, k = (size_t) ((long) (a + n) + o + i); const double u = y[j] + 0.7 * y2[j], v = y[k] + 0.7 * y2[k]; s += u * v; p += u * u; q += v * v; } const double r = s / std::sqrt (p * q); if (r > top + 1e-9) { top = r; at = o; } } n = (size_t) ((long) n + at); }
         double s = 0, p = 1e-12, q = 1e-12; for (size_t i = 0; i < x; ++i) { const double u = c.ch[0][a + i], v = c.ch[0][a + n + i]; s += u * v; p += u * u; q += v * v; } const double like = std::max (0.0, std::min (1.0, s / std::sqrt (p * q)));      // the more alike, the nearer to a straight fade; unlike sounds keep their power
         for (auto& k : c.ch) { std::vector<float> o ((size_t) n); for (size_t i = 0; i < n; ++i) { float v = k[a + i]; if (i < x) { const double t = (double) i / (double) x, in = t, ou = 1 - t, g = 1 / std::sqrt (in * in + ou * ou + 2 * like * in * ou); v = (float) (g * (in * v + ou * k[a + n + i])); } o[i] = v; } k = std::move (o); }
+        if (c.hit >= 0) { long long h = c.hit - (long long) a; if (c.turn > 0) { h %= c.turn; if (h < 0) h += c.turn; } c.hit = h >= 0 && h < (long long) n ? h : -1; }
         return true;
     }
 

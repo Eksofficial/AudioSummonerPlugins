@@ -12,7 +12,8 @@
 //   Row::shared: one rise and fall for all notes instead of one per note. The newest note steers it, it carries on from note to note, and every note hears the same value.
 //   Without a rise or a fall there is nothing to share and each note keeps its own value. When the newest note is gone the next newest takes over.
 // Rows add up in the control's normalised space (0..1 along the dial) and are clipped there. A row can aim at any control, also at a modulator's own dials and at another row's amount;
-// those take effect one tick later. Rate of shared LFOs, and random and steps when shared, cannot differ per voice and take no rows.
+// those take effect one tick later. A rate of a shared LFO cannot differ per voice and takes no rows. Shared random and steps take the newest note's rows, a tick later (routable() says
+// which of their settings can be moved); a rate that is moved runs the sequence on or back from where it is, without jumps.
 // Drawn envelopes (2 to 8 points): the last point is the end of the release, the one before it is where a held note waits. The way there takes Attack + Hold + Decay, the last stretch Release.
 #include "ConclaveState.h"
 #include "ConclaveView.h"
@@ -44,7 +45,7 @@ namespace cnc
         inline bool twoSided (int s, const State& st) { return s == mKey || s == mFlyAngle || (s >= mLfo1 && s < mSeq1) || (s >= mSeq1 && s < mLayer1 && st.get (seqS (s - mSeq1, qBoth)) > 0.5f); }
         inline bool rowLives (const Row& r, const State& st)   // does the target exist with the engine that is loaded?
         {
-            if (! (r.source > 0 && r.source < kSources && r.dest >= 0 && r.dest < kNumControls)) return false;
+            if (! (r.source > 0 && r.source < kSources && r.dest >= 0 && r.dest < kNumControls && routable (r.dest))) return false;
             int l = -1; if (r.dest < pFilters) { if ((r.dest - pLayers) % kLayerP < kDials) l = (r.dest - pLayers) / kLayerP; }
             else if (r.dest >= sLayers && r.dest < sFilters) { const int k = (r.dest - sLayers) % kLayerS; if (k >= sOpt && k < sOpt + kOpts) l = (r.dest - sLayers) / kLayerS; }
             if (l < 0) return true;
@@ -196,9 +197,12 @@ namespace cnc
         };
         inline double lfoRate (const State& st, int n, float hz, double bpm) { const int s = (int) st.get (lfoS (n, hSync)); return s <= 0 ? std::max (0.0001f, hz) : bpm / 60.0 / rateBeats (s - 1, (int) st.get (lfoS (n, hFeel))); }
 
-        inline float randomAt (const State& st, int n, double pos, std::uint32_t salt)
+        // what the matrix may move, as it stands now; null: as the state has it
+        struct RndNow { float spread, smooth; };
+        struct SeqNow { float swing, smooth, depth; };
+        inline float randomAt (const State& st, int n, double pos, std::uint32_t salt, const RndNow* now = nullptr)
         {
-            const float smooth = st.get (rndS (n, rSmooth)) * 0.01f, spread = st.get (rndS (n, rSpread)) * 0.01f, tilt = std::exp2 (-2 * st.get (rndS (n, rBias)) * 0.01f); const std::uint32_t seed = (std::uint32_t) st.get (rndS (n, rSeed)) + 1000u * (std::uint32_t) n;
+            const float smooth = (now ? now->smooth : st.get (rndS (n, rSmooth))) * 0.01f, spread = (now ? now->spread : st.get (rndS (n, rSpread))) * 0.01f, tilt = std::exp2 (-2 * st.get (rndS (n, rBias)) * 0.01f); const std::uint32_t seed = (std::uint32_t) st.get (rndS (n, rSeed)) + 1000u * (std::uint32_t) n;
             pos += 1.0e-6; const double k = std::floor (pos); const float f = (float) (pos - k);   // a hair on, so that a step due now is not lost to rounding
             const auto i = (std::uint32_t) (std::int32_t) std::fmod (k, 1.0e9);
             auto v = [&] (std::uint32_t j) { const float u = hash01 (seed, j, salt); return (2 * (tilt == 1 ? u : std::pow (u, tilt)) - 1) * spread; };
@@ -210,11 +214,11 @@ namespace cnc
         inline double randomRate (const State& st, int n, double bpm) { const int s = (int) st.get (rndS (n, rSync)); return s <= 0 ? st.get (rndS (n, rRate)) : bpm / 60.0 / rateBeats (s - 1); }
 
         // beats: since the start of the row. step: the one that plays, 0..63
-        inline float stepsAt (const State& st, int n, double beats, std::uint32_t salt, int& step)
+        inline float stepsAt (const State& st, int n, double beats, std::uint32_t salt, int& step, const SeqNow* now = nullptr)
         {
-            const int N = std::min (64, std::max (1, (int) st.get (seqS (n, qSteps)))); const double S = rateBeats ((int) st.get (seqS (n, qRate)), (int) st.get (seqS (n, qFeel))), sw = 2 * std::min (0.75f, std::max (0.5f, st.get (seqS (n, qSwing)) * 0.01f));
+            const int N = std::min (64, std::max (1, (int) st.get (seqS (n, qSteps)))); const double S = rateBeats ((int) st.get (seqS (n, qRate)), (int) st.get (seqS (n, qFeel))), sw = 2 * std::min (0.75f, std::max (0.5f, (now ? now->swing : st.get (seqS (n, qSwing))) * 0.01f));
             const double p = beats / S + 1.0e-6 + std::floor (st.get (seqS (n, qPhase)) / 360.0 * N + 0.5), pair = std::floor (p * 0.5), in = p - 2 * pair; const bool second = in >= sw;
-            const double k = 2 * pair + (second ? 1 : 0); const float f = (float) (second ? (in - sw) / std::max (0.01, 2 - sw) : in / sw), smooth = st.get (seqS (n, qSmooth)) * 0.01f; const bool both = st.get (seqS (n, qBoth)) > 0.5f;
+            const double k = 2 * pair + (second ? 1 : 0); const float f = (float) (second ? (in - sw) / std::max (0.01, 2 - sw) : in / sw), smooth = (now ? now->smooth : st.get (seqS (n, qSmooth))) * 0.01f; const bool both = st.get (seqS (n, qBoth)) > 0.5f;
             const double cyc = std::floor (k / N); step = (int) (k - cyc * N); const auto& q = st.seq[(size_t) n];
             auto plays = [&] (double kk) { const double c = std::floor (kk / N); const int i = (int) (kk - c * N); const float ch = q[(size_t) i].chance; return ch >= 100 || hash01 (0x5e9u + (std::uint32_t) n, (std::uint32_t) (std::int32_t) std::fmod (kk, 1.0e9), salt) * 100 < ch; };
             auto val = [&] (double kk) { const double c = std::floor (kk / N); const auto& e = q[(size_t) (int) (kk - c * N)]; return plays (kk) ? std::min (1.0f, std::max (both ? -1.0f : 0.0f, e.value)) : 0.0f; };
@@ -222,7 +226,7 @@ namespace cnc
             const float before = pe.length < 99.5f ? 0.0f : val (k - 1), glide = e.slide && plays (k) ? 1.0f : smooth;
             const float prev = e.slide ? val (k - 1) : before; float y = glide > 0 && f < glide ? prev + (v - prev) * (e.slide ? f / glide : f / glide * f / glide * (3 - 2 * f / glide)) : v;
             if (f >= len) { const float r = smooth > 0 ? clip01 ((f - len) / smooth) : 1.0f; y *= 1 - r * r * (3 - 2 * r); }
-            return y * st.get (seqS (n, qDepth)) * 0.01f;
+            return y * (now ? now->depth : st.get (seqS (n, qDepth))) * 0.01f;
         }
     }
 
@@ -232,7 +236,7 @@ namespace cnc
         double sr = 48000, bpm = 120, ppq = 0; bool playing = false; float wheel = 0, press[16] = {}, slide[16] = {}, layerLevel[8] = {};   // 0..1; press and slide by channel - 1; layerLevel: peaks (see ModVoice::setLayerLevels)
 
         void prepare (double s) { sr = s; restart(); std::memset (slot, -1, sizeof slot); numSlots = numRows = 0; ++version; }
-        void restart() { ppq = beat = 0; freeSec = 0; located = playing = false; runs = 0; for (auto& l : lfo) l.start(); for (double& p : lfoPh) p = 0; rndPos[0] = rndPos[1] = 0; seqOut[0] = seqOut[1] = 0; std::memset (sharedY, 0, sizeof sharedY); std::memset (sharedTo, 0, sizeof sharedTo); owner = 0; quiet = 0; }
+        void restart() { ppq = beat = 0; freeSec = 0; located = playing = false; runs = 0; for (auto& l : lfo) l.start(); for (double& p : lfoPh) p = 0; rndPos[0] = rndPos[1] = 0; seqOut[0] = seqOut[1] = 0; rndLead[0] = rndLead[1] = seqLead[0] = seqLead[1] = 0; for (auto& v : fed) v = NAN; std::memset (sharedY, 0, sizeof sharedY); std::memset (sharedTo, 0, sizeof sharedTo); owner = 0; quiet = 0; }
         // The host's position at the next tick. Small disagreements (under 0.005 beats) are ignored, so the host's block size changes nothing; anything larger is a jump.
         void setTransport (double newBpm, double newPpq, bool play)
         {
@@ -255,8 +259,14 @@ namespace cnc
             }
             for (int n = 0; n < 2; ++n)
             {
-                const double rate = md::randomRate (st, n, bpm); rndPos[n] = st.get (rndS (n, rSync)) >= 1 || (located && playing) ? sec * rate : rndPos[n] + rate * dt; rndOut[n] = md::randomAt (st, n, rndPos[n], salt);
-                seqOut[n] = md::stepsAt (st, n, beat, salt, seqStep[n]);
+                const float* z = fed + n * kFed; auto is = [z] (int k, float plain) { return z[k] == z[k] ? z[k] : plain; };
+                const bool synced = st.get (rndS (n, rSync)) >= 1; const double rate0 = md::randomRate (st, n, bpm), rate = synced ? rate0 : (double) is (fRate, (float) rate0);
+                if (! synced && z[fRate] == z[fRate]) rndLead[n] += (rate - rate0) * dt; else rndLead[n] = 0;
+                const md::RndNow r { is (fSpread, st.get (rndS (n, rSpread))), is (fSmooth, st.get (rndS (n, rSmooth))) };
+                rndPos[n] = synced || (located && playing) ? sec * rate0 + rndLead[n] : rndPos[n] + rate * dt; rndOut[n] = md::randomAt (st, n, rndPos[n], salt, &r);
+                seqLead[n] += z[fStepRate] == z[fStepRate] ? dt * bpm / 60.0 * (std::exp2 (st.get (seqS (n, qRate)) - z[fStepRate]) - 1) : -seqLead[n];
+                const md::SeqNow q { is (fSwing, st.get (seqS (n, qSwing))), is (fStepSmooth, st.get (seqS (n, qSmooth))), is (fDepth, st.get (seqS (n, qDepth))) };
+                seqOut[n] = md::stepsAt (st, n, beat + seqLead[n], salt, seqStep[n], &q);
             }
             located = false; buildRows (st);
             if (++quiet > 8) owner = 0;   // the note that steered has stopped ticking: any other may take over
@@ -265,6 +275,10 @@ namespace cnc
         void fillView (View& v) const { v.seqStep = { seqStep[0], seqStep[1] }; }
 
         // Rows with one smoothing for all: where they are and where the newest note wants them. Written by the voices' ticks, on the same thread.
+        // Random's and Steps' settings as the newest note's rows have them: written by its ticks, read by the next tick here. NaN: no row moves it.
+        enum { fRate, fSpread, fSmooth, fStepRate, fSwing, fStepSmooth, fDepth, kFed };
+        static int fedControl (int n, int k) { static const int q[kFed] = { rRate, rSpread, rSmooth, qRate, qSwing, qSmooth, qDepth }; return k < fStepRate ? rndS (n, q[k]) : seqS (n, q[k]); }
+        mutable float fed[2 * kFed] = { NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN }; bool feeds = false;
         float sharedY[kRows] = {}; mutable float sharedTo[kRows] = {}; mutable std::uint32_t claims = 0, owner = 0; mutable int quiet = 0;
         bool steers (std::uint32_t id) const { if (id < owner) return false; owner = id; quiet = 0; return true; }
 
@@ -279,9 +293,10 @@ namespace cnc
             for (int s = 0; s < numSlots; ++s) slot[dest[s]] = -1;
             { bool live[kRows] = {}; for (int i = 0; i < n; ++i) live[r[i]] = true; for (int i = 0; i < kRows; ++i) if (! live[i]) sharedY[i] = sharedTo[i] = 0; }
             numSlots = 0; numRows = n; for (int i = 0; i < n; ++i) { rows[i] = r[i]; const auto d = st.row[r[i]].dest; cache[i] = d; if (slot[d] < 0) { dest[numSlots] = d; slot[d] = (std::int8_t) numSlots++; } }
+            feeds = false; for (int k = 0; k < 2 * kFed; ++k) if (slot[fedControl (k / kFed, k % kFed)] >= 0) feeds = true; else fed[k] = NAN;
             ++version;
         }
-        md::Lfo lfo[6]; bool lfoFresh[6] = {}, located = false; double freeSec = 0; std::uint32_t runs = 0; std::int16_t cache[kRows] = {};
+        md::Lfo lfo[6]; bool lfoFresh[6] = {}, located = false; double freeSec = 0; std::uint32_t runs = 0; std::int16_t cache[kRows] = {}; double rndLead[2] = {}, seqLead[2] = {};
     };
 
     // ---------------------------------------------------------------- one voice
@@ -299,7 +314,7 @@ namespace cnc
         {
             note = n; seed = s;
             if (n.legato && running) return;
-            running = true; fresh = true; keyPress = 0; ownLevels = false; seqBeat = 0; for (auto& l : lfo) l.start(); for (auto& e : env) e.reset(); envStart = true; held = true;
+            running = true; fresh = true; keyPress = 0; ownLevels = false; seqBeat = 0; for (auto& l : lfo) l.start(); for (auto& e : env) e.reset(); envStart = true; held = true; seqLead[0] = seqLead[1] = 0;
             std::memset (level, 0, sizeof level); std::memset (rowY, 0, sizeof rowY); std::memset (rowOut, 0, sizeof rowOut); std::memset (off, 0, sizeof off); std::memset (srcV, 0, sizeof srcV); for (int i = 0; i < kRows; ++i) baseWas[i] = NAN;
             for (int i = 0; i < numSlots; ++i) val[i] = NAN;
         }
@@ -333,7 +348,7 @@ namespace cnc
                 if ((heard & bit (mLfo1 + n)) != 0 || state.get (lfoS (n, hSmooth)) > 0) srcV[mLfo1 + n] = lfo[n].run (state, n, rate, ph, dt) * depth; else { lfo[n].pass (state, n, rate, ph, dt); srcV[mLfo1 + n] = 0; idle |= 1u << n; }
             }
             if (! fresh || samples > 0) seqBeat += dt * m.bpm / 60.0;
-            for (int n = 0; n < 2; ++n) { srcV[mRnd1 + n] = m.rndOut[n]; if (state.get (seqS (n, qPerVoice)) > 0.5f) srcV[mSeq1 + n] = md::stepsAt (state, n, seqBeat, seed, seqStep[n]); else { srcV[mSeq1 + n] = m.seqOut[n]; seqStep[n] = m.seqStep[n]; } }
+            for (int n = 0; n < 2; ++n) { srcV[mRnd1 + n] = m.rndOut[n]; if (state.get (seqS (n, qPerVoice)) > 0.5f) srcV[mSeq1 + n] = stepsOwn (state, n, dt * m.bpm / 60.0); else { srcV[mSeq1 + n] = m.seqOut[n]; seqStep[n] = m.seqStep[n]; } }
             if (samples != coefFor) { coefFor = samples; up = 1 - std::exp (-(float) dt / 0.005f); down = 1 - std::exp (-(float) dt / 0.080f); }
             { using spec::V4; const float* from = ownLevels ? own : m.layerLevel; const V4 u4 = V4::all (up), d4 = V4::all (down), one = V4::all (1), four = V4::all (4), tiny = V4::all (1.0e-6f), zero = V4::all (0);
               for (int l = 0; l < 8; l += 4) { const V4 was = V4::at (level + l), x = least (V4::at (from + l).abs() * four, one), y = was + (x - was) * above (x, was, u4, d4), z = above (tiny, y, zero, y); z.to (level + l); z.to (srcV + mLayer1 + l); } }
@@ -354,6 +369,7 @@ namespace cnc
                 if (b != baseWas[i]) { baseWas[i] = b; baseN[i] = toNorm (p, b); } off[i] = sum[i];
                 float to = baseN[i] + (std::fabs (sum[i]) < 1.0e6f ? sum[i] : 0.0f); if (turns (c) && (to < 0 || to > 1)) to -= std::floor (to); const float n = md::clip01 (to); live[i] = n - baseN[i]; val[i] = live[i] == 0 ? b : fromNorm (p, n);
             }
+            if (m.feeds && steers) for (int k = 0; k < 2 * ModShared::kFed; ++k) { const int c = ModShared::fedControl (k / ModShared::kFed, k % ModShared::kFed); m.fed[k] = slot[c] >= 0 ? value (c) : NAN; }
             fresh = false;
         }
         float value (int c) const { if (! st) return control (c).def; const int s = slot[c]; return s >= 0 && val[s] == val[s] ? val[s] : raw (c); }   // a control after modulation, in its own unit. Valid until the state or host array of the last tick goes away
@@ -383,6 +399,15 @@ namespace cnc
         // an angle round the listener has no ends: past the back it goes on from the other side
         static bool turns (int c) { return c >= sLayers && c < sFilters && (c - sLayers) % kLayerS == sAzimuth; }
         float raw (int c) const { return c < kNumParams ? host[c] : st->get (c); }
+        // a voice's own steps: the matrix's settings as of the tick before
+        float stepsOwn (const State& state, int n, double beats)
+        {
+            const int c = seqS (n, qRate);
+            if (slot[c] >= 0) seqLead[n] += (fresh ? 0.0 : beats) * (std::exp2 (state.get (c) - value (c)) - 1); else seqLead[n] = 0;
+            const md::SeqNow q { value (seqS (n, qSwing)), value (seqS (n, qSmooth)), value (seqS (n, qDepth)) };
+            return md::stepsAt (state, n, seqBeat + seqLead[n], seed, seqStep[n], &q);
+        }
+        double seqLead[2] = {};
         float shape (const Row& w, const State& state) const
         {
             float u = srcV[w.source]; if (md::twoSided (w.source, state)) u = 0.5f * (u + 1); u = md::clip01 (u);

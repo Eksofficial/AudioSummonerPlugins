@@ -3,6 +3,7 @@
 // g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I .../Conclave/Source -I .../Ashes/Source -I .../Gurdy/Source -I .../Forged/Source .../tests/flight_test.cpp
 #define RIG_WATCH_NEW
 #include "rig.h"
+#include "../Source/ConclaveVary.h"
 #include "ConclaveEngines.h"
 #include "ConclaveStateText.h"
 #include <chrono>
@@ -207,10 +208,34 @@ static void testCpu()
     }
 }
 
+// a written sound knows where the flight passes nearest; a roll and a cross vary the flight unless it is locked
+static void testMarker()
+{
+    vary::Sound s = vary::plain(); s.st.set (layerS (0, sEngine), (float) eIron); vary::defaultDials (s, 0, eIron); s.host[(size_t) layerP (0, lLevel)] = -6;
+    Flight f; line (f, -20, 2, 20, 2, 2); CHECK (setFlightHit (f, 0.3f), "drag"); s.st.flight = f; vary::Renderer r; const double want = planFlight (f).main;
+    for (double sr : { 48000.0, 96000.0 })
+    {
+        vary::Setup u; u.sr = sr; vary::Clip c, p; CHECK (r.render (s, vary::Score::play (s.st), u, c), "no sound"); CHECK (std::abs (c.hit - std::llround (want * sr)) <= 1, "hit at %lld, want %g", c.hit, want * sr); CHECK (c.seconds() >= 2.0, "shorter than the flight: %g", c.seconds());
+        p = c; vary::trim (p); size_t a = 0; while (a < c.size() && c.ch[0][a] != p.ch[0][0]) ++a; CHECK (p.hit >= 0 && std::fabs (p.ch[0][(size_t) p.hit] - c.ch[0][(size_t) c.hit]) == 0, "trim moved the hit");
+    }
+    {   // a looping flight in a loop: the hit is where the next turn has it
+        auto q = s; q.st.flight.loop = true; vary::Clip c; CHECK (r.render (q, vary::Score::notes ({ 60 }, 7, 100, 0), {}, c), "no sound"); CHECK (c.turn == 96000, "turn %lld", c.turn);
+        CHECK (vary::cutLoop (c, 1.0, 4.0, 0.25, false), "cut"); CHECK (std::abs (c.hit - std::llround (std::fmod (want + 1.0, 2.0) * 48000)) <= 1, "hit in the loop at %lld", c.hit);
+    }
+    { auto q = s; q.st.flight.on = false; vary::Clip c; r.render (q, vary::Score::notes ({ 60 }, 0.2, 100, 0.2), {}, c); CHECK (c.hit == -1, "a hit without a flight"); }
+    auto same = [] (const Flight& a, const Flight& b) { return std::memcmp (&a.p, &b.p, sizeof a.p) == 0 && a.seconds == b.seconds; };
+    auto a = s, b = s; vary::roll (a, 11, 0.6f); CHECK (! same (a.st.flight, s.st.flight), "a roll left the flight"); b.st.lockGroups = 1u << gFlight; vary::roll (b, 11, 0.6f); CHECK (same (b.st.flight, s.st.flight), "the lock does not hold");
+    Flight g; line (g, 5, 9, -5, 1, 4); auto B = s; B.st.flight = g;
+    CHECK (same (vary::cross (s, B, { 0, 0, 0, 0, 0, 0 }, 0.5f, 5, 0).st.flight, f) && same (vary::cross (s, B, { 2, 2, 2, 2, 2, 2 }, 0.5f, 5, 0).st.flight, g), "cross, all from one side");
+    CHECK (! same (vary::cross (s, B, { 1, 1, 1, 1, 1, 1 }, 1.0f, 5, 2).st.flight, f), "a child's flight is a relative"); auto A = s; A.st.lockGroups = 1u << gFlight; CHECK (same (vary::cross (A, B, { 2, 2, 2, 2, 2, 2 }, 0.5f, 5, 1).st.flight, f), "cross, locked");
+    CHECK (std::fabs (vary::planScore (s, {}).length - 2.0) < 1e-6, "a set's note is shorter than the flight");
+    std::printf ("marker: hit at %.3f s; roll, cross and the lock\n", want);
+}
+
 int main (int argc, char** argv)
 {
     const std::string what = argc > 1 ? argv[1] : "";
-    const struct { const char* name; void (*fn)(); } parts[] = { { "off", testOff }, { "random", testRandom }, { "hand", testHand }, { "doppler", testDoppler }, { "hit", testHit }, { "surround", testSurround }, { "path", testPath }, { "cpu", testCpu } };
+    const struct { const char* name; void (*fn)(); } parts[] = { { "off", testOff }, { "random", testRandom }, { "hand", testHand }, { "doppler", testDoppler }, { "hit", testHit }, { "surround", testSurround }, { "path", testPath }, { "cpu", testCpu }, { "marker", testMarker } };
     for (const auto& p : parts) if (what.empty() || what == p.name) p.fn();
     std::printf (fails ? "%d failed\n" : "flight: passed\n", fails); return fails ? 1 : 0;
 }

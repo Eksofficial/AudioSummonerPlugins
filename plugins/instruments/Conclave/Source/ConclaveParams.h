@@ -164,6 +164,15 @@ namespace cnc
     enum Family { famPlayed, famEnv, famLfo, famRnd, famSeq, famLayer, famMacro, famGesture };
     inline int familyOf (int s) { return s >= mGest1 ? famGesture : s >= mMacro1 ? famMacro : s >= mLayer1 ? famLayer : s >= mSeq1 ? famSeq : s >= mRnd1 ? famRnd : s >= mLfo1 ? famLfo : s >= mEnv1 ? famEnv : famPlayed; }
 
+    // Can a matrix row move it? Of Random's and Steps' settings only those that can change while they run: Random rate (while not synced), spread (its depth) and smooth;
+    // Steps rate, swing, smooth and depth. The window must not offer the others as targets.
+    inline bool routable (int c)
+    {
+        if (c >= sRnds && c < sSeqs) { const int k = (c - sRnds) % kRndS; return k == rRate || k == rSpread || k == rSmooth; }
+        if (c >= sSeqs && c < sTies) { const int k = (c - sSeqs) % kSeqS; return k == qRate || k == qSwing || k == qSmooth || k == qDepth; }
+        return true;
+    }
+
     const sk::ParamInfo* controls();                        // ConclaveTable.h: kNumControls entries
     inline const sk::ParamInfo& control (int i) { return controls()[i]; }
 }

@@ -162,7 +162,7 @@ namespace cnc::text
         a ("gpitch", s.gesture.pitch, d.gesture.pitch, curve); a ("glevel", s.gesture.level, d.gesture.level, curve); many ("glane", s.gesture.lane, d.gesture.lane, curve);
         {
             auto path = [] (auto& f, auto& p, int& n) { f (n); n = lim (n, 0, (int) p.size()); for (int i = 0; i < n; ++i) { auto& q = p[(size_t) i]; f (q.x); f (q.y); f (q.t); } };
-            a ("flight", s.flight, d.flight, [] (auto& f, Flight& x) { f (x.on); f (x.keys); f (x.follow); f (x.reverse); f (x.loop); f (x.layers); f (x.hitLayers); f (x.hit); f (x.seconds); f (x.speed); f (x.distance); f (x.size); f (x.wild); f (x.tone); });
+            a ("flight", s.flight, d.flight, [] (auto& f, Flight& x) { f (x.on); f (x.keys); f (x.follow); f (x.reverse); f (x.loop); f (x.layers); f (x.hitLayers); f (x.hit); f (x.seconds); f (x.speed); f (x.distance); f (x.size); f (x.wild); f (x.tone); f (x.input); });
             a ("fpath", s.flight, d.flight, [path] (auto& f, Flight& x) { path (f, x.p, x.n); });
             many ("flayer", s.flight.layer, d.flight.layer, [path] (auto& f, FlightLayer& y) { f (y.time); f (y.angle); f (y.distance); path (f, y.p, y.n); });
         }

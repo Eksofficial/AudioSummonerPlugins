@@ -61,6 +61,26 @@ namespace
         }
         { Fx f; f.begin(); f.go (9600); f.h[pInLevel] = -20; f.h[pInPan] = 60; f.h[pInFilter] = 100; f.h[filterP (0, fCutoff)] = 300; f.go (24000); f.h[pInMute] = 1; f.go (9600); f.h[pInMute] = 0; f.go (9600); const double c = std::max (click (f.out[0], 5000, 52000), click (f.out[1], 5000, 52000)); std::printf ("  level, pan, filters, mute moved: %.1f dB above 8 kHz; muted %.0f dB\n", db (c), f.level (40000, 43000)); CHECK (c < 0.002 && f.level (40000, 43000) < -80, "controls"); }
     }
+    // the input on the flight: only when asked, latency unchanged, travels, and is never cut by a gesture's final fade
+    void onFlight()
+    {
+        std::printf ("the input on the flight\n");
+        auto line = [] (Flight& f) { f.on = true; f.seconds = 2; f.n = 2; f.p[0] = { -20, 2, 0 }; f.p[1] = { 20, 2, 1 }; };
+        auto run = [&] (int kind, float amount, sk::OutMode m = sk::OutMode::stereo)
+        {
+            auto f = std::make_unique<Fx>(); f->mode = m; f->src = [] (int i, double* x) { x[0] = x[1] = 0.3 * std::sin (6.283185307 * 440 * i / 48000); };
+            f->engine (0, eIron); f->h[layerP (0, lLevel)] = -60; f->st.gesture.on = true; f->st.gesture.seconds = 0.5f; f->h[layerP (0, lR)] = 5;
+            if (kind > 0) { line (f->st.flight); f->st.flight.input = kind == 2; } (void) amount; f->begin(); f->d->play (true); f->go (120000); return f;
+        };
+        auto plain = run (0, 0), off = run (1, 0), on = run (2, 0); const int late = plain->d->getLatencySamples();
+        CHECK (on->d->getLatencySamples() == late && off->off (late, 0, 0) == 0, "the input moves without being asked: %g", off->off (late, 0, 0));
+        const double l0 = on->level (4000, 20000, 0), r0 = on->level (4000, 20000, 1), l1 = on->level (80000, 96000, 0), r1 = on->level (80000, 96000, 1);
+        CHECK (l0 > r0 + 3 && r1 > l1 + 3, "does not travel: %g %g then %g %g", l0, r0, l1, r1);
+        CHECK (on->level (40000, 120000, 1) > -50, "the end of a gesture takes the flying input: %g", on->level (40000, 120000, 1));
+        for (auto m : { sk::OutMode::surround51, sk::OutMode::surround71 }) { auto s = run (2, 0, m); CHECK (s->level (40000, 60000, 2) > -60, "nothing in the centre as it passes"); }
+        State a; a.flight.input = true; a.flight.on = true; State b; CHECK (text::read (text::write (a), b) && b.flight.input, "the input flag is not saved");
+    }
+
     void toInput()
     {
         std::printf ("ties to the input: the source's drive changes it, no click when switched, exact again afterwards\n");
@@ -141,6 +161,6 @@ namespace
 }
 int main (int n, char** a)
 {
-    const int p = n > 1 ? std::atoi (a[1]) : 0; if (p == 0 || p == 1) through(); if (p == 0 || p == 2) toInput(); if (p == 0 || p == 3) fromInput(); if (p == 0 || p == 4) trigger(); if (p == 0 || p == 5) rest();
+    const int p = n > 1 ? std::atoi (a[1]) : 0; if (p == 0 || p == 1) through(); if (p == 0 || p == 2) toInput(); if (p == 0 || p == 3) fromInput(); if (p == 0 || p == 4) trigger(); if (p == 0 || p == 6) onFlight(); if (p == 0 || p == 5) rest();
     std::printf (fails ? "%d FAILED\n" : "all right\n", fails); return fails != 0;
 }

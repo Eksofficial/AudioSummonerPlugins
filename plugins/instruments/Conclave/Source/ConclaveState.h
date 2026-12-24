@@ -15,7 +15,7 @@ namespace cnc
     struct Pattern { std::array<ArpStep, 64> step {}; std::array<std::uint8_t, 7> laneLen { 64,64,64,64,64,64,64 }; std::uint8_t locks = 0; };
     struct Block { std::int8_t lane = 0; std::int16_t start = 0, len = 0; std::int8_t arg = 0; };   // stutter, in grid steps
     enum { kPath = 16, kPatterns = 8, kChain = 16, kStutters = 64, kZones = 64, kSlices = 64 };
-    enum LockGroup { gEngines, gSounds, gFilters, gEnvelopes, gModulators, gMatrix, gTies, gEffects, gPlayers, gGesture, gMacros, gMixPad, kLockGroups };
+    enum LockGroup { gEngines, gSounds, gFilters, gEnvelopes, gModulators, gMatrix, gTies, gEffects, gPlayers, gGesture, gMacros, gMixPad, gFlight, kLockGroups };
     struct ZoneRef { std::uint64_t sound = 0; std::uint8_t keyLo = 0, keyHi = 127, velLo = 1, velHi = 127, root = 60, robin = 0; };
 
     // A sound played over a set time, with or without a key: rules in docs/CONCLAVE.md, "Sound design". An empty curve does nothing.
@@ -37,6 +37,7 @@ namespace cnc
         float hit = 1, seconds = 3, speed = 1, distance = 1, size = 0.3f, wild = 0, tone = 0;   // hit: strike strength 0..1; speed, distance: multipliers; size, wild 0..1; tone -1..1
         int n = 0; std::array<FlightPt, kFlightPts> p {};
         std::array<FlightLayer, kLayers> layer {};
+        bool input = false;                                                           // Conclave FX: the track's input travels too, on the main path
     };
 
     // A set of variations (ConclaveVary.h): the same sound, seed and numbers always make the same files. Belongs to the session, not to a preset.
