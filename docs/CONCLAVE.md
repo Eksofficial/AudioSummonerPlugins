@@ -137,7 +137,7 @@ Conclave is a sound design tool first. In 1.0:
   - Bowed by a real stick and slip model (squeals, jumps between partials, a rod that will not start), or struck with a soft or hard mallet, or both. A held key keeps bowing; velocity is bow pressure.
   - Water in the bowl: a slowly sloshing level that bends and blurs all partials together, the sound everybody knows. Wheel and pressure tilt the bowl.
   - Dials: Water (how much, how restless), Bow (mallet to light bow to scream), Rods (even to ragged tuning); then the common Decay, Strike, Grit, Spread. Takes Strike and Excite, so another layer can bow it.
-  - As built: the bowl has ten tones of its own (171 Hz to 4.3 kHz, the same for every key), and the bow has uneven rosin: chatter, lost grip and an audible scrape.
+  - As built, after the owner's choice (2026-12-24: "smooth creepy feel"): the dial is Touch. A wet finger's steady, dark tone drives the rods and the bowl; the bowl's ten fixed tones (171 Hz to 4.3 kHz) each swell in their own time. The mallet sits at the bottom of the dial and the rough bow only at the top, from about 80 %.
   - Chords and clusters must work: horror wants five keys at once. Then at least six presets with it (creatures, ambiences, risers).
 - **The new look** (the owner's concept of 2026-12-24, `docs/conclave/pictures/owner-concept.webp`; agreed by them). It replaces older rules of "The look" where they differ. Both themes: the concept is
   the direction for light, a near-black version of it for dark.
@@ -202,7 +202,13 @@ and gesture lanes can move; Angle wraps at 180. The panner is Conclave's own (co
 - The Input joins after the gesture's gate, stutter and the effects: only Main and the limiter follow it. Ties to it are on time; ties from it are one block (32 samples) late.
 - "Picked up" before the amp is the raw track; the other two choices are after its level and pan.
 - The trigger listens for 1.5 ms before it plays a set note, and for 16 to 45 ms when it follows the pitch.
+- With Flight on and `Flight::input`, the Input travels the main path too (folded to two channels, after the gate like the still Input). Off, it is bit-identical and the latency is the same.
 - The last 30 s are always kept. A take is written to Documents/Conclave/Takes as a WAV and loaded like any other sound.
+
+## Behaviour to know
+- A written WAV of a flown sound has a cue point labelled "Hit" at the flight's nearest moment. Gesture renders last as long as the flight (or the gesture, if longer). "Flight" is a lockable part.
+- Matrix rows can move Random rate, spread, smooth and Steps rate, swing, smooth, depth, one tick late; `routable (c)` says which controls a row may target.
+- Drive's match level also measures the sound and takes off what is more than 2 dB away from the sine-based gain.
 
 ## Tests
 `plugins/instruments/Conclave/tests/`, one program per module, each under about a minute. Compile:

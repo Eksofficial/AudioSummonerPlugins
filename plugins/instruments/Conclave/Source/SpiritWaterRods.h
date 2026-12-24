@@ -6,7 +6,9 @@
 // The bow is a friction force with a falling curve (stick and slip), worked out against the rod it rides on in every sample. Its rosin is uneven: the grip
 // chatters, lets go and catches again, and what slips is heard as a scrape.
 // The bowl has ten tones of its own, at the same place for every key, like the body of a violin: rods, bow and mallet set them ringing, water pulls them down.
-// Dials: harmonics = Water, timbre = Bow (mallet, light bow, scream), morph = Rods (even to ragged). accent = pressure and mallet hardness.
+// The main voice is smooth: a wet finger's steady tone drives all rods at once, and as the water moves them they drift in and out of tune with it, so they swell
+// and fade by themselves. Two more tones wander slowly over the neighbouring rods.
+// Dials: harmonics = Water, timbre = Touch (mallet, smooth and dark, smooth and full, at the end the rough bow and its scream), morph = Rods (even to ragged). accent = pressure.
 // Runs at 48 kHz, like every Legion model.
 
 #include "legion/engine/engine.h"
@@ -24,15 +26,15 @@ namespace cnc
         void LoadUserData (const uint8_t*) override {}
         void Reset() override
         {
-            for (int m = 0; m < kModes; ++m) re[m] = im[m] = cr[m] = ci[m] = leak[m] = take[m] = other[m] = 0; for (int b = 0; b < kBowl; ++b) bRe[b] = bIm[b] = bC[b] = bS[b] = bIn[b] = 0; rosin = rosinTo = 1; rosinLeft = 0; hiss = 0;
-            begun = caught = false; bowOn = 0; wait = 0; pulse = pulseLen = jerk = jerkLen = 0; jumpLeft = 0; bowRod = 0; bowPart = 0; for (int k = 0; k < 3; ++k) grip[k] = 0; noise = 0; ripple = rippleTo = 0; rippleLeft = 0;
+            for (int m = 0; m < kModes; ++m) re[m] = im[m] = cr[m] = ci[m] = leak[m] = take[m] = other[m] = 0; for (int b = 0; b < kBowl; ++b) bRe[b] = bIm[b] = bC[b] = bS[b] = bIn[b] = bGl[b] = 0; for (float& x : bHold) x = 1; rosin = rosinTo = 1; rosinLeft = 0; hiss = 0; sing = body = glass = 0; for (int o = 0; o < 3; ++o) { phase[o] = low1[o] = low2[o] = life[o] = lifeStep[o] = 0; goal[o] = 0; }
+            for (float& x : hold) x = 1; begun = caught = touched = false; bowOn = 0; wait = 0; pulse = pulseLen = jerk = jerkLen = 0; jumpLeft = 0; bowRod = 0; bowPart = 0; for (int k = 0; k < 3; ++k) grip[k] = 0; noise = 0; ripple = rippleTo = 0; rippleLeft = 0;
         }
 
         void Render (const legion::EngineParameters& p, float* out, float* aux, size_t size, bool* enveloped) override
         {
             *enveloped = true;
             const float water = unit (p.harmonics), bowDial = unit (p.timbre), ragged = unit (p.morph), press = unit (p.accent * 1.45f);
-            const float bow = smooth ((bowDial - 0.02f) / 0.3f), mallet = 1 - smooth ((bowDial - 0.05f) / 0.4f), scream = smooth ((bowDial - 0.55f) / 0.45f);
+            const float bow = smooth ((bowDial - 0.74f) / 0.14f), mallet = 1 - smooth ((bowDial - 0.03f) / 0.2f), scream = smooth ((bowDial - 0.82f) / 0.18f), touch = smooth ((bowDial - 0.02f) / 0.14f) * (1 - 0.75f * bow), full = unit (bowDial / 0.72f);
             const bool edge = (p.trigger & legion::TRIGGER_RISING_EDGE) != 0, held = (p.trigger & legion::TRIGGER_HIGH) != 0;
             if (! begun) { slosh1 = rnd(); slosh2 = rnd(); slosh3 = rnd(); for (int r = 0; r < kRods; ++r) spread[r] = rnd() - 0.5f; }
             if (edge)
@@ -76,9 +78,9 @@ namespace cnc
                     const int m = k < 3 ? k * kRods + r : 3 * kRods + r;
                     const float fm = k == 3 ? f * (1.0027f + 0.0012f * (float) r + 0.012f * water * (0.5f + 0.5f * wave (slosh2 + 0.17f * (float) r))) : f * kPartial[k];
                     if (fm > 0.42f) { cr[m] = ci[m] = re[m] = im[m] = 0; continue; }
-                    const float t60 = ring * (k == 1 ? 0.4f : k == 2 ? 0.18f : 1.0f) * (1 - 0.45f * water * (k == 0 || k == 3 ? 0.3f : 1.0f));
-                    const float d = 1 - 6.9078f / (t60 * kRate);
-                    cr[m] = d * wave (fm + 0.25f); ci[m] = d * wave (fm);
+                    const float free = ring * (k == 1 ? 0.4f : k == 2 ? 0.18f : 1.0f) * (1 - 0.45f * water * (k == 0 || k == 3 ? 0.3f : 1.0f));
+                    const float t60 = free + (std::min (free, 1.5f) - free) * std::min (1.0f, sing), d = 1 - 6.9078f / (t60 * kRate);      // a finger on the glass damps it; it rings free when the finger lifts
+                    cr[m] = d * hold[m] * wave (fm + 0.25f); ci[m] = d * hold[m] * wave (fm);
                 }
             }
             // how a force at the bowl reaches each mode, and how each is heard
@@ -89,12 +91,32 @@ namespace cnc
                 if (r < kTwins) { const int m = 3 * kRods + r; leak[m] = leak[r] * 0.4f; take[m] = 0.45f; other[m] = r & 1 ? -0.7f : 0.7f; }
             }
 
+            for (int m = 0; m < kModes; ++m) reach[m] = leak[m] * (m % kRods == 0 && m < 3 * kRods ? 0.11f : 0.9f);
             // the bowl: its tones, lower with water in it and moving with it
             for (int b = 0; b < kBowl; ++b)
             {
-                const float f = kBowlHz[b] / kRate * legion_util::SemitonesToRatio (-2.5f * water + 0.5f * depth * wave (slosh1 + 0.06f * (float) b) + (b & 1 ? 0.4f : -0.4f) * ragged), d = 1 - 6.9078f / (kBowlRing[b] * (1 - 0.35f * water) * kRate);
-                bC[b] = d * wave (f + 0.25f); bS[b] = d * wave (f); bIn[b] = 2 * (1 - d);
+                const float f = kBowlHz[b] / kRate * legion_util::SemitonesToRatio (-2.5f * water + 0.5f * depth * wave (slosh1 + 0.06f * (float) b) + (b & 1 ? 0.4f : -0.4f) * ragged), d = 1 - 6.9078f / (kBowlRing[b] * (1 - 0.35f * water) * kRate), h = d * bHold[b];
+                bC[b] = h * wave (f + 0.25f); bS[b] = h * wave (f); bIn[b] = 2 * (1 - d);
+                const float sw = 0.5f - 0.5f * wave (slosh1 * (float) (1 + b % 2) + 0.37f * (float) b); bGl[b] = bIn[b] * (b == 0 ? 0.6f : 10.0f * (0.35f + 0.65f * full)) * (0.12f + 0.88f * sw * sw);      // each tone of the bowl swells in its own time
             }
+
+            // the smooth touch: tone 0 is the note, tones 1 and 2 wander over the neighbours; they follow half of the water, the rods all of it
+            const float follow = 0.5f * depth * (0.62f * wave (slosh1) + 0.26f * wave (slosh2));
+            float turn[3], much[3];
+            for (int o = 0; o < 3; ++o)
+            {
+                if (o > 0)
+                {
+                    life[o] += lifeStep[o] * dt;
+                    if (lifeStep[o] <= 0 || life[o] >= 1) { life[o] = touched ? 0.0f : 0.25f * (float) (o - 1); goal[o] = 1 + (int) (rnd() * 9.99f); lifeStep[o] = 1 / (3.0f + 5.0f * rnd()); }
+                }
+                const int g = goal[o]; const float st = g == 0 ? 0.0f : step (g) + ragged * (jit (g) + 0.3f * spread[g]);
+                turn[o] = f0 * legion_util::SemitonesToRatio (st + follow + 0.04f * water * wave (slosh3 + 0.3f * (float) o));
+                much[o] = o == 0 ? 1.0f : (0.25f + 0.75f * full) * 0.8f * (0.5f - 0.5f * wave (life[o] + 0.25f));
+            }
+            touched = true;
+            const float wantTouch = held && begun ? touch * (0.55f + 0.45f * press) : 0.0f, dark = limit ((260.0f + 1500.0f * full * full + 700.0f * press) / kRate + 1.5f * f0, 0.004f, 0.2f), lp = 1 - std::exp (-6.2831853f * dark);
+            const float swell = wantTouch > sing ? 1 / (kRate * (0.30f - 0.18f * press)) : 1 / (kRate * 0.35f);
 
             // the bow
             const float rough = bow * (0.35f + 0.25f * press + 0.4f * scream);
@@ -147,9 +169,21 @@ namespace cnc
                     const float scrape = 0.02f * n * white; for (int r = 1; r < kRods; ++r) re[r] += (dv * 0.02f) * leak[r] + scrape * leak[r];    // the bowl wakes the neighbours
                 }
 
-                float a = 0, u = 0; for (int m = 0; m < kModes; ++m) { a += re[m] * take[m]; u += re[m] * other[m]; }
+                if (sing > 1.0e-5f || wantTouch > 0)                                      // the smooth touch
+                {
+                    sing += (wantTouch - sing) * swell; float push = 0;
+                    for (int o = 0; o < 3; ++o)
+                    {
+                        phase[o] += turn[o]; if (phase[o] >= 1) phase[o] -= 1;
+                        const float t = phase[o], w1 = turn[o]; float saw = 2 * t - 1; if (t < w1) { const float q = t / w1; saw -= q + q - q * q - 1; } else if (t > 1 - w1) { const float q = (t - 1) / w1; saw -= q * q + q + q + 1; }
+                        low1[o] += (saw - low1[o]) * lp; low2[o] += (low1[o] - low2[o]) * lp; push += low2[o] * much[o];
+                    }
+                    push *= sing; const float f = push * 0.0021f; for (int m = 0; m < kModes; ++m) re[m] += f * reach[m]; glass = 0.12f * push; body = push * 0.12f;
+                }
+                else body = glass = 0;
+                float a = body, u = 0; for (int m = 0; m < kModes; ++m) { a += re[m] * take[m]; u += re[m] * other[m]; }
                 float w = 0, x = 0; const float shake = 0.75f * bridge;
-                for (int b = 0; b < kBowl; ++b) { const float c = bC[b] * bRe[b] - bS[b] * bIm[b]; bIm[b] = bS[b] * bRe[b] + bC[b] * bIm[b]; bRe[b] = c + bIn[b] * shake + kBowlHit[b] * knock; w += bRe[b]; x += b & 1 ? bRe[b] : -bRe[b]; }
+                for (int b = 0; b < kBowl; ++b) { const float c = bC[b] * bRe[b] - bS[b] * bIm[b]; bIm[b] = bS[b] * bRe[b] + bC[b] * bIm[b]; bRe[b] = c + bIn[b] * shake + bGl[b] * glass + kBowlHit[b] * knock; w += bRe[b]; x += b & 1 ? bRe[b] : -bRe[b]; }
                 out[i] = a + w + hiss; aux[i] = u + x + 0.7f * hiss; hiss *= bowing ? 1.0f : 0.99f;
             }
             // the bowl wakes the neighbours of a bowed rod: they swell slowly towards a share of its size
@@ -163,6 +197,13 @@ namespace cnc
                     if (e < 1.0e-8f) re[r] += 0.0002f; else if (e < goal * goal) { re[r] *= 1.004f; im[r] *= 1.004f; }
                 }
             }
+            // under the smooth touch a soft ceiling holds each mode, without an edge
+            for (int m = 0; m < kModes; ++m) hold[m] = 1;
+            if (sing > 1.0e-4f) for (int m = 0; m < kModes; ++m)
+            {
+                const float top = 0.3f * leak[m] + 0.05f, e = (re[m] * re[m] + im[m] * im[m]) / (top * top);
+                hold[m] = e > 0.25f ? std::max (0.9992f, 1 / (1 + 0.0004f * (e - 0.25f))) : 1.0f;
+            }
             // no mode grows past a fixed size; tiny ones are set to nothing
             for (int m = 0; m < kModes; ++m)
             {
@@ -170,9 +211,10 @@ namespace cnc
                 if (! (e < 4.0f)) { const float s = e < 1.0e12f ? 2.0f / std::sqrt (e) : 0.0f; re[m] = s > 0 ? re[m] * s : 0.0f; im[m] = s > 0 ? im[m] * s : 0.0f; }
                 else if (e < 1.0e-13f) re[m] = im[m] = 0;
             }
-            for (int b = 0; b < kBowl; ++b) { const float e = bRe[b] * bRe[b] + bIm[b] * bIm[b]; if (! (e < 4.0f) || e < 1.0e-13f) bRe[b] = bIm[b] = 0; }
+            for (int b = 0; b < kBowl; ++b) { const float e = bRe[b] * bRe[b] + bIm[b] * bIm[b]; if (! (e < 1.0e12f) || e < 1.0e-13f) bRe[b] = bIm[b] = 0; bHold[b] = e > 0.09f && e < 1.0e12f ? std::max (0.998f, 1 / (1 + 0.002f * (e - 0.09f))) : 1.0f; }
             if (std::fabs (hiss) < 1.0e-7f) hiss = 0;
             if (bowOn < 1.0e-4f && want <= 0) bowOn = 0;
+            if (sing < 1.0e-5f && wantTouch <= 0) sing = 0;
         }
 
     private:
@@ -193,8 +235,8 @@ namespace cnc
         }
         static float rnd() { return legion_util::Random::GetFloat(); }
 
-        float re[kModes], im[kModes], cr[kModes], ci[kModes], leak[kModes], take[kModes], other[kModes], bRe[kBowl], bIm[kBowl], bC[kBowl], bS[kBowl], bIn[kBowl], rosin, rosinTo, hiss;
+        float re[kModes], im[kModes], reach[kModes], hold[kModes], cr[kModes], ci[kModes], leak[kModes], take[kModes], other[kModes], bRe[kBowl], bIm[kBowl], bC[kBowl], bS[kBowl], bIn[kBowl], bGl[kBowl], bHold[kBowl], rosin, rosinTo, hiss, sing, body, glass, phase[3], low1[3], low2[3], life[3], lifeStep[3];
         float grip[3], spread[kRods], bowOn, noise, ripple, rippleTo, slosh1, slosh2, slosh3, hitLevel, hard;
-        int rosinLeft, wait, pulse, pulseLen, jerk, jerkLen, jumpLeft, rippleLeft, bowRod, bowPart; bool begun, caught;
+        int goal[3], rosinLeft, wait, pulse, pulseLen, jerk, jerkLen, jumpLeft, rippleLeft, bowRod, bowPart; bool begun, caught, touched;
     };
 }
