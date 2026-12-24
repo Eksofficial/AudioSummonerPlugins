@@ -12,6 +12,8 @@ Fixed today: two reads past the end of a light buffer (`CabalLight.cpp`, the lik
 Left, in order:
 1. Flight: the Material buttons and "Drag it out" (being built), then the "Keep sounds as links" menu entry and a few tooltips.
 2. The memory-checked clicking run; the preset test and the engine tests from the renamed folder; 30 clicking runs.
+   Similar takes 41 s for 163 presets the first time in a session (busy machine): once the Flight job is in, let it listen to two presets at once (`Shop::lookForSimilar` has one job out at a time, the Shop has two
+   threads) and keep what it heard on disk (key: the sound's hash and the plugin version), so it waits once and not in every session.
 3. CPU with real presets and 16 notes on a quiet machine; frame times (SPIRITS 6.0 / 11.9 ms on a busy machine, target 4 / 10); another kit plugin compiled to prove the `SkProcessor.h` hooks change nothing.
 4. All pages drawn in both themes; screenshots into the manuals; the PDFs built.
 5. VERSION 1.0.0 for both, `VERSIONS.md`, `CLAUDE.md`, `docs/OPEN_ITEMS.md`; `main`; ONE build (see the end of this file).
