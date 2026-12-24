@@ -88,10 +88,18 @@ namespace
         }
         return out;
     }
-    // the size of each band the coals show: a plain 2048-point transform (Blackman window)
+    // the size of each band the coals show: a plain 2048-point transform (Blackman window). kFft and the window stand outside the
+    // function because the Windows compiler does not let a lambda use a function's own constant without capturing it
+    constexpr int kFft = 2048;
+    std::array<float, kFft> blackman()
+    {
+        std::array<float, kFft> w {};
+        for (int i = 0; i < kFft; ++i) { const double a = 2.0 * juce::MathConstants<double>::pi * i / kFft; w[(size_t) i] = (float) (0.42 - 0.5 * std::cos (a) + 0.08 * std::cos (2.0 * a)); }
+        return w;
+    }
     void transform (const float* in, float* mag)
     {
-        constexpr int N = 2048; static const auto t = [] { std::array<float, N> w {}; for (int i = 0; i < N; ++i) w[(size_t) i] = (float) (0.42 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * i / N) + 0.08 * std::cos (4.0 * juce::MathConstants<double>::pi * i / N)); return w; }();
+        constexpr int N = kFft; static const std::array<float, kFft> t = blackman();
         static std::array<float, N> re, im;                                // (message thread only)
         for (int i = 0, j = 0; i < N; ++i) { re[(size_t) j] = in[i] * t[(size_t) i]; im[(size_t) j] = 0.0f; int b = N >> 1; while (b > 0 && (j & b)) { j ^= b; b >>= 1; } j |= b; }
         for (int len = 2; len <= N; len <<= 1)

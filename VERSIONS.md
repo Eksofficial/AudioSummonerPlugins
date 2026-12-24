@@ -119,7 +119,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
 | | | Deadfall | 0.2.1 |
-| | | Caltrop | 0.1.0 |
+| | | Caltrop | 0.1.1 |
 | | | Springald | 0.1.0 |
 | | | Testudo | 0.1.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
@@ -132,6 +132,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Caltrop 0.1.1 (2026-12-24): the Windows build no longer stops
+- The window's code used a function's own constant inside a lambda without capturing it, which the Windows compiler refuses (C3493). The constant now stands outside the function. Nothing changes in the sound or the window.
 
 ### Testudo 0.1.0 (2026-12-23): new plugin, claps, toms and cymbals from a wall of five shields
 - The fourth machine beside Deadfall, Caltrop and Springald. Five shields, small to large, each with its own Wall (Palms claps, Hide toms, Bronze cymbals, Oak, Iron, Shell) and its own striker (Palm, Fist, Stick, Felt, Blade), so one window can hold a clap, three toms and a crash.
