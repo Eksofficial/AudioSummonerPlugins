@@ -14,6 +14,8 @@ namespace cnc
         std::array<std::array<float, 256>, 3> tieWave {}; int tieShown = 0;   // source, drive, result of tieShown
         // the room: where each layer is heard from now (degrees, 0 in front, right is plus; metres), the Input after them, and the peak of every speaker (L R C LFE Ls Rs Lsr Rsr)
         struct Spot { float angle = 0, distance = 2, width = 30, level = 0; }; std::array<Spot, kLayers + 1> spot {}; std::array<float, 8> speaker {}; int outputs = 2;
+        // the flight: progress 0..1 of the whole run (-1 = not started), its length and the main path's hit in s; x, y, speed: the main path now (metres, m/s); each moving layer's own
+        struct FlightV { bool on = false; float progress = -1, seconds = 0, hit = 0, x = 0, y = 0, speed = 0; struct L { bool moving = false; float x = 0, y = 0, speed = 0, level = 0; }; std::array<L, kLayers> layer {}; } flight {};
         float inputLevel = 0, inputRaw = 0; std::array<float, 96> inputWave {};       // Raw: as the trigger hears it, before its level
         std::array<int, kLayers> order {};
         std::array<float, kSources> mod {};             // newest note, -1..1

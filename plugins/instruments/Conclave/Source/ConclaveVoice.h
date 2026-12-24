@@ -7,6 +7,7 @@
 #include "ConclaveFilters.h"
 #include "ConclaveMod.h"
 #include "ConclaveGesture.h"
+#include "ConclaveFlight.h"
 #include "ConclaveTable.h"
 #include "ConclaveView.h"
 #include <atomic>
@@ -182,7 +183,7 @@ namespace cnc
     {
         double sr = 48000; int over = 2, driveOver = 2, filterOver = 2; int tickSamples = 16; float fadeStep = 0.03f;
         float fewer = 0, thinner = 0;                   // the CPU limit at work, 0..1 each: fewer partials and grains, then fewer unison copies
-        const State* st = nullptr; const Schedule* sch = nullptr; const float* host = nullptr; ModShared mod; Gestures* gest = nullptr;
+        const State* st = nullptr; const Schedule* sch = nullptr; const float* host = nullptr; ModShared mod; Gestures* gest = nullptr; FlightRun* fly = nullptr;
         ModShared modMid;      // mod as it stood after the first of a block's two ticks: a note's first tick reads this one, its second reads mod, so nothing shared moves in steps of 32
         SpiritPool pool; FilterPool filters; LinePool lines; std::array<Held*, kLayers> layer {}; LayerData none;
         bool surround = false;
@@ -398,7 +399,7 @@ namespace cnc
             auto v = [this] (int c) { return mod.value (c); };
             for (int p = 0; p < parts; ++p)
             {
-                float lanes[4]; s.gest->lanes (st, gest, phase + p * s.tickSamples, lanes); mod.setGesture (lanes);
+                float lanes[4]; s.gest->lanes (st, gest, phase + p * s.tickSamples, lanes); mod.setGesture (lanes); mod.setFlight (s.fly->modSources());
                 mod.tick (p + 1 < parts ? s.modMid : s.mod, st, s.host, s.tickSamples);
                 if (p == 0)
                 {
@@ -460,6 +461,7 @@ namespace cnc
                 const int l = sch.order[(size_t) o]; auto& y = layer[(size_t) l];
                 if (! y.on) continue;
                 alive = true;
+                const int hitAt = ghost ? -1 : s.fly->strikeAt (l, at); if (hitAt >= 0) { pushed[l] = true; y.frozen = false; }     // the flight's nearest moment
                 const bool audible = ! s.mute[(size_t) l] || y.muteG > 0;
                 // ---- an engine that changed
                 const int wantEngine = (int) (st.get (layerS (l, sEngine)) + 0.5f);
@@ -503,6 +505,7 @@ namespace cnc
                     tie[k].before (t.kind, y.accepts, in, t.from < kLayers ? from.hz : 110.0f, y.hz, y.engine == eIron ? kRingIron : y.engine == eStrings ? kRingStrings : 0.0f);
                 }
 
+                if (hitAt >= 0) { if (in.strikeAt < 0 || hitAt < in.strikeAt) in.strikeAt = hitAt; in.strikeVel = std::max (in.strikeVel, s.fly->flight()->hit); }
                 // ---- the engine
                 renderLayer (s, l, v, in);
                 const bool shown = sch.tie[(size_t) tieShown].used() && sch.tie[(size_t) tieShown].to == l;

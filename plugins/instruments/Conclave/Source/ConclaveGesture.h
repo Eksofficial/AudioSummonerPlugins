@@ -22,7 +22,7 @@ namespace cnc
     {
     public:
         enum { kSlots = 64, kEvents = 720 };                         // more slots than voices, so there is always one no voice reads
-        struct Ev { Players::Out o; int slot = -1; bool cut = false, again = false; };   // cut: the note is already silent, its voice can go at once; again: a loop's next turn, which must not steal the last one
+        struct Ev { Players::Out o; int slot = -1; bool cut = false, again = false, played = false; };   // played: started by Play or the host, not by a key   // cut: the note is already silent, its voice can go at once; again: a loop's next turn, which must not steal the last one
 
         void prepare (double rate) { sr = rate; fade = std::max (8, (int) std::lround (0.005 * sr)); tap = std::max (1, (int) std::lround (0.001 * sr)); reset(); }
         void reset() { for (auto& s : slot) s = Slot {}; now = next = 0; serial = 0; plain = 0; hostAsk = 0; gv = 1; shut = false; clean = true; allOne = true; gates.fill (1.0f); ask.store (0); shown.store (-1.0f); playing.store (false); }
@@ -35,9 +35,9 @@ namespace cnc
         // audio thread
         void host (bool starts, int pos) { hostAsk = starts ? 1 : 2; hostPos = std::max (0, std::min (kBlock - 1, pos)); }   // the transport started or stopped, at this sample of the block being gathered
         int takeClear() { if (! shut || clean) return 0; if (! half) { half = true; return 1; } clean = true; return 2; }   // first thing in a block
-        int block (const State& st, const Players::Out* in, int nIn, Ev* out)
+        int block (const State& st, const Players::Out* in, int nIn, Ev* out, const Gesture* stand = nullptr)   // stand: what starts and ends notes instead of the sound's own gesture (a flight without one)
         {
-            now = next; next += kBlock; const Gesture& g = st.gesture; res = out; nOut = 0; int gateAt = 0;
+            now = next; next += kBlock; const Gesture& g = stand != nullptr ? *stand : st.gesture; res = out; nOut = 0; int gateAt = 0;
             if (! g.on) for (auto& s : slot) if (s.live && s.from != byPlay) release (s, 0);
             int a = ask.exchange (0, std::memory_order_acquire), k = 0;
             for (;;)
@@ -83,7 +83,7 @@ namespace cnc
             const auto& c = st.gesture.level; if (c.n <= 0) return 1; float x = 0; for (int i = 0; i < 4; ++i) { const float y = md::clip01 (md::curveAt (c, (float) place (s, t - i * tap))); x += y * y; } return 0.25f * x;
         }
         static Players::Out button (const Gesture& g) { return { 1, 1, std::max (0, std::min (127, (int) g.note)), 100.0f / 127, 0, 255, false, 0 }; }
-        void emit (Players::Out o, int at, int h, bool cut = false, bool again = false) { if (nOut >= kEvents) return; o.offset = at; res[nOut++] = { o, h, cut, again }; }
+        void emit (Players::Out o, int at, int h, bool cut = false, bool again = false, bool played = false) { if (nOut >= kEvents) return; o.offset = at; res[nOut++] = { o, h, cut, again, played }; }
         void end (Slot& s, int at, bool cut) { s.live = false; emit ({ 2, s.ch, s.note, 0, 0, s.mask, false, 0 }, at, s.h, cut); }
         void release (Slot& s, int at) { s.cut = false; end (s, at, false); }
         void finish (Slot& s, int at) { const bool cut = s.cut; end (s, at, cut); if (! cut || plain > 0) return; for (const auto& o : slot) if (o.live) return; shut = true; clean = half = false; gv = 0; }
@@ -97,7 +97,7 @@ namespace cnc
             if (s->live) release (*s, at);
             const int i = (int) (s - slot.data()); *s = Slot {}; serial = serial >= (1 << 24) ? 0 : serial + 1; s->h = serial * kSlots + i; s->note = o.note; s->ch = o.ch; s->mask = o.layerMask; s->from = from; s->key = key; s->vel = o.velocity;
             s->mode = std::max (0, std::min (2, (int) g.ends)); s->len = length (g); s->base = now + at; s->seen = now; s->cut = g.exact && s->mode == 0; s->live = true;
-            opens(); o.slide = false; o.lengthSamples = s->mode != 2 ? (float) s->len : 0.0f; emit (o, at, s->h, false, again);
+            opens(); o.slide = false; o.lengthSamples = s->mode != 2 ? (float) s->len : 0.0f; emit (o, at, s->h, false, again, from != byKey);
         }
         void player (const Gesture& g, const Players::Out& o, int at)
         {

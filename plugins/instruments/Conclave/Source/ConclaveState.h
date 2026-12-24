@@ -26,6 +26,19 @@ namespace cnc
         float seconds = 2, pitchRange = 12;                           // 0.05..60 s; semitones either way
         Curve<32> pitch, level; std::array<Curve<32>, 4> lane {};     // x and y 0..1, x over the whole time; pitch 0.5 = no change; lanes are the sources mGest1..
     };
+    // Flight: how the sound passes the listener (ConclaveFlight.h). Metres, the listener at 0,0, front +y, right +x. t is 0..1 of the path's time, rising.
+    struct FlightPt { float x = 0, y = 0, t = 0; };
+    enum { kFlightPts = 64, kFlightOwn = 16 };
+    struct FlightLayer { float time = 0, angle = 0, distance = 0; int n = 0; std::array<FlightPt, kFlightOwn> p {}; };   // offsets in s, degrees (right is plus), metres; n > 0: a path of its own
+    struct Flight
+    {
+        bool on = false, keys = true, follow = false, reverse = false, loop = false;   // keys, follow: as Gesture's
+        std::uint8_t layers = 15, hitLayers = 0;                                      // bits: which layers move, which the hit strikes
+        float hit = 1, seconds = 3, speed = 1, distance = 1, size = 0.3f, wild = 0, tone = 0;   // hit: strike strength 0..1; speed, distance: multipliers; size, wild 0..1; tone -1..1
+        int n = 0; std::array<FlightPt, kFlightPts> p {};
+        std::array<FlightLayer, kLayers> layer {};
+    };
+
     // A set of variations (ConclaveVary.h): the same sound, seed and numbers always make the same files. Belongs to the session, not to a preset.
     struct VarySet { std::uint32_t seed = 1; float reach = 30, hold = 1; std::int16_t count = 16, note = 60; bool time = true, pitch = true, gesture = true; std::array<std::uint8_t, 64> turn {}; };   // reach in %; hold in s, for a sound without a gesture; turn: how often each was rolled again
     struct State
@@ -55,6 +68,7 @@ namespace cnc
         struct Learn { std::int16_t cc = -1, channel = 0, dest = -1; float lo = 0, hi = 1; }; std::array<Learn, 32> learn {};
         std::array<std::array<char, 16>, 8> macroName {};
         Gesture gesture {};
+        Flight flight {};
         std::array<std::array<float, kSlices>, kLayers> slice {}; std::array<int, kLayers> nSlices {};   // Witness: where each slice starts, 0..1 of the sound, rising; none = the engine's 16 equal ones
         std::uint32_t lockGroups = 0; std::array<std::uint32_t, (kNumControls + 31) / 32> lockControl {};   // Randomise leaves these alone: enum LockGroup, and single controls. Belongs to the session, not to a preset
         VarySet vary {};

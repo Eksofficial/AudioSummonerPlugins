@@ -160,7 +160,7 @@ namespace cnc
     constexpr int glob (int g) { return sGlobal + g; }
 
     // ---- modulation sources (matrix source and via)
-    enum Source { mNone, mVel, mKey, mPress, mSlide, mWheel, mEnv1, mLfo1 = mEnv1 + 4, mRnd1 = mLfo1 + 6, mSeq1 = mRnd1 + 2, mLayer1 = mSeq1 + 2, mMacro1 = mLayer1 + 8, mGest1 = mMacro1 + 8, kSources = mGest1 + 4 };
+    enum Source { mNone, mVel, mKey, mPress, mSlide, mWheel, mEnv1, mLfo1 = mEnv1 + 4, mRnd1 = mLfo1 + 6, mSeq1 = mRnd1 + 2, mLayer1 = mSeq1 + 2, mMacro1 = mLayer1 + 8, mGest1 = mMacro1 + 8, mFlyAngle = mGest1 + 4, mFlyDistance, mFlySpeed, mFlyCloseness, kSources };
     enum Family { famPlayed, famEnv, famLfo, famRnd, famSeq, famLayer, famMacro, famGesture };
     inline int familyOf (int s) { return s >= mGest1 ? famGesture : s >= mMacro1 ? famMacro : s >= mLayer1 ? famLayer : s >= mSeq1 ? famSeq : s >= mRnd1 ? famRnd : s >= mLfo1 ? famLfo : s >= mEnv1 ? famEnv : famPlayed; }
 

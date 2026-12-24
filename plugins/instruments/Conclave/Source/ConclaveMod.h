@@ -41,7 +41,7 @@ namespace cnc
             return c.p[(size_t) n - 1].y;
         }
         inline float sine (double ph) { float x = (float) (ph - std::floor (ph + 0.5)); x = x > 0.25f ? 0.5f - x : x < -0.25f ? -0.5f - x : x; const float z = x * x; return x * (6.28318531f + z * (-41.3417023f + z * (81.6052492f + z * (-76.7058597f + z * 42.0586940f)))); }
-        inline bool twoSided (int s, const State& st) { return s == mKey || (s >= mLfo1 && s < mSeq1) || (s >= mSeq1 && s < mLayer1 && st.get (seqS (s - mSeq1, qBoth)) > 0.5f); }
+        inline bool twoSided (int s, const State& st) { return s == mKey || s == mFlyAngle || (s >= mLfo1 && s < mSeq1) || (s >= mSeq1 && s < mLayer1 && st.get (seqS (s - mSeq1, qBoth)) > 0.5f); }
         inline bool rowLives (const Row& r, const State& st)   // does the target exist with the engine that is loaded?
         {
             if (! (r.source > 0 && r.source < kSources && r.dest >= 0 && r.dest < kNumControls)) return false;
@@ -290,6 +290,7 @@ namespace cnc
         void prepare (double rate) { sr = rate; for (auto& e : env) e.prepare (rate); std::memset (slot, -1, sizeof slot); numSlots = 0; version = 0; st = nullptr; host = nullptr; }
         void setChannel (int ch) { channel = std::min (15, std::max (0, ch - 1)); }        // MIDI channel 1..16, before start: whose press and slide
         void setGesture (const float* four) { for (int i = 0; i < 4; ++i) srcV[mGest1 + i] = md::clip01 (four[i]); }   // the gesture's lanes, 0..1, after start and before each tick; without a call they are 0
+        void setFlight (const float* four) { srcV[mFlyAngle] = std::min (1.0f, std::max (-1.0f, four[0])); for (int i = 1; i < 4; ++i) srcV[mFlyAngle + i] = md::clip01 (four[i]); }   // angle, distance, speed, closeness; as setGesture
         void setPress (float p) { keyPress = md::clip01 (p); }                              // poly aftertouch for this note, 0..1
         // This voice's own 8 layer peaks since the last tick (linear, 1 = 0 dBFS). Without a call the shared layerLevel is used. A peak of -12 dBFS, a normal note, reads as 1.
         void setLayerLevels (const float* p) { for (int i = 0; i < 8; ++i) own[i] = p[i]; ownLevels = true; }

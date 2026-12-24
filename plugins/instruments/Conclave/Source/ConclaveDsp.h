@@ -114,7 +114,7 @@ namespace cnc
                 for (int k = 0; k < kTies; ++k) ties[(size_t) (v * kTies + k)].prepare (sr, fmMem.data() + (size_t) (2 * fl) * (size_t) (v * kTies + k), fl);
                 voices[(size_t) v].prepare (sr, ties.data() + v * kTies, s.filters.slot[(size_t) v].get()); voices[(size_t) v].index = v;
             }
-            s.lines.prepare (sr); s.mod.prepare (sr); players.prepare (sr); gestures.prepare (sr); s.gest = &gestures; fx.prepare (sr); stutter.prepare (sr); spatial.prepare (sr);
+            s.lines.prepare (sr); s.mod.prepare (sr); players.prepare (sr); gestures.prepare (sr); s.gest = &gestures; flights.prepare (sr); s.fly = &flights; fx.prepare (sr); stutter.prepare (sr); spatial.prepare (sr);
             limiter.prepare (sr, 1.5, 80.0, true);
 #if CONCLAVE_FX
             input.prepare (sr); mixK = 1 - std::exp (-1 / (0.01 * sr));
@@ -128,7 +128,7 @@ namespace cnc
         void setState (const State& st)
         {
             wanted = st; box->sched.build (st.tie); ++box->sched.version;
-            auto& w = box->state.writeSlot(); w.st = st; w.sch = box->sched; box->state.publish(); service();
+            auto& w = box->state.writeSlot(); w.st = st; w.sch = box->sched; w.fly = planFlight (st.flight); box->state.publish(); service();
         }
         void setLayer (int l, std::shared_ptr<const LayerData> d)
         {
@@ -150,7 +150,7 @@ namespace cnc
             }
             for (int e = 0; e < kEngines; ++e) if (need[e] > 0) s.pool.grow (e, need[e]);
             int picks = 0; for (int k = 0; k < kTies; ++k) if (wanted.tie[(size_t) k].used() && wanted.get (tieS (k, zPick)) > 1.5f) ++picks;
-            const int per = box->surround.load (std::memory_order_relaxed) ? layers : std::min (layers, picks);
+            const int per = box->surround.load (std::memory_order_relaxed) || wanted.flight.on ? layers : std::min (layers, picks);
             if (per > 0) s.filters.grow (kVoiceObjects + (vo + kGhosts / 2) * per);
         }
         std::atomic<float> saving { 0 };                            // what the CPU limit takes away now: 0 nothing, to 1 partials and grains, to 2 unison, over 2 notes
@@ -166,7 +166,7 @@ namespace cnc
         void restart()                                              // back to the state after prepare() and regenerate(), nothing allocated
         {
             take(); killAll(); s.clear(); s.mod.restart(); players.reset(); gestures.reset(); fx.seed (seed); fx.reset(); stutter.reset(); spatial.reset(); limiter.reset();
-            for (auto& o : outFifo) o.fill (0.0); for (auto& f : lfeZ) f = 0; for (auto& l : place) l = Place {};
+            for (auto& o : outFifo) o.fill (0.0); for (auto& f : lfeZ) f = 0; for (auto& l : place) l = Place {}; flights.reset(); for (auto& l : fpan) l = FPan {};
 #if CONCLAVE_FX
             input.reset(); for (auto& d : dry) d.fill (0); dryAt = 0; mixNow = mixTo = hostNow[(size_t) pInMix] * 0.01;
 #endif
@@ -178,7 +178,7 @@ namespace cnc
             mpeSetup();
         }
         void setParams (const float* p) { std::memcpy (hostNow.data(), p, sizeof (float) * (size_t) kNumParams); }
-        void setOutput (sk::OutMode m, double lfeAmount) { if (m != spatial.mode()) { spatial.setMode (m); for (auto& l : place) l = Place {}; } lfeTrim = (float) lfeAmount * (1 / 0.3f); box->surround.store (! spatial.stereo(), std::memory_order_relaxed); }
+        void setOutput (sk::OutMode m, double lfeAmount) { if (m != spatial.mode()) { spatial.setMode (m); for (auto& l : place) l = Place {}; for (auto& l : fpan) l = FPan {}; } lfeTrim = (float) lfeAmount * (1 / 0.3f); box->surround.store (! spatial.stereo(), std::memory_order_relaxed); }
         void setTransport (double bpm, double ppq, bool play)
         {
             bpmHost = bpm > 1 && bpm < 2000 ? bpm : 120;
@@ -247,6 +247,14 @@ namespace cnc
             }
             tieFrom = q;
             v.outputs = spatial.outputs(); for (int c = 0; c < 8; ++c) v.speaker[(size_t) c] = speaker[c]; for (int l = 0; l < kLayers; ++l) { v.spot[(size_t) l] = spotOf (l); v.spot[(size_t) l].level = v.layerLevel[(size_t) l]; }
+            {
+                auto& o = v.flight; const Flight* f = flights.flight(); o = {}; o.on = f != nullptr;
+                if (f != nullptr)
+                {
+                    const auto at = flights.mainPos(); o.progress = flights.progress(); o.seconds = (float) flightRunSeconds (*f); o.hit = (float) box->state.frontSlot().fly.main; o.x = at.x; o.y = at.y; o.speed = at.speed;
+                    for (int l = 0; l < kLayers; ++l) if (moving (l)) { const auto& q = fpan[(size_t) l]; o.layer[(size_t) l] = { true, q.x, q.y, q.speed, v.layerLevel[(size_t) l] * q.gain }; v.spot[(size_t) l].level = v.layerLevel[(size_t) l] * q.gain; }
+                }
+            }
 #if CONCLAVE_FX
             v.inputLevel = input.level; v.inputRaw = input.rawPeak; for (int i = 0; i < 96; ++i) v.inputWave[(size_t) i] = input.wave[(input.waveAt + i) % 96];
             v.spot[kLayers] = { val (inputS (iAzimuth)), val (inputS (iDistance)), val (inputS (iWidth)), input.level };
@@ -276,7 +284,7 @@ namespace cnc
         const std::vector<Voice>& allVoices() const { return voices; }
 
     private:
-        struct Packet { State st; Schedule sch; };
+        struct Packet { State st; Schedule sch; FlightPlan fly; };
         struct Box                                                  // what the two threads hand over
         {
             fgd::TripleBuffer<Packet> state; Schedule sched; std::list<Held> held; std::array<std::atomic<Held*>, kLayers> next {};
@@ -285,7 +293,7 @@ namespace cnc
         std::unique_ptr<Box> box; State wanted;
         bool prepared = false, offline = false, offlineWanted = false; int over = 2; double sr = 48000;
         Shared s; std::vector<Voice> voices; std::vector<TieState> ties; std::vector<float> fmMem;
-        Players players; Effects fx; Stutter stutter; sk::Spatial spatial; sk::Limiter limiter;
+        Players players; FlightRun flights; Effects fx; Stutter stutter; sk::Spatial spatial; sk::Limiter limiter;
         std::array<float, (size_t) kNumParams> hostNow {}, hostBlock {}, hostMod {};
         std::array<std::array<double, 8>, kBlock> outFifo {};
         struct Ev { int type, ch, d1, d2, at; }; enum { kEvents = 512 }; std::array<Ev, kEvents> ev {}; int nEv = 0; bool flooded = false;
@@ -295,6 +303,8 @@ namespace cnc
         struct Key { int note, ch; float vel; std::uint8_t mask; }; std::array<Key, 64> heldKeys {}; int nHeld = 0;     // Mono and Legato: what is down, oldest first
         float mainG = -1; float lfeZ[4] = {}, lfeTrim = 1; float speaker[8] = {}; float cpu = 0, relief = 0; int wideFor = 0;
         struct Place { bool fresh = true; sk::Pan l, r; float gain = 1, lpL = 0, lpR = 0, lpK = 1, lfe = 0, dL = 0, dR = 0, g0 = 1, k0 = 1, f0 = 0; sk::Pan l0, r0; }; std::array<Place, kNodes> place {};
+        struct FPan { bool fresh = true; sk::Pan l, r; float gain = 0, air = 1, hf = 1, lfe = 0, gl = 1, gr = 1, side = 1, vx = 0, vy = 1, angle = 0, distance = 2, width = 30, x = 0, y = 2, speed = 0, lp[4] = {}, tl[4] = {}; };
+        std::array<FPan, kLayers> fpan {};
 #if CONCLAVE_FX
         InputLayer input; int inputN = 2; std::array<std::array<double, 8>, 1024> dry {}; int dryAt = 0; double mixNow = 1, mixTo = 1, mixK = 0.002;
 #endif
@@ -467,7 +477,9 @@ namespace cnc
         {
             const auto t0 = std::chrono::steady_clock::now();
             take(); const State& st = *s.st; if (const int c = gestures.takeClear()) { if (c == 1) { killAll(); s.clear(); stutter.reset(); } else { fx.seed (seed); fx.reset(); } }      // the output is shut: in two blocks, to spread the load
-            hostBlock = hostNow; s.host = hostBlock.data(); relieve (st); s.surround = ! spatial.stereo();
+            hostBlock = hostNow; s.host = hostBlock.data(); relieve (st);
+            const bool flying = st.flight.on && st.flight.n > 0; s.surround = ! spatial.stereo() || flying;       // a flight places each layer by itself, in stereo too
+            flights.begin (flying ? &st.flight : nullptr, box->state.frontSlot().fly, seed); if (! flying) for (auto& l : fpan) l.fresh = true;
             for (int l = 0; l < kLayers; ++l) box->unison[(size_t) l].store ((int) (hostBlock[(size_t) layerP (l, lUniVoices)] + 0.5f), std::memory_order_relaxed);
             {   // Live quality is the engines' (fixed in prepare); the drive and the filters have their own, and a render its own for all
                 auto pick = [&st] (int g) { return 1 << std::max (0, std::min (3, (int) (st.get (glob (g)) + 0.5f))); }; const bool r = offline && st.get (glob (uRender)) > 0.5f;
@@ -508,7 +520,9 @@ namespace cnc
             if (flooded) { flooded = false; sustain.fill (false); feedPlayers ({ 3, 1, 0, 0, kBlock - 1 }); }       // clears the pedal's keys too
             nEv = 0; Players::Out out[256]; const int n = players.block (st, s.host, kBlock, out, 256); Players::Stut stut[16]; const int nst = players.stutter (stut, 16);
 
-            Gestures::Ev ge[Gestures::kEvents]; const int ng = gestures.block (st, out, n, ge);
+            Gesture stand; const bool standIn = flying && ! st.gesture.on;       // a flight without a gesture: Play and the transport hold a note for the flight's length
+            if (standIn) { stand = st.gesture; stand.on = true; stand.keys = false; stand.follow = st.flight.follow; stand.exact = false; stand.seconds = (float) flightRunSeconds (st.flight); stand.ends = st.flight.loop ? 1 : 0; }
+            Gestures::Ev ge[Gestures::kEvents]; const int ng = gestures.block (st, out, n, ge, standIn ? &stand : nullptr);
 
             // ---- notes: every note's next 32 samples start at its own offset
             if (! kFxBuild) s.nextBlock();
@@ -518,7 +532,7 @@ namespace cnc
                 for (int at = 0; at < kBlock; ++at)
                 {
                     const bool event = e < ng && ge[e].o.offset <= at; if (! event && ! (due >> at & 1)) continue;
-                    evAt = at; while (e < ng && ge[e].o.offset <= at) { const auto& g = ge[e++]; if (g.o.type == 1 || g.o.type == 2) fx.note (g.o.note, g.o.type == 1); evSlot = g.slot; evCut = g.cut; evAgain = g.again; handle (g.o); }
+                    evAt = at; while (e < ng && ge[e].o.offset <= at) { const auto& g = ge[e++]; if (g.o.type == 1 || g.o.type == 2) fx.note (g.o.note, g.o.type == 1); evSlot = g.slot; evCut = g.cut; evAgain = g.again; if (flying && g.o.type == 1 && ! g.again && (g.played || st.flight.keys)) flights.start (at); handle (g.o); }
                     if (event) due = starts(); for (auto& v : voices) if (v.active && v.phase == at) v.render (s);
                 }
             for (auto& v : voices) if (v.active) for (const auto& y : v.layer) insidePeak = std::max (insidePeak, y.level);
@@ -530,11 +544,13 @@ namespace cnc
             // ---- placement
             alignas (32) float buf[8][kBlock] {}, dir[8][kBlock] {}; float* ch[8]; for (int c = 0; c < 8; ++c) ch[c] = buf[c];
             const int nch = spatial.outputs(); if (nch > 2) wideFor = (int) (0.02 * sr); else wideFor = std::max (0, wideFor - kBlock); const int wide = nch > 2 || wideFor > 0 ? 8 : 2;      // back in stereo, the other channels run on until the limiter's memory is empty
-            if (spatial.stereo())
+            if (flying) placeFlight (buf, dir);
+            else if (spatial.stereo())
             {
                 for (int i = 0; i < kBlock; ++i) { buf[0][i] = s.sumFx.l[kBlock + i]; buf[1][i] = s.sumFx.r[kBlock + i]; dir[0][i] = s.sumDir.l[kBlock + i]; dir[1][i] = s.sumDir.r[kBlock + i]; }
             }
             else { placeAll (s.fx, buf, true); placeAll (s.dir, dir, false); }
+            flights.endBlock();
 #if CONCLAVE_FX
             alignas (32) float live[8][kBlock] {}; placeInput (live, nch);      // past the stutter, the effects and the end of a gesture: only Main and the limiter are after it
 #endif
@@ -629,6 +645,7 @@ namespace cnc
         // where a layer is now: its angle, distance and width as the newest note's matrix and gesture have them, or its direction from the mix pad's point
         View::Spot spotOf (int l) const
         {
+            if (moving (l)) { const auto& q = fpan[(size_t) l]; if (! q.fresh) return { q.angle, q.distance, q.width, 0 }; }
             View::Spot w; w.angle = val (layerS (l, sAzimuth)); w.distance = val (layerS (l, sDistance)); w.width = val (layerS (l, sWidth));
             if (s.st->get (glob (uFollowPad)) > 0.5f)
             {
@@ -636,6 +653,69 @@ namespace cnc
                 w.distance = 1 + 3 * far; if (far > 1e-4f) { const float a = std::atan2 (dx, dy) * 57.29578f + w.angle; w.angle = a - 360 * std::floor ((a + 180) / 360); }      // Angle turns it on from there
             }
             return w;
+        }
+        // ---- the flight
+        bool moving (int l) const { const Flight* f = flights.flight(); return f != nullptr && ((f->layers >> l) & 1); }
+        // one moving layer: air, tone and level, then its place; in stereo balance and width, else two points round the room
+        void flyOne (int l, float (&buf)[8][kBlock], float (&dir)[8][kBlock], sk::Bus* bf, sk::Bus* bd, float* lowF, float* lowD, bool& anyF, bool& anyD)
+        {
+            const Flight& f = *flights.flight(); auto& p = fpan[(size_t) l]; const bool stereo = spatial.stereo(); const int nv = spatial.channels();
+            const float* in[4] = { s.fx[l].l + kBlock, s.fx[l].r + kBlock, s.dir[l].l + kBlock, s.dir[l].r + kBlock };
+            alignas (32) float x[4][kBlock]; FlightRun::Pos at; flights.process (l, in, x, at);
+            // the direction is a point inside the circle: it shrinks towards the middle near the listener, so a pass over the head crosses it instead of jumping round
+            const float r0 = 0.5f + 1.5f * f.size, len = std::sqrt (at.x * at.x + at.y * at.y + r0 * r0), turn = val (layerS (l, sAzimuth)) * 0.01745329f, c = std::cos (turn), sn = std::sin (turn);
+            const float ux = at.x / len, uy = at.y / len, tx = ux * c + uy * sn, ty = uy * c - ux * sn, follow = p.fresh ? 1.0f : 1 - std::exp (-(float) kBlock / ((float) sr * (0.01f + 0.15f * f.size)));
+            p.vx += (tx - p.vx) * follow; p.vy += (ty - p.vy) * follow;
+            const float d = (float) flightFar ({ at.x, at.y }) * val (layerS (l, sDistance)) * 0.5f, r1 = 1 + f.size, h = std::sqrt (d * d + r1 * r1), prox = r1 / h, gain = std::pow (2.0f / h, 0.8f);
+            const float knob = val (layerS (l, sWidth)), width = knob + std::max (0.0f, 150 - knob) * prox * prox * (0.3f + 0.7f * f.size);
+            float fc = std::min (std::min (20000.0f, 0.45f * (float) sr), 24000 / (1 + d * 0.1f)); if (stereo) fc *= 1 - 0.5f * std::max (0.0f, -p.vy);
+            const float air = 1 - std::exp (-6.2831853f * fc / (float) sr), hf = std::pow (10.0f, f.tone * 12 * (2 / (1 + d / 3) - 1) / 20), kt = 1 - std::exp (-6.2831853f * 1500 / (float) sr);
+            const float lfeDb = val (layerS (l, sLfe)), lfe = lfeDb <= -59.95f ? 0.0f : dbGain (lfeDb), deg = std::atan2 (p.vx, p.vy) * 57.29578f;
+            const float pan = std::max (-1.0f, std::min (1.0f, p.vx)), gl = 1.41421356f * std::cos ((pan + 1) * 0.78539816f), gr = 1.41421356f * std::sin ((pan + 1) * 0.78539816f), side = std::min (1.5f, knob / 30) * (0.3f + 0.7f * prox);
+            sk::Pan nl, nr; if (! stereo) pairOf (nl, nr, deg, width);
+            p.angle = deg; p.distance = d; p.width = width; p.x = at.x; p.y = at.y; p.speed = at.speed;
+            if (p.fresh) { p.l = nl; p.r = nr; p.gain = gain; p.air = air; p.hf = hf; p.lfe = lfe; p.gl = gl; p.gr = gr; p.side = side; for (int k = 0; k < 4; ++k) p.lp[k] = p.tl[k] = 0; p.fresh = false; }
+            const FPan was = p; const float q = 0.15f;
+            if (! stereo) { sk::approach (p.l, nl, q, nv); sk::approach (p.r, nr, q, nv); }
+            p.gain += (gain - p.gain) * q; p.air += (air - p.air) * q; p.hf += (hf - p.hf) * q; p.lfe += (lfe - p.lfe) * q; p.gl += (gl - p.gl) * q; p.gr += (gr - p.gr) * q; p.side += (side - p.side) * q;
+            for (int i = 0; i < kBlock; ++i)
+            {
+                const float t = (float) (i + 1) / kBlock, g = was.gain + (p.gain - was.gain) * t, k = was.air + (p.air - was.air) * t, hi = was.hf + (p.hf - was.hf) * t; float y[4];
+                for (int c4 = 0; c4 < 4; ++c4) { p.lp[c4] += (x[c4][i] - p.lp[c4]) * k; p.tl[c4] += (p.lp[c4] - p.tl[c4]) * kt; y[c4] = (p.tl[c4] + (p.lp[c4] - p.tl[c4]) * hi) * g; }
+                for (int pair = 0; pair < 2; ++pair)
+                {
+                    const float a = y[2 * pair], b = y[2 * pair + 1];
+                    if (stereo)
+                    {
+                        const float m = 0.5f * (a + b), sd = 0.5f * (a - b) * (was.side + (p.side - was.side) * t); auto& o = pair == 0 ? buf : dir;
+                        o[0][i] += (m + sd) * (was.gl + (p.gl - was.gl) * t); o[1][i] += (m - sd) * (was.gr + (p.gr - was.gr) * t);
+                    }
+                    else
+                    {
+                        sk::Bus& o = (pair == 0 ? bf : bd)[i]; for (int v = 0; v < nv; ++v) o.v[v] += a * (was.l.g[v] + (p.l.g[v] - was.l.g[v]) * t) + b * (was.r.g[v] + (p.r.g[v] - was.r.g[v]) * t);
+                        (pair == 0 ? lowF : lowD)[i] += (a + b) * (was.lfe + (p.lfe - was.lfe) * t);
+                    }
+                }
+            }
+            for (int k = 0; k < 4; ++k) { if (std::fabs (p.lp[k]) < 1e-15f) p.lp[k] = 0; if (std::fabs (p.tl[k]) < 1e-15f) p.tl[k] = 0; }
+            if (p.lfe > 0 || was.lfe > 0) anyF = anyD = true;
+        }
+        void placeFlight (float (&buf)[8][kBlock], float (&dir)[8][kBlock])
+        {
+            const bool stereo = spatial.stereo(), dull = s.st->get (glob (uFarDull)) > 0.5f; sk::Bus bf[kBlock], bd[kBlock];
+            if (! stereo) for (int i = 0; i < kBlock; ++i) { spatial.begin (bf[i]); spatial.begin (bd[i]); }
+            alignas (32) float lowF[kBlock] {}, lowD[kBlock] {}; bool anyF = false, anyD = false;
+            if (stereo) for (int i = 0; i < kBlock; ++i) { buf[0][i] = s.sumFx.l[kBlock + i]; buf[1][i] = s.sumFx.r[kBlock + i]; dir[0][i] = s.sumDir.l[kBlock + i]; dir[1][i] = s.sumDir.r[kBlock + i]; }
+            for (int l = 0; l < kLayers; ++l)
+            {
+                if (moving (l)) { flyOne (l, buf, dir, bf, bd, lowF, lowD, anyF, anyD); continue; }
+                fpan[(size_t) l].fresh = true;
+                if (stereo) { for (int i = 0; i < kBlock; ++i) { buf[0][i] += s.fx[l].l[kBlock + i]; buf[1][i] += s.fx[l].r[kBlock + i]; dir[0][i] += s.dir[l].l[kBlock + i]; dir[1][i] += s.dir[l].r[kBlock + i]; } continue; }
+                auto& p = place[(size_t) l]; const auto w = spotOf (l); const float lfe = val (layerS (l, sLfe));
+                placeOne (p, s.fx[l].l + kBlock, s.fx[l].r + kBlock, w.angle, w.distance, w.width, lfe, dull, true, p.lpL, p.lpR, bf, lowF, anyF);
+                placeOne (p, s.dir[l].l + kBlock, s.dir[l].r + kBlock, w.angle, w.distance, w.width, lfe, dull, false, p.dL, p.dR, bd, lowD, anyD);
+            }
+            if (! stereo) { toSpeakers (bf, lowF, anyF, lfeZ, buf, true); toSpeakers (bd, lowD, anyD, lfeZ + 2, dir, false); }
         }
         void placeAll (const Shared::Bus* bus, float (&o)[8][kBlock], bool main)
         {
