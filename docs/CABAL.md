@@ -2,7 +2,7 @@
 
 A layered synth: eight layers, eleven engines ("spirits"), and ties that let one layer drive another from the inside, note by note.
 The full brief is `docs/cabal/BRIEF.txt` (sections by number); drawing coordinates are in `docs/cabal/COORDS.txt`.
-**This file wins over the brief where they differ.** In progress: `VERSION` stays under 1.0.0 until section 1's whole list is in and section 13's tests pass.
+**This file wins over the brief where they differ.** 1.0.0 since 2026-12-24; what is planned for 1.1 is in `docs/cabal/HANDOFF.md`.
 
 ## Files and who owns them
 | File | Holds |

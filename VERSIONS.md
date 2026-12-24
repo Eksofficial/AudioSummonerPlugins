@@ -112,6 +112,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
+| | | Cabal | 1.0.0 |
+| | | CabalFX | 1.0.0 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
 | | | Effigy | 0.3.1 |
@@ -132,6 +134,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Cabal 1.0.0 and Cabal FX 1.0.0 (2026-12-24): new plugins, a layered synth for sound design
+- Eight layers, each with one of eleven engines: Codex, Relic, Dust, Iron, Strings, Breath, Choir, Flame, Idol, Witness (your own recordings, with slicing) and Legion with 41 models (a waterphone among them).
+- Six ties let one layer drive another from the inside, note by note: Strike, Excite, Vocode, FM, Ring and Duck.
+- Flight: draw a path and the sound flies it, with distance, Doppler and a hit as it passes. Nine materials make a whoosh in one click, and the result drags out as a WAV with a marker on the hit.
+- Gestures, chords and arpeggios, two step rows, a stutter, 25 filters, modulators you drag onto a dial, ten effects in three lanes, stereo to 7.1.
+- 160 presets in fourteen kinds, all synthesised (no samples are shipped). Rolls, crosses, variation sets, and Similar, which finds presets by ear and remembers what it heard.
+- Cabal FX is the same instrument on an audio track: the track becomes a ninth layer that drives the others.
+- Known limits: with 16 notes held, most presets reach the CPU limit (75 % of a core), and Cabal then thins partials, unison and at last the quietest notes. Four notes stay under 65 % (2.3 GHz server core).
+  Cross has no Swap, step rows cannot be dragged out as MIDI, and rooms and meters in SURROUND keep a plainer drawing.
+- The shared kit gained two switches that only Cabal uses (restart in place, aftertouch). Other plugins are unchanged.
 
 ### Caltrop 0.1.1 (2026-12-24): the Windows build no longer stops
 - The window's code used a function's own constant inside a lambda without capturing it, which the Windows compiler refuses (C3493). The constant now stands outside the function. Nothing changes in the sound or the window.
