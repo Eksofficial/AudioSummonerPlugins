@@ -27,6 +27,7 @@ Never edit a header while a window build runs: the object files mix and the wind
 - Conflux: its modulators are NOT wanted. From its effects, only the list below, and only in 1.1.
 
 ### Planned for 1.1 (nothing of this in 1.0)
+- Proposed 2026-12-24, not yet agreed: a sidechain input on the instrument, so that another track can be its Input layer where the host allows it. Cabal FX stays, for processing a track directly.
 - **PS5 controller**: read directly over USB or Bluetooth; sticks, triggers and tilt as sources; touchpad for the mix pad and Flight; buttons for notes, variations and recording; light bar in the
   layer's colour, rumble over USB.
 - **From Conflux, written fresh for Cabal's quality and surround** (ideas in `plugins/alternative/Conflux/Source`):

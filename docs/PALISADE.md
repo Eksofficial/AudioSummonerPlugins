@@ -1,4 +1,4 @@
-# Palisade (plan, 2026-12-24; stage 1 is written and waits for the ear)
+# Palisade (plan, 2026-12-24; stages 1 and 2 are written; stage 2 waits for the ear)
 
 A row of eight sharpened stakes, each tuned to a note of its own, for the hand percussion that plays between the kick and the snare: congas, bongos,
 tabla, talking drum, woodblock, claves, cowbell, agogo, bamboo, kalimba. Struck by hand, or by stones that bounce along the row and make the rhythm
@@ -36,7 +36,18 @@ Every stake is a set of 6 to 12 ringing modes. The ratios below are the starting
 - The note is the open stroke's (the skin's second mode); the lowest mode, about an octave under it, is the bass. A loaded skin sounds its lowest mode.
 - A blow is four fingers that land up to a millisecond apart, each a short push with the rub of the skin on it. A stick is one finger, harder.
 - A press turns the modes faster without adding energy: at most 0.4 dB louder in the test. The range belongs to the drum (7 conga, 9 tabla, 12 talking drum).
-- CPU: 5 to 7 % of a core for eight stakes each struck eight times a second, above the 2 % aimed for. To be brought down in stage 2.
+- CPU: see stage 2.
+
+### Stage 2 as built
+`Source/PalisadeRow.h` (eight stakes in a rail), the other materials in `PalisadeStake.h`, `tests/stage2.cpp` (`check`, `levels`, `phrases <dir>`), `tests/common.h`.
+- Shape is one control with a meaning for each material: a plain or tuned bar, a cowbell or a bell, a tube or a jar, a kalimba or a tongue drum, and for the
+  circuit a conga, a cowbell and a zap.
+- Edge and flat lean the blow towards the small or the large modes (`kTilt`). Hard materials throw the hand back sooner (`kGives`), so they sound brighter.
+- Rail: each stake hears the seven others 16 samples late, scaled by its own loss, so a mode that agrees rises to a tenth of what it hears at the most and
+  can only die away. Do not raise `Row::setRail` past 0.2: at 0.3 with twice the coupling, eight equal stakes fed each other and grew.
+- Buzz lifts off when the stake moves enough and rattles at each swing. The circuit does not go through the rail's modes (it has none), but is heard by them.
+- Everything is worked out in pieces of up to 16 samples on a fixed grid; any block size gives the very same samples.
+- CPU, all eight struck eight times a second: about 1 to 4 % of a core, hide the dearest, a mixed row about 2 %.
 
 ## The stones
 Up to three. Each has a height, a speed and a stake it is flying to.
