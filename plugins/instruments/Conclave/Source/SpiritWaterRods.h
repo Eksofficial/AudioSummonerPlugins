@@ -3,7 +3,9 @@
 // Conclave, Legion model "Water rods": our own code, no recordings. Bronze rods of uneven length around a steel bowl with water in it.
 // 14 rods, each a bar fixed at one end (1, 6.27, 17.55 times its note), the first six with a twin (the other direction the rod can bend).
 // Every mode is a turning, shrinking pair of numbers, so bending its pitch never changes its energy: stable at every setting.
-// The bow is a friction force with a falling curve (stick and slip), worked out against the rod it rides on in every sample.
+// The bow is a friction force with a falling curve (stick and slip), worked out against the rod it rides on in every sample. Its rosin is uneven: the grip
+// chatters, lets go and catches again, and what slips is heard as a scrape.
+// The bowl has ten tones of its own, at the same place for every key, like the body of a violin: rods, bow and mallet set them ringing, water pulls them down.
 // Dials: harmonics = Water, timbre = Bow (mallet, light bow, scream), morph = Rods (even to ragged). accent = pressure and mallet hardness.
 // Runs at 48 kHz, like every Legion model.
 
@@ -16,13 +18,13 @@ namespace cnc
     class WaterRodsEngine : public legion::Engine
     {
     public:
-        static constexpr int kRods = 14, kTwins = 6, kModes = 3 * kRods + kTwins;    // modes: rod r, partial k at k * kRods + r; then the twins
+        static constexpr int kRods = 14, kTwins = 6, kModes = 3 * kRods + kTwins, kBowl = 10;    // modes: rod r, partial k at k * kRods + r; then the twins
 
         void Init (legion_util::BufferAllocator*) override { post_processing_settings.resting_twist = 0.5f; }
         void LoadUserData (const uint8_t*) override {}
         void Reset() override
         {
-            for (int m = 0; m < kModes; ++m) re[m] = im[m] = cr[m] = ci[m] = leak[m] = take[m] = other[m] = 0;
+            for (int m = 0; m < kModes; ++m) re[m] = im[m] = cr[m] = ci[m] = leak[m] = take[m] = other[m] = 0; for (int b = 0; b < kBowl; ++b) bRe[b] = bIm[b] = bC[b] = bS[b] = bIn[b] = 0; rosin = rosinTo = 1; rosinLeft = 0; hiss = 0;
             begun = caught = false; bowOn = 0; wait = 0; pulse = pulseLen = jerk = jerkLen = 0; jumpLeft = 0; bowRod = 0; bowPart = 0; for (int k = 0; k < 3; ++k) grip[k] = 0; noise = 0; ripple = rippleTo = 0; rippleLeft = 0;
         }
 
@@ -87,10 +89,18 @@ namespace cnc
                 if (r < kTwins) { const int m = 3 * kRods + r; leak[m] = leak[r] * 0.4f; take[m] = 0.45f; other[m] = r & 1 ? -0.7f : 0.7f; }
             }
 
+            // the bowl: its tones, lower with water in it and moving with it
+            for (int b = 0; b < kBowl; ++b)
+            {
+                const float f = kBowlHz[b] / kRate * legion_util::SemitonesToRatio (-2.5f * water + 0.5f * depth * wave (slosh1 + 0.06f * (float) b) + (b & 1 ? 0.4f : -0.4f) * ragged), d = 1 - 6.9078f / (kBowlRing[b] * (1 - 0.35f * water) * kRate);
+                bC[b] = d * wave (f + 0.25f); bS[b] = d * wave (f); bIn[b] = 2 * (1 - d);
+            }
+
             // the bow
+            const float rough = bow * (0.35f + 0.25f * press + 0.4f * scream);
             const float want = held && begun ? bow : 0.0f;
             const int at[3] = { bowRod, kRods + bowRod, 2 * kRods + bowRod };
-            float to[3] = { bowPart == 0 ? 1.0f : 0.06f, bowPart == 1 ? 1.0f : 0.05f, bowPart == 2 ? 1.0f : 0.03f };
+            float to[3] = { bowPart == 0 ? 1.0f : 0.06f, bowPart == 1 ? 1.0f : 0.05f + 0.13f * rough, bowPart == 2 ? 1.0f : 0.03f };
             for (int k = 0; k < 3; ++k) grip[k] += (to[k] - grip[k]) * 0.02f;
             const float speed = (0.34f + 0.4f * press) * (1 + 0.45f * scream), mus = 0.95f, mud = 0.25f, v0 = 0.32f - 0.22f * scream;
             const float theta = 6.2831853f * f0 * (bowPart == 0 ? 1.0f : bowPart == 1 ? 3.0f : 6.0f);
@@ -106,10 +116,11 @@ namespace cnc
                 for (int m = 0; m < kModes; ++m) { const float a = cr[m] * re[m] - ci[m] * im[m], b = ci[m] * re[m] + cr[m] * im[m]; re[m] = a; im[m] = b; bridge += a; }
                 if (off) for (int m = 0; m < kModes; ++m) { const float a = turnC * re[m] - turnS * im[m], b = turnS * re[m] + turnC * im[m]; re[m] = a; im[m] = b; }
 
-                float force = excite ? excite[i] * 0.012f : 0.0f;
+                float force = excite ? excite[i] * 0.012f : 0.0f, knock = force * 0.6f;
                 if (pulse > 0)                                                          // the mallet: a raised cosine of area 1
                 {
                     --pulse; const float hit = hitLevel * (1 - wave ((float) pulse / (float) pulseLen + 0.25f)) / (float) pulseLen;
+                    knock += hit * (0.28f + 0.3f * hard);
                     for (int r = 0; r < kRods; ++r) { re[r] += hit * leak[r]; re[kRods + r] += hit * leak[kRods + r] * (0.2f + 0.7f * hard); re[2 * kRods + r] += hit * leak[2 * kRods + r] * hard; }
                 }
                 if (force != 0) for (int m = 0; m < kModes; ++m) re[m] += force * leak[m];
@@ -122,19 +133,24 @@ namespace cnc
                     if (jerk > 0) { --jerk; re[at[0]] += (0.05f + 0.12f * press) * (1 - wave ((float) jerk / (float) jerkLen + 0.25f)) / (float) jerkLen; }
                     bowOn += ((wait > 0 ? 0.04f : 1.0f) * want - bowOn) * (want > bowOn ? 0.0006f : 0.0015f);
                     const float white = rnd() * 2 - 1; noise += (white - noise) * 0.2f;
-                    const float n = stiff * bowOn * std::max (0.0f, 1 + (0.25f + 0.5f * scream) * noise);
+                    if (--rosinLeft <= 0) { rosinLeft = (int) (kRate * (0.008f + 0.05f * rnd() * (1.3f - 0.8f * scream))); const float u = rnd(); rosinTo = u < 0.34f * rough ? 0.0f : 1 + 1.5f * rough * (rnd() - 0.35f); }
+                    rosin += (rosinTo - rosin) * 0.012f;
+                    const float n = stiff * bowOn * rosin * std::max (0.0f, 1 + (0.3f + 0.6f * rough) * noise);
                     float v = 0; for (int k = 0; k < 3; ++k) v += grip[k] * re[at[k]];
-                    const float rel = speed * std::min (1.0f, 0.3f + bowOn) - v, size_ = std::fabs (rel), K = n * g2;
+                    float slip = 0; const float rel = speed * std::min (1.0f, 0.3f + bowOn) - v, size_ = std::fabs (rel), K = n * g2;
                     float dv;                                                           // what the contact point's speed changes by
                     if (size_ <= K * mus) dv = rel;                                     // stick
-                    else { const float B = v0 - size_ + K * mud, C = v0 * (K * mus - size_); const float x = 0.5f * (-B + std::sqrt (std::max (0.0f, B * B - 4 * C))); dv = std::copysign (size_ - x, rel); }
+                    else { const float B = v0 - size_ + K * mud, C = v0 * (K * mus - size_); const float x = 0.5f * (-B + std::sqrt (std::max (0.0f, B * B - 4 * C))); dv = std::copysign (size_ - x, rel); slip = std::min (1.0f, x / speed); }
                     const float each = dv / std::max (0.05f, g2);
                     for (int k = 0; k < 3; ++k) re[at[k]] += grip[k] * each;
+                    hiss += (slip * bowOn * rosin * (0.012f + 0.17f * rough * (0.4f + 0.6f * press)) * (white - noise) - hiss) * 0.45f; knock += 0.05f * dv + 0.03f * hiss;
                     const float scrape = 0.02f * n * white; for (int r = 1; r < kRods; ++r) re[r] += (dv * 0.02f) * leak[r] + scrape * leak[r];    // the bowl wakes the neighbours
                 }
 
                 float a = 0, u = 0; for (int m = 0; m < kModes; ++m) { a += re[m] * take[m]; u += re[m] * other[m]; }
-                out[i] = a; aux[i] = u;
+                float w = 0, x = 0; const float shake = 0.75f * bridge;
+                for (int b = 0; b < kBowl; ++b) { const float c = bC[b] * bRe[b] - bS[b] * bIm[b]; bIm[b] = bS[b] * bRe[b] + bC[b] * bIm[b]; bRe[b] = c + bIn[b] * shake + kBowlHit[b] * knock; w += bRe[b]; x += b & 1 ? bRe[b] : -bRe[b]; }
+                out[i] = a + w + hiss; aux[i] = u + x + 0.7f * hiss; hiss *= bowing ? 1.0f : 0.99f;
             }
             // the bowl wakes the neighbours of a bowed rod: they swell slowly towards a share of its size
             if (bowOn > 0.05f && wait == 0)
@@ -154,12 +170,16 @@ namespace cnc
                 if (! (e < 4.0f)) { const float s = e < 1.0e12f ? 2.0f / std::sqrt (e) : 0.0f; re[m] = s > 0 ? re[m] * s : 0.0f; im[m] = s > 0 ? im[m] * s : 0.0f; }
                 else if (e < 1.0e-13f) re[m] = im[m] = 0;
             }
+            for (int b = 0; b < kBowl; ++b) { const float e = bRe[b] * bRe[b] + bIm[b] * bIm[b]; if (! (e < 4.0f) || e < 1.0e-13f) bRe[b] = bIm[b] = 0; }
+            if (std::fabs (hiss) < 1.0e-7f) hiss = 0;
             if (bowOn < 1.0e-4f && want <= 0) bowOn = 0;
         }
 
     private:
         static constexpr float kRate = 48000.0f;
         static constexpr float kPartial[3] = { 1.0f, 6.267f, 17.547f };
+        static constexpr float kBowlHz[kBowl] = { 171, 263, 398, 547, 811, 1130, 1580, 2210, 3060, 4270 }, kBowlRing[kBowl] = { 1.5f, 1.3f, 1.4f, 1.0f, 0.9f, 0.7f, 0.55f, 0.4f, 0.3f, 0.2f };
+        static constexpr float kBowlHit[kBowl] = { 0.5f, 0.7f, 1.0f, 0.8f, 0.9f, 0.7f, 0.8f, 0.6f, 0.5f, 0.4f };
         static float step (int r) { static constexpr float s[kRods] = { 0, 1.8f, 3.7f, 5.9f, 7.6f, 9.8f, 11.5f, 13.6f, -1.9f, -3.7f, -5.8f, 15.4f, 17.5f, 19.3f }; return s[r]; }
         static float jit (int r) { static constexpr float s[kRods] = { 0, -0.7f, 0.65f, -0.45f, 0.9f, -0.85f, 0.55f, -0.95f, 0.75f, -0.6f, 0.85f, 0.7f, -0.8f, 0.6f }; return s[r]; }
         static float unit (float x) { return x > 0 ? x < 1 ? x : 1.0f : 0.0f; }
@@ -173,8 +193,8 @@ namespace cnc
         }
         static float rnd() { return legion_util::Random::GetFloat(); }
 
-        float re[kModes], im[kModes], cr[kModes], ci[kModes], leak[kModes], take[kModes], other[kModes];
+        float re[kModes], im[kModes], cr[kModes], ci[kModes], leak[kModes], take[kModes], other[kModes], bRe[kBowl], bIm[kBowl], bC[kBowl], bS[kBowl], bIn[kBowl], rosin, rosinTo, hiss;
         float grip[3], spread[kRods], bowOn, noise, ripple, rippleTo, slosh1, slosh2, slosh3, hitLevel, hard;
-        int wait, pulse, pulseLen, jerk, jerkLen, jumpLeft, rippleLeft, bowRod, bowPart; bool begun, caught;
+        int rosinLeft, wait, pulse, pulseLen, jerk, jerkLen, jumpLeft, rippleLeft, bowRod, bowPart; bool begun, caught;
     };
 }
