@@ -4,6 +4,13 @@ Contract: `docs/CONCLAVE.md` (wins). Brief: `BRIEF.txt`. Coordinates: `COORDS.tx
 (000 main, 001 other tabs, 002 light, 003 engine picker, 004 SPIRITS tabs, 005 shared bar, 006-008 TIES, 009-011 CRYPT, 012-013 filter picker,
 014-015 FORCES, 016-018 RITES, 019-021 GRIMOIRE, 022-024 the ten engines, 025-026 panels and states).
 
+## How to work (the owner, 2026-12-23: the full 1.0, nothing cut, but more efficient)
+- One helper at a time, a fresh one for each job, ended when the job is done. Do not resume the long-running helpers from the first day. A helper whose history
+  gets long writes a short handover here and a new one goes on.
+- Brief a helper with only the files and the sections it needs. This file is the status file: keep it short and current, and read it instead of the history.
+- Few, larger edits; short command output. During a job run only the tests of what changed; run everything and draw all pages once, at the end of a stage.
+- The lead checks a job once, at its end; commit and push after each one. Same quality and scope as agreed.
+
 ## Where it stands (second pause, 2026-12-23, about 11:15 pm AST)
 Accepted, tested by the lead, in the commits before the pause: ten engines, ties, voices, filters (24), modulation, players, effects, gestures; the first window.
 The pause commit holds three unfinished jobs. The engine headers compile together; the window was not built again; none of it is reviewed or tested by the lead:
