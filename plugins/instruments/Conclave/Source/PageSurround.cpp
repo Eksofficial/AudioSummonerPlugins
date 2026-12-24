@@ -42,7 +42,7 @@ namespace cnc::ui
                 for (int c = 0; c < 8; ++c)         // the speakers, each with its level
                 {
                     if (! has (out, c)) continue; const float lv = h.sounding ? juce::jlimit (0.0f, 1.0f, 1 + juce::Decibels::gainToDecibels (h.v.speaker[(size_t) c], -48.0f) / 48) : 0; const float a = juce::degreesToRadians (speakerAt (out, c)); const P2 q = c == 3 ? P2 (r.getRight() - 30, r.getBottom() - 22) : m + P2 (std::sin (a) * (R0 + 21), -std::cos (a) * (R0 + 15));
-                    const R b = R (28, 21).withCentre (q); g.setColour (col (kDark.panel)); g.fillPath (cut (b, 3)); g.setColour (col (kDark.meter, 0.14f + 0.25f * lv)); g.fillPath (cut (b, 3)); g.setColour (col (kDark.line2)); g.strokePath (cut (b, 3), juce::PathStrokeType (1)); text (g, kSpeaker[c], b.withTrimmedBottom (5), plex (11, 2), col (kDark.text), Just::centred); meterRow (g, R (b.getX() + 4, b.getBottom() - 6, 20, 3), lv, col (kDark.meter), 7);
+                    const R b = R (28, 21).withCentre (q); g.setColour (col (kDark.panel)); g.fillPath (tile (b, 3)); g.setColour (col (kDark.meter, 0.14f + 0.25f * lv)); g.fillPath (tile (b, 3)); g.setColour (col (kDark.line2)); g.strokePath (tile (b, 3), juce::PathStrokeType (1)); text (g, kSpeaker[c], b.withTrimmedBottom (5), plex (11, 2), col (kDark.text), Just::centred); meterRow (g, R (b.getX() + 4, b.getBottom() - 6, 20, 3), lv, col (kDark.meter), 7);
                 }
                 for (int pass = 0; pass < 2; ++pass) for (int l = 0; l < kNodes; ++l)
                 {

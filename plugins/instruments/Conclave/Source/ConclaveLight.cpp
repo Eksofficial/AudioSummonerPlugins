@@ -6,6 +6,7 @@
 namespace cnc::ui
 {
     using U16 = std::uint16_t; static constexpr float kUnit = 8192.0f, kGamma = 1.7f;
+    static constexpr float kGlow = 0.18f; static constexpr int kReach = 26000;      // the bloom of every display: how strong it is, and how much of it is the widest, softest part (0 to 65535)
 
     // ---- one pixel (64 bits) and two pixels (128 bits) at once
    #if CNC_SSE
@@ -171,14 +172,14 @@ namespace cnc::ui
     {
         for (int y = 0; y < l2.h; ++y) { const U16 *a = now.row (2 * y), *b = now.row (2 * y + 1), *c = trail.row (2 * y), *d = trail.row (2 * y + 1); U16* o = l2.row (y); const std::uint64_t m = lit[(size_t) (2 * y)] | lit[(size_t) (2 * y + 1)] | old[(size_t) (2 * y)] | old[(size_t) (2 * y + 1)]; if (m == 0) { std::memset (o, 0, (size_t) l2.w * 8); continue; } for (int u = 0; u < l2.w; u += kCell / 2) { const int e = juce::jmin (l2.w, u + kCell / 2); if (! (m & cellAt (2 * u))) { std::memset (o + 4 * u, 0, (size_t) (e - u) * 8); continue; } for (int x = u; x < e; ++x) { const X2 v = mean (get2 (a + 8 * x) + get2 (c + 8 * x), get2 (b + 8 * x) + get2 (d + 8 * x)); put1 (o + 4 * x, mean (v, high (v))); } } }
         tmp.w = l4.w; tmp.h = l4.h; tmp.stride = l4.stride; down (l2, l4); blur (l4, tmp); blur (l4, tmp); down (l4, l8); if (hazy) for (int y = 0; y < l8.h; ++y) { U16* o = l8.row (y); const U16* s = spread.row (y); for (int x = 0; x < l8.w * 4; x += 8) put2 (o + x, get2 (o + x) + get2 (s + x)); }
-        auto small = [this] (Level& l) { tmp.w = l.w; tmp.h = l.h; tmp.stride = l.stride; blur (l, tmp); blur (l, tmp); }; small (l8); down (l8, l16); small (l16); small (l16); up (l16, l8, vert.data(), 65535); small (l8); up (l8, l4, vert.data(), 65535); l4.edges();
+        auto small = [this] (Level& l) { tmp.w = l.w; tmp.h = l.h; tmp.stride = l.stride; blur (l, tmp); blur (l, tmp); }; small (l8); down (l8, l16); small (l16); small (l16); up (l16, l8, vert.data(), kReach); small (l8); up (l8, l4, vert.data(), 46000); l4.edges();
     }
 
     // ---- to the picture. What is over full strength spills into the other two channels and turns white
     void Light::output (float bloom)
     {
         static const auto mesh = [] { const int m[4][4] = { { 8, 136, 40, 168 }, { 200, 72, 232, 104 }, { 56, 184, 24, 152 }, { 248, 120, 216, 88 } }; std::array<std::array<std::uint8_t, 16>, 4> t {}; for (size_t y = 0; y < 4; ++y) for (size_t i = 0; i < 16; ++i) t[y][i] = (std::uint8_t) (m[y][i / 4] / 2 + 1); return t; }();
-        juce::Image::BitmapData O (out, juce::Image::BitmapData::writeOnly); const X2 knee = all ((int) (1.0f * kUnit)), spill = all (cover (0.45f)), gain = all (cover (bloom * 0.30f)), faint = all (40); const int os = O.pixelStride;
+        juce::Image::BitmapData O (out, juce::Image::BitmapData::writeOnly); const X2 knee = all ((int) (1.0f * kUnit)), spill = all (cover (0.45f)), gain = all (cover (bloom * kGlow)), faint = all (200); const int os = O.pixelStride;
         auto make = [&] (int y) -> U16*                                                    // one row of the sum: light, afterglow and bloom
         {
             U16* o = sum[(size_t) ((y + 3) % 3)].data() + 4; const int s = juce::jlimit (0, bh - 1, y); const U16 *a = now.row (s), *t = trail.row (s); const float q = ((float) s + 0.5f) / 4 - 0.5f; const int r = (int) std::floor (q); const X2 f1 = all (cover (q - (float) r)), f0 = all (cover (1 - q + (float) r)); const U16 *u = l4.row (r), *v = l4.row (r + 1);
