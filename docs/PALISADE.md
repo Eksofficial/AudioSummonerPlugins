@@ -1,4 +1,4 @@
-# Palisade (plan, 2026-12-24; nothing is built yet)
+# Palisade (plan, 2026-12-24; stage 1 is written and waits for the ear)
 
 A row of eight sharpened stakes, each tuned to a note of its own, for the hand percussion that plays between the kick and the snare: congas, bongos,
 tabla, talking drum, woodblock, claves, cowbell, agogo, bamboo, kalimba. Struck by hand, or by stones that bounce along the row and make the rhythm
@@ -29,6 +29,14 @@ Every stake is a set of 6 to 12 ringing modes. The ratios below are the starting
 - **Rail.** All stakes stand in one rail. A little of each blow reaches the others, which hum if their notes agree.
 - Slow things are worked out every 16 samples, blows land on their own sample, dead modes are left out, constants are held in seconds so that every
   sample rate sounds alike: as in Testudo.
+
+### Stage 1 as built
+`Source/PalisadeStake.h` (plain C++), `tests/stage1.cpp` (`check`, `strokes <dir>`, `phrases <dir>`). Not in `CMakeLists.txt` yet.
+- Hide has 72 modes, not 12: the 26 lowest of a round skin at their true places, and 46 above them for the slap, which was dull without them.
+- The note is the open stroke's (the skin's second mode); the lowest mode, about an octave under it, is the bass. A loaded skin sounds its lowest mode.
+- A blow is four fingers that land up to a millisecond apart, each a short push with the rub of the skin on it. A stick is one finger, harder.
+- A press turns the modes faster without adding energy: at most 0.4 dB louder in the test. The range belongs to the drum (7 conga, 9 tabla, 12 talking drum).
+- CPU: 5 to 7 % of a core for eight stakes each struck eight times a second, above the 2 % aimed for. To be brought down in stage 2.
 
 ## The stones
 Up to three. Each has a height, a speed and a stake it is flying to.

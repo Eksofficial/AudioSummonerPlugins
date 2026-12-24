@@ -56,7 +56,7 @@ Tune from my listening notes:
 
 Still to build or decide:
 - Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling).
-- **Palisade** (`docs/PALISADE.md`): the plan for a fifth drum machine, tuned hand percussion with bouncing stones; nothing is built, stage 1 waits for a yes.
+- **Palisade** (`docs/PALISADE.md`): the plan for a fifth drum machine, tuned hand percussion with bouncing stones; stage 1 (the hide drum) is written, the owner judges its three phrases before stage 2.
 - Blinkstep 0.7.1 (redesigned; `docs/BLINKSTEP.md`): tune the failures, Ticks, preset levels and the Damage curve. Crema: a sidechain.
 - The kit has no sidechain bus yet (wanted by the Prism duck, the Chisel detector and Crema).
 - Hailstone is free for now. Free or paid: Cabal, Cabal FX, Caltrop, Colosseum, Deadfall, Scour, Forged, Gurdy, Springald, Testudo. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
