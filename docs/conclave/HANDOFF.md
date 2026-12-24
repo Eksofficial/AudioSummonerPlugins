@@ -4,6 +4,12 @@ Contract: `docs/CONCLAVE.md` (wins). Brief: `BRIEF.txt`. Coordinates: `COORDS.tx
 (000 main, 001 other tabs, 002 light, 003 engine picker, 004 SPIRITS tabs, 005 shared bar, 006-008 TIES, 009-011 CRYPT, 012-013 filter picker,
 014-015 FORCES, 016-018 RITES, 019-021 GRIMOIRE, 022-024 the ten engines, 025-026 panels and states).
 
+## Owner's answers, 2026-12-24, about 1:30 pm AST
+- The Rite 2 look of the main page is approved ("Yes"); carry on with the other pages (item 1 below is done: compiled, drawn, 66 clicking checks pass).
+- PS5 controller: in 1.1 (direct USB/Bluetooth; sticks, triggers, tilt as sources; touchpad for the mix pad and Flight; buttons for notes, variations, recording). Not in 1.0.
+- Retire nothing because of Cabal; compare Ashes with Relic once Cabal is out.
+- Conflux is being studied for ideas (its modulators first). ASK THE OWNER BEFORE BUILDING ANYTHING FROM IT.
+
 ## Paused 2026-12-24, 10:36 am AST; resume 1:01 pm AST
 1. **Look, in progress (lead).** The owner said the new main page's knobs and panels are too different from the other plugins: follow Rite 2 (`pictures/family-trim-tank.png`,
    `Common/Source/SummonerKit/SkRite2.h`, `SkRite.h` Node). `ConclaveLook.*`, `ConclaveColours.h`, `ConclaveEditor.cpp` are changed for it but NOT COMPILED OR DRAWN YET: flat slate panels with a line,
