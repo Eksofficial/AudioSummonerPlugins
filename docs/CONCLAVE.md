@@ -115,8 +115,8 @@ Conclave is a sound design tool first. In 1.0:
 - **Presets**: 160, not 240. Impacts 18, whooshes 16, creatures 14, machines 14, weapons 12, magic 14, ambiences 16, interface 12, risers and falls 12, textures 12;
   musical 20 (drones 8, pads 4, basses 4, keys and plucks 4). At least 110 use ties. Loudness: -18 LUFS +-1.5, measured short-term, or over the whole sound when it is under 3 s.
   **No sounds ship with the plugin** (owner, 2026-12-23): no WAV or other audio in the installer, the binary or the presets. Factory presets use only the seven engines
-  that make their own sound (Codex, Flame, Idol, Iron, Strings, Breath, Choir). Relic, Dust and Witness are for the user's own files: empty they are silent and
-  show "Drop a sound here". Presets the user saves do keep their sounds.
+  that make their own sound (Codex, Flame, Idol, Iron, Strings, Breath, Choir). Relic, Dust and Witness are for the user's own files: empty they play the
+  plain test tone the engine calculates (already in the code, no audio file) and show "Drop a sound here". Presets the user saves do keep their sounds.
 - **RITES**: the page opens on Gesture; chords and arpeggiator share one simpler second tab (the engine keeps what is built). Times show in seconds unless Tempo is Host.
 - Not in 1.0: free patcher, loop recorder, stem splitting, more themes, AU and standalone.
 
