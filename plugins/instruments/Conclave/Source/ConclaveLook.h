@@ -4,6 +4,7 @@
 // a control repaints only when what it shows has changed. Every control is bound to one index of the control table (ConclaveParams.h).
 #include "ConclaveProcessor.h"
 #include "ConclaveColours.h"
+#include "ConclaveLight.h"
 
 namespace cnc::ui
 {
@@ -62,7 +63,8 @@ namespace cnc::ui
         void dragSource (juce::Component&, const juce::MouseEvent&, int source); bool dropSource (juce::Component&, const juce::MouseEvent&);   // drop: true when a drag was under way
         void learn (int c);                                                                 // MIDI learn: the next controller moved takes this control
         int learnt (int c) const { for (const auto& l : st().learn) if (l.dest == c) return l.cc; return -2; }   // -1 waiting, -2 none
-        std::array<float, kNumControls> glide {}; std::array<int, kNumControls> glideAt {}; int beat = 0; bool slow = false;   // dials glide to a value set by a preset
+        std::array<float, kNumControls> glide {}; std::array<int, kNumControls> glideAt {}; int beat = 0; bool slow = false; static constexpr int kFlown = 32; std::array<std::array<float, kFlown>, 4> flown {}; int flownAt = 0, flownMany = 0;      // the flight's four sources over the last second
+          // dials glide to a value set by a preset
         std::array<double, kTies> born {}; Tie cutTieWas; double cutAt = 0;                 // a new tie draws itself, a cut one fades
         static bool moves(); static double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
 
@@ -182,9 +184,9 @@ namespace cnc::ui
     struct Display : Ctl
     {
         Display (Host& x, std::function<void (G&, R)> f, bool l = true) : Ctl (x), draw (std::move (f)), live (l) {}
-        std::function<void (G&, R)> draw; bool live, grid = true, box = true; std::function<void (const juce::MouseEvent&, int)> mouse;   // int: 0 down, 1 drag, 2 up, 3 double, 4 move
+        std::function<void (G&, R)> draw; bool live, grid = true, box = true, lit = false; std::function<void (const juce::MouseEvent&, int)> mouse;   // int: 0 down, 1 drag, 2 up, 3 double, 4 move. lit: it draws its own plate, with light on it
         std::function<void (float)> wheel; std::function<bool()> liveWhen; bool wasSounding = true, wasLive = false;
-        void paint (G& g) override { const auto r = getLocalBounds().toFloat(); if (box) { g.fillAll (col (T().inset)); plate (g, r, grid); } draw (g, r); }
+        void paint (G& g) override { const auto r = getLocalBounds().toFloat(); if (box && ! lit) { g.fillAll (col (T().inset)); plate (g, r, grid); } draw (g, r); }
         int turn = -1;                                    // 0 or 1: drawn 15 times a second, on even or odd ticks; -1: 30, or 15 while the window draws slowly
         void tick() override { setOpaque (box); if (h.sounding && (turn >= 0 || h.slow) && ((h.beat + turn) & 1)) return; const bool l = liveWhen && liveWhen(); if ((live && (h.sounding || wasSounding)) || l || wasLive) repaint(); wasSounding = h.sounding; wasLive = l; }
         void mouseDown (const juce::MouseEvent& e) override { if (mouse) { mouse (e, 0); repaint(); } } void mouseDrag (const juce::MouseEvent& e) override { if (mouse) { mouse (e, 1); repaint(); } }
@@ -258,7 +260,7 @@ namespace cnc::ui
         struct Bend { P2 a, c, b; P2 at (float u) const { const float v = 1 - u; return a * (v * v) + c * (2 * u * v) + b * (u * u); } }; Bend bend (int t) const; bool shown (int t) const;
         mutable std::array<P2, kTies> tag {}; mutable std::array<R, kTies> chip {}; void place() const; float disc() const { return big ? 12.0f : 8.5f; }   // the kind on a disc; the amount on a chip beside it
         int dropAt (P2 q) const override { const int t = tieAt (q); return t < 0 ? -1 : tieP (t, yAmount); }
-        void still (G&) const; void paint (G&) override; void tick() override; bool moving = false; juce::Image ground; float groundAt = 0;            // ground: the parts that never move, drawn once for each size
+        void still (G&) const; void paint (G&) override; void light (float beatMs); void tick() override; bool moving = false; Light L; Motes sparks; std::array<std::uint32_t, kTies> hits {}; std::array<float, kTies> flash {}, glow {}; std::array<Tint, kNodes> tint;
         void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent&) override; void mouseMove (const juce::MouseEvent&) override; void mouseDoubleClick (const juce::MouseEvent&) override; bool keyPressed (const juce::KeyPress&) override;
     };
     void tieList (Panel&, float top, float rowH);

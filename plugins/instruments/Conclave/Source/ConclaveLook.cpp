@@ -30,7 +30,8 @@ namespace cnc::ui
         if (s < mLayer1) return "Steps " + Str (s - mSeq1 + 1);
         if (s < mMacro1) return "Layer " + Str (s - mLayer1 + 1);
         if (s < mGest1) return "Macro " + Str (s - mMacro1 + 1);
-        return "Gesture " + Str (s - mGest1 + 1);
+        if (s < mFlyAngle) return "Gesture " + Str (s - mGest1 + 1);
+        static const char* const fl[] = { "Flight angle", "Flight distance", "Flight speed", "Flight closeness" }; return fl[juce::jmin (3, s - mFlyAngle)];
     }
     Str srcShort (int s)
     {
@@ -42,7 +43,8 @@ namespace cnc::ui
         if (s < mLayer1) return "SEQ" + Str (s - mSeq1 + 1);
         if (s < mMacro1) return "L" + Str (s - mLayer1 + 1);
         if (s < mGest1) return "M" + Str (s - mMacro1 + 1);
-        return "G" + Str (s - mGest1 + 1);
+        if (s < mFlyAngle) return "G" + Str (s - mGest1 + 1);
+        static const char* const fl[] = { "ANG", "DIST", "SPD", "NEAR" }; return fl[juce::jmin (3, s - mFlyAngle)];
     }
     juce::Font plex (float px, int w)
     {
@@ -293,7 +295,7 @@ namespace cnc::ui
         {
             juce::PopupMenu add; m.addItem ("Type a value", alive(), false, [this] { type(); }); m.addItem ("Back to default", alive(), false, [this] { reset(); });
             auto group = [&] (const char* n, int a, int b) { juce::PopupMenu s; for (int i = a; i < b; ++i) s.addItem (srcName (i), [this, i] { h.connect (i, c); }); add.addSubMenu (n, s); };
-            group ("Played", mVel, mEnv1); group ("Envelopes", mEnv1, mLfo1); group ("LFOs", mLfo1, mRnd1); group ("Random and steps", mRnd1, mLayer1); group ("Layers", mLayer1, mMacro1); group ("Macros", mMacro1, mGest1); group ("Gesture", mGest1, kSources);
+            group ("Played", mVel, mEnv1); group ("Envelopes", mEnv1, mLfo1); group ("LFOs", mLfo1, mRnd1); group ("Random and steps", mRnd1, mLayer1); group ("Layers", mLayer1, mMacro1); group ("Macros", mMacro1, mGest1); group ("Gesture", mGest1, mFlyAngle); group ("Flight", mFlyAngle, kSources);
             m.addSeparator(); m.addSubMenu ("Move it with", add);
             for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c) { juce::PopupMenu z; for (int a : { 100, 75, 50, 25, 10, -10, -25, -50, -75, -100 }) z.addItem ((a > 0 ? "+" : "") + Str (a) + " %", true, juce::roundToInt (h.get (pRows + i)) == a, [this, i, a] { h.change (pRows + i, (float) a); }); z.addSeparator(); z.addItem ("Remove", [this, i] { h.edit ([i] (State& s) { s.row[(size_t) i] = Row {}; }); h.change (pRows + i, 0); h.remake(); }); m.addSubMenu ("Moved by " + srcName (r.source) + ", " + show (h.get (pRows + i), "%", 0, true), z); }
             m.addSeparator();
@@ -506,6 +508,13 @@ namespace cnc::ui
         {
             const float v = s >= mMacro1 && s < mGest1 ? h.get (pMacros + s - mMacro1) * 0.01f : live && h.sounding ? now_ : 0.0f, u = md::twoSided (s, st) ? 0.5f * (v + 1) : v, y = r.getBottom() - juce::jlimit (0.0f, 1.0f, u) * r.getHeight(); g.setColour (k.withMultipliedAlpha (0.35f)); g.fillRect (R (r.getX(), y, r.getWidth(), r.getBottom() - y)); g.setColour (k); g.fillRect (R (r.getX(), juce::jmin (y, r.getBottom() - 1.4f), r.getWidth(), 1.4f)); return;
         }
+        if (s >= mFlyAngle)                                                                     // the flight: where the sound has just been, the newest at the right. At rest a calm line
+        {
+            const auto& past = h.flown[(size_t) juce::jmin (3, s - mFlyAngle)]; const int n = h.sounding ? h.flownMany : 0; const bool both = md::twoSided (s, st); auto yOf = [&] (float v) { return r.getBottom() - 1 - (r.getHeight() - 2) * juce::jlimit (0.0f, 1.0f, both ? 0.5f * (v + 1) : v); }; const float zero = yOf (0);
+            if (n < 2) { g.setColour (k.withMultipliedAlpha (0.4f)); g.fillRect (R (r.getX(), zero - 0.6f, r.getWidth(), 1.2f)); return; }
+            float last = 0; for (int i = 0; i < n; ++i) { const float v = past[(size_t) ((h.flownAt - n + 1 + i + Host::kFlown) % Host::kFlown)], x = r.getRight() - r.getWidth() * (float) (n - 1 - i) / (Host::kFlown - 1), y = yOf (v); if (i == 0 || (both && std::abs (v - last) > 1)) p.startNewSubPath (x, y); else p.lineTo (x, y); last = v; g.setColour (k.withMultipliedAlpha (0.22f)); g.fillRect (R (x - r.getWidth() / (Host::kFlown - 1), juce::jmin (y, zero), r.getWidth() / (Host::kFlown - 1), std::abs (y - zero)).getIntersection (r)); }      // past the back the angle jumps from one side to the other: no line there
+            g.setColour (k); g.strokePath (p, juce::PathStrokeType (1.4f)); if (live) { g.setColour (col (kDark.value)); g.fillEllipse (R (4, 4).withCentre ({ r.getRight() - 1, yOf (last) })); } return;
+        }
         if (s < mLfo1) { const int e = s - mEnv1; if (st.env[(size_t) e].n >= 2) p = pathOf (st.env[(size_t) e], r); else p = EnvPic (envOf (h, e, h.layer), r).path(); }
         else if (s < mRnd1) { const int n = s - mLfo1; const float d = h.get (lfoP (n, oDepth)) * 0.01f; float y[64]; for (int i = 0; i < 64; ++i) y[i] = d * md::lfoShape (h.geti (lfoS (n, hShape)), std::fmod (i / 63.0 * 0.9999 + st.get (lfoS (n, hPhase)) / 360.0, 1.0), st.lfo[(size_t) n]); curvePath (p, y, 64, r.reduced (0, 1), -1, 1); }
         else if (s < mSeq1) { float y[80]; for (int i = 0; i < 80; ++i) y[i] = md::randomAt (st, s - mRnd1, i / 10.0, 0); curvePath (p, y, 80, r.reduced (0, 1), -1, 1); }
@@ -567,14 +576,14 @@ namespace cnc::ui
     }
     static void modStrip (Panel& p)
     {
-        Host& h = p.h; const int n = 31; const float w = (float) p.getWidth() - 4, one = w / (float) n; int i = 0;
+        Host& h = p.h; const int n = kSources - 1 - 8; const float w = (float) p.getWidth() - 4, one = w / (float) n; int i = 0;
         for (int s = 1; s < kSources; ++s)
         {
             if (s >= mMacro1 && s < mGest1) continue; const R r (2 + one * (float) i++, 30, one - 2, (float) p.getHeight() - 33);
             struct Cell : Display { using Display::Display; int s = 0; void tick() override { if (! h.sounding || ((h.beat + s) & 1) == 0) Display::tick(); }      // 15 a second
                  void mouseDown (const juce::MouseEvent&) override { h.dragSrc = 0; } void mouseDrag (const juce::MouseEvent& e) override { h.dragSource (*this, e, s); }
                 void mouseUp (const juce::MouseEvent& e) override { if (h.dropSource (*this, e) || ! getLocalBounds().contains (e.getPosition())) return; auto* H = &h; const int q = s; h.lastSrc = q; pickDest (h, *this, [H, q] (int d) { H->connect (q, d); }); } };
-            auto& c = p.add<Cell> (r, [&h, s] (G& g, R q) { const int used = h.rowsFrom (s); const Col k = srcCol (s, false).withMultipliedAlpha (used ? 1.0f : 0.5f); g.setColour (k); g.fillRect (q.withHeight (2)); text (g, srcShort (s), R (q.getX() + 3, q.getY() + 4, q.getWidth() - 4, 12), plex (10, 1), col (used ? kDark.text : kDark.muted)); if (used > 1) text (g, Str (used), R (q.getX(), q.getY() + 4, q.getWidth() - 4, 12), plex (10, 1), k, Just::centredRight); drawSource (g, q.withTrimmedTop (19).reduced (3, 3), h, s, k, true); }); c.s = s; c.grid = false; c.tip = "Drag " + srcName (s) + " onto a dial to make it move that dial, or click it for a list." + (h.rowsFrom (s) == 0 ? Str() : " It moves " + Str (h.rowsFrom (s)) + (h.rowsFrom (s) == 1 ? " control now." : " controls now."));
+            auto& c = p.add<Cell> (r, [&h, s] (G& g, R q) { const int used = h.rowsFrom (s); const Col k = srcCol (s, false).withMultipliedAlpha (used ? 1.0f : 0.5f); g.setColour (k); g.fillRect (q.withHeight (2)); text (g, srcShort (s), R (q.getX() + 2, q.getY() + 4, q.getWidth() - 3, 12), plex (10, 1), col (used ? kDark.text : kDark.muted)); if (used > 1) text (g, Str (used), R (q.getX(), q.getY() + 4, q.getWidth() - 1, 12), plex (10, 1), k, Just::centredRight); drawSource (g, q.withTrimmedTop (19).reduced (3, 3), h, s, k, true); }); c.s = s; c.grid = false; c.tip = "Drag " + srcName (s) + " onto a dial to make it move that dial, or click it for a list." + (h.rowsFrom (s) == 0 ? Str() : " It moves " + Str (h.rowsFrom (s)) + (h.rowsFrom (s) == 1 ? " control now." : " controls now."));
         }
     }
     Panel& footBar (Page& pg, R r, int openTab, bool six)
