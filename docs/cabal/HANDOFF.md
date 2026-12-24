@@ -14,6 +14,8 @@ Left, in order:
 2. The memory-checked clicking run; the preset test and the engine tests from the renamed folder; 30 clicking runs.
    Similar takes 41 s for 163 presets the first time in a session (busy machine): once the Flight job is in, let it listen to two presets at once (`Shop::lookForSimilar` has one job out at a time, the Shop has two
    threads) and keep what it heard on disk (key: the sound's hash and the plugin version), so it waits once and not in every session.
+   With it: `HasRestart` in `SkProcessor.h` must ask for a named switch (`static constexpr bool kRestartsInPlace = true;` in Cabal's Dsp), not only for a function called `restart`: Tank has a private one of that name.
+   Checked on 2026-12-24: Deadfall and Gurdy compile to the same machine code with and without the kit change; the memory-checked clicking run is clean (66 of 66, no leaks); clang accepts the engine and all window files.
 3. CPU with real presets and 16 notes on a quiet machine; frame times (SPIRITS 6.0 / 11.9 ms on a busy machine, target 4 / 10); another kit plugin compiled to prove the `SkProcessor.h` hooks change nothing.
 4. All pages drawn in both themes; screenshots into the manuals; the PDFs built.
 5. VERSION 1.0.0 for both, `VERSIONS.md`, `CLAUDE.md`, `docs/OPEN_ITEMS.md`; `main`; ONE build (see the end of this file).
