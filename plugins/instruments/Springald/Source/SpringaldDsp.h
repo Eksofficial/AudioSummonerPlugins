@@ -10,6 +10,7 @@
 
 #include <atomic>
 #include <bitset>
+#include <mutex>
 #include <string>
 #include "SkInstrument.h"
 #include "SkSpatial.h"
@@ -50,8 +51,17 @@ namespace spr
         void setTransport (double b, double ppq, bool playing) { if (b > 1.0 && std::isfinite (b)) bpm = b; player.begin (steps, bpm, ppq, playing); }
         // the pattern (SkSteps.h, a note for each step): the window writes it, it is saved with the session and presets leave it alone
         sk::steps::Pattern& pattern() const { return steps; }
-        std::string saveExtra() const { return steps.save(); }
-        bool loadExtra (const std::string& s) { steps.load (s); return true; }
+        std::string saveExtra() const { auto s = steps.save(); std::lock_guard<std::mutex> g (ownLock); if (! ownText.empty()) s += ";own1;" + ownText; return s; }
+        bool loadExtra (const std::string& s) { const auto at = s.find (";own1;"); steps.load (at == std::string::npos ? s : s.substr (0, at)); setOwn (OwnWaves::parse (at == std::string::npos ? std::string() : s.substr (at + 6))); return true; }
+        // the player's own wavetable (never from the audio thread, and one caller at a time): built beside the one that sounds, then swapped in. Empty takes it out
+        void setOwn (const OwnWaves::Cycles& c) const
+        {
+            std::lock_guard<std::mutex> g (ownLock);      // (only the text: the audio thread never takes it)
+            if (c.empty()) { ownText.clear(); ownAt.store (-1, std::memory_order_release); return; }
+            const int to = ownAt.load() == 0 ? 1 : 0; ownText = OwnWaves::text (c); ownSet[to].build (OwnWaves::spectrum (c)); ownAt.store (to, std::memory_order_release);
+        }
+        OwnWaves::Cycles ownCycles() const { std::lock_guard<std::mutex> g (ownLock); return OwnWaves::parse (ownText); }
+        bool hasOwn() const { return ownAt.load (std::memory_order_acquire) >= 0; }
         void command (int) {}
         int getLatencySamples() const { return 0; }
 
@@ -59,7 +69,7 @@ namespace spr
         {
             const int kind = want.kind; want = toPars (v); velSens = v[pVelocity] / 100.0; takes = (int) (v[pTakes] + 0.5f); tune = v[pTune]; tGain = 0.85 * std::pow (10.0, v[pVolume] / 20.0);
             if (want.kind != kind && ! snap) machine.changedKind();
-            if (snap) { now = want; now.bend = std::pow (2.0, (bend + tune) / 12.0); now.bright = std::min (1.0, want.bright + 0.4 * wheel); gGain = tGain; snap = false; }
+            if (snap) { pickOwn(); now = want; now.bend = std::pow (2.0, (bend + tune) / 12.0); now.bright = std::min (1.0, want.bright + 0.4 * wheel); gGain = tGain; snap = false; }
         }
 
         void midiEvent (int type, int, int d1, int d2)
@@ -128,8 +138,10 @@ namespace spr
 
     private:
         // what is heard while it is turned follows the controls in steps of 16 samples; what a shot is set up with is read when it is shot
+        void pickOwn() { const int i = ownAt.load (std::memory_order_acquire); machine.own = i >= 0 ? &ownSet[i] : nullptr; }
         void control()
         {
+            pickOwn();
             const Pars was = now; now = want; auto go = [this] (double& to, double from, double target) { to = std::abs (target - from) < 1.0e-6 ? target : from + (target - from) * ease; };
             go (now.buzz, was.buzz, want.buzz); go (now.twist, was.twist, want.twist); go (now.bite, was.bite, want.bite); go (now.swoop, was.swoop, want.swoop); go (now.drive, was.drive, want.drive);
             go (now.yard, was.yard, want.yard); go (now.wide, was.wide, want.wide); go (now.sub, was.sub, want.sub); go (now.hit, was.hit, want.hit);
@@ -154,6 +166,7 @@ namespace spr
         void drop (int q) { for (int r = q; r + 1 < nHeld; ++r) keys[r] = keys[r + 1]; --nHeld; }
         void allOff() { machine.release(); held.reset(); pedalled.reset(); nHeld = 0; pedal = false; }
 
+        mutable WaveSet ownSet[2]; mutable std::atomic<int> ownAt { -1 }; mutable std::string ownText; mutable std::mutex ownLock;
         Machine machine; Pars want, now; Trace trace; mutable sk::steps::Pattern steps; sk::steps::Player player; std::bitset<128> held, pedalled; int keys[16] {}, nHeld = 0, nHands = 0;
         struct Hand { int note, step; double vel; }; Hand hands[16] {};
         double rate = 48000.0, bpm = 120.0, velSens = 0.8, tune = 0.0, bend = 0.0, wheel = 0.0, lfe = 0.3, tGain = 0.85, gGain = 0.85, ease = 0.04, limC = 0.9997, subC = 0.01, sub1 = 0.0, sub2 = 0.0, env = 0.0, redHold = 1.0;

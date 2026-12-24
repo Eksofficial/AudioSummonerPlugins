@@ -5,6 +5,9 @@
 // A copy of reference/engine.js, one sample at a time: tests/reference.sh compares the two.
 //  - six strings: Gut and Wire are a waveguide (cubic delay, a loss filter, and for Wire two all-passes that stretch the upper partials),
 //    Sinew a saw or pulse, Skein two sines in FM, Throat a saw through three formants, Glass six struck partials
+//  - five circuits: Supersaw (seven saws), Sync (a saw restarted by another), and three more kinds of FM (one that hears itself, three in a row,
+//    two uneven pairs); and wavetables (SpringaldWaves.h). They go through the same bow, filter and landing
+//  - Attack, and one envelope for each shot that can be sent to two of the dials
 //  - Buzz and Twist push on the pitch from cycle to cycle; what they would add to it on average is taken off again, so the note stays in tune
 //    (Twist past about 70 % on a chord tears the strings loose, which is what it is for)
 //  - each side goes through a 4-pole ladder (low, band or high), then a saturation worked out between the samples, which keeps it from aliasing
@@ -14,12 +17,14 @@
 #include <cstdint>
 #include <cstring>
 #include <vector>
+#include "SpringaldWaves.h"
 
 namespace spr
 {
     constexpr double kTau = 6.283185307179586476925, kHeld = 0.985;
     constexpr int kVoices = 4, kStrings = 4, kCtl = 16;
-    enum Kind { gut = 0, wire, sinew, skein, throat, glass, kNumKinds };
+    enum Kind { gut = 0, wire, sinew, skein, throat, glass, supersaw, hardsync, fmSelf, fmRow, fmBell, table, kNumKinds };
+    enum Target { toNone = 0, toDraw, toSpot, toBuzz, toTwist, toBright, toBite, toDrive, toPitch, toWidth, toLow, kNumTargets };
     enum Land { never = 0, straw, oak, iron, bell, kNumLands };
     enum Filter { low = 0, band, high };
 
@@ -38,6 +43,7 @@ namespace spr
         int kind = gut, chord = 0, lands = never, filter = low;
         double draw = .6, spot = .3, buzz = 0, twist = 0, range = .55, bright = .6, bite = .15, swoop = .4, drive = .2, yard = 0, yardT = 1 /* s */, drift = .15, glide = 0, knock = .3, wide = .5, sub = 0, vary = .2, hit = .7;
         double bend = 1.0;   // a factor on every pitch
+        int wave = 0, envTo[2] = { toNone, toNone }; double envAmt[2] = { 0, 0 }, rise = 0 /* s */, fall = .3 /* s */, attack = 0 /* s */;
     };
 
     struct Rng
@@ -140,6 +146,7 @@ namespace spr
     class Machine
     {
     public:
+        const WaveSet* own = nullptr;             // the player's own wavetable, or none
         double shown[kStrings] {}, sweep = 0.0;   // how far each string moves, and how far the swoop has opened the filter, for the window
         Event ev[16]; int nEv = 0, resets = 0;
 
@@ -147,18 +154,18 @@ namespace spr
         {
             sr = r > 0.0 ? r : 48000.0; size = 4096; while (size < (int) (sr / 14.0)) size *= 2; mask = size - 1;
             for (auto& v : voice) for (auto& s : v.s) s.b.assign ((size_t) size, 0.0f);
-            tab = sineTable(); knock.prepare (sr); land.prepare (sr); yard.prepare (sr);
+            tab = sineTable(); builtInWaves (0); knock.prepare (sr); land.prepare (sr); yard.prepare (sr);
             popK = std::pow (.985, 48000.0 / sr); avK = 1.0 - std::pow (.998, 48000.0 / sr); dcK = std::pow (.9975, 48000.0 / sr);
             wm = 1.0 - std::exp (-kTau * 6.0 / sr); dm = 1.0 - std::exp (-kTau * 12.0 / sr);
             reset();
         }
-        void reset() { for (auto& v : voice) { rest (v); v.kind = 0; v.note = -1; } knock.reset(); land.reset(); yard.reset(); for (int c = 0; c < 2; ++c) { pop[c] = dx[c] = dF[c] = dc[c] = dy[c] = 0.0; } uid = 0; nEv = 0; for (auto& q : shown) q = 0.0; sweep = 0.0; dr = -1.0; }
+        void reset() { for (auto& v : voice) { rest (v); v.kind = 0; v.note = -1; } knock.reset(); land.reset(); yard.reset(); for (int c = 0; c < 2; ++c) { pop[c] = dx[c] = dF[c] = dc[c] = dy[c] = 0.0; } uid = 0; envDrive = 0.0; nEv = 0; for (auto& q : shown) q = 0.0; sweep = 0.0; dr = -1.0; }
 
         // one shot. Draws the strings, lets go, and says where the bolts went
         void shoot (const Pars& p, int note, double vel, std::uint32_t seed, int step = -1)
         {
             const auto& ch = kChords[std::clamp (p.chord, 0, kNumChords - 1)]; const bool mono = p.glide > 0.0; Voice& v = mono ? voice[0] : free();
-            const bool was = v.on; v.rng.seed (seed); v.id = ++uid; auto U = [&v] { return v.rng.next(); };
+            const bool was = v.on; v.slid = was && mono && v.kind == p.kind; v.rng.seed (seed); v.id = ++uid; auto U = [&v] { return v.rng.next(); };
             if (! mono) for (auto& o : voice) if (o.on && o.note == note && &o != &v) o.cut = true;
             const double vy = p.vary; auto j = [&] (double a) { return 1.0 + (U() * 2.0 - 1.0) * a * vy; };
             if (was && (v.kind != p.kind || ! mono)) { pop[0] += v.out[0]; pop[1] += v.out[1]; rest (v); }
@@ -169,7 +176,7 @@ namespace spr
             {
                 static constexpr double sp[4] = { -1, 1, -.45, .6 };
                 auto& s = v.s[k]; const double d = (v.n > 1 ? sp[k] : 0.0) * p.drift * p.drift * 45.0 + (U() - .5) * 3.0 * vy, f = 440.0 * std::pow (2.0, (note + ch.note[k] - 69 + d / 100.0) / 12.0); s.ft = f;
-                if (! was || ! mono || s.f <= 0.0) { clear (s); s.f = f; if (v.n > 1) { s.p = k * .29 + .11; s.p2 = k * .4; } }
+                if (! was || ! mono || s.f <= 0.0) { clear (s); s.f = f; if (v.n > 1) { s.p = k * .29 + .11; s.p2 = k * .4; } if (p.kind == supersaw) for (auto& q : s.u) q = U(); }
                 s.xi = 0; for (auto& q : s.q) q = 1.0;
             }
             for (int k = v.n; k < kStrings; ++k) v.s[k].f = 0.0;
@@ -198,11 +205,11 @@ namespace spr
             {
                 if (! v.on) continue;
                 if (v.left == 0) { control (v, p); v.left = kCtl; }
-                switch (v.kind) { case gut: run<gut> (v, p, t); break; case wire: run<wire> (v, p, t); break; case sinew: run<sinew> (v, p, t); break; case skein: run<skein> (v, p, t); break; case throat: run<throat> (v, p, t); break; default: run<glass> (v, p, t); break; }
+                switch (v.kind) { case gut: run<gut> (v, p, t); break; case wire: run<wire> (v, p, t); break; case sinew: run<sinew> (v, p, t); break; case skein: run<skein> (v, p, t); break; case throat: run<throat> (v, p, t); break; case supersaw: run<supersaw> (v, p, t); break; case hardsync: run<hardsync> (v, p, t); break; case fmSelf: run<fmSelf> (v, p, t); break; case fmRow: run<fmRow> (v, p, t); break; case fmBell: run<fmBell> (v, p, t); break; case table: run<table> (v, p, t); break; default: run<glass> (v, p, t); break; }
                 if (--v.left == 0) finish (v, p);
             }
             const double kn = ((knock.awake() ? knock.run() : 0.0) + (land.awake() ? land.run() * p.hit * 1.5 : 0.0)) * .55;
-            if (p.drive != dr) { dr = p.drive; dG = 1.0 + 11.0 * dr * dr; dN = 1.0 / std::pow (dG, .6); }
+            if (const double dv = envDrive == 0.0 ? p.drive : std::clamp (p.drive + envDrive, 0.0, 1.0); dv != dr) { dr = dv; dG = 1.0 + 11.0 * dr * dr; dN = 1.0 / std::pow (dG, .6); }
             double y[2];
             for (int c = 0; c < 2; ++c)
             {
@@ -220,24 +227,34 @@ namespace spr
         {
             std::vector<float> b; int w = 0, xi = 1000000000, P = 0;
             double y1 = 0, yy = 0, a1 = 0, a2 = 0, x1 = 0, x2 = 0, p = 0, pm = 0, ps = 0, p2 = 0, o = 0, av = 0, xl = 0, xm = 0, jit = 0, m1 = 0, wt = 0, wd = 0, mm = 0, f = 0, ft = 0;
-            double inc = 0, gl = 0, gr = 0, lb = 0, lg = 0, ap = 0, D = 0, xc = 0, il = 0; double q[6] {}, r[6] {}, g[6] {}, qd[6] {}; bool iir = false;
+            double inc = 0, gl = 0, gr = 0, lb = 0, lg = 0, ap = 0, D = 0, xc = 0, il = 0; double q[6] {}, r[6] {}, g[6] {}, qd[6] {}, u[7] {}, late = 0; int lv = 0; bool iir = false;
         };
         struct Voice
         {
-            Str s[kStrings]; double l[8] {}, fm[12] {}, out[2] {}; Rng rng; bool on = false, cut = false, rel = false, held = false, landed = false;
+            Str s[kStrings]; double l[8] {}, fm[12] {}, out[2] {}; Rng rng; bool on = false, cut = false, rel = false, held = false, landed = false, slid = false;
             int note = -1, kind = 0, n = 0, left = 0, id = 0; double t = 0, amp = 0, vel = 0, draw = 0, spot = 0, T = 1, sb = 0;
             // worked out every 16 samples
-            double aim = 0, ak = 0, tw = 0, G = 0, G4 = 0, res = 0, inv = 0, mk = 0, act = 1, peak = 0, lev = 0, td = 0, pw = 0, ps = 0, rq = 1, idx = 0, sub = 0, fA[12] {}; bool uses[6] {};
+            double aim = 0, ak = 0, tw = 0, G = 0, G4 = 0, res = 0, inv = 0, mk = 0, act = 1, peak = 0, lev = 0, td = 0, pw = 0, ps = 0, rq = 1, idx = 0, sub = 0, bz = 0, idx2 = 0, dt[7] {}, sm = 0, sy = 1, pos = 0, sw = 0, fA[12] {}; const WaveSet* set = nullptr; bool uses[6] {};
         };
 
-        static constexpr bool lasts (int k) { return k >= sinew && k <= throat; }
+        static constexpr bool lasts (int k) { return (k >= sinew && k <= throat) || k >= supersaw; }
         inline double sine (double p) const { p = frac (p) * 4096.0; const int i = (int) p; const double a = tab[i]; return a + ((double) tab[i + 1] - a) * (p - i); }
         void say (const Event& e) { if (nEv < 16) ev[nEv++] = e; }
         Voice& free() { Voice* b = &voice[0]; for (auto& o : voice) { if (! o.on) return o; if (o.id < b->id) b = &o; } return *b; }
-        void clear (Str& s) { std::fill (s.b.begin(), s.b.end(), 0.0f); s.w = 0; s.y1 = s.yy = s.a1 = s.a2 = s.x1 = s.x2 = s.p = s.pm = s.ps = s.p2 = s.o = s.av = s.xl = s.xm = s.jit = s.m1 = s.wt = s.wd = s.mm = s.f = s.il = 0.0; s.xi = 1000000000; for (auto& q : s.q) q = 0.0; }
+        void clear (Str& s) { std::fill (s.b.begin(), s.b.end(), 0.0f); s.w = 0; s.y1 = s.yy = s.a1 = s.a2 = s.x1 = s.x2 = s.p = s.pm = s.ps = s.p2 = s.o = s.av = s.xl = s.xm = s.jit = s.m1 = s.wt = s.wd = s.mm = s.f = s.il = s.late = 0.0; for (auto& q : s.u) q = 0.0; s.xi = 1000000000; for (auto& q : s.q) q = 0.0; }
         void rest (Voice& v) { v.on = false; for (auto& s : v.s) clear (s); for (auto& q : v.l) q = 0.0; for (auto& q : v.fm) q = 0.0; v.amp = 0.0; v.out[0] = v.out[1] = 0.0; v.left = 0; v.cut = v.rel = false; }
 
-        void control (Voice& v, const Pars& p)
+        // the envelope of this shot, sent to where it goes: the dials as this voice has them now
+        static void send (Pars& q, int to, double x) { auto add = [x] (double& d) { d = std::clamp (d + x, 0.0, 1.0); }; switch (to) { case toDraw: add (q.draw); break; case toSpot: add (q.spot); break; case toBuzz: add (q.buzz); break; case toTwist: add (q.twist); break; case toBright: add (q.bright); break; case toBite: add (q.bite); break; case toPitch: q.bend *= std::pow (2.0, x * 2.0); break; case toWidth: add (q.wide); break; case toLow: add (q.sub); break; default: break; } }
+        void control (Voice& v, const Pars& dials)
+        {
+            const bool sent = (dials.envTo[0] != toNone && dials.envAmt[0] != 0.0) || (dials.envTo[1] != toNone && dials.envAmt[1] != 0.0); const double drawn = v.draw, spotted = v.spot; if (v.id == uid) envDrive = 0.0;
+            if (! sent) { settle (v, dials); return; }
+            Pars q = dials; const double at = v.t / sr, e = at < dials.rise ? at / dials.rise : std::exp (-(at - dials.rise) * 4.6 / std::max (.005, dials.fall)); q.draw = v.draw; q.spot = v.spot;
+            for (int i = 0; i < 2; ++i) { const double x = e * dials.envAmt[i]; if (dials.envTo[i] == toDrive) { if (v.id == uid) envDrive += x; } else send (q, dials.envTo[i], x); }
+            v.draw = q.draw; v.spot = q.spot; settle (v, q); v.draw = drawn; v.spot = spotted;
+        }
+        void settle (Voice& v, const Pars& p)
         {
             const int kd = v.kind; const double T = v.held ? 1.0e9 : v.T, tm = v.t / sr, Tm = std::min (v.T, 2.2); const bool keeps = lasts (kd);
             if (p.lands != never && ! v.landed && tm >= T)
@@ -245,11 +262,14 @@ namespace spr
                 v.landed = v.cut = true; land.go (p.lands, v.vel, 440.0 * std::pow (2.0, (v.note + 12 - 69) / 12.0) * (v.note < 48 ? 2 : 1), (std::uint32_t) (std::int64_t) (v.rng.next() * 4294967296.0) | 1u);
                 say ({ 1, v.note, -1, v.vel, 0.0 });
             }
-            const double fe = std::exp (-tm / (.03 + Tm * .22)) * (.35 + .65 * v.vel); sweep = std::max (sweep, fe);
+            const double tf = p.attack > 0.0 ? std::max (0.0, tm - p.attack) : tm;             // (what falls after the shot waits for the attack)
+            const double fe = std::exp (-tf / (.03 + Tm * .22)) * (.35 + .65 * v.vel); sweep = std::max (sweep, fe);
             // how loud: kept up until the landing when there is one, otherwise dying away over the range
             v.aim = v.cut || v.rel ? 0.0 : keeps ? (v.held ? .75 + .25 * std::exp (-tm / .15) : std::pow (10.0, -(p.lands != never ? .5 : 2.6) * tm / T)) : 1.0;
+            if (p.attack > 0.0 && ! v.slid && ! v.cut && ! v.rel) v.aim *= std::min (1.0, (tm + kCtl / sr) / p.attack);
+            v.bz = p.buzz;
             v.ak = 1.0 - std::exp (-1.0 / (sr * (v.cut ? .0014 : v.rel ? .05 : .0009 + (1.0 - v.draw) * (keeps ? .006 : .001))));
-            const double kick = std::pow (2.0, (keeps ? 5.0 : 1.6) * v.draw * v.draw * v.vel * std::exp (-tm / .011) / 12.0), gl = p.glide > 0.0 ? 1.0 - std::exp (-kCtl / (sr * (.004 + .12 * p.glide * p.glide))) : 1.0;
+            const double kick = std::pow (2.0, (keeps ? 5.0 : 1.6) * v.draw * v.draw * v.vel * std::exp (-tf / .011) / 12.0), gl = p.glide > 0.0 ? 1.0 - std::exp (-kCtl / (sr * (.004 + .12 * p.glide * p.glide))) : 1.0;
             v.tw = p.twist * p.twist;
             // the filter
             const double track = std::pow (v.s[0].ft / 110.0, .45), fc = std::min (sr * .43, 55.0 * std::pow (2.0, p.bright * kOctaves[p.filter] + p.swoop * kSwoops[p.filter] * fe) * track), g = std::tan (kTau * .5 * fc / sr);
@@ -292,7 +312,24 @@ namespace spr
             }
             v.td = kd == skein ? (N > 1 ? 2.2 : 5.0) : N > 1 ? 2.0 : 2.4; v.pw = .5 - .44 * v.spot; v.ps = std::min (1.0, v.spot * 4.0); v.rq = kRatio[std::min (8, (int) std::floor (v.spot * 8.0 + .5))];
             v.idx = (.02 + .85 * v.draw * v.draw) * (.12 + .88 * fe) / std::sqrt (std::max (1.0, v.rq)) * std::min (1.0, 2600.0 / (v.s[0].f * p.bend + 700.0));
+            if (kd >= supersaw) circuit (v, p, fe);
             v.sub = p.sub > 0.0 ? p.sub * .8 * (keeps ? 1.0 : std::exp (-tm * 3.0 / std::min (T, 9.0))) * (.3 + .7 * v.vel) : 0.0;
+        }
+
+        // what the circuits and the tables need, worked out every 16 samples
+        void circuit (Voice& v, const Pars& p, double fe)
+        {
+            const double f = v.s[0].f * p.bend, room = std::min (1.0, 2600.0 / (f + 700.0)), hit = v.draw * v.draw * (.12 + .88 * fe) * (.4 + .6 * v.vel);
+            if (v.kind == supersaw)
+            {   // Spot spreads them, Draw brings the six outer ones up
+                static constexpr double at[7] = { 0, -1, 1.06, -.57, .53, -.19, .22 }; const double wide = .0008 + .032 * v.spot * v.spot + .006 * v.spot; for (int i = 0; i < 7; ++i) v.dt[i] = 1.0 + at[i] * wide; v.sm = .25 + .6 * v.draw;
+            }
+            else if (v.kind == hardsync) v.sy = std::pow (2.0, 3.2 * v.spot + 1.9 * hit);
+            else if (v.kind == fmSelf) { v.idx = .12 * room * (.15 + .85 * v.spot); v.idx2 = .75 * hit * room; }
+            else if (v.kind == fmRow) { const double top = std::min (1.0, .11 * sr / (f * (1.0 + v.rq))); v.idx = (.03 + .55 * hit) * room * std::sqrt (top); v.idx2 = (.02 + .5 * hit) * top / std::sqrt (std::max (1.0, v.rq)); }
+            else if (v.kind == fmBell) { v.rq = 1.41 + 3.1 * v.spot * v.spot; v.idx = (.02 + .5 * hit) * room; v.idx2 = v.idx * .7; }
+            else { v.pos = std::clamp (v.spot + .75 * hit * (1.0 - v.spot), 0.0, 1.0); v.set = p.wave == kOwnWave && own != nullptr && own->ready() ? own : &builtInWaves (p.wave == kOwnWave ? 0 : p.wave); for (int k = 0; k < v.n; ++k) v.s[k].lv = WaveSet::levelFor (v.s[k].inc); }
+            v.sw = v.kind == supersaw ? .55 * p.wide : 0.0;
         }
 
         void finish (Voice& v, const Pars& p)
@@ -305,7 +342,7 @@ namespace spr
 
         template <int kd> inline void run (Voice& v, const Pars& p, double* t)
         {
-            v.amp += (v.aim - v.amp) * v.ak; const int N = v.n; const double bz = p.buzz, tw = v.tw; double x2[2] = { 0.0, 0.0 }; const double last = v.s[N - 1].o;
+            v.amp += (v.aim - v.amp) * v.ak; const int N = v.n; const double bz = v.bz, tw = v.tw; double x2[2] = { 0.0, 0.0 }; const double last = v.s[N - 1].o;
             for (int k = 0; k < N; ++k)
             {
                 auto& s = v.s[k]; double o = 0.0, md = 0.0;
@@ -338,7 +375,29 @@ namespace spr
                     double d = s.inc * (1.0 + s.jit) * (1.0 + md * v.td); s.p += d; if (d < 0.0) d = -d;
                     if (s.p >= 1.0) { s.p = frac (s.p); if (bz > 0.0) s.jit = (v.rng.next() - .5) * .10 * bz * bz; } else if (s.p < 0.0) s.p = frac (s.p);
                     d = std::min (.45, std::max (1.0e-6, d));
-                    if constexpr (kd == skein) { s.pm += s.inc * v.rq; if (s.pm > 1.0) s.pm -= 1.0; const double m = sine (s.pm + bz * .22 * s.m1); s.m1 = m; o = sine (s.p + v.idx * m) * .95; }
+                    if constexpr (kd == supersaw)
+                    {   // (the outer saws stand left and right of the middle one, as far apart as Width says)
+                        double side = 0.0, mid = saw (s.p, d); for (int i = 1; i < 7; ++i) { const double di = d * v.dt[i]; s.u[i] += di; if (s.u[i] >= 1.0) s.u[i] -= 1.0; const double y = saw (s.u[i], di); mid += y * v.sm; side += i & 1 ? y : -y; }
+                        if (bz > 0.0) { s.p2 += d * .5; if (s.p2 >= 1.0) s.p2 -= 1.0; mid = mid * (1.0 - .25 * bz) + bz * 1.3 * saw (s.p2, d * .5); }
+                        o = mid * .36; side *= .36 * v.sm * v.sw * v.lev; x2[0] += side; x2[1] -= side;
+                    }
+                    else if constexpr (kd == hardsync)
+                    {   // the second saw runs faster and starts again with the first; each step is rounded over the sample before and the one after
+                        const double ds = std::min (.45, d * v.sy); double u = s.u[0] + ds, now = 0.0, before = s.late; const bool again = s.p < d; const double t = again ? s.p / d : 0.0;
+                        auto step = [&] (double h, double q) { before += h * q * q * .5; now -= h * (1.0 - q) * (1.0 - q) * .5; };
+                        if (again) { double end = u - t * ds; if (end >= 1.0) { step (-2.0, std::min (1.0, t + (end - 1.0) / ds)); end -= 1.0; } step (-2.0 * end, t); u = t * ds; }
+                        else if (u >= 1.0) { u -= 1.0; step (-2.0, u / ds); }
+                        s.u[0] = u; s.late = now + 2.0 * u - 1.0; o = before; if (bz > 0.0) { s.p2 += d * .5; if (s.p2 >= 1.0) s.p2 -= 1.0; o = o * (1.0 - .25 * bz) + bz * .75 * saw (s.p2, d * .5); } o *= .6;
+                    }
+                    else if constexpr (kd == fmSelf) { s.pm += s.inc; if (s.pm > 1.0) s.pm -= 1.0; const double y = sine (s.p + v.idx2 * sine (s.pm) + (v.idx + bz * .12) * (s.m1 + s.u[0])); s.u[0] = s.m1; s.m1 = y; o = y * .5; }
+                    else if constexpr (kd == fmRow)  { s.pm += s.inc; if (s.pm > 1.0) s.pm -= 1.0; s.u[0] += s.inc * v.rq; if (s.u[0] > 1.0) s.u[0] = frac (s.u[0]); const double a = sine (s.u[0] + bz * .22 * s.m1); s.m1 = a; o = sine (s.p + v.idx * sine (s.pm + v.idx2 * a)) * .52; }
+                    else if constexpr (kd == fmBell)
+                    {
+                        s.pm += s.inc * v.rq; if (s.pm > 1.0) s.pm = frac (s.pm); s.u[0] += s.inc * 2.0; if (s.u[0] > 1.0) s.u[0] = frac (s.u[0]); s.u[1] += s.inc * v.rq * 2.53; if (s.u[1] > 1.0) s.u[1] = frac (s.u[1]);
+                        const double a = sine (s.pm + bz * .22 * s.m1); s.m1 = a; o = sine (s.p + v.idx * a) * .39 + sine (s.u[0] + v.idx2 * sine (s.u[1])) * .18;
+                    }
+                    else if constexpr (kd == table) { o = v.set->read (v.pos, s.p, s.lv); if (bz > 0.0) { s.p2 += d * .5; if (s.p2 >= 1.0) s.p2 -= 1.0; o = o * (1.0 - .25 * bz) + bz * .55 * saw (s.p2, d * .5); } }
+                    else if constexpr (kd == skein) { s.pm += s.inc * v.rq; if (s.pm > 1.0) s.pm -= 1.0; const double m = sine (s.pm + bz * .22 * s.m1); s.m1 = m; o = sine (s.p + v.idx * m) * .95; }
                     else
                     {
                         o = saw (s.p, d); if constexpr (kd == sinew) if (v.ps > 0.0) o = (o - v.ps * saw (s.p + v.pw, d)) / (1.0 + v.ps * .25);
@@ -366,6 +425,6 @@ namespace spr
         }
 
         Voice voice[kVoices]; Hits knock, land; Yard yard; const float* tab = sineTable(); double sr = 48000.0; int size = 4096, mask = 4095, uid = 0, uiN = 0;
-        double pop[2] {}, dx[2] {}, dF[2] {}, dc[2] {}, dy[2] {}, popK = .985, avK = .002, dcK = .9975, wm = 0, dm = 0, dr = -1.0, dG = 1.0, dN = 1.0;
+        double envDrive = 0.0; double pop[2] {}, dx[2] {}, dF[2] {}, dc[2] {}, dy[2] {}, popK = .985, avK = .002, dcK = .9975, wm = 0, dm = 0, dr = -1.0, dG = 1.0, dN = 1.0;
     };
 }

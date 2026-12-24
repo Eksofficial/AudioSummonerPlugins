@@ -5,6 +5,7 @@
 #include "SpringaldSprites.h"
 #include "SkRender.h"
 #include "SkRite.h"
+#include "SkRitePick.h"
 #include "SkStepsUI.h"
 #include <array>
 #include <atomic>
@@ -127,15 +128,21 @@ private:
 };
 
 //==============================================================================
-class SpringaldEditor : public sk::rite::Editor
+class SpringaldEditor : public sk::rite::Editor, public juce::FileDragAndDropTarget
 {
 public:
     explicit SpringaldEditor (SpringaldProcessor&);
     ~SpringaldEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
-    static constexpr int kHeight = 712, kStripY = 545;          // the usual window with the step sequencer under the buttons
-    void cycle (int param, int by = 1);                        // the next choice of a button
+    static constexpr int kHeight = 745, kStripY = 578;          // the usual window with a second row under the buttons, then the step sequencer
+    void openChords() { if (chordB != nullptr) chordB->open(); }
+    void openLands() { if (landsB != nullptr) landsB->open(); }
+    // the player's own wavetable: a file from the list of strings, or dropped on the window
+    void chooseWaves();
+    bool loadWaves (const juce::File&);
+    bool isInterestedInFileDrag (const juce::StringArray& f) override { return f.size() == 1 && juce::File (f[0]).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3"); }
+    void filesDropped (const juce::StringArray& f, int, int) override { loadWaves (juce::File (f[0])); }
     void castLots();
     void drawRunes (juce::Graphics&, juce::Rectangle<float> area) const;   // (the stage draws the ones behind the machine)
     sk::steps::Strip strip;
@@ -175,7 +182,10 @@ private:
     Runes runes;
     SpringaldStage stage;
     TakeChip chip;
-    sk::rite::RiteButton *stringB = nullptr, *chordB = nullptr, *landsB = nullptr, *cast = nullptr, *whatB = nullptr, *takesB = nullptr, *formatB = nullptr;
+    std::unique_ptr<sk::rite::Pick> stringB, chordB, landsB, envB;
+    std::unique_ptr<sk::rite::Bar> envAmt, envFall, attack;
+    std::unique_ptr<juce::FileChooser> chooser; juce::String waveNote; juce::uint32 noteAt = 0; int stringWas = -1;
+    sk::rite::RiteButton *cast = nullptr, *whatB = nullptr, *takesB = nullptr, *formatB = nullptr;
     std::shared_ptr<Out> out = std::make_shared<Out>();
     juce::uint64 renderedHash = 0; int renderNo = 0, presetSeen = -2;
     sk::render::Renderer renderer;                             // last: it stops before anything it uses goes away

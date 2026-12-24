@@ -33,10 +33,11 @@ namespace
 
     const char* const kAbout =
         "Springald is a bolt thrower with four strings that shoots notes at a target.\n\n"
-        "The strings are drawn back and let go, and the note sounds while its bolt is in the air: Range is its length, from 60 ms to as long as you hold the key. If there is something to hit (Lands), it stops dead with the knock of the bolt going in. String picks one of six kinds of sound, and Chord loads one bolt for each string.\n\n"
+        "The strings are drawn back and let go, and the note sounds while its bolt is in the air: Range is its length, from 60 ms to as long as you hold the key. If there is something to hit (Lands), it stops dead with the knock of the bolt going in. String picks the kind of sound: six strings, five circuits or a wavetable, and Chord loads one bolt for each string.\n\n"
         "The target is the pattern. Each column is a step, and higher is a higher note; the red rows are the key. Click to put a bolt there, click it again to pull it out, drag to draw a tune, right-drag to clear. The steps under the buttons are the same pattern, with a slider for how hard each one is shot.\n\n"
         "The parts work by hand too. Pull the strings back and let go. The red handles of the windlass are Draw, the bar of nails is Buzz, and the twisted ropes are Twist. The quivers change the chord, and the frame of the target what the bolts land in.\n\n"
         "Notes play it, up to four at a time, or one that slides (Glide). The pitch wheel bends two semitones and the mod wheel opens the filter.\n\n"
+        "The row under the buttons: an envelope for each shot that you send to a dial (a second dial and its rise are under the gear), and Attack. For a wavetable of your own, choose Your own in String or drop a file on the window: a wavetable file, a single cycle, or any tone.\n\n"
         "Click the chip to render the pattern as a loop, or takes of one shot, and drag them into your project: stereo, 5.1 or 7.1.";
 
     juce::String num (int i) { return juce::String (i).paddedLeft ('0', 2); }
@@ -52,6 +53,8 @@ namespace
             case skein:  { static const char* const r[9] = { "1:0.5", "1:1", "1:1.5", "1:2", "1:3", "1:3.5", "1:5", "1:7", "1:11" }; return r[juce::jlimit (0, 8, (int) std::floor (v * 0.08 + 0.5))]; }
             case throat: { static const char* const w[5] = { "Oo", "Oh", "Ah", "Eh", "Ee" }; return w[juce::jlimit (0, 4, juce::roundToInt (v * 0.04))]; }
             case glass:  return v < 6.0 ? juce::String ("Chime") : v > 94.0 ? juce::String ("Bar") : pc;
+            case hardsync: return "x" + juce::String (std::pow (2.0, 0.032 * v), 1);
+            case fmRow:  return spotText (v, skein);
             default:     return pc;
         }
     }
@@ -236,7 +239,7 @@ void SpringaldStage::update (float dt)
         case winding: claw = drawn = juce::jmin (D, claw + dt * 4.2f); turn = 9.0f; if (drawn >= D - 0.001f) phase = cocked; break;
         default:      drawn = mix (drawn, D, easeTo (dt, 14.0f)); if (std::abs (drawn - D) > 0.01f) turn = 6.0f; else drawn = D; claw = drawn; break;
     }
-    const int kind = choice (pString, 6); if (kind >= sinew && kind <= throat && busy && phase == loosed) turn = 5.0f;
+    const int kind = choice (pString, kNumStringNames); if (kind >= sinew && kind != glass && busy && phase == loosed) turn = 5.0f;
     wheelV += (turn - wheelV) * easeTo (dt, 14.0f); if (std::abs (wheelV) < 0.02f) wheelV = 0.0f; if (full) wheel = std::fmod (std::fmod (wheel + wheelV * dt, kTwoPi * 0.25f) + kTwoPi * 0.25f, kTwoPi * 0.25f);
     const float wasAim = aim; aim += (aimTo - aim) * easeTo (dt, 30.0f);
     recoilV += (-recoil * 260.0f - recoilV * 17.0f) * dt; recoil += recoilV * dt; if (std::abs (recoil) + std::abs (recoilV) < 0.004f) recoil = recoilV = 0.0f;
@@ -337,9 +340,10 @@ void SpringaldStage::paint (juce::Graphics& g)
 
 void SpringaldStage::drawStrings (juce::Graphics& g, bool front)
 {
-    static const juce::Colour C[6] = { juce::Colour (0xfff0d9a0), juce::Colour (0xffdfe6f5), juce::Colour (0xfff2b189), juce::Colour (0xffe8b45e), juce::Colour (0xfff29aa8), juce::Colour (0xffb4ecf5) };
+    static const juce::Colour C[kNumStringNames] = { juce::Colour (0xfff0d9a0), juce::Colour (0xffdfe6f5), juce::Colour (0xfff2b189), juce::Colour (0xffe8b45e), juce::Colour (0xfff29aa8), juce::Colour (0xffb4ecf5), juce::Colour (0xffffb04a), juce::Colour (0xffff7a5c), juce::Colour (0xff7fe0ff), juce::Colour (0xff6fc2ff), juce::Colour (0xffa9f0e4),
+        juce::Colour (0xffffd36e), juce::Colour (0xffe6b8ff), juce::Colour (0xffb8e986), juce::Colour (0xffff8f8f), juce::Colour (0xffc9d2e8), juce::Colour (0xff9dffb0), juce::Colour (0xffd0b0ff) };
     const auto b = bowAt (drawn); if ((mix (b.ny, b.ty, 1.0f / b.tx) < art::kSkein[1]) != front) return;                // (they pass the posts on one side or the other)
-    const int n = chord().n; const float zN = phase == loosed || phase == fetch ? art::kSkein[2] : zAt (b.ny); const bool full = sk::motion::on(); const auto& P = sk::rite::pal(); const auto col = C[choice (pString, 6)];
+    const int n = chord().n; const float zN = phase == loosed || phase == fetch ? art::kSkein[2] : zAt (b.ny); const bool full = sk::motion::on(); const auto& P = sk::rite::pal(); const auto col = C[choice (pString, kNumStringNames)];
     for (int k = 0; k < 4; ++k)
     {
         const float dz = ((float) k - 1.5f) * 0.17f; const auto p0 = at3 (-b.tx, b.ty, art::kSkein[2] + dz), p1 = at3 (b.tx, b.ty, art::kSkein[2] + dz), m = at3 (0.0f, b.ny, zN + dz);
@@ -510,8 +514,7 @@ void SpringaldStage::stageDown (juce::Point<float> lp, const juce::MouseEvent& e
             else if (pat().on[held.a].load() && pat().row[held.a].load() == held.b && held.a < pat().length.load()) { takeOut = true; pat().on[held.a].store (0); }
             else putBolt (held.a, held.b);
             break;
-        case frameEdge: ed.cycle (pLands); again(); break;
-        case quiver:    ed.cycle (pChord, held.a); again(); break;
+        case frameEdge: case quiver: break;                    // (their lists open when the mouse is let go)
         case strings:   pull = 0.5f; pulled = 0.6f; phase = byHand; break;
         default:        if (dial >= 0) dragBegin (dial); break;
     }
@@ -551,6 +554,8 @@ void SpringaldStage::stageUp (juce::Point<float>, const juce::MouseEvent&)
         case board:    ed.strip.endEdit(); offIn = juce::jmin (offIn > 0 ? offIn : 6, 6); break;
         case strings:  drawn = claw = juce::jmax (0.3f, pull); pull = -1.0f; phase = cocked; again (pulled); break;
         case windlass: case nails: case ropes: dragEnd(); if (moved > 3.0f) again(); break;
+        case frameEdge: if (moved < 6.0f) ed.openLands(); break;
+        case quiver:    if (moved < 6.0f) ed.openChords(); break;
         default: break;
     }
 }
@@ -613,20 +618,26 @@ SpringaldEditor::SpringaldEditor (SpringaldProcessor& p)
     auto* bright = place (pBright, "Bright", 487, 104); place (pBite, "Bite", 508, 183); place (pSwoop, "Swoop", 517, 263); place (pDrive, "Drive", 517, 343); place (pYard, "Yard", 510, 423);
     spot->valueFn = [this] (double v) { return spotText (v, juce::roundToInt (typed.getParam (pString))); }; range->valueFn = flightText; bright->valueFn = [this] (double v) { return hertzText (v, juce::roundToInt (typed.getParam (pFilter))); };
 
-    stringB = button ("String", [this] { cycle (pString); stage.again(); }); chordB = button ("Chord", [this] { cycle (pChord); stage.again(); });
-    landsB = button ("Lands", [this] { cycle (pLands); stage.again(); }); cast = button ("Cast lots", [this] { castLots(); });
-    stringB->setTooltip (spr::help (pString)); chordB->setTooltip (spr::help (pChord)); landsB->setTooltip (spr::help (pLands)); cast->setTooltip ("A new machine: the strings, what they shoot at and the knobs, drawn by lot and kept musical. The pattern stays. Undo brings the last one back.");
-    for (int i : { pString, pChord, pLands }) claimMain (i);
+    auto pick = [this] (std::unique_ptr<sk::rite::Pick>& q, int i, const char* title) { q = std::make_unique<sk::rite::Pick> (typed, i, title); q->setTooltip (spr::help (i)); addAndMakeVisible (*q); q->onPick = [this] { relabel(); stage.again(); }; };
+    pick (stringB, pString, "String"); pick (chordB, pChord, "Chord"); pick (landsB, pLands, "Lands"); pick (envB, pEnvTo, "Env"); envB->lit = true;
+    stringB->group = [] (int i) { return juce::String (i == 0 ? "Strings" : i == sCircuits ? "Circuits" : i == sTables ? "Wavetables" : ""); };
+    stringB->wheelStops = [this] (int i) { return i != sOwn || typed.engineForUi().hasOwn(); };
+    stringB->onPick = [this] { const int now = juce::roundToInt (typed.getParam (pString)); const bool ask = now == sOwn && (stringWas == sOwn || ! typed.engineForUi().hasOwn()); stringWas = now; relabel(); if (ask) chooseWaves(); else stage.again(); };
+    envB->onPick = [this] { if (typed.getParam (pEnvTo) > 0.5f && std::abs (typed.getParam (pEnvAmt)) < 0.5f) typed.setParamFromUi (pEnvAmt, 40.0f); relabel(); stage.again(); };
+    auto bar = [this] (std::unique_ptr<sk::rite::Bar>& q, int i, const char* title) { q = std::make_unique<sk::rite::Bar> (typed, i, title); q->setTooltip (spr::help (i)); addAndMakeVisible (*q); q->onRelease = [this] { stage.again(); }; };
+    bar (envAmt, pEnvAmt, "Depth"); bar (envFall, pEnvFall, "Fall"); bar (attack, pAttack, "Attack");
+    cast = button ("Cast lots", [this] { castLots(); }); cast->setTooltip ("A new machine: the strings, what they shoot at and the knobs, drawn by lot and kept musical. The pattern stays. Undo brings the last one back.");
+    for (int i : { pString, pChord, pLands, pEnvTo, pEnvAmt, pEnvFall, pAttack }) claimMain (i);
 
     for (int i : { pFilter, pLow, pWidth, pDrift, pGlide, pKnock, pHit, pYardTime }) setting (i);
-    whatB = settingButton ("", [this] { setOption ("renderWhat", 1 - option ("renderWhat", 0)); });
-    takesB = settingButton ("", [this] { const int n = option ("renderTakes", 8); setOption ("renderTakes", n == 1 ? 4 : n == 4 ? 8 : n == 8 ? 16 : 1); });
-    formatB = settingButton ("", [this] { setOption ("renderFormat", (option ("renderFormat", 0) + 1) % 4); });
+    whatB = settingButton ("", [this] { sk::rite::openList (*whatB, { "The pattern, as a loop", "Takes of one shot" }, option ("renderWhat", 0), [this] (int i) { setOption ("renderWhat", i); }); });
+    takesB = settingButton ("", [this] { const int n = option ("renderTakes", 8); sk::rite::openList (*takesB, { "1 take", "4 takes", "8 takes", "16 takes" }, n == 1 ? 0 : n == 4 ? 1 : n == 8 ? 2 : 3, [this] (int i) { static const int k[4] = { 1, 4, 8, 16 }; setOption ("renderTakes", k[i & 3]); }); });
+    formatB = settingButton ("", [this] { sk::rite::openList (*formatB, { "The track's own", "Stereo", "5.1", "7.1" }, option ("renderFormat", 0), [this] (int i) { setOption ("renderFormat", i); }); });
     whatB->setTooltip ("What the chip renders: the pattern as a loop that joins up with itself, or takes of the last note you played.");
     takesB->setTooltip ("How many takes of one shot the chip renders: 1, 4, 8 or 16."); formatB->setTooltip ("What the files are rendered in: the track's own format, stereo, 5.1 or 7.1.");
     settingsPage();
-    for (int i : { pVelocity, pVary, pTakes, pTune, pVolume }) setting (i);
-    setting (p.lfeParam(), "LFE send"); outputSettings();
+    for (int i : { pEnvRise, pEnvTo2, pEnvAmt2, pVelocity, pVary, pTakes, pTune, pVolume }) setting (i);
+    setting (p.lfeParam(), "LFE send"); outputSettings(); listChoices();
 
     addAndMakeVisible (chip);
     chip.files = [o = out] { std::lock_guard<std::mutex> g (o->m); return o->files; };
@@ -650,6 +661,12 @@ void SpringaldEditor::resized()
     Editor::resized();
     strip.setBounds (18, kStripY, W - 36, sk::steps::Strip::kHeight);
     stage.setBounds (SpringaldStage::kArea); runes.setBounds (getLocalBounds());
+    if (cast != nullptr && attack != nullptr)
+    {
+        auto at = [] (int i, int y, int h) { return juce::Rectangle<int> (18 + i * 133, y, 125, h); }; const int y1 = stageRect.getBottom() + 10, y2 = y1 + 41;
+        stringB->setBounds (at (0, y1, 36)); chordB->setBounds (at (1, y1, 36)); landsB->setBounds (at (2, y1, 36)); cast->setBounds (at (3, y1, 36));
+        envB->setBounds (at (0, y2, 28)); envAmt->setBounds (at (1, y2, 28)); envFall->setBounds (at (2, y2, 28)); attack->setBounds (at (3, y2, 28));
+    }
     chip.setBounds (W - 18 - 186, H - 76, 186, 28);
 }
 
@@ -665,19 +682,31 @@ void SpringaldEditor::paint (juce::Graphics& g)
     sk::rite::tickRing (g, c, kRingR, 72, 3.4f, P.line.withAlpha (0.7f), 0.0f, 6, 1.0f);
 }
 
-void SpringaldEditor::cycle (int i, int by)
+void SpringaldEditor::chooseWaves()
 {
-    const int n = juce::jmax (1, kParams[i].numChoices);
-    typed.setParamFromUi (i, (float) ((juce::roundToInt (typed.getParam (i)) + by + n) % n));
-    relabel();
+    chooser = std::make_unique<juce::FileChooser> ("A wavetable file, a single cycle, or any tone", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe = juce::Component::SafePointer<SpringaldEditor> (this)] (const juce::FileChooser& c) { if (safe != nullptr && c.getResult().existsAsFile()) safe->loadWaves (c.getResult()); });
+}
+
+bool SpringaldEditor::loadWaves (const juce::File& f)
+{
+    juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> r (fm.createReaderFor (f)); OwnWaves::Cycles c;
+    if (r != nullptr && r->lengthInSamples > 0)
+    {
+        const int n = (int) juce::jmin<juce::int64> (r->lengthInSamples, 1 << 20), ch = juce::jlimit (1, 2, (int) r->numChannels); juce::AudioBuffer<float> b (ch, n); r->read (&b, 0, n, 0, true, ch > 1);
+        std::vector<float> x ((size_t) n); for (int i = 0; i < n; ++i) { float v = 0.0f; for (int k = 0; k < ch; ++k) v += b.getSample (k, i); x[(size_t) i] = v / (float) ch; } c = OwnWaves::cut (x, r->sampleRate);
+    }
+    noteAt = juce::Time::getMillisecondCounter(); if (c.empty()) { waveNote = "That file could not be used"; return false; }
+    typed.engineForUi().setOwn (c); waveNote = "Loaded " + f.getFileNameWithoutExtension(); typed.setParamFromUi (pString, (float) sOwn); stringWas = sOwn; typed.updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+    relabel(); stage.again(); return true;
 }
 
 void SpringaldEditor::relabel()
 {
-    auto pick = [this] (int i, int n) { return juce::jlimit (0, n - 1, juce::roundToInt (typed.getParam (i))); };
-    if (stringB != nullptr) stringB->setButtonText (juce::String ("String: ") + kStringNames[pick (pString, 6)]);
-    if (chordB != nullptr)  chordB->setButtonText (juce::String ("Chord: ") + kChordNames[pick (pChord, 10)]);
-    if (landsB != nullptr)  landsB->setButtonText (juce::String ("Lands: ") + kShortLand[pick (pLands, 5)]);   // (not lit: a lit button's runes would touch these labels)
+    for (auto* q : { stringB.get(), chordB.get(), landsB.get(), envB.get() }) if (q != nullptr) q->poll();
+    for (auto* q : { envAmt.get(), envFall.get(), attack.get() }) if (q != nullptr) q->poll();
+    if (envFall != nullptr) { const bool on = typed.getParam (pEnvTo) > 0.5f; envAmt->setEnabled (on); envFall->setEnabled (on || typed.getParam (pEnvTo2) > 0.5f); }
+    stringWas = juce::roundToInt (typed.getParam (pString));
     static const char* const f[4] = { "Track", "Stereo", "5.1", "7.1" }; const int n = option ("renderTakes", 8);
     if (whatB != nullptr)   whatB->setButtonText (option ("renderWhat", 0) == 0 ? "Render: Pattern" : "Render: Takes");
     if (takesB != nullptr)  takesB->setButtonText ("Takes: " + juce::String (n));
@@ -690,9 +719,9 @@ void SpringaldEditor::relabel()
 void SpringaldEditor::castLots()
 {
     auto& r = juce::Random::getSystemRandom(); auto R = [&r] { return r.nextFloat(); }; auto chance = [&R] (float p) { return R() < p; };
-    const int g = r.nextInt (3), kinds[4] = { sinew, skein, throat, glass };                                               // bass, chords, plucks
+    const int g = r.nextInt (3), kinds[4] = { sinew, skein, throat, glass }, envs[4] = { toSpot, toBright, toDraw, toTwist };                                               // bass, chords, plucks
     const float v[][2] = {
-        { pString, (float) (g == 1 ? kinds[r.nextInt (4)] : r.nextInt (6)) }, { pChord, g == 1 ? 3.0f + (float) r.nextInt (7) : chance (0.3f) ? 1.0f + (float) r.nextInt (2) : 0.0f }, { pLands, chance (0.5f) ? 0.0f : 1.0f + (float) r.nextInt (4) }, { pFilter, chance (0.15f) ? 1.0f : 0.0f },
+        { pString, (float) (chance (0.5f) ? sCircuits + r.nextInt (sOwn - sCircuits) : g == 1 ? kinds[r.nextInt (4)] : r.nextInt (6)) }, { pChord, g == 1 ? 3.0f + (float) r.nextInt (7) : chance (0.3f) ? 1.0f + (float) r.nextInt (2) : 0.0f }, { pAttack, 0.0f }, { pEnvTo2, 0.0f }, { pEnvTo, chance (0.35f) ? (float) envs[r.nextInt (4)] : 0.0f }, { pEnvAmt, 20.0f + 50.0f * R() }, { pEnvRise, chance (0.3f) ? 250.0f * R() : 0.0f }, { pEnvFall, 100.0f + 900.0f * R() }, { pLands, chance (0.5f) ? 0.0f : 1.0f + (float) r.nextInt (4) }, { pFilter, chance (0.15f) ? 1.0f : 0.0f },
         { pDraw, 30.0f + 60.0f * R() }, { pSpot, 100.0f * R() }, { pBuzz, chance (0.4f) ? 80.0f * R() : 0.0f }, { pTwist, chance (0.3f) ? 60.0f * R() : 0.0f }, { pRange, 25.0f + 45.0f * R() }, { pBright, 38.0f + 42.0f * R() }, { pBite, 85.0f * R() * R() }, { pSwoop, 20.0f + 50.0f * R() }, { pDrive, 50.0f * R() },
         { pYard, chance (0.5f) ? 40.0f * R() : 0.0f }, { pDrift, 10.0f + 50.0f * R() }, { pLow, g ? 0.0f : 45.0f * R() }, { pWidth, 70.0f }, { pGlide, chance (0.15f) && g != 1 ? 25.0f : 0.0f } };
     for (const auto& q : v) typed.setParamFromUi ((int) q[0], q[1]);
@@ -703,6 +732,7 @@ juce::uint64 SpringaldEditor::soundHash() const
 {
     juce::uint64 h = 1469598103934665603ull; auto mixIn = [&h] (float v) { juce::uint32 b; std::memcpy (&b, &v, 4); h = (h ^ b) * 1099511628211ull; };
     for (int i = 0; i < kNumParams; ++i) mixIn (typed.getParam (i));
+    if (juce::roundToInt (typed.getParam (pString)) == sOwn) for (auto v : typed.engineForUi().ownCycles()) mixIn ((float) v);
     mixIn ((float) option ("renderFormat", 0)); if (wantsLoop()) { mixIn ((float) typed.hostBpm.load()); for (char c : typed.engineForUi().pattern().save()) mixIn ((float) c); } else { mixIn ((float) option ("renderTakes", 8)); mixIn ((float) stage.lastNote); } return h;
 }
 
@@ -711,7 +741,7 @@ void SpringaldEditor::renderFiles()
     render::Job j; j.params.resize ((size_t) kNumParams); for (int i = 0; i < kNumParams; ++i) j.params[(size_t) i] = typed.getParam (i);
     const int f = option ("renderFormat", 0), mode = typed.getOutputMode(); const bool loop = wantsLoop();
     j.format = f == 0 ? (mode == 3 ? 2 : mode == 2 ? 1 : 0) : f - 1; j.takes = loop ? 1 : juce::jlimit (1, 16, option ("renderTakes", 8)); j.note = stage.lastNote; j.hold = typed.getParam (pRange) * 0.01f > (float) kHeld ? 1.4 : 0.0;
-    j.sr = typed.engineSampleRate() > 1000.0 ? typed.engineSampleRate() : 48000.0; j.bpm = typed.hostBpm.load(); j.lfe = typed.getParam (typed.lfeParam()) * 0.01; j.seed = typed.currentSeed(); if (loop) j.pattern = typed.engineForUi().pattern().save();
+    j.sr = typed.engineSampleRate() > 1000.0 ? typed.engineSampleRate() : 48000.0; j.bpm = typed.hostBpm.load(); j.lfe = typed.getParam (typed.lfeParam()) * 0.01; j.seed = typed.currentSeed(); if (juce::roundToInt (typed.getParam (pString)) == sOwn) j.own = typed.engineForUi().ownCycles(); if (loop) j.pattern = typed.engineForUi().pattern().save();
     renderedHash = soundHash();
     const auto folder = sk::render::renderFolder ("Springald"); const int idx = typed.getPresetIndex();
     const auto what = loop ? juce::String (juce::roundToInt (j.bpm)) + " BPM" : noteName (j.note);
@@ -749,6 +779,7 @@ void SpringaldEditor::tick()
 
 void SpringaldEditor::status (juce::String& s)
 {
+    if (waveNote.isNotEmpty() && juce::Time::getMillisecondCounter() - noteAt < 4000) { s = waveNote; return; }
     s = typed.engineForUi().pattern().empty() ? "Click the target, or press Play" : "Pull the strings and let go";
 }
 

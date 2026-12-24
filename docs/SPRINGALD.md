@@ -1,4 +1,4 @@
-# Springald (0.1.0)
+# Springald (0.2.0)
 
 A bolt thrower with four strings that shoots notes at a target: bass lines, chord stabs, pads and plucks. The tuned partner of Deadfall (kicks) and
 Caltrop (snares and hats). The note sounds while its bolt is in the air, and the target is the pattern: across is the step, up is the note. Nothing is
@@ -8,7 +8,7 @@ sampled. Group `instruments`. Kit instrument (`SkInstrument.h`) in a Rite window
 ## Files
 - `Source/SpringaldMachine.h`: the model (plain C++). `Machine::shoot / release / slideTo / stop / process`, with `Hits` (the knocks) and `Yard` (the tail).
 - `Source/SpringaldDsp.h`: the kit engine: keys, pedal, wheels, takes, the pattern, speakers, the limiter, and `Trace` (shots and landings, for the window).
-- `Source/SpringaldParams.h`: 26 parameters, 24 presets with a pattern each (`made()`, `showOff`), help, `toPars` (the window's values in the model's units).
+- `Source/SpringaldParams.h`: 33 parameters, 38 presets with a pattern each (`made()`, `showOff`), help, `toPars` (the window's values in the model's units).
 - `Source/SpringaldRender.h`: takes of one shot, the pattern as a seamless loop, and the WAV writer (24 bit; 5.1 and 7.1 with the speaker mask).
 - `Source/SpringaldEditor.h/.cpp`: the window. `Source/SpringaldSprites.h` (written by `art/pack.py`): where each picture is on the sheets.
 - `Assets/springald_0..6.png`: the sheets (0.5 MB). `art/machine.py` models and renders the machine in Blender (`python3 -I machine.py <out>`,
@@ -27,6 +27,14 @@ sampled. Group `instruments`. Kit instrument (`SkInstrument.h`) in a Rite window
 - A 4-pole ladder for each side (Low, Band or High), its cutoff thrown up by Swoop, then a tanh without aliasing (first-order ADAA) and eight feedback lines.
 - Per-sample constants are converted from 48 kHz; the strings' losses are matched at 3 kHz at every rate.
 - A buzzing string is chaotic: a change in the last digit grows until two runs part. The reference test compares only the start and the level there.
+
+## Circuits, wavetables, envelope (0.2.0)
+- String's list has 18 places (`kStringNames`): six strings, five circuits from `sCircuits`, seven wavetables from `sTables`. `toPars` turns a place into a `Kind` and a wave number.
+- Supersaw: seven rounded saws, the outer ones left and right by Width. Sync: the second saw restarts with the first, its steps rounded over the sample before and after (one sample late). FM: self (feedback), row (three sines), bell (two uneven pairs).
+- `Source/SpringaldWaves.h`: `WaveSet` (16 waves, nine versions each with half the partials), the six built-in spectra, `OwnWaves` (cuts 16 cycles from a file, keeps them as text after the pattern in `saveExtra`). The own table is built beside the one that sounds and swapped in.
+- For these Spot is: the spread, the second saw's ratio, the feedback, the ratio, the place along the table. Draw is how far the shot throws it further.
+- Envelope: `Machine::control` works on a copy of the dials for each voice when it is sent somewhere; Drive is shared, so the newest shot moves it. Attack also holds back the swoop.
+- Folding back at D7, synthetic: Sinew -38 dB, Sync -32, Beast -24, the others below -30.
 
 ## Playing
 Up to four notes together; a fifth takes the oldest, without a click. With Glide one note at a time, sliding from the last. No latency. Pitch bend is
@@ -49,5 +57,5 @@ on; the strings, the windlass (Draw), the nails (Buzz), the ropes (Twist), the q
 draws on Windows has to be looked at in a host (2 to 3 ms a frame on Linux). No Light mode yet.
 
 ## Tests
-- `tests/springald_test.cpp` (parts: tune, twist, random, takes, play, surround, cpu, steps, loop, presets): `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Springald/Source ...`
+- `tests/springald_test.cpp` (parts: tune, tune2, tune3, circuits, own, twist, random, takes, play, surround, cpu, steps, loop, presets): `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Springald/Source ...`
 - `tests/reference.sh`: 22 cases against `reference/engine.js`, sample by sample (needs node).

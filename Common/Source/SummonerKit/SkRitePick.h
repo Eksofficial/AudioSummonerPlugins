@@ -31,6 +31,7 @@ namespace sk::rite
         std::function<void()> onPick;                              // after a choice made by hand
         std::function<juce::String (int)> group, show;
         std::function<bool (int)> usable;                          // greyed in the list when it says no
+        std::function<bool (int)> wheelStops;                      // where the wheel may stop (all, when empty)
         bool lit = false;                                          // the line round it in the accent while the choice is not the first one
 
         int count() const { return index >= 0 ? proc.info (index).numChoices : list.size(); }
@@ -75,7 +76,7 @@ namespace sk::rite
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override
         {
             const float d = w.isReversed ? -w.deltaY : w.deltaY; const auto now = juce::Time::getMillisecondCounter(); if (std::abs (d) < 0.001f || now - last < 150 || ! isEnabled()) return; last = now;
-            const int to = value() + (d > 0.0f ? -1 : 1); if (to >= 0 && to < count() && (! usable || usable (to))) choose (to);
+            const int by = d > 0.0f ? -1 : 1; int to = value() + by; while (to >= 0 && to < count() && ((usable && ! usable (to)) || (wheelStops && ! wheelStops (to)))) to += by; if (to >= 0 && to < count()) choose (to);
         }
 
     private:

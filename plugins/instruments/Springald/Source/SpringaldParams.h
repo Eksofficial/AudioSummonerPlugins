@@ -14,10 +14,14 @@ namespace spr
         pString, pChord, pLands,                                                              // the buttons, the quivers and the target
         pFilter, pLow, pWidth, pDrift, pGlide, pKnock, pHit, pYardTime,                       // the drawer
         pVelocity, pVary, pTakes, pTune, pVolume,
+        pAttack, pEnvTo, pEnvAmt, pEnvTo2, pEnvAmt2, pEnvRise, pEnvFall,                      // (0.2.0; at the end, so that older projects keep theirs)
         kNumParams
     };
 
-    inline const char* const kStringNames[] = { "Gut", "Wire", "Sinew", "Skein", "Throat", "Glass" };
+    inline const char* const kStringNames[] = { "Gut", "Wire", "Sinew", "Skein", "Throat", "Glass",
+                                                  "Supersaw", "Sync", "FM, self", "FM, row", "FM, bell", "Horn", "Choir", "Reed", "Beast", "Grille", "Stairs", "Your own" };
+    enum { sCircuits = 6, sTables = 11, sOwn = 17, kNumStringNames = 18 };                  // where the groups of the list begin
+    inline const char* const kTargetNames[] = { "Off", "Draw", "Spot", "Buzz", "Twist", "Bright", "Bite", "Drive", "Pitch", "Width", "Low note" };
     inline const char* const kChordNames[] = { "Off", "Doubled", "Octave", "Fifths", "Minor", "Major", "Minor 7", "Hanging", "Fourths", "Minor 9" };
     inline const char* const kLandNames[] = { "Never", "In straw", "On oak", "On iron", "On a bell" };
     inline const char* const kFilterNames[] = { "Low", "Band", "High" };
@@ -50,6 +54,13 @@ namespace spr
         sk::choice ("takes", "Takes", kTakeNames, 0),
         sk::cont ("tune", "Tune", -24, 24, 0.01f, 0, 2, "st"),
         sk::cont ("volume", "Volume", -24, 12, 0.1f, -2.4f, 1, "dB"),
+        sk::cont ("attack", "Attack", 0, 3000, 1, 0, 0, "ms", 300),
+        sk::choice ("envto", "Envelope", kTargetNames, 0),
+        sk::cont ("envamt", "Envelope depth", -100, 100, 1, 0, 0, "%"),
+        sk::choice ("envto2", "Envelope, also to", kTargetNames, 0),
+        sk::cont ("envamt2", "Second depth", -100, 100, 1, 0, 0, "%"),
+        sk::cont ("envrise", "Envelope rise", 0, 3000, 1, 0, 0, "ms", 300),
+        sk::cont ("envfall", "Envelope fall", 10, 8000, 1, 400, 0, "ms", 600),
     };
 
     inline const char* help (int i)
@@ -66,7 +77,7 @@ namespace spr
             case pSwoop:    return "How far the shot throws the filter open before it falls back.";
             case pDrive:    return "Saturation: thicker and louder in the middle.";
             case pYard:     return "An open-air tail round the machine.";
-            case pString:   return "What the bow is strung with. Gut and Wire are plucked, Sinew is a saw, Skein is FM, Throat sings, Glass chimes.";
+            case pString:   return "What the bow is strung with. Gut and Wire are plucked, Sinew is a saw, Skein is FM, Throat sings, Glass chimes. The circuits: seven saws at once, a saw restarted by another, three more kinds of FM. The wavetables: Spot goes along them, Draw throws the shot further along. Your own opens a file.";
             case pChord:    return "One bolt for each string: up to four notes from one key.";
             case pLands:    return "What the bolts go into. The note stops dead with the knock of it. Never: they fly on and the note dies away.";
             case pFilter:   return "Low lets through what is under the Bright dial, High what is over it, Band what is near it.";
@@ -82,6 +93,13 @@ namespace spr
             case pTakes:    return "New each shot: every shot differs. The same: it never does. Eight in turn: eight takes, round and round.";
             case pTune:     return "Tunes the machine, in semitones.";
             case pVolume:   return "Level, before the limiter that keeps the output under 0 dB.";
+            case pAttack:   return "How long the note takes to swell. The filter's swoop waits for it.";
+            case pEnvTo:    return "Which dial the envelope moves. Each shot has its own: it rises, then falls away.";
+            case pEnvAmt:   return "How far the envelope moves that dial, and which way. On Pitch, 100 % is two octaves.";
+            case pEnvTo2:   return "A second dial for the same envelope.";
+            case pEnvAmt2:  return "How far it moves the second dial, and which way.";
+            case pEnvRise:  return "How long the envelope takes to come up.";
+            case pEnvFall:  return "How long it takes to fall away again.";
             default:        return "";
         }
     }
@@ -151,10 +169,39 @@ namespace spr
                                { 57, 3, { { 0, 0, 1 }, { 2, 2, .7f }, { 3, 4, .8f }, { 5, 7, .9f }, { 8, 5, 1 }, { 10, 4, .7f }, { 11, 2, .8f }, { 14, 1, .7f } } } },
             { "Splinters",     { { pString, 0 }, { pChord, 2 }, { pDraw, 95 }, { pSpot, 6 }, { pBuzz, 25 }, { pRange, 12 }, { pBright, 78 }, { pBite, 20 }, { pSwoop, 20 }, { pDrive, 30 }, { pWidth, 100 }, { pLands, 2 }, { pHit, 60 }, { pKnock, 60 }, { pVary, 60 }, { pYard, 18 }, { pVolume, 4.2f } },
                                { 57, 4, { { 0, 0, 1 }, { 1, 7, .5f }, { 3, 4, .8f }, { 4, 2, .6f }, { 6, 5, .9f }, { 8, 0, .8f }, { 9, 7, .5f }, { 11, 9, 1 }, { 13, 8, .6f }, { 14, 6, .8f } } } },
+            // the circuits and the wavetables (0.2.0)
+            { "Hoard at the gate", { { pString, 6 }, { pChord, 4 }, { pDraw, 75 }, { pSpot, 55 }, { pRange, 60 }, { pBright, 62 }, { pBite, 8 }, { pSwoop, 40 }, { pDrive, 18 }, { pDrift, 25 }, { pWidth, 100 }, { pYard, 22 }, { pKnock, 10 }, { pVolume, 1.9f } },
+                               { 45, 0, { { 0, 0, 1 }, { 3, 0, .8f }, { 6, 5, 1 }, { 11, 3, .8f }, { 14, 4, .9f } } } },
+            { "Dawn over walls", { { pString, 6 }, { pChord, 9 }, { pDraw, 60 }, { pSpot, 70 }, { pRange, 82 }, { pBright, 46 }, { pBite, 6 }, { pSwoop, 20 }, { pDrive, 15 }, { pDrift, 30 }, { pWidth, 100 }, { pKnock, 0 }, { pYard, 45 }, { pYardTime, 3 }, { pAttack, 350 }, { pEnvTo, 5 }, { pEnvAmt, 22 }, { pEnvRise, 900 }, { pEnvFall, 4000 }, { pVolume, 4.4f } },
+                               { 45, 0, { { 0, 0, 1 }, { 8, 5, .9f } } } },
+            { "Seven oxen", { { pString, 6 }, { pDraw, 70 }, { pSpot, 34 }, { pRange, 44 }, { pBright, 38 }, { pBite, 28 }, { pSwoop, 55 }, { pDrive, 50 }, { pLow, 45 }, { pWidth, 40 }, { pKnock, 20 }, { pVolume, 5.1f } },
+                               { 33, 0, { { 0, 0, 1 }, { 2, 0, .6f }, { 4, 0, .9f }, { 7, 2, .8f }, { 8, 0, 1 }, { 11, 4, .7f }, { 14, 3, .9f } } } },
+            { "Torn sail", { { pString, 7 }, { pDraw, 85 }, { pSpot, 30 }, { pRange, 56 }, { pBright, 78 }, { pBite, 5 }, { pSwoop, 35 }, { pDrive, 30 }, { pGlide, glideMs (.4) }, { pKnock, 5 }, { pYard, 18 }, { pEnvTo, 2 }, { pEnvAmt, 55 }, { pEnvRise, 0 }, { pEnvFall, 700 }, { pVolume, -0.8f } },
+                               { 45, 0, { { 0, 0, 1 }, { 3, 4, .8f }, { 4, 7, .9f }, { 7, 6, .8f }, { 10, 4, 1 }, { 13, 2, .8f } } } },
+            { "Ripping chain", { { pString, 7 }, { pDraw, 60 }, { pSpot, 12 }, { pRange, 38 }, { pBright, 54 }, { pBite, 20 }, { pSwoop, 60 }, { pDrive, 55 }, { pLow, 50 }, { pLands, 3 }, { pHit, 30 }, { pKnock, 25 }, { pVolume, -1.0f } },
+                               { 33, 2, { { 0, 0, 1 }, { 2, 0, .7f }, { 3, 7, .8f }, { 6, 1, .9f }, { 8, 0, 1 }, { 10, 3, .7f }, { 13, 0, .9f } } } },
+            { "Hot anvil", { { pString, 8 }, { pDraw, 66 }, { pSpot, 72 }, { pRange, 40 }, { pBright, 58 }, { pBite, 8 }, { pSwoop, 45 }, { pDrive, 45 }, { pLow, 40 }, { pKnock, 20 }, { pVolume, 4.0f } },
+                               { 33, 1, { { 0, 0, 1 }, { 3, 0, .7f }, { 5, 3, .8f }, { 8, 0, 1 }, { 9, 0, .5f }, { 11, 4, .8f }, { 14, 7, .9f } } } },
+            { "Three smiths", { { pString, 9 }, { pChord, 7 }, { pDraw, 78 }, { pSpot, 25 }, { pRange, 46 }, { pBright, 76 }, { pBite, 0 }, { pSwoop, 35 }, { pDrive, 20 }, { pDrift, 20 }, { pWidth, 80 }, { pYard, 22 }, { pVolume, 6.2f } },
+                               { 45, 0, { { 0, 0, 1 }, { 4, 3, .8f }, { 6, 4, .9f }, { 10, 0, 1 }, { 13, 5, .8f } } } },
+            { "Cold chapel", { { pString, 10 }, { pChord, 3 }, { pDraw, 72 }, { pSpot, 48 }, { pRange, 76 }, { pBright, 82 }, { pBite, 0 }, { pSwoop, 20 }, { pDrive, 8 }, { pDrift, 12 }, { pWidth, 80 }, { pYard, 45 }, { pYardTime, 2.6f }, { pKnock, 5 }, { pVolume, -0.8f } },
+                               { 57, 0, { { 0, 7, 1 }, { 3, 4, .7f }, { 6, 2, .8f }, { 10, 9, .9f }, { 13, 5, .7f } } } },
+            { "Swelling horns", { { pString, 11 }, { pChord, 1 }, { pDraw, 30 }, { pSpot, 12 }, { pRange, 74 }, { pBright, 74 }, { pBite, 0 }, { pSwoop, 10 }, { pDrive, 25 }, { pDrift, 35 }, { pWidth, 70 }, { pYard, 30 }, { pYardTime, 2 }, { pKnock, 0 }, { pAttack, 120 }, { pEnvTo, 2 }, { pEnvAmt, 60 }, { pEnvRise, 350 }, { pEnvFall, 1200 }, { pVolume, 3.0f } },
+                               { 45, 1, { { 0, 0, 1 }, { 5, 3, .9f }, { 8, 4, 1 }, { 12, 2, .9f } } } },
+            { "Drowned choir", { { pString, 12 }, { pChord, 6 }, { pDraw, 25 }, { pSpot, 30 }, { pRange, 82 }, { pBright, 66 }, { pBite, 0 }, { pSwoop, 10 }, { pDrive, 12 }, { pDrift, 55 }, { pWidth, 100 }, { pYard, 60 }, { pYardTime, 3.5f }, { pKnock, 0 }, { pAttack, 250 }, { pEnvTo, 2 }, { pEnvAmt, 45 }, { pEnvRise, 900 }, { pEnvFall, 3000 }, { pVolume, 6.4f } },
+                               { 45, 0, { { 0, 0, 1 }, { 8, 3, .9f } } } },
+            { "Reed boats", { { pString, 13 }, { pDraw, 55 }, { pSpot, 20 }, { pRange, 48 }, { pBright, 70 }, { pBite, 10 }, { pSwoop, 35 }, { pDrive, 15 }, { pYard, 25 }, { pKnock, 25 }, { pVolume, 4.9f } },
+                               { 57, 0, { { 0, 0, 1 }, { 2, 2, .7f }, { 3, 4, .8f }, { 6, 7, .9f }, { 8, 5, .8f }, { 10, 4, .7f }, { 12, 2, .9f }, { 14, 0, .7f } } } },
+            { "Beast below", { { pString, 14 }, { pDraw, 60 }, { pSpot, 10 }, { pRange, 50 }, { pBright, 60 }, { pBite, 18 }, { pSwoop, 30 }, { pDrive, 65 }, { pLow, 55 }, { pKnock, 10 }, { pEnvTo, 2 }, { pEnvAmt, 80 }, { pEnvRise, 180 }, { pEnvFall, 450 }, { pVolume, 3.0f } },
+                               { 33, 2, { { 0, 0, 1 }, { 4, 0, .9f }, { 6, 1, .8f }, { 8, 0, 1 }, { 11, 3, .9f }, { 14, 1, .8f } } } },
+            { "Iron grille", { { pString, 15 }, { pFilter, 1 }, { pChord, 8 }, { pDraw, 80 }, { pSpot, 25 }, { pRange, 30 }, { pBright, 58 }, { pBite, 25 }, { pSwoop, 45 }, { pDrive, 35 }, { pDrift, 30 }, { pWidth, 90 }, { pLands, 2 }, { pHit, 35 }, { pYard, 15 }, { pVolume, 4.4f } },
+                               { 45, 0, { { 0, 0, 1 }, { 3, 0, .8f }, { 6, 3, .9f }, { 8, 0, .7f }, { 11, 4, 1 }, { 14, 2, .8f } } } },
+            { "Broken stairs", { { pString, 16 }, { pDraw, 40 }, { pSpot, 55 }, { pRange, 40 }, { pBright, 88 }, { pBite, 0 }, { pSwoop, 20 }, { pDrive, 10 }, { pKnock, 15 }, { pYard, 14 }, { pEnvTo, 8 }, { pEnvAmt, 25 }, { pEnvRise, 0 }, { pEnvFall, 60 }, { pVolume, 5.8f } },
+                               { 57, 4, { { 0, 0, 1 }, { 2, 4, .7f }, { 3, 7, .8f }, { 5, 9, .7f }, { 8, 5, 1 }, { 10, 2, .7f }, { 12, 4, .8f }, { 15, 7, .6f } } } },
         };
         return v;
     }
-    constexpr int kNumPresets = 24;
+    constexpr int kNumPresets = 38;
     // the plain machine the other presets were made from
     inline constexpr std::pair<int, float> kPlain[] = { { pDraw, 60.0f }, { pSpot, 30.0f }, { pRange, 55.0f }, { pBright, 60.0f }, { pBite, 15.0f }, { pSwoop, 40.0f }, { pDrive, 20.0f }, { pLow, 0.0f }, { pKnock, 30.0f }, { pVolume, 0.0f } };
     inline const std::vector<sk::Preset>& presets()
@@ -174,9 +221,10 @@ namespace spr
     inline Pars toPars (const float* v)
     {
         auto pick = [v] (int i) { return (int) (v[i] + 0.5f); }; auto pc = [v] (int i) { return v[i] / 100.0; };
-        Pars p; p.kind = pick (pString); p.chord = pick (pChord); p.lands = pick (pLands); p.filter = pick (pFilter);
+        Pars p; { const int s = pick (pString); p.kind = s >= sTables ? (int) table : s; p.wave = s >= sTables ? s - sTables : 0; } p.chord = pick (pChord); p.lands = pick (pLands); p.filter = pick (pFilter);
         p.draw = pc (pDraw); p.spot = pc (pSpot); p.buzz = pc (pBuzz); p.twist = pc (pTwist); p.range = pc (pRange); p.bright = pc (pBright); p.bite = pc (pBite); p.swoop = pc (pSwoop); p.drive = pc (pDrive); p.yard = pc (pYard);
         p.yardT = v[pYardTime]; p.drift = pc (pDrift); p.glide = glideOf (v[pGlide]); p.knock = pc (pKnock); p.hit = pc (pHit); p.wide = pc (pWidth); p.sub = pc (pLow); p.vary = pc (pVary);
+        p.attack = v[pAttack] < 1.0f ? 0.0 : v[pAttack] * .001; p.envTo[0] = pick (pEnvTo); p.envTo[1] = pick (pEnvTo2); p.envAmt[0] = pc (pEnvAmt); p.envAmt[1] = pc (pEnvAmt2); p.rise = v[pEnvRise] * .001; p.fall = v[pEnvFall] * .001;
         return p;
     }
 }

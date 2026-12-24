@@ -22,6 +22,7 @@ namespace spr::render
         double sr = 48000.0, bpm = 120.0, vel = 1.0, hold = 0.0, lfe = 0.3, maxSec = 20.0;
         std::uint32_t seed = 1;
         std::string pattern;         // Pattern::save(), for loop()
+        OwnWaves::Cycles own;        // the player's own wavetable, or empty
     };
     inline int channelsOf (int format) { return format == 2 ? 8 : format == 1 ? 6 : 2; }
 
@@ -29,7 +30,7 @@ namespace spr::render
     inline std::vector<float> take (const Job& j, int k, const std::atomic<bool>* cancel = nullptr)
     {
         auto d = std::make_unique<Dsp>();
-        d->prepare (j.sr); d->regenerate (j.seed); d->skipTakes (k); d->setTransport (j.bpm, 0.0, false);
+        d->prepare (j.sr); d->regenerate (j.seed); d->skipTakes (k); if (! j.own.empty()) d->setOwn (j.own); d->setTransport (j.bpm, 0.0, false);
         d->setOutput (j.format == 2 ? sk::OutMode::surround71 : j.format == 1 ? sk::OutMode::surround51 : sk::OutMode::stereo, j.lfe);
         d->setParams (j.params.data()); d->event (Dsp::evShoot, (float) j.note, (float) j.vel, -1.0f);
         const int nc = channelsOf (j.format); int map[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
@@ -54,7 +55,7 @@ namespace spr::render
     // the pattern once round, interleaved, in WAV order; empty if cancelled or if there is no pattern
     inline std::vector<float> loop (const Job& j, const std::atomic<bool>* cancel = nullptr)
     {
-        auto d = std::make_unique<Dsp>(); d->prepare (j.sr); d->regenerate (j.seed); d->loadExtra (j.pattern); auto& p = d->pattern(); p.withHost.store (true); if (p.empty()) return {};
+        auto d = std::make_unique<Dsp>(); d->prepare (j.sr); d->regenerate (j.seed); d->loadExtra (j.pattern); if (! j.own.empty()) d->setOwn (j.own); auto& p = d->pattern(); p.withHost.store (true); if (p.empty()) return {};
         d->setOutput (j.format == 2 ? sk::OutMode::surround71 : j.format == 1 ? sk::OutMode::surround51 : sk::OutMode::stereo, j.lfe);
         const int nc = channelsOf (j.format); int map[8] = { 0, 1, 2, 3, 4, 5, 6, 7 }; if (j.format == 2) { map[4] = 6; map[5] = 7; map[6] = 4; map[7] = 5; }
         const double quarters = p.length.load() * sk::steps::rateQuarters (p.rate.load()) * (p.length.load() & 1 ? 2.0 : 1.0);   // (an odd pattern with swing repeats every other round)

@@ -14,6 +14,7 @@ summoner_add_instrument(Springald Sprg "Instrument|Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/SpringaldMachine.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/SpringaldParams.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/SpringaldRender.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/SpringaldWaves.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/SpringaldSprites.h
 )
 target_link_libraries(Springald PRIVATE SpringaldAssets)
