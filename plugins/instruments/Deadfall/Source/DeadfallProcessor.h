@@ -10,6 +10,8 @@ struct DeadfallTraits
     using View = dfl::Dsp::View;
     static constexpr bool isInstrument = true;     // MIDI in (SkInstrument.h)
     static constexpr bool kLink = true;            // Summoner Link: Puppeteer can move any control
+    static constexpr int kMuster = sk::muster::kKick;   // plays together with the other machines (SkMuster.h)
+    static constexpr int kMusterShared[4] = { dfl::pVolume, dfl::pDrive, dfl::pYard, dfl::pWidth };
     static constexpr int kNumParams = dfl::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;

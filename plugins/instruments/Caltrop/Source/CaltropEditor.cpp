@@ -41,6 +41,8 @@ namespace
         "Keys 36 to 47 are pads, with 38 and 46 open, 42 shut, 44 the foot and 37 the rim, as on most drum maps. From key 48 up there is an octave each of shut, half open and open, tuned by the key. The mod wheel opens the lid and a foot pedal shuts it. A ratchet or a shake goes on for as long as the key is down, in time with your project.\n\n"
         "The steps at the bottom play it as a pattern, in time with your project or from the Play button. The slider under a step is its velocity. Shift-click a step for a ring: it plays open where the row is shut, and shut where it is open.\n\n"
         "The row under the buttons comes after the machine: a hex with one dial (Ring, Comb, Shards, Rust) and a low cut that can peak. In Under, the circuits (Analog, Slap, FM, Noise, Nine, XOR, Grains) stand under the same lid: Tip is their brightness, Spot their character.\n\n"
+        "A pattern has up to 32 steps on every row. Right-click a step for its chance, repeats and more; A to D are four patterns; drag MIDI into your project. Right-drag a dial to let every hit move it a little by chance.\n\n"
+        "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
         "Click the chip to render takes of this sound, then drag them into your project: stereo, 5.1 or 7.1. The knobs under the gear shape the press, the body, the rattle and the yard.";
 
     juce::String num (int i) { return juce::String (i).paddedLeft ('0', 2); }
@@ -658,6 +660,7 @@ CaltropEditor::CaltropEditor (CaltropProcessor& p)
     };
     strip.noteName = [] (int n) { static const char* const w[6] = { "Shut", "Half", "Open", "Foot", "Rim", "As is" }; const auto k = padOf (n); juce::String s (w[juce::jlimit (0, 5, k.how)]); const int t = juce::roundToInt (k.tune); if (t != 0) s << (t > 0 ? " +" : " ") << t; return s; };
 
+    door.open (p, *this, { 18, 56, W - 36, 514 }, typed.engineForUi().pattern(), strip);
     addAndMakeVisible (chip);
     chip.files = [o = out] { std::lock_guard<std::mutex> g (o->m); return o->files; };
     chip.busy = [this] { return renderer.busy(); };
@@ -686,7 +689,7 @@ void CaltropEditor::resized()
         under->setBounds (at (0, y1, 36)); things->setBounds (at (1, y1, 36)); roll->setBounds (at (2, y1, 36)); cast->setBounds (at (3, y1, 36));
         hex->setBounds (at (0, y2, 28)); hexAmount->setBounds (at (1, y2, 28)); cut->setBounds (at (2, y2, 28)); reso->setBounds (at (3, y2, 28));
     }
-    chip.setBounds (W - 18 - 186, H - 76, 186, 28);
+    chip.setBounds (W - 18 - 186, H - 76, 186, 28); door.setBounds (W - 18 - 186 - 92, H - 76, 86, 28);
 }
 
 void CaltropEditor::paint (juce::Graphics& g)

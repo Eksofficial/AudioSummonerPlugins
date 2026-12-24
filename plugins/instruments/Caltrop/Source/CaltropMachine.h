@@ -168,6 +168,9 @@ namespace clt
                 default:      side ^= 1; add (0, vel, side); break;
             }
         }
+        // the ground shakes: the loose things are thrown up and rattle as they fall back; nothing is struck
+        void nudge (double s) { if (dirty) build(); awake = true; quiet = 0; for (int i = 0; i < K; ++i) v[i] += wr * kShaken * s * s * (.35 + .5 * U()); }
+        double kShaken = .1;
         void release() { ratOn = false; shA = 0; }                  // the key is up: a roll that runs on stops
         void lidTo (double g) { gapT = std::clamp (g, -1.4, 2.15); lF = 1.4; how = g > 0 ? open : shut; hand = true; awake = true; quiet = 0; }   // the press held in the hand
         void letLidGo() { hand = false; gapT = target (how); awake = true; quiet = 0; }

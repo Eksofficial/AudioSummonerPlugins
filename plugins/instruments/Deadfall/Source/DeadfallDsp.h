@@ -168,6 +168,7 @@ namespace dfl
         }
         // the step sequencer's pattern (SkSteps.h): the window writes it, it is saved with the session and presets leave it alone
         sk::steps::Pattern& pattern() const { return steps; }
+        double stepLead() const { return player.lead; }
         std::string saveExtra() const { return steps.save(); }
         bool loadExtra (const std::string& s) { steps.load (s); return true; }
         void command (int) {}
@@ -199,7 +200,7 @@ namespace dfl
         }
         // the window's events wait for the next sample: the kit hands them over before it gives the engine the block's settings, and a
         // button that changes a setting and strikes has to be heard with the new one
-        void event (int type, float a, float b, float) { if (nWait == kWait) runEvents(); wait[nWait++] = { type, a, b }; }
+        void event (int type, float a, float b, float) { if (type == evPanic) { runEvents(); apply (type, a, b); return; } if (nWait == kWait) runEvents(); wait[nWait++] = { type, a, b }; }
         void runEvents() { const int n = nWait; nWait = 0; for (int i = 0; i < n; ++i) apply (wait[i].type, wait[i].a, wait[i].b); }
         void apply (int type, float a, float b)
         {

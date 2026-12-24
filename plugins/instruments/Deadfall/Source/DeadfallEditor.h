@@ -7,6 +7,7 @@
 #include "SkRite.h"
 #include "SkRitePick.h"
 #include "SkStepsUI.h"
+#include "SkMusterUI.h"
 #include <array>
 #include <atomic>
 #include <mutex>
@@ -161,7 +162,7 @@ private:
     DeadfallProcessor& typed;
     Runes runes;
     DeadfallStage stage;
-    sk::steps::Strip strip;
+    sk::steps::Strip strip; sk::muster::Door door;
     TakeChip chip;
     std::unique_ptr<sk::rite::Pick> hang, over, letGo, growl;
     std::unique_ptr<sk::rite::Bar> fold, clip, cut;

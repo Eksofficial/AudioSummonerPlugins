@@ -1,4 +1,4 @@
-# Springald (0.2.0)
+# Springald (0.4.0)
 
 A bolt thrower with four strings that shoots notes at a target: bass lines, chord stabs, pads and plucks. The tuned partner of Deadfall (kicks) and
 Caltrop (snares and hats). The note sounds while its bolt is in the air, and the target is the pattern: across is the step, up is the note. Nothing is
@@ -55,6 +55,11 @@ As Deadfall's: ten dials round the machine, every part a picture rendered once a
 has states: loosed, the claw goes out for the strings, the windlass brings them back. Bolts fly as slowly as the note is long. The target can be drawn
 on; the strings, the windlass (Draw), the nails (Buzz), the ropes (Twist), the quivers (Chord) and the target's frame (Lands) work by hand. How smoothly it
 draws on Windows has to be looked at in a host (2 to 3 ms a frame on Linux). No Light mode yet.
+
+## Patterns, random amounts, the Muster
+- Patterns: up to 32 steps on every row, a strength, a chance and up to eight repeats for each step (right-click it), patterns A to D that change over at the bar, MIDI dragged out (`SkSteps.h`, `SkStepsUI.h`). A slide into a step, and an accent (velocity 127, 0.3 more Draw, 0.2 more Knock).
+- A random amount for every dial round the machine: right-drag the dial, or the last settings page. Each hit moves the dial by up to half that share of its range either way, for that hit only; the same take gives the same numbers (`SkScatter.h`).
+- Playing together with the other machines: `docs/MUSTER.md`.
 
 ## Tests
 - `tests/springald_test.cpp` (parts: tune, tune2, tune3, circuits, own, twist, random, takes, play, surround, cpu, steps, loop, presets): `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Springald/Source ...`

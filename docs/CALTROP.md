@@ -1,4 +1,4 @@
-# Caltrop (0.1.1)
+# Caltrop (0.4.0)
 
 One small machine for snares, hi-hats, rolls and shakers: something to strike (Under), loose things lying on it (Loose), and a lid on a press
 above them. The lid's height is the whole of open and closed: shut, it pins the loose things and stills the metal; open, both ring. The partner
@@ -51,6 +51,11 @@ The strike stays in the middle. Width spreads the rattle, the high modes of the 
 As Deadfall's: ten dials round the machine, every part a picture rendered once and slid about or swapped, no OpenGL, nothing drawn at rest. Bend and
 Wash share a place. The coals round the drum glow with 24 bands of the sound, low at the front. Loose things are drawn at the heights the
 engine works out. How smoothly it draws on Windows has to be looked at in a host. No Light mode yet.
+
+## Patterns, random amounts, the Muster
+- Patterns: up to 32 steps on every row, a strength, a chance and up to eight repeats for each step (right-click it), patterns A to D that change over at the bar, MIDI dragged out (`SkSteps.h`, `SkStepsUI.h`). Three rows. Row 1 is the window; rows 2 and 3 have a machine of their own (`Core`), with any preset or this window's sound kept (`usePreset`, `keepSound`, saved after `;rows1;`), a level each, and MIDI channels 1 to 3 when "Channels play rows" is on.
+- A random amount for every dial round the machine: right-drag the dial, or the last settings page. Each hit moves the dial by up to half that share of its range either way, for that hit only; the same take gives the same numbers (`SkScatter.h`).
+- Playing together with the other machines: `docs/MUSTER.md`.
 
 ## Tests
 - `tests/run.sh [part]`: keys, random, takes, lid, rolls, steps, surround, cpu, presets.

@@ -7,6 +7,7 @@
 #include "SkRite.h"
 #include "SkRitePick.h"
 #include "SkStepsUI.h"
+#include "SkMusterUI.h"
 #include <array>
 #include <atomic>
 #include <mutex>
@@ -157,7 +158,7 @@ private:
     CaltropProcessor& typed;
     Runes runes;
     CaltropStage stage;
-    sk::steps::Strip strip;
+    sk::steps::Strip strip; sk::muster::Door door;
     TakeChip chip;
     std::unique_ptr<sk::rite::Pick> under, things, roll, hex;
     std::unique_ptr<sk::rite::Bar> hexAmount, cut, reso;

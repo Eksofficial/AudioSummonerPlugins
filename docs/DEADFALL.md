@@ -1,4 +1,4 @@
-# Deadfall (0.3.0)
+# Deadfall (0.5.0)
 
 A heavy weight on a spring makes tuned kicks, 808 lines, bells and big impacts. A hammer strikes it; magnets brake it, make it growl,
 or hold it up and drop it on the beat. Every sound is worked out from the motion the window shows, nothing is sampled. Group
@@ -51,6 +51,11 @@ A Rite with ten dials round the machine. The camera never turns, so every part i
 OpenGL. The pictures are scaled once to the window's size, the machine is drawn into one image sixty times a second while something moves, and
 nothing is drawn at rest. Strobe picks real positions of the weight so that the eye can follow; Slow replays the last hit at an eighth of its
 speed. The drawing speed on Windows (the kit's software renderer) has to be looked at in a host. No Light mode yet.
+
+## Patterns, random amounts, the Muster
+- Patterns: up to 32 steps on every row, a strength, a chance and up to eight repeats for each step (right-click it), patterns A to D that change over at the bar, MIDI dragged out (`SkSteps.h`, `SkStepsUI.h`). A note on a scale and a slide for each step: a slide moves the note with no new blow (70 ms).
+- A random amount for every dial round the machine: right-drag the dial, or the last settings page. Each hit moves the dial by up to half that share of its range either way, for that hit only; the same take gives the same numbers (`SkScatter.h`).
+- Playing together with the other machines: `docs/MUSTER.md`.
 
 ## Tests
 - `tests/deadfall_test.cpp` (parts: tune, land, edges, random, takes, play, surround, cpu, steps, presets): `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Deadfall/Source ...`

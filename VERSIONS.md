@@ -120,10 +120,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.1.1 |
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
-| | | Deadfall | 0.4.0 |
-| | | Caltrop | 0.3.0 |
-| | | Springald | 0.3.0 |
-| | | Testudo | 0.3.0 |
+| | | Deadfall | 0.5.0 |
+| | | Caltrop | 0.4.0 |
+| | | Springald | 0.4.0 |
+| | | Testudo | 0.4.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -148,6 +148,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Known limits: with 16 notes held, most presets reach the CPU limit (75 % of a core), and Cabal then thins partials, unison and at last the quietest notes. Four notes stay under 65 % (2.3 GHz server core).
   Cross has no Swap, step rows cannot be dragged out as MIDI, and rooms and meters in SURROUND keep a plainer drawing.
 - The shared kit gained two switches that only Cabal uses (restart in place, aftertouch). Other plugins are unchanged.
+
+### Caltrop 0.4.0, Springald 0.4.0, Deadfall 0.5.0, Testudo 0.4.0 (2026-12-24): the Muster
+- The four machines find each other in a project (`docs/MUSTER.md`): the button Muster opens a panel with the steps, level, mute and solo of each, one Play, patterns A to D on one bar, five dials for all of them, and a whole set in one file.
+- Reactions, off until chosen: ducking under Deadfall's kick, Caltrop's loose things shaken by it, and Testudo's roof stopping the others. Exact to the sample when the kick or the roof comes from a pattern, up to a block late from MIDI.
+- Play now always begins with step 1 (with Deadfall's Fall on, the end of the pattern could sound just before it).
+- Deadfall: a hit on a weight that already lay on the floor, or a very high note with a hard spring or a strong magnet, could make the model jump and start again. The floor, the spring and the magnet now never push harder than they can. No preset changes.
+- Kit: `SkMuster.h`, `SkMusterHost.h`, `SkMusterUI.h`, opt-in with the trait `kMuster`.
 
 ### Caltrop 0.3.0, Springald 0.3.0, Deadfall 0.4.0, Testudo 0.3.0 (2026-12-24): patterns and random amounts
 - Patterns of up to 32 steps on every row: Testudo's five shields and Caltrop's three rows each have 32 steps of their own, so several can be struck on one step. Every step has a strength, a chance and up to eight repeats (right-click a step, or let the sliders set them from Edit).

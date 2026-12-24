@@ -1,4 +1,4 @@
-# Testudo (0.2.0)
+# Testudo (0.4.0)
 
 A wall of five shields for claps, toms and cymbals, struck by one to twelve hands, under a tortoise-shell roof that falls shut and cuts everything
 off. The fourth machine beside Deadfall, Caltrop and Springald. Each shield can be made of something else, so one window can hold a clap, three toms
@@ -44,7 +44,7 @@ same shield: Grows, Steady or Fades, over Swell time, Swell speed hands a second
 A step that also drops the roof does not swell. `evSwell` plays one whole swell and lets go: the render chip and the buttons use it.
 
 ## Steps
-The kit's step sequencer with a shield on each step (`Pattern::voices`): a step you switch on gets the shield struck last, the wheel over a step moves it
+The kit's step sequencer with a row for each shield (`Pattern::voices`): the steps shown are those of the shield struck last, and a step can hold several. The wheel over a step moves it
 to another. Shift-click drops the roof on a step, with a hit or by itself (`Pattern::markAlone`). With a hit, the roof falls 110 ms after it unless Shut
 says otherwise. It calls the same code as a MIDI note, so both sound exactly alike. It is saved with the project (`saveExtra`), not in presets; each
 preset's own pattern is in the Edit menu, and Play uses it when the pattern is empty.
@@ -59,6 +59,11 @@ dials on the left are there once for each shield and the chosen one's are shown.
 amount, so shields that differ go on differing (`TestudoEditor::follow`). Shields, hands (drag for how many) and the roof (tap, or pull and hold) work
 by hand. The coals glow with the shield in front of them. How smoothly it draws on Windows has to be looked at in a host (1 to 2 ms a frame on Linux).
 No Light mode yet.
+
+## Patterns, random amounts, the Muster
+- Patterns: up to 32 steps on every row, a strength, a chance and up to eight repeats for each step (right-click it), patterns A to D that change over at the bar, MIDI dragged out (`SkSteps.h`, `SkStepsUI.h`). A row for each shield, so several can be struck on one step; the roof belongs to a step of any row.
+- A random amount for every dial round the machine: right-drag the dial, or the last settings page. Each hit moves the dial by up to half that share of its range either way, for that hit only; the same take gives the same numbers (`SkScatter.h`).
+- Playing together with the other machines: `docs/MUSTER.md`.
 
 ## Tests
 - `tests/run.sh [part]`: keys, random [seed], takes, roof, hands, steps, surround, cpu, presets.

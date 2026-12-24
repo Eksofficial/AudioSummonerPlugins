@@ -1,4 +1,4 @@
-// What the four machines share (Deadfall, Caltrop, Springald, Testudo), no JUCE: machines_test <part> (random, rows, slide)
+// What the four machines share (Deadfall, Caltrop, Springald, Testudo), no JUCE: machines_test <part> (random, rows, slide, muster)
 //   I=plugins/instruments; g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I $I/Deadfall/Source -I $I/Caltrop/Source -I $I/Springald/Source -I $I/Testudo/Source $I/tests/machines_test.cpp -o /tmp/machines
 #include "DeadfallDsp.h"
 #include "CaltropDsp.h"
@@ -75,9 +75,26 @@ static void slide()
     auto go = [&] (int mark) { auto v = s; v[spr::pTakes] = 1; Rig<spr::Dsp> r (v); r.pat().on[0] = 1; r.pat().velocity[0] = 70; r.pat().mark[0] = (std::uint8_t) mark; return energy (r.play (.4), 0, 19200); }; const double g = 10 * std::log10 (go (1) / go (0)); check (g > 1, "Springald: an accent is louder (dB)", g);
 }
 
+// what the Muster asks of an engine: the roof silences it, and a hit on that very sample is heard whole; a kick shakes Caltrop's loose things
+template <class D, class P> static void stopped (const std::string& name, const P& info, int n, int takes)
+{
+    auto v = values (info, n); v[(size_t) takes] = 1; auto go = [&] (bool before) { Rig<D> r (v); r.d->midiEvent (1, 1, 48, 110); r.play (.1); r.d->event (D::evPanic, 0, 0, 0); if (before) { r.play (.2); r.d->event (D::evPanic, 0, 0, 0); } r.d->midiEvent (1, 1, 50, 110); const auto a = r.play (.3); check (! r.bad, name + ": finite", r.peak); return energy (a, 0, 14400); };
+    const double q = 10 * std::log10 (go (false) / go (true)); check (std::abs (q) < 1.5, name + ": a hit on the sample of the stop is as loud as any (dB)", q);
+    Rig<D> r (v); r.d->midiEvent (1, 1, 48, 110); r.play (.1); r.d->event (D::evPanic, 0, 0, 0); const auto a = r.play (.3); check (energy (a, 2000, 14400) < 1.0e-6, name + ": and otherwise it is silent", energy (a, 2000, 14400));
+}
+static void muster()
+{
+    stopped<dfl::Dsp> ("Deadfall", dfl::kParams, dfl::kNumParams, dfl::pTakes); stopped<clt::Dsp> ("Caltrop", clt::kParams, clt::kNumParams, clt::pTakes); stopped<spr::Dsp> ("Springald", spr::kParams, spr::kNumParams, spr::pTakes);
+    for (int i : { 0, 8, 15, 5 })
+    {
+        auto v = sk::presetValues (clt::presets()[(size_t) i], clt::kParams, clt::kNumParams); auto level = [&] (double s, bool hit) { Rig<clt::Dsp> r (v); r.play (.05); if (hit) { r.d->midiEvent (1, 1, 38, 110); r.play (.0); } else r.d->nudge (s); const auto a = r.play (.4); if (hit) r.d->midiEvent (2, 1, 38, 0); const auto b = r.play (3); check (! r.bad && energy (b, 96000, 144000) < 1.0e-6, "Caltrop: it comes to rest", energy (b, 96000, 144000)); double m = 0; for (float x : a) m = std::max (m, (double) std::abs (x)); return 20 * std::log10 (m + 1e-9); };
+        const double h = level (0, true), full = level (1, false), some = level (.4, false); std::printf ("      %-16s hit %.1f dB, shaken at 100 %% %.1f, at 40 %% %.1f\n", clt::presets()[(size_t) i].name, h, full, some); check (full < h - 3 && full > some, "Caltrop: shaken is quieter than struck", full - h);
+    }
+}
+
 int main (int n, char** a)
 {
     const std::string p = n > 1 ? a[1] : "all"; const bool all = p == "all";
-    if (all || p == "random") randomTest(); if (all || p == "rows") rows(); if (all || p == "slide") slide();
+    if (all || p == "random") randomTest(); if (all || p == "rows") rows(); if (all || p == "slide") slide(); if (all || p == "muster") muster();
     std::printf ("%s: %d failed\n", p.c_str(), fails); return fails;
 }

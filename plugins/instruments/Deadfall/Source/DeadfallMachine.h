@@ -219,12 +219,14 @@ namespace dfl
                     const double dur = 0.75 * (double) (kRel - k0), q = std::min (1.0, ((double) k - ((double) kRel - std::round (dur))) / std::max (1.0, dur));
                     if (q > 0.0) pay *= std::exp2 (3.4 * q * q);
                 }
+                if (const double most = 0.3 / (kk0 * h * h); pay > most) pay = std::max (1.0, most);       // (the start of a deep drop on a very high note would outrun the step)
                 const double K = kk0 * pay * lin, rest = K * s0;
                 double F[3] = { 0, 0, 0 }, T0 = 0.0;
                 if (mode == swinging)
                 {
                     const double st = x[0] + s0, e = st - s0;
                     T0 = st <= 0.0 ? 0.0 : K * (st + b * e * e * e * (e > 0.0 ? 1.0 : 0.6));
+                    if (const double most = 1.5 * std::abs (x[0]) / (h * h); std::abs (T0 - rest) > most) T0 = rest + (T0 > rest ? most : -most);   // (a hard spring thrown far by a high note: never more than brings it back)
                     F[0] -= T0 - rest;
                     for (int i = 1; i < N; ++i) { const double T = K * (x[i] - x[i - 1]); F[i] -= T; F[i - 1] += T; }
                     for (int i = 0; i < N; ++i) F[i] -= c * v[i] * (lift ? 0.25 : 1.0) + 0.006 * std::abs (v[i]) * v[i];
@@ -247,8 +249,9 @@ namespace dfl
                         else if (p.growlKind < 2)
                         {
                             const double y = x[N - 1], q = w0 * w0 * pay * gR, wy = wall (y) - wall0;
-                            fm = -wy * gR; F[N - 1] -= q * wy;
-                            if (p.growlKind == 1) { const double wn = wall (-y) - wall0; F[N - 1] += q * wn; fm += wn * gR; }
+                            const double most = 1.2 * std::abs (y) / (h * h);                                             // (the same for the magnet)
+                            fm = -wy * gR; F[N - 1] -= std::clamp (q * wy, -most, most);
+                            if (p.growlKind == 1) { const double wn = wall (-y) - wall0; F[N - 1] += std::clamp (q * wn, -most, most); fm += wn * gR; }
                         }
                         else
                         {
@@ -281,6 +284,7 @@ namespace dfl
                     const double vl = v[N - 1], sq = std::sqrt (pen);
                     if (! touch) vin = std::max (1.0, std::abs (vl));
                     ff = std::min (w0 * w0 * 3000.0, kStable / (h * h * sq)) * pen * sq * (1.0 + std::max (-0.95, (drop ? 6.0 : 1.2) * vl / vin));
+                    ff = std::min (ff, (pen + 2.0 * std::max (0.0, vl) * h) / (h * h));                           // (never more than throws it back: struck while it already lies on the floor, vin is next to nothing)
                     F[N - 1] -= ff;
                     if (! touch) { land (p, std::abs (vl) * iw0, drop); touch = true; }
                     if (drop) gv += ff * h * (p.ground == water ? 0.55 : 1.0);

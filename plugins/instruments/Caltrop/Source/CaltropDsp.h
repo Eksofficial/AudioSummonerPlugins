@@ -121,6 +121,7 @@ namespace clt
         void setTransport (double b, double ppq, bool playing) { if (b > 1.0 && std::isfinite (b)) bpm = b; player.begin (steps, bpm, ppq, playing); }
         // the step sequencer's pattern: the window writes it, it is saved with the session and presets leave it alone
         sk::steps::Pattern& pattern() const { return steps; }
+        void nudge (double s) { if (std::isfinite (s)) for (int r = 0; r < kRowsHere; ++r) if (r == 0 || awake[r]) core[r].machine_.nudge (std::clamp (s, 0.0, 1.0)); }   // the ground shakes (a kick in another machine)
 
         // ---- what the second and the third row play: a preset (its number), or a sound kept from the window (-1). Written by the window
         static int defaultSound (int row) { return row == 1 ? 8 : 15; }                         // Plate hats, Sand shaker

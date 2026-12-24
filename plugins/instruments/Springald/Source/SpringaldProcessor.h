@@ -10,6 +10,8 @@ struct SpringaldTraits
     using View = spr::Dsp::View;
     static constexpr bool isInstrument = true;     // MIDI in (SkInstrument.h)
     static constexpr bool kLink = true;            // Summoner Link: Puppeteer can move any control
+    static constexpr int kMuster = sk::muster::kBolt;   // plays together with the other machines (SkMuster.h)
+    static constexpr int kMusterShared[4] = { spr::pVolume, spr::pDrive, spr::pYard, spr::pWidth };
     static constexpr int kNumParams = spr::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;

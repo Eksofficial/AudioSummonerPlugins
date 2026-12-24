@@ -66,6 +66,7 @@
 #include "SkParams.h"
 #include "SkText.h"
 #include "SkLinkHost.h"
+#include "SkMusterHost.h"
 #include "SkBinaural.h"
 #include "SkMonitor.h"
 #include "SkDistance.h"
@@ -187,6 +188,7 @@ namespace sk
         virtual bool linkOn() const { return false; }
         // the live room link (opt-in: Traits kRoomLink = true with static roomRead / roomApply; Atlas): null when the plugin has none
         virtual sk::roomlink::Side* roomLink() { return nullptr; }
+        virtual sk::muster::Host* muster() { return nullptr; }         // the Muster (opt-in: Traits kMuster): null when the plugin has none
 
         int   getEnvFrameCount() const { return envCount.load (std::memory_order_acquire); }
         float getInputEnv (int frame) const  { return inEnv[(size_t) (frame & (envFrames - 1))].load (std::memory_order_relaxed); }
@@ -368,6 +370,13 @@ namespace sk
     template <class X> struct HasGameDistance<X, std::void_t<decltype (X::kGameDistance)>> : std::true_type {};
     template <class X, class = void> struct HasLink : std::false_type {};
     template <class X> struct HasLink<X, std::void_t<decltype (X::kLink)>> : std::bool_constant<X::kLink> {};
+    // The Muster (opt-in: Traits kMuster, a kind of machine; see SkMuster.h): plugins with a step pattern that play together
+    template <class X, class = void> struct HasMuster : std::false_type {};
+    template <class X> struct HasMuster<X, std::void_t<decltype (X::kMuster)>> : std::true_type {};
+    template <class X, class = void> struct HasStepLead : std::false_type {};
+    template <class X> struct HasStepLead<X, std::void_t<decltype (double (std::declval<const X&>().stepLead()))>> : std::true_type {};
+    template <class X, class = void> struct HasNudge : std::false_type {};
+    template <class X> struct HasNudge<X, std::void_t<decltype (std::declval<X&>().nudge (1.0))>> : std::true_type {};
     template <class D, class = void> struct HasLinkSignals : std::false_type {};
     template <class D>
     struct HasLinkSignals<D, std::void_t<decltype (D::linkSignalName (0)), decltype (float (std::declval<const D&>().linkSignal (0)))>> : std::true_type {};
@@ -447,6 +456,7 @@ namespace sk
                         if (const char* nm = Dsp::linkSignalName (k)) sigNames[nSig++] = nm;
                 linkSide = std::make_unique<sk::link::LinkSide> (*this, apvts, T::name(), T::params(), N, sigNames, nSig);
             }
+            if constexpr (HasMuster<T>::value) musterSide = std::make_unique<sk::muster::Host> (*this, apvts, dsp.pattern(), T::kMuster, T::params(), T::kMusterShared);
             if constexpr (HasRoomLink<T>::value)
                 roomSide = std::make_unique<sk::roomlink::Side> (apvts.state, [this] (sk::room::RoomData& r) { T::roomRead (*this, r); },
                                                                  [this] (const sk::room::RoomData& r) { T::roomApply (*this, r); }, roomLinkFileId<T>(), roomLinkDefaultOn<T>());
@@ -631,6 +641,18 @@ namespace sk
                 if constexpr (HasGameDistance<T>::value) distStage.reset();   // its room is part of the sound: without this a locked render began with the last one's tail
                 restartPending = false;
             }
+            if constexpr (HasMuster<T>::value)
+            {   // (before setTransport(): the steps start where the others are)
+                double lead = 0.0; if constexpr (HasStepLead<Dsp>::value) lead = dsp.stepLead();
+                musterSide->side.begin (dsp.pattern(), lead, currentSr, bpm, ppq, playing, n, juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks()));
+                for (const auto m : midi)
+                    if (const auto q = m.getMessage(); q.isNoteOn())
+                    {
+                        const int at = juce::jlimit (0, n - 1, m.samplePosition); musterSide->side.playedAt (at);
+                        if (T::kMuster == sk::muster::kKick) musterSide->side.struckAt (at, q.getFloatVelocity());
+                        if (T::kMuster == sk::muster::kWall && (q.getNoteNumber() == 41 || q.getNoteNumber() == 42)) musterSide->side.shutAt (at);
+                    }
+            }
             if constexpr (HasTransport<Dsp>::value)
                 dsp.setTransport (bpm, ppq, playing);
             if constexpr (HasPlayhead<Dsp>::value)
@@ -749,6 +771,12 @@ namespace sk
                         if constexpr (HasGameDistance<T>::value) distT = juce::jlimit (0.0, 1.0, (double) vMod[T::kGameDistance] / 100.0);
                         if constexpr (GameDistanceCeiling<T>::value >= 0) distCeil = sk::dbToLin ((double) vMod[GameDistanceCeiling<T>::value]);
                     }
+                [[maybe_unused]] float together = 1.0f;   // (the Muster, before the keys: a hit on the sample of a stop is heard)
+                if constexpr (HasMuster<T>::value)
+                {
+                    auto& side = musterSide->side; together = side.tick(); if (side.stops()) dsp.event (Dsp::evPanic, 0.0f, 0.0f, 0.0f);
+                    if constexpr (HasNudge<Dsp>::value) if (const float s = side.shaken(); s > 0.0f) dsp.nudge (s);
+                }
                 if constexpr ((IsInstrument<T>::value || TakesMidi<T>::value) && HasMidi<Dsp>::value)
                 {
                     // MIDI reaches the engine at the sample it falls on
@@ -838,6 +866,7 @@ namespace sk
                     if constexpr (HasGameDistance<T>::value) distStage.process (out, distT, distCeil);
                 }
 
+                if constexpr (HasMuster<T>::value) if (together != 1.0f) for (auto& q : out) q *= together;
                 const float w = wetSmooth.getNextValue();
                 const float dg = presetDip.next();
                 const float ng = nag.next (isLicensedNow);
@@ -945,9 +974,11 @@ namespace sk
         }
         bool linkOn() const override { return HasLink<T>::value && linkSide != nullptr; }
         sk::roomlink::Side* roomLink() override { return roomSide.get(); }
+        sk::muster::Host* muster() override { return musterSide.get(); }
         void updateTrackProperties (const TrackProperties& props) override
         {
             if constexpr (HasLink<T>::value) { if (linkSide != nullptr) linkSide->setTrack (props); }
+            if constexpr (HasMuster<T>::value) musterSide->setTrackOf (props);
             juce::ignoreUnused (props);
         }
 
@@ -1337,6 +1368,7 @@ namespace sk
         sk::lic::Nag nag;
         // Summoner Link (only made with Traits kLink; declared after apvts, so it goes first)
         std::unique_ptr<sk::link::LinkSide> linkSide;
+        std::unique_ptr<sk::muster::Host> musterSide;   // (only made with Traits kMuster)
         std::unique_ptr<sk::roomlink::Side> roomSide;   // (only made with Traits kRoomLink)
         float linkLvlIn = 0.0f, linkLvlOut = 0.0f;
         static bool isOldId (const juce::String& id, int i)

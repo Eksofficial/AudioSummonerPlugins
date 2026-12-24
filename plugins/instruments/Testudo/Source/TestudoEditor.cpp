@@ -38,6 +38,8 @@ namespace
         "The roof is the other half of the instrument. Tap it and it falls, and everything stops, the yard too. Pull it down and hold it, or let Shut drop it after each hit. The next hit throws it open.\n\n"
         "Keys 36 to 40 strike the shields from left to right. 41 drops the roof, 42 holds it shut, and 43 to 47 strike with one hand only. From key 48 up each shield has an octave of its own, the largest first. The mod wheel pulls the roof down.\n\n"
         "The steps at the bottom play it as a pattern, in time with your project or from the Play button. Swell keeps the hands going while a key is held, or until the next step: growing, steady or fading. A step you switch on gets the shield you struck last, and the slider under it is its strength. Shift-click a step to drop the roof there. The Edit menu has each preset's own pattern.\n\n"
+        "A pattern has up to 32 steps on every row. Right-click a step for its chance, repeats and more; A to D are four patterns; drag MIDI into your project. Right-drag a dial to let every hit move it a little by chance.\n\n"
+        "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
         "Click the chip to render takes of the shield you struck last, then drag them into your project: stereo, 5.1 or 7.1.";
 
     juce::String num (int i) { return juce::String (i).paddedLeft ('0', 2); }
@@ -509,6 +511,7 @@ TestudoEditor::TestudoEditor (TestudoProcessor& p)
         g.setColour (juce::Colour (0xffa9c06c).withAlpha (a)); g.fillPath (p); g.setColour (sk::rite::pal().bg.withAlpha (a)); g.strokePath (p, juce::PathStrokeType (1.0f));
     };
 
+    door.open (p, *this, { 18, 56, W - 36, 514 }, typed.engineForUi().pattern(), strip);
     addAndMakeVisible (chip);
     chip.files = [o = out] { std::lock_guard<std::mutex> g (o->m); return o->files; };
     chip.busy = [this] { return renderer.busy(); };
@@ -536,7 +539,7 @@ void TestudoEditor::resized()
         const int y1 = stageRect.getBottom() + 10, y2 = y1 + 41; auto at = [y1] (int i) { return juce::Rectangle<int> (18 + i * 133, y1, 125, 36); }; auto third = [y2] (int i) { return juce::Rectangle<int> (18 + (i * 532) / 3, y2, 169, 28); };
         wall->setBounds (at (0)); with->setBounds (at (1)); knobs->setBounds (at (2)); cast->setBounds (at (3)); swell->setBounds (third (0)); over->setBounds (third (1)); speed->setBounds (third (2));
     }
-    chip.setBounds (W - 18 - 186, H - 76, 186, 28);
+    chip.setBounds (W - 18 - 186, H - 76, 186, 28); door.setBounds (W - 18 - 186 - 92, H - 76, 86, 28);
 }
 
 void TestudoEditor::paint (juce::Graphics& g)

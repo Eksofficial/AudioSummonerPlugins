@@ -7,6 +7,7 @@
 #include "SkRite.h"
 #include "SkRitePick.h"
 #include "SkStepsUI.h"
+#include "SkMusterUI.h"
 #include <array>
 #include <atomic>
 #include <mutex>
@@ -145,7 +146,7 @@ public:
     void filesDropped (const juce::StringArray& f, int, int) override { loadWaves (juce::File (f[0])); }
     void castLots();
     void drawRunes (juce::Graphics&, juce::Rectangle<float> area) const;   // (the stage draws the ones behind the machine)
-    sk::steps::Strip strip;
+    sk::steps::Strip strip; sk::muster::Door door;
 
 private:
     // 24 carved runes on the outer ring, waking clockwise with the output (the family's rune ring, at this window's size)

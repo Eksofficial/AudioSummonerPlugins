@@ -82,6 +82,8 @@ namespace sk { namespace steps
         std::atomic<bool> play { false };                                              // the strip's own Play button; not saved
         std::atomic<int> now { -1 };                                                   // the step that is playing, for the window; -1 at rest
         std::atomic<int> slot { 0 }, next { -1 }; std::atomic<double> nextAt { -1.0 }; // which of the four plays, which one waits, and for which quarter note (-1: the next bar)
+        std::atomic<double> from { kNowhere };                                         // where Play begins (SkMuster.h sets it just before begin(), once or for a few blocks; before 0 it counts down)
+        static constexpr double kNowhere = -1.0e9;
         std::atomic<int> laneKey[kLanes];                                              // a row's own key instead of `note` and the row's number (-1: none)
         Page kept[kSlots];                                                             // (the one that plays is out of its place)
 
@@ -179,12 +181,15 @@ namespace sk { namespace steps
                 stopping = running; running = false; swapAt = kNever; round = 0; p.now.store (-1); wasPlay = false; for (auto& l : lane) { l.nextAt = kNever; l.reps = 0; if (! stopping) l.holding = false; } return;
             }
             const double step = rateQuarters (p.rate.load()), perSample = std::clamp (bpm, 5.0, 2000.0) / 60.0 / rate;
+            const double set = p.from.exchange (Pattern::kNowhere); if (! host && set > Pattern::kNowhere) shared = &set;
             const bool follow = host || shared != nullptr; const double there = host ? ppq : shared != nullptr ? *shared : 0.0;
 
             bool jump = ! running || host != wasHost || step != stepLen || (play && ! wasPlay);
-            if (follow) { const bool moved = std::abs (there - pos) > 0.02; if (moved && running && there < pos - 0.02) ++round; jump = jump || moved; pos = there; }         // (smaller differences are the host's rounding)
+            if (follow) { const bool moved = std::abs (there - pos) > 0.02; if (moved && running && there < pos - 0.02) { if (host) ++round; if (p.nextAt.load() >= 0.0) p.nextAt.store (-1.0); } jump = jump || moved; pos = there; }         // (smaller differences are the host's rounding)
             else if (jump) pos = running && ! host && play && wasPlay ? pos : -lead;
             if (! running) { round = 0; if (p.next.load() >= 0 && p.nextAt.load() < 0.0) p.change (p.next.load()); }
+            if (p.nextAt.load() > there + 4.0 * kBar && follow) p.nextAt.store (-1.0);       // (the host jumped back: the next bar from here)
+            first = host ? -kNever : 0.0;                                                 // (Play begins with step 1, not with the end of the pattern before it)
             running = true; wasHost = host; wasPlay = play; stepLen = rateQuarters (p.rate.load()); inc = perSample; swing = 0.005 * std::clamp (p.swing.load(), 0, 100);
             if (jump) { swapAt = kNever; for (auto& l : lane) { l.last = firstFrom (pos - 1.5 * inc) - 1; l.reps = 0; if (l.holding) l.offWant = -kNever; } }
             if (p.next.load() < 0) swapAt = kNever; else if (const double at = p.nextAt.load(); at >= 0.0) swapAt = at; else if (swapAt == kNever) swapAt = (std::floor (pos / kBar + 1.0e-9) + 1.0) * kBar;
@@ -234,7 +239,7 @@ namespace sk { namespace steps
         static int wrap (std::int64_t k, int n) { n = std::clamp (n, 1, kMax); return (int) (((k % n) + n) % n); }
         double timeOf (std::int64_t k) const { return ((double) k + ((k & 1) ? swing : 0.0)) * stepLen; }
         double place (std::int64_t k, int j, int reps) const { return j == 0 ? timeOf (k) : timeOf (k) + (timeOf (k + 1) - timeOf (k)) * j / std::max (1, reps); }
-        std::int64_t firstFrom (double q) const { auto k = (std::int64_t) std::floor (q / stepLen) - 1; while (timeOf (k) < q) ++k; return k; }
+        std::int64_t firstFrom (double q) const { q = std::max (q, first); auto k = (std::int64_t) std::floor (q / stepLen) - 1; while (timeOf (k) < q) ++k; return k; }
         bool sounds (const Pattern& p, int i, std::int64_t k) const { const int c = Pattern::cell (i, wrap (k, p.length.load())); return p.plays (c) && (! dice || falls ((double) k * stepLen, i, p.chance[c].load(), round)); }
         void look (const Pattern& p) { for (int i = 0; i < p.lanes(); ++i) seek (p, i); setWake(); }
         void setWake() { wake = swapAt - lead; for (const auto& l : lane) { wake = std::min (wake, l.nextAt); if (l.holding) wake = std::min (wake, l.offAt); } }
@@ -272,7 +277,7 @@ namespace sk { namespace steps
             const bool tied = found && l.nextJ == 0 && p.slide[Pattern::cell (i, wrap (l.nextK, n))].load() != 0; l.offAt = tied && l.offWant > -kNever ? kNever : l.offWant;
         }
 
-        double rate = 48000.0, pos = 0.0, inc = 0.0, stepLen = 0.25, swing = 0.0, wake = -kNever, swapAt = kNever;
+        double rate = 48000.0, pos = 0.0, inc = 0.0, stepLen = 0.25, swing = 0.0, wake = -kNever, swapAt = kNever, first = -kNever;
         std::uint32_t round = 0; Lane lane[kLanes]; bool running = false, stopping = false, wasHost = false, wasPlay = false;
     };
 

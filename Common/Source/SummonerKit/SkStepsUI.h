@@ -43,6 +43,7 @@ namespace sk { namespace steps
         ~Strip() override { stopTimer(); }
 
         void chooseKey (int note) { if (pat.note.load() == note && pat.keyChosen.load()) return; pat.note.store (note); pat.keyChosen.store (true); changed(); }
+        void choose (int slot) { if (onSlot) onSlot (slot); else pat.want (slot); }      // pattern A to D
         int row() const { return pat.voices > 0 ? juce::jlimit (0, pat.lanes() - 1, pen) : 0; }
         int cellOf (int step) const { return Pattern::cell (row(), step); }
         // the key of a preset: taken only while the player has not picked one
@@ -152,7 +153,7 @@ namespace sk { namespace steps
                 else if (c == cPlay) { if (! pat.play.load() && pat.empty() && ownPattern) { ownPattern(); dirty = true; } pat.play.store (! pat.play.load()); }
                 else if (c == cScale && pat.voices > 0) rowMenu();
                 else if (c == cScale) scaleMenu();
-                else if (c == cSlot) { const int k = slotAt (e.position.x); if (onSlot) onSlot (k); else pat.want (k); }
+                else if (c == cSlot) { const int k = slotAt (e.position.x); choose (k); }
                 else if (c == cMidi) drag = dMidi;
                 else if (c == cHost) { pat.withHost.store (! pat.withHost.load()); dirty = true; }
                 else if (c == cRate) rateMenu();

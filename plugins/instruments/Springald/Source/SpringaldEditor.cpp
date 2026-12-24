@@ -38,6 +38,8 @@ namespace
         "The parts work by hand too. Pull the strings back and let go. The red handles of the windlass are Draw, the bar of nails is Buzz, and the twisted ropes are Twist. The quivers change the chord, and the frame of the target what the bolts land in.\n\n"
         "Notes play it, up to four at a time, or one that slides (Glide). The pitch wheel bends two semitones and the mod wheel opens the filter.\n\n"
         "The row under the buttons: an envelope for each shot that you send to a dial (a second dial and its rise are under the gear), and Attack. For a wavetable of your own, choose Your own in String or drop a file on the window: a wavetable file, a single cycle, or any tone.\n\n"
+        "A pattern has up to 32 steps on every row. Right-click a step for its chance, repeats and more; A to D are four patterns; drag MIDI into your project. Right-drag a dial to let every hit move it a little by chance.\n\n"
+        "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
         "Click the chip to render the pattern as a loop, or takes of one shot, and drag them into your project: stereo, 5.1 or 7.1.";
 
     juce::String num (int i) { return juce::String (i).paddedLeft ('0', 2); }
@@ -642,6 +644,7 @@ SpringaldEditor::SpringaldEditor (SpringaldProcessor& p)
     for (int i = 0; i < kNumDials; ++i) { setting (pRandom + i); for (const auto& k : nodes) if (k->param() == kDials[i]) k->scatter = pRandom + i; }
     listChoices();
 
+    door.open (p, *this, { 18, 56, W - 36, 514 }, typed.engineForUi().pattern(), strip);
     addAndMakeVisible (chip);
     chip.files = [o = out] { std::lock_guard<std::mutex> g (o->m); return o->files; };
     chip.busy = [this] { return renderer.busy(); };
@@ -670,7 +673,7 @@ void SpringaldEditor::resized()
         stringB->setBounds (at (0, y1, 36)); chordB->setBounds (at (1, y1, 36)); landsB->setBounds (at (2, y1, 36)); cast->setBounds (at (3, y1, 36));
         envB->setBounds (at (0, y2, 28)); envAmt->setBounds (at (1, y2, 28)); envFall->setBounds (at (2, y2, 28)); attack->setBounds (at (3, y2, 28));
     }
-    chip.setBounds (W - 18 - 186, H - 76, 186, 28);
+    chip.setBounds (W - 18 - 186, H - 76, 186, 28); door.setBounds (W - 18 - 186 - 92, H - 76, 86, 28);
 }
 
 void SpringaldEditor::paint (juce::Graphics& g)

@@ -40,6 +40,8 @@ namespace
         "The hammer strikes it and the weight's swing is the note: a tuned kick, an 808, a bell or a slam. The two side magnets brake the swing (Decay). The ring magnet shoves it as it moves (Growl; tap the ring for another of its four kinds). The top magnet can hold the weight and drop it so that it lands a beat later (Fall), on stone, water, an iron plate or a drum skin (Over). Hang changes what is on the spring.\n\n"
         "The parts work by hand too. Press or slide across the stone keys, pull the hammer back and let go, tap the weight or drag it and let go, slide the magnets, raise the floor or the ring. Drag the weight up to the top magnet and it stays there until it falls. The wheel over the keys changes the octave.\n\n"
         "Notes play it, one machine or four (Voices). With one, Glide slides to a key pressed over another. Hold keeps the note alive while the key is down. Takes makes every hit a little different, always the same, or eight in turn.\n\n"
+        "A pattern has up to 32 steps on every row. Right-click a step for its chance, repeats and more; A to D are four patterns; drag MIDI into your project. Right-drag a dial to let every hit move it a little by chance.\n\n"
+        "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
         "Click the chip to render takes of this sound, then drag them into your project: stereo, 5.1 or 7.1. On a surround track the rubble and the yard come from all round, and the LFE send feeds the sub.\n\n"
         "The steps at the bottom play it as a pattern, in time with your project or from the Play button. The slider under a step is its velocity. A weight that falls lands on its step.";
 
@@ -656,6 +658,7 @@ DeadfallEditor::DeadfallEditor (DeadfallProcessor& p)
     for (int i = 0; i < kNumDials; ++i) { setting (pRandom + i); for (const auto& k : nodes) if (k->param() == kDials[i]) k->scatter = pRandom + i; }
     listChoices();
 
+    door.open (p, *this, { 18, 56, W - 36, 514 }, typed.engineForUi().pattern(), strip);
     addAndMakeVisible (chip);
     chip.files = [o = out] { std::lock_guard<std::mutex> g (o->m); return o->files; };
     chip.busy = [this] { return renderer.busy(); };
@@ -684,7 +687,7 @@ void DeadfallEditor::resized()
         hang->setBounds (at (0, y1, 36)); over->setBounds (at (1, y1, 36)); letGo->setBounds (at (2, y1, 36)); cast->setBounds (at (3, y1, 36));
         growl->setBounds (at (0, y2, 28)); fold->setBounds (at (1, y2, 28)); clip->setBounds (at (2, y2, 28)); cut->setBounds (at (3, y2, 28));
     }
-    chip.setBounds (W - 18 - 186, H - 76, 186, 28);
+    chip.setBounds (W - 18 - 186, H - 76, 186, 28); door.setBounds (W - 18 - 186 - 92, H - 76, 86, 28);
 }
 
 void DeadfallEditor::paint (juce::Graphics& g)
