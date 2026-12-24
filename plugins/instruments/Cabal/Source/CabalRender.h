@@ -87,15 +87,15 @@ namespace cnc
         void makeSet(); void stopSet(); void again (int i); bool setIsOld(); std::vector<FileItem> setFiles (bool chosenOnly) const; void useSlot (int i);
         // ---- renders
         enum Kind { note, chord, gesture, loop, stems }; struct Order { Kind kind = note; std::vector<int> keys { 60 }; double hold = 2, tail = 8; bool inTime = false; int bars = 2, velocity = 100; };
-        struct Bounce { std::vector<FileItem> files; std::vector<Picture> pics; std::shared_ptr<std::atomic<float>> progress; FlagPtr stop; bool working = false; juce::String note; } bounce, taken;      // taken: from Capture
-        void render (const Order&); void renderTaken (std::int64_t from, std::int64_t to, bool asStems); void stop (Bounce&);
+        struct Bounce { std::vector<FileItem> files; std::vector<Picture> pics; std::shared_ptr<std::atomic<float>> progress; FlagPtr stop; bool working = false; juce::String note; } bounce, taken, pass;      // taken: from Capture; pass: the flight, from its page
+        void render (const Order& o) { renderInto (o, bounce); } void renderPass(); bool passIsNew(); void renderTaken (std::int64_t from, std::int64_t to, bool asStems); void stop (Bounce&);
         void saveFiles (std::vector<FileItem>, juce::File folder, Format, std::function<void (juce::StringArray, juce::String)> done);      // on a background thread
         std::vector<int> lastKeys() const;                                                    // the keys down last, from the capture; C E G when there are none
 
     private:
         struct Job { FlagPtr stop; std::function<void (vary::Renderer&)> work; std::function<void()> done; };
         struct Worker; friend struct Worker; void add (Job&&, bool first = false); FlagPtr flag() { return std::make_shared<vary::Flag> (false); }
-        void startRoll (std::uint32_t); void bounceInto (Bounce&, vary::Sound, vary::Score, bool stems, std::function<void (vary::Clip&, juce::String&, bool&)> after, juce::String base); void addSlot (int i, bool first); vary::Setup setup() const;
+        void renderInto (const Order&, Bounce&); std::string passText, passNow; int passGen = -1; std::string passKey() const; void startRoll (std::uint32_t); void bounceInto (Bounce&, vary::Sound, vary::Score, bool stems, std::function<void (vary::Clip&, juce::String&, bool&)> after, juce::String base); void addSlot (int i, bool first); vary::Setup setup() const;
         CabalProcessor& p; juce::CriticalSection lock; std::deque<Job> jobs; std::vector<std::function<void()>> ready; std::atomic<int> open { 0 }; juce::OwnedArray<Worker> workers;
         vary::Sound rollFrom, rollLast; float rollWant = -18; bool rollKnown = false; FlagPtr rollStop, crossStop, setStop, likeStop;
         std::shared_ptr<const vary::Sound> setFrom; vary::SetPlan plan; std::string setText; int setGen = -1; bool setOld = false; double setBegan = 0;

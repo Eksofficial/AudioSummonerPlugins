@@ -165,6 +165,8 @@ Cabal is a sound design tool first. In 1.0:
   - *Shape*: Speed, Distance, Size, Wildness, Tone, for the whole flight or one layer, plus Reverse, Loop, Stop and length.
   - *Material*: Air, Deep, Cloth, Stick, Blade, Fly-by, Fire, Shimmer, Tech: one click sets up a layer with an engine and sound made for it. Or drop in your own sound.
   - *Out*: drag the finished whoosh from the waveform to the timeline; New take gives a relative with the same path.
+  - *Material and Out as built*: `Source/CabalMaterials.h` holds the nine, each a layer line in the preset text; `tests/materials_test.cpp` keeps them within 2 LU on a fly-by (about -29 LUFS with Main at 0). They go past
+    the shared filters ("To effects") and touch no other layer, path, tie or effect. Out is `Shop::renderPass` (a render of its own, `Shop::pass`); `passIsNew` compares the sound's text, the format and the tempo.
   - The older curve lanes stay in the Gesture tab for detail; a flight writes them, and they can be edited after.
 - **Small sampler** (Witness): import by drop or file picker, or record the track input in Cabal FX. Start, end, loop, fades, root key, reverse; slice by hits, equal parts or
   by hand; keys play the slices, or one slice goes to one layer. Relic and Dust import the same way. Kept small on purpose: no library browser, no stem splitting.

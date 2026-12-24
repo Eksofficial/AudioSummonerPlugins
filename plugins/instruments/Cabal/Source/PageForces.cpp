@@ -23,11 +23,11 @@ namespace cnc::ui
 
     struct Rows : Ctl
     {
-        Rows (Host& x, int g) : Ctl (x), group (g) { tip = "Drag the amount, click a name to change it. Drag a modulator from the strip onto any dial to add a row."; } int group; static inline int top = 0; int grab = -1; float a0 = 0; float kH = 33;
+        Rows (Host& x, int g) : Ctl (x), group (g) { tip = "Drag the amount, click a name to change it. A modulator dragged onto any dial adds a row."; } int group; static inline int top = 0; int grab = -1; float a0 = 0; float kH = 33;
         double sig = -1; void tick() override { double q = h.row; for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used()) q += (i + 1.37) * (h.get (pRows + i) + 211 * r.dest + 17 * r.source + 7 * r.via + (r.on ? 3 : 0)); for (int m = 0; m < 8; ++m) q += (m + 1.7) * h.get (pMacros + m); const bool s = h.sounding || isMouseButtonDown(); if (s || q != sig) repaint(); sig = s ? -1 : q; }      int seen() const { return (int) ((float) getHeight() / kH); }
         void paint (G& g) override
         {
-            const auto l = rowsIn (h, group); top = juce::jlimit (0, juce::jmax (0, (int) l.size() - seen()), top); if (l.empty()) { text (g, "Nothing here yet. Drag a modulator from the strip below onto a dial, or press Add row.", getLocalBounds().toFloat(), plex (12.5f), col (T().muted), Just::centred); return; }
+            const auto l = rowsIn (h, group); top = juce::jlimit (0, juce::jmax (0, (int) l.size() - seen()), top); if (l.empty()) { text (g, "Nothing here yet. Open Modulators at the bottom and drag one onto a dial, or press Add row.", getLocalBounds().toFloat(), plex (12.5f), col (T().muted), Just::centred); return; }
             for (int i = 0; i < seen() && top + i < (int) l.size(); ++i)
             {
                 const int n = l[(size_t) (top + i)]; const auto& r = h.st().row[(size_t) n]; const R b (0, kH * (float) i, (float) getWidth() - 10, kH - 3); const Col k = srcCol (r.source); const bool sel = n == h.row; g.setColour (col (&T() == &kLight ? T().tabClosed : T().inset, sel ? 1.0f : 0.75f)); g.fillRect (b); if (sel) { g.setColour (col (T().accent, 0.14f)); g.fillRect (b); g.setColour (col (T().accent)); g.drawRect (b, 1.2f); } g.setColour (k); g.fillRect (b.withWidth (2.4f)); const float al = r.on ? 1.0f : 0.45f, cy = b.getCentreY(); const P2 lp (16, cy); if (r.on) { halo (g, lp, 8, k, 0.6f); g.setColour (k); g.fillEllipse (R (8, 8).withCentre (lp)); } else { g.setColour (col (T().line2)); g.drawEllipse (R (8, 8).withCentre (lp), 1); }

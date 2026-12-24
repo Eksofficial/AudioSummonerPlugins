@@ -11,7 +11,7 @@ namespace cnc::ui
 
     static constexpr float kSquare = kFxBuild ? 54.0f : 60.0f;                              // of the table
     //========================================================================== the circle
-    TieCircle::TieCircle (Host& x, bool b) : Ctl (x), big (b) { tip = "Drag one spirit onto another to tie them. Drag a tag up or down to change its amount, Delete cuts the chosen tie."; setOpaque (true); setWantsKeyboardFocus (true); setTitle ("Ties"); L.owner (&h); }
+    TieCircle::TieCircle (Host& x, bool b) : Ctl (x), big (b) { tip = "Drag spirit onto spirit to tie them. On a tag: drag for its amount, Alt-click or M mutes the tie, Delete cuts it."; setOpaque (true); setWantsKeyboardFocus (true); setTitle ("Ties"); L.owner (&h); }
     static constexpr float kTurn = 6.2831853f / (float) kNodes;                             // from one spirit to the next round the ring
     P2 TieCircle::spot (int l) const { const float a = kTurn * (float) l; const P2 m = centre(); return { m.x + ringR() * std::sin (a), m.y - ringR() * std::cos (a) }; }
     bool TieCircle::shown (int t) const { const auto& q = h.st().tie[(size_t) t]; return q.used() && (! onlySel || q.from == h.layer || q.to == h.layer); }

@@ -330,6 +330,7 @@
    "title": "Flight and surround",
    "paras": [
     "On **RITES**, draw the path a sound takes round your head in one stroke. Both the shape and the speed of your hand are kept, and the sound comes closer, passes and leaves with true Doppler. Drag points to move them, double-click a line to add one or a point to delete it, and hold **Shift** to draw over an existing path. Right-click for mirroring, even speed and clearing.",
+    "Nine **materials** (Air, Deep, Cloth, Stick, Blade, Fly-by, Fire, Shimmer, Tech) turn one flying layer into a finished whoosh sound with a click; the line above them says which layer, and Undo brings the old one back. Under the dials, **Render it** makes the flight into a file (a WAV has a marker at the hit): drag the waveform or **Drag it out** to your timeline, or press **Save**. When the sound or the path changes, it asks for a new render.",
     "Your DAW decides whether Cabal is stereo, 5.1 or 7.1. Each layer has an **Angle**, a **Distance** (1 to 8 m), a **Width** and a send **To LFE** (the LFE gets only what you send). **Far is duller** softens distant layers. Open **Surround: the room** from the menu to drag layers round a plan of the speakers, with a meter on each. In stereo, pan places the layers."
    ],
    "bullets": [

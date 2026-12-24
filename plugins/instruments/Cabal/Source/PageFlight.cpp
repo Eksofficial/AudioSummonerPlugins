@@ -2,6 +2,7 @@
 // Ember where it comes nearer (the pitch rises), cool blue where it leaves. The rings are the sound waves: tight ahead of it, wide behind, which is Doppler.
 #include "CabalEditor.h"
 #include "CabalFlight.h"
+#include "CabalMaterials.h"
 
 namespace cnc::ui
 {
@@ -204,39 +205,72 @@ namespace cnc::ui
         const float x0 = 848; p.note (R (x0, 35, 100, 21), "Shapes", col (T().text), 12.5f, Just::centredLeft, 1); auto& he = p.button (R (x0 + 268, 35, 140, 21), "Hear it when drawn", [] { hearIt = ! hearIt; }); he.on = [] { return hearIt; }; he.tip = "A stroke, a shape or a new take plays at once.";
         for (int i = 0; i < 8; ++i)
         {
-            Flight sh; shapeOf (i, sh); auto& b = p.button (R (x0 + 103.0f * (float) (i % 4), 62 + 62.0f * (float) (i / 4), 99, 57), kShape[i], [put, i, S] { put ([i] (Flight& f) { shapeOf (i, f); f.on = true; }); if (hearIt) S->play(); });
+            Flight sh; shapeOf (i, sh); auto& b = p.button (R (x0 + 103.0f * (float) (i % 4), 60 + 51.0f * (float) (i / 4), 99, 47), kShape[i], [put, i, S] { put ([i] (Flight& f) { shapeOf (i, f); f.on = true; }); if (hearIt) S->play(); });
             b.tip = Str (kShape[i]) + ": takes the place of the path. Undo brings it back."; b.icon = [sh, i] (G& g, R r, Col ink)
             {
-                const R q (r.getX() + 4, r.getY() + 4, r.getWidth() - 8, 33); g.setColour (col (T().inset)); g.fillPath (tile (q, 4)); float x1 = 1, y1 = 1, lowY = 0, topY = 0; std::array<FlightXY, 61> z; for (int j = 0; j <= 60; ++j) { z[(size_t) j] = flightPath (sh.p.data(), sh.n, (float) j / 60); x1 = juce::jmax (x1, std::abs (z[(size_t) j].x)); lowY = juce::jmin (lowY, z[(size_t) j].y); topY = juce::jmax (topY, z[(size_t) j].y); } y1 = juce::jmax (3.0f, topY - lowY);
-                const float u = juce::jmin ((q.getWidth() / 2 - 8) / x1, (q.getHeight() - 9) / y1); const P2 c (q.getCentreX(), q.getCentreY() + (topY + lowY) / 2 * u); juce::Path w; for (int j = 0; j <= 60; ++j) { const P2 a (c.x + z[(size_t) j].x * u, c.y - z[(size_t) j].y * u); if (j == 0) w.startNewSubPath (a); else w.lineTo (a); } const juce::PathStrokeType thick (3.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded), thin (1.3f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded); g.setColour (col (kDark.accent, 0.22f)); g.strokePath (w, thick); g.setColour (col (kDark.accentText)); g.strokePath (w, thin); const auto e = w.getCurrentPosition(); halo (g, e, 7, col (kDark.accent), 0.8f); g.setColour (col (kDark.text)); g.fillEllipse (R (3.4f, 3.4f).withCentre (e)); g.fillEllipse (R (3, 3).withCentre (c));
-                text (g, kShape[i], r.withTrimmedTop (38).withTrimmedBottom (3), plex (11.5f, 1), ink, Just::centred);
+                const R q (r.getX() + 4, r.getY() + 4, r.getWidth() - 8, 25); g.setColour (col (T().inset)); g.fillPath (tile (q, 4)); float x1 = 1, y1 = 1, lowY = 0, topY = 0; std::array<FlightXY, 61> z; for (int j = 0; j <= 60; ++j) { z[(size_t) j] = flightPath (sh.p.data(), sh.n, (float) j / 60); x1 = juce::jmax (x1, std::abs (z[(size_t) j].x)); lowY = juce::jmin (lowY, z[(size_t) j].y); topY = juce::jmax (topY, z[(size_t) j].y); } y1 = juce::jmax (3.0f, topY - lowY);
+                const float u = juce::jmin ((q.getWidth() / 2 - 8) / x1, (q.getHeight() - 8) / y1); const P2 c (q.getCentreX(), q.getCentreY() + (topY + lowY) / 2 * u); juce::Path w; for (int j = 0; j <= 60; ++j) { const P2 a (c.x + z[(size_t) j].x * u, c.y - z[(size_t) j].y * u); if (j == 0) w.startNewSubPath (a); else w.lineTo (a); } const juce::PathStrokeType thick (3.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded), thin (1.3f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded); g.setColour (col (kDark.accent, 0.22f)); g.strokePath (w, thick); g.setColour (col (kDark.accentText)); g.strokePath (w, thin); const auto e = w.getCurrentPosition(); halo (g, e, 7, col (kDark.accent), 0.8f); g.setColour (col (kDark.text)); g.fillEllipse (R (3.4f, 3.4f).withCentre (e)); g.fillEllipse (R (3, 3).withCentre (c));
+                text (g, kShape[i], r.withTrimmedTop (29).withTrimmedBottom (2), plex (11.5f, 1), ink, Just::centred);
             };
         }
 
+        // what it is made of: one click makes one layer over. The one chosen under "One layer apart" or on Spirits when it flies, else the first that flies
+        auto to = [&h] { return materials::target (h.st(), who > 0 ? who - 1 : h.layer, [&h] (int l) { return h.engineOf (l) < kEngines; }); }; auto flies = [&h, F] (int l) { return h.engineOf (l) < kEngines && ((F().layers >> l) & 1); };
+        p.note (R (x0, 164, 90, 18), "Material", col (T().text), 12.5f, Just::centredLeft, 1); p.note (R (x0 + 90, 164, 318, 18), "", m, 11.5f, Just::centredRight).live = [&h, to, flies] { const int l = to(); return "a click makes layer " + h.nodeName (l) + " over" + (flies (l) ? "" : ", and it flies"); };
+        for (int i = 0; i < materials::kCount; ++i)
+        {
+            const bool top = i < 5; const float w = top ? 78.4f : 99.0f, step = top ? 82.4f : 103.0f; auto& b = p.button (R (x0 + step * (float) (top ? i : i - 5), top ? 185.0f : 209.0f, w, 21), materials::kAll[i].name, [&h, put, S, F, to, flies, i]
+            {
+                const int l = to(); const bool started = ! flies (l); std::vector<std::pair<int, float>> dials; h.edit ([&] (State& s) { materials::put (i, l, s, [&dials] (int c, float v) { dials.push_back ({ c, v }); }); if (started) { s.flight.layers = (std::uint8_t) (s.flight.layers | (1 << l)); s.flight.on = true; } }); for (const auto& d : dials) h.change (d.first, d.second);
+                h.look (l, h.tie); h.remake(); if (hearIt && F().n > 0) S->play(); const Str said = "Layer " + Str (l + 1) + " is now " + materials::kAll[i].name + ", " + h.layerName (l) + "." + (started ? " It flies." : "") + (F().n > 0 ? " Undo brings the old sound back." : " Draw a path or take a shape to hear it pass."); h.status = said;
+                juce::Component::SafePointer<juce::Component> root (h.root); auto* hp = &h; juce::Timer::callAfterDelay (150, [root, hp, said] { if (root != nullptr) hp->status = said; });      // the page is built again under the mouse, which would say its tip
+            });
+            b.on = [&h, to, i] { const int l = to(); const auto& s = materials::sound (i); if (h.engineOf (l) != (int) s.soft[sEngine] || h.st().get (layerS (l, sOpt)) != s.soft[sOpt]) return false; for (int d = 0; d < kDials; ++d) if (std::abs (h.get (layerP (l, d)) - s.host[(size_t) d]) > 1.0e-3f) return false; return true; };
+            b.tip = Str (materials::kAll[i].tip) + ". It takes the place of layer " + h.nodeName (to()) + "; nothing else changes.";
+        }
+
         // who flies, and who is struck by the hit
-        p.note (R (x0, 192, 120, 18), "Who flies", col (T().text), 12.5f, Just::centredLeft, 1); p.note (R (x0, 240, 120, 16), "Struck as it passes you", m, 11.5f);
+        p.note (R (x0, 233, 120, 18), "Who flies", col (T().text), 12.5f, Just::centredLeft, 1); p.note (R (x0, 275, 160, 16), "Struck as it passes you", m, 11.5f);
 #if CABAL_FX
-        tog (R (x0 + 268, 190, 140, 21), "The track flies too", &Flight::input, "The track's input travels the shared path.");
+        tog (R (x0 + 268, 230, 140, 20), "The track flies too", &Flight::input, "The track's input travels the shared path.");
 #endif
         for (int l = 0; l < kLayers; ++l)
         {
             const float x = x0 + 51.4f * (float) l; auto have = [&h, l] { return h.engineOf (l) < kEngines; }; auto bits = [&] (float y, float hh, std::uint8_t Flight::* f, const Str& s, const Str& tip) { auto& b = p.button (R (x, y, 48, hh), s, [put, f, l] { put ([f, l] (Flight& q) { q.*f = (std::uint8_t) (q.*f ^ (1 << l)); }); }); b.on = [F, f, l] { return ((F().*f) >> l) & 1; }; b.fill = slotPage (l); b.enabled = have; b.tip = tip; };
-            bits (213, 23, &Flight::layers, Str (l + 1), h.layerName (l) + " flies along."); bits (259, 21, &Flight::hitLayers, "Hit " + Str (l + 1), h.layerName (l) + " is struck in the nearest moment.");
+            bits (252, 22, &Flight::layers, Str (l + 1), h.layerName (l) + " flies along."); bits (292, 20, &Flight::hitLayers, "Hit " + Str (l + 1), h.layerName (l) + " is struck in the nearest moment.");
         }
-        juce::StringArray names { "One layer apart" }; for (int l = 0; l < kLayers; ++l) names.add (Str (l + 1) + " " + h.layerName (l)); p.menu (R (x0, 292, 200, 22), names, [] { return who; }, [&h] (int v) { who = v; h.remake(); }).tip = "A layer may start later, turned, farther out, or on a path of its own.";
+        juce::StringArray names { "One layer apart" }; for (int l = 0; l < kLayers; ++l) names.add (Str (l + 1) + " " + h.layerName (l)); p.menu (R (x0, 319, 200, 21), names, [] { return who; }, [&h] (int v) { who = v; h.remake(); }).tip = "A layer may start later, turned, farther out, or on a path of its own.";
         if (who > 0)
         {
-            const int l = who - 1; auto Y = [F, l] () -> const FlightLayer& { return F().layer[(size_t) l]; }; auto own = [&] (float x, const char* s, float FlightLayer::* f, float lo, float hi, std::function<Str (float)> fmt, const char* unit) { auto& q = p.add<Field> (R (x, 320, 132, 21), Str (s), [Y, f] { return Y().*f; }, [put, f, l] (float v) { put ([f, l, v] (Flight& z) { z.layer[(size_t) l].*f = v; }); }, lo, hi, false); q.fmt = std::move (fmt); q.read = [unit] (const Str& z, float& v) { return readValue (z, unit, v); }; };
+            const int l = who - 1; auto Y = [F, l] () -> const FlightLayer& { return F().layer[(size_t) l]; }; auto own = [&] (float x, const char* s, float FlightLayer::* f, float lo, float hi, std::function<Str (float)> fmt, const char* unit) { auto& q = p.add<Field> (R (x, 343, 132, 20), Str (s), [Y, f] { return Y().*f; }, [put, f, l] (float v) { put ([f, l, v] (Flight& z) { z.layer[(size_t) l].*f = v; }); }, lo, hi, false); q.fmt = std::move (fmt); q.read = [unit] (const Str& z, float& v) { return readValue (z, unit, v); }; };
             own (x0, "Later", &FlightLayer::time, 0, 5, [] (float v) { return Str (v, 2) + " s"; }, "s"); own (x0 + 138, "Turned", &FlightLayer::angle, -180, 180, [] (float v) { return Str (juce::roundToInt (v)) + juce::String::fromUTF8 ("\xc2\xb0"); }, ""); own (x0 + 276, "Farther", &FlightLayer::distance, 0, 20, [] (float v) { return Str (v, 1) + " m"; }, "m");
-            auto& o = p.button (R (x0 + 268, 292, 140, 22), "A path of its own", [put, l] { put ([l] (Flight& f) { auto& y = f.layer[(size_t) l]; if (y.n > 0) { y.n = 0; return; } if (f.n > 0) { const Flight c = f; Sky::ownFrom (y, c); } f.layers = (std::uint8_t) (f.layers | (1 << l)); }); }); o.on = [Y] { return Y().n > 0; }; o.enabled = [F] { return F().n > 0; }; o.tip = "Then drawing changes this layer's path only.";
+            auto& o = p.button (R (x0 + 268, 319, 140, 21), "A path of its own", [put, l] { put ([l] (Flight& f) { auto& y = f.layer[(size_t) l]; if (y.n > 0) { y.n = 0; return; } if (f.n > 0) { const Flight c = f; Sky::ownFrom (y, c); } f.layers = (std::uint8_t) (f.layers | (1 << l)); }); }); o.on = [Y] { return Y().n > 0; }; o.enabled = [F] { return F().n > 0; }; o.tip = "Then drawing changes this layer's path only.";
         }
-        else p.note (R (x0, 320, 408, 21), "Choose a layer to let it start later, turned, or on its own path.", m, 11.5f);
+        else p.note (R (x0, 343, 408, 20), "Choose a layer to let it start later, turned, or on its own path.", m, 11.5f);
 
         // the dials
-        auto dial = [&] (int i, const char* s, float Flight::* f, float lo, float hi, const char* u, int dec, float scale, const char* tip) { auto& q = p.add<Ring> (R (x0 + 136.0f * (float) (i % 3) + 18, 350 + 97.0f * (float) (i / 3), 100, 96), Str (s), [F, f, scale] { return (F().*f) * scale; }, [put, f, scale] (float v) { put ([f, v, scale] (Flight& z) { z.*f = v / scale; }); }, lo, hi, u, dec, (Flight().*f) * scale); q.rad = 25; q.tip = tip; return &q; };
+        auto dial = [&] (int i, const char* s, float Flight::* f, float lo, float hi, const char* u, int dec, float scale, const char* tip) { auto& q = p.add<Ring> (R (x0 + 136.0f * (float) (i % 3) + 18, 365 + 80.0f * (float) (i / 3), 100, 89), Str (s), [F, f, scale] { return (F().*f) * scale; }, [put, f, scale] (float v) { put ([f, v, scale] (Flight& z) { z.*f = v / scale; }); }, lo, hi, u, dec, (Flight().*f) * scale); q.rad = 21; q.tip = tip; return &q; };
         auto* sp = dial (0, "Speed", &Flight::speed, 0.25f, 4, "x", 2, 1, "Faster is shorter, and more Doppler."); sp->log = true; auto* di = dial (1, "Distance", &Flight::distance, 0.1f, 4, "x", 2, 1, "The whole path nearer or farther. Larger is also faster, so more Doppler."); di->log = true; for (auto* q : { sp, di }) q->fmt = [] (float v) { return "x " + Str (v, 2); };
         dial (2, "Size", &Flight::size, 0, 100, "%", 0, 100, "How big the thing is: a big one is wide as it passes."); dial (3, "Wildness", &Flight::wild, 0, 100, "%", 0, 100, "It does not fly quite straight."); dial (4, "Tone", &Flight::tone, -100, 100, "%", 0, 100, "Darker or brighter with the distance."); dial (5, "Hit", &Flight::hit, 0, 100, "%", 0, 100, "How hard the hit strikes the layers marked Hit.");
-        auto fact = [&] (int i, const char* s, std::function<Str()> f) { const float x = x0 + 102.0f * (float) i; p.note (R (x, 562, 102, 19), "", col (T().text), 13, Just::centred, 1).live = std::move (f); p.note (R (x, 582, 102, 15), s, m, 11.5f, Just::centred); };
+        auto fact = [&] (int i, const char* s, std::function<Str()> f) { const float x = x0 + 102.0f * (float) i; p.note (R (x, 533, 102, 16), "", col (T().text), 13, Just::centred, 1).live = std::move (f); p.note (R (x, 548, 102, 14), s, m, 11.5f, Just::centred); };
         fact (0, "nearest", [S, F] { return F().n < 1 ? Str ("-") : Str (S->facts.nearest, 1) + " m"; }); fact (1, "passes you at", [S, F] { return F().n < 1 ? Str ("-") : Str (S->facts.hitAt * S->facts.dur, 2) + " s"; }); fact (2, "fastest", [S, F] { return F().n < 1 ? Str ("-") : Str (juce::roundToInt (S->facts.fastest)) + " m/s"; }); fact (3, "Doppler, semitones", [S, F] { return F().n < 1 ? Str ("-") : show (S->facts.up, "", 1, true) + " / " + show (S->facts.down, "", 1, true); });
+
+        // out: the flight as a file, as the render sheet makes it
+        auto* w = &h.p.shop(); auto make = [&h, w, put, F] { if (F().n < 1) { h.status = "Draw a path first."; return; } if (! F().on) put ([] (Flight& f) { f.on = true; }); w->renderPass(); h.status = "Rendering the flight. It can be dragged out in a moment."; };
+        auto& give = p.add<Tile> (R (x0 + 238, 568, 100, 46), Str ("Render it"), [&h, w, make] { if (! w->passIsNew()) { if (! w->pass.working) make(); return juce::StringArray(); } Str why; const auto f = writeFiles (w->pass.files, w->format.place(), w->format, nullptr, why); h.status = why; return f; });
+        give.none = "Draw a path first."; give.ready = [F] { return F().n > 0; }; give.live = [w] { return Str (w->pass.working ? "Stop" : w->passIsNew() ? "Drag it out" : "Render it"); }; give.tip = "The flight as a file, for the timeline or a folder; a WAV has a marker at the hit. Format: menu, Render to a file.";
+        give.go = [&h, w, make] { if (w->pass.working) w->stop (w->pass); else if (! w->passIsNew()) make(); else h.status = "Drag it to the timeline or a folder. A click on the waveform plays it."; };
+        auto& sv = p.button (R (x0 + 344, 568, 64, 46), "Save", [&h, w] { auto* hp = &h; const auto at = w->format.place(); juce::Component::SafePointer<juce::Component> root (h.root); w->saveFiles (w->pass.files, at, w->format, [hp, root, at] (juce::StringArray f, Str why) { if (root != nullptr) hp->status = f.isEmpty() ? why : juce::File (f[0]).getFileName() + " is in " + at.getFullPathName() + "."; }); }); sv.enabled = [w] { return w->passIsNew(); }; sv.tip = "Writes it to the folder for renders.";
+        auto look = [F, w] { return (F().n > 0 ? 1 : 0) + (w->pass.working ? 2 : 0) + (w->pass.files.empty() ? 0 : 4) + (w->passIsNew() ? 8 : 0); }; auto seen = std::make_shared<int> (-1); auto* tl2 = &give; auto pulled = std::make_shared<bool> (false);
+        auto& wv = p.display (R (x0, 568, 232, 46), [F, w] (G& g, R r)
+        {
+            const auto& b = w->pass; auto say = [&] (const Str& t, Col c) { text (g, t, r, plex (11.5f), c, Just::centred); };
+            if (b.working) { const float f = b.progress->load(); text (g, "Rendering, " + Str (juce::roundToInt (100 * f)) + " %", r.withTrimmedBottom (12), plex (11.5f), col (kDark.text2), Just::centred); const R q (r.getX() + 30, r.getBottom() - 14, r.getWidth() - 60, 3); g.setColour (col (kDark.line2)); g.fillRect (q); g.setColour (col (kDark.accent)); g.fillRect (q.withWidth (q.getWidth() * f)); return; }
+            if (F().n < 1) { say ("no path yet", col (kDark.muted)); return; } if (b.files.empty()) { say (b.note.isNotEmpty() ? b.note : Str ("the flight as a file: click to render"), col (kDark.text2)); return; }
+            const auto& c = *b.files[0].clip; const bool ok = w->passIsNew(), on = w->isPlaying (&c); const R q = r.reduced (8, 7); drawClip (g, q, b.pics[0], col (ok ? kDark.trace : kDark.text2, ok ? 0.85f : 0.22f), on ? w->playAt() : -1); if (c.hit >= 0) { g.setColour (col (kDark.accent, ok ? 1.0f : 0.4f)); g.fillRect (R (q.getX() + q.getWidth() * (float) ((double) c.hit / (double) juce::jmax<size_t> (1, c.size())) - 0.7f, r.getY() + 3, 1.4f, r.getHeight() - 6)); }
+            if (! ok) say ("changed since: click to render again", col (kDark.text)); else { const R t (r.getX() + 4, r.getY() + 3, 42, 12); g.setColour (col (T().inset, 0.85f)); g.fillPath (tile (t, 2)); text (g, Str (c.seconds(), 2) + " s", t, mono (9.5f), col (kDark.text2), Just::centred); }
+        });
+        wv.grid = false; wv.setMouseCursor (juce::MouseCursor::DraggingHandCursor); wv.tip = "The finished flight; the bright line is the hit. Click to hear it, drag it out to use it."; wv.liveWhen = [w, look, seen] { const int now = look(); const bool news = now != *seen; *seen = now; return news || w->pass.working || (! w->pass.files.empty() && w->isPlaying (w->pass.files[0].clip.get())); };
+        wv.mouse = [w, make, tl2, pulled] (const juce::MouseEvent& e, int k2) { if (e.mods.isPopupMenu()) return; if (k2 == 0) *pulled = false; if (k2 == 1 && ! *pulled && e.getDistanceFromDragStart() > 5) { *pulled = true; tl2->drag(); tl2->going = false; } if (k2 != 2 || *pulled || w->pass.working) return; if (! w->passIsNew()) { make(); return; } const auto& c = w->pass.files[0].clip; if (w->isPlaying (c.get())) w->silence(); else w->play (c); };
     }
 }
