@@ -1,0 +1,568 @@
+{
+ "name": "Cabal",
+ "tagline": "Eight layers that drive one another, for sound design",
+ "stats": [
+  [
+   "8",
+   "layers"
+  ],
+  [
+   "11",
+   "engines"
+  ],
+  [
+   "6",
+   "kinds of tie"
+  ],
+  [
+   "160",
+   "factory presets"
+  ]
+ ],
+ "caption": "The SPIRITS page",
+ "cover": {
+  "motif": "beast",
+  "seed": 11
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Cabal is a synthesizer for sound design: creatures, whooshes, impacts, machines, weapons, magic, ambiences and interface sounds, and pads, basses and keys when you want them. A sound has up to **eight layers**. Each layer runs one of **eleven engines**, and **ties** let one layer drive another from the inside, so that one can strike, excite, vocode, bend, ring or duck the next.",
+    "Around the layers are two filters, modulators you drop straight onto dials, a drawn flight round the listener with Doppler, ten effects, and tools that turn one sound into a whole set of variations. It runs in stereo, 5.1 and 7.1, and comes with 160 factory presets and an empty one called **Plain**.",
+    "Across the top are six pages. **SPIRITS** is the voice: layers, filters and modulators. **TIES** holds the connections between layers. **CRYPT** holds the effects. **FORCES** lists the modulation and the settings for MIDI, voices, tuning and quality. **RITES** holds Flight, Gesture, chords, arpeggiator, steps and stutter. **GRIMOIRE** is for presets."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "paras": [],
+   "steps": [
+    "Copy **Cabal.vst3** into C:\\Program Files\\Common Files\\VST3 (macOS: /Library/Audio/Plug-Ins/VST3).",
+    "Rescan plugins in your DAW and put Cabal on an instrument track.",
+    "Open the preset field at the top and choose a sound, or step through them with its arrows. GRIMOIRE shows them by type and lets you search.",
+    "Play some keys, or click the keyboard at the foot of the SPIRITS page. The **Play** button at the top plays the preset's gesture.",
+    "Turn the eight **macros** (in the strip at the foot of the window). A preset can give them its own names, and each does what that sound needs. When a preset has no names of its own they are Light, Swell, Air, Closeness, Age, Grit, Drift and Depths.",
+    "**To build your own**, choose the preset **Plain**: one layer is filled with the Idol engine and the others are empty.",
+    "Double-click a layer card to choose its engine, or press **+** on an empty slot. In the engine list you can use the arrows and Enter, the keys 1 to 9, 0 and -, or Esc to close.",
+    "Shape the chosen layer in its tabs: **Source**, the engine's own tab, **Amp**, **Unison**, **Mix** and **Notes**.",
+    "Add a second layer, open **TIES**, and connect the two. An Excite tie from a hard, short layer into a ringing one is a good first try.",
+    "Open a modulator panel at the bottom and drag its tab onto a dial.",
+    "Add effects on **CRYPT**, then press **SAVE** and give the sound a name, a type and tags."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "paras": [
+    "Each note makes its own voice. Inside the voice the layers are computed in the order the ties need, so a source is always ready before its target. Ties that go round in a loop work too: one of them then hears the source a short block (32 samples) late.",
+    "On the **Mix** tab each layer chooses where it goes: **Filter 1**, **Filter 2**, straight to the **Effects**, or **Direct** to the output. Flight and surround place each layer in the space around you."
+   ],
+   "flow": [
+    "Keys, chords, arp",
+    "8 layers + ties",
+    "2 filters",
+    "10 effects",
+    "Output"
+   ]
+  },
+  {
+   "title": "Layers, engines and the mix pad",
+   "paras": [
+    "Each layer card has mute (M), solo (S) and pan. Click a card to open it, double-click it to change its engine, and drag it onto another card to swap the two (their ties and modulation go with them). Right-click offers: choose its engine, mute, hear it alone, or empty it.",
+    "Every layer has its own octave, semitone, fine tune and key follow, its own amp envelope (delay, attack, hold, decay, sustain, release, curve, velocity, and Loop and In beats), up to 8 unison voices with detune, blend and width, and on the Mix tab a level, pan, drive up to 24 dB and its route.",
+    "The **Mix pad** places the eight layers round a square and blends them with one point. It can be moved **By hand**, along a drawn **Path**, or **Follow** two modulators. Closeness, Spread, Smooth, Floor and Depth set how the blend behaves. In Path, double-click adds a point, drag moves it and right-click removes it."
+   ],
+   "table": {
+    "cols": [
+     "Engine",
+     "Kind",
+     "What it is good for"
+    ],
+    "rows": [
+     [
+      "Relic",
+      "Resynthesis",
+      "Rebuilds a sound of yours from its parts, so that you can freeze, stretch and tilt it."
+     ],
+     [
+      "Codex",
+      "Wavetable",
+      "Moving, scanning tones. Tables can be drawn or taken from a sound."
+     ],
+     [
+      "Dust",
+      "Granular",
+      "Clouds, textures and smears made of grains."
+     ],
+     [
+      "Iron",
+      "Modal (struck bodies)",
+      "Bars, plates, drums and bells in several materials, hit with mallet, stick, hammer or hand."
+     ],
+     [
+      "Strings",
+      "String",
+      "Plucked or bowed strings of gut, steel, nylon or wire."
+     ],
+     [
+      "Breath",
+      "Wind",
+      "Reed, lips or flute, with tonguing and overblowing."
+     ],
+     [
+      "Choir",
+      "Vocal",
+      "Singers that move between the vowels I, E, A, O and U, from bass to high."
+     ],
+     [
+      "Flame",
+      "FM",
+      "Four operators in eleven algorithms."
+     ],
+     [
+      "Idol",
+      "Analog",
+      "Two oscillators with sync, ring and FM."
+     ],
+     [
+      "Witness",
+      "Sampler",
+      "Your recordings on the keys, as slices or as drums."
+     ],
+     [
+      "Legion",
+      "Models",
+      "A bank of 41 synthesis models."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Legion: the models",
+   "paras": [
+    "Choose the model from the menu on the layer, or step through them with the arrows beside it. The first three dials are named after what the model does. After them come Blend, Drift, Tone, Decay, Strike, Grit, Spread, Low cut and High cut. Strike at 50 is neutral, and Decay at 20 s means no decay of its own."
+   ],
+   "table": {
+    "cols": [
+     "Group",
+     "Models"
+    ],
+    "rows": [
+     [
+      "Tonal (10)",
+      "Two shapes, Filtered saw, Folded sine, Two-tone FM, Harmonics, Wave map, Chords, String machine, Saw crowd, Comb saw"
+     ],
+     [
+      "Noise (5)",
+      "Tuned noise, Sparks, Droplets, Falling grains, Wandering wave"
+     ],
+     [
+      "Physical (8)",
+      "Plucked string, Struck body, Brass, Scrap metal, Shakers, Spring web, Tower bell, Water rods"
+     ],
+     [
+      "Drums (6)",
+      "Bass drum, Snare drum, Hi-hat, Cymbal, Hand drum, Zaps"
+     ],
+     [
+      "Voice (5)",
+      "Talker, Grain vowel, Buzz voice, Sung vowel, Pulse voice"
+     ],
+     [
+      "Digital (7)",
+      "Six-tone FM, Bent phase, Landscape, Chip, Byte music, Toy keys, Loopback"
+     ]
+    ]
+   },
+   "note": "Water rods is a ring of bronze rods on a steel bowl, played with a friction bow, a mallet and water (dials Water, Bow and Rods). Try it driven by another layer through an Excite tie with Bow at 0."
+  },
+  {
+   "title": "Ties: one layer drives another",
+   "paras": [
+    "A tie goes from one layer (the source) into another (the target). There are up to 16. Every tie has an **Amount** from -100 to 100, a **Tone** filter on what it sends, and two dials of its own.",
+    "Each tie also has an **own** setting (Own hits, Own drive, Unvoiced, Own mod, Dry or Floor, depending on the kind): how much of the target's own playing remains. At 0 with Strike or Excite, the target sounds only as far as the source drives it.",
+    "The **Signal** and **Response** tabs on the right shape what is sent: drive, envelope (attack, hold, release, velocity), level, and where the signal is picked up (before the amp, after the amp or after the filter)."
+   ],
+   "table": {
+    "cols": [
+     "Tie",
+     "What it does",
+     "Its dials",
+     "Try this"
+    ],
+    "rows": [
+     [
+      "Strike",
+      "Each hit in the source strikes the target again. A negative amount chokes the target.",
+      "Threshold, Response",
+      "A Legion bass drum striking an Iron plate."
+     ],
+     [
+      "Excite",
+      "The source's signal plays the target's body or string.",
+      "Colour, Focus",
+      "A grainy Dust layer rubbing Water rods."
+     ],
+     [
+      "Vocode",
+      "The source's sound is passed through the target's shape.",
+      "Bands, Formant",
+      "A noisy machine speaking through a Choir layer."
+     ],
+     [
+      "FM",
+      "The source moves the target's pitch at audio rate.",
+      "Range, Key track",
+      "An Idol layer tearing a String."
+     ],
+     [
+      "Ring",
+      "The source multiplies the target, for metallic and broken tones.",
+      "Bias, Rectify",
+      "A low Flame layer over a wind for a robot breath."
+     ],
+     [
+      "Duck",
+      "The target gets quieter while the source sounds.",
+      "Threshold, Slope",
+      "An impact ducking the ambience under it."
+     ]
+    ]
+   },
+   "note": "Every engine can be the target of every tie. Excite works inside Iron, Strings, Breath, Choir and Legion's Plucked string, Struck body and Water rods; other engines use a ringing body tuned to the note.",
+   "bullets": [
+    "**Circle** view: double-click a layer to choose its engine; drag a tie's tag up or down for the amount; double-click the tie to reset it; Alt-click to mute it.",
+    "With the circle selected: left and right choose a tie, up and down change the amount (Shift for fine), M mutes it, Delete cuts it.",
+    "Right-click a tie to change its kind, mute it, turn it round or remove it.",
+    "**Grid**: click a square to make a tie, drag to set the amount.",
+    "**Patterns**: ready layouts (Chain, Full circle, One to all, All to one, Pairs, Two chains, Mirror, Tree); choose Replace or Add, then Apply."
+   ]
+  },
+  {
+   "title": "Filters and Analog",
+   "paras": [
+    "Each voice has two filters. Filter 1 starts on and Filter 2 off. Route them in **Series**, **Parallel** or **Left, right**, set the balance, and turn **Match level** on to compare types fairly. Drag in the response picture for cutoff and resonance. Under it are Cutoff, Reso, Drive (to 24 dB), Character (named after the type), Mix, Pan, Level and key follow.",
+    "The **Analog** knob at the top makes the voices differ from each other, and from themselves a moment later, as in an old polysynth: small wandering differences in pitch, cutoff, resonance, envelope times and level, with a soft saturation on each layer. At 0 % nothing is changed."
+   ],
+   "table": {
+    "cols": [
+     "Family",
+     "Types"
+    ],
+    "rows": [
+     [
+      "Ladder",
+      "low-pass 24, low-pass 12, band-pass, high-pass"
+     ],
+     [
+      "OTA",
+      "low-pass 24, low-pass 12, band-pass, high-pass"
+     ],
+     [
+      "State",
+      "low-pass, high-pass, notch, low to high"
+     ],
+     [
+      "Comb and bodies",
+      "Comb plus, Comb minus, Struck body, Pipe"
+     ],
+     [
+      "Vowels and voices",
+      "Vowel Ah to Oh, Vowel Ee to Oo, Whisper, Growl"
+     ],
+     [
+      "Special",
+      "Phaser 4, Phaser 8, Crushed ladder, Telephone, Frequency shifter"
+     ]
+    ]
+   },
+   "note": "With the Frequency shifter the Cutoff dial becomes Shift, and the fourth dial sets the direction: down, both or up."
+  },
+  {
+   "title": "Modulation: drag and drop",
+   "paras": [
+    "To make something move, **drag a modulator onto the control**. A source is a modulator tab (Env, LFO, Steps, Random) or one of the small cells in the **Modulators** strip (velocity, key, pressure, slide, mod wheel, envelopes, LFOs, randoms, steps, layer levels, gesture lanes and Flight's angle, distance, speed and closeness). Drop it on a dial, a slider or a tie."
+   ],
+   "bullets": [
+    "A new connection is **+35 %**. Hold **Alt** as you drop to make it move the other way (-35 %).",
+    "Hold the drag for about half a second over a **tab or page name** to open it, then drop there.",
+    "**Alt-drag a dial** to set the depth of the modulator you used last.",
+    "**Right-click a dial**: under *Moved by* you can set the amount or choose **Remove**. *Move it with* connects a source without dragging, including the macros.",
+    "Hover a dial to read what moves it in the status line at the bottom."
+   ],
+   "note": "Not every control can be modulated. If a drop is refused, the status line says so. Envelope and LFO curves can be drawn: double-click adds or removes a point, drag a line to bend it, right-click clears. Click a panel's title line or arrow to open its dials.",
+   "table": {
+    "cols": [
+     "Source",
+     "What you get"
+    ],
+    "rows": [
+     [
+      "Env 1–4",
+      "Env 1 is each layer's own amp envelope. Env 2 to 4 are free envelopes with delay, attack, hold, decay, sustain, release, curve and velocity."
+     ],
+     [
+      "LFO 1–6",
+      "Drawn, sine, triangle, saw or square, 0.01 to 50 Hz or in beats; Free, Retrig or Once; per note or shared."
+     ],
+     [
+      "Random 1–2",
+      "Stepped random values with their own seed."
+     ],
+     [
+      "Steps 1–2",
+      "Step sequences of 1 to 64 steps, edited on RITES."
+     ],
+     [
+      "Played",
+      "Velocity, key, pressure, slide and mod wheel."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The matrix (FORCES)",
+   "paras": [
+    "You never need it, but **FORCES** shows every connection as a list and as a grid: source, a second source that scales it (**via**), amount, target and what it is doing now. Each row has a curve, smoothing (rise and fall), and one-way or both-ways movement. There are 64 rows.",
+    "The same page holds **MIDI learn** (up to 32 controllers), **MPE** zones and their curves, voices (1 to 32; Poly, Mono or Legato; glide; bend), tuning (A from 400 to 480 Hz) and quality."
+   ]
+  },
+  {
+   "title": "Flight and surround",
+   "paras": [
+    "On **RITES**, draw the path a sound takes round your head in one stroke. Both the shape and the speed of your hand are kept, and the sound comes closer, passes and leaves with true Doppler. Drag points to move them, double-click a line to add one or a point to delete it, and hold **Shift** to draw over an existing path. Right-click for mirroring, even speed and clearing.",
+    "Your DAW decides whether Cabal is stereo, 5.1 or 7.1. Each layer has an **Angle**, a **Distance** (1 to 8 m), a **Width** and a send **To LFE** (the LFE gets only what you send). **Far is duller** softens distant layers. Open **Surround: the room** from the menu to drag layers round a plan of the speakers, with a meter on each. In stereo, pan places the layers."
+   ],
+   "bullets": [
+    "Ready shapes: Fly-by, Swoop, Circle, Spiral in, Figure eight, Zigzag, Boomerang, Incoming.",
+    "**Length** 0.05 to 60 s, Loop, Backwards, Keys start it, Starts with host, New take.",
+    "Choose which layers fly. **One layer apart** can send each layer later, turned, farther out or on a path of its own.",
+    "**Struck as it passes you** strikes chosen layers at the closest point; drag the bright line on the time strip to move the hit.",
+    "Speed, Distance, Size, Wildness, Tone and Hit shape the pass. In a rendered WAV the hit is marked with a cue point named Hit.",
+    "The orange of the path means the sound is coming nearer (pitch up), blue means it is leaving."
+   ]
+  },
+  {
+   "title": "Gesture, chords, arpeggiator, steps and stutter",
+   "paras": [],
+   "table": {
+    "cols": [
+     "Tool",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Gesture",
+      "A drawn performance from 0.05 to 60 s: a pitch curve, a level curve and four lanes you can send to any control. Once, Loop or Hold end; keys or the host can start it; the Play button at the top plays it."
+     ],
+     [
+      "Chords",
+      "One key plays a chord in the key and mode you choose (Triad to Thirteenth, Sus 2, Sus 4 or your own), with voicing and strum."
+     ],
+     [
+      "Arp",
+      "Patterns A to H, up to 64 steps, lanes for note, octave, velocity, length, chance, slide and layer. Latch, chaining, swing, and **Drag as MIDI** to take four bars into your DAW. Notes can go to all layers, be split, rotate or be picked at random."
+     ],
+     [
+      "Steps 1 and 2",
+      "Sequencers that are modulation sources: value, chance, length and slide per step."
+     ],
+     [
+      "Stutter",
+      "Lanes for Repeat, Reverse, Tape stop, Freeze and Silence over 1 to 4 bars, started by a key or left always on. Drag to make a block, click to remove it."
+     ]
+    ]
+   },
+   "note": "The strip at the foot of SPIRITS also gives quick access to the keyboard, chords, arp, stutter and voicing."
+  },
+  {
+   "title": "Effects (CRYPT)",
+   "paras": [
+    "Ten effects sit in three lanes: **Main**, **Send A** and **Send B**. In the chain picture at the top, click a box to open it, click its lamp to switch it on or off, click its right end to hear it alone, and drag a box to reorder it or move it to another lane. **Bypass all** turns the whole chain off. Sends and returns, and the final **Mix** and **Output**, are at the top right."
+   ],
+   "table": {
+    "cols": [
+     "Effect",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Drive",
+      "Tape, Tube, Transformer, Soft clip, Hard clip, Diode, Fold, Rectify, Fuzz or Crush, with matched level."
+     ],
+     [
+      "Chorus",
+      "Ensemble, flanger or comb."
+     ],
+     [
+      "Transient",
+      "More or less attack and sustain, over the full range, lows, mids or highs."
+     ],
+     [
+      "EQ",
+      "Eight bands, with left-right, middle or side, and an analyser."
+     ],
+     [
+      "Compressor",
+      "Keyed by itself or by any layer."
+     ],
+     [
+      "Tape stop",
+      "By button, by key or every 1, 2 or 4 bars."
+     ],
+     [
+      "Delay",
+      "Four lines, synced or in milliseconds, ping-pong, ducking and waver; clean, tape, dark or crushed."
+     ],
+     [
+      "Grain",
+      "Grains from the last seconds, with octaves, reverse and freeze."
+     ],
+     [
+      "Afterimage",
+      "Holds and smears the tones of the sound into a spectral tail."
+     ],
+     [
+      "Reverb",
+      "Hall, room, plate, cave or spring, 2 to 80 m, up to 30 s."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "GRIMOIRE: presets, new sounds and variations",
+   "paras": [
+    "The left column lists the types (Impacts, Whooshes, Creatures, Machines, Weapons, Magic, Ambiences, Interface, Risers and falls, Textures, Drones, Pads, Basses, Keys and plucks). **Find by name** searches names, tags and authors. **All presets**, **Factory** and **Yours** filter the list.",
+    "Under **Variations** you turn one sound into many takes, for a game or a film: **How many** (1 to 64), **How far**, the key and how long it is held. You can also vary time, pitch and gesture, and lock parts. The same **New seed** number gives the same set.",
+    "Click a take to hear it, its corner to roll it again, Shift-click to choose several, and right-click to use one as your sound. Drag takes out, or use **Drag all** or **Save to a folder**: they are 24-bit WAV files, numbered after the preset, at matched loudness with silence cut and short fades."
+   ],
+   "bullets": [
+    "**Similar** lists the presets most like the sound you have now. Click one to load it; Undo brings yours back.",
+    "**Cross** breeds the current sound (A) with a preset (B). Set how much comes from A, choose From A, Mix or From B for engines, ties, filters, effects, modulators and macros, and pick one of four children or make four more.",
+    "**Randomise** rolls a new sound, from a close relative to something new (**How far**). Lock whole parts, or single controls by right-clicking them. It never touches output level, tuning or MIDI, throws away silent or far too loud rolls, and keeps the last six.",
+    "**Save** takes a name, type, tags and author. Rename and delete your own sounds there."
+   ]
+  },
+  {
+   "title": "Rendering and recording out",
+   "paras": [],
+   "table": {
+    "cols": [
+     "Where",
+     "What you get"
+    ],
+    "rows": [
+     [
+      "Menu, Render to a file",
+      "A Note, Chord, Gesture, Loop, the Stems or a File, as WAV, AIFF or FLAC, 44.1 to 96 kHz, 16, 24 or 32-bit float (WAV only), mono, stereo or 7.1, as it is or peak at -1 dB. Drag it out or save it. The default folder is Documents/Cabal/Renders, and nothing is overwritten."
+     ],
+     [
+      "Menu, Capture",
+      "The last ten minutes of playing are always kept. Choose a stretch or a take, then drag out MIDI, audio or stems."
+     ],
+     [
+      "Arp, Drag as MIDI",
+      "The arpeggiator pattern as four bars of MIDI."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Your own sounds, and saving",
+   "paras": [
+    "No recordings come with Cabal: Relic, Codex, Dust and Witness wait for yours. Drop an audio file (WAV, AIFF or FLAC, for example) on a layer card or anywhere on the SPIRITS page, or click the engine's picture and choose one. Right-click the picture to replace or remove it. A file is read up to its first five minutes.",
+    "Until a sound is loaded, Relic, Dust and Witness play a plain test tone and say *Drop a sound here*. In Witness you can use Keys, Slices or Drums. Slices start at key C2 (MIDI note 36) and can be cut at each hit, into equal parts, or by hand: double-click the picture to add or remove one and drag to move it.",
+    "Your DAW project keeps the whole sound. Save it as a preset with **SAVE**; Cabal and Cabal FX share the same preset folder and open each other's sounds. **Ctrl+C** copies the whole sound as text and **Ctrl+V** pastes it, which is handy for sending one to someone. The **A/B** button holds two versions of the sound.",
+    "Loaded recordings are stored inside the project or preset as FLAC, so it can move to another computer. Very long ones (more than 24 MB per sound, 96 MB in a project or 16 MB in a preset, once compressed) are kept only as a link to the file: keep that file where it is."
+   ]
+  },
+  {
+   "title": "Keeping the processor happy",
+   "paras": [],
+   "bullets": [
+    "Watch the CPU figure at the bottom right and the Voices readout at the top.",
+    "Lower **Voices** (default 16) and unison first: both multiply the work.",
+    "On FORCES, Quality: set the live quality and filter quality to Draft or Normal while writing, and keep Best for rendering.",
+    "**Stop silent layers** saves work. **Most partials** limits Relic, and **CPU limit** (default 75 %) makes Cabal ease off when it is near the edge.",
+    "Freeze or render busy tracks, especially at high sample rates."
+   ]
+  },
+  {
+   "title": "Shortcuts and gestures",
+   "paras": [],
+   "table": {
+    "cols": [
+     "Action",
+     "How"
+    ],
+    "rows": [
+     [
+      "Undo, redo",
+      "Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y"
+     ],
+     [
+      "Copy, paste the whole sound",
+      "Ctrl/Cmd+C, Ctrl/Cmd+V"
+     ],
+     [
+      "Close a panel or the engine list",
+      "Esc"
+     ],
+     [
+      "Change a dial",
+      "Drag up or down (or right), mouse wheel, arrow keys; Shift for fine"
+     ],
+     [
+      "Type a value",
+      "Click the number, then Enter"
+     ],
+     [
+      "Reset a dial",
+      "Double-click, or Delete or Backspace"
+     ],
+     [
+      "Dial menu",
+      "Right-click: default, type, copy and paste value, MIDI learn, lock while randomising, host menu"
+     ],
+     [
+      "Modulate",
+      "Drag a modulator onto a control; Alt at the drop for the other direction"
+     ],
+     [
+      "Modulation depth",
+      "Alt-drag the dial"
+     ],
+     [
+      "Window",
+      "Menu, Window size: 75 to 200 %; Light theme"
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Credits and licences",
+   "paras": [
+    "The **Legion** engine is built on code published under the MIT licence, ported and changed for Cabal. Our thanks to the people who wrote it: **Emilie Gillet** (also written Olivier Gillet in two older notices), **Lyle Mills**, **Rubato Audio**, **Perry R. Cook** and **Gary P. Scavone** (the Synthesis ToolKit, STK: shakers and brass) and **Tim Churches** (bytebeat). The Water rods model is our own.",
+    "The window uses IBM Plex Sans Condensed, IBM Plex Mono, IM Fell English SC and Spectral, all under the SIL Open Font License.",
+    "Copyright (c) Emilie Gillet (also Olivier Gillet) 2012–2021; Lyle Mills 2026; Rubato Audio 2026; Perry R. Cook and Gary P. Scavone 1995–2023; Tim Churches 2015.",
+    "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:",
+    "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.",
+    "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Cabal is a layered synthesizer for sound design: up to eight layers, eleven engines and ties that let one layer drive another, with filters, drag-and-drop modulation, a drawn flight round the listener, ten effects and variation sets. Stereo, 5.1 and 7.1.",
+  "install": [
+   "Copy Cabal.vst3 into C:\\Program Files\\Common Files\\VST3 (macOS: /Library/Audio/Plug-Ins/VST3).",
+   "Rescan plugins in your DAW and put Cabal on an instrument track."
+  ],
+  "quickstart": [
+   "Choose a preset and play.",
+   "Turn the macros.",
+   "Drag a modulator onto a dial to make it move."
+  ],
+  "notes": [
+   "No recordings are included: Relic, Codex, Dust and Witness use your own."
+  ]
+ }
+}

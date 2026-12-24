@@ -1,0 +1,144 @@
+{
+ "name": "Cabal FX",
+ "tagline": "Your track becomes the ninth layer",
+ "stats": [
+  [
+   "9th",
+   "layer: your track"
+  ],
+  [
+   "8",
+   "synth layers"
+  ],
+  [
+   "6",
+   "kinds of tie"
+  ],
+  [
+   "7.1",
+   "stereo to surround"
+  ]
+ ],
+ "caption": "Cabal FX",
+ "cover": {
+  "motif": "beast",
+  "seed": 23
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Cabal FX is Cabal as an effect for an audio track. The track becomes a ninth layer, **Input**, that can drive the eight synth layers, be driven by them, strike notes, fly round you and be recorded into a layer. MIDI is optional. It runs in stereo, 5.1 and 7.1, and shares presets and projects with Cabal.",
+    "Everything about layers, engines, ties, filters, modulation, Flight, effects and GRIMOIRE works as in Cabal: the Cabal manual covers them. This one covers what is different."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "paras": [],
+   "steps": [
+    "Copy **CabalFX.vst3** into C:\\Program Files\\Common Files\\VST3 (macOS: /Library/Audio/Plug-Ins/VST3).",
+    "Rescan, and put Cabal FX on an audio track that has sound.",
+    "Click the **Input** card on SPIRITS. With its lamp on you hear the track.",
+    "To let the track play the synth, open the **Trigger** tab, turn on **Strike notes** and set the **Threshold** on the picture.",
+    "Or open **TIES** and tie Input into a layer (or a layer into Input)."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "paras": [
+    "With Input at 0 dB, centred, not filtered and not tied, the dry track passes through bit for bit. Input joins after the gesture gate, stutter and effects, so of the master stages only Main and the limiter act on it, unless you send it to the filters."
+   ],
+   "flow": [
+    "Your track",
+    "Input layer",
+    "Ties and layers",
+    "Filters and effects",
+    "Output"
+   ]
+  },
+  {
+   "title": "The Input layer",
+   "paras": [],
+   "table": {
+    "cols": [
+     "Tab",
+     "What is on it"
+    ],
+    "rows": [
+     [
+      "Input",
+      "Level (-60 to 12 dB), Pan, To filters, Angle, Distance, Width and Mix. The lamp decides whether the track is heard; ties from it keep working when it is off."
+     ],
+     [
+      "Trigger",
+      "Strike notes: each hit plays a note on every layer that takes notes. Choose **Set note** (about 1.5 ms) or **Pitch heard** (16 to 45 ms to be sure of the note). Threshold, Hold (5 to 4000 ms), Velocity and Note."
+     ],
+     [
+      "Record",
+      "Turns what the track just played into a layer's own sound."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Ties with the track",
+   "paras": [
+    "Any of the six ties can run from Input into a layer or from a layer into Input. A vocode or excite from your track into a synth layer, or a duck from a synth impact onto the track, are good places to start. A tie **from** Input hears it one short block (32 samples) late; a tie **into** Input is on time. A tie that picks up before the amp hears the raw track."
+   ]
+  },
+  {
+   "title": "Recording into a layer",
+   "paras": [
+    "The last half minute of the track is always kept. On the **Record** tab choose the layer number and what it **Becomes** (Relic, Dust, Witness or Codex), then **Keep the last** 1, 2, 5 or 10 seconds. Or press **Record a take** and then **Stop, and use it**.",
+    "The take is written as a WAV file into Documents/Cabal/Takes and loaded into the layer."
+   ]
+  },
+  {
+   "title": "The track in Flight",
+   "paras": [
+    "On RITES, Flight, turn on **The track flies too** and your audio follows the drawn path round the listener with its distance and Doppler, along with the layers."
+   ]
+  },
+  {
+   "title": "Playing it with MIDI",
+   "paras": [
+    "You can send MIDI to Cabal FX from another track in your DAW and play its layers as in the instrument. You do not have to: Strike notes and the ties work from the audio alone."
+   ]
+  },
+  {
+   "title": "Keeping the processor happy",
+   "paras": [],
+   "bullets": [
+    "Lower Voices and unison first.",
+    "Use Draft or Normal quality while writing and Best when rendering.",
+    "Watch the CPU figure at the bottom right."
+   ]
+  },
+  {
+   "title": "Credits and licences",
+   "paras": [
+    "The **Legion** engine is built on code published under the MIT licence, ported and changed for Cabal. Our thanks to the people who wrote it: **Emilie Gillet** (also written Olivier Gillet in two older notices), **Lyle Mills**, **Rubato Audio**, **Perry R. Cook** and **Gary P. Scavone** (the Synthesis ToolKit, STK: shakers and brass) and **Tim Churches** (bytebeat). The Water rods model is our own.",
+    "The window uses IBM Plex Sans Condensed, IBM Plex Mono, IM Fell English SC and Spectral, all under the SIL Open Font License.",
+    "Copyright (c) Emilie Gillet (also Olivier Gillet) 2012–2021; Lyle Mills 2026; Rubato Audio 2026; Perry R. Cook and Gary P. Scavone 1995–2023; Tim Churches 2015.",
+    "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:",
+    "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.",
+    "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Cabal FX is Cabal as an effect: your track becomes a ninth layer that drives eight synth layers, is driven by them, plays notes from its hits and can be recorded into them. Stereo, 5.1 and 7.1.",
+  "install": [
+   "Copy CabalFX.vst3 into C:\\Program Files\\Common Files\\VST3 (macOS: /Library/Audio/Plug-Ins/VST3).",
+   "Rescan plugins in your DAW and put Cabal FX on an audio track."
+  ],
+  "quickstart": [
+   "Open the Input card and turn on Strike notes.",
+   "Tie Input into a layer on the TIES page."
+  ],
+  "notes": [
+   "MIDI is optional.",
+   "Presets are shared with Cabal."
+  ]
+ }
+}
