@@ -1,0 +1,24 @@
+#pragma once
+// Conclave: the window. 1280 x 820 at 100 %, 75 to 200 %.
+#include "ConclaveLook.h"
+namespace cnc::ui
+{
+    struct Window : juce::Component, private juce::Timer
+    {
+        explicit Window (ConclaveProcessor&);
+        ~Window() override;
+        void paint (G&) override; void paintOverChildren (G&) override;
+        void go (int page); void tick();
+        void mouseUp (const juce::MouseEvent&) override;
+        Host h; std::array<std::unique_ptr<Page>, 6> page; std::unique_ptr<Page> head; std::unique_ptr<juce::Component> picker;
+        static constexpr int kW = 1280, kH = 820;
+    private:
+        void timerCallback() override { tick(); }
+        int quietTicks = 0; Str lastStatus; std::array<float, 8> met {}; std::array<int, 6> readout {}; bool alarm = false;
+    };
+    struct Editor : juce::AudioProcessorEditor
+    {
+        explicit Editor (ConclaveProcessor&); void resized() override; Window& inner() { return *w; }
+    private: ConclaveProcessor& pr; std::unique_ptr<Window> w; bool ready = false;
+    };
+}
