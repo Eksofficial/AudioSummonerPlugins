@@ -112,8 +112,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.0.0 |
-| | | CabalFX | 1.0.0 |
+| | | Cabal | 1.0.1 |
+| | | CabalFX | 1.0.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
 | | | Effigy | 0.3.1 |
@@ -134,6 +134,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Cabal 1.0.1 and Cabal FX 1.0.1 (2026-12-24): the Windows compiler accepts them
+- Five places were written in a way that Microsoft's compiler refuses (template tables declared twice, names looked up inside lambdas, an array reference). Nothing changes in the sound or the window.
 
 ### Cabal 1.0.0 and Cabal FX 1.0.0 (2026-12-24): new plugins, a layered synth for sound design
 - Eight layers, each with one of eleven engines: Codex, Relic, Dust, Iron, Strings, Breath, Choir, Flame, Idol, Witness (your own recordings, with slicing) and Legion with 41 models (a waterphone among them).

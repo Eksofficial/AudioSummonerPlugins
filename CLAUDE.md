@@ -45,7 +45,7 @@ Tune from my listening notes:
 - **Rooms** (Masonry, Hollow, Atlas): materials, After Masonry's amount, the surface tone, Coupling, the drier object scenes. Atlas CPU at 96 kHz: `docs/ATLAS_CPU_HANDOFF.md`. After Masonry does not read Masonry's Mix, Exaggerate or Reflect.
 - **Pillars** (Anvil, Chantry, Nimbus, Prism, Chisel, Vane) and **Pillars II** (Fray, Temper, Thud, Vault, Warden): the 2026-12-22 audits, Distance, shimmer level, the auto keys.
 - **Instruments** (Ashes, Caltrop, Carrion, Deadfall, Forged, Gurdy, Pestilence, Springald, Testudo): levels and presets; Testudo's bronze; Deadfall's, Caltrop's, Springald's and Testudo's drawing speed on Windows; Ashes' Likeness default; Carrion's five bodies.
-- **Cabal, Cabal FX** 1.0.0 (`docs/CABAL.md`): Fire, Cloth, Tech and Deep in Flight, dragging out into a DAW, the analog feel of the presets, CPU with many notes on your machine. 1.1 list: `docs/cabal/HANDOFF.md`.
+- **Cabal, Cabal FX** 1.0.1 (`docs/CABAL.md`): Fire, Cloth, Tech and Deep in Flight, dragging out into a DAW, the analog feel of the presets, CPU with many notes on your machine. 1.1 list: `docs/cabal/HANDOFF.md`.
 - **Gradient** 0.1.1 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
 - **Afterimage** (Ashes 0.7.0, Ashes FX; `docs/ASHES.md`): Loss, Smear, levels; its worst settings with 6 notes on Play overrun at 96 kHz.
 - **Hailstone** 0.1.1 (`docs/HAILSTONE.md`): preset levels, Shatter, the surfaces and Terrain's feel; echoes are mono inside.

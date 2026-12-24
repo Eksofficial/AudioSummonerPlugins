@@ -697,7 +697,7 @@ namespace cnc
                     const float a = y[2 * pair], b = y[2 * pair + 1];
                     if (stereo)
                     {
-                        const float m = 0.5f * (a + b), sd = 0.5f * (a - b) * (was.side + (p.side - was.side) * t); auto& o = pair == 0 ? buf : dir;
+                        const float m = 0.5f * (a + b), sd = 0.5f * (a - b) * (was.side + (p.side - was.side) * t); float (*const o)[kBlock] = pair == 0 ? buf : dir;
                         o[0][i] += (m + sd) * (was.gl + (p.gl - was.gl) * t); o[1][i] += (m - sd) * (was.gr + (p.gr - was.gr) * t);
                     }
                     else
