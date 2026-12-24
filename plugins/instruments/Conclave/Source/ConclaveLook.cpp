@@ -74,7 +74,7 @@ namespace cnc::ui
         static const juce::Typeface::Ptr f = juce::Typeface::createSystemTypefaceFor (GrimoireFonts::SpectralMedium_ttf, (size_t) GrimoireFonts::SpectralMedium_ttfSize);
         return juce::Font (juce::FontOptions (f).withPointHeight (px));
     }
-    juce::Font named (const Str& s, float room, float px) { auto f = fell (px).withExtraKerningFactor (0.05f); while (px > 9.5f && juce::GlyphArrangement::getStringWidth (f, s) > room - 2) { px -= 0.25f; f = fell (px).withExtraKerningFactor (0.02f); } return f; }      // the old-style lettering of a control's name, as large as fits
+    juce::Font named (const Str& s, float room, float px) { auto f = fell (px).withExtraKerningFactor (0.05f); while (px > 8.5f && juce::GlyphArrangement::getStringWidth (f, s) > room - 2) { px -= 0.25f; f = fell (px).withExtraKerningFactor (0.02f); } return f; }      // the old-style lettering of a control's name, as large as fits
     //========================================================================== drawing
     void (*textCheck) (const char*, const Str&, float, float) = nullptr;
     bool (*textHook) (G&, const Str&, R, const juce::Font&, Col, Just) = nullptr;
@@ -103,7 +103,9 @@ namespace cnc::ui
         cr = juce::jmin (cr, r.getHeight() * 0.5f); if (day()) { g.setColour (c); g.fillRoundedRectangle (r, cr); return; }
         g.setColour (c.withAlpha (0.20f)); g.fillRoundedRectangle (r, cr); g.setColour (c.withAlpha (0.90f)); g.drawRoundedRectangle (r.reduced (0.5f), cr, 1.2f);
     }
-    Col litCol (Col fill) { return fill == col (T().sel) ? col (T().accent) : fill; }
+    static bool plain (Col c) { return c.isTransparent() || c.getSaturation() < 0.15f || (day() && c.getPerceivedBrightness() < 0.2f); }      // a neutral: the accent stands in for it
+    Col tabCol (const Panel& p, int i) { if (! juce::isPositiveAndBelow (i, (int) p.tabs.size())) return col (T().accent); const auto& t = p.tabs[(size_t) i]; const Col c = t.source > 0 ? srcCol (t.source) : t.colour; return plain (c) ? col (T().accent) : c; }
+    Col litCol (Col fill, const juce::Component* in) { if (fill != col (T().sel)) return fill; const auto* p = in != nullptr ? in->findParentComponentOfClass<Panel>() : nullptr; return p != nullptr ? tabCol (*p, p->cur) : col (T().accent); }      // a chosen thing takes the colour of the section it is in
     Col litInk (Col c) { return day() ? inkOn (c) : col (T().text); }
     void cap (G& g, P2 c, float q, int, float strength) { g.setColour (col (T().panel, strength)); g.fillEllipse (R (2 * q, 2 * q).withCentre (c)); g.setColour (col (T().line2, strength)); g.drawEllipse (R (2 * q, 2 * q).withCentre (c), 1.2f); }
     void corners (G& g, R r, float c, Col k) { face (g, r, Face::glass, c, {}, k); }
@@ -387,7 +389,7 @@ namespace cnc::ui
     void Knob::paint (G& g)                                                                 // the family's sigil dial: a ring, its value lit along it with a bright point, the number in the middle; modulators ring it outside
     {
         const P2 m = mid(); const bool ok = alive(), busy = ok && (dragging || h.touched == c), in = inside(); g.setOpacity (1); const float al = ok ? 1.0f : dimmed(), n = dragging || h.beat - h.glideAt[(size_t) c] > 3 ? norm() : h.glide[(size_t) c], q = in ? rad + 3 : rad - 1; const Theme& t = T(); const bool dark = &t == &kDark;
-        const Col k0 = busy ? col (t.accent) : colour.getSaturation() < 0.15f || colour.isTransparent() ? col (t.accent) : colour, k = k0.withMultipliedAlpha (al); const float wd = juce::jlimit (1.5f, 2.4f, rad * 0.09f), z = twoSided() ? zero() : 0.0f;
+        const Col k0 = busy ? col (t.accent) : plain (colour) ? col (t.accent) : colour, k = k0.withMultipliedAlpha (al); const float wd = juce::jlimit (1.5f, 2.4f, rad * 0.09f), z = twoSided() ? zero() : 0.0f;
         g.setColour (col (dark ? t.tabClosed : t.card, 0.9f * al)); g.fillEllipse (R (2 * q + 2, 2 * q + 2).withCentre (m)); if (dark && ok) halo (g, m, q * 1.5f, k, hot || busy ? 0.26f : 0.13f);
         int mods = 0; for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c && r.on) ++mods;
         arc (g, m, q, 0, 1, wd * 0.8f, col (dark ? t.line : t.line2, dark ? al : 0.7f * al)); if (in && mods == 0) for (int i = 0; i <= 6; ++i) { const float a = (float) i / 6; g.setColour (col (t.line2, 0.8f * al)); g.drawLine ({ onRing (m, q + 3.6f, a), onRing (m, q + 6, a) }, 1.0f); }
@@ -401,9 +403,9 @@ namespace cnc::ui
         if (key && hasKeyboardFocus (false)) { g.setColour (col (t.value)); g.drawEllipse (R (2 * q + 11, 2 * q + 11).withCentre (m), 1.2f); }
         if (h.learnt (c) == -1) { g.setColour (col (t.solo)); g.drawEllipse (R (2 * q + 15, 2 * q + 15).withCentre (m), 1.6f); }      // waiting for a controller
         const Just j = side ? Just::centredLeft : Just::centred; const Col name = busy ? col (t.accentText) : col (hot ? t.text : t.text2, al), num = busy ? col (t.accentText) : col (t.text, al);
-        if (side) text (g, label, valueArea().translated (0, -16), plex (12, 1), name, j); else text (g, label, R (0, in ? 2 * rad + 29 : 8 + 2 * rad + 6, (float) getWidth(), 15), named (label, (float) getWidth()), name, j);
+        if (side) text (g, label, valueArea().translated (0, -16), plex (12, 1), name, j); else text (g, label.toUpperCase(), R (0, in ? 2 * rad + 29 : 8 + 2 * rad + 6, (float) getWidth(), 15), named (label.toUpperCase(), (float) getWidth(), 11.5f), name, j);
         if (box != nullptr || label.isEmpty()) return; if (! in) { text (g, shown(), valueArea(), mono (11), num, j); return; }
-        const auto v = shown(); float px = 11.5f; const float room = 2 * q - 9; while (px > 7.5f && wide (v, serif (px)) > room) px -= 0.25f; text (g, v, R (2 * q, 16).withCentre (m), serif (px), num, Just::centred);
+        const auto v = shown(); float px = 11.5f; const float room = 2 * q - 12; while (px > 7.5f && wide (v, serif (px)) > room) px -= 0.25f; text (g, v, R (2 * q, 16).withCentre (m), serif (px), num, Just::centred);
     }
     void Slim::paint (G& g)
     {
@@ -432,7 +434,7 @@ namespace cnc::ui
     void Button::tick() { const bool n = on && on(); if (n != was) { was = n; repaint(); } }
     void Button::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); const bool o = on && on(), ok = ! enabled || enabled(); const auto p = tile (r.reduced (dashed ? 0.5f : 0.0f), 4); const Col full = dashed ? fill : litCol (fill), ink = o ? (dashed ? inkOn (full) : litInk (full)) : col (hot ? T().text : T().text2, ok ? 1.0f : dimmed());
+        const auto r = getLocalBounds().toFloat(); const bool o = on && on(), ok = ! enabled || enabled(); const auto p = tile (r.reduced (dashed ? 0.5f : 0.0f), 4); const Col full = dashed ? fill : litCol (fill, this), ink = o ? (dashed ? inkOn (full) : litInk (full)) : col (hot ? T().text : T().text2, ok ? 1.0f : dimmed());
         const bool down = ok && isMouseButtonDown(); const R q = r.reduced (1, 1).withTrimmedBottom (1.5f);      // it travels: the shadow under it goes, and what stands on it moves
         if (dashed) { g.setColour (o ? fill : col (T().panel)); g.fillPath (p); g.setColour (col (T().muted)); juce::Path d; const float l[] = { 4, 3 }; juce::PathStrokeType (1).createDashedStroke (d, p, l, 2); g.fillPath (d); } else if (down) face (g, q.translated (0, 0.8f), Face::down, 6, col (T().tabClosed)); else if (o) chosen (g, q, full, 6); else if (flat) { if (hot) { g.setColour (col (T().line2, 0.5f)); g.fillPath (tile (q, 4)); } } else face (g, q, Face::key, 6, col (T().key, ok ? 1.0f : 0.55f)); if (down) g.addTransform (juce::AffineTransform::translation (0, 1));
         if (ok) ring (g, r); if (icon) icon (g, dashed ? r : q, ink); else { snug (label, plex (px, 1), r.getWidth()); text (g, label, (dashed ? r : q).reduced (3, 0), plex (px, 1), dashed && ! o ? col (T().text) : ink, Just::centred); }
@@ -472,7 +474,7 @@ namespace cnc::ui
     }
     void Seg::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); face (g, r.reduced (0.5f, 0.5f), Face::tray, 12, col (T().tabClosed)); const int n = items.size(), c = get(); const Col lit = litCol (col (T().sel));
+        const auto r = getLocalBounds().toFloat(); face (g, r.reduced (0.5f, 0.5f), Face::tray, 12, col (T().tabClosed)); const int n = items.size(), c = get(); const Col lit = litCol (col (T().sel), this);
         for (int i = 0; i < n; ++i) { const R q = cell (i); snug (items[i], plex (12, 1), q.getWidth()); if (i == c) chosen (g, q.reduced (2.5f, 2.5f), lit, 12); text (g, items[i], q.expanded (1, 0), plex (12, 1), i == c ? litInk (lit) : col (i == over ? T().text : T().text2), Just::centred); }
         if (key && hasKeyboardFocus (false)) ring (g, r);
     }
@@ -526,7 +528,7 @@ namespace cnc::ui
         void tick() override { const auto& t = p.tabs[(size_t) i]; const bool u = t.used && t.used(); if (u != was) { was = u; repaint(); } }
         void paint (G& g) override
         {
-            const auto& t = p.tabs[(size_t) i]; const bool o = p.cur == i; const auto r = getLocalBounds().toFloat(), z = r.reduced (1, 2); const Str& nm = t.brief.isNotEmpty() ? t.brief : t.name; const Col lit = litCol (col (T().sel)); if (o) chosen (g, z.reduced (1, 0.5f), lit, 12);
+            const auto& t = p.tabs[(size_t) i]; const bool o = p.cur == i; const auto r = getLocalBounds().toFloat(), z = r.reduced (1, 2); const Str& nm = t.brief.isNotEmpty() ? t.brief : t.name; const Col lit = tabCol (p, i); if (o) chosen (g, z.reduced (1, 0.5f), lit, 12);
             if (h.dragSrc > 0 && h.dragOver == this && ! o && h.dragFrom != this) { g.setColour (srcCol (h.dragSrc)); g.fillRect (R (z.getX() + 3, z.getBottom() - 2, (z.getWidth() - 6) * juce::jmin (1.0f, (float) h.dragHeld / 15), 2)); }
             snug (nm, plex (12, 1), r.getWidth() + 4); text (g, nm, r, plex (12, 1), o ? litInk (lit) : col (hot ? T().text : T().text2), Just::centred); if (was) { g.setColour (o ? litInk (lit) : t.source > 0 ? srcCol (t.source) : t.colour); g.fillEllipse (R (3.6f, 3.6f).withCentre ({ r.getRight() - 4.5f, r.getY() + 6 })); } if (key && hasKeyboardFocus (false)) ring (g, z);
         }

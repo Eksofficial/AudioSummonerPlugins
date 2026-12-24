@@ -170,7 +170,7 @@ namespace cnc::ui
     // one of a list: a box with an arrow, wheel and small step arrows
     // ---- one material for every surface, the family's (docs/design-system, SkRite2.h). Plate: a panel. Key: a button. Down: a key pushed in. Tray: fields, sliders, segments. Glass: the rim of a display.
     enum class Face { plate, key, down, tray, glass };
-    void chosen (G&, R, Col, float corner); Col litCol (Col fill); Col litInk (Col);      // the lit outline of what is chosen; fill `sel` means the accent
+    void chosen (G&, R, Col, float corner); Col litCol (Col fill, const juce::Component* in = nullptr); Col litInk (Col);      // the lit outline of what is chosen; fill `sel` means the accent
     void face (G&, R, Face, float corner, Col body, Col around = {}, int rings = 0); void cap (G&, P2 middle, float radius, int rings, float strength = 1);
     // A small curve as light, quieter than the main displays: the moving point leaves a trail along the line, and `flash` relights all of it.
     struct Glim
