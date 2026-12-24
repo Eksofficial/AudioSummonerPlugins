@@ -10,6 +10,7 @@
 #include "ConclaveFlight.h"
 #include "ConclaveTable.h"
 #include "ConclaveView.h"
+#include "ConclaveAnalog.h"
 #include <atomic>
 #include <memory>
 #include <vector>
@@ -187,6 +188,7 @@ namespace cnc
         ModShared modMid;      // mod as it stood after the first of a block's two ticks: a note's first tick reads this one, its second reads mod, so nothing shared moves in steps of 32
         SpiritPool pool; FilterPool filters; LinePool lines; std::array<Held*, kLayers> layer {}; LayerData none;
         bool surround = false;
+        std::uint32_t anaSeed = 1;      // Analog: which instrument this is
         std::array<bool, kLayers> mute {};
         float bend[17] = {}; bool member[17] = {};      // semitones already; member: an MPE note channel
         float masterBend[17] = {};                      // what the zone's master adds
@@ -262,6 +264,7 @@ namespace cnc
         float glide = 0, glideStep = 0, press = 0, bendNow = 0, side = 0;
         float fadeG = 1, tailG = 1; int fadeLen = 0, fadeAt = 0;
         std::uint8_t ownFilter = 0; float level = 0; int padBlocks = 0; float padOffX = 0, padOffY = 0, padX = 0, padY = 0, padPh = 0; bool filterOn[kLayers] {};
+        Analog ana; AnalogSat anaSat[kLayers]; float anaGainWas[kLayers] {}; double anaT = 0; std::uint32_t anaSd = 1; bool anaNew = true;
         float driftA = 0, driftB = 0, driftA2 = 0, driftB2 = 0, driftT = 0; std::uint32_t driftN = 0; float driftP = 0, driftC = 0;
         float newW = 1;
         // for the window
@@ -287,6 +290,7 @@ namespace cnc
         void start (Shared& s, int n, int channel, float velocity, std::uint8_t layers, std::uint32_t sd, int at, float glideFrom, float glideSeconds, float sideways)
         {
             active = held = starting = true; relPending = ghost = false; note = n; ch = channel; vel = velocity; mask = layers; seed = sd; phase = at; press = 0; side = sideways;
+            for (auto& q : anaSat) q.reset(); for (auto& g : anaGainWas) g = 0; anaSd = sd; anaNew = true;
             fadeG = tailG = 1; fadeLen = fadeAt = 0; level = 0; padBlocks = 0; newW = 1; bendNow = bendTarget (s);
             glide = 0; glideStep = 0; if (glideSeconds > 0.0005f && glideFrom >= 0) { glide = glideFrom - (float) n; glideStep = std::fabs (glide) * kBlock / (glideSeconds * (float) s.sr); }
             sch = *s.sch; schSeen = s.sch->version;
@@ -338,7 +342,7 @@ namespace cnc
         template <class G> float layerSemis (const Shared& s, int l, G&& v) const
         {
             const float root = s.st->get (layerS (l, sRoot)), key = keySemis (s);
-            return root + (key - root) * v (layerP (l, lKeyFollow)) * 0.01f + 12 * std::round (v (layerP (l, lOct))) + v (layerP (l, lSemi)) + v (layerP (l, lFine)) * 0.01f + bendNow + driftP;
+            return root + (key - root) * v (layerP (l, lKeyFollow)) * 0.01f + 12 * std::round (v (layerP (l, lOct))) + v (layerP (l, lSemi)) + v (layerP (l, lFine)) * 0.01f + bendNow + driftP + (ana.amt > 0 ? ana.pitch[l] : 0.0f);
         }
         float hzAt (const Shared& s, float semis) const { return std::max (4.0f, std::min ((float) s.sr * 0.45f, s.st->get (glob (uA4)) * std::pow (2.0f, (semis - 69) / 12))); }
         NoteInfo info (const Shared& s, int l) const
@@ -361,6 +365,7 @@ namespace cnc
             {
                 const auto sd = mixSeed (seed, (std::uint32_t) (l * 16 + u + 1)); fgd::Rng r (sd);
                 NoteInfo i = info (s, l); i.hz = y.hz * std::pow (2.0f, v (layerP (l, lUniDetune)) * uniPos (u, got) / 1200);
+                if (ana.amt > 0 && got > 1) i.hz *= std::pow (2.0f, Analog::detune (s.anaSeed, index, l, u, ana.amt) / 1200);
                 i.unison = u; i.unisonCount = got; i.turn = turn; i.random = (float) r.next() * v (layerS (l, sStartRand)) * 0.01f;
                 y.sp[u]->start (i, d, sd);
             }
@@ -382,6 +387,7 @@ namespace cnc
                 f[i].cutoffHz = std::max (20.0f, std::min (20000.0f, v (filterP (i, fCutoff)) * (oct == 0 || shifts ? 1.0f : std::pow (2.0f, oct))));
                 f[i].reso = v (filterP (i, fReso)) * 0.01f; f[i].driveDb = v (filterP (i, fDrive)); f[i].own = v (filterP (i, fOwn)) * 0.01f; f[i].mix = v (filterP (i, fMix)) * 0.01f;
                 f[i].pan = v (filterP (i, fPan)) * 0.01f; f[i].levelDb = v (filterP (i, fLevel));
+                if (ana.amt > 0) { f[i].cutoffHz = std::max (20.0f, std::min (20000.0f, f[i].cutoffHz * std::pow (2.0f, ana.cut[i]))); f[i].reso = std::min (1.0f, f[i].reso * ana.reso[i]); }
             }
         }
 
@@ -392,6 +398,10 @@ namespace cnc
             gestSemis = s.gest->pitch (st, gest, phase); s.gest->gains (st, gest, phase, gestG);
             // drift: slow, smooth, its own for every note; 100 % is 15 cents and a tenth of an octave on the filters
             driftT += dt * 0.7f; if (driftT >= 1) { driftT -= 1; ++driftN; fgd::Rng r (mixSeed (seed, 1000 + driftN)); driftA = driftA2; driftB = driftB2; driftA2 = (float) r.sym(); driftB2 = (float) r.sym(); }
+            // Analog: this voice card's tolerances, and where its wander stands now
+            { const float to = std::min (1.0f, std::max (0.0f, st.get (glob (uAnalog)) * 0.01f)); ana.amt = anaNew ? to : ana.amt + std::min (dt * 8, std::max (-dt * 8, to - ana.amt)); anaNew = false; }      // turned while notes sound: over an eighth of a second
+            if (ana.amt > 0) { anaT += dt; ana.work (s.anaSeed, index, anaT, anaSd); mod.stretch[0] = ana.timeA; mod.stretch[1] = ana.timeD; mod.stretch[2] = ana.timeR; }
+            else mod.stretch[0] = mod.stretch[1] = mod.stretch[2] = 1;
             // ---- modulation
             float lev[kLayers]; for (int l = 0; l < kLayers; ++l) lev[l] = layer[(size_t) l].level;
             mod.setLayerLevels (lev); mod.setAmp (lit > 0 ? layer[(size_t) lit - 1].amp.value() : 0);     // ENV 1 in the matrix: the first layer that plays
@@ -473,8 +483,10 @@ namespace cnc
                 else if (y.swapStep < 0) y.swapStep = 1;
                 const float sw0 = y.swap; if (y.swapStep < 0) y.swap = std::max (0.0f, y.swap - s.fadeStep); else if (y.swapStep > 0) { y.swap = std::min (1.0f, y.swap + 0.25f); if (y.swap >= 1) y.swapStep = 0; }
 
-                y.amp.set (ampEnvSet (v, l, st, s.bpm));
+                { EnvSet e = ampEnvSet (v, l, st, s.bpm); if (ana.amt > 0) { e.attack *= ana.timeA; e.decay *= ana.timeD; e.release *= ana.timeR; } y.amp.set (e); }
                 alignas (32) float env[kBlock]; y.amp.render (env, kBlock);
+                if (ana.amt > 0) { const float to = ana.gain[l], from = anaGainWas[l] > 0 ? anaGainWas[l] : to; anaGainWas[l] = to; for (int i = 0; i < kBlock; ++i) env[i] *= from + (to - from) * (float) (i + 1) / kBlock; }
+                else anaGainWas[l] = 0;
                 if ((! audible && ! drives[l]) || (y.frozen && ! pushed[l]) || y.nUni == 0)
                 {
                     if (y.live) clearLayer (y);
@@ -543,6 +555,7 @@ namespace cnc
                 float pk = 0;
                 for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; i += 4) (V4::at (y.pre[c] + i) * V4::at (env + i)).to (y.post[c] + i);
                 y.drive.process (y.post[0], y.post[1], v (layerP (l, lDrive)), s.driveOver);
+                if (ana.amt > 0) anaSat[l].process (y.post[0], y.post[1], kBlock, ana.drive, ana.lean); else if (anaSat[l].k > 0) anaSat[l].reset();
                 { V4 m = V4::all (0); for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; i += 4) m = most (m, V4::at (y.post[c] + i).abs()); pk = peakOf (m); if (! (pk <= 2.0f)) { pk = 0; for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; ++i) { y.post[c][i] = guard (y.post[c][i]); pk = std::max (pk, std::fabs (y.post[c][i])); } } }
                 y.level = pk; peak = std::max (peak, pk);
                 if (shown && tieShown < kTies) tieWaves (y);
@@ -657,7 +670,7 @@ namespace cnc
 
         template <class G> void renderLayer (Shared& s, int l, G&& v, const TieIn& in)
         {
-            auto& y = layer[(size_t) l]; const State& st = *s.st; (void) s;
+            auto& y = layer[(size_t) l]; const State& st = *s.st;
             SpiritBlock b; const int kind = (int) (st.get (layerS (l, sOpt)) + 0.5f);
             for (int d = 0; d < kDials; ++d)
             {
@@ -684,7 +697,7 @@ namespace cnc
             sum = 1 / std::sqrt (std::max (1e-6f, sum));
             for (int u = 0; u < n; ++u)
             {
-                const float p = uniPos (u, n), r = n > 1 ? std::pow (2.0f, det * p / 1200) : 1.0f; float gl, gr; panLaw ((u & 1 ? -1.0f : 1.0f) * std::fabs (p) * (n > 1 ? wd : 0), gl, gr);
+                const float p = uniPos (u, n); float r = n > 1 ? std::pow (2.0f, det * p / 1200) : 1.0f; if (n > 1 && ana.amt > 0) r *= std::pow (2.0f, Analog::detune (s.anaSeed, index, l, u, ana.amt) / 1200); float gl, gr; panLaw ((u & 1 ? -1.0f : 1.0f) * std::fabs (p) * (n > 1 ? wd : 0), gl, gr);
                 gl *= w[u] * sum; gr *= w[u] * sum;
                 if (snap) { y.ratio[u] = r; y.uL[u] = gl; y.uR[u] = gr; }
                 if (n > 1) { const float q0 = y.ratio[u], q1 = r; for (int i = 0; i < kBlock; ++i) hz[i] = base[i] * (q0 + (q1 - q0) * (float) (i + 1) / kBlock); b.pitchHz = hz; } else b.pitchHz = base;

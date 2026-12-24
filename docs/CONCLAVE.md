@@ -130,6 +130,7 @@ Conclave is a sound design tool first. In 1.0:
   silence trimmed, loudness matched, short fades, named `<name>_01.wav`, 24 bit, previewed one by one, re-rolled one by one, dragged out together. A seed repeats exactly.
 - As built: Similar, Cross, Randomise and Save are tabs in GRIMOIRE's right panel, Variations in its middle one; Capture and Render open from the header menu. Renders are not
   normalised unless asked; dragged files stay in Documents/Conclave/Renders. Files: `ConclaveVary.h`, `ConclaveRender.*`; tests `vary_test`, `render_test`.
+- **Analog** (global control `g_analog`, 0 to 100 %, default 0 and then bit-identical; `ConclaveAnalog.h`, `tests/analog_test.cpp`): per voice card, by seed, fixed tolerances and slow wander in pitch (up to 18 cents at 100 %, 5.5 at 30 %), cutoff (20 %, 5.5 %), resonance, envelope times (22 %, 7 %) and level (1.2 dB, 0.4 dB), a little extra on unison copies, and a soft lopsided saturation on each layer before the mix. The Idol, filters and Drive were already saturating with level; what was missing was any difference between voices.
 - **A waterphone source** (asked for by the owner, 2026-12-24, for horror): the 41st model of the eleventh engine, group Physical, our own code, no recordings. Working name Water Rods, in case
   "Waterphone" is a protected name.
   - Bronze rods of uneven length on a steel bowl: some 12 to 16 rods, each with a few inharmonic partials, coupled through the bowl, so that one rod wakes its neighbours.

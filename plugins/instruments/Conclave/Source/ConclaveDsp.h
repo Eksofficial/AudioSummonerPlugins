@@ -162,10 +162,10 @@ namespace cnc
         //---------------------------------------------------------------- audio thread
         int getLatencySamples() const { return kBlock + limiter.latency(); }
         void reset() { restart(); }
-        void regenerate (std::uint32_t seedNow) { seed = seedNow ? seedNow : 1u; noteCount = 0; fx.seed (seed); fx.reset(); s.mod.restart(); }
+        void regenerate (std::uint32_t seedNow) { seed = seedNow ? seedNow : 1u; s.anaSeed = seed; for (auto& v : voices) v.anaT = 0; noteCount = 0; fx.seed (seed); fx.reset(); s.mod.restart(); }
         void restart()                                              // back to the state after prepare() and regenerate(), nothing allocated
         {
-            take(); killAll(); s.clear(); s.mod.restart(); players.reset(); gestures.reset(); fx.seed (seed); fx.reset(); stutter.reset(); spatial.reset(); limiter.reset();
+            take(); killAll(); s.clear(); s.anaSeed = seed; for (auto& v : voices) v.anaT = 0; s.mod.restart(); players.reset(); gestures.reset(); fx.seed (seed); fx.reset(); stutter.reset(); spatial.reset(); limiter.reset();
             for (auto& o : outFifo) o.fill (0.0); for (auto& f : lfeZ) f = 0; for (auto& l : place) l = Place {}; flights.reset(); for (auto& l : fpan) l = FPan {};
 #if CONCLAVE_FX
             input.reset(); for (auto& d : dry) d.fill (0); dryAt = 0; mixNow = mixTo = hostNow[(size_t) pInMix] * 0.01;

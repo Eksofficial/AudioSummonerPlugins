@@ -291,6 +291,7 @@ namespace cnc
         void setChannel (int ch) { channel = std::min (15, std::max (0, ch - 1)); }        // MIDI channel 1..16, before start: whose press and slide
         void setGesture (const float* four) { for (int i = 0; i < 4; ++i) srcV[mGest1 + i] = md::clip01 (four[i]); }   // the gesture's lanes, 0..1, after start and before each tick; without a call they are 0
         void setFlight (const float* four) { srcV[mFlyAngle] = std::min (1.0f, std::max (-1.0f, four[0])); for (int i = 1; i < 4; ++i) srcV[mFlyAngle + i] = md::clip01 (four[i]); }   // angle, distance, speed, closeness; as setGesture
+        float stretch[3] = { 1, 1, 1 };       // Analog: this voice's attack, decay, release, times these
         void setPress (float p) { keyPress = md::clip01 (p); }                              // poly aftertouch for this note, 0..1
         // This voice's own 8 layer peaks since the last tick (linear, 1 = 0 dBFS). Without a call the shared layerLevel is used. A peak of -12 dBFS, a normal note, reads as 1.
         void setLayerLevels (const float* p) { for (int i = 0; i < 8; ++i) own[i] = p[i]; ownLevels = true; }
@@ -316,6 +317,7 @@ namespace cnc
             for (int e = 1; e <= 3; ++e)
             {
                 auto s = md::envSet (get, envP (e, nDelay), envP (e, nA), envP (e, nHold), envP (e, nD), envP (e, nS), envP (e, nR), envP (e, nCurve), envP (e, nVel), envS (e, 0), envS (e, 1), state.env[(size_t) e], m.bpm); s.toZero = false;
+                if (stretch[0] != 1 || stretch[1] != 1 || stretch[2] != 1) { s.attack *= stretch[0]; s.decay *= stretch[1]; s.release *= stretch[2]; }
                 env[e - 1].set (s); if (envStart) { env[e - 1].start (note.velocity, false); if (! held) env[e - 1].release(); } srcV[mEnv1 + e] = env[e - 1].advance (samples);
             }
             envStart = false; srcV[mEnv1] = md::clip01 (amp);

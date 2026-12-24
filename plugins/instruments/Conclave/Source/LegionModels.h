@@ -1,10 +1,10 @@
 #pragma once
 
-// Conclave, Legion: the menu of its 40 models. Option 0 of the engine is the index here; the order is fixed for good once released.
+// Conclave, Legion: the menu of its 41 models. Option 0 of the engine is the index here; the order is fixed for good once released.
 
 namespace cnc
 {
-    constexpr int kModels = 40, kModelGroups = 6;
+    constexpr int kModels = 41, kModelGroups = 7;
     enum ModelFlag { mfOwnEnd = 1,        // it has its own envelope: every note, and every Strike, hits it again
                      mfDrone = 2,         // it sounds by itself, without a trigger
                      mfFm = 4,            // it takes tie FM inside, sample by sample
@@ -15,7 +15,8 @@ namespace cnc
                      mfOnePath = 128 };   // it sounds slightly different while FM comes in, so it always gets FM, of nothing when there is none
     struct LegionModel { const char* name; const char* dial[3]; int flags; float gain, auxGain, slope; };   // dial: what Colour, Timbre and Morph do in this model; slope: dB an octave, about C4
     struct LegionGroup { int first; const char* name; };
-    inline constexpr LegionGroup kModelGroup[kModelGroups] = { { 0, "Tonal" }, { 10, "Noise" }, { 15, "Physical" }, { 22, "Drums" }, { 28, "Voice" }, { 33, "Digital" } };
+    inline constexpr LegionGroup kModelGroup[kModelGroups] = { { 0, "Tonal" }, { 10, "Noise" }, { 15, "Physical" }, { 22, "Drums" }, { 28, "Voice" }, { 33, "Digital" }, { 40, "Physical" } };   // models added later follow at the end, under their group's name again
+    inline constexpr int modelGroup (int m) { return m >= 40 ? 2 : m >= 33 ? 5 : m >= 28 ? 4 : m >= 22 ? 3 : m >= 15 ? 2 : m >= 10 ? 1 : 0; }   // 0 Tonal .. 5 Digital
 
     inline constexpr LegionModel kModel[kModels] = {
         { "Two shapes",     { "Detune",    "Square",     "Saw"       }, mfFm | mfPitched | mfOnePath, 0.294f, 0.292f, 0 },
@@ -63,6 +64,8 @@ namespace cnc
         { "Byte music",     { "Term 1",    "Term 2",     "Formula"   }, mfFm, 0.231f, 0.38f, -4.76f },
         { "Toy keys",       { "Mangle",    "Crush",      "Clock"     }, mfFm | mfPitched, 0.247f, 0.246f, 0.907f },
         { "Loopback",       { "Ratio",     "Depth",      "Delay"     }, mfFm | mfPitched, 0.282f, 0.857f, 0 },
+
+        { "Water rods",     { "Water",      "Bow",       "Rods"      }, mfOwnEnd | mfExcite | mfFm | mfPitched, 0.26f, 0.26f, 0 },     // our own: SpiritWaterRods.h
     };
     inline int modelIndex (float v) { return v > 0 ? v < kModels - 1 ? (int) (v + 0.5f) : kModels - 1 : 0; }
 }

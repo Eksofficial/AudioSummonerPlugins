@@ -35,7 +35,7 @@ namespace cnc::vary
         if (c < pMacros) return gFilters; if (c < pPadX) return gMacros; if (c < pFx) return gMixPad; if (c < pSendA) return gEffects; if (c < pEnvs) return -1; if (c < pLfos) return gEnvelopes; if (c < pMain) return gModulators; if (c < pTies) return -1; if (c < pRows) return gTies; if (c < kNumParams) return gMatrix;
         if (c < sFilters) { const int p = (c - sLayers) % kLayerS; return p <= sOpt + kOpts - 1 ? gEngines : p >= sDelay && p <= sAmpLoop ? gEnvelopes : p >= sToF1 && p <= sToDir ? gFilters : p == sStartRand ? gEngines : -1; }
         if (c < sEnvs) return gFilters; if (c < sLfos) return gEnvelopes; if (c < sTies) return gModulators; if (c < sFx) return gTies; if (c < sGlobal) return gEffects;
-        const int g = c - sGlobal; return g == uRouting ? gFilters : g == uSpread || g == uDrift ? gEngines : g >= uPadMode && g <= uPadFollowY ? gMixPad : g >= uChordOn && g <= uStutMix && g != uTempoOwn && g != uTempo && g != uStutKey && g != uKey && g != uMode ? gPlayers : -1;
+        const int g = c - sGlobal; return g == uRouting ? gFilters : g == uSpread || g == uDrift || g == uAnalog ? gEngines : g >= uPadMode && g <= uPadFollowY ? gMixPad : g >= uChordOn && g <= uStutMix && g != uTempoOwn && g != uTempo && g != uStutKey && g != uKey && g != uMode ? gPlayers : -1;
     }
     inline bool isFree (const State& st, int c) { const int g = groupOf (c); return g >= 0 && ! st.lockedGroup (g) && ! st.locked (c); }
 

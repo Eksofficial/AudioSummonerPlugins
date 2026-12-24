@@ -1,6 +1,6 @@
 #pragma once
 
-// Conclave, Legion: 40 models in one menu, from MIT-licensed code (Source/legion/, authors in legion/NOTICE.txt). Plain C++, no JUCE.
+// Conclave, Legion: 41 models in one menu; 40 from MIT-licensed code (Source/legion/, authors in legion/NOTICE.txt), Water rods our own (SpiritWaterRods.h). Plain C++, no JUCE.
 //
 // The models were made for 48 kHz and blocks of 12 samples, with constants worked out for both, so they always run that way here and a windowed sinc brings the result
 // to the host's rate: the same sound and the same tuning at every rate. At 48 kHz nothing is resampled. The sinc looks ahead, so there is no latency at the note's start.
@@ -13,6 +13,7 @@
 #include "LegionModels.h"
 #include "SpiritIdol.h"
 #include "legion/AllEngines.h"
+#include "SpiritWaterRods.h"
 #include <map>
 #include <mutex>
 #include <new>
@@ -59,7 +60,7 @@ namespace cnc
             legion::SwarmEngine, legion::SawCombEngine, legion::NoiseEngine, legion::ParticleEngine, legion::ParticleBurstEngine, legion::GlissonEngine, legion::GendyEngine, legion::StringEngine, legion::ModalEngine, legion::BrassEngine, \
             legion::MetalworkEngine, legion::ShakersEngine, legion::ScannedEngine, legion::StruckBellEngine, legion::BassDrumEngine, legion::SnareDrumEngine, legion::HiHatEngine, legion::CymbalEngine, legion::SkinsEngine, legion::CircuitZapsEngine, \
             legion::SpeechEngine, legion::GrainEngine, legion::VosimEngine, legion::VowelFofEngine, legion::PulsarEngine, legion::SixOpEngine, legion::PhaseDistortionEngine, legion::WaveTerrainEngine, legion::ChiptuneEngine, legion::BytebeatEngine, \
-            legion::ToyEngine, legion::LoopbackEngine
+            legion::ToyEngine, legion::LoopbackEngine, WaterRodsEngine
         constexpr size_t kObject = (largest<CNC_LEGION_ALL>() + 63) & ~(size_t) 63, kBuffer = 32768;
 
         template <class T> legion::Engine* make (void* at) { return new (at) T(); }                  // T() clears every member first: the originals live in memory that starts as zeros
