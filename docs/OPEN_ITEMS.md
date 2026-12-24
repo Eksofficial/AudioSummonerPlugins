@@ -8,6 +8,9 @@ When an item grows past two lines in `CLAUDE.md`, put the detail here (or in the
 
 - **Reckoner is Chisel since 2026-12-23** (1.28.0): the items below keep the old name.
 - **The four machines, next after Cabal 1.0 (the owner said yes to all of it, 2026-12-24).** They stay four plugins. They were meant to be based on four Shakmat modules (Battering Ram, Lancer's Lash, Archer's Rig, Ballista Blast; manuals on shakmat.com): keep our machines and add the electronic side, with our own code, names and wavetables, no samples shipped. In this order:
+  0. In every one of these steps, on all four (the owner, 2026-12-24): choices open a drop-down list instead of only stepping on a click. Now a click calls `cycle()`: Deadfall Hang, Over, Fall, Growl kind; Caltrop Under,
+     Loose, Roll; Springald String, Chord, Lands and each quiver chord; Testudo each shield's Wall and With; and the render format in the settings of all four. The list marks the choice in use, choosing plays it,
+     the mouse wheel over the button still steps. Each plugin gets it with its own round, before its new sources go in.
   1. Caltrop: new electronic things to strike (Analog, Slap, FM, Noise, 909, XOR, Grains; layers only from the user's own samples), one effect with one dial (ring mod, comb, metallizer, lo-fi), a resonant high-pass.
   2. Springald: supersaw, sync, wavetables with import, more FM types, an attack, and an envelope that can be sent to other dials.
   3. Deadfall: a wavefolder and a hard clip beside the soft drive, a low cut at 30 Hz.
