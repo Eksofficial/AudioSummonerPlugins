@@ -173,7 +173,7 @@ namespace legion {
 using namespace std;
 using namespace legion_util;
 
-namespace {
+namespace shaker_data {   // named, not private: the shared table below points at these
 
 // log2(x) for x > 0, to about 1e-4: the float's exponent plus a quartic in
 // its mantissa. With legion_util's Exp2Safe it gives the fractional powers below
@@ -192,7 +192,7 @@ inline float Log2Approx(float x) {
       m + 1.43731336f) * m + 0.00009916f);
 }
 
-const float kLog2Of3 = 1.5849625f;
+inline const float kLog2Of3 = 1.5849625f;
 
 // Exp2Safe, kept out of line: MORPH's scales call it several times per block
 // and inlining each copy cost flash for nothing.
@@ -203,76 +203,76 @@ inline float Pow2(float x) {
 
 // Measured resonances, transcribed from STK's Shakers.cpp. Frequencies in Hz,
 // radii and decays per sample at 44.1 kHz.
-const float kMaracaF[] = { 3200.0f };
-const float kMaracaR[] = { 0.96f };
-const float kMaracaG[] = { 1.0f };
+inline const float kMaracaF[] = { 3200.0f };
+inline const float kMaracaR[] = { 0.96f };
+inline const float kMaracaG[] = { 1.0f };
 
-const float kCabasaF[] = { 3000.0f };
-const float kCabasaR[] = { 0.7f };
-const float kCabasaG[] = { 1.0f };
+inline const float kCabasaF[] = { 3000.0f };
+inline const float kCabasaR[] = { 0.7f };
+inline const float kCabasaG[] = { 1.0f };
 
-const float kSekereF[] = { 5500.0f };
-const float kSekereR[] = { 0.6f };
-const float kSekereG[] = { 1.0f };
+inline const float kSekereF[] = { 5500.0f };
+inline const float kSekereR[] = { 0.6f };
+inline const float kSekereG[] = { 1.0f };
 
-const float kTambourineF[] = { 2300.0f, 5600.0f, 8100.0f };
-const float kTambourineR[] = { 0.96f, 0.99f, 0.99f };
-const float kTambourineG[] = { 0.1f, 0.8f, 1.0f };
+inline const float kTambourineF[] = { 2300.0f, 5600.0f, 8100.0f };
+inline const float kTambourineR[] = { 0.96f, 0.99f, 0.99f };
+inline const float kTambourineG[] = { 0.1f, 0.8f, 1.0f };
 
-const float kSleighF[] = { 2500.0f, 5300.0f, 6500.0f, 8300.0f, 9800.0f };
-const float kSleighR[] = { 0.99f, 0.99f, 0.99f, 0.99f, 0.99f };
-const float kSleighG[] = { 1.0f, 1.0f, 1.0f, 0.5f, 0.3f };
+inline const float kSleighF[] = { 2500.0f, 5300.0f, 6500.0f, 8300.0f, 9800.0f };
+inline const float kSleighR[] = { 0.99f, 0.99f, 0.99f, 0.99f, 0.99f };
+inline const float kSleighG[] = { 1.0f, 1.0f, 1.0f, 0.5f, 0.3f };
 
-const float kBambooF[] = { 2800.0f, 2240.0f, 3360.0f };
-const float kBambooR[] = { 0.995f, 0.995f, 0.995f };
-const float kBambooG[] = { 1.0f, 1.0f, 1.0f };
+inline const float kBambooF[] = { 2800.0f, 2240.0f, 3360.0f };
+inline const float kBambooR[] = { 0.995f, 0.995f, 0.995f };
+inline const float kBambooG[] = { 1.0f, 1.0f, 1.0f };
 
-const float kAngklungF[] = {
+inline const float kAngklungF[] = {
     1046.6f, 1174.8f, 1397.0f, 1568.0f, 1760.0f, 2093.3f, 2350.0f };
-const float kAngklungR[] = {
+inline const float kAngklungR[] = {
     0.996f, 0.996f, 0.996f, 0.996f, 0.996f, 0.996f, 0.996f };
-const float kAngklungG[] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+inline const float kAngklungG[] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
 
-const float kCokeCanF[] = { 370.0f, 1025.0f, 1424.0f, 2149.0f, 3596.0f };
-const float kCokeCanR[] = { 0.99f, 0.992f, 0.992f, 0.992f, 0.992f };
-const float kCokeCanG[] = { 1.0f, 1.8f, 1.8f, 1.8f, 1.8f };
+inline const float kCokeCanF[] = { 370.0f, 1025.0f, 1424.0f, 2149.0f, 3596.0f };
+inline const float kCokeCanR[] = { 0.99f, 0.992f, 0.992f, 0.992f, 0.992f };
+inline const float kCokeCanG[] = { 1.0f, 1.8f, 1.8f, 1.8f, 1.8f };
 
-const float kStixF[] = { 5500.0f };
-const float kStixR[] = { 0.6f };
-const float kStixG[] = { 1.0f };
+inline const float kStixF[] = { 5500.0f };
+inline const float kStixR[] = { 0.6f };
+inline const float kStixG[] = { 1.0f };
 
-const float kCrunchF[] = { 800.0f };
-const float kCrunchR[] = { 0.95f };
-const float kCrunchG[] = { 1.0f };
+inline const float kCrunchF[] = { 800.0f };
+inline const float kCrunchR[] = { 0.95f };
+inline const float kCrunchG[] = { 1.0f };
 
-const float kBigRocksF[] = { 6460.0f };
-const float kBigRocksR[] = { 0.932f };
-const float kBigRocksG[] = { 1.0f };
+inline const float kBigRocksF[] = { 6460.0f };
+inline const float kBigRocksR[] = { 0.932f };
+inline const float kBigRocksG[] = { 1.0f };
 
-const float kLittleRocksF[] = { 9000.0f };
-const float kLittleRocksR[] = { 0.843f };
-const float kLittleRocksG[] = { 1.0f };
+inline const float kLittleRocksF[] = { 9000.0f };
+inline const float kLittleRocksR[] = { 0.843f };
+inline const float kLittleRocksG[] = { 1.0f };
 
 // Mug plus a quarter: four mug modes then three coin modes, which is how
 // upstream builds every mug-and-coin variant. The other five coins differ only
 // in those last three numbers, so one of them stands for the family.
-const float kMugF[] = {
+inline const float kMugF[] = {
     2123.0f, 4518.0f, 8856.0f, 10753.0f, 1708.0f, 8863.0f, 9045.0f };
-const float kMugR[] = {
+inline const float kMugR[] = {
     0.997f, 0.997f, 0.997f, 0.997f, 0.9995f, 0.9995f, 0.9995f };
-const float kMugG[] = { 1.0f, 0.8f, 0.6f, 0.4f, 1.0f, 0.8f, 0.5f };
+inline const float kMugG[] = { 1.0f, 0.8f, 0.6f, 0.4f, 1.0f, 0.8f, 0.5f };
 
-const float kWaterF[] = { 450.0f, 600.0f, 750.0f };
-const float kWaterR[] = { 0.9985f, 0.9985f, 0.9985f };
-const float kWaterG[] = { 1.0f, 1.0f, 1.0f };
+inline const float kWaterF[] = { 450.0f, 600.0f, 750.0f };
+inline const float kWaterR[] = { 0.9985f, 0.9985f, 0.9985f };
+inline const float kWaterG[] = { 1.0f, 1.0f, 1.0f };
 
-const float kGuiroF[] = { 2500.0f, 4000.0f };
-const float kGuiroR[] = { 0.97f, 0.97f };
-const float kGuiroG[] = { 1.0f, 1.0f };
+inline const float kGuiroF[] = { 2500.0f, 4000.0f };
+inline const float kGuiroR[] = { 0.97f, 0.97f };
+inline const float kGuiroG[] = { 1.0f, 1.0f };
 
-const float kWrenchF[] = { 3200.0f, 8000.0f };
-const float kWrenchR[] = { 0.99f, 0.992f };
-const float kWrenchG[] = { 1.0f, 1.0f };
+inline const float kWrenchF[] = { 3200.0f, 8000.0f };
+inline const float kWrenchR[] = { 0.99f, 0.992f };
+inline const float kWrenchG[] = { 1.0f, 1.0f };
 
 enum ShakerMechanism {
   SHAKER_MECHANISM_SHAKE = 0,
@@ -325,7 +325,8 @@ inline float Noise() {
   return 2.0f * Random::GetFloat() - 1.0f;
 }
 
-}  // namespace
+}  // namespace shaker_data
+using namespace shaker_data;
 
 inline const ShakerPreset kShakerPresets[kShakersNumInstruments] = {
   //                        n  freq          radii         gains       objects  sysdec  snddec  gain  dscale vary  mask  b0     b1     b2    mech                       ratchet  makeup
