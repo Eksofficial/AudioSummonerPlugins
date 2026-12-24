@@ -38,7 +38,7 @@ namespace cnc
             rng.seed (seed * 2654435761u + 131u); nz.seed (seed * 1664525u + 577u); nz.setRate (sr);
             turn = (seed & 1u) ? 1 : -1; mode = -1; first = true; released = choked = false;
             vel = phys::clampv (n.velocity, 0.0f, 1.0f); pending = vel > 0.0f; noteHz = n.hz > 1.0f ? n.hz : 261.63;
-            size = -99; mat = -1; xg = 1; tens = 0; exLv = 0; agc = 1; bowV = 0; bowT = 0; bowF = 0; bowPhase = 0; bowAge = 0; dcL = dcR = dxL = dxR = 0; outPk = 0; touch = 0; touchG = 1; lvl = 0; nzS = 0; symAmt = 0; norm = 0; hush.reset(); ear.reset(); ease.reset(); evenHz = 0;
+            size = -99; mat = -1; xg = 1; tens = 0; exLv = 0; agc = 1; fmTop = 0; bowV = 0; bowT = 0; bowF = 0; bowPhase = 0; bowAge = 0; dcL = dcR = dxL = dxR = 0; outPk = 0; touch = 0; touchG = 1; lvl = 0; nzS = 0; symAmt = 0; norm = 0; hush.reset(); ear.reset(); ease.reset(); evenHz = 0;
             std::fill_n (bandE, kBands, 0.0f);
             for (auto& x : cur) x = 0;
         }
@@ -348,11 +348,11 @@ namespace cnc
             }
             const double evenStep = (evenTo - even) / kBlock;
             const double nl = 1.0 - std::exp (-phys::kTau * 5000.0 / R), exG = 0.5; const int n = two ? 2 : 1; double hp = 1.0 - std::exp (-phys::kTau * std::min (noteHz * 7.0, R * 0.3) / R);
-            const double pull = 1.0027 * ear.ratio(); float heard[kBlock]; double e2 = 0.0; bool busy = on || bowF > 1.0e-4 || b.excite != nullptr;
+            const double pull = 1.0027 * ear.ratio(); fmTop *= 0.98; float heard[kBlock]; double e2 = 0.0; bool busy = on || bowF > 1.0e-4 || b.excite != nullptr;
             for (int i = 0; i < kBlock; ++i)
             {
                 const double hz = b.pitchHz != nullptr ? clampv ((double) b.pitchHz[i], kLow, R * 0.24) : 261.63;
-                double P0 = R / hz * pull; if (b.fm != nullptr) P0 *= 1.0 - 0.12 * clampv (b.fm[i], -2.0f, 2.0f);
+                double P0 = R / hz * pull; if (b.fm != nullptr) fmTop = std::max (fmTop, (double) std::abs (b.fm[i])), P0 /= 1.0 + 0.05 * clampv (b.fm[i], -2.0f, 2.0f);
                 const double ex = b.excite != nullptr ? clampv (b.excite[i], -4.0f, 4.0f) * exG * agc : 0.0;
                 double hL[2] = {}, hR[2] = {}; even += evenStep;
                 for (int o = 0; o < over; ++o)
@@ -391,7 +391,7 @@ namespace cnc
                 outL[i] = over == 2 ? halfL.run (hL[0], hL[1]) : (float) hL[0]; outR[i] = over == 2 ? halfR.run (hR[0], hR[1]) : (float) hR[0];
                 e2 += (double) outL[i] * outL[i]; heard[i] = outL[i];
             }
-            ear.block (heard, kBlock, sr, b.pitchHz != nullptr ? b.pitchHz[kBlock / 2] : 261.63, on && bowAge * noteHz > 15.0 && b.fm == nullptr && b.excite == nullptr, 60.0);          // (the bite is sharp by itself: wait until it has passed)
+            ear.block (heard, kBlock, sr, (b.pitchHz != nullptr ? (double) b.pitchHz[kBlock / 2] : 261.63) * phys::bendOf (b.fm, 0.05), on && bowAge * noteHz > 15.0, 60.0 + 80.0 * std::min (1.0, 2.0 * fmTop));          // (the bite is sharp by itself: wait until it has passed)
             bowAge += kBlock / sr;
             for (int s = 0; s < 2; ++s) { for (auto& x : str[s].ap) if (std::abs (x) < 1.0e-15) x = 0.0; if (std::abs (str[s].lp) < 1e-15) str[s].lp = 0; if (std::abs (str[s].h1) < 1e-15) str[s].h1 = 0; if (std::abs (str[s].h2) < 1e-15) str[s].h2 = 0; }
             detDn = std::exp2 (0.5 * apart / 1200.0); detUp = 1.0 / detDn;
@@ -443,7 +443,7 @@ namespace cnc
         fgd::Rng rng; fgd::Noise nz; phys::Hush hush; phys::Ease ease; phys::Ear ear; float bandE[kBands] {};
         int mode = -1, mat = -1; double turn = 1; bool first = true, released = false, choked = false, pending = false, two = false, wasTwo = false, bowUp = false;
         int touch = 0; double touchG = 1, apart = 0, detUp = 1, detDn = 1, vel = 1, noteHz = 261.63, size = -99, xg = 1, tens = 0, exLv = 0, agc = 1, placeNow = 0.18, even = 1, evenTo = 1, evenHz = 0, evenP = 0, evenMix = 0, evenSize = -99, norm = 0, lvl = 0;
-        double bowV = 0, bowT = 0, bowF = 0, bowVel = 1, bowPhase = 0, bowAge = 0, nzS = 0, bodyMix = 0.6, bodyTo = 0.6, symAmt = 0, symTo = 0, dcL = 0, dcR = 0, dxL = 0, dxR = 0;
+        double fmTop = 0, bowV = 0, bowT = 0, bowF = 0, bowVel = 1, bowPhase = 0, bowAge = 0, nzS = 0, bodyMix = 0.6, bodyTo = 0.6, symAmt = 0, symTo = 0, dcL = 0, dcR = 0, dxL = 0, dxR = 0;
         double cur[3] = { 0.18, 0.25, 0.18 }, to[3] = { 0.18, 0.25, 0.18 }, viewGain = 1.0; float outPk = 0;
     };
 }

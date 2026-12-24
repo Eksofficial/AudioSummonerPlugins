@@ -252,6 +252,30 @@ static void ties (const Mode& m)
         check (r.finite && vf, id + " not finite"); check (r.peak < 1.995f && vp < 1.995, id + fmt (" peak %.1f body %.1f dB", db (r.peak), db (vp))); check (r.silentAt >= 0, id + " not silent after release");
         if (sr == 48000 && n == 48) std::printf ("%-8s tie %s: peak %.1f dB, body filter rms %.1f dB (in about %.0f)\n", m.name, (const char* const[]) { "excite, noise", "excite, pulses", "fm, noise", "strikes", "fm, pulses", "excite, own pitch" }[kind], db (r.peak), db (std::sqrt (vs / vn)), kind == 1 || kind == 4 ? -9.6 : kind == 5 ? -3.0 : -4.8);
     }
+    // a tie at 0 % is no tie, sample for sample; and at half strength the note stays where it was (against the same note untied)
+    static const char* const kTied[6] = { "excite, noise", "excite, 1.37 x", "excite, own pitch", "fm, noise", "fm, 1.37 x", "fm, own pitch" };
+    for (int kind = 0; kind < 6; ++kind)
+    {
+        double worst = 0; int wn = 0, unheard = 0;
+        for (int n : { 45, 57, 69, 81 })
+        {
+            Rig o (m.e, 48000, m.kind), z (m.e, 48000, m.kind), t (m.e, 48000, m.kind); double ph = 0; float depth = 0; fgd::Rng g (5);
+            auto hook = [&] (Rig& q, int, SpiritBlock& k)
+            {
+                for (int i = 0; i < kBlock; ++i) { ph += noteHz (n) * (kind % 3 == 1 ? 1.37 : 1.0) / 48000; ph -= std::floor (ph); q.exc[i] = q.fm[i] = depth * (float) (kind % 3 == 0 ? g.sym() : std::sin (6.283185307 * ph)); }
+                (kind < 3 ? k.excite : k.fm) = kind < 3 ? q.exc : q.fm;
+            };
+            for (Rig* r : { &o, &z, &t }) { r->note = n; r->hold = 9; if (m.e == eBreath) r->dial[1] = 0; }
+            z.hook = t.hook = hook; o.go (2.2); z.go (2.2); depth = 0.5f; ph = 0; t.go (2.2);
+            check (o.L == z.L && o.R == z.R, std::string (m.name) + " tied at 0 % (" + kTied[kind] + fmt (") note %.0f differs from no tie", n));
+            double a, b; const double c0 = centsOff (o.L, 48000, 0.9, 0.7, noteHz (n), &a), c = centsOff (t.L, 48000, 0.9, 0.7, noteHz (n), &b) - c0; if (b < 0.2 * a) { ++unheard; continue; }
+            if (std::getenv ("SHOW")) std::printf ("   %s n%d %.1f (%.0f dB)", kTied[kind], n, c, db (b / a));
+            if (std::abs (c) > std::abs (worst)) { worst = c; wn = n; }
+        }
+        std::printf ("%-8s tied at 50 %%, %s: %.1f cents at worst (note %d)%s\n", m.name, kTied[kind], worst, wn, unheard ? fmt (", no clear pitch in %.0f of 4", unheard).c_str() : "");
+        if (kind < 3 || m.e != eStrings || m.kind == 1)          // (a pluck has no ear, and a deep FM leaves it no pitch to hold)
+            check (std::abs (worst) <= 5.0, std::string (m.name) + " tied, " + kTied[kind] + fmt (": %.1f cents", worst));
+    }
     // choke: how fast is it gone
     Rig r (m.e, 48000, m.kind); r.hold = 9; r.hook = [&] (Rig& q, int b, SpiritBlock&) { if (b == 750) q.s->choke(); }; r.go (1.2);
     auto rms = [&] (double t) { double s = 0; for (int i = 0; i < 1440; ++i) s += std::pow (r.L[(size_t) (t * 48000 + i)], 2); return db (std::sqrt (s / 1440)); };

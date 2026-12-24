@@ -61,7 +61,7 @@ namespace cnc
             for (int i = 0; i < kBlock; ++i)
             {
                 double hz = b.pitchHz != nullptr ? (double) b.pitchHz[i] : hz0; tubeNow += tubeStep; hz = clampv (hz, 1.0, 30000.0) * tubeNow;
-                double P0 = R / clampv (hz, kLow, R * 0.12) * ratio; if (bent) P0 *= 1.0 - 0.15 * clampv (b.fm[i], -2.0f, 2.0f);
+                double P0 = R / clampv (hz, kLow, R * 0.12) * ratio; if (bent) P0 /= 1.0 + 0.15 * clampv (b.fm[i], -2.0f, 2.0f);
                 const double drive = b.excite != nullptr ? clampv (b.excite[i], -4.0f, 4.0f) * 0.35 : 0.0;
                 double o[2] = {}, w[2] = {};
                 for (int q = 0; q < over; ++q)
@@ -90,7 +90,7 @@ namespace cnc
                 b.outL[i] = phys::softOut (out + a * (float) c.out); b.outR[i] = phys::softOut (out + 0.8f * a * (float) c.out); pk = std::max (pk, std::abs (b.outL[i]));
             }
             c = d; tubeNow = tubeRatio;
-            ear.block (hearing, kBlock, sr, (b.pitchHz != nullptr ? (double) b.pitchHz[kBlock / 2] : 261.63) * tubeRatio * slot, blow && hold == 0 && ! bent && b.excite == nullptr && press > 0.5, 140.0);
+            ear.block (hearing, kBlock, sr, (b.pitchHz != nullptr ? (double) b.pitchHz[kBlock / 2] : 261.63) * tubeRatio * slot * phys::bendOf (b.fm, 0.15), blow && hold == 0 && press > 0.5, 140.0);
             if (! (std::abs (bellLp) < 50.0) || ! std::isfinite (h) || ! std::isfinite (hv)) { std::fill (mem.begin(), mem.end(), 0.0f); bellLp = holeLp = sideLp = dcX = dcY = apX = hv = jetLp = 0; h = 1; }
             for (double* v : { &bellLp, &holeLp, &sideLp, &dcX, &dcY, &apX, &nzLp, &nzLp2, &jetLp, &chiff, &click }) if (std::abs (*v) < 1.0e-15) *v = 0.0;
             outPk = std::max (pk, outPk * 0.9f); hush.block (pk, blow || b.excite != nullptr || press > 1.0e-3 || hold > 0, kBlock);

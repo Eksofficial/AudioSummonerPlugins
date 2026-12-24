@@ -119,6 +119,13 @@ namespace cnc
         inline double poleDelay (double a, double w) { return std::atan2 (a * std::sin (w), 1.0 - a * std::cos (w)) / w; }
         inline double passDelay (double a, double w) { return 2.0 * std::atan ((1.0 - a) / (1.0 + a) * std::tan (std::min (0.5 * w, 1.55))) / w; }
         inline double poleGain (double a, double w) { return (1.0 - a) / std::sqrt (std::max (1.0e-12, 1.0 - 2.0 * a * std::cos (w) + a * a)); }
+        // what a tied FM does to the pitch of a loop on average over a block: the ear wants the note where the tie puts it, and so takes nothing back
+        inline double bendOf (const float* fm, double depth)
+        {
+            if (fm == nullptr) return 1.0;
+            double s = 0.0; for (int i = 0; i < kBlock; ++i) s += clampv (fm[i], -2.0f, 2.0f);
+            return 1.0 + depth * s / kBlock;
+        }
         // A player's ear: listens to a self-sounding loop, turns it against the pitch it should have and bends the loop until the turning
         // stops. Reeds, lips, jets and bows all pull a little; this takes out what the sums in advance leave over.
         struct Ear
@@ -174,7 +181,7 @@ namespace cnc
             jit = rng.sym() * 0.008;
             body = -1; side = -1; num = 0; first = true; dirtyFilter = true; hush.reset();
             for (auto& x : last) x = -1.0e9f;
-            released = choked = false; extra = 0; handDamp = 0; glide = 0; fmS = 0; energy = 0; cAmt = 0; nzLp = dirLp = dirHp = 0; exGain = 0; exIn = 0; agc = 1; outPk = 0;
+            released = choked = false; extra = 0; handDamp = 0; glide = 0; fmS = 0; energy = 0; cAmt = 0; nzLp = dirLp = dirHp = 0; exGain = 0; exIn = 0; agc = 1; agcE = 0; outPk = 0;
             pendVel = phys::clampv (n.velocity, 0.0f, 1.0f); pending = pendVel > 0.0f;
         }
         void release() override { released = true; }
@@ -495,7 +502,7 @@ namespace cnc
                 exGain = (float) (1.0 / std::sqrt (std::max (1.0e-3, p))) * 0.8f;
                 first = false;
             }
-            agc = (float) (1.0 / (1.0 + energy * 25.0));                                              // a body driven at its own pitch does not run away
+            agcE += (energy - agcE) * (1.0 - std::exp (-kBlock / (0.06 * sr))); agc = (float) (1.0 / (1.0 + agcE * 25.0));          // a body driven at its own pitch does not run away; smoothed, or the beats of drive and body would pull the pitch
             cTo = clampv (b.dial[10] * 0.01f, 0.0f, 1.0f); cTo = cMax * cTo * cTo * (float) std::min (1.0, 0.03 * sr / f1);     // (weaker high up, where its kicks would outrun the sampling)
         }
 
@@ -579,7 +586,7 @@ namespace cnc
         Tap tap[kTaps]; fgd::Rng rng; fgd::Noise nz; double jit = 0;
         bool released = false, choked = false, pending = false; float pendVel = 0;
         double extra = 0, handDamp = 0, glide = 0, fmS = 0, energy = 0, nzLp = 0, dirLp = 0, dirHp = 0;
-        float cAmt = 0, cTo = 0, cMax = 3, exGain = 0, exIn = 0, agc = 1, fGain = 0, outPk = 0;
+        double agcE = 0; float cAmt = 0, cTo = 0, cMax = 3, exGain = 0, exIn = 0, agc = 1, fGain = 0, outPk = 0;
         phys::Hush hush; phys::Ease ease;
     };
 }
