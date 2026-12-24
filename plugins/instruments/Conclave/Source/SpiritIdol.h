@@ -216,7 +216,7 @@ namespace cnc
         // Reads how deep and how fast a tie's FM moves, and holds its depth to what the higher rate can carry without folding back into the band.
         struct FmGuard
         {
-            float amp = 0, slope = 0, old = 0, gain = 1;
+            static constexpr float kSkew = 0.07f; float amp = 0, slope = 0, old = 0, gain = 1;
             void reset() { amp = slope = old = 0; gain = 1; }
             void read (const float* fm, int n) { float a = 0, s = 0; if (fm) for (int i = 0; i < n; ++i) { const float v = clampf (fm[i], -4, 4); a = std::max (a, std::fabs (v)); s = std::max (s, std::fabs (v - old)); old = v; } else old = 0; amp = std::max (a, amp * 0.997f); slope = std::max (s, slope * 0.997f); if (amp < 1.0e-6f) amp = slope = 0; }
             float index() const { return amp * kFmCycles * 6.2831853f; }                                    // radians, before the limit
@@ -224,11 +224,12 @@ namespace cnc
             // top: the highest partial of the carrier that has to stay clean, cycles per sample; scales up[] in place
             // steep (Idol): how much faster than its phase the wave's quickest smooth stretch turns. With it the limit keeps a margin, and a fast FM is held to what the
             // bends of Idol's Path can follow: 3 radians at a 13th of the higher rate, falling with its cube to 1.
-            void hold (float* up, int n, int os, float top, float steep = 0)
+            // skew: how lopsided a sine or triangle is; its corners then bend in ways the step kernels do not cover, so the peak speed is held down too.
+            void hold (float* up, int n, int os, float top, float steep = 0, float skew = 0)
             {
                 float g = 1; const float b = index(); if (b > 0.01f) g = std::min (1.0f, indexRoom (((float) os - 0.46f - top) / speed()) / b);
-                if (steep > 0 && b > 0.01f) { const float q = speed() * 13.1f / (float) os; g = std::min (1.0f, std::min (0.8f * indexRoom (((float) os - 0.46f - top) / speed()) / steep, std::max (1.0f, 3.0f / (q * q * q))) / b); }
-                if (g > gain) g = gain + (g - gain) * 0.01f;                                               // down at once, up slowly: a trembling limit would itself be heard
+                if (steep > 0 && b > 0.01f) { const float q = speed() * 13.1f / (float) os; g = std::min (1.0f, std::min (0.8f * indexRoom (((float) os - 0.46f - top) / speed()) / steep, std::max (1.0f, 3.0f / (q * q * q))) / b); if (skew > 0.01f) g = std::min (g, kSkew * (float) os / (speed() * skew * b)); }
+                if (g > gain) g = g < gain * 1.03f ? gain : gain + (g - gain) * 0.01f;                     // down at once, up slowly, and not at all for a small change: a trembling limit would itself be heard
                 if (g < 1 || gain < 1) { const float d = (g - gain) / (float) n; for (int i = 0; i < n; ++i) up[i] *= gain + d * (float) (i + 1); } gain = g;
             }
         };
@@ -385,7 +386,7 @@ namespace cnc
             ghost.a.next = main.a.next; ghost.b.next = main.b.next;
 
             float fmOs[kBlock * 8]; const float* fm = nullptr; if (b.fm) fmSeen = true;
-            if (fmSeen) { static const float zero[kBlock] {}; up.run (b.fm ? b.fm : zero, fmOs, kBlock, 2 * os); guard.read (b.fm, kBlock); guard.hold (fmOs, kBlock * os * 2, os, (float) (3 * hz * std::max (t.ra, t.rb) / sr), std::max (main.a.next.steep(), main.b.next.steep())); for (int i = 0; i < kBlock * os * 2; ++i) fmOs[i] *= kFmCycles; fm = fmOs; }
+            if (fmSeen) { static const float zero[kBlock] {}; up.run (b.fm ? b.fm : zero, fmOs, kBlock, 2 * os); guard.read (b.fm, kBlock); guard.hold (fmOs, kBlock * os * 2, os, (float) (3 * hz * std::max (t.ra, t.rb) / sr), std::max (main.a.next.steep(), main.b.next.steep()), std::max (main.a.next.skew(), main.b.next.skew())); for (int i = 0; i < kBlock * os * 2; ++i) fmOs[i] *= kFmCycles; fm = fmOs; }
 
             float x[kBlock], g[kBlock]; int at = b.strikeAt >= 0 && b.strikeAt < kBlock ? b.strikeAt : -1; if (at >= 0) pendVel = b.strikeVel;
             int hitAt = -1; float hitVel = 0;
@@ -447,6 +448,7 @@ namespace cnc
                 return k * ((s > 0 ? s * 6.2831853f * osc::sin1 (u + 0.25f) : 0) + t * (u < 0.25f || u >= 0.75f ? 4.0f : -4.0f) - 2 * r);
             }
             float steep() const { return 1 + (std::max (ka, kb) - 1) * std::min (1.0f, 4 * s); }      // only the sine is curved between its corners
+            float skew() const { return (std::max (ka, kb) - 1) * std::min (1.0f, 4 * s + 0.35f * t); }
             float valueEnd() const { return -dc - r - q; }          // just before the cycle ends; s and t are 0 there
             float tangentEnd() const { return kb * (6.2831853f * s + 4 * t - 2 * r); }
         };

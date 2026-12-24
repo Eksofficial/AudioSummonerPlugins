@@ -1,5 +1,5 @@
 // Conclave: Iron, Strings and Breath, tested without JUCE.
-// usage: spirit_physical_test [iron|strings|breath|all] [safety|pitch|level|ties|repeat|cpu|clips|all] [folder for clips]
+// usage: spirit_physical_test [iron|strings|breath|all] [safety|pitch|level|jump|ties|repeat|cpu|clips|all] [folder for clips]
 // "safety" is the long one; the engines can run side by side.
 #include "SpiritIron.h"
 #include "SpiritStrings.h"
@@ -64,7 +64,8 @@ static double tone (const std::vector<float>& x, double sr, double t, double len
     const int a = (int) (t * sr), n = std::min ((int) (len * sr), (int) x.size() - a); if (n < 16) return 0;
     double re = 0, im = 0, c = 1, s = 0, wc = 1, ws = 0; const double dc = std::cos (6.283185307179586 * f / sr), ds = std::sin (6.283185307179586 * f / sr), hc = std::cos (6.283185307179586 / n), hs = std::sin (6.283185307179586 / n);
     for (int i = 0; i < n; ++i) { const double v = x[(size_t) (a + i)] * (0.5 - 0.5 * wc); re += v * c; im -= v * s; double q = c * dc - s * ds; s = s * dc + c * ds; c = q; q = wc * hc - ws * hs; ws = ws * hc + wc * hs; wc = q; }
-    if (ph) *ph = std::atan2 (im, re); return 4.0 / n * std::sqrt (re * re + im * im);
+    if (ph) *ph = std::atan2 (im, re);
+    return 4.0 / n * std::sqrt (re * re + im * im);
 }
 // cents of the strongest partial near f (within 2.5 semitones), by the turn of its phase between two windows
 static double centsOff (const std::vector<float>& x, double sr, double t, double len, double f, double* amp = nullptr)
@@ -78,7 +79,8 @@ static double centsOff (const std::vector<float>& x, double sr, double t, double
         double p0, p1; tone (x, sr, t, len, bf, &p0); tone (x, sr, t + hop, len, bf, &p1);
         double d = p1 - p0 - 6.283185307179586 * bf * hop; d -= 6.283185307179586 * std::round (d / 6.283185307179586); bf += d / (6.283185307179586 * hop);
     }
-    if (amp) *amp = best; return 1200.0 * std::log2 (bf / f);
+    if (amp) *amp = best;
+    return 1200.0 * std::log2 (bf / f);
 }
 static void wav (const std::string& path, const std::vector<float>& L, const std::vector<float>& R, int sr)
 {
@@ -145,7 +147,9 @@ static void pitch (const Mode& m)
     std::printf ("%-8s pitch, cents off (C1 to C7, 44.1 and 96 kHz):", m.name); double worst = 0;
     for (double sr : { 44100.0, 96000.0 }) for (int n = 24; n <= 96; n += 6)
     {
-        Rig r (m.e, sr, m.kind); r.note = n; r.hold = 9; if (m.e == eIron) r.dial[10] = 10; r.go (2.2);
+        Rig r (m.e, sr, m.kind); r.note = n; r.hold = 9; if (m.e == eIron) r.dial[10] = 10;
+        if (m.e == eBreath) r.dial[1] = 0;          // no vibrato: its sidebands are stronger than the note itself high up
+        r.go (2.2);
         double a; const double c = centsOff (r.L, sr, 0.9, 0.7, noteHz (n), &a); worst = std::max (worst, std::abs (c)); std::printf (" %.1f", c);
         check (std::abs (c) <= 2.0, std::string (m.name) + fmt (" note %.0f at %.0f: %.1f cents (level %.0f dB)", n, sr, c, db (a)));
     }
@@ -174,6 +178,16 @@ static void level (const Mode& m)
     std::printf ("%-8s default peaks, velocity 100, C1 to C8 by octave:", m.name);
     for (int n = 24; n <= 108; n += 12) { double lo = 99, hi = -99; for (double sr : kRates) for (int s = 0; s < 2; ++s) { Rig r (m.e, sr, m.kind); r.note = n; r.hold = 9; r.go (1.5, (std::uint32_t) (s * 991 + 3)); lo = std::min (lo, db (r.peak)); hi = std::max (hi, db (r.peak)); }
         std::printf (" %.1f..%.1f", lo, hi); check (lo >= -15.0 && hi <= -9.0, std::string (m.name) + fmt (" default level at note %.0f: %.1f to %.1f dB", n, lo, hi)); }
+    // every semitone C1 to C7, not only the Cs
+    double lo = 99, hi = -99; int ln = 0, hn = 0;
+    for (int n = 24; n <= 96; ++n) for (double sr : { 48000.0, 96000.0 }) for (int s = 0; s < 2; ++s)
+    {
+        Rig r (m.e, sr, m.kind); r.note = n; r.hold = 9; r.go (1.5, (std::uint32_t) (n * 991 + s * 57 + 3)); const double p = db (r.peak);
+        if (p < lo) { lo = p; ln = n; }
+        if (p > hi) { hi = p; hn = n; }
+        check (p >= -15.0 && p <= -9.0, std::string (m.name) + fmt (" default level at note %.0f, %.0f Hz: %.1f dB", n, sr, p));
+    }
+    std::printf ("\n%-8s every semitone C1 to C7: %.1f (note %d) to %.1f dB (note %d)", m.name, lo, ln, hi, hn);
     std::printf ("\n%-8s every dial, change against default at C4 (level dB lo/hi, spectrum difference dB lo/hi):", m.name);
     auto spec = [] (const Rig& r, std::vector<double>& s) { s.clear(); for (double f = 60; f < 16000; f *= 1.122) { double p = 0; for (int k = 0; k < 3; ++k) { const double g = f * (1.0 + 0.037 * k); p += std::pow (tone (r.L, r.sr, 0.0, 0.5, g), 2) + std::pow (tone (r.R, r.sr, 0.0, 0.5, g), 2) + std::pow (tone (r.L, r.sr, 0.5, 0.7, g), 2); } s.push_back (10 * std::log10 (p + 1e-10)); } };
     Rig ref (m.e, 48000, m.kind); ref.hold = 0.9; ref.go (1.4); std::vector<double> a, b, low; spec (ref, a);
@@ -191,6 +205,30 @@ static void level (const Mode& m)
     {
         Rig r (m.e, 48000, m.kind); r.hold = 0.9; if (m.e == eStrings && p.first == 3) r.opt[2] = 1; r.opt[p.first] = (float) p.second; r.go (1.4); spec (r, b); const double q = differ (a, b);
         std::printf (" o%d=%d %.0f %.1f;", p.first + 1, p.second, db (r.peak), q);
+    }
+    std::printf ("\n");
+}
+
+// every dial thrown from one end to the other in one block, as a preset or an automation step does: is there a tick? The third
+// difference picks out corners; it is set against the loudest the sound makes by itself before and after.
+static void jump (const Mode& m)
+{
+    std::printf ("%-8s dials thrown end to end, corner over the sound's own, dB:", m.name);
+    for (int d = 0; d < kDials; ++d)
+    {
+        const auto& o = dialInfo (m.e, d, m.kind); double worst = -99, tick = -99;
+        for (int dir = 0; dir < 2; ++dir) for (int note : { 48, 72 })
+        {
+            Rig r (m.e, 48000, m.kind); r.note = note; r.hold = 9; const float a = dir ? o.hi : o.lo, z = dir ? o.lo : o.hi;
+            r.hook = [=] (Rig&, int b, SpiritBlock& k) { k.dial[d] = b < 900 ? a : z; }; r.go (1.2); const int J = 900 * kBlock;
+            auto most = [&] (int from, int to) { double v = 1.0e-5; for (int i = from; i < to; ++i) v = std::max (v, (double) std::abs (r.L[(size_t) i] - 3 * r.L[(size_t) i - 1] + 3 * r.L[(size_t) i - 2] - r.L[(size_t) i - 3])); return v; };
+            const double at = most (J - 4, J + 2400), over = db (at) - db (std::max (most (J - 4800, J - 10), most (J + 4800, J + 14400)));
+            if (over > worst) worst = over;
+            if (over > 9.0 && db (at) > tick) tick = db (at);
+        }
+        std::printf (" %s %.0f", o.name, worst); if (tick > -99) std::printf (" (at %.0f dBFS)", tick);
+        std::printf (";");
+        check (tick < -35.0, std::string (m.name) + " " + o.name + fmt (" ticks: %.0f dB over the sound, at %.0f dBFS", worst, tick));
     }
     std::printf ("\n");
 }
@@ -263,7 +301,13 @@ int main (int argc, char** argv)
     {
         const std::string en = m.e == eIron ? "iron" : m.e == eStrings ? "strings" : "breath"; if (which != "all" && which != en && which != m.name) continue;
         auto on = [&] (const char* p) { return part == "all" || part == p; };
-        if (on ("safety")) safety (m); if (on ("pitch")) pitch (m); if (on ("level")) level (m); if (on ("ties")) ties (m); if (on ("repeat")) repeat (m); if (on ("cpu")) cpu (m);
+        if (on ("safety")) safety (m);
+        if (on ("pitch")) pitch (m);
+        if (on ("level")) level (m);
+        if (on ("jump")) jump (m);
+        if (on ("ties")) ties (m);
+        if (on ("repeat")) repeat (m);
+        if (on ("cpu")) cpu (m);
         if (! dir.empty()) clips (m, dir);
         std::fflush (stdout);
     }

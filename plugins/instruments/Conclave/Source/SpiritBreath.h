@@ -211,11 +211,19 @@ namespace cnc
                 const double e = clampv (std::pow (open / 6.0, 0.5) * std::pow (2.5 / std::max (0.15, p), 0.22), 0.6, 1.35); d.theta = 0.5 * (e < 1 ? std::pow (e, 0.75) : std::pow (e, 0.6)); d.gamma = clampv (p / 2.5, 0.0, 4.0); d.gamma = 1.6 * d.gamma / (0.6 + d.gamma) * (0.75 + 0.3 * vel);
                 d.g = std::min (0.94, 0.975 - 0.05 * damp) * xg; const double lose = 1.0 - d.g * phys::poleGain (a, w) * (1.0 - d.ghost * 0.0);
                 d.tip = clampv (0.6 * std::pow (0.05, mass), std::min (0.6, 2.5 * w), 0.6); d.slope = 9.0 * std::pow (0.12, tone * 0.01 - 0.5) * (0.6 + 0.4 * d.gamma); d.jet = 0.62 * std::max (0.05, lose); d.lean = 0.03 + 0.12 * cone + 0.08 * tip; d.knock = slap * 2.5;
-                d.ap = -0.45 * cone; d.edge = 1.5 - 1.2 * tone * 0.01 * 0.8 + 0.6 * (cone - 0.5); d.L1 = clampv (P - phase - phys::passDelay (d.ap, w), 3.0, bore.m - 8.0);
-                d.brass = 1.0 - std::exp (-phys::kTau * std::max (3.0 * f, 1200.0 * std::pow (100.0 / bell, 0.8)) / R); d.q = 0.03 + 0.34 * cone * cone;
+                d.ap = -0.45 * cone; d.edge = 1.5 - 1.2 * tone * 0.01 * 0.8 + 0.6 * (cone - 0.5); d.edge *= 1.0 + 0.28 * holes; d.L1 = clampv (P - phase - phys::passDelay (d.ap, w), 3.0, bore.m - 8.0);
+                d.brass = 1.0 - std::exp (-phys::kTau * std::max (3.0 * f, 1200.0 * std::pow (100.0 / bell, 0.8)) / R); d.q = (0.08 + 0.34 * cone * cone) * std::pow (10.0, 0.3 - damp);
                 d.hiss *= 1.6; d.hissOut *= 1.3; d.out = 0.50 * loud;
             }
             if (d.mute > 1.0e-3 && d.mute != lastMute) { muteC.set (sr, 1300.0 + 500.0 * d.mute, 1.6); lastMute = d.mute; }
+            // the lips move on to another partial: the pipe's settings change place over some 40 ms instead of at once
+            if (fresh || kind != kLip) { slotWas = slot; move = 1.0; }
+            else if (slot != slotWas) { slotWas = slot; move = 0.0; }
+            if (move < 1.0)
+            {
+                move = std::min (1.0, move + kBlock / (0.04 * sr)); const double k = move * move; double* to = &d.P; const double* from = &c.P;
+                for (int i = 0; i < Set::kN; ++i) to[i] = from[i] + (to[i] - from[i]) * k;
+            }
             if (fresh) { c = d; tubeNow = tubeRatio; fresh = false; }
             if (retongue && hold == 0) { retongue = false; attack(); }
         }
@@ -276,7 +284,7 @@ namespace cnc
         double sr = 48000.0, R = 96000.0; int over = 2; std::vector<float> mem; phys::Line bore, side, body, steep[2]; float hist[2048] {}; int hw = 0;
         phys::Half half, half2; phys::Ear ear; phys::Hush hush; phys::Ease ease; fgd::Rng rng; fgd::Noise nz; Svf mute, muteC; Set c, d;
         int kind = -1, onset = 0, extra = 0, hold = 0; bool on = false, legato = false, released = false, choked = false, first = true, fresh = true, retongue = false;
-        double vel = 1, note = 261.63, tubeRatio = 1, tubeNow = 1, slot = 1, press = 0, rise = 0.004, age = 0, h = 1, hv = 0, bellLp = 0, holeLp = 0, sideLp = 0, away = 0, dcX = 0, dcY = 0, dcR = 0.9995, apX = 0;
+        double vel = 1, note = 261.63, tubeRatio = 1, tubeNow = 1, slotWas = 1, move = 1, slot = 1, press = 0, rise = 0.004, age = 0, h = 1, hv = 0, bellLp = 0, holeLp = 0, sideLp = 0, away = 0, dcX = 0, dcY = 0, dcR = 0.9995, apX = 0;
         double wake = 0, wakePh = 1, wakeAmp = 0, jetEnv = 0, nzLp = 0, nzLp2 = 0, growlPh = 0, growlHz = 27, vibPh = 0, chiff = 0, click = 0, kick = 0, jetLp = 0, oX = 0, oY = 0, bodyLp = 0, xg = 1, opening = 0, flow = 0, lastMute = -1; float outPk = 0;
     };
 }

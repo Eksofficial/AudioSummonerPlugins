@@ -9,9 +9,6 @@
 // Stiffness move. Plain C++, no JUCE.
 
 #include "SpiritIron.h"
-#ifndef EVK
-#define EVK 0.85
-#endif
 
 namespace cnc
 {
@@ -261,7 +258,7 @@ namespace cnc
             tens = 0.012 * phys::sq (std::max (0.0, force - 0.3)) * v * v;
             const double q = clampv (cur[0] * (up ? 0.8 : 1.0), 0.015, 0.5); placeNow = q;
             const double len = std::max (2.0 * sr / 44100.0, P * wide * 0.018 + 0.00003 * sr), A = std::max (0.02, loudness (q, cur[1], fc, hz, bodyTo, 0.05 + 0.6 * force * force));
-            const double g = 0.078 * std::pow (hz / 130.8, 0.09) * std::pow (v, 1.35) * std::pow (A, -0.85) * (0.75 + 0.5 * force) * (two ? 0.95 : 1.0);
+            const double g = 0.0826 * std::pow (hz / 130.8, 0.09) * std::pow (v, 1.35) * std::pow (A, -0.85) * (0.75 + 0.5 * force) * (two ? 0.95 : 1.0);
             for (int i = 0; i < (two ? 2 : 1); ++i)
             {
                 Pulse* p = &pulse[0]; for (auto& x : pulse) if (! x.on) { p = &x; break; } else if (x.pos > p->pos) p = &x;
@@ -343,11 +340,11 @@ namespace cnc
             const double grip = 0.70 * std::pow (22.0, force) * clampv (std::pow (200.0 / noteHz, 0.2), 0.9, 1.6) * clampv (std::pow (speed / 20.0, -0.3), 0.6, 1.6) * (0.8 + 0.3 * bowVel) * clampv (std::pow (0.12 / std::max (0.02, cur[0]), 1.2), 0.6, 5.0);
             const double onA = 1.0 - std::exp (-1.0 / ((bowUp ? 0.09 : 0.03) * (1.25 - 0.5 * bowVel) * R)), offA = 1.0 - std::exp (-1.0 / (0.018 * R));
             const double rough = (0.03 + 0.5 * rosin * rosin + 0.12 * rosin), steep = 2.5 + 3.0 * std::min (1.0, 0.35 + rosin);
-            const double loud = 0.040 * (noteHz < 60.0 ? std::pow (60.0 / std::max (30.0, noteHz), 0.12) : 1.0) * std::pow (10.0, 0.075 * std::max (0.0, std::abs (std::log2 (noteHz / 185.0)) - 1.0)) * std::pow (speed / 20.0, 0.35) * std::pow (std::max (0.02, bowVel), 1.1) * (two ? 0.72 : 1.0) * (0.85 + 0.3 * force);
+            const double loud = 0.037 * (noteHz < 60.0 ? std::pow (60.0 / std::max (30.0, noteHz), 0.12) : 1.0) * std::pow (10.0, 0.055 * std::max (0.0, std::abs (std::log2 (noteHz / 185.0)) - 1.0)) * std::pow (speed / 20.0, 0.35) * std::pow (std::max (0.02, bowVel), 1.1) * (two ? 0.72 : 1.0) * (0.85 + 0.3 * force);
             if (std::abs (noteHz - evenHz) > 0.001 * noteHz || std::abs (to[1] - evenP) > 0.002 || std::abs (bodyTo - evenMix) > 0.002 || size != evenSize)
             {
                 const bool fresh = evenHz <= 0; evenHz = noteHz; evenP = to[1]; evenMix = bodyTo; evenSize = size;
-                evenTo = std::pow (0.9 / std::max (0.05, bodyLift (noteHz, to[1], bodyTo)), EVK); if (fresh) even = evenTo;
+                evenTo = std::pow (0.9 / std::max (0.05, bodyLift (noteHz, to[1], bodyTo)), 0.85); if (fresh) even = evenTo;
             }
             const double evenStep = (evenTo - even) / kBlock;
             const double nl = 1.0 - std::exp (-phys::kTau * 5000.0 / R), exG = 0.5; const int n = two ? 2 : 1; double hp = 1.0 - std::exp (-phys::kTau * std::min (noteHz * 7.0, R * 0.3) / R);
@@ -394,7 +391,8 @@ namespace cnc
                 outL[i] = over == 2 ? halfL.run (hL[0], hL[1]) : (float) hL[0]; outR[i] = over == 2 ? halfR.run (hR[0], hR[1]) : (float) hR[0];
                 e2 += (double) outL[i] * outL[i]; heard[i] = outL[i];
             }
-            ear.block (heard, kBlock, sr, b.pitchHz != nullptr ? b.pitchHz[kBlock / 2] : 261.63, on && b.fm == nullptr && b.excite == nullptr, 60.0);
+            ear.block (heard, kBlock, sr, b.pitchHz != nullptr ? b.pitchHz[kBlock / 2] : 261.63, on && bowAge * noteHz > 15.0 && b.fm == nullptr && b.excite == nullptr, 60.0);          // (the bite is sharp by itself: wait until it has passed)
+            bowAge += kBlock / sr;
             for (int s = 0; s < 2; ++s) { for (auto& x : str[s].ap) if (std::abs (x) < 1.0e-15) x = 0.0; if (std::abs (str[s].lp) < 1e-15) str[s].lp = 0; if (std::abs (str[s].h1) < 1e-15) str[s].h1 = 0; if (std::abs (str[s].h2) < 1e-15) str[s].h2 = 0; }
             detDn = std::exp2 (0.5 * apart / 1200.0); detUp = 1.0 / detDn;
             lvl += (e2 / kBlock - lvl) * 0.12; agc = 1.0 / (1.0 + 30.0 * lvl);
