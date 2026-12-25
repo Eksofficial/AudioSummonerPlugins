@@ -1,7 +1,6 @@
 // Cabal: SPIRITS, the voice. The layer strip, the chosen spirit with its own display for each engine, ties, filters and modulators.
 // Every display is drawn from the engine's own state (SpiritView) or from the saved settings, as light (CabalLight.h). Only the faint light behind drifts by itself.
 #include "CabalEditor.h"
-#include "CabalToys.h"
 #include "CabalLook.h"
 #include "CabalLight.h"
 
@@ -420,34 +419,11 @@ default:                                                                   // to
         return c;
     }
 
-    // the engine as a toy, large: drag it and the two dials it names move; its hint stands under it
-    struct BigToy : Ctl
-    {
-        BigToy (Host& x, int layer) : Ctl (x), l (layer) { setTitle ("Toy of layer " + Str (layer + 1)); setMouseCursor (juce::MouseCursor::DraggingHandCursor); tip = toys::grab (x.engineOf (layer)).hint; }
-        int l; LiveToy toy; int cx = -1, cy = -1; P2 lastAt;
-        R box() const { const float W = (float) getWidth(), H = (float) getHeight() - 24, s = juce::jmin (W / 1.05f, H); return R (s * 1.05f, s).withCentre ({ W * 0.5f, 6 + H * 0.5f }); }
-        void tick() override { if (toy.update (h, l, juce::roundToInt (box().getWidth() * 1.5f), juce::roundToInt (box().getHeight() * 1.5f))) repaint(); }
-        void paint (G& g) override
-        {
-            const auto r = getLocalBounds().toFloat(); g.setColour (col (T().inset)); g.fillRoundedRectangle (r, 12); toy.draw (g, box());
-            const Str hint = toys::grab (h.engineOf (l)).hint; if (hint.isNotEmpty()) text (g, hint, r.withTrimmedTop (r.getHeight() - 20).translated (0, -4), plex (11.5f), col (kDark.muted), Just::centred);
-        }
-        void mouseDown (const juce::MouseEvent& e) override
-        {
-            if (e.mods.isPopupMenu()) return; const auto g = toys::grab (h.engineOf (l)); cx = g.dialX >= 0 && g.dialX < 6 ? layerP (l, g.dialX) : -1; cy = g.dialY >= 0 && g.dialY < 6 ? layerP (l, g.dialY) : -1; lastAt = e.position; for (int c : { cx, cy }) if (c >= 0) h.p.begin (c);
-        }
-        void mouseDrag (const juce::MouseEvent& e) override
-        {
-            const float f = e.mods.isShiftDown() ? 0.1f : 1.0f, dx = (e.position.x - lastAt.x) * f / 240, dy = (lastAt.y - e.position.y) * f / 240; lastAt = e.position;
-            auto move = [this] (int c, float d) { if (c < 0 || d == 0) return; h.p.setValue (c, valueOf (control (c), normOf (control (c), h.get (c)) + d)); h.status = h.destName (c) + ": " + show (h.get (c), control (c).unit, control (c).decimals, false); }; move (cx, dx); move (cy, dy);
-        }
-        void mouseUp (const juce::MouseEvent&) override { for (int c : { cx, cy }) if (c >= 0) h.p.end (c); cx = cy = -1; }
-    };
     static void spirit (Panel& p, int tab)
     {
         Host& h = p.h; const int l = h.layer, e = h.engineOf (l); const Col k = slotPage (l), m = col (T().muted);
         if (e >= kEngines) { auto& b = p.button (R ((float) p.getWidth() / 2 - 100, (float) p.getHeight() / 2 - 20, 200, 40), "+ Choose an engine", [&h, &p, l] { openEnginePicker (h, p, l); }); b.dashed = true; b.px = 13; return; }
-        const float Wd = (float) p.getWidth(), in = Wd - 2 * kPad, cy = (float) p.getHeight() - 68, top = 80; p.lamp (Wd - kPad - 198, 25, [&h, l] { return ! h.on (layerP (l, lMute)); }, [&h, l] (bool o) { h.change (layerP (l, lMute), o ? 0.0f : 1.0f); }, k).tip = "On: this layer sounds."; auto& name = p.button (R (Wd - kPad - 184, 12, 184, 26), "", [&h, &p, l] { openEnginePicker (h, p, l); }); name.tip = "Click to choose another engine."; name.icon = [&h, l, e, k] (G& g, R r, Col) { text (g, Str (l + 1), r.withTrimmedLeft (10), mono (12), k); text (g, Str (names::engine[e]), r.withTrimmedLeft (24), plex (13.5f, 2), col (T().text)); text (g, kEngineKind[e], r.withTrimmedRight (22), plex (11.5f), col (T().muted), Just::centredRight); juce::Path t; const P2 d (r.getRight() - 11, r.getCentreY()); t.addTriangle (d.x - 3.4f, d.y - 2, d.x + 3.4f, d.y - 2, d.x, d.y + 2.4f); g.setColour (col (T().muted)); g.fillPath (t); };
+        const float Wd = (float) p.getWidth(), in = Wd - 2 * kPad, cy = (float) p.getHeight() - 68, top = 80; p.lamp (Wd - kPad - 198, 25, [&h, l] { return ! h.on (layerP (l, lMute)); }, [&h, l] (bool o) { h.change (layerP (l, lMute), o ? 0.0f : 1.0f); }, k).tip = "On: this layer sounds."; auto& name = p.button (R (Wd - kPad - 184, 12, 184, 26), "", [&h, &p, l] { openEnginePicker (h, p, l); }); name.tip = "Click to choose another engine."; p.add<ModulePill> (R (Wd - kPad - 390, 14, 184, 22), l, -1); name.icon = [&h, l, e, k] (G& g, R r, Col) { text (g, Str (l + 1), r.withTrimmedLeft (10), mono (12), k); text (g, Str (names::engine[e]), r.withTrimmedLeft (24), plex (13.5f, 2), col (T().text)); text (g, kEngineKind[e], r.withTrimmedRight (22), plex (11.5f), col (T().muted), Just::centredRight); juce::Path t; const P2 d (r.getRight() - 11, r.getCentreY()); t.addTriangle (d.x - 3.4f, d.y - 2, d.x + 3.4f, d.y - 2, d.x, d.y + 2.4f); g.setColour (col (T().muted)); g.fillPath (t); };
         auto six = [&] (std::vector<std::pair<int, Str>> d, float r) { const float w = in / (float) d.size(); for (size_t i = 0; i < d.size(); ++i) p.dial (d[i].first, kPad + w * ((float) i + 0.5f), cy, r, d[i].second, k); }; const R big (kPad, top, in, cy - 38 - top); const float oy = 47;
         if (tab < 2) { const size_t first = p.kids.size(); options (p, l, e, tab == 1); for (size_t i = first; i < p.kids.size(); ++i) p.kids[i]->setBounds (p.kids[i]->getBounds().translated ((int) kPad - 214, (int) oy - 35).withHeight (24)); if (tab == 0 && h.p.desk.toy) p.add<BigToy> (big, l); else { auto stage = std::make_shared<Stage>(); stage->L.owner (&h); auto& pic = p.display (big, [&h, l, tab, stage] (G& g, R r) { drawSpirit (g, r, h, l, tab == 1, *stage); }); pic.lit = true; pic.liveWhen = [&h, l, stage] { return stage->wakes (h, l); }; if (CabalProcessor::takesSound (e)) soundHands (p, l, e, tab == 1); } if (tab == 0) p.seg (R (kPad + in - 116, top + 6, 110, 21), { "Inside", "Toy" }, [&h] { return h.p.desk.toy; }, [&h] (int v) { h.p.desk.toy = v; h.remake(); }).tip = "The engine as a toy to drag, or what happens inside it."; for (int d = 0; d < 6; ++d) { const auto& i = dialInfo (e, d + 6 * tab, h.mode (l)); p.dial (layerP (l, d + 6 * tab), kPad + in / 6 * ((float) d + 0.5f), cy, 22, i.name, k, &i); } return; }
         switch (tab)

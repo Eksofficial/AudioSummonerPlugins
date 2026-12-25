@@ -40,7 +40,7 @@ route random 2 > f1.cutoff 6, both
 route random 2 > Cords.fine 6, both
 route random 2 > Rattle.fine -8, both
 route random 2 > Spit.level 5, both
-set Epic 1, Scale 1.5, Clip 40
+set Epic 22, Scale 1.5, Clip 40
 set Drift 18, Analog 25, Voice spread 16
 )",
 R"(Cellar Thing
@@ -80,7 +80,7 @@ route random 2 > f1.cutoff 5, both
 route random 2 > Gurgle.fine 8, both
 route random 2 > Lips.level 4, both
 fx Drive: Tape, amount 4, bias 30
-set Epic 1, Scale 2.5, Clip 30
+set Epic 28, Scale 2.5, Clip 30
 set Drift 20, Analog 30, Voice spread 17
 )",
 R"(Hill Giant
@@ -118,7 +118,7 @@ macro Twins: Voice.Scatter to 50, Voice.Count to 6, Voice.Timing to 150
 random 2: rate 3.00, smooth 49, seed 57
 route random 2 > Voice.fine -5, both
 route random 2 > Growl.fine 8, both
-set Epic 1, Scale 6, Clip 30
+set Epic 50, Scale 6, Clip 30
 set Drift 10, Voice spread 14
 )",
 R"(Moth Queen
@@ -164,7 +164,7 @@ route random 2 > f1.cutoff 6, both
 route random 2 > Dust.fine -7, both
 route random 2 > Legs.level 3, both
 fx Drive: Tape, amount 4, bias 26
-set Epic 1, Scale 1.5, Clip 25
+set Epic 14, Scale 1.5, Clip 25
 set Drift 18, Analog 24, Voice spread 8
 )",
 R"(Marsh Chorus
@@ -205,7 +205,7 @@ route random 2 > f1.cutoff 7, both
 route random 2 > Bull.fine 7, both
 route random 2 > Tree.fine -6, both
 fx Drive: Tape, amount 3, bias 23
-set Epic 1, Scale 3, Clip 30
+set Epic 18, Scale 3, Clip 30
 set Drift 14, Analog 26, Voice spread 15
 )",
 R"(Bone Crow
@@ -215,7 +215,7 @@ main -0.1
 layer Syrinx: Legion / Brass, Lip 60, Breath 75, Bell 55, mix -2, level 2.2, octave 1, amp 0.005 1 100 0.06
 layer Rasp: Legion / Two-tone FM, Ratio 38, Depth 80, Feedback 75, mix -3, level -6.0, amp 0.005 1 100 0.06
 layer Beak: Choir / High / Hard / from E / to A, Count 1, Tension 100, Air 40, Vibrato 0, mix 0, level 6.0, octave 1, amp 0.005 1 100 0.06
-layer Clack: Legion / Hand drum, Skin 80, Hit 80, Damping 75, octave 1, mix -7, delay 0.02, starts at delay, amp 0 0.12 0 0.06
+layer Clack: Legion / Hand drum, Skin 80, Hit 80, Damping 75, octave 1, mix -7, level -1.2, delay 0.02, starts at delay, amp 0 0.12 0 0.06
 layer Wings: Idol, Level 1 0, Noise 100, Colour 0.25, mix -10, level 1.7, delay 0.42, starts at delay, amp 0.08 0.45 0 0.1, to effects
 tie Rasp > Beak vocode 85, bands 24, formant 2
 tie Rasp > Syrinx fm 55, range 5
@@ -233,7 +233,7 @@ gesture 1: once, key C3, pitch 0:-7 0.08:1 0.22:0 0.39:-2 0.55:-11 1:-11, level 
 macro Three: Delay.mix to 45
 macro Raven: Beak.octave to 0, Syrinx.octave to 0, Rasp.octave to -1
 macro Hoarse: lfo 1.rate to 24, Rasp.level by 7, Beak.Air to 100
-macro Beak: Clack.level by +10, Clack.drive to 18, Clack.Damping to 25, Clack.decay to 0.4
+macro Beak: Clack.level by +10, Clack.drive to 24, Clack.Damping to 10, Clack.decay to 0.6, Clack.octave to 0, Beak.Tension to 0
 macro Gull: Rasp>Beak.amount to 10, Syrinx.level by 7, Rasp.Depth to 10
 macro Moor: Reverb.mix to 60, Reverb.decay to 6
 macro Cage: f1.reso to 85
@@ -244,7 +244,7 @@ route random 2 > Syrinx.fine 8, both
 route random 2 > Rasp.fine -6, both
 route random 2 > Clack.level 3, both
 fx Drive: Tape, amount 3, bias 22
-set Epic 1, Scale 2, Clip 40
+set Epic 18, Scale 2, Clip 40
 set Drift 18, Analog 27, Voice spread 9
 )",
 R"(Small Devil
@@ -285,7 +285,7 @@ route random 2 > f1.cutoff 7, both
 route random 2 > Nose.fine -9, both
 route random 2 > Hah.level 5, both
 fx Drive: Tape, amount 3, bias 26
-set Epic 1, Scale 1.5, Clip 35
+set Epic 14, Scale 1.5, Clip 35
 set Drift 16, Analog 24, Voice spread 17
 )",
 R"(Deep Caller
@@ -322,7 +322,7 @@ random 2: rate 3.60, smooth 47, seed 21
 route random 2 > f1.cutoff 6, both
 route random 2 > Song.fine -9, both
 fx Drive: Tape, amount 3, bias 31
-set Epic 1, Scale 6, Clip 20
+set Epic 45, Scale 6, Clip 20
 set Drift 18, Analog 24, Voice spread 8
 )",
 R"(Hive Talk
@@ -367,7 +367,7 @@ route random 1 > Word.fine 8, both
 route random 1 > Buzz.fine -6, both
 route random 1 > Wet.level 4, both
 fx Drive: Tape, amount 4, bias 34
-set Epic 1, Scale 1.5, Clip 35
+set Epic 14, Scale 1.5, Clip 35
 set Drift 13, Analog 30, Voice spread 11
 )",
 R"(Ember Drake
@@ -408,7 +408,7 @@ macro Ground: Floor.level by +9, Floor.drive to 8, Thud.level by +6
 random 2: rate 3.45, smooth 59, seed 755
 route random 2 > Gullet.fine -8, both
 route random 2 > Floor.level 5, both
-set Epic 1, Scale 6, Clip 35
+set Epic 62, Scale 6, Clip 35
 set Drift 12, Voice spread 8
 )",
 R"(Hungry Door
@@ -446,7 +446,7 @@ route random 2 > f1.cutoff 4, both
 route random 2 > Throat.fine -7, both
 route random 2 > Gasp.level 5, both
 fx Drive: Tape, amount 3, bias 32
-set Epic 1, Scale 3.5, Clip 40
+set Epic 34, Scale 3.5, Clip 40
 set Drift 13, Analog 33, Voice spread 16
 )",
 R"(Sleeper Below
@@ -484,7 +484,7 @@ route random 2 > Nose.fine 8, both
 route random 2 > Snore.fine -6, both
 route random 2 > Dream.level 4, both
 fx Drive: Tape, amount 3, bias 30
-set Epic 1, Scale 4, Clip 25
+set Epic 36, Scale 4, Clip 25
 set Drift 20, Analog 34, Voice spread 9
 )",
 R"(Banshee Rise
@@ -524,7 +524,7 @@ macro Shred: Drive.amount to 36, Drive.output to -6
 random 2: rate 2.40, smooth 40, seed 209
 route random 2 > f1.cutoff 6, both
 route random 2 > Air.level 3, both
-set Epic 1, Scale 6, Clip 30
+set Epic 52, Scale 6, Clip 30
 set Drift 16, Analog 25, Voice spread 9
 )",
 R"(Tin Rat
@@ -565,7 +565,7 @@ random 2: rate 3.00, smooth 69, seed 910
 route random 2 > f1.cutoff 4, both
 route random 2 > Snout.fine -8, both
 route random 2 > Spring.level 3, both
-set Epic 1, Scale 1, Clip 35
+set Epic 8, Scale 1, Clip 35
 set Drift 17, Analog 25, Voice spread 9
 )",
     };

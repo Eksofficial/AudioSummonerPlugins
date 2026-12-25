@@ -1,5 +1,6 @@
 #pragma once
 // Cabal: the window. 1280 x 820 at 100 %, 75 to 200 %.
+#include "CabalToys.h"
 #include "CabalLook.h"
 namespace cnc::ui
 {
@@ -41,8 +42,24 @@ namespace cnc::ui
     void sheet (Host&, R, std::vector<Panel::Tab>, std::function<void (Panel&, int)>, int tab); void sheetHead (Panel&, const char* name, const Str& sub);      // what they are made with
     void chooseFolder (Host&, std::function<void (juce::File)>);                             // starts at the folder for renders
     // one engine toy drawn live (CabalToys.h) for a layer: keep one per place it is shown; update() at each tick, true when the picture changed
-    struct LiveToy { juce::Image img; std::vector<std::uint32_t> buf; float last = 0; double struck = -1.0e9; int skip = 0; bool update (Host&, int layer, int w, int h); void draw (G& g, R r) const { if (img.isValid()) { g.setOpacity (1); g.drawImage (img, r, juce::RectanglePlacement::centred); } } };
-    void openKeys (Host&);                                                                   // a keyboard along the foot (CabalLook.cpp)
+    struct LiveToy { juce::Image img; std::vector<std::uint32_t> buf; float last = 0; double struck = -1.0e9; int skip = 0; bool update (Host&, int layer, int w, int h); bool updateFx (Host&, int fx, int w, int h);      /* fx: the effect toy of that effect */ bool take (int w, int h); void draw (G& g, R r) const { if (img.isValid()) { g.setOpacity (1); g.drawImage (img, r, juce::RectanglePlacement::centred); } } };
+    struct BigToy : Ctl      // a toy, large: drag it and the two dials it names move, its hint under it. layer >= 0: an engine's; fx >= 0: an effect's
+    {
+        BigToy (Host&, int layer, int fx = -1);
+        int l, fx; LiveToy toy; int cx = -1, cy = -1; P2 lastAt;
+        R box() const; toys::Grab grabbed() const; void tick() override; void paint (G&) override; void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent&) override;
+    };
+    void openKeys (Host&);
+    void closeSheet (Host&);
+    // presets of one source (fx -1: the layer's) or of one effect (CabalModules.h)
+    void moduleMenu (Host&, juce::Component& at, int layer, int fx);
+    void stepModule (Host&, int layer, int fx, int by);
+    struct ModulePill : Ctl      // "< name >": step through the presets, click the name for the list and "Save as preset"
+    {
+        ModulePill (Host& x, int layer_, int fx_) : Ctl (x), layer (layer_), fx (fx_) { setWantsKeyboardFocus (true); setTitle (fx_ >= 0 ? "Effect preset" : "Source preset"); tip = fx_ >= 0 ? "Presets of this effect. The arrows step through them." : "Presets of this layer's source. Level, pan, routing and delay stay as they are."; }
+        int layer, fx; Str was;
+        Str words() const; void tick() override; void paint (G&) override; void mouseUp (const juce::MouseEvent&) override; bool keyPressed (const juce::KeyPress&) override;
+    };                                                                   // a keyboard along the foot (CabalLook.cpp)
 
     struct Window : juce::Component, juce::FileDragAndDropTarget, private juce::Timer
     {

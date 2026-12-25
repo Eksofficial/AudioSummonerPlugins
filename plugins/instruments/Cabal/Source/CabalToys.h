@@ -6,7 +6,7 @@
 // bands; ink lines are put wherever the id or the depth jumps (silhouettes, contacts, sharp creases); thin things (strings, sound waves,
 // page lines, wires) are then stroked on top with a depth test; a 2x2 average gives the picture. Scratch memory is thread_local and only
 // grows. World as in the Blender script: x right, y away from the viewer, z up; an orthographic camera looks down 26 degrees.
-#include "CabalSpirit.h"
+#include "CabalParams.h"      // enum Fx, and the engines
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -297,14 +297,34 @@ namespace cnc::toys
                 for (int i = 0; i < K; ++i) p[i] = c + R * V3 { radius * std::cos (kTau * i / K), radius * std::sin (kTau * i / K), 0 };
                 tube (p, K, thick, m, n, true);
             }
-            void box (V3 at, V3 size, const Mat& m, const M3& R = {})
+            void box (V3 at, V3 size, const Mat& m, const M3& R = {}, bool noInk = false)
             {
                 V3 v[8];
                 int k = 0;
                 for (int x = -1; x <= 1; x += 2) for (int y = -1; y <= 1; y += 2) for (int zz = -1; zz <= 1; zz += 2) v[k++] = at + R * V3 { x * size.x * 0.5f, y * size.y * 0.5f, zz * size.z * 0.5f };
                 static const int f[6][4] = { { 0, 1, 3, 2 }, { 4, 6, 7, 5 }, { 0, 4, 5, 1 }, { 2, 3, 7, 6 }, { 0, 2, 6, 4 }, { 1, 5, 7, 3 } };
-                const std::uint32_t o = obj++ << 12;
+                const std::uint32_t o = (obj++ << 12) | (noInk ? kNoInk : 0u);
                 for (int i = 0; i < 6; ++i) { const V3 q[4] = { v[f[i][0]], v[f[i][1]], v[f[i][2]], v[f[i][3]] }; face (q, 4, m, o | (std::uint32_t) i, 1.0f); }
+            }
+
+            // an ellipsoid, smooth all over; as many sides as its size on screen needs, and never thinner than the finest pen
+            void ball (V3 at, float rx, float ry, float rz, const Mat& m)
+            {
+                const float least = 1.1f / S;
+                rx = std::max (rx, least); rz = std::max (rz, least);
+                const float across = std::max (rx, rz) * S;
+                const int n = across < 6 ? 6 : across < 16 ? 10 : across < 48 ? 16 : 24, K = n / 2;
+                pts.resize ((size_t) ((K + 1) * n));
+                for (int j = 0; j <= K; ++j)
+                {
+                    const float a = -kPi / 2 + kPi * j / K, wide = std::max (0.02f, std::cos (a));
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const float q = kTau * i / n;
+                        pts[(size_t) (j * n + i)] = at + V3 { rx * wide * std::cos (q), ry * wide * std::sin (q), rz * std::sin (a) };
+                    }
+                }
+                grid (K + 1, n, false, true, false, true, m, false, 1.0f);
             }
 
             // ink where the surface id or the depth jumps: on the farther side, so thin things keep their colour
@@ -1036,29 +1056,554 @@ namespace cnc::toys
             const float q = chosen < 0 ? -kPi / 2 : ang[chosen];
             c.wave ({ 1.34f * std::cos (q), 1.34f * std::sin (q), 0.34f }, 0.24f, t.mainBand (B.white), 0.034f * lift);
         }
+
+        // ------------------------------------------------------------------------------------------------------ the effect toys
+        inline M3 about (V3 k, float a)                      // a turn of `a` about the unit axis k
+        {
+            const float ca = std::cos (a), sa = std::sin (a), o = 1 - ca;
+            return { { ca + k.x * k.x * o, k.x * k.y * o - k.z * sa, k.x * k.z * o + k.y * sa },
+                     { k.y * k.x * o + k.z * sa, ca + k.y * k.y * o, k.y * k.z * o - k.x * sa },
+                     { k.z * k.x * o - k.y * sa, k.z * k.y * o + k.x * sa, ca + k.z * k.z * o } };
+        }
+
+        // the drive's curve as a picture: a sine of -1..1 pushed by g through the chosen type (Tape .. Crush)
+        inline float driveShape (int type, float s, float d)
+        {
+            const float g = 1 + 4 * d, x = s * g, top = 1 - std::exp (-g);
+            switch (type)
+            {
+                case 1: return x > 0 ? (1 - std::exp (-x)) / top : -0.6f * (1 - std::exp (x / 0.6f)) / top;                  // Tube
+                case 2: return x / std::sqrt (1 + x * x) * std::sqrt (1 + g * g) / g;                                         // Transformer
+                case 3: { const float c = clampf (x, -1.5f, 1.5f); return c - 0.1481f * c * c * c; }                         // Soft clip
+                case 4: return clampf (x, -1, 1);                                                                             // Hard clip
+                case 5: return x > 0 ? (1 - std::exp (-x)) / top : -0.3f * (1 - std::exp (4 * x));                            // Diode
+                case 6: return std::sin (x * 1.3f);                                                                           // Fold
+                case 7: return 2 * std::fabs (std::tanh (x)) / std::tanh (g) - 1;                                             // Rectify
+                case 8: return clampf (4 * x + 0.35f, -1, 1);                                                                 // Fuzz
+                case 9: { const float q = 1 + (1 - d) * 5; return std::floor (s * q + 0.5f) / q; }                           // Crush
+                default: return std::tanh (x) / std::tanh (g);                                                                // Tape
+            }
+        }
+
+        // Drive: a furnace with a valve wheel; the wave over it is bent by the chosen curve as the drive goes up
+        inline void drive (Toy& t)
+        {
+            auto& c = t.c; const auto& B = t.B;
+            const float d = clampf (t.d[0] * 1.25f + 0.12f * t.lv + 0.3f * t.env (3));
+            const V3 wheel { 1.18f, -0.55f, 0.80f };
+            const float turn = t.d[0] * kTau + 0.10f * t.osc (0.17) + 0.06f * t.lv * t.osc (2.7);
+            if (! t.after)
+            {
+                c.lathe ({ rn (0.86f, 0.02f), rn (0.80f, 0.25f), rn (0.74f, 1.05f), rn (0.58f, 1.45f), rn (0.30f, 1.70f), rn (0.001f, 1.76f) }, B.iron, 16, { 0, 0, 0 }, {}, false);
+                c.hoop ({ 0, 0, 0.26f }, {}, 0.81f, 0.05f, B.dark, 8);
+                c.hoop ({ 0, 0, 1.02f }, {}, 0.75f, 0.05f, B.dark, 8);
+                c.tube ({ { 0.3f, 0.35f, 1.5f }, { 0.45f, 0.45f, 2.0f } }, 0.13f, B.dark, 12);
+                c.box ({ 0, -0.78f, 0.62f }, { 0.82f, 0.12f, 0.66f }, B.dark);
+                c.lathe ({ rn (0.41f, 0), rn (0.41f, 0.12f) }, B.dark, 24, { 0, -0.72f, 0.95f }, RX (90 * kDeg));
+                for (int k = 0; k < 3; ++k)
+                {
+                    const float dx = (k - 1) * 0.22f;
+                    const float h = (0.20f + 0.55f * d) * (k == 1 ? 1.15f : 0.9f) * (1 + (0.07f + 0.10f * t.lv) * t.osc (2.6, k * 0.3) + 0.05f * t.osc (4.3, k * 0.7) + 0.35f * t.env (4));
+                    for (int inner = 0; inner < 2; ++inner)
+                    {
+                        const float s = inner ? 0.55f : 1.0f;
+                        c.lathe ({ rn (0.001f, 0), rn (0.13f * s, 0.10f * h), rn (0.16f * s, 0.26f * h * s), rn (0.09f * s, 0.55f * h * s), rn (0.001f, h * s) },
+                                 inner ? B.white : t.glow, 20, { dx, -0.86f - (inner ? 0.14f : 0.0f), 0.34f });
+                    }
+                }
+                c.box ({ 0, -0.90f, 0.28f }, { 0.96f, 0.18f, 0.10f }, B.brass);
+                c.tube ({ { 0.70f, -0.35f, 0.80f }, wheel }, 0.08f, B.brass);
+                c.hoop (wheel, RX (90 * kDeg), 0.36f, 0.065f, t.accent, 10);
+                for (int k = 0; k < 3; ++k)
+                {
+                    const float a = turn + kTau * k / 3;
+                    c.tube ({ wheel, wheel + V3 { 0.34f * std::cos (a), 0, 0.34f * std::sin (a) } }, 0.04f, t.accent, 8);
+                }
+                c.ball (wheel + V3 { 0, -0.08f, 0 }, 0.09f, 0.09f, 0.09f, B.bone);
+                return;
+            }
+            V3 p[91];
+            const float phase = t.ph (0.55);
+            for (int i = 0; i <= 90; ++i)
+            {
+                const float s = std::sin (kTau * (i / 30.0f - phase));
+                p[i] = { -1.5f + 3.0f * i / 90, 0.2f, 2.38f + 0.22f * (0.82f + 0.24f * t.lv) * clampf (driveShape (t.option, s, d), -1, 1) };
+            }
+            c.stroke (p, 91, 0.084f, t.mainBand (t.glow));
+        }
+
+        // Chorus: three robed singers who step apart as Depth goes up and sway at Rate
+        inline void chorus (Toy& t)
+        {
+            auto& c = t.c; const auto& B = t.B;
+            const float depth = t.d[2], rate = 0.22f + 0.85f * t.d[1], loud = clampf (std::max (t.lv, t.env (2.2f)));
+            for (int k = 0; k < 3; ++k)
+            {
+                const float ph = kTau * t.ph (rate, k / 3.0);
+                const float sway = k == 1 ? 0.05f * std::sin (ph) : (0.05f + 0.15f * depth + 0.06f * t.lv) * std::sin (ph);
+                const float age = t.hit - 0.04f * k;
+                const float hop = age > 0 && age < 0.36f ? 0.20f * std::sin (age / 0.36f * kPi) : 0.0f;
+                const float x = (k - 1) * (0.66f + 0.48f * depth) + sway, y = k == 1 ? 0.25f : -0.12f;
+                const float z = 0.05f * std::max (0.0f, std::sin (ph * 2)) * (0.5f + t.lv) + (k == 1 ? 0.20f : 0.0f) + hop;
+                if (! t.after)
+                {
+                    const Mat& robe = k == 1 ? t.accent : B.leather;
+                    if (k == 1) c.lathe ({ rn (0.46f, 0), rn (0.40f, 0.22f) }, B.wood2, 24, { x, y, 0 });
+                    c.lathe ({ rn (0.46f, 0.02f), rn (0.34f, 0.45f), rn (0.22f, 0.92f), rn (0.10f, 1.02f) }, robe, 10, { x, y, z }, {}, false);
+                    c.ball ({ x, y, z + 1.20f }, 0.25f, 0.25f, 0.27f, B.bone);
+                    c.lathe ({ rn (0.30f, 0.98f), rn (0.34f, 1.22f), rn (0.24f, 1.50f), rn (0.001f, 1.74f) }, robe, 13, { x, y + 0.15f, z }, {}, false);
+                    const bool blink = t.ph (1.0 / 4.7, k * 0.37) < 0.035f;
+                    for (float s : { -1.0f, 1.0f }) c.ball ({ x + s * 0.09f, y - 0.245f, z + 1.24f }, 0.038f, 0.03f, blink ? 0.012f : 0.047f, B.dark);
+                    const float open = 0.045f + 0.012f * t.osc (0.4, k / 3.0) + 0.075f * t.lv * std::max (0.0f, t.osc (2.0, k / 3.0)) + 0.08f * t.pop (0.05f, 3.0f);
+                    c.ball ({ x, y - 0.245f, z + 1.07f }, 0.06f, 0.03f, open, B.dark);
+                }
+                // notes: a lazy one each, and quicker ones over them while the effect sounds
+                for (int fast = 0; fast < 2; ++fast)
+                {
+                    if (fast && loud < 0.06f) break;
+                    const float f = fast ? t.ph (0.95, k / 3.0 + 0.5) : t.ph (0.24, k / 3.0);
+                    if (f >= 0.9f) continue;
+                    const float s = std::min (1.0f, 0.35f + f * 5) * std::min (1.0f, (0.9f - f) * 6) * (fast ? 0.7f + 0.3f * loud : 1.0f);
+                    const float nx = x + (fast ? -0.30f : 0.22f) + 0.12f * std::sin (f * 6), nz = z + 1.70f + 0.62f * f, ny = y - 0.2f;
+                    if (! t.after) c.ball ({ nx, ny, nz }, 0.085f * s, 0.05f * s, 0.062f * s, t.glow);
+                    else
+                    {
+                        const V3 stem[3] = { { nx + 0.07f * s, ny, nz }, { nx + 0.07f * s, ny, nz + 0.28f * s }, { nx + 0.17f * s, ny, nz + 0.20f * s } };
+                        c.stroke (stem, 3, 0.044f * s, t.mainBand (t.glow), true);
+                    }
+                }
+            }
+        }
+
+        // Transient: a hammer on an anvil. Attack is how hard it falls (and the burst), Sustain how long the sparks live
+        inline void transient (Toy& t)
+        {
+            auto& c = t.c; const auto& B = t.B;
+            const float power = 0.3f + 0.7f * t.d[0];
+            const float calm = clampf (1 - t.lv * 10) * sm (t.hit - 1.5f);
+            const float beat = t.ph (1.0 / 4.5) * 4.5f;                          // left alone, a light tap now and then
+            const float since = t.hit - 0.09f, life = 0.35f + 0.65f * t.d[1];
+            const V3 G { 1.75f, -0.45f, 0.85f }, C { 0.22f, -0.28f, 1.50f }, dv = C - G;
+            if (! t.after)
+            {
+                c.lathe ({ rn (0.60f, 0.02f), rn (0.52f, 0.55f), rn (0.56f, 0.62f) }, B.wood, 14, { 0, 0, 0 }, {}, false);
+                c.box ({ -0.05f, 0, 0.74f }, { 0.80f, 0.52f, 0.24f }, B.iron);
+                c.box ({ -0.05f, 0, 0.96f }, { 0.46f, 0.40f, 0.22f }, B.iron);
+                c.box ({ 0, 0, 1.19f }, { 1.20f, 0.56f, 0.26f }, B.steel);
+                c.lathe ({ rn (0.14f, 0), rn (0.09f, 0.25f), rn (0.001f, 0.60f) }, B.steel, 14, { -0.60f, 0, 1.19f }, RY (-90 * kDeg));
+                float pull = 0.13f + 0.025f * t.osc (0.25) + 0.16f * t.lv * std::max (0.0f, t.osc (2.2));
+                const float tap = beat < 0.45f ? 0.30f * sm (beat / 0.45f) : beat < 0.55f ? 0.43f * (1 - (beat - 0.45f) * (beat - 0.45f) * 100) - 0.13f
+                                : beat < 1.1f ? -0.13f * (1 - sm ((beat - 0.55f) / 0.55f)) : 0.0f;
+                pull += tap * calm;
+                if (t.hit < 0.09f) pull = power * (1 - (t.hit / 0.09f) * (t.hit / 0.09f));
+                else if (t.hit < 0.26f) pull = 0.20f * power * std::sin (kPi * (t.hit - 0.09f) / 0.17f);
+                else if (t.hit < 0.7f) pull *= sm ((t.hit - 0.26f) / 0.44f);
+                const M3 Q = about (unit (cross (dv, { 0, 0, 1 })), 0.95f * pull);
+                const V3 head = G + Q * dv;
+                c.tube ({ G, head }, 0.065f, B.wood);
+                c.box (head, { 0.30f, 0.34f, 0.46f }, B.dark, RY (0.95f * pull + 0.25f));
+                c.ball (head + Q * V3 { 0, 0, 0.25f }, 0.10f, 0.10f, 0.06f, t.accent);
+                return;
+            }
+            auto sparks = [&] (float k, float strength, int count)
+            {
+                for (int i = 0; i < count; ++i)
+                {
+                    const float a = kTau * (i + 0.5f) / count, r = (0.25f + (0.55f + 1.05f * strength) * k) * (i % 2 ? 1.0f : 0.7f);
+                    const V3 p { r * std::cos (a), -0.35f, 1.40f + r * std::sin (a) * 0.85f };
+                    if (p.z < 0.25f) continue;
+                    const float size = (0.05f + 0.09f * strength) * (1 - k);
+                    const V3 along { std::cos (a) * size * 1.8f, 0, std::sin (a) * size * 1.5f };
+                    const V3 line[2] = { p - along, p + along };
+                    c.stroke (line, 2, size * 1.1f, t.mainBand (i % 3 ? t.glow : B.white), false, 1, false, 0.05f);
+                }
+            };
+            if (since > 0 && since < life) sparks (since / life, power, (int) (6 + 12 * power));
+            else if (calm > 0 && beat > 0.55f && beat < 1.0f) sparks ((beat - 0.55f) / 0.45f, 0.22f * calm, 8);
+        }
+
+        // EQ: eight mushrooms under a response curve. The first two bands (freq, gain) raise and lower their part of the row
+        inline void eq (Toy& t)
+        {
+            auto& c = t.c; const auto& B = t.B;
+            static const float base[8] = { 0.82f, 0.92f, 0.80f, 0.86f, 0.90f, 0.98f, 0.84f, 0.72f };
+            const float p1 = t.d[0] * 7, g1 = (t.d[1] - 0.5f) * 1.8f, p2 = t.d[3] * 7, g2 = (t.d[4] - 0.5f) * 1.8f;
+            V3 top[8];
+            for (int i = 0; i < 8; ++i)
+            {
+                const float x = -1.33f + 0.38f * i, y = i % 2 ? -0.18f : 0.14f;
+                float h = base[i] + g1 * std::exp (-(i - p1) * (i - p1) / 0.9f) + g2 * std::exp (-(i - p2) * (i - p2) / 0.9f);
+                h += 0.035f * t.osc (0.27, -i * 0.13) + t.lv * 0.17f * t.osc (1.3 + 0.23 * i, i * 0.37);
+                const float age = t.hit - i * 0.045f;
+                if (age > 0 && t.hit < 2) h += 0.26f * std::exp (-age * 6) * std::sin (std::min (age * 14.0f, kPi));
+                h = clampf (h, 0.18f, 1.95f);
+                top[i] = { x, y, h + 0.42f };
+                if (t.after) continue;
+                c.lathe ({ rn (0.11f, 0.02f), rn (0.075f, h * 0.5f), rn (0.085f, h) }, B.bone, 12, { x, y, 0 });
+                c.lathe ({ rn (0.001f, h - 0.02f), rn (0.21f, h - 0.02f), rn (0.20f, h + 0.10f), rn (0.12f, h + 0.21f), rn (0.001f, h + 0.25f) }, i % 2 ? B.leather : t.accent, 16, { x, y, 0 });
+                static const float spot[3][2] = { { -2.0f, 0.11f }, { -0.9f, 0.08f }, { -1.45f, 0.19f } };
+                for (const auto& s : spot)
+                {
+                    const float rr = s[1] < 0.15f ? 0.20f : 0.135f;
+                    c.ball ({ x + rr * std::cos (s[0]), y + rr * std::sin (s[0]), h + s[1] }, 0.033f, 0.033f, 0.033f, B.white);
+                }
+                c.ball (top[i], 0.055f, 0.055f, 0.055f, B.white);
+            }
+            if (! t.after) return;
+            V3 p[72];
+            int n = 0;
+            for (int i = 0; i < 7; ++i)
+            {
+                const V3 p0 = top[std::max (0, i - 1)], a = top[i], b = top[i + 1], p3 = top[std::min (7, i + 2)];
+                for (int j = 0; j < 10; ++j)
+                {
+                    const float s = j / 10.0f;
+                    p[n++] = (a * 2 + (b - p0) * s + (p0 * 2 - a * 5 + b * 4 - p3) * (s * s) + (a * 3 - p0 - b * 3 + p3) * (s * s * s)) * 0.5f;
+                }
+            }
+            p[n++] = top[7];
+            c.stroke (p, n, 0.060f, t.mainBand (t.glow), false, 1, false, 0.02f);
+        }
+
+        // Compressor: a blob in a screw press. Threshold and Ratio bring the plate down on it
+        inline void compressor (Toy& t)
+        {
+            auto& c = t.c; const auto& B = t.B;
+            const float slam = t.pop (0.07f, 3.0f);
+            const float press = clampf ((1 - t.d[0]) * 0.75f + 0.16f * t.d[1] + t.lv * (0.16f + 0.34f * t.d[1]) * (0.75f + 0.25f * t.osc (1.3)) + 0.6f * slam + 0.025f * t.osc (0.19));
+            const float plate = 1.86f - 0.98f * press;
+            const float natural = 0.84f + 0.09f * std::fabs (t.osc (0.36)) + 0.50f * t.lv * std::fabs (t.osc (1.05)) + 0.45f * t.pop (0.03f, 8.0f);
+            const float hgt = std::max (0.2f, std::min (natural, plate - 0.2f)), R = 0.52f * std::sqrt (1.05f / hgt);
+            const float ez = 0.18f + hgt * 0.60f, fy = -R * 0.85f * 0.97f;
+            const bool squint = hgt < 0.80f, blink = ! squint && t.ph (1.0 / 4.3) < 0.035f;
+            const float turn = press * kTau * 1.25f;
+            if (! t.after)
+            {
+                c.lathe ({ rn (1.05f, 0.02f), rn (1.05f, 0.18f) }, B.wood2, 24, { 0, 0, 0 });
+                for (float x : { -1.05f, 1.05f }) c.box ({ x, 0.1f, 1.2f }, { 0.22f, 0.32f, 2.3f }, B.wood);
+                c.box ({ 0, 0.1f, 2.32f }, { 2.45f, 0.40f, 0.24f }, B.wood2);
+                c.ball ({ 0, 0, 0.18f + hgt / 2 }, R, R * 0.85f, hgt / 2, t.accent);
+                if (! squint && ! blink) for (float s : { -1.0f, 1.0f }) c.ball ({ s * 0.19f, fy + 0.02f, ez }, 0.065f, 0.05f, 0.085f, B.dark);
+                c.ball ({ 0, -R * 0.85f * 0.98f, ez - 0.17f }, squint ? 0.12f : 0.08f, 0.03f, squint ? 0.025f : 0.05f, B.dark);
+                c.lathe ({ rn (0.80f, plate), rn (0.80f, plate + 0.16f) }, B.iron, 24, { 0, 0, 0 });
+                c.tube ({ { 0, 0, plate + 0.16f }, { 0, 0, 2.54f } }, 0.09f, B.steel, 14);
+                const float a = turn - 2.2f;
+                const V3 e { 0.62f * std::cos (a), 0.62f * std::sin (a), 2.54f }, f { -e.x, -e.y, e.z };
+                c.tube ({ f, e }, 0.055f, B.brass);
+                c.ball (e, 0.11f, 0.11f, 0.11f, B.bone);
+                c.ball (f, 0.11f, 0.11f, 0.11f, B.bone);
+                return;
+            }
+            for (float s : { -1.0f, 1.0f })
+            {
+                if (squint) { const V3 p[3] = { { s * 0.30f, fy, ez + 0.06f }, { s * 0.12f, fy - 0.02f, ez }, { s * 0.30f, fy, ez - 0.06f } }; c.stroke (p, 3, 0.052f, t.mainBand (B.dark)); }
+                else if (blink) { const V3 p[2] = { { s * 0.13f, fy - 0.03f, ez }, { s * 0.25f, fy - 0.03f, ez } }; c.stroke (p, 2, 0.04f, t.mainBand (B.dark)); }
+            }
+            for (float z = plate + 0.26f; z < 2.18f; z += 0.13f)                        // the screw's thread
+            {
+                V3 p[21];
+                for (int i = 0; i <= 20; ++i) p[i] = { 0.11f * std::cos (kTau * i / 20 + turn), 0.11f * std::sin (kTau * i / 20 + turn), z + 0.10f * i / 20 };
+                c.stroke (p, 21, 0.044f, t.mainBand (B.dark), false, 1, false, 0.01f);
+            }
+        }
+
+        // Tape stop: two reels and a loop of tape. A strike stops it (Stop time, Curve), holds it and lets it run up again
+        inline void tapestop (Toy& t)
+        {
+            auto& c = t.c; const auto& B = t.B;
+            const float stop = 0.25f + 1.3f * t.d[0], hold = 0.15f + 0.9f * t.d[1], start = 0.2f + 0.7f * t.d[2], bend = std::pow (2.0f, (t.d[3] - 0.5f) * 2);
+            // the speed now, and how much running time the stop has cost
+            float speed = 1, lost = 0;
+            {
+                const float h = t.hit;
+                const float u = clampf (h / stop);
+                auto slow = [&] (float x) { return 1 - sm (std::pow (x, bend)); };
+                float cost = 0;
+                for (int i = 0; i < 12; ++i) cost += 1 - slow (u * (i + 0.5f) / 12);
+                lost = cost / 12 * u * stop;
+                if (h < stop) speed = slow (u);
+                else if (h < stop + hold) { speed = 0; lost += h - stop; }
+                else
+                {
+                    const float v = clampf ((h - stop - hold) / start);
+                    speed = sm (v); lost += hold + start * (v - v * v * v + 0.5f * v * v * v * v);
+                }
+            }
+            const double run = t.time - lost;
+            auto frac = [] (double v) { return (float) (v - std::floor (v)); };
+            const float angle = -kTau * frac (run * 0.28), phase = kTau * frac (run * 1.1);
+            const float sag = 0.26f * (1 - speed);
+            if (! t.after)
+            {
+                c.box ({ 0, 0.25f, 0.98f }, { 2.85f, 0.40f, 1.86f }, B.wood);
+                c.box ({ 0, 0.04f, 1.00f }, { 2.60f, 0.06f, 1.64f }, B.dark);
+                for (float x : { -0.70f, 0.70f })
+                {
+                    const V3 o { x, -0.10f, 1.28f };
+                    c.lathe ({ rn (0.56f, 0), rn (0.56f, 0.08f) }, B.steel, 32, o, RX (90 * kDeg), false);
+                    const float wound = x < 0 ? 0.42f : 0.34f;
+                    c.lathe ({ rn (wound, 0), rn (wound, 0.02f) }, B.wax, 32, o + V3 { 0, -0.085f, 0 }, RX (90 * kDeg), false);
+                    for (int k = 0; k < 3; ++k)
+                    {
+                        const float a = angle + kTau * k / 3;
+                        c.ball (o + V3 { 0.26f * std::cos (a), -0.12f, 0.26f * std::sin (a) }, 0.13f, 0.02f, 0.13f, B.dark);
+                    }
+                    c.ball (o + V3 { 0, -0.13f, 0 }, 0.11f, 0.06f, 0.11f, t.accent);
+                }
+                c.box ({ 0, -0.14f, 0.34f }, { 0.34f, 0.16f, 0.22f }, t.accent);
+                for (float x : { -0.95f, 0.95f }) c.ball ({ x, -0.16f, 0.50f }, 0.09f, 0.07f, 0.09f, B.iron);
+                return;
+            }
+            const V3 tape[7] = { { -1.12f, -0.16f, 1.12f }, { -0.95f, -0.19f, 0.50f }, { -0.40f, -0.21f, 0.38f - sag * 0.5f }, { 0, -0.24f, 0.36f - sag * 0.2f },
+                                 { 0.40f, -0.21f, 0.38f - sag * 0.5f }, { 0.95f, -0.19f, 0.55f }, { 1.01f, -0.16f, 1.10f } };
+            c.stroke (tape, 7, 0.088f, t.mainBand (B.brass), false, 1, false, 0.06f);
+            V3 p[121];
+            const float amp = std::min (1.12f, 0.86f + 0.3f * t.lv);
+            for (int k = 0; k <= 120; ++k)
+                p[k] = { -1.45f + 2.9f * k / 120, 0.15f, 2.38f + 0.22f * speed * amp * std::sin (k / 120.0f * kTau * (0.6f + 3.4f * speed) - phase) };
+            c.stroke (p, 121, 0.080f, t.mainBand (t.glow));
+        }
+
+        // Delay: a source bell and three smaller echoes. Time 1 spaces them (and delays each), Level 1 is how loud the echoes are
+        inline void delay (Toy& t)
+        {
+            auto& c = t.c; const auto& B = t.B;
+            const float time1 = t.d[0], level = 0.4f + 0.6f * t.d[1];
+            const float gap = 0.62f + 0.36f * time1, step = 0.09f + 0.30f * time1;
+            const float calm = clampf (1 - t.lv * 10) * sm (t.hit - 2.0f);
+            if (! t.after)
+            {
+                c.box ({ 0, 0.2f, 2.30f }, { 3.5f, 0.24f, 0.18f }, B.wood2);
+                for (float x : { -1.72f, 1.72f }) c.box ({ x, 0.2f, 1.15f }, { 0.18f, 0.26f, 2.3f }, B.wood, RY (-x * 0.03f));
+            }
+            float amp = 1;
+            for (int k = 0; k < 4; ++k, amp *= level)
+            {
+                const float s = (0.98f - 0.17f * k) * (k ? 0.86f + 0.16f * t.d[1] : 1.0f), x = -1.14f + gap * k * (1 - 0.05f * k);
+                const float loud = amp * (1 - 0.1f * k);
+                float swing = 0.03f * t.osc (0.24, -k * 0.12) + 0.09f * t.lv * amp * t.osc (1.07, -k * step * 1.07), ringing = -1, strength = 0;
+                const float since = t.hit - k * step;
+                if (since > 0 && since < 4)
+                {
+                    swing += 0.50f * loud * std::exp (-since * 1.7f) * std::sin (kTau * 1.07f * since);
+                    if (since < 0.67f) { ringing = since / 0.67f; strength = loud; }
+                }
+                const float soft = t.ph (1.0 / 6.0) * 6.0f - 0.2f - k * step;                  // left alone, a soft ping runs along them
+                if (soft > 0 && calm > 0)
+                {
+                    swing += 0.16f * loud * calm * std::exp (-soft * 1.7f) * std::sin (kTau * 1.07f * soft);
+                    if (soft < 0.67f && ringing < 0) { ringing = soft / 0.67f; strength = 0.6f * calm * loud; }
+                }
+                if (ringing < 0 && t.lv > 0.05f) { ringing = t.ph (0.9, -k * step * 0.9); strength = t.lv * loud; }
+                const M3 R = RY (swing);
+                const V3 P { x, 0.1f, 2.2f };
+                const float drop = 0.50f + 0.07f * k;
+                auto at = [&] (float z) { return P + R * V3 { 0, 0, z * s - drop }; };
+                if (! t.after)
+                {
+                    const Mat& m = k == 0 ? t.accent : k % 2 ? B.steel : B.brass;
+                    c.lathe ({ rn (0.62f * s, -1.0f * s - drop), rn (0.53f * s, -0.91f * s - drop), rn (0.41f * s, -0.62f * s - drop), rn (0.34f * s, -0.20f * s - drop),
+                               rn (0.30f * s, 0.10f * s - drop), rn (0.19f * s, 0.28f * s - drop), rn (0.001f, 0.33f * s - drop) }, m, 28, P, R);
+                    c.tube ({ P, at (0.30f) }, 0.035f, B.iron);
+                    c.hoop (at (-0.90f), R, 0.53f * s, 0.030f, B.dark, 6);
+                    c.ball (at (-1.08f), 0.10f * s, 0.10f * s, 0.10f * s, ringing >= 0 && strength > 0.1f ? t.glow : B.dark);
+                }
+                else if (ringing >= 0 && strength > 0)
+                {
+                    const V3 mid { x, -0.25f, 2.2f - drop - 0.5f * s };
+                    for (float a : { 0.0f, kPi })
+                        c.wave (mid, (0.55f + 0.35f * ringing) * s + 0.05f, t.mainBand (t.glow), 0.034f * (1 - ringing) * std::min (1.0f, 0.35f + strength), RX (kPi / 2), a - 0.55f, a + 0.55f);
+                }
+            }
+        }
+
+        // Grain: a mill that throws grains. Size and Density set them, Scatter how far they fly, Reverse sends some back
+        inline void grain (Toy& t)
+        {
+            auto& c = t.c; const auto& B = t.B;
+            const float busy = clampf (0.45f + 0.9f * std::max (t.lv, t.env (2.0f)));
+            const float amount = std::max (0.08f, (0.2f + 0.8f * t.d[1]) * busy);
+            const float whirl = t.hit < 1.3f ? kTau * (1 - (1 - t.hit / 1.3f) * (1 - t.hit / 1.3f) * (1 - t.hit / 1.3f)) : 0.0f;
+            const float ang = kTau * t.ph (0.13) + whirl;
+            if (! t.after)
+            {
+                c.lathe ({ rn (1.05f, 0.02f), rn (1.05f, 0.30f), rn (0.98f, 0.36f) }, B.base2, 14, { 0, 0, 0 }, {}, false);
+                c.lathe ({ rn (0.92f, 0.40f), rn (0.92f, 0.68f), rn (0.84f, 0.74f) }, B.iron, 14, { 0, 0, 0 }, {}, false);
+                for (int k = 0; k < 5; ++k)
+                {
+                    const float a = ang + kTau * k / 5;
+                    c.box ({ 0.62f * std::cos (a), 0.62f * std::sin (a), 0.745f }, { 0.40f, 0.055f, 0.03f }, B.dark, RZ (a));
+                }
+                c.lathe ({ rn (0.14f, 0.74f), rn (0.20f, 0.98f), rn (0.52f, 1.42f), rn (0.56f, 1.50f) }, B.wood, 14, { 0, 0, 0 }, {}, false, false);
+                c.lathe ({ rn (0.001f, 1.30f), rn (0.40f, 1.38f), rn (0.001f, 1.58f) }, t.accent, 14, { 0, 0, 0 }, {}, false);
+                for (int i = 0; i < 9; ++i)
+                {
+                    const float a = i * 2.4f, r = 0.08f + 0.30f * (i * 0.618f - std::floor (i * 0.618f));
+                    c.ball ({ r * std::cos (a), r * std::sin (a), 1.56f - 0.12f * r + 0.03f * t.lv * std::max (0.0f, t.osc (2.4, i * 0.31)) }, 0.075f, 0.075f, 0.06f, i % 3 ? t.accent : t.glow);
+                }
+                const V3 h { 0.76f * std::cos (ang - 1.6f), 0.76f * std::sin (ang - 1.6f), 0.74f };
+                c.tube ({ h, h + V3 { 0, 0, 0.62f } }, 0.065f, B.wood2);
+                c.ball (h + V3 { 0, 0, 0.70f }, 0.12f, 0.12f, 0.12f, B.bone);
+                const float size = 0.062f + 0.055f * t.d[0], far = 0.55f + 0.55f * t.d[2] + 0.15f * t.lv;
+                const float tumble = kTau * t.ph (0.9);
+                for (int i = 0; i < 48; ++i)
+                {
+                    if (i * 0.569840f - std::floor (i * 0.569840f) > amount) continue;
+                    float f = t.ph (1.1, i * 0.754878);
+                    if (t.d[4] > i * 0.4302f - std::floor (i * 0.4302f)) f = 1 - f;                          // reversed grains fly home
+                    const float a = i * 2.39996f, r = 0.90f + far * f, z = 0.60f + 0.85f * f - 1.38f * f * f;
+                    const float big = t.d[3] > i * 0.3247f - std::floor (i * 0.3247f) ? 1.45f : 1.0f;       // octaves: some larger
+                    const float s = size * big;
+                    c.box ({ r * std::cos (a), r * std::sin (a), std::max (0.08f, z) }, { s, s, s }, i % 4 ? t.glow : B.white, RZ ((float) i) * RY (i * 0.7f) * RX (i + tumble), true);
+                }
+            }
+        }
+
+        // Afterimage: a ghost and its fading copies before a mirror. Fade spaces the copies, Smear ripples them; a strike presses Hold
+        inline void afterimage (Toy& t)
+        {
+            if (t.after) return;
+            auto& c = t.c; const auto& B = t.B;
+            const V3 o { 0, 0.75f, 1.35f };
+            V3 rim[64];
+            const int K = c.S > 90 ? 64 : 36;
+            for (int i = 0; i < K; ++i) rim[i] = o + V3 { 1.22f * std::cos (kTau * i / K), 0, 1.13f * std::sin (kTau * i / K) };
+            c.tube (rim, K, 0.09f, B.brass, 10, true);
+            for (int k = 0; k < 12; ++k)
+            {
+                const float a = kTau * k / 12, s = 1 + (t.ph (0.3) * 12 > k && t.ph (0.3) * 12 < k + 1 ? 0.5f : 0.0f) + 0.3f * t.lv;
+                c.ball (o + V3 { 1.33f * std::cos (a), 0, 1.24f * std::sin (a) }, 0.06f * s, 0.06f * s, 0.06f * s, t.accent);
+            }
+            c.box ({ 0, 0.75f, 0.14f }, { 0.9f, 0.4f, 0.16f }, B.wood2);
+            const bool held = t.hit < 1.1f;
+            const float lag = held ? t.hit : t.hit < 1.6f ? 1.1f * (1 - sm ((t.hit - 1.1f) / 0.5f)) : 0.0f;      // the copies wait, then catch up
+            const float reach = 1.02f + 0.10f * t.lv, now = t.ph (0.11), then = t.ph (0.11, -lag * 0.11);
+            auto where = [&] (float v)
+            {
+                return V3 { reach * std::sin (kTau * v), -0.25f + 0.15f * std::cos (kTau * v), 1.05f + 0.26f * std::sin (kTau * v * 2) + 0.05f * t.osc (0.45) };
+            };
+            const float ripple = 0.07f + 0.09f * t.d[1], flutter = kTau * t.ph (1.1);
+            auto ghost = [&] (V3 at, float s, const Mat& body, float wob)
+            {
+                static const float prof[6][2] = { { 0.40f, -0.45f }, { 0.36f, -0.20f }, { 0.34f, 0.12f }, { 0.29f, 0.33f }, { 0.17f, 0.47f }, { 0.001f, 0.52f } };
+                const int n = c.lod (24);
+                c.pts.resize ((size_t) (6 * n));
+                for (int j = 0; j < 6; ++j)
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const float a = kTau * i / n, wav = j == 0 ? wob * std::sin (a * 6 + flutter) : 0.0f;
+                        const float side = j < 3 ? (t.d[1] * 0.10f + 0.06f * t.lv) * std::sin (flutter + j * 1.3f) * (1 - j / 3.0f) * (s < 1 ? 1.0f : 0.35f) : 0.0f;
+                        c.pts[(size_t) (j * n + i)] = at + V3 { prof[j][0] * s * std::cos (a) + side, prof[j][0] * s * std::sin (a) * 0.8f, (prof[j][1] + wav) * s };
+                    }
+                c.grid (6, n, false, true, false, false, body, false);
+                for (float q : { -1.0f, 1.0f }) c.ball (at + V3 { q * 0.12f * s, -0.29f * s, 0.14f * s }, 0.05f * s, 0.03f * s, 0.07f * s, B.dark);
+                c.ball (at + V3 { 0, -0.31f * s, -0.04f * s }, 0.05f * s, 0.03f * s, (0.05f + 0.03f * t.lv + (held ? 0.02f : 0.0f)) * s, B.dark);
+            };
+            auto shade = [&] (float f) { return cel ((std::uint32_t) (((int) (((t.acc >> 16) & 255) * f) << 16) | ((int) (((t.acc >> 8) & 255) * f) << 8) | (int) ((t.acc & 255) * f))); };
+            const float shades[3] = { 0.83f, 0.66f, 0.49f };
+            const float space = 0.045f + 0.06f * t.d[0];
+            for (int k = 3; k >= 1; --k)
+            {
+                V3 p = where (then - space * k);
+                p.y += 0.12f * k;
+                ghost (p, 1 - 0.13f * k, shade (shades[k - 1]), ripple);
+            }
+            ghost (where (now), 1.0f, B.bone, ripple);
+            const V3 button { 1.45f, -0.85f, 0.12f };
+            c.lathe ({ rn (0.22f, 0), rn (0.22f, 0.10f) }, B.dark, 16, button);
+            c.lathe ({ rn (0.15f, 0.10f), rn (0.15f, held ? 0.16f : 0.24f), rn (0.001f, held ? 0.18f : 0.28f) }, held ? t.glow : t.accent, 16, button);
+        }
+
+        // Reverb: a bell in a room whose walls are Size apart; its rings bounce between them for as long as Decay
+        inline void reverb (Toy& t)
+        {
+            auto& c = t.c; const auto& B = t.B;
+            enum { hall, room, plate, cave, spring };
+            const float w = 0.92f + 0.58f * t.d[0] + 0.035f * t.pop (0.08f, 4.0f);
+            const float life = 0.7f + 3.0f * t.d[1], calm = clampf (1 - t.lv * 10) * sm (t.hit - 2.0f);
+            float swing = 0.035f * t.osc (0.21) + 0.07f * t.lv * t.osc (1.07);
+            if (t.hit < 4) swing += 0.50f * std::exp (-t.hit * 1.7f) * std::sin (kTau * 1.07f * t.hit);
+            const M3 R = RY (swing);
+            const V3 P { 0, 0.25f, 2.05f };
+            if (! t.after)
+            {
+                const bool rock = t.option == cave;
+                const Mat& back = rock ? B.base : t.option == plate ? B.steel : t.option == room ? B.wood : B.iron;
+                const Mat& side = rock ? B.iron : B.steel;
+                c.box ({ 0, 0.05f, 0.04f }, { 2 * w + 0.2f, 1.5f, 0.10f }, B.base2);
+                c.box ({ 0, 0.78f, 0.88f }, { 2 * w, 0.16f, 1.60f }, back);
+                c.box ({ 0, 0.68f, 0.78f }, { 0.46f, 0.04f, 0.80f }, B.dark);
+                c.lathe ({ rn (0.23f, 0), rn (0.23f, 0.04f) }, B.dark, 24, { 0, 0.70f, 1.18f }, RX (90 * kDeg));
+                for (float x : { -w, w })
+                {
+                    c.box ({ x, 0.25f, 0.92f }, { 0.20f, 1.20f, 1.70f }, side);
+                    c.box ({ x, -0.36f, 0.92f }, { 0.30f, 0.10f, 1.78f }, rock ? B.steel : B.bone);
+                    c.lathe ({ rn (0.20f, 0), rn (0.001f, 0.38f) }, t.accent, 4, { x, 0.25f, 1.77f }, {}, false);
+                }
+                const V3 apex { 0, 0.70f, 2.55f };
+                for (float x : { -w, w }) c.tube ({ { x, 0.70f, 1.74f }, apex }, 0.085f, B.wood);
+                c.ball (apex, 0.12f, 0.12f, 0.12f, t.accent);
+                c.tube ({ apex, { 0, 0.25f, 2.15f } }, 0.04f, B.wood2);
+                if (t.option != spring) c.tube ({ P + V3 { 0, 0, 0.1f }, P }, 0.03f, B.iron);
+                c.lathe ({ rn (0.30f, -0.62f), rn (0.25f, -0.55f), rn (0.19f, -0.36f), rn (0.16f, -0.14f), rn (0.10f, -0.03f), rn (0.001f, 0) }, B.brass, 24, P, R);
+                c.ball (P + R * V3 { 0, 0, -0.68f }, 0.07f, 0.07f, 0.07f, B.dark);
+                return;
+            }
+            if (t.option == spring)
+            {
+                V3 coil[25];
+                for (int i = 0; i <= 24; ++i) coil[i] = P + V3 { i == 0 || i == 24 ? 0 : (i % 2 ? 0.08f : -0.08f), 0, 0.12f - 0.12f * i / 24.0f };
+                c.stroke (coil, 25, 0.03f, t.mainBand (B.steel), true);
+            }
+            const float lim = w - 0.14f;
+            const V3 centre { 0, -0.05f, 1.20f };
+            auto echo = [&] (float age, float strength)
+            {
+                if (age <= 0 || age >= life) return;
+                const float r = 0.25f + age * 1.19f, m = std::fmod (r, 2 * lim), rr = m < lim ? m : 2 * lim - m;
+                for (float a : { 0.0f, kPi })
+                    c.wave (centre, std::max (0.12f, rr), t.mainBand (r < lim ? t.glow : B.white), 0.034f * (1 - age / life) * strength, RX (kPi / 2), a - 0.62f, a + 0.62f);
+            };
+            if (t.hit < life + 0.5f) for (int j = 0; j < 3; ++j) echo (t.hit - 0.23f * j, 1);
+            else if (t.lv > 0.04f) for (int j = 0; j < 3; ++j) echo (t.ph (1.0 / 1.35, j / 3.0) * 1.35f, 0.35f + 0.65f * t.lv);
+            else if (calm > 0) echo (t.ph (1.0 / 5.0) * 5.0f, 0.6f * calm);
+        }
+
+        // one picture: the dais, the toy's solid parts, the ink, then its strokes
+        using ToyFn = void (*) (Toy&);
+        inline void paint (ToyFn toy, const Live& live, std::uint32_t accent, std::uint32_t* pixels, int w, int h)
+        {
+            if (pixels == nullptr || w <= 0 || h <= 0) return;
+            static thread_local Canvas canvas;
+            canvas.begin (w, h);
+            Toy t { canvas, body(), cel (accent), flatMat (accent), accent, 0, 0, 1.0e9f, {}, live.option, false };
+            t.time = std::isfinite (live.time) ? live.time : 0;
+            t.lv = clampf (live.level);
+            t.hit = live.hitAge >= 0 ? live.hitAge : live.hitAge < 0 ? 0 : 1.0e9f;
+            for (int i = 0; i < 6; ++i) t.d[i] = clampf (live.dial[i]);
+            dais (t);
+            if (toy != nullptr) toy (t);
+            canvas.ink();
+            t.after = true;
+            dais (t);
+            if (toy != nullptr) toy (t);
+            canvas.resolve (pixels, w, h);
+        }
     }
 
     inline void draw (int engine, const Live& live, std::uint32_t accent, std::uint32_t* pixels, int w, int h)
     {
         using namespace detail;
-        if (pixels == nullptr || w <= 0 || h <= 0) return;
-        static thread_local Canvas canvas;
-        canvas.begin (w, h);
-        Toy t { canvas, body(), cel (accent), flatMat (accent), accent, 0, 0, 1.0e9f, {}, live.option, false };
-        t.time = std::isfinite (live.time) ? live.time : 0;
-        t.lv = clampf (live.level);
-        t.hit = live.hitAge >= 0 ? live.hitAge : live.hitAge < 0 ? 0 : 1.0e9f;
-        for (int i = 0; i < 6; ++i) t.d[i] = clampf (live.dial[i]);
-        using Fn = void (*) (Toy&);
-        static const Fn toys[kEngines] = { relic, codex, dust, iron, strings, breath, choir, flame, idol, witness, legion };
-        const Fn toy = engine >= 0 && engine < kEngines ? toys[engine] : nullptr;
-        dais (t);
-        if (toy != nullptr) toy (t);
-        canvas.ink();
-        t.after = true;
-        dais (t);
-        if (toy != nullptr) toy (t);
-        canvas.resolve (pixels, w, h);
+        static const ToyFn toys[kEngines] = { relic, codex, dust, iron, strings, breath, choir, flame, idol, witness, legion };
+        paint (engine >= 0 && engine < kEngines ? toys[engine] : nullptr, live, accent, pixels, w, h);
+    }
+
+    inline void drawFx (int effect, const Live& live, std::uint32_t accent, std::uint32_t* pixels, int w, int h)
+    {
+        using namespace detail;
+        static const ToyFn toys[kFx] = { detail::drive, detail::chorus, detail::transient, detail::eq, detail::compressor, detail::tapestop,
+                                         detail::delay, detail::grain, detail::afterimage, detail::reverb };
+        paint (effect >= 0 && effect < kFx ? toys[effect] : nullptr, live, accent, pixels, w, h);
     }
 
     inline Grab grab (int engine)          // the words name the sideways dial first, then the up and down one
@@ -1079,9 +1624,20 @@ namespace cnc::toys
         return engine >= 0 && engine < kEngines ? table[engine] : Grab { "", -1, -1 };
     }
 
-    inline void drawFx (int, const Live&, std::uint32_t accent, std::uint32_t* px, int w, int h)      // (stub: replaced by the effect toys)
+    inline Grab grabFx (int effect)        // the dials are the effect's own first six, named sideways first
     {
-        for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) { const float u = (x - w * 0.5f) / (w * 0.4f), v = (y - h * 0.6f) / (h * 0.25f); px[y * w + x] = u * u + v * v < 1 ? (0xff000000u | accent) : 0u; }
+        static const Grab table[kFx] = {
+            { "Turn the wheel: Tone, Drive",       3, 0 },     // Drive
+            { "Pull them apart: Depth, Rate",      2, 1 },     // Chorus
+            { "Raise the hammer: Sustain, Attack", 1, 0 },     // Transient
+            { "Drag a cap: Freq 1, Gain 1",        0, 1 },     // EQ
+            { "Turn the screw: Ratio, Threshold",  1, 0 },     // Compressor
+            { "Press the reel: Curve, Stop time",  3, 0 },     // Tape stop
+            { "Pull the bells: Time 1, Level 1",   0, 1 },     // Delay
+            { "Crank the mill: Size, Density",     0, 1 },     // Grain
+            { "Move the ghost: Smear, Fade",       1, 0 },     // Afterimage
+            { "Pull the walls: Size, Decay",       0, 1 },     // Reverb
+        };
+        return effect >= 0 && effect < kFx ? table[effect] : Grab { "", -1, -1 };
     }
-    inline Grab grabFx (int) { return { "", -1, -1 }; }
 }

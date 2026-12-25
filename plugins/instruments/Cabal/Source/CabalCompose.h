@@ -206,7 +206,7 @@ namespace cnc::compose
             { { 2.9f, 1.6f, 0.3f, -1.0f }, { 1.2f, -0.1f, -1.5f, -3.3f }, { 3.1f, 1.7f, 0.8f, -0.8f }, { 3.0f, 1.9f, 1.0f, -0.7f }, { -0.9f, -1.3f, -2.0f, -3.2f }, { 1.1f, 0.0f, -0.9f, -2.9f }, { -0.4f, -1.1f, -2.3f, -4.2f } },
             { { 1.4f, 0.5f, -2.7f, -5.2f }, { 1.4f, 0.0f, -2.7f, -5.2f }, { 1.4f, 0.1f, -2.4f, -5.0f }, { 1.7f, 0.3f, -2.4f, -5.4f }, { 1.1f, 0.3f, -2.2f, -4.4f }, { 1.6f, 0.1f, -2.5f, -5.1f }, { 1.0f, -0.6f, -3.3f, -5.8f } },
             { { 4.8f, 2.3f, 1.0f, -0.5f }, { 3.9f, 2.1f, 0.5f, -0.8f }, { 4.6f, 2.9f, 1.3f, -0.3f }, { 5.7f, 2.8f, 1.3f, -0.2f }, { 3.7f, 1.7f, 1.8f, -0.5f }, { 3.4f, 1.6f, 0.5f, -1.0f }, { 3.4f, 1.6f, 0.1f, -2.0f } },
-            { { 7.1f, 6.3f, 5.3f, 3.3f }, { 6.3f, 5.4f, 5.3f, 2.9f }, { 6.3f, 6.4f, 5.3f, 3.2f }, { 7.5f, 6.7f, 5.7f, 3.0f }, { 6.9f, 6.5f, 5.7f, 3.4f }, { 6.7f, 5.8f, 5.5f, 2.9f }, { 6.8f, 5.9f, 5.3f, 3.0f } },
+            { { 6.2f, 5.6f, 4.4f, 2.7f }, { 4.8f, 3.5f, 4.0f, 2.0f }, { 4.9f, 5.3f, 3.9f, 2.4f }, { 6.5f, 5.7f, 4.5f, 2.0f }, { 6.0f, 5.5f, 4.7f, 3.0f }, { 5.4f, 4.6f, 4.5f, 2.0f }, { 5.8f, 4.5f, 3.8f, 2.0f } },
             { { 1.3f, 0.8f, -1.3f, -3.0f }, { 1.6f, 0.2f, -1.9f, -3.6f }, { 1.6f, 0.7f, -1.2f, -3.2f }, { 1.7f, 0.7f, -1.1f, -3.3f }, { 1.5f, 0.6f, -1.0f, -2.6f }, { 1.9f, 0.7f, -1.5f, -3.5f }, { 1.6f, 0.6f, -2.0f, -4.1f } },
         };
         constexpr float kTarget = -23.0f;                          // the loudest 0.1 s a layer with mix 0 is brought to, before Main
@@ -469,7 +469,7 @@ namespace cnc::compose
                 macro ("Weight", { louder ("Wind", 8), louder ("Sub", 6), "Bass to 38" });
                 macro ("Air", { louder ("Air", 9), "f1.cutoff to " + num (std::round (lo * 3)) });
                 macro ("Edge", { louder ("Edge", 9), louder ("Gust", 8) });
-                macro ("Pass", { louder ("Pass", 10), longer ("Pass", 2.5f) });
+                macro ("Pass", { louder ("Pass", 10), longer ("Pass", 2.5f), louder ("Edge", -12) });
                 macro ("Thin", { louder ("Wind", -30), louder ("Sub", -30), "f1.reso to 90" });
                 macro ("Bigger", { bigger ("Edge"), bigger ("Pass"), bigger ("Wind"), bigger ("Air") });
                 macro ("Space", { space(), tailUp() });
@@ -478,7 +478,7 @@ namespace cnc::compose
 
             void rise()
             {
-                const float T = bySize (1.1f, 2.0f, 3.2f, 4.8f) * jit (2, 0.14f), after = bySize (0.6f, 1.1f, 1.9f, 3.0f), k = len(); const float cut = T - 0.02f;
+                const float T = bySize (1.1f, 2.0f, 3.2f, 4.8f) * jit (2, 0.14f), after = bySize (0.6f, 1.1f, 1.9f, 3.0f), k = len(); const float cut = T - bySize (0.05f, 0.08f, 0.12f, 0.16f);      // a breath before the hit
                 auto swell = [&] (const std::string& name, int block, float mix, float from, int curve) -> Layer&
                 {
                     auto& x = add (name, block, mix, from, cut - from, 0.012f, 0, 0.02f); x.more = ", curve " + std::to_string (curve); return x;
@@ -486,7 +486,7 @@ namespace cnc::compose
                 const bool ticks = dice.pick (18, 2) == 0;      // strikes that crowd closer, or a plain swell of air: there is room for one
                 if (! ticks) swell ("Swell", of ({ gLeadNoise, gLeadTuned }, 3), -4, 0, -55).to = "effects";
                 { auto& x = swell ("Tone", of ({ gToneSaw, gToneCodex, gToneChoir }, 4), -5, 0, -40); x.semis = dice.pick (5, 2) == 0 ? 0 : 7; }
-                swell ("Build", mat (rMove, 7), -4, T * dice.f (6, 0.05f, 0.25f), -45);
+                swell ("Build", mat (rMove, 7), -7, T * dice.f (6, 0.05f, 0.25f), -45);
                 if (ticks)
                 {
                     { auto& x = swell ("Ticks", mat (rCrack, 4), -5, T * 0.1f, -30); x.pan = dice.f (8, -40, 40); }
@@ -495,10 +495,10 @@ namespace cnc::compose
                     lines.push_back ("route lane 1 > Clock.decay to " + num (bySize (0.04f, 0.05f, 0.055f, 0.06f)));
                 }
                 else { auto& x = swell ("Edge", mat (rMove, 7, 1), -8, T * 0.45f, -35); x.pan = dice.f (8, -40, 40); x.to = "effects"; }
-                add ("Crack", mat (rCrack, 4, 1), -4, T, 0.001f, 0.2f * std::sqrt (k));
-                add ("Punch", mat (rPunch, 6), 1, T, 0.001f, 0.45f * k * jit (10));
-                subLayer (T, -9, 0.7f * k);
-                { auto& x = add ("Hit", dice.pick (11, 2) == 0 ? mat (rRing, 13) : mat (rBody, 8), -4, T + 0.004f, 0.001f, 1.0f * k); x.ring = bySize (0.4f, 0.8f, 1.3f, 2); x.semis = dice.i (12, 2) * 7 - 7; }
+                add ("Crack", mat (rCrack, 4, 1), -1, T, 0.001f, 0.22f * std::sqrt (k));
+                add ("Punch", mat (rPunch, 6), 3, T, 0.001f, 0.45f * k * jit (10));
+                subLayer (T, -7, 0.7f * k);
+                { auto& x = add ("Hit", dice.pick (11, 2) == 0 ? mat (rRing, 13) : mat (rBody, 8), -1, T + 0.004f, 0.001f, 1.0f * k); x.ring = bySize (0.4f, 0.8f, 1.3f, 2); x.semis = dice.i (12, 2) * 7 - 7; }
                 openFilter(); drive (bySize (3, 5, 6, 7));
                 reverb (0.9f);
                 stage (0, bySize (20, 30, 40, 46), bySize (0, 12, 26, 38), bySize (8, 14, 20, 24), bySize (30, 40, 50, 60));
@@ -590,10 +590,10 @@ namespace cnc::compose
                 { auto& x = add ("Growl", voiceB, -3, 0.01f, 0.03f, 1, 100, 0.15f); x.semis = dice.i (6, 5) - 2 + big; }
                 { auto& x = add ("Chest", gSubSine, -11, 0, 0.03f, 1, 100, 0.2f); x.to = "effects"; x.semis = 7; x.more = ", Noise 22, Colour 0.2, Shape 1 0.8"; }
                 { auto& x = add ("Breath", gAirNoise, -16, 0, 0.05f, 1, 100, 0.2f); x.to = "effects"; }
-                { auto& x = add ("Hide", dice.pick (7, 2) == 0 ? mat (rMove, 5) : mat (rDebris, 18), -7, 0.02f, 0.04f, T, 45, 0.2f); x.pan = dice.f (8, -28, 28); }
+                { auto& x = add ("Hide", dice.pick (7, 2) == 0 ? mat (rMove, 5) : mat (rDebris, 18), -2, 0.02f, 0.04f, 1.2f * T, 55, 0.2f); x.pan = dice.f (8, -28, 28); }
                 const float bark = dice.f (9, 0.5f, 0.64f);
-                add ("Jaw", mat (rCrack, 4), -6, T * bark, 0.001f, 0.2f);
-                add ("Slam", mat (rBody, 8), -7, T * bark + 0.006f, 0.002f, 0.4f * len());
+                add ("Jaw", mat (rCrack, 4), -3, T * bark, 0.001f, 0.2f);
+                add ("Slam", mat (rBody, 8), -3, T * bark + 0.006f, 0.002f, 0.55f * len());
                 if (dice.p (11, 0.7f)) { auto& x = add ("Teeth", mat (rRing, 13), -14, T * (bark + 0.14f), 0.002f, 0.3f * len()); x.ring = 0.3f; x.semis = 7; x.pan = -find ("Hide")->pan; }
                 lines.push_back ("lfo 1: Saw, rate " + num (std::round (bySize (38, 29, 22, 17) * jit (12, 0.25f))) + ", smooth 25");
                 lines.push_back ("route lfo 1 > Throat.level -40, via lane 2");

@@ -1,5 +1,6 @@
 #include "CabalLook.h"
 #include "CabalEditor.h"
+#include "CabalModules.h"
 #include "CabalFonts.h"
 #include "GrimoireFonts.h"
 #include "SkMotion.h"
@@ -837,4 +838,104 @@ namespace cnc::ui
         if (! six) { auto place = [&p] (int t) { p.setBounds (t == 0 ? juce::Rectangle<int> (8, 720, 1264, 78) : juce::Rectangle<int> (8, 678, 1264, 120)); p.toFront (false); }; p.onTab = place; place (openTab); }
         return p;
     }
+}
+
+//============================================================================== presets of one source or one effect
+namespace cnc::ui
+{
+    namespace
+    {
+        const char* const kModuleFx[kFx] = { "Drive", "Chorus", "Transient", "EQ", "Compressor", "Tape stop", "Delay", "Grain", "Afterimage", "Reverb" };
+        juce::StringArray moduleNames (int engine, int fx)      // the factory ten, then the player's own
+        {
+            juce::StringArray a; for (int i = 0; i < modules::kEach; ++i) a.add (fx >= 0 ? modules::effect (fx, i).name : modules::source (engine, i).name);
+            for (const auto& f : CabalProcessor::moduleFiles (engine, fx)) a.add (f.getFileNameWithoutExtension()); return a;
+        }
+        Str& moduleShown (Host& h, int layer, int fx) { return fx >= 0 ? h.p.desk.fxPreset[(size_t) fx] : h.p.desk.srcPreset[(size_t) layer]; }
+        void loadModule (Host& h, int layer, int fx, int index)
+        {
+            const int e = fx >= 0 ? 0 : h.engineOf (layer); if (fx < 0 && e >= kEngines) return; const auto all = moduleNames (e, fx); if (! juce::isPositiveAndBelow (index, all.size())) return;
+            h.p.applyModule (e, fx, index, fx >= 0 ? -1 : layer); moduleShown (h, layer, fx) = all[index]; if (fx < 0) h.p.desk.srcEngine[(size_t) layer] = e;
+            h.status = all[index] + (index < modules::kEach ? ". " + Str (fx >= 0 ? modules::effect (fx, index).about : modules::source (e, index).about) + "." : "."); h.remake();
+        }
+        struct ModuleName : Ctl      // the name of a preset to be saved
+        {
+            ModuleName (Host& x, int layer_, int fx_) : Ctl (x), layer (layer_), fx (fx_) { setTitle ("Name"); setWantsKeyboardFocus (true); } int layer, fx; Str name; bool asked = false;
+            void tick() override { if (! asked && isShowing()) { asked = true; edit(); } }
+            void paint (G& g) override { const auto r = getLocalBounds().toFloat(); g.setColour (col (T().inset)); g.fillRoundedRectangle (r, 7); ring (g, r, 7); if (box == nullptr) text (g, name.isEmpty() ? Str ("Click to type a name") : name, r.reduced (9, 0), plex (12), col (kDark.text)); }
+            void mouseUp (const juce::MouseEvent&) override { edit(); }
+            void edit() { typeIn (getLocalBounds().toFloat(), name, [this] (const Str& s) -> Str { name = s.trim(); if (name.isEmpty()) return "Type a name."; if (! h.p.saveModule (name, layer, fx)) return "This could not be saved."; moduleShown (h, layer, fx) = name; if (fx < 0) h.p.desk.srcEngine[(size_t) layer] = h.engineOf (layer); h.status = name + " is saved."; h.remake(); closeSheet (h); return {}; }); }
+        };
+        void saveModuleSheet (Host& h, int layer, int fx)
+        {
+            sheet (h, R (390, 200, 500, 112), { { "Save as preset", col (T().accent) } }, [layer, fx] (Panel& p, int)
+            {
+                Host& H = p.h; sheetHead (p, "Save", fx >= 0 ? "This effect as it is now, under a name of your own." : "This layer's source as it is now, under a name of your own."); p.add<ModuleName> (R (12, 70, 476, 26), layer, fx);
+            }, 0);
+        }
+    }
+    void moduleMenu (Host& h, juce::Component& at, int layer, int fx)
+    {
+        const int e = fx >= 0 ? 0 : h.engineOf (layer); if (fx < 0 && e >= kEngines) { h.status = "This layer has no engine yet."; return; }
+        const auto all = moduleNames (e, fx); juce::PopupMenu m; Host* H = &h; juce::Component::SafePointer<juce::Component> root (h.root);
+        m.addSectionHeader (fx >= 0 ? Str (kModuleFx[fx]) + " presets" : Str (kEngineName[e]) + " presets");
+        for (int i = 0; i < all.size(); ++i) { if (i == modules::kEach) m.addSectionHeader ("Your own"); m.addItem (all[i], true, moduleShown (h, layer, fx) == all[i], [H, root, layer, fx, i] { if (root != nullptr) loadModule (*H, layer, fx, i); }); }
+        m.addSeparator(); m.addItem ("Save as preset...", [H, root, layer, fx] { if (root != nullptr) saveModuleSheet (*H, layer, fx); });
+        if (fx >= 0) m.addItem ("Open in Crypt", [H, root] { if (root != nullptr) H->goTo (2); });
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&at).withParentComponent (h.root));
+    }
+    void stepModule (Host& h, int layer, int fx, int by)
+    {
+        const int e = fx >= 0 ? 0 : h.engineOf (layer); if (fx < 0 && e >= kEngines) return; const auto all = moduleNames (e, fx); int at = all.indexOf (moduleShown (h, layer, fx));
+        if (fx < 0 && h.p.desk.srcEngine[(size_t) layer] != e) at = -1;
+        at = at < 0 ? (by > 0 ? 0 : all.size() - 1) : (at + by + all.size()) % all.size(); loadModule (h, layer, fx, at);
+    }
+    Str ModulePill::words() const
+    {
+        const int e = fx >= 0 ? 0 : h.engineOf (layer); if (fx < 0 && e >= kEngines) return "No source";
+        const auto& n = moduleShown (h, layer, fx); return n.isEmpty() || (fx < 0 && h.p.desk.srcEngine[(size_t) layer] != e) ? Str ("Presets") : n;
+    }
+    void ModulePill::tick() { const auto n = words(); if (n != was) { was = n; repaint(); } }
+    void ModulePill::paint (G& g)
+    {
+        const auto r = getLocalBounds().toFloat(); face (g, r.reduced (1).withTrimmedBottom (1), Face::key, r.getHeight() * 0.5f, col (T().key)); ring (g, r, r.getHeight() * 0.5f);
+        for (int side = 0; side < 2; ++side) { const float x = side == 0 ? 11.0f : r.getWidth() - 11, d = side == 0 ? -3.0f : 3.0f, y = r.getCentreY(); juce::Path p; p.startNewSubPath (x - d * 0.5f, y - 4); p.lineTo (x + d * 0.6f, y); p.lineTo (x - d * 0.5f, y + 4); g.setColour (col (hot ? T().text : T().muted)); g.strokePath (p, juce::PathStrokeType (1.4f)); }
+        text (g, words(), r.reduced (20, 0), plex (11.5f, 1), col (T().text), Just::centred);
+    }
+    void ModulePill::mouseUp (const juce::MouseEvent& e)
+    {
+        if (! getLocalBounds().contains (e.getPosition())) return; if (e.x < 22) stepModule (h, layer, fx, -1); else if (e.x > getWidth() - 22) stepModule (h, layer, fx, 1); else moduleMenu (h, *this, layer, fx);
+    }
+    bool ModulePill::keyPressed (const juce::KeyPress& k)
+    {
+        if (k.isKeyCode (juce::KeyPress::leftKey) || k.isKeyCode (juce::KeyPress::rightKey)) { stepModule (h, layer, fx, k.isKeyCode (juce::KeyPress::leftKey) ? -1 : 1); return true; }
+        if (k.isKeyCode (juce::KeyPress::returnKey)) { moduleMenu (h, *this, layer, fx); return true; }
+        return false;
+    }
+}
+
+//============================================================================== the large toy
+namespace cnc::ui
+{
+    BigToy::BigToy (Host& x, int layer, int fx_) : Ctl (x), l (layer), fx (fx_) { setTitle (fx_ >= 0 ? "Toy of the effect" : "Toy of layer " + Str (layer + 1)); setMouseCursor (juce::MouseCursor::DraggingHandCursor); const auto g = grabbed(); tip = g.hint != nullptr ? g.hint : ""; }
+    toys::Grab BigToy::grabbed() const { return fx >= 0 ? toys::grabFx (fx) : toys::grab (h.engineOf (l)); }
+    R BigToy::box() const { const float W = (float) getWidth(), H = (float) getHeight() - 24, s = juce::jmin (W / 1.05f, H); return R (s * 1.05f, s).withCentre ({ W * 0.5f, 6 + H * 0.5f }); }
+    void BigToy::tick() { const int w = juce::roundToInt (box().getWidth() * 1.5f), hh = juce::roundToInt (box().getHeight() * 1.5f); if (w > 0 && hh > 0 && (fx >= 0 ? toy.updateFx (h, fx, w, hh) : toy.update (h, l, w, hh))) repaint(); }
+    void BigToy::paint (G& g)
+    {
+        const auto r = getLocalBounds().toFloat(); g.setColour (col (T().inset)); g.fillRoundedRectangle (r, 12); toy.draw (g, box());
+        const auto gr = grabbed(); if (gr.hint != nullptr) text (g, gr.hint, r.withTrimmedTop (r.getHeight() - 20).translated (0, -4), plex (11.5f), col (kDark.muted), Just::centred);
+    }
+    void BigToy::mouseDown (const juce::MouseEvent& e)
+    {
+        if (e.mods.isPopupMenu()) return; const auto g = grabbed(); auto at = [this] (int d) { return d < 0 || d >= (fx >= 0 ? juce::jmin (6, kFxDials[fx]) : 6) ? -1 : fx >= 0 ? fxP (fx, d) : layerP (l, d); };
+        cx = at (g.dialX); cy = at (g.dialY); lastAt = e.position; for (int c : { cx, cy }) if (c >= 0) h.p.begin (c);
+    }
+    void BigToy::mouseDrag (const juce::MouseEvent& e)
+    {
+        const float f = e.mods.isShiftDown() ? 0.1f : 1.0f, dx = (e.position.x - lastAt.x) * f / 240, dy = (lastAt.y - e.position.y) * f / 240; lastAt = e.position;
+        auto move = [this] (int c, float d) { if (c < 0 || d == 0) return; h.p.setValue (c, valueOf (control (c), normOf (control (c), h.get (c)) + d)); h.status = h.destName (c) + ": " + show (h.get (c), control (c).unit, control (c).decimals, false); };
+        move (cx, dx); move (cy, dy);
+    }
+    void BigToy::mouseUp (const juce::MouseEvent&) { for (int c : { cx, cy }) if (c >= 0) h.p.end (c); cx = cy = -1; }
 }

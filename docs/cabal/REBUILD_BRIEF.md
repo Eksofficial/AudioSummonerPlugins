@@ -25,13 +25,14 @@ Cabal is a sound-design synth for video games. The presets feel weak and generat
   Legion's Strike now defaults to 80.
 - No recordings: only engines that make their own sound.
 
-## New controls (global; write them on a `set` line, e.g. `set Sub 60, Sub tune 42, Sub drop 18, Sub decay 1.6, Punch 40, Tail 35, Tail length 5, Clip 30`)
-- Sub 0..100 (a pitched boom under each note; very strong: 30-70 is plenty), Sub tune 25..90 Hz, Sub drop 0..36 st, Sub decay 0.1..8 s.
-- Punch 0..100 lifts the attack below 180 Hz. Tail 0..100 and Tail length 0.5..12 s: a long dark tail that ducks under the hit.
-- Clip 0..100: up to +9 dB into a soft clipper (keep it at or under 50; none on pads, ambiences, interface).
-- Epic and Bass (0..200, default 100) are the player's dials; leave them at 100 in presets.
-- A macro can move them (`macro Weight: Sub to 90, Tail to 60`).
-- Use them with taste: big impacts, whooshes, creatures, weapons and magic want Sub/Punch/Tail; interface sounds mostly want none.
+## New controls (global; write them on a `set` line, e.g. `set Epic 70, Bass 60, Drop 18, Length 1.6, Scale 5`)
+These names CHANGED after the pause; there is no `Sub` or `Sub drop` any more.
+- **Bass** 0..100 (default 0): how much of a pitched boom under each note (very strong: 30-70 is plenty); also scales Punch.
+  Shaped by: Sub tune 25..90 Hz, Drop 0..36 st, Grit 0..100 (rounder to squarer), Length 0.1..8 s, Punch 0..100 (default 60: lifts the attack below 180 Hz).
+- **Epic** 0..100 (default 0): how much of a long dark tail that ducks under the hit, and of a soft clipper.
+  Shaped by: Tail 0..100 (default 60), Scale 0.5..12 s (tail length), Clip 0..100 (default 40). Width (already there) is its third slider in the window.
+- Set Epic and Bass in the presets: they are what the player sees on the main page. A macro can move them (`macro Weight: Bass to 90, Epic to 70`).
+- Use them with taste: big impacts, whooshes, creatures, weapons and magic want both; interface sounds mostly want neither.
 
 ## Tools
 A built test program is at /tmp/claude-0/s/306369452277/scratchpad/pp/presets_test (do not rebuild it). It reads the headers as

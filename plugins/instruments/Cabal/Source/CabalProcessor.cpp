@@ -1,4 +1,5 @@
 #include "CabalProcessor.h"
+#include "CabalModules.h"
 #include "CabalEditor.h"
 #include "CabalCompose.h"
 
@@ -190,6 +191,64 @@ void CabalProcessor::applyPreset (int index)
     if (! juce::isPositiveAndBelow (index, numPresets())) return; const Lock sl (guard); close(); open(); auto s = std::make_unique<State>();
     if (const auto* a = aboutOf (index)) { if (a->text.isNotEmpty() && ! text::read (a->text.toStdString(), *s)) say (a->name + " is damaged: only its dials could be read."); if (isUserPreset (index)) if (auto xml = juce::parseXML (a->file)) store.load (*xml); }
     text::keepSetup (st, *s); step.touched.set(); setComposed ({}); Base::applyPreset (index); st = *s; changed(); ++gen; close();
+}
+
+//============================================================================== presets of one source or one effect
+namespace
+{
+    const char* const kModuleEffect[kFx] = { "Drive", "Chorus", "Transient", "EQ", "Compressor", "Tape stop", "Delay", "Grain", "Afterimage", "Reverb" };
+}
+juce::File CabalProcessor::moduleFolder (int engine, int fx)
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Cabal").getChildFile ("Module Presets").getChildFile (fx >= 0 ? kModuleEffect[fx] : kEngineName[juce::jlimit (0, (int) kEngines, engine)]);
+}
+juce::Array<juce::File> CabalProcessor::moduleFiles (int engine, int fx)
+{
+    auto a = moduleFolder (engine, fx).findChildFiles (juce::File::findFiles, false, "*.json"); a.sort(); return a;
+}
+void CabalProcessor::applyModule (int engine, int fx, int index, int layer)
+{
+    std::string values, curves; modules::Preset m { "", "", "", "" };
+    if (juce::isPositiveAndBelow (index, modules::kEach)) m = fx >= 0 ? modules::effect (fx, index) : modules::source (engine, index);
+    else
+    {
+        const auto files = moduleFiles (engine, fx); const int at = index - modules::kEach; if (! juce::isPositiveAndBelow (at, files.size())) return;
+        const auto v = juce::JSON::parse (files[at]); const auto* o = v.getProperty ("values", {}).getDynamicObject(); if (o == nullptr) { tell (files[at].getFileName() + " is not a preset of this kind."); return; }
+        for (const auto& p : o->getProperties()) values += p.name.toString().toStdString() + "=" + p.value.toString().toStdString() + ";";
+        if (const auto* ops = v.getProperty ("opEnv", {}).getArray())
+        {
+            for (int op = 0; op < ops->size(); ++op) { if (op > 0) curves += "|"; if (const auto* pts = ops->getReference (op).getArray()) for (const auto& q : *pts) if (const auto* xyz = q.getArray(); xyz != nullptr && xyz->size() == 3) curves += (xyz->getReference (0).toString() + " " + xyz->getReference (1).toString() + " " + xyz->getReference (2).toString() + ",").toStdString(); }
+        }
+        m.values = values.c_str(); m.curves = curves.c_str();
+    }
+    const Lock sl (guard); close(); open();
+    modules::values (m, juce::jmax (0, layer), [this] (int c, float v)
+    {
+        v = text::cleanValue (c, v); if (c < kNumParams) { step.touched.set ((size_t) c); step.dirty = true; restore (c, v); } else st.set (c, v);
+    });
+    if (fx < 0 && layer >= 0) modules::curves (m, layer, st);
+    changed(); ++gen; close();
+}
+bool CabalProcessor::saveModule (const juce::String& name, int layer, int fx)
+{
+    const Lock sl (guard); const auto clean = name.trim(); const auto legal = juce::File::createLegalFileName (clean); if (legal.isEmpty()) return false;
+    const int engine = fx >= 0 ? 0 : (int) std::lround (st.get (layerS (layer, sEngine))); if (fx < 0 && ! juce::isPositiveAndBelow (engine, (int) kEngines)) return false;
+    auto* values = new juce::DynamicObject(); std::string_view keys ((fx >= 0 ? modules::effect (fx, 0) : modules::source (engine, 0)).values);      // the factory preset names the controls that belong to it
+    while (! keys.empty())
+    {
+        const auto end = keys.find (';'); const auto item = keys.substr (0, end); keys.remove_prefix (end == std::string_view::npos ? keys.size() : end + 1);
+        const auto eq = item.find ('='); if (eq == std::string_view::npos) continue; const std::string key (item.substr (0, eq)); auto id = key; if (const auto n = id.find ("{n}"); n != std::string::npos) id.replace (n, 3, std::to_string (layer + 1));
+        const auto found = text::ids().find (id); if (found == text::ids().end()) continue; const int c = found->second; const float v = value (c);
+        if (fx < 0 && c == layerS (layer, sEngine)) values->setProperty (juce::Identifier (juce::String (key)), juce::String (kEngineName[engine])); else values->setProperty (juce::Identifier (juce::String (key)), (double) v);
+    }
+    auto* o = new juce::DynamicObject(); o->setProperty ("name", clean); o->setProperty ("about", ""); o->setProperty ("values", juce::var (values));
+    if (fx < 0 && engine == eFlame)
+    {
+        juce::Array<juce::var> ops; for (const auto& curve : st.opEnv[(size_t) layer]) { juce::Array<juce::var> pts; for (int i = 0; i < curve.n; ++i) pts.add (juce::var (juce::Array<juce::var> { curve.p[(size_t) i].x, curve.p[(size_t) i].y, curve.p[(size_t) i].bend })); ops.add (juce::var (pts)); }
+        o->setProperty ("opEnv", ops);
+    }
+    const auto folder = moduleFolder (engine, fx); folder.createDirectory(); const bool ok = folder.getChildFile (legal + ".json").replaceWithText (juce::JSON::toString (juce::var (o)), false, false, "\n");
+    tell (ok ? clean + " is saved in " + folder.getFullPathName() + "." : "Could not write to " + folder.getFullPathName() + "."); return ok;
 }
 
 //============================================================================== the composer

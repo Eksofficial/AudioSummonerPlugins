@@ -191,14 +191,14 @@ macro Barn: Reverb.mix to 60, Reverb.size to 40, Reverb.decay to 2.4
 R"(Reactor Vigil
 Nobody has touched the desk for years; it is still counting, and now and then it vents. Try Count and Core.
 reactor, science, hum, counter, tension
-main 8.0 12.0
-layer Core: Idol, velocity 85, Shape 1 2, Level 1 80, Shape 2 2, Level 2 80, Tune 2 0.11, Sub 60, Drift 4, mix -3, level -31.6, octave -3, semitone 7, amp 1.5 1 100 2, to f1
-layer Fifth: Idol, velocity 85, Shape 1 1.3, Level 1 70, Shape 2 1.3, Level 2 70, Tune 2 -0.08, Drift 4, mix -5, level -33.8, octave -2, semitone 2, amp 3 1 100 2.5, to f1, pan 25
-layer Coolant: Idol, Level 1 0, Noise 100, Colour 0.9, Drift 4, mix -8, level -36.0, amp 2 1 100 2, to f2
-layer Count: Legion / Sparks, Scatter 40, Density 26, Filter 70, mix 1, level -7.5, octave 1, amp 1 1 100 0.5, to effects, pan -50
-layer Relay: Iron / Bar / Steel / Stick / Rings on, Hardness 80, Contact 0.3, Decay 0.12, Damping 50, mix 3, level 2.0, octave 1, amp 0.001 1 100 0.2, to effects, pan 60
-layer Lamp: Flame / Algorithm 10, Level 1 70, Level 2 0, Ratio 1 4, Drift 8, mix -1, level -31.3, amp 0.03 1.9 0 0.6, delay 2.5, loop, to effects
-layer Vent: Idol, Level 1 0, Noise 100, Colour 1.7, Drift 6, mix -4, level -33.4, delay 4.2, amp 0.25 7.4 0 0.8, loop, curve -85, pan -35, to effects
+main -4.8
+layer Core: Idol, velocity 85, Shape 1 2, Level 1 80, Shape 2 2, Level 2 80, Tune 2 0.11, Sub 60, Drift 4, mix -2, level 2.0, octave -3, semitone 7, amp 1.5 1 100 2, to f1
+layer Fifth: Idol, velocity 85, Shape 1 1.3, Level 1 70, Shape 2 1.3, Level 2 70, Tune 2 -0.08, Drift 4, mix -5, level -1.2, octave -2, semitone 2, amp 3 1 100 2.5, to f1, pan 25
+layer Coolant: Idol, Level 1 0, Noise 100, Colour 0.9, Drift 4, mix -7, level -2.5, amp 2 1 100 2, to f2
+layer Count: Legion / Sparks, Scatter 40, Density 26, Filter 70, mix -8, level 6.0, octave 1, amp 1 1 100 0.5, to effects, pan -50
+layer Relay: Iron / Bar / Steel / Stick / Rings on, Hardness 80, Contact 0.3, Decay 0.12, Damping 50, mix -8, level 6.0, octave 1, amp 0.001 1 100 0.2, to effects, pan 60
+layer Lamp: Flame / Algorithm 10, Level 1 70, Level 2 0, Ratio 1 4, Drift 8, mix -8, level -5.7, amp 0.03 1.9 0 0.6, delay 2.5, loop, to effects
+layer Vent: Idol, Level 1 0, Noise 100, Colour 1.7, Drift 6, mix -4, level -0.8, delay 4.2, amp 0.25 7.4 0 0.8, loop, curve -85, pan -35, to effects
 tie Count > Relay strike 55, own 0, threshold -50, hold 450, before 6
 tie Core > Coolant ring 80, bias 20
 tie Core > Fifth ring 60, bias 25

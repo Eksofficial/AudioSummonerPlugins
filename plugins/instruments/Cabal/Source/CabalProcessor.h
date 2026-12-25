@@ -92,7 +92,7 @@ public:
     bool applyComposed();                       // the sound of those four, loaded as a preset is: one step of undo
     bool isComposed() const { return getPresetIndex() == 0 && hasComposed.load(); }
     // ---- MAIN's header: how the window plays and looks (message thread; not saved), and what only the loudspeakers hear
-    struct Desk { bool autoFire = false, loop = false, keys = false, tall = false; int unit = 1, toy = 1; } desk;      // unit: 0 seconds, 1 30 fps, 2 60 fps; toy: SPIRITS shows the large toy
+    struct Desk { bool autoFire = false, loop = false, keys = false, tall = false; int unit = 1, toy = 1, fxToy = 1; std::array<juce::String, 8> srcPreset; std::array<int, 8> srcEngine {}; std::array<juce::String, 10> fxPreset; } desk;      // unit: 0 seconds, 1 30 fps, 2 60 fps; toy: SPIRITS shows the large toy
     std::atomic<bool> behindWall { false }, inMono { false }, smallSpeaker { false };      // on what is played, never on a render
 
     Str presetName (int index) const override;  // index 0 while a composed sound holds it: the composed name
@@ -120,6 +120,11 @@ public:
     cnc::Capture capture;                       // the last ten minutes of playing
     cnc::Shop& shop() { return *work; }
     cnc::vary::Sound heard() const;             // the sound as it is now, with its recordings
+    // ---- presets of one source or one effect (CabalModules.h): the factory ten and the player's own, one JSON file each. layer 0..7, or fx 0..9 with layer -1.
+    static juce::File moduleFolder (int layerEngine, int fx);      // Documents/Cabal/Module Presets/<engine or effect>
+    static juce::Array<juce::File> moduleFiles (int layerEngine, int fx);
+    void applyModule (int engine, int fx, int index, int layer);    // index: 0..9 the factory ten, then the player's files; one step of undo
+    bool saveModule (const juce::String& name, int layer, int fx);  // the current source of the layer (fx -1), or the current effect
     void applySound (const cnc::vary::Sound&);  // one step of undo; what belongs to the session stays
     bool presetSound (int index, cnc::vary::Sound&, bool& waiting, int use = 0);      // a preset without loading it; waiting: its recordings are still being read, ask again with the same Sound and waiting as it was
     int presetsVersion() const { return aboutGen; }

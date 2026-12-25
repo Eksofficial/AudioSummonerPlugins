@@ -63,7 +63,7 @@ struct Result { std::string bad, line; float lufs = -120, length = 0; Picture pi
 
 int main (int n, char** a)
 {
-    int jobs = 2; bool verbose = false; for (int i = 1; i < n; ++i) { const std::string x (a[i]); if (x == "-jobs" && i + 1 < n) jobs = std::max (1, std::atoi (a[++i])); else if (x == "-v") verbose = true; else if (x == "-wav" && i + 1 < n) return examples (a[++i]); }
+    int jobs = 2; bool verbose = false; for (int i = 1; i < n; ++i) { const std::string x (a[i]); if ((x == "-jobs" || x == "-j") && i + 1 < n) jobs = std::max (1, std::atoi (a[++i])); else if (x == "-v") verbose = true; else if (x == "-wav" && i + 1 < n) return examples (a[++i]); }
     int failed = 0; auto fail = [&] (const std::string& s) { std::printf ("FAIL  %s\n", s.c_str()); ++failed; };
 
     // ---- the text

@@ -1,4 +1,5 @@
 // Cabal: CRYPT, the ten effects. The chain with its two sends, and two panels with one tab for each effect.
+#include "CabalEditor.h"
 #include "CabalLook.h"
 
 namespace cnc::ui
@@ -55,8 +56,8 @@ namespace cnc::ui
     static void effect (Panel& p, int f)
     {
         Host& h = p.h; const Col k = col (T().value), m = col (T().muted); const auto& A = h.v.fxA[(size_t) f]; const auto& B = h.v.fxB[(size_t) f]; p.lamp (17, 45, fxOn (f), col (T().value)); auto& nm = p.add<Note> (R (31, 35, 104, 21), kFxName[f], 14.0f, col (T().text)); nm.f = plex (15, 2);
-        p.seg (R (400, 35, 170, 21), fxS (f, vLane), list (names::lane)); auto& s = p.button (R (576, 35, 22, 21), "S", [&h, f] { h.edit ([f] (State& q) { q.fxSolo = (std::int8_t) (q.fxSolo == f ? -1 : f); }); }); s.on = [&h, f] { return h.st().fxSolo == f; }; s.fill = col (T().solo); s.tip = "Hear only this effect.";
-        auto row = [&] (std::vector<std::pair<int, Str>> d, float y, float r) { const float w = 613.0f / (float) d.size(); for (size_t i = 0; i < d.size(); ++i) p.dial (d[i].first, 8 + w * ((float) i + 0.5f), y, r, d[i].second, k); }; auto menu = [&] (juce::StringArray i) -> Menu& { return p.menu (R (138, 35, 150, 21), fxS (f, vA), std::move (i)); }; const R left (8, 62, 214, 282), right (228, 62, 393, 282), full (8, 62, 613, 282); auto snd = [&h, f] { return h.sounding && h.on (fxOn (f)); }; auto cap = [&] (float x, float w, const char* t) { p.note (R (x, 478, w, 13), t, m, 11, Just::centred); };
+        p.seg (R (447, 35, 148, 21), fxS (f, vLane), list (names::lane)); p.add<ModulePill> (R (296, 34, 146, 23), -1, f); auto& s = p.button (R (599, 35, 22, 21), "S", [&h, f] { h.edit ([f] (State& q) { q.fxSolo = (std::int8_t) (q.fxSolo == f ? -1 : f); }); }); s.on = [&h, f] { return h.st().fxSolo == f; }; s.fill = col (T().solo); s.tip = "Hear only this effect.";
+        auto row = [&] (std::vector<std::pair<int, Str>> d, float y, float r) { const float w = 613.0f / (float) d.size(); for (size_t i = 0; i < d.size(); ++i) p.dial (d[i].first, 8 + w * ((float) i + 0.5f), y, r, d[i].second, k); }; auto menu = [&] (juce::StringArray i) -> Menu& { return p.menu (R (138, 35, 104, 21), fxS (f, vA), std::move (i)); }; const R left (8, 62, 214, 282), right (228, 62, 393, 282), full (8, 62, 613, 282); auto snd = [&h, f] { return h.sounding && h.on (fxOn (f)); }; auto cap = [&] (float x, float w, const char* t) { p.note (R (x, 478, w, 13), t, m, 11, Just::centred); };
         auto off = [&h, f] (G& g, R r) { if (! h.on (fxOn (f))) text (g, "Off: its lamp switches it on", r, plex (11.5f), col (kDark.muted), Just::centred); };
         const KeyOf key = [&h, f] { return dialsOf (h, f); };
         switch (f)
@@ -97,7 +98,7 @@ namespace cnc::ui
                 row ({ { fxP (f, 0), "Attack" }, { fxP (f, 1), "Sustain" }, { fxP (f, 2), "Speed" }, { fxP (f, 3), "Length" }, { fxP (f, 4), "Output" }, { fxP (f, 5), "Mix" } }, 387, 25); p.seg (R (106, 455, 110, 21), fxS (f, vB), { "L R", "Mid" }); cap (106, 110, "Listens to"); p.seg (R (413, 455, 110, 21), fxS (f, vC), { "Off", "On" }); cap (413, 110, "Soft clip"); break;
             case xEq:
             {
-                static int band = 3; p.note (R (232, 35, 52, 21), "Analyser", m, 11, Just::centredRight); p.seg (R (288, 35, 106, 21), fxS (f, vA), { "Pre", "Post", "Both" });
+                static int band = 3; p.seg (R (138, 35, 104, 21), fxS (f, vA), { "Pre", "Post", "Both" }).tip = "The analyser: before the EQ, after it, or both.";
                 struct Eq { std::array<float, 200> hz {}, db {}; }; auto E = std::make_shared<Eq>(); for (int i = 0; i < 200; ++i) E->hz[(size_t) i] = 20 * std::pow (1000.0f, (float) i / 199); static const auto inner = [] (R r) { return r.withTrimmedBottom (16).withTrimmedRight (30); }; static const auto yOf = [] (R q, float v) { return q.getCentreY() - juce::jlimit (-1.0f, 1.0f, v / 20) * q.getHeight() / 2; };
                 auto& d = lightBox (p.display (full, {}), [&h, f] { auto x = dialsOf (h, f); for (int i = 0; i < 16; ++i) x = stir (x, h.get (sEqType + i)); return x * 9 + (std::uint64_t) band; },
                 [] (G& g, R r) { const auto q = inner (r); g.setColour (col (kDark.line2)); g.fillRect (R (q.getX(), q.getCentreY(), q.getWidth(), 0.8f)); for (int v : { 10, -10 }) text (g, (v > 0 ? "+" : "") + Str (v), R (r.getRight() - 28, yOf (q, (float) v) - 7, 22, 14), plex (10), col (kDark.muted), Just::centredRight); axisHz (g, r.withTrimmedRight (30), 20, 20000); },
@@ -173,6 +174,10 @@ namespace cnc::ui
                 }, [V] (G& g, R r) { text (g, Str (V->top, 1) + " s", r.reduced (8, 22), plex (10), col (kDark.muted), Just::topLeft); corner (g, r, "decay by pitch"); }, 0.6f, 0.5f);
                 lightBox (p.display (right, {}), key, [] (G& g, R r) { const auto q = r.withTrimmedTop (22); g.setColour (col (kDark.line2)); g.fillRect (R (q.getX(), q.getCentreY(), q.getWidth(), 0.8f)); }, [snd, &A, &B] (Light& L, R r) { if (! snd()) return; const auto q = r.withTrimmedTop (22); past (L, A.data(), q.withTrimmedBottom (q.getHeight() * 0.5f), ember(), 0.42f, 0.08f, 1.6f); past (L, B.data(), q.withTrimmedTop (q.getHeight() * 0.5f), cool(), 0.28f, 0.07f, 1.2f); }, [] (G& g, R r) { const auto q = r.withTrimmedTop (22); corner (g, r, "the tail's level, four seconds"); text (g, "the tail's spectrum", R (q.getX(), q.getCentreY() + 4, q.getWidth() - 8, 14), plex (11), col (kDark.muted), Just::centredRight); });
                 row ({ { fxP (f, 0), "Size" }, { fxP (f, 1), "Decay" }, { fxP (f, 2), "Pre-delay" }, { fxP (f, 5), "Early" }, { fxP (f, 6), "Motion" }, { fxP (f, 7), "Mix" } }, 387, 25); p.quiet (R (8, 454, 613, 34), { { fxP (f, 3), "Low decay" }, { fxP (f, 4), "High decay" } }, k); break;
+        }
+        {   // the effect as a toy to drag, where its graphs stand
+            auto& t = p.button (R (246, 35, 46, 21), "Toy", [&h] { h.p.desk.fxToy ^= 1; h.remake(); }); t.on = [&h] { return h.p.desk.fxToy != 0; }; t.tip = "Off: the effect's graphs.";
+            if (h.p.desk.fxToy) { R all; for (auto& c : p.kids) if (dynamic_cast<Display*> (c.get()) != nullptr) { const auto q = c->getBounds().toFloat(); all = all.isEmpty() ? q : all.getUnion (q); c->setVisible (false); } if (! all.isEmpty()) p.add<BigToy> (all, -1, f); }
         }
         if (f != xEq && f != xReverb && f != xDelay) for (auto& c : p.kids) if (auto* d = dynamic_cast<Display*> (c.get()); d != nullptr && d->getWidth() > 300) { auto was = d->draw; d->draw = [was, off] (G& g, R r) { was (g, r); off (g, r); }; break; }
     }

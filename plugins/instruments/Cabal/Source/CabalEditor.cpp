@@ -61,7 +61,6 @@ namespace cnc::ui
         bool keyPressed (const juce::KeyPress& k) override { if (k.isKeyCode (juce::KeyPress::rightKey)) { step (1); return true; } if (k.isKeyCode (juce::KeyPress::leftKey)) { step (-1); return true; } return false; }
     };
 
-    static void closeSheet (Host&);
     static void gear (G& g, R r, Col c)
     {
         const auto m = r.getCentre(); juce::Path p; for (int i = 0; i < 16; ++i) { const float a = 6.2831853f * (float) i / 16, q = (i & 1) ? 5.6f : 7.6f; const P2 v (m.x + q * std::sin (a), m.y - q * std::cos (a)); if (i == 0) p.startNewSubPath (v); else p.lineTo (v); } p.closeSubPath(); p.addEllipse (R (4.4f, 4.4f).withCentre (m)); p.setUsingNonZeroWinding (false); g.setColour (c); g.fillPath (p);
@@ -233,7 +232,7 @@ namespace cnc::ui
     }
     void chooseFolder (Host& h, std::function<void (juce::File)> f) { const auto at = h.p.shop().format.place(); at.createDirectory(); auto fc = std::make_shared<juce::FileChooser> ("Choose a folder", at); juce::Component::SafePointer<juce::Component> root (h.root); fc->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [fc, f, root] (const juce::FileChooser& c) { if (root != nullptr && c.getResult() != juce::File()) f (c.getResult()); }); }
     void sheet (Host& h, R r, std::vector<Panel::Tab> t, std::function<void (Panel&, int)> b, int at) { if (auto* w = dynamic_cast<Window*> (h.root)) { auto u = std::make_unique<Panel> (h, std::move (t), std::move (b)); u->setBounds (r.toNearestInt()); u->cur = at; w->picker.reset(); auto* q = u.get(); w->picker = std::move (u); w->addAndMakeVisible (*q); q->make(); } }
-    static void closeSheet (Host& h) { auto* w = dynamic_cast<Window*> (h.root); juce::Component::SafePointer<juce::Component> s (h.root); juce::MessageManager::callAsync ([w, s] { if (s != nullptr) w->picker.reset(); }); }
+    void closeSheet (Host& h) { auto* w = dynamic_cast<Window*> (h.root); juce::Component::SafePointer<juce::Component> s (h.root); juce::MessageManager::callAsync ([w, s] { if (s != nullptr) w->picker.reset(); }); }
     void sheetHead (Panel& p, const char* name, const Str& sub) { auto& a = p.note (R (12, 36, 86, 22), name, col (T().text)); a.f = plex (17, 2); p.note (R (100, 37, 380, 21), sub, col (T().muted), 11.5f); auto* h = &p.h; auto& x = p.button (R (p.getWidth() - 30.0f, 35, 22, 22), "Close", [h] { closeSheet (*h); }); x.icon = [] (G& g, R r, Col k) { const auto c = r.getCentre(); g.setColour (k); g.drawLine (c.x - 4, c.y - 4, c.x + 4, c.y + 4, 1.5f); g.drawLine (c.x + 4, c.y - 4, c.x - 4, c.y + 4, 1.5f); }; }
     static Str minutes (double s) { const int n = juce::jmax (0, juce::roundToInt (s)); return Str (n / 60) + ":" + Str (n % 60).paddedLeft ('0', 2); }
 
