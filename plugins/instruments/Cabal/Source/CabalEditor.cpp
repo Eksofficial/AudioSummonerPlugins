@@ -17,9 +17,10 @@ namespace cnc::ui
     static Skin& skin() { static Skin s; return s; }
     static void wear (bool light) { setLight (light); skin().dress(); }
 
-    static const char* const kPageName[6] = { "Spirits", "Ties", "Crypt", "Forces", "Rites", "Grimoire" };
-    static const char* const kPageSub[6] = { "voice", "routing", "effects", "modulation", "sequence", "presets" };
-    static const float kPageX[6] = { 189, 262, 313, 379, 453, 511 }, kPageW[6] = { 72, 50, 65, 73, 57, 92 };
+    static const char* const kPageName[kPages] = { "Spirits", "Ties", "Crypt", "Forces", "Rites", "Grimoire", "Cue" };
+    static const char* const kPageSub[kPages] = { "voice", "routing", "effects", "modulation", "sequence", "presets", "the whole sound over time" };
+    static const float kPageX[kPages] = { 233, 301, 347, 407, 476, 528, 189 }, kPageW[kPages] = { 68, 46, 60, 69, 52, 86, 44 };
+    static const int kPageOrder[kPages] = { kCue, 0, 1, 2, 3, 4, 5 };                              // as the tabs stand, left to right
 
     struct PageKey : Ctl
     {
@@ -40,13 +41,13 @@ namespace cnc::ui
         {
             const auto r = getLocalBounds().toFloat(); g.setColour (col (T().inset)); g.fillPath (tile (r.reduced (0.5f), 5)); face (g, r.reduced (1), Face::glass, 5, col (T().bg)); ring (g, r, 5);
             for (int i = 0; i < 4; ++i) { g.setColour (col (i == 3 ? kDark.trace : kDark.text2)); juce::Path b; const float x = 12 + 4.0f * (float) i; b.addLineSegment ({ x, 10, x + (i == 3 ? 3.0f : 0.0f), 24 }, 1.8f); g.fillPath (b); }
-            text (g, name(), R (38, 3, r.getWidth() - 100, 16), plex (13, 1), col (kDark.text)); const int i = h.p.getPresetIndex(); text (g, Str (h.p.isUserPreset (i) ? "Yours" : "Factory") + (h.p.presetIsEdited() ? ", changed" : ""), R (38, 17, r.getWidth() - 100, 13), plex (10.5f), col (kDark.muted));
+            text (g, name(), R (38, 3, r.getWidth() - 100, 16), plex (13, 1), col (kDark.text)); const int i = h.p.getPresetIndex(); text (g, Str (h.p.isComposed() ? "Composed, not saved" : h.p.isUserPreset (i) ? "Yours" : "Factory") + (h.p.presetIsEdited() ? ", changed" : ""), R (38, 17, r.getWidth() - 100, 13), plex (10.5f), col (kDark.muted));
             for (int k = 0; k < 2; ++k) { const float x = r.getRight() - 44 + 28.0f * (float) k, d = k == 0 ? -1.0f : 1.0f, y = r.getCentreY(); juce::Path a; a.startNewSubPath (x - 3 * d, y - 6); a.lineTo (x + 3 * d, y); a.lineTo (x - 3 * d, y + 6); g.setColour (col (kDark.text)); g.strokePath (a, juce::PathStrokeType (1.7f)); }
         }
         void step (int d) { const int n = h.p.numPresets(); if (n > 0) { h.p.applyPreset (((h.p.getPresetIndex() + d) % n + n) % n); h.remake(); } }
         void mouseUp (const juce::MouseEvent& e) override
         {
-            const int x = getWidth() - e.x; if (x < 30) { step (1); return; } if (x < 58) { step (-1); return; } juce::PopupMenu m; for (int i = 0; i < h.p.numPresets(); ++i) m.addItem (h.p.presetName (i), true, i == h.p.getPresetIndex(), [this, i] { h.p.applyPreset (i); h.remake(); });
+            const int x = getWidth() - e.x; if (x < 30) { step (1); return; } if (x < 58) { step (-1); return; } juce::PopupMenu m; for (int i = 0; i < h.p.numPresets(); ++i) m.addItem (h.p.listName (i), true, i == h.p.getPresetIndex() && ! h.p.isComposed(), [this, i] { h.p.applyPreset (i); h.remake(); });
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withParentComponent (h.root).withMinimumWidth (getWidth()));
         }
         bool keyPressed (const juce::KeyPress& k) override { if (k.isKeyCode (juce::KeyPress::rightKey)) { step (1); return true; } if (k.isKeyCode (juce::KeyPress::leftKey)) { step (-1); return true; } return false; }
@@ -56,10 +57,10 @@ namespace cnc::ui
     Window::Window (CabalProcessor& p) : h (p), worn (&T())
     {
         setOpaque (true); setSize (kW, kH); setLookAndFeel (&skin()); h.root = this; h.goTo = [this] (int i) { go (i); }; h.v = {}; p.copyView (h.v);
-        page = { makeSpirits (h), makeTies (h), makeCrypt (h), makeForces (h), makeRites (h), makeGrimoire (h) }; for (auto& q : page) { q->setBounds (0, 0, kW, kH); q->setInterceptsMouseClicks (false, true); addChildComponent (*q); }
+        h.page = kCue; page = { makeSpirits (h), makeTies (h), makeCrypt (h), makeForces (h), makeRites (h), makeGrimoire (h), makeCue (h) }; for (auto& q : page) { q->setBounds (0, 0, kW, kH); q->setInterceptsMouseClicks (false, true); addChildComponent (*q); }
         head = std::make_unique<Page> (h); head->setBounds (0, 0, kW, 46); head->setInterceptsMouseClicks (false, true); addAndMakeVisible (*head); auto& t = *head;
-        for (int i = 0; i < 6; ++i) t.add<PageKey> (R (kPageX[i], 10, kPageW[i], 28), i, [this, i] { go (i); });
-        auto& pl = t.add<Button> (R (620, 9, 30, 30), "Play", [this] { if (! h.p.gestureReady()) { h.status = "The gesture engine is still being built."; return; } h.p.playGesture (true); }); pl.enabled = [this] { return h.p.gestureReady(); }; pl.icon = [] (G& g, R r, Col k) { juce::Path q; q.addTriangle (r.getCentreX() - 4, r.getCentreY() - 6, r.getCentreX() - 4, r.getCentreY() + 6, r.getCentreX() + 7, r.getCentreY()); g.setColour (k); g.fillPath (q); }; pl.tip = "Play the gesture drawn on Rites.";
+        for (int i : kPageOrder) t.add<PageKey> (R (kPageX[i], 10, kPageW[i], 28), i, [this, i] { go (i); });
+        auto& pl = t.add<Button> (R (620, 9, 30, 30), "Play", [this] { if (! h.p.gestureReady()) { h.status = "The gesture engine is still being built."; return; } h.p.playGesture (! h.p.gestureRunning()); }); pl.enabled = [this] { return h.p.gestureReady(); }; pl.on = [this] { return h.p.gestureRunning(); }; pl.icon = [this] (G& g, R r, Col k) { g.setColour (k); if (h.p.gestureRunning()) { g.fillRect (R (r.getCentreX() - 5, r.getCentreY() - 5, 10, 10)); return; } juce::Path q; q.addTriangle (r.getCentreX() - 4, r.getCentreY() - 6, r.getCentreX() - 4, r.getCentreY() + 6, r.getCentreX() + 7, r.getCentreY()); g.fillPath (q); }; pl.tip = "Play the sound (and the gesture drawn on Rites). Click again to stop.";
         t.add<PresetField> (R (656, 8, 228, 32));
         auto& sv = t.add<Button> (R (888, 9, 42, 30), "SAVE", [this] { go (5); if (auto* q = dynamic_cast<Panel*> (page[5]->parts[2].get())) q->open (5); h.status = "Give the sound a name and save it."; }); sv.px = 11; sv.tip = "Save the sound as a preset of your own.";
         auto& sd = t.add<Button> (R (935, 9, 24, 30), "A", [this] { h.p.switchSide(); h.status = h.p.side() == 0 ? "This is A." : "This is B."; }); sd.setTitle ("A or B"); sd.on = [this] { return h.p.side() == 1; }; sd.tip = "Two versions of the whole sound: click to change to the other. B starts as a copy of A."; sd.icon = [this] (G& g, R r, Col k) { ui::text (g, h.p.side() == 0 ? "A" : "B", r, plex (13, 2), k, Just::centred); };
@@ -72,13 +73,13 @@ namespace cnc::ui
         {
             juce::PopupMenu m, z; for (int s : { 75, 100, 125, 150, 175, 200 }) z.addItem (Str (s) + " %", true, std::abs (h.p.uiScale - (float) s / 100) < 0.02f, [this, s] { if (auto* e = findParentComponentOfClass<Editor>()) e->setSize (kW * s / 100, kH * s / 100); }); m.addSubMenu ("Window size", z); m.addItem (h.p.side() == 0 ? "Copy A to B" : "Copy B to A", [this] { h.p.copySide(); }); m.addSeparator(); m.addItem ("Capture: the last ten minutes", [this] { openCapture (h); }); m.addItem ("Render to a file", [this] { openRender (h); }); m.addItem ("Surround: the room", [this] { openSurround (h); }); m.addItem ("Variations of this sound", [this] { go (5); if (auto* q = dynamic_cast<Panel*> (page[5]->parts[1].get())) q->open (3); }); m.addSeparator(); m.addItem ("Keep sounds as links", true, h.on (glob (uSaveLink)), [this] { const bool o = ! h.on (glob (uSaveLink)); h.change (glob (uSaveLink), o ? 1.0f : 0.0f); h.status = o ? "Projects and presets now keep only the way to your sound files. Keep the files where they are." : "Projects and presets now hold your sounds themselves."; }); m.addItem ("Light theme", true, &T() == &kLight, [this] { juce::Component::SafePointer<Editor> e (findParentComponentOfClass<Editor>()); juce::MessageManager::callAsync ([e] { if (e) e->theme (&T() != &kLight); }); }); m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> (1240, 40, 30, 2))));
         }); mn.icon = [] (G& g, R r, Col c) { g.setColour (c); for (int i = -1; i < 2; ++i) g.fillRect (R (r.getCentreX() - 5.5f, r.getCentreY() - 0.8f + 5.0f * (float) i, 11, 1.6f)); };
-        for (auto& c : t.parts) c->tick(); page[0]->setVisible (true); for (auto& q : page) q->make(); h.p.engine().show (0, 0); startTimerHz (30);
+        for (auto& c : t.parts) c->tick(); page[(size_t) h.page]->setVisible (true); for (auto& q : page) q->make(); h.p.engine().show (0, 0); startTimerHz (30);
     }
     Window::~Window() { stopTimer(); h.p.keys.allNotesOff (0); setLookAndFeel (nullptr); }
     void Window::go (int i)
     {
         if (i == h.page) return; if (isShowing() && Host::moves()) { old = {}; old = page[(size_t) h.page]->createComponentSnapshot ({ 0, 48, kW, 750 }, true, juce::jmin (1.0f, juce::Component::getApproximateScaleFactorForComponent (this))); oldAt = Host::nowMs(); }
-        Light::dropAll (&h); h.page = i; for (int k = 0; k < 6; ++k) page[(size_t) k]->setVisible (k == i); page[(size_t) i]->make(); h.status = Str (kPageName[i]) + ": " + kPageSub[i] + "."; for (auto& c : head->parts) c->repaint();
+        Light::dropAll (&h); h.page = i; for (int k = 0; k < kPages; ++k) page[(size_t) k]->setVisible (k == i); page[(size_t) i]->make(); h.status = Str (kPageName[i]) + ": " + kPageSub[i] + "."; for (auto& c : head->parts) c->repaint();
     }
     void Window::mouseUp (const juce::MouseEvent&) { picker.reset(); }
     void Window::step (bool back) { const bool did = back ? h.p.undo() : h.p.redo(); h.status = did ? (back ? "Undone." : "Done again.") : back ? "There is nothing to undo." : "There is nothing to redo."; }
@@ -88,7 +89,7 @@ namespace cnc::ui
         if (c == 'z') { step (! m.isShiftDown()); return true; } if (c == 'y') { step (false); return true; } if (c == 'c') { h.p.copySound(); h.status = "The whole sound is copied as text."; return true; } if (c == 'v') { if (h.p.pasteSound()) h.status = "The sound from the clipboard is here."; return true; } return false;
     }
     bool Window::isInterestedInFileDrag (const juce::StringArray& f) { for (const auto& p : f) if (h.p.readsFile (p)) return true; return false; }
-    void Window::filesDropped (const juce::StringArray& f, int x, int y) { const int card = (int) (((float) x - 16) / kCellStep); if (h.page == 0 && y >= 58 && y < 122 && card >= 0 && card < kLayers) h.look (card, h.tie); h.p.importSounds (f, h.layer); }   // on a layer's card: that layer; anywhere else: the chosen one
+    void Window::filesDropped (const juce::StringArray& f, int x, int y) { const int card = (int) (((float) x - 16) / kCellStep); if (h.page == 0 && y >= 58 && y < 122 && card >= 0 && card < kLayers) h.look (card, h.tie); if (h.page == kCue) if (const int l = cueLaneAt (*page[kCue], x, y); l >= 0) h.look (l, h.tie); h.p.importSounds (f, h.layer); }   // on a layer's card or lane: that layer; anywhere else: the chosen one
 
     void Window::tick()
     {
@@ -117,11 +118,11 @@ namespace cnc::ui
         began = Host::nowMs(); auto seen = [&g] (int x, int y, int w, int hh) { return g.clipRegionIntersects ({ x, y, w, hh }); };
         g.fillAll (col (T().bg)); g.setColour (col (T().line)); g.fillRect (0, 47, kW, 1);
         { g.setColour (col (T().accent, 0.8f)); const float W = (float) kW, H = (float) kH; for (int c = 0; c < 4; ++c) { const float x = c & 1 ? W - 3.7f : 2.3f, y = c & 2 ? H - 3.7f : 2.3f; g.fillRect (R (c & 1 ? W - 18 : 2.3f, y, 15.7f, 1.4f)); g.fillRect (R (x, c & 2 ? H - 18 : 3.7f, 1.4f, 14.3f)); } }      // the family's corner marks
-        if (seen (12, 4, 600, 40))                                                          // the mark, the name and the tray of the six pages: one picture, made when the theme or the size changes
+        if (seen (12, 4, 600, 40))                                                          // the mark, the name and the tray of the seven pages: one picture, made when the theme or the size changes
         {
             const float z = g.getInternalContext().getPhysicalPixelScaleFactor(); const float ox = std::round (12 * z) / z, oy = std::round (4 * z) / z; const std::uint64_t k = stir (T().bg, z); if (top.isNull() || k != topKey || textHook != nullptr)
             {
-                topKey = k; top = juce::Image (juce::Image::RGB, juce::roundToInt (600 * z), juce::roundToInt (40 * z), false); G q (top); q.addTransform (juce::AffineTransform::translation (-ox, -oy).scaled (z)); q.fillAll (col (T().bg)); face (q, R (187, 8, 418, 32), Face::tray, 16, col (T().tabClosed));
+                topKey = k; top = juce::Image (juce::Image::RGB, juce::roundToInt (600 * z), juce::roundToInt (40 * z), false); G q (top); q.addTransform (juce::AffineTransform::translation (-ox, -oy).scaled (z)); q.fillAll (col (T().bg)); face (q, R (187, 8, 429, 32), Face::tray, 16, col (T().tabClosed));
                 const P2 m (29, 24); q.setColour (col (T().text2)); q.drawEllipse (R (26, 26).withCentre (m), 1.3f); for (int l = 0; l < kNodes; ++l) { const float a = 6.2831853f / (float) kNodes * (float) l; q.setColour (slotPage (l)); q.fillEllipse (R (4.4f, 4.4f).withCentre ({ m.x + 8 * std::sin (a), m.y - 8 * std::cos (a) })); }
                 text (q, CABAL_FX ? "CABAL FX" : "CABAL", R (50, 9, 134, 28), fell (25), col (T().text));
             }

@@ -1,6 +1,6 @@
 #include "CabalProcessor.h"
 #include "CabalEditor.h"
-#include "CabalPresets.h"
+#include "CabalCompose.h"
 
 using namespace cnc;
 using Lock = juce::ScopedLock;
@@ -145,7 +145,7 @@ void CabalProcessor::setStateInformation (const void* data, int size)
     if (auto* e = xml->getChildByName (kOtherTag)) two = text::read (e->getStringAttribute ("text").toStdString(), *o, v.data());
     back.clear(); fwd.clear(); step = {}; store.prune ([] (std::uint64_t) { return false; }); store.load (*xml); for (int l = 0; l < kLayers; ++l) store.cancel (l);
     for (const char* t : { kStateTag, kOtherTag, "Sound" }) xml->deleteAllChildElementsWithTagName (t); juce::MemoryBlock rest; copyXmlToBinary (*xml, rest); Base::setStateInformation (rest.getData(), (int) rest.getSize());
-    ab = two ? side : 0; otherUsed = two; other = two ? Side { std::make_shared<const State> (*o), v } : Side {}; const juce::ScopedValueSetter<bool> sv (applying, true); st = *s; changed(); step = {}; ++gen; editedIndex = -2;
+    ab = two ? side : 0; otherUsed = two; other = two ? Side { std::make_shared<const State> (*o), v } : Side {}; const juce::ScopedValueSetter<bool> sv (applying, true); st = *s; changed(); step = {}; ++gen; editedIndex = -2; setComposed (apvts.state.getProperty ("composed", "").toString());
 }
 
 //============================================================================== presets
@@ -189,13 +189,37 @@ void CabalProcessor::applyPreset (int index)
 {
     if (! juce::isPositiveAndBelow (index, numPresets())) return; const Lock sl (guard); close(); open(); auto s = std::make_unique<State>();
     if (const auto* a = aboutOf (index)) { if (a->text.isNotEmpty() && ! text::read (a->text.toStdString(), *s)) say (a->name + " is damaged: only its dials could be read."); if (isUserPreset (index)) if (auto xml = juce::parseXML (a->file)) store.load (*xml); }
-    text::keepSetup (st, *s); step.touched.set(); Base::applyPreset (index); st = *s; changed(); ++gen; close();
+    text::keepSetup (st, *s); step.touched.set(); setComposed ({}); Base::applyPreset (index); st = *s; changed(); ++gen; close();
+}
+
+//============================================================================== the composer
+void CabalProcessor::setComposed (const Str& name)
+{
+    { const Lock sl (guard); composed = name; hasComposed.store (name.isNotEmpty()); }
+    composedText.clear(); composedGen = -1; composedEdited = false;
+    if (name.isEmpty()) apvts.state.removeProperty ("composed", nullptr); else apvts.state.setProperty ("composed", name, nullptr);
+}
+juce::String CabalProcessor::presetName (int index) const
+{
+    if (index == 0 && isComposed()) { const Lock sl (guard); return composed; }
+    return Base::presetName (index);
+}
+bool CabalProcessor::applyComposed()
+{
+    const compose::Spec spec { juce::jlimit (0, compose::kActions - 1, composeAction), juce::jlimit (0, compose::kMaterials - 1, composeMaterial), juce::jlimit (0, compose::kSizes - 1, composeSize), composeSeed };
+    const auto made = compose::make (spec);
+    if (made == nullptr || ! made->errors.empty()) { tell (made == nullptr || made->errors.empty() ? Str ("This could not be composed.") : "This could not be composed: " + words (made->errors.front())); return false; }
+    const Lock sl (guard); close(); open(); auto s = std::make_unique<State>(); text::read (text::write (made->st, false), *s); text::keepSetup (st, *s);      // the same road a factory preset takes
+    step.touched.set(); Base::applyPreset (0);
+    for (int i = 0; i < kNumParams; ++i) if (! sk::presetKeeps<CabalTraits> (i)) restore (i, text::cleanValue (i, made->host[(size_t) i]));
+    st = *s; changed(); ++gen; close();
+    const auto name = words (made->name); setComposed (name.isEmpty() ? Str ("Composed") : name); return true;
 }
 bool CabalProcessor::saveUserPreset (const Str& name)
 {
     const Lock sl (guard); const auto clean = name.trim(); const auto file = userPresetFolder().getChildFile (juce::File::createLegalFileName (clean) + kExt); if (clean.isEmpty()) return false;
     for (const auto& a : about) if (a.file == file && a.name != clean) { say ("The name is too close to \"" + a.name + "\", which has the same file name."); return false; }
-    close(); if (! Base::saveUserPreset (clean)) return false; auto xml = juce::parseXML (file); if (xml == nullptr) return false;
+    close(); if (! Base::saveUserPreset (clean)) return false; setComposed ({}); auto xml = juce::parseXML (file); if (xml == nullptr) return false;
     auto* e = new juce::XmlElement (kStateTag); e->setAttribute ("type", (int) st.presetType); e->setAttribute ("tags", words (text::getWords (st.tags))); e->setAttribute ("author", words (text::getWords (st.author))); e->setAttribute ("text", words (text::write (st, false))); xml->prependChildElement (e);
     const auto l = store.save (*xml, soundsOf (st), st.get (glob (uSaveLink)) > 0.5f, kMaxPreset, false); if (! xml->writeTo (file)) return false; if (! l.isEmpty()) say (clean + " is saved. " + l.joinIntoString (", ") + (l.size() == 1 ? " is" : " are") + " too long to keep in it: only the way to the file is saved.");
     refreshUserPresets(); return true;
@@ -210,6 +234,12 @@ bool CabalProcessor::renameUserPreset (int index, const Str& name)
 }
 bool CabalProcessor::presetIsEdited() const
 {
+    if (isComposed())      // against the sound as it was composed
+    {
+        const auto v = values(); if (composedGen == stateGen && v == composedValues) return composedEdited;
+        const Lock sl (guard); const auto t = text::write (st, false, v.data()); if (composedText.empty()) composedText = t;
+        composedValues = v; composedGen = stateGen; return composedEdited = t != composedText;
+    }
     if (Base::presetIsEdited()) return true; const int i = getPresetIndex(); const bool other_ = i != editedIndex || editedAbout != aboutGen; if (! other_ && editedGen == stateGen) return edited; const Lock sl (guard);
     if (other_) { State s; if (const auto* a = aboutOf (i)) text::read (a->text.toStdString(), s); editedText = text::write (s, false); editedIndex = i; editedAbout = aboutGen; } editedGen = stateGen; return edited = text::write (st, false) != editedText;
 }
@@ -321,6 +351,7 @@ void CabalProcessor::setNonRealtime (bool b) noexcept { Base::setNonRealtime (b)
 void CabalProcessor::playGesture (bool on) { capture.mark (on); playOn (engine(), on, 0); }
 float CabalProcessor::gestureProgress() const { return const_cast<CabalProcessor*> (this)->engine().gestureProgress(); }
 bool CabalProcessor::gestureReady() const { return canPlay<Dsp> (0); }
+bool CabalProcessor::gestureRunning() const { return const_cast<CabalProcessor*> (this)->engine().gestureRunning(); }
 
 void CabalProcessor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m)
 {

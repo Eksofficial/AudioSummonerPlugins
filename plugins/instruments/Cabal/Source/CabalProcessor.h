@@ -87,6 +87,13 @@ public:
     Str presetTags (int index) const { const auto* a = aboutOf (index); return a != nullptr ? a->tags : Str(); }
     Str presetAuthor (int index) const { const auto* a = aboutOf (index); return a != nullptr ? a->author : Str(); }
 
+    // ---- the composer (CabalCompose.h). What it makes takes the place of Plain until another preset is loaded or it is saved as one of the user's own
+    int composeAction = 0, composeMaterial = 0, composeSize = 2; std::uint32_t composeSeed = 1;      // what CUE's pickers show (message thread)
+    bool applyComposed();                       // the sound of those four, loaded as a preset is: one step of undo
+    bool isComposed() const { return getPresetIndex() == 0 && hasComposed.load(); }
+    Str presetName (int index) const override;  // index 0 while a composed sound holds it: the composed name
+    Str listName (int index) const { return Base::presetName (index); }                            // the preset's own name, for lists
+
     // ---- sounds
     static bool takesSound (int engine) { return cnc::takesSound (engine); }
     bool readsFile (const Str& path) const { return store.reads (path); }
@@ -120,6 +127,7 @@ public:
     void playGesture (bool on);
     float gestureProgress() const;              // 0..1, -1 = none
     bool gestureReady() const;                  // false while the engine has no gesture yet
+    bool gestureRunning() const;                // one that Play started
     double tempo() const { return bpm.load(); }
     Str takeMessage() { const juce::ScopedLock sl (guard); return std::exchange (message, Str()); }   // for the status line
     int generation() const { return gen.load(); }   // goes up when undo, a preset or the project replaced everything: build the pages again
@@ -168,6 +176,7 @@ private:
     cnc::State st; std::atomic<int> gen { 0 }; int stateGen = 0; Shared lastShot; int lastShotGen = -1; Str message;
     std::array<std::shared_ptr<cnc::LayerData>, cnc::kLayers> layerNow {};
     struct Open { bool on = false, dirty = false, soft = false, cc = false; int held = 0, ab = 0; juce::int64 mouse = 0; juce::uint32 last = 0; Values before {}; Shared from; std::bitset<cnc::kNumParams> touched; } step;
+    Str composed; std::atomic<bool> hasComposed { false }; mutable std::string composedText; mutable Values composedValues {}; mutable int composedGen = -1; mutable bool composedEdited = false; void setComposed (const Str&);
     bool applying = false; std::deque<Step> back, fwd; int ab = 0; Side other; bool otherUsed = false;
     std::vector<About> about; mutable std::string editedText; mutable int editedIndex = -2, editedGen = -1, aboutGen = 0, editedAbout = -1; mutable bool edited = false;
     std::atomic<bool> learning { false }; bool gaveUp = false; std::array<Cc, 2048> ccMem {}; juce::AbstractFifo ccQueue { 2048 }; std::array<std::uint32_t, 32> waiting {}; std::uint32_t waitCount = 0;

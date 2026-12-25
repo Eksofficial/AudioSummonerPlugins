@@ -3,6 +3,7 @@
 #include "CabalLook.h"
 namespace cnc::ui
 {
+    constexpr int kPages = 7, kCue = 6;                                                     // CUE is the first tab and the last index: the others keep their numbers
     // a number that is not in the control table: a field of the gesture
     void flightTab (Panel&);                                                                // PageFlight.cpp: the first tab of RITES
     struct Field : Ctl
@@ -48,7 +49,7 @@ namespace cnc::ui
         void go (int page); void tick(); void step (bool back);
         void mouseUp (const juce::MouseEvent&) override; bool keyPressed (const juce::KeyPress&) override;
         bool isInterestedInFileDrag (const juce::StringArray&) override; void filesDropped (const juce::StringArray&, int x, int y) override;
-        Host h; std::array<std::unique_ptr<Page>, 6> page; std::unique_ptr<Page> head; std::unique_ptr<juce::Component> picker;
+        Host h; std::array<std::unique_ptr<Page>, kPages> page; std::unique_ptr<Page> head; std::unique_ptr<juce::Component> picker;
         static constexpr int kW = 1280, kH = 820;
     private:
         void timerCallback() override { tick(); }

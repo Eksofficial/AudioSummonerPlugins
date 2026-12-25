@@ -284,7 +284,7 @@ namespace cnc::ui
     };
     juce::StringArray list (const char* const* n, int count); template <int N> juce::StringArray list (const char* const (&n)[N]) { return list (n, N); }
 
-    struct Page : juce::Component                                                            // one of the six
+    struct Page : juce::Component                                                            // one of the seven
     {
         explicit Page (Host& x) : h (x) {} Host& h; std::vector<std::unique_ptr<Ctl>> parts; std::function<void (G&)> back;
         Panel& panel (R r, std::vector<Panel::Tab> t, std::function<void (Panel&, int)> b) { auto u = std::make_unique<Panel> (h, std::move (t), std::move (b)); auto& c = *u; c.setBounds (r.toNearestInt()); addAndMakeVisible (c); parts.push_back (std::move (u)); return c; }
@@ -294,6 +294,8 @@ namespace cnc::ui
         void paint (G& g) override; void visibilityChanged() override { if (! isVisible()) for (auto& c : parts) if (auto* q = dynamic_cast<Panel*> (c.get())) q->ground = {}; }      // the hidden pages keep no pictures
     };
     std::unique_ptr<Page> makeSpirits (Host&); std::unique_ptr<Page> makeTies (Host&); std::unique_ptr<Page> makeCrypt (Host&); std::unique_ptr<Page> makeForces (Host&); std::unique_ptr<Page> makeRites (Host&); std::unique_ptr<Page> makeGrimoire (Host&);
+    std::unique_ptr<Page> makeCue (Host&); int cueLaneAt (Page&, int x, int y);      // PageCue.cpp; the lane under a point, -1 none
+    Ctl& addTakeStrip (Page&, R);                                                    // the variation takes as one row, for CUE (PageGrimoire.cpp)
 
 #if CABAL_FX
     std::vector<Panel::Tab> inputTabs (Host&); void inputPanel (Panel&, int tab);           // the track's input on SPIRITS (PageInput.cpp)
