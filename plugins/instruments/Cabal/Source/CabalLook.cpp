@@ -112,16 +112,18 @@ namespace cnc::ui
         const float z = pixels (g); const int Z = juce::roundToInt (z); auto even = [] (float v) { return std::abs (v - std::round (v)) < 1.0e-3f; }; if (! even (z) || Z < 1 || ! even (r.getX()) || ! even (r.getY()) || ! even (r.getWidth()) || ! even (r.getHeight()) || r.getWidth() * r.getHeight() > 20000 || r.isEmpty()) return false;
         struct Key { int w, h, z, f, c; std::uint32_t a, b; bool d; bool operator< (const Key& o) const { return std::tie (w, h, z, f, c, a, b, d) < std::tie (o.w, o.h, o.z, o.f, o.c, o.a, o.b, o.d); } }; static std::map<Key, juce::Image> made; if (made.size() > 160) made.clear();
         const int w = juce::roundToInt (r.getWidth()), hh = juce::roundToInt (r.getHeight()); auto& m = made[{ w, hh, Z, (int) f, juce::roundToInt (cr * 8), body.getARGB(), around.getARGB(), day() }];
-        if (m.isNull()) { m = juce::Image (juce::Image::ARGB, (w + 2) * Z, (hh + 3) * Z, true); G q (m); q.addTransform (juce::AffineTransform::translation (1, 1).scaled (z)); face (q, r.withZeroOrigin(), f, cr, body, around, -1); }
-        g.setOpacity (1); g.drawImageTransformed (m, juce::AffineTransform::scale (1 / z).translated (r.getX() - 1, r.getY() - 1)); return true;
+        if (m.isNull()) { m = juce::Image (juce::Image::ARGB, (w + 10) * Z, (hh + 11) * Z, true); G q (m); q.addTransform (juce::AffineTransform::translation (4, 4).scaled (z)); face (q, r.withZeroOrigin(), f, cr, body, around, -1); }
+        g.setOpacity (1); g.drawImageTransformed (m, juce::AffineTransform::scale (1 / z).translated (r.getX() - 4, r.getY() - 4)); return true;
     }
-    static bool edge (G& g, R r, float cr)
+    static bool edge (G& g, R r, float cr)                                                  // a plate's two soft shadows, cut in nine from one picture
     {
-        const float z = pixels (g); const int Z = juce::roundToInt (z), S = (int) std::ceil (cr) + 6; if (std::abs (z - (float) Z) > 1.0e-3f || Z < 1 || r.getWidth() < (float) (3 * S) || r.getHeight() < (float) (3 * S) || r != r.toNearestInt().toFloat()) return false;
-        static std::map<std::tuple<int, int, bool>, std::array<juce::Image, 4>> made; if (made.size() > 20) made.clear(); auto& m = made[{ juce::roundToInt (cr * 8), Z, day() }]; const float w = (float) S, o = 4;      // o: how far a corner picture reaches outside
-        if (m[0].isNull()) for (int i = 0; i < 4; ++i) { m[(size_t) i] = juce::Image (juce::Image::ARGB, S * Z, S * Z, true); G q (m[(size_t) i]); q.addTransform (juce::AffineTransform::translation (i & 1 ? w - 96 - o : o, i & 2 ? w - 96 - o : o).scaled (z)); face (q, R (0, 0, 96, 96), Face::plate, cr, {}, {}, -2); }
-        g.setOpacity (1); for (int i = 0; i < 4; ++i) g.drawImageTransformed (m[(size_t) i], juce::AffineTransform::scale (1 / z).translated (i & 1 ? r.getRight() + o - w : r.getX() - o, i & 2 ? r.getBottom() + o - w : r.getY() - o));
-        const float k = w - o, W = r.getWidth() - 2 * k, H = r.getHeight() - 2 * k; g.setColour (juce::Colours::black.withAlpha (day() ? 0.05f : 0.14f)); g.fillRect (R (r.getX() + k, r.getY() - 2.2f, W, 2)); g.fillRect (R (r.getX() + k, r.getBottom() + 0.2f, W, 2)); g.fillRect (R (r.getX() - 2.2f, r.getY() + k, 2, H)); g.fillRect (R (r.getRight() + 0.2f, r.getY() + k, 2, H)); return true;
+        const float z = pixels (g); const int Z = juce::roundToInt (z), o = 10, K = (int) std::ceil (cr) + 10; if (std::abs (z - (float) Z) > 1.0e-3f || Z < 1 || r.getWidth() < (float) (2 * K) || r.getHeight() < (float) (2 * K) || r != r.toNearestInt().toFloat()) return false;
+        static std::map<std::tuple<int, int, bool>, juce::Image> made; if (made.size() > 20) made.clear(); auto& m = made[{ juce::roundToInt (cr * 8), Z, day() }]; const int side = 3 * K;
+        if (m.isNull()) { m = juce::Image (juce::Image::ARGB, (side + 2 * o) * Z, (side + 2 * o) * Z, true); G q (m); q.addTransform (juce::AffineTransform::translation ((float) o, (float) o).scaled (z)); face (q, R (0, 0, (float) side, (float) side), Face::plate, cr, {}, {}, -2); }
+        const int x = juce::roundToInt (r.getX()), y = juce::roundToInt (r.getY()), w = juce::roundToInt (r.getWidth()), h = juce::roundToInt (r.getHeight());
+        const int dx[4] = { x - o, x + K, x + w - K, x + w + o }, dy[4] = { y - o, y + K, y + h - K, y + h + o }, s[4] = { 0, (o + K) * Z, (o + side - K) * Z, (2 * o + side) * Z };
+        g.setOpacity (1); for (int j = 0; j < 3; ++j) for (int i = 0; i < 3; ++i) if (i != 1 || j != 1) g.drawImage (m, dx[i], dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j], s[i], s[j], s[i + 1] - s[i], s[j + 1] - s[j]);
+        return true;
     }
     void face (G& g, R r, Face f, float cr, Col body, Col around, int rings)                // rings below 0: draw it in full, never from a kept picture
     {
@@ -134,23 +136,46 @@ namespace cnc::ui
             cr = juce::jmin (cr, r.getHeight() * 0.5f); juce::Path p; p.setUsingNonZeroWinding (false); p.addRectangle (r.expanded (0.3f)); p.addRoundedRectangle (r, cr); g.setColour (around); g.fillPath (p); g.setColour (black (0.35f)); g.drawRoundedRectangle (r.reduced (1.4f), cr, 1.6f);
             g.setColour (col (d ? T().line2 : T().panelLine)); g.drawRoundedRectangle (r.reduced (0.2f), cr, 1.1f); return;
         }
-        // soft 3D: a panel has round corners and a soft shadow, a key is a pill that stands, a tray is pressed in
+        // carved and cast: a plate stands out of the page between a shadow and a lit edge, a key is a thick cap, a tray is sunk into the plate
         cr = juce::jmin (r.getHeight() * 0.5f, f == Face::plate ? juce::jmax (cr, 13.0f) : f == Face::tray ? juce::jmax (cr, 9.0f) : juce::jmax (cr, 11.0f));
-        if (f == Face::plate && (rings > 0 || rings == -2)) { g.setColour (black (d ? 0.045f : 0.16f)); g.drawRoundedRectangle (r.expanded (1.1f).translated (0, 0.9f), cr + 1, 2.2f); g.setColour (black (d ? 0.03f : 0.1f)); g.drawRoundedRectangle (r.expanded (2.6f).translated (0, 1.2f), cr + 2.5f, 1.6f); return; }      // from the page: only the soft edge outside it
-        const Col top = f == Face::plate ? body.interpolatedWith (juce::Colours::white, d ? 0.45f : 0.035f) : body.interpolatedWith (juce::Colours::white, d ? 0.75f : 0.075f),
-                  foot = f == Face::plate ? body.interpolatedWith (juce::Colour (d ? 0xffd8d2c6 : 0xff000000), d ? 0.28f : 0.10f) : body.interpolatedWith (juce::Colour (d ? 0xffd2cbbe : 0xff000000), d ? 0.35f : 0.14f);
-        if (f == Face::key) { g.setColour (black (d ? 0.10f : 0.30f)); g.fillRoundedRectangle (r.translated (0, 1.5f), cr); g.setColour (black (d ? 0.05f : 0.14f)); g.fillRoundedRectangle (r.expanded (0.8f).translated (0, 1.6f), cr + 0.8f); }
-        if (f == Face::down) g.setColour (body.darker (d ? 0.08f : 0.25f));
-        else if (f == Face::tray) g.setColour (d ? body : body.darker (0.2f));
-        else g.setGradientFill (juce::ColourGradient (top, 0, r.getY(), foot, 0, r.getBottom(), false));
-        g.fillRoundedRectangle (r, cr);
-        if (f == Face::tray) { g.setColour (black (d ? 0.07f : 0.3f)); g.drawRoundedRectangle (r.reduced (0.6f).translated (0, 0.4f), cr, 1.0f); return; }
-        g.setColour (d ? juce::Colours::white.withAlpha (f == Face::plate ? 0.9f : 0.95f) : juce::Colours::white.withAlpha (0.10f)); g.drawRoundedRectangle (r.reduced (0.6f), cr, 1.1f);
-        if (d) { g.setColour (col (T().panelLine, 0.55f)); g.drawRoundedRectangle (r.reduced (0.1f), cr, 0.6f); }
+        const auto white = [] (float a) { return juce::Colours::white.withAlpha (a); };
+        if (f == Face::plate && (rings > 0 || rings == -2))
+        {
+            for (int k = 1; k <= 5; ++k) { const float e = (float) k * 1.5f, fade = 1.0f - (float) (k - 1) / 5.0f;
+                g.setColour (black ((d ? 0.075f : 0.20f) * fade)); g.drawRoundedRectangle (r.expanded (e - 0.6f).translated (1.4f, 2.6f), cr + e, 1.7f);
+                g.setColour (white ((d ? 0.55f : 0.028f) * fade)); g.drawRoundedRectangle (r.expanded (e - 0.6f).translated (-1.6f, -2.2f), cr + e, 1.7f); }
+            return;
+        }
+        const Col top = f == Face::plate ? body.interpolatedWith (juce::Colours::white, d ? 0.55f : 0.07f) : body.interpolatedWith (juce::Colours::white, d ? 0.90f : 0.13f),
+                  foot = f == Face::plate ? body.interpolatedWith (juce::Colour (d ? 0xffcfc8ba : 0xff000000), d ? 0.36f : 0.16f) : body.interpolatedWith (juce::Colour (d ? 0xffc4bcac : 0xff000000), d ? 0.50f : 0.20f);
+        if (f == Face::tray || f == Face::down)                                             // sunk: dark under the upper rim, light on the lower one
+        {
+            g.setColour (f == Face::down ? body.darker (d ? 0.10f : 0.28f) : d ? body.darker (0.04f) : body.darker (0.28f)); g.fillRoundedRectangle (r, cr);
+            { G::ScopedSaveState keep (g); juce::Path in; in.addRoundedRectangle (r, cr); g.reduceClipRegion (in);
+              for (int k = 0; k < 3; ++k) { g.setColour (black ((d ? 0.085f : 0.22f) * (1.0f - 0.28f * (float) k))); g.drawRoundedRectangle (r.translated (0.6f + 0.5f * (float) k, 1.1f + 0.9f * (float) k).expanded (0.6f), cr, 1.5f); } }
+            g.setGradientFill (juce::ColourGradient (black (d ? 0.16f : 0.5f), 0, r.getY(), white (d ? 0.95f : 0.14f), 0, r.getBottom(), false)); g.drawRoundedRectangle (r.reduced (0.3f), cr, 1.1f); return;
+        }
+        if (f == Face::key)
+        {
+            g.setColour (black (d ? 0.07f : 0.20f)); g.fillRoundedRectangle (r.expanded (1.6f).translated (0.9f, 2.4f), cr + 1.6f); g.setColour (black (d ? 0.13f : 0.34f)); g.fillRoundedRectangle (r.translated (0.4f, 2.0f), cr);
+            g.setColour (white (d ? 0.95f : 0.07f)); g.fillRoundedRectangle (r.translated (-0.7f, -0.9f), cr);
+            g.setColour (body.interpolatedWith (juce::Colour (d ? 0xff9d9484 : 0xff000000), d ? 0.62f : 0.42f)); g.fillRoundedRectangle (r, cr);      // the side of the cap, showing below its face
+            const R cap = r.withTrimmedBottom (1.8f); g.setGradientFill (juce::ColourGradient (top, 0, cap.getY(), foot, 0, cap.getBottom(), false)); g.fillRoundedRectangle (cap, cr);
+            g.setGradientFill (juce::ColourGradient (white (d ? 1.0f : 0.22f), 0, cap.getY(), white (d ? 0.25f : 0.02f), 0, cap.getBottom(), false)); g.drawRoundedRectangle (cap.reduced (0.7f), cr, 1.2f);
+            if (d) { g.setColour (col (T().panelLine, 0.7f)); g.drawRoundedRectangle (r.reduced (0.1f), cr, 0.6f); }
+            return;
+        }
+        g.setGradientFill (juce::ColourGradient (top, r.getX(), r.getY(), foot, r.getX() + r.getWidth() * 0.35f, r.getBottom(), false)); g.fillRoundedRectangle (r, cr);
+        g.setGradientFill (juce::ColourGradient (white (d ? 1.0f : 0.20f), 0, r.getY(), black (d ? 0.10f : 0.40f), 0, r.getBottom(), false)); g.drawRoundedRectangle (r.reduced (0.7f), cr, 1.4f);
+        if (r.getWidth() > 150 && r.getHeight() > 120)                                      // a line cut round the large slabs
+        {
+            const R in = r.reduced (5.0f); g.setColour (black (d ? 0.09f : 0.32f)); g.drawRoundedRectangle (in, cr - 4, 1.0f); g.setColour (white (d ? 0.9f : 0.07f)); g.drawRoundedRectangle (in.translated (0.7f, 0.9f), cr - 4, 0.8f);
+        }
     }
     void chosen (G& g, R r, Col c, float cr)                                                // what is chosen or on: a dark fill with a rim of its colour
     {
-        cr = juce::jmin (cr + 3, r.getHeight() * 0.5f); g.setColour (col (day() ? 0x2e2725u : 0x221c19u)); g.fillRoundedRectangle (r, cr); g.setColour (juce::Colours::black.withAlpha (0.25f)); g.drawRoundedRectangle (r.reduced (1.6f), cr, 1.2f);
+        cr = juce::jmin (cr + 3, r.getHeight() * 0.5f); g.setGradientFill (juce::ColourGradient (col (day() ? 0x1c1716u : 0x141010u), 0, r.getY(), col (day() ? 0x3d3432u : 0x2e2724u), 0, r.getBottom(), false)); g.fillRoundedRectangle (r, cr); g.setColour (juce::Colours::black.withAlpha (0.45f)); g.drawRoundedRectangle (r.reduced (1.8f).withTrimmedBottom (-0.8f), cr, 1.6f);
+        g.setColour (juce::Colours::white.withAlpha (day() ? 0.75f : 0.10f)); g.drawRoundedRectangle (r.translated (0, 1.0f).reduced (0.2f), cr, 0.8f);
         g.setColour (c.withAlpha (0.95f)); g.drawRoundedRectangle (r.reduced (0.6f), cr, 1.4f);
     }
     static bool plain (Col c) { return c.isTransparent() || c.getSaturation() < 0.15f || (day() && c.getPerceivedBrightness() < 0.2f); }      // a neutral: the accent stands in for it
@@ -474,14 +499,27 @@ namespace cnc::ui
     {
         juce::ignoreUnused (ticks); const Theme& t = T(); const bool dark = &t == &kDark; const float al = ok ? 1.0f : dimmed(), q = in ? rad + 3 : rad - 1, wd = juce::jlimit (1.8f, 4.0f, rad * 0.11f);
         const Col k = (busy ? col (t.accent) : plain (colour) ? col (t.accent) : colour).withMultipliedAlpha (al);
-        const float c = q - juce::jmax (3.0f, wd * 0.5f + rad * 0.11f);      // the cap: a soft knob that stands on the panel
-        g.setColour (juce::Colours::black.withAlpha ((dark ? 0.22f : 0.07f) * al)); g.fillEllipse (R (2 * c + 5, 2 * c + 5).withCentre (m.translated (0, c * 0.20f))); g.setColour (juce::Colours::black.withAlpha ((dark ? 0.28f : 0.10f) * al)); g.fillEllipse (R (2 * c + 1.5f, 2 * c + 1.5f).withCentre (m.translated (0, c * 0.10f)));
-        g.setGradientFill (juce::ColourGradient (col (dark ? 0x4d4744u : 0xffffffu), 0, m.y - c, col (dark ? 0x2a2624u : 0xe4dfd6u), 0, m.y + c, false)); g.fillEllipse (R (2 * c, 2 * c).withCentre (m));
-        g.setColour (juce::Colours::white.withAlpha (dark ? 0.12f : 0.95f)); g.drawEllipse (R (2 * c - 1, 2 * c - 1).withCentre (m), 1.0f);
-        if (rad >= 17) { const float f = c * 0.74f; g.setGradientFill (juce::ColourGradient (col (dark ? 0x35302eu : 0xeeeae3u), 0, m.y - f, col (dark ? 0x3d3835u : 0xfdfcfau), 0, m.y + f, false)); g.fillEllipse (R (2 * f, 2 * f).withCentre (m)); }
-        arc (g, m, q, 0, 1, wd, col (dark ? t.line : t.line2, (dark ? 1.0f : 0.55f) * al));
-        if (const float a = juce::jmin (n, z), b = juce::jmax (n, z); b - a > 0.002f) { if (hot || busy) arc (g, m, q, a, b, wd * 2.1f, k.withMultipliedAlpha (0.25f)); arc (g, m, q, a, b, wd, k); }
-        const float s = juce::jlimit (2.6f, 7.0f, rad * 0.2f); const P2 b = onRing (m, c - s * 0.5f - 0.7f, n); g.setColour (col (dark ? 0xf6efe4u : 0x2a2422u, al)); g.fillEllipse (R (s, s).withCentre (b));
+        const float c = q - juce::jmax (3.0f, wd * 0.5f + rad * 0.11f);      // the cap: a turned knob that stands in a well
+        const auto black = [al] (float a) { return juce::Colours::black.withAlpha (a * al); }; const auto white = [al] (float a) { return juce::Colours::white.withAlpha (a * al); };
+        const float well = q + wd * 0.5f + 1.6f;                              // the well the value runs round, cut into the plate
+        g.setGradientFill (juce::ColourGradient (black (dark ? 0.45f : 0.16f), m.x - well * 0.6f, m.y - well * 0.8f, white (dark ? 0.09f : 0.95f), m.x + well * 0.6f, m.y + well * 0.8f, false)); g.fillEllipse (R (2 * well, 2 * well).withCentre (m));
+        g.setColour (col (dark ? 0x231f1eu : 0xe9e5ddu, al)); g.fillEllipse (R (2 * well - 2.6f, 2 * well - 2.6f).withCentre (m.translated (0, 0.3f)));
+        for (int k = 3; k > 0; --k) { const float e = (float) k * juce::jmax (0.8f, c * 0.05f); g.setColour (black (dark ? 0.16f : 0.07f)); g.fillEllipse (R (2 * c + e, 2 * c + e).withCentre (m.translated (e * 0.8f, e * 1.5f))); }
+        g.setGradientFill (juce::ColourGradient (col (dark ? 0x6a625eu : 0xffffffu), m.x - c * 0.5f, m.y - c * 0.85f, col (dark ? 0x1d1a19u : 0xc4bdb0u), m.x + c * 0.45f, m.y + c * 0.9f, false)); g.fillEllipse (R (2 * c, 2 * c).withCentre (m));
+        if (rad >= 17)
+        {
+            const int teeth = juce::jlimit (24, 64, juce::roundToInt (c * 1.7f)); juce::Path dk_, lt;      // a knurled edge
+            for (int k = 0; k < teeth; ++k) { const float a = juce::MathConstants<float>::twoPi * (float) k / (float) teeth, a2 = a + juce::MathConstants<float>::pi / (float) teeth; dk_.addLineSegment ({ m.x + std::cos (a) * c * 0.86f, m.y + std::sin (a) * c * 0.86f, m.x + std::cos (a) * c * 0.99f, m.y + std::sin (a) * c * 0.99f }, 0.9f); lt.addLineSegment ({ m.x + std::cos (a2) * c * 0.86f, m.y + std::sin (a2) * c * 0.86f, m.x + std::cos (a2) * c * 0.99f, m.y + std::sin (a2) * c * 0.99f }, 0.7f); }
+            g.setColour (black (dark ? 0.35f : 0.13f)); g.fillPath (dk_); g.setColour (white (dark ? 0.07f : 0.8f)); g.fillPath (lt);
+            const float f = c * 0.80f;
+            g.setGradientFill (juce::ColourGradient (col (dark ? 0x57504cu : 0xfffefcu), 0, m.y - f, col (dark ? 0x2a2625u : 0xd9d3c8u), 0, m.y + f, false)); g.fillEllipse (R (2 * f, 2 * f).withCentre (m));
+            const float dish = f * 0.86f; g.setGradientFill (juce::ColourGradient (col (dark ? 0x302b29u : 0xe6e1d8u), m.x - dish * 0.4f, m.y - dish * 0.8f, col (dark ? 0x4a4441u : 0xfffffdu), m.x + dish * 0.4f, m.y + dish * 0.8f, false)); g.fillEllipse (R (2 * dish, 2 * dish).withCentre (m));
+        }
+        g.setColour (white (dark ? 0.16f : 0.95f)); juce::Path lit; lit.addCentredArc (m.x, m.y, c - 0.8f, c - 0.8f, 0, -2.3f, 0.6f, true); g.strokePath (lit, juce::PathStrokeType (1.2f));
+        arc (g, m, q, 0, 1, wd + 1.4f, black (dark ? 0.55f : 0.20f)); arc (g, m, q, 0, 1, wd, col (dark ? t.line : t.line2, (dark ? 1.0f : 0.55f) * al));
+        if (const float a = juce::jmin (n, z), b = juce::jmax (n, z); b - a > 0.002f) { if (hot || busy) arc (g, m, q, a, b, wd * 2.1f, k.withMultipliedAlpha (0.25f)); arc (g, m, q, a, b, wd, k); arc (g, m, q - wd * 0.22f, a, b, wd * 0.28f, white (0.22f)); }
+        const float s = juce::jlimit (2.6f, 7.0f, rad * 0.2f); const P2 b = onRing (m, c - s * 0.5f - 1.0f, n);
+        g.setColour (white (dark ? 0.2f : 1.0f)); g.fillEllipse (R (s + 1.4f, s + 1.4f).withCentre (b.translated (0, 0.7f))); g.setColour (col (dark ? 0xf6efe4u : 0x2a2422u, al)); g.fillEllipse (R (s, s).withCentre (b));      // a mark drilled into the cap
     }
     void Ring::paint (G& g)
     {
@@ -538,9 +576,9 @@ namespace cnc::ui
     void Slider::mouseDrag (const juce::MouseEvent& e) { ValueCtl::mouseDrag (e); }
     void sliderTrack (G& g, R r, float n, float zero, Col colour, bool hot, float alpha)      // a rounded track, its value in colour, a round white thumb
     {
-        const bool dk = &T() == &kDark; const float y = r.getCentreY(), x = r.getX() + r.getWidth() * n; const R tr (r.getX(), y - 2, r.getWidth(), 4); g.setColour (col (dk ? T().line : T().tabClosed, alpha).darker (dk ? 0.0f : 0.08f)); g.fillRoundedRectangle (tr, 2);
+        const bool dk = &T() == &kDark; const float y = r.getCentreY(), x = r.getX() + r.getWidth() * n; const R tr (r.getX() - 2, y - 3, r.getWidth() + 4, 6); g.setColour (juce::Colours::white.withAlpha (dk ? 0.08f : 0.95f)); g.fillRoundedRectangle (tr.translated (0, 1.2f), 3); g.setColour (col (dk ? 0x100d0cu : 0xc6beb1u, alpha)); g.fillRoundedRectangle (tr, 3); g.setColour (juce::Colours::black.withAlpha (dk ? 0.5f : 0.22f)); g.fillRoundedRectangle (tr.withHeight (2).reduced (1.5f, 0), 1);
         const float a = r.getX() + r.getWidth() * juce::jmin (n, zero), b = r.getX() + r.getWidth() * juce::jmax (n, zero); g.setColour (colour.withMultipliedAlpha (alpha)); if (b - a > 0.5f) g.fillRoundedRectangle (R (a, y - 2, b - a, 4), 2);
-        const float q = hot ? 7.0f : 6.3f; g.setColour (juce::Colours::black.withAlpha (dk ? 0.4f : 0.16f)); g.fillEllipse (R (2 * q + 1, 2 * q + 1).withCentre ({ x, y + 1.4f }));
+        const float q = hot ? 7.6f : 7.0f; g.setColour (juce::Colours::black.withAlpha (dk ? 0.3f : 0.13f)); g.fillEllipse (R (2 * q + 3, 2 * q + 3).withCentre ({ x + 0.8f, y + 2.4f })); g.setColour (juce::Colours::black.withAlpha (dk ? 0.45f : 0.2f)); g.fillEllipse (R (2 * q + 0.8f, 2 * q + 0.8f).withCentre ({ x + 0.3f, y + 1.3f }));
         g.setGradientFill (juce::ColourGradient (col (dk ? 0x6a615cu : 0xffffffu), 0, y - q, col (dk ? 0x3a3431u : 0xe2ddd4u), 0, y + q, false)); g.fillEllipse (R (2 * q, 2 * q).withCentre ({ x, y })); g.setColour (juce::Colours::white.withAlpha (dk ? 0.18f : 1.0f)); g.drawEllipse (R (2 * q - 1, 2 * q - 1).withCentre ({ x, y }), 1.0f);
         g.setColour (col (dk ? 0xf3ecdfu : 0x2a2422u, alpha)); g.fillEllipse (R (3.4f, 3.4f).withCentre ({ x, y }));
     }

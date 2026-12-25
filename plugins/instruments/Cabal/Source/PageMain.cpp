@@ -128,8 +128,15 @@ namespace cnc::ui
             void still (G& g)
             {
                 const auto r = getLocalBounds().toFloat(); g.fillAll (col (T().bg));
-                g.setColour (juce::Colours::black.withAlpha (&T() == &kLight ? 0.12f : 0.4f)); g.fillRoundedRectangle (r.translated (0, 1.5f), 15);
-                g.setGradientFill (juce::ColourGradient (col (T().inset).brighter (0.01f), 0, 0, col (T().inset).brighter (0.06f), 0, r.getBottom(), false)); g.fillRoundedRectangle (r.reduced (0.5f), 14); g.setColour (col (&T() == &kLight ? 0xbdb5a9u : 0x4a423du)); g.drawRoundedRectangle (r.reduced (1), 14, 1.6f);
+                const bool day = &T() == &kLight;                       // a glass window in a turned metal frame
+                g.setColour (juce::Colours::black.withAlpha (day ? 0.20f : 0.5f)); g.fillRoundedRectangle (r.translated (0, 2.0f), 17);
+                g.setGradientFill (juce::ColourGradient (col (day ? 0xfffdf8u : 0x6a615cu), 0, 0, col (day ? 0xa89e8eu : 0x171413u), r.getWidth() * 0.12f, r.getBottom(), false)); g.fillRoundedRectangle (r, 16);
+                g.setGradientFill (juce::ColourGradient (col (day ? 0x8d8273u : 0x0b0908u), 0, 0, col (day ? 0xfffaf0u : 0x5a524du), 0, r.getBottom(), false)); g.fillRoundedRectangle (r.reduced (4.0f), 12.5f);
+                g.setGradientFill (juce::ColourGradient (col (T().inset).brighter (0.01f), 0, 0, col (T().inset).brighter (0.06f), 0, r.getBottom(), false)); g.fillRoundedRectangle (r.reduced (5.2f), 11.5f);
+                { juce::Graphics::ScopedSaveState keep (g); juce::Path in; in.addRoundedRectangle (r.reduced (5.2f), 11.5f); g.reduceClipRegion (in);
+                  for (int k = 0; k < 4; ++k) { g.setColour (juce::Colours::black.withAlpha (0.34f - 0.07f * (float) k)); g.drawRoundedRectangle (r.reduced (4.6f).translated (0, 0.8f + 1.3f * (float) k), 12, 2.0f); }
+                  juce::Path glare; glare.startNewSubPath (r.getWidth() * 0.30f, 0); glare.lineTo (r.getWidth() * 0.50f, 0); glare.lineTo (r.getWidth() * 0.34f, r.getBottom()); glare.lineTo (r.getWidth() * 0.14f, r.getBottom()); glare.closeSubPath();
+                  g.setColour (juce::Colours::white.withAlpha (0.018f)); g.fillPath (glare); }
                 text (g, "Timing", R (15, 12, 120, 22), fell (19), kScreenInk);
                 const int f = fps(); const Str where = f > 0 ? "hit: frame " + Str (juce::roundToInt (hit * (float) f)) + ", " + Str (hit, 2) + " s" : "hit: " + Str (hit, 2) + " s"; text (g, where, R (15, 61, 160, 18), mono (11.5f), col (0xf08a4a));
                 text (g, "Everything", R (15, 80, 150, 20), fell (16), kScreenInk); text (g, "with the low end under it", R (15, 99, 160, 14), plex (10.5f), kScreenMuted);
@@ -290,7 +297,11 @@ namespace cnc::ui
             void paint (G& g) override
             {
                 const auto r = getLocalBounds().toFloat(); const bool sel = h.layer == l, on = used (h, l); g.fillAll (col (T().inset).brighter (0.055f));
-                g.setColour (col (sel ? 0x3a3330u : 0x2a2523u)); g.fillRoundedRectangle (r.reduced (1), 10); g.setColour (slotCol (l, sel ? 1.0f : 0.35f)); g.drawRoundedRectangle (r.reduced (1), 10, sel ? 1.8f : 1.0f);
+                const R face_ = r.reduced (1.5f).withTrimmedBottom (2.5f);      // a raised block: its shadow below, its lit upper edge
+                g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillRoundedRectangle (face_.translated (0, 3.0f), 10);
+                g.setGradientFill (juce::ColourGradient (col (sel ? 0x4c433fu : 0x3a3431u), 0, face_.getY(), col (sel ? 0x2b2523u : 0x1f1b1au), 0, face_.getBottom(), false)); g.fillRoundedRectangle (face_, 10);
+                g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.22f), 0, face_.getY(), juce::Colours::white.withAlpha (0.0f), 0, face_.getCentreY(), false)); g.drawRoundedRectangle (face_.reduced (1.2f), 9, 1.2f);
+                g.setColour (slotCol (l, sel ? 1.0f : 0.35f)); g.drawRoundedRectangle (face_, 10, sel ? 1.8f : 1.0f);
                 toy.draw (g, toyBox());
                 const float x = 76, W = r.getWidth() - x - 3; const Str n = Str (l + 1) + " " + engineWord (h, l); text (g, n, R (x, 8, W, 18), named (n, W, 14.5f), on ? kScreenInk : kScreenMuted);
                 if (on)
@@ -451,7 +462,10 @@ namespace cnc::ui
             void paint (G& g) override
             {
                 const auto r = getLocalBounds().toFloat(); g.fillAll (col (T().panel)); const bool ok = there() && slot().state == 2, play = at >= 0;
-                g.setColour (col (T().inset)); g.fillRoundedRectangle (r.reduced (0.5f), 8); g.setColour (play ? col (T().accent) : col (hot ? T().line2 : T().panelLine)); g.drawRoundedRectangle (r.reduced (1), 8, play ? 2.0f : 1.0f);
+                g.setColour (juce::Colours::white.withAlpha (&T() == &kLight ? 0.95f : 0.10f)); g.fillRoundedRectangle (r.reduced (0.5f).withTrimmedTop (2), 8);      // a window sunk into the plate
+                g.setColour (col (T().inset)); g.fillRoundedRectangle (r.reduced (0.5f).withTrimmedBottom (1.5f), 8);
+                { juce::Graphics::ScopedSaveState keep (g); juce::Path in; in.addRoundedRectangle (r.reduced (0.5f).withTrimmedBottom (1.5f), 8); g.reduceClipRegion (in); g.setColour (juce::Colours::black.withAlpha (0.5f)); g.drawRoundedRectangle (r.translated (0, 2.0f), 9, 2.5f); }
+                g.setColour (play ? col (T().accent) : col (hot ? T().line2 : T().panelLine)); g.drawRoundedRectangle (r.reduced (1).withTrimmedBottom (1.5f), 8, play ? 2.0f : 1.0f);
                 text (g, Str (i + 1).paddedLeft ('0', 2), R (7, 3, 30, 13), mono (10), play ? col (0xf08a4a) : kScreenMuted);
                 if (there() && (slot().state == 2 || slot().state == 3))
                 {
