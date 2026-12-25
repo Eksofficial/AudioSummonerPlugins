@@ -112,8 +112,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.0.2 |
-| | | CabalFX | 1.0.2 |
+| | | Cabal | 1.1.0 |
+| | | CabalFX | 1.1.0 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
 | | | Effigy | 0.3.1 |
@@ -180,6 +180,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - What is struck is chosen from pictures in groups. The source's dials take the names and units they have on it (an FM's Ratio, a noise's Cutoff in Hz).
 - A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
 - The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
+
+### Cabal 1.1.0 and Cabal FX 1.1.0 (2026-12-24): a weight stage, so stacked layers sound full
+- New, after the effects: Weight (soft saturation, parallel compression, warm lows), Room (a short, dark room) and Width (wider sides, mono unchanged). On by default at 40, 20 and 30 %; at 0 they change nothing. They rest during a Flight.
+- Weight is the knob at the top of the window; Analog moved to the Voicing tab at the bottom, beside Room and Width (its dials are now smaller, with names under them).
+- Every sound changes a little: over a sample of presets about 3 dB wider, a little more low end and body, loudness within 2 LU.
 
 ### Cabal 1.0.2 and Cabal FX 1.0.2 (2026-12-24): dials feel steadier
 - A plain click on a dial no longer opens a typing field. Type a value with Enter, the right-click menu, or by clicking a number shown beside its control.

@@ -128,7 +128,7 @@ namespace cnc
                   uChordOn, uKey, uMode, uChord, uVoicing, uStrum, uStrumDir, uChordSpread, uTilt, uHuman,
                   uArpOn, uStepOn, uArpOrder, uArpRate, uArpFeel, uArpSteps, uArpOct, uArpGate, uArpSwing, uArpRepeat, uLatch, uRetrig, uTempoOwn, uTempo, uPattern, uChainOn, uNextBar,
                   uNotesTo, uStutOn, uStutKey, uStutGrid, uStutBars, uStutNext, uStutAlways, uStutTone, uStutFade, uStutStop, uStutMix,
-                  uFollowPad, uFarDull, uSaveLink, uAnalog, kGlobal };
+                  uFollowPad, uFarDull, uSaveLink, uAnalog, uWeight, uRoom, uWidth, kGlobal };
 
     constexpr int sLayers = kNumParams;
     constexpr int sFilters = sLayers + kLayers * kLayerS;

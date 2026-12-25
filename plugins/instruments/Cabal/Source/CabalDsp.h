@@ -1,6 +1,6 @@
 #pragma once
 
-// Cabal: the kit's Dsp. MIDI > players > notes > layers and ties > placement > stutter > effects > main > limiter.
+// Cabal: the kit's Dsp. MIDI > players > notes > layers and ties > placement > stutter > effects > weight > main > limiter.
 //
 // Time. Everything happens once per 32 samples of a running count that starts at prepare() or restart(), never at the host's blocks. Events of one
 // such block are played in the next one at the same offset, and every note computes its own blocks of 32 from the sample it starts on. So the
@@ -15,6 +15,7 @@
 #include "CabalVoice.h"
 #include "CabalPlay.h"
 #include "CabalFx.h"
+#include "CabalWeight.h"
 #include "SkSpatial.h"
 #if CABAL_FX
  #include "CabalInput.h"
@@ -114,7 +115,7 @@ namespace cnc
                 for (int k = 0; k < kTies; ++k) ties[(size_t) (v * kTies + k)].prepare (sr, fmMem.data() + (size_t) (2 * fl) * (size_t) (v * kTies + k), fl);
                 voices[(size_t) v].prepare (sr, ties.data() + v * kTies, s.filters.slot[(size_t) v].get()); voices[(size_t) v].index = v;
             }
-            s.lines.prepare (sr); s.mod.prepare (sr); players.prepare (sr); gestures.prepare (sr); s.gest = &gestures; flights.prepare (sr); s.fly = &flights; fx.prepare (sr); stutter.prepare (sr); spatial.prepare (sr);
+            s.lines.prepare (sr); s.mod.prepare (sr); players.prepare (sr); gestures.prepare (sr); s.gest = &gestures; flights.prepare (sr); s.fly = &flights; fx.prepare (sr); weight.prepare (sr); stutter.prepare (sr); spatial.prepare (sr);
             limiter.prepare (sr, 1.5, 80.0, true);
 #if CABAL_FX
             input.prepare (sr); mixK = 1 - std::exp (-1 / (0.01 * sr));
@@ -166,7 +167,7 @@ namespace cnc
         static constexpr bool kRestartsInPlace = true;              // tells the kit to use restart() and keep no second engine
         void restart()                                              // back to the state after prepare() and regenerate(), nothing allocated
         {
-            take(); killAll(); s.clear(); s.anaSeed = seed; for (auto& v : voices) v.anaT = 0; s.mod.restart(); players.reset(); gestures.reset(); fx.seed (seed); fx.reset(); stutter.reset(); spatial.reset(); limiter.reset();
+            take(); killAll(); s.clear(); s.anaSeed = seed; for (auto& v : voices) v.anaT = 0; s.mod.restart(); players.reset(); gestures.reset(); fx.seed (seed); fx.reset(); weight.reset(); stutter.reset(); spatial.reset(); limiter.reset();
             for (auto& o : outFifo) o.fill (0.0); for (auto& f : lfeZ) f = 0; for (auto& l : place) l = Place {}; flights.reset(); for (auto& l : fpan) l = FPan {};
 #if CABAL_FX
             input.reset(); inPan = FPan {}; for (auto& d : dry) d.fill (0); dryAt = 0; mixNow = mixTo = hostNow[(size_t) pInMix] * 0.01;
@@ -299,7 +300,7 @@ namespace cnc
         std::unique_ptr<Box> box; State wanted;
         bool prepared = false, offline = false, offlineWanted = false; int over = 2; double sr = 48000;
         Shared s; std::vector<Voice> voices; std::vector<TieState> ties; std::vector<float> fmMem;
-        Players players; FlightRun flights; Effects fx; Stutter stutter; sk::Spatial spatial; sk::Limiter limiter;
+        Players players; FlightRun flights; Effects fx; Weight weight; Stutter stutter; sk::Spatial spatial; sk::Limiter limiter;
         std::array<float, (size_t) kNumParams> hostNow {}, hostBlock {}, hostMod {};
         std::array<std::array<double, 8>, kBlock> outFifo {};
         struct Ev { int type, ch, d1, d2, at; }; enum { kEvents = 512 }; std::array<Ev, kEvents> ev {}; int nEv = 0; bool flooded = false;
@@ -567,6 +568,7 @@ namespace cnc
             if (s.newest >= 0 && voices[(size_t) s.newest].active) { const auto& m = voices[(size_t) s.newest].mod; for (int c = pFx; c < pEnvs; ++c) if (m.moved (c)) hostMod[(size_t) c] = m.value (c); if (m.moved (pMain)) hostMod[(size_t) pMain] = m.value (pMain); }
             const float* kl[8]; const float* kr[8]; for (int l = 0; l < kLayers; ++l) { kl[l] = s.key[l].any ? s.key[l].l + kBlock : nullptr; kr[l] = s.key[l].any ? s.key[l].r + kBlock : nullptr; }
             fx.process (ch, nch, kl, kr, st, hostMod.data(), bpm, ppq, kBlock);
+            { const float on = flying ? 0.0f : 0.01f; weight.process (ch, nch, st.get (glob (uWeight)) * on, st.get (glob (uRoom)) * on, st.get (glob (uWidth)) * on, kBlock); }      // the layers as one sound (CabalWeight.h); a flight places and levels the layers itself, and a compressor would flatten its distance
 
             // ---- main and the limiter
             const float mdb = hostMod[(size_t) pMain], mt = mdb <= -59.95f ? 0.0f : dbGain (mdb); if (mainG < 0) mainG = mt;
