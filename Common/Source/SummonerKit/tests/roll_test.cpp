@@ -125,6 +125,15 @@ int main (int argc, char** argv)
         songsOf<spr::Dsp> ("Springald", 2, spr::kParams, spr::kNumParams, spr::presets(), spr::playSong);
         songsOf<tst::Dsp> ("Testudo", 3, tst::kParams, tst::kNumParams, tst::presets(), tst::playSong);
         songsOf<pal::Dsp> ("Palisade", 4, pal::kParams, pal::kNumParams, pal::presets(), pal::playSong);
+        for (int i = 0; i < sk::songs::kSongs; ++i)
+        {   // the song sets what a part plays on, whatever was there before
+            const auto& s = sk::songs::song (i); float v[64] {}; int pad = -1, low[2] {};
+            for (int k = 0; k < (int) clt::presets().size(); ++k) if (std::string (clt::presets()[(std::size_t) k].name) == s.part[1].preset) pad = k;
+            auto c = std::make_unique<clt::Dsp>(); auto cv = sk::presetValues (clt::presets()[(std::size_t) pad], clt::kParams, clt::kNumParams); auto& cp = const_cast<sk::steps::Pattern&> (c->pattern()); cp.note = 36; clt::playSong (s, cv.data(), cp);
+            check (cp.note.load() == clt::keyOf (clt::presetExtra (pad).pad) && cp.keyChosen.load(), std::string ("Caltrop in ") + s.name + ": row 1 strikes the preset's pad");
+            for (int k = 0; k < 2; ++k) { auto d = std::make_unique<spr::Dsp>(); auto& q = const_cast<sk::steps::Pattern&> (d->pattern()); q.note = k ? 86 : 26; spr::playSong (s, v, q); low[k] = q.note.load(); }
+            check (low[0] == low[1], std::string ("Springald in ") + s.name + ": the same octave from any start");
+        }
         std::printf ("songs: %d songs\n", sk::songs::kSongs);
     }
     std::printf ("%d failed\n", failures); return failures > 0 ? 1 : 0;

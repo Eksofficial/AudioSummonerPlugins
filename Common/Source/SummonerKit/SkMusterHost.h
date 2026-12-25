@@ -70,6 +70,10 @@ namespace sk { namespace muster
         std::vector<int> members() const { std::vector<int> v; if (auto* b = side.table()) for (int kind = 1; kind <= kRow; ++kind) for (int i = 0; i < kMembers; ++i) if (side.mine (b->member[i]) && b->member[i].kind.load() == kind) v.push_back (i); return v; }
         void refreshNow() { timerCallback(); }
 
+        // the order line as it was before the last song, for the Muster's Undo in any window (false: no song to take back)
+        bool songLine (int& letters, int& shape) const { letters = wasLetters; shape = wasShape; return wasShape >= 0; }
+        void forgetSong() { wasShape = -1; }
+
         // ---------- a whole set in one file. Every included plugin is asked for its state; the answers come within a moment
         void saveSet (const juce::File& to, std::function<void (juce::String)> done) { ask (to, std::move (done)); }
         juce::String loadSet (const juce::File& from)
@@ -115,11 +119,13 @@ namespace sk { namespace muster
                 if ((what == oSet || what == oMove) && a == sSwing) pattern.swing.store (juce::jlimit (0, 100, juce::roundToInt (100.0f * x) + (what == oMove ? pattern.swing.load() : 0)));
                 else if (what == oSet || what == oMove) { if (auto* q = param (a)) { q->beginChangeGesture(); q->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, x + (what == oMove ? q->getValue() : 0.0f))); q->endChangeGesture(); } }
                 else if (what == oCell && a >= 0 && a < steps::kCells) { if (x > 0.5f) pattern.on[a].store (1); else pattern.clearCell (a); }
+                else if (what == oMark) pattern.remember (pattern.save());
+                else if (what == oWas) { wasLetters = a; wasShape = juce::roundToInt (x); }
                 else if (what == oLength) pattern.length.store (juce::jlimit (1, steps::kMax, a));
                 else if (what == oRate) pattern.rate.store (juce::jlimit (0, steps::kRates - 1, a));
                 else if (what == oSave) { juce::MemoryBlock d; proc.getStateInformation (d); const auto f = setPart (a, index()), t = f.withFileExtension ("tmp"); if (t.replaceWithData (d.getData(), d.getSize())) t.moveFileTo (f); }
                 else if (what == oLoad) { juce::MemoryBlock d; const auto f = setPart (a, index()); if (f.loadFileAsData (d)) { f.deleteFile(); const int g = choice; proc.setStateInformation (d.getData(), (int) d.getSize()); keep(); setGroupChoice (g); keepLine(); if (auto* s = side.self()) s->in.store (1); } }
-                else if (other) other (what, a, x);
+                else { if (what == oRoll || what == oBack) forgetSong(); if (other) other (what, a, x); }
             });
             if (saving != 0) collect();
         }
@@ -159,7 +165,7 @@ namespace sk { namespace muster
         }
 
         juce::AudioProcessor& proc; juce::AudioProcessorValueTreeState& state; const ParamInfo* params; const int* shared;
-        int choice = 0, saving = 0, patience = 0; juce::String last, lastLine, track; bool trackDirty = false; juce::SpinLock trackLock; std::vector<int> asked; juce::File saveTo; std::function<void (juce::String)> saved;
+        int choice = 0, saving = 0, patience = 0, wasLetters = 0, wasShape = -1; juce::String last, lastLine, track; bool trackDirty = false; juce::SpinLock trackLock; std::vector<int> asked; juce::File saveTo; std::function<void (juce::String)> saved;
         JUCE_DECLARE_NON_COPYABLE (Host)
     };
 }}

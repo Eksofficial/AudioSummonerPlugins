@@ -100,11 +100,12 @@ namespace sk { namespace muster
         void mouseExit (const juce::MouseEvent&) override { if (drag.what == zNone) { hot = {}; repaint(); } }
         void mouseDown (const juce::MouseEvent& e) override
         {
-            auto* b = host.side.table(); if (b == nullptr) return; said.clear(); if (int m = -1, c = -1; stepAt (e.position, m, c)) { painting = page (b->member[m]).on[c].load() == 0 && ! e.mods.isPopupMenu(); drag = { zStep, m, c, {} }; Side::tell (b->member[m], oCell, c, painting ? 1.0f : 0.0f); return; }
+            auto* b = host.side.table(); if (b == nullptr) return; said.clear(); if (int m = -1, c = -1; stepAt (e.position, m, c)) { painting = page (b->member[m]).on[c].load() == 0 && ! e.mods.isPopupMenu(); drag = { zStep, m, c, {} }; Side::tell (b->member[m], oMark); Side::tell (b->member[m], oCell, c, painting ? 1.0f : 0.0f); return; }
             const auto z = at (e.position); auto* m = z.member >= 0 ? &b->member[z.member] : nullptr; drag = z; moved = 0.0f;
             auto flip = [] (std::atomic<int>& a) { a.store (a.load() ? 0 : 1); };
             switch (z.what)
             {
+                case zAll:   if (z.index == sSwing) for (int i : host.members()) if (b->member[i].in.load()) Side::tell (b->member[i], oMark); break;
                 case zPlay:  pat.play.store (! pat.play.load()); break;
                 case zSlot:  strip.choose (z.index); break;
                 case zGroup: groupMenu(); break;
@@ -118,8 +119,10 @@ namespace sk { namespace muster
                 case zLock:  flip (m->lock); break;
                 case zWhat:  host.rollWhat ^= 1 << z.index; break;
                 case zFar:   host.rollStrength = (host.rollStrength + 1) % 3; break;
-                case zRoll:  rollAll(); songLast = false; break;
-                case zUndo:  for (int i : host.members()) Side::tell (b->member[i], oBack); if (songLast) host.setLine (lineBefore); songLast = false; said = "Undone."; break;
+                case zRoll:  rollAll(); break;
+                case zUndo:
+                    if (int letters = 0, shape = 0; host.songLine (letters, shape)) if (auto* q = host.side.line()) unpackLine (*q, letters, shape);
+                    host.forgetSong(); for (int i : host.members()) Side::tell (b->member[i], oBack); said = "Undone."; break;
                 case zSongs: songMenu (z.r); break;
                 case zLine:  if (auto* q = host.side.line()) { if (q->sections.load() == 0) { q->section[0].store (0); q->sections.store (1); } q->ordered.store (q->ordered.load() > 0 ? 0 : 1); } break;
                 case zPart:
@@ -209,8 +212,8 @@ namespace sk { namespace muster
         void loadSong (int which)
         {
             auto* b = host.side.table(); if (b == nullptr) return; const auto& s = songs::song (which);
-            lineBefore = host.line(); if (lineBefore.isEmpty()) lineBefore = "0:A"; songLast = true; host.setLine ("1:" + juce::String (s.order));
-            bool open[kRow + 1] {}; for (int i : host.members()) { open[juce::jlimit (0, (int) kRow, b->member[i].kind.load())] = true; Side::tell (b->member[i], oSong, which); }
+            int letters = 0, shape = -1; if (auto* q = host.side.line()) packLine (*q, letters, shape); host.setLine ("1:" + juce::String (s.order));
+            bool open[kRow + 1] {}; for (int i : host.members()) { open[juce::jlimit (0, (int) kRow, b->member[i].kind.load())] = true; if (shape >= 0) Side::tell (b->member[i], oWas, letters, (float) shape); Side::tell (b->member[i], oSong, which); }
             static constexpr const char* names[5] = { "Deadfall", "Caltrop", "Springald", "Testudo", "Palisade" };
             juce::StringArray missing; for (int k = 0; k < 5; ++k) if (! open[k + 1]) missing.add (names[k]);
             said = juce::String (s.name) + ": " + juce::String (s.bpm) + " BPM" + (missing.isEmpty() ? ". Set your project to that tempo." : ". Not open: " + missing.joinIntoString (", "));
@@ -266,7 +269,7 @@ namespace sk { namespace muster
         void longMenu (const Zone& z)
         {
             juce::PopupMenu m; auto* q = &host.side.table()->member[z.member]; static constexpr int n[] = { 4, 6, 8, 12, 16, 20, 24, 28, 32 }; for (int i : n) m.addItem (i, juce::String (i) + " steps", true, page (*q).length.load() == i); m.addSeparator(); for (int i = 0; i < steps::kRates; ++i) m.addItem (100 + i, steps::rateName (i), true, page (*q).rate.load() == i);
-            menu (m, z.r, [q] (int r) { if (r >= 100) Side::tell (*q, oRate, r - 100); else Side::tell (*q, oLength, r); }); drag = {};
+            menu (m, z.r, [q] (int r) { Side::tell (*q, oMark); if (r >= 100) Side::tell (*q, oRate, r - 100); else Side::tell (*q, oLength, r); }); drag = {};
         }
         static juce::File folder() { auto f = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Audio Summoner").getChildFile ("Muster sets"); f.createDirectory(); return f; }
         void save()
@@ -281,7 +284,7 @@ namespace sk { namespace muster
         }
         void timerCallback() override { repaint(); }
 
-        SkProcessorBase& proc; Host& host; steps::Pattern& pat; steps::Strip& strip; std::vector<Zone> zones; Zone hot, drag; float scroll = 0.0f, tall = 0.0f, moved = 0.0f; bool painting = true; juce::String said, lineBefore; bool songLast = false; std::unique_ptr<juce::FileChooser> chooser;
+        SkProcessorBase& proc; Host& host; steps::Pattern& pat; steps::Strip& strip; std::vector<Zone> zones; Zone hot, drag; float scroll = 0.0f, tall = 0.0f, moved = 0.0f; bool painting = true; juce::String said; std::unique_ptr<juce::FileChooser> chooser;
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Panel)
     };
 

@@ -38,6 +38,7 @@
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -89,6 +90,19 @@ namespace sk { namespace steps
         Page kept[kSlots];                                                             // (the one that plays is out of its place)
 
         Pattern() { for (auto& k : laneKey) k.store (-1); }
+
+        // Undo for the steps, shared by everything that edits them (the window, the dice, a song, the Muster). `before` is what save() said
+        // before the edit. Never from the audio thread.
+        void remember (const std::string& before) { const std::lock_guard<std::mutex> g (undoLock); if (! undone.empty() && undone.back() == before) return; undone.push_back (before); if (undone.size() > 60) undone.erase (undone.begin()); }
+        bool canUndo() const { const std::lock_guard<std::mutex> g (undoLock); return ! undone.empty(); }
+        void forgetUndo() { const std::lock_guard<std::mutex> g (undoLock); undone.clear(); }               // (a project or a set was loaded)
+        bool dropUndo (const std::string& before) { const std::lock_guard<std::mutex> g (undoLock); if (undone.empty() || undone.back() != before) return false; undone.pop_back(); return true; }
+        bool undo()
+        {
+            const std::string now = save(); std::string was;
+            { const std::lock_guard<std::mutex> g (undoLock); while (! undone.empty() && undone.back() == now) undone.pop_back(); if (undone.empty()) return false; was = undone.back(); undone.pop_back(); }   // (skips what changed nothing)
+            const bool playing = play.load(); load (was); play.store (playing); return true;
+        }
         int lanes() const { return std::clamp (voices, 1, kLanes); }
         static int cell (int lane, int step) { return std::clamp (lane, 0, kLanes - 1) * kMax + std::clamp (step, 0, kMax - 1); }
         bool empty() const { for (int l = 0; l < lanes(); ++l) for (int i = 0; i < std::min (kMax, length.load()); ++i) if (plays (cell (l, i))) return false; return true; }
@@ -155,9 +169,18 @@ namespace sk { namespace steps
             }
             slot.store (which); return true;
         }
+    private:
+        mutable std::mutex undoLock; std::vector<std::string> undone;
     };
 
-    struct Hit { int note = 36, velocity = 100, step = 0; bool mark = false; double early = 0.0; bool on = true, slide = false; int lane = 0, repeat = 0, stroke = 0; };   // early: seconds until the step itself (0 without lead)
+    struct Hit
+    {
+        int note = 36, velocity = 100, step = 0; bool mark = false; double early = 0.0; bool on = true, slide = false; int lane = 0, repeat = 0, stroke = 0;   // early: seconds until the step itself (0 without lead)
+        // only for midiFile(), set by its `edit`: what else the file needs so that it plays like the pattern
+        int markNote = -1, markVelocity = 100; bool markLast = false;       // another key for this step's mark; markLast: after the hit on the same tick
+        bool porta = false;                                                 // portamento on (CC 65) around this note: the key slides without Glide
+        int cc = -1, ccValue = 0;                                           // a controller just before this note
+    };
 
     // The clock, on the audio thread.
     struct Player
@@ -165,6 +188,7 @@ namespace sk { namespace steps
         double lead = 0.0;           // quarter notes; see the top
         double gate = 0.9;           // how much of a step the note is held
         bool dice = true;            // off: every step plays, whatever its chance
+        int offLane = 0;             // while onOff runs: the row whose note ends
 
         void prepare (double sr) { rate = sr > 0.0 ? sr : 48000.0; reset(); }
         void reset() { running = false; wasPlay = false; wake = -kNever; swapAt = kNever; round = 0; for (auto& l : lane) l = {}; }      // (a sounding note is the engine's to silence)
@@ -201,22 +225,22 @@ namespace sk { namespace steps
         template <class On, class Off>
         void tick (Pattern& p, On&& onHit, Off&& onOff)
         {
-            if (! running) { if (stopping) { stopping = false; for (auto& l : lane) if (l.holding) { l.holding = false; onOff (l.held); } } return; }
+            if (! running) { if (stopping) { stopping = false; for (int i = 0; i < kLanes; ++i) if (lane[i].holding) { lane[i].holding = false; offLane = i; onOff (lane[i].held); } } return; }
             const double at = pos + 0.01 * inc;                                          // (a step that falls on a sample stays on it, whatever the last digits say)
             if (at < wake) { pos += inc; return; }
             if (at >= swapAt - lead) change (p, at);
             for (int i = 0; i < p.lanes(); ++i)
             {
                 auto& l = lane[i];
-                if (l.holding && at >= l.offAt) { l.holding = false; onOff (l.held); }
+                if (l.holding && at >= l.offAt) { l.holding = false; offLane = i; onOff (l.held); }
                 if (at < l.nextAt) continue;
                 const int c = Pattern::cell (i, wrap (l.nextK, p.length.load()));
                 Hit h; h.note = p.noteOf (c); h.velocity = std::clamp ((int) p.velocity[c].load(), 1, 127); h.step = c % kMax; h.mark = p.mark[c].load() != 0; h.on = p.on[c].load() != 0; h.early = std::max (0.0, (place (l.nextK, l.nextJ, l.nextReps) - pos) / inc / rate);
                 h.lane = i; h.stroke = p.strokes > 0 ? std::clamp ((int) p.row[c].load(), 0, p.strokes - 1) : 0; h.repeat = l.nextJ; h.slide = l.nextJ == 0 && p.slide[c].load() != 0 && l.holding;
                 const bool was = l.holding; const int before = l.held;
                 l.last = l.nextK; l.j = l.nextJ; l.reps = l.nextReps; l.offWant = place (l.nextK, l.nextJ, l.nextReps) + gate * stepLen / l.reps; l.held = h.note; l.holding = true;
-                if (h.slide) { if (before != h.note) { onHit (h); onOff (before); } }
-                else { if (was) onOff (before); onHit (h); }
+                if (h.slide) { if (before != h.note) { onHit (h); offLane = i; onOff (before); } }
+                else { if (was) { offLane = i; onOff (before); } onHit (h); }
                 seek (p, i);
             }
             pos += inc; setWake();
@@ -283,24 +307,46 @@ namespace sk { namespace steps
     };
 
     // One round of the pattern as a MIDI file (960 to the quarter note). Row n goes to channel n + 1 when `byChannel`, otherwise every row to channel 1. Every step plays, whatever its chance.
-    // `edit` may change the note and the velocity of a hit (what a mark means to the plugin)
-    inline std::string midiFile (const Pattern& from, double bpm, bool byChannel, int markNote = -1, const std::function<void (Hit&)>& edit = {})
+    // `edit` may change the note and the velocity of a hit (what a mark means to the plugin), and ask for what Hit lists under it.
+    // lead (quarter notes, as Player::lead): each note starts that much before its step, as the pattern plays it, so the file is meant to be looped
+    // (the note of the first step stands at the end). Hit::early is then in quarter notes.
+    inline std::string midiFile (const Pattern& from, double bpm, bool byChannel, int markNote = -1, const std::function<void (Hit&)>& edit = {}, double lead = 0.0)
     {
         const auto mine = std::make_unique<Pattern>(); auto& p = *mine; p.copy (from); p.note.store (from.note.load()); p.scale.store (from.scale.load()); p.tuned = from.tuned; p.voices = from.voices; p.strokes = from.strokes; p.markAlone = from.markAlone; for (int i = 0; i < kLanes; ++i) p.laneKey[i].store (from.laneKey[i].load());   // (never the one that plays)
-        struct Ev { long at; int order; std::uint8_t a, b, c; }; std::vector<Ev> ev; Player q; q.dice = false; q.prepare (960.0);
-        const long len = std::lround (rateQuarters (p.rate.load()) * p.length.load() * 960.0); long t = 0; int lane = 0;
-        auto off = [&] (int n) { ev.push_back ({ t, 0, (std::uint8_t) (0x80 | (byChannel ? lane : 0)), (std::uint8_t) n, 0 }); };
-        int laneOf[128] {}, sent[128] {}; q.begin (p, 60.0, 0.0, true);
-        for (; t < len; ++t)
-            q.tick (p, [&] (const Hit& was) { Hit h = was; if (edit) edit (h); if (h.mark && markNote >= 0) { ev.push_back ({ t, 1, 0x90, (std::uint8_t) markNote, 100 }); ev.push_back ({ t + 60, 0, 0x80, (std::uint8_t) markNote, 0 }); }
-                                            if (h.on) { laneOf[was.note & 127] = h.lane; sent[was.note & 127] = h.note & 127; ev.push_back ({ t, h.slide ? -1 : 2, (std::uint8_t) (0x90 | (byChannel ? h.lane : 0)), (std::uint8_t) h.note, (std::uint8_t) h.velocity }); } },
-                         [&] (int n) { lane = laneOf[n & 127]; off (sent[n & 127]); });
-        q.begin (p, 60.0, 0.0, false); q.tick (p, [] (const Hit&) {}, [&] (int n) { lane = laneOf[n & 127]; off (sent[n & 127]); });
+        struct Ev { long at; int order; std::uint8_t a, b, c; }; std::vector<Ev> ev; Player q; q.dice = false; q.prepare (960.0); q.lead = std::max (0.0, lead);
+        const long len = std::lround (rateQuarters (p.rate.load()) * p.length.load() * 960.0); long t = 0;
+        // with a lead: a later round, far enough in for its early notes to have been played, and an even one, so that the swing falls as in the first
+        const bool early = q.lead > 0.0; const long round = early ? 2 * ((std::lround (q.lead * 960.0) + 2 * len - 1) / (2 * len)) : 0, first = std::max (round, early ? 2L : 0L) * len, stop = early ? first + 2 * len : len;
+        struct Open { long at = -1, on = 0; int note = 0, sent = 0; };     // by row: where its note on stands, when it was played, the hit's own note and the key written
+        Open open[kLanes], before[kLanes];                                 // (before: the note a slide leaves, which is still to end)
+        auto put = [&] (long at, int order, int status, int b, int c) { ev.push_back ({ std::clamp (at, 0L, len), order, (std::uint8_t) status, (std::uint8_t) b, (std::uint8_t) c }); };
+        q.begin (p, 60.0, 0.0, true);
+        auto off = [&] (int n)
+        {
+            const int i = std::clamp (q.offLane, 0, kLanes - 1); const bool slid = before[i].at >= 0 && before[i].note == n; auto& o = slid ? before[i] : open[i];
+            if (o.at < 0 || o.note != n) return;                          // (its note on was outside the file)
+            put (o.at + (t - o.on) + (slid ? 20 : 0), 0, 0x80 | (byChannel ? i : 0), o.sent, 0); o.at = -1;   // (the note that is slid from lasts into the next: without the overlap a host sends its off first)
+        };
+        for (; t < stop; ++t)
+            q.tick (p, [&] (const Hit& was) { Hit h = was; if (edit) edit (h);
+                                              const long step = t + (early ? std::lround (was.early * 960.0) : 0);
+                                              if (step < first || step >= first + len) return;
+                                              const long at = early ? (((t - first) % len) + len) % len : t; const int ch = byChannel ? h.lane : 0;
+                                              if (h.mark && markNote >= 0) { const int m = h.markNote >= 0 ? h.markNote : markNote; put (at, h.markLast ? 3 : 1, 0x90, m, std::clamp (h.markVelocity, 1, 127)); put (at + 60, 0, 0x80, m, 0); }
+                                              if (h.on)
+                                              {
+                                                  const int i = std::clamp (h.lane, 0, kLanes - 1); if (h.slide) before[i] = open[i]; open[i] = { at, t, was.note, h.note & 127 };
+                                                  if (h.porta) { put (at, -3, 0xB0 | ch, 65, 127); put (at + 1, 4, 0xB0 | ch, 65, 0); }
+                                                  if (h.cc >= 0) put (at, -2, 0xB0 | ch, h.cc, std::clamp (h.ccValue, 0, 127));
+                                                  put (at, h.slide ? -1 : 2, 0x90 | ch, h.note, h.velocity);
+                                              } },
+                         off);
+        q.begin (p, 60.0, 0.0, false); q.tick (p, [] (const Hit&) {}, off);
         std::stable_sort (ev.begin(), ev.end(), [] (const Ev& a, const Ev& b) { return a.at != b.at ? a.at < b.at : a.order < b.order; });
         std::string tr; auto var = [&tr] (long v) { char b[5]; int n = 0; do { b[n++] = (char) (v & 127); v >>= 7; } while (v > 0 && n < 5);
                                             for (; n > 0;) { --n; tr += (char) ((std::uint8_t) b[n] | (n ? 0x80 : 0)); } };
         const long us = std::lround (60.0e6 / std::clamp (bpm, 5.0, 999.0)); tr += std::string ("\0\xff\x51\x03", 4); tr += (char) (us >> 16); tr += (char) (us >> 8); tr += (char) us;
-        long last = 0; for (const auto& e : ev) { const long at = std::min (e.at, len); var (at - last); last = at; tr += (char) e.a; tr += (char) e.b; tr += (char) e.c; }
+        long last = 0; for (const auto& e : ev) { var (e.at - last); last = e.at; tr += (char) e.a; tr += (char) e.b; tr += (char) e.c; }
         var (len - last); tr += std::string ("\xff\x2f\0", 3);
         auto be = [] (std::size_t v) { std::string s; for (int i = 3; i >= 0; --i) s += (char) (v >> (8 * i)); return s; };
         return "MThd" + be (6) + std::string ("\0\0\0\1\x03\xc0", 6) + "MTrk" + be (tr.size()) + tr;

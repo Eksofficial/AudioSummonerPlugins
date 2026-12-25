@@ -224,6 +224,8 @@ namespace spr
         return v;
     }
     inline const Tune& presetTune (int i) { return made()[(size_t) std::clamp (i, 0, kNumPresets - 1)].tune; }
+    // a step as it is written into a MIDI file: an accent at full strength, and portamento around a slide so that the key slides without Glide
+    inline void midiEdit (sk::steps::Hit& h) { if (h.mark) h.velocity = 127; h.porta = h.slide; }
     // a preset's own pattern, over whatever is there
     inline void showOff (sk::steps::Pattern& p, int preset)
     {

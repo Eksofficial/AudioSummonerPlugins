@@ -40,7 +40,7 @@ namespace sk { namespace steps
         std::function<juce::String (int)> strokeNames; int penStroke = 0;   // with pattern.strokes: what each stroke is called, and which one a new step gets
         std::function<void (bool menu, juce::Rectangle<int> onScreen)> dice;   // (opt-in: a die beside Edit; a right-click asks for its menu)
         std::function<void (int)> onSlot;                          // another way to change the pattern (all machines together)
-        int midiMark = -1; std::function<void (Hit&)> midiEdit;
+        int midiMark = -1; std::function<void (Hit&)> midiEdit; std::function<double()> midiLead; std::function<void()> beforeMidi; juce::String midiTip;   // (midiLead: midiFile's lead; beforeMidi: before the file is written)
 
         Strip (SkProcessorBase& p, Pattern& q) : proc (p), pat (q) { startTimerHz (30); }
         ~Strip() override { stopTimer(); }
@@ -69,7 +69,7 @@ namespace sk { namespace steps
                 case cDice:  return "Rolls this machine only. Right-click: what to roll, how far, and Undo.";
                 case cEdit:  return "Clear, fill, shift, copy, undo, and what the sliders set.";
                 case cSlot:  return "Four patterns. While it plays, another one comes in at the next bar.";
-                case cMidi:  return "Drag this into your project: the pattern as a MIDI file.";
+                case cMidi:  return "Drag this into your project: the pattern as a MIDI file." + (midiTip.isEmpty() ? juce::String() : " " + midiTip);
                 case kCells: return p.y < (float) kSlidersY && p.y > (float) kStepsY ? juce::String ("Click a step to switch it. Right-click for its chance, repeats and more.") : juce::String();
                 default:     return {};
             }
@@ -215,7 +215,7 @@ namespace sk { namespace steps
             const auto t = juce::Time::getMillisecondCounter(); if (t - lastWheel > 800) { before = was; remember(); } lastWheel = t; changed(); repaint();
         }
 
-        void undo() { if (! history.empty()) { const bool wasPlaying = pat.play.load(); pat.load (history.back()); history.pop_back(); pat.play.store (wasPlaying); changed(); repaint(); } }
+        void undo() { if (pat.undo()) { changed(); repaint(); } }
 
         // a pattern edited somewhere else in the window (Springald's target): one undo step from begin to end
         void beginEdit() { before = pat.save(); }
@@ -311,11 +311,12 @@ namespace sk { namespace steps
         void dragMidi()
         {
             const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Audio Summoner"); dir.createDirectory(); const auto f = dir.getChildFile (proc.getName() + " pattern " + juce::String::charToString ((juce::juce_wchar) ('A' + pat.slot.load())) + ".mid");
-            const auto bytes = midiFile (pat, proc.hostBpm.load(), pat.voices > 0 && ! pat.tuned, midiMark, midiEdit); if (f.replaceWithData (bytes.data(), bytes.size())) juce::DragAndDropContainer::performExternalDragDropOfFiles ({ f.getFullPathName() }, false, this);
+            if (beforeMidi) beforeMidi();
+            const auto bytes = midiFile (pat, proc.hostBpm.load(), pat.voices > 0 && ! pat.tuned, midiMark, midiEdit, midiLead ? midiLead() : 0.0); if (f.replaceWithData (bytes.data(), bytes.size())) juce::DragAndDropContainer::performExternalDragDropOfFiles ({ f.getFullPathName() }, false, this);
         }
         void editMenu()
         {
-            juce::PopupMenu m, to, sl, of; m.addItem (1, "Undo", ! history.empty()); m.addSeparator();
+            juce::PopupMenu m, to, sl, of; m.addItem (1, "Undo", pat.canUndo()); m.addSeparator();
             m.addItem (2, "Fill every 2 steps"); m.addItem (3, "Fill every 4 steps"); m.addItem (4, "Fill every 8 steps"); m.addSeparator();
             m.addItem (5, "Shift left"); m.addItem (6, "Shift right"); m.addItem (7, "Vary the velocities"); m.addItem (8, "Reset the velocities"); if (pat.tuned && pat.voices <= 0) m.addItem (11, "Vary the notes");
             m.addItem (12, "Repeat the first 16 steps to 32", pat.length.load() <= 16); m.addSeparator();
@@ -355,7 +356,7 @@ namespace sk { namespace steps
                              [safe = juce::Component::SafePointer<Strip> (this), then] (int r) { if (r > 0 && safe != nullptr) then (r); });
         }
         bool t0Wheel() { const auto t = juce::Time::getMillisecondCounter(); if (t - lastRowWheel < 90) return true; lastRowWheel = t; return false; }   // (a touchpad sends many small turns)
-        void remember() { if (before != pat.save()) { history.push_back (before); if (history.size() > 60) history.erase (history.begin()); } }
+        void remember() { if (before != pat.save()) pat.remember (before); }
         void changed() { proc.updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true)); }   // (the project now has something to save)
 
         void timerCallback() override
@@ -372,7 +373,7 @@ mix (pat.length); mix (pat.rate); mix (pat.swing); mix (pat.note); mix (pat.with
 
         SkProcessorBase& proc; Pattern& pat;
         Drag drag = dNone; int dragCell = -1, downValue = 0, hover = -1, hoverStep = -1, sayStep = -1, hoverSlot = -1, sliders = 0, waited = 0; bool painting = true, dirty = false, blink = false;
-        juce::Point<float> lastPos; std::string before; std::vector<std::string> history; juce::int64 seen = 0; juce::uint32 lastWheel = 0, lastRowWheel = 0;
+        juce::Point<float> lastPos; std::string before; juce::int64 seen = 0; juce::uint32 lastWheel = 0, lastRowWheel = 0;
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Strip)
     };
 }}

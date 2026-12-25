@@ -13,6 +13,7 @@
 //  - The window reads the machine from Trace, without locks.
 
 #include <atomic>
+#include <bitset>
 #include <vector>
 #include "SkInstrument.h"
 #include "SkSpatial.h"
@@ -48,7 +49,7 @@ namespace clt
         int takes = 0, format = 0, lastNote = -1; bool snap = true; std::uint32_t seed = 0x9e3779b9u, count = 0;
 
         void prepare (double sr) { machine_.prepare (sr); yard.prepare (sr); hex.prepare (sr); smooth = 1.0 - std::exp (-1.0 / (0.008 * sr)); subC = 1.0 - std::exp (-kTau * 90.0 / sr); }
-        void reset() { machine_.reset(); yard.reset(); hex.reset(); sub1 = sub2 = 0.0; count = 0; snap = true; bend = keyTune = 0.0; lastNote = -1; thrown.clear(); }
+        void reset() { machine_.reset(); yard.reset(); hex.reset(); sub1 = sub2 = 0.0; count = 0; snap = true; bend = keyTune = 0.0; lastNote = -1; byHand.reset(); thrown.clear(); }
         void setOutput (int f, double send) { format = f; lfe = send; machine_.setWidth (f == 0 ? 1 : 2); }
         void setParams (const float* v, double bpm, double level = 1.0)
         {
@@ -62,6 +63,7 @@ namespace clt
         }
         void noteOn (int note, int velocity, bool other = false) { const auto k = padOf (note); keyTune = k.tune; lastNote = note; hit (other ? otherLid (k.how) : k.how, 1.0 - velSens * (1.0 - velocity / 127.0), false); }
         void noteOff (int note) { if (note == lastNote) { machine_.release(); lastNote = -1; } }
+        std::bitset<128> byHand;                                        // MIDI keys that are down: a step's end does not let them go
         bool sounding() const { return machine_.isAwake() || hex.ringing() || yard.energy > 1.0e-10; }
 
         // adds itself to o
@@ -184,9 +186,9 @@ namespace clt
             auto& c = core[channels ? std::clamp (channel - 1, 0, kRowsHere - 1) : 0];
             switch (type)
             {
-                case 1: if (d2 > 0) { wake (c); c.noteOn (d1, d2); break; } [[fallthrough]];
-                case 2: c.noteOff (d1); break;
-                case 3: for (auto& q : core) { q.machine_.release(); q.lastNote = -1; } break;
+                case 1: if (d2 > 0) { wake (c); c.byHand.set ((size_t) (d1 & 127)); c.noteOn (d1, d2); break; } [[fallthrough]];
+                case 2: c.byHand.reset ((size_t) (d1 & 127)); c.noteOff (d1); break;
+                case 3: for (auto& q : core) { q.machine_.release(); q.lastNote = -1; q.byHand.reset(); } break;
                 case 4: if (d1 == 1 || d1 == 4) { const double u = d1 == 1 ? d2 / 127.0 : 1.0 - d2 / 127.0; c.machine_.lidTo (-0.9 + u * (1.15 + 1.9 * c.live.gap)); } break;
                 case 5: c.bend = (d1 - 8192) / 8192.0 * 2.0; c.send(); break;
                 default: break;
@@ -200,7 +202,7 @@ namespace clt
                 case evRow: case evStrike: case evOff: if (nHands < 16) hands[nHands++] = { type, std::clamp ((int) a, 0, (int) asItIs), std::isfinite (b) ? std::clamp ((double) b, 0.02, 1.0) : 1.0, c > 0.5f }; if (type == evRow) awake[std::clamp ((int) a, 0, kRowsHere - 1)] = true; break;   // (played with the next sample: the block's settings come first)
                 case evLid:    if (std::isfinite (a)) m.lidTo (a); break;
                 case evLidGo:  m.letLidGo(); break;
-                case evPanic:  for (auto& q : core) { q.machine_.reset(); q.send(); q.yard.reset(); q.hex.reset(); } break;
+                case evPanic:  for (auto& q : core) { q.machine_.reset(); q.send(); q.yard.reset(); q.hex.reset(); q.byHand.reset(); } break;
                 default: break;
             }
         }
@@ -218,7 +220,7 @@ namespace clt
                 }
                 nHands = 0;
             }
-            player.tick (steps, [this] (const sk::steps::Hit& h) { auto& c = core[h.lane]; wake (c); c.noteOn (h.note, h.velocity, h.mark); }, [this] (int n) { for (auto& c : core) if (c.lastNote == n) c.noteOff (n); });
+            player.tick (steps, [this] (const sk::steps::Hit& h) { auto& c = core[h.lane]; wake (c); c.noteOn (h.note, h.velocity, h.mark); }, [this] (int n) { for (auto& c : core) if (c.lastNote == n && ! c.byHand[(size_t) (n & 127)]) c.noteOff (n); });
             double o[8] = { 0, 0, 0, 0, 0, 0, 0, 0 }; auto& m = core[f].machine_;
             for (int r = 0; r < kRowsHere; ++r)
             {

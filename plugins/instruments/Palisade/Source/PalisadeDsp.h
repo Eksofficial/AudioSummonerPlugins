@@ -88,7 +88,7 @@ namespace pal
                     if (d2 > 0)
                     {
                         const auto k = keyOf (d1); const double vel = 1.0 - velSens * (1.0 - d2 / 127.0);
-                        if (k.kind == keyStake) hit (k.stake, k.stroke, vel, false); else if (k.kind == keyLast) hit (last, k.stroke, vel, false); else if (k.kind == keyStone) drop (last, vel); else if (k.kind == keyCatch) stones.clear(); else if (k.kind == keyTune) tune (d1, vel);
+                        if (k.kind == keyStake) hit (k.stake, k.stroke, vel, false); else if (k.kind == keyLast) hit (last, k.stroke, vel, false); else if (k.kind == keyStone) drop (last, vel); else if (k.kind == keyStoneAt) drop (k.stake, vel); else if (k.kind == keyCatch) stones.clear(); else if (k.kind == keyTune) tune (d1, vel);
                     }
                     break;
                 case 3: stones.clear(); wheel = mod = chan = 0; for (auto& p : poly) p = 0; pressAll(); break;

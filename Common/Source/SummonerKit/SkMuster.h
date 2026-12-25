@@ -31,7 +31,8 @@ namespace sk { namespace muster
     constexpr int kMembers = 32, kGroups = 32, kOrders = 32, kShared = 4;
     enum Kind { kNoKind = 0, kKick, kHats, kBolt, kWall, kRow };
     enum Shared { sVolume = 0, sDrive, sYard, sWidth, sSwing };                         // what the shared dials move (the first four are parameters)
-    enum Order { oNone = 0, oSet, oMove, oCell, oLength, oRate, oSave, oLoad, oRoll, oBack, oSong };          // oSet, oMove: which, 0..1; oCell: cell, on; oSave, oLoad: a file's number
+    enum Order { oNone = 0, oSet, oMove, oCell, oLength, oRate, oSave, oLoad, oRoll, oBack, oSong, oMark, oWas };   // oSet, oMove: which, 0..1; oCell: cell, on; oSave, oLoad: a file's number
+                                                                                                                      // oMark: keep the steps for Undo; oWas: the order line as it was before a song (packLine)
 
     struct Command { std::atomic<std::uint32_t> ready; std::atomic<int> what, a; std::atomic<float> x; };
     struct Clock { std::atomic<std::uint32_t> turn; std::atomic<std::int64_t> sample; std::atomic<double> wall; std::atomic<int> block; };   // the start of its last block
@@ -64,6 +65,18 @@ namespace sk { namespace muster
         return nullptr;
     }
 
+    // the order line in two numbers, to hand to every machine before a song replaces it
+    inline void packLine (const Group& g, int& letters, int& shape)
+    {
+        std::uint32_t l = 0; for (int i = 0; i < kSections; ++i) l |= (std::uint32_t) (g.section[i].load() & 3) << (2 * i);
+        letters = (int) l; shape = std::clamp (g.ordered.load(), 0, 4) * 32 + std::clamp (g.sections.load(), 0, kSections);
+    }
+    inline void unpackLine (Group& g, int letters, int shape)
+    {
+        const auto l = (std::uint32_t) letters; for (int i = 0; i < kSections; ++i) g.section[i].store ((int) ((l >> (2 * i)) & 3u));
+        g.sections.store (std::clamp (shape % 32, 0, kSections)); g.ordered.store (std::clamp (shape / 32, 0, 4));
+    }
+
     //==============================================================================
     class Side
     {
@@ -82,14 +95,14 @@ namespace sk { namespace muster
             if (me == nullptr) return false;
             auto& m = *me; m.seen.store (ms); m.kind.store (kNoKind); m.group.store (groupId); m.in.store (1); m.lock.store (0); m.mute.store (0); m.solo.store (0); m.duck.store (0); m.duckMs.store (180); m.shake.store (0); m.roof.store (0);
             m.runs.store (0); m.step.store (-1); m.orders.store (0); for (auto& o : m.order) o.ready.store (0); m.struck.count.store (0); m.shut.count.store (0); m.clock.block.store (0); now.store (ms); m.track[0] = 0; setText (m, m.name, name); read = 0; sent = 0;
-            bus = &b; myKind = kind; group.store (groupOf (b, groupId)); m.kind.store (kind); live.store (true, std::memory_order_release); return true;
+            bus = &b; myKind = kind; group.store (groupOf (b, groupId)); forgetIfAlone(); m.kind.store (kind); live.store (true, std::memory_order_release); return true;
         }
-        void detach() { if (me != nullptr) { live.store (false); me->kind.store (kNoKind); me->group.store (0); me->id.store (0); } me = nullptr; bus = nullptr; group.store (nullptr); }
+        void detach() { if (me != nullptr) { live.store (false); forgetIfAlone(); me->kind.store (kNoKind); me->group.store (0); me->id.store (0); } me = nullptr; bus = nullptr; group.store (nullptr); }
         bool attached() const { return me != nullptr; }
         Group* line() const { return group.load(); }   // where the order line lives
         Member* self() const { return me; }
         Bus* table() const { return bus; }
-        void setGroup (std::uint64_t id) { if (me != nullptr && id != me->group.load()) { me->group.store (id); group.store (groupOf (*bus, id)); } }
+        void setGroup (std::uint64_t id) { if (me != nullptr && id != me->group.load()) { forgetIfAlone(); me->group.store (id); group.store (groupOf (*bus, id)); forgetIfAlone(); } }
         void setTrack (const char* t) { if (me != nullptr) setText (*me, me->track, t); }
         void heartbeat (std::int64_t ms) { if (me != nullptr) me->seen.store (ms); now.store (ms); }
         bool alive (const Member& m) const { return m.id.load() != 0 && m.kind.load() != kNoKind && now.load() - m.seen.load() < kGone; }
@@ -102,7 +115,7 @@ namespace sk { namespace muster
             if (me == nullptr) return;
             std::uint32_t h = 2166136261u; auto mix = [&h] (int v) { h = (h ^ (std::uint32_t) v) * 16777619u; }; const int now0 = p.slot.load(); mix (now0); mix (p.lanes()); mix (p.withHost.load());
             auto pageOf = [&] (int s) -> const steps::Page& { if (s == now0) return p; return p.kept[s]; };
-            for (int s = 0; s < steps::kSlots; ++s) { const auto& q = pageOf (s); mix (q.length.load()); mix (q.rate.load()); mix (q.swing.load()); for (int c = 0; c < p.lanes() * steps::kMax; ++c) mix (q.on[c] + 2 * q.mark[c] + 4 * q.velocity[c] + 1024 * q.repeats[c] + 32768 * q.chance[c]); }
+            for (int s = 0; s < steps::kSlots; ++s) { const auto& q = pageOf (s); mix (q.length.load()); mix (q.rate.load()); mix (q.swing.load()); for (int c = 0; c < p.lanes() * steps::kMax; ++c) mix (q.on[c] + 2 * q.mark[c] + 4 * q.velocity[c] + 1024 * q.repeats[c] + 32768 * q.chance[c] + 4194304 * q.slide[c]); }
             if (h == sent || p.slot.load() != now0) return;
             sent = h; me->version.fetch_add (1); for (int s = 0; s < steps::kSlots; ++s) me->page[s].copy (pageOf (s)); me->lanes.store (p.lanes()); me->markAlone.store (p.markAlone ? 1 : 0); me->withHost.store (p.withHost.load() ? 1 : 0);
             if (p.slot.load() != now0) sent = 0;                                         // (it changed over while it was copied: again next time)
@@ -257,6 +270,14 @@ namespace sk { namespace muster
             }
         };
 
+        // Nobody else is in this group (one that gave no sign of life for long counts as gone): what its last project agreed on is forgotten,
+        // the order line above all, so that the next project does not play by it
+        void forgetIfAlone()
+        {
+            auto* g = group.load(); if (g == nullptr || me == nullptr || bus == nullptr) return;
+            const auto mineIs = me->group.load(); for (const auto& o : bus->member) if (&o != me && o.id.load() != 0 && o.group.load() == mineIs && now.load() - o.seen.load() < 10 * kGone) return;
+            g->ordered.store (0); g->sections.store (0); for (auto& x : g->section) x.store (0); g->playing.store (0); g->slot.store (0); g->slotAt.store (-1.0);
+        }
         static void setText (Member& m, char* to, const char* s) { m.named.fetch_add (1); const std::size_t room = to == m.name ? sizeof m.name : sizeof m.track; std::strncpy (to, s == nullptr ? "" : s, room - 1); to[room - 1] = 0; m.named.fetch_add (1); }
 
         Bus* bus = nullptr; Member* me = nullptr; std::atomic<Group*> group { nullptr }; std::atomic<bool> live { false }; int myKind = 0; std::atomic<std::int64_t> now { 0 }; std::uint32_t read = 0, sent = 0;

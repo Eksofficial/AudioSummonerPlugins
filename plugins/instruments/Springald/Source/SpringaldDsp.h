@@ -45,7 +45,7 @@ namespace spr
             ease = 1.0 - std::exp (-kCtl / (0.008 * rate)); limC = std::pow (0.9997, 48000.0 / rate); subC = 1.0 - std::exp (-kTau * 90.0 / rate);
             reset();
         }
-        void reset() { machine.reset(); player.reset(); held.reset(); pedalled.reset(); nHeld = nHands = 0; pedal = false; env = sub1 = sub2 = 0.0; redHold = 1.0; count = 0; snap = true; bend = wheel = 0.0; hop = 0; thrown.clear(); yardBy = 0.0; }
+        void reset() { machine.reset(); player.reset(); held.reset(); pedalled.reset(); nHeld = nHands = 0; pedal = false; env = sub1 = sub2 = 0.0; redHold = 1.0; count = 0; snap = true; porta = false; bend = wheel = 0.0; hop = 0; thrown.clear(); yardBy = 0.0; }
         void regenerate (unsigned int s) { seed = s ? s : 0x9e3779b9u; count = 0; }
         void setOutput (sk::OutMode m, double lfeSend) { format = m == sk::OutMode::surround71 ? 2 : m == sk::OutMode::surround51 ? 1 : 0; lfe = std::clamp (lfeSend, 0.0, 1.0); }
         void setTransport (double b, double ppq, bool playing) { if (b > 1.0 && std::isfinite (b)) bpm = b; player.begin (steps, bpm, ppq, playing); }
@@ -76,11 +76,18 @@ namespace spr
         {
             switch (type)
             {
-                case 1: if (d2 > 0) { noteOn (d1, 1.0 - velSens * (1.0 - d2 / 127.0)); break; } [[fallthrough]];
+                case 1:
+                    if (d2 > 0)
+                    {   // portamento on (CC 65): a key over a held one slides to it, as a sliding step does
+                        if (porta && nHeld > 0 && keys[nHeld - 1] != d1 && machine.slideFrom (keys[nHeld - 1], d1)) { held.set ((size_t) d1); for (int q = 0; q < nHeld; ++q) if (keys[q] == d1) { drop (q); break; } if (nHeld < 16) keys[nHeld++] = d1; break; }
+                        noteOn (d1, 1.0 - velSens * (1.0 - d2 / 127.0)); break;
+                    }
+                    [[fallthrough]];
                 case 2: noteOff (d1); break;
                 case 3: allOff(); break;
                 case 4:
                     if (d1 == 1) wheel = d2 / 127.0;
+                    if (d1 == 65) porta = d2 >= 64;
                     if (d1 == 64) { const bool on = d2 >= 64; if (pedal && ! on) { pedal = false; for (int n = 0; n < 128; ++n) if (pedalled[(size_t) n]) { pedalled.reset ((size_t) n); if (! held[(size_t) n]) letGo (n); } } else pedal = on; }
                     break;
                 case 5: bend = (d1 - 8192) / 8192.0 * 2.0; break;
@@ -106,7 +113,7 @@ namespace spr
             {
                 const int was = stepNote; stepNote = h.note; if (h.slide && machine.slideFrom (was, h.note)) return;
                 noteOn (h.note, h.mark ? 1.0 : 1.0 - velSens * (1.0 - h.velocity / 127.0), h.step, h.mark);
-            }, [this] (int n) { noteOff (n); });
+            }, [this] (int n) { if (! held[(size_t) n]) noteOff (n); });      // (a key held by hand is not let go by a step)
             if (++hop >= kCtl) { hop = 0; control(); }
             double l = 0.0, r = 0.0, y[4] = { 0, 0, 0, 0 }; machine.process (now, l, r, y);
             for (int i = 0; i < machine.nEv; ++i) trace.add (machine.ev[i]);
@@ -175,12 +182,12 @@ namespace spr
         }
         void letGo (int note) { machine.release (note); }
         void drop (int q) { for (int r = q; r + 1 < nHeld; ++r) keys[r] = keys[r + 1]; --nHeld; }
-        void allOff() { machine.release(); held.reset(); pedalled.reset(); nHeld = 0; pedal = false; }
+        void allOff() { machine.release(); held.reset(); pedalled.reset(); nHeld = 0; pedal = porta = false; }
 
         mutable WaveSet ownSet[2]; mutable std::atomic<int> ownAt { -1 }; mutable std::string ownText; mutable std::mutex ownLock;
         Machine machine; Pars want, now; Trace trace; mutable sk::steps::Pattern steps; sk::steps::Player player; std::bitset<128> held, pedalled; int keys[16] {}, nHeld = 0, nHands = 0, stepNote = 36; float raw[kNumParams] {}; sk::scatter::Throw<kNumDials> thrown; double yardBy = 0.0;
         struct Hand { int note, step; double vel; }; Hand hands[16] {};
         double rate = 48000.0, bpm = 120.0, velSens = 0.8, tune = 0.0, bend = 0.0, wheel = 0.0, lfe = 0.3, tGain = 0.85, gGain = 0.85, ease = 0.04, limC = 0.9997, subC = 0.01, sub1 = 0.0, sub2 = 0.0, env = 0.0, redHold = 1.0;
-        int takes = 0, format = 0, hop = 0; bool snap = true, pedal = false; std::uint32_t seed = 0x9e3779b9u, count = 0;
+        int takes = 0, format = 0, hop = 0; bool snap = true, pedal = false, porta = false; std::uint32_t seed = 0x9e3779b9u, count = 0;
     };
 }

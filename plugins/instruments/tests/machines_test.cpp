@@ -1,4 +1,4 @@
-// What the five machines share (Deadfall, Caltrop, Springald, Testudo, Palisade), no JUCE: machines_test <part> (random, rows, slide, muster)
+// What the five machines share (Deadfall, Caltrop, Springald, Testudo, Palisade), no JUCE: machines_test <part> (random, rows, slide, muster, midi, held)
 //   I=plugins/instruments; g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I $I/Deadfall/Source -I $I/Caltrop/Source -I $I/Springald/Source -I $I/Testudo/Source -I $I/Palisade/Source $I/tests/machines_test.cpp -o /tmp/machines
 #include "DeadfallDsp.h"
 #include "CaltropDsp.h"
@@ -95,9 +95,109 @@ static void muster()
     }
 }
 
+// ---------- a pattern dragged out as MIDI, played back into the same machine
+struct Msg { long tick; int type, channel, d1, d2; };
+static std::vector<Msg> parse (const std::string& f)
+{
+    std::vector<Msg> out; size_t i = 22; long t = 0; auto byte = [&] { return (int) (unsigned char) f[i++]; };
+    while (i < f.size())
+    {
+        long d = 0; int b; do { b = byte(); d = (d << 7) | (b & 127); } while (b & 128); t += d; const int st = byte();
+        if (st == 0xff) { const int kind = byte(), n = byte(); i += (size_t) n; if (kind == 0x2f) break; continue; }
+        const int a = byte(), c = byte(); out.push_back ({ t, (st & 0xf0) == 0x90 && c > 0 ? 1 : (st & 0xf0) == 0xb0 ? 4 : 2, (st & 15) + 1, a, c });
+    }
+    return out;
+}
+// the file looped `loops` times at 120 to the quarter (25 samples a tick); hostOrder: note offs ahead of note ons on one tick, as a host sends them
+template <class D> static std::vector<float> playFile (Rig<D>& r, const std::string& file, int quarters, int loops, bool hostOrder = true)
+{
+    auto msgs = parse (file); const long len = quarters * 960L;
+    if (hostOrder) std::stable_sort (msgs.begin(), msgs.end(), [] (const Msg& a, const Msg& b) { auto rank = [] (const Msg& m) { return m.type == 4 ? 0 : m.type == 2 ? 1 : 2; }; return a.tick != b.tick ? a.tick < b.tick : rank (a) < rank (b); });
+    std::vector<float> o; double y[8]; size_t at = 0; long loop = 0; const long n = len * 25 * loops;
+    for (long i = 0; i < n; ++i)
+    {
+        if (i % 256 == 0) { r.d->setTransport (120, i / 24000.0, false); r.d->setParams (r.v.data()); }
+        while (at < msgs.size() && (loop * len + msgs[at].tick) * 25 <= i) { const auto& m = msgs[at]; r.d->midiEvent (m.type, m.channel, m.d1, m.d2); if (++at == msgs.size()) { at = 0; ++loop; } }
+        r.d->process (0, 0, y); for (double x : y) if (! std::isfinite (x)) r.bad = true; o.push_back ((float) (y[0] + y[1]));
+    }
+    return o;
+}
+static double differs (const std::vector<float>& a, const std::vector<float>& b, size_t from, size_t to)   // the difference against the signal, dB
+{
+    double d = 0, e = 1e-30; for (size_t i = from; i < to && i < a.size() && i < b.size(); ++i) { d += (a[i] - b[i]) * (double) (a[i] - b[i]); e += a[i] * (double) a[i]; } return 10 * std::log10 (d / e + 1e-30);
+}
+// how far b stands from a (ms, within 750 either way): where the loudness of the two lines up best
+static double lagMs (const std::vector<float>& a, const std::vector<float>& b, size_t from, size_t to)
+{
+    auto env = [&] (const std::vector<float>& s) { std::vector<double> e (s.size()); double v = 0; for (size_t i = 0; i < s.size(); ++i) { v += (std::abs ((double) s[i]) - v) * 0.01; e[i] = v; } return e; };
+    const auto x = env (a), y = env (b); double best = -1; long at = 0;
+    for (long d = -36000; d <= 36000; d += 24) { double p = 0, q = 0, r = 0; for (size_t i = from; i < to; ++i) { const double u = x[i], w = y[(size_t) ((long) i + d)]; p += u * w; q += u * u; r += w * w; } const double c = p / std::sqrt (q * r + 1e-30); if (c > best) { best = c; at = d; } }
+    return at / 48.0;
+}
+static void midiTest()
+{
+    constexpr size_t bar = 96000;   // 16 steps of a sixteenth at 120
+    {   // Palisade: a marked step drops the stones of its own stake
+        auto v = values (pal::kParams, pal::kNumParams); v[pal::pTakes] = 1; v[pal::pThrow] = 0; Rig<pal::Dsp> a (v), b (v), old (v);
+        auto set = [] (Pattern& p) { p.clear(); p.length = 16; p.rate = 3; p.on[Pattern::cell (0, 0)] = 1; p.on[Pattern::cell (5, 4)] = 1; p.mark[Pattern::cell (5, 4)] = 1; p.mark[Pattern::cell (6, 10)] = 1; };
+        set (a.pat()); const auto file = sk::steps::midiFile (a.pat(), 120, false, 46, pal::midiEdit); const auto plain = sk::steps::midiFile (a.pat(), 120, false, 46, [] (sk::steps::Hit& h) { h.note = pal::keyFor (h.lane, h.stroke); });
+        const auto x = a.play (2.0), y = playFile (b, file, 4, 1), z = playFile (old, plain, 4, 1);
+        check (differs (x, y, 0, bar) < -40, "Palisade: the MIDI file plays as the pattern, stones on their stakes (dB apart)", differs (x, y, 0, bar)); check (differs (x, z, 0, bar) > -20, "Palisade: (with key 46 alone it did not)", differs (x, z, 0, bar));
+    }
+    {   // Deadfall: a slide without Glide
+        auto v = values (dfl::kParams, dfl::kNumParams); v[dfl::pTakes] = 1; v[dfl::pDecay] = 2; v[dfl::pHammer] = 80; Rig<dfl::Dsp> a (v), b (v), old (v);
+        auto set = [] (Pattern& p) { p.clear(); p.length = 16; p.rate = 3; p.on[0] = p.on[2] = 1; p.row[2] = 4; p.slide[2] = 1; };
+        set (a.pat()); const auto file = sk::steps::midiFile (a.pat(), 120, false, -1, [] (sk::steps::Hit& h) { dfl::midiEdit (h, 0.0); }); const auto plain = sk::steps::midiFile (a.pat(), 120, false);
+        const auto x = a.play (1.0), y = playFile (b, file, 4, 1), z = playFile (old, plain, 4, 1);
+        check (differs (x, y, 0, 48000) < -40, "Deadfall: a slid step slides from the MIDI file too, with Glide at 0 (dB apart)", differs (x, y, 0, 48000)); check (differs (x, z, 0, 48000) > -20, "Deadfall: (without portamento it struck again)", differs (x, z, 0, 48000));
+    }
+    for (int sync : { 2, 3 })   // a falling weight: the file's notes start early, so that it lands on the step
+    {
+        auto v = values (dfl::kParams, dfl::kNumParams); v[dfl::pTakes] = 1; v[dfl::pVary] = 0; v[dfl::pDecay] = 0.4f; v[dfl::pLetGo] = 1; v[dfl::pFallSync] = (float) sync; v[dfl::pYard] = 0; v[dfl::pEcho] = 0;
+        Rig<dfl::Dsp> a (v), b (v), old (v); auto set = [] (Pattern& p) { p.clear(); p.length = 16; p.rate = 3; p.on[0] = p.on[8] = 1; };
+        set (a.pat()); const double lead = dfl::midiLead (v.data(), 120); const auto file = sk::steps::midiFile (a.pat(), 120, false, -1, [lead] (sk::steps::Hit& h) { dfl::midiEdit (h, lead); }, lead); const auto plain = sk::steps::midiFile (a.pat(), 120, false);
+        const auto x = a.play (8.0), y = playFile (b, file, 4, 4), z = playFile (old, plain, 4, 4);
+        const double off = lagMs (x, y, 2 * bar, 3 * bar + 48000), late = lagMs (x, z, 2 * bar, 3 * bar + 48000);
+        check (lead > 0 && std::abs (off) < 8, "Deadfall: a falling weight lands where the pattern lands it, lead " + std::to_string (lead) + " quarters (ms off)", off);
+        if (sync == 2) check (std::abs (late) > 40, "Deadfall: (without the lead it came late, ms)", late);   // (at two quarters late is one whole hit, which sounds the same)
+    }
+    {   // Springald: a slide without Glide
+        auto v = values (spr::kParams, spr::kNumParams); v[spr::pTakes] = 1; v[spr::pGlide] = 0; Rig<spr::Dsp> a (v), b (v), old (v);
+        auto set = [] (Pattern& p) { p.clear(); p.length = 16; p.rate = 3; p.on[0] = p.on[2] = 1; p.row[2] = 4; p.slide[2] = 1; };
+        set (a.pat()); const auto file = sk::steps::midiFile (a.pat(), 120, false, -1, spr::midiEdit); const auto plain = sk::steps::midiFile (a.pat(), 120, false);
+        const auto x = a.play (1.0), y = playFile (b, file, 4, 1), z = playFile (old, plain, 4, 1);
+        check (differs (x, y, 0, 48000) < -30, "Springald: a slid step slides from the MIDI file too, with Glide at 0 (dB apart)", differs (x, y, 0, 48000)); check (differs (x, z, 0, 48000) > differs (x, y, 0, 48000) + 10, "Springald: (without portamento it shot again)", differs (x, z, 0, 48000));
+    }
+    {   // Caltrop: the three rows, with "Channels play rows" on (the window switches it on as the file is dragged)
+        auto v = values (clt::kParams, clt::kNumParams); v[clt::pTakes] = 1; v[clt::pRowChannels] = 1; Rig<clt::Dsp> a (v), b (v); for (auto* r : { &a, &b }) { r->d->usePreset (1, 3); r->d->usePreset (2, 9); }
+        auto& p = a.pat(); p.clear(); p.length = 16; p.rate = 3; p.note = 42; p.on[Pattern::cell (0, 0)] = 1; p.on[Pattern::cell (1, 4)] = 1; p.on[Pattern::cell (2, 4)] = 1; p.on[Pattern::cell (2, 8)] = 1;
+        const auto file = sk::steps::midiFile (p, 120, true); int ons = 0, offs = 0; for (const auto& m : parse (file)) { ons += m.type == 1; offs += m.type == 2; }
+        const auto x = a.play (2.0), y = playFile (b, file, 4, 1);
+        check (ons == 4 && offs == 4, "Caltrop: every note of every row ends, two rows on one key too", offs); check (differs (x, y, 0, bar) < -30, "Caltrop: the MIDI file plays each row with its own sound (dB apart)", differs (x, y, 0, bar));
+    }
+}
+
+// a key held by hand is not let go when a step on the same note ends
+static void held()
+{
+    {
+        auto v = values (spr::kParams, spr::kNumParams); v[spr::pTakes] = 1; Rig<spr::Dsp> a (v), b (v);
+        for (auto* r : { &a, &b }) { auto& p = r->pat(); p.clear(); p.length = 16; p.rate = 3; p.on[4] = 1; p.note = 40; r->play (.01); r->d->midiEvent (1, 1, 40, 100); }
+        b.pat().on[4] = 0; const auto x = a.play (1.5), y = b.play (1.5); const double after = 10 * std::log10 ((energy (x, 48000 * 2, 48000 * 3) + 1e-30) / (energy (y, 48000 * 2, 48000 * 3) + 1e-30));
+        check (after > -6, "Springald: the key still sounds after the step on its note has ended (dB against no step)", after);
+    }
+    {
+        auto v = values (dfl::kParams, dfl::kNumParams); v[dfl::pTakes] = 1; v[dfl::pHold] = 80; v[dfl::pDecay] = 0.3f; Rig<dfl::Dsp> a (v), b (v);
+        for (auto* r : { &a, &b }) { auto& p = r->pat(); p.clear(); p.length = 16; p.rate = 3; p.on[4] = 1; p.note = 36; r->play (.01); }
+        b.pat().on[4] = 0; a.play (.55); b.play (.55); a.d->midiEvent (1, 1, 36, 100); b.d->midiEvent (1, 1, 36, 100); a.pat().on[5] = 1;
+        const auto x = a.play (1.0), y = b.play (1.0); const double after = 10 * std::log10 ((energy (x, 60000, 96000) + 1e-30) / (energy (y, 60000, 96000) + 1e-30));
+        check (after > -6, "Deadfall: a held key keeps its hold past a step's end (dB against no step)", after);
+    }
+}
+
 int main (int n, char** a)
 {
     const std::string p = n > 1 ? a[1] : "all"; const bool all = p == "all";
-    if (all || p == "random") randomTest(); if (all || p == "rows") rows(); if (all || p == "slide") slide(); if (all || p == "muster") muster();
+    if (all || p == "random") randomTest(); if (all || p == "rows") rows(); if (all || p == "slide") slide(); if (all || p == "muster") muster(); if (all || p == "midi") midiTest(); if (all || p == "held") held();
     std::printf ("%s: %d failed\n", p.c_str(), fails); return fails;
 }

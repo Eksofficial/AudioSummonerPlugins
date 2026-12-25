@@ -627,6 +627,12 @@ DeadfallEditor::DeadfallEditor (DeadfallProcessor& p)
     addAndMakeVisible (runes); runes.toBack();
 
     addAndMakeVisible (strip); strip.noteName = noteName;
+    // the pattern as MIDI: a falling weight's notes start as early as its fall, so that they land on their steps
+    {
+        auto lead = [this] { float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = typed.getParam (i); return midiLead (v, typed.hostBpm.load()); };
+        strip.midiLead = lead; strip.midiEdit = [lead] (sk::steps::Hit& h) { midiEdit (h, lead()); };
+        strip.midiTip = "With a falling weight its notes start early, so that they land on their steps: loop it.";
+    }
     strip.ownPattern = [this] { showOff (typed.engineForUi().pattern(), juce::jlimit (0, kNumPresets - 1, typed.getPresetIndex())); };
     for (int i = 0; i < kNumPresets; ++i) strip.patternNames.add (presets()[(size_t) i].name);
     strip.patternOf = [this] (int i) { showOff (typed.engineForUi().pattern(), i); };

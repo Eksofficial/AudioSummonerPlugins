@@ -52,5 +52,7 @@ namespace clt
     {
         using sk::roll::set;
         sk::songs::writeAll (p, s.part[1], false, s.swing); set (v, kParams, pTune, (float) sk::songs::bandOf (s).offset());
+        // the pad row 1 strikes is the song's preset's, not what was there before
+        for (int i = 0; i < kNumPresets; ++i) if (std::string (presets()[(std::size_t) i].name) == s.part[1].preset) { p.note.store (keyOf (presetExtra (i).pad)); p.keyChosen.store (true); }
     }
 }
