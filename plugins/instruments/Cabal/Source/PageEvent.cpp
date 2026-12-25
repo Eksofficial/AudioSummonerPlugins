@@ -7,6 +7,15 @@
 #include "PageEvent.h"
 #include "CabalColours.h"
 
+namespace cnc::ui {
+    std::unique_ptr<Page> makeEvent (Host& h)
+    {
+        auto u = std::make_unique<Page> (h);
+        u->addAndMakeVisible (std::make_unique<PageEvent> (h.p, h.v).release());
+        return u;
+    }
+}
+
 namespace cnc {
 
 PageEvent::PageEvent (CabalProcessor& proc, CabalView& view)
