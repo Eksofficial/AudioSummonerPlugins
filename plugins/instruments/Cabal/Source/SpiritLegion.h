@@ -1,6 +1,6 @@
 #pragma once
 
-// Cabal, Legion: 41 models in one menu; 40 from MIT-licensed code (Source/legion/, authors in legion/NOTICE.txt), Water rods our own (SpiritWaterRods.h). Plain C++, no JUCE.
+// Cabal, Legion: 48 models in one menu; 40 from MIT-licensed code (Source/legion/, authors in legion/NOTICE.txt), Water rods (SpiritWaterRods.h) and the Forged and Gurdy models (SpiritOrganic.h) our own. Plain C++, no JUCE.
 //
 // The models were made for 48 kHz and blocks of 12 samples, with constants worked out for both, so they always run that way here and a windowed sinc brings the result
 // to the host's rate: the same sound and the same tuning at every rate. At 48 kHz nothing is resampled. The sinc looks ahead, so there is no latency at the note's start.
@@ -17,6 +17,7 @@
 #include "legion/AllEngines.h"
 #include "legion/lpg.h"
 #include "SpiritWaterRods.h"
+#include "SpiritOrganic.h"
 #include <map>
 #include <mutex>
 #include <new>
@@ -63,7 +64,8 @@ namespace cnc
             legion::SwarmEngine, legion::SawCombEngine, legion::NoiseEngine, legion::ParticleEngine, legion::ParticleBurstEngine, legion::GlissonEngine, legion::GendyEngine, legion::StringEngine, legion::ModalEngine, legion::BrassEngine, \
             legion::MetalworkEngine, legion::ShakersEngine, legion::ScannedEngine, legion::StruckBellEngine, legion::BassDrumEngine, legion::SnareDrumEngine, legion::HiHatEngine, legion::CymbalEngine, legion::SkinsEngine, legion::CircuitZapsEngine, \
             legion::SpeechEngine, legion::GrainEngine, legion::VosimEngine, legion::VowelFofEngine, legion::PulsarEngine, legion::SixOpEngine, legion::PhaseDistortionEngine, legion::WaveTerrainEngine, legion::ChiptuneEngine, legion::BytebeatEngine, \
-            legion::ToyEngine, legion::LoopbackEngine, WaterRodsEngine
+            legion::ToyEngine, legion::LoopbackEngine, WaterRodsEngine, \
+            OrganicEngine<okBlow>, OrganicEngine<okSwing>, OrganicEngine<okHorns>, OrganicEngine<okIron>, OrganicEngine<okHurdy>, OrganicEngine<okShawm>, OrganicEngine<okLute>
         constexpr size_t kObject = (largest<CNC_LEGION_ALL>() + 63) & ~(size_t) 63, kBuffer = 32768;
 
         template <class T> legion::Engine* make (void* at) { return new (at) T(); }                  // T() clears every member first: the originals live in memory that starts as zeros
@@ -91,7 +93,7 @@ namespace cnc
 
         void prepare (double sampleRate, int) override
         {
-            sr = sampleRate > 1000 ? sampleRate : 48000; rates = lgn::Rates::get (sr); if (arena == nullptr) arena = std::make_unique<Arena>(); legion::fm::OwnPatches(); osc::tapsLast(); osc::twiddle();
+            sr = sampleRate > 1000 ? sampleRate : 48000; rates = lgn::Rates::get (sr); if (arena == nullptr) { arena = std::make_unique<Arena>(); arena->organic.reserve (kOrganicMemory); } legion::fm::OwnPatches(); osc::tapsLast(); osc::twiddle();
             life.prepare (sr); tap.sr = sr; start ({}, nullptr, 1);
         }
         void start (const NoteInfo& ni, const LayerData*, std::uint32_t seed) override
@@ -136,13 +138,13 @@ namespace cnc
         const char* fault() const { return arena->low ? "buffer" : nullptr; }     // for the tests
 
     private:
-        struct Arena { alignas (64) unsigned char object[lgn::kObject]; alignas (64) unsigned char buffer[lgn::kBuffer]; legion::Engine* engine = nullptr; bool low = false; };
+        struct Arena { alignas (64) unsigned char object[lgn::kObject]; alignas (64) unsigned char buffer[lgn::kBuffer]; fgd::Arena organic; legion::Engine* engine = nullptr; bool low = false; };   // organic: the delay memory of the Forged and Gurdy models
         std::unique_ptr<Arena> arena; std::shared_ptr<const lgn::Rates> rates; double sr = 48000; osc::Rng rng; osc::Wander drifter, wander; osc::Life life; osc::Tap tap; int skip = 0;
 
         void load (int m)
         {
             std::memset (arena->buffer, 0, sizeof arena->buffer); legion_util::BufferAllocator a; a.Init (arena->buffer, lgn::kBuffer); arena->engine = lgn::build<CNC_LEGION_ALL> (m, arena->object);
-            arena->engine->post_processing_settings.resting_twist = 0.5f; arena->engine->Init (&a); arena->low = a.free() < 1024; arena->engine->LoadUserData (nullptr); arena->engine->Reset(); model = m; hit = true; starting = 1; fade = 0; gain = -1; note = -1;
+            arena->engine->post_processing_settings.resting_twist = 0.5f; arena->engine->Init (&a); if (m >= kFirstOrganic) static_cast<OrganicBase*> (arena->engine)->memory = &arena->organic; arena->low = a.free() < 1024; arena->engine->LoadUserData (nullptr); arena->engine->Reset(); model = m; hit = true; starting = 1; fade = 0; gain = -1; note = -1;
         }
 
         // the ties, brought to 48 kHz: FM as how far the phase moves in each native sample, Excite by straight lines. Both arrive about half a millisecond late.

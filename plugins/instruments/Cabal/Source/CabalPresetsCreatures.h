@@ -490,16 +490,19 @@ set Drift 20, Analog 34, Voice spread 9
 R"(Banshee Rise
 A scream that climbs over a low drone until it splits with a blow. Use it sparingly.
 scream, horror, high, sharp
-main -7.8
-layer Scream: Choir / High / Hard / Wail / from A / to E, Count 2, Scatter 25, Tension 100, Air 35, Vibrato 40, Rate 7.5, mix 0, level 6.0, amp 0.05 1 100 0.25
-layer Split: Breath / Reed / Slurred / Overblow 1, Pressure 5, Growl 30, mix -5, level -7.6, octave 1, amp 0.1 1 100 0.2
-layer Edge: Legion / Landscape, Land 60, Radius 55, Offset 40, mix -8, level -3.5, octave 1, amp 0.15 1 100 0.25
-layer Air: Idol, Level 1 0, Noise 100, Colour 1.7, mix -8, level -9.7, amp 0.04 1 100 0.25
-layer Under: Idol, Shape 1 0.6, Level 1 90, Noise 15, Colour 0.2, octave -3, semitone 2, mix -9, level -10.6, amp 1.1 1 100 0.5, to effects
-layer Rend: Legion / Bass drum, Attack 55, Brightness 30, Decay 72, octave -2, velocity 80, mix -4, level -5.1, delay 1.1, starts at delay, amp 0.001 0.9 0 0.3, to direct
+main -4.4
+layer Scream: Choir / High / Hard / Wail / from A / to E, Count 2, Scatter 25, Tension 100, Air 35, Vibrato 40, Rate 7.5, mix 0, level 2.0, amp 0.05 1 100 0.25
+layer Split: Breath / Reed / Slurred / Overblow 1, Pressure 5, Growl 30, mix -5, level -7.1, octave 1, amp 0.1 1 100 0.2
+layer Edge: Legion / Landscape, Land 60, Radius 55, Offset 40, mix -8, level -5.8, octave 1, amp 0.15 1 100 0.25
+layer Air: Idol, Level 1 0, Noise 100, Colour 1.7, mix -8, level -8.8, amp 0.04 1 100 0.25
+layer Under: Idol, Shape 1 0.6, Level 1 90, Noise 15, Colour 0.2, octave -3, semitone 2, mix -9, level -12.5, amp 1.1 1 100 0.5, to effects
+layer Rend: Legion / Bass drum, Attack 55, Brightness 30, Decay 72, octave -2, velocity 80, mix -4, level -5.7, delay 1.1, starts at delay, amp 0.001 0.9 0 0.3, to direct
+layer Howl: Legion / Shawm, Brightness 65, Nasal 70, Breath 35, mix -8, level -8.2, octave 1, amp 0.2 1 100 0.3, pan -30
+layer Metal: Legion / Forged iron, Kind 10, Tone 65, Tension 85, mix -10, level 6.0, amp 0.05 1 100 0.5, pan 30
 tie Split > Scream vocode 65, bands 30, formant 1, unvoiced 10
 tie Scream > Edge fm 60, range 7
 tie Scream > Air vocode 80, bands 28
+tie Scream > Howl vocode 70, bands 28
 lfo 1: Sine, rate 9, rise 0.4
 random 1: rate 31, smooth 20
 route lfo 1 > Scream.fine 55, both
@@ -510,6 +513,7 @@ route lane 2 > Split.Growl to 100
 route lane 1 > f1.cutoff to 5200
 filter 1: OTA band-pass, cutoff 1500, reso 20, drive 6, mix 60
 fx Drive: Tube, amount 5, mix 60
+fx Compressor: threshold -22, ratio 4, attack 6, release 120, makeup 4
 fx Afterimage: fade 2, smear 50, focus -40, mix 25
 fx Reverb: Hall, size 50, decay 3.4, mix 26
 gesture 1.8: once, key C4, pitch 0:-9 0.25:0 0.6:5 0.8:9:0.3 0.88:7 1:-3, level 0:0 0.15:0.7 0.6:1 0.88:0.9 1:0, lane 1 0:0 0.6:0.8 1:1, lane 2 0:0 0.5:0.2 0.75:1 1:0.8

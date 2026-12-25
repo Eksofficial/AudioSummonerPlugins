@@ -1,10 +1,10 @@
 #pragma once
 
-// Cabal, Legion: the menu of its 41 models. Option 0 of the engine is the index here; the order is fixed for good once released.
+// Cabal, Legion: the menu of its 48 models. Option 0 of the engine is the index here; the order is fixed for good once released.
 
 namespace cnc
 {
-    constexpr int kModels = 41, kModelGroups = 7;
+    constexpr int kModels = 48, kModelGroups = 9, kFirstOrganic = 41;
     enum ModelFlag { mfOwnEnd = 1,        // it has its own envelope: every note, and every Strike, hits it again
                      mfDrone = 2,         // it sounds by itself, without a trigger
                      mfFm = 4,            // it takes tie FM inside, sample by sample
@@ -15,8 +15,8 @@ namespace cnc
                      mfOnePath = 128 };   // it sounds slightly different while FM comes in, so it always gets FM, of nothing when there is none
     struct LegionModel { const char* name; const char* dial[3]; int flags; float gain, auxGain, slope; };   // dial: what Colour, Timbre and Morph do in this model; slope: dB an octave, about C4
     struct LegionGroup { int first; const char* name; };
-    inline constexpr LegionGroup kModelGroup[kModelGroups] = { { 0, "Tonal" }, { 10, "Noise" }, { 15, "Physical" }, { 22, "Drums" }, { 28, "Voice" }, { 33, "Digital" }, { 40, "Physical" } };   // models added later follow at the end, under their group's name again
-    inline constexpr int modelGroup (int m) { return m >= 40 ? 2 : m >= 33 ? 5 : m >= 28 ? 4 : m >= 22 ? 3 : m >= 15 ? 2 : m >= 10 ? 1 : 0; }   // 0 Tonal .. 5 Digital
+    inline constexpr LegionGroup kModelGroup[kModelGroups] = { { 0, "Tonal" }, { 10, "Noise" }, { 15, "Physical" }, { 22, "Drums" }, { 28, "Voice" }, { 33, "Digital" }, { 40, "Physical" }, { 41, "Forged" }, { 45, "Gurdy" } };   // models added later follow at the end, under their group's name again
+    inline constexpr int modelGroup (int m) { return m >= 45 ? 8 : m >= 41 ? 7 : m >= 40 ? 2 : m >= 33 ? 5 : m >= 28 ? 4 : m >= 22 ? 3 : m >= 15 ? 2 : m >= 10 ? 1 : 0; }   // 0 Tonal .. 5 Digital, 7 Forged, 8 Gurdy (6 is Water rods' second "Physical" head)
 
     inline constexpr LegionModel kModel[kModels] = {
         { "Two shapes",     { "Detune",    "Square",     "Saw"       }, mfFm | mfPitched | mfOnePath, 0.294f, 0.292f, 0 },
@@ -66,6 +66,15 @@ namespace cnc
         { "Loopback",       { "Ratio",     "Depth",      "Delay"     }, mfFm | mfPitched, 0.282f, 0.857f, 0 },
 
         { "Water rods",     { "Water",      "Bow",       "Rods"      }, mfOwnEnd | mfExcite | mfFm | mfPitched, 0.26f, 0.26f, 0 },     // our own: SpiritWaterRods.h
+
+        // our own instruments' models (SpiritOrganic.h)
+        { "Forged blow",    { "Material",   "Size",       "Ring"      }, mfOwnEnd | mfOneOut, 0.06f, 0.06f, 0 },
+        { "Forged swing",   { "Weapon",     "Speed",      "Length"    }, mfOwnEnd | mfOneOut, 0.17f, 0.17f, 0 },
+        { "War horns",      { "Section",    "Blow",       "Growl"     }, mfOwnEnd, 0.55f, 0.55f, 0 },
+        { "Forged iron",    { "Kind",       "Tone",       "Tension"   }, mfOwnEnd, 0.5f, 0.5f, 0 },
+        { "Hurdy-gurdy",    { "Brightness", "Body",       "Buzz"      }, mfPitched | mfOneOut, 0.6f, 0.6f, 0 },
+        { "Shawm",          { "Brightness", "Nasal",      "Breath"    }, mfPitched | mfOneOut, 0.46f, 0.46f, 0 },
+        { "Old lute",       { "Tone",       "Body",       "Sustain"   }, mfOwnEnd | mfPitched | mfOneOut, 0.36f, 0.36f, 0 },
     };
     inline int modelIndex (float v) { return v > 0 ? v < kModels - 1 ? (int) (v + 0.5f) : kModels - 1 : 0; }
 }
