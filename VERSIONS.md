@@ -120,7 +120,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.1.1 |
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
-| | | Deadfall | 0.6.0 |
+| | | Deadfall | 0.7.0 |
 | | | Caltrop | 0.5.3 |
 | | | Springald | 0.4.2 |
 | | | Testudo | 0.4.2 |
@@ -135,6 +135,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Deadfall 0.7.0 (2026-12-25): pictures, two pages of dials
+- What hangs and what lies below open as picture panels. Two pages of ten dials, Sound and Detail; Voices, Glide, the landing time and catching sit on a line under the machine. The gear keeps output, takes, the view and random amounts.
+- Dials and controls that do nothing as things stand are greyed. The sound, presets and parameters are unchanged.
 
 ### Caltrop 0.5.3 (2026-12-25): rows 2 and 3, Cast lots and takes
 - Cast lots on row 2 or 3 can be taken back one step: right-click its tab, "Bring back the sound from before Cast lots" (while the window stays open).

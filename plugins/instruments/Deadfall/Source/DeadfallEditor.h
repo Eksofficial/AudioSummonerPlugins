@@ -3,6 +3,7 @@
 #include "DeadfallProcessor.h"
 #include "DeadfallRender.h"
 #include "DeadfallSprites.h"
+#include "DeadfallSources.h"
 #include "SkRender.h"
 #include "SkRite.h"
 #include "SkRitePick.h"
@@ -122,7 +123,7 @@ public:
     ~DeadfallEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
-    static constexpr int kHeight = 745, kStripY = 578;          // the usual window with a second row under the buttons, then the step sequencer
+    static constexpr int kHeight = 781, kStripY = 614;          // the usual window with a line of controls and two rows of buttons, then the step sequencer
     static int stepsOf (int param);
     void openFall() { if (letGo != nullptr) letGo->open(); }
     void openGrowl() { if (growl != nullptr) growl->open(); }
@@ -148,6 +149,16 @@ private:
         void mouseDrag (const juce::MouseEvent& e) override { if (e.getDistanceFromDragStart() >= 5) wasDragged = true; sk::rite::DragSet::mouseDrag (e); }
         void mouseUp (const juce::MouseEvent& e) override { sk::rite::DragSet::mouseUp (e); if (! wasDragged && ! e.mods.isPopupMenu() && onClick) onClick(); }
     };
+    // the two pages of dials, at the right of the line under the machine
+    struct Tabs : public juce::Component, public juce::SettableTooltipClient
+    {
+        explicit Tabs (DeadfallEditor& e) : ed (e) { setRepaintsOnMouseActivity (true); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+        void paint (juce::Graphics&) override;
+        void mouseUp (const juce::MouseEvent& e) override { ed.showPage (e.x * 2 / juce::jmax (1, getWidth())); }
+        juce::String getTooltip() override { return getMouseXYRelative().x * 2 < getWidth() ? juce::String ("The main dials.") : juce::String ("The finer dials: the blow and what it throws on the left, the finish on the right."); }
+        DeadfallEditor& ed;
+    };
+    void showPage (int);
     struct Out { std::mutex m; std::vector<juce::File> files; juce::StringArray written, kept; };
 
     void tick() override;
@@ -165,7 +176,9 @@ private:
     sk::steps::Strip strip; sk::muster::Door door;
     TakeChip chip;
     std::unique_ptr<sk::rite::Pick> hang, over, letGo, growl;
-    std::unique_ptr<sk::rite::Bar> fold, clip, cut;
+    std::unique_ptr<sk::rite::Bar> fold, clip, cut, glideBar, fallTime;
+    std::unique_ptr<sk::rite::Pick> voices, lands, caught;
+    std::unique_ptr<sk::rite::Sources> hangPictures, overPictures; Tabs tabs { *this }; int page = 0; std::array<sk::rite::Node*, 20> onPage {};
     sk::rite::RiteButton *cast = nullptr, *takesB = nullptr, *formatB = nullptr, *watchB = nullptr;
     std::shared_ptr<Out> out = std::make_shared<Out>();
     juce::uint64 renderedHash = 0; int renderNo = 0, presetSeen = -2;

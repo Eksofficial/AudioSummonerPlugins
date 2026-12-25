@@ -631,32 +631,39 @@ DeadfallEditor::DeadfallEditor (DeadfallProcessor& p)
     for (int i = 0; i < kNumPresets; ++i) strip.patternNames.add (presets()[(size_t) i].name);
     strip.patternOf = [this] (int i) { showOff (typed.engineForUi().pattern(), i); };
 
-    // ten dials round the machine, where the rites have theirs
-    auto place = [this] (int i, const char* label, float cx, float cy) { auto* d = node (i, label, 0.0f); d->setBounds (juce::roundToInt (cx) - 42, juce::roundToInt (cy) - 33, 84, 84); return d; };
-    place (pHammer, "Hammer", 94, 106); place (pDrop, "Drop", 57, 183); place (pSpring, "Spring", 43, 263); place (pDecay, "Decay", 43, 343);
-    auto* fl = place (pFloor, "Floor", 50, 423);
-    fl->labelFn = [this] { return juce::String (kOverNames[juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pOver)))]); };
-    place (pGrowl, "Growl", 466, 106); place (pHold, "Hold", 503, 183); place (pEcho, "Echo", 517, 263); place (pDrive, "Drive", 517, 343); place (pYard, "Yard", 510, 423);
+    // two pages of ten dials round the machine, where the rites have theirs
+    auto place = [this] (int side, int row, int i, const char* label) { static constexpr float x[2][5] = { { 94, 57, 43, 43, 50 }, { 466, 503, 517, 517, 510 } }, y[5] = { 106, 183, 263, 343, 423 }; auto* d = node (i, label, 0.0f); d->setBounds (juce::roundToInt (x[side][row]) - 42, juce::roundToInt (y[row]) - 33, 84, 84); return d; };
+    onPage = { place (0, 0, pHammer, "Hammer"), place (0, 1, pDrop, "Drop"), place (0, 2, pSpring, "Spring"), place (0, 3, pDecay, "Decay"), place (0, 4, pFloor, "Floor"),
+               place (1, 0, pGrowl, "Growl"), place (1, 1, pHold, "Hold"), place (1, 2, pEcho, "Echo"), place (1, 3, pDrive, "Drive"), place (1, 4, pYard, "Yard"),
+               place (0, 0, pHeft, "Heft"), place (0, 1, pSettle, "Settle"), place (0, 2, pClick, "Ring"), place (0, 3, pFrame, "Timber"), place (0, 4, pRubble, "Rubble"),
+               place (1, 0, pCoils, "Coils"), place (1, 1, pYardTime, "Yard length"), place (1, 2, pWidth, "Width"), place (1, 3, pVelocity, "Velocity"), place (1, 4, pTune, "Tune") };
+    onPage[4]->labelFn = [this] { return juce::String (kOverNames[juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pOver)))]); };
 
     auto pick = [this] (std::unique_ptr<sk::rite::Pick>& q, int i, const char* title) { q = std::make_unique<sk::rite::Pick> (typed, i, title); q->setTooltip (dfl::help (i)); addAndMakeVisible (*q); q->onPick = [this] { relabel(); stage.strikeAndLeave(); }; };
     pick (hang, pHang, "Hang"); pick (over, pOver, "Over"); pick (letGo, pLetGo, "Fall"); pick (growl, pGrowlKind, "Growl"); letGo->lit = true;
     over->onPick = [this] { if (typed.getParam (pFloor) < 30.0f && typed.getParam (pLetGo) < 0.5f) typed.setParamFromUi (pFloor, 74.0f); relabel(); stage.strikeAndLeave(); };
     growl->onPick = [this] { if (typed.getParam (pGrowl) < 30.0f) typed.setParamFromUi (pGrowl, 70.0f); relabel(); stage.strikeAndLeave(); };
     auto bar = [this] (std::unique_ptr<sk::rite::Bar>& q, int i, const char* title) { q = std::make_unique<sk::rite::Bar> (typed, i, title); q->setTooltip (dfl::help (i)); addAndMakeVisible (*q); q->onRelease = [this] { stage.strikeAndLeave(); }; };
+    pick (voices, pVoices, "Voices"); pick (lands, pFallSync, ""); lands->show = [] (int i) { return i == 0 ? juce::String ("Lands free") : "Lands " + juce::String (kFallNames[i]); };
+    caught = std::make_unique<sk::rite::Pick> (typed, "", juce::StringArray { "Left moving", "Caught first" }, [this] { return typed.getParam (pCatch) > 0.5f ? 1 : 0; }, [this] (int i) { typed.setParamFromUi (pCatch, (float) i); });
+    caught->setTooltip (dfl::help (pCatch)); addAndMakeVisible (*caught); caught->onPick = [this] { relabel(); stage.strikeAndLeave(); };
+    hangPictures = std::make_unique<sk::rite::Sources> ("What hangs", hangSources(), drawHang, [this] { return juce::roundToInt (typed.getParam (pHang)); }, [this] (int i) { hang->choose (i); });
+    overPictures = std::make_unique<sk::rite::Sources> ("What lies below", overSources(), drawOver, [this] { return juce::roundToInt (typed.getParam (pOver)); }, [this] (int i) { over->choose (i); });
+    hang->opener = [this] { overPictures->setVisible (false); hangPictures->toggle (*this, { 18, 56, W - 36, stageRect.getBottom() - 56 }); }; hang->picture = drawHang;
+    over->opener = [this] { hangPictures->setVisible (false); overPictures->toggle (*this, { 18, 56, W - 36, stageRect.getBottom() - 56 }); }; over->picture = drawOver;
     bar (fold, pFold, "Fold"); bar (clip, pClip, "Clip"); bar (cut, pLowCut, "Low cut"); cut->show = [] (float v) { return v < 15.5f ? juce::String ("Off") : skc::formatValue (kParams[pLowCut], v); };
+    bar (glideBar, pGlide, "Glide"); bar (fallTime, pFallTime, "Free time"); addAndMakeVisible (tabs);
     cast = button ("Cast lots", [this] { castLots(); }); cast->setTooltip ("A new machine: what hangs, what lies below, the magnets and the knobs, drawn by lot and kept musical. Undo brings the last one back.");
-    for (int i : { pHang, pOver, pLetGo, pGrowlKind, pFold, pClip, pLowCut }) claimMain (i);
+    for (int i : { pHang, pOver, pLetGo, pGrowlKind, pFold, pClip, pLowCut, pVoices, pFallSync, pFallTime, pGlide, pCatch }) claimMain (i);
 
-    for (int i : { pFallSync, pFallTime, pHeft, pSettle, pClick, pFrame, pRubble, pCoils, pYardTime, pWidth }) setting (i);
+    for (int i : { pTakes, pVary }) setting (i);
     takesB = settingButton ("", [this] { const int n = option ("renderTakes", 8); sk::rite::openList (*takesB, { "1 take", "4 takes", "8 takes", "16 takes" }, n == 1 ? 0 : n == 4 ? 1 : n == 8 ? 2 : 3, [this] (int i) { static const int k[4] = { 1, 4, 8, 16 }; setOption ("renderTakes", k[i & 3]); }); });
     formatB = settingButton ("", [this] { sk::rite::openList (*formatB, { "The track's own", "Stereo", "5.1", "7.1" }, option ("renderFormat", 0), [this] (int i) { setOption ("renderFormat", i); }); });
     watchB = settingButton ("", [this] { sk::rite::openList (*watchB, { "Strobe", "Slow" }, stage.slow ? 1 : 0, [this] (int i) { stage.slow = i == 1; setOption ("watchSlow", stage.slow ? 1 : 0); }); });
     takesB->setTooltip ("How many takes the chip renders: 1, 4, 8 or 16."); formatB->setTooltip ("What the takes are rendered in: the track's own format, stereo, 5.1 or 7.1.");
     watchB->setTooltip ("A kick swings too fast to see. Strobe shows real positions picked so the eye can follow; Slow replays the last hit at an eighth of its speed.");
     stage.slow = option ("watchSlow", 0) != 0;
-    settingsPage();
-    for (int i : { pVoices, pGlide, pVelocity, pTakes, pVary, pCatch, pTune, pVolume }) setting (i);
-    setting (p.lfeParam(), "LFE send"); outputSettings();
+    setting (pVolume); setting (p.lfeParam(), "LFE send"); outputSettings();
     settingsPage();
     for (int i = 0; i < kNumDials; ++i) { setting (pRandom + i); for (const auto& k : nodes) if (k->param() == kDials[i]) k->scatter = pRandom + i; }
     listChoices();
@@ -668,7 +675,7 @@ DeadfallEditor::DeadfallEditor (DeadfallProcessor& p)
     chip.onDragged = [o = out] (const std::vector<juce::File>& f) { std::lock_guard<std::mutex> g (o->m); for (auto& q : f) o->kept.addIfNotAlreadyThere (q.getFullPathName()); };
     chip.onClick = [this] { renderTakes(); };
     chip.setTooltip ("Click to render takes of this sound (how many and in what format is under the gear). Then drag this into your project. Right-click to save copies or open the folder.");
-    relabel(); resized();
+    relabel(); showPage (0); resized();
 }
 
 DeadfallEditor::~DeadfallEditor()
@@ -686,7 +693,9 @@ void DeadfallEditor::resized()
     stage.setBounds (DeadfallStage::kArea); runes.setBounds (getLocalBounds());
     if (cast != nullptr && cut != nullptr)
     {
-        auto at = [] (int i, int y, int h) { return juce::Rectangle<int> (18 + i * 133, y, 125, h); }; const int y1 = stageRect.getBottom() + 10, y2 = y1 + 41;
+        auto at = [] (int i, int y, int h) { return juce::Rectangle<int> (18 + i * 133, y, 125, h); }; const int y0 = stageRect.getBottom() + 8, y1 = y0 + 38, y2 = y1 + 41;
+        voices->setBounds (18, y0, 96, 31); glideBar->setBounds (118, y0, 84, 31); lands->setBounds (206, y0, 104, 31);
+        caught->setBounds (314, y0, 112, 31); fallTime->setBounds (314, y0, 112, 31); tabs.setBounds (430, y0, W - 18 - 430, 31);
         hang->setBounds (at (0, y1, 36)); over->setBounds (at (1, y1, 36)); letGo->setBounds (at (2, y1, 36)); cast->setBounds (at (3, y1, 36));
         growl->setBounds (at (0, y2, 28)); fold->setBounds (at (1, y2, 28)); clip->setBounds (at (2, y2, 28)); cut->setBounds (at (3, y2, 28));
     }
@@ -705,10 +714,37 @@ void DeadfallEditor::paint (juce::Graphics& g)
     sk::rite::tickRing (g, c, 235.7f, 72, 3.4f, P.line.withAlpha (0.7f), 0.0f, 6, 1.0f);
 }
 
+void DeadfallEditor::showPage (int to)
+{
+    page = juce::jlimit (0, 1, to); for (size_t i = 0; i < onPage.size(); ++i) if (onPage[i] != nullptr) onPage[i]->setVisible ((i < 10) == (page == 0));
+    tabs.repaint(); relabel();
+}
+
+void DeadfallEditor::Tabs::paint (juce::Graphics& g)
+{
+    const auto& P = sk::rite::pal(); const int over = isMouseOver() ? getMouseXYRelative().x * 2 / juce::jmax (1, getWidth()) : -1;
+    for (int i = 0; i < 2; ++i)
+    {
+        const bool on = ed.page == i; const auto r = juce::Rectangle<int> (i * getWidth() / 2, 0, getWidth() / 2, getHeight()).toFloat().reduced (1.0f);
+        g.setColour (on ? P.accent.withAlpha (0.18f) : P.bg.withAlpha (0.9f)); g.fillRoundedRectangle (r, 4.0f); g.setColour (on || over == i ? P.accent : P.line); g.drawRoundedRectangle (r, 4.0f, on ? 1.7f : 1.1f);
+        g.setColour (on || over == i ? P.ink : P.dim); g.setFont (sk::rite::cinzel (10.0f).withExtraKerningFactor (0.08f)); g.drawFittedText (i == 0 ? "SOUND" : "DETAIL", r.toNearestInt(), juce::Justification::centred, 1, 0.8f);
+    }
+}
+
 void DeadfallEditor::relabel()
 {
-    for (auto* q : { hang.get(), over.get(), letGo.get(), growl.get() }) if (q != nullptr) q->poll();
-    for (auto* q : { fold.get(), clip.get(), cut.get() }) if (q != nullptr) q->poll();
+    for (auto* q : { hang.get(), over.get(), letGo.get(), growl.get(), voices.get(), lands.get(), caught.get() }) if (q != nullptr) q->poll();
+    for (auto* q : { fold.get(), clip.get(), cut.get(), glideBar.get(), fallTime.get() }) if (q != nullptr) q->poll();
+    if (lands != nullptr && fallTime != nullptr && onPage[0] != nullptr)
+    {   // what does nothing as things stand is greyed (DeadfallMachine.h): a falling weight has no hammer and is always caught
+        const bool fall = typed.getParam (pLetGo) > 0.5f, floored = typed.getParam (pFloor) >= 2.0f || typed.getParam (pRandom + 4) > 0.0f;
+        lands->setEnabled (fall); caught->setVisible (! fall); fallTime->setVisible (fall); fallTime->setEnabled (typed.getParam (pFallSync) < 0.5f);
+        glideBar->setEnabled (typed.getParam (pVoices) < 0.5f);
+        auto grey = [] (sk::rite::Node* d, bool off, const char* why) { d->setAlpha (off ? 0.4f : 1.0f); const juce::String t = juce::String (dfl::help (d->param())) + (off ? why : ""); if (d->getTooltip() != t) d->setTooltip (t); };
+        grey (onPage[0],  fall, " Does nothing while the weight falls: there is no hammer."); grey (onPage[10], fall, " Does nothing while the weight falls: there is no hammer.");
+        grey (onPage[15], ! fall, " Does nothing while Fall is Off."); grey (onPage[14], ! fall && ! floored, " Does nothing until the weight can land: raise the floor or choose a Fall.");
+        grey (onPage[16], typed.getParam (pYard) < 0.5f && typed.getParam (pRandom + 9) <= 0.0f, " Does nothing while Yard is at 0.");
+    }
     static const char* const f[4] = { "Track", "Stereo", "5.1", "7.1" }; const int n = option ("renderTakes", 8);
     if (takesB != nullptr)  takesB->setButtonText ("Takes: " + juce::String (n));
     if (formatB != nullptr) formatB->setButtonText ("Files: " + juce::String (f[juce::jlimit (0, 3, option ("renderFormat", 0))]));
