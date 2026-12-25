@@ -56,8 +56,8 @@ set Bass 25, Sub tune 36, Drop 8, Length 3.5, Epic 40, Scale 7, Clip 0
 R"(Monk Under Stone
 One man, one note, and the room that has learned it. The wheel lets the overtones out.
 drone, voice, throat, ritual, deep
-main -2.0
-layer Monk: Choir / Bass / Soft / from O / to E, Count 2, Throat -5, Tension 80, Air 15, Scatter 6, Vibrato 6, mix 0, level -0.8, octave -1, amp 0.7 1 100 1.4, to f1
+main -1.6
+layer Monk: Choir / Bass / Soft / Chant / from O / to E, Count 2, Throat -5, Tension 80, Air 15, Scatter 6, Vibrato 6, mix 0, level -0.8, octave -1, amp 0.7 1 100 1.4, to f1
 layer Chest: Idol, Shape 1 2.3, Level 1 70, Tune 1 -0.05, Shape 2 2, Level 2 60, Tune 2 0.05, Width 1 30, Noise 5, Colour 0.8, Drift 10, mix -3, level -5.7, octave -2, drive 6, amp 0.9 1 100 1.6, to f1
 layer Overtone: Idol, Shape 1 0.1, Level 1 90, Drift 10, mix -8, level -16.5, octave 2, amp 2.2 1 100 1.2, to effects, pan 20
 layer Stone: Iron / Drum / Stone / Hand / Rings on, Hardness 20, Decay 3, Damping 30, Size -5, mix -4, level 2.0, octave -1, amp 1.2 1 100 2.5, to f2, pan -25

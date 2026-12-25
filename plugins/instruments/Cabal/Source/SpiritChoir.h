@@ -6,6 +6,8 @@
 // folds are open (Air). Throat: five formants per singer side by side, the first one as a low-pass so the fundamental stays, moved
 // up with the note when it would lie below it, as singers do. Each singer has their own pitch, vibrato, timing, throat and place.
 // All eight run side by side in plain loops of 8. The level is held from the sum over the harmonics.
+// Style: Sung; Chant, a low throat chant (every other closing of the folds is weaker and uneven, so a voice an octave under
+// comes in, with little vibrato); Wail, a desert wail (the note is scooped from below, turns up and back, wide vibrato).
 
 #include "SpiritRelic.h"
 
@@ -62,7 +64,7 @@ namespace cnc
             {
                 auto& s = one[k]; s = Singer(); s.late = k == 0 ? 0.0f : r.uni(); s.tune = (k == 0 ? 0.35f : 1.0f) * ((k & 1) ? 1.0f : -1.0f) * (0.35f + 0.65f * r.uni()); s.size = ((k + 1) & 2 ? 1.0f : -1.0f) * (0.3f + 0.7f * r.uni()) * (k == 0 ? 0.3f : 1.0f);
                 s.rate = 1 + 0.13f * r.bip(); s.deep = 1 + 0.3f * r.bip(); s.vib = r.uni(); s.wait = 0.15f + 0.25f * r.uni(); s.place = k == 0 ? 0.0f : ((k & 1) ? 1.0f : -1.0f) * (float) ((k + 1) / 2) / 4.0f; s.loud = 1 - 0.25f * r.uni() * (k > 0); s.con = 99;
-                phase[k] = r.next(); noise[k] = r.next(); incNow[k] = 0; gNow[k] = vNow[k] = nNow[k] = dNow[k] = 0; tilt[k] = hpf[k] = 0; pan[0][k] = pan[1][k] = 0; rnd[k] = r.next();
+                phase[k] = r.next(); noise[k] = r.next(); odd[k] = 0; rough[k] = 1; incNow[k] = 0; gNow[k] = vNow[k] = nNow[k] = dNow[k] = 0; tilt[k] = hpf[k] = 0; pan[0][k] = pan[1][k] = 0; rnd[k] = r.next();
             }
             std::memset (s1, 0, sizeof s1); std::memset (s2, 0, sizeof s2); std::memset (bs, 0, sizeof bs); std::memset (co, 0, sizeof co); std::memset (g, 0, sizeof g); bodyCalls = 0; bodyFresh[0] = bodyFresh[1] = true; dcX[0] = dcX[1] = dcY[0] = dcY[1] = 0; tiltK = -1; openNow = -1;
             end.start(); ear.reset();
@@ -80,9 +82,9 @@ namespace cnc
             if (b.strikeAt >= 0 && b.strikeAt < kBlock) { end.strike(); vel = spec::velGain (b.strikeVel > 0 ? b.strikeVel : info.velocity); const int kind = (int) (nextRnd (0) >> 30); for (int k = 0; k < kN; ++k) { auto& s = one[k]; s.con = -0.25f * s.late * std::clamp (b.dial[8], 0.0f, 150.0f) * 0.001f; s.kind = kind; s.hit = 0.4f + 0.6f * std::clamp (b.strikeVel, 0.0f, 1.0f); } }
             mouth (b, hz0);
             const float air = spec::pct (b.dial[4]), open = spec::pct (b.dial[2]) * (kOpen - 1.001f); if (openNow < 0) openNow = open;
-            float tense = spec::pct (b.dial[5]) + effort; const int stop = std::clamp ((int) std::lround (b.opt[4]), 0, 2);
+            float tense = spec::pct (b.dial[5]) + effort; const int stop = std::clamp ((int) std::lround (b.opt[4]), 0, 2), style = std::clamp ((int) std::lround (b.opt[5]), 0, 2); const bool chant = style == 1, wail = style == 2;
             if (! held) { endTime += dt; ending = std::min (1.0f, ending + (float) (dt / 0.4)); tense -= (stop == 0 ? 0.25f : 0.1f) * ending; if (stop == 0) end.released = true; } else ending = 0;
-            tense = std::clamp (tense, 0.0f, 1.0f); tiltHz = 650.0f * std::exp2 (4.6f * tense); const float tk = (float) (1 - std::exp (-spec::kTau * std::min (0.4 * sr, (double) tiltHz) / sr)); if (tiltK < 0) tiltK = tk;
+            tense = std::clamp (tense + (chant ? 0.14f : wail ? 0.1f : 0.0f), 0.0f, 1.0f); tiltHz = 650.0f * std::exp2 (4.6f * tense); const float tk = (float) (1 - std::exp (-spec::kTau * std::min (0.4 * sr, (double) tiltHz) / sr)); if (tiltK < 0) tiltK = tk;
             const float voiced = std::sqrt (1 - air * air * air), breathy = 0.018f * air + 0.14f * air * air * air;
 
             // ---- each singer: pitch, vibrato, coming in and stopping
@@ -94,7 +96,13 @@ namespace cnc
                 auto& s = one[k]; const float in = std::clamp (count - k, 0.0f, 1.0f); const float t = (float) time - s.late * timing;
                 s.stir = s.stir * wander + stir * ((float) (nextRnd (k) >> 8) / 8388608.0f - 1.0f); s.drift += (s.stir - s.drift) * (float) (dt / 0.03);
                 s.vib += rate * s.rate * (float) dt; if (s.vib >= 1) s.vib -= 1;
-                const float sway = std::clamp ((t - s.wait) / 0.45f, 0.0f, 1.0f), sine = std::sin ((float) spec::kTau * s.vib), cents = scatter * (s.tune - mean) + s.drift * (0.5f + 0.16f * scatter) + depth * s.deep * sway * sine - 2.5f * scatter * std::exp (-std::max (0.0f, t) / 0.05f);
+                const float sway = std::clamp ((t - s.wait) / 0.45f, 0.0f, 1.0f), sine = std::sin ((float) spec::kTau * s.vib); float cents = scatter * (s.tune - mean) + s.drift * (0.5f + 0.16f * scatter) + (chant ? 0.3f : 1.0f) * depth * s.deep * sway * sine - 2.5f * scatter * std::exp (-std::max (0.0f, t) / 0.05f);
+                if (wail)      // up into the note from below; then, now and again, a quick turn above it, and a vibrato that opens wide
+                {
+                    const float u = std::max (0.0f, t), turn = std::fmod (u * s.rate + 0.07f * (float) k, 0.85f);
+                    cents += -380.0f * std::exp (-u / 0.13f) + 45.0f * sway * sine;
+                    if (u > 0.45f && turn < 0.22f) cents += (turn < 0.11f ? 210.0f : -90.0f) * std::sin ((float) spec::kPi * std::fmod (turn, 0.11f) / 0.11f);
+                }
                 s.cents = cents; inc[k] = (float) std::min (2.0e9, hz0 * std::exp2 (cents / 1200.0) / sr * 4294967296.0);
                 // coming in
                 float voice = 0, breath = 0, hiss = 0;
@@ -106,7 +114,7 @@ namespace cnc
                 {
                     s.con += (float) dt; const float c = s.con; if (c >= 0) { const float shut = c < 0.028f ? 0.06f : std::min (1.0f, 0.06f + (c - 0.028f) / 0.025f); voice *= 1 - s.hit * (1 - shut); hiss += s.hit * (s.kind == 0 ? 0.55f : 0.9f) * std::exp (-c / (s.kind == 2 ? 0.02f : 0.009f)); breath += s.hit * (6.0f + 4 * (s.kind == 1)) * std::exp (-c / 0.018f) / (0.3f + 2 * air); }
                 }
-                amp[k] = in * s.loud * (1 + 0.05f * sway * std::min (1.0f, depth / 30.0f) * sine); vo[k] = voice * voiced; no[k] = breath * std::max (breathy, 0.006f * (onset == 2 || stop == 1 || s.con < 0.5f)); di[k] = hiss * 0.5f; power += amp[k] * amp[k]; any = any || voice > 1.0e-5f || no[k] > 1.0e-7f || di[k] > 1.0e-6f;
+                amp[k] = in * s.loud * (chant ? 1.25f : 1.0f) * (1 + 0.05f * sway * std::min (1.0f, depth / 30.0f) * sine); vo[k] = voice * voiced; no[k] = breath * std::max (breathy, 0.006f * (onset == 2 || stop == 1 || s.con < 0.5f)); di[k] = hiss * 0.5f; power += amp[k] * amp[k]; any = any || voice > 1.0e-5f || no[k] > 1.0e-7f || di[k] > 1.0e-6f;
                 s.level = amp[k] * voice; s.latems = 1000 * s.late * timing;
             }
             level (count, hz0, openNow, voiced, breathy, (float) power);
@@ -129,9 +137,15 @@ namespace cnc
                 for (int h = 0; h < lanes; h += 4)
                 {
                     const V4 in = V4::at (incNow + h) + V4::at (dI + h); in.to (incNow + h);
-                    const U4 now = U4::at (phase + h) + U4::whole (least (in * V4::all (rt), V4::all (2.0e9f))); now.to (phase + h); const U4 p = now + U4::all (off);
+                    std::uint32_t was[4]; std::memcpy (was, phase + h, sizeof was); const U4 now = U4::at (phase + h) + U4::whole (least (in * V4::all (rt), V4::all (2.0e9f))); now.to (phase + h); const U4 p = now + U4::all (off);
                     std::uint32_t at[4]; p.down<21>().to (at); float a0[4], a1[4], b0[4], b1[4]; for (int q = 0; q < 4; ++q) { const auto i = at[q]; a0[q] = A[i]; a1[q] = A[i + 1]; b0[q] = B[i]; b1[q] = B[i + 1]; }
-                    const V4 fr = (p & U4::all (0x1fffffu)).real() * V4::all (1.0f / 2097152.0f), a = V4::at (a0) + (V4::at (a1) - V4::at (a0)) * fr, c = V4::at (b0) + (V4::at (b1) - V4::at (b0)) * fr, src = a + (c - a) * V4::all (ow), ph = p.down<8>().real() * V4::all (1.0f / 16777216.0f);
+                    const V4 fr = (p & U4::all (0x1fffffu)).real() * V4::all (1.0f / 2097152.0f), a = V4::at (a0) + (V4::at (a1) - V4::at (a0)) * fr, c = V4::at (b0) + (V4::at (b1) - V4::at (b0)) * fr, ph = p.down<8>().real() * V4::all (1.0f / 16777216.0f);
+                    V4 src = a + (c - a) * V4::all (ow);
+                    if (chant)      // the folds' cycles come in pairs, a strong one and a weak, uneven one; they change hands in the closed part
+                    {
+                        float give[4]; for (int q = 0; q < 4; ++q) { if (phase[h + q] < was[q]) { odd[h + q] ^= 1u; rough[h + q] = 0.86f + 0.28f * (float) (nextRnd (h + q) >> 8) / 16777216.0f; } give[q] = (odd[h + q] != 0 ? 0.36f : 1.0f) * rough[h + q]; }
+                        src = src * V4::at (give);
+                    }
                     U4 v = U4::at (noise + h); v.step(); v.to (noise + h); const V4 white = v.real() * sh;
                     V4 t = V4::at (tilt + h); t = t + (src - t) * tk4; t.to (tilt + h);
                     const V4 vn = V4::at (vNow + h) + V4::at (dV + h), nn = V4::at (nNow + h) + V4::at (dN + h), dn = V4::at (dNow + h) + V4::at (dD + h); vn.to (vNow + h); nn.to (nNow + h); dn.to (dNow + h);
@@ -270,7 +284,7 @@ namespace cnc
         }
 
         double sr = 48000, dt = 0.00067, time = 0, endTime = 0; const choir::Glottis* glot = nullptr; NoteInfo info; spec::Ending end; spec::Ear ear; Singer one[kN];
-        std::uint32_t phase[kN] = {}, noise[kN] = {}; std::uint32_t rnd[kN] = {}; float incNow[kN] = {}, vNow[kN] = {}, nNow[kN] = {}, dNow[kN] = {}, gNow[kN] = {}, tilt[kN] = {}, hpf[kN] = {}, pan[2][kN] = {};
+        std::uint32_t phase[kN] = {}, noise[kN] = {}, odd[kN] = {}; float rough[kN] = {}; std::uint32_t rnd[kN] = {}; float incNow[kN] = {}, vNow[kN] = {}, nNow[kN] = {}, dNow[kN] = {}, gNow[kN] = {}, tilt[kN] = {}, hpf[kN] = {}, pan[2][kN] = {};
         float s1[kF][kN] = {}, s2[kF][kN] = {}, co[kF][3][kN] = {}, g[kF][kN] = {}, target[kF][4][kN] = {}; float lh[kF] = {}, nowHz[kF] = { 500, 1450, 2500, 3400, 4500 }, nowDb[kF] = {}, nowBw[kF] = { 80, 90, 120, 130, 140 }, bs[2][kF][2] = {}, bco[2][kF][4] = {}, dcX[2] = {}, dcY[2] = {};
         float vel = 1, velNow = 1, effort = 0, hz = 261, vowel = 0, sizeNow = 1, norm = -1, normTo = 1, tiltHz = 3000, tiltK = -1, openNow = -1, ending = 0, fmLast = 0, exNow = 0.3f; int normWait = 0, bodyCalls = 0; bool fresh = true, held = true, bodyFresh[2] = { true, true };
     };

@@ -453,10 +453,10 @@ set Drift 9, Voice spread 14
 R"(Choir Slam
 A wall of voices cut by a war drum and left in the vault. Try fifths, and Vowel by hand.
 voices, dark, ritual, tonal
-main -3.1
+main -2.6
 layer Drum: Iron / Drum / Skin / Mallet, Hardness 60, Contact 2, Decay 1, Size -9, Noise 25, velocity 80, mix -1, level 6.0, amp 0 1 0 0.5
 layer Punch: Legion / Bass drum, Attack 55, Brightness 35, Decay 62, octave -2, velocity 80, mix 0, level -0.6, amp 0.001 0.6 0 0.1, to direct
-layer Men: Choir / Bass / Hard / from A / to U, Count 8, Scatter 26, Timing 15, Tension 85, octave -1, mix -2, level 5.3, amp 0.002 1.4 0 0.6, to f1
+layer Men: Choir / Bass / Hard / Chant / from A / to U, Count 8, Scatter 26, Timing 15, Tension 85, octave -1, mix -2, level 5.3, amp 0.002 1.4 0 0.6, to f1
 layer Women: Choir / Alto / Hard / from E / to A, Count 5, Scatter 18, Air 45, Timing 10, mix -7, level 2.2, amp 0.002 1.0 0 0.5, to f1
 layer Breath: Legion / Snare drum, Noise 95, Shell 55, Decay 60, mix -12, level -11.1, amp 0 0.4 0 0.2
 layer Ghost: Choir / High / Breath / from O / to U, Count 4, Air 80, Glide 700, mix -13, level -12.7, delay 0.5, starts at delay, amp 0.4 1.8 0 0.8, to effects

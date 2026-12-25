@@ -491,7 +491,7 @@ R"(Banshee Rise
 A scream that climbs over a low drone until it splits with a blow. Use it sparingly.
 scream, horror, high, sharp
 main -7.8
-layer Scream: Choir / High / Hard / from A / to E, Count 2, Scatter 25, Tension 100, Air 35, Vibrato 40, Rate 7.5, mix 0, level 6.0, amp 0.05 1 100 0.25
+layer Scream: Choir / High / Hard / Wail / from A / to E, Count 2, Scatter 25, Tension 100, Air 35, Vibrato 40, Rate 7.5, mix 0, level 6.0, amp 0.05 1 100 0.25
 layer Split: Breath / Reed / Slurred / Overblow 1, Pressure 5, Growl 30, mix -5, level -7.6, octave 1, amp 0.1 1 100 0.2
 layer Edge: Legion / Landscape, Land 60, Radius 55, Offset 40, mix -8, level -3.5, octave 1, amp 0.15 1 100 0.25
 layer Air: Idol, Level 1 0, Noise 100, Colour 1.7, mix -8, level -9.7, amp 0.04 1 100 0.25

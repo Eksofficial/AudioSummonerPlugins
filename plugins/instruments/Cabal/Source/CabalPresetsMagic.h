@@ -200,7 +200,7 @@ Five strokes of chalk, a name said backwards, and the floor booms and answers in
 ritual, summon, dark, chant, arrival
 main -1.0
 layer Chalk: Strings / Bowed / Gut, Speed 40, Force 25, Rosin 100, Body mix 10, Stiffness 40, mix -4, level -7.3, octave 1, amp 0.06 0.3 0 0.1, loop, to effects, pan -60
-layer Chant: Choir / Bass / Soft / from O / to E, Count 5, Throat -5, Tension 65, Scatter 16, mix -4, level -14.4, octave -1, amp 0.5 1 100 0.5
+layer Chant: Choir / Bass / Soft / Chant / from O / to E, Count 5, Throat -5, Tension 65, Scatter 16, mix -4, level -14.4, octave -1, amp 0.5 1 100 0.5
 layer Name: Choir / Tenor / Breath / from E / to U, Count 1, Air 100, Glide 200, mix -2, level -4.6, delay 0.9, amp 0.5 0.03 0 0.05, curve -60, to effects, pan 30
 layer Floor: Iron / Drum / Skin / Hammer / Rings on, Hardness 45, Decay 2.4, Size -16, Damping 25, mix 2, level 2.0, octave -1, delay 1.86, amp 0.001 1 100 1.6, to effects
 layer Arrival: Breath / Lips / Overblow 0, Pressure 3.5, Growl 90, Bell 300, Hiss 30, mix -1, level -1.6, octave -2, delay 1.9, amp 0.06 1.1 30 1.2
