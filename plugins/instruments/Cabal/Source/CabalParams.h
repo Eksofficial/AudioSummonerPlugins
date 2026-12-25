@@ -45,7 +45,7 @@ namespace cnc
         { {"Start",0,100,0,"%",0,1},{"End",0,100,100,"%",0,1},{"Speed",-400,400,100,"%",0,0},{"Loop begin",0,100,0,"%",0,1},{"Loop length",0,100,0,"%",0,1},{"Crossfade",0,2000,20,"ms",150,0},
           {"Velocity",0,100,50,"%",0,0},{"Low cut",20,2000,20,"Hz",150,0},{"High cut",200,20000,20000,"Hz",2000,0},{"Grit",0,100,0,"%",0,0},{"Stretch",0,800,0,"%",100,0},{"Release",0,10,10,"s",1,2} },
         { {"Colour",0,100,50,"%",0,0},{"Timbre",0,100,50,"%",0,0},{"Morph",0,100,50,"%",0,0},{"Blend",0,100,0,"%",0,0},{"Drift",0,50,0,"ct",10,1},{"Tone",-12,12,0,"dB",0,1},
-          {"Decay",0.02f,20,20,"s",1.5f,2},{"Strike",0,100,50,"%",0,0},{"Grit",0,100,0,"%",0,0},{"Spread",0,100,0,"%",0,0},{"Low cut",10,2000,10,"Hz",150,0},{"High cut",200,20000,20000,"Hz",2000,0} },
+          {"Decay",0.02f,20,20,"s",1.5f,2},{"Strike",0,100,80,"%",0,0},{"Grit",0,100,0,"%",0,0},{"Spread",0,100,0,"%",0,0},{"Low cut",10,2000,10,"Hz",150,0},{"High cut",200,20000,20000,"Hz",2000,0} },
     };
     // Breath: the last tab by kind (option 1). Same slots, other words and ranges.
     inline const char* const kBreathTab[3] = { "Reed", "Lips", "Jet" };
@@ -115,7 +115,7 @@ namespace cnc
     constexpr int tieP (int t, int p) { return pTies + t * kTieP + p; }
 
     // ---- soft controls
-    enum LayerS { sEngine, sOpt, sDelay = sOpt + kOpts, sHold, sCurve, sVel, sAmpSync, sAmpLoop, sToF1, sToF2, sToFx, sToDir, sRoot, sStartRand, sKeyLo, sKeyHi, sVelLo, sVelHi, sAzimuth, sDistance, sWidth, sLfe, sRouteNotes, kLayerS };
+    enum LayerS { sEngine, sOpt, sDelay = sOpt + kOpts, sHold, sCurve, sVel, sAmpSync, sAmpLoop, sToF1, sToF2, sToFx, sToDir, sRoot, sStartRand, sKeyLo, sKeyHi, sVelLo, sVelHi, sAzimuth, sDistance, sWidth, sLfe, sRouteNotes, sFromDelay, kLayerS };
     enum FilterS { gOn, gType, kFilterS };
     enum LfoS { hShape, hSync, hFeel, hPhase, hRise, hDelay, hSmooth, hMode, hPerVoice, kLfoS };
     enum RndS { rRate, rSpread, rSmooth, rBias, rSeed, rSteps, rSync, kRndS };
@@ -128,7 +128,8 @@ namespace cnc
                   uChordOn, uKey, uMode, uChord, uVoicing, uStrum, uStrumDir, uChordSpread, uTilt, uHuman,
                   uArpOn, uStepOn, uArpOrder, uArpRate, uArpFeel, uArpSteps, uArpOct, uArpGate, uArpSwing, uArpRepeat, uLatch, uRetrig, uTempoOwn, uTempo, uPattern, uChainOn, uNextBar,
                   uNotesTo, uStutOn, uStutKey, uStutGrid, uStutBars, uStutNext, uStutAlways, uStutTone, uStutFade, uStutStop, uStutMix,
-                  uFollowPad, uFarDull, uSaveLink, uAnalog, uWeight, uRoom, uWidth, kGlobal };
+                  uFollowPad, uFarDull, uSaveLink, uAnalog, uWeight, uRoom, uWidth,
+                  uEpic, uBass, uSub, uSubTune, uSubDrop, uSubDecay, uPunch, uTail, uTailTime, uClip, kGlobal };      // the last ten: CabalEpic.h
 
     constexpr int sLayers = kNumParams;
     constexpr int sFilters = sLayers + kLayers * kLayerS;

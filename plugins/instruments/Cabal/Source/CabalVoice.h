@@ -248,7 +248,7 @@ namespace cnc
             float dial[kDials] {}, unit[kDials] {}, seen[kDials] {}; int seenKind = 0; bool snap = true;
             float semis = 60, hz = 261.63f, hzOf = -1, ratio[8] {}, uL[8] {}, uR[8] {};
             float gl = 0, gr = 0, muteG = 1, route[4] {}, pad = 1, padSm = 1; bool gainSnap = true;
-            float level = 0, wave[96] {}; int waveAt = 0; int quiet = 0;
+            float level = 0, wave[96] {}; int waveAt = 0; int quiet = 0; int wait = 0;                 // blocks until a layer that starts at its delay begins (0: it has begun)
             alignas (32) float pre[2][kBlock] {}, post[2][kBlock] {}, filt[2][kBlock] {};
             bool live = false;                          // the three buffers hold sound
         };
@@ -309,7 +309,7 @@ namespace cnc
                 const int v = (int) (velocity * 127 + 0.5f);
                 y.on = ((layers >> l) & 1) && (int) (t.get (layerS (l, sEngine)) + 0.5f) < kEngines && n >= (int) t.get (layerS (l, sKeyLo)) && n <= (int) t.get (layerS (l, sKeyHi))
                        && v >= (int) t.get (layerS (l, sVelLo)) && v <= (int) t.get (layerS (l, sVelHi));
-                y.frozen = false; y.swap = 1; y.swapStep = 0; y.snap = y.gainSnap = true; y.level = 0; y.quiet = 0; y.hzOf = -1; y.waveAt = 0;
+                y.wait = 0; y.frozen = false; y.swap = 1; y.swapStep = 0; y.snap = y.gainSnap = true; y.level = 0; y.quiet = 0; y.hzOf = -1; y.waveAt = 0;
                 clearLayer (y); y.amp.reset(); y.drive.reset(); for (auto& w : y.wave) w = 0;
                 if (y.on && lit == 0) lit = l + 1;
             }
@@ -433,8 +433,12 @@ namespace cnc
             {
                 for (int l = 0; l < kLayers; ++l) if (layer[(size_t) l].on)
                 {
+                    auto& y = layer[(size_t) l]; const EnvSet e = ampEnvSet (v, l, st, s.bpm);
+                    const int blocks = st.get (layerS (l, sFromDelay)) > 0.5f ? (int) std::lround (e.delay * s.sr / kBlock) : 0;
+                    y.wait = blocks > 0 ? blocks + 1 : 0;       // counted down once before the first block is made
+                    if (y.wait > 0) continue;
                     startLayer (s, l, (int) (st.get (layerS (l, sEngine)) + 0.5f));
-                    layer[(size_t) l].amp.set (ampEnvSet (v, l, st, s.bpm)); layer[(size_t) l].amp.start (vel, false);
+                    y.amp.set (e); y.amp.start (vel, false);
                 }
             }
             if (relPending) { relPending = false; mod.release(); for (auto& y : layer) if (y.on) { y.amp.release(); for (int u = 0; u < y.nUni; ++u) y.sp[u]->release(); } }
@@ -482,6 +486,14 @@ namespace cnc
                 const int l = sch.order[(size_t) o]; auto& y = layer[(size_t) l];
                 if (! y.on) continue;
                 alive = true;
+                if (y.wait > 0)      // it has not begun: no engine, no envelope. The key let go first: it never does
+                {
+                    if (! held) { y.wait = 0; y.on = false; continue; }
+                    if (--y.wait > 0) { y.level = 0; continue; }
+                    startLayer (s, l, (int) (st.get (layerS (l, sEngine)) + 0.5f));
+                    EnvSet e = ampEnvSet (v, l, st, s.bpm); e.delay = 0; y.amp.set (e); y.amp.start (vel, false);
+                    y.snap = y.gainSnap = true;
+                }
                 const int hitAt = ghost ? -1 : s.fly->strikeAt (l, at); if (hitAt >= 0) { pushed[l] = true; y.frozen = false; }     // the flight's nearest moment
                 const bool audible = ! s.mute[(size_t) l] || y.muteG > 0;
                 // ---- an engine that changed
@@ -494,7 +506,7 @@ namespace cnc
                 else if (y.swapStep < 0) y.swapStep = 1;
                 const float sw0 = y.swap; if (y.swapStep < 0) y.swap = std::max (0.0f, y.swap - s.fadeStep); else if (y.swapStep > 0) { y.swap = std::min (1.0f, y.swap + 0.25f); if (y.swap >= 1) y.swapStep = 0; }
 
-                { EnvSet e = ampEnvSet (v, l, st, s.bpm); if (ana.amt > 0) { e.attack *= ana.timeA; e.decay *= ana.timeD; e.release *= ana.timeR; } y.amp.set (e); }
+                { EnvSet e = ampEnvSet (v, l, st, s.bpm); if (st.get (layerS (l, sFromDelay)) > 0.5f) e.delay = 0; if (ana.amt > 0) { e.attack *= ana.timeA; e.decay *= ana.timeD; e.release *= ana.timeR; } y.amp.set (e); }
                 alignas (32) float env[kBlock]; y.amp.render (env, kBlock);
                 if (ana.amt > 0) { const float to = ana.gain[l], from = anaGainWas[l] > 0 ? anaGainWas[l] : to; anaGainWas[l] = to; for (int i = 0; i < kBlock; ++i) env[i] *= from + (to - from) * (float) (i + 1) / kBlock; }
                 else anaGainWas[l] = 0;

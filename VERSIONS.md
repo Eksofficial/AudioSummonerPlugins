@@ -112,8 +112,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.2.0 |
-| | | CabalFX | 1.2.0 |
+| | | Cabal | 1.3.0 |
+| | | CabalFX | 1.3.0 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
 | | | Effigy | 0.3.1 |
@@ -193,6 +193,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - What is struck is chosen from pictures in groups. The source's dials take the names and units they have on it (an FM's Ratio, a noise's Cutoff in Hz).
 - A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
 - The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
+
+### Cabal 1.3.0 and Cabal FX 1.3.0 (2026-12-25): bigger sound, one-screen CUE page, a composer
+- Sound: a new stage with Sub (a pitched boom), Punch, Tail and Clip, under two dials, Epic and Bass. Layers now start at their Delay (the hit moves, not only the volume). The limiter is the bass-safe one (8 ms). Legion's Strike starts at 80.
 
 ### Cabal 1.2.0 and Cabal FX 1.2.0 (2026-12-25): a low-pass gate on Legion, and bug fixes
 - New, on Legion's Shape tab: a low-pass gate (No gate, Ping, Held) with Decay and Colour, on the model's two outputs before Blend. Ping plucks on every hit, Strike ties included; Held stays open while the key is down. Off by default, and then bit-identical. In preset text: `Ping` or `Held`, `Gate decay 50`, `Gate colour 50`.
