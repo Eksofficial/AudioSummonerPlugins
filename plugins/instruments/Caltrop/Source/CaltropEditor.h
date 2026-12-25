@@ -5,7 +5,7 @@
 #include "CaltropSprites.h"
 #include "SkRender.h"
 #include "SkRite.h"
-#include "SkRitePick.h"
+#include "SkRiteSource.h"
 #include "SkStepsUI.h"
 #include "SkMusterUI.h"
 #include <array>
@@ -120,7 +120,7 @@ public:
     ~CaltropEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
-    static constexpr int kHeight = 745, kStripY = 578;          // the usual window with a second row under the buttons, then the step sequencer
+    static constexpr int kHeight = 781, kStripY = 614;          // the usual window with a line of tabs and two rows of buttons, then the step sequencer
     void openRolls() { if (roll != nullptr) roll->open(); }    // the wheel was tapped: its list
     void castLots();
     void padPicked (int pad) { strip.chooseKey (clt::keyOf (pad)); }   // a shield was pressed: the steps play it too
@@ -144,6 +144,18 @@ private:
         void mouseDrag (const juce::MouseEvent& e) override { if (e.getDistanceFromDragStart() >= 5) wasDragged = true; sk::rite::DragSet::mouseDrag (e); }
         void mouseUp (const juce::MouseEvent& e) override { sk::rite::DragSet::mouseUp (e); if (! wasDragged && ! e.mods.isPopupMenu() && onClick) onClick(); }
     };
+    // the three rows as tabs, each with the picture and the name of its sound, and the two pages of dials
+    struct Tabs : public juce::Component, public juce::SettableTooltipClient
+    {
+        explicit Tabs (CaltropEditor& e) : ed (e) { setRepaintsOnMouseActivity (true); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+        void paint (juce::Graphics&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        juce::String getTooltip() override;
+        juce::Rectangle<int> place (int i) const { return i < 3 ? juce::Rectangle<int> (i * 133, 0, 125, getHeight()) : juce::Rectangle<int> (399 + (i - 3) * 63, 0, 62, getHeight()); }   // 0..2 the rows, 3 and 4 the pages
+        int at (juce::Point<int> p) const { for (int i = 0; i < 5; ++i) if (place (i).contains (p)) return i; return -1; }
+        CaltropEditor& ed;
+    };
+    void showPage (int);
     struct Out { std::mutex m; std::vector<juce::File> files; juce::StringArray written, kept; };
 
     void tick() override;
@@ -160,10 +172,11 @@ private:
     CaltropStage stage;
     sk::steps::Strip strip; sk::muster::Door door;
     TakeChip chip;
-    std::unique_ptr<sk::rite::Pick> under, things, roll, hex;
-    std::unique_ptr<sk::rite::Bar> hexAmount, cut, reso;
+    std::unique_ptr<sk::rite::Pick> under, things, roll, hex, rate;
+    std::unique_ptr<sk::rite::Bar> vary, volume;
+    std::unique_ptr<sk::rite::Sources> pictures; Tabs tabs { *this }; int page = 0, namedFor = -1; std::array<sk::rite::Node*, 21> onPage {};
     sk::rite::RiteButton *cast = nullptr, *takesB = nullptr, *formatB = nullptr;
-    sk::rite::Node *bend = nullptr, *wash = nullptr, *loose = nullptr;
+    sk::rite::Node *bend = nullptr, *wash = nullptr, *loose = nullptr, *depth = nullptr, *peak = nullptr;
     std::shared_ptr<Out> out = std::make_shared<Out>();
     juce::uint64 renderedHash = 0; int renderNo = 0, presetSeen = -2;
     sk::render::Renderer renderer;                             // last: it stops before anything it uses goes away

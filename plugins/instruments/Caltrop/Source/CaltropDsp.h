@@ -126,6 +126,7 @@ namespace clt
         // ---- what the second and the third row play: a preset (its number), or a sound kept from the window (-1). Written by the window
         static int defaultSound (int row) { return row == 1 ? 8 : 15; }                         // Plate hats, Sand shaker
         int rowPreset (int row) const { return sound[row].preset.load(); }
+        float rowValue (int row, int param) const { return row > 0 ? sound[row].v[param].load (std::memory_order_relaxed) : 0.0f; }
         void usePreset (int row, int preset) const { preset = std::clamp (preset, 0, kNumPresets - 1); put (row, sk::presetValues (presets()[(size_t) preset], kParams, kNumParams).data(), preset); steps.laneKey[row].store (keyOf (presetExtra (preset).pad)); }
         void keepSound (int row, const float* v, int pad) const { put (row, v, -1); steps.laneKey[row].store (keyOf (pad)); }
         std::string saveExtra() const

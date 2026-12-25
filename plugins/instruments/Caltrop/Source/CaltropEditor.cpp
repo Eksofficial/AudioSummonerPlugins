@@ -1,4 +1,5 @@
 #include "CaltropEditor.h"
+#include "CaltropSources.h"
 #include "CaltropAssets.h"
 #include <cmath>
 
@@ -612,28 +613,30 @@ CaltropEditor::CaltropEditor (CaltropProcessor& p)
     setStage (stage);
     addAndMakeVisible (runes); runes.toBack();
 
-    // ten dials round the machine, where the rites have theirs (Bend and Wash share a place: skin, glass and bone bend, metal washes)
-    auto place = [this] (int i, const char* label, float cx, float cy) { auto* d = node (i, label, 0.0f); d->setBounds (juce::roundToInt (cx) - 42, juce::roundToInt (cy) - 33, 84, 84); return d; };
-    place (pTip, "Tip", 94, 106); place (pSpot, "Spot", 57, 183); place (pTune, "Tune", 43, 263); bend = place (pBend, "Bend", 43, 343); wash = place (pWash, "Wash", 43, 343); place (pRing, "Ring", 50, 423);
-    loose = place (pLoose, "Loose", 466, 106); place (pGap, "Gap", 503, 183); place (pSmooth, "Smooth", 517, 263); place (pDrive, "Drive", 517, 343); place (pYard, "Yard", 510, 423);
+    // two pages of ten dials round the machine: what is struck on the left, what is done to it on the right (Bend and Wash share a place)
+    auto place = [this] (int side, int row, int i, const char* label) { static constexpr float x[2][5] = { { 94, 57, 43, 43, 50 }, { 466, 503, 517, 517, 510 } }, y[5] = { 106, 183, 263, 343, 423 }; auto* d = node (i, label, 0.0f); d->setBounds (juce::roundToInt (x[side][row]) - 42, juce::roundToInt (y[row]) - 33, 84, 84); return d; };
+    onPage = { place (0, 0, pTip, "Tip"), place (0, 1, pSpot, "Spot"), place (0, 2, pTune, "Tune"), bend = place (0, 3, pBend, "Bend"), wash = place (0, 3, pWash, "Wash"), place (0, 4, pRing, "Ring"),
+               depth = place (1, 0, pHex, "Hex"), place (1, 1, pCut, "Low cut"), place (1, 2, pDrive, "Drive"), place (1, 3, pYard, "Yard"), place (1, 4, pWidth, "Width"),
+               loose = place (0, 0, pLoose, "Loose"), place (0, 1, pRattle, "Rattle"), place (0, 2, pBody, "Body"), place (0, 3, pGap, "Gap"), place (0, 4, pPress, "Press"),
+               peak = place (1, 0, pReso, "Cut peak"), place (1, 1, pSmooth, "Smooth"), place (1, 2, pYardTime, "Yard length"), place (1, 3, pVelocity, "Velocity"), place (1, 4, p.lfeParam(), "LFE send") };
+    onPage[7]->valueFn = [] (double v) { return v < 20.5 ? juce::String ("Off") : v < 1000.0 ? juce::String (juce::roundToInt (v)) + " Hz" : juce::String (v / 1000.0, 1) + " kHz"; };
 
     auto pick = [this] (std::unique_ptr<sk::rite::Pick>& q, int i, const char* title) { q = std::make_unique<sk::rite::Pick> (typed, i, title); q->setTooltip (clt::help (i)); addAndMakeVisible (*q); q->onPick = [this] { relabel(); stage.strikeAndLeave(); }; };
     pick (under, pUnder, "Under"); pick (things, pThings, "Loose"); pick (roll, pRoll, "Roll"); pick (hex, pHexKind, "Hex"); roll->lit = hex->lit = true;
-    under->group = [] (int i) { return juce::String (i == 0 ? "Machines" : i == voltFirst ? "Circuits" : ""); };
+    pictures = std::make_unique<sk::rite::Sources> ("What is struck", sources(), drawSource, [this] { return juce::roundToInt (typed.getParam (pUnder)); }, [this] (int i) { under->choose (i); });
+    under->opener = [this] { pictures->toggle (*this, { 18, 56, W - 36, stageRect.getBottom() - 56 }); }; under->picture = drawSource;
     things->onPick = [this] { if (typed.getParam (pThings) > 0.5f && typed.getParam (pLoose) < 20.0f) typed.setParamFromUi (pLoose, 60.0f); relabel(); stage.strikeAndLeave(); };
     hex->onPick = [this] { if (typed.getParam (pHexKind) > 0.5f && typed.getParam (pHex) < 1.0f) typed.setParamFromUi (pHex, 45.0f); relabel(); stage.strikeAndLeave(); };
     auto bar = [this] (std::unique_ptr<sk::rite::Bar>& q, int i, const char* title) { q = std::make_unique<sk::rite::Bar> (typed, i, title); q->setTooltip (clt::help (i)); addAndMakeVisible (*q); q->onRelease = [this] { stage.strikeAndLeave(); }; };
-    bar (hexAmount, pHex, "Depth"); bar (cut, pCut, "Low cut"); bar (reso, pReso, "Peak"); cut->show = [] (float v) { return v < 20.5f ? juce::String ("Off") : skc::formatValue (kParams[pCut], v); };
+    pick (rate, pRate, "Speed"); bar (vary, pVary, "Vary"); bar (volume, pVolume, "Level"); addAndMakeVisible (tabs);
     cast = button ("Cast lots", [this] { castLots(); }); cast->setTooltip ("A new machine: what is struck, what lies on it, the roll and the knobs, drawn by lot and kept musical. Undo brings the last one back.");
-    for (int i : { pUnder, pThings, pRoll, pHexKind, pHex, pCut, pReso }) claimMain (i);
+    for (int i : { pUnder, pThings, pRoll, pHexKind, pRate, pVary, pVolume }) claimMain (i);
 
-    for (int i : { pRate, pPress, pBody, pRattle, pYardTime, pWidth }) setting (i);
+    for (int i : { pTakes, pRow2, pRow3, pRowChannels }) setting (i);
     takesB = settingButton ("", [this] { const int n = option ("renderTakes", 8); sk::rite::openList (*takesB, { "1 take", "4 takes", "8 takes", "16 takes" }, n == 1 ? 0 : n == 4 ? 1 : n == 8 ? 2 : 3, [this] (int i) { static const int k[4] = { 1, 4, 8, 16 }; setOption ("renderTakes", k[i & 3]); }); });
     formatB = settingButton ("", [this] { sk::rite::openList (*formatB, { "The track's own", "Stereo", "5.1", "7.1" }, option ("renderFormat", 0), [this] (int i) { setOption ("renderFormat", i); }); });
     takesB->setTooltip ("How many takes the chip renders: 1, 4, 8 or 16."); formatB->setTooltip ("What the takes are rendered in: the track's own format, stereo, 5.1 or 7.1.");
-    settingsPage();
-    for (int i : { pVelocity, pTakes, pVary, pVolume, pRow2, pRow3, pRowChannels }) setting (i);
-    setting (p.lfeParam(), "LFE send"); outputSettings();
+    outputSettings();
     settingsPage();
     for (int i = 0; i < kNumDials; ++i) { setting (pRandom + i); for (const auto& k : nodes) if (k->param() == kDials[i]) k->scatter = pRandom + i; }
     listChoices();
@@ -667,7 +670,7 @@ CaltropEditor::CaltropEditor (CaltropProcessor& p)
     chip.onDragged = [o = out] (const std::vector<juce::File>& f) { std::lock_guard<std::mutex> g (o->m); for (auto& q : f) o->kept.addIfNotAlreadyThere (q.getFullPathName()); };
     chip.onClick = [this] { renderTakes(); };
     chip.setTooltip ("Click to render takes of this sound (how many and in what format is under the gear). Then drag this into your project. Right-click to save copies or open the folder.");
-    relabel(); resized();
+    relabel(); showPage (0); resized();
 }
 
 CaltropEditor::~CaltropEditor()
@@ -683,11 +686,12 @@ void CaltropEditor::resized()
     Editor::resized();
     strip.setBounds (18, kStripY, W - 36, sk::steps::Strip::kHeight);
     stage.setBounds (CaltropStage::kArea); runes.setBounds (getLocalBounds());
-    if (cast != nullptr && reso != nullptr)
-    {   // two rows of four: what the machine is made of, then what comes after it
-        auto at = [] (int i, int y, int h) { return juce::Rectangle<int> (18 + i * 133, y, 125, h); }; const int y1 = stageRect.getBottom() + 10, y2 = y1 + 41;
-        under->setBounds (at (0, y1, 36)); things->setBounds (at (1, y1, 36)); roll->setBounds (at (2, y1, 36)); cast->setBounds (at (3, y1, 36));
-        hex->setBounds (at (0, y2, 28)); hexAmount->setBounds (at (1, y2, 28)); cut->setBounds (at (2, y2, 28)); reso->setBounds (at (3, y2, 28));
+    if (cast != nullptr && volume != nullptr)
+    {   // the rows and the pages; what the machine is made of; how it is played
+        auto at = [] (int i, int y, int h) { return juce::Rectangle<int> (18 + i * 133, y, 125, h); }; const int y0 = stageRect.getBottom() + 8, y1 = y0 + 38, y2 = y1 + 41;
+        tabs.setBounds (18, y0, W - 36, 31);
+        under->setBounds (at (0, y1, 36)); things->setBounds (at (1, y1, 36)); hex->setBounds (at (2, y1, 36)); cast->setBounds (at (3, y1, 36));
+        roll->setBounds (at (0, y2, 28)); rate->setBounds (at (1, y2, 28)); vary->setBounds (at (2, y2, 28)); volume->setBounds (at (3, y2, 28));
     }
     chip.setBounds (W - 18 - 186, H - 76, 186, 28); door.setBounds (W - 18 - 186 - 92, H - 76, 86, 28);
 }
@@ -704,15 +708,59 @@ void CaltropEditor::paint (juce::Graphics& g)
     sk::rite::tickRing (g, c, 235.7f, 72, 3.4f, P.line.withAlpha (0.7f), 0.0f, 6, 1.0f);
 }
 
+void CaltropEditor::showPage (int to)
+{
+    page = to; for (size_t i = 0; i < onPage.size(); ++i) if (onPage[i] != nullptr && onPage[i] != bend && onPage[i] != wash) onPage[i]->setVisible ((i < 11) == (page == 0));
+    relabel();
+}
+
+void CaltropEditor::Tabs::paint (juce::Graphics& g)
+{
+    const auto& P = sk::rite::pal(); const int over = isMouseOver() ? at (getMouseXYRelative()) : -1;
+    for (int i = 0; i < 5; ++i)
+    {
+        const bool row = i < 3, on = row ? ed.strip.pen == i : ed.page == i - 3; const auto r = place (i).toFloat().reduced (1.0f);
+        g.setColour (on ? P.accent.withAlpha (0.18f) : P.bg.withAlpha (0.9f)); g.fillRoundedRectangle (r, 4.0f); g.setColour (on || over == i ? P.accent : P.line); g.drawRoundedRectangle (r, 4.0f, on ? 1.7f : 1.1f);
+        if (! row) { g.setColour (on || over == i ? P.ink : P.dim); g.setFont (sk::rite::cinzel (10.0f).withExtraKerningFactor (0.08f)); g.drawFittedText (i == 3 ? "SOUND" : "DETAIL", r.toNearestInt(), juce::Justification::centred, 1, 0.8f); continue; }
+        const int un = juce::roundToInt (i == 0 ? ed.typed.getParam (pUnder) : ed.typed.engineForUi().rowValue (i, pUnder)), pre = i == 0 ? ed.typed.getPresetIndex() : ed.typed.engineForUi().rowPreset (i);
+        drawSource (g, un, r.withWidth (r.getHeight()).reduced (4.0f).translated (3.0f, 0.0f), on || over == i ? P.ink : P.dim, on ? P.accent : P.accent.withAlpha (0.6f));
+        const auto t = r.withTrimmedLeft (r.getHeight() + 6.0f).withTrimmedRight (5.0f);
+        g.setColour (on ? P.accent : P.dim); g.setFont (sk::rite::cinzel (8.0f).withExtraKerningFactor (0.14f)); g.drawText ("ROW " + juce::String (i + 1), t.withHeight (13.0f).translated (0.0f, 2.0f), juce::Justification::centredLeft, false);
+        g.setColour (on || over == i ? P.ink : P.accent2.withAlpha (0.8f)); g.setFont (sk::rite::cinzel (10.5f)); g.drawFittedText (pre >= 0 && pre < kNumPresets ? juce::String (presets()[(size_t) pre].name) : juce::String (kUnderNames[juce::jlimit (0, kNumUnder - 1, un)]), t.withTrimmedTop (12.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+    }
+}
+void CaltropEditor::Tabs::mouseUp (const juce::MouseEvent& e)
+{
+    const int i = at (e.getPosition()); if (i < 0) return;
+    if (i < 3) { ed.strip.pen = i; if (ed.strip.onPen) ed.strip.onPen (i); ed.strip.repaint(); repaint(); } else ed.showPage (i - 3);
+}
+juce::String CaltropEditor::Tabs::getTooltip()
+{
+    const int i = at (getMouseXYRelative()); return i < 0 ? juce::String() : i < 3 ? "Row " + juce::String (i + 1) + ": the steps you set, and the dials, belong to the row that is lit." : i == 3 ? juce::String ("The main dials: the source on the left, the effects on the right.") : juce::String ("The finer dials: what lies on the machine and the lid on the left, the finish on the right.");
+}
+
 void CaltropEditor::relabel()
 {
     auto name = [this] (int i, int n) { return juce::jlimit (0, n - 1, juce::roundToInt (typed.getParam (i))); };
     const int un = name (pUnder, kNumUnder), lo = name (pThings, kNumLoose);
-    for (auto* q : { under.get(), things.get(), roll.get(), hex.get() }) if (q != nullptr) q->poll();
-    for (auto* q : { hexAmount.get(), cut.get(), reso.get() }) if (q != nullptr) q->poll();
-    if (hexAmount != nullptr) hexAmount->setEnabled (typed.getParam (pHexKind) > 0.5f);
-    if (reso != nullptr) reso->setEnabled (typed.getParam (pCut) > 20.5f);
-    if (bend != nullptr && wash != nullptr) { const bool metal = isMetal (un); if (bend->isVisible() == metal || wash->isVisible() != metal) { bend->setVisible (! metal); wash->setVisible (metal); } }
+    for (auto* q : { under.get(), things.get(), roll.get(), hex.get(), rate.get() }) if (q != nullptr) q->poll();
+    for (auto* q : { vary.get(), volume.get() }) if (q != nullptr) q->poll();
+    if (rate != nullptr) rate->setEnabled (name (pRoll, kNumRolls) > 1);                       // (a flam and one hit have no speed)
+    if (depth != nullptr) depth->setAlpha (typed.getParam (pHexKind) > 0.5f ? 1.0f : 0.4f);
+    if (peak != nullptr)  peak->setAlpha (typed.getParam (pCut) > 20.5f ? 1.0f : 0.4f);
+    if (namedFor != un && onPage[0] != nullptr)
+    {   // the source's own dials take the names and the units they have on this source
+        namedFor = un;
+        for (auto* d : { onPage[0], onPage[1], bend, onPage[5] })
+        {
+            const int i = d->param(); const auto m = meaning (i, un);
+            if (m.name != nullptr) { const juce::String t (m.name); d->labelFn = [t] { return t; }; } else d->labelFn = nullptr;
+            if (hasText (i, un)) d->valueFn = [this, i, un] (double v) { return meaningText (i, un, v, typed.getParam (pTune)); }; else d->valueFn = nullptr;
+            d->setTooltip (m.help != nullptr ? m.help : clt::help (i)); d->repaint();
+        }
+    }
+    tabs.repaint();
+    if (bend != nullptr && wash != nullptr) { const bool metal = isMetal (un); bend->setVisible (page == 0 && ! metal); wash->setVisible (page == 0 && metal); }
     if (loose != nullptr)  loose->setAlpha (lo == none ? 0.4f : 1.0f);
     static const char* const f[4] = { "Track", "Stereo", "5.1", "7.1" }; const int n = option ("renderTakes", 8);
     if (takesB != nullptr)  takesB->setButtonText ("Takes: " + juce::String (n));

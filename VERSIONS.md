@@ -121,7 +121,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
 | | | Deadfall | 0.5.1 |
-| | | Caltrop | 0.4.1 |
+| | | Caltrop | 0.5.0 |
 | | | Springald | 0.4.1 |
 | | | Testudo | 0.4.1 |
 | | | Palisade | 0.1.0 |
@@ -135,6 +135,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Caltrop 0.5.0 (2026-12-25): a new layout
+- What is struck is chosen from pictures in groups. The source's dials take the names and units they have on it (an FM's Ratio, a noise's Cutoff in Hz).
+- A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
+- The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
 
 ### Cabal 1.0.1 and Cabal FX 1.0.1 (2026-12-24): the Windows compiler accepts them
 - Five places were written in a way that Microsoft's compiler refuses (template tables declared twice, names looked up inside lambdas, an array reference). Nothing changes in the sound or the window.

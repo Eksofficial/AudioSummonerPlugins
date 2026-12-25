@@ -32,6 +32,8 @@ namespace sk::rite
         std::function<juce::String (int)> group, show;
         std::function<bool (int)> usable;                          // greyed in the list when it says no
         std::function<bool (int)> wheelStops;                      // where the wheel may stop (all, when empty)
+        std::function<void()> opener;                              // opens something else than the list (the pictures of SkRiteSource.h)
+        std::function<void (juce::Graphics&, int, juce::Rectangle<float>, juce::Colour, juce::Colour)> picture;   // a picture of the choice, left of the words
         bool lit = false;                                          // the line round it in the accent while the choice is not the first one
 
         int count() const { return index >= 0 ? proc.info (index).numChoices : list.size(); }
@@ -41,6 +43,7 @@ namespace sk::rite
         void poll() { const int v = value(); if (v != seen) { seen = v; repaint(); } }
         void open()
         {
+            if (opener) { opener(); return; }
             juce::PopupMenu m; m.setLookAndFeel (&getLookAndFeel()); const int now = value(), n = count();
             for (int i = 0; i < n; ++i) { if (group) { const auto t = group (i); if (t.isNotEmpty()) m.addSectionHeader (t); } m.addItem (i + 1, text (i), ! usable || usable (i), i == now); }
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()).withStandardItemHeight (24).withMaximumNumColumns (n > 24 ? 3 : 1).withItemThatMustBeVisible (now + 1),
@@ -53,7 +56,8 @@ namespace sk::rite
             g.setColour (on ? P.accent.withAlpha (0.2f * dim) : P.bg.withAlpha (0.9f)); g.fillRoundedRectangle (b, 4.0f);
             g.setColour ((on || over ? P.accent : P.line).withMultipliedAlpha (dim)); g.drawRoundedRectangle (b, 4.0f, on ? 1.8f : 1.2f);
             if (over) glow (g, b.getCentre(), b.getWidth() * 0.55f, P.glow, 0.06f);
-            const auto t = b.reduced (9.0f, 0.0f).withTrimmedRight (11.0f); const int v = value(); const auto s = show ? show (v) : text (v);
+            auto t = b.reduced (9.0f, 0.0f).withTrimmedRight (11.0f); const int v = value(); if (picture) { picture (g, v, b.withWidth (b.getHeight()).reduced (4.0f).translated (3.0f, 0.0f), P.ink.withMultipliedAlpha (dim), P.accent.withMultipliedAlpha (dim)); t = t.withTrimmedLeft (b.getHeight() - 4.0f); }
+            const auto s = show ? show (v) : text (v);
             if (b.getHeight() >= 31.0f)
             {
                 g.setColour (P.dim.withMultipliedAlpha (dim)); g.setFont (cinzel (8.5f).withExtraKerningFactor (0.14f)); g.drawFittedText (name.toUpperCase(), t.withHeight (b.getHeight() * 0.42f).translated (0.0f, 2.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
