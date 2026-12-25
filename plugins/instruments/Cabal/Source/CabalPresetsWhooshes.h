@@ -4,12 +4,12 @@ namespace cnc::factory
 {
     inline const char* const kWhooshes[] = {
 R"(Blade Pass
-A long blade cuts the air from left to right and rings a little. Try short lengths, and Steel.
+A long blade parts the air with a low shove, passes, and rings off to the right. Try Heavy and Steel.
 sword, swing, air, fast
-main 8.0 0.7
-layer Air: Legion / Tuned noise, Filter 55, Clock 80, Resonance 45, pan -85, mix 0, level -8.4, octave 1, amp 0.005 1 100 0.1
-layer Edge: Iron / Bar / Steel / Stick / Rings on, Hardness 85, Decay 3, Damping 12, Place 20, pan -95, mix -3, level 2.0, octave 2, amp 0.12 1 100 0.4, Noise 0
-layer Body: Idol, Level 1 0, Noise 100, Colour 0.6, pan -80, mix -11, level -19.7, amp 0.01 1 100 0.1
+main 1.8
+layer Air: Legion / Tuned noise, Filter 55, Clock 80, Resonance 45, pan -85, mix 0, level -0.6, octave 1, velocity 90, amp 0.005 1 100 0.1
+layer Edge: Iron / Bar / Steel / Stick / Rings on, Hardness 85, Decay 3, Damping 12, Place 20, pan -95, mix -3, level 2.0, octave 2, velocity 90, amp 0.12 1 100 0.4, Noise 0
+layer Body: Idol, Level 1 0, Noise 100, Colour 0.6, pan -80, mix -11, level -11.4, velocity 90, amp 0.01 1 100 0.1
 tie Air > Edge excite 100, own 0, colour 6
 tie Edge > Air ring 70, bias 40
 filter 1: State low to high, cutoff 700, reso 35, character 50
@@ -28,7 +28,7 @@ macro Bright: Air.octave to 3, f1.cutoff to 2600
 macro Room: Reverb.mix to 55, Reverb.decay to 2.5
 macro Tremble: Edge>Air.amount to 100, Edge>Air.bias to 0
 macro Dull: Air.High cut to 700, Edge.level by -20, Body.Colour to 0
-macro Saw: Air.Grit to 100, Air.Blend to 100
+macro Saw: Air.Grit to 100, Air.Blend to 100, Air.level by 5, Under.level by -6
 random 2: rate 2.00, smooth 47, seed 140
 route random 2 > f1.cutoff 6, both
 route random 2 > Air.fine 5, both
@@ -38,14 +38,21 @@ lfo 6: Sine, rate 0.403, phase 235
 route lfo 6 > f1.cutoff 5, both
 fx Drive: Tape, amount 4, bias 22
 set Drift 12, Analog 24, Voice spread 18
+layer Under: Idol, Shape 1 0, Level 1 100, octave -1, pan -60, level -50.0, velocity 90, amp 0.02 1 100 0.15, to effects
+layer Whuff: Idol, Level 1 0, Noise 100, Colour 0, level -37.8, velocity 90, amp 0.02 1 100 0.15, to effects
+route lane 2 > Under.level 40
+route lane 2 > Whuff.level 45
+route lane 1 > Whuff.pan to 70
+route lane 1 > Under.pan to 50
+set Epic 50
 )",
 R"(Cloak Turn
-Heavy cloth thrown round a shoulder, with two flaps in it. Try Flaps and Leather.
+Heavy cloth thrown round a shoulder: a deep billow and two flaps. Try Flaps and Leather.
 cloth, fabric, movement, close
-main 8.0 0.7
-layer Cloth: Idol, Level 1 0, Noise 100, Colour 1.2, pan -70, mix 0, level -2.3, amp 0.01 1 100 0.1, to f1
-layer Flap: Legion / Hand drum, Skin 15, Hit 45, Damping 75, pan 60, mix -5, level -2.1, octave -1, amp 0.001 1 100 0.1, to f2
-layer Rustle: Legion / Shakers, Object 10, Shake 45, Decay 90, mix -5, level 2.0, amp 0.05 1 100 0.1, to f1
+main 4.4
+layer Cloth: Idol, Level 1 0, Noise 100, Colour 1.2, pan -70, mix 0, level 2.0, velocity 90, amp 0.01 1 100 0.1, to f1
+layer Flap: Legion / Hand drum, Skin 15, Hit 45, Damping 75, pan 60, mix -5, level -0.9, octave -1, velocity 90, amp 0.001 1 100 0.1, to f2
+layer Rustle: Legion / Shakers, Object 10, Shake 45, Decay 90, mix -5, level 0.5, velocity 90, amp 0.05 1 100 0.1, to f1
 layer Beat: Idol, Shape 1 3, Level 1 100, key follow 0, amp 0 0.17 0 0.02, loop, mute
 tie Beat > Flap strike 70, own 0, threshold -40, hold 90, before 6
 tie Flap > Cloth vocode 45, bands 12, release 140
@@ -68,7 +75,7 @@ macro Silk: f1.cutoff to 3500, Flap.level by -20
 macro Rustle: Rustle.level by 12, Cloth.level by -8
 macro Wind: lfo 1.depth to 0, Flap>Cloth.amount to 0, f1.reso to 70
 macro Hall: Reverb.mix to 55, Reverb.size to 40, Reverb.decay to 2
-macro Buzz: lfo 1.rate to 45, Cloth.level by -4
+macro Buzz: lfo 1.rate to 45, Cloth.level by 4, Billow.level by -12
 macro Coarse: f1.drive to 24, Cloth.drive to 24, f1.level to -8, Rustle.level by 5, Flap.level by 5
 random 2: rate 2.12, smooth 55, seed 500
 route random 2 > f1.cutoff 2, both
@@ -76,14 +83,19 @@ route random 2 > Cloth.fine 9, both
 route random 2 > Flap.fine -9, both
 route random 2 > Rustle.level 5, both
 set Drift 15, Analog 27, Voice spread 10
+layer Billow: Idol, Level 1 0, Noise 100, Colour 0, pan -40, level -34.9, velocity 90, amp 0.03 1 100 0.15, to effects
+layer Weight: Legion / Hand drum, Skin 40, Hit 25, Damping 45, level 0.6, octave -2, delay 0.33, velocity 90, amp 0.004 0.45 0 0.2, to effects
+route lane 2 > Billow.level 35
+route lane 1 > Billow.pan to 45
+set Epic 30, Scale 2
 )",
 R"(Club Swing
-A tree trunk swung past your chest: more pressure than air. Try low keys and Growl.
+A tree trunk swung past your chest: a wall of pressure and a gust as it goes by. Try low keys and Growl.
 heavy, low, swing, monster
-main 3.8
-layer Push: Legion / Wandering wave, Points 60, Height walk 45, Time walk 35, pan -55, mix 0, level 2.0, octave -3, velocity 85, Low cut 35, amp 0.02 1 100 0.15
-layer Air: Idol, velocity 85, Level 1 0, Noise 100, Colour 0.2, pan -80, mix -3, level -4.0, amp 0.02 1 100 0.15
-layer Bore: Breath / Flute, Pressure 0.7, Hiss 80, Bell 90, pan -80, mix -7, level -9.5, octave -2, amp 0.1 1 100 0.2
+main 0.3
+layer Push: Legion / Wandering wave, Points 60, Height walk 45, Time walk 35, pan -55, mix 0, level 2.0, octave -3, velocity 90, Low cut 35, amp 0.02 1 100 0.15
+layer Air: Idol, velocity 90, Level 1 0, Noise 100, Colour 0.2, pan -80, mix -3, level -2.7, amp 0.02 1 100 0.15
+layer Bore: Breath / Flute, Pressure 0.7, Hiss 80, Bell 90, pan -80, mix -7, level -9.4, octave -2, velocity 90, amp 0.1 1 100 0.2
 tie Air > Bore excite 100, own 0
 tie Push > Air ring 100, bias 10
 tie Push > Bore fm 30, range 4, tone 700
@@ -112,15 +124,24 @@ lfo 6: Sine, rate 0.333, phase 176
 route lfo 6 > f1.cutoff 6, both
 fx Drive: Tape, amount 5, bias 23
 set Drift 10, Analog 24, Voice spread 13
+layer Chest: Idol, Shape 1 0, Level 1 100, octave -2, pan -40, level -33.6, velocity 90, amp 0.03 1 100 0.2, to effects
+layer Gust: Idol, Level 1 0, Noise 100, Colour 1.1, velocity 90, pan -80, level -34.1, amp 0.03 1 100 0.2, to effects
+layer Buffet: Legion / Bass drum, Attack 10, Brightness 25, Decay 45, level -4.0, octave -2, delay 0.47, velocity 90, amp 0.02 0.6 0 0.3, to effects
+route lane 2 > Chest.level 35
+route lane 2 > Gust.level 45
+route lane 1 > Gust.pan to 80
+route lane 1 > Chest.pan to 40
+route velocity > f1.cutoff 30
+set Epic 55
 )",
 R"(Passing Ghost
-Something that was once a voice goes by, and does not stop. Try long lengths and Words.
+Something that was once a voice goes by on a cold, deep wake. Try long lengths and Words.
 ghost, voice, horror, eerie
-main 4.2
-layer Wind: Legion / Tuned noise, Filter 35, Clock 95, Resonance 20, pan -80, mix -4, level 2.0, octave 1, amp 0.05 1 100 0.4
-layer Throat: Choir / Tenor / Breath / from U / to A, Count 3, Scatter 30, Air 75, Glide 700, pan -90, mix 0, level 0.2, amp 0.15 1 100 0.5
-layer Child: Choir / High / Soft / from I / to O, Count 2, Scatter 20, Air 60, Vibrato 55, Rate 6.4, pan 80, mix -10, level -11.1, amp 0.3 1 100 0.5
-layer Glow: Legion / Harmonics, Bumps 40, Harmonic 55, Width 30, mix -14, level -8.9, octave 1, amp 0.3 1 100 0.6
+main -1.2
+layer Wind: Legion / Tuned noise, Filter 35, Clock 95, Resonance 20, pan -80, mix -4, level 2.0, octave 1, velocity 90, amp 0.05 1 100 0.4
+layer Throat: Choir / Tenor / Breath / from U / to A, Count 3, Scatter 30, Air 75, Glide 700, pan -90, mix 0, level 1.1, velocity 90, amp 0.15 1 100 0.5
+layer Child: Choir / High / Soft / from I / to O, Count 2, Scatter 20, Air 60, Vibrato 55, Rate 6.4, pan 80, mix -10, level -11.6, velocity 90, amp 0.3 1 100 0.5
+layer Glow: Legion / Harmonics, Bumps 40, Harmonic 55, Width 30, mix -14, level -5.8, octave 1, velocity 90, amp 0.3 1 100 0.6
 tie Wind > Throat vocode 80, bands 24, unvoiced 40
 tie Throat > Glow vocode 65, bands 28, formant 4
 tie Throat > Child ring 35, bias 50
@@ -155,14 +176,20 @@ lfo 6: Sine, rate 0.287, phase 230
 route lfo 6 > f1.cutoff 8, both
 fx Drive: Tape, amount 5, bias 26
 set Drift 12, Analog 31, Voice spread 16
+layer Wake: Legion / Falling grains, Scatter 60, Grains 45, Direction 30, pan -70, level -24.6, octave -3, velocity 90, amp 0.3 1 100 0.8, to effects
+layer Depth: Idol, Shape 1 1, Level 1 100, octave -2, pan -50, level -41.7, velocity 90, amp 0.3 1 100 0.6, to effects
+route lane 2 > Wake.level 30
+route lane 2 > Depth.level 30
+route lane 1 > Wake.pan to 70
+set Epic 65, Scale 6
 )",
 R"(Arrow Near
-An arrow goes past the ear, feathers buzzing. Try pairs a third apart, and Volley.
+An arrow rips past the ear: a tight thump of air, then feathers buzzing away. Try pairs a third apart, and Volley.
 arrow, flyby, small, fast
-main 6.4
-layer Shaft: Breath / Flute, Pressure 0.9, Hiss 90, Chiff 60, Bell 14, pan -100, mix -2, level -0.5, octave 1, amp 0.01 1 100 0.06
-layer Feather: Legion / Pulse voice, Formant 60, Pulse 25, Clusters 45, pan -100, mix -3, level 2.0, octave -1, amp 0.01 1 100 0.06
-layer Air: Idol, Level 1 0, Noise 100, Colour 1.8, pan -100, mix 0, level -3.1, amp 0.01 1 100 0.06
+main 4.1
+layer Shaft: Breath / Flute, Pressure 0.9, Hiss 90, Chiff 60, Bell 14, pan -100, mix -2, level 0.5, octave 1, velocity 90, amp 0.01 1 100 0.06
+layer Feather: Legion / Pulse voice, Formant 60, Pulse 25, Clusters 45, pan -100, mix -3, level 2.0, octave -1, velocity 90, amp 0.01 1 100 0.06
+layer Air: Idol, Level 1 0, Noise 100, Colour 1.8, pan -100, mix 0, level 0.8, velocity 90, amp 0.01 1 100 0.06
 tie Feather > Air vocode 60, bands 24
 tie Feather > Shaft fm 80, range 12
 lfo 1: Sine, rate 31
@@ -182,8 +209,8 @@ macro Feathers: Feather.level by 9, Air.level by -14, Feather.octave to 0
 macro Bolt: Feather.octave to -2, Shaft.octave to 0, f1.cutoff to 130
 macro Sizzle: Air.Colour to 3, Air.drive to 24
 macro Field: Reverb.mix to 50, Reverb.decay to 4
-macro Wobble: lfo 1.rate to 12, Shaft.Vibrato to 100, Shaft.Growl to 100, Shaft.level by 6, f2.mix to 100
-macro Whistler: Shaft.level by 9, Shaft.Hiss to 10
+macro Wobble: lfo 1.rate to 12, Shaft.Vibrato to 100, Shaft.Growl to 100, Shaft.level by 11, Feather.level by -10, f2.mix to 100
+macro Whistler: Shaft.level by 14, Shaft.Hiss to 0, Air.level by -12
 macro Phase: f2.reso to 92, f2.mix to 100
 random 2: rate 2.12, smooth 51, seed 407
 route random 2 > f1.cutoff 5, both
@@ -194,15 +221,21 @@ lfo 6: Sine, rate 0.264, phase 4
 route lfo 6 > f1.cutoff 7, both
 fx Drive: Tape, amount 5, bias 22
 set Drift 9, Analog 23, Voice spread 10
+layer Zip: Idol, Level 1 0, Noise 100, Colour 0.4, pan -80, level -50.0, velocity 90, amp 0.01 1 100 0.06, to effects
+layer Thup: Idol, Shape 1 0, Level 1 100, octave -1, pan -30, level -50.0, velocity 90, amp 0.01 1 100 0.08, to effects
+route lane 2 > Zip.level 45
+route lane 2 > Thup.level 45
+route lane 1 > Zip.pan to 80
+set Epic 30, Scale 1.5
 )",
 R"(Furnace Breath
-A sheet of fire rolls over your head. Try Crackle, and long lengths for a flame thrower.
+A sheet of fire whoomphs up and rolls over your head, crackling. Try Crackle, and long lengths for a flame thrower.
 fire, flame, burning, wide
-main 8.0 0.6
-layer Roar: Idol, Level 1 0, Noise 100, Colour 1.0, velocity 80, pan -60, mix 0, level -7.0, amp 0.03 1 100 0.5
-layer Tongue: Legion / Wandering wave, Points 90, Height walk 85, Time walk 95, pan -50, mix -7, level -12.5, octave -3, amp 0.05 1 100 0.5
-layer Crackle: Legion / Sparks, Scatter 95, Density 75, Filter 90, drive 22, octave 3, mix -4, level 2.0, amp 0.1 1 100 0.7, to f2
-layer Rush: Legion / Tuned noise, Filter 25, Clock 90, Resonance 5, pan -80, mix -8, level -11.8, octave 1, amp 0.1 1 100 0.5
+main -0.4
+layer Roar: Idol, Level 1 0, Noise 100, Colour 1.0, velocity 90, pan -60, mix 0, level -5.6, amp 0.03 1 100 0.5
+layer Tongue: Legion / Wandering wave, Points 90, Height walk 85, Time walk 95, pan -50, mix -7, level -14.9, octave -3, velocity 90, amp 0.05 1 100 0.5
+layer Crackle: Legion / Sparks, Scatter 95, Density 75, Filter 90, drive 22, octave 3, mix -4, level 2.0, velocity 90, amp 0.1 1 100 0.7, to f2
+layer Rush: Legion / Tuned noise, Filter 25, Clock 90, Resonance 5, pan -80, mix -8, level -11.3, octave 1, velocity 90, amp 0.1 1 100 0.5
 tie Tongue > Roar ring 95, bias 10, rectify 40
 tie Tongue > Rush ring 55, bias 20
 tie Crackle > Roar excite 60, colour 5
@@ -235,20 +268,24 @@ route random 2 > Rush.level 3, both
 lfo 6: Sine, rate 0.264, phase 256
 route lfo 6 > f1.cutoff 6, both
 set Drift 11, Analog 24, Voice spread 16
+layer Belly: Idol, Shape 1 0, Level 1 100, octave -2, level -41.4, velocity 90, amp 0.1 1 100 0.5, to effects
+layer Whoomph: Legion / Bass drum, Attack 5, Brightness 30, Decay 70, level -3.6, octave -2, delay 0.6, velocity 90, amp 0.05 1.4 0 0.5, to effects
+route lane 2 > Belly.level 30
+set Epic 65, Scale 4
 )",
 R"(Reverse Tide
 Everything is pulled back into one point, then cut. Put it before a hit; try Pull.
 reverse, suck, transition, trailer
-main -2.0
-layer Tide: Idol, Level 1 0, Noise 100, Colour 0.8, velocity 70, pan -60, mix -2, level -4.7, amp 0.1 1 100 0.03
-layer Cymbal: Legion / Cymbal, Colour 60, Tone 55, Spread 40, pan 60, mix -1, level 1.1, amp 0.2 1 100 0.03
-layer Strings: Legion / String machine, Chord 30, Filter 45, Registers 60, mix -6, level 2.0, octave -1, amp 0.3 1 100 0.03, voices 2
-layer Under: Legion / Folded sine, Fold 45, Curve 40, mix -6, level -9.2, octave -2, amp 0.3 1 100 0.02, to effects
+main -1.6
+layer Tide: Idol, Level 1 0, Noise 100, Colour 0.8, velocity 90, pan -60, mix -2, level -1.7, amp 0.1 1 100 0.03
+layer Cymbal: Legion / Cymbal, Colour 60, Tone 55, Spread 40, pan 60, mix -1, level 2.0, velocity 90, amp 0.2 1 100 0.03
+layer Strings: Legion / String machine, Chord 30, Filter 45, Registers 60, mix -6, level 0.9, octave -1, velocity 90, amp 0.3 1 100 0.03, voices 2
+layer Under: Legion / Folded sine, Fold 45, Curve 40, mix -6, level -7.5, octave -2, velocity 90, amp 0.3 1 100 0.02, to effects
 tie Cymbal > Strings vocode 85, bands 32
 tie Under > Tide ring 90, bias 15
 tie Strings > Under fm 35, range 4
 filter 1: Ladder low-pass 12, cutoff 240, reso 25
-route lane 2 > f1.cutoff to 12000
+route lane 2 > f1.cutoff to 9500
 route lane 2 > Under.Fold to 90
 route lane 1 > Tide.pan to 60
 route lane 1 > Cymbal.pan to -60
@@ -256,7 +293,7 @@ fx Chorus: Flanger, rate 0.05, depth 5, delay 4, feedback 60, mix 30
 route lane 2 > Chorus.delay to 0.6
 fx Reverb: Plate, size 20, decay 0.5, mix 10
 set voice spread 0
-gesture 2: once, exact, key C3, pitch 0:-7 0.7:-3 1:9, level 0:0.05 0.6:0.4:-0.3 0.97:1 1:0, lane 1 0:0 0.5:0.7 1:1, lane 2 0:0 0.7:0.4 1:1
+gesture 2: once, exact, key C3, pitch 0:-7 0.7:-3 1:9, level 0:0.05 0.6:0.4:-0.3 0.955:1 1:0, lane 1 0:0 0.5:0.7 1:1, lane 2 0:0 0.7:0.4 1:1
 macro Pull: Under.level by 6, Under.octave to -3, Under.semitone to 12
 macro Pitch: Strings.level by 9, Strings.octave to 0
 macro Flange: Chorus.mix to 90, Chorus.feedback to 90
@@ -274,15 +311,17 @@ lfo 6: Sine, rate 0.264, phase 154
 route lfo 6 > f1.cutoff 4, both
 fx Drive: Tape, amount 4, bias 23
 set Drift 10, Analog 28, Voice spread 8
+layer Deep: Idol, Shape 1 0, Level 1 100, octave -2, level -7.9, velocity 90, amp 1.9 1 100 0.02, curve -40, to effects
+set Epic 22
 )",
 R"(Leather Wing
-Two beats of a great wing, seen from below. Try Bones and Thump; long keys do not matter.
+Two deep beats of a great wing over your head. Try Bones and Thump; long keys do not matter.
 wing, dragon, flap, creature
-main 4.7
-layer Skin: Idol, velocity 85, Level 1 0, Noise 100, Colour 0.5, pan -60, mix 0, level -22.3, amp 0.005 1 100 0.2
-layer Drum: Iron / Drum / Skin / Hand, Hardness 25, Contact 6, Decay 0.5, Size -12, mix -5, level 2.0, amp 0.001 1 100 0.3, to f2
-layer Creak: Strings / Bowed / Gut, Speed 5, Force 80, Rosin 80, Size -6, pan -60, mix -14, level -19.3, octave -1, amp 0.1 1 100 0.2, to f2
-layer Air: Legion / Tuned noise, Filter 45, Clock 60, Resonance 35, pan 70, mix -6, level -25.5, amp 0.01 1 100 0.2
+main -2.1
+layer Skin: Idol, velocity 90, Level 1 0, Noise 100, Colour 0.5, pan -60, mix 0, level -14.0, amp 0.005 1 100 0.2
+layer Drum: Iron / Drum / Skin / Hand, Hardness 25, Contact 6, Decay 0.5, Size -12, mix -5, level 2.0, delay 0.17, velocity 90, amp 0.001 1 100 0.3, to f2
+layer Creak: Strings / Bowed / Gut, Speed 5, Force 80, Rosin 80, Size -6, pan -60, mix -14, level -17.8, octave -1, velocity 90, amp 0.1 1 100 0.2, to f2
+layer Air: Legion / Tuned noise, Filter 45, Clock 60, Resonance 35, pan 70, mix -6, level -17.8, velocity 90, amp 0.01 1 100 0.2
 
 tie Drum > Air excite 60
 tie Creak > Skin ring 90, bias 20
@@ -298,8 +337,9 @@ set filter routing Parallel
 fx Drive: Transformer, amount 8
 fx Reverb: Hall, size 45, decay 1.6, mix 14
 gesture 1.5: once, key C3, pitch 0:-3 0.15:4 0.45:-5 0.62:5 1:-6, level 0:0 0.14:1 0.4:0.25 0.5:0.2 0.63:0.95 1:0, lane 1 0:0.3 0.3:0.8 0.5:0.4 0.8:1 1:0.9, lane 2 0:0 0.15:1 0.42:0.1 0.5:0.1 0.63:1 1:0
-layer Cue: Idol, Shape 1 3, Level 1 100, key follow 0, octave -4, semitone -11, delay 0.12, amp 0 0.6 100 0.02, mute
-tie Cue > Drum strike 95, own 0, threshold -34, hold 400, before 6
+layer Beat one: Legion / Bass drum, Attack 10, Brightness 30, Decay 45, level 2.2, octave -2, delay 0.17, velocity 90, amp 0.015 0.5 0 0.2, to effects
+layer Beat two: Legion / Bass drum, Attack 10, Brightness 25, Decay 55, level 2.5, octave -2, semitone -3, delay 0.9, velocity 90, amp 0.015 0.8 0 0.3, to effects
+layer Again: Iron / Drum / Skin / Hand, Hardness 30, Contact 6, Decay 0.6, Size -17, mix -6, level -1.4, delay 0.93, velocity 90, amp 0.001 1 100 0.3, to f2
 macro Bones: Creak.level by 14, Creak.octave to 0
 macro Thump: Drum.level by 9, Skin.level by -6, Air.level by -10
 macro Bat: Skin.Colour to 2.2, f1.cutoff to 900, Drum.Size to 5
@@ -315,14 +355,15 @@ route random 2 > Drum.fine -6, both
 lfo 6: Sine, rate 0.310, phase 31
 route lfo 6 > f1.cutoff 7, both
 set Drift 9, Analog 28, Voice spread 15
+set Epic 55
 )",
 R"(Data Sweep
-A clean scan line crosses the screen. Try Steps and high keys for menus.
+A clean scan line sweeps the screen over a soft low hum. Try Steps and high keys for menus.
 sci-fi, scan, clean, digital
-main 2.7
-layer Line: Legion / Comb saw, Resonance 60, Comb pitch 30, Source 60, pan -90, mix 0, level 2.0, octave -1, amp 0.02 1 100 0.15
-layer Bits: Legion / Toy keys, Mangle 50, Crush 45, Clock 60, pan -90, mix -7, level -10.2, octave 1, amp 0.05 1 100 0.15
-layer Hiss: Legion / Tuned noise, Filter 80, Clock 70, Resonance 70, pan 90, mix -6, level -9.4, octave 2, amp 0.02 1 100 0.15
+main 2.6
+layer Line: Legion / Comb saw, Resonance 60, Comb pitch 30, Source 60, pan -90, mix 0, level 2.0, octave -1, velocity 90, amp 0.02 1 100 0.15
+layer Bits: Legion / Toy keys, Mangle 50, Crush 45, Clock 60, pan -90, mix -7, level -8.7, octave 1, velocity 90, amp 0.05 1 100 0.15
+layer Hiss: Legion / Tuned noise, Filter 80, Clock 70, Resonance 70, pan 90, mix -6, level -7.8, octave 2, velocity 90, amp 0.02 1 100 0.15
 tie Bits > Line fm 30, range 4
 tie Bits > Hiss ring 80
 steps 1: rate 1/64, values 0 0.7 0.3 1 0.2 0.8 0.5 0.9
@@ -355,17 +396,21 @@ lfo 6: Sine, rate 0.380, phase 293
 route lfo 6 > f1.cutoff 5, both
 fx Drive: Tape, amount 3, bias 24
 set Drift 12, Analog 23, Voice spread 10
+layer Hum: Idol, Shape 1 0, Level 1 100, octave -2, pan -60, level -12.1, velocity 90, amp 0.05 1 100 0.15, to effects
+route lane 2 > Hum.level 30
+route lane 1 > Hum.pan to 60
+set Epic 25
 )",
 R"(Tunnel Express
-A train tears through a station without stopping. Try longer lengths, and Horn.
+A train tears through a station: a wall of air and iron slams past. Try longer lengths, and Horn.
 train, vehicle, pass, huge
-main 3.4
-layer Wheels: Legion / Scrap metal, Object 40, Hardness 50, Damping 50, pan -90, mix 0, level 0.6, octave -1, amp 0.05 1 100 0.5
+main -4.5
+layer Wheels: Legion / Scrap metal, Object 40, Hardness 50, Damping 50, pan -90, mix 0, level -3.1, octave -1, velocity 90, amp 0.05 1 100 0.5
 layer Clock: Idol, Shape 1 3, Level 1 100, key follow 0, amp 0 0.19 0 0.02, loop, mute
-layer Mass: Legion / Saw crowd, Scatter 90, Density 60, Overlap 60, pan -70, mix -3, level 2.0, octave -3, amp 0.05 1 100 0.6
-layer Wind: Idol, Level 1 0, Noise 100, Colour 0.3, pan -90, mix 0, level -9.4, amp 0.05 1 100 0.6
-layer Horn: Breath / Reed / Slurred, Pressure 3.4, Bell 220, pan -100, mix -7, level -14.1, semitone 3, amp 0.15 1 100 0.3, voices 2, detune 40
-layer Rail: Strings / Bowed / Steel, Speed 45, Force 70, Rosin 70, pan -100, mix -7, level -17.7, octave 1, amp 0.1 1 100 0.4
+layer Mass: Legion / Saw crowd, Scatter 90, Density 60, Overlap 60, pan -70, mix -3, level 2.0, octave -3, velocity 90, amp 0.05 1 100 0.6
+layer Wind: Idol, Level 1 0, Noise 100, Colour 0.3, pan -90, mix 0, level -4.0, velocity 90, amp 0.05 1 100 0.6
+layer Horn: Breath / Reed / Slurred, Pressure 3.4, Bell 220, pan -100, mix -7, level -11.3, semitone 3, velocity 90, amp 0.15 1 100 0.3, voices 2, detune 40
+layer Rail: Strings / Bowed / Steel, Speed 45, Force 70, Rosin 70, pan -100, mix -7, level -11.9, octave 1, velocity 90, amp 0.1 1 100 0.4
 tie Clock > Wheels strike 85, own 0, threshold -40, before 6, hold 60
 tie Mass > Wind ring 100, bias 0
 tie Wheels > Rail excite 55, own 100
@@ -380,12 +425,12 @@ route lane 1 > Rail.pan to 100
 fx Delay: Dark, ms, 1 time 0.07, 1 level 60, 2 time 0.11, 2 level 50, 1 pan -80, 2 pan 80, feedback 40, mix 18
 fx Reverb: Cave, size 50, decay 2.8, mix 24
 gesture 3: once, key C3, pitch 0:2 0.4:1.8 0.6:-2.4 1:-3, level 0:0 0.35:0.6:-0.3 0.5:1 0.65:0.8 1:0:0.3, lane 1 0:0 0.4:0.1 0.6:0.9 1:1, lane 2 0:0 0.35:0.4 0.5:1 0.65:0.6 1:0
-macro Horn: Horn.level by 10
+macro Horn: Horn.level by 16, Horn.Bell to 290
 macro Rails: Rail.level by 12, Rail.octave to 2
 macro Speed: Clock.decay to 0.09, Mass.octave to -2
 macro Freight: Mass.level by 5, Mass.octave to -4, Clock.decay to 0.42
 macro Tunnel: Reverb.mix to 65, Reverb.decay to 9
-macro Outside: Reverb.mix to 0, Delay.mix to 0
+macro Outside: Reverb.mix to 0, Delay.mix to 0, Epic to 0
 macro Muffled: f1.cutoff to 40
 macro Rust: f1.drive to 24, f1.level to -12, Wheels.Grit to 100
 random 2: rate 2.38, smooth 46, seed 263
@@ -397,15 +442,22 @@ lfo 6: Sine, rate 0.287, phase 310
 route lfo 6 > f1.cutoff 4, both
 fx Drive: Tape, amount 4, bias 22
 set Drift 16, Analog 23, Voice spread 15
+layer Thunder: Idol, Shape 1 1, Level 1 100, octave -2, semitone -3, pan -60, level -24.6, velocity 90, amp 0.05 1 100 0.6, to effects
+layer Blast: Idol, Level 1 0, Noise 100, Colour 0.9, pan -90, level -25.1, velocity 90, amp 0.05 1 100 0.5, to effects
+route lane 2 > Thunder.level 40
+route lane 2 > Blast.level 45
+route lane 1 > Blast.pan to 90
+route lane 1 > Thunder.pan to 50
+set Epic 70, Scale 5
 )",
 R"(Sand Veil
-A gust drags sand across stone. Try Grit and low speeds; layer it under footsteps.
+A heavy gust drags a veil of sand across stone. Try Grit and low speeds; layer it under footsteps.
 sand, wind, desert, soft
-main 8.0 8.6
-layer Sand: Legion / Shakers, Object 40, Shake 85, Decay 95, pan -70, mix 0, level 2.0, amp 0.05 1 100 0.3
-layer Gust: Breath / Flute, Pressure 0.45, Hiss 100, Bell 60, mix -8, level -31.6, octave -1, amp 0.1 1 100 0.4
-layer Dust: Codex / Shifting Sand / Spectral, Frame 20, Spread 14, Jitter 80, pan 60, mix -6, level -24.1, octave 1, amp 0.1 1 100 0.3
-layer Bed: Idol, Level 1 0, Noise 100, Colour 1.6, pan -90, mix -5, level -31.1, amp 0.05 1 100 0.3
+main 5.5
+layer Sand: Legion / Shakers, Object 40, Shake 85, Decay 95, pan -70, mix 0, level 2.0, velocity 90, amp 0.05 1 100 0.3
+layer Gust: Breath / Flute, Pressure 0.45, Hiss 100, Bell 60, mix -8, level -21.9, octave -1, velocity 90, amp 0.1 1 100 0.4
+layer Dust: Codex / Shifting Sand / Spectral, Frame 20, Spread 14, Jitter 80, pan 60, mix -6, level -15.1, octave 1, velocity 90, amp 0.1 1 100 0.3
+layer Bed: Idol, Level 1 0, Noise 100, Colour 1.6, pan -90, mix -5, level -17.4, velocity 90, amp 0.05 1 100 0.3
 tie Sand > Dust vocode 80, bands 32, release 15
 tie Gust > Sand ring 40, bias 55
 tie Sand > Bed ring 70, bias 20
@@ -436,14 +488,18 @@ lfo 6: Sine, rate 0.356, phase 320
 route lfo 6 > f1.cutoff 7, both
 fx Drive: Tape, amount 3, bias 25
 set Drift 16, Analog 29, Voice spread 17
+layer Press: Idol, Level 1 0, Noise 100, Colour 0, pan -60, level -50.0, velocity 90, amp 0.1 1 100 0.4, to effects
+route lane 2 > Press.level 18
+route lane 1 > Press.pan to 60
+set Epic 35
 )",
 R"(Rope Swing
-A rope whirls overhead for as long as you hold the key. Try Whistle; let go to stop.
+A heavy rope whirls overhead, thrumming low on each pass, while the key is held. Try Whistle.
 rope, loop, swing, circling
-main 5.8
-layer Air: Legion / Tuned noise, Filter 30, Clock 70, Resonance 50, mix 0, level 2.0, amp 0.05 1 100 0.3
-layer Hum: Breath / Flute, Pressure 0.35, Hiss 60, Bell 30, mix -7, level -7.9, octave -1, amp 0.05 1 100 0.3
-layer Fibre: Strings / Bowed / Gut, Speed 12, Force 35, Rosin 60, mix -7, level 0.4, octave -1, amp 0.1 1 100 0.3
+main 5.6
+layer Air: Legion / Tuned noise, Filter 30, Clock 70, Resonance 50, mix 0, level 2.0, velocity 90, amp 0.05 1 100 0.3
+layer Hum: Breath / Flute, Pressure 0.35, Hiss 60, Bell 30, mix -7, level -9.6, octave -1, velocity 90, amp 0.05 1 100 0.3
+layer Fibre: Strings / Bowed / Gut, Speed 12, Force 35, Rosin 60, mix -7, level -2.7, octave -1, velocity 90, amp 0.1 1 100 0.3
 tie Air > Hum excite 100, own 0
 tie Fibre > Air ring 95, bias 15
 filter 1: State notch, cutoff 700, reso 30, character 30
@@ -474,15 +530,19 @@ lfo 6: Sine, rate 0.380, phase 193
 route lfo 6 > f1.cutoff 5, both
 fx Drive: Tape, amount 5, bias 22
 set Drift 15, Analog 25, Voice spread 11
+layer Whum: Idol, Shape 1 1, Level 1 100, octave -2, level -35.0, velocity 90, amp 0.05 1 100 0.3, to effects
+route lane 2 > Whum.level 35
+route lane 1 > Whum.pan 60, both
+set Epic 20, Scale 2
 )",
 R"(Glass Comet
-A bright, tuned streak with dust behind it. Try chords, and Tail.
+A bright comet roars past on a low core, dragging glittering dust. Try chords, and Tail.
 magic, tonal, bright, shimmer
-main 2.3
-layer Core: Legion / Bent phase, Ratio 45, Bend 40, Lean 60, pan -85, mix -2, level -9.2, octave 1, amp 0.05 1 100 0.3
-layer Rim: Codex / Glass Rim / Spectral, Frame 10, Spread 6, pan -60, mix -4, level 2.0, octave 1, amp 0.1 1 100 0.5, voices 3, detune 18
-layer Dust: Legion / Falling grains, Scatter 75, Grains 80, Direction 80, pan 80, mix -8, level -11.0, octave 1, amp 0.1 1 100 0.6
-layer Air: Idol, Level 1 0, Noise 100, Colour 2.4, pan -90, mix -8, level -7.0, amp 0.05 1 100 0.3
+main -2.6
+layer Core: Legion / Bent phase, Ratio 45, Bend 40, Lean 60, pan -85, mix -2, level -3.3, octave 1, velocity 90, amp 0.05 1 100 0.3
+layer Rim: Codex / Glass Rim / Spectral, Frame 10, Spread 6, pan -60, mix -4, level 2.0, octave 1, velocity 90, amp 0.1 1 100 0.5, voices 3, detune 18
+layer Dust: Legion / Falling grains, Scatter 75, Grains 80, Direction 80, pan 80, mix -8, level -8.9, octave 1, velocity 90, amp 0.1 1 100 0.6
+layer Air: Idol, Level 1 0, Noise 100, Colour 2.4, pan -90, mix -8, level -2.6, velocity 90, amp 0.05 1 100 0.3
 tie Core > Rim fm 70, range 8
 tie Rim > Air vocode -60, bands 24
 tie Dust > Core ring 40, bias 50
@@ -498,7 +558,7 @@ fx Afterimage: fade 2.5, smear 30, focus -42, tilt 3, mix 30
 fx Reverb: Hall, size 40, decay 3.5, mix 24
 gesture 1.3: once, key C3, pitch 0:0 0.35:12:0.3 0.6:7 1:0, level 0:0 0.35:1 0.6:0.6 1:0, lane 1 0:0 0.6:0.8 1:1, lane 2 0:0 0.4:1 1:0.3
 macro Tail: Dust.level by 11, Dust.release to 2
-macro Heat: Core>Rim.amount to 100, Core>Rim.range to 16, Rim.level by 6
+macro Heat: Core.level by 4, Core>Rim.amount to 100, Core>Rim.range to 16, Rim.level by 6
 macro Echo: Delay.mix to 60, Delay.feedback to 80
 macro Ice: Rim.level by 8, Core.level by -14
 macro Fall: Core.octave to -1, Rim.octave to -1, Dust.octave to -1
@@ -514,16 +574,23 @@ lfo 6: Sine, rate 0.403, phase 34
 route lfo 6 > f1.cutoff 8, both
 fx Drive: Tape, amount 5, bias 31
 set Drift 9, Analog 26, Voice spread 10
+layer Head: Idol, Shape 1 1, Level 1 100, octave -2, pan -60, level -34.9, velocity 90, amp 0.05 1 100 0.4, to effects
+layer Burn: Legion / Falling grains, Scatter 70, Grains 70, Direction 60, pan -80, level -23.3, octave -2, velocity 90, amp 0.03 1 100 0.5, to effects
+route lane 2 > Head.level 30
+route lane 2 > Burn.level 30
+route lane 1 > Burn.pan to 80
+route velocity > Core.Bend 35
+set Epic 65, Scale 6
 )",
 R"(Storm Gate
-A door opens on a storm and shuts again. Wide and slow; try Rain, and Slam.
+A great door groans open on a storm, then slams shut with a boom. Wide and slow; try Rain, and Slam.
 storm, wide, wind, transition
-main 8.0 1.6
-layer Left: Legion / Tuned noise, Filter 20, Clock 75, Resonance 30, mix -2, level -1.7, pan -80, amp 0.05 1 100 0.5
-layer Right: Legion / Tuned noise, Filter 28, Clock 65, Resonance 38, mix -2, level -5.5, semitone 5, pan 80, amp 0.05 1 100 0.5
-layer Howl: Breath / Flute / Overblow 1, Pressure 0.8, Hiss 70, Bell 40, mix -7, level -19.8, octave -1, amp 0.2 1 100 0.5
-layer Rain: Legion / Droplets, Scatter 100, Density 90, Chord 70, mix -8, level -11.7, octave 2, amp 0.1 1 100 0.5
-layer Slam: Iron / Plate / Wood / Hammer / Rings on, Hardness 45, Decay 0.5, Size -16, Noise 40, mix 0, level 2.0, amp 0 1 100 0.5, to effects
+main -3.9
+layer Left: Legion / Tuned noise, Filter 20, Clock 75, Resonance 30, mix -2, level -0.0, pan -80, velocity 90, amp 0.05 1 100 0.5
+layer Right: Legion / Tuned noise, Filter 28, Clock 65, Resonance 38, mix -2, level 0.0, semitone 5, pan 80, velocity 90, amp 0.05 1 100 0.5
+layer Howl: Breath / Flute / Overblow 1, Pressure 0.8, Hiss 70, Bell 40, mix -7, level -5.7, octave -1, velocity 90, amp 0.2 1 100 0.5
+layer Rain: Legion / Droplets, Scatter 100, Density 90, Chord 70, mix -8, level -6.0, octave 2, velocity 90, amp 0.1 1 100 0.5
+layer Slam: Iron / Plate / Wood / Hammer / Rings on, Hardness 45, Decay 0.5, Size -16, Noise 40, mix 0, level 2.0, velocity 90, amp 0 1 100 0.5, to effects
 tie Left > Howl excite 85, own 40
 tie Howl > Right vocode 55, bands 18
 tie Rain > Left ring 60, bias 50
@@ -541,7 +608,7 @@ layer Cue: Idol, Shape 1 3, Level 1 100, delay 1.55, amp 0 0.02 0 0.02, mute
 tie Cue > Slam strike 100, own 0, threshold -34, hold 400, before 6
 macro Rain: Rain.level by 13
 macro Howl: Howl.level by 12, Howl.Growl to 50
-macro Slam: Slam.level by 9, Slam.Hardness to 95, Slam.Size to -4
+macro Slam: Slam.level by 9, Shut.level by 6, Slam.Hardness to 95, Slam.Size to -4
 macro Wide: Left.octave to -1, Right.octave to 1, EQ.1 gain to 12
 macro Keyhole: f1.reso to 75, f1.cutoff to 900
 macro Gusts: lfo 1.rate to 2, Howl.level by 7
@@ -556,14 +623,16 @@ lfo 6: Sine, rate 0.403, phase 103
 route lfo 6 > f1.cutoff 8, both
 fx Drive: Tape, amount 3, bias 32
 set Drift 15, Analog 26, Voice spread 18
+layer Shut: Legion / Bass drum, Attack 45, Brightness 20, Decay 80, level -11.0, octave -3, delay 1.55, velocity 90, amp 0 1.8 0 0.6, to effects
+set Epic 75, Scale 5, Bass 20, Sub tune 38, Length 1.0
 )",
 R"(Throat Wind
-A tunnel breathes out at you, almost a growl. Try Growl and the lowest octave.
+A vast tunnel breathes out over you, rumbling into a growl. Try Growl and the lowest octave.
 breath, tunnel, growl, dark
-main 2.1
-layer Lung: Breath / Lips / Breath, Pressure 2.6, Opening 2.2, Hiss 85, Growl 45, pan -50, mix 0, level 2.0, octave -1, amp 0.15 1 100 0.5
-layer Wind: Idol, Level 1 0, Noise 100, Colour 0.5, pan -80, mix -3, level -6.4, amp 0.1 1 100 0.5
-layer Rasp: Legion / Loopback, Ratio 30, Depth 70, Delay 55, mix -9, level -1.1, octave -2, amp 0.2 1 100 0.5
+main -3.4
+layer Lung: Breath / Lips / Breath, Pressure 2.6, Opening 2.2, Hiss 85, Growl 45, pan -50, mix 0, level 2.0, octave -1, velocity 90, amp 0.15 1 100 0.5
+layer Wind: Idol, Level 1 0, Noise 100, Colour 0.5, pan -80, mix -3, level -4.4, velocity 90, amp 0.1 1 100 0.5
+layer Rasp: Legion / Loopback, Ratio 30, Depth 70, Delay 55, mix -9, level -3.6, octave -2, velocity 90, amp 0.2 1 100 0.5
 tie Wind > Lung vocode 70, bands 20, formant -4, unvoiced 30
 tie Rasp > Wind ring 55, bias 35
 tie Lung > Rasp vocode 60, bands 16
@@ -591,15 +660,21 @@ route random 2 > Rasp.level 4, both
 lfo 6: Sine, rate 0.333, phase 12
 route lfo 6 > f1.cutoff 8, both
 set Drift 15, Analog 30, Voice spread 17
+layer Gullet: Idol, Shape 1 1, Level 1 100, octave -2, semitone -5, level -33.7, velocity 90, amp 0.2 1 100 0.5, to effects
+layer Rush: Idol, Level 1 0, Noise 100, Colour 1.4, pan -70, level -37.2, velocity 90, amp 0.2 1 100 0.5, to effects
+route lane 2 > Gullet.level 30
+route lane 2 > Rush.level 40
+route lane 1 > Rush.pan to 70
+set Epic 60, Scale 6
 )",
 R"(Wire Whip
-A cable swings round and cracks at the end. Move the crack with the length; try Crack.
+A heavy cable thrums round and cracks with a hard low snap. Try Crack and Yard.
 whip, crack, cable, violent
-main 1.4
-layer Swing: Legion / Tuned noise, Filter 65, Clock 78, Resonance 60, pan -80, mix -4, level 2.0, octave 1, amp 0.02 1 100 0.1
-layer Wire: Strings / Plucked / Wire, Force 60, Decay 3, Stiffness 50, Buzz 40, pan -90, mix -3, level 0.1, octave 1, amp 0.1 1 100 0.3
-layer Crack: Legion / Snare drum, Noise 80, Shell 70, Decay 20, pan -45, mix 2, level 1.9, octave 1, amp 0 1 100 0.1, to effects
-layer Snap: Flame / Algorithm 0 / Waves Sine Sine Square Pulse, Level 1 100, Level 2 90, Level 3 70, Ratio 2 5.3, Ratio 3 11, Depth 90, mix -2, level -2.4, octave 2, delay 0.466, amp 0 0.05 0 0.05, to effects
+main -0.1
+layer Swing: Legion / Tuned noise, Filter 65, Clock 78, Resonance 60, pan -80, mix -4, level -1.2, octave 1, velocity 90, amp 0.02 1 100 0.1
+layer Wire: Strings / Plucked / Wire, Force 60, Decay 3, Stiffness 50, Buzz 40, pan -90, mix -3, level -1.8, octave 1, velocity 90, amp 0.1 1 100 0.3
+layer Crack: Legion / Snare drum, Noise 80, Shell 70, Decay 20, pan -45, mix 2, level 2.0, octave 1, velocity 90, amp 0 1 100 0.1, to effects
+layer Snap: Flame / Algorithm 0 / Waves Sine Sine Square Pulse, Level 1 100, Level 2 90, Level 3 70, Ratio 2 5.3, Ratio 3 11, Depth 90, mix -2, level -2.9, octave 2, delay 0.466, velocity 90, amp 0 0.05 0 0.05, to effects
 tie Swing > Wire excite 85, own 20, colour 3
 tie Snap > Crack strike 100, own 0, threshold -34
 tie Snap > Wire excite 100, own 100
@@ -629,6 +704,11 @@ lfo 6: Sine, rate 0.356, phase 15
 route lfo 6 > f1.cutoff 6, both
 fx Drive: Tape, amount 3, bias 28
 set Drift 10, Analog 27, Voice spread 8
+layer Sling: Idol, Shape 1 1, Level 1 100, octave -2, pan -60, level -32.3, velocity 90, amp 0.02 1 100 0.1, to effects
+layer Smack: Legion / Bass drum, Attack 55, Brightness 40, Decay 35, level -0.6, octave -2, delay 0.466, velocity 90, amp 0 0.4 0 0.15, to effects
+route lane 2 > Sling.level 35
+route lane 1 > Sling.pan to 60
+set Epic 50, Scale 3
 )",
     };
 }

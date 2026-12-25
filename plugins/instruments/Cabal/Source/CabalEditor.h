@@ -3,7 +3,7 @@
 #include "CabalLook.h"
 namespace cnc::ui
 {
-    constexpr int kPages = 7, kCue = 6;                                                     // CUE is the first tab and the last index: the others keep their numbers
+    constexpr int kPages = 7, kMain = 6;                                                     // CUE is the first tab and the last index: the others keep their numbers
     // a number that is not in the control table: a field of the gesture
     void flightTab (Panel&);                                                                // PageFlight.cpp: the first tab of RITES
     struct Field : Ctl
@@ -40,6 +40,9 @@ namespace cnc::ui
     void openCapture (Host&); void openRender (Host&); void openSurround (Host&);            // the panels over any page
     void sheet (Host&, R, std::vector<Panel::Tab>, std::function<void (Panel&, int)>, int tab); void sheetHead (Panel&, const char* name, const Str& sub);      // what they are made with
     void chooseFolder (Host&, std::function<void (juce::File)>);                             // starts at the folder for renders
+    // one engine toy drawn live (CabalToys.h) for a layer: keep one per place it is shown; update() at each tick, true when the picture changed
+    struct LiveToy { juce::Image img; std::vector<std::uint32_t> buf; float last = 0; double struck = -1.0e9; int skip = 0; bool update (Host&, int layer, int w, int h); void draw (G& g, R r) const { if (img.isValid()) { g.setOpacity (1); g.drawImage (img, r, juce::RectanglePlacement::centred); } } };
+    void openKeys (Host&);                                                                   // a keyboard along the foot (CabalLook.cpp)
 
     struct Window : juce::Component, juce::FileDragAndDropTarget, private juce::Timer
     {
@@ -47,10 +50,12 @@ namespace cnc::ui
         ~Window() override;
         void paint (G&) override; void paintOverChildren (G&) override;
         void go (int page); void tick(); void step (bool back);
+        static int heightFor (const CabalProcessor&); void place(); void setTall (bool); void menu(); void help(); void transport(); void listen();
+        Button* lightKey = nullptr; Button* darkKey = nullptr; double fired = 0, stale = 0; ClipPtr heard; float lufs = -120, sub = -90;
         void mouseUp (const juce::MouseEvent&) override; bool keyPressed (const juce::KeyPress&) override;
         bool isInterestedInFileDrag (const juce::StringArray&) override; void filesDropped (const juce::StringArray&, int x, int y) override;
         Host h; std::array<std::unique_ptr<Page>, kPages> page; std::unique_ptr<Page> head; std::unique_ptr<juce::Component> picker;
-        static constexpr int kW = 1280, kH = 820;
+        static constexpr int kW = 1280, kH = 820, kTaller = 140;
     private:
         void timerCallback() override { tick(); }
         int quietTicks = 0, built = 0, hold = 0; Str lastStatus; std::array<float, 8> met {}; std::array<int, 6> readout {}; bool alarm = false; const Theme* worn; juce::Image top; std::uint64_t topKey = 0; juce::Image old; double oldAt = 0, began = 0, spent = 0; int frames = 0;
@@ -58,7 +63,7 @@ namespace cnc::ui
     struct Editor : juce::AudioProcessorEditor
     {
         explicit Editor (CabalProcessor&); ~Editor() override; void resized() override; Window& inner() { return *w; }
-        void theme (bool light); void rebuild();                                            // light or dark, remembered for every plugin that has a light skin
+        void theme (bool light); void rebuild(); void fit (float scale = 0);                                            // light or dark, remembered for every plugin that has a light skin
     private: void keep(); void restore(); CabalProcessor& pr; std::unique_ptr<Window> w; bool ready = false;
     };
 }

@@ -157,7 +157,7 @@ namespace cnc::ui
     struct Button : Ctl
     {
         Button (Host& x, const Str& t, std::function<void()> f) : Ctl (x), label (t), go (std::move (f)) { setWantsKeyboardFocus (true); setTitle (t); }
-        Str label; std::function<void()> go; std::function<bool()> on, enabled; Col fill = col (T().sel); float px = 12; bool dashed = false, flat = false; std::function<void (G&, R, Col)> icon; int source = 0;   // source: a modulator that can be dragged from here
+        Str label; std::function<void()> go; std::function<bool()> on, enabled; Col fill = col (T().sel); float px = 12; bool dashed = false, flat = false, primary = false; std::function<void (G&, R, Col)> icon; int source = 0;   // source: a modulator that can be dragged from here
         void paint (G&) override; void tick() override; void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent&) override; bool keyPressed (const juce::KeyPress&) override;
         std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
     private: bool was = false;
@@ -237,6 +237,7 @@ namespace cnc::ui
     // still: behind the light, drawn again when the key changes; strokes: this frame's light; words: on top
     Display& lightBox (Display&, KeyOf key, std::function<void (G&, R)> still, std::function<void (Light&, R)> strokes, std::function<void (G&, R)> words = {}, float trail = 0.3f, float after = 0.3f);
 
+    void sliderTrack (G&, R, float n, float zero, Col, bool hot, float alpha = 1);      // the one slider: track, value, round thumb
     // the ring, its ticks, the value lit along it and its bright point; shared by every dial
     float dragStep (const juce::MouseEvent&, P2& last);                                    // pixels moved since the last event along the axis that moved most (up and right are more); Shift or Ctrl/Cmd: a tenth
     Str fitValue (const Str& v, float room, float& px);                                     // a dial's number, shortened (2.6k, 38%) before it gets smaller than 10 px
@@ -289,13 +290,12 @@ namespace cnc::ui
         explicit Page (Host& x) : h (x) {} Host& h; std::vector<std::unique_ptr<Ctl>> parts; std::function<void (G&)> back;
         Panel& panel (R r, std::vector<Panel::Tab> t, std::function<void (Panel&, int)> b) { auto u = std::make_unique<Panel> (h, std::move (t), std::move (b)); auto& c = *u; c.setBounds (r.toNearestInt()); addAndMakeVisible (c); parts.push_back (std::move (u)); return c; }
         template <class C, class... A> C& add (R r, A&&... a) { auto u = std::make_unique<C> (h, std::forward<A> (a)...); auto& c = *u; c.setBounds (r.toNearestInt()); addAndMakeVisible (c); parts.push_back (std::move (u)); return c; }
-        void make() { for (auto& c : parts) if (auto* q = dynamic_cast<Panel*> (c.get())) q->make(); repaint(); }
+        virtual void make() { for (auto& c : parts) if (auto* q = dynamic_cast<Panel*> (c.get())) q->make(); repaint(); }
         virtual void tick() { for (auto& c : parts) if (c->isVisible()) c->tick(); }
         void paint (G& g) override; void visibilityChanged() override { if (! isVisible()) for (auto& c : parts) if (auto* q = dynamic_cast<Panel*> (c.get())) q->ground = {}; }      // the hidden pages keep no pictures
     };
     std::unique_ptr<Page> makeSpirits (Host&); std::unique_ptr<Page> makeTies (Host&); std::unique_ptr<Page> makeCrypt (Host&); std::unique_ptr<Page> makeForces (Host&); std::unique_ptr<Page> makeRites (Host&); std::unique_ptr<Page> makeGrimoire (Host&);
-    std::unique_ptr<Page> makeCue (Host&); int cueLaneAt (Page&, int x, int y);      // PageCue.cpp; the lane under a point, -1 none
-    Ctl& addTakeStrip (Page&, R);                                                    // the variation takes as one row, for CUE (PageGrimoire.cpp)
+    std::unique_ptr<Page> makeMain (Host&); int mainLayerAt (Page&, int x, int y);    // PageMain.cpp; the layer of the tile under a point, -1 none
 
 #if CABAL_FX
     std::vector<Panel::Tab> inputTabs (Host&); void inputPanel (Panel&, int tab);           // the track's input on SPIRITS (PageInput.cpp)

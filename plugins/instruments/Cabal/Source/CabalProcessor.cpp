@@ -342,7 +342,7 @@ void CabalProcessor::service()
     if (engine().needsPrepare() && getSampleRate() > 0 && ! isNonRealtime()) { suspendProcessing (true); prepareToPlay (getSampleRate(), getBlockSize()); suspendProcessing (false); }   // the audio lock first, then ours, as in a render
 }
 void CabalProcessor::timerCallback() { service(); }
-void CabalProcessor::prepareToPlay (double sr, int block) { const Lock sl (guard); Base::prepareToPlay (sr, block);
+void CabalProcessor::prepareToPlay (double sr, int block) { const Lock sl (guard); Base::prepareToPlay (sr, block); monSr = (float) sr; monZ = {};
 #if CABAL_FX
     if (sr != tapeSr) { tapeSr = sr; for (auto& t : tape) t.assign ((size_t) (kTapeSeconds * sr), 0.0f); tapeAt = 0; takeFrom = -1; }
 #endif
@@ -352,6 +352,30 @@ void CabalProcessor::playGesture (bool on) { capture.mark (on); playOn (engine()
 float CabalProcessor::gestureProgress() const { return const_cast<CabalProcessor*> (this)->engine().gestureProgress(); }
 bool CabalProcessor::gestureReady() const { return canPlay<Dsp> (0); }
 bool CabalProcessor::gestureRunning() const { return const_cast<CabalProcessor*> (this)->engine().gestureRunning(); }
+
+// Monitor only: the sound as it would reach a player through a wall, in mono or from a small speaker. Never on a render (processBlock skips it then).
+void CabalProcessor::monitor (juce::AudioBuffer<float>& b)
+{
+    const bool wall = behindWall.load(), mono = inMono.load(), small = smallSpeaker.load(); if (! (wall || mono || small)) { monZ = {}; return; }
+    const int n = b.getNumSamples(), nc = juce::jmin (8, b.getNumChannels()); if (n == 0 || nc == 0) return;
+    if ((mono || small) && nc > 1) for (int i = 0; i < n; ++i)      // one speaker: every channel but the LFE folded into left and right alike
+    {
+        float x = 0; for (int c = 0; c < nc; ++c) { if (nc > 3 && c == 3) continue; x += b.getSample (c, i); } x *= nc > 2 ? 0.5f : 1.0f / (float) nc;
+        for (int c = 0; c < nc; ++c) b.setSample (c, i, c < 2 ? x : 0.0f);
+    }
+    const float wallK = 1 - std::exp (-6.2831853f * 650.0f / monSr), lowK = 1 - std::exp (-6.2831853f * 320.0f / monSr), highK = 1 - std::exp (-6.2831853f * 6500.0f / monSr);
+    for (int c = 0; c < nc; ++c)
+    {
+        auto* d = b.getWritePointer (c); auto& z = monZ[(size_t) c];
+        for (int i = 0; i < n; ++i)
+        {
+            float x = d[i];
+            if (small) { z[0] += lowK * (x - z[0]); x -= z[0]; z[1] += lowK * (x - z[1]); x -= z[1]; z[2] += highK * (x - z[2]); z[3] += highK * (z[2] - z[3]); x = z[3]; }
+            if (wall) { z[4] += wallK * (x - z[4]); z[5] += wallK * (z[4] - z[5]); z[6] += wallK * (z[5] - z[6]); x = z[6] * 0.7f; }
+            d[i] = x;
+        }
+    }
+}
 
 void CabalProcessor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m)
 {
@@ -376,7 +400,7 @@ void CabalProcessor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer
     }
 #endif
     Base::processBlock (b, m);
-    if (! isNonRealtime()) { capture.level (b.getMagnitude (0, b.getNumSamples())); work->mix (b, getSampleRate()); }
+    if (! isNonRealtime()) { capture.level (b.getMagnitude (0, b.getNumSamples())); work->mix (b, getSampleRate()); monitor (b); }
 }
 
 juce::File CabalProcessor::userPresetFolder() const { return Base::userPresetFolder().getSiblingFile ("Cabal"); }

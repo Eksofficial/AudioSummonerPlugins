@@ -41,7 +41,7 @@ namespace cnc
     };
 
     // A set of variations (CabalVary.h): the same sound, seed and numbers always make the same files. Belongs to the session, not to a preset.
-    struct VarySet { std::uint32_t seed = 1; float reach = 30, hold = 1; std::int16_t count = 16, note = 60; bool time = true, pitch = true, gesture = true; std::array<std::uint8_t, 64> turn {}; };   // reach in %; hold in s, for a sound without a gesture; turn: how often each was rolled again
+    struct VarySet { std::uint32_t seed = 1; float reach = 30, hold = 1; std::int16_t count = 16, note = 60; bool time = true, pitch = true, gesture = true; std::array<std::uint8_t, 64> turn {}; bool hitFrame = true; };   // reach in %; hold in s, for a sound without a gesture; turn: how often each was rolled again
     struct State
     {
         std::array<float, kNumSoft> soft {};
@@ -73,6 +73,7 @@ namespace cnc
         std::array<std::array<float, kSlices>, kLayers> slice {}; std::array<int, kLayers> nSlices {};   // Witness: where each slice starts, 0..1 of the sound, rising; none = the engine's 16 equal ones
         std::uint32_t lockGroups = 0; std::array<std::uint32_t, (kNumControls + 31) / 32> lockControl {};   // Randomise leaves these alone: enum LockGroup, and single controls. Belongs to the session, not to a preset
         VarySet vary {};
+        float settle = -1;                             // MAIN's SETTLE flag, s; -1 = where the hit has died down by itself
         std::int8_t presetType = -1; std::array<char, 96> tags {}; std::array<char, 48> author {};           // GRIMOIRE's type (-1 = none), words with commas between them; UTF-8
 
         bool locked (int c) const { return (lockControl[(size_t) (c >> 5)] >> (c & 31)) & 1u; }

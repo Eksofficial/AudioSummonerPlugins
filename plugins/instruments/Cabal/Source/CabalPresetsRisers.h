@@ -4,20 +4,19 @@ namespace cnc::factory
 {
     inline const char* const kRisers[] = {
 R"(Kettle of Wrath
-Four seconds from a simmer to a scream, and the lid comes off. Try Lid, and shorter lengths.
+Four seconds from a simmer to a scream, and the lid comes off with a boom. Try Lid, and shorter lengths.
 riser, steam, tension, hit, metal
-main 4.4
-layer Water: Idol, Level 1 0, Noise 100, Colour 0.3, Drift 6, velocity 80, mix -3, level -6.0, amp 0.4 1 100 0.05, to f1
+main -5.2
+layer Water: Idol, Level 1 0, Noise 100, Colour 0.3, Drift 6, velocity 80, mix -3, level -3.3, amp 0.4 1 100 0.05, to f1
 
-layer Whistle: Breath / Flute / Slurred / Overblow 1, Pressure 1.2, Hiss 40, Bell 30, velocity 80, mix -1, level -11.2, octave 1, delay 0.8, amp 1.4 1 100 0.08, to f2
-layer Second whistle: Idol, Shape 1 0.7, Level 1 80, Shape 2 1.1, Level 2 60, Tune 2 0.4, Noise 12, Colour 1.5, Drift 6, velocity 80, mix -5, level -14.2, octave 1, semitone 6, delay 1.6, amp 1.6 1 100 0.08, to f2
-layer Lid: Iron / Plate / Steel / Hammer / Rings on, Hardness 85, Contact 0.5, Decay 2.2, Damping 25, Size -8, velocity 80, mix 3, level -10.4, amp 0.001 1 100 1.6, to effects
-layer Rattle: Iron / Plate / Steel / Stick / Rings on, Hardness 60, Decay 0.12, Damping 50, Size 2, velocity 80, mix -5, level -11.5, amp 0.001 1 100 0.1, to effects
+layer Whistle: Breath / Flute / Slurred / Overblow 1, Pressure 1.2, Hiss 40, Bell 30, velocity 80, mix -1, level -5.6, octave 1, delay 0.8, amp 1.4 1 100 0.08, to f2
+layer Second whistle: Idol, Shape 1 0.7, Level 1 80, Shape 2 1.1, Level 2 60, Tune 2 0.4, Noise 12, Colour 1.5, Drift 6, velocity 80, mix -5, level -8.0, octave 1, semitone 6, delay 1.6, amp 1.6 1 100 0.08, to f2
+layer Lid: Iron / Plate / Steel / Hammer / Rings on, Hardness 85, Contact 0.5, Decay 2.2, Damping 25, Size -8, velocity 80, mix 3, level 1.2, delay 3.6, amp 0.001 1 100 1.6, to effects
+layer Rattle: Iron / Plate / Steel / Stick / Rings on, Hardness 60, Decay 0.12, Damping 50, Size 2, velocity 80, mix -5, level -6.2, amp 0.001 1 100 0.1, to effects
 layer Shaking: Idol, Shape 1 3, Level 1 100, amp 0 0.16 0 0.015, loop, mute, key follow 0
-layer Burst: Idol, Shape 1 0.5, Level 1 70, Noise 90, Colour 0.6, Drift 6, delay 3.6, velocity 80, mix 2, level -10.1, octave -1, drive 7, amp 0.002 0.7 0 0.4, to effects
-layer Cue: Idol, Shape 1 3, Level 1 100, delay 3.6, amp 0 0.02 0 0.02, mute
+layer Burst: Idol, Shape 1 0.5, Level 1 70, Noise 90, Colour 0.6, Drift 6, delay 3.6, velocity 80, mix 2, level -3.9, octave -1, drive 7, amp 0.002 0.7 0 0.4, to effects
+layer Boom: Legion / Bass drum, Attack 25, Brightness 20, Decay 75, velocity 85, mix 3, level 2.0, octave -2, semitone -5, delay 3.6, amp 0 2.0 0 1.5, to effects
 tie Shaking > Rattle strike 65, own 0, threshold -36, hold 25, before 6
-tie Cue > Lid strike 100, own 0, threshold -34, before 6
 tie Whistle > Second whistle ring 50, bias 40
 tie Water > Whistle excite 40
 random 1: rate 9, smooth 40, seed 21
@@ -51,21 +50,21 @@ macro Bigger pot: Lid.Size to -22, Burst.octave to -3, Whistle.octave to 0
 macro Pressure: f2.drive to 20, f2.level to -5, f1.reso to 75
 macro No lid: Lid.level by -40, Burst.level by -12
 macro Kitchen: Reverb.mix to 55, Reverb.decay to 5
+set Epic 70, Scale 6, Tail 22
 )",
 R"(Up the Spire
-Each stair a bell, each bell a step too high, until you stand at the big one. Try Stairs.
+Each stair a bell, each bell a step too high, until the big one tolls and the floor shakes. Try Stairs.
 riser, bells, climb, tonal, gothic
-main 3.9
-layer Stair: Iron / Bell / Bronze / Mallet / Rings on, Hardness 60, Decay 1.2, Damping 25, velocity 80, mix 0, level -3.4, octave 1, amp 0.001 1 100 0.5
+main -3.8
+layer Stair: Iron / Bell / Bronze / Mallet / Rings on, Hardness 60, Decay 1.2, Damping 25, velocity 80, mix 0, level -0.4, octave 1, amp 0.001 1 100 0.5
 layer Foot: Idol, Shape 1 3, Level 1 100, amp 0 0.32 0 0.02, loop, mute, key follow 0
-layer Wind: Idol, Level 1 0, Noise 100, Colour 0.9, Drift 7, velocity 80, mix -6, level -12.9, amp 0.5 1 100 0.1
-layer Organ: Idol, Shape 1 1.8, Level 1 70, Shape 2 1.8, Level 2 70, Tune 2 7.05, Drift 7, velocity 80, mix -4, level -9.8, octave -1, amp 1.5 1 100 0.15
-layer Voices: Choir / Alto / Soft / from U / to A, Count 5, Scatter 18, velocity 80, mix -4, level -3.0, delay 1, amp 1.8 1 100 0.2
-layer Great bell: Iron / Bell / Bronze / Hammer / Rings on, Hardness 65, Contact 1.5, Decay 9, Damping 25, Size -5, velocity 80, mix 4, level -5.5, octave -1, amp 0.001 1 100 3, to effects
-layer Weight: Idol, Shape 1 0.4, Level 1 100, Drift 7, delay 3.5, velocity 80, mix 0, level -12.5, octave -2, drive 6, amp 0.003 0.9 0 0.6, to effects
-layer Cue: Idol, Shape 1 3, Level 1 100, delay 3.5, amp 0 0.02 0 0.02, mute
+layer Wind: Idol, Level 1 0, Noise 100, Colour 0.9, Drift 7, velocity 80, mix -6, level -9.5, amp 0.5 1 100 0.1
+layer Organ: Idol, Shape 1 1.8, Level 1 70, Shape 2 1.8, Level 2 70, Tune 2 7.05, Drift 7, velocity 80, mix -4, level -8.0, octave -1, amp 1.5 1 100 0.15
+layer Voices: Choir / Alto / Soft / from U / to A, Count 5, Scatter 18, velocity 80, mix -4, level -2.6, delay 1, amp 1.8 1 100 0.2
+layer Great bell: Iron / Bell / Bronze / Hammer / Rings on, Hardness 65, Contact 1.5, Decay 9, Damping 25, Size -5, velocity 80, mix 4, level 2.0, octave -1, delay 3.5, amp 0.001 1 100 3, to effects
+layer Weight: Idol, Shape 1 0.4, Level 1 100, Drift 7, delay 3.5, velocity 80, mix 0, level -7.5, octave -2, drive 6, amp 0.003 0.9 0 0.6, to effects
+layer Boom: Legion / Bass drum, Attack 25, Brightness 20, Decay 75, velocity 85, mix 3, level 1.2, octave -2, semitone -5, delay 3.5, amp 0 2.0 0 1.5, to effects
 tie Foot > Stair strike 80, own 0, threshold -36, hold 40, before 6
-tie Cue > Great bell strike 100, own 0, threshold -34, before 6
 tie Stair > Organ ring 40, bias 60, release 260
 tie Organ > Voices vocode 35, bands 24
 route lane 1 > Foot.decay to 0.08
@@ -94,19 +93,20 @@ macro Vertigo: Organ.Tune 2 to 6, Voices.Scatter to 50, Stair.Stretch to 35
 macro Gale: Wind.level by 14, f1.reso to 60
 macro Pit: Great bell.octave to -2, Weight.octave to -3, Stair.octave to 0
 macro Tower: Reverb.mix to 60, Reverb.decay to 12
+set Epic 70, Scale 6, Tail 22
 )",
 R"(It Surfaces
-Bowed bronze climbs out of the water for three and a half seconds, and then it is standing in the room. Try Bow and Claws.
+Bowed bronze climbs out of a rumbling deep for three seconds, and then it is standing in the room. Try Bow and Claws.
 riser, horror, bronze, scream, water
-main -4.5
-layer Rods: Legion / Water rods, Water 45, Bow 38, Rods 60, velocity 80, mix 0, level -10.1, octave -1, amp 0.5 1 100 0.03, to f1, pan -30
-layer Claws: Legion / Water rods, Water 75, Bow 45, Rods 90, velocity 80, mix -3, level -9.0, semitone 1, amp 1.2 1 100 0.03, to f1, pan 35
-layer Below: Idol, Shape 1 1.8, Level 1 80, Tune 1 -0.08, Shape 2 2.1, Level 2 75, Tune 2 0.09, Noise 12, Drift 7, velocity 80, mix -3, level -7.8, octave -2, drive 8, amp 0.8 1 100 0.03, to f1
-layer Impact: Iron / Plate / Bronze / Hammer / Rings on, Hardness 70, Contact 1, Decay 2.6, Damping 25, Size -12, velocity 90, mix 5, level 1.0, octave -1, amp 0.001 1 100 2.6, to effects
-layer Weight: Idol, Shape 1 0.3, Level 1 100, Drift 5, velocity 90, delay 3.18, mix 4, level -2.1, octave -2, drive 8, amp 0.002 1.1 0 0.8, to effects
-layer Ringing: Legion / Water rods, Water 60, Bow 32, Rods 60, velocity 90, mix 2, level -0.9, delay 3.15, amp 0.1 3.5 0 3, to effects
-layer Cue: Idol, Shape 1 3, Level 1 100, delay 3.18, amp 0 0.02 0 0.02, mute
-tie Cue > Impact strike 100, own 0, threshold -34, before 6
+main -5.9
+layer Rods: Legion / Water rods, Water 45, Bow 38, Rods 60, velocity 80, mix 0, level -12.9, octave -1, amp 0.5 1 100 0.03, to f1, pan -30
+layer Claws: Legion / Water rods, Water 75, Bow 45, Rods 90, velocity 80, mix -3, level -12.5, semitone 1, amp 1.2 1 100 0.03, to f1, pan 35
+layer Below: Idol, Shape 1 1.8, Level 1 80, Tune 1 -0.08, Shape 2 2.1, Level 2 75, Tune 2 0.09, Noise 12, Drift 7, velocity 80, mix -3, level -14.8, octave -2, drive 8, amp 0.8 1 100 0.03, to f1
+layer Impact: Iron / Plate / Bronze / Hammer / Rings on, Hardness 70, Contact 1, Decay 2.6, Damping 25, Size -12, velocity 90, mix 5, level 2.0, octave -1, delay 3.18, amp 0.001 1 100 2.6, to effects
+layer Weight: Idol, Shape 1 0.3, Level 1 100, Drift 5, velocity 90, delay 3.18, mix 4, level -4.1, octave -2, drive 8, amp 0.002 1.1 0 0.8, to effects
+layer Ringing: Legion / Water rods, Water 60, Bow 32, Rods 60, velocity 90, mix 2, level -7.0, delay 3.15, amp 0.1 3.5 0 3, to effects
+layer Boom: Legion / Bass drum, Attack 25, Brightness 20, Decay 75, velocity 85, mix 3, level 1.8, octave -2, semitone -5, delay 3.18, amp 0 2.0 0 1.5, to effects
+layer Rumble: Legion / Falling grains, Scatter 80, Grains 75, Direction 75, velocity 85, mix -6, level -10.4, octave -3, amp 3.1 1 100 0.05, to effects
 
 tie Below > Rods excite 95, own 40
 tie Rods > Claws ring 60, bias 35
@@ -134,20 +134,21 @@ macro Standing: Weight.level by 5, Weight.decay to 2.4, Impact.Size to -24
 macro Bronze: Impact.level by 5, Impact.Decay to 8, Ringing.level by 5
 macro Never lands: Impact.level by -40, Weight.level by -40, Ringing.level by 3
 macro Cavern: Reverb.mix to 60, Reverb.decay to 9
+route lane 2 > Rumble.level -80
+set Epic 70, Scale 6, Tail 22
 )",
 R"(Rope Tightens
-Fibres take the load one at a time, until they do not. Try Snap and Creak.
+Fibres take the load one at a time, until they do not, and the beam comes down. Try Snap and Creak.
 riser, rope, strain, wood, snap
-main 8.0 4.9
-layer Creak: Strings / Bowed / Gut / Two / Apart 70, Speed 3, Force 100, Rosin 100, Size -6, Body mix 80, Stiffness 40, velocity 80, mix 0, level -18.6, octave -1, drive 6, amp 0.3 1 100 0.02
-layer Low creak: Strings / Bowed / Gut, Speed 1.6, Force 100, Rosin 90, Size -12, Body mix 100, velocity 80, mix -4, level -18.3, octave -2, amp 0.6 1 100 0.02, pan -30
-layer Fibre: Iron / Bar / Wood / Stick / Rings on, Hardness 80, Contact 0.3, Decay 0.06, Damping 60, velocity 80, mix -4, level 0.5, octave 1, amp 0.001 1 100 0.1, pan 30, to effects
+main 4.2
+layer Creak: Strings / Bowed / Gut / Two / Apart 70, Speed 3, Force 100, Rosin 100, Size -6, Body mix 80, Stiffness 40, velocity 80, mix 0, level -15.3, octave -1, drive 6, amp 0.3 1 100 0.02
+layer Low creak: Strings / Bowed / Gut, Speed 1.6, Force 100, Rosin 90, Size -12, Body mix 100, velocity 80, mix -4, level -15.8, octave -2, amp 0.6 1 100 0.02, pan -30
+layer Fibre: Iron / Bar / Wood / Stick / Rings on, Hardness 80, Contact 0.3, Decay 0.06, Damping 60, velocity 80, mix -4, level 1.7, octave 1, amp 0.001 1 100 0.1, pan 30, to effects
 layer Ticks: Idol, Shape 1 3, Level 1 100, amp 0 0.42 0 0.015, loop, mute, key follow 0
-layer Load: Idol, Shape 1 1.3, Level 1 70, Shape 2 1.6, Level 2 70, Tune 2 0.3, Noise 20, Colour 0, Drift 6, velocity 80, mix -4, level -23.4, octave -2, amp 2 1 100 0.02
-layer Snap: Strings / Plucked / Gut / Two / Apart 100, Place 3, Force 100, Decay 0.8, Buzz 60, Damping 50, velocity 80, mix 4, level -13.6, octave -1, amp 0.001 1 100 0.6, drive 8, to effects
-layer Beam: Iron / Plate / Wood / Hammer / Rings on, Hardness 50, Decay 0.6, Damping 40, Size -14, delay 3, velocity 80, mix 3, level -6.5, octave -1, amp 0.001 1 100 0.8, to effects
-layer Cue: Idol, Shape 1 3, Level 1 100, delay 3, amp 0 0.02 0 0.02, mute
-tie Cue > Snap strike 100, own 0, threshold -34, before 6
+layer Load: Idol, Shape 1 1.3, Level 1 70, Shape 2 1.6, Level 2 70, Tune 2 0.3, Noise 20, Colour 0, Drift 6, velocity 80, mix -4, level -21.3, octave -2, amp 2 1 100 0.02
+layer Snap: Strings / Plucked / Gut / Two / Apart 100, Place 3, Force 100, Decay 0.8, Buzz 60, Damping 50, velocity 80, mix 4, level -4.9, octave -1, delay 3, amp 0.001 1 100 0.6, drive 8, to effects
+layer Beam: Iron / Plate / Wood / Hammer / Rings on, Hardness 50, Decay 0.6, Damping 40, Size -14, delay 3, velocity 80, mix 3, level 2.0, octave -1, amp 0.001 1 100 0.8, to effects
+layer Boom: Legion / Bass drum, Attack 25, Brightness 20, Decay 75, velocity 85, mix 3, level -5.8, octave -2, semitone -5, delay 3, amp 0 2.0 0 1.5, to effects
 tie Ticks > Fibre strike 75, own 0, threshold -36, hold 30, before 6
 tie Load > Creak ring 55, bias 35
 tie Creak > Low creak excite 60, own 60
@@ -180,20 +181,20 @@ macro Hull: Low creak.level by 9, Beam.Size to -24, Load.level by 6
 macro Slow: Creak.Speed to 1, Creak.Force to 60
 macro It holds: Snap.level by -40, Beam.level by -40, Load.level by 12, Low creak.level by 6, Fibre.level by 5
 macro Ship hold: Reverb.mix to 60, Reverb.decay to 4
+set Epic 70, Scale 6, Tail 22
 )",
 R"(Turbine Wakes
-Something enormous spins up through every wrong frequency and catches. Try Catch and Blades.
+Something enormous spins up through every wrong frequency and catches with a slam. Try Catch and Blades.
 riser, turbine, engine, power, sci-fi
-main 5.3
-layer Rotor: Idol, Shape 1 2, Level 1 80, Shape 2 2.4, Level 2 70, Tune 2 0.18, Drift 10, velocity 80, mix 0, level -11.8, octave -2, drive 6, amp 0.8 1 100 0.3
-layer Whine: Idol / FM 20, Shape 1 0.8, Level 1 70, Shape 2 1.2, Level 2 50, Tune 2 19, Drift 10, velocity 80, mix -7, level -18.1, octave 1, amp 1.6 1 100 0.25, pan 25
-layer Blades: Idol, Level 1 0, Noise 100, Colour 0.9, Drift 10, velocity 80, mix -3, level -12.7, amp 0.8 1 100 0.3
+main -1.7
+layer Rotor: Idol, Shape 1 2, Level 1 80, Shape 2 2.4, Level 2 70, Tune 2 0.18, Drift 10, velocity 90, mix 0, level -7.2, octave -2, drive 6, amp 0.8 1 100 0.3
+layer Whine: Idol / FM 20, Shape 1 0.8, Level 1 70, Shape 2 1.2, Level 2 50, Tune 2 19, Drift 10, velocity 90, mix -7, level -10.6, octave 1, amp 1.6 1 100 0.25, pan 25
+layer Blades: Idol, Level 1 0, Noise 100, Colour 0.9, Drift 10, velocity 90, mix -3, level -6.7, amp 0.8 1 100 0.3
 layer Chop: Idol, Shape 1 1, Level 1 100, octave -4, mute, amp 0.1 1 100 0.4
-layer Casing: Iron / Plate / Steel / Hammer / Rings on, Hardness 45, Decay 1.4, Damping 35, Size -16, velocity 80, mix -5, level -6.0, octave -1, amp 0.4 1 100 0.9
-layer Catch: Idol, Shape 1 2.6, Level 1 90, Shape 2 2, Level 2 90, Tune 2 -11.9, Sub 70, Noise 25, Colour 0.4, Drift 10, delay 3.9, velocity 80, mix 4, level -8.8, octave -2, drive 9, amp 0.003 1.1 30 0.7, to f2
-layer Clutch: Iron / Plate / Armour / Hammer / Rings on, Hardness 75, Decay 1.8, Damping 30, Size -12, velocity 80, mix 2, level -7.6, amp 0.001 1 100 1.2, to effects
-layer Cue: Idol, Shape 1 3, Level 1 100, delay 3.88, amp 0 0.02 0 0.02, mute
-tie Cue > Clutch strike 100, own 0, threshold -34, before 6
+layer Casing: Iron / Plate / Steel / Hammer / Rings on, Hardness 45, Decay 1.4, Damping 35, Size -16, velocity 90, mix -5, level -6.8, octave -1, amp 0.4 1 100 0.9
+layer Catch: Idol, Shape 1 2.6, Level 1 90, Shape 2 2, Level 2 90, Tune 2 -11.9, Sub 70, Noise 25, Colour 0.4, Drift 10, delay 3.9, velocity 90, mix 4, level -3.9, octave -2, drive 9, amp 0.003 1.1 30 0.7, to f2
+layer Clutch: Iron / Plate / Armour / Hammer / Rings on, Hardness 75, Decay 1.8, Damping 30, Size -12, velocity 90, mix 2, level 2.0, delay 3.88, amp 0.001 1 100 1.2, to effects
+layer Boom: Legion / Bass drum, Attack 45, Brightness 20, Decay 75, velocity 90, mix 3, level -1.1, octave -2, semitone -5, delay 3.88, amp 0 2.0 0 1.5, to effects
 tie Chop > Blades ring 100, bias 5
 tie Rotor > Casing excite 90, own 0
 tie Chop > Whine ring 45, bias 45
@@ -223,23 +224,23 @@ macro Blades: Blades.level by 10
 macro Whine: Whine.level by 13
 macro Casing: Casing.level by 12, Casing.Decay to 6, Blades.level by -8
 macro Lower: Rotor.octave to -3, Catch.octave to -3, Whine.octave to 0
-macro Uneven: lfo 1.rate to 9, Rotor.Tune 2 to 1.2
+macro Uneven: lfo 1.rate to 9, Rotor.Tune 2 to 1.2, Chop.octave to -2, Whine.level by 5
 macro Misfire: Catch.level by -24, Clutch.level by 6
 macro Dam: Reverb.mix to 60, Reverb.decay to 7
+set Epic 70, Scale 6, Tail 22
 )",
 R"(To the Edge
-A choir walks up a scale that has no top, and then there is only air. Try Sour and Edge.
+A choir walks up a scale that has no top, a drum and a drop answer, and there is only air. Try Sour and Edge.
 riser, choir, epic, tension, drop
-main 3.1
-layer Tenors: Choir / Tenor / Soft / from U / to A, Count 6, Scatter 14, Tension 60, velocity 80, mix -1, level -7.7, octave -1, amp 0.8 1 100 0.08
-layer Altos: Choir / Alto / Soft / from O / to E, Count 6, Scatter 16, Tension 65, velocity 80, mix 0, level -8.9, semitone 3, delay 0.8, amp 1 1 100 0.08, pan 25
-layer Basses: Idol, Shape 1 2, Level 1 80, Shape 2 2, Level 2 80, Tune 2 0.14, Sub 40, Drift 6, velocity 80, mix -3, level -16.9, octave -2, amp 1.2 1 100 0.08
-layer Tremble: Strings / Bowed / Steel / Two / Apart 30 / Turns, Speed 35, Force 55, Rosin 70, velocity 80, mix -4, level -13.3, octave 1, semitone 6, delay 1.5, amp 1.4 1 100 0.08, pan -30
-layer Edge: Iron / Drum / Skin / Hammer / Rings on, Hardness 60, Decay 2.6, Damping 20, Size -16, velocity 80, mix 4, level 0.0, octave -1, amp 0.001 1 100 2, to effects
-layer Drop: Idol, Shape 1 0.2, Level 1 100, Drift 6, delay 3.9, velocity 80, mix 3, level -14.1, octave -1, drive 7, amp 0.002 1.6 0 0.8, to effects
-layer Gasp: Choir / High / Breath / from A / to U, Count 3, Air 100, Glide 900, delay 4, velocity 80, mix -7, level -13.9, amp 0.05 0.9 0 0.7, to effects
-layer Cue: Idol, Shape 1 3, Level 1 100, delay 3.9, amp 0 0.02 0 0.02, mute
-tie Cue > Edge strike 100, own 0, threshold -34, before 6
+main 1.4
+layer Tenors: Choir / Tenor / Soft / from U / to A, Count 6, Scatter 14, Tension 60, velocity 80, mix -1, level -9.8, octave -1, amp 0.8 1 100 0.08
+layer Altos: Choir / Alto / Soft / from O / to E, Count 6, Scatter 16, Tension 65, velocity 80, mix 0, level -13.4, semitone 3, delay 0.8, amp 1 1 100 0.08, pan 25
+layer Basses: Idol, Shape 1 2, Level 1 80, Shape 2 2, Level 2 80, Tune 2 0.14, Sub 40, Drift 6, velocity 80, mix -3, level -19.1, octave -2, amp 1.2 1 100 0.08
+layer Tremble: Strings / Bowed / Steel / Two / Apart 30 / Turns, Speed 35, Force 55, Rosin 70, velocity 80, mix -4, level -13.4, octave 1, semitone 6, delay 1.5, amp 1.4 1 100 0.08, pan -30
+layer Edge: Iron / Drum / Skin / Hammer / Rings on, Hardness 60, Decay 2.6, Damping 20, Size -16, velocity 80, mix 4, level 2.0, octave -1, delay 3.9, amp 0.001 1 100 2, to effects
+layer Drop: Idol, Shape 1 0.2, Level 1 100, Drift 6, delay 3.9, velocity 80, mix 3, level -17.8, octave -1, drive 7, amp 0.002 1.6 0 0.8, to effects
+layer Gasp: Choir / High / Breath / from A / to U, Count 3, Air 100, Glide 900, delay 4, velocity 80, mix -7, level -16.9, amp 0.05 0.9 0 0.7, to effects
+layer Boom: Legion / Bass drum, Attack 25, Brightness 20, Decay 75, velocity 85, mix 3, level -4.7, octave -2, semitone -5, delay 3.9, amp 0 2.0 0 1.5, to effects
 tie Basses > Tenors ring 30, bias 65
 tie Tenors > Tremble vocode 45, bands 26
 tie Edge > Gasp vocode 25, bands 16
@@ -261,26 +262,27 @@ route random 2 > f1.cutoff 2.4, both
 fx Drive: Tape, amount 5.0, bias 29
 fx EQ: High shelf 11166 -3.8 0.7
 macro Sour: Altos.semitone to 1, Tremble.semitone to 1, Tenors.Scatter to 50
-macro Edge: Edge.level by 6, Edge.octave to 1, Edge.Hardness to 100, Edge.Decay to 6, Drop.level by -10
+macro Edge: Edge.level by 6, Edge.octave to 1, Edge.Hardness to 100, Edge.Decay to 6, Drop.level by -10, Boom.level by -12
 macro Strings: Tremble.level by 11
 macro Cellos: Basses.level by 9, Basses.drive to 12
 macro Children: Tenors.octave to 0, Altos.octave to 1, Tenors.level by -3
 macro Deep drop: Drop.octave to -2, Drop.release to 3, Edge.Size to -24, Edge.Decay to 8, Gasp.level by -10
 macro No ground: Drop.level by -40, Edge.level by -40, Gasp.level by 9, Gasp.decay to 3
 macro Cathedral: Reverb.mix to 60, Reverb.decay to 11
+set Epic 75, Scale 7, Tail 22
 )",
 R"(Clockwork Panic
 Every wheel in the case runs away at once and the spring lets go. Try Gears.
 riser, clock, mechanical, fast, comic
-main -1.1
-layer Tick: Iron / Bar / Steel / Stick / Rings on, Hardness 90, Contact 0.2, Decay 0.12, Damping 35, velocity 80, mix 0, level -4.6, octave 1, amp 0.001 1 100 0.08, pan -35
-layer Tock: Iron / Bar / Bronze / Stick / Rings on, Hardness 65, Contact 0.5, Decay 0.2, Damping 40, Size -5, velocity 80, mix 0, level -7.3, amp 0.001 1 100 0.08, pan 35
+main -6.4
+layer Tick: Iron / Bar / Steel / Stick / Rings on, Hardness 90, Contact 0.2, Decay 0.12, Damping 35, velocity 80, mix 0, level 1.5, octave 1, amp 0.001 1 100 0.08, pan -35
+layer Tock: Iron / Bar / Bronze / Stick / Rings on, Hardness 65, Contact 0.5, Decay 0.2, Damping 40, Size -5, velocity 80, mix 0, level -2.5, amp 0.001 1 100 0.08, pan 35
 layer First: Idol, Shape 1 3, Level 1 100, amp 0 0.4 0 0.01, loop, mute, key follow 0
 layer Other: Idol, Shape 1 3, Level 1 100, delay 0.2, amp 0 0.43 0 0.01, loop, mute, key follow 0
-layer Winding: Idol, Shape 1 2.8, Level 1 60, Width 1 10, Noise 15, Colour 1.4, Drift 9, velocity 80, mix -6, level -6.0, octave -1, amp 0.5 1 100 0.03
-layer Alarm: Iron / Bell / Steel / Stick / Rings on, Hardness 90, Contact 0.2, Decay 0.8, Damping 15, Size 4, velocity 80, mix 1, level -12.2, octave 1, amp 0.001 1 100 0.8, to effects
+layer Winding: Idol, Shape 1 2.8, Level 1 60, Width 1 10, Noise 15, Colour 1.4, Drift 9, velocity 80, mix -6, level -1.4, octave -1, amp 0.5 1 100 0.03
+layer Alarm: Iron / Bell / Steel / Stick / Rings on, Hardness 90, Contact 0.2, Decay 0.8, Damping 15, Size 4, velocity 80, mix 1, level -7.3, octave 1, amp 0.001 1 100 0.8, to effects
 layer Clapper: Idol, Shape 1 3, Level 1 100, delay 2.75, amp 0 0.05 0 0.01, loop, mute, key follow 0
-layer Spring: Strings / Plucked / Wire / Two / Apart 60 / Ring, Place 8, Force 100, Decay 2.6, Buzz 80, Stiffness 70, velocity 80, mix 4, level -2.8, octave -2, amp 0.001 1 100 1.4, to effects
+layer Spring: Strings / Plucked / Wire / Two / Apart 60 / Ring, Place 8, Force 100, Decay 2.6, Buzz 80, Stiffness 70, velocity 80, mix 4, level 2.0, octave -2, amp 0.001 1 100 1.4, to effects
 tie First > Tick strike 85, own 0, threshold -36, hold 12, before 6
 tie Other > Tock strike 85, own 0, threshold -36, hold 12, before 6
 tie Clapper > Spring strike 100, own 0, threshold -36, hold 500, before 6
@@ -314,20 +316,20 @@ macro Tower clock: Tick.octave to -1, Tock.octave to -2, Alarm.octave to -1
 macro Wooden: Tick.Damping to 95, Tock.Damping to 95, Winding.Colour to 0.4
 macro Stopped: Alarm.level by -40, Spring.level by -14
 macro Hallway: Reverb.mix to 60, Reverb.decay to 3
+set Epic 40, Scale 3, Tail 22
 )",
 R"(Dawn Reversed
-Light runs backwards into the horizon and shuts like a door. Try Glass and Door.
+Light runs backwards into the horizon and shuts like a great stone door. Try Glass and Door.
 riser, reverse, swell, bright, cinematic
-main 8.0 3.4
-layer Light: Codex / Glass Rim / Spectral, Frame 0, Spread 5, velocity 80, mix 0, level -17.1, amp 2.3 0.02 0 0.02, curve -75, voices 4, detune 14
-layer Strings: Idol, Shape 1 2, Level 1 70, Shape 2 2, Level 2 70, Tune 2 0.13, Drift 6, velocity 80, mix -1, level -19.0, amp 2.3 0.02 0 0.02, curve -65, voices 2, detune 16
-layer Glass: Iron / Bell / Glass / Stick / Rings on, Hardness 85, Contact 0.2, Decay 0.7, Damping 10, velocity 80, mix -4, level -18.6, octave 2, amp 0.001 1 100 0.1, pan 30
+main 5.6
+layer Light: Codex / Glass Rim / Spectral, Frame 0, Spread 5, velocity 80, mix 0, level -13.8, amp 2.3 0.02 0 0.02, curve -75, voices 4, detune 14
+layer Strings: Idol, Shape 1 2, Level 1 70, Shape 2 2, Level 2 70, Tune 2 0.13, Drift 6, velocity 80, mix -1, level -16.6, amp 2.3 0.02 0 0.02, curve -65, voices 2, detune 16
+layer Glass: Iron / Bell / Glass / Stick / Rings on, Hardness 85, Contact 0.2, Decay 0.7, Damping 10, velocity 80, mix -4, level -17.2, octave 2, amp 0.001 1 100 0.1, pan 30
 layer Beads: Idol, Shape 1 3, Level 1 100, amp 0 0.21 0 0.01, loop, mute, key follow 0
-layer Breath: Idol, Level 1 0, Noise 100, Colour 1.2, Drift 6, velocity 80, mix -4, level -21.7, amp 2.3 0.02 0 0.02, curve -85
-layer Door: Iron / Plate / Stone / Hammer / Rings on, Hardness 50, Contact 1.5, Decay 0.9, Damping 40, Size -14, velocity 80, mix 4, level 0.0, octave -1, amp 0.001 1 100 1, to effects
-layer Below: Idol, Shape 1 0.3, Level 1 100, Drift 6, delay 2.32, velocity 80, mix 3, level -17.1, octave -2, drive 6, amp 0.002 0.7 0 0.4, to effects
-layer Cue: Idol, Shape 1 3, Level 1 100, delay 2.32, amp 0 0.02 0 0.02, mute
-tie Cue > Door strike 100, own 0, threshold -34, before 6
+layer Breath: Idol, Level 1 0, Noise 100, Colour 1.2, Drift 6, velocity 80, mix -4, level -19.1, amp 2.3 0.02 0 0.02, curve -85
+layer Door: Iron / Plate / Stone / Hammer / Rings on, Hardness 50, Contact 1.5, Decay 0.9, Damping 40, Size -14, velocity 80, mix 4, level 2.0, octave -1, delay 2.32, amp 0.001 1 100 1, to effects
+layer Below: Idol, Shape 1 0.3, Level 1 100, Drift 6, delay 2.32, velocity 80, mix 3, level -16.6, octave -2, drive 6, amp 0.002 0.7 0 0.4, to effects
+layer Boom: Legion / Bass drum, Attack 25, Brightness 20, Decay 75, velocity 85, mix 3, level -11.1, octave -2, semitone -5, delay 2.32, amp 0 2.0 0 1.5, to effects
 tie Beads > Glass strike 60, own 0, threshold -36, hold 25, before 3
 tie Light > Strings ring 35, bias 55
 tie Strings > Breath vocode 70, bands 28, unvoiced 25
@@ -356,20 +358,20 @@ macro Stays open: Door.level by -40, Below.level by -14
 macro Violet: Strings.Tune 2 to 3, Light.semitone to -5
 macro Blinding: f1.cutoff to 3500, Light.level by 5
 macro Afterglow: Afterimage.mix to 80, Afterimage.fade to 9
+set Epic 65, Scale 5, Tail 22
 )",
 R"(The Long Drop
-A body of sound goes over the edge; you hear the bottom three seconds later. Try Bottom.
+A body of sound goes over the edge; you hear it hit, hard and deep, three seconds later. Try Bottom.
 fall, drop, impact, whistle, deep
-main 8.0 2.9
-layer Body: Idol, Shape 1 1.2, Level 1 80, Shape 2 1.2, Level 2 80, Tune 2 0.2, Noise 8, Drift 6, velocity 80, mix 0, level -20.5, octave 1, amp 0.03 1 100 0.03, to f1
-layer Air: Idol, Level 1 0, Noise 100, Colour 0.9, Drift 6, velocity 80, mix -4, level -20.8, amp 0.3 1 100 0.03, to f1
-layer Cry: Choir / Tenor / Hard / from A / to U, Count 1, Tension 90, Air 30, Vibrato 60, Rate 7, velocity 80, mix -5, level -17.9, amp 0.03 1 100 0.03, to f1, pan 20
-layer Bottom: Idol, Shape 1 0.4, Level 1 100, Noise 25, Colour 0, Drift 6, delay 3.2, velocity 80, mix 4, level -16.8, octave -2, drive 10, amp 0.002 1.3 0 0.7, to effects
-layer Ground: Iron / Plate / Stone / Hammer / Rings on, Hardness 70, Decay 0.7, Damping 45, Size -14, velocity 80, mix 3, level 2.0, octave -1, amp 0.001 1 100 0.9, to effects
-layer Dirt: Legion / Scrap metal, Object 15, Hardness 30, Damping 80, High cut 5000, velocity 80, mix -3, level -16.0, octave -1, amp 0.001 1 100 0.8, to effects
+main 6.5
+layer Body: Idol, Shape 1 1.2, Level 1 80, Shape 2 1.2, Level 2 80, Tune 2 0.2, Noise 8, Drift 6, velocity 80, mix 0, level -20.7, octave 1, amp 0.03 1 100 0.03, to f1
+layer Air: Idol, Level 1 0, Noise 100, Colour 0.9, Drift 6, velocity 80, mix -4, level -21.5, amp 0.3 1 100 0.03, to f1
+layer Cry: Choir / Tenor / Hard / from A / to U, Count 1, Tension 90, Air 30, Vibrato 60, Rate 7, velocity 80, mix -5, level -19.0, amp 0.03 1 100 0.03, to f1, pan 20
+layer Bottom: Idol, Shape 1 0.4, Level 1 100, Noise 25, Colour 0, Drift 6, delay 3.2, velocity 80, mix 4, level -18.8, octave -2, drive 10, amp 0.002 1.3 0 0.7, to effects
+layer Ground: Iron / Plate / Stone / Hammer / Rings on, Hardness 70, Decay 0.7, Damping 45, Size -14, velocity 80, mix 3, level 2.0, octave -1, delay 3.2, amp 0.001 1 100 0.9, to effects
+layer Dirt: Legion / Scrap metal, Object 15, Hardness 30, Damping 80, High cut 5000, velocity 80, mix -3, level -21.8, octave -1, amp 0.001 1 100 0.8, to effects
 layer Settling: Idol, Shape 1 3, Level 1 100, delay 3.3, amp 0 0.13 0 0.02, loop, mute, key follow 0
-layer Cue: Idol, Shape 1 3, Level 1 100, delay 3.2, amp 0 0.02 0 0.02, mute
-tie Cue > Ground strike 100, own 0, threshold -34, before 6
+layer Boom: Legion / Bass drum, Attack 40, Brightness 20, Decay 75, velocity 85, mix 2, level -11.3, octave -2, semitone -5, delay 3.2, amp 0 2.0 0 1.5, to effects
 tie Settling > Dirt strike 60, own 0, threshold -36, hold 40, before 6
 tie Body > Air vocode 45, unvoiced 40, bands 20
 tie Air > Cry ring 45, bias 45
@@ -399,20 +401,20 @@ macro Bomb: Body.Shape 1 to 0, Body.Shape 2 to 0, Cry.level by -40, Bottom.drive
 macro Water below: Ground.Damping to 100, Ground.Hardness to 5, Bottom.Colour to 2, Bottom.Noise to 100
 macro No bottom: Bottom.level by -40, Ground.level by -40, Dirt.level by -40
 macro Canyon: Reverb.mix to 60, Reverb.decay to 9
+set Epic 75, Scale 6, Tail 22
 )",
 R"(Down the Well
-A lantern goes over the edge, scraping bronze all the way, and the water at the bottom takes three seconds to answer. Try Scrape.
+A lantern goes over the edge, scraping bronze all the way, and deep water answers with a boom. Try Scrape.
 fall, horror, bronze, water, well
-main 8.0 1.2
-layer Scrape: Legion / Water rods, Water 60, Bow 46, Rods 80, velocity 85, mix 0, level -15.2, octave 1, amp 0.02 1 100 0.1, to f1, pan -25
-layer Second scrape: Legion / Water rods, Water 85, Bow 34, Rods 40, velocity 85, mix -3, level -17.7, semitone 6, amp 0.3 1 100 0.1, to f1, pan 30
-layer Rush: Idol, Level 1 0, Noise 100, Colour 0.7, Drift 6, velocity 85, mix -4, level -22.9, amp 0.6 1 100 0.1, to f1
-layer Lantern: Iron / Bar / Bronze / Stick / Rings on, Hardness 80, Contact 0.4, Decay 0.35, Damping 40, velocity 90, mix -4, level -17.7, octave 1, amp 0.001 1 100 0.4, to effects, pan 15
+main 5.9
+layer Scrape: Legion / Water rods, Water 60, Bow 46, Rods 80, velocity 85, mix 0, level -19.8, octave 1, amp 0.02 1 100 0.1, to f1, pan -25
+layer Second scrape: Legion / Water rods, Water 85, Bow 34, Rods 40, velocity 85, mix -3, level -25.8, semitone 6, amp 0.3 1 100 0.1, to f1, pan 30
+layer Rush: Idol, Level 1 0, Noise 100, Colour 0.7, Drift 6, velocity 85, mix -4, level -26.2, amp 0.6 1 100 0.1, to f1
+layer Lantern: Iron / Bar / Bronze / Stick / Rings on, Hardness 80, Contact 0.4, Decay 0.35, Damping 40, velocity 90, mix -4, level -16.3, octave 1, amp 0.001 1 100 0.4, to effects, pan 15
 layer Knocks: Idol, Shape 1 3, Level 1 100, amp 0 0.37 0 0.02, loop, mute, key follow 0
-layer Water: Iron / Drum / Skin / Hand / Rings on, Hardness 55, Contact 2, Decay 0.8, Damping 30, Size -14, velocity 90, mix 5, level 2.0, octave -2, amp 0.001 1 100 1.6, to effects
-layer Answer: Legion / Water rods, Water 85, Bow 32, Rods 60, velocity 90, mix 3, level -11.1, octave -1, delay 2.88, amp 0.1 3.5 0 3, to effects
-layer Cue: Idol, Shape 1 3, Level 1 100, delay 2.9, amp 0 0.02 0 0.02, mute
-tie Cue > Water strike 100, own 0, threshold -34, before 6
+layer Water: Iron / Drum / Skin / Hand / Rings on, Hardness 55, Contact 2, Decay 0.8, Damping 30, Size -14, velocity 90, mix 5, level 2.0, octave -2, delay 2.9, amp 0.001 1 100 1.6, to effects
+layer Answer: Legion / Water rods, Water 85, Bow 32, Rods 60, velocity 90, mix 3, level -17.6, octave -1, delay 2.88, amp 0.1 3.5 0 3, to effects
+layer Boom: Legion / Bass drum, Attack 15, Brightness 20, Decay 85, velocity 85, mix 6, level -3.8, octave -2, semitone -5, delay 2.89, amp 0 2.5 0 1.5, to effects
 
 tie Knocks > Lantern strike 80, own 0, threshold -36, hold 60, before 6
 tie Scrape > Rush vocode 85, bands 24, unvoiced 20
@@ -437,24 +439,24 @@ macro Scrape: Scrape.level by 3, Scrape.Bow to 100
 macro Lantern: Lantern.level by 11, Lantern.Decay to 1.6
 macro Shaft: Rush.level by 12, f1.reso to 75
 macro Deep water: Water.Size to -24, Water.Decay to 2.5, Answer.octave to -2
-macro Answer: Answer.level by 6, Water.level by -9, Answer.decay to 6
+macro Answer: Answer.level by 9, Water.level by -12, Boom.level by -12, Answer.decay to 6
 macro Sickening: Second scrape.level by 9, Second scrape.semitone to 1, Scrape.Water to 100
 macro No bottom: Water.level by -40, Answer.level by -40, Lantern.level by 7
 macro Echo: Reverb.mix to 62, Reverb.decay to 9
+set Epic 70, Scale 7, Tail 22
 )",
 R"(Angel Down
 A bright choir loses its height, feather by feather, and lands badly. Try Feathers.
 fall, choir, sad, holy, descent
-main 8.0 2.2
-layer Halo: Choir / High / Soft / from A / to U, Count 5, Scatter 20, Air 35, Glide 1000, velocity 80, mix 0, level -11.7, octave 1, amp 0.06 1 100 0.1, to f1
-layer Wings: Idol, Level 1 0, Noise 100, Colour 1.3, Drift 4, velocity 80, mix -5, level -19.6, amp 0.05 0.24 0 0.1, loop, to effects, pan 30
-layer Feathers: Iron / Bell / Glass / Mallet / Rings on, Hardness 40, Decay 1.2, Damping 15, velocity 80, mix -5, level -17.9, octave 2, amp 0.001 1 100 0.6, to effects
+main 5.0
+layer Halo: Choir / High / Soft / from A / to U, Count 5, Scatter 20, Air 35, Glide 1000, velocity 80, mix 0, level -14.5, octave 1, amp 0.06 1 100 0.1, to f1
+layer Wings: Idol, Level 1 0, Noise 100, Colour 1.3, Drift 4, velocity 80, mix -5, level -19.7, amp 0.05 0.24 0 0.1, loop, to effects, pan 30
+layer Feathers: Iron / Bell / Glass / Mallet / Rings on, Hardness 40, Decay 1.2, Damping 15, velocity 80, mix -5, level -16.3, octave 2, amp 0.001 1 100 0.6, to effects
 layer Shed: Idol, Shape 1 3, Level 1 100, amp 0 0.17 0 0.02, loop, mute, key follow 0
-layer Land: Iron / Drum / Bone / Hand / Rings on, Hardness 55, Contact 2, Decay 0.8, Damping 40, Size -12, velocity 80, mix 3, level 2.0, octave -1, amp 0.001 1 100 0.9, to effects
-layer Weight: Idol, Shape 1 0.3, Level 1 100, Drift 4, delay 3.1, velocity 80, mix 3, level -13.7, octave -2, drive 7, amp 0.003 0.8 0 0.5, to effects
-layer Organ: Idol, Shape 1 1.2, Level 1 70, Shape 2 1.9, Level 2 50, Tune 2 -11.93, Drift 4, delay 3.15, velocity 80, mix -5, level -12.7, octave -1, semitone -4, amp 0.05 1 100 1.6, to f2
-layer Cue: Idol, Shape 1 3, Level 1 100, delay 3.1, amp 0 0.02 0 0.02, mute
-tie Cue > Land strike 100, own 0, threshold -34, before 6
+layer Land: Iron / Drum / Bone / Hand / Rings on, Hardness 55, Contact 2, Decay 0.8, Damping 40, Size -12, velocity 80, mix 3, level 2.0, octave -1, delay 3.1, amp 0.001 1 100 0.9, to effects
+layer Weight: Idol, Shape 1 0.3, Level 1 100, Drift 4, delay 3.1, velocity 80, mix 3, level -16.3, octave -2, drive 7, amp 0.003 0.8 0 0.5, to effects
+layer Organ: Idol, Shape 1 1.2, Level 1 70, Shape 2 1.9, Level 2 50, Tune 2 -11.93, Drift 4, delay 3.15, velocity 80, mix -5, level -23.2, octave -1, semitone -4, amp 0.05 1 100 1.6, to f2
+layer Boom: Legion / Bass drum, Attack 30, Brightness 20, Decay 75, velocity 85, mix 3, level -9.8, octave -2, semitone -5, delay 3.1, amp 0 2.0 0 1.5, to effects
 tie Shed > Feathers strike 55, own 0, threshold -36, hold 40, before 3
 tie Wings > Halo ring 40, bias 60, release 80
 tie Halo > Organ vocode 25, bands 24
@@ -486,19 +488,20 @@ macro Mourning: Organ.level by 13
 macro Burning: Halo.drive to 14, Wings.Colour to 0.4, Wings.level by 9
 macro Caught: Land.level by -40, Weight.level by -40, Organ.level by 8, Organ.attack to 0.6
 macro Heaven: Reverb.mix to 62, Reverb.decay to 13
+set Epic 70, Scale 6, Tail 22
 )",
 R"(Sinking Hull
-Rivets go, air goes, and a mile of black water closes over the lamp. Try Rivets and Hollow.
+Rivets go, air goes, and a mile of black water booms shut over the lamp. Try Rivets and Hollow.
 fall, ship, underwater, metal, groan
-main 8.0 4.9
-layer Plates: Strings / Bowed / Steel / Two / Apart 90, Speed 5, Force 100, Rosin 95, Size -12, Stiffness 60, Body mix 40, velocity 80, mix 0, level -15.0, octave -1, drive 5, amp 0.4 1 100 0.5, to f1
+main -0.4
+layer Plates: Strings / Bowed / Steel / Two / Apart 90, Speed 5, Force 100, Rosin 95, Size -12, Stiffness 60, Body mix 40, velocity 80, mix 0, level -10.1, octave -1, drive 5, amp 0.4 1 100 0.5, to f1
 layer Hull: Iron / Plate / Steel / Hand / Rings on, Hardness 40, Decay 4, Damping 25, Size -20, velocity 80, mix -3, level 2.0, octave -1, amp 0.01 1 100 1.6, to f1
-layer Air: Idol, Level 1 0, Noise 100, Colour 0.7, Drift 10, velocity 80, mix -3, level -26.3, amp 0.6 1 100 0.6, to f1, pan 30
-layer Bubbles: Legion / Droplets, Scatter 90, Density 70, Chord 0, High cut 3000, velocity 80, mix -5, level -27.1, delay 0.7, amp 0.8 1 100 1.3, to effects, pan -30
-layer Rivet: Iron / Bar / Steel / Hammer / Rings on, Hardness 95, Contact 0.2, Decay 0.3, Damping 30, velocity 80, mix -3, level -22.9, amp 0.001 1 100 0.4, to effects
+layer Air: Idol, Level 1 0, Noise 100, Colour 0.7, Drift 10, velocity 80, mix -3, level -16.2, amp 0.6 1 100 0.6, to f1, pan 30
+layer Bubbles: Legion / Droplets, Scatter 90, Density 70, Chord 0, High cut 3000, velocity 80, mix -5, level -18.3, delay 0.7, amp 0.8 1 100 1.3, to effects, pan -30
+layer Rivet: Iron / Bar / Steel / Hammer / Rings on, Hardness 95, Contact 0.2, Decay 0.3, Damping 30, velocity 80, mix -3, level -11.0, amp 0.001 1 100 0.4, to effects
 layer Popping: Idol, Shape 1 3, Level 1 100, delay 0.4, amp 0 0.38 0 0.02, loop, mute, key follow 0
-layer Closes: Idol, Shape 1 0.5, Level 1 100, Noise 60, Colour 0, Drift 10, delay 3.7, velocity 80, mix 5, level -22.0, octave -2, drive 11, amp 0.01 1.3 0 0.8, to effects
-layer Keel: Iron / Plate / Armour / Hammer / Rings on, Hardness 45, Contact 3, Decay 2.5, Damping 35, Size -20, delay 3.7, velocity 80, mix 4, level -18.9, octave -1, amp 0.001 1 100 2, to effects
+layer Closes: Idol, Shape 1 0.5, Level 1 100, Noise 60, Colour 0, Drift 10, delay 3.7, velocity 80, mix 5, level -12.2, octave -2, drive 11, amp 0.01 1.3 0 0.8, to effects
+layer Keel: Iron / Plate / Armour / Hammer / Rings on, Hardness 45, Contact 3, Decay 2.5, Damping 35, Size -20, delay 3.7, velocity 80, mix 4, level -6.6, octave -1, amp 0.001 1 100 2, to effects
 tie Closes > Keel excite 100, own 0, colour 5
 tie Popping > Rivet strike 80, own 0, threshold -36, hold 40, before 6
 tie Plates > Hull excite 80, own 10
@@ -530,6 +533,7 @@ macro Closes: Closes.level by 4, Closes.octave to -3
 macro Tin boat: Hull.Size to -4, Plates.octave to 0, Keel.Size to -4, Plates.level by -5
 macro Floats: Closes.level by -40, Keel.level by -14
 macro Abyss: Reverb.mix to 60, Reverb.decay to 12
+set Epic 75, Scale 9, Tail 22
 )",
     };
 }

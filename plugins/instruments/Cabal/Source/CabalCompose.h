@@ -200,16 +200,17 @@ namespace cnc::compose
         // ---- measured: Main for every action, material and size
         inline const float kMain[kActions][kMaterials][kSizes] = {
             //@MAIN
-            { { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f } },
-            { { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f } },
-            { { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f } },
-            { { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f } },
-            { { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f } },
-            { { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f } },
-            { { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f } },
-            { { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f }, { 8.0f, 8.0f, 8.0f, 8.0f } },
+            { { 2.5f, 0.3f, -1.4f, -4.0f }, { 1.5f, -0.4f, -3.0f, -4.0f }, { 2.0f, -0.0f, -2.1f, -3.8f }, { 3.3f, 1.2f, -1.6f, -3.5f }, { 2.2f, -0.3f, -1.4f, -3.7f }, { 2.1f, -0.6f, -2.9f, -4.4f }, { 1.2f, -0.7f, -3.3f, -5.1f } },
+            { { 1.3f, 0.2f, -0.6f, -2.2f }, { 0.4f, -0.5f, -1.9f, -2.6f }, { -0.6f, -1.7f, -2.7f, -3.4f }, { 2.1f, 1.4f, -0.0f, -1.4f }, { 0.3f, -0.9f, -1.3f, -2.0f }, { 0.7f, -0.9f, -2.0f, -3.2f }, { -1.0f, -1.8f, -2.9f, -4.0f } },
+            { { 12.0f, 7.1f, 5.8f, 3.3f }, { 11.6f, 7.9f, 4.1f, 3.0f }, { 13.1f, 7.9f, 6.0f, 3.1f }, { 13.0f, 8.2f, 6.3f, 3.7f }, { 12.1f, 7.3f, 6.0f, 3.5f }, { 12.1f, 8.0f, 6.0f, 3.8f }, { 11.4f, 6.8f, 5.0f, 2.6f } },
+            { { 2.9f, 1.6f, 0.3f, -1.0f }, { 1.2f, -0.1f, -1.5f, -3.3f }, { 3.1f, 1.7f, 0.8f, -0.8f }, { 3.0f, 1.9f, 1.0f, -0.7f }, { -0.9f, -1.3f, -2.0f, -3.2f }, { 1.1f, 0.0f, -0.9f, -2.9f }, { -0.4f, -1.1f, -2.3f, -4.2f } },
+            { { 1.4f, 0.5f, -2.7f, -5.2f }, { 1.4f, 0.0f, -2.7f, -5.2f }, { 1.4f, 0.1f, -2.4f, -5.0f }, { 1.7f, 0.3f, -2.4f, -5.4f }, { 1.1f, 0.3f, -2.2f, -4.4f }, { 1.6f, 0.1f, -2.5f, -5.1f }, { 1.0f, -0.6f, -3.3f, -5.8f } },
+            { { 4.8f, 2.3f, 1.0f, -0.5f }, { 3.9f, 2.1f, 0.5f, -0.8f }, { 4.6f, 2.9f, 1.3f, -0.3f }, { 5.7f, 2.8f, 1.3f, -0.2f }, { 3.7f, 1.7f, 1.8f, -0.5f }, { 3.4f, 1.6f, 0.5f, -1.0f }, { 3.4f, 1.6f, 0.1f, -2.0f } },
+            { { 7.1f, 6.3f, 5.3f, 3.3f }, { 6.3f, 5.4f, 5.3f, 2.9f }, { 6.3f, 6.4f, 5.3f, 3.2f }, { 7.5f, 6.7f, 5.7f, 3.0f }, { 6.9f, 6.5f, 5.7f, 3.4f }, { 6.7f, 5.8f, 5.5f, 2.9f }, { 6.8f, 5.9f, 5.3f, 3.0f } },
+            { { 1.3f, 0.8f, -1.3f, -3.0f }, { 1.6f, 0.2f, -1.9f, -3.6f }, { 1.6f, 0.7f, -1.2f, -3.2f }, { 1.7f, 0.7f, -1.1f, -3.3f }, { 1.5f, 0.6f, -1.0f, -2.6f }, { 1.9f, 0.7f, -1.5f, -3.5f }, { 1.6f, 0.6f, -2.0f, -4.1f } },
         };
-        constexpr float kTarget = -26.0f;                          // the loudest 0.1 s a layer with mix 0 is brought to, before Main
+        constexpr float kTarget = -23.0f;                          // the loudest 0.1 s a layer with mix 0 is brought to, before Main
+        constexpr float kBus = 12.0f;                              // filter 1's level: the quiet sources cannot be turned up far enough by their own
 
         // ---- the dice. A choice of source goes round with the seed, so the next seed takes other sources; the rest is drawn
         inline std::uint32_t scramble (std::uint32_t x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
@@ -266,15 +267,21 @@ namespace cnc::compose
             }
             Layer* find (const std::string& name) { for (auto& x : layers) if (x.name == name) return &x; return nullptr; }
 
+            // where a layer stands: Iron takes its size on its own dial, the others in octaves and semitones
+            struct Register { float ironSize = 0; int octave = 0, semitone = 0; };
+            Register reg (const Layer& x) const
+            {
+                Register q; const auto& b = kBlock[x.block]; const int shift = shiftOf (b, x.name); int semis = b.semis + x.semis;
+                if (b.size != 99) q.ironSize = clampf ((float) (b.size + shift), -24, 24); else semis += shift;
+                semis = std::max (-48, std::min (36, semis)); q.octave = semis / 12; q.semitone = semis - 12 * q.octave; return q;
+            }
             void settle()      // register and level of every layer
             {
                 for (auto& x : layers)
                 {
                     if (x.block < 0) continue;
-                    const auto& b = kBlock[x.block]; const int shift = shiftOf (b, x.name); int semis = b.semis + x.semis;
-                    if (b.size != 99) x.ironSize = clampf ((float) (b.size + shift), -24, 24); else semis += shift;
-                    semis = std::max (-48, std::min (36, semis)); x.octave = semis / 12; x.semitone = semis - 12 * x.octave;
-                    const float level = kTarget + x.mix - kHeard[x.block][size]; x.level = std::round (10 * clampf (level, -50, 4)) / 10;
+                    const auto q = reg (x); x.ironSize = q.ironSize; x.octave = q.octave; x.semitone = q.semitone;
+                    const float level = kTarget + x.mix - kHeard[x.block][size] - (std::string_view (x.to) == "f1" ? kBus : 0.0f); x.level = std::round (10 * clampf (level, -50, 4)) / 10;
                 }
             }
             std::string layerLine (const Layer& x) const
@@ -308,9 +315,9 @@ namespace cnc::compose
             }
             std::string bigger (const char* name)      // lower and larger
             {
-                auto* x = find (name); if (x == nullptr) return {}; const auto& b = kBlock[x->block];
-                if (b.size != 99) return std::string (name) + ".Size to " + num (x->ironSize > -15 ? x->ironSize - 9 : -24);
-                return std::string (name) + ".octave to " + std::to_string (x->octave > -4 ? x->octave - 1 : -3);
+                auto* x = find (name); if (x == nullptr) return {}; const auto q = reg (*x);
+                if (kBlock[x->block].size != 99) return std::string (name) + ".Size to " + num (q.ironSize > -15 ? q.ironSize - 9 : q.ironSize > -23 ? -24 : -16);
+                return std::string (name) + ".octave to " + std::to_string (q.octave > -4 ? q.octave - 1 : -3);
             }
             void macro (const char* name, std::initializer_list<std::string> moves)
             {
@@ -329,7 +336,8 @@ namespace cnc::compose
             }
             float revDecay = 1, revMix = 10;
             std::string space() { return "Reverb.mix to " + num (std::round (clampf (revMix + 34, 30, 75))) + ", Reverb.decay to " + num (clampf (revDecay * 2.5f + 0.8f, 1, 14)); }
-            void openFilter() { lines.push_back (dice.pick (64, 2) == 0 ? "filter 1: State low-pass, cutoff 17000, reso 6" : "filter 1: Ladder low-pass 12, cutoff 16000, reso 4"); }
+            std::string bus() const { return ", level " + num (kBus); }
+            void openFilter() { lines.push_back ((dice.pick (64, 2) == 0 ? "filter 1: State low-pass, cutoff 17000, reso 6" : "filter 1: Ladder low-pass 12, cutoff 16000, reso 4") + bus()); }
             void drive (float amount, const char* type = nullptr)
             {
                 driveAmount = amount; static const char* const t[3] = { "Tape", "Tube", "Transformer" }; if (type == nullptr) type = t[dice.pick (65, 3)];
@@ -338,16 +346,20 @@ namespace cnc::compose
             float driveAmount = 0;
             std::string grit() const { return "Drive.amount to " + num (std::round (driveAmount + 22)) + ", Drive.output to " + num (-std::round (0.25f * driveAmount + 7)); }
 
-            // the big stage. sub: of the stage, under the note's start
+            // the big stage. Bass is how much boom lies under the note and scales Punch; Epic scales Tail and Clip. What is asked for here
+            // is what the stage is to do (all 0..100), and the two dials and their sliders are set to do it. There is always some of both.
             void stage (float sub, float punch, float tail, float clip, float width)
             {
-                std::string o = "set Punch " + num (std::round (punch)) + ", Tail " + num (std::round (tail)) + ", Tail length " + num (bySize (1.2f, 2.2f, 3.8f, 6)) + ", Clip " + num (std::round (clip)) + ", Width " + num (std::round (width));
-                if (sub > 0) o += ", Sub " + num (std::round (sub)) + ", Sub tune " + num (std::round (bySize (58, 50, 43, 36) * jit (66, 0.08f))) + ", Sub drop " + num (std::round (bySize (8, 13, 18, 24) * jit (67, 0.2f))) + ", Sub decay " + num (bySize (0.3f, 0.7f, 1.5f, 2.6f) * jit (68, 0.2f));
-                lines.push_back (o); stageSub = sub; stageTail = tail;
+                const float bass = std::round (std::max (0.55f * sub, bySize (7, 9, 12, 14))), epic = std::round (std::max (tail, bySize (20, 34, 50, 64)));
+                std::string o = "set Bass " + num (bass) + ", Punch " + num (std::round (clampf (100 * punch / bass, 0, 100))) + ", Epic " + num (epic) + ", Tail " + num (std::round (clampf (100 * tail / epic, 0, 100))) + ", Clip " + num (std::round (clampf (100 * clip / epic, 0, 100)));
+                o += ", Scale " + num (bySize (1.2f, 2.2f, 3.8f, 6)) + ", Width " + num (std::round (width));
+                static const float grit[kMaterials] = { 24, 34, 28, 30, 16, 36, 52 };
+                o += ", Sub tune " + num (std::round (bySize (58, 50, 43, 36) * jit (66, 0.08f))) + ", Drop " + num (std::round (bySize (8, 13, 18, 24) * jit (67, 0.2f))) + ", Length " + num (bySize (0.3f, 0.7f, 1.5f, 2.6f) * jit (68, 0.2f)) + ", Grit " + num (std::round (grit[spec.material] * jit (69, 0.25f)));
+                lines.push_back (o); stageBass = bass; stageEpic = epic;
             }
-            float stageSub = 0, stageTail = 0;
-            std::string subUp() { return "Sub to " + num (std::round (clampf (stageSub + 34, 40, 80))) + (find ("Sub") != nullptr ? ", Sub.level by 5" : ""); }
-            std::string tailUp() const { return "Tail to " + num (std::round (clampf (stageTail + 45, 45, 90))); }
+            float stageBass = 0, stageEpic = 0;
+            std::string subUp() { return "Bass to " + num (std::round (clampf (stageBass + 26, 32, 60))) + (find ("Sub") != nullptr ? ", Sub.level by 5" : ""); }
+            std::string tailUp() const { return "Epic to " + num (std::round (clampf (stageEpic + 40, 60, 100))); }
 
             // a sub layer under a hit that comes at `at`: the drum, or a sine that drops
             void subLayer (float at, float mix, float decay)
@@ -378,7 +390,7 @@ namespace cnc::compose
                 add ("Crack", mat (rCrack, 4), -3, t0, 0.001f, 0.16f * std::sqrt (k) * jit (5));
                 add ("Punch", mat (rPunch, 6), 0, t0 + 0.003f, 0.001f, 0.34f * k * jit (7));
                 { auto& x = add ("Body", mat (rBody, 8), -2, t0 + 0.006f * jit (9, 0.6f), 0.001f, 0.75f * k * jit (10)); x.ring = bySize (0.4f, 0.85f, 1.3f, 2); x.semis = dice.i (11, 7) - 3; }
-                if (size >= 1) subLayer (t0 + 0.008f, -3, 0.62f * k * jit (12));
+                if (size >= 1) subLayer (t0 + 0.008f, -10, 0.62f * k * jit (12));
                 { auto& x = add ("Ring", mat (rRing, 13), -8, t0 + 0.012f, 0.002f, 1.15f * k * jit (14)); x.ring = bySize (0.35f, 0.8f, 1.35f, 2.1f); static const int up[6] = { 0, 2, -3, 5, -5, 7 }; x.semis = up[dice.i (15, 6)]; x.pan = dice.f (16, -24, 24); }
                 const float late = t0 + bySize (0.05f, 0.11f, 0.17f, 0.26f) * jit (17, 0.35f);
                 { auto& x = add ("Debris", mat (rDebris, 18), -10, late, 0.02f + 0.02f * size, 0.6f * k * jit (19)); x.pan = dice.f (20, -35, 35); }
@@ -392,7 +404,7 @@ namespace cnc::compose
                 openFilter(); drive (bySize (3, 4, 5, 6));
                 lines.push_back ("fx Transient: Full range, attack " + num (std::round (3 + dice.f (25, 0, 3))) + ", sustain " + num (std::round (dice.f (26, -3, 1))) + ", Soft clip");
                 reverb();
-                stage (lead ? 0 : bySize (0, 18, 32, 46), bySize (18, 30, 40, 48), bySize (0, 10, 26, 40), bySize (10, 18, 22, 26), bySize (22, 30, 42, 52));
+                stage (lead ? 0 : bySize (0, 26, 38, 52), bySize (16, 24, 32, 40), bySize (0, 10, 26, 40), bySize (10, 18, 22, 26), bySize (22, 30, 42, 52));
                 lines.push_back (gesture (t0 + bySize (0.7f, 1.3f, 2.3f, 3.8f), "0:" + num (std::round (dice.f (27, 3, 7))) + " 0.04:0 1:" + num (-std::round (dice.f (28, 0, 3))), ""));
                 macro ("Weight", { subUp(), louder ("Punch", 3) });
                 macro ("Bigger", { bigger ("Body"), bigger ("Ring"), bigger ("Punch") });
@@ -415,7 +427,7 @@ namespace cnc::compose
                 { auto& x = add ("Shards", mat (rDebris, 18), -5, fall, 0.008f, 0.55f * k * jit (19)); x.pan = dice.f (20, -40, 40); }
                 { auto& x = add ("Pieces", mat (rRing, 13), -8, fall + gap, 0.001f, 0.8f * k); x.ring = bySize (0.1f, 0.16f, 0.22f, 0.3f); x.semis = 5 + dice.i (15, 3) * 2; x.pan = -find ("Shards")->pan; }
                 scatter ("Pieces", fall + gap, 0.45f * k * jit (16), dice.f (17, 55, 72));
-                if (size >= 2) subLayer (0.006f, -6, 0.45f * k);
+                if (size >= 2) subLayer (0.006f, -12, 0.45f * k);
                 else { auto& x = add ("Late", mat (rDebris, 18, 1), -11, fall + gap * 3, 0.02f, 0.5f * k); x.pan = dice.f (21, -30, 30); }
                 openFilter(); drive (bySize (2, 3, 4, 5));
                 lines.push_back ("fx Transient: " + std::string (dice.pick (25, 2) == 0 ? "Highs" : "Full range") + ", attack " + num (std::round (4 + dice.f (26, 0, 4))) + ", sustain -2, Soft clip");
@@ -440,11 +452,11 @@ namespace cnc::compose
                 { auto& x = add ("Wind", of ({ gWindWander, gWindFlute }, 6), -3, 0, a, 1, 100, r); x.pan = -55 * side; }
                 { auto& x = add ("Edge", mat (rMove, 7), -3, 0, T * p * 0.7f, 1, 100, r); x.pan = -80 * side; x.to = "effects"; x.semis = dice.i (8, 5) - 2; }
                 { auto& x = add ("Pass", mat (rRing, 9), -9, T * p * 0.92f, T * 0.04f + 0.004f, 0.55f * len()); x.ring = bySize (0.25f, 0.45f, 0.7f, 1); x.pan = 30 * side; x.to = "effects"; x.semis = dice.i (10, 4) * 2; }
-                if (size >= 1) { auto& x = add ("Sub", gSubSine, -5, 0, T * p, T * (1 - p), 0, 0.2f); x.to = "effects"; x.more = ", curve -30"; }
+                if (size >= 1) { auto& x = add ("Sub", gSubSine, -9, 0, T * p, T * (1 - p), 0, 0.2f); x.to = "effects"; x.more = ", curve -30"; }
                 { auto& x = add ("Trail", mat (rDebris, 11), -12, T * (p + 0.06f), 0.04f, 0.4f * len()); x.pan = 55 * side; x.to = "effects"; }
-                if (dice.p (12, 0.6f)) { auto& x = add ("Grain", mat (rMove, 7, 1), -9, T * p * 0.35f, T * p * 0.5f, T * 0.45f, 0, 0.2f); x.pan = 40 * side; x.to = "effects"; }
+                if (dice.p (12, 0.6f)) { auto& x = add ("Gust", mat (rMove, 7, 1), -9, T * p * 0.35f, T * p * 0.5f, T * 0.45f, 0, 0.2f); x.pan = 40 * side; x.to = "effects"; }
                 const float lo = std::round (bySize (900, 620, 420, 300) * jit (13)), hi = std::round (bySize (8500, 6000, 4600, 3400) * jit (14));
-                lines.push_back (std::string (dice.pick (15, 2) == 0 ? "filter 1: State low to high, character 45, " : "filter 1: OTA low-pass 24, drive 4, ") + "cutoff " + num (lo) + ", reso " + num (std::round (dice.f (16, 18, 40))));
+                lines.push_back (std::string (dice.pick (15, 2) == 0 ? "filter 1: State low to high, character 45, " : "filter 1: OTA low-pass 24, drive 4, ") + "cutoff " + num (lo) + ", reso " + num (std::round (dice.f (16, 18, 40))) + bus());
                 lines.push_back ("route lane 2 > f1.cutoff to " + num (hi));
                 for (const char* n : { "Air", "Wind", "Edge", "Pass" }) if (auto* x = find (n)) lines.push_back ("route lane 1 > " + std::string (n) + ".pan to " + num (std::round (-x->pan)));
                 drive (bySize (3, 4, 4, 5));
@@ -454,13 +466,13 @@ namespace cnc::compose
                 lines.push_back (gesture (T, "0:" + num (-std::round (dice.f (17, 3, 8))) + " " + at + ":" + num (std::round (dice.f (18, 3, 6))) + " 1:" + num (-std::round (dice.f (19, 6, 10))),
                                           "0:0 " + num (p * 0.5f) + ":0.22 " + at + ":1:0.4 " + num (p + (1 - p) * 0.3f) + ":0.66 1:0:-0.35",
                                           ", lane 1 0:0 " + num (p * 0.65f) + ":0.14 " + num (p + (1 - p) * 0.35f) + ":0.86 1:1, lane 2 0:0 " + at + ":1 1:0.08"));
-                macro ("Weight", { louder ("Wind", 8), louder ("Sub", 6), "Sub to 45" });
+                macro ("Weight", { louder ("Wind", 8), louder ("Sub", 6), "Bass to 38" });
                 macro ("Air", { louder ("Air", 9), "f1.cutoff to " + num (std::round (lo * 3)) });
-                macro ("Edge", { louder ("Edge", 9), louder ("Grain", 8) });
+                macro ("Edge", { louder ("Edge", 9), louder ("Gust", 8) });
                 macro ("Pass", { louder ("Pass", 10), longer ("Pass", 2.5f) });
-                macro ("Sharp", { "f1.reso to 82" });
+                macro ("Thin", { louder ("Wind", -30), louder ("Sub", -30), "f1.reso to 90" });
                 macro ("Bigger", { bigger ("Edge"), bigger ("Pass"), bigger ("Wind"), bigger ("Air") });
-                macro ("Space", { space() });
+                macro ("Space", { space(), tailUp() });
                 macro ("Grit", { grit() });
             }
 
@@ -471,16 +483,21 @@ namespace cnc::compose
                 {
                     auto& x = add (name, block, mix, from, cut - from, 0.012f, 0, 0.02f); x.more = ", curve " + std::to_string (curve); return x;
                 };
-                swell ("Swell", of ({ gLeadNoise, gLeadTuned }, 3), -5, 0, -55).to = "effects";
+                const bool ticks = dice.pick (18, 2) == 0;      // strikes that crowd closer, or a plain swell of air: there is room for one
+                if (! ticks) swell ("Swell", of ({ gLeadNoise, gLeadTuned }, 3), -4, 0, -55).to = "effects";
                 { auto& x = swell ("Tone", of ({ gToneSaw, gToneCodex, gToneChoir }, 4), -5, 0, -40); x.semis = dice.pick (5, 2) == 0 ? 0 : 7; }
                 swell ("Build", mat (rMove, 7), -4, T * dice.f (6, 0.05f, 0.25f), -45);
-                { auto& x = swell ("Ticks", mat (rCrack, 4), -7, T * 0.1f, -30); x.pan = dice.f (8, -40, 40); }
-                Layer c; c.name = "Clock"; c.block = -1; c.more = "Idol, amp 0 " + num (bySize (0.2f, 0.3f, 0.4f, 0.52f) * jit (9)) + " 0 0.02, loop, mute"; layers.push_back (c);
-                ties.push_back ("tie Clock > Ticks strike 75, own 0, threshold -40, hold 20, before 6");
-                lines.push_back ("route lane 1 > Clock.decay to " + num (bySize (0.04f, 0.05f, 0.055f, 0.06f)));
+                if (ticks)
+                {
+                    { auto& x = swell ("Ticks", mat (rCrack, 4), -5, T * 0.1f, -30); x.pan = dice.f (8, -40, 40); }
+                    Layer c; c.name = "Clock"; c.block = -1; c.more = "Idol, amp 0 " + num (bySize (0.2f, 0.3f, 0.4f, 0.52f) * jit (9)) + " 0 0.02, loop, mute"; layers.push_back (c);
+                    ties.push_back ("tie Clock > Ticks strike 75, own 0, threshold -40, hold 20, before 6");
+                    lines.push_back ("route lane 1 > Clock.decay to " + num (bySize (0.04f, 0.05f, 0.055f, 0.06f)));
+                }
+                else { auto& x = swell ("Edge", mat (rMove, 7, 1), -8, T * 0.45f, -35); x.pan = dice.f (8, -40, 40); x.to = "effects"; }
                 add ("Crack", mat (rCrack, 4, 1), -4, T, 0.001f, 0.2f * std::sqrt (k));
                 add ("Punch", mat (rPunch, 6), 1, T, 0.001f, 0.45f * k * jit (10));
-                subLayer (T, -1, 0.7f * k);
+                subLayer (T, -9, 0.7f * k);
                 { auto& x = add ("Hit", dice.pick (11, 2) == 0 ? mat (rRing, 13) : mat (rBody, 8), -4, T + 0.004f, 0.001f, 1.0f * k); x.ring = bySize (0.4f, 0.8f, 1.3f, 2); x.semis = dice.i (12, 2) * 7 - 7; }
                 openFilter(); drive (bySize (3, 5, 6, 7));
                 reverb (0.9f);
@@ -488,13 +505,13 @@ namespace cnc::compose
                 const float x = std::round (1000 * T / (T + after)) / 1000; const float from = -std::round (dice.f (14, 9, 15)), top = std::round (dice.f (15, 4, 9));
                 lines.push_back (gesture (T + after, "0:" + num (from) + ":0.35 " + num (x - 0.012f) + ":" + num (top) + " " + num (x - 0.004f) + ":0 1:-2", "",
                                           ", lane 1 0:0 " + num (x) + ":1:0.3 1:1"));
-                if (dice.pick (16, 2) == 0) lines.push_back ("route lane 1 > Swell.pan " + num (std::round (dice.f (17, 25, 55))) + ", both");
+                if (dice.pick (16, 2) == 0) lines.push_back ("route lane 1 > Build.pan " + num (std::round (dice.f (17, 25, 55))) + ", both");
                 macro ("Weight", { subUp(), louder ("Punch", 3) });
                 macro ("Bigger", { bigger ("Punch"), bigger ("Hit"), bigger ("Build"), bigger ("Tone") });
-                macro ("Build", { louder ("Build", 9), louder ("Swell", 7) });
-                macro ("Ticks", { louder ("Ticks", 10), "Ticks.Low cut to 300" });
+                macro ("Build", { louder ("Build", 10), louder ("Swell", 8), louder ("Edge", 10), louder ("Tone", -14) });
+                if (ticks) macro ("Ticks", { louder ("Ticks", 10) }); else macro ("Wind", { louder ("Edge", 10), louder ("Swell", 9) });
                 macro ("Siren", { louder ("Tone", 9), "lfo 1.depth 50" });
-                macro ("Impact", { louder ("Crack", 8), louder ("Hit", 8), longer ("Hit", 2.4f) });
+                macro ("Impact", { louder ("Crack", 8), louder ("Hit", 8), longer ("Hit", 3), longer ("Crack", 4), louder ("Punch", 4) });
                 macro ("Space", { space(), tailUp() });
                 macro ("Muffled", { "f1.cutoff to 500" });
                 lines.push_back ("lfo 1: Sine, rate " + num (bySize (11, 9, 7, 5.5f)) + ", depth 0");
@@ -507,7 +524,7 @@ namespace cnc::compose
                 add ("Crack", mat (rCrack, 4), -7, 0, 0.001f, 0.14f * std::sqrt (k));
                 add ("Punch", mat (rPunch, 6), -1, 0.002f, 0.001f, 0.4f * k * jit (7));
                 { auto& x = add ("Fall", of ({ gToneSaw, gToneCodex, gBrassSaw }, 3), -3, 0.008f, 0.01f, T * 0.85f, 25, 0.3f); x.semis = dice.pick (4, 2) == 0 ? 0 : -5; }
-                { auto& x = add ("Deep", gSubSine, -2, 0.006f, 0.008f, T * 0.9f, 20, 0.3f); x.to = "effects"; x.semis = 12; }
+                { auto& x = add ("Deep", gSubSine, -6, 0.006f, 0.008f, T * 0.9f, 20, 0.3f); x.to = "effects"; x.semis = 12; }
                 { auto& x = add ("Body", mat (rBody, 8), -6, 0.004f, 0.001f, 0.7f * k); x.ring = bySize (0.5f, 1, 1.6f, 2.4f); }
                 { auto& x = add ("Slide", mat (rMove, 5), -7, 0.03f, 0.08f * k, T * 0.8f, 0, 0.3f); x.pan = dice.f (8, -30, 30); }
                 { auto& x = add ("Ring", mat (rRing, 13), -10, 0.012f, 0.002f, 1.0f * k); x.ring = bySize (0.4f, 0.9f, 1.4f, 2.2f); x.semis = dice.i (15, 3) * 5 - 5; x.pan = dice.f (16, -30, 30); }
@@ -518,13 +535,13 @@ namespace cnc::compose
                 drive (bySize (5, 6, 8, 9));
                 reverb (0.9f, 0.8f);
                 stage (bySize (22, 34, 46, 58), bySize (22, 32, 42, 50), bySize (0, 12, 26, 38), bySize (10, 18, 22, 26), bySize (25, 35, 45, 55));
-                lines.push_back ("set Sub drop " + num (std::round (dice.f (22, 24, 34))) + ", Sub decay " + num (clampf (T * 0.9f, 0.3f, 6)));
+                lines.push_back ("set Drop " + num (std::round (dice.f (22, 24, 34))) + ", Length " + num (clampf (T * 0.9f, 0.3f, 6)));
                 const float depth = std::round (bySize (16, 20, 24, 28) * jit (23, 0.2f)); const float curve = dice.f (24, -0.45f, 0.1f);
                 lines.push_back (gesture (T, "0:0 0.06:0 1:" + num (-depth) + ":" + num (curve), "0:1 0.55:0.8 1:0:-0.2"));
                 macro ("Weight", { subUp(), louder ("Punch", 3), louder ("Deep", 5) });
                 macro ("Bigger", { bigger ("Body"), bigger ("Fall"), bigger ("Ring"), bigger ("Punch") });
                 macro ("Fall", { louder ("Fall", 9), louder ("Slide", 7) });
-                macro ("Impact", { louder ("Crack", 10), louder ("Body", 6) });
+                macro ("Impact", { louder ("Crack", 10), louder ("Body", 8), longer ("Body", 2.5f), longer ("Crack", 4) });
                 macro ("Debris", { louder ("Debris", 11), longer ("Debris", 2.4f) });
                 macro ("Space", { space(), tailUp() });
                 macro ("Muffled", { "f1.cutoff to 260", "Drive.tone to 900" });
@@ -540,13 +557,13 @@ namespace cnc::compose
                 { auto& x = add ("Rune", mat (rRing, 13), -5, t0 + 0.004f, 0.002f, 1.2f * k * jit (14)); x.ring = bySize (0.5f, 1, 1.6f, 2.4f); x.semis = find ("Chime")->semis + (dice.i (15, 2) == 0 ? 0 : 7); }
                 add ("Strike", mat (rCrack, 4), -7, t0, 0.001f, 0.18f * std::sqrt (k));
                 add ("Bloom", mat (rPunch, 6), -4, t0 + 0.004f, 0.002f, 0.4f * k);
-                if (size >= 1) subLayer (t0 + 0.008f, -6, 0.6f * k);
+                if (size >= 1) subLayer (t0 + 0.008f, -10, 0.6f * k);
                 else { auto& x = add ("Glint", mat (rDebris, 18), -12, t0 + 0.06f, 0.02f, 0.5f * k); x.pan = 30; }
                 { auto& x = add ("Sparkle", of ({ gSparkDrops, gSparkHarm, spec.material * kPerMaterial + 6 + (dice.i (16, 2)) }, 17), -12, t0 + bySize (0.04f, 0.07f, 0.1f, 0.15f), 0.05f * k, 1.1f * k); x.pan = dice.f (18, -35, 35); x.to = "effects"; if (x.block < gSubDrum) x.semis = 12; }
                 openFilter(); drive (bySize (2, 3, 3, 4));
                 switch (dice.pick (19, 3))
                 {
-                    case 0: lines.push_back ("fx Delay: Ping-pong, ms, feedback " + num (std::round (dice.f (20, 22, 40))) + ", mix 14"); break;
+                    case 0: lines.push_back ("fx Delay: Ping-pong, 1 time " + num (bySize (0.25f, 0.375f, 0.5f, 0.75f)) + ", feedback " + num (std::round (dice.f (20, 18, 34))) + ", mix 14"); break;
                     case 1: lines.push_back ("fx Chorus: Ensemble, rate " + num (dice.f (20, 0.3f, 1.2f)) + ", depth 4, mix 30"); break;
                     default: lines.push_back ("fx Afterimage: fade " + num (bySize (0.8f, 1.6f, 3, 4.5f)) + ", smear 55, focus -42, mix 20"); break;
                 }
@@ -554,14 +571,14 @@ namespace cnc::compose
                 stage (0, bySize (10, 18, 26, 34), bySize (8, 18, 30, 42), bySize (0, 6, 10, 14), bySize (45, 55, 65, 75));
                 const std::string x = num (std::round (1000 * t0 / (t0 + bySize (0.9f, 1.6f, 2.7f, 4.3f))) / 1000);
                 lines.push_back (gesture (t0 + bySize (0.9f, 1.6f, 2.7f, 4.3f), "0:" + num (-std::round (dice.f (21, 3, 8))) + " " + x + ":0 1:" + num (std::round (dice.f (22, -1, 2))), ""));
-                macro ("Weight", { "Sub to " + num (bySize (30, 40, 55, 65)), louder ("Sub", 6), louder ("Bloom", 6) });
+                macro ("Weight", { "Bass to " + num (bySize (24, 30, 36, 44)), louder ("Sub", 6), louder ("Bloom", 6) });
                 macro ("Bigger", { bigger ("Rune"), bigger ("Chime"), bigger ("Chord") });
                 macro ("Rune", { louder ("Rune", 9), longer ("Rune", 2.4f), louder ("Strike", 7) });
                 macro ("Sparkle", { louder ("Sparkle", 11), louder ("Glint", 8), longer ("Sparkle", 2) });
                 macro ("Choir", { louder ("Chord", 9), louder ("Gather", 7), longer ("Chord", 2) });
                 macro ("Space", { space(), tailUp() });
                 macro ("Veiled", { "f1.cutoff to 700" });
-                macro ("Cursed", { "Chime.semitone to " + std::to_string (find ("Chime")->semis > 0 ? -6 : 6), "Chord.fine to -70", grit() });
+                macro ("Cursed", { "Chime.semitone to " + std::to_string (reg (*find ("Chime")).semitone > 0 ? -6 : 6), "Chord.fine to -70", grit() });
             }
 
             void creature()
@@ -571,7 +588,7 @@ namespace cnc::compose
                 const int big = size >= 2 ? -2 : size == 0 ? 5 : 0;      // the throat
                 { auto& x = add ("Throat", voiceA, -1, 0, 0.02f, 1, 100, 0.15f); x.semis = dice.i (5, 7) - 3 + big; if (voiceA == gVoiceChoir) x.more = ", Throat " + num (bySize (6, -2, -7, -11)); }
                 { auto& x = add ("Growl", voiceB, -3, 0.01f, 0.03f, 1, 100, 0.15f); x.semis = dice.i (6, 5) - 2 + big; }
-                { auto& x = add ("Chest", gSubSine, -7, 0, 0.03f, 1, 100, 0.2f); x.to = "effects"; x.semis = 7; x.more = ", Noise 22, Colour 0.2, Shape 1 0.8"; }
+                { auto& x = add ("Chest", gSubSine, -11, 0, 0.03f, 1, 100, 0.2f); x.to = "effects"; x.semis = 7; x.more = ", Noise 22, Colour 0.2, Shape 1 0.8"; }
                 { auto& x = add ("Breath", gAirNoise, -16, 0, 0.05f, 1, 100, 0.2f); x.to = "effects"; }
                 { auto& x = add ("Hide", dice.pick (7, 2) == 0 ? mat (rMove, 5) : mat (rDebris, 18), -7, 0.02f, 0.04f, T, 45, 0.2f); x.pan = dice.f (8, -28, 28); }
                 const float bark = dice.f (9, 0.5f, 0.64f);
@@ -587,7 +604,7 @@ namespace cnc::compose
                 if (dice.pick (14, 2) == 0) ties.push_back ("tie Hide > Throat vocode 45, bands 20, formant -2");
                 else ties.push_back ("tie Growl > Hide ring 70, bias 15");
                 const char* const vowel[3] = { "Vowel Ah to Oh", "Growl", "Ladder low-pass 12" };
-                lines.push_back ("filter 1: " + std::string (vowel[dice.pick (15, 3)]) + ", cutoff " + num (std::round (bySize (1300, 850, 620, 450) * jit (16))) + ", reso 32, mix 75");
+                lines.push_back ("filter 1: " + std::string (vowel[dice.pick (15, 3)]) + ", cutoff " + num (std::round (bySize (1300, 850, 620, 450) * jit (16))) + ", reso 32, mix 75" + bus());
                 drive (bySize (7, 9, 10, 11), "Tube");
                 reverb (0.8f, 0.8f);
                 stage (0, bySize (8, 16, 24, 30), bySize (0, 8, 18, 30), bySize (8, 14, 18, 22), bySize (20, 30, 40, 50));
@@ -595,13 +612,13 @@ namespace cnc::compose
                 lines.push_back (gesture (T, "0:" + num (-std::round (dice.f (18, 3, 7))) + " " + num (bark * 0.55f) + ":-1 " + num (bark + 0.05f) + ":" + num (bend) + ":-0.4 " + num (bark + 0.24f) + ":0 1:" + num (-std::round (dice.f (19, 5, 10))),
                                           "0:0 0.08:" + num (dice.f (20, 0.55f, 0.8f)) + " " + num (bark - 0.1f) + ":0.55 " + num (bark + 0.02f) + ":1 " + num (bark + 0.25f) + ":0.72 1:0",
                                           ", lane 1 0:0.05 " + num (bark - 0.12f) + ":0.25 " + num (bark + 0.06f) + ":1 1:0.1, lane 2 0:0.55 " + num (bark) + ":1 " + num (bark + 0.14f) + ":0.2 1:0.55"));
-                macro ("Weight", { "Sub to 55", louder ("Chest", 7), louder ("Growl", 4) });
+                macro ("Weight", { "Bass to 40", louder ("Chest", 7), louder ("Growl", 4) });
                 macro ("Bigger", { bigger ("Throat"), bigger ("Growl"), bigger ("Slam"), "f1.cutoff to 260" });
                 macro ("Rage", { "lfo 1.rate to 46", "Drive.amount to " + num (std::round (driveAmount + 20)), "Drive.output to " + num (-std::round (0.25f * driveAmount + 7)) });
                 macro ("Skin", { louder ("Hide", 10) });
-                macro ("Jaws", { louder ("Jaw", 9), louder ("Slam", 7), louder ("Teeth", 9) });
+                macro ("Jaws", { louder ("Jaw", 9), louder ("Slam", 7), louder ("Teeth", 9), longer ("Jaw", 3), longer ("Slam", 2) });
                 macro ("Breath", { louder ("Breath", 14), "Throat.level by -8" });
-                macro ("Young", { "Throat.semitone to " + std::to_string (find ("Throat")->semis > 2 ? -9 : 11), "Growl.octave to 0", "f1.cutoff to 3200" });
+                macro ("Young", { "Throat.semitone to " + std::to_string (reg (*find ("Throat")).semitone > 0 ? -9 : 11), "Growl.octave to " + std::to_string (reg (*find ("Growl")).octave == 0 ? 1 : 0), "f1.cutoff to 3200" });
                 macro ("Lair", { space(), tailUp() });
             }
 
@@ -613,12 +630,12 @@ namespace cnc::compose
                 add ("Horn", first, -3, 0, a, 1, 100, 0.25f * std::sqrt (k));
                 { auto& x = add ("Stack", second, -4, 0.004f, a * 1.4f, 1, 100, 0.3f * std::sqrt (k)); x.semis = 0; x.more = ", voices 3, detune " + num (std::round (dice.f (7, 14, 28))); }
                 { auto& x = add ("Fifth", third, -8, 0.01f, a * 2, 1, 100, 0.3f); static const int up[3] = { 7, 12, 7 }; x.semis = up[dice.pick (8, 3)]; x.pan = dice.p (9, 0.5f) ? 22.0f : -22.0f; }
-                { auto& x = add ("Sub", gSubSine, -4, 0, 0.012f, 1, 100, 0.3f); x.to = "effects"; x.semis = 0; }
-                add ("Crack", mat (rCrack, 4), -8, 0, 0.001f, 0.18f * std::sqrt (k));
+                { auto& x = add ("Sub", gSubSine, -8, 0, 0.012f, 1, 100, 0.3f); x.to = "effects"; x.semis = 0; }
+                add ("Crack", mat (rCrack, 4), -3, 0, 0.001f, 0.2f * std::sqrt (k)).to = "effects";
                 add ("Punch", mat (rPunch, 6), -2, 0.002f, 0.001f, 0.36f * k * jit (10));
-                { auto& x = add ("Grind", mat (rMove, 7), -9, 0, a * 3, T * 1.2f, 40, 0.3f); x.pan = -find ("Fifth")->pan; x.semis = -5; }
-                { auto& x = add ("Clang", mat (rRing, 13), -10, 0.008f, 0.002f, 1.1f * k); x.ring = bySize (0.5f, 1, 1.5f, 2.2f); x.semis = dice.i (11, 2) * -5; }
-                lines.push_back (std::string (dice.pick (12, 2) == 0 ? "filter 1: Ladder low-pass 24, drive 6, " : "filter 1: OTA low-pass 24, drive 6, ") + "cutoff " + num (std::round (bySize (1500, 1050, 800, 620) * jit (13))) + ", reso " + num (std::round (dice.f (14, 8, 24))));
+                { auto& x = add ("Grind", mat (rMove, 7), -4, 0, a * 3, T * 1.2f, 55, 0.3f); x.pan = -find ("Fifth")->pan; x.semis = -5; x.to = "effects"; }
+                { auto& x = add ("Clang", mat (rRing, 13), -5, 0.008f, 0.002f, 1.2f * k); x.ring = bySize (0.5f, 1, 1.5f, 2.2f); x.semis = dice.i (11, 2) * -5; x.to = "effects"; }
+                lines.push_back (std::string (dice.pick (12, 2) == 0 ? "filter 1: Ladder low-pass 24, drive 6, " : "filter 1: OTA low-pass 24, drive 6, ") + "cutoff " + num (std::round (bySize (1500, 1050, 800, 620) * jit (13))) + ", reso " + num (std::round (dice.f (14, 8, 24))) + bus());
                 lines.push_back ("env 2: attack " + num (a * dice.f (15, 2, 5)) + ", decay " + num (T * dice.f (16, 0.5f, 0.9f)) + ", sustain 35, release 0.3, curve 30");
                 lines.push_back ("route env 2 > f1.cutoff to " + num (std::round (bySize (7000, 5600, 4600, 3800) * jit (17))));
                 drive (bySize (8, 10, 11, 12), "Tube");
@@ -628,10 +645,10 @@ namespace cnc::compose
                 lines.push_back (gesture (T, "0:" + num (-std::round (dice.f (18, 1, 3))) + " 0.07:0 0.7:0 1:" + num (-std::round (dice.f (19, 1, 5))), "0:0.5 0.03:1 " + num (dice.f (20, 0.35f, 0.6f)) + ":0.78 0.82:0.7 1:0"));
                 macro ("Weight", { subUp(), louder ("Punch", 4) });
                 macro ("Bigger", { bigger ("Horn"), bigger ("Fifth"), bigger ("Punch"), bigger ("Clang") });
-                macro ("Blare", { "env 2.sustain to 100", "f1.cutoff to 6000" });
+                macro ("Blare", { "env 2.sustain to 100", "f1.cutoff to 7000", "Drive.amount to " + num (std::round (driveAmount + 14)) });
                 macro ("Grind", { louder ("Grind", 11), grit() });
-                macro ("Choir", { louder ("Fifth", 9), "Fifth.semitone to " + std::to_string (find ("Fifth")->semis % 12 == 0 ? 7 : -12 + find ("Fifth")->semis % 12) });
-                macro ("Clang", { louder ("Clang", 10), louder ("Crack", 8), longer ("Clang", 2.4f) });
+                macro ("Choir", { louder ("Fifth", 9), "Fifth.semitone to " + std::to_string (reg (*find ("Fifth")).semitone == 0 ? 7 : reg (*find ("Fifth")).semitone == -5 ? 2 : -5) });
+                macro ("Clang", { louder ("Clang", 10), louder ("Crack", 8), longer ("Clang", 2.6f), longer ("Crack", 4), louder ("Horn", -6) });
                 macro ("Space", { space(), tailUp() });
                 macro ("Muted", { "f1.cutoff to 160", "env 2.decay to 0.08" });
             }

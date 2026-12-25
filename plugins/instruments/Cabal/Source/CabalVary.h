@@ -270,7 +270,7 @@ namespace cnc::vary
     };
     // hit: where a flight passes nearest, in samples (-1: no flight, or not in this clip); turn: a looping flight's period in samples
     struct Clip { double sr = 48000; std::vector<std::vector<float>> ch; float gainDb = 0; long long hit = -1, turn = 0; size_t size() const { return ch.empty() ? 0 : ch[0].size(); } double seconds() const { return (double) size() / sr; } };
-    struct Setup { double sr = 48000; bool best = false; int voices = 0; sk::OutMode mode = sk::OutMode::stereo; double lfe = 0; std::uint32_t seed = 1; double bpm = 120; };
+    struct Setup { double sr = 48000; bool best = false; int voices = 0; sk::OutMode mode = sk::OutMode::stereo; double lfe = 0; std::uint32_t seed = 1; double bpm = 120; double hitAt = -1; };
 
     class Renderer                                                                            // one per thread
     {
@@ -293,7 +293,9 @@ namespace cnc::vary
                 d.process (0, 0, o); float m = 0; for (int c = 0; c < nc; ++c) { if (! std::isfinite (o[c])) return false; m = std::max (m, (float) std::fabs (o[c])); } if (i < lat) continue; for (int c = 0; c < nc; ++c) out.ch[(size_t) c].push_back ((float) o[c]);
                 peak = std::max (peak, m); quiet = m > std::max (3.0e-5f, 1.0e-4f * peak) ? 0 : quiet + 1; if (i - lat >= least && e >= sc.ev.size() && quiet > hush) break;
             }
-            mark (s.st, sc, out); if (d.badBlocks() > 0) return false; if (progress != nullptr) progress->store (1); return true;
+            mark (s.st, sc, out);
+            if (u.hitAt >= 0 && out.hit < 0) for (const auto& v : sc.ev) if (v.type == 1 || v.type == 20) { const long long at = std::llround ((v.at + u.hitAt) * out.sr); if (at >= 0 && at < (long long) out.size()) out.hit = at; break; }      // where the event's strike lies, for the hit marker of a file
+            if (d.badBlocks() > 0) return false; if (progress != nullptr) progress->store (1); return true;
         }
     private:
         static void mark (const State& st, const Score& sc, Clip& c)
@@ -368,14 +370,14 @@ namespace cnc::vary
     }
 
     //========================================================================== variation sets
-    struct SetPlan { std::uint32_t seed = 1; float reach_ = 0.3f, hold = 1, lufs = -18; int note = 60; Extra extra; Setup setup; };
+    struct SetPlan { std::uint32_t seed = 1; float reach_ = 0.3f, hold = 1, lufs = -18; int note = 60; Extra extra; Setup setup; bool holdDelays = false; };      // holdDelays: every layer starts where it did, so the hit keeps its frame
     inline std::uint32_t slotSeed (const SetPlan& p, int slot, int turn) { return seedOf (p.seed, slot, turn); }
     inline Score planScore (const Sound& s, const SetPlan& p, float stretch = 1) { if (s.st.gesture.on) return Score::play (s.st); const double run = s.st.flight.on && s.st.flight.n > 0 ? flightRunSeconds (s.st.flight) : 0.0; return Score::notes ({ p.note }, std::max ((double) (p.hold * stretch), run)); }
     inline void aim (Renderer& r, const Sound& s, SetPlan& p) { Clip c; if (r.render (s, planScore (s, p), p.setup, c)) { trim (c); const auto v = measure (c); if (v.lufs > kSilent) p.lufs = std::max (-36.0f, std::min (-18.0f, v.lufs - 4 - v.peak)); } }      // as loud as the sound itself with its peak at -4 dBFS, -18 LUFS at most (the presets' own loudness)
     // slot `slot` in its `turn`th reroll. The same plan and sound give the same samples on any thread, in any order.
     inline bool vary (Renderer& r, const Sound& from, const SetPlan& p, int slot, int turn, Clip& c, Sound* made = nullptr)
     {
-        const auto first = slotSeed (p, slot, turn); for (int k = 0; k < 10; ++k) { if (r.stopped()) return false; Sound s = from; const auto sd = k == 0 ? first : seedOf (first, 2000 + k); const float f = k < 7 ? p.reach_ : p.reach_ * 0.4f; roll (s, sd, f); const float t = shift (s, sd, f, p.extra); if (! p.extra.time) s.st.flight.seconds = from.st.flight.seconds; if (s.st.gesture.on && ! p.extra.gesture) { const auto secs = s.st.gesture.seconds; const auto pitch = s.st.gesture.pitch; s.st.gesture = from.st.gesture; if (p.extra.time) s.st.gesture.seconds = secs; if (p.extra.pitch) s.st.gesture.pitch = pitch; } if (made != nullptr) *made = s; if (r.render (s, planScore (s, p, t), p.setup, c) && finish (c, p.lufs)) return true; } return false;
+        const auto first = slotSeed (p, slot, turn); for (int k = 0; k < 10; ++k) { if (r.stopped()) return false; Sound s = from; const auto sd = k == 0 ? first : seedOf (first, 2000 + k); const float f = k < 7 ? p.reach_ : p.reach_ * 0.4f; roll (s, sd, f); const float t = shift (s, sd, f, p.extra); if (p.holdDelays) for (int l = 0; l < kLayers; ++l) s.st.set (layerS (l, sDelay), from.st.get (layerS (l, sDelay))); if (! p.extra.time) s.st.flight.seconds = from.st.flight.seconds; if (s.st.gesture.on && ! p.extra.gesture) { const auto secs = s.st.gesture.seconds; const auto pitch = s.st.gesture.pitch; s.st.gesture = from.st.gesture; if (p.extra.time) s.st.gesture.seconds = secs; if (p.extra.pitch) s.st.gesture.pitch = pitch; } if (made != nullptr) *made = s; if (r.render (s, planScore (s, p, t), p.setup, c) && finish (c, p.lufs)) return true; } return false;
     }
 
     // A loop of `seconds` cut from a longer sound: lead is left out, what follows the loop is faded into its beginning, so the end runs into the start as the sound itself went on.

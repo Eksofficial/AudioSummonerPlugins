@@ -166,8 +166,8 @@ namespace cnc::text
             a ("fpath", s.flight, d.flight, [path] (auto& f, Flight& x) { path (f, x.p, x.n); });
             many ("flayer", s.flight.layer, d.flight.layer, [path] (auto& f, FlightLayer& y) { f (y.time); f (y.angle); f (y.distance); path (f, y.p, y.n); });
         }
-        a ("about", s, d, [] (auto& f, State& x) { f (x.presetType); f.words (x.tags); f.words (x.author); });
-        if (setup) { many ("learn", s.learn, d.learn, [] (auto& f, State::Learn& e) { f (e.cc); f (e.channel); f.id (e.dest); f (e.lo); f (e.hi); }); a ("lockgroups", s.lockGroups, d.lockGroups, [] (auto& f, std::uint32_t& v) { f (v); }); a ("vary", s.vary, d.vary, [] (auto& f, VarySet& v) { f (v.seed); f (v.reach); f (v.hold); f (v.count); f (v.note); f (v.time); f (v.pitch); f (v.gesture); for (auto& t : v.turn) f (t); }); }
+        a ("settle", s.settle, d.settle, [] (auto& f, float& v) { f (v); }); a ("about", s, d, [] (auto& f, State& x) { f (x.presetType); f.words (x.tags); f.words (x.author); });
+        if (setup) { many ("learn", s.learn, d.learn, [] (auto& f, State::Learn& e) { f (e.cc); f (e.channel); f.id (e.dest); f (e.lo); f (e.hi); }); a ("lockgroups", s.lockGroups, d.lockGroups, [] (auto& f, std::uint32_t& v) { f (v); }); a ("vary", s.vary, d.vary, [] (auto& f, VarySet& v) { f (v.seed); f (v.reach); f (v.hold); f (v.count); f (v.note); f (v.time); f (v.pitch); f (v.gesture); for (auto& t : v.turn) f (t); f (v.hitFrame); }); }
     }
 
     struct Writer

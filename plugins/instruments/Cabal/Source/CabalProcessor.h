@@ -91,6 +91,10 @@ public:
     int composeAction = 0, composeMaterial = 0, composeSize = 2; std::uint32_t composeSeed = 1;      // what CUE's pickers show (message thread)
     bool applyComposed();                       // the sound of those four, loaded as a preset is: one step of undo
     bool isComposed() const { return getPresetIndex() == 0 && hasComposed.load(); }
+    // ---- MAIN's header: how the window plays and looks (message thread; not saved), and what only the loudspeakers hear
+    struct Desk { bool autoFire = false, loop = false, keys = false, tall = false; int unit = 1, toy = 1; } desk;      // unit: 0 seconds, 1 30 fps, 2 60 fps; toy: SPIRITS shows the large toy
+    std::atomic<bool> behindWall { false }, inMono { false }, smallSpeaker { false };      // on what is played, never on a render
+
     Str presetName (int index) const override;  // index 0 while a composed sound holds it: the composed name
     Str listName (int index) const { return Base::presetName (index); }                            // the preset's own name, for lists
 
@@ -182,6 +186,7 @@ private:
     std::atomic<bool> learning { false }; bool gaveUp = false; std::array<Cc, 2048> ccMem {}; juce::AbstractFifo ccQueue { 2048 }; std::array<std::uint32_t, 32> waiting {}; std::uint32_t waitCount = 0;
     std::atomic<double> bpm { 120.0 }; int ticks = 0;
     std::array<juce::RangedAudioParameter*, cnc::kNumParams> par {};
+    void monitor (juce::AudioBuffer<float>&); std::array<std::array<float, 8>, 8> monZ {}; float monSr = 48000;
     cnc::Store store; std::shared_ptr<const cnc::vary::Lib> libOf (const cnc::State&, bool& waiting); std::array<Shared, 2> lent; std::array<int, 2> lentFor { -1, -1 }; std::deque<std::pair<std::int64_t, Shared>> past; juce::uint32 pastAt = 0;      // lent: the presets whose sounds Similar (0) and Cross (1) use; past: what the capture was played with
     std::unique_ptr<cnc::Shop> work;
 };
