@@ -26,9 +26,9 @@
 
 namespace sk { namespace muster
 {
-    constexpr std::uint32_t kLayout = 1;
+    constexpr std::uint32_t kLayout = 2;   // 2: eight rows, and Palisade
     constexpr int kMembers = 32, kGroups = 32, kOrders = 32, kShared = 4;
-    enum Kind { kNoKind = 0, kKick, kHats, kBolt, kWall };
+    enum Kind { kNoKind = 0, kKick, kHats, kBolt, kWall, kRow };
     enum Shared { sVolume = 0, sDrive, sYard, sWidth, sSwing };                         // what the shared dials move (the first four are parameters)
     enum Order { oNone = 0, oSet, oMove, oCell, oLength, oRate, oSave, oLoad };          // oSet, oMove: which, 0..1; oCell: cell, on; oSave, oLoad: a file's number
 

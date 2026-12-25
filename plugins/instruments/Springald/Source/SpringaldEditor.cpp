@@ -39,7 +39,7 @@ namespace
         "Notes play it, up to four at a time, or one that slides (Glide). The pitch wheel bends two semitones and the mod wheel opens the filter.\n\n"
         "The row under the buttons: an envelope for each shot that you send to a dial (a second dial and its rise are under the gear), and Attack. For a wavetable of your own, choose Your own in String or drop a file on the window: a wavetable file, a single cycle, or any tone.\n\n"
         "A pattern has up to 32 steps on every row. Right-click a step for its chance, repeats and more; A to D are four patterns; drag MIDI into your project. Right-drag a dial to let every hit move it a little by chance.\n\n"
-        "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
+        "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo, Palisade): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
         "Click the chip to render the pattern as a loop, or takes of one shot, and drag them into your project: stereo, 5.1 or 7.1.";
 
     juce::String num (int i) { return juce::String (i).paddedLeft ('0', 2); }

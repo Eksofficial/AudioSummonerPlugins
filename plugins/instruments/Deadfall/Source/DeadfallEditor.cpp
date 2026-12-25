@@ -41,7 +41,7 @@ namespace
         "The parts work by hand too. Press or slide across the stone keys, pull the hammer back and let go, tap the weight or drag it and let go, slide the magnets, raise the floor or the ring. Drag the weight up to the top magnet and it stays there until it falls. The wheel over the keys changes the octave.\n\n"
         "Notes play it, one machine or four (Voices). With one, Glide slides to a key pressed over another. Hold keeps the note alive while the key is down. Takes makes every hit a little different, always the same, or eight in turn.\n\n"
         "A pattern has up to 32 steps on every row. Right-click a step for its chance, repeats and more; A to D are four patterns; drag MIDI into your project. Right-drag a dial to let every hit move it a little by chance.\n\n"
-        "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
+        "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo, Palisade): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
         "Click the chip to render takes of this sound, then drag them into your project: stereo, 5.1 or 7.1. On a surround track the rubble and the yard come from all round, and the LFE send feeds the sub.\n\n"
         "The steps at the bottom play it as a pattern, in time with your project or from the Play button. The slider under a step is its velocity. A weight that falls lands on its step.";
 

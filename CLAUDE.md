@@ -45,7 +45,8 @@ Tune from my listening notes:
 - **Rooms** (Masonry, Hollow, Atlas): materials, After Masonry's amount, the surface tone, Coupling, the drier object scenes. Atlas CPU at 96 kHz: `docs/ATLAS_CPU_HANDOFF.md`. After Masonry does not read Masonry's Mix, Exaggerate or Reflect.
 - **Pillars** (Anvil, Chantry, Nimbus, Prism, Chisel, Vane) and **Pillars II** (Fray, Temper, Thud, Vault, Warden): the 2026-12-22 audits, Distance, shimmer level, the auto keys.
 - **Instruments** (Ashes, Caltrop, Carrion, Deadfall, Forged, Gurdy, Pestilence, Springald, Testudo): levels and presets; Testudo's bronze; Deadfall's, Caltrop's, Springald's and Testudo's drawing speed on Windows; Ashes' Likeness default; Carrion's five bodies.
-- **The Muster** (`docs/MUSTER.md`): Deadfall, Caltrop, Springald and Testudo play together; name to be picked, Play without the host in a real DAW, how strong the reactions are.
+- **The Muster** (`docs/MUSTER.md`): Deadfall, Caltrop, Springald, Testudo and Palisade play together; name to be picked, Play without the host in a real DAW, how strong the reactions are.
+- **Palisade** 0.1.0 (`docs/PALISADE.md`): preset levels, the stones against the hands, Buzz, the yard; its name and moss green are proposals.
 - **Cabal, Cabal FX** 1.0.1 (`docs/CABAL.md`): Fire, Cloth, Tech and Deep in Flight, dragging out into a DAW, the analog feel of the presets, CPU with many notes on your machine. 1.1 list: `docs/cabal/HANDOFF.md`.
 - **Gradient** 0.1.1 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
 - **Afterimage** (Ashes 0.7.0, Ashes FX; `docs/ASHES.md`): Loss, Smear, levels; its worst settings with 6 notes on Play overrun at 96 kHz.
@@ -56,10 +57,9 @@ Tune from my listening notes:
 
 Still to build or decide:
 - Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling).
-- **Palisade** (`docs/PALISADE.md`): the plan for a fifth drum machine, tuned hand percussion with bouncing stones; stages 1 and 2 (the six materials and the rail) are written, the owner judges the phrases before stage 3, the stones.
 - Blinkstep 0.7.1 (redesigned; `docs/BLINKSTEP.md`): tune the failures, Ticks, preset levels and the Damage curve. Crema: a sidechain.
 - The kit has no sidechain bus yet (wanted by the Prism duck, the Chisel detector and Crema).
-- Hailstone is free for now. Free or paid: Cabal, Cabal FX, Caltrop, Colosseum, Deadfall, Scour, Forged, Gurdy, Springald, Testudo. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
+- Hailstone is free for now. Free or paid: Cabal, Cabal FX, Caltrop, Colosseum, Deadfall, Scour, Forged, Gurdy, Palisade, Springald, Testudo. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
 - Conflagration is meant to be paid (product 54), but its key is off while testing: restore the `product` line in `ConflagrationProcessor.h`.
 - Summoner Link is missing on Apothecary, Hollow, Masonry, Scribe and Warband (own processors).
 - Warband (keep its current art): a polish pass was offered (parameter smoothing, click-free bypass and preset switches first), and its manual PDF needs a rebuild for Recruits.

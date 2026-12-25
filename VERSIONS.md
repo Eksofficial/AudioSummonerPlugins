@@ -120,10 +120,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.1.1 |
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
-| | | Deadfall | 0.5.0 |
-| | | Caltrop | 0.4.0 |
-| | | Springald | 0.4.0 |
-| | | Testudo | 0.4.0 |
+| | | Deadfall | 0.5.1 |
+| | | Caltrop | 0.4.1 |
+| | | Springald | 0.4.1 |
+| | | Testudo | 0.4.1 |
+| | | Palisade | 0.1.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -148,6 +149,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Known limits: with 16 notes held, most presets reach the CPU limit (75 % of a core), and Cabal then thins partials, unison and at last the quietest notes. Four notes stay under 65 % (2.3 GHz server core).
   Cross has no Swap, step rows cannot be dragged out as MIDI, and rooms and meters in SURROUND keep a plainer drawing.
 - The shared kit gained two switches that only Cabal uses (restart in place, aftertouch). Other plugins are unchanged.
+
+### Palisade 0.1.0 (2026-12-24): first version
+- Tuned hand percussion: eight stakes of six materials (hide, wood, iron, bamboo, tongue, circuit), each open, slapped, muted or with the bass stroke, bent by pressing, and joined by a rail through which equal notes hum along.
+- Up to three stones that jump along the row: Path, Bounce, and Snap, which puts the landings on the project's grid without changing how hard they fall.
+- 32 presets with patterns; eight rows of up to 32 steps with a stroke for each step; a scale for the whole row; a melody on the stake struck last; takes of a hit or of a whole fall of stones; stereo, 5.1 and 7.1; the Muster. `docs/PALISADE.md`.
+
+### Deadfall 0.5.1, Caltrop 0.4.1, Springald 0.4.1, Testudo 0.4.1 (2026-12-24): Palisade at the Muster
+- The Muster knows Palisade. Its shared table grew, so these versions and older ones do not see each other: install all five together. Sounds, presets and saved sessions are unchanged.
 
 ### Caltrop 0.4.0, Springald 0.4.0, Deadfall 0.5.0, Testudo 0.4.0 (2026-12-24): the Muster
 - The four machines find each other in a project (`docs/MUSTER.md`): the button Muster opens a panel with the steps, level, mute and solo of each, one Play, patterns A to D on one bar, five dials for all of them, and a whole set in one file.

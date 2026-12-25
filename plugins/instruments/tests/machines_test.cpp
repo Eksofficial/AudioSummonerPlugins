@@ -1,9 +1,10 @@
-// What the four machines share (Deadfall, Caltrop, Springald, Testudo), no JUCE: machines_test <part> (random, rows, slide, muster)
-//   I=plugins/instruments; g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I $I/Deadfall/Source -I $I/Caltrop/Source -I $I/Springald/Source -I $I/Testudo/Source $I/tests/machines_test.cpp -o /tmp/machines
+// What the five machines share (Deadfall, Caltrop, Springald, Testudo, Palisade), no JUCE: machines_test <part> (random, rows, slide, muster)
+//   I=plugins/instruments; g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I $I/Deadfall/Source -I $I/Caltrop/Source -I $I/Springald/Source -I $I/Testudo/Source -I $I/Palisade/Source $I/tests/machines_test.cpp -o /tmp/machines
 #include "DeadfallDsp.h"
 #include "CaltropDsp.h"
 #include "SpringaldDsp.h"
 #include "TestudoDsp.h"
+#include "PalisadeDsp.h"
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -48,6 +49,7 @@ static void randomTest()
     auto c = values (clt::kParams, clt::kNumParams); c[clt::pYard] = 30; c[clt::pBend] = 6; c[clt::pUnder] = 0; scatter<clt::Dsp> ("Caltrop", clt::kParams, clt::kNumParams, clt::pRandom, clt::kDials, clt::kNumDials, clt::pTakes, c, clt::pUnder, 3);
     auto s = values (spr::kParams, spr::kNumParams); s[spr::pYard] = 30; scatter<spr::Dsp> ("Springald", spr::kParams, spr::kNumParams, spr::pRandom, spr::kDials, spr::kNumDials, spr::pTakes, s, spr::pString, 1);
     auto t = values (tst::kParams, tst::kNumParams); t[tst::pYard] = 30; t[tst::pShut] = 40; scatter<tst::Dsp> ("Testudo", tst::kParams, tst::kNumParams, tst::pRandom, tst::kDials, tst::kNumDials, tst::pTakes, t, tst::oWall, 3);
+    auto p = values (pal::kParams, pal::kNumParams); p[pal::pYard] = 30; p[pal::pBuzz] = 50; p[pal::pRail] = 80; p[pal::pThrow] = 1; scatter<pal::Dsp> ("Palisade", pal::kParams, pal::kNumParams, pal::pRandom, pal::kDials, pal::kNumDials, pal::pTakes, p, pal::oMat, 1);
 }
 
 static void rows()
@@ -84,7 +86,8 @@ template <class D, class P> static void stopped (const std::string& name, const 
 }
 static void muster()
 {
-    stopped<dfl::Dsp> ("Deadfall", dfl::kParams, dfl::kNumParams, dfl::pTakes); stopped<clt::Dsp> ("Caltrop", clt::kParams, clt::kNumParams, clt::pTakes); stopped<spr::Dsp> ("Springald", spr::kParams, spr::kNumParams, spr::pTakes);
+    stopped<dfl::Dsp> ("Deadfall", dfl::kParams, dfl::kNumParams, dfl::pTakes); stopped<clt::Dsp> ("Caltrop", clt::kParams, clt::kNumParams, clt::pTakes); stopped<spr::Dsp> ("Springald", spr::kParams, spr::kNumParams, spr::pTakes); stopped<pal::Dsp> ("Palisade", pal::kParams, pal::kNumParams, pal::pTakes);
+    { auto v = values (pal::kParams, pal::kNumParams); auto level = [&] (double s) { Rig<pal::Dsp> r (v); r.play (.05); if (s <= 0) r.d->midiEvent (1, 1, 38, 110); else r.d->nudge (s); const auto a = r.play (.4); check (! r.bad, "Palisade: finite", r.peak); return 10 * std::log10 (energy (a, 0, 19200)); }; const double h = level (0), full = level (1), some = level (.4); check (full < h - 3 && full > some, "Palisade: shaken is quieter than struck (dB)", full - h); }
     for (int i : { 0, 8, 15, 5 })
     {
         auto v = sk::presetValues (clt::presets()[(size_t) i], clt::kParams, clt::kNumParams); auto level = [&] (double s, bool hit) { Rig<clt::Dsp> r (v); r.play (.05); if (hit) { r.d->midiEvent (1, 1, 38, 110); r.play (.0); } else r.d->nudge (s); const auto a = r.play (.4); if (hit) r.d->midiEvent (2, 1, 38, 0); const auto b = r.play (3); check (! r.bad && energy (b, 96000, 144000) < 1.0e-6, "Caltrop: it comes to rest", energy (b, 96000, 144000)); double m = 0; for (float x : a) m = std::max (m, (double) std::abs (x)); return 20 * std::log10 (m + 1e-9); };

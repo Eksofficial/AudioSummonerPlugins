@@ -88,6 +88,10 @@ on:
         description: '106. Cabal FX'
         type: boolean
         default: false
+      palisade:
+        description: '107. Palisade'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -239,6 +243,14 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Testudo
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  palisade:
+    if: ${{ inputs.palisade }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Palisade
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

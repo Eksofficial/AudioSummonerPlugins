@@ -36,6 +36,7 @@ namespace sk { namespace steps
         std::function<void()> ownPattern;
         juce::String voiceName = "Voice"; int pen = 0; std::function<void (int)> onPen; std::function<void (juce::Graphics&, juce::Rectangle<float>, bool on, float alpha)> drawMark;
         std::function<juce::String (int)> voiceNames; std::function<void (juce::PopupMenu&)> voiceMenu; std::function<void (int)> onVoiceMenu;   // (ids from 100)
+        std::function<juce::String (int)> strokeNames; int penStroke = 0;   // with pattern.strokes: what each stroke is called, and which one a new step gets
         std::function<void (int)> onSlot;                          // another way to change the pattern (all machines together)
         int midiMark = -1; std::function<void (Hit&)> midiEdit;
 
@@ -116,7 +117,8 @@ namespace sk { namespace steps
                 {
                     int q = 0; for (int l = 0; l < pat.lanes(); ++l) if (l != row()) { const float w = juce::jmin (3.4f, r.getWidth() / (float) pat.lanes()); if (pat.plays (Pattern::cell (l, i))) { g.setColour (P.accent2.withMultipliedAlpha (in ? (on ? 1.0f : 0.8f) : 0.25f)); g.fillEllipse (juce::Rectangle<float> (w, w).withCentre ({ r.getX() + r.getWidth() * ((float) q + 1.0f) / (float) pat.lanes(), r.getBottom() - 3.4f })); } ++q; }
                 }
-                else if (pat.tuned && on) { g.setColour (P.bg.withAlpha (0.85f * a)); g.setFont (rite::mono (n > 16 ? 6.5f : 8.5f)); g.drawText (noteName (pat.noteOf (k)), r.expanded (2.0f, 0.0f), juce::Justification::centred, false); }
+                if (pat.voices > 0 && pat.strokes > 0 && on && pat.row[k].load() > 0 && strokeNames) { g.setColour (P.bg.withAlpha (0.9f * a)); g.setFont (rite::mono (n > 16 ? 8.0f : 10.0f)); g.drawText (strokeNames (pat.row[k].load()).substring (0, 1), r.translated (0.0f, -1.0f), juce::Justification::centred, false); }
+                else if (pat.voices <= 0 && pat.tuned && on) { g.setColour (P.bg.withAlpha (0.85f * a)); g.setFont (rite::mono (n > 16 ? 6.5f : 8.5f)); g.drawText (noteName (pat.noteOf (k)), r.expanded (2.0f, 0.0f), juce::Justification::centred, false); }
                 if (i % 4 == 0 && ! on) { g.setColour (P.dim.withAlpha (0.7f * a)); g.setFont (rite::mono (8.0f)); g.drawText (juce::String (i + 1), r, juce::Justification::centred, false); }
                 if (on && times > 1) { const float w = juce::jmin (3.0f, (r.getWidth() - 4.0f) / (float) times); for (int q = 0; q < times; ++q) { g.setColour (P.ink.withMultipliedAlpha (0.9f * a)); g.fillRect (juce::Rectangle<float> (w * 0.6f, 4.0f).withCentre ({ r.getCentreX() + w * ((float) q - 0.5f * (float) (times - 1)), r.getY() + 4.0f })); } }
                 if (pat.mark[k].load() && drawMark) drawMark (g, r, on, a);
@@ -246,7 +248,7 @@ namespace sk { namespace steps
         {
             if (i < 0 || i >= pat.length.load()) return;
             const int k = cellOf (i); if ((pat.on[k].load() != 0) == painting && (painting || pat.mark[k].load() == 0)) return;
-            pat.on[k].store (painting ? 1 : 0); if (! painting) { pat.mark[k].store (0); pat.slide[k].store (0); pat.repeats[k].store (1); pat.chance[k].store (100); }
+            pat.on[k].store (painting ? 1 : 0); if (painting && pat.strokes > 0) pat.row[k].store ((std::uint8_t) juce::jlimit (0, pat.strokes - 1, penStroke)); if (! painting) { pat.mark[k].store (0); pat.slide[k].store (0); pat.repeats[k].store (1); pat.chance[k].store (100); }
             dirty = true; repaint();
         }
         void sliderTo (juce::Point<float> a, juce::Point<float> b)
@@ -274,7 +276,8 @@ namespace sk { namespace steps
         {
             juce::PopupMenu m; for (int r = 0; r < pat.lanes(); ++r) m.addItem (r + 1, voiceName + " " + juce::String (r + 1) + (voiceNames ? ": " + voiceNames (r) : juce::String()), true, r == row());
             if (voiceMenu) { m.addSeparator(); voiceMenu (m); }
-            show (m, cScale, [this] (int r) { if (r >= 100) { if (onVoiceMenu) onVoiceMenu (r); } else { pen = r - 1; if (onPen) onPen (pen); } repaint(); });
+            if (pat.strokes > 0 && strokeNames) { m.addSectionHeader ("New steps are"); for (int q = 0; q < pat.strokes; ++q) m.addItem (50 + q, strokeNames (q), true, penStroke == q); }
+            show (m, cScale, [this] (int r) { if (r >= 50 && r < 50 + pat.strokes) penStroke = r - 50; else if (r >= 100) { if (onVoiceMenu) onVoiceMenu (r); } else { pen = r - 1; if (onPen) onPen (pen); } repaint(); });
         }
         void stepMenu (int i)
         {
@@ -283,6 +286,7 @@ namespace sk { namespace steps
             for (int q = 1; q <= kRepeats; ++q) re.addItem (200 + q, juce::String (q), true, pat.repeats[k].load() == q);
             m.addItem (1, "On", true, pat.on[k].load() != 0); m.addSubMenu ("Chance: " + juce::String ((int) pat.chance[k].load()) + " %", ch); m.addSubMenu ("Repeats: " + juce::String ((int) pat.repeats[k].load()), re);
             if (pat.tuned && pat.voices <= 0) { for (int q = kRows; --q >= 0;) no.addItem (300 + q, noteName (juce::jlimit (0, 127, pat.note.load() + rowSemitones (pat.scale.load(), q))), true, pat.row[k].load() == q); m.addSubMenu ("Note: " + noteName (pat.noteOf (k)), no); m.addItem (2, "Slide into it", true, pat.slide[k].load() != 0); }
+            if (pat.strokes > 0 && strokeNames) { m.addSectionHeader ("Stroke"); for (int q = 0; q < pat.strokes; ++q) m.addItem (300 + q, strokeNames (q), true, pat.row[k].load() == q); m.addSeparator(); }
             if (markName.isNotEmpty()) m.addItem (3, markName, true, pat.mark[k].load() != 0);
             m.addSeparator(); m.addItem (4, "Clear the step");
             m.setLookAndFeel (&getLookAndFeel());

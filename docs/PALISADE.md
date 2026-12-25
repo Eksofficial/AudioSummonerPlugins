@@ -1,4 +1,7 @@
-# Palisade (plan, 2026-12-24; stages 1 and 2 are written; stage 2 waits for the ear)
+# Palisade 0.1.0 (2026-12-24)
+
+The design it was planned with, then "As built" at the end, which wins where the two differ.
+
 
 A row of eight sharpened stakes, each tuned to a note of its own, for the hand percussion that plays between the kick and the snare: congas, bongos,
 tabla, talking drum, woodblock, claves, cowbell, agogo, bamboo, kalimba. Struck by hand, or by stones that bounce along the row and make the rhythm
@@ -90,20 +93,6 @@ machines will then not see each other**, so all five have to be built and instal
 A fifth kind, drawn with eight rows in the panel (it scrolls when all five are loaded). Reactions, off until chosen: ducks under the kick; the kick
 shakes the row and makes the stones jump; the roof stops the stakes and the stones.
 
-## Order of work
-Each stage ends with something to judge. Nothing goes on until stage 1 has been approved by ear.
-
-| Stage | Work | Ends with |
-|---|---|---|
-| 1 | The model for hide only: contact, strokes, press | **Audio for you:** a conga phrase with slaps, a tabla phrase with bends, a talking drum |
-| 2 | The other materials, the rail, the FM circuit | **Audio:** one phrase for each material, and one mixed row |
-| 3 | The stones: path, bounce, snap | **Audio:** free and snapped, one to three stones |
-| 4 | Parameters, keys, takes, speakers (stereo, 5.1, 7.1), 30 presets with patterns | **Audio:** the presets |
-| 5 | The machine modelled in Blender, and a still of the window | **A picture** to approve before the window is written |
-| 6 | The window, and the stakes, hands and stones worked by hand | **Screenshots** |
-| 7 | Eight rows in the kit, strokes on steps, the Muster | Old sessions of the four proved to load the same |
-| 8 | Full checks, docs, help, versions, build lists | Ready for `main`; a build when you ask |
-
 ## Checks
 - Tuning: every material within 3 cents of its note over its range, at 44.1, 48 and 96 kHz.
 - Strokes measurably differ: a slap has less low end and is brighter than an open stroke, a mute is shorter, a bass is lower.
@@ -128,3 +117,23 @@ Loading your own sample as a stake, more than eight stakes, microtonal scale fil
 ## To decide
 - The name and the accent colour.
 - Free or paid. No licence is wired until then.
+
+## As built (0.1.0)
+Group `instruments`, workflow `Build Instruments`, Build Set 5, plugin code `Plsd`. No licence is wired.
+| File | What |
+|---|---|
+| `PalisadeStake.h`, `PalisadeRow.h` | a stake, and eight of them in the rail |
+| `PalisadeStones.h` | the stones: when and where each lands, on the grid or free |
+| `PalisadeYard.h` | the room (eight delay lines, four outputs for the back speakers) and the saturation |
+| `PalisadeParams.h` | parameters (seven for each stake, then the row's), 32 presets with patterns, keys, help |
+| `PalisadeDsp.h`, `PalisadeRender.h` | the engine for the kit; takes as files |
+| `PalisadeEditor.*`, `PalisadeSprites.h`, `Assets/`, `art/` | the window; `art/machine.py` (Blender) and `art/pack.py` make the sheets and `PalisadeSprites.h` |
+
+- **Dials**: Tune, Ring, Spot, Shape, Level for the stakes; Bounce, Rail, Buzz, Drive, Yard for the row. Body moved under the gear, with Throw (how long a stone stays up), Stones fall (when asked, or with every hit) and Press range.
+- **Keys**: 36 to 43 open, 24 to 31 slap, 12 to 19 mute, 0 to 7 bass, the same stakes each time (a pattern dragged out as MIDI uses these); 44 mute and 45 bass of the stake struck last; 46 drops the stones, 47 catches them; 48 and up play that stake as a melody on eight voices outside the rail.
+- **By hand**: the middle of a head is open, its rim slaps, Shift mutes; drag down to press, drag the post to tune (Shift: fine), click the basket to drop or catch, drag a stone on to a stake.
+- **Scale** is no parameter: it tunes the eight stakes from the lowest one up, and the button reads the stakes to say which scale they stand in.
+- **Snap** counts from the project's beat while it plays, otherwise from the moment the stones were dropped.
+- **Shaken by the kick** strikes every stake lightly and gives flying stones more speed.
+- **Tests**: `tests/stage1.cpp`, `tests/stage2.cpp`, `tests/palisade_test.cpp` (parts stones, keys, takes, random, steps, surround, cpu, presets). Synthetic, on Linux: about 2 % of a 2.3 GHz core with three stones, 3 to 4 % with all eight struck eight times a second.
+- **To tune by ear**: levels of the presets (Dry sticks is about 8 dB quieter than the rest because it is all clicks), how hard the stones hit against the hands, the yard, Buzz.

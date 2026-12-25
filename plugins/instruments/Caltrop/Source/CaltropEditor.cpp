@@ -42,7 +42,7 @@ namespace
         "The steps at the bottom play it as a pattern, in time with your project or from the Play button. The slider under a step is its velocity. Shift-click a step for a ring: it plays open where the row is shut, and shut where it is open.\n\n"
         "The row under the buttons comes after the machine: a hex with one dial (Ring, Comb, Shards, Rust) and a low cut that can peak. In Under, the circuits (Analog, Slap, FM, Noise, Nine, XOR, Grains) stand under the same lid: Tip is their brightness, Spot their character.\n\n"
         "A pattern has up to 32 steps on every row. Right-click a step for its chance, repeats and more; A to D are four patterns; drag MIDI into your project. Right-drag a dial to let every hit move it a little by chance.\n\n"
-        "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
+        "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo, Palisade): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
         "Click the chip to render takes of this sound, then drag them into your project: stereo, 5.1 or 7.1. The knobs under the gear shape the press, the body, the rattle and the yard.";
 
     juce::String num (int i) { return juce::String (i).paddedLeft ('0', 2); }

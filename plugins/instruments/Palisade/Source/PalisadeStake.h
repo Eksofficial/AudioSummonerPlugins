@@ -32,8 +32,11 @@ namespace pal
         double body = 0.5;      // how much the air in the body answers
         double dark = 0.72;      // how much faster the high modes die
         double sag = 0.35;      // semitones a hard blow stretches the skin upwards
+        double lean = 0;        // -1 the hand moves towards the middle, 1 towards the edge
         double range = 7;       // semitones a full press bends
         double pressLoss = 1;   // how much a full press also damps
+        bool sameShape (const Skin& o) const { return material == o.material && shape == o.shape && loaded == o.loaded; }
+        bool operator== (const Skin& o) const { return sameShape (o) && buzz == o.buzz && hz == o.hz && ring == o.ring && body == o.body && dark == o.dark && sag == o.sag && lean == o.lean && range == o.range && pressLoss == o.pressLoss; }
     };
 
     // the blow. Everything that is negative is taken from the stroke
@@ -55,7 +58,9 @@ namespace pal
 
         void prepare (double rate) { sr = rate; h = 1.0 / sr; reset(); }
         void reset() { re.fill (0); im.fill (0); for (auto& a : air) a = {}; for (auto& f : finger) f = {}; rest = {}; press = pressTo = 0; energy = 0; k = 0; live = 0; hiss1 = hiss2 = buzz1 = buzz2 = 0; fmAmp = 0; ph1 = ph2 = 0; rattle.seed (5, 5); build(); constants(); control(); }
-        void setSkin (const Skin& s) { skin = s; build(); constants(); control(); }
+        void setSkin (const Skin& s) { if (s == skin) return; const bool same = s.sameShape (skin); skin = s; if (! same) build(); constants(); refresh(); }
+        const Skin& skinNow() const { return skin; }
+        double loudness() const { double e = 0; for (size_t i = 0; i < 16; ++i) e += (double) ((re[i] * re[i] + im[i] * im[i]) * out[i] * out[i]); return std::sqrt (e + fmAmp * fmAmp) * kLevel; }
         void setPress (double p) { pressTo = std::clamp (p, 0.0, 1.0); }
         bool asleep() const { return live == 0 && ! busy && fmAmp <= 1.0e-4; }
 
@@ -76,7 +81,7 @@ namespace pal
             static constexpr double kGives[kNumMaterials] = { 1.0, 0.42, 0.30, 0.80, 0.70, 1.0 };                       // a hard thing throws the hand back sooner
             dice.seed (b.take, (std::uint32_t) b.stroke + 17u); const int mat = std::clamp (skin.material, 0, kNumMaterials - 1), stroke = std::clamp (b.stroke, 0, kNumStrokes - 1);
             const Touch& t = (mat == hide ? kTouch : kHard)[stroke];
-            const double v = std::clamp (b.vel, 0.02, 1.0), st = std::clamp (b.stick, 0.0, 1.0), at = b.place >= 0 ? b.place : t.place;
+            const double v = std::clamp (b.vel, 0.02, 1.0), st = std::clamp (b.stick, 0.0, 1.0), at = std::clamp ((b.place >= 0 ? b.place : t.place) + 0.3 * skin.lean, 0.02, 0.97);
             // what the hand finds ringing: the touch itself takes some of it away
             { const float q = (float) std::exp (-0.9 * (1 - 0.6 * st)); for (size_t i = 0; i < kModes; ++i) { re[i] *= q; im[i] *= q; } }
             const int n = st > 0.5 ? 1 : kFingers;
@@ -90,7 +95,7 @@ namespace pal
                 if (mat != hide) for (int i = 0; i < kModes; ++i)
                 {
                     const auto& s = shape[i]; double w = i >= count ? 0.0 : s.m == 0 ? std::cos (s.j * r * 0.5 + s.turn) : s.m == 1 ? std::sin (s.j * r * 0.5 + s.turn) : s.m == 2 ? (0.55 + 0.45 * r * r) * (0.85 + 0.15 * std::cos (s.j * (1 - r))) : 0.8 + 0.2 * std::cos (s.j * r + s.turn);
-                    if (i < count) w *= std::pow (ratio[i], kTilt[stroke]) * (i == 0 && stroke == slap ? 0.5 : 1.0) * (mat == tongue && stroke == slap ? 0.4 : 1.0);
+                    if (i < count) w *= std::pow (ratio[i], kTilt[stroke] + 0.6 * skin.lean) * (i == 0 && stroke == slap ? 0.5 : 1.0) * (mat == tongue && stroke == slap ? 0.4 : 1.0);
                     g.w[i] = (float) (w * s.norm * std::exp (-(s.j * patch) * (s.j * patch) * 0.12));
                 }
                 else for (int i = 0; i < kModes; ++i)
@@ -145,7 +150,7 @@ namespace pal
                 busy = false; for (const auto& g : finger) busy = busy || g.on;
             }
             // the modes, eight side by side and up to sixteen samples at a time. c is kept as the small distance from 1: a float is exact enough that way
-            float acc[kStep][8] {};
+            float acc[kStep][8]; for (int t = 0; t < n; ++t) for (float& x : acc[t]) x = 0;
             for (size_t b = 0; b < (size_t) live; b += 8)
             {
                 float x[8], z[8], cc[8], ss[8], o[8]; for (size_t i = 0; i < 8; ++i) { x[i] = re[b + i]; z[i] = im[b + i]; cc[i] = c[b + i]; ss[i] = sn[b + i]; o[i] = out[b + i]; }

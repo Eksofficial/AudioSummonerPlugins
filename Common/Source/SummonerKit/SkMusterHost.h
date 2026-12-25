@@ -63,7 +63,7 @@ namespace sk { namespace muster
         void setGroupChoice (int c) { choice = juce::jlimit (0, 8, c); side.setGroup (groupId (choice)); }
         void setTrack (const juce::String& t) { const juce::SpinLock::ScopedLockType l (trackLock); track = t; trackDirty = true; }
         template <class Props> void setTrackOf (const Props& p) { if constexpr (std::is_same_v<std::decay_t<decltype (p.name)>, juce::String>) setTrack (p.name); else if (p.name.has_value()) setTrack (*p.name); }
-        std::vector<int> members() const { std::vector<int> v; if (auto* b = side.table()) for (int kind = 1; kind <= kWall; ++kind) for (int i = 0; i < kMembers; ++i) if (side.mine (b->member[i]) && b->member[i].kind.load() == kind) v.push_back (i); return v; }
+        std::vector<int> members() const { std::vector<int> v; if (auto* b = side.table()) for (int kind = 1; kind <= kRow; ++kind) for (int i = 0; i < kMembers; ++i) if (side.mine (b->member[i]) && b->member[i].kind.load() == kind) v.push_back (i); return v; }
         void refreshNow() { timerCallback(); }
 
         // ---------- a whole set in one file. Every included plugin is asked for its state; the answers come within a moment

@@ -39,7 +39,7 @@ namespace
         "Keys 36 to 40 strike the shields from left to right. 41 drops the roof, 42 holds it shut, and 43 to 47 strike with one hand only. From key 48 up each shield has an octave of its own, the largest first. The mod wheel pulls the roof down.\n\n"
         "The steps at the bottom play it as a pattern, in time with your project or from the Play button. Swell keeps the hands going while a key is held, or until the next step: growing, steady or fading. A step you switch on gets the shield you struck last, and the slider under it is its strength. Shift-click a step to drop the roof there. The Edit menu has each preset's own pattern.\n\n"
         "A pattern has up to 32 steps on every row. Right-click a step for its chance, repeats and more; A to D are four patterns; drag MIDI into your project. Right-drag a dial to let every hit move it a little by chance.\n\n"
-        "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
+        "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo, Palisade): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
         "Click the chip to render takes of the shield you struck last, then drag them into your project: stereo, 5.1 or 7.1.";
 
     juce::String num (int i) { return juce::String (i).paddedLeft ('0', 2); }

@@ -74,7 +74,7 @@ namespace sk { namespace muster
                 }
                 g.setColour (P.line.withAlpha (0.6f)); g.fillRect (q.r.getX(), q.r.getBottom() - 4.0f, q.r.getWidth(), 0.7f);
             }
-            g.setColour (P.dim); g.setFont (rite::mono (9.0f)); g.drawText (said.isNotEmpty() ? said : rows.size() < 2 ? juce::String ("Load Deadfall, Caltrop, Springald or Testudo on another track and it joins by itself") : juce::String ("These move every ticked machine together"), juce::Rectangle<float> (14.0f, (float) getHeight() - 54.0f, (float) getWidth() - 28.0f, 14.0f), juce::Justification::centredLeft, false);
+            g.setColour (P.dim); g.setFont (rite::mono (9.0f)); g.drawText (said.isNotEmpty() ? said : rows.size() < 2 ? juce::String ("Load Deadfall, Caltrop, Springald, Testudo or Palisade on another track and it joins by itself") : juce::String ("These move every ticked machine together"), juce::Rectangle<float> (14.0f, (float) getHeight() - 54.0f, (float) getWidth() - 28.0f, 14.0f), juce::Justification::centredLeft, false);
         }
 
         void mouseMove (const juce::MouseEvent& e) override { const auto z = at (e.position); if (z.what != hot.what || z.member != hot.member || z.index != hot.index) { hot = z; setTooltip (tip (z)); repaint(); } }
@@ -125,7 +125,7 @@ namespace sk { namespace muster
         static const steps::Page& page (const Member& m) { return m.page[juce::jlimit (0, steps::kSlots - 1, m.slot.load())]; }
         juce::Rectangle<float> cellBox (const Row& q, int lane, int step) const { const float w = 324.0f / (float) steps::kMax; return { q.r.getX() + w * (float) step + (float) (step / 4) * 1.0f, q.r.getY() + 21.0f + 9.0f * (float) lane, w - 1.5f, 7.5f }; }
         // each machine in the colour of its own window
-        static juce::Colour colourOf (int kind) { return juce::Colour (kind == kKick ? 0xff4fcab4u : kind == kHats ? 0xff6db8f2u : kind == kBolt ? 0xfff2788cu : 0xffeab04eu); }
+        static juce::Colour colourOf (int kind) { return juce::Colour (kind == kKick ? 0xff4fcab4u : kind == kHats ? 0xff6db8f2u : kind == kBolt ? 0xfff2788cu : kind == kRow ? 0xff9cc65au : 0xffeab04eu); }
         bool playing() const { return pat.now.load() >= 0 || pat.play.load(); }
         static bool blink() { return (juce::Time::getMillisecondCounter() / 250) % 2 == 0; }
 
@@ -137,11 +137,11 @@ namespace sk { namespace muster
             float y = (float) view().getY() + 4.0f - scroll; const float top = y; auto* b = host.side.table(); if (b == nullptr) return rows;
             for (int i : host.members())
             {
-                const auto& m = b->member[i]; const int kind = m.kind.load(), lanes = juce::jlimit (1, steps::kLanes, m.lanes.load()); const int lines = kind == kKick ? 1 : kind == kHats ? 4 : kind == kWall ? 2 : 3; const float h = 21.0f + juce::jmax (9.0f * (float) lanes, 16.0f * (float) lines) + 9.0f;
+                const auto& m = b->member[i]; const int kind = m.kind.load(), lanes = juce::jlimit (1, steps::kLanes, m.lanes.load()); const int lines = kind == kKick ? 1 : kind == kHats || kind == kRow ? 4 : kind == kWall ? 2 : 3; const float h = 21.0f + juce::jmax (9.0f * (float) lanes, 16.0f * (float) lines) + 9.0f;
                 const Row q { i, lanes, { 14.0f, y, W - 28.0f, h } }; rows.push_back (q); const float x = q.r.getX(), R = q.r.getRight();
                 add (zIn, i, 0, { x, y + 1.5f, 15, 15 }); add (zLong, i, 0, { x + 236.0f, y + 1.0f, 86, 16 }); add (zMute, i, 0, { R - 158.0f, y + 1.0f, 18, 16 }); add (zSolo, i, 0, { R - 137.0f, y + 1.0f, 18, 16 }); add (zLevel, i, 0, { R - 114.0f, y + 1.0f, 114, 16 });
                 float yy = y + 21.0f; auto line = [&] (int what) { add (what, i, 0, { R - 158.0f, yy, 158, 14 }); yy += 16.0f; };
-                if (kind != kKick) { line (zDuck); line (zBack); } if (kind == kHats) line (zShake); if (kind != kWall) line (zRoof);
+                if (kind != kKick) { line (zDuck); line (zBack); } if (kind == kHats || kind == kRow) line (zShake); if (kind != kWall) line (zRoof);
                 y += h;
             }
             tall = y - top + 4.0f; return rows;
@@ -170,7 +170,7 @@ namespace sk { namespace muster
                 case zLong:  return "How many steps, and how long a step is.";
                 case zDuck:  return "How far it steps back at every kick of Deadfall.";
                 case zBack:  return "How long it takes to come back.";
-                case zShake: return "How hard each kick shakes the loose things on its drum.";
+                case zShake: return "How hard each kick shakes it: the loose things on Caltrop's drum, the stakes and stones of Palisade.";
                 case zRoof:  return "When Testudo's roof falls, this stops too.";
                 default: return {};
             }

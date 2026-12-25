@@ -27,6 +27,7 @@
 // Every step also has a chance, repeats (1 to 8 inside the step) and a slide: the note before is held until this one and Hit::slide says to glide there; a slide to the
 // same note is a tie and plays no hit. There are four patterns, A to D: `want (slot)` changes at the next bar. The dice of a chance come from the place in the song, so
 // every machine that plays together rolls the same, and a render repeats.
+// Opt-in, strokes (Palisade): with `voices`, set `pattern.strokes` to how many ways a voice can be struck. A step's `row` is then its stroke (Hit::stroke).
 // `midiFile (pattern)` is one round of it as a MIDI file.
 // Test: tests/steps_test.cpp.
 
@@ -42,7 +43,7 @@
 
 namespace sk { namespace steps
 {
-    constexpr int kMax = 32, kRates = 6, kDefaultVelocity = 100, kLanes = 5, kCells = kLanes * kMax, kSlots = 4, kRepeats = 8;
+    constexpr int kMax = 32, kRates = 6, kDefaultVelocity = 100, kLanes = 8, kCells = kLanes * kMax, kSlots = 4, kRepeats = 8;
     constexpr double kBar = 4.0;                                                       // quarter notes: where a waiting pattern comes in
     inline const char* rateName (int r) { static const char* const n[kRates] = { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" }; return n[std::clamp (r, 0, kRates - 1)]; }
     inline double rateQuarters (int r) { static const double q[kRates] = { 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 }; return q[std::clamp (r, 0, kRates - 1)]; }
@@ -78,7 +79,7 @@ namespace sk { namespace steps
         std::atomic<int> note { 36 };
         std::atomic<bool> withHost { true }, keyChosen { false };                      // keyChosen: the player picked the note (otherwise it follows the preset)
         std::atomic<int> scale { 0 }; bool tuned = false;                              // a note for each step; `tuned` is set once, before the pattern is used
-        int voices = 0; bool markAlone = false;                                        // (see the top; set once too)
+        int voices = 0, strokes = 0; bool markAlone = false;                                        // (see the top; set once too)
         std::atomic<bool> play { false };                                              // the strip's own Play button; not saved
         std::atomic<int> now { -1 };                                                   // the step that is playing, for the window; -1 at rest
         std::atomic<int> slot { 0 }, next { -1 }; std::atomic<double> nextAt { -1.0 }; // which of the four plays, which one waits, and for which quarter note (-1: the next bar)
@@ -92,7 +93,7 @@ namespace sk { namespace steps
         static int cell (int lane, int step) { return std::clamp (lane, 0, kLanes - 1) * kMax + std::clamp (step, 0, kMax - 1); }
         bool empty() const { for (int l = 0; l < lanes(); ++l) for (int i = 0; i < std::min (kMax, length.load()); ++i) if (plays (cell (l, i))) return false; return true; }
         bool plays (int c) const { return on[c].load() != 0 || (markAlone && mark[c].load() != 0); }
-        int rows() const { return voices > 0 ? 1 : kRows; }
+        int rows() const { return voices > 0 ? std::max (1, strokes) : kRows; }
         void clear() { wipe(); }
         int noteOf (int c) const { if (const int k = laneKey[c / kMax].load(); k >= 0) return std::min (k, 127); return voices > 0 ? std::clamp (note.load() + c / kMax, 0, 127) : tuned ? std::clamp (note.load() + rowSemitones (scale.load(), row[c].load()), 0, 127) : note.load(); }
 
@@ -134,8 +135,8 @@ namespace sk { namespace steps
             for (int i = 0; i < kMax && *p != 0; ++i) { const int f = num (0, 3, 0); on[i].store ((std::uint8_t) (f & 1)); mark[i].store ((std::uint8_t) (f >> 1)); velocity[i].store ((std::uint8_t) num (1, 127, kDefaultVelocity)); }
             if (tuned && std::string (p).rfind ("tune1;", 0) == 0)
             {
-                p += 6; scale.store (num (0, kScales - 1, 0)); const int top = (voices > 0 ? lanes() : kRows) - 1; for (int i = 0; i < kMax && *p != 0; ++i) row[i].store ((std::uint8_t) num (0, top, 0));
-                if (voices > 0) for (int i = 0; i < kMax; ++i) if (const int l = row[i].load(); l > 0) { row[i].store (0); copyCell (cell (l, i), *this, i); clearCell (i); }   // (a voice for each step, as it was before there were rows)
+                p += 6; scale.store (num (0, kScales - 1, 0)); const int top = (voices > 0 ? strokes > 0 ? strokes : lanes() : kRows) - 1; for (int i = 0; i < kMax && *p != 0; ++i) row[i].store ((std::uint8_t) num (0, top, 0));
+                if (voices > 0 && strokes == 0) for (int i = 0; i < kMax; ++i) if (const int l = row[i].load(); l > 0) { row[i].store (0); copyCell (cell (l, i), *this, i); clearCell (i); }   // (a voice for each step, as it was before there were rows)
             }
             if (const auto q = s.find (";keys1;"); q != std::string::npos) { const char* was = p; p = s.c_str() + q + 7; for (auto& k : laneKey) k.store (num (-1, 127, -1)); p = was; }
             const auto at = s.find (";bank1;"); if (at == std::string::npos) return true;
@@ -156,7 +157,7 @@ namespace sk { namespace steps
         }
     };
 
-    struct Hit { int note = 36, velocity = 100, step = 0; bool mark = false; double early = 0.0; bool on = true, slide = false; int lane = 0, repeat = 0; };   // early: seconds until the step itself (0 without lead)
+    struct Hit { int note = 36, velocity = 100, step = 0; bool mark = false; double early = 0.0; bool on = true, slide = false; int lane = 0, repeat = 0, stroke = 0; };   // early: seconds until the step itself (0 without lead)
 
     // The clock, on the audio thread.
     struct Player
@@ -211,7 +212,7 @@ namespace sk { namespace steps
                 if (at < l.nextAt) continue;
                 const int c = Pattern::cell (i, wrap (l.nextK, p.length.load()));
                 Hit h; h.note = p.noteOf (c); h.velocity = std::clamp ((int) p.velocity[c].load(), 1, 127); h.step = c % kMax; h.mark = p.mark[c].load() != 0; h.on = p.on[c].load() != 0; h.early = std::max (0.0, (place (l.nextK, l.nextJ, l.nextReps) - pos) / inc / rate);
-                h.lane = i; h.repeat = l.nextJ; h.slide = l.nextJ == 0 && p.slide[c].load() != 0 && l.holding;
+                h.lane = i; h.stroke = p.strokes > 0 ? std::clamp ((int) p.row[c].load(), 0, p.strokes - 1) : 0; h.repeat = l.nextJ; h.slide = l.nextJ == 0 && p.slide[c].load() != 0 && l.holding;
                 const bool was = l.holding; const int before = l.held;
                 l.last = l.nextK; l.j = l.nextJ; l.reps = l.nextReps; l.offWant = place (l.nextK, l.nextJ, l.nextReps) + gate * stepLen / l.reps; l.held = h.note; l.holding = true;
                 if (h.slide) { if (before != h.note) { onHit (h); onOff (before); } }
@@ -285,7 +286,7 @@ namespace sk { namespace steps
     // `edit` may change the note and the velocity of a hit (what a mark means to the plugin)
     inline std::string midiFile (const Pattern& from, double bpm, bool byChannel, int markNote = -1, const std::function<void (Hit&)>& edit = {})
     {
-        const auto mine = std::make_unique<Pattern>(); auto& p = *mine; p.copy (from); p.note.store (from.note.load()); p.scale.store (from.scale.load()); p.tuned = from.tuned; p.voices = from.voices; p.markAlone = from.markAlone; for (int i = 0; i < kLanes; ++i) p.laneKey[i].store (from.laneKey[i].load());   // (never the one that plays)
+        const auto mine = std::make_unique<Pattern>(); auto& p = *mine; p.copy (from); p.note.store (from.note.load()); p.scale.store (from.scale.load()); p.tuned = from.tuned; p.voices = from.voices; p.strokes = from.strokes; p.markAlone = from.markAlone; for (int i = 0; i < kLanes; ++i) p.laneKey[i].store (from.laneKey[i].load());   // (never the one that plays)
         struct Ev { long at; int order; std::uint8_t a, b, c; }; std::vector<Ev> ev; Player q; q.dice = false; q.prepare (960.0);
         const long len = std::lround (rateQuarters (p.rate.load()) * p.length.load() * 960.0); long t = 0; int lane = 0;
         auto off = [&] (int n) { ev.push_back ({ t, 0, (std::uint8_t) (0x80 | (byChannel ? lane : 0)), (std::uint8_t) n, 0 }); };
