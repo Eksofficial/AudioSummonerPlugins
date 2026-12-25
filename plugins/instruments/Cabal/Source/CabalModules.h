@@ -23,10 +23,22 @@ namespace cnc::modules
             const auto eq = item.find ('='); if (eq == std::string_view::npos) continue;
             std::string id (item.substr (0, eq)); if (const auto n = id.find ("{n}"); n != std::string::npos) id.replace (n, 3, std::to_string (layer + 1));
             const std::string v (item.substr (eq + 1)); const auto found = text::ids().find (id); if (found == text::ids().end()) { all = false; continue; }
-            char* rest = nullptr; float x = std::strtof (v.c_str(), &rest); if (rest == v.c_str()) x = (float) text::engineByName (v);
-            set (found->second, x);
+            double x = 0; if (! text::readNumber (v, x)) { x = text::engineByName (v); if (x < 0) { all = false; continue; } }      // not strtof: a host may have set a locale with a decimal comma
+            set (found->second, (float) x);
         }
         return all;
+    }
+    // "x y bend,x y bend,...": what is not three numbers is left out
+    template <int N> void points (std::string_view s, Curve<N>& c)
+    {
+        c = {};
+        while (! s.empty() && c.n < N)
+        {
+            const auto comma = s.find (','); auto item = s.substr (0, comma); s.remove_prefix (comma == std::string_view::npos ? s.size() : comma + 1); double v[3] {}; int n = 0;
+            while (! item.empty() && n < 3) { const auto gap = item.find (' '); const auto w = item.substr (0, gap); item.remove_prefix (gap == std::string_view::npos ? item.size() : gap + 1); if (w.empty()) continue; if (! text::readNumber (w, v[n])) break; ++n; }
+            if (n == 3) c.p[(size_t) c.n++] = { (float) v[0], (float) v[1], (float) v[2] };
+        }
+        text::cleanCurve (c);
     }
     // what a source preset changes beside the controls: the layer's drawn amp curve goes, and Flame gets its operator envelopes
     inline void curves (const Preset& m, int layer, State& st)
@@ -35,9 +47,8 @@ namespace cnc::modules
         std::string_view all (m.curves); if (all.empty()) return;
         for (int op = 0; op < 4; ++op)
         {
-            auto& c = st.opEnv[(size_t) layer][(size_t) op]; c = {}; const auto bar = all.find ('|'); std::string one (all.substr (0, bar)); all.remove_prefix (bar == std::string_view::npos ? all.size() : bar + 1);
-            const char* p = one.c_str();
-            while (*p != 0 && c.n < 8) { char* e = nullptr; auto& q = c.p[(size_t) c.n]; q.x = std::strtof (p, &e); p = e; q.y = std::strtof (p, &e); p = e; q.bend = std::strtof (p, &e); p = e; ++c.n; while (*p == ',' || *p == ' ') ++p; }
+            auto& c = st.opEnv[(size_t) layer][(size_t) op]; c = {}; const auto bar = all.find ('|'); const auto one = all.substr (0, bar); all.remove_prefix (bar == std::string_view::npos ? all.size() : bar + 1);
+            points (one, c);
         }
     }
 }

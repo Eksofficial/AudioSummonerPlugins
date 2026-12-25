@@ -216,7 +216,7 @@ namespace cnc
             for (int c = 0; c < 8; ++c) input.raw[c][pos] = c < n && std::isfinite (in[c]) ? in[c] : 0.0; if (n == 1) input.raw[1][pos] = input.raw[0][pos];
             const auto& o = outFifo[(size_t) pos]; for (int c = 0; c < 8; ++c) out[c] = o[(size_t) c];
             // Mix: the input as it came, late by exactly what is reported
-            const int late = getLatencySamples(); auto& d = dry[(size_t) dryAt]; for (int c = 0; c < 8; ++c) d[(size_t) c] = input.raw[c][pos]; const auto& w = dry[(size_t) ((dryAt - late) & 1023)]; dryAt = (dryAt + 1) & 1023;
+            const int late = getLatencySamples(); auto& d = dry[(size_t) dryAt]; for (int c = 0; c < 8; ++c) d[(size_t) c] = input.raw[c][pos]; const auto& w = dry[(size_t) ((dryAt - late) & (kDry - 1))]; dryAt = (dryAt + 1) & (kDry - 1);      // 8 ms and a block, up to 384 kHz
             mixNow += (mixTo - mixNow) * mixK; if (std::fabs (mixTo - mixNow) < 1e-5) mixNow = mixTo; if (mixNow < 1) for (int c = 0; c < 8; ++c) out[c] = w[(size_t) c] + (out[c] - w[(size_t) c]) * mixNow;
 #else
         void process (double, double, double* out)
@@ -314,7 +314,7 @@ namespace cnc
         struct FPan { bool fresh = true; sk::Pan l, r; float gain = 0, air = 1, hf = 1, lfe = 0, gl = 1, gr = 1, side = 1, vx = 0, vy = 1, angle = 0, distance = 2, width = 30, x = 0, y = 2, speed = 0, lp[4] = {}, tl[4] = {}; };
         std::array<FPan, kLayers> fpan {};
 #if CABAL_FX
-        InputLayer input; FPan inPan; int inputN = 2; std::array<std::array<double, 8>, 1024> dry {}; int dryAt = 0; double mixNow = 1, mixTo = 1, mixK = 0.002;
+        InputLayer input; FPan inPan; int inputN = 2; enum { kDry = 4096 }; std::array<std::array<double, 8>, kDry> dry {}; int dryAt = 0; double mixNow = 1, mixTo = 1, mixK = 0.002;
 #endif
         std::vector<float> spec; int specAt = 0; std::array<float, 1024> cosT {}, sinT {};
         std::atomic<int> shownLayer { 0 }, shownTie { 0 }; const Voice* tieFrom = nullptr; std::array<std::uint32_t, kTies> hitBase {};

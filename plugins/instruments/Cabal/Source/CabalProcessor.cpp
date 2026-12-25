@@ -208,7 +208,8 @@ juce::Array<juce::File> CabalProcessor::moduleFiles (int engine, int fx)
 }
 void CabalProcessor::applyModule (int engine, int fx, int index, int layer)
 {
-    std::string values, curves; modules::Preset m { "", "", "", "" };
+    std::string values, curves; modules::Preset m { "", "", "", "" }; Curve<16> amp;
+    if (fx >= (int) kFx || (fx < 0 && (! juce::isPositiveAndBelow (engine, (int) kEngines) || ! juce::isPositiveAndBelow (layer, (int) kLayers)))) return;      // an empty layer has no source
     if (juce::isPositiveAndBelow (index, modules::kEach)) m = fx >= 0 ? modules::effect (fx, index) : modules::source (engine, index);
     else
     {
@@ -219,19 +220,19 @@ void CabalProcessor::applyModule (int engine, int fx, int index, int layer)
         {
             for (int op = 0; op < ops->size(); ++op) { if (op > 0) curves += "|"; if (const auto* pts = ops->getReference (op).getArray()) for (const auto& q : *pts) if (const auto* xyz = q.getArray(); xyz != nullptr && xyz->size() == 3) curves += (xyz->getReference (0).toString() + " " + xyz->getReference (1).toString() + " " + xyz->getReference (2).toString() + ",").toStdString(); }
         }
-        m.values = values.c_str(); m.curves = curves.c_str();
+        modules::points (v.getProperty ("ampCurve", "").toString().toStdString(), amp); m.values = values.c_str(); m.curves = curves.c_str();
     }
     const Lock sl (guard); close(); open();
     modules::values (m, juce::jmax (0, layer), [this] (int c, float v)
     {
         v = text::cleanValue (c, v); if (c < kNumParams) { step.touched.set ((size_t) c); step.dirty = true; restore (c, v); } else st.set (c, v);
     });
-    if (fx < 0 && layer >= 0) modules::curves (m, layer, st);
+    if (fx < 0) { modules::curves (m, layer, st); st.layerCurve[(size_t) layer] = amp; }      // the drawn amp curve: none in the factory's
     changed(); ++gen; close();
 }
 bool CabalProcessor::saveModule (const juce::String& name, int layer, int fx)
 {
-    const Lock sl (guard); const auto clean = name.trim(); const auto legal = juce::File::createLegalFileName (clean); if (legal.isEmpty()) return false;
+    const Lock sl (guard); const auto clean = name.trim(); const auto legal = juce::File::createLegalFileName (clean); if (legal.isEmpty() || fx >= (int) kFx || (fx < 0 && ! juce::isPositiveAndBelow (layer, (int) kLayers))) return false;
     const int engine = fx >= 0 ? 0 : (int) std::lround (st.get (layerS (layer, sEngine))); if (fx < 0 && ! juce::isPositiveAndBelow (engine, (int) kEngines)) return false;
     auto* values = new juce::DynamicObject(); std::string_view keys ((fx >= 0 ? modules::effect (fx, 0) : modules::source (engine, 0)).values);      // the factory preset names the controls that belong to it
     while (! keys.empty())
@@ -246,6 +247,11 @@ bool CabalProcessor::saveModule (const juce::String& name, int layer, int fx)
     {
         juce::Array<juce::var> ops; for (const auto& curve : st.opEnv[(size_t) layer]) { juce::Array<juce::var> pts; for (int i = 0; i < curve.n; ++i) pts.add (juce::var (juce::Array<juce::var> { curve.p[(size_t) i].x, curve.p[(size_t) i].y, curve.p[(size_t) i].bend })); ops.add (juce::var (pts)); }
         o->setProperty ("opEnv", ops);
+    }
+    if (fx < 0) if (const auto& curve = st.layerCurve[(size_t) layer]; curve.n > 0)
+    {
+        std::string text; for (int i = 0; i < curve.n; ++i) { const auto& q = curve.p[(size_t) i]; text += (i > 0 ? "," : "") + text::writeNumber (q.x) + " " + text::writeNumber (q.y) + " " + text::writeNumber (q.bend); }
+        o->setProperty ("ampCurve", words (text));
     }
     const auto folder = moduleFolder (engine, fx); folder.createDirectory(); const bool ok = folder.getChildFile (legal + ".json").replaceWithText (juce::JSON::toString (juce::var (o)), false, false, "\n");
     tell (ok ? clean + " is saved in " + folder.getFullPathName() + "." : "Could not write to " + folder.getFullPathName() + "."); return ok;
@@ -438,6 +444,7 @@ void CabalProcessor::monitor (juce::AudioBuffer<float>& b)
 
 void CabalProcessor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m)
 {
+    const juce::ScopedNoDenormals quietly;      // the kit's own ends with its processBlock: what is added after it needs one too
     double ppq = 0; bool playing = false; if (auto* h = getPlayHead()) if (auto pos = h->getPosition()) { if (auto t = pos->getBpm()) bpm.store (*t); if (auto q = pos->getPpqPosition()) ppq = *q; playing = pos->getIsPlaying(); }
     keys.processNextMidiBuffer (m, 0, b.getNumSamples(), true);
     if (learning.load()) for (const auto e : m) if (e.numBytes == 3 && (e.data[0] & 0xf0) == 0xb0 && e.data[1] < 120) ccQueue.write (1).forEach ([&] (int i) { ccMem[(size_t) i] = { e.data[1], (std::uint8_t) ((e.data[0] & 15) + 1), e.data[2] }; });

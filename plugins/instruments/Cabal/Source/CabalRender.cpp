@@ -241,8 +241,9 @@ namespace cnc
     Str Shop::eventName (const Str& n) { Str o; for (auto c : n.toLowerCase()) { if (juce::CharacterFunctions::isLetterOrDigit (c)) o += Str::charToString (c); else if (! o.endsWithChar ('_') && o.isNotEmpty()) o += "_"; } o = o.trimCharactersAtEnd ("_"); return o.isEmpty() ? Str ("cabal") : o; }
     Str Shop::fileName (const Str& pattern, const Str& event, int take)
     {
-        Str s = pattern.trim().isEmpty() ? Str ("{event}_{take:00}") : pattern.trim(); const bool numbered = s.contains ("{take");
-        s = s.replace ("{event}", event).replace ("{take:000}", Str (take).paddedLeft ('0', 3)).replace ("{take:00}", Str (take).paddedLeft ('0', 2)).replace ("{take}", Str (take));
+        Str s = pattern.trim().isEmpty() ? Str ("{event}_{take:00}") : pattern.trim(); bool numbered = false;
+        for (int digits = 0; digits <= 6; ++digits) { const Str word = digits == 0 ? Str ("{take}") : "{take:" + Str::repeatedString ("0", digits) + "}"; if (s.contains (word)) { numbered = true; s = s.replace (word, Str (take).paddedLeft ('0', digits)); } }
+        s = s.replace ("{event}", event.substring (0, 80));      // a file name is cut at 128 characters: the number must not be what goes
         if (! numbered) s << "_" << Str (take).paddedLeft ('0', 2);        // every file of a set needs a name of its own
         return juce::File::createLegalFileName (s);
     }

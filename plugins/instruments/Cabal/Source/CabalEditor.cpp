@@ -55,7 +55,7 @@ namespace cnc::ui
         void step (int d) { const int n = h.p.numPresets(); if (n > 0) { h.p.applyPreset (((h.p.getPresetIndex() + d) % n + n) % n); h.remake(); } }
         void mouseUp (const juce::MouseEvent& e) override
         {
-            if (e.x > getWidth() - 32) { step (1); return; } if (e.x < 30) { step (-1); return; } juce::PopupMenu m; for (int i = 0; i < h.p.numPresets(); ++i) m.addItem (h.p.listName (i), true, i == h.p.getPresetIndex() && ! h.p.isComposed(), [this, i] { h.p.applyPreset (i); h.remake(); });
+            if (e.x > getWidth() - 32) { step (1); return; } if (e.x < 30) { step (-1); return; } juce::PopupMenu m; int kind = -2; for (int i = 0; i < h.p.numPresets(); ++i) { if (const int k = h.p.isUserPreset (i) ? 1000 : h.p.presetType (i); k != kind) { kind = k; if (k == 1000 || juce::isPositiveAndBelow (k, juce::numElementsInArray (factory::kKind))) m.addSectionHeader (k == 1000 ? "Yours" : factory::kKind[k]); } m.addItem (h.p.listName (i), true, i == h.p.getPresetIndex() && ! h.p.isComposed(), [this, i] { h.p.applyPreset (i); h.remake(); }); }
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withParentComponent (h.root).withMinimumWidth (getWidth()));
         }
         bool keyPressed (const juce::KeyPress& k) override { if (k.isKeyCode (juce::KeyPress::rightKey)) { step (1); return true; } if (k.isKeyCode (juce::KeyPress::leftKey)) { step (-1); return true; } return false; }
@@ -115,8 +115,18 @@ namespace cnc::ui
     }
     void Window::help()
     {
-        juce::PopupMenu m; m.addSectionHeader ("Main");
-        for (const char* line : { "Drag a layer's shape on the screen to move its start, its right end to change its length.", "Drag the HIT flag to move the hit and everything after it.", "Click a tile to choose a layer; its dials stand below.", "Takes are variations of the whole event: the star keeps one, the arrow rolls it again.", "Any dial: drag up or down, Shift for fine, double-click for the default, right-click for more.", "Drag a modulator from Spirits or Forces onto a dial." }) m.addItem (line, false, false, [] {});
+        juce::PopupMenu m; auto say = [&m] (std::initializer_list<const char*> lines) { for (const char* s : lines) m.addItem (s, [] {}); };
+        switch (h.page)
+        {
+            case 0: m.addSectionHeader ("Spirits"); say ({ "Click a layer at the top to open it; double-click it to change its engine.", "Drag the toy to move the two dials it names. Inside shows the engine at work.", "Drag Env, LFO, Steps or Random onto any dial to make it move that dial." }); break;
+            case 1: m.addSectionHeader ("Ties"); say ({ "Drag one spirit onto another: the first then drives the second.", "Drag a tie's tag for its amount, Alt-click it to mute, Delete cuts it.", "Patterns ties many layers at once." }); break;
+            case 2: m.addSectionHeader ("Crypt"); say ({ "Click a block in the chain to open the effect below, its lamp to switch it on.", "Drag a block to change the order, or down onto Send A or Send B.", "S beside an effect lets you hear it alone." }); break;
+            case 3: m.addSectionHeader ("Forces"); say ({ "Each row is one modulator moving one control. Drag its amount.", "Click a source, a via or a target to change it.", "MIDI learn: click Learn a controller, then move it on your keyboard." }); break;
+            case 4: m.addSectionHeader ("Rites"); say ({ "Flight: draw how the sound moves round you.", "Gesture: draw pitch and level over the time of one Play.", "Chords, arp, steps and stutter play while keys are held." }); break;
+            case 5: m.addSectionHeader ("Grimoire"); say ({ "Click a preset to load it; choose a type at the left, or type part of a name.", "Variations makes a set of related sounds; Cross makes one out of two.", "Save keeps the sound as a preset of your own." }); break;
+            default: break;
+        }
+        m.addSectionHeader ("Main"); say ({ "Drag a layer's shape on the screen to move its start, its right end to change its length.", "Drag the HIT flag to move the hit and everything after it.", "Click a tile to choose a layer; its dials stand below.", "Takes are variations of the whole event: the star keeps one, the arrow rolls it again.", "Any dial: drag up or down, Shift for fine, double-click for the default, right-click for more.", "Drag a modulator from Spirits or Forces onto a dial." });
         m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> (1240, 44, 30, 2))));
     }
     Window::~Window() { stopTimer(); h.p.keys.allNotesOff (0); setLookAndFeel (nullptr); }
@@ -233,7 +243,7 @@ namespace cnc::ui
     void chooseFolder (Host& h, std::function<void (juce::File)> f) { const auto at = h.p.shop().format.place(); at.createDirectory(); auto fc = std::make_shared<juce::FileChooser> ("Choose a folder", at); juce::Component::SafePointer<juce::Component> root (h.root); fc->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [fc, f, root] (const juce::FileChooser& c) { if (root != nullptr && c.getResult() != juce::File()) f (c.getResult()); }); }
     void sheet (Host& h, R r, std::vector<Panel::Tab> t, std::function<void (Panel&, int)> b, int at) { if (auto* w = dynamic_cast<Window*> (h.root)) { auto u = std::make_unique<Panel> (h, std::move (t), std::move (b)); u->setBounds (r.toNearestInt()); u->cur = at; w->picker.reset(); auto* q = u.get(); w->picker = std::move (u); w->addAndMakeVisible (*q); q->make(); } }
     void closeSheet (Host& h) { auto* w = dynamic_cast<Window*> (h.root); juce::Component::SafePointer<juce::Component> s (h.root); juce::MessageManager::callAsync ([w, s] { if (s != nullptr) w->picker.reset(); }); }
-    void sheetHead (Panel& p, const char* name, const Str& sub) { auto& a = p.note (R (12, 36, 86, 22), name, col (T().text)); a.f = plex (17, 2); p.note (R (100, 37, 380, 21), sub, col (T().muted), 11.5f); auto* h = &p.h; auto& x = p.button (R (p.getWidth() - 30.0f, 35, 22, 22), "Close", [h] { closeSheet (*h); }); x.icon = [] (G& g, R r, Col k) { const auto c = r.getCentre(); g.setColour (k); g.drawLine (c.x - 4, c.y - 4, c.x + 4, c.y + 4, 1.5f); g.drawLine (c.x + 4, c.y - 4, c.x - 4, c.y + 4, 1.5f); }; }
+    void sheetHead (Panel& p, const char* name, const Str& sub) { const float y = p.tabs.size() > 1 ? 36.0f : 12.0f, x0 = p.tabs.size() > 1 ? 100.0f : 24 + wide (name, plex (17, 2)); auto& a = p.note (R (12, y, 86, 22), name, col (T().text)); a.f = plex (17, 2); p.note (R (x0, y + 1, juce::jmin (380.0f, (float) p.getWidth() - x0 - 34), 21), sub, col (T().muted), 11.5f); auto* h = &p.h; auto& x = p.button (R (p.getWidth() - 30.0f, y - 1, 22, 22), "Close", [h] { closeSheet (*h); }); x.icon = [] (G& g, R r, Col k) { const auto c = r.getCentre(); g.setColour (k); g.drawLine (c.x - 4, c.y - 4, c.x + 4, c.y + 4, 1.5f); g.drawLine (c.x + 4, c.y - 4, c.x - 4, c.y + 4, 1.5f); }; }
     static Str minutes (double s) { const int n = juce::jmax (0, juce::roundToInt (s)); return Str (n / 60) + ":" + Str (n % 60).paddedLeft ('0', 2); }
 
     // Capture: ten minutes across, the newest at the right. The stretch chosen is kept in the capture's own time, so it stands still while time goes on.
@@ -328,15 +338,15 @@ namespace cnc::ui
     }
     struct EnginePicker : juce::Component
     {
-        EnginePicker (Host& x, int l) : h (x), layer (l), sel (h.engineOf (l)) { setWantsKeyboardFocus (true); setBounds (0, 0, Window::kW, Window::kH); setTitle ("Choose an engine"); }
-        Host& h; int layer, sel; R box() const { return R (212, 190, 856, 392); }
+        EnginePicker (Host& x, int l) : h (x), layer (l), sel (h.engineOf (l)) { setWantsKeyboardFocus (true); setBounds (0, 0, Window::kW, h.root != nullptr ? h.root->getHeight() : Window::kH); setTitle ("Choose an engine"); }
+        Host& h; int layer, sel; R box() const { return R (212, 200, 856, 360); }
         static constexpr int kCells = 12; R cell (int i) const { const auto b = box(); return { b.getX() + 14 + 208.0f * (float) (i % 4), b.getY() + 46 + 100.0f * (float) (i / 4), 204, 96 }; }   // room for the engines to come
         void paint (G& g) override
         {
             g.fillAll (col (0x000000, 0.55f)); const auto b = box(); g.setColour (col (T().panel)); g.fillPath (tile (b)); g.setColour (col (T().accent, 0.8f)); g.strokePath (tile (b), juce::PathStrokeType (1.2f)); text (g, "Layer " + Str (layer + 1), R (b.getX() + 16, b.getY() + 12, 200, 22), plex (17, 2), col (T().text)); text (g, "Arrows and Enter, or 1 to 0 and -. Escape closes.", R (b.getRight() - 316, b.getY() + 14, 300, 18), plex (11), col (T().muted), Just::centredRight);
             for (int i = 0; i < kCells; ++i)
             {
-                const auto r = cell (i); if (i > kEngines) { g.setColour (col (T().line, 0.35f)); g.strokePath (tile (r.reduced (0.5f), 4), juce::PathStrokeType (1)); continue; } const bool o = i == sel; g.setColour (o ? col (T().accent, 0.2f) : col (T().inset)); g.fillPath (tile (r, 4)); g.setColour (o ? col (T().accent) : col (T().line2)); g.strokePath (tile (r.reduced (0.5f), 4), juce::PathStrokeType (o ? 1.4f : 1.0f)); const Col ink = col (&T() == &kLight ? kDark.text : T().text);
+                const auto r = cell (i); if (i > kEngines) { g.setColour (col (T().line, 0.35f)); g.strokePath (tile (r.reduced (0.5f), 4), juce::PathStrokeType (1)); continue; } const bool o = i == sel; g.setColour (col (T().inset)); g.fillPath (tile (r, 4)); if (o) { g.setColour (col (T().accent, 0.28f)); g.fillPath (tile (r, 4)); } g.setColour (o ? col (T().accent) : col (T().line2)); g.strokePath (tile (r.reduced (0.5f), 4), juce::PathStrokeType (o ? 1.4f : 1.0f)); const Col ink = col (&T() == &kLight ? kDark.text : T().text);
                 if (i == kEngines) { text (g, "Empty layer", r, plex (13, 1), col (kDark.text2), Just::centred); continue; } text (g, names::engine[i], R (r.getX() + 12, r.getY() + 8, 110, 20), plex (15, 2), ink); text (g, kEngineKind[i], R (r.getX() + 90, r.getY() + 10, 102, 16), plex (11.5f), col (kDark.muted), Just::centredRight); enginePicture (g, R (r.getX() + 14, r.getY() + 36, 176, 48), i, col (o ? kDark.text : kDark.text2));
             }
         }

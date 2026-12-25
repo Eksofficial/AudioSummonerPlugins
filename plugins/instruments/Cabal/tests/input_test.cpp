@@ -35,9 +35,9 @@ namespace
     void through()
     {
         std::printf ("the way through\n");
-        for (double sr : { 44100.0, 48000.0, 96000.0 })
+        for (double sr : { 44100.0, 48000.0, 96000.0, 176400.0, 192000.0 })
         {
-            Fx f; noise (f); f.begin (sr); f.go (48000); const int late = f.d->getLatencySamples(); int found = -1; for (int l = 0; l < 1200 && found < 0; ++l) if (f.off (l, 0, 1000) == 0) found = l;
+            Fx f; noise (f); f.begin (sr); f.go (48000); const int late = f.d->getLatencySamples(); int found = -1; for (int l = 0; l < 4000 && found < 0; ++l) if (f.off (l, 0, 1000) == 0) found = l;
             std::printf ("  %.0f Hz: reports %d samples, measured %d; off by %g and %g\n", sr, late, found, f.off (late), f.off (late, 1)); CHECK (found == late && f.off (late) == 0 && f.off (late, 1) == 0, "latency or the way through");
         }
         {   // every kind of tie at 0 %, the engine playing nothing

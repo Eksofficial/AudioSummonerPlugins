@@ -380,7 +380,7 @@ namespace cnc::ui
     float ValueCtl::norm() const { return normOf (control (c), h.get (c)); }
     void ValueCtl::setNorm (float n) { h.p.setValue (c, juce::jlimit (lo, hi, valueOf (control (c), n))); }
     bool ValueCtl::twoSided() const { return di ? di->lo < 0 && di->hi > 0 : control (c).lo < 0 && control (c).hi > 0; }
-    float ValueCtl::zero() const { return ! twoSided() ? 0.0f : di ? unwarp (0, di->lo, di->hi, di->centre) : normOf (control (c), 0); }
+    float ValueCtl::zero() const { if (const float bottom = di ? di->lo : control (c).lo; bottom <= -59.95f && Str (di ? di->unit : control (c).unit) == "dB") return 0; return ! twoSided() ? 0.0f : di ? unwarp (0, di->lo, di->hi, di->centre) : normOf (control (c), 0); }
     Str ValueCtl::shown() const
     {
         if (fmt) return fmt (own()); if (di) return show (own(), di->unit, di->decimals, twoSided()); const auto& p = control (c);
@@ -465,10 +465,10 @@ namespace cnc::ui
     }
     Str fitValue (const Str& v, float room, float& px)
     {
-        px = 11.5f; while (px > 10 && wide (v, serif (px)) > room) px -= 0.25f; if (wide (v, serif (px)) <= room) return v;
-        Str s = v.replace (" kHz", "k").replace (" %", "%").replace (" ms", "ms").replace (" dB", "dB").replace (" Hz", "Hz").replace (" st", "st").replace (" s", "s").replace (" ct", "ct");
+        px = 11.5f; while (px > 9.5f && wide (v, mono (px)) > room) px -= 0.25f; if (wide (v, mono (px)) <= room) return v;
+        Str s = v.replace ("-inf dB", "-inf").replace (" beats", " b").replace (" kHz", "k").replace (" %", "%").replace (" ms", "ms").replace (" dB", "dB").replace (" Hz", "Hz").replace (" st", "st").replace (" s", "s").replace (" ct", "ct");
         if (s.containsChar ('.')) { const int dot = s.indexOfChar ('.'); int end = dot + 1; while (end < s.length() && juce::CharacterFunctions::isDigit (s[end])) ++end; Str digits = s.substring (dot + 1, end); while (digits.endsWithChar ('0')) digits = digits.dropLastCharacters (1); s = s.substring (0, dot) + (digits.isEmpty() ? Str() : "." + digits) + s.substring (end); }
-        px = 11.5f; while (px > 9 && wide (s, serif (px)) > room) px -= 0.25f; return s;
+        px = 11.5f; while (px > 9 && wide (s, mono (px)) > room) px -= 0.25f; return s;
     }
     void ringDial (G& g, P2 m, float rad, float n, float z, Col colour, bool ok, bool hot, bool busy, bool in, bool ticks)
     {
@@ -487,7 +487,7 @@ namespace cnc::ui
     {
         const P2 m = mid(); g.setOpacity (1); ringDial (g, m, rad, toN (get()), lo < 0 ? toN (0) : 0.0f, colour ? colour() : col (T().accent), true, hot, dragging, true, true); if (key && hasKeyboardFocus (false)) { g.setColour (col (T().value)); g.drawEllipse (R (2 * rad + 17, 2 * rad + 17).withCentre (m), 1.2f); }
         const auto u = label.toUpperCase(); text (g, u, R (0, 2 * rad + 29, (float) getWidth(), 15), named (u, (float) getWidth(), 11.5f), dragging ? col (T().accentText) : col (hot ? T().text : T().text2), Just::centred); if (box != nullptr) return;
-        float px = 11.5f; const auto v = fitValue (shown(), 2 * rad - 6, px); text (g, v, R (2 * rad + 6, 16).withCentre (m), serif (px), col (dragging ? T().accentText : T().text), Just::centred);
+        float px = 11.5f; const auto v = fitValue (shown(), 2 * rad - 15, px); text (g, v, R (2 * rad + 6, 16).withCentre (m), mono (juce::jmin (px, 11.0f)), col (dragging ? T().accentText : T().text), Just::centred);
     }
     void Ring::type() { typeIn (valueArea(), shown(), [this] (const Str& s) -> Str { float v = 0; if (! readValue (s, unit, v) || v < lo - 1.0e-4f || v > hi + 1.0e-4f) return "Not understood, or out of range: " + show (lo, unit, dec, false) + " to " + show (hi, unit, dec, false) + "."; put (v); return {}; }); }
     void Ring::mouseDown (const juce::MouseEvent& e)
@@ -516,7 +516,7 @@ namespace cnc::ui
         const Just j = side ? Just::centredLeft : Just::centred; const Col name = busy ? col (t.accentText) : col (hot ? t.text : t.text2, al), num = busy ? col (t.accentText) : col (t.text, al);
         if (side) text (g, label, valueArea().translated (0, -16), plex (12, 1), name, j); else text (g, label.toUpperCase(), R (0, in ? 2 * rad + 29 : 8 + 2 * rad + 6, (float) getWidth(), 15), named (label.toUpperCase(), (float) getWidth(), 11.5f), name, j);
         if (box != nullptr || label.isEmpty()) return; if (! in) { text (g, shown(), valueArea(), mono (11), num, j); return; }
-        float px = 11.0f; const auto v = fitValue (shown(), 2 * q - 12, px); text (g, v, R (2 * q, 16).withCentre (m), mono (juce::jmin (px, 11.0f)), num, Just::centred);
+        float px = 11.0f; const auto v = fitValue (shown(), 2 * rad - 15, px); text (g, v, R (2 * q, 16).withCentre (m), mono (juce::jmin (px, 11.0f)), num, Just::centred);
     }
     void Slim::paint (G& g)
     {
@@ -864,13 +864,14 @@ namespace cnc::ui
             void tick() override { if (! asked && isShowing()) { asked = true; edit(); } }
             void paint (G& g) override { const auto r = getLocalBounds().toFloat(); g.setColour (col (T().inset)); g.fillRoundedRectangle (r, 7); ring (g, r, 7); if (box == nullptr) text (g, name.isEmpty() ? Str ("Click to type a name") : name, r.reduced (9, 0), plex (12), col (kDark.text)); }
             void mouseUp (const juce::MouseEvent&) override { edit(); }
-            void edit() { typeIn (getLocalBounds().toFloat(), name, [this] (const Str& s) -> Str { name = s.trim(); if (name.isEmpty()) return "Type a name."; if (! h.p.saveModule (name, layer, fx)) return "This could not be saved."; moduleShown (h, layer, fx) = name; if (fx < 0) h.p.desk.srcEngine[(size_t) layer] = h.engineOf (layer); h.status = name + " is saved."; h.remake(); closeSheet (h); return {}; }); }
+            void edit() { typeIn (getLocalBounds().toFloat(), name, [this] (const Str& s) -> Str { name = s.trim(); return save(); }); if (box != nullptr) { box->setTextToShowWhenEmpty ("Type a name", col (kDark.muted)); box->onTextChange = [this] { if (box != nullptr) name = box->getText().trim(); }; } }
+            Str save() { if (name.isEmpty()) return "Type a name."; if (! h.p.saveModule (name, layer, fx)) return "This could not be saved."; moduleShown (h, layer, fx) = name; if (fx < 0) h.p.desk.srcEngine[(size_t) layer] = h.engineOf (layer); h.status = name + " is saved."; h.remake(); closeSheet (h); return {}; }
         };
         void saveModuleSheet (Host& h, int layer, int fx)
         {
-            sheet (h, R (390, 200, 500, 112), { { "Save as preset", col (T().accent) } }, [layer, fx] (Panel& p, int)
+            sheet (h, R (390, 200, 500, 88), { { "Save as preset", col (T().accent) } }, [layer, fx] (Panel& p, int)
             {
-                Host& H = p.h; sheetHead (p, "Save", fx >= 0 ? "This effect as it is now, under a name of your own." : "This layer's source as it is now, under a name of your own."); p.add<ModuleName> (R (12, 70, 476, 26), layer, fx);
+                Host& H = p.h; sheetHead (p, "Save", fx >= 0 ? "This effect as it is now, under a name of your own." : "This layer's source as it is now, under a name of your own."); auto* n = &p.add<ModuleName> (R (12, 46, 380, 28), layer, fx); auto& b = p.button (R (400, 46, 88, 28), "Save", [n, &H] { if (const Str why = n->save(); why.isNotEmpty()) { H.status = why; n->edit(); } }); b.primary = true;
             }, 0);
         }
     }

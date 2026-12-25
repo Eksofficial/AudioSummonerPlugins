@@ -8,6 +8,7 @@
 // Everything comes from the seed by hashing (seed, control), so a lock never changes what another control gets, and nothing depends on order or thread.
 #include "CabalDsp.h"
 #include "CabalEngines.h"
+#include "CabalMarks.h"
 #include "CabalStateText.h"
 #include <map>
 
@@ -359,7 +360,7 @@ namespace cnc::vary
     {
         float pk = 0; for (const auto& k : c.ch) for (float x : k) pk = std::max (pk, std::fabs (x)); if (pk <= 0) return; const size_t n = c.size(); size_t a = n, b = 0; for (const auto& k : c.ch) { size_t i = 0; while (i < n && std::fabs (k[i]) < pk * 0.001f) ++i; a = std::min (a, i); size_t j = n; while (j > 0 && std::fabs (k[j - 1]) < pk * 0.0005f) --j; b = std::max (b, j); }
         const auto h = (size_t) (head * c.sr), t = (size_t) (tail * c.sr); a = a > h ? a - h : 0; b = std::min (n, b + t); if (b <= a) return; for (auto& k : c.ch) k = std::vector<float> (k.begin() + (long) a, k.begin() + (long) b);
-        if (c.hit >= 0) { c.hit -= (long long) a; if (c.hit < 0 || c.hit >= (long long) (b - a)) c.hit = -1; }
+        if (c.hit >= 0) { c.hit = std::max (0LL, c.hit - (long long) a); if (c.hit >= (long long) (b - a)) c.hit = -1; }      // a hit in the trimmed silence is the first sample
     }
     inline void fades (Clip& c, double in, double out) { const size_t n = c.size(), a = std::min (n / 4, (size_t) (in * c.sr)), b = std::min (n / 4, (size_t) (out * c.sr)); for (auto& k : c.ch) { for (size_t i = 0; i < a; ++i) k[i] *= 0.5f - 0.5f * std::cos (3.14159265f * (float) i / (float) a); for (size_t i = 0; i < b; ++i) k[n - 1 - i] *= 0.5f - 0.5f * std::cos (3.14159265f * (float) i / (float) b); } }
     inline void scale (Clip& c, float g) { for (auto& k : c.ch) for (auto& x : k) x *= g; }
@@ -377,7 +378,8 @@ namespace cnc::vary
     // slot `slot` in its `turn`th reroll. The same plan and sound give the same samples on any thread, in any order.
     inline bool vary (Renderer& r, const Sound& from, const SetPlan& p, int slot, int turn, Clip& c, Sound* made = nullptr)
     {
-        const auto first = slotSeed (p, slot, turn); for (int k = 0; k < 10; ++k) { if (r.stopped()) return false; Sound s = from; const auto sd = k == 0 ? first : seedOf (first, 2000 + k); const float f = k < 7 ? p.reach_ : p.reach_ * 0.4f; roll (s, sd, f); const float t = shift (s, sd, f, p.extra); if (p.holdDelays) for (int l = 0; l < kLayers; ++l) s.st.set (layerS (l, sDelay), from.st.get (layerS (l, sDelay))); if (! p.extra.time) s.st.flight.seconds = from.st.flight.seconds; if (s.st.gesture.on && ! p.extra.gesture) { const auto secs = s.st.gesture.seconds; const auto pitch = s.st.gesture.pitch; s.st.gesture = from.st.gesture; if (p.extra.time) s.st.gesture.seconds = secs; if (p.extra.pitch) s.st.gesture.pitch = pitch; } if (made != nullptr) *made = s; if (r.render (s, planScore (s, p, t), p.setup, c) && finish (c, p.lufs)) return true; } return false;
+        const auto first = slotSeed (p, slot, turn); for (int k = 0; k < 10; ++k) { if (r.stopped()) return false; Sound s = from; const auto sd = k == 0 ? first : seedOf (first, 2000 + k); const float f = k < 7 ? p.reach_ : p.reach_ * 0.4f; roll (s, sd, f); const float t = shift (s, sd, f, p.extra); if (p.holdDelays) for (int l = 0; l < kLayers; ++l) s.st.set (layerS (l, sDelay), from.st.get (layerS (l, sDelay))); if (! p.extra.time) s.st.flight.seconds = from.st.flight.seconds; if (s.st.gesture.on && ! p.extra.gesture) { const auto secs = s.st.gesture.seconds; const auto pitch = s.st.gesture.pitch; s.st.gesture = from.st.gesture; if (p.extra.time) s.st.gesture.seconds = secs; if (p.extra.pitch) s.st.gesture.pitch = pitch; } if (made != nullptr) *made = s; auto u = p.setup; if (u.hitAt >= 0 && ! p.holdDelays) u.hitAt = marks::hitSeconds ([&s] (int c) { return s.get (c); }, s.st, u.bpm);      // where this one strikes, not the sound it came from
+            if (r.render (s, planScore (s, p, t), u, c) && finish (c, p.lufs)) return true; } return false;
     }
 
     // A loop of `seconds` cut from a longer sound: lead is left out, what follows the loop is faded into its beginning, so the end runs into the start as the sound itself went on.

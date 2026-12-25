@@ -83,7 +83,7 @@ namespace cnc::ui
         //====================================================================== the dark screen: flags, frames, the whole sound and the layers as shapes
         struct Screen : Ctl
         {
-            explicit Screen (Host& x) : Ctl (x) { setOpaque (true); setTitle ("Timing"); setWantsKeyboardFocus (true); tip = "Drag a shape to move when it starts, its right end to change how long it lasts. Drag HIT to move the hit and what follows."; }
+            explicit Screen (Host& x) : Ctl (x) { setOpaque (true); setTitle ("Timing"); setWantsKeyboardFocus (true); tip = "Drag a shape to move its start, its right end for its length. Drag HIT to move the hit and what follows."; }
             float extra = 0, range = 1, step = 0.1f; std::array<Span, kLayers> span; float hit = 0, swing = -1, settle = 0; juce::Image ground; std::uint64_t key = 0; ClipPtr clip; std::vector<float> peak, low; float headAt = -1;
             int grab = -1, grabFlag = -1, hoverL = -1; bool stretch = false, moved = false; float start0 = 0, at0 = 0; std::array<float, kLayers> delay0 {}; std::array<bool, kLayers> moving {};
             static constexpr float x0 = 179, x1 = 1237;
@@ -409,7 +409,7 @@ namespace cnc::ui
         };
 
         //====================================================================== takes and delivery
-        juce::StringArray writeLists (const juce::StringArray& files, const Format& f, const juce::File& folder, const Str& event, float hit)      // the lists that go with a set
+        juce::StringArray writeLists (const juce::StringArray& files, const Format& f, const juce::File& folder, const Str& event, const std::vector<float>& hits)      // the lists that go with a set; hits: one a file
         {
             juce::StringArray made; if (files.isEmpty()) return made;
             if (f.wwise)
@@ -419,10 +419,14 @@ namespace cnc::ui
             }
             if (f.fmod)
             {
-                Str s = "event,file,hit_seconds\n"; for (const auto& p : files) s << "event:/sfx/" << event << "," << juce::File (p).getFileName() << "," << Str (hit, 4) << "\n";
+                Str s = "event,file,hit_seconds\n"; for (int i = 0; i < files.size(); ++i) s << "event:/sfx/" << event << "," << juce::File (files[i]).getFileName() << "," << Str (i < (int) hits.size() ? hits[(size_t) i] : 0.0f, 4) << "\n";
                 const auto to = folder.getChildFile (event + "_fmod.csv"); if (to.replaceWithText (s, false, false, "\n")) made.add (to.getFullPathName());
             }
             return made;
+        }
+        std::vector<float> hitsOf (const std::vector<FileItem>& items, float planned)      // each take's own hit where it carries one
+        {
+            std::vector<float> o; for (const auto& i : items) o.push_back (i.clip != nullptr && i.clip->hit >= 0 ? (float) ((double) i.clip->hit / i.clip->sr) : planned); return o;
         }
         struct DragButton : Ctl      // files to drag into the game's folder or the DAW
         {
@@ -496,13 +500,13 @@ namespace cnc::ui
         //====================================================================== the composer, on its own sheet
         void openComposer (Host& h)
         {
-            sheet (h, R (200, 150, 640, 118), { { "Compose", col (T().accent) } }, [] (Panel& p, int)
+            sheet (h, R (200, 150, 640, 92), { { "Compose", col (T().accent) } }, [] (Panel& p, int)
             {
                 Host& H = p.h; sheetHead (p, "Compose", "A new event sound from what it does, what it is made of and how big it is.");
-                auto pick = [&p, &H] (float x, float w, juce::StringArray items, int CabalProcessor::* which) { p.menu (R (x, 74, w, 21), std::move (items), [&H, which] { return H.p.*which; }, [&H, which] (int v) { H.p.*which = v; }); };
+                auto pick = [&p, &H] (float x, float w, juce::StringArray items, int CabalProcessor::* which) { p.menu (R (x, 52, w, 21), std::move (items), [&H, which] { return H.p.*which; }, [&H, which] (int v) { H.p.*which = v; }); };
                 pick (12, 150, list (compose::kAction), &CabalProcessor::composeAction); pick (170, 130, list (compose::kMaterial), &CabalProcessor::composeMaterial); pick (308, 120, list (compose::kSize), &CabalProcessor::composeSize);
                 auto make = [&H] (bool again) { if (again) H.p.composeSeed = (std::uint32_t) (juce::Random::getSystemRandom().nextInt (899999) + 100000); if (! H.p.applyComposed()) return; for (int l = 0; l < kLayers; ++l) if (used (H, l)) { H.look (l, 0); break; } H.status = H.p.presetName (H.p.getPresetIndex()) + " is composed."; H.remake(); juce::Component::SafePointer<juce::Component> root (H.root); auto* q = &H.p; juce::Timer::callAfterDelay (150, [root, q] { if (root != nullptr && q->gestureReady()) q->playGesture (true); }); };
-                auto& a = p.button (R (440, 72, 90, 26), "Compose", [make] { make (false); }); a.primary = true; p.button (R (538, 72, 90, 26), "Again", [make] { make (true); }).tip = "Another one of the same kind.";
+                auto& a = p.button (R (440, 50, 90, 26), "Compose", [make] { make (false); }); a.primary = true; p.button (R (538, 50, 90, 26), "Again", [make] { make (true); }).tip = "Another one of the same kind.";
             }, 0);
         }
 
@@ -651,14 +655,14 @@ namespace cnc::ui
                 auto& ex = button (R (864, 763 + e, 146, 31), "", [H]
                 {
                     auto& w = H->p.shop(); const auto items = w.setFiles (true, w.format.pattern); if (items.empty()) { H->status = w.setLeft > 0 ? "The takes are still being made." : "Press New first: there are no takes to export."; return; }
-                    const auto f = w.format; const auto folder = f.place(); const Str event = Shop::eventName (w.name()); const float hit = hitSec (*H); auto* p = &H->p;
-                    w.saveFiles (items, folder, f, [p, f, folder, event, hit] (juce::StringArray got, Str why) { if (got.isEmpty()) { p->tell (why); return; } const auto lists = writeLists (got, f, folder, event, hit); p->tell (Str (got.size()) + " files" + (lists.isEmpty() ? Str() : " and " + Str (lists.size()) + (lists.size() == 1 ? " list" : " lists")) + " written to " + folder.getFullPathName() + "."); });
+                    const auto f = w.format; const auto folder = f.place(); const Str event = Shop::eventName (w.name()); const auto hits = hitsOf (items, hitSec (*H)); auto* p = &H->p;
+                    w.saveFiles (items, folder, f, [p, f, folder, event, hits] (juce::StringArray got, Str why) { if (got.isEmpty()) { p->tell (why); return; } const auto lists = writeLists (got, f, folder, event, hits); p->tell (Str (got.size()) + " files" + (lists.isEmpty() ? Str() : " and " + Str (lists.size()) + (lists.size() == 1 ? " list" : " lists")) + " written to " + folder.getFullPathName() + "."); });
                 }, "Writes the starred takes, or all of them, to the folder."); ex.primary = true;
                 ex.icon = [H] (G& g, R r, Col k) { int n = (int) H->p.shop().setFiles (true).size(); ui::text (g, n > 0 ? "Export " + Str (n) + (n == 1 ? " File" : " Files") : Str ("Export Files"), r, fell (17), k, Just::centred); };
                 auto& ds = put<DragButton> (R (1014, 763 + e, 80, 31), "Drag the Set", [H]
                 {
                     auto& w = H->p.shop(); const auto items = w.setFiles (true, w.format.pattern); if (items.empty()) { H->status = "Press New first: there are no takes to drag."; return juce::StringArray(); }
-                    const auto f = w.format; Str why; auto got = writeFiles (items, f.place(), f, nullptr, why); if (got.isEmpty()) { H->status = why; return got; } got.addArray (writeLists (got, f, f.place(), Shop::eventName (w.name()), hitSec (*H))); return got;
+                    const auto f = w.format; Str why; auto got = writeFiles (items, f.place(), f, nullptr, why); if (got.isEmpty()) { H->status = why; return got; } got.addArray (writeLists (got, f, f.place(), Shop::eventName (w.name()), hitsOf (items, hitSec (*H)))); return got;
                 }); ds.fellFace = true; ds.px = 13;
                 auto& fo = button (R (1098, 763 + e, 92, 31), "", [this, H, fmt]
                 {
