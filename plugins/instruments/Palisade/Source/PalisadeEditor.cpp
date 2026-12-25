@@ -330,7 +330,7 @@ PalisadeStage::Hit PalisadeStage::hitAt (juce::Point<float> p) const
     for (int i = 0; i < kStakes; ++i)
     {
         const auto c = headAt (i); const float R = art::kRad[sizeOf (i)] * kU, dx = (p.x - c.x) / R, dy = p.y - c.y, d = std::hypot (dx, dy / (R * 0.5f)), foot = sy (art::kStakeX[i], art::kBoard, art::kBoardTop);
-        if (d < 1.1f || (std::abs (dx) < 1.0f && dy > 0.0f && dy < 27.0f && p.y < foot)) return { head, i, juce::jlimit (0.4f, 1.0f, 1.0f - 0.25f * juce::jmin (d, 1.0f)), d > 0.66f && dy < R * 0.5f ? slap : open };
+        if (d < 1.1f || (std::abs (dx) < 1.0f && dy > 0.0f && dy < 27.0f && p.y < foot)) return { head, i, juce::jlimit (0.4f, 1.0f, 1.0f - 0.25f * juce::jmin (d, 1.0f)), d > 0.66f && dy < R * 0.5f ? pal::slap : pal::open };
         if (std::abs (dx) < 0.55f && dy >= 27.0f && p.y < foot) return { post, i };
     }
     return {};
