@@ -91,6 +91,10 @@ static void songsOf (const char* name, int part, const sk::ParamInfo* info, int 
         const auto& s = sk::songs::song (i); const std::string at = std::string (name) + " in " + s.name; int found = -1;
         for (int k = 0; k < (int) presets.size(); ++k) if (std::string (presets[(std::size_t) k].name) == s.part[part].preset) found = k;
         check (found >= 0, at + ": no preset called " + s.part[part].preset); if (found < 0) continue;
+        for (const char* bar : s.part[part].bar)
+        {   // no row or note string runs past the bar (twelve or twenty-four letters first: triplets; else sixteen, or thirty-two)
+            const int first = (int) std::strcspn (bar, "/"), len = first == 12 || first == 24 ? first : first > 16 ? 32 : 16; bool fits = true; for (const char* c = bar; *c != 0; c += *c == '/') { const int n = (int) std::strcspn (c, "/"); fits = fits && n <= len; c += n; } check (fits, at + ": a row is longer than its bar, " + bar);
+        }
         const int order = (int) std::strlen (s.order); bool letters = order >= 1 && order <= 16; for (int k = 0; k < order; ++k) letters = letters && s.order[k] >= 'A' && s.order[k] <= 'D'; check (letters, at + ": order");
         auto v = sk::presetValues (presets[(std::size_t) found], info, count); p.load (""); play (s, v.data(), p);
         for (int k = 0; k < count; ++k) check (v[(std::size_t) k] >= info[k].lo && v[(std::size_t) k] <= info[k].hi, at + ": control out of range");
@@ -99,6 +103,8 @@ static void songsOf (const char* name, int part, const sk::ParamInfo* info, int 
         {
             const auto& page = q == p.slot.load() ? static_cast<const sk::steps::Page&> (p) : p.kept[q]; const int len = page.length.load(); int hits = 0; std::string text;
             for (int l = 0; l < p.lanes(); ++l) { int n = 0; for (int x = 0; x < len; ++x) { const int c = sk::steps::Pattern::cell (l, x); const bool on = page.on[c].load() || (p.markAlone && page.mark[c].load()); n += on; text += on ? std::to_string (page.velocity[c].load()) + ":" + std::to_string (page.row[c].load()) + ":" + std::to_string (page.repeats[c].load()) + ":" + std::to_string (page.chance[c].load()) + "," : "."; } hits += n; }
+            const int letters = (int) std::strcspn (s.part[part].bar[q], "/"); const bool lilt = letters == 12 || letters == 24;
+            check (page.rate.load() == (lilt ? 2 : 3) && len == (lilt ? letters : 16), at + ": twelve letters are a bar of triplets, others sixteenths");
             check (hits > 0, at + ": pattern " + std::string (1, (char) ('A' + q)) + " is empty"); seen[(std::size_t) q] = text;
             for (int o = 0; o < q; ++o) check (seen[(std::size_t) o] != text, at + ": patterns " + std::string (1, (char) ('A' + o)) + " and " + std::string (1, (char) ('A' + q)) + " are the same");
         }

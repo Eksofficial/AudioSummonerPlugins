@@ -206,7 +206,8 @@ namespace sk { namespace muster
         }
         void songMenu (juce::Rectangle<float> r)
         {
-            juce::PopupMenu m; for (int i = 0; i < songs::kSongs; ++i) m.addItem (i + 1, juce::String (songs::song (i).name) + "  (" + juce::String (songs::song (i).bpm) + " BPM)");
+            juce::PopupMenu m;
+            for (int i = 0; i < songs::kSongs; ++i) { if (i == songs::kMedieval) m.addSectionHeader ("Medieval"); m.addItem (i + 1, juce::String (songs::song (i).name) + "  (" + juce::String (songs::song (i).bpm) + " BPM)"); }
             menu (m, r, [this] (int k) { loadSong (k - 1); }); drag = {};
         }
         void loadSong (int which)
@@ -255,7 +256,7 @@ namespace sk { namespace muster
                 case zFar:   return "How far to go. Nudge changes a little, Vary about half, All new starts over.";
                 case zRoll:  return "Rolls every ticked, unlocked machine together: one key, scale and rhythm. Volume is never touched.";
                 case zUndo:  return "Puts back what every machine was before the last roll.";
-                case zSongs: return "Sixteen whole songs: sounds, four patterns and an order for every machine that is open. Undo takes one back.";
+                case zSongs: return "Twenty-four whole songs, eight of them medieval: sounds, four patterns and an order for every machine that is open. Undo takes one back.";
                 case zLine:  return "On: the machines change pattern by themselves, in this order, while they play.";
                 case zPart:  return "One section of the song. Click for the next letter, right-click to remove it.";
                 case zMore:  return "Adds a section.";

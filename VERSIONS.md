@@ -120,11 +120,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.1.1 |
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
-| | | Deadfall | 0.9.1 |
-| | | Caltrop | 0.7.2 |
-| | | Springald | 0.7.2 |
-| | | Testudo | 0.7.1 |
-| | | Palisade | 0.4.1 |
+| | | Deadfall | 0.10.0 |
+| | | Caltrop | 0.8.0 |
+| | | Springald | 0.8.0 |
+| | | Testudo | 0.8.0 |
+| | | Palisade | 0.5.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -135,6 +135,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Deadfall 0.10.0, Caltrop 0.8.0, Springald 0.8.0, Testudo 0.8.0, Palisade 0.5.0 (2026-12-25): eight medieval songs
+- Muster, Songs, under "Medieval": Saltarello, Royal Estampie, Cloister Chant, Tourney Day, Feast Branle, Plague Bell, Watch on the Wall and Green Man Jig. Dorian, minor and phrygian; the four dances are in 12/8 (twelve steps of 1/8 triplets to the bar), the rest in sixteenths. The built-in presets are unchanged.
+- **Install all five together**: an older one asked for a new song plays the last of the first sixteen.
 
 ### Deadfall 0.9.1, Caltrop 0.7.2, Springald 0.7.2, Testudo 0.7.1, Palisade 0.4.1 (2026-12-25): fixes to the Muster, Undo and dragged MIDI
 - A new project no longer takes over the song order of one you closed, which could leave it playing nothing.

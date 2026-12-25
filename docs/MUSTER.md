@@ -37,7 +37,8 @@ The history (60 steps) lives in `steps::Pattern`, so the strip, the dice, a song
 set forgets it.
 
 ## Songs and the order line
-`SkSongs.h` holds the sixteen songs (a preset by name and patterns A to D for each machine, key, scale, swing, tempo, order); each machine's `playSong`
+`SkSongs.h` holds the twenty-four songs, the last eight medieval (a preset by name and patterns A to D for each machine, key, scale, swing, tempo, order; a bar of
+twelve letters is in 1/8 triplets, for 12/8; new songs go at the end, because a song is asked for by its number); each machine's `playSong`
 (in `XxxRoll.h`, `Traits::playSong`) writes its part, after the processor has loaded the preset. Order `oSong`; the dice's Undo takes it back, and the
 order line with it (each machine is told the old line first, `oWas`, so any window can put it back). The last machine to leave a group clears its order line. Caltrop's rows 2 and 3 keep their own sounds. The order line lives in the shared table (`Group::ordered` is bars a section, 0 off),
 is kept by every machine as `musterLine` and is applied on the audio thread (`Side::begin`): the pattern of the section is taken at once and the next one
