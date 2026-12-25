@@ -38,6 +38,7 @@ namespace sk { namespace steps
         juce::String voiceName = "Voice"; int pen = 0; std::function<void (int)> onPen; std::function<void (juce::Graphics&, juce::Rectangle<float>, bool on, float alpha)> drawMark;
         std::function<juce::String (int)> voiceNames; std::function<void (juce::PopupMenu&)> voiceMenu; std::function<void (int)> onVoiceMenu;   // (ids from 100)
         std::function<juce::String (int)> strokeNames; int penStroke = 0;   // with pattern.strokes: what each stroke is called, and which one a new step gets
+        std::function<void (bool menu, juce::Rectangle<int> onScreen)> dice;   // (opt-in: a die beside Edit; a right-click asks for its menu)
         std::function<void (int)> onSlot;                          // another way to change the pattern (all machines together)
         int midiMark = -1; std::function<void (Hit&)> midiEdit;
 
@@ -65,6 +66,7 @@ namespace sk { namespace steps
                              return "The scale the steps climb.";
                 case cKey:   if (pat.tuned) return "The key: the note the bottom row plays. Drag to move the whole pattern up or down.";
                              return "The note the pattern plays: the last key you pressed in this window. Drag to change it.";
+                case cDice:  return "Rolls this machine only. Right-click: what to roll, how far, and Undo.";
                 case cEdit:  return "Clear, fill, shift, copy, undo, and what the sliders set.";
                 case cSlot:  return "Four patterns. While it plays, another one comes in at the next bar.";
                 case cMidi:  return "Drag this into your project: the pattern as a MIDI file.";
@@ -96,7 +98,12 @@ namespace sk { namespace steps
                 else { juce::Path t; t.addTriangle (c.x - 3.0f, c.y - 4.5f, c.x - 3.0f, c.y + 4.5f, c.x + 4.5f, c.y); g.fillPath (t); }
             }
             text (cHost, "Host", {}, pat.withHost.load()); text (cRate, "Step", rateName (pat.rate.load()), false); text (cSwing, "Swing", juce::String (pat.swing.load()), false);
-            text (cSteps, "Steps", juce::String (len), false); if (hasKey()) text (cKey, "Key", noteName (pat.noteOf (cellOf (0)) - (pat.tuned && pat.voices <= 0 ? rowSemitones (pat.scale.load(), pat.row[0].load()) : 0)), false); text (cEdit, "Edit", {}, false); text (cMidi, "MIDI", {}, false);
+            text (cSteps, "Steps", juce::String (len), false); if (hasKey()) text (cKey, "Key", noteName (pat.noteOf (cellOf (0)) - (pat.tuned && pat.voices <= 0 ? rowSemitones (pat.scale.load(), pat.row[0].load()) : 0)), false); text (cEdit, "Edit", {}, false);
+            if (dice)
+            {
+                text (cDice, {}, {}, false); const auto d = juce::Rectangle<float> (11.0f, 11.0f).withCentre (cell (cDice).getCentre()); g.setColour (P.accent2); g.drawRoundedRectangle (d, 2.5f, 1.2f);
+                for (int q = -1; q <= 1; ++q) g.fillEllipse (juce::Rectangle<float> (2.2f, 2.2f).withCentre (d.getCentre().translated (2.8f * (float) q, 2.8f * (float) q)));
+            } text (cMidi, "MIDI", {}, false);
             for (int k = 0; k < kSlots; ++k)
             {
                 const auto q = cell (cSlot); const auto r = q.withWidth (q.getWidth() / (float) kSlots).translated (q.getWidth() / (float) kSlots * (float) k, 0.0f).reduced (1.0f, 0.0f); const bool here = pat.slot.load() == k, waits = pat.next.load() == k && ! here;
@@ -161,6 +168,7 @@ namespace sk { namespace steps
                 else if (c == cHost) { pat.withHost.store (! pat.withHost.load()); dirty = true; }
                 else if (c == cRate) rateMenu();
                 else if (c == cEdit) editMenu();
+                else if (c == cDice && dice) dice (e.mods.isPopupMenu(), localAreaToGlobal (cell (cDice).toNearestInt()));
                 repaint(); return;
             }
             if (e.position.y >= kSlidersY) { drag = dSlider; sliderTo (e.position, e.position); return; }
@@ -216,15 +224,15 @@ namespace sk { namespace steps
         // where things are, for tests and tips
         juce::Rectangle<float> stepBox (int i) const { const auto c = column (i); return c.withTrimmedTop ((float) kStepsY).withHeight (22.0f).reduced (1.5f, 0.0f); }
         juce::Rectangle<float> sliderBox (int i) const { return column (i).withTrimmedTop ((float) kSlidersY + 2.0f).reduced (1.0f, 0.0f); }
-        enum Cell { cPlay = 0, cHost, cRate, cSwing, cSteps, cKey, cEdit, cScale, cSlot, cMidi, kCells };
+        enum Cell { cPlay = 0, cHost, cRate, cSwing, cSteps, cKey, cEdit, cScale, cSlot, cMidi, cDice, kCells };
         bool hasKey() const { return pat.voices <= 0 || ! pat.tuned; }
         juce::Rectangle<float> cell (int c) const
         {
-            static constexpr int order[] = { cPlay, cHost, cSlot, cRate, cSwing, cSteps, cKey, cScale, cMidi, cEdit }; static constexpr float wide[] = { 26, 40, 70, 66, 70, 70, 66, 62, 41, 41 }; constexpr float gap = 5.0f;
-            float sum = 0.0f, x = 0.0f; int n = 0; auto has = [this] (int q) { return q == cKey ? hasKey() : q == cScale ? pat.tuned || pat.voices > 0 : true; };
-            for (int i = 0; i < 10; ++i) if (has (order[i])) { sum += wide[i]; ++n; }
+            static constexpr int order[] = { cPlay, cHost, cSlot, cRate, cSwing, cSteps, cKey, cScale, cMidi, cEdit, cDice }; static constexpr float wide[] = { 26, 40, 70, 66, 70, 70, 66, 62, 41, 41, 24 }; constexpr float gap = 5.0f;
+            float sum = 0.0f, x = 0.0f; int n = 0; auto has = [this] (int q) { return q == cDice ? dice != nullptr : q == cKey ? hasKey() : q == cScale ? pat.tuned || pat.voices > 0 : true; };
+            for (int i = 0; i < 11; ++i) if (has (order[i])) { sum += wide[i]; ++n; }
             const float k = ((float) getWidth() - gap * (float) (n - 1)) / sum;
-            for (int i = 0; i < 10; ++i) if (has (order[i])) { if (order[i] == c) return { x, 0.0f, wide[i] * k, 18.0f }; x += wide[i] * k + gap; }
+            for (int i = 0; i < 11; ++i) if (has (order[i])) { if (order[i] == c) return { x, 0.0f, wide[i] * k, 18.0f }; x += wide[i] * k + gap; }
             return {};
         }
 

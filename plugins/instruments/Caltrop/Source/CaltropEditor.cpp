@@ -826,19 +826,15 @@ void CaltropEditor::relabel()
 
 void CaltropEditor::castLots()
 {
-    auto& r = juce::Random::getSystemRandom(); auto R = [&r] { return r.nextFloat(); }; auto chance = [&R] (float p) { return R() < p; };
-    const int un = r.nextInt (kNumUnder); const bool hat = isMetal (un) || un == glass || un == voltFirst + vNine, rolls = chance (0.25f);
-    const float v[][2] = {
-        { pUnder, (float) un }, { pThings, hat && chance (0.35f) ? 0.0f : 1.0f + (float) r.nextInt (5) }, { pRoll, rolls ? 1.0f + (float) r.nextInt (5) : 0.0f }, { pRate, (float) (1 + r.nextInt (5)) },
-        { pTip, 35.0f + 60.0f * R() }, { pSpot, hat ? 40.0f + 60.0f * R() : 70.0f * R() }, { pTune, std::round (16.0f * R() - 7.0f) }, { pHexKind, chance (0.25f) ? 1.0f + (float) r.nextInt (4) : 0.0f }, { pHex, 15.0f + 45.0f * R() }, { pCut, 20.0f }, { pReso, 0.0f }, { pBend, un == skin || un >= voltFirst ? 10.0f * R() : 3.0f * R() }, { pWash, 100.0f * R() }, { pRing, 15.0f + 50.0f * R() },
-        { pLoose, 30.0f + 70.0f * R() }, { pGap, 20.0f + 70.0f * R() }, { pPress, 70.0f * R() }, { pSmooth, 40.0f + 30.0f * R() }, { pDrive, 45.0f * R() }, { pBody, 30.0f + 30.0f * R() }, { pRattle, 60.0f + 90.0f * R() },
-        { pYard, chance (0.5f) ? 0.0f : 50.0f * R() }, { pYardTime, 0.4f + R() }, { pVary, 5.0f + 35.0f * R() }, { pVolume, hat ? -5.5f : -1.0f } };
+    sk::roll::Rng r ((std::uint64_t) juce::Random::getSystemRandom().nextInt64()); sk::roll::Lots v; clt::lots (r, v);
+    int un = 0; for (const auto& q : v) if (q.first == pUnder) un = (int) q.second;
+    const bool hat = isMetal (un) || un == glass || un == voltFirst + vNine;
     if (row() > 0)
     {
         auto& b = before[(size_t) row()]; b.has = true; b.preset = typed.engineForUi().rowPreset (row()); b.key = typed.engineForUi().pattern().laneKey[row()].load();
         for (int i = 0; i < kNumParams; ++i) b.v[(size_t) i] = typed.engineForUi().rowValue (row(), i);
     }
-    for (const auto& q : v) setVal ((int) q[0], q[1]);
+    for (const auto& q : v) setVal (q.first, q.second);
     relabel(); if (row() == 0) stage.lastPad = hat ? 0 : 2; else padPicked (hat ? 0 : 2);
     stage.strikeAndLeave();
 }

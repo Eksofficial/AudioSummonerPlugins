@@ -26,11 +26,12 @@
 
 namespace sk { namespace muster
 {
-    constexpr std::uint32_t kLayout = 2;   // 2: eight rows, and Palisade
+    constexpr std::uint32_t kLayout = 3;   // 2: eight rows, and Palisade. 3: the lock against the dice, the order line
+    constexpr int kSections = 16;
     constexpr int kMembers = 32, kGroups = 32, kOrders = 32, kShared = 4;
     enum Kind { kNoKind = 0, kKick, kHats, kBolt, kWall, kRow };
     enum Shared { sVolume = 0, sDrive, sYard, sWidth, sSwing };                         // what the shared dials move (the first four are parameters)
-    enum Order { oNone = 0, oSet, oMove, oCell, oLength, oRate, oSave, oLoad };          // oSet, oMove: which, 0..1; oCell: cell, on; oSave, oLoad: a file's number
+    enum Order { oNone = 0, oSet, oMove, oCell, oLength, oRate, oSave, oLoad, oRoll, oBack };          // oSet, oMove: which, 0..1; oCell: cell, on; oSave, oLoad: a file's number
 
     struct Command { std::atomic<std::uint32_t> ready; std::atomic<int> what, a; std::atomic<float> x; };
     struct Clock { std::atomic<std::uint32_t> turn; std::atomic<std::int64_t> sample; std::atomic<double> wall; std::atomic<int> block; };   // the start of its last block
@@ -42,14 +43,14 @@ namespace sk { namespace muster
         std::atomic<std::int64_t> seen;                                                 // ms, from the message thread: a plugin that is gone stops counting
         std::atomic<std::uint64_t> group; std::atomic<int> kind; std::atomic<std::uint32_t> named; char name[32], track[48];
         // what any window may set, and the plugin keeps with its session
-        std::atomic<int> in, mute, solo, duck /* % */, duckMs, shake /* % */, roof;
+        std::atomic<int> in, mute, solo, duck /* % */, duckMs, shake /* % */, roof, lock;
         // what it plays
         std::atomic<std::uint32_t> version; steps::Page page[steps::kSlots]; std::atomic<int> lanes, markAlone, slot, next; std::atomic<double> nextAt;
         std::atomic<int> withHost, runs /* 0 at rest, 1 by itself, 2 with the host */, step; std::atomic<double> pos, lead; std::atomic<float> level, value[kShared];
         Clock clock; Struck struck, shut;
         std::atomic<std::uint32_t> orders; Command order[kOrders];
     };
-    struct Group { std::atomic<std::uint64_t> id; std::atomic<std::uint32_t> playTurn, slotTurn; std::atomic<int> playing, from; std::atomic<std::int64_t> start; std::atomic<int> slot; std::atomic<double> slotAt; };
+    struct Group { std::atomic<std::uint64_t> id; std::atomic<std::uint32_t> playTurn, slotTurn; std::atomic<int> playing, from; std::atomic<std::int64_t> start; std::atomic<int> slot; std::atomic<double> slotAt; std::atomic<int> ordered, sections, section[kSections]; std::atomic<std::uint32_t> lineTurn; };
     struct Bus { std::atomic<std::uint32_t> layout; Group group[kGroups]; Member member[kMembers]; };
     // (a file of zeros is a valid, empty bus: nothing in it is ever constructed)
     inline constexpr std::int64_t kGone = 4000, kCrashed = 15000;                                          // ms without a sign of life
@@ -79,7 +80,7 @@ namespace sk { namespace muster
                     me = &m; break;
                 }
             if (me == nullptr) return false;
-            auto& m = *me; m.seen.store (ms); m.kind.store (kNoKind); m.group.store (groupId); m.in.store (1); m.mute.store (0); m.solo.store (0); m.duck.store (0); m.duckMs.store (180); m.shake.store (0); m.roof.store (0);
+            auto& m = *me; m.seen.store (ms); m.kind.store (kNoKind); m.group.store (groupId); m.in.store (1); m.lock.store (0); m.mute.store (0); m.solo.store (0); m.duck.store (0); m.duckMs.store (180); m.shake.store (0); m.roof.store (0);
             m.runs.store (0); m.step.store (-1); m.orders.store (0); for (auto& o : m.order) o.ready.store (0); m.struck.count.store (0); m.shut.count.store (0); m.clock.block.store (0); now.store (ms); m.track[0] = 0; setText (m, m.name, name); read = 0; sent = 0;
             bus = &b; myKind = kind; group.store (groupOf (b, groupId)); m.kind.store (kind); live.store (true, std::memory_order_release); return true;
         }

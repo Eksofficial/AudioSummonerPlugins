@@ -120,11 +120,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.1.1 |
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
-| | | Deadfall | 0.7.0 |
-| | | Caltrop | 0.5.3 |
-| | | Springald | 0.5.0 |
-| | | Testudo | 0.5.0 |
-| | | Palisade | 0.2.0 |
+| | | Deadfall | 0.8.0 |
+| | | Caltrop | 0.6.0 |
+| | | Springald | 0.6.0 |
+| | | Testudo | 0.6.0 |
+| | | Palisade | 0.3.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -135,6 +135,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Deadfall 0.8.0, Caltrop 0.6.0, Springald 0.6.0, Testudo 0.6.0, Palisade 0.3.0 (2026-12-25): the dice
+- Muster: tick Patterns, Pitch, Sounds, Feel, pick Nudge, Vary or All new, and Roll. All ticked machines get the same key, scale, rhythm style and length. A lock keeps a machine as it is, and one Undo puts every machine back. Volume and output settings are never rolled.
+- A die beside Edit in the steps rolls that machine alone; right-click it for the same choices and Undo. Cast lots draws from the same lots as before.
+- Sound, presets and parameters are unchanged. The shared table is new (`table-3.bin`): **install all five together**, older versions do not see the new ones.
 
 ### Palisade 0.2.0 (2026-12-25): stake tabs, pictures, two pages of dials
 - The eight stakes are tabs under the machine. Stake and Struck by open as picture panels. Detail has the throw, press range, body, velocity and when the stones fall on the left, yard length and width on the right.

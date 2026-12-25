@@ -40,6 +40,15 @@ namespace sk { namespace muster
                         case zClose: box ("X", false); break;
                         case zAll:   { static const char* const n[5] = { "Volume", "Drive", "Yard", "Width", "Swing" }; const float d = drag.what == zAll && drag.index == z.index ? moved : 0.0f; bar (n[z.index], d == 0.0f ? juce::String() : (d > 0 ? "+" : "") + juce::String (juce::roundToInt (d * 100.0f)), 0.0f);
                                        const float mid = r.getCentreX(), to = mid + d * 0.5f * r.getWidth(); g.setColour (P.accent.withAlpha (0.4f)); g.fillRect (juce::jmin (mid, to), r.getY() + 1.0f, std::abs (to - mid), r.getHeight() - 2.0f); g.setColour (P.accent2.withAlpha (0.8f)); g.fillRect (to - 0.75f, r.getBottom() - 6.0f, 1.5f, 5.0f); break; }
+                        case zWhat:  { static const char* const n[4] = { "Patterns", "Pitch", "Sounds", "Feel" }; box (n[z.index], (host.rollWhat & (1 << z.index)) != 0); break; }
+                        case zFar:   { static const char* const n[3] = { "Nudge", "Vary", "All new" }; box (n[juce::jlimit (0, 2, host.rollStrength)], false); break; }
+                        case zRoll:
+                        {
+                            box ({}, false); const auto d = juce::Rectangle<float> (11.0f, 11.0f).withCentre ({ r.getX() + 13.0f, r.getCentreY() }); g.setColour (P.accent2); g.drawRoundedRectangle (d, 2.5f, 1.2f);
+                            for (int q = -1; q <= 1; ++q) g.fillEllipse (juce::Rectangle<float> (2.2f, 2.2f).withCentre (d.getCentre().translated (2.8f * (float) q, 2.8f * (float) q)));
+                            g.setColour (P.ink); g.setFont (rite::cinzel (10.0f).withExtraKerningFactor (0.1f)); g.drawText ("Roll", r.withTrimmedLeft (18.0f), juce::Justification::centred, false); break;
+                        }
+                        case zUndo:  box ("Undo", false); break;
                         default: break;
                     }
                     continue;
@@ -56,6 +65,11 @@ namespace sk { namespace muster
                     case zBack:  bar ("Comes back in", juce::String (m.duckMs.load()) + " ms", (float) m.duckMs.load() * 0.001f); break;
                     case zShake: bar ("Shaken by the kick", juce::String (m.shake.load()) + " %", (float) m.shake.load() * 0.01f); break;
                     case zRoof:  box ("The roof stops it", m.roof.load() != 0); break;
+                    case zLock:
+                    {
+                        const bool shut = m.lock.load() != 0; box ({}, shut); const auto c = r.getCentre(); g.setColour (shut ? P.ink : P.dim);
+                        juce::Path arc; arc.addCentredArc (c.x + (shut ? 0.0f : 2.5f), c.y - 1.5f, 2.8f, 3.2f, 0.0f, -1.57f, 1.57f, true); g.strokePath (arc, juce::PathStrokeType (1.2f)); g.fillRoundedRectangle (c.x - 4.0f, c.y - 1.5f, 8.0f, 6.0f, 1.0f); break;
+                    }
                     default: break;
                 }
             }
@@ -96,6 +110,11 @@ namespace sk { namespace muster
                 case zMute:  flip (m->mute); break;
                 case zSolo:  flip (m->solo); break;
                 case zRoof:  flip (m->roof); break;
+                case zLock:  flip (m->lock); break;
+                case zWhat:  host.rollWhat ^= 1 << z.index; break;
+                case zFar:   host.rollStrength = (host.rollStrength + 1) % 3; break;
+                case zRoll:  rollAll(); break;
+                case zUndo:  for (int i : host.members()) Side::tell (b->member[i], oBack); said = "Undone."; break;
                 case zLong:  longMenu (z); break;
                 case zLevel: case zDuck: case zShake: case zBack: slide (e); break;
                 default: break;
@@ -118,10 +137,11 @@ namespace sk { namespace muster
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { scroll = juce::jlimit (0.0f, juce::jmax (0.0f, tall - (float) view().getHeight()), scroll - w.deltaY * 160.0f); repaint(); }
 
     private:
-        enum What { zNone = 0, zPlay, zSlot, zGroup, zSave, zOpen, zClose, zAll, zIn, zMute, zSolo, zLevel, zLong, zDuck, zBack, zShake, zRoof, zStep };
+        enum What { zNone = 0, zPlay, zSlot, zGroup, zSave, zOpen, zClose, zAll, zIn, zMute, zSolo, zLevel, zLong, zDuck, zBack, zShake, zRoof, zStep, zLock, zWhat, zFar, zRoll, zUndo };
         struct Zone { int what = zNone, member = -1, index = 0; juce::Rectangle<float> r; };
         struct Row { int member = 0, lanes = 1; juce::Rectangle<float> r; };
-        juce::Rectangle<int> view() const { return { 1, 38, getWidth() - 2, getHeight() - 38 - 58 }; }
+        juce::Rectangle<int> view() const { return { 1, 38, getWidth() - 2, getHeight() - 38 - kFoot }; }
+        static constexpr int kFoot = 82;
         static const steps::Page& page (const Member& m) { return m.page[juce::jlimit (0, steps::kSlots - 1, m.slot.load())]; }
         juce::Rectangle<float> cellBox (const Row& q, int lane, int step) const { const float w = 324.0f / (float) steps::kMax; return { q.r.getX() + w * (float) step + (float) (step / 4) * 1.0f, q.r.getY() + 21.0f + 9.0f * (float) lane, w - 1.5f, 7.5f }; }
         // each machine in the colour of its own window
@@ -134,12 +154,16 @@ namespace sk { namespace muster
             zones.clear(); std::vector<Row> rows; const float W = (float) getWidth(); auto add = [this] (int what, int member, int index, juce::Rectangle<float> r) { zones.push_back ({ what, member, index, r }); };
             add (zPlay, -1, 0, { 92, 10, 26, 20 }); for (int i = 0; i < steps::kSlots; ++i) add (zSlot, -1, i, { 126.0f + 21.0f * (float) i, 10, 19, 20 }); add (zGroup, -1, 0, { 222, 10, 96, 20 }); add (zSave, -1, 0, { 326, 10, 74, 20 }); add (zOpen, -1, 0, { 406, 10, 74, 20 }); add (zClose, -1, 0, { W - 36.0f, 10, 22, 20 });
             for (int i = 0; i < 5; ++i) { const float w = (W - 28.0f - 4.0f * 6.0f) / 5.0f; add (zAll, -1, i, { 14.0f + (w + 6.0f) * (float) i, (float) getHeight() - 34.0f, w, 22.0f }); }
+            {
+                const float ry = (float) getHeight() - 80.0f; for (int i = 0; i < 4; ++i) { static constexpr float x[4] = { 14, 92, 148, 210 }, wd[4] = { 74, 52, 58, 46 }; add (zWhat, -1, i, { x[i], ry, wd[i], 18 }); }
+                add (zFar, -1, 0, { 268, ry, 72, 18 }); add (zRoll, -1, 0, { 346, ry, 70, 18 }); add (zUndo, -1, 0, { 422, ry, 56, 18 });
+            }
             float y = (float) view().getY() + 4.0f - scroll; const float top = y; auto* b = host.side.table(); if (b == nullptr) return rows;
             for (int i : host.members())
             {
                 const auto& m = b->member[i]; const int kind = m.kind.load(), lanes = juce::jlimit (1, steps::kLanes, m.lanes.load()); const int lines = kind == kKick ? 1 : kind == kHats || kind == kRow ? 4 : kind == kWall ? 2 : 3; const float h = 21.0f + juce::jmax (9.0f * (float) lanes, 16.0f * (float) lines) + 9.0f;
                 const Row q { i, lanes, { 14.0f, y, W - 28.0f, h } }; rows.push_back (q); const float x = q.r.getX(), R = q.r.getRight();
-                add (zIn, i, 0, { x, y + 1.5f, 15, 15 }); add (zLong, i, 0, { x + 236.0f, y + 1.0f, 86, 16 }); add (zMute, i, 0, { R - 158.0f, y + 1.0f, 18, 16 }); add (zSolo, i, 0, { R - 137.0f, y + 1.0f, 18, 16 }); add (zLevel, i, 0, { R - 114.0f, y + 1.0f, 114, 16 });
+                add (zIn, i, 0, { x, y + 1.5f, 15, 15 }); add (zLock, i, 0, { R - 179.0f, y + 1.0f, 18, 16 }); add (zLong, i, 0, { x + 236.0f, y + 1.0f, 76, 16 }); add (zMute, i, 0, { R - 158.0f, y + 1.0f, 18, 16 }); add (zSolo, i, 0, { R - 137.0f, y + 1.0f, 18, 16 }); add (zLevel, i, 0, { R - 114.0f, y + 1.0f, 114, 16 });
                 float yy = y + 21.0f; auto line = [&] (int what) { add (what, i, 0, { R - 158.0f, yy, 158, 14 }); yy += 16.0f; };
                 if (kind != kKick) { line (zDuck); line (zBack); } if (kind == kHats || kind == kRow) line (zShake); if (kind != kWall) line (zRoof);
                 y += h;
@@ -148,6 +172,15 @@ namespace sk { namespace muster
         }
         Zone at (juce::Point<float> p) { layout(); for (const auto& z : zones) if (z.r.contains (p) && (z.member < 0 || view().toFloat().contains (p))) return z; return {}; }
         bool stepAt (juce::Point<float> p, int& member, int& c) { if (! view().toFloat().contains (p)) return false; for (const auto& q : layout()) if (q.r.contains (p)) for (int l = 0; l < q.lanes; ++l) for (int i = 0; i < page (host.side.table()->member[q.member]).length.load(); ++i) if (cellBox (q, l, i).expanded (0.75f).contains (p)) { member = q.member; c = steps::Pattern::cell (l, i); return true; } return false; }
+        // one seed for all: the same key, scale, rhythm and length everywhere
+        void rollAll()
+        {
+            auto* b = host.side.table(); if (host.rollWhat == 0) { said = "Tick what to roll."; return; }
+            const auto seed = Host::newSeed(); const auto band = roll::band (seed);
+            for (int i : host.members()) Side::tell (b->member[i], oRoll, (int) seed, (float) (host.rollWhat + 16 * host.rollStrength));
+            static constexpr const char* key[12] = { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
+            said = juce::String ("Rolled: ") + key[band.key] + " " + roll::modeName (band.mode) + ", " + roll::styleName (band.style);
+        }
         void slide (const juce::MouseEvent& e)
         {
             if (drag.member < 0) return;
@@ -171,6 +204,11 @@ namespace sk { namespace muster
                 case zDuck:  return "How far it steps back at every kick of Deadfall.";
                 case zBack:  return "How long it takes to come back.";
                 case zShake: return "How hard each kick shakes it: the loose things on Caltrop's drum, the stakes and stones of Palisade.";
+                case zLock:  return "Locked: the dice in the Muster leave this machine as it is.";
+                case zWhat:  { static const char* const n[4] = { "Patterns: the steps, accents, chance and repeats of the pattern in use.", "Pitch: notes, key, scale and tuning.", "Sounds: what is struck and the sound controls.", "Feel: swing, strengths and random amounts." }; return n[z.index]; }
+                case zFar:   return "How far to go. Nudge changes a little, Vary about half, All new starts over.";
+                case zRoll:  return "Rolls every ticked, unlocked machine together: one key, scale and rhythm. Volume is never touched.";
+                case zUndo:  return "Puts back what every machine was before the last roll.";
                 case zRoof:  return "When Testudo's roof falls, this stops too.";
                 default: return {};
             }
@@ -208,6 +246,7 @@ namespace sk { namespace muster
             host = p.muster(); if (host == nullptr) return;
             proc = &p; area = panelArea; pat = &pattern; strip = &s; window.addAndMakeVisible (*this); setTooltip ("Every machine of the project in one place: play them together, their steps, levels and how they react to each other.");
             s.onSlot = [this] (int k) { if (! host->side.changeAll (k)) pat->want (k); }; startTimerHz (4);
+            s.dice = [this] (bool menu, juce::Rectangle<int> at) { rollHere (menu, at); };
         }
         ~Door() override { stopTimer(); }
         void toggle()
@@ -227,6 +266,21 @@ namespace sk { namespace muster
         void mouseUp (const juce::MouseEvent& e) override { if (getLocalBounds().contains (e.getPosition())) toggle(); }
         void resized() override {}
     private:
+        void rollNow() { proc->rollOwn ({ host->rollWhat, host->rollStrength, Host::newSeed() }); }
+        void rollHere (bool menu, juce::Rectangle<int> at)
+        {
+            if (! menu) { rollNow(); return; }
+            juce::PopupMenu m; m.addItem (1, "Roll"); m.addItem (2, "Undo", proc->rollCanUndo()); m.addSeparator();
+            static const char* const what[4] = { "Patterns", "Pitch", "Sounds", "Feel" }; static const char* const far[3] = { "Nudge", "Vary", "All new" };
+            for (int i = 0; i < 4; ++i) m.addItem (10 + i, what[i], true, (host->rollWhat & (1 << i)) != 0);
+            m.addSeparator(); for (int i = 0; i < 3; ++i) m.addItem (20 + i, far[i], true, host->rollStrength == i);
+            m.setLookAndFeel (&strip->getLookAndFeel());
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (strip).withTargetScreenArea (at), [safe = juce::Component::SafePointer<Door> (this)] (int r)
+            {
+                if (safe == nullptr || r <= 0) return;
+                if (r == 1) safe->rollNow(); else if (r == 2) safe->proc->rollUndo(); else if (r >= 20) safe->host->rollStrength = r - 20; else safe->host->rollWhat ^= 1 << (r - 10);
+            });
+        }
         void timerCallback() override { if (const int n = (int) host->members().size(); n != many) { many = n; repaint(); } }
         Host* host = nullptr; SkProcessorBase* proc = nullptr; steps::Pattern* pat = nullptr; steps::Strip* strip = nullptr; juce::Rectangle<int> area; std::unique_ptr<Panel> panel; int many = 1;
     };

@@ -756,14 +756,8 @@ void DeadfallEditor::relabel()
 
 void DeadfallEditor::castLots()
 {
-    auto& r = juce::Random::getSystemRandom(); auto R = [&r] { return r.nextFloat(); }; auto chance = [&R] (float p) { return R() < p; };
-    static const int hangs[8] = { 0, 0, 1, 1, 2, 3, 4, 5 };
-    const float v[][2] = {
-        { pHang, (float) hangs[r.nextInt (8)] }, { pOver, (float) r.nextInt (4) }, { pLetGo, chance (0.35f) ? 1.0f + (float) r.nextInt (4) : 0.0f }, { pGrowlKind, (float) r.nextInt (4) },
-        { pHammer, 20.0f + 80.0f * R() }, { pDrop, 26.0f * R() }, { pSpring, 80.0f * R() }, { pDecay, 0.2f * std::pow (12.0f, R()) }, { pSettle, 15.0f + 50.0f * R() }, { pHeft, 20.0f + 50.0f * R() },
-        { pFloor, chance (0.5f) ? 55.0f + 35.0f * R() : 0.0f }, { pGrowl, chance (0.45f) ? 30.0f + 65.0f * R() : 0.0f }, { pHold, chance (0.22f) ? 40.0f + 50.0f * R() : 0.0f }, { pEcho, chance (0.4f) ? 15.0f + 70.0f * R() : 0.0f },
-        { pDrive, 3.0f + 45.0f * R() }, { pFold, chance (0.35f) ? 15.0f + 60.0f * R() : 0.0f }, { pClip, chance (0.3f) ? 20.0f + 60.0f * R() : 0.0f }, { pYard, chance (0.6f) ? 80.0f * R() : 0.0f }, { pYardTime, 1.2f + 1.8f * R() }, { pRubble, 100.0f * R() }, { pFrame, 20.0f + 40.0f * R() } };
-    for (const auto& q : v) typed.setParamFromUi ((int) q[0], q[1]);
+    sk::roll::Rng r ((std::uint64_t) juce::Random::getSystemRandom().nextInt64()); sk::roll::Lots v; dfl::lots (r, v);
+    for (const auto& q : v) typed.setParamFromUi (q.first, q.second);
     relabel(); stage.lastNote = 24 + r.nextInt (12); stage.strikeAndLeave();
 }
 

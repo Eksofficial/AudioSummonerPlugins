@@ -43,11 +43,6 @@ namespace
         "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo, Palisade): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
         "Click the chip to render takes of the stake you struck last, or of a whole fall of stones (under the gear), then drag them into your project: stereo, 5.1 or 7.1.";
 
-    struct Scale { const char* name; int n; std::array<int, 8> step; };
-    constexpr Scale kScales[] = { { "Free", 0, {} }, { "Major pentatonic", 5, { 0, 2, 4, 7, 9 } }, { "Minor pentatonic", 5, { 0, 3, 5, 7, 10 } }, { "Major", 7, { 0, 2, 4, 5, 7, 9, 11 } }, { "Minor", 7, { 0, 2, 3, 5, 7, 8, 10 } }, { "Dorian", 7, { 0, 2, 3, 5, 7, 9, 10 } },
-                                  { "Hijaz", 7, { 0, 1, 4, 5, 7, 8, 10 } }, { "Hirajoshi", 5, { 0, 2, 3, 7, 8 } }, { "In", 5, { 0, 1, 5, 7, 8 } }, { "Whole tones", 6, { 0, 2, 4, 6, 8, 10 } }, { "Fourths", 1, { 0 } }, { "Half steps", 1, { 0 } } };
-    constexpr int kNumScales = (int) (sizeof (kScales) / sizeof (kScales[0]));
-    int degree (int scale, int i) { const auto& s = kScales[scale]; return scale == kNumScales - 2 ? 5 * i : scale == kNumScales - 1 ? i : 12 * (i / s.n) + s.step[(size_t) (i % s.n)]; }
     juce::String noteOf (int n) { return juce::MidiMessage::getMidiNoteName (n, true, true, 3); }
     juce::String noteText (double tune) { const int n = juce::roundToInt (tune), c = juce::roundToInt ((tune - n) * 100.0); return noteOf (n) + (c == 0 ? juce::String() : (c > 0 ? " +" : " ") + juce::String (c)); }
 
@@ -652,16 +647,8 @@ void PalisadeEditor::relabel()
 
 void PalisadeEditor::castLots()
 {
-    auto& r = juce::Random::getSystemRandom(); auto R = [&r] { return r.nextFloat(); }; auto chance = [&R] (float p) { return R() < p; };
-    static constexpr float kLow[kNumMaterials] = { 43, 55, 62, 52, 55, 48 }, kLoud[kNumMaterials] = { 0, 0, -6, -3, -2, -4 }; const bool mixedRow = chance (0.6f); const int one = r.nextInt (kNumMaterials), sc = 1 + r.nextInt (8); const float root = 42.0f + (float) r.nextInt (10), shape = R(), ring = 35.0f + 35.0f * R();
-    for (int i = 0; i < kStakes; ++i)
-    {
-        const int m = mixedRow ? (i < 3 && chance (0.6f) ? (int) hide : r.nextInt (kNumMaterials)) : one; float t = (mixedRow ? root : kLow[m] + (float) (r.nextInt (5))) + (float) degree (sc, i); if (mixedRow) while (t < kLow[m]) t += 12.0f;
-        const float v[kNumOne] = { (float) m, m == wood || m == iron || m == bamboo ? (chance (0.75f) ? (float) byStick : (float) byMallet) : chance (0.75f) ? (float) byHand : (float) byMallet, juce::jmin (t, 100.0f), juce::jlimit (0.0f, 100.0f, ring + 20.0f * R() - 10.0f), 25.0f + 50.0f * R(), mixedRow ? (chance (0.6f) ? 0.0f : 100.0f * R()) : 100.0f * shape, kLoud[m] - 3.0f * R() };
-        for (int k = 0; k < kNumOne; ++k) setOne (i, k, v[k]);
-    }
-    const float v[][2] = { { pBounce, 40.0f + 48.0f * R() }, { pRail, 80.0f * R() }, { pBuzz, chance (0.3f) ? 60.0f * R() : 0.0f }, { pDrive, 40.0f * R() }, { pYard, 55.0f * R() }, { pYardTime, 0.4f + 1.6f * R() }, { pStones, 1.0f + (float) r.nextInt (3) }, { pPath, (float) r.nextInt (kNumPaths) }, { pSnap, chance (0.35f) ? 0.0f : 2.0f + (float) r.nextInt (4) }, { pPace, 0.25f + 0.45f * R() }, { pVary, 5.0f + 35.0f * R() }, { pVolume, -2.5f } };
-    for (const auto& q : v) typed.setParamFromUi ((int) q[0], q[1]);
+    sk::roll::Rng r ((std::uint64_t) juce::Random::getSystemRandom().nextInt64()); sk::roll::Lots v; pal::lots (r, v);
+    for (const auto& q : v) typed.setParamFromUi (q.first, q.second);
     relabel(); stage.strike (sel);
 }
 

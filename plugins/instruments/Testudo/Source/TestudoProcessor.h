@@ -2,6 +2,7 @@
 
 #include "SkProcessor.h"
 #include "TestudoDsp.h"
+#include "TestudoRoll.h"
 
 struct TestudoTraits
 {
@@ -12,6 +13,7 @@ struct TestudoTraits
     static constexpr bool kLink = true;            // Summoner Link: Puppeteer can move any control
     static constexpr int kMuster = sk::muster::kWall;   // plays together with the other machines (SkMuster.h)
     static constexpr int kMusterShared[4] = { tst::pVolume, tst::pDrive, tst::pYard, tst::pWidth };
+    static void rollDice (const sk::roll::Choice& c, float* v, sk::steps::Pattern& p) { tst::roll (c, v, p); }   // the Muster's dice
     static constexpr int kNumParams = tst::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;

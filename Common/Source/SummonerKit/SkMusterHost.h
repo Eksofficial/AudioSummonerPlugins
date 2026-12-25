@@ -7,6 +7,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "SkMuster.h"
+#include "SkRoll.h"
 #include "SkParams.h"
 #if JUCE_WINDOWS
  #include <process.h>
@@ -58,6 +59,9 @@ namespace sk { namespace muster
         ~Host() override { stopTimer(); side.detach(); }
         Side side;
         steps::Pattern& pattern;
+        std::function<void (int, int, float)> other;                  // orders the plugin carries out itself (the dice)
+        int rollWhat = roll::kAll, rollStrength = roll::kVary;        // what the dice beside the steps and in the Muster are set to (not saved)
+        static std::uint32_t newSeed() { return (std::uint32_t) newToken(); }
 
         int groupChoice() const { return choice; }
         void setGroupChoice (int c) { choice = juce::jlimit (0, 8, c); side.setGroup (groupId (choice)); }
@@ -115,21 +119,22 @@ namespace sk { namespace muster
                 else if (what == oRate) pattern.rate.store (juce::jlimit (0, steps::kRates - 1, a));
                 else if (what == oSave) { juce::MemoryBlock d; proc.getStateInformation (d); const auto f = setPart (a, index()), t = f.withFileExtension ("tmp"); if (t.replaceWithData (d.getData(), d.getSize())) t.moveFileTo (f); }
                 else if (what == oLoad) { juce::MemoryBlock d; const auto f = setPart (a, index()); if (f.loadFileAsData (d)) { f.deleteFile(); const int g = choice; proc.setStateInformation (d.getData(), (int) d.getSize()); keep(); setGroupChoice (g); if (auto* s = side.self()) s->in.store (1); } }
+                else if (other) other (what, a, x);
             });
             if (saving != 0) collect();
         }
         int index() const { return (int) (side.self() - side.table()->member); }
-        // what the plugin keeps with its session: "group;in;mute;duck;ms;shake;roof"
+        // what the plugin keeps with its session: "group;in;mute;duck;ms;shake;roof", and ";1" when locked against the dice
         void keep()
         {
             auto* m = side.self(); const auto now = state.state.getProperty ("muster").toString();
             if (now != last)
             {   // a session was opened (or one from before there was a Muster)
                 last = now; auto t = juce::StringArray::fromTokens (now, ";", ""); auto num = [&] (int i, int lo, int hi, int other) { return i < t.size() && t[i].isNotEmpty() ? juce::jlimit (lo, hi, t[i].getIntValue()) : other; };
-                setGroupChoice (num (0, 0, 8, 0)); m->in.store (num (1, 0, 1, 1)); m->mute.store (num (2, 0, 1, 0)); m->duck.store (num (3, 0, 100, 0)); m->duckMs.store (num (4, 20, 1000, 180)); m->shake.store (num (5, 0, 100, 0)); m->roof.store (num (6, 0, 1, 0)); return;
+                setGroupChoice (num (0, 0, 8, 0)); m->in.store (num (1, 0, 1, 1)); m->mute.store (num (2, 0, 1, 0)); m->duck.store (num (3, 0, 100, 0)); m->duckMs.store (num (4, 20, 1000, 180)); m->shake.store (num (5, 0, 100, 0)); m->roof.store (num (6, 0, 1, 0)); m->lock.store (num (7, 0, 1, 0)); return;
             }
-            const int v[7] = { choice, m->in.load(), m->mute.load(), m->duck.load(), m->duckMs.load(), m->shake.load(), m->roof.load() }; static constexpr int plain[7] = { 0, 1, 0, 0, 180, 0, 0 };
-            juce::String s; if (now.isNotEmpty() || ! std::equal (v, v + 7, plain)) for (int i = 0; i < 7; ++i) s << (i ? ";" : "") << v[i];
+            const int locked = m->lock.load(); const int v[7] = { choice, m->in.load(), m->mute.load(), m->duck.load(), m->duckMs.load(), m->shake.load(), m->roof.load() }; static constexpr int plain[7] = { 0, 1, 0, 0, 180, 0, 0 };
+            juce::String s; if (now.isNotEmpty() || locked || ! std::equal (v, v + 7, plain)) { for (int i = 0; i < 7; ++i) s << (i ? ";" : "") << v[i]; if (locked) s << ";1"; }
             if (s != now) { last = s; state.state.setProperty ("muster", s, nullptr); }
         }
 

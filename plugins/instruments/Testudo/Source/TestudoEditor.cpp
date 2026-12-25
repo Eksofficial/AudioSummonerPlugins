@@ -660,17 +660,8 @@ void TestudoEditor::relabel()
 
 void TestudoEditor::castLots()
 {
-    auto& r = juce::Random::getSystemRandom(); auto R = [&r] { return r.nextFloat(); }; auto chance = [&R] (float p) { return R() < p; };
-    static const int mixed[7] = { palms, hide, hide, shell, bronze, oak, iron }; const int w = r.nextInt (7);   // 6: every shield its own
-    const float hands = chance (0.35f) ? 2.0f + (float) r.nextInt (11) : 1.0f, claps = 3.0f + (float) r.nextInt (9), spread = chance (0.3f) ? -60.0f * R() : 70.0f * R(), tune = std::round (14.0f * R() - 7.0f), bend = 100.0f * R(), ring = 30.0f + 35.0f * R();
-    for (int i = 0; i < kShields; ++i)
-    {
-        const int wl = w == 6 ? mixed[r.nextInt (7)] : w; const float v[kNumOne] = { (float) wl, wl == palms ? (chance (0.75f) ? (float) palm : (float) stick) : (float) r.nextInt (kNumWith), wl == palms ? claps : hands, spread, tune, bend, ring };
-        for (int k = 0; k < kNumOne; ++k) setOne (i, k, v[k]);
-    }
-    const float v[][2] = { { pSpot, 100.0f * R() }, { pSmooth, 40.0f + 30.0f * R() }, { pDrive, 50.0f * R() }, { pYard, 90.0f * R() * R() }, { pYardTime, 0.4f + 1.6f * R() }, { pShut, chance (0.25f) ? 35.0f + 35.0f * R() : 0.0f }, { pVary, 5.0f + 35.0f * R() },
-                           { pVolume, w == bronze ? -5.0f : w == hide || w == shell ? -3.5f : w == palms ? 2.5f : w == oak ? 1.0f : -2.0f } };
-    for (const auto& q : v) typed.setParamFromUi ((int) q[0], q[1]);
+    sk::roll::Rng r ((std::uint64_t) juce::Random::getSystemRandom().nextInt64()); sk::roll::Lots v; tst::lots (r, v);
+    for (const auto& q : v) typed.setParamFromUi (q.first, q.second);
     relabel(); stage.strike (sel);
 }
 

@@ -1,0 +1,98 @@
+// The dice and the songs of the five machines, offline. Build with -I for the kit and all five Source folders, then run one machine at a time:
+//   roll_test deadfall | caltrop | springald | testudo | palisade
+// Checks, for 200 seeds and each strength: patterns are valid and neither empty nor wall to wall, a seed repeats, the key and scale are the agreed
+// ones, and (every eighth seed) the sound has no NaN, is heard, and is no louder or quieter than the presets allow.
+
+#include <cstdio>
+#include <cstring>
+#include <memory>
+#include <string>
+#include "DeadfallDsp.h"
+#include "DeadfallRender.h"
+#include "DeadfallRoll.h"
+#include "CaltropDsp.h"
+#include "CaltropRender.h"
+#include "CaltropRoll.h"
+#include "SpringaldDsp.h"
+#include "SpringaldRender.h"
+#include "SpringaldRoll.h"
+#include "TestudoDsp.h"
+#include "TestudoRender.h"
+#include "TestudoRoll.h"
+#include "PalisadeDsp.h"
+#include "PalisadeRender.h"
+#include "PalisadeRoll.h"
+
+using sk::roll::Choice;
+static int failures = 0;
+static void check (bool ok, const std::string& what) { if (! ok && ++failures <= 12) std::printf ("FAIL %s\n", what.c_str()); }
+
+struct Level { bool finite = true; double peak = 0.0, db = -200.0; };
+static Level measure (const std::vector<float>& a)   // the loudest 50 ms of a take
+{
+    Level l; const int n = (int) a.size() / 2, win = 1200; double sum = 0.0, best = 0.0;
+    for (int i = 0; i < n; ++i)
+    {
+        for (int c = 0; c < 2; ++c) { const float x = a[(std::size_t) (2 * i + c)]; if (! std::isfinite (x)) l.finite = false; l.peak = std::max (l.peak, (double) std::abs (x)); sum += 0.5 * (double) x * x; }
+        if (i % win == win - 1) { best = std::max (best, sum / win); sum = 0.0; }
+    }
+    l.db = 10.0 * std::log10 (best + 1.0e-20); return l;
+}
+
+template <class Dsp, class Render, class Roll, class Show>
+static void machine (const char* name, const sk::ParamInfo* info, int count, const std::vector<sk::Preset>& presets, Show show, Roll roll, Render render, bool tuned)
+{
+    auto dsp = std::make_unique<Dsp>(); auto& p = dsp->pattern();
+    double low = 0.0, high = -200.0, top = 0.0; std::vector<std::vector<float>> values; std::vector<double> loud;
+    for (int i = 0; i < (int) presets.size(); ++i)
+    {
+        values.push_back (sk::presetValues (presets[(std::size_t) i], info, count)); const auto l = measure (render (values.back(), i));
+        if (l.db > -100.0) low = std::min (low, l.db); high = std::max (high, l.db); top = std::max (top, l.peak); loud.push_back (l.db);
+    }
+    double rolledLow = 0.0, rolledHigh = -200.0; int quiet = 0, hot = 0, renders = 0;
+    for (int seed = 1; seed <= 200; ++seed) for (int strength = 0; strength < 3; ++strength)
+    {
+        const int from = seed % (int) presets.size(); const Choice c { sk::roll::kAll, strength, (std::uint32_t) seed * 2654435761u };
+        const std::string at = std::string (name) + " seed " + std::to_string (seed) + " strength " + std::to_string (strength);
+        show (p, from); auto v = values[(std::size_t) from]; roll (c, v.data(), p);
+        const std::string once = p.save(); const auto first = v;
+        show (p, from); v = values[(std::size_t) from]; roll (c, v.data(), p);
+        check (once == p.save() && first == v, at + ": the same seed gives something else");
+        const int len = p.length.load(); int hits = 0, most = 0; bool valid = len >= 1 && len <= 32;
+        for (int l = 0; l < p.lanes(); ++l)
+        {
+            int n = 0; for (int i = 0; i < len; ++i) { const int k = sk::steps::Pattern::cell (l, i); if (p.plays (k)) { ++n; const int vel = p.velocity[k].load(); valid = valid && vel >= 1 && vel <= 127 && p.repeats[k].load() >= 1; } }
+            hits += n; most = std::max (most, n);
+        }
+        check (valid, at + ": a step out of range");
+        check (hits > 0, at + ": empty");
+        if (strength == sk::roll::kNew) check (most <= (len * 3) / 4, at + ": wall to wall (" + std::to_string (most) + " of " + std::to_string (len) + ")");
+        for (int i = 0; i < count; ++i) check (std::isfinite (v[(std::size_t) i]) && v[(std::size_t) i] >= info[i].lo && v[(std::size_t) i] <= info[i].hi, at + ": control " + info[i].id);
+        const auto band = sk::roll::band (c.seed);
+        if (tuned) check (p.note.load() % 12 == band.key && p.scale.load() == band.scale(), at + ": not in the key");
+        if (tuned) for (int i = 0; i < len; ++i) if (p.on[i].load()) check (band.allows (p.row[i].load()), at + ": a note out of the scale");
+        if (seed % 8 == 0)
+        {
+            const auto l = measure (render (v, seed % 7)); ++renders; check (l.finite, at + ": NaN"); rolledLow = std::min (rolledLow, l.db); rolledHigh = std::max (rolledHigh, l.db);
+            if (l.db < std::max (-60.0, low - 12.0)) { ++quiet; check (false, at + ": quiet, " + std::to_string (l.db) + " dB"); }
+            if (l.db > high + 3.0 || l.peak > std::max (1.0, top) + 0.01) { ++hot; check (false, at + ": loud, " + std::to_string (l.db) + " dB, peak " + std::to_string (l.peak)); }
+        }
+    }
+    std::printf ("%-9s presets %.1f..%.1f dB, %d rolls rendered %.1f..%.1f dB, quiet %d, loud %d\n", name, low, high, renders, rolledLow, rolledHigh, quiet, hot);
+}
+
+int main (int argc, char** argv)
+{
+    const std::string which = argc > 1 ? argv[1] : "";
+    if (which == "deadfall") machine<dfl::Dsp> ("Deadfall", dfl::kParams, dfl::kNumParams, dfl::presets(), dfl::showOff, dfl::roll,
+        [] (const std::vector<float>& v, int) { dfl::render::Job j; j.params = v; j.maxSec = 1.5; return dfl::render::take (j, 0); }, true);
+    if (which == "caltrop") machine<clt::Dsp> ("Caltrop", clt::kParams, clt::kNumParams, clt::presets(), clt::showOff, clt::roll,
+        [] (const std::vector<float>& v, int i) { clt::render::Job j; j.params = v; j.maxSec = 1.0; (void) i; j.pad = 2; auto a = clt::render::take (j, 0); if (measure (a).db < -60.0) { j.pad = 0; a = clt::render::take (j, 0); } return a; }, false);
+    if (which == "springald") machine<spr::Dsp> ("Springald", spr::kParams, spr::kNumParams, spr::presets(), spr::showOff, spr::roll,
+        [] (const std::vector<float>& v, int) { spr::render::Job j; j.params = v; j.maxSec = 1.5; return spr::render::take (j, 0); }, true);
+    if (which == "testudo") machine<tst::Dsp> ("Testudo", tst::kParams, tst::kNumParams, tst::presets(), tst::showOff, tst::roll,
+        [] (const std::vector<float>& v, int i) { tst::render::Job j; j.params = v; j.maxSec = 1.5; j.shield = i % tst::kShields; return tst::render::take (j, 0); }, false);
+    if (which == "palisade") machine<pal::Dsp> ("Palisade", pal::kParams, pal::kNumParams, pal::presets(), pal::showOff, pal::roll,
+        [] (const std::vector<float>& v, int i) { pal::render::Job j; j.params = v; j.maxSec = 1.5; j.stake = i % pal::kStakes; return pal::render::take (j, 0); }, false);
+    std::printf ("%d failed\n", failures); return failures > 0 ? 1 : 0;
+}

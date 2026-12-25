@@ -24,7 +24,13 @@ session, sets), `SkMusterUI.h` (the button and the panel), hooks in `SkProcessor
 - Reactions to **MIDI** are heard of in the same block or the next: up to a block late. A machine that plays a key of its own within 30 ms is not stopped.
 - Chance is worked out from the place in the song and how often the host has looped since playback began.
 
-- The shared table is `table-2.bin` since Palisade (eight rows). Versions before Deadfall 0.5.1, Caltrop, Springald and Testudo 0.4.1 use the old one and are not seen.
+- The shared table is `table-3.bin` (the lock and the order line). Versions before Deadfall 0.8.0, Caltrop, Springald and Testudo 0.6.0 and Palisade 0.3.0 use another one and are not seen: update all five together.
+
+## The dice
+`SkRoll.h` holds what all agree on (from one seed: key, scale, rhythm style, length, swing) and the common ways to lay steps and move controls; each
+machine's `XxxRoll.h` holds its lots (also what Cast lots draws) and its `roll()`, reached through `Traits::rollDice`, so it works with the windows
+closed. Orders `oRoll` and `oBack`; a locked or unticked machine forgets its Undo. Never rolled: Volume, Width, output settings. Caltrop's rows 2 and 3 keep
+their sounds. Undo is one step and lives while the plugin is loaded. Test: `tests/roll_test.cpp` (one machine at a time).
 
 ## Tests
 `Common/Source/SummonerKit/tests/muster_test.cpp` (parts start, slots, reactions, blocks, table: a make-believe host with any order, block size and delay),
@@ -32,4 +38,4 @@ session, sets), `SkMusterUI.h` (the button and the panel), hooks in `SkProcessor
 instances, saves a set, changes them and opens it again. All of it on Linux with synthetic timing.
 
 ## Ideas for later
-Cast lots for all ticked machines at once; Caltrop striking your own sample; other plugins at the table (Cabal has a step pattern of its own).
+Caltrop striking your own sample; other plugins at the table (Cabal has a step pattern of its own).

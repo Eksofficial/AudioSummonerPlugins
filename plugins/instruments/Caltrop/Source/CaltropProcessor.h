@@ -2,6 +2,7 @@
 
 #include "SkProcessor.h"
 #include "CaltropDsp.h"
+#include "CaltropRoll.h"
 
 struct CaltropTraits
 {
@@ -12,6 +13,7 @@ struct CaltropTraits
     static constexpr bool kLink = true;            // Summoner Link: Puppeteer can move any control
     static constexpr int kMuster = sk::muster::kHats;   // plays together with the other machines (SkMuster.h)
     static constexpr int kMusterShared[4] = { clt::pVolume, clt::pDrive, clt::pYard, clt::pWidth };
+    static void rollDice (const sk::roll::Choice& c, float* v, sk::steps::Pattern& p) { clt::roll (c, v, p); }   // the Muster's dice
     static constexpr int kNumParams = clt::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;

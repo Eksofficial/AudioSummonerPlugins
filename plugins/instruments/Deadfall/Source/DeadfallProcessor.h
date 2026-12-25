@@ -2,6 +2,7 @@
 
 #include "SkProcessor.h"
 #include "DeadfallDsp.h"
+#include "DeadfallRoll.h"
 
 struct DeadfallTraits
 {
@@ -12,6 +13,7 @@ struct DeadfallTraits
     static constexpr bool kLink = true;            // Summoner Link: Puppeteer can move any control
     static constexpr int kMuster = sk::muster::kKick;   // plays together with the other machines (SkMuster.h)
     static constexpr int kMusterShared[4] = { dfl::pVolume, dfl::pDrive, dfl::pYard, dfl::pWidth };
+    static void rollDice (const sk::roll::Choice& c, float* v, sk::steps::Pattern& p) { dfl::roll (c, v, p); }   // the Muster's dice
     static constexpr int kNumParams = dfl::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;

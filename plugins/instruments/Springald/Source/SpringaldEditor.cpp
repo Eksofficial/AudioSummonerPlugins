@@ -768,13 +768,8 @@ void SpringaldEditor::relabel()
 
 void SpringaldEditor::castLots()
 {
-    auto& r = juce::Random::getSystemRandom(); auto R = [&r] { return r.nextFloat(); }; auto chance = [&R] (float p) { return R() < p; };
-    const int g = r.nextInt (3), kinds[4] = { sinew, skein, throat, glass }, envs[4] = { toSpot, toBright, toDraw, toTwist };                                               // bass, chords, plucks
-    const float v[][2] = {
-        { pString, (float) (chance (0.5f) ? sCircuits + r.nextInt (sOwn - sCircuits) : g == 1 ? kinds[r.nextInt (4)] : r.nextInt (6)) }, { pChord, g == 1 ? 3.0f + (float) r.nextInt (7) : chance (0.3f) ? 1.0f + (float) r.nextInt (2) : 0.0f }, { pAttack, 0.0f }, { pEnvTo2, 0.0f }, { pEnvTo, chance (0.35f) ? (float) envs[r.nextInt (4)] : 0.0f }, { pEnvAmt, 20.0f + 50.0f * R() }, { pEnvRise, chance (0.3f) ? 250.0f * R() : 0.0f }, { pEnvFall, 100.0f + 900.0f * R() }, { pLands, chance (0.5f) ? 0.0f : 1.0f + (float) r.nextInt (4) }, { pFilter, chance (0.15f) ? 1.0f : 0.0f },
-        { pDraw, 30.0f + 60.0f * R() }, { pSpot, 100.0f * R() }, { pBuzz, chance (0.4f) ? 80.0f * R() : 0.0f }, { pTwist, chance (0.3f) ? 60.0f * R() : 0.0f }, { pRange, 25.0f + 45.0f * R() }, { pBright, 38.0f + 42.0f * R() }, { pBite, 85.0f * R() * R() }, { pSwoop, 20.0f + 50.0f * R() }, { pDrive, 50.0f * R() },
-        { pYard, chance (0.5f) ? 40.0f * R() : 0.0f }, { pDrift, 10.0f + 50.0f * R() }, { pLow, g ? 0.0f : 45.0f * R() }, { pWidth, 70.0f }, { pGlide, chance (0.15f) && g != 1 ? 25.0f : 0.0f } };
-    for (const auto& q : v) typed.setParamFromUi ((int) q[0], q[1]);
+    sk::roll::Rng r ((std::uint64_t) juce::Random::getSystemRandom().nextInt64()); sk::roll::Lots v; spr::lots (r, v);
+    for (const auto& q : v) typed.setParamFromUi (q.first, q.second);
     relabel(); stage.again();
 }
 

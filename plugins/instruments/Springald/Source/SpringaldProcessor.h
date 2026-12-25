@@ -2,6 +2,7 @@
 
 #include "SkProcessor.h"
 #include "SpringaldDsp.h"
+#include "SpringaldRoll.h"
 
 struct SpringaldTraits
 {
@@ -12,6 +13,7 @@ struct SpringaldTraits
     static constexpr bool kLink = true;            // Summoner Link: Puppeteer can move any control
     static constexpr int kMuster = sk::muster::kBolt;   // plays together with the other machines (SkMuster.h)
     static constexpr int kMusterShared[4] = { spr::pVolume, spr::pDrive, spr::pYard, spr::pWidth };
+    static void rollDice (const sk::roll::Choice& c, float* v, sk::steps::Pattern& p) { spr::roll (c, v, p); }   // the Muster's dice
     static constexpr int kNumParams = spr::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;

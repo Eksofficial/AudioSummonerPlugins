@@ -188,6 +188,11 @@ namespace sk
         virtual bool linkOn() const { return false; }
         // the live room link (opt-in: Traits kRoomLink = true with static roomRead / roomApply; Atlas): null when the plugin has none
         virtual sk::roomlink::Side* roomLink() { return nullptr; }
+        // the dice (opt-in: Traits::rollDice, SkRoll.h): roll this machine, and put back what it was before the last roll
+        virtual void rollOwn (const sk::roll::Choice&) {}
+        virtual void rollUndo() {}
+        virtual void rollForget() {}
+        virtual bool rollCanUndo() const { return false; }
         virtual sk::muster::Host* muster() { return nullptr; }         // the Muster (opt-in: Traits kMuster): null when the plugin has none
 
         int   getEnvFrameCount() const { return envCount.load (std::memory_order_acquire); }
@@ -373,6 +378,8 @@ namespace sk
     // The Muster (opt-in: Traits kMuster, a kind of machine; see SkMuster.h): plugins with a step pattern that play together
     template <class X, class = void> struct HasMuster : std::false_type {};
     template <class X> struct HasMuster<X, std::void_t<decltype (X::kMuster)>> : std::true_type {};
+    template <class X, class = void> struct HasDice : std::false_type {};
+    template <class X> struct HasDice<X, std::void_t<decltype (&X::rollDice)>> : std::true_type {};
     template <class X, class = void> struct HasStepLead : std::false_type {};
     template <class X> struct HasStepLead<X, std::void_t<decltype (double (std::declval<const X&>().stepLead()))>> : std::true_type {};
     template <class X, class = void> struct HasNudge : std::false_type {};
@@ -457,6 +464,17 @@ namespace sk
                 linkSide = std::make_unique<sk::link::LinkSide> (*this, apvts, T::name(), T::params(), N, sigNames, nSig);
             }
             if constexpr (HasMuster<T>::value) musterSide = std::make_unique<sk::muster::Host> (*this, apvts, dsp.pattern(), T::kMuster, T::params(), T::kMusterShared);
+            if constexpr (HasMuster<T>::value && HasDice<T>::value)
+                musterSide->other = [this] (int what, int a, float x)
+                {
+                    auto* m = musterSide->side.self(); if (m == nullptr) return;
+                    if (what == sk::muster::oBack) rollUndo();
+                    else if (what == sk::muster::oRoll)
+                    {
+                        const int code = juce::roundToInt (x);
+                        if (m->in.load() != 0 && m->lock.load() == 0) rollOwn ({ code % 16, code / 16, (std::uint32_t) a }); else rollForget();
+                    }
+                };
             if constexpr (HasRoomLink<T>::value)
                 roomSide = std::make_unique<sk::roomlink::Side> (apvts.state, [this] (sk::room::RoomData& r) { T::roomRead (*this, r); },
                                                                  [this] (const sk::room::RoomData& r) { T::roomApply (*this, r); }, roomLinkFileId<T>(), roomLinkDefaultOn<T>());
@@ -1032,6 +1050,28 @@ namespace sk
         int numParams() const override { return N; }
         float getParam (int index) const override { return raw[(size_t) index]->load(); }
 
+        void rollOwn (const sk::roll::Choice& choice) override
+        {
+            if constexpr (HasDice<T>::value)
+            {
+                std::vector<float> v ((size_t) N); for (int i = 0; i < N; ++i) v[(size_t) i] = getParam (i);
+                rollValues = v; rollSteps = dsp.pattern().save(); rolled = true;
+                T::rollDice (choice, v.data(), dsp.pattern());
+                for (int i = 0; i < N; ++i) if (v[(size_t) i] != rollValues[(size_t) i]) setParamFromUi (i, v[(size_t) i]);
+            }
+        }
+        void rollUndo() override
+        {
+            if constexpr (HasDice<T>::value)
+            {
+                if (! rolled) return;
+                rolled = false; dsp.pattern().load (rollSteps);
+                for (int i = 0; i < N; ++i) if (getParam (i) != rollValues[(size_t) i]) setParamFromUi (i, rollValues[(size_t) i]);
+            }
+        }
+        void rollForget() override { rolled = false; }
+        bool rollCanUndo() const override { return rolled; }
+
         void setParamFromUi (int index, float plain) override
         {
             if (auto* p = apvts.getParameter (info (index).id))
@@ -1368,6 +1408,7 @@ namespace sk
         sk::lic::Nag nag;
         // Summoner Link (only made with Traits kLink; declared after apvts, so it goes first)
         std::unique_ptr<sk::link::LinkSide> linkSide;
+        std::vector<float> rollValues; std::string rollSteps; bool rolled = false;   // (what was there before the last roll)
         std::unique_ptr<sk::muster::Host> musterSide;   // (only made with Traits kMuster)
         std::unique_ptr<sk::roomlink::Side> roomSide;   // (only made with Traits kRoomLink)
         float linkLvlIn = 0.0f, linkLvlOut = 0.0f;
