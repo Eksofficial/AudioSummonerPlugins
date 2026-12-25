@@ -122,7 +122,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Forsaken | 0.1.1 |
 | | | Deadfall | 0.7.0 |
 | | | Caltrop | 0.5.3 |
-| | | Springald | 0.4.2 |
+| | | Springald | 0.5.0 |
 | | | Testudo | 0.4.2 |
 | | | Palisade | 0.1.1 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
@@ -135,6 +135,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Springald 0.5.0 (2026-12-25): pictures, two pages of dials
+- What the bow is strung with opens as a picture panel. Spot is named for the string (Pluck, Vowel, Sync and so on). Two pages of ten dials; Filter, Glide and the envelope's second target sit on a line under the machine. The gear keeps output, takes and random amounts.
+- Dials that do nothing as things stand are greyed. The sound, presets and parameters are unchanged.
 
 ### Deadfall 0.7.0 (2026-12-25): pictures, two pages of dials
 - What hangs and what lies below open as picture panels. Two pages of ten dials, Sound and Detail; Voices, Glide, the landing time and catching sit on a line under the machine. The gear keeps output, takes, the view and random amounts.

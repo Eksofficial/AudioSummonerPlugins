@@ -644,7 +644,7 @@ DeadfallEditor::DeadfallEditor (DeadfallProcessor& p)
     over->onPick = [this] { if (typed.getParam (pFloor) < 30.0f && typed.getParam (pLetGo) < 0.5f) typed.setParamFromUi (pFloor, 74.0f); relabel(); stage.strikeAndLeave(); };
     growl->onPick = [this] { if (typed.getParam (pGrowl) < 30.0f) typed.setParamFromUi (pGrowl, 70.0f); relabel(); stage.strikeAndLeave(); };
     auto bar = [this] (std::unique_ptr<sk::rite::Bar>& q, int i, const char* title) { q = std::make_unique<sk::rite::Bar> (typed, i, title); q->setTooltip (dfl::help (i)); addAndMakeVisible (*q); q->onRelease = [this] { stage.strikeAndLeave(); }; };
-    pick (voices, pVoices, "Voices"); pick (lands, pFallSync, ""); lands->show = [] (int i) { return i == 0 ? juce::String ("Lands free") : "Lands " + juce::String (kFallNames[i]); };
+    pick (voices, pVoices, ""); voices->show = [] (int i) { return juce::String (i == 0 ? "One voice" : "Four voices"); }; pick (lands, pFallSync, ""); lands->show = [] (int i) { return i == 0 ? juce::String ("Lands free") : "Lands " + juce::String (kFallNames[i]); };
     caught = std::make_unique<sk::rite::Pick> (typed, "", juce::StringArray { "Left moving", "Caught first" }, [this] { return typed.getParam (pCatch) > 0.5f ? 1 : 0; }, [this] (int i) { typed.setParamFromUi (pCatch, (float) i); });
     caught->setTooltip (dfl::help (pCatch)); addAndMakeVisible (*caught); caught->onPick = [this] { relabel(); stage.strikeAndLeave(); };
     hangPictures = std::make_unique<sk::rite::Sources> ("What hangs", hangSources(), drawHang, [this] { return juce::roundToInt (typed.getParam (pHang)); }, [this] (int i) { hang->choose (i); });
