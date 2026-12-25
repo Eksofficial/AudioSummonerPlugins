@@ -121,8 +121,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
 | | | Deadfall | 0.9.0 |
-| | | Caltrop | 0.7.0 |
-| | | Springald | 0.7.0 |
+| | | Caltrop | 0.7.1 |
+| | | Springald | 0.7.1 |
 | | | Testudo | 0.7.0 |
 | | | Palisade | 0.4.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
@@ -135,6 +135,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Caltrop 0.7.1, Springald 0.7.1 (2026-12-25): a constant in the source pictures written the way the Windows compiler needs it
 
 ### Deadfall 0.9.0, Caltrop 0.7.0, Springald 0.7.0, Testudo 0.7.0, Palisade 0.4.0 (2026-12-25): songs and the order line
 - Muster, Songs: sixteen songs, each with a preset and four patterns for every machine, one key, a suggested tempo (shown only: set your project to it) and an order. Machines that are not open are named. Undo takes a song back.

@@ -44,22 +44,22 @@ namespace spr
             juce::Path p; for (int k = 0; k <= 64; ++k) { const float u = (float) k / 64.0f, x = c.x + (from + (to - from) * u) * s, y = c.y + f (u) * s; if (k == 0) p.startNewSubPath (x, y); else p.lineTo (x, y); }
             g.setColour (col); g.strokePath (p, pen);
         };
-        constexpr float tau = juce::MathConstants<float>::twoPi;
+        static constexpr float tau = juce::MathConstants<float>::twoPi;
         auto saw = [] (float u) { return u - std::floor (u); };
         auto posts = [&] { for (float x : { -17.0f, 17.0f }) line (ink, x, x + 0.01f, [] (float u) { return -9.0f + 18.0f * u; }); };
         switch (i)
         {
             case 0:  posts(); line (accent, -17, 17, [] (float u) { return 12.0f * (u < 0.3f ? u / 0.3f : (1.0f - u) / 0.7f); }); break;
-            case 1:  posts(); line (accent, -17, 17, [tau] (float u) { return 7.0f * std::sin (tau * 1.5f * u) * std::sin (3.14159f * u); }); line (ink, -17, 17, [] (float) { return 0.0f; }); break;
+            case 1:  posts(); line (accent, -17, 17, [] (float u) { return 7.0f * std::sin (tau * 1.5f * u) * std::sin (3.14159f * u); }); line (ink, -17, 17, [] (float) { return 0.0f; }); break;
             case 2:  line (accent, -18, 18, [saw] (float u) { return 11.0f - 22.0f * saw (u * 2.999f); }); break;
-            case 3:  line (accent, -18, 18, [tau] (float u) { return 12.0f * std::sin (tau * 2.0f * u + 2.2f * std::sin (tau * 3.0f * u)); }); break;
-            case 4:  { juce::Path p; p.addEllipse (c.x - 16.0f * s, c.y - 11.0f * s, 32.0f * s, 22.0f * s); g.setColour (ink); g.strokePath (p, pen); line (accent, -10, 10, [tau] (float u) { return 4.0f * std::sin (tau * 2.0f * u); }); break; }
+            case 3:  line (accent, -18, 18, [] (float u) { return 12.0f * std::sin (tau * 2.0f * u + 2.2f * std::sin (tau * 3.0f * u)); }); break;
+            case 4:  { juce::Path p; p.addEllipse (c.x - 16.0f * s, c.y - 11.0f * s, 32.0f * s, 22.0f * s); g.setColour (ink); g.strokePath (p, pen); line (accent, -10, 10, [] (float u) { return 4.0f * std::sin (tau * 2.0f * u); }); break; }
             case 5:  for (int k = 0; k < 4; ++k) { const float x = -13.0f + 9.0f * (float) k, h = 17.0f - 3.0f * (float) k; line (k % 2 ? ink : accent, x, x + 0.01f, [h] (float u) { return -h + 2.0f * h * u; }); } break;
             case 6:  for (int k = 0; k < 3; ++k) line (k == 1 ? accent : ink.withMultipliedAlpha (0.7f), -18, 18, [saw, k] (float u) { return (float) (k - 1) * 5.0f + 8.0f - 16.0f * saw (u * (1.8f + 0.25f * (float) k)); }); break;
             case 7:  line (ink, -18, 18, [saw] (float u) { return 11.0f - 22.0f * saw (saw (u * 2.0f) * 2.6f); }); for (float x : { -18.0f, 0.0f, 18.0f }) line (accent, x, x + 0.01f, [] (float u) { return 13.0f + 5.0f * u; }); break;
-            case 8:  { juce::Path p; p.addCentredArc (c.x, c.y - 4.0f * s, 11.0f * s, 11.0f * s, 0.0f, -2.4f, 2.4f, true); g.setColour (accent); g.strokePath (p, pen); line (ink, -16, 16, [tau] (float u) { return 10.0f + 5.0f * std::sin (tau * 2.0f * u); }); break; }
-            case 9:  for (int k = 0; k < 3; ++k) line (k == 2 ? accent : ink, -17, 17, [tau, k] (float u) { return (float) (k - 1) * 12.0f + 4.0f * std::sin (tau * (float) (k + 1) * u); }); break;
-            case 10: line (ink, -18, 18, [tau] (float u) { return 14.0f * std::exp (-2.0f * u) * std::sin (tau * 3.0f * u); }); line (accent, -18, 18, [tau] (float u) { return 8.0f * std::exp (-1.2f * u) * std::sin (tau * 8.3f * u); }); break;
+            case 8:  { juce::Path p; p.addCentredArc (c.x, c.y - 4.0f * s, 11.0f * s, 11.0f * s, 0.0f, -2.4f, 2.4f, true); g.setColour (accent); g.strokePath (p, pen); line (ink, -16, 16, [] (float u) { return 10.0f + 5.0f * std::sin (tau * 2.0f * u); }); break; }
+            case 9:  for (int k = 0; k < 3; ++k) line (k == 2 ? accent : ink, -17, 17, [k] (float u) { return (float) (k - 1) * 12.0f + 4.0f * std::sin (tau * (float) (k + 1) * u); }); break;
+            case 10: line (ink, -18, 18, [] (float u) { return 14.0f * std::exp (-2.0f * u) * std::sin (tau * 3.0f * u); }); line (accent, -18, 18, [] (float u) { return 8.0f * std::exp (-1.2f * u) * std::sin (tau * 8.3f * u); }); break;
             default:
                 if (i < sOwn)
                 {   // the table's own wave, a little way along it
@@ -69,7 +69,7 @@ namespace spr
                 else
                 {   // a sheet with a wave on it
                     juce::Path p; p.startNewSubPath (c.x - 12 * s, c.y - 17 * s); p.lineTo (c.x + 5 * s, c.y - 17 * s); p.lineTo (c.x + 12 * s, c.y - 10 * s); p.lineTo (c.x + 12 * s, c.y + 17 * s); p.lineTo (c.x - 12 * s, c.y + 17 * s); p.closeSubPath();
-                    g.setColour (ink); g.strokePath (p, pen); line (accent, -8, 8, [tau] (float u) { return 3.0f + 6.0f * std::sin (tau * u); });
+                    g.setColour (ink); g.strokePath (p, pen); line (accent, -8, 8, [] (float u) { return 3.0f + 6.0f * std::sin (tau * u); });
                 }
                 break;
         }
