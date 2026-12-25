@@ -219,7 +219,7 @@ layer Beat: Idol, Shape 1 1.4, Level 1 100, Drift 20, octave -4, semitone 11, mu
 layer Beat two: Idol, Shape 1 1.2, Level 1 100, Drift 20, octave -3, semitone 2, mute, amp 0.05 1 100 0.3
 layer Paper: Strings / Plucked / Nylon, Place 4, Force 40, Decay 0.12, Damping 100, Stiffness 90, Body mix 60, velocity 100, mix -4, level 1.4, octave 1, amp 0.001 1 100 0.1, to effects
 layer Legs: Idol, Shape 1 3, Level 1 100, amp 0 0.09 0 0.01, loop, mute, key follow 0
-layer Box: Iron / Plate / Wood / Hand / Rings on, Hardness 25, Decay 0.18, Damping 55, Size -4, velocity 100, mix -6, level -0.3, amp 0.001 1 100 0.2, to effects
+layer Box: Iron / Plate / Wood / Hand / Rings on, Hardness 25, Decay 0.18, Damping 55, Size -4, velocity 100, mix -6, level 2.0, drive 8, amp 0.001 1 100 0.2, to effects
 tie Beat > Wings ring 100, bias 0
 tie Beat two > Wings two ring 100, bias 0
 tie Legs > Paper strike 55, own 0, threshold -40, hold 20, before 6
@@ -245,7 +245,7 @@ hold 8
 set Drift 12, Analog 21, Voice spread 25
 fx Drive: Transformer, amount 3.0, bias 31
 macro Panic: Beat.octave to -3, Beat two.octave to -2, Legs.decay to 0.03
-macro Box: Box.level by 22, Box.Decay to 0.6, Paper.level by 4
+macro Box: Box.level by 4, Box.drive to 20, Box.Decay to 0.6, Box.Damping to 25, Paper.level by 4, f1.level to -7
 macro Legs: Paper.level by 18, Paper.Decay to 0.25, Wings.level by -6, Wings two.level by -6
 macro Large ones: Beat.semitone to -5, f1.cutoff to 420, Beat two.octave to -4, Shade.level by 8, Bass to 55
 macro Foil: Wings.Colour to 3, f1.cutoff to 4500, Paper.Damping to 20
@@ -412,12 +412,12 @@ route velocity > f1.cutoff 20
 R"(Boiling Lead
 Heavy bubbles rise, swell and burst, each one too slow. Try Size and Boil.
 liquid, bubbles, heavy, metal, viscous
-main -3.8
+main -3.2
 layer Big: Idol, velocity 100, Shape 1 0.2, Level 1 100, Noise 3, Drift 9, mix 0, level -1.9, octave -1, amp 0.09 0.33 0 0.1, loop, curve -30, pan -30, drive 5, to f1
 layer Mid: Idol, velocity 100, Shape 1 0.1, Level 1 100, Drift 9, mix -2, level 2.0, amp 0.05 0.21 0 0.08, loop, curve -30, delay 0.12, pan 40, drive 5, to f1
 layer Spit: Legion / Droplets, Scatter 70, Density 55, Chord 0, mix -7, level -3.2, octave 1, amp 0.5 1 100 0.5, to effects
-layer Pot: Iron / Drum / Steel / Mallet / Rings on, Hardness 25, Decay 1, Damping 45, Size -14, velocity 100, mix -3, level 1.0, octave -1, amp 0.3 1 100 1.2, to f2
-layer Fume: Idol, Level 1 0, Noise 100, Colour 0.7, Drift 9, mix -4, level -3.3, amp 1 1 100 1.5, to f2
+layer Pot: Iron / Drum / Steel / Mallet / Rings on, Hardness 25, Decay 1, Damping 45, Size -14, velocity 100, mix -3, level 2.0, drive 8, octave -1, amp 0.3 1 100 1.2, to f2
+layer Fume: Idol, Level 1 0, Noise 100, Colour 0.7, Drift 9, mix -4, level -6.0, amp 1 1 100 1.5, to f2
 tie Big > Pot excite 90, own 0, after 18
 tie Mid > Pot excite 60, own 0, after 12
 tie Mid > Fume ring 60, bias 45, release 120
@@ -450,7 +450,7 @@ fx Drive: Tube, amount 3.6
 fx EQ: High shelf 11166 -4.0 0.7
 macro Size: Big.octave to -2, Mid.octave to -1, Pot.Size to -24, Gulp.level by 5, Bass to 70
 macro Boil: Big.decay to 0.1, Mid.decay to 0.06, Spit.Density to 95, Spit.level by 8, Big.octave to 0
-macro Pot: Pot.level by 20, Pot.Decay to 5, Big.level by -10, Mid.level by -10, Gulp.level by -10
+macro Pot: Pot.level by 4, Pot.drive to 18, Pot.Decay to 5, Pot.Damping to 15, f1.level to -12, Fume.level by -14, Gulp.level by -8
 macro Spit: Spit.level by 14
 macro Fumes: Fume.level by 7, f2.cutoff to 2200
 macro Mercury: Big.octave to 1, Mid.octave to 1, f1.reso to 60
@@ -474,7 +474,7 @@ layer More stems: Legion / Water rods, velocity 100, Water 50, Bow 34, Rods 85, 
 layer Thorns: Legion / Water rods, Water 20, Bow 62, Rods 70, mix -9, level -9.4, octave 1, semitone -1, delay 1.1, amp 0.3 1.3 0 0.5, loop, to f1
 layer Fingers: Idol, Shape 1 2.3, Level 1 70, Noise 60, Colour 1.1, Drift 6, mix -8, level -5.2, octave -1, amp 0.03 0.21 0 0.06, loop, to f2, pan -15
 layer Soil: Idol, velocity 90, Shape 1 1.4, Level 1 75, Tune 1 -0.09, Shape 2 1.1, Level 2 70, Tune 2 0.1, Drift 8, mix -4, level -4.1, octave -2, drive 9, amp 1 1 100 2.5, to f2
-layer Twig: Iron / Bar / Bone / Stick / Rings on, Hardness 85, Contact 0.3, Decay 0.12, Damping 50, mix -6, level -0.0, octave 1, amp 0.001 1 100 0.3, to effects, pan 50
+layer Twig: Iron / Bar / Bone / Stick / Rings on, Hardness 85, Contact 0.3, Decay 0.12, Damping 50, mix -6, level 2.0, drive 12, octave 1, amp 0.001 1 100 0.3, to effects, pan 50
 tie Fingers > Stems excite 100, own 10
 tie Fingers > Twig strike 70, own 0, threshold -44, hold 90
 tie Soil > More stems ring 70, bias 25
@@ -507,9 +507,9 @@ macro Squeal: Thorns.level by 11, Thorns.Bow to 100
 macro Tighten: Stems.fine to 60, More stems.fine to -60, Stems.Bow to 70
 macro Soil: Soil.level by 8, Soil.drive to 18, f2.cutoff to 1800, Bass to 55
 macro Watered: Stems.Water to 100, More stems.Water to 100
-macro Twigs: Twig.level by 14, Twig.Decay to 0.6, Twig.octave to 0, Soil.level by -5
+macro Twigs: Twig.level by 4, Twig.drive to 24, Twig.Decay to 0.8, Twig.Damping to 15, Twig.octave to 0, Soil.level by -10, f1.level to -8
 macro Asleep: Stems.Bow to 15, More stems.Bow to 15, Thorns.level by -30, Fingers.level by -20, Twig.level by -20, f1.cutoff to 700
-macro Greenhouse: Reverb.mix to 58, Reverb.decay to 7
+macro Greenhouse: Reverb.mix to 70, Reverb.decay to 8
 layer Taproot: Idol, Shape 1 0, Level 1 100, Shape 2 1, Level 2 30, Tune 2 0.07, Drift 10, octave -3, mix -18, level -16.3, amp 1.5 1 100 2.5, to direct
 lfo 3: Sine, rate 0.043, phase 300
 route lfo 3 > Taproot.level 12, both
@@ -571,13 +571,13 @@ set Bass 18, Length 2, Drop 8, Epic 20, Scale 4
 R"(Beetle Engine
 A nest that has learned to hum like a transformer. Try Legs and Hum.
 insects, machine, buzz, pulse, sci-fi
-main 1.6
-layer Hum: Idol, velocity 100, Shape 1 2.6, Level 1 70, Width 1 30, Shape 2 2, Level 2 70, Tune 2 0.21, Sub 30, Drift 4, mix -2, level -0.8, octave -2, drive 9, amp 0.8 1 100 0.9, to f1
-layer Shells: Iron / Bar / Bone / Stick / Rings on, velocity 100, Hardness 75, Contact 0.4, Decay 0.07, Damping 40, mix -1, level 2.0, octave 1, amp 0.001 1 100 0.08, to f2
+main 5.5
+layer Hum: Idol, velocity 100, Shape 1 2.6, Level 1 70, Width 1 30, Shape 2 2, Level 2 70, Tune 2 0.21, Sub 30, Drift 4, mix -2, level -5.8, octave -2, drive 9, amp 0.8 1 100 0.9, to f1
+layer Shells: Iron / Bar / Bone / Stick / Rings on, velocity 100, Hardness 75, Contact 0.4, Decay 0.07, Damping 40, mix -1, level 0.5, drive 14, octave 1, amp 0.001 1 100 0.08, to f2
 layer Legs: Idol, Shape 1 3, Level 1 100, amp 0 0.055 0 0.01, loop, mute, key follow 0
-layer Wing case: Idol, Shape 1 2.8, Level 1 70, Width 1 12, Noise 45, Colour 1.4, Drift 4, velocity 100, mix -4, level -1.7, octave 1, amp 0.5 1 100 0.5, to f2, pan 35
+layer Wing case: Idol, Shape 1 2.8, Level 1 70, Width 1 12, Noise 45, Colour 1.4, Drift 4, velocity 100, mix -4, level -6.7, octave 1, amp 0.5 1 100 0.5, to f2, pan 35
 layer Gate: Idol, Shape 1 2.4, Level 1 100, octave -4, semitone -2, mute, amp 0.1 1 100 0.5
-layer Queen: Breath / Reed / Slurred, Pressure 4, Growl 60, Bell 40, velocity 100, mix -6, level -4.0, octave -1, amp 1.6 1 100 1.2, to f1, pan -30
+layer Queen: Breath / Reed / Slurred, Pressure 4, Growl 60, Bell 40, velocity 100, mix -6, level -9.0, octave -1, amp 1.6 1 100 1.2, to f1, pan -30
 tie Legs > Shells strike 60, own 0, threshold -40, hold 14, before 6
 tie Gate > Wing case ring 90, bias 5
 tie Hum > Queen vocode 65, bands 20
@@ -603,25 +603,25 @@ route lfo 3 > Hum.fine 20, both
 filter 1: Growl, cutoff 600, reso 30, mix 60, drive 7
 filter 2: Phaser 4, cutoff 1500, reso 50, mix 60, drive 4
 set filter routing Parallel
-fx Compressor: threshold -24, ratio 2.5, attack 8, release 90, makeup 4
+fx Compressor: threshold -26, ratio 1.8, attack 8, release 90, makeup 4
 fx Reverb: Room, size 11, decay 0.5, mix 14
 hold 8
 set Drift 20, Analog 24, Voice spread 12
 fx Drive: Transformer, amount 4.8, bias 20
 fx EQ: High shelf 11166 -3.6 0.7
-macro Legs: Shells.level by 7, Legs.decay to 0.028
+macro Legs: Shells.level by 5, Shells.drive to 24, Legs.decay to 0.028, f1.level to -9, Wing case.level by -10
 macro Hum: Hum.level by 6, Hum.Tune 2 to 0.6, Belly.level by 5, Bass to 60
 macro Wings: Wing case.level by 10, Gate.octave to -3
-macro Queen: Queen.level by 12
+macro Queen: Queen.level by 12, Hum>Queen.amount to 20, Queen.Growl to 90, Hum.level by -9, Wing case.level by -10, Belly.level by -6
 macro Larvae: Shells.Damping to 100, Shells.octave to 0, Wing case.level by -14, f1.cutoff to 260
-macro Current: f1.drive to 22, f2.reso to 85, f1.level to -5
+macro Current: f1.drive to 24, f1.mix to 100, f1.reso to 65, f2.reso to 85, lfo 3.rate to 11, Hum.Shape 1 to 3, f1.level to -3
 macro Dormant: Legs.level by -50, Wing case.level by -20
 macro Warehouse: Reverb.mix to 60, Reverb.size to 60, Reverb.decay to 4
-layer Belly: Idol, Shape 1 0, Level 1 100, Shape 2 2, Level 2 30, Tune 2 0.1, Drift 8, octave -3, mix -17, level -19.5, amp 0.6 1 100 1, to direct
+layer Belly: Idol, Shape 1 0, Level 1 100, Shape 2 2, Level 2 30, Tune 2 0.1, Drift 8, octave -3, mix -17, level -23.0, amp 0.6 1 100 1, to direct
 route random 1 > Belly.level 10, both
 route random 2 > Legs.decay 2.5, both
-set Bass 18, Length 1.4, Drop 14, Punch 70, Epic 20, Scale 2.5
-route velocity > f1.cutoff 20
+set Bass 12, Length 1.4, Drop 14, Punch 70, Epic 20, Scale 2.5
+route velocity > f1.cutoff 28
 )",
     };
 }
