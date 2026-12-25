@@ -644,7 +644,7 @@ CaltropEditor::CaltropEditor (CaltropProcessor& p)
     hex->onPick = [this] { if (val (pHexKind) > 0.5f && val (pHex) < 1.0f) setVal (pHex, 45.0f); relabel(); stage.strikeAndLeave(); };
     auto bar = [this] (std::unique_ptr<sk::rite::Bar>& q, int i, const char* title) { q = std::make_unique<sk::rite::Bar> (typed, i, title); q->setTooltip (clt::help (i)); addAndMakeVisible (*q); q->onRelease = [this] { stage.strikeAndLeave(); }; };
     pick (rate, pRate, "Speed"); bar (vary, pVary, "Vary"); bar (volume, pVolume, "Level"); addAndMakeVisible (tabs);
-    cast = button ("Cast lots", [this] { castLots(); }); cast->setTooltip ("A new machine: what is struck, what lies on it, the roll and the knobs, drawn by lot and kept musical. Undo brings the last one back.");
+    cast = button ("Cast lots", [this] { castLots(); }); cast->setTooltip ("A new machine: what is struck, what lies on it, the roll and the knobs, drawn by lot and kept musical. Undo brings the last one back; on row 2 or 3, right-click its tab.");
     for (int i : { pUnder, pThings, pRoll, pHexKind, pRate, pVary, pVolume }) claimMain (i);
 
     for (int i : { pTakes, pRow2, pRow3, pRowChannels }) setting (i);
@@ -666,12 +666,19 @@ CaltropEditor::CaltropEditor (CaltropProcessor& p)
     {   // rows 2 and 3 have a machine of their own: a preset, or this window's sound as it is now
         if (strip.pen == 0) { m.addSectionHeader ("Choose row 2 or 3 to give it another sound"); return; }
         juce::PopupMenu list; for (int i = 0; i < kNumPresets; ++i) list.addItem (101 + i, juce::String (presets()[(size_t) i].name), true, typed.engineForUi().rowPreset (strip.pen) == i);
-        m.addSubMenu ("The sound of row " + juce::String (strip.pen + 1), list); m.addItem (100, "Give it the sound of row 1");
+        m.addItem (99, "Bring back the sound from before Cast lots", before[(size_t) strip.pen].has); m.addSubMenu ("The sound of row " + juce::String (strip.pen + 1), list); m.addItem (100, "Give it the sound of row 1");
     };
     strip.onVoiceMenu = [this] (int id)
     {
         const int r = strip.pen; if (r <= 0) return;
-        if (id == 100) { float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = typed.getParam (i); typed.engineForUi().keepSound (r, v, stage.lastPad); } else typed.engineForUi().usePreset (r, id - 101);
+        if (id == 99)
+        {
+            const auto b = before[(size_t) r]; if (! b.has) return; before[(size_t) r].has = false;
+            if (b.preset >= 0) typed.engineForUi().usePreset (r, b.preset); else typed.engineForUi().keepSound (r, b.v.data(), 0);
+            if (b.key >= 0) typed.engineForUi().pattern().laneKey[r].store (b.key);
+            typed.updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+        }
+        else if (id == 100) { float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = typed.getParam (i); typed.engineForUi().keepSound (r, v, stage.lastPad); } else typed.engineForUi().usePreset (r, id - 101);
         typed.postEvent (Dsp::evRow, (float) r, 0.8f); strip.repaint();
     };
     strip.midiEdit = [this] (sk::steps::Hit& h)
@@ -826,6 +833,11 @@ void CaltropEditor::castLots()
         { pTip, 35.0f + 60.0f * R() }, { pSpot, hat ? 40.0f + 60.0f * R() : 70.0f * R() }, { pTune, std::round (16.0f * R() - 7.0f) }, { pHexKind, chance (0.25f) ? 1.0f + (float) r.nextInt (4) : 0.0f }, { pHex, 15.0f + 45.0f * R() }, { pCut, 20.0f }, { pReso, 0.0f }, { pBend, un == skin || un >= voltFirst ? 10.0f * R() : 3.0f * R() }, { pWash, 100.0f * R() }, { pRing, 15.0f + 50.0f * R() },
         { pLoose, 30.0f + 70.0f * R() }, { pGap, 20.0f + 70.0f * R() }, { pPress, 70.0f * R() }, { pSmooth, 40.0f + 30.0f * R() }, { pDrive, 45.0f * R() }, { pBody, 30.0f + 30.0f * R() }, { pRattle, 60.0f + 90.0f * R() },
         { pYard, chance (0.5f) ? 0.0f : 50.0f * R() }, { pYardTime, 0.4f + R() }, { pVary, 5.0f + 35.0f * R() }, { pVolume, hat ? -5.5f : -1.0f } };
+    if (row() > 0)
+    {
+        auto& b = before[(size_t) row()]; b.has = true; b.preset = typed.engineForUi().rowPreset (row()); b.key = typed.engineForUi().pattern().laneKey[row()].load();
+        for (int i = 0; i < kNumParams; ++i) b.v[(size_t) i] = typed.engineForUi().rowValue (row(), i);
+    }
     for (const auto& q : v) setVal ((int) q[0], q[1]);
     relabel(); if (row() == 0) stage.lastPad = hat ? 0 : 2; else padPicked (hat ? 0 : 2);
     stage.strikeAndLeave();
@@ -834,18 +846,18 @@ void CaltropEditor::castLots()
 juce::uint64 CaltropEditor::soundHash() const
 {
     juce::uint64 h = 1469598103934665603ull; auto mix = [&h] (float v) { juce::uint32 b; std::memcpy (&b, &v, 4); h = (h ^ b) * 1099511628211ull; };
-    for (int i = 0; i < kNumParams; ++i) mix (typed.getParam (i));
-    mix ((float) option ("renderTakes", 8)); mix ((float) option ("renderFormat", 0)); mix ((float) stage.lastPad); return h;
+    for (int i = 0; i < kNumParams; ++i) mix (val (i));
+    mix ((float) option ("renderTakes", 8)); mix ((float) option ("renderFormat", 0)); mix ((float) stage.padNow()); mix ((float) row()); return h;
 }
 
 void CaltropEditor::renderTakes()
 {
-    render::Job j; j.params.resize ((size_t) kNumParams); for (int i = 0; i < kNumParams; ++i) j.params[(size_t) i] = typed.getParam (i);
+    render::Job j; j.params.resize ((size_t) kNumParams); for (int i = 0; i < kNumParams; ++i) j.params[(size_t) i] = val (i);
     const int f = option ("renderFormat", 0), mode = typed.getOutputMode();
-    j.format = f == 0 ? (mode == 3 ? 2 : mode == 2 ? 1 : 0) : f - 1; j.takes = juce::jlimit (1, 16, option ("renderTakes", 8)); j.pad = stage.lastPad;
+    j.format = f == 0 ? (mode == 3 ? 2 : mode == 2 ? 1 : 0) : f - 1; j.takes = juce::jlimit (1, 16, option ("renderTakes", 8)); j.pad = stage.padNow();
     j.sr = typed.engineSampleRate() > 1000.0 ? typed.engineSampleRate() : 48000.0; j.bpm = typed.hostBpm.load(); j.lfe = typed.getParam (typed.lfeParam()) * 0.01; j.seed = typed.currentSeed(); j.hold = render::holdFor (j.params.data(), j.bpm);
     renderedHash = soundHash();
-    const auto folder = sk::render::renderFolder ("Caltrop"); const int idx = typed.getPresetIndex();
+    const auto folder = sk::render::renderFolder ("Caltrop"); const int idx = row() > 0 ? typed.engineForUi().rowPreset (row()) : typed.getPresetIndex();
     const auto base = juce::File::createLegalFileName ("Caltrop - " + (juce::isPositiveAndBelow (idx, typed.numPresets()) ? typed.presetName (idx) : juce::String ("Custom")) + " " + juce::String (kPadNames[juce::jlimit (0, 3, j.pad)]) + " - " + juce::Time::getCurrentTime().formatted ("%H%M%S") + "-" + juce::String (++renderNo));
     renderer.request ([j, folder, base, o = out] (juce::File& first, const std::atomic<bool>& cancel)
     {

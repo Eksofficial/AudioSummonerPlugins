@@ -172,6 +172,9 @@ private:
     void showPage (int);
     void rowChosen();                                           // turns the dials, lists and bars to the chosen row
     int shownRow = 0;
+    // what rows 2 and 3 were before their last Cast lots (their values are no parameters, so the host's Undo cannot reach them)
+    struct Before { bool has = false; int preset = -1, key = -1; std::array<float, clt::kNumParams> v {}; };
+    std::array<Before, 3> before;
     struct Out { std::mutex m; std::vector<juce::File> files; juce::StringArray written, kept; };
 
     void tick() override;
