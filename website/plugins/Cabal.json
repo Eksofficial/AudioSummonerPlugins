@@ -19,7 +19,7 @@
    "factory presets"
   ]
  ],
- "caption": "The SPIRITS page",
+ "caption": "The MAIN page",
  "cover": {
   "motif": "beast",
   "seed": 11
@@ -29,8 +29,8 @@
    "title": "What it is",
    "paras": [
     "Cabal is a synthesizer for sound design: creatures, whooshes, impacts, machines, weapons, magic, ambiences and interface sounds, and pads, basses and keys when you want them. A sound has up to **eight layers**. Each layer runs one of **eleven engines**, and **ties** let one layer drive another from the inside, so that one can strike, excite, vocode, bend, ring or duck the next.",
-    "Around the layers are two filters, modulators you drop straight onto dials, a drawn flight round the listener with Doppler, ten effects, and tools that turn one sound into a whole set of variations. It runs in stereo, 5.1 and 7.1, and comes with 160 factory presets and an empty one called **Plain**.",
-    "Across the top are six pages. **SPIRITS** is the voice: layers, filters and modulators. **TIES** holds the connections between layers. **CRYPT** holds the effects. **FORCES** lists the modulation and the settings for MIDI, voices, tuning and quality. **RITES** holds Flight, Gesture, chords, arpeggiator, steps and stutter. **GRIMOIRE** is for presets."
+    "Around the layers are two filters, modulators you drop straight onto dials, a drawn flight round the listener with Doppler, ten effects, and tools that turn one sound into a whole set of variations. It runs in stereo, 5.1 and 7.1, and comes with 160 factory presets, an empty one called **Plain**, and 210 presets for single engines and effects.",
+    "Across the top are seven pages. **MAIN** shows the whole sound on one screen. **SPIRITS** is the voice: layers, filters and modulators. **TIES** holds the connections between layers. **CRYPT** holds the effects. **FORCES** lists the modulation and the settings for MIDI, voices, tuning and quality. **RITES** holds Flight, Gesture, chords, arpeggiator, steps and stutter. **GRIMOIRE** is for presets."
    ]
   },
   {
@@ -40,15 +40,30 @@
     "Copy **Cabal.vst3** into C:\\Program Files\\Common Files\\VST3 (macOS: /Library/Audio/Plug-Ins/VST3).",
     "Rescan plugins in your DAW and put Cabal on an instrument track.",
     "Open the preset field at the top and choose a sound, or step through them with its arrows. GRIMOIRE shows them by type and lets you search.",
-    "Play some keys, or click the keyboard at the foot of the SPIRITS page. The **Play** button at the top plays the preset's gesture.",
+    "Play some keys, or click **Keys** at the top. The **Play** button at the top plays the preset's gesture.",
     "Turn the eight **macros** (in the strip at the foot of the window). A preset can give them its own names, and each does what that sound needs. When a preset has no names of its own they are Light, Swell, Air, Closeness, Age, Grit, Drift and Depths.",
     "**To build your own**, choose the preset **Plain**: one layer is filled with the Idol engine and the others are empty.",
-    "Double-click a layer card to choose its engine, or press **+** on an empty slot. In the engine list you can use the arrows and Enter, the keys 1 to 9, 0 and -, or Esc to close.",
+    "On SPIRITS, double-click a layer card to choose its engine, or press **+** on an empty slot. In the engine list you can use the arrows and Enter, the keys 1 to 9, 0 and -, or Esc to close.",
     "Shape the chosen layer in its tabs: **Source**, the engine's own tab, **Amp**, **Unison**, **Mix** and **Notes**.",
     "Add a second layer, open **TIES**, and connect the two. An Excite tie from a hard, short layer into a ringing one is a good first try.",
     "Open a modulator panel at the bottom and drag its tab onto a dial.",
     "Add effects on **CRYPT**, then press **SAVE** and give the sound a name, a type and tags."
    ]
+  },
+  {
+   "title": "MAIN: the whole sound on one screen",
+   "paras": [
+    "The dark screen shows the eight layers over time, with the sound of **everything** behind them. Drag a shape to move when it starts, or its right end to change how long it lasts. **HIT** is the moment to line up with a picture: drag its flag to move it and what follows. Show the grid in seconds or in frames at 30 or 60 a second.",
+    "Under the screen, a tile per layer has its animated toy, its role, level, mute and solo. Click a tile and its main dials, engine presets and modulators stand below. **Epic** and **Bass** are the two big dials; their sliders set scale, tail, width, sub drop, grit, length, clip, punch and tune.",
+    "**Compose** makes a new sound from what it does (slam, break, whoosh and more), what it is made of and how big it is. **Again** gives another of the same kind.",
+    "**Takes** are eight variations of the whole event. The star keeps one, the arrow rolls it again, and you can drag it out. **Deliver** names the files, writes them as WAV, AIFF or FLAC in mono, stereo or 7.1, and can write a Wwise import list, an FMOD list and a hit marker.",
+    "**Light** and **Dark** are at the foot of the page. **Taller** gives the screen more room."
+   ],
+   "bullets": [
+    "**Auto 3 / s** fires the sound as a game would; **New take each time** lets every play differ.",
+    "**Behind a wall**, **Mono** and **Small speaker** change only what you hear, never a render."
+   ],
+   "note": "The arrows on the preset pill step through ten presets for the layer's engine; click the name to choose one or to save your own. Right-click an effect for its presets."
   },
   {
    "title": "How the sound flows",
@@ -111,7 +126,7 @@
      [
       "Choir",
       "Vocal",
-      "Singers that move between the vowels I, E, A, O and U, from bass to high."
+      "Singers that move between the vowels I, E, A, O and U, from bass to high. Styles: Sung, Chant (low throat chant) and Wail (desert wail)."
      ],
      [
       "Flame",

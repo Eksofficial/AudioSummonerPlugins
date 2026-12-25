@@ -130,7 +130,7 @@ Cabal is a sound design tool first. In 1.0:
   the note at the end; exact fades the last 5 ms, effects tails included, so the file is as long as it says. Hand movement can be recorded into a lane.
 - **Variation sets**: a batch of 1 to 64 related sounds from one seed. How far (0 to 100 %), locks as in Randomise, plus small changes of time, pitch and gesture;
   silence trimmed, loudness matched, short fades, named `<name>_01.wav`, 24 bit, previewed one by one, re-rolled one by one, dragged out together. A seed repeats exactly.
-- As built: Similar, Cross, Randomise and Save are tabs in GRIMOIRE's right panel, Variations in its middle one; Capture and Render open from the header menu. Renders are not
+- As built: Similar, Cross, Randomise and Save are tabs in GRIMOIRE's right panel, Variations in its middle one (MAIN's Takes are the same sets); Capture and Render open from the header menu. Renders are not
   normalised unless asked; dragged files stay in Documents/Cabal/Renders. Files: `CabalVary.h`, `CabalRender.*`; tests `vary_test`, `render_test`.
 - **Weight stage** (globals `g_weight`, `g_room`, `g_width`, 0 to 100 %, defaults 40, 20, 30; all 0 is bit-identical; `CabalWeight.h`, `tests/weight_test.cpp`): after the effects, before Main. Weight: soft saturation, a parallel compressor (-34 dB, 6:1, fast in, slow out, under the dry sound) and saturated lows; Room: six early reflections a side, 7 to 45 ms, 160 Hz to 4.5 kHz; Width: sides up to +1.2x and the mid delayed 11 ms against itself above 300 Hz (cancels in mono). Off during a Flight. Over every 12th preset the defaults give width +3.2 dB, lows +0.6 dB, body +0.3 dB, loudness -0.2 LU on average. The header knob is Weight (Analog moved to the Voicing tab with Room and Width).
 - **The big stage** (1.3.0, `CabalEpic.h`, `tests/epic_test.cpp`): after Weight, before Main; the clipper sits just before the limiter. Globals: `g_sub` (a boom per note: a sine
@@ -191,6 +191,15 @@ Cabal is a sound design tool first. In 1.0:
   plain test tone the engine calculates (already in the code, no audio file) and show "Drop a sound here". Presets the user saves do keep their sounds.
 - **RITES**: the page opens on Gesture; chords and arpeggiator share one simpler second tab (the engine keeps what is built). Times show in seconds unless Tempo is Host.
 - Not in 1.0: free patcher, loop recorder, stem splitting, more themes, AU and standalone.
+
+## The One Screen window (1.3.0, chosen by the owner 2026-12-25)
+- MAIN is the first page (`PageMain.cpp`): the timeline of the eight layers with START, SWING, HIT and SETTLE flags and tiles, then Epic, Bass, the chosen layer, effects and macros, then takes and delivery. Design: `docs/cabal/onescreen/`. Window 1280 x 820, `Taller` gives more room, 75 to 200 %.
+- Light and Dark are both first-class. Displays stay dark in both.
+- The eleven engine toys and ten effect toys are drawn live in the ink style (`CabalToys.h`, `tests/toys_test.cpp`).
+- Module presets: ten per engine and per effect (`CabalModules.h`; data made by `docs/cabal/modules/gen.py` from the JSON beside it, `tests/modules_test.cpp`); the player's own go to `Documents/Cabal/Module Presets/`.
+- Compose (`CabalCompose.h`, `tests/compose_test.cpp`): action, material and size give a whole sound, the same for the same seed.
+- Choir style (`sOpt + 5`): 0 Sung, 1 Chant (every other closing of the folds is weak, so a voice an octave under comes in), 2 Wail (scooped from below, with turns). Preset words `Chant`, `Wail`.
+- Screenshot and click harness for this window: `docs/cabal/window-build/` (`run.sh <workdir>`).
 
 ## The look: what changed from the brief
 - Colours only through `Theme` tokens. Lilac = selected or on (page, tab, segment, button, lamp), on every page. Cream = an ordinary value: effects, both filters, macros, main meter. Modulator panels use their family colour. **A layer's colour belongs to its slot number, not its engine.** The engine picker and browser show engines by name and picture, uncoloured. Gold never marks a value.

@@ -194,8 +194,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
 - The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
 
-### Cabal 1.3.0 and Cabal FX 1.3.0 (2026-12-25): bigger sound, one-screen CUE page, a composer
-- Sound: a new stage with Sub (a pitched boom), Punch, Tail and Clip, under two dials, Epic and Bass. Layers now start at their Delay (the hit moves, not only the volume). The limiter is the bass-safe one (8 ms). Legion's Strike starts at 80.
+### Cabal 1.3.0 and Cabal FX 1.3.0 (2026-12-25): one screen, a bigger sound, a composer
+- New first page, MAIN: the eight layers over time, Epic and Bass, the chosen layer, the effects, macros, takes and delivery, in a light and a dark look. The other six pages keep every feature.
+- Sound: a new stage with Sub (a pitched boom), Punch, Tail and Clip under two dials, Epic and Bass. Layers now start at their Delay (the hit moves, not only the volume). The limiter is the bass-safe one (8 ms). Legion's Strike starts at 80.
+- New: Compose (a sound from action, material and size), 210 source and effect presets with your own saved beside them, 21 animated toys, and two Choir styles, Chant (throat chant) and Wail (desert wail).
+- All 160 factory presets rebuilt.
+- Fixed: Cabal FX's Mix combed at 176.4 and 192 kHz; a name pattern with {take:0000} gave every file of a set the same name; variation files could lose their hit marker; monitor filters could raise CPU as a sound died away; several unreadable labels in the light theme.
 
 ### Cabal 1.2.0 and Cabal FX 1.2.0 (2026-12-25): a low-pass gate on Legion, and bug fixes
 - New, on Legion's Shape tab: a low-pass gate (No gate, Ping, Held) with Decay and Colour, on the model's two outputs before Blend. Ping plucks on every hit, Strike ties included; Held stays open while the key is down. Off by default, and then bit-identical. In preset text: `Ping` or `Held`, `Gate decay 50`, `Gate colour 50`.

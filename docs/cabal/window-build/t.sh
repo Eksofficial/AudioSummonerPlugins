@@ -1,1 +1,0 @@
-S=/tmp/claude-0/s/483428689030/scratchpad/ui; D=$((90+RANDOM%90)); Xvfb :$D -screen 0 1600x1200x24 >/dev/null 2>&1 & X=$!; sleep 1; DISPLAY=:$D PICS=$S/pics2 timeout 200 $S/build/shot_Cabal $S/pics2 "${1:-touch}"; echo "exit $?"; kill $X

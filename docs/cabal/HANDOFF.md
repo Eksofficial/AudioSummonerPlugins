@@ -78,7 +78,7 @@ The pause commit holds three unfinished jobs. The engine headers compile togethe
 | Waterphone source ("Water rods", model 41) and the Analog control (`g_analog`) | done and tested; at 0 % the old sounds are bit-identical | the window needs an Analog dial beside Drift and one Physical heading in the model menu; six Water rods presets; CabalFX has them too |
 | Flight, the motion page | the sound engine is done (`CabalFlight.h`, flight_test, old sounds bit-identical); the page is to build after the displays | also open: Render must use the flight's length and write the hit as a marker; variation sets and Randomise leave Flight alone; the Cabal FX Input does not fly |
 | For the final QA | matrix routes to the settings of Random and Steps do nothing; Drive's match level is off on peaky sounds; preset descriptions are not shown on any page; 16-note CPU | |
-`window-build/` holds the scripts that build and draw the window; their paths point at the old scratch folder.
+`window-build/` holds the harness that builds, draws and clicks through the window (`run.sh <workdir>`).
 The owner trusts our judgment on layout, and wants pictures of the fixes. Then: the eleventh engine, Similar, Cross, Randomise, variation sets, slicing controls, surround, Cabal FX, presets, QA, manual.
 
 ## Plan change, agreed 2026-12-23

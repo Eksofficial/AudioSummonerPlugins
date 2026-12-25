@@ -1,0 +1,54 @@
+static void cue (std::unique_ptr<juce::AudioProcessorEditor>& ed, CabalProcessor& p, std::function<void (int)> run, juce::File out, juce::String what)
+{
+    auto* e = dynamic_cast<Editor*> (ed.get()); auto win = [&] () -> Window& { return e->inner(); };
+    e->addToDesktop (0); e->setVisible (true);
+    Hand hand { *e }; hand.audio = [&] { run (3); };
+    auto settle = [&] (int ms) { const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms; while (juce::Time::getMillisecondCounter() < end) { hand.pump (30); run (3); win().tick(); } };
+    auto wait = [&] (const char* w, std::function<bool()> ok, int most) { const auto t0 = juce::Time::getMillisecondCounter(); while (! ok() && juce::Time::getMillisecondCounter() - t0 < (juce::uint32) most) settle (200); std::printf ("%s: %s after %.1f s\n", w, ok() ? "ready" : "NOT ready", (juce::Time::getMillisecondCounter() - t0) / 1000.0); };
+    const bool lightMode = ! what.contains ("dark"); textCheck = check;
+    auto shot = [&] (juce::String n, bool chk = true) { words.clear(); n = n.replaceCharacters (" /?", "___"); if (! lightMode) n << "-dark"; save (win(), out.getChildFile (n + ".png"), 1.5f); for (auto& s : words) std::printf ("  WORD %s: %s\n", n.toRawUTF8(), s.toRawUTF8()); if (chk) faults (win(), n); std::fflush (stdout); };
+    int best = 0, bestN = -1;
+    for (int i = 0; i < p.numPresets(); ++i) { p.applyPreset (i); int n = 0; for (int l = 0; l < 8; ++l) if (p.value (layerS (l, sEngine)) < kEngines) n += p.value (layerS (l, sDelay)) > 0.01f ? 3 : 1; if (n > bestN) { bestN = n; best = i; } }
+    p.applyPreset (best); std::printf ("preset %d %s of %d\n", best, p.presetName (best).toRawUTF8(), p.numPresets());
+    e->theme (lightMode); settle (500);
+    auto H = [&] () -> Host& { return win().h; };
+    auto tabs = [&] (int pg, juce::String pn, juce::String only = {}) { win().go (pg); settle (900); for (size_t k = 0; k < win().page[(size_t) pg]->parts.size(); ++k) { auto* q = dynamic_cast<Panel*> (win().page[(size_t) pg]->parts[k].get()); if (q == nullptr || q->tabs.size() < 2) continue; const int was = q->cur, n = (int) q->tabs.size(); for (int t = 0; t < n; ++t) { q = dynamic_cast<Panel*> (win().page[(size_t) pg]->parts[k].get()); q->open (t); settle (450); shot (pn + "-p" + juce::String ((int) k) + "-" + juce::String (t) + "-" + q->tabs[(size_t) t].name); } q = dynamic_cast<Panel*> (win().page[(size_t) pg]->parts[k].get()); q->open (was); settle (200); } };
+    auto menu = [&] (const char* n, P2 at, int but) { hand.click (at, 0, but); settle (400); if (! Hand::menuUp()) std::printf ("NO MENU %s\n", n); shot (n); hand.shut(); settle (200); };
+    if (what.contains ("play")) { p.desk.loop = true; p.playGesture (true); settle (500); }
+    const char* const pn[] = { "spirits", "ties", "crypt", "forces", "rites", "grimoire" };
+    for (int i = 0; i < 6; ++i) if (what.contains (pn[i])) tabs (i, pn[i]);
+    if (what.contains ("tied")) { int tb = 0, tn = -1; auto nTies = [&] { int n = 0; for (auto& t : H().st().tie) n += t.used(); return n; }; for (int i = 0; i < p.numPresets(); ++i) { p.applyPreset (i); if (nTies() > tn) { tn = nTies(); tb = i; } } p.applyPreset (tb); settle (400); for (int t = 0; t < kTies; ++t) if (H().st().tie[(size_t) t].used()) { H().look (0, t); break; } std::printf ("tied %s %d\n", p.presetName (tb).toRawUTF8(), tn); p.playGesture (true); settle (400); tabs (1, "tied"); win().go (0); settle (600); shot ("tied-spirits"); win().go (kMain); settle (600); shot ("tied-main"); win().go (5); H().edit ([] (State& s) { s.lockGroups = 5; }); auto* q = dynamic_cast<Panel*> (win().page[5]->parts[2].get()); q->open (4); settle (400); shot ("tied-locked"); win().go (kMain); }
+    if (what.contains ("inside")) { p.desk.toy = 0; win().go (0); for (int en = 0; en < kEngines; ++en) { H().setEngine (0, en); H().look (0, 0); settle (700); if (p.gestureReady()) p.playGesture (true); settle (600); shot ("inside-" + juce::String (en)); } }
+    if (what.contains ("graphs")) { p.desk.fxToy = 0; win().go (2); p.playGesture (true); tabs (2, "graph"); }
+#if CABAL_FX
+    if (what.contains ("input")) { p.playGesture (true); win().go (0); H().lookInput(); settle (900); for (int t = 0; t < 3; ++t) { Panel* sp = nullptr; for (auto& c : win().page[0]->parts) if ((sp = dynamic_cast<Panel*> (c.get()))) break; sp->open (t); settle (500); shot ("input-" + juce::String (t)); } }
+#endif
+    if (what.contains ("engines")) { win().go (0); for (int en = 0; en <= kEngines; ++en) { H().setEngine (0, en); H().look (0, 0); settle (700); auto* q = dynamic_cast<Page*> (win().page[0].get()); Panel* sp = nullptr; for (auto& c : q->parts) if ((sp = dynamic_cast<Panel*> (c.get()))) break; for (int t = 0; t < (int) sp->tabs.size(); ++t) { sp->open (t); if (p.gestureReady()) p.playGesture (true); settle (500); shot ("engine-" + juce::String (en) + "-" + juce::String (t) + "-" + sp->tabs[(size_t) t].name); } sp->open (0); win().go (kMain); settle (400); shot ("main-engine-" + juce::String (en)); win().go (0); } p.applyPreset (best); settle (400); }
+    if (what.contains ("sheets"))
+    {
+        win().go (kMain); settle (500);
+        menu ("menu-help", { 1254, 28 }, Hand::L); menu ("menu-gear", { 1221, 28 }, Hand::L); menu ("menu-preset", { 366, 28 }, Hand::L); menu ("menu-knob", { 436, 540 }, Hand::Rt);
+        hand.click ({ 1186, 73 }); settle (500); shot ("sheet-keys"); hand.click ({ 1186, 73 }); settle (300); if (win().picker) std::printf ("FAULT keys did not close\n");
+        hand.click ({ 1227, 778 }); settle (500); for (int t = 0; t < 6; ++t) { auto* q = dynamic_cast<Panel*> (win().picker.get()); if (! q) { std::printf ("FAULT no render sheet\n"); break; } q->open (t); settle (300); shot ("sheet-render-" + juce::String (t) + "-" + q->tabs[(size_t) t].name); }
+        if (auto* q = dynamic_cast<Panel*> (win().picker.get())) { q->open (0); settle (200); hand.click ({ 324 + 98, 120 + 339 }); wait ("bounce", [&] { return ! p.shop().bounce.working && ! p.shop().bounce.files.empty(); }, 60000); settle (300); shot ("sheet-render-done"); hand.click ({ 324 + 540, 120 + 339 }); settle (1500); std::printf ("STATUS %s\n", H().status.toRawUTF8()); hand.click ({ 324 + 631 - 19, 120 + 46 }); settle (300); if (win().picker) std::printf ("FAULT render did not close\n"); }
+        openCapture (H()); settle (500); for (int t = 0; t < 2; ++t) { dynamic_cast<Panel&> (*win().picker).open (t); settle (300); shot ("sheet-capture-" + juce::String (t)); } hand.key (juce::KeyPress::escapeKey); settle (300); if (win().picker) std::printf ("FAULT capture: Escape did not close\n");
+        openSurround (H()); settle (500); if (auto* q = dynamic_cast<Panel*> (win().picker.get())) for (int t = 0; t < (int) q->tabs.size(); ++t) { q->open (t); settle (400); shot ("sheet-surround-" + juce::String (t)); } closeSheet (H()); settle (300);
+        hand.click ({ 65, 255 }); settle (500); shot ("sheet-compose"); closeSheet (H()); settle (300);
+        hand.click ({ 496, 476 }); settle (500); shot ("sheet-engine-picker"); hand.key (juce::KeyPress::escapeKey); settle (300); if (win().picker) std::printf ("FAULT picker: Escape did not close\n");
+        hand.click ({ 688, 475 }); settle (500); { const int py = 475; juce::ignoreUnused (py); auto* m = juce::Component::getCurrentlyModalComponent(); if (m) { const auto b = win().getLocalArea (m, m->getLocalBounds()); std::printf ("module menu %s\n", b.toString().toRawUTF8()); hand.click ({ (float) b.getCentreX(), (float) b.getBottom() - 12 }); settle (500); shot ("sheet-module-save"); if (! win().picker) std::printf ("FAULT no module save sheet\n"); hand.type ("My Source"); settle (500); shot ("sheet-module-saved"); closeSheet (H()); settle (300); } }
+        hand.click ({ 535, 28 }); settle (700); shot ("sheet-preset-save"); win().go (kMain); settle (300);
+        win().setTall (true); settle (700); shot ("main-tall"); openEnginePicker (H(), win(), 0); settle (300); shot ("tall-picker"); win().picker.reset(); openKeys (H()); settle (300); shot ("tall-keys"); win().picker.reset(); for (int i = 0; i < 6; ++i) { win().go (i); settle (500); shot (juce::String ("tall-") + pn[i]); } win().go (kMain); win().setTall (false); settle (500);
+    }
+    if (what.contains ("menus"))
+    {
+        win().go (kMain); settle (500); menu ("menu-fx", { 862, 501 }, Hand::Rt); menu ("menu-source", { 688, 475 }, Hand::L); menu ("menu-model", { 488, 498 }, Hand::L); menu ("menu-lock", { 720, 723 }, Hand::L); menu ("menu-format", { 898, 749 }, Hand::L); menu ("menu-folder", { 1144, 778 }, Hand::L); menu ("menu-shape", { 230, 300 }, Hand::Rt); menu ("menu-fps", { 66, 141 }, Hand::L); menu ("menu-macro", { 1170, 500 }, Hand::Rt); menu ("menu-epic", { 102, 512 }, Hand::Rt);
+    }
+    if (what.contains ("export"))
+    {
+        win().go (kMain); hand.click ({ 783, 724 }); settle (300); wait ("takes", [&] { return p.shop().setCount > 0 && p.shop().setLeft == 0; }, 200000); settle (500); shot ("main"); menu ("menu-take", { 70, 766 }, Hand::Rt);
+        auto& f = p.shop().format; std::printf ("wwise %d fmod %d hit %d\n", f.wwise, f.fmod, f.hitMark); if (! f.wwise) hand.click ({ 1106, 749 }); if (! f.fmod) hand.click ({ 1165, 749 }); if (! f.hitMark) hand.click ({ 1225, 749 }); settle (300); std::printf ("wwise %d fmod %d hit %d\n", f.wwise, f.fmod, f.hitMark);
+        hand.click ({ 937, 778 }); settle (2500); std::printf ("STATUS %s\n", H().status.toRawUTF8()); shot ("main-exported"); hand.click ({ 57, 743 }); settle (300);
+        win().go (5); if (auto* q = dynamic_cast<Panel*> (win().page[5]->parts[1].get())) q->open (3); settle (600); shot ("grimoire-variations"); win().go (kMain);
+    }
+    if (what.contains ("main")) { win().go (kMain); wait ("everything", [&] { return ! p.shop().all.files.empty() && ! p.shop().all.working; }, 90000); settle (500); shot ("main"); }
+}
