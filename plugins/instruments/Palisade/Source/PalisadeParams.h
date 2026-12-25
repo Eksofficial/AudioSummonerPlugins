@@ -220,11 +220,13 @@ namespace pal
     }
 
     // ---------- the keys ----------
-    enum KeyKind { keyNone = 0, keyStake, keyLast, keyStone, keyCatch, keyTune };
+    enum KeyKind { keyNone = 0, keyStake, keyLast, keyStone, keyCatch, keyTune, keyStoneAt };
     struct Key { int kind, stake, stroke; };
     // 36 to 43 the stakes, open. The same stakes an octave lower (24 to 31) slapped, two octaves lower (12 to 19) muted, three (0 to 7) with the bass stroke. 44 mutes and 45 is the bass of the stake struck last, 46 drops the stones on it, 47 catches them.
     inline int keyFor (int stake, int stroke) { return kFirstKey + stake - 12 * std::clamp (stroke, 0, 3); }
     // 48 and up play the stake struck last as a melody.
+    // 8 to 11 and 20 to 23 drop the stones on stake 1 to 8 (46 drops them on the stake struck last): what a marked step is in a MIDI file
+    inline int stoneKey (int stake) { stake = std::clamp (stake, 0, 7); return stake < 4 ? 8 + stake : 16 + stake; }
     inline Key keyOf (int note)
     {
         if (note >= 0 && note <= 7) return { keyStake, note, bass };
@@ -233,11 +235,15 @@ namespace pal
         if (note >= 36 && note <= 43) return { keyStake, note - 36, open };
         if (note == 44) return { keyLast, 0, mute };
         if (note == 45) return { keyLast, 0, bass };
+        if (note >= 8 && note <= 11) return { keyStoneAt, note - 8, open };
+        if (note >= 20 && note <= 23) return { keyStoneAt, note - 16, open };
         if (note == 46) return { keyStone, 0, open };
         if (note == 47) return { keyCatch, 0, open };
         if (note >= 48) return { keyTune, 0, open };
         return { keyNone, 0, open };
     }
+    // a step as it is written into a MIDI file: the stroke's key, and for a mark the key of its own stake's stones at the step's strength
+    inline void midiEdit (sk::steps::Hit& h) { h.note = keyFor (h.lane, h.stroke); h.markNote = stoneKey (h.lane); h.markVelocity = h.velocity; h.markLast = true; }
 
     // ---------- the window's values in the machine's own units ----------
     inline double hzOf (double note) { return 440.0 * std::exp2 ((note - 69.0) / 12.0); }

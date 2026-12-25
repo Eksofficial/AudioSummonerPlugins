@@ -120,11 +120,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.1.1 |
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
-| | | Deadfall | 0.9.0 |
-| | | Caltrop | 0.7.1 |
-| | | Springald | 0.7.1 |
-| | | Testudo | 0.7.0 |
-| | | Palisade | 0.4.0 |
+| | | Deadfall | 0.10.0 |
+| | | Caltrop | 0.8.0 |
+| | | Springald | 0.8.0 |
+| | | Testudo | 0.8.0 |
+| | | Palisade | 0.5.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -135,6 +135,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Deadfall 0.10.0, Caltrop 0.8.0, Springald 0.8.0, Testudo 0.8.0, Palisade 0.5.0 (2026-12-25): eight medieval songs
+- Muster, Songs, under "Medieval": Saltarello, Royal Estampie, Cloister Chant, Tourney Day, Feast Branle, Plague Bell, Watch on the Wall and Green Man Jig. Dorian, minor and phrygian; the four dances are in 12/8 (twelve steps of 1/8 triplets to the bar), the rest in sixteenths. The built-in presets are unchanged.
+- **Install all five together**: an older one asked for a new song plays the last of the first sixteen.
+
+### Deadfall 0.9.1, Caltrop 0.7.2, Springald 0.7.2, Testudo 0.7.1, Palisade 0.4.1 (2026-12-25): fixes to the Muster, Undo and dragged MIDI
+- A new project no longer takes over the song order of one you closed, which could leave it playing nothing.
+- Undo: the strip's Undo now also takes back the dice, a song and steps clicked in the Muster panel. The dice's Undo is forgotten when you load a preset or a project, so it cannot put old settings over new ones. The Muster's Undo takes a song's order line back even if the panel was closed in between.
+- Dragged MIDI now plays like the pattern. Caltrop: dragging with steps on rows 2 or 3 switches "Channels play rows" on. Palisade: a stone goes to its own stake, through new keys (8 to 11 and 20 to 23, stakes 1 to 8). Deadfall and Springald: slides slide with Glide at 0, through portamento (CC 65). Deadfall with a falling weight: notes start early so that they land on their steps, so loop the clip; where steps are closer than the fall, CC 22 carries the shorter fall.
+- Songs: Caltrop's first row strikes the pad of the song's preset with the window closed too, and Springald's songs always come in their preset's octave.
+- A key you hold is no longer let go when a pattern step on the same note ends.
+- A slide alone added to a step reaches the other machines at once. A hit on Deadfall from its window ducks and shakes the others, and Testudo's roof dropped from its window stops them.
+- Sounds, presets and saved sessions are unchanged.
 
 ### Caltrop 0.7.1, Springald 0.7.1 (2026-12-25): a constant in the source pictures written the way the Windows compiler needs it
 

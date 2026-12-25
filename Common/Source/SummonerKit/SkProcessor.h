@@ -383,6 +383,9 @@ namespace sk
     template <class X> struct HasDice<X, std::void_t<decltype (&X::rollDice)>> : std::true_type {};
     template <class X, class = void> struct HasSong : std::false_type {};
     template <class X> struct HasSong<X, std::void_t<decltype (&X::playSong)>> : std::true_type {};
+    // static float windowStrike (int event, float b): the velocity of a kick (or a falling roof) played from the window, which the others hear; else 0
+    template <class X, class = void> struct HasWindowStrike : std::false_type {};
+    template <class X> struct HasWindowStrike<X, std::void_t<decltype (&X::windowStrike)>> : std::true_type {};
     template <class X, class = void> struct HasStepLead : std::false_type {};
     template <class X> struct HasStepLead<X, std::void_t<decltype (double (std::declval<const X&>().stepLead()))>> : std::true_type {};
     template <class X, class = void> struct HasNudge : std::false_type {};
@@ -701,8 +704,9 @@ namespace sk
                 if (n > 0)
                 {
                     const auto r = evFifo.read (n);
-                    for (int i = 0; i < r.blockSize1; ++i) { const auto& e = evBuf[(size_t) (r.startIndex1 + i)]; dsp.event (e.type, e.a, e.b, e.c); }
-                    for (int i = 0; i < r.blockSize2; ++i) { const auto& e = evBuf[(size_t) (r.startIndex2 + i)]; dsp.event (e.type, e.a, e.b, e.c); }
+                    auto take = [this] (int at) { const auto& e = evBuf[(size_t) at]; dsp.event (e.type, e.a, e.b, e.c); heardFromWindow (e.type, e.b); };
+                    for (int i = 0; i < r.blockSize1; ++i) take (r.startIndex1 + i);
+                    for (int i = 0; i < r.blockSize2; ++i) take (r.startIndex2 + i);
                 }
             }
 
@@ -1061,6 +1065,7 @@ namespace sk
                 std::vector<float> v ((size_t) N); for (int i = 0; i < N; ++i) v[(size_t) i] = getParam (i);
                 rollValues = v; rollSteps = dsp.pattern().save(); rolled = true; rollPreset = -1;
                 T::rollDice (choice, v.data(), dsp.pattern());
+                dsp.pattern().remember (rollSteps); rolledSteps = dsp.pattern().save();
                 for (int i = 0; i < N; ++i) if (v[(size_t) i] != rollValues[(size_t) i]) setParamFromUi (i, v[(size_t) i]);
             }
         }
@@ -1070,10 +1075,12 @@ namespace sk
             {
                 const auto& song = sk::songs::song (which); const juce::String name (song.part[T::kMuster - 1].preset);
                 rollValues.resize ((size_t) N); for (int i = 0; i < N; ++i) rollValues[(size_t) i] = getParam (i);
-                rollSteps = dsp.pattern().save(); rolled = true; rollPreset = currentPreset.load(); rollName = currentUserName;
+                rollSteps = dsp.pattern().save(); rollPreset = currentPreset.load(); rollName = currentUserName;
                 for (int i = 0; i < numFactoryPresets(); ++i) if (presetName (i) == name) { applyPreset (i); break; }
+                rolled = true;                                   // (after the preset, which takes an older Undo away)
                 std::vector<float> v ((size_t) N); for (int i = 0; i < N; ++i) v[(size_t) i] = getParam (i);
                 const auto was = v; T::playSong (song, v.data(), dsp.pattern());
+                dsp.pattern().remember (rollSteps); rolledSteps = dsp.pattern().save();
                 for (int i = 0; i < N; ++i) if (v[(size_t) i] != was[(size_t) i]) setParamFromUi (i, v[(size_t) i]);
             }
         }
@@ -1082,7 +1089,10 @@ namespace sk
             if constexpr (HasDice<T>::value)
             {
                 if (! rolled) return;
-                rolled = false; dsp.pattern().load (rollSteps);
+                rolled = false; auto& steps = dsp.pattern();
+                // the steps' own Undo goes back with it; what was edited since the roll can still be had back from there
+                if (const auto now = steps.save(); now != rolledSteps || ! steps.dropUndo (rollSteps)) steps.remember (now);
+                steps.load (rollSteps);
                 for (int i = 0; i < N; ++i) if (getParam (i) != rollValues[(size_t) i]) setParamFromUi (i, rollValues[(size_t) i]);
                 if (rollPreset >= 0) { currentPreset.store (rollPreset); currentUserName = rollName; }
             }
@@ -1114,6 +1124,7 @@ namespace sk
         void applyPreset (int index) override
         {
             if (! juce::isPositiveAndBelow (index, numPresets())) return;
+            rolled = false;                                      // (another preset: the dice's Undo would put the old sound over it)
             dipRequest.store (true);
             sk::motion::presetLoaded();   // the dials glide slowly to the new preset (SkMotion.h)
             const bool user = isUserPreset (index);
@@ -1387,6 +1398,8 @@ namespace sk
             if constexpr (HasUpgradeState<T>::value) T::upgradeState (tree);
             apvts.replaceState (tree);
             undoStack.clear(); redoStack.clear(); undoSnap.clear();
+            rolled = false;                                      // (the dice's Undo and the steps' belong to what was there before)
+            if constexpr (HasMuster<T>::value) { dsp.pattern().forgetUndo(); musterSide->forgetSong(); }
             currentPreset.store ((int) apvts.state.getProperty ("preset", 0));
             apvts.state.removeProperty ("distLink", nullptr);   // (the Distance track link of 1.x sessions is gone)
             monitor.store (juce::jlimit (0, sk::mon::kModes - 1, (int) apvts.state.getProperty ("monitor", (bool) apvts.state.getProperty ("binaural", false) ? 1 : 0)));
@@ -1424,9 +1437,20 @@ namespace sk
 
     private:
         sk::lic::Nag nag;
+        // the audio thread: a strike or a falling roof from the window is heard by the other machines too (MIDI and patterns are already)
+        void heardFromWindow (int type, float b)
+        {
+            juce::ignoreUnused (type, b);
+            if constexpr (HasMuster<T>::value && HasWindowStrike<T>::value)
+                if (const float v = T::windowStrike (type, b); v > 0.0f)
+                {
+                    if (T::kMuster == sk::muster::kKick) musterSide->side.struckAt (0, juce::jmin (1.0f, v));
+                    if (T::kMuster == sk::muster::kWall) musterSide->side.shutAt (0);
+                }
+        }
         // Summoner Link (only made with Traits kLink; declared after apvts, so it goes first)
         std::unique_ptr<sk::link::LinkSide> linkSide;
-        std::vector<float> rollValues; std::string rollSteps; bool rolled = false; int rollPreset = -1; juce::String rollName;   // (what was there before the last roll)
+        std::vector<float> rollValues; std::string rollSteps, rolledSteps; bool rolled = false; int rollPreset = -1; juce::String rollName;   // (what was there before the last roll)
         std::unique_ptr<sk::muster::Host> musterSide;   // (only made with Traits kMuster)
         std::unique_ptr<sk::roomlink::Side> roomSide;   // (only made with Traits kRoomLink)
         float linkLvlIn = 0.0f, linkLvlOut = 0.0f;

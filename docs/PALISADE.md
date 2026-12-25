@@ -75,6 +75,7 @@ A Rite window like the other four (644 x 857, ten dials round a rendered machine
 
 ## Keys
 - 36 to 43 the eight stakes, open. 24 to 31 slap, on the same stakes an octave below. 44 mute, 45 bass, 46 drop a stone (all on the stake last struck), 47 catch them all.
+- 8 to 11 and 20 to 23 drop a stone on stake 1 to 8 (a marked step in a dragged-out MIDI file uses these).
 - From 48 up the stake last struck is played as a melody, up to eight notes at once.
 - Pitch wheel, channel pressure and polyphonic aftertouch press the hand on it (the range is set in the gear).
 
@@ -130,7 +131,7 @@ Group `instruments`, workflow `Build Instruments`, Build Set 5, plugin code `Pls
 | `PalisadeEditor.*`, `PalisadeSprites.h`, `Assets/`, `art/` | the window; `art/machine.py` (Blender) and `art/pack.py` make the sheets and `PalisadeSprites.h` |
 
 - **Dials**: Tune, Ring, Spot, Shape, Level for the stakes; Bounce, Rail, Buzz, Drive, Yard for the row. Body moved under the gear, with Throw (how long a stone stays up), Stones fall (when asked, or with every hit) and Press range.
-- **Keys**: 36 to 43 open, 24 to 31 slap, 12 to 19 mute, 0 to 7 bass, the same stakes each time (a pattern dragged out as MIDI uses these); 44 mute and 45 bass of the stake struck last; 46 drops the stones, 47 catches them; 48 and up play that stake as a melody on eight voices outside the rail.
+- **Keys**: 36 to 43 open, 24 to 31 slap, 12 to 19 mute, 0 to 7 bass, the same stakes each time (a pattern dragged out as MIDI uses these); 44 mute and 45 bass of the stake struck last; 46 drops the stones, 47 catches them; 8 to 11 and 20 to 23 drop them on stake 1 to 8 (what a marked step is in dragged MIDI); 48 and up play that stake as a melody on eight voices outside the rail.
 - **By hand**: the middle of a head is open, its rim slaps, Shift mutes; drag down to press, drag the post to tune (Shift: fine), click the basket to drop or catch, drag a stone on to a stake.
 - **Scale** is no parameter: it tunes the eight stakes from the lowest one up, and the button reads the stakes to say which scale they stand in.
 - **Snap** counts from the project's beat while it plays, otherwise from the moment the stones were dropped.

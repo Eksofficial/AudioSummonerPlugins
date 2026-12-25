@@ -38,7 +38,7 @@ namespace
         "Strike a stake in the middle for an open stroke, at the rim for a slap, or with Shift for a mute. Hold it and drag down to press the skin: the note bends up, as on a tabla. Pull its post up or down to tune it, or choose a scale and all eight follow from the lowest one.\n\n"
         "The dials on the left belong to the stakes: Knobs says whether they turn all eight or only the one you struck last. Those on the right are for the whole row. Rail joins the stakes, so that those sharing a note hum along with each other.\n\n"
         "The stones are the other half of the instrument. Click the basket and they fall on the chosen stake, or drag one on to any stake. Path says where they jump, Bounce how long they live, and Snap makes them land on your project's grid without changing how hard they fall. Click the basket again to catch them.\n\n"
-        "Keys 36 to 43 strike the stakes from left to right, 24 to 31 slap them, 12 to 19 mute them and 0 to 7 play the bass stroke. For the stake struck last, 44 mutes and 45 is the bass; 46 drops the stones and 47 catches them. From key 48 up you play that stake as a melody. The mod wheel, the pitch wheel upwards and aftertouch press the skins.\n\n"
+        "Keys 36 to 43 strike the stakes from left to right, 24 to 31 slap them, 12 to 19 mute them and 0 to 7 play the bass stroke. For the stake struck last, 44 mutes and 45 is the bass; 46 drops the stones and 47 catches them; 8 to 11 and 20 to 23 drop them on stakes 1 to 8. From key 48 up you play that stake as a melody. The mod wheel, the pitch wheel upwards and aftertouch press the skins.\n\n"
         "The steps at the bottom play it as a pattern, in time with your project or from the Play button. Right-click a step for its stroke, chance and repeats. Shift-click a step to drop the stones there. A pattern has up to 32 steps on every row; A to D are four patterns; drag MIDI into your project. The Edit menu has each preset's own pattern. Right-drag a dial to let every hit move it a little by chance.\n\n"
         "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo, Palisade): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
         "Click the chip to render takes of the stake you struck last, or of a whole fall of stones (under the gear), then drag them into your project: stereo, 5.1 or 7.1.";
@@ -484,7 +484,7 @@ PalisadeEditor::PalisadeEditor (PalisadeProcessor& p)
 
     addAndMakeVisible (strip); strip.markName = "Drop the stones"; strip.voiceName = "Stake"; strip.midiMark = 46; strip.pen = sel; strip.onPen = [this] (int i) { choose (i); stage.strike (i); };
     strip.strokeNames = [] (int i) { return juce::String (kStrokeNames[juce::jlimit (0, kNumStrokes - 1, i)]); }; strip.voiceNames = [this] (int i) { return juce::String (kMatNames[juce::jlimit (0, kNumMaterials - 1, get (i, oMat))]) + ", " + noteText (typed.getParam (at (i, oTune))); };
-    strip.midiEdit = [] (sk::steps::Hit& h) { h.note = keyFor (h.lane, h.stroke); };
+    strip.midiEdit = pal::midiEdit;
     strip.ownPattern = [this] { showOff (typed.engineForUi().pattern(), juce::jlimit (0, kNumPresets - 1, typed.getPresetIndex())); };
     for (int i = 0; i < kNumPresets; ++i) strip.patternNames.add (presets()[(size_t) i].name);
     strip.patternOf = [this] (int i) { showOff (typed.engineForUi().pattern(), i); };

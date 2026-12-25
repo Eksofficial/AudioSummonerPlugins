@@ -119,4 +119,15 @@ static void table()
     for (std::uint64_t i = 1; i < 200; ++i) if (groupOf (*bus, 1000 + i) == nullptr) ++fails; check (groupOf (*bus, 5) == groupOf (*bus, 5), "old groups make room", fails);
     { Side x; x.attach (*bus, 5000, kKick, "gone", 5, 100 * kGone); } check (true, "a side may go without detaching its table first", 0);
 }
-int main (int n, char** a) { const std::string p = n > 1 ? a[1] : "all"; if (p == "all" || p == "start") start(); if (p == "all" || p == "slots") slots(); if (p == "all" || p == "order") order(); if (p == "all" || p == "reactions") reactions(); if (p == "all" || p == "blocks") blocks(); if (p == "all" || p == "table") table(); std::printf ("%s: %d failed\n", p.c_str(), fails); return fails; }
+static void left()
+{   // what is left behind: the order line of a closed project, a slide only, the line kept for Undo
+    auto set = [] (Group& g) { unpackLine (g, 0x4, 1 * 32 + 4); g.playing = 1; };     // "1:ABAA"
+    auto bus = newBus(); Side a, b; a.attach (*bus, 1, kKick, "a", 5, 1000); b.attach (*bus, 2, kHats, "b", 5, 1000); set (*a.line());
+    int letters = 0, shape = 0; packLine (*a.line(), letters, shape); Group other {}; unpackLine (other, letters, shape); check (other.ordered == 1 && other.sections == 4 && other.section[1] == 1 && other.section[0] == 0, "the order line goes into two numbers and back", shape);
+    a.detach(); check (b.line()->sections == 4, "while one machine of the group stays, so does the order line", b.line()->sections.load());
+    b.detach(); Side c; c.attach (*bus, 3, kKick, "c", 5, 2000); check (c.line()->sections == 0 && c.line()->ordered == 0 && c.line()->playing == 0, "a new project does not inherit the order line", c.line()->sections.load());
+    set (*c.line()); Side d; d.attach (*bus, 4, kHats, "d", 5, 100 * kGone); check (d.line()->sections == 0, "nor from a machine that went without saying so", d.line()->sections.load());
+    set (*d.line()); d.setGroup (6); d.setGroup (5); check (d.line()->sections == 0 || c.line()->sections == 4, "a group that was left empty forgets too", d.line()->sections.load());
+    Side e; e.attach (*bus, 6, kBolt, "e", 9, 3000); steps::Pattern p; p.on[0] = p.on[2] = 1; e.publish (p); const int slot = p.slot.load(); p.slide[2] = 1; e.publish (p); check (e.self()->page[slot].slide[2] == 1, "a slide alone reaches the others", e.self()->page[slot].slide[2].load());
+}
+int main (int n, char** a) { const std::string p = n > 1 ? a[1] : "all"; if (p == "all" || p == "start") start(); if (p == "all" || p == "slots") slots(); if (p == "all" || p == "order") order(); if (p == "all" || p == "left") left(); if (p == "all" || p == "reactions") reactions(); if (p == "all" || p == "blocks") blocks(); if (p == "all" || p == "table") table(); std::printf ("%s: %d failed\n", p.c_str(), fails); return fails; }

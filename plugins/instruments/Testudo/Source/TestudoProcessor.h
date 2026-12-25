@@ -15,6 +15,7 @@ struct TestudoTraits
     static constexpr int kMusterShared[4] = { tst::pVolume, tst::pDrive, tst::pYard, tst::pWidth };
     static void rollDice (const sk::roll::Choice& c, float* v, sk::steps::Pattern& p) { tst::roll (c, v, p); }   // the Muster's dice
     static void playSong (const sk::songs::Song& s, float* v, sk::steps::Pattern& p) { tst::playSong (s, v, p); }
+    static float windowStrike (int event, float) { return event == tst::Dsp::evDrop ? 1.0f : 0.0f; }   // the roof dropped from the window stops the others
     static constexpr int kNumParams = tst::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;

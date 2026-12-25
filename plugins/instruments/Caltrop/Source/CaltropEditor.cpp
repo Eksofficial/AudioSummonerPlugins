@@ -681,6 +681,13 @@ CaltropEditor::CaltropEditor (CaltropProcessor& p)
         else if (id == 100) { float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = typed.getParam (i); typed.engineForUi().keepSound (r, v, stage.lastPad); } else typed.engineForUi().usePreset (r, id - 101);
         typed.postEvent (Dsp::evRow, (float) r, 0.8f); strip.repaint();
     };
+    // the rows go out on MIDI channels 1 to 3: with "Channels play rows" off, the file would play them all with this window's sound
+    strip.midiTip = "Rows 2 and 3 are on channels 2 and 3: dragging it with steps on them switches \"Channels play rows\" on. Keep the channels when your host imports it.";
+    strip.beforeMidi = [this]
+    {
+        const auto& p = typed.engineForUi().pattern(); bool more = false; for (int r = 1; r < 3; ++r) for (int i = 0; i < juce::jmin (sk::steps::kMax, p.length.load()); ++i) more = more || p.plays (sk::steps::Pattern::cell (r, i));
+        if (more && typed.getParam (pRowChannels) < 0.5f) typed.setParamFromUi (pRowChannels, 1.0f);
+    };
     strip.midiEdit = [this] (sk::steps::Hit& h)
     {   // a marked step is the other key: open where the row is shut, shut where it is open
         if (! h.mark) return;

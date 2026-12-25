@@ -48,6 +48,8 @@ namespace spr
     inline void playSong (const sk::songs::Song& s, float* v, sk::steps::Pattern& p)
     {
         using sk::roll::set;
-        sk::songs::writeAll (p, s.part[2], true, s.swing); p.note.store (std::clamp (p.note.load() - p.note.load() % 12 + s.key, 0, 115)); p.scale.store (sk::songs::bandOf (s).scale()); p.keyChosen.store (true); (void) v;
+        sk::songs::writeAll (p, s.part[2], true, s.swing);
+        int low = p.note.load(); for (int i = 0; i < kNumPresets; ++i) if (std::string (presets()[(std::size_t) i].name) == s.part[2].preset) low = presetTune (i).key;   // the octave of the song's preset, not of what was there before
+        p.note.store (std::clamp (low - low % 12 + s.key, 0, 115)); p.scale.store (sk::songs::bandOf (s).scale()); p.keyChosen.store (true); (void) v;
     }
 }

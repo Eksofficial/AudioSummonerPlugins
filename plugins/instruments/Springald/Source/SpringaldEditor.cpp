@@ -611,7 +611,7 @@ SpringaldEditor::SpringaldEditor (SpringaldProcessor& p)
 {
     setStage (stage);
     addAndMakeVisible (runes); runes.toBack();
-    addAndMakeVisible (strip); strip.noteName = noteName; strip.markName = "Accent"; strip.midiEdit = [] (sk::steps::Hit& h) { if (h.mark) h.velocity = 127; };
+    addAndMakeVisible (strip); strip.noteName = noteName; strip.markName = "Accent"; strip.midiEdit = spr::midiEdit;
     strip.ownPattern = [this] { showOff (typed.engineForUi().pattern(), presetNow()); };
     for (int i = 0; i < kNumPresets; ++i) strip.patternNames.add (presets()[(size_t) i].name);
     strip.patternOf = [this] (int i) { showOff (typed.engineForUi().pattern(), i); };

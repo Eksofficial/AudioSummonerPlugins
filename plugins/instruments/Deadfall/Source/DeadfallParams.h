@@ -260,4 +260,14 @@ namespace dfl
         p.rubble = v[pRubble] / 100.0; p.twang = v[pCoils] / 100.0; p.vary = v[pVary] / 100.0; p.catchIt = v[pCatch] > 0.5f;
         return p;
     }
+
+    // ---------- a pattern as a MIDI file
+    constexpr int kFallTime = 22;   // controller: how much of its fall the next hit has (127: all of it). Only a falling weight reads it
+    // how early a step starts, in quarter notes (Dsp::setTransport says the same)
+    inline double midiLead (const float* v, double bpm) { const auto p = toPars (v, bpm); return p.fall && p.fallKind != 3 ? p.beat * bpm / 60.0 : 0.0; }
+    inline void midiEdit (sk::steps::Hit& h, double lead)
+    {
+        h.porta = h.slide;                                                             // (a slide without Glide)
+        if (lead > 0.0 && h.early < 0.995 * lead) { h.cc = kFallTime; h.ccValue = std::clamp ((int) std::lround (127.0 * h.early / lead), 0, 127); }   // (steps close together: a shorter fall)
+    }
 }

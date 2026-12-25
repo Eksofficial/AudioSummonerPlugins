@@ -1,5 +1,6 @@
 // SkSteps.h: g++ -std=c++17 -O2 -I Common/Source/SummonerKit Common/Source/SummonerKit/tests/steps_test.cpp -o /tmp/steps && /tmp/steps
 #include "SkSteps.h"
+#include <array>
 #include <cstdio>
 #include <functional>
 #include <random>
@@ -82,5 +83,21 @@ int main()
         Run c; c.playing = false; c.p.play = true; c.p.on[0] = 1; double shared = 3.9; c.n = 0; c.q.begin (c.p, 120, 0, false, &shared); int at = -1; for (int i = 0; i < 9600; ++i) c.q.tick (c.p, [&] (const Hit&) { if (at < 0) at = i; }, [] (int) {}); check (std::abs (at - 2400) < 2, "started together: it joins where the others are (samples)", at); }
     {   // the MIDI file
         Pattern p; p.tuned = true; p.on[0] = p.on[2] = 1; p.row[2] = 2; p.slide[2] = 1; p.repeats[0] = 2; p.chance[0] = 10; const auto m = midiFile (p, 120, false); int ons = 0, offs = 0; for (size_t i = 22; i + 2 < m.size(); ++i) { if ((std::uint8_t) m[i] == 0x90) ++ons; if ((std::uint8_t) m[i] == 0x80) ++offs; } check (m.substr (0, 4) == "MThd" && ons == 3 && offs == 3 && p.now == -1, "as a MIDI file", (double) m.size()); if (FILE* f = std::fopen ("steps.mid", "wb")) { std::fwrite (m.data(), 1, m.size(), f); std::fclose (f); } }
+    {   // Undo of the steps
+        Pattern p; p.on[0] = 1; const auto first = p.save(); p.remember (first); p.on[1] = 1; const auto second = p.save(); p.remember (second); p.on[2] = 1; p.remember (p.save());
+        check (p.undo() && p.save() == second, "Undo: one step back, past an entry that changed nothing"); check (p.undo() && p.save() == first && ! p.undo(), "Undo: and the one before");
+        p.remember (p.save()); p.on[5] = 1; p.forgetUndo(); check (! p.canUndo() && ! p.undo() && p.on[5] == 1, "Undo: a loaded project forgets it");
+        for (int i = 0; i < 80; ++i) { p.remember (p.save()); p.on[8 + i % 16] ^= 1; } int n = 0; while (p.undo()) ++n; check (n == 60, "Undo: sixty steps are kept", n);
+    }
+    {   // the MIDI file: rows on one key each end, a note that starts early goes to the end of the loop, a mark may follow its hit
+        auto events = [] (const std::string& m) { std::vector<std::array<long, 4>> out; size_t i = 22 + 7; long t = 0; while (i < m.size()) { long d = 0; int b; do { b = (unsigned char) m[i++]; d = (d << 7) | (b & 127); } while (b & 128); t += d; const int st = (unsigned char) m[i++]; if (st == 0xff) break; const int a = (unsigned char) m[i++], c = (unsigned char) m[i++]; out.push_back ({ t, st, a, c }); } return out; };
+        Pattern p; p.voices = 3; p.note = 42; p.on[Pattern::cell (1, 4)] = 1; p.on[Pattern::cell (2, 4)] = 1; p.laneKey[0] = 42; p.laneKey[1] = 38; p.laneKey[2] = 38;
+        int ons = 0, offs = 0; for (auto& e : events (midiFile (p, 120, true))) { ons += (e[1] & 0xf0) == 0x90; offs += (e[1] & 0xf0) == 0x80; } check (ons == 2 && offs == 2, "MIDI: two rows on one key, both notes end", offs);
+        Pattern q; q.tuned = true; q.on[0] = q.on[8] = 1; std::vector<long> at; for (auto& e : events (midiFile (q, 120, false, -1, {}, 1.0))) if (e[1] == 0x90) at.push_back (e[0]);
+        check (at == std::vector<long> { 960, 2880 }, "MIDI: with a lead the first step's note stands at the end of the loop", at.empty() ? -1 : (double) at[0]);
+        at.clear(); for (auto& e : events (midiFile (q, 120, false, -1, {}, 12.0))) if (e[1] == 0x90) at.push_back (e[0]); check (at.size() == 2, "MIDI: a lead longer than the loop still writes every note", (double) at.size());
+        Pattern m; m.on[0] = m.mark[0] = 1; std::vector<long> keys; for (auto& e : events (midiFile (m, 120, false, 46, [] (Hit& h) { h.markNote = 8; h.markVelocity = 33; h.markLast = true; }))) if (e[1] == 0x90) { keys.push_back (e[2]); if (e[2] == 8) keys.push_back (e[3]); }
+        check (keys == std::vector<long> { 36, 8, 33 }, "MIDI: a mark's own key and strength, after its hit", (double) keys.size());
+    }
     std::printf ("%d failed\n", fails); return fails;
 }

@@ -9,6 +9,7 @@
 //  - The window reads the motion of the machine that was struck last from Trace (a lock-free history).
 
 #include <atomic>
+#include <bitset>
 #include <vector>
 #include "SkInstrument.h"
 #include "SkSpatial.h"
@@ -155,7 +156,7 @@ namespace dfl
         void reset()
         {
             for (auto& m : voice) m.reset();
-            echo.reset(); yard.reset(); cut.reset(); pool.reset(); player.reset(); nWait = 0; nHeld = 0; shown = 0; env = 0.0; sub1 = sub2 = 0.0; hopN = 0; hopPk = 0.0f; count = 0; snap = true; slid = false; for (auto& t : thrown) t.clear(); bend = 0.0; redHold = 1.0;
+            echo.reset(); yard.reset(); cut.reset(); pool.reset(); player.reset(); nWait = 0; nHeld = 0; shown = 0; env = 0.0; sub1 = sub2 = 0.0; hopN = 0; hopPk = 0.0f; count = 0; snap = true; slid = porta = false; byHand.reset(); fallShare = landIn = -1.0; for (auto& t : thrown) t.clear(); bend = 0.0; redHold = 1.0;
         }
         void regenerate (unsigned int s) { seed = s ? s : 0x9e3779b9u; count = 0; }
         void setOutput (sk::OutMode m, double lfeSend) { format = m == sk::OutMode::surround71 ? 2 : m == sk::OutMode::surround51 ? 1 : 0; lfe = std::clamp (lfeSend, 0.0, 1.0); }
@@ -191,9 +192,21 @@ namespace dfl
         {
             switch (type)
             {
-                case 1: if (d2 > 0) { noteOn (d1, 1.0 - velSens * (1.0 - d2 / 127.0)); break; } [[fallthrough]];
-                case 2: noteOff (d1); break;
+                case 1:
+                    if (d2 > 0)
+                    {
+                        byHand.set ((size_t) (d1 & 127));
+                        if (porta && slideOn (d1)) break;                       // portamento on (CC 65): a key over a held one slides without Glide, as a sliding step does
+                        if (fallShare >= 0.0) { landIn = fallShare * live.beat; fallShare = -1.0; }
+                        noteOn (d1, 1.0 - velSens * (1.0 - d2 / 127.0)); landIn = -1.0; break;
+                    }
+                    [[fallthrough]];
+                case 2: byHand.reset ((size_t) (d1 & 127)); noteOff (d1); break;
                 case 3: allOff(); break;
+                case 4:
+                    if (d1 == 65) porta = d2 >= 64;
+                    if (d1 == kFallTime) fallShare = d2 / 127.0;                // how much of its fall the next hit has: a pattern dragged out as MIDI
+                    break;
                 case 5: bend = (d1 - 8192) / 8192.0 * 2.0; for (int i = 0; i < kVoices; ++i) if (voice[i].isAwake()) voice[i].bendTo (hzOf (noteOf[i])); break;
                 default: break;
             }
@@ -206,11 +219,11 @@ namespace dfl
         {
             switch (type)
             {
-                case evStrike: noteOn (std::clamp ((int) a, 0, 127), std::clamp ((double) b, 0.02, 1.0)); break;
-                case evOff:    noteOff ((int) a); break;
+                case evStrike: byHand.set ((size_t) std::clamp ((int) a, 0, 127)); noteOn (std::clamp ((int) a, 0, 127), std::clamp ((double) b, 0.02, 1.0)); break;
+                case evOff:    byHand.reset ((size_t) std::clamp ((int) a, 0, 127)); noteOff ((int) a); break;
                 case evGrab:   if (std::isfinite (a)) voice[shown].grab (std::clamp ((double) a, -5.0, 3.0)); break;
                 case evLetGo:  voice[shown].letGo(); break;
-                case evPanic:  for (auto& m : voice) m.stop(); echo.reset(); yard.reset(); pool.reset(); nHeld = 0; break;
+                case evPanic:  for (auto& m : voice) m.stop(); echo.reset(); yard.reset(); pool.reset(); nHeld = 0; byHand.reset(); break;
                 default: break;
             }
         }
@@ -218,7 +231,7 @@ namespace dfl
         inline void process (double, double, double* out)
         {
             if (nWait > 0) runEvents();
-            player.tick (steps, [this] (const sk::steps::Hit& h) { landIn = player.lead > 0.0 ? h.early : -1.0; if (h.slide && slideOn (h.note)) return; noteOn (h.note, 1.0 - velSens * (1.0 - h.velocity / 127.0)); landIn = -1.0; }, [this] (int n) { noteOff (n); });
+            player.tick (steps, [this] (const sk::steps::Hit& h) { landIn = player.lead > 0.0 ? h.early : -1.0; if (h.slide && slideOn (h.note)) return; noteOn (h.note, 1.0 - velSens * (1.0 - h.velocity / 127.0)); landIn = -1.0; }, [this] (int n) { if (! byHand[(size_t) (n & 127)]) noteOff (n); });   // (a key held by hand is not let go by a step)
             Frame f; double pos[3] = { 0, 0, 0 };
             for (int i = 0; i < kVoices; ++i)
             {
@@ -335,14 +348,14 @@ namespace dfl
                     break;
                 }
         }
-        void allOff() { for (auto& m : voice) m.release(); nHeld = 0; }
+        void allOff() { for (auto& m : voice) m.release(); nHeld = 0; byHand.reset(); porta = false; }
 
         Machine voice[kVoices]; Pars own[kVoices], live; int noteOf[kVoices] = { 31, 31, 31, 31 };
         sk::inst::VoicePool<kVoices> pool; int heldKeys[16] {}, nHeld = 0, shown = 0;
         SpringEcho echo; Yard yard; LowCut cut; Trace trace;
         float raw[kNumParams] {}; sk::scatter::Throw<kNumDials> thrown[kVoices];
         static constexpr int kWait = 32; struct Waiting { int type; float a, b; } wait[kWait] {}; int nWait = 0;
-        mutable sk::steps::Pattern steps; sk::steps::Player player; double landIn = -1.0; bool slid = false; static constexpr double kSlide = 0.07;
+        mutable sk::steps::Pattern steps; sk::steps::Player player; double landIn = -1.0, fallShare = -1.0; bool slid = false, porta = false; std::bitset<128> byHand; static constexpr double kSlide = 0.07;
         double rate = 48000.0, bpm = 120.0, glide = 0.0, velSens = 0.8, tune = 0.0, bend = 0.0, lfe = 0.3;
         double tEcho = 0, tYard = 0, tWidth = 0.5, tGain = 0.8, gEcho = 0, gYard = 0, gWidth = 0.5, gGain = 0.8, smooth = 0.01, limC = 0.9997, env = 0.0, redHold = 1.0, subC = 0.01, sub1 = 0.0, sub2 = 0.0;
         int takes = 0, format = 0, hop = 32, hopN = 0; float hopPk = 0.0f; bool four = false, snap = true;
