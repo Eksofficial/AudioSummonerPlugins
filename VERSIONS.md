@@ -120,11 +120,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.1.1 |
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
-| | | Deadfall | 0.8.0 |
-| | | Caltrop | 0.6.0 |
-| | | Springald | 0.6.0 |
-| | | Testudo | 0.6.0 |
-| | | Palisade | 0.3.0 |
+| | | Deadfall | 0.9.0 |
+| | | Caltrop | 0.7.0 |
+| | | Springald | 0.7.0 |
+| | | Testudo | 0.7.0 |
+| | | Palisade | 0.4.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -135,6 +135,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Deadfall 0.9.0, Caltrop 0.7.0, Springald 0.7.0, Testudo 0.7.0, Palisade 0.4.0 (2026-12-25): songs and the order line
+- Muster, Songs: sixteen songs, each with a preset and four patterns for every machine, one key, a suggested tempo (shown only: set your project to it) and an order. Machines that are not open are named. Undo takes a song back.
+- Muster, Order: letters A to D, up to 16 sections of 1, 2 or 4 bars; the machines change pattern together on the sample, and follow the song position after a jump. Off until you switch it on or load a song. Saved with the project and in saved sets.
+- **Install all five together.** With the order line off, sound is unchanged.
 
 ### Deadfall 0.8.0, Caltrop 0.6.0, Springald 0.6.0, Testudo 0.6.0, Palisade 0.3.0 (2026-12-25): the dice
 - Muster: tick Patterns, Pitch, Sounds, Feel, pick Nudge, Vary or All new, and Roll. All ticked machines get the same key, scale, rhythm style and length. A lock keeps a machine as it is, and one Undo puts every machine back. Volume and output settings are never rolled.

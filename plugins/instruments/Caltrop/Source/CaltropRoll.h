@@ -3,7 +3,7 @@
 // Caltrop's side of the dice (SkRoll.h): the lots Cast lots draws, and a whole roll of pattern, pitch, sound and feel. Plain C++, no JUCE.
 
 #include "CaltropParams.h"
-#include "SkRoll.h"
+#include "SkSongs.h"
 
 namespace clt
 {
@@ -45,5 +45,12 @@ namespace clt
             for (const auto& q : l) if (! among (q.first, { pVolume, pWidth, pVary, pTune })) turn (v, kParams, q.first, q.second, c, r, among (q.first, { pUnder, pThings, pRoll, pRate, pHexKind }));
         }
         if (c.what & kFeel) { sk::roll::Rng r = rngOf (c, me, 4); feel (p, c, b, r); loose (v, kParams, c, r, pVary, pRandom, pRandomEnd - pRandom); }
+    }
+
+    // this machine's part of a song (its preset is already loaded)
+    inline void playSong (const sk::songs::Song& s, float* v, sk::steps::Pattern& p)
+    {
+        using sk::roll::set;
+        sk::songs::writeAll (p, s.part[1], false, s.swing); set (v, kParams, pTune, (float) sk::songs::bandOf (s).offset());
     }
 }

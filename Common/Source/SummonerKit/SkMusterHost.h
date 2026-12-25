@@ -7,7 +7,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "SkMuster.h"
-#include "SkRoll.h"
+#include "SkSongs.h"
 #include "SkParams.h"
 #if JUCE_WINDOWS
  #include <process.h>
@@ -109,7 +109,7 @@ namespace sk { namespace muster
             side.heartbeat (juce::Time::currentTimeMillis()); side.publish (pattern);
             for (int i = 0; i < kShared; ++i) if (auto* q = param (i)) m->value[i].store (q->getValue());
             { juce::String t; bool d = false; { const juce::SpinLock::ScopedLockType l (trackLock); if (trackDirty) { t = track; trackDirty = false; d = true; } } if (d) side.setTrack (t.toRawUTF8()); }
-            keep();
+            keep(); keepLine();
             side.obey ([this] (int what, int a, float x)
             {
                 if ((what == oSet || what == oMove) && a == sSwing) pattern.swing.store (juce::jlimit (0, 100, juce::roundToInt (100.0f * x) + (what == oMove ? pattern.swing.load() : 0)));
@@ -118,12 +118,32 @@ namespace sk { namespace muster
                 else if (what == oLength) pattern.length.store (juce::jlimit (1, steps::kMax, a));
                 else if (what == oRate) pattern.rate.store (juce::jlimit (0, steps::kRates - 1, a));
                 else if (what == oSave) { juce::MemoryBlock d; proc.getStateInformation (d); const auto f = setPart (a, index()), t = f.withFileExtension ("tmp"); if (t.replaceWithData (d.getData(), d.getSize())) t.moveFileTo (f); }
-                else if (what == oLoad) { juce::MemoryBlock d; const auto f = setPart (a, index()); if (f.loadFileAsData (d)) { f.deleteFile(); const int g = choice; proc.setStateInformation (d.getData(), (int) d.getSize()); keep(); setGroupChoice (g); if (auto* s = side.self()) s->in.store (1); } }
+                else if (what == oLoad) { juce::MemoryBlock d; const auto f = setPart (a, index()); if (f.loadFileAsData (d)) { f.deleteFile(); const int g = choice; proc.setStateInformation (d.getData(), (int) d.getSize()); keep(); setGroupChoice (g); keepLine(); if (auto* s = side.self()) s->in.store (1); } }
                 else if (other) other (what, a, x);
             });
             if (saving != 0) collect();
         }
         int index() const { return (int) (side.self() - side.table()->member); }
+        // the order line, "bars:AABA" (bars 0: switched off); empty: none
+    public:
+        juce::String line() const
+        {
+            auto* g = side.line(); if (g == nullptr) return {}; const int n = juce::jlimit (0, kSections, g->sections.load()); if (n == 0) return {};
+            juce::String s (g->ordered.load()); s << ":"; for (int i = 0; i < n; ++i) s << juce::String::charToString ((juce::juce_wchar) ('A' + juce::jlimit (0, 3, g->section[i].load()))); return s;
+        }
+        void setLine (const juce::String& s)
+        {
+            auto* g = side.line(); if (g == nullptr) return; const auto letters = s.fromFirstOccurrenceOf (":", false, false); const int n = juce::jmin (kSections, letters.length());
+            for (int i = 0; i < n; ++i) g->section[i].store (juce::jlimit (0, 3, (int) letters[i] - 'A'));
+            g->sections.store (n); g->ordered.store (n > 0 ? juce::jlimit (0, 4, s.upToFirstOccurrenceOf (":", false, false).getIntValue()) : 0);
+        }
+    private:
+        void keepLine()
+        {
+            const auto now = state.state.getProperty ("musterLine").toString();
+            if (now != lastLine) { lastLine = now; if (now.isNotEmpty()) setLine (now); return; }
+            if (const auto l = line(); l != now) { lastLine = l; state.state.setProperty ("musterLine", l, nullptr); }
+        }
         // what the plugin keeps with its session: "group;in;mute;duck;ms;shake;roof", and ";1" when locked against the dice
         void keep()
         {
@@ -139,7 +159,7 @@ namespace sk { namespace muster
         }
 
         juce::AudioProcessor& proc; juce::AudioProcessorValueTreeState& state; const ParamInfo* params; const int* shared;
-        int choice = 0, saving = 0, patience = 0; juce::String last, track; bool trackDirty = false; juce::SpinLock trackLock; std::vector<int> asked; juce::File saveTo; std::function<void (juce::String)> saved;
+        int choice = 0, saving = 0, patience = 0; juce::String last, lastLine, track; bool trackDirty = false; juce::SpinLock trackLock; std::vector<int> asked; juce::File saveTo; std::function<void (juce::String)> saved;
         JUCE_DECLARE_NON_COPYABLE (Host)
     };
 }}

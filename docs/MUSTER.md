@@ -30,10 +30,18 @@ session, sets), `SkMusterUI.h` (the button and the panel), hooks in `SkProcessor
 `SkRoll.h` holds what all agree on (from one seed: key, scale, rhythm style, length, swing) and the common ways to lay steps and move controls; each
 machine's `XxxRoll.h` holds its lots (also what Cast lots draws) and its `roll()`, reached through `Traits::rollDice`, so it works with the windows
 closed. Orders `oRoll` and `oBack`; a locked or unticked machine forgets its Undo. Never rolled: Volume, Width, output settings. Caltrop's rows 2 and 3 keep
-their sounds. Undo is one step and lives while the plugin is loaded. Test: `tests/roll_test.cpp` (one machine at a time).
+their sounds. Undo is one step and lives while the plugin is loaded. Test: `tests/roll_test.cpp` (one machine at a time, or `songs`).
+
+## Songs and the order line
+`SkSongs.h` holds the sixteen songs (a preset by name and patterns A to D for each machine, key, scale, swing, tempo, order); each machine's `playSong`
+(in `XxxRoll.h`, `Traits::playSong`) writes its part, after the processor has loaded the preset. Order `oSong`; the dice's Undo takes it back, and the
+order line with it. Caltrop's rows 2 and 3 keep their own sounds. The order line lives in the shared table (`Group::ordered` is bars a section, 0 off),
+is kept by every machine as `musterLine` and is applied on the audio thread (`Side::begin`): the pattern of the section is taken at once and the next one
+is armed for its exact quarter note. While it is on and playing it overrides A to D by hand. In a jump of the host's position across a bar line, with
+sections longer than a bar, one block could change early. The tempo of a song is only shown.
 
 ## Tests
-`Common/Source/SummonerKit/tests/muster_test.cpp` (parts start, slots, reactions, blocks, table: a make-believe host with any order, block size and delay),
+`Common/Source/SummonerKit/tests/muster_test.cpp` (parts start, slots, order, reactions, blocks, table: a make-believe host with any order, block size and delay),
 `plugins/instruments/tests/machines_test.cpp` (parts random, rows, slide, muster: the five real engines). The window harness also starts three real
 instances, saves a set, changes them and opens it again. All of it on Linux with synthetic timing.
 

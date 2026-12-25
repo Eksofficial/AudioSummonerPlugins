@@ -191,6 +191,7 @@ namespace sk
         // the dice (opt-in: Traits::rollDice, SkRoll.h): roll this machine, and put back what it was before the last roll
         virtual void rollOwn (const sk::roll::Choice&) {}
         virtual void rollUndo() {}
+        virtual void playSong (int) {}   // (Traits::playSong, SkSongs.h: its preset, its four patterns; the dice's Undo takes it back)
         virtual void rollForget() {}
         virtual bool rollCanUndo() const { return false; }
         virtual sk::muster::Host* muster() { return nullptr; }         // the Muster (opt-in: Traits kMuster): null when the plugin has none
@@ -380,6 +381,8 @@ namespace sk
     template <class X> struct HasMuster<X, std::void_t<decltype (X::kMuster)>> : std::true_type {};
     template <class X, class = void> struct HasDice : std::false_type {};
     template <class X> struct HasDice<X, std::void_t<decltype (&X::rollDice)>> : std::true_type {};
+    template <class X, class = void> struct HasSong : std::false_type {};
+    template <class X> struct HasSong<X, std::void_t<decltype (&X::playSong)>> : std::true_type {};
     template <class X, class = void> struct HasStepLead : std::false_type {};
     template <class X> struct HasStepLead<X, std::void_t<decltype (double (std::declval<const X&>().stepLead()))>> : std::true_type {};
     template <class X, class = void> struct HasNudge : std::false_type {};
@@ -469,6 +472,7 @@ namespace sk
                 {
                     auto* m = musterSide->side.self(); if (m == nullptr) return;
                     if (what == sk::muster::oBack) rollUndo();
+                    else if (what == sk::muster::oSong) { if (m->in.load() != 0 && m->lock.load() == 0) playSong (a); else rollForget(); }
                     else if (what == sk::muster::oRoll)
                     {
                         const int code = juce::roundToInt (x);
@@ -1055,9 +1059,22 @@ namespace sk
             if constexpr (HasDice<T>::value)
             {
                 std::vector<float> v ((size_t) N); for (int i = 0; i < N; ++i) v[(size_t) i] = getParam (i);
-                rollValues = v; rollSteps = dsp.pattern().save(); rolled = true;
+                rollValues = v; rollSteps = dsp.pattern().save(); rolled = true; rollPreset = -1;
                 T::rollDice (choice, v.data(), dsp.pattern());
                 for (int i = 0; i < N; ++i) if (v[(size_t) i] != rollValues[(size_t) i]) setParamFromUi (i, v[(size_t) i]);
+            }
+        }
+        void playSong (int which) override
+        {
+            if constexpr (HasSong<T>::value && HasMuster<T>::value)
+            {
+                const auto& song = sk::songs::song (which); const juce::String name (song.part[T::kMuster - 1].preset);
+                rollValues.resize ((size_t) N); for (int i = 0; i < N; ++i) rollValues[(size_t) i] = getParam (i);
+                rollSteps = dsp.pattern().save(); rolled = true; rollPreset = currentPreset.load(); rollName = currentUserName;
+                for (int i = 0; i < numFactoryPresets(); ++i) if (presetName (i) == name) { applyPreset (i); break; }
+                std::vector<float> v ((size_t) N); for (int i = 0; i < N; ++i) v[(size_t) i] = getParam (i);
+                const auto was = v; T::playSong (song, v.data(), dsp.pattern());
+                for (int i = 0; i < N; ++i) if (v[(size_t) i] != was[(size_t) i]) setParamFromUi (i, v[(size_t) i]);
             }
         }
         void rollUndo() override
@@ -1067,6 +1084,7 @@ namespace sk
                 if (! rolled) return;
                 rolled = false; dsp.pattern().load (rollSteps);
                 for (int i = 0; i < N; ++i) if (getParam (i) != rollValues[(size_t) i]) setParamFromUi (i, rollValues[(size_t) i]);
+                if (rollPreset >= 0) { currentPreset.store (rollPreset); currentUserName = rollName; }
             }
         }
         void rollForget() override { rolled = false; }
@@ -1408,7 +1426,7 @@ namespace sk
         sk::lic::Nag nag;
         // Summoner Link (only made with Traits kLink; declared after apvts, so it goes first)
         std::unique_ptr<sk::link::LinkSide> linkSide;
-        std::vector<float> rollValues; std::string rollSteps; bool rolled = false;   // (what was there before the last roll)
+        std::vector<float> rollValues; std::string rollSteps; bool rolled = false; int rollPreset = -1; juce::String rollName;   // (what was there before the last roll)
         std::unique_ptr<sk::muster::Host> musterSide;   // (only made with Traits kMuster)
         std::unique_ptr<sk::roomlink::Side> roomSide;   // (only made with Traits kRoomLink)
         float linkLvlIn = 0.0f, linkLvlOut = 0.0f;

@@ -3,7 +3,7 @@
 // Palisade's side of the dice (SkRoll.h): the lots Cast lots draws, and a whole roll of pattern, pitch, sound and feel. Plain C++, no JUCE.
 
 #include "PalisadeParams.h"
-#include "SkRoll.h"
+#include "SkSongs.h"
 
 namespace pal
 {
@@ -26,6 +26,25 @@ namespace pal
         for (const auto& q : v) out.push_back ({ (int) q[0], q[1] });
     }
 
+    // the row climbs the key: from the first stake's octave (climb), otherwise each stake moves to the nearest note of the scale
+    inline void tuneRow (float* v, const sk::roll::Band& b, bool climb)
+    {
+        const int from = (int) std::lround (v[at (0, oTune)]); const int root = std::min (from - from % 12 + b.key, 72);
+        for (int s = 0; s < kStakes; ++s)
+        {
+            const int id = at (s, oTune); int to = root + b.degree (s);
+            if (! climb)
+            {
+                const int now = (int) std::lround (v[id]); int best = 1000;
+                for (int o = -1; o < 11; ++o) for (int d = 0; d < 7; ++d) { const int n = 12 * o + b.key + b.degree (d); if (std::abs (n - now) < std::abs (best - now)) best = n; }
+                to = best;
+            }
+            while (to > kParams[id].hi) to -= 12;
+            while (to < kParams[id].lo) to += 12;
+            v[id] = (float) to;
+        }
+    }
+
     inline void roll (const sk::roll::Choice& c, float* v, sk::steps::Pattern& p)
     {
         using namespace sk::roll; const sk::roll::Band b = sk::roll::band (c.seed); const sk::roll::Groove& g = groove (b.style); constexpr int me = 5;
@@ -46,21 +65,7 @@ namespace pal
         }
         if (c.what & kPitch)
         {
-            // the row climbs the key: a new roll sets it from the first stake's octave, otherwise each stake moves to the nearest note of the scale
-            const int from = (int) std::lround (v[at (0, oTune)]); const int root = std::min (from - from % 12 + b.key, 72);
-            for (int s = 0; s < kStakes; ++s)
-            {
-                const int id = at (s, oTune); int to = root + b.degree (s);
-                if (c.strength != kNew)
-                {
-                    const int now = (int) std::lround (v[id]); int best = 1000;
-                    for (int o = -1; o < 11; ++o) for (int d = 0; d < 7; ++d) { const int n = 12 * o + b.key + b.degree (d); if (std::abs (n - now) < std::abs (best - now)) best = n; }
-                    to = best;
-                }
-                while (to > kParams[id].hi) to -= 12;
-                while (to < kParams[id].lo) to += 12;
-                v[id] = (float) to;
-            }
+            tuneRow (v, b, c.strength == sk::roll::kNew);
         }
         if (c.what & kSounds)
         {
@@ -79,5 +84,12 @@ namespace pal
             }
         }
         if (c.what & kFeel) { sk::roll::Rng r = rngOf (c, me, 4); feel (p, c, b, r); loose (v, kParams, c, r, pVary, pRandom, pRandomEnd - pRandom); }
+    }
+
+    // this machine's part of a song (its preset is already loaded)
+    inline void playSong (const sk::songs::Song& s, float* v, sk::steps::Pattern& p)
+    {
+        using sk::roll::set;
+        const sk::songs::Strokes strokes { open, slap, mute, bass }; sk::songs::writeAll (p, s.part[4], false, s.swing, &strokes); tuneRow (v, sk::songs::bandOf (s), false);
     }
 }

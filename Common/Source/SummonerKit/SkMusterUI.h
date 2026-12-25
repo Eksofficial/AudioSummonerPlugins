@@ -49,6 +49,11 @@ namespace sk { namespace muster
                             g.setColour (P.ink); g.setFont (rite::cinzel (10.0f).withExtraKerningFactor (0.1f)); g.drawText ("Roll", r.withTrimmedLeft (18.0f), juce::Justification::centred, false); break;
                         }
                         case zUndo:  box ("Undo", false); break;
+                        case zSongs: box ("Songs", false); break;
+                        case zLine:  box ("Order", lineBars() > 0); break;
+                        case zPart:  { auto* q = host.side.line(); box (juce::String::charToString ((juce::juce_wchar) ('A' + juce::jlimit (0, 3, q->section[z.index].load()))), z.index == playingPart(), lineBars() == 0); break; }
+                        case zMore:  box ("+", false); break;
+                        case zBars:  box (juce::String (juce::jmax (1, lineBars())) + (lineBars() > 1 ? " bars" : " bar"), false, lineBars() == 0); break;
                         default: break;
                     }
                     continue;
@@ -113,8 +118,20 @@ namespace sk { namespace muster
                 case zLock:  flip (m->lock); break;
                 case zWhat:  host.rollWhat ^= 1 << z.index; break;
                 case zFar:   host.rollStrength = (host.rollStrength + 1) % 3; break;
-                case zRoll:  rollAll(); break;
-                case zUndo:  for (int i : host.members()) Side::tell (b->member[i], oBack); said = "Undone."; break;
+                case zRoll:  rollAll(); songLast = false; break;
+                case zUndo:  for (int i : host.members()) Side::tell (b->member[i], oBack); if (songLast) host.setLine (lineBefore); songLast = false; said = "Undone."; break;
+                case zSongs: songMenu (z.r); break;
+                case zLine:  if (auto* q = host.side.line()) { if (q->sections.load() == 0) { q->section[0].store (0); q->sections.store (1); } q->ordered.store (q->ordered.load() > 0 ? 0 : 1); } break;
+                case zPart:
+                    if (auto* q = host.side.line())
+                    {
+                        const int n = q->sections.load();
+                        if (! e.mods.isPopupMenu()) q->section[z.index].store ((q->section[z.index].load() + 1) % steps::kSlots);
+                        else { for (int i = z.index; i + 1 < n; ++i) q->section[i].store (q->section[i + 1].load()); q->sections.store (juce::jmax (0, n - 1)); if (n <= 1) q->ordered.store (0); }
+                    }
+                    break;
+                case zMore:  if (auto* q = host.side.line()) if (const int n = q->sections.load(); n < kSections) { q->section[n].store (n > 0 ? q->section[n - 1].load() : 0); q->sections.store (n + 1); } break;
+                case zBars:  if (auto* q = host.side.line()) if (const int n = q->ordered.load(); n > 0) q->ordered.store (n >= 4 ? 1 : n * 2); break;
                 case zLong:  longMenu (z); break;
                 case zLevel: case zDuck: case zShake: case zBack: slide (e); break;
                 default: break;
@@ -137,11 +154,11 @@ namespace sk { namespace muster
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { scroll = juce::jlimit (0.0f, juce::jmax (0.0f, tall - (float) view().getHeight()), scroll - w.deltaY * 160.0f); repaint(); }
 
     private:
-        enum What { zNone = 0, zPlay, zSlot, zGroup, zSave, zOpen, zClose, zAll, zIn, zMute, zSolo, zLevel, zLong, zDuck, zBack, zShake, zRoof, zStep, zLock, zWhat, zFar, zRoll, zUndo };
+        enum What { zNone = 0, zPlay, zSlot, zGroup, zSave, zOpen, zClose, zAll, zIn, zMute, zSolo, zLevel, zLong, zDuck, zBack, zShake, zRoof, zStep, zLock, zWhat, zFar, zRoll, zUndo, zSongs, zLine, zPart, zMore, zBars };
         struct Zone { int what = zNone, member = -1, index = 0; juce::Rectangle<float> r; };
         struct Row { int member = 0, lanes = 1; juce::Rectangle<float> r; };
         juce::Rectangle<int> view() const { return { 1, 38, getWidth() - 2, getHeight() - 38 - kFoot }; }
-        static constexpr int kFoot = 82;
+        static constexpr int kFoot = 106;
         static const steps::Page& page (const Member& m) { return m.page[juce::jlimit (0, steps::kSlots - 1, m.slot.load())]; }
         juce::Rectangle<float> cellBox (const Row& q, int lane, int step) const { const float w = 324.0f / (float) steps::kMax; return { q.r.getX() + w * (float) step + (float) (step / 4) * 1.0f, q.r.getY() + 21.0f + 9.0f * (float) lane, w - 1.5f, 7.5f }; }
         // each machine in the colour of its own window
@@ -155,8 +172,14 @@ namespace sk { namespace muster
             add (zPlay, -1, 0, { 92, 10, 26, 20 }); for (int i = 0; i < steps::kSlots; ++i) add (zSlot, -1, i, { 126.0f + 21.0f * (float) i, 10, 19, 20 }); add (zGroup, -1, 0, { 222, 10, 96, 20 }); add (zSave, -1, 0, { 326, 10, 74, 20 }); add (zOpen, -1, 0, { 406, 10, 74, 20 }); add (zClose, -1, 0, { W - 36.0f, 10, 22, 20 });
             for (int i = 0; i < 5; ++i) { const float w = (W - 28.0f - 4.0f * 6.0f) / 5.0f; add (zAll, -1, i, { 14.0f + (w + 6.0f) * (float) i, (float) getHeight() - 34.0f, w, 22.0f }); }
             {
-                const float ry = (float) getHeight() - 80.0f; for (int i = 0; i < 4; ++i) { static constexpr float x[4] = { 14, 92, 148, 210 }, wd[4] = { 74, 52, 58, 46 }; add (zWhat, -1, i, { x[i], ry, wd[i], 18 }); }
-                add (zFar, -1, 0, { 268, ry, 72, 18 }); add (zRoll, -1, 0, { 346, ry, 70, 18 }); add (zUndo, -1, 0, { 422, ry, 56, 18 });
+                {
+                    const float ly = (float) getHeight() - 104.0f; add (zLine, -1, 0, { 14, ly, 54, 18 }); const int n = host.side.line() != nullptr ? juce::jlimit (0, kSections, host.side.line()->sections.load()) : 0;
+                    for (int i = 0; i < n; ++i) add (zPart, -1, i, { 74.0f + 23.0f * (float) i, ly, 21, 18 });
+                    if (n < kSections) add (zMore, -1, 0, { 74.0f + 23.0f * (float) n, ly, 21, 18 });
+                    add (zBars, -1, 0, { 456, ly, 52, 18 });
+                }
+                const float ry = (float) getHeight() - 80.0f; for (int i = 0; i < 4; ++i) { static constexpr float x[4] = { 14, 84, 132, 188 }, wd[4] = { 66, 44, 52, 40 }; add (zWhat, -1, i, { x[i], ry, wd[i], 18 }); }
+                add (zFar, -1, 0, { 232, ry, 60, 18 }); add (zRoll, -1, 0, { 296, ry, 62, 18 }); add (zUndo, -1, 0, { 362, ry, 46, 18 }); add (zSongs, -1, 0, { 412, ry, 54, 18 });
             }
             float y = (float) view().getY() + 4.0f - scroll; const float top = y; auto* b = host.side.table(); if (b == nullptr) return rows;
             for (int i : host.members())
@@ -172,6 +195,26 @@ namespace sk { namespace muster
         }
         Zone at (juce::Point<float> p) { layout(); for (const auto& z : zones) if (z.r.contains (p) && (z.member < 0 || view().toFloat().contains (p))) return z; return {}; }
         bool stepAt (juce::Point<float> p, int& member, int& c) { if (! view().toFloat().contains (p)) return false; for (const auto& q : layout()) if (q.r.contains (p)) for (int l = 0; l < q.lanes; ++l) for (int i = 0; i < page (host.side.table()->member[q.member]).length.load(); ++i) if (cellBox (q, l, i).expanded (0.75f).contains (p)) { member = q.member; c = steps::Pattern::cell (l, i); return true; } return false; }
+        int lineBars() const { auto* q = host.side.line(); return q == nullptr ? 0 : q->ordered.load(); }
+        int playingPart() const
+        {
+            auto* q = host.side.line(); auto* m = host.side.self(); if (q == nullptr || m == nullptr || lineBars() == 0 || q->sections.load() <= 0 || m->runs.load() == 0) return -1;
+            return (int) ((std::int64_t) (juce::jmax (0.0, m->pos.load()) / (steps::kBar * lineBars())) % q->sections.load());
+        }
+        void songMenu (juce::Rectangle<float> r)
+        {
+            juce::PopupMenu m; for (int i = 0; i < songs::kSongs; ++i) m.addItem (i + 1, juce::String (songs::song (i).name) + "  (" + juce::String (songs::song (i).bpm) + " BPM)");
+            menu (m, r, [this] (int k) { loadSong (k - 1); }); drag = {};
+        }
+        void loadSong (int which)
+        {
+            auto* b = host.side.table(); if (b == nullptr) return; const auto& s = songs::song (which);
+            lineBefore = host.line(); if (lineBefore.isEmpty()) lineBefore = "0:A"; songLast = true; host.setLine ("1:" + juce::String (s.order));
+            bool open[kRow + 1] {}; for (int i : host.members()) { open[juce::jlimit (0, (int) kRow, b->member[i].kind.load())] = true; Side::tell (b->member[i], oSong, which); }
+            static constexpr const char* names[5] = { "Deadfall", "Caltrop", "Springald", "Testudo", "Palisade" };
+            juce::StringArray missing; for (int k = 0; k < 5; ++k) if (! open[k + 1]) missing.add (names[k]);
+            said = juce::String (s.name) + ": " + juce::String (s.bpm) + " BPM" + (missing.isEmpty() ? ". Set your project to that tempo." : ". Not open: " + missing.joinIntoString (", "));
+        }
         // one seed for all: the same key, scale, rhythm and length everywhere
         void rollAll()
         {
@@ -209,6 +252,11 @@ namespace sk { namespace muster
                 case zFar:   return "How far to go. Nudge changes a little, Vary about half, All new starts over.";
                 case zRoll:  return "Rolls every ticked, unlocked machine together: one key, scale and rhythm. Volume is never touched.";
                 case zUndo:  return "Puts back what every machine was before the last roll.";
+                case zSongs: return "Sixteen whole songs: sounds, four patterns and an order for every machine that is open. Undo takes one back.";
+                case zLine:  return "On: the machines change pattern by themselves, in this order, while they play.";
+                case zPart:  return "One section of the song. Click for the next letter, right-click to remove it.";
+                case zMore:  return "Adds a section.";
+                case zBars:  return "How long each section is.";
                 case zRoof:  return "When Testudo's roof falls, this stops too.";
                 default: return {};
             }
@@ -233,7 +281,7 @@ namespace sk { namespace muster
         }
         void timerCallback() override { repaint(); }
 
-        SkProcessorBase& proc; Host& host; steps::Pattern& pat; steps::Strip& strip; std::vector<Zone> zones; Zone hot, drag; float scroll = 0.0f, tall = 0.0f, moved = 0.0f; bool painting = true; juce::String said; std::unique_ptr<juce::FileChooser> chooser;
+        SkProcessorBase& proc; Host& host; steps::Pattern& pat; steps::Strip& strip; std::vector<Zone> zones; Zone hot, drag; float scroll = 0.0f, tall = 0.0f, moved = 0.0f; bool painting = true; juce::String said, lineBefore; bool songLast = false; std::unique_ptr<juce::FileChooser> chooser;
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Panel)
     };
 

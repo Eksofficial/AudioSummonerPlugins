@@ -31,7 +31,7 @@ namespace sk { namespace muster
     constexpr int kMembers = 32, kGroups = 32, kOrders = 32, kShared = 4;
     enum Kind { kNoKind = 0, kKick, kHats, kBolt, kWall, kRow };
     enum Shared { sVolume = 0, sDrive, sYard, sWidth, sSwing };                         // what the shared dials move (the first four are parameters)
-    enum Order { oNone = 0, oSet, oMove, oCell, oLength, oRate, oSave, oLoad, oRoll, oBack };          // oSet, oMove: which, 0..1; oCell: cell, on; oSave, oLoad: a file's number
+    enum Order { oNone = 0, oSet, oMove, oCell, oLength, oRate, oSave, oLoad, oRoll, oBack, oSong };          // oSet, oMove: which, 0..1; oCell: cell, on; oSave, oLoad: a file's number
 
     struct Command { std::atomic<std::uint32_t> ready; std::atomic<int> what, a; std::atomic<float> x; };
     struct Clock { std::atomic<std::uint32_t> turn; std::atomic<std::int64_t> sample; std::atomic<double> wall; std::atomic<int> block; };   // the start of its last block
@@ -50,7 +50,7 @@ namespace sk { namespace muster
         Clock clock; Struck struck, shut;
         std::atomic<std::uint32_t> orders; Command order[kOrders];
     };
-    struct Group { std::atomic<std::uint64_t> id; std::atomic<std::uint32_t> playTurn, slotTurn; std::atomic<int> playing, from; std::atomic<std::int64_t> start; std::atomic<int> slot; std::atomic<double> slotAt; std::atomic<int> ordered, sections, section[kSections]; std::atomic<std::uint32_t> lineTurn; };
+    struct Group { std::atomic<std::uint64_t> id; std::atomic<std::uint32_t> playTurn, slotTurn; std::atomic<int> playing, from; std::atomic<std::int64_t> start; std::atomic<int> slot; std::atomic<double> slotAt; std::atomic<int> ordered /* 0 off, else bars a section */, sections, section[kSections]; std::atomic<std::uint32_t> lineTurn; };
     struct Bus { std::atomic<std::uint32_t> layout; Group group[kGroups]; Member member[kMembers]; };
     // (a file of zeros is a valid, empty bus: nothing in it is ever constructed)
     inline constexpr std::int64_t kGone = 4000, kCrashed = 15000;                                          // ms without a sign of life
@@ -86,6 +86,7 @@ namespace sk { namespace muster
         }
         void detach() { if (me != nullptr) { live.store (false); me->kind.store (kNoKind); me->group.store (0); me->id.store (0); } me = nullptr; bus = nullptr; group.store (nullptr); }
         bool attached() const { return me != nullptr; }
+        Group* line() const { return group.load(); }   // where the order line lives
         Member* self() const { return me; }
         Bus* table() const { return bus; }
         void setGroup (std::uint64_t id) { if (me != nullptr && id != me->group.load()) { me->group.store (id); group.store (groupOf (*bus, id)); } }
@@ -163,6 +164,14 @@ namespace sk { namespace muster
                 mine_ = (double) (here - (zero + (own ? 0 : sync[0].off))) * inc; p.from.store (mine_); anchored = true; if (mine_ >= -std::max (lead, 0.0) - 2.0 * n * inc) waiting = false;
             }
             const bool plays = p.play.load() && ! with; if (plays && ! anchored) mine_ += moved; moved = inc * n;
+            // the order line: each section its letter, from the place in the song; the next one is armed for the exact quarter note
+            if (const int bars = g->ordered.load(), many = std::clamp (g->sections.load(), 0, kSections); bars > 0 && many > 0 && in && (with || plays))
+            {
+                const double len = steps::kBar * std::clamp (bars, 1, 4), here_ = std::max (0.0, with ? ppq : mine_); const auto part = (std::int64_t) std::floor ((here_ + 1.0e-6) / len);
+                auto letter = [&] (std::int64_t k) { return std::clamp (g->section[(int) (k % many)].load(), 0, steps::kSlots - 1); };
+                if (p.slot.load() != letter (part)) p.change (letter (part));
+                if (letter (part + 1) != letter (part)) p.want (letter (part + 1), (double) (part + 1) * len); else { p.next.store (-1); p.nextAt.store (-1.0); }
+            }
             const double pos = hostPlaying ? ppq : mine_; m.runs.store (with ? 2 : plays ? 1 : 0); m.pos.store (pos); m.slot.store (p.slot.load()); m.next.store (p.next.load()); m.nextAt.store (p.nextAt.load()); m.step.store (p.now.load());
 
             // the reactions: the kick's and the roof's patterns, followed from here

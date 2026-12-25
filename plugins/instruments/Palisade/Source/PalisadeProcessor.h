@@ -15,6 +15,7 @@ struct PalisadeTraits
     static constexpr int kMuster = sk::muster::kRow;   // plays together with the other machines (SkMuster.h)
     static constexpr int kMusterShared[4] = { pal::pVolume, pal::pDrive, pal::pYard, pal::pWidth };
     static void rollDice (const sk::roll::Choice& c, float* v, sk::steps::Pattern& p) { pal::roll (c, v, p); }   // the Muster's dice
+    static void playSong (const sk::songs::Song& s, float* v, sk::steps::Pattern& p) { pal::playSong (s, v, p); }
     static constexpr int kNumParams = pal::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;

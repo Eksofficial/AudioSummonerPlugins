@@ -62,6 +62,31 @@ static void slots()
     auto bus = newBus(); Plug a (*bus, kKick, 1), b (*bus, kHats, 2); for (auto* q : { &a, &b }) every (q->pat, 4); Host h; h.p = { &a, &b }; h.plays = true; h.beat = 64; h.go (.6); a.side.changeAll (1); h.go (.1); h.beat = 8.5; h.go (2.5); check (a.pat.slot == 1 && b.pat.slot == 1 && a.hits == b.hits, "a jump back while a pattern waits: it still comes in, together", a.pat.slot);
     a.side.changeAll (0); h.plays = false; h.go (.2); check (a.pat.slot == 0 && b.pat.slot == 0, "at rest it changes at once", a.pat.slot);
 }
+static void order()
+{   // the order line: every section its pattern, on the sample, with and without the host, and after a jump
+    static constexpr int line[4] = { 0, 0, 1, 2 };
+    for (int host = 0; host < 2; ++host) for (int block : { 64, 700, 2048 })
+    {
+        auto bus = newBus(); Plug a (*bus, kKick, 1), b (*bus, kHats, 2); Host h; h.p = { &a, &b }; h.plays = host; h.n = block; h.late = 0.02;
+        for (auto* q : { &a, &b }) for (int s = 0; s < steps::kSlots; ++s) { auto& page = s == 0 ? static_cast<steps::Page&> (q->pat) : q->pat.kept[s]; page.wipe(); page.length = 16; page.on[s] = 1; }   // pattern s plays step s only
+        auto* g = a.side.line(); for (int i = 0; i < 4; ++i) g->section[i] = line[i]; g->sections = 4; g->ordered = 1;
+        if (! host) { h.go (.2); a.pat.play = true; }
+        h.go (17.0);
+        auto right = [&] (const Plug& q, long zero, int from, std::size_t first)
+        {
+            std::size_t n = 0; for (std::size_t i = first; i < q.hits.size(); ++i, ++n) { const int bar = from + (int) n, s = line[bar % 4]; if (q.hits[i].second != s || std::labs (q.hits[i].first - (zero + (long) bar * 96000 + s * 6000)) > 1) return 0; }
+            return (int) n;
+        };
+        const long zero = host ? 0 : (a.hits.empty() ? 0 : a.hits[0].first);
+        const int bars = right (a, zero, 0, 0), others = right (b, zero, 0, 0);
+        check (bars >= 8 && others == bars && a.hits == b.hits, std::string (host ? "order line with the host" : "order line without the host") + ", blocks of " + std::to_string (block) + " (bars right)", bars);
+        if (host)
+        {
+            const std::size_t fa = a.hits.size(), fb = b.hits.size(); const long at = h.world; h.beat = 4.0 * 6; h.go (6.0);
+            const int after = right (a, at - 6 * 96000, 6, fa); check (after >= 2 && right (b, at - 6 * 96000, 6, fb) == after, "a jump lands on the right section, blocks of " + std::to_string (block), after);
+        }
+    }
+}
 static void reactions()
 {
     for (int host = 0; host < 2; ++host) for (int block : { 64, 700 })
@@ -94,4 +119,4 @@ static void table()
     for (std::uint64_t i = 1; i < 200; ++i) if (groupOf (*bus, 1000 + i) == nullptr) ++fails; check (groupOf (*bus, 5) == groupOf (*bus, 5), "old groups make room", fails);
     { Side x; x.attach (*bus, 5000, kKick, "gone", 5, 100 * kGone); } check (true, "a side may go without detaching its table first", 0);
 }
-int main (int n, char** a) { const std::string p = n > 1 ? a[1] : "all"; if (p == "all" || p == "start") start(); if (p == "all" || p == "slots") slots(); if (p == "all" || p == "reactions") reactions(); if (p == "all" || p == "blocks") blocks(); if (p == "all" || p == "table") table(); std::printf ("%s: %d failed\n", p.c_str(), fails); return fails; }
+int main (int n, char** a) { const std::string p = n > 1 ? a[1] : "all"; if (p == "all" || p == "start") start(); if (p == "all" || p == "slots") slots(); if (p == "all" || p == "order") order(); if (p == "all" || p == "reactions") reactions(); if (p == "all" || p == "blocks") blocks(); if (p == "all" || p == "table") table(); std::printf ("%s: %d failed\n", p.c_str(), fails); return fails; }

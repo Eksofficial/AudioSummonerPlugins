@@ -81,6 +81,30 @@ static void machine (const char* name, const sk::ParamInfo* info, int count, con
     std::printf ("%-9s presets %.1f..%.1f dB, %d rolls rendered %.1f..%.1f dB, quiet %d, loud %d\n", name, low, high, renders, rolledLow, rolledHigh, quiet, hot);
 }
 
+// every song for one machine: its preset is there, the four patterns are written, none empty or wall to wall, all different
+template <class Dsp, class Play>
+static void songsOf (const char* name, int part, const sk::ParamInfo* info, int count, const std::vector<sk::Preset>& presets, Play play)
+{
+    auto dsp = std::make_unique<Dsp>(); auto& p = dsp->pattern();
+    for (int i = 0; i < sk::songs::kSongs; ++i)
+    {
+        const auto& s = sk::songs::song (i); const std::string at = std::string (name) + " in " + s.name; int found = -1;
+        for (int k = 0; k < (int) presets.size(); ++k) if (std::string (presets[(std::size_t) k].name) == s.part[part].preset) found = k;
+        check (found >= 0, at + ": no preset called " + s.part[part].preset); if (found < 0) continue;
+        const int order = (int) std::strlen (s.order); bool letters = order >= 1 && order <= 16; for (int k = 0; k < order; ++k) letters = letters && s.order[k] >= 'A' && s.order[k] <= 'D'; check (letters, at + ": order");
+        auto v = sk::presetValues (presets[(std::size_t) found], info, count); p.load (""); play (s, v.data(), p);
+        for (int k = 0; k < count; ++k) check (v[(std::size_t) k] >= info[k].lo && v[(std::size_t) k] <= info[k].hi, at + ": control out of range");
+        std::array<std::string, 4> seen;
+        for (int q = 0; q < 4; ++q)
+        {
+            const auto& page = q == p.slot.load() ? static_cast<const sk::steps::Page&> (p) : p.kept[q]; const int len = page.length.load(); int hits = 0; std::string text;
+            for (int l = 0; l < p.lanes(); ++l) { int n = 0; for (int x = 0; x < len; ++x) { const int c = sk::steps::Pattern::cell (l, x); const bool on = page.on[c].load() || (p.markAlone && page.mark[c].load()); n += on; text += on ? std::to_string (page.velocity[c].load()) + ":" + std::to_string (page.row[c].load()) + ":" + std::to_string (page.repeats[c].load()) + ":" + std::to_string (page.chance[c].load()) + "," : "."; } hits += n; }
+            check (hits > 0, at + ": pattern " + std::string (1, (char) ('A' + q)) + " is empty"); seen[(std::size_t) q] = text;
+            for (int o = 0; o < q; ++o) check (seen[(std::size_t) o] != text, at + ": patterns " + std::string (1, (char) ('A' + o)) + " and " + std::string (1, (char) ('A' + q)) + " are the same");
+        }
+    }
+}
+
 int main (int argc, char** argv)
 {
     const std::string which = argc > 1 ? argv[1] : "";
@@ -94,5 +118,14 @@ int main (int argc, char** argv)
         [] (const std::vector<float>& v, int i) { tst::render::Job j; j.params = v; j.maxSec = 1.5; j.shield = i % tst::kShields; return tst::render::take (j, 0); }, false);
     if (which == "palisade") machine<pal::Dsp> ("Palisade", pal::kParams, pal::kNumParams, pal::presets(), pal::showOff, pal::roll,
         [] (const std::vector<float>& v, int i) { pal::render::Job j; j.params = v; j.maxSec = 1.5; j.stake = i % pal::kStakes; return pal::render::take (j, 0); }, false);
+    if (which == "songs")
+    {
+        songsOf<dfl::Dsp> ("Deadfall", 0, dfl::kParams, dfl::kNumParams, dfl::presets(), dfl::playSong);
+        songsOf<clt::Dsp> ("Caltrop", 1, clt::kParams, clt::kNumParams, clt::presets(), clt::playSong);
+        songsOf<spr::Dsp> ("Springald", 2, spr::kParams, spr::kNumParams, spr::presets(), spr::playSong);
+        songsOf<tst::Dsp> ("Testudo", 3, tst::kParams, tst::kNumParams, tst::presets(), tst::playSong);
+        songsOf<pal::Dsp> ("Palisade", 4, pal::kParams, pal::kNumParams, pal::presets(), pal::playSong);
+        std::printf ("songs: %d songs\n", sk::songs::kSongs);
+    }
     std::printf ("%d failed\n", failures); return failures > 0 ? 1 : 0;
 }

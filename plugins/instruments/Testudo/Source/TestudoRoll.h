@@ -3,7 +3,7 @@
 // Testudo's side of the dice (SkRoll.h): the lots Cast lots draws, and a whole roll of pattern, pitch, sound and feel. Plain C++, no JUCE.
 
 #include "TestudoParams.h"
-#include "SkRoll.h"
+#include "SkSongs.h"
 
 namespace tst
 {
@@ -60,5 +60,12 @@ namespace tst
             }
         }
         if (c.what & kFeel) { sk::roll::Rng r = rngOf (c, me, 4); feel (p, c, b, r); loose (v, kParams, c, r, pVary, pRandom, pRandomEnd - pRandom); }
+    }
+
+    // this machine's part of a song (its preset is already loaded)
+    inline void playSong (const sk::songs::Song& s, float* v, sk::steps::Pattern& p)
+    {
+        using sk::roll::set;
+        sk::songs::writeAll (p, s.part[3], false, s.swing); for (int i = 0; i < kShields; ++i) set (v, kParams, at (i, oTune), (float) sk::songs::bandOf (s).offset());
     }
 }

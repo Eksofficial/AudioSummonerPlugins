@@ -14,6 +14,7 @@ struct DeadfallTraits
     static constexpr int kMuster = sk::muster::kKick;   // plays together with the other machines (SkMuster.h)
     static constexpr int kMusterShared[4] = { dfl::pVolume, dfl::pDrive, dfl::pYard, dfl::pWidth };
     static void rollDice (const sk::roll::Choice& c, float* v, sk::steps::Pattern& p) { dfl::roll (c, v, p); }   // the Muster's dice
+    static void playSong (const sk::songs::Song& s, float* v, sk::steps::Pattern& p) { dfl::playSong (s, v, p); }
     static constexpr int kNumParams = dfl::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;
