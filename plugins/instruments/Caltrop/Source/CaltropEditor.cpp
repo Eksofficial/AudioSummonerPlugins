@@ -642,6 +642,9 @@ CaltropEditor::CaltropEditor (CaltropProcessor& p)
     listChoices();
 
     addAndMakeVisible (strip); strip.markName = "Open"; strip.voiceName = "Row";
+    strip.ownPattern = [this] { showOff (typed.engineForUi().pattern(), juce::jlimit (0, kNumPresets - 1, typed.getPresetIndex())); };
+    for (int i = 0; i < kNumPresets; ++i) strip.patternNames.add (presets()[(size_t) i].name);
+    strip.patternOf = [this] (int i) { showOff (typed.engineForUi().pattern(), i); };
     strip.voiceNames = [this] (int r) { if (r == 0) return juce::String ("This window"); const int i = typed.engineForUi().rowPreset (r); return i < 0 ? juce::String ("A kept sound") : juce::String (presets()[(size_t) i].name); };
     strip.onPen = [this] (int r) { if (r > 0) typed.postEvent (Dsp::evRow, (float) r, 0.8f); };
     strip.voiceMenu = [this] (juce::PopupMenu& m)

@@ -120,11 +120,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.1.1 |
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
-| | | Deadfall | 0.5.1 |
-| | | Caltrop | 0.5.0 |
-| | | Springald | 0.4.1 |
-| | | Testudo | 0.4.1 |
-| | | Palisade | 0.1.0 |
+| | | Deadfall | 0.6.0 |
+| | | Caltrop | 0.5.1 |
+| | | Springald | 0.4.2 |
+| | | Testudo | 0.4.2 |
+| | | Palisade | 0.1.1 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -135,6 +135,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Deadfall 0.6.0, Caltrop 0.5.1, Springald 0.4.2, Testudo 0.4.2, Palisade 0.1.1 (2026-12-25): preset patterns
+- Every Deadfall and Caltrop preset now has a pattern of its own (the Edit menu, and Play on an empty pattern).
+- All five: the Edit menu has "Pattern of a preset", which loads any preset's steps and leaves the sound as it is (Undo takes it back).
 
 ### Caltrop 0.5.0 (2026-12-25): a new layout
 - What is struck is chosen from pictures in groups. The source's dials take the names and units they have on it (an FM's Ratio, a noise's Cutoff in Hz).

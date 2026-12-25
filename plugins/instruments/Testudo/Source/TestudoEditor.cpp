@@ -505,6 +505,8 @@ TestudoEditor::TestudoEditor (TestudoProcessor& p)
 
     addAndMakeVisible (strip); strip.markName = "Roof"; strip.voiceName = "Shield"; strip.midiMark = 41; strip.pen = sel; strip.onPen = [this] (int i) { choose (i); stage.strike (i); };
     strip.ownPattern = [this] { showOff (typed.engineForUi().pattern(), juce::jlimit (0, kNumPresets - 1, typed.getPresetIndex())); };
+    for (int i = 0; i < kNumPresets; ++i) strip.patternNames.add (presets()[(size_t) i].name);
+    strip.patternOf = [this] (int i) { showOff (typed.engineForUi().pattern(), i); };
     strip.drawMark = [] (juce::Graphics& g, juce::Rectangle<float> r, bool, float a)
     {   // the roof, in the corner of the step
         const juce::Point<float> c { r.getRight() - 6.5f, r.getY() + 6.0f }; juce::Path p; p.addCentredArc (c.x, c.y, 5.0f, 5.0f, 0.0f, -0.5f * kPiF, 0.5f * kPiF, true); p.closeSubPath();

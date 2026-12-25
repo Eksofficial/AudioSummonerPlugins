@@ -1,5 +1,6 @@
 // Springald's engine checks, no JUCE: springald_test <part> (tune, tune2, tune3, circuits, own, twist, random [seed], takes, play, surround, cpu, steps, loop, presets [outdir])
 // g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Springald/Source plugins/instruments/Springald/tests/springald_test.cpp -o /tmp/spr
+#include <memory>
 #include <chrono>
 #include <complex>
 #include <cstdio>
@@ -213,9 +214,23 @@ static void presetTest (const char* dir)
     }
     check (lo > -17 && hi < -10 , "their loudness is close together (LU from the softest to the loudest)", hi - lo);
 }
+// every preset's own pattern: something plays, every value in range, and it comes back from the saved text
+static void patterns()
+{
+    int silent = 0, out = 0, lost = 0; auto d = std::make_unique<Dsp>(), e = std::make_unique<Dsp>(); auto& p = d->pattern(); auto& q = e->pattern();
+    for (int i = 0; i < kNumPresets; ++i)
+    {
+        showOff (p, i); if (p.empty()) ++silent;
+        const int n = p.length.load(); if (n < 1 || n > sk::steps::kMax || p.note.load() < 0 || p.note.load() > 127 || p.swing.load() < 0 || p.swing.load() > 100) ++out;
+        for (int c = 0; c < sk::steps::kCells; ++c) if (p.velocity[c] < 1 || p.velocity[c] > 127 || p.row[c] >= p.rows() || p.chance[c] > 100 || p.repeats[c] < 1 || p.repeats[c] > sk::steps::kRepeats) ++out;
+        const auto s = p.save(); if (! q.load (s) || q.save() != s) ++lost;
+    }
+    check (silent == 0, "every preset's pattern has a step on", silent); check (out == 0, "every preset's pattern is in range", out); check (lost == 0, "every preset's pattern survives saving and loading", lost);
+}
 int main (int argc, char** argv)
 {
     const std::string p = argc > 1 ? argv[1] : "all"; const bool all = p == "all";
     if (all || p == "tune") tune (0, 6); if (all || p == "tune2") tune (6, 12); if (all || p == "tune3") tune (12, 18); if (all || p == "circuits") circuits(); if (all || p == "own") ownTest(); if (all || p == "twist") twist(); if (all || p == "random") random (argc > 2 ? std::atoi (argv[2]) : 1); if (all || p == "takes") takesTest(); if (all || p == "play") play(); if (all || p == "surround") surround(); if (all || p == "cpu") cpu(); if (all || p == "steps") stepsTest(); if (all || p == "loop") loopTest(); if (all || p == "presets") presetTest (argc > 2 ? argv[2] : nullptr);
+    if (argc < 2 || std::string (argv[1]) == "all" || std::string (argv[1]) == "patterns") patterns();
     std::printf ("%s: %d failed\n", p.c_str(), fails); return fails ? 1 : 0;
 }

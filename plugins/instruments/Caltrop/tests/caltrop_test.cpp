@@ -1,4 +1,5 @@
 // Caltrop's engine checks, no JUCE: caltrop_test <part> (keys, random, takes, lid, rolls, steps, surround, cpu, volts, hex, presets [outdir])
+#include <memory>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -182,9 +183,23 @@ static void hexTest()
         Dsp d; d.prepare (48000); auto v = defaults(); v[pHexKind] = (float) k; v[pHex] = 100; v[pCut] = 400; v[pReso] = 100; v[pYard] = 0; d.setParams (v.data()); d.midiEvent (1, 1, 38, 120); double o[8]; int i = 0; for (; i < 48000 * 12 && (i < 100 || d.sounding()); ++i) d.process (0, 0, o); std::snprintf (b, sizeof b, "kind %d at its deepest falls silent (s)", k); check (i < 48000 * 10, b, i / 48000.0);
     }
 }
+// every preset's own pattern: something plays, every value in range, and it comes back from the saved text
+static void patterns()
+{
+    int silent = 0, out = 0, lost = 0; auto d = std::make_unique<Dsp>(), e = std::make_unique<Dsp>(); auto& p = d->pattern(); auto& q = e->pattern();
+    for (int i = 0; i < kNumPresets; ++i)
+    {
+        showOff (p, i); if (p.empty()) ++silent;
+        const int n = p.length.load(); if (n < 1 || n > sk::steps::kMax || p.note.load() < 0 || p.note.load() > 127 || p.swing.load() < 0 || p.swing.load() > 100) ++out;
+        for (int c = 0; c < sk::steps::kCells; ++c) if (p.velocity[c] < 1 || p.velocity[c] > 127 || p.row[c] >= p.rows() || p.chance[c] > 100 || p.repeats[c] < 1 || p.repeats[c] > sk::steps::kRepeats) ++out;
+        const auto s = p.save(); if (! q.load (s) || q.save() != s) ++lost;
+    }
+    check (silent == 0, "every preset's pattern has a step on", silent); check (out == 0, "every preset's pattern is in range", out); check (lost == 0, "every preset's pattern survives saving and loading", lost);
+}
 int main (int argc, char** argv)
 {
     const std::string p = argc > 1 ? argv[1] : "all"; const bool all = p == "all";
     if (all || p == "keys") keys(); if (all || p == "random") random (argc > 2 ? std::atoi (argv[2]) : 1); if (all || p == "takes") takesTest(); if (all || p == "lid") lid(); if (all || p == "rolls") rolls(); if (all || p == "steps") steps(); if (all || p == "volts") volts(); if (all || p == "hex") hexTest(); if (all || p == "surround") surround(); if (all || p == "cpu") cpu(); if (all || p == "presets") presetTest (argc > 2 ? argv[2] : nullptr);
+    if (argc < 2 || std::string (argv[1]) == "all" || std::string (argv[1]) == "patterns") patterns();
     std::printf ("%s: %d failed\n", p.c_str(), fails); return fails ? 1 : 0;
 }

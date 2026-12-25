@@ -4,6 +4,7 @@
 
 #include "SkParams.h"
 #include "SkScatter.h"
+#include "SkSteps.h"
 #include "CaltropMachine.h"
 
 namespace clt
@@ -185,6 +186,55 @@ namespace clt
         return i >= 0 && i < kNumPresets ? e[i] : Extra { 2, 0 };
     }
 
+    // ---------- each preset's own pattern ----------
+    // Row 1 plays the preset; rows 2 and 3 play their own sounds (Plate hats and Sand shaker unless changed). . rest, O hard, o plain, - soft,
+    // c by chance, C hard and mostly, r twice, t three times, m the lid the other way, M the same and hard.
+    struct Groove { const char* row[3]; };
+    inline const Groove& presetGroove (int i)
+    {
+        static const Groove g[kNumPresets] = {
+            { "....O.......O...", "o.o.o.o.o.o.o.o.", "" },
+            { "....O..-.-..O..-", "oooomo-ooooorooo", "" },
+            { "....O.....c.O...", "..o...o...o...o.", "..o...o...o..co." },
+            { "O..o..O...o.O.c.", "", "" },
+            { "....O.......O..c", "", "o-o-o-o-o-o-o-o-" },
+            { "........O.......", "o..o..o.o..o.to.", "" },
+            { "....O.......O...........O...O.C.", "o.o.o.o.o.o.o.m.o.o.o.o.o.o.orrr", "" },
+            { "....O......-O...", "..o...o...o...o.", "" },
+            { "o-o-o-o-o-o-o-m-", "", "" },
+            { "..O...O...O...M.", "", "o...o...o...o..." },
+            { "O..o..o..O..o.o.", "", "" },
+            { "o.ooo.ooo.ooo.mo", "", "" },
+            { "..o.o...o.o...c.o...o.c.o...mcc.", "", "" },
+            { "oooooorooooooott", "", "" },
+            { "........O.......C..............c", "", "" },
+            { "OoooOoooOoooOooo", "", "" },
+            { "o-O-o-O-o-O-ooO-", "", "" },
+            { "O..OO.o.O..OOoOo", "", "" },
+            { "....O..c....O.o.", "o.o.o.o.o.o.o.o.", "" },
+            { "O...o...o.c.o...", "", "" },
+            { "O...............O...........C...", "", "" },
+            { "..o...o..co...oc", "", "" },
+            { "......o.......C.....c.....o...O.", "", "" },
+            { "..O...O...O...Oo", "", "" },
+            { "....O.......O...", "O.o.O.o.O.o.O.om", "" },
+            { "........O...............O.....-C", "o.oro.o.o.oro.oto.oro.o.o.o.m.o.", "" },
+            { "....O..o....O...", "..o...o...o...m.", "c.c.c.c.c.c.c.c." },
+            { "O.....o...O...c.", "", "" },
+            { "O..C..o...O..c..", "", "" },
+            { "......O.......Oc", "", "" },
+            { "O.......c...o...........C.......", "", "" },
+            { "o.o-o.m-o.o-o.mc", "", "" },
+            { "..o...r...o..ttt", "", "" },
+            { "....O..O.-..O.c.", "o..oo..oo..oo.o.", "" },
+            { "..m...m...m...mc", "", "" },
+            { "O.......o.....C.", "", "" },
+            { "O.....O.....O...O.O.....c.......", "", "..o...o...o...o...o...o...o...o." },
+            { "o..o..o.m..o..c.", "", "" },
+        };
+        return g[std::clamp (i, 0, kNumPresets - 1)];
+    }
+
     // the window's values in the machine's own units
     inline Pars toPars (const float* v, double bpm)
     {
@@ -212,4 +262,17 @@ namespace clt
     inline int otherLid (int how) { return how == open || how == rim ? (int) shut : (int) open; }
     // and the key that plays a pad of the window
     inline int keyOf (int pad) { static const int k[4] = { 42, 41, 38, 44 }; return k[std::clamp (pad, 0, 3)]; }
+
+    // a preset's own pattern, over whatever is there (the rows' sounds stay)
+    inline void showOff (sk::steps::Pattern& p, int preset)
+    {
+        preset = std::clamp (preset, 0, kNumPresets - 1); const auto& g = presetGroove (preset); const int n = (int) std::char_traits<char>::length (g.row[0]);
+        p.clear(); p.length.store (n); p.rate.store (3); p.swing.store (0); p.note.store (keyOf (presetExtra (preset).pad)); p.keyChosen.store (false);
+        for (int r = 0; r < 3; ++r) for (int i = 0; i < n && i < sk::steps::kMax && g.row[r][i] != 0; ++i)
+        {
+            const char c = g.row[r][i]; if (c == '.') continue; const int k = sk::steps::Pattern::cell (r, i);
+            p.on[k].store (1); p.mark[k].store (c == 'm' || c == 'M' ? 1 : 0); p.velocity[k].store ((std::uint8_t) (c == 'O' || c == 'M' ? 122 : c == 'C' ? 112 : c == '-' ? 58 : 92));
+            p.chance[k].store ((std::uint8_t) (c == 'c' ? 50 : c == 'C' ? 75 : 100)); p.repeats[k].store ((std::uint8_t) (c == 'r' ? 2 : c == 't' ? 3 : 1));
+        }
+    }
 }

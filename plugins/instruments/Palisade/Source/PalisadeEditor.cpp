@@ -484,6 +484,8 @@ PalisadeEditor::PalisadeEditor (PalisadeProcessor& p)
     strip.strokeNames = [] (int i) { return juce::String (kStrokeNames[juce::jlimit (0, kNumStrokes - 1, i)]); }; strip.voiceNames = [this] (int i) { return juce::String (kMatNames[juce::jlimit (0, kNumMaterials - 1, get (i, oMat))]) + ", " + noteText (typed.getParam (at (i, oTune))); };
     strip.midiEdit = [] (sk::steps::Hit& h) { h.note = keyFor (h.lane, h.stroke); };
     strip.ownPattern = [this] { showOff (typed.engineForUi().pattern(), juce::jlimit (0, kNumPresets - 1, typed.getPresetIndex())); };
+    for (int i = 0; i < kNumPresets; ++i) strip.patternNames.add (presets()[(size_t) i].name);
+    strip.patternOf = [this] (int i) { showOff (typed.engineForUi().pattern(), i); };
     strip.drawMark = [] (juce::Graphics& g, juce::Rectangle<float> r, bool, float a)
     {   // a stone, in the corner of the step
         const auto q = juce::Rectangle<float> (7.0f, 6.0f).withCentre ({ r.getRight() - 5.5f, r.getY() + 5.0f }); g.setColour (juce::Colour (0xffcfcad8).withAlpha (a)); g.fillEllipse (q); g.setColour (sk::rite::pal().bg.withAlpha (a)); g.drawEllipse (q, 1.0f);

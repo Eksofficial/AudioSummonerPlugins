@@ -627,6 +627,9 @@ DeadfallEditor::DeadfallEditor (DeadfallProcessor& p)
     addAndMakeVisible (runes); runes.toBack();
 
     addAndMakeVisible (strip); strip.noteName = noteName;
+    strip.ownPattern = [this] { showOff (typed.engineForUi().pattern(), juce::jlimit (0, kNumPresets - 1, typed.getPresetIndex())); };
+    for (int i = 0; i < kNumPresets; ++i) strip.patternNames.add (presets()[(size_t) i].name);
+    strip.patternOf = [this] (int i) { showOff (typed.engineForUi().pattern(), i); };
 
     // ten dials round the machine, where the rites have theirs
     auto place = [this] (int i, const char* label, float cx, float cy) { auto* d = node (i, label, 0.0f); d->setBounds (juce::roundToInt (cx) - 42, juce::roundToInt (cy) - 33, 84, 84); return d; };

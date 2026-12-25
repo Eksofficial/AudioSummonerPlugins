@@ -4,6 +4,7 @@
 
 #include "SkParams.h"
 #include "SkScatter.h"
+#include "SkSteps.h"
 #include "DeadfallMachine.h"
 
 namespace dfl
@@ -184,6 +185,63 @@ namespace dfl
                                               { 28, 0 }, { 29, 0 }, { 33, 0 }, { 26, 1.4f }, { 28, 0 }, { 34, 0 }, { 29, 0 }, { 24, 0 },
                                               { 31, 0 }, { 31, 0 }, { 29, 0 }, { 26, 1.4f }, { 26, 1.4f }, { 33, 0 }, { 31, 0 }, { 31, 0 }, { 24, 0 }, { 29, 0 } };
         return i >= 0 && i < kNumPresets ? e[i] : Extra { 31, 0.0f };
+    }
+
+    // ---------- each preset's own pattern ----------
+    // hits: . rest, O hard, o plain, - soft, c by chance, C hard and mostly, r twice, t three times, h slides into the note.
+    // notes: the step of the scale above the preset's key (empty: all on the key).
+    struct Groove { const char* hits; const char* notes; int scale, swing; };
+    inline const Groove& presetGroove (int i)
+    {
+        static const Groove g[kNumPresets] = {
+            { "O...o...O...o...", "", 0, 0 },
+            { "O......o..O.....O.....r.h.......", "0......0..0.....0.....5.3.......", 0, 0 },
+            { "O..-..O...o.-...", "", 0, 0 },
+            { "O...........O.......o...........", "0...........0.......3...........", 0, 0 },
+            { "O..o..h.o..c....", "0..0..3.0..5....", 2, 0 },
+            { "O...............O.......C.......", "", 0, 0 },
+            { "O..OO..oO..Or.o.", "", 0, 0 },
+            { "O.......o.......O...c...o.......", "0.......4.......0...7...3.......", 0, 0 },
+            { "O...........c...O...............", "0...........1...0...............", 2, 0 },
+            { "O..o.co..o-.o.c.", "", 0, 30 },
+            { "O.....o.O...C...", "", 2, 0 },
+            { "O.........c.....", "", 2, 0 },
+            { "O.......h.......O.....h.h.......", "0.......1.......0.....3.1.......", 2, 0 },
+            { "O...............o.......h.......", "0...............5.......4.......", 0, 0 },
+            { "O.....C.........", "", 0, 0 },
+            { "O..o...c..o..r..", "0..7...4..0..3..", 0, 0 },
+            { "O..h...o.h..o.h.O..h...o..h.o.h.", "0..5...0.3..0.2.0..7...0..5.3.1.", 0, 0 },
+            { "O.....-.O..-....", "", 0, 20 },
+            { "O.o.O.o.O.o.O-o-", "", 0, 0 },
+            { "O...o...O..co...", "0...0...0..20...", 2, 0 },
+            { "O...............o...............", "0...............4...............", 0, 0 },
+            { "O......c....o...O....c..........", "0......1....0...0....5..........", 2, 0 },
+            { "O.......C.......", "", 0, 0 },
+            { "O...............................", "", 2, 0 },
+            { "O..o..o.O..o.ro.", "0..0..2.0..0.20.", 0, 0 },
+            { "O.....o.O.....rr", "", 0, 0 },
+            { "O......h..O..r..O...h..o..o..h..", "0......3..0..0..0...5..3..2..1..", 0, 0 },
+            { "O..o..O..o..O.o.", "0..2..4..2..5.4.", 0, 0 },
+            { "O.ooO.c.O.ooO.t.", "0.001.0.0.001.0.", 2, 0 },
+            { "O.rO..r.O.rOt...", "", 0, 0 },
+            { "O.....O...o.....O.....O.....o.rt", "", 0, 0 },
+            { "O.......o...c...", "0.......6...4...", 4, 0 },
+            { "O..-....c.......O.......-....C..", "0..0....1.......0.......0....3..", 2, 0 },
+            { "O-o-O-o-O-orO-tt", "0000300050007575", 2, 0 },
+        };
+        return g[std::clamp (i, 0, kNumPresets - 1)];
+    }
+    inline void showOff (sk::steps::Pattern& p, int preset)
+    {
+        preset = std::clamp (preset, 0, kNumPresets - 1); const auto& g = presetGroove (preset); const int n = (int) std::char_traits<char>::length (g.hits), notes = (int) std::char_traits<char>::length (g.notes);
+        p.clear(); p.length.store (n); p.rate.store (3); p.swing.store (g.swing); p.note.store (presetExtra (preset).note); p.scale.store (g.scale); p.keyChosen.store (false);
+        for (int i = 0; i < n && i < sk::steps::kMax; ++i)
+        {
+            const char c = g.hits[i]; if (c == '.') continue;
+            p.on[i].store (1); p.velocity[i].store ((std::uint8_t) (c == 'O' ? 122 : c == 'C' ? 112 : c == '-' ? 58 : 92));
+            p.chance[i].store ((std::uint8_t) (c == 'c' ? 50 : c == 'C' ? 75 : 100)); p.repeats[i].store ((std::uint8_t) (c == 'r' ? 2 : c == 't' ? 3 : 1)); p.slide[i].store (c == 'h' ? 1 : 0);
+            if (i < notes) { const char d = g.notes[i]; p.row[i].store ((std::uint8_t) (d >= '0' && d <= '9' ? d - '0' : d >= 'a' && d <= 'e' ? d - 'a' + 10 : 0)); }
+        }
     }
 
     // the window's values in the machine's own units

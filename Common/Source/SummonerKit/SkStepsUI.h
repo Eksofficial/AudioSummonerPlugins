@@ -34,6 +34,7 @@ namespace sk { namespace steps
         std::function<juce::String (int)> noteName = [] (int n) { return juce::MidiMessage::getMidiNoteName (n, true, true, 3); };
 
         std::function<void()> ownPattern;
+        juce::StringArray patternNames; std::function<void (int)> patternOf;   // the Edit menu's "Pattern of a preset": the steps only, the sound stays
         juce::String voiceName = "Voice"; int pen = 0; std::function<void (int)> onPen; std::function<void (juce::Graphics&, juce::Rectangle<float>, bool on, float alpha)> drawMark;
         std::function<juce::String (int)> voiceNames; std::function<void (juce::PopupMenu&)> voiceMenu; std::function<void (int)> onVoiceMenu;   // (ids from 100)
         std::function<juce::String (int)> strokeNames; int penStroke = 0;   // with pattern.strokes: what each stroke is called, and which one a new step gets
@@ -306,18 +307,20 @@ namespace sk { namespace steps
         }
         void editMenu()
         {
-            juce::PopupMenu m, to, sl; m.addItem (1, "Undo", ! history.empty()); m.addSeparator();
+            juce::PopupMenu m, to, sl, of; m.addItem (1, "Undo", ! history.empty()); m.addSeparator();
             m.addItem (2, "Fill every 2 steps"); m.addItem (3, "Fill every 4 steps"); m.addItem (4, "Fill every 8 steps"); m.addSeparator();
             m.addItem (5, "Shift left"); m.addItem (6, "Shift right"); m.addItem (7, "Vary the velocities"); m.addItem (8, "Reset the velocities"); if (pat.tuned && pat.voices <= 0) m.addItem (11, "Vary the notes");
             m.addItem (12, "Repeat the first 16 steps to 32", pat.length.load() <= 16); m.addSeparator();
             for (int q = 0; q < kSlots; ++q) to.addItem (20 + q, juce::String::charToString ((juce::juce_wchar) ('A' + q)) + (pat.slotEmpty (q) ? "" : " (replaces it)"), q != pat.slot.load());
             static const char* const what[3] = { "Strength", "Chance", "Repeats" }; for (int q = 0; q < 3; ++q) sl.addItem (30 + q, what[q], true, sliders == q);
-            m.addSubMenu ("Copy this pattern to", to); m.addSubMenu ("The sliders set", sl); if (ownPattern) m.addItem (10, "The preset's own pattern"); m.addSeparator();
+            m.addSubMenu ("Copy this pattern to", to); m.addSubMenu ("The sliders set", sl); if (ownPattern) m.addItem (10, "The preset's own pattern");
+            if (patternOf) { for (int i = 0; i < patternNames.size(); ++i) of.addItem (1000 + i, patternNames[i]); m.addSubMenu ("Pattern of a preset", of); }
+            m.addSeparator();
             if (pat.voices > 0) m.addItem (13, "Clear this " + voiceName.toLowerCase()); m.addItem (9, "Clear the pattern");
             show (m, cEdit, [this] (int r)
             {
                 if (r == 1) { undo(); return; }
-                if (r >= 30) { sliders = r - 30; repaint(); return; }
+                if (r >= 30 && r < 1000) { sliders = r - 30; repaint(); return; }
                 before = pat.save(); const int n = juce::jlimit (1, kMax, pat.length.load()), b = cellOf (0);
                 if (r >= 2 && r <= 4) for (int i = 0; i < n; i += 1 << (r - 1)) pat.on[b + i].store (1);
                 if (r == 5 || r == 6)
@@ -329,6 +332,7 @@ namespace sk { namespace steps
                 if (r == 8) for (int i = 0; i < n; ++i) pat.velocity[b + i].store (kDefaultVelocity);
                 if (r == 9) pat.clear();
                 if (r == 10 && ownPattern) ownPattern();
+                if (r >= 1000 && patternOf) patternOf (r - 1000);
                 if (r == 11) for (int i = 1; i < n; ++i) if (pat.on[i].load()) pat.row[i].store ((std::uint8_t) juce::jlimit (0, pat.rows() - 1, (int) pat.row[i].load() + juce::Random::getSystemRandom().nextInt (5) - 2));
                 if (r == 12) { for (int l = 0; l < pat.lanes(); ++l) for (int i = 16; i < kMax; ++i) pat.copyCell (Pattern::cell (l, i), pat, Pattern::cell (l, i % 16)); pat.length.store (kMax); }
                 if (r == 13) for (int i = 0; i < kMax; ++i) pat.clearCell (b + i);

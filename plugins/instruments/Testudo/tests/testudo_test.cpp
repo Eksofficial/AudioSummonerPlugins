@@ -1,4 +1,5 @@
 // Testudo's engine checks, no JUCE: testudo_test <part> (keys, swell, random [seed], takes, roof, hands, steps, surround, cpu, presets [outdir])
+#include <memory>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -161,9 +162,23 @@ static void presetTest (const char* dir)
         if (dir != nullptr) { char f[300]; std::snprintf (f, sizeof f, "%s/%02d.f32", dir, i + 1); if (FILE* w = std::fopen (f, "wb")) { std::fwrite (a.data(), 4, a.size(), w); std::fclose (w); } }
     }
 }
+// every preset's own pattern: something plays, every value in range, and it comes back from the saved text
+static void patterns()
+{
+    int silent = 0, out = 0, lost = 0; auto d = std::make_unique<Dsp>(), e = std::make_unique<Dsp>(); auto& p = d->pattern(); auto& q = e->pattern();
+    for (int i = 0; i < kNumPresets; ++i)
+    {
+        showOff (p, i); if (p.empty()) ++silent;
+        const int n = p.length.load(); if (n < 1 || n > sk::steps::kMax || p.note.load() < 0 || p.note.load() > 127 || p.swing.load() < 0 || p.swing.load() > 100) ++out;
+        for (int c = 0; c < sk::steps::kCells; ++c) if (p.velocity[c] < 1 || p.velocity[c] > 127 || p.row[c] >= p.rows() || p.chance[c] > 100 || p.repeats[c] < 1 || p.repeats[c] > sk::steps::kRepeats) ++out;
+        const auto s = p.save(); if (! q.load (s) || q.save() != s) ++lost;
+    }
+    check (silent == 0, "every preset's pattern has a step on", silent); check (out == 0, "every preset's pattern is in range", out); check (lost == 0, "every preset's pattern survives saving and loading", lost);
+}
 int main (int argc, char** argv)
 {
     const std::string p = argc > 1 ? argv[1] : "all"; const bool all = p == "all";
     if (all || p == "keys") keys(); if (all || p == "swell") swells(); if (all || p == "random") random (argc > 2 ? std::atoi (argv[2]) : 1); if (all || p == "takes") takesTest(); if (all || p == "roof") roof(); if (all || p == "hands") handsTest(); if (all || p == "steps") steps(); if (all || p == "surround") surround(); if (all || p == "cpu") cpu(); if (all || p == "presets") presetTest (argc > 2 ? argv[2] : nullptr);
+    if (argc < 2 || std::string (argv[1]) == "all" || std::string (argv[1]) == "patterns") patterns();
     std::printf ("%s: %d failed\n", p.c_str(), fails); return fails ? 1 : 0;
 }

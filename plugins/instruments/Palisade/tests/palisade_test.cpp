@@ -1,5 +1,6 @@
 // Palisade's engine: palisade_test <part> [dir]   parts: stones keys takes random steps surround cpu presets render
 //   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Palisade/Source plugins/instruments/Palisade/tests/palisade_test.cpp
+#include <memory>
 #include "../Source/PalisadeRender.h"
 #include "common.h"
 static Dsp& engine() { static std::unique_ptr<Dsp> d; d = std::make_unique<Dsp>(); return *d; }
@@ -83,6 +84,19 @@ static void presetsPart (const std::string& dir)
     }
     check (bad == 0, "every preset is clean", bad); check (hi / lo < 3.6, "and they are about as loud as each other, dry sticks quieter (times)", hi / lo);
 }
+// every preset's own pattern: something plays, every value in range, and it comes back from the saved text
+static void patterns()
+{
+    int silent = 0, out = 0, lost = 0; auto d = std::make_unique<Dsp>(), e = std::make_unique<Dsp>(); auto& p = d->pattern(); auto& q = e->pattern();
+    for (int i = 0; i < kNumPresets; ++i)
+    {
+        showOff (p, i); if (p.empty()) ++silent;
+        const int n = p.length.load(); if (n < 1 || n > sk::steps::kMax || p.note.load() < 0 || p.note.load() > 127 || p.swing.load() < 0 || p.swing.load() > 100) ++out;
+        for (int c = 0; c < sk::steps::kCells; ++c) if (p.velocity[c] < 1 || p.velocity[c] > 127 || p.row[c] >= p.rows() || p.chance[c] > 100 || p.repeats[c] < 1 || p.repeats[c] > sk::steps::kRepeats) ++out;
+        const auto s = p.save(); if (! q.load (s) || q.save() != s) ++lost;
+    }
+    check (silent == 0, "every preset's pattern has a step on", silent); check (out == 0, "every preset's pattern is in range", out); check (lost == 0, "every preset's pattern survives saving and loading", lost);
+}
 int main (int n, char** a)
 {
     const std::string p = n > 1 ? a[1] : "stones", x = n > 2 ? a[2] : "";
@@ -94,5 +108,6 @@ int main (int n, char** a)
     if (p == "surround") surroundPart();
     if (p == "cpu") cpuPart();
     if (p == "presets") presetsPart (x);
+    if (p == "patterns" || p == "all") patterns();
     std::printf ("%s: %d failed\n", p.c_str(), failed); return failed > 0;
 }
