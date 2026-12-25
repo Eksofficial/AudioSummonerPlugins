@@ -90,6 +90,8 @@ The low-pass gate (options 2 to 4 of the table) is ported from the same source (
 
 Model 40, Water rods, is our own (`SpiritWaterRods.h`): 14 rods of 1, 6.27 and 17.55 times their note (six with a twin), a friction bow that can jump partial or rod, a mallet, and water that bends every mode. It is listed under a second Physical heading at the menu's end (`modelGroup()` gives a model's family). Pitch at Water 0 is within 7 cents from C2 to C6; five keys take about 5 % of a core (`spirit_legion_test water`). How it sounds is for the ear.
 
+Models 41 to 47 are the physical models of our own instruments (`SpiritOrganic.h`, the code of `ForgedModels.h` and `GurdyEngine.h`): Forged blow, Forged swing, War horns and Forged iron (Forged's strike, swing, brass and rise), and Hurdy-gurdy, Shawm and Old lute (Gurdy). The first dial of the Forged four picks the material, weapon, section or kind in equal steps. Each Legion spirit keeps their delay memory (about 380 KB), made in `prepare()`. `spirit_legion_test level`, `safe`, `pitch`, `ties`, `blend` and the other parts pass for them.
+
 Further option slots (there are ten; 7 to 10 are written by number): Codex 7 = amount of the second warp in % (100 = full; 0 with a second warp chosen counts as 50). Flame 7 to 10 = Fine of operators 1 to 4, -100 to +100 ct.
 Codex table 99 = drawn by hand, 100 = cut from the sound. Flame operator envelope time = 10 x^3 s; a fixed pitch is Ratio x 100 Hz. Witness slices start at key 36, 16 equal ones when none are set. A tie FM value of 1.0 is 8 radians.
 Strings bowed, lips and flute have their own first six dials: `dialInfo (engine, d, mode)` with mode = option 1.
@@ -181,7 +183,7 @@ Cabal is a sound design tool first. In 1.0:
 - **Small sampler** (Witness): import by drop or file picker, or record the track input in Cabal FX. Start, end, loop, fades, root key, reverse; slice by hits, equal parts or
   by hand; keys play the slices, or one slice goes to one layer. Relic and Dust import the same way. Kept small on purpose: no library browser, no stem splitting.
 - SPIRITS as built: the middle row is 348 high and the bottom row 100, which replaces the sizes below.
-- **An eleventh engine**: built as Legion, 41 models (Tonal 10, Noise 5, Physical 8 with our own Water rods, Drums 6, Voice 5, Digital 7), ported from github.com/lylepmills/eurorack (`plaits/dsp`, read at eccf089) and stmlib, MIT.
+- **An eleventh engine**: built as Legion, 48 models (Tonal 10, Noise 5, Physical 8 with our own Water rods, Drums 6, Voice 5, Digital 7, plus Forged 4 and Gurdy 3 of our own), 40 of them ported from github.com/lylepmills/eurorack (`plaits/dsp`, read at eccf089) and stmlib, MIT.
   Every copyright notice stays with the code; the manual must list the authors in `Source/legion/NOTICE.txt`. The names Mutable Instruments, Plaits and Braids appear nowhere but in notices. Left out: every encoded
   recording and every patch bank (the 32 six-operator sounds are ours). It makes its own sound, so factory presets may use it.
 - **Presets**: 160, not 240. Impacts 18, whooshes 16, creatures 14, machines 14, weapons 12, magic 14, ambiences 16, interface 12, risers and falls 12, textures 12;

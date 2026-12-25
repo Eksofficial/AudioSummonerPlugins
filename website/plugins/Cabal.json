@@ -146,7 +146,7 @@
      [
       "Legion",
       "Models",
-      "A bank of 41 synthesis models."
+      "A bank of 48 synthesis models."
      ]
     ]
    }
@@ -173,6 +173,14 @@
      [
       "Physical (8)",
       "Plucked string, Struck body, Brass, Scrap metal, Shakers, Spring web, Tower bell, Water rods"
+     ],
+     [
+      "Forged (4)",
+      "Forged blow, Forged swing, War horns, Forged iron"
+     ],
+     [
+      "Gurdy (3)",
+      "Hurdy-gurdy, Shawm, Old lute"
      ],
      [
       "Drums (6)",

@@ -198,6 +198,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - New first page, MAIN: the eight layers over time, Epic and Bass, the chosen layer, the effects, macros, takes and delivery, in a light and a dark look. The other six pages keep every feature.
 - Sound: a new stage with Sub (a pitched boom), Punch, Tail and Clip under two dials, Epic and Bass. Layers now start at their Delay (the hit moves, not only the volume). The limiter is the bass-safe one (8 ms). Legion's Strike starts at 80.
 - New: Compose (a sound from action, material and size), 210 source and effect presets with your own saved beside them, 21 animated toys, and two Choir styles, Chant (throat chant) and Wail (desert wail).
+- New Legion models from our own instruments: Forged blow, Forged swing, War horns, Forged iron, Hurdy-gurdy, Shawm and Old lute. Summoning Circle, Monk Under Stone, Banshee Rise and Choir Slam are layered with them and compressed.
+- The window has more depth: raised panels and keys, sunk trays, turned dials and a framed timeline.
 - All 160 factory presets rebuilt.
 - Fixed: Cabal FX's Mix combed at 176.4 and 192 kHz; a name pattern with {take:0000} gave every file of a set the same name; variation files could lose their hit marker; monitor filters could raise CPU as a sound died away; several unreadable labels in the light theme.
 
