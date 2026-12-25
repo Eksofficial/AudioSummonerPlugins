@@ -123,7 +123,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Deadfall | 0.7.0 |
 | | | Caltrop | 0.5.3 |
 | | | Springald | 0.5.0 |
-| | | Testudo | 0.4.2 |
+| | | Testudo | 0.5.0 |
 | | | Palisade | 0.1.1 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -135,6 +135,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Testudo 0.5.0 (2026-12-25): shield tabs, pictures, two pages of dials
+- The five shields are tabs under the machine, in step with the shield picked on it. Wall and With open as picture panels. Detail shows yard length, width and velocity on the right.
+- The gear keeps output, takes and random amounts. The sound, presets and parameters are unchanged.
 
 ### Springald 0.5.0 (2026-12-25): pictures, two pages of dials
 - What the bow is strung with opens as a picture panel. Spot is named for the string (Pluck, Vowel, Sync and so on). Two pages of ten dials; Filter, Glide and the envelope's second target sit on a line under the machine. The gear keeps output, takes and random amounts.

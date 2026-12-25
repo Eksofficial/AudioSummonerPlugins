@@ -472,7 +472,8 @@ TestudoEditor::TestudoEditor (TestudoProcessor& p)
         for (int w = oHands; w < kNumOne; ++w) { d[(size_t) w]->onDragStart = [this, s, w] { follow (s, w, 0); }; d[(size_t) w]->onValueChange = [this, s, w] { follow (s, w, 1); }; d[(size_t) w]->onDragEnd = [this, s, w] { follow (s, w, 2); }; }
         claimMain (at (s, oWall)); claimMain (at (s, oWith));
     }
-    auto* spot = place (pSpot, "Spot", 487, 104); place (pSmooth, "Smooth", 508, 183); place (pDrive, "Drive", 517, 263); place (pYard, "Yard", 517, 343); auto* shut = place (pShut, "Shut", 510, 423);
+    auto* spot = place (pSpot, "Spot", 487, 104); auto* smooth = place (pSmooth, "Smooth", 508, 183); auto* drive = place (pDrive, "Drive", 517, 263); auto* yard = place (pYard, "Yard", 517, 343); auto* shut = place (pShut, "Shut", 510, 423);
+    onPage = { spot, smooth, drive, yard, shut, place (pYardTime, "Yard length", 487, 104), place (pWidth, "Width", 508, 183), place (pVelocity, "Velocity", 517, 263) };
     spot->valueFn = [] (double v) { return v < 10.0 ? juce::String ("Middle") : v > 92.0 ? juce::String ("Edge") : juce::String (juce::roundToInt (v)) + " %"; };
     shut->valueFn = [] (double v) { const double t = shutSec (v * 0.01); return t <= 0.0 ? juce::String ("Never") : t < 1.0 ? juce::String (juce::roundToInt (t * 1000.0)) + " ms" : juce::String (t, 1) + " s"; };
 
@@ -490,14 +491,18 @@ TestudoEditor::TestudoEditor (TestudoProcessor& p)
     over = std::make_unique<sk::rite::Bar> (typed, pSwellTime, "Time"); over->setTooltip (tst::help (pSwellTime)); over->onRelease = [this] { hearSwell(); }; addAndMakeVisible (*over);
     speed = std::make_unique<sk::rite::Bar> (typed, pSwellSpeed, "Speed"); speed->setTooltip (tst::help (pSwellSpeed)); speed->onRelease = [this] { hearSwell(); }; addAndMakeVisible (*speed);
     for (int i : { pSwell, pSwellTime, pSwellSpeed }) claimMain (i);
+    wallPictures = std::make_unique<sk::rite::Sources> ("What the shield is", wallSources(), drawWall, [this] { return get (sel, oWall); }, [this] (int i) { wall->choose (i); });
+    withPictures = std::make_unique<sk::rite::Sources> ("What strikes it", withSources(), drawWith, [this] { return get (sel, oWith); }, [this] (int i) { with->choose (i); });
+    wall->opener = [this] { withPictures->setVisible (false); wallPictures->toggle (*this, { 18, 56, W - 36, stageRect.getBottom() - 56 }); }; wall->picture = drawWall;
+    with->opener = [this] { wallPictures->setVisible (false); withPictures->toggle (*this, { 18, 56, W - 36, stageRect.getBottom() - 56 }); }; with->picture = drawWith;
+    addAndMakeVisible (tabs);
     cast = button ("Cast lots", [this] { castLots(); });
     cast->setTooltip ("A new wall: the shields, the hands and the knobs, drawn by lot and kept musical. The pattern stays. Undo brings the last one back.");
 
-    for (int i : { pYardTime, pWidth }) setting (i);
     takesB = settingButton ("", [this] { const int n = option ("renderTakes", 8); sk::rite::openList (*takesB, { "1 take", "4 takes", "8 takes", "16 takes" }, n == 1 ? 0 : n == 4 ? 1 : n == 8 ? 2 : 3, [this] (int i) { static const int k[4] = { 1, 4, 8, 16 }; setOption ("renderTakes", k[i & 3]); }); });
     formatB = settingButton ("", [this] { sk::rite::openList (*formatB, { "The track's own", "Stereo", "5.1", "7.1" }, option ("renderFormat", 0), [this] (int i) { setOption ("renderFormat", i); }); });
     takesB->setTooltip ("How many takes the chip renders: 1, 4, 8 or 16."); formatB->setTooltip ("What the takes are rendered in: the track's own format, stereo, 5.1 or 7.1.");
-    for (int i : { pVelocity, pTakes, pVary, pVolume }) setting (i);
+    for (int i : { pTakes, pVary, pVolume }) setting (i);
     setting (p.lfeParam(), "LFE send"); outputSettings();
     settingsPage();
     for (int i = 0; i < kNumDials; ++i) { setting (pRandom + i); for (const auto& k : nodes) for (int s = 0; s < kShields; ++s) if (k->param() == (i < 5 ? at (s, kDials[i]) : kDials[i])) k->scatter = pRandom + i; }
@@ -520,7 +525,7 @@ TestudoEditor::TestudoEditor (TestudoProcessor& p)
     chip.onDragged = [o = out] (const std::vector<juce::File>& f) { std::lock_guard<std::mutex> g (o->m); for (auto& q : f) o->kept.addIfNotAlreadyThere (q.getFullPathName()); };
     chip.onClick = [this] { renderTakes(); };
     chip.setTooltip ("Click to render takes of the shield you struck last (how many and in what format is under the gear). Then drag this into your project. Right-click to save copies or open the folder.");
-    relabel(); resized();
+    relabel(); showPage (0); resized();
 }
 
 TestudoEditor::~TestudoEditor()
@@ -538,7 +543,7 @@ void TestudoEditor::resized()
     stage.setBounds (TestudoStage::kArea); runes.setBounds (getLocalBounds());
     if (cast != nullptr && speed != nullptr)
     {
-        const int y1 = stageRect.getBottom() + 10, y2 = y1 + 41; auto at = [y1] (int i) { return juce::Rectangle<int> (18 + i * 133, y1, 125, 36); }; auto third = [y2] (int i) { return juce::Rectangle<int> (18 + (i * 532) / 3, y2, 169, 28); };
+        tabs.setBounds (18, stageRect.getBottom() + 8, W - 36, 31); const int y1 = stageRect.getBottom() + 46, y2 = y1 + 41; auto at = [y1] (int i) { return juce::Rectangle<int> (18 + i * 133, y1, 125, 36); }; auto third = [y2] (int i) { return juce::Rectangle<int> (18 + (i * 532) / 3, y2, 169, 28); };
         wall->setBounds (at (0)); with->setBounds (at (1)); knobs->setBounds (at (2)); cast->setBounds (at (3)); swell->setBounds (third (0)); over->setBounds (third (1)); speed->setBounds (third (2));
     }
     chip.setBounds (W - 18 - 186, H - 76, 186, 28); door.setBounds (W - 18 - 186 - 92, H - 76, 86, 28);
@@ -557,6 +562,39 @@ void TestudoEditor::paint (juce::Graphics& g)
 }
 
 //------------------------------------------------------------------------------ one shield or all five
+void TestudoEditor::showPage (int to)
+{
+    page = juce::jlimit (0, 1, to); for (size_t i = 0; i < onPage.size(); ++i) if (onPage[i] != nullptr) onPage[i]->setVisible ((i < 5) == (page == 0));
+    tabs.repaint(); relabel();
+}
+
+void TestudoEditor::Tabs::paint (juce::Graphics& g)
+{
+    const auto& P = sk::rite::pal(); const int over = isMouseOver() ? at (getMouseXYRelative()) : -1;
+    for (int i = 0; i < 7; ++i)
+    {
+        const bool shieldTab = i < 5, on = shieldTab ? ed.sel == i : ed.page == i - 5; const auto r = place (i).toFloat().reduced (1.0f);
+        g.setColour (on ? P.accent.withAlpha (0.18f) : P.bg.withAlpha (0.9f)); g.fillRoundedRectangle (r, 4.0f); g.setColour (on || over == i ? P.accent : P.line); g.drawRoundedRectangle (r, 4.0f, on ? 1.7f : 1.1f);
+        g.setColour (on || over == i ? P.ink : P.dim);
+        if (! shieldTab) { g.setFont (sk::rite::cinzel (10.0f).withExtraKerningFactor (0.08f)); g.drawFittedText (i == 5 ? "SOUND" : "DETAIL", r.toNearestInt(), juce::Justification::centred, 1, 0.8f); continue; }
+        drawWall (g, ed.get (i, oWall), r.withWidth (r.getHeight()).reduced (3.0f).translated (7.0f, 0.0f), on || over == i ? P.ink : P.dim, on ? P.accent : P.accent.withAlpha (0.6f));
+        g.setColour (on || over == i ? P.ink : P.dim); g.setFont (sk::rite::cinzel (14.0f)); g.drawText (juce::String (i + 1), r.withTrimmedLeft (r.getWidth() - 30.0f), juce::Justification::centred, false);
+    }
+}
+void TestudoEditor::Tabs::mouseUp (const juce::MouseEvent& e)
+{
+    const int i = at (e.getPosition()); if (i < 0) return;
+    if (i >= 5) { ed.showPage (i - 5); return; }
+    ed.choose (i); ed.stage.strike (i); repaint();
+}
+juce::String TestudoEditor::Tabs::getTooltip()
+{
+    const int i = at (getMouseXYRelative());
+    if (i < 0) return {};
+    if (i < 5) return "Shield " + juce::String (i + 1) + ", " + kWallNames[juce::jlimit (0, kNumWalls - 1, ed.get (i, oWall))] + ". The dials on the left and the next step belong to it.";
+    return i == 5 ? juce::String ("The main dials on the right.") : juce::String ("The finer dials on the right: the yard's length, the width and the velocity.");
+}
+
 void TestudoEditor::choose (int i) { i = juce::jlimit (0, kShields - 1, i); if (i == sel) return; sel = i; strip.pen = i; strip.repaint(); relabel(); }
 
 void TestudoEditor::turn (int what, float by, bool)
@@ -601,6 +639,12 @@ void TestudoEditor::pick (int what, int v)
 void TestudoEditor::relabel()
 {
     for (auto* q : { wall.get(), with.get(), knobs.get(), swell.get() }) if (q != nullptr) q->poll();
+    { int h = sel; for (int i = 0; i < kShields; ++i) h = h * 7 + get (i, oWall); if (h != painted) { painted = h; tabs.repaint(); } }
+    if (auto* d = onPage[5])
+    {
+        const bool off = typed.getParam (pYard) < 0.5f && typed.getParam (pRandom + 8) <= 0.0f; d->setAlpha (off ? 0.4f : 1.0f);
+        const juce::String t = juce::String (tst::help (pYardTime)) + (off ? " Does nothing while Yard is at 0." : ""); if (d->getTooltip() != t) d->setTooltip (t);
+    }
     if (wall != nullptr) { const bool m = ! single && (! same (oWall) || ! same (oWith)); if (m || mixed) { wall->repaint(); with->repaint(); } mixed = m; }      // (the other shields can change under the same name)
     for (auto* q : { over.get(), speed.get() }) if (q != nullptr) { q->poll(); const bool on = typed.getParam (pSwell) > 0.5f; if (q->isEnabled() != on) { q->setEnabled (on); q->repaint(); } }
     for (int s = 0; s < kShields; ++s)

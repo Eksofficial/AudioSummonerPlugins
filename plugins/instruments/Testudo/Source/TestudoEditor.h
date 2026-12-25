@@ -3,6 +3,7 @@
 #include "TestudoProcessor.h"
 #include "TestudoRender.h"
 #include "TestudoSprites.h"
+#include "TestudoSources.h"
 #include "SkRender.h"
 #include "SkRite.h"
 #include "SkRitePick.h"
@@ -116,7 +117,7 @@ public:
     ~TestudoEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
-    static constexpr int kHeight = 745, kStripY = 578;          // the usual window with a second row under the buttons, then the step sequencer
+    static constexpr int kHeight = 781, kStripY = 614;          // the usual window with a line of tabs and two rows of buttons, then the step sequencer
     void castLots();
     void choose (int shield);                                  // the shield the dials on the left and the next step belong to
     int  chosen() const { return sel; }
@@ -142,6 +143,18 @@ private:
         void mouseDrag (const juce::MouseEvent& e) override { if (e.getDistanceFromDragStart() >= 5) wasDragged = true; sk::rite::DragSet::mouseDrag (e); }
         void mouseUp (const juce::MouseEvent& e) override { sk::rite::DragSet::mouseUp (e); if (! wasDragged && ! e.mods.isPopupMenu() && onClick) onClick(); }
     };
+    // the five shields as tabs, each with its picture and number, and the two pages of dials
+    struct Tabs : public juce::Component, public juce::SettableTooltipClient
+    {
+        explicit Tabs (TestudoEditor& e) : ed (e) { setRepaintsOnMouseActivity (true); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+        void paint (juce::Graphics&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        juce::String getTooltip() override;
+        juce::Rectangle<int> place (int i) const { return i < 5 ? juce::Rectangle<int> (i * 76, 0, 72, getHeight()) : juce::Rectangle<int> (392 + (i - 5) * 66, 0, 64, getHeight()); }   // 0..4 the shields, 5 and 6 the pages
+        int at (juce::Point<int> p) const { for (int i = 0; i < 7; ++i) if (place (i).contains (p)) return i; return -1; }
+        TestudoEditor& ed;
+    };
+    void showPage (int);
     struct Out { std::mutex m; std::vector<juce::File> files; juce::StringArray written, kept; };
 
     void tick() override;
@@ -166,6 +179,7 @@ private:
     TakeChip chip;
     std::unique_ptr<sk::rite::Pick> wall, with, knobs, swell;
     std::unique_ptr<sk::rite::Bar> over, speed; bool mixed = false;
+    std::unique_ptr<sk::rite::Sources> wallPictures, withPictures; Tabs tabs { *this }; int page = 0, painted = -1; std::array<sk::rite::Node*, 8> onPage {};   // the right side: five on Sound, three on Detail
     sk::rite::RiteButton *cast = nullptr, *takesB = nullptr, *formatB = nullptr;
     std::array<std::array<sk::rite::Node*, tst::kNumOne>, tst::kShields> dials {};   // (the wall and the striker have buttons, not dials)
     int sel = 0; bool single = false, following = false; std::array<float, tst::kShields> start {};
