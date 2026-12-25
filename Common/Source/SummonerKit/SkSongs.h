@@ -1,9 +1,10 @@
 #pragma once
 
-// Sixteen songs for the five machines (plain C++). Each part: a built-in preset found by its name and four patterns, A verse, B fuller,
-// C break, D fill. A pattern is its rows with '/' between them; the first row sets the length. A letter for each step: . none, O hard, o middle,
-// - soft, c chance 50, C chance 75, r twice, t three times, h slide, m a mark; Palisade also s S slap, u U mute, b B bass.
-// The tuned machines (Deadfall, Springald) take a second row: the note of each step, a row of the scale (0 to 9, a to e).
+// Twenty songs for the five machines (plain C++). Each part: a built-in preset found by its name and four patterns, A verse, B fuller,
+// C break, D fill. A pattern is its rows with '/' between them; the longest row sets the length. A letter for each step: . none, O hard, o middle,
+// - soft, c chance 50, C chance 75, r twice, t three times, h slide, m a mark; Palisade also s S slap, u U mute, b B bass (S, U and B are hard).
+// The tuned machines (Deadfall, Springald) take a second row: the note of each step, a row of the scale (0 to 9, a to e); a '.' there is a rest (note 0),
+// so put a real note under every step that sounds.
 // Each machine writes its part through Traits::playSong (its XxxRoll.h). Test: tests/roll_test.cpp songs.
 
 #include "SkRoll.h"
@@ -12,16 +13,16 @@ namespace sk { namespace songs
 {
     struct Part { const char* preset; const char* bar[4]; };
     struct Song { const char* name; int bpm, key, mode, swing; const char* order; Part part[5]; };   // parts: Deadfall, Caltrop, Springald, Testudo, Palisade
-    constexpr int kSongs = 16;
+    constexpr int kSongs = 20;
     inline const Song& song (int i)
     {
-        static const Song s[kSongs] = {
+        static const Song s[] = {
             { "Crypt Procession", 84, 2, 1, 0, "AABACCBD", {
                 { "War drum", { "O.......o......./0.......0", "O.......O.....o./0.......0.....1", "O.....o.........", "O...O...O.o.OOOO" } },
                 { "War snare", { "....o.......o.../", "....O.......O.../..-...-...-...-.", "........o......./..-.....-.....-.", "....O.......Oooo/....-.......-.-./............rr.." } },
                 { "Cold chapel", { "O.......o......./0.......4", "O.....o.O...o.../0.....4.1...0", "O.............../7", "O...o...O.o.O.o./0...1...3.4.5.7" } },
                 { "War toms", { "............o...", "....o.......o.../..............o.", "O.............../......o.......o./........o.......", "..../O.o.O.o./........o.o./............oooo" } },
-                { "Night council", { "..o.......o...../......o.......o.", "..o...o...o...o./....o.......o.../O.......o.......", "......o.......o./..o.......o.....", "..o.o...o.o.ooro/O...O...O...O.O." } },
+                { "Night council", { "..b.......o...../......s.......u.", "..b...o...o...o./....s.......u.../O.......o.......", "......o.......o./..o.......o.....", "..o.o...o.o.ooro/O...O...O...O.O." } },
             } },
             { "Black Banner", 140, 5, 2, 0, "AAABAACD", {
                 { "Sliding 808", { "O......o..O...../0......0..5", "O......o..O..h../0......0..5..4", "O.........o...../0.........2", "O..h..o.O..h.oOo/0..3..4.0..5.467" } },
@@ -49,7 +50,7 @@ namespace sk { namespace songs
                 { "Sand drum", { "......o.......o./o.o.o.o.o.o.o.o.", "....o..o....o..o/o.oco.oco.oco.oc", "........o......./..-...-...-...-.", "..o.o...o.o.oooo/oooooooooooooooo/............cccc" } },
                 { "Monks aloft", { "O.............../0", "O.......o......./0.......1", "O.....o.....o.../4.....3.....1", "O...o...o.o.o.o./0...1...3.1.4.3" } },
                 { "Finger bones", { "..........o.....", "...o......o.....", "O.............../............o...", "...o..o..o..o.oo" } },
-                { "Talking drum", { "o..o..o...o.o.../....o.....-.....", "o..o..o.o.o.o.o./..-.....-...-...", "o.......o...o...", "o.oo.oo.o.oo.ooo/....O.......OOOO" } },
+                { "Talking drum", { "b..o..o...o.o.../....s.....-.....", "b..o..o.o.o.o.o./..s.....u...-...", "o.......o...o...", "o.oo.oo.o.oo.ooo/....O.......OOOO" } },
             } },
             { "Slow Burial", 65, 0, 0, 0, "AABACABD", {
                 { "Long 808", { "O.........o...../0.........0", "O......o..o...../0......6..5", "O.............../5", "O.........o.O.O./0.........3.2.1" } },
@@ -77,12 +78,12 @@ namespace sk { namespace songs
                 { "Four hands", { "....o......o..../..o..o..o..o..o.", "....o......o..o./o.o..oo.o..o.oo.", "................/..o..o..o..o..o.", "..o.o..o..o.oooo/oooooooooooooooo/............rrrr" } },
                 { "Log road", { "O.....o...o...../0.....0...4", "O..o..o...o..o../0..2..0...4..3", "O.............../0", "O..o..o..o..o.o./0..2..3..4..6.7" } },
                 { "Rolling hides", { "..........o...o./......o.........", "...o......o...o./......o.......o./............oo..", "O......o......../...o.......o....", "O..o..o..o..o.o./.o..o..o..o...o./............oooo" } },
-                { "Three congas", { "o..o..o.o..o..o./..o.....-.o...../.....o.......o..", "o.oo..o.o.oo..o./..o..o....o..o../.....o..o....o..", "..o.....o...../.....o.......o..", "oooo.oo.oooorrrr/....O.......O.OO" } },
+                { "Three congas", { "b..o..o.o..o..o./..s.....-.u...../.....o.......o..", "o.oo..o.o.oo..o./..o..o....o..o../.....o..o....o..", "..o.....o...../.....o.......o..", "oooo.oo.oooorrrr/....O.......O.OO" } },
             } },
             { "Torchlit Stair", 78, 4, 2, 0, "AABBAACD", {
                 { "Tight kick", { "O.......o......./0.......4", "O.......o.....o./0.......4.....6", "O.............../0", "O.......O...O.o./0.......3...4.6" } },
                 { "Brush and hide", { "........o......./", "....-.......o.../..-...-...-...-.", "................/-...-...-...-...", "....o.......o.oo/..o...o...o...o./..........-.-.-." } },
-                { "Hall keys", { "O.o.o.o.O.o.o.o./0.2.4.7.4.2.4.2", "O.o.o.o.O.o.o.o./0.2.4.7.9.7.6.4", "O...o...O...o.../5...7...6...4", "OoooOoooOoooOooo/024746427964676." } },
+                { "Hall keys", { "O.o.o.o.O.o.o.o./0.2.4.7.4.2.4.2", "O.o.o.o.O.o.o.o./0.2.4.7.9.7.6.4", "O...o...O...o.../5...7...6...4", "OoooOoooOoooOooo/0247464279646766" } },
                 { "Gated temple", { "O.............../", "O.............../..........o.....", ".......o........", "O.......o......./....o.......o.../............o.oo" } },
                 { "Music box", { "..o...o...o...o./", "..o...o...o...o./o.......o.......", "o...o...o...o...", "o.o.o.o.o.o.oooo/....O.......O..." } },
             } },
@@ -119,7 +120,7 @@ namespace sk { namespace songs
                 { "Sand shaker", { "....o.......o.../oooooooooooo....", "....o..-....o.../o-o-o-o-o-o-o-o-", "................/o.o.o.o.o.o.o.o.", "....o..o.o..o.oo/o-o-o-o-o-o-oooo/..............rr" } },
                 { "Reed boats", { "O..o..o...o...../0..2..4...3", "O..o..o...o.o.../0..2..4...5.4", "O.......o......./3.......4", "O..o..o.o..o.oo./0..2..4.5..6.76" } },
                 { "Marching palms", { "....o.......o...", "....o.......o.../..o.......o.....", "..........o...o.", "....o.......o.oo/..o...o...o...o." } },
-                { "Clay jars", { "..o..o....o..o../.......o.......o", "..o..o..o.o..o../....o.......o.../.......o.......o", "o.....o.....o...", "o.oo.o.oo.oorrrr" } },
+                { "Clay jars", { "..o..o....o..o../.......s.......u", "..o..o..o.o..o../....o.......o.../.......o.......o", "o.....o.....o...", "o.oo.o.oo.oorrrr" } },
             } },
             { "Iron Wedding", 124, 6, 2, 0, "ABABCCBD", {
                 { "Hard lesson", { "O...O...O...O.../", "O...O...O...O..o", "O.......O...O...", "O...O...O.O.OOOO" } },
@@ -128,7 +129,36 @@ namespace sk { namespace songs
                 { "Gold splash", { "..............o.", "....o.......o.../..............o.", "O.............../........o.......", "....o.......o.../O.......O......./............OOOO" } },
                 { "Cowbell street", { "o..o..o.....o.o./", "o..o..o.o...o.o./..o.......o.....", "....o.......o...", "o.o.oo.oo.o.oooo/....O.......O.O." } },
             } },
+            { "Feast Hall Reel", 128, 2, 3, 30, "AABAABCD", {
+                { "Felt thump", { "O..o..o.O..o..o./0..2..4.0..2..4", "O..o..o.O..o.oo./0..2..4.0..4.5.4", "O.......O......./0.......4", "O..o..O..o..OOOO/0..2..3..4.5.67" } },
+                { "Four hands", { "....o......o..../..o..o..o..o..o.", "....o......o..o./o.o..oo.o..o.oo.", "................/..o..o..o..o..o.", "..o.o..o..o.oooo/oooooooooooooooo/............rrrr" } },
+                { "Log road", { "O..o..o...o...../0..2..0...4", "O..o..o...o..o../0..2..0...4..3", "O.............../0", "O..o..o..o..o.o./0..2..3..4..6.7" } },
+                { "Rolling hides", { "..........o...o./......o.........", "...o......o...o./......o.......o./............oo..", "O......o......../...o.......o....", "O..o..o..o..o.o./.o..o..o..o...o./............oooo" } },
+                { "Clay jars", { "b.o..o....o..o../.......s.......u", "b.o..o..o.o..o../....o.......o.../.......s.......u", "o.....o.....o...", "o.oo.o.oo.oorrrr" } },
+            } },
+            { "Plainchant Vigil", 62, 9, 1, 0, "AABACABD", {
+                { "Drowned bell", { "O.......O......./0.......4", "O.........o...../0.........4", "........O......./........0", "O.......O.o...../0.......3.2" } },
+                { "Frost tick", { "............o.../..o.....-.o.....", "....o.......o.../..o...-...o...-.", "................/-.....-.....-...", "....o.......o.o./o.o.o.o.o.o.o.o./............c.c." } },
+                { "Monks aloft", { "O.............../0", "O.......o......./0.......1", "O.....o.....o.../4.....3.....1", "O...o...o.o.o.o./0...1...3.1.4.3" } },
+                { "Dying gong", { "O.............../", ".......o......../............o...", "O.............../........-.......", "O.......o......./....o.......o..." } },
+                { "Rain pipes", { "...o.....-...o../", "...o..s..o...o../.......o.......u", ".....o.......-..", "o..o..o.o.o.oooo" } },
+            } },
+            { "Crusader's March", 104, 7, 2, 0, "ABABCCBD", {
+                { "War drum", { "O.......O......./0.......4", "O...o...O...o.../0...4...0...4", "O..............o", "O.o.O.o.OOOOOOOO" } },
+                { "Marching iron", { "....O.......O.../o.oo.ooo.oo.ooo.", "....O.......O..o/o.oooooo.oooo.oo", "................/o...o...o...o...", "....O...O...O.OO/oooooooooooo..../........oorrrrtt" } },
+                { "Far horns", { "O.......o......./0.......4", "O.......O...o.../0.......3...4", "O.............../5", "O...O...O.o.O.../3...4...5.6.7" } },
+                { "Whole legion", { "........o.......", "........o......./...........o.o..", "O.............../............o...", "O.....O.....O.O./..o.....o......./....o.....o...o./............OOOO" } },
+                { "Forge row", { "..b..o.....o..s./......o.......u.", "..o..o..o..o..o./..-...-...-...-./....o.......o...", "o.......o......./............o.o.", "o.o.o.o.o.o.oooo/....O.......O.OO" } },
+            } },
+            { "Minstrel's Gallop", 150, 4, 3, 40, "AABAABCD", {
+                { "Picket line", { "O.o.......oo..../", "O.o.......oo.o../0", "O.........o.....", "O.o...o.O.o..oOo" } },
+                { "Knucklebones", { "....O.......O.../o.o.o.o.o.o.o.o.", "....O.......O..o/o.oooo.oo.oooo.o", "....o.......o...", "....O...O...O.OO/oooooooooooooooo/............ccrr" } },
+                { "Nailed to oak", { "O...o...O...o.../0...4...0...4", "O.o.o...O.o.o.o./0.2.4...5.4.2.1", "O.......o......./3.......4", "O.o.o.o.O.o.o.o./0.1.2.3.4.5.6.7" } },
+                { "Oak logs", { "..o.......o.....", "..o...o...o...o./......-.......-.", ".......o.......o", "..o...o...o.oooo/............O.O." } },
+                { "Clave and blocks", { "b..o..s...o.o.../", "o..o..o...o.o.../..o.....o.....o.", "....o.......o...", "o.oo.o.oo.o.oooo" } },
+            } },
         };
+        static_assert (sizeof (s) / sizeof (s[0]) == (std::size_t) kSongs, "kSongs must match the song table");
         return s[std::clamp (i, 0, kSongs - 1)];
     }
 
@@ -136,7 +166,7 @@ namespace sk { namespace songs
     struct Strokes { int open = 0, slap = 0, mute = 0, bass = 0; };
     inline void write (steps::Page& p, const char* bar, int lanes, bool tuned, int swing, const Strokes* strokes = nullptr)
     {
-        p.wipe(); int len = 0; while (bar[len] != 0 && bar[len] != '/') ++len;
+        p.wipe(); int len = 0, run = 0; for (const char* c = bar; ; ++c) { if (*c == 0 || *c == '/') { len = std::max (len, run); run = 0; if (*c == 0) break; } else ++run; }
         p.length.store (std::clamp (len > 16 ? 32 : 16, 1, steps::kMax)); p.rate.store (3); p.swing.store (swing);
         const char* row = bar;
         for (int lane = 0; *row != 0 && lane < (tuned ? 1 : lanes); ++lane)
@@ -146,7 +176,7 @@ namespace sk { namespace songs
             {
                 const char ch = row[i]; if (ch == '.' || i >= steps::kMax) continue;
                 const int k = steps::Pattern::cell (lane, i);
-                p.on[k].store (1); p.velocity[k].store ((std::uint8_t) (ch == 'O' || ch == 'S' || ch == 'B' ? 120 : ch == 'C' ? 112 : ch == '-' ? 58 : 92));
+                p.on[k].store (1); p.velocity[k].store ((std::uint8_t) (ch == 'O' || ch == 'S' || ch == 'U' || ch == 'B' ? 120 : ch == 'C' ? 112 : ch == '-' ? 58 : 92));
                 p.chance[k].store ((std::uint8_t) (ch == 'c' ? 50 : ch == 'C' ? 75 : 100)); p.repeats[k].store ((std::uint8_t) (ch == 'r' ? 2 : ch == 't' ? 3 : 1));
                 p.slide[k].store (ch == 'h' ? 1 : 0); p.mark[k].store (ch == 'm' ? 1 : 0);
                 if (strokes != nullptr) p.row[k].store ((std::uint8_t) (ch == 's' || ch == 'S' ? strokes->slap : ch == 'u' || ch == 'U' ? strokes->mute : ch == 'b' || ch == 'B' ? strokes->bass : strokes->open));

@@ -15,7 +15,7 @@ namespace pal
     inline void lots (sk::roll::Rng& r, sk::roll::Lots& out)
     {
         auto R = [&r] { return r.nextFloat(); }; auto chance = [&R] (float p) { return R() < p; };
-        static constexpr float kLow[kNumMaterials] = { 43, 55, 62, 52, 55, 48 }, kLoud[kNumMaterials] = { 0, 0, -6, -3, -2, -4 }; const bool mixedRow = chance (0.6f); const int one = r.nextInt (kNumMaterials), sc = 1 + r.nextInt (8); const float root = 42.0f + (float) r.nextInt (10), shape = R(), ring = 35.0f + 35.0f * R();
+        static constexpr float kLow[kNumMaterials] = { 43, 55, 62, 52, 55, 48 }, kLoud[kNumMaterials] = { 0, 0, -6, -3, -2, -4 }; const bool mixedRow = chance (0.6f); const int one = r.nextInt (kNumMaterials), sc = 1 + r.nextInt (kNumScales - 1); const float root = 42.0f + (float) r.nextInt (10), shape = R(), ring = 35.0f + 35.0f * R();
         for (int i = 0; i < kStakes; ++i)
         {
             const int m = mixedRow ? (i < 3 && chance (0.6f) ? (int) hide : r.nextInt (kNumMaterials)) : one; float t = (mixedRow ? root : kLow[m] + (float) (r.nextInt (5))) + (float) degree (sc, i); if (mixedRow) while (t < kLow[m]) t += 12.0f;
@@ -89,7 +89,6 @@ namespace pal
     // this machine's part of a song (its preset is already loaded)
     inline void playSong (const sk::songs::Song& s, float* v, sk::steps::Pattern& p)
     {
-        using sk::roll::set;
         const sk::songs::Strokes strokes { open, slap, mute, bass }; sk::songs::writeAll (p, s.part[4], false, s.swing, &strokes); tuneRow (v, sk::songs::bandOf (s), false);
     }
 }
