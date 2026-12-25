@@ -575,10 +575,10 @@ namespace cnc
             // ---- the big stage (CabalEpic.h): sub, punch and tail here, the clipper at the limiter. A macro can move any of them
             Epic::Set big; float clip = 0;
             {
-                const float epicD = val (glob (uEpic)) * 0.01f, bassD = val (glob (uBass)) * 0.01f;
-                big.sub = Epic::amount (val (glob (uSub)) * 0.01f, bassD, 0.45f); big.punch = flying ? 0.0f : Epic::amount (val (glob (uPunch)) * 0.01f, bassD, 0.5f);
-                big.tail = flying ? 0.0f : Epic::amount (val (glob (uTail)) * 0.01f, epicD, 0.35f); clip = big.clip = Epic::amount (val (glob (uClip)) * 0.01f, epicD, 0.3f);      // (process() starts the clipper there, without a glide)
-                big.tune = val (glob (uSubTune)); big.drop = val (glob (uSubDrop)); big.decay = val (glob (uSubDecay)); big.tailTime = val (glob (uTailTime));
+                const float epicA = val (glob (uEpic)) * 0.01f, bassA = val (glob (uBass)) * 0.01f;
+                big.sub = bassA; big.punch = flying ? 0.0f : bassA * val (glob (uPunch)) * 0.01f;
+                big.tail = flying ? 0.0f : epicA * val (glob (uTail)) * 0.01f; clip = big.clip = epicA * val (glob (uClip)) * 0.01f;      // (process() starts the clipper there, without a glide)
+                big.grit = val (glob (uSubGrit)) * 0.01f; big.tune = val (glob (uSubTune)); big.drop = val (glob (uSubDrop)); big.decay = val (glob (uSubDecay)); big.tailTime = val (glob (uTailTime));
                 epic.process (ch, big, kBlock);
             }
 

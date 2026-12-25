@@ -1,13 +1,13 @@
 #pragma once
 // Cabal: the big stage, after the weight stage. Plain C++, no allocation after prepare(), no JUCE.
 //
-//   Sub     a boom of its own under every note: a sine that starts Sub drop semitones high and falls to Sub tune, gone after Sub decay.
-//           Keys move it half as far as the layers (an octave of keys is half an octave of sub).
+//   Sub     a boom of its own under every note: a sine that starts Drop semitones high and falls to Sub tune, gone after Length.
+//           Grit rounds it towards a square, so that small speakers hear it. Keys move it half as far as the layers.
 //   Punch   the attack of what is below 180 Hz, lifted.
-//   Tail    a long, dark reverb of its own that stands back while the sound is loud and comes up behind it.
+//   Tail    a long, dark reverb of its own that stands back while the sound is loud and comes up behind it; Scale is how long it is.
 //   Clip    the sound pushed up to 9 dB into a soft clipper, just before the limiter: shorter peaks, a louder body.
-// Epic scales Tail and Clip, Bass scales Sub and Punch; both above 100 % also add some of each where a sound has none.
-// All amounts at 0 is bit-identical to no stage. Sub, Punch and Clip work in surround on the front pair; Tail too.
+// The Bass dial is how much Sub there is, and scales Punch; the Epic dial scales Tail and Clip.
+// All amounts at 0 is bit-identical to no stage. Sub, Punch, Clip and Tail work in surround on the front pair.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -17,10 +17,7 @@ namespace cnc
 {
     struct Epic
     {
-        struct Set { float sub = 0, tune = 45, drop = 18, decay = 1.4f, punch = 0, tail = 0, tailTime = 4, clip = 0; };      // sub, punch, tail and clip 0..1
-
-        // the two big dials (0..2) and the sliders under them (0..1) to what the stage does
-        static float amount (float slider, float dial, float added) { return std::max (0.0f, std::min (1.0f, slider * dial + added * std::max (0.0f, dial - 1))); }
+        struct Set { float sub = 0, tune = 45, drop = 18, decay = 1.4f, grit = 0.3f, punch = 0, tail = 0, tailTime = 4, clip = 0; };      // sub, grit, punch, tail and clip 0..1
 
         void prepare (double rate)
         {
@@ -87,7 +84,7 @@ namespace cnc
                     if (t > 0.08f * decay) target *= fall;      // a short hold, then it falls
                     const float f = hz * (float) std::exp2 (s.drop / 12.0 * std::exp (-t / dropTau));
                     phase += f / sr; if (phase >= 1) phase -= 1;
-                    boom = std::tanh (1.5f * (float) std::sin (6.283185307179586 * phase)) * 1.105f * env * subNow * 0.6f;
+                    const float g = 0.6f + 3.4f * s.grit; boom = std::tanh (g * (float) std::sin (6.283185307179586 * phase)) / std::tanh (g) * env * subNow * 0.6f;
                     if (target < 1e-4f && env < 2e-4f) { env = target = 0; }
                 }
                 // ---- tail

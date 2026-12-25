@@ -158,9 +158,9 @@ namespace cnc
             o ("g_notesto", "Notes go to", notesTo, 0); b ("g_stut", "Stutter", false); c ("g_stutkey", "Stutter key", 0, 127, 24); o ("g_stutgrid", "Stutter grid", rate, 2); c ("g_stutbars", "Stutter bars", 1, 4, 2); b ("g_stutnext", "Stutter on the next beat", true); b ("g_stutalways", "Stutter always on", false); c ("g_stuttone", "Stutter tone", 200, 20000, 20000, "Hz", 0, 2000); c ("g_stutfade", "Stutter fade", 0, 50, 4, "ms"); c ("g_stutstop", "Stutter stop time", 0.1f, 4, 0.5f, "s", 2); c ("g_stutmix", "Stutter mix", 0, 100, 100, "%");
             b ("g_follow", "Follow mix pad", false); b ("g_fardull", "Far is duller", true); b ("g_link", "Sounds as links", false); c ("g_analog", "Analog", 0, 100, 0, "%");
             c ("g_weight", "Weight", 0, 100, 40, "%"); c ("g_room", "Room", 0, 100, 20, "%"); c ("g_width", "Width", 0, 100, 30, "%");      // the weight stage (CabalWeight.h)
-            c ("g_epic", "Epic", 0, 200, 100, "%"); c ("g_bass", "Bass", 0, 200, 100, "%");      // the big stage (CabalEpic.h): Epic scales Tail and Clip, Bass scales Sub and Punch
-            c ("g_sub", "Sub", 0, 100, 0, "%"); c ("g_subtune", "Sub tune", 25, 90, 45, "Hz", 1, 45); c ("g_subdrop", "Sub drop", 0, 36, 18, "st", 1); c ("g_subdecay", "Sub decay", 0.1f, 8, 1.4f, "s", 2, 1.4f);
-            c ("g_punch", "Punch", 0, 100, 0, "%"); c ("g_tail", "Tail", 0, 100, 0, "%"); c ("g_tailtime", "Tail length", 0.5f, 12, 4, "s", 2, 3.5f); c ("g_clip", "Clip", 0, 100, 0, "%");
+            c ("g_epic", "Epic", 0, 100, 0, "%"); c ("g_bass", "Bass", 0, 100, 0, "%");      // the big stage (CabalEpic.h): Epic is how much Tail and Clip, Bass how much Sub and Punch
+            c ("g_subgrit", "Grit", 0, 100, 30, "%"); c ("g_subtune", "Sub tune", 25, 90, 45, "Hz", 1, 45); c ("g_subdrop", "Drop", 0, 36, 18, "st", 1); c ("g_subdecay", "Length", 0.1f, 8, 1.4f, "s", 2, 1.4f);
+            c ("g_punch", "Punch", 0, 100, 60, "%"); c ("g_tail", "Tail", 0, 100, 60, "%"); c ("g_tailtime", "Scale", 0.5f, 12, 4, "s", 2, 3.5f); c ("g_clip", "Clip", 0, 100, 40, "%");
 #if CABAL_FX
             c ("ins_note", "Trigger note", 0, 127, 60); b ("ins_pitch", "Trigger at the pitch heard", false); c ("ins_vel", "Trigger velocity", 0, 100, 70, "%");
             c ("ins_az", "Input Angle", -180, 180, 0, "deg"); c ("ins_dist", "Input Distance", 1, 8, 2, "m", 1); c ("ins_wide", "Input Place width", 0, 180, 60, "deg"); c ("ins_lfe", "Input To LFE", -60, 6, -60, "dB", 1);
