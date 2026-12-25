@@ -510,11 +510,11 @@
      ],
      [
       "Change a dial",
-      "Drag up or down (or right), mouse wheel, arrow keys; Shift for fine"
+      "Drag up or down (or right), mouse wheel, arrow keys; Shift or Ctrl for fine"
      ],
      [
       "Type a value",
-      "Click the number, then Enter"
+      "Enter on a dial, right-click > Type a value, or click a number shown beside its control"
      ],
      [
       "Reset a dial",

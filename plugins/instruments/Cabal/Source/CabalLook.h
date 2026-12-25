@@ -130,7 +130,7 @@ namespace cnc::ui
     struct ValueCtl : Ctl
     {
         ValueCtl (Host&, int control, const Str& label, Col colour, const DialInfo* d = nullptr);
-        int c; Str label; Col colour; const DialInfo* di; bool plusSign = false; std::function<Str (float)> fmt; std::function<bool()> enabled; float dragPx = 190, lo = -1.0e9f, hi = 1.0e9f;
+        int c; Str label; Col colour; const DialInfo* di; bool plusSign = false; std::function<Str (float)> fmt; std::function<bool()> enabled; float dragPx = 300, lo = -1.0e9f, hi = 1.0e9f;
         float norm() const; void setNorm (float n);
         float own() const { return di ? warp (norm(), di->lo, di->hi, di->centre) : h.get (c); }
         Str shown() const; bool twoSided() const; float zero() const;
@@ -142,16 +142,17 @@ namespace cnc::ui
         bool keyPressed (const juce::KeyPress&) override;
         std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
         virtual R valueArea() const { return getLocalBounds().toFloat(); } int dropAt (P2) const override { return alive() ? c : -1; }
+        virtual bool clickTypes() const { return true; }                                     // a plain click on the value opens the field; not where the number stands in a dial (that is where it is grabbed)
         void type(); void menu(); void reset();
     protected:
-        bool wasTouched = false; float from = 0, wasN = -1, wasL = 0, wheelSum = 0; int wasRows = 0, depthRow = -1, clicks = 0; bool dragging = false, moved = false;
+        bool wasTouched = false; P2 lastAt; float from = 0, wasN = -1, wasL = 0, wheelSum = 0; int wasRows = 0, depthRow = -1, clicks = 0; bool dragging = false, moved = false;
     };
-    struct Slim : ValueCtl { using ValueCtl::ValueCtl; void paint (G&) override; };      // a macro in the strip: name left, value right, a thin line for how far it is up
+    struct Slim : ValueCtl { using ValueCtl::ValueCtl; void paint (G&) override; bool clickTypes() const override { return false; } };      // a macro in the strip: name left, value right, a thin line for how far it is up
     struct Knob : ValueCtl { using ValueCtl::ValueCtl; float rad = 22; bool side = false; void tick() override; bool inside() const { return ! side && rad >= 17; } P2 mid() const { return { side ? 9 + rad : (float) getWidth() * 0.5f, (inside() ? 13 : 8) + rad }; }      // inside: the number stands in the ring
-        void paint (G&) override; R valueArea() const override; };
+        void paint (G&) override; R valueArea() const override; bool clickTypes() const override { return ! inside(); } };
     struct Quiet : ValueCtl { using ValueCtl::ValueCtl; bool last = false; void paint (G&) override; };
     struct Num : ValueCtl { using ValueCtl::ValueCtl; void paint (G&) override; };       // one line: caption left, value right
-    struct Slider : ValueCtl { using ValueCtl::ValueCtl; bool number = false; void paint (G&) override; void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; };
+    struct Slider : ValueCtl { using ValueCtl::ValueCtl; bool number = false; void paint (G&) override; R valueArea() const override { return number ? getLocalBounds().toFloat().removeFromRight (46) : R(); } void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; };
 
     struct Button : Ctl
     {
@@ -237,6 +238,8 @@ namespace cnc::ui
     Display& lightBox (Display&, KeyOf key, std::function<void (G&, R)> still, std::function<void (Light&, R)> strokes, std::function<void (G&, R)> words = {}, float trail = 0.3f, float after = 0.3f);
 
     // the ring, its ticks, the value lit along it and its bright point; shared by every dial
+    float dragStep (const juce::MouseEvent&, P2& last);                                    // pixels moved since the last event along the axis that moved most (up and right are more); Shift or Ctrl/Cmd: a tenth
+    Str fitValue (const Str& v, float room, float& px);                                     // a dial's number, shortened (2.6k, 38%) before it gets smaller than 10 px
     void ringDial (G&, P2 middle, float rad, float n, float zero, Col, bool alive, bool hot, bool busy, bool inside, bool ticks);
     // a dial for a number that is not in the control table: a field of a matrix row, or of the flight
     struct Ring : Ctl
@@ -247,7 +250,7 @@ namespace cnc::ui
         Str shown() const { return fmt ? fmt (get()) : show (get(), unit, dec, lo < 0); } P2 mid() const { return { (float) getWidth() * 0.5f, 13 + rad }; } R valueArea() const { return R (2 * rad - 4, 16).withCentre (mid()); }
         void put (float v) { set (juce::jlimit (lo, hi, v)); h.status = label + ": " + shown(); repaint(); } void tick() override { const float v = get(); if (v != was) { was = v; repaint(); } }
         void paint (G&) override; void type(); void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent&) override; void mouseDoubleClick (const juce::MouseEvent&) override { put (def); } void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { put (toV (juce::jlimit (0.0f, 1.0f, toN (get()) + (w.deltaY > 0 ? 0.01f : -0.01f)))); } bool keyPressed (const juce::KeyPress&) override;
-    private: float from = 0, was = -1.0e9f; int clicks = 0; bool dragging = false;
+    private: float from = 0, was = -1.0e9f; int clicks = 0; bool dragging = false; P2 lastAt;
     };
     juce::StringArray wrapped (const Str&, const juce::Font&, float width);                  // broken between words into lines that fit
     template <int N> CurveBox::C widen (const Curve<N>& c) { CurveBox::C o; o.n = std::min (c.n, 32); for (int i = 0; i < o.n; ++i) o.p[(size_t) i] = c.p[(size_t) i]; return o; }

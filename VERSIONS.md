@@ -112,8 +112,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.0.1 |
-| | | CabalFX | 1.0.1 |
+| | | Cabal | 1.0.2 |
+| | | CabalFX | 1.0.2 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
 | | | Effigy | 0.3.1 |
@@ -180,6 +180,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - What is struck is chosen from pictures in groups. The source's dials take the names and units they have on it (an FM's Ratio, a noise's Cutoff in Hz).
 - A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
 - The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
+
+### Cabal 1.0.2 and Cabal FX 1.0.2 (2026-12-24): dials feel steadier
+- A plain click on a dial no longer opens a typing field. Type a value with Enter, the right-click menu, or by clicking a number shown beside its control.
+- Dials take 300 px for their full range (was 190), follow the main direction of the drag only, and Shift or Ctrl gives a tenth. Macro sliders take 240 px (was 150).
+- Numbers inside small dials shorten (2.6k, 50%) instead of shrinking below 9 px.
+- While a modulator is dragged, every control it can move gets a faint outline in its colour.
+- The sound is unchanged.
 
 ### Cabal 1.0.1 and Cabal FX 1.0.1 (2026-12-24): the Windows compiler accepts them
 - Five places were written in a way that Microsoft's compiler refuses (template tables declared twice, names looked up inside lambdas, an array reference). Nothing changes in the sound or the window.

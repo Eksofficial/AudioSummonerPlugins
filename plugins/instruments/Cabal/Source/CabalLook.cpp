@@ -331,6 +331,7 @@ namespace cnc::ui
     void Host::dragSource (juce::Component& by, const juce::MouseEvent& e, int s)
     {
         if (s <= 0 || (dragSrc == 0 && e.getDistanceFromDragStart() <= 5)) return; const auto spot = [this] { return R (100, 40).withCentre (dragAt.translated (36, 0)).expanded (4).toNearestInt(); };
+        if (dragSrc == 0) root->repaint();      // the first step of a drag: all the places it can go light up
         if (dragSrc > 0) root->repaint (spot()); dragSrc = s; dragFrom = &by; dragMinus = e.mods.isAltDown(); dragAt = root->getLocalPoint (&by, e.position); auto* over = ctlUnder (root->getComponentAt (dragAt.toInt())); int d = over != nullptr && over != &by ? over->dropAt (over->getLocalPoint (root, dragAt)) : -1; const int fixed_ = d; if (d >= 0 && ! routable (d)) d = -1;
         if (over != dragOver.getComponent()) { root->repaint(); dragOver = over; dragHeld = 0; } dragDest = d; root->repaint (spot()); status = d >= 0 ? "Let go: " + srcName (s) + " will move " + destName (d) + (dragMinus ? " downwards." : ". Hold Alt for the other way.") : fixed_ >= 0 ? destName (fixed_) + " cannot be moved by a modulator." : srcName (s) + ": let go over a dial, a slider or a tie. Hold it over a tab or a page to open that.";
     }
@@ -380,17 +381,17 @@ namespace cnc::ui
     {
         ++clicks; if (e.mods.isPopupMenu()) { menu(); return; } if (! alive()) return; h.touched = c; moved = false; depthRow = -1;
         if (e.mods.isAltDown()) { for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c && (depthRow < 0 || r.source == h.lastSrc)) depthRow = i; if (depthRow < 0) { h.status = "Nothing moves " + h.destName (c) + " yet. Drag a modulator onto it first."; return; } }      // Alt: the depth of the modulator used last
-        dragging = true; from = depthRow < 0 ? norm() : h.get (pRows + depthRow); h.p.begin (depthRow < 0 ? c : pRows + depthRow);
+        dragging = true; lastAt = e.position; from = depthRow < 0 ? norm() : h.get (pRows + depthRow); h.p.begin (depthRow < 0 ? c : pRows + depthRow);
     }
     void ValueCtl::mouseDrag (const juce::MouseEvent& e)
     {
-        if (! dragging) return; const float fine = e.mods.isShiftDown() ? 0.1f : 1.0f; if (e.getDistanceFromDragStart() > 2) moved = true; if (! moved) return; const float d = (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) * fine;
-        if (depthRow >= 0) { h.p.setValue (pRows + depthRow, juce::jlimit (-100.0f, 100.0f, from + d / 0.95f)); h.status = srcName (h.st().row[(size_t) depthRow].source) + " moves " + h.destName (c) + " by " + show (h.get (pRows + depthRow), "%", 0, true) + "."; repaint(); return; }
-        setNorm (juce::jlimit (0.0f, 1.0f, from + d / dragPx)); h.status = h.destName (c) + ": " + shown(); repaint();
+        if (! dragging) return; if (e.getDistanceFromDragStart() > 2) moved = true; if (! moved) { lastAt = e.position; return; } const float d = dragStep (e, lastAt);      // step by step, so Shift can be pressed or let go mid-drag without a jump
+        if (depthRow >= 0) { from = juce::jlimit (-100.0f, 100.0f, from + d * 200 / dragPx); h.p.setValue (pRows + depthRow, from); h.status = srcName (h.st().row[(size_t) depthRow].source) + " moves " + h.destName (c) + " by " + show (h.get (pRows + depthRow), "%", 0, true) + "."; repaint(); return; }
+        from = juce::jlimit (0.0f, 1.0f, from + d / dragPx); setNorm (from); h.status = h.destName (c) + ": " + shown(); repaint();
     }
     void ValueCtl::mouseUp (const juce::MouseEvent& e)
     {
-        if (! dragging) return; dragging = false; h.p.end (depthRow < 0 ? c : pRows + depthRow); if (moved || depthRow >= 0 || e.getNumberOfClicks() != 1 || ! valueArea().contains (e.position)) return;
+        if (! dragging) return; dragging = false; h.p.end (depthRow < 0 ? c : pRows + depthRow); if (moved || depthRow >= 0 || e.getNumberOfClicks() != 1 || ! clickTypes() || ! valueArea().contains (e.position)) return;
         juce::Component::SafePointer<ValueCtl> s (this); const int n = clicks; juce::Timer::callAfterDelay (260, [s, n] { if (s && s->clicks == n) s->type(); });      // a second click means the default, not typing
     }
     void ValueCtl::reset() { h.change (c, di ? valueOf (control (c), unwarp (di->def, di->lo, di->hi, di->centre)) : control (c).def); repaint(); }
@@ -446,6 +447,18 @@ namespace cnc::ui
         const float n = norm(); auto &y = h.glide[(size_t) c]; auto &at = h.glideAt[(size_t) c]; const bool fresh = h.beat - at > 3 || at == 0; at = h.beat; if (fresh || dragging || ! Host::moves() || std::abs (n - y) < 0.004f) { if (y != n) { y = n; repaint(); } } else { y += (n - y) * 0.26f; repaint(); }      // 110 ms at 30 a second
         ValueCtl::tick();
     }
+    float dragStep (const juce::MouseEvent& e, P2& last)
+    {
+        const float dx = e.position.x - last.x, dy = last.y - e.position.y; last = e.position;
+        return (std::abs (dx) > std::abs (dy) ? dx : dy) * (e.mods.isShiftDown() || e.mods.isCommandDown() ? 0.1f : 1.0f);
+    }
+    Str fitValue (const Str& v, float room, float& px)
+    {
+        px = 11.5f; while (px > 10 && wide (v, serif (px)) > room) px -= 0.25f; if (wide (v, serif (px)) <= room) return v;
+        Str s = v.replace (" kHz", "k").replace (" %", "%").replace (" ms", "ms").replace (" dB", "dB").replace (" Hz", "Hz").replace (" st", "st").replace (" s", "s").replace (" ct", "ct");
+        if (s.containsChar ('.')) { const int dot = s.indexOfChar ('.'); int end = dot + 1; while (end < s.length() && juce::CharacterFunctions::isDigit (s[end])) ++end; Str digits = s.substring (dot + 1, end); while (digits.endsWithChar ('0')) digits = digits.dropLastCharacters (1); s = s.substring (0, dot) + (digits.isEmpty() ? Str() : "." + digits) + s.substring (end); }
+        px = 11.5f; while (px > 9 && wide (s, serif (px)) > room) px -= 0.25f; return s;
+    }
     void ringDial (G& g, P2 m, float rad, float n, float z, Col colour, bool ok, bool hot, bool busy, bool in, bool ticks)
     {
         const Theme& t = T(); const bool dark = &t == &kDark; const float al = ok ? 1.0f : dimmed(), q = in ? rad + 3 : rad - 1, wd = juce::jlimit (1.5f, 2.4f, rad * 0.09f); const Col k = (busy || plain (colour) ? col (t.accent) : colour).withMultipliedAlpha (al);
@@ -458,16 +471,16 @@ namespace cnc::ui
     {
         const P2 m = mid(); g.setOpacity (1); ringDial (g, m, rad, toN (get()), lo < 0 ? toN (0) : 0.0f, colour ? colour() : col (T().accent), true, hot, dragging, true, true); if (key && hasKeyboardFocus (false)) { g.setColour (col (T().value)); g.drawEllipse (R (2 * rad + 17, 2 * rad + 17).withCentre (m), 1.2f); }
         const auto u = label.toUpperCase(); text (g, u, R (0, 2 * rad + 29, (float) getWidth(), 15), named (u, (float) getWidth(), 11.5f), dragging ? col (T().accentText) : col (hot ? T().text : T().text2), Just::centred); if (box != nullptr) return;
-        const auto v = shown(); float px = 11.5f; while (px > 7.5f && wide (v, serif (px)) > 2 * rad - 6) px -= 0.25f; text (g, v, R (2 * rad + 6, 16).withCentre (m), serif (px), col (dragging ? T().accentText : T().text), Just::centred);
+        float px = 11.5f; const auto v = fitValue (shown(), 2 * rad - 6, px); text (g, v, R (2 * rad + 6, 16).withCentre (m), serif (px), col (dragging ? T().accentText : T().text), Just::centred);
     }
     void Ring::type() { typeIn (valueArea(), shown(), [this] (const Str& s) -> Str { float v = 0; if (! readValue (s, unit, v) || v < lo - 1.0e-4f || v > hi + 1.0e-4f) return "Not understood, or out of range: " + show (lo, unit, dec, false) + " to " + show (hi, unit, dec, false) + "."; put (v); return {}; }); }
     void Ring::mouseDown (const juce::MouseEvent& e)
     {
-        ++clicks; from = toN (get()); if (! e.mods.isPopupMenu()) { dragging = true; repaint(); return; }
+        ++clicks; from = toN (get()); lastAt = e.position; if (! e.mods.isPopupMenu()) { dragging = true; repaint(); return; }
         juce::PopupMenu m; juce::Component::SafePointer<Ring> s (this); m.addSectionHeader (label); m.addItem ("Type a value", [s] { if (s) s->type(); }); m.addItem ("Back to default", [s] { if (s) s->put (s->def); }); m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withParentComponent (h.root).withMousePosition());
     }
-    void Ring::mouseDrag (const juce::MouseEvent& e) { if (e.mods.isPopupMenu() || e.getDistanceFromDragStart() < 2) return; put (toV (juce::jlimit (0.0f, 1.0f, from + (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / 190 * (e.mods.isShiftDown() ? 0.1f : 1.0f)))); }
-    void Ring::mouseUp (const juce::MouseEvent& e) { dragging = false; repaint(); if (e.getDistanceFromDragStart() > 2 || e.mods.isPopupMenu() || e.getNumberOfClicks() != 1 || ! valueArea().contains (e.position)) return; juce::Component::SafePointer<Ring> s (this); const int n = clicks; juce::Timer::callAfterDelay (260, [s, n] { if (s && s->clicks == n) s->type(); }); }
+    void Ring::mouseDrag (const juce::MouseEvent& e) { if (e.mods.isPopupMenu()) return; if (e.getDistanceFromDragStart() < 2) { lastAt = e.position; return; } from = juce::jlimit (0.0f, 1.0f, from + dragStep (e, lastAt) / 300); put (toV (from)); }
+    void Ring::mouseUp (const juce::MouseEvent&) { dragging = false; repaint(); }      // its number stands in the ring, where it is grabbed: type with Enter or the right-click menu
     bool Ring::keyPressed (const juce::KeyPress& k)
     {
         using K = juce::KeyPress; if (k.isKeyCode (K::returnKey)) { type(); return true; } if (k.isKeyCode (K::deleteKey)) { put (def); return true; } const float d = k.isKeyCode (K::upKey) || k.isKeyCode (K::rightKey) ? 1.0f : k.isKeyCode (K::downKey) || k.isKeyCode (K::leftKey) ? -1.0f : 0.0f; if (d == 0) return false; put (toV (juce::jlimit (0.0f, 1.0f, toN (get()) + d * 0.01f))); return true;
@@ -487,7 +500,7 @@ namespace cnc::ui
         const Just j = side ? Just::centredLeft : Just::centred; const Col name = busy ? col (t.accentText) : col (hot ? t.text : t.text2, al), num = busy ? col (t.accentText) : col (t.text, al);
         if (side) text (g, label, valueArea().translated (0, -16), plex (12, 1), name, j); else text (g, label.toUpperCase(), R (0, in ? 2 * rad + 29 : 8 + 2 * rad + 6, (float) getWidth(), 15), named (label.toUpperCase(), (float) getWidth(), 11.5f), name, j);
         if (box != nullptr || label.isEmpty()) return; if (! in) { text (g, shown(), valueArea(), mono (11), num, j); return; }
-        const auto v = shown(); float px = 11.5f; const float room = 2 * q - 12; while (px > 7.5f && wide (v, serif (px)) > room) px -= 0.25f; text (g, v, R (2 * q, 16).withCentre (m), serif (px), num, Just::centred);
+        float px = 11.5f; const auto v = fitValue (shown(), 2 * q - 12, px); text (g, v, R (2 * q, 16).withCentre (m), serif (px), num, Just::centred);
     }
     void Slim::paint (G& g)
     {
@@ -766,7 +779,7 @@ namespace cnc::ui
             const Col m = col (T().muted); auto cap = [&] (float x, float y, const char* s, float w) { p.note (R (x, y, w, 14), s, m, 11); };
             switch (tab)
             {
-                case 0: { const float x0 = p.tray().getRight() + 12, w = ((float) p.getWidth() - 10 - x0 + 6) / 8; for (int m = 0; m < 8; ++m) { const auto& nm = h.st().macroName[(size_t) m]; p.add<Slim> (R (x0 + w * (float) m, 7, w - 6, 30), pMacros + m, nm[0] ? Str (nm.data()) : Str (control (pMacros + m).name).fromLastOccurrenceOf (" ", false, false), col (T().value)).dragPx = 150; } break; }
+                case 0: { const float x0 = p.tray().getRight() + 12, w = ((float) p.getWidth() - 10 - x0 + 6) / 8; for (int m = 0; m < 8; ++m) { const auto& nm = h.st().macroName[(size_t) m]; p.add<Slim> (R (x0 + w * (float) m, 7, w - 6, 30), pMacros + m, nm[0] ? Str (nm.data()) : Str (control (pMacros + m).name).fromLastOccurrenceOf (" ", false, false), col (T().value)).dragPx = 240; } break; }
                 case 1: keysTab (p, 38); break;
                 case 2: p.lamp (17, 47, glob (uChordOn), sq); p.note (R (30, 39, 96, 16), "Chord player", col (T().text), 12, Just::centredLeft, 1); cap (134, 41, "Key", 34); p.menu (R (168, 37, 118, 21), glob (uKey), list (names::key)); cap (134, 72, "Mode", 34); p.menu (R (168, 68, 118, 21), glob (uMode), list (names::mode)).arrows = false; cap (298, 41, "Chord", 44); p.menu (R (342, 37, 140, 21), glob (uChord), list (names::chord)); cap (298, 72, "Voicing", 44); p.menu (R (342, 68, 140, 21), glob (uVoicing), list (names::voicing));
                     p.display (R (496, 34, 316, 60), [&h] (G& g, R r) { int o[7]; const int k = 60 + h.geti (glob (uKey)), n = ply::chordOf (h.st(), k, o); text (g, "The key " + noteName (k) + " plays", R (r.getX() + 8, r.getY() + 3, 100, 14), plex (11), col (kDark.muted)); keyboard (g, r.withTrimmedTop (18).reduced (5, 3), h, 48, 95); for (int i = 0; i < n; ++i) text (g, noteName (o[i]), R (r.getX() + 108 + 28.0f * (float) i, r.getY() + 3, 28, 14), plex (12, 1), col (kDark.fam[famSeq])); }).grid = false;
