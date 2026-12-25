@@ -33,7 +33,7 @@ closed. Orders `oRoll` and `oBack`; a locked or unticked machine forgets its Und
 their sounds. Undo is one step and lives while the plugin is loaded. Test: `tests/roll_test.cpp` (one machine at a time, or `songs`).
 
 ## Songs and the order line
-`SkSongs.h` holds the sixteen songs (a preset by name and patterns A to D for each machine, key, scale, swing, tempo, order); each machine's `playSong`
+`SkSongs.h` holds the twenty songs (a preset by name and patterns A to D for each machine, key, scale, swing, tempo, order); each machine's `playSong`
 (in `XxxRoll.h`, `Traits::playSong`) writes its part, after the processor has loaded the preset. Order `oSong`; the dice's Undo takes it back, and the
 order line with it. Caltrop's rows 2 and 3 keep their own sounds. The order line lives in the shared table (`Group::ordered` is bars a section, 0 off),
 is kept by every machine as `musterLine` and is applied on the audio thread (`Side::begin`): the pattern of the section is taken at once and the next one
