@@ -169,11 +169,22 @@ namespace cnc::ui
                 for (int l = 0; l < kLayers; ++l) if (span[(size_t) l].on && span[(size_t) l].silent) { const float x = juce::jlimit (x0, x1 - 140, xOf (span[(size_t) l].start)); text (g, Str (l + 1) + " starts after the end", R (x + 4, yB - 16, 140, 13), plex (10), slotCol (l, 0.8f)); }
                 // flags
                 const float fx[4] = { x0, swing >= 0 ? xOf (swing) : -1, xOf (hit), xOf (settle) }; const char* const fn[4] = { "START", "SWING", "HIT", "SETTLE" };
+                const auto at = flags();
                 for (int i = 0; i < 4; ++i)
                 {
-                    if (fx[i] < 0) continue; const R q (juce::jmin (fx[i] - (i == 2 ? 18.0f : 0.0f), x1 - 42), 6, 42, 12); if (i == 2) { g.setColour (col (T().accent)); g.fillRect (R (fx[i] - 0.7f, 18, 1.8f, yB + 26 - 18)); }
+                    if (fx[i] < 0) continue; const R q = at[(size_t) i]; if (i == 2) { g.setColour (col (T().accent)); g.fillRect (R (fx[i] - 0.7f, 18, 1.8f, yB + 26 - 18)); }
                     g.setColour (i == 2 ? col (T().accent) : col (0xc9b891)); g.fillRoundedRectangle (q, 2.5f); text (g, fn[i], q.reduced (4, 0).translated (0, 0.3f), mono (9), col (0x1d1714));
                 }
+            }
+            // START, SWING, HIT, SETTLE: the hit's flag stands on its line, the others give way to it and to each other
+            std::array<R, 4> flags() const
+            {
+                std::array<R, 4> q; const auto box = [] (float x) { return R (x, 6, 42, 12); };
+                q[2] = box (juce::jlimit (x0 - 18, x1 - 42, xOf (hit) - 18));
+                q[0] = box (juce::jmin (x0, q[2].getX() - 45));
+                q[1] = swing >= 0 ? box (juce::jlimit (q[0].getRight() + 3, juce::jmax (q[0].getRight() + 3, q[2].getX() - 45), xOf (swing))) : R();
+                q[3] = box (juce::jlimit (q[2].getRight() + 3, x1 - 42, xOf (settle)));
+                return q;
             }
             void paint (G& g) override
             {
@@ -188,8 +199,9 @@ namespace cnc::ui
             // ---- the mouse
             int flagAt (P2 p) const
             {
-                if (p.y > 22 && ! (std::abs (p.x - xOf (hit)) < 4 && p.y < base())) return -1;
-                if (std::abs (p.x - xOf (hit)) < 26) return 2; if (swing >= 0 && p.x >= xOf (swing) - 4 && p.x < xOf (swing) + 46) return 1; if (p.x >= xOf (settle) - 4 && p.x < xOf (settle) + 46) return 3; return -1;
+                if (std::abs (p.x - xOf (hit)) < 4 && p.y < base()) return 2;      // the hit's line can be grabbed anywhere
+                if (p.y > 22) return -1; const auto q = flags();
+                if (q[2].expanded (5, 6).contains (p)) return 2; if (swing >= 0 && q[1].expanded (2, 6).contains (p)) return 1; if (q[3].expanded (2, 6).contains (p)) return 3; return -1;
             }
             int shapeAt (P2 p, bool& end) const
             {
@@ -318,7 +330,7 @@ namespace cnc::ui
                 }
                 if (key && hasKeyboardFocus (false)) { g.setColour (col (T().value)); g.drawEllipse (R (2 * q + 9, 2 * q + 9).withCentre (m), 1.2f); }
                 if (h.learnt (c) == -1) { g.setColour (col (T().solo)); g.drawEllipse (R (2 * q + 12, 2 * q + 12).withCentre (m), 1.6f); }
-                if (box == nullptr) { const float room = 2 * rad - 9; float px = numSize; const Str s = num ? num (h.get (c)) : shown(); Str v = s; while (px > 9 && wide (v, mono (px)) > room) px -= 0.25f; if (wide (v, mono (px)) > room) { float unused; v = fitValue (s, room, unused); } text (g, v, R (2 * rad, 20).withCentre (m), mono (px), col (busy ? T().accentText : T().text, al), Just::centred); }
+                if (box == nullptr) { const float room = 2 * rad - 13; float px = numSize; const Str s = num ? num (h.get (c)) : shown(); Str v = s; while (px > 9 && wide (v, mono (px)) > room) px -= 0.25f; if (wide (v, mono (px)) > room) { float unused; v = fitValue (s, room, unused); } text (g, v, R (2 * rad, 20).withCentre (m), mono (px), col (busy ? T().accentText : T().text, al), Just::centred); }
                 if (named_) text (g, label, R (0, mid().y + rad + 9, (float) getWidth(), 16), named (label, (float) getWidth(), nameSize), col (busy ? T().accentText : hot ? T().text : T().text2, al), Just::centred);
             }
         };
@@ -442,7 +454,7 @@ namespace cnc::ui
                     const float x = r.getRight() - 11; if (slot().chosen) { juce::Path st; st.addStar ({ x, 9.5f }, 5, 2.4f, 5.6f); g.setColour (col (T().accent)); g.fillPath (st); } else { juce::Path a; a.addCentredArc (x, 9.5f, 4, 4, 0, 0.9f, 6.0f, true); g.setColour (kScreenMuted); g.strokePath (a, juce::PathStrokeType (1.2f)); juce::Path t; t.addTriangle (x + 0.4f, 3.2f, x + 5.2f, 5.6f, x + 1, 8.2f); g.fillPath (t); }
                 }
                 if (ok) { const auto& p = slot().pic; float top = 1.0e-4f; for (float v : p) top = juce::jmax (top, v); const R q (7, 17, r.getWidth() - 14, r.getHeight() - 22); const int n = (int) (q.getWidth() / 3); g.setColour (play ? col (T().accent) : kScreenInk.withAlpha (0.88f)); for (int k = 0; k < n; ++k) { float m = 0; for (int z = k * 128 / n; z < (k + 1) * 128 / n; ++z) m = juce::jmax (m, p[(size_t) z]); const float hh = juce::jmax (1.0f, q.getHeight() * m / top); g.fillRect (R (q.getX() + 3.0f * (float) k, q.getCentreY() - hh * 0.5f, 1.7f, hh)); } if (play) { g.setColour (kScreenInk); g.fillRect (R (q.getX() + q.getWidth() * juce::jmin (1.0f, at), q.getY(), 1.2f, q.getHeight())); } }
-                else { const Str t = ! there() ? "" : slot().state == 1 ? "making" : slot().state == 3 ? "none found" : i == 0 ? "press New" : ""; text (g, t, R (0, 20, r.getWidth(), 20), plex (10.5f), kScreenMuted, Just::centred); }
+                else { const Str t = ! there() ? (i == 0 && w().setCount == 0 ? "press New" : "") : slot().state == 1 ? "making" : slot().state == 3 ? "none found" : i == 0 ? "press New" : ""; text (g, t, R (0, 20, r.getWidth(), 20), plex (10.5f), kScreenMuted, Just::centred); }
                 ring (g, r, 8);
             }
             void mouseDown (const juce::MouseEvent& e) override
@@ -566,7 +578,7 @@ namespace cnc::ui
                 const std::uint32_t blue = &T() == &kDark ? 0x6fa3e0u : 0x3f72b4u;
                 const struct { int c; const char* n; } ep[3] = { { uTailTime, "Scale" }, { uTail, "Tail" }, { uWidth, "Width" } }, bs[3] = { { uSubDrop, "Drop" }, { uSubGrit, "Grit" }, { uSubDecay, "Length" } };
                 for (int i = 0; i < 3; ++i) { slider (R (27, 598 + e + 28.0f * (float) i, 155, 19), glob (ep[i].c), ep[i].n, 44, T().accent); slider (R (214, 598 + e + 28.0f * (float) i, 155, 19), glob (bs[i].c), bs[i].n, 44, blue); }
-                put<Num> (R (27, 681 + e, 74, 16), glob (uClip), "Clip", col (T().value)); put<Num> (R (214, 681 + e, 74, 16), glob (uPunch), "Punch", col (T().value)); put<Num> (R (292, 681 + e, 76, 16), glob (uSubTune), "Tune", col (T().value));
+                put<Num> (R (27, 681 + e, 74, 16), glob (uClip), "Clip", col (T().value)); put<Num> (R (206, 681 + e, 80, 16), glob (uPunch), "Punch", col (T().value)); put<Num> (R (289, 681 + e, 86, 16), glob (uSubTune), "Tune", col (T().value));
 
                 // ---- the chosen layer
                 const int l = h.layer; const int en = h.engineOf (l);
@@ -582,12 +594,12 @@ namespace cnc::ui
                     const std::uint32_t slot = T().slot[l];
                     for (int i = 0; i < 8; ++i)
                     {
-                        const float cx = 436.0f + 99.0f * (float) (i % 4), cy = 544.0f + e + 81.0f * (float) (i / 4);
+                        const float cx = 436.0f + 99.0f * (float) (i % 4), cy = 540.0f + e + 89.0f * (float) (i / 4);
                         int c2; Str n; const DialInfo* di = nullptr;
                         if (i < 6) { c2 = layerP (l, i); di = &dialInfo (en, i, h.mode (l)); n = di->name; } else if (i == 6) { c2 = layerP (l, lLevel); n = "Level"; } else { c2 = layerS (l, sDelay); n = "Delay"; }
                         auto& d = put<Dial> (R (cx - 46, cy - 30, 92, 74), c2, n, i < 6 ? col (slot) : col (T().value), di); d.rad = 21; d.setTitle (n);
                         if (i == 7) { const bool sync = h.on (layerS (l, sAmpSync)); d.num = [sync] (float v) { return sync ? Str (v, 2) + " b" : v < 1 ? Str (juce::roundToInt (v * 1000)) + " ms" : Str (v, 2) + " s"; }; }
-                        put<ModChip> (R (cx - 34, cy + 37, 68, 14), c2);
+                        put<ModChip> (R (cx - 34, cy + 45, 68, 13), c2);
                     }
                 }
                 else button (R (485, 600 + e, 200, 34), "+ Choose an engine", [this, H] { openEnginePicker (*H, *this, H->layer); });

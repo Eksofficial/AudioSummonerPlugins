@@ -481,7 +481,7 @@ namespace cnc::ui
         if (rad >= 17) { const float f = c * 0.74f; g.setGradientFill (juce::ColourGradient (col (dark ? 0x35302eu : 0xeeeae3u), 0, m.y - f, col (dark ? 0x3d3835u : 0xfdfcfau), 0, m.y + f, false)); g.fillEllipse (R (2 * f, 2 * f).withCentre (m)); }
         arc (g, m, q, 0, 1, wd, col (dark ? t.line : t.line2, (dark ? 1.0f : 0.55f) * al));
         if (const float a = juce::jmin (n, z), b = juce::jmax (n, z); b - a > 0.002f) { if (hot || busy) arc (g, m, q, a, b, wd * 2.1f, k.withMultipliedAlpha (0.25f)); arc (g, m, q, a, b, wd, k); }
-        const float s = juce::jlimit (2.6f, 7.0f, rad * 0.2f); const P2 b = onRing (m, c - s * 0.85f - (rad >= 17 ? 1.0f : 0.0f), n); g.setColour (col (dark ? 0xf6efe4u : 0x2a2422u, al)); g.fillEllipse (R (s, s).withCentre (b));
+        const float s = juce::jlimit (2.6f, 7.0f, rad * 0.2f); const P2 b = onRing (m, c - s * 0.5f - 0.7f, n); g.setColour (col (dark ? 0xf6efe4u : 0x2a2422u, al)); g.fillEllipse (R (s, s).withCentre (b));
     }
     void Ring::paint (G& g)
     {

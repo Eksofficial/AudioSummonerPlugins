@@ -188,7 +188,7 @@ namespace cnc::ui
         if (seen (0, 0, 220, 52))
         {
             pentagram (g, { 28, 28 }, 17.5f, col (T().accent));
-            text (g, "AUDIO SUMMONER . RITE", R (54, 8, 170, 12), fell (10).withExtraKerningFactor (0.14f), col (T().muted));
+            text (g, "AUDIO SUMMONER . RITE", R (54, 8, 174, 12), fell (9.5f).withExtraKerningFactor (0.09f), col (T().muted));
             text (g, CABAL_FX ? "Cabal FX" : "Cabal", R (53, 19, 165, 32), fell (33), col (T().text));
         }
         g.setColour (col (T().line)); g.fillRect (13, 53, kW - 26, 1);
