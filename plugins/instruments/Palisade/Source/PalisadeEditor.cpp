@@ -449,7 +449,9 @@ PalisadeEditor::PalisadeEditor (PalisadeProcessor& p)
         for (int w = oTune; w < kNumOne; ++w) { d[(size_t) w]->onDragStart = [this, s, w] { follow (s, w, 0); }; d[(size_t) w]->onValueChange = [this, s, w] { follow (s, w, 1); }; d[(size_t) w]->onDragEnd = [this, s, w] { follow (s, w, 2); }; }
         claimMain (at (s, oMat)); claimMain (at (s, oWith));
     }
-    auto* bounce = place (pBounce, "Bounce", 487, 104); place (pRail, "Rail", 508, 183); place (pBuzz, "Buzz", 517, 263); place (pDrive, "Drive", 517, 343); place (pYard, "Yard", 510, 423);
+    auto* bounce = place (pBounce, "Bounce", 487, 104); auto* rail = place (pRail, "Rail", 508, 183); auto* buzz = place (pBuzz, "Buzz", 517, 263); auto* drive = place (pDrive, "Drive", 517, 343); auto* yard = place (pYard, "Yard", 510, 423);
+    // the second page: how the row and its stones are played on the left, the finish on the right
+    onPage = { bounce, rail, buzz, drive, yard, place (pPace, "Throw", 73, 104), place (pPress, "Press range", 52, 183), place (pBody, "Body", 43, 263), place (pVelocity, "Velocity", 43, 343), place (pYardTime, "Yard length", 487, 104), place (pWidth, "Width", 508, 183) };
     bounce->valueFn = [] (double v) { return v > 99.5 ? juce::String ("Forever") : juce::String (juce::roundToInt (v)) + " %"; };
 
     auto names = [] (const char* const* n, int count) { juce::StringArray a; for (int i = 0; i < count; ++i) a.add (n[i]); return a; };
@@ -466,15 +468,20 @@ PalisadeEditor::PalisadeEditor (PalisadeProcessor& p)
     shared (stones, pStones, "Stones"); shared (path, pPath, "Path"); shared (snap, pSnap, "Snap");
     { juce::StringArray l; for (const auto& s : kScales) l.add (s.name); scale = std::make_unique<sk::rite::Pick> (typed, "Scale", l, [this] { return scaleNow(); }, [this] (int i) { tuneTo (i); }); }
     scale->setTooltip ("Tunes all eight stakes to a scale, from the lowest one up. It says Free when they stand in none of these."); addAndMakeVisible (*scale);
+    falls = std::make_unique<sk::rite::Pick> (typed, pThrow, "Stones fall"); falls->setTooltip (pal::help (pThrow)); falls->onPick = [this] { relabel(); }; addAndMakeVisible (*falls); claimMain (pThrow);
+    matPictures = std::make_unique<sk::rite::Sources> ("What the stake is", matSources(), drawMat, [this] { return get (sel, oMat); }, [this] (int i) { mat->choose (i); });
+    withPictures = std::make_unique<sk::rite::Sources> ("What strikes it", withSources(), drawWith, [this] { return get (sel, oWith); }, [this] (int i) { with->choose (i); });
+    mat->opener = [this] { withPictures->setVisible (false); matPictures->toggle (*this, { 18, 56, W - 36, stageRect.getBottom() - 56 }); }; mat->picture = drawMat;
+    with->opener = [this] { matPictures->setVisible (false); withPictures->toggle (*this, { 18, 56, W - 36, stageRect.getBottom() - 56 }); }; with->picture = drawWith;
+    addAndMakeVisible (tabs);
     cast = button ("Cast lots", [this] { castLots(); });
     cast->setTooltip ("A new row: the stakes, their notes, the knobs and the stones, drawn by lot and kept musical. The pattern stays. Undo brings the last one back.");
 
-    for (int i : { pThrow, pPace, pPress, pBody, pYardTime, pWidth }) setting (i);
     takesB = settingButton ("", [this] { const int n = option ("renderTakes", 8); sk::rite::openList (*takesB, { "1 take", "4 takes", "8 takes", "16 takes" }, n == 1 ? 0 : n == 4 ? 1 : n == 8 ? 2 : 3, [this] (int i) { static const int k[4] = { 1, 4, 8, 16 }; setOption ("renderTakes", k[i & 3]); }); });
     formatB = settingButton ("", [this] { sk::rite::openList (*formatB, { "The track's own", "Stereo", "5.1", "7.1" }, option ("renderFormat", 0), [this] (int i) { setOption ("renderFormat", i); }); });
     whatB = settingButton ("", [this] { sk::rite::openList (*whatB, { "One hit", "The stones" }, option ("renderStones", 0), [this] (int i) { setOption ("renderStones", i); }); });
     takesB->setTooltip ("How many takes the chip renders: 1, 4, 8 or 16."); formatB->setTooltip ("What the takes are rendered in: the track's own format, stereo, 5.1 or 7.1."); whatB->setTooltip ("What a take is: one hit on the stake you struck last, or a whole fall of stones that starts there.");
-    for (int i : { pVelocity, pTakes, pVary, pVolume }) setting (i);
+    for (int i : { pTakes, pVary, pVolume }) setting (i);
     setting (p.lfeParam(), "LFE send"); outputSettings();
     settingsPage();
     for (int i = 0; i < kNumDials; ++i) { setting (pRandom + i); for (const auto& k : nodes) for (int s = 0; s < kStakes; ++s) if (k->param() == (i < 5 ? at (s, kDials[i]) : kDials[i])) k->scatter = pRandom + i; }
@@ -498,7 +505,7 @@ PalisadeEditor::PalisadeEditor (PalisadeProcessor& p)
     chip.onDragged = [o = out] (const std::vector<juce::File>& f) { std::lock_guard<std::mutex> g (o->m); for (auto& q : f) o->kept.addIfNotAlreadyThere (q.getFullPathName()); };
     chip.onClick = [this] { renderTakes(); };
     chip.setTooltip ("Click to render takes of the stake you struck last (how many and in what format is under the gear). Then drag this into your project. Right-click to save copies or open the folder.");
-    relabel(); resized();
+    relabel(); showPage (0); resized();
 }
 
 PalisadeEditor::~PalisadeEditor()
@@ -516,7 +523,7 @@ void PalisadeEditor::resized()
     stage.setBounds (PalisadeStage::kArea); runes.setBounds (getLocalBounds());
     if (cast != nullptr && scale != nullptr)
     {
-        const int y1 = stageRect.getBottom() + 10, y2 = y1 + 41; auto at = [] (int i, int y, int h) { return juce::Rectangle<int> (18 + i * 133, y, 125, h); };
+        tabs.setBounds (18, stageRect.getBottom() + 8, W - 36, 31); falls->setBounds (8, 404, 108, 36); const int y1 = stageRect.getBottom() + 46, y2 = y1 + 41; auto at = [] (int i, int y, int h) { return juce::Rectangle<int> (18 + i * 133, y, 125, h); };
         mat->setBounds (at (0, y1, 36)); with->setBounds (at (1, y1, 36)); knobs->setBounds (at (2, y1, 36)); cast->setBounds (at (3, y1, 36)); stones->setBounds (at (0, y2, 28)); path->setBounds (at (1, y2, 28)); snap->setBounds (at (2, y2, 28)); scale->setBounds (at (3, y2, 28));
     }
     chip.setBounds (W - 18 - 186, H - 76, 186, 28); door.setBounds (W - 18 - 186 - 92, H - 76, 86, 28);
@@ -535,6 +542,40 @@ void PalisadeEditor::paint (juce::Graphics& g)
 }
 
 //------------------------------------------------------------------------------ one stake or all eight
+void PalisadeEditor::showPage (int to)
+{
+    page = juce::jlimit (0, 1, to); for (size_t i = 0; i < onPage.size(); ++i) if (onPage[i] != nullptr) onPage[i]->setVisible ((i < 5) == (page == 0));
+    if (falls != nullptr) falls->setVisible (page == 1);
+    tabs.repaint(); relabel();
+}
+
+void PalisadeEditor::Tabs::paint (juce::Graphics& g)
+{
+    const auto& P = sk::rite::pal(); const int over = isMouseOver() ? at (getMouseXYRelative()) : -1;
+    for (int i = 0; i < 10; ++i)
+    {
+        const bool stake = i < 8, on = stake ? ed.sel == i : ed.page == i - 8; const auto r = place (i).toFloat().reduced (1.0f);
+        g.setColour (on ? P.accent.withAlpha (0.18f) : P.bg.withAlpha (0.9f)); g.fillRoundedRectangle (r, 4.0f); g.setColour (on || over == i ? P.accent : P.line); g.drawRoundedRectangle (r, 4.0f, on ? 1.7f : 1.1f);
+        g.setColour (on || over == i ? P.ink : P.dim);
+        if (! stake) { g.setFont (sk::rite::cinzel (10.0f).withExtraKerningFactor (0.08f)); g.drawFittedText (i == 8 ? "SOUND" : "DETAIL", r.toNearestInt(), juce::Justification::centred, 1, 0.8f); continue; }
+        drawMat (g, ed.get (i, oMat), r.withWidth (r.getHeight() - 4.0f).reduced (2.0f).translated (1.0f, 2.0f), on || over == i ? P.ink : P.dim, on ? P.accent : P.accent.withAlpha (0.6f));
+        g.setColour (on || over == i ? P.ink : P.dim); g.setFont (sk::rite::cinzel (12.0f)); g.drawText (juce::String (i + 1), r.withTrimmedLeft (r.getWidth() - 17.0f).withTrimmedRight (2.0f), juce::Justification::centred, false);
+    }
+}
+void PalisadeEditor::Tabs::mouseUp (const juce::MouseEvent& e)
+{
+    const int i = at (e.getPosition()); if (i < 0) return;
+    if (i >= 8) { ed.showPage (i - 8); return; }
+    ed.choose (i); ed.stage.strike (i); repaint();
+}
+juce::String PalisadeEditor::Tabs::getTooltip()
+{
+    const int i = at (getMouseXYRelative());
+    if (i < 0) return {};
+    if (i < 8) return "Stake " + juce::String (i + 1) + ", " + kMatNames[juce::jlimit (0, kNumMaterials - 1, ed.get (i, oMat))] + ". The stake's dials and the next step belong to it.";
+    return i == 8 ? juce::String ("The main dials: the stake on the left, the whole row on the right.") : juce::String ("The finer settings for the whole row: how it is played on the left, the finish on the right.");
+}
+
 void PalisadeEditor::choose (int i) { i = juce::jlimit (0, kStakes - 1, i); if (i == sel) return; sel = i; strip.pen = i; strip.repaint(); relabel(); }
 
 void PalisadeEditor::turn (int what, float by, bool)
@@ -588,10 +629,18 @@ void PalisadeEditor::pick (int what, int v)
 
 void PalisadeEditor::relabel()
 {
-    for (auto* q : { mat.get(), with.get(), knobs.get(), stones.get(), path.get(), snap.get(), scale.get() }) if (q != nullptr) q->poll();
+    for (auto* q : { mat.get(), with.get(), knobs.get(), stones.get(), path.get(), snap.get(), scale.get(), falls.get() }) if (q != nullptr) q->poll();
+    { int h = sel; for (int i = 0; i < kStakes; ++i) h = h * 7 + get (i, oMat); if (h != painted) { painted = h; tabs.repaint(); } }
+    if (falls != nullptr && onPage[0] != nullptr)
+    {   // what does nothing as things stand is greyed
+        auto grey = [] (sk::rite::Node* d, bool off, const char* why) { d->setAlpha (off ? 0.4f : 1.0f); const juce::String t = juce::String (pal::help (d->param())) + (off ? why : ""); if (d->getTooltip() != t) d->setTooltip (t); };
+        const bool still = typed.getParam (pStones) < 0.5f; if (falls->isEnabled() == still) falls->setEnabled (! still);
+        grey (onPage[0], still, " Does nothing while there are no stones."); grey (onPage[5], still, " Does nothing while there are no stones.");
+        grey (onPage[9], typed.getParam (pYard) < 0.5f && typed.getParam (pRandom + 9) <= 0.0f, " Does nothing while Yard is at 0.");
+    }
     if (mat != nullptr) { const bool m = ! single && (! same (oMat) || ! same (oWith)); if (m || mixed) { mat->repaint(); with->repaint(); } mixed = m; }      // (the other stakes can change under the same name)
     const bool none = typed.getParam (pStones) < 0.5f; for (auto* q : { path.get(), snap.get() }) if (q != nullptr && q->isEnabled() == none) { q->setEnabled (! none); q->repaint(); }
-    for (int s = 0; s < kStakes; ++s) for (int w = oTune; w < kNumOne; ++w) if (auto* d = dials[(size_t) s][(size_t) w]) if (d->isVisible() != (s == sel)) d->setVisible (s == sel);
+    for (int s = 0; s < kStakes; ++s) for (int w = oTune; w < kNumOne; ++w) if (auto* d = dials[(size_t) s][(size_t) w]) if (d->isVisible() != (s == sel && page == 0)) d->setVisible (s == sel && page == 0);
     static const char* const f[4] = { "Track", "Stereo", "5.1", "7.1" }; const int n = option ("renderTakes", 8);
     if (takesB != nullptr)  takesB->setButtonText ("Takes: " + juce::String (n));
     if (formatB != nullptr) formatB->setButtonText ("Files: " + juce::String (f[juce::jlimit (0, 3, option ("renderFormat", 0))]));

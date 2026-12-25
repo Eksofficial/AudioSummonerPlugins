@@ -3,6 +3,7 @@
 #include "PalisadeProcessor.h"
 #include "PalisadeRender.h"
 #include "PalisadeSprites.h"
+#include "PalisadeSources.h"
 #include "SkRender.h"
 #include "SkRite.h"
 #include "SkRitePick.h"
@@ -114,7 +115,7 @@ public:
     ~PalisadeEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
-    static constexpr int kHeight = 745, kStripY = 578;          // the usual window with a second row under the buttons, then the step sequencer
+    static constexpr int kHeight = 781, kStripY = 614;          // the usual window with a line of tabs and two rows of buttons, then the step sequencer
     void castLots();
     void choose (int stake);                                  // the stake the dials on the left and the next step belong to
     int  chosen() const { return sel; }
@@ -140,6 +141,18 @@ private:
         void mouseDrag (const juce::MouseEvent& e) override { if (e.getDistanceFromDragStart() >= 5) wasDragged = true; sk::rite::DragSet::mouseDrag (e); }
         void mouseUp (const juce::MouseEvent& e) override { sk::rite::DragSet::mouseUp (e); if (! wasDragged && ! e.mods.isPopupMenu() && onClick) onClick(); }
     };
+    // the eight stakes as tabs, each with its picture and number, and the two pages of dials
+    struct Tabs : public juce::Component, public juce::SettableTooltipClient
+    {
+        explicit Tabs (PalisadeEditor& e) : ed (e) { setRepaintsOnMouseActivity (true); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+        void paint (juce::Graphics&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        juce::String getTooltip() override;
+        juce::Rectangle<int> place (int i) const { return i < 8 ? juce::Rectangle<int> (i * 48, 0, 45, getHeight()) : juce::Rectangle<int> (392 + (i - 8) * 66, 0, 64, getHeight()); }   // 0..7 the stakes, 8 and 9 the pages
+        int at (juce::Point<int> p) const { for (int i = 0; i < 10; ++i) if (place (i).contains (p)) return i; return -1; }
+        PalisadeEditor& ed;
+    };
+    void showPage (int);
     struct Out { std::mutex m; std::vector<juce::File> files; juce::StringArray written, kept; };
 
     void tick() override;
@@ -165,6 +178,8 @@ private:
     TakeChip chip;
     std::unique_ptr<sk::rite::Pick> mat, with, knobs, stones, path, snap, scale;
     bool mixed = false;
+    std::unique_ptr<sk::rite::Pick> falls;
+    std::unique_ptr<sk::rite::Sources> matPictures, withPictures; Tabs tabs { *this }; int page = 0, painted = -1; std::array<sk::rite::Node*, 11> onPage {};   // the dials for the whole row: five on Sound, six on Detail
     sk::rite::RiteButton *cast = nullptr, *takesB = nullptr, *formatB = nullptr, *whatB = nullptr;
     std::array<std::array<sk::rite::Node*, pal::kNumOne>, pal::kStakes> dials {};   // (the material and the striker have buttons, not dials)
     int sel = 0; bool single = false, following = false; std::array<float, pal::kStakes> start {};

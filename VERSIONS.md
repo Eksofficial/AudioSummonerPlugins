@@ -124,7 +124,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Caltrop | 0.5.3 |
 | | | Springald | 0.5.0 |
 | | | Testudo | 0.5.0 |
-| | | Palisade | 0.1.1 |
+| | | Palisade | 0.2.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -135,6 +135,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Palisade 0.2.0 (2026-12-25): stake tabs, pictures, two pages of dials
+- The eight stakes are tabs under the machine. Stake and Struck by open as picture panels. Detail has the throw, press range, body, velocity and when the stones fall on the left, yard length and width on the right.
+- Dials that do nothing with no stones are greyed. The gear keeps output, takes and random amounts. The sound, presets and parameters are unchanged.
 
 ### Testudo 0.5.0 (2026-12-25): shield tabs, pictures, two pages of dials
 - The five shields are tabs under the machine, in step with the shield picked on it. Wall and With open as picture panels. Detail shows yard length, width and velocity on the right.
