@@ -29,6 +29,9 @@ namespace cnc::toys
 
     void draw (int engine, const Live&, std::uint32_t accent, std::uint32_t* pixels, int w, int h);      // engine eRelic..eLegion; anything else: the empty dais
     Grab grab (int engine);
+    // the ten effect toys (docs/cabal/onescreen/fx.py), fx = xDrive..xReverb in CabalParams.h; Live's dials are the effect's first six, its option the effect's type
+    void drawFx (int fx, const Live&, std::uint32_t accent, std::uint32_t* pixels, int w, int h);
+    Grab grabFx (int fx);
 
     namespace detail
     {
@@ -1075,4 +1078,10 @@ namespace cnc::toys
         };
         return engine >= 0 && engine < kEngines ? table[engine] : Grab { "", -1, -1 };
     }
+
+    inline void drawFx (int, const Live&, std::uint32_t accent, std::uint32_t* px, int w, int h)      // (stub: replaced by the effect toys)
+    {
+        for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) { const float u = (x - w * 0.5f) / (w * 0.4f), v = (y - h * 0.6f) / (h * 0.25f); px[y * w + x] = u * u + v * v < 1 ? (0xff000000u | accent) : 0u; }
+    }
+    inline Grab grabFx (int) { return { "", -1, -1 }; }
 }
