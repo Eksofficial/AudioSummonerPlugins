@@ -9,6 +9,10 @@
 #include "CabalLook.h"
 #include "CabalView.h"
 
+namespace cnc::ui {
+    std::unique_ptr<Page> makeEvent (Host& h);
+}
+
 namespace cnc {
 
 class PageEvent : public juce::Component, public juce::DragAndDropContainer
