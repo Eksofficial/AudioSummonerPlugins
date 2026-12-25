@@ -56,6 +56,7 @@ Tune from my listening notes:
 - **Effigy, Scour, Trim, Throng, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings.
 
 Still to build or decide:
+- **Cabal minis** (`docs/cabal/minis/`, preview pictures only): small Blender objects for the eleven engines; waiting for where they go and what moves.
 - **The five drum machines' rework** (`docs/MACHINES_REWORK.md`): all four parts built; tune the songs, the dice's taste and their levels from my notes. Cabal: a similar workflow later.
 - Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling).
 - Blinkstep 0.7.1 (redesigned; `docs/BLINKSTEP.md`): tune the failures, Ticks, preset levels and the Damage curve. Crema: a sidechain.
