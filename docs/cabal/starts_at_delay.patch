@@ -1,0 +1,94 @@
+diff -ru repo_orig/plugins/instruments/Cabal/Source/CabalParams.h repo/plugins/instruments/Cabal/Source/CabalParams.h
+--- repo_orig/plugins/instruments/Cabal/Source/CabalParams.h	2026-12-25 14:37:06.267862695 +0000
++++ repo/plugins/instruments/Cabal/Source/CabalParams.h	2026-12-25 14:37:14.968112707 +0000
+@@ -115,7 +115,7 @@
+     constexpr int tieP (int t, int p) { return pTies + t * kTieP + p; }
+ 
+     // ---- soft controls
+-    enum LayerS { sEngine, sOpt, sDelay = sOpt + kOpts, sHold, sCurve, sVel, sAmpSync, sAmpLoop, sToF1, sToF2, sToFx, sToDir, sRoot, sStartRand, sKeyLo, sKeyHi, sVelLo, sVelHi, sAzimuth, sDistance, sWidth, sLfe, sRouteNotes, kLayerS };
++    enum LayerS { sEngine, sOpt, sDelay = sOpt + kOpts, sHold, sCurve, sVel, sAmpSync, sAmpLoop, sToF1, sToF2, sToFx, sToDir, sRoot, sStartRand, sKeyLo, sKeyHi, sVelLo, sVelHi, sAzimuth, sDistance, sWidth, sLfe, sRouteNotes, sFromDelay, kLayerS };
+     enum FilterS { gOn, gType, kFilterS };
+     enum LfoS { hShape, hSync, hFeel, hPhase, hRise, hDelay, hSmooth, hMode, hPerVoice, kLfoS };
+     enum RndS { rRate, rSpread, rSmooth, rBias, rSeed, rSteps, rSync, kRndS };
+diff -ru repo_orig/plugins/instruments/Cabal/Source/CabalPresets.h repo/plugins/instruments/Cabal/Source/CabalPresets.h
+--- repo_orig/plugins/instruments/Cabal/Source/CabalPresets.h	2026-12-25 14:37:06.267900809 +0000
++++ repo/plugins/instruments/Cabal/Source/CabalPresets.h	2026-12-25 14:37:14.971042738 +0000
+@@ -188,6 +188,7 @@
+             if (eat (s, "amp")) { const auto w = split (s, ' '); if (w.size() != 4) { bad ("amp needs attack, decay, sustain, release"); return; } for (int i = 0; i < 4; ++i) give (layerP (l, lA + i), w[(size_t) i]); return; }
+             if (eat (s, "mix")) { float v; number (s, v); return; }      // only for presets_test -balance
+             if (same (s, "mute")) { set (layerP (l, lMute), 1); return; }
++            if (same (s, "starts at delay")) { set (layerS (l, sFromDelay), 1); return; }      // engine, strike and envelopes begin at the delay, not at the note
+             if (same (s, "loop")) { set (layerS (l, sAmpLoop), 1); return; }      // the amp goes round: attack, decay, attack. Short and muted it is a clock for strikes
+             if (eat (s, "to")) { for (int k : { (int) sToF1, (int) sToF2, (int) sToFx, (int) sToDir }) set (layerS (l, k), 0); for (auto w : split (s, ' ')) { static const char* const n[] = { "f1", "f2", "effects", "direct" }; if (const int k = find (w, n, 4); k >= 0) set (layerS (l, sToF1 + k), 1); else bad ("f1, f2, effects or direct, not", w); } return; }
+             if (e == eFlame && s.size() > 3 && s.substr (0, 2) == "op") { const int o = s[2] - '1'; if (o < 0 || o > 3) { bad ("no such operator:", s); return; } auto& c = p.st.opEnv[(size_t) l][(size_t) o]; c.n = 0; for (auto w : split (s.substr (3), ' ')) { const auto q = split (w, ':'); float t, y; if (q.size() != 2 || c.n >= 8 || ! number (q[0], t) || ! number (q[1], y)) { bad ("op1 seconds:level ..., not", w); return; } if (inRange (t, 0, 10) && inRange (y, 0, 1)) c.p[(size_t) c.n++] = { std::cbrt (t / 10), y, 0 }; } return; }
+diff -ru repo_orig/plugins/instruments/Cabal/Source/CabalTable.h repo/plugins/instruments/Cabal/Source/CabalTable.h
+--- repo_orig/plugins/instruments/Cabal/Source/CabalTable.h	2026-12-25 14:37:06.268341050 +0000
++++ repo/plugins/instruments/Cabal/Source/CabalTable.h	2026-12-25 14:37:14.968746963 +0000
+@@ -127,7 +127,7 @@
+                 c (i + "delay", N + "Amp delay", 0, 10, 0, "s", 3, 0.5f); c (i + "hold", N + "Amp hold", 0, 10, 0, "s", 3, 0.5f); c (i + "curve", N + "Amp curve", -100, 100, 30); c (i + "vel", N + "Amp velocity", 0, 100, 55, "%");
+                 b (i + "sync", N + "Amp in beats", false); b (i + "loop", N + "Amp loop", false); b (i + "f1", N + "To filter 1", true); b (i + "f2", N + "To filter 2", false); b (i + "fx", N + "To effects", false); b (i + "dir", N + "Direct", false);
+                 c (i + "root", N + "Root key", 0, 127, 60); c (i + "rand", N + "Random start", 0, 100, 0, "%"); c (i + "klo", N + "Lowest key", 0, 127, 0); c (i + "khi", N + "Highest key", 0, 127, 127); c (i + "vlo", N + "Lowest velocity", 1, 127, 1); c (i + "vhi", N + "Highest velocity", 1, 127, 127);
+-                c (i + "az", N + "Angle", -180, 180, 0, "deg"); c (i + "dist", N + "Distance", 1, 8, 2, "m", 1); c (i + "wide", N + "Place width", 0, 180, 30, "deg"); c (i + "lfe", N + "To LFE", -60, 6, -60, "dB", 1); b (i + "notes", N + "Takes notes", true);
++                c (i + "az", N + "Angle", -180, 180, 0, "deg"); c (i + "dist", N + "Distance", 1, 8, 2, "m", 1); c (i + "wide", N + "Place width", 0, 180, 30, "deg"); c (i + "lfe", N + "To LFE", -60, 6, -60, "dB", 1); b (i + "notes", N + "Takes notes", true); b (i + "late", N + "Starts at delay", false);
+             }
+             for (int f = 1; f <= 2; ++f) { const auto i = "f" + n (f) + "s_"; const auto N = "Filter " + n (f) + " "; b (i + "on", N + "On", f == 1); o (i + "type", N + "Type", filter, f == 1 ? 0 : 16); }
+             for (int e = 2; e <= 4; ++e) { const auto i = "env" + n (e) + "s_"; const auto N = "Env " + n (e) + " "; b (i + "sync", N + "In beats", false); b (i + "loop", N + "Loop", false); }
+diff -ru repo_orig/plugins/instruments/Cabal/Source/CabalVoice.h repo/plugins/instruments/Cabal/Source/CabalVoice.h
+--- repo_orig/plugins/instruments/Cabal/Source/CabalVoice.h	2026-12-25 14:37:06.268415490 +0000
++++ repo/plugins/instruments/Cabal/Source/CabalVoice.h	2026-12-25 14:40:28.181718428 +0000
+@@ -248,7 +248,7 @@
+             float dial[kDials] {}, unit[kDials] {}, seen[kDials] {}; int seenKind = 0; bool snap = true;
+             float semis = 60, hz = 261.63f, hzOf = -1, ratio[8] {}, uL[8] {}, uR[8] {};
+             float gl = 0, gr = 0, muteG = 1, route[4] {}, pad = 1, padSm = 1; bool gainSnap = true;
+-            float level = 0, wave[96] {}; int waveAt = 0; int quiet = 0;
++            float level = 0, wave[96] {}; int waveAt = 0; int quiet = 0; int wait = 0;                 // blocks until a layer that starts at its delay begins (0: it has begun)
+             alignas (32) float pre[2][kBlock] {}, post[2][kBlock] {}, filt[2][kBlock] {};
+             bool live = false;                          // the three buffers hold sound
+         };
+@@ -309,7 +309,7 @@
+                 const int v = (int) (velocity * 127 + 0.5f);
+                 y.on = ((layers >> l) & 1) && (int) (t.get (layerS (l, sEngine)) + 0.5f) < kEngines && n >= (int) t.get (layerS (l, sKeyLo)) && n <= (int) t.get (layerS (l, sKeyHi))
+                        && v >= (int) t.get (layerS (l, sVelLo)) && v <= (int) t.get (layerS (l, sVelHi));
+-                y.frozen = false; y.swap = 1; y.swapStep = 0; y.snap = y.gainSnap = true; y.level = 0; y.quiet = 0; y.hzOf = -1; y.waveAt = 0;
++                y.wait = 0; y.frozen = false; y.swap = 1; y.swapStep = 0; y.snap = y.gainSnap = true; y.level = 0; y.quiet = 0; y.hzOf = -1; y.waveAt = 0;
+                 clearLayer (y); y.amp.reset(); y.drive.reset(); for (auto& w : y.wave) w = 0;
+                 if (y.on && lit == 0) lit = l + 1;
+             }
+@@ -422,8 +422,12 @@
+             {
+                 for (int l = 0; l < kLayers; ++l) if (layer[(size_t) l].on)
+                 {
++                    auto& y = layer[(size_t) l]; const EnvSet e = ampEnvSet (v, l, st, s.bpm);
++                    const int blocks = st.get (layerS (l, sFromDelay)) > 0.5f ? (int) std::lround (e.delay * s.sr / kBlock) : 0;
++                    y.wait = blocks > 0 ? blocks + 1 : 0;       // counted down once before the first block is made
++                    if (y.wait > 0) continue;
+                     startLayer (s, l, (int) (st.get (layerS (l, sEngine)) + 0.5f));
+-                    layer[(size_t) l].amp.set (ampEnvSet (v, l, st, s.bpm)); layer[(size_t) l].amp.start (vel, false);
++                    y.amp.set (e); y.amp.start (vel, false);
+                 }
+             }
+             if (relPending) { relPending = false; mod.release(); for (auto& y : layer) if (y.on) { y.amp.release(); for (int u = 0; u < y.nUni; ++u) y.sp[u]->release(); } }
+@@ -471,6 +475,14 @@
+                 const int l = sch.order[(size_t) o]; auto& y = layer[(size_t) l];
+                 if (! y.on) continue;
+                 alive = true;
++                if (y.wait > 0)      // it has not begun: no engine, no envelope. The key let go first: it never does
++                {
++                    if (! held) { y.wait = 0; y.on = false; continue; }
++                    if (--y.wait > 0) { y.level = 0; continue; }
++                    startLayer (s, l, (int) (st.get (layerS (l, sEngine)) + 0.5f));
++                    EnvSet e = ampEnvSet (v, l, st, s.bpm); e.delay = 0; y.amp.set (e); y.amp.start (vel, false);
++                    y.snap = y.gainSnap = true;
++                }
+                 const int hitAt = ghost ? -1 : s.fly->strikeAt (l, at); if (hitAt >= 0) { pushed[l] = true; y.frozen = false; }     // the flight's nearest moment
+                 const bool audible = ! s.mute[(size_t) l] || y.muteG > 0;
+                 // ---- an engine that changed
+@@ -483,7 +495,7 @@
+                 else if (y.swapStep < 0) y.swapStep = 1;
+                 const float sw0 = y.swap; if (y.swapStep < 0) y.swap = std::max (0.0f, y.swap - s.fadeStep); else if (y.swapStep > 0) { y.swap = std::min (1.0f, y.swap + 0.25f); if (y.swap >= 1) y.swapStep = 0; }
+ 
+-                { EnvSet e = ampEnvSet (v, l, st, s.bpm); if (ana.amt > 0) { e.attack *= ana.timeA; e.decay *= ana.timeD; e.release *= ana.timeR; } y.amp.set (e); }
++                { EnvSet e = ampEnvSet (v, l, st, s.bpm); if (st.get (layerS (l, sFromDelay)) > 0.5f) e.delay = 0; if (ana.amt > 0) { e.attack *= ana.timeA; e.decay *= ana.timeD; e.release *= ana.timeR; } y.amp.set (e); }
+                 alignas (32) float env[kBlock]; y.amp.render (env, kBlock);
+                 if (ana.amt > 0) { const float to = ana.gain[l], from = anaGainWas[l] > 0 ? anaGainWas[l] : to; anaGainWas[l] = to; for (int i = 0; i < kBlock; ++i) env[i] *= from + (to - from) * (float) (i + 1) / kBlock; }
+                 else anaGainWas[l] = 0;
