@@ -78,13 +78,15 @@ struct Dsp { /* the kit's contract, plus: */ void restart();  void setState (con
 | Flame | algorithm 0-10 | waves (8 shapes, 3 bits each, packed over 2 and 3) | - | phase reset | fixed-pitch bits | - |
 | Idol | sync: off, 2 to 1 | ring | FM 2 to 1 % | start phase | - | - |
 | Witness | mode: keys, slices, drums | play: forward, reverse, ping-pong | loop on | robin: off, turn, random | - | - |
-| Legion | model 0-40 (`LegionModels.h`, order fixed) | - | - | - | - | - |
+| Legion | model 0-40 (`LegionModels.h`, order fixed) | gate: none, Ping, Held | gate Decay, -50 to 50 from the middle | gate Colour, the same | - | - |
 
 Legion: the models always run at 48 kHz in blocks of 12 samples, as they were made, and a windowed sinc brings them to the host's rate (nothing is resampled at 48 kHz). One arena a voice
 (51 KB) holds the chosen model; a new one is built in it inside a 3 ms fade. The names of the first three dials come from the model (`legionDial`), and so does what it takes from ties
 (`SpiritLegion::acceptsOf`, read by the voice every block): Strike always, FM in 32 models, Excite in Plucked string, Struck body and Water rods, the shared fallbacks elsewhere. FM and Excite arrive about half a
 millisecond late. Blend goes to the model's second output; the four models without one get a folded copy. Strike 50 is neutral, Decay 20 s = none. Brass: Lip up to 50 opens on the note, above that it climbs the
 overtones. Spring web's partials beat evenly above and below the note, because its wave turns round. The gains in the menu table were measured (`spirit_legion_test gain`).
+
+The low-pass gate (options 2 to 4 of the table) is ported from the same source (`legion/lpg.h`), with its own numbers and 12-sample blocks, so it behaves the same at every rate. It works on both outputs before Blend and on every model, those with an envelope of their own included (the original bypasses it there). `spirit_legion_test gate` and `blend`.
 
 Model 40, Water rods, is our own (`SpiritWaterRods.h`): 14 rods of 1, 6.27 and 17.55 times their note (six with a twin), a friction bow that can jump partial or rod, a mallet, and water that bends every mode. It is listed under a second Physical heading at the menu's end (`modelGroup()` gives a model's family). Pitch at Water 0 is within 7 cents from C2 to C6; five keys take about 5 % of a core (`spirit_legion_test water`). How it sounds is for the ear.
 

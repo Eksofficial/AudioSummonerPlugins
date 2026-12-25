@@ -55,6 +55,7 @@ public:
 
     const cnc::State& state() const { return st; }
     std::atomic<bool> windowUp { false };                 // set by the window. Not getActiveEditor(): that takes a lock of JUCE's, which a host may hold while it waits for guard
+    struct View { bool kept = false, input = false; int page = 0, layer = 0, tie = 0, row = 0, touched = -1; std::vector<int> tabs; } view;   // what the window showed, for when it is opened again (message thread; not saved with the project)
     template <class F> void edit (F&& f) { const juce::ScopedLock sl (guard); open(); f (st); changed(); }
 
     // ---- undo, and the two sides A and B

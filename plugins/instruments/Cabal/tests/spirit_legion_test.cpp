@@ -1,5 +1,5 @@
 // Legion on its own: spirit_legion_test <part> [first model] [last model]
-// parts: pitch level safe repeat switch ties cpu rates dials gain water clips <folder>
+// parts: pitch level safe repeat switch ties cpu rates dials gain water gate blend clips <folder>
 // Every number comes from synthetic notes; how it sounds is for the ear.
 #include "CabalEngines.h"
 #include "CabalParams.h"
@@ -55,6 +55,48 @@ int main (int argc, char** argv)
         {
             std::printf ("%d", m); for (int out = 0; out < 2; ++out) for (int note : { 36, 48, 60, 72, 84 }) { float p = 0; for (std::uint32_t s = 1; s < 4; ++s) { Note n (48000, m, note, 100 / 127.0f, s); n.b.dial[3] = out ? 100.0f : 0.0f; p = std::max (p, peakOf (n.take (1.0))); } std::printf (" %.5g", p); } std::puts ("");
         }
+    if (part == "gate")     // the low-pass gate (options 1 to 3)
+    {
+        auto pluck = [] (double sr, int m, int mode, float decay, float colour) { auto n = std::make_unique<Note> (sr, m, 48); n->b.opt[1] = (float) mode; n->b.opt[2] = decay; n->b.opt[3] = colour; return n; };
+        auto at = [] (const std::vector<float>& x, double sr, double from, double to) { return db (rmsOf (x, (size_t) (from * sr), (size_t) (to * sr))); };
+        auto lasts = [] (const std::vector<float>& x, double sr) { const size_t w = (size_t) (0.01 * sr); double top = 0; size_t end = 0; for (size_t i = 0; i + w < x.size(); i += w) top = std::max (top, rmsOf (x, i, i + w)); for (size_t i = 0; i + w < x.size(); i += w) if (rmsOf (x, i, i + w) > top * 0.0316) end = i + w; return (double) end / sr; };      // seconds until 30 dB down for good
+        for (double sr : { 44100.0, 48000.0, 96000.0 })
+        {
+            const auto p = pluck (sr, 0, 1, 0, 0)->take (6); const auto quick = pluck (sr, 0, 1, -40, 0)->take (6), slow = pluck (sr, 0, 1, 40, 0)->take (12);
+            std::printf ("  %.0f Hz: ping lasts %.2f s at 10 %%, %.2f s at 50 %%, %.2f s at 90 %%\n", sr, lasts (quick, sr), lasts (p, sr), lasts (slow, sr));
+            check (at (p, sr, 0, 0.1) - at (p, sr, 5, 6) > 40, "a held note on Ping does not fall");
+            check (lasts (quick, sr) * 3 < lasts (slow, sr), "Decay hardly changes the length");
+        }
+        auto hiss = [] (const std::vector<float>& x) { double d = 0, s = 1e-20; for (size_t i = 1; i < 4800; ++i) { d += (double) (x[i] - x[i - 1]) * (x[i] - x[i - 1]); s += (double) x[i] * x[i]; } return std::sqrt (d / s); };
+        const double dark = hiss (pluck (48000, 0, 1, 0, -50)->take (0.2)), bright = hiss (pluck (48000, 0, 1, 0, 50)->take (0.2));
+        check (bright > 1.3 * dark, "Colour hardly changes the brightness");
+        {
+            auto n = pluck (48000, 0, 2, -20, 0); const auto held = n->take (2); n->s->release(); const auto after = n->take (4);
+            check (std::fabs (at (held, 48000, 0.3, 0.8) - at (held, 48000, 1.5, 2)) < 2, "Held does not hold");
+            check (at (held, 48000, 1.5, 2) - at (after, 48000, 3, 4) > 40, "Held does not close after the key");
+        }
+        {
+            auto n = pluck (48000, 0, 1, -20, 0); const auto first = n->take (3); n->b.strikeAt = 0; n->b.strikeVel = 0.9f; const auto again = n->take (0.2);
+            check (at (again, 48000, 0, 0.1) - at (first, 48000, 2.8, 3) > 30, "a Strike does not open the gate again");
+        }
+        for (int m = m0; m <= m1; ++m) for (int mode = 1; mode <= 2; ++mode)
+        {
+            const auto x = pluck (48000, m, mode, 0, 0)->take (1); bool finite = true; for (float v : x) finite = finite && std::isfinite (v);
+            check (finite && peakOf (x) < 1.0f, "gated model is not finite or too loud", kModel[m].name); check (peakOf (x) > 0.003f, "gated model is silent", kModel[m].name);
+        }
+    }
+    if (part == "blend")    // the second output: what Blend does at C4
+    {
+        std::puts ("rms dBFS at Blend 0 / 50 / 100, and how unlike 0 and 100 are (0 same .. 1 nothing shared)");
+        for (int m = m0; m <= m1; ++m)
+        {
+            std::vector<float> x[3]; for (int k = 0; k < 3; ++k) { Note n (48000, m, 60); n.b.dial[3] = 50.0f * (float) k; x[k] = n.take (1.5); }
+            double ab = 0, aa = 1e-20, bb = 1e-20; for (size_t i = 0; i < x[0].size(); ++i) { ab += (double) x[0][i] * x[2][i]; aa += (double) x[0][i] * x[0][i]; bb += (double) x[2][i] * x[2][i]; }
+            const double unlike = 1 - std::fabs (ab) / std::sqrt (aa * bb);
+            std::printf ("  %-15s %6.1f %6.1f %6.1f   %.2f\n", kModel[m].name, db (rmsOf (x[0])), db (rmsOf (x[1])), db (rmsOf (x[2])), unlike);
+            check (unlike > 0.01 || m == 5, "Blend does nothing", kModel[m].name);      // Wave map (5): its second output is the same wave in fewer bits
+        }
+    }
     if (part == "level") { std::puts ("peak dBFS at C2 C3 C4 C5 C6; at C4 for velocity 20 60 127; aux at C4");
         for (int m = m0; m <= m1; ++m) { std::printf ("  %-15s", kModel[m].name); double lo = 9, hi = -99; for (int note : { 36, 48, 60, 72, 84 }) { const double p = db (peakOf (Note (48000, m, note).take (1.5))); lo = std::min (lo, p); hi = std::max (hi, p); std::printf (" %5.1f", p); } std::printf (" |"); for (int v : { 20, 60, 127 }) std::printf (" %5.1f", db (peakOf (Note (48000, m, 60, (float) v / 127).take (1.5)))); Note a (48000, m, 60); a.b.dial[3] = 100; std::printf (" | %5.1f\n", db (peakOf (a.take (1.5)))); check (lo > -24 && hi < -3, "level", kModel[m].name); } }
     if (part == "pitch") { std::puts ("cents off at C1 .. C7, 48 kHz, then C4 at 44.1, 96, 192 kHz (* = weak pitch, not checked)");

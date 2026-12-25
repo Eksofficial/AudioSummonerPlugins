@@ -194,7 +194,7 @@ namespace cnc
             body = -1; side = -1; num = 0; first = true; dirtyFilter = true; hush.reset();
             for (auto& x : last) x = -1.0e9f;
             released = choked = false; extra = 0; handDamp = 0; glide = 0; fmS = 0; energy = 0; cAmt = 0; nzLp = dirLp = dirHp = 0; exGain = 0; exIn = 0; agc = 1; agcE = 0; outPk = 0;
-            pendVel = phys::clampv (n.velocity, 0.0f, 1.0f); pending = pendVel > 0.0f;
+            pendVel = phys::clampv (n.velocity, 0.0f, 1.0f); pending = n.ownHit && pendVel > 0.0f;
         }
         void release() override { released = true; }
         void choke() override { choked = true; for (auto& t : tap) if (t.at > 0) t.on = false; }

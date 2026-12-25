@@ -62,7 +62,7 @@ set Drift 14, Analog 24, Voice spread 15
 R"(Fallen Bell
 A great bell hits the floor and cracks as it rings. Try low keys and turn Crack.
 bell, metal, tower, cracked
-main 8.0 2.2
+main 8.0 4.7
 layer Lip: Legion / Scrap metal, Object 70, Hardness 90, Damping 60, mix -4, level 2.0, amp 0 0.2 0 0.1
 layer Bell: Iron / Bell / Bronze / Hammer / Rings on, Hardness 70, Decay 7, Damping 22, Size -12, Modes 40, mix -3, level -6.8, amp 0 6 0 4
 layer Tower: Legion / Tower bell, Detune 62, Ring 75, Brightness 45, mix -9, level 6.0, octave -1, amp 0.004 5 0 3

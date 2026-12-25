@@ -50,7 +50,7 @@ namespace cnc
         std::vector<float> slices;                              // Witness: 0..1 positions
     };
 
-    struct NoteInfo { int note = 60; float velocity = 1, hz = 261.63f; float random = 0; bool legato = false; int unison = 0, unisonCount = 1; int turn = 0; };   // turn: how many notes this layer has started since restart (round robin)
+    struct NoteInfo { int note = 60; float velocity = 1, hz = 261.63f; float random = 0; bool legato = false; int unison = 0, unisonCount = 1; int turn = 0; bool ownHit = true; };   // turn: how many notes this layer has started since restart (round robin); ownHit false: a tie strikes, do not strike at note-on
 
     struct SpiritBlock                  // one layer, one voice, kBlock samples
     {

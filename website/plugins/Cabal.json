@@ -139,7 +139,7 @@
   {
    "title": "Legion: the models",
    "paras": [
-    "Choose the model from the menu on the layer, or step through them with the arrows beside it. The first three dials are named after what the model does. After them come Blend, Drift, Tone, Decay, Strike, Grit, Spread, Low cut and High cut. Strike at 50 is neutral, and Decay at 20 s means no decay of its own."
+    "Choose the model from the menu on the layer, or step through them with the arrows beside it. The first three dials are named after what the model does. After them come Blend, Drift, Tone, Decay, Strike, Grit, Spread, Low cut and High cut. **Blend** fades to the model's second output. On the **Shape** tab a **low-pass gate** can sit on the model: **Ping** plucks it on every hit, **Held** opens it while the key is down, and **Decay** and **Colour** set how fast it closes and how bright it stays. Strike at 50 is neutral, and Decay at 20 s means no decay of its own."
    ],
    "table": {
     "cols": [

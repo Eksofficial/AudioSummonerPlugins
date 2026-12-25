@@ -167,7 +167,7 @@ namespace cnc
         static constexpr bool kRestartsInPlace = true;              // tells the kit to use restart() and keep no second engine
         void restart()                                              // back to the state after prepare() and regenerate(), nothing allocated
         {
-            take(); killAll(); s.clear(); s.anaSeed = seed; for (auto& v : voices) v.anaT = 0; s.mod.restart(); players.reset(); gestures.reset(); fx.seed (seed); fx.reset(); weight.reset(); stutter.reset(); spatial.reset(); limiter.reset();
+            take(); killAll(); s.clear(); s.anaSeed = seed; for (auto& v : voices) v.anaT = 0; s.mod.restart(); players.reset(); gestures.reset(); fx.seed (seed); fx.reset(); fx.allNotesOff(); weight.reset(); stutter.reset(); spatial.reset(); limiter.reset();
             for (auto& o : outFifo) o.fill (0.0); for (auto& f : lfeZ) f = 0; for (auto& l : place) l = Place {}; flights.reset(); for (auto& l : fpan) l = FPan {};
 #if CABAL_FX
             input.reset(); inPan = FPan {}; for (auto& d : dry) d.fill (0); dryAt = 0; mixNow = mixTo = hostNow[(size_t) pInMix] * 0.01;
@@ -428,6 +428,7 @@ namespace cnc
                 if (top) { const auto k = heldKeys[(size_t) nHeld - 1]; const float g = glideTime (false); auto* v = current(); if (mode == 2 && v && v->held) { v->moveTo (k.note, g, k.ch); lastPitch = (float) k.note; } else startNote (k.note, k.ch, k.vel, k.mask, evAt, g, true); }
                 return;
             }
+            forget (note, ch);      // a key pressed in Mono and let go in Poly
             for (auto& v : voices) if (v.active && v.held && v.gest < 0 && v.note == note && v.ch == ch) v.release();
         }
         void startNote (int note, int ch, float vel, std::uint8_t mask, int at, float glide, bool one)
@@ -515,7 +516,7 @@ namespace cnc
 #endif
             for (int l = 0; l < kLayers; ++l) s.mod.layerLevel[l] = 0;
             for (const auto& v : voices) if (v.active) for (int l = 0; l < kLayers; ++l) s.mod.layerLevel[l] = std::max (s.mod.layerLevel[l], v.layer[(size_t) l].level);
-            for (int p = kBlock / s.tickSamples; --p >= 0;) { s.mod.tick (st, s.host, s.tickSamples); if (p > 0) s.modMid = s.mod; }
+            for (int p = kBlock / s.tickSamples; --p >= 0;) { s.mod.tick (st, s.host, s.tickSamples); if (p > 0) { s.mod.claims = std::max (s.mod.claims, s.modMid.claims); s.modMid = s.mod; } }      // new notes are numbered in modMid: the copy must not lose the count
 
 #if CABAL_FX
             s.nextBlock(); input.channels = inputN < 2 ? 2 : inputN; auto now = [this] (int c) { return val (c); }; input.before (s, now, inMute);

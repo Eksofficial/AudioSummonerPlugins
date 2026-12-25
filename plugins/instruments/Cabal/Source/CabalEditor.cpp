@@ -88,7 +88,7 @@ namespace cnc::ui
         if (c == 'z') { step (! m.isShiftDown()); return true; } if (c == 'y') { step (false); return true; } if (c == 'c') { h.p.copySound(); h.status = "The whole sound is copied as text."; return true; } if (c == 'v') { if (h.p.pasteSound()) h.status = "The sound from the clipboard is here."; return true; } return false;
     }
     bool Window::isInterestedInFileDrag (const juce::StringArray& f) { for (const auto& p : f) if (h.p.readsFile (p)) return true; return false; }
-    void Window::filesDropped (const juce::StringArray& f, int x, int y) { if (h.page == 0 && y >= 58 && y < 122) h.look (juce::jlimit (0, kLayers - 1, (int) (((float) x - 16) / kCellStep)), h.tie); h.p.importSounds (f, h.layer); }   // on a layer's card: that layer; anywhere else: the chosen one
+    void Window::filesDropped (const juce::StringArray& f, int x, int y) { const int card = (int) (((float) x - 16) / kCellStep); if (h.page == 0 && y >= 58 && y < 122 && card >= 0 && card < kLayers) h.look (card, h.tie); h.p.importSounds (f, h.layer); }   // on a layer's card: that layer; anywhere else: the chosen one
 
     void Window::tick()
     {
@@ -99,7 +99,11 @@ namespace cnc::ui
         ++h.beat; if (h.dragSrc > 0 && h.dragOver != nullptr && ++h.dragHeld == 15) if (auto* o = dynamic_cast<Ctl*> (h.dragOver.getComponent())) { o->heldOver(); repaint(); }
         if (h.dragSrc > 0 && h.dragOver != nullptr && h.dragHeld < 16) h.dragOver->repaint();
         if (const auto m2 = h.p.takeMessage(); m2.isNotEmpty()) h.status = m2; if (const int n = h.p.generation(); n != built) { built = n; h.rebuild = true; }
-        if (h.rebuild && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())      // never while something is being dragged: the drag would lose its control
+        {   // nor under an open menu or a field being typed in (a right-click that also selects asks for a rebuild); a menu's action runs one message after it closes, hence two ticks more
+            const auto* f = juce::Component::getCurrentlyFocusedComponent(); const auto* c = f != nullptr ? dynamic_cast<const Ctl*> (f->getParentComponent()) : nullptr;
+            if (juce::Component::getNumCurrentlyModalComponents() > 0 || (c != nullptr && c->box.get() == f)) hold = 2; else if (hold > 0) --hold;
+        }
+        if (h.rebuild && hold == 0 && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())      // never while something is being dragged: the drag would lose its control
         {
             h.rebuild = false; page[(size_t) h.page]->make(); if (auto* q = dynamic_cast<Panel*> (picker.get())) q->make();
         }
@@ -253,7 +257,7 @@ namespace cnc::ui
                 if (i == kEngines) { text (g, "Empty layer", r, plex (13, 1), col (kDark.text2), Just::centred); continue; } text (g, names::engine[i], R (r.getX() + 12, r.getY() + 8, 110, 20), plex (15, 2), ink); text (g, kEngineKind[i], R (r.getX() + 90, r.getY() + 10, 102, 16), plex (11.5f), col (kDark.muted), Just::centredRight); enginePicture (g, R (r.getX() + 14, r.getY() + 36, 176, 48), i, col (o ? kDark.text : kDark.text2));
             }
         }
-        void done (int e) { auto* p = getParentComponent(); auto& hh = h; const int l = layer; juce::MessageManager::callAsync ([p, e, &hh, l] { if (e >= 0) hh.setEngine (l, e); if (auto* w = dynamic_cast<Window*> (p)) w->picker.reset(); }); }
+        void done (int e) { juce::Component::SafePointer<juce::Component> p (getParentComponent()); auto* hp = &h; const int l = layer; juce::MessageManager::callAsync ([p, e, hp, l] { if (p == nullptr) return; if (e >= 0) hp->setEngine (l, e); if (auto* w = dynamic_cast<Window*> (p.getComponent())) w->picker.reset(); }); }      // the window may be closed by now
         int at (P2 q) const { for (int i = 0; i <= kEngines; ++i) if (cell (i).contains (q)) return i; return -1; }
         void mouseMove (const juce::MouseEvent& e) override { const int i = at (e.position); if (i >= 0 && i != sel) { sel = i; repaint(); } }
         void mouseUp (const juce::MouseEvent& e) override { const int i = at (e.position); if (i >= 0) done (i); else if (! box().contains (e.position)) done (-1); }
@@ -270,13 +274,21 @@ namespace cnc::ui
     void Editor::theme (bool light) { saveLight (light); wear (light); rebuild(); }
     void Editor::rebuild()                                                                  // a new window in the theme worn now, with the same page and tabs open
     {
-        const int pg = w->h.page, l = w->h.layer, t = w->h.tie, row = w->h.row, touched = w->h.touched; std::vector<int> open; for (auto& q : w->page) for (auto& c : q->parts) if (auto* z = dynamic_cast<Panel*> (c.get())) open.push_back (z->cur);
-        w.reset(); w = std::make_unique<Window> (pr); addAndMakeVisible (*w); auto& h = w->h; h.look (l, t); h.row = row; h.touched = touched; size_t i = 0; for (auto& q : w->page) { for (auto& c : q->parts) if (auto* z = dynamic_cast<Panel*> (c.get()); z != nullptr && i < open.size()) { z->cur = open[i++]; if (z->onTab) z->onTab (z->cur); } } w->go (pg); if (pg == 0) w->page[0]->make(); resized();
+        keep(); w.reset(); w = std::make_unique<Window> (pr); addAndMakeVisible (*w); restore(); resized();
+    }
+    void Editor::keep()                                                                     // what is open: the page, the layer, the tie and every panel's tab
+    {
+        const auto& h = w->h; auto& v = pr.view; v.kept = true; v.page = h.page; v.layer = h.layer; v.tie = h.tie; v.row = h.row; v.touched = h.touched; v.input = h.onInput; v.tabs.clear(); for (auto& q : w->page) for (auto& c : q->parts) if (auto* z = dynamic_cast<Panel*> (c.get())) v.tabs.push_back (z->cur);
+    }
+    void Editor::restore()
+    {
+        const auto v = pr.view; if (! v.kept) return; auto& h = w->h; h.look (v.layer, v.tie); if (v.input) h.lookInput(); h.row = v.row; h.touched = v.touched; size_t i = 0; for (auto& q : w->page) for (auto& c : q->parts) if (auto* z = dynamic_cast<Panel*> (c.get()); z != nullptr && i < v.tabs.size()) { z->cur = v.tabs[i++]; if (z->onTab) z->onTab (z->cur); } w->go (v.page); if (v.page == 0) w->page[0]->make();
     }
     Editor::Editor (CabalProcessor& p) : juce::AudioProcessorEditor (&p), pr (p), w (std::make_unique<Window> (dressed (p)))
     {
-        const float s = juce::jlimit (0.75f, 2.0f, p.uiScale); addAndMakeVisible (*w); setResizable (true, true); setResizeLimits (Window::kW * 3 / 4, Window::kH * 3 / 4, Window::kW * 2, Window::kH * 2); if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) Window::kW / Window::kH); setSize (juce::roundToInt (Window::kW * s), juce::roundToInt (Window::kH * s)); ready = true; pr.windowUp = true; resized();
+        const float s = juce::jlimit (0.75f, 2.0f, p.uiScale); addAndMakeVisible (*w); setResizable (true, true); setResizeLimits (Window::kW * 3 / 4, Window::kH * 3 / 4, Window::kW * 2, Window::kH * 2); if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) Window::kW / Window::kH); setSize (juce::roundToInt (Window::kW * s), juce::roundToInt (Window::kH * s)); ready = true; pr.windowUp = true; restore(); resized();
     }
+    Editor::~Editor() { keep(); pr.windowUp = false; }
     void Editor::resized() { const float s = (float) getWidth() / (float) Window::kW; w->setTransform (juce::AffineTransform::scale (s)); if (ready) pr.uiScale = s; }
     juce::AudioProcessorEditor* makeWindow (CabalProcessor& p) { return new Editor (p); }
 }

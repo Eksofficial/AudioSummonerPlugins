@@ -30,6 +30,9 @@ copyable_svf.h
 downsampler/4x_downsampler.h
     from plaits/dsp/downsampler/4x_downsampler.h
     Emilie Gillet, 2021
+lpg.h
+    from plaits/dsp/envelope.h, plaits/dsp/fx/low_pass_gate.h
+    Emilie Gillet, 2014, 2016
 drums/analog_bass_drum.h
     from plaits/dsp/drums/analog_bass_drum.h
     Emilie Gillet, 2016

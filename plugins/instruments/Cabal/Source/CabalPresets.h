@@ -171,12 +171,13 @@ namespace cnc::factory
                 { eBreath, "Reed", 0, 0 }, { eBreath, "Lips", 0, 1 }, { eBreath, "Flute", 0, 2 }, { eBreath, "Tongued", 1, 0 }, { eBreath, "Slurred", 1, 1 }, { eBreath, "Breath", 1, 2 },
                 { eChoir, "Bass", 0, 0 }, { eChoir, "Tenor", 0, 1 }, { eChoir, "Alto", 0, 2 }, { eChoir, "High", 0, 3 }, { eChoir, "Soft", 3, 0 }, { eChoir, "Hard", 3, 1 }, { eChoir, "Breath", 3, 2 }, { eChoir, "Breath end", 4, 1 }, { eChoir, "Cut end", 4, 2 },
                 { eChoir, "from I", 1, 0 }, { eChoir, "from E", 1, 1 }, { eChoir, "from A", 1, 2 }, { eChoir, "from O", 1, 3 }, { eChoir, "from U", 1, 4 }, { eChoir, "to I", 2, 0 }, { eChoir, "to E", 2, 1 }, { eChoir, "to A", 2, 2 }, { eChoir, "to O", 2, 3 }, { eChoir, "to U", 2, 4 },
-                { eFlame, "Phase reset", 3, 1 }, { eIdol, "Sync", 0, 1 }, { eIdol, "Ring", 1, 1 } };
+                { eFlame, "Phase reset", 3, 1 }, { eIdol, "Sync", 0, 1 }, { eIdol, "Ring", 1, 1 }, { eLegion, "Ping", 1, 1 }, { eLegion, "Held", 1, 2 } };
             struct N { int e; const char* n; int slot; float lo, hi; };      // a word and a number
             static const N num[] = { { eCodex, "FM ratio", 3, 1, 8 }, { eCodex, "Random phase", 4, 0, 100 }, { eCodex, "Second warp", 6, 0, 100 }, { eIron, "Side", 4, 0, 20 }, { eStrings, "Apart", 3, 0, 100 }, { eBreath, "Overblow", 2, 0, 3 }, { eBreath, "Tip", 3, 0, 100 }, { eBreath, "Mass", 4, 0, 100 }, { eFlame, "Algorithm", 0, 0, 10 }, { eFlame, "Fixed", 4, 0, 15 }, { eFlame, "Fine 1", 6, -100, 100 }, { eFlame, "Fine 2", 7, -100, 100 }, { eFlame, "Fine 3", 8, -100, 100 }, { eFlame, "Fine 4", 9, -100, 100 }, { eIdol, "FM", 2, 0, 100 }, { eIdol, "Start", 3, 0, 100 } };
             auto put = [&] (int slot, float v) { set (layerS (l, sOpt + slot), v); };
             for (const auto& o : all) if (o.e == e && same (w, o.n)) { put (o.slot, o.v); return; }
             for (const auto& o : num) if (o.e == e) { Sv s = w; float v; if (eat (s, o.n)) { if (number (s, v) && inRange (v, o.lo, o.hi)) put (o.slot, v); return; } }
+            if (e == eLegion) for (int k = 0; k < 2; ++k) { Sv s = w; float v; if (eat (s, k == 0 ? "Gate decay" : "Gate colour")) { if (number (s, v) && inRange (v, 0, 100)) put (2 + k, v - 50); return; } }      // stored from the middle
             if (e == eLegion) { for (int m = 0; m < kModels; ++m) if (same (w, kModel[m].name)) { put (0, (float) m); return; } }
             if (e == eCodex) { for (int t = 0; t < codex::kTables; ++t) if (same (w, codex::kName[t])) { put (0, (float) t); return; } }
             if (e == eIron) { if (const int m = find (w, kIronMaterial, kIronMaterials); m >= 0) { put (1, (float) m); return; } }

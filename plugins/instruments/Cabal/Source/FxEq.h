@@ -71,7 +71,7 @@ namespace cnc { namespace fx
         struct Band { Bank now, old; float f = 1000, g = 0, q = 1; int slope = 24, fade = 0, flat = 0; bool on = false; } band[8];
         Bank sb;                                     // Hear band alone
         void prepare (double s, std::uint32_t) override { sr = s; spec.prepare (s); reset(); }
-        void reset() override { for (auto& b : band) { b.now.clear(); b.old.clear(); b.fade = 0; b.flat = 0; b.on = false; } sb.clear(); soloBand = 0; spec.reset(); }
+        void reset() override { for (auto& b : band) { b.now.clear(); b.old.clear(); b.fade = 0; b.flat = 0; b.on = false; } sb.clear(); soloBand = 0; solo = {}; out = {}; spec.reset(); }
         bool lfe() const override { return true; }
         int hold() const override { return (int) (0.3 * sr); }
         static constexpr int kSwap = 20;                                    // grid steps of a type change: about 13 ms at 48 kHz

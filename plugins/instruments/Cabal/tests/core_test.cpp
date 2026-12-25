@@ -64,8 +64,17 @@ static void same()
     CHECK (gAllocs == 0 && swapped, "%ld allocations in the audio path", gAllocs.load()); std::printf ("  allocations in the audio path: %ld\n", gAllocs.load());
 }
 
+// A layer's Drive is there from the first sample of a note (it used to pass the first 2 ms dry); turned up while a note sounds it still fades in.
+static void driveStart()
+{
+    auto gain = [] (LayerDrive& d, int blocks, float db, int& at, int pick) { double got = 0; for (int b = 0; b < blocks; ++b) { float l[kBlock], r[kBlock]; double in = 0, out = 0; for (int i = 0; i < kBlock; ++i, ++at) { l[i] = r[i] = 0.02f * (float) std::sin (6.283185307 * 2000 * at / 48000.0); in += l[i] * l[i]; } d.process (l, r, db, 2); for (int i = 0; i < kBlock; ++i) out += l[i] * l[i]; const double g = 10 * std::log10 (out / in); if (b == pick) got = g; } return got; };
+    LayerDrive d; d.reset(); int at = 0; const double start = gain (d, 2, 24, at, 1), later = gain (d, 20, 24, at, 19); LayerDrive e; e.reset(); at = 0; gain (e, 20, 0, at, 0); const double turned = gain (e, 2, 24, at, 1);
+    std::printf ("  drive at 24 dB: gain in the second block %.1f dB, settled %.1f dB, just turned up %.1f dB\n", start, later, turned);
+    CHECK (std::fabs (start - later) < 1.5, "the note starts at %.1f dB, settled %.1f dB", start, later); CHECK (std::fabs (turned) < 0.5, "turned up: jumps at once, %.1f dB", turned);
+}
 static void clicks()
 {
+    driveStart();
     std::printf ("clicks: what appears above 8 kHz from pure sines, dB below the tone\n");
     auto line = [] (const char* n, Rig& r, size_t a, size_t b, double limit) { const double c = std::max (click (r.L, a, b), click (r.R, a, b)), t = rms (r.L, a > 9000 ? a - 9000 : 0, a) + 1e-6, x = db (c / t); std::printf ("  %-34s %6.1f dB\n", n, x); CHECK (x < limit, "%s: %.1f dB", n, x); };
     auto two = [] (Rig& r) { r.d->factory = &sines; r.engine (0, eChoir); r.engine (1, eIron); r.h[(size_t) layerP (1, lSemi)] = 7; r.h[(size_t) pMain] = -6; r.st.set (filterS (0, gOn), 0); };
@@ -112,8 +121,50 @@ static void voices()
     { Rig r; r.d->factory = &sines; r.engine (0, eIron); r.st.set (filterS (0, gOn), 0); r.h[(size_t) layerP (0, lUniVoices)] = 8; r.prepare(); r.on (60); r.run (24000); CHECK (r.d->shared().pool.arena[eIron].inUse == 8, "unison %d", r.d->shared().pool.arena[eIron].inUse); std::printf ("  8 unison copies: rms %.3f (one copy %.3f)\n", rms (r.L, 9000, 24000), 0.25 * 0.707); }
 }
 
+// A shared-smoothing row follows the newest note at every sample rate, and a Tape stop key held while the engine restarts does not stay down.
+static void newestAndRestart()
+{
+    for (double sr : { 44100.0, 48000.0, 96000.0 })
+    {
+        Rig r; r.d->factory = &sines; r.engine (0, eIdol); auto& w = r.st.row[0]; w.source = mVel; w.dest = (std::int16_t) layerP (0, lPan); w.on = true; w.low = 0; w.high = 100; w.shared = true; w.rise = w.fall = 0.01f; r.h[(size_t) pRows] = 80; r.prepare (sr);
+        r.on (60, 30); r.run (2000); r.on (62, 30); r.run (2000); r.off (60); r.run (30000); r.on (64, 127); r.run (30000);
+        float pan = -999; for (auto& v : r.d->allVoices()) if (v.active && v.note == 64) pan = v.mod.value (layerP (0, lPan));
+        CHECK (pan > 90, "%.0f Hz: the shared row follows an older note, pan %.1f", sr, pan);
+    }
+    Rig r; r.d->factory = &sines; r.engine (0, eIdol); r.h[(size_t) fxOn (xTape)] = 1; r.st.set (fxS (xTape, vC), 1); r.st.set (layerS (0, sToFx), 1); r.st.set (layerS (0, sToF1), 0); r.prepare();
+    r.on (24); r.run (4800); r.d->restart(); r.on (60); r.run (96000); const double x = rms (r.L, 80000, 100800); CHECK (x > 0.01, "a Tape stop key held over a restart silences the instrument: rms %.5f", x);
+}
+// After a restart the same notes give the same sound, sample for sample as on a new instrument: a used string or EQ keeps nothing from before.
+static void usedPartsRestart()
+{
+    for (int what = 0; what < 2; ++what)
+    {
+        const int key = what ? 48 : 84;      // a short loop for the strings: the first block is then heard
+        auto once = [&] (int before)
+        {
+            Rig r; r.engine (0, eStrings); if (what == 0) { r.st.set (layerS (0, sOpt + 2), 1); r.st.set (layerS (0, sOpt + 3), 100); r.st.set (layerS (0, sOpt), 1); }      // two bowed strings, apart
+            else { r.h[(size_t) fxOn (xEq)] = 1; r.st.set (fxS (xEq, vB), 1); r.st.set (layerS (0, sToFx), 1); r.st.set (layerS (0, sToF1), 0); }               // the EQ with a band solo
+            r.prepare(); for (int i = 0; i < before; ++i) { r.on (40 + i % 30); r.run (400); r.off (40 + i % 30); r.run (800); }
+            r.d->restart(); r.d->regenerate (7); r.L.clear(); r.on (key); r.run (3000); r.off (key); r.run (1000); return r.L;
+        };
+        const auto a = once (0), b = once (40); double m = 0; for (size_t i = 0; i < a.size(); ++i) m = std::max (m, (double) std::fabs (a[i] - b[i]));
+        CHECK (m == 0, "%s: after a restart the sound differs by %.3g", what ? "EQ solo" : "two strings", m);
+    }
+}
+// A key let go in Poly is forgotten: back in Mono or Legato it does not come back and ring for ever.
+static void modeChangeKeys()
+{
+    for (int mode = 1; mode <= 2; ++mode)
+    {
+        Rig r; r.engine (0, eStrings); r.st.set (glob (uPoly), (float) mode); r.prepare();
+        r.on (60); r.run (2400); r.st.set (glob (uPoly), 0); r.push(); r.off (60); r.run (2400); r.st.set (glob (uPoly), (float) mode); r.push(); r.run (2400);
+        r.on (64); r.run (2400); r.off (64); r.keep = false; r.run (48000 * 20);
+        CHECK (r.d->sounding() == 0, "%s after a change to Poly and back: %d notes still sound with no key down", mode == 1 ? "Mono" : "Legato", r.d->sounding());
+    }
+}
 static void misc()
 {
+    newestAndRestart(); usedPartsRestart(); modeChangeKeys();
     std::printf ("misc: pad, schedule, surround, ceiling, window\n");
     float g[8]; padLevels (0.3f, -0.4f, 0, 1, -60, g); for (float x : g) CHECK (std::fabs (x - 1) < 1e-5f, "closeness 0 is not 1: %f", x);
     for (float c : { 0.3f, 1.0f }) { padLevels (0, 1, c, 1, -60, g); double s = 0; for (float x : g) s += x * x; CHECK (std::fabs (s - 8) < 1e-3, "power %f", s); CHECK (g[0] > g[1] && g[1] > g[2] && g[2] > g[3] && g[3] > g[4] && std::fabs (g[1] - g[7]) < 1e-4f, "layer 1 is at the top"); }

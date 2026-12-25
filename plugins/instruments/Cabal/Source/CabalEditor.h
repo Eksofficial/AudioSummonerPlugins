@@ -52,12 +52,12 @@ namespace cnc::ui
         static constexpr int kW = 1280, kH = 820;
     private:
         void timerCallback() override { tick(); }
-        int quietTicks = 0, built = 0; Str lastStatus; std::array<float, 8> met {}; std::array<int, 6> readout {}; bool alarm = false; const Theme* worn; juce::Image top; std::uint64_t topKey = 0; juce::Image old; double oldAt = 0, began = 0, spent = 0; int frames = 0;
+        int quietTicks = 0, built = 0, hold = 0; Str lastStatus; std::array<float, 8> met {}; std::array<int, 6> readout {}; bool alarm = false; const Theme* worn; juce::Image top; std::uint64_t topKey = 0; juce::Image old; double oldAt = 0, began = 0, spent = 0; int frames = 0;
     };
     struct Editor : juce::AudioProcessorEditor
     {
-        explicit Editor (CabalProcessor&); ~Editor() override { pr.windowUp = false; } void resized() override; Window& inner() { return *w; }
+        explicit Editor (CabalProcessor&); ~Editor() override; void resized() override; Window& inner() { return *w; }
         void theme (bool light); void rebuild();                                            // light or dark, remembered for every plugin that has a light skin
-    private: CabalProcessor& pr; std::unique_ptr<Window> w; bool ready = false;
+    private: void keep(); void restore(); CabalProcessor& pr; std::unique_ptr<Window> w; bool ready = false;
     };
 }

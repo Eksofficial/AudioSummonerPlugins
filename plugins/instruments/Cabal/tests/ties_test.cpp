@@ -1,4 +1,4 @@
-// Cabal, the ties: ties_test pairs [kind 0..5] | zero [kind] | level | loops [first] [count] | long | clips <folder>      (no argument: pairs, zero and 400 loops)
+// Cabal, the ties: ties_test pairs [kind 0..5] | zero [kind] | level | own | loops [first] [count] | long | clips <folder>      (no argument: pairs, zero and 400 loops)
 #include "rig.h"
 using namespace rig;
 
@@ -59,6 +59,37 @@ static void zero (int k0, int k1)
         std::printf ("%s at 0 and +-0.001 %% against no tie: worst %.2f dB (%s > %s), %d pairs over 0.5\n", kKind[k], worst, kEngineName[wf], kEngineName[wt], bad);
     }
 }
+// A Strike tie with Own hits at 0: the target sounds only as far as the source drives it, so the tie's hit is its only hit. A tie that waits 50 ms must then give
+// the same sound 50 ms later; an engine that had also hit itself at note-on would still be ringing under it.
+static void ownZero()
+{
+    std::printf ("own: Strike at Own hits 0 gives the only hit (dB of what differs after a 50 ms tie delay)\n");
+    for (int e : { (int) eIron, (int) eStrings })
+    {
+        std::vector<float> x[2];
+        for (int k = 0; k < 2; ++k)
+        {
+            Rig r; r.engine (0, eIdol); r.engine (1, e); r.h[(size_t) layerP (0, lMute)] = 1; r.st.set (filterS (0, gOn), 0); r.st.set (glob (uDrift), 0); r.tie (0, 0, 1, tStrike, 100); r.st.set (tieS (0, zOwn), 0); r.st.set (tieS (0, zDelay), k ? 50.0f : 0.0f);
+            r.prepare(); r.on (57); r.run (24000); x[k] = r.L;
+        }
+        double d = 0, s = 0; for (size_t i = 0; i + 2400 < x[0].size(); ++i) { const double a = x[0][i], b = x[1][i + 2400]; d += (a - b) * (a - b); s += a * a; }
+        const double off = 10 * std::log10 (d / (s + 1e-30) + 1e-12), early = db (rms (x[1], 0, 2400)); std::printf ("  %-8s %.1f dB apart, before the tie arrives %.1f dB\n", kEngineName[e], off, early);
+        CHECK (s > 1e-4 && off < -40, "%s hit twice: %.1f dB apart", kEngineName[e], off);
+    }
+    // Legion models that ring out: silent until the tie hits, then heard (their noise differs from hit to hit, so no shift test)
+    int checked = 0, failed = 0;
+    for (int model = 0; model < kModels; ++model)
+    {
+        if (! (kModel[model].flags & mfOwnEnd)) continue;
+        SpiritLegion g; g.prepare (48000, 2); NoteInfo n; n.ownHit = false; g.start (n, nullptr, 7); float hz[kBlock], l[kBlock], r[kBlock]; for (auto& x : hz) x = 220;
+        SpiritBlock b; b.pitchHz = hz; b.outL = l; b.outR = r; for (int k = 0; k < kDials; ++k) b.dial[k] = kDial[eLegion][k].def; b.opt[0] = (float) model;
+        float before = 0, after = 0; for (int i = 0; i < 300; ++i) { b.strikeAt = i == 150 ? 0 : -1; b.strikeVel = 0.8f; g.render (b); for (int s = 0; s < kBlock; ++s) (i < 150 ? before : after) = std::max (i < 150 ? before : after, std::fabs (l[s])); }
+        ++checked; if (! (before < 0.001f && after > 0.01f)) { ++failed; CHECK (false, "Legion %s: before %.4f after %.4f", kModel[model].name, before, after); }
+    }
+    std::printf ("  Legion: %d models that ring out, %d not silent until the hit\n", checked, failed);
+    // Own hits at 100 keeps the engine's own strike: it is there before a late tie arrives
+    Rig r; r.engine (0, eIdol); r.engine (1, eIron); r.h[(size_t) layerP (0, lMute)] = 1; r.tie (0, 0, 1, tStrike, 100); r.st.set (tieS (0, zDelay), 50); r.prepare(); r.on (57); r.run (2400); CHECK (rms (r.L, 480, 2400) > 0.001, "Own 100: no strike of its own");
+}
 static float loudest (const std::vector<float>& x) { double m = 0; for (size_t i = 0; i + 4800 <= x.size(); i += 1200) { double s = 0; for (int j = 0; j < 4800; ++j) s += x[i + j] * x[i + j]; m = std::max (m, s / 4800); } return (float) (10 * std::log10 (m + 1e-18)); }
 static void excited()       // Excite at +90 %: how much louder the target's loudest 100 ms get
 {
@@ -112,6 +143,6 @@ static void clips (const std::string& dir, const std::string& only)
 int main (int c, char** v)
 {
     const std::string w = c > 1 ? v[1] : ""; const int k = c > 2 ? std::atoi (v[2]) : -1, a = k < 0 ? 0 : k, b = k < 0 ? (int) kTieKinds : k + 1;
-    if (w == "" || w == "pairs") pairs (a, b); if (w == "" || w == "zero") zero (a, b); if (w == "" || w == "level") excited(); if (w == "") loops (0, 400, 12000); if (w == "loops") loops (std::max (0, k), c > 3 ? std::atoi (v[3]) : 1000, 12000); if (w == "long") loops (100000, 6, 480000); if (w == "clips" && c > 2) clips (v[2], c > 3 ? v[3] : "");
+    if (w == "" || w == "pairs") pairs (a, b); if (w == "" || w == "zero") zero (a, b); if (w == "" || w == "level") excited(); if (w == "" || w == "own") ownZero(); if (w == "") loops (0, 400, 12000); if (w == "loops") loops (std::max (0, k), c > 3 ? std::atoi (v[3]) : 1000, 12000); if (w == "long") loops (100000, 6, 480000); if (w == "clips" && c > 2) clips (v[2], c > 3 ? v[3] : "");
     std::printf (fails ? "%d FAILED\n" : "all passed\n", fails); return fails != 0;
 }

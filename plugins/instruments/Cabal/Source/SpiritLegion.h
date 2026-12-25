@@ -9,10 +9,13 @@
 // Options: 0 the model (LegionModels.h). Colour, Timbre and Morph are the model's three main controls, renamed by model.
 // Strike: 50 is neutral. Models with their own envelope are hit harder or softer; the others get a push, or a softer start.
 // Decay: an extra fall by 60 dB over the time set, 20 s = none.
+// Gate (option 1): 0 none, 1 Ping (every hit opens it and it falls), 2 Held (open while the key is down), on both outputs, before Blend.
+// Options 2 and 3: the gate's Decay and Colour, in % from the middle (-50 to 50), so that 0 is the middle. The code is legion/lpg.h.
 
 #include "LegionModels.h"
 #include "SpiritIdol.h"
 #include "legion/AllEngines.h"
+#include "legion/lpg.h"
 #include "SpiritWaterRods.h"
 #include <map>
 #include <mutex>
@@ -74,10 +77,11 @@ namespace cnc
     // what one note holds beside the arena
     struct LegionNote
     {
-        int model = -1, want = 0, fade = 0, held = 1, starting = 1; bool hit = true, fmSeen = false, exSeen = false; float hitVel = 0.8f, vel = 0.8f; std::uint32_t random = 1;
+        int model = -1, want = 0, fade = 0, held = 1, starting = 1; bool hit = true, waits = false, fmSeen = false, exSeen = false; float hitVel = 0.8f, vel = 0.8f; std::uint32_t random = 1;
         long long made = 0, told = 0; int pos = 0; long long at = 0;       // native samples made; native samples the ties are known for; the host's place
         float env = 1, soft = 0, note = -1000, drift = 1, tiltZ[2] {}, fmLast = 0, side1 = 0, side2 = 0, old[2] {}, gain = -1, mixB = 0, mixS = 0, tilt = 0, grit = 0, hz = 0, shaped[2] {}, semis = 60, pushZ = 1, even = 1; int count = 0;
         float ringL[lgn::kRing] {}, ringR[lgn::kRing] {}, fm[lgn::kRing] {}, ex[lgn::kRing] {}, all[2][61] {}; int allAt[2] {}; lgn::Biquad low[2], high[2];
+        legion::LPGEnvelope gateEnv; legion::LowPassGate gate[2];
     };
 
     class SpiritLegion : public Spirit, private LegionNote
@@ -92,7 +96,7 @@ namespace cnc
         }
         void start (const NoteInfo& ni, const LayerData*, std::uint32_t seed) override
         {
-            static_cast<LegionNote&> (*this) = LegionNote(); rng.seed (seed); random = rng.s; vel = ni.velocity; hitVel = vel; drifter.start (rng); wander.start (rng); life.start(); tap.reset();
+            static_cast<LegionNote&> (*this) = LegionNote(); rng.seed (seed); random = rng.s; vel = ni.velocity; hitVel = vel; waits = ! ni.ownHit; drifter.start (rng); wander.start (rng); life.start(); tap.reset(); gateEnv.Init(); for (auto& q : gate) q.Init();
             skip = ni.unisonCount > 1 && ni.unison > 0 ? 1 + (int) (rng.uni() * 14) : 0;       // copies of a unison do not start in step
         }
         void release() override { life.released = true; held = 0; }
@@ -104,7 +108,7 @@ namespace cnc
         void render (SpiritBlock& b) override
         {
             using namespace lgn; want = modelIndex (b.opt[0]); hz = osc::clampf (b.pitchHz[kBlock - 1], 4.0f, 20000.0f);
-            const int hitAt = b.strikeAt >= 0 && b.strikeAt < kBlock ? b.strikeAt : -1; if (hitAt >= 0) { hit = true; hitVel = b.strikeVel; env = 1; }
+            const int hitAt = b.strikeAt >= 0 && b.strikeAt < kBlock ? b.strikeAt : -1; if (hitAt >= 0) { hit = true; waits = false; hitVel = b.strikeVel; env = 1; }
             hear (b);
             const int num = rates->num, den = rates->den, taps = rates->taps, ahead = taps / 2; float l[kBlock], r[kBlock], g[kBlock];
             const long long end = at + ((long long) pos + (long long) num * (kBlock - 1)) / den + ahead + 1; while (made < end) chunk (b);
@@ -165,7 +169,8 @@ namespace cnc
             legion::EngineParameters p; const float hard = clampf (d[7], 0, 100) * 0.01f; if (hz != note) { note = hz; semis = 69 + 12 * std::log2 (hz / 440.0f); even = md.slope == 0 ? 1.0f : std::pow (10.0f, md.slope * clampf ((semis - 60) / 12, -3, 3) / 20); }
             p.note = semis + (drift == 1 ? 0.0f : 12 * std::log2 (drift)); p.harmonics = clampf (d[0], 0, 100) * 0.01f; p.timbre = clampf (d[1], 0, 100) * 0.01f; p.morph = clampf (d[2], 0, 100) * 0.01f;
             p.accent = clampf (hard * (0.6f + 0.5f * hitVel), 0, 0.999f); p.twist = e.post_processing_settings.resting_twist; p.chord_set_option = 0;
-            const bool own = (md.flags & mfOwnEnd) != 0, strike = hit && (own || starting); p.trigger = (strike ? legion::TRIGGER_RISING_EDGE : 0) | (md.flags & mfDrone ? legion::TRIGGER_UNPATCHED : own && held ? legion::TRIGGER_HIGH : 0);
+            const bool own = (md.flags & mfOwnEnd) != 0, strike = hit && (own ? ! waits : starting != 0); p.trigger = (strike ? legion::TRIGGER_RISING_EDGE : 0) | (md.flags & mfDrone ? legion::TRIGGER_UNPATCHED : own && held && ! waits ? legion::TRIGGER_HIGH : 0);      // waits: a tie gives the first hit of a model that rings out
+            const bool pluck = hit && ! waits;                                                  // the gate opens on the note, or on the tie that gives the first hit
             if (hit) { pushZ = 1; if (! own) soft = 0; } hit = false; starting = 0;
             const int from = (int) (made & (kRing - 1));
             if ((fmSeen && (md.flags & mfFm)) || (md.flags & mfOnePath)) { for (int i = 0; i < kChunk; ++i) { const int k = (from + i) & (kRing - 1); off[i] = made + i < told ? fm[k] : 0; } p.frequency_offset = off; }
@@ -173,6 +178,15 @@ namespace cnc
             if (md.dial[0][0] == 'L' && md.dial[1][0] == 'B') { static const float flat[7] = { 9, 7, 9.5f, 14.7f, 13.5f, 12.6f, 9.7f }; const float q = clampf ((p.note - 24) / 12, 0, 5.999f), w = q - (float) (int) q, h = p.harmonics; p.note += 0.01f * ((flat[(int) q] + (flat[(int) q + 1] - flat[(int) q]) * w) * clampf (1 - (h - 0.5f) * 2.6f, 0, 1) + std::max (0.0f, 0.5f - h) * 18 * clampf (q - 2, 0, 1)); p.twist = std::min (0.5f, p.harmonics); p.harmonics = std::max (0.0f, 2 * p.harmonics - 1); }      // Brass, Lip: up to 50 it opens on the played note, above that it climbs the overtones
             e.excite = nullptr; if (exSeen && (md.flags & mfExcite)) { for (int i = 0; i < kChunk; ++i) force[i] = made + i < told ? 0.25f * ex[(from + i) & (kRing - 1)] : 0; e.excite = force; }
             legion_util::Random::Seed (random); bool enveloped = own; do { e.Render (p, x, y, kChunk, &enveloped); p.trigger &= ~legion::TRIGGER_RISING_EDGE; } while (skip-- > 0 && ! own); skip = 0; random = legion_util::Random::state();
+
+            if (const int gated = (int) (b.opt[1] + 0.5f); gated > 0)      // the low-pass gate, the same numbers as the model it comes from: blocks of 12 at 48 kHz
+            {
+                const float len = clampf (0.5f + b.opt[2] * 0.01f, 0, 1), colour = clampf (0.5f + b.opt[3] * 0.01f, 0, 1);
+                const float fast = 0.05f * std::exp2 (-8 * len), tail = 0.005f * std::exp2 (colour - 6 * len) - fast;
+                if (gated == 1) { if (pluck) gateEnv.Trigger(); gateEnv.ProcessPing (std::min (1.0f, hz * 24.0f / (float) kRate), 1.0f, fast, tail, colour); }
+                else gateEnv.ProcessLP (held && ! waits ? 1.0f : 0.0f, fast, tail, colour);
+                gate[0].Process (gateEnv.gain(), gateEnv.frequency(), gateEnv.hf_bleed(), x, kChunk); gate[1].Process (gateEnv.gain(), gateEnv.frequency(), gateEnv.hf_bleed(), y, kChunk);
+            }
 
             // main and auxiliary, side, tilt, grit, the two cuts, decay
             const float toB = clampf (d[3], 0, 100) * 0.01f, toS = clampf (d[9], 0, 100) * 0.01f, toT = clampf (d[5], -18, 18), toG = clampf (d[8], 0, 100) * 0.01f; if (gain < 0) { mixB = toB; mixS = toS; tilt = toT; grit = toG; gain = 0; }

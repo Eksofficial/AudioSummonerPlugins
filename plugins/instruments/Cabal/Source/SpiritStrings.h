@@ -37,9 +37,9 @@ namespace cnc
             for (auto& p : pulse) p = {};
             halfL.clear(); halfR.clear();
             rng.seed (seed * 2654435761u + 131u); nz.seed (seed * 1664525u + 577u); nz.setRate (sr);
-            turn = (seed & 1u) ? 1 : -1; mode = -1; first = true; released = choked = false;
+            turn = (seed & 1u) ? 1 : -1; ownHit = n.ownHit; mode = -1; first = true; released = choked = false;
             vel = phys::clampv (n.velocity, 0.0f, 1.0f); pending = vel > 0.0f; noteHz = n.hz > 1.0f ? n.hz : 261.63;
-            size = -99; mat = -1; xg = 1; tens = 0; exLv = 0; agc = 1; fmTop = 0; bowV = 0; bowT = 0; bowF = 0; bowPhase = 0; bowAge = 0; dcL = dcR = dxL = dxR = 0; outPk = 0; touch = 0; touchG = 1; lvl = 0; nzS = 0; symAmt = 0; norm = 0; hush.reset(); ear.reset(); ease.reset(); evenHz = 0;
+            size = -99; mat = -1; xg = 1; tens = 0; exLv = 0; agc = 1; fmTop = 0; bowV = 0; bowT = 0; bowF = 0; bowPhase = 0; bowAge = 0; dcL = dcR = dxL = dxR = 0; outPk = 0; touch = 0; touchG = 1; lvl = 0; nzS = 0; symAmt = 0; norm = 0; hush.reset(); ear.reset(); ease.reset(); evenHz = 0; detUp = detDn = 1; placeNow = 0.18;
             std::fill_n (bandE, kBands, 0.0f);
             for (auto& x : cur) x = 0;
         }
@@ -53,7 +53,7 @@ namespace cnc
             SpiritBlock b = given; ease.run (b.dial, eStrings, b.opt[0] >= 0.5f ? 1 : 0, b.opt[0] >= 0.5f ? 0xfffu : 0xff0u, sr);          // not the ones only a pluck reads
             control (b);
             const bool bowed = mode == 1;
-            if (pending) { if (bowed) bow (b, vel); else pluck (b, 0, vel); pending = false; }
+            if (pending) { if (bowed) bow (b, vel); else if (ownHit) pluck (b, 0, vel); pending = false; }
             if (b.strikeAt >= 0 && b.strikeVel > 0.0f)
             {
                 choked = false; vel = phys::clampv (b.strikeVel, 0.0f, 1.0f);
@@ -457,7 +457,7 @@ namespace cnc
         struct SymX : Sym { double to = 0; } sym[kSym];
         Svf body[kBody], bodyT[kBody]; phys::Half halfL, halfR; Pulse pulse[8];
         fgd::Rng rng; fgd::Noise nz; phys::Hush hush; phys::Ease ease; phys::Ear ear; float bandE[kBands] {};
-        int mode = -1, mat = -1; double turn = 1; bool first = true, released = false, choked = false, pending = false, two = false, wasTwo = false, bowUp = false;
+        int mode = -1, mat = -1; double turn = 1; bool ownHit = true, first = true, released = false, choked = false, pending = false, two = false, wasTwo = false, bowUp = false;
         int touch = 0; double touchG = 1, apart = 0, detUp = 1, detDn = 1, vel = 1, noteHz = 261.63, size = -99, xg = 1, tens = 0, exLv = 0, agc = 1, placeNow = 0.18, even = 1, evenTo = 1, evenHz = 0, evenP = 0, evenMix = 0, evenSize = -99, norm = 0, lvl = 0;
         double fmTop = 0, bowV = 0, bowT = 0, bowF = 0, bowVel = 1, bowPhase = 0, bowAge = 0, nzS = 0, bodyMix = 0.6, bodyTo = 0.6, symAmt = 0, symTo = 0, dcL = 0, dcR = 0, dxL = 0, dxR = 0;
         double cur[3] = { 0.18, 0.25, 0.18 }, to[3] = { 0.18, 0.25, 0.18 }, viewGain = 1.0; float outPk = 0;

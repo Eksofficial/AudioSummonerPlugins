@@ -172,7 +172,7 @@ namespace cnc::ui
             {
                 juce::PopupMenu m; m.addSectionHeader ("Flight"); auto turn = [this] (float sx, float sy) { edit ([=] (Flight& x) { for (int i = 0; i < x.n; ++i) { x.p[(size_t) i].x *= sx; x.p[(size_t) i].y *= sy; } for (auto& y : x.layer) { for (int i = 0; i < y.n; ++i) { y.p[(size_t) i].x *= sx; y.p[(size_t) i].y *= sy; } if (sx * sy < 0) y.angle = -y.angle; } }); };
                 m.addItem ("Mirror left and right", [turn] { turn (-1, 1); }); m.addItem ("Mirror front and behind", [turn] { turn (1, -1); }); m.addItem ("Even speed all the way", [this] { edit ([] (Flight& x) { if (x.n < 2) return; float len[kFlightPts] {}; for (int i = 1; i < x.n; ++i) { len[i] = len[i - 1]; for (int k = 0; k < 16; ++k) { const float a = x.p[(size_t) (i - 1)].t, w = (x.p[(size_t) i].t - a) / 16; const auto p = flightPath (x.p.data(), x.n, a + w * (float) k), q = flightPath (x.p.data(), x.n, a + w * (float) (k + 1)); len[i] += std::hypot (q.x - p.x, q.y - p.y); } } if (len[x.n - 1] > 0) for (int i = 0; i < x.n; ++i) x.p[(size_t) i].t = len[i] / len[x.n - 1]; }); }); m.addSeparator(); m.addItem ("Clear the path", [this] { edit ([] (Flight& x) { x.n = 0; x.on = false; }); });
-                m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (e.eventComponent).withParentComponent (h.root).withMousePosition());
+                m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (e.eventComponent).withDeletionCheck (*e.eventComponent).withParentComponent (h.root).withMousePosition());
             }
         };
     }

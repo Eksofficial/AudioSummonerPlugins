@@ -112,8 +112,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.1.0 |
-| | | CabalFX | 1.1.0 |
+| | | Cabal | 1.2.0 |
+| | | CabalFX | 1.2.0 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
 | | | Effigy | 0.3.1 |
@@ -180,6 +180,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - What is struck is chosen from pictures in groups. The source's dials take the names and units they have on it (an FM's Ratio, a noise's Cutoff in Hz).
 - A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
 - The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
+
+### Cabal 1.2.0 and Cabal FX 1.2.0 (2026-12-25): a low-pass gate on Legion, and bug fixes
+- New, on Legion's Shape tab: a low-pass gate (No gate, Ping, Held) with Decay and Colour, on the model's two outputs before Blend. Ping plucks on every hit, Strike ties included; Held stays open while the key is down. Off by default, and then bit-identical. In preset text: `Ping` or `Held`, `Gate decay 50`, `Gate colour 50`.
+- Fixed, and these change sounds: layer Drive now works from the first sample (it came in about 5 ms late); a Strike tie with Own at 0 strikes Iron, plucked Strings and 12 Legion models once, not twice (Fallen Bell's level is rebalanced).
+- Fixed: modulation smoothing followed older notes; a held Tape stop key or a two-string detune could survive a restart; soloing an EQ band broke exact repeats; a key released in Poly could ring on after switching to Mono or Legato.
+- Fixed in the window: menus and typed fields are no longer rebuilt under the pointer (a possible crash); reopening the window keeps the page, layer and tabs; Forces shows all learnt controllers; a file dropped on the FX Input card no longer loads into layer 8; some titles no longer overlap.
 
 ### Cabal 1.1.0 and Cabal FX 1.1.0 (2026-12-24): a weight stage, so stacked layers sound full
 - New, after the effects: Weight (soft saturation, parallel compression, warm lows), Room (a short, dark room) and Width (wider sides, mono unchanged). On by default at 40, 20 and 30 %; at 0 they change nothing. They rest during a Flight.

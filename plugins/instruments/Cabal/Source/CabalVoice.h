@@ -120,13 +120,13 @@ namespace cnc
     // A layer's drive: 0 to 24 dB into a soft curve, as loud at a normal level as before
     struct LayerDrive
     {
-        Half h[3]; float amt = 0, wet = 0; bool on = false; int warm = 0;
-        void reset() { for (auto& s : h) s.reset(); amt = wet = 0; on = false; warm = 0; }
+        Half h[3]; float amt = 0, wet = 0; bool on = false, fresh = true; int warm = 0;     // fresh: nothing of this note has passed yet
+        void reset() { for (auto& s : h) s.reset(); amt = wet = 0; on = false; fresh = true; warm = 0; }
         void process (float* l, float* r, float db, int over)
         {
-            const float to = dbGain (std::max (0.0f, db)) - 1; const bool want = to > 0.002f;
+            const float to = dbGain (std::max (0.0f, db)) - 1; const bool want = to > 0.002f, onset = fresh; fresh = false;
             if (! want && wet <= 0) { on = false; warm = 0; return; }
-            if (! on) { for (auto& s : h) s.reset(); on = true; warm = 3; amt = std::max (0.002f, to); }
+            if (! on) { for (auto& s : h) s.reset(); on = true; warm = onset ? 0 : 3; wet = onset ? 1.0f : 0.0f; amt = std::max (0.002f, to); }     // on a new note the drive is there from the first sample; turned up later it fades in
             const float a0 = amt, a1 = want ? to : a0, w0 = wet, w1 = warm > 0 ? 0.0f : want ? std::min (1.0f, wet + 0.25f) : std::max (0.0f, wet - 0.25f); amt = a1; wet = w1; if (warm > 0) --warm;     // the filters settle before they are heard
             const int st = over >= 8 ? 3 : over >= 4 ? 2 : over >= 2 ? 1 : 0, n = kBlock << st;
             float a[2][kBlock * 8], b[2][kBlock * 8]; float (*p)[kBlock * 8] = a; float (*q)[kBlock * 8] = b;
@@ -361,16 +361,27 @@ namespace cnc
             y.held = s.layer[(size_t) l]; if (y.held) y.held->users.fetch_add (1, std::memory_order_relaxed);
             const LayerData* d = y.held && y.held->data ? y.held->data.get() : &s.none;
             const int turn = s.turn[(size_t) l]; s.turn[(size_t) l] = (turn + 1) & 0x3fffffff;
+            const bool ownHit = ! struckByTie (s, l);
             for (int u = 0; u < got; ++u)
             {
                 const auto sd = mixSeed (seed, (std::uint32_t) (l * 16 + u + 1)); fgd::Rng r (sd);
                 NoteInfo i = info (s, l); i.hz = y.hz * std::pow (2.0f, v (layerP (l, lUniDetune)) * uniPos (u, got) / 1200);
                 if (ana.amt > 0 && got > 1) i.hz *= std::pow (2.0f, Analog::detune (s.anaSeed, index, l, u, ana.amt) / 1200);
-                i.unison = u; i.unisonCount = got; i.turn = turn; i.random = (float) r.next() * v (layerS (l, sStartRand)) * 0.01f;
+                i.unison = u; i.unisonCount = got; i.turn = turn; i.ownHit = ownHit; i.random = (float) r.next() * v (layerS (l, sStartRand)) * 0.01f;
                 y.sp[u]->start (i, d, sd);
             }
             y.accepts = y.sp[0]->accepts(); y.snap = true; y.quiet = 0; y.frozen = false;
             if (! held) for (int u = 0; u < got; ++u) y.sp[u]->release();
+        }
+        // a Strike tie with Own hits at 0 gives the note's first hit itself: an engine that also hit itself would be heard twice, a millisecond or two apart
+        bool struckByTie (const Shared& s, int l) const
+        {
+            for (int k = 0; k < kTies; ++k)
+            {
+                const auto& t = sch.tie[(size_t) k]; if (! t.used() || t.to != l || t.kind != tStrike) continue;
+                if (s.host[tieP (k, yOn)] > 0.5f && s.st->get (tieS (k, zMute)) < 0.5f && mod.value (tieP (k, yAmount)) > 0 && mod.value (tieS (k, zOwn)) <= 0) return true;
+            }
+            return false;
         }
         static float uniPos (int u, int n) { return n < 2 ? 0.0f : -1 + 2 * (float) u / (float) (n - 1); }
 
