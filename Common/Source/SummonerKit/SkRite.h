@@ -144,17 +144,30 @@ namespace sk::rite
         }
 
         float lit = 0.0f;   // 0..1: set by the plugin to make the dial glow with what the stage is doing
+        // opt-in: the dial shows and turns values that are no parameters (Caltrop's rows 2 and 3): read and write take a parameter's
+        // number, the dial's own or that of its random amount. retarget (nullptr, nullptr) goes back to the parameter.
+        std::function<float (int)> read; std::function<void (int, float)> write;
+        void retarget (std::function<float (int)> r, std::function<void (int, float)> w)
+        {
+            if (! r && ! read) return;
+            onValueChange = nullptr; read = std::move (r); write = std::move (w);
+            if (read) { attachment.reset(); setValue (read (index), juce::dontSendNotification); onValueChange = [this] { write (index, (float) getValue()); }; }
+            else attachment = std::make_unique<juce::SliderParameterAttachment> (*proc.state->getParameter (info.id), *this, nullptr);
+            repaint();
+        }
+        void sync() { if (read && ! isMouseButtonDown()) if (const float v = read (index); std::abs (v - (float) getValue()) > 1.0e-4f) { setValue (v, juce::dontSendNotification); repaint(); } }
+        float amount() const { return read ? read (scatter) : proc.getParam (scatter); }
         // opt-in: a dial whose meaning changes with another setting. labelFn gives the name now,
         // valueFn the text for a value (set both before the dial is shown; null = the parameter's own name and format)
         std::function<juce::String()> labelFn;
         std::function<juce::String (double)> valueFn;
         // opt-in: the parameter of the dial's random amount (SkScatter.h): a right-drag turns it, a pale arc shows how far a hit may move the dial
         int scatter = -1;
-        void mouseDown (const juce::MouseEvent& e) override { if (scatter < 0 || ! e.mods.isPopupMenu()) { juce::Slider::mouseDown (e); return; } if (auto* q = proc.state->getParameter (proc.info (scatter).id)) { scattering = true; scatterFrom = q->getValue(); q->beginChangeGesture(); } }
-        void mouseDrag (const juce::MouseEvent& e) override { if (! scattering) { juce::Slider::mouseDrag (e); return; } if (auto* q = proc.state->getParameter (proc.info (scatter).id)) q->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, scatterFrom + (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / 170.0f)); repaint(); }
-        void mouseUp (const juce::MouseEvent& e) override { if (! scattering) { juce::Slider::mouseUp (e); return; } scattering = false; if (auto* q = proc.state->getParameter (proc.info (scatter).id)) { if (! e.mouseWasDraggedSinceMouseDown()) q->setValueNotifyingHost (0.0f); q->endChangeGesture(); } repaint(); }
+        void mouseDown (const juce::MouseEvent& e) override { if (scatter < 0 || ! e.mods.isPopupMenu()) { juce::Slider::mouseDown (e); return; } if (auto* q = proc.state->getParameter (proc.info (scatter).id)) { scattering = true; scatterFrom = read ? q->convertTo0to1 (amount()) : q->getValue(); if (! read) q->beginChangeGesture(); } }
+        void mouseDrag (const juce::MouseEvent& e) override { if (! scattering) { juce::Slider::mouseDrag (e); return; } if (auto* q = proc.state->getParameter (proc.info (scatter).id)) { const float to = juce::jlimit (0.0f, 1.0f, scatterFrom + (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / 170.0f); if (read) write (scatter, q->convertFrom0to1 (to)); else q->setValueNotifyingHost (to); } repaint(); }
+        void mouseUp (const juce::MouseEvent& e) override { if (! scattering) { juce::Slider::mouseUp (e); return; } scattering = false; if (auto* q = proc.state->getParameter (proc.info (scatter).id)) { const bool clear = ! e.mouseWasDraggedSinceMouseDown(); if (read) { if (clear) write (scatter, 0.0f); } else { if (clear) q->setValueNotifyingHost (0.0f); q->endChangeGesture(); } } repaint(); }
         int param() const { return index; }
-        void pollScatter() { if (scatter >= 0) if (const float s = proc.getParam (scatter); s != scatterSeen) { scatterSeen = s; repaint(); } }
+        void pollScatter() { if (scatter >= 0) if (const float s = amount(); s != scatterSeen) { scatterSeen = s; repaint(); } }
         float choiceFont = 9.5f, choiceBoxW = 40.0f;   // opt-in: a smaller, wider value for a choice dial with a long word
 
         void paint (juce::Graphics& g) override
@@ -202,7 +215,7 @@ namespace sk::rite
             }
 
             if (scatter >= 0)
-                if (const float by = 0.005f * proc.getParam (scatter); by > 0.0f)
+                if (const float by = 0.005f * amount(); by > 0.0f)
                     arc (g, c, R - 5.0f, from + (to - from) * juce::jmax (0.0f, norm - by), from + (to - from) * juce::jmin (1.0f, norm + by), P.accent2.withAlpha (scattering ? 0.9f : 0.5f), 2.0f);
 
             // Summoner Link (only on a linked plugin): Puppeteer's offset as a thin outer arc from the setting
@@ -225,7 +238,7 @@ namespace sk::rite
 
             // the value, in the middle
             g.setColour (hot ? P.ink : P.accent2.withAlpha (0.9f));
-            const auto txt = scattering ? juce::String (juce::CharPointer_UTF8 ("\xc2\xb1")) + juce::String (juce::roundToInt (proc.getParam (scatter) * 0.5f)) + " %" : valueFn ? valueFn (getValue()) : skc::formatValue (info, getValue());
+            const auto txt = scattering ? juce::String (juce::CharPointer_UTF8 ("\xc2\xb1")) + juce::String (juce::roundToInt (amount() * 0.5f)) + " %" : valueFn ? valueFn (getValue()) : skc::formatValue (info, getValue());
             vtick.changed (txt);   // value tick: the number hops and brightens when it changes
             g.setColour (vtick.colour (hot ? P.ink : P.accent2.withAlpha (0.9f), P.ink));
             if (info.kind == 2 || valueFn)

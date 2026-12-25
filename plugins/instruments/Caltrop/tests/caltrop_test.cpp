@@ -196,10 +196,30 @@ static void patterns()
     }
     check (silent == 0, "every preset's pattern has a step on", silent); check (out == 0, "every preset's pattern is in range", out); check (lost == 0, "every preset's pattern survives saving and loading", lost);
 }
+// the window's row tabs: row values are set, read and saved; the chosen row is the one struck and watched; row 1 sounds as before
+static void rowsTest()
+{
+    Dsp d; d.prepare (48000); d.setRowValue (1, pTune, 5.0f); d.setRowValue (2, pRing, 900.0f); d.setRowValue (0, pTune, 9.0f);
+    check (d.rowValue (1, pTune) == 5.0f && d.rowValue (2, pRing) == kParams[pRing].hi && d.rowPreset (1) == -1 && d.rowPreset (2) == -1, "row values are set and read back, in range", d.rowValue (1, pTune));
+    d.pattern().laneKey[1].store (keyOf (2)); Dsp e; e.loadExtra (d.saveExtra());
+    check (e.saveExtra() == d.saveExtra() && e.rowValue (1, pTune) == 5.0f && e.pattern().laneKey[1].load() == keyOf (2), "row values are saved and loaded", e.rowValue (1, pTune));
+    auto v = preset (0); for (int row = 0; row < 3; ++row)
+    {
+        Dsp x; x.prepare (48000); x.setRowValue (2, pRoll, 0); x.setParams (v.data()); x.setFocus (row); x.setParams (v.data()); x.event (Dsp::evStrike, 2, .9f, 0); double o[8]; bool right = true; const auto was = x.motionTrace().evAt.load();
+        for (int i = 0; i < 4800; ++i) { x.process (0, 0, o); }
+        for (int r = 0; r < 3; ++r) right = right && x.machine (r).isAwake() == (r == row);
+        char s[90]; std::snprintf (s, sizeof s, "row %d chosen: a hand strikes its core and it is watched", row + 1); check (right && x.motionTrace().evAt.load() > was, s, (double) x.motionTrace().evAt.load());
+    }
+    Dsp a, b; double o[8], q[8], worst = 0, top = 0; for (Dsp* z : { &a, &b }) { z->prepare (48000); z->setParams (v.data()); } b.setFocus (2); b.setFocus (0); b.setRowValue (1, pTune, -7.0f); b.setRowValue (2, pRing, 80.0f); b.setParams (v.data());
+    for (Dsp* z : { &a, &b }) z->midiEvent (1, 1, 38, 100);
+    for (int i = 0; i < 48000; ++i) { a.process (0, 0, o); b.process (0, 0, q); worst = std::max (worst, std::abs (o[0] - q[0])); top = std::max (top, std::abs (o[0])); }
+    check (worst == 0 && top > 0.05, "row 1 sounds the same whatever the other rows hold", worst);
+}
 int main (int argc, char** argv)
 {
     const std::string p = argc > 1 ? argv[1] : "all"; const bool all = p == "all";
     if (all || p == "keys") keys(); if (all || p == "random") random (argc > 2 ? std::atoi (argv[2]) : 1); if (all || p == "takes") takesTest(); if (all || p == "lid") lid(); if (all || p == "rolls") rolls(); if (all || p == "steps") steps(); if (all || p == "volts") volts(); if (all || p == "hex") hexTest(); if (all || p == "surround") surround(); if (all || p == "cpu") cpu(); if (all || p == "presets") presetTest (argc > 2 ? argv[2] : nullptr);
     if (argc < 2 || std::string (argv[1]) == "all" || std::string (argv[1]) == "patterns") patterns();
+    if (all || p == "rows") rowsTest();
     std::printf ("%s: %d failed\n", p.c_str(), fails); return fails ? 1 : 0;
 }

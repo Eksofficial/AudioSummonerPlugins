@@ -190,15 +190,26 @@ CaltropStage::~CaltropStage()
 
 void CaltropStage::strike (int i, float velocity, bool oneStick)
 {
-    if (i < 3) lastPad = i;
+    if (i < 3 && ed.row() == 0) lastPad = i;
     padV[(size_t) juce::jlimit (0, 3, i)] = 2.0f;
     typed.postEvent (Dsp::evStrike, (float) i, velocity, oneStick ? 1.0f : 0.0f);
 }
 
 void CaltropStage::strikeAndLeave (float velocity)
 {
-    strike (lastPad, velocity); offIn = choice (pRoll) > 3 ? 54 : 12;
+    strike (padNow(), velocity); offIn = choice (pRoll) > 3 ? 54 : 12;
 }
+
+int CaltropStage::padNow() const
+{
+    const int r = ed.row(); const int k = r > 0 ? typed.engineForUi().pattern().laneKey[r].load() : -1; return k < 0 ? lastPad : juce::jlimit (0, 2, padOf (k).how);
+}
+float CaltropStage::param (int i) const { return ed.val (i); }
+void CaltropStage::setValue (int i, float v) { ed.setVal (i, v); }
+void CaltropStage::resetValue (int i) { if (ed.row() == 0 || CaltropEditor::isGlobal (i)) resetParam (i); else ed.setVal (i, proc.info (i).def); }
+void CaltropStage::dragBegin (int i) { if (ed.row() == 0) Stage::dragBegin (i); else dragging = i; }
+void CaltropStage::dragSet (float v) { if (dragging >= 0) ed.setVal (dragging, v); else Stage::dragSet (v); }
+void CaltropStage::dragEnd() { if (dragging >= 0) dragging = -1; else Stage::dragEnd(); }
 
 //------------------------------------------------------------------------------ what the engine did since the last frame
 void CaltropStage::readTrace()
@@ -282,7 +293,7 @@ void CaltropStage::update (float dt)
     float glowing = 0.0f; for (const auto& c : coals) glowing += c.v;
 
     // still: nothing is drawn, so an idle window costs nothing
-    float sum = (float) lastPad; for (int i : { pUnder, pThings, pLoose, pRoll, pRate, pGap }) sum = sum * 1.7f + param (i);
+    float sum = (float) padNow() + 7.0f * (float) ed.row(); for (int i : { pUnder, pThings, pLoose, pRoll, pRate, pGap }) sum = sum * 1.7f + param (i);
     const bool moving = view.awake != 0 || energy > 0.0f || moves > 0.0005f || shake + tagT + wheelV + glowing > 0.0f || ! ripples.empty() || ! sparks.empty() || ! juce::exactlyEqual (sum, lastSum);
     lastSum = sum;
     if (moving || dirty || ! quietShown)
@@ -495,7 +506,7 @@ void CaltropStage::stageDown (juce::Point<float> lp, const juce::MouseEvent& e)
     const auto p = lp + kArea.getPosition().toFloat(); held = hitAt (p); from = last = p; moved = 0.0f;
     if (e.mods.isPopupMenu() && held.kind != nothing)
     {
-        if (held.kind == arm || held.kind == lidPart) resetParam (pGap); else if (held.kind == wheel) resetParam (pRate); else if (held.kind == drum) resetParam (pTune);
+        if (held.kind == arm || held.kind == lidPart) resetValue (pGap); else if (held.kind == wheel) resetValue (pRate); else if (held.kind == drum) resetValue (pTune);
         say (held, p); held = {}; return;
     }
     switch (held.kind)
@@ -504,7 +515,7 @@ void CaltropStage::stageDown (juce::Point<float> lp, const juce::MouseEvent& e)
         case stick: sticks[(size_t) held.index].pull = 0.55f; pulled = 0.5f; break;
         case arm: case lidPart: lidFrom = juce::jlimit (0.0f, 2.15f, lidShown); gapFrom = param (pGap); shutByHand = false; dragBegin (pGap); break;
         case wheel: turned = 0.0f; break;
-        case drum:  typed.setParamFromUi (pSpot, 100.0f * juce::jlimit (0.0f, 1.0f, held.at * 1.02f)); strikeAndLeave(); break;
+        case drum:  setValue (pSpot, 100.0f * juce::jlimit (0.0f, 1.0f, held.at * 1.02f)); strikeAndLeave(); break;
         default: break;
     }
     say (held, p);
@@ -527,9 +538,9 @@ void CaltropStage::stageDrag (juce::Point<float> lp, const juce::MouseEvent&)
         case wheel:
             if (moved > 5.0f)
             {
-                if (choice (pRoll) < bounce) typed.setParamFromUi (pRoll, (float) ratchet);
-                if (! wheelOn) { wheelOn = true; offIn = 0; strike (lastPad, 1.0f); }
-                turned += d.x - d.y; const int by = (int) (turned / 20.0f); if (by != 0) { turned -= (float) by * 20.0f; typed.setParamFromUi (pRate, (float) juce::jlimit (0, 7, choice (pRate) + by)); }
+                if (choice (pRoll) < bounce) setValue (pRoll, (float) ratchet);
+                if (! wheelOn) { wheelOn = true; offIn = 0; strike (padNow(), 1.0f); }
+                turned += d.x - d.y; const int by = (int) (turned / 20.0f); if (by != 0) { turned -= (float) by * 20.0f; setValue (pRate, (float) juce::jlimit (0, 7, choice (pRate) + by)); }
                 wheelV = juce::jmax (wheelV, 9.0f);
             }
             break;
@@ -544,7 +555,7 @@ void CaltropStage::stageUp (juce::Point<float>, const juce::MouseEvent&)
     switch (was.kind)
     {
         case pad:     typed.postEvent (Dsp::evOff); padDown = -1; break;
-        case stick:   sticks[(size_t) was.index].pull = -1.0f; strike (lastPad, pulled, true); break;
+        case stick:   sticks[(size_t) was.index].pull = -1.0f; strike (padNow(), pulled, true); break;
         case arm: case lidPart:
             dragEnd();
             if (moved > 4.0f) typed.postEvent (Dsp::evLidGo);
@@ -572,10 +583,14 @@ void CaltropStage::stageWheel (juce::Point<float> lp, const juce::MouseWheelDeta
     if (h.kind == wheel)
     {
         const auto now = juce::Time::getMillisecondCounter(); if (now - lastWheel < 150) return; lastWheel = now;
-        typed.setParamFromUi (pRate, (float) juce::jlimit (0, 7, choice (pRate) + (d > 0.0f ? 1 : -1))); say (h, p); return;
+        setValue (pRate, (float) juce::jlimit (0, 7, choice (pRate) + (d > 0.0f ? 1 : -1))); say (h, p); return;
     }
     const int i = h.kind == arm || h.kind == lidPart ? (int) pGap : h.kind == drum ? (int) pTune : -1; if (i < 0) return;
-    if (auto* q = proc.state->getParameter (proc.info (i).id)) { q->beginChangeGesture(); q->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, i == pTune ? q->convertTo0to1 (std::round (param (i)) + (d > 0.0f ? 1.0f : -1.0f)) : q->getValue() + (d > 0.0f ? 0.03f : -0.03f))); q->endChangeGesture(); }
+    if (auto* q = proc.state->getParameter (proc.info (i).id))
+    {
+        const float to = juce::jlimit (0.0f, 1.0f, i == pTune ? q->convertTo0to1 (std::round (param (i)) + (d > 0.0f ? 1.0f : -1.0f)) : q->convertTo0to1 (param (i)) + (d > 0.0f ? 0.03f : -0.03f));
+        setValue (i, q->convertFrom0to1 (to));
+    }
     say (h, p); if (i == pTune) { tagName = "Tune"; tagValue = skc::formatValue (proc.info (i), param (i)); } else if (h.kind == lidPart) { tagName = "Gap"; tagValue = skc::formatValue (proc.info (i), param (i)); }
 }
 
@@ -623,10 +638,10 @@ CaltropEditor::CaltropEditor (CaltropProcessor& p)
 
     auto pick = [this] (std::unique_ptr<sk::rite::Pick>& q, int i, const char* title) { q = std::make_unique<sk::rite::Pick> (typed, i, title); q->setTooltip (clt::help (i)); addAndMakeVisible (*q); q->onPick = [this] { relabel(); stage.strikeAndLeave(); }; };
     pick (under, pUnder, "Under"); pick (things, pThings, "Loose"); pick (roll, pRoll, "Roll"); pick (hex, pHexKind, "Hex"); roll->lit = hex->lit = true;
-    pictures = std::make_unique<sk::rite::Sources> ("What is struck", sources(), drawSource, [this] { return juce::roundToInt (typed.getParam (pUnder)); }, [this] (int i) { under->choose (i); });
+    pictures = std::make_unique<sk::rite::Sources> ("What is struck", sources(), drawSource, [this] { return juce::roundToInt (val (pUnder)); }, [this] (int i) { under->choose (i); });
     under->opener = [this] { pictures->toggle (*this, { 18, 56, W - 36, stageRect.getBottom() - 56 }); }; under->picture = drawSource;
-    things->onPick = [this] { if (typed.getParam (pThings) > 0.5f && typed.getParam (pLoose) < 20.0f) typed.setParamFromUi (pLoose, 60.0f); relabel(); stage.strikeAndLeave(); };
-    hex->onPick = [this] { if (typed.getParam (pHexKind) > 0.5f && typed.getParam (pHex) < 1.0f) typed.setParamFromUi (pHex, 45.0f); relabel(); stage.strikeAndLeave(); };
+    things->onPick = [this] { if (val (pThings) > 0.5f && val (pLoose) < 20.0f) setVal (pLoose, 60.0f); relabel(); stage.strikeAndLeave(); };
+    hex->onPick = [this] { if (val (pHexKind) > 0.5f && val (pHex) < 1.0f) setVal (pHex, 45.0f); relabel(); stage.strikeAndLeave(); };
     auto bar = [this] (std::unique_ptr<sk::rite::Bar>& q, int i, const char* title) { q = std::make_unique<sk::rite::Bar> (typed, i, title); q->setTooltip (clt::help (i)); addAndMakeVisible (*q); q->onRelease = [this] { stage.strikeAndLeave(); }; };
     pick (rate, pRate, "Speed"); bar (vary, pVary, "Vary"); bar (volume, pVolume, "Level"); addAndMakeVisible (tabs);
     cast = button ("Cast lots", [this] { castLots(); }); cast->setTooltip ("A new machine: what is struck, what lies on it, the roll and the knobs, drawn by lot and kept musical. Undo brings the last one back.");
@@ -646,12 +661,12 @@ CaltropEditor::CaltropEditor (CaltropProcessor& p)
     for (int i = 0; i < kNumPresets; ++i) strip.patternNames.add (presets()[(size_t) i].name);
     strip.patternOf = [this] (int i) { showOff (typed.engineForUi().pattern(), i); };
     strip.voiceNames = [this] (int r) { if (r == 0) return juce::String ("This window"); const int i = typed.engineForUi().rowPreset (r); return i < 0 ? juce::String ("A kept sound") : juce::String (presets()[(size_t) i].name); };
-    strip.onPen = [this] (int r) { if (r > 0) typed.postEvent (Dsp::evRow, (float) r, 0.8f); };
+    strip.onPen = [this] (int r) { rowChosen(); if (r > 0) typed.postEvent (Dsp::evRow, (float) r, 0.8f); };
     strip.voiceMenu = [this] (juce::PopupMenu& m)
     {   // rows 2 and 3 have a machine of their own: a preset, or this window's sound as it is now
         if (strip.pen == 0) { m.addSectionHeader ("Choose row 2 or 3 to give it another sound"); return; }
         juce::PopupMenu list; for (int i = 0; i < kNumPresets; ++i) list.addItem (101 + i, juce::String (presets()[(size_t) i].name), true, typed.engineForUi().rowPreset (strip.pen) == i);
-        m.addSubMenu ("The sound of row " + juce::String (strip.pen + 1), list); m.addItem (100, "Give it this window's sound");
+        m.addSubMenu ("The sound of row " + juce::String (strip.pen + 1), list); m.addItem (100, "Give it the sound of row 1");
     };
     strip.onVoiceMenu = [this] (int id)
     {
@@ -678,7 +693,7 @@ CaltropEditor::CaltropEditor (CaltropProcessor& p)
 
 CaltropEditor::~CaltropEditor()
 {
-    renderer.stop();
+    renderer.stop(); typed.engineForUi().setFocus (0);
     std::lock_guard<std::mutex> g (out->m);
     for (auto& f : out->written) if (! out->kept.contains (f)) juce::File (f).deleteFile();
 }
@@ -735,22 +750,51 @@ void CaltropEditor::Tabs::paint (juce::Graphics& g)
 void CaltropEditor::Tabs::mouseUp (const juce::MouseEvent& e)
 {
     const int i = at (e.getPosition()); if (i < 0) return;
-    if (i < 3) { ed.strip.pen = i; if (ed.strip.onPen) ed.strip.onPen (i); ed.strip.repaint(); repaint(); } else ed.showPage (i - 3);
+    if (i >= 3) { ed.showPage (i - 3); return; }
+    ed.strip.pen = i; if (ed.strip.onPen) ed.strip.onPen (i); ed.strip.repaint(); repaint();
+    if (! e.mods.isPopupMenu() || i == 0) return;
+    juce::PopupMenu m; ed.strip.voiceMenu (m); m.setLookAndFeel (&getLookAndFeel());
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (place (i))),
+                     [safe = juce::Component::SafePointer<CaltropEditor> (&ed)] (int r) { if (r > 0 && safe != nullptr) safe->strip.onVoiceMenu (r); });
 }
 juce::String CaltropEditor::Tabs::getTooltip()
 {
-    const int i = at (getMouseXYRelative()); return i < 0 ? juce::String() : i < 3 ? "Row " + juce::String (i + 1) + ": the steps you set, and the dials, belong to the row that is lit." : i == 3 ? juce::String ("The main dials: the source on the left, the effects on the right.") : juce::String ("The finer dials: what lies on the machine and the lid on the left, the finish on the right.");
+    const int i = at (getMouseXYRelative()); return i < 0 ? juce::String() : i < 3 ? "Row " + juce::String (i + 1) + ": the steps, the dials, the lists and your strikes belong to the row that is lit." + (i > 0 ? " Right-click to choose its sound. A preset chosen at the top changes row 1 only." : "") : i == 3 ? juce::String ("The main dials: the source on the left, the effects on the right.") : juce::String ("The finer dials: what lies on the machine and the lid on the left, the finish on the right.");
+}
+
+float CaltropEditor::val (int i) const { return row() == 0 || isGlobal (i) ? typed.getParam (i) : typed.engineForUi().rowValue (row(), i); }
+void CaltropEditor::setVal (int i, float v)
+{
+    if (row() == 0 || isGlobal (i)) { typed.setParamFromUi (i, v); return; }
+    typed.engineForUi().setRowValue (row(), i, v);
+    typed.updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+}
+void CaltropEditor::padPicked (int pad)
+{
+    if (row() == 0) { strip.chooseKey (clt::keyOf (pad)); return; }
+    typed.engineForUi().pattern().laneKey[row()].store (clt::keyOf (pad));
+    typed.updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+}
+void CaltropEditor::rowChosen()
+{
+    shownRow = row(); typed.engineForUi().setFocus (shownRow);
+    std::function<float (int)> r; std::function<void (int, float)> w;
+    if (shownRow > 0) { r = [this] (int i) { return val (i); }; w = [this] (int i, float v) { setVal (i, v); }; }
+    for (auto* d : onPage) if (d != nullptr && ! isGlobal (d->param())) d->retarget (r, w);
+    for (auto* q : { under.get(), things.get(), roll.get(), hex.get(), rate.get() }) if (q != nullptr) q->retarget (r, w);
+    for (auto* q : { vary.get(), volume.get() }) if (q != nullptr) q->retarget (r, w);
+    namedFor = -1; relabel();
 }
 
 void CaltropEditor::relabel()
 {
-    auto name = [this] (int i, int n) { return juce::jlimit (0, n - 1, juce::roundToInt (typed.getParam (i))); };
+    auto name = [this] (int i, int n) { return juce::jlimit (0, n - 1, juce::roundToInt (val (i))); };
     const int un = name (pUnder, kNumUnder), lo = name (pThings, kNumLoose);
     for (auto* q : { under.get(), things.get(), roll.get(), hex.get(), rate.get() }) if (q != nullptr) q->poll();
     for (auto* q : { vary.get(), volume.get() }) if (q != nullptr) q->poll();
     if (rate != nullptr) rate->setEnabled (name (pRoll, kNumRolls) > 1);                       // (a flam and one hit have no speed)
-    if (depth != nullptr) depth->setAlpha (typed.getParam (pHexKind) > 0.5f ? 1.0f : 0.4f);
-    if (peak != nullptr)  peak->setAlpha (typed.getParam (pCut) > 20.5f ? 1.0f : 0.4f);
+    if (depth != nullptr) depth->setAlpha (val (pHexKind) > 0.5f ? 1.0f : 0.4f);
+    if (peak != nullptr)  peak->setAlpha (val (pCut) > 20.5f ? 1.0f : 0.4f);
     if (namedFor != un && onPage[0] != nullptr)
     {   // the source's own dials take the names and the units they have on this source
         namedFor = un;
@@ -758,7 +802,7 @@ void CaltropEditor::relabel()
         {
             const int i = d->param(); const auto m = meaning (i, un);
             if (m.name != nullptr) { const juce::String t (m.name); d->labelFn = [t] { return t; }; } else d->labelFn = nullptr;
-            if (hasText (i, un)) d->valueFn = [this, i, un] (double v) { return meaningText (i, un, v, typed.getParam (pTune)); }; else d->valueFn = nullptr;
+            if (hasText (i, un)) d->valueFn = [this, i, un] (double v) { return meaningText (i, un, v, val (pTune)); }; else d->valueFn = nullptr;
             d->setTooltip (m.help != nullptr ? m.help : clt::help (i)); d->repaint();
         }
     }
@@ -782,8 +826,9 @@ void CaltropEditor::castLots()
         { pTip, 35.0f + 60.0f * R() }, { pSpot, hat ? 40.0f + 60.0f * R() : 70.0f * R() }, { pTune, std::round (16.0f * R() - 7.0f) }, { pHexKind, chance (0.25f) ? 1.0f + (float) r.nextInt (4) : 0.0f }, { pHex, 15.0f + 45.0f * R() }, { pCut, 20.0f }, { pReso, 0.0f }, { pBend, un == skin || un >= voltFirst ? 10.0f * R() : 3.0f * R() }, { pWash, 100.0f * R() }, { pRing, 15.0f + 50.0f * R() },
         { pLoose, 30.0f + 70.0f * R() }, { pGap, 20.0f + 70.0f * R() }, { pPress, 70.0f * R() }, { pSmooth, 40.0f + 30.0f * R() }, { pDrive, 45.0f * R() }, { pBody, 30.0f + 30.0f * R() }, { pRattle, 60.0f + 90.0f * R() },
         { pYard, chance (0.5f) ? 0.0f : 50.0f * R() }, { pYardTime, 0.4f + R() }, { pVary, 5.0f + 35.0f * R() }, { pVolume, hat ? -5.5f : -1.0f } };
-    for (const auto& q : v) typed.setParamFromUi ((int) q[0], q[1]);
-    relabel(); stage.lastPad = hat ? 0 : 2; stage.strikeAndLeave();
+    for (const auto& q : v) setVal ((int) q[0], q[1]);
+    relabel(); if (row() == 0) stage.lastPad = hat ? 0 : 2; else padPicked (hat ? 0 : 2);
+    stage.strikeAndLeave();
 }
 
 juce::uint64 CaltropEditor::soundHash() const
@@ -825,21 +870,22 @@ void CaltropEditor::renderTakes()
 
 void CaltropEditor::tick()
 {
-    for (const auto& k : nodes) k->pollScatter();
+    if (shownRow != row()) rowChosen();
+    for (const auto& k : nodes) { k->sync(); k->pollScatter(); }
     // the settings and the about page stand in front of the machine
     { auto* over_ = getComponentAt (juce::Point<int> (280, 300)); const bool front = over_ != nullptr && over_ != this && over_ != &stage && ! stage.isParentOf (over_); if (stage.isVisible() == front) stage.setVisible (! front); }
     const int idx = typed.getPresetIndex();
     if (idx != presetSeen) { if (presetSeen != -2 && idx >= 0 && idx < kNumPresets) { stage.lastPad = presetExtra (idx).pad; strip.suggestKey (keyOf (stage.lastPad)); } presetSeen = idx; }
     // the pattern's key: the last shield pressed by hand, or the preset's own
-    const auto& pat = typed.engineForUi().pattern(); const int row = padOf (pat.note.load()).how;
+    const auto& pat = typed.engineForUi().pattern(); const int own = row() > 0 ? pat.laneKey[row()].load() : -1, how = padOf (own >= 0 ? own : pat.note.load()).how;
     if (! pat.keyChosen.load() && pat.note.load() != keyOf (stage.lastPad)) strip.suggestKey (keyOf (stage.lastPad));
-    strip.markName = otherLid (row) == shut ? "Shut" : "Open";
+    strip.markName = otherLid (how) == shut ? "Shut" : "Open";
     relabel(); chip.repaint();
 }
 
 void CaltropEditor::status (juce::String& s)
 {
-    const int r = juce::roundToInt (typed.getParam (pRoll)), t = juce::roundToInt (typed.getParam (pThings));
+    const int r = juce::roundToInt (val (pRoll)), t = juce::roundToInt (val (pThings));
     s = r == shake && t == none ? "Nothing to shake: throw something in with Loose" : t == none ? "Empty: throw something in with Loose" : "Pull the lever while it rings";
 }
 

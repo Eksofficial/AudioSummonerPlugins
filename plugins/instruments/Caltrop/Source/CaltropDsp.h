@@ -127,6 +127,15 @@ namespace clt
         static int defaultSound (int row) { return row == 1 ? 8 : 15; }                         // Plate hats, Sand shaker
         int rowPreset (int row) const { return sound[row].preset.load(); }
         float rowValue (int row, int param) const { return row > 0 ? sound[row].v[param].load (std::memory_order_relaxed) : 0.0f; }
+        // one value of a row's own sound, turned in the window: the row then plays a kept sound, no preset
+        void setRowValue (int row, int param, float value) const
+        {
+            if (row < 1 || row >= kRowsHere || param < 0 || param >= kNumParams || ! std::isfinite (value)) return;
+            sound[row].v[param].store (std::clamp (value, kParams[param].lo, kParams[param].hi)); sound[row].preset.store (-1);
+        }
+        // the row chosen in the window: hand strikes, the lid, the trace and the view are that row's
+        void setFocus (int row) const { focus.store (std::clamp (row, 0, kRowsHere - 1)); }
+        int focusRow() const { return focus.load (std::memory_order_relaxed); }
         void usePreset (int row, int preset) const { preset = std::clamp (preset, 0, kNumPresets - 1); put (row, sk::presetValues (presets()[(size_t) preset], kParams, kNumParams).data(), preset); steps.laneKey[row].store (keyOf (presetExtra (preset).pad)); }
         void keepSound (int row, const float* v, int pad) const { put (row, v, -1); steps.laneKey[row].store (keyOf (pad)); }
         std::string saveExtra() const
@@ -164,7 +173,7 @@ namespace clt
             for (int r = 1; r < kRowsHere; ++r)
             {
                 level[r] = std::pow (10.0, v[pRow2 + r - 1] / 20.0);
-                if (! awake[r] && ! player.isRunning() && ! channels && ! core[r].sounding()) continue;
+                if (! awake[r] && ! player.isRunning() && ! channels && r != focusRow() && ! core[r].sounding()) continue;
                 float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = sound[r].v[i].load (std::memory_order_relaxed);
                 core[r].setParams (w, bpm, level[r]);
             }
@@ -185,7 +194,7 @@ namespace clt
         }
         void event (int type, float a, float b, float c)
         {
-            auto& m = core[0].machine_;
+            auto& m = core[focusRow()].machine_;
             switch (type)
             {
                 case evRow: case evStrike: case evOff: if (nHands < 16) hands[nHands++] = { type, std::clamp ((int) a, 0, (int) asItIs), std::isfinite (b) ? std::clamp ((double) b, 0.02, 1.0) : 1.0, c > 0.5f }; if (type == evRow) awake[std::clamp ((int) a, 0, kRowsHere - 1)] = true; break;   // (played with the next sample: the block's settings come first)
@@ -198,21 +207,27 @@ namespace clt
 
         inline void process (double, double, double* out)
         {
+            const int f = focusRow();
+            if (f != struckRow) { if (core[struckRow].lastNote < 0) core[struckRow].machine_.release(); struckRow = f; }   // (a pad held by hand lets go with its row)
             if (nHands > 0)
             {
                 for (int i = 0; i < nHands; ++i)
                 {
-                    const auto& q = hands[i]; auto& c = core[q.type == evRow ? std::min (q.pad, kRowsHere - 1) : 0];
-                    if (q.type == evStrike) { c.keyTune = 0.0; c.lastNote = -1; c.hit (q.pad, q.vel, q.single); } else if (q.type == evRow) { wake (c); c.noteOn (steps.noteOf (sk::steps::Pattern::cell (q.pad, 0)), (int) std::lround (q.vel * 127.0)); } else c.machine_.release();
+                    const auto& q = hands[i]; auto& c = core[q.type == evRow ? std::min (q.pad, kRowsHere - 1) : f];
+                    if (q.type == evStrike) { wake (c); c.keyTune = 0.0; c.lastNote = -1; c.hit (q.pad, q.vel, q.single); } else if (q.type == evRow) { wake (c); c.noteOn (steps.noteOf (sk::steps::Pattern::cell (q.pad, 0)), (int) std::lround (q.vel * 127.0)); } else c.machine_.release();
                 }
                 nHands = 0;
             }
             player.tick (steps, [this] (const sk::steps::Hit& h) { auto& c = core[h.lane]; wake (c); c.noteOn (h.note, h.velocity, h.mark); }, [this] (int n) { for (auto& c : core) if (c.lastNote == n) c.noteOff (n); });
-            double o[8] = { 0, 0, 0, 0, 0, 0, 0, 0 }; auto& m = core[0].machine_;
-            core[0].process (o);
-            for (int e = 0; e < m.nEv; ++e) trace.event (m.ev[e].kind, (float) m.ev[e].value, m.ev[e].stick);
-            m.nEv = 0;
-            for (int r = 1; r < kRowsHere; ++r) if (awake[r]) { core[r].process (o); core[r].machine_.nEv = 0; if (hopN == 0 && ! core[r].sounding() && ! core[r].machine_.pending()) awake[r] = false; }
+            double o[8] = { 0, 0, 0, 0, 0, 0, 0, 0 }; auto& m = core[f].machine_;
+            for (int r = 0; r < kRowsHere; ++r)
+            {
+                if (r > 0 && ! awake[r] && r != f) continue;
+                core[r].process (o); auto& q = core[r].machine_;
+                if (r == f) for (int e = 0; e < q.nEv; ++e) trace.event (q.ev[e].kind, (float) q.ev[e].value, q.ev[e].stick);
+                q.nEv = 0;
+                if (r > 0 && awake[r] && hopN == 0 && ! core[r].sounding() && ! q.pending()) awake[r] = false;
+            }
             // the preview's limiter, linked over every speaker: it catches a peak on its own sample, so nothing is delayed
             double pk = 0.0; for (auto& q : o) pk = std::max (pk, std::abs (q));
             env = std::max (pk, env * limC); const double red = 1.0 / std::max (1.0, env / 0.95); redHold = std::min (redHold, red);
@@ -228,7 +243,7 @@ namespace clt
 
         void fillView (View& v)
         {
-            const auto& c = core[0]; const auto& m = c.machine_; v.pad = m.pad(); v.awake = m.isAwake() ? 1 : 0; v.rolling = m.rolling() || m.shaking() != 0.0 ? 1 : 0;
+            const auto& c = core[focusRow()]; const auto& m = c.machine_; v.pad = m.pad(); v.awake = m.isAwake() ? 1 : 0; v.rolling = m.rolling() || m.shaking() != 0.0 ? 1 : 0;
             v.format = format; v.reduction = (float) redHold; redHold = 1.0; v.bpm = (float) bpm; v.tune = (float) (c.tune + c.keyTune + c.bend);
         }
 
@@ -236,7 +251,7 @@ namespace clt
         bool pending() const { bool s = nHands > 0; for (const auto& c : core) s = s || c.machine_.pending(); return s; }        // is a hit still to come?
         void skipTakes (int k) { for (auto& c : core) c.count = (std::uint32_t) std::max (0, k); }
         const Trace& motionTrace() const { return trace; }
-        const Machine& machine() const { return core[0].machine_; }        // (tests)
+        const Machine& machine (int row = 0) const { return core[row].machine_; }        // (tests)
 
     private:
         struct Sound { std::atomic<float> v[kNumParams] {}; std::atomic<int> preset { 0 }; };
@@ -256,6 +271,7 @@ namespace clt
 
         struct Hand { int type, pad; double vel; bool single; } hands[16] {}; int nHands = 0;   // what the window did since the last block
         Core core[kRowsHere]; mutable Sound sound[kRowsHere]; bool awake[kRowsHere] {}, channels = false; double level[kRowsHere] { 1.0, 1.0, 1.0 };
+        mutable std::atomic<int> focus { 0 }; int struckRow = 0;
         Trace trace; mutable sk::steps::Pattern steps; sk::steps::Player player;
         double rate = 48000.0, bpm = 120.0, limC = 0.9997, env = 0.0, redHold = 1.0; int format = 0, hop = 96, hopN = 0;
     };

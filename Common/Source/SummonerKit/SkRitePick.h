@@ -29,6 +29,8 @@ namespace sk::rite
             : proc (p), index (-1), name (std::move (title)), list (std::move (choices)), get (std::move (now)), put (std::move (choose)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); setRepaintsOnMouseActivity (true); }
 
         std::function<void()> onPick;                              // after a choice made by hand
+        std::function<float (int)> read; std::function<void (int, float)> write;   // opt-in: a value that is no parameter (see Node in SkRite.h)
+        void retarget (std::function<float (int)> r, std::function<void (int, float)> w) { read = std::move (r); write = std::move (w); seen = -1; repaint(); }
         std::function<juce::String (int)> group, show;
         std::function<bool (int)> usable;                          // greyed in the list when it says no
         std::function<bool (int)> wheelStops;                      // where the wheel may stop (all, when empty)
@@ -38,8 +40,8 @@ namespace sk::rite
 
         int count() const { return index >= 0 ? proc.info (index).numChoices : list.size(); }
         juce::String text (int i) const { return index >= 0 ? juce::String (proc.info (index).choices[i]) : list[i]; }
-        int value() const { return juce::jlimit (0, juce::jmax (0, count() - 1), index >= 0 ? juce::roundToInt (proc.getParam (index)) : get()); }
-        void choose (int i) { i = juce::jlimit (0, count() - 1, i); if (index >= 0) proc.setParamFromUi (index, (float) i); else put (i); repaint(); if (onPick) onPick(); }
+        int value() const { return juce::jlimit (0, juce::jmax (0, count() - 1), index >= 0 ? juce::roundToInt (read ? read (index) : proc.getParam (index)) : get()); }
+        void choose (int i) { i = juce::jlimit (0, count() - 1, i); if (write && index >= 0) write (index, (float) i); else if (index >= 0) proc.setParamFromUi (index, (float) i); else put (i); repaint(); if (onPick) onPick(); }
         void poll() { const int v = value(); if (v != seen) { seen = v; repaint(); } }
         void open()
         {
@@ -92,30 +94,35 @@ namespace sk::rite
     public:
         Bar (SkProcessorBase& p, int param, juce::String title) : proc (p), index (param), name (std::move (title)) { setMouseCursor (juce::MouseCursor::LeftRightResizeCursor); setRepaintsOnMouseActivity (true); }
         std::function<juce::String (float)> show;                  // another text for a value (an "Off" at the bottom)
-        void poll() { const float v = proc.getParam (index); if (v != seen) { seen = v; repaint(); } }
+        std::function<float (int)> read; std::function<void (int, float)> write;   // opt-in, as in Pick
+        void retarget (std::function<float (int)> r, std::function<void (int, float)> w) { read = std::move (r); write = std::move (w); seen = -1.0e9f; repaint(); }
+        float val() const { return read ? read (index) : proc.getParam (index); }
+        void poll() { const float v = val(); if (v != seen) { seen = v; repaint(); } }
         void paint (juce::Graphics& g) override
         {
-            const auto& P = pal(); const auto b = getLocalBounds().toFloat().reduced (1.5f); const bool over = isMouseOverOrDragging() && isEnabled(); const float dim = isEnabled() ? 1.0f : 0.4f, u = q() != nullptr ? q()->getValue() : 0.0f, v = proc.getParam (index);
+            const auto& P = pal(); const auto b = getLocalBounds().toFloat().reduced (1.5f); const bool over = isMouseOverOrDragging() && isEnabled(); const float dim = isEnabled() ? 1.0f : 0.4f, u = q() != nullptr ? norm() : 0.0f, v = val();
             g.setColour (P.bg.withAlpha (0.9f)); g.fillRoundedRectangle (b, 4.0f); g.setColour ((over ? P.accent : P.line).withMultipliedAlpha (dim)); g.drawRoundedRectangle (b, 4.0f, 1.2f);
             const auto t = b.reduced (9.0f, 0.0f).withTrimmedBottom (4.0f); const auto f = cinzel (10.5f).withExtraKerningFactor (0.08f); g.setFont (f);
             g.setColour (P.dim.withMultipliedAlpha (dim)); g.drawFittedText (name.toUpperCase(), t.toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
             g.setColour (P.ink.withMultipliedAlpha (dim)); g.setFont (mono (10.5f, 0.0f)); g.drawText (show ? show (v) : skc::formatValue (proc.info (index), v), t, juce::Justification::centredRight, false);
             const auto l = b.reduced (9.0f, 0.0f).withTop (b.getBottom() - 5.5f).withHeight (2.0f); g.setColour (P.line.withMultipliedAlpha (dim)); g.fillRoundedRectangle (l, 1.0f); g.setColour (P.accent.withMultipliedAlpha (dim)); g.fillRoundedRectangle (l.withWidth (l.getWidth() * u), 1.0f);
         }
-        void mouseDown (const juce::MouseEvent& e) override { if (! isEnabled() || q() == nullptr) return; if (e.mods.isAltDown() || e.mods.isPopupMenu()) { reset(); return; } held = true; from = q()->getValue(); q()->beginChangeGesture(); }
-        void mouseDrag (const juce::MouseEvent& e) override { if (! held) return; q()->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, from + (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / (e.mods.isShiftDown() ? 900.0f : 170.0f))); repaint(); }
-        void mouseUp (const juce::MouseEvent&) override { if (held) { held = false; q()->endChangeGesture(); if (onRelease) onRelease(); } }
+        void mouseDown (const juce::MouseEvent& e) override { if (! isEnabled() || q() == nullptr) return; if (e.mods.isAltDown() || e.mods.isPopupMenu()) { reset(); return; } held = true; from = norm(); if (! write) q()->beginChangeGesture(); }
+        void mouseDrag (const juce::MouseEvent& e) override { if (! held) return; turn (juce::jlimit (0.0f, 1.0f, from + (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / (e.mods.isShiftDown() ? 900.0f : 170.0f))); repaint(); }
+        void mouseUp (const juce::MouseEvent&) override { if (held) { held = false; if (! write) q()->endChangeGesture(); if (onRelease) onRelease(); } }
         void mouseDoubleClick (const juce::MouseEvent&) override { reset(); }
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override
         {
             const float d = w.isReversed ? -w.deltaY : w.deltaY; if (std::abs (d) < 0.001f || ! isEnabled() || q() == nullptr || held) return;
-            q()->beginChangeGesture(); q()->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, q()->getValue() + (d > 0.0f ? 0.03f : -0.03f))); q()->endChangeGesture(); repaint();
+            if (! write) q()->beginChangeGesture(); turn (juce::jlimit (0.0f, 1.0f, norm() + (d > 0.0f ? 0.03f : -0.03f))); if (! write) q()->endChangeGesture(); repaint();
         }
         std::function<void()> onRelease;
 
     private:
         juce::RangedAudioParameter* q() const { return proc.state->getParameter (proc.info (index).id); }
-        void reset() { proc.setParamFromUi (index, proc.info (index).def); repaint(); }
+        void reset() { if (write) write (index, proc.info (index).def); else proc.setParamFromUi (index, proc.info (index).def); repaint(); }
+        float norm() const { return read ? q()->convertTo0to1 (read (index)) : q()->getValue(); }
+        void turn (float to) { if (write) write (index, q()->convertFrom0to1 (to)); else q()->setValueNotifyingHost (to); }
         SkProcessorBase& proc; int index; juce::String name; float from = 0.0f, seen = -1.0e9f; bool held = false;
     };
 }

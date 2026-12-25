@@ -121,7 +121,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
 | | | Deadfall | 0.6.0 |
-| | | Caltrop | 0.5.1 |
+| | | Caltrop | 0.5.2 |
 | | | Springald | 0.4.2 |
 | | | Testudo | 0.4.2 |
 | | | Palisade | 0.1.1 |
@@ -135,6 +135,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Caltrop 0.5.2 (2026-12-25): the row tabs choose the whole window
+- With row 2 or 3 chosen, the dials, lists, bars, source pictures, Cast lots, the machine and your strikes all belong to that row. Right-click its tab to choose its sound.
+- Row 1 and old sessions sound the same; no parameter changed.
 
 ### Deadfall 0.6.0, Caltrop 0.5.1, Springald 0.4.2, Testudo 0.4.2, Palisade 0.1.1 (2026-12-25): preset patterns
 - Every Deadfall and Caltrop preset now has a pattern of its own (the Edit menu, and Play on an empty pattern).

@@ -49,6 +49,7 @@ public:
 
     int  lastPad = 2;
     void strike (int pad, float velocity, bool oneStick = false);
+    int padNow() const;                                        // the pad of the chosen row
     void strikeAndLeave (float velocity = 1.0f);               // a click: the last pad, held for a moment, longer for a roll that runs on
     float drawMs() const { return msAvg; }
     juce::Rectangle<float> boundsOf (const juce::String& part) const { return partBounds (part); }   // (tests)
@@ -66,6 +67,14 @@ private:
     // sixty frames a second here; the Stage's own thirty are not used
     struct Clock : public juce::Timer { explicit Clock (CaltropStage& s) : st (s) {} void timerCallback() override { st.frameTick(); } CaltropStage& st; } clock { *this };
     void timerCallback() override {}
+    // the chosen row's values: these stand in for the Stage's own, which only know parameters
+    float param (int i) const;
+    void setValue (int i, float plain);
+    void resetValue (int i);
+    void dragBegin (int i);
+    void dragSet (float plain);
+    void dragEnd();
+    int dragging = -1;
     void frameTick();
     void update (float dt) override;
     void draw (juce::Graphics&) override {}
@@ -123,7 +132,12 @@ public:
     static constexpr int kHeight = 781, kStripY = 614;          // the usual window with a line of tabs and two rows of buttons, then the step sequencer
     void openRolls() { if (roll != nullptr) roll->open(); }    // the wheel was tapped: its list
     void castLots();
-    void padPicked (int pad) { strip.chooseKey (clt::keyOf (pad)); }   // a shield was pressed: the steps play it too
+    // the chosen row (0 is the window's own sound, the parameters) and its values; what is global stays global
+    int row() const { return strip.pen; }
+    static bool isGlobal (int i) { return i >= clt::kNumParams || i == clt::pRow2 || i == clt::pRow3 || i == clt::pRowChannels || i == clt::pTakes; }
+    float val (int i) const;
+    void setVal (int i, float plain);
+    void padPicked (int pad);   // a shield was pressed: the steps play it too
     void drawRunes (juce::Graphics&, juce::Rectangle<float> area) const;   // (the stage draws the ones behind the machine)
 
 private:
@@ -156,6 +170,8 @@ private:
         CaltropEditor& ed;
     };
     void showPage (int);
+    void rowChosen();                                           // turns the dials, lists and bars to the chosen row
+    int shownRow = 0;
     struct Out { std::mutex m; std::vector<juce::File> files; juce::StringArray written, kept; };
 
     void tick() override;
