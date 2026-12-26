@@ -47,7 +47,7 @@ Tune from my listening notes:
 - **Instruments** (Ashes, Caltrop, Carrion, Deadfall, Forged, Gurdy, Pestilence, Springald, Testudo): levels and presets; Testudo's bronze; Deadfall's, Caltrop's, Springald's and Testudo's drawing speed on Windows; Ashes' Likeness default; Carrion's five bodies.
 - **The Muster** (`docs/MUSTER.md`): Deadfall, Caltrop, Springald, Testudo and Palisade play together; name to be picked, Play without the host in a real DAW, how strong the reactions are.
 - **Palisade** 0.1.0 (`docs/PALISADE.md`): preset levels, the stones against the hands, Buzz, the yard; its name and moss green are proposals.
-- **Cabal, Cabal FX** 1.3.0: One Screen window and rebuilt presets; tune the sounds, the Chant and Wail voices and the composer from my notes. Why it changed: `docs/cabal/AUDIT_2026-12-25.md`.
+- **Cabal** 1.3.1: One Screen window and rebuilt presets; tune the sounds, the Chant and Wail voices and the composer from my notes. Why it changed: `docs/cabal/AUDIT_2026-12-25.md`.
   Also Fire, Cloth, Tech and Deep in Flight, dragging out into a DAW, CPU with many notes. 1.1 list: `docs/cabal/HANDOFF.md`.
 - **Gradient** 0.1.1 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
 - **Afterimage** (Ashes 0.7.0, Ashes FX; `docs/ASHES.md`): Loss, Smear, levels; its worst settings with 6 notes on Play overrun at 96 kHz.
@@ -61,7 +61,7 @@ Still to build or decide:
 - Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling).
 - Blinkstep 0.7.1 (redesigned; `docs/BLINKSTEP.md`): tune the failures, Ticks, preset levels and the Damage curve. Crema: a sidechain.
 - The kit has no sidechain bus yet (wanted by the Prism duck, the Chisel detector and Crema).
-- Hailstone is free for now. Free or paid: Cabal, Cabal FX, Caltrop, Colosseum, Deadfall, Scour, Forged, Gurdy, Palisade, Springald, Testudo. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
+- Hailstone is free for now. Free or paid: Cabal, Caltrop, Colosseum, Deadfall, Scour, Forged, Gurdy, Palisade, Springald, Testudo. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
 - Conflagration is meant to be paid (product 54), but its key is off while testing: restore the `product` line in `ConflagrationProcessor.h`.
 - Summoner Link is missing on Apothecary, Hollow, Masonry, Scribe and Warband (own processors).
 - Warband (keep its current art): a polish pass was offered (parameter smoothing, click-free bypass and preset switches first), and its manual PDF needs a rebuild for Recruits.
@@ -77,8 +77,8 @@ Known and left:
 - Docs in `docs/`: most plugins have `<NAME>.md` (design, API, verdict rules); small ones are in `CANTRIPS.md`, the ones without the kit in `STANDALONES.md`, Pillars II in `CONSOLE2.md`, older books in `NEW_PLUGINS.md`, `BATCH2_PLUGINS.md` and `BATCH4_PLUGINS.md`. Also `KIT.md`, `DAW_SETUP.md` (VST3 categories, descriptions, REAPER and Live tags), `AUDIT_ROOMS.md`. `VERSIONS.md` (versions and changelog) stays at root. The React studio app lives in `web/`.
 - Text size and window size: `sk::kTextScale` (`Common/Source/SkText.h`) and `sk::kDefaultUiScale` scale every window.
 - Plugins live in `plugins/<group>/<Plugin>/` (list the folder for what is in a group); each group has a workflow `Build <group>`. `console` is sold as Pillars (bundle key `console` 206), `console2` as Pillars II (`console2` 207), both 25 USD a plugin. Retired plugins live in `retired/<Plugin>/`, are never built, and some engines there are still included by live plugins (Farcall, Upmix71, Conflagration), so don't delete them.
-- Ashes FX (`plugins/instruments/AshesFX`) is built from `Ashes/Source`: a change there bumps both VERSION files. The same goes for Cabal FX (`CabalFX`), built from `Cabal/Source`.
-- Cabal and Cabal FX also play Forged's and Gurdy's models (`Cabal/Source/SpiritOrganic.h`): a change that alters their sound bumps `Cabal` and `CabalFX` too.
+- Ashes FX (`plugins/instruments/AshesFX`) is built from `Ashes/Source`: a change there bumps both VERSION files. Cabal FX is retired; its `CABAL_FX` code is still in `Cabal/Source` and is not built.
+- Cabal also plays Forged's and Gurdy's models (`Cabal/Source/SpiritOrganic.h`): a change that alters their sound bumps `Cabal` too.
 - Each plugin: `plugin.cmake`, `VERSION`, `Source/` with
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`
   (traits), `*Editor.h/.cpp` (UI). Add a plugin: its folder, a line in

@@ -10,7 +10,7 @@ namespace cnc::ui
     {
         int who = 0;                                                                        // 0: the path all share; 1..8: the layer whose offsets are shown
         bool hearIt = true;                                                                 // a finished stroke plays at once
-        const Tint& near_() { static const Tint t (col (kDark.accent)); return t; } const Tint& away() { static const Tint t (col (kDark.trace)); return t; }
+        const Tint& near_() { static const Tint t (col (kPageTint[4])); return t; } const Tint& away() { static const Tint t (col (kDark.trace)); return t; }
 
         const char* const kShape[8] = { "Fly-by", "Swoop", "Circle", "Spiral in", "Figure eight", "Zigzag", "Boomerang", "Incoming" };
         void shapeOf (int k, Flight& f)
@@ -179,7 +179,7 @@ namespace cnc::ui
 
     void flightTab (Panel& p)
     {
-        Host& h = p.h; const Col k = col (T().accent), m = col (T().muted); auto F = [&h] () -> const Flight& { return h.st().flight; }; auto put = [&h] (auto f) { h.edit ([&] (State& s) { f (s.flight); }); }; auto S = std::make_shared<Sky> (h);
+        Host& h = p.h; const Col k = tinted (kPageTint[4]), m = col (T().muted); auto F = [&h] () -> const Flight& { return h.st().flight; }; auto put = [&h] (auto f) { h.edit ([&] (State& s) { f (s.flight); }); }; auto S = std::make_shared<Sky> (h);
         p.lamp (17, 46, [F] { return F().on; }, [put] (bool o) { put ([o] (Flight& f) { f.on = o; }); }, k); auto& t = p.note (R (31, 35, 54, 21), "Flight", col (T().text)); t.f = plex (15, 2);
         auto going = [&h, F] { return h.sounding && F().loop && h.v.flight.progress >= 0; }; auto& pl = p.button (R (88, 35, 62, 21), "Play", [&h, S, going] { if (going()) h.p.playGesture (false); else S->play(); }); pl.enabled = [&h, F] { return h.p.gestureReady() && F().n > 0; }; pl.on = going; pl.icon = [going] (G& g, R r, Col c) { text (g, going() ? "Stop" : "Play", r, plex (12.5f, 1), c, Just::centred); }; pl.tip = "Flies it once, without a key.";
         auto& len = p.add<Field> (R (158, 35, 118, 21), Str ("Length"), [F] { return F().seconds; }, [put] (float v) { put ([v] (Flight& f) { f.seconds = v; }); }, 0.05f, 60.0f, true); len.fmt = [] (float v) { return Str (v, v < 10 ? 2 : 1) + " s"; };
@@ -209,7 +209,7 @@ namespace cnc::ui
             b.tip = Str (kShape[i]) + ": takes the place of the path. Undo brings it back."; b.icon = [sh, i] (G& g, R r, Col ink)
             {
                 const R q (r.getX() + 4, r.getY() + 4, r.getWidth() - 8, 25); g.setColour (col (T().inset)); g.fillPath (tile (q, 4)); float x1 = 1, y1 = 1, lowY = 0, topY = 0; std::array<FlightXY, 61> z; for (int j = 0; j <= 60; ++j) { z[(size_t) j] = flightPath (sh.p.data(), sh.n, (float) j / 60); x1 = juce::jmax (x1, std::abs (z[(size_t) j].x)); lowY = juce::jmin (lowY, z[(size_t) j].y); topY = juce::jmax (topY, z[(size_t) j].y); } y1 = juce::jmax (3.0f, topY - lowY);
-                const float u = juce::jmin ((q.getWidth() / 2 - 8) / x1, (q.getHeight() - 8) / y1); const P2 c (q.getCentreX(), q.getCentreY() + (topY + lowY) / 2 * u); juce::Path w; for (int j = 0; j <= 60; ++j) { const P2 a (c.x + z[(size_t) j].x * u, c.y - z[(size_t) j].y * u); if (j == 0) w.startNewSubPath (a); else w.lineTo (a); } const juce::PathStrokeType thick (3.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded), thin (1.3f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded); g.setColour (col (kDark.accent, 0.22f)); g.strokePath (w, thick); g.setColour (col (kDark.accentText)); g.strokePath (w, thin); const auto e = w.getCurrentPosition(); halo (g, e, 7, col (kDark.accent), 0.8f); g.setColour (col (kDark.text)); g.fillEllipse (R (3.4f, 3.4f).withCentre (e)); g.fillEllipse (R (3, 3).withCentre (c));
+                const float u = juce::jmin ((q.getWidth() / 2 - 8) / x1, (q.getHeight() - 8) / y1); const P2 c (q.getCentreX(), q.getCentreY() + (topY + lowY) / 2 * u); juce::Path w; for (int j = 0; j <= 60; ++j) { const P2 a (c.x + z[(size_t) j].x * u, c.y - z[(size_t) j].y * u); if (j == 0) w.startNewSubPath (a); else w.lineTo (a); } const juce::PathStrokeType thick (3.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded), thin (1.3f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded); g.setColour (col (kDark.accent, 0.22f)); g.strokePath (w, thick); g.setColour (col (kDark.accentText)); g.strokePath (w, thin); const auto e = w.getCurrentPosition(); halo (g, e, 7, col (kPageTint[4]), 0.8f); g.setColour (col (kDark.text)); g.fillEllipse (R (3.4f, 3.4f).withCentre (e)); g.fillEllipse (R (3, 3).withCentre (c));
                 text (g, kShape[i], r.withTrimmedTop (29).withTrimmedBottom (2), plex (11.5f, 1), ink, Just::centred);
             };
         }
@@ -265,7 +265,7 @@ namespace cnc::ui
         auto& wv = p.display (R (x0, 568, 232, 46), [F, w] (G& g, R r)
         {
             const auto& b = w->pass; auto say = [&] (const Str& t, Col c) { text (g, t, r, plex (11.5f), c, Just::centred); };
-            if (b.working) { const float f = b.progress->load(); text (g, "Rendering, " + Str (juce::roundToInt (100 * f)) + " %", r.withTrimmedBottom (12), plex (11.5f), col (kDark.text2), Just::centred); const R q (r.getX() + 30, r.getBottom() - 14, r.getWidth() - 60, 3); g.setColour (col (kDark.line2)); g.fillRect (q); g.setColour (col (kDark.accent)); g.fillRect (q.withWidth (q.getWidth() * f)); return; }
+            if (b.working) { const float f = b.progress->load(); text (g, "Rendering, " + Str (juce::roundToInt (100 * f)) + " %", r.withTrimmedBottom (12), plex (11.5f), col (kDark.text2), Just::centred); const R q (r.getX() + 30, r.getBottom() - 14, r.getWidth() - 60, 3); g.setColour (col (kDark.line2)); g.fillRect (q); g.setColour (col (kPageTint[4])); g.fillRect (q.withWidth (q.getWidth() * f)); return; }
             if (F().n < 1) { say ("no path yet", col (kDark.muted)); return; } if (b.files.empty()) { say (b.note.isNotEmpty() ? b.note : Str ("the flight as a file: click to render"), col (kDark.text2)); return; }
             const auto& c = *b.files[0].clip; const bool ok = w->passIsNew(), on = w->isPlaying (&c); const R q = r.reduced (8, 7); drawClip (g, q, b.pics[0], col (ok ? kDark.trace : kDark.text2, ok ? 0.85f : 0.22f), on ? w->playAt() : -1); if (c.hit >= 0) { g.setColour (col (kDark.accent, ok ? 1.0f : 0.4f)); g.fillRect (R (q.getX() + q.getWidth() * (float) ((double) c.hit / (double) juce::jmax<size_t> (1, c.size())) - 0.7f, r.getY() + 3, 1.4f, r.getHeight() - 6)); }
             if (! ok) say ("changed since: click to render again", col (kDark.text)); else { const R t (r.getX() + 4, r.getY() + 3, 42, 12); g.setColour (col (T().inset, 0.85f)); g.fillPath (tile (t, 2)); text (g, Str (c.seconds(), 2) + " s", t, mono (9.5f), col (kDark.text2), Just::centred); }

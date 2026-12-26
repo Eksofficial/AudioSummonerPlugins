@@ -4,6 +4,7 @@
 //   ./toys_test [picture-folder]      (with a folder it also writes PPM pictures: phases, states and a contact sheet)
 #include "CabalToys.h"
 #include "CabalTable.h"
+#include "CabalColours.h"
 #include <cstdio>
 #include <ctime>
 #include <string>
@@ -40,8 +41,9 @@ static toys::Live fxDefaults (int f)
     return l;
 }
 
-static const std::uint32_t kEngineAccent[kEngines + 1] = { 0x62ab85, 0x8ad6bc, 0xe2c04e, 0x5e8ab8, 0xb7ac6c, 0xb08a4e, 0xf0a9c4, 0xb98be0, 0xaec2fc, 0x5fd0f2, 0xd9622e, 0x8890a0 };
-static const std::uint32_t kFxAccent[kFx + 1] = { 0xe8682e, 0xf08cb0, 0xd8b84a, 0x5ed8b4, 0x5ea2e8, 0xe09a3c, 0x8ea4ff, 0x5cc484, 0xb884f0, 0x8fd0f2, 0x8890a0 };
+static std::uint32_t kEngineAccent[kEngines + 1], kFxAccent[kFx + 1];      // the window's own table (CabalColours.h), and grey for the empty dais
+static const bool kAccentsSet = [] { for (int i = 0; i <= kEngines; ++i) kEngineAccent[i] = i < kEngines ? cnc::kEngineTint[i] : 0x8890a0;
+                                     for (int i = 0; i <= kFx; ++i) kFxAccent[i] = i < kFx ? cnc::kFxTint[i] : 0x8890a0; return true; }();
 static const char* const kFxNames[kFx + 1] = { "Drive", "Chorus", "Transient", "EQ", "Compressor", "TapeStop", "Delay", "Grain", "Afterimage", "Reverb", "Empty" };
 static const ToySet kEngineToys { "engine", kEngines, kEngineName, kEngineAccent, toys::draw, toys::grab, engineDefaults };
 static const ToySet kFxToys { "effect", kFx, kFxNames, kFxAccent, toys::drawFx, toys::grabFx, fxDefaults };

@@ -172,6 +172,8 @@ namespace cnc::ui
     // ---- one material for every surface, the family's (docs/design-system, SkRite2.h). Plate: a panel. Key: a button. Down: a key pushed in. Tray: fields, sliders, segments. Glass: the rim of a display.
     enum class Face { plate, key, down, tray, glass };
     void chosen (G&, R, Col, float corner); Col litCol (Col fill, const juce::Component* in = nullptr); Col litInk (Col);      // the lit outline of what is chosen; fill `sel` means the accent
+    // the toys' colours as accents (CabalColours.h): one made readable on the theme's panels; a layer's engine; a tab; and where a component stands
+    Col tinted (std::uint32_t); Col engineAccent (const Host&, int layer); Col tabAccent (const Host&, int page); Col accentOf (const juce::Component&, const Host&);
     void face (G&, R, Face, float corner, Col body, Col around = {}, int rings = 0);
     // A small curve as light, quieter than the main displays: the moving point leaves a trail along the line, and `flash` relights all of it.
     struct Glim

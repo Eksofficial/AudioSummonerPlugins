@@ -1,7 +1,7 @@
 name: Build Instruments
 
 # The instruments (Gurdy, the medieval groovebox; Forged, the cinematic hit designer; Pestilence, the swarm generator;
-# Carrion, creature bodies in motion; Ashes, the resynth; Deadfall, the weight on a spring; Caltrop, the lidded snare and hat machine; Springald, the bolt thrower; Testudo, the wall of shields for claps, toms and cymbals; Palisade, the row of stakes for tuned hand percussion with bouncing stones; Cabal, the layered sound design synth, and Cabal FX, the same on a track). Builds only when you ask: Actions tab > "Build Instruments" > Run workflow,
+# Carrion, creature bodies in motion; Ashes, the resynth; Deadfall, the weight on a spring; Caltrop, the lidded snare and hat machine; Springald, the bolt thrower; Testudo, the wall of shields for claps, toms and cymbals; Palisade, the row of stakes for tuned hand percussion with bouncing stones; Cabal, the layered sound design synth). Builds only when you ask: Actions tab > "Build Instruments" > Run workflow,
 # tick the plugins you want (Windows always builds), and optionally macOS / Linux. Each ticked plugin is its
 # own job with its own download.
 
@@ -54,10 +54,6 @@ on:
         default: false
       cabal:
         description: 'Cabal'
-        type: boolean
-        default: false
-      cabalfx:
-        description: 'Cabal FX'
         type: boolean
         default: false
       mac:
@@ -158,13 +154,5 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Cabal
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  cabalfx:
-    if: ${{ inputs.cabalfx }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: CabalFX
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

@@ -185,7 +185,11 @@ namespace cnc::ui
         g.setColour (c.withAlpha (0.95f)); g.drawRoundedRectangle (r.reduced (0.6f), cr, 1.4f);
     }
     static bool plain (Col c) { return c.isTransparent() || c.getSaturation() < 0.15f || (day() && c.getPerceivedBrightness() < 0.2f); }      // a neutral: the accent stands in for it
-    Col tabCol (const Panel& p, int i) { if (! juce::isPositiveAndBelow (i, (int) p.tabs.size())) return col (T().accent); const auto& t = p.tabs[(size_t) i]; const Col c = t.source > 0 ? srcCol (t.source) : t.colour; return plain (c) ? col (T().accent) : c; }
+    Col tabCol (const Panel& p, int i) { if (! juce::isPositiveAndBelow (i, (int) p.tabs.size())) return col (T().accent); const auto& t = p.tabs[(size_t) i]; const Col c = t.source > 0 ? srcCol (t.source) : t.colour; return plain (c) || c == col (T().accent) ? tabAccent (p.h, p.h.page) : c; }      // plain ember: the tab's own colour
+    Col tinted (std::uint32_t v) { Col c = col (v); if (&T() == &kLight) while (lumOf (c) > 0.2f) c = c.darker (0.06f); return c; }
+    Col engineAccent (const Host& h, int l) { const int e = Host::isInput (l) ? (int) kEngines : h.engineOf (l); return e < kEngines ? tinted (kEngineTint[e]) : col (T().accent); }
+    Col tabAccent (const Host& h, int page) { return page == 0 ? engineAccent (h, h.layer) : page == kMain ? col (T().accent) : tinted (kPageTint[page]); }
+    Col accentOf (const juce::Component& c, const Host& h) { if (auto* p = c.findParentComponentOfClass<Panel>()) return tabCol (*p, p->cur); return tabAccent (h, h.page); }
     Col litCol (Col fill, const juce::Component* in) { if (fill != col (T().sel)) return fill; const auto* p = in != nullptr ? in->findParentComponentOfClass<Panel>() : nullptr; return p != nullptr ? tabCol (*p, p->cur) : col (T().accent); }      // a chosen thing takes the colour of the section it is in
     Col litInk (Col) { return day() ? col (T().text) : col (0xfbf5ec); }
     void corners (G& g, R r, float c, Col k) { face (g, r, Face::glass, c, {}, k); }
@@ -534,9 +538,9 @@ namespace cnc::ui
     }
     void Ring::paint (G& g)
     {
-        const P2 m = mid(); g.setOpacity (1); ringDial (g, m, rad, toN (get()), lo < 0 ? toN (0) : 0.0f, colour ? colour() : col (T().accent), true, hot, dragging, true, true); if (key && hasKeyboardFocus (false)) { g.setColour (col (T().value)); g.drawEllipse (R (2 * rad + 17, 2 * rad + 17).withCentre (m), 1.2f); }
-        const auto u = label.toUpperCase(); text (g, u, R (0, 2 * rad + 29, (float) getWidth(), 15), named (u, (float) getWidth(), 11.5f), dragging ? col (T().accentText) : col (hot ? T().text : T().text2), Just::centred); if (box != nullptr) return;
-        float px = 11.5f; const auto v = fitValue (shown(), 2 * rad - 15, px); text (g, v, R (2 * rad + 6, 16).withCentre (m), mono (juce::jmin (px, 11.0f)), col (dragging ? T().accentText : T().text), Just::centred);
+        const P2 m = mid(); g.setOpacity (1); ringDial (g, m, rad, toN (get()), lo < 0 ? toN (0) : 0.0f, colour ? colour() : accentOf (*this, h), true, hot, dragging, true, true); if (key && hasKeyboardFocus (false)) { g.setColour (col (T().value)); g.drawEllipse (R (2 * rad + 17, 2 * rad + 17).withCentre (m), 1.2f); }
+        const auto u = label.toUpperCase(); text (g, u, R (0, 2 * rad + 29, (float) getWidth(), 15), named (u, (float) getWidth(), 11.5f), dragging ? accentOf (*this, h) : col (hot ? T().text : T().text2), Just::centred); if (box != nullptr) return;
+        float px = 11.5f; const auto v = fitValue (shown(), 2 * rad - 15, px); text (g, v, R (2 * rad + 6, 16).withCentre (m), mono (juce::jmin (px, 11.0f)), dragging ? accentOf (*this, h) : col (T().text), Just::centred);
     }
     void Ring::type() { typeIn (valueArea(), shown(), [this] (const Str& s) -> Str { float v = 0; if (! readValue (s, unit, v) || v < lo - 1.0e-4f || v > hi + 1.0e-4f) return "Not understood, or out of range: " + show (lo, unit, dec, false) + " to " + show (hi, unit, dec, false) + "."; put (v); return {}; }); }
     void Ring::mouseDown (const juce::MouseEvent& e)
@@ -562,7 +566,7 @@ namespace cnc::ui
         }
         if (key && hasKeyboardFocus (false)) { g.setColour (col (t.value)); g.drawEllipse (R (2 * q + 11, 2 * q + 11).withCentre (m), 1.2f); }
         if (h.learnt (c) == -1) { g.setColour (col (t.solo)); g.drawEllipse (R (2 * q + 15, 2 * q + 15).withCentre (m), 1.6f); }      // waiting for a controller
-        const Just j = side ? Just::centredLeft : Just::centred; const Col name = busy ? col (t.accentText) : col (hot ? t.text : t.text2, al), num = busy ? col (t.accentText) : col (t.text, al);
+        const Just j = side ? Just::centredLeft : Just::centred; const Col name = busy ? accentOf (*this, h) : col (hot ? t.text : t.text2, al), num = busy ? accentOf (*this, h) : col (t.text, al);
         if (side) text (g, label, valueArea().translated (0, -16), plex (12, 1), name, j); else text (g, label.toUpperCase(), R (0, in ? 2 * rad + 29 : 8 + 2 * rad + 6, (float) getWidth(), 15), named (label.toUpperCase(), (float) getWidth(), 11.5f), name, j);
         if (box != nullptr || label.isEmpty()) return; if (! in) { text (g, shown(), valueArea(), mono (11), num, j); return; }
         float px = 11.0f; const auto v = fitValue (shown(), 2 * rad - 15, px); text (g, v, R (2 * q, 16).withCentre (m), mono (juce::jmin (px, 11.0f)), num, Just::centred);
@@ -575,7 +579,7 @@ namespace cnc::ui
     }
     void Quiet::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); const float al = alive() ? 1.0f : dimmed(); if (box == nullptr) text (g, shown(), r.withHeight (17).translated (0, 1), mono (11.5f), h.touched == c && alive() ? col (T().accentText) : col (T().text, al), Just::centred); text (g, label, r.withTrimmedTop (18).withHeight (13), plex (11.5f), col (T().muted, al), Just::centred);
+        const auto r = getLocalBounds().toFloat(); const float al = alive() ? 1.0f : dimmed(); if (box == nullptr) text (g, shown(), r.withHeight (17).translated (0, 1), mono (11.5f), h.touched == c && alive() ? accentOf (*this, h) : col (T().text, al), Just::centred); text (g, label, r.withTrimmedTop (18).withHeight (13), plex (11.5f), col (T().muted, al), Just::centred);
         const int n = h.rowsOf (c); if (n > 0) { for (int i = 0, k = 0; i < kRows && k < 4; ++i) if (h.st().row[(size_t) i].used() && h.st().row[(size_t) i].dest == c) { g.setColour (srcCol (h.st().row[(size_t) i].source)); g.fillEllipse (r.getRight() - 9, 4 + 5.0f * (float) k++, 3.2f, 3.2f); } }
         if (key && hasKeyboardFocus (false)) ring (g, r);
     }
@@ -604,7 +608,7 @@ namespace cnc::ui
     void Slider::paint (G& g)
     {
         auto r = getLocalBounds().toFloat(); if (number) { text (g, shown(), r.removeFromRight (46), mono (11), col (T().text), Just::centredRight); r.removeFromRight (4); } r = r.reduced (7, 0);
-        sliderTrack (g, r, norm(), zero(), h.touched == this->c ? col (T().accent) : colour, hot || dragging, alive() ? 1.0f : dimmed()); if (key && hasKeyboardFocus (false)) ring (g, getLocalBounds().toFloat());
+        sliderTrack (g, r, norm(), zero(), h.touched == this->c ? accentOf (*this, h) : colour, hot || dragging, alive() ? 1.0f : dimmed()); if (key && hasKeyboardFocus (false)) ring (g, getLocalBounds().toFloat());
     }
 
     void Button::tick() { const bool n = on && on(); if (n != was) { was = n; repaint(); } }
