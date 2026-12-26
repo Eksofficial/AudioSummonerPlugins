@@ -106,6 +106,12 @@ footer .key { height:22px; font-size:14px; } footer .cr { margin-left:auto; }
 .cells { position:absolute; left:8px; right:8px; top:34px; display:grid; grid-template-columns:repeat(20,1fr); gap:3px; }
 .cells button { height:27px; border:1px solid var(--edge); border-bottom:3px solid var(--c); border-radius:2px; font-size:14px; }
 
+.sbody .macros { position:absolute; left:8px; right:8px; top:30px; } .sbody .macros .dial label { margin-top:0; font-size:14px; }
+.sbody .keys { position:absolute; left:8px; right:8px; top:34px; justify-content:space-between; }
+.sbody .keys .key { height:26px; font-size:14px; padding:0 8px; } .sbody .keys .seg button { height:24px; font-size:14px; padding:0 8px; }
+.lay { width:22px; height:22px; border:1px solid var(--c); border-radius:2px; color:var(--c); font-size:14px; }
+.lay[aria-pressed=true] { background:var(--c); color:var(--bg); }
+
 /* bar under the mockup: not part of the plugin */
 #bar { display:flex; gap:14px; justify-content:center; padding:10px; color:#a8977c; flex-wrap:wrap; }
 #bar a { color:#e8dfcd; } #bar button { color:#e8dfcd; border:1px solid #6a5248; padding:2px 10px; }

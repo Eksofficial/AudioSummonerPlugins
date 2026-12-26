@@ -1,7 +1,7 @@
 /* Shared mockup behaviour: header, footer, dials, sliders, keys, theme, scaling. No audio. */
 (() => {
 const q = new URLSearchParams(location.search);
-const SCREENS = [['main','Main'],['ties','Ties'],['crypt','Crypt'],['forces','Forces']];   // add a screen here as it is made
+const SCREENS = [['main','Main'],['ties','Ties'],['crypt','Crypt'],['forces','Forces'],['rites','Rites']];   // add a screen here as it is made
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const clamp = v => Math.min(1, Math.max(0, v));
 
@@ -33,7 +33,7 @@ function dial(n) {
   n.innerHTML = `<svg width="${s}" height="${s}"><path d="${ticks}" stroke="var(--tick)"/>
     <path d="${arc(1)}" fill="none" stroke="var(--line)" stroke-width="${big?4:2.5}"/><path class="v" fill="none" stroke="${col}" stroke-width="${big?4:2.5}" stroke-linecap="round"/>
     <circle cx="${c}" cy="${c}" r="${r-(big?9:5)}" fill="var(--raised)" stroke="var(--edge)"/>${big?`<path d="${pent}" fill="none" stroke="${col}" opacity=".25"/>`:''}
-    <line class="p" stroke="var(--fg)" stroke-width="2"/><text x="${c}" y="${c}" text-anchor="middle" dominant-baseline="central" fill="var(--fg)" font-size="${big?34:15}" font-family="${big?"'Fell SC'":"Spectral"}"></text></svg>`
+    <line class="p" stroke="var(--fg)" stroke-width="2"/><text x="${c}" y="${c}" text-anchor="middle" dominant-baseline="central" fill="var(--fg)" font-size="${big?34:s<56?14:15}" font-family="${big?"'Fell SC'":"Spectral"}"></text></svg>`
     + (n.dataset.label ? `<label>${n.dataset.label}</label>` : '');
   const set = (v, first) => {
     n.dataset.now = v; n.querySelector('.v').setAttribute('d', v > .004 ? arc(v) : '');
@@ -73,13 +73,25 @@ function popup(title, sub, extra = '') {
   const win = document.getElementById('win');
   win.insertAdjacentHTML('beforeend', `<div class="scrim" style="top:66px"></div><div class="pop"><div class="abs title"><span class="h" style="font-size:25px">${title}</span> <span class="hint">${sub}</span></div>${extra}
     <a class="abs key sq" style="left:1162px;top:8px;text-decoration:none" href="main.html" aria-label="Close">✕</a>
-    <section class="abs card" id="mods"><div class="tabs"><button role="tab" aria-selected="true">MODULATORS</button><button role="tab" aria-selected="false">MACROS</button><button role="tab" aria-selected="false">KEYBOARD</button></div>
-    <div class="cells">${SOURCES.map(s => `<button style="--c:${fam(s)}" title="Drag onto a dial">${s}</button>`).join('')}</div></section></div>
+    <section class="abs card" id="mods"></section></div>
     <footer><span>${title}: ${sub}.</span><span style="margin-left:auto"></span><button class="key">Undo: change</button><span>v1.10.1</span></footer>`);
+  strip(win.querySelector('#mods'), +(new URLSearchParams(location.search).get('strip') || 0));
   return win.querySelector('.pop');
 }
+/* Modulators | Macros | Keyboard, at the foot of every pop-up and of Spirits. */
+function strip(box, start = 0) {
+  box.innerHTML = '<div class="tabs">' + ['MODULATORS','MACROS','KEYBOARD'].map(n => `<button role="tab">${n}</button>`).join('') + '</div><div class="sbody"></div>';
+  const tb = [...box.querySelectorAll('[role=tab]')], body = box.querySelector('.sbody');
+  const keys = () => { let h = ''; for (let i = 0; i < 43; i++) { h += `<rect x="${i*18}" y="0" width="17" height="52" fill="#e8dfcd"/>`; if (i % 7 === 0) h += `<text x="${i*18+3}" y="49" font-size="11" fill="#1a0e08">C${1+i/7}</text>`; } for (let i = 0; i < 42; i++) if (![2,6].includes(i % 7)) h += `<rect x="${i*18+12}" y="0" width="11" height="32" fill="#120d0f"/>`; return h; };
+  const pages = [
+    () => `<div class="cells">${SOURCES.map(s => `<button style="--c:${fam(s)}" title="Drag onto a dial">${s}</button>`).join('')}</div>`,
+    () => `<div class="flex around macros">${'Creak|Planks|Barn|Hollow|Dry rot|Trunk|Dust|Snap'.split('|').map(n => `<div class="dial" data-label="${n}" data-v="0" data-text="0" data-size="38" data-color="var(--s4)"></div>`).join('')}</div>`,
+    () => `<div class="flex keys"><span class="flex">${['Chord','Arp','Steps','Stutter'].map(n => `<button class="key" aria-pressed="false">${n}</button>`).join('')}</span><svg width="700" height="52" viewBox="0 0 774 52" preserveAspectRatio="none">${keys()}</svg><span style="display:grid;gap:3px">${seg('All,Split,Rotate,Random')}<span class="flex" style="gap:3px">${[1,2,3,4,5,6,7,8].map(n => `<button class="lay" style="--c:var(--s${n})" aria-pressed="true">${n}</button>`).join('')}</span></span></div>`];
+  const open = i => { tb.forEach((b, k) => b.setAttribute('aria-selected', k === i)); body.innerHTML = pages[i](); init(body); };
+  tb.forEach((b, i) => b.onclick = () => open(i)); open(start);
+}
 
-window.Cabal = { dial, slider, init, tabs, dials, seg, popup };
+window.Cabal = { dial, slider, init, tabs, dials, seg, popup, strip };
 
 function chrome(win) {
   const page = document.body.dataset.page;

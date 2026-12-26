@@ -10,6 +10,7 @@ Drawn from the real window of `claude/awesome-keller-x75dpm` (Cabal 1.10.1).
 | `crypt.html` | CRYPT, all ten effects, Toy view. Graph view and the Output tab are stand-ins |
 | `ties.html` | TIES: Circle, Grid, Patterns, Mix pad; a tie's Signal, Response, All; Drive, Envelope, Level, Path (`?tab=n`) |
 | `forces.html` | FORCES: the list and its filters, Grid, Cables, the four row tabs, MIDI, MPE, Voices, Tuning, Quality (`?tab=n`) |
+| `rites.html` | RITES: Flight, Gesture, Chords and arp, Steps 1 and 2, Stutter (`?tab=n`; `?strip=n` picks the foot strip) |
 
 ## Rules for building it
 - Nothing under 14 px (JUCE design units); no text fainter than `muted`. Labels 16 px Fell SC, values Spectral.
