@@ -1,17 +1,17 @@
 {
  "name": "Prism",
- "tagline": "A four-line delay that can also be a crystallizer",
+ "tagline": "Eight echoes that work as one",
  "stats": [
   [
-   "58",
+   "45",
    "presets"
   ],
   [
-   "37",
-   "controls"
+   "8",
+   "echoes"
   ],
   [
-   "2.30.0",
+   "3.0.0",
    "current version"
   ],
   [
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Prism 2.9.0",
+ "caption": "Prism 3.0.0",
  "cover": {
   "motif": "wave",
   "seed": 4
@@ -28,7 +28,7 @@
   {
    "title": "What it is",
    "paras": [
-    "A four-line delay that can also be a crystallizer: Single, Ping Pong, Cascade and Adrift topologies, Fade, Doppler, Shimmer and De-Shimmer modes, reversed grains and a pitch that steps with every repeat, tempo sync, a duck and a freeze, and high pass, low pass, saturation, distortion, bit crush and a smear that work only on the echoes. Every line has its own row of settings (time, feedback, pitch, reverse and the echo effects)"
+    "A delay made of one network of up to eight echoes. Time, Echoes, Pattern, Feedback, Routing, Reverse, Colour and Delay Mode shape them all together; lanes for time, level, pitch, filter and place let you draw each one."
    ]
   },
   {
@@ -37,8 +37,8 @@
     "Copy **Prism.vst3** into C:\\Program Files\\Common Files\\VST3.",
     "Rescan plugins in your DAW.",
     "Put it on a track that has sound playing: it is an effect and needs audio.",
-    "Open the preset menu and try **Ping Pong 1/8**, then move the dials.",
-    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+    "Open the preset menu and try **Stairs Of Fifths** or **Harp Strum**.",
+    "Pick a lane under the glass and drag across the echoes. **EXTRAS** has the room, the duck and the tail."
    ]
   },
   {
@@ -53,439 +53,294 @@
      [
       "Delay Mode",
       "Fade / Doppler / Shimmer / De-Shimmer",
-      "How the delay behaves. Fade: turning Time crossfades to the new time (no pitch bend). Doppler: turning Time glides, so the pitch bends like a tape or a moving source."
+      "How the delay behaves. Fade: a change of time crossfades (no pitch bend). Doppler: it glides, so the pitch bends like tape. Shimmer: every repeat comes back Interval higher. De-Shimmer: Interval lower."
      ],
      [
-      "Topology",
-      "Single / Ping Pong / Cascade / Adrift",
-      "How the lines are joined. Single: every line echoes on its own. Ping Pong: the repeats jump between left and right."
+      "Routing",
+      "Parallel / Ping Pong / Cascade / Adrift",
+      "How the echoes are joined. Parallel: all of them read one tape, and the whole pattern repeats. Ping Pong: each repeat of the pattern swaps sides. Cascade: each echo feeds the next, so pitch and reverse add up along the way. Adrift: Cascade that also crosses sides and slowly wanders."
      ],
      [
       "Tempo Sync",
       "on / off",
-      "The time follows the song's tempo (each line's Time dial sets a note length)."
-     ],
-     [
-      "Lines",
-      "1–4",
-      "How many delay lines run, 1 to 4. With one line it is a plain delay; more lines make a pattern of echoes."
-     ],
-     [
-      "Grain",
-      "20–500 ms",
-      "The length of the reversed grains. Short is glassy and rippling, long is a clear reversed phrase."
-     ],
-     [
-      "Spread",
-      "0–100 %",
-      "How far the lines are placed to the left and right of the centre."
-     ],
-     [
-      "Wobble",
-      "0–100 %",
-      "A slow random waver in the delay time (a worn tape or a spring): it also hides the grain of the pitch shift."
-     ],
-     [
-      "Duck",
-      "0–100 %",
-      "The repeats stay low while the sound is playing and swell up in the gaps. Good for dialogue."
-     ],
-     [
-      "Freeze",
-      "on / off",
-      "Holds what is going round in the loop as a pad: nothing new goes in, nothing dies away."
-     ],
-     [
-      "Mix",
-      "0–100 %",
-      "The dry sound is full up to 50 %; above that it fades out. The repeats are full at 50 % and above."
-     ],
-     [
-      "Output",
-      "-24–12 dB",
-      "Output level."
-     ],
-     [
-      "Ceiling",
-      "-12–0 dB",
-      "Maximum output level (look-ahead limiter)."
+      "The time follows the song's tempo."
      ],
      [
       "Time",
-      "10–2000 ms",
-      "The time of this line, in milliseconds. While Tempo Sync is on this dial sets the note length instead."
+      "10 to 2000 ms",
+      "The length of the pattern: the last echo lands here, and the pattern repeats from here. While Tempo Sync is on, the Note sets it."
      ],
      [
       "Note",
       "1/16 / 1/8T / 1/8 / 1/8. / 1/4T / 1/4 / 1/4. / 1/2 / 1 Bar",
-      "Only used with Tempo Sync on: the length of one repeat (T is a triplet, a dot makes it half as long again)."
+      "Used with Tempo Sync: the length of the pattern (T is a triplet, a dot makes it half as long again). A note longer than 4.3 seconds is halved."
+     ],
+     [
+      "Echoes",
+      "1 to 8 ",
+      "How many echoes make the pattern, 1 to 8. With one it is a plain delay."
+     ],
+     [
+      "Pattern",
+      "0 to 100 %",
+      "How the echoes are spaced: 0 is a tight strum, 50 an even rhythm, 100 an uneven one."
      ],
      [
       "Feedback",
-      "0–100 %",
-      "How much of each repeat goes round again. 100 never dies away (the loop is soft-limited, so it will not run away)."
-     ],
-     [
-      "Pitch",
-      "-24–24 st",
-      "How far the pitch steps with every repeat, in semitones: +12 shimmers up an octave each time, -12 sinks. In Shimmer and De-Shimmer, 0 means an octave."
+      "0 to 100 %",
+      "How much comes round again. At 100 it never dies away (it is soft-limited, so it will not run away)."
      ],
      [
       "Reverse",
-      "0–100 %",
-      "How much of the delay is played backwards, in grains. 100 reverses every line; in between the lines are reversed one after another (with four lines, 25 reverses the first line only). Reversed grains reverse again on the way round, so the repeats alternate."
+      "0 to 100 %",
+      "Turns the echoes backwards one after another: 100 reverses all of them."
      ],
      [
-      "High Pass",
-      "20–4000 Hz",
-      "Effects on the echoes only (not the dry sound), applied again on every repeat: a high-pass filter. Everything below this goes thin."
+      "Interval",
+      "1 to 12 st",
+      "The step of Shimmer (up) and De-Shimmer (down), in semitones. 12 is an octave, 7 a fifth."
      ],
      [
-      "Low Pass",
-      "200–20000 Hz",
-      "A low-pass filter on the echoes, applied again on every repeat, so they get darker as they go. 20000 is open."
+      "Colour",
+      "Dark / Thin / Crush / Warm / Fold / Distort / Stone / Metal / Wood / Ice",
+      "One effect inside the loop, so it bites deeper on every repeat: Dark, Thin, Crush, Warm, Fold, Distort, or the ring of Stone, Metal, Wood or Ice."
      ],
      [
-      "Saturation",
-      "0–100 %",
-      "Soft saturation of the echoes: they warm up and compress, a little more on every repeat."
+      "Depth",
+      "0 to 100 %",
+      "How much of the Colour."
      ],
      [
-      "Distortion",
-      "0–100 %",
-      "Hard distortion of the echoes: harsh and loud, clipping on every pass."
+      "Grain",
+      "20 to 500 ms",
+      "The length of the reversed grains. Short is glassy, long is a clear reversed phrase."
      ],
      [
-      "Bit Depth",
-      "1–16 bit",
-      "Bit crush on the echoes: 16 is clean, lower grits them up, 1 is a square wave."
+      "Width",
+      "0 to 100 %",
+      "How far apart the echoes sit. 0 puts them all in the middle."
      ],
      [
-      "Crush Rate",
-      "1–40 x",
-      "Sample-rate crush on the echoes: 1 is clean, higher holds each sample longer for aliasing and a metallic fizz."
-     ],
-     [
-      "Smear",
-      "0–100 %",
-      "Smears each echo with two all-pass filters: every repeat comes back a little more blurred than the last, so the echoes melt into a wash. 0 keeps them sharp."
-     ],
-     [
-      "Time 2–4",
-      "10–2000 ms",
-      "The time of this line, in milliseconds. While Tempo Sync is on this dial sets the note length instead."
-     ],
-     [
-      "Note 2–4",
-      "1/16 / 1/8T / 1/8 / 1/8. / 1/4T / 1/4 / 1/4. / 1/2 / 1 Bar",
-      "Only used with Tempo Sync on: the length of one repeat (T is a triplet, a dot makes it half as long again)."
-     ],
-     [
-      "Feedback 2–4",
-      "0–100 %",
-      "How much of each repeat goes round again. 100 never dies away (the loop is soft-limited, so it will not run away)."
-     ],
-     [
-      "Pitch 2–4",
-      "-24–24 st",
-      "How far the pitch steps with every repeat, in semitones: +12 shimmers up an octave each time, -12 sinks. In Shimmer and De-Shimmer, 0 means an octave."
-     ],
-     [
-      "Reverse 2–4",
-      "0–100 %",
-      "How much of the delay is played backwards, in grains. 100 reverses every line; in between the lines are reversed one after another (with four lines, 25 reverses the first line only). Reversed grains reverse again on the way round, so the repeats alternate."
-     ],
-     [
-      "High Pass 2–4",
-      "20–4000 Hz",
-      "Effects on the echoes only (not the dry sound), applied again on every repeat: a high-pass filter. Everything below this goes thin."
-     ],
-     [
-      "Low Pass 2–4",
-      "200–20000 Hz",
-      "A low-pass filter on the echoes, applied again on every repeat, so they get darker as they go. 20000 is open."
-     ],
-     [
-      "Saturation 2–4",
-      "0–100 %",
-      "Soft saturation of the echoes: they warm up and compress, a little more on every repeat."
-     ],
-     [
-      "Distortion 2–4",
-      "0–100 %",
-      "Hard distortion of the echoes: harsh and loud, clipping on every pass."
-     ],
-     [
-      "Bit Depth 2–4",
-      "1–16 bit",
-      "Bit crush on the echoes: 16 is clean, lower grits them up, 1 is a square wave."
-     ],
-     [
-      "Crush Rate 2–4",
-      "1–40 x",
-      "Sample-rate crush on the echoes: 1 is clean, higher holds each sample longer for aliasing and a metallic fizz."
-     ],
-     [
-      "Smear 2–4",
-      "0–100 %",
-      "Smears each echo with two all-pass filters: every repeat comes back a little more blurred than the last, so the echoes melt into a wash. 0 keeps them sharp."
-     ],
-     [
-      "Echo Path",
-      "Fixed / Circle / Bounce / Random",
-      "The path of the repeats round a surround room: Fixed keeps each line where it is; Circle moves each repeat on by Step degrees, so an echo travels round you; Bounce swings the lines from side to side; Random puts each repeat somewhere new. On a stereo track it moves the pan."
-     ],
-     [
-      "Step",
-      "0–360 deg",
-      "How far each repeat moves on, in degrees (Circle) or how far the lines swing (Bounce)."
-     ],
-     [
-      "Radius",
-      "0–100 %",
-      "How far from the middle of the room the echoes sit. 0 spreads them over every speaker."
-     ],
-     [
-      "Rear Level",
-      "-24–6 dB",
-      "The level of the rear speakers (on 5.1 and 7.1)."
-     ],
-     [
-      "Line 1–4 Angle",
-      "-180–180 deg",
-      "Where this line sits in the room: 0 is in front, positive to the right, 180 behind. On a stereo track it sets the pan."
-     ],
-     [
-      "Line 1–4 Level",
-      "-24–6 dB",
-      "This line's own level."
-     ],
-     [
-      "Line 1–4 Flip",
-      "on / off",
-      "Flips the polarity of this line (a line against another can cancel or thicken a sound)."
-     ],
-     [
-      "Swing",
-      "0–100 %",
-      "Delays every second line, for a shuffle in time. In Ping Pong it delays the left echoes and brings the right ones forward, so one line swings too."
-     ],
-     [
-      "Humanize",
-      "0–100 %",
-      "Lets each line's time wander a little at random, so the repeats are not machine-exact."
-     ],
-     [
-      "Duck Attack",
-      "1–500 ms",
-      "How fast the echoes duck when the sound plays."
-     ],
-     [
-      "Duck Release",
-      "5–2000 ms",
-      "How fast the echoes come back after the sound that ducked them."
-     ],
-     [
-      "When the Song Stops",
-      "Ring Out / Cut / Fade",
-      "What happens to the echoes when the song stops: Ring Out leaves them; Cut stops them at once; Fade turns them down over the Tail Fade time. (Only hosts that tell the plugin the transport has stopped; on a live input use Ring Out.)"
-     ],
-     [
-      "Tail Fade",
-      "0.1–10 s",
-      "How long Fade takes to turn the echoes down when the song stops."
-     ],
-     [
-      "Freeze Length",
-      "0–16 bars",
-      "With Freeze on, lets go after this many bars (0 holds until you turn Freeze off)."
-     ],
-     [
-      "Wobble Shape",
-      "Sine / Triangle / Random",
-      "The wave of the Wobble: sine, triangle, or a smooth random."
+      "Wobble",
+      "0 to 100 %",
+      "A slow waver in the delay time, like a worn tape."
      ],
      [
       "Wobble Rate",
-      "0.25–4 x",
-      "How fast the Wobble moves, as a multiple of its usual speed."
+      "0.25 to 4 x",
+      "How fast the Wobble moves."
      ],
      [
       "Glide",
-      "0.1–5 s",
-      "In Doppler mode, how long a change of Time takes to glide."
+      "0.1 to 5 s",
+      "In Doppler mode, how long a change of time takes to glide."
+     ],
+     [
+      "Humanize",
+      "0 to 100 %",
+      "Lets each echo's time wander a little, so the pattern is not machine-exact."
+     ],
+     [
+      "Duck",
+      "0 to 100 %",
+      "The echoes stay low while the sound plays and swell up in the gaps."
+     ],
+     [
+      "Duck Attack",
+      "1 to 500 ms",
+      "How fast the echoes duck."
+     ],
+     [
+      "Duck Release",
+      "5 to 2000 ms",
+      "How fast the echoes come back."
      ],
      [
       "Duck Listens To",
       "Whole Sound / Lows Only / Middle Only / Highs Only",
-      "What the duck listens to (an internal sidechain on the input): the whole sound, only the lows (a kick), the middle (a voice) or only the highs (s sounds, hats). The echoes stay full range; only what ducks them changes."
+      "What the duck listens to in the incoming sound: all of it, only the lows, the middle or the highs."
      ],
      [
       "Duck Sensitivity",
-      "-18–18 dB",
-      "How easily the duck is triggered: up makes quiet sound duck the echoes, down needs a louder sound. Moves the whole range of the Duck amount."
+      "-18 to 18 dB",
+      "How easily the duck is set off."
      ],
      [
-      "Between",
-      "0–100 %",
-      "Moves the echoes from place table A (the Line angles, levels and Distance on page 2) to table B (the B dials on page 3). A game can drive this one value, and the echoes slide round the room."
+      "Freeze",
+      "on / off",
+      "Beat repeat: nothing new goes in, and the last pattern's length of echoes goes round. Change Time while it holds to repeat a shorter or longer piece."
      ],
      [
-      "B Line 1–4 Angle",
-      "-180–180 deg",
-      "Table B: where this line sits in the room (0 is in front, 90 right, 180 behind)."
+      "Freeze Length",
+      "0 to 16 bars",
+      "Lets go of Freeze after this many bars (0 holds until you turn it off)."
      ],
      [
-      "B Line 1–4 Level",
-      "-24–6 dB",
-      "Table B: the level of this line."
+      "Purge",
+      "on / off",
+      "Empties the delay at once."
      ],
      [
-      "B Radius",
-      "0–100 %",
-      "Table B: how far away the echoes sound."
+      "When the Song Stops",
+      "Ring Out / Cut / Fade",
+      "What the echoes do when the song stops: ring out, cut, or fade."
      ],
      [
-      "Room Size",
-      "0–100 %",
-      "The size of the room the echoes live in: down shortens every line's time (a small room, close echoes), up lengthens it. 50 leaves the Times as set."
+      "Tail Fade",
+      "0.1 to 10 s",
+      "How long Fade takes."
      ],
      [
-      "Magic Trail",
-      "0–100 %",
-      "A magic trail: the highs of the sound ring a set of high, glassy notes of the chosen scale that circle round the room and go into the delay lines, so every echo carries them and they die away with the Feedback."
+      "Mix",
+      "0 to 100 %",
+      "The dry sound is full up to 50 %, the echoes are full from 50 %."
      ],
      [
-      "Trail Length",
-      "0.2–8 s",
-      "How long the trail rings."
+      "Output",
+      "-24 to 12 dB",
+      "Output level."
      ],
      [
-      "Trail Pitch",
-      "-12–12 st",
-      "Moves every note of the trail up or down in semitones."
+      "Ceiling",
+      "-12 to 0 dB",
+      "Maximum output level (look-ahead limiter)."
      ],
      [
-      "Trail Scale",
-      "Pentatonic / Major / Minor / Whole Tone / Bells",
-      "The notes the trail rings: a pentatonic scale, major, minor, whole tone or an inharmonic bell set."
+      "Echo Path",
+      "Fixed / Circle / Bounce / Random",
+      "The echoes' path round the room: Fixed, Circle (turns on by Step every pattern), Bounce (swings) or Random (a new place every pattern)."
      ],
      [
-      "Trail Spin",
-      "-180–180 deg/s",
-      "How fast the trail's notes circle the listener, in degrees a second (negative goes the other way)."
+      "Step",
+      "0 to 360 deg",
+      "How far the Echo Path moves them, in degrees."
      ],
      [
-      "Line 1–4 Radius",
-      "0–100 %",
-      "How far from the middle of the room this line sits, as a share of Distance: 100 puts it at the speakers, less pulls it in and spreads it over more of them. Drag its dot on the room screen to set it with the angle."
+      "Radius",
+      "0 to 100 %",
+      "How far from the middle of the room the echoes sit. 0 spreads them over every speaker."
      ],
      [
-      "Occlusion",
-      "0–100 %",
-      "A wall between the source and the speakers on one side, as in Vane: how much it blocks. The speakers behind the wall go dull and quieter, echoes and all. A game can drive this one value as a door shuts or a wall comes between."
-     ],
-     [
-      "Wall Side",
-      "-180–180 deg",
-      "Which side the wall is on, as an angle from the front (0 front, 90 right, 180 behind, -90 left). The speakers round this angle are the ones it covers."
-     ],
-     [
-      "Wall Width",
-      "30–360 deg",
-      "How much of the room the wall covers, in degrees round the listener (360: every speaker, a closed door)."
-     ],
-     [
-      "Leak",
-      "0–100 %",
-      "How much of the sound still gets through the wall unmuffled (a thin wall, a crack under the door)."
+      "Rear Level",
+      "-24 to 6 dB",
+      "The level of the rear speakers (5.1 and 7.1)."
      ],
      [
       "Distance",
-      "0–100 %",
-      "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second."
+      "0 to 100 %",
+      "How far the sound is from the listener, the same on every console: 0 is untouched, 100 is 32 m."
+     ],
+     [
+      "Time lane",
+      "one value for each echo",
+      "This echo earlier or later than its place in the pattern, up to half a step either way."
+     ],
+     [
+      "Level lane",
+      "one value for each echo",
+      "How loud this echo is."
+     ],
+     [
+      "Pitch lane",
+      "one value for each echo",
+      "This echo's pitch in semitones. In Cascade and Adrift each echo feeds the next, so the steps add up."
+     ],
+     [
+      "Filter lane",
+      "one value for each echo",
+      "This echo's filter: below 0 darker (low-pass), above 0 thinner (high-pass)."
+     ],
+     [
+      "Place lane",
+      "one value for each echo",
+      "Where this echo sits: 0 is in front, 90 to the right, 180 behind. Width scales it."
      ]
     ]
    }
   },
   {
-   "title": "New in 2.30.0",
+   "title": "New in 3.0.0",
    "bullets": [
-    "A **GAME page**: two place tables with **Between** moving the echoes from one to the other, **Room Size**, and a **Magic Trail** of ringing notes circling the listener. The duck can listen to a band of the input. All off is the old sound.",
-    "A place table's angles now sound as drawn, and the **Magic Trail** goes into the delay lines. Echoes no longer go dull when Time falls between samples, and a line you switch off fades out and rings out.",
-    "A new window, the same sound: a glass screen with the delay lines as points you drag (time across, pitch up and down), the path through them, the echoes as hills along the floor and a live cursor, with cards for the groove, the duck and freeze and the place tables. The window is drawn on rendered 3D plates in both skins. The Distance track link is gone: each Prism keeps its own Distance.",
-    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+    "Rebuilt: one network of up to **eight echoes** in place of four separate lines.",
+    "**Draw the echoes** in five lanes; shapes and a dice to start from.",
+    "A **new pitch shifter** that stays on pitch, ten colours inside the loop, and Freeze as a beat repeat.",
+    "Projects made with 2.x do not sound the same, and the factory presets are new."
    ]
   },
   {
-   "title": "Presets and version 2.30.0",
+   "title": "Presets and version 3.0.0",
    "paras": [
-    "**58 presets** ship with Prism 2.30.0."
+    "**45 presets** ship with Prism 3.0.0."
    ],
    "bullets": [
-    "Clean Echo",
+    "Init",
+    "Plain Echo",
     "Ping Pong 1/8",
-    "Tape Slap",
+    "Four On The Floor",
     "Dotted Dream",
-    "Crystallizer",
-    "Crystal Fifths",
-    "Crystal Fall",
-    "Shimmer",
-    "Abyss",
-    "Reverse Echo",
-    "Freeze-Ready Pad",
-    "Rising Spiral",
+    "Stairs Of Fifths",
+    "Octave Ladder",
+    "Shimmer Wash",
+    "Fifth Shimmer",
+    "Sinking Bells",
+    "Backwards Choir",
+    "Every Other Backwards",
+    "Tape Slap",
+    "Worn Tape",
+    "Harp Strum",
+    "Minor Arpeggio",
+    "Fading Away",
+    "Swell Into It",
+    "Polyrhythm Plucks",
+    "Adrift At Night",
+    "Vocal Throw",
+    "Dialogue Slap Room",
+    "Doubler",
+    "Ducked Quarter",
+    "Kick Ducked",
+    "Keyed By The Voice",
+    "Radio Ping",
+    "Trailer Boom",
+    "Cut With The Song",
+    "Fade With The Song",
+    "Two Bar Repeat",
+    "Canyon",
+    "Stone Well",
+    "Iron Corridor",
+    "Hollow Log",
+    "Ice Cave Drips",
+    "Spell Cast",
     "Falling Spiral",
-    "Dialogue Bloom",
-    "Whisper Ghost",
-    "Glass Rain",
-    "Long Cathedral",
-    "Octave Cascade",
-    "Cascade Staircase",
-    "Adrift Stars",
-    "Four Lines Reverse",
-    "Lo-Fi Tape",
-    "Broken Radio",
-    "Warm Saturated Echo",
-    "Echoes Round the Room",
-    "Bouncing Walls",
-    "Wandering Echoes",
-    "Rear Wash",
-    "Swung Eighths",
-    "Human Slap",
-    "Flipped Phase Lines",
-    "Ducked Echo",
-    "Fade Out Tail",
-    "Freeze Two Bars",
-    "Triangle Wobble Tape",
-    "Angled Lines",
-    "Kick Ducked Delay",
-    "Voice Keyed Echo",
-    "Sibilance Dodge",
-    "Magic Trail Sparkle"
+    "Around Your Head",
+    "Behind You",
+    "Broken Transmission",
+    "Folded Sonar",
+    "Ghost In The Vents",
+    "Footsteps Down A Hall",
+    "Robot Stutter"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Prism is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.30.0."
+    "Prism is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 3.0.0."
    ]
   }
  ],
  "readme": {
-  "intro": "A four-line delay that can also be a crystallizer: Single, Ping Pong, Cascade and Adrift topologies, Fade, Doppler, Shimmer and De-Shimmer modes, reversed grains and a pitch that steps with every repeat, tempo sync, a duck and a freeze, and high pass, low pass, saturation, distortion, bit crush and a smear that work only on the echoes. Every line has its own row of settings (time, feedback, pitch, reverse and the echo effects)",
+  "intro": "A delay made of one network of up to eight echoes. Time, Echoes, Pattern, Feedback, Routing, Reverse, Colour and Delay Mode shape them all together; lanes for time, level, pitch, filter and place let you draw each one.",
   "install": [
    "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
    "Rescan plugins in your DAW."
   ],
   "quickstart": [
    "Put it on a track with sound.",
-   "Try the preset Ping Pong 1/8.",
-   "Open the gear for more settings."
+   "Try the preset Stairs Of Fifths.",
+   "Drag across the echoes in a lane."
   ],
   "notes": [
    "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
-   "Version 2.9.0."
+   "Version 3.0.0."
   ]
  }
 }

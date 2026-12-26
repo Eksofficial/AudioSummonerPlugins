@@ -90,7 +90,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.5.1 |
 | | | Reach | 1.5.1 |
 | | | Delve (retired) | 1.4.0 |
-| | | Prism | 2.32.0 |
+| | | Prism | 3.0.0 |
 | | | Vane | 1.26.1 |
 | | | Chantry | 1.31.0 |
 | | | Chisel | 1.28.0 |
@@ -141,6 +141,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Prism 3.0.0 (2026-12-26): one network of eight echoes
+- **A new delay under the same name.** The four lines with twelve controls each are gone. Time, Echoes (1 to 8), Pattern, Feedback, Routing, Reverse, Colour and Delay Mode shape all the echoes together; five lanes (Time, Level, Pitch, Filter, Place) are drawn across them.
+- Routing: Parallel, Ping Pong, Cascade (each echo feeds the next, so pitch steps add up) and Adrift. Colour is one effect inside the loop: Dark, Thin, Crush, Warm, Fold, Distort, Stone, Metal, Wood or Ice.
+- **A new pitch shifter** that splices where the waveform lines up: on test tones it lands on the asked pitch (the old one was about 26 cents off).
+- Freeze is now a beat repeat whose length follows Time; Purge empties the delay.
+- Gone: Magic Trail, the second place table and Between, the occlusion wall, Room Size, Swing, the GAME page and the per-line rows.
+- **Old projects and user presets do not sound the same** (MAJOR). 45 new factory presets replace the old 58. New window, with the 3D plates rendered again.
 
 ### Deadfall 0.10.1, Palisade 0.5.1 (2026-12-25): no click on quick repeats
 - Hitting something that still rings no longer makes the sound jump in one sample. Deadfall with "Catch it first" (or a fall) and every Palisade stake now fade out only what the new hit takes away.
