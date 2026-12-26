@@ -45,12 +45,12 @@ add("Drift", "Candle Draught", "Small uneven flickers of pitch, tone and level",
     ["rnd1>l{n}_fine=3 both", "rnd1>l{n}_tone=10 both", "rnd2>l{n}_level=-6"],
     merge(rnd(1, 0.6, smooth=100, stepped=0), rnd(2, 1.7, smooth=80, stepped=0, seed=311)))
 add("Drift", "Slow Orbit", "The layers circle the listener while their insides turn over",
-    ["lfo1>l{n}s_az=35 both", "lfo2>l{n}_move=14 both"], merge(lfo(1, 0.08, shape="tri", voice=0), lfo(2, 0.13, voice=0)))
+    ["lfo1>l{n}s_az=70 both", "lfo2>l{n}_move=28 both"], merge(lfo(1, 0.08, shape="tri", voice=0), lfo(2, 0.13, voice=0)))
 add("Drift", "Moon Phases", "An eight bar sweep that rings a little as it closes",
     ["lfo1>f1_cutoff=-48", "lfo1>f1_reso=28", "lfo2>l{n}_width=40 both"],
     merge(lfo(1, sync="8 bars", mode=1), lfo(2, sync="4 bars")), filt=True)
 add("Drift", "Moss Growth", "A held note slowly thickens, brightens and spreads",
-    ["env2>l{n}_tone=35", "env2>l{n}_detune=25", "env2>l{n}_width=30"], env(2, 6, 1, 100, r=2, curve=-20))
+    ["env2>l{n}_tone=55", "env2>l{n}_detune=40", "env2>l{n}_width=45", "env2>l{n}_drive=30"], env(2, 3.5, 1, 100, r=2, curve=0))
 add("Drift", "Living Vines", "The Plant moves four things at its own pace",
     ["plant1>l{n}_tone=28", "plant2>f1_cutoff=-28", "plant3>l{n}_pan=30 both", "plant4>l{n}_fine=4 both"],
     {"g_plantrate": 1, "g_plantsense": 65, "g_plantsmooth": 55, "g_plantseed": 7}, filt=True)
@@ -84,7 +84,7 @@ add("Touch", "Across the Hall", "Low keys sit left and dull, high keys right and
 add("Touch", "Slide and Lean", "MPE slide turns the engine, pressure makes the filter ring",
     ["slide>l{n}_move=45", "press>f1_reso=40", "press>f1_cutoff=-35"], filt=True)
 add("Touch", "Strike Hard", "The harder the hit, the bigger the burst of tone and drive",
-    ["env2>l{n}_tone=50 via=vel", "env2>l{n}_drive=30 via=vel"], env(2, 0.001, 0.5, 0, curve=50))
+    ["env2>l{n}_tone=75 via=vel", "env2>l{n}_drive=70 via=vel", "env2>l{n}_level=24 via=vel"], env(2, 0.001, 0.9, 0, curve=20))
 
 # ---- Shape: envelopes
 add("Shape", "Slow Bloom", "Starts closed and narrow, opens over a second and a half",
@@ -99,7 +99,7 @@ add("Shape", "Swell and Sigh", "Rises, turns away as it settles, sighs out on re
     ["env2>l{n}_tone=35", "env2>l{n}s_az=25", "env3>l{n}_level=-10"],
     merge(env(2, 1.2, 2.5, 35, r=2), env(3, 1.6, 3, 0, r=1.5, curve=-30)))
 add("Shape", "Second Strike", "A second hit of tone a third of a second after the first",
-    ["env2>l{n}_tone=50", "env2>l{n}_level=12"], env(2, 0.004, 0.35, 0, delay=0.35, curve=40))
+    ["env2>l{n}_tone=80", "env2>l{n}_level=45", "env2>l{n}_drive=55"], env(2, 0.004, 0.6, 0, delay=0.35, curve=10))
 add("Shape", "Circling Summons", "An envelope that goes round again, one turn a beat",
     ["env2>l{n}_tone=38", "env2>f1_cutoff=-30"], env(2, 0.5, 0.5, 0, loop=1, sync=1, curve=10), filt=True)
 
@@ -112,7 +112,7 @@ add("Chaos", "Poltergeist", "Something throws the sound about at a changing spee
     ["rnd1>lfo1_rate=30 both", "lfo1>l{n}_pan=55 both", "lfo1>l{n}_level=-12"],
     merge(rnd(1, 2.3, smooth=30, seed=77), lfo(1, 3.5, shape="tri")))
 add("Chaos", "Swarm", "Two vibratos that never agree, with a wandering angle",
-    ["lfo1>l{n}_fine=5 both", "lfo2>l{n}_move=10 both", "rnd1>l{n}s_az=25 both"],
+    ["lfo1>l{n}_fine=9 both", "lfo2>l{n}_move=22 both", "rnd1>l{n}s_az=50 both"],
     merge(lfo(1, 5.3), lfo(2, 6.9, shape="tri"), rnd(1, 3, smooth=100, stepped=0, seed=404)))
 
 def num(x): return f"{x:.6g}"

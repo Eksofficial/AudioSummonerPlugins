@@ -112,7 +112,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.19.0 |
+| | | Cabal | 1.20.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -142,7 +142,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
-### Cabal 1.20.0 (2026-12-26): more from all ten effects
+### Cabal 1.21.0 (2026-12-26): more from all ten effects
 
 - **EQ:** each band can move with the level of its own part of the sound (the More sheet: Range, and At for where it starts).
 - **Delay:** Reverse and a Tone filter for each line. **Drive:** extra drive for lows, mids and highs.
@@ -150,6 +150,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Afterimage:** Noise keeps breath and attacks. **Reverb:** Freeze, Shimmer and Ducking. **Tape stop:** Spin back.
 - **Grain:** any pitch, feedback and sync to the tempo.
 - All of them are off or at zero unless you turn them, and then the effects sound as before.
+
+### Cabal 1.20.0 (2026-12-26): a modulation amount, and Forces tidied
+
+- **Modulation amount:** 0 to 200 % in the Forces title bar, a host parameter (`mod_amount`) on every row a modulation preset owns. Macro, gesture and flight rows are not touched.
+- **Presets retuned:** five that barely changed the sound are stronger (Second Strike, Strike Hard, Moss Growth, Slow Orbit, Swarm).
+- **Your own presets:** rename and delete them (to the computer's bin), and saving over one asks first. A built-in preset's name is refused.
+- **Forces:** rows no longer repeat the source name under its heading, the amount slider is twice as long and easier to see, and the strip shows the modulators in use on one line with the rest behind More.
+- **Fix:** the Shapes button covered the LFO's rate.
 
 ### Cabal 1.19.0 (2026-12-26): the One Screen layout is back on Main
 - The Workshop's Main shows all eight layers on one timeline with their tiles under it; Epic, Bass, the chosen layer, Effects and Macros side by side; Takes and Deliver along the bottom.

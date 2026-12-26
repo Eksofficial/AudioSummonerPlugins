@@ -136,7 +136,10 @@ public:
     static juce::File modPresetFolder();                            // Documents/Cabal/Module Presets/Modulation
     static juce::Array<juce::File> modPresetFiles();
     void applyModPreset (int index);                                // -1: none; the factory's, then the files; one step of undo
-    bool saveModPreset (const juce::String& name);
+    bool saveModPreset (const juce::String& name);                  // over one of the same name, if there is one: the window asks first
+    static juce::File modPresetFile (const juce::String& name);     // where one of this name is kept; none if the name cannot be a file's
+    static bool renameModPreset (const juce::File&, const juce::String& name);   // false if the name is another's
+    static bool deleteModPreset (const juce::File&);                // to the computer's bin
     void applySound (const cnc::vary::Sound&);  // one step of undo; what belongs to the session stays
     void applySwell (const cnc::vary::Sound&, cnc::Store::Rec, cnc::Store::Block);   // the same, with the swell's recording
     bool presetSound (int index, cnc::vary::Sound&, bool& waiting, int use = 0);      // a preset without loading it; waiting: its recordings are still being read, ask again with the same Sound and waiting as it was

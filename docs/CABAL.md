@@ -142,7 +142,7 @@ A zero is always the plain, useful default. (Relic odd and even: 0 means 100 %, 
 
 A history is 256 points over 4 s, newest last; a spectrum 256 log steps, 20 Hz to 20 kHz, -90..0 dB as 0..1. Curves come from the engine's own `driveCurve`, `compOut`, `eqResponse`, `eqSlope`, `reverbDecay`.
 
-### The effects' later dials (1.20.0)
+### The effects' later dials (1.21.0)
 
 Host parameters kept after every older id (`pFxMore`, `fxM (f, d)`, counts in `kFxMore`), so older ids and order are unchanged. All are 0 or off by default, and then each effect's output is what it was.
 

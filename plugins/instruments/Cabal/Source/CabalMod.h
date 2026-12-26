@@ -44,6 +44,8 @@ namespace cnc
         }
         inline float sine (double ph) { float x = (float) (ph - std::floor (ph + 0.5)); x = x > 0.25f ? 0.5f - x : x < -0.25f ? -0.5f - x : x; const float z = x * x; return x * (6.28318531f + z * (-41.3417023f + z * (81.6052492f + z * (-76.7058597f + z * 42.0586940f)))); }
         inline bool twoSided (int s, const State& st) { return s == mKey || s == mFlyAngle || (s >= mLfo1 && s < mSeq1) || (s >= mSeq1 && s < mLayer1 && st.get (seqS (s - mSeq1, qBoth)) > 0.5f); }
+        // Modulation amount reaches the rows a modulation preset owns: not those of the macro knobs, the gesture and the flight
+        inline bool scaled (const Row& r) { return ! (r.source >= mMacro1 && r.source <= mFlyCloseness); }
         inline bool rowLives (const Row& r, const State& st)   // does the target exist with the engine that is loaded?
         {
             if (! (r.source > 0 && r.source < kSources && r.dest >= 0 && r.dest < kNumControls && routable (r.dest))) return false;
@@ -369,7 +371,7 @@ namespace cnc
             {
                 const int r = m.rows[i]; const Row& w = state.row[(size_t) r]; const float t = shape (w, state); float& y = rowY[r];
                 if (md::smoothsTogether (w)) { if (steers) m.sharedTo[r] = t; y = m.sharedY[r]; } else y = md::glide (y, t, w, (float) dt);
-                rowOut[r] = y * value (pRows + r) * 0.01f; sum[slot[w.dest]] += rowOut[r];
+                rowOut[r] = y * value (pRows + r) * 0.01f * (md::scaled (w) ? value (pModAmount) * 0.01f : 1.0f); sum[slot[w.dest]] += rowOut[r];
             }
             for (int i = 0; i < numSlots; ++i)
             {

@@ -5,6 +5,7 @@
 // apply() loads one; capture() writes the current modulation as the same four strings, for the player's own.
 #include "CabalModPresetData.h"
 #include "CabalStateText.h"
+#include "CabalMod.h"
 #include <string>
 #include <vector>
 
@@ -30,12 +31,13 @@ namespace cnc::modpresets
             for (int n = 0; n < 6; ++n) { o.push_back (lfoP (n, oRate)); o.push_back (lfoP (n, oDepth)); for (int s = 0; s < kLfoS; ++s) o.push_back (lfoS (n, s)); }
             for (int n = 0; n < 2; ++n) { for (int s = 0; s < kRndS; ++s) o.push_back (rndS (n, s)); for (int s = 0; s < kSeqS; ++s) o.push_back (seqS (n, s)); }
             for (int g : { (int) uPlantRate, (int) uPlantSense, (int) uPlantSmooth, (int) uPlantSeed }) o.push_back (glob (g));
+            o.push_back (pModAmount);
             return o;
         }();
         return v;
     }
     // a row the preset must not take away: it belongs to a macro knob, the gesture or the flight
-    inline bool keeps (const Row& r) { return r.used() && r.source >= mMacro1 && r.source <= mFlyCloseness; }
+    inline bool keeps (const Row& r) { return r.used() && ! md::scaled (r); }
 
     struct Result { int rows = 0, dropped = 0, unknown = 0; };          // dropped: the matrix was full. unknown: a name this build does not know
 

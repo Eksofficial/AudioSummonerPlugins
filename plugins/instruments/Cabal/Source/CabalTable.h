@@ -93,6 +93,7 @@ namespace cnc
             for (int k = 1; k <= kTies; ++k) { const auto i = "t" + n2 (k) + "_"; const auto N = "Tie " + n (k) + " "; b (i + "on", N + "On", false); c (i + "amount", N + "Amount", -100, 100, 50, "%"); c (i + "tone", N + "Tone", 100, 18000, 18000, "Hz", 0, 1400); c (i + "dial3", N + "Dial 3", 0, 1, 0.5f, "", 3); }
             for (int r = 1; r <= kRows; ++r) c ("m" + n2 (r) + "_amount", "Matrix " + n (r) + " amount", -100, 100, 0, "%");
             c ("f1_spread", "Filter 1 Spread", 0, 100, 0, "%"); c ("f2_spread", "Filter 2 Spread", 0, 100, 0, "%");      // added after the matrix, so the older ids keep their places
+            c ("mod_amount", "Modulation amount", 0, 200, 100, "%");
 #if CABAL_FX
             c ("in_level", "Input Level", -60, 12, 0, "dB", 1, -8); c ("in_pan", "Input Pan", -100, 100, 0, "%"); c ("in_filter", "Input to filters", 0, 100, 0, "%"); b ("in_mute", "Input Mute", false); b ("in_solo", "Input Solo", false);
             b ("in_trig", "Input strikes notes", false); c ("in_thresh", "Trigger threshold", -60, 0, -24, "dB", 1); c ("in_hold", "Trigger hold", 5, 4000, 120, "ms", 0, 250); c ("in_mix", "Mix", 0, 100, 100, "%");

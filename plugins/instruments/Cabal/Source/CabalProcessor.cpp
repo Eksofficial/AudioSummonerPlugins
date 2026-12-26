@@ -268,11 +268,25 @@ void CabalProcessor::applyModPreset (int index)
 }
 bool CabalProcessor::saveModPreset (const juce::String& name)
 {
-    const Lock sl (guard); const auto clean = name.trim(); const auto legal = juce::File::createLegalFileName (clean); if (legal.isEmpty()) return false;
+    const Lock sl (guard); const auto clean = name.trim(); const auto file = modPresetFile (clean); if (file == juce::File()) return false;
     const auto o = modpresets::capture (st, [this] (int c) { return value (c); });
     auto* j = new juce::DynamicObject(); j->setProperty ("name", clean); j->setProperty ("about", ""); j->setProperty ("values", juce::String (o.values)); j->setProperty ("rows", juce::String (o.rows)); j->setProperty ("steps", juce::String (o.steps)); j->setProperty ("curves", juce::String (o.curves));
-    const auto folder = modPresetFolder(); folder.createDirectory(); return folder.getChildFile (legal + ".json").replaceWithText (juce::JSON::toString (juce::var (j)), false, false, "\n");
+    modPresetFolder().createDirectory(); return file.replaceWithText (juce::JSON::toString (juce::var (j)), false, false, "\n");
 }
+juce::File CabalProcessor::modPresetFile (const juce::String& name)
+{
+    const auto legal = juce::File::createLegalFileName (name.trim()); return legal.isEmpty() ? juce::File() : modPresetFolder().getChildFile (legal + ".json");
+}
+bool CabalProcessor::renameModPreset (const juce::File& from, const juce::String& name)
+{
+    const auto to = modPresetFile (name); if (to == juce::File() || ! from.existsAsFile() || (to != from && to.existsAsFile())) return false;
+    auto v = juce::JSON::parse (from); auto* j = v.getDynamicObject(); if (j == nullptr) return false; j->setProperty ("name", name.trim());
+    const auto spare = from.getSiblingFile (from.getFileName() + ".new");                        // written whole before the old one goes; also when only the capitals change
+    if (! spare.replaceWithText (juce::JSON::toString (v), false, false, "\n")) return false;
+    if (! from.deleteFile()) { spare.deleteFile(); return false; }
+    return spare.moveFileTo (to);
+}
+bool CabalProcessor::deleteModPreset (const juce::File& file) { return file.existsAsFile() && file.moveToTrash(); }
 bool CabalProcessor::saveModule (const juce::String& name, int layer, int fx)
 {
     const Lock sl (guard); const auto clean = name.trim(); const auto legal = juce::File::createLegalFileName (clean); if (legal.isEmpty() || fx >= (int) kFx || (fx < 0 && ! juce::isPositiveAndBelow (layer, (int) kLayers))) return false;

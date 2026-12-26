@@ -736,7 +736,7 @@ default:                                                                   // to
         p.dial (lfoP (n, oDepth), at (1), y, 17, "Depth", k); p.dial (lfoS (n, hRise), at (2), y, 17, "Rise", k); p.dial (lfoS (n, hSmooth), at (3), y, 17, "Smooth", k);
         const float bx = x + 4 * w + 4, bw = 116; p.menu (R (bx, kModTop, bw, 24), lfoS (n, hShape), list (names::shape)).arrows = false;
         {   // ready-made lines, written into the drawn shape where they can be bent further
-            auto& sh = p.button (R ((float) c.getRight() - 78, (float) c.getY() + 3, 74, 18), "Shapes...", [&h, n]
+            auto& sh = p.button (R ((float) c.getRight() - 78, (float) c.getBottom() - 21, 74, 18), "Shapes...", [&h, n]
             {
                 struct Ready { const char* name; int n; CurvePt at[9]; };
                 static const Ready ready[] = {
