@@ -101,7 +101,7 @@ footer .key { height:22px; font-size:14px; } footer .cr { margin-left:auto; }
 .pbody { position:absolute; left:8px; right:8px; top:38px; bottom:8px; }
 .flex { display:flex; align-items:center; gap:8px; white-space:nowrap; } .between { justify-content:space-between; } .around { justify-content:space-around; }
 .lbl { font:400 15px 'Fell SC',serif; color:var(--muted); }
-#mods { position:absolute; left:8px; top:632px; width:1186px; height:92px; }
+#mods { position:absolute; left:8px; top:632px; width:1186px; height:92px; overflow:hidden; }
 #mods .tabs { position:absolute; left:12px; top:0; } #mods .tabs button { height:30px; font-size:17px; }
 .cells { position:absolute; left:8px; right:8px; top:34px; display:grid; grid-template-columns:repeat(20,1fr); gap:3px; }
 .cells button { height:27px; border:1px solid var(--edge); border-bottom:3px solid var(--c); border-radius:2px; font-size:14px; }

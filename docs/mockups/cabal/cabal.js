@@ -1,7 +1,7 @@
 /* Shared mockup behaviour: header, footer, dials, sliders, keys, theme, scaling. No audio. */
 (() => {
 const q = new URLSearchParams(location.search);
-const SCREENS = [['main','Main'],['spirits','Spirits'],['ties','Ties'],['crypt','Crypt'],['forces','Forces'],['rites','Rites']];   // add a screen here as it is made
+const SCREENS = [['main','Main'],['spirits','Spirits'],['grimoire','Grimoire'],['ties','Ties'],['crypt','Crypt'],['forces','Forces'],['rites','Rites']];   // add a screen here as it is made
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const clamp = v => Math.min(1, Math.max(0, v));
 
@@ -96,7 +96,7 @@ window.Cabal = { dial, slider, init, tabs, dials, seg, popup, strip };
 function chrome(win) {
   const page = document.body.dataset.page;
   if (page !== 'none') {
-    const tabs = ['Main','Spirits','Grimoire'].map(t => `<a ${t !== 'Grimoire' ? `href="${t.toLowerCase()}.html"` : ''} aria-selected="${t.toLowerCase() === page}">${t.toUpperCase()}</a>`).join('');
+    const tabs = ['Main','Spirits','Grimoire'].map(t => `<a href="${t.toLowerCase()}.html" aria-selected="${t.toLowerCase() === page}">${t.toUpperCase()}</a>`).join('');
     win.prepend(el(`<header>
       <div class="abs brand"><small>Audio Summoner · Rite</small><b>CABAL</b></div>
       <div class="abs preset"><button aria-label="Previous preset">‹</button><button aria-label="Favourite">☆</button><div class="n"><b>Timber Crash</b><small>Impacts, factory</small></div><button aria-label="Next preset">›</button></div>
