@@ -543,14 +543,17 @@ namespace cnc::ui
     }
     void Slider::mouseDown (const juce::MouseEvent& e) { ValueCtl::mouseDown (e); if (! dragging || e.x > getWidth() - (number ? 46 : 0)) return; dragPx = (float) juce::jmax (30, getWidth() - (number ? 58 : 12)); }
     void Slider::mouseDrag (const juce::MouseEvent& e) { ValueCtl::mouseDrag (e); }
-    void sliderTrack (G& g, R r, float n, float zero, Col colour, bool hot, float alpha)      // a fine line, its value in colour, a round point with a halo
+    void diamond (G& g, P2 c, float r, Col fill, Col edge) { juce::Path p; p.addQuadrilateral (c.x, c.y - r, c.x + r, c.y, c.x, c.y + r, c.x - r, c.y); g.setColour (fill); g.fillPath (p); g.setColour (edge); g.strokePath (p, juce::PathStrokeType (1.0f)); }
+    void sliderTrack (G& g, R r, float n, float zero, Col colour, bool hot, float alpha)      // a boxed track, its value in colour, a diamond to hold
     {
-        const bool dk = &T() == &kDark; const float y = r.getCentreY(), x = r.getX() + r.getWidth() * n;
-        g.setColour (col (dk ? T().line2 : T().line, alpha)); g.fillRoundedRectangle (R (r.getX() - 2, y - 1.0f, r.getWidth() + 4, 2.0f), 1.0f);
-        const float a = r.getX() + r.getWidth() * juce::jmin (n, zero), b = r.getX() + r.getWidth() * juce::jmax (n, zero); g.setColour (colour.withMultipliedAlpha (alpha)); if (b - a > 0.5f) g.fillRoundedRectangle (R (a, y - 1.3f, b - a, 2.6f), 1.3f);
-        const float q = hot ? 5.2f : 4.6f; halo (g, { x, y }, q * (hot ? 3.0f : 2.4f), colour, (hot ? 0.9f : 0.6f) * alpha);
-        g.setColour (col (dk ? 0xfdf8f2u : 0x2b2018u, alpha)); g.fillEllipse (R (2 * q, 2 * q).withCentre ({ x, y }));
+        const bool dk = &T() == &kDark; const float y = r.getCentreY(), x = r.getX() + r.getWidth() * n; const R box (r.getX() - 3, y - 3.5f, r.getWidth() + 6, 7);
+        g.setColour (col (dk ? T().bg : T().panel, alpha)); g.fillRect (box); g.setColour (col (dk ? T().line2 : T().panelLine, alpha)); g.drawRect (box, 1.0f);
+        const float a = r.getX() + r.getWidth() * juce::jmin (n, zero), b = r.getX() + r.getWidth() * juce::jmax (n, zero); g.setColour (colour.withMultipliedAlpha (alpha)); if (b - a > 0.5f) g.fillRect (R (a, box.getY() + 1, b - a, box.getHeight() - 2));
+        if (hot) halo (g, { x, y }, 14, colour, 0.8f * alpha);
+        diamond (g, { x, y }, hot ? 7.0f : 6.2f, col (dk ? 0xf3ead8u : 0x2b2018u, alpha), col (T().bg, alpha));
     }
+    // the family's small capitals on a key; where the word cannot fit at a readable size, the narrow face takes over
+    static juce::Font keyFont (const Str& s, float room, float px) { auto f = fell (px * 1.16f); float q = px * 1.16f; while (q > 11.5f && wide (s, f) > room) { q -= 0.5f; f = fell (q); } return wide (s, f) > room ? plex (px, 1) : f; }
     void Slider::paint (G& g)
     {
         auto r = getLocalBounds().toFloat(); if (number) { const auto at = r.removeFromRight (46); if (! resting (shown()) || hot || dragging) text (g, shown(), at, mono (11), col (T().text), Just::centredRight); r.removeFromRight (4); } r = r.reduced (7, 0);
@@ -560,15 +563,15 @@ namespace cnc::ui
     void Button::tick() { const bool n = on && on(); if (n != was) { was = n; repaint(); } }
     void Button::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); const bool o = on && on(), ok = ! enabled || enabled(); const Col full = dashed ? fill : litCol (fill, this), ink = primary ? col (0xfffaf2, ok ? 1.0f : 0.6f) : o ? (dashed ? inkOn (full) : litInk (full)) : col (hot ? T().text : T().text2, ok ? 1.0f : dimmed());
+        const auto r = getLocalBounds().toFloat(); const bool o = on && on(), ok = ! enabled || enabled(); const Col full = dashed ? fill : litCol (fill, this), ink = primary ? col (0x1a0e08, ok ? 1.0f : 0.6f) : o ? (dashed ? inkOn (full) : inkOn (full)) : col (hot ? T().text : T().text2, ok ? 1.0f : dimmed());
         const bool down = ok && isMouseButtonDown(), over = ok && hot; const R q = r.reduced (1, 1);
         if (primary) { const Col a = col (T().accent); g.setColour ((down ? a.darker (0.12f) : over ? a.brighter (0.14f) : a).withAlpha (ok ? 1.0f : 0.55f)); g.fillPath (tile (q, kBtn)); }
         else if (dashed) { const auto p = tile (r.reduced (0.5f), kBtn); g.setColour (o ? fill : col (T().panel)); g.fillPath (p); g.setColour (col (T().muted)); juce::Path d; const float l[] = { 4, 3 }; juce::PathStrokeType (1).createDashedStroke (d, p, l, 2); g.fillPath (d); }
-        else if (o) flatOn (g, q, full, over, down);
+        else if (o) { g.setColour (over ? full.brighter (0.12f) : full); g.fillPath (tile (q, kBtn)); }
         else if (flat) { if (over) flatKey (g, q, false, down); }                              // a heading that can be clicked: no fill until the mouse is on it
         else flatKey (g, q, over, down, ok ? 1.0f : 0.55f);
         if (onCard && ! o && ! day()) { g.setColour (juce::Colours::white.withAlpha (0.07f)); g.fillPath (tile (q, kBtn)); }      // a layer's card is as light as a key: one step lighter there
-        if (ok && key) ring (g, r, kBtn); if (icon) icon (g, dashed ? r : q, ink); else { snug (label, plex (px, 1), r.getWidth()); text (g, label, (dashed ? r : q).reduced (3, 0), plex (px, 1), dashed && ! o ? col (T().text) : ink, Just::centred); }
+        if (ok && key) ring (g, r, kBtn); if (icon) icon (g, dashed ? r : q, ink); else { const auto f = keyFont (label, r.getWidth() - 8, px); snug (label, f, r.getWidth()); text (g, label, (dashed ? r : q).reduced (3, 0), f, dashed && ! o ? col (T().text) : ink, Just::centred); }
     }
     void Button::mouseDown (const juce::MouseEvent& e) { if (source > 0) h.dragSrc = 0; Ctl::mouseDown (e); repaint(); }
     void Button::mouseDrag (const juce::MouseEvent& e) { h.dragSource (*this, e, source); }
@@ -607,7 +610,7 @@ namespace cnc::ui
     void Seg::paint (G& g)
     {
         const auto r = getLocalBounds().toFloat(); flatKey (g, r.reduced (0.5f, 0.5f), false); const int n = items.size(), c = get(); const Col lit = litCol (col (T().sel), this);
-        for (int i = 0; i < n; ++i) { const R q = cell (i); snug (items[i], plex (12, 1), q.getWidth()); if (i == over && i != c) flatKey (g, q.reduced (1, 1), true); if (i == c) chosen (g, q.reduced (2.5f, 0.5f), lit); text (g, items[i], q.expanded (1, 0), plex (12, 1), i == c ? litInk (lit) : i == over ? col (T().text) : quietInk(), Just::centred); }
+        for (int i = 0; i < n; ++i) { const R q = cell (i); const auto f = keyFont (items[i], q.getWidth() - 6, 12); snug (items[i], f, q.getWidth()); if (i == over && i != c) flatKey (g, q.reduced (1, 1), true); if (i == c) { g.setColour (lit); g.fillPath (tile (q.reduced (1.5f, 1.5f), kBtn)); } text (g, items[i], q.expanded (1, 0), f, i == c ? inkOn (lit) : i == over ? col (T().text) : quietInk(), Just::centred); }
         if (key && hasKeyboardFocus (false)) ring (g, r, kBtn);
     }
     bool Seg::keyPressed (const juce::KeyPress& k) { const int d = k.isKeyCode (juce::KeyPress::rightKey) ? 1 : k.isKeyCode (juce::KeyPress::leftKey) ? -1 : 0; if (d == 0) return false; set (juce::jlimit (0, items.size() - 1, get() + d)); h.remake(); repaint(); return true; }

@@ -89,7 +89,7 @@ namespace cnc::ui
             explicit Screen (Host& x) : Ctl (x) { setTitle ("Timing"); setWantsKeyboardFocus (true); tip = "Drag a shape to move its start, its right end for its length. Drag HIT to move the hit and what follows."; }
             float extra = 0, range = 1, step = 0.1f; std::array<Span, kLayers> span; float hit = 0, swing = -1, settle = 0; juce::Image ground; std::uint64_t key = 0; float headAt = -1;
             int grab = -1, grabFlag = -1; bool stretch = false, moved = false; float start0 = 0, at0 = 0; std::array<float, kLayers> delay0 {}; std::array<bool, kLayers> moving {};
-            static constexpr float x0 = 219, kTop = 58;
+            static constexpr float x0 = 312, kTop = 58;
             float x1() const { return (float) getWidth() - 14; } float laneH() const { return ((float) getHeight() - kTop - 6) / (float) kLayers; }
             float laneY (int l) const { return kTop + laneH() * (float) l; } float base (int l) const { return laneY (l) + laneH() - 6; }
             float xOf (float t) const { return x0 + (x1() - x0) * t / juce::jmax (0.01f, range); } float tOf (float x) const { return (x - x0) * range / (x1() - x0); }
@@ -294,7 +294,7 @@ namespace cnc::ui
             LayerTile (Host& x, int layer) : Ctl (x), l (layer) { setWantsKeyboardFocus (true); setTitle ("Layer " + Str (layer + 1)); tip = "Click to choose this layer. Double-click to change its engine."; }
             int l; LiveToy toy; std::uint64_t seen = 0;
             R toyBox() const { const float s = juce::jmin (34.0f, (float) getHeight() - 3); return { 2, ((float) getHeight() - s) * 0.5f, s, s }; }
-            R mBox() const { return { (float) getWidth() - 36, ((float) getHeight() - 16) * 0.5f, 16, 16 }; } R sBox() const { return mBox().translated (18, 0); } R tieBox() const { return { 100, (float) getHeight() * 0.5f, 26, 14 }; }
+            R mBox() const { return { (float) getWidth() - 50, ((float) getHeight() - 22) * 0.5f, 22, 22 }; } R sBox() const { return mBox().translated (26, 0); } R tieBox() const { return { 162, (float) getHeight() * 0.5f - 7, 26, 14 }; }
             int tieInto (int& from) const { from = -1; for (int t = 0; t < kTies; ++t) if (const auto& x = h.st().tie[(size_t) t]; x.used() && x.to == l && ! Host::isInput (x.from)) { from = x.from; return t; } return -1; }
             void tick() override
             {
@@ -306,17 +306,17 @@ namespace cnc::ui
             void paint (G& g) override
             {
                 const auto r = getLocalBounds().toFloat(); const bool on = used (h, l); const float hh = r.getHeight();
-                g.setColour (col (T().inset)); g.fillRoundedRectangle (toyBox(), 6); toy.draw (g, toyBox());
-                const Str n = engineWord (h, l); const float x = 44;
-                text (g, n, R (x, hh * 0.5f - 15, 84, 16), named (n, 84, 14.5f), col (on ? T().text : T().muted));
+                g.setColour (col (T().inset)); g.fillRect (toyBox()); toy.draw (g, toyBox()); g.setColour (col (T().line2)); g.drawRect (toyBox(), 1.0f);
+                const Str n = engineWord (h, l); const float x = 46, mid = hh * 0.5f;
+                text (g, n, R (x, mid - 10, 76, 20), named (n, 76, 16.5f), col (on ? T().text : T().muted));
                 if (on)
                 {
-                    int from; const int t = tieInto (from); const Str role = roleOf (h, l).toUpperCase(); text (g, role, R (x, hh * 0.5f + 1, 54, 13), fell (9.5f).withExtraKerningFactor (0.1f), slotPage (l));
-                    text (g, Str (juce::roundToInt (h.get (layerP (l, lLevel)))) + " dB", R (116, hh * 0.5f - 8, 36, 16), mono (10), col (T().muted), Just::centredRight);
-                    for (int i = 0; i < 2; ++i) { const R q = i == 0 ? mBox() : sBox(); const bool o = h.on (layerP (l, i == 0 ? lMute : lSolo)); const Col c = i == 0 ? col (T().text) : col (T().solo); if (o) chosen (g, q, c); else if (hot) flatKey (g, q, false); text (g, i == 0 ? "M" : "S", q, plex (10, 2), col (o || hot ? T().text : T().faint), Just::centred); }
-                    if (t >= 0) { const R q = tieBox(); g.setColour (slotPage (from, 0.28f)); g.fillRoundedRectangle (q, 7); tieIcon (g, h.st().tie[(size_t) t].kind, R (q.getX() + 3, q.getY() + 2, 10, 10), col (T().text)); text (g, Str (from + 1), R (q.getX() + 14, q.getY(), 10, q.getHeight()), mono (10), col (T().text), Just::centred); }
+                    int from; const int t = tieInto (from); const Str role = roleOf (h, l); text (g, role, R (126, mid - 9, t >= 0 ? 34.0f : 60.0f, 18), fell (14), slotPage (l));
+                    text (g, Str (juce::roundToInt (h.get (layerP (l, lLevel)))) + " dB", R (mBox().getX() - 52, mid - 9, 46, 18), plex (13), col (T().text2), Just::centredRight);
+                    for (int i = 0; i < 2; ++i) { const R q = i == 0 ? mBox() : sBox(); const bool o = h.on (layerP (l, i == 0 ? lMute : lSolo)); const Col c = i == 0 ? col (T().text) : col (T().solo); g.setColour (o ? c : col (T().panel)); g.fillRect (q); g.setColour (col (o ? T().text : T().line2, o ? 0.0f : 1.0f)); g.drawRect (q, 1.0f); text (g, i == 0 ? "M" : "S", q, fell (14), o ? inkOn (c) : col (hot ? T().text : T().muted), Just::centred); }
+                    if (t >= 0) { const R q = tieBox(); g.setColour (slotPage (from, 0.28f)); g.fillRoundedRectangle (q, 2); tieIcon (g, h.st().tie[(size_t) t].kind, R (q.getX() + 3, q.getY() + 2, 10, 10), col (T().text)); text (g, Str (from + 1), R (q.getX() + 14, q.getY(), 10, q.getHeight()), mono (10), col (T().text), Just::centred); }
                 }
-                else text (g, "+ engine", R (x, hh * 0.5f + 1, 80, 13), plex (10.5f), col (T().muted));
+                else text (g, "+ engine", R (126, mid - 9, 90, 18), plex (12), col (T().muted));
                 ring (g, r, 8);
             }
             void mouseUp (const juce::MouseEvent& e) override
@@ -404,21 +404,10 @@ namespace cnc::ui
             void paint (G& g) override
             {
                 const auto r = getLocalBounds().toFloat(); const Col k = tinted (kCardTint[i]); const bool open = pop_ < 0 && h.p.desk.drawer == i + 1;
-                face (g, r.reduced (0.5f), Face::plate, 10, col (T().panel).interpolatedWith (k, open ? 0.16f : hot ? 0.07f : 0.0f));
-                g.setColour (k.withAlpha (open ? 1.0f : 0.8f)); if (open) g.drawRoundedRectangle (r.reduced (1), 10, 1.4f); const R in = r.reduced (5.5f);
-                for (int c = 0; c < 4; ++c) { const float x = c & 1 ? in.getRight() : in.getX(), y = c & 2 ? in.getBottom() : in.getY(), sx = c & 1 ? -1.0f : 1.0f, sy = c & 2 ? -1.0f : 1.0f; g.fillRect (R (juce::jmin (x, x + 9 * sx), y - 0.6f, 9, 1.3f)); g.fillRect (R (x - 0.6f, juce::jmin (y, y + 9 * sy), 1.3f, 9)); }
-                const P2 m (r.getX() + 28, r.getCentreY()); halo (g, m, 24, k, 0.35f); g.setColour (col (T().inset)); g.fillEllipse (R (32, 32).withCentre (m)); g.setColour (k); g.drawEllipse (R (32, 32).withCentre (m), 1.5f);
-                switch (i)
-                {
-                    case 0: for (int q = 0; q < 3; ++q) { const float y = m.y - 8 + 8.0f * (float) q; g.fillRect (R (m.x - 10, y - 0.8f, 20, 1.6f)); g.fillEllipse (R (5.5f, 5.5f).withCentre ({ m.x + (q == 1 ? 5.0f : -4.0f), y })); } break;
-                    case 1: for (int q = 0; q < 4; ++q) { const R b (m.x - 9 + 10.0f * (float) (q % 2), m.y - 9 + 10.0f * (float) (q / 2), 8, 8); if (q == 0) g.fillRoundedRectangle (b, 2); else g.drawRoundedRectangle (b, 2, 1.4f); } break;
-                    case 2: for (int q = 0; q < 5; ++q) { const float hh = q == 0 || q == 4 ? 7.0f : q == 2 ? 20.0f : 13.0f; g.fillRoundedRectangle (R (m.x - 10 + 4.6f * (float) q, m.y - hh * 0.5f, 2, hh), 1); } break;
-                    case 5: g.drawEllipse (R (10, 10).withCentre ({ m.x - 4, m.y }), 1.6f); g.drawEllipse (R (10, 10).withCentre ({ m.x + 4, m.y }), 1.6f); break;
-                    case 6: for (int q = 0; q < 2; ++q) { const float y = m.y - 4 + 8.0f * (float) q; g.drawLine (m.x - 9, y, m.x + 9, q == 0 ? y + 8 : y - 8, 1.6f); } break;
-                    case 7: { juce::Path a; for (int q = 0; q <= 16; ++q) { const P2 v (m.x - 10 + 1.25f * (float) q, m.y - 7 * std::sin ((float) q * 0.3927f)); if (q == 0) a.startNewSubPath (v); else a.lineTo (v); } g.strokePath (a, juce::PathStrokeType (1.7f)); } break;
-                    default: { juce::Path a; a.startNewSubPath (m.x, m.y - 10); a.lineTo (m.x, m.y + 4); a.startNewSubPath (m.x - 6, m.y - 2); a.lineTo (m.x, m.y + 4); a.lineTo (m.x + 6, m.y - 2); a.startNewSubPath (m.x - 9, m.y + 9); a.lineTo (m.x + 9, m.y + 9); g.strokePath (a, juce::PathStrokeType (1.7f)); } break;
-                }
-                const R words (50, r.getHeight() * 0.5f - 21, r.getWidth() - 58, 22); text (g, name, words, fell (19), col (T().text)); g.setColour (col (T().muted)); g.setFont (plex (10.5f)); g.drawFittedText (sub(), words.translated (0, 23).withHeight (16).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+                face (g, r.reduced (0.5f), Face::plate, 2, col (T().panel).interpolatedWith (k, open ? 0.16f : 0.0f));
+                if (open || hot) { g.setColour (k); g.drawRect (r.reduced (0.5f), 1.2f); }
+                diamond (g, { r.getX() + 21, r.getCentreY() }, 7, k, k); halo (g, { r.getX() + 21, r.getCentreY() }, 13, k, 0.5f);      // a lamp in the card's own colour
+                const R words (40, r.getHeight() * 0.5f - 22, r.getWidth() - 46, 23); text (g, name, words, fell (20), col (T().text)); g.setColour (col (T().muted)); g.setFont (plex (12)); g.drawFittedText (sub(), words.translated (0, 24).withHeight (17).toNearestInt(), juce::Justification::centredLeft, 1, 0.85f);
                 ring (g, r, 10);
             }
             void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu() && getLocalBounds().contains (e.getPosition())) flip(); }
@@ -476,14 +465,14 @@ namespace cnc::ui
             void paint (G& g) override
             {
                 const P2 m = mid(); const bool ok = alive(), busy = ok && (dragging || h.touched == c); const float al = ok ? 1.0f : dimmed(), n = norm(), q = rad + 3;
-                g.setOpacity (1); ringDial (g, m, rad, n, twoSided() ? zero() : 0.0f, colour, ok, hot, dragging, true, h.rowsOf (c) == 0); if (heated != 0 && ok) { burn (g, m, q, n); embers.draw (g); } trail.draw (g, m, q, heated != 0 ? heat (n, heated == 2) : colour);
+                g.setOpacity (1); ringDial (g, m, rad, n, twoSided() ? zero() : 0.0f, colour, ok, hot, dragging, true, h.rowsOf (c) == 0); if (heated != 0 && ok) { { juce::Path star; for (int v = 0; v <= 5; ++v) { const float a = (float) (v * 2 % 5) * juce::MathConstants<float>::twoPi / 5; const P2 q_ (m.x + rad * 0.78f * std::sin (a), m.y - rad * 0.78f * std::cos (a)); if (v == 0) star.startNewSubPath (q_); else star.lineTo (q_); } g.setColour (colour.withAlpha (0.22f)); g.strokePath (star, juce::PathStrokeType (1.0f)); } burn (g, m, q, n); embers.draw (g); } trail.draw (g, m, q, heated != 0 ? heat (n, heated == 2) : colour);
                 int at = 0; for (int i = 0; i < kRows && at < 2; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c && r.on)
                 {
                     const float a = h.get (pRows + i) * 0.01f, lo_ = juce::jlimit (0.0f, 1.0f, r.both ? n - std::abs (a) : juce::jmin (n, n + a)), hi_ = juce::jlimit (0.0f, 1.0f, r.both ? n + std::abs (a) : juce::jmax (n, n + a)); juce::Path p; const float d = q + 4.0f + 2.8f * (float) at++; p.addCentredArc (m.x, m.y, d, d, 0, -2.3562f + 4.7124f * lo_, -2.3562f + 4.7124f * hi_, true); g.setColour (srcCol (r.source)); g.strokePath (p, juce::PathStrokeType (1.7f));
                 }
                 if (key && hasKeyboardFocus (false)) { g.setColour (col (T().value)); g.drawEllipse (R (2 * q + 9, 2 * q + 9).withCentre (m), 1.2f); }
                 if (h.learnt (c) == -1) { g.setColour (col (T().solo)); g.drawEllipse (R (2 * q + 12, 2 * q + 12).withCentre (m), 1.6f); }
-                if (box == nullptr && (! resting (num ? num (h.get (c)) : shown()) || hot || busy)) { const float room = 2 * rad - 13; float px = numSize; const Str s = num ? num (h.get (c)) : shown(); Str v = s; while (px > 9 && wide (v, mono (px)) > room) px -= 0.25f; if (wide (v, mono (px)) > room) { float unused; v = fitValue (s, room, unused); } text (g, v, R (2 * rad, 20).withCentre (m), mono (px), col (busy ? T().accentText : T().text, al), Just::centred); }
+                if (box == nullptr && (! resting (num ? num (h.get (c)) : shown()) || hot || busy)) { const float room = 2 * rad - 13; float px = numSize; const Str s = num ? num (h.get (c)) : shown(); Str v = s; while (px > 9 && wide (v, mono (px)) > room) px -= 0.25f; if (wide (v, mono (px)) > room) { float unused; v = fitValue (s, room, unused); } const auto f = heated != 0 ? fell (32) : mono (px); text (g, v, R (2 * rad, heated != 0 ? 36.0f : 20.0f).withCentre (m), f, col (busy ? T().accentText : T().text, al), Just::centred); }
                 if (named_) text (g, label, R (0, mid().y + rad + 9, (float) getWidth(), 16), named (label, (float) getWidth(), nameSize), col (busy ? T().accentText : hot ? T().text : T().text2, al), Just::centred);
             }
         };
@@ -1147,7 +1136,7 @@ namespace cnc::ui
                     const auto f = w.format; std::vector<FileItem> one { { Shop::eventName (w.name()), w.all.files[0].clip } }; Str why; const auto got = writeFiles (one, f.place(), f, nullptr, why); if (got.isEmpty()) H->status = why; return got;
                 }); dw.tip = "Drag the whole sound out as one file."; dw.px = 11.5f;
                 auto& fps = put<Menu> (R (30, 101, 60, 18), juce::StringArray { "sec", "30 fps", "60 fps" }, [H] { return H->p.desk.unit; }, [H] (int v) { H->p.desk.unit = v; }); fps.arrows = false; fps.colour = col (T().text); fps.tip = "The ruler in seconds or in frames.";
-                for (int l = 0; l < kLayers; ++l) { const float rowH = (370 + e - 64) / (float) kLayers; tile[(size_t) l] = &put<LayerTile> (R (33, 66 + 58 + rowH * (float) l + 1, 186, rowH - 2), l); }
+                for (int l = 0; l < kLayers; ++l) { const float rowH = (370 + e - 64) / (float) kLayers; tile[(size_t) l] = &put<LayerTile> (R (33, 66 + 58 + rowH * (float) l + 1, 276, rowH - 2), l); }
 
                 // ---- Epic and Bass
                 auto big = [this, e] (float cx, int c, const Str& n, std::uint32_t tint) { auto& d = put<Dial> (R (cx - 80, 446 + e, 160, 136), c, n, col (tint)); d.lift = 20; d.heated = c == glob (uEpic) ? 1 : 2; d.rad = 46; d.numSize = 21; d.named_ = false; d.dragPx = 250; d.num = [] (float v) { return Str (juce::roundToInt (v)); }; d.setTitle (n); d.tip = n + "."; };

@@ -180,6 +180,7 @@ namespace cnc::ui
     constexpr float kBtn = 2.0f;
     Col keyFill (bool hot, bool down = false); Col quietInk();
     void flatKey (G&, R, bool hot, bool down = false, float alpha = 1);                    // a button that is off; also the tray of a segmented selector
+    void diamond (G&, P2 centre, float r, Col fill, Col edge);                             // the family's lamp and slider thumb
     void flatOn (G&, R, Col, bool hot, bool down = false);                                 // a button that is on
     void chosen (G&, R, Col);                                                              // the chosen segment or tab: the line alone
    Col litCol (Col fill, const juce::Component* in = nullptr); Col litInk (Col);      // the lit outline of what is chosen; fill `sel` means the accent

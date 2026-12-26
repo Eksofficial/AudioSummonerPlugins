@@ -22,7 +22,7 @@ namespace cnc::ui
 
     static const char* const kPageName[kPages] = { "Spirits", "Ties", "Crypt", "Forces", "Rites", "Grimoire", "Main" };
     static const char* const kPageSub[kPages] = { "voice", "routing", "effects", "modulation", "sequence", "presets", "the whole sound on one screen" };
-    static const float kPageX[kPages] = { 515, 0, 0, 0, 0, 576, 457 }, kPageW[kPages] = { 60, 45, 58, 70, 56, 76, 57 };
+    static const float kPageX[kPages] = { 532, 0, 0, 0, 0, 630, 458 }, kPageW[kPages] = { 94, 45, 58, 70, 56, 124, 70 };
     static const int kPageOrder[3] = { kMain, 0, 5 };                                              // the tabs, left to right; the other pages open as pop-ups
     static bool isPop (int i) { return i >= 1 && i <= 4; }
 
@@ -33,7 +33,7 @@ namespace cnc::ui
         void tick() override { const Col own = tabAccent (h, i); if (used() != was || own != worn) { was = used(); worn = own; repaint(); } }
         void paint (G& g) override
         {
-            const auto r = getLocalBounds().toFloat(); const bool o = h.page == i; if (o) chosen (g, r.reduced (2, 0), col (T().accent)); else if (hot) flatKey (g, r.reduced (0.5f, 1), true); if (key) ring (g, r, kBtn); const Str s = kPageName[i]; snug (s, fell (16), r.getWidth()); text (g, s, r.expanded (4, 0).translated (0, 0.5f), fell (16), o ? litInk (col (T().accent)) : hot ? col (T().text) : quietInk(), Just::centred);
+            const auto r = getLocalBounds().toFloat(); const bool o = h.page == i; if (o || hot) { g.setColour (col (o ? T().accent : T().line2)); g.fillRect (R (r.getCentreX() - 14, r.getBottom() - 2, 28, 2)); } if (key) ring (g, r, kBtn); const Str s = Str (kPageName[i]).toUpperCase(); const auto f = fell (17).withExtraKerningFactor (0.1f); snug (s, f, r.getWidth()); text (g, s, r.expanded (4, 0).translated (0, -1.0f), f, o ? col (T().accent) : hot ? col (T().text) : quietInk(), Just::centred);
             if (was) { g.setColour (tabAccent (h, i)); g.fillEllipse (R (5, 5).withCentre ({ r.getRight() - 4, r.getY() + 3.5f })); }
         }
         void mouseUp (const juce::MouseEvent& e) override { if (getLocalBounds().contains (e.getPosition()) && ! e.mods.isPopupMenu()) go(); } void heldOver() override { go(); } bool keyPressed (const juce::KeyPress& k) override { if (! k.isKeyCode (juce::KeyPress::returnKey)) return false; go(); return true; }
@@ -179,7 +179,7 @@ namespace cnc::ui
           auto& mix = popTools->add<Knob> (R (96, 0, 32, 32), pFxMix, "", col (T().value)); mix.rad = 12; mix.tip = "How much of the effects is heard."; popTools->add<Note> (R (52, 6, 40, 20), "Mix", 11.5f, col (T().muted), Just::centredRight, 0); }
         place();
         head = std::make_unique<Page> (h); head->setBounds (0, 0, kW, getHeight()); head->setInterceptsMouseClicks (false, true); addAndMakeVisible (*head); auto& t = *head;
-        for (int i : kPageOrder) t.add<PageKey> (R (kPageX[i], 19, kPageW[i], 26), i, [this, i] { go (i); });
+        for (int i : kPageOrder) t.add<PageKey> (R (kPageX[i], 16, kPageW[i], 32), i, [this, i] { go (i); });
         t.add<PresetField> (R (217, 13, 224, 39));
         auto& pl = t.add<Button> (R (997, 17, 70, 30), "Play", [this] { if (! h.p.gestureReady()) { h.status = "The gesture engine is still being built."; return; } const bool stop = h.p.gestureRunning() || h.p.desk.loop || h.p.desk.autoFire; if (stop) { h.p.desk.loop = h.p.desk.autoFire = false; h.p.playGesture (false); } else h.p.playGesture (true); });
         pl.primary = true; pl.enabled = [this] { return h.p.gestureReady(); }; pl.on = [this] { return h.p.gestureRunning(); }; pl.tip = "Play the sound (and the gesture drawn on Rites). Click again to stop.";
@@ -332,11 +332,9 @@ namespace cnc::ui
         { const Col glow = col (&T() == &kLight ? 0xe6d9ba : 0x2b1915); g.setGradientFill (juce::ColourGradient (glow, 0, 0, col (T().bg), 0, (float) H * 0.46f, false)); g.fillRect (0, 0, kW, (int) ((float) H * 0.46f) + 1); g.setColour (col (T().line)); g.fillRect (0, 49, kW, 1); }      // the family's warm head, and a rule under it
         if (seen (0, 0, 220, 52))
         {
-            pentagram (g, { 28, 28 }, 17.5f, col (T().accent));
-            text (g, "AUDIO SUMMONER . RITE", R (54, 8, 160, 12), fell (9.5f).withExtraKerningFactor (0.07f), col (T().muted));
-            text (g, CABAL_FX ? "Cabal FX" : "Cabal", R (53, 19, 160, 32), fell (33), col (T().text));
+            text (g, "Audio Summoner . Rite", R (22, 7, 180, 14), fell (11.5f), col (T().muted));
+            text (g, CABAL_FX ? "CABAL FX" : "CABAL", R (21, 19, 180, 30), fell (30).withExtraKerningFactor (0.1f), col (T().text));
         }
-        if (seen (450, 12, 440, 40)) { const R tray (453.5f, 15.5f, 202, 33); g.setColour (&T() == &kLight ? col (T().tabClosed, 0.7f) : col (T().inset, 0.7f)); g.fillRoundedRectangle (tray, 16.5f); g.setColour (col (T().line2, 0.7f)); g.drawRoundedRectangle (tray, 16.5f, 1.0f); }
         if (seen (1070, 0, 170, 62))
         {
             text (g, "Weight", R (1073, 46, 44, 13), plex (10), col (T().muted), Just::centred); text (g, "Main", R (1112, 46, 44, 13), plex (10), col (T().muted), Just::centred);
