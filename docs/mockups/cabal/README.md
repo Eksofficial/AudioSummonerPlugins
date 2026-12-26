@@ -6,7 +6,7 @@ Drawn from the real window of `claude/awesome-keller-x75dpm` (Cabal 1.10.1).
 | File | State |
 |---|---|
 | `cabal.css`, `cabal.js` | shared: tokens, type, keys, segments, tabs, lamps, dials, sliders, header, pop-up frame |
-| `main.html` | MAIN. The four drawers are not drawn yet |
+| `main.html` | MAIN with the Effects, Macros, Takes, Export and Modulators drawers (`?drawer=effects`, `macros`, `takes`, `export`, `mods`) |
 | `crypt.html` | CRYPT, all ten effects, Toy view. Graph view and the Output tab are stand-ins |
 
 ## Rules for building it
@@ -19,6 +19,7 @@ Drawn from the real window of `claude/awesome-keller-x75dpm` (Cabal 1.10.1).
 - MAIN toolbar: same items and order. "A" is still A/B. "30 fps" and "hit f0" sit on the ruler row as now.
 - Header: unchanged set; the CPU figure shares a line with the sub level.
 - CRYPT chain: the lamp is at a box's top left and S at its top right; the name is below. Click a box to open it.
+- MAIN Takes drawer: "Lock parts" moved to the bottom row, next to "Drag the set".
 - CRYPT "Presets": one key with a menu (keep the previous / next arrows if width allows in JUCE).
 - CRYPT Returns: one row labelled A send, A return, B send, B return.
 - CRYPT modulator strip: two rows of 20 cells, so the names are readable.

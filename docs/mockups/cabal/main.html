@@ -39,6 +39,14 @@
 .door:hover { border-color:var(--c); }
 .door .lamp { position:absolute; left:15px; top:25px; background:var(--c); border-color:var(--c); }
 .door b { display:block; font:400 19px/20px 'Fell SC',serif; } .door small { display:block; font-size:14px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+.drw { display:none; position:absolute; z-index:3; border:1px solid var(--c); border-top-width:2px; border-radius:2px; background:var(--bg); box-shadow:0 -10px 30px rgba(0,0,0,.45); }
+.drw.show { display:block; } .drw>.h { position:absolute; left:14px; top:8px; } .drw>.x { position:absolute; right:8px; top:6px; height:28px; width:28px; }
+.drw .key,.drw .field { font-size:15px; }
+.slot { position:absolute; width:106px; height:66px; border:1px solid var(--edge); border-radius:2px; background:var(--raised); padding:3px 6px; font-size:14px; color:var(--muted); }
+.form { position:absolute; left:14px; top:48px; right:14px; display:grid; grid-template-columns:66px 1fr; gap:8px; align-items:center; }
+.form>label { font:400 16px 'Fell SC',serif; color:var(--muted); } .form>div { display:flex; gap:6px; }
+.door[aria-expanded=true] { border-color:var(--c); background:color-mix(in srgb,var(--c) 16%,var(--raised)); }
 </style></head>
 <body data-page="main">
 <div id="fit"><div id="win">
@@ -81,7 +89,7 @@
     <div class="dial" data-label="Level · M1" data-v=".85" data-text="+6.0 dB" data-min="-48" data-max="12" data-dec="1" data-unit="dB" data-color="var(--s1)"></div>
     <div class="dial" data-label="Delay" data-v="0" data-text="0 ms" data-max="2000" data-unit="ms" data-color="var(--s1)"></div>
   </div>
-  <button class="abs key" style="left:512px;top:250px;width:150px;height:28px">Modulators</button>
+  <button class="abs key" style="left:512px;top:250px;width:150px;height:28px" data-drw="mods">Modulators</button>
   <button class="abs key" style="left:672px;top:250px;width:150px;height:28px">Play amount</button>
 </section>
 
@@ -98,19 +106,41 @@
 </section>
 
 <div class="abs doors">
-  <a class="door" style="--c:var(--s5)" href="crypt.html"><i class="lamp"></i><b>Effects</b><small>Transient, Reverb</small></a>
-  <button class="door" style="--c:var(--s4)"><i class="lamp"></i><b>Macros</b><small>8 ready, at rest</small></button>
-  <button class="door" style="--c:var(--s3)"><i class="lamp"></i><b>Takes</b><small>None made yet</small></button>
-  <button class="door" style="--c:var(--accent)"><i class="lamp"></i><b>Export</b><small>sfx_timber_crash</small></button>
+  <button class="door" data-drw="effects" style="--c:var(--s5)"><i class="lamp"></i><b>Effects</b><small>Transient, Reverb</small></button>
+  <button class="door" data-drw="macros" style="--c:var(--s4)"><i class="lamp"></i><b>Macros</b><small>8 ready, at rest</small></button>
+  <button class="door" data-drw="takes" style="--c:var(--s3)"><i class="lamp"></i><b>Takes</b><small>None made yet</small></button>
+  <button class="door" data-drw="export" style="--c:var(--accent)"><i class="lamp"></i><b>Export</b><small>sfx_timber_crash</small></button>
   <button class="door" style="--c:var(--s1)"><i class="lamp"></i><b>Ties</b><small>No layers tied</small></button>
   <button class="door" style="--c:var(--s2)"><i class="lamp"></i><b>Forces</b><small>27 routes</small></button>
   <button class="door" style="--c:var(--s8)"><i class="lamp"></i><b>Rites</b><small>Gesture</small></button>
 </div>
 
+<section class="drw" id="d-effects" style="left:16px;top:426px;width:520px;height:300px;--c:var(--s5)">
+<span class="h">Effects</span><div class="abs sl" style="left:110px;top:9px;width:170px;grid-template-columns:30px 1fr 40px" data-label="Mix" data-v="1" data-text="100 %"></div>
+<button class="abs key" aria-pressed="true" style="left:290px;top:8px;height:28px">On</button><a class="abs key" href="crypt.html" style="left:336px;top:8px;height:28px;text-decoration:none">All of it: Crypt ›</a><button class="abs key sq x">✕</button>
+<button class="abs key" style="left:10px;top:44px;border-color:var(--s3)">Transient · +5 attack</button><button class="abs key" style="left:190px;top:44px;border-color:var(--s7)">Reverb · Mix 14 %</button><button class="abs key" style="left:338px;top:44px">+ Add effect</button>
+<div class="abs screen" style="left:10px;top:84px;width:168px;height:172px"><img src="toys/fx-transient.png" alt="" style="display:block;margin:10px auto 0;width:110px"><div class="muted" style="text-align:center;font-size:14px;line-height:15px">Raise the hammer:<br>Sustain, Attack</div></div>
+<button class="abs key" aria-pressed="true" style="left:186px;top:82px;height:26px">On</button><button class="abs field" style="left:226px;top:82px;width:100px;height:26px">Lows <span>‹ ›</span></button><button class="abs key" style="left:332px;top:82px;width:128px;height:26px">Presets ▾</button><div class="dial abs" style="left:204px;top:112px;width:64px" data-size="50" data-label="Attack" data-v="0.65" data-text="+5 dB" data-color="var(--s3)"></div><div class="dial abs" style="left:294px;top:112px;width:64px" data-size="50" data-label="Sustain" data-v="0.58" data-text="+3 dB" data-color="var(--s3)"></div><div class="dial abs" style="left:384px;top:112px;width:64px" data-size="50" data-label="Speed" data-v="0.3" data-text="12 ms" data-color="var(--s3)"></div><div class="dial abs" style="left:204px;top:188px;width:64px" data-size="50" data-label="Length" data-v="0.45" data-text="180 ms" data-color="var(--s3)"></div><div class="dial abs" style="left:294px;top:188px;width:64px" data-size="50" data-label="Output" data-v="0.67" data-text="0 dB" data-color="var(--s3)"></div><div class="dial abs" style="left:384px;top:188px;width:64px" data-size="50" data-label="Mix" data-v="1" data-text="100 %" data-color="var(--s3)"></div><div class="abs sl" style="left:10px;top:268px;width:96px;grid-template-columns:auto 1fr 0;gap:5px" data-label="Send A" data-v="0" data-text=" "></div><div class="abs sl" style="left:101px;top:240px;width:86px;grid-template-columns:auto 1fr 0;gap:5px" data-label="Send B" data-v="0" data-text=" "></div><div class="abs sl" style="left:192px;top:240px;width:86px;grid-template-columns:auto 1fr 0;gap:5px" data-label="Mix" data-v="1" data-text=" "></div><div class="abs sl" style="left:283px;top:240px;width:86px;grid-template-columns:auto 1fr 0;gap:5px" data-label="Room" data-v="0.2" data-text=" "></div><div class="abs sl" style="left:374px;top:240px;width:86px;grid-template-columns:auto 1fr 0;gap:5px" data-label="Width" data-v="0.25" data-text=" "></div></section>
+<section class="drw" id="d-macros" style="left:216px;top:500px;width:520px;height:226px;--c:var(--s4)"><span class="h">Macros</span><button class="abs key" style="right:44px;top:6px;height:28px">Forces ›</button><button class="abs key sq x">✕</button><div class="dial abs" style="left:40px;top:42px;width:74px" data-size="60" data-label="Creak" data-v="0" data-text="0" data-color="var(--s4)"></div><div class="dial abs" style="left:162px;top:42px;width:74px" data-size="60" data-label="Planks" data-v="0" data-text="0" data-color="var(--s4)"></div><div class="dial abs" style="left:284px;top:42px;width:74px" data-size="60" data-label="Barn" data-v="0" data-text="0" data-color="var(--s4)"></div><div class="dial abs" style="left:406px;top:42px;width:74px" data-size="60" data-label="Hollow" data-v="0" data-text="0" data-color="var(--s4)"></div><div class="dial abs" style="left:40px;top:132px;width:74px" data-size="60" data-label="Dry rot" data-v="0" data-text="0" data-color="var(--s4)"></div><div class="dial abs" style="left:162px;top:132px;width:74px" data-size="60" data-label="Trunk" data-v="0" data-text="0" data-color="var(--s4)"></div><div class="dial abs" style="left:284px;top:132px;width:74px" data-size="60" data-label="Dust" data-v="0" data-text="0" data-color="var(--s4)"></div><div class="dial abs" style="left:406px;top:132px;width:74px" data-size="60" data-label="Snap" data-v="0" data-text="0" data-color="var(--s4)"></div></section>
+<section class="drw" id="d-takes" style="left:400px;top:506px;width:488px;height:220px;--c:var(--s3)"><span class="h">Takes</span><div class="abs sl" style="left:90px;top:10px;width:150px;grid-template-columns:auto 1fr 0" data-label="How far" data-v=".25" data-text=" "></div><button class="abs key" aria-pressed="true" style="left:248px;top:8px;height:28px;padding:0 6px;">Hit frame</button><button class="abs key" aria-pressed="false" style="left:328px;top:8px;height:28px;padding:0 6px;">Timing</button><button class="abs key" aria-pressed="false" style="left:390px;top:8px;height:28px;padding:0 6px;">Pitch</button><button class="abs key" aria-pressed="false" style="left:445px;top:8px;height:28px;padding:0 6px;display:none">Lock…</button><button class="abs key sq x">✕</button><div class="slot" style="left:10px;top:44px">01<br>press New</div><div class="slot" style="left:127px;top:44px">02</div><div class="slot" style="left:244px;top:44px">03</div><div class="slot" style="left:361px;top:44px">04</div><div class="slot" style="left:10px;top:116px">05</div><div class="slot" style="left:127px;top:116px">06</div><div class="slot" style="left:244px;top:116px">07</div><div class="slot" style="left:361px;top:116px">08</div><button class="abs key" aria-pressed="false" style="left:10px;top:186px;height:28px;background:var(--accent);color:var(--on-accent)">New</button><button class="abs key" style="left:70px;top:186px;height:28px">Drag the set</button><button class="abs key" style="left:196px;top:186px;height:28px">Lock parts</button><button class="abs key" style="right:10px;top:186px;height:28px">All settings ›</button></section>
+<section class="drw" id="d-export" style="left:590px;top:474px;width:440px;height:252px;--c:var(--accent)"><span class="h">Export</span><button class="abs key sq x">✕</button>
+<div class="form"><label>Name</label><div><span class="field" style="flex:1">sfx_{event}_{take:00} <small>…_crash_01.wav</small></span></div>
+<label>Format</label><div><button class="field">48 k / 24 ▾</button><span class="seg"><button aria-pressed="false">Mono</button><button aria-pressed="true">Stereo</button><button aria-pressed="false">7.1</button></span></div>
+<label>With it</label><div><button class="key" aria-pressed="false">Wwise list</button><button class="key" aria-pressed="false">FMOD</button><button class="key" aria-pressed="true">Hit marker</button></div>
+<label>Folder</label><div><button class="field">…/Renders ▾</button><button class="key">Render…</button></div></div>
+<button class="abs key" style="left:14px;bottom:10px;width:270px;height:34px;background:var(--accent);color:var(--on-accent);font-size:19px">Export files</button><button class="abs key" style="right:14px;bottom:10px;width:136px;height:34px">Drag the set</button></section>
+<section class="drw" id="d-mods" style="left:16px;top:662px;width:1248px;height:66px;--c:var(--s2)"><div id="modcells" style="display:grid;grid-template-columns:repeat(20,1fr);gap:3px;padding:4px 6px"></div></section>
 <footer><span>Main: the whole sound on one screen.</span><span style="margin-left:auto"></span><button class="key">Undo: change</button><button class="key">⠿ Drag last take</button><span>Made by Audio Summoner, with the help of AI | v1.10.1</span></footer>
 </div></div>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    const srcs = 'VEL KEY AT SLD MW ENV1 ENV2 ENV3 ENV4 LFO1 LFO2 LFO3 LFO4 LFO5 LFO6 RND1 RND2 SEQ1 SEQ2 ANG L1 L2 L3 L4 L5 L6 L7 L8 G1 G2 G3 G4 DIST SPD NEAR PL1 PL2 PL3 PL4'.split(' ');
+  document.getElementById('modcells').innerHTML = srcs.map(s => `<button class="key" style="height:27px;font-size:14px;padding:0;font-family:Spectral">${s}</button>`).join('');
+  const show = n => { document.querySelectorAll('.drw').forEach(d => d.classList.toggle('show', d.id === 'd-' + n && !d.classList.contains('show'))); document.querySelectorAll('[data-drw]').forEach(b => b.setAttribute('aria-expanded', !!document.querySelector('#d-' + b.dataset.drw + '.show'))); };
+  document.querySelectorAll('[data-drw]').forEach(b => b.onclick = () => show(b.dataset.drw));
+  document.querySelectorAll('.drw .x').forEach(b => b.onclick = () => show('none'));
+  addEventListener('keydown', e => { if (e.key === 'Escape') show('none'); });
+  const want = new URLSearchParams(location.search).get('drawer'); if (want) show(want);
   const X = s => 360/1248*1246 + s * 14.8;   // ruler: seconds to x
   const r = document.getElementById('ruler');
   for (let s = 0; s <= 55; s += 5) r.insertAdjacentHTML('beforeend', `<span style="left:${X(s)}px">${s}</span>`);
