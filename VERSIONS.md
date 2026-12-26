@@ -32,7 +32,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Beastiary | 1.36.4 | Lich | 3.9.1 |
 | Siegecraft | 2.14.4 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
-| Incant | 1.3.1 | Gnomicide | 1.14.2 |
+| Incant | 1.3.1 | Gnomicide | 1.14.3 |
 | Hearth | 1.5.1 | Mimic | 1.16.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.17.3 |
 |  |  | ItsComing | 1.4.1 |
@@ -61,7 +61,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Coven | 1.10.1 |
 | | | Masquerade | 2.5.1 |
 | | | Aether | 1.22.3 |
-| | | Reaver | 2.4.2 |
+| | | Reaver | 2.4.3 |
 | | | Revenant | 2.7.1 |
 | | | Slumber | 0.19.1 |
 | | | Canopy | 1.13.1 |
@@ -95,10 +95,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Chantry | 1.31.0 |
 | | | Chisel | 1.28.0 |
 | | | Nimbus | 1.24.0 |
-| | | Anvil | 1.20.0 |
-| | | Warden | 1.11.0 |
+| | | Anvil | 1.20.1 |
+| | | Warden | 1.11.1 |
 | | | Fray | 1.15.0 |
-| | | Vault | 1.16.0 |
+| | | Vault | 1.16.1 |
 | | | Thud | 1.16.0 |
 | | | Throng | 1.2.2 |
 | | | Conflagration | 0.13.4 |
@@ -108,11 +108,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Pestilence | 0.7.3 |
 | | | Carrion | 0.8.3 |
 | | | Blinkstep | 0.7.1 |
-| | | Crema | 2.1.0 |
+| | | Crema | 2.1.1 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.16.0 |
+| | | Cabal | 1.17.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -141,6 +141,23 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Cabal 1.17.0 (2026-12-26): modulation presets, and Forces easier to work in
+
+- **Modulation presets:** 30 of them in five groups (Drift, Pulse, Touch, Shape, Chaos), apart from the sound's presets, on a switcher in the Forces title bar, with your own saved to `Documents/Cabal/Module Presets/Modulation`. Loading one leaves the sound and the macro, gesture and flight rows alone.
+- **Forces:** a Source tab edits the LFO, envelope, steps, random or plant you click in the strip, with what it moves; the rows stand under one heading for each source, which folds; in the small windows' strip the sources in use come first and the rest are outlines.
+- Fixed: the tabs of Ties, and of Forces on Grid and Cables, could not be clicked.
+
+### Cabal 1.16.0 (2026-12-26): your own plugins inside Cabal, and many more presets
+- **Effects:** Transient is now a simplified Anvil, Reverb (and the room on the instrument tabs) is Vault, and the limiter is Warden's true-peak limiter. The Workshop's Weight knob is now a one-knob OTT (Crema), which squeezes hard above 25 %.
+- **Delay:** 16 "Stones" echo patterns from Hailstone. **Analog:** a Body choice with Springald's strings and circuits and Deadfall's weight. **Grains:** a Horde of Gnomicide's voices. **Whoosh:** a path you drag, run through Reaver.
+- **Instrument cards:** the drum machines move when their part plays.
+- **Presets:** 12 per instrument tab, 14 per source and effect (Legion one per model, 48), and more factory presets.
+- **Fixes:** the Wave map Legion model was about 20 dB too quiet; instrument-tab renders with effects were up to 9 times slower than needed.
+- Existing sessions open, but reverb, transient, limiting and many presets sound different.
+
+### Anvil 1.20.1, Vault 1.16.1, Warden 1.11.1, Crema 2.1.1, Gnomicide 1.14.3, Reaver 2.4.3 (2026-12-26): code shared with Cabal
+- Parts of each engine can now be used by Cabal. Their own sound is unchanged.
 
 ### Hallmark retired (2026-12-26)
 Moved to `retired/Hallmark`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, `build-cantrips.yml` and Build Set 2. Last version 1.7.3.
@@ -214,12 +231,6 @@ Moved to `retired/Hallmark`; out of `CMakeLists.txt`, `names.cmake`, `descriptio
 - What is struck is chosen from pictures in groups. The source's dials take the names and units they have on it (an FM's Ratio, a noise's Cutoff in Hz).
 - A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
 - The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
-
-### Cabal 1.16.0 (2026-12-26): modulation presets, and Forces easier to work in
-
-- **Modulation presets:** 30 of them in five groups (Drift, Pulse, Touch, Shape, Chaos), apart from the sound's presets, on a switcher in the Forces title bar, with your own saved to `Documents/Cabal/Module Presets/Modulation`. Loading one leaves the sound and the macro, gesture and flight rows alone.
-- **Forces:** a Source tab edits the LFO, envelope, steps, random or plant you click in the strip, with what it moves; the rows stand under one heading for each source, which folds; in the small windows' strip the sources in use come first and the rest are outlines.
-- Fixed: the tabs of Ties, and of Forces on Grid and Cables, could not be clicked.
 
 ### Cabal 1.15.0 (2026-12-26): the six instruments
 - Whoosh, Creature, Machine, Magic and World join Impact, each with four parts, six controls, six sounds and its own picture with a drag handle. The tabs switch between them, and each keeps its own settings.

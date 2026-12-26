@@ -6,7 +6,7 @@ namespace cnc::factory
 R"(Sorrow Engine
 A great idle engine under the floor, never quite even. Hold low keys; try Load and Knock.
 engine, idle, diesel, low
-main -3.2
+main -5.0
 layer Pistons: Idol, Shape 1 3, Level 1 90, Width 1 25, Noise 12, Colour 0.4, velocity 90, mix 0, level 1.1, octave -4, semitone 5, amp 0.3 1 100 0.7
 layer Block: Iron / Plate / Steel / Hammer, Hardness 30, Decay 0.6, Size -14, velocity 90, mix -4, level -3.4, amp 0.2 1 100 0.6
 layer Exhaust: Breath / Lips, Pressure 3.6, Bell 180, Hiss 30, Growl 40, velocity 80, mix -3, level -0.8, octave -2, amp 0.4 1 100 0.8
@@ -39,18 +39,20 @@ route lfo 6 > f1.cutoff 7, both
 set Drift 17, Analog 30, Voice spread 8
 layer Fire: Legion / Bass drum, Attack 45, Brightness 40, Decay 30, velocity 100, mix -2, level 1.3, octave -2, amp 0.001 1 100 0.3
 layer Beat: Idol, amp 0 0.19 0 0.02, loop, mute
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 tie Beat > Fire strike 70, own 0, threshold -34, hold 60, before 6
 random 1: rate 0.6, smooth 40, seed 17
 route random 1 > Beat.decay 2.5, both
 route random 1 > Fire.level 6, both
 route lfo 1 > Fire.level 6, both
-set Bass 35, Sub tune 40, Drop 14, Grit 45, Length 1.8, Epic 25, Scale 3
+set Bass 35, Sub tune 40, Drop 14, Grit 45, Length 1.8, Epic 32, Scale 3
 set Voices 7
+set OTT 42
 )",
 R"(Bellows Pump
 An iron lung for a cathedral: in, valve, out, valve. Hold the key; try Pace and Leak.
 pump, steam, breath, rhythm
-main -2.5
+main -2.0
 layer Draw: Breath / Flute / Breath, Pressure 0.6, Hiss 100, Bell 60, mix -3, level -4.6, octave -1, amp 0.1 1 100 0.4
 layer Steam: Idol, Level 1 0, Noise 100, Colour 1.6, mix -2, level -3.0, amp 0.05 1 100 0.4
 layer Leather: Strings / Bowed / Gut, Speed 8, Force 80, Rosin 80, Size -9, mix -9, level -7.0, octave -2, amp 0.1 1 100 0.3
@@ -87,15 +89,20 @@ lfo 6: Sine, rate 0.071, phase 210
 route lfo 6 > f1.cutoff 6, both
 set Drift 14, Analog 30, Voice spread 11
 layer Lung: Idol, Shape 1 2, Level 1 80, Sub 30, Noise 8, Colour 0.5, Drift 8, octave -3, drive 5, mix -6, level -4.1, amp 0.4 1 100 1
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 route env 2 > Lung.level 16
 route random 2 > Clock.decay 1.5, both
-set Bass 30, Punch 75, Length 1.2, Drop 12, Epic 30, Scale 4
+set Bass 30, Punch 75, Length 1.2, Drop 12, Epic 36, Scale 4
 set Voices 8
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+fx Drive: Tape, amount 4
+fx Delay: Stones: Pinball Crypt, mix 10
+set OTT 42
 )",
 R"(Clock of Teeth
 Small gears made of something that was alive. Hold the key; each key is another size of clock.
 clock, gears, tick, bone
-main 8.0 3.4
+main 7.1
 layer Tick: Iron / Bar / Bone / Stick / Rings on, Hardness 70, Contact 1.2, Decay 0.25, Damping 30, velocity 100, mix 0, level 2.0, octave 1, amp 0.001 1 100 0.1, pan -25
 layer Tock: Iron / Bar / Wood / Mallet / Rings on, Hardness 60, Decay 0.3, Damping 30, Size -5, velocity 100, mix 0, level -0.5, amp 0.001 1 100 0.1, pan 25
 layer One: Idol, amp 0 0.5 0 0.02, loop, mute
@@ -135,13 +142,15 @@ route random 1 > Gears.level 12, both
 route random 1 > Tick.Size 4, both
 route random 1 > Spring.Buzz 25, both
 route velocity > Tick.Hardness 30
-set Epic 15, Scale 2
+set Epic 32, Scale 2
 set Voices 8
+fx Drive: Tape, amount 4
+set Bass 28, OTT 42
 )",
 R"(Lift Shaft
 A cage goes up through an old house. The key is the motor; let go and it stops.
 motor, elevator, hum, cage
-main -6.4
+main -2.1
 layer Motor: Legion / Saw crowd, Scatter 10, Density 70, Overlap 70, mix -2, level 0.0, octave -2, amp 0.25 1 100 0.5
 layer Hum: Flame / Algorithm 4 / Waves Sine Triangle Sine Sine, Level 1 100, Level 2 70, Ratio 2 3, Level 3 50, Ratio 3 2, Level 4 40, Ratio 4 6.02, Depth 45, mix 0, level 2.0, octave -2, amp 0.3 1 100 0.5
 layer Cable: Strings / Bowed / Steel, Speed 14, Force 65, Rosin 70, mix -6, level -4.0, octave 1, amp 0.5 1 100 0.5
@@ -174,15 +183,19 @@ lfo 6: Sine, rate 0.066, phase 1
 route lfo 6 > f1.cutoff 5, both
 set Drift 16, Analog 32, Voice spread 17
 layer Weight: Legion / Bass drum, Attack 30, Brightness 25, Decay 45, mix -2, level 0.0, octave -3, amp 0.001 1 100 0.6
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 tie Clock > Weight strike 80, own 0, threshold -34, hold 100, delay 35, before 6
 route random 2 > Clock.decay 1.5, both
-set Bass 40, Drop 20, Length 1.4, Punch 70, Epic 30, Scale 3
+set Bass 40, Drop 20, Length 1.4, Punch 70, Epic 36, Scale 3
 set Voices 6
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+fx Drive: Tape, amount 4
+set OTT 42
 )",
 R"(Coil Reactor
 A caged lightning that hums between strikes. Hold the key; try Arc and Unstable.
 electric, energy, tesla, sci-fi
-main -5.2
+main -1.9
 layer Coil: Codex / Tangled Ring / then Fold, Frame 30, Fold 25, mix 0, level 2.0, octave -2, amp 0.15 1 100 0.5
 layer Mains: Idol / Ring, Shape 1 3, Level 1 80, Shape 2 2, Level 2 40, Tune 2 12, mix -4, level -1.9, octave -2, amp 0.1 1 100 0.5
 layer Arc: Legion / Zaps, Circuit 75, Dive 45, Tail 40, mix -4, level -2.2, amp 0.001 1 100 0.3
@@ -221,15 +234,18 @@ route lfo 6 > f1.cutoff 5, both
 set Drift 17, Analog 36, Voice spread 8
 layer Core: Idol, Shape 1 0, Level 1 100, Shape 2 2, Level 2 35, Tune 2 0.07, Noise 4, Drift 8, drive 9, octave -3, mix -2, level -0.4, amp 0.2 1 100 0.6
 layer Thunder: Legion / Bass drum, Attack 70, Brightness 40, Decay 45, velocity 100, mix -1, level 0.9, octave -2, amp 0.001 1 100 0.5
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 tie Clock > Thunder strike 90, own 0, threshold -34, hold 60, before 6
 route lfo 1 > Core.level 10, both
-set Bass 40, Drop 24, Length 1.2, Epic 35, Scale 3
+set Bass 40, Drop 24, Length 1.2, Epic 41, Scale 3
 set Voices 8
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set OTT 42
 )",
 R"(Night Press
 A printing press three rooms away, or in this one. Try Room and the four-stroke Beat.
 press, factory, rhythm, industrial
-main 3.2
+main 1.1
 layer Stamp: Iron / Plate / Steel / Hammer, Hardness 50, Decay 0.5, Damping 40, Size -10, velocity 100, mix 0, level 0.2, amp 0.001 1 100 0.2
 layer Bed: Legion / Bass drum, Attack 55, Brightness 40, Decay 30, velocity 100, mix -1, level 2.0, octave -2, amp 0.001 1 100 0.2
 layer Paper: Legion / Snare drum, Noise 95, Shell 20, Decay 25, mix -5, level -3.6, octave 1, amp 0.001 1 100 0.1
@@ -266,17 +282,20 @@ lfo 6: Sine, rate 0.066, phase 158
 route lfo 6 > f1.cutoff 5, both
 set Drift 14, Analog 28, Voice spread 11
 layer Floor: Legion / Bass drum, Attack 25, Brightness 15, Decay 40, velocity 100, mix -1, level 0.0, octave -3, amp 0.001 1 100 0.4
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 tie Stroke > Floor strike 90, own 0, threshold -34, hold 90, before 6
 route velocity > Stamp.Hardness 40
 route velocity > f1.cutoff 20
 route random 2 > Stroke.decay 1.2, both
-set Bass 30, Punch 80, Length 0.7, Drop 14, Epic 22, Scale 2.5
+set Bass 30, Punch 80, Length 0.7, Drop 14, Epic 32, Scale 2.5
 set Voices 5
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set OTT 42
 )",
 R"(Data Crypt
 Old drives count something you should not have asked. Hold the key; try Seek and Core.
 computer, disk, data, retro
-main -3.7
+main 0.3
 layer Seek: Legion / Chip, Chord 45, Inversion 40, Width 30, mix -4, level -3.5, octave 1, amp 0.001 1 100 0.05
 layer Head: Iron / Bar / Steel / Stick / Rings on, Hardness 75, Contact 0.6, Decay 0.12, Damping 45, mix -2, level 2.0, octave 1, amp 0.001 1 100 0.05
 layer Motor: Codex / Walsh Rows / Spectral, Frame 60, Spread 4, mix 0, level 1.5, octave -1, amp 0.4 1 100 0.5
@@ -314,16 +333,21 @@ lfo 6: Sine, rate 0.081, phase 276
 route lfo 6 > f1.cutoff 7, both
 set Drift 16, Analog 33, Voice spread 18
 layer Spindle: Idol, Shape 1 0, Level 1 100, Shape 2 1, Level 2 30, Tune 2 12, Noise 3, Drift 6, octave -3, semitone 7, mix -6, level -1.7, amp 0.6 1 100 0.8
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 random 1: rate 2.3, smooth 20, seed 41
 route random 1 > Head.level 10, both
 route random 1 > Clock.decay 1, both
-set Bass 20, Length 1, Drop 12, Epic 20, Scale 3
+set Bass 28, Length 1, Drop 12, Epic 32, Scale 3
 set Voices 9
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+fx Drive: Tape, amount 4
+fx Delay: Stones: Dropped Coin, mix 10
+set OTT 42
 )",
 R"(Drill Head
 A heavy drill bites, slips and bites. The key is its speed; try Bite and Slip.
 drill, tool, grind, metal
-main 3.2
+main 0.3
 layer Motor: Legion / Comb saw, Resonance 40, Comb pitch 45, Source 30, velocity 100, mix -4, level -4.1, octave -1, amp 0.2 1 100 0.3
 layer Gear: Legion / Pulse voice, Formant 65, Pulse 40, Clusters 55, velocity 100, mix -7, level -7.4, amp 0.2 1 100 0.3
 layer Work: Iron / Plate / Steel / Stick / Rings on, Hardness 90, Decay 0.5, Noise 60, Damping 30, velocity 100, mix 2, level 2.0, amp 0.02 1 100 0.3
@@ -362,20 +386,22 @@ set Drift 14, Analog 27, Voice spread 15
 layer Torque: Idol, Shape 1 2.6, Level 1 80, Width 1 35, Shape 2 2, Level 2 60, Tune 2 0.2, Noise 10, Colour 0.5, Drift 8, drive 12, octave -3, velocity 100, mix -3, level -3.3, amp 0.15 1 100 0.3
 layer Rock: Legion / Scrap metal, Object 35, Hardness 50, Damping 35, velocity 100, mix -4, level -4.0, octave -2, amp 0.02 1 100 0.5
 layer Judder: Idol, amp 0 0.11 0 0.01, loop, mute
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 tie Judder > Rock strike 65, own 0, threshold -34, hold 60, before 5
 route lfo 1 > Torque.semitone 5, both
 route lfo 1 > Judder.decay 3, both
 random 1: rate 0.7, smooth 40, seed 57
 route random 1 > Judder.decay 2, both
-set Bass 30, Punch 70, Length 1, Drop 20, Epic 20, Scale 2.5
+set Bass 30, Punch 70, Length 1, Drop 20, Epic 32, Scale 2.5
 route velocity > Work.Hardness 30
 route velocity > Torque.drive 30
 set Voices 8
+set OTT 42
 )",
 R"(Tide Mill
 Water, a wheel, and wood that has worked for three hundred years. Hold; try Water and Creak.
 water, wood, wheel, calm
-main 4.1
+main 1.0
 layer Water: Legion / Shakers, Object 30, Shake 90, Decay 100, velocity 100, mix -2, level -2.6, amp 0.4 1 100 1
 layer Drops: Legion / Droplets, Scatter 90, Density 85, Chord 80, velocity 100, mix -5, level -5.8, octave 1, amp 0.3 1 100 1
 layer Stream: Idol, Level 1 0, Noise 100, Colour 0.9, velocity 100, mix -2, level -4.2, amp 0.5 1 100 1
@@ -413,16 +439,19 @@ lfo 6: Sine, rate 0.085, phase 216
 route lfo 6 > f1.cutoff 5, both
 set Drift 14, Analog 27, Voice spread 13
 layer Deep: Legion / Falling grains, Scatter 40, Grains 35, Direction 50, velocity 100, mix -3, level -3.5, octave -3, amp 0.6 1 100 1.5
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 route lfo 1 > Deep.level 10, both
 route random 2 > Clock.decay 1.5, both
-set Bass 20, Length 1.6, Drop 10, Epic 25, Scale 4
+set Bass 28, Length 1.6, Drop 10, Epic 32, Scale 4
 route velocity > f1.cutoff 25
 set Voices 10
+fx Drive: Tape, amount 4
+set OTT 42
 )",
 R"(Warp Spindle
 A ship drive that turns space on a spindle. Hold a fifth; try Spin and Depth.
 spaceship, drive, sci-fi, drone
-main -8.5
+main -3.7
 layer Spindle: Flame / Algorithm 2 / Waves Sine Sine Triangle Organ, Level 1 100, Level 2 60, Ratio 2 1.01, Level 3 45, Ratio 3 3.5, Level 4 40, Ratio 4 0.5, Depth 55, velocity 100, mix 0, level 2.0, octave -2, amp 0.6 1 100 1.2
 layer Field: Legion / Harmonics, Bumps 60, Harmonic 40, Width 70, velocity 100, mix -4, level -2.1, octave -1, amp 0.8 1 100 1.4
 layer Ion: Idol, Level 1 0, Noise 100, Colour 1.2, mix -6, level -4.5, amp 0.8 1 100 1.2
@@ -459,18 +488,22 @@ lfo 6: Sine, rate 0.076, phase 341
 route lfo 6 > f1.cutoff 4, both
 set Drift 13, Analog 33, Voice spread 16
 layer Hull: Idol, Shape 1 0, Level 1 100, Shape 2 2, Level 2 30, Tune 2 0.06, Sub 30, Drift 8, drive 8, octave -2, velocity 100, mix -3, level -4.2, amp 1 1 100 1.6
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 random 1: rate 0.23, smooth 60, seed 67
 route random 1 > Hull.level 8, both
 route lfo 2 > Hull.level 8, both
 route velocity > f1.cutoff 30
 route velocity > Ion.level 14
-set Bass 45, Drop 30, Grit 35, Length 3, Epic 45, Scale 5
+set Bass 45, Drop 30, Grit 35, Length 3, Epic 51, Scale 5
 set Voices 9
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+fx Drive: Tape, amount 4
+set OTT 42
 )",
 R"(Chain Hoist
 A chain runs over an iron wheel, link by link. Hold for as long as the weight is moving.
 chain, winch, metal, ratchet
-main -0.7
+main -3.6
 layer Link: Iron / Bar / Steel / Stick / Rings on, Hardness 65, Contact 0.8, Decay 0.5, Damping 25, velocity 100, mix 0, level 2.0, amp 0.001 1 100 0.15
 layer Pawl: Iron / Plate / Bronze / Stick / Rings on, Hardness 75, Contact 0.6, Decay 0.15, Damping 40, Size 3, velocity 100, mix -2, level 0.7, amp 0.001 1 100 0.1, pan 30
 layer Drag: Legion / Scrap metal, Object 60, Hardness 40, Damping 40, mix -3, level -0.6, amp 0.05 1 100 0.2, pan -30
@@ -509,13 +542,15 @@ layer Load: Legion / Bass drum, Attack 30, Brightness 25, Decay 35, velocity 100
 layer Heave: Idol, delay 0.03, amp 0 0.52 0 0.01, loop, mute
 tie Heave > Load strike 75, own 0, threshold -34, hold 80, before 6
 route random 2 > Heave.decay 2, both
-set Bass 25, Punch 80, Length 0.9, Epic 28, Scale 3
+set Bass 28, Punch 80, Length 0.9, Epic 34, Scale 3
 set Voices 6
+fx Drive: Tape, amount 4
+set OTT 42
 )",
 R"(Sick Generator
 A generator with a cough: it surges, sags and catches again. Try Cough, and leave it running.
 generator, broken, electric, horror
-main -3.7
+main -1.7
 layer Rotor: Legion / Filtered saw, Resonance 40, Cutoff 45, Wave 60, velocity 100, mix 0, level 2.0, octave -2, amp 0.2 1 100 0.6
 layer Cough: Legion / Loopback, Ratio 40, Depth 55, Delay 60, velocity 100, mix -5, level -2.7, octave -3, amp 0.2 1 100 0.5
 layer Casing: Iron / Plate / Steel / Hand / Rings on, Hardness 25, Decay 0.4, Size -6, Noise 20, velocity 100, mix -3, level -1.5, amp 0.1 1 100 0.5
@@ -549,17 +584,20 @@ lfo 6: Sine, rate 0.066, phase 30
 route lfo 6 > f1.cutoff 8, both
 set Drift 12, Analog 36, Voice spread 10
 layer Spit: Legion / Sparks, Scatter 80, Density 30, Filter 60, velocity 100, mix -7, level -4.5, amp 0.05 1 100 0.2, pan 40
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 random 1: rate 2.7, smooth 10, seed 77
 route lfo 1 > Spit.level -20, both
 route random 1 > Spit.level 16, both
 route velocity > f1.cutoff 25
-set Bass 35, Drop 22, Grit 55, Length 1.6, Epic 20, Scale 2.5
+set Bass 35, Drop 22, Grit 55, Length 1.6, Epic 32, Scale 2.5
 set Voices 8
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set OTT 42
 )",
 R"(Servo Arm
 A robot arm turns, corrects itself and locks. Play short and long keys, up and down.
 robot, servo, motor, precise
-main -0.1
+main 2.7
 layer Servo: Legion / Bent phase, Ratio 30, Bend 60, Lean 45, velocity 100, mix 0, level -6.6, octave 1, amp 0.01 1 100 0.06
 layer Whine: Codex / Tangled Ring / then Sync, Frame 80, Sync 3, velocity 100, mix -8, level -15.0, octave 1, amp 0.02 1 100 0.06
 layer Gear: Legion / Buzz voice, Formant 2 70, Formant 1 60, Window 30, velocity 100, mix -5, level -3.6, octave -2, amp 0.01 1 100 0.06
@@ -593,15 +631,17 @@ route lfo 6 > f1.cutoff 5, both
 set Drift 16, Analog 30, Voice spread 10
 layer Thunk: Legion / Bass drum, Attack 40, Brightness 35, Decay 22, velocity 100, mix -3, level 1.6, octave -2, delay 0.92, amp 0.001 0.4 0 0.2, to effects
 layer Torque: Idol, Shape 1 2, Level 1 70, Sub 40, drive 6, octave -2, velocity 100, mix -7, level -6.2, amp 0.01 1 100 0.1
-set Bass 15, Length 0.4, Drop 12, Epic 15, Scale 1.5
+set Bass 28, Length 0.4, Drop 12, Epic 32, Scale 1.5
 route velocity > Lock.Hardness 30
 route velocity > f1.cutoff 20
 set Voices 9
+fx Drive: Tape, amount 4
+set OTT 42
 )",
 R"(Dying Terminal
 A screen, a fan and a voice that loses power. The key starts it; short notes only glitch.
 power down, failure, computer, glitch
-main -1.7
+main 1.1
 layer Tone: Codex / Broken Ramp / then Sync, Frame 40, Sync 4, velocity 100, mix 0, level 1.3, octave -1, amp 0.005 1 100 0.2
 layer Voice: Legion / Talker, Model 60, Size 50, Sound 40, velocity 100, mix -3, level 0.6, amp 0.02 1 100 0.2
 layer Fan: Idol, Level 1 0, Noise 100, Colour 0.9, velocity 100, mix -8, level -6.8, amp 0.01 1 100 0.3
@@ -637,20 +677,25 @@ lfo 6: Sine, rate 0.061, phase 90
 route lfo 6 > f1.cutoff 5, both
 set Drift 12, Analog 31, Voice spread 10
 layer Power: Idol, Shape 1 0, Level 1 100, Shape 2 2, Level 2 25, drive 5, octave -1, velocity 100, mix -9, level -11.8, amp 0.005 1 100 0.3
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 route steps 1 > Power.level -14, via lane 2
-set Bass 20, Drop 24, Length 1.4, Epic 30, Scale 3.5
+set Bass 28, Drop 24, Length 1.4, Epic 36, Scale 3.5
 route velocity > f1.cutoff 25
 set Voices 10
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+fx Drive: Tape, amount 4
+set OTT 42
 )",
 R"(Winding Gear
 A huge ratchet takes up slack, tooth by tooth, while the drum groans.
 machine, ratchet, gear, loop
-main 8.0 11.0
+main 4.3
 layer Clock: Idol, amp 0 0.1 0 0.02, loop, mute
 layer Tooth: Iron / Plate / Steel / Stick, Hardness 75, Decay 0.12, Damping 70, semitone -7, mix 0, level 2.0, amp 0 0.15 0 0.1
 layer Drum: Iron / Drum / Wood / Hand / Rings on, Hardness 40, Decay 0.5, Size -18, mix -6, level -1.7, amp 0.01 1 100 0.4
 layer Groan: Strings / Bowed / Wire, Speed 5, Force 90, Rosin 100, octave -2, mix -8, level -16.7, amp 0.3 1 100 0.4, to f1
 layer Motor: Noise / Tape, Colour 20, Hum 80, Low cut 40, mix -13, level -34.3, amp 0.3 1 100 0.4
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 tie Clock > Tooth strike 100, own 0
 filter 1: State low-pass, cutoff 2200, reso 15
 random 2: rate 2.3, smooth 60, seed 12
@@ -673,16 +718,19 @@ macro Heat: Drive.amount to 20, Drive.output to -6
 macro Bloom: Tooth.attack to 8, Drum.attack to 9
 set Drift 6, Voice spread 16
 set Voices 7
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Epic 32, Bass 28, OTT 42
 )",
 R"(Steam Ram
 A piston charges, fires, and lets off.
 machine, piston, steam, rhythm
-main -0.9
+main 0.2
 layer Clock: Idol, amp 0 0.62 0 0.02, loop, mute
 layer Piston: Iron / Drum / Steel / Stick, Hardness 45, Decay 0.4, Damping 50, Size -14, mix 0, level 2.0, amp 0 0.5 0 0.3
 layer Steam: Noise / Colours, Colour 70, Grain 12, Low cut 900, mix -7, level -24.6, amp 0.01 1 100 0.3, to f1
 layer Boiler: Legion / Tuned noise, Filter 30, Clock 20, Resonance 45, octave -1, mix -10, level -5.6, amp 0.4 1 100 0.5
 layer Valve: Iron / Bar / Steel / Stick, Hardness 90, Decay 0.08, octave 1, mix -10, level 6.0, delay 0.3, amp 0 0.1 0 0.05
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 tie Clock > Piston strike 100, own 0
 tie Clock > Valve strike 70, own 0
 steps 1: rate 1/8, count 4, values 0 0.1 1 0.5
@@ -704,15 +752,18 @@ macro Muffle: f1.cutoff to 451
 macro Heat: Drive.amount to 19, Drive.output to -6
 macro Bloom: Piston.attack to 8, Steam.attack to 9
 set Drift 10, Voice spread 16
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Epic 32, Bass 28, OTT 42
 )",
 R"(Cogitator
 A thinking engine of brass and relays works through a sum.
 machine, computer, relays, clockwork
-main -0.7
+main -1.2
 layer Relay: Legion / Byte music, Term 1 35, Term 2 60, Formula 20, mix -8, level -4.6, amp 0.01 1 100 0.15, to f1
 layer Keys: Geiger / Classic, Rate 16, Bursts 60, Tube 1800, Ring 60, Hardness 70, mix 0, level 2.0, amp 0.01 1 100 0.2
 layer Hum: Noise / Tape, Colour 15, Hum 90, Wobble 15, mix -12, level -15.3, amp 0.4 1 100 0.5
 layer Bells: Legion / Toy keys, Mangle 30, Crush 20, Clock 60, octave 1, mix -11, level 1.1, amp 0.005 0.2 0 0.1, to effects
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 filter 1: State low-pass, cutoff 3500, reso 10
 steps 1: rate 1/16, count 12, values 0.2 0.8 0.4 1 0 0.6 0.3 0.9 0.1 0.7 0.5 0
 route steps 1 > Relay.fine 100
@@ -737,16 +788,20 @@ macro Heat: Drive.amount to 18, Drive.output to -6
 macro Bloom: Relay.attack to 8, Keys.attack to 9
 set Drift 12, Voice spread 10
 set Voices 10
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+fx Delay: Stones: Dropped Coin, mix 10
+set Epic 32, Bass 28, OTT 42
 )",
 R"(Waterwheel
 Buckets fill and fall, the axle complains, water runs under.
 machine, water, wood, mill
-main 5.7
+main 0.8
 layer Clock: Idol, amp 0 1.1 0 0.02, loop, mute
 layer Paddle: Iron / Drum / Wood / Hand / Rings on, Hardness 30, Decay 0.6, Damping 50, Size -12, mix -2, level 2.0, amp 0 0.8 0 0.4
 layer Race: Noise / Colours, Colour 40, Grain 45, Movement 70, Speed 1.1, High cut 7000, mix -4, level -21.3, amp 0.6 1 100 0.8
 layer Splash: Legion / Droplets, Scatter 80, Density 55, Chord 30, mix -8, level -15.6, amp 0.05 1 100 0.5, to effects
 layer Axle: Strings / Bowed / Gut, Speed 6, Force 80, Rosin 100, octave -1, mix -11, level -19.8, amp 0.3 1 100 0.4
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 tie Clock > Paddle strike 100, own 0
 lfo 1: Sine, rate 0.9
 route lfo 1 > Splash.level 35, both
@@ -770,16 +825,19 @@ macro Heat: Drive.amount to 21, Drive.output to -6
 macro Bloom: Paddle.attack to 8, Race.attack to 9
 set Drift 10, Voice spread 11
 set Voices 9
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Epic 32, Bass 28, OTT 42
 )",
 R"(Iron Lung
 A bellows engine breathes for something that cannot.
 machine, breathing, horror, medical
-main -9.9
+main -4.6
 layer Air: Noise / Colours, Colour 45, Grain 6, mix 0, level 2.0, amp 0.3 1 100 0.5, to f1
 layer Pipe: Breath / Flute / Breath, Pressure 0.6, octave -2, mix -8, level 0.3, amp 0.3 1 100 0.5, to f1
 layer Motor: Idol, Shape 1 2, Level 1 60, Noise 10, octave -3, mix -8, level 6.0, drive 6, amp 0.5 1 100 0.5
 layer Click: Iron / Bar / Steel / Stick, Hardness 80, Decay 0.06, mix -13, level 6.0, amp 0 0.08 0 0.04
 layer Clock: Idol, amp 0 1.7 0 0.02, loop, mute
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 tie Clock > Click strike 100, own 0
 lfo 1: Sine, rate 0.29
 route lfo 1 > f1.cutoff 25, both
@@ -804,15 +862,18 @@ macro Muffle: f1.cutoff to 220
 macro Heat: Drive.amount to 24, Drive.output to -6
 macro Bloom: Air.attack to 8, Pipe.attack to 9
 set Drift 9, Voice spread 16
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Epic 32, Bass 28, OTT 42
 )",
 R"(Ward Dynamo
 A spinning coil charges the protections; it settles into a purr.
 machine, generator, electric, hum
-main -2.1
+main -0.6
 layer Coil: Legion / Forged iron, Kind 30, Tone 40, Tension 55, octave -1, mix 0, level 2.0, amp 1.4 1 100 0.8, to f1
 layer Field: Flame / Algorithm 5, Level 1 80, Level 2 60, Ratio 2 2, Level 3 40, Ratio 3 3, Depth 40, octave -1, mix -7, level -8.8, amp 1.8 1 100 0.8, to f1
 layer Brush: Noise / Vinyl, Grain 90, Colour 70, Low cut 1200, mix -13, level -11.7, amp 1 1 100 0.5
 layer Base: Idol, Shape 1 0, Level 1 100, octave -2, mix -6, level -7.7, amp 1 1 100 0.8
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 filter 1: State low-pass, cutoff 1800, reso 25
 env 2: attack 2.5, decay 1, sustain 100, release 1.5
 route env 2 > f1.cutoff 25
@@ -838,6 +899,109 @@ macro Bloom: Coil.attack to 8, Field.attack to 9
 macro Detune: Coil.fine to 35, Field.fine to -30
 set Drift 9, Voice spread 16
 set Voices 9
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Epic 32, Bass 28, OTT 42
+)",
+R"(Siege Walker
+A walking war engine: stomp, hiss, chain, again.
+machine, walk, mech, heavy
+main 3.2
+layer Foot: Legion / Bass drum, Attack 50, Brightness 30, Decay 55, octave -2, level -3, amp 0.001 0.9 0 0.2, loop, to direct
+layer Clank: Legion / Forged blow, Material 75, Size 85, Ring 55, octave -1, level -9, amp 0.001 0.45 0 0.2, delay 0.45, starts at delay, to effects
+layer Hiss: Noise / Colours, Colour 65, Grain 45, Movement 60, Resonance 25, level -12, amp 0.3 0.6 0 0.2, delay 0.3, starts at delay, to effects, loop
+layer Motor: Legion / Forged iron, Kind 35, Tone 55, Tension 70, octave -2, level -11, amp 0.5 1 100 0.5, to effects
+layer Chain: Legion / Shakers, Object 55, Shake 75, Decay 75, Spread 80, level -14, amp 0.2 1.1 0 0.2, delay 0.2, starts at delay, to effects, loop
+filter 1: State low-pass, cutoff 9000, reso 8, drive 5
+fx Drive: Tape, amount 10
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Reverb: Hall, size 35, decay 1.8, mix 16
+macro Weight: Foot.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 78
+macro Clank: Clank.level by +8
+macro Hiss: Hiss.level by +8
+set Epic 32, Bass 28, OTT 44, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 0
+hold 4
+)",
+R"(Grand Orrery
+Brass wheels as big as houses, ticking over a warm hum.
+machine, clockwork, brass, gears
+main 3.8
+layer Tick: Iron / Bar / Bronze / Stick, Hardness 80, Decay 0.2, Damping 50, Size 6, level -10, amp 0.001 0.25 0 0.1, loop, to f1
+layer Tock: Iron / Bar / Wood / Stick, Hardness 70, Decay 0.15, Damping 55, Size -8, level -9, amp 0.001 0.5 0 0.1, loop, to f1
+layer Hum: Idol, Shape 1 1, Level 1 90, Tune 1 -0.1, Shape 2 2, Level 2 85, Tune 2 0.11, Drift 7, octave -2, level -14, amp 2 1 100 2, drive 9, to f1
+layer Chime: Legion / Tower bell, Detune 55, Ring 75, Brightness 45, level -15, amp 0.002 3 0 1, to effects
+layer Wheels: Legion / Forged iron, Kind 70, Tone 55, Tension 70, octave -1, level -13, amp 1 1 100 1, to effects
+filter 1: State low-pass, cutoff 10000, reso 8, drive 5
+fx Drive: Tape, amount 4
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Delay: Stones: Dropped Coin, mix 16
+fx Reverb: Hall, size 40, decay 2.2, mix 18
+macro Weight: Tick.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 78
+macro Tock: Tock.level by +8
+macro Hum: Hum.level by +8
+set Epic 32, Bass 28, OTT 44, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 0
+hold 4
+)",
+R"(Forge of Legions
+Hammers, bellows and roaring fire working in shifts.
+machine, forge, smith, fire
+main -0.3
+layer Hammer: Iron / Plate / Armour / Hammer, Hardness 90, Decay 1.2, Damping 35, Size -6, level -7, amp 0.001 0.6 0 0.2, loop, to f1
+layer Sledge: Legion / Forged blow, Material 80, Size 80, Ring 40, octave -1, level -5, amp 0.001 1.3 0 0.3, loop, to effects
+layer Fire: Noise / Colours, Colour 30, Grain 45, Movement 60, Resonance 25, level -9, amp 1 1 100 1, to effects
+layer Bellows: Breath / Flute / Breath, Pressure 0.6, Hiss 100, Bell 200, octave -2, level -9, amp 0.9 1.1 0 0.2, loop, to effects
+layer Deep: Idol, Shape 1 0, Level 1 100, Level 2 0, octave -2, level -12, amp 0.006 9 0 0.4, to direct
+filter 1: State low-pass, cutoff 12000, reso 8, drive 5
+fx Drive: Tape, amount 9
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Reverb: Cave, size 40, decay 2.4, mix 18
+macro Weight: Deep.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 78
+macro Hammer: Hammer.level by +8
+macro Sledge: Sledge.level by +8
+set Epic 32, Bass 28, OTT 44, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 0
+hold 4
+)",
+R"(Tesla Sanctum
+Coils taller than a man, spitting and humming in a stone room.
+machine, electric, coil, hum
+main -1.2
+layer Coil: Idol / Springald sync, Shape 1 1.4, Width 1 55, Level 2 70, octave -2, level -9, amp 0.5 1 100 0.5, to f1
+layer Mains: Idol, Shape 1 3, Level 1 90, Tune 1 -0.1, Shape 2 2, Level 2 85, Tune 2 0.11, Drift 7, octave -2, level -12, amp 0.5 1 100 0.5, drive 9, to f1
+layer Arcs: Noise / Colours, Colour 85, Grain 45, Movement 60, Resonance 25, level -10, amp 0.01 0.3 0 0.1, to effects, loop
+layer Housing: Legion / Forged iron, Kind 48, Tone 55, Tension 70, level -14, amp 1 1 100 1, to effects
+layer Deep: Idol, Shape 1 0, Level 1 100, Level 2 0, octave -2, level -10, amp 0.006 9 0 0.4, to direct
+random 1: rate 9
+route random 1 > Arcs.decay 30, both
+route random 1 > Coil.level -5, both
+filter 1: State low-pass, cutoff 9000, reso 8, drive 5
+fx Drive: Tape, amount 14
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Delay: Stones: Pinball Crypt, mix 16
+fx Reverb: Room, size 30, decay 1.4, mix 14
+macro Weight: Deep.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 78
+macro Coil: Coil.level by +8
+macro Mains: Mains.level by +8
+set Epic 32, Bass 28, OTT 44, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 0
+hold 4
 )",
     };
 }

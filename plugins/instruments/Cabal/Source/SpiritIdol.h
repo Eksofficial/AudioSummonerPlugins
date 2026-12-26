@@ -7,13 +7,17 @@
 // (pass band 20 kHz, nothing left above 38 kHz at 48 kHz x 2), so ring and FM get band-limited input too. Runs at 2x or 4x and comes down through a
 // 63-tap half-band filter. A new shape or width is taken when the wave starts its next cycle, inside that same corrected jump, so it cannot click.
 //
-// Options: 0 sync (osc 1 restarts osc 2), 1 ring (osc 1 becomes osc 1 x osc 2), 2 FM 2 to 1 % (100 % = 4 radians), 3 start phase % of a cycle.
+// Options: 0 sync (osc 1 restarts osc 2), 1 ring (osc 1 becomes osc 1 x osc 2), 2 FM 2 to 1 % (100 % = 4 radians), 3 start phase % of a cycle,
+// 4 body: 0 these oscillators, 1 and up a machine of Springald's or Deadfall's (SpiritIdolBody.h), which uses none of options 0 to 3. Taken at the note's first block.
 
 #include "CabalSimd.h"
 #include "CabalSpirit.h"
+#include "SpiritIdolBody.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
+#include <memory>
 
 namespace cnc
 {
@@ -344,7 +348,8 @@ namespace cnc
 
     // ------------------------------------------------------------------------------------------------------------------ Idol
     // Every plain value that belongs to one note. start() replaces it whole, so a used object cannot differ from a fresh one.
-    struct IdolNote { int fading = 0; bool first = true, fmSeen = false, lastSync = false; float startPhase = 0, phaseRandom = 0, pendVel = -1, pk[7] {}, brown = 0, lastWhite = 0; };
+    struct IdolNote { int fading = 0; bool first = true, fmSeen = false, lastSync = false; float startPhase = 0, phaseRandom = 0, pendVel = -1, pk[7] {}, brown = 0, lastWhite = 0;
+        int body = -1; float gainNow = -1; body::SpringaldVoice* sp = nullptr; body::DeadfallVoice* df = nullptr; };
 
     class SpiritIdol : public Spirit, private IdolNote
     {
@@ -353,15 +358,24 @@ namespace cnc
         {
             sr = sampleRate > 1000 ? sampleRate : 48000; os = oversample >= 4 ? 4 : 2; table = &osc::blep(); osc::tapsLast(); osc::tapsFirst(); osc::twiddle(); osc::upTaps();
             life.prepare (sr); tap.sr = sr; fadeLen = std::max (8, (int) (0.0025 * sr));
-            brownA = (float) std::exp (-2 * osc::kPi * 40.0 / sr); start ({}, nullptr, 1);
+            brownA = (float) std::exp (-2 * osc::kPi * 40.0 / sr);
+            if (springald) springald->prepare (sr);
+            if (dead) dead->prepare (sr);
+            start ({}, nullptr, 1);
+        }
+        // Off the audio thread: makes the machines a sound asks for (body::needs). Once made they stay; the audio thread sees one only when it is ready.
+        void equip (unsigned need)
+        {
+            if ((need & body::needSpringald) && ! springald) { springald = std::make_unique<body::SpringaldVoice>(); springald->prepare (sr); springaldReady.store (springald.get(), std::memory_order_release); }
+            if ((need & body::needDeadfall) && ! dead) { dead = std::make_unique<body::DeadfallVoice>(); dead->prepare (sr); deadReady.store (dead.get(), std::memory_order_release); }
         }
         void start (const NoteInfo& ni, const LayerData*, std::uint32_t seed) override
         {
-            static_cast<IdolNote&> (*this) = IdolNote(); cur = Set(); info = ni; rng.seed (seed); main = Core(); ghost = Core(); up.reset(); life.start(); tap.reset(); guard.reset();
+            static_cast<IdolNote&> (*this) = IdolNote(); cur = Set(); info = ni; noteSeed = seed; rng.seed (seed); main = Core(); ghost = Core(); up.reset(); life.start(); tap.reset(); guard.reset();
             driftA.start (rng); driftB.start (rng);
             phaseRandom = ni.unisonCount > 1 && ni.unison > 0 ? rng.uni() : 0.0f;
         }
-        void release() override { life.released = true; }
+        void release() override { life.released = true; if (df != nullptr) df->m.release(); }
         void choke() override { life.choke (false); }
         bool silent() const override { return life.released && life.still(); }
         unsigned accepts() const override { return acStrike | acFM; }
@@ -370,6 +384,8 @@ namespace cnc
         void render (SpiritBlock& b) override
         {
             using namespace osc;
+            if (body < 0) latch (b);
+            if (body > 0) { renderBody (b); return; }
             // targets of this block
             Set t; const float cps = (float) (0.7 * kBlock / sr), dr = clampf (b.dial[11], 0, 20) / 1200.0f;
             const float da = driftA.step (rng, cps) * dr, db = driftB.step (rng, cps * 1.13f) * dr;
@@ -405,7 +421,14 @@ namespace cnc
 
         void view (SpiritView& v) const override        // four cycles worked out from the live phases, levels, shapes and tuning
         {
-            v = SpiritView(); v.na = v.nb = 256; v.level = life.peak; osc::Rng r; r.s = rng.s | 1u;
+            v = SpiritView(); v.na = v.nb = 256; v.level = life.peak;
+            if (body > 0)       // the last four cycles that were heard
+            {
+                const float len = std::min ((float) osc::Tap::N - 1, (float) (4.0 * sr) / std::max (10.0f, heardHz));
+                for (int i = 0; i < 256; ++i) v.a[(size_t) i] = v.b[(size_t) i] = tap.r[(size_t) ((tap.w - 1 - (int) (len * (float) (255 - i) / 256.0f)) & (osc::Tap::N - 1))];
+                return;
+            }
+            osc::Rng r; r.s = rng.s | 1u;
             const double pa0 = main.a.phi, pb0 = main.b.phi, ratio = cur.ra > 0 ? cur.rb / cur.ra : 1; const Shape &sa = main.a.sh, &sb = main.b.sh;
             for (int i = 0; i < 256; ++i)
             {
@@ -419,6 +442,47 @@ namespace cnc
     private:
         static constexpr float kGain = 0.40f, kNoise = 0.30f, kRing = 1.3f;
         struct Set { float ra = 1, rb = 1, la = 0, lb = 0, ls = 0, ln = 0, ring = 0, fm = 0, colour = 1; };
+
+        // The body is taken once a note. A machine that has not been made yet leaves the oscillators in place.
+        void latch (const SpiritBlock& b)
+        {
+            const float o = b.opt[4]; body = o > 0.5f ? std::min ((int) body::kBodies - 1, (int) (o + 0.5f)) : 0;
+            if (body == body::deadfall) { df = deadReady.load (std::memory_order_acquire); if (df == nullptr) body = 0; }
+            else if (body > 0) { sp = springaldReady.load (std::memory_order_acquire); if (sp == nullptr) body = 0; }
+        }
+        // one voice of a machine: Level 1 is its level (80 = as calibrated), Tune 1 and Drift work on its pitch, a Strike shoots or strikes it again
+        void renderBody (SpiritBlock& b)
+        {
+            using namespace osc;
+            const float cps = (float) (0.7 * kBlock / sr), dr = clampf (b.dial[11], 0, 20) / 1200.0f, tune = exp2f_ (clampf (b.dial[7], -36, 36) / 12 + driftA.step (rng, cps) * dr);
+            float hz[kBlock]; for (int i = 0; i < kBlock; ++i) hz[i] = clampf (b.pitchHz[i] * tune, 8.0f, (float) (0.45 * sr));
+            heardHz = hz[kBlock - 1];
+            const bool start_ = first; first = false;
+            int at = b.strikeAt >= 0 && b.strikeAt < kBlock ? b.strikeAt : -1;
+            float l[kBlock], r[kBlock];
+            // a tie that gives the first hit itself (ownHit false) finds the machine at rest
+            if (df != nullptr)
+            {
+                if (start_) { df->begin (noteSeed); if (info.ownHit) { df->shoot (b.dial, hz[0], info.velocity); if (life.released) df->m.release(); } } else df->dials (b.dial);
+                for (int i = 0; i < kBlock; ++i) { if (i == at) { df->shoot (b.dial, hz[i], b.strikeVel); if (life.released) df->m.release(); } df->sample (hz[i], l[i], r[i]); }
+                df->line.run (b.fm, l, r, kBlock, heardHz, sr);
+            }
+            else
+            {
+                if (start_) { sp->begin (body, b.dial, hz[0], noteSeed); if (info.ownHit) sp->shoot (body, b.dial, hz[0], info.velocity); }
+                sp->dials (body, b.dial);
+                for (int i = 0; i < kBlock; ++i) { if (i == at) sp->shoot (body, b.dial, hz[i], b.strikeVel); sp->sample (hz[i], l[i], r[i]); }
+                sp->line.run (b.fm, l, r, kBlock, heardHz, sr);
+            }
+            // trims that bring one note at velocity 100 to the level of the oscillators
+            static constexpr float kTrim[body::kBodies] = { 1, 0.48f, 0.32f, 0.50f, 0.61f, 0.74f, 0.48f };
+            const float lv = clampf (b.dial[1], 0, 100) / 80.0f, to = lv * lv * kTrim[body];
+            if (gainNow < 0) gainNow = to;
+            float g[kBlock], x[kBlock], p = 0; for (int i = 0; i < kBlock; ++i) g[i] = gainNow + (to - gainNow) * (float) (i + 1) / kBlock;
+            gainNow = to; life.gains (g, kBlock, at, 0.0f);         // (the hit itself is the accent here)
+            for (int i = 0; i < kBlock; ++i) { b.outL[i] = clampf (l[i] * g[i], -4, 4); b.outR[i] = clampf (r[i] * g[i], -4, 4); x[i] = 0.5f * (b.outL[i] + b.outR[i]); p = std::max (p, std::max (std::fabs (b.outL[i]), std::fabs (b.outR[i]))); }
+            life.meter (p, kBlock); tap.write (x, kBlock);
+        }
 
         // One cycle, phase 0..1, all four shapes in phase with each other; `w` is where the first half ends.
         struct Shape
@@ -611,5 +675,8 @@ namespace cnc
 
         double sr = 48000; int os = 2, fadeLen = 120; const osc::Blep* table = nullptr; NoteInfo info; osc::Rng rng; osc::Life life; osc::Tap tap; osc::UpFm up; osc::FmGuard guard; osc::Wander driftA, driftB;
         Core main, ghost; Set cur; float brownA = 0.99f;
+        std::uint32_t noteSeed = 1; float heardHz = 261.63f;
+        std::unique_ptr<body::SpringaldVoice> springald; std::unique_ptr<body::DeadfallVoice> dead;          // written off the audio thread only
+        std::atomic<body::SpringaldVoice*> springaldReady { nullptr }; std::atomic<body::DeadfallVoice*> deadReady { nullptr };
     };
 }

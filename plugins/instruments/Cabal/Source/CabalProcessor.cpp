@@ -217,10 +217,11 @@ void CabalProcessor::applyModule (int engine, int fx, int index, int layer)
 {
     std::string values, curves; modules::Preset m { "", "", "", "" }; Curve<16> amp;
     if (fx >= (int) kFx || (fx < 0 && (! juce::isPositiveAndBelow (engine, (int) kEngines) || ! juce::isPositiveAndBelow (layer, (int) kLayers)))) return;      // an empty layer has no source
-    if (juce::isPositiveAndBelow (index, modules::kEach)) m = fx >= 0 ? modules::effect (fx, index) : modules::source (engine, index);
+    const int factory = fx >= 0 ? modules::kEach : modules::count (engine);
+    if (juce::isPositiveAndBelow (index, factory)) m = fx >= 0 ? modules::effect (fx, index) : modules::source (engine, index);
     else
     {
-        const auto files = moduleFiles (engine, fx); const int at = index - modules::kEach; if (! juce::isPositiveAndBelow (at, files.size())) return;
+        const auto files = moduleFiles (engine, fx); const int at = index - factory; if (! juce::isPositiveAndBelow (at, files.size())) return;
         const auto v = juce::JSON::parse (files[at]); const auto* o = v.getProperty ("values", {}).getDynamicObject(); if (o == nullptr) { tell (files[at].getFileName() + " is not a preset of this kind."); return; }
         for (const auto& p : o->getProperties()) values += p.name.toString().toStdString() + "=" + p.value.toString().toStdString() + ";";
         if (const auto* ops = v.getProperty ("opEnv", {}).getArray())

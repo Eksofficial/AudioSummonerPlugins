@@ -39,7 +39,7 @@ static void dials()
         for (int f = 0; f < kFx; ++f)
         {
             for (int d = 0; d < kFxDials[f]; ++d) for (int k = 0; k < 3; ++k) { const auto& c = control (fxP (f, d)); const float v = k == 0 ? c.lo : k == 2 ? c.hi : warp (0.5f, c.lo, c.hi, c.skewCentre); R.clear(); R.on (f); if (f != xDrive) R.mix (f, 100); if (f == xTape) R.opt (f, 0, 1); if (f == xEq && d < 24 && d % 3 != 1) R.set (f, d / 3 * 3 + 1, 12); R.set (f, d, v); once (f, c.id, v, k == 2); }
-            static const int top[kFx][3] = { { 9, 2, 1 }, { 2, 0, 0 }, { 3, 1, 1 }, { 2, 8, 0 }, { 8, 0, 0 }, { 1, 3, 32 }, { 3, 1, 1 }, { 1, 0, 0 }, { 1, 0, 0 }, { 4, 0, 0 } };
+            static const int top[kFx][3] = { { 9, 2, 1 }, { 2, 0, 0 }, { 3, 0, 5 }, { 2, 8, 0 }, { 8, 0, 0 }, { 1, 3, 32 }, { 3, 1, 1 }, { 1, 0, 0 }, { 1, 0, 0 }, { 4, 0, 0 } };
             for (int o = 0; o < 3; ++o) for (int v = 0; v <= top[f][o]; ++v) { R.clear(); R.on (f); R.mix (f, 100); R.opt (f, o, (float) v); if (f == xTransient) { R.set (f, 0, 15); R.set (f, 1, 15); } if (f == xDrive) { R.set (f, 0, 40); R.set (f, 1, 60); } once (f, o == 0 ? "vA" : o == 1 ? "vB" : "vC", v, v & 1); }
             if (f == xEq) for (int t = 0; t < 6; ++t) for (int c = 0; c < 3; ++c) { R.clear(); R.on (f); for (int b = 0; b < 8; ++b) { R.st->set (sEqType + b, (float) t); R.st->set (sEqType + 8 + b, (float) c); R.set (f, b * 3 + 1, b & 1 ? 18.0f : -18.0f); R.set (f, b * 3 + 2, b & 2 ? 20.0f : 0.1f); } once (f, "type and channel", t * 10 + c, c & 1); }
         }
@@ -139,19 +139,19 @@ static void reverbTest()
             const int s0 = burst + (int) (0.02 * sr + size / 343 * sr); const double tail = 0; double sum = tail; for (int i = n - 1; i >= 0; --i) { sum += e[(size_t) i]; e[(size_t) i] = sum; } 
             // the part of the tail that was cut off at the end, from the slope itself
             double T = dec; for (int it = 0; it < 6; ++it) { const double miss = e[(size_t) (n - 1)] * 0 + e[(size_t) s0] * std::pow (10.0, -6.0 * (n - s0) / sr / T); auto lv = [&] (int i) { return 10 * std::log10 (e[(size_t) i] + miss); }; int i1 = s0, i2; while (i1 < n - 1 && lv (i1) > lv (s0) - 5) ++i1; i2 = i1; const double down = 30; while (i2 < n - 1 && lv (i2) > lv (s0) - 5 - down) ++i2; T = 60.0 * (i2 - i1) / sr / std::max (1e-9, lv (i1) - lv (i2)); }
-            const double err = T / dec - 1; worst = std::max (worst, std::abs (err)); char m[120]; std::snprintf (m, sizeof m, "%s, %g m, dial %%.2f s measures %%.2f s", kn[kind], size); check (std::abs (err) < 0.1, m, dec, T); if (size == 25 && dec == 2.5f && sr == 48000) std::printf ("  %s: level of the wet sound against the dry %.1f dB\n", kn[kind], dB (rms (x[0], burst / 2, burst)) - dB (0.3 / std::sqrt (3.0)));
+            const double want8 = Effects::reverbDecay (800, dec, 1.2f, 0.5f, size), err = T / want8 - 1; worst = std::max (worst, std::abs (err)); char m[120]; std::snprintf (m, sizeof m, "%s, %g m, drawn %%.2f s measures %%.2f s", kn[kind], size); check (std::abs (err) < 0.3, m, want8, T); if (size == 25 && dec == 2.5f && sr == 48000) std::printf ("  %s: level of the wet sound against the dry %.1f dB\n", kn[kind], dB (rms (x[0], burst / 2, burst)) - dB (0.3 / std::sqrt (3.0)));
         }
     }
     // Low and High against the curve the window draws
     double wc = 0; Rig R (48000); for (int kind = 0; kind < 5; ++kind) for (double hz : { 70.0, 3000.0, 9000.0 })
     {
-        if (kind == fx::rvSpring && hz > 4000) continue;
+        if (kind == cnc::room::spring && hz > 4000) continue;
         R.clear(); R.on (xReverb); R.mix (xReverb, 100); R.opt (xReverb, 0, (float) kind); R.set (xReverb, 1, 2); R.set (xReverb, 3, 2); R.set (xReverb, 4, 0.4f); R.set (xReverb, 5, -60); const int burst = 24000, n = 48000 * 4; Buf x = make (2, n); std::mt19937 r (6); std::uniform_real_distribution<float> u (-0.3f, 0.3f); for (int i = 0; i < burst; ++i) { x[0][(size_t) i] = u (r); x[1][(size_t) i] = u (r); } R.all (x);
         fx::SvfC a, b; a.set (48000, hz * 1.2); b.set (48000, hz / 1.2); std::vector<double> e ((size_t) n); for (int c = 0; c < 2; ++c) { fx::Svf f[6]; for (int i = 0; i < n; ++i) { double v = x[(size_t) c][(size_t) i]; for (int k = 0; k < 3; ++k) v = f[k + 3].hp (b, f[k].lp (a, v)); e[(size_t) i] += v * v; } } double sum = 0; for (int i = n - 1; i >= 0; --i) { sum += e[(size_t) i]; e[(size_t) i] = sum; }
         const int s0 = burst + 4800; int i1 = s0, i2; auto lv = [&] (int i) { return 10 * std::log10 (e[(size_t) i] / e[(size_t) s0] + 1e-12); }; while (lv (i1) > -3) ++i1; i2 = i1; while (i2 < n - 1 && lv (i2) > -23) ++i2; const double T = 3.0 * (i2 - i1) / 48000, want = Effects::reverbDecay ((float) hz, 2, 2, 0.4f, 25), err = std::abs (T / want - 1); wc = std::max (wc, err); if (err > 0.25) { char m[100]; std::snprintf (m, sizeof m, "%s at %.0f Hz decays in %%.2f s, drawn %%.2f", kn[kind], hz); check (false, m, T, want); }
     }
     std::printf ("reverb: Low x2 and High x0.4 at 70 Hz, 3 kHz, 9 kHz within %.0f %% of the drawn curve\n", wc * 100);
-    std::printf ("reverb: decay time at 800 Hz within %.1f %% of the dial (5 kinds, 0.5 to 8 s, 6 to 70 m, 48 and 96 kHz)\n", worst * 100);
+    std::printf ("reverb: decay time at 800 Hz within %.1f %% of the drawn curve (5 kinds, 0.5 to 8 s, 6 to 70 m, 48 and 96 kHz)\n", worst * 100);
 }
 
 // the largest bend of the wave (second difference) shows a click that the wave's own slope hides

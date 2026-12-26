@@ -6,7 +6,7 @@ namespace cnc::factory
 R"(Kettle of Wrath
 Four seconds from a simmer to a scream, and the lid comes off with a boom. Try Lid, and shorter lengths.
 riser, steam, tension, hit, metal
-main -5.2
+main -3.5
 layer Water: Idol, Level 1 0, Noise 100, Colour 0.3, Drift 6, velocity 80, mix -3, level -3.3, amp 0.4 1 100 0.05, to f1
 
 layer Whistle: Breath / Flute / Slurred / Overblow 1, Pressure 1.2, Hiss 40, Bell 30, velocity 80, mix -1, level -5.6, octave 1, delay 0.8, amp 1.4 1 100 0.08, to f2
@@ -50,12 +50,14 @@ macro Bigger pot: Lid.Size to -22, Burst.octave to -3, Whistle.octave to 0
 macro Pressure: f2.drive to 20, f2.level to -5, f1.reso to 75
 macro No lid: Lid.level by -40, Burst.level by -12
 macro Kitchen: Reverb.mix to 55, Reverb.decay to 5
-set Epic 70, Scale 6, Tail 22
+set Epic 76, Scale 6, Tail 22
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Bass 36, OTT 46, Clip 45
 )",
 R"(Up the Spire
 Each stair a bell, each bell a step too high, until the big one tolls and the floor shakes. Try Stairs.
 riser, bells, climb, tonal, gothic
-main -0.3
+main -3.8
 layer Stair: Iron / Bell / Bronze / Mallet / Rings on, Hardness 60, Decay 1.2, Damping 25, velocity 80, mix 0, level -0.4, octave 1, amp 0.001 1 100 0.5
 layer Foot: Idol, Shape 1 3, Level 1 100, amp 0 0.32 0 0.02, loop, mute, key follow 0
 layer Wind: Idol, Level 1 0, Noise 100, Colour 0.9, Drift 7, velocity 80, mix -6, level -9.5, amp 0.5 1 100 0.1
@@ -93,12 +95,15 @@ macro Vertigo: Organ.Tune 2 to 6, Voices.Scatter to 50, Stair.Stretch to 35
 macro Gale: Wind.level by 14, f1.reso to 60
 macro Pit: Great bell.octave to -2, Weight.octave to -3, Stair.octave to 0
 macro Tower: Reverb.mix to 60, Reverb.decay to 12
-set Epic 70, Scale 6, Tail 22
+set Epic 76, Scale 6, Tail 22
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+fx Delay: Stones: Spell Trail, mix 15
+set Bass 36, OTT 46, Clip 45
 )",
 R"(It Surfaces
 Bowed bronze climbs out of a rumbling deep for three seconds, and then it is standing in the room. Try Bow and Claws.
 riser, horror, bronze, scream, water
-main -5.6
+main -4.4
 layer Rods: Legion / Water rods, Water 45, Bow 38, Rods 60, velocity 80, mix 0, level -12.9, octave -1, amp 0.5 1 100 0.03, to f1, pan -30
 layer Claws: Legion / Water rods, Water 75, Bow 45, Rods 90, velocity 80, mix -3, level -12.5, semitone 1, amp 1.2 1 100 0.03, to f1, pan 35
 layer Below: Idol, Shape 1 1.8, Level 1 80, Tune 1 -0.08, Shape 2 2.1, Level 2 75, Tune 2 0.09, Noise 12, Drift 7, velocity 80, mix -3, level -14.8, octave -2, drive 8, amp 0.8 1 100 0.03, to f1
@@ -135,13 +140,15 @@ macro Bronze: Impact.level by 5, Impact.Decay to 8, Ringing.level by 5
 macro Never lands: Impact.level by -40, Weight.level by -40, Ringing.level by 3
 macro Cavern: Reverb.mix to 60, Reverb.decay to 9
 route lane 2 > Rumble.level -80
-set Epic 70, Scale 6, Tail 22
+set Epic 76, Scale 6, Tail 22
 set Voices 8
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Bass 36, OTT 46, Clip 45
 )",
 R"(Rope Tightens
 Fibres take the load one at a time, until they do not, and the beam comes down. Try Snap and Creak.
 riser, rope, strain, wood, snap
-main 4.5
+main -2.9
 layer Creak: Strings / Bowed / Gut / Two / Apart 70, Speed 3, Force 100, Rosin 100, Size -6, Body mix 80, Stiffness 40, velocity 80, mix 0, level -15.3, octave -1, drive 6, amp 0.3 1 100 0.02
 layer Low creak: Strings / Bowed / Gut, Speed 1.6, Force 100, Rosin 90, Size -12, Body mix 100, velocity 80, mix -4, level -15.8, octave -2, amp 0.6 1 100 0.02, pan -30
 layer Fibre: Iron / Bar / Wood / Stick / Rings on, Hardness 80, Contact 0.3, Decay 0.06, Damping 60, velocity 80, mix -4, level 1.7, octave 1, amp 0.001 1 100 0.1, pan 30, to effects
@@ -182,14 +189,16 @@ macro Hull: Low creak.level by 9, Beam.Size to -24, Load.level by 6
 macro Slow: Creak.Speed to 1, Creak.Force to 60
 macro It holds: Snap.level by -40, Beam.level by -40, Load.level by 12, Low creak.level by 6, Fibre.level by 5
 macro Ship hold: Reverb.mix to 60, Reverb.decay to 4
-set Epic 70, Scale 6, Tail 22
+set Epic 76, Scale 6, Tail 22
 set Voices 7
 fx Delay: Dark, ms, 1 time 0.29, 1 level 55, feedback 40, mix 16
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Bass 36, OTT 46, Clip 45
 )",
 R"(Turbine Wakes
 Something enormous spins up through every wrong frequency and catches with a slam. Try Catch and Blades.
 riser, turbine, engine, power, sci-fi
-main -1.3
+main -3.0
 layer Rotor: Idol, Shape 1 2, Level 1 80, Shape 2 2.4, Level 2 70, Tune 2 0.18, Drift 10, velocity 90, mix 0, level -7.2, octave -2, drive 6, amp 0.8 1 100 0.3
 layer Whine: Idol / FM 20, Shape 1 0.8, Level 1 70, Shape 2 1.2, Level 2 50, Tune 2 19, Drift 10, velocity 90, mix -7, level -10.6, octave 1, amp 1.6 1 100 0.25, pan 25
 layer Blades: Idol, Level 1 0, Noise 100, Colour 0.9, Drift 10, velocity 90, mix -3, level -6.7, amp 0.8 1 100 0.3
@@ -230,13 +239,14 @@ macro Lower: Rotor.octave to -3, Catch.octave to -3, Whine.octave to 0
 macro Uneven: lfo 1.rate to 9, Rotor.Tune 2 to 1.2, Chop.octave to -2, Whine.level by 5
 macro Misfire: Catch.level by -24, Clutch.level by 6
 macro Dam: Reverb.mix to 60, Reverb.decay to 7
-set Epic 70, Scale 6, Tail 22
+set Epic 76, Scale 6, Tail 22
 set Voices 10
+set Bass 36, OTT 46, Clip 45
 )",
 R"(To the Edge
 A choir walks up a scale that has no top, a drum and a drop answer, and there is only air. Try Sour and Edge.
 riser, choir, epic, tension, drop
-main 2.1
+main -3.0
 layer Tenors: Choir / Tenor / Soft / from U / to A, Count 6, Scatter 14, Tension 60, velocity 80, mix -1, level -9.8, octave -1, amp 0.8 1 100 0.08
 layer Altos: Choir / Alto / Soft / from O / to E, Count 6, Scatter 16, Tension 65, velocity 80, mix 0, level -13.4, semitone 3, delay 0.8, amp 1 1 100 0.08, pan 25
 layer Basses: Idol, Shape 1 2, Level 1 80, Shape 2 2, Level 2 80, Tune 2 0.14, Sub 40, Drift 6, velocity 80, mix -3, level -19.1, octave -2, amp 1.2 1 100 0.08
@@ -273,12 +283,15 @@ macro Children: Tenors.octave to 0, Altos.octave to 1, Tenors.level by -3
 macro Deep drop: Drop.octave to -2, Drop.release to 3, Edge.Size to -24, Edge.Decay to 8, Gasp.level by -10
 macro No ground: Drop.level by -40, Edge.level by -40, Gasp.level by 9, Gasp.decay to 3
 macro Cathedral: Reverb.mix to 60, Reverb.decay to 11
-set Epic 75, Scale 7, Tail 22
+set Epic 81, Scale 7, Tail 22
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+fx Delay: Stones: Falling Stars, mix 15
+set Bass 36, OTT 46, Clip 45
 )",
 R"(Clockwork Panic
 Every wheel in the case runs away at once and the spring lets go. Try Gears.
 riser, clock, mechanical, fast, comic
-main -6.1
+main -3.2
 layer Tick: Iron / Bar / Steel / Stick / Rings on, Hardness 90, Contact 0.2, Decay 0.12, Damping 35, velocity 80, mix 0, level 1.5, octave 1, amp 0.001 1 100 0.08, pan -35
 layer Tock: Iron / Bar / Bronze / Stick / Rings on, Hardness 65, Contact 0.5, Decay 0.2, Damping 40, Size -5, velocity 80, mix 0, level -2.5, amp 0.001 1 100 0.08, pan 35
 layer First: Idol, Shape 1 3, Level 1 100, amp 0 0.4 0 0.01, loop, mute, key follow 0
@@ -320,13 +333,15 @@ macro Tower clock: Tick.octave to -1, Tock.octave to -2, Alarm.octave to -1
 macro Wooden: Tick.Damping to 95, Tock.Damping to 95, Winding.Colour to 0.4
 macro Stopped: Alarm.level by -40, Spring.level by -14
 macro Hallway: Reverb.mix to 60, Reverb.decay to 3
-set Epic 40, Scale 3, Tail 22
+set Epic 58, Scale 3, Tail 22
 set Voices 8
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Bass 36, OTT 46, Clip 45
 )",
 R"(Dawn Reversed
 Light runs backwards into the horizon and shuts like a great stone door. Try Glass and Door.
 riser, reverse, swell, bright, cinematic
-main 6.1
+main -2.5
 layer Light: Codex / Glass Rim / Spectral, Frame 0, Spread 5, velocity 80, mix 0, level -13.8, amp 2.3 0.02 0 0.02, curve -75, voices 4, detune 14
 layer Strings: Idol, Shape 1 2, Level 1 70, Shape 2 2, Level 2 70, Tune 2 0.13, Drift 6, velocity 80, mix -1, level -16.6, amp 2.3 0.02 0 0.02, curve -65, voices 2, detune 16
 layer Glass: Iron / Bell / Glass / Stick / Rings on, Hardness 85, Contact 0.2, Decay 0.7, Damping 10, velocity 80, mix -4, level -17.2, octave 2, amp 0.001 1 100 0.1, pan 30
@@ -363,13 +378,15 @@ macro Stays open: Door.level by -40, Below.level by -14
 macro Violet: Strings.Tune 2 to 3, Light.semitone to -5
 macro Blinding: f1.cutoff to 3500, Light.level by 5
 macro Afterglow: Afterimage.mix to 80, Afterimage.fade to 9
-set Epic 65, Scale 5, Tail 22
+set Epic 71, Scale 5, Tail 22
 set Voices 10
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Bass 36, OTT 46, Clip 45
 )",
 R"(The Long Drop
 A body of sound goes over the edge; you hear it hit, hard and deep, three seconds later. Try Bottom.
 fall, drop, impact, whistle, deep
-main 7.1
+main -3.3
 layer Body: Idol, Shape 1 1.2, Level 1 80, Shape 2 1.2, Level 2 80, Tune 2 0.2, Noise 8, Drift 6, velocity 80, mix 0, level -20.7, octave 1, amp 0.03 1 100 0.03, to f1
 layer Air: Idol, Level 1 0, Noise 100, Colour 0.9, Drift 6, velocity 80, mix -4, level -21.5, amp 0.3 1 100 0.03, to f1
 layer Cry: Choir / Tenor / Hard / from A / to U, Count 1, Tension 90, Air 30, Vibrato 60, Rate 7, velocity 80, mix -5, level -19.0, amp 0.03 1 100 0.03, to f1, pan 20
@@ -407,13 +424,15 @@ macro Bomb: Body.Shape 1 to 0, Body.Shape 2 to 0, Cry.level by -40, Bottom.drive
 macro Water below: Ground.Damping to 100, Ground.Hardness to 5, Bottom.Colour to 2, Bottom.Noise to 100
 macro No bottom: Bottom.level by -40, Ground.level by -40, Dirt.level by -40
 macro Canyon: Reverb.mix to 60, Reverb.decay to 9
-set Epic 75, Scale 6, Tail 22
+set Epic 81, Scale 6, Tail 22
 set Voices 11
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Bass 36, OTT 46, Clip 45
 )",
 R"(Down the Well
 A lantern goes over the edge, scraping bronze all the way, and deep water answers with a boom. Try Scrape.
 fall, horror, bronze, water, well
-main 6.7
+main -3.1
 layer Scrape: Legion / Water rods, Water 60, Bow 46, Rods 80, velocity 85, mix 0, level -19.8, octave 1, amp 0.02 1 100 0.1, to f1, pan -25
 layer Second scrape: Legion / Water rods, Water 85, Bow 34, Rods 40, velocity 85, mix -3, level -25.8, semitone 6, amp 0.3 1 100 0.1, to f1, pan 30
 layer Rush: Idol, Level 1 0, Noise 100, Colour 0.7, Drift 6, velocity 85, mix -4, level -26.2, amp 0.6 1 100 0.1, to f1
@@ -450,13 +469,16 @@ macro Answer: Answer.level by 9, Water.level by -12, Boom.level by -12, Answer.d
 macro Sickening: Second scrape.level by 9, Second scrape.semitone to 1, Scrape.Water to 100
 macro No bottom: Water.level by -40, Answer.level by -40, Lantern.level by 7
 macro Echo: Reverb.mix to 62, Reverb.decay to 9
-set Epic 70, Scale 7, Tail 22
+set Epic 76, Scale 7, Tail 22
 set Voices 8
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+fx Delay: Stones: Spell Trail, mix 15
+set Bass 36, OTT 46, Clip 45
 )",
 R"(Angel Down
 A bright choir loses its height, feather by feather, and lands badly. Try Feathers.
 fall, choir, sad, holy, descent
-main 6.2
+main -3.1
 layer Halo: Choir / High / Soft / from A / to U, Count 5, Scatter 20, Air 35, Glide 1000, velocity 80, mix 0, level -14.5, octave 1, amp 0.06 1 100 0.1, to f1
 layer Wings: Idol, Level 1 0, Noise 100, Colour 1.3, Drift 4, velocity 80, mix -5, level -19.7, amp 0.05 0.24 0 0.1, loop, to effects, pan 30
 layer Feathers: Iron / Bell / Glass / Mallet / Rings on, Hardness 40, Decay 1.2, Damping 15, velocity 80, mix -5, level -16.3, octave 2, amp 0.001 1 100 0.6, to effects
@@ -496,13 +518,15 @@ macro Mourning: Organ.level by 13
 macro Burning: Halo.drive to 14, Wings.Colour to 0.4, Wings.level by 9
 macro Caught: Land.level by -40, Weight.level by -40, Organ.level by 8, Organ.attack to 0.6
 macro Heaven: Reverb.mix to 62, Reverb.decay to 13
-set Epic 70, Scale 6, Tail 22
+set Epic 76, Scale 6, Tail 22
 set Voices 10
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Bass 36, OTT 46, Clip 45
 )",
 R"(Sinking Hull
 Rivets go, air goes, and a mile of black water booms shut over the lamp. Try Rivets and Hollow.
 fall, ship, underwater, metal, groan
-main 0.0
+main -3.3
 layer Plates: Strings / Bowed / Steel / Two / Apart 90, Speed 5, Force 100, Rosin 95, Size -12, Stiffness 60, Body mix 40, velocity 80, mix 0, level -10.1, octave -1, drive 5, amp 0.4 1 100 0.5, to f1
 layer Hull: Iron / Plate / Steel / Hand / Rings on, Hardness 40, Decay 4, Damping 25, Size -20, velocity 80, mix -3, level 2.0, octave -1, amp 0.01 1 100 1.6, to f1
 layer Air: Idol, Level 1 0, Noise 100, Colour 0.7, Drift 10, velocity 80, mix -3, level -16.2, amp 0.6 1 100 0.6, to f1, pan 30
@@ -542,13 +566,15 @@ macro Closes: Closes.level by 4, Closes.octave to -3
 macro Tin boat: Hull.Size to -4, Plates.octave to 0, Keel.Size to -4, Plates.level by -5
 macro Floats: Closes.level by -40, Keel.level by -14
 macro Abyss: Reverb.mix to 60, Reverb.decay to 12
-set Epic 75, Scale 9, Tail 22
+set Epic 81, Scale 9, Tail 22
 set Voices 7
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Bass 36, OTT 46, Clip 45
 )",
 R"(Summoning Rise
 Voices stack up and the floor gives way at the top.
 riser, choir, ritual, impact
-main 0.4
+main -5.3
 layer Voices: Choir / Alto / Soft / from U / to A, Count 6, Scatter 25, Air 30, mix -2, level 2.0, amp 3.4 0.05 0 0.1, curve 40, to f1
 layer Low: Choir / Bass / Hard / from O / to A, Count 3, octave -1, mix -5, level -0.4, amp 3.4 0.05 0 0.1, curve 30, to f1
 layer Wind: Noise / Space, Colour 50, Movement 80, mix -6, level -10.6, amp 3.5 0.05 0 0.1, curve 55, to f1
@@ -574,11 +600,13 @@ macro Muffle: f1.cutoff to 262
 macro Heat: Drive.amount to 21, Drive.output to -6
 macro Stretch: Voices.decay to 0.6, Low.decay to 0.6
 set Drift 8, Voice spread 15
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Epic 58, Bass 36, OTT 46, Clip 45
 )",
 R"(Grinding Ascent
 Iron is wound tighter and tighter until it lets go.
 riser, metal, tension, horror
-main 0.4
+main -4.0
 layer Wind up: Legion / Forged iron, Kind 30, Tone 60, Tension 30, octave -1, mix 0, level 0.1, amp 3 0.05 0 0.05, curve 30, to f1
 layer Scrape: Strings / Bowed / Wire, Speed 20, Force 95, Rosin 100, Stiffness 80, mix -6, level -4.5, amp 3 0.05 0 0.05, curve 45
 layer Teeth: Geiger / Classic, Rate 6, Tube 1400, Ring 70, Hardness 90, mix -7, level -18.1, amp 3 0.05 0 0.05, curve 30
@@ -608,11 +636,14 @@ macro Heat: Drive.amount to 21, Drive.output to -6
 macro Stretch: Wind up.decay to 0.6, Scrape.decay to 0.6
 macro Detune: Wind up.fine to 35, Scrape.fine to -30
 set Drift 11, Voice spread 16
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+fx Delay: Stones: Falling Stars, mix 15
+set Epic 58, Bass 36, OTT 46, Clip 45
 )",
 R"(Star Charge
 A weapon or a gate charging: clean, electric, rising.
 riser, sci-fi, charge, energy
-main -2.6
+main -5.6
 layer Core: Flame / Algorithm 5, Level 1 85, Level 2 70, Ratio 2 2, Level 3 50, Ratio 3 4, Depth 20, mix -1, level -0.7, amp 2.4 0.05 0 0.08, curve 30
 layer Pulse: Idol, Shape 1 3, Level 1 70, Width 1 25, octave -1, mix -6, level -5.0, amp 2.4 0.05 0 0.08, curve 20, to f1
 layer Fizz: Legion / Sparks, Scatter 80, Density 20, Filter 70, mix -9, level 6.0, amp 2.4 0.05 0 0.08, curve 55
@@ -645,15 +676,18 @@ macro Detune: Core.fine to 30, Pulse.fine to -30
 set Drift 14, Voice spread 10
 route velocity > Fizz.level 22
 route velocity > Fire.level 22
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Epic 58, Bass 36, OTT 46, Clip 45
 )",
 R"(Falling Stars
 A long glittering fall that ends in a soft bloom.
 fall, downer, magic, soft
-main -2.6
+main -6.4
 layer Trail: Codex / Glass Flute / Spectral, Frame 40, Spread 4, mix 0, level 2.0, amp 0.05 2.6 0 0.5, voices 4, detune 20
 layer Sparks: Legion / Sparks, Scatter 90, Density 60, Filter 90, octave 1, mix -8, level 6.0, amp 0.05 2.4 0 0.5, to effects
 layer Bloom: Choir / Alto / Soft / from A / to U, Count 5, Air 40, mix -6, level -0.5, delay 2.1, amp 0.3 1.6 0 1, to effects
 layer Bed: Idol, Shape 1 0, Level 1 100, octave -2, mix -9, level -11.0, delay 2.1, starts at delay, amp 0.05 1.4 0 0.5
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 env 2: attack 0, decay 2.6, sustain 0
 route env 2 > Trail.Frame 90
 route env 2 > Sparks.Density 30
@@ -676,11 +710,13 @@ macro Heat: Drive.amount to 20, Drive.output to -6
 macro Stretch: Trail.decay to 7.8, Sparks.decay to 7.2
 macro Detune: Trail.fine to 30, Sparks.fine to -30
 set Drift 14, Voice spread 15
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Epic 58, Bass 36, OTT 46, Clip 45
 )",
 R"(War Drums Gather
 Drums quicken from a walk to a charge, then one great stroke.
 riser, drums, war, build
-main 6.8
+main -2.2
 layer Clock: Idol, amp 0 0.55 0 0.02, loop, mute
 layer Drum: Iron / Drum / Skin / Hammer, Hardness 40, Decay 0.5, Size -12, mix -2, level -2.7, amp 0 1 100 0.3
 layer Low: Legion / Bass drum, Attack 35, Brightness 30, Decay 40, octave -1, mix -4, level -13.9, amp 0 1 100 0.3, to direct
@@ -712,15 +748,17 @@ macro Stretch: Drum.decay to 3.0, Low.decay to 3.0
 macro Detune: Drum.fine to 30, Low.fine to -40
 set Drift 10, Voice spread 14
 set Voices 7
+set Epic 58, Bass 36, OTT 46, Clip 45
 )",
 R"(The Sky Tears
 A wail that climbs far past where it should, then silence.
 riser, scream, horror, tension
-main 1.3
+main -4.5
 layer Wail: Choir / High / Hard / Wail / from A / to I, Count 5, Scatter 40, Air 30, mix 0, level 2.0, amp 3 0.05 0 0.06, curve 35, to f1
 layer String: Strings / Bowed / Steel / Two / Apart 85, Speed 45, Force 70, octave 1, mix -6, level -9.1, amp 3 0.05 0 0.06, curve 45
 layer Hiss: Noise / Colours, Colour 80, Movement 40, mix -10, level -19.4, amp 3 0.05 0 0.06, curve 60, to f1
 layer Under: Idol, Shape 1 2, Level 1 70, octave -2, mix -8, level -10.1, drive 8, amp 3 0.05 0 0.06, to f1
+layer Underweight: Idol, Shape 1 0, Level 1 100, octave -2, level -13, amp 0.03 1 80 0.4, to direct
 filter 1: State low-pass, cutoff 1200, reso 25
 env 2: attack 3, decay 0.05, sustain 0
 route env 2 > f1.cutoff 45
@@ -744,6 +782,172 @@ macro Stretch: Wail.decay to 0.6, String.decay to 0.6
 macro Detune: Wail.fine to 45, String.fine to -40
 set Drift 8, Voice spread 16
 set Voices 6
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+fx Delay: Stones: Spell Trail, mix 15
+set Epic 58, Bass 36, OTT 46, Clip 45
+)",
+R"(Army Approaching
+Horns, drums and voices gather, hang, and charge.
+riser, war, horns, epic
+main -3.4
+layer Horns: Legion / War horns, Section 20, Blow 80, Growl 65, octave -1, level -6, amp 2 1 100 0.5, to effects
+layer Fanfare: Legion / War horns, Section 60, Blow 80, Growl 65, level -10, amp 3 1 100 0.5, to effects
+layer Throng: Choir / Bass / Hard / from O / to A, Count 4, Throat -8, Air 30, Tension 70, Vibrato 15, Glide 300, octave -1, level -8, amp 2.5 1 100 0.5, to f1
+layer March: Legion / Falling grains, Scatter 60, Grains 65, Direction 15, Spread 90, octave -2, level -10, amp 2 1 100 0.5, to effects
+layer Boom: Legion / Bass drum, Attack 55, Brightness 30, Decay 65, Strike 95, octave -2, level -2, amp 0.001 1 0 0.2, delay 3.5, starts at delay, to direct
+layer Deep: Idol, Shape 1 0, Level 1 100, Level 2 0, octave -3, level -6, amp 0.006 2 0 0.4, delay 3.5, starts at delay, to direct
+route lane 1 > f1.cutoff 30
+filter 1: State low-pass, cutoff 10000, reso 8, drive 5
+fx Drive: Tape, amount 8
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Reverb: Hall, size 65, decay 4, mix 20
+gesture 4: once, key C3, pitch 0:-12 0.86:9 0.875:0 1:0, level 0:0.3 0.84:0.85 0.865:0.15 0.875:1 1:1, lane 1 0:0 0.86:1:0.4 1:0.5
+macro Weight: Boom.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 78
+macro Horns: Horns.level by +8
+macro Fanfare: Fanfare.level by +8
+set Epic 60, Bass 40, OTT 50, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 50, Scale 4
+)",
+R"(Abyss Rising
+Something very large comes up from very far down.
+riser, deep, creature, dread
+main -2.9
+layer Upwelling: Breath / Lips / Breath, Pressure 4.5, Growl 85, Hiss 35, Bell 180, octave -3, level -5, amp 3 1 100 0.6, to f1
+layer Drowned: Choir / Bass / Hard / from U / to O, Count 4, Throat -12, Air 30, Tension 70, Vibrato 15, Glide 300, octave -2, level -8, amp 3.5 1 100 0.6, to f1
+layer Water: Noise / Colours, Colour 30, Grain 45, Movement 60, Resonance 25, level -10, amp 3 1 100 0.5, to effects
+layer Strain: Strings / Bowed / Gut, Force 95, Speed 14, Rosin 90, octave -2, level -11, amp 3 1 100 0.5, to f1
+layer Breach: Iron / Plate / Bronze / Hammer, Hardness 80, Decay 4, Damping 35, Size -18, Noise 25, level -6, amp 0.001 2.5 0 1, delay 6.2, starts at delay, to f1
+layer Deep: Idol, Shape 1 0, Level 1 100, Level 2 0, octave -3, level -4, amp 0.006 3 0 0.4, delay 6.2, starts at delay, to direct
+route lane 1 > f1.cutoff 40
+filter 1: State low-pass, cutoff 7000, reso 8, drive 5
+fx Drive: Tape, amount 10
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Delay: Stones: Cavern Collapse, mix 16
+fx Reverb: Cave, size 75, decay 5, mix 24
+gesture 7: once, key C3, pitch 0:-14 0.88:10 0.895:0 1:0, level 0:0.2 0.86:0.85 0.88:0.15 0.895:1 1:1, lane 1 0:0 0.88:1:0.4 1:0.5
+macro Weight: Deep.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 30
+macro Upwelling: Upwelling.level by +8
+macro Drowned: Drowned.level by +8
+set Epic 60, Bass 40, OTT 50, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 50, Scale 4
+)",
+R"(Forge Overload
+The great furnace runs past its limit and bursts.
+riser, machine, fire, burst
+main -6.4
+layer Turbine: Idol / Springald supersaw, Shape 1 2, Width 1 50, Level 2 40, octave -1, level -7, amp 2 1 100 0.4, to f1
+layer Bellows: Legion / Forged iron, Kind 50, Tone 55, Tension 70, octave -1, level -9, amp 2 1 100 0.4, to effects
+layer Pressure: Noise / Colours, Colour 60, Grain 45, Movement 60, Resonance 25, level -9, amp 3 1 100 0.3, to effects
+layer Blow: Legion / Forged blow, Material 70, Size 95, Ring 55, octave -1, level -4, amp 0.001 2 0 0.8, delay 3.52, starts at delay, to effects
+layer Boom: Legion / Bass drum, Attack 55, Brightness 30, Decay 65, Strike 95, octave -2, level -3, amp 0.001 1 0 0.2, delay 3.52, starts at delay, to direct
+layer Deep: Idol, Shape 1 0, Level 1 100, Level 2 0, octave -3, level -5, amp 0.006 2 0 0.4, delay 3.52, starts at delay, to direct
+route lane 1 > f1.cutoff 35
+lfo 1: Sine, rate 7
+route lfo 1 > Turbine.level -8, both
+route lane 1 > lfo 1.rate 40
+filter 1: State low-pass, cutoff 11000, reso 8, drive 5
+fx Drive: Tape, amount 14
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Reverb: Hall, size 55, decay 3, mix 18
+gesture 4: once, key C3, pitch 0:-12 0.86:9 0.875:0 1:0, level 0:0.3 0.84:0.85 0.865:0.15 0.875:1 1:1, lane 1 0:0 0.86:1:0.4 1:0.5
+macro Weight: Boom.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 78
+macro Turbine: Turbine.level by +8
+macro Bellows: Bellows.level by +8
+set Epic 60, Bass 40, OTT 50, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 50, Scale 4
+)",
+R"(Choir of Ascension
+Voices climb on top of voices until the light comes.
+riser, choir, holy, shine
+main -2.5
+layer Low: Choir / Bass / Hard / from O / to A, Count 4, Throat -8, Air 30, Tension 70, Vibrato 15, Glide 300, octave -1, level -7, amp 2 1 100 1, to f1
+layer High: Choir / Bass / Hard / from U / to I, Count 6, Throat 2, Air 30, Tension 70, Vibrato 15, Glide 300, octave 0, level -8, amp 3 1 100 1, to f1
+layer Strings: Strings / Bowed / Gut, Force 60, Speed 14, Rosin 90, octave -1, level -9, amp 2.5 1 100 1, to f1
+layer Sparkle: Legion / Droplets, Scatter 80, Density 80, Chord 60, octave 2, level -13, amp 3 1 100 1, to effects
+layer Arrival: Legion / Tower bell, Detune 55, Ring 75, Brightness 45, octave -1, level -6, amp 0.002 4 0 2, delay 3.52, starts at delay, to effects
+layer Deep: Idol, Shape 1 0, Level 1 100, Level 2 0, octave -3, level -6, amp 0.006 2.5 0 0.4, delay 3.52, starts at delay, to direct
+route lane 1 > f1.cutoff 25
+filter 1: State low-pass, cutoff 15000, reso 8, drive 5
+fx Drive: Tape, amount 2
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Delay: Stones: Spell Trail, mix 16
+fx Reverb: Hall, size 80, decay 6, mix 28
+gesture 4: once, key C3, pitch 0:-12 0.86:9 0.875:0 1:0, level 0:0.3 0.84:0.85 0.865:0.15 0.875:1 1:1, lane 1 0:0 0.86:1:0.4 1:0.5
+macro Weight: Deep.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 30
+macro Low: Low.level by +8
+macro High: High.level by +8
+set Epic 60, Bass 40, OTT 50, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 50, Scale 4
+)",
+R"(Catastrophe Drop
+The floor goes: a great fall ending in the dark.
+downlifter, drop, fall, sub
+main -8.0
+layer Fall: Idol / Springald FM, Shape 1 1, Width 1 35, octave -1, level -7, amp 0.01 1 100 0.6, to f1
+layer Wind: Noise / Colours, Colour 40, Grain 45, Movement 60, Resonance 25, level -9, amp 0.01 1 100 0.6, to effects
+layer Groan: Breath / Lips / Breath, Pressure 4.5, Growl 85, Hiss 35, Bell 180, octave -2, level -10, amp 0.05 1 100 0.6, to f1
+layer Boom: Legion / Bass drum, Attack 55, Brightness 30, Decay 65, Strike 95, octave -2, level -3, amp 0.001 1 0 0.2, to direct
+layer Deep: Idol, Shape 1 0, Level 1 100, Level 2 0, octave -3, level -4, amp 0.006 4 0 0.4, to direct
+layer Rubble: Legion / Falling grains, Scatter 60, Grains 65, Direction 15, Spread 90, octave -2, level -11, amp 0.3 3 0 0.8, delay 0.2, starts at delay, to effects
+route lane 1 > f1.cutoff 30
+filter 1: State low-pass, cutoff 10000, reso 8, drive 5
+fx Drive: Tape, amount 10
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Delay: Stones: Into The Pit, mix 16
+fx Reverb: Cave, size 70, decay 4.5, mix 22
+gesture 4: once, key C3, pitch 0:12 0.1:7 1:-24, level 0:1 0.6:0.7 1:0, lane 1 0:1 1:0
+macro Weight: Boom.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 30
+macro Fall: Fall.level by +8
+macro Wind: Wind.level by +8
+set Epic 60, Bass 40, OTT 50, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 50, Scale 4
+)",
+R"(Heartbeat to War
+Drums quicken under a swelling iron drone.
+riser, drums, tension, pulse
+main -2.5
+layer Heart: Legion / Hand drum, Skin 30, Hit 65, Damping 55, octave -2, level -3, amp 0.001 0.2 0 0.08, loop, to effects
+layer Drone: Legion / Forged iron, Kind 10, Tone 55, Tension 70, octave -1, level -10, amp 2.5 1 100 0.4, to effects
+layer Tension: Strings / Bowed / Gut, Force 85, Speed 14, Rosin 90, octave -1, level -9, amp 3 1 100 0.4, to f1
+layer Horns: Legion / War horns, Section 10, Blow 80, Growl 65, octave -2, level -9, amp 3 1 100 0.4, to effects
+layer Boom: Legion / Bass drum, Attack 55, Brightness 30, Decay 65, Strike 95, octave -2, level -2, amp 0.001 1 0 0.2, delay 3.52, starts at delay, to direct
+layer Deep: Idol, Shape 1 0, Level 1 100, Level 2 0, octave -3, level -6, amp 0.006 2 0 0.4, delay 3.52, starts at delay, to direct
+route lane 1 > f1.cutoff 30
+route lane 1 > Heart.decay -12
+filter 1: State low-pass, cutoff 9000, reso 8, drive 5
+fx Drive: Tape, amount 8
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Reverb: Hall, size 50, decay 3, mix 16
+gesture 4: once, key C3, pitch 0:-12 0.86:9 0.875:0 1:0, level 0:0.3 0.84:0.85 0.865:0.15 0.875:1 1:1, lane 1 0:0 0.86:1:0.4 1:0.5
+macro Weight: Boom.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 78
+macro Heart: Heart.level by +8
+macro Drone: Drone.level by +8
+set Epic 60, Bass 40, OTT 50, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 50, Scale 4
 )",
     };
 }

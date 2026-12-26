@@ -6,7 +6,7 @@ namespace cnc::factory
 R"(Drowned Belfry
 Bells under a lake, and something large that moans as it circles them. Hold a key; try Current and Tolling.
 underwater, bells, deep, eerie
-main -1.2
+main -2.0
 layer Lake: Idol, Shape 1 1.2, Level 1 45, Shape 2 1.8, Level 2 40, Tune 2 0.2, Noise 90, Colour 0.1, Drift 7, velocity 80, mix -4, level -7.9, octave -2, amp 1.8 1 100 2.5
 layer Great: Iron / Bell / Bronze / Mallet / Rings on, Hardness 30, Contact 4, Decay 9, Damping 35, Size -7, velocity 85, mix 0, level 0.7, octave -1, amp 0.001 1 100 4, pan -30
 layer Small: Iron / Bell / Bronze / Mallet / Rings on, Hardness 45, Contact 2, Decay 6, Damping 40, Size 4, velocity 85, mix -1, level 1.3, amp 0.001 1 100 3, pan 45
@@ -38,7 +38,7 @@ filter 1: Ladder low-pass 24, cutoff 1100, reso 22, drive 6
 fx Chorus: Ensemble, voices 4, rate 0.17, depth 9, mix 30
 fx Reverb: Cave, size 70, decay 5.5, high decay 0.2, mix 32
 hold 8
-set Drift 15, Analog 26, Voice spread 16, Width 60, Epic 45, Clip 0, Tail 70, Scale 7
+set Drift 15, Analog 26, Voice spread 16, Width 60, Epic 51, Clip 0, Tail 70, Scale 7
 fx EQ: Low cut 34 0 0.7, High shelf 9833 -4.2 0.7
 macro Current: Lake.level by 6, f1.reso to 60, lfo 1.rate to 0.4
 macro Tolling: Rope.decay to 1.3, Great.level by 5
@@ -49,11 +49,12 @@ macro Abyss: Great.octave to -2, Small.octave to -1, f1.cutoff to 240
 macro Bent: Great.Stretch to -40, Small.Stretch to 35
 macro Silt: Great.level by -18, Small.level by -14
 set Voices 10
+set Bass 16, OTT 35
 )",
 R"(Moor at Dusk
 Wind over heather, a far bird, and something heavy that walks and breathes when the wind drops. Try Gust and Bird.
 wind, outdoor, lonely, bird
-main 5.6
+main 4.9
 layer Wind: Idol, velocity 85, Level 1 0, Noise 100, Colour 0.6, Drift 9, mix 0, level -15.2, amp 2 1 100 3, to f1
 layer Heather: Idol, Level 1 0, Noise 100, Colour 2.2, Drift 9, mix -11, level -16.8, amp 2 1 100 2.5, to f2, pan 40
 layer Whistle: Breath / Flute / Breath, Pressure 0.7, Hiss 80, Bell 40, mix -4, level -26.3, amp 3 1 100 2, pan -35, to f1
@@ -88,7 +89,7 @@ set filter routing Parallel
 fx Delay: Dark, ms, 1 time 0.62, 1 level 60, feedback 35, waver 40, mix 12
 fx Reverb: Hall, size 80, decay 4, mix 24
 hold 8
-set Drift 14, Analog 23, Voice spread 9, Width 55, Epic 40, Clip 0, Tail 65, Scale 7
+set Drift 14, Analog 23, Voice spread 9, Width 55, Epic 46, Clip 0, Tail 65, Scale 7
 fx EQ: Low cut 36 0 0.7, High shelf 9666 -3.2 0.7
 macro Gust: Wind.level by 6, f1.cutoff to 900, Heather.level by 6
 macro Bird: Bird.level by 9, Bird.octave to 2
@@ -99,11 +100,12 @@ macro Reeds: Heather.level by 15, f2.cutoff to 7000
 macro Night: Bird.octave to -1, f2.cutoff to 900, Whistle.octave to -1
 macro Valley: Reverb.mix to 65, Delay.mix to 40
 set Voices 9
+set Bass 16, OTT 35
 )",
 R"(The Well Listens
 Bronze rods round a bowl of black water, drips, and a bow that keeps losing its grip. Try Depth and Grip.
 horror, bronze, water, bowed, dread
-main -7.3
+main -10.1
 layer Rods: Legion / Water rods, Water 30, Bow 0, Rods 50, velocity 85, mix 0, level -5.0, octave -1, amp 1.2 1 100 4, to f1, pan -25
 layer Near rod: Legion / Water rods, Water 35, Bow 28, Rods 85, velocity 85, mix -1, level -4.8, octave -1, semitone 1, delay 2.6, amp 0.8 3.1 0 1.8, loop, to effects, pan 40
 layer Third rod: Legion / Water rods, Water 70, Bow 25, Rods 40, velocity 85, mix -6, level -11.0, octave -1, semitone 6, amp 2.5 1 100 4.5, to f1, pan 10
@@ -136,7 +138,7 @@ set filter routing Parallel
 fx Reverb: Cave, size 52, decay 4, mix 28
 fx EQ: Low cut 32 0 0.7, High shelf 9800 -4 0.7
 hold 9
-set Drift 20, Analog 34, Width 55, Epic 45, Clip 0, Tail 70, Scale 7, Bass 30, Punch 0, Drop 5, Length 5, Sub tune 45
+set Drift 20, Analog 34, Width 55, Epic 51, Clip 0, Tail 70, Scale 7, Bass 30, Punch 0, Drop 5, Length 5, Sub tune 45
 macro Depth: Rods.Water to 100, Near rod.Water to 100, Third rod.level by 8
 macro Grip: Grip.drive to 14, Rods.Bow to 60, Near rod.level by 5
 macro Near rod: Near rod.level by 10, Near rod.Bow to 60, Near rod.delay to 0.4, Rods.level by -9, Third rod.level by -8, Shaft.level by -6
@@ -146,11 +148,12 @@ macro Cluster: Third rod.level by 11, Third rod.semitone to 2, Near rod.level by
 macro Covered: f1.cutoff to 320, Near rod.level by -14
 macro Echoing: Reverb.mix to 62, Reverb.decay to 8
 set Voices 9
+set OTT 35
 )",
 R"(Rain on Canvas
 You are dry, just. Rain on a tent, a slow gutter, and thunder that rolls round the hills. Try Pour.
 rain, tent, weather, cosy, thunder
-main 8.0 3.5
+main 8.0 3.0
 layer Cloth: Legion / Droplets, Scatter 100, Density 85, Chord 0, velocity 78, mix -1, level -10.4, octave 0, amp 1.2 1 100 1.5, to f1
 layer Sheet: Idol, Level 1 0, Noise 100, Colour 1.3, Drift 8, velocity 78, mix -4, level -17.2, amp 1.5 1 100 2, to f1
 layer Canvas: Iron / Drum / Skin / Hand / Rings on, Hardness 35, Decay 0.12, Damping 70, Size 3, mix -3, level -16.3, amp 0.001 1 100 0.3, to f1
@@ -180,7 +183,7 @@ filter 2: Ladder low-pass 24, cutoff 190, reso 24, drive 9
 set filter routing Parallel
 fx Reverb: Room, size 9, decay 0.5, mix 14
 hold 8
-set Drift 12, Analog 37, Voice spread 20, Width 55, Epic 25, Clip 0, Tail 55, Scale 5
+set Drift 12, Analog 37, Voice spread 20, Width 55, Epic 31, Clip 0, Tail 55, Scale 5
 fx EQ: Low cut 42 0 0.7, High shelf 9000 -4.8 0.7
 macro Pour: Sheet.level by 7, Cloth.Density to 100, f1.cutoff to 6500
 macro Easing: Sheet.level by -16, Cloth.Density to 60, Cloth.level by -4
@@ -191,11 +194,12 @@ macro Under wool: f1.cutoff to 600
 macro Hail: Canvas.Hardness to 100, Canvas.level by 8, Cloth.octave to 2
 macro Barn: Reverb.mix to 60, Reverb.size to 40, Reverb.decay to 2.4
 set Voices 10
+set Bass 16, OTT 35
 )",
 R"(Reactor Vigil
 Nobody has touched the desk for years; it is still counting, and now and then it vents. Try Count and Core.
 reactor, science, hum, counter, tension
-main -0.8
+main -2.9
 layer Core: Idol, velocity 85, Shape 1 2, Level 1 80, Shape 2 2, Level 2 80, Tune 2 0.11, Sub 60, Drift 4, mix -2, level -3.0, octave -3, semitone 7, amp 1.5 1 100 2, to f1
 layer Fifth: Idol, velocity 85, Shape 1 1.3, Level 1 70, Shape 2 1.3, Level 2 70, Tune 2 -0.08, Drift 4, mix -5, level -6.2, octave -2, semitone 2, amp 3 1 100 2.5, to f1, pan 25
 layer Coolant: Idol, Level 1 0, Noise 100, Colour 0.9, Drift 4, velocity 85, mix -7, level -7.5, amp 2 1 100 2, to f2
@@ -226,7 +230,7 @@ filter 2: Comb plus, cutoff 340, reso 55, mix 70
 set filter routing Parallel
 fx Reverb: Room, size 60, decay 3, mix 20
 hold 8
-set Drift 22, Analog 26, Voice spread 16, Width 55, Epic 35, Clip 0, Tail 60, Scale 6
+set Drift 22, Analog 26, Voice spread 16, Width 55, Epic 41, Clip 0, Tail 60, Scale 6
 fx EQ: Low cut 36 0 0.7, High shelf 11500 -4.2 0.7
 macro Count: Count.Density to 75, Count.drive to 24, Count.level to 6, Relay.level to 6, Core.level by -8, Coolant.level by -8, Vent.level by -6
 macro Core: f1.cutoff to 1500, Core.drive to 14, Core.level by 6, Coolant.level by -8, Vent.level by -5
@@ -237,11 +241,12 @@ macro Relays: Relay.level by 10, Relay.Decay to 0.6, Core.level by -8, Fifth.lev
 macro Dead air: Core.level by -14, Fifth.level by -14
 macro Dome: Reverb.mix to 65, Reverb.decay to 9
 set Voices 8
+set Bass 16, OTT 35
 )",
 R"(Pine Cathedral
 Tall trees lean on the wind and complain about it; far off, an owl. Try Timber and Needles.
 forest, wind, wood, creak, nature
-main 8.0 0.4
+main 8.0
 layer Crowns: Idol, Level 1 0, Noise 100, Colour 0.9, Drift 7, mix -3, level -16.9, amp 2 1 100 3, to f1
 layer Needles: Idol, Level 1 0, Noise 100, Colour 2.6, Drift 7, mix -10, level -19.6, amp 3 1 100 2.5, to effects, pan 30
 layer Trunk: Strings / Bowed / Gut, Speed 1.6, Force 100, Rosin 95, Size -12, Body mix 100, Stiffness 30, mix 1, level -3.7, octave -2, delay 0.8, amp 0.5 1.6 0 0.6, loop, pan -45, to f2
@@ -275,7 +280,7 @@ filter 2: Struck body, cutoff 240, reso 20, mix 45
 set filter routing Parallel
 fx Reverb: Hall, size 60, decay 2.4, mix 20
 hold 8
-set Drift 12, Analog 25, Voice spread 14, Width 55, Epic 40, Clip 0, Tail 65, Scale 7
+set Drift 12, Analog 25, Voice spread 14, Width 55, Epic 46, Clip 0, Tail 65, Scale 7
 fx EQ: Low cut 36 0 0.7, High shelf 9166 -4.0 0.7
 route random 1 > Lean.decay 14, both
 macro Timber: Trunk.level by 9, Bough.level by 10, Crowns.level by -8
@@ -287,11 +292,12 @@ macro Still air: Crowns.level by -14, Needles.level by -10
 macro Resin: Bough.octave to 1, Bough.level by 9, Trunk.octave to 0
 macro Nave: Reverb.mix to 65, Reverb.decay to 8
 set Voices 8
+set Bass 16, OTT 35
 )",
 R"(Tavern Below
 Talk, a fiddle, a poor fire and somebody's cup, all through a wooden floor. Try Crowd and Upstairs.
 crowd, voices, tavern, interior, fire
-main 8.0 9.5
+main 8.0 8.1
 layer Men: Choir / Bass / Hard / from O / to E, Count 6, Scatter 50, Timing 150, Glide 60, Air 30, Tension 60, Size mix 100, mix 0, level -22.3, octave -1, amp 0.6 1 100 1.2, to f1, pan -30
 layer Others: Choir / Tenor / Hard / from E / to U, Count 5, Scatter 50, Timing 150, Glide 50, Air 40, Size mix 100, mix -3, level -27.3, octave -1, semitone 5, amp 0.9 1 100 1.2, to f1, pan 35
 layer Babble: Idol, Shape 1 2, Level 1 50, Noise 70, Colour 0.7, Drift 4, mix -5, level -30.5, octave -1, amp 0.5 1 100 1, to f1
@@ -323,7 +329,7 @@ route lfo 1 > f1.cutoff 5, both
 filter 1: State low-pass, cutoff 700, reso 8, drive 5
 fx Reverb: Room, size 18, decay 0.8, mix 24
 hold 8
-set Drift 16, Analog 35, Voice spread 25, Width 45, Epic 18, Clip 0, Tail 40, Scale 1.8
+set Drift 16, Analog 35, Voice spread 25, Width 45, Epic 28, Clip 0, Tail 40, Scale 1.8
 fx Drive: Transformer, amount 4.6, bias 21
 fx EQ: Low cut 45 0 0.7, High shelf 10000 -5.6 0.7
 macro Crowd: Babble.level by 8, Men.Count to 8, Others.level by 5
@@ -335,11 +341,12 @@ macro Women: Others.octave to 0, Others.level by 7, Men.level by -8
 macro Brawl: Table.level by 14, Table.Size to -20, Toast.decay to 0.4
 macro Cellar: Reverb.mix to 60, Reverb.decay to 3
 set Voices 5
+set Bass 16, OTT 35
 )",
 R"(After the Battle
 Smoke, far guns, one torn banner, crows, and a horn still calling for someone. Try Guns and Banner.
 war, aftermath, wind, distant, bleak
-main -5.4
+main -6.9
 layer Smoke: Idol, velocity 90, Level 1 0, Noise 100, Colour 0.6, Drift 5, mix -4, level -0.2, amp 1.8 1 100 2.5, to f1
 layer Guns: Idol, Shape 1 0.6, Level 1 90, Noise 70, Colour 0, Drift 5, velocity 90, mix 0, level 2.0, octave -2, drive 8, delay 0.7, amp 0.01 3.4 0 1.5, loop, to f2, curve -45, pan -50
 layer Banner: Idol, Level 1 0, Noise 100, Colour 1.1, Drift 5, velocity 80, mix -6, level -7.0, amp 1 1 100 0.6, to effects, pan 45
@@ -373,7 +380,7 @@ filter 2: Ladder low-pass 24, cutoff 260, reso 15, drive 10
 set filter routing Parallel
 fx Reverb: Cave, size 80, decay 4.5, mix 26
 hold 8
-set Drift 18, Analog 33, Voice spread 14, Width 60, Epic 50, Clip 0, Tail 70, Scale 9, Bass 32, Punch 0, Drop 9, Length 5, Sub tune 42
+set Drift 18, Analog 33, Voice spread 14, Width 60, Epic 56, Clip 0, Tail 70, Scale 9, Bass 32, Punch 0, Drop 9, Length 5, Sub tune 42
 fx EQ: Low cut 34 0 0.7, High shelf 10666 -4.0 0.7
 macro Guns: Guns.level by 4, Guns.decay to 1.1, f2.cutoff to 480, Banner.level by -14, Smoke.level by -5
 macro Banner: Banner.level by 14
@@ -384,11 +391,12 @@ macro Closer: f2.cutoff to 1400, Guns.drive to 18, Guns.level by 3, Reverb.mix t
 macro Wind: Smoke.level by 6, f1.reso to 75, f1.cutoff to 900, f1.level to 5, Smoke.Colour to 1.3, Banner.level by -6, Guns.level by -8
 macro Hours later: Guns.level by -30, Reverb.mix to 55
 set Voices 5
+set OTT 35
 )",
 R"(Glacier Talk
 Kilometres of ice shifting: it groans, cracks, booms and sheds rubble. Low keys are bigger. Try Pings and Weight.
 ice, cold, groan, deep, creature
-main 0.8
+main -1.5
 layer Groan: Strings / Bowed / Wire / Two / Apart 80, Speed 3, Force 100, Rosin 85, Size -12, Body mix 60, Sympathy 70, mix 0, level -6.7, octave -2, amp 1.2 3.1 20 1.8, loop, to f1
 layer Weight: Idol, Shape 1 1.5, Level 1 70, Shape 2 1.5, Level 2 70, Tune 2 -0.3, Noise 30, Colour 0, Drift 6, mix -8, level -19.7, octave -2, semitone 4, amp 2 1 100 3, to f1
 layer Ping: Idol, Shape 1 0, Level 1 90, Shape 2 0, Level 2 50, Tune 2 7.4, Drift 6, mix -3, level -16.1, octave 2, delay 1.7, amp 0.001 2.6 0 0.5, loop, curve -60, to effects, pan 40
@@ -425,7 +433,7 @@ set filter routing Parallel
 fx Afterimage: fade 5, smear 55, focus -44, bend 20, mix 18
 fx Reverb: Cave, size 80, decay 6, high decay 0.8, mix 28
 hold 8
-set Drift 12, Analog 34, Voice spread 22, Width 60, Epic 45, Clip 0, Tail 65, Scale 9
+set Drift 12, Analog 34, Voice spread 22, Width 60, Epic 51, Clip 0, Tail 65, Scale 9
 fx EQ: Low cut 34 0 0.7, High shelf 9000 -5.2 0.7
 macro Pings: Ping.level by 10, Ping.decay to 0.9
 macro Weight: Weight.level by 6, Weight.drive to 14
@@ -436,11 +444,12 @@ macro Meltwater: Ping.decay to 0.16, Ping.level by 8, Groan.level by -10
 macro Deep field: Afterimage.mix to 75
 macro Muffled: f1.cutoff to 180, Ping.level by -20
 set Voices 10
+set Bass 16, OTT 35
 )",
 R"(Harbour Fog
 A horn with nobody at it, a bell on a buoy, a gull, water slapping at piles. Try Horn.
 sea, fog, harbour, night, bell
-main -1.6
+main -2.2
 layer Water: Idol, Level 1 0, Noise 100, Colour 0.5, Drift 8, mix -2, level -5.1, amp 1.5 1 100 2, to f1
 layer Slap: Idol, Level 1 0, Noise 100, Colour 1.2, Drift 8, mix -4, level -6.0, delay 0.3, amp 0.05 1.4 0 0.3, loop, curve -40, to f1, pan -35
 layer Horn: Breath / Lips / Slurred, Pressure 4, Bell 280, Hiss 10, Growl 15, mix -1, level -4.3, octave -3, semitone 5, delay 1.5, amp 0.35 7 0 1.2, loop, curve -80, to f2
@@ -473,7 +482,7 @@ set filter routing Parallel
 fx Delay: Dark, ms, 1 time 0.74, 1 level 55, feedback 30, waver 25, mix 14
 fx Reverb: Hall, size 80, decay 5, high decay 0.3, mix 26
 hold 8
-set Drift 14, Analog 35, Voice spread 21, Width 60, Epic 50, Clip 0, Tail 70, Scale 10
+set Drift 14, Analog 35, Voice spread 21, Width 60, Epic 56, Clip 0, Tail 70, Scale 10
 fx EQ: Low cut 36 0 0.7, High shelf 9666 -5.0 0.7
 macro Horn: Horn.level by 8, Horn body.level by 8
 macro Tide: Water.level by 6, Slap.level by 9
@@ -483,11 +492,12 @@ macro Bigger ship: Horn.octave to -4, Horn body.octave to -3, f2.cutoff to 250
 macro Clear night: f2.cutoff to 2400, f1.cutoff to 2400
 macro No ships: Horn.level by -40, Horn body.level by -40
 macro Thick fog: Reverb.mix to 70, f1.cutoff to 260
+set Bass 16, OTT 35
 )",
 R"(Night Insects
 Small singers, never together, a frog who runs the pond and a bird that will not sleep. Try Swarm and Frog.
 insects, night, frogs, nature, warm
-main 7.2
+main 6.1
 layer Cricket: Idol, key follow 40, Shape 1 1, Level 1 90, Shape 2 0, Level 2 40, Tune 2 0.4, Drift 4, mix 0, level -19.1, octave 2, semitone 9, amp 0.6 1 100 0.3, pan -45, to effects
 layer Katydid: Idol, key follow 40, Shape 1 2, Level 1 30, Noise 100, Colour 2.4, Drift 4, mix -8, level -23.0, octave 3, amp 1.2 1 100 0.3, pan 50, to effects
 layer Reedling: Codex / Moth Wing / Cross-fade, key follow 40, Frame 40, mix -7, level -19.2, octave 3, semitone 6, amp 2 1 100 0.4, pan 15, to effects
@@ -523,7 +533,7 @@ filter 2: State low-pass, cutoff 700, reso 5
 set filter routing Parallel
 fx Reverb: Hall, size 45, decay 1.6, mix 12
 hold 8
-set Drift 12, Analog 30, Voice spread 20, Width 60, Epic 28, Clip 0, Tail 55, Scale 4
+set Drift 12, Analog 30, Voice spread 20, Width 60, Epic 34, Clip 0, Tail 55, Scale 4
 fx EQ: Low cut 70 0 0.7, High shelf 9000 -4.8 0.7
 macro Swarm: Cricket.level by 6, Katydid.level by 9, Reedling.level by 10
 macro Frog: Frog.level by 13, Frog.decay to 0.25
@@ -534,11 +544,12 @@ macro Breeze: Air.level by 8
 macro Alien: Wing.octave to -2, Reedling.octave to 1, Reedling.level by 8
 macro Clearing: Reverb.mix to 55, Reverb.decay to 5
 set Voices 10
+set Bass 16, OTT 35
 )",
 R"(Deep Station
 Air, plates, patient machines and a radio nobody answers, a very long way from anyone. Try Hull and Console.
 space, ship, station, hum, sci-fi
-main -2.0
+main -3.2
 layer Engine: Idol, velocity 85, Shape 1 2, Level 1 70, Shape 2 1.5, Level 2 70, Tune 2 7.02, Sub 50, Drift 7, mix -7, level -6.0, octave -3, amp 2 1 100 2.5, to f1
 layer Vent: Idol, velocity 85, Level 1 0, Noise 100, Colour 0.8, Drift 7, mix -5, level -5.9, amp 2 1 100 2, to f2
 layer Field: Codex / Phaser Rows / Spectral, Frame 20, Spread 3, mix -5, level -4.5, octave -1, amp 3 1 100 3, voices 3, detune 10, to f2, pan 20
@@ -573,7 +584,7 @@ filter 2: Phaser 8, cutoff 700, reso 45, mix 70
 set filter routing Parallel
 fx Reverb: Hall, size 65, decay 4.5, mix 22
 hold 8
-set Drift 12, Analog 20, Voice spread 8, Width 60, Epic 40, Clip 0, Tail 65, Scale 9
+set Drift 12, Analog 20, Voice spread 8, Width 60, Epic 46, Clip 0, Tail 65, Scale 9
 fx EQ: Low cut 32 0 0.7, High shelf 9000 -3.0 0.7
 macro Hull: Hull.level by 11, Strain.decay to 1.2, Engine.level by -8
 macro Console: Console.level by 13, Console.octave to 3, Vent.level by -8, Engine.level by -4
@@ -584,11 +595,12 @@ macro Alarm: Console.octave to 1, Console.level by 17, Console.Shape 1 to 3, Con
 macro Drifting: Engine.level by -22, Vent.level by -8
 macro Hangar: Reverb.mix to 65, Reverb.decay to 10
 set Voices 10
+set Bass 16, OTT 35
 )",
 R"(Cold Lanterns
 Wet bronze sings by itself in a flooded chapel; a lantern knocks and a deep bell answers. Try Procession.
 horror, bronze, water, struck, chapel
-main -3.9
+main -6.1
 layer Lantern: Legion / Water rods, Water 40, Bow 0, Rods 45, velocity 80, mix 0, level -5.4, amp 0.001 1 100 5, to effects, pan -35
 layer Far lantern: Legion / Water rods, Water 30, Bow 0, Rods 50, velocity 75, mix 1, level -9.5, octave -1, semitone 3, amp 2.2 1 100 4.5, to f1, pan 20
 layer Halo: Codex / Cold Nave / Cross-fade, Frame 20, mix -7, level -10.7, octave -1, amp 3 1 100 3.5, to f1
@@ -622,7 +634,7 @@ set filter routing Parallel
 fx Reverb: Hall, size 58, decay 4, mix 30
 fx EQ: Low cut 34 0 0.7, High shelf 10500 -3.5 0.7
 hold 9
-set Drift 20, Analog 28, Width 55, Epic 50, Clip 0, Tail 70, Scale 7
+set Drift 20, Analog 28, Width 55, Epic 56, Clip 0, Tail 70, Scale 7
 macro Procession: Steps.decay to 0.3, Slow steps.decay to 0.6, Lantern.level by 3
 macro Lantern: Lantern.level by 9, Lantern.octave to 1
 macro Flooded: Lantern.Water to 100, Far lantern.Water to 100, Far lantern.level by 5
@@ -632,11 +644,12 @@ macro Floor: Floor.level by 9, f2.cutoff to 900
 macro Snuffed: Far lantern.level by -12, Lantern.level by -6
 macro Nave: Reverb.mix to 80, Reverb.decay to 8, Breath.level by 5
 set Voices 7
+set Bass 16, OTT 35
 )",
 R"(Singing Dunes
 Hot sand sliding until the whole slope hums one note, then letting go in great falls. Try Slide and Glare.
 desert, heat, sand, drone, sun
-main 1.8
+main 0.3
 layer Sand: Idol, velocity 85, Level 1 0, Noise 100, Colour 1.9, Drift 9, mix -3, level -9.6, amp 0.6 1 100 2, to f1
 layer Grains: Legion / Falling grains, Scatter 70, Grains 75, Direction 60, High cut 6000, mix 0, level 4.0, octave 1, amp 1.2 1 100 1.5, to f1, pan -40
 layer Hum: Idol, velocity 85, Shape 1 1.4, Level 1 80, Shape 2 1.4, Level 2 80, Tune 2 0.14, Noise 6, Drift 9, mix 0, level -16.0, octave -1, amp 2.5 1 100 3, to f2
@@ -671,7 +684,7 @@ set filter routing Parallel
 fx Chorus: Ensemble, voices 3, rate 0.21, depth 6, mix 20
 fx Reverb: Hall, size 70, decay 3, mix 18
 hold 8
-set Drift 20, Analog 35, Voice spread 26, Width 60, Epic 38, Clip 0, Tail 60, Scale 6
+set Drift 20, Analog 35, Voice spread 26, Width 60, Epic 44, Clip 0, Tail 60, Scale 6
 fx EQ: Low cut 36 0 0.7, High shelf 11000 -5.8 0.7
 macro Slide: Sand.level by 6, Grains.level by 2, Grains.drive to 6, f1.cutoff to 4200
 macro Glare: Glare.level by 12, f1.level to -3
@@ -682,11 +695,12 @@ macro Wind: f1.cutoff to 700, f1.reso to 65, Sand.level by 9
 macro Dusk: f2.cutoff to 160, Sand.level by -8
 macro Horizon: Reverb.mix to 65, Reverb.decay to 8
 set Voices 8
+set Bass 16, OTT 35
 )",
 R"(Storm Cellar
 The storm is upstairs: thunder, boards that rattle, dust that falls, a hatch that holds for now. Try Hatch.
 storm, wind, shelter, rattle, tension
-main 4.0
+main 3.5
 layer Storm: Idol, velocity 85, Shape 1 1.6, Level 1 30, Noise 100, Colour 0.3, Drift 6, mix -2, level -8.4, octave -2, amp 1.2 1 100 2, to f1
 layer Howl: Breath / Flute / Breath / Overblow 1, Pressure 1.3, Hiss 60, Bell 30, Vibrato 40, mix -4, level -12.5, octave -1, amp 2 1 100 1.8, to f1, pan 35
 layer Boards: Iron / Bar / Wood / Hand / Rings on, Hardness 45, Decay 0.12, Damping 50, Size -5, mix 3, level 2.0, drive 8, amp 0.001 1 100 0.2, to f2, pan -40
@@ -721,7 +735,7 @@ set filter routing Parallel
 fx Compressor: threshold -26, ratio 2.5, attack 20, release 200, makeup 3
 fx Reverb: Room, size 14, decay 0.7, mix 16
 hold 8
-set Drift 16, Analog 29, Voice spread 26, Width 50, Epic 30, Clip 0, Tail 50, Scale 3, Bass 30, Punch 0, Drop 14, Length 5, Sub tune 45
+set Drift 16, Analog 29, Voice spread 26, Width 50, Epic 36, Clip 0, Tail 50, Scale 3, Bass 30, Punch 0, Drop 14, Length 5, Sub tune 45
 fx EQ: Low cut 34 0 0.7, High shelf 10166 -5.8 0.7
 macro Hatch: Hatch.level by 3, Hatch.drive to 16, Hatch.Decay to 1.6, Hatch.Hardness to 75, Push.decay to 0.9, f1.level to -8
 macro Boards: Boards.level by 4, Boards.drive to 20, Boards.Decay to 0.45, f1.level to -8, Thunder.level by -8
@@ -732,11 +746,12 @@ macro Lull: Storm.level by -12, Boards.level by -20, Push.decay to 8
 macro Deep hole: Reverb.mix to 60, Reverb.size to 45, Reverb.decay to 3.5
 macro Tin shed: Boards.Damping to 0, Boards.Decay to 1, Boards.Size to 12, Hatch.Size to 4
 set Voices 9
+set OTT 35
 )",
 R"(Wire Valley
 Miles of wire between poles, humming in the gusts, with half a voice caught in it. Try Voice and Strain.
 wires, radio, static, desolate, tone
-main -5.1
+main -8.1
 layer Wire: Strings / Bowed / Wire / Two / Apart 45, Speed 9, Force 30, Rosin 35, Place 6, Sympathy 100, Body mix 15, mix 0, level -4.5, octave -1, amp 2 1 100 3, to f1
 layer Pole: Idol, Shape 1 0.8, Level 1 70, Shape 2 1.9, Level 2 50, Tune 2 0.12, Drift 7, mix -11, level -9.9, octave -2, amp 2.5 1 100 2.5, to f1
 layer Carrier: Idol / Ring, Shape 1 0, Level 1 70, Shape 2 1, Level 2 60, Tune 2 15.3, Noise 15, Colour 1.6, Drift 7, mix -4, level -7.6, octave 1, amp 1.5 1 100 1, to f2, pan -40
@@ -773,7 +788,7 @@ set filter routing Parallel
 fx Delay: Tape, ms, 1 time 0.33, 1 level 55, feedback 45, waver 60, mix 15
 fx Reverb: Spring, size 40, decay 3.4, mix 22
 hold 8
-set Drift 14, Analog 32, Voice spread 22, Width 60, Epic 40, Clip 0, Tail 65, Scale 8
+set Drift 14, Analog 32, Voice spread 22, Width 60, Epic 46, Clip 0, Tail 65, Scale 8
 fx Drive: Transformer, amount 3.6, bias 27
 fx EQ: Low cut 40 0 0.7, High shelf 9500 -5.2 0.7
 macro Voice: Voice.level by 11, Voice.decay to 4, Wire.level by -9, Pole.level by -5
@@ -785,11 +800,12 @@ macro Other band: f2.cutoff to 3400, Voice.octave to 1
 macro Snowed in: f1.cutoff to 320, Wire.level by -8, Static.level by 10
 macro Far line: Delay.mix to 55, Reverb.mix to 60
 set Voices 8
+set Bass 16, OTT 35
 )",
 R"(Sunken Chapel
 Water stands in the nave; far voices and drops. Hold a low chord.
 ambience, water, chapel, dungeon
-main -3.1
+main -5.0
 layer Room tone: Noise / Space, Colour 30, Movement 40, mix -5, level -9.9, amp 2 1 100 3
 layer Drips: Legion / Droplets, Scatter 85, Density 25, Chord 40, mix -4, level 2.0, amp 0.5 1 100 2, to effects
 layer Voices: Choir / Alto / Soft / from U / to O, Count 4, Air 50, Scatter 18, mix -8, level -7.4, amp 3 1 100 3, to f1
@@ -822,11 +838,12 @@ macro Bloom: Room tone.attack to 8, Drips.attack to 9
 macro Detune: Room tone.fine to 45, Drips.fine to -30
 set Drift 13, Voice spread 9
 set Voices 11
+set Epic 28, Bass 16, OTT 35
 )",
 R"(Night Watch Fire
 A small fire, wind beyond the wall, something out there now and then.
 ambience, fire, camp, night
-main -5.0
+main -8.5
 layer Flames: Noise / Colours, Colour 18, Grain 25, Movement 85, Speed 3.5, High cut 3000, mix -4, level -3.3, amp 1 1 100 2
 layer Crackle: Noise / Vinyl, Grain 85, Colour 60, Low cut 900, mix -5, level 2.0, amp 0.5 1 100 1.5
 layer Wind: Noise / Space, Colour 55, Movement 90, Speed 0.2, mix -9, level -12.5, amp 3 1 100 3, to f1
@@ -858,11 +875,12 @@ macro Bloom: Flames.attack to 8, Crackle.attack to 9
 macro Detune: Flames.fine to 30, Crackle.fine to -40
 set Drift 6, Voice spread 8
 set Voices 11
+set Epic 28, Bass 16, OTT 35
 )",
 R"(Engine Deck
 Below decks on something very large and not quite of this world.
 ambience, sci-fi, ship, hum
-main -4.8
+main -6.7
 layer Turbine: Idol, Shape 1 2, Level 1 70, Shape 2 3, Level 2 50, Tune 2 0.08, octave -2, mix -3, level 2.0, drive 6, amp 1.5 1 100 2, to f1
 layer Vents: Noise / Tape, Colour 45, Grain 4, Hum 30, mix -7, level -7.8, amp 2 1 100 2
 layer Pings: Iron / Bell / Glass / Stick / Rings on, Hardness 40, Decay 2, octave 2, mix -15, level -4.4, amp 0.001 1.2 0 1, to effects
@@ -892,11 +910,12 @@ macro Bloom: Turbine.attack to 8, Vents.attack to 9
 macro Detune: Turbine.fine to 30, Vents.fine to -30
 set Drift 7, Voice spread 13
 set Voices 11
+set Epic 28, Bass 16, OTT 35
 )",
 R"(Swamp at Midnight
 Frogs, insects and bad water. Nothing here is friendly.
 ambience, swamp, insects, frogs
-main 0.0
+main -3.7
 layer Crickets: Flame / Algorithm 5, Level 1 80, Level 2 60, Ratio 2 3, Depth 30, octave 3, mix -10, level 4.4, amp 0.5 1 100 1.5
 layer Frogs: Legion / Talker, Model 20, Size 75, Sound 35, octave -1, mix -5, level 2.0, amp 0.02 0.25 0 0.1, loop, to f1
 layer Mire: Legion / Droplets, Scatter 70, Density 30, Chord 0, octave -1, mix -8, level 4.9, amp 0.5 1 100 2, to effects
@@ -925,11 +944,12 @@ macro Heat: Drive.amount to 19, Drive.output to -6
 macro Bloom: Crickets.attack to 8, Frogs.attack to 9
 macro Detune: Crickets.fine to 35, Frogs.fine to -30
 set Drift 9, Voice spread 16
+set Epic 28, Bass 16, OTT 35
 )",
 R"(Iron Market
 A far square: hammers, carts and murmur, heard from a high window.
 ambience, town, smithy, fantasy
-main -2.0
+main -6.1
 layer Murmur: Choir / Tenor / Breath / from A / to O, Count 8, Scatter 50, Timing 150, Air 60, mix -5, level 2.0, amp 1.5 1 100 2, to f1
 layer Smith: Iron / Bar / Steel / Hammer / Rings on, Hardness 85, Decay 1, octave 1, mix -9, level 0.8, amp 0.001 0.7 0 0.5, to effects
 layer Cart: Legion / Shakers, Object 80, Shake 60, Decay 60, octave -2, mix -9, level 6.0, amp 1 1 100 1, to f1
@@ -956,11 +976,12 @@ macro Heat: Drive.amount to 24, Drive.output to -6
 macro Bloom: Murmur.attack to 8, Smith.attack to 9
 macro Detune: Murmur.fine to 45, Smith.fine to -40
 set Drift 12, Voice spread 16
+set Epic 28, Bass 16, OTT 35
 )",
 R"(Wind on the Pass
 High cold wind that whistles in the rocks.
 ambience, wind, mountain, cold
-main -9.4
+main -13.8
 layer Gale: Noise / Space, Colour 45, Movement 90, Speed 0.5, mix 0, level -0.3, amp 2 1 100 3, to f1
 layer Whistle: Noise / Colours, Resonance 92, Tone 900, Movement 60, mix -8, level -8.6, amp 3 1 100 3
 layer Second: Noise / Colours, Resonance 90, Tone 1350, Movement 70, Speed 0.4, mix -12, level -11.7, amp 4 1 100 3
@@ -991,6 +1012,86 @@ macro Heat: Drive.amount to 22, Drive.output to -6
 macro Bloom: Gale.attack to 8, Whistle.attack to 9
 macro Detune: Gale.fine to 35, Whistle.fine to -30
 set Drift 11, Voice spread 12
+set Epic 28, Bass 16, OTT 35
+)",
+R"(Siege At Dawn
+A battle far off: horns, dull blows and smoke on the wind.
+ambience, battle, distant, war
+main 1.8
+layer Horns: Legion / War horns, Section 30, Blow 80, Growl 65, octave -1, level -12, amp 4 1 100 4, to effects
+layer Catapults: Legion / Bass drum, Attack 30, Brightness 15, Decay 70, octave -2, level -8, amp 0.002 1.5 0 0.6, loop, to effects, pan -30
+layer Fire: Legion / Falling grains, Scatter 60, Grains 65, Direction 15, Spread 90, level -13, amp 3 1 100 3, to effects
+layer Smoke: Noise / Colours, Colour 30, Grain 45, Movement 60, Resonance 25, level -13, amp 3 1 100 3, to effects
+layer Voices: Dust / Panic, Density 40, Size 180, Stereo 80, Position 30, level -18, amp 3 1 100 3, to effects
+random 1: rate 0.3, smooth 60
+route random 1 > Catapults.decay 20, both
+filter 1: State low-pass, cutoff 3500, reso 8, drive 5
+fx Drive: Tape, amount 4
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Delay: Stones: Cavern Collapse, mix 16
+fx Reverb: Cave, size 80, decay 5, mix 32
+macro Weight: Horns.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 30
+macro Catapults: Catapults.level by +8
+macro Fire: Fire.level by +8
+set Epic 28, Bass 16, OTT 36, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 0
+hold 4
+)",
+R"(Goblin Warren
+Dripping tunnels, scheming voices and a drum somewhere deeper.
+ambience, cave, goblin, crowd
+main 2.7
+layer Gossip: Dust / Mischief, Density 40, Size 180, Stereo 80, Position 30, level -10, amp 1 1 100 2, to effects
+layer Drips: Legion / Droplets, Scatter 80, Density 80, Chord 60, level -13, amp 1 1 100 2, to effects
+layer Deep drum: Legion / Hand drum, Skin 25, Hit 50, Damping 45, octave -2, level -9, amp 0.002 1.8 0 0.6, loop, to effects
+layer Air: Noise / Colours, Colour 25, Grain 45, Movement 60, Resonance 25, level -15, amp 2 1 100 2, to effects
+layer Echo: Choir / Bass / Hard / from U / to U, Count 4, Throat -8, Air 30, Tension 70, Vibrato 15, Glide 300, octave -2, level -18, amp 4 1 100 4, to f1
+filter 1: State low-pass, cutoff 8000, reso 8, drive 5
+fx Drive: Tape, amount 3
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Reverb: Cave, size 60, decay 4, mix 30
+macro Weight: Gossip.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 78
+macro Drips: Drips.level by +8
+macro Deep drum: Deep drum.level by +8
+set Epic 28, Bass 16, OTT 36, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 0
+hold 4
+)",
+R"(Frozen Citadel
+Wind through broken towers, a bell that rings itself.
+ambience, ice, wind, ruin
+main 0.1
+layer Gale: Breath / Flute / Breath, Pressure 0.7, Hiss 100, Bell 60, octave -1, level -8, amp 3 1 100 3, to effects
+layer Whistle: Breath / Flute / Breath, Pressure 0.7, Hiss 100, Bell 60, octave 1, level -15, amp 4 1 100 4, to effects
+layer Snow: Noise / Colours, Colour 75, Grain 45, Movement 60, Resonance 25, level -14, amp 3 1 100 3, to effects
+layer Far bell: Legion / Tower bell, Detune 65, Ring 85, Brightness 30, octave -1, level -12, amp 0.002 6 0 3, loop, to effects
+layer Deep: Idol, Shape 1 0, Level 1 100, Level 2 0, octave -3, level -14, amp 0.006 9 0 0.4, to direct
+random 1: rate 0.2, smooth 80
+route random 1 > Gale.level 8, both
+route random 1 > f1.cutoff 15, both
+filter 1: State low-pass, cutoff 9000, reso 8, drive 5
+fx Drive: Tape, amount 2
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Delay: Stones: Spell Trail, mix 16
+fx Reverb: Hall, size 80, decay 6, mix 30
+macro Weight: Deep.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 30
+macro Gale: Gale.level by +8
+macro Whistle: Whistle.level by +8
+set Epic 28, Bass 16, OTT 36, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 0
+hold 4
 )",
     };
 }

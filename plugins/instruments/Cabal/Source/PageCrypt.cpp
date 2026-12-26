@@ -78,7 +78,7 @@ namespace cnc::ui
                     if (! snd()) return; const auto q = r.withTrimmedTop (22); past (L, B.data(), q, lightOf (f), 0.42f, 0.06f, 1.6f); const float w = q.getWidth() / 255; for (int i = 0; i < 256; ++i) if (const float up = juce::jlimit (0.0f, 1.0f, (A[(size_t) i] - 0.54f) * 3); up > 0) { const float y = q.getBottom() - juce::jlimit (0.0f, 1.0f, B[(size_t) i]) * q.getHeight(); L.streak (q.getX() + w * (float) i, y, q.getBottom(), lightOf (f).main, 0.40f * up, 0, w); }     // where it lifts, the level burns
                 }, [] (G& g, R r) { corner (g, r, "level, the last four seconds; bright where it is lifted"); });
                 lightBox (p.display (R (8, 264, 613, 80), {}), key, [] (G& g, R r) { g.setColour (col (Scr().line2)); g.fillRect (R (r.getX(), r.getCentreY(), r.getWidth(), 0.8f)); }, [snd, &A, f] (Light& L, R r) { if (! snd()) return; P2 q[256]; glow (L, q, trace (q, A.data(), 256, r, 0, 1), lightOf (f), r.getCentreY(), 0.42f, 0.12f, 1.6f); spark (L, q[255].translated (-3, 0), lightOf (f), 0.8f); }, [] (G& g, R r) { corner (g, r, "gain it adds, +18 to -18 dB"); });
-                row ({ { fxP (f, 0), "Attack" }, { fxP (f, 1), "Sustain" }, { fxP (f, 2), "Speed" }, { fxP (f, 3), "Length" }, { fxP (f, 4), "Output" }, { fxP (f, 5), "Mix" } }, 387, 25); p.seg (R (106, 455, 110, 21), fxS (f, vB), { "L R", "Mid" }); cap (106, 110, "Listens to"); p.seg (R (413, 455, 110, 21), fxS (f, vC), { "Off", "On" }); cap (413, 110, "Soft clip"); break;
+                row ({ { fxP (f, 0), "Attack" }, { fxP (f, 1), "Sustain" }, { fxP (f, 3), "Drive" }, { fxP (f, 2), "Tilt" }, { fxP (f, 4), "Output" }, { fxP (f, 5), "Mix" } }, 387, 25); p.menu (R (230, 455, 170, 21), fxS (f, vC), { "Tape", "Clip", "Tube", "Diode", "Fold", "Fuzz" }).tip = "What Drive drives into (Anvil's saturators)."; cap (230, 170, "Saturator"); break;
             case xEq:
             {
                 static int band = 3; p.seg (R (138, 35, 104, 21), fxS (f, vA), { "Pre", "Post", "Both" }).tip = "The analyser: before the EQ, after it, or both.";
@@ -131,11 +131,24 @@ namespace cnc::ui
             }
             case xDelay:
             {
-                menu ({ "Clean", "Tape", "Dark", "Crushed" }); for (int n = 0; n < 4; ++n) { const float y = 62 + 70.8f * (float) n; const Col c = k.withMultipliedAlpha (1.0f - 0.17f * (float) n); p.note (R (12, y + 4, 20, 20), Str (n + 1), c, 13, Just::centred, 2); auto& t = p.add<Num> (R (32, y + 4, 96, 21), delayLine (n, 0), "Time", c); t.fmt = [&h] (float v) { if (h.on (fxS (xDelay, vB))) return Str (juce::roundToInt (Effects::delayMs (v, true, h.p.tempo()))) + " ms"; static const float at[] = { 0.0625f, 0.125f, 0.1667f, 0.25f, 0.3333f, 0.375f, 0.5f, 0.6667f, 0.75f, 1, 1.5f, 2, 3, 4, 8 }; static const char* const nm2[] = { "1/64", "1/32", "1/16 T", "1/16", "1/8 T", "1/16 D", "1/8", "1/4 T", "1/8 D", "1/4", "1/4 D", "1/2", "1/2 D", "1 bar", "2 bars" }; for (int i = 0; i < 15; ++i) if (std::abs (v - at[i]) < 0.004f) return Str (nm2[i]); return Str (v, 2) + " bt"; }; auto& l = p.add<Slider> (R (10, y + 36, 120, 20), delayLine (n, 1), "Level", c); juce::ignoreUnused (l); auto& q = p.add<Quiet> (R (134, y + 2, 44, 34), delayLine (n, 1), "Level", c); q.last = true; auto& z = p.add<Quiet> (R (178, y + 2, 42, 34), delayLine (n, 2), "Pan", c); z.last = true; z.fmt = [] (float v) { return std::abs (v) < 0.5f ? Str ("C") : Str (std::abs (juce::roundToInt (v))) + (v < 0 ? " L" : " R"); }; }
+                { juce::StringArray ks { "Clean", "Tape", "Dark", "Crushed" }; for (const char* s : fx::kStoneName) ks.add (s); auto& m2 = menu (ks); m2.heads = { { 0, "Echoes" }, { fx::kStone0, "After Hailstone: line 1 sets the length" } }; m2.setBounds (R (121, 35, 158, 21).toNearestInt()); } for (int n = 0; n < 4; ++n) { const float y = 62 + 70.8f * (float) n; const Col c = k.withMultipliedAlpha (1.0f - 0.17f * (float) n); p.note (R (12, y + 4, 20, 20), Str (n + 1), c, 13, Just::centred, 2); auto& t = p.add<Num> (R (32, y + 4, 96, 21), delayLine (n, 0), "Time", c); t.fmt = [&h] (float v) { if (h.on (fxS (xDelay, vB))) return Str (juce::roundToInt (Effects::delayMs (v, true, h.p.tempo()))) + " ms"; static const float at[] = { 0.0625f, 0.125f, 0.1667f, 0.25f, 0.3333f, 0.375f, 0.5f, 0.6667f, 0.75f, 1, 1.5f, 2, 3, 4, 8 }; static const char* const nm2[] = { "1/64", "1/32", "1/16 T", "1/16", "1/8 T", "1/16 D", "1/8", "1/4 T", "1/8 D", "1/4", "1/4 D", "1/2", "1/2 D", "1 bar", "2 bars" }; for (int i = 0; i < 15; ++i) if (std::abs (v - at[i]) < 0.004f) return Str (nm2[i]); return Str (v, 2) + " bt"; }; auto& l = p.add<Slider> (R (10, y + 36, 120, 20), delayLine (n, 1), "Level", c); juce::ignoreUnused (l); auto& q = p.add<Quiet> (R (134, y + 2, 44, 34), delayLine (n, 1), "Level", c); q.last = true; auto& z = p.add<Quiet> (R (178, y + 2, 42, 34), delayLine (n, 2), "Pan", c); z.last = true; z.fmt = [] (float v) { return std::abs (v) < 0.5f ? Str ("C") : Str (std::abs (juce::roundToInt (v))) + (v < 0 ? " L" : " R"); }; }
                 struct Echo { float span = 1; }; auto S = std::make_shared<Echo>();
                 lightBox (p.display (R (222, 62, 399, 282), {}), [&h, f] { return stir (dialsOf (h, f), (float) h.p.tempo()); }, [] (G& g, R r) { const auto q = r.reduced (22, 28); g.setColour (col (Scr().line2)); g.fillRect (R (q.getX(), q.getCentreY(), q.getWidth(), 0.8f)); corner (g, r, "L", Just::topLeft); corner (g, r, "R", Just::bottomLeft); }, [&h, snd, &B, S, f] (Light& L, R r)
                 {
                     const auto q = r.reduced (22, 28); const double bpm = h.p.tempo(); const bool on = snd(); const auto& t0 = lightOf (f); float far_ = 0.25f; auto secs = [&] (int n) { return (float) Effects::delayMs (h.get (delayLine (n, 0)), h.on (fxS (xDelay, vB)), bpm) * 0.001f; }; for (int n = 0; n < 4; ++n) if (h.get (delayLine (n, 1)) > 0.5f) far_ = juce::jmax (far_, secs (n));
+                    const int kind = h.geti (fxS (xDelay, vA)); if (kind >= fx::kStone0)
+                    {
+                        // the stones: the pattern and its first repeats, each echo a stroke placed by its side and lifted or sunk by its pitch
+                        const auto& set = fx::stones()[(size_t) juce::jmin (kind - fx::kStone0, fx::kStones - 1)]; const float lv = h.get (delayLine (0, 1)) * 0.01f, len = juce::jmin (10.0f, 2 * secs (0)), fb = h.get (fxP (xDelay, 12)) * 0.01f, half = q.getHeight() / 2, lp = h.get (delayLine (0, 2)) * 0.01f; const bool ping = h.on (fxS (xDelay, vC)); const float span = S->span = juce::jmax (0.05f, len * 2);
+                        L.streak (q.getX(), q.getY(), q.getBottom(), t0.main, 0.7f, 0.7f, 2.2f); if (lv < 0.005f) return; float a = lv;
+                        for (int k = 0; k < 2; ++k, a *= fb) for (int i = 0; i < set.n; ++i)
+                        {
+                            const auto& E = set.e[i]; const float g = a * juce::jmin (1.0f, E.gain); if (g < 0.02f) continue; const float ago = len * ((float) k + E.frac), x = q.getX() + q.getWidth() * ago / span, pan = juce::jlimit (-1.0f, 1.0f, (ping ? E.ping : E.pan) + lp);
+                            const float y = q.getCentreY() - juce::jlimit (-24.0f, 24.0f, E.semis) / 24 * half * 0.5f, up = g * juce::jmin (1.0f, 1 - pan) * half * 0.5f, dn = g * juce::jmin (1.0f, 1 + pan) * half * 0.5f;
+                            L.streak (x, y - up, y, t0.main, 0.5f, 0.8f, 2); L.streak (x, y, y + dn, t0.main, 0.8f, 0.5f, 2); L.point ({ x, y }, 2.6f, t0.hot, 0.5f);
+                        }
+                        return;
+                    }
                     const float span = S->span = far_ * 4, fb = h.get (fxP (xDelay, 12)) * 0.01f, half = q.getHeight() / 2; auto was = [&] (float ago) { return ! on || ago >= 4 ? 0.0f : juce::jlimit (0.0f, 1.0f, B[(size_t) juce::jlimit (0, 255, 255 - (int) (ago * 64))]); };      // how loud the echoes were so many seconds ago
                     if (on) { P2 a[120], b[120]; for (int i = 0; i < 120; ++i) { const float u = (float) i / 119, y = was (u * span) * half * 0.42f, x = q.getX() + u * q.getWidth(); a[i] = { x, q.getCentreY() - y }; b[i] = { x, q.getCentreY() + y }; } L.ribbon (a, b, 120, cool().deep, 0.10f, 0.10f, 0.15f); }
                     const float now = 0.35f + 0.65f * was (0); L.streak (q.getX(), q.getY(), q.getBottom(), t0.main, now, now, 2.2f);
@@ -192,15 +205,10 @@ namespace cnc::ui
     }
     void popStrip (Panel& p, float y)
     {
-        // what moves something stands first and full; the rest follow as outlines. More than two rows in use: all in their fixed places
-        std::vector<int> used, free_; for (const int s : stripSources()) (p.h.rowsFrom (s) > 0 ? used : free_).push_back (s);
-        auto lay = [&p, y] (const std::vector<int>& v, int first, int rows, int least)
-        {
-            const int per = juce::jmax (least, ((int) v.size() + rows - 1) / juce::jmax (1, rows)); const float one = 550.0f / (float) juce::jmax (1, per);
-            for (int i = 0; i < (int) v.size(); ++i) { auto c = sourceCell (p.h, v[(size_t) i], true); c->setBounds (R (5 + one * (float) (i % per), y + 20.0f * (float) (first + i / per), one - 2, 18).toNearestInt()); p.addAndMakeVisible (*c); p.kids.push_back (std::move (c)); }
-        };
-        const int top = ((int) used.size() + 12) / 13;
-        if (top == 0 || top > 2) lay (top == 0 ? free_ : stripSources(), 0, 3, 13); else { lay (used, 0, top, 9); lay (free_, top, 3 - top, 13); }
+        // what moves something stands first and full; the rest follow as outlines, in cells of the same width so that every name is whole
+        std::vector<int> all, free_; for (const int s : stripSources()) (p.h.rowsFrom (s) > 0 ? all : free_).push_back (s); all.insert (all.end(), free_.begin(), free_.end());
+        const size_t per = (all.size() + 2) / 3; const float one = 550.0f / (float) per;
+        for (size_t i = 0; i < all.size(); ++i) { auto c = sourceCell (p.h, all[i], true); c->setBounds (R (5 + one * (float) (i % per), y + 20.0f * (float) (i / per), one - 2, 18).toNearestInt()); p.addAndMakeVisible (*c); p.kids.push_back (std::move (c)); }
     }
     Panel& popPart (Panel& p, R r, std::function<void (Panel&)> make, float scale)
     {

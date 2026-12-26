@@ -7,8 +7,14 @@
 // A cloud of more than 20 grains uses 16 points for the new ones.
 // The level is held from the number of grains expected at once and the power of the window, so Density and Size keep it; where grains fall on
 // each other in step (no Spray, a steady clock) a slow follower takes the difference out again.
+//
+// Option 5, Horde: 1 Curious, 2 Mischief, 3 Panic, 4 Fury, 5 Joy. The grains give way to Gnomicide's gnomes (GnomicideVoice.h: its
+// syllables, vowels, babble, moods and phrases), here six of them. As Mimic they say pieces of the layer's sound, played high from where
+// Position (with Scan and Spray) points, mixed with babble. Density sets how much they talk, Size the length of a syllable, Stereo how far
+// apart they stand. A strike frightens them: a beat late they all shriek, hush, and sometimes one says "ow".
 
 #include "SpiritRelic.h"
+#include "GnomicideVoice.h"
 
 namespace cnc
 {
@@ -79,6 +85,7 @@ namespace cnc
             end.start(); ear.reset(); vel = spec::velGain (ni.velocity); lastRand = rng.uni(); travel = 0; next = 0; burst = 0; burstNext = 0; pitchNow = -1000; fresh = true; shape[0] = shape[1] = shape[2] = -1; moving = false; scanAt = 0; blockHz = ni.hz;
             for (int c = 0; c < 2; ++c) dcX[c] = dcY[c] = 0;
             apart = pSum = pApart = 0; even = 1;
+            gather (seed);
         }
         void release() override { end.released = true; }
         void choke() override { end.choked = true; }
@@ -90,6 +97,7 @@ namespace cnc
         {
             for (int i = 0; i < kBlock; ++i) b.outL[i] = b.outR[i] = 0;
             window (b);
+            if (const int mood = (int) std::lround (std::clamp (b.opt[5], 0.0f, 5.0f)); mood > 0) { horde (b, mood - 1); return; }
             // ---- the speed of a grain at the note's pitch, for each sample
             const float st = std::clamp (b.dial[4], -24.0f, 24.0f), from = pitchNow < -999 ? st : pitchNow; pitchNow = st;
             float speed[kBlock]; const double k0 = std::exp2 (from / 12.0) * srIn / (root * sr), k1 = std::exp2 (st / 12.0) * srIn / (root * sr); double sum = 0;
@@ -134,11 +142,118 @@ namespace cnc
         void view (SpiritView& v) const override
         {
             v.na = v.nb = v.np = 0; v.pos = scanAt; v.level = end.peak;
-            for (const auto& g : grain) if (g.on && g.wait <= 0) v.pt[(size_t) v.np++] = { (float) std::clamp (g.pos / len, 0.0, 1.0), g.pan, winAt (g.age * g.inc) * g.amp / std::max (1.0e-6f, level * gain), 12.0f * std::log2 (g.ratio) + pitchNow };
+            for (const auto& x : syl) if (x.on && x.wait <= 0 && v.np < 64) v.pt[(size_t) v.np++] = { (float) (wrap (x.origin + (x.n - x.delay) * srIn / sr) / len), x.pan, 1.0f - (float) x.n / (float) x.len, 12.0f };
+            for (const auto& g : grain) if (g.on && g.wait <= 0 && v.np < 64) v.pt[(size_t) v.np++] = { (float) std::clamp (g.pos / len, 0.0, 1.0), g.pan, winAt (g.age * g.inc) * g.amp / std::max (1.0e-6f, level * gain), 12.0f * std::log2 (g.ratio) + pitchNow };
         }
-        int playing() const { int n = 0; for (auto& g : grain) n += g.on; return n; }
+        int playing() const { int n = 0; for (auto& g : grain) n += g.on; for (auto& v : syl) n += v.on; return n; }
 
     private:
+        // ---- the Horde
+        static constexpr int kGnomes = 6, kSyl = 18;
+        static constexpr double kMimic = 0.6, kBabble = 0.35, kSqueak = 0.6, kLoud = 0.04;   // Gnomicide's defaults; kLoud: its input level, "loud enough"
+        static constexpr double kSay[5] = { 0.8, 0.6, 0.34, 0.28, 0.62 };   // the moods brought near each other
+        struct Gnomeling : gnm::voice::Syllable { double origin = 0; float gl = 1, gr = 1, pan = 0; int wait = 0; };   // origin: where in the sound it began
+
+        double wrap (double p) const { p = std::fmod (p, len); return p < 0 ? p + len : p; }
+
+        void gather (std::uint32_t seed)
+        {
+            hseed = seed; said = 1; hrng.seed (seed); frightIn = -1; frightT = quietT = 0; owT = -1; duck = 1;
+            for (auto& v : syl) v = Gnomeling();
+            for (int i = 0; i < kGnomes; ++i) { speaker[(size_t) i] = {}; speaker[(size_t) i].left = 2 + hrng.below (5); speaker[(size_t) i].wait = i == 0 ? 0.0 : hrng.range (0.02, 0.35); }   // they talk from the start of the note
+        }
+
+        // one syllable from gnome g, `at` samples into the block (Gnomicide's say())
+        void say (const SpiritBlock& b, const gnm::voice::Mood& M, int g, int kind, double lenS, double loud, double glide, int at, bool phrased)
+        {
+            namespace gv = gnm::voice;
+            Gnomeling* v = nullptr; for (auto& x : syl) if (! x.on) { v = &x; break; }
+            if (v == nullptr) { v = &syl[0]; for (auto& x : syl) if ((double) x.n / x.len > (double) v->n / v->len) v = &x; }   // steal the oldest
+            const bool words = kind == gv::kTalk || kind == gv::kGiggle;
+            const double jit = hrng.bip(), tune = hrng.bip();
+            const double st = gv::pitch (5.0 + 12.0 * kSqueak, M, gv::gnomeSt (g, hseed), jit, words, kMimic, kind) + std::clamp (b.dial[4], -24.0f, 24.0f) + std::clamp (b.dial[9], 0.0f, 100.0f) * 0.01 * tune;
+            const int pulses = 3 + hrng.below (4);
+            v->begin (sr, kind, st, glide, lenS, pulses);
+            // where in the sound: a phrase carries on through it (Mimic), the others take a piece from just before
+            const double now = here + hrng.bip() * 0.5 * std::clamp (b.dial[1], 0.0f, 2000.0f) * 0.001 * srIn, back = v->need() + hrng.uni() * 1.2 * sr;
+            v->origin = now - back * srIn / sr;
+            if (words)
+            {
+                double pos = now - hrng.range (0.05, 0.6) * srIn;
+                if (phrased)
+                {
+                    auto& s = speaker[(size_t) g];
+                    if (s.cursor < 0) s.cursor = wrap (now - hrng.range (0.4, 1.0) * srIn);
+                    pos = s.cursor;
+                    s.cursor = wrap (s.cursor + v->len * 0.5 * (v->rate + v->rateEnd) * bend * srIn / sr);
+                }
+                v->origin = pos;
+            }
+            v->origin = wrap (v->origin); v->delay = 0; v->plain = words ? kMimic : 0.0; v->norm = gain * 1.2;
+            v->throat (sr, M, st, kBabble, kSqueak, kLoud, gv::vowelFor (kind, hrng));
+            v->f0 *= root / 261.6256;   // (the speed follows the note from the sound's root; the babble from middle C)
+            v->gain = vel * loud * M.loud * kSay[said];
+            v->pan = (float) (gv::gnomeAz (g, hseed) * spec::pct (b.dial[5])); v->gl = std::sqrt (1 - v->pan); v->gr = std::sqrt (1 + v->pan);
+            v->wait = at; v->on = true;
+        }
+
+        void horde (SpiritBlock& b, int mood)
+        {
+            namespace gv = gnm::voice;
+            const double dt = kBlock / sr, talk = std::sqrt (std::clamp (b.dial[3], 0.5f, 400.0f) / 20.0f), sylK = std::clamp (std::clamp (b.dial[6], 2.0f, 1000.0f) / 120.0f, 0.35f, 4.0f);
+            travel += std::clamp (b.dial[2], -200.0f, 200.0f) * 0.01 * dt * srIn / len; travel -= std::floor (travel);
+            const int mode = (int) std::lround (b.opt[0]); double at = spec::pct (b.dial[0]) + travel; if (mode == 1) at += lastRand; else if (mode == 2) at += (info.note - 60) / 60.0;
+            if (at < 0 || at > 1) at -= std::floor (at);
+            scanAt = (float) at; here = at * len;
+            bend = std::clamp (spec::okHz (b.pitchHz != nullptr ? b.pitchHz[0] : info.hz) / root, 1.0 / 32.0, 16.0);
+            if (! end.done)
+            {
+                // a fright: a beat late they all shriek, then hush, and perhaps an "ow" (Gnomicide's scatter() and scream())
+                if (b.strikeAt >= 0 && b.strikeAt < kBlock) { end.strike(); vel = spec::velGain (b.strikeVel > 0 ? b.strikeVel : info.velocity); frightIn = hrng.range (0.08, 0.22); frightT = 2.0 + 1.2 * hrng.uni(); }
+                said = frightT > 0 ? 2 : mood;   // (shrieks are Panic's)
+                const gv::Mood& M = gv::mood (frightT > 0 ? 2 : mood);
+                if (frightT > 0) frightT -= dt;
+                if (frightIn > 0 && (frightIn -= dt) <= 0)
+                {
+                    for (int i = 0; i < kGnomes; ++i) { const double sec = hrng.range (0.1, 0.22), glide = hrng.range (1.05, 1.3); say (b, M, i, gv::kShriek, sec * sylK, 1.1, glide, 0, false); speaker[(size_t) i].left = 0; }
+                    quietT = hrng.range (0.7, 1.4);
+                    owT = hrng.chance (0.5) ? quietT + hrng.range (0.1, 0.4) : -1.0;
+                }
+                if (quietT > 0) { quietT -= dt; duck += (0.05 - duck) * 0.1; }   // (0.1 a block of 32: Gnomicide's 0.2 a block of 64)
+                else duck += (1.0 - duck) * dt / 1.5;
+                if (owT > 0 && (owT -= dt) <= 0) say (b, M, hrng.below (kGnomes), gv::kOw, 0.35 * sylK, 1.3, 0.75, 0, false);
+                for (int i = 0; i < kGnomes; ++i)
+                {
+                    auto& s = speaker[(size_t) i];
+                    s.wait -= dt * talk * duck;
+                    if (s.wait > 0) continue;
+                    gv::phrase (s, M, hrng, 1.0 + 0.15 * kGnomes, sylK, [&] (int kind, double sec, double loud, double glide) { say (b, M, i, kind, sec, loud, glide, 0, true); });
+                }
+            }
+            const float* xL = rec->L.data(); const float* xR = stereo ? rec->R.data() : nullptr; const long n = (long) rec->L.size(); const double step = srIn / sr;
+            for (auto& v : syl)
+            {
+                if (! v.on) continue;
+                for (int i = v.wait; i < kBlock && v.on; ++i)
+                {
+                    const float y = (float) v.tick (sr, kLoud, hrng, bend, [&] (double delay)
+                    {
+                        const double p = wrap (v.origin + (v.n - delay) * step); const long k = std::min ((long) p, n - 1), j = k + 1 < n ? k + 1 : 0; const float f = (float) (p - (double) k);
+                        float x = xL[k] + f * (xL[j] - xL[k]); if (xR != nullptr) x = 0.5f * (x + xR[k] + f * (xR[j] - xR[k]));
+                        return std::abs (x) < 1.0e4f ? (double) x : 0.0;
+                    });
+                    b.outL[i] += y * v.gl; b.outR[i] += y * v.gr;
+                }
+                v.wait = std::max (0, v.wait - kBlock);
+            }
+            float* const ch[2] = { b.outL, b.outR }; const float r = (float) (1.0 - spec::kTau * 60.0 / sr);
+            for (int c = 0; c < 2; ++c) { for (int j = 0; j < kBlock; ++j) { const float x = ch[c][j]; const float y = x - dcX[c] + r * dcY[c]; dcX[c] = x; dcY[c] = y; ch[c][j] = y; } if (std::abs (dcY[c]) < 1.0e-15f) dcY[c] = 0; }
+            end.run (b.outL, b.outR, kBlock); ear.run (b.outL, b.outR, kBlock); fresh = false;
+        }
+
+        std::array<gnm::voice::Speaker, kGnomes> speaker {}; std::array<Gnomeling, kSyl> syl {}; sk::Rng hrng; unsigned int hseed = 1;
+        int said = 1; double here = 0, bend = 1, frightIn = -1, frightT = 0, quietT = 0, owT = -1, duck = 1;
+
         struct Grain { bool on = false, edge = false, few = false; double pos = 0, age = 0, wait = 0; float inc = 0, ratio = 1, dir = 1, gl = 1, gr = 1, amp = 1, pan = 0; };
 
         // the loudness from a few glances, when nobody has read the sound beforehand

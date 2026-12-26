@@ -1,7 +1,7 @@
 # Cabal: modulation presets
 
 30 presets for the modulation section only, chosen and stored apart from the sound's presets. Written against `main` at 8c2b7e19 (Cabal 1.15.0).
-Wired into the window in 1.16.0: the switcher is in the Forces title bar (`ModPill`, `PageForces.cpp`), loading and saving are
+Wired into the window in 1.17.0: the switcher is in the Forces title bar (`ModPill`, `PageForces.cpp`), loading and saving are
 `CabalProcessor::applyModPreset` / `saveModPreset`.
 
 | Group | Presets |
@@ -25,7 +25,7 @@ Wired into the window in 1.16.0: the switcher is in the Forces title bar (`ModPi
 - With a nearly full matrix a few rows may not fit (`Result::dropped`); over the 263 factory sounds this happens in 6 of 7890 pairs, 2 rows at most.
 - An empty `Preset` clears the modulation (use it for a "None" entry).
 
-## Screen changes in 1.16.0
+## Screen changes in 1.17.0
 - Forces, Source tab: `modulatorEditor` (`PageSpirits.cpp`) shows the same editor as Spirits; a click on a strip cell in Forces opens it (`forcesShowSource`). "+ Add target" keeps the old list.
 - Forces, Rows: one heading for each source (`Rows::items`), click to fold.
 - The small windows' strip: `popStrip` (`PageCrypt.cpp`) puts the sources in use first; `sourceCell (..., true)` outlines the rest.

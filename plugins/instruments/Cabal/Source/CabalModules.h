@@ -9,8 +9,15 @@
 
 namespace cnc::modules
 {
-    constexpr int kEach = 10;
-    inline const Preset& source (int engine, int i) { return kSource[engine][i]; }      // engine eRelic..eLegion
+    constexpr int kEach = 14;
+    inline int count (int engine) { return kSourceCount[engine]; }                      // factory presets of a source: they differ (Legion has one per model)
+    inline const Preset& source (int engine, int i) { return kSource[engine][i < 0 || i >= count (engine) ? 0 : i]; }      // engine eRelic..eNoise
+    // the model a Legion preset plays (its option 1)
+    inline int legionModel (int i)
+    {
+        const std::string_view v (source (eLegion, i).values); constexpr std::string_view key = "l{n}s_opt1=";
+        const auto at = v.find (key); return at == std::string_view::npos ? 0 : std::atoi (v.data() + at + key.size());
+    }
     inline const Preset& effect (int fx, int i) { return kEffect[fx][i]; }             // fx xDrive..xReverb
 
     // set (control, value) for every control of the preset, in stored units. layer 0..7 (effects ignore it). false: an id that is not known

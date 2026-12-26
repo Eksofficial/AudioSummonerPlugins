@@ -26,10 +26,13 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "GnomicideParams.h"
+#include "GnomicideVoice.h"
 #include <array>
 
 namespace gnm
 {
+    using namespace voice;   // the gnomes' voice, shared with Cabal (GnomicideVoice.h)
+
     class Dsp
     {
     public:
@@ -169,43 +172,12 @@ namespace gnm
             for (auto& v : syl)
             {
                 if (! v.on) continue;
-                const double u = (double) v.n / v.len;
-                double e;
-                if (v.kind == kGiggle)
-                {
-                    const double k = std::fmod (u * v.pulses, 1.0);
-                    e = std::sin (sk::pi * std::min (1.0, k * 1.6)) * (1.0 - 0.5 * u);
-                }
-                else e = std::min (1.0, v.n / (0.008 * sr)) * std::pow (std::sin (sk::pi * std::min (u, 0.999)), 0.6);
-
-                const double rate = v.rate + (v.rateEnd - v.rate) * u;
-                // your sound, played fast from where it was
-                double a = 0.0;
-                if (v.mixB < 0.999)
-                {
-                    v.delay -= rate - 1.0;
-                    a = inRing.read (std::max (1.0, v.delay)) * v.norm;
-                }
-                // babble: a buzzing little voice
-                double b = 0.0;
-                if (v.mixB > 0.001)
-                {
-                    v.ph += v.f0 * rate / v.rate / sr;
-                    if (v.ph >= 1.0) v.ph -= 1.0;
-                    b = (v.ph < 0.35 ? 1.0 : -0.54) * (0.4 + 0.6 * std::min (1.0, inLvl * 30.0 + v.selfDrive));
-                    if (v.kind == kGasp) b = rng.bip() * 0.8;   // breathy
-                }
-                double y = a * (1.0 - v.mixB) + b * v.mixB * 0.35;
-                // through a tiny vowel, or (Mimic) left as your words, just very high
-                const double vowel = v.f1.process (y) * 1.6 + v.f2.process (y) * 1.2 + y * 0.15;
-                y = vowel * (1.0 - v.plain) + (a * (1.0 - v.mixB) * 0.9 + vowel * 0.25) * v.plain;
-                if (v.drive > 0.0) y = std::tanh (y * (1.0 + v.drive)) / (1.0 + 0.3 * v.drive);
-                y *= e * v.gain;
+                // your sound from where it was
+                const double y = v.tick (sr, inLvl, rng, 1.0, [&] (double d) { return inRing.read (std::max (1.0, d)); });
                 bus.add (y, v.pan);
                 send += y;
                 talk += std::abs (y);
                 if (v.spk >= 0) spkLevel[(size_t) v.spk] = std::max (spkLevel[(size_t) v.spk] * 0.9995, std::abs (y) * 4.0);
-                if (++v.n >= v.len) v.on = false;
             }
             chatNow = std::max (chatNow * 0.9997, talk);
 
@@ -269,27 +241,9 @@ namespace gnm
 
     private:
         static constexpr int kCtl = 64;
-        enum Kind { kTalk = 0, kGiggle, kShriek, kGasp, kOw, kCheer };
+        const Mood& md() const { return voice::mood (moodNow); }
 
-        struct Mood
-        {
-            double sylLo, sylHi, gapLo, gapHi, pauseLo, pauseHi, jitter, giggle, shriek, drive, pitch, loud, question, density, cheer;
-        };
-        const Mood& md() const
-        {
-            static const Mood m[5] =
-            {
-                //  syllable s      gap s         pause s       jitter ct giggle shriek drive pitch loud question density cheer
-                { 0.11, 0.18,   0.03, 0.08,   0.6, 1.6,   90.0,  0.02, 0.00, 0.0,  0.0, 0.9, 0.7, 0.8, 0.00 },   // Curious
-                { 0.07, 0.13,   0.02, 0.06,   0.3, 0.9,  140.0,  0.35, 0.02, 0.0,  1.0, 1.0, 0.2, 1.0, 0.00 },   // Mischief
-                { 0.05, 0.09,   0.01, 0.03,  0.05, 0.25, 320.0,  0.02, 0.22, 0.0,  3.0, 1.1, 0.0, 1.8, 0.00 },   // Panic
-                { 0.09, 0.16,   0.02, 0.05,  0.15, 0.5,  110.0,  0.04, 0.05, 2.5, -3.0, 1.3, 0.0, 1.3, 0.00 },   // Fury
-                { 0.07, 0.12,   0.02, 0.05,  0.25, 0.7,  160.0,  0.45, 0.00, 0.0,  2.0, 1.05, 0.35, 1.1, 0.15 },  // Joy
-            };
-            return m[moodNow];
-        }
-
-        // A mood for a while (seconds), then 'after' (or their temper).
+        // A mood for a while        // A mood for a while (seconds), then 'after' (or their temper).
         void setMood (int m, double holdS, int after)
         {
             if (! swing) return;
@@ -335,14 +289,7 @@ namespace gnm
             }
         }
 
-        struct Syl
-        {
-            bool on = false;
-            int n = 0, len = 1, kind = 0, spk = -1, pulses = 4;
-            double delay = 0, rate = 1, rateEnd = 1, norm = 1, gain = 1, mixB = 0, ph = 0, f0 = 400, drive = 0, selfDrive = 0, plain = 0;
-            sk::Biquad f1, f2;
-            sk::Pan pan;
-        };
+        struct Syl : voice::Syllable { int spk = -1; sk::Pan pan; };
         struct Res { sk::Resonator r; double kick = 0, amp = 1, wet = 0.3; int live = 0; sk::Pan pan; };
         struct Noise
         {
@@ -351,11 +298,10 @@ namespace gnm
             double att = 0, dec = 0.05, amp = 1, am = 0, amDepth = 0, sweepT = 0, f0 = 1000, f1 = 1000, f2 = 1000, q = 1, wet = 0.3;
             sk::Biquad bp; sk::Lp1 lp2; sk::Pan pan;
         };
-        struct Speaker { double wait = 0, cursor = -1.0; int left = 0; };   // cursor: where in your track its phrase is (Mimic)
 
         // a stable voice and place for each gnome
-        double gnomeAz (int g) const { sk::Rng r; r.seed ((unsigned) g * 2654435761u + seed); return r.range (-1.0, 1.0); }
-        double gnomeSt (int g) const { sk::Rng r; r.seed ((unsigned) g * 40503u + seed * 7u + 1u); return r.range (-2.5, 2.5); }
+        double gnomeAz (int g) const { return voice::gnomeAz (g, seed); }
+        double gnomeSt (int g) const { return voice::gnomeSt (g, seed); }
 
         void placeAt (sk::Pan& p, double pan01, double spread = 1.0)
         {
@@ -378,18 +324,11 @@ namespace gnm
             const auto& M = md();
             // Mimic: talking gnomes say your words, much higher
             const bool words = mimic > 0.001 && (kind == kTalk || kind == kGiggle) && slowPeak > 0.004;
-            double st = baseSt + M.pitch + gnomeSt (g) + rng.bip() * M.jitter / 100.0 + (words ? 6.0 * mimic : 0.0);
-            if (kind == kShriek) st += 5.0;
-            if (kind == kOw) st -= 1.5;
-            if (kind == kGasp) st += 1.0;
-            v->rate = std::pow (2.0, st / 12.0);
-            v->rateEnd = v->rate * glide;
-            v->len = std::max (64, (int) (lenS * sr));
-            v->n = 0;
-            v->kind = kind;
+            const double st = voice::pitch (baseSt, M, gnomeSt (g), rng.bip(), words, mimic, kind);
             v->spk = speaker;
-            v->pulses = 3 + rng.below (4);
-            const double need = v->len * (std::max (v->rate, v->rateEnd) - 1.0) + 4.0;
+            const int pulses = 3 + rng.below (4);
+            v->begin (sr, kind, st, glide, lenS, pulses);
+            const double need = v->need();
             v->delay = std::min ((double) inRing.size - 8.0, need + rng.uni() * std::max (0.0, std::min (1.2 * sr, inRing.size - need - 8.0)));
             v->plain = 0.0;
             if (words)
@@ -408,17 +347,7 @@ namespace gnm
                 v->plain = mimic;
             }
             v->norm = 1.0 / std::max (0.02, slowPeak * 3.0);
-            v->mixB = kind == kGasp ? 1.0 : babble;
-            v->f0 = 210.0 * std::pow (2.0, (st - 3.0) / 12.0);
-            v->ph = 0.0;
-            v->selfDrive = inLvl < 0.003 ? 0.6 : 0.0;   // babble still talks when the track is quiet
-            v->drive = M.drive + (kind == kShriek ? 1.0 : 0.0);
-            // a random little vowel, in a small throat
-            static const double vow[6][2] = { { 800, 1200 }, { 400, 2000 }, { 300, 2400 }, { 500, 900 }, { 350, 800 }, { 600, 1700 } };
-            const int vi = kind == kGasp ? 4 : (kind == kOw ? 3 : rng.below (6));
-            const double th = 1.2 + 0.5 * squeak;
-            v->f1.bandpass (sr, vow[vi][0] * th, 4.0);
-            v->f2.bandpass (sr, vow[vi][1] * th, 5.0);
+            v->throat (sr, M, st, babble, squeak, inLvl, voice::vowelFor (kind, rng));
             v->gain = gainK * chatter * distGain * 2.5 * M.loud;
             placeAt (v->pan, gnomeAz (g), spread);
             v->on = true;
@@ -450,24 +379,8 @@ namespace gnm
                 auto& s = spk[(size_t) i];
                 s.wait -= dt * drive;
                 if (s.wait > 0.0) continue;
-                if (s.left <= 0)
-                {
-                    s.left = 2 + rng.below (5);
-                    s.cursor = -1.0;   // a new phrase picks up your latest words
-                    s.wait = rng.range (M.pauseLo, M.pauseHi) * (horde <= 2 ? 1.0 : 1.0 + 0.15 * nspk);
-                    continue;
-                }
-                const double len = rng.range (M.sylLo, M.sylHi);
-                --s.left;
-                if (s.left == 0 && rng.chance (M.cheer)) say (i, kCheer, len * 2.0, 0.9, 1.25, i);
-                else if (rng.chance (M.giggle)) say (i, kGiggle, len * 3.0, 0.9, 0.8, i);
-                else if (rng.chance (M.shriek)) say (i, kShriek, len * 1.2, 1.0, 1.25, i);
-                else
-                {
-                    const double gl = s.left == 0 && rng.chance (M.question) ? 1.18 : rng.range (0.94, 1.06);
-                    say (i, kTalk, len, 1.0, gl, i);
-                }
-                s.wait = len + rng.range (M.gapLo, M.gapHi);
+                voice::phrase (s, M, rng, horde <= 2 ? 1.0 : 1.0 + 0.15 * nspk, 1.0,
+                               [&] (int kind, double len, double loud, double glide) { say (i, kind, len, loud, glide, i); });
             }
             // the rest of the horde: a crowd
             if (horde > NSPK)

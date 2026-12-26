@@ -142,7 +142,9 @@ namespace anv
             else if (c == cmdStopAnalyse) ana = false;
         }
         void setTransport (double, double, bool) {}
-        int getLatencySamples() const { return kDelay + lim[0].latency(); }
+        // for a host that has a limiter of its own (Cabal's Transient): no limiter and none of its delay. On in Anvil itself.
+        void setLimiter (bool on) { limOn = on; }
+        int getLatencySamples() const { return kDelay + (limOn ? lim[0].latency() : 0); }
         int maxLatencySamples() const { return getLatencySamples(); }
 
         void setParams (const float* v)
@@ -362,7 +364,7 @@ namespace anv
             }
             if (ms) { const double m = o[0], s = o[1]; o[0] = m + s; o[1] = m - s; }
             for (int c = 0; c < n; ++c) o[c] *= outS;
-            for (int pr = 0; pr < 4; ++pr) lim[(size_t) pr].process (o[pr * 2], o[pr * 2 + 1], o[pr * 2], o[pr * 2 + 1]);
+            if (limOn) for (int pr = 0; pr < 4; ++pr) lim[(size_t) pr].process (o[pr * 2], o[pr * 2 + 1], o[pr * 2], o[pr * 2 + 1]);
             double op = 0.0;
             if (n == 1) o[1] = o[0];                                                // a mono track into a stereo output: both sides (the right was silent)
             for (int k = 0; k < 8; ++k) { out[k] = k < std::max (2, n) ? o[k] : 0.0; op = std::max (op, std::abs (out[k])); }
@@ -589,7 +591,7 @@ namespace anv
 
         double dcK = 0.995, onStep = 0.007, xfStep = 0.002, satMixS = 1.0; int msFlip = 0;
         double xS[3] = { 150.0, 900.0, 4500.0 }, centreS = 1.0, rearS = 1.0, hitSatS = 0.0, depthS[4] { 1, 1, 1, 1 }, posS = 1.0, overS = 1.0, deltaS = 0.0, lfeS = 0.0, lfeRaw[32] = {};
-        int lfeWarm = 0; bool xMoving = false;
+        int lfeWarm = 0; bool xMoving = false, limOn = true;
         double sr = 48000.0, x1 = 150.0, x2 = 900.0, x3 = 4500.0, speed = 1.0, mix = 1.0, outG = 1.0, hitSat = 0.0, satMix = 1.0, range = 12.0, floorDb = -60.0, fastMs = 1.0, slowMs = 35.0, centreAmt = 1.0, rearAmt = 1.0;
         double atkB[4] {}, susB[4] {}, drvB[4] {}, lvlB[4] {}, gA[4] {}, gS[4] {}, gD[4] {}, gL[4] {}, intTgt = 0.0, intS = 0.0, busyAmt = 0.0, busyS = 0.0, intK = 0.9, busyK = 0.9, rate = 0.0, rateDecay = 1.0;
         int weapon = 0; bool dynMap = false, hitOn = false;

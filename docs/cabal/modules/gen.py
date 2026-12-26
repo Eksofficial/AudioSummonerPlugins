@@ -2,7 +2,7 @@
 #   python3 docs/cabal/modules/gen.py
 import json, os
 here = os.path.dirname(os.path.abspath(__file__))
-ENGINES = ['Relic', 'Codex', 'Dust', 'Iron', 'Strings', 'Breath', 'Choir', 'Flame', 'Idol', 'Witness', 'Legion']
+ENGINES = ['Relic', 'Codex', 'Dust', 'Iron', 'Strings', 'Breath', 'Choir', 'Flame', 'Idol', 'Witness', 'Legion', 'Geiger', 'Noise']
 EFFECTS = ['Drive', 'Chorus', 'Transient', 'EQ', 'Compressor', 'Tape stop', 'Delay', 'Grain', 'Afterimage', 'Reverb']
 
 def num(v):
@@ -15,10 +15,13 @@ out = ['#pragma once', '// Cabal: the presets of one source or one effect. Gener
        '', 'namespace cnc::modules', '{', '    struct Preset { const char* name; const char* about; const char* values; const char* curves; };      // values: "id=number;", {n} is the layer; curves: Flame\'s four operator envelopes, "x y bend,...|..."']
 for file, order, var in (('source_presets.json', ENGINES, 'kSource'), ('effect_presets.json', EFFECTS, 'kEffect')):
     mods = json.load(open(os.path.join(here, file)))['modules']
-    out.append('    inline const Preset %s[%d][10] = {' % (var, len(order)))
+    most = max(len(mods[n]) for n in order)
+    if var == 'kSource':   # the lists differ in length (Legion has one per model); the rest of a row is empty
+        out.append('    inline constexpr int kSourceCount[%d] = { %s };' % (len(order), ', '.join(str(len(mods[n])) for n in order)))
+    out.append('    inline const Preset %s[%d][%d] = {' % (var, len(order), most))
     for name in order:
         out.append('        {   // ' + name)
-        assert len(mods[name]) == 10, name
+        assert var == 'kSource' or len(mods[name]) == 14, name
         for p in mods[name]:
             vals = ''.join('%s=%s;' % (k, v if isinstance(v, str) else num(v)) for k, v in p['values'].items())
             curves = '|'.join(','.join(' '.join(num(x) for x in pt) for pt in c) for c in p.get('opEnv', []))

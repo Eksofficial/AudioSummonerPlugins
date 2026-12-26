@@ -38,12 +38,13 @@ namespace rvr
             float tire = 0;   // fatigue so far, 0..1 (0 when Fatigue is 0)
         };
 
-        void prepare (double sampleRate)
+        // ringSec: the longest Doppler delay. The plugin uses the default; a host that asks for more than 100 % Doppler needs more
+        void prepare (double sampleRate, double ringSec = 0.06)
         {
             sr = sampleRate; mixPrimed = false;
             spatial.prepare (sr); bus.n = spatial.channels();
             lim.prepare (sr, 1.5, 80.0, true);
-            for (auto& r : ring) r.init ((int) (sr * 0.06) + 64);
+            for (auto& r : ring) r.init ((int) (sr * ringSec) + 64);
             envIn.set (sr, 0.0008, 0.060);
             envSlow.set (sr, 0.040, 0.600);
             prm.fill (0.0f);
@@ -67,6 +68,9 @@ namespace rvr
             controlTick();
             for (auto* r : ramps()) r->v = r->t;
         }
+
+        // where in the swing the hit falls, for Suction and Gap. The plugin leaves it at the end (1); Cabal's Whoosh puts it at the pass
+        void setHit (double at) { hitAt = at; }
 
         void regenerate (unsigned int) {}
         // 5.1 and 7.1 (quad and 5.0 come as 5.1): the wet is one signal panned round the speakers to where the swing is (the Doppler, weight and edge stay);
@@ -409,15 +413,15 @@ namespace rvr
             double sweepDb = prm[pSweep] * 0.01 * 18.0 * sn1;
 
             // suction and gap before the hit (the swing's end)
-            const double left = (1.0 - u) * T, suck = prm[pSuck] * 0.001, gap = prm[pGap] * 0.001 * (1.0 + 0.5 * fat);
+            const double left = (hitAt - u) * T, suck = prm[pSuck] * 0.001, gap = prm[pGap] * 0.001 * (1.0 + 0.5 * fat);
             double duckT = 1.0;
-            if (suck > 0.0 && left < suck)
+            if (suck > 0.0 && left < suck && left >= 0.0)
             {
                 const double r = 1.0 - left / suck;
                 level *= 0.55 + 0.9 * std::pow (r, 1.6);
                 highG *= 1.0 + 0.8 * r; sweepDb += 6.0 * r;
             }
-            if (gap > 0.0 && left < gap)
+            if (gap > 0.0 && left < gap && left >= 0.0)
             {
                 const double r = sk::clampd (1.0 - left / gap, 0.0, 1.0), k = std::min (1.0, r * 3.0);
                 duckT = 1.0 - prm[pDepth] * 0.01 * (0.5 - 0.5 * std::cos (sk::pi * k));
@@ -432,7 +436,7 @@ namespace rvr
             }
         }
 
-        double sr = 48000.0;
+        double sr = 48000.0, hitAt = 1.0;
         std::array<float, kNumParams> prm {};
         std::array<sk::Ring, 3> ring;
         std::array<Split, 1> lowA {}, lowB {}, hiA {}, hiB {};

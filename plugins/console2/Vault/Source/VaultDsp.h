@@ -180,6 +180,9 @@ namespace vlt
             if (ready) { mCur = mT; derive(); }                          // everything stands at its dial (the lengths used to stay where they were on their way)
         }
         void regenerate (unsigned int s) { seedV = s ? s : 1u; cached = false; }
+        // for a host that sets the decay as two multiples of Decay (Cabal's Reverb): the low band and the top band, the two between them half way.
+        // 0 (Vault itself): the four bands come from Bass Decay and Damping.
+        void setBandTimes (double low, double high) { if (low != lowMul || high != highMul) { lowMul = low; highMul = high; cached = false; } }
         void setOutput (sk::OutMode, double) {}
         void command (int) {}
         void setTransport (double, double, bool) {}
@@ -267,6 +270,7 @@ namespace vlt
             }
             // the four-band decay times
             rt[0] = std::max (0.02, decay * bassM); rt[1] = std::max (0.02, decay * std::sqrt (bassM)); rt[2] = std::max (0.02, decay * (1.0 - (algo == 1 ? 0.35 : 0.6) * damp)); rt[3] = std::max (0.02, decay * (1.0 - (algo == 1 ? 0.6 : 0.93) * damp));
+            if (lowMul > 0.0 && highMul > 0.0) { rt[0] = std::max (0.02, decay * lowMul); rt[1] = std::max (0.02, decay * std::sqrt (lowMul)); rt[2] = std::max (0.02, decay * std::sqrt (highMul)); rt[3] = std::max (0.02, decay * highMul); }
             {   // a guard (1.1.0): the shimmer is fed back into the lines, so at a long decay and a high Shimmer the tail used to grow without end (decay 20 s with Shimmer 45, or decay 6 s with Shimmer 100).
                 // One pass round the room loses 10^(-3 * pass / decay); the fed-back copy may add back only a little under that (measured: about a tenth of its gain, here with a margin).
                 const double pass = (msLo[algo] + 0.5 * msSpan[algo]) * 0.001, gm = std::pow (10.0, -3.0 * pass * sz / rt[1]);
@@ -497,6 +501,7 @@ namespace vlt
         std::array<Out, 8> out;
         float last[kNumParams] {}, pv[kNumParams] {}; double mCur = 0.0, mT = 0.0, doorK = 0.0, sizeA = 1.0, sizeB = 1.0; float rtA[4] = { 2, 2, 2, 2 }, rtB[4] = { 2, 2, 2, 2 }; int mCnt = 0; bool cached = false, snap = true;
         uint32_t seedV = 1;
+        double lowMul = 0.0, highMul = 0.0;
         int algo = 0; double sz = 1.0, decay = 2.5, diff = 0.7, damp = 0.4, bassM = 1.0, mod01 = 0.3, modRate = 0.4, dryG = 1.0, wetG = 1.0, outG = 1.0, preMs = 15.0, early = 0.5, width = 1.0, shim = 0.0;
         double bloomMs = 0.0, frzT = 0.0, frz = 0.0, duck = 0.0, place = 0.0, lowCut = 20.0, highCut = 20000.0, rt[4] = { 2, 2, 2, 2 }, aLp[3] = {};
         int gateLen = 0, slotsUsed = 2; bool lfeOn = false;

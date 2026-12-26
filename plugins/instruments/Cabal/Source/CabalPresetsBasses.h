@@ -6,7 +6,7 @@ namespace cnc::factory
 R"(Cellar Saw
 Two fat saws over a solid root, and a ladder that sweats. Slides when you play legato; the wheel opens the door.
 bass, saw, analog, mono, fat
-main -4.7
+main -2.6
 layer Root: Idol, Shape 1 0, Level 1 100, Drift 2, mix 0, level -3.6, drive 4, amp 0.003 1 100 0.14, to effects
 layer Saws: Idol, Shape 1 2, Level 1 85, Tune 1 -0.08, Shape 2 2, Level 2 80, Tune 2 0.08, Noise 1, Drift 6, mix 2, level 2.0, drive 8, amp 0.003 1.4 75 0.14, to f1
 layer Pulse: Idol, Shape 1 3, Level 1 80, Width 1 32, Drift 7, mix -2, level -0.4, drive 5, amp 0.003 0.9 50 0.12, to f1
@@ -27,7 +27,7 @@ fx Drive: Tube, amount 5, low keep 130
 fx Reverb: Room, size 8, decay 0.3, mix 4
 set play Legato, glide 0.06
 hold 1.2
-set Drift 14, Analog 22, Voice spread 14, Room 0, Width 25, Epic 45, Tail 0, Clip 45, Bass 16, Punch 90, Length 0.25, Drop 16, Sub tune 55
+set Drift 14, Analog 22, Voice spread 14, Room 0, Width 25, Epic 51, Tail 0, Clip 45, Bass 20, Punch 90, Length 0.25, Drop 16, Sub tune 55
 fx EQ: Low cut 28 0 0.7, High shelf 11166 -4.2 0.7
 macro Sweat: f1.reso to 78, f1.drive to 20
 macro Open: f1.cutoff to 4200
@@ -37,11 +37,13 @@ macro Grind: Drive.amount to 24, Drive.output to -6, Saws.drive to 18
 macro Sub: Root.octave to -1, Root.drive to 8, f1.cutoff to 500
 macro Drunk: Saws.Tune 2 to 0.35, Pulse.fine to 30
 macro Room: Reverb.mix to 45, Reverb.size to 26, Reverb.decay to 1.4
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set OTT 46
 )",
 R"(Rubber Monk
 A voice where the bass should be: round, rude and very sure of itself. The wheel moves the mouth.
 bass, vocal, formant, talking, funk
-main -4.1
+main -6.3
 layer Cord: Idol, velocity 100, Shape 1 2.8, Level 1 85, Width 1 24, Shape 2 2, Level 2 50, Tune 2 0.07, Tune 1 -0.07, Drift 4, mix 4, level -8.1, drive 8, amp 0.006 1 85 0.12, to f1
 layer Mouth: Choir / Bass / Hard / from O / to A, velocity 100, Count 1, Throat -4, Tension 85, Air 5, Vibrato 0, Glide 60, mix 5, level 2.0, amp 0.008 1 85 0.1, to f2
 layer Belly: Idol, velocity 100, Shape 1 0.15, Level 1 100, Drift 2, mix 0, level -11.7, drive 4, amp 0.005 1 100 0.12, to effects
@@ -67,7 +69,7 @@ fx Drive: Tube, amount 6, low keep 140
 fx Compressor: threshold -13, ratio 2.5, attack 12, release 90, makeup 3
 set play Legato, glide 0.09
 hold 1.2
-set Drift 12, Analog 19, Voice spread 14, Room 0, Width 25, Epic 40, Tail 0, Clip 40
+set Drift 12, Analog 19, Voice spread 14, Room 0, Width 25, Epic 46, Tail 0, Clip 40
 fx EQ: Low cut 28 0 0.7, High shelf 10166 -4.6 0.7
 macro Mouth: Mouth.level by 8, Cord.level by 3
 macro Belly: Belly.level by 6
@@ -77,11 +79,13 @@ macro Angry: Cord.drive to 20, Drive.amount to 20, Drive.output to -4
 macro Nasal: f1.cutoff to 3000, Cord.level by 4
 macro Closed: f1.cutoff to 60, f2.cutoff to 350
 macro Giant: Mouth.Throat to -12, Mouth.octave to -1, Belly.octave to -1
+fx Reverb: Hall, size 35, decay 2.4, mix 14
+set Bass 20, OTT 46
 )",
 R"(Tar Pluck
 A short gut string dipped in something black, over a root that drops like a stone. Repeated notes never land the same way twice. Try Tar.
 bass, pluck, acoustic, short, dark
-main -0.1
+main 0.3
 layer Gut: Strings / Plucked / Gut, Place 16, Force 65, Width 5, Decay 1.6, Damping 45, Body mix 75, Size -5, mix 2, level 2.0, amp 0.001 1 100 0.16, to f1
 layer Tar: Idol, Shape 1 0.2, Level 1 100, Drift 3, mix 0, level -7.0, drive 8, amp 0.002 1.1 0 0.14, to effects
 layer Grit: Idol, Shape 1 2, Level 1 80, Tune 1 -0.05, Shape 2 3, Level 2 50, Tune 2 0.05, Noise 3, Drift 6, mix -2, level -4.2, drive 9, amp 0.002 0.45 6 0.12, to f1
@@ -110,7 +114,7 @@ filter 2: State high-pass, cutoff 330, reso 0, key follow 100
 fx Drive: Transformer, amount 6, bias 35, low keep 130
 fx Reverb: Room, size 7, decay 0.35, mix 6
 hold 0.7
-set Drift 16, Analog 20, Voice spread 20, Room 0, Width 25, Epic 45, Tail 0, Clip 40, Bass 22, Punch 90, Length 0.3, Drop 14, Sub tune 52
+set Drift 16, Analog 20, Voice spread 20, Room 0, Width 25, Epic 51, Tail 0, Clip 40, Bass 22, Punch 90, Length 0.3, Drop 14, Sub tune 52
 fx EQ: Low cut 28 0 0.7, High shelf 11166 -5.4 0.7
 macro Tar: Grit.level by 9, Grit.decay to 1.6, f1.reso to 55, Tar.decay to 2
 macro Fretless: Gut.Damping to 15, Gut.Decay to 5, f1.cutoff to 2800, Tar.decay to 3
@@ -121,11 +125,13 @@ macro Box: Box.level by 12, Box.Decay to 0.7, Gut.level by -4
 macro Bright: f1.cutoff to 6000, Gut.Place to 4
 macro Alley: Reverb.mix to 45, Reverb.size to 26, Reverb.decay to 1.6
 set Voices 9
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set OTT 46
 )",
 R"(Anvil Sub
 Pure weight with a struck edge on it, for the bottom of the trailer. Try Edge; the wheel adds dirt.
 bass, sub, hybrid, metal, cinematic
-main -4.3
+main -1.5
 layer Sub: Idol, velocity 80, Shape 1 0, Level 1 100, Sub 40, Drift 2, mix 0, level -5.1, drive 6, amp 0.004 3.5 60 0.35, to effects
 layer Edge: Iron / Bar / Armour / Hammer / Rings on, Hardness 85, Contact 0.4, Decay 0.9, Damping 40, mix 3, level 2.0, octave 1, amp 0.001 1 100 0.5, to f1
 layer Growl: Idol / FM 25, Shape 1 2.2, Level 1 75, Tune 1 -0.07, Shape 2 2.5, Level 2 75, Tune 2 0.07, Noise 4, Colour 0.6, Drift 3, mix 1, level -0.7, drive 10, amp 0.01 1.8 45 0.3, to f1
@@ -152,7 +158,7 @@ fx Drive: Tape, amount 6, bias 24, low keep 140
 fx Reverb: Plate, size 14, decay 0.9, mix 7
 set play Mono, glide 0.03
 hold 1.4
-set Drift 10, Analog 19, Voice spread 10, Room 0, Width 25, Epic 50, Tail 0, Clip 44, Bass 20, Punch 90, Length 0.7, Drop 18, Grit 45
+set Drift 10, Analog 19, Voice spread 10, Room 0, Width 25, Epic 56, Tail 0, Clip 44, Bass 20, Punch 90, Length 0.7, Drop 18, Grit 45
 fx EQ: Low cut 28 0 0.7, High shelf 9333 -3.4 0.7
 macro Edge: Edge.level by 9, Edge.Hardness to 100, Sub.level by -5, Growl.level by -5
 macro Growl: Growl.level by 8, f1.reso to 65, f1.cutoff to 3200, Growl.drive to 18
@@ -162,11 +168,13 @@ macro Wobble: lfo 1.rate to 3, Growl.drive to 20, f1.reso to 70
 macro Cold: Edge.Damping to 5, Edge.Decay to 6, Edge.octave to 2, Edge.level by 8, Growl.level by -8
 macro Torn: Growl.Tune 2 to 11.9, f1.cutoff to 3800
 macro Hangar: Reverb.mix to 50, Reverb.size to 50, Reverb.decay to 4
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set OTT 46
 )",
 R"(Abyss Sub
 A clean deep sub with a little skin so it speaks on small speakers.
 bass, sub, clean, deep
-main -9.2
+main -12.7
 layer Sub: Idol, Shape 1 0, Level 1 100, Drift 1, mix 0, level 2.0, amp 0.004 1 100 0.15, to effects
 layer Skin: Idol, Shape 1 1, Level 1 80, octave 1, mix -14, level -7.9, drive 6, amp 0.004 0.8 40 0.12, to f1
 layer Knock: Legion / Bass drum, Attack 30, Brightness 30, Decay 18, mix -12, level 4.5, amp 0 0.08 0 0.04, to direct
@@ -190,11 +198,13 @@ macro Detune: Sub.fine to 30, Skin.fine to -40
 set Drift 11, Voice spread 15
 route velocity > Knock.level 22
 route velocity > Sub.level 22
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Epic 45, Bass 20, OTT 46
 )",
 R"(Forge Reese
 Two detuned saws grinding; hold it under a fight.
 bass, reese, wide, aggressive
-main -4.1
+main -7.7
 layer Left: Idol, Shape 1 2, Level 1 85, Tune 1 -0.18, mix 0, level 1.7, amp 0.004 1 100 0.15, to f1
 layer Right: Idol, Shape 1 2, Level 1 85, Tune 1 0.18, mix 0, level 2.0, amp 0.004 1 100 0.15, to f1
 layer Under: Idol, Shape 1 0, Level 1 100, mix -2, level -3.2, amp 0.004 1 100 0.15, to effects
@@ -219,11 +229,13 @@ macro Ring out: Left.release to 1.2
 macro Detune: Left.fine to 45, Right.fine to -40
 macro Spread: Left.pan to -55, Right.pan to 55
 set Drift 10, Voice spread 16
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Epic 45, Bass 20, OTT 46
 )",
 R"(Serpent Acid
 A squelching resonant line. Play legato for slides, hit hard for the squeal.
 bass, acid, resonant, mono
-main -2.0
+main -5.9
 layer Saw: Idol, Shape 1 2, Level 1 90, mix 0, level 2.0, amp 0.002 0.6 60 0.08, to f1
 layer Square: Idol, Shape 1 3, Level 1 70, octave -1, mix -8, level -1.3, amp 0.002 0.6 60 0.08, to f1
 env 2: attack 0.001, decay 0.22, sustain 0, release 0.08, velocity 70
@@ -249,11 +261,13 @@ macro Ring out: Saw.release to 1.2
 macro Detune: Saw.fine to 35, Square.fine to -30
 macro Spread: Saw.pan to -55, Square.pan to 55
 set Drift 6, Voice spread 16
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Epic 45, Bass 20, OTT 46
 )",
 R"(Troll Growl
 A vowel-shaped bass that talks with the wheel.
 bass, growl, vowel, monster
-main -8.0
+main -8.6
 layer Saw: Idol, Shape 1 2, Level 1 85, Tune 1 -0.07, Shape 2 2, Level 2 80, Tune 2 0.07, mix 0, level 2.0, amp 0.006 1 100 0.15, to f1
 layer FM: Flame / Algorithm 5, Level 1 80, Level 2 75, Ratio 2 0.5, Depth 55, mix -5, level -3.6, amp 0.006 1 100 0.15, to f1
 layer Sub: Idol, Shape 1 0, Level 1 100, mix -3, level -3.4, amp 0.006 1 100 0.15, to effects
@@ -280,11 +294,13 @@ macro Spread: Saw.pan to -55, FM.pan to 55
 set Drift 13, Voice spread 11
 route velocity > Saw.level 22
 route velocity > Sub.level 22
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Epic 45, Bass 20, OTT 46
 )",
 R"(Catacomb Upright
 A plucked, woody double bass in a stone cellar.
 bass, pluck, acoustic, upright
-main 5.3
+main -1.2
 layer String: Strings / Plucked / Gut, Place 14, Force 60, Width 4, Pickup 20, Body mix 75, Decay 3, Damping 45, mix 0, level 2.0, amp 0 1 100 0.2
 layer Finger: Legion / Hand drum, Skin 30, Hit 30, Damping 85, mix -13, level -4.6, amp 0 0.06 0 0.03
 layer Round: Idol, Shape 1 0, Level 1 100, mix -7, level -14.3, amp 0.004 0.9 30 0.15
@@ -306,11 +322,13 @@ macro Ring out: String.release to 1.2
 macro Detune: String.fine to 45, Finger.fine to -40
 macro Spread: String.pan to -55, Finger.pan to 55
 set Drift 8, Voice spread 16
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Epic 45, Bass 20, OTT 46
 )",
 R"(War Stomp
 A short punching synth bass for battle rhythms.
 bass, punch, short, synth
-main 2.3
+main -3.6
 layer Body: Idol, Shape 1 2, Level 1 85, Shape 2 3, Level 2 60, Tune 2 -12, mix 0, level -3.9, amp 0.001 0.3 25 0.08, to f1
 layer Thump: Legion / Bass drum, Attack 45, Brightness 35, Decay 28, mix -3, level 2.0, amp 0 0.14 0 0.05, to direct
 layer Sub: Idol, Shape 1 0, Level 1 100, mix -3, level -9.5, amp 0.001 0.45 30 0.1, to effects
@@ -335,11 +353,12 @@ macro Heat: Drive.amount to 18, Drive.output to -6
 macro Ring out: Body.release to 1.2
 macro Detune: Body.fine to 30, Thump.fine to -30
 set Drift 8, Voice spread 12
+set Epic 45, Bass 20, OTT 46
 )",
 R"(Organ of Bones
 A low pipe tone with a reedy buzz; slow lines.
 bass, organ, reed, gothic
-main -6.1
+main -6.5
 layer Pipes: Legion / Harmonics, Bumps 30, Harmonic 20, Width 50, mix 0, level 2.0, amp 0.03 1 100 0.25, to f1
 layer Reed: Legion / Shawm, Brightness 45, Nasal 70, Breath 10, mix -8, level 1.4, amp 0.03 1 100 0.2, to f1
 layer Pedal: Idol, Shape 1 0, Level 1 100, octave -1, mix -6, level -9.8, amp 0.04 1 100 0.3, to effects
@@ -362,6 +381,84 @@ macro Ring out: Pipes.release to 1.2
 macro Detune: Pipes.fine to 35, Reed.fine to -40
 macro Spread: Pipes.pan to -55, Reed.pan to 55
 set Drift 13, Voice spread 8
+fx Compressor: threshold -22, ratio 3.5, attack 12, release 130, makeup 4
+set Epic 45, Bass 20, OTT 46
+)",
+R"(Siege Bass
+Two saws, a horn and a floor-shaking root. Play low.
+bass, huge, horn, mono
+main -3.1
+layer Root: Idol, Shape 1 0, Level 1 100, level -5, amp 0.003 1 100 0.15, drive 5, to effects
+layer Saws: Idol, Shape 1 2, Level 1 90, Tune 1 -0.1, Shape 2 2, Level 2 85, Tune 2 0.11, Drift 7, octave 0, level -6, amp 0.004 1.2 70 0.15, drive 9, to f1
+layer Horns: Legion / War horns, Section 20, Blow 80, Growl 65, level -12, amp 0.02 1 80 0.2, to effects
+layer Grit: Idol, Shape 1 3, Level 1 80, Width 1 25, octave 1, level -16, amp 0.003 0.6 30 0.1, drive 12, to f1
+env 2: attack 0.002, decay 0.35, sustain 25, release 0.15
+route env 2 > f1.cutoff 30
+route wheel > f1.cutoff 35
+set play Legato, glide 0.05
+filter 1: State low-pass, cutoff 1800, reso 8, drive 5
+fx Drive: Tape, amount 8
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Reverb: Room, size 12, decay 0.5, mix 6
+macro Weight: Root.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 78
+macro Saws: Saws.level by +8
+macro Horns: Horns.level by +8
+set Epic 45, Bass 14, OTT 50, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 0
+hold 1.2
+)",
+R"(Ogre Throat Bass
+A singing monster under a fat square. The wheel opens its mouth.
+bass, vocal, growl, monster
+main -2.2
+layer Root: Idol, Shape 1 0, Level 1 100, level -6, amp 0.003 1 100 0.12, to effects
+layer Cords: Idol, Shape 1 3, Level 1 90, Tune 1 -0.1, Shape 2 2, Level 2 85, Tune 2 0.11, Drift 7, octave 0, level -7, amp 0.004 1 90 0.12, drive 9, to f1
+layer Maw: Choir / Bass / Hard / from O / to A, Count 1, Throat -10, Air 30, Tension 70, Vibrato 15, Glide 300, octave 0, level -7, amp 0.01 1 100 0.12, to f1
+layer Gargle: Breath / Lips / Breath, Pressure 4.5, Growl 85, Hiss 35, Bell 180, octave -1, level -13, amp 0.02 1 100 0.15, to f1
+route wheel > Maw.Vowel 70
+route wheel > f1.cutoff 30
+set play Legato, glide 0.08
+filter 1: State low-pass, cutoff 2200, reso 8, drive 5
+fx Drive: Tape, amount 12
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Reverb: Room, size 14, decay 0.6, mix 8
+macro Weight: Root.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 78
+macro Cords: Cords.level by +8
+macro Maw: Maw.level by +8
+set Epic 45, Bass 14, OTT 50, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 0
+hold 1.2
+)",
+R"(Ballista String Bass
+Springald strings slapped over a deep sine. Every note is a shot.
+bass, pluck, string, punchy
+main -2.6
+layer Cord: Idol / Springald strings, Shape 1 2, Sub 50, Noise 70, Width 1 22, Width 2 75, Colour 2.4, octave 0, level -3, amp 0.001 2 60 0.25, to f1
+layer Root: Idol, Shape 1 0.2, Level 1 100, level -8, amp 0.002 1.4 70 0.15, to effects
+layer Gut: Strings / Plucked / Gut / Two, Decay 3, Damping 30, Buzz 30, octave 0, level -10, amp 0.001 2 0 0.2, to f1
+layer Thud: Legion / Hand drum, Skin 35, Hit 70, Damping 45, octave -1, level -13, amp 0.001 0.15 0 0.2, to effects
+filter 1: State low-pass, cutoff 7000, reso 8, drive 5
+fx Drive: Tape, amount 7
+fx Compressor: threshold -24, ratio 4, attack 14, release 160, makeup 5
+fx Reverb: Room, size 12, decay 0.5, mix 7
+macro Weight: Root.level by +5, Bass to 75
+macro Muffle: f1.cutoff to 260
+macro Hall: Reverb.mix to 55, Reverb.decay to 11
+macro Grind: Drive.amount to 30, Drive.output to -8
+macro Crush: OTT to 85
+macro Giant: Scale to 9, Tail to 90, Reverb.size to 78
+macro Cord: Cord.level by +8
+macro Gut: Gut.level by +8
+set Epic 45, Bass 14, OTT 50, Clip 45, Width 35, Room 10, Drift 12, Voice spread 14, Sub tune 40, Tail 0
+hold 1.2
 )",
     };
 }

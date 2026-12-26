@@ -1,61 +1,54 @@
 #pragma once
 // Transient (after Anvil) and Compressor (after Chisel). One detector for all speakers, so the picture never leans.
 #include "FxCore.h"
+#include "../../../console/Anvil/Source/AnvilDsp.h"
+#include <memory>
 namespace cnc { namespace fx
 {
     // the loudest sample of the last moment: up at once, held, then a quick fall, so a low note does not ripple the gain
     struct PeakHold { float h = 0; int left = 0, len = 1; float fall = 0.99f; void set (double sr, double holdS, double fallS) { len = std::max (1, (int) (holdS * sr)); fall = (float) std::exp (-1.0 / (fallS * sr)); } void clear() { h = 0; left = 0; } float run (float a) { if (a >= h) { h = a; left = len; } else if (left > 0) --left; else { h *= fall; if (a > h) h = a; } return h; } };
-    inline float peakOf (float* const* x, int nch, int i) { float p = 0; for (int c = 0; c < nch; ++c) if (c != 3) p = std::max (p, std::abs (x[c][i])); return p; }
-    inline float clip09 (float x) { return softLimit (x, 0.6f, 1.0f); }
 
+    // Anvil's engine (plugins/console/Anvil) with few dials: its four bands (split at 180, 900 and 3500 Hz) share one Attack, Sustain and Drive; Focus
+    // picks the bands, Tilt leans towards the lows or the highs, and one saturator serves all four. Anvil's limiter is off: Cabal has its own.
     struct Transient : Module
     {
-        double sr = 48000; OsDesign od; int range = 0; bool mid = false, clip = false; Glide atk, sus, out, mix; PeakHold ph; float slow = -70, body = 0, gain = 0; double kSlow = 0, kBody = 0, kBack = 0, kG = 0; SvfC cL, cH;
-        struct Ch { Svf lo, hi; Over a, b; } ch[8]; Svf dLo[8], dHi[8]; History hg, hl; float gNow = 0, lNow = 0;
-        void prepare (double s, std::uint32_t) override { sr = s; hg.prepare (s); hl.prepare (s); ph.set (s, 0.004, 0.012); cL.set (s, 180); cH.set (s, 3500); kG = timeK (0.0006, s); kBack = timeK (0.004, s); reset(); }
-        void reset() override { for (auto& c : ch) c = Ch(); for (auto& f : dLo) f.clear(); for (auto& f : dHi) f.clear(); ph.clear(); slow = -70; body = gain = 0; hg.reset(); std::fill (hg.v, hg.v + 256, 0.5f); hl.reset(); }
-        int hard (const Ctx& c) const override { return c.opt (xTransient, 0, 3) * 4 + c.opt (xTransient, 1, 1) * 2 + c.opt (xTransient, 2, 1); }
-        void apply (const Ctx& c) override { range = c.opt (xTransient, 0, 3); mid = c.opt (xTransient, 1, 1) == 1; clip = c.opt (xTransient, 2, 1) == 1; for (auto& s : ch) s = Ch(); }
+        double sr = 48000; std::unique_ptr<anv::Dsp> anvil; History hg, hl; float gNow = 0, lNow = 0, gain = 0;
+        void prepare (double s, std::uint32_t) override { sr = s; anvil = std::make_unique<anv::Dsp>(); anvil->setLimiter (false); anvil->prepare (s); hg.prepare (s); hl.prepare (s); reset(); }
+        void reset() override { anvil->reset(); gain = gNow = lNow = 0; hg.reset(); std::fill (hg.v, hg.v + 256, 0.5f); hl.reset(); }
         bool ownMix() const override { return true; }
-        bool lfe() const override { return range == 0 || range == 1; }
+        bool fadesIn() const override { return true; }         // Anvil is 20 samples late
+        bool lfe() const override { return true; }             // Anvil keeps the LFE in time, and shapes it only when the lows are in focus
         int hold() const override { return (int) (0.25 * sr); }
-        void tick (const Ctx& c, bool snap) override
+        void tick (const Ctx& c, bool) override
         {
-            atk.aim (c.p (xTransient, 0), c.k10, snap); sus.aim (c.p (xTransient, 1), c.k10, snap); kSlow = timeK (c.p (xTransient, 2) * 0.001, sr); kBody = timeK (c.p (xTransient, 3) * 0.0004, sr); out.aim (dbToGain (c.p (xTransient, 4)), c.k10, snap); mix.aim (c.send ? 1.0f : c.p (xTransient, 5) * 0.01f, c.k10, snap);
+            static const float focus[4][4] = { { 1, 1, 1, 1 }, { 1, 0, 0, 0 }, { 0, 1, 1, 0 }, { 0, 0, 0, 1 } };
+            static const int satType[6] = { 0, 4, 1, 2, 3, 5 };      // Cabal's list (Tape, Clip, Tube, Diode, Fold, Fuzz) in Anvil's
+            const int range = c.opt (xTransient, 0, 3), type = satType[c.opt (xTransient, 2, 5)];
+            const float atk = c.p (xTransient, 0) / 15.0f, sus = c.p (xTransient, 1) / 15.0f, tilt = c.p (xTransient, 2) * 0.01f, drive = c.p (xTransient, 3);
+            float v[anv::kNumParams]; for (int i = 0; i < anv::kNumParams; ++i) v[i] = anv::kParams[i].def;
+            for (int b = 0; b < 4; ++b)
+            {
+                const float w = focus[range][b] * std::clamp (1.0f + tilt * ((float) b - 1.5f) / 1.5f, 0.0f, 2.0f);
+                v[anv::pAtk0 + b] = std::clamp (100.0f * atk * w, -100.0f, 100.0f); v[anv::pSus0 + b] = std::clamp (100.0f * sus * w, -100.0f, 100.0f);
+                v[anv::pDrv0 + b] = std::clamp (drive * w, 0.0f, 100.0f); v[anv::pType0 + b] = (float) type;
+            }
+            v[anv::pX1] = 180; v[anv::pX2] = 900; v[anv::pX3] = 3500; v[anv::pRange] = 15; v[anv::pLfe] = range <= 1 ? 1.0f : 0.0f;
+            v[anv::pOver] = sr < 64000 ? 1.0f : 0.0f;          // at 88 kHz and up the folded harmonics lie out of hearing, and this is half the work
+            v[anv::pOutput] = c.p (xTransient, 4); v[anv::pMix] = c.send ? 100.0f : c.p (xTransient, 5);
+            anvil->setParams (v);
             hg.tick (std::clamp (0.5f + gNow / 36.0f, 0.0f, 1.0f)); hl.tick (dbTo01 (gainToDb (lNow), -60)); lNow *= 0.8f; gNow = gain;
-            for (auto& s : ch) { s.lo.flush(); s.hi.flush(); s.a.flush(); s.b.flush(); } for (auto& f : dLo) f.flush(); for (auto& f : dHi) f.flush();
         }
         void run (const Ctx&, float* const* x, int nch, int n) override
         {
-            float g[kBlock]; Unit un[4]; const int nu = units (nch, un);
+            double in[8] = {}, out[8];
             for (int i = 0; i < n; ++i)
             {
-                float p = 0;
-                auto hear = [&] (int c, float v) { if (range == 1) v = (float) dLo[c].lp (cL, v); else if (range == 3) v = (float) dHi[c].hp (cH, v); else if (range == 2) v = (float) dHi[c].lp (cH, dLo[c].hp (cL, v)); p = std::max (p, std::abs (v)); };
-                if (mid) for (int j = 0; j < nu; ++j) hear (un[j].l, un[j].r < 0 ? x[un[j].l][i] : 0.5f * (x[un[j].l][i] + x[un[j].r][i]));
-                else for (int c = 0; c < nch; ++c) if (c != 3) hear (c, x[c][i]);
-                const float l = ph.run (p), db = std::max (-70.0f, gainToDb (l)); lNow = std::max (lNow, l);
-                slow = db < slow ? slow + (db - slow) * (float) kBack : slow + (db - slow) * (float) kSlow;
-                const float a = std::clamp ((db - slow - 1.0f) / 11.0f, 0.0f, 1.0f), here = std::clamp ((db + 66.0f) / 12.0f, 0.0f, 1.0f), to = (1.0f - a) * here;
-                body += (to - body) * (float) (to > body ? kBody : kBack);
-                gain += (atk.next() * a + sus.next() * body - gain) * (float) kG; g[i] = dbToGain (gain);
+                for (int c = 0; c < nch; ++c) { in[c] = x[c][i]; if (c != 3) lNow = std::max (lNow, std::abs (x[c][i])); }
+                anvil->processMulti (in, nch, out);
+                for (int c = 0; c < nch; ++c) x[c][i] = (float) out[c];
             }
-            const float m0 = mix.v, o0 = out.v;
-            for (int c = 0; c < nch; ++c)
-            {
-                if (c == 3 && ! lfe()) continue;
-                Ch& s = ch[c]; float m = m0, o = o0, y[kBlock];
-                for (int i = 0; i < n; ++i)
-                {
-                    const float v = x[c][i]; float b = v; if (range == 1 && c != 3) b = (float) s.lo.lp (cL, v); else if (range == 3) b = (float) s.hi.hp (cH, v); else if (range == 2) b = (float) s.hi.lp (cH, s.lo.hp (cL, v));
-                    o += out.d; y[i] = (v + b * (g[i] - 1.0f)) * o;
-                }
-                if (! clip) { for (int i = 0; i < n; ++i) { m += mix.d; x[c][i] += (y[i] - x[c][i]) * m; } continue; }
-                float u[kBlock * 2], w[kBlock * 2]; s.a.up (od, 1, x[c], u, n); s.b.up (od, 1, y, w, n);
-                for (int i = 0; i < n; ++i) { m += mix.d; for (int k = i * 2; k < i * 2 + 2; ++k) w[k] = u[k] + (clip09 (w[k]) - u[k]) * m; }
-                s.a.down (od, 1, w, x[c], n);
-            }
-            mix.skip (n); out.skip (n); if (std::abs (gain) > std::abs (gNow)) gNow = gain;
+            gain = 0; for (int b = 0; b < 4; ++b) { const float g = (float) anvil->bandGain (b); if (std::abs (g) > std::abs (gain)) gain = g; }
+            if (std::abs (gain) > std::abs (gNow)) gNow = gain;
         }
         void view (float* a, float* b, float& pos) const override { hg.copy (a); hl.copy (b); pos = std::clamp (0.5f + gain / 36.0f, 0.0f, 1.0f); }
     };

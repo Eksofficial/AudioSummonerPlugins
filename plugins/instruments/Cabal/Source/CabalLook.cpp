@@ -828,7 +828,7 @@ namespace cnc::ui
         struct Cell : Display { using Display::Display; int s = 0; void tick() override { if (! h.sounding || ((h.beat + s) & 1) == 0) Display::tick(); }      // 15 a second
             void mouseDown (const juce::MouseEvent&) override { h.dragSrc = 0; } void mouseDrag (const juce::MouseEvent& e) override { h.dragSource (*this, e, s); }
             void mouseUp (const juce::MouseEvent& e) override { if (h.dropSource (*this, e) || ! getLocalBounds().contains (e.getPosition())) return; auto* H = &h; const int q = s; h.lastSrc = q; if (h.page == 3) { forcesShowSource (h, q); return; } pickDest (h, *this, [H, q] (int d) { H->connect (q, d); }); } };
-        auto c = std::make_unique<Cell> (h, [&h, s, quiet] (G& g, R q) { const int used = h.rowsFrom (s); const Col k = srcCol (s, false).withMultipliedAlpha (used ? 1.0f : 0.5f); if (quiet && used == 0) { g.setColour (col (T().panel)); g.fillRect (q); g.setColour (col (T().line2)); g.drawRect (q, 1.0f); cnc::ui::text (g, srcShort (s), q, fell (wide (srcShort (s), fell (12.0f)) > q.getWidth() - 2 ? 10.5f : 12.0f), col (T().muted), Just::centred); return; } if (q.getHeight() < 28) { g.setColour (k); g.fillRect (q.withTrimmedTop (q.getHeight() - 3)); text (g, srcShort (s), q.withTrimmedBottom (2), fell (wide (srcShort (s), fell (13.5f)) > q.getWidth() - 2 ? 11.5f : 13.5f), col (used ? Scr().text : Scr().muted), Just::centred); if (used > 1) text (g, Str (used), q.withTrimmedRight (3).withTrimmedBottom (2), plex (10, 1), srcCol (s, false), Just::centredRight); return; } g.setColour (k); g.fillRect (q.withHeight (2)); text (g, srcShort (s), R (q.getX() + 2, q.getY() + 3, q.getWidth() - 3, 12), plex (10, 1), col (used ? Scr().text : Scr().muted)); if (used > 1) text (g, Str (used), R (q.getX(), q.getY() + 3, q.getWidth() - 1, 12), plex (10, 1), k, Just::centredRight); drawSource (g, q.withTrimmedTop (q.getHeight() < 40 ? 15.0f : 19.0f).reduced (3, q.getHeight() < 40 ? 2.0f : 3.0f), h, s, k, true); });
+        auto c = std::make_unique<Cell> (h, [&h, s, quiet] (G& g, R q) { const int used = h.rowsFrom (s); const Col k = srcCol (s, false).withMultipliedAlpha (used ? 1.0f : 0.5f); if (quiet && used == 0) { g.setColour (col (T().panel)); g.fillRect (q); g.setColour (col (T().line2)); g.drawRect (q, 1.0f); cnc::ui::text (g, srcShort (s), q, fell (wide (srcShort (s), fell (12.0f)) > q.getWidth() - 2 ? 10.5f : 12.0f), col (T().muted), Just::centred); return; } if (q.getHeight() < 28) { g.setColour (k); g.fillRect (q.withTrimmedTop (q.getHeight() - 3)); const float count_ = quiet && used > 1 ? 8.0f : 0.0f; text (g, srcShort (s), q.withTrimmedBottom (2).withTrimmedRight (count_), fell (wide (srcShort (s), fell (13.5f)) > q.getWidth() - 2 - count_ ? 11.0f : 13.5f), col (used ? Scr().text : Scr().muted), Just::centred); if (used > 1) text (g, Str (used), q.withTrimmedRight (3).withTrimmedBottom (2), plex (10, 1), srcCol (s, false), Just::centredRight); return; } g.setColour (k); g.fillRect (q.withHeight (2)); text (g, srcShort (s), R (q.getX() + 2, q.getY() + 3, q.getWidth() - 3, 12), plex (10, 1), col (used ? Scr().text : Scr().muted)); if (used > 1) text (g, Str (used), R (q.getX(), q.getY() + 3, q.getWidth() - 1, 12), plex (10, 1), k, Just::centredRight); drawSource (g, q.withTrimmedTop (q.getHeight() < 40 ? 15.0f : 19.0f).reduced (3, q.getHeight() < 40 ? 2.0f : 3.0f), h, s, k, true); });
         c->s = s; c->grid = false; c->tip = "Drag " + srcName (s) + " onto a dial to move it, with Alt the other way, or click it for a list." + (h.rowsFrom (s) == 0 ? Str() : " It moves " + Str (h.rowsFrom (s)) + (h.rowsFrom (s) == 1 ? " control now." : " controls now."));
         return c;
     }
@@ -876,9 +876,10 @@ namespace cnc::ui
     namespace
     {
         const char* const kModuleFx[kFx] = { "Drive", "Chorus", "Transient", "EQ", "Compressor", "Tape stop", "Delay", "Grain", "Afterimage", "Reverb" };
-        juce::StringArray moduleNames (int engine, int fx)      // the factory ten, then the player's own
+        int factoryCount (int engine, int fx) { return fx >= 0 ? modules::kEach : modules::count (engine); }
+        juce::StringArray moduleNames (int engine, int fx)      // the factory presets, then the player's own
         {
-            juce::StringArray a; for (int i = 0; i < modules::kEach; ++i) a.add (fx >= 0 ? modules::effect (fx, i).name : modules::source (engine, i).name);
+            juce::StringArray a; for (int i = 0; i < factoryCount (engine, fx); ++i) a.add (fx >= 0 ? modules::effect (fx, i).name : modules::source (engine, i).name);
             for (const auto& f : CabalProcessor::moduleFiles (engine, fx)) a.add (f.getFileNameWithoutExtension()); return a;
         }
         Str& moduleShown (Host& h, int layer, int fx) { return fx >= 0 ? h.p.desk.fxPreset[(size_t) fx] : h.p.desk.srcPreset[(size_t) layer]; }
@@ -886,7 +887,7 @@ namespace cnc::ui
         {
             const int e = fx >= 0 ? 0 : h.engineOf (layer); if (fx < 0 && e >= kEngines) return; const auto all = moduleNames (e, fx); if (! juce::isPositiveAndBelow (index, all.size())) return;
             h.p.applyModule (e, fx, index, fx >= 0 ? -1 : layer); moduleShown (h, layer, fx) = all[index]; if (fx < 0) h.p.desk.srcEngine[(size_t) layer] = e;
-            h.status = all[index] + (index < modules::kEach ? ". " + Str (fx >= 0 ? modules::effect (fx, index).about : modules::source (e, index).about) + "." : "."); h.audition(); h.remake();
+            h.status = all[index] + (index < factoryCount (e, fx) ? ". " + Str (fx >= 0 ? modules::effect (fx, index).about : modules::source (e, index).about) + "." : "."); h.audition(); h.remake();
         }
         struct ModuleName : Ctl      // the name of a preset to be saved
         {
@@ -910,7 +911,21 @@ namespace cnc::ui
         const int e = fx >= 0 ? 0 : h.engineOf (layer); if (fx < 0 && e >= kEngines) { h.status = "This layer has no engine yet."; return; }
         const auto all = moduleNames (e, fx); juce::PopupMenu m; Host* H = &h; juce::Component::SafePointer<juce::Component> root (h.root);
         m.addSectionHeader (fx >= 0 ? Str (kModuleFx[fx]) + " presets" : Str (kEngineName[e]) + " presets");
-        for (int i = 0; i < all.size(); ++i) { if (i == modules::kEach) m.addSectionHeader ("Your own"); m.addItem (all[i], true, moduleShown (h, layer, fx) == all[i], [H, root, layer, fx, i] { if (root != nullptr) loadModule (*H, layer, fx, i); }); }
+        const int factory = factoryCount (e, fx); const bool families = fx < 0 && e == eLegion; juce::PopupMenu family; Str heading; bool here = false;      // Legion: a submenu for each family of models
+        const auto closeFamily = [&] { if (heading.isNotEmpty()) m.addSubMenu (heading, family, true, juce::Image(), here); family = {}; heading = {}; here = false; };
+        for (int i = 0; i < all.size(); ++i)
+        {
+            if (i == factory) { closeFamily(); m.addSectionHeader ("Your own"); }
+            const bool on = moduleShown (h, layer, fx) == all[i]; Str label = all[i]; const bool grouped = families && i < factory;
+            if (grouped)
+            {
+                const int model = modules::legionModel (i); const Str group (kModelGroup[modelGroup (model)].name), name (kModel[model].name);
+                if (group != heading) { closeFamily(); heading = group; }
+                if (! label.containsIgnoreCase (name)) label << "  (" << name << ")"; here = here || on;
+            }
+            (grouped ? family : m).addItem (label, true, on, [H, root, layer, fx, i] { if (root != nullptr) loadModule (*H, layer, fx, i); });
+        }
+        closeFamily();
         m.addSeparator(); m.addItem ("Save as preset...", [H, root, layer, fx] { if (root != nullptr) saveModuleSheet (*H, layer, fx); });
         if (fx >= 0) m.addItem ("Open in Crypt", [H, root] { if (root != nullptr) H->goTo (2); });
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&at).withParentComponent (h.root));

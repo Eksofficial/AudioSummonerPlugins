@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <complex>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -14,11 +13,19 @@
 #include <vector>
 #include "CabalVary.h"
 #include "CabalModules.h"
+#include "CabalVault.h"
 #include "TestudoRender.h"
 #include "CaltropRender.h"
 #include "PalisadeRender.h"
 #include "SpringaldRender.h"
 #include "DeadfallRender.h"
+#include "ReaverDsp.h"      // Whoosh is thrown past you by Reaver's own engine
+#include "../../../console2/Warden/Source/WardenLimiter.h"      // the last limiter over a rendered sound (master, guard)
+
+#if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
+ #include <xmmintrin.h>
+ #define CNC_IMPACT_FTZ 1
+#endif
 
 namespace cnc::impact
 {
@@ -52,7 +59,7 @@ namespace cnc::impact
         if (id.size() < 3 || id == "file") return { -1, 0 };
         const auto a = id.find (':'), b = id.find (':', a + 1); if (b == std::string::npos) return { -1, 0 };
         const std::string kind = id.substr (0, a), who = id.substr (a + 1, b - a - 1), name = id.substr (b + 1);
-        if (kind == "c") { for (int e = 0; e < kEngineSources; ++e) if (who == kEngineName[e]) for (int k = 0; k < modules::kEach; ++k) if (name == modules::source (e, k).name) return { e, k }; return { 0, 0 }; }
+        if (kind == "c") { for (int e = 0; e < kEngineSources; ++e) if (who == kEngineName[e]) for (int k = 0; k < modules::count (e); ++k) if (name == modules::source (e, k).name) return { e, k }; return { 0, 0 }; }
         for (int m = 0; m < kMachines; ++m)
         {
             if (kind == "s" ? m != 3 : (who != kMachineName[m])) continue;
@@ -61,7 +68,7 @@ namespace cnc::impact
         }
         return { 0, 0 };
     }
-    inline int itemsIn (int group) { return group < kEngineSources ? modules::kEach : (int) machinePresets (group - kEngineSources).size(); }
+    inline int itemsIn (int group) { return group < kEngineSources ? modules::count (group) : (int) machinePresets (group - kEngineSources).size(); }
     inline std::string groupName (int group) { return group < 0 ? "Your file" : group < kEngineSources ? kEngineName[group] : kMachineName[group - kEngineSources]; }
     inline std::string itemName (Ref r) { return r.group < kEngineSources ? modules::source (r.group, r.item).name : machinePresets (r.group - kEngineSources)[(size_t) r.item]; }
 
@@ -85,47 +92,372 @@ namespace cnc::impact
           { "Space", "Density", "Weather", "Life", "Unease", "Length" } } };
 
     // ---------- presets
-    struct PresetPart { const char* source; float semi, db; };
-    struct Preset { const char* name; std::uint32_t seed; float secs; PresetPart part[kParts]; float roomSecs, roomDb; };
+    struct PresetPart { const char* source; float semi, db; int fx = -1, fxPreset = 0; float fxAmount = 1.0f, knob = 0.5f; };      // what a card starts with
+    struct Preset { const char* name; std::uint32_t seed; float secs; PresetPart part[kParts]; float roomSecs, roomDb; std::array<float, kBig> big { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f }; float mark = 0.5f, bend = 0.5f; };
     inline const std::vector<Preset>& presets (int instrument)
     {
+        // Effects by number: 0 Drive, 1 Chorus, 2 Transient, 3 EQ, 4 Compressor, 5 Tape stop, 6 Delay, 7 Grain, 8 Afterimage, 9 Reverb
         static const std::vector<Preset> all[kInstruments] = {
-          { { "Stone Slam",   1, 3.4f, { { "m:Testudo:Roof clap", -2, -4 },    { "m:Springald:Saw pit", -5, -2 },       { "m:Deadfall:Let it fall", 0, 0 },    { "s:Palisade:Marble stairs", -3, -12 } },  1.6f, -20 },
-            { "Metal Crush",  2, 3.2f, { { "m:Caltrop:Six irons", -7, -5 },    { "m:Palisade:Forge row", -12, -1 },     { "m:Deadfall:Switchyard", 0, -1 },    { "s:Palisade:Rust chimes", -5, -13 } },    1.9f, -19 },
-            { "Timber Break", 3, 2.6f, { { "m:Palisade:Dry sticks", -3, -1 },  { "m:Springald:Broken stairs", -4, -1 }, { "m:Deadfall:Torn in two", 0, -4 },   { "s:Palisade:Dry sticks", -5, -9 } },      0.9f, -21 },
-            { "Deep Drop",    4, 4.6f, { { "m:Testudo:Shield clap", -7, -8 },  { "m:Deadfall:Drowned bell", -5, -5 },   { "m:Deadfall:The gate falls", -3, 0 },{ "s:Palisade:Marble stairs", -10, -17 } }, 3.4f, -15 },
-            { "Giant Stomp",  5, 3.2f, { { "m:Testudo:Whole legion", -9, -5 }, { "m:Springald:Ripping chain", -7, -3 }, { "m:Deadfall:Fault line", -2, 0 },    { "s:Palisade:Forge row", -9, -14 } },      1.5f, -20 },
-            { "War Blast",    6, 4.0f, { { "m:Testudo:Tight clap", -4, -3 },   { "m:Springald:Torn sail", -12, 0 },     { "m:Deadfall:Let it fall", -5, -1 },  { "s:Palisade:Dry sticks", -12, -10 } },    2.8f, -13 } },
-          { { "Blade Past the Ear", 11, 1.2f, { { "c:Noise:Soft Air", 0, -2 },     { "c:Iron:Sword Glass", 0, -8 },        { "c:Strings:Wire Scream", 0, -12 }, { "c:Dust:Shimmer Motes", 0, -14 } }, 1.0f, -20 },
-            { "Heavy Swing",        12, 1.6f, { { "c:Noise:Brown Rumble", 0, -1 }, { "c:Legion:Scrap Smash", -7, -8 },     { "c:Flame:Doom Sub", -5, -6 },      { "c:Legion:Earth Rumble", 0, -10 } },  1.4f, -18 },
-            { "Arrow Flight",       13, 0.8f, { { "c:Breath:Cave Wind", 7, -3 },   { "m:Caltrop:Six irons", 5, -10 },      { "c:Breath:Bone Whistle", 0, -12 }, { "c:Noise:Bright Fizz", 0, -14 } },  0.8f, -22 },
-            { "Spell Rush",         14, 2.0f, { { "c:Noise:Solar Wind", 0, -4 },   { "c:Choir:Ghost Sigh", 0, -6 },        { "c:Codex:Sync Siren", -5, -14 },   { "c:Dust:Reverse Inhale", 0, -8 } },   2.6f, -14 },
-            { "Chain Whip",         15, 1.0f, { { "c:Noise:Soft Air", 3, -5 },     { "m:Springald:Ripping chain", 0, -3 }, { "c:Strings:Buzz Sitar", 0, -12 },  { "m:Springald:Torn sail", 0, -10 } },  1.0f, -20 },
-            { "Dragon Wing",        16, 2.2f, { { "c:Noise:Brown Rumble", -3, 0 }, { "c:Breath:Beast Growl", -12, -8 },    { "c:Idol:Reese Wall", -12, -10 },   { "c:Dust:Swarm", -5, -14 } },          2.2f, -16 } },
-          { { "Cellar Hound", 21, 3.2f, { { "c:Legion:FM Monster", 0, -3 },   { "c:Choir:Demon Voice", -5, -4 },  { "c:Breath:Beast Growl", -12, -5 }, { "c:Breath:Cave Wind", 0, -14 } },  1.2f, -20 },
-            { "Deep Troll",   22, 3.6f, { { "c:Breath:Deep Horn", -5, -2 },   { "c:Choir:Abyss Monks", -7, -4 },  { "c:Idol:Reese Wall", -17, -8 },    { "c:Noise:Brown Rumble", 0, -14 } }, 2.0f, -17 },
-            { "Imp",          23, 1.8f, { { "c:Legion:Abyss Talker", 9, -3 }, { "c:Choir:Shout", 7, -6 },         { "c:Flame:Static Demon", 0, -14 },  { "c:Noise:Soft Air", 0, -16 } },     0.8f, -22 },
-            { "Bone Bird",    24, 2.4f, { { "c:Breath:Shrieker", 5, -3 },     { "c:Choir:Tongue Morph", 5, -6 },  { "c:Strings:Cursed Cello", 0, -10 },{ "c:Noise:Soft Air", 5, -16 } },     1.6f, -18 },
-            { "Swamp Thing",  25, 3.4f, { { "c:Legion:Abyss Talker", -7, -3 },{ "c:Choir:Ghost Sigh", -10, -5 },  { "c:Flame:Molten Drone", -12, -8 }, { "c:Dust:Gravel Spill", 0, -12 } },  1.4f, -19 },
-            { "War Beast",    26, 4.0f, { { "c:Flame:Hell Bass", 0, -4 },     { "c:Choir:War Chant", -12, -3 },   { "c:Codex:Torn Growl", -12, -6 },   { "c:Noise:Dead Channel", 0, -18 } }, 2.4f, -16 } },
-          { { "Rusted Winch",  31, 4.0f, { { "c:Idol:Reese Wall", -12, -8 },     { "m:Caltrop:Six irons", -5, -6 },     { "c:Strings:Cursed Cello", -7, -8 },    { "c:Geiger:Geiger Debris", -5, -14 } }, 0.9f, -22 },
-            { "Steam Engine",  32, 4.5f, { { "c:Noise:Brown Rumble", 0, -4 },    { "m:Testudo:Tight clap", -9, -4 },    { "c:Breath:Bass Reed", -12, -10 },      { "m:Palisade:Dry sticks", -5, -14 } },  1.4f, -18 },
-            { "Clockwork",     33, 3.5f, { { "c:Codex:Deep Table Sub", 0, -14 }, { "c:Geiger:Tick Trail", 0, -2 },      { "c:Strings:Gut Lute", -5, -12 },       { "c:Iron:UI Tap", 5, -10 } },           0.6f, -24 },
-            { "Siege Lift",    34, 5.0f, { { "c:Flame:Molten Drone", -12, -8 },  { "m:Springald:Saw pit", -7, -3 },     { "m:Springald:Ripping chain", -9, -6 }, { "c:Legion:Scrap Smash", -9, -12 } },   1.8f, -17 },
-            { "Broken Servo",  35, 3.0f, { { "c:Codex:FM Fang", -12, -8 },       { "c:Geiger:Old Army Meter", -5, -5 }, { "c:Codex:Sync Siren", -12, -12 },      { "c:Dust:Stutter Teeth", 0, -12 } },    0.6f, -24 },
-            { "Grinding Mill", 36, 5.0f, { { "c:Noise:Worn Cassette", -7, -6 },  { "c:Iron:Coffin Wood", -12, -4 },     { "c:Legion:Water Rods Bowed", -12, -8 },{ "c:Dust:Gravel Spill", -5, -10 } },    1.2f, -20 } },
-          { { "Frost Ward",  41, 3.2f, { { "c:Dust:Reverse Inhale", 5, -8 },   { "c:Codex:Glass Chime Keys", 7, -3 }, { "c:Choir:Valkyrie", 0, -8 },     { "c:Legion:Fairy Glitter", 12, -10 } }, 2.6f, -13 },
-            { "Fire Bolt",   42, 2.4f, { { "c:Noise:Campfire", 0, -6 },        { "c:Flame:Impact Clang", -5, -3 },    { "c:Flame:Molten Drone", 0, -10 },{ "c:Dust:Swarm", 0, -12 } },           1.4f, -18 },
-            { "Holy Light",  43, 4.0f, { { "c:Choir:Requiem", 0, -10 },        { "c:Flame:Cathedral Bell", 0, -4 },   { "c:Dust:Frozen Choir", 7, -8 },  { "c:Dust:Shimmer Motes", 12, -10 } },  3.4f, -12 },
-            { "Dark Curse",  44, 4.0f, { { "c:Relic:Reverse Swell", -5, -6 },  { "c:Legion:Doom Bell", -7, -3 },      { "c:Choir:Abyss Monks", -12, -8 },{ "c:Geiger:Crystal Probe", -5, -14 } },3.0f, -14 },
-            { "Arcane Zap",  45, 1.8f, { { "c:Idol:Hiss Riser Noise", 0, -10 },{ "c:Flame:Laser Zap", 0, -3 },        { "c:Codex:Whisper Air", 0, -12 }, { "c:Noise:Starfield", 7, -12 } },      1.2f, -19 },
-            { "Summoning",   46, 5.0f, { { "c:Codex:Gong Bloom Rise", -5, -6 },{ "m:Deadfall:The gate falls", -3, 0 },{ "c:Choir:War Chant", -7, -8 },   { "c:Dust:Thick Cloud", 0, -12 } },     3.4f, -13 } },
-          { { "Flooded Crypt", 51, 24.0f, { { "c:Noise:Brown Rumble", -5, -6 }, { "c:Breath:Cave Wind", -5, -12 }, { "c:Geiger:Crystal Probe", 0, -12 }, { "m:Deadfall:Drowned bell", -5, -10 } }, 3.4f, -10 },
-            { "Night Forest",  52, 24.0f, { { "c:Noise:Soft Air", -5, -10 },    { "c:Noise:Solar Wind", 0, -14 },  { "c:Dust:Plucked Spray", 12, -10 },  { "c:Breath:Temple Flute", 0, -14 } },     2.0f, -15 },
-            { "Forge",         53, 20.0f, { { "c:Noise:Campfire", -3, -6 },     { "c:Noise:Brown Rumble", 0, -12 },{ "c:Iron:Anvil Ring", 0, -8 },       { "m:Testudo:Whole legion", -12, -12 } },  1.6f, -16 },
-            { "War Camp",      54, 28.0f, { { "c:Noise:Campfire", 0, -8 },      { "c:Noise:Soft Air", -7, -12 },   { "c:Legion:War Toms", -5, -12 },     { "c:Breath:Deep Horn", -5, -10 } },       2.6f, -13 },
-            { "Reactor",       55, 20.0f, { { "c:Noise:Dead Channel", -12, -10 },{ "c:Geiger:Hot Zone", 0, -16 },  { "c:Geiger:Tick Trail", -5, -12 },   { "c:Idol:Epic Sub", -12, -8 } },          2.2f, -15 },
-            { "High Peaks",    56, 28.0f, { { "c:Noise:Solar Wind", -3, -8 },   { "c:Noise:Tuned Howl", -5, -12 }, { "c:Iron:Great Bell", -5, -16 },     { "c:Choir:Ghost Sigh", 0, -14 } },        4.0f, -10 } } };
+          { { "Stone Slam", 1, 3.6, { { "m:Testudo:Roof clap", -2, -4, 2, 10, 1, 0.6 },
+                { "m:Springald:Saw pit", -5, -2, 0, 2, 0.6, 0.4 },
+                { "m:Deadfall:Let it fall", 0, 0, 3, 0, 1, 0.6 },
+                { "s:Palisade:Marble stairs", -3, -12, 9, 2, 0.4, 0.6 } },
+              1.8, -19, {{ 0.58, 0.62, 0.66, 0.62, 0.55, 0.52 }} },
+            { "Metal Crush", 2, 3.4, { { "m:Caltrop:Six irons", -7, -5, 0, 4, 0.55, 0.6 },
+                { "m:Palisade:Forge row", -12, -1, 4, 1, 1, 0.65 },
+                { "m:Deadfall:Switchyard", 0, -1, 4, 3, 1, 0.55 },
+                { "s:Palisade:Rust chimes", -5, -13, 6, 3, 0.35 } },
+              2.0, -18, {{ 0.55, 0.7, 0.62, 0.7, 0.55, 0.55 }} },
+            { "Timber Break", 3, 2.8, { { "m:Palisade:Dry sticks", -3, -1, 2, 1, 1, 0.55 },
+                { "m:Springald:Broken stairs", -4, -1, 0, 1, 0.7, 0.4 },
+                { "m:Deadfall:Torn in two", 0, -4, 3, 0, 0.8, 0.55 },
+                { "s:Palisade:Dry sticks", -5, -9, 7, 0, 0.35, 0.8 } },
+              1.1, -20, {{ 0.52, 0.65, 0.58, 0.65, 0.62, 0.45 }} },
+            { "Deep Drop", 4, 5.2, { { "m:Testudo:Shield clap", -7, -8, 2, 0, 1 },
+                { "m:Deadfall:Drowned bell", -5, -5, 9, 10, 0.35, 0.65 },
+                { "m:Deadfall:The gate falls", -3, 0, 4, 3, 1, 0.7 },
+                { "c:Idol:Epic Sub", -12, -6, 0, 1, 0.5, 0.4 } },
+              3.6, -14, {{ 0.62, 0.4, 0.74, 0.55, 0.45, 0.65 }} },
+            { "Giant Stomp", 5, 3.4, { { "m:Testudo:Whole legion", -9, -5, 4, 1, 1 },
+                { "m:Springald:Ripping chain", -7, -3, 0, 2, 1, 0.4 },
+                { "m:Deadfall:Fault line", -2, 0, 2, 3, 1, 0.7 },
+                { "c:Legion:Earth Rumble", -7, -8, 3, 0, 1, 0.6 } },
+              1.6, -19, {{ 0.7, 0.55, 0.75, 0.62, 0.5, 0.55 }} },
+            { "War Blast", 6, 4.4, { { "m:Testudo:Tight clap", -4, -3, 2, 8, 1, 0.65 },
+                { "m:Springald:Torn sail", -12, 0, 0, 4, 0.6 },
+                { "m:Deadfall:Let it fall", -5, -1, 4, 5, 1, 0.65 },
+                { "s:Palisade:Dry sticks", -12, -10, 6, 12, 0.4, 0.6 } },
+              3.0, -13, {{ 0.6, 0.62, 0.68, 0.75, 0.58, 0.65 }} },
+            { "Trailer Braam Hit", 7, 5.0, { { "c:Iron:War Drum", -5, -3, 2, 10, 1, 0.55 },
+                { "c:Flame:Infernal Brass", -12, -4, 0, 10, 1, 0.6 },
+                { "c:Flame:Doom Sub", -7, -1, 4, 3, 1, 0.65 },
+                { "c:Witness:Giant Drop", -5, -10, 9, 10, 0.5 } },
+              3.4, -13, {{ 0.66, 0.55, 0.72, 0.68, 0.4, 0.7 }} },
+            { "Earth Splitter", 8, 4.6, { { "c:Legion:Boom Drum", -7, -3, 4, 13, 1, 0.55 },
+                { "c:Iron:Stone Crush", -10, -2, 0, 13, 1, 0.4 },
+                { "c:Legion:Earth Rumble", -12, -1, 3, 0, 1, 0.75 },
+                { "s:Palisade:Avalanche", -7, -8, 7, 12, 0.5, 0.8 } },
+              2.4, -17, {{ 0.68, 0.6, 0.8, 0.72, 0.75, 0.62 }} },
+            { "Iron Gate", 9, 3.8, { { "c:Iron:War Anvil", -5, -4, 2, 1, 1, 0.6 },
+                { "m:Deadfall:Iron gate", -5, -1, 0, 2, 0.6 },
+                { "c:Iron:Tomb Door", -4, -3, 4, 10, 1, 0.62 },
+                { "m:Caltrop:Broken gate", -9, -12, 6, 1, 0.3, 0.4 } },
+              2.6, -15, {{ 0.58, 0.68, 0.66, 0.62, 0.35, 0.58 }} },
+            { "Bone Breaker", 10, 2.2, { { "c:Iron:Bone Snap", -2, 0, 2, 8, 1, 0.62 },
+                { "m:Testudo:Tight clap", -7, -4, 0, 4, 0.5, 0.35 },
+                { "m:Deadfall:Kick on stone", -4, 0, 4, 2, 1, 0.55 },
+                { "c:Iron:Coffin Wood", -7, -8, 7, 4, 0.3 } },
+              0.8, -21, {{ 0.48, 0.8, 0.6, 0.7, 0.45, 0.35 }} },
+            { "Meteor Strike", 57, 6.0, { { "c:Noise:Lava Flow", -5, -6, 0, 11, 1, 0.45 },
+                { "c:Iron:Colossus Gong", -12, -4, 2, 10, 1, 0.6 },
+                { "m:Deadfall:Long 808", -5, 0, 4, 3, 1, 0.72 },
+                { "c:Noise:Brown Rumble", -7, -6, 3, 11, 1, 0.9 } },
+              3.8, -12, {{ 0.72, 0.6, 0.82, 0.72, 0.7, 0.72 }} },
+            { "Siege Wall Falls", 58, 5.6, { { "m:Testudo:War toms", -7, -5, 4, 1, 1, 0.45 },
+                { "m:Deadfall:Tumbledown", -4, -2, 0, 1, 0.6, 0.4 },
+                { "m:Deadfall:Three weights", -5, 0, 3, 0, 1, 0.66 },
+                { "s:Palisade:Falling stone", -7, -6, 9, 2, 0.45, 0.9 } },
+              3.0, -15, {{ 0.65, 0.5, 0.76, 0.65, 0.9, 0.68 }} } },
+          { { "Blade Past the Ear", 11, 1.3, { { "c:Noise:Soft Air", 0, -1, 3, 4, 1, 0.68 },
+                { "c:Iron:Sword Glass", 0, -8, 2, 2, 0.6, 0.58 },
+                { "c:Strings:Wire Scream", 0, -13, 0, 1, 1, 0.55 },
+                { "c:Idol:Epic Sub", -5, -10, 4, 3, 1, 0.35 } },
+              1.0, -19, {{ 0.66, 0.46, 0.72, 0.62, 0.45, 0.45 }}, 0.5, 0.55 },
+            { "Heavy Swing", 12, 1.8, { { "c:Noise:Brown Rumble", 0, 0, 4, 1, 1, 0.58 },
+                { "c:Legion:Scrap Smash", -7, -8, 0, 2, 1, 0.35 },
+                { "c:Flame:Doom Sub", -5, -4, 3, 0, 1, 0.4 },
+                { "c:Legion:Earth Rumble", 0, -8, 4, 5, 1, 0.6 } },
+              1.6, -17, {{ 0.4, 0.74, 0.66, 0.58, 0.55, 0.52 }}, 0.52, 0.5 },
+            { "Arrow Flight", 13, 0.9, { { "c:Breath:Cave Wind", 7, -3, 3, 4, 1, 0.65 },
+                { "m:Caltrop:Six irons", 5, -10, 2, 1, 1, 0.55 },
+                { "c:Breath:Bone Whistle", 0, -12, 6, 3, 0.4, 0.55 },
+                { "c:Noise:Brown Rumble", 0, -10, 4, 3, 1 } },
+              0.8, -21, {{ 0.8, 0.4, 0.68, 0.66, 0.3, 0.4 }}, 0.48, 0.42 },
+            { "Spell Rush", 14, 2.4, { { "c:Noise:Solar Wind", 0, -3, 1, 1, 1, 0.6 },
+                { "c:Choir:Ghost Sigh", -5, -6, 9, 6, 0.45, 0.4 },
+                { "c:Idol:Arcane Supersaw", -5, -13, 1, 3, 0.6, 0.55 },
+                { "c:Dust:Reverse Inhale", 0, -7, 6, 13, 0.35, 0.6 } },
+              3.0, -13, {{ 0.55, 0.55, 0.6, 0.6, 0.62, 0.65 }}, 0.55, 0.65 },
+            { "Chain Whip", 15, 1.1, { { "c:Noise:Soft Air", 3, -5, 2, 0, 1, 0.62 },
+                { "m:Springald:Ripping chain", 0, -2, 4, 2, 1, 0.52 },
+                { "c:Strings:Buzz Sitar", -7, -11, 0, 5, 0.6, 0.4 },
+                { "m:Springald:Torn sail", -5, -8, 3, 0, 1 } },
+              1.0, -19, {{ 0.68, 0.58, 0.72, 0.56, 0.4, 0.4 }}, 0.58, 0.62 },
+            { "Dragon Wing", 16, 2.6, { { "c:Noise:Dragon Hiss", -7, -3, 4, 11, 1, 0.55 },
+                { "c:Breath:Beast Growl", -12, -7, 0, 1, 1, 0.4 },
+                { "c:Idol:Reese Wall", -12, -9, 1, 1, 0.6, 0.38 },
+                { "c:Dust:Swarm", -5, -14, 7, 8, 0.5 } },
+              2.4, -15, {{ 0.38, 0.8, 0.62, 0.5, 0.66, 0.58 }} },
+            { "Titan Pass", 17, 3.0, { { "c:Noise:Brown Rumble", -7, 0, 3, 0, 1, 0.52 },
+                { "c:Iron:Colossus Gong", -12, -7, 4, 10, 1, 0.4 },
+                { "c:Idol:Sync Behemoth", -17, -8, 0, 1, 1, 0.4 },
+                { "c:Legion:Earth Rumble", -5, -9, 9, 10, 0.35, 0.6 } },
+              2.6, -15, {{ 0.3, 0.85, 0.74, 0.55, 0.45, 0.62 }}, 0.52, 0.48 },
+            { "Fly-by Jet", 18, 1.8, { { "c:Noise:Solar Wind", 0, -2, 1, 3, 0.7, 0.66 },
+                { "c:Idol:Super Saws", -12, -9, 0, 2, 1, 0.42 },
+                { "c:Codex:Sync Siren", -12, -12, 4, 1, 1, 0.4 },
+                { "c:Noise:Brown Rumble", 0, -5, 3, 0, 1, 0.6 } },
+              2.0, -17, {{ 0.72, 0.55, 0.78, 0.85, 0.3, 0.55 }}, 0.5, 0.3 },
+            { "Shield Throw", 19, 1.4, { { "c:Noise:Soft Air", -3, -3, 4, 0, 1, 0.58 },
+                { "c:Iron:Shield Clang", -5, -9, 6, 3, 0.4, 0.45 },
+                { "c:Breath:Bass Reed", -7, -10, 0, 1, 1, 0.4 },
+                { "m:Caltrop:Cinder ride", -5, -14, 7, 3, 0.3 } },
+              1.4, -18, {{ 0.62, 0.56, 0.68, 0.64, 0.38, 0.48 }}, 0.46, 0.75 },
+            { "Fireball", 20, 2.2, { { "c:Noise:Lava Flow", -3, -2, 4, 1, 1, 0.6 },
+                { "c:Flame:Molten Drone", -7, -5, 0, 4, 0.55, 0.4 },
+                { "c:Flame:Furnace Breath", -12, -9, 7, 13, 0.45, 0.42 },
+                { "c:Noise:Brown Rumble", -5, -3, 3, 0, 1, 0.6 } },
+              2.0, -16, {{ 0.45, 0.68, 0.65, 0.55, 0.8, 0.6 }}, 0.55, 0.55 },
+            { "Trailer Riser Pass", 59, 4.0, { { "c:Idol:Hiss Riser Noise", 0, -5, 1, 0, 1, 0.62 },
+                { "c:Witness:Reverse Suck", -5, -6, 9, 6, 0.5, 0.45 },
+                { "c:Flame:Infernal Brass", -12, -9, 0, 1, 1, 0.38 },
+                { "c:Flame:Doom Sub", -7, -4, 4, 3, 1, 0.55 } },
+              3.6, -13, {{ 0.22, 0.7, 0.65, 0.45, 0.45, 0.72 }}, 0.72, 0.6 },
+            { "Ghost Scythe", 60, 2.0, { { "c:Breath:Cave Wind", 0, -2, 4, 5, 1, 0.55 },
+                { "c:Strings:Cursed Cello", -7, -8, 8, 2, 0.45, 0.45 },
+                { "c:Choir:Ghost Sigh", -7, -9, 6, 5, 0.4 },
+                { "c:Idol:Epic Sub", -10, -8, 0, 1, 0.4, 0.4 } },
+              3.0, -12, {{ 0.58, 0.6, 0.7, 0.7, 0.35, 0.68 }}, 0.45, 0.85 } },
+          { { "Cellar Hound", 21, 3.4, { { "c:Legion:FM Monster", 0, -3, 4, 12, 1 },
+                { "c:Choir:Demon Voice", -5, -4, 0, 1, 1, 0.58 },
+                { "c:Breath:Beast Growl", -12, -3, 3, 0, 1, 0.65 },
+                { "c:Breath:Cave Wind", 0, -14, 9, 3, 0.3, 0.4 } },
+              1.4, -19, {{ 0.62, 0.68, 0.44, 0.5, 0.52, 0.52 }} },
+            { "Deep Troll", 22, 4.0, { { "c:Breath:Deep Horn", -5, -2, 0, 2, 0.6, 0.4 },
+                { "c:Choir:Abyss Monks", -7, -4, 4, 5, 1, 0.45 },
+                { "c:Legion:Pulse Voice Golem", -12, -7, 4, 3, 1, 0.68 },
+                { "c:Noise:Brown Rumble", 0, -13, 3, 0, 1, 0.4 } },
+              2.2, -16, {{ 0.74, 0.55, 0.38, 0.42, 0.55, 0.58 }} },
+            { "Imp", 23, 1.8, { { "c:Legion:Abyss Talker", 9, -3, 4, 2, 1, 0.58 },
+                { "c:Choir:Shout", 7, -6, 0, 5, 0.5, 0.55 },
+                { "c:Flame:Static Demon", 0, -13, 2, 1, 1, 0.45 },
+                { "c:Noise:Soft Air", 0, -16, 6, 3, 0.3 } },
+              0.8, -21, {{ 0.3, 0.65, 0.66, 0.6, 0.5, 0.45 }} },
+            { "Bone Bird", 24, 2.6, { { "c:Breath:Shrieker", 5, -3, 4, 1, 1, 0.62 },
+                { "c:Choir:Tongue Morph", 5, -6, 6, 1, 0.3, 0.55 },
+                { "c:Strings:Cursed Cello", 0, -9, 0, 1, 1 },
+                { "c:Noise:Soft Air", 5, -15, 3, 8, 1, 0.4 } },
+              1.8, -17, {{ 0.42, 0.6, 0.7, 0.72, 0.35, 0.5 }}, 0.75, 0.5 },
+            { "Swamp Thing", 25, 3.8, { { "c:Legion:Abyss Talker", -7, -3, 4, 1, 1, 0.45 },
+                { "c:Choir:Ghost Sigh", -10, -5, 1, 7, 0.45, 0.35 },
+                { "c:Flame:Molten Drone", -12, -6, 3, 0, 1, 0.65 },
+                { "c:Dust:Gravel Spill", 0, -10, 4, 9, 1, 0.65 } },
+              1.6, -18, {{ 0.68, 0.48, 0.42, 0.35, 0.88, 0.55 }}, 0.3, 0.5 },
+            { "War Beast", 26, 4.4, { { "c:Flame:Hell Bass", 0, -3, 4, 12, 1, 0.55 },
+                { "c:Choir:War Chant", -12, -3, 0, 2, 0.6, 0.55 },
+                { "c:Legion:Buzz Voice Daemon", -12, -5, 4, 3, 1, 0.65 },
+                { "c:Noise:Dead Channel", 0, -18, 9, 0, 0.4, 0.4 } },
+              2.6, -15, {{ 0.72, 0.78, 0.42, 0.58, 0.55, 0.62 }}, 0.65, 0.5 },
+            { "Dragon Roar", 27, 5.0, { { "c:Breath:Beast Growl", -7, -1, 3, 12, 1, 0.55 },
+                { "c:Legion:Dragon Horns", -12, -3, 0, 12, 1, 0.65 },
+                { "c:Flame:Doom Sub", -7, -2, 3, 0, 1, 0.62 },
+                { "c:Noise:Dragon Hiss", -3, -10, 9, 11, 0.4, 0.55 } },
+              3.0, -14, {{ 0.82, 0.85, 0.4, 0.65, 0.45, 0.68 }}, 0.7, 0.5 },
+            { "Abyss Leviathan", 28, 6.0, { { "c:Noise:Void Howl", -12, -4, 4, 5, 1 },
+                { "c:Idol:Reese Wall", -19, -5, 1, 11, 0.5, 0.4 },
+                { "c:Choir:Abyss Monks", -12, -4, 9, 1, 0.45, 0.7 },
+                { "c:Witness:Sub Shadow", -7, -7, 4, 3, 1 } },
+              3.8, -11, {{ 0.9, 0.45, 0.28, 0.32, 0.65, 0.72 }}, 0.25, 0.5 },
+            { "Orc Captain", 29, 2.4, { { "c:Choir:Shout", -7, -2, 4, 2, 1, 0.45 },
+                { "c:Choir:War Chant", -7, -5, 0, 5, 0.45 },
+                { "c:Breath:Bass Reed", -12, -5, 3, 0, 1, 0.6 },
+                { "c:Legion:Water Rods Bowed", -5, -15, 2, 0, 1, 0.4 } },
+              1.0, -20, {{ 0.58, 0.72, 0.48, 0.55, 0.4, 0.4 }} },
+            { "Night Stalker", 30, 3.2, { { "c:Choir:Solo Cantor", -12, -6, 1, 6, 0.55, 0.45 },
+                { "c:Breath:Muted Plea", -10, -4, 0, 1, 1, 0.4 },
+                { "c:Breath:Dark Chalumeau", -17, -5, 4, 3, 1, 0.65 },
+                { "c:Dust:Stutter Teeth", -5, -11, 6, 5, 0.4, 0.55 } },
+              2.4, -15, {{ 0.55, 0.4, 0.5, 0.4, 0.72, 0.55 }}, 0.2, 0.5 },
+            { "Hive Queen", 61, 3.6, { { "c:Legion:FM Monster", -5, -3, 4, 1, 1, 0.6 },
+                { "c:Dust:Swarm", 0, -8, 7, 6, 0.45, 0.6 },
+                { "c:Idol:Sync Ripper", -17, -8, 0, 6, 0.4, 0.55 },
+                { "c:Geiger:Insect Static", -7, -13, 1, 13, 0.45 } },
+              2.0, -16, {{ 0.68, 0.7, 0.58, 0.76, 0.8, 0.58 }}, 0.6, 0.5 },
+            { "Stone Golem", 62, 4.2, { { "c:Iron:Stone Crush", -10, -4, 0, 13, 1, 0.4 },
+                { "c:Choir:Abyss Monks", -17, -5, 0, 2, 1, 0.35 },
+                { "c:Idol:Epic Sub", -7, -3, 4, 3, 1, 0.68 },
+                { "s:Palisade:Marble stairs", -12, -9, 7, 12, 0.45, 0.6 } },
+              2.2, -17, {{ 0.86, 0.58, 0.3, 0.38, 0.2, 0.55 }}, 0.4, 0.5 } },
+          { { "Rusted Winch", 31, 4.4, { { "c:Idol:Reese Wall", -12, -6, 4, 3, 1, 0.45 },
+                { "m:Caltrop:Six irons", -5, -5, 2, 0, 1, 0.45 },
+                { "c:Strings:Cursed Cello", -7, -7, 0, 2, 1, 0.45 },
+                { "c:Geiger:Geiger Debris", -5, -13, 4, 0, 1, 0.55 } },
+              1.0, -21, {{ 0.45, 0.62, 0.7, 0.7, 0.58, 0.4 }}, 0.62, 0.5 },
+            { "Steam Engine", 32, 5.0, { { "c:Noise:Brown Rumble", 0, -3, 4, 1, 1, 0.55 },
+                { "m:Testudo:Tight clap", -9, -3, 2, 8, 1, 0.4 },
+                { "c:Breath:Bass Reed", -12, -8, 0, 1, 1, 0.55 },
+                { "m:Palisade:Dry sticks", -5, -13, 6, 3, 0.3, 0.45 } },
+              1.6, -17, {{ 0.5, 0.7, 0.66, 0.45, 0.4, 0.55 }}, 0.65, 0.5 },
+            { "Clockwork", 33, 3.8, { { "c:Codex:Deep Table Sub", 0, -12, 3, 0, 1, 0.45 },
+                { "c:Geiger:Tick Trail", 0, -2, 2, 1, 1, 0.6 },
+                { "c:Strings:Gut Lute", -5, -12, 9, 3, 0.4 },
+                { "c:Iron:UI Tap", 5, -10, 6, 8, 0.3 } },
+              0.8, -22, {{ 0.58, 0.4, 0.4, 0.2, 0.3, 0.62 }} },
+            { "Siege Lift", 34, 5.6, { { "c:Flame:Molten Drone", -12, -6, 4, 3, 1, 0.4 },
+                { "m:Springald:Saw pit", -7, -3, 4, 1, 1, 0.4 },
+                { "m:Springald:Ripping chain", -9, -5, 0, 2, 1, 0.45 },
+                { "c:Legion:Scrap Smash", -9, -11, 9, 4, 0.4, 0.55 } },
+              2.2, -16, {{ 0.38, 0.8, 0.8, 0.6, 0.55, 0.4 }}, 0.7, 0.5 },
+            { "Broken Servo", 35, 3.2, { { "c:Codex:FM Fang", -12, -7, 0, 6, 0.45 },
+                { "c:Geiger:Old Army Meter", -5, -4, 4, 2, 1, 0.6 },
+                { "c:Codex:Sync Siren", -12, -11, 7, 4, 0.4 },
+                { "c:Dust:Stutter Teeth", 0, -11, 6, 6, 0.3, 0.6 } },
+              0.8, -22, {{ 0.62, 0.4, 0.55, 0.9, 0.75, 0.45 }} },
+            { "Grinding Mill", 36, 5.6, { { "c:Noise:Worn Cassette", -7, -5, 4, 1, 1 },
+                { "c:Iron:Coffin Wood", -12, -3, 2, 0, 1, 0.35 },
+                { "c:Legion:Water Rods Bowed", -12, -6, 0, 2, 1, 0.45 },
+                { "c:Dust:Gravel Spill", -5, -9, 4, 9, 1, 0.6 } },
+              1.4, -18, {{ 0.4, 0.75, 0.75, 0.75, 0.55, 0.5 }} },
+            { "War Engine", 37, 6.0, { { "c:Idol:Deadfall Hammer", -17, -5, 4, 13, 1, 0.42 },
+                { "c:Iron:War Anvil", -7, -3, 2, 10, 1, 0.38 },
+                { "c:Codex:Torn Growl", -12, -8, 0, 2, 1, 0.55 },
+                { "s:Palisade:Stone clock", -9, -10, 9, 2, 0.35, 0.65 } },
+              2.0, -16, {{ 0.52, 0.82, 0.78, 0.62, 0.62, 0.55 }}, 0.7, 0.5 },
+            { "Giant Gears", 38, 6.0, { { "c:Noise:Brown Rumble", -5, -4, 3, 0, 1, 0.4 },
+                { "m:Deadfall:Iron gate", -7, -5, 4, 1, 1, 0.3 },
+                { "c:Strings:Bass Gut", -12, -7, 0, 1, 1, 0.35 },
+                { "c:Iron:Anvil Ring", -12, -12, 9, 1, 0.4 } },
+              2.8, -14, {{ 0.28, 0.9, 0.72, 0.5, 0.45, 0.45 }}, 0.7, 0.5 },
+            { "Warp Drive", 39, 5.0, { { "c:Idol:Super Saws", -24, -7, 1, 1, 1, 0.55 },
+                { "c:Geiger:Tick Trail", -7, -8, 4, 2, 1, 0.72 },
+                { "c:Geiger:Reactor Heart", -12, -8, 4, 4, 1, 0.6 },
+                { "c:Noise:Solar Wind", -5, -10, 1, 3, 0.5, 0.4 } },
+              2.4, -15, {{ 0.75, 0.68, 0.6, 0.25, 0.25, 0.5 }}, 0.75, 0.5 },
+            { "Furnace Press", 40, 5.0, { { "c:Noise:Campfire", -5, -6, 4, 1, 1 },
+                { "m:Deadfall:War drum", -5, -1, 2, 3, 1, 0.35 },
+                { "c:Flame:Doom Sub", -5, -6, 0, 1, 1, 0.6 },
+                { "c:Breath:Cave Wind", -7, -14, 6, 0, 0.3, 0.55 } },
+              1.8, -17, {{ 0.42, 0.72, 0.82, 0.55, 0.35, 0.4 }}, 0.6, 0.5 },
+            { "Motor Pool", 63, 4.6, { { "c:Codex:Torn Growl", -19, -5, 4, 1, 1, 0.55 },
+                { "m:Testudo:Finger bones", -5, -5, 2, 1, 1, 0.58 },
+                { "c:Breath:Brass Stab", -17, -9, 0, 2, 1 },
+                { "m:Caltrop:Bell of wires", -7, -13, 4, 0, 1 } },
+              0.9, -21, {{ 0.68, 0.55, 0.58, 0.55, 0.45, 0.72 }} },
+            { "Portcullis", 64, 5.0, { { "c:Legion:Water Rods Bowed", -17, -5, 4, 3, 1, 0.45 },
+                { "m:Springald:Iron grille", -5, -2, 4, 1, 1, 0.35 },
+                { "m:Springald:Bronze doors", -7, -7, 0, 2, 1, 0.4 },
+                { "s:Palisade:Rust chimes", -9, -10, 9, 2, 0.4, 0.75 } },
+              2.6, -15, {{ 0.36, 0.78, 0.76, 0.8, 0.8, 0.35 }}, 0.8, 0.5 } },
+          { { "Frost Ward", 41, 3.6, { { "c:Dust:Reverse Inhale", 5, -7, 1, 0, 1, 0.55 },
+                { "c:Codex:Glass Chime Keys", 7, -3, 4, 2, 1 },
+                { "c:Iron:Frost Cathedral", 0, -8, 9, 12, 0.4, 0.62 },
+                { "c:Legion:Fairy Glitter", 12, -10, 7, 11, 0.45, 0.6 } },
+              2.8, -13, {{ 0.6, 0.55, 0.55, 0.7, 0.4, 0.6 }} },
+            { "Fire Bolt", 42, 2.6, { { "c:Noise:Campfire", 0, -5, 4, 1, 1, 0.65 },
+                { "c:Flame:Impact Clang", -5, -2, 2, 8, 1 },
+                { "c:Flame:Molten Drone", 0, -8, 0, 1, 1, 0.45 },
+                { "c:Dust:Swarm", 0, -12, 7, 0, 0.4, 0.55 } },
+              1.6, -17, {{ 0.72, 0.45, 0.35, 0.55, 0.6, 0.5 }} },
+            { "Holy Light", 43, 4.6, { { "c:Choir:Requiem", 0, -9, 1, 1, 1, 0.6 },
+                { "c:Flame:Titan Bell", 0, -3, 3, 13, 1, 0.48 },
+                { "c:Dust:Frozen Choir", 7, -8, 9, 12, 0.45, 0.65 },
+                { "c:Dust:Shimmer Motes", 12, -10, 6, 9, 0.35, 0.55 } },
+              3.6, -11, {{ 0.65, 0.85, 0.62, 0.65, 0.3, 0.66 }} },
+            { "Dark Curse", 44, 4.6, { { "c:Relic:Reverse Swell", -5, -5, 4, 5, 1, 0.55 },
+                { "c:Legion:Doom Bell", -7, -2, 0, 2, 0.6, 0.45 },
+                { "c:Choir:Abyss Monks", -12, -6, 3, 0, 1, 0.65 },
+                { "c:Geiger:Crystal Probe", -5, -13, 7, 2, 0.45 } },
+              3.2, -13, {{ 0.7, 0.35, 0.68, 0.45, 0.72, 0.66 }} },
+            { "Arcane Zap", 45, 2.0, { { "c:Idol:Arcane Supersaw", 0, -9, 1, 3, 0.6, 0.65 },
+                { "c:Flame:Laser Zap", 0, -2, 2, 8, 1 },
+                { "c:Codex:Whisper Air", 0, -12, 6, 2, 0.4 },
+                { "c:Noise:Starfield", 7, -12, 7, 3, 0.4, 0.55 } },
+              1.4, -18, {{ 0.7, 0.4, 0.28, 0.6, 0.45, 0.45 }} },
+            { "Summoning", 46, 5.8, { { "c:Codex:Gong Bloom Rise", -5, -4, 8, 11, 0.45, 0.55 },
+                { "m:Deadfall:The gate falls", -3, 0, 4, 3, 1, 0.55 },
+                { "c:Choir:War Chant", -7, -6, 9, 11, 0.4, 0.65 },
+                { "c:Dust:Thick Cloud", 0, -11, 6, 1, 0.35, 0.55 } },
+              3.6, -12, {{ 0.72, 0.5, 0.78, 0.5, 0.62, 0.68 }} },
+            { "Thunder Call", 47, 4.4, { { "c:Dust:Rumble Grains", -5, -5, 4, 1, 1, 0.55 },
+                { "c:Iron:War Drum", -7, -1, 2, 8, 1, 0.4 },
+                { "c:Noise:Brown Rumble", -5, -5, 3, 0, 1, 0.75 },
+                { "c:Noise:Storm Front", -5, -9, 9, 10, 0.4, 0.55 } },
+              3.0, -14, {{ 0.85, 0.45, 0.45, 0.55, 0.58, 0.62 }} },
+            { "Void Rift", 48, 5.0, { { "c:Witness:Reverse Suck", -7, -4, 7, 1, 0.45 },
+                { "c:Witness:Giant Drop", -7, -2, 0, 1, 1, 0.45 },
+                { "c:Idol:Reese Wall", -19, -6, 1, 2, 1, 0.6 },
+                { "c:Noise:Void Howl", -7, -10, 6, 11, 0.4, 0.45 } },
+              3.8, -12, {{ 0.82, 0.3, 0.68, 0.4, 0.88, 0.66 }} },
+            { "Healing Bloom", 49, 4.2, { { "c:Strings:War Harp", 7, -6, 9, 7, 0.4, 0.55 },
+                { "c:Codex:Glass Chime Keys", 0, -5, 6, 9, 0.35, 0.35 },
+                { "c:Choir:Valkyrie", -5, -9, 1, 0, 1, 0.6 },
+                { "c:Dust:Plucked Spray", 12, -10, 6, 2, 0.4, 0.55 } },
+              3.0, -13, {{ 0.45, 0.88, 0.55, 0.72, 0.18, 0.62 }} },
+            { "War Spell", 50, 4.0, { { "c:Flame:Infernal Brass", -12, -5, 4, 1, 1, 0.62 },
+                { "c:Flame:Impact Clang", -12, -2, 2, 3, 1, 0.4 },
+                { "c:Flame:Doom Sub", -7, -4, 3, 0, 1, 0.65 },
+                { "m:Caltrop:Broken crash", -5, -13, 4, 9, 1, 0.4 } },
+              2.4, -15, {{ 0.92, 0.45, 0.5, 0.55, 0.58, 0.55 }} },
+            { "Time Stop", 65, 4.4, { { "c:Witness:Frozen Stretch", -5, -7, 4, 7, 1, 0.65 },
+                { "c:Legion:Doom Bell", -12, -3, 5, 0, 0.6, 0.35 },
+                { "c:Dust:Time Crawl", -7, -8, 8, 1, 0.4, 0.6 },
+                { "c:Iron:Great Bell", -5, -14, 6, 7, 0.35 } },
+              3.4, -12, {{ 0.68, 0.6, 0.7, 0.55, 0.55, 0.7 }} },
+            { "Soul Drain", 66, 4.8, { { "c:Relic:Reverse Swell", -10, -4, 1, 7, 0.4, 0.6 },
+                { "c:Choir:Demon Voice", -12, -5, 0, 2, 0.6, 0.35 },
+                { "c:Breath:Muted Plea", -7, -7, 9, 1, 0.45, 0.55 },
+                { "c:Idol:Epic Sub", -12, -8, 4, 3, 1, 0.45 } },
+              3.0, -14, {{ 0.62, 0.35, 0.85, 0.35, 0.75, 0.55 }} } },
+          { { "Flooded Crypt", 51, 24.0, { { "c:Noise:Brown Rumble", -5, -4, 4, 3, 1, 0.4 },
+                { "c:Breath:Cave Wind", -5, -11, 1, 2, 1, 0.4 },
+                { "c:Geiger:Crystal Probe", 0, -12, 9, 1, 0.45, 0.45 },
+                { "m:Deadfall:Drowned bell", -5, -8, 4, 5, 1, 0.4 } },
+              3.6, -10, {{ 0.65, 0.45, 0.45, 0.5, 0.62, 0.5 }} },
+            { "Night Forest", 52, 24.0, { { "c:Noise:Soft Air", -5, -9, 4, 8, 1, 0.42 },
+                { "c:Noise:Solar Wind", 0, -13, 1, 0, 1 },
+                { "c:Dust:Plucked Spray", 12, -10, 6, 2, 0.3, 0.55 },
+                { "c:Breath:Temple Flute", 0, -13, 9, 8, 0.45, 0.35 } },
+              2.0, -15, {{ 0.52, 0.55, 0.45, 0.68, 0.45, 0.5 }} },
+            { "Forge", 53, 20.0, { { "c:Noise:Campfire", -3, -4, 4, 1, 1, 0.4 },
+                { "c:Noise:Brown Rumble", 0, -9, 3, 0, 1, 0.45 },
+                { "c:Iron:Anvil Ring", 0, -7, 9, 4, 0.4, 0.65 },
+                { "m:Testudo:Whole legion", -12, -10, 4, 5, 1, 0.45 } },
+              1.8, -16, {{ 0.48, 0.68, 0.4, 0.65, 0.45, 0.5 }} },
+            { "War Camp", 54, 28.0, { { "c:Noise:Campfire", 0, -7, 4, 0, 1 },
+                { "c:Noise:Soft Air", -7, -10, 3, 0, 1, 0.4 },
+                { "c:Legion:War Toms", -5, -10, 4, 1, 1, 0.6 },
+                { "c:Breath:Deep Horn", -5, -9, 9, 8, 0.5, 0.4 } },
+              2.8, -13, {{ 0.62, 0.62, 0.45, 0.68, 0.55, 0.55 }} },
+            { "Reactor", 55, 20.0, { { "c:Noise:Dead Channel", -12, -9, 4, 8, 1, 0.4 },
+                { "c:Geiger:Hot Zone", 0, -15, 1, 1, 1, 0.55 },
+                { "c:Geiger:Tick Trail", -5, -12, 6, 4, 0.35 },
+                { "c:Idol:Epic Sub", -12, -5, 4, 3, 1, 0.65 } },
+              2.4, -15, {{ 0.55, 0.6, 0.45, 0.55, 0.72, 0.5 }} },
+            { "High Peaks", 56, 28.0, { { "c:Noise:Solar Wind", -3, -7, 4, 5, 1 },
+                { "c:Noise:Tuned Howl", -5, -11, 1, 2, 1, 0.45 },
+                { "c:Iron:Great Bell", -5, -15, 9, 1, 0.45, 0.35 },
+                { "c:Choir:Ghost Sigh", 0, -13, 6, 1, 0.35, 0.4 } },
+              4.2, -10, {{ 0.8, 0.4, 0.55, 0.4, 0.45, 0.55 }} },
+            { "Thunderstorm", 67, 30.0, { { "c:Noise:Storm Front", -7, -8, 3, 8, 1, 0.65 },
+                { "c:Noise:Brown Rumble", -7, -3, 4, 1, 1, 0.65 },
+                { "c:Iron:Coffin Wood", -5, -11, 6, 0, 0.3, 0.4 },
+                { "c:Legion:Earth Rumble", -7, -5, 9, 1, 0.45, 0.6 } },
+              3.4, -13, {{ 0.72, 0.7, 0.72, 0.55, 0.55, 0.58 }} },
+            { "Dungeon Depths", 68, 24.0, { { "c:Idol:Epic Sub", -12, -7, 4, 3, 1, 0.35 },
+                { "c:Breath:Cave Wind", -10, -9, 1, 4, 0.5, 0.4 },
+                { "m:Springald:Ripping chain", -7, -13, 9, 2, 0.55, 0.4 },
+                { "c:Iron:Tomb Door", -9, -11, 9, 13, 0.4, 0.4 } },
+              3.6, -11, {{ 0.68, 0.42, 0.4, 0.45, 0.72, 0.52 }} },
+            { "Siege Night", 69, 30.0, { { "c:Noise:Campfire", -5, -8, 4, 1, 1, 0.45 },
+                { "c:Noise:Soft Air", -7, -11, 3, 0, 1, 0.4 },
+                { "c:Iron:Shield Clang", -9, -12, 9, 0, 0.5, 0.6 },
+                { "m:Deadfall:War drum", -7, -5, 4, 5, 1, 0.55 } },
+              3.0, -14, {{ 0.66, 0.72, 0.45, 0.7, 0.6, 0.58 }} },
+            { "Dragon Lair", 70, 26.0, { { "c:Noise:Lava Flow", -5, -9, 4, 3, 1, 0.4 },
+                { "c:Noise:Campfire", -7, -10, 3, 0, 1 },
+                { "c:Dust:Gravel Spill", -5, -11, 9, 2, 0.4, 0.4 },
+                { "c:Breath:Beast Growl", -12, -6, 9, 11, 0.45, 0.45 } },
+              3.4, -12, {{ 0.7, 0.5, 0.5, 0.55, 0.68, 0.52 }} },
+            { "Sunken Temple", 71, 28.0, { { "c:Choir:Abyss Monks", -12, -11, 4, 8, 1, 0.4 },
+                { "c:Noise:Solar Wind", -7, -12, 1, 2, 1, 0.35 },
+                { "c:Flame:Coin Ping", 0, -15, 6, 1, 0.4, 0.4 },
+                { "c:Flame:Titan Bell", -12, -9, 9, 13, 0.5, 0.3 } },
+              4.0, -10, {{ 0.78, 0.4, 0.42, 0.45, 0.55, 0.55 }} },
+            { "Frozen Waste", 72, 24.0, { { "c:Noise:Solar Wind", 0, -6, 3, 9, 1, 0.62 },
+                { "c:Noise:Tuned Howl", 0, -10, 4, 5, 1, 0.55 },
+                { "c:Dust:Frozen Choir", 5, -12, 6, 9, 0.3, 0.35 },
+                { "c:Idol:Wind Noise", -7, -8, 3, 0, 1, 0.3 } },
+              3.0, -13, {{ 0.74, 0.48, 0.62, 0.3, 0.58, 0.5 }} } } };
         return all[std::clamp (instrument, 0, kInstruments - 1)];
     }
 
@@ -139,11 +471,12 @@ namespace cnc::impact
     {
         int instrument = 0, preset = 0; std::array<PartSet, kParts> part; std::array<float, kBig> big { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f };
         float distance = 1.0f, mark = 0.5f;      // metres, 1..50. mark: Whoosh's pass, Creature's bend, Machine's end of the run
+        float bend = 0.5f;                       // Whoosh's path: how it curves (see Way)
         void load (int i)
         {
             preset = std::clamp (i, 0, (int) presets (instrument).size() - 1); const auto& p = presets (instrument)[(size_t) preset];
-            for (int q = 0; q < kParts; ++q) { part[(size_t) q] = {}; part[(size_t) q].source = refOf (p.part[q].source); }
-            big.fill (0.5f); distance = 1.0f; mark = 0.5f;
+            for (int q = 0; q < kParts; ++q) { auto& c = part[(size_t) q]; const auto& from = p.part[q]; c = {}; c.source = refOf (from.source); c.fx = from.fx; c.fxPreset = from.fxPreset; c.fxAmount = from.fxAmount; c.knob = from.knob; }
+            big = p.big; distance = 1.0f; mark = p.mark; bend = p.bend;
         }
         Settings() { load (0); }
         explicit Settings (int which) : instrument (which) { load (0); }
@@ -205,29 +538,6 @@ namespace cnc::impact
             const float g = std::pow (10.0f, db / 20.0f), l = g * (1 - std::max (0.0f, pan)), r = g * (1 + std::min (0.0f, pan));
             for (size_t i = 0; i + 1 < x.size() && (size_t) at * 2 + i + 1 < bus.size(); i += 2) { bus[(size_t) at * 2 + i] += x[i] * l; bus[(size_t) at * 2 + i + 1] += x[i + 1] * r; }
         }
-        inline void fft (std::vector<std::complex<float>>& a, bool back)
-        {
-            const size_t n = a.size();
-            for (size_t i = 1, j = 0; i < n; ++i) { size_t bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) std::swap (a[i], a[j]); }
-            for (size_t len = 2; len <= n; len <<= 1)
-            {
-                const double ang = (back ? 2 : -2) * 3.14159265358979 / (double) len; std::vector<std::complex<float>> w (len / 2);
-                for (size_t k = 0; k < len / 2; ++k) w[k] = { (float) std::cos (ang * (double) k), (float) std::sin (ang * (double) k) };
-                for (size_t i = 0; i < n; i += len) for (size_t k = 0; k < len / 2; ++k) { const auto u = a[i + k], v = a[i + k + len / 2] * w[k]; a[i + k] = u + v; a[i + k + len / 2] = u - v; }
-            }
-        }
-        inline void convolve (Wave& x, const Wave& ir)      // each side by its own side of ir; x keeps its length
-        {
-            const size_t n = x.size() / 2, m = ir.size() / 2; size_t size = 1; while (size < n + m) size <<= 1;
-            for (size_t c = 0; c < 2; ++c)
-            {
-                std::vector<std::complex<float>> a (size), b (size);
-                for (size_t i = 0; i < n; ++i) a[i] = x[i * 2 + c];
-                for (size_t i = 0; i < m; ++i) b[i] = ir[i * 2 + c];
-                fft (a, false); fft (b, false); for (size_t i = 0; i < size; ++i) a[i] *= b[i]; fft (a, true);
-                for (size_t i = 0; i < n; ++i) x[i * 2 + c] = a[i].real() / (float) size;
-            }
-        }
         struct Rand { std::uint32_t s; float operator()() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (float) (s / 4294967296.0); } };
     }
 
@@ -278,12 +588,48 @@ namespace cnc::impact
         }
     }
 
+    // ---------- Whoosh's path: Reaver's, seen from above (metres; you stand at 0, 0 and up is ahead). One cubic Bezier, the same either
+    // side of its middle, walked by the Scythe's swing curve (fastest in the middle). The middle is nearest, straight ahead, and is the
+    // pass: the swing lasts twice the longer side of it and a run-up for the delay, and the sound is cut out of the swing around it
+    struct Way
+    {
+        std::array<float, 8> node; double secs, pass, swing, nearest;
+        Way (const Settings& s, double length, double passShare, double bend) : secs (length), pass (passShare * length), swing (2.0 * (std::max (passShare, 1.0 - passShare) + 0.15) * length)
+        {
+            nearest = 0.9 * std::pow (9.0, 0.5 - (double) s.big[2]);
+            const double across = 3.2 * std::pow (2.0, (double) s.big[0] - 0.5), ends = nearest + (bend - 0.3) * (bend < 0.3 ? 2.2 : 4.0), mid = (4.0 * nearest - ends) / 3.0, in = across * (0.45 - 0.25 * bend);
+            node = { (float) -across, (float) ends, (float) -in, (float) mid, (float) in, (float) mid, (float) across, (float) ends };
+        }
+        std::pair<double, double> at (double time) const      // where it is at a time in the sound
+        {
+            double x, y; rvr::Dsp::bezier (node.data(), rvr::Dsp::curve (rvr::sScythe, 0.5 + (time - pass) / swing), x, y); return { x, y };
+        }
+        double fastest() const      // metres a second
+        {
+            double top = 0; const double dt = swing / 200.0;
+            for (int i = 0; i < 200; ++i) { const auto a = at (pass - swing * 0.5 + i * dt), b = at (pass - swing * 0.5 + (i + 1) * dt); top = std::max (top, std::hypot (b.first - a.first, b.second - a.second) / dt); }
+            return top;
+        }
+    };
+    inline double wayPass (const Settings& s) { return 0.2 + 0.6 * s.mark; }      // as a share of the sound
+
     // ---------- renders sounds, keeping the sources it has already made. One thread at a time
+    // Tiny numbers in a dying tail are very slow on a PC, and a render runs on its own thread: flush them to zero while it works.
+    struct NoTiny
+    {
+       #if CNC_IMPACT_FTZ
+        unsigned int was = _mm_getcsr();
+        NoTiny() { _mm_setcsr (was | 0x8040u); }
+        ~NoTiny() { _mm_setcsr (was); }
+       #endif
+    };
+
     class Maker
     {
     public:
         std::shared_ptr<const Hit> make (const Settings& s, double sr, int take = 0)
         {
+            const NoTiny noTiny;
             using namespace dsp;
             const int in = std::clamp (s.instrument, 0, kInstruments - 1);
             const auto& p = presets (in)[(size_t) std::clamp (s.preset, 0, (int) presets (in).size() - 1)];
@@ -349,22 +695,26 @@ namespace cnc::impact
             }
             else if (in == iWhoosh)
             {
-                const float speed = big (0), size = big (1), close = big (2), dop = s.big[3], turb = s.big[4], tail = big (5);
-                const double pass = secs * (0.2 + 0.6 * s.mark), width = secs * 0.22 * std::pow (2.0, -close * 1.6 - speed * 0.6);
-                const auto bump = [&] (double t, double l, double r) { const double u = (t - pass) / (t < pass ? l : r); return std::exp (-u * u); };
+                const float speed = big (0), size = big (1), close = big (2), turb = s.big[4], tail = big (5);
+                double share = wayPass (s), bend = s.bend, closer = 1.0;
+                if (take > 0) { share += (rnd() - 0.5) * 0.04; bend += (rnd() - 0.5) * 0.08; closer = 0.9 + 0.2 * rnd(); }
+                Settings mine = s; mine.big[2] = (float) (s.big[2] - std::log (closer) / std::log (9.0));
+                const Way way (mine, secs, share, bend);
+                const double pass = way.pass, lag = 0.06 * secs + 0.03, long2 = std::max (0.1, (secs - pass) * (0.3 + 1.4 * s.part[3].knob + tail));
+                const double beta = std::min (0.45, 0.4 * s.big[3] * std::pow (2.0, (double) speed));      // its speed over sound's, as heard: Doppler, and a little Speed
                 for (int q = 0; q < kParts; ++q)
                 {
                     if (! heard (q)) continue;
                     const float k = knob[(size_t) q]; float st = semi[(size_t) q] - size * 14.0f; if (q == 1 || q == 2) st += k * 24.0f;
-                    const Wave long_ = fill (pitched (*src[(size_t) q], st), n * 2);
-                    Wave x = bent (long_, n, sr, [&] (double t) { return 1.0 - dop * 0.3 * std::tanh ((t - pass) / (width * 0.7)); });
                     const auto gusts = wander (n, sr, 7.0 + 30.0 * turb, rnd);
-                    shape (x, sr, [&] (double t) { return 1.0 + turb * 0.9 * gusts[(size_t) std::min (n - 1, (int) (t * sr))]; });
-                    if (q == 0) { filter (x, sr, 2400.0 * std::pow (2.0, k * 6.0), false); filter (x, sr, 60, true); shape (x, sr, [&] (double t) { return bump (t, width * 1.2, width); }); }
-                    if (q == 1) shape (x, sr, [&] (double t) { return bump (t, width * 0.6, width * 0.5); });
-                    if (q == 2) shape (x, sr, [&] (double t) { return bump (t, width * 1.7, width * 1.4); });
-                    if (q == 3) { const double long2 = std::max (0.1, (secs - pass) * (0.3 + 1.4 * s.part[3].knob + tail)); shape (x, sr, [&] (double t) { return t < pass ? std::exp (-(pass - t) / (width * 0.3)) : std::exp (-4.0 * (t - pass) / long2); }); }
-                    if (q < 3) sweep (x, sr, [&] (double t) { return 0.8 * std::tanh ((t - pass) / (width * 1.2)); });
+                    Wave x = thrown (fill (pitched (*src[(size_t) q], st), n * 2), sr, n, way, q, mine, beta, q == 3 ? lag : 0.0);
+                    shape (x, sr, [&] (double t)
+                    {
+                        const int i = std::min (n - 1, (int) (t * sr)); double g = std::max (0.0, 1.0 + turb * 0.9 * gusts[(size_t) i]) * std::pow (std::sin (1.5707963 * std::min (1.0, t / (0.18 * secs))), 2.0);      // it comes from far off
+                        if (q == 3) { const double since = t - pass - lag; g *= since < 0 ? std::exp (since / (0.1 * secs)) : std::exp (-4.0 * since / long2); }      // the wake: behind it, and left in the air
+                        return g;
+                    });
+                    if (q == 0) { filter (x, sr, 2400.0 * std::pow (2.0, k * 6.0), false); filter (x, sr, 60, true); }
                     add (bus[(size_t) q], x, db[(size_t) q] + (q == 1 ? close * 8.0f : 0.0f));
                 }
             }
@@ -518,18 +868,12 @@ namespace cnc::impact
             const float dryPeak = peak (mix);
             if (dryPeak > 1.0e-6f)
             {
-                const int m = (int) (roomSecs * sr);
-                Rand nr { p.seed * 7919u + 3u }; Wave ir ((size_t) m * 2);
-                for (int i = 0; i < m; ++i) { const float e = (float) std::exp (-6.9 * i / (double) m); for (int c = 0; c < 2; ++c) ir[(size_t) (i * 2 + c)] = (nr() * 2 - 1) * 1.7f * e; }
-                filter (ir, sr, 5000, false); filter (ir, sr, 120, true);
-                std::fill (ir.begin(), ir.begin() + std::min (ir.size(), (size_t) (0.012 * sr) * 2), 0.0f);
-                for (const auto& tap : { std::pair<double, float> { 0.013, 0.5f }, { 0.021, 0.4f }, { 0.034, 0.32f } }) { const size_t at = (size_t) (tap.first * sr) * 2; if (at + 1 < ir.size()) { ir[at] += tap.second * 6; ir[at + 1] += tap.second * 6; } }
-                convolve (send, ir);
-                const float wet = std::pow (10.0f, (roomDb + (float) away * 14.0f) / 20.0f) * dryPeak / (peak (send) + 1.0e-9f);
+                cnc::room::tail (send, sr, (float) roomSecs, p.seed);      // Vault's room (CabalVault.h); the 2.2 dB below: its tail is that much thinner under its peak
+                const float wet = std::pow (10.0f, (roomDb + 2.2f + (float) away * 14.0f) / 20.0f) * dryPeak / (peak (send) + 1.0e-9f);
                 if (away > 0) filter (mix, sr, 18000.0 / (1.0 + (s.distance - 1.0) * 0.25), false);
                 for (size_t i = 0; i < len; ++i) mix[i] = mix[i] * (1.0f - 0.6f * (float) away) + send[i] * wet;
                 filter (mix, sr, 18, true);
-                if (in == iWorld) { const float g = std::pow (10.0f, std::min (want - loudness (mix, sr), -4.0f - 20.0f * std::log10 (peak (mix) + 1.0e-9f)) / 20.0f); for (auto& v : mix) v = std::clamp (v * g, -0.891f, 0.891f); }
+                if (in == iWorld) { const float g = std::pow (10.0f, std::min (want - loudness (mix, sr), -4.0f - 20.0f * std::log10 (peak (mix) + 1.0e-9f)) / 20.0f); for (auto& v : mix) v *= g; }
                 else master (mix, sr, brute, want);
             }
             if (in == iWorld)      // the whole of it goes round: its first second and a half is faded into its end
@@ -539,8 +883,9 @@ namespace cnc::impact
             if (hit->loopTo > 0)      // the end of the loop leads into its beginning
             {
                 const int a = hit->loopFrom, b = hit->loopTo, k = std::min ({ a, b - a, (int) ((in == iWorld ? 1.5 : 0.08) * sr) });
-                for (int i = 0; i < k; ++i) { const float u = (float) (i + 1) / (float) k, out = std::cos (1.5707963f * u), in_ = std::sin (1.5707963f * u); for (int c = 0; c < 2; ++c) { auto& v = mix[(size_t) ((b - k + i) * 2 + c)]; v = std::clamp (v * out + mix[(size_t) ((a - k + i) * 2 + c)] * in_, -0.891f, 0.891f); } }
+                for (int i = 0; i < k; ++i) { const float u = (float) (i + 1) / (float) k, out = std::cos (1.5707963f * u), in_ = std::sin (1.5707963f * u); for (int c = 0; c < 2; ++c) { auto& v = mix[(size_t) ((b - k + i) * 2 + c)]; v = v * out + mix[(size_t) ((a - k + i) * 2 + c)] * in_; } }
             }
+            if (in == iWorld || hit->loopTo > 0) guard (mix, sr, hit->loopFrom, hit->loopTo);      // the true peak once more: a loop's two ends add up
             if (in != iWorld) { const int fade = std::min (n, (int) (0.25 * sr)); for (int i = 0; i < fade; ++i) { const float g = (float) (fade - 1 - i) / (float) fade; mix[(size_t) ((n - fade + i) * 2)] *= g; mix[(size_t) ((n - fade + i) * 2 + 1)] *= g; } }
             for (int q = 0; q < kParts; ++q)
                 for (int b = 0; b < kBins; ++b)
@@ -553,39 +898,96 @@ namespace cnc::impact
         }
 
     private:
+        // one part of Whoosh through Reaver: its input run down a swing along the way. Reaver does the Doppler delay, both ears,
+        // the distance, the weight as it nears, the edge as it speeds up, the whip and sweep, and the swell and gap before the hit.
+        // What is added here: the air between (a low-pass that closes with distance) and a stronger lean to the side it is on than a weapon has
+        static dsp::Wave thrown (const dsp::Wave& in, double sr, int n, const Way& way, int q, const Settings& s, double beta, double late)
+        {
+            const float speed = s.big[0] - 0.5f, size = s.big[1] - 0.5f, close = s.big[2] - 0.5f;
+            const double swing = way.swing * (q == 3 ? 2.0 : 1.0);      // the wake drifts at half the speed
+            const double dop = beta * (q == 3 ? 0.5 : 1.0) * 343.0 / std::max (0.1, way.fastest() / (q == 3 ? 2.0 : 1.0));
+            std::array<float, rvr::kNumParams> v {}; for (int i = 0; i < rvr::kNumParams; ++i) v[(size_t) i] = rvr::kParams[i].def;
+            const auto pc = [] (double x) { return (float) std::clamp (x, 0.0, 100.0); };
+            v[rvr::pSwing] = rvr::sScythe; v[rvr::pTrigger] = rvr::tManual; v[rvr::pPathMode] = 1; v[rvr::pTime] = (float) (swing * 1000.0);
+            for (int i = 0; i < 8; ++i) v[(size_t) (rvr::pN0x + i)] = way.node[(size_t) i];
+            const double kinetic[kParts] = { 85, 80, 45, 30 }, weight[kParts] = { 35, 60, 35, 15 }, edge[kParts] = { 75, 70, 30, 15 }, whip[kParts] = { 35, 30, 0, 10 }, sweep[kParts] = { 45, 30, 10, 0 };
+            v[rvr::pDoppler] = (float) (dop * 100.0);
+            v[rvr::pKinetic] = pc (kinetic[q]); v[rvr::pWeight] = pc (weight[q] + size * 80.0); v[rvr::pEdge] = pc (edge[q] + speed * 50.0);
+            v[rvr::pWhip] = pc (whip[q] * (1.0 + speed)); v[rvr::pSweep] = pc (sweep[q] * (1.0 + speed));
+            if (q < 3) { v[rvr::pSuck] = (float) (std::clamp (0.12 * way.secs, 0.05, 0.5) * 1000.0); v[rvr::pGap] = (float) std::clamp (30.0 * way.secs, 14.0, 60.0); v[rvr::pDepth] = pc (75.0 + close * 40.0); }
+            v[rvr::pCeiling] = 0.0f;
+            const double top = dop * 12.0 / 343.0;      // seconds of delay at the farthest
+            auto reaver = std::make_unique<rvr::Dsp>(); reaver->prepare (sr, std::max (0.06, top + 0.02)); reaver->setHit (0.5); reaver->setParams (v.data()); reaver->command (rvr::cmdFire);
+            const int skip = std::max (0, (int) ((swing * 0.5 - way.pass - late) * sr)), lat = reaver->getLatencySamples(), m = (int) in.size() / 2;
+            const auto where = [&] (double t) { return way.at (q == 3 ? way.pass + (t - late - way.pass) * 0.5 : t); };
+            const auto from = where (0.0); const int lead = (int) (dop * std::hypot (from.first, from.second) / 343.0 * sr);      // so the sound's start is what is heard first
+            const float pk = dsp::peak (in); const double down = pk > 1.0e-6f ? 0.08 / pk : 0.0, up = pk > 1.0e-6f ? pk / 0.08 : 0.0;
+            dsp::Wave x ((size_t) n * 2, 0.0f); double out[8] {}, air[2] {}, k = 1.0, lean[2] { 1, 1 };
+            for (int i = 0; i < skip + n + lat; ++i)
+            {
+                const int j = ((i - skip + lead) % m + m) % m;
+                reaver->process (in[(size_t) j * 2] * down, in[(size_t) j * 2 + 1] * down, out);
+                const int at = i - skip - lat; if (at < 0) continue;
+                if (at % 32 == 0)
+                {
+                    const auto p = where (at / sr); const double d = std::max (0.25, std::hypot (p.first, p.second)), side = p.first / d;
+                    k = 1.0 - std::exp (-6.2831853 * std::min (sr * 0.45, 18000.0 * std::pow (2.0, (double) close) / (1.0 + 0.6 * std::max (0.0, d - way.nearest))) / sr);
+                    lean[0] = 1.0 - 0.6 * std::max (0.0, side); lean[1] = 1.0 + 0.6 * std::min (0.0, side);
+                }
+                for (int c = 0; c < 2; ++c) { air[c] += k * (out[c] - air[c]); x[(size_t) (at * 2 + c)] = (float) (air[c] * up * lean[c]); }
+            }
+            return x;
+        }
+
         static float loudness (const dsp::Wave& x, double sr)      // the loudest 0.4 s, as RMS of the two sides together
         {
             const int n = (int) x.size() / 2, w = (int) (0.4 * sr), hop = (int) (0.05 * sr); double best = 0;
             for (int i = 0; i == 0 || i + w < n; i += hop) { double s = 0; const int e = std::min (n, i + w); for (int k = i; k < e; ++k) { const double m = 0.5 * (x[(size_t) (k * 2)] + x[(size_t) (k * 2 + 1)]); s += m * m; } best = std::max (best, s / std::max (1, w)); }
             return (float) (10.0 * std::log10 (best + 1.0e-12));
         }
-        static void master (dsp::Wave& x, double sr, float brute, float want)      // saturation, then a look-ahead limiter to -1 dB
+        // Warden's true-peak limiter (WardenLimiter.h) over a whole stereo sound, offline and nothing late: 5 ms ahead, 30 ms release,
+        // both sides the same gain. The detector reads once; the gain is then run for any drive.
+        static constexpr float kCeil = 0.876f;      // -1.15 dB, so what the detector misses still stays under -1 dBTP
+        struct Peaks { wdn::LimTimes t; double relC = 0; std::vector<float> at; };
+        static Peaks peaks (const dsp::Wave& x, double sr, float most)      // most: the largest drive that will be asked for
+        {
+            Peaks p; p.t.set (sr, 5.0); p.relC = sk::timeCoef (0.03, sr);
+            wdn::TruePeakSinc sinc; sinc.make(); wdn::LimChan h[2]; for (auto& c : h) { c.prepareLim (p.t); c.resetLim (p.t); }
+            const int n = (int) x.size() / 2; p.at.resize ((size_t) (n + p.t.ll));
+            for (int i = 0; i < n + p.t.ll; ++i) { double m = 0; for (int c = 0; c < 2; ++c) m = std::max (m, sinc.read (h[c], i < n ? x[(size_t) (i * 2 + c)] : 0.0f, kCeil / most)); p.at[(size_t) i] = (float) m; }
+            return p;
+        }
+        static void limited (const dsp::Wave& x, const Peaks& p, float drive, dsp::Wave& y)
+        {
+            wdn::LimChan lim; lim.prepareLim (p.t); lim.resetLim (p.t); const int n = (int) x.size() / 2; y.resize (x.size());
+            for (int i = 0; i < n + p.t.ll; ++i)
+            {
+                const double pk = (double) p.at[(size_t) i] * drive, g = lim.gain (pk > kCeil ? kCeil / pk : 1.0, i, p.t, p.relC) * drive;
+                if (i >= p.t.ll) for (int c = 0; c < 2; ++c) { const size_t at = (size_t) ((i - p.t.ll) * 2 + c); y[at] = std::clamp ((float) (x[at] * g), -kCeil, kCeil); }
+            }
+        }
+        // the ceiling once more, for what did not come through master() or was folded into a loop since. A loop (a to b, b 0: none) is
+        // limited with its beginning following its end, so the gain is the same on both sides of the turn. Under the ceiling nothing changes
+        static void guard (dsp::Wave& x, double sr, int a, int b)
+        {
+            const auto run = [sr] (const dsp::Wave& in) { dsp::Wave out; limited (in, peaks (in, sr, 1.0f), 1.0f, out); return out; };
+            dsp::Wave z = run (x);
+            if (b > a)
+            {
+                dsp::Wave round (x.begin(), x.begin() + (std::ptrdiff_t) b * 2); round.insert (round.end(), x.begin() + (std::ptrdiff_t) a * 2, x.begin() + (std::ptrdiff_t) std::min (b, a + (int) (0.1 * sr)) * 2);
+                const auto y = run (round); std::copy (y.begin(), y.begin() + (std::ptrdiff_t) b * 2, z.begin());
+            }
+            x = std::move (z);
+        }
+        static void master (dsp::Wave& x, double sr, float brute, float want)      // saturation, then the true-peak limiter to -1 dB
         {
             const float pk = dsp::peak (x); if (pk <= 1.0e-6f) return;
             const float k = 1.3f * std::pow (2.0f, brute * 4.0f), norm = std::tanh (k);
             for (auto& v : x) v = std::tanh (k * v / pk) / norm;
-            const int n = (int) x.size() / 2, hold = (int) (0.02 * sr), smooth = (int) (0.01 * sr); const float ceil = 0.891f;
-            dsp::Wave y;
-            std::vector<float> need ((size_t) n), low ((size_t) n), stack; std::vector<int> q ((size_t) n);
+            const Peaks p = peaks (x, sr, 2.01f); dsp::Wave y;
             for (float drive = 1.0f; drive <= 2.01f; drive += 0.1f)
             {
-                y = x;
-                for (int i = 0; i < n; ++i) need[(size_t) i] = std::min (1.0f, ceil / (std::max (std::abs (x[(size_t) (i * 2)]), std::abs (x[(size_t) (i * 2 + 1)])) * drive + 1.0e-9f));
-                int head = 0, back = 0;      // the least of need over `hold` samples around each one
-                for (int i = 0, j = 0; i < n; ++i)
-                {
-                    for (; j < n && j <= i + hold / 2; ++j) { while (back > head && need[(size_t) q[(size_t) (back - 1)]] >= need[(size_t) j]) --back; q[(size_t) back++] = j; }
-                    while (q[(size_t) head] < i - hold / 2) ++head;
-                    low[(size_t) i] = need[(size_t) q[(size_t) head]];
-                }
-                double sum = 0; int from = 0, to = 0;
-                for (int i = 0; i < n; ++i)
-                {
-                    for (; to < n && to <= i + smooth / 2; ++to) sum += low[(size_t) to];
-                    for (; from < i - smooth / 2; ++from) sum -= low[(size_t) from];
-                    const float g = (float) (sum / (to - from)) * drive;
-                    for (int c = 0; c < 2; ++c) y[(size_t) (i * 2 + c)] = std::clamp (x[(size_t) (i * 2 + c)] * g, -ceil, ceil);
-                }
+                limited (x, p, drive, y);
                 if (loudness (y, sr) > want) break;
             }
             x = std::move (y);
@@ -629,7 +1031,7 @@ namespace cnc::impact
         // a note of one of Cabal's sources, held five seconds, on a layer of its own
         dsp::Wave cabal (Ref src, double sr, int take)
         {
-            const auto& m = modules::source (src.group, std::clamp (src.item, 0, modules::kEach - 1));
+            const auto& m = modules::source (src.group, std::clamp (src.item, 0, modules::count (src.group) - 1));
             vary::Sound s = vary::plain(); modules::values (m, 0, [&s] (int c, float v) { s.set (c, v); }); modules::curves (m, 0, s.st);
             s.st.set (glob (uSubFilter), 0); s.st.set (glob (uMonoLow), 0);
             if (shop == nullptr) shop = std::make_unique<vary::Renderer>();
