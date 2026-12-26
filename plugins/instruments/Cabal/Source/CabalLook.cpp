@@ -523,7 +523,7 @@ namespace cnc::ui
         const Just j = side ? Just::centredLeft : Just::centred; const Col name = busy ? accentOf (*this, h) : col (hot ? t.text : t.text2, al), num = busy ? accentOf (*this, h) : col (t.text, al);
         if (side) text (g, label, valueArea().translated (0, -16), plex (12, 1), name, j); else text (g, label.toUpperCase(), R (0, in ? 2 * rad + 29 : 8 + 2 * rad + 6, (float) getWidth(), 15), named (label.toUpperCase(), (float) getWidth(), 11.5f), name, j);
         if (box != nullptr || label.isEmpty() || (resting (shown()) && ! hot && ! busy)) return; if (! in) { text (g, shown(), valueArea(), mono (11), num, j); return; }
-        float px = 11.0f; const auto v = fitValue (shown(), 2 * rad - 15, px); text (g, v, R (2 * q, 16).withCentre (m), mono (juce::jmin (px, 11.0f)), num, Just::centred);
+        float px = 11.0f; const auto v = fitValue (shown(), 2 * rad - 15, px); text (g, v, R (2 * q, 18).withCentre (m), serif (juce::jmin (px, 11.0f) + 0.5f), num, Just::centred);
     }
     void Slim::paint (G& g)
     {
@@ -580,8 +580,8 @@ namespace cnc::ui
     std::unique_ptr<juce::AccessibilityHandler> Button::createAccessibilityHandler() { return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::button, juce::AccessibilityActions().addAction (juce::AccessibilityActionType::press, [this] { if (go) go(); })); }
     void Lamp::paint (G& g)
     {
-        const auto m = getLocalBounds().toFloat().getCentre(); const bool o = get(); face (g, R (12, 12).withCentre (m), Face::tray, 6, col (T().tabClosed)); if (o) { if (&T() == &kDark) halo (g, m, 9, colour, 0.6f); g.setColour (colour); g.fillEllipse (R (8, 8).withCentre (m)); g.setColour (juce::Colours::white.withAlpha (0.55f)); g.fillEllipse (R (3, 3).withCentre (m.translated (-1.4f, -1.6f))); }
-        else { g.setColour (col (T().muted)); g.drawEllipse (R (7, 7).withCentre (m), 1.1f); } if (hot || (key && hasKeyboardFocus (false))) { g.setColour (col (key ? T().value : T().muted, 0.8f)); g.drawEllipse (R (12.5f, 12.5f).withCentre (m), 1); }
+        const auto m = getLocalBounds().toFloat().getCentre(); const bool o = get(); if (o) { if (&T() == &kDark) halo (g, m, 10, colour, 0.7f); diamond (g, m, 6.0f, colour, colour); } else diamond (g, m, 5.5f, col (T().panel), col (T().muted));
+        if (hot || (key && hasKeyboardFocus (false))) diamond (g, m, 7.5f, juce::Colours::transparentBlack, col (key ? T().value : T().muted, 0.8f));
     }
 
     void Menu::paint (G& g)
