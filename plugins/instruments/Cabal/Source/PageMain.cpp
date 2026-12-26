@@ -895,15 +895,40 @@ namespace cnc::ui
                 static const Six split { 8, { 9, 12, 15, 18, 10, 13, 16, 6 }, { "Low thresh", "Mid thresh", "High thresh", "Mix", "Low drive", "Mid drive", "High drive", "Makeup" } };
                 const auto& k = three ? split : six[f]; const int across = k.n > 6 ? 4 : 3;
                 std::vector<int> rest; if (f != xEq) for (int d = 0; d < kFxDials[f]; ++d) { bool seen = false; for (int i = 0; i < k.n; ++i) seen = seen || k.d[i] == d; if (! seen) rest.push_back (d); }
-                const bool back = h.p.desk.fxBack != 0 && ! rest.empty();
-                if (! rest.empty()) toggle (R (573, 425 + e, 74, 21), back ? "< Front" : "All dials >", [H] { H->p.desk.fxBack ^= 1; H->remake(); }, [back] { return back; }, "Turn the panel over for the rest of this effect's dials.");
+                const bool back = h.p.desk.fxBack != 0;      // every effect has later controls (kFxMore), so every one has a back
+                toggle (R (573, 425 + e, 74, 21), back ? "< Front" : "All dials >", [H] { H->p.desk.fxBack ^= 1; H->remake(); }, [back] { return back; }, "Turn the panel over for the rest of this effect's dials.");
                 if (back)
                 {
                     toy.setVisible (false);
-                    for (int i = 0; i < (int) rest.size(); ++i)
+                    const int across7 = f == xEq ? 8 : 7; const float cw = 455.0f / (float) across7;      // the EQ: its eight ranges over its eight thresholds
+                    auto cell = [&] (int i) { return R (336 + cw * (float) (i % across7), 455 + e + 72.0f * (float) (i / across7), cw - 1, 62); };
+                    auto dial = [&] (int i, int c, const Str& n) { auto& d = put<Dial> (cell (i), c, n, own); d.rad = f == xEq ? 15.0f : 17.0f; d.nameSize = 10.5f; d.numSize = f == xEq ? 9.5f : 10.5f; d.setTitle (n); d.tip = n + "."; };
+                    int at = 0;
+                    for (const int dd : rest)
                     {
-                        const int c = fxP (f, rest[(size_t) i]); Str n = Str (control (c).name).fromFirstOccurrenceOf (" ", false, false); n = n.substring (0, 1).toUpperCase() + n.substring (1); if (juce::CharacterFunctions::isDigit (n[0])) n = "Tap " + n;
-                        auto& d = put<Dial> (R (336 + 65.0f * (float) (i % 7), 455 + e + 72.0f * (float) (i / 7), 64, 62), c, n, own); d.rad = 17; d.nameSize = 10.5f; d.numSize = 10.5f; d.setTitle (n); d.tip = n + ".";
+                        const int c = fxP (f, dd); Str n = Str (control (c).name).fromFirstOccurrenceOf (" ", false, false); n = n.substring (0, 1).toUpperCase() + n.substring (1); if (juce::CharacterFunctions::isDigit (n[0])) n = "Tap " + n;
+                        dial (at++, c, n);
+                    }
+                    // the later controls (CabalParams.h, kFxMore)
+                    auto flag = [&] (int i, int m, const Str& n, const Str& tip) { const int c = fxM (f, m); toggle (cell (i).withSizeKeepingCentre (cw - 4, 22), n, [H, c] { H->change (c, H->on (c) ? 0.0f : 1.0f); H->audition(); }, [H, c] { return H->on (c); }, tip); };
+                    auto sync = [&] (int i, int m, juce::StringArray opts, const Str& tip) { const R q = cell (i); const int c = fxM (f, m); auto& mn = put<Menu> (R (q.getX(), q.getY() + 12, cw - 2, 21), std::move (opts), [H, c] { return H->geti (c); }, [H, c] (int v) { H->change (c, (float) v); H->audition(); }); mn.ctl = c; mn.tip = tip; mn.arrows = false; mn.colour = col (T().text); put<Note> (R (q.getX(), q.getY() + 40, cw - 1, 14), "Sync", 10.5f, col (T().muted), Just::centred, 0); };
+                    auto more = [&] (std::initializer_list<const char*> names) { int m = 0; for (const char* n : names) dial (at++, fxM (f, m++), n); };
+                    switch (f)
+                    {
+                        case xDrive: more ({ "Lows", "Mids", "Highs", "Low split", "High split" }); break;
+                        case xChorus: sync (at++, 0, list (names::chSync), "Free: the Rate dial. Otherwise one sweep in this much of the song."); break;
+                        case xTransient: more ({ "Low atk", "Lo-mid atk", "Hi-mid atk", "High atk", "Low sus", "Lo-mid sus", "Hi-mid sus", "High sus" }); break;
+                        case xEq: more ({ "Range 1", "Range 2", "Range 3", "Range 4", "Range 5", "Range 6", "Range 7", "Range 8", "At 1", "At 2", "At 3", "At 4", "At 5", "At 6", "At 7", "At 8" }); break;
+                        case xComp: flag (at++, 0, "Auto", "Auto makeup: gives back half of what a full-scale sound would lose."); break;
+                        case xTape: more ({ "Spin back" }); break;
+                        case xDelay:
+                            for (int i = 0; i < 4; ++i) flag (at++, i, "Rev " + Str (i + 1), "Line " + Str (i + 1) + " plays backwards. Stones have no Reverse.");
+                            for (int i = 0; i < 4; ++i) dial (at++, fxM (f, 4 + i), "Tone " + Str (i + 1));
+                            break;
+                        case xGrain: dial (at++, fxM (f, 0), "Pitch"); dial (at++, fxM (f, 1), "Feedback"); sync (at++, 2, list (names::grSync), "Free: the Density dial. Otherwise a grain on every one of these beats."); break;
+                        case xAfter: more ({ "Noise" }); break;
+                        case xReverb: flag (at++, 0, "Freeze", "Holds the tail as it is."); dial (at++, fxM (f, 1), "Shimmer"); dial (at++, fxM (f, 2), "Ducking"); break;
+                        default: break;
                     }
                 }
                 else for (int i = 0; i < k.n; ++i)
