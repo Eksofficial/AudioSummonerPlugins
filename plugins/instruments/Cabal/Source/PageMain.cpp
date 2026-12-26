@@ -335,15 +335,15 @@ namespace cnc::ui
                 const auto r = getLocalBounds().toFloat(); const bool sel = h.layer == l, on = used (h, l);
                 g.setColour (col (T().inset)); g.fillRoundedRectangle (r.reduced (1), 9); g.setColour (sel ? slotPage (l) : col (T().line2, 0.8f)); g.drawRoundedRectangle (r.reduced (1), 9, sel ? 1.8f : 1.0f);
                 toy.draw (g, toyBox());
-                const float x = 62, W = r.getWidth() - x - 4; const Str n = Str (l + 1) + " " + engineWord (h, l); text (g, n, R (x, 4, W, 18), named (n, W, 14.5f), col (on ? T().text : T().muted));
+                const float x = 62, W = r.getWidth() - x - 4; const Str n = Str (l + 1) + " " + engineWord (h, l); text (g, n, R (x, 4, W, 18), named (n, W, 14.5f), col (on ? Scr().text : Scr().muted));      // the tile is a display
                 if (on)
                 {
                     int from; const int t = tieInto (from);
-                    text (g, roleOf (h, l), R (x, 22, t >= 0 ? 52.0f : W, 14), fell (12.5f), slotPage (l)); text (g, Str (juce::roundToInt (h.get (layerP (l, lLevel)))) + " dB", R (x, 41, 38, 15), mono (10), col (T().text2));
+                    text (g, roleOf (h, l), R (x, 22, t >= 0 ? 52.0f : W, 14), fell (12.5f), slotCol (l)); text (g, Str (juce::roundToInt (h.get (layerP (l, lLevel)))) + " dB", R (x, 41, 38, 15), mono (10), col (Scr().text));
                     for (int i = 0; i < 2; ++i) { const R q = i == 0 ? mBox() : sBox(); const bool o = h.on (layerP (l, i == 0 ? lMute : lSolo)); const Col c = i == 0 ? col (T().text) : col (T().solo); g.setColour (o ? c : col (T().panel)); g.fillRect (q); g.setColour (col (o ? T().text : T().line2, o ? 0.0f : 1.0f)); g.drawRect (q, 1.0f); text (g, i == 0 ? "M" : "S", q, fell (13), o ? inkOn (c) : col (hot ? T().text : T().muted), Just::centred); }
-                    if (t >= 0) { const R q = tieBox(); g.setColour (slotPage (from, 0.28f)); g.fillRoundedRectangle (q, 6); tieIcon (g, h.st().tie[(size_t) t].kind, R (q.getX() + 4, q.getY() + 2.5f, 10, 10), col (T().text)); text (g, Str (from + 1), R (q.getX() + 15, q.getY(), 11, q.getHeight()), mono (10), col (T().text), Just::centred); }
+                    if (t >= 0) { const R q = tieBox(); g.setColour (slotPage (from, 0.28f)); g.fillRoundedRectangle (q, 6); tieIcon (g, h.st().tie[(size_t) t].kind, R (q.getX() + 4, q.getY() + 2.5f, 10, 10), col (Scr().text)); text (g, Str (from + 1), R (q.getX() + 15, q.getY(), 11, q.getHeight()), mono (10), col (Scr().text), Just::centred); }
                 }
-                else text (g, "+ engine", R (x, 27, W, 15), plex (11), col (T().muted));
+                else text (g, "+ engine", R (x, 27, W, 15), plex (11), col (Scr().muted));
                 ring (g, r, 9);
             }
             void mouseUp (const juce::MouseEvent& e) override
@@ -358,6 +358,8 @@ namespace cnc::ui
         };
 
         //====================================================================== the picture of the sound: its spectrum over time, the start in front
+        inline const std::uint32_t kCardTint[8] = { 0x4cc4a8, 0xb98be0, 0xe2c04e, 0xe8682e, 0x8ea4ff, 0xe86f9a, 0x5ea2e8, 0x8fd06a };      // the drawers' frames
+
         struct Drawer : Ctl      // the ground of a pop-up over the page: its frame in its colour, its name, what a click does not fall through
         {
             Drawer (Host& x, const Str& n, int tint_) : Ctl (x), name (n), tint (tint_) { setTitle (n); } Str name; int tint;
@@ -907,7 +909,7 @@ namespace cnc::ui
                 else for (int i = 0; i < k.n; ++i)
                 {
                     const float w = 462.0f / (float) across, cx = 331 + w * ((float) (i % across) + 0.5f), cy = e + 488 + 76.0f * (float) (i / across); const int c = f == xEq ? eqBand (i, 1) : fxP (f, k.d[i]);
-                    auto& d = put<Dial> (R (cx - 40, cy - 25, 80, 62), c, k.name[i], own); d.rad = 21; d.nameSize = 11.5f; d.numSize = 11; d.setTitle (k.name[i]); d.tip = Str (k.name[i]) + ".";
+                    auto& d = put<Dial> (R (cx - 46, cy - 32, 92, 82), c, k.name[i], own); d.rad = 23; d.nameSize = 11.5f; d.numSize = 11; d.setTitle (k.name[i]); d.tip = Str (k.name[i]) + ".";
                 }
             }
             void modPop()
