@@ -84,10 +84,6 @@ on:
         description: '105. Cabal'
         type: boolean
         default: false
-      cabalfx:
-        description: '106. Cabal FX'
-        type: boolean
-        default: false
       palisade:
         description: '107. Palisade'
         type: boolean
@@ -259,13 +255,5 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Cabal
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  cabalfx:
-    if: ${{ inputs.cabalfx }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: CabalFX
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

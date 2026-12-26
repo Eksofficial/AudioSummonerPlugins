@@ -218,8 +218,8 @@ and gesture lanes can move; Angle wraps at 180. The panner is Cabal's own (const
 - With Follow mix pad, a layer's angle and distance come from the pad, and Angle is added to it. Far is duller takes highs off beyond 2 m.
 - The LFE holds only what a layer sends with To LFE, scaled by the kit's LFE Send (30 % = as set, 0 = off). The kit's own low send is not used.
 
-## Cabal FX
-`plugins/instruments/CabalFX/plugin.cmake` builds the same source with `CABAL_FX=1` (`kFxBuild`, `kNodes` = 9, `kInput` = 8). A change to the source bumps both VERSION files.
+## Cabal FX (retired 2026-12-26)
+Not built any more: `retired/CabalFX/plugin.cmake` built the same source with `CABAL_FX=1` (`kFxBuild`, `kNodes` = 9, `kInput` = 8), and that code is still in the source. What it did:
 - FX-only controls stand after all shared ones and are saved by id, so the instrument skips them and any tie that ends at the Input. Each plugin opens the other's
   projects, and both use the preset folder `Cabal`.
 - The Input joins after the gesture's gate, stutter and the effects: only Main and the limiter follow it. Ties to it are on time; ties from it are one block (32 samples) late.

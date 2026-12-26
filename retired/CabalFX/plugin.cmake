@@ -1,3 +1,4 @@
+# RETIRED 2026-12-26 (not built; to bring it back, fix the paths below: they assume plugins/instruments/CabalFX).
 # Cabal FX: Cabal as an effect for a track, from the same source as the instrument (plugins/instruments/Cabal/Source, built here with
 # CABAL_FX=1). The track is a ninth layer, "Input": it can drive the ties and be driven by them, strike notes, and be recorded into a layer. MIDI is
 # optional. Projects and presets are shared with Cabal. A change to Cabal/Source changes both: bump both VERSION files. VST3.

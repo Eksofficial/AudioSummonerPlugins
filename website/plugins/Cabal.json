@@ -496,7 +496,7 @@
    "paras": [
     "No recordings come with Cabal: Relic, Codex, Dust and Witness wait for yours. Drop an audio file (WAV, AIFF or FLAC, for example) on a layer card or anywhere on the SPIRITS page, or click the engine's picture and choose one. Right-click the picture to replace or remove it. A file is read up to its first five minutes.",
     "Until a sound is loaded, Relic, Dust and Witness play a plain test tone and say *Drop a sound here*. In Witness you can use Keys, Slices or Drums. Slices start at key C2 (MIDI note 36) and can be cut at each hit, into equal parts, or by hand: double-click the picture to add or remove one and drag to move it.",
-    "Your DAW project keeps the whole sound. Save it as a preset with **SAVE**; Cabal and Cabal FX share the same preset folder and open each other's sounds. **Ctrl+C** copies the whole sound as text and **Ctrl+V** pastes it, which is handy for sending one to someone. The **A/B** button holds two versions of the sound.",
+    "Your DAW project keeps the whole sound. Save it as a preset with **SAVE**; **Ctrl+C** copies the whole sound as text and **Ctrl+V** pastes it, which is handy for sending one to someone. The **A/B** button holds two versions of the sound.",
     "Loaded recordings are stored inside the project or preset as FLAC, so it can move to another computer. Very long ones (more than 24 MB per sound, 96 MB in a project or 16 MB in a preset, once compressed) are kept only as a link to the file: keep that file where it is."
    ]
   },

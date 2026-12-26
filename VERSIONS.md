@@ -113,7 +113,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
 | | | Cabal | 1.3.1 |
-| | | CabalFX | 1.3.1 |
+| | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
 | | | Effigy | 0.3.1 |
@@ -194,12 +194,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
 - The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
 
+### Cabal FX retired (2026-12-26)
+Moved to `retired/CabalFX`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, `build-instruments.yml` and Build Set 5. Last version 1.3.1.
+
 ### Cabal 1.3.1 and Cabal FX 1.3.1 (2026-12-26): the toys' colours are back
 
-The sound does not change.
-
 - Each engine and effect toy has its own colour again, on the drum machines' stone, wood, gold and paint.
-- The same colour is the accent wherever that engine or effect has a panel of its own (Main's layer dials and effect tiles, Spirits, Crypt, the engine picker). Ties, Forces, Rites and Grimoire each have a colour of their own. A layer keeps its slot colour on the timeline.
+- The same colour is the accent wherever that engine or effect has a panel of its own (Main's layer dials and effect tiles, Spirits, Crypt, the engine picker). Ties, Forces, Rites and Grimoire each have a colour of their own. A layer keeps its slot colour on the timeline. The colour change does not alter the sound.
+- The organic Legion models now follow pitch and hold while a note is held, their material choices are named, and the layered presets let them be heard.
 
 ### Cabal 1.3.0 and Cabal FX 1.3.0 (2026-12-25): one screen, a bigger sound, a composer
 - New first page, MAIN: the eight layers over time, Epic and Bass, the chosen layer, the effects, macros, takes and delivery, in a light and a dark look. The other six pages keep every feature.
