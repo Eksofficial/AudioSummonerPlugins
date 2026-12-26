@@ -21,7 +21,7 @@ namespace cnc::ui
             Front (CabalProcessor& q, std::function<void()> w, std::function<void (bool)> t) : p (q), rig (q.impact()), workshop (std::move (w)), theme (std::move (t))
             {
                 setSize (1280, 820); setOpaque (true); setWantsKeyboardFocus (true); setTitle ("Cabal");
-                set = rig.settings(); rig.setOn (true); startTimerHz (30);
+                cfg = rig.settings(); rig.setOn (true); startTimerHz (30);
                 for (int m = 0; m < im::kMachines; ++m) { int size = 0; if (const char* data = CabalFonts::getNamedResource (kMachineStrip[m], size)) strip[(size_t) m] = juce::ImageCache::getFromMemory (data, size); }
             }
             ~Front() override { setLookAndFeel (nullptr); }
@@ -40,9 +40,9 @@ namespace cnc::ui
                     screen { 20, 114, 1240, 232 }, playKey { 20, 768, 150, 40 }, takesKey { 180, 768, 110, 40 }, farTrack { 400, 779, 240, 20 }, dragKey { 1020, 768, 110, 40 }, exportKey { 1140, 768, 120, 40 };
             static constexpr float kX0 = 60, kWide = 1170;      // where the picture's time runs
 
-            const im::Def& def() const { return im::kDef[set.instrument]; }
-            int count() const { return (int) im::presets (set.instrument).size(); }
-            bool loops() const { return set.instrument == im::iMachine || set.instrument == im::iWorld; }
+            const im::Def& def() const { return im::kDef[cfg.instrument]; }
+            int count() const { return (int) im::presets (cfg.instrument).size(); }
+            bool loops() const { return cfg.instrument == im::iMachine || cfg.instrument == im::iWorld; }
 
             // ---------- drawing
             void key (G& g, R r, const Str& s, bool on = false, const juce::Font* f = nullptr, bool quiet = false)
@@ -71,7 +71,7 @@ namespace cnc::ui
                 text (g, "CABAL", R (22, 20, 190, 36), fell (36).withExtraKerningFactor (0.06f), col (T().text));
                 for (int i = 0; i < im::kInstruments; ++i)
                 {
-                    const R r = tab (i); const bool me = i == set.instrument;
+                    const R r = tab (i); const bool me = i == cfg.instrument;
                     text (g, im::kDef[i].name, r, fell (22).withExtraKerningFactor (0.06f), me ? col (T().accent) : col (r.contains (mouse) ? T().text : T().muted), Just::centred);
                     if (me) { g.setColour (col (T().accent)); g.fillRect (r.withTrimmedTop (r.getHeight() - 3)); }
                 }
@@ -88,30 +88,30 @@ namespace cnc::ui
                 for (int q = 0; q < im::kParts; ++q) paintCard (g, q);
                 g.setColour (col (T().panel)); g.fillRoundedRectangle (R (20, 622, 1240, 136), 14); g.setColour (col (T().line)); g.drawRoundedRectangle (R (20, 622, 1240, 136).reduced (0.5f), 14, 1);
                 const std::uint32_t tint[im::kBig] = { T().accent, T().slot[2], T().slot[0], T().accent, T().slot[7], T().slot[1] };
-                for (int k = 0; k < im::kBig; ++k) knob (g, bigAt (k), 36, set.big[(size_t) k], def().big[k], col (tint[k]), true);
+                for (int k = 0; k < im::kBig; ++k) knob (g, bigAt (k), 36, cfg.big[(size_t) k], def().big[k], col (tint[k]), true);
                 const auto big = fell (19);
                 key (g, playKey, loops() ? (rig.looping() ? "Stop" : "Play loop") : "Play", true, &big); key (g, takesKey, "8 Takes"); key (g, dragKey, "Drag WAV"); key (g, exportKey, "Export");
                 text (g, "Distance", R (322, 779, 72, 18), fell (15), col (T().muted));
-                const float away = std::log (set.distance) / std::log (50.0f), x = farTrack.getX() + away * farTrack.getWidth();
+                const float away = std::log (cfg.distance) / std::log (50.0f), x = farTrack.getX() + away * farTrack.getWidth();
                 g.setColour (col (T().line)); g.fillRoundedRectangle (farTrack.withSizeKeepingCentre (240, 4), 2); g.setColour (col (T().accent)); g.fillRect (R (farTrack.getX(), 787, x - farTrack.getX(), 4));
                 g.setColour (col (T().text)); g.fillEllipse (R (x, 789, 0, 0).expanded (8));
-                text (g, Str (juce::roundToInt (set.distance)) + " m", R (654, 779, 60, 20), mono (13), col (T().text));
+                text (g, Str (juce::roundToInt (cfg.distance)) + " m", R (654, 779, 60, 20), mono (13), col (T().text));
                 if (fresh()) text (g, "peak " + Str (shown->peakDb, 1) + " dB  .  loudest " + Str (shown->loudDb, 1) + " dB", R (730, 779, 280, 20), mono (12), col (T().muted), Just::centredRight);
             }
 
             // ---------- the picture
-            bool fresh() const { return shown != nullptr && shown->instrument == set.instrument; }
+            bool fresh() const { return shown != nullptr && shown->instrument == cfg.instrument; }
             float xAt (double share) const { return screen.getX() + kX0 - 20 + (float) share * kWide; }
             void mark (G& g, float x, const Str& s) { g.setColour (col (T().accent)); g.fillRect (R (x, screen.getY() + 14, 2, 204)); if (s.isNotEmpty()) text (g, s, R (x + 8, screen.getY() + 12, 120, 14), plex (12), col (T().accent)); }
             P2 handle() const
             {
                 const float mid = screen.getCentreY(); if (! fresh()) return { -100, -100 };
                 const double secs = shown->seconds();
-                switch (set.instrument)
+                switch (cfg.instrument)
                 {
-                    case im::iImpact: return { xAt (0.35 + 0.55 * set.big[5]), mid };
+                    case im::iImpact: return { xAt (0.35 + 0.55 * cfg.big[5]), mid };
                     case im::iWhoosh: return wayAt (way().pass, way());
-                    case im::iCreature: return { xAt (0.62), mid - (set.mark - 0.5f) * 150.0f - 60.0f };
+                    case im::iCreature: return { xAt (0.62), mid - (cfg.mark - 0.5f) * 150.0f - 60.0f };
                     case im::iMachine: return { xAt (shown->loopTo / shown->sr / secs), screen.getBottom() - 42 };
                     case im::iMagic: return { xAt (go() / secs), screen.getBottom() - 42 };
                     default: return { xAt (1.0), mid };
@@ -119,29 +119,29 @@ namespace cnc::ui
             }
             // Whoosh from above: you, under the pass (so across is when), ahead of you is up
             float earY() const { return screen.getY() + 172; }
-            im::Way way() const { return { set, shown->seconds(), im::wayPass (set), set.bend }; }
+            im::Way way() const { return { cfg, shown->seconds(), im::wayPass (cfg), cfg.bend }; }
             P2 wayAt (double time, const im::Way& w) const { const auto p = w.at (time); return { xAt (w.pass / w.secs) + (float) p.first * 150.0f, earY() - (float) p.second * 30.0f }; }
-            double go() const { return std::min (shown->seconds() * 0.7, 0.2 + 2.4 * std::pow ((double) set.big[2], 1.5)); }      // when the spell is let go (as ImpactEngine has it)
+            double go() const { return std::min (shown->seconds() * 0.7, 0.2 + 2.4 * std::pow ((double) cfg.big[2], 1.5)); }      // when the spell is let go (as ImpactEngine has it)
             void dragScreen (P2 at)
             {
                 if (! fresh()) return;
                 const double secs = shown->seconds(); const float share = (at.x - xAt (0)) / kWide; const auto unit = [] (double v) { return (float) juce::jlimit (0.0, 1.0, v); };
-                switch (set.instrument)
+                switch (cfg.instrument)
                 {
-                    case im::iImpact: set.big[5] = unit ((share - 0.35) / 0.55); break;
-                    case im::iWhoosh: set.mark = unit ((share - 0.2) / 0.6); set.bend = unit (from + (downAt.y - at.y) / 140.0); break;      // across: when it passes. Up and down: the curve
-                    case im::iCreature: set.mark = unit (0.5 + (screen.getCentreY() - 60.0 - at.y) / 150.0); break;
-                    case im::iMachine: set.mark = unit (1.0 - (secs - (0.5 + 0.3 * set.big[2]) - share * secs) / (0.35 * secs)); break;
-                    case im::iMagic: set.big[2] = unit (std::pow (std::max (0.0, share * secs - 0.2) / 2.4, 1.0 / 1.5)); break;
-                    default: set.big[5] = unit (from + (at.x - downAt.x) / 600.0); break;
+                    case im::iImpact: cfg.big[5] = unit ((share - 0.35) / 0.55); break;
+                    case im::iWhoosh: cfg.mark = unit ((share - 0.2) / 0.6); cfg.bend = unit (from + (downAt.y - at.y) / 140.0); break;      // across: when it passes. Up and down: the curve
+                    case im::iCreature: cfg.mark = unit (0.5 + (screen.getCentreY() - 60.0 - at.y) / 150.0); break;
+                    case im::iMachine: cfg.mark = unit (1.0 - (secs - (0.5 + 0.3 * cfg.big[2]) - share * secs) / (0.35 * secs)); break;
+                    case im::iMagic: cfg.big[2] = unit (std::pow (std::max (0.0, share * secs - 0.2) / 2.4, 1.0 / 1.5)); break;
+                    default: cfg.big[5] = unit (from + (at.x - downAt.x) / 600.0); break;
                 }
-                rig.set (set); repaint();
+                rig.set (cfg); repaint();
             }
             void paintScreen (G& g)
             {
                 g.setColour (col (Scr().inset)); g.fillRoundedRectangle (screen, 14);
                 const float mid = screen.getCentreY(), half = 96;
-                if (! fresh()) { text (g, Str ("Making the ") + kPlace[set.instrument] + "...", screen, plex (14), col (Scr().muted), Just::centred); return; }
+                if (! fresh()) { text (g, Str ("Making the ") + kPlace[cfg.instrument] + "...", screen, plex (14), col (Scr().muted), Just::centred); return; }
                 const double secs = shown->seconds(), every = secs > 12.0 ? 5.0 : secs > 3.0 ? 1.0 : 0.5;
                 for (double s = every; s < secs - every * 0.3; s += every)
                 {
@@ -150,7 +150,7 @@ namespace cnc::ui
                 }
                 if (shown->loopTo > 0) { g.setColour (col (Scr().text, 0.05f)); g.fillRect (R (xAt (shown->loopFrom / shown->sr / secs), screen.getY() + 14, xAt (shown->loopTo / shown->sr / secs) - xAt (shown->loopFrom / shown->sr / secs), 204)); }
                 const int order[im::kParts] = { 2, 1, 3, 0 }; const float alpha[im::kParts] = { 0.6f, 0.65f, 0.95f, 0.5f };
-                const float dim = set.instrument == im::iWhoosh ? 0.4f : 1.0f;      // under Whoosh's path
+                const float dim = cfg.instrument == im::iWhoosh ? 0.4f : 1.0f;      // under Whoosh's path
                 for (int q : order)
                 {
                     const auto& s = shown->shape[(size_t) q]; juce::Path path; path.startNewSubPath (xAt (0), mid);
@@ -160,13 +160,13 @@ namespace cnc::ui
                 }
                 const auto pf = plex (12); const Col faint = col (Scr().muted);
                 Str hint;
-                switch (set.instrument)
+                switch (cfg.instrument)
                 {
                     case im::iImpact: mark (g, xAt (0), "HIT"); hint = "drag to set the tail"; break;
                     case im::iWhoosh:
                     {
                         const im::Way w = way();
-                        const P2 ear (xAt (im::wayPass (set)), earY()), nearest = wayAt (w.pass, w);
+                        const P2 ear (xAt (im::wayPass (cfg)), earY()), nearest = wayAt (w.pass, w);
                         {
                             juce::Graphics::ScopedSaveState save (g); g.reduceClipRegion (screen.reduced (6).toNearestInt());
                             juce::Path line; for (int i = 0; i <= 120; ++i) { const auto p = wayAt (w.secs * i / 120.0, w); if (i == 0) line.startNewSubPath (p); else line.lineTo (p); }
@@ -181,7 +181,7 @@ namespace cnc::ui
                     }
                     case im::iCreature:
                     {
-                        const char* const cry[3] = { "grunt", "huff", "roar" }; const double at[3] = { 0.02, 0.20, 0.36 }, len[3] = { 0.14, 0.10, 0.52 }, bend[3] = { 0.10, 0.06, 0.12 + 0.35 * (set.mark - 0.5) };
+                        const char* const cry[3] = { "grunt", "huff", "roar" }; const double at[3] = { 0.02, 0.20, 0.36 }, len[3] = { 0.14, 0.10, 0.52 }, bend[3] = { 0.10, 0.06, 0.12 + 0.35 * (cfg.mark - 0.5) };
                         g.setColour (col (Scr().text));
                         for (int c = 0; c < 3; ++c)
                         {
@@ -209,7 +209,7 @@ namespace cnc::ui
             }
             void paintCard (G& g, int q)
             {
-                const auto r = card (q); const auto& s = set.part[(size_t) q]; const Col k = col (T().slot[kSlot[q]]);
+                const auto r = card (q); const auto& s = cfg.part[(size_t) q]; const Col k = col (T().slot[kSlot[q]]);
                 g.setColour (col (T().panel)); g.fillRoundedRectangle (r, 14); g.setColour (col (T().line)); g.drawRoundedRectangle (r.reduced (0.5f), 14, 1);
                 { juce::Graphics::ScopedSaveState save (g); g.reduceClipRegion (r.withHeight (3).toNearestInt()); g.setColour (k); g.fillRoundedRectangle (r, 14); }
                 text (g, def().part[q], R (r.getX() + 16, 366, 190, 28), fell (24), col (T().text));
@@ -234,7 +234,7 @@ namespace cnc::ui
             void paintLiving (G& g, int q, R pic, Col k)
             {
                 juce::Graphics::ScopedSaveState save (g); g.reduceClipRegion (pic.toNearestInt());
-                const auto& a = alive[(size_t) q]; const int group = set.part[(size_t) q].source.group; const double age = clock() - a.struck;
+                const auto& a = alive[(size_t) q]; const int group = cfg.part[(size_t) q].source.group; const double age = clock() - a.struck;
                 const P2 c = pic.getCentre(); const float floor = pic.getBottom() - 9;
                 if (a.level > 0.01f)
                 {
@@ -282,7 +282,7 @@ namespace cnc::ui
             {
                 for (int q = 0; q < im::kParts; ++q)
                 {
-                    const int group = set.part[(size_t) q].source.group; if (group < 0 || group >= im::kEngineSources) continue;
+                    const int group = cfg.part[(size_t) q].source.group; if (group < 0 || group >= im::kEngineSources) continue;
                     const int w = kToyW * crisp, hh = kToyH * crisp; buf.assign ((size_t) (w * hh), 0u);
                     const auto& a = alive[(size_t) q];
                     toys::Live v; v.time = time; v.level = juce::jmin (1.0f, a.level); v.hitAge = (float) juce::jmin (1.0e9, time - a.struck);
@@ -297,10 +297,10 @@ namespace cnc::ui
             bool follow (double time)
             {
                 const float at = rig.position(); bool moving = false, anySolo = false;
-                for (const auto& s : set.part) anySolo = anySolo || s.solo;
+                for (const auto& s : cfg.part) anySolo = anySolo || s.solo;
                 for (int q = 0; q < im::kParts; ++q)
                 {
-                    auto& a = alive[(size_t) q]; const auto& s = set.part[(size_t) q]; float top = 0;
+                    auto& a = alive[(size_t) q]; const auto& s = cfg.part[(size_t) q]; float top = 0;
                     if (at >= 0 && fresh() && ! s.mute && (! anySolo || s.solo))
                     {
                         const auto& shape = shown->shape[(size_t) q];
@@ -329,7 +329,7 @@ namespace cnc::ui
             {
                 const double time = clock(); bool again = false;
                 if (rig.version() != seen) { seen = rig.version(); shown = rig.hit(); again = true; }
-                if (const auto s = rig.settings(); ! dragging() && ! im::same (s, set)) { set = s; again = true; }      // a project or a preset changed it
+                if (const auto s = rig.settings(); ! dragging() && ! im::same (s, cfg)) { cfg = s; again = true; }      // a project or a preset changed it
                 if (hear && ! dragging() && rig.ready()) { hear = false; if (! loops()) strike(); }      // a loop is started by hand; one that runs follows by itself
                 const bool live = rig.position() >= 0;
                 const bool moving = follow (time), cards = moving || wasMoving;      // one more frame after they stop: their rest
@@ -340,38 +340,38 @@ namespace cnc::ui
                 if (again) repaint(); else if (cards) repaint (card (0).getUnion (card (im::kParts - 1)).toNearestInt());
             }
             static double clock() { return juce::Time::getMillisecondCounterHiRes() * 0.001; }
-            bool edited() const { im::Settings s (set.instrument); s.load (set.preset); return ! im::same (s, set); }
+            bool edited() const { im::Settings s (cfg.instrument); s.load (cfg.preset); return ! im::same (s, cfg); }
             void strike() { rig.play(); }      // the cards move when their parts are heard (follow)
-            void apply (bool sound = true) { rig.set (set); if (sound) hear = true; repaint(); }
+            void apply (bool sound = true) { rig.set (cfg); if (sound) hear = true; repaint(); }
 
             // ---------- the mouse
             bool dragging() const { return held != nullptr || screenDrag || farDrag; }
             float* knobUnder (P2 at)
             {
-                for (int k = 0; k < im::kBig; ++k) if (at.getDistanceFrom (bigAt (k)) < 46) return &set.big[(size_t) k];
+                for (int k = 0; k < im::kBig; ++k) if (at.getDistanceFrom (bigAt (k)) < 46) return &cfg.big[(size_t) k];
                 for (int q = 0; q < im::kParts; ++q)
                 {
-                    auto& s = set.part[(size_t) q];
+                    auto& s = cfg.part[(size_t) q];
                     if (at.getDistanceFrom (knobAt (q, 0)) < 22) return &s.knob; if (at.getDistanceFrom (knobAt (q, 1)) < 22) return &s.level; if (s.fx >= 0 && at.getDistanceFrom (knobAt (q, 2)) < 22) return &s.fxAmount;
                 }
                 return nullptr;
             }
-            float restOf (const float* v) const { for (const auto& s : set.part) if (v == &s.fxAmount) return 1.0f; return 0.5f; }
+            float restOf (const float* v) const { for (const auto& s : cfg.part) if (v == &s.fxAmount) return 1.0f; return 0.5f; }
             void mouseMove (const juce::MouseEvent& e) override { mouse = e.position; repaint(); }
             void mouseExit (const juce::MouseEvent&) override { mouse = { -1, -1 }; repaint(); }
             void mouseDown (const juce::MouseEvent& e) override
             {
                 const P2 at = e.position; downAt = at; grabKeyboardFocus();
                 if ((held = knobUnder (at)) != nullptr) { from = *held; return; }
-                if (at.getDistanceFrom (handle()) < 16) { screenDrag = true; from = set.instrument == im::iWhoosh ? set.bend : set.big[5]; return; }
+                if (at.getDistanceFrom (handle()) < 16) { screenDrag = true; from = cfg.instrument == im::iWhoosh ? cfg.bend : cfg.big[5]; return; }
                 if (farTrack.expanded (8).contains (at)) { farDrag = true; setFar (at.x); return; }
                 if (playKey.contains (at) || (screen.contains (at) && ! loops())) strike();
             }
-            void setFar (float x) { set.distance = std::pow (50.0f, juce::jlimit (0.0f, 1.0f, (x - farTrack.getX()) / farTrack.getWidth())); repaint(); rig.set (set); }
+            void setFar (float x) { cfg.distance = std::pow (50.0f, juce::jlimit (0.0f, 1.0f, (x - farTrack.getX()) / farTrack.getWidth())); repaint(); rig.set (cfg); }
             void mouseDrag (const juce::MouseEvent& e) override
             {
                 mouse = e.position;
-                if (held != nullptr) { *held = juce::jlimit (0.0f, 1.0f, from - (float) e.getDistanceFromDragStartY() * (e.mods.isShiftDown() ? 0.001f : 0.005f)); rig.set (set); repaint(); return; }
+                if (held != nullptr) { *held = juce::jlimit (0.0f, 1.0f, from - (float) e.getDistanceFromDragStartY() * (e.mods.isShiftDown() ? 0.001f : 0.005f)); rig.set (cfg); repaint(); return; }
                 if (screenDrag) { dragScreen (e.position); return; }
                 if (farDrag) { setFar (e.position.x); return; }
                 if (dragKey.contains (e.mouseDownPosition) && e.getDistanceFromDragStart() > 6 && ! sending) dragOut();
@@ -382,10 +382,10 @@ namespace cnc::ui
                 sending = false;
                 const P2 at = e.position; if (e.getDistanceFromDragStart() > 6) return;
                 if (wsKey.contains (at)) { workshop(); return; }      // (this window goes away)
-                for (int i = 0; i < im::kInstruments; ++i) if (tab (i).contains (at) && i != set.instrument) { rig.choose (i); set = rig.settings(); note.clear(); hear = true; repaint(); return; }
+                for (int i = 0; i < im::kInstruments; ++i) if (tab (i).contains (at) && i != cfg.instrument) { rig.choose (i); cfg = rig.settings(); note.clear(); hear = true; repaint(); return; }
                 if (gearKey.contains (at)) menu();
-                if (prevKey.contains (at)) load ((set.preset + count() - 1) % count());
-                if (nextKey.contains (at)) load ((set.preset + 1) % count());
+                if (prevKey.contains (at)) load ((cfg.preset + count() - 1) % count());
+                if (nextKey.contains (at)) load ((cfg.preset + 1) % count());
                 if (nameKey.contains (at)) presetMenu();
                 if (saveKey.contains (at)) save();
                 if (diceKey.contains (at)) dice();
@@ -394,14 +394,14 @@ namespace cnc::ui
                 if (dragKey.contains (at)) say ("Drag this key onto a track or a folder.");
                 for (int q = 0; q < im::kParts; ++q)
                 {
-                    auto& s = set.part[(size_t) q];
+                    auto& s = cfg.part[(size_t) q];
                     if (muteKey (q, 0).contains (at)) { s.mute = ! s.mute; apply(); }
                     if (muteKey (q, 1).contains (at)) { s.solo = ! s.solo; apply(); }
                     for (int d : { -1, 1 })
                     {
                         if (sourceKey (q, d).contains (at))
                         {
-                            if (s.source.group < 0) s.source = im::refOf (im::presets (set.instrument)[(size_t) set.preset].part[q].source);
+                            if (s.source.group < 0) s.source = im::refOf (im::presets (cfg.instrument)[(size_t) cfg.preset].part[q].source);
                             else { const int m = im::itemsIn (s.source.group); s.source.item = (s.source.item + m + d) % m; }
                             apply();
                         }
@@ -417,7 +417,7 @@ namespace cnc::ui
             void mouseDoubleClick (const juce::MouseEvent& e) override
             {
                 if (float* v = knobUnder (e.position)) { *v = restOf (v); apply(); }
-                else if (farTrack.expanded (8).contains (e.position)) { set.distance = 1.0f; apply(); }
+                else if (farTrack.expanded (8).contains (e.position)) { cfg.distance = 1.0f; apply(); }
             }
             void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
             {
@@ -426,21 +426,21 @@ namespace cnc::ui
             bool keyPressed (const juce::KeyPress& k) override
             {
                 if (k.isKeyCode (juce::KeyPress::spaceKey)) { strike(); return true; }
-                if (k.isKeyCode (juce::KeyPress::leftKey) || k.isKeyCode (juce::KeyPress::rightKey)) { load ((set.preset + (k.isKeyCode (juce::KeyPress::leftKey) ? count() - 1 : 1)) % count()); return true; }
+                if (k.isKeyCode (juce::KeyPress::leftKey) || k.isKeyCode (juce::KeyPress::rightKey)) { load ((cfg.preset + (k.isKeyCode (juce::KeyPress::leftKey) ? count() - 1 : 1)) % count()); return true; }
                 return false;
             }
 
             // ---------- what the keys do
             void say (const Str& s) { note = s; repaint(); }
-            void load (int i) { set.load (i); rig.setName ({}); note.clear(); apply(); }
+            void load (int i) { cfg.load (i); rig.setName ({}); note.clear(); apply(); }
             void open (juce::PopupMenu& m, R at, std::function<void (int)> take)
             {
-                juce::Component::SafePointer<Front> safe (this); const int was = set.instrument;
+                juce::Component::SafePointer<Front> safe (this); const int was = cfg.instrument;
                 m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (at.toNearestInt())).withParentComponent (getParentComponent()), [safe, take, was] (int r) { if (safe != nullptr && r > 0 && safe->set.instrument == was) take (r); });
             }
             void sourceMenu (int q)
             {
-                juce::PopupMenu m; const auto now = set.part[(size_t) q].source;
+                juce::PopupMenu m; const auto now = cfg.part[(size_t) q].source;
                 for (int group = 0; group < im::kEngineSources + im::kMachines; ++group)
                 {
                     if (group == 0) m.addSectionHeader ("Cabal's sources");
@@ -463,28 +463,28 @@ namespace cnc::ui
                     m.addSubMenu (im::groupName (group), sub, true, juce::Image(), now.group == group);
                 }
                 m.addSeparator(); m.addItem (5000, "Your own file...", true, now.group < 0);
-                open (m, sourceKey (q, 0), [this, q] (int r) { if (r == 5000) askFile (q); else { set.part[(size_t) q].source = { (r - 1) / 100, (r - 1) % 100 }; apply(); } });
+                open (m, sourceKey (q, 0), [this, q] (int r) { if (r == 5000) askFile (q); else { cfg.part[(size_t) q].source = { (r - 1) / 100, (r - 1) % 100 }; apply(); } });
             }
             void fxMenu (int q)
             {
-                juce::PopupMenu m; const auto& s = set.part[(size_t) q];
+                juce::PopupMenu m; const auto& s = cfg.part[(size_t) q];
                 m.addItem (1, "No effect", true, s.fx < 0); m.addSeparator();
                 for (int f = 0; f < im::kEffects; ++f)
                 {
                     juce::PopupMenu sub; for (int i = 0; i < modules::kEach; ++i) sub.addItem (100 + f * 100 + i, modules::effect (f, i).name, true, s.fx == f && s.fxPreset == i);
                     m.addSubMenu (im::kEffectName[f], sub, true, juce::Image(), s.fx == f);
                 }
-                open (m, fxKey (q, 0), [this, q] (int r) { auto& p_ = set.part[(size_t) q]; if (r == 1) p_.fx = -1; else { p_.fx = (r - 100) / 100; p_.fxPreset = (r - 100) % 100; if (p_.fxAmount <= 0.001f) p_.fxAmount = 1.0f; } apply(); });
+                open (m, fxKey (q, 0), [this, q] (int r) { auto& p_ = cfg.part[(size_t) q]; if (r == 1) p_.fx = -1; else { p_.fx = (r - 100) / 100; p_.fxPreset = (r - 100) % 100; if (p_.fxAmount <= 0.001f) p_.fxAmount = 1.0f; } apply(); });
             }
             void takeFile (int q, const juce::File& f)
             {
-                auto s = set.part[(size_t) q]; if (! im::loadFile (s, f)) { say ("That file could not be read."); return; }
-                set.part[(size_t) q] = s; note.clear(); apply();
+                auto s = cfg.part[(size_t) q]; if (! im::loadFile (s, f)) { say ("That file could not be read."); return; }
+                cfg.part[(size_t) q] = s; note.clear(); apply();
             }
             void askFile (int q)
             {
                 chooser = std::make_unique<juce::FileChooser> ("A sound for " + Str (def().part[q]), juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
-                juce::Component::SafePointer<Front> safe (this); const int was = set.instrument;
+                juce::Component::SafePointer<Front> safe (this); const int was = cfg.instrument;
                 chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe, q, was] (const juce::FileChooser& c) { if (safe != nullptr && safe->set.instrument == was && c.getResult().existsAsFile()) safe->takeFile (q, c.getResult()); });
             }
             bool isInterestedInFileDrag (const juce::StringArray& files) override { return files.size() == 1 && juce::File (files[0]).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3"); }
@@ -492,22 +492,22 @@ namespace cnc::ui
             Str presetFolder() const { return Str (def().name) + " Presets"; }
             void presetMenu()
             {
-                juce::PopupMenu m; for (int i = 0; i < count(); ++i) m.addItem (i + 1, im::presets (set.instrument)[(size_t) i].name, true, i == set.preset && rig.name() == im::presets (set.instrument)[(size_t) i].name);
+                juce::PopupMenu m; for (int i = 0; i < count(); ++i) m.addItem (i + 1, im::presets (cfg.instrument)[(size_t) i].name, true, i == cfg.preset && rig.name() == im::presets (cfg.instrument)[(size_t) i].name);
                 auto files = im::folder (presetFolder().toRawUTF8()).findChildFiles (juce::File::findFiles, false, "*.xml"); files.sort();
                 if (! files.isEmpty()) m.addSectionHeader ("Yours");
                 for (int i = 0; i < files.size(); ++i) m.addItem (1000 + i, files[i].getFileNameWithoutExtension());
                 open (m, nameKey, [this, files] (int r)
                 {
                     if (r < 1000) { load (r - 1); return; }
-                    if (auto x = juce::parseXML (files[r - 1000])) { const auto got = im::read (*x); if (got.instrument != set.instrument) { say ("That sound is for another instrument."); return; } set = got; rig.setName (files[r - 1000].getFileNameWithoutExtension()); apply(); }
+                    if (auto x = juce::parseXML (files[r - 1000])) { const auto got = im::read (*x); if (got.instrument != cfg.instrument) { say ("That sound is for another instrument."); return; } cfg = got; rig.setName (files[r - 1000].getFileNameWithoutExtension()); apply(); }
                 });
             }
             void save()
             {
                 const auto dir = im::folder (presetFolder().toRawUTF8());
-                int i = 1; juce::File f; do f = dir.getChildFile (Str (im::presets (set.instrument)[(size_t) set.preset].name) + " " + Str (i++) + ".xml"); while (f.existsAsFile());
+                int i = 1; juce::File f; do f = dir.getChildFile (Str (im::presets (cfg.instrument)[(size_t) cfg.preset].name) + " " + Str (i++) + ".xml"); while (f.existsAsFile());
                 chooser = std::make_unique<juce::FileChooser> ("Save this sound", f, "*.xml"); dir.createDirectory();
-                juce::Component::SafePointer<Front> safe (this); const auto s = set;
+                juce::Component::SafePointer<Front> safe (this); const auto s = cfg;
                 chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [safe, s] (const juce::FileChooser& c)
                 {
                     const auto to = c.getResult(); if (safe == nullptr || to == juce::File()) return;
@@ -517,14 +517,14 @@ namespace cnc::ui
             }
             void dice()      // another sound: any source on any card, sometimes an effect, around a preset
             {
-                auto& rnd = juce::Random::getSystemRandom(); set.load (rnd.nextInt (count())); rig.setName ({});
+                auto& rnd = juce::Random::getSystemRandom(); cfg.load (rnd.nextInt (count())); rig.setName ({});
                 for (int q = 0; q < im::kParts; ++q)
                 {
-                    auto& s = set.part[(size_t) q]; s.knob = 0.3f + 0.4f * rnd.nextFloat();
+                    auto& s = cfg.part[(size_t) q]; s.knob = 0.3f + 0.4f * rnd.nextFloat();
                     if (rnd.nextFloat() < 0.6f) { const int group = rnd.nextInt (im::kEngineSources + im::kMachines); s.source = { group, rnd.nextInt (im::itemsIn (group)) }; }
                     if (rnd.nextFloat() < 0.25f) { s.fx = rnd.nextInt (im::kEffects); s.fxPreset = rnd.nextInt (modules::kEach); s.fxAmount = 0.3f + 0.5f * rnd.nextFloat(); }
                 }
-                for (int k = 0; k < im::kBig; ++k) set.big[(size_t) k] = 0.3f + 0.4f * rnd.nextFloat();
+                for (int k = 0; k < im::kBig; ++k) cfg.big[(size_t) k] = 0.3f + 0.4f * rnd.nextFloat();
                 apply();
             }
             Str fileName() const { return juce::File::createLegalFileName (rig.name()).replaceCharacter (' ', '_'); }
@@ -550,7 +550,7 @@ namespace cnc::ui
             {
                 const auto dir = im::folder (def().name).getChildFile (fileName() + " takes").getNonexistentSibling();
                 say ("Writing 8 takes...");
-                juce::Component::SafePointer<Front> safe (this); const auto s = set; const double sr = shown != nullptr ? shown->sr : 48000.0; const auto name = fileName();
+                juce::Component::SafePointer<Front> safe (this); const auto s = cfg; const double sr = shown != nullptr ? shown->sr : 48000.0; const auto name = fileName();
                 juce::Thread::launch ([safe, s, sr, dir, name]
                 {
                     im::Maker maker; int done = 0;
@@ -565,7 +565,7 @@ namespace cnc::ui
             }
 
             CabalProcessor& p; im::Rig& rig; std::function<void()> workshop; std::function<void (bool)> theme;
-            im::Settings set; std::shared_ptr<const im::Hit> shown; int seen = -1; bool hear = false, wasReady = false, wasLive = false, first = true, screenDrag = false, farDrag = false, sending = false;
+            im::Settings cfg; std::shared_ptr<const im::Hit> shown; int seen = -1; bool hear = false, wasReady = false, wasLive = false, first = true, screenDrag = false, farDrag = false, sending = false;
             float* held = nullptr; float from = 0; P2 mouse { -1, -1 }, downAt; Str note;
             // the cards: what each part is doing, the machines' frames, and the toys at `crisp` times their size
             struct Alive { double struck = -1.0e9; float force = 0, level = 0, usual = 0; int bin = -1; };
