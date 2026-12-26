@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabal mockup: Main</title><link rel="stylesheet" href="cabal.css"><script src="cabal.js"></script>
+<style>
+#tl { left:16px; top:74px; width:1248px; height:362px; }
+.tool { left:10px; top:7px; right:10px; display:flex; gap:6px; align-items:center; }
+.tool>.sc { white-space:nowrap; } .tool .gap { width:6px; } .tool .push { margin-left:auto; }
+.ruler { left:0; top:42px; width:100%; height:26px; font-size:14px; color:var(--muted); }
+.ruler span { position:absolute; top:4px; transform:translateX(-50%); }
+.mark { position:absolute; top:4px; height:20px; padding:0 8px; transform:translateX(-50%); font:400 14px 'Fell SC',serif; border:1px solid var(--edge); background:var(--raised); color:var(--fg); }
+.mark.hit { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+.lanes { left:0; top:68px; width:100%; }
+.lane { position:relative; height:36px; border-top:1px solid var(--line); }
+.lane.sel { background:color-mix(in srgb,var(--c) 14%,transparent); box-shadow:inset 3px 0 0 var(--c); }
+.lane img { position:absolute; left:10px; top:1px; width:33px; height:34px; border:1px solid var(--edge); }
+.lane b { position:absolute; left:52px; top:6px; font:400 17px 'Fell SC',serif; }
+.lane i { position:absolute; left:132px; top:8px; font:400 14px 'Fell SC',serif; color:var(--c); }
+.lane .db { position:absolute; left:184px; width:54px; top:8px; text-align:right; font-size:14px; }
+.lane .m,.lane .s { position:absolute; top:6px; width:24px; height:24px; padding:0; font-size:14px; }
+.lane .m { left:246px; } .lane .s { left:274px; }
+#env { left:0; top:68px; pointer-events:none; }
+
+#snd { left:16px; top:442px; width:906px; height:284px; }
+#pic { left:8px; top:8px; width:478px; height:184px; }
+#pic .seg { position:absolute; right:6px; top:6px; }
+#flt { left:8px; top:198px; width:196px; height:78px; } #amp { left:210px; top:198px; width:178px; height:42px; }
+.cap { position:absolute; font:400 14px 'Fell SC',serif; color:var(--muted); }
+.lay { left:498px; top:6px; width:400px; }
+.dials { left:494px; top:44px; width:404px; display:grid; grid-template-columns:repeat(4,1fr); row-gap:6px; }
+
+#epic { left:928px; top:442px; width:336px; height:284px; }
+.half { position:absolute; top:6px; width:156px; }
+.half>.dial { margin-bottom:6px; } .half .sl { grid-template-columns:54px 1fr 24px; gap:5px; }
+.three { left:8px; right:8px; bottom:8px; display:flex; justify-content:space-between; }
+.three .field { width:102px; padding:0 8px; font-size:14px; }
+
+.doors { left:16px; top:732px; width:1248px; display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+.door { display:block; height:60px; text-align:left; padding:8px 10px 0 40px; position:relative; border:1px solid var(--line); border-radius:2px; background:var(--raised); text-decoration:none; color:var(--fg); }
+.door:hover { border-color:var(--c); }
+.door .lamp { position:absolute; left:15px; top:25px; background:var(--c); border-color:var(--c); }
+.door b { display:block; font:400 19px/20px 'Fell SC',serif; } .door small { display:block; font-size:14px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+</style></head>
+<body data-page="main">
+<div id="fit"><div id="win">
+
+<section class="abs card" id="tl">
+  <div class="abs tool">
+    <button class="key">Save</button><button class="key sq" aria-label="Undo">↶</button><button class="key sq" aria-label="Redo">↷</button><button class="key sq" title="A / B">A</button><span class="gap"></span>
+    <button class="key" aria-pressed="false">Loop</button><button class="key" aria-pressed="false">Auto 3 / s</button><button class="key">On play…</button><span class="gap"></span>
+    <span class="sc muted">In game</span><button class="key" aria-pressed="false">Behind a wall</button><button class="key" aria-pressed="false">Mono</button><button class="key" aria-pressed="false">Small speaker</button>
+    <button class="key push">Keys</button><button class="key">View…</button><button class="key">Swell…</button><button class="key">Dice…</button><button class="key">Drag WAV</button>
+  </div>
+  <div class="abs ruler" id="ruler"><button class="key" style="position:absolute;left:10px;top:2px;height:22px;font-size:14px">30 fps ▾</button><span class="sc" style="left:120px">hit f0</span></div>
+  <div class="abs lanes" id="lanes"></div>
+  <svg class="abs" id="env" width="1246" height="290"></svg>
+</section>
+
+<section class="abs card" id="snd">
+  <div class="abs screen" id="pic"><svg id="mesh" width="476" height="182"></svg><div class="seg"><button aria-pressed="true">Sound</button><button aria-pressed="false">Toy</button><button aria-pressed="false">Inside</button></div></div>
+  <div class="abs screen" id="flt"><svg width="194" height="76"><path d="M6 38H188" stroke="var(--line)" stroke-width="2"/><circle cx="96" cy="38" r="5" fill="none" stroke="var(--muted)" stroke-width="2"/></svg>
+    <span class="cap" style="left:8px;top:4px">Filter 1</span><span class="cap" style="left:8px;bottom:5px">Not filtered: drag to send</span></div>
+  <div class="abs screen" id="amp"><svg width="176" height="40"><path d="M6 36C12 8 20 6 30 5C60 26 90 33 172 34" fill="none" stroke="var(--s6)" stroke-width="2"/></svg><span class="cap" style="right:6px;top:2px">Envelope</span></div>
+  <label class="abs field" style="left:394px;top:198px;width:92px"><small>Oct</small>-2</label>
+  <label class="abs field" style="left:394px;top:232px;width:92px;height:20px"><small>Semi</small>0</label>
+  <label class="abs field" style="left:210px;top:246px;width:86px;padding:0 6px;font-size:14px"><small>Atk</small>10 ms</label>
+  <label class="abs field" style="left:300px;top:246px;width:88px;padding:0 6px;font-size:14px"><small>Dec</small>280 ms</label>
+  <a class="abs key" href="spirits.html" style="left:394px;top:256px;width:92px;height:22px;text-decoration:none">Spirits ›</a>
+  <div class="abs lay">
+    <span class="abs h" style="left:0;top:2px;color:var(--s1)">1 Strings</span><span class="abs hint" style="left:104px;top:7px">the hit</span>
+    <button class="abs field" style="left:160px;top:2px;width:98px">Bowed <span>▾</span></button>
+    <span class="abs field" style="left:262px;top:2px;width:84px;padding:0"><button class="key sq" style="border:0;width:20px">‹</button><span class="sc">Presets</span><button class="key sq" style="border:0;width:20px">›</button></span>
+    <button class="abs key" style="left:350px;top:2px;width:46px;padding:0">Roll</button>
+  </div>
+  <div class="abs dials">
+    <div class="dial" data-label="Place" data-v=".08" data-text="8.0 %" data-unit="%" data-color="var(--s1)"></div>
+    <div class="dial" data-label="Force" data-v=".95" data-text="95 %" data-unit="%" data-color="var(--s1)"></div>
+    <div class="dial" data-label="Speed" data-v=".15" data-text="3 cm/s" data-max="20" data-unit="cm/s" data-color="var(--s1)"></div>
+    <div class="dial" data-label="Rosin" data-v=".95" data-text="95 %" data-unit="%" data-color="var(--s1)"></div>
+    <div class="dial" data-label="Pickup" data-v=".25" data-text="25 %" data-unit="%" data-color="var(--s1)"></div>
+    <div class="dial" data-label="Body mix" data-v=".6" data-text="60 %" data-unit="%" data-color="var(--s1)"></div>
+    <div class="dial" data-label="Level · M1" data-v=".85" data-text="+6.0 dB" data-min="-48" data-max="12" data-dec="1" data-unit="dB" data-color="var(--s1)"></div>
+    <div class="dial" data-label="Delay" data-v="0" data-text="0 ms" data-max="2000" data-unit="ms" data-color="var(--s1)"></div>
+  </div>
+  <button class="abs key" style="left:512px;top:250px;width:150px;height:28px">Modulators</button>
+  <button class="abs key" style="left:672px;top:250px;width:150px;height:28px">Play amount</button>
+</section>
+
+<section class="abs card" id="epic">
+  <div class="half" style="left:8px">
+    <div class="dial" data-size="118" data-label="Epic" data-v=".4"></div>
+    <div class="sl" data-label="Scale" data-v=".5" data-text="50"></div><div class="sl" data-label="Tail" data-v=".6" data-text="60"></div><div class="sl" data-label="Width" data-v=".3" data-text="30"></div>
+  </div>
+  <div class="half" style="left:172px">
+    <div class="dial" data-size="118" data-label="Bass" data-v="0" data-color="var(--s2)"></div>
+    <div class="sl" data-label="Drop" data-v=".55" data-text="55" data-color="var(--s2)"></div><div class="sl" data-label="Grit" data-v=".32" data-text="32" data-color="var(--s2)"></div><div class="sl" data-label="Length" data-v=".55" data-text="55" data-color="var(--s2)"></div>
+  </div>
+  <div class="abs three"><span class="field"><small>Clip</small>40 %</span><span class="field"><small>Punch</small>60 %</span><span class="field"><small>Tune</small>45 Hz</span></div>
+</section>
+
+<div class="abs doors">
+  <button class="door" style="--c:var(--s5)"><i class="lamp"></i><b>Effects</b><small>Transient, Reverb</small></button>
+  <button class="door" style="--c:var(--s4)"><i class="lamp"></i><b>Macros</b><small>8 ready, at rest</small></button>
+  <button class="door" style="--c:var(--s3)"><i class="lamp"></i><b>Takes</b><small>None made yet</small></button>
+  <button class="door" style="--c:var(--accent)"><i class="lamp"></i><b>Export</b><small>sfx_timber_crash</small></button>
+  <a class="door" style="--c:var(--s1)" href="ties.html"><i class="lamp"></i><b>Ties</b><small>No layers tied</small></a>
+  <a class="door" style="--c:var(--s2)" href="forces.html"><i class="lamp"></i><b>Forces</b><small>27 routes</small></a>
+  <a class="door" style="--c:var(--s8)" href="rites.html"><i class="lamp"></i><b>Rites</b><small>Gesture</small></a>
+</div>
+
+<footer><span>Main: the whole sound on one screen.</span><span style="margin-left:auto"></span><button class="key">Undo: change</button><button class="key">⠿ Drag last take</button><span>Made by Audio Summoner, with the help of AI | v1.10.1</span></footer>
+</div></div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const X = s => 360/1248*1246 + s * 14.8;   // ruler: seconds to x
+  const r = document.getElementById('ruler');
+  for (let s = 0; s <= 55; s += 5) r.insertAdjacentHTML('beforeend', `<span style="left:${X(s)}px">${s}</span>`);
+  [['Start',X(0)-52,''],['Hit',X(0),'hit'],['Settle',X(8),'']].forEach(m => r.insertAdjacentHTML('beforeend', `<button class="mark ${m[2]}" style="left:${m[1]}px">${m[0]}</button>`));
+  const L = [['Strings','Hit','strings','6 dB',0,.3,9],['Iron','Crack','iron','-6 dB',8,8.3,13],['Iron','Debris','iron','-3 dB',8.6,9,35],['Legion','Low','legion-low','-8 dB',9.5,9.8,23],
+             ['Idol','Low','idol','-19 dB',9.8,10.1,37],['Legion','Crack','legion-crack','-8 dB',16.7,17,26],['Legion','Crack','legion-crack','-11 dB',24.5,24.8,32],['Legion','Debris','legion-debris','-11 dB',12,15,55]];
+  let svg = `<line x1="${X(0)}" y1="0" x2="${X(0)}" y2="290" stroke="var(--accent)" stroke-width="2"/>`;
+  for (let s = 5; s <= 55; s += 5) svg = `<line x1="${X(s)}" y1="0" x2="${X(s)}" y2="290" stroke="var(--line)" opacity=".6"/>` + svg;
+  L.forEach((l, i) => {
+    document.getElementById('lanes').insertAdjacentHTML('beforeend', `<div class="lane ${i?'':'sel'}" style="--c:var(--s${i+1})"><img src="toys/${l[2]}.png" alt=""><b>${l[0]}</b><i>${l[1]}</i><span class="db">${l[3]}</span><button class="key m" aria-pressed="false" title="Mute">M</button><button class="key s" aria-pressed="false" title="Solo">S</button></div>`);
+    const y = i*36, a = X(l[4]), p = X(l[5]), e = X(l[6]), c = `var(--s${i+1})`;
+    const path = `M${a} ${y+31}C${a} ${y+12} ${a+4} ${y+7} ${p} ${y+6}C${p+(e-p)*.35} ${y+15} ${p+(e-p)*.8} ${y+24} ${e} ${y+31}`;
+    svg += `<path d="${path}Z" fill="${c}" opacity=".16"/><path d="${path}" fill="none" stroke="${c}" stroke-width="2"/><circle cx="${a}" cy="${y+31}" r="3.5" fill="${c}"/>`;
+    if (!i) svg += [[a,y+31],[p,y+6],[e,y+31]].map(d => `<circle cx="${d[0]}" cy="${d[1]}" r="5" fill="var(--fg)" stroke="var(--bg)" stroke-width="2"/>`).join('');
+  });
+  document.getElementById('env').innerHTML = svg;
+  let m = '';
+  for (let k = 0; k < 24; k++) {
+    let d = ''; const y = 172 - k*4.4, x0 = 8 + k*4.2, w = 450 - k*7.4;
+    for (let i = 0; i <= 60; i++) { const t = i/60, h = (Math.sin(t*17+k*.5)*.4+Math.sin(t*41+k)*.25+.65) * Math.exp(-Math.pow((t-.18)*2.4,2)) * 58 * (1 - k/30); d += (i?'L':'M') + (x0+t*w).toFixed(1) + ' ' + (y - Math.max(0,h)).toFixed(1); }
+    m = `<path d="${d}" fill="none" stroke="var(--s1)" stroke-width="${k===3?2:1}" opacity="${k===3?1:(.55-k*.018).toFixed(2)}"/>` + m;
+  }
+  document.getElementById('mesh').innerHTML = m;
+});
+</script>
+</body></html>
