@@ -100,7 +100,8 @@ namespace cnc::vary
             if (f == xEq) { if (d >= 24) return false; return d % 3 == 0 ? false : d % 3 == 1 ? own (-6, 6) : own (0.4f, 3); } if (f == xDelay) { if (d < 12) return d % 3 == 0 ? false : d % 3 == 1 ? own (d < 3 ? 40.0f : 0.0f, d < 3 ? 100.0f : 70.0f) : own (-70, 70); static const Span q[7] = { { 8,62 }, { 20,500 }, { 1600,14000 }, { -12,0 }, { 0,40 }, { 50,100 }, { 8,36 } }; return own (q[d - 12].lo, q[d - 12].hi); }
             static const Span q[kFx][8] = { { { 2,17 }, { -40,40 }, { 20,200 }, { 2200,20000 }, { 1,0 }, { 20,85 } }, { { 1,0 }, { 0.08f,3 }, { 0.5f,8 }, { 3,22 }, { -55,55 }, { 0,16 }, { 40,100 }, { 12,52 } }, { { -5,9 }, { -6,6 }, { 4,40 }, { 60,500 }, { 1,0 }, { 50,100 } }, {}, { { -32,-10 }, { 1.5f,8 }, { 3,18 }, { 1,60 }, { 40,600 }, { 20,200 }, { 1,0 }, { 50,100 } },
                 { { 1,0 }, { 1,0 }, { 1,0 }, { 1,0 }, { 1,0 }, { 1,0 } }, {}, { { 30,300 }, { 8,70 }, { 40,1000 }, { 0,60 }, { 0,60 }, { 10,48 } }, { { 0.8f,10 }, { 10,80 }, { -50,-22 }, { 1,0 }, { -6,6 }, { 10,42 } }, { { 8,60 }, { 0.5f,8 }, { 0,60 }, { 0.6f,2 }, { 0.2f,1 }, { -24,-3 }, { 0,50 }, { 8,44 } } };
-            if (q[f][d].lo > q[f][d].hi) return false; return own (q[f][d].lo, q[f][d].hi);
+            const int e = f == xComp && d >= 7 ? (d == 18 ? 7 : -1) : d; if (e < 0 || e >= 8) return false;      // the compressor's band dials stay
+            if (q[f][e].lo > q[f][e].hi) return false; return own (q[f][e].lo, q[f][e].hi);
         }
         if (c < pLfos) { static const Span q[kEnvP] = { { 0,0.2f }, { 0.001f,1.5f }, { 0,0.2f }, { 0.08f,4 }, { 0,90 }, { 0.05f,3 }, { -40,70 }, { 0,80 } }; const int p = (c - pEnvs) % kEnvP; return own (q[p].lo, q[p].hi); }
         if (c < pMain) return (c - pLfos) % kLfoP == oRate ? own (0.05f, 8) : own (30, 100);
