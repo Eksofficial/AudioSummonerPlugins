@@ -47,7 +47,7 @@ namespace cnc { namespace fx
         struct Free { void operator() (float* p) const { std::free (p); } };
         std::unique_ptr<float[], Free> p; std::int64_t mask = 0, w = 0, start = 0;     // w: the next place to write
         void alloc (double samples) { std::int64_t n = 64; while (n < (std::int64_t) samples + 48) n <<= 1; p.reset (static_cast<float*> (std::calloc ((size_t) n, sizeof (float)))); if (! p) throw std::bad_alloc(); mask = n - 1; w = start = 0; }
-        void reset() { start = w; }
+        void reset() { w = start = 0; }      // counting from 0 again, so that a reset machine repeats to the last bit
         double room() const { return (double) mask - 40.0; }
         void push (float x) { p[(size_t) (w & mask)] = tiny (x); ++w; }
         float at (std::int64_t i) const { return i < start || i >= w ? 0.0f : p[(size_t) (i & mask)]; }
