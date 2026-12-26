@@ -2,9 +2,37 @@ static void cue (std::unique_ptr<juce::AudioProcessorEditor>& ed, CabalProcessor
 {
     auto* e = dynamic_cast<Editor*> (ed.get()); auto win = [&] () -> Window& { return e->inner(); };
     e->addToDesktop (0); e->setVisible (true);
+    if (! what.contains ("impact")) { p.impact().setOn (false); }      // the walk-through is the Workshop's
     Hand hand { *e }; hand.audio = [&] { run (3); };
     auto settle = [&] (int ms) { const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms; while (juce::Time::getMillisecondCounter() < end) { hand.pump (30); run (3); win().tick(); } };
     auto wait = [&] (const char* w, std::function<bool()> ok, int most) { const auto t0 = juce::Time::getMillisecondCounter(); while (! ok() && juce::Time::getMillisecondCounter() - t0 < (juce::uint32) most) settle (200); std::printf ("%s: %s after %.1f s\n", w, ok() ? "ready" : "NOT ready", (juce::Time::getMillisecondCounter() - t0) / 1000.0); };
+    if (what.contains ("impact"))
+    {
+        e->setTopLeftPosition (0, 0); hand.pump (2500); run (50);
+        auto snap = [&] (juce::String n) { save (*e, out.getChildFile (n + ".png"), 1.5f); std::cout << n << std::endl; };
+        const bool light = ! what.contains ("dark"); e->theme (light); hand.pump (2500);
+        snap (light ? "impact" : "impact-dark");
+        const float k = (float) e->getWidth() / 1280.0f; auto at = [k] (float x, float y) { return P2 (x * k, y * k); };
+        auto s0 = p.impact().settings();
+        hand.click (at (338, 87)); hand.pump (2500); std::cout << "preset " << p.impact().name() << " (was " << s0.preset << ")" << std::endl;
+        hand.drag (at (128, 678), at (128, 638)); hand.pump (2500); std::cout << "size " << p.impact().settings().big[0] << " ready " << p.impact().ready() << std::endl;
+        hand.click (at (263, 385)); hand.pump (1500); std::cout << "crack muted " << p.impact().settings().part[0].mute << std::endl;
+        hand.click (at (95, 786)); float pk = 0; for (int i = 0; i < 40; ++i) { run (3); pk = juce::jmax (pk, p.impact().position()); } std::cout << "play position " << pk << std::endl;
+        snap ("impact-changed");
+        {   // notes play it, the project keeps it, and an old project opens in the Workshop
+            auto peakOfNote = [&] { juce::AudioBuffer<float> b (2, 480); juce::MidiBuffer m; m.addEvent (juce::MidiMessage::noteOn (1, 60, 0.9f), 0); float top = 0; p.setNonRealtime (true); for (int i = 0; i < 100; ++i) { p.processBlock (b, m); m.clear(); top = juce::jmax (top, b.getMagnitude (0, 480)); } p.setNonRealtime (false); return top; };
+            std::cout << "note peak " << peakOfNote() << std::endl;
+            juce::MemoryBlock kept; p.getStateInformation (kept); const auto want = p.impact().settings();
+            auto other = want; other.big[0] = 0.1f; other.part[1].source = 0; p.impact().set (other);
+            p.setStateInformation (kept.getData(), (int) kept.getSize()); const auto got = p.impact().settings();
+            std::cout << "reloaded: on " << p.impact().on() << " preset " << got.preset << "/" << want.preset << " size " << got.big[0] << "/" << want.big[0] << " body " << got.part[1].source << "/" << want.part[1].source << " mute " << got.part[0].mute << std::endl;
+            auto xml = juce::AudioProcessor::getXmlFromBinary (kept.getData(), (int) kept.getSize()); xml->deleteAllChildElementsWithTagName ("IMPACT"); juce::MemoryBlock old; juce::AudioProcessor::copyXmlToBinary (*xml, old);
+            p.setStateInformation (old.getData(), (int) old.getSize()); std::cout << "old project: impact on " << p.impact().on() << std::endl;
+            p.setStateInformation (kept.getData(), (int) kept.getSize()); hand.pump (600);
+        }
+        hand.click (at (1111, 34)); hand.pump (800); std::cout << "workshop: impact on " << p.impact().on() << " size " << e->getWidth() << "x" << e->getHeight() << std::endl; snap ("impact-workshop");
+        return;
+    }
     const bool lightMode = ! what.contains ("dark"); textCheck = check;
     auto shot = [&] (juce::String n, bool chk = true) { words.clear(); n = n.replaceCharacters (" /?", "___"); if (! lightMode) n << "-dark"; save (win(), out.getChildFile (n + ".png"), 1.5f); for (auto& s : words) std::printf ("  WORD %s: %s\n", n.toRawUTF8(), s.toRawUTF8()); if (chk) faults (win(), n); std::fflush (stdout); };
     int best = 0, bestN = -1;

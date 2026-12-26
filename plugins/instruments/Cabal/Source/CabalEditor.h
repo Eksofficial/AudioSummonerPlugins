@@ -83,10 +83,11 @@ namespace cnc::ui
         void timerCallback() override { tick(); }
         int quietTicks = 0, built = 0, picked = -1, hold = 0; Str lastStatus; std::array<float, 8> met {}; std::array<int, 6> readout {}; bool alarm = false; const Theme* worn; juce::Image top; std::uint64_t topKey = 0; juce::Image old; double oldAt = 0, began = 0, spent = 0; int frames = 0;
     };
-    struct Editor : juce::AudioProcessorEditor
+    struct Editor : juce::AudioProcessorEditor, private juce::Timer
     {
         explicit Editor (CabalProcessor&); ~Editor() override; void resized() override; Window& inner() { return *w; }
         void theme (bool light); void rebuild(); void fit (float scale = 0);                                            // light or dark, remembered for every plugin that has a light skin
-    private: void keep(); void restore(); CabalProcessor& pr; std::unique_ptr<Window> w; bool ready = false;
+    private: void keep(); void restore(); void timerCallback() override; void show();      // Impact in front, or the Workshop
+        CabalProcessor& pr; std::unique_ptr<Window> w; std::unique_ptr<juce::Component> front; bool ready = false;
     };
 }

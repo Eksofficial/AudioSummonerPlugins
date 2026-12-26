@@ -4,6 +4,18 @@ A layered synth: eight layers, thirteen engines ("spirits"), and ties that let o
 The full brief is `docs/cabal/BRIEF.txt` (sections by number); drawing coordinates are in `docs/cabal/COORDS.txt`.
 **This file wins over the brief where they differ.** 1.0.0 since 2026-12-24; what is planned for 1.1 is in `docs/cabal/HANDOFF.md`.
 
+## Impact, the front window (1.14.0)
+
+A new instance opens here; **Open the Workshop** leads to everything below, and `< Impact` leads back. While Impact is up,
+notes play its hit (C3 as drawn, other keys pitched) and the rest of Cabal rests. It is not host-automated.
+
+- `ImpactEngine.h` (no JUCE): the sources (an instrument preset each), the six hits, the mix (the chain of
+  `cabal/impact/borrowed.py`). A hit is rendered whole. Test: `tests/impact_test.cpp` (add the five instruments' `Source` folders).
+- `ImpactRig.h`: the settings, the render thread, eight playback voices, the state (`<IMPACT>` in the project), files.
+- `ImpactView.cpp`: the window; its drawing is `mockups/cabal/panels.mjs`, which also shows the five panels not built yet
+  (Whoosh, Creature, Machine, Magic, World).
+- A change to Testudo, Caltrop, Palisade, Springald or Deadfall that alters their sound bumps Cabal too.
+
 ## Files and who owns them
 | File | Holds |
 |---|---|

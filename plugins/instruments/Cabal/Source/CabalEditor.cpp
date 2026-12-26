@@ -1,4 +1,5 @@
 #include "CabalEditor.h"
+#include "ImpactView.h"
 #include "CabalPresets.h"
 #include "CabalPrefs.h"
 #include "CabalSparks.h"
@@ -187,6 +188,7 @@ namespace cnc::ui
         auto& an = t.add<Knob> (R (1078, 6, 34, 44), glob (uWeight), "", col (T().value)); an.rad = 14; an.tip = "Weight: holds the layers together as one full sound.";
         auto& k = t.add<Knob> (R (1117, 6, 34, 44), pMain, "", col (T().value)); k.rad = 14; k.tip = "Main level.";
         auto& mn = t.add<Button> (R (1234, 17, 30, 30), "Menu", [this] { menu(); }); mn.icon = [] (G& g, R r, Col c) { gear (g, r, c); }; mn.tip = "Window size, render, capture, surround and more.";
+        if (! kFxBuild) { auto& back = t.add<Button> (R (868, 17, 112, 30), "< Impact", [this] { h.p.impact().setOn (true); }); back.tip = "Back to Impact, the front of Cabal."; }
         undoKey = &t.add<UndoKey> (R (590, 800, 190, 18), [this] { step (true); }); takeDrag = &t.add<TakeDrag> (R (788, 800, 130, 18));
         place();
         for (auto& c : t.parts) c->tick(); page[(size_t) h.page]->setVisible (true); for (auto& q : page) q->make(); h.p.engine().show (0, 0); startTimerHz (30);
@@ -219,6 +221,7 @@ namespace cnc::ui
         m.addItem ("Save the sound...", [this] { go (5); if (auto* q = dynamic_cast<Panel*> (page[5]->parts[2].get())) q->open (5); h.status = "Give the sound a name and save it."; });
         m.addItem ("Capture: the last ten minutes", [this] { openCapture (h); }); m.addItem ("Render to a file", [this] { openRender (h); }); m.addItem ("Surround: the room", [this] { openSurround (h); });
         m.addItem ("Variations of this sound", [this] { go (5); if (auto* q = dynamic_cast<Panel*> (page[5]->parts[1].get())) q->open (3); }); m.addSeparator();
+        if (! kFxBuild) m.addItem ("Impact", [this] { h.p.impact().setOn (true); });
         m.addItem ("Settings...", [this] { settings(); }); m.addItem ("Help", [this] { help(); });
         m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> (1207, 44, 30, 2))));
     }
@@ -504,7 +507,7 @@ namespace cnc::ui
     void Editor::theme (bool light) { saveLight (light); wear (light); rebuild(); }
     void Editor::rebuild()                                                                  // a new window in the theme worn now, with the same page and tabs open
     {
-        keep(); w.reset(); w = std::make_unique<Window> (pr); addAndMakeVisible (*w); restore(); resized();
+        keep(); front.reset(); w.reset(); w = std::make_unique<Window> (pr); addAndMakeVisible (*w); restore(); show();
     }
     void Editor::keep()                                                                     // what is open: the page, the layer, the tie and every panel's tab
     {
@@ -516,13 +519,26 @@ namespace cnc::ui
     }
     Editor::Editor (CabalProcessor& p) : juce::AudioProcessorEditor (&p), pr (p), w (std::make_unique<Window> (dressed (p)))
     {
-        const float s = juce::jlimit (0.75f, 2.0f, p.uiScale); addAndMakeVisible (*w); setResizable (true, true); fit (s); ready = true; pr.windowUp = true; restore(); resized();
+        const float s = juce::jlimit (0.75f, 2.0f, p.uiScale); addAndMakeVisible (*w); setResizable (true, true); fit (s); ready = true; pr.windowUp = true; restore(); show(); startTimerHz (10);
     }
     void Editor::fit (float s)      // the editor takes the window's shape, at this scale (0: the scale it has)
     {
-        if (s <= 0) s = juce::jlimit (0.75f, 2.0f, pr.uiScale); const int H = Window::heightFor (pr); setResizeLimits (Window::kW * 3 / 4, H * 3 / 4, Window::kW * 2, H * 2); if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) Window::kW / H); setSize (juce::roundToInt (Window::kW * s), juce::roundToInt ((float) H * s));
+        if (s <= 0) s = juce::jlimit (0.75f, 2.0f, pr.uiScale); const int H = front != nullptr ? Window::kH : Window::heightFor (pr); setResizeLimits (Window::kW * 3 / 4, H * 3 / 4, Window::kW * 2, H * 2); if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) Window::kW / H); setSize (juce::roundToInt (Window::kW * s), juce::roundToInt ((float) H * s));
     }
-    Editor::~Editor() { keep(); pr.windowUp = false; }
-    void Editor::resized() { const float s = (float) getWidth() / (float) Window::kW; w->setTransform (juce::AffineTransform::scale (s)); if (ready) pr.uiScale = s; }
+    Editor::~Editor() { stopTimer(); front.reset(); keep(); pr.windowUp = false; }
+    void Editor::show()
+    {
+        const bool impact = ! kFxBuild && pr.impact().on(); const float s = juce::jlimit (0.75f, 2.0f, pr.uiScale); juce::Component::SafePointer<Editor> safe (this);
+        if (impact && front == nullptr)
+        {
+            front = makeImpactView (pr, [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) { safe->pr.impact().setOn (false); safe->show(); } }); },
+                                    [safe] (bool light) { juce::MessageManager::callAsync ([safe, light] { if (safe != nullptr) safe->theme (light); }); });
+            front->setLookAndFeel (&skin()); addAndMakeVisible (*front);
+        }
+        if (! impact) front.reset();
+        w->setVisible (! impact); fit (s); resized();
+    }
+    void Editor::timerCallback() { if ((front != nullptr) != (! kFxBuild && pr.impact().on())) show(); }      // a project, a host's preset or the Workshop's own key
+    void Editor::resized() { const float s = (float) getWidth() / (float) Window::kW; w->setTransform (juce::AffineTransform::scale (s)); if (front != nullptr) front->setTransform (juce::AffineTransform::scale (s)); if (ready) pr.uiScale = s; }
     juce::AudioProcessorEditor* makeWindow (CabalProcessor& p) { return new Editor (p); }
 }
