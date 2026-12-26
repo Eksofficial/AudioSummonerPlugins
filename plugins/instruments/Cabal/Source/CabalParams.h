@@ -145,7 +145,7 @@ namespace cnc
                   uArpOn, uStepOn, uArpOrder, uArpRate, uArpFeel, uArpSteps, uArpOct, uArpGate, uArpSwing, uArpRepeat, uLatch, uRetrig, uTempoOwn, uTempo, uPattern, uChainOn, uNextBar,
                   uNotesTo, uStutOn, uStutKey, uStutGrid, uStutBars, uStutNext, uStutAlways, uStutTone, uStutFade, uStutStop, uStutMix,
                   uFollowPad, uFarDull, uSaveLink, uAnalog, uWeight, uRoom, uWidth,
-                  uEpic, uBass, uSubGrit, uSubTune, uSubDrop, uSubDecay, uPunch, uTail, uTailTime, uClip, uSwellWait, uSwellLevel, uPlantRate, uPlantSense, uPlantSmooth, uPlantSeed, kGlobal };      // uEpic..uClip: CabalEpic.h; the swell: CabalSwell.h
+                  uEpic, uBass, uSubGrit, uSubTune, uSubDrop, uSubDecay, uPunch, uTail, uTailTime, uClip, uSwellWait, uSwellLevel, uPlantRate, uPlantSense, uPlantSmooth, uPlantSeed, uSubFilter, uMonoLow, kGlobal };      // uEpic..uClip: CabalEpic.h; the swell: CabalSwell.h
 
     constexpr int sLayers = kNumParams;
     constexpr int sFilters = sLayers + kLayers * kLayerS;

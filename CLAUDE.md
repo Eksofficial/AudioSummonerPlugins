@@ -48,8 +48,8 @@ Tune from my listening notes:
 - **The Muster** (`docs/MUSTER.md`): Deadfall, Caltrop, Springald, Testudo and Palisade play together; name to be picked, Play without the host in a real DAW, how strong the reactions are.
 - **Palisade** 0.1.0 (`docs/PALISADE.md`): preset levels, the stones against the hands, Buzz, the yard; its name and moss green are proposals.
 - **Acolyte** 0.2.0 (`docs/ACOLYTE.md`): the 56 melodies against Cabal's presets by ear.
-- **Cabal** 1.10.0: tune the sounds, the swell, the Chant and Wail voices, the composer, Fire/Cloth/Tech/Deep in Flight and CPU with many notes;
-  check drag-out in a DAW. Surround test fails 2 checks each in 5.1 and 7.1; state and render tests don't build in one go. 1.1 list: `docs/cabal/HANDOFF.md`.
+- **Cabal** 1.15.0: the six front instruments' sounds by ear (presets, controls, loops); a knob on World takes a few seconds to redraw. Workshop: tune the sounds (100 are new), the swell, the Chant and Wail voices, the composer, Fire/Cloth/Tech/Deep in Flight and CPU with many notes;
+  check drag-out in a DAW; state and render tests don't build in one go. 1.1 list: `docs/cabal/HANDOFF.md`.
 - **Gradient** 0.1.1 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
 - **Afterimage** (Ashes 0.7.0, Ashes FX; `docs/ASHES.md`): Loss, Smear, levels; its worst settings with 6 notes on Play overrun at 96 kHz.
 - **Hailstone** 0.1.1 (`docs/HAILSTONE.md`): preset levels, Shatter, the surfaces and Terrain's feel; echoes are mono inside.
@@ -79,6 +79,7 @@ Known and left:
 - Text size and window size: `sk::kTextScale` (`Common/Source/SkText.h`) and `sk::kDefaultUiScale` scale every window.
 - Plugins live in `plugins/<group>/<Plugin>/` (list the folder for what is in a group); each group has a workflow `Build <group>`. `console` is sold as Pillars (bundle key `console` 206), `console2` as Pillars II (`console2` 207), both 25 USD a plugin. Retired plugins live in `retired/<Plugin>/`, are never built, and some engines there are still included by live plugins (Farcall, Upmix71, Conflagration), so don't delete them.
 - Ashes FX (`plugins/instruments/AshesFX`) is built from `Ashes/Source`: a change there bumps both VERSION files. Cabal FX is retired; its `CABAL_FX` code is still in `Cabal/Source` and is not built.
+- Cabal's Impact plays Testudo, Caltrop, Palisade, Springald and Deadfall (`Cabal/Source/ImpactEngine.h`): a change to their sound bumps `Cabal`.
 - Cabal also plays Forged's and Gurdy's models (`Cabal/Source/SpiritOrganic.h`): a change that alters their sound bumps `Cabal` too.
 - Each plugin: `plugin.cmake`, `VERSION`, `Source/` with
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`

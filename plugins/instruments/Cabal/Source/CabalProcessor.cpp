@@ -32,6 +32,7 @@ CabalProcessor::CabalProcessor()
     }
     store.wake = [this] { triggerAsyncUpdate(); }; store.say = [this] (const Str& s) { say (s); }; store.imported = [this] (int l, std::vector<std::uint64_t> ids) { imported (l, ids); };
     store.renamed = [this] (std::uint64_t from, std::uint64_t to) { rewrite ([=] (State& s) { bool hit = false; for (auto& x : s.sound) if (x == from) { x = to; hit = true; } for (auto& l : s.zone) for (auto& z : l) if (z.sound == from) { z.sound = to; hit = true; } return hit; }); };
+    st.set (glob (uSubFilter), 1); st.set (glob (uMonoLow), 1);      // a new sound starts with a clean floor; saved work keeps what it had
     work = std::make_unique<Shop> (*this); readAbout(); push(); startTimerHz (30);
 }
 CabalProcessor::~CabalProcessor() { stopTimer(); sk::closeEditorFirst (*this); work = nullptr; store.stop(); cancelPendingUpdate(); }
@@ -133,7 +134,7 @@ bool CabalProcessor::setSoundText (const std::string& t)
 void CabalProcessor::getStateInformation (juce::MemoryBlock& out)
 {
     const Lock sl (guard); Base::getStateInformation (out); auto xml = getXmlFromBinary (out.getData(), (int) out.getSize()); if (xml == nullptr) return;
-    auto* e = xml->createNewChildElement (kStateTag); e->setAttribute ("text", words (text::write (st))); e->setAttribute ("side", ab); auto ids = soundsOf (st);
+    auto* e = xml->createNewChildElement (kStateTag); e->setAttribute ("text", words (text::write (st))); e->setAttribute ("side", ab); auto ids = soundsOf (st); front.save (*xml);
     if (otherUsed && other.st != nullptr) { xml->createNewChildElement (kOtherTag)->setAttribute ("text", words (text::write (*other.st, true, other.par.data()))); for (auto id : soundsOf (*other.st)) if (std::find (ids.begin(), ids.end(), id) == ids.end()) ids.push_back (id); }
     if (const auto l = store.save (*xml, ids, st.get (glob (uSaveLink)) > 0.5f, kMaxProject, true); ! l.isEmpty()) say (l.joinIntoString (", ") + (l.size() == 1 ? " is" : " are") + " too long to keep in the project: only the way to the file is saved.");
     out.reset(); copyXmlToBinary (*xml, out);
@@ -147,7 +148,8 @@ void CabalProcessor::setStateInformation (const void* data, int size)
     if (auto* e = xml->getChildByName (kStateTag)) { side = e->getIntAttribute ("side") == 1 ? 1 : 0; if (! text::read (e->getStringAttribute ("text").toStdString(), *s)) say ("Part of this project is damaged: only the dials could be read."); }
     if (auto* e = xml->getChildByName (kOtherTag)) two = text::read (e->getStringAttribute ("text").toStdString(), *o, v.data());
     back.clear(); fwd.clear(); step = {}; store.prune ([] (std::uint64_t) { return false; }); store.load (*xml); for (int l = 0; l < kLayers; ++l) store.cancel (l);
-    for (const char* t : { kStateTag, kOtherTag, "Sound" }) xml->deleteAllChildElementsWithTagName (t); juce::MemoryBlock rest; copyXmlToBinary (*xml, rest); Base::setStateInformation (rest.getData(), (int) rest.getSize());
+    front.load (xml->getChildByName (cnc::impact::kTag));
+    for (const char* t : { kStateTag, kOtherTag, "Sound", cnc::impact::kTag }) xml->deleteAllChildElementsWithTagName (t); juce::MemoryBlock rest; copyXmlToBinary (*xml, rest); Base::setStateInformation (rest.getData(), (int) rest.getSize());
     ab = two ? side : 0; otherUsed = two; other = two ? Side { std::make_shared<const State> (*o), v } : Side {}; const juce::ScopedValueSetter<bool> sv (applying, true); st = *s; changed(); step = {}; ++gen; editedIndex = -2; setComposed (apvts.state.getProperty ("composed", "").toString());
 }
 
@@ -191,7 +193,9 @@ void CabalProcessor::refreshUserPresets() { Base::refreshUserPresets(); readAbou
 void CabalProcessor::applyPreset (int index)
 {
     if (! juce::isPositiveAndBelow (index, numPresets())) return; const Lock sl (guard); close(); open(); auto s = std::make_unique<State>();
+    if (index > 0) front.setOn (false);      // a preset of the list is a sound of the Workshop (some hosts ask for Plain on their own)
     if (const auto* a = aboutOf (index)) { if (a->text.isNotEmpty() && ! text::read (a->text.toStdString(), *s)) say (a->name + " is damaged: only its dials could be read."); if (isUserPreset (index)) if (auto xml = juce::parseXML (a->file)) store.load (*xml); }
+    if (index == 0) { s->set (glob (uSubFilter), 1); s->set (glob (uMonoLow), 1); }
     text::keepSetup (st, *s); step.touched.set(); setComposed ({}); Base::applyPreset (index); st = *s; changed(); ++gen; ++picked; close();
 }
 
@@ -314,7 +318,7 @@ bool CabalProcessor::presetIsEdited() const
         composedValues = v; composedGen = stateGen; return composedEdited = t != composedText;
     }
     if (Base::presetIsEdited()) return true; const int i = getPresetIndex(); const bool other_ = i != editedIndex || editedAbout != aboutGen; if (! other_ && editedGen == stateGen) return edited; const Lock sl (guard);
-    if (other_) { State s; if (const auto* a = aboutOf (i)) text::read (a->text.toStdString(), s); editedText = text::write (s, false); editedIndex = i; editedAbout = aboutGen; } editedGen = stateGen; return edited = text::write (st, false) != editedText;
+    if (other_) { State s; if (const auto* a = aboutOf (i)) text::read (a->text.toStdString(), s); if (i == 0) { s.set (glob (uSubFilter), 1); s.set (glob (uMonoLow), 1); } editedText = text::write (s, false); editedIndex = i; editedAbout = aboutGen; } editedGen = stateGen; return edited = text::write (st, false) != editedText;
 }
 
 //============================================================================== sounds
@@ -376,7 +380,7 @@ bool CabalProcessor::presetSound (int index, vary::Sound& o, bool& waiting, int 
 {
     auto& lend = lent[(size_t) use]; int& whose = lentFor[(size_t) use];
     const bool waiting_ = std::exchange (waiting, false); if (! juce::isPositiveAndBelow (index, numPresets())) return false; const Lock sl (guard); if (waiting_ && whose == index && lend != nullptr) { o.st = *lend; o.lib = libOf (o.st, waiting); return true; }      // asked again: the dials are in o already
-    o = vary::plain(); lend = nullptr; whose = -1; const auto* a = aboutOf (index); if (! isUserPreset (index)) { const auto v = sk::presetValues (CabalTraits::presets()[(size_t) index], CabalTraits::params(), kNumParams); for (int i = 0; i < kNumParams; ++i) o.host[(size_t) i] = v[(size_t) i]; if (a != nullptr) text::read (a->text.toStdString(), o.st); return true; }
+    o = vary::plain(); lend = nullptr; whose = -1; const auto* a = aboutOf (index); if (! isUserPreset (index)) { const auto v = sk::presetValues (CabalTraits::presets()[(size_t) index], CabalTraits::params(), kNumParams); for (int i = 0; i < kNumParams; ++i) o.host[(size_t) i] = v[(size_t) i]; if (a != nullptr) text::read (a->text.toStdString(), o.st); if (index == 0) { o.st.set (glob (uSubFilter), 1); o.st.set (glob (uMonoLow), 1); } return true; }
     if (a == nullptr) return false;
     auto xml = juce::parseXML (a->file); if (xml == nullptr) return false; for (auto* e : xml->getChildWithTagNameIterator ("Param")) if (auto i = text::ids().find (e->getStringAttribute ("id").toStdString()); i != text::ids().end() && i->second < kNumParams) o.host[(size_t) i->second] = text::cleanValue (i->second, (float) e->getDoubleAttribute ("value"));
     if (a->text.isNotEmpty()) text::read (a->text.toStdString(), o.st); store.load (*xml); lend = std::make_shared<const State> (o.st); whose = index; o.lib = libOf (o.st, waiting); return true;
@@ -425,7 +429,7 @@ void CabalProcessor::prepareToPlay (double sr, int block) { const Lock sl (guard
 #if CABAL_FX
     if (sr != tapeSr) { tapeSr = sr; for (auto& t : tape) t.assign ((size_t) (kTapeSeconds * sr), 0.0f); tapeAt = 0; takeFrom = -1; }
 #endif
-    capture.prepare (sr); engine().service(); }
+    capture.prepare (sr); engine().service(); front.prepare (sr); }
 void CabalProcessor::setNonRealtime (bool b) noexcept { Base::setNonRealtime (b); engine().setOffline (b); }
 void CabalProcessor::playGesture (bool on) { capture.mark (on); playOn (engine(), on, 0); }
 float CabalProcessor::gestureProgress() const { return const_cast<CabalProcessor*> (this)->engine().gestureProgress(); }
@@ -462,6 +466,12 @@ void CabalProcessor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer
     double ppq = 0; bool playing = false; if (auto* h = getPlayHead()) if (auto pos = h->getPosition()) { if (auto t = pos->getBpm()) bpm.store (*t); if (auto q = pos->getPpqPosition()) ppq = *q; playing = pos->getIsPlaying(); }
     keys.processNextMidiBuffer (m, 0, b.getNumSamples(), true);
     if (learning.load()) for (const auto e : m) if (e.numBytes == 3 && (e.data[0] & 0xf0) == 0xb0 && e.data[1] < 120) ccQueue.write (1).forEach ([&] (int i) { ccMem[(size_t) i] = { e.data[1], (std::uint8_t) ((e.data[0] & 15) + 1), e.data[2] }; });
+    if (front.on() && ! kFxBuild)      // Impact: the hit and nothing else
+    {
+        if (isNonRealtime()) front.wait();
+        b.clear(); front.process (b, m, getSampleRate()); if (! isNonRealtime()) monitor (b); wasFront = true; return;
+    }
+    if (std::exchange (wasFront, false)) for (int ch = 1; ch <= 16; ++ch) m.addEvent (juce::MidiMessage::allSoundOff (ch), 0);      // back from Impact: a key let go while it was up never reached the Workshop
     if (isNonRealtime())   // a render may wait: for sounds still being read, and so that a learned controller moves its control in the block it comes in
     {
         const auto start = juce::Time::getMillisecondCounter(); bool taken = false;

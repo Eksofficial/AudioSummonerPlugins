@@ -15,6 +15,7 @@
 #include "CabalStateText.h"
 #include "CabalStore.h"
 #include "CabalRender.h"
+#include "ImpactRig.h"
 #include <bitset>
 #include <deque>
 
@@ -45,6 +46,9 @@ public:
     static constexpr int kSteps = 100;
     CabalProcessor();
     ~CabalProcessor() override;
+
+    // ---- Impact, the front of the plugin (ImpactRig.h). On: notes play its hit and the rest of Cabal, the Workshop, rests
+    cnc::impact::Rig& impact() { return front; }
 
     // ---- every control by its one index: 0..kNumParams-1 a host parameter, above that a soft control in the state
     float value (int c) const { return c < cnc::kNumParams ? getParam (c) : st.get (c); }
@@ -200,4 +204,5 @@ private:
     void monitor (juce::AudioBuffer<float>&); std::array<std::array<float, 8>, 8> monZ {}; float monSr = 48000;
     cnc::Store store; std::shared_ptr<const cnc::vary::Lib> libOf (const cnc::State&, bool& waiting); std::array<Shared, 2> lent; std::array<int, 2> lentFor { -1, -1 }; std::deque<std::pair<std::int64_t, Shared>> past; juce::uint32 pastAt = 0;      // lent: the presets whose sounds Similar (0) and Cross (1) use; past: what the capture was played with
     std::unique_ptr<cnc::Shop> work;
+    cnc::impact::Rig front; bool wasFront = false;      // wasFront: the audio thread's own
 };

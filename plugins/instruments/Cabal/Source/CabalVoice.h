@@ -128,7 +128,7 @@ namespace cnc
             if (! want && wet <= 0) { on = false; warm = 0; return; }
             if (! on) { for (auto& s : h) s.reset(); on = true; warm = onset ? 0 : 3; wet = onset ? 1.0f : 0.0f; amt = std::max (0.002f, to); }     // on a new note the drive is there from the first sample; turned up later it fades in
             const float a0 = amt, a1 = want ? to : a0, w0 = wet, w1 = warm > 0 ? 0.0f : want ? std::min (1.0f, wet + 0.25f) : std::max (0.0f, wet - 0.25f); amt = a1; wet = w1; if (warm > 0) --warm;     // the filters settle before they are heard
-            const int st = over >= 8 ? 3 : over >= 4 ? 2 : over >= 2 ? 1 : 0, n = kBlock << st;
+            const int st = over >= 4 ? 3 : over >= 2 ? 2 : 1, n = kBlock << st;      // one step above the quality setting: this curve sits before the filters and aliases first
             float a[2][kBlock * 8], b[2][kBlock * 8]; float (*p)[kBlock * 8] = a; float (*q)[kBlock * 8] = b;
             std::copy (l, l + kBlock, p[0]); std::copy (r, r + kBlock, p[1]);
             for (int s = 0; s < st; ++s) { h[s].up (p[0], p[1], q[0], q[1], kBlock << s); std::swap (p, q); }
@@ -695,7 +695,8 @@ namespace cnc
             if (to <= 0 && y.subG < 1e-5f) { y.subG = 0; return; }
             const int oct = std::max (1, std::min (3, (int) (v (layerS (l, sSubOct)) + 0.5f))), shape = (int) (s.st->get (layerS (l, sSubShape)) + 0.5f);
             const float drive = std::max (0.0f, std::min (1.0f, v (layerS (l, sSubDrive)) * 0.01f)) * 5.0f, norm = 1.0f + drive;
-            const float a = hz0 / (float) (1 << oct), b = y.hz / (float) (1 << oct), sr = (float) s.sr, g0 = y.subG; y.subG += (to - y.subG) * 0.2f;
+            float up = 1.0f; while (y.hz * up / (float) (1 << oct) < 25.0f && up < 32.0f) up *= 2.0f;      // never under 25 Hz: an octave up instead
+            const float a = hz0 * up / (float) (1 << oct), b = y.hz * up / (float) (1 << oct), sr = (float) s.sr, g0 = y.subG; y.subG += (to - y.subG) * 0.2f;
             auto blep = [] (float t, float d) { if (t < d) { t /= d; return t + t - t * t - 1; } if (t > 1 - d) { t = (t - 1) / d; return t * t + t + t + 1; } return 0.0f; };
             for (int i = 0; i < kBlock; ++i)
             {

@@ -4,6 +4,24 @@ A layered synth: eight layers, thirteen engines ("spirits"), and ties that let o
 The full brief is `docs/cabal/BRIEF.txt` (sections by number); drawing coordinates are in `docs/cabal/COORDS.txt`.
 **This file wins over the brief where they differ.** 1.0.0 since 2026-12-24; what is planned for 1.1 is in `docs/cabal/HANDOFF.md`.
 
+## The front: six instruments (1.15.0)
+
+A new instance opens here; **Open the Workshop** leads to everything below, and `< Instruments` leads back. While the front
+is up, notes play its sound (C3 as drawn, other keys pitched) and the rest of Cabal rests. It is not host-automated, and it is stereo.
+
+Impact, Whoosh, Creature, Machine, Magic and World share one layout: a picture, four cards (source, effect, one knob of its
+own, Level, Effect amount), six big controls. A card's source is one of Cabal's source presets, a preset of Testudo,
+Caltrop, Palisade, Springald or Deadfall, or the user's file; its effect is one of Cabal's ten, by one of the effect's presets.
+Machine (start, run, stop) and World loop while a key is held; the others play once.
+
+- `ImpactEngine.h` (no JUCE): the instruments, their presets, the sources, what each instrument does with its four parts,
+  the room and the limiter. A sound is rendered whole; the rendered sources are kept, so a knob redraws quickly.
+  Test: `tests/impact_test.cpp [0..5|sources|fx]` (add the five instruments', Ashes', Gurdy's and Forged's `Source` folders).
+- `ImpactRig.h`: the settings (one set per instrument), the render thread, the playback voices and loops, the state (`<IMPACT>`
+  in the project), files.
+- `ImpactView.cpp`: the window; its drawing began as `mockups/cabal/panels.mjs`.
+- A change to Testudo, Caltrop, Palisade, Springald or Deadfall that alters their sound bumps Cabal too.
+
 ## Files and who owns them
 | File | Holds |
 |---|---|
@@ -157,7 +175,7 @@ Cabal is a sound design tool first. In 1.0:
   silence trimmed, loudness matched, short fades, named `<name>_01.wav`, 24 bit, previewed one by one, re-rolled one by one, dragged out together. A seed repeats exactly.
 - As built: Similar, Cross, Randomise and Save are tabs in GRIMOIRE's right panel, Variations in its middle one (MAIN's Takes are the same sets); Capture and Render open from the header menu. Renders are not
   normalised unless asked; dragged files stay in Documents/Cabal/Renders. Files: `CabalVary.h`, `CabalRender.*`; tests `vary_test`, `render_test`.
-- **Weight stage** (globals `g_weight`, `g_room`, `g_width`, 0 to 100 %, defaults 40, 20, 30; all 0 is bit-identical; `CabalWeight.h`, `tests/weight_test.cpp`): after the effects, before Main. Weight: soft saturation, a parallel compressor (-34 dB, 6:1, fast in, slow out, under the dry sound) and saturated lows; Room: six early reflections a side, 7 to 45 ms, 160 Hz to 4.5 kHz; Width: sides up to +1.2x and the mid delayed 11 ms against itself above 300 Hz (cancels in mono). Off during a Flight. Over every 12th preset the defaults give width +3.2 dB, lows +0.6 dB, body +0.3 dB, loudness -0.2 LU on average. The header knob is Weight (Analog moved to the Voicing tab with Room and Width).
+- **Weight stage** (globals `g_weight`, `g_room`, `g_width`, 0 to 100 %, defaults 40, 20, 30; all 0 is bit-identical; `CabalWeight.h`, `tests/weight_test.cpp`): after the effects, before Main. Weight: soft saturation, a parallel compressor (-34 dB, 6:1, fast in, slow out, under the dry sound) and saturated lows; Room: six early reflections a side, 7 to 45 ms, 160 Hz to 4.5 kHz; Width: sides up to +1.2x and the mid delayed 11 ms against itself above 300 Hz (cancels in mono). Off during a Flight. Over every 12th preset the defaults give width +3.2 dB, lows +0.6 dB, body +0.3 dB, loudness -0.2 LU on average. The header knob is Weight (Analog moved to the Voicing tab with Room and Width). In surround only Weight works, linked across the speakers (LFE on its own), so level does not depend on the pan position.
 - **The big stage** (1.3.0, `CabalEpic.h`, `tests/epic_test.cpp`): after Weight, before Main; the clipper sits just before the limiter. Globals: `g_sub` (a boom per note: a sine
   falling `g_subdrop` semitones to `g_subtune`, gone after `g_subdecay`; keys move it half as far), `g_punch` (the attack below 180 Hz), `g_tail` and `g_tailtime` (a dark reverb
   that ducks under the hit), `g_clip` (up to 9 dB into a soft clipper), and the two dials `g_epic` (scales Tail and Clip) and `g_bass` (scales Sub and Punch), 0 to 200 %; above 100 %
@@ -209,7 +227,7 @@ Cabal is a sound design tool first. In 1.0:
 - **An eleventh engine**: built as Legion, 48 models (Tonal 10, Noise 5, Physical 8 with our own Water rods, Drums 6, Voice 5, Digital 7, plus Forged 4 and Gurdy 3 of our own), 40 of them ported from github.com/lylepmills/eurorack (`plaits/dsp`, read at eccf089) and stmlib, MIT.
   Every copyright notice stays with the code; the manual must list the authors in `Source/legion/NOTICE.txt`. The names Mutable Instruments, Plaits and Braids appear nowhere but in notices. Left out: every encoded
   recording and every patch bank (the 32 six-operator sounds are ours). It makes its own sound, so factory presets may use it.
-- **Presets**: 160, not 240. Impacts 18, whooshes 16, creatures 14, machines 14, weapons 12, magic 14, ambiences 16, interface 12, risers and falls 12, textures 12;
+- **Presets**: 263 since 1.12.0 (factory and new sounds switch the subsonic filter and mono bass on; `Global` controls `g_hp`, `g_monolow`). The first set was 160, not 240. Impacts 18, whooshes 16, creatures 14, machines 14, weapons 12, magic 14, ambiences 16, interface 12, risers and falls 12, textures 12;
   musical 20 (drones 8, pads 4, basses 4, keys and plucks 4). At least 110 use ties. Loudness: -18 LUFS +-1.5, measured short-term, or over the whole sound when it is under 3 s.
   **No sounds ship with the plugin** (owner, 2026-12-23): no WAV or other audio in the installer, the binary or the presets. Factory presets use only the seven engines
   that make their own sound (Codex, Flame, Idol, Iron, Strings, Breath, Choir). Relic, Dust and Witness are for the user's own files: empty they play the
@@ -265,7 +283,7 @@ Not built any more: `retired/CabalFX/plugin.cmake` built the same source with `C
 
 ## The window since 1.6.0 (the owner's mockups; this replaces the layout notes above where they differ)
 - The header: preset field, the seven page tabs in one tray, Play, Weight, Main, loudness and CPU, gear. The gear menu is short (the pop-ups, Save, Capture, Render, Surround, Variations, Settings, Help); A/B, Loop, Hear changes, Taller, theme, animations, links and window size are in the Settings sheet (`Window::settings`), and MAIN's timeline toolbar has the common ones as buttons. The other pages are drawn a little smaller under the header (`Window::place`).
-- MAIN (`PageMain.cpp`): `Screen` (one lane per layer), `LayerTile` (a lane's head), `Waves` (the sound's spectrum over time), the chosen layer's panel (`buildFocus`), Epic and Bass, four `BigCard`s. A card opens a `Drawer` (`buildPop`; `desk.drawer` 1 effects, 2 macros, 3 takes, 4 export, 5 modulators). `desk.view` picks Sound, Toy or Inside.
+- MAIN (`PageMain.cpp`): `Screen` (one lane per layer), `LayerTile` (a lane's head), `Waves` (the sound's spectrum over time), the chosen layer's panel (`buildFocus`), Epic and Bass, four `BigCard`s. A card opens a `Drawer` (`buildPop`; `desk.drawer` 1 effects, 2 macros, 3 takes, 4 export, 5 modulators). `desk.view` picks Toy (1) or Inside (2); an empty layer shows `Waves`. Escape and each drawer's x close it.
 - The look is Cabal's own, not the family's carved plates: flat cards with corner marks, dials and sliders that glow in their colour (`CabalLook.cpp`, `kDark` in `CabalColours.h`). The kit and other plugins are unchanged.
 - The harness click points are in `docs/cabal/window-build/cue.h`.
 

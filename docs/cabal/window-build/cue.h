@@ -2,9 +2,57 @@ static void cue (std::unique_ptr<juce::AudioProcessorEditor>& ed, CabalProcessor
 {
     auto* e = dynamic_cast<Editor*> (ed.get()); auto win = [&] () -> Window& { return e->inner(); };
     e->addToDesktop (0); e->setVisible (true);
+    if (! what.contains ("impact")) { p.impact().setOn (false); }      // the walk-through is the Workshop's
     Hand hand { *e }; hand.audio = [&] { run (3); };
     auto settle = [&] (int ms) { const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms; while (juce::Time::getMillisecondCounter() < end) { hand.pump (30); run (3); win().tick(); } };
     auto wait = [&] (const char* w, std::function<bool()> ok, int most) { const auto t0 = juce::Time::getMillisecondCounter(); while (! ok() && juce::Time::getMillisecondCounter() - t0 < (juce::uint32) most) settle (200); std::printf ("%s: %s after %.1f s\n", w, ok() ? "ready" : "NOT ready", (juce::Time::getMillisecondCounter() - t0) / 1000.0); };
+    if (what.contains ("impact"))      // the front: every instrument's panel, its keys, loops, a file of one's own and the project's memory
+    {
+        namespace im = cnc::impact;
+        e->setTopLeftPosition (0, 0); hand.pump (2500); run (50);
+        auto snap = [&] (juce::String n) { save (*e, out.getChildFile (n + ".png"), 1.5f); std::cout << n << std::endl; };
+        const float k = (float) e->getWidth() / 1280.0f; auto at = [k] (float x, float y) { return P2 (x * k, y * k); };
+        auto made = [&] { const auto t0 = juce::Time::getMillisecondCounter(); hand.pump (200); while (! p.impact().ready() && juce::Time::getMillisecondCounter() - t0 < 120000) hand.pump (200); hand.pump (500); };
+        auto play = [&] (int blocks) { float top = 0; juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer m; for (int i = 0; i < blocks; ++i) { p.processBlock (buf, m); top = juce::jmax (top, buf.getMagnitude (0, 480)); } return top; };
+        auto ask = [&] (const char* what_, bool ok) { std::cout << (ok ? "ok    " : "FAIL  ") << what_ << std::endl; };
+        for (int in = 0; in < im::kInstruments; ++in)
+        {
+            const juce::String n (im::kDef[in].name); hand.click (at (286.0f + 112.0f * (float) in, 36)); made();
+            ask ((n + " tab").toRawUTF8(), p.impact().settings().instrument == in);
+            e->theme (false); made(); snap (n.toLowerCase() + "-dark"); e->theme (true); hand.pump (1200); snap (n.toLowerCase() + "-light"); e->theme (false); hand.pump (800);
+            hand.click (at (338, 87)); made(); ask ((n + " next preset").toRawUTF8(), p.impact().settings().preset == 1);
+            hand.drag (at (128, 680), at (128, 640)); made(); ask ((n + " big knob").toRawUTF8(), p.impact().settings().big[0] > 0.6f);
+            hand.click (at (610, 526)); made(); ask ((n + " effect key").toRawUTF8(), p.impact().settings().part[1].fx == 0);
+            hand.click (at (610, 498)); made();
+            hand.click (at (95, 788)); const float top = play (60); ask ((n + " play").toRawUTF8(), top > 0.01f);
+            const bool loops = in == im::iMachine || in == im::iWorld;
+            if (loops) { const float later = play (1200); ask ((n + " loops on").toRawUTF8(), later > 0.005f && p.impact().looping()); hand.click (at (95, 788)); play (1200); ask ((n + " stops").toRawUTF8(), play (20) < 0.001f); }
+            {   // a held note, then let go
+                juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer m; m.addEvent (juce::MidiMessage::noteOn (1, 60, 0.9f), 0); p.processBlock (buf, m);
+                const float held = play (100); juce::MidiBuffer off; off.addEvent (juce::MidiMessage::noteOff (1, 60), 0); p.processBlock (buf, off);
+                play (1500); ask ((n + " note on and off").toRawUTF8(), held > 0.01f && play (20) < 0.001f);
+            }
+            snap (n.toLowerCase() + "-changed");
+        }
+        {   // a file of one's own, the project's memory, a 1.14 project, a project from before
+            const auto f = out.getChildFile ("own.wav"); ask ("wrote a file", im::writeWav (f, *p.impact().takeOf (0)));
+            auto s = p.impact().settings(); ask ("file loads", im::loadFile (s.part[2], f)); p.impact().set (s); made(); snap ("own-file");
+            juce::MemoryBlock kept; p.getStateInformation (kept); const auto want = p.impact().settings();
+            p.impact().choose (im::iImpact); p.impact().set (im::Settings (im::iImpact));
+            p.setStateInformation (kept.getData(), (int) kept.getSize()); made();
+            ask ("reload", p.impact().on() && im::same (p.impact().settings(), want) && p.impact().settings().part[2].wave != nullptr);
+            p.impact().choose (im::iWhoosh); ask ("the other instruments are kept too", p.impact().settings().preset == 1 && p.impact().settings().part[1].fx >= -1); made();
+            auto xml = juce::AudioProcessor::getXmlFromBinary (kept.getData(), (int) kept.getSize());
+            xml->deleteAllChildElementsWithTagName ("IMPACT"); juce::MemoryBlock none; juce::AudioProcessor::copyXmlToBinary (*xml, none); p.setStateInformation (none.getData(), (int) none.getSize()); ask ("a project from before the front opens in the Workshop", ! p.impact().on());
+            auto* old = xml->createNewChildElement ("IMPACT"); old->setAttribute ("on", true); old->setAttribute ("preset", "Metal Crush"); old->setAttribute ("Size", 0.7);
+            old->setAttribute ("CrackSource", juce::String::fromUTF8 ("Testudo \xc2\xb7 finger bones")); old->setAttribute ("DebrisSource", juce::String::fromUTF8 ("Palisade \xc2\xb7 forge stones"));
+            juce::MemoryBlock v114; juce::AudioProcessor::copyXmlToBinary (*xml, v114); p.setStateInformation (v114.getData(), (int) v114.getSize()); const auto got = p.impact().settings();
+            ask ("a 1.14 project", got.instrument == 0 && got.preset == 1 && got.big[0] > 0.69f && im::idOf (got.part[0].source) == "m:Testudo:Finger bones" && im::idOf (got.part[3].source) == "s:Palisade:Forge row");
+            made();
+        }
+        hand.click (at (1111, 34)); hand.pump (800); ask ("Workshop opens", ! p.impact().on()); snap ("impact-workshop");
+        return;
+    }
     const bool lightMode = ! what.contains ("dark"); textCheck = check;
     auto shot = [&] (juce::String n, bool chk = true) { words.clear(); n = n.replaceCharacters (" /?", "___"); if (! lightMode) n << "-dark"; save (win(), out.getChildFile (n + ".png"), 1.5f); for (auto& s : words) std::printf ("  WORD %s: %s\n", n.toRawUTF8(), s.toRawUTF8()); if (chk) faults (win(), n); std::fflush (stdout); };
     int best = 0, bestN = -1;

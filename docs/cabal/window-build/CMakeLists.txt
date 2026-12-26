@@ -71,4 +71,5 @@ endforeach()
 add_custom_target(all_shots DEPENDS ${ALL_SHOTS})
 
 # screenshots only: the files with the preset text take half an hour with the optimiser
-set_source_files_properties(${CMAKE_SOURCE_DIR}/plugins/instruments/Cabal/Source/CabalProcessor.cpp ${CMAKE_SOURCE_DIR}/plugins/instruments/Cabal/Source/CabalRender.cpp PROPERTIES COMPILE_OPTIONS "-O0")
+set_source_files_properties(${CMAKE_SOURCE_DIR}/plugins/instruments/Cabal/Source/CabalRender.cpp PROPERTIES COMPILE_OPTIONS "-O0")
+set_source_files_properties(${CMAKE_SOURCE_DIR}/plugins/instruments/Cabal/Source/CabalProcessor.cpp PROPERTIES COMPILE_OPTIONS "-O2")      # the front renders its sounds inside this file

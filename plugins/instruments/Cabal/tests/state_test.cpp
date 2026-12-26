@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <new>
 #define createPluginFilter cabalFilterForTest
+#define CNC_IMPACT_AT_START 0      // these are the Workshop's checks
 #include "../Source/CabalProcessor.cpp"
 #include "../Source/CabalRender.cpp"
 #include <thread>

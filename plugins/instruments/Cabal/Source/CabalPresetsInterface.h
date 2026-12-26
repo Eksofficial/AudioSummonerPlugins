@@ -6,14 +6,14 @@ namespace cnc::factory
 R"(Small Latch
 A tiny metal latch: two clicks a hair apart. Try it for tick boxes; high keys are smaller.
 click, metal, small, dry
-main 8.0 2.8
+main 8.0 4.6
 layer First: Iron / Bar / Steel / Stick, Hardness 90, Contact 0.2, Decay 0.25, Damping 25, mix -4, level 0.1, octave 2, velocity 100, amp 0 0.12 0 0.03
 layer Second: Iron / Plate / Bronze / Stick, Hardness 75, Contact 0.3, Decay 0.4, Damping 30, Size 2, velocity 100, mix 0, level 0.8, octave 1, amp 0 1 100 0.05
 layer Seat: Legion / Hand drum, Skin 40, Hit 30, Damping 85, velocity 100, mix -5, level 2.0, octave 1, amp 0 1 100 0.04
 layer Cue: Idol, Shape 1 3, Level 1 100, delay 0.055, amp 0 0.02 0 0.02, mute
 tie Second > Seat ring 45, bias 60
 filter 1: Ladder high-pass, cutoff 260, reso 10
-fx Transient: Highs, attack 4
+fx Transient: Full range, attack -6
 fx Reverb: Room, size 4, decay 0.18, mix 10
 gesture 0.2: once, key C3
 tie Cue > Second strike 100, own 0, threshold -34, before 6
@@ -31,6 +31,7 @@ set Analog 9, Voice spread 3
 layer Case: Iron / Plate / Wood / Hand, Hardness 35, Decay 0.12, Damping 55, Size -3, velocity 100, mix -8, level -12, amp 0 0.15 0 0.05
 route velocity > f1.cutoff 30
 route velocity > Second.Hardness 30
+fx Drive: Soft clip, amount 14
 )",
 R"(Warm Yes
 Two soft notes, a fourth up: accepted. Try other keys to fit your music, and Glow.
@@ -63,11 +64,12 @@ macro Bigger: Bell.octave to -1, Wood.octave to -1, Breath.octave to -1, Warm.le
 set Analog 8, Voice spread 4
 layer Warm: Idol, Shape 1 0.4, Level 1 90, Shape 2 0, Level 2 50, Tune 2 0.05, octave -1, mix -8, level -11.4, amp 0.008 0.35 0 0.3
 route steps 1 > Warm.semitone to 5
+set Voices 8
 )",
 R"(Refusal
 A short, dull no: two grey tones that rub. Try Harsh for alarms, low keys for doors.
 error, negative, low, buzz
-main 8.0 3.5
+main 8.0 2.2
 layer Rub: Idol / Ring, Shape 1 3, Shape 2 3, Level 1 70, Level 2 70, Tune 1 0, Tune 2 1.1, velocity 100, Width 1 35, mix 0, level 2.0, octave -1, amp 0.002 0.12 0 0.06
 layer Buzz: Legion / Pulse voice, Formant 35, Pulse 55, Clusters 30, velocity 100, mix -6, level -2.7, octave -1, amp 0.002 0.12 0 0.06
 layer Knock: Legion / Bass drum, Attack 60, Brightness 30, Decay 25, velocity 100, mix -4, level -7.0, octave -1, amp 0 0.12 0 0.08
@@ -184,10 +186,10 @@ set Analog 10, Voice spread 3
 R"(Ink Dot
 The smallest sound here: a drop of ink meeting paper. For hovering and lists; try other keys as you go down a list.
 hover, tiny, soft, tick
-main 8.0 11.2
-layer Drop: Idol, Shape 1 0.4, Level 1 90, velocity 100, Drift 9, mix 0, level 2.0, octave 1, amp 0.002 0.08 0 0.03
-layer Paper: Idol, Level 1 0, Noise 100, Colour 1.3, velocity 100, Drift 9, mix -9, level -2.7, amp 0 0.022 0 0.02
-layer Body: Iron / Drum / Skin / Hand, Hardness 25, Decay 0.12, Damping 60, velocity 100, mix -5, level -0.4, octave 1, amp 0 0.12 0 0.03
+main 6.7
+layer Drop: Idol, Shape 1 0.4, Level 1 90, velocity 100, Drift 9, mix 0, level 6.0, octave 1, amp 0.002 0.08 0 0.03
+layer Paper: Idol, Level 1 0, Noise 100, Colour 1.3, velocity 100, Drift 9, mix -9, level 5.3, amp 0 0.022 0 0.02
+layer Body: Iron / Drum / Skin / Hand, Hardness 25, Decay 0.12, Damping 60, velocity 100, mix -5, level 6.0, octave 1, amp 0 0.12 0 0.03
 tie Drop > Body excite 80, own 40
 tie Drop > Paper ring 60, bias 35
 env 2: attack 0.002, decay 0.045, sustain 0
@@ -201,7 +203,7 @@ random 2: rate 2.20, smooth 60, seed 70
 route random 2 > f1.cutoff 2.5, both
 route random 2 > Drop.level 1.2, both
 route random 2 > Paper.fine 3, both
-fx Drive: Tape, amount 6.6, bias 36
+fx Drive: Soft clip, amount 14
 fx EQ: High shelf 11500 -4.6 0.7
 fx Compressor: threshold -28, ratio 3, attack 0.1, release 60, makeup 9
 route velocity > f1.cutoff 25
@@ -217,11 +219,14 @@ random 1: rate 5.10, smooth 53, seed 29
 route random 1 > f1.cutoff 4, both
 route random 1 > Body.level 5, both
 set Analog 12, Voice spread 8
+route velocity > Drop.level 22
+route velocity > Body.level 22
+fx Transient: Full range, attack -6
 )",
 R"(Glass Switch
 A glass toggle: down with a tick, up with a ring. Turn the wheel up for on, down for off.
 toggle, glass, switch, bright
-main 8.0 3.5
+main 8.0 4.2
 layer Tick: Iron / Bar / Glass / Stick, velocity 100, Hardness 100, Contact 0.1, Decay 0.08, Damping 60, mix -4, level 2.0, octave 1, amp 0 0.08 0 0.02
 layer Ring: Iron / Bell / Glass / Mallet / Rings on, velocity 100, Hardness 70, Contact 0.6, Decay 0.8, Damping 15, mix 0, level -0.5, octave 1, amp 0.001 1 100 0.5
 layer Air: Codex / Glass Rim / Spectral, Frame 40, velocity 100, mix -8, level -12.7, octave 1, delay 0.09, amp 0.01 0.3 0 0.3
@@ -299,6 +304,7 @@ route random 1 > f1.cutoff 5, both
 route random 1 > Lute.fine 5, both
 route random 1 > Wax.level 3, both
 set Analog 18, Voice spread 7
+set Voices 7
 )",
 R"(Thin Blood
 A low warning for when little is left: two dull throbs under a sour hum. Try Urgent.
@@ -413,6 +419,219 @@ route random 1 > f1.cutoff 4, both
 route random 1 > Leather.fine 8, both
 route random 1 > Rim.level 4, both
 set Analog 15, Voice spread 6
+)",
+R"(Coin Purse
+A few coins change hands.
+coin, money, pickup, game
+main 4.7
+layer One: Iron / Bar / Bronze / Stick / Rings on, Hardness 90, Decay 0.35, octave 2, mix -3, level 0.1, amp 0 0.25 0 0.1
+layer Two: Iron / Bar / Bronze / Stick / Rings on, Hardness 95, Decay 0.45, octave 2, semitone 5, mix 0, level 2.0, delay 0.07, starts at delay, amp 0 0.35 0 0.15
+layer Three: Iron / Bar / Bronze / Stick / Rings on, Hardness 80, Decay 0.3, octave 2, semitone 2, mix -5, level -1.7, delay 0.12, starts at delay, amp 0 0.2 0 0.1
+layer Bag: Legion / Shakers, Object 30, Shake 60, Decay 30, mix -12, level 5.6, amp 0.005 0.15 0 0.05
+fx Reverb: Room, size 6, decay 0.4, mix 8
+gesture 0.7: once, key C3
+filter 1: State low-pass, cutoff 16000
+fx Drive: Tape, amount 2
+random 1: rate 4.6, smooth 31, seed 455
+route random 1 > One.fine 8, both
+route random 1 > Two.level 6, both
+route velocity > f1.cutoff 16
+macro Hoard: Bag.level by 11, Bag.decay to 0.5
+macro Gold: One.Decay to 1.2, Two.Decay to 1.4
+macro Copper: One.Damping to 70, Two.Damping to 70
+macro Bigger: One.octave to 1, Two.octave to 1, Three.octave to 1
+macro Hall: Reverb.mix to 35, Reverb.decay to 3
+macro Muffle: f1.cutoff to 338
+macro Heat: Drive.amount to 20, Drive.output to -6
+macro Stretch: One.decay to 0.8, Two.decay to 1.0
+set Drift 13, Voice spread 10
+)",
+R"(Level Up
+Three rising tones and a shimmer.
+level up, reward, fanfare, game
+main 3.3
+layer Low: Iron / Bell / Glass / Mallet / Rings on, Hardness 55, Decay 1.4, octave 1, mix -3, level 0.7, amp 0.001 0.8 0 0.4
+layer Mid: Iron / Bell / Glass / Mallet / Rings on, Hardness 60, Decay 1.6, octave 1, semitone 4, mix -3, level 0.8, delay 0.11, starts at delay, amp 0.001 0.9 0 0.5
+layer High: Iron / Bell / Glass / Mallet / Rings on, Hardness 65, Decay 2.2, octave 1, semitone 7, mix -1, level 2.0, delay 0.22, starts at delay, amp 0.001 1.3 0 0.7
+layer Horns: Idol, Shape 1 2, Level 1 70, Shape 2 2, Level 2 60, Tune 2 0.1, mix -10, level -10.2, delay 0.22, starts at delay, amp 0.02 0.8 0 0.3, to f1
+layer Shine: Legion / Sparks, Scatter 80, Density 75, Filter 90, octave 2, mix -14, level 6.0, delay 0.24, starts at delay, amp 0.05 1 0 0.4
+filter 1: State low-pass, cutoff 3500, reso 10
+fx Reverb: Plate, size 30, decay 1.8, mix 20
+gesture 1.8: once, key C3
+fx Drive: Tape, amount 2
+random 1: rate 3.8, smooth 59, seed 456
+route random 1 > Low.fine 8, both
+route random 1 > Mid.level 6, both
+route velocity > f1.cutoff 16
+macro Triumph: Horns.level by 9
+macro Sparkle: Shine.level by 10
+macro Humble: Horns.level by -20, Shine.level by -20
+macro Long: High.Decay to 5, High.decay to 3
+macro Hall: Reverb.mix to 35, Reverb.decay to 3
+macro Muffle: f1.cutoff to 419
+macro Heat: Drive.amount to 18, Drive.output to -6
+macro Stretch: Low.decay to 2.4, Mid.decay to 2.7
+set Drift 11, Voice spread 15
+)",
+R"(Quest Failed
+Two falling notes and a dull door.
+fail, defeat, menu, game
+main 5.2
+layer First: Iron / Bell / Bronze / Mallet / Rings on, Hardness 30, Decay 1.5, mix -2, level -0.5, amp 0.001 0.7 0 0.3
+layer Second: Iron / Bell / Bronze / Mallet / Rings on, Hardness 25, Decay 2.5, semitone -6, mix 0, level 2.0, delay 0.32, starts at delay, amp 0.001 1.5 0 0.6
+layer Moan: Choir / Bass / Soft / from O / to U, Count 3, octave -1, semitone -6, mix -9, level -6.9, delay 0.34, starts at delay, amp 0.08 1.2 0 0.4
+layer Door: Legion / Bass drum, Attack 25, Brightness 20, Decay 45, octave -2, mix -4, level -2.3, delay 0.32, starts at delay, amp 0.001 0.5 0 0.1
+filter 1: State low-pass, cutoff 2400, reso 10
+fx Reverb: Hall, size 30, decay 1.8, mix 18
+gesture 2: once, key C3
+fx Drive: Tape, amount 2
+random 1: rate 3.9, smooth 51, seed 457
+route random 1 > First.fine 8, both
+route random 1 > Second.level 6, both
+route velocity > f1.cutoff 18
+macro Grim: Moan.level by 9
+macro Lower: First.octave to -1, Second.octave to -1
+macro Dry: Reverb.mix to 4
+macro Toll: Second.Decay to 7, Second.decay to 4
+macro Muffle: f1.cutoff to 357
+macro Heat: Drive.amount to 25, Drive.output to -6
+macro Stretch: First.decay to 2.1, Second.decay to 4.5
+macro Detune: First.fine to 45, Second.fine to -40
+set Drift 6, Voice spread 10
+)",
+R"(Parchment Unroll
+A scroll opens with a dry whisper.
+paper, scroll, open, ui
+main -4.0
+layer Rustle: Noise / Tape, Colour 65, Grain 75, Low cut 900, mix 0, level 2.0, amp 0.08 0.35 0 0.1, to f1
+layer Fibres: Legion / Falling grains, Scatter 50, Grains 80, Direction 60, octave 2, mix -8, level 4.5, amp 0.05 0.4 0 0.1
+layer Rod: Iron / Bar / Wood / Mallet, Hardness 60, Decay 0.08, mix -9, level 6.0, delay 0.38, starts at delay, amp 0 0.08 0 0.04
+filter 1: State low to high, cutoff 2000, reso 15
+env 2: attack 0.25, decay 0.2, sustain 0
+route env 2 > f1.cutoff 25
+random 2: rate 30, smooth 0, seed 207
+route random 2 > Rustle.level 30, both
+gesture 0.8: once, key C3
+fx Drive: Tape, amount 2
+fx Reverb: Room, size 10, decay 1.0, mix 9
+random 1: rate 0.7, smooth 48, seed 458
+route random 1 > Rustle.fine 8, both
+route random 1 > Fibres.level 6, both
+route velocity > f1.cutoff 18
+macro Older: Rustle.drive to 14, f1.cutoff to 900
+macro Long scroll: Rustle.decay to 0.9, Fibres.decay to 0.9
+macro Knock: Rod.level by 9
+macro Crisp: Fibres.level by 8
+macro Hall: Reverb.mix to 35, Reverb.decay to 3
+macro Heat: Drive.amount to 25, Drive.output to -6
+macro Stretch: Rustle.decay to 1.0, Fibres.decay to 1.2
+macro Detune: Rustle.fine to 35, Fibres.fine to -30
+set Drift 13, Voice spread 12
+)",
+R"(Hover Glimmer
+A very small shine for something under the cursor.
+hover, soft, glint, ui
+main 1.2
+layer Glint: Codex / Glass Rim / Spectral, Frame 30, octave 2, mix 0, level 2.0, amp 0.01 0.16 0 0.08
+layer Air: Idol, Level 1 0, Noise 100, Colour 1.8, mix -14, level -11.5, amp 0.02 0.1 0 0.05
+gesture 0.4: once, key C4
+filter 1: State low-pass, cutoff 16000
+fx Drive: Tape, amount 2
+fx Reverb: Room, size 12, decay 0.9, mix 11
+random 1: rate 0.5, smooth 58, seed 459
+route random 1 > Glint.fine 8, both
+route random 1 > Air.level 6, both
+route velocity > f1.cutoff 16
+macro Warmer: Glint.octave to 1
+macro Trail: Glint.decay to 0.6
+macro Breathy: Air.level by 12
+macro Bright: Glint.Frame to 110
+macro Hall: Reverb.mix to 35, Reverb.decay to 3
+macro Muffle: f1.cutoff to 391
+macro Heat: Drive.amount to 22, Drive.output to -6
+macro Stretch: Glint.decay to 0.6, Air.decay to 0.6
+set Drift 9, Voice spread 16
+route velocity > Glint.level 22
+route velocity > Air.level 22
+)",
+R"(Potion Cork
+The stopper comes out and something fizzes.
+potion, bottle, pop, game
+main 5.8
+layer Pop: Idol, Shape 1 0, Level 1 100, mix 0, level 2.0, amp 0 0.07 0 0.03
+layer Glass: Iron / Bell / Glass / Stick / Rings on, Hardness 70, Decay 0.3, octave 1, mix -9, level -4.2, amp 0 0.2 0 0.1
+layer Fizz: Legion / Droplets, Scatter 90, Density 90, Chord 0, octave 2, mix -10, level 0.1, delay 0.09, starts at delay, amp 0.01 0.6 0 0.2
+env 2: attack 0, decay 0.05, sustain 0
+route env 2 > Pop.fine -100
+route env 2 > Pop.Tune 1 to -18
+fx Reverb: Room, size 6, decay 0.4, mix 10
+gesture 0.9: once, key C4
+filter 1: State low-pass, cutoff 16000
+fx Drive: Tape, amount 2
+random 1: rate 1.8, smooth 60, seed 460
+route random 1 > Pop.fine 8, both
+route random 1 > Glass.level 6, both
+route velocity > f1.cutoff 10
+macro Big bottle: Pop.octave to -1, Glass.octave to 0
+macro Bubbling: Fizz.level by 9, Fizz.decay to 1.5
+macro Clink: Glass.level by 11
+macro Dry: Reverb.mix to 0
+macro Muffle: f1.cutoff to 423
+macro Heat: Drive.amount to 23, Drive.output to -6
+macro Stretch: Pop.decay to 0.6, Glass.decay to 0.6
+macro Detune: Pop.fine to 30, Glass.fine to -40
+set Drift 14, Voice spread 15
+)",
+R"(Denied
+A blunt double buzz; you can't do that yet.
+error, deny, buzz, ui
+main 8.0 5.2
+layer Buzz: Idol, Shape 1 3, Level 1 80, Shape 2 3, Level 2 70, Tune 2 -0.9, octave -1, mix 0, level -18.6, amp 0.002 1 100 0.02, to f1
+layer Knock: Iron / Plate / Wood / Hammer, Hardness 40, Decay 0.1, semitone -7, mix -6, level 2.0, amp 0 0.1 0 0.05
+filter 1: Ladder low-pass 24, cutoff 1100, reso 20, drive 10
+gesture 0.32: once, key C3, level 0:1 0.38:1 0.4:0 0.55:0 0.57:1 0.95:1 1:0
+fx Drive: Tape, amount 2
+fx Reverb: Room, size 18, decay 1.2, mix 10
+random 1: rate 3.2, smooth 67, seed 461
+route random 1 > Buzz.fine 8, both
+route random 1 > Knock.level 6, both
+route velocity > f1.cutoff 16
+macro Harsher: Buzz.drive to 18, f1.cutoff to 3000
+macro Softer: f1.cutoff to 450
+macro Higher: Buzz.octave to 0
+macro Wooden: Knock.level by 10, Buzz.level by -12
+macro Hall: Reverb.mix to 35, Reverb.decay to 3
+macro Heat: Drive.amount to 20, Drive.output to -6
+macro Stretch: Buzz.decay to 3.0, Knock.decay to 0.6
+macro Detune: Buzz.fine to 30, Knock.fine to -40
+set Drift 10, Voice spread 15
+)",
+R"(Map Pin
+A clean tick and tone for marking a place.
+select, confirm, tick, ui
+main 3.5
+layer Tick: Iron / Bar / Wood / Mallet / Rings on, Hardness 80, Decay 0.1, octave 2, mix -6, level 6.0, amp 0 0.08 0 0.04
+layer Tone: Idol, Shape 1 0.5, Level 1 90, octave 1, semitone 7, mix 0, level 1.5, delay 0.04, starts at delay, amp 0.003 0.18 0 0.08
+layer Body: Legion / Hand drum, Skin 50, Hit 40, Damping 80, mix -10, level -1.1, amp 0 0.08 0 0.04
+fx Reverb: Room, size 8, decay 0.5, mix 10
+gesture 0.45: once, key C3
+filter 1: State low-pass, cutoff 16000
+fx Drive: Soft clip, amount 14
+random 1: rate 3.1, smooth 34, seed 462
+route random 1 > Tick.fine 8, both
+route random 1 > Tone.level 6, both
+route velocity > f1.cutoff 16
+macro Deeper: Tone.octave to 0, Tick.octave to 1
+macro Ringing: Tone.decay to 0.6
+macro Woody: Tick.level by 8, Tone.level by -8
+macro Room: Reverb.mix to 40
+macro Muffle: f1.cutoff to 313
+macro Heat: Drive.amount to 18, Drive.output to -6
+macro Stretch: Tick.decay to 0.6, Tone.decay to 0.6
+macro Detune: Tick.fine to 30, Tone.fine to -30
+set Drift 10, Voice spread 12
+route velocity > Tick.level 22
+route velocity > Tone.level 22
 )",
     };
 }
