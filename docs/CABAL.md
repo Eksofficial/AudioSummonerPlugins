@@ -246,6 +246,8 @@ Not built any more: `retired/CabalFX/plugin.cmake` built the same source with `C
 - The look is Cabal's own, not the family's carved plates: flat cards with corner marks, dials and sliders that glow in their colour (`CabalLook.cpp`, `kDark` in `CabalColours.h`). The kit and other plugins are unchanged.
 - The harness click points are in `docs/cabal/window-build/cue.h`.
 
+**Three tabs.** Main, Spirits and Grimoire are tabs (`kPageOrder`). Ties, Crypt, Forces and Rites are still pages with their old indices, shown as pop-ups over the tab underneath (`isPop`, `Window::base`, `PopShade`): from the cards at the foot of MAIN, the gear menu, or `Host::goTo`. Escape, the cross and a click outside close them.
+
 ## Compressor in three bands (1.6.0)
 
 `fxS (xComp, vB)` 1 turns it on; the dials are `comp_x1`, `comp_x2` and `comp_lo|mid|hi_thr|drive|gain` (`CabalTable.h`, DSP in `FxDynamics.h`). Linkwitz-Riley splits, drive at twice the rate, and the Mix is made inside so dry and wet have the same phase. Each threshold is an offset from the main one. Variations leave the band dials alone.

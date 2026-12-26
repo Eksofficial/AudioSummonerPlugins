@@ -77,7 +77,7 @@ namespace cnc::ui
         Button* lightKey = nullptr; Button* darkKey = nullptr; double fired = 0, stale = 0; ClipPtr heard; float lufs = -120, sub = -90;
         void mouseUp (const juce::MouseEvent&) override; bool keyPressed (const juce::KeyPress&) override;
         bool isInterestedInFileDrag (const juce::StringArray&) override; void filesDropped (const juce::StringArray&, int x, int y) override;
-        Host h; std::array<std::unique_ptr<Page>, kPages> page; std::unique_ptr<Page> head; std::unique_ptr<juce::Component> picker;
+        Host h; int base = kMain; std::unique_ptr<juce::Component> shade; std::array<std::unique_ptr<Page>, kPages> page; std::unique_ptr<Page> head; std::unique_ptr<juce::Component> picker;
         static constexpr int kW = 1280, kH = 820, kTaller = 140;
     private:
         void timerCallback() override { tick(); }

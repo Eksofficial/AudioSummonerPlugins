@@ -394,28 +394,31 @@ namespace cnc::ui
         };
 
         //====================================================================== the four cards at the foot, and what they open
-        inline const std::uint32_t kCardTint[5] = { 0x4cc4a8, 0xb98be0, 0xe2c04e, 0xe8682e, 0x8ea4ff };      // effects, macros, takes, export, modulators
+        inline const std::uint32_t kCardTint[8] = { 0x4cc4a8, 0xb98be0, 0xe2c04e, 0xe8682e, 0x8ea4ff, 0xe86f9a, 0x5ea2e8, 0x8fd06a };      // effects, macros, takes, export, modulators, ties, forces, rites
         struct BigCard : Ctl
         {
             BigCard (Host& x, int i_, const Str& n) : Ctl (x), i (i_), name (n) { setWantsKeyboardFocus (true); setTitle (n); tip = "Click to open " + n.toLowerCase() + ", again to close."; }
-            int i; Str name, was; std::function<Str()> sub;
-            void flip() { h.p.desk.drawer = h.p.desk.drawer == i + 1 ? 0 : i + 1; h.remake(); }
+            int i, pop_ = -1; Str name, was; std::function<Str()> sub;      // pop_: the page this card opens as a pop-up
+            void flip() { if (pop_ >= 0) { h.goTo (pop_); return; } h.p.desk.drawer = h.p.desk.drawer == i + 1 ? 0 : i + 1; h.remake(); }
             void tick() override { const Str n = sub() + (h.p.desk.drawer == i + 1 ? "*" : ""); if (n != was) { was = n; repaint(); } }
             void paint (G& g) override
             {
-                const auto r = getLocalBounds().toFloat(); const Col k = tinted (kCardTint[i]); const bool open = h.p.desk.drawer == i + 1;
+                const auto r = getLocalBounds().toFloat(); const Col k = tinted (kCardTint[i]); const bool open = pop_ < 0 && h.p.desk.drawer == i + 1;
                 face (g, r.reduced (0.5f), Face::plate, 10, col (T().panel).interpolatedWith (k, open ? 0.16f : hot ? 0.07f : 0.0f));
                 g.setColour (k.withAlpha (open ? 1.0f : 0.8f)); if (open) g.drawRoundedRectangle (r.reduced (1), 10, 1.4f); const R in = r.reduced (5.5f);
                 for (int c = 0; c < 4; ++c) { const float x = c & 1 ? in.getRight() : in.getX(), y = c & 2 ? in.getBottom() : in.getY(), sx = c & 1 ? -1.0f : 1.0f, sy = c & 2 ? -1.0f : 1.0f; g.fillRect (R (juce::jmin (x, x + 9 * sx), y - 0.6f, 9, 1.3f)); g.fillRect (R (x - 0.6f, juce::jmin (y, y + 9 * sy), 1.3f, 9)); }
-                const P2 m (r.getX() + 44, r.getCentreY()); halo (g, m, 34, k, 0.35f); g.setColour (col (T().inset)); g.fillEllipse (R (42, 42).withCentre (m)); g.setColour (k); g.drawEllipse (R (42, 42).withCentre (m), 1.5f);
+                const P2 m (r.getX() + 28, r.getCentreY()); halo (g, m, 24, k, 0.35f); g.setColour (col (T().inset)); g.fillEllipse (R (32, 32).withCentre (m)); g.setColour (k); g.drawEllipse (R (32, 32).withCentre (m), 1.5f);
                 switch (i)
                 {
                     case 0: for (int q = 0; q < 3; ++q) { const float y = m.y - 8 + 8.0f * (float) q; g.fillRect (R (m.x - 10, y - 0.8f, 20, 1.6f)); g.fillEllipse (R (5.5f, 5.5f).withCentre ({ m.x + (q == 1 ? 5.0f : -4.0f), y })); } break;
                     case 1: for (int q = 0; q < 4; ++q) { const R b (m.x - 9 + 10.0f * (float) (q % 2), m.y - 9 + 10.0f * (float) (q / 2), 8, 8); if (q == 0) g.fillRoundedRectangle (b, 2); else g.drawRoundedRectangle (b, 2, 1.4f); } break;
                     case 2: for (int q = 0; q < 5; ++q) { const float hh = q == 0 || q == 4 ? 7.0f : q == 2 ? 20.0f : 13.0f; g.fillRoundedRectangle (R (m.x - 10 + 4.6f * (float) q, m.y - hh * 0.5f, 2, hh), 1); } break;
+                    case 5: g.drawEllipse (R (10, 10).withCentre ({ m.x - 4, m.y }), 1.6f); g.drawEllipse (R (10, 10).withCentre ({ m.x + 4, m.y }), 1.6f); break;
+                    case 6: for (int q = 0; q < 2; ++q) { const float y = m.y - 4 + 8.0f * (float) q; g.drawLine (m.x - 9, y, m.x + 9, q == 0 ? y + 8 : y - 8, 1.6f); } break;
+                    case 7: { juce::Path a; for (int q = 0; q <= 16; ++q) { const P2 v (m.x - 10 + 1.25f * (float) q, m.y - 7 * std::sin ((float) q * 0.3927f)); if (q == 0) a.startNewSubPath (v); else a.lineTo (v); } g.strokePath (a, juce::PathStrokeType (1.7f)); } break;
                     default: { juce::Path a; a.startNewSubPath (m.x, m.y - 10); a.lineTo (m.x, m.y + 4); a.startNewSubPath (m.x - 6, m.y - 2); a.lineTo (m.x, m.y + 4); a.lineTo (m.x + 6, m.y - 2); a.startNewSubPath (m.x - 9, m.y + 9); a.lineTo (m.x + 9, m.y + 9); g.strokePath (a, juce::PathStrokeType (1.7f)); } break;
                 }
-                text (g, name, R (78, r.getHeight() * 0.5f - 22, r.getWidth() - 88, 22), fell (20), col (T().text)); text (g, was.upToLastOccurrenceOf ("*", false, false).isEmpty() ? sub() : sub(), R (78, r.getHeight() * 0.5f + 2, r.getWidth() - 88, 16), plex (11), col (T().muted));
+                const R words (50, r.getHeight() * 0.5f - 21, r.getWidth() - 58, 22); text (g, name, words, fell (19), col (T().text)); g.setColour (col (T().muted)); g.setFont (plex (10.5f)); g.drawFittedText (sub(), words.translated (0, 23).withHeight (16).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
                 ring (g, r, 10);
             }
             void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu() && getLocalBounds().contains (e.getPosition())) flip(); }
@@ -1006,11 +1009,14 @@ namespace cnc::ui
                 put<Num> (R (936, 678 + e, 100, 17), glob (uClip), "Clip", col (T().value)); put<Num> (R (1044, 678 + e, 90, 17), glob (uPunch), "Punch", col (T().value)); put<Num> (R (1142, 678 + e, 107, 17), glob (uSubTune), "Tune", col (T().value));
 
                 // ---- the four cards
-                auto card = [this, e] (float x, float w, int i, const char* n, std::function<Str()> sub) { auto& c = put<BigCard> (R (x, 712 + e, w, 80), i, n); c.sub = std::move (sub); };
-                card (21, 305, 0, "Effects", [H] { juce::StringArray on; if (H->st().fxBypass) return Str ("Bypassed"); for (int f : H->st().fxOrder) if (H->on (fxOn (f))) on.add (kEffect[f]); if (on.isEmpty()) return Str ("None switched on"); return on.size() > 3 ? on[0] + ", " + on[1] + " and " + Str (on.size() - 2) + " more" : on.joinIntoString (", "); });
-                card (333, 304, 1, "Macros", [H] { int moved = 0; for (int m = 0; m < 8; ++m) if (H->get (pMacros + m) > 0.5f) ++moved; return moved == 0 ? Str ("8 ready, all at rest") : Str (moved) + " of 8 in use"; });
-                card (644, 301, 2, "Takes", [H] { const int n = H->p.shop().setCount; return n > 0 ? Str (juce::jmin (8, n)) + " performances" : Str ("None made yet"); });
-                card (953, 303, 3, "Export", [H] { const auto& w = H->p.shop(); return Shop::fileName (w.format.pattern, Shop::eventName (w.name()), 1) + ".wav"; });
+                auto card = [this, e] (int at, int i, const char* n, std::function<Str()> sub, int pop_ = -1) { auto& c = put<BigCard> (R (21 + 178.0f * (float) at, 712 + e, 171, 80), i, n); c.sub = std::move (sub); c.pop_ = pop_; if (pop_ >= 0) c.tip = "Click to open " + Str (n) + " over the page."; };
+                card (0, 0, "Effects", [H] { juce::StringArray on; if (H->st().fxBypass) return Str ("Bypassed"); for (int f : H->st().fxOrder) if (H->on (fxOn (f))) on.add (kEffect[f]); if (on.isEmpty()) return Str ("None switched on"); return on.size() > 3 ? on[0] + ", " + on[1] + " and " + Str (on.size() - 2) + " more" : on.joinIntoString (", "); });
+                card (1, 1, "Macros", [H] { int moved = 0; for (int m = 0; m < 8; ++m) if (H->get (pMacros + m) > 0.5f) ++moved; return moved == 0 ? Str ("8 ready, all at rest") : Str (moved) + " of 8 in use"; });
+                card (2, 2, "Takes", [H] { const int n = H->p.shop().setCount; return n > 0 ? Str (juce::jmin (8, n)) + " performances" : Str ("None made yet"); });
+                card (3, 3, "Export", [H] { const auto& w = H->p.shop(); return Shop::fileName (w.format.pattern, Shop::eventName (w.name()), 1) + ".wav"; });
+                card (4, 5, "Ties", [H] { int n = 0; for (auto& t : H->st().tie) if (t.used()) ++n; return n == 0 ? Str ("No layers tied") : Str (n) + (n == 1 ? " tie" : " ties"); }, 1);
+                card (5, 6, "Forces", [H] { int n = 0; for (auto& r : H->st().row) if (r.used()) ++n; return n == 0 ? Str ("Nothing routed") : Str (n) + (n == 1 ? " route" : " routes"); }, 3);
+                card (6, 7, "Rites", [H] { juce::StringArray on; if (H->st().gesture.on) on.add ("Gesture"); if (H->st().flight.on) on.add ("Flight"); if (H->on (glob (uArpOn))) on.add ("Arp"); if (H->on (glob (uStepOn))) on.add ("Steps"); return on.isEmpty() ? Str ("Gesture, flight, arp") : on.joinIntoString (", "); }, 4);
                 auto& md = toggle (R (524, 683 + e, 92, 17), "Modulators", [H] { H->p.desk.drawer = H->p.desk.drawer == 5 ? 0 : 5; H->remake(); }, [H] { return H->p.desk.drawer == 5; }, "The modulators as cells: drag one onto a dial."); md.px = 10.5f;
                 for (auto& c : dyn) c->tick(); buildFocus(); buildPop();
             }

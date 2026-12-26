@@ -211,6 +211,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Cabal 1.6.0 (2026-12-26): more of the sound on MAIN
 
+- Three tabs: Main, Spirits and Grimoire. Ties, Crypt, Forces and Rites open as pop-ups, from new cards at the foot of MAIN (Ties, Forces, Rites), from the Effects pop-up, or from the gear menu.
 - The Compressor has a three-band mode: low, mid and high each with their own threshold, drive and level, with two adjustable splits. With everything at rest the bands add up flat. In the Crypt and in the Effects pop-up on MAIN. One-band presets sound as before.
 - New layout and look after mockups: the tabs sit in the header; MAIN has a timeline card with its own toolbar and one lane for each layer, a 3D picture of the sound beside the layer's eight dials, Epic and Bass, and four cards (Effects, Macros, Takes, Export) that open as pop-ups. Surfaces are flat with corner marks, dials and sliders glow in their colour. Save, undo, A/B, Loop, Hear changes, Taller, the theme and Help are also in the gear menu.
 - The chosen layer's panel has its filter curve with Cutoff and Reso, its envelope with Attack and Decay, Octave and Semitone, and an Inside switch that shows what happens inside the engine.
