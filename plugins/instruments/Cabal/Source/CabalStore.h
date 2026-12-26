@@ -60,6 +60,15 @@ namespace cnc
         void cancel (int layer) { ++ticket[(size_t) layer]; prog[(size_t) layer].store (-1.0f); }
         float progress (int layer) const { return prog[(size_t) layer].load(); }                // 0..1 while something is read for this layer, else -1
 
+        // ---- a sound made here (the swell before the hit): named and packed on the thread that made it, adopted on the message thread
+        static std::uint64_t idOf (const std::vector<float>& L, const std::vector<float>& R, double sr) { return hashOf (L, R, sr); }
+        static Block packed (const Recording& r) { return pack (r); }
+        void adopt (Rec r, Block flac, int engine)
+        {
+            auto& e = entries[r->id]; if (e.name.isEmpty()) e.name = juce::String::fromUTF8 (r->name.c_str()); if (e.flac == nullptr) e.flac = flac; e.rate = r->sr; e.rec = r; e.lost = false; e.why.clear();
+            const unsigned bits = (1u << engine) | (1u << 31); e.done |= bits; e.asked |= bits;
+        }
+
         // ---- sounds. Null while it is on its way (waiting = true) or when it cannot be had
         Rec get (std::uint64_t id, int engine, int layer, bool& waiting)
         {

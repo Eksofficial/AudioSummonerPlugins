@@ -173,16 +173,13 @@ namespace cnc::ui
             const R in = r.reduced (5.0f); g.setColour (black (d ? 0.09f : 0.32f)); g.drawRoundedRectangle (in, cr - 4, 1.0f); g.setColour (white (d ? 0.9f : 0.07f)); g.drawRoundedRectangle (in.translated (0.7f, 0.9f), cr - 4, 0.8f);
         }
     }
-    void chosen (G& g, R r, Col c, float cr)                                                // what is chosen or on: a dark fill with a rim of its colour
+    Col keyFill (bool hot, bool down) { return col (day() ? (down ? 0xd3c5a0u : hot ? 0xddd0aeu : T().tabClosed) : (down ? 0x3a3432u : hot ? 0x524b47u : 0x443e3bu)); }      // dark: clearly lighter than the panel, its lit top included, so that a button that is off still reads as one
+    Col quietInk() { return day() ? col (T().muted) : col (T().muted).interpolatedWith (col (T().text), 0.25f); }      // a segment or tab that is not chosen
+    void flatKey (G& g, R r, bool hot, bool down, float alpha) { g.setColour (keyFill (hot, down).withMultipliedAlpha (alpha)); g.fillPath (tile (r, kBtn)); }
+    void chosen (G& g, R r, Col c) { g.setColour (c.withAlpha (1.0f)); g.fillRect (R (r.getX() + 1, r.getBottom() - 2, r.getWidth() - 2, 2)); }
+    void flatOn (G& g, R r, Col c, bool hot, bool down)
     {
-        if (day())
-        {
-            cr = juce::jmin (cr + 3, r.getHeight() * 0.5f); g.setColour (col (0xfbf7ec)); g.fillRoundedRectangle (r, cr); g.setColour (c.withAlpha (0.13f)); g.fillRoundedRectangle (r, cr);
-            g.setColour (juce::Colours::black.withAlpha (0.13f)); g.drawRoundedRectangle (r.reduced (1.8f).withTrimmedBottom (-0.8f), cr, 1.4f); g.setColour (c.withAlpha (0.95f)); g.drawRoundedRectangle (r.reduced (0.8f), cr, 1.7f); return;
-        }
-        cr = juce::jmin (cr + 3, r.getHeight() * 0.5f); g.setGradientFill (juce::ColourGradient (col (day() ? 0x1c1716u : 0x141010u), 0, r.getY(), col (day() ? 0x3d3432u : 0x2e2724u), 0, r.getBottom(), false)); g.fillRoundedRectangle (r, cr); g.setColour (juce::Colours::black.withAlpha (0.45f)); g.drawRoundedRectangle (r.reduced (1.8f).withTrimmedBottom (-0.8f), cr, 1.6f);
-        g.setColour (juce::Colours::white.withAlpha (day() ? 0.75f : 0.10f)); g.drawRoundedRectangle (r.translated (0, 1.0f).reduced (0.2f), cr, 0.8f);
-        g.setColour (c.withAlpha (0.95f)); g.drawRoundedRectangle (r.reduced (0.6f), cr, 1.4f);
+        g.setColour (day() ? col (down ? T().tabClosed : T().panel) : keyFill (false, down)); g.fillPath (tile (r, kBtn)); g.setColour (c.withAlpha (hot ? 0.30f : 0.21f)); g.fillPath (tile (r, kBtn)); chosen (g, r, c);
     }
     static bool plain (Col c) { return c.isTransparent() || c.getSaturation() < 0.15f || (day() && c.getPerceivedBrightness() < 0.2f); }      // a neutral: the accent stands in for it
     Col tabCol (const Panel& p, int i) { if (! juce::isPositiveAndBelow (i, (int) p.tabs.size())) return col (T().accent); const auto& t = p.tabs[(size_t) i]; const Col c = t.source > 0 ? srcCol (t.source) : t.colour; return plain (c) || c == col (T().accent) ? tabAccent (p.h, p.h.page) : c; }      // plain ember: the tab's own colour
@@ -614,21 +611,15 @@ namespace cnc::ui
     void Button::tick() { const bool n = on && on(); if (n != was) { was = n; repaint(); } }
     void Button::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); const bool o = on && on(), ok = ! enabled || enabled(); const auto p = tile (r.reduced (dashed ? 0.5f : 0.0f), 9); const Col full = dashed ? fill : litCol (fill, this), ink = primary ? col (0xfffaf2, ok ? 1.0f : 0.6f) : o ? (dashed ? inkOn (full) : litInk (full)) : col (hot ? T().text : T().text2, ok ? 1.0f : dimmed());
-        const bool down = ok && isMouseButtonDown(); const R q = r.reduced (1, 1).withTrimmedBottom (1.5f);      // it travels: the shadow under it goes, and what stands on it moves
-        const float cr = juce::jmin (q.getHeight() * 0.5f, 14.0f);
-        if (primary)
-        {
-            const R b = q.translated (0, down ? 1.0f : 0.0f); const Col a = col (T().accent); g.setColour (a.withAlpha (0.22f)); g.fillRoundedRectangle (b.expanded (1).translated (0, 1.5f), cr + 1);
-            g.setGradientFill (juce::ColourGradient (a.brighter (hot ? 0.3f : 0.18f), 0, b.getY(), a.darker (0.1f), 0, b.getBottom(), false)); g.fillRoundedRectangle (b, cr); g.setColour (juce::Colours::white.withAlpha (0.35f)); g.drawRoundedRectangle (b.reduced (0.8f), cr, 1.0f);
-        }
-        else if (dashed) { g.setColour (o ? fill : col (T().panel)); g.fillPath (p); g.setColour (col (T().muted)); juce::Path d; const float l[] = { 4, 3 }; juce::PathStrokeType (1).createDashedStroke (d, p, l, 2); g.fillPath (d); }
-        else if (o) chosen (g, q, full, cr - 3);
-        else if (down) face (g, q.translated (0, 0.8f), Face::down, cr, col (T().tabClosed));
-        else if (flat) { if (hot) { g.setColour (col (T().line2, 0.4f)); g.fillPath (tile (q, cr)); } }
-        else face (g, q, Face::key, cr, col (T().key, ok ? 1.0f : 0.55f));
-        if (down) g.addTransform (juce::AffineTransform::translation (0, 1));
-        if (ok) ring (g, r, cr); if (icon) icon (g, dashed ? r : q, ink); else { snug (label, plex (px, 1), r.getWidth()); text (g, label, (dashed ? r : q).reduced (3, 0), plex (px, 1), dashed && ! o ? col (T().text) : ink, Just::centred); }
+        const auto r = getLocalBounds().toFloat(); const bool o = on && on(), ok = ! enabled || enabled(); const Col full = dashed ? fill : litCol (fill, this), ink = primary ? col (0xfffaf2, ok ? 1.0f : 0.6f) : o ? (dashed ? inkOn (full) : litInk (full)) : col (hot ? T().text : T().text2, ok ? 1.0f : dimmed());
+        const bool down = ok && isMouseButtonDown(), over = ok && hot; const R q = r.reduced (1, 1);
+        if (primary) { const Col a = col (T().accent); g.setColour ((down ? a.darker (0.12f) : over ? a.brighter (0.14f) : a).withAlpha (ok ? 1.0f : 0.55f)); g.fillPath (tile (q, kBtn)); }
+        else if (dashed) { const auto p = tile (r.reduced (0.5f), kBtn); g.setColour (o ? fill : col (T().panel)); g.fillPath (p); g.setColour (col (T().muted)); juce::Path d; const float l[] = { 4, 3 }; juce::PathStrokeType (1).createDashedStroke (d, p, l, 2); g.fillPath (d); }
+        else if (o) flatOn (g, q, full, over, down);
+        else if (flat) { if (over) flatKey (g, q, false, down); }                              // a heading that can be clicked: no fill until the mouse is on it
+        else flatKey (g, q, over, down, ok ? 1.0f : 0.55f);
+        if (onCard && ! o && ! day()) { g.setColour (juce::Colours::white.withAlpha (0.07f)); g.fillPath (tile (q, kBtn)); }      // a layer's card is as light as a key: one step lighter there
+        if (ok && key) ring (g, r, kBtn); if (icon) icon (g, dashed ? r : q, ink); else { snug (label, plex (px, 1), r.getWidth()); text (g, label, (dashed ? r : q).reduced (3, 0), plex (px, 1), dashed && ! o ? col (T().text) : ink, Just::centred); }
     }
     void Button::mouseDown (const juce::MouseEvent& e) { if (source > 0) h.dragSrc = 0; Ctl::mouseDown (e); repaint(); }
     void Button::mouseDrag (const juce::MouseEvent& e) { h.dragSource (*this, e, source); }
@@ -643,7 +634,7 @@ namespace cnc::ui
 
     void Menu::paint (G& g)
     {
-        auto r = getLocalBounds().toFloat(); face (g, r.reduced (0.5f, 0.5f), Face::tray, 4, col (T().tabClosed)); ring (g, r); r = r.withTrimmedLeft (8);
+        auto r = getLocalBounds().toFloat(); flatKey (g, r.reduced (0.5f, 0.5f), hot); if (key) ring (g, r, kBtn); r = r.withTrimmedLeft (8);
         const Col k = col (hot ? T().text : T().text2); auto tri = [&] (float x, float d) { juce::Path a; const float y = r.getCentreY(); a.startNewSubPath (x - 2 * d, y - 3.6f); a.lineTo (x + 1.6f * d, y); a.lineTo (x - 2 * d, y + 3.6f); g.setColour (k); g.strokePath (a, juce::PathStrokeType (1.3f)); };
         if (arrows) { const auto a = r.removeFromRight (32); tri (a.getX() + 9, -1); tri (a.getX() + 22, 1); } else r.removeFromRight (4); const auto d = r.removeFromRight (12).getCentre(); juce::Path t; t.addTriangle (d.x - 3.4f, d.y - 2, d.x + 3.4f, d.y - 2, d.x, d.y + 2.4f); g.setColour (col (T().muted)); g.fillPath (t);
         if (textCheck != nullptr) for (const auto& s : items) if (const float n = wide (prefix + s, plex (12, 1)); n > r.getWidth() + 0.6f) textCheck ("MENU", prefix + s, n, r.getWidth()); text (g, prefix + items[get()], r, plex (12, 1), colour);
@@ -665,9 +656,9 @@ namespace cnc::ui
     }
     void Seg::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); face (g, r.reduced (0.5f, 0.5f), Face::tray, 12, col (T().tabClosed)); const int n = items.size(), c = get(); const Col lit = litCol (col (T().sel), this);
-        for (int i = 0; i < n; ++i) { const R q = cell (i); snug (items[i], plex (12, 1), q.getWidth()); if (i == c) chosen (g, q.reduced (2.5f, 2.5f), lit, 12); text (g, items[i], q.expanded (1, 0), plex (12, 1), i == c ? litInk (lit) : col (i == over ? T().text : T().text2), Just::centred); }
-        if (key && hasKeyboardFocus (false)) ring (g, r);
+        const auto r = getLocalBounds().toFloat(); flatKey (g, r.reduced (0.5f, 0.5f), false); const int n = items.size(), c = get(); const Col lit = litCol (col (T().sel), this);
+        for (int i = 0; i < n; ++i) { const R q = cell (i); snug (items[i], plex (12, 1), q.getWidth()); if (i == over && i != c) flatKey (g, q.reduced (1, 1), true); if (i == c) chosen (g, q.reduced (2.5f, 0.5f), lit); text (g, items[i], q.expanded (1, 0), plex (12, 1), i == c ? litInk (lit) : i == over ? col (T().text) : quietInk(), Just::centred); }
+        if (key && hasKeyboardFocus (false)) ring (g, r, kBtn);
     }
     bool Seg::keyPressed (const juce::KeyPress& k) { const int d = k.isKeyCode (juce::KeyPress::rightKey) ? 1 : k.isKeyCode (juce::KeyPress::leftKey) ? -1 : 0; if (d == 0) return false; set (juce::jlimit (0, items.size() - 1, get() + d)); h.remake(); repaint(); return true; }
 
@@ -713,9 +704,9 @@ namespace cnc::ui
         void tick() override { const auto& t = p.tabs[(size_t) i]; const bool u = t.used && t.used(); if (u != was) { was = u; repaint(); } }
         void paint (G& g) override
         {
-            const auto& t = p.tabs[(size_t) i]; const bool o = p.cur == i; const auto r = getLocalBounds().toFloat(), z = r.reduced (1, 2); const Str& nm = t.brief.isNotEmpty() ? t.brief : t.name; const Col lit = tabCol (p, i); if (o) chosen (g, z.reduced (1, 0.5f), lit, 12);
+            const auto& t = p.tabs[(size_t) i]; const bool o = p.cur == i; const auto r = getLocalBounds().toFloat(), z = r.reduced (1, 2); const Str& nm = t.brief.isNotEmpty() ? t.brief : t.name; const Col lit = tabCol (p, i); if (o) chosen (g, r.reduced (2, 0), lit); else if (hot) flatKey (g, r.reduced (1, 1), true);
             if (h.dragSrc > 0 && h.dragOver == this && ! o && h.dragFrom != this) { g.setColour (srcCol (h.dragSrc)); g.fillRect (R (z.getX() + 3, z.getBottom() - 2, (z.getWidth() - 6) * juce::jmin (1.0f, (float) h.dragHeld / 15), 2)); }
-            snug (nm, fell (13), r.getWidth() + 4); text (g, nm, r.translated (0, 0.5f), fell (13), o ? litInk (lit) : col (hot ? T().text : T().text2), Just::centred); if (was) { g.setColour (o ? litInk (lit) : t.source > 0 ? srcCol (t.source) : t.colour); g.fillEllipse (R (3.6f, 3.6f).withCentre ({ r.getRight() - 4.5f, r.getY() + 6 })); } if (key && hasKeyboardFocus (false)) ring (g, z);
+            snug (nm, fell (13), r.getWidth() + 4); text (g, nm, r.translated (0, 0.5f), fell (13), o ? litInk (lit) : hot ? col (T().text) : quietInk(), Just::centred); if (was) { g.setColour (o ? litInk (lit) : t.source > 0 ? srcCol (t.source) : t.colour); g.fillEllipse (R (3.6f, 3.6f).withCentre ({ r.getRight() - 4.5f, r.getY() + 6 })); } if (key && hasKeyboardFocus (false)) ring (g, z, kBtn);
         }
         void mouseDown (const juce::MouseEvent&) override { h.dragSrc = 0; }
         void mouseDrag (const juce::MouseEvent& e) override { h.dragSource (*this, e, p.tabs[(size_t) i].source); }
@@ -758,7 +749,7 @@ namespace cnc::ui
     void Panel::parentHierarchyChanged() { setOpaque (! bare && dynamic_cast<Page*> (getParentComponent()) != nullptr); }
     void Panel::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); auto all = [&] (G& q) { if (! bare) face (q, r, Face::plate, 8, col (T().panel)); if (tabs.size() > 1) face (q, tray(), Face::tray, 14, col (T().tabClosed)); }; if (! isOpaque()) { all (g); return; }
+        const auto r = getLocalBounds().toFloat(); auto all = [&] (G& q) { if (! bare) face (q, r, Face::plate, 8, col (T().panel)); if (tabs.size() > 1) flatKey (q, tray(), false); }; if (! isOpaque()) { all (g); return; }
         const float z = pixels (g); const auto t = tray(); const auto at = (h.root != nullptr ? h.root->getLocalPoint (this, P2()) : P2()) * z; const P2 in (at.x - std::floor (at.x + 0.001f), at.y - std::floor (at.y + 0.001f)); const std::uint64_t k = stir (stir (stir (stir (stir (stir (stir (T().panel, z), t.getWidth()), t.getX()), r.getWidth()), r.getHeight()), in.x), in.y) + (tabs.size() > 1 ? 1 : 0);      // on a page: one picture of the panel and what is behind its corners, made when it changes
         if (ground.isNull() || k != groundKey) { groundKey = k; ground = juce::Image (juce::Image::RGB, juce::jmax (1, (int) std::ceil (r.getWidth() * z + in.x - 0.001f)), juce::jmax (1, (int) std::ceil (r.getHeight() * z + in.y - 0.001f)), false); G q (ground); q.addTransform (juce::AffineTransform::scale (z).translated (in.x, in.y)); q.fillAll (col (T().bg)); face (q, r, Face::plate, 8, col (T().panel), {}, 1); all (q); }
         g.setOpacity (1); g.drawImageTransformed (ground, juce::AffineTransform::translation (-in.x, -in.y).scaled (1 / z));      // set on whole pixels
@@ -960,7 +951,7 @@ namespace cnc::ui
     void ModulePill::tick() { const auto n = words(); if (n != was) { was = n; repaint(); } }
     void ModulePill::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); face (g, r.reduced (1).withTrimmedBottom (1), Face::key, r.getHeight() * 0.5f, col (T().key)); ring (g, r, r.getHeight() * 0.5f);
+        const auto r = getLocalBounds().toFloat(); flatKey (g, r.reduced (1), hot); if (key) ring (g, r, kBtn);
         for (int side = 0; side < 2; ++side) { const float x = side == 0 ? 11.0f : r.getWidth() - 11, d = side == 0 ? -3.0f : 3.0f, y = r.getCentreY(); juce::Path p; p.startNewSubPath (x - d * 0.5f, y - 4); p.lineTo (x + d * 0.6f, y); p.lineTo (x - d * 0.5f, y + 4); g.setColour (col (hot ? T().text : T().muted)); g.strokePath (p, juce::PathStrokeType (1.4f)); }
         text (g, words(), r.reduced (20, 0), plex (11.5f, 1), col (T().text), Just::centred);
     }

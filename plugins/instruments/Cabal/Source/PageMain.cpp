@@ -2,6 +2,7 @@
 // the chosen layer's dials, the effects, the macros, takes and delivery. Everything here moves controls and state the other pages also show.
 #include "CabalEditor.h"
 #include "CabalCompose.h"
+#include "CabalSwell.h"
 #include "CabalMarks.h"
 #include "CabalToys.h"
 
@@ -307,7 +308,7 @@ namespace cnc::ui
                 if (on)
                 {
                     text (g, roleOf (h, l), R (x, 25, W, 13), plex (10.5f), kScreenMuted); text (g, Str (juce::roundToInt (h.get (layerP (l, lLevel)))) + " dB", R (x, 40, W, 15), mono (11), kScreenInk);
-                    for (int i = 0; i < 2; ++i) { const R q = i == 0 ? mBox() : sBox(); const bool o = h.on (layerP (l, i == 0 ? lMute : lSolo)); g.setColour (o ? (i == 0 ? col (0xf0e9df) : col (kDark.solo)) : col (0x45403d)); g.fillRoundedRectangle (q, 5); text (g, i == 0 ? "M" : "S", q, plex (10.5f, 2), o ? col (0x17120f) : kScreenInk, Just::centred); }
+                    for (int i = 0; i < 2; ++i) { const R q = i == 0 ? mBox() : sBox(); const bool o = h.on (layerP (l, i == 0 ? lMute : lSolo)); const Col c = i == 0 ? col (0xf0e9df) : col (kDark.solo); g.setColour (col (0x45403d)); g.fillRoundedRectangle (q, kBtn); if (o) { g.setColour (c.withAlpha (0.30f)); g.fillRoundedRectangle (q, kBtn); chosen (g, q, c); } text (g, i == 0 ? "M" : "S", q, plex (10.5f, 2), kScreenInk, Just::centred); }
                     int from; const int t = tieInto (from); if (t >= 0) { const R q = tieBox(); g.setColour (slotCol (from, 0.28f)); g.fillRoundedRectangle (q, 9); tieIcon (g, h.st().tie[(size_t) t].kind, R (q.getX() + 4, q.getY() + 4, 10, 10), kScreenInk); text (g, Str (from + 1), R (q.getX() + 15, q.getY(), 11, q.getHeight()), mono (10.5f), kScreenInk, Just::centred); }
                 }
                 else text (g, "+ engine", R (x, 30, W, 15), plex (11), kScreenMuted);
@@ -376,7 +377,7 @@ namespace cnc::ui
             int c; int row() const { for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c) return i; return -1; }
             void paint (G& g) override
             {
-                const int i = row(); if (i < 0) return; const auto r = getLocalBounds().toFloat(); const int s = h.st().row[(size_t) i].source; face (g, r.reduced (1, 0.5f), Face::key, 7, col (T().key)); ring (g, r, 7);
+                const int i = row(); if (i < 0) return; const auto r = getLocalBounds().toFloat(); const int s = h.st().row[(size_t) i].source; flatKey (g, r.reduced (1, 0.5f), hot); if (key) ring (g, r, kBtn);
                 text (g, srcName (s), r.reduced (5, 0).translated (0, -0.5f), plex (10), col (T().text2), Just::centred); g.setColour (srcCol (s)); g.fillRect (R (r.getX() + 10, r.getBottom() - 2.5f, r.getWidth() - 20, 1.8f));
             }
             void mouseUp (const juce::MouseEvent& e) override
@@ -406,9 +407,9 @@ namespace cnc::ui
             void tick() override { const bool moved = toy.updateFx (h, f, 52, 52); const Str n = words() + (h.st().fxBypass ? "-" : ""); if (n != was) { was = n; repaint(); } else if (moved) repaint (toyBox().toNearestInt()); }
             void paint (G& g) override
             {
-                const auto r = getLocalBounds().toFloat(); const bool on = h.on (fxOn (f)), live = on && ! h.st().fxBypass; face (g, r.reduced (1, 0.5f).withTrimmedBottom (1), Face::key, 8, col (T().key)); ring (g, r, 8);
+                const auto r = getLocalBounds().toFloat(); const bool on = h.on (fxOn (f)), live = on && ! h.st().fxBypass; const R b = r.reduced (1, 0.5f); if (live) flatOn (g, b, tinted (kFxTint[f]), hot); else flatKey (g, b, hot); if (key) ring (g, r, kBtn);
                 g.setColour (col (T().inset, live ? 1.0f : 0.45f)); g.fillRoundedRectangle (toyBox(), 6); g.setOpacity (live ? 1.0f : 0.4f); toy.draw (g, toyBox()); g.setOpacity (1);
-                if (live) { g.setColour (tinted (kFxTint[f])); g.fillEllipse (R (6, 6).withCentre ({ r.getWidth() - 8, 8 })); g.drawRoundedRectangle (toyBox().expanded (0.5f), 6, 1.4f); }
+                if (live) chosen (g, b, tinted (kFxTint[f]));      // the line again, over the toy's foot
                 text (g, kEffect[f], R (32, 2.5f, r.getWidth() - 40, 12), plex (11.5f, 2), col (T().text, on ? 1.0f : 0.75f)); text (g, words(), R (32, 14, r.getWidth() - 35, 11), plex (10), col (T().muted));
             }
             void mouseUp (const juce::MouseEvent& e) override
@@ -443,7 +444,7 @@ namespace cnc::ui
         {
             DragButton (Host& x, const Str& t, std::function<juce::StringArray()> f) : Ctl (x), label (t), files (std::move (f)) { setTitle (t); setMouseCursor (juce::MouseCursor::DraggingHandCursor); }
             Str label; std::function<juce::StringArray()> files; bool going = false; float px = 12; bool fellFace = false;
-            void paint (G& g) override { const auto r = getLocalBounds().toFloat(); face (g, r.reduced (1).withTrimmedBottom (1), Face::key, 14, col (T().key)); ring (g, r, 14); const auto f = fellFace ? fell (px) : plex (px, 1); text (g, label, r.reduced (3, 0), f, col (hot ? T().text : T().text2), Just::centred); }
+            void paint (G& g) override { const auto r = getLocalBounds().toFloat(); flatKey (g, r.reduced (1), hot, isMouseButtonDown()); if (key) ring (g, r, kBtn); const auto f = fellFace ? fell (px) : plex (px, 1); text (g, label, r.reduced (3, 0), f, col (hot ? T().text : T().text2), Just::centred); }
             void mouseDown (const juce::MouseEvent&) override { going = false; }
             void mouseDrag (const juce::MouseEvent& e) override { if (! going && e.getDistanceFromDragStart() > 5) { going = true; const auto f = files(); if (! f.isEmpty()) { h.status = Str (f.size()) + " to drag. They also stay in " + h.p.shop().format.place().getFullPathName() + "."; juce::DragAndDropContainer::performExternalDragDropOfFiles (f, false, this); } } }
             void mouseUp (const juce::MouseEvent&) override { if (! going) h.status = "Drag this into your project or a folder."; }
@@ -510,6 +511,23 @@ namespace cnc::ui
             void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) edit(); } bool keyPressed (const juce::KeyPress& k) override { if (! k.isKeyCode (juce::KeyPress::returnKey)) return false; edit(); return true; }
             void edit() { typeIn (getLocalBounds().toFloat(), h.p.shop().format.pattern, [this] (const Str& s) -> Str { auto& f = h.p.shop().format; f.pattern = s.trim().isEmpty() ? Str ("sfx_{event}_{take:00}") : s.trim(); f.save(); repaint(); return {}; }); }
         };
+
+        //====================================================================== the swell before the hit, on its own sheet
+        void openSwell (Host& h)
+        {
+            sheet (h, R (200, 150, 640, 92), { { "Swell", col (T().accent) } }, [] (Panel& p, int)
+            {
+                Host& H = p.h; sheetHead (p, "Swell", "The hit, reversed and reverbed, rises into it. All else comes later.");
+                auto close = [&H] { H.remake(); closeSheet (H); };
+                for (int i = 0; i < 5; ++i)
+                {
+                    const float sec = swell::kLengths[i];
+                    auto& b = p.button (R (12.0f + 72.0f * (float) i, 50, 66, 26), Str (sec) + " s", [&H, sec, close] { H.status = "Making the swell..."; H.p.shop().makeSwell (sec); close(); });
+                    b.primary = i == 2;
+                }
+                p.button (R (500, 50, 128, 26), "Remove the swell", [&H, close] { auto s = H.p.heard(); if (swell::remove (s, H.p.tempo())) { H.p.applySound (s); H.status = "The swell is taken out."; } else H.status = "This sound has no swell."; close(); });
+            }, 0);
+        }
 
         //====================================================================== the composer, on its own sheet
         void openComposer (Host& h)
@@ -588,6 +606,7 @@ namespace cnc::ui
                     const auto f = w.format; std::vector<FileItem> one { { Shop::eventName (w.name()), w.all.files[0].clip } }; Str why; const auto got = writeFiles (one, f.place(), f, nullptr, why); if (got.isEmpty()) H->status = why; return got;
                 }); dw.tip = "Drag the whole sound out as one file."; dw.px = 11.5f;
                 button (R (28, 244, 74, 23), "Compose...", [H] { openComposer (*H); }, "Compose a new event sound: what it does, what it is made of, how big.");
+                button (R (28, 274, 74, 23), "Swell...", [H] { openSwell (*H); }, "A swell made from this sound's own hit, rising into it.");
                 for (int l = 0; l < kLayers; ++l) { tile[(size_t) l] = &put<LayerTile> (R (21.5f + 154.7f * (float) l, 356 + e, 150, 89), l); }
 
                 // ---- Epic and Bass

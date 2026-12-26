@@ -66,6 +66,8 @@ void CabalProcessor::syncLayers()
         if (! any) d = nullptr; if ((d == nullptr && layerNow[n] == nullptr) || (d != nullptr && layerNow[n] != nullptr && same (*d, *layerNow[n]))) continue;
         layerNow[n] = d; engine().setLayer (l, d);
     }
+    bool waitingForSwell = false; const auto sw = st.swellSound != 0 ? store.get (st.swellSound, eWitness, 0, waitingForSwell) : Store::Rec();
+    if (! waitingForSwell && sw.get() != swellNow) { swellNow = sw.get(); std::shared_ptr<LayerData> d; if (sw != nullptr) { d = std::make_shared<LayerData>(); d->sound = sw; } engine().setSwell (d); }
 }
 
 //============================================================================== undo
@@ -310,7 +312,7 @@ bool CabalProcessor::presetIsEdited() const
 }
 
 //============================================================================== sounds
-std::vector<std::uint64_t> CabalProcessor::soundsOf (const State& s) const { std::vector<std::uint64_t> o; auto add = [&o] (std::uint64_t id) { if (id != 0 && std::find (o.begin(), o.end(), id) == o.end()) o.push_back (id); }; for (size_t l = 0; l < kLayers; ++l) { add (s.sound[l]); for (int i = 0; i < juce::jlimit (0, (int) kZones, s.nZones[l]); ++i) add (s.zone[l][(size_t) i].sound); } return o; }
+std::vector<std::uint64_t> CabalProcessor::soundsOf (const State& s) const { std::vector<std::uint64_t> o; auto add = [&o] (std::uint64_t id) { if (id != 0 && std::find (o.begin(), o.end(), id) == o.end()) o.push_back (id); }; for (size_t l = 0; l < kLayers; ++l) { add (s.sound[l]); for (int i = 0; i < juce::jlimit (0, (int) kZones, s.nZones[l]); ++i) add (s.zone[l][(size_t) i].sound); } add (s.swellSound); return o; }
 void CabalProcessor::tidy()            // sounds nothing remembers any more
 {
     std::vector<std::uint64_t> all; std::vector<const State*> seen; auto add = [&] (const State* s) { if (s == nullptr || std::find (seen.begin(), seen.end(), s) != seen.end()) return; seen.push_back (s); for (auto id : soundsOf (*s)) all.push_back (id); };
@@ -354,10 +356,11 @@ void CabalProcessor::slicesOverKeys (int l) { if (st.nSlices[(size_t) l] == 0) s
 //============================================================================== one sound into many
 std::shared_ptr<const vary::Lib> CabalProcessor::libOf (const State& s, bool& waiting)
 {
-    auto o = std::make_shared<vary::Lib>(); for (int l = 0; l < kLayers; ++l) { const int e = (int) std::lround (s.get (layerS (l, sEngine))); if (! cnc::takesSound (e)) continue; auto add = [&] (std::uint64_t id) { if (id != 0) if (auto r = store.get (id, e, l, waiting)) (*o)[{ id, e }] = r; }; add (s.sound[(size_t) l]); if (e == eWitness) for (int i = 0; i < juce::jlimit (0, (int) kZones, s.nZones[(size_t) l]); ++i) add (s.zone[(size_t) l][(size_t) i].sound); } return o;
+    auto o = std::make_shared<vary::Lib>(); for (int l = 0; l < kLayers; ++l) { const int e = (int) std::lround (s.get (layerS (l, sEngine))); if (! cnc::takesSound (e)) continue; auto add = [&] (std::uint64_t id) { if (id != 0) if (auto r = store.get (id, e, l, waiting)) (*o)[{ id, e }] = r; }; add (s.sound[(size_t) l]); if (e == eWitness) for (int i = 0; i < juce::jlimit (0, (int) kZones, s.nZones[(size_t) l]); ++i) add (s.zone[(size_t) l][(size_t) i].sound); } if (s.swellSound != 0) if (auto r = store.get (s.swellSound, eWitness, 0, waiting)) (*o)[{ s.swellSound, eWitness }] = r; return o;
 }
 vary::Sound CabalProcessor::heard() const { const Lock sl (guard); vary::Sound s; s.host = values(); s.st = st; bool w = false; s.lib = const_cast<CabalProcessor*> (this)->libOf (st, w); return s; }
 void CabalProcessor::applySound (const vary::Sound& x) { const Lock sl (guard); close(); open(); auto s = std::make_unique<State> (x.st); text::keepSetup (st, *s); text::clean (*s); replaceAll (x.host, *s); close(); }
+void CabalProcessor::applySwell (const vary::Sound& x, Store::Rec r, Store::Block flac) { const Lock sl (guard); store.adopt (std::move (r), std::move (flac), eWitness); applySound (x); }
 bool CabalProcessor::presetSound (int index, vary::Sound& o, bool& waiting, int use)
 {
     auto& lend = lent[(size_t) use]; int& whose = lentFor[(size_t) use];

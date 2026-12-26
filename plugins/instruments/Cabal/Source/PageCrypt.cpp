@@ -39,8 +39,8 @@ namespace cnc::ui
             }
             for (int f = 0; f < kFx; ++f)
             {
-                auto q = b[(size_t) f]; if (grab == f && moved) q = q.withCentre (at); const bool on = h.on (fxOn (f)), sel = shown[(size_t) f], solo = h.st().fxSolo == f; g.setColour (col (T().tabClosed)); g.fillPath (tile (q, 4)); if (sel) { g.setColour (tinted (kFxTint[f]).withAlpha (0.16f)); g.fillPath (tile (q, 4)); } g.setColour (sel ? tinted (kFxTint[f]) : col (T().line2)); g.strokePath (tile (q.reduced (0.5f), 4), juce::PathStrokeType (sel ? 1.4f : 1.0f)); const P2 l (q.getX() + (q.getWidth() < 105 ? 8.0f : 12.0f), q.getCentreY() - 2); if (on) { halo (g, l, 8, tinted (kFxTint[f]), 0.7f); g.setColour (tinted (kFxTint[f])); g.fillEllipse (R (7.6f, 7.6f).withCentre (l)); } else { g.setColour (col (T().line2)); g.drawEllipse (R (7.6f, 7.6f).withCentre (l), 1); }
-                const bool slim = q.getWidth() < 105; const R word (q.getX() + (slim ? 14.0f : 19.0f), q.getY(), q.getWidth() - (slim ? 34.0f : 37.0f), q.getHeight() - 4); float px = slim ? 11.3f : 12.0f; while (px > 8.8f && wide (kFxName[f], plex (px, 1)) > word.getWidth()) px -= 0.25f; text (g, kFxName[f], word, plex (px, 1), col (T().text, on ? 1.0f : 0.7f)); const R s (q.getRight() - 19, q.getCentreY() - 10, 14, 15); g.setColour (solo ? col (T().solo) : col (T().line2)); if (solo) g.fillPath (tile (s, 2)); else g.strokePath (tile (s, 2), juce::PathStrokeType (1)); text (g, "S", s, plex (10, 1), solo ? inkOn (col (T().solo)) : col (T().muted), Just::centred);
+                auto q = b[(size_t) f]; if (grab == f && moved) q = q.withCentre (at); const bool on = h.on (fxOn (f)), sel = shown[(size_t) f], solo = h.st().fxSolo == f; if (sel) flatOn (g, q, tinted (kFxTint[f]), false); else flatKey (g, q, false); const P2 l (q.getX() + (q.getWidth() < 105 ? 8.0f : 12.0f), q.getCentreY() - 2); if (on) { halo (g, l, 8, tinted (kFxTint[f]), 0.7f); g.setColour (tinted (kFxTint[f])); g.fillEllipse (R (7.6f, 7.6f).withCentre (l)); } else { g.setColour (col (T().muted, 0.75f)); g.drawEllipse (R (7.6f, 7.6f).withCentre (l), 1); }
+                const bool slim = q.getWidth() < 105; const R word (q.getX() + (slim ? 14.0f : 19.0f), q.getY(), q.getWidth() - (slim ? 34.0f : 37.0f), q.getHeight() - 4); float px = slim ? 11.3f : 12.0f; while (px > 8.8f && wide (kFxName[f], plex (px, 1)) > word.getWidth()) px -= 0.25f; text (g, kFxName[f], word, plex (px, 1), col (T().text, on ? 1.0f : 0.7f)); const R s (q.getRight() - 19, q.getCentreY() - 10, 14, 15); if (solo) flatOn (g, s, col (T().solo), false); else flatKey (g, s, true); text (g, "S", s, plex (10, 1), col (solo ? T().text : T().muted), Just::centred);
                 const float lv = h.sounding && on ? juce::jlimit (0.0f, 1.0f, 1 + juce::Decibels::gainToDecibels (h.v.fxLevel[(size_t) f], -60.0f) / 60) : 0; g.setColour (col (T().line)); g.fillRect (R (q.getX() + 6, q.getBottom() - 5, q.getWidth() - 12, 2)); g.setColour (col (0x74c476)); g.fillRect (R (q.getX() + 6, q.getBottom() - 5, (q.getWidth() - 12) * lv, 2));
             }
         }
@@ -51,6 +51,20 @@ namespace cnc::ui
             const int f = grab; grab = -1; if (f < 0) return; const auto b = boxes(); const auto q = b[(size_t) f]; if (! moved) { if (e.position.x < q.getX() + 20) h.change (fxOn (f), h.on (fxOn (f)) ? 0.0f : 1.0f); else if (e.position.x > q.getRight() - 21) h.edit ([f] (State& s) { s.fxSolo = (std::int8_t) (s.fxSolo == f ? -1 : f); }); else openFx (f); return; }
             const int lane = juce::jlimit (0, 2, (int) (e.position.y / 50)); h.edit ([&] (State& s) { s.set (fxS (f, vLane), (float) lane); std::vector<std::uint8_t> o; for (auto x : s.fxOrder) if (x != f) o.push_back (x); size_t pos = o.size(); for (size_t i = 0; i < o.size(); ++i) if ((int) (s.get (fxS (o[i], vLane)) + 0.5f) == lane && b[o[i]].getCentreX() > e.position.x) { pos = i; break; } o.insert (o.begin() + (std::ptrdiff_t) pos, (std::uint8_t) f); for (size_t i = 0; i < kFx; ++i) s.fxOrder[i] = o[i]; }); h.remake();
         }
+    };
+
+    // the band split: what lies outside passes the effect clean. A tag in a corner of the picture, dragged up or down
+    struct SplitTag : ValueCtl
+    {
+        using ValueCtl::ValueCtl;
+        void paint (G& g) override
+        {
+            const bool below = label == "Clean below", in = below ? own() > 20.5f : own() < 19999.0f; const R r = getLocalBounds().toFloat().reduced (0.5f);
+            g.setColour (col (kDark.tabClosed).withAlpha (0.9f)); g.fillRoundedRectangle (r, 5); g.setColour (in ? colour : col (kDark.line2)); g.drawRoundedRectangle (r, 5, 1);
+            text (g, label, r.reduced (7, 0), plex (11.3f, 1), col (kDark.muted), Just::centredLeft); text (g, in ? shown() : Str ("off"), r.reduced (7, 0), mono (11.3f), in ? col (kDark.value) : col (kDark.muted), Just::centredRight);
+            ring (g, r, 5);
+        }
+        R valueArea() const override { return getLocalBounds().toFloat(); }
     };
 
     static void effect (Panel& p, int f)
@@ -178,6 +192,11 @@ namespace cnc::ui
         {   // the effect as a toy to drag, where its graphs stand
             auto& t = p.button (R (246, 35, 46, 21), "Toy", [&h] { h.p.desk.fxToy ^= 1; h.remake(); }); t.on = [&h] { return h.p.desk.fxToy != 0; }; t.tip = "Off: the effect's graphs.";
             if (h.p.desk.fxToy) { R all; for (auto& c : p.kids) if (dynamic_cast<Display*> (c.get()) != nullptr) { const auto q = c->getBounds().toFloat(); all = all.isEmpty() ? q : all.getUnion (q); c->setVisible (false); } if (! all.isEmpty()) p.add<BigToy> (all, -1, f); }
+        }
+        if (f != xEq) for (int side = 0; side < 2; ++side)      // over the toy or the graphs, so added after them
+        {
+            auto& t = p.add<SplitTag> (R (side != 0 ? 478.0f : f == xDelay ? 284.0f : 40.0f, 86, 118, 19), fxS (f, side == 0 ? vLow : vHigh), Str (side == 0 ? "Clean below" : "Clean above"), k);
+            t.tip = side == 0 ? "Drag up: what lies under this goes past the effect clean, so that the sub stays whole. Double-click: off." : "Drag down: what lies over this goes past the effect clean. Double-click: off.";
         }
         if (f != xEq && f != xReverb && f != xDelay) for (auto& c : p.kids) if (auto* d = dynamic_cast<Display*> (c.get()); d != nullptr && d->getWidth() > 300) { auto was = d->draw; d->draw = [was, off] (G& g, R r) { was (g, r); off (g, r); }; break; }
     }

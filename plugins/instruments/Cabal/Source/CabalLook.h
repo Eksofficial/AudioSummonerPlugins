@@ -157,7 +157,7 @@ namespace cnc::ui
     struct Button : Ctl
     {
         Button (Host& x, const Str& t, std::function<void()> f) : Ctl (x), label (t), go (std::move (f)) { setWantsKeyboardFocus (true); setTitle (t); }
-        Str label; std::function<void()> go; std::function<bool()> on, enabled; Col fill = col (T().sel); float px = 12; bool dashed = false, flat = false, primary = false; std::function<void (G&, R, Col)> icon; int source = 0;   // source: a modulator that can be dragged from here
+        Str label; std::function<void()> go; std::function<bool()> on, enabled; Col fill = col (T().sel); float px = 12; bool dashed = false, flat = false, primary = false, onCard = false; std::function<void (G&, R, Col)> icon; int source = 0;   // source: a modulator that can be dragged from here
         void paint (G&) override; void tick() override; void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent&) override; bool keyPressed (const juce::KeyPress&) override;
         std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
     private: bool was = false;
@@ -171,7 +171,13 @@ namespace cnc::ui
     // one of a list: a box with an arrow, wheel and small step arrows
     // ---- one material for every surface, the family's (docs/design-system, SkRite2.h). Plate: a panel. Key: a button. Down: a key pushed in. Tray: fields, sliders, segments. Glass: the rim of a display.
     enum class Face { plate, key, down, tray, glass };
-    void chosen (G&, R, Col, float corner); Col litCol (Col fill, const juce::Component* in = nullptr); Col litInk (Col);      // the lit outline of what is chosen; fill `sel` means the accent
+    // Buttons are flat and quiet: a plain fill with small corners; on, a wash of its colour and a 2 px line of it along the foot. Only the main action is filled with the accent.
+    constexpr float kBtn = 3.0f;
+    Col keyFill (bool hot, bool down = false); Col quietInk();
+    void flatKey (G&, R, bool hot, bool down = false, float alpha = 1);                    // a button that is off; also the tray of a segmented selector
+    void flatOn (G&, R, Col, bool hot, bool down = false);                                 // a button that is on
+    void chosen (G&, R, Col);                                                              // the chosen segment or tab: the line alone
+   Col litCol (Col fill, const juce::Component* in = nullptr); Col litInk (Col);      // the lit outline of what is chosen; fill `sel` means the accent
     // the toys' colours as accents (CabalColours.h): one made readable on the theme's panels; a layer's engine; a tab; and where a component stands
     Col tinted (std::uint32_t); Col engineAccent (const Host&, int layer); Col tabAccent (const Host&, int page); Col accentOf (const juce::Component&, const Host&);
     void face (G&, R, Face, float corner, Col body, Col around = {}, int rings = 0);

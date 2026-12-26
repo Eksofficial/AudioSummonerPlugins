@@ -76,6 +76,39 @@ namespace cnc { namespace fx
     inline double poleK (double hz, double sr) { return 1.0 - std::exp (-2.0 * kPi * hz / sr); }
     inline double timeK (double sec, double sr) { return 1.0 - std::exp (-1.0 / (std::max (sec, 1.0e-5) * sr)); }
 
+    // ---- the band split round an effect: what lies under `low` Hz and over `high` Hz goes past it clean. Linkwitz-Riley, 24 dB an octave, so the
+    // three bands add up to the input with only its phase turned. 20 and 20000 are off.
+    struct BandSplit
+    {
+        static constexpr int kCh = 8;
+        struct Ch { Svf lo[2], up[2], mid[2], top[2], turn; void flush() { for (auto* s : { lo, up, mid, top }) { s[0].flush(); s[1].flush(); } turn.flush(); } };
+        SvfC cLow, cHigh; Ch ch[kCh]; float low = 20, high = 20000; bool lowOn = false, highOn = false;
+        void clear() { for (auto& c : ch) c = Ch(); }
+        void set (double sr, float lowHz, float highHz)
+        {
+            lowOn = lowHz > 20.5f; highOn = highHz < 19999.0f; low = lowHz; high = highHz; if (lowOn) cLow.set (sr, lowHz); if (highOn) cHigh.set (sr, highHz);
+        }
+        bool on() const { return lowOn || highOn; }
+        // x in: the whole sound of channel k; x out: the part for the effect; clean: the rest, in time with it
+        void run (int k, float* x, float* clean, int n)
+        {
+            Ch& s = ch[k];
+            for (int i = 0; i < n; ++i)
+            {
+                double mid = x[i], lo = 0, hi = 0;
+                if (lowOn) { lo = s.lo[1].lp (cLow, s.lo[0].lp (cLow, mid)); mid = s.up[1].hp (cLow, s.up[0].hp (cLow, mid)); }
+                if (highOn)
+                {
+                    hi = s.top[1].hp (cHigh, s.top[0].hp (cHigh, mid)); mid = s.mid[1].lp (cHigh, s.mid[0].lp (cHigh, mid));
+                    // the low band takes the same turn of phase as the two others together: x - 2 k v1 is the all-pass of the same filter
+                    if (lowOn) { const double v3 = lo - s.turn.s2, v1 = cHigh.a1 * s.turn.s1 + cHigh.a2 * v3, v2 = s.turn.s2 + cHigh.a2 * s.turn.s1 + cHigh.a3 * v3; s.turn.s1 = 2 * v1 - s.turn.s1; s.turn.s2 = 2 * v2 - s.turn.s2; lo -= 2 * cHigh.k * v1; }
+                }
+                x[i] = (float) mid; clean[i] = (float) (lo + hi);
+            }
+        }
+        void flush() { for (auto& c : ch) c.flush(); }
+    };
+
     // ---- 2x up and down: two all-pass chains (polyphase half band, elliptic)
     struct Half
     {

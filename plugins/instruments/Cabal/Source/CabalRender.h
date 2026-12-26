@@ -87,6 +87,8 @@ namespace cnc
         // ---- variation sets: the numbers are State::vary
         struct Slot { ClipPtr clip; Picture pic {}; int state = 0; vary::Sound sound; bool chosen = false; }; std::array<Slot, 64> slot; int setCount = 0; int setLeft = 0; double setTook = 0;      // state: 0 empty, 1 waiting, 2 ready, 3 not found
         void makeSet(); void stopSet(); void again (int i); bool setIsOld(); std::vector<FileItem> setFiles (bool chosenOnly, const juce::String& pattern = {}) const; void useSlot (int i);
+        // ---- the swell before the hit (CabalSwell.h)
+        void makeSwell (float seconds); bool swelling = false;
         // ---- renders
         enum Kind { note, chord, gesture, loop, stems }; struct Order { Kind kind = note; std::vector<int> keys { 60 }; double hold = 2, tail = 8; bool inTime = false; int bars = 2, velocity = 100; };
         struct Bounce { std::vector<FileItem> files; std::vector<Picture> pics; std::shared_ptr<std::atomic<float>> progress; FlagPtr stop; bool working = false; juce::String note; } bounce, taken, pass, all;      // taken: from Capture; pass: the flight, from its page

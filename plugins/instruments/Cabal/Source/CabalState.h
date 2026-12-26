@@ -61,6 +61,7 @@ namespace cnc
         std::array<std::array<std::int8_t, 7>, 7> customChord {};
         std::array<double, 128> tuning {}; int tuningNotes = 12; bool tuned = false;   // cents from 12 equal, per key
         std::array<std::uint64_t, kLayers> sound {};
+        std::uint64_t swellSound = 0;                                 // the swell before the hit (CabalSwell.h); 0 = none
         std::array<std::array<ZoneRef, kZones>, kLayers> zone {}; std::array<int, kLayers> nZones {};
         std::array<Curve<16>, kLayers> layerCurve {};
         std::array<std::array<Curve<8>, 4>, kLayers> opEnv {};

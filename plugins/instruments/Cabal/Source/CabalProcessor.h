@@ -126,6 +126,7 @@ public:
     void applyModule (int engine, int fx, int index, int layer);    // index: 0..9 the factory ten, then the player's files; one step of undo
     bool saveModule (const juce::String& name, int layer, int fx);  // the current source of the layer (fx -1), or the current effect
     void applySound (const cnc::vary::Sound&);  // one step of undo; what belongs to the session stays
+    void applySwell (const cnc::vary::Sound&, cnc::Store::Rec, cnc::Store::Block);   // the same, with the swell's recording
     bool presetSound (int index, cnc::vary::Sound&, bool& waiting, int use = 0);      // a preset without loading it; waiting: its recordings are still being read, ask again with the same Sound and waiting as it was
     int presetsVersion() const { return aboutGen; }
     std::vector<std::pair<std::int64_t, cnc::vary::Sound>> soundsBetween (std::int64_t from, std::int64_t to);      // the states heard in a stretch of the capture; the first is the one it began with
@@ -183,7 +184,7 @@ private:
 #endif
     juce::CriticalSection guard;
     cnc::State st; std::atomic<int> gen { 0 }; int stateGen = 0; Shared lastShot; int lastShotGen = -1; Str message;
-    std::array<std::shared_ptr<cnc::LayerData>, cnc::kLayers> layerNow {};
+    std::array<std::shared_ptr<cnc::LayerData>, cnc::kLayers> layerNow {}; const cnc::Recording* swellNow = nullptr;
     struct Open { bool on = false, dirty = false, soft = false, cc = false; int held = 0, ab = 0; juce::int64 mouse = 0; juce::uint32 last = 0; Values before {}; Shared from; std::bitset<cnc::kNumParams> touched; } step;
     Str composed; std::atomic<bool> hasComposed { false }; mutable std::string composedText; mutable Values composedValues {}; mutable int composedGen = -1; mutable bool composedEdited = false; void setComposed (const Str&);
     bool applying = false; std::deque<Step> back, fwd; int ab = 0; Side other; bool otherUsed = false;

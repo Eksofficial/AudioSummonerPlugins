@@ -130,7 +130,7 @@ namespace cnc
     enum RndS { rRate, rSpread, rSmooth, rBias, rSeed, rSteps, rSync, kRndS };
     enum SeqS { qSteps, qRate, qSwing, qSmooth, qDepth, qPhase, qFeel, qBoth, qPerVoice, kSeqS };
     enum TieS { zDial4, zAttack, zHold, zRelease, zVel, zBefore, zAfter, zOwn, zWidth, zPick, zNotes, zLowCut, zDelay, zStereo, zMute, kTieS };
-    enum FxS { vLane, vA, vB, vC, kFxS };           // lane 0 Main, 1 Send A, 2 Send B; vA..vC the effect's type and switches (fxOptNames)
+    enum FxS { vLane, vA, vB, vC, vLow, vHigh, kFxS };   // lane 0 Main, 1 Send A, 2 Send B; vA..vC the effect's type and switches (fxOptNames); vLow, vHigh: the band split, Hz
     enum Global { uRouting, uMatch, uFiltQuality, uDriveQuality, uPoly, uVoices, uSteal, uSameNote, uGlide, uDrift, uSpread, uVelCurve, uBendUp, uA4,
                   uMpe, uMpeBend, uMpeChannels, uLive, uRender, uModFine, uPartials, uCpuLimit, uStopSilent, uSameRandom,
                   uPadMode, uPadLength, uPadSpeed, uPadRepeat, uPadStart, uPadFollowX, uPadFollowY,
@@ -138,7 +138,7 @@ namespace cnc
                   uArpOn, uStepOn, uArpOrder, uArpRate, uArpFeel, uArpSteps, uArpOct, uArpGate, uArpSwing, uArpRepeat, uLatch, uRetrig, uTempoOwn, uTempo, uPattern, uChainOn, uNextBar,
                   uNotesTo, uStutOn, uStutKey, uStutGrid, uStutBars, uStutNext, uStutAlways, uStutTone, uStutFade, uStutStop, uStutMix,
                   uFollowPad, uFarDull, uSaveLink, uAnalog, uWeight, uRoom, uWidth,
-                  uEpic, uBass, uSubGrit, uSubTune, uSubDrop, uSubDecay, uPunch, uTail, uTailTime, uClip, kGlobal };      // the last ten: CabalEpic.h
+                  uEpic, uBass, uSubGrit, uSubTune, uSubDrop, uSubDecay, uPunch, uTail, uTailTime, uClip, uSwellWait, uSwellLevel, kGlobal };      // uEpic..uClip: CabalEpic.h; the swell: CabalSwell.h
 
     constexpr int sLayers = kNumParams;
     constexpr int sFilters = sLayers + kLayers * kLayerS;

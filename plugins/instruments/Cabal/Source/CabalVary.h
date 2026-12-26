@@ -28,6 +28,12 @@ namespace cnc::vary
         if (e == eWitness) d->slices.assign (s.st.slice[n].begin(), s.st.slice[n].begin() + std::max (0, std::min ((int) kSlices, s.st.nSlices[n]))); d->curve = s.st.layerCurve[n]; d->opEnv = s.st.opEnv[n]; d->drawn = s.st.drawn[n]; return d;
     }
 
+    inline std::shared_ptr<const LayerData> swellData (const Sound& s)                        // the recording before the hit, as syncLayers makes it
+    {
+        if (s.st.swellSound == 0 || s.lib == nullptr) return {}; const auto i = s.lib->find ({ s.st.swellSound, eWitness }); if (i == s.lib->end()) return {};
+        auto d = std::make_shared<LayerData>(); d->sound = i->second; return d;
+    }
+
     //========================================================================== what may be rolled, and how reach
     inline const char* const kGroupName[kLockGroups] = { "Engines", "Sounds", "Filters", "Envelopes", "LFOs and steps", "Matrix", "Ties", "Effects", "Players", "Gesture", "Macros", "Levels, pans, mix pad", "Flight" };
     inline int groupOf (int c)                                                                // LockGroup, or -1: never rolled (output level, tuning, MIDI, key zones, mute and solo, quality)
@@ -38,7 +44,8 @@ namespace cnc::vary
         if (c < sEnvs) return gFilters; if (c < sLfos) return gEnvelopes; if (c < sTies) return gModulators; if (c < sFx) return gTies; if (c < sGlobal) return gEffects;
         const int g = c - sGlobal; return g == uRouting ? gFilters : g == uSpread || g == uDrift || g == uAnalog ? gEngines : g >= uPadMode && g <= uPadFollowY ? gMixPad : g >= uChordOn && g <= uStutMix && g != uTempoOwn && g != uTempo && g != uStutKey && g != uKey && g != uMode ? gPlayers : -1;
     }
-    inline bool isFree (const State& st, int c) { const int g = groupOf (c); return g >= 0 && ! st.lockedGroup (g) && ! st.locked (c); }
+    // with a swell before the hit (CabalSwell.h) the layers' delays are what keeps the hit behind it
+    inline bool isFree (const State& st, int c) { const int g = groupOf (c); if (st.swellSound != 0 && c >= sLayers && c < sFilters && (c - sLayers) % kLayerS == sDelay) return false; return g >= 0 && ! st.lockedGroup (g) && ! st.locked (c); }
 
     struct Dice { std::uint32_t seed; float u (int a, int b = 0) const { return md::hash01 (seed, (std::uint32_t) a + 0x51edu, (std::uint32_t) b); } int i (int n, int a, int b = 0) const { return std::min (n - 1, (int) (u (a, b) * (float) n)); } bool p (float x, int a, int b = 0) const { return u (a, b) < x; } float f (float lo, float hi, int a, int b = 0) const { return lo + (hi - lo) * u (a, b); } };
     inline std::uint32_t seedOf (std::uint32_t a, int b, int c = 0) { return md::hash (a, (std::uint32_t) b + 1u, (std::uint32_t) c + 77u) | 1u; }
@@ -285,7 +292,8 @@ namespace cnc::vary
         {
             hand (s, u); d.setOffline (u.best); if (u.sr != rate || d.needsPrepare()) { d.prepare (u.sr); rate = u.sr; } h = s.host; d.setParams (h.data()); d.setOutput (u.mode, u.lfe); d.regenerate (u.seed); d.restart();
             double o[8]; for (int i = 0; i < 2 * kBlock; ++i) d.process (0, 0, o); d.service(); d.regenerate (u.seed); d.restart(); d.setParams (h.data());     // the first blocks tell how many unison voices are wanted
-            const int nc = u.mode == sk::OutMode::stereo ? 2 : u.mode == sk::OutMode::surround51 ? 6 : 8; out.sr = u.sr; out.gainDb = 0; out.ch.assign ((size_t) nc, {}); const long lat = d.getLatencySamples(), least = (long) std::lround (sc.length * u.sr), most = least + (long) (sc.tail * u.sr); for (auto& c : out.ch) c.reserve ((size_t) std::min (most, least + (long) u.sr));
+            const int nc = u.mode == sk::OutMode::stereo ? 2 : u.mode == sk::OutMode::surround51 ? 6 : 8; out.sr = u.sr; out.gainDb = 0; out.ch.assign ((size_t) nc, {}); const long lat = d.getLatencySamples(), held = (long) std::lround (sc.length * u.sr), most = held + (long) (sc.tail * u.sr);
+            const auto swell = swellData (s); const long least = swell != nullptr && swell->sound->sr > 0 ? std::max (held, std::min (most, (long) (((double) swell->sound->L.size() / swell->sound->sr + 0.5) * u.sr))) : held;      // a quiet start of a swell is not the end for (auto& c : out.ch) c.reserve ((size_t) std::min (most, least + (long) u.sr));
             size_t e = 0; double bpm = u.bpm, ppq = 0; bool playing = false; long quiet = 0; float peak = 0; const long hush = (long) (0.25 * u.sr);
             for (long i = 0; i < most + lat; ++i)
             {
@@ -313,6 +321,7 @@ namespace cnc::vary
         void hand (const Sound& s, const Setup& u)
         {
             State st = s.st; if (u.voices > 0) st.set (glob (uVoices), std::min ((float) u.voices, st.get (glob (uVoices)))); for (int l = 0; l < kLayers; ++l) { if (s.engine (l) == eCodex && s.geti (layerS (l, sOpt)) < SpiritCodex::kTables) SpiritCodex::buildTable (s.geti (layerS (l, sOpt))); if (s.used (l)) d.setLayer (l, layerData (s, l)); }
+            d.setSwell (swellData (s));
             d.setState (st);
         }
     };

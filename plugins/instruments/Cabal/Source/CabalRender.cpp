@@ -1,6 +1,7 @@
 // Cabal: the capture's readers, files, and the two threads that make sounds in the background (CabalRender.h).
 #include "CabalRender.h"
 #include "CabalMarks.h"
+#include "CabalSwell.h"
 #include "CabalProcessor.h"
 
 namespace cnc
@@ -132,6 +133,19 @@ namespace cnc
         struct Out { vary::Sound from, s; vary::Clip c; float want; bool known, ok = false; }; auto o = std::make_shared<Out>(); o->from = rollFrom; o->want = rollWant; o->known = rollKnown; const float by = reach; rolling = true; rollStop = flag();
         add ({ rollStop, [o, seed, by] (vary::Renderer& r) { if (! o->known) { vary::Clip c; if (r.render (o->from, vary::trial (o->from), vary::quick(), c)) { const auto v = vary::measure (c); o->want = v.moment > vary::kSilent ? v.moment : -20.0f; } else o->want = -20; } o->ok = vary::rollGood (r, o->from, seed, by, o->s, o->want, &o->c); },
             [this, o] { rolling = false; if (! o->ok) { p.tell ("Nothing usable came out of this roll. Try again, or lock less."); return; } rollWant = o->want; rollKnown = true; auto q = std::make_shared<Roll>(); q->sound = o->s; q->pic = pictureOf (o->c); q->clip = std::make_shared<vary::Clip> (std::move (o->c)); rolls.push_back (q); while (rolls.size() > 6) rolls.pop_front(); rollNow = (int) rolls.size() - 1; p.applySound (q->sound); rollLast = p.heard(); p.tell ("A new roll. Undo brings back what you had."); } }, true);
+    }
+    void Shop::makeSwell (float seconds)
+    {
+        if (swelling) return; swelling = true;
+        const auto s = std::make_shared<vary::Sound> (p.heard()); const auto was = text::write (s->st, false, s->host.data()); vary::Setup u; u.sr = 48000; u.bpm = p.tempo();
+        const auto o = std::make_shared<swell::Made>(); const auto flac = std::make_shared<Store::Block>(); const auto fl = flag();
+        add ({ fl, [s, o, flac, u, seconds] (vary::Renderer& r) { *o = swell::make (r, *s, seconds, u, Store::idOf); if (o->ok) *flac = Store::packed (*o->rec); },
+               [this, o, flac, fl, was]
+               {
+                   swelling = false; if (fl->load()) return; if (! o->ok) { p.tell (o->why); return; }
+                   const auto now = p.heard(); if (text::write (now.st, false, now.host.data()) != was) { p.tell ("The sound changed while the swell was being made. Make it again."); return; }
+                   p.applySwell (o->sound, o->rec, *flac); p.tell ("The swell is made: the hit now comes " + Str (o->hitAt, 2) + " s after the key. Undo takes it out.");
+               } }, true);
     }
     void Shop::useRoll (int i) { if (! juce::isPositiveAndBelow (i, (int) rolls.size())) return; rollNow = i; auto s = rolls[(size_t) i]->sound; const auto now = p.heard(); s.st.lockGroups = now.st.lockGroups; s.st.lockControl = now.st.lockControl; p.applySound (s); rollLast = {}; p.tell ("Roll " + Str (i + 1) + ". The next one starts from here."); }
 

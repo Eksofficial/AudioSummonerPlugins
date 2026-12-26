@@ -149,7 +149,7 @@ namespace cnc::text
         a ("fx", s, d, [] (auto& f, State& x) { for (auto& o : x.fxOrder) f (o); for (auto& o : x.fxSendAt) f (o); for (auto& o : x.fxReturnAt) f (o); f (x.fxSolo); f (x.fxBypass); });
         a ("stutter", s, d, [] (auto& f, State& x) { f (x.nStutter); x.nStutter = lim (x.nStutter, 0, kStutters); for (int i = 0; i < x.nStutter; ++i) { auto& b = x.stutter[(size_t) i]; f (b.lane); f (b.start); f (b.len); f (b.arg); } });
         many ("chord", s.customChord, d.customChord, row); a ("tuning", s, d, [] (auto& f, State& x) { f (x.tuned); f (x.tuningNotes); for (auto& t : x.tuning) f (t); });
-        many ("sound", s.sound, d.sound, [] (auto& f, std::uint64_t& h) { f.hash (h); }); many ("curve", s.layerCurve, d.layerCurve, curve);
+        many ("sound", s.sound, d.sound, [] (auto& f, std::uint64_t& h) { f.hash (h); }); a ("swell", s, d, [] (auto& f, State& x) { f.hash (x.swellSound); }); many ("curve", s.layerCurve, d.layerCurve, curve);
         for (std::size_t l = 0; l < kLayers; ++l)
         {
             const auto n = std::to_string (l); a ("zones" + n, s.nZones[l], d.nZones[l], [] (auto& f, int& x) { f (x); });

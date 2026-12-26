@@ -228,6 +228,12 @@ Not built any more: `retired/CabalFX/plugin.cmake` built the same source with `C
 - With Flight on and `Flight::input`, the Input travels the main path too (folded to two channels, after the gate like the still Input). Off, it is bit-identical and the latency is the same.
 - The last 30 s are always kept. A take is written to Documents/Cabal/Takes as a WAV and loaded like any other sound.
 
+## The swell before the hit and the clean bands (1.4.0)
+- **Swell** (MAIN, `CabalSwell.h`, played by `CabalSwellPlay.h`): the hit is rendered, reverbed, turned round and kept as a recording of its own (`State::swellSound`, saved with the project and preset); it takes no layer. Layer delays, the delays of envelopes and LFOs the matrix uses, the gesture, the sub boom and the letting go of a key (`g_swellwait`) all come later by its length, so a tap still plays the whole sound. `g_swell` is its level, set on making to about 6 LU under the hit. Making it again replaces it; Remove and Undo take it out.
+- Refused, with the reason, when the arpeggiator, hand-set steps or a flight are on, or the gesture loops.
+- Known limits: the swell is a recording, so it keeps its pitch on every key and does not follow later edits (make it again); it plays into the front pair in surround; a Roll leaves the layers' delays alone while there is a swell.
+- **Clean below / above** (every effect but EQ, `fx::BandSplit`): a fourth-order split; what is below or above goes round the effect. Off by default (20 Hz, 20 kHz), and then the sound is bit for bit as before. With "below 200 Hz" a 50 Hz sine reaches the effect 48 dB down (synthetic test).
+
 ## Behaviour to know
 - A written WAV of a flown sound has a cue point labelled "Hit" at the flight's nearest moment. Gesture renders last as long as the flight (or the gesture, if longer). "Flight" is a lockable part.
 - Matrix rows can move Random rate, spread, smooth and Steps rate, swing, smooth, depth, one tick late; `routable (c)` says which controls a row may target.

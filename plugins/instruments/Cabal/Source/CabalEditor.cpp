@@ -30,7 +30,7 @@ namespace cnc::ui
         void tick() override { const Col own = tabAccent (h, i); if (used() != was || own != worn) { was = used(); worn = own; repaint(); } }
         void paint (G& g) override
         {
-            const auto r = getLocalBounds().toFloat(); const bool o = h.page == i; if (o) chosen (g, r.reduced (0.5f), tabAccent (h, i), 14); ring (g, r, 12); const Str s = kPageName[i]; snug (s, fell (16), r.getWidth()); text (g, s, r.expanded (4, 0).translated (0, 0.5f), fell (16), o ? litInk (tabAccent (h, i)) : col (hot ? T().text : T().text2), Just::centred);
+            const auto r = getLocalBounds().toFloat(); const bool o = h.page == i; if (o) chosen (g, r.reduced (2, 0), tabAccent (h, i)); else if (hot) flatKey (g, r.reduced (0.5f, 1), true); if (key) ring (g, r, kBtn); const Str s = kPageName[i]; snug (s, fell (16), r.getWidth()); text (g, s, r.expanded (4, 0).translated (0, 0.5f), fell (16), o ? litInk (tabAccent (h, i)) : hot ? col (T().text) : quietInk(), Just::centred);
             if (was) { g.setColour (tabAccent (h, i)); g.fillEllipse (R (5, 5).withCentre ({ r.getRight() - 4, r.getY() + 3.5f })); }
         }
         void mouseUp (const juce::MouseEvent& e) override { if (getLocalBounds().contains (e.getPosition()) && ! e.mods.isPopupMenu()) go(); } void heldOver() override { go(); } bool keyPressed (const juce::KeyPress& k) override { if (! k.isKeyCode (juce::KeyPress::returnKey)) return false; go(); return true; }
@@ -43,18 +43,15 @@ namespace cnc::ui
         void tick() override { const Str n = name() + (h.p.presetIsEdited() ? "*" : ""); if (n != was) { was = n; repaint(); } }
         void paint (G& g) override
         {
-            const auto r = getLocalBounds().toFloat(); const bool day = &T() == &kLight;      // the family's preset bar: a solid block of the plugin's colour
-            const R body = r.reduced (1.5f).withTrimmedBottom (1.0f); const Col a = col (T().accent).darker (day ? 0.12f : 0.3f), ink = col (0xfdf6e6);
-            g.setColour (juce::Colours::black.withAlpha (day ? 0.20f : 0.45f)); g.fillRoundedRectangle (body.translated (0.3f, 2.0f), 8);
-            g.setGradientFill (juce::ColourGradient (a.brighter (0.16f), 0, body.getY(), a.darker (0.08f), 0, body.getBottom(), false)); g.fillRoundedRectangle (body, 8);
-            g.setColour (a.darker (0.35f)); g.drawRoundedRectangle (body, 8, 1.1f); g.setColour (juce::Colours::white.withAlpha (0.25f)); g.drawRoundedRectangle (body.reduced (1.4f), 7, 0.8f); ring (g, r, 8);
-            auto arrow = [&] (float x, float d) { juce::Path a; const float y = r.getCentreY(); a.startNewSubPath (x - 2.4f * d, y - 4.5f); a.lineTo (x + 2.4f * d, y); a.lineTo (x - 2.4f * d, y + 4.5f); g.setColour (col (0xfdf6e6)); g.strokePath (a, juce::PathStrokeType (1.7f)); };
+            const auto r = getLocalBounds().toFloat(); const R body = r.reduced (1.5f); const Col ink = col (T().text);
+            flatKey (g, body, hot); if (key) ring (g, r, kBtn);
+            auto arrow = [&] (float x, float d) { juce::Path a; const float y = r.getCentreY(); a.startNewSubPath (x - 2.4f * d, y - 4.5f); a.lineTo (x + 2.4f * d, y); a.lineTo (x - 2.4f * d, y + 4.5f); g.setColour (col (hot ? T().text : T().muted)); g.strokePath (a, juce::PathStrokeType (1.7f)); };
             arrow (17, -1); arrow (r.getRight() - 17, 1);
-            { juce::Path star; star.addStar ({ 41, r.getCentreY() }, 5, 4.0f, 9.0f); g.setColour (ink); g.fillPath (star); }
+            { juce::Path star; star.addStar ({ 41, r.getCentreY() }, 5, 4.0f, 9.0f); g.setColour (col (T().accent)); g.fillPath (star); }
             const int i = h.p.getPresetIndex(); text (g, name(), R (56, 3, r.getWidth() - 96, 17), named (name(), r.getWidth() - 96, 16.0f), ink, Just::centred);
             const int type = h.p.isComposed() ? -1 : h.p.presetType (i);
             Str sub = h.p.isComposed() ? "Composed, not saved" : h.p.isUserPreset (i) ? "Yours" : "Factory"; if (type >= 0 && type < juce::numElementsInArray (factory::kKind)) sub = Str (factory::kKind[type]) + ", " + sub.toLowerCase();
-            if (h.p.presetIsEdited()) sub << ", changed"; text (g, sub, R (56, 19, r.getWidth() - 96, 12), plex (10.5f), ink.withAlpha (0.82f), Just::centred);
+            if (h.p.presetIsEdited()) sub << ", changed"; text (g, sub, R (56, 19, r.getWidth() - 96, 12), plex (10.5f), col (T().muted), Just::centred);
         }
         void step (int d) { const int n = h.p.numPresets(); if (n > 0) { h.p.applyPreset (((h.p.getPresetIndex() + d) % n + n) % n); h.remake(); } }
         void mouseUp (const juce::MouseEvent& e) override
@@ -206,7 +203,7 @@ namespace cnc::ui
             text (g, CABAL_FX ? "Cabal FX" : "Cabal", R (53, 19, 165, 32), fell (33), col (T().text));
         }
         g.setColour (col (T().line)); g.fillRect (13, 53, kW - 26, 1);
-        if (seen (12, 58, 540, 32)) face (g, R (13, 59, 527, 29), Face::tray, 14.5f, col (T().tabClosed));
+        if (seen (12, 58, 540, 32)) flatKey (g, R (13, 59, 527, 29), false);
         text (g, "In Game", R (622, 60, 80, 27), fell (16), col (T().text), Just::centred);
         if (seen (850, 0, 420, 52))
         {
@@ -313,7 +310,7 @@ namespace cnc::ui
             auto& d = p.display (R (8, 98, 615, 212), [w] (G& g, R r) { const auto& b = w->bounce; if (b.working) { const float f = b.progress->load(); text (g, "Rendering, " + Str (juce::roundToInt (100 * f)) + " %", r.withTrimmedBottom (20), plex (12.5f), col (kDark.text2), Just::centred); const R q (r.getCentreX() - 120, r.getCentreY() + 10, 240, 4); g.setColour (col (kDark.line2)); g.fillRect (q); g.setColour (col (kDark.trace)); g.fillRect (q.withWidth (240 * f)); return; } if (b.files.empty()) { text (g, b.note.isNotEmpty() ? b.note : Str ("Nothing rendered yet"), r, plex (12.5f), col (kDark.muted), Just::centred); return; }
                 const int n = (int) b.files.size(); const float H = (r.getHeight() - 12) / (float) n; for (int i = 0; i < n; ++i) { const auto& f = b.files[(size_t) i]; const R q (r.getX() + 10, r.getY() + 6 + H * (float) i, r.getWidth() - 20, H - 3); const bool on = w->isPlaying (f.clip.get()); drawClip (g, q.reduced (0, n == 1 ? 16.0f : 1.0f), b.pics[(size_t) i], col (on ? kDark.trace : kDark.text2, n == 1 ? 0.9f : 0.45f), on ? w->playAt() : -1); text (g, f.name, q.withHeight (15), plex (11.5f, 1), col (kDark.text)); text (g, Str (f.clip->seconds(), 2) + " s", q.withHeight (15), plex (11.5f), col (kDark.text2), Just::centredRight); } });
             d.liveWhen = [w] { return w->bounce.working || w->playAt() > 0; }; d.mouse = [w] (const juce::MouseEvent& e, int k) { const int n = (int) w->bounce.files.size(); if (k != 2 || n == 0 || w->bounce.working) return; const auto& c = w->bounce.files[(size_t) juce::jlimit (0, n - 1, (int) ((e.position.y - 6) / (200.0f / (float) n)))].clip; if (w->isPlaying (c.get())) w->silence(); else w->play (c); }; d.tip = "Click to hear it, click again to stop.";
-            auto& go = p.button (R (8, 320, 180, 38), "", [w, &h] { if (w->bounce.working) w->stop (w->bounce); else w->render (order); h.remake(); }); go.on = [] { return true; }; go.icon = [w] (G& g, R r, Col k) { text (g, w->bounce.working ? "Stop" : "Render", r, plex (13.5f, 2), k, Just::centred); }; auto have = [w] { return ! w->bounce.working && ! w->bounce.files.empty(); };
+            auto& go = p.button (R (8, 320, 180, 38), "", [w, &h] { if (w->bounce.working) w->stop (w->bounce); else w->render (order); h.remake(); }); go.primary = true; go.icon = [w] (G& g, R r, Col k) { text (g, w->bounce.working ? "Stop" : "Render", r, plex (13.5f, 2), k, Just::centred); }; auto have = [w] { return ! w->bounce.working && ! w->bounce.files.empty(); };
             auto& tl = p.add<Tile> (R (196, 320, 262, 38), Str ("Drag it out"), [w, &h] { Str why; const auto f = writeFiles (w->bounce.files, w->format.place(), w->format, nullptr, why); h.status = why; return f; }); tl.ready = have; tl.live = [w] { const size_t n = w->bounce.files.size(); return n > 1 ? "Drag " + Str ((int) n) + " files out" : Str ("Drag it out"); };
             auto& sv = p.button (R (466, 320, 157, 38), "Save to the folder", [w, &h] { auto* hp = &h; const auto to = w->format.place(); juce::Component::SafePointer<juce::Component> root (h.root); w->saveFiles (w->bounce.files, to, w->format, [hp, root, to] (juce::StringArray f, Str why) { if (root != nullptr) hp->status = f.isEmpty() ? why : Str (f.size()) + (f.size() == 1 ? " file is in " : " files are in ") + to.getFullPathName() + "."; }); }); sv.enabled = have;
             static const char* const ft[3] = { "WAV", "AIFF", "FLAC" }; static const char* const rt[4] = { "44.1", "48", "88.2", "96" }; const Str line = Str (ft[w->format.type]) + ", " + rt[w->format.rate] + " kHz, " + Str (w->format.depth()) + " bit, " + (w->format.channels == 0 ? "mono" : w->format.channels == 1 ? "stereo" : "7.1") + ". Change it under File."; p.note (R (12, 368, 600, 20), "", m, 11.5f).live = [w, line] { return ! w->bounce.working && ! w->bounce.files.empty() && w->bounce.note.isNotEmpty() ? w->bounce.note : line; };

@@ -259,7 +259,7 @@ namespace cnc
         Schedule sch; std::uint32_t schSeen = 0;
 
         // ---- the note
-        bool active = false, held = false, relPending = false, ghost = false, starting = false;
+        bool active = false, held = false, relPending = false, ghost = false, starting = false; int swell = 0, letGo = -1;
         int note = 60, ch = 1, phase = 0; float vel = 1; std::uint8_t mask = 255; std::uint32_t seed = 1; std::uint64_t born = 0; int lit = 0;
         float glide = 0, glideStep = 0, press = 0, bendNow = 0, side = 0;
         float fadeG = 1, tailG = 1; int fadeLen = 0, fadeAt = 0;
@@ -289,7 +289,7 @@ namespace cnc
 
         void start (Shared& s, int n, int channel, float velocity, std::uint8_t layers, std::uint32_t sd, int at, float glideFrom, float glideSeconds, float sideways)
         {
-            active = held = starting = true; relPending = ghost = false; note = n; ch = channel; vel = velocity; mask = layers; seed = sd; phase = at; press = 0; side = sideways;
+            active = held = starting = true; relPending = ghost = false; letGo = -1; swell = (int) std::lround (s.st->get (glob (uSwellWait)) * s.sr / kBlock); note = n; ch = channel; vel = velocity; mask = layers; seed = sd; phase = at; press = 0; side = sideways;
             for (auto& q : anaSat) q.reset(); for (auto& g : anaGainWas) g = 0; anaSd = sd; anaNew = true;
             fadeG = tailG = 1; fadeLen = fadeAt = 0; level = 0; padBlocks = 0; newW = 1; bendNow = bendTarget (s);
             glide = 0; glideStep = 0; if (glideSeconds > 0.0005f && glideFrom >= 0) { glide = glideFrom - (float) n; glideStep = std::fabs (glide) * kBlock / (glideSeconds * (float) s.sr); }
@@ -329,7 +329,8 @@ namespace cnc
             if (glideSeconds > 0.0005f) { glide = from - (float) n; glideSec = glideSeconds; glideStep = -1; }
         }
         float glideSec = 0;
-        void release() { if (held) { held = false; relPending = true; } }
+        // after a swell everything is that much later, the letting go of the key too: a short tap still reaches the hit (a gesture's length already has it)
+        void release() { if (! held) return; if (swell > 0 && gest < 0) { if (letGo < 0) letGo = swell; return; } held = false; relPending = true; }
         void steal (double sr, double seconds = 0.005) { if (! ghost) { ghost = true; held = false; fadeLen = std::max (1, (int) std::ceil (seconds * sr / kBlock)); fadeAt = 0; } }
 
         float bendTarget (const Shared& s) const { return s.bend[ch] + s.masterBend[ch]; }
@@ -441,6 +442,7 @@ namespace cnc
                     y.amp.set (e); y.amp.start (vel, false);
                 }
             }
+            if (letGo >= 0 && letGo-- == 0) { held = false; relPending = true; }
             if (relPending) { relPending = false; mod.release(); for (auto& y : layer) if (y.on) { y.amp.release(); for (int u = 0; u < y.nUni; ++u) y.sp[u]->release(); } }
 
             // ---- glide and bend

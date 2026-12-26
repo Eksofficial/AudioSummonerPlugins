@@ -17,6 +17,7 @@
 #include "CabalFx.h"
 #include "CabalWeight.h"
 #include "CabalEpic.h"
+#include "CabalSwellPlay.h"
 #include "SkSpatial.h"
 #if CABAL_FX
  #include "CabalInput.h"
@@ -139,6 +140,12 @@ namespace cnc
             if (auto* old = box->next[(size_t) l].exchange (h, std::memory_order_acq_rel)) old->users.store (0);        // the audio thread never saw it
             service();
         }
+        void setSwell (std::shared_ptr<const LayerData> d)          // the recording before the hit, as `sound`; null = none
+        {
+            box->held.emplace_back(); auto* h = &box->held.back(); h->data = std::move (d);
+            if (auto* old = box->swell.exchange (h, std::memory_order_acq_rel)) old->users.store (0);
+            service();
+        }
         // adds engine objects and filters the sound needs, frees what is no longer played. Cheap when there is nothing to do.
         void service()
         {
@@ -168,7 +175,7 @@ namespace cnc
         static constexpr bool kRestartsInPlace = true;              // tells the kit to use restart() and keep no second engine
         void restart()                                              // back to the state after prepare() and regenerate(), nothing allocated
         {
-            take(); killAll(); s.clear(); s.anaSeed = seed; for (auto& v : voices) v.anaT = 0; s.mod.restart(); players.reset(); gestures.reset(); fx.seed (seed); fx.reset(); fx.allNotesOff(); weight.reset(); epic.reset(); stutter.reset(); spatial.reset(); limiter.reset();
+            take(); killAll(); s.clear(); s.anaSeed = seed; for (auto& v : voices) v.anaT = 0; s.mod.restart(); players.reset(); gestures.reset(); fx.seed (seed); fx.reset(); fx.allNotesOff(); weight.reset(); epic.reset(); swellPlay.reset(); stutter.reset(); spatial.reset(); limiter.reset();
             for (auto& o : outFifo) o.fill (0.0); for (auto& f : lfeZ) f = 0; for (auto& l : place) l = Place {}; flights.reset(); for (auto& l : fpan) l = FPan {};
 #if CABAL_FX
             input.reset(); inPan = FPan {}; for (auto& d : dry) d.fill (0); dryAt = 0; mixNow = mixTo = hostNow[(size_t) pInMix] * 0.01;
@@ -295,13 +302,13 @@ namespace cnc
         struct Packet { State st; Schedule sch; FlightPlan fly; };
         struct Box                                                  // what the two threads hand over
         {
-            fgd::TripleBuffer<Packet> state; Schedule sched; std::list<Held> held; std::array<std::atomic<Held*>, kLayers> next {};
+            fgd::TripleBuffer<Packet> state; Schedule sched; std::list<Held> held; std::array<std::atomic<Held*>, kLayers> next {}; std::atomic<Held*> swell { nullptr };
             std::array<std::atomic<int>, kLayers> unison {}; std::atomic<bool> surround { false };
         };
         std::unique_ptr<Box> box; State wanted;
         bool prepared = false, offline = false, offlineWanted = false; int over = 2; double sr = 48000;
         Shared s; std::vector<Voice> voices; std::vector<TieState> ties; std::vector<float> fmMem;
-        Players players; FlightRun flights; Effects fx; Weight weight; Epic epic; Stutter stutter; sk::Spatial spatial; sk::Limiter limiter;
+        Players players; FlightRun flights; Effects fx; Weight weight; Epic epic; SwellPlay swellPlay; Held* swellHeld = nullptr; Stutter stutter; sk::Spatial spatial; sk::Limiter limiter;
         std::array<float, (size_t) kNumParams> hostNow {}, hostBlock {}, hostMod {};
         std::array<std::array<double, 8>, kBlock> outFifo {};
         struct Ev { int type, ch, d1, d2, at; }; enum { kEvents = 512 }; std::array<Ev, kEvents> ev {}; int nEv = 0; bool flooded = false;
@@ -330,6 +337,7 @@ namespace cnc
         {
             box->state.take(); s.st = &box->state.frontSlot().st; s.sch = &box->state.frontSlot().sch;
             for (int l = 0; l < kLayers; ++l) if (auto* h = box->next[(size_t) l].exchange (nullptr, std::memory_order_acq_rel)) { if (auto* old = s.layer[(size_t) l]) old->users.fetch_sub (1, std::memory_order_release); s.layer[(size_t) l] = h; }
+            if (auto* h = box->swell.exchange (nullptr, std::memory_order_acq_rel)) { if (swellHeld) swellHeld->users.fetch_sub (1, std::memory_order_release); swellHeld = h; swellPlay.reset(); }
         }
         int newestVoices (const Voice** list, int cap) const
         {
@@ -393,7 +401,7 @@ namespace cnc
             {
                 case 1: noteOn (e, ch); break;
                 case 2: noteOff (e.note, ch); break;
-                case 3: nHeld = 0; fx.allNotesOff(); for (auto& v : voices) if (v.active) v.release(); break;
+                case 3: nHeld = 0; fx.allNotesOff(); swellPlay.reset(); for (auto& v : voices) if (v.active) v.release(); break;
                 case 4: if (e.note == 1) s.mod.wheel = s.modMid.wheel = e.velocity; else if (e.note == 74) s.mod.slide[ch - 1] = s.modMid.slide[ch - 1] = e.velocity; break;
                 case 5: bendRaw[ch] = std::max (-1.0f, std::min (1.0f, e.velocity)); mpeSetup(); break;
                 case 6: s.mod.press[ch - 1] = s.modMid.press[ch - 1] = e.velocity; break;
@@ -485,7 +493,7 @@ namespace cnc
         void block()
         {
             const auto t0 = std::chrono::steady_clock::now();
-            take(); const State& st = *s.st; if (const int c = gestures.takeClear()) { if (c == 1) { killAll(); s.clear(); stutter.reset(); } else { fx.seed (seed); fx.reset(); } }      // the output is shut: in two blocks, to spread the load
+            take(); const State& st = *s.st; if (const int c = gestures.takeClear()) { if (c == 1) { killAll(); s.clear(); stutter.reset(); swellPlay.reset(); } else { fx.seed (seed); fx.reset(); } }      // the output is shut: in two blocks, to spread the load
             hostBlock = hostNow; s.host = hostBlock.data(); relieve (st);
             const bool flying = st.flight.on && st.flight.n > 0; s.surround = ! spatial.stereo() || flying;       // a flight places each layer by itself, in stereo too
             flights.begin (flying ? &st.flight : nullptr, box->state.frontSlot().fly, seed); if (! flying) for (auto& l : fpan) l.fresh = true;
@@ -541,7 +549,7 @@ namespace cnc
                 for (int at = 0; at < kBlock; ++at)
                 {
                     const bool event = e < ng && ge[e].o.offset <= at; if (! event && ! (due >> at & 1)) continue;
-                    evAt = at; while (e < ng && ge[e].o.offset <= at) { const auto& g = ge[e++]; if (g.o.type == 1 || g.o.type == 2) fx.note (g.o.note, g.o.type == 1); evSlot = g.slot; evCut = g.cut; evAgain = g.again; if (flying && g.o.type == 1 && ! g.again && (g.played || st.flight.keys)) flights.start (at); if (g.o.type == 1 && ! g.again) epic.hit (at, g.o.note, g.o.velocity); handle (g.o); }
+                    evAt = at; while (e < ng && ge[e].o.offset <= at) { const auto& g = ge[e++]; if (g.o.type == 1 || g.o.type == 2) fx.note (g.o.note, g.o.type == 1); evSlot = g.slot; evCut = g.cut; evAgain = g.again; if (flying && g.o.type == 1 && ! g.again && (g.played || st.flight.keys)) flights.start (at); if (g.o.type == 1 && ! g.again) epic.hit (at, g.o.note, g.o.velocity, std::lround (st.get (glob (uSwellWait)) * sr)); if (g.o.type == 1 && ! g.again && st.get (glob (uSwellWait)) > 0) swellPlay.hit (at, g.o.velocity); handle (g.o); }
                     if (event) due = starts(); for (auto& v : voices) if (v.active && v.phase == at) v.render (s);
                 }
             for (auto& v : voices) if (v.active) for (const auto& y : v.layer) insidePeak = std::max (insidePeak, y.level);
@@ -570,6 +578,7 @@ namespace cnc
             if (s.newest >= 0 && voices[(size_t) s.newest].active) { const auto& m = voices[(size_t) s.newest].mod; for (int c = pFx; c < pEnvs; ++c) if (m.moved (c)) hostMod[(size_t) c] = m.value (c); if (m.moved (pMain)) hostMod[(size_t) pMain] = m.value (pMain); }
             const float* kl[8]; const float* kr[8]; for (int l = 0; l < kLayers; ++l) { kl[l] = s.key[l].any ? s.key[l].l + kBlock : nullptr; kr[l] = s.key[l].any ? s.key[l].r + kBlock : nullptr; }
             fx.process (ch, nch, kl, kr, st, hostMod.data(), bpm, ppq, kBlock);
+            swellPlay.process (ch, swellHeld != nullptr && swellHeld->data != nullptr ? swellHeld->data->sound.get() : nullptr, std::pow (10.0f, st.get (glob (uSwellLevel)) * 0.05f), sr, kBlock);
             { const float on = flying ? 0.0f : 0.01f; weight.process (ch, nch, st.get (glob (uWeight)) * on, st.get (glob (uRoom)) * on, st.get (glob (uWidth)) * on, kBlock); }      // the layers as one sound (CabalWeight.h); a flight places and levels the layers itself, and a compressor would flatten its distance
 
             // ---- the big stage (CabalEpic.h): sub, punch and tail here, the clipper at the limiter. A macro can move any of them

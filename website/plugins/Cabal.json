@@ -56,6 +56,7 @@
     "The dark screen shows the eight layers over time, with the sound of **everything** behind them. Drag a shape to move when it starts, or its right end to change how long it lasts. **HIT** is the moment to line up with a picture: drag its flag to move it and what follows. Show the grid in seconds or in frames at 30 or 60 a second.",
     "Under the screen, a tile per layer has its animated toy, its role, level, mute and solo. Click a tile and its main dials, engine presets and modulators stand below. **Epic** and **Bass** are the two big dials; their sliders set scale, tail, width, sub drop, grit, length, clip, punch and tune.",
     "**Compose** makes a new sound from what it does (slam, break, whoosh and more), what it is made of and how big it is. **Again** gives another of the same kind.",
+    "**Swell** makes a rise out of the sound's own hit, 0.5 to 3 seconds long: the hit is reverbed and turned round, and everything else comes later by the same length. It keeps its pitch on every key, so make it again after changing the sound. **Remove the swell**, or Undo, takes it out.",
     "**Takes** are eight variations of the whole event. The star keeps one, the arrow rolls it again, and you can drag it out. **Deliver** names the files, writes them as WAV, AIFF or FLAC in mono, stereo or 7.1, and can write a Wwise import list, an FMOD list and a hit marker.",
     "**Light** and **Dark** are at the foot of the page. **Taller** gives the screen more room."
    ],
@@ -402,7 +403,8 @@
   {
    "title": "Effects (CRYPT)",
    "paras": [
-    "Ten effects sit in three lanes: **Main**, **Send A** and **Send B**. In the chain picture at the top, click a box to open it, click its lamp to switch it on or off, click its right end to hear it alone, and drag a box to reorder it or move it to another lane. **Bypass all** turns the whole chain off. Sends and returns, and the final **Mix** and **Output**, are at the top right."
+    "Ten effects sit in three lanes: **Main**, **Send A** and **Send B**. In the chain picture at the top, click a box to open it, click its lamp to switch it on or off, click its right end to hear it alone, and drag a box to reorder it or move it to another lane. **Bypass all** turns the whole chain off. Sends and returns, and the final **Mix** and **Output**, are at the top right.",
+    "**Clean below** and **Clean above**, at the top corners of every effect but EQ, keep the lows or the highs out of that effect: they go round it untouched, so a Drive can tear the mids while the sub stays whole. Drag to set them; at their ends they are off."
    ],
    "table": {
     "cols": [

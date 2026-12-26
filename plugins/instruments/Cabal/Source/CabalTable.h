@@ -145,7 +145,7 @@ namespace cnc
                 c (i + "pre", N + "Before", -24, 24, 0, "dB", 1); c (i + "post", N + "After", -24, 24, 0, "dB", 1); c (i + "own", N + "Own", 0, 100, 100, "%"); c (i + "width", N + "Width", 0, 100, 100, "%");
                 o (i + "pick", N + "Picked up", pick, 1); o (i + "notes", N + "Notes", tieNotes, 0); c (i + "lowcut", N + "Low cut", 20, 2000, 20, "Hz", 0, 150); c (i + "delay", N + "Delay", 0, 50, 0, "ms", 1); o (i + "stereo", N + "Stereo", stereo, 0); b (i + "mute", N + "Mute", false);
             }
-            for (int f = 0; f < kFx; ++f) { const auto i = "fxs" + n (f + 1) + "_"; o (i + "lane", "Effect " + n (f + 1) + " lane", lane, 0); for (int k = 0; k < 3; ++k) c (i + "abc"[k], "Effect " + n (f + 1) + " option " + n (k + 1), 0, 32, 0); }
+            for (int f = 0; f < kFx; ++f) { const auto i = "fxs" + n (f + 1) + "_"; o (i + "lane", "Effect " + n (f + 1) + " lane", lane, 0); for (int k = 0; k < 3; ++k) c (i + "abc"[k], "Effect " + n (f + 1) + " option " + n (k + 1), 0, 32, 0); c (i + "low", "Effect " + n (f + 1) + " clean below", 20, 1000, 20, "Hz", 0, 150); c (i + "high", "Effect " + n (f + 1) + " clean above", 1000, 20000, 20000, "Hz", 0, 5000); }
             for (int k = 1; k <= 8; ++k) o ("eqs_type" + n (k), "EQ " + n (k) + " type", eqType, k == 1 ? 0 : k == 2 ? 1 : k == 7 ? 4 : k == 8 ? 5 : 2);
             for (int k = 1; k <= 8; ++k) o ("eqs_chan" + n (k), "EQ " + n (k) + " channel", eqChan, 0);
             // globals, in the order of enum Global
@@ -161,6 +161,8 @@ namespace cnc
             c ("g_epic", "Epic", 0, 100, 0, "%"); c ("g_bass", "Bass", 0, 100, 0, "%");      // the big stage (CabalEpic.h): Epic is how much Tail and Clip, Bass how much Sub and Punch
             c ("g_subgrit", "Grit", 0, 100, 30, "%"); c ("g_subtune", "Sub tune", 25, 90, 45, "Hz", 1, 45); c ("g_subdrop", "Drop", 0, 36, 18, "st", 1); c ("g_subdecay", "Length", 0.1f, 8, 1.4f, "s", 2, 1.4f);
             c ("g_punch", "Punch", 0, 100, 60, "%"); c ("g_tail", "Tail", 0, 100, 60, "%"); c ("g_tailtime", "Scale", 0.5f, 12, 4, "s", 2, 3.5f); c ("g_clip", "Clip", 0, 100, 40, "%");
+            c ("g_swellwait", "Swell before the hit", 0, 10, 0, "s", 3, 1);      // CabalSwell.h: the boom and the letting go of a key come this much later
+            c ("g_swell", "Swell level", -48, 18, 0, "dB", 1);
 #if CABAL_FX
             c ("ins_note", "Trigger note", 0, 127, 60); b ("ins_pitch", "Trigger at the pitch heard", false); c ("ins_vel", "Trigger velocity", 0, 100, 70, "%");
             c ("ins_az", "Input Angle", -180, 180, 0, "deg"); c ("ins_dist", "Input Distance", 1, 8, 2, "m", 1); c ("ins_wide", "Input Place width", 0, 180, 60, "deg"); c ("ins_lfe", "Input To LFE", -60, 6, -60, "dB", 1);

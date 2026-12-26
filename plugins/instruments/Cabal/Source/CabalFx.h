@@ -72,7 +72,7 @@ namespace cnc
         bool running (int f) const { return slot[f].live && ! slot[f].asleep; }                // for tests and the load display
 
     private:
-        struct Slot { bool live = false, asleep = true, wake = true, want = false, setup = false; float g = 0, dir = 0, inG = 1, thru = 1, thruTo = 1, level = 0, pkIn = 0, pkOut = 0; int sig = -1, quiet = 0; fx::Glide dry, wet; };
+        struct Slot { bool live = false, asleep = true, wake = true, want = false, setup = false; float g = 0, dir = 0, inG = 1, thru = 1, thruTo = 1, level = 0, pkIn = 0, pkOut = 0; int sig = -1, quiet = 0; fx::Glide dry, wet; bool split = false; float low = 20, high = 20000; };
         struct Send { float g = 0, dir = 0; int at = 10, back = 10; bool any = false, fed = false; int ring = 0; fx::Glide in, ret; };
         struct Bed { std::vector<float> b; int p = 0; float run (float x) { const float z = b[(size_t) p], v = fx::tiny (x - 0.55f * z); b[(size_t) p] = v; if (++p >= (int) b.size()) p = 0; return z + 0.55f * v; } };
 
@@ -110,13 +110,14 @@ namespace cnc
             }
 
             int busy[3] = {}; for (int f = 0; f < kFx; ++f) if (on[(size_t) f] || slot[f].g > 0) ++busy[lane[f]];
-            int sigs[kFx], staying[3] = {}; bool stays[kFx]; for (int f = 0; f < kFx; ++f) { sigs[f] = on[(size_t) f] || slot[f].live ? mod[f]->hard (c) : 0; stays[f] = on[(size_t) f] && ! moved[(size_t) f] && (! slot[f].live || sigs[f] == slot[f].sig); if (stays[f]) ++staying[lane[f]]; }
+            int sigs[kFx], staying[3] = {}; bool stays[kFx]; for (int f = 0; f < kFx; ++f) { sigs[f] = on[(size_t) f] || slot[f].live ? mod[f]->hard (c) * 4 + splitSig (c, f) : 0; stays[f] = on[(size_t) f] && ! moved[(size_t) f] && (! slot[f].live || sigs[f] == slot[f].sig); if (stays[f]) ++staying[lane[f]]; }
             for (int f = 0; f < kFx; ++f)
             {
                 Slot& q = slot[f]; fx::Module& m = *mod[f]; c.send = lane[f] != 0; const int sig = sigs[f];
-                if (on[(size_t) f] && ! q.live) { m.reset(); m.apply (c); q = Slot(); q.live = true; q.sig = sig; q.thru = c.send ? 0.0f : 1.0f; if (c.send) for (int j = 0; j < kFx; ++j) if (j != f && lane[j] == lane[f] && slot[j].live && slot[j].g > 0) q.thru = 1; if (! first) q.inG = 0; }
+                if (on[(size_t) f] && ! q.live) { m.reset(); m.apply (c); q = Slot(); takeSplit (q, f, c); q.live = true; q.sig = sig; q.thru = c.send ? 0.0f : 1.0f; if (c.send) for (int j = 0; j < kFx; ++j) if (j != f && lane[j] == lane[f] && slot[j].live && slot[j].g > 0) q.thru = 1; if (! first) q.inG = 0; }
                 if (! q.live) { q.level = 0; continue; }
-                const bool swap = sig != q.sig; if (swap && q.g <= 0) { m.apply (c); q.sig = sig; q.asleep = q.wake = true; q.inG = 0; }
+                const bool swap = sig != q.sig; if (swap && q.g <= 0) { m.apply (c); takeSplit (q, f, c); q.sig = sig; q.asleep = q.wake = true; q.inG = 0; }
+                if (q.split && splitSig (c, f) == (q.sig & 3)) { q.low += (c.raw (fxS (f, vLow)) - q.low) * k10; q.high += (c.raw (fxS (f, vHigh)) - q.high) * k10; split[f].set (sr, q.low, q.high); split[f].flush(); }
                 q.want = on[(size_t) f] && ! moved[(size_t) f] && sig == q.sig;
                 if (! on[(size_t) f] && q.g <= 0) { q.live = false; q.level = 0; continue; }
                 if (first && q.want) q.g = 1;
@@ -139,10 +140,31 @@ namespace cnc
             q.dry.aim (d, k10, snap || ! q.setup); q.wet.aim (w, k10, snap || ! q.setup); q.setup = true;
         }
 
-        // one effect on a stretch inside one grid step
+        static int splitSig (const fx::Ctx& c, int f) { return f == xEq ? 0 : (c.raw (fxS (f, vLow)) > 20.5f ? 1 : 0) + (c.raw (fxS (f, vHigh)) < 19999.0f ? 2 : 0); }
+        void takeSplit (Slot& q, int f, const fx::Ctx& c) { q.split = splitSig (c, f) != 0; split[f].clear(); if (q.split) { q.low = c.raw (fxS (f, vLow)); q.high = c.raw (fxS (f, vHigh)); split[f].set (sr, q.low, q.high); } }
+
+        // one effect on a stretch inside one grid step; with a band split it gets the middle only, and the rest goes past it
         void one (int f, const fx::Ctx& base, float* const* x, int nc, int n)
         {
             Slot& q = slot[f]; if (! q.live) return;
+            if (! q.split) { wholly (f, base, x, nc, n); return; }
+            const bool send = lane[f] != 0, skipLfe = ! mod[f]->lfe(); float all[8][kBlock], clean[8][kBlock];
+            for (int k = 0; k < nc; ++k) { std::copy (x[k], x[k] + n, all[k]); if (! (k == 3 && skipLfe)) split[f].run (k, x[k], clean[k], n); }
+            float mid[8][kBlock]; for (int k = 0; k < nc; ++k) std::copy (x[k], x[k] + n, mid[k]);
+            const float g0 = q.g, dir = q.dir, thru0 = q.thru, to = q.thruTo;
+            wholly (f, base, x, nc, n);
+            // The clean bands come back with the effect's own fade (a send is all wet: there they are left out, the dry sound is already in Main).
+            // Where the effect is faded out, the sound goes past it as it came.
+            float g = g0, thru = thru0;
+            for (int i = 0; i < n; ++i)
+            {
+                g = std::clamp (g + dir, 0.0f, 1.0f); thru = to > thru ? std::min (to, thru + step) : std::max (to, thru - step);
+                for (int k = 0; k < nc; ++k) if (! (k == 3 && skipLfe)) x[k][i] += (send ? 0.0f : g * clean[k][i]) + (1.0f - g) * thru * (all[k][i] - mid[k][i]);
+            }
+        }
+        void wholly (int f, const fx::Ctx& base, float* const* x, int nc, int n)
+        {
+            Slot& q = slot[f];
             fx::Module& m = *mod[f]; fx::Ctx c = base; c.send = lane[f] != 0; const bool skipLfe = ! m.lfe(); float dry[8][kBlock]; int from = 0;
             if (q.asleep)
             {
@@ -204,6 +226,6 @@ namespace cnc
 
         fx::Drive drive; fx::Chorus chorus; fx::Transient trans; fx::Eq eq; fx::Comp comp; fx::Tape tape; fx::Delay delay; fx::Grain grain; fx::After after; fx::Reverb reverb;
         std::array<fx::Module*, kFx> mod {}; Slot slot[kFx]; Send send[2]; Bed bed[2][4]; std::uint8_t order[kFx] = {}, lane[kFx] = {};
-        std::array<bool, 128> keys {}, hit {}; fx::Glide mix, out; double sr = 48000, lastPpq = -1e9; float k10 = 0.1f, step = 0.001f, kFall = 0.99f; int pos = 0, chans = 0; bool first = true, moving = false; std::uint32_t seedV = 1;
+        std::array<bool, 128> keys {}, hit {}; fx::Glide mix, out; fx::BandSplit split[kFx]; double sr = 48000, lastPpq = -1e9; float k10 = 0.1f, step = 0.001f, kFall = 0.99f; int pos = 0, chans = 0; bool first = true, moving = false; std::uint32_t seedV = 1;
     };
 }

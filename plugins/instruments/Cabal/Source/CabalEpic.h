@@ -9,6 +9,7 @@
 // The Bass dial is how much Sub there is, and scales Punch; the Epic dial scales Tail and Clip.
 // All amounts at 0 is bit-identical to no stage. Sub, Punch, Clip and Tail work in surround on the front pair.
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -37,15 +38,23 @@ namespace cnc
         {
             std::fill (mem.begin(), mem.end(), 0.0f); for (auto& p : at) p = 0; for (auto& p : aat) p = 0; for (auto& z : lp) z = 0;
             rumble = 0; lo[0] = lo[1] = lo2[0] = lo2[1] = 0; fast = slow = duck = 0; punch = tail = subNow = 0; clipNow = 0;
-            phase = 0; env = target = 0; age = 0; pending = -1; ringing = 0; first = true;
+            phase = 0; env = target = 0; age = 0; pending = -1; later = {}; ringing = 0; first = true;
         }
 
         // a note starts at this sample of the block that process() makes next. Several at once: the lowest is heard
-        void hit (int sample, int note, float velocity) { if (pending < 0 || note < pendNote) { pending = sample; pendNote = note; pendVel = velocity; } }
+        // wait: samples from the key to the boom (a swell before the hit). Eight keys can be waiting; of keys together the lowest booms
+        void hit (int sample, int note, float velocity, long wait = 0)
+        {
+            if (wait <= 0) { if (pending < 0 || note < pendNote) { pending = sample; pendNote = note; pendVel = velocity; } return; }
+            const long at_ = wait + sample; Later* free = nullptr;
+            for (auto& w : later) { if (w.left == at_) { if (note < w.note) { w.note = note; w.vel = velocity; } return; } if (free == nullptr && w.left < 0) free = &w; }
+            if (free != nullptr) *free = { at_, note, velocity };
+        }
 
         void process (float* const ch[8], const Set& s, int n)
         {
             if (first) { punch = s.punch; tail = s.tail; clipNow = s.clip; subNow = s.sub; first = false; }
+            for (auto& w : later) if (w.left >= 0) { if (w.left < n) { hit ((int) w.left, w.note, w.vel); w.left = -1; } else w.left -= n; }
             const bool subWants = (s.sub > 0 || subNow > 1e-4f) && (pending >= 0 || env > 0 || target > 0);
             const bool punchOn = s.punch > 0 || punch > 1e-4f, tailOn = s.tail > 0 || tail > 1e-4f;
             if (! tailOn && ringing > 0) { std::fill (mem.begin(), mem.end(), 0.0f); for (auto& z : lp) z = 0; ringing = 0; tail = 0; }
@@ -127,7 +136,7 @@ namespace cnc
         double sr = 48000, phase = 0; long age = 0;
         std::vector<float> mem; int len[kLines] {}, start[kLines] {}, at[kLines] {}, alen[kDiff] {}, astart[kDiff] {}, aat[kDiff] {};
         float subNow = 0, lp[kLines] {}, rumble = 0, lo[2] {}, lo2[2] {}, fast = 0, slow = 0, duck = 0, punch = 0, tail = 0, clipNow = 0;
-        float env = 0, target = 0, hz = 45, pendVel = 0; int pending = -1, pendNote = 0, ringing = 0;
+        float env = 0, target = 0, hz = 45, pendVel = 0; int pending = -1, pendNote = 0, ringing = 0; struct Later { long left = -1; int note = 0; float vel = 0; }; std::array<Later, 8> later {};
         float glide = 0, damp = 0, hp = 0, low = 0, fastUp = 0, fastDown = 0, slowUp = 0, slowDown = 0, duckUp = 0, duckDown = 0, attack = 0;
         bool first = true;
     };
