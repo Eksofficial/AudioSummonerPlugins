@@ -112,7 +112,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.8.0 |
+| | | Cabal | 1.9.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -197,6 +197,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - What is struck is chosen from pictures in groups. The source's dials take the names and units they have on it (an FM's Ratio, a noise's Cutoff in Hz).
 - A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
 - The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
+
+### Cabal 1.9.0 (2026-12-26): a Geiger counter, a plant, and a wide morphing filter
+- Geiger, a twelfth engine: synthesised clicks at random times from the layer's seed, with Closeness (up to 100 times the rate), bursts, tube pitch and ring, hiss, speaker, coil whine and width; Classic, Scintillator or Alarm; ten presets, a toy and an Inside view.
+- Plant, a modulation source: four related, slowly wandering signals with sudden reactions, with Rate, Sense, Smooth, Seed and a Touch button (a tab beside Layers). It imitates biofeedback modules and reads no hardware.
+- A filter type, Wide morph: Morph goes low-pass, band-pass, high-pass, notch, and Spread parts the cutoff of left and right by up to an octave each way. Both can be modulated. Older sounds are unchanged.
 
 ### Cabal 1.8.0 (2026-12-26): heat and ignite
 - Epic's arc burns from red to gold and Bass's from deep blue to ice, with sparks while they move or the sound plays.

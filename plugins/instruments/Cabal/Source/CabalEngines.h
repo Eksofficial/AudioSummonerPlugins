@@ -13,6 +13,7 @@
 #include "SpiritIdol.h"
 #include "SpiritWitness.h"
 #include "SpiritLegion.h"
+#include "SpiritGeiger.h"
 
 namespace cnc
 {
@@ -31,6 +32,7 @@ namespace cnc
             case eIdol:    return std::make_unique<SpiritIdol>();
             case eWitness: return std::make_unique<SpiritWitness>();
             case eLegion: return std::make_unique<SpiritLegion>();
+            case eGeiger:  return std::make_unique<SpiritGeiger>();
             default:       return nullptr;
         }
     }

@@ -163,7 +163,7 @@ namespace cnc
                 Filters::Set set[2]; for (int f = 0; f < 2; ++f)
                 {
                     auto& z = set[f]; z.on = st.get (filterS (f, gOn)) > 0.5f; z.type = (int) (st.get (filterS (f, gType)) + 0.5f); z.cutoffHz = v (filterP (f, fCutoff)); z.reso = v (filterP (f, fReso)) * 0.01f; z.driveDb = v (filterP (f, fDrive));
-                    z.own = v (filterP (f, fOwn)) * 0.01f; z.mix = v (filterP (f, fMix)) * 0.01f; z.pan = v (filterP (f, fPan)) * 0.01f; z.levelDb = v (filterP (f, fLevel));
+                    z.own = v (filterP (f, fOwn)) * 0.01f; z.mix = v (filterP (f, fMix)) * 0.01f; z.pan = v (filterP (f, fPan)) * 0.01f; z.levelDb = v (filterP (f, fLevel)); z.spread = v (spreadP (f)) * 0.01f;
                 }
                 if (! filtOn) filters.reset(); filtOn = true;
                 // on their own (side by side) each filter takes the whole of it, as a layer sent to both would; in a row the first hands on to the second

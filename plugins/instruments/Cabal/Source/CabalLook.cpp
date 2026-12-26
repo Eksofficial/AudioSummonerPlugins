@@ -26,7 +26,7 @@ namespace cnc::ui
     static int famOf (int s) { return familyOf (s); }
     Col srcCol (int s, bool page)
     {
-        const Theme& t = page ? T() : kDark; if (s >= mLayer1 && s < mMacro1) return col (t.slot[s - mLayer1]); return col (t.fam[famOf (s)]);
+        const Theme& t = page ? T() : kDark; if (s >= mPlant1) return col (&t == &kLight ? 0x3f8a3a : 0x86d26a); if (s >= mLayer1 && s < mMacro1) return col (t.slot[s - mLayer1]); return col (t.fam[famOf (s)]);
     }
     Str srcName (int s)
     {
@@ -39,6 +39,7 @@ namespace cnc::ui
         if (s < mMacro1) return "Layer " + Str (s - mLayer1 + 1);
         if (s < mGest1) return "Macro " + Str (s - mMacro1 + 1);
         if (s < mFlyAngle) return "Gesture " + Str (s - mGest1 + 1);
+        if (s >= mPlant1) return "Plant " + Str (s - mPlant1 + 1);
         static const char* const fl[] = { "Flight angle", "Flight distance", "Flight speed", "Flight closeness" }; return fl[juce::jmin (3, s - mFlyAngle)];
     }
     Str srcShort (int s)
@@ -52,6 +53,7 @@ namespace cnc::ui
         if (s < mMacro1) return "L" + Str (s - mLayer1 + 1);
         if (s < mGest1) return "M" + Str (s - mMacro1 + 1);
         if (s < mFlyAngle) return "G" + Str (s - mGest1 + 1);
+        if (s >= mPlant1) return "PL" + Str (s - mPlant1 + 1);
         static const char* const fl[] = { "ANG", "DIST", "SPD", "NEAR" }; return fl[juce::jmin (3, s - mFlyAngle)];
     }
     juce::Font plex (float px, int w)
@@ -438,7 +440,7 @@ namespace cnc::ui
         {
             juce::PopupMenu add; m.addItem ("Type a value", alive(), false, [this] { type(); }); m.addItem ("Back to default", alive(), false, [this] { reset(); });
             auto group = [&] (const char* n, int a, int b) { juce::PopupMenu s; for (int i = a; i < b; ++i) s.addItem (srcName (i), [this, i] { h.connect (i, c); }); add.addSubMenu (n, s); };
-            group ("Played", mVel, mEnv1); group ("Envelopes", mEnv1, mLfo1); group ("LFOs", mLfo1, mRnd1); group ("Random and steps", mRnd1, mLayer1); group ("Layers", mLayer1, mMacro1); group ("Macros", mMacro1, mGest1); group ("Gesture", mGest1, mFlyAngle); group ("Flight", mFlyAngle, kSources);
+            group ("Played", mVel, mEnv1); group ("Envelopes", mEnv1, mLfo1); group ("LFOs", mLfo1, mRnd1); group ("Random and steps", mRnd1, mLayer1); group ("Layers", mLayer1, mMacro1); group ("Macros", mMacro1, mGest1); group ("Gesture", mGest1, mFlyAngle); group ("Flight", mFlyAngle, mPlant1); group ("Plant", mPlant1, kSources);
             m.addSeparator(); if (routable (c)) m.addSubMenu ("Move it with", add);
             for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c) { juce::PopupMenu z; for (int a : { 100, 75, 50, 25, 10, -10, -25, -50, -75, -100 }) z.addItem ((a > 0 ? "+" : "") + Str (a) + " %", true, juce::roundToInt (h.get (pRows + i)) == a, [this, i, a] { h.change (pRows + i, (float) a); }); z.addSeparator(); z.addItem ("Remove", [this, i] { h.edit ([i] (State& s) { s.row[(size_t) i] = Row {}; }); h.change (pRows + i, 0); h.remake(); }); m.addSubMenu ("Moved by " + srcName (r.source) + ", " + show (h.get (pRows + i), "%", 0, true), z); }
             m.addSeparator();
@@ -731,12 +733,18 @@ namespace cnc::ui
 
     //========================================================================== a modulator's picture
     static void shade (G& g, const juce::Path& p, R r, Col k) { g.setGradientFill (juce::ColourGradient (k.withMultipliedAlpha (0.34f), 0, r.getY(), k.withMultipliedAlpha (0.03f), 0, r.getBottom(), false)); g.fillPath (p); }
+    static plant::Set plantSet (Host& h) { return { h.get (glob (uPlantSense)) * 0.01f, h.get (glob (uPlantSmooth)) * 0.01f, (std::uint32_t) h.get (glob (uPlantSeed)) }; }
     void drawSource (G& g, R r, Host& h, int s, Col k, bool live)
     {
         const State& st = h.st(); juce::Path p; const float now_ = h.v.mod[(size_t) s]; const Col core = k.interpolatedWith (juce::Colours::white.withAlpha (k.getFloatAlpha()), 0.25f); auto lit = [&] (const juce::Path& a) { g.setColour (k.withMultipliedAlpha (0.20f)); g.strokePath (a, juce::PathStrokeType (3.8f)); g.setColour (core); g.strokePath (a, juce::PathStrokeType (1.3f)); }; auto dot = [&] (P2 a) { halo (g, a, 7, k, 0.8f); g.setColour (col (kDark.value)); g.fillEllipse (R (3.6f, 3.6f).withCentre (a)); };
         if (s <= mWheel || (s >= mLayer1 && s < mGest1))
         {
             const float v = s >= mMacro1 && s < mGest1 ? h.get (pMacros + s - mMacro1) * 0.01f : live && h.sounding ? now_ : 0.0f, u = md::twoSided (s, st) ? 0.5f * (v + 1) : v, y = r.getBottom() - juce::jlimit (0.0f, 1.0f, u) * r.getHeight(); g.setGradientFill (juce::ColourGradient (k.withMultipliedAlpha (0.42f), 0, y, k.withMultipliedAlpha (0.06f), 0, r.getBottom() + 1, false)); g.fillRect (R (r.getX(), y, r.getWidth(), r.getBottom() - y)); const float yl = juce::jmin (y, r.getBottom() - 1.4f); g.setColour (k.withMultipliedAlpha (0.20f)); g.fillRect (R (r.getX(), yl - 1.2f, r.getWidth(), 3.8f).getIntersection (r)); g.setColour (core); g.fillRect (R (r.getX(), yl, r.getWidth(), 1.3f)); return;
+        }
+        if (s >= mPlant1)                                                                       // the Plant: the next stretch of its own time, what it will do
+        {
+            const plant::Set set = plantSet (h); juce::Path q; const int n = 48; for (int i = 0; i < n; ++i) { const float u = (float) i / (float) (n - 1), v = plant::at (set, s - mPlant1, u * 8.0); const P2 at (r.getX() + u * r.getWidth(), r.getBottom() - v * r.getHeight()); if (i == 0) q.startNewSubPath (at); else q.lineTo (at); }
+            lit (q); if (live && h.sounding) { g.setColour (core); g.fillEllipse (R (3.4f, 3.4f).withCentre ({ r.getRight() - 1.7f, r.getBottom() - juce::jlimit (0.0f, 1.0f, now_) * r.getHeight() })); } return;
         }
         if (s >= mFlyAngle)                                                                     // the flight: where the sound has just been, the newest at the right. At rest a calm line
         {

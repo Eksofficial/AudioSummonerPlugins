@@ -167,9 +167,19 @@ static void cpu()
     for (int t = 0; t < flt::kTypes; ++t) { double r[3] = { 99, 99, 99 }; for (int q = 0; q < 12; ++q) { const int m = q % 3; Set s; s.type = t; s.on = true; s.cutoffHz = 900; s.reso = 0.5f; s.own = 0.3f; Filters f; f.prepare (sr); const auto a = std::chrono::steady_clock::now(); if (m == 2) { oL.resize (L.size()); oR = oL; for (size_t i = 0; i + 32 <= L.size(); i += 32) { s.cutoffHz = 900 + (float) (i % 6400); f.set (s, {}, 0, 0.5f, 2, true); f.process (&L[i], &L[i], nullptr, nullptr, nullptr, nullptr, &oL[i], &oR[i], 32); } } else run (f, s, {}, 0, 2, true, L, L, oL, oR, m == 1 ? cm.data() : nullptr); r[m] = std::min (r[m], std::chrono::duration<double> (std::chrono::steady_clock::now() - a).count() / ((double) L.size() / sr) * 100); } std::printf ("cpu of one voice, %-20s still %.2f %%   cutoff moving %.2f %%   audio rate %.2f %%\n", names::filter[t], r[0], r[2], r[1]); }
     std::printf ("size of Filters: %zu bytes + lines\n", sizeof (Filters));
 }
+// the wide morph with its sides apart: the left channel an octave-scaled cutoff up, the right the same down, and nothing blows up
+static void wide()
+{
+    const double sr = 48000; std::vector<float> L (48000), R (48000), oL, oR; for (auto& x : L) x = rnd() * 0.25f; R = L;
+    float hz[3] = { 250, 1000, 4000 }, l[3], r[3]; Set s; s.type = flt::stWide; s.on = true; s.cutoffHz = 1000; s.own = 0; s.spread = 1; Filters::response (s, sr, hz, l, 3); auto o = s; o.spread = -1; Filters::response (o, sr, hz, r, 3);
+    check (l[2] > r[2] + 6, "spread: the left side is brighter", l[2] - r[2]);
+    { Filters f; f.prepare (sr); run (f, s, {}, 0, 2, false, L, R, oL, oR); double d = 0; for (size_t i = 0; i < oL.size(); ++i) d += std::fabs (oL[i] - oR[i]); check (d > 100, "spread: the two sides differ", d); }
+    { s.spread = 0; Filters f; f.prepare (sr); run (f, s, {}, 0, 2, false, L, R, oL, oR); double d = 0; for (size_t i = 0; i < oL.size(); ++i) d += std::fabs (oL[i] - oR[i]); check (d == 0, "no spread: mono stays mono", d); }
+    for (float m : { 0.0f, 0.17f, 0.33f, 0.5f, 0.67f, 0.83f, 1.0f }) { s.own = m; s.reso = 1; s.spread = 1; s.cutoffHz = 3000; Filters f; f.prepare (sr); run (f, s, {}, 0, 2, true, L, R, oL, oR); double p = 0; bool ok = true; for (float x : oL) { if (! std::isfinite (x)) ok = false; p = std::max (p, (double) std::fabs (x)); } check (ok && p < 8, "full resonance stays bounded", p); }
+}
 int main (int n, char** v)
 {
     const std::string w = n > 1 ? v[1] : ""; const auto a = std::chrono::steady_clock::now(); { (void) flt::match(); std::printf ("match table: %.1f ms\n", std::chrono::duration<double> (std::chrono::steady_clock::now() - a).count() * 1000); }
-    if (w.empty() || w == "resp") responses(); if (w.empty() || w == "level") levels(); if (w.empty() || w == "mod") modulated(); if (w.empty() || w == "misc") misc(); if (w.empty() || w == "shift") shifter(); if (w == "cpu" || w.empty()) cpu();
+    if (w.empty() || w == "wide") wide(); if (w.empty() || w == "resp") responses(); if (w.empty() || w == "level") levels(); if (w.empty() || w == "mod") modulated(); if (w.empty() || w == "misc") misc(); if (w.empty() || w == "shift") shifter(); if (w == "cpu" || w.empty()) cpu();
     std::printf (fails ? "%d FAILED\n" : "all passed\n", fails); return fails != 0;
 }

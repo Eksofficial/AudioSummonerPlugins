@@ -1,6 +1,6 @@
 # Cabal (called Conclave until 2026-12-24)
 
-A layered synth: eight layers, eleven engines ("spirits"), and ties that let one layer drive another from the inside, note by note.
+A layered synth: eight layers, twelve engines ("spirits"), and ties that let one layer drive another from the inside, note by note.
 The full brief is `docs/cabal/BRIEF.txt` (sections by number); drawing coordinates are in `docs/cabal/COORDS.txt`.
 **This file wins over the brief where they differ.** 1.0.0 since 2026-12-24; what is planned for 1.1 is in `docs/cabal/HANDOFF.md`.
 
@@ -79,6 +79,7 @@ struct Dsp { /* the kit's contract, plus: */ void restart();  void setState (con
 | Idol | sync: off, 2 to 1 | ring | FM 2 to 1 % | start phase | - | - |
 | Witness | mode: keys, slices, drums | play: forward, reverse, ping-pong | loop on | robin: off, turn, random | - | - |
 | Legion | model 0-40 (`LegionModels.h`, order fixed) | gate: none, Ping, Held | gate Decay, -50 to 50 from the middle | gate Colour, the same | - | - |
+| Geiger | count: classic, scintillator, alarm | - | - | - | - | - |
 
 Legion: the models always run at 48 kHz in blocks of 12 samples, as they were made, and a windowed sinc brings them to the host's rate (nothing is resampled at 48 kHz). One arena a voice
 (51 KB) holds the chosen model; a new one is built in it inside a 3 ms fade. The names of the first three dials come from the model (`legionDial`), and so does what it takes from ties
@@ -118,6 +119,12 @@ A history is 256 points over 4 s, newest last; a spectrum 256 log steps, 20 Hz t
 - Choosing Parallel or Left, right turns on "To filter 2" for every layer that goes to filter 1; Series turns it off again for those that go to both. One undo step.
 - A hand-set arpeggiator step plays as drawn when the lowest held key is C3 and moves with that key. Strum is the time of the whole strum. A key outside the scale plays the chord of the scale note below. Split divides C1 to C6 equally unless a layer has its own key limits. Lane locks only protect against randomising.
 - Envelope cursor x is stage + progress (0..6) with dials, or the drawn curve's own x. A drawn envelope's last point is the end of the release; a held note waits at the one before.
+
+## Geiger, Plant and Wide morph (1.9.0)
+
+- **Geiger** (`SpiritGeiger.h`, engine 12): a Poisson process from the layer's seed. Rate 0.5-2000 a second times up to 100 for Closeness, capped at 4000; Bursts adds short clusters. Takes Strike, Excite (into the tube) and FM (the rate).
+- **Plant** (`CabalPlant.h`): four signals, a function of time and seed, so a render repeats. Global Rate, Sense, Smooth and Seed (not modulation targets). Touch adds a bump that dies away. No Scion or other hardware is read; hardware that sends MIDI works through MIDI learn.
+- **Wide morph** (`CabalFilters.h`, `stWide`): two cascaded state-variable stages a side; `f1_spread`, `f2_spread` put left up to an octave above the cutoff and right as far below. At 0 both sides are the same.
 
 ## Frequency shifter (25th filter type, agreed 2026-12-23)
 `spShift`, last in the list, family Special. Moves every partial by the same number of Hz (single sideband, a Hilbert pair). Cutoff is called Shift: the dial's 0 to 100 %

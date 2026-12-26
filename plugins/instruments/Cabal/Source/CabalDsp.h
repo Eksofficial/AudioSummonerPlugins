@@ -187,6 +187,8 @@ namespace cnc
             s.newest = -1; mainG = -1; for (auto& x : spec) x = 0; specAt = 0; s.turn.fill (0); s.bad = 0;
             mpeSetup();
         }
+        void touchPlant() { plantTouches.fetch_add (1, std::memory_order_relaxed); }      // from the window
+        std::atomic<int> plantTouches { 0 }; int plantSeen = 0;
         void setParams (const float* p) { std::memcpy (hostNow.data(), p, sizeof (float) * (size_t) kNumParams); }
         void setOutput (sk::OutMode m, double lfeAmount) { if (m != spatial.mode()) { spatial.setMode (m); for (auto& l : place) l = Place {}; for (auto& l : fpan) l = FPan {};
 #if CABAL_FX
@@ -525,6 +527,7 @@ namespace cnc
 #endif
             for (int l = 0; l < kLayers; ++l) s.mod.layerLevel[l] = 0;
             for (const auto& v : voices) if (v.active) for (int l = 0; l < kLayers; ++l) s.mod.layerLevel[l] = std::max (s.mod.layerLevel[l], v.layer[(size_t) l].level);
+            if (const int t = plantTouches.load (std::memory_order_relaxed); t != plantSeen) { plantSeen = t; s.mod.touchPlant(); }
             for (int p = kBlock / s.tickSamples; --p >= 0;) { s.mod.tick (st, s.host, s.tickSamples); if (p > 0) { s.mod.claims = std::max (s.mod.claims, s.modMid.claims); s.modMid = s.mod; } }      // new notes are numbered in modMid: the copy must not lose the count
 
 #if CABAL_FX
@@ -804,7 +807,7 @@ namespace cnc
         {
             Filters::Set x; const State& st = *s.st; const auto& h = hostBlock; x.on = st.get (filterS (f, gOn)) > 0.5f; x.type = (int) (st.get (filterS (f, gType)) + 0.5f);
             x.cutoffHz = h[(size_t) filterP (f, fCutoff)]; x.reso = h[(size_t) filterP (f, fReso)] * 0.01f; x.driveDb = h[(size_t) filterP (f, fDrive)]; x.own = h[(size_t) filterP (f, fOwn)] * 0.01f; x.mix = h[(size_t) filterP (f, fMix)] * 0.01f;
-            x.pan = h[(size_t) filterP (f, fPan)] * 0.01f; x.levelDb = h[(size_t) filterP (f, fLevel)]; return x;
+            x.pan = h[(size_t) filterP (f, fPan)] * 0.01f; x.levelDb = h[(size_t) filterP (f, fLevel)]; x.spread = h[(size_t) spreadP (f)] * 0.01f; return x;
         }
         // the output's spectrum, dB, for the window
         void spectrum (float* db, const float* hz)

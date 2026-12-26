@@ -69,7 +69,7 @@ namespace cnc::vary
             { eFlame,0,60,100 }, { eFlame,1,0,95 }, { eFlame,2,0,80 }, { eFlame,3,0,80 }, { eFlame,4,10,90 }, { eFlame,5,0,55 }, { eFlame,10,0,8 }, { eFlame,11,5,80 },
             { eIdol,1,50,100 }, { eIdol,3,0,90 }, { eIdol,4,0,70 }, { eIdol,5,0,30 }, { eIdol,6,12,88 }, { eIdol,7,1,0 }, { eIdol,8,12,88 }, { eIdol,11,0,8 },
             { eWitness,0,1,0 }, { eWitness,1,1,0 }, { eWitness,2,1,0 }, { eWitness,3,1,0 }, { eWitness,4,1,0 }, { eWitness,5,2,300 }, { eWitness,7,20,400 }, { eWitness,8,2000,20000 }, { eWitness,9,0,45 }, { eWitness,10,1,0 }, { eWitness,11,0.05f,10 },
-            { eLegion,0,8,92 }, { eLegion,1,8,92 }, { eLegion,2,8,92 }, { eLegion,4,0,10 }, { eLegion,5,-6,6 }, { eLegion,6,0.25f,20 }, { eLegion,7,15,90 }, { eLegion,8,0,45 }, { eLegion,10,10,200 }, { eLegion,11,2500,20000 } };
+            { eGeiger,0,3,400 }, { eGeiger,2,0,70 }, { eGeiger,3,900,5000 }, { eGeiger,4,5,70 }, { eGeiger,5,35,95 }, { eGeiger,6,5,70 }, { eLegion,0,8,92 }, { eLegion,1,8,92 }, { eLegion,2,8,92 }, { eLegion,4,0,10 }, { eLegion,5,-6,6 }, { eLegion,6,0.25f,20 }, { eLegion,7,15,90 }, { eLegion,8,0,45 }, { eLegion,10,10,200 }, { eLegion,11,2500,20000 } };
         const auto& i = dialInfo (e, d, mode);
         if (e == eStrings && mode == 1 && d < 6) { static const Span b[6] = { { 6,24 }, { 30,75 }, { 9,50 }, { 20,90 }, { 4,46 }, { 10,100 } }; s = { unwarp (b[d].lo, i.lo, i.hi, i.centre), unwarp (b[d].hi, i.lo, i.hi, i.centre) }; return true; }
         if (e == eBreath && mode > 0)

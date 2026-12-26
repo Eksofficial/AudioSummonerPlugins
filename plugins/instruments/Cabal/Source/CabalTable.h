@@ -7,9 +7,9 @@ namespace cnc
     namespace names
     {
         #define CNC_LIST(n, ...) inline const char* const n[] = { __VA_ARGS__ };
-        CNC_LIST (engine, "Relic","Codex","Dust","Iron","Strings","Breath","Choir","Flame","Idol","Witness","Legion","Empty")
+        CNC_LIST (engine, "Relic","Codex","Dust","Iron","Strings","Breath","Choir","Flame","Idol","Witness","Legion","Geiger","Empty")
         CNC_LIST (filter, "Ladder low-pass 24","Ladder low-pass 12","Ladder band-pass","Ladder high-pass","OTA low-pass 24","OTA low-pass 12","OTA band-pass","OTA high-pass",
-                  "State low-pass","State high-pass","State notch","State low to high","Comb plus","Comb minus","Struck body","Pipe","Vowel, Ah to Oh","Vowel, Ee to Oo","Whisper","Growl","Phaser 4","Phaser 8","Crushed ladder","Telephone","Frequency shifter")
+                  "State low-pass","State high-pass","State notch","State low to high","Comb plus","Comb minus","Struck body","Pipe","Vowel, Ah to Oh","Vowel, Ee to Oo","Whisper","Growl","Phaser 4","Phaser 8","Crushed ladder","Telephone","Frequency shifter","Wide morph")
         CNC_LIST (routing, "Series","Parallel","Left, right")
         CNC_LIST (over, "Draft","Normal","High","Best")
         CNC_LIST (overRender, "As live","High","Best")
@@ -89,6 +89,7 @@ namespace cnc
             c ("main", "Main", -60, 12, 0, "dB", 1, -8); c ("ceiling", "Ceiling", -24, 0, -1.2f, "dB", 1);
             for (int k = 1; k <= kTies; ++k) { const auto i = "t" + n2 (k) + "_"; const auto N = "Tie " + n (k) + " "; b (i + "on", N + "On", false); c (i + "amount", N + "Amount", -100, 100, 50, "%"); c (i + "tone", N + "Tone", 100, 18000, 18000, "Hz", 0, 1400); c (i + "dial3", N + "Dial 3", 0, 1, 0.5f, "", 3); }
             for (int r = 1; r <= kRows; ++r) c ("m" + n2 (r) + "_amount", "Matrix " + n (r) + " amount", -100, 100, 0, "%");
+            c ("f1_spread", "Filter 1 Spread", 0, 100, 0, "%"); c ("f2_spread", "Filter 2 Spread", 0, 100, 0, "%");      // added after the matrix, so the older ids keep their places
 #if CABAL_FX
             c ("in_level", "Input Level", -60, 12, 0, "dB", 1, -8); c ("in_pan", "Input Pan", -100, 100, 0, "%"); c ("in_filter", "Input to filters", 0, 100, 0, "%"); b ("in_mute", "Input Mute", false); b ("in_solo", "Input Solo", false);
             b ("in_trig", "Input strikes notes", false); c ("in_thresh", "Trigger threshold", -60, 0, -24, "dB", 1); c ("in_hold", "Trigger hold", 5, 4000, 120, "ms", 0, 250); c ("in_mix", "Mix", 0, 100, 100, "%");
@@ -163,6 +164,7 @@ namespace cnc
             c ("g_punch", "Punch", 0, 100, 60, "%"); c ("g_tail", "Tail", 0, 100, 60, "%"); c ("g_tailtime", "Scale", 0.5f, 12, 4, "s", 2, 3.5f); c ("g_clip", "Clip", 0, 100, 40, "%");
             c ("g_swellwait", "Swell before the hit", 0, 10, 0, "s", 3, 1);      // CabalSwell.h: the boom and the letting go of a key come this much later
             c ("g_swell", "Swell level", -48, 18, 0, "dB", 1);
+            c ("g_plantrate", "Plant rate", 0.05f, 12, 1, "x", 2, 1); c ("g_plantsense", "Plant sensitivity", 0, 100, 50, "%"); c ("g_plantsmooth", "Plant smoothness", 0, 100, 50, "%"); c ("g_plantseed", "Plant seed", 1, 999, 7);
 #if CABAL_FX
             c ("ins_note", "Trigger note", 0, 127, 60); b ("ins_pitch", "Trigger at the pitch heard", false); c ("ins_vel", "Trigger velocity", 0, 100, 70, "%");
             c ("ins_az", "Input Angle", -180, 180, 0, "deg"); c ("ins_dist", "Input Distance", 1, 8, 2, "m", 1); c ("ins_wide", "Input Place width", 0, 180, 60, "deg"); c ("ins_lfe", "Input To LFE", -60, 6, -60, "dB", 1);

@@ -398,7 +398,7 @@ namespace cnc
                 const bool shifts = f[i].type == flt::spShift; f[i].keyOct = shifts ? oct : 0;          // a shift in Hz follows the key by its size, not by the dial's octaves
                 f[i].cutoffHz = std::max (20.0f, std::min (20000.0f, v (filterP (i, fCutoff)) * (oct == 0 || shifts ? 1.0f : std::pow (2.0f, oct))));
                 f[i].reso = v (filterP (i, fReso)) * 0.01f; f[i].driveDb = v (filterP (i, fDrive)); f[i].own = v (filterP (i, fOwn)) * 0.01f; f[i].mix = v (filterP (i, fMix)) * 0.01f;
-                f[i].pan = v (filterP (i, fPan)) * 0.01f; f[i].levelDb = v (filterP (i, fLevel));
+                f[i].pan = v (filterP (i, fPan)) * 0.01f; f[i].levelDb = v (filterP (i, fLevel)); f[i].spread = v (spreadP (i)) * 0.01f;
                 if (ana.amt > 0) { f[i].cutoffHz = std::max (20.0f, std::min (20000.0f, f[i].cutoffHz * std::pow (2.0f, ana.cut[i]))); f[i].reso = std::min (1.0f, f[i].reso * ana.reso[i]); }
             }
         }

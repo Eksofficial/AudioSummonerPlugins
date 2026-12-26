@@ -17,6 +17,7 @@
 // Drawn envelopes (2 to 8 points): the last point is the end of the release, the one before it is where a held note waits. The way there takes Attack + Hold + Decay, the last stretch Release.
 #include "CabalState.h"
 #include "CabalView.h"
+#include "CabalPlant.h"
 #include "CabalSimd.h"
 #include <algorithm>
 #include <cmath>
@@ -236,7 +237,7 @@ namespace cnc
         double sr = 48000, bpm = 120, ppq = 0; bool playing = false; float wheel = 0, press[16] = {}, slide[16] = {}, layerLevel[8] = {};   // 0..1; press and slide by channel - 1; layerLevel: peaks (see ModVoice::setLayerLevels)
 
         void prepare (double s) { sr = s; restart(); std::memset (slot, -1, sizeof slot); numSlots = numRows = 0; ++version; }
-        void restart() { ppq = beat = 0; freeSec = 0; located = playing = false; runs = 0; for (auto& l : lfo) l.start(); for (double& p : lfoPh) p = 0; rndPos[0] = rndPos[1] = 0; seqOut[0] = seqOut[1] = 0; rndLead[0] = rndLead[1] = seqLead[0] = seqLead[1] = 0; for (auto& v : fed) v = NAN; std::memset (sharedY, 0, sizeof sharedY); std::memset (sharedTo, 0, sizeof sharedTo); owner = 0; quiet = 0; }
+        void restart() { plantT = 0; plantAge = 1.0e9f; ppq = beat = 0; freeSec = 0; located = playing = false; runs = 0; for (auto& l : lfo) l.start(); for (double& p : lfoPh) p = 0; rndPos[0] = rndPos[1] = 0; seqOut[0] = seqOut[1] = 0; rndLead[0] = rndLead[1] = seqLead[0] = seqLead[1] = 0; for (auto& v : fed) v = NAN; std::memset (sharedY, 0, sizeof sharedY); std::memset (sharedTo, 0, sizeof sharedTo); owner = 0; quiet = 0; }
         // The host's position at the next tick. Small disagreements (under 0.005 beats) are ignored, so the host's block size changes nothing; anything larger is a jump.
         void setTransport (double newBpm, double newPpq, bool play)
         {
@@ -245,11 +246,18 @@ namespace cnc
             if (play && (! playing || std::fabs (newPpq - beat) > 0.005)) { if (! playing) ++runs; beat = newPpq; located = true; }
             playing = play;
         }
-        void noteOn() { for (int n = 0; n < 6; ++n) lfoFresh[n] = true; }   // every new note, before its voice's first tick: restarts shared LFOs that are set to Retrig or Once
+        void noteOn() { for (int n = 0; n < 6; ++n) lfoFresh[n] = true; }
+        double plantT = 0; float plantAge = 1.0e9f, plantOut[4] = {};      // the Plant's clock, how long since it was touched, its four signals
+        void touchPlant() { plantAge = 0; }   // every new note, before its voice's first tick: restarts shared LFOs that are set to Retrig or Once
         void tick (const State& st, const float* host, int samples)
         {
             const double dt = samples / sr; salt = st.get (glob (uSameRandom)) > 0.5f ? 0u : runs;
             beat += dt * bpm / 60.0; ppq = beat; const double sec = beat * 60.0 / bpm;
+            {
+                const double rate = std::max (0.01f, st.get (glob (uPlantRate))); plantT = located && playing ? sec * rate : plantT + rate * dt; if (plantAge < 100) plantAge += (float) dt;
+                const plant::Set p { st.get (glob (uPlantSense)) * 0.01f, st.get (glob (uPlantSmooth)) * 0.01f, (std::uint32_t) st.get (glob (uPlantSeed)) + 7919u * salt };
+                for (int k = 0; k < 4; ++k) plantOut[k] = plant::at (p, k, plantT, plantAge);
+            }
             for (int n = 0; n < 6; ++n)
             {
                 const double rate = md::lfoRate (st, n, host[lfoP (n, oRate)], bpm); const bool sync = st.get (lfoS (n, hSync)) >= 1;
@@ -353,6 +361,7 @@ namespace cnc
             { using spec::V4; const float* from = ownLevels ? own : m.layerLevel; const V4 u4 = V4::all (up), d4 = V4::all (down), one = V4::all (1), four = V4::all (4), tiny = V4::all (1.0e-6f), zero = V4::all (0);
               for (int l = 0; l < 8; l += 4) { const V4 was = V4::at (level + l), x = least (V4::at (from + l).abs() * four, one), y = was + (x - was) * above (x, was, u4, d4), z = above (tiny, y, zero, y); z.to (level + l); z.to (srcV + mLayer1 + l); } }
             for (int k = 0; k < 8; ++k) srcV[mMacro1 + k] = md::clip01 (value (pMacros + k) * 0.01f);
+            for (int k = 0; k < 4; ++k) srcV[mPlant1 + k] = m.plantOut[k];
 
             if (fresh) id = ++m.claims;
             const bool steers = m.steers (id); float sum[kRows] = {};

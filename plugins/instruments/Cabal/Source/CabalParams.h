@@ -19,9 +19,9 @@ namespace cnc
     // ---- engine dials: host value 0..1, shown and handed to the engine in these units
     struct DialInfo { const char* name; float lo, hi, def; const char* unit; float centre; int decimals; };   // centre: value at 0.5 (0 = linear)
     enum { srcTab = 0, ownTab = 6 };
-    inline const char* const kEngineName[kEngines + 1] = { "Relic", "Codex", "Dust", "Iron", "Strings", "Breath", "Choir", "Flame", "Idol", "Witness", "Legion", "Empty" };
-    inline const char* const kEngineKind[kEngines + 1] = { "Resynth", "Wavetable", "Granular", "Modal", "String", "Wind", "Vocal", "FM", "Analog", "Sampler", "Models", "" };
-    inline const char* const kOwnTab[kEngines] = { "Partials", "Warp", "Grain", "Body", "String", "Reed", "Singers", "Operators", "Sync", "Zones", "Shape" };
+    inline const char* const kEngineName[kEngines + 1] = { "Relic", "Codex", "Dust", "Iron", "Strings", "Breath", "Choir", "Flame", "Idol", "Witness", "Legion", "Geiger", "Empty" };
+    inline const char* const kEngineKind[kEngines + 1] = { "Resynth", "Wavetable", "Granular", "Modal", "String", "Wind", "Vocal", "FM", "Analog", "Sampler", "Models", "Counter", "" };
+    inline const char* const kOwnTab[kEngines] = { "Partials", "Warp", "Grain", "Body", "String", "Reed", "Singers", "Operators", "Sync", "Zones", "Shape", "Tube" };
 
     inline const DialInfo kDial[kEngines][kDials] = {
         { {"Position",0,100,0,"%",0,0},{"Speed",-400,400,100,"%",0,0},{"Jitter",0,100,0,"%",0,0},{"Smooth",0,100,10,"%",0,0},{"Formant",-24,24,0,"st",0,1},{"Tone",100,20000,20000,"Hz",1400,0},
@@ -46,6 +46,8 @@ namespace cnc
           {"Velocity",0,100,50,"%",0,0},{"Low cut",20,2000,20,"Hz",150,0},{"High cut",200,20000,20000,"Hz",2000,0},{"Grit",0,100,0,"%",0,0},{"Stretch",0,800,0,"%",100,0},{"Release",0,10,10,"s",1,2} },
         { {"Colour",0,100,50,"%",0,0},{"Timbre",0,100,50,"%",0,0},{"Morph",0,100,50,"%",0,0},{"Blend",0,100,0,"%",0,0},{"Drift",0,50,0,"ct",10,1},{"Tone",-12,12,0,"dB",0,1},
           {"Decay",0.02f,20,20,"s",1.5f,2},{"Strike",0,100,80,"%",0,0},{"Grit",0,100,0,"%",0,0},{"Spread",0,100,0,"%",0,0},{"Low cut",10,2000,10,"Hz",150,0},{"High cut",200,20000,20000,"Hz",2000,0} },
+        { {"Rate",0.5f,2000,14,"/s",30,0},{"Closeness",0,100,0,"%",0,0},{"Bursts",0,100,15,"%",0,0},{"Tube",400,8000,2200,"Hz",2000,0},{"Ring",0,100,25,"%",0,0},{"Hardness",0,100,65,"%",0,0},
+          {"Scatter",0,100,30,"%",0,0},{"Hiss",0,100,15,"%",0,0},{"Speaker",0,100,45,"%",0,0},{"Whine",0,100,0,"%",0,0},{"Width",0,100,30,"%",0,0},{"Key track",0,100,0,"%",0,0} },
     };
     // Breath: the last tab by kind (option 1). Same slots, other words and ranges.
     inline const char* const kBreathTab[3] = { "Reed", "Lips", "Jet" };
@@ -106,11 +108,13 @@ namespace cnc
     constexpr int pTies = pCeiling + 1;
     constexpr int pRows = pTies + kTies * kTieP;   // matrix amounts
 #if CABAL_FX
-    constexpr int pInput = pRows + kRows;          // the effect's own, after everything the two share: the instrument skips them by their ids
+    constexpr int pSpread = pRows + kRows;         // the two filters' stereo spread (the Wide morph type)
+    constexpr int pInput = pSpread + 2;          // the effect's own, after everything the two share: the instrument skips them by their ids
     enum { pInLevel = pInput, pInPan, pInFilter, pInMute, pInSolo, pInTrig, pInThresh, pInHold, pInMix, kInputEnd };
     constexpr int kNumParams = kInputEnd;
 #else
-    constexpr int kNumParams = pRows + kRows;
+    constexpr int pSpread = pRows + kRows;         // the two filters' stereo spread (the Wide morph type)
+    constexpr int kNumParams = pSpread + 2;
 #endif
 
     constexpr int layerP (int l, int p) { return pLayers + l * kLayerP + p; }
@@ -122,6 +126,7 @@ namespace cnc
     constexpr int envP (int e, int p) { return pEnvs + (e - 1) * kEnvP + p; }   // e 1..3 = ENV 2..4 (ENV 1 is the layer's own amp envelope)
     constexpr int lfoP (int n, int p) { return pLfos + n * kLfoP + p; }
     constexpr int tieP (int t, int p) { return pTies + t * kTieP + p; }
+    constexpr int spreadP (int f) { return pSpread + f; }
 
     // ---- soft controls
     enum LayerS { sEngine, sOpt, sDelay = sOpt + kOpts, sHold, sCurve, sVel, sAmpSync, sAmpLoop, sToF1, sToF2, sToFx, sToDir, sRoot, sStartRand, sKeyLo, sKeyHi, sVelLo, sVelHi, sAzimuth, sDistance, sWidth, sLfe, sRouteNotes, sFromDelay, kLayerS };
@@ -138,7 +143,7 @@ namespace cnc
                   uArpOn, uStepOn, uArpOrder, uArpRate, uArpFeel, uArpSteps, uArpOct, uArpGate, uArpSwing, uArpRepeat, uLatch, uRetrig, uTempoOwn, uTempo, uPattern, uChainOn, uNextBar,
                   uNotesTo, uStutOn, uStutKey, uStutGrid, uStutBars, uStutNext, uStutAlways, uStutTone, uStutFade, uStutStop, uStutMix,
                   uFollowPad, uFarDull, uSaveLink, uAnalog, uWeight, uRoom, uWidth,
-                  uEpic, uBass, uSubGrit, uSubTune, uSubDrop, uSubDecay, uPunch, uTail, uTailTime, uClip, uSwellWait, uSwellLevel, kGlobal };      // uEpic..uClip: CabalEpic.h; the swell: CabalSwell.h
+                  uEpic, uBass, uSubGrit, uSubTune, uSubDrop, uSubDecay, uPunch, uTail, uTailTime, uClip, uSwellWait, uSwellLevel, uPlantRate, uPlantSense, uPlantSmooth, uPlantSeed, kGlobal };      // uEpic..uClip: CabalEpic.h; the swell: CabalSwell.h
 
     constexpr int sLayers = kNumParams;
     constexpr int sFilters = sLayers + kLayers * kLayerS;
@@ -170,9 +175,9 @@ namespace cnc
     constexpr int glob (int g) { return sGlobal + g; }
 
     // ---- modulation sources (matrix source and via)
-    enum Source { mNone, mVel, mKey, mPress, mSlide, mWheel, mEnv1, mLfo1 = mEnv1 + 4, mRnd1 = mLfo1 + 6, mSeq1 = mRnd1 + 2, mLayer1 = mSeq1 + 2, mMacro1 = mLayer1 + 8, mGest1 = mMacro1 + 8, mFlyAngle = mGest1 + 4, mFlyDistance, mFlySpeed, mFlyCloseness, kSources };
+    enum Source { mNone, mVel, mKey, mPress, mSlide, mWheel, mEnv1, mLfo1 = mEnv1 + 4, mRnd1 = mLfo1 + 6, mSeq1 = mRnd1 + 2, mLayer1 = mSeq1 + 2, mMacro1 = mLayer1 + 8, mGest1 = mMacro1 + 8, mFlyAngle = mGest1 + 4, mFlyDistance, mFlySpeed, mFlyCloseness, mPlant1, mPlant4 = mPlant1 + 3, kSources };
     enum Family { famPlayed, famEnv, famLfo, famRnd, famSeq, famLayer, famMacro, famGesture };
-    inline int familyOf (int s) { return s >= mGest1 ? famGesture : s >= mMacro1 ? famMacro : s >= mLayer1 ? famLayer : s >= mSeq1 ? famSeq : s >= mRnd1 ? famRnd : s >= mLfo1 ? famLfo : s >= mEnv1 ? famEnv : famPlayed; }
+    inline int familyOf (int s) { return s >= mPlant1 ? famRnd : s >= mGest1 ? famGesture : s >= mMacro1 ? famMacro : s >= mLayer1 ? famLayer : s >= mSeq1 ? famSeq : s >= mRnd1 ? famRnd : s >= mLfo1 ? famLfo : s >= mEnv1 ? famEnv : famPlayed; }
 
     // Can a matrix row move it? Of Random's and Steps' settings only those that can change while they run: Random rate (while not synced), spread (its depth) and smooth;
     // Steps rate, swing, smooth and depth. The window must not offer the others as targets.
@@ -180,6 +185,7 @@ namespace cnc
     {
         if (c >= sRnds && c < sSeqs) { const int k = (c - sRnds) % kRndS; return k == rRate || k == rSpread || k == rSmooth; }
         if (c >= sSeqs && c < sTies) { const int k = (c - sSeqs) % kSeqS; return k == qRate || k == qSwing || k == qSmooth || k == qDepth; }
+        if (c >= sGlobal + uPlantRate && c <= sGlobal + uPlantSeed) return false;      // the Plant's own settings
         return true;
     }
 

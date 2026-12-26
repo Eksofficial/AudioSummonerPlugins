@@ -1589,6 +1589,43 @@ namespace cnc::toys
             else if (calm > 0) echo (t.ph (1.0 / 5.0) * 5.0f, 0.6f * calm);
         }
 
+        // Geiger: the counter and its probe, over a stone that glows. Closeness brings the probe to the stone; Rate swings the needle; a lamp flashes with the clicks
+        inline void geiger (Toy& t)
+        {
+            auto& c = t.c; const auto& B = t.B;
+            const float close = t.d[1], rate = clampf (t.d[0] * 0.6f + close * 0.55f);
+            const V3 rock { 0.95f, -0.25f, 0.34f };
+            const V3 tip { mix (-0.05f, 0.80f, close), -0.35f, mix (1.75f, 0.92f, close) };
+            const float jitter = 0.05f * t.osc (7.3) * t.osc (3.1) + 0.04f * t.lv * t.osc (17.0);
+            const float a = mix (0.95f, -0.95f, clampf (rate + jitter));
+            const bool flash = t.lv > 0.05f && std::sin (t.time * (9 + 60 * rate)) > 0.55f;
+            if (! t.after)
+            {
+                c.box ({ -0.62f, 0.15f, 0.55f }, { 1.45f, 0.85f, 1.0f }, B.brass);
+                c.box ({ -0.62f, -0.29f, 0.72f }, { 1.12f, 0.03f, 0.52f }, B.bone);
+                for (float x : { -1.05f, -0.19f }) c.lathe ({ rn (0.11f, 0), rn (0.09f, 0.11f) }, B.dark, 12, { x, -0.33f, 0.24f }, RX (90 * kDeg));
+                c.tube ({ { -1.15f, 0.15f, 1.04f }, { -1.0f, 0.15f, 1.36f }, { -0.25f, 0.15f, 1.36f }, { -0.1f, 0.15f, 1.04f } }, 0.06f, B.leather);
+                c.ball ({ -0.02f, -0.32f, 0.96f }, 0.09f, 0.09f, 0.09f, flash ? B.white : t.glow);
+                c.tube ({ { 0.08f, 0.15f, 0.55f }, { 0.55f, 0.55f, 0.40f }, { tip.x - 0.25f, 0.05f, tip.z + 0.55f }, tip + V3 { -0.18f, 0, 0.26f } }, 0.04f, B.dark);
+                c.tube ({ tip + V3 { -0.22f, 0, 0.30f }, tip }, 0.12f, B.steel, 12);
+                c.ball (tip, 0.13f, 0.13f, 0.13f, B.iron);
+                const float pulse = 1 + 0.05f * t.osc (1.3) + 0.12f * close;
+                c.lathe ({ rn (0.48f * pulse, 0), rn (0.40f * pulse, 0.30f), rn (0.001f, 0.55f * pulse) }, t.accent, 7, rock + V3 { 0, 0, -0.30f }, {}, false);
+                c.lathe ({ rn (0.20f, 0), rn (0.001f, 0.42f * pulse) }, t.glow, 5, rock + V3 { 0.30f, -0.18f, -0.26f }, RY (25 * kDeg), false);
+            }
+            else
+            {
+                const V3 hub { -0.62f, -0.34f, 0.55f };
+                const V3 needle[2] { hub, hub + V3 { -0.42f * std::sin (a), 0, 0.42f * std::cos (a) } }; c.stroke (needle, 2, 0.035f, t.mainBand (B.madder));
+                for (int i = 0; i <= 6; ++i) { const float q = -0.95f + 1.9f * i / 6.0f; const V3 d { -std::sin (q), 0, std::cos (q) }; const V3 tick[2] { hub + d * 0.40f, hub + d * 0.47f }; c.stroke (tick, 2, 0.02f, t.mainBand (B.dark)); }
+                for (int i = 0; i < 3; ++i)
+                {
+                    const float age = t.ph (0.5 + 1.8 * rate, i / 3.0);
+                    c.wave (rock, 0.25f + 0.55f * age, t.mainBand (t.glow), 0.03f * (1 - age) * (0.4f + close), RX (0), 0, kTau);
+                }
+            }
+        }
+
         // one picture: the dais, the toy's solid parts, the ink, then its strokes
         using ToyFn = void (*) (Toy&);
         inline void paint (ToyFn toy, const Live& live, std::uint32_t accent, std::uint32_t* pixels, int w, int h)
@@ -1614,7 +1651,7 @@ namespace cnc::toys
     inline void draw (int engine, const Live& live, std::uint32_t accent, std::uint32_t* pixels, int w, int h)
     {
         using namespace detail;
-        static const ToyFn toys[kEngines] = { relic, codex, dust, iron, strings, breath, choir, flame, idol, witness, legion };
+        static const ToyFn toys[kEngines] = { relic, codex, dust, iron, strings, breath, choir, flame, idol, witness, legion, geiger };
         paint (engine >= 0 && engine < kEngines ? toys[engine] : nullptr, live, accent, pixels, w, h);
     }
 
@@ -1640,6 +1677,7 @@ namespace cnc::toys
             { "Tilt the rings: Shape 1, Level 2",   0, 3 },     // Idol
             { "Move the collars: Start, End",       0, 1 },     // Witness
             { "Turn the table: the first two dials", 0, 1 },    // Legion
+            { "Move the probe: Closeness, Rate", 1, 0 },        // Geiger
         };
         return engine >= 0 && engine < kEngines ? table[engine] : Grab { "", -1, -1 };
     }
