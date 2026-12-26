@@ -6,7 +6,7 @@ namespace cnc::factory
 R"(Grave Hound
 A dog that has been dead for a while: a chesty snarl, then the bark and the snap of its jaws.
 dog, growl, snarl, undead
-main 5.4
+main 5.7
 layer Cords: Legion / Buzz voice, Formant 2 45, Formant 1 30, Window 60, mix 0, level 6.0, octave -2, amp 0.01 1 100 0.15
 layer Rattle: Legion / Loopback, Ratio 25, Depth 65, Delay 40, mix -4, level -3.7, octave -3, amp 0.01 1 100 0.15
 layer Mouth: Choir / Bass / Hard / from U / to A, Count 1, Tension 90, Air 30, Throat -5, Vibrato 0, mix 0, level 0.8, octave -2, amp 0.005 1 100 0.12
@@ -42,6 +42,7 @@ route random 2 > Rattle.fine -8, both
 route random 2 > Spit.level 5, both
 set Epic 22, Scale 1.5, Clip 40
 set Drift 18, Analog 25, Voice spread 16
+set Voices 5
 )",
 R"(Cellar Thing
 Something wet talks to itself under the floor, sloshing, and knocks. Try long lengths and Bubbles.
@@ -82,11 +83,12 @@ route random 2 > Lips.level 4, both
 fx Drive: Tape, amount 4, bias 30
 set Epic 28, Scale 2.5, Clip 30
 set Drift 20, Analog 30, Voice spread 17
+set Voices 11
 )",
 R"(Hill Giant
 Stones shift, the hill draws breath, then one word from deep inside and gravel falls after it.
 giant, stone, voice, huge
-main -2.6
+main -2.0
 layer Shift: Legion / Scrap metal, Object 10, Hardness 40, Damping 85, Strike 85, Spread 70, octave -2, mix -6, level -2.2, amp 0.001 0.45 0 0.1, to effects
 layer Inhale: Breath / Lips / Breath, Pressure 2.5, Hiss 90, Growl 60, octave -1, mix -11, level -7.5, delay 0.08, starts at delay, amp 0.38 0.08 0 0.03, to effects
 layer Voice: Choir / Bass / Soft / from O / to E, Count 3, Scatter 12, Throat -11, Tension 70, Air 20, Glide 500, Timing 25, octave -2, velocity 75, mix 0, level 6.0, delay 0.52, starts at delay, amp 0.09 1.7 0 0.3, to f1
@@ -120,6 +122,7 @@ route random 2 > Voice.fine -5, both
 route random 2 > Growl.fine 8, both
 set Epic 50, Scale 6, Clip 30
 set Drift 10, Voice spread 14
+set Voices 9
 )",
 R"(Moth Queen
 Dry wings, and a small cruel voice inside them. Hold the key; let go and she settles.
@@ -166,6 +169,7 @@ route random 2 > Legs.level 3, both
 fx Drive: Tape, amount 4, bias 26
 set Epic 14, Scale 1.5, Clip 25
 set Drift 18, Analog 24, Voice spread 8
+set Voices 9
 )",
 R"(Marsh Chorus
 Three frogs that never quite agree. Hold the key; each key is another pond.
@@ -207,6 +211,7 @@ route random 2 > Tree.fine -6, both
 fx Drive: Tape, amount 3, bias 23
 set Epic 18, Scale 3, Clip 30
 set Drift 14, Analog 26, Voice spread 15
+set Voices 11
 )",
 R"(Bone Crow
 One hoarse caw and the clap of wings leaving, or three caws if you ask for them.
@@ -246,6 +251,7 @@ route random 2 > Clack.level 3, both
 fx Drive: Tape, amount 3, bias 22
 set Epic 18, Scale 2, Clip 40
 set Drift 18, Analog 27, Voice spread 9
+set Voices 10
 )",
 R"(Small Devil
 It laughs in five quick steps and is pleased with itself. Try Speed, and fifths for a pair.
@@ -287,11 +293,12 @@ route random 2 > Hah.level 5, both
 fx Drive: Tape, amount 3, bias 26
 set Epic 14, Scale 1.5, Clip 35
 set Drift 16, Analog 24, Voice spread 17
+set Voices 11
 )",
 R"(Deep Caller
 A long call from very far down, with the weight of the thing under it. Hold low keys; try Answer.
 whale, sea, underwater, long
-main -4.1
+main -3.7
 layer Call: Strings / Bowed / Gut, Speed 18, Force 45, Rosin 30, Size -11, Body mix 80, mix 0, level 6.0, octave -1, amp 0.3 1 100 1.2
 layer Song: Legion / Filtered saw, Resonance 45, Cutoff 25, Wave 20, mix -5, level -6.2, amp 0.35 1 100 1
 layer Belly: Idol, Shape 1 0, Level 1 100, Sub 50, mix -5, level -10.7, octave -2, amp 0.4 1 100 1
@@ -324,6 +331,7 @@ route random 2 > Song.fine -9, both
 fx Drive: Tape, amount 3, bias 31
 set Epic 45, Scale 6, Clip 20
 set Drift 18, Analog 24, Voice spread 8
+set Voices 9
 )",
 R"(Hive Talk
 A clipped, clicking language with grammar in it. Hold the key; each key is another speaker.
@@ -369,11 +377,12 @@ route random 1 > Wet.level 4, both
 fx Drive: Tape, amount 4, bias 34
 set Epic 14, Scale 1.5, Clip 35
 set Drift 13, Analog 30, Voice spread 11
+set Voices 8
 )",
 R"(Ember Drake
 It draws breath, then roars with a fire behind the teeth and the ground shaking. Play it low and long.
 dragon, roar, fire, huge
-main -5.1
+main -4.6
 layer Inhale: Breath / Flute / Breath, Pressure 1.3, Hiss 100, Bell 90, octave -1, mix -10, level -1.0, amp 0.26 0.07 0 0.03, to effects
 layer Roar: Breath / Lips / Overblow 1, Pressure 5.5, Buzz 80, Growl 85, Bell 260, octave -1, voices 2, detune 30, velocity 75, mix -1, level 2.0, delay 0.3, starts at delay, amp 0.06 1 100 0.5
 layer Gullet: Legion / Saw crowd, Scatter 80, Density 65, Overlap 40, octave -2, mix -3, level 5.3, delay 0.3, starts at delay, amp 0.04 1 100 0.5
@@ -410,6 +419,7 @@ route random 2 > Gullet.fine -8, both
 route random 2 > Floor.level 5, both
 set Epic 62, Scale 6, Clip 35
 set Drift 12, Voice spread 8
+set Voices 9
 )",
 R"(Hungry Door
 A door that has learned to speak from people who begged at it, and then it slams. Try Hinge.
@@ -448,6 +458,7 @@ route random 2 > Gasp.level 5, both
 fx Drive: Tape, amount 3, bias 32
 set Epic 34, Scale 3.5, Clip 40
 set Drift 13, Analog 33, Voice spread 16
+set Voices 8
 )",
 R"(Sleeper Below
 Slow breathing from something very large, felt in the floor. Hold the key; try Dream.
@@ -486,6 +497,7 @@ route random 2 > Dream.level 4, both
 fx Drive: Tape, amount 3, bias 30
 set Epic 36, Scale 4, Clip 25
 set Drift 20, Analog 34, Voice spread 9
+set Voices 10
 )",
 R"(Banshee Rise
 A scream that climbs over a low drone until it splits with a blow. Use it sparingly.
@@ -530,6 +542,7 @@ route random 2 > f1.cutoff 6, both
 route random 2 > Air.level 3, both
 set Epic 52, Scale 6, Clip 30
 set Drift 16, Analog 25, Voice spread 9
+set Voices 7
 )",
 R"(Tin Rat
 A clockwork rat: squeak, scrabble and spring. Try short lengths in the upper octave.
@@ -571,6 +584,238 @@ route random 2 > Snout.fine -8, both
 route random 2 > Spring.level 3, both
 set Epic 8, Scale 1, Clip 35
 set Drift 17, Analog 25, Voice spread 9
+)",
+R"(Pit Mother
+Something enormous and wet calls from the bottom of a hole.
+creature, huge, growl, horror
+main 5.2
+layer Voice: Breath / Lips, Pressure 4.5, Growl 85, Bell 280, Hiss 30, octave -2, mix 0, level 2.0, amp 0.25 1 80 0.6, to f1
+layer Chest: Choir / Bass / Hard / from O / to A, Count 2, Throat -10, Air 30, Scatter 20, octave -1, mix -4, level -0.9, amp 0.3 1 80 0.6, to f1
+layer Wet: Legion / Droplets, Scatter 70, Density 45, Chord 20, octave -2, mix -12, level -4.2, amp 0.2 1 80 0.5, to effects
+filter 1: Vowel Ah to Oh, cutoff 420, reso 45, drive 8
+lfo 1: Sine, rate 9
+route lfo 1 > Voice.level 30, both
+route lfo 1 > f1.cutoff 4, both
+route lane 1 > f1.cutoff 35
+route lane 1 > Chest.Vowel 60
+fx Drive: Tube, amount 8
+fx Reverb: Cave, size 35, decay 2.2, mix 16
+gesture 2.4: once, key C3, pitch 0:-5 0.25:1 0.6:-1 1:-9, level 0:0.1 0.15:1 0.75:0.8 1:0, lane 1 0:0 0.3:1 0.55:0.4 1:0
+random 1: rate 3.3, smooth 38, seed 419
+route random 1 > Voice.fine 8, both
+route random 1 > Chest.level 6, both
+route velocity > f1.cutoff 12
+macro Bigger: Voice.octave to -3, Chest.Throat to -12
+macro Drool: Wet.level by 11, Wet.Density to 80
+macro Rage: Voice.drive to 16, lfo 1.rate to 24
+macro Howl: Chest.level by 8, Chest.octave to 0
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Muffle: f1.cutoff to 364
+macro Heat: Drive.amount to 23, Drive.output to -6
+macro Stretch: Voice.decay to 3.0, Chest.decay to 3.0
+set Drift 6, Voice spread 16
+set Voices 7
+)",
+R"(Gallows Crow
+A rough black bird with something to say, three short calls.
+bird, crow, caw, dark
+main 3.9
+layer Caw: Breath / Reed, Pressure 6, Growl 70, Stiffness 80, Opening 1.6, octave 1, mix 0, level 2.0, amp 0.02 1 100 0.08, to f1
+layer Rasp: Idol, Shape 1 2, Level 1 80, Noise 45, Colour 1.3, octave 1, mix -8, level -5.8, amp 0.02 1 100 0.08, to f1
+filter 1: OTA band-pass, cutoff 1500, reso 45, drive 10
+lfo 1: Sine, rate 38
+route lfo 1 > Caw.fine 40, both
+route lfo 1 > Rasp.level 35, both
+fx Drive: Diode, amount 6, mix 60
+fx Reverb: Room, size 36, decay 1.4, mix 16
+gesture 1.6: once, key C3, pitch 0:2 0.08:5 0.18:0 0.36:2 0.44:5 0.56:-1 0.72:1 0.8:3 1:-4, level 0:0 0.04:1 0.18:0 0.34:0 0.4:1 0.56:0 0.7:0 0.76:0.9 0.96:0
+random 1: rate 0.5, smooth 53, seed 420
+route random 1 > Caw.fine 8, both
+route random 1 > Rasp.level 6, both
+route velocity > f1.cutoff 14
+macro Young: Caw.octave to 2, Rasp.octave to 2
+macro Hoarse: Rasp.level by 10
+macro Ragged: lfo 1.rate to 50, Caw.Growl to 100
+macro Far: f1.cutoff to 800, Reverb.mix to 50
+macro Heat: Drive.amount to 24, Drive.output to -6
+macro Stretch: Caw.decay to 3.0, Rasp.decay to 3.0
+macro Detune: Caw.fine to 30, Rasp.fine to -30
+macro Spread: Caw.pan to -55, Rasp.pan to 55
+set Drift 6, Voice spread 16
+set Voices 10
+)",
+R"(Bog Toad
+A fat toad under the boards. Play low and in pairs.
+frog, toad, croak, swamp
+main -0.3
+layer Croak: Idol, Shape 1 3, Level 1 80, Width 1 20, octave -1, mix 0, level 1.0, amp 0.02 1 100 0.08, to f1
+layer Sac: Legion / Talker, Model 30, Size 80, Sound 40, octave -1, mix -5, level 2.0, amp 0.02 1 100 0.08, to f1
+layer Bubble: Legion / Droplets, Scatter 60, Density 30, Chord 0, octave -1, mix -13, level 6.0, amp 0.01 1 100 0.15
+filter 1: Vowel Ah to Oh, cutoff 500, reso 55
+steps 1: rate 1/32, count 3, values 1 0.1 0.7
+route steps 1 > Croak.level 45
+route steps 1 > Sac.level 45
+route lane 1 > f1.cutoff 30
+fx Reverb: Room, size 20, decay 1, mix 14
+gesture 1.3: once, key C2, pitch 0:-2 0.3:2 0.45:-1 0.6:-2 0.85:4 1:-3, level 0:0 0.06:1 0.38:0.8 0.45:0 0.58:0 0.64:1 0.92:0.7 1:0, lane 1 0:0 0.2:1 0.4:0 0.7:0.8 1:0.1
+fx Drive: Tape, amount 2
+random 1: rate 3.4, smooth 69, seed 421
+route random 1 > Croak.fine 8, both
+route random 1 > Sac.level 6, both
+route velocity > f1.cutoff 14
+macro Bullfrog: Croak.octave to -2, Sac.Size to 100
+macro Swamp: Bubble.level by 12
+macro Throaty: f1.reso to 75
+macro Chirpy: Croak.octave to 1, Sac.octave to 1
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Muffle: f1.cutoff to 472
+macro Heat: Drive.amount to 25, Drive.output to -6
+macro Stretch: Croak.decay to 3.0, Sac.decay to 3.0
+set Drift 14, Voice spread 15
+)",
+R"(Wyrm Hiss
+A long warning hiss with a rattle behind it.
+snake, hiss, serpent, warning
+main -6.2
+layer Hiss: Noise / Colours, Colour 85, Grain 8, Low cut 1800, mix 0, level 2.0, amp 0.25 1 80 0.5, to f1
+layer Throat: Choir / Bass / Breath / from E / to I, Count 1, Air 100, Throat -8, mix -8, level 4.9, amp 0.3 1 80 0.4, to f1
+layer Rattle: Legion / Shakers, Object 25, Shake 90, Decay 40, mix -9, level 3.6, amp 0.05 1 100 0.3, to effects
+filter 1: State low to high, cutoff 2600, reso 20
+lfo 1: Sine, rate 17
+route lfo 1 > Rattle.level 30, both
+route lane 1 > f1.cutoff 20
+route lane 2 > Rattle.level 30
+fx Reverb: Room, size 18, decay 0.9, mix 12
+gesture 2.4: once, key C3, level 0:0 0.2:0.8 0.55:1 0.7:0.5 0.8:0.9 1:0, lane 1 0:0.2 0.5:1 1:0, lane 2 0:0 0.45:0.2 0.7:1 1:0.3
+fx Drive: Tape, amount 2
+random 1: rate 2.2, smooth 30, seed 422
+route random 1 > Hiss.fine 8, both
+route random 1 > Throat.level 6, both
+route velocity > f1.cutoff 15
+macro Rattler: Rattle.level by 10, lfo 1.rate to 30
+macro Large: Hiss.Low cut to 500, Throat.level by 6
+macro Spit: Hiss.drive to 16
+macro Purr: Throat.level by 10, Throat.octave to -1
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Muffle: f1.cutoff to 477
+macro Heat: Drive.amount to 19, Drive.output to -6
+macro Stretch: Hiss.decay to 3.0, Throat.decay to 3.0
+set Drift 10, Voice spread 8
+set Voices 11
+)",
+R"(Barrow Wight
+A dry voice that was once a man, asking for something.
+undead, voice, whisper, horror
+main 5.4
+layer Gasp: Choir / Tenor / Breath / from A / to U, Count 2, Air 90, Scatter 30, mix 0, level 2.0, amp 0.2 1 80 0.5, to f1
+layer Creak: Strings / Bowed / Gut, Speed 4, Force 90, Rosin 100, octave -1, mix -9, level -11.1, amp 0.2 1 80 0.3, to f1
+layer Under: Breath / Lips, Pressure 2.5, Growl 60, Bell 200, octave -2, mix -10, level -10.4, amp 0.3 1 80 0.5, to effects
+filter 1: Whisper, cutoff 900, reso 40
+route lane 1 > Gasp.Vowel 100
+route lane 1 > f1.cutoff 25
+random 2: rate 13, smooth 20, seed 77
+route random 2 > Creak.level 30, both
+fx Reverb: Cave, size 30, decay 2.4, mix 24
+gesture 2.6: once, key C3, pitch 0:0 0.3:2 0.5:-1 0.7:1 1:-6, level 0:0 0.12:1 0.3:0.4 0.45:0.9 0.62:0.2 0.75:0.8 1:0, lane 1 0:0 0.25:0.8 0.5:0.2 0.75:1 1:0
+fx Drive: Tape, amount 2
+random 1: rate 1.9, smooth 64, seed 423
+route random 1 > Gasp.fine 8, both
+route random 1 > Creak.level 6, both
+route velocity > f1.cutoff 18
+macro Voiced: Gasp.Air to 45, Under.level by 6
+macro Bones: Creak.level by 11
+macro Crowd: Gasp.Count to 6, Gasp.Scatter to 50
+macro Grave: Under.octave to -3, Gasp.Throat to -8
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Muffle: f1.cutoff to 440
+macro Heat: Drive.amount to 21, Drive.output to -6
+macro Stretch: Gasp.decay to 3.0, Creak.decay to 3.0
+set Drift 13, Voice spread 12
+set Voices 7
+)",
+R"(Cave Chitter
+A nest of small hard things wakes up.
+insects, chitter, swarm, creature
+main -7.1
+layer Click: Geiger / Classic, Rate 40, Bursts 70, Tube 3200, Ring 45, Hardness 80, Scatter 80, mix 0, level 2.0, amp 0.05 1 100 0.3, to f1
+layer Legs: Legion / Falling grains, Scatter 85, Grains 30, Direction 20, octave 2, mix -6, level 1.9, amp 0.1 1 100 0.3, to f1
+layer Squeal: Flame / Algorithm 5, Level 1 80, Level 2 70, Ratio 2 7, Depth 60, octave 2, mix -13, level -11.1, amp 0.02 1 100 0.2, to effects
+filter 1: State high-pass, cutoff 600, reso 15
+random 2: rate 9, smooth 0, seed 41
+route random 2 > Squeal.level 40, both
+route random 2 > Squeal.fine 90, both
+route random 2 > Click.Rate 20, both
+route lane 1 > Click.Rate 40
+fx Reverb: Cave, size 24, decay 1.6, mix 20
+gesture 2.2: once, key C3, level 0:0 0.2:0.6 0.6:1 1:0, lane 1 0:0 0.6:1 1:0.1
+fx Drive: Tape, amount 2
+random 1: rate 3.0, smooth 38, seed 424
+route random 1 > Click.fine 8, both
+route random 1 > Legs.level 6, both
+route velocity > f1.cutoff 10
+macro Swarm: Click.Rate to 300, Legs.Grains to 80
+macro Queen: Squeal.level by 9, Squeal.octave to 0
+macro Larger: Click.Tube to 900, Legs.octave to 0
+macro Deep nest: Reverb.mix to 55, Reverb.decay to 5
+macro Muffle: f1.cutoff to 431
+macro Heat: Drive.amount to 19, Drive.output to -6
+macro Stretch: Click.decay to 3.0, Legs.decay to 3.0
+macro Detune: Click.fine to 30, Legs.fine to -30
+set Drift 6, Voice spread 10
+)",
+R"(Wolf of Ash
+A long howl that rises, holds and breaks.
+wolf, howl, night, animal
+main 2.5
+layer Howl: Choir / Tenor / Soft / from O / to U, Count 1, Air 20, Vibrato 25, mix 0, level 2.0, amp 0.1 1 100 0.5, to f1
+layer Far: Choir / Alto / Soft / from U / to O, Count 2, Scatter 25, Air 30, mix -14, level -13.2, delay 0.35, amp 0.2 1 90 0.7, to effects
+layer Rough: Breath / Lips, Pressure 2.5, Growl 45, Bell 140, mix -13, level -13.7, amp 0.1 1 100 0.3, to f1
+filter 1: State low-pass, cutoff 2600, reso 12
+route lane 1 > Howl.Vowel 80
+lfo 1: Sine, rate 5.2, rise 1.2
+route lfo 1 > Howl.fine 18, both
+fx Delay: Dark, ms, 1 time 0.55, 1 level 45, feedback 30, mix 14
+fx Reverb: Hall, size 55, decay 3.4, mix 24
+gesture 3.6: once, key A3, pitch 0:-12 0.18:0 0.55:1 0.7:-1 1:-9, level 0:0.1 0.15:0.9 0.6:1 0.85:0.6 1:0, lane 1 0:0.2 0.3:1 0.8:0.6 1:0
+fx Drive: Tape, amount 2
+random 1: rate 2.3, smooth 40, seed 425
+route random 1 > Howl.fine 8, both
+route random 1 > Far.level 6, both
+route velocity > f1.cutoff 15
+macro Pack: Far.level by 11, Far.Count to 5
+macro Snarl: Rough.level by 9, Rough.Growl to 90
+macro Great wolf: Howl.octave to -1, Howl.Throat to -5
+macro Moor: Delay.mix to 40, Reverb.mix to 50
+macro Muffle: f1.cutoff to 249
+macro Heat: Drive.amount to 26, Drive.output to -6
+macro Stretch: Howl.decay to 3.0, Far.decay to 3.0
+macro Detune: Howl.fine to 45, Far.fine to -30
+set Drift 9, Voice spread 13
+set Voices 9
+)",
+R"(Imp Giggle
+A quick, spiteful little laugh.
+imp, laugh, small, fantasy
+main 5.7
+layer Titter: Choir / High / Hard / from E / to I, Count 1, Air 30, Throat 7, mix 0, level 2.0, amp 0.01 1 100 0.05, to f1
+layer Squeak: Legion / Grain vowel, Ratio 70, Formant 80, Width 30, octave 1, mix -10, level -14.4, amp 0.01 1 100 0.05, to f1
+filter 1: State high-pass, cutoff 350, reso 10
+fx Reverb: Room, size 14, decay 0.9, mix 16
+gesture 1.4: once, key C5, pitch 0:4 0.1:2 0.16:5 0.26:3 0.32:4 0.42:1 0.48:2 0.58:-1 0.66:6 1:-5, level 0:0 0.02:1 0.09:0 0.16:0 0.18:1 0.25:0 0.32:0 0.34:0.9 0.41:0 0.48:0 0.5:0.9 0.57:0 0.66:0 0.68:1 1:0
+fx Drive: Tape, amount 2
+random 1: rate 1.2, smooth 52, seed 426
+route random 1 > Titter.fine 8, both
+route random 1 > Squeak.level 6, both
+route velocity > f1.cutoff 11
+macro Bigger: Titter.octave to -1, Titter.Throat to -2
+macro Shrill: Squeak.level by 10
+macro Coven: Titter.Count to 5, Titter.Scatter to 45
+macro Hollow: Reverb.mix to 55, Reverb.decay to 3
+macro Muffle: f1.cutoff to 323
+macro Heat: Drive.amount to 19, Drive.output to -6
+macro Stretch: Titter.decay to 3.0, Squeak.decay to 3.0
+macro Detune: Titter.fine to 35, Squeak.fine to -40
+set Drift 14, Voice spread 16
 )",
     };
 }

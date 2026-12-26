@@ -32,6 +32,7 @@ CabalProcessor::CabalProcessor()
     }
     store.wake = [this] { triggerAsyncUpdate(); }; store.say = [this] (const Str& s) { say (s); }; store.imported = [this] (int l, std::vector<std::uint64_t> ids) { imported (l, ids); };
     store.renamed = [this] (std::uint64_t from, std::uint64_t to) { rewrite ([=] (State& s) { bool hit = false; for (auto& x : s.sound) if (x == from) { x = to; hit = true; } for (auto& l : s.zone) for (auto& z : l) if (z.sound == from) { z.sound = to; hit = true; } return hit; }); };
+    st.set (glob (uSubFilter), 1); st.set (glob (uMonoLow), 1);      // a new sound starts with a clean floor; saved work keeps what it had
     work = std::make_unique<Shop> (*this); readAbout(); push(); startTimerHz (30);
 }
 CabalProcessor::~CabalProcessor() { stopTimer(); sk::closeEditorFirst (*this); work = nullptr; store.stop(); cancelPendingUpdate(); }
@@ -192,6 +193,7 @@ void CabalProcessor::applyPreset (int index)
 {
     if (! juce::isPositiveAndBelow (index, numPresets())) return; const Lock sl (guard); close(); open(); auto s = std::make_unique<State>();
     if (const auto* a = aboutOf (index)) { if (a->text.isNotEmpty() && ! text::read (a->text.toStdString(), *s)) say (a->name + " is damaged: only its dials could be read."); if (isUserPreset (index)) if (auto xml = juce::parseXML (a->file)) store.load (*xml); }
+    if (index == 0) { s->set (glob (uSubFilter), 1); s->set (glob (uMonoLow), 1); }
     text::keepSetup (st, *s); step.touched.set(); setComposed ({}); Base::applyPreset (index); st = *s; changed(); ++gen; ++picked; close();
 }
 
@@ -376,7 +378,7 @@ bool CabalProcessor::presetSound (int index, vary::Sound& o, bool& waiting, int 
 {
     auto& lend = lent[(size_t) use]; int& whose = lentFor[(size_t) use];
     const bool waiting_ = std::exchange (waiting, false); if (! juce::isPositiveAndBelow (index, numPresets())) return false; const Lock sl (guard); if (waiting_ && whose == index && lend != nullptr) { o.st = *lend; o.lib = libOf (o.st, waiting); return true; }      // asked again: the dials are in o already
-    o = vary::plain(); lend = nullptr; whose = -1; const auto* a = aboutOf (index); if (! isUserPreset (index)) { const auto v = sk::presetValues (CabalTraits::presets()[(size_t) index], CabalTraits::params(), kNumParams); for (int i = 0; i < kNumParams; ++i) o.host[(size_t) i] = v[(size_t) i]; if (a != nullptr) text::read (a->text.toStdString(), o.st); return true; }
+    o = vary::plain(); lend = nullptr; whose = -1; const auto* a = aboutOf (index); if (! isUserPreset (index)) { const auto v = sk::presetValues (CabalTraits::presets()[(size_t) index], CabalTraits::params(), kNumParams); for (int i = 0; i < kNumParams; ++i) o.host[(size_t) i] = v[(size_t) i]; if (a != nullptr) text::read (a->text.toStdString(), o.st); if (index == 0) { o.st.set (glob (uSubFilter), 1); o.st.set (glob (uMonoLow), 1); } return true; }
     if (a == nullptr) return false;
     auto xml = juce::parseXML (a->file); if (xml == nullptr) return false; for (auto* e : xml->getChildWithTagNameIterator ("Param")) if (auto i = text::ids().find (e->getStringAttribute ("id").toStdString()); i != text::ids().end() && i->second < kNumParams) o.host[(size_t) i->second] = text::cleanValue (i->second, (float) e->getDoubleAttribute ("value"));
     if (a->text.isNotEmpty()) text::read (a->text.toStdString(), o.st); store.load (*xml); lend = std::make_shared<const State> (o.st); whose = index; o.lib = libOf (o.st, waiting); return true;

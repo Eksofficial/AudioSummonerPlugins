@@ -6,7 +6,7 @@ namespace cnc::factory
 R"(Iron Meridian
 A bowed rail that goes round the world and comes back warmer. Low keys; the wheel leans on the bow.
 drone, metal, bowed, dark, cinematic
-main -4.7
+main -4.0
 layer Rail: Strings / Bowed / Steel / Two / Apart 14, Speed 14, Force 55, Rosin 60, Place 8, Size -7, Body mix 60, mix 0, level -2.5, octave -1, amp 1.6 1 100 2.6, to f1, pan -20
 layer Core: Idol, Shape 1 2, Level 1 75, Tune 1 -0.07, Shape 2 2, Level 2 75, Tune 2 0.07, Sub 35, Noise 3, Drift 10, mix -2, level -5.8, octave -2, drive 7, amp 1.4 1 100 2.6, to f1
 layer Plate: Iron / Bar / Steel / Hand / Rings on, Hardness 20, Decay 9, Damping 25, mix -2, level 2.0, octave -1, amp 1.5 1 100 3, to f2, pan 30
@@ -52,6 +52,7 @@ lfo 3: Sine, rate 0.031, phase 210
 route lfo 3 > Deep.level 9, both
 route random 2 > Deep.level 7, both
 set Bass 25, Sub tune 36, Drop 8, Length 3.5, Epic 40, Scale 7, Clip 0
+set Voices 7
 )",
 R"(Monk Under Stone
 One man, one note, and the room that has learned it. The wheel lets the overtones out.
@@ -107,11 +108,12 @@ tie Monk > Wheel vocode 45, bands 24
 route lfo 2 > Deep.level 8, both
 route random 2 > Deep.level 6, both
 set Bass 18, Sub tune 34, Drop 5, Length 4, Epic 45, Scale 9, Clip 0
+set Voices 6
 )",
 R"(Black Harmonium
 Leaky reeds and tired bellows, played by nobody in particular. The wheel pumps harder.
 drone, organ, reed, folk, dark, chord
-main -3.6
+main -3.2
 layer Reeds: Breath / Reed / Slurred, Pressure 3, Bell 60, Hiss 25, Stiffness 45, mix -1, level -4.7, octave -1, amp 0.5 1 100 0.8, to f1, pan -25
 layer Free reed: Idol, Shape 1 2.4, Level 1 70, Tune 1 -0.08, Shape 2 2.6, Level 2 70, Tune 2 0.08, Width 1 22, Width 2 34, Noise 4, Colour 1.2, Drift 6, mix 0, level -6.3, drive 5, amp 0.4 1 100 0.8, to f1, pan 20
 layer Pedal: Idol, Shape 1 1.6, Level 1 80, Sub 30, Drift 8, mix -4, level -10.6, octave -2, amp 0.6 1 100 1, to f2
@@ -161,11 +163,12 @@ layer Deep: Idol, Shape 1 0, Level 1 100, Shape 2 0, Level 2 45, Tune 2 0.06, Dr
 route lfo 3 > Deep.level 8, both
 route random 2 > Deep.level 6, both
 set Bass 15, Drop 4, Length 2, Epic 20, Scale 4, Clip 0
+set Voices 7
 )",
 R"(Nine Fathoms
 A ring of bronze bowed under heavy water, sagging and recovering. Play low clusters; the wheel presses the bow.
 drone, horror, bronze, water, bowed
-main -10.8
+main -10.5
 layer Ring: Legion / Water rods, Water 30, Bow 0, Rods 50, velocity 85, mix 0, level -5.3, octave -1, amp 1.6 1 100 6, to f1, pan -20
 layer Fifth ring: Legion / Water rods, Water 30, Bow 30, Rods 60, velocity 85, mix -4, level -2.4, semitone 7, octave -1, amp 2.6 1 100 6, to f1, pan 30
 layer Hull: Idol, Shape 1 1.9, Level 1 80, Tune 1 -0.05, Shape 2 1.6, Level 2 80, Tune 2 0.05, Width 1 30, Noise 4, Drift 5, velocity 85, mix -1, level 2.0, octave -2, drive 8, amp 1.4 1 100 3, to f2
@@ -209,11 +212,12 @@ lfo 3: Sine, rate 0.029, phase 260
 route lfo 3 > Deep.level 10, both
 route random 1 > Deep.fine 4, both
 set Bass 28, Sub tune 34, Drop 6, Length 4, Epic 45, Scale 7.5, Clip 0
+set Voices 6
 )",
 R"(Hollow Sun
 A huge warm disc, and nothing at all inside it. The wheel turns up the light.
 drone, warm, bright, space, chord
-main -8.7
+main -8.0
 layer Disc: Idol, Shape 1 2, Level 1 75, Tune 1 -0.1, Shape 2 2, Level 2 75, Tune 2 0.1, Drift 6, velocity 100, mix 0, level 2.0, amp 2 1 100 3, voices 3, detune 15, to f1
 layer Corona: Codex / Power Climb / Spectral, Frame 30, Spread 4, velocity 100, mix -4, level -0.5, amp 2.6 1 100 3, voices 3, detune 11, to f2, pan 25
 layer Low rim: Idol, Shape 1 1.3, Level 1 90, Shape 2 1.3, Level 2 50, Tune 1 -0.04, Tune 2 0.04, Drift 7, velocity 100, mix -6, level -4.0, octave -2, drive 6, amp 1.6 1 100 2.6, to f1
@@ -261,11 +265,12 @@ layer Deep: Idol, Shape 1 0, Level 1 100, Shape 2 0, Level 2 45, Tune 2 0.05, Dr
 route lfo 1 > Deep.level 8, both
 route random 2 > Deep.level 6, both
 set Bass 16, Sub tune 40, Drop 7, Length 3.5, Epic 40, Scale 8, Clip 0
+set Voices 4
 )",
 R"(Ley Line
 A current in the ground that only dogs and glass can hear properly. The wheel brings it nearer.
 drone, ethereal, glass, magic, moving
-main -6.0
+main -5.3
 layer Glass: Iron / Bell / Glass / Hand / Rings on, Hardness 15, Decay 12, Damping 12, mix -2, level 2.0, amp 1.4 1 100 3, to f2, pan -25
 layer Ground: Idol, Shape 1 1.5, Level 1 80, Tune 1 -0.06, Shape 2 1.8, Level 2 70, Tune 2 0.06, Sub 20, Noise 4, Drift 6, mix 0, level -8.1, octave -1, drive 6, amp 1.6 1 100 2.4, to f1
 layer Flute: Breath / Flute / Slurred, Pressure 0.9, Hiss 45, Bell 60, Vibrato 8, mix -3, level -11.5, amp 2 1 100 1.8, to f2, pan 30
@@ -314,6 +319,7 @@ lfo 4: Sine, rate 0.027, phase 40
 route lfo 4 > Deep.level 10, both
 route random 2 > Deep.level 6, both
 set Bass 20, Sub tune 40, Drop 10, Length 3, Epic 40, Scale 7, Clip 0
+set Voices 7
 )",
 R"(Engine of Night
 Something large turns over once a second, far under the key you are holding. The wheel gives it fuel.
@@ -370,6 +376,7 @@ layer Deep: Idol, Shape 1 0, Level 1 100, Shape 2 0, Level 2 45, Tune 2 0.08, Dr
 route env 2 > Deep.level 8
 route lfo 2 > Deep.level 6, both
 set Bass 22, Sub tune 34, Drop 14, Length 2.5, Punch 70, Epic 30, Scale 4, Clip 0
+set Voices 7
 )",
 R"(Pale Horizon
 The line between ice and sky, drawn with a very long bow. The wheel lets the sun touch it.
@@ -422,6 +429,211 @@ lfo 4: Sine, rate 0.024, phase 310
 route lfo 4 > Deep.level 10, both
 route random 2 > Deep.level 6, both
 set Bass 15, Sub tune 45, Drop 5, Length 3, Epic 40, Scale 10, Clip 0
+set Voices 9
+)",
+R"(Black Obelisk
+One low note with a slowly turning edge. Hold a single key or a fifth.
+drone, dark, low, monolith
+main -8.5
+layer Root: Idol, Shape 1 2, Level 1 80, Tune 1 -0.05, Shape 2 2, Level 2 80, Tune 2 0.05, octave -1, mix 0, level 1.9, amp 2 1 100 3, to f1
+layer Floor: Idol, Shape 1 0, Level 1 100, octave -2, mix -3, level 2.0, amp 2 1 100 3, to effects
+layer Edge: Codex / Torn Saw / Cross-fade, Frame 20, octave 0, mix -10, level -4.2, amp 4 1 100 3, to f1
+layer Voice: Choir / Bass / Soft / from O / to U, Count 3, Throat -6, octave -1, mix -8, level -2.3, amp 5 1 100 3, to f1
+layer Air: Noise / Space, Colour 30, Movement 50, mix -13, level -12.1, amp 3 1 100 3
+filter 1: Ladder low-pass 24, cutoff 450, reso 30, drive 9
+lfo 1: Sine, rate 0.047
+lfo 2: Sine, rate 0.071
+route lfo 1 > f1.cutoff 15, both
+route lfo 1 > Edge.Frame 40
+route lfo 2 > Voice.level 30, both
+route lfo 2 > Voice.Vowel 40
+fx Drive: Tube, amount 5
+fx Reverb: Hall, size 60, decay 5, mix 22
+hold 10
+random 1: rate 0.7, smooth 33, seed 474
+route random 1 > Root.fine 8, both
+route random 1 > Floor.level 6, both
+route velocity > f1.cutoff 16
+macro Awaken: f1.cutoff to 2600, f1.reso to 50
+macro Choir: Voice.level by 9
+macro Teeth: Edge.level by 9, Edge.drive to 14
+macro Void: Floor.level by 5, Reverb.mix to 50
+macro Heat: Drive.amount to 20, Drive.output to -6
+macro Bloom: Root.attack to 8, Floor.attack to 9
+macro Detune: Root.fine to 35, Floor.fine to -40
+macro Spread: Root.pan to -55, Floor.pan to 55
+set Drift 11, Voice spread 11
+route velocity > Floor.level 22
+route velocity > Root.level 22
+)",
+R"(Sunless Sea
+A wide, heaving pad of low water and far horns.
+drone, ocean, vast, horns
+main -8.3
+layer Swell: Noise / Colours, Colour 12, Movement 80, Speed 0.2, High cut 2000, mix -5, level -4.9, amp 4 1 100 4
+layer Horns: Legion / War horns, Section 60, Blow 45, Growl 25, octave -1, mix -4, level 0.6, amp 3 1 100 3, to f1
+layer Deep: Idol, Shape 1 0, Level 1 100, Shape 2 0, Level 2 50, Tune 2 7.02, octave -2, mix -2, level 2.0, amp 3 1 100 4
+layer Far: Choir / Alto / Soft / from U / to O, Count 4, Scatter 20, mix -11, level -4.3, amp 6 1 100 4, to effects
+filter 1: State low-pass, cutoff 1100, reso 12
+lfo 1: Sine, rate 0.053
+lfo 2: Sine, rate 0.037, phase 90
+route lfo 1 > Horns.level 35, both
+route lfo 1 > f1.cutoff 12, both
+route lfo 2 > Far.level 30, both
+route lfo 2 > Swell.level 25, both
+fx Chorus: Ensemble, voices 4, rate 0.12, depth 5, mix 20
+fx Reverb: Hall, size 75, decay 6, mix 28
+hold 10
+fx Drive: Tape, amount 2
+random 1: rate 4.9, smooth 34, seed 475
+route random 1 > Swell.fine 8, both
+route random 1 > Horns.level 6, both
+route velocity > f1.cutoff 10
+macro Surface: f1.cutoff to 4500
+macro Fleet: Horns.level by 8
+macro Storm: Swell.level by 9, lfo 1.rate to 0.2
+macro Abyss: Deep.level by 5, Far.level by -12
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Heat: Drive.amount to 26, Drive.output to -6
+macro Bloom: Swell.attack to 8, Horns.attack to 9
+macro Detune: Swell.fine to 45, Horns.fine to -40
+set Drift 11, Voice spread 9
+set Voices 9
+)",
+R"(Hive Heart
+A warm insect hum with a pulse in it.
+drone, hive, organic, pulse
+main 1.1
+layer Wings: Flame / Algorithm 5, Level 1 85, Level 2 70, Ratio 2 1.01, Level 3 50, Ratio 3 2.01, Depth 45, Feedback 30, octave -1, mix -1, level -2.4, amp 2 1 100 2.5, to f1
+layer Mass: Legion / Saw crowd, Scatter 30, Density 80, Overlap 70, octave -1, mix -4, level -7.1, amp 2.5 1 100 2.5, to f1
+layer Pulse: Legion / Bass drum, Attack 10, Brightness 10, Decay 30, octave -2, mix -6, level 2.0, amp 0.001 0.3 0 0.1, to direct
+layer Clock: Idol, amp 0 1.2 0 0.02, loop, mute
+layer Sub: Idol, Shape 1 0, Level 1 100, octave -2, mix -6, level -13.4, amp 2 1 100 2.5, to effects
+tie Clock > Pulse strike 100, own 0
+filter 1: State low-pass, cutoff 1300, reso 30
+lfo 1: Sine, rate 0.83
+random 2: rate 6, smooth 60, seed 215
+route lfo 1 > f1.cutoff 10, both
+route random 2 > Wings.fine 14, both
+route random 2 > Mass.level 15, both
+fx Drive: Tape, amount 4
+fx Reverb: Plate, size 30, decay 2, mix 14
+hold 10
+random 1: rate 2.7, smooth 67, seed 476
+route random 1 > Wings.fine 8, both
+route random 1 > Mass.level 6, both
+route velocity > f1.cutoff 14
+macro Angry: Wings.Depth to 90, f1.cutoff to 3200
+macro Racing heart: Clock.decay to 0.5
+macro No heart: Pulse.level by -60
+macro Swarm: Mass.level by 7, Mass.fine to 30
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Heat: Drive.amount to 23, Drive.output to -6
+macro Bloom: Wings.attack to 8, Mass.attack to 9
+macro Detune: Wings.fine to 45, Mass.fine to -40
+set Drift 13, Voice spread 14
+set Voices 10
+)",
+R"(Bronze Sky
+Huge gongs bowed until they sing. Slow to arrive.
+drone, gong, ritual, metallic
+main -6.4
+layer Gong: Codex / Gong Bloom / Cross-fade, Frame 30, Spread 5, octave -1, mix 0, level 2.0, amp 4 1 100 4, voices 4, detune 12, to f1
+layer Bowed: Strings / Bowed / Wire / Two / Apart 45, Speed 12, Force 70, Sympathy 60, octave -1, mix -6, level 1.8, amp 3 1 100 3, to f1
+layer Bell: Iron / Bell / Bronze / Mallet / Rings on, Hardness 20, Decay 12, octave -2, mix -7, level 1.1, amp 0.001 1 100 4, to effects
+layer Base: Idol, Shape 1 0, Level 1 100, octave -2, mix -6, level 0.2, amp 4 1 100 4
+layer Clock: Idol, amp 0 7 0 0.02, loop, mute
+tie Clock > Bell strike 85, own 0
+filter 1: State low-pass, cutoff 1700, reso 15
+lfo 1: Sine, rate 0.041
+route lfo 1 > Gong.Frame 60
+route lfo 1 > f1.cutoff 14, both
+random 2: rate 0.7, smooth 70, seed 216
+route random 2 > Bowed.Force 20, both
+route random 2 > Gong.level 14, both
+fx Reverb: Cave, size 70, decay 7, mix 26
+hold 12
+fx Drive: Tape, amount 2
+random 1: rate 3.2, smooth 33, seed 477
+route random 1 > Gong.fine 8, both
+route random 1 > Bowed.level 6, both
+route velocity > f1.cutoff 14
+macro Shimmer: f1.cutoff to 6000, Gong.octave to 0
+macro Bells: Bell.level by 9, Clock.decay to 3
+macro Bowed iron: Bowed.level by 8
+macro Endless hall: Reverb.mix to 55
+macro Heat: Drive.amount to 20, Drive.output to -6
+macro Bloom: Gong.attack to 8, Bowed.attack to 9
+macro Detune: Gong.fine to 45, Bowed.fine to -40
+macro Spread: Gong.pan to -55, Bowed.pan to 55
+set Drift 8, Voice spread 8
+set Voices 7
+)",
+R"(Reactor Core
+A machine drone that beats against itself; raise the wheel to push it critical.
+drone, sci-fi, reactor, tension
+main -3.2
+layer A: Idol, Shape 1 2, Level 1 80, octave -1, mix -3, level 0.7, amp 1.5 1 100 2, to f1
+layer B: Idol, Shape 1 3, Level 1 70, Width 1 30, octave -1, fine 14, mix -4, level 0.2, amp 1.5 1 100 2, to f1
+layer Coolant: Noise / Tape, Colour 60, Grain 10, Hum 60, mix -11, level -10.4, amp 2 1 100 2
+layer Core: Flame / Algorithm 5, Level 1 80, Level 2 60, Ratio 2 3.02, Depth 30, octave -2, mix -4, level 2.0, amp 2 1 100 2
+layer Warning: Idol, Shape 1 0, Level 1 70, octave 1, mix -17, level -11.7, amp 0.3 0.6 0 0.2, loop, to effects
+filter 1: Ladder low-pass 24, cutoff 650, reso 40, drive 10
+lfo 1: Sine, rate 0.23
+route lfo 1 > f1.cutoff 10, both
+route wheel > f1.cutoff 35
+route wheel > Core.Depth 55
+route wheel > Warning.level 20
+route wheel > B.fine 30
+fx Drive: Transformer, amount 5
+fx Reverb: Plate, size 40, decay 2.6, mix 16
+hold 10
+random 1: rate 4.8, smooth 39, seed 478
+route random 1 > A.fine 8, both
+route random 1 > B.level 6, both
+route velocity > f1.cutoff 11
+macro Critical: f1.cutoff to 3000, Core.Depth to 90
+macro Klaxon: Warning.level by 12
+macro Coolant leak: Coolant.level by 10
+macro Deeper: A.octave to -2, B.octave to -2
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Heat: Drive.amount to 26, Drive.output to -6
+macro Bloom: A.attack to 8, B.attack to 9
+macro Detune: A.fine to 30, B.fine to -40
+set Drift 12, Voice spread 13
+)",
+R"(Old Hurdy
+A hurdy-gurdy left turning in a corner; its buzz comes and goes.
+drone, folk, hurdy-gurdy, medieval
+main -1.1
+layer Melody: Legion / Hurdy-gurdy, Brightness 55, Body 60, Buzz 30, mix 0, level 2.0, amp 0.3 1 100 0.8
+layer Drone low: Legion / Hurdy-gurdy, Brightness 40, Body 70, Buzz 15, octave -1, mix -4, level 0.5, amp 0.6 1 100 1
+layer Drone fifth: Legion / Hurdy-gurdy, Brightness 45, Body 55, Buzz 20, octave -1, semitone 7, mix -6, level -0.5, amp 0.8 1 100 1
+layer Pipe: Legion / Shawm, Brightness 35, Nasal 60, Breath 20, octave -1, mix -10, level -5.2, amp 1 1 100 1, to f1
+filter 1: State low-pass, cutoff 3000, reso 8
+lfo 1: Sine, rate 1.4
+route lfo 1 > Melody.Buzz 30
+route lfo 1 > Melody.level 10, both
+random 2: rate 2, smooth 70, seed 217
+route random 2 > Melody.fine 6, both
+route random 2 > Drone low.fine 5, both
+route wheel > Melody.Buzz 60
+fx Reverb: Hall, size 34, decay 2, mix 18
+hold 8
+fx Drive: Tape, amount 2
+random 1: rate 4.6, smooth 56, seed 479
+route random 1 > Melody.fine 8, both
+route random 1 > Drone low.level 6, both
+route velocity > f1.cutoff 18
+macro Buzzing: Melody.Buzz to 90, Drone low.Buzz to 60
+macro Pipes: Pipe.level by 9
+macro Bright hall: Melody.Brightness to 90, f1.cutoff to 9000
+macro Chapel: Reverb.mix to 50, Reverb.decay to 5
+macro Heat: Drive.amount to 26, Drive.output to -6
+macro Bloom: Melody.attack to 8, Drone low.attack to 9
+macro Detune: Melody.fine to 45, Drone low.fine to -30
+macro Spread: Melody.pan to -55, Drone low.pan to 55
+set Drift 14, Voice spread 10
 )",
     };
 }

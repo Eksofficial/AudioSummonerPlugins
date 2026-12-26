@@ -52,7 +52,7 @@ namespace cnc::factory
         {
             p.kind = kind; for (int c = 0; c < kNumParams; ++c) p.host[(size_t) c] = control (c).def;
             for (int l = 0; l < kLayers; ++l) set (layerS (l, sEngine), eEmpty);
-            set (filterS (0, gOn), 0); p.st.presetType = (std::int8_t) kind;
+            set (filterS (0, gOn), 0); set (glob (uSubFilter), 1); set (glob (uMonoLow), 1); p.st.presetType = (std::int8_t) kind;
             int n = 0; for (Sv all (text); ! all.empty();)
             {
                 const auto e = all.find ('\n'); line = trim (all.substr (0, e)); all = e == Sv::npos ? Sv() : all.substr (e + 1); if (line.empty()) continue;

@@ -560,8 +560,27 @@ namespace sk
             std::fill (held.begin(), held.end(), 1.0);
             pos = 0; rel = 1.0; minReq = 1.0; sum = (double) (delay + 1);
             for (auto& h : hist) h = { 0.0, 0.0, 0.0 };
+            for (auto& h : ring) h.fill (0.0);
+            at = 0;
         }
-        int latency() const { return delay; }
+        // Opt-in, after prepareBassSafe(): the peak between samples is read through an 8x, 32-tap interpolator instead of the cubic, which misses up to
+        // 2 dB on sharp high material. The sound waits kFirWait samples more, so that the gain is down when the peak arrives (latency() says so).
+        void preciseTruePeak()
+        {
+            fine = true; const double pi = 3.14159265358979323846;
+            for (int p = 0; p < kFirPhases; ++p)
+            {
+                double sum = 0.0; const double frac = (double) (p + 1) / (double) (kFirPhases + 1);
+                for (int k = 0; k < kFirTaps; ++k)
+                {
+                    const double x = (double) (k - kFirWait + 1) - frac, sinc = std::sin (pi * x) / (pi * x), w = 0.42 + 0.5 * std::cos (pi * x / kFirWait) + 0.08 * std::cos (2.0 * pi * x / kFirWait);
+                    fir[p][k] = sinc * w; sum += fir[p][k];
+                }
+                for (int k = 0; k < kFirTaps; ++k) fir[p][k] /= sum;
+            }
+            reset();
+        }
+        int latency() const { return delay + (fine ? kFirWait : 0); }
         void setCeiling (double lin) { ceiling = lin; }
         double gainReduction() const { return rel; }
 
@@ -571,7 +590,30 @@ namespace sk
             const int len = delay + 1;
             double pk = 0.0;
             for (int c = 0; c < n; ++c) pk = std::max (pk, std::abs (io[c]));
-            if (tp)
+            if (fine)
+            {
+                pk = 0.0;
+                for (int c = 0; c < n; ++c)
+                {
+                    auto& h = ring[(size_t) c];
+                    h[(size_t) at] = h[(size_t) (at + kFirTaps)] = io[c];                       // written twice: the newest 32 always lie in a row
+                    const double* x = h.data() + at + 1;                                        // oldest first
+                    const double out = x[kFirWait - 1];                                         // the sample that leaves the detector, kFirWait behind
+                    double m = std::abs (out);
+                    const double near = std::max ({ m, std::abs (x[kFirWait]), std::abs (x[kFirWait - 2]), std::abs (x[kFirWait + 1]) });
+                    if (near * 3.0 > ceiling)                                                   // quiet stretches cannot reach the ceiling between samples
+                        for (int p = 0; p < kFirPhases; ++p)
+                        {
+                            double y = 0.0;
+                            for (int k = 0; k < kFirTaps; ++k) y += fir[p][k] * x[k];
+                            m = std::max (m, std::abs (y));
+                        }
+                    pk = std::max (pk, m);
+                    io[c] = out;
+                }
+                at = (at + 1) % kFirTaps;
+            }
+            else if (tp)
             {
                 // the peak between samples: a cubic through the last four samples, at a quarter, a half and three quarters of the way between the middle two
                 for (int c = 0; c < n; ++c)
@@ -624,6 +666,11 @@ namespace sk
         double minReq = 1.0, rel = 1.0, sum = 65.0, relC = 0.99, ceiling = 0.89;
         bool tp = false;                                   // true-peak detection (prepareBassSafe)
         std::array<std::array<double, 3>, MaxCh> hist {};  // the last three input samples per channel
+        static constexpr int kFirTaps = 32, kFirWait = 16, kFirPhases = 7;
+        bool fine = false;                                 // preciseTruePeak()
+        double fir[kFirPhases][kFirTaps] {};
+        std::array<std::array<double, 2 * kFirTaps>, MaxCh> ring {};
+        int at = 0;
     };
 
     //==========================================================================
