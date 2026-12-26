@@ -377,9 +377,9 @@ namespace cnc::ui
             void still (G& g)
             {
                 const auto r = getLocalBounds().toFloat(); g.setColour (col (T().inset)); g.fillRoundedRectangle (r, 10);
-                const Col lit = slotCol (h.layer), back = col (kDark.muted);
+                const Col lit = slotCol (h.layer), back = col (Scr().muted);
                 g.setGradientFill (juce::ColourGradient (lit.withAlpha (0.10f), r.getCentreX(), r.getBottom(), lit.withAlpha (0.0f), r.getCentreX(), r.getY(), true)); g.fillRoundedRectangle (r, 10);
-                front_.clear(); if (row.empty()) { text (g, h.p.shop().all.working ? "Listening to the whole sound..." : "Play a sound to see it here.", r, plex (11), col (kDark.muted), Just::centred); return; }
+                front_.clear(); if (row.empty()) { text (g, h.p.shop().all.working ? "Listening to the whole sound..." : "Play a sound to see it here.", r, plex (11), col (Scr().muted), Just::centred); return; }
                 int front = at; if (front < 0) { float best = -1; for (int k = 0; k < kRows_; ++k) { float sum = 0; for (float v : row[(size_t) k]) sum += v; if (sum > best) { best = sum; front = k; } } }
                 const float high = r.getHeight() * (0.34f + 0.24f * epic()), baseY = r.getBottom() - 9, deep = r.getHeight() - high - 26;
                 for (int k = kRows_; --k >= 0;)
@@ -628,7 +628,7 @@ namespace cnc::ui
         {
             FilterSend (Host& x, int l_) : Ctl (x), l (l_) { setTitle ("Send to Filter 1"); tip = "This layer passes no filter. Drag here: it goes through Filter 1, cutoff across, resonance up."; setMouseCursor (juce::MouseCursor::DraggingHandCursor); }
             int l; bool sent = false;
-            void paint (G& g) override { if (sent) return; const auto r = getLocalBounds().toFloat(); g.setColour (col (kDark.inset, hot ? 0.55f : 0.72f)); g.fillRoundedRectangle (r, 6); text (g, "Not filtered: drag to send", r, plex (10.5f, 1), col (kDark.value), Just::centred); }
+            void paint (G& g) override { if (sent) return; const auto r = getLocalBounds().toFloat(); g.setColour (col (Scr().inset, hot ? 0.55f : 0.72f)); g.fillRoundedRectangle (r, 6); text (g, "Not filtered: drag to send", r, plex (10.5f, 1), col (Scr().value), Just::centred); }
             void put_ (P2 at) { const float x = juce::jlimit (0.0f, 1.0f, at.x / (float) getWidth()), y = juce::jlimit (0.0f, 1.0f, 1 - at.y / (float) getHeight()); h.change (filterP (0, fCutoff), valueOf (control (filterP (0, fCutoff)), x)); h.change (filterP (0, fReso), valueOf (control (filterP (0, fReso)), y * 0.8f)); }
             void mouseDown (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu()) return; sent = true; h.change (layerS (l, sToF1), 1); if (! h.on (filterS (0, gOn))) h.change (filterS (0, gOn), 1); h.status = h.nodeName (l) + " now goes through Filter 1."; repaint(); }
             void mouseDrag (const juce::MouseEvent& e) override { if (sent && e.getDistanceFromDragStart() > 3) put_ (e.position); }
@@ -790,11 +790,11 @@ namespace cnc::ui
             MoveStrip (Host& x, const Screen& s) : Ctl (x), screen (s), n (juce::jlimit (0, 5, x.p.desk.lane - 1))
             {
                 setTitle ("Movement"); setOpaque (false);
-                box = std::make_unique<CurveBox> (h, 32, [this] { Gesture g = h.st().gesture; return curve (g, n); }, [this] (const CurveBox::C& c) { h.edit ([this, &c] (State& q) { wake (q.gesture); curve (q.gesture, n) = c; }); }, n < 2 ? col (kDark.value) : srcCol (mGest1 + n - 2, false));
+                box = std::make_unique<CurveBox> (h, 32, [this] { Gesture g = h.st().gesture; return curve (g, n); }, [this] (const CurveBox::C& c) { h.edit ([this, &c] (State& q) { wake (q.gesture); curve (q.gesture, n) = c; }); }, n < 2 ? col (Scr().value) : srcCol (mGest1 + n - 2, false));
                 box->fill = rest (n) <= 0.01f; box->centre = n == 0; box->tip = "Double-click to add a point, drag a line to bend it. Right-click to clear.";
                 box->drawn = [this] { Gesture g = h.st().gesture; return curve (g, n).n > 0; }; box->clear = [this] { h.edit ([this] (State& q) { curve (q.gesture, n).n = 0; }); };
                 box->first = [this] { CurveBox::C o; o.n = 3; const float r = rest (n); o.p[0] = { 0, r, 0 }; o.p[1] = { 0.5f, r, 0 }; o.p[2] = { 1, r, 0 }; return o; };
-                box->over = [this] (G& g, R q) { if (! box->drawn()) text (g, "double-click to draw", q, plex (11.5f), col (kDark.muted), Just::centred); const float at = h.p.gestureRunning() ? h.p.gestureProgress() : -1.0f; if (at >= 0) { g.setColour (col (kDark.text, 0.30f)); g.fillRect (R (q.getX() + juce::jmin (1.0f, at) * q.getWidth(), q.getY(), 1, q.getHeight())); } };
+                box->over = [this] (G& g, R q) { if (! box->drawn()) text (g, "double-click to draw", q, plex (11.5f), col (Scr().muted), Just::centred); const float at = h.p.gestureRunning() ? h.p.gestureProgress() : -1.0f; if (at >= 0) { g.setColour (col (Scr().text, 0.30f)); g.fillRect (R (q.getX() + juce::jmin (1.0f, at) * q.getWidth(), q.getY(), 1, q.getHeight())); } };
                 addAndMakeVisible (*box);
             }
             // the first line drawn switches the gesture on, as long as the timeline, with the tails left alone

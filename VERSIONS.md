@@ -200,7 +200,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Cabal 1.11.0 (2026-12-26): a new look, first step
 
-- The redesign after the owner's mock-up begins: a warm Grimoire palette, square corners, underlined tabs, no corner marks, and no text under 11 point. Dark and Light. Keys, segmented selectors and sliders are squared, sliders take a diamond to hold, the header takes the family lettering, the Main cards carry a lamp, the layer names sit on one line with boxed Mute and Solo, and Epic and Bass show a star behind a larger number. Lamps are diamonds and the numbers in the dials use the serif face. In Crypt the chain boxes carry the lamp and S above the name, the dials are larger and the modulators stand in two rows.
+- The redesign after the owner's mock-up begins: a warm Grimoire palette, square corners, underlined tabs, no corner marks, and no text under 11 point. Dark and Light. Keys, segmented selectors and sliders are squared, sliders take a diamond to hold, the header takes the family lettering, the Main cards carry a lamp, the layer names sit on one line with boxed Mute and Solo, and Epic and Bass show a star behind a larger number. Lamps are diamonds and the numbers in the dials use the serif face. In Crypt the chain boxes carry the lamp and S above the name, the dials are larger and the modulators stand in two rows. In Light, displays, toy tiles and black keys are dark slate instead of black.
 
 ### Cabal 1.10.1 (2026-12-26): surround level
 

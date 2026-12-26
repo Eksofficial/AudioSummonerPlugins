@@ -12,12 +12,13 @@ namespace cnc::ui
 
     // ---- tokens
     const Theme& T();                       // the page's theme
+    const Theme& Scr();                     // what its displays draw with: dark in Dark, slate in Light
     void setLight (bool); bool savedLight(); void saveLight (bool);                         // one choice for every plugin that has a light skin (AudioSummoner/light-mode.txt)
     int savedOpen(); void saveOpen (int);                                                    // which modulator panel on SPIRITS stands open (0..2), -1 none; remembered for this computer
     inline float dimmed() { return &T() == &kDark ? 0.42f : 0.66f; }                       // the strength of a disabled control; on parchment it needs more to stay readable
     Col inkOn (Col fill);                                                                  // the text colour that reads on a filled button, tab or cell
     inline Col col (std::uint32_t rgb, float a = 1) { return Col ((juce::uint8) (rgb >> 16), (juce::uint8) (rgb >> 8), (juce::uint8) rgb, a); }
-    inline Col slotCol (int l, float a = 1) { return col (l == kInput ? kDark.input : kDark.slot[l & 7], a); }         // inside displays
+    inline Col slotCol (int l, float a = 1) { return col (l == kInput ? Scr().input : Scr().slot[l & 7], a); }         // inside displays
     inline Col slotPage (int l, float a = 1) { return col (l == kInput ? T().input : T().slot[l & 7], a); }          // on the page
     Col srcCol (int source, bool page = true);                                             // a modulator's family colour
     Str srcName (int source); Str srcShort (int source);
@@ -34,10 +35,10 @@ namespace cnc::ui
     void snug (const Str&, const juce::Font&, float box);                                  // tells textCheck when a word comes nearer than 4 px to the edge of its box
     juce::Path tile (R, float c = 5);                                                       // a box with round corners
     void corners (G&, R, float c, Col);                                                    // rounds a display off: paints its corners in the colour around it
-    float headLine (G&, R, const Str& name, const Str& live, Col = col (kDark.text));       // the one title line inside a display: its name left, its live value right; returns its foot
+    float headLine (G&, R, const Str& name, const Str& live, Col = col (Scr().text));       // the one title line inside a display: its name left, its live value right; returns its foot
     void plate (G&, R, bool grid = true);                                                  // the dark inset of a display
     void halo (G&, P2, float r, Col, float strength);
-    void meterRow (G&, R, float level, Col, int cells, Col off = col (kDark.line, 0.75f));                                    // little blocks, level 0..1
+    void meterRow (G&, R, float level, Col, int cells, Col off = col (Scr().line, 0.75f));                                    // little blocks, level 0..1
     void tieIcon (G&, int kind, R, Col);
     void curvePath (juce::Path&, const float* y, int n, R, float lo, float hi, bool start = true);
     template <int N> juce::Path pathOf (const Curve<N>& c, R r) { juce::Path p; for (int i = 0; i <= 160; ++i) { const float x = i / 160.0f, y = md::curveAt (c, x); const P2 q (r.getX() + x * r.getWidth(), r.getBottom() - y * r.getHeight()); if (i == 0) p.startNewSubPath (q); else p.lineTo (q); } return p; }
@@ -221,7 +222,7 @@ namespace cnc::ui
     struct Display : Ctl
     {
         Display (Host& x, std::function<void (G&, R)> f, bool l = true) : Ctl (x), draw (std::move (f)), live (l) {}
-        std::function<void (G&, R)> draw; bool live, grid = true, box = true, lit = false; std::function<void (const juce::MouseEvent&, int)> mouse; Str head; std::function<Str()> says; Col glow = juce::Colours::transparentBlack; Col saysCol = col (kDark.text); std::function<void()> onHead; bool inHead = false;   // head, says: its title line; onHead: a click on that line. int: 0 down, 1 drag, 2 up, 3 double, 4 move. lit: it draws its own plate, with light on it
+        std::function<void (G&, R)> draw; bool live, grid = true, box = true, lit = false; std::function<void (const juce::MouseEvent&, int)> mouse; Str head; std::function<Str()> says; Col glow = juce::Colours::transparentBlack; Col saysCol = col (Scr().text); std::function<void()> onHead; bool inHead = false;   // head, says: its title line; onHead: a click on that line. int: 0 down, 1 drag, 2 up, 3 double, 4 move. lit: it draws its own plate, with light on it
         std::function<void (float)> wheel; std::function<bool()> liveWhen; bool wasSounding = true, wasLive = false;
         void paint (G& g) override { const auto r = getLocalBounds().toFloat(); if (box && ! lit) { g.fillAll (col (T().inset)); plate (g, r, grid); if (! glow.isTransparent()) { g.setGradientFill (juce::ColourGradient (glow.withAlpha (0.13f), r.getCentreX(), r.getCentreY(), glow.withAlpha (0.0f), r.getRight(), r.getBottom(), true)); g.fillRect (r); } } draw (g, r); if (head.isNotEmpty() || says) headLine (g, r, head, says ? says() : Str(), saysCol); if (box) corners (g, r, 5, col (T().panel)); }
         int turn = -1;                                    // 0 or 1: drawn 15 times a second, on even or odd ticks; -1: 30, or 15 while the window draws slowly
@@ -238,7 +239,7 @@ namespace cnc::ui
         CurveBox (Host& x, int most, std::function<C()> g, std::function<void (const C&)> s, Col k) : Ctl (x), cap (most), get (std::move (g)), set (std::move (s)), colour (k) { setOpaque (true); tip = "Double-click to add or remove a point, drag a line to bend it."; }
         int cap; std::function<C()> get; std::function<void (const C&)> set; Col colour; std::function<void (G&, R)> under, over; std::function<juce::Path (R)> path; std::function<int (R, P2*)> points; bool ends = false; Glim glim; bool centre = false, fill = true, live = true; std::function<bool()> drawn; std::function<C()> first; std::function<void()> clear; Str clearName = "Clear the curve"; int grab = -1, bendAt = -1; float bend0 = 0; std::function<bool (const juce::MouseEvent&, int)> handles;   // handles: drags on a curve that is still set by dials
         std::function<void (G&, R)> behind; std::function<float()> behindKey;               // what stands still behind the line, and a number that changes with it
-        float top = 0; Str head; std::function<Str()> says, name; Col saysCol = col (kDark.text); std::function<void()> onHead; bool inHead = false; Str said;       // top: the room of its title line
+        float top = 0; Str head; std::function<Str()> says, name; Col saysCol = col (Scr().text); std::function<void()> onHead; bool inHead = false; Str said;       // top: the room of its title line
         R area() const { return getLocalBounds().toFloat().withTrimmedTop (top).reduced (8, 8); }
         void paint (G&) override; void tick() override { if (says) if (const auto s = says(); s != said) { said = s; repaint(); } if (live && (h.sounding ? ! h.slow || (h.beat & 1) == 0 : wasLive || glim.L.busy())) repaint(); wasLive = h.sounding; } bool wasLive = false;
         void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent& e) override { if (inHead) { inHead = false; if (e.getDistanceFromDragStart() < 4) onHead(); return; } if (handles) handles (e, 2); grab = bendAt = -1; repaint(); } void mouseDoubleClick (const juce::MouseEvent&) override;
