@@ -402,7 +402,7 @@ namespace cnc::compose
                 }
                 ties.push_back (find ("Sub") != nullptr ? "tie Punch > Sub duck 42, threshold -30, release 110" : "tie Crack > Body duck 25, threshold -26, release 60");
                 openFilter(); drive (bySize (3, 4, 5, 6));
-                lines.push_back ("fx Transient: Full range, attack " + num (std::round (3 + dice.f (25, 0, 3))) + ", sustain " + num (std::round (dice.f (26, -3, 1))) + ", Soft clip");
+                lines.push_back ("fx Transient: Full range, attack " + num (std::round (3 + dice.f (25, 0, 3))) + ", sustain " + num (std::round (dice.f (26, -3, 1))) + ", drive 25, Soft clip");
                 reverb();
                 stage (lead ? 0 : bySize (0, 26, 38, 52), bySize (16, 24, 32, 40), bySize (0, 10, 26, 40), bySize (10, 18, 22, 26), bySize (22, 30, 42, 52));
                 lines.push_back (gesture (t0 + bySize (0.7f, 1.3f, 2.3f, 3.8f), "0:" + num (std::round (dice.f (27, 3, 7))) + " 0.04:0 1:" + num (-std::round (dice.f (28, 0, 3))), ""));
@@ -430,7 +430,7 @@ namespace cnc::compose
                 if (size >= 2) subLayer (0.006f, -12, 0.45f * k);
                 else { auto& x = add ("Late", mat (rDebris, 18, 1), -11, fall + gap * 3, 0.02f, 0.5f * k); x.pan = dice.f (21, -30, 30); }
                 openFilter(); drive (bySize (2, 3, 4, 5));
-                lines.push_back ("fx Transient: " + std::string (dice.pick (25, 2) == 0 ? "Highs" : "Full range") + ", attack " + num (std::round (4 + dice.f (26, 0, 4))) + ", sustain -2, Soft clip");
+                lines.push_back ("fx Transient: " + std::string (dice.pick (25, 2) == 0 ? "Highs" : "Full range") + ", attack " + num (std::round (4 + dice.f (26, 0, 4))) + ", sustain -2, drive 25, Soft clip");
                 reverb (0.9f, 0.7f);
                 stage (bySize (0, 0, 16, 28), bySize (14, 24, 32, 40), bySize (0, 0, 14, 24), bySize (8, 14, 18, 22), bySize (30, 40, 48, 55));
                 lines.push_back (gesture (bySize (0.7f, 1.1f, 1.9f, 3), "0:" + num (std::round (dice.f (27, 2, 6))) + " 0.06:0 1:" + num (-std::round (dice.f (28, 0, 3))), ""));

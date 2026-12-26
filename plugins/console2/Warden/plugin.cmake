@@ -10,6 +10,7 @@ summoner_add_plugin(Warden Wrdn "Fx|Dynamics"
     ${CMAKE_CURRENT_LIST_DIR}/Source/WardenEditor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/WardenEditor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/WardenDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/WardenLimiter.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/WardenParams.h
 )
 target_link_libraries(Warden PRIVATE WardenAssets)

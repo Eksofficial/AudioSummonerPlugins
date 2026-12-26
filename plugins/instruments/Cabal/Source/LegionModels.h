@@ -24,7 +24,7 @@ namespace cnc
         { "Folded sine",    { "Curve",     "Fold",       "Lean"      }, mfFm | mfPitched, 0.291f, 0.265f, 0 },
         { "Two-tone FM",    { "Ratio",     "Depth",      "Feedback"  }, mfFm | mfPitched, 0.235f, 0.214f, 0 },
         { "Harmonics",      { "Bumps",     "Harmonic",   "Width"     }, mfFm | mfPitched, 0.336f, 0.29f, 1.52f },
-        { "Wave map",       { "Bank",      "Row",        "Column"    }, mfFm | mfPitched, 0.0157f, 0.0157f, 0 },
+        { "Wave map",       { "Bank",      "Row",        "Column"    }, mfFm | mfPitched, 0.157f, 0.157f, 0 },
         { "Chords",         { "Chord",     "Inversion",  "Wave"      }, mfFm | mfPitched | mfDrone | mfOnePath, 0.242f, 0.275f, 0 },
         { "String machine", { "Chord",     "Filter",     "Registers" }, mfFm | mfPitched, 0.503f, 0.514f, 0 },
         { "Saw crowd",      { "Scatter",   "Density",    "Overlap"   }, mfFm | mfPitched | mfDrone | mfOnePath, 0.465f, 0.436f, 0 },

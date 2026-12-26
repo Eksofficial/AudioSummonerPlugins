@@ -22,7 +22,7 @@ namespace cnc
         static float compOut (float inDb, float thr, float ratio, float knee, float makeup) { return inDb - fx::compReduction (inDb, thr, ratio, knee) + makeup; }
         static int eqSlope (float gain) { return fx::eqSlope (gain); }                        // dB an octave of a cut band
         static double delayMs (float beats, bool freeTime, double bpm) { return fx::delaySamples (beats, freeTime, bpm < 1 ? 120 : bpm, 48000) / 48.0; }
-        static float reverbDecay (float hz, float decay, float low, float high, float size) { return fx::revDecayAt (hz, decay, low, high, size); }
+        static float reverbDecay (float hz, float decay, float low, float high, float size) { return room::decayAt (hz, decay, low, high, size); }
         // the EQ's curve in dB; band -1 = all bands; chan 0 = everything a left or right sound passes when middle and sides are one, 1 = middle, 2 = sides
         static void eqResponse (const State& s, const float* host, int band, int chan, double sr, const float* hz, float* db, int n)
         {
@@ -173,7 +173,7 @@ namespace cnc
                 if (from < n) { q.asleep = false; q.quiet = 0; fx::Ctx t = c; t.at = c.at + from; m.tick (t, true); q.wake = false; aimMix (q, m, f, c, true); }
             }
             for (int k = 0; k < nc; ++k) std::copy (x[k], x[k] + n, dry[k]);
-            if (q.inG < 1 || ! q.want) { float v = q.inG; for (int i = 0; i < n; ++i) { v = std::clamp (v + q.dir, 0.0f, 1.0f); if (m.adds()) for (int k = 0; k < nc; ++k) x[k][i] *= v; } q.inG = v; }     // started, or moved to another place, in the middle of a sound: what it records has no edge
+            if (q.inG < 1 || ! q.want) { float v = q.inG; for (int i = 0; i < n; ++i) { v = std::clamp (v + q.dir, 0.0f, 1.0f); if (m.fadesIn()) for (int k = 0; k < nc; ++k) x[k][i] *= v; } q.inG = v; }     // started, or moved to another place, in the middle of a sound: what it records has no edge
             if (from < n)
             {
                 float* y[8]; for (int k = 0; k < nc; ++k) y[k] = x[k] + from; for (int k = 0; k < nc; ++k) if (! (k == 3 && skipLfe)) for (int i = 0; i < n - from; ++i) q.pkIn = std::max (q.pkIn, std::abs (y[k][i]));

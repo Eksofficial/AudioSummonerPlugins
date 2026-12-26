@@ -16,6 +16,7 @@
 #include "SkMeter.h"
 #include "SkSpatial.h"
 #include "WardenParams.h"
+#include "WardenLimiter.h"      // the true-peak detector and the gain stage (Cabal uses them too)
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -49,18 +50,16 @@ namespace wdn
         {
             sr = sampleRate;
             gl = std::max (8, (int) std::lround (kGateLookMs * 0.001 * sr));
-            ll = std::max (kTpHalf + 8, (int) std::lround (kLimLookMs * 0.001 * sr));
-            // the requirement of a sample is known kTpHalf samples after it: the ramp is that much shorter, so the gain is down in time; the window also holds the interval before the sample
-            la = ll - kTpHalf + 1; lw = la + 1;
-            for (auto& c : ch) { c.gd.assign ((size_t) gl, 0.0); c.lb.assign ((size_t) (ll + 1), 0.0); c.db.assign ((size_t) (ll + 1), 0.0); c.qv.assign ((size_t) (lw + 1), 1.0); c.qi.assign ((size_t) (lw + 1), 0); c.held.assign ((size_t) la, 1.0); }
-            ceilB.assign ((size_t) (ll + 1), 1.0);
+            lt.set (sr, kLimLookMs);
+            for (auto& c : ch) { c.gd.assign ((size_t) gl, 0.0); c.db.assign ((size_t) (lt.ll + 1), 0.0); c.prepareLim (lt); }
+            ceilB.assign ((size_t) (lt.ll + 1), 1.0);
             // the fixed detector speeds were set per sample at 48 kHz: the same times at every rate (exactly the same numbers at 48 kHz)
             kGUp = perSample (0.2); kGDn = perSample (0.002); kEfUp = perSample (0.12); kEfDn = perSample (0.008); kSlow = perSample (0.0007); kFind = perSample (0.0004);
             kCUp = perSample (0.5); kCDn = perSample (0.05); kAvg = perSample (0.00007); kVg = perSample (0.0005); kVd = perSample (0.001); kPk = 1.0 - perSample (0.0003);
             if (sr == 48000.0) kPk = 0.9997;
             fadeStep = 1.0 / std::max (1.0, 0.005 * sr); rampN = std::max (1, (int) std::lround (0.01 * sr)); kOff = std::exp (-1.0 / (0.002 * sr));
             for (auto& c : ch) for (int i = 0; i < 3; ++i) c.fb[i].bandpass (sr, kFindHz[i], 2.0);
-            makeTruePeak();
+            sinc.make();
             actC = std::exp (-1.0 / (2.0 * sr)); meter.prepare (sr); for (auto& m : meterX) m.prepare (sr); pwC = 1.0 - std::exp (-1.0 / (0.3 * sr));
             cached = false;
             reset();
@@ -69,12 +68,11 @@ namespace wdn
         {
             for (auto& c : ch)
             {
-                std::fill (c.gd.begin(), c.gd.end(), 0.0); std::fill (c.lb.begin(), c.lb.end(), 0.0); std::fill (c.db.begin(), c.db.end(), 0.0);
-                c.qh = c.qn = 0; c.hp = 0; std::fill (c.held.begin(), c.held.end(), 1.0);
-                c.gdp = 0; c.ap = 0; c.sum = (double) la; c.rel = 1.0;
+                std::fill (c.gd.begin(), c.gd.end(), 0.0); std::fill (c.db.begin(), c.db.end(), 0.0);
+                c.resetLim (lt); c.gdp = 0;
                 c.gHp.reset(); c.gLp.reset(); c.gEnv = 0.0; c.gDb = 0.0; c.gOpen = false; c.gHold = 0;
                 c.dBp.reset(); c.dHp.reset(); c.dHx.reset(); c.dEnv = 0.0; c.eF = c.eS = 0.0; c.cGr = 0.0;
-                for (auto& b : c.fb) b.reset(); for (auto& e : c.fe) e = 0.0; for (auto& h : c.hist) h = 0.0;
+                for (auto& b : c.fb) b.reset(); for (auto& e : c.fe) e = 0.0;
             }
             lp = 0; clock = 0; fresh = true; snap();
             findF = 6500.0; fcNow = -1.0; avgRed = 0.0; inPk = outPk = 0.0; tpMax = 0.0; grMax = 0.0; meter.reset(); for (auto& m : meterX) m.reset();
@@ -85,7 +83,7 @@ namespace wdn
         void setOutput (sk::OutMode, double) {}
         void command (int c) { if (c == 1) clearReport(); }
         void setTransport (double, double, bool) {}
-        int getLatencySamples() const { return gl + ll; }
+        int getLatencySamples() const { return gl + lt.ll; }
         int maxLatencySamples() const { return getLatencySamples(); }
 
         void setParams (const float* v)
@@ -250,7 +248,7 @@ namespace wdn
                 { const double t = lOn ? 1.0 : 0.0; lAmt = lAmt < t ? std::min (t, lAmt + fadeStep) : std::max (t, lAmt - fadeStep); }
                 if (cAmt < 1.0) cAmt = std::min (1.0, cAmt + fadeStep);
                 else if (cChar != lChar) { oldChar = cChar; cChar = lChar; cAmt = fadeStep; }
-                const int len = ll + 1, rd = (lp + 1) % len;
+                const int len = lt.ll + 1, rd = (lp + 1) % len;
                 ceilB[(size_t) lp] = ceil; const double top = ceilB[(size_t) rd];       // the ceiling the sound now leaving was measured with
                 double req[8], rmin = 1.0;
                 for (int c = 0; c < n; ++c)
@@ -259,7 +257,7 @@ namespace wdn
                     double u = y[c] * inG;
                     if (cAmt < 1.0) { const double p = character (u, oldChar, ceil), q = character (u, cChar, ceil); u = p + (q - p) * cAmt; }
                     else if (cChar != 0) u = character (u, cChar, ceil);
-                    const double pk = truePeak (h, u, ceil);
+                    const double pk = sinc.read (h, u, ceil);
                     h.lb[(size_t) lp] = u; h.db[(size_t) lp] = y[c];
                     req[c] = pk > ceil ? ceil / pk : 1.0; rmin = std::min (rmin, req[c]);
                 }
@@ -271,10 +269,7 @@ namespace wdn
                 {
                     Chan& h = ch[(size_t) c];
                     const double r = req[c] + (rmin - req[c]) * link;
-                    const double hh = h.windowMin (r, clock, lw);
-                    h.rel = hh < h.rel ? hh : relC * h.rel + (1.0 - relC) * hh;
-                    h.sum += h.rel - h.held[(size_t) h.ap]; h.held[(size_t) h.ap] = h.rel; if (++h.ap >= la) h.ap = 0;
-                    const double gg = std::min (h.sum / la, 1.0), dry = h.db[(size_t) rd];
+                    const double gg = h.gain (r, clock, lt, relC), dry = h.db[(size_t) rd];
                     const double wet = std::clamp (h.lb[(size_t) rd] * gg, -top, top);
                     o[c] = lAmt >= 1.0 ? wet : (lAmt <= 0.0 ? dry : dry + (wet - dry) * lAmt);
                     worst = std::min (worst, gg); chL[c] = lAmt > 0.0 && gg < 1.0 ? -20.0 * std::log10 (std::max (1.0e-6, gg)) : 0.0;
@@ -308,27 +303,15 @@ namespace wdn
         double findFrequency() const { return findF; }
 
     private:
-        static constexpr int kTpHalf = 16;
         static constexpr double kFindHz[3] = { 5000.0, 7000.0, 9500.0 };
-        struct Chan
+        struct Chan : LimChan
         {
-            std::vector<double> gd, lb, db, held, qv; std::vector<long long> qi;
-            int gdp = 0, ap = 0, qh = 0, qn = 0, hp = 0; double sum = 1.0, rel = 1.0;
+            std::vector<double> gd, db;
+            int gdp = 0;
 
-            // the smallest of the last w values (a queue of rising values: the same few steps for every sample, whatever the sound)
-            double windowMin (double v, long long now, int w)
-            {
-                const int cap = (int) qv.size();
-                auto at = [&] (int k) { const int i = qh + k; return (size_t) (i >= cap ? i - cap : i); };
-                while (qn > 0 && qv[at (qn - 1)] >= v) --qn;
-                qv[at (qn)] = v; qi[at (qn)] = now; ++qn;
-                while (qi[(size_t) qh] <= now - w) { if (++qh >= cap) qh = 0; --qn; }
-                return qv[(size_t) qh];
-            }
             sk::Biquad gHp, gLp, dBp, dHp, dHx, fb[3];
             double gEnv = 0.0, gDb = 0.0, dEnv = 0.0, eF = 0.0, eS = 0.0, cGr = 0.0, fe[3] = {};
             bool gOpen = false; int gHold = 0;
-            double hist[4 * kTpHalf] = {};     // the last 2 * kTpHalf samples, written twice so they can be read in one run
         };
 
         // a value that glides to its target in n steps and then is exactly the target
@@ -348,41 +331,6 @@ namespace wdn
         }
         double perSample (double c48) const { return sr == 48000.0 ? c48 : 1.0 - std::pow (1.0 - c48, 48000.0 / sr); }
 
-        // The true peak. Between samples kTpHalf and kTpHalf + 1 back the wave is rebuilt with a windowed sinc (the old four-point cubic read a 12 kHz tone at
-        // 48 kHz 1.1 dB low, and higher ones lower still). Long enough to read what Soft and Warm add near the top of the range too: within about 0.1 dB.
-        void makeTruePeak()
-        {
-            tpGain = 1.0;
-            auto bessel = [] (double x) { double s = 1.0, t = 1.0; for (int k = 1; k < 30; ++k) { t *= (x / (2.0 * k)) * (x / (2.0 * k)); s += t; } return s; };
-            for (int p = 0; p < tpPhases; ++p)
-            {
-                const double f = (p + 1.0) / (tpPhases + 1.0); double sum = 0.0, ab = 0.0;
-                for (int k = 0; k < 2 * kTpHalf; ++k)
-                {
-                    const double t = k - (kTpHalf - 1) - f, w = t / kTpHalf, s = std::sin (sk::pi * t) / (sk::pi * t);
-                    tpC[p][k] = s * bessel (2.2 * std::sqrt (std::max (0.0, 1.0 - w * w))) / bessel (2.2); sum += tpC[p][k];
-                }
-                for (double& q : tpC[p]) { q /= sum; ab += std::abs (q); }
-                tpGain = std::max (tpGain, ab);
-            }
-        }
-        double truePeak (Chan& h, double u, double limit) const
-        {
-            constexpr int T = 2 * kTpHalf;
-            h.hist[h.hp] = h.hist[h.hp + T] = u; if (++h.hp >= T) h.hp = 0;
-            const double* z = h.hist + h.hp;                                   // oldest first
-            double pk = std::abs (z[kTpHalf - 1]), m[4] = {};
-            for (int k = 0; k < T; k += 4) for (int j = 0; j < 4; ++j) { const double a = std::abs (z[k + j]); m[j] = a > m[j] ? a : m[j]; }
-            const double mx = std::max (std::max (m[0], m[1]), std::max (m[2], m[3]));
-            if (mx * tpGain <= limit) return pk;                               // nothing between these samples can reach the ceiling
-            for (int p = 0; p < tpPhases; ++p)
-            {
-                const double* q = tpC[p]; double a = 0.0, b = 0.0, d = 0.0, e = 0.0;
-                for (int k = 0; k < T; k += 4) { a += q[k] * z[k]; b += q[k + 1] * z[k + 1]; d += q[k + 2] * z[k + 2]; e += q[k + 3] * z[k + 3]; }
-                pk = std::max (pk, std::abs (a + b + d + e));
-            }
-            return pk;
-        }
         double loudness() const
         {
             if (slotsUsed < 6) return meter.momentary();
@@ -416,9 +364,8 @@ namespace wdn
             if (sw > 1.0e-10) { const double target = std::clamp (std::exp (lf / sw), 4000.0, 11000.0); findF += (target - findF) * kFind; }
         }
 
-        double sr = 48000.0; int gl = 96, ll = 144, la = 129, lw = 130, lp = 0; long long clock = 0;
+        double sr = 48000.0; int gl = 96, lp = 0; LimTimes lt; TruePeakSinc sinc; long long clock = 0;
         std::vector<double> ceilB; Ramp inR, ceilR, thrR, slopeR, rangeR, freqR, widthR; bool fresh = true;
-        static constexpr int tpPhases = 7; double tpC[tpPhases][2 * kTpHalf] = {}, tpGain = 1.0;
         double kGUp = 0.2, kGDn = 0.002, kEfUp = 0.12, kEfDn = 0.008, kSlow = 0.0007, kFind = 0.0004, kCUp = 0.5, kCDn = 0.05, kAvg = 0.00007, kVg = 0.0005, kVd = 0.001, kPk = 0.9997, kOff = 0.99, fadeStep = 0.004;
         int rampN = 480, cMode = 0, cChar = 0, oldChar = 0; bool cListen = false, cFind = false; double dAmt[8] = {}, lAmt = 1.0, cAmt = 1.0;
         std::array<Chan, 8> ch;

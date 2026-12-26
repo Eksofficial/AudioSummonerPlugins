@@ -951,7 +951,7 @@ namespace cnc::ui
                     case xDrive: choose ({ "Tape", "Tube", "Transformer", "Soft clip", "Hard clip", "Diode", "Fold", "Rectify", "Fuzz", "Crush" }, "Which kind of drive."); break;
                     case xChorus: choose ({ "Ensemble", "Flanger", "Comb" }, "Which kind."); break;
                     case xTransient: choose ({ "Full range", "Lows", "Mids", "Highs" }, "Which part it shapes."); break;
-                    case xDelay: choose ({ "Clean", "Tape", "Dark", "Crushed" }, "How the echoes sound."); break;
+                    case xDelay: { juce::StringArray ks { "Clean", "Tape", "Dark", "Crushed" }; for (const char* s : fx::kStoneName) ks.add (s); choose (ks, "How the echoes sound. Stones: sixteen echoes after Hailstone, two of line 1's times long."); } break;
                     case xReverb: choose ({ "Hall", "Room", "Plate", "Cave", "Spring" }, "The room."); break;
                     case xComp: { juce::StringArray ks { "Key: itself" }; for (int i = 0; i < kLayers; ++i) ks.add ("Key: " + Str (i + 1) + " " + h.layerName (i)); choose (std::move (ks), "What the compressor listens to."); break; }
                     case xTape: press ("Stop now"); break;
@@ -963,7 +963,7 @@ namespace cnc::ui
                 struct Six { int n; int d[8]; const char* name[8]; };
                 static const Six six[kFx] = {
                     { 6, { 0, 1, 2, 3, 4, 5 }, { "Drive", "Bias", "Low keep", "Tone", "Output", "Mix" } }, { 6, { 0, 1, 2, 3, 4, 7 }, { "Voices", "Rate", "Depth", "Delay", "Feedback", "Mix" } },
-                    { 6, { 0, 1, 2, 3, 4, 5 }, { "Attack", "Sustain", "Speed", "Length", "Output", "Mix" } }, { 8, {}, { "Band 1", "Band 2", "Band 3", "Band 4", "Band 5", "Band 6", "Band 7", "Band 8" } },
+                    { 6, { 0, 1, 3, 2, 4, 5 }, { "Attack", "Sustain", "Drive", "Tilt", "Output", "Mix" } }, { 8, {}, { "Band 1", "Band 2", "Band 3", "Band 4", "Band 5", "Band 6", "Band 7", "Band 8" } },
                     { 6, { 0, 1, 3, 4, 6, 18 }, { "Threshold", "Ratio", "Attack", "Release", "Makeup", "Mix" } }, { 5, { 0, 1, 2, 3, 5 }, { "Stop", "Hold", "Start", "Curve", "Mix" } },
                     { 7, { 12, 13, 14, 15, 16, 17, 18 }, { "Feedback", "Low cut", "High cut", "Ducking", "Waver", "Width", "Mix" } }, { 6, { 0, 1, 2, 3, 4, 5 }, { "Size", "Density", "Scatter", "Octaves", "Reverse", "Mix" } },
                     { 6, { 0, 1, 2, 3, 4, 5 }, { "Fade", "Smear", "Focus", "Bend", "Tilt", "Mix" } }, { 6, { 0, 1, 2, 5, 6, 7 }, { "Size", "Decay", "Pre-delay", "Early", "Motion", "Mix" } } };

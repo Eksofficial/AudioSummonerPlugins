@@ -127,10 +127,10 @@ public:
     cnc::Capture capture;                       // the last ten minutes of playing
     cnc::Shop& shop() { return *work; }
     cnc::vary::Sound heard() const;             // the sound as it is now, with its recordings
-    // ---- presets of one source or one effect (CabalModules.h): the factory ten and the player's own, one JSON file each. layer 0..7, or fx 0..9 with layer -1.
+    // ---- presets of one source or one effect (CabalModules.h): the factory fourteen and the player's own, one JSON file each. layer 0..7, or fx 0..9 with layer -1.
     static juce::File moduleFolder (int layerEngine, int fx);      // Documents/Cabal/Module Presets/<engine or effect>
     static juce::Array<juce::File> moduleFiles (int layerEngine, int fx);
-    void applyModule (int engine, int fx, int index, int layer);    // index: 0..9 the factory ten, then the player's files; one step of undo
+    void applyModule (int engine, int fx, int index, int layer);    // index: 0..9 the factory ones, then the player's files; one step of undo
     bool saveModule (const juce::String& name, int layer, int fx);  // the current source of the layer (fx -1), or the current effect
     void applySound (const cnc::vary::Sound&);  // one step of undo; what belongs to the session stays
     void applySwell (const cnc::vary::Sound&, cnc::Store::Rec, cnc::Store::Block);   // the same, with the swell's recording

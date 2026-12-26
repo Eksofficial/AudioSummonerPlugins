@@ -6,6 +6,7 @@ summoner_add_plugin(Crema Crem "Dynamics"
     ${CMAKE_CURRENT_LIST_DIR}/Source/CremaEditor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/CremaEditor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CremaDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/CremaBands.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CremaParams.h
 )
 

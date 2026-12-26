@@ -1,4 +1,4 @@
-// Cabal: the weight stage against none, over the factory presets (Source/CabalWeight.h).
+// Cabal: OTT, Room and Width against none of them, over the factory presets (Source/CabalOtt.h, CabalWeight.h).
 //   weight_test [every k-th preset, default 1] [-clips folder]     Prints, for each: loudness, width (sides against middle), lows (under 200 Hz against all)
 //   and body (whole loudness against the loudest 0.4 s), first without the stage, then with its defaults. -clips writes both as WAV files.
 #include "../Source/CabalVary.h"

@@ -17,6 +17,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "CremaParams.h"
+#include "CremaBands.h"      // the split, the detectors, the gain computer and the level match (also Cabal's OTT)
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -39,18 +40,16 @@ namespace crm
         };
 
         // where Down starts and where Up starts lifting below: each band's two lines (2.0.0; dBFS after Input, -24 and -40 by default)
-        static constexpr double kMaxLift = 24.0;
+        static constexpr double kMaxLift = crm::kMaxLift;
 
         void prepare (double sampleRate)
         {
             sr = sampleRate;
-            holdN = (int) std::lround (0.013 * sr);
-            pkRel = std::exp (-1.0 / (0.005 * sr));
+            bal.prepare (sr);
             smooth20 = std::exp (-1.0 / (0.02 * sr));
             shotUp = std::exp (-1.0 / (0.05 * sr));     // ~150 ms to get most of the way
             shotDown = std::exp (-1.0 / (0.13 * sr));   // ~400 ms back
-            matchPow = std::exp (-1.0 / (0.4 * sr));
-            matchGlide = std::exp (-1.0 / (0.3 * sr));
+            matcher.prepare (sr);
             limiter.prepare (sr, 1.5, 80.0, true);
             xs[0] = xs[1] = -1.0;
             dirty = true;
@@ -59,10 +58,10 @@ namespace crm
 
         void reset()
         {
-            for (auto& c : ch) { for (auto& q : c.lpM) q.reset(); for (auto& q : c.hpM) q.reset(); for (auto& q : c.lp1) q.reset(); for (auto& q : c.hp1) q.reset(); c.ap1.reset(); }
+            for (auto& c : ch) crm::reset (c);
             for (auto& d : det) { d.pk = 0.0; d.hold = 0; d.gDb = 0.0; }
             for (auto& l : lvDb) l = -120.0;
-            pIn = pWet = 0.0; matchDb = 0.0; matchLin = 1.0; shotEnv = 0.0;
+            matcher.reset(); shotEnv = 0.0;
             limiter.reset();
             first = true; outPow = 0.0;
         }
@@ -125,8 +124,8 @@ namespace crm
 
             if (++flushCount >= 64) { flushCount = 0; flushTiny(); }
             double b[2][3];
-            split (ch[0], inL, b[0]);
-            split (ch[1], inR, b[1]);
+            crm::split (ch[0], inL, b[0]);
+            crm::split (ch[1], inR, b[1]);
 
             double cleanL = 0.0, cleanR = 0.0, wetL = 0.0, wetR = 0.0, sumL = 0.0, sumR = 0.0;
             for (int i = 0; i < 3; ++i)
@@ -148,22 +147,13 @@ namespace crm
                 wetL += wl; wetR += wr;
                 if (solo == 0 || solo == i + 1)
                 {
-                    sumL += (1.0 - p) * b[0][i] + p * wl * matchLin * levelNow[i];
-                    sumR += (1.0 - p) * b[1][i] + p * wr * matchLin * levelNow[i];
+                    sumL += (1.0 - p) * b[0][i] + p * wl * matcher.lin * levelNow[i];
+                    sumR += (1.0 - p) * b[1][i] + p * wr * matcher.lin * levelNow[i];
                 }
             }
 
             // level match: the squeezed part against the clean bands
-            pIn = 0.5 * (cleanL * cleanL + cleanR * cleanR) + (pIn - 0.5 * (cleanL * cleanL + cleanR * cleanR)) * matchPow;
-            pWet = 0.5 * (wetL * wetL + wetR * wetR) + (pWet - 0.5 * (wetL * wetL + wetR * wetR)) * matchPow;
-            double target = 0.0;
-            if (match)
-            {
-                if (pIn > 1.0e-7 && pWet > 1.0e-12) target = std::clamp (10.0 * std::log10 (pIn / pWet), -12.0, 12.0);
-                else target = matchDb;   // hold through silence
-            }
-            matchDb = target + (matchDb - target) * matchGlide;
-            matchLin = sk::dbToLin (matchDb);
+            matcher.step (0.5 * (cleanL * cleanL + cleanR * cleanR), 0.5 * (wetL * wetL + wetR * wetR), match);
 
             double o[2];
             if (delta) { o[0] = sumL - cleanL; o[1] = sumR - cleanR; }
@@ -185,72 +175,30 @@ namespace crm
                 v.gainDb[i] = (float) g;
             }
             v.outDb = (float) (10.0 * std::log10 (std::max (1.0e-12, outPow)) + 3.01);
-            v.matchDb = (float) matchDb;
+            v.matchDb = (float) matcher.db;
             v.xLo = (float) xs[0]; v.xHi = (float) xs[1];
             v.solo = solo;
         }
 
         double bandGainDb (int i) const { return det[i].gDb; }
-        double matchGainDb() const { return matchDb; }
+        double matchGainDb() const { return matcher.db; }
 
     private:
-        struct Det { double pk = 0.0, gDb = 0.0; int hold = 0; };
-        struct Chan { sk::Biquad lpM[2], hpM[2], lp1[2], hp1[2], ap1; };
-
         inline double bandGain (Det& d, double a, int i)
         {
-            if (a >= d.pk) { d.pk = a; d.hold = holdN; } else if (d.hold > 0) --d.hold; else d.pk *= pkRel;
-            const double lv = 20.0 * std::log10 (std::max (1.0e-9, d.pk));
-            lvDb[i] += (lv - lvDb[i]) * 0.002;
-            double target = 0.0;
-            if (lv > downThr[i]) target -= (lv - downThr[i]) * downSlope[i];
-            if (lv < upThr[i])
-            {
-                const double fade = std::clamp ((lv - floorDb) / 6.0, 0.0, 1.0);
-                target += std::min (kMaxLift, (upThr[i] - lv) * upSlope[i]) * fade;
-            }
-            d.gDb = target < d.gDb ? target + (d.gDb - target) * atkC[i] : target + (d.gDb - target) * relC[i];
-            if (std::abs (d.gDb) < 1.0e-12) d.gDb = 0.0;
-            return std::exp (d.gDb * 0.11512925464970229);
+            return crm::bandGain (d, a, bal, { upThr[i], downThr[i], upSlope[i], downSlope[i], atkC[i], relC[i], floorDb }, lvDb[i]);
         }
 
         // the host turns denormals off, but a tail must not depend on it: tiny filter states go to zero
         void flushTiny()
         {
-            auto f = [] (sk::Biquad& q) { if (std::abs (q.z1) < 1.0e-25) q.z1 = 0.0; if (std::abs (q.z2) < 1.0e-25) q.z2 = 0.0; };
-            for (auto& c : ch) { for (auto& q : c.lpM) f (q); for (auto& q : c.hpM) f (q); for (auto& q : c.lp1) f (q); for (auto& q : c.hp1) f (q); f (c.ap1); }
+            for (auto& c : ch) crm::flushTiny (c);
             for (auto& d : det) if (d.pk < 1.0e-20) d.pk = 0.0;
-            if (pIn < 1.0e-30) pIn = 0.0;
-            if (pWet < 1.0e-30) pWet = 0.0;
+            matcher.flushTiny();
             if (outPow < 1.0e-30) outPow = 0.0;
         }
 
-        static void allpass (sk::Biquad& q, double sr, double f)
-        {
-            const double w0 = sk::twoPi * std::clamp (f, 10.0, sr * 0.47) / sr, al = std::sin (w0) / (2.0 * 0.70710678118654752), cs = std::cos (w0), a0 = 1.0 + al;
-            q.b0 = (1.0 - al) / a0; q.b1 = -2.0 * cs / a0; q.b2 = (1.0 + al) / a0; q.a1 = -2.0 * cs / a0; q.a2 = (1.0 - al) / a0;
-        }
-        void redoFilters()
-        {
-            for (auto& c : ch)
-            {
-                for (int k = 0; k < 2; ++k)
-                {
-                    c.lpM[k].lowpass (sr, xs[1]); c.hpM[k].highpass (sr, xs[1]);
-                    c.lp1[k].lowpass (sr, xs[0]); c.hp1[k].highpass (sr, xs[0]);
-                }
-                allpass (c.ap1, sr, xs[0]);
-            }
-        }
-        static inline void split (Chan& c, double x, double* o)
-        {
-            double lo = x, hi = x;
-            for (int k = 0; k < 2; ++k) { lo = c.lpM[k].process (lo); hi = c.hpM[k].process (hi); }
-            hi = c.ap1.process (hi);
-            double l0 = lo, l1 = lo;
-            for (int k = 0; k < 2; ++k) { l0 = c.lp1[k].process (l0); l1 = c.hp1[k].process (l1); }
-            o[0] = l0; o[1] = l1; o[2] = hi;
-        }
+        void redoFilters() { for (auto& c : ch) crm::setSplit (c, sr, xs[0], xs[1]); }
 
         double sr = 48000.0, xs[2] = { -1.0, -1.0 };
         Chan ch[2];
@@ -258,9 +206,10 @@ namespace crm
         double lvDb[3] = { -120.0, -120.0, -120.0 };
         double upThr[3] = { -40.0, -40.0, -40.0 }, downThr[3] = { -24.0, -24.0, -24.0 }, upSlope[3] = {}, downSlope[3] = {}, atkC[3] = {}, relC[3] = {}, levelT[3] = { 1, 1, 1 }, levelNow[3] = { 1, 1, 1 };
         double pull = 0.4, pullNow = 0.4, inGain = 1.0, floorDb = -60.0, outT = 1.0, outNow = 1.0, inNow = 1.0;
-        double smooth20 = 0.999, shotUp = 0.999, shotDown = 0.999, shotEnv = 0.0, matchPow = 0.9999, matchGlide = 0.9999;
-        double pIn = 0.0, pWet = 0.0, matchDb = 0.0, matchLin = 1.0, outPow = 0.0, pkRel = 0.996;
-        int holdN = 624, solo = 0, flushCount = 0;
+        double smooth20 = 0.999, shotUp = 0.999, shotDown = 0.999, shotEnv = 0.0;
+        double outPow = 0.0;
+        Ballistics bal; LevelMatch matcher;
+        int solo = 0, flushCount = 0;
         bool shot = false, linked = true, match = true, delta = false, first = true, dirty = true;
         sk::Limiter limiter;
     };

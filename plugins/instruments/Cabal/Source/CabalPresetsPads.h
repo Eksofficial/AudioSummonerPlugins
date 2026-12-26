@@ -6,7 +6,7 @@ namespace cnc::factory
 R"(Amber Strings
 The string machine in the corner of a studio that closed in winter. Wide chords; the wheel opens it.
 pad, strings, warm, vintage, analog
-main -8.0
+main -11.0
 layer Ensemble: Idol, Shape 1 2, Level 1 75, Tune 1 -0.04, Shape 2 2, Level 2 75, Tune 2 0.05, Noise 2, Colour 1.2, Drift 8, mix 0, level -1.5, drive 5, amp 0.55 1 100 1.2, voices 2, detune 7, to f1
 layer Violas: Idol, Shape 1 2.6, Level 1 70, Width 1 35, Shape 2 2, Level 2 50, Tune 1 -0.04, Tune 2 0.04, Drift 8, mix -2, level 1.5, octave -1, amp 0.7 1 100 1.3, to f1, pan -20
 layer Rosin: Strings / Bowed / Gut, Speed 24, Force 35, Rosin 70, Body mix 80, mix -2, level 2.0, amp 0.5 1 100 1, to f2, pan 25
@@ -40,7 +40,7 @@ set filter routing Parallel
 fx Chorus: Ensemble, voices 6, rate 0.55, depth 2.2, mix 32
 fx Reverb: Plate, size 34, decay 2.6, mix 20
 hold 6
-set Drift 9, Analog 18, Voice spread 18, Width 45, Epic 30, Clip 0, Tail 45, Scale 5
+set Drift 9, Analog 18, Voice spread 18, Width 45, Epic 36, Clip 0, Tail 45, Scale 5
 fx Drive: Tape, amount 5.0, bias 33
 fx EQ: Low cut 22 0 0.7, High shelf 10000 -4.6 0.7
 macro Rosin: Rosin.level by 12, Rosin.Force to 80, Rosin.Speed to 60, f2.cutoff to 10000, Ensemble.level by -9
@@ -52,11 +52,12 @@ macro Octaves: Violas.octave to 1
 macro Attic: f1.cutoff to 260, f1.drive to 20
 macro Ballroom: Reverb.mix to 60, Reverb.decay to 8
 set Voices 9
+set OTT 38
 )",
 R"(Candle Choir
 Voices round one candle, breathing where they like. Chords in the middle; the wheel opens the mouths.
 pad, choir, warm, intimate, sacred
-main -5.1
+main -6.5
 layer Women: Choir / Alto / Breath / from U / to A, Count 3, Scatter 10, Air 35, Timing 90, Vibrato 14, mix 0, level 2.0, amp 0.5 1 100 1.1, to f1, pan 20
 layer Men: Choir / Tenor / Soft / from U / to O, Count 2, Scatter 9, Air 20, Vibrato 12, mix -3, level 0.4, octave -1, amp 0.7 1 100 1.2, to f1, pan -20
 layer Wax: Idol, Shape 1 1.3, Level 1 80, Tune 1 -0.05, Shape 2 1, Level 2 60, Tune 2 0.05, Drift 10, mix -2, level 1.4, drive 4, amp 0.6 1 100 1.4, to f1
@@ -86,7 +87,7 @@ set filter routing Parallel
 fx Chorus: Ensemble, voices 3, rate 0.19, depth 3, mix 16
 fx Reverb: Hall, size 48, decay 3.6, mix 26
 hold 6
-set Drift 20, Analog 25, Voice spread 16, Width 45, Epic 40, Clip 0, Tail 55, Scale 7
+set Drift 20, Analog 25, Voice spread 16, Width 45, Epic 46, Clip 0, Tail 55, Scale 7
 fx Drive: Tube, amount 5.0
 fx EQ: Low cut 22 0 0.7, High shelf 11000 -4.2 0.7
 macro Women: Women.level by 6, Women.Vowel to 70
@@ -98,11 +99,12 @@ macro Whispered: Women.Air to 100, Men.Air to 100, Wax.level by -14
 macro Blown out: f1.cutoff to 300, Flame.level by -20
 macro Transept: Reverb.mix to 65, Reverb.decay to 11
 set Voices 9
+set OTT 38
 )",
 R"(Faded Postcard
 A holiday nobody remembers properly: soft keys, soft brass, sun damage. The wheel adds wobble.
 pad, lo-fi, nostalgic, soft, tape
-main -7.4
+main -10.2
 layer Tine: Flame / Algorithm 5, Level 1 85, Level 2 22, Ratio 2 1, Level 3 45, Ratio 3 1, Level 4 12, Ratio 4 7, Depth 35, Drift 4, mix -2, level 2.0, op2 0:1 1.2:0.25 4:0.1, amp 0.04 3 65 1.3, to f1, pan 15
 layer Sun: Idol, Shape 1 1.7, Level 1 75, Tune 1 -0.03, Shape 2 1.5, Level 2 75, Tune 2 0.05, Noise 5, Colour 1.4, Drift 8, mix 0, level -1.6, drive 5, amp 0.35 1 100 1.3, to f1, pan -15
 layer Sea: Idol, Level 1 0, Noise 100, Colour 0.9, Drift 8, mix -13, level -11.1, amp 1.5 1 100 1.3, to f2
@@ -138,7 +140,7 @@ fx Drive: Tape, amount 8, bias 34, tone 9000
 fx Delay: Tape, ms, Ping-pong, 1 time 0.36, 1 level 55, feedback 32, waver 28, high cut 3200, mix 14
 fx Reverb: Spring, size 18, decay 1.8, mix 18
 hold 6
-set Drift 6, Analog 18, Voice spread 12, Width 35, Epic 30, Clip 0, Tail 50, Scale 4
+set Drift 6, Analog 18, Voice spread 12, Width 35, Epic 36, Clip 0, Tail 50, Scale 4
 fx EQ: Low cut 22 0 0.7, High shelf 11000 -3.6 0.7
 macro Sun: f1.cutoff to 3800, Sun.level by 3
 macro Damage: Damage>Tine.bias to 0, Drive.amount to 20
@@ -151,11 +153,12 @@ macro Long ago: Delay.mix to 55, Reverb.mix to 55
 route velocity > Tine.level 22
 route velocity > Sun.level 22
 set Voices 6
+set OTT 38
 )",
 R"(Winter Brass
 Horns across a frozen valley, swelling as they are answered. Play big chords; the wheel is the crescendo.
 pad, brass, epic, slow, analog
-main -7.5
+main -10.1
 layer Horns: Idol, Shape 1 2, Level 1 80, Tune 1 -0.06, Shape 2 2, Level 2 80, Tune 2 0.06, Noise 1, Drift 5, mix 0, level 1.8, drive 6, amp 0.22 1 100 0.7, to f1, pan -15
 layer Lips: Breath / Lips / Slurred, Pressure 3.4, Bell 180, Hiss 10, Vibrato 5, mix -4, level -0.7, octave -1, amp 0.3 1 100 0.7, to f1, pan 20
 layer Tubas: Idol, Shape 1 1.8, Level 1 90, Sub 40, Drift 5, mix -6, level -3.2, octave -2, drive 6, amp 0.3 1 100 0.8, to f1
@@ -191,7 +194,7 @@ set filter routing Parallel
 fx Chorus: Ensemble, voices 4, rate 0.27, depth 2.6, mix 20
 fx Reverb: Hall, size 66, decay 3.8, mix 24
 hold 6
-set Drift 18, Analog 31, Voice spread 25, Width 45, Epic 40, Clip 0, Tail 55, Scale 7, Bass 18, Punch 40, Drop 7, Length 3, Sub tune 48
+set Drift 18, Analog 31, Voice spread 25, Width 45, Epic 46, Clip 0, Tail 55, Scale 7, Bass 18, Punch 40, Drop 7, Length 3, Sub tune 48
 fx Drive: Transformer, amount 5.0, bias 23
 fx EQ: Low cut 22 0 0.7, High shelf 10500 -5.6 0.7
 macro Crescendo: f1.cutoff to 3600, Horns.drive to 16, Snow.level by 6, Bass to 45
@@ -203,11 +206,12 @@ macro Muted: f1.reso to 65, f1.cutoff to 620, Tubas.level by -10
 macro Sour horns: Horns.Tune 2 to 0.6, Lips.Growl to 60
 macro Valley: Reverb.mix to 60, Reverb.decay to 9, Epic to 100, Answer.level by 6
 set Voices 7
+set OTT 38
 )",
 R"(Glass Cathedral
 A clear, wide pad with a slow shimmer. Open chords.
 pad, glass, airy, ethereal
-main -7.8
+main -12.7
 layer Glass: Codex / Glass Flute / Spectral, Frame 20, Spread 3, mix 0, level 2.0, amp 0.7 1 100 2, voices 5, detune 14, to f1
 layer Halo: Codex / Glass Rim / Spectral, Frame 50, octave 1, mix -12, level -9.3, amp 1.8 1 100 2.5, to effects
 layer Warm: Idol, Shape 1 1, Level 1 80, Shape 2 1, Level 2 60, Tune 2 0.07, Drift 8, mix -5, level -4.3, amp 0.9 1 100 2, to f1
@@ -237,11 +241,12 @@ set Drift 7, Voice spread 11
 route velocity > Glass.level 22
 route velocity > Air.level 22
 set Voices 10
+set Epic 32, OTT 38
 )",
 R"(Ashen Strings
 A tired string section in a burned house. Minor chords.
 pad, strings, dark, melancholy
-main -1.0
+main -5.5
 layer High: Strings / Bowed / Steel / Two / Apart 14, Speed 18, Force 40, Rosin 60, Body mix 70, mix 0, level 2.0, amp 0.6 1 100 1.4, to f1, pan 20
 layer Low: Strings / Bowed / Gut / Two / Apart 40, Speed 15, Force 45, Rosin 65, Body mix 80, octave -1, mix -2, level -0.2, amp 0.8 1 100 1.5, to f1, pan -20
 layer Pad: Idol, Shape 1 2, Level 1 70, Shape 2 2, Level 2 60, Tune 2 0.1, Drift 9, mix -8, level -10.5, amp 1 1 100 1.8, to f1
@@ -270,11 +275,12 @@ macro Detune: High.fine to 45, Low.fine to -30
 macro Spread: High.pan to -55, Low.pan to 55
 set Drift 13, Voice spread 12
 set Voices 6
+set Epic 32, OTT 38
 )",
 R"(Moonlit Pipes
 Soft flutes in thirds over a breathing bed.
 pad, flute, soft, fantasy
-main -3.8
+main -9.7
 layer Flute: Breath / Flute, Pressure 0.45, Vibrato 14, Hiss 30, mix 0, level 2.0, amp 0.4 1 100 1, to f1
 layer Alto: Breath / Flute, Pressure 0.4, Vibrato 10, Hiss 35, octave -1, mix -3, level -0.8, amp 0.6 1 100 1.2, to f1
 layer Bed: Idol, Shape 1 1, Level 1 80, Tune 1 -0.06, Shape 2 1, Level 2 80, Tune 2 0.06, octave -1, mix -7, level -10.3, amp 1 1 100 2
@@ -302,11 +308,12 @@ macro Heat: Drive.amount to 26, Drive.output to -6
 macro Bloom: Flute.attack to 8, Alto.attack to 9
 macro Detune: Flute.fine to 35, Alto.fine to -30
 set Drift 9, Voice spread 14
+set Epic 32, OTT 38
 )",
 R"(Iron Hymn
 Heavy synth brass that swells like an army at prayer.
 pad, brass, epic, cinematic
-main -7.9
+main -12.8
 layer Brass: Idol, Shape 1 2, Level 1 85, Tune 1 -0.09, Shape 2 2, Level 2 85, Tune 2 0.09, mix 0, level 2.0, amp 0.25 1 100 1, voices 3, detune 9, to f1
 layer Octave: Idol, Shape 1 2, Level 1 80, Shape 2 3, Level 2 50, Width 2 35, octave -1, mix -3, level 1.6, amp 0.3 1 100 1.1, to f1
 layer Horns: Legion / War horns, Section 50, Blow 40, Growl 20, mix -8, level 5.0, amp 0.4 1 100 1, to f1
@@ -336,11 +343,12 @@ route velocity > Horns.level 22
 route velocity > Brass.level 22
 route velocity > f1.cutoff 35
 set Voices 10
+set Epic 32, OTT 38
 )",
 R"(Fog Voices
 Voices with no words, very soft, coming and going.
 pad, voices, soft, dark
-main -3.7
+main -7.8
 layer Near: Choir / Alto / Breath / from U / to O, Count 4, Scatter 16, Air 55, mix 0, level -1.7, amp 1.2 1 100 2, to f1, pan -25
 layer Far: Choir / Tenor / Breath / from O / to U, Count 5, Scatter 24, Air 65, mix -3, level 2.0, amp 2 1 100 2.5, to f1, pan 25
 layer Glow: Idol, Shape 1 0, Level 1 90, Shape 2 1, Level 2 30, Tune 2 0.05, octave -1, mix -8, level -10.3, amp 1.5 1 100 2.5
@@ -371,11 +379,12 @@ macro Detune: Near.fine to 45, Far.fine to -30
 macro Spread: Near.pan to -55, Far.pan to 55
 set Drift 13, Voice spread 11
 set Voices 8
+set Epic 32, OTT 38
 )",
 R"(Tape Sanctum
 A wobbly old polysynth; nostalgic and slightly seasick.
 pad, vintage, tape, lofi
-main -5.3
+main -9.9
 layer Saws: Idol, Shape 1 2, Level 1 75, Shape 2 3, Level 2 60, Width 2 40, Tune 2 0.12, Drift 16, mix 0, level 2.0, amp 0.35 1 100 1.2, to f1
 layer Low: Idol, Shape 1 3, Level 1 70, Width 1 45, octave -1, Drift 14, mix -5, level -1.9, amp 0.5 1 100 1.3, to f1
 layer Tape: Noise / Tape, Colour 40, Grain 10, Wobble 40, mix -18, level -17.4, amp 0.2 1 100 1
@@ -405,11 +414,12 @@ macro Heat: Drive.amount to 23, Drive.output to -6
 macro Bloom: Saws.attack to 8, Low.attack to 9
 macro Detune: Saws.fine to 35, Low.fine to -40
 set Drift 13, Voice spread 15
+set Epic 32, OTT 38
 )",
 R"(Frost Chorale
 Cold, bright and still; high chords ring like ice.
 pad, cold, bright, winter
-main -5.5
+main -10.2
 layer Ice: Codex / Glass Rim / Spectral, Frame 10, Spread 2, mix -1, level 0.5, amp 0.6 1 100 2.2, voices 4, detune 8, to f1
 layer Choir: Choir / High / Soft / from I / to E, Count 4, Scatter 9, Air 40, mix -4, level 2.0, amp 0.9 1 100 2, to f1
 layer Bells: Iron / Bell / Glass / Mallet / Rings on, Hardness 35, Decay 4, octave 1, mix -12, level -8.3, amp 0.001 2.5 0 2, to effects
@@ -435,6 +445,7 @@ macro Heat: Drive.amount to 20, Drive.output to -6
 macro Bloom: Ice.attack to 8, Choir.attack to 9
 macro Detune: Ice.fine to 30, Choir.fine to -40
 set Drift 10, Voice spread 15
+set Epic 32, OTT 38
 )",
     };
 }

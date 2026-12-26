@@ -6,7 +6,7 @@ namespace cnc::factory
 R"(Felt and Dust
 An upright with a blanket on it, in a room where someone forgot the tape was running. Play softly.
 piano, felt, intimate, lo-fi, warm
-main 0.1
+main -1.7
 layer String: Strings / Plucked / Steel / Two / Apart 4, Place 12, Force 35, Width 9, Decay 5, Damping 45, Stiffness 8, Body mix 65, Sympathy 35, mix 0, level 2.0, amp 0.004 1 100 0.35, to f1
 layer Wood tone: Idol, Shape 1 0.9, Level 1 85, Tune 1 -0.03, Shape 2 0.6, Level 2 55, Tune 2 0.03, Drift 5, mix -2, level -5.8, drive 3, amp 0.006 2.2 0 0.4, to f1
 layer Hammer: Iron / Plate / Wood / Mallet / Rings on, Hardness 12, Contact 6, Decay 0.12, Damping 60, Size -8, mix -7, level -1.1, amp 0.001 1 100 0.1, to effects
@@ -39,7 +39,7 @@ filter 1: State low-pass, cutoff 900, reso 6, drive 5, key follow 50
 fx Drive: Tape, amount 6, bias 30
 fx Reverb: Room, size 16, decay 0.9, mix 16
 hold 1.5
-set Drift 22, Analog 25, Voice spread 22, Width 35, Epic 28, Clip 0, Tail 45, Scale 3
+set Drift 22, Analog 25, Voice spread 22, Width 35, Epic 34, Clip 0, Tail 45, Scale 3
 fx EQ: Low cut 22 0 0.7, High shelf 11500 -5.2 0.7
 macro Blanket off: f1.cutoff to 7000, String.Place to 5, String.Width to 2, String.Damping to 25, Hammer.Hardness to 60
 macro Hammers: Hammer.level by 14, Hammer.Hardness to 45, String.level by -7
@@ -50,11 +50,12 @@ macro Out of tune: String.Buzz to 40, Wood tone.fine to 35
 macro Staccato: String.Damping to 100, String.Decay to 0.3, Wood tone.decay to 0.2
 macro Empty house: Reverb.mix to 55, Reverb.size to 45, Reverb.decay to 4, Epic to 80
 set Voices 9
+set OTT 34
 )",
 R"(Toy Reliquary
 A music box that belonged to a saint. Slightly wrong, entirely sincere. High chords and arpeggios.
 music box, bell, eerie, pluck, toy
-main -1.5
+main -3.1
 layer Comb: Iron / Bar / Steel / Stick / Rings on, Hardness 70, Contact 0.6, Decay 2.2, Damping 25, Place 12, mix 0, level 0.2, octave 1, amp 0.001 1 100 1.2, to f1, pan -12
 layer Bone: Iron / Bar / Bone / Mallet / Rings on, Hardness 35, Decay 0.4, Damping 40, mix -3, level 2.0, amp 0.001 1 100 0.5, to f1, pan 15
 layer Saint: Choir / High / Soft / from U / to O, Count 2, Scatter 8, Air 45, Vibrato 12, mix -7, level -0.5, amp 0.15 1.6 20 0.9, to f2
@@ -84,7 +85,7 @@ set filter routing Parallel
 fx Delay: Tape, ms, Ping-pong, 1 time 0.29, 1 level 50, feedback 28, waver 60, high cut 3500, mix 12
 fx Reverb: Plate, size 22, decay 2, mix 20
 hold 1.2
-set Drift 13, Analog 27, Voice spread 25, Width 40, Epic 35, Clip 0, Tail 50, Scale 5
+set Drift 13, Analog 27, Voice spread 25, Width 40, Epic 41, Clip 0, Tail 50, Scale 5
 fx Drive: Transformer, amount 5.4, bias 31
 fx EQ: High shelf 9333 -5.6 0.7
 macro Saint: Saint.level by 10, Saint.sustain to 80
@@ -96,11 +97,12 @@ macro Muffled: f1.cutoff to 500, Comb.Hardness to 20
 macro Tiny: Comb.octave to 2, Triangle.octave to 1, Bone.octave to 1
 macro Crypt: Reverb.mix to 60, Reverb.decay to 7, Epic to 90, Casket.level by 6, Casket.Decay to 1.5
 set Voices 9
+set OTT 34
 )",
 R"(Barrow Harp
 Wire strings on a bone frame, found in a hill. Let the notes ring into each other. Try Frame.
 harp, pluck, ancient, folk, wire
-main -3.3
+main -6.0
 layer Wire: Strings / Plucked / Wire / Two / Apart 6 / Ring, Place 14, Force 60, Width 2.5, Decay 6, Damping 20, Stiffness 12, Body mix 55, Sympathy 60, mix 0, level 2.0, amp 0.001 1 100 1.2, to f1, pan -10
 layer Frame: Iron / Plate / Bone / Hand / Rings on, Hardness 30, Decay 0.4, Damping 45, Size -6, mix -8, level 2.5, amp 0.001 1 100 0.5, to f2
 layer Shadow: Idol, Shape 1 1.5, Level 1 80, Tune 1 -0.04, Shape 2 1.2, Level 2 60, Tune 2 0.04, Drift 5, mix -4, level -4.2, drive 4, amp 0.05 2.6 0 0.9, to f2, pan 15
@@ -131,7 +133,7 @@ filter 2: Ladder low-pass 12, cutoff 1100, reso 15, drive 7, key follow 40
 set filter routing Parallel
 fx Reverb: Cave, size 36, decay 2.8, mix 20
 hold 1.2
-set Drift 16, Analog 29, Voice spread 20, Width 40, Epic 40, Clip 0, Tail 55, Scale 6
+set Drift 16, Analog 29, Voice spread 20, Width 40, Epic 46, Clip 0, Tail 55, Scale 6
 fx Drive: Tape, amount 6.8, bias 36
 fx EQ: Low cut 22 0 0.7, High shelf 10000 -4.8 0.7
 macro Frame: Frame.level by 11, Frame.Decay to 1.2, Wire.level by -7
@@ -143,11 +145,12 @@ macro Gutted: Wire.Damping to 90, Wire.Decay to 0.6, f1.cutoff to 1200
 macro Giants: Wire.octave to -1, Shadow.octave to -1, Frame.Size to -20, Mound.level by 5
 macro Long hill: Reverb.mix to 60, Reverb.decay to 9, Epic to 100
 set Voices 8
+set OTT 34
 )",
 R"(Lantern Keys
 An electric piano lit from inside by something that is not electricity. Dig in for the bark.
 electric piano, keys, warm, analog, soul
-main 0.8
+main -1.5
 layer Tine: Flame / Algorithm 5, Level 1 90, Level 2 55, Ratio 2 1, Level 3 40, Ratio 3 1, Level 4 35, Ratio 4 14, Depth 45, Drift 5, mix 0, level -1.7, op2 0:1 0.6:0.4 3:0.15, op4 0:1 0.09:0.1 0.3:0, amp 0.001 4.5 0 0.3, to f1, pan -10
 layer Reed: Idol, Shape 1 1.6, Level 1 80, Tune 1 -0.03, Shape 2 1.2, Level 2 60, Tune 2 0.03, Drift 5, mix -4, level -11.4, drive 6, amp 0.003 2.8 10 0.3, to f1, pan 10
 layer Tick: Iron / Bar / Steel / Mallet / Rings on, Hardness 45, Contact 1.5, Decay 0.12, Damping 50, mix -5, level 2.0, octave 1, amp 0.001 1 100 0.08, to effects
@@ -184,7 +187,7 @@ fx Drive: Tube, amount 6
 fx Chorus: Ensemble, voices 3, rate 0.62, depth 2.2, mix 18
 fx Reverb: Plate, size 18, decay 1.3, mix 12
 hold 1.5
-set Drift 18, Analog 24, Voice spread 24, Width 35, Epic 26, Clip 0, Tail 45, Scale 3
+set Drift 18, Analog 24, Voice spread 24, Width 35, Epic 32, Clip 0, Tail 45, Scale 3
 fx EQ: Low cut 22 0 0.7, High shelf 10500 -5.4 0.7
 macro Bark: Tine.Depth to 95, Drive.amount to 16, Drive.output to -2
 macro Reed: Reed.level by 8, Reed.Shape 1 to 2.6
@@ -195,11 +198,12 @@ macro Phase: Chorus.mix to 70, Chorus.depth to 9
 macro Short: Tine.decay to 0.35, Reed.decay to 0.3, Reed.sustain to 0
 macro Club: Reverb.mix to 50, Reverb.size to 34, Reverb.decay to 3, Epic to 80
 set Voices 11
+set OTT 34
 )",
 R"(Music Box
 A tiny comb and pin box, slightly out of true. Play high.
 keys, music box, delicate, toy
-main 3.7
+main 0.8
 layer Tine: Iron / Bar / Steel / Stick / Rings on, Hardness 75, Contact 0.2, Decay 1.6, Damping 20, octave 2, mix 0, level 2.0, amp 0 1.6 0 1
 layer Wood: Legion / Hand drum, Skin 20, Hit 30, Damping 85, octave 1, mix -16, level -3.1, amp 0 0.05 0 0.03
 layer Shine: Idol, Shape 1 0, Level 1 70, octave 2, mix -14, level -10.9, amp 0.002 0.8 0 0.5
@@ -222,11 +226,12 @@ macro Heat: Drive.amount to 18, Drive.output to -6
 macro Stretch: Tine.decay to 4.8, Wood.decay to 0.6
 macro Detune: Tine.fine to 30, Wood.fine to -40
 set Drift 10, Voice spread 14
+set Epic 22, OTT 34
 )",
 R"(Witch Harpsichord
 Bright quills on doubled strings.
 keys, harpsichord, baroque, gothic
-main -1.0
+main -4.4
 layer Eight: Strings / Plucked / Wire / Two / Apart 6, Place 7, Force 75, Width 0.4, Pickup 8, Decay 3.5, Damping 20, mix 0, level 2.0, amp 0 3 0 0.12
 layer Four: Strings / Plucked / Wire, Place 10, Force 70, Width 0.4, Decay 2, octave 1, mix -8, level -4.0, amp 0 2 0 0.1
 layer Jack: Iron / Bar / Wood / Stick, Hardness 80, Decay 0.03, mix -16, level 6.0, amp 0 0.04 0 0.02
@@ -247,11 +252,12 @@ macro Heat: Drive.amount to 21, Drive.output to -6
 macro Stretch: Eight.decay to 9.0, Four.decay to 6.0
 macro Detune: Eight.fine to 45, Four.fine to -40
 set Drift 11, Voice spread 13
+set Epic 22, OTT 34
 )",
 R"(Cinder Rhodes
 A warm tine piano with a soft bark when you lean in.
 keys, electric piano, warm, mellow
-main 1.5
+main -1.1
 layer Tine: Flame / Algorithm 5, Level 1 90, Level 2 45, Ratio 2 1, Level 3 30, Ratio 3 14, Level 4 0, Depth 30, mix 0, level 2.0, amp 0.002 3 0 0.35, to f1
 layer Bar: Idol, Shape 1 0, Level 1 100, mix -4, level -10.4, amp 0.003 4 0 0.35, to f1
 layer Tick: Iron / Bar / Steel / Mallet / Rings on, Hardness 50, Decay 0.2, octave 2, mix -18, level -11.1, amp 0 0.15 0 0.08
@@ -279,11 +285,12 @@ macro Spread: Tine.pan to -55, Bar.pan to 55
 macro Front: Tine.level by 7
 set Drift 11, Voice spread 11
 set Voices 11
+set Epic 22, OTT 34
 )",
 R"(Gnome Marimba
 Round wooden bars with a hollow knock.
 keys, marimba, wood, mallet
-main 8.0 7.9
+main 8.0 3.5
 layer Bar: Iron / Bar / Wood / Mallet / Rings on, Hardness 40, Contact 1.5, Decay 1.2, Damping 30, mix 0, level 2.0, amp 0 1.2 0 0.6
 layer Tube: Idol, Shape 1 0, Level 1 100, mix -8, level -19.7, amp 0.004 0.5 0 0.2
 layer Knock: Legion / Hand drum, Skin 40, Hit 40, Damping 80, mix -14, level -12.2, amp 0 0.08 0 0.04
@@ -305,11 +312,12 @@ macro Stretch: Bar.decay to 3.6, Tube.decay to 1.5
 macro Detune: Bar.fine to 35, Tube.fine to -30
 set Drift 7, Voice spread 9
 set Voices 10
+set Epic 22, OTT 34
 )",
 R"(Temple Bells
 A pitched set of small bronze bells.
 keys, bells, ritual, mallet
-main 1.2
+main -2.1
 layer Bell: Iron / Bell / Bronze / Mallet / Rings on, Hardness 55, Decay 5, Damping 15, octave 1, mix 0, level 2.0, amp 0 4 0 2
 layer Fundamental: Idol, Shape 1 0, Level 1 100, mix -10, level -13.8, amp 0.003 2.5 0 1
 layer Strike: Iron / Bar / Wood / Stick, Hardness 70, Decay 0.04, mix -15, level 6.0, amp 0 0.05 0 0.03
@@ -330,11 +338,12 @@ macro Heat: Drive.amount to 21, Drive.output to -6
 macro Stretch: Bell.decay to 12.0, Fundamental.decay to 7.5
 macro Detune: Bell.fine to 35, Fundamental.fine to -40
 set Drift 6, Voice spread 15
+set Epic 22, OTT 34
 )",
 R"(Pocket Chip
 An old handheld's square voice.
 keys, chip, retro, game
-main -3.8
+main -7.4
 layer Lead: Idol, Shape 1 3, Level 1 80, Width 1 25, Drift 0, mix 0, level 2.0, amp 0.001 0.3 70 0.06
 layer Echo: Idol, Shape 1 3, Level 1 70, Width 1 12, octave 1, Drift 0, mix -12, level -5.1, delay 0.07, amp 0.001 0.2 40 0.05
 layer Blip: Legion / Chip, Chord 0, Inversion 0, Width 40, mix -10, level 6.0, amp 0.001 0.08 0 0.03
@@ -363,11 +372,12 @@ macro Stretch: Lead.decay to 0.9, Echo.decay to 0.6
 set Drift 7, Voice spread 12
 route velocity > Blip.level 22
 route velocity > Lead.level 22
+set Epic 22, OTT 34
 )",
 R"(Grave Organ
 A full, dark church organ for long chords.
 keys, organ, church, dark
-main -9.3
+main -13.8
 layer Great: Legion / Harmonics, Bumps 60, Harmonic 35, Width 60, mix 0, level 2.0, amp 0.02 1 100 0.3, to f1
 layer Swell: Legion / Harmonics, Bumps 30, Harmonic 60, Width 40, octave 1, mix -8, level 2.1, amp 0.04 1 100 0.3, to f1
 layer Pedal: Idol, Shape 1 0, Level 1 100, Shape 2 1, Level 2 35, octave -1, mix -5, level -4.6, amp 0.05 1 100 0.4, to effects
@@ -394,6 +404,7 @@ macro Detune: Great.fine to 45, Swell.fine to -40
 macro Spread: Great.pan to -55, Swell.pan to 55
 set Drift 9, Voice spread 9
 set Voices 8
+set Epic 22, OTT 34
 )",
     };
 }

@@ -1,6 +1,9 @@
 #pragma once
 // Chorus (after Chantry), Tape stop, Delay (after Prism) and Grain (after Nimbus): everything that reads a recording of the last moments.
 #include "FxCore.h"
+#include "CabalSimd.h"
+#include "../../../alternative/Hailstone/Source/HailstonePattern.h"   // the Delay's "Stones" characters are Hailstone's patterns
+#include "../../../alternative/Hailstone/Source/HailstonePresets.h"
 namespace cnc { namespace fx
 {
     // ================================================================ Chorus
@@ -121,25 +124,91 @@ namespace cnc { namespace fx
         if (freeTime) return 0.001 * sr * warp (unwarp (beats, 0.0625f, 8, 1), 1, 4000, 500);
         double d = beats * 60.0 / bpm * sr; while (d > 10.0 * sr) d *= 0.5; return d;
     }
+    // ---- "Stones": the Delay after Hailstone. Each of these characters is one of Hailstone's factory patterns: 16 echoes with their own time,
+    // level, place, filter and pitch. The pattern is two of line 1's times long; line 1's Level and Pan move all of it, Feedback plays it again.
+    constexpr int kStone0 = 4, kStones = 16, kDelayKinds = kStone0 + kStones;
+    inline const char* const kStoneName[kStones] = { "Stones: Skipping Stone", "Stones: Dropped Coin", "Stones: Stair Boulder", "Stones: Into The Pit", "Stones: Moon Rocks", "Stones: Pinball Crypt",
+        "Stones: Glass Rain", "Stones: Debris Field", "Stones: Cavern Collapse", "Stones: Ricochet", "Stones: Arrow Volley", "Stones: Shrapnel", "Stones: Spell Trail", "Stones: Falling Stars", "Stones: Summoning Circle", "Stones: Tumbling Arpeggio" };
+    struct StoneEcho { float frac = 0, gain = 0, pan = 0, ping = 0, semis = 0, cut = 18000, res = 0.2f, bright = 20000; int type = 0; };   // frac: time as a share of the pattern; ping: the pan with Ping-pong on
+    struct StoneSet { StoneEcho e[hail::kEchoes]; int n = 0; };
+    // made once, the first time it is asked for: prepare() does, so never on the audio thread
+    inline const std::array<StoneSet, kStones>& stones()
+    {
+        static const std::array<StoneSet, kStones> table = []
+        {
+            static const char* const from[kStones] = { "Skipping Stone", "Dropped Coin", "Boulder On The Stairs", "Into The Pit", "Moon Rocks", "Pinball Crypt",
+                "Glass Rain", "Debris Field", "Cavern Collapse", "Ricochet", "Arrow Volley", "Shrapnel", "Spell Trail", "Falling Stars", "Summoning Circle", "Tumbling Arpeggio" };
+            // dB, so that the sixteen come out about as loud as each other (their filters take different amounts away)
+            static const float trim[kStones] = { -0.6f, -0.9f, 6.2f, 3.1f, 5.2f, -1.7f, -0.5f, 0.6f, 2.8f, 4.5f, -0.1f, -0.4f, 6.6f, -0.6f, 1.6f, 5.0f };
+            std::array<StoneSet, kStones> t {};
+            for (int s = 0; s < kStones; ++s)
+                for (const auto& pre : hail::presets())
+                {
+                    if (std::strcmp (std::string (pre.name).c_str(), from[s]) != 0) continue;
+                    const auto v = sk::presetValues (pre, hail::params(), hail::kNumParams);
+                    hail::Pattern pat; hail::Flight fl; hail::makePattern (v.data(), 120.0, 1u, 0u, pat, fl);
+                    double len = pat.period; for (const auto& h : pat.e) if (h.on) len = std::max (len, h.t);
+                    StoneSet& S = t[(size_t) s]; float top = 0, sq = 0;
+                    for (const auto& h : pat.e)
+                    {
+                        const float g = (float) (h.gain * std::pow (1.0 + std::max (0.0, h.dist - 1.0) / 4.0, -0.9));
+                        if (! h.on || g < 0.01f) continue;
+                        StoneEcho& e = S.e[S.n++]; e.frac = (float) (h.t / len); e.gain = g; e.pan = (float) std::sin (h.az); e.semis = (float) h.semis; e.cut = (float) h.cut; e.res = (float) h.res; e.bright = (float) h.bright; e.type = h.type;
+                        top = std::max (top, g); sq += g * g;
+                    }
+                    std::sort (S.e, S.e + S.n, [] (const StoneEcho& a, const StoneEcho& b) { return a.frac < b.frac; });
+                    const float k = std::min (1.0f / std::max (top, 1.0e-3f), std::sqrt (2.0f / std::max (sq, 1.0e-6f))) * std::pow (10.0f, trim[s] * 0.05f);
+                    for (int i = 0; i < S.n; ++i) { StoneEcho& e = S.e[i]; e.gain *= k; e.ping = (i & 1 ? 1.0f : -1.0f) * std::max (0.8f, std::abs (e.pan)); }
+                }
+            return t;
+        }();
+        return table;
+    }
+
     struct Delay : Module
     {
+        // one echo of a stone pattern: its pitch shifter's place in its window, its filter (y = m0 x + m1 band + m2 low) and dullness
+        struct Tap { float phase = 0, b[8] = {}; SvfC c; double m0 = 0, m1 = 0, m2 = 1, s1[8] = {}, s2[8] = {}; float dull = 1; bool open = true; } tap[hail::kEchoes];
+        const StoneSet* set = nullptr;
+        struct Head { int at[kBlock]; float w[kBlock][4]; };     // where a reading head is, sample by sample: the first of four samples and their weights
+        // the balance law of the lines, then Width, as one matrix: left = m0 a + m1 b, right = m2 a + m3 b
+        static void panMatrix (float pv, float width, float* m)
+        {
+            float aa = 1, ab = 0, ba = 0, bb = 1;
+            if (pv < 0) { const float u = 1.0f / (1.0f - 0.41421356f * pv); aa = u; ab = -pv * u; bb = 1.0f + pv; } else if (pv > 0) { const float u = 1.0f / (1.0f + 0.41421356f * pv); bb = u; ba = pv * u; aa = 1.0f - pv; }
+            const float p = 0.5f * (1 + width), q = 0.5f * (1 - width); m[0] = p * aa + q * ba; m[1] = p * ab + q * bb; m[2] = q * aa + p * ba; m[3] = q * ab + p * bb;
+        }
+        void takeStones()
+        {
+            set = kind >= kStone0 ? &stones()[(size_t) (kind - kStone0)] : nullptr;
+            for (int i = 0; i < hail::kEchoes; ++i)
+            {
+                Tap& t = tap[i] = Tap(); t.phase = (float) (i * 0.381966 - std::floor (i * 0.381966)); if (set == nullptr || i >= set->n) continue;
+                const StoneEcho& e = set->e[i];
+                t.open = e.type == 0 && e.cut >= 17900.0f; t.dull = e.bright >= 17000.0f ? 1.0f : (float) poleK (std::min<double> (e.bright, sr * 0.45), sr);
+                if (t.open) continue;
+                const double Q = 0.6 * std::pow (24.0, (double) e.res); t.c.set (sr, e.cut, Q);
+                const double comp = e.type == 1 ? std::min (2.8, std::pow (std::max (0.6, Q) / 0.6, 0.55)) : Q > 0.9 ? std::pow (0.9 / Q, 0.35) : 1.0;
+                t.m0 = e.type == 2 ? comp : 0.0; t.m1 = e.type == 1 ? comp * t.c.k : e.type == 2 ? -comp * t.c.k : 0.0; t.m2 = e.type == 0 ? comp : e.type == 2 ? -comp : 0.0;
+            }
+        }
         double sr = 48000; int kind = 0; bool freeT = false; float gate = 1, gateTo = 1, gStep = 0.002f; Glide pong;   // gate: closes for a moment while the character changes, so that no edge goes round the loop
         struct Line { Ring r[8]; Glide level, pan; double cur = 1000, from = 1000, to = 1000; int xf = 0; bool live = false; double phase = 0; struct C { Svf hp, lp, tone; float dcX = 0, dcY = 0, held = 0, pre = 0; } c[8]; double hold[8] = {}; float peak = 0, inG = 1; Glide wob; } ln[4];
         Glide fb, wid, lo, hi, loOn, hiOn; SvfC cLo, cHi, cTone, cTapeLo; float dcK = 0.999f, env = 0, duckDb = 0, duck = 1, wav = 0; double kUp = 0, kDn = 0, wowPh = 0, flutPh = 0; int xfLen = 2000, longest = 0; History hw; float wetNow = 0;
-        void prepare (double s, std::uint32_t) override { sr = s; for (auto& l : ln) for (auto& r : l.r) r.alloc (10.1 * s); dcK = (float) std::exp (-2 * kPi * 4.0 / s); kUp = timeK (0.004, s); kDn = timeK (0.22, s); xfLen = (int) (0.045 * s); gStep = (float) (1 / (0.012 * s)); hw.prepare (s); reset(); }
-        void reset() override { for (auto& l : ln) clearLine (l); gate = gateTo = 1; env = 0; duck = 1; wowPh = flutPh = 0; hw.reset(); wetNow = 0; }
+        void prepare (double s, std::uint32_t) override { sr = s; for (auto& l : ln) for (auto& r : l.r) r.alloc (10.1 * s); dcK = (float) std::exp (-2 * kPi * 4.0 / s); kUp = timeK (0.004, s); kDn = timeK (0.22, s); xfLen = (int) (0.045 * s); gStep = (float) (1 / (0.012 * s)); hw.prepare (s); stones(); reset(); }
+        void reset() override { for (auto& l : ln) clearLine (l); takeStones(); gate = gateTo = 1; env = 0; duck = 1; wowPh = flutPh = 0; hw.reset(); wetNow = 0; }
         void clearLine (Line& l) { for (auto& r : l.r) r.reset(); for (auto& c : l.c) c = Line::C(); std::fill (l.hold, l.hold + 8, 0.0); l.live = false; l.peak = 0; l.xf = 0; }
-        void apply (const Ctx& c) override { kind = c.opt (xDelay, 0, 3); }
+        void apply (const Ctx& c) override { kind = c.opt (xDelay, 0, kDelayKinds - 1); takeStones(); }
         bool adds() const override { return true; }
         int hold() const override { return longest + (int) (0.1 * sr); }
         void tick (const Ctx& c, bool snap) override
         {
-            const float k = c.k10; freeT = c.opt (xDelay, 1, 1) == 1; pong.aim (c.opt (xDelay, 2, 1) == 1 ? 1.0f : 0.0f, k, snap); { const int want = c.opt (xDelay, 0, 3); if (want != kind && (gate <= 0 || snap)) { kind = want; for (auto& l : ln) for (auto& q : l.c) { q.tone.clear(); q.held = 0; } } gateTo = want == kind ? 1.0f : 0.0f; } fb.aim (c.p (xDelay, 12) * 0.01f, k, snap); lo.aim (c.p (xDelay, 13), k, snap); hi.aim (c.p (xDelay, 14), k, snap); loOn.aim (std::clamp ((c.p (xDelay, 13) - 20.0f) / 3.0f, 0.0f, 1.0f), k, snap); hiOn.aim (std::clamp ((20000.0f - c.p (xDelay, 14)) / 1000.0f, 0.0f, 1.0f), k, snap); duckDb = c.p (xDelay, 15); { const float t = c.p (xDelay, 16) * 0.01f + (kind == 1 ? 0.12f : 0.0f); wav = snap || std::abs (t - wav) < 1.0e-4f ? t : wav + (t - wav) * k * 0.2f; } wid.aim (c.p (xDelay, 17) * 0.01f, k, snap);
+            const float k = c.k10; freeT = c.opt (xDelay, 1, 1) == 1; pong.aim (c.opt (xDelay, 2, 1) == 1 ? 1.0f : 0.0f, k, snap); { const int want = c.opt (xDelay, 0, kDelayKinds - 1); if (want != kind && (gate <= 0 || snap)) { const bool anew = want >= kStone0 || kind >= kStone0; kind = want; for (auto& l : ln) { for (auto& q : l.c) { q.tone.clear(); q.held = 0; } if (anew) clearLine (l); } takeStones(); } gateTo = want == kind ? 1.0f : 0.0f; } fb.aim (c.p (xDelay, 12) * 0.01f, k, snap); lo.aim (c.p (xDelay, 13), k, snap); hi.aim (c.p (xDelay, 14), k, snap); loOn.aim (std::clamp ((c.p (xDelay, 13) - 20.0f) / 3.0f, 0.0f, 1.0f), k, snap); hiOn.aim (std::clamp ((20000.0f - c.p (xDelay, 14)) / 1000.0f, 0.0f, 1.0f), k, snap); duckDb = c.p (xDelay, 15); { const float t = c.p (xDelay, 16) * 0.01f + (kind == 1 ? 0.12f : 0.0f); wav = snap || std::abs (t - wav) < 1.0e-4f ? t : wav + (t - wav) * k * 0.2f; } wid.aim (c.p (xDelay, 17) * 0.01f, k, snap);
             cLo.set (sr, lo.t); cHi.set (sr, hi.t); cTone.set (sr, kind == 1 ? 6500 : kind == 2 ? 2300 : 5200); cTapeLo.set (sr, 55);
             wowPh += 0.61 * kBlock / sr; flutPh += 5.7 * kBlock / sr; wowPh -= std::floor (wowPh); flutPh -= std::floor (flutPh); longest = 0;
             for (int i = 0; i < 4; ++i)
             {
-                Line& l = ln[i]; const float lev = c.p (xDelay, i * 3 + 1) * 0.01f; const double d = std::max (delaySamples (c.p (xDelay, i * 3), freeT, c.bpm, sr), 40.0);
+                Line& l = ln[i]; const bool stone = kind >= kStone0; const float lev = stone && i > 0 ? 0.0f : c.p (xDelay, i * 3 + 1) * 0.01f; double d = std::max (delaySamples (c.p (xDelay, i * 3), freeT, c.bpm, sr), 40.0); if (stone) d = std::min (2.0 * d, 10.0 * sr);   // stones: line 1 alone, the pattern two of its times long
                 if (lev > 0 && ! l.live) { clearLine (l); l.live = true; l.inG = snap ? 1.0f : 0.0f; l.cur = l.from = l.to = d; l.level.aim (snap ? lev : 0.0f, 1, true); l.pan.aim (c.p (xDelay, i * 3 + 2) * 0.01f, 1, true); }
                 if (! l.live) { l.level.aim (0, 1, true); continue; }
                 l.level.aim (lev, k, snap); l.pan.aim (c.p (xDelay, i * 3 + 2) * 0.01f, k, snap); if (lev == 0 && l.level.t < 1.0e-5f) { l.live = false; continue; }
@@ -170,6 +239,7 @@ namespace cnc { namespace fx
                         d[i] = std::max (36.0, l.cur + w);
                     }
                 }
+                if (set != nullptr) { runStones (l, un, nu, in, x, d, f, fg, ig, gt, duckG, n, useLo, useHi); l.level.skip (n); l.pan.skip (n); l.wob.skip (n); break; }
                 for (int j = 0; j < nu; ++j)
                 {
                     float e[2][kBlock]; const int sides = un[j].r < 0 ? 1 : 2;
@@ -209,6 +279,93 @@ namespace cnc { namespace fx
                 l.level.skip (n); l.pan.skip (n); l.wob.skip (n);
             }
             pong.skip (n); fb.skip (n); wid.skip (n); lo.skip (n); hi.skip (n); loOn.skip (n); hiOn.skip (n); for (int i = 0; i < n; ++i) wetNow = std::max (wetNow, std::max (std::abs (x[0][i]), std::abs (x[1][i])));
+        }
+        // The rings hold the sound and, a pattern's length later, itself again (Feedback); the echoes are read out of them.
+        void runStones (Line& l, const Unit* un, int nu, float (&in)[8][kBlock], float* const* x, const double* d, const double* f, const float* fg, const float* ig, const float* gt, const float* duckG, int n, bool useLo, bool useHi)
+        {
+            const float over = std::clamp ((fb.t - 1.0f) * 10.0f, 0.0f, 1.0f), knee = 0.8f - 0.45f * over, top = 1.25f - 0.55f * over;
+            int ch[8], nc = 0; for (int j = 0; j < nu; ++j) { ch[nc++] = un[j].l; if (un[j].r >= 0) ch[nc++] = un[j].r; }
+            double w0[8];
+            for (int k = 0; k < nc; ++k)
+            {
+                const int c = ch[k]; Ring& R = l.r[c]; Line::C& q = l.c[c]; w0[c] = (double) R.w; float fv = fb.v;
+                float back[kBlock]; for (int i = 0; i < n; ++i) { float y = R.readAt (w0[c] + i - d[i]); if (fg[i] > 0) y += (R.readAt (w0[c] + i - f[i]) - y) * fg[i]; back[i] = y; }
+                for (int i = 0; i < n; ++i)
+                {
+                    fv += fb.d; float y = in[c][i] * ig[i] + softLimit (back[i] * gt[i] * fv, knee, top);
+                    const float dc = y - q.dcX + dcK * q.dcY; q.dcX = y; q.dcY = dc; y = dc;
+                    if (useLo) y += ((float) q.hp.hp (cLo, y) - y) * (loOn.v + loOn.d * (float) (i + 1));
+                    if (useHi) y += ((float) q.lp.lp (cHi, y) - y) * (hiOn.v + hiOn.d * (float) (i + 1));
+                    R.push (y);
+                }
+            }
+            const float pp = std::clamp (pong.v + pong.d * (float) n, 0.0f, 1.0f); float peak = 0;
+            for (int e = 0; e < set->n; ++e)
+            {
+                const StoneEcho& E = set->e[e]; Tap& t = tap[e]; const bool bent = std::abs (E.semis) > 0.05f;
+                // two reading heads half a window apart, each sliding through it and faded out where it jumps back. Where each head reads (samples
+                // behind the write head, and its four cubic weights) is worked out once, for all channels.
+                const double win = std::clamp (1.6 * E.frac * l.cur, 0.012 * sr, 0.045 * sr), least = bent ? 0.5 * win + 36 : 36.0;
+                Head head[4]; int heads = 0, far = 0;
+                auto put = [&far] (Head& h, int i, double place, float g)
+                {
+                    const double q = i - place, fl = std::floor (q); const float u = (float) (q - fl), u2 = u * u, u3 = u2 * u;
+                    h.at[i] = (int) fl - 1; far = std::max (far, -h.at[i]);
+                    h.w[i][0] = g * (-0.5f * u3 + u2 - 0.5f * u); h.w[i][1] = g * (1.5f * u3 - 2.5f * u2 + 1.0f); h.w[i][2] = g * (-1.5f * u3 + 2.0f * u2 + 0.5f * u); h.w[i][3] = g * (0.5f * u3 - 0.5f * u2);
+                };
+                bool fading = false; for (int i = 0; i < n; ++i) fading = fading || fg[i] > 0;
+                heads = (bent ? 2 : 1) * (fading ? 2 : 1);
+                {
+                    const float step = bent ? (float) ((1.0 - std::pow (2.0, E.semis / 12.0)) / win) : 0.0f; float ph = t.phase;
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const double at = std::max (least, E.frac * d[i]), was = fading ? std::max (least, E.frac * f[i]) : 0.0; const float new_ = fading ? 1.0f - fg[i] : 1.0f;
+                        if (! bent) { put (head[0], i, at, new_); if (fading) put (head[1], i, was, fg[i]); continue; }
+                        ph += step; ph -= std::floor (ph); float ph2 = ph + 0.5f; if (ph2 >= 1) ph2 -= 1;
+                        const float s1 = sinTurn (0.5f * ph), g1 = s1 * s1, g2 = 1 - g1; const double o1 = (ph - 0.5) * win, o2 = (ph2 - 0.5) * win;
+                        put (head[0], i, at + o1, g1 * new_); put (head[1], i, at + o2, g2 * new_); if (fading) { put (head[2], i, was + o1, g1 * fg[i]); put (head[3], i, was + o2, g2 * fg[i]); }
+                    }
+                    if (bent) t.phase = ph;
+                }
+                float y[8][kBlock];
+                for (int k = 0; k < nc; ++k)
+                {
+                    const int c = ch[k]; const Ring& R = l.r[c]; const std::int64_t w = (std::int64_t) w0[c], mask = R.mask; const float* m = R.p.get(); const bool early = w - far < 0;   // early: what was written before the last reset counts as silence
+                    std::fill (y[c], y[c] + n, 0.0f);
+                    for (int h = 0; h < heads; ++h)
+                    {
+                        const Head& H = head[h];
+                        for (int i = 0; i < n; ++i)
+                        {
+                            const std::int64_t q = w + H.at[i]; if (early && q < 0) continue;
+                            const std::int64_t j = q & mask; const float* from = m + j; float round_[4];
+                            if (j + 3 > mask) { for (int k4 = 0; k4 < 4; ++k4) round_[k4] = m[(size_t) ((q + k4) & mask)]; from = round_; }      // across the ring's end
+                            const spec::V4 v = spec::V4::at (H.w[i]) * spec::V4::at (from); float a0, a1; spec::split (v + spec::upper (v), a0, a1); y[c][i] += a0 + a1;
+                        }
+                    }
+                    for (int i = 0; i < n; ++i) y[c][i] *= gt[i];
+                    if (t.dull < 1) { float z = t.b[c]; for (int i = 0; i < n; ++i) { z += (y[c][i] - z) * t.dull; y[c][i] = z; } t.b[c] = tiny (z); }
+                    if (! t.open)
+                    {
+                        double s1 = t.s1[c], s2 = t.s2[c];
+                        for (int i = 0; i < n; ++i) { const double v0 = y[c][i], v3 = v0 - s2, v1 = t.c.a1 * s1 + t.c.a2 * v3, v2 = s2 + t.c.a2 * s1 + t.c.a3 * v3; s1 = 2 * v1 - s1; s2 = 2 * v2 - s2; y[c][i] = (float) (t.m0 * v0 + t.m1 * v1 + t.m2 * v2); }
+                        t.s1[c] = tiny (s1); t.s2[c] = tiny (s2);
+                    }
+                }
+                for (int j = 0; j < nu; ++j)
+                {
+                    const int cl = un[j].l, cr = un[j].r; float gv = l.level.v;
+                    if (cr < 0) { for (int i = 0; i < n; ++i) { gv += l.level.d; x[cl][i] += y[cl][i] * gv * duckG[i] * E.gain; } continue; }
+                    float M[4], N[4]; panMatrix (std::clamp (E.pan + (E.ping - E.pan) * pp + l.pan.v, -1.0f, 1.0f), wid.v, M); panMatrix (std::clamp (E.pan + (E.ping - E.pan) * pp + l.pan.v + l.pan.d * (float) n, -1.0f, 1.0f), wid.v + wid.d * (float) n, N);
+                    for (int k = 0; k < 4; ++k) N[k] = (N[k] - M[k]) / (float) n;
+                    for (int i = 0; i < n; ++i)
+                    {
+                        gv += l.level.d; for (int k = 0; k < 4; ++k) M[k] += N[k]; const float g = gv * duckG[i] * E.gain, a = (M[0] * y[cl][i] + M[1] * y[cr][i]) * g, b = (M[2] * y[cl][i] + M[3] * y[cr][i]) * g; x[cl][i] += a; x[cr][i] += b;
+                        if (j == 0) peak = std::max (peak, std::max (std::abs (a), std::abs (b)));
+                    }
+                }
+            }
+            l.peak = std::max (l.peak, peak);
         }
         void view (float* a, float* b, float& pos) const override { std::fill (a, a + 256, 0.0f); for (int i = 0; i < 4; ++i) { const Line& l = ln[i]; a[i * 4] = l.live ? (float) (l.cur / sr) : 0.0f; a[i * 4 + 1] = l.live ? std::min (1.0f, l.peak) : 0.0f; a[i * 4 + 2] = l.pan.v; a[i * 4 + 3] = l.live ? l.level.v : 0.0f; } hw.copy (b); pos = duck; }
     };

@@ -185,7 +185,7 @@ namespace cnc::ui
         auto& pl = t.add<Button> (R (997, 17, 70, 30), "Play", [this] { if (! h.p.gestureReady()) { h.status = "The gesture engine is still being built."; return; } const bool stop = h.p.gestureRunning() || h.p.desk.loop || h.p.desk.autoFire; if (stop) { h.p.desk.loop = h.p.desk.autoFire = false; h.p.playGesture (false); } else h.p.playGesture (true); });
         pl.primary = true; pl.enabled = [this] { return h.p.gestureReady(); }; pl.on = [this] { return h.p.gestureRunning(); }; pl.tip = "Play the sound (and the gesture drawn on Rites). Click again to stop.";
         pl.icon = [this] (G& g, R r, Col k) { const bool run = h.p.gestureRunning(); const auto f = fell (16.5f); const Str w = run ? "Stop" : "Play"; const float wd = wide (w, f), x = r.getCentreX() - (wd + 17) * 0.5f, y = r.getCentreY(); g.setColour (k); if (run) g.fillRect (R (x, y - 5, 10, 10)); else { juce::Path q; q.addTriangle (x, y - 6.5f, x, y + 6.5f, x + 11, y); g.fillPath (q); } ui::text (g, w, R (x + 17, r.getY(), wd + 4, r.getHeight()), f, k); };
-        auto& an = t.add<Knob> (R (1078, 6, 34, 44), glob (uWeight), "", col (T().value)); an.rad = 14; an.tip = "Weight: holds the layers together as one full sound.";
+        auto& an = t.add<Knob> (R (1078, 6, 34, 44), glob (uWeight), "", col (T().value)); an.rad = 14; an.tip = "OTT: three-band compression on the whole sound. Lifts the quiet detail and presses the peaks; 0 is off.";
         auto& k = t.add<Knob> (R (1117, 6, 34, 44), pMain, "", col (T().value)); k.rad = 14; k.tip = "Main level.";
         auto& mn = t.add<Button> (R (1234, 17, 30, 30), "Menu", [this] { menu(); }); mn.icon = [] (G& g, R r, Col c) { gear (g, r, c); }; mn.tip = "Window size, render, capture, surround and more.";
         if (! kFxBuild) { auto& back = t.add<Button> (R (868, 17, 112, 30), "< Instruments", [this] { h.p.impact().setOn (true); }); back.tip = "Back to the instruments, the front of Cabal."; }
@@ -343,7 +343,7 @@ namespace cnc::ui
         }
         if (seen (1070, 0, 170, 62))
         {
-            text (g, "Weight", R (1073, 46, 44, 13), plex (10), col (T().muted), Just::centred); text (g, "Main", R (1112, 46, 44, 13), plex (10), col (T().muted), Just::centred);
+            text (g, "OTT", R (1073, 46, 44, 13), plex (10), col (T().muted), Just::centred); text (g, "Main", R (1112, 46, 44, 13), plex (10), col (T().muted), Just::centred);
             for (int c = 0; c < 2; ++c) { const float db = juce::Decibels::gainToDecibels (met[(size_t) c], -60.0f), l = (db + 60) / 60; for (int i = 0; i < 12; ++i) { g.setColour (l * 12 > (float) i + 0.2f ? (i > 10 ? col (T().accent) : col (T().text)) : col (T().line2, 0.55f)); g.fillRect (R (1156 + 5.0f * (float) c, 44 - 2.9f * (float) i, 4, 1.9f)); } }
             text (g, (lufs > -90 ? Str (lufs, 1) : Str ("--")) + " LUFS", R (1170, 11, 64, 14), mono (10.5f), col (T().text));
             text (g, "sub " + (sub > -60 ? Str (juce::roundToInt (sub)) : Str ("--")) + " dB", R (1170, 24, 64, 14), mono (10), col (T().muted));

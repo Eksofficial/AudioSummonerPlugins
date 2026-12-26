@@ -1,6 +1,6 @@
 # Cabal: source and effect presets
 
-210 presets: 10 for each of the 11 engines, 10 for each of the 10 effects. They are separate from the main presets: loading one changes one layer's source, or one effect.
+356 presets: 48 for Legion (one a model), 14 for each of the other 12 engines, 14 for each of the 10 effects. They are separate from the main presets: loading one changes one layer's source, or one effect.
 
 Written against branch `claude/awesome-keller-x75dpm` at commit 76ee15bc. Nothing in the repo was changed.
 

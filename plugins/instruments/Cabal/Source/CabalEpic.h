@@ -1,5 +1,5 @@
 #pragma once
-// Cabal: the big stage, after the weight stage. Plain C++, no allocation after prepare(), no JUCE.
+// Cabal: the big stage, after Room and Width and before OTT (CabalOtt.h). Plain C++, no allocation after prepare(), no JUCE.
 //
 //   Sub     a boom of its own under every note: a sine that starts Drop semitones high and falls to Sub tune, gone after Length.
 //           Grit rounds it towards a square, so that small speakers hear it. Keys move it half as far as the layers.

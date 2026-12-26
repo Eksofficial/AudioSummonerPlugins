@@ -876,9 +876,10 @@ namespace cnc::ui
     namespace
     {
         const char* const kModuleFx[kFx] = { "Drive", "Chorus", "Transient", "EQ", "Compressor", "Tape stop", "Delay", "Grain", "Afterimage", "Reverb" };
-        juce::StringArray moduleNames (int engine, int fx)      // the factory ten, then the player's own
+        int factoryCount (int engine, int fx) { return fx >= 0 ? modules::kEach : modules::count (engine); }
+        juce::StringArray moduleNames (int engine, int fx)      // the factory presets, then the player's own
         {
-            juce::StringArray a; for (int i = 0; i < modules::kEach; ++i) a.add (fx >= 0 ? modules::effect (fx, i).name : modules::source (engine, i).name);
+            juce::StringArray a; for (int i = 0; i < factoryCount (engine, fx); ++i) a.add (fx >= 0 ? modules::effect (fx, i).name : modules::source (engine, i).name);
             for (const auto& f : CabalProcessor::moduleFiles (engine, fx)) a.add (f.getFileNameWithoutExtension()); return a;
         }
         Str& moduleShown (Host& h, int layer, int fx) { return fx >= 0 ? h.p.desk.fxPreset[(size_t) fx] : h.p.desk.srcPreset[(size_t) layer]; }
@@ -886,7 +887,7 @@ namespace cnc::ui
         {
             const int e = fx >= 0 ? 0 : h.engineOf (layer); if (fx < 0 && e >= kEngines) return; const auto all = moduleNames (e, fx); if (! juce::isPositiveAndBelow (index, all.size())) return;
             h.p.applyModule (e, fx, index, fx >= 0 ? -1 : layer); moduleShown (h, layer, fx) = all[index]; if (fx < 0) h.p.desk.srcEngine[(size_t) layer] = e;
-            h.status = all[index] + (index < modules::kEach ? ". " + Str (fx >= 0 ? modules::effect (fx, index).about : modules::source (e, index).about) + "." : "."); h.audition(); h.remake();
+            h.status = all[index] + (index < factoryCount (e, fx) ? ". " + Str (fx >= 0 ? modules::effect (fx, index).about : modules::source (e, index).about) + "." : "."); h.audition(); h.remake();
         }
         struct ModuleName : Ctl      // the name of a preset to be saved
         {
@@ -910,7 +911,21 @@ namespace cnc::ui
         const int e = fx >= 0 ? 0 : h.engineOf (layer); if (fx < 0 && e >= kEngines) { h.status = "This layer has no engine yet."; return; }
         const auto all = moduleNames (e, fx); juce::PopupMenu m; Host* H = &h; juce::Component::SafePointer<juce::Component> root (h.root);
         m.addSectionHeader (fx >= 0 ? Str (kModuleFx[fx]) + " presets" : Str (kEngineName[e]) + " presets");
-        for (int i = 0; i < all.size(); ++i) { if (i == modules::kEach) m.addSectionHeader ("Your own"); m.addItem (all[i], true, moduleShown (h, layer, fx) == all[i], [H, root, layer, fx, i] { if (root != nullptr) loadModule (*H, layer, fx, i); }); }
+        const int factory = factoryCount (e, fx); const bool families = fx < 0 && e == eLegion; juce::PopupMenu family; Str heading; bool here = false;      // Legion: a submenu for each family of models
+        const auto closeFamily = [&] { if (heading.isNotEmpty()) m.addSubMenu (heading, family, true, juce::Image(), here); family = {}; heading = {}; here = false; };
+        for (int i = 0; i < all.size(); ++i)
+        {
+            if (i == factory) { closeFamily(); m.addSectionHeader ("Your own"); }
+            const bool on = moduleShown (h, layer, fx) == all[i]; Str label = all[i]; const bool grouped = families && i < factory;
+            if (grouped)
+            {
+                const int model = modules::legionModel (i); const Str group (kModelGroup[modelGroup (model)].name), name (kModel[model].name);
+                if (group != heading) { closeFamily(); heading = group; }
+                if (! label.containsIgnoreCase (name)) label << "  (" << name << ")"; here = here || on;
+            }
+            (grouped ? family : m).addItem (label, true, on, [H, root, layer, fx, i] { if (root != nullptr) loadModule (*H, layer, fx, i); });
+        }
+        closeFamily();
         m.addSeparator(); m.addItem ("Save as preset...", [H, root, layer, fx] { if (root != nullptr) saveModuleSheet (*H, layer, fx); });
         if (fx >= 0) m.addItem ("Open in Crypt", [H, root] { if (root != nullptr) H->goTo (2); });
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&at).withParentComponent (h.root));

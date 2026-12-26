@@ -227,6 +227,7 @@ namespace cnc { namespace fx
         virtual void run (const Ctx&, float* const* x, int nch, int n) = 0;   // in place, fully wet
         virtual int hold() const = 0;                               // samples of silence in and out before it may sleep
         virtual bool ownMix() const { return false; }               // mixes inside (its filters turn the phase of both sides alike)
+        virtual bool fadesIn() const { return adds(); }             // its input fades in and out with it: a module that is late would start with a step
         virtual bool adds() const { return false; }                 // Mix: dry full up to 50 %, wet full from 50 %; else a plain cross-fade
         virtual bool lfe() const { return false; }                  // also works on the LFE; else that passes dry
         virtual void view (float* a, float* b, float& pos) const = 0;

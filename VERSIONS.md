@@ -32,7 +32,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Beastiary | 1.36.4 | Lich | 3.9.1 |
 | Siegecraft | 2.14.4 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
-| Incant | 1.3.1 | Gnomicide | 1.14.2 |
+| Incant | 1.3.1 | Gnomicide | 1.14.3 |
 | Hearth | 1.5.1 | Mimic | 1.16.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.17.3 |
 |  |  | ItsComing | 1.4.1 |
@@ -61,7 +61,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Coven | 1.10.1 |
 | | | Masquerade | 2.5.1 |
 | | | Aether | 1.22.3 |
-| | | Reaver | 2.4.2 |
+| | | Reaver | 2.4.3 |
 | | | Revenant | 2.7.1 |
 | | | Slumber | 0.19.1 |
 | | | Canopy | 1.13.1 |
@@ -95,10 +95,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Chantry | 1.31.0 |
 | | | Chisel | 1.28.0 |
 | | | Nimbus | 1.24.0 |
-| | | Anvil | 1.20.0 |
-| | | Warden | 1.11.0 |
+| | | Anvil | 1.20.1 |
+| | | Warden | 1.11.1 |
 | | | Fray | 1.15.0 |
-| | | Vault | 1.16.0 |
+| | | Vault | 1.16.1 |
 | | | Thud | 1.16.0 |
 | | | Throng | 1.2.2 |
 | | | Conflagration | 0.13.4 |
@@ -108,11 +108,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Pestilence | 0.7.3 |
 | | | Carrion | 0.8.3 |
 | | | Blinkstep | 0.7.1 |
-| | | Crema | 2.1.0 |
+| | | Crema | 2.1.1 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.15.0 |
+| | | Cabal | 1.16.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -140,6 +140,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Cabal 1.16.0 (2026-12-26): your own plugins inside Cabal, and many more presets
+- **Effects:** Transient is now a simplified Anvil, Reverb (and the room on the instrument tabs) is Vault, and the limiter is Warden's true-peak limiter. The Workshop's Weight knob is now a one-knob OTT (Crema), which squeezes hard above 25 %.
+- **Delay:** 16 "Stones" echo patterns from Hailstone. **Analog:** a Body choice with Springald's strings and circuits and Deadfall's weight. **Grains:** a Horde of Gnomicide's voices. **Whoosh:** a path you drag, run through Reaver.
+- **Instrument cards:** the drum machines move when their part plays.
+- **Presets:** 12 per instrument tab, 14 per source and effect (Legion one per model, 48), and more factory presets.
+- **Fixes:** the Wave map Legion model was about 20 dB too quiet; instrument-tab renders with effects were up to 9 times slower than needed.
+- Existing sessions open, but reverb, transient, limiting and many presets sound different.
+
+### Anvil 1.20.1, Vault 1.16.1, Warden 1.11.1, Crema 2.1.1, Gnomicide 1.14.3, Reaver 2.4.3 (2026-12-26): code shared with Cabal
+- Parts of each engine can now be used by Cabal. Their own sound is unchanged.
 
 ### Deadfall 0.10.1, Palisade 0.5.1 (2026-12-25): no click on quick repeats
 - Hitting something that still rings no longer makes the sound jump in one sample. Deadfall with "Catch it first" (or a fall) and every Palisade stake now fade out only what the new hit takes away.
