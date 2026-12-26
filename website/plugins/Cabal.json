@@ -7,7 +7,7 @@
    "layers"
   ],
   [
-   "11",
+   "13",
    "engines"
   ],
   [
@@ -15,11 +15,11 @@
    "kinds of tie"
   ],
   [
-   "160",
+   "163",
    "factory presets"
   ]
  ],
- "caption": "The MAIN page",
+ "caption": "The MAIN page, in the Light theme",
  "cover": {
   "motif": "beast",
   "seed": 11
@@ -30,7 +30,7 @@
    "paras": [
     "Cabal is a synthesizer for sound design: creatures, whooshes, impacts, machines, weapons, magic, ambiences and interface sounds, and pads, basses and keys when you want them. A sound has up to **eight layers**. Each layer runs one of **thirteen engines**, and **ties** let one layer drive another from the inside, so that one can strike, excite, vocode, bend, ring or duck the next.",
     "Around the layers are two filters, modulators you drop straight onto dials, a drawn flight round the listener with Doppler, ten effects, and tools that turn one sound into a whole set of variations. It runs in stereo, 5.1 and 7.1, and comes with 163 factory presets, an empty one called **Plain**, and 210 presets for single engines and effects.",
-    "The header holds the preset, seven pages, **Play**, **Weight**, the main level and the gear menu. **MAIN** shows the whole sound on one screen. **SPIRITS** is the voice: layers, filters and modulators. **TIES** holds the connections between layers. **CRYPT** holds the effects. **FORCES** lists the modulation and the settings for MIDI, voices, tuning and quality. **RITES** holds Flight, Gesture, chords, arpeggiator, steps and stutter. **GRIMOIRE** is for presets."
+    "The header holds the preset, the three pages (**MAIN**, **SPIRITS**, **GRIMOIRE**), **Play**, **Weight**, the main level, the meters and the gear menu. **MAIN** shows the whole sound on one screen. **SPIRITS** is the voice: layers, filters and modulators. **GRIMOIRE** is for presets. Four small windows open over them: **Ties** (the connections between layers), **Crypt** (the effects), **Forces** (modulation, MIDI, voices, tuning and quality) and **Rites** (Flight, Gesture, chords and arpeggiator, steps and stutter)."
    ]
   },
   {
@@ -45,23 +45,23 @@
     "**To build your own**, choose the preset **Plain**: one layer is filled with the Idol engine and the others are empty.",
     "On SPIRITS, double-click a layer card to choose its engine, or press **+** on an empty slot. In the engine list you can use the arrows and Enter, the keys 1 to 9, 0, -, = and N, or Esc to close.",
     "Shape the chosen layer in its tabs: **Source**, the engine's own tab, **Amp**, **Unison**, **Mix** and **Notes**.",
-    "Add a second layer, open **TIES**, and connect the two. An Excite tie from a hard, short layer into a ringing one is a good first try.",
+    "Add a second layer, open **Ties** from its card at the foot of MAIN, and connect the two. An Excite tie from a hard, short layer into a ringing one is a good first try.",
     "Open a modulator panel at the bottom and drag its tab onto a dial.",
-    "Add effects on **CRYPT**, then press **Save** (MAIN's toolbar or the gear menu) and give the sound a name, a type and tags."
+    "Add effects in **Crypt** (the **Effects** card, then **All of it: Crypt**), then press **Save** (MAIN's toolbar or the gear menu) and give the sound a name, a type and tags."
    ]
   },
   {
    "title": "MAIN: the whole sound on one screen",
    "paras": [
-    "The dark screen shows the eight layers over time, with the sound of **everything** behind them. Drag a shape to move when it starts, or its right end to change how long it lasts. **HIT** is the moment to line up with a picture: drag its flag to move it and what follows. Show the grid in seconds or in frames at 30 or 60 a second.",
-    "The top card is the timeline, one lane for each layer: its toy, name, role, level, mute and solo, then its envelope along the time. Click a lane to choose the layer, drag a shape to move its start or its length, and drag **HIT** to move the hit and what follows. The toolbar above it has Save, undo and redo, **A/B**, Loop, the in-game listening switches, **Swell**, **Dice** and **Drag WAV**.",
-        "Below it, the chosen layer: a picture of the sound over time (or the engine's **Toy**, or **Inside**), its filter, envelope and pitch, and eight dials (six of the engine, Level and Delay). The model, its presets and **Roll** are above the dials. **Epic** and **Bass** are the two big dials on the right; their sliders set scale, tail, width, sub drop, grit and length, with clip, punch and tune under them.",
-        "Four cards lie along the foot: **Effects**, **Macros**, **Takes** and **Export**. Click one and it opens over the page; click it again, the cross or Escape to close. **Modulators** opens the row of sources, to drag onto any dial.",
-        "**Hear changes**, under On play... in the toolbar, plays the sound as soon as you load a preset, change an engine or press Roll. Switch it off if you would rather press Play.",
+    "The top card is the timeline, one lane for each layer: its toy, name, role, level, mute and solo, then its envelope along the time. Click a lane to choose the layer and drag a shape to move its start or its length. **HIT** is the moment to line up with a picture: drag its flag to move it and what follows. Show the grid in seconds or in frames at 30 or 60 a second.",
+    "The toolbar above the timeline has Save, undo and redo, **A/B**, Loop, the in-game listening switches, **Keys**, **View...**, **Swell**, **Dice** and **Drag WAV**.",
+    "Below it, the chosen layer: a picture of the sound over time (or the engine's **Toy**, or **Inside**), its filter, envelope and pitch, and eight dials (six of the engine, Level and Delay). The model, its presets and **Roll** are above the dials. **Epic** and **Bass** are the two big dials on the right; their sliders set scale, tail, width, sub drop, grit and length, with clip, punch and tune under them.",
+    "Seven cards lie along the foot. **Effects**, **Macros**, **Takes** and **Export** open a drawer over the page; **Ties**, **Forces** and **Rites** open their windows. Click a card again, the cross or Escape to close. **Modulators** opens the row of sources, to drag onto any dial.",
+    "**Hear changes**, under On play... in the toolbar, plays the sound as soon as you load a preset, change an engine or press Roll. Switch it off if you would rather press Play.",
     "**Dice** rolls the parts of this sound you pick, a little or wildly, or composes a new one from what it does (slam, break, whoosh and more), what it is made of and how big it is. **Again** gives another of the same kind.",
     "**Swell** makes a rise out of the sound's own hit, 0.5 to 3 seconds long: the hit is reverbed and turned round, and everything else comes later by the same length. It keeps its pitch on every key, so make it again after changing the sound. **Remove the swell**, or Undo, takes it out.",
     "**Takes** are eight variations of the whole event. The star keeps one, the arrow rolls it again, and you can drag it out. **Export** names the files, writes them as WAV, AIFF or FLAC in mono, stereo or 7.1, and can write a Wwise import list, an FMOD list and a hit marker.",
-        "**View...** opens the lanes and the taller window. The **gear** menu opens Capture, Render, Surround, Variations and **Settings** (A/B, Loop, Hear changes, Taller window, theme, animations, window size)."
+    "**View...** opens the lanes and the taller window. The **gear** menu opens Capture, Render, Surround, Variations and **Settings** (A/B, Loop, Hear changes, Taller window, theme, animations, window size)."
    ],
    "bullets": [
     "**Auto 3 / s** fires the sound as a game would; **On play... > New take each time** lets every play differ.",
@@ -88,7 +88,7 @@
    "paras": [
     "Each layer card has mute (M), solo (S) and pan. Click a card to open it, double-click it to change its engine, and drag it onto another card to swap the two (their ties and modulation go with them). Right-click offers: choose its engine, mute, hear it alone, or empty it.",
     "Every layer has its own octave, semitone, fine tune and key follow, its own amp envelope (delay, attack, hold, decay, sustain, release, curve, velocity, and Loop and In beats), up to 8 unison voices with detune, blend and width, a **sub oscillator** on the Sub tab (sine, triangle, square or saw, one to three octaves down, with drive), and on the Mix tab a level, pan, drive up to 24 dB and its route.",
-    "The **Mix pad** places the eight layers round a square and blends them with one point. It can be moved **By hand**, along a drawn **Path**, or **Follow** two modulators. Closeness, Spread, Smooth, Floor and Depth set how the blend behaves. In Path, double-click adds a point, drag moves it and right-click removes it."
+    "The **Mix pad** (a tab of the Ties window) places the eight layers round a square and blends them with one point. It can be moved **By hand**, along a drawn **Path**, or **Follow** two modulators. Closeness, Spread, Smooth, Floor and Depth set how the blend behaves. In Path, double-click adds a point, drag moves it and right-click removes it."
    ],
    "table": {
     "cols": [
@@ -217,7 +217,7 @@
    "paras": [
     "A tie goes from one layer (the source) into another (the target). There are up to 16. Every tie has an **Amount** from -100 to 100, a **Tone** filter on what it sends, and two dials of its own.",
     "Each tie also has an **own** setting (Own hits, Own drive, Unvoiced, Own mod, Dry or Floor, depending on the kind): how much of the target's own playing remains. At 0 with Strike or Excite, the target sounds only as far as the source drives it.",
-    "The **Signal** and **Response** tabs on the right shape what is sent: drive, envelope (attack, hold, release, velocity), level, and where the signal is picked up (before the amp, after the amp or after the filter)."
+    "The **Ties** window has the tabs **Circle**, **Grid**, **Patterns**, **Mix pad**, **Tie** and **All**. Under **Tie**, the pages **Signal**, **Response**, **Drive**, **Envelope**, **Level** and **Path** shape what the chosen tie sends: drive, envelope (attack, hold, release, velocity), level, and where the signal is picked up (before the amp, after the amp or after the filter)."
    ],
    "table": {
     "cols": [
@@ -267,11 +267,17 @@
    },
    "note": "Every engine can be the target of every tie. Excite works inside Iron, Strings, Breath, Choir and Legion's Plucked string, Struck body and Water rods; other engines use a ringing body tuned to the note.",
    "bullets": [
-    "**Circle** view: double-click a layer to choose its engine; drag a tie's tag up or down for the amount; double-click the tie to reset it; Alt-click to mute it.",
+    "**Circle** tab: double-click a layer to choose its engine; drag a tie's tag up or down for the amount; double-click the tie to reset it; Alt-click to mute it.",
     "With the circle selected: left and right choose a tie, up and down change the amount (Shift for fine), M mutes it, Delete cuts it.",
     "Right-click a tie to change its kind, mute it, turn it round or remove it.",
-    "**Grid**: click a square to make a tie, drag to set the amount.",
-    "**Patterns**: ready layouts (Chain, Full circle, One to all, All to one, Pairs, Two chains, Mirror, Tree); choose Replace or Add, then Apply."
+    "**Grid** tab: click a square to make a tie, drag to set the amount.",
+    "**Patterns** tab: ready layouts (Chain, Full circle, One to all, All to one, Pairs, Two chains, Mirror, Tree); choose Replace or Add, then Apply."
+   ],
+   "figures": [
+    {
+     "src": "Cabal/ties.png",
+     "caption": "The Ties window"
+    }
    ]
   },
   {
@@ -363,26 +369,38 @@
    }
   },
   {
-   "title": "The matrix (FORCES)",
+   "title": "The matrix (Forces)",
    "paras": [
-    "You never need it, but **FORCES** shows every connection as a list and as a grid: source, a second source that scales it (**via**), amount, target and what it is doing now. Each row has a curve, smoothing (rise and fall), and one-way or both-ways movement. There are 64 rows.",
-    "The same page holds **MIDI learn** (up to 32 controllers), **MPE** zones and their curves, voices (1 to 32; Poly, Mono or Legato; glide; bend), tuning (A from 400 to 480 Hz) and quality."
+    "You never need it, but the **Forces** window shows every connection: source, a second source that scales it (**via**), amount, target and what it is doing now. **Rows** lists them, **Grid** and **Cables** draw them, and **Shape** sets the chosen row's curve, smoothing (rise and fall) and one-way or both-ways movement. Pick a row, then press **Shape row**. There are 64 rows.",
+    "The **Hands** tab holds **MIDI learn** (up to 32 controllers), **MPE** zones and their curves, voices (1 to 32; Poly, Mono or Legato; glide; bend), tuning (A from 400 to 480 Hz) and quality."
+   ],
+   "figures": [
+    {
+     "src": "Cabal/forces.png",
+     "caption": "The Forces window"
+    }
    ]
   },
   {
    "title": "Flight and surround",
    "paras": [
-    "On **RITES**, draw the path a sound takes round your head in one stroke. Both the shape and the speed of your hand are kept, and the sound comes closer, passes and leaves with true Doppler. Drag points to move them, double-click a line to add one or a point to delete it, and hold **Shift** to draw over an existing path. Right-click for mirroring, even speed and clearing.",
-    "Nine **materials** (Air, Deep, Cloth, Stick, Blade, Fly-by, Fire, Shimmer, Tech) turn one flying layer into a finished whoosh sound with a click; the line above them says which layer, and Undo brings the old one back. Under the dials, **Render it** makes the flight into a file (a WAV has a marker at the hit): drag the waveform or **Drag it out** to your timeline, or press **Save**. When the sound or the path changes, it asks for a new render.",
+    "In the **Rites** window, on **Flight**, draw the path a sound takes round your head in one stroke. Both the shape and the speed of your hand are kept, and the sound comes closer, passes and leaves with true Doppler. Drag points to move them, double-click a line to add one or a point to delete it, and hold **Shift** to draw over an existing path. Right-click for mirroring, even speed and clearing.",
+    "Nine **materials** (Air, Deep, Cloth, Stick, Blade, Fly-by, Fire, Shimmer, Tech) turn one flying layer into a finished whoosh sound with a click; each button's tooltip says which layer, and Undo brings the old one back. Under the dials, **Render it** makes the flight into a file (a WAV has a marker at the hit): drag the waveform or **Drag it out** to your timeline, or press **Save**. When the sound or the path changes, it asks for a new render.",
     "Your DAW decides whether Cabal is stereo, 5.1 or 7.1. Each layer has an **Angle**, a **Distance** (1 to 8 m), a **Width** and a send **To LFE** (the LFE gets only what you send). **Far is duller** softens distant layers. Open **Surround: the room** from the menu to drag layers round a plan of the speakers, with a meter on each. In stereo, pan places the layers."
    ],
    "bullets": [
     "Ready shapes: Fly-by, Swoop, Circle, Spiral in, Figure eight, Zigzag, Boomerang, Incoming.",
     "**Length** 0.05 to 60 s, Loop, Backwards, Keys start it, Starts with host, New take.",
     "Choose which layers fly. **One layer apart** can send each layer later, turned, farther out or on a path of its own.",
-    "**Struck as it passes you** strikes chosen layers at the closest point; drag the bright line on the time strip to move the hit.",
+    "The **Struck by it** row strikes chosen layers at the closest point; drag the bright line on the time strip to move the hit.",
     "Speed, Distance, Size, Wildness, Tone and Hit shape the pass. In a rendered WAV the hit is marked with a cue point named Hit.",
     "The orange of the path means the sound is coming nearer (pitch up), blue means it is leaving."
+   ],
+   "figures": [
+    {
+     "src": "Cabal/rites.png",
+     "caption": "The Rites window, on Flight"
+    }
    ]
   },
   {
@@ -416,13 +434,13 @@
      ]
     ]
    },
-   "note": "The strip at the foot of SPIRITS also gives quick access to the keyboard, chords, arp, stutter and voicing."
+   "note": "Each of these has its tab in the **Rites** window. The keyboard is on **Keys** in MAIN's toolbar, and the strip at the foot of SPIRITS also gives quick access to the keyboard, chords, arp, stutter and voicing."
   },
   {
-   "title": "Effects (CRYPT)",
+   "title": "Effects (Crypt)",
    "paras": [
-    "Ten effects sit in three lanes: **Main**, **Send A** and **Send B**. In the chain picture at the top, click a box to open it, click its lamp to switch it on or off, click its right end to hear it alone, and drag a box to reorder it or move it to another lane. **Bypass all** turns the whole chain off. Sends and returns, and the final **Mix** and **Output**, are at the top right.",
-    "**Clean below** and **Clean above**, at the top corners of every effect but EQ, keep the lows or the highs out of that effect: they go round it untouched, so a Drive can tear the mids while the sub stays whole. Drag to set them; at their ends they are off."
+    "Ten effects, shown as two rows of pads in their order. Click a pad to open its effect, click its lamp to switch it on or off, click its **S** to hear it alone, and drag it to change the order. **Main**, **Send A** and **Send B**, above the dials' column, choose the open effect's lane. The display shows the effect at work, its main dials lie in one row, and the modulators are at the foot. The **Routing** tab holds the sends, returns, final **Mix** and **Output**, and **Bypass all**.",
+    "**Clean below** and **Clean above**, at the top corners of the display on every effect but EQ, keep the lows or the highs out of that effect: they go round it untouched, so a Drive can tear the mids while the sub stays whole. Drag to set them; at their ends they are off."
    ],
    "table": {
     "cols": [
@@ -471,7 +489,13 @@
       "Hall, room, plate, cave or spring, 2 to 80 m, up to 30 s."
      ]
     ]
-   }
+   },
+   "figures": [
+    {
+     "src": "Cabal/crypt.png",
+     "caption": "The Crypt window, on Reverb"
+    }
+   ]
   },
   {
    "title": "GRIMOIRE: presets, new sounds and variations",
@@ -524,9 +548,9 @@
    "title": "Keeping the processor happy",
    "paras": [],
    "bullets": [
-    "Watch the CPU figure at the bottom right and the Voices readout at the top.",
+    "Watch the CPU figure and the voices readout in the header.",
     "Lower **Voices** (default 16) and unison first: both multiply the work.",
-    "On FORCES, Quality: set the live quality and filter quality to Draft or Normal while writing, and keep Best for rendering.",
+    "In Forces, on **Hands**, under Quality: set the live quality and filter quality to Draft or Normal while writing, and keep Best for rendering.",
     "**Stop silent layers** saves work. **Most partials** limits Relic, and **CPU limit** (default 75 %) makes Cabal ease off when it is near the edge.",
     "Freeze or render busy tracks, especially at high sample rates."
    ]

@@ -26,4 +26,4 @@ Output goes to `website/out/<Name>/`. Only Playwright's Chromium is needed (no p
  "readme": { "intro": "...", "install": ["..."], "quickstart": ["..."], "notes": ["..."] }
 }
 ```
-A section may have any of `paras`, `steps`, `bullets`, `flow`, `table`, `note` (drawn in that order). A screenshot `website/screens/<Name>.png` (the plugin window only) is used in the manual when it exists; otherwise the cover is shown.
+A section may have any of `paras`, `steps`, `bullets`, `flow`, `table`, `note`, `figures` (drawn in that order; `figures` is a list of `{"src": "<Name>/part.png", "caption": "..."}`, with `src` under `screens/`). A screenshot `website/screens/<Name>.png` (the plugin window only) is used in the manual when it exists; otherwise the cover is shown.

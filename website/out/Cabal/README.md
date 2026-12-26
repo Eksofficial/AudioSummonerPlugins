@@ -2,7 +2,7 @@
 
 *Eight layers that drive one another, for sound design*
 
-**8** layers · **11** engines · **6** kinds of tie · **160** factory presets
+**8** layers · **13** engines · **6** kinds of tie · **163** factory presets
 
 ## What it is
 

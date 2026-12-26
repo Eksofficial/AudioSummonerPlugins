@@ -143,6 +143,7 @@ function sectionHtml(sec, n) {
   if (sec.flow) h += `<div class="flow">${sec.flow.map(t => `<span>${inline(t)}</span>`).join('<em>→</em>')}</div>`;
   if (sec.table) h += `<table><thead><tr>${sec.table.cols.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${sec.table.rows.map(r => `<tr>${r.map((c, i) => `<td${i === 0 ? ' class="k"' : ''}>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   if (sec.note) h += `<p class="note">${inline(sec.note)}</p>`;
+  (sec.figures || []).forEach(f => { h += `<figure class="part"><img src="data:image/png;base64,${fs.readFileSync(path.join(here, 'screens', f.src)).toString('base64')}"><figcaption>${inline(f.caption)}</figcaption></figure>`; });
   return h + '</section>';
 }
 function manualHtml(p, coverB64, shotB64) {
