@@ -120,6 +120,7 @@ macro Dead: Gut.Damping to 100, Gut.Decay to 0.2, Tar.decay to 0.16, Grit.decay 
 macro Box: Box.level by 12, Box.Decay to 0.7, Gut.level by -4
 macro Bright: f1.cutoff to 6000, Gut.Place to 4
 macro Alley: Reverb.mix to 45, Reverb.size to 26, Reverb.decay to 1.6
+set Voices 9
 )",
 R"(Anvil Sub
 Pure weight with a struck edge on it, for the bottom of the trailer. Try Edge; the wheel adds dirt.
@@ -161,6 +162,206 @@ macro Wobble: lfo 1.rate to 3, Growl.drive to 20, f1.reso to 70
 macro Cold: Edge.Damping to 5, Edge.Decay to 6, Edge.octave to 2, Edge.level by 8, Growl.level by -8
 macro Torn: Growl.Tune 2 to 11.9, f1.cutoff to 3800
 macro Hangar: Reverb.mix to 50, Reverb.size to 50, Reverb.decay to 4
+)",
+R"(Abyss Sub
+A clean deep sub with a little skin so it speaks on small speakers.
+bass, sub, clean, deep
+main -9.2
+layer Sub: Idol, Shape 1 0, Level 1 100, Drift 1, mix 0, level 2.0, amp 0.004 1 100 0.15, to effects
+layer Skin: Idol, Shape 1 1, Level 1 80, octave 1, mix -14, level -7.9, drive 6, amp 0.004 0.8 40 0.12, to f1
+layer Knock: Legion / Bass drum, Attack 30, Brightness 30, Decay 18, mix -12, level 4.5, amp 0 0.08 0 0.04, to direct
+filter 1: Ladder low-pass 24, cutoff 700, reso 10, key follow 60
+route velocity > f1.cutoff 25
+route wheel > f1.cutoff 35
+fx Drive: Tube, amount 3, low keep 100
+set play Legato, glide 0.05
+fx Reverb: Room, size 19, decay 0.8, mix 6
+random 1: rate 1.3, smooth 50, seed 487
+route random 1 > Sub.fine 2, both
+route random 1 > Skin.level 4, both
+macro Growl: Skin.level by 9, Skin.drive to 18
+macro Pluck: Sub.decay to 0.35, Sub.sustain to 0
+macro Octave: Skin.octave to 2
+macro Dark: f1.cutoff to 200
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Heat: Drive.amount to 26, Drive.output to -6
+macro Ring out: Sub.release to 1.2
+macro Detune: Sub.fine to 30, Skin.fine to -40
+set Drift 11, Voice spread 15
+route velocity > Knock.level 22
+route velocity > Sub.level 22
+)",
+R"(Forge Reese
+Two detuned saws grinding; hold it under a fight.
+bass, reese, wide, aggressive
+main -4.1
+layer Left: Idol, Shape 1 2, Level 1 85, Tune 1 -0.18, mix 0, level 1.7, amp 0.004 1 100 0.15, to f1
+layer Right: Idol, Shape 1 2, Level 1 85, Tune 1 0.18, mix 0, level 2.0, amp 0.004 1 100 0.15, to f1
+layer Under: Idol, Shape 1 0, Level 1 100, mix -2, level -3.2, amp 0.004 1 100 0.15, to effects
+layer Spit: Legion / Comb saw, Resonance 50, Comb pitch 50, Source 80, octave 1, mix -15, level -12.6, amp 0.01 1 100 0.15, to f1
+filter 1: Ladder low-pass 24, cutoff 620, reso 30, drive 14, key follow 50
+lfo 1: Sine, rate 0.21
+route lfo 1 > f1.cutoff 12, both
+route velocity > f1.cutoff 18
+route wheel > f1.cutoff 35
+fx Drive: Transformer, amount 7, low keep 120
+set play Legato, glide 0.07
+fx Reverb: Room, size 11, decay 1.0, mix 11
+random 1: rate 4.4, smooth 63, seed 488
+route random 1 > Left.fine 2, both
+route random 1 > Right.level 4, both
+macro Rip: f1.cutoff to 3500, f1.reso to 50
+macro Wider: Left.Tune 1 to -0.4, Right.Tune 1 to 0.4
+macro Distort: Drive.amount to 24, Drive.output to -7
+macro Spit: Spit.level by 11
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Ring out: Left.release to 1.2
+macro Detune: Left.fine to 45, Right.fine to -40
+macro Spread: Left.pan to -55, Right.pan to 55
+set Drift 10, Voice spread 16
+)",
+R"(Serpent Acid
+A squelching resonant line. Play legato for slides, hit hard for the squeal.
+bass, acid, resonant, mono
+main -2.0
+layer Saw: Idol, Shape 1 2, Level 1 90, mix 0, level 2.0, amp 0.002 0.6 60 0.08, to f1
+layer Square: Idol, Shape 1 3, Level 1 70, octave -1, mix -8, level -1.3, amp 0.002 0.6 60 0.08, to f1
+env 2: attack 0.001, decay 0.22, sustain 0, release 0.08, velocity 70
+route env 2 > f1.cutoff 45
+route velocity > f1.cutoff 12
+route velocity > f1.reso 15
+route wheel > f1.cutoff 30
+filter 1: Ladder low-pass 24, cutoff 320, reso 72, drive 12, key follow 40
+fx Drive: Diode, amount 6, mix 60
+fx Delay: Clean, ms, 1 time 0.375, 1 level 35, feedback 25, mix 9
+set play Legato, glide 0.09
+hold 1
+fx Reverb: Room, size 13, decay 1.1, mix 10
+random 1: rate 4.4, smooth 69, seed 489
+route random 1 > Saw.fine 2, both
+route random 1 > Square.level 4, both
+macro Squeal: f1.reso to 92
+macro Open: f1.cutoff to 2200
+macro Long notes: env 2.decay to 1.2
+macro Filth: Drive.amount to 22, Drive.mix to 100
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Ring out: Saw.release to 1.2
+macro Detune: Saw.fine to 35, Square.fine to -30
+macro Spread: Saw.pan to -55, Square.pan to 55
+set Drift 6, Voice spread 16
+)",
+R"(Troll Growl
+A vowel-shaped bass that talks with the wheel.
+bass, growl, vowel, monster
+main -8.0
+layer Saw: Idol, Shape 1 2, Level 1 85, Tune 1 -0.07, Shape 2 2, Level 2 80, Tune 2 0.07, mix 0, level 2.0, amp 0.006 1 100 0.15, to f1
+layer FM: Flame / Algorithm 5, Level 1 80, Level 2 75, Ratio 2 0.5, Depth 55, mix -5, level -3.6, amp 0.006 1 100 0.15, to f1
+layer Sub: Idol, Shape 1 0, Level 1 100, mix -3, level -3.4, amp 0.006 1 100 0.15, to effects
+filter 1: Vowel Ah to Oh, cutoff 380, reso 55, drive 12, mix 90, key follow 25
+lfo 1: Sine, rate 3.2
+route lfo 1 > f1.cutoff 14, both
+route lfo 1 > FM.Depth 25
+route wheel > f1.cutoff 40
+route velocity > FM.Depth 30
+fx Drive: Tube, amount 9, low keep 130
+set play Legato, glide 0.08
+fx Reverb: Room, size 23, decay 1.0, mix 10
+random 1: rate 3.6, smooth 34, seed 490
+route random 1 > Saw.fine 2, both
+route random 1 > FM.level 4, both
+macro Chatter: lfo 1.rate to 9
+macro Ahh: f1.cutoff to 1200
+macro Meaner: FM.Depth to 90, Drive.amount to 20
+macro Quiet beast: f1.cutoff to 200, FM.level by -12
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Ring out: Saw.release to 1.2
+macro Detune: Saw.fine to 45, FM.fine to -40
+macro Spread: Saw.pan to -55, FM.pan to 55
+set Drift 13, Voice spread 11
+route velocity > Saw.level 22
+route velocity > Sub.level 22
+)",
+R"(Catacomb Upright
+A plucked, woody double bass in a stone cellar.
+bass, pluck, acoustic, upright
+main 5.3
+layer String: Strings / Plucked / Gut, Place 14, Force 60, Width 4, Pickup 20, Body mix 75, Decay 3, Damping 45, mix 0, level 2.0, amp 0 1 100 0.2
+layer Finger: Legion / Hand drum, Skin 30, Hit 30, Damping 85, mix -13, level -4.6, amp 0 0.06 0 0.03
+layer Round: Idol, Shape 1 0, Level 1 100, mix -7, level -14.3, amp 0.004 0.9 30 0.15
+filter 1: State low-pass, cutoff 3000, reso 5
+route velocity > String.Force 30
+route velocity > f1.cutoff 18
+fx Reverb: Room, size 14, decay 0.9, mix 8
+hold 1.4
+fx Drive: Tape, amount 2
+random 1: rate 2.7, smooth 55, seed 491
+route random 1 > String.fine 2, both
+route random 1 > Finger.level 4, both
+macro Slap: Finger.level by 9, String.Force to 100
+macro Mute: String.Damping to 85, String.decay to 0.3
+macro Steel: f1.cutoff to 9000, String.Place to 6
+macro Cellar: Reverb.mix to 40, Reverb.decay to 2.4
+macro Heat: Drive.amount to 25, Drive.output to -6
+macro Ring out: String.release to 1.2
+macro Detune: String.fine to 45, Finger.fine to -40
+macro Spread: String.pan to -55, Finger.pan to 55
+set Drift 8, Voice spread 16
+)",
+R"(War Stomp
+A short punching synth bass for battle rhythms.
+bass, punch, short, synth
+main 2.3
+layer Body: Idol, Shape 1 2, Level 1 85, Shape 2 3, Level 2 60, Tune 2 -12, mix 0, level -3.9, amp 0.001 0.3 25 0.08, to f1
+layer Thump: Legion / Bass drum, Attack 45, Brightness 35, Decay 28, mix -3, level 2.0, amp 0 0.14 0 0.05, to direct
+layer Sub: Idol, Shape 1 0, Level 1 100, mix -3, level -9.5, amp 0.001 0.45 30 0.1, to effects
+env 2: attack 0, decay 0.14, sustain 10
+route env 2 > f1.cutoff 35
+route velocity > f1.cutoff 15
+filter 1: Ladder low-pass 24, cutoff 420, reso 20, drive 14, key follow 50
+fx Drive: Tape, amount 7, low keep 100
+fx Compressor: threshold -20, ratio 4, attack 8, release 90, makeup 3
+set play Mono
+hold 0.6
+fx Reverb: Room, size 11, decay 1.3, mix 8
+random 1: rate 0.5, smooth 70, seed 492
+route random 1 > Body.fine 2, both
+route random 1 > Thump.level 4, both
+macro Longer: Body.decay to 1.2, Sub.decay to 1.4
+macro Snarl: f1.cutoff to 1800, f1.drive to 20
+macro Kick: Thump.level by 8
+macro Soft: f1.cutoff to 160, Thump.level by -10
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Heat: Drive.amount to 18, Drive.output to -6
+macro Ring out: Body.release to 1.2
+macro Detune: Body.fine to 30, Thump.fine to -30
+set Drift 8, Voice spread 12
+)",
+R"(Organ of Bones
+A low pipe tone with a reedy buzz; slow lines.
+bass, organ, reed, gothic
+main -6.1
+layer Pipes: Legion / Harmonics, Bumps 30, Harmonic 20, Width 50, mix 0, level 2.0, amp 0.03 1 100 0.25, to f1
+layer Reed: Legion / Shawm, Brightness 45, Nasal 70, Breath 10, mix -8, level 1.4, amp 0.03 1 100 0.2, to f1
+layer Pedal: Idol, Shape 1 0, Level 1 100, octave -1, mix -6, level -9.8, amp 0.04 1 100 0.3, to effects
+layer Chiff: Noise / Tape, Colour 60, Low cut 800, mix -16, level -5.7, amp 0.005 0.15 0 0.05
+filter 1: State low-pass, cutoff 1400, reso 8, key follow 60
+route wheel > f1.cutoff 40
+route velocity > Chiff.level 20
+fx Chorus: Ensemble, voices 2, rate 0.6, depth 2, mix 18
+fx Reverb: Hall, size 30, decay 1.8, mix 12
+fx Drive: Tape, amount 2
+random 1: rate 4.5, smooth 49, seed 493
+route random 1 > Pipes.fine 2, both
+route random 1 > Reed.level 4, both
+macro Full stops: Reed.level by 9, f1.cutoff to 4000
+macro Flue: Reed.level by -14
+macro Deeper: Pipes.octave to -1
+macro Nave: Reverb.mix to 50, Reverb.decay to 6
+macro Heat: Drive.amount to 22, Drive.output to -6
+macro Ring out: Pipes.release to 1.2
+macro Detune: Pipes.fine to 35, Reed.fine to -40
+macro Spread: Pipes.pan to -55, Reed.pan to 55
+set Drift 13, Voice spread 8
 )",
     };
 }

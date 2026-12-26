@@ -209,7 +209,7 @@ Cabal is a sound design tool first. In 1.0:
 - **An eleventh engine**: built as Legion, 48 models (Tonal 10, Noise 5, Physical 8 with our own Water rods, Drums 6, Voice 5, Digital 7, plus Forged 4 and Gurdy 3 of our own), 40 of them ported from github.com/lylepmills/eurorack (`plaits/dsp`, read at eccf089) and stmlib, MIT.
   Every copyright notice stays with the code; the manual must list the authors in `Source/legion/NOTICE.txt`. The names Mutable Instruments, Plaits and Braids appear nowhere but in notices. Left out: every encoded
   recording and every patch bank (the 32 six-operator sounds are ours). It makes its own sound, so factory presets may use it.
-- **Presets**: 160, not 240. Impacts 18, whooshes 16, creatures 14, machines 14, weapons 12, magic 14, ambiences 16, interface 12, risers and falls 12, textures 12;
+- **Presets**: 263 since 1.11.0 (factory and new sounds switch the subsonic filter and mono bass on; `Global` controls `g_hp`, `g_monolow`). The first set was 160, not 240. Impacts 18, whooshes 16, creatures 14, machines 14, weapons 12, magic 14, ambiences 16, interface 12, risers and falls 12, textures 12;
   musical 20 (drones 8, pads 4, basses 4, keys and plucks 4). At least 110 use ties. Loudness: -18 LUFS +-1.5, measured short-term, or over the whole sound when it is under 3 s.
   **No sounds ship with the plugin** (owner, 2026-12-23): no WAV or other audio in the installer, the binary or the presets. Factory presets use only the seven engines
   that make their own sound (Codex, Flame, Idol, Iron, Strings, Breath, Choir). Relic, Dust and Witness are for the user's own files: empty they play the

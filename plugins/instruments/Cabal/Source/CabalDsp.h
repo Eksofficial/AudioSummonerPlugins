@@ -17,6 +17,7 @@
 #include "CabalFx.h"
 #include "CabalWeight.h"
 #include "CabalEpic.h"
+#include "CabalFloor.h"
 #include "CabalSwellPlay.h"
 #include "SkSpatial.h"
 #if CABAL_FX
@@ -118,7 +119,7 @@ namespace cnc
                 voices[(size_t) v].prepare (sr, ties.data() + v * kTies, s.filters.slot[(size_t) v].get()); voices[(size_t) v].index = v;
             }
             s.lines.prepare (sr); s.mod.prepare (sr); players.prepare (sr); gestures.prepare (sr); s.gest = &gestures; flights.prepare (sr); s.fly = &flights; fx.prepare (sr); weight.prepare (sr); epic.prepare (sr); stutter.prepare (sr); spatial.prepare (sr);
-            limiter.prepareBassSafe (sr);      // 8 ms ahead, 220 ms release: a sub is not bent into distortion
+            floor.prepare (sr); limiter.prepareBassSafe (sr); limiter.preciseTruePeak();      // 8 ms ahead, 220 ms release: a sub is not bent into distortion
 #if CABAL_FX
             input.prepare (sr); mixK = 1 - std::exp (-1 / (0.01 * sr));
 #endif
@@ -175,7 +176,7 @@ namespace cnc
         static constexpr bool kRestartsInPlace = true;              // tells the kit to use restart() and keep no second engine
         void restart()                                              // back to the state after prepare() and regenerate(), nothing allocated
         {
-            take(); killAll(); s.clear(); s.anaSeed = seed; for (auto& v : voices) v.anaT = 0; s.mod.restart(); players.reset(); gestures.reset(); fx.seed (seed); fx.reset(); fx.allNotesOff(); weight.reset(); epic.reset(); swellPlay.reset(); stutter.reset(); spatial.reset(); limiter.reset();
+            take(); killAll(); s.clear(); s.anaSeed = seed; for (auto& v : voices) v.anaT = 0; s.mod.restart(); players.reset(); gestures.reset(); fx.seed (seed); fx.reset(); fx.allNotesOff(); weight.reset(); epic.reset(); swellPlay.reset(); stutter.reset(); spatial.reset(); floor.reset(); limiter.reset();
             for (auto& o : outFifo) o.fill (0.0); for (auto& f : lfeZ) f = 0; for (auto& l : place) l = Place {}; flights.reset(); for (auto& l : fpan) l = FPan {};
 #if CABAL_FX
             input.reset(); inPan = FPan {}; for (auto& d : dry) d.fill (0); dryAt = 0; mixNow = mixTo = hostNow[(size_t) pInMix] * 0.01;
@@ -310,7 +311,7 @@ namespace cnc
         std::unique_ptr<Box> box; State wanted;
         bool prepared = false, offline = false, offlineWanted = false; int over = 2; double sr = 48000;
         Shared s; std::vector<Voice> voices; std::vector<TieState> ties; std::vector<float> fmMem;
-        Players players; FlightRun flights; Effects fx; Weight weight; Epic epic; SwellPlay swellPlay; Held* swellHeld = nullptr; Stutter stutter; sk::Spatial spatial; sk::Limiter limiter;
+        Players players; FlightRun flights; Effects fx; Weight weight; Epic epic; SwellPlay swellPlay; Held* swellHeld = nullptr; Stutter stutter; sk::Spatial spatial; sk::Limiter limiter; Floor floor;
         std::array<float, (size_t) kNumParams> hostNow {}, hostBlock {}, hostMod {};
         std::array<std::array<double, 8>, kBlock> outFifo {};
         struct Ev { int type, ch, d1, d2, at; }; enum { kEvents = 512 }; std::array<Ev, kEvents> ev {}; int nEv = 0; bool flooded = false;
@@ -598,12 +599,14 @@ namespace cnc
             const float mdb = hostMod[(size_t) pMain], mt = mdb <= -59.95f ? 0.0f : dbGain (mdb); if (mainG < 0) mainG = mt;
             const float* gate = gestures.gate();      // the end of a gesture: for the synth only. Cabal FX must add its live input after this gain, or keep it out of buf and dir, never through it
             const float m1 = mainG + (mt - mainG) * 0.2f; limiter.setCeiling (dbGain (std::min (0.0f, hostMod[(size_t) pCeiling])));
+            const bool subsonic = st.get (glob (uSubFilter)) > 0.5f, monoLow = st.get (glob (uMonoLow)) > 0.5f;
             for (int i = 0; i < kBlock; ++i)
             {
                 const double g = (mainG + (m1 - mainG) * (float) (i + 1) / kBlock) * (gate ? gate[i] : 1.0f); double io[8] {}; for (int c = 0; c < nch; ++c) { const double x = (buf[c][i] + dir[c][i]) * g; io[c] = std::isfinite (x) ? x : 0.0; }
 #if CABAL_FX
                 { const double m = mainG + (m1 - mainG) * (float) (i + 1) / kBlock; for (int c = 0; c < nch; ++c) io[c] += live[c][i] * m; }
 #endif
+                floor.process (io, wide, subsonic, monoLow);
                 if (epic.clipping (clip)) epic.clip (io, wide, dbGain (std::min (0.0f, hostMod[(size_t) pCeiling])), clip);
                 spec[(size_t) specAt] = (float) (0.5 * (io[0] + io[1])); specAt = (specAt + 1) & 2047;
                 limiter.process (io, wide); auto& o = outFifo[(size_t) i]; for (int c = 0; c < 8; ++c) { o[(size_t) c] = std::fabs (io[c]) < 1e-15 ? 0.0 : io[c]; speaker[c] = std::max (speaker[c] * 0.9995f, std::fabs ((float) io[c])); }

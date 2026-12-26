@@ -536,15 +536,22 @@ namespace cnc::ui
         g.setColour (col (t.line2, 0.7f)); g.fillRect (R (x, y, w, 1.6f)); g.setColour (k); g.fillRect (R (x, y - 0.4f, w * n, 2.4f)); for (int i = 0, m = 0; i < kRows && m < 3; ++i) if (const auto& q = h.st().row[(size_t) i]; q.used() && q.dest == c && q.on) { const float at = juce::jlimit (0.0f, 1.0f, n + (h.sounding ? h.v.rowOut[(size_t) i] : 0.0f)); g.setColour (srcCol (q.source)); g.fillEllipse (R (5, 5).withCentre ({ x + w * at, y + 0.8f })); ++m; }
         const R l (x, r.getY() + 3, w, 17); const auto f = plex (12, 1); g.setFont (f); g.setColour (k); if (box == nullptr && (! resting (v) || hot || busy)) text (g, v, l.withLeft (l.getRight() - vw), mono (11), k, Just::centredRight); if (wide (label, f) <= w - vw - 5) text (g, label, l.withTrimmedRight (vw + 5), f, k); else g.drawFittedText (label, l.withTrimmedRight (vw + 5).toNearestInt(), Just::centredLeft, 1, 0.75f);
     }
+    // where the modulators have this control right now, as a short line along the foot of a small field
+    static void liveLine (G& g, Host& h, int c, R r, float n)
+    {
+        if (! h.sounding) return; const float at = n + h.v.live[(size_t) c]; int k = -1; for (int i = 0; i < kRows; ++i) if (const auto& q = h.st().row[(size_t) i]; q.used() && q.dest == c && q.on) k = i;
+        if (k < 0) return; const float x = r.getX() + 6, w = r.getWidth() - 12, a = juce::jlimit (0.0f, 1.0f, n), b = juce::jlimit (0.0f, 1.0f, at); g.setColour (srcCol (h.st().row[(size_t) k].source));
+        g.fillRect (R (x + w * juce::jmin (a, b), r.getBottom() - 2.5f, juce::jmax (2.0f, w * std::abs (b - a)), 1.6f)); g.fillEllipse (R (4, 4).withCentre ({ x + w * b, r.getBottom() - 1.7f }));
+    }
     void Quiet::paint (G& g)
     {
         const auto r = getLocalBounds().toFloat(); const float al = alive() ? 1.0f : dimmed(); if (box == nullptr && (! resting (shown()) || hot || dragging)) text (g, shown(), r.withHeight (17).translated (0, 1), mono (11.5f), h.touched == c && alive() ? accentOf (*this, h) : col (T().text, al), Just::centred); text (g, label, r.withTrimmedTop (18).withHeight (13), plex (11.5f), col (T().muted, al), Just::centred);
-        const int n = h.rowsOf (c); if (n > 0) { for (int i = 0, k = 0; i < kRows && k < 4; ++i) if (h.st().row[(size_t) i].used() && h.st().row[(size_t) i].dest == c) { g.setColour (srcCol (h.st().row[(size_t) i].source)); g.fillEllipse (r.getRight() - 9, 4 + 5.0f * (float) k++, 3.2f, 3.2f); } }
+        liveLine (g, h, c, r, norm()); const int n = h.rowsOf (c); if (n > 0) { for (int i = 0, k = 0; i < kRows && k < 4; ++i) if (h.st().row[(size_t) i].used() && h.st().row[(size_t) i].dest == c) { g.setColour (srcCol (h.st().row[(size_t) i].source)); g.fillEllipse (r.getRight() - 9, 4 + 5.0f * (float) k++, 3.2f, 3.2f); } }
         if (key && hasKeyboardFocus (false)) ring (g, r);
     }
     void Num::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); face (g, r.reduced (0.5f, 0.5f), Face::tray, 4, col (T().tabClosed)); ring (g, r); const auto v = shown(); const float vw = wide (v, mono (11)) + 1; if (label.isNotEmpty()) text (g, label, r.withTrimmedLeft (7).withTrimmedRight (vw + 9), plex (11.5f), col (T().text2)); if (box == nullptr && (! resting (v) || hot || dragging)) text (g, v, r.withTrimmedRight (7).withLeft (r.getRight() - 7 - vw), mono (11), h.touched == c ? col (T().accentText) : col (T().text), Just::centredRight);
+        const auto r = getLocalBounds().toFloat(); face (g, r.reduced (0.5f, 0.5f), Face::tray, 4, col (T().tabClosed)); ring (g, r); liveLine (g, h, c, r, norm()); const auto v = shown(); const float vw = wide (v, mono (11)) + 1; if (label.isNotEmpty()) text (g, label, r.withTrimmedLeft (7).withTrimmedRight (vw + 9), plex (11.5f), col (T().text2)); if (box == nullptr && (! resting (v) || hot || dragging)) text (g, v, r.withTrimmedRight (7).withLeft (r.getRight() - 7 - vw), mono (11), h.touched == c ? col (T().accentText) : col (T().text), Just::centredRight);
     }
     void Slider::mouseDown (const juce::MouseEvent& e) { ValueCtl::mouseDown (e); if (! dragging || e.x > getWidth() - (number ? 46 : 0)) return; dragPx = (float) juce::jmax (30, getWidth() - (number ? 58 : 12)); }
     void Slider::mouseDrag (const juce::MouseEvent& e) { ValueCtl::mouseDrag (e); }

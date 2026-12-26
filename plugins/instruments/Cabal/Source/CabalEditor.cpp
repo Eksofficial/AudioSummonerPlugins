@@ -176,7 +176,7 @@ namespace cnc::ui
         static_cast<PopShade*> (shade.get())->dragged = [this] (juce::Point<int> by) { h.p.desk.popX += by.x; h.p.desk.popY += by.y; place(); repaint(); };
         popTools = std::make_unique<Page> (h); popTools->setInterceptsMouseClicks (false, true); addChildComponent (*popTools);      // the effects' own on lamp and Mix, in their pop-up's header
         { auto& on = popTools->add<Button> (R (0, 5, 44, 22), "On", [this] { h.edit ([] (State& s) { s.fxBypass = ! s.fxBypass; }); h.remake(); }); on.on = [this] { return ! h.st().fxBypass; }; on.tip = "The whole effect chain in or out."; on.px = 11.5f;
-          auto& mix = popTools->add<Knob> (R (96, 0, 32, 32), pFxMix, "", col (T().value)); mix.rad = 12; mix.tip = "How much of the effects is heard."; popTools->add<Note> (R (52, 6, 40, 20), "Mix", 11.5f, col (T().muted), Just::centredRight, 0); }
+          auto& mix = popTools->add<Knob> (R (96, 0, 32, 30), pFxMix, "", col (T().value)); mix.rad = 9; mix.tip = "How much of the effects is heard."; popTools->add<Note> (R (52, 6, 40, 20), "Mix", 11.5f, col (T().muted), Just::centredRight, 0); }
         place();
         head = std::make_unique<Page> (h); head->setBounds (0, 0, kW, getHeight()); head->setInterceptsMouseClicks (false, true); addAndMakeVisible (*head); auto& t = *head;
         for (int i : kPageOrder) t.add<PageKey> (R (kPageX[i], 19, kPageW[i], 26), i, [this, i] { go (i); });
@@ -197,7 +197,9 @@ namespace cnc::ui
     {
         const int H = getHeight(); const float s = juce::jmin (1.0f, (float) (H - 22 - 66) / 752.0f);
         const float pop = juce::jmin (0.925f, (float) (H - 22 - 96) / 752.0f);
-        for (int i = 0; i < kPages; ++i) if (auto& q = page[(size_t) i]) { if (i == kMain) q->setBounds (0, 0, kW, H); else { q->setBounds (0, 0, kW, kH); q->setTransform (juce::AffineTransform::translation (-(float) kW / 2, -48).scaled (isPop (i) ? pop : s).translated ((float) kW / 2, isPop (i) ? 92.0f : 66.0f)); } }
+        for (int i = 0; i < kPages; ++i) if (auto& q = page[(size_t) i]) { if (i == kMain) q->setBounds (0, 0, kW, H); else { // the Taller window: Grimoire fills it with more of its list, Spirits stands in the middle of it
+                const int extra = i == 5 ? juce::jmax (0, H - kH - 18) : 0; const float mid = i == 0 ? juce::jmax (0.0f, ((float) (H - 22 - 66) - 752.0f * s) * 0.5f) : 0.0f;
+                q->setBounds (0, 0, kW, kH + extra); q->setTransform (juce::AffineTransform::translation (-(float) kW / 2, -48).scaled (isPop (i) ? pop : s).translated ((float) kW / 2, isPop (i) ? 92.0f : 66.0f + mid)); } }
         const float w = (float) kW * pop + 14, x0 = ((float) kW - w) * 0.5f, y0 = 64;      // where it opens; the player's own place is kept from there, its title always in reach
         auto& d = h.p.desk; d.popX = juce::jlimit (juce::roundToInt (160 - w - x0), juce::roundToInt ((float) kW - 160 - x0), d.popX); d.popY = juce::jlimit (juce::roundToInt (8 - y0), juce::roundToInt ((float) H - 90 - y0), d.popY);
         for (int i = 1; i <= 4; ++i) if (auto& q = page[(size_t) i]) q->setTransform (juce::AffineTransform::translation (-(float) kW / 2, -48).scaled (pop).translated ((float) kW / 2 + (float) d.popX, y0 + 28 + (float) d.popY));
@@ -209,7 +211,7 @@ namespace cnc::ui
     }
     void Window::setTall (bool tall)
     {
-        h.p.desk.tall = tall; picker.reset(); setSize (kW, heightFor (h.p)); place(); page[kMain]->make(); h.rebuild = true; if (auto* e = findParentComponentOfClass<Editor>()) e->fit(); repaint();
+        h.p.desk.tall = tall; picker.reset(); setSize (kW, heightFor (h.p)); place(); page[kMain]->make(); page[5]->make(); h.rebuild = true; if (auto* e = findParentComponentOfClass<Editor>()) e->fit(); repaint();
     }
     void Window::menu()
     {
@@ -224,9 +226,9 @@ namespace cnc::ui
     void Window::settings()      // what is set once in a while, with its state in sight
     {
         juce::Component::SafePointer<Window> w (this);
-        sheet (h, R (700, 56, 560, 296), { { "Settings", col (T().accent) } }, [w] (Panel& p, int)
+        sheet (h, R (700, 56, 560, 356), { { "Settings", col (T().accent) } }, [w] (Panel& p, int)
         {
-            if (w == nullptr) return; Host& H = p.h; sheetHead (p, "Settings", "How the window works."); const Col m = col (T().muted);
+            if (w == nullptr) return; Host& H = p.h; sheetHead (p, "Settings", "The window, and the floor of this sound."); const Col m = col (T().muted);
             auto row = [&p, m] (float y, const char* n) { p.note (R (16, y, 130, 22), n, m, 11.5f, Just::centredLeft, 1); };
             auto onOff = [&p] (float y, std::function<bool()> get, std::function<void (bool)> set) { p.seg (R (150, y, 130, 22), { "Off", "On" }, [get] { return get() ? 1 : 0; }, [set] (int v) { set (v != 0); }); };
             row (44, "A and B"); p.seg (R (150, 44, 130, 22), { "A", "B" }, [&H] { return H.p.side(); }, [&H] (int v) { if (v != H.p.side()) { H.p.switchSide(); H.status = v == 0 ? "This is A." : "This is B."; H.remake(); } });
@@ -238,6 +240,8 @@ namespace cnc::ui
             row (194, "Animations"); onOff (194, [] { return prefs::animations() && Host::moves(); }, [] (bool o) { prefs::setAnimations (o); });
             row (224, "Keep sounds as links"); onOff (224, [&H] { return H.on (glob (uSaveLink)); }, [&H] (bool o) { H.change (glob (uSaveLink), o ? 1.0f : 0.0f); H.status = o ? "Projects and presets now keep only the way to your sound files. Keep the files where they are." : "Projects and presets now hold your sounds themselves."; });
             row (256, "Window size"); p.seg (R (150, 256, 396, 22), { "75 %", "100 %", "125 %", "150 %", "175 %", "200 %" }, [&H] { static const int at[6] = { 75, 100, 125, 150, 175, 200 }; for (int i = 0; i < 6; ++i) if (std::abs (H.p.uiScale - (float) at[i] / 100) < 0.02f) return i; return -1; }, [w] (int v) { static const int at[6] = { 75, 100, 125, 150, 175, 200 }; if (w == nullptr) return; if (auto* e = w->findParentComponentOfClass<Editor>()) e->setSize (Window::kW * at[v] / 100, w->getHeight() * at[v] / 100); });
+            row (290, "Subsonic filter"); onOff (290, [&H] { return H.on (glob (uSubFilter)); }, [&H] (bool o) { H.change (glob (uSubFilter), o ? 1.0f : 0.0f); H.status = o ? "Everything under 23 Hz is taken out of this sound." : "This sound keeps everything, down to the lowest rumble."; });
+            row (320, "Mono bass"); onOff (320, [&H] { return H.on (glob (uMonoLow)); }, [&H] (bool o) { H.change (glob (uMonoLow), o ? 1.0f : 0.0f); H.status = o ? "Under 120 Hz this sound is in the middle." : "The low end keeps its width."; });
         }, 0);
     }
     void Window::help()      // to be read: a sheet, so that nothing on it looks clickable

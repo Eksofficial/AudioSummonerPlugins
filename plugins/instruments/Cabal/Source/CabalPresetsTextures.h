@@ -54,6 +54,7 @@ route lfo 3 > Girder.level 12, both
 route random 2 > Girder.Speed 12, both
 route lfo 1 > Ground.level 10, both
 set Bass 22, Length 2.2, Drop 10, Epic 30, Scale 5
+set Voices 6
 )",
 R"(Silk Static
 Charge crawling over cloth: warm, close and a little bit alive. Try Charge and Skin.
@@ -103,6 +104,7 @@ layer Weight: Idol, Shape 1 0.6, Level 1 80, Shape 2 0.6, Level 2 60, Tune 2 0.0
 lfo 3: Sine, rate 0.047, phase 200
 route lfo 3 > Weight.level 12, both
 set Bass 15, Length 1.8, Drop 8, Epic 15, Scale 3
+set Voices 9
 )",
 R"(Swarm of Glass
 Hundreds of slivers turning in the air without ever touching the floor. Try Cut and Slow.
@@ -155,6 +157,7 @@ tie Toll > Deep strike 55, own 0, threshold -34, before 6
 route random 1 > Toll.decay 6, both
 route velocity > f1.cutoff 22
 set Bass 20, Length 2.5, Drop 12, Epic 30, Scale 6
+set Voices 6
 )",
 R"(Molten Choir
 Voices poured into a mould and still moving. Try Heat and Skin over.
@@ -208,6 +211,7 @@ tie Swell > Gloop strike 75, own 0, threshold -34, before 6
 route random 1 > Swell.decay 9, both
 route random 1 > Gloop.semitone 12, both
 set Bass 25, Length 3, Drop 14, Punch 70, Epic 30, Scale 5
+set Voices 6
 )",
 R"(Paper Moths
 A box of dry wings, opened a crack. Try Panic and Box.
@@ -257,6 +261,7 @@ route random 1 > Shade.pan 70, both
 route velocity > f1.cutoff 10
 set Bass 12, Length 0.8, Drop 10
 tie Legs > Shade strike 65, own 0, threshold -40, hold 450, before 6
+set Voices 10
 )",
 R"(Burning Film
 An old reel jams in the gate and the picture blisters. Try Gate and Blister.
@@ -313,11 +318,12 @@ route random 1 > Turn.decay 2, both
 route random 1 > Reel.level 8, both
 set Bass 20, Length 1.2, Drop 12, Epic 15, Scale 2.5
 route velocity > f1.cutoff 22
+set Voices 4
 )",
 R"(Gut and Bow
 Four bad bows on four worse strings, none of them listening. Try Bows and Rosin.
 strings, scrape, horror, organic, tension
-main -1.6
+main -0.9
 layer One: Strings / Bowed / Gut / Two / Apart 40, Speed 6, Force 85, Rosin 90, Place 4, Size -4, mix 0, level 2.0, octave -1, amp 0.7 1 100 0.9, pan -60
 layer Two: Strings / Bowed / Gut, Speed 12, Force 70, Rosin 95, Place 2, Size 2, mix -2, level -2.6, semitone 1, amp 1.1 1 100 0.9, pan 50
 layer Three: Strings / Bowed / Wire, Speed 3, Force 100, Rosin 80, Place 9, mix -4, level -3.7, octave 1, semitone -5, amp 1.6 1 100 0.8, pan 15
@@ -361,11 +367,12 @@ route random 1 > Two.Speed 10, both
 route random 2 > One.Force 12, both
 route random 2 > Three.level 7, both
 set Bass 20, Length 2, Drop 8, Epic 30, Scale 4
+set Voices 5
 )",
 R"(Velvet Dark
 Nothing at all, but with a grain to it, and it is slowly turning to look at you. Try Look.
 dark, low, soft, suspense, minimal
-main -6.5
+main -6.2
 layer Pile: Idol, Shape 1 1.1, Level 1 60, Shape 2 1.3, Level 2 60, Tune 2 0.09, Noise 55, Colour 0.3, Drift 6, velocity 100, mix 0, level -0.8, octave -1, amp 2 1 100 2.6, to f1
 layer Turning: Codex / Fog / Spectral, Frame 20, Spread 3, velocity 100, mix -3, level 0.1, octave -1, semitone 3, amp 3 1 100 3, voices 3, detune 15, to f1, pan -25
 layer Eye: Idol, Shape 1 0, Level 1 80, Shape 2 0, Level 2 60, Tune 2 0.05, Drift 6, mix -8, level -10.4, octave 2, semitone 2, amp 3.5 1 100 2.4, to effects, pan 30
@@ -408,11 +415,12 @@ macro Asleep: Eye.level by -30, Swallow.level by -20, Turning.level by -14
 macro Hall: Reverb.mix to 65, Reverb.decay to 12, Epic to 90
 set Bass 20, Length 4, Drop 8, Epic 40, Scale 8
 route velocity > f1.cutoff 20
+set Voices 8
 )",
 R"(Boiling Lead
 Heavy bubbles rise, swell and burst, each one too slow. Try Size and Boil.
 liquid, bubbles, heavy, metal, viscous
-main -3.2
+main -2.9
 layer Big: Idol, velocity 100, Shape 1 0.2, Level 1 100, Noise 3, Drift 9, mix 0, level -1.9, octave -1, amp 0.09 0.33 0 0.1, loop, curve -30, pan -30, drive 5, to f1
 layer Mid: Idol, velocity 100, Shape 1 0.1, Level 1 100, Drift 9, mix -2, level 2.0, amp 0.05 0.21 0 0.08, loop, curve -30, delay 0.12, pan 40, drive 5, to f1
 layer Spit: Legion / Droplets, Scatter 70, Density 55, Chord 0, mix -7, level -3.2, octave 1, amp 0.5 1 100 0.5, to effects
@@ -464,11 +472,12 @@ route random 1 > Gulp.semitone 14, both
 route random 1 > Spit.level 10, both
 set Bass 25, Length 1.6, Drop 16, Punch 75, Epic 20, Scale 3
 route velocity > f1.cutoff 22
+set Voices 6
 )",
 R"(Nerve Garden
 Thin bronze stems touched by too many fingers; it tightens when you press harder. Try Fingers and Squeal.
 horror, bronze, nervous, bowed, cluster
-main -1.3
+main -0.7
 layer Stems: Legion / Water rods, velocity 100, Water 30, Bow 40, Rods 100, mix 0, level 2.0, amp 0.6 1 100 4, to f1, pan -35
 layer More stems: Legion / Water rods, velocity 100, Water 50, Bow 34, Rods 85, mix -2, level 1.4, semitone 1, amp 0.9 1 100 4, to f1, pan 35
 layer Thorns: Legion / Water rods, Water 20, Bow 62, Rods 70, mix -9, level -9.4, octave 1, semitone -1, delay 1.1, amp 0.3 1.3 0 0.5, loop, to f1
@@ -514,11 +523,12 @@ layer Taproot: Idol, Shape 1 0, Level 1 100, Shape 2 1, Level 2 30, Tune 2 0.07,
 lfo 3: Sine, rate 0.043, phase 300
 route lfo 3 > Taproot.level 12, both
 set Bass 20, Length 2.4, Drop 10, Epic 30, Scale 6
+set Voices 7
 )",
 R"(Moss on Tape
 A soft old loop that has been left in the garden, and is being digested. Try Worn and Root.
 lo-fi, tape, warm, nostalgic, tonal
-main -2.4
+main -2.1
 layer Loop: Idol, Shape 1 1.4, Level 1 70, Shape 2 0.8, Level 2 60, Tune 2 12.04, Noise 4, Drift 8, velocity 100, mix 0, level 0.8, amp 0.25 1.7 25 0.8, loop, to f1
 layer Reply: Flame / Algorithm 5, Level 1 80, Level 2 30, Ratio 2 3, Level 3 50, Ratio 3 2, Level 4 20, Ratio 4 2, Depth 30, Drift 14, velocity 100, mix -4, level 2.0, delay 0.9, amp 0.05 2.3 0 0.7, loop, pan 25, to f1
 layer Root: Idol, Shape 1 1.2, Level 1 90, Sub 30, Drift 8, velocity 100, mix -3, level -12.6, octave -1, amp 0.8 1 100 1.2, to f1
@@ -567,6 +577,7 @@ macro Half speed: Loop.octave to -1, Reply.octave to -1, Root.octave to -2
 macro Garden: Delay.mix to 40, Reverb.mix to 40, Reverb.decay to 4, Loop.level by -3
 route velocity > f1.cutoff 25
 set Bass 18, Length 2, Drop 8, Epic 20, Scale 4
+set Voices 9
 )",
 R"(Beetle Engine
 A nest that has learned to hum like a transformer. Try Legs and Hum.
@@ -622,6 +633,7 @@ route random 1 > Belly.level 10, both
 route random 2 > Legs.decay 2.5, both
 set Bass 12, Length 1.4, Drop 14, Punch 70, Epic 20, Scale 2.5
 route velocity > f1.cutoff 28
+set Voices 7
 )",
 R"(Wind Harp
 Strings that nobody plays: a wandering wind draws them. Hold a chord and wait.
@@ -664,7 +676,7 @@ macro Heavy: Gate.level by 4
 R"(Furnace Throat
 A brown roar tuned to the key blows a bell until it howls.
 roar, bell, fire, drone
-main 1.7
+main 3.0
 layer Roar: Noise / Colours, Colour 8, Movement 60, Resonance 65, Tone 220, Key track 100, mix -8, level -6.5, amp 1 1 100 3
 layer Bell: Iron / Bell / Bronze, Hardness 35, Decay 5, mix -2, level 2.0, amp 0.5 1 100 4
 tie Roar > Bell excite 45
@@ -679,6 +691,173 @@ macro Bell: Bell.level by 5
 macro Ring: Bell.Size to -18, Bell.level by 5
 macro Bright: Roar.Colour to 50, Bell.Hardness to 80
 macro Under: Bell.Size to 20
+)",
+R"(Cobweb
+Fine dry threads that catch and tear. Play high and soft.
+texture, dry, delicate, web
+main 3.4
+layer Threads: Strings / Bowed / Nylon, Speed 3, Force 70, Rosin 90, Stiffness 30, octave 1, mix -2, level 2.0, amp 1 1 100 1.5, to f1
+layer Ticks: Geiger / Classic, Rate 22, Bursts 40, Tube 4200, Ring 20, Scatter 90, mix -7, level -0.9, amp 0.5 1 100 1
+layer Dust: Legion / Falling grains, Scatter 80, Grains 20, Direction 50, octave 2, mix -9, level -20.5, amp 1 1 100 1.5, to effects
+layer Breath: Noise / Tape, Colour 80, Grain 30, Low cut 2000, mix -14, level -23.9, amp 1.5 1 100 2
+filter 1: State low to high, cutoff 1800, reso 30
+random 2: rate 1.7, smooth 60, seed 208
+lfo 1: Sine, rate 0.11
+route random 2 > Threads.Force 25, both
+route random 2 > Ticks.level 30, both
+route lfo 1 > f1.cutoff 20, both
+route lfo 1 > Dust.level 30, both
+fx Reverb: Plate, size 22, decay 1.6, mix 16
+hold 8
+fx Drive: Tape, amount 2
+random 1: rate 1.6, smooth 49, seed 469
+route random 1 > Threads.fine 8, both
+route random 1 > Ticks.level 6, both
+route velocity > f1.cutoff 14
+macro Thicker: Threads.level by 6, Dust.level by 6
+macro Tearing: Threads.drive to 16, Threads.Speed to 20
+macro Spider: Ticks.level by 10, Ticks.Rate to 60
+macro Attic: Reverb.mix to 50, Reverb.decay to 5
+macro Muffle: f1.cutoff to 433
+macro Heat: Drive.amount to 24, Drive.output to -6
+macro Bloom: Threads.attack to 8, Ticks.attack to 9
+macro Detune: Threads.fine to 45, Ticks.fine to -30
+set Drift 7, Voice spread 12
+set Voices 7
+)",
+R"(Magma Skin
+A crust moving slowly over something bright and very hot.
+texture, lava, fire, rumble
+main -1.3
+layer Flow: Noise / Colours, Colour 8, Grain 40, Movement 90, Speed 0.8, High cut 1500, mix 0, level -4.1, amp 1 1 100 2
+layer Crust: Legion / Scrap metal, Object 10, Hardness 20, Damping 80, octave -2, mix -7, level -9.3, amp 0.3 1 100 1, to f1
+layer Pops: Legion / Droplets, Scatter 70, Density 30, Chord 0, octave -2, mix -7, level 2.0, amp 0.5 1 100 1.5, to effects
+layer Core: Idol, Shape 1 2, Level 1 80, octave -2, mix -8, level -14.3, drive 10, amp 2 1 100 2, to f1
+filter 1: Ladder low-pass 24, cutoff 500, reso 30, drive 10
+random 2: rate 0.9, smooth 70, seed 210
+lfo 1: Sine, rate 3.7
+route random 2 > f1.cutoff 18, both
+route random 2 > Core.level 25, both
+route lfo 1 > Crust.level 35, both
+route lfo 1 > Pops.fine 60, both
+fx Drive: Tube, amount 6
+fx Reverb: Cave, size 30, decay 2, mix 14
+hold 8
+random 1: rate 0.6, smooth 52, seed 470
+route random 1 > Flow.fine 8, both
+route random 1 > Crust.level 6, both
+route velocity > f1.cutoff 12
+macro Eruption: f1.cutoff to 2500, Flow.High cut to 6000
+macro Bubbling: Pops.level by 10, Pops.Density to 70
+macro Cracking: Crust.level by 9
+macro Deep earth: Core.octave to -3
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Heat: Drive.amount to 20, Drive.output to -6
+macro Bloom: Flow.attack to 8, Crust.attack to 9
+macro Detune: Flow.fine to 45, Crust.fine to -40
+set Drift 7, Voice spread 14
+)",
+R"(Glass Organism
+Something crystalline that grows and chimes against itself.
+texture, glass, alien, crystal
+main 1.3
+layer Cells: Codex / Glass Rim / Spectral, Frame 20, Spread 6, Jitter 40, mix -2, level -9.2, amp 1 1 100 2, voices 4, detune 18
+layer Growth: Legion / Droplets, Scatter 90, Density 50, Chord 90, octave 2, mix -7, level 2.0, amp 1 1 100 2, to effects
+layer Rub: Iron / Bell / Glass / Stick / Rings on, Hardness 30, Decay 5, octave 1, mix -9, level -6.5, amp 0.001 1 100 2
+layer Clock: Idol, amp 0 0.9 0 0.02, loop, mute
+tie Clock > Rub strike 75, own 0
+filter 1: State low to high, cutoff 1500, reso 25
+lfo 1: Sine, rate 0.09
+random 2: rate 2.2, smooth 40, seed 212
+route lfo 1 > Cells.Frame 70
+route lfo 1 > f1.cutoff 18, both
+route random 2 > Cells.level 20, both
+route random 2 > Rub.fine 90, both
+fx Afterimage: fade 3, smear 60, mix 22
+fx Reverb: Hall, size 45, decay 3, mix 22
+hold 8
+fx Drive: Tape, amount 2
+random 1: rate 4.9, smooth 34, seed 471
+route random 1 > Cells.fine 8, both
+route random 1 > Growth.level 6, both
+route velocity > f1.cutoff 14
+macro Alive: lfo 1.rate to 0.5, Cells.fine to 30
+macro Bloom: Growth.level by 9
+macro Ringing: Rub.level by 9, Clock.decay to 0.35
+macro Frozen: Reverb.mix to 55, Reverb.decay to 9
+macro Muffle: f1.cutoff to 457
+macro Heat: Drive.amount to 23, Drive.output to -6
+macro Detune: Cells.fine to 35, Growth.fine to -30
+macro Spread: Cells.pan to -55, Growth.pan to 55
+set Drift 14, Voice spread 13
+set Voices 11
+)",
+R"(Sand in the Gears
+Grit working through a slow mechanism.
+texture, grit, mechanical, loop
+main 8.0 1.7
+layer Sand: Noise / Vinyl, Grain 90, Colour 45, Low cut 500, mix -2, level -20.5, amp 0.5 1 100 1, to f1
+layer Grind: Legion / Comb saw, Resonance 60, Comb pitch 30, Source 40, octave -2, mix -5, level -16.8, amp 0.8 1 100 1.2, to f1
+layer Cog: Iron / Plate / Steel / Stick, Hardness 60, Decay 0.08, Damping 80, semitone -5, mix -6, level 2.0, amp 0 0.1 0 0.05
+layer Clock: Idol, amp 0 0.23 0 0.02, loop, mute
+tie Clock > Cog strike 80, own 0
+filter 1: State low-pass, cutoff 3000, reso 20
+steps 1: rate 1/8, count 7, values 1 0.3 0.7 0 0.9 0.5 0.2
+route steps 1 > Grind.level 35
+route steps 1 > f1.cutoff 15
+random 2: rate 11, smooth 20, seed 213
+route random 2 > Cog.fine 60, both
+route random 2 > Sand.level 20, both
+fx Drive: Transformer, amount 5
+fx Reverb: Room, size 16, decay 1, mix 14
+hold 8
+random 1: rate 4.5, smooth 42, seed 472
+route random 1 > Sand.fine 8, both
+route random 1 > Grind.level 6, both
+route velocity > f1.cutoff 17
+macro Jammed: Grind.drive to 20, f1.reso to 60
+macro Faster: Clock.decay to 0.1
+macro Sandstorm: Sand.level by 9
+macro Heavy cogs: Cog.octave to -1, Cog.level by 5
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Muffle: f1.cutoff to 249
+macro Heat: Drive.amount to 20, Drive.output to -6
+macro Bloom: Sand.attack to 8, Grind.attack to 9
+set Drift 10, Voice spread 10
+set Voices 10
+)",
+R"(Breathing Loam
+The ground inhales. Damp, slow and close.
+texture, earth, organic, breath
+main -1.9
+layer Soil: Legion / Shakers, Object 90, Shake 40, Decay 70, octave -2, mix -4, level 2.0, amp 1 1 100 2, to f1
+layer Lung: Noise / Colours, Colour 25, Grain 20, Movement 40, mix -3, level -17.2, amp 1.5 1 100 2, to f1
+layer Roots: Strings / Bowed / Gut, Speed 3, Force 85, Rosin 100, octave -2, mix -8, level -3.5, amp 2 1 100 2, to f1
+layer Worms: Legion / Droplets, Scatter 60, Density 20, Chord 0, octave -1, mix -11, level -4.9, amp 1 1 100 2, to effects
+filter 1: State low-pass, cutoff 800, reso 22
+lfo 1: Sine, rate 0.19
+route lfo 1 > f1.cutoff 30, both
+route lfo 1 > Lung.level 35, both
+route lfo 1 > Soil.level 25, both
+random 2: rate 3, smooth 50, seed 214
+route random 2 > Roots.Force 20, both
+route random 2 > Worms.fine 80, both
+fx Reverb: Room, size 24, decay 1.4, mix 16
+hold 8
+fx Drive: Tape, amount 2
+random 1: rate 1.9, smooth 33, seed 473
+route random 1 > Soil.fine 8, both
+route random 1 > Lung.level 6, both
+route velocity > f1.cutoff 10
+macro Faster breath: lfo 1.rate to 0.7
+macro Open: f1.cutoff to 3500
+macro Creaking: Roots.level by 9
+macro Crawling: Worms.level by 11
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Heat: Drive.amount to 23, Drive.output to -6
+macro Bloom: Soil.attack to 8, Lung.attack to 9
+macro Detune: Soil.fine to 45, Lung.fine to -30
+set Drift 10, Voice spread 12
 )",
     };
 }

@@ -167,6 +167,7 @@ namespace cnc
             c ("g_swellwait", "Swell before the hit", 0, 10, 0, "s", 3, 1);      // CabalSwell.h: the boom and the letting go of a key come this much later
             c ("g_swell", "Swell level", -48, 18, 0, "dB", 1);
             c ("g_plantrate", "Plant rate", 0.05f, 12, 1, "x", 2, 1); c ("g_plantsense", "Plant sensitivity", 0, 100, 50, "%"); c ("g_plantsmooth", "Plant smoothness", 0, 100, 50, "%"); c ("g_plantseed", "Plant seed", 1, 999, 7);
+            b ("g_hp", "Subsonic filter", false); b ("g_monolow", "Mono bass", false);      // CabalFloor.h: off in saved work, on in new sounds
 #if CABAL_FX
             c ("ins_note", "Trigger note", 0, 127, 60); b ("ins_pitch", "Trigger at the pitch heard", false); c ("ins_vel", "Trigger velocity", 0, 100, 70, "%");
             c ("ins_az", "Input Angle", -180, 180, 0, "deg"); c ("ins_dist", "Input Distance", 1, 8, 2, "m", 1); c ("ins_wide", "Input Place width", 0, 180, 60, "deg"); c ("ins_lfe", "Input To LFE", -60, 6, -60, "dB", 1);

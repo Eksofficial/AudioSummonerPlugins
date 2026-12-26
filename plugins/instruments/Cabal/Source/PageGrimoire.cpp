@@ -176,11 +176,21 @@ namespace cnc::ui
         }, 0);
     }
 
+    struct Grimoire : Page                                                                  // in the Taller window the three columns grow and the foot bar moves down
+    {
+        using Page::Page;
+        void make() override
+        {
+            const int tall = h.p.desk.tall ? Window::kTaller - 18 : 0;      // the foot row keeps its place under the page
+            for (auto& c : parts) { if (c->getY() == 50) c->setSize (c->getWidth(), 622 + tall); else if (c->getY() >= 678) c->setTopLeftPosition (c->getX(), 678 + tall); }
+            Page::make();
+        }
+    };
     std::unique_ptr<Page> makeGrimoire (Host& h)
     {
-        auto u = std::make_unique<Page> (h); auto& p = *u; const Col a = tinted (kPageTint[5]);
+        auto u = std::make_unique<Grimoire> (h); auto& p = *u; const Col a = tinted (kPageTint[5]);
         p.panel (R (8, 50, 304, 622), { { "Type", a } }, [] (Panel& q, int) { Host& H = q.h; q.note (R (12, 8, 200, 20), "Type", col (T().text), 13, Just::centredLeft, 1); auto item = [&] (int i, const Str& n, int count) { auto& b = q.button (R (8, 36 + 36.0f * (float) i, 288, 32), n, [&H, i] { kindShown = i; H.remake(); }); b.on = [i] { return kindShown == i; }; b.fill = tinted (kPageTint[5]).withAlpha (0.2f); b.icon = [n, count, i] (G& g, R r, Col ink) { const bool on = kindShown == i; text (g, n, r.reduced (14, 0), plex (13, 1), on ? ink : col (T().text, count > 0 ? 1.0f : 0.75f)); text (g, Str (count), r.reduced (14, 0), plex (12.5f, 1), on ? ink : col (count > 0 ? T().value : T().muted), Just::centredRight); }; }; item (0, "All types", H.p.numPresets()); for (int i = 0; i < 14; ++i) { int n = 0; for (int k = 0; k < H.p.numPresets(); ++k) n += H.p.presetType (k) == i; item (i + 1, kKind[i], n); } });
-        p.panel (R (318, 50, 544, 622), { { "All presets", a }, { "Factory", a }, { "Yours", a }, { "Variations", a, 0, [&h] { return h.p.shop().setCount > 0; } } }, [] (Panel& q, int t) { if (t == 3) { variations (q); return; } Host& H = q.h; group = t; auto& e = q.add<Entry> (R (8, 36, 380, 26), Str ("Find by name"), 12.5f); e.e.setText (find, false); q.note (R (396, 36, 138, 26), "", col (T().muted), 11.5f, Just::centredRight).live = [&H] { const int n = (int) listed (H).size(); return Str (n) + (n == 1 ? " preset" : " presets"); }; auto& l = q.add<Names> (R (8, 72, 528, 540)); auto *ed = &e.e; auto* li = &l; e.e.onTextChange = [ed, li] { find = ed->getText().trim(); li->top = 0; li->repaint(); }; });
+        p.panel (R (318, 50, 544, 622), { { "All presets", a }, { "Factory", a }, { "Yours", a }, { "Variations", a, 0, [&h] { return h.p.shop().setCount > 0; } } }, [] (Panel& q, int t) { if (t == 3) { variations (q); return; } Host& H = q.h; group = t; auto& e = q.add<Entry> (R (8, 36, 380, 26), Str ("Find by name"), 12.5f); e.e.setText (find, false); q.note (R (396, 36, 138, 26), "", col (T().muted), 11.5f, Just::centredRight).live = [&H] { const int n = (int) listed (H).size(); return Str (n) + (n == 1 ? " preset" : " presets"); }; auto& l = q.add<Names> (R (8, 72, 528, (float) q.getHeight() - 82)); auto *ed = &e.e; auto* li = &l; e.e.onTextChange = [ed, li] { find = ed->getText().trim(); li->top = 0; li->repaint(); }; });
         auto& right = p.panel (R (868, 50, 404, 622), { { "Preset", a }, { "Ties", a }, { "Similar", a }, { "Cross", a }, { "Randomise", a, 0, [&h] { return h.st().lockGroups != 0; } }, { "Save", a } }, [] (Panel& q, int t)
         {
             Host& H = q.h; const Col m = col (T().muted); const int now = H.p.getPresetIndex(); const Str name = now >= 0 && now < H.p.numPresets() ? H.p.presetName (now) : Str ("Unsaved");

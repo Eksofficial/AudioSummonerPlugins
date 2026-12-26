@@ -8,7 +8,7 @@ namespace
     {
         std::array<std::vector<float>, 8> ch; double p[8] {};
         sk::OutMode mode; double lfe = 0.3;
-        explicit Room (sk::OutMode m) : mode (m) { d->factory = &sines; engine (0, eIron); st.set (filterS (0, gOn), 0); }
+        explicit Room (sk::OutMode m) : mode (m) { d->factory = &sines; engine (0, eIron); st.set (glob (uWeight), 0); st.set (glob (uRoom), 0); st.set (glob (uWidth), 0); st.set (filterS (0, gOn), 0); }      // this test is about placing: the weight stage widens the front pair on its own
         void begin (double sr = 48000) { d->setOutput (mode, lfe); prepare (sr); d->setOutput (mode, lfe); d->service(); }
         void go (int n) { double o[8]; for (int i = 0; i < n; ++i) { d->process (0, 0, o); for (int c = 0; c < 8; ++c) { finite = finite && std::isfinite (o[c]); ch[(size_t) c].push_back ((float) o[c]); } } }
         double power (size_t a) { double t = 0; for (int c = 0; c < 8; ++c) { p[c] = std::pow (rms (ch[(size_t) c], a, ch[(size_t) c].size()), 2); t += p[c]; } return t; }

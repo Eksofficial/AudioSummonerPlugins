@@ -35,17 +35,19 @@ route random 2 > Latch.fine 8, both
 route random 2 > Slab.fine -9, both
 set Epic 55, Tail 45, Scale 5, Clip 35
 set Drift 8, Voice spread 12
+set Bass 34, Sub tune 40, Drop 16, Length 0.6, Punch 70
+set Voices 5
 )",
 R"(Bone Break
 A fibre ticks, the bone snaps over a meaty thud, and splinters follow. Try short scales up the keys.
 bone, crack, dry, gore
-main 8.0 10.1
-layer Fibre: Iron / Bar / Bone / Stick, Hardness 95, Contact 0.2, Decay 0.05, Damping 75, Noise 45, octave 1, mix -8, level 0.8, amp 0 0.06 0 0.03
-layer Snap: Iron / Bar / Bone / Stick, Hardness 95, Contact 0.3, Decay 0.14, Damping 65, Noise 55, mix 0, level 6.0, delay 0.028, starts at delay, amp 0 0.2 0 0.1
-layer Joint: Legion / Hand drum, Skin 80, Hit 75, Damping 70, semitone -5, mix -3, level -8.3, delay 0.028, starts at delay, amp 0 0.22 0 0.1
-layer Thud: Legion / Bass drum, Attack 40, Brightness 30, Decay 40, octave -1, mix -1, level -13.5, delay 0.03, starts at delay, amp 0.001 0.2 0 0.06, to direct
-layer Splinters: Legion / Droplets, Scatter 90, Density 85, Chord 80, octave 2, mix -10, level -13.3, delay 0.09, starts at delay, amp 0.002 0.3 0 0.12, Low cut 700
-layer Flesh: Idol, Level 1 25, Shape 1 0, Noise 90, Colour 0.6, octave -1, mix -12, level -18.7, delay 0.035, starts at delay, amp 0.002 0.18 0 0.1
+main 8.0 6.5
+layer Fibre: Iron / Bar / Bone / Stick, Hardness 95, Contact 0.2, Decay 0.05, Damping 75, Noise 45, octave 1, mix -8, level -5.8, amp 0 0.06 0 0.03
+layer Snap: Iron / Bar / Bone / Stick, Hardness 95, Contact 0.3, Decay 0.14, Damping 65, Noise 55, mix 0, level 2.0, delay 0.028, starts at delay, amp 0 0.2 0 0.1
+layer Joint: Legion / Hand drum, Skin 80, Hit 75, Damping 70, semitone -5, mix -3, level -4.7, delay 0.028, starts at delay, amp 0 0.22 0 0.1
+layer Thud: Legion / Bass drum, Attack 40, Brightness 30, Decay 40, octave -1, mix -1, level -8.3, delay 0.03, starts at delay, amp 0.001 0.2 0 0.06, to direct
+layer Splinters: Legion / Droplets, Scatter 90, Density 85, Chord 80, octave 2, mix -10, level -8.6, delay 0.09, starts at delay, amp 0.002 0.3 0 0.12, Low cut 700
+layer Flesh: Idol, Level 1 25, Shape 1 0, Noise 90, Colour 0.6, octave -1, mix -12, level -14.1, delay 0.035, starts at delay, amp 0.002 0.18 0 0.1
 tie Snap > Flesh ring 55
 filter 1: Struck body, cutoff 900, reso 45, character 70, mix 45
 fx Transient: Highs, attack 6, sustain -4
@@ -65,11 +67,14 @@ route random 2 > Snap.fine 30, both
 route random 2 > Joint.fine -20, both
 set Bass 10, Sub tune 62, Drop 14, Length 0.3, Punch 100, Epic 12, Scale 1, Clip 45
 set Drift 12, Voice spread 12
+route velocity > Snap.level 22
+route velocity > Joint.level 22
+route velocity > f1.cutoff 35
 )",
 R"(Fallen Bell
 A great bell hits the floor, rocks once and cracks as it rings. Try low keys and turn Crack.
 bell, metal, tower, cracked
-main -4.1
+main -5.1
 layer Floor: Legion / Bass drum, Attack 55, Brightness 40, Decay 55, octave -2, mix -1, level 0.9, amp 0.001 0.7 0 0.2, to direct
 layer Lip: Legion / Scrap metal, Object 70, Hardness 90, Damping 60, mix -4, level 6.0, amp 0 0.25 0 0.1
 layer Bell: Iron / Bell / Bronze / Hammer / Rings on, Hardness 70, Decay 7, Damping 22, Size -12, Modes 40, mix 0, level 2.9, amp 0.001 6 0 4
@@ -96,13 +101,14 @@ macro Comb: Chorus.mix to 90, Chorus.feedback to 92
 random 2: rate 5.50, smooth 70, seed 259
 route random 2 > Lip.fine 9, both
 route random 2 > Bell.fine -7, both
-set Bass 28, Sub tune 40, Drop 10, Length 2.2, Punch 100, Epic 40, Scale 7, Clip 30
+set Bass 50, Sub tune 40, Drop 10, Length 2.2, Punch 100, Epic 40, Scale 7, Clip 30
 set Drift 10, Voice spread 12
+set Voices 10
 )",
 R"(Boulder Drop
 A boulder lands, the stone splits, and gravel runs off it over a low rumble. Try Gravel and low keys.
 stone, rock, debris, earth
-main 2.7
+main 0.0
 layer Stone: Iron / Drum / Stone / Hammer, Hardness 80, Contact 0.6, Decay 0.3, Noise 70, Size -12, Damping 60, velocity 85, mix -2, level 6.0, amp 0 0.3 0 0.1
 layer Knock: Legion / Hand drum, Skin 40, Hit 70, Damping 55, Strike 95, octave -2, Spread 65, velocity 80, mix -1, level -0.3, amp 0.001 0.5 0 0.1, to effects
 layer Punch: Legion / Bass drum, Attack 60, Brightness 30, Decay 66, Strike 95, octave -2, semitone -3, velocity 80, mix 0, level -3.5, amp 0.001 0.55 0 0.1, to direct
@@ -130,13 +136,14 @@ random 2: rate 4.25, smooth 53, seed 283
 route random 2 > Stone.fine 9, both
 route random 2 > Knock.fine -9, both
 route random 2 > Pebbles.level 3, both
-set Bass 20, Sub tune 40, Drop 17, Length 1.2, Punch 100, Epic 45, Scale 4, Clip 35
+set Bass 38, Sub tune 40, Drop 17, Length 1.2, Punch 100, Epic 45, Scale 4, Clip 35
 set Drift 9, Voice spread 12
+set Voices 6
 )",
 R"(Pane and Shards
 A window frame thumps, the pane bursts, and the pieces find the floor. Try high keys and Shards.
 glass, shatter, bright, debris
-main -0.4
+main -1.0
 layer Frame: Legion / Bass drum, Attack 45, Brightness 35, Decay 30, octave -1, mix -5, level 1.3, amp 0.001 0.2 0 0.06, to direct
 layer Crack: Iron / Plate / Glass / Stick, Hardness 100, Contact 0.2, Noise 60, Decay 0.35, Damping 25, Size 0, mix 0, level 6.0, amp 0 0.5 0 0.3
 layer Burst: Legion / Hi-hat, Noise 90, Brightness 80, Decay 55, mix -5, level 3.8, amp 0 0.28 0 0.2
@@ -169,11 +176,13 @@ route random 2 > Crack.fine 7, both
 route random 2 > Burst.fine -6, both
 set Bass 22, Sub tune 68, Drop 16, Length 0.25, Punch 100, Epic 20, Scale 2, Clip 30
 set Drift 12, Voice spread 12
+set Voices 7
+fx Drive: Soft clip, amount 14
 )",
 R"(Low Verdict
 A trailer hit: a huge drum, a brass braam opening over it and a choir rising behind. Add Judges.
 trailer, brass, choir, huge
-main -6.0
+main -7.6
 layer Boom: Legion / Bass drum, Attack 30, Brightness 45, Decay 85, octave -2, mix 0, level -0.3, amp 0.001 2.4 0 1, to direct
 layer Hit: Iron / Drum / Skin / Hammer, Hardness 55, Noise 40, Decay 1.2, Size -10, mix -2, level 6.0, amp 0 1.2 0 0.4, to effects
 layer Braam: Breath / Lips, Pressure 4.5, Buzz 70, Growl 40, octave -2, voices 2, detune 14, mix -1, level 3.3, amp 0.03 2.6 0 0.9, to f1
@@ -200,13 +209,14 @@ macro Fall: Braam.fine to -100, Horns.fine to -100, Judges.fine to -100, Sub tun
 random 2: rate 5.25, smooth 45, seed 149
 route random 2 > Braam.fine 8, both
 route random 2 > Horns.fine -9, both
-set Bass 42, Sub tune 38, Drop 12, Length 3, Punch 100, Epic 65, Scale 7, Clip 35
+set Bass 60, Sub tune 38, Drop 12, Length 3, Punch 100, Epic 65, Scale 7, Clip 35
 set Drift 9, Voice spread 9
+set Voices 6
 )",
 R"(Frost Anvil
 A hammer on frozen steel: the blow, the ring, then ice spraying off and settling. Try Ice.
 metal, ice, ringing, smith
-main -0.3
+main -1.3
 layer Face: Iron / Bar / Steel / Hammer / Side 13, Hardness 88, Contact 0.4, Decay 2.2, Damping 18, Place 12, octave 1, velocity 80, mix -1, level -1.2, amp 0 2 0 1.2
 layer Horn: Flame / Algorithm 2 / Phase reset, Ratio 1 1, Ratio 2 3.53, Ratio 3 7.1, Level 2 70, Level 3 45, Depth 60, octave 1, mix -9, level -13.6, amp 0 1.1 0 0.5, op2 0:1 0.5:0.2 1:0
 layer Block: Legion / Hand drum, Skin 20, Hit 55, Damping 65, octave -1, velocity 80, mix -1, level 6.0, amp 0 0.3 0 0.2
@@ -235,13 +245,14 @@ random 2: rate 5.50, smooth 42, seed 578
 route random 2 > Face.fine 7, both
 route random 2 > Horn.fine -8, both
 route random 2 > Ice.level 3, both
-set Bass 20, Sub tune 55, Drop 14, Length 0.6, Punch 100, Epic 30, Scale 3, Clip 35
+set Bass 38, Sub tune 44, Drop 14, Length 0.6, Punch 100, Epic 30, Scale 3, Clip 35
 set Drift 9, Voice spread 12
+set Voices 8
 )",
 R"(Timber Crash
 The beam creaks, snaps, hits the floor, and planks land after it in a cloud of dust. Try Creak.
 wood, break, structure, debris
-main 8.0 2.5
+main 3.8
 layer Creak: Strings / Bowed / Gut, Speed 3, Force 95, Rosin 95, Place 8, Size -8, octave -2, mix -7, level 6.0, amp 0.01 0.28 0 0.03, to effects
 layer Snap: Iron / Bar / Wood / Stick, Hardness 95, Contact 0.3, Decay 0.5, Noise 60, mix -5, level -5.6, delay 0.27, starts at delay, amp 0.001 0.14 0 0.04, to effects
 layer Beam: Iron / Bar / Wood / Hammer, Hardness 60, Contact 1.6, Decay 3, Damping 15, Noise 40, Size -13, Couple 60, mix 0, level -2.8, delay 0.29, starts at delay, amp 0.001 0.9 0 0.2, to f1
@@ -270,11 +281,13 @@ route random 2 > Beam.fine 6, both
 route random 2 > Plank A.fine -15, both
 set Epic 40, Scale 3.5, Clip 40
 set Drift 10, Voice spread 8
+set Bass 34, Sub tune 40, Drop 16, Length 0.6, Punch 70
+set Voices 7
 )",
 R"(Hull Strike
 Something heavy meets a ship from outside; the plates sing and groan under the water. Try Depth and Sing.
 metal, ship, underwater, groan
-main -5.0
+main -1.1
 layer Thud: Legion / Bass drum, Attack 25, Brightness 20, Decay 75, octave -2, mix 0, level 2.1, amp 0.001 1.5 0 0.6, to direct
 layer Clang: Legion / Scrap metal, Object 30, Hardness 70, Damping 40, octave -1, mix -6, level 1.1, amp 0 0.35 0 0.1
 layer Plates: Iron / Plate / Steel / Mallet / Rings on, Hardness 30, Contact 5, Decay 6, Damping 40, Size -18, Couple 85, Modes 48, mix -1, level 6.0, amp 0.001 5 0 3
@@ -302,13 +315,14 @@ macro Short: Plates.decay to 0.25, Groan.decay to 0.3, Thud.decay to 0.3, Length
 random 2: rate 5.50, smooth 61, seed 516
 route random 2 > Thud.fine 7, both
 route random 2 > Rivets.level 5, both
-set Bass 40, Sub tune 35, Drop 10, Length 3, Punch 100, Epic 55, Scale 8, Clip 25
+set Bass 30, Sub tune 56, Drop 8, Length 1.4, Punch 55
 set Drift 9, Voice spread 9
+set Voices 7
 )",
 R"(Wet Blow
 A fist into something soft: a tight punch, the wet of it, and a few drops after. Try Gristle.
 punch, flesh, fight, close
-main 3.3
+main -0.4
 layer Cloth: Legion / Shakers, Object 80, Shake 60, Decay 60, velocity 80, mix -10, level 6.0, amp 0.005 0.08 0 0.05
 layer Slap: Legion / Hand drum, Skin 45, Hit 90, Damping 70, velocity 80, mix -3, level 6.0, amp 0 0.12 0 0.08
 layer Punch: Legion / Bass drum, Attack 60, Brightness 35, Decay 32, octave -2, semitone 5, velocity 80, mix 0, level 3.1, amp 0.001 0.2 0 0.06, to direct
@@ -337,13 +351,13 @@ random 2: rate 4.75, smooth 51, seed 161
 route random 2 > Slap.fine 20, both
 route random 2 > Body.fine -20, both
 route random 2 > Drops.level 5, both
-set Bass 28, Sub tune 55, Drop 22, Length 0.25, Punch 100, Epic 10, Scale 0.8, Clip 45
+set Bass 50, Sub tune 44, Drop 22, Length 0.25, Punch 100, Epic 10, Scale 0.8, Clip 45
 set Drift 10, Voice spread 12
 )",
 R"(Broken Harp
 A frame of strings thrown down the stairs: the crash, two more tumbles, and the wires ringing on.
 strings, piano, frame, tonal
-main 5.1
+main 1.5
 layer Frame: Iron / Plate / Wood / Hammer, Hardness 70, Decay 0.6, Noise 35, Size -10, mix -1, level 6.0, amp 0 0.8 0 0.4
 layer Weight: Legion / Bass drum, Attack 60, Brightness 30, Decay 45, octave -2, mix -2, level -5.9, amp 0.001 0.45 0 0.1, to direct
 layer Wires: Strings / Plucked / Wire / Two / Ring / Apart 35, Force 90, Decay 7, Stiffness 45, Buzz 55, Sympathy 80, octave -1, voices 3, detune 45, mix -3, level -6.2, amp 0 5 0 3
@@ -371,13 +385,14 @@ random 2: rate 4.00, smooth 40, seed 227
 route random 2 > Frame.fine 7, both
 route random 2 > Wires.fine -6, both
 route random 2 > Pick.level 3, both
-set Bass 14, Sub tune 46, Drop 14, Length 0.9, Punch 100, Epic 35, Scale 4, Clip 30
+set Bass 38, Sub tune 44, Drop 14, Length 0.9, Punch 100, Epic 35, Scale 4, Clip 30
 set Drift 9, Voice spread 14
+set Voices 5
 )",
 R"(Static Fist
 An electric blow: a punch and a falling zap, arcs crackling out of it and the air frying behind.
 electric, spark, sci-fi, hard
-main -7.1
+main -7.5
 layer Zap: Legion / Zaps, Circuit 70, Dive 85, Tail 40, velocity 85, mix -2, level 6.0, amp 0 0.35 0 0.2
 layer Punch: Legion / Bass drum, Attack 70, Brightness 40, Decay 42, octave -1, velocity 85, mix 0, level 4.3, amp 0.001 0.3 0 0.08, to direct
 layer Core: Idol / Sync / FM 45, Shape 1 3, Shape 2 2, Level 1 60, Level 2 80, Tune 1 7, Tune 2 0, Sub 60, octave -2, velocity 80, mix -4, level 1.8, amp 0 0.55 0 0.3
@@ -410,13 +425,14 @@ random 2: rate 4.50, smooth 70, seed 497
 route random 2 > Zap.fine 9, both
 route random 2 > Core.fine -7, both
 route random 2 > Fizz.level 5, both
-set Bass 45, Sub tune 50, Drop 24, Length 0.6, Punch 100, Epic 30, Scale 2.5, Clip 40
+set Bass 60, Sub tune 44, Drop 24, Length 0.6, Punch 100, Epic 30, Scale 2.5, Clip 40
 set Drift 9, Voice spread 12
+set Voices 11
 )",
 R"(Thunder Step
 Near thunder: the sky tears, a double clap lands on the earth, then it rolls away. Try Rain.
 thunder, storm, sky, huge
-main -4.7
+main -7.2
 layer Tear: Idol, Level 1 0, Noise 100, Colour 0.2, velocity 80, mix -2, level -5.9, amp 0 0.45 0 0.2, to f1
 layer Clap: Legion / Snare drum, Noise 90, Shell 20, Decay 45, octave -1, Grit 25, velocity 90, mix -2, level -2.8, amp 0 0.35 0 0.2
 layer Echo clap: Legion / Snare drum, Noise 100, Shell 10, Decay 35, pan -35, mix -7, level -5.1, delay 0.14, starts at delay, amp 0 0.3 0 0.2
@@ -447,13 +463,14 @@ random 2: rate 5.00, smooth 64, seed 819
 route random 2 > Clap.fine 5, both
 route random 2 > Tear.fine -7, both
 route random 2 > Earth.level 3, both
-set Bass 34, Sub tune 34, Drop 10, Length 3.5, Punch 100, Epic 68, Scale 9, Clip 35
+set Bass 60, Sub tune 34, Drop 10, Length 3.5, Punch 100, Epic 68, Scale 9, Clip 35
 set Drift 9, Voice spread 14
+set Voices 7
 )",
 R"(Choir Slam
 A wall of voices cut by a war drum and left in the vault. Try fifths, and Vowel by hand.
 voices, dark, ritual, tonal
-main -2.7
+main -5.0
 layer Drum: Iron / Drum / Skin / Mallet, Hardness 60, Contact 2, Decay 1, Size -9, Noise 25, velocity 80, mix -1, level 2.0, amp 0 1 0 0.5
 layer Punch: Legion / Bass drum, Attack 55, Brightness 35, Decay 62, octave -2, velocity 80, mix 0, level 0.1, amp 0.001 0.6 0 0.1, to direct
 layer Men: Choir / Bass / Hard / Chant / from A / to U, Count 8, Scatter 26, Timing 15, Tension 85, octave -1, mix -2, level 1.7, amp 0.002 1.4 0 0.6, to f1
@@ -486,13 +503,14 @@ random 2: rate 6.00, smooth 46, seed 272
 route random 2 > Drum.fine 6, both
 route random 2 > Men.fine -8, both
 route random 2 > Breath.level 3, both
-set Bass 26, Sub tune 40, Drop 14, Length 1.6, Punch 100, Epic 62, Scale 7, Clip 30
+set Bass 46, Sub tune 40, Drop 14, Length 1.6, Punch 100, Epic 62, Scale 7, Clip 30
 set Drift 11, Voice spread 9
+set Voices 5
 )",
 R"(Coffin Lid
 The lid slams on a box of air, rebounds, then nails complain and dirt trickles. Try Nails.
 wood, box, close, horror
-main 4.3
+main 0.8
 layer Lid: Iron / Plate / Wood / Hand, Hardness 40, Contact 2.5, Decay 0.25, Damping 55, Size -8, Noise 15, velocity 80, mix 0, level 6.0, amp 0 0.4 0 0.25
 layer Hollow: Legion / Bass drum, Attack 30, Brightness 25, Decay 35, octave -1, velocity 80, mix -2, level -3.1, amp 0.001 0.3 0 0.08, to direct
 layer Air: Breath / Flute, Pressure 0.5, Hiss 60, Chiff 80, octave -2, mix -9, level -7.3, amp 0.003 0.35 0 0.25
@@ -520,13 +538,14 @@ random 2: rate 4.75, smooth 53, seed 963
 route random 2 > Lid.fine 8, both
 route random 2 > Air.fine -6, both
 route random 2 > Knock.level 4, both
-set Bass 16, Sub tune 55, Drop 12, Length 0.45, Punch 100, Epic 18, Scale 1.5, Clip 30
+set Bass 38, Sub tune 44, Drop 12, Length 0.45, Punch 100, Epic 18, Scale 1.5, Clip 30
 set Drift 11, Voice spread 10
+set Voices 8
 )",
 R"(Pressure Burst
 A valve lets go: a chest thump, a white jet of air, a late whistle and spitting drops. Try Jet.
 air, steam, valve, industrial
-main 6.3
+main 2.4
 layer Pop: Iron / Drum / Steel / Stick, Hardness 80, Contact 0.6, Decay 0.3, Noise 70, Size -5, velocity 85, mix -2, level 6.0, amp 0 0.3 0 0.2
 layer Chest: Legion / Folded sine, Curve 30, Fold 10, Lean 40, octave -3, semitone 7, velocity 80, mix 0, level -8.7, amp 0.001 0.45 0 0.2, to direct
 layer Jet: Legion / Tuned noise, Filter 40, Clock 88, Resonance 15, octave 1, Spread 60, mix -3, level -0.1, delay 0.02, starts at delay, amp 0.004 1.3 0 0.4
@@ -555,13 +574,14 @@ macro Dark: Jet.High cut to 900, Whistle.level by -14
 random 2: rate 5, smooth 50, seed 41
 route random 2 > Pop.fine 20, both
 route random 2 > Jet.level 2, both
-set Bass 14, Sub tune 50, Drop 18, Length 0.5, Punch 100, Epic 28, Scale 2, Clip 35
+set Bass 38, Sub tune 44, Drop 18, Length 0.5, Punch 100, Epic 28, Scale 2, Clip 35
 set Drift 11, Voice spread 14
+set Voices 7
 )",
 R"(Iron Gate
 Bars slam shut on stone, bounce once, and the chain swings down after them. Try Chain and Heavy.
 metal, gate, chain, prison
-main -3.0
+main -5.0
 layer Bars: Legion / Scrap metal, Object 55, Hardness 62, Damping 30, octave -1, Spread 40, velocity 85, mix -1, level 3.5, amp 0 1.6 0 0.8
 layer Post: Iron / Bar / Armour / Hammer / Rings on / Side 7, Hardness 75, Decay 2.5, Size -11, Couple 70, velocity 80, mix -3, level 2.9, amp 0 2 0 1
 layer Sill: Legion / Bass drum, Attack 45, Brightness 30, Decay 48, octave -2, velocity 80, mix 0, level 5.5, amp 0.001 0.45 0 0.1, to direct
@@ -590,8 +610,9 @@ macro Rust: Post>Links.amount to 100, Bars.Grit to 85
 random 2: rate 4.50, smooth 69, seed 290
 route random 2 > Bars.fine 6, both
 route random 2 > Post.fine -8, both
-set Bass 30, Sub tune 45, Drop 12, Length 1.2, Punch 100, Epic 42, Scale 4, Clip 30
+set Bass 54, Sub tune 44, Drop 12, Length 1.2, Punch 100, Epic 42, Scale 4, Clip 30
 set Drift 10, Voice spread 12
+set Voices 10
 )",
 R"(Dust Hammer
 A short, tight, deep hit for cuts and logos, with a puff of dust. Try pairs an octave apart.
@@ -620,8 +641,314 @@ random 2: rate 4.50, smooth 42, seed 990
 route random 2 > Click.fine 8, both
 route random 2 > Drum.fine -9, both
 route random 2 > Puff.level 3, both
-set Bass 65, Sub tune 48, Drop 20, Length 0.35, Punch 100, Epic 18, Scale 1.2, Clip 45
+set Bass 60, Sub tune 44, Drop 20, Length 0.35, Punch 100, Epic 18, Scale 1.2, Clip 45
 set Drift 9, Voice spread 12
+)",
+R"(Gate of the Deep
+An iron portcullis drops into stone and the floor answers under it. Low keys for the largest one.
+metal, gate, heavy, low
+main -4.2
+layer Bars: Iron / Bar / Steel / Hammer / Rings on, Hardness 75, Decay 2.2, Damping 30, Size -8, mix -3, level -1.1, amp 0 1.6 0 0.8
+layer Frame: Iron / Plate / Armour / Hammer, Hardness 60, Decay 2.8, Damping 40, Size -12, mix 0, level 2.0, amp 0 2 0 1
+layer Floor: Legion / Bass drum, Attack 45, Brightness 25, Decay 68, octave -2, mix 1, level 1.7, amp 0.001 0.9 0 0.2, to direct
+layer Chips: Legion / Falling grains, Scatter 75, Grains 70, Direction 80, mix -11, level -8.5, delay 0.12, starts at delay, amp 0.02 0.8 0 0.2, to effects
+filter 1: State low-pass, cutoff 8000, reso 6
+fx Drive: Tape, amount 4
+fx Reverb: Cave, size 40, decay 3, mix 20
+random 1: rate 2.7, smooth 57, seed 401
+route random 1 > Bars.fine 8, both
+route random 1 > Frame.level 6, both
+route velocity > f1.cutoff 14
+gesture 2: once, key C3
+macro Weight: Floor.level by 5, Frame.Size to -18
+macro Clang: Bars.level by 6, Bars.Damping to 8, Bars.Decay to 6
+macro Grit: Chips.level by 9, Chips.decay to 2
+macro Slam: Frame.Hardness to 100, Bars.Hardness to 100
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Muffle: f1.cutoff to 420
+macro Heat: Drive.amount to 25, Drive.output to -6
+macro Stretch: Bars.decay to 4.8, Frame.decay to 6.0
+set Epic 34, Tail 45, Scale 4.8, Clip 35
+set Bass 62, Sub tune 39, Drop 11, Length 0.97, Punch 64
+set Drift 10, Voice spread 9
+set Voices 7
+)",
+R"(Titan Fist
+One blunt blow, mostly chest: a dull slap over a long falling sub.
+punch, sub, blunt, cinematic
+main -7.7
+layer Slap: Legion / Hand drum, Skin 40, Hit 80, Damping 80, semitone -7, mix -4, level 0.8, amp 0 0.14 0 0.06
+layer Body: Legion / Bass drum, Attack 55, Brightness 30, Decay 55, octave -1, mix 0, level 2.0, amp 0 0.6 0 0.15, to direct
+layer Deep: Idol, Shape 1 0, Level 1 100, octave -2, semitone -2, mix 0, level 0.5, amp 0.004 1.3 0 0.25, to direct
+layer Cloth: Idol, Level 1 0, Noise 100, Colour 0.3, mix -13, level -10.9, amp 0.002 0.22 0 0.08, to effects
+env 2: attack 0, decay 0.14, sustain 0
+route env 2 > Deep.Tune 1 to 14
+fx Transient: Full range, attack 4
+fx Reverb: Room, size 18, decay 0.9, mix 12
+filter 1: State low-pass, cutoff 16000
+fx Drive: Tape, amount 2
+random 1: rate 4.2, smooth 36, seed 402
+route random 1 > Slap.fine 8, both
+route random 1 > Body.level 6, both
+route velocity > f1.cutoff 16
+gesture 2: once, key C3
+macro Sink: Deep.decay to 2.6, Deep.semitone to -7
+macro Smack: Slap.level by 9, Slap.Hit to 100
+macro Rag: Cloth.level by 10, Cloth.decay to 0.7
+macro Short: Deep.decay to 0.35, Body.decay to 0.25
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Muffle: f1.cutoff to 427
+macro Heat: Drive.amount to 22, Drive.output to -6
+macro Stretch: Slap.decay to 0.6, Body.decay to 1.8
+set Epic 38, Tail 38, Scale 3.2, Clip 35
+set Bass 53, Sub tune 34, Drop 22, Length 0.69, Punch 90
+set Drift 8, Voice spread 10
+set Voices 7
+)",
+R"(Mountain Crack
+Rock splits with a dry report, then slabs of it settle. Play low and let it fall.
+rock, stone, crack, debris
+main -1.3
+layer Split: Legion / Snare drum, Noise 90, Shell 30, Decay 10, mix -2, level -0.1, amp 0 0.09 0 0.03
+layer Slab: Iron / Plate / Stone / Hammer / Rings on, Hardness 80, Decay 1.1, Damping 55, Size -14, mix 0, level 2.0, amp 0 0.9 0 0.4, to f1
+layer Under: Legion / Bass drum, Attack 40, Brightness 20, Decay 60, octave -2, mix -1, level -0.4, delay 0.02, starts at delay, amp 0.001 0.8 0 0.2, to direct
+layer Scree: Legion / Scrap metal, Object 10, Hardness 40, Damping 90, octave -1, mix -8, level -5.8, delay 0.2, starts at delay, amp 0.04 1.3 0 0.3, to effects
+layer Pebbles: Legion / Droplets, Scatter 95, Density 70, Chord 60, mix -13, level -10.8, delay 0.45, starts at delay, amp 0.02 1 0 0.3, Low cut 800, to effects
+filter 1: State low-pass, cutoff 6000, reso 8
+fx Reverb: Hall, size 44, decay 2.6, high decay 0.4, mix 18
+fx Drive: Tape, amount 2
+random 1: rate 1.5, smooth 51, seed 403
+route random 1 > Split.fine 8, both
+route random 1 > Slab.level 6, both
+route velocity > f1.cutoff 10
+gesture 2: once, key C3
+macro Slide: Scree.decay to 3, Scree.level by 7
+macro Weight: Under.level by 5, Slab.Size to -20
+macro Snap: Split.level by 7
+macro Dust: Pebbles.level by 9, Pebbles.decay to 2.5
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Muffle: f1.cutoff to 302
+macro Heat: Drive.amount to 22, Drive.output to -6
+macro Stretch: Split.decay to 0.6, Slab.decay to 2.7
+set Epic 29, Tail 36, Scale 4.6, Clip 35
+set Bass 62, Sub tune 41, Drop 16, Length 0.55, Punch 67
+set Drift 10, Voice spread 10
+set Voices 6
+)",
+R"(Drum of Judgement
+A war drum the height of a door, struck once. Velocity tightens the skin.
+drum, war, boom, hall
+main -1.3
+layer Skin: Iron / Drum / Skin / Mallet, Hardness 30, Contact 5, Decay 1.6, Damping 35, Size -16, mix 0, level 2.0, amp 0 1.6 0 0.8
+layer Boom: Legion / Bass drum, Attack 30, Brightness 30, Decay 70, octave -1, mix -1, level -2.8, amp 0.001 1 0 0.2, to direct
+layer Rim: Iron / Bar / Wood / Mallet, Hardness 85, Decay 0.12, Damping 70, semitone -5, mix -11, level -9.7, amp 0 0.12 0 0.05
+layer Shell: Legion / Hand drum, Skin 20, Hit 50, Damping 40, octave -1, mix -8, level -7.4, amp 0 0.7 0 0.3
+route velocity > Skin.Hardness 25
+route velocity > Skin.Stretch 8
+fx Compressor: threshold -22, ratio 3, attack 14, release 160, makeup 4
+fx Reverb: Hall, size 55, decay 3, mix 22
+filter 1: State low-pass, cutoff 16000
+fx Drive: Tape, amount 2
+random 1: rate 0.8, smooth 55, seed 404
+route random 1 > Skin.fine 8, both
+route random 1 > Boom.level 6, both
+gesture 2: once, key C3
+macro Larger: Skin.Size to -24, Boom.octave to -2
+macro Snare: Rim.level by 10, Rim.decay to 0.4
+macro Roar: Skin.Noise to 60, Shell.level by 7
+macro Damped: Skin.Damping to 90, Boom.decay to 0.3
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Muffle: f1.cutoff to 221
+macro Heat: Drive.amount to 26, Drive.output to -6
+macro Stretch: Skin.decay to 4.8, Boom.decay to 3.0
+set Epic 35, Tail 24, Scale 3.2, Clip 35
+set Bass 50, Sub tune 34, Drop 24, Length 0.79, Punch 90
+set Drift 7, Voice spread 16
+set Voices 6
+)",
+R"(Meteor Fall
+A short shriek of air and then the ground takes it. The hit lands half a second in.
+meteor, fall, explosion, sci-fi
+main -0.8
+layer Fall: Idol, Level 1 0, Noise 100, Colour 1.3, mix -8, level -8.4, amp 0.45 0.05 0 0.05, curve 60, to f2
+layer Whine: Idol, Shape 1 0, Level 1 80, octave 1, mix -13, level -13.4, amp 0.45 0.05 0 0.05, curve 40
+layer Blast: Legion / Spring web, Structure 30, Path 70, Fold 60, octave -2, mix -3, level -3.0, delay 0.5, starts at delay, amp 0 1.5 0 0.5, drive 8
+layer Crater: Legion / Bass drum, Attack 50, Brightness 30, Decay 75, octave -2, mix 2, level 2.0, delay 0.5, starts at delay, amp 0.001 1.4 0 0.3, to direct
+layer Fire: Noise / Colours, Colour 25, Grain 55, Movement 60, High cut 5000, mix -10, level -14.1, delay 0.52, starts at delay, amp 0.01 1.8 0 0.5, to effects
+env 2: attack 0.5, decay 0.02, sustain 0
+route env 2 > Whine.fine -90
+route env 2 > f2.cutoff 40
+filter 2: State low-pass, cutoff 700, reso 30
+fx Drive: Transformer, amount 7
+fx Reverb: Cave, size 50, decay 3.5, mix 18
+gesture 2.8: once, key C3
+filter 1: State low-pass, cutoff 16000
+random 1: rate 0.6, smooth 59, seed 405
+route random 1 > Fall.fine 8, both
+route random 1 > Whine.level 6, both
+route velocity > f1.cutoff 11
+macro Crater: Crater.level by 5, Blast.drive to 18
+macro Embers: Fire.level by 9, Fire.decay to 4
+macro Scream: Whine.level by 9, Fall.level by 6
+macro Stone: Blast.Structure to 80, Blast.Path to 20
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Muffle: f1.cutoff to 270
+macro Heat: Drive.amount to 24, Drive.output to -6
+macro Stretch: Fall.decay to 0.6, Whine.decay to 0.6
+set Epic 32, Tail 36, Scale 2.6, Clip 35
+set Bass 60, Sub tune 34, Drop 16, Length 0.72, Punch 94
+set Drift 11, Voice spread 12
+set Voices 8
+)",
+R"(Cathedral Anvil
+A smith's last stroke in an empty nave; the ring hangs on long after.
+anvil, ring, metal, sacred
+main -3.7
+layer Face: Iron / Bar / Steel / Hammer / Rings on, Hardness 100, Contact 0.2, Decay 6, Damping 8, Stretch 6, mix 0, level 2.0, amp 0 3 0 2
+layer Horn: Iron / Bell / Bronze / Hammer / Rings on, Hardness 90, Decay 3, Damping 20, semitone 7, mix -9, level -6.1, amp 0 2 0 1.5
+layer Block: Legion / Bass drum, Attack 60, Brightness 40, Decay 35, octave -1, mix -3, level -1.1, amp 0.001 0.35 0 0.1, to direct
+layer Spark: Legion / Sparks, Scatter 70, Density 55, Filter 90, octave 2, mix -15, level -10.7, delay 0.02, starts at delay, amp 0.001 0.35 0 0.1, Low cut 2000
+fx Reverb: Hall, size 75, decay 6, high decay 0.6, mix 30
+gesture 3.5: once, key C3
+filter 1: State low-pass, cutoff 16000
+fx Drive: Tape, amount 2
+random 1: rate 2.3, smooth 56, seed 406
+route random 1 > Face.fine 8, both
+route random 1 > Horn.level 6, both
+route velocity > f1.cutoff 16
+macro Ring: Face.Decay to 14, Face.decay to 8
+macro Dull: Face.Hardness to 30, Face.Damping to 60
+macro Sparks: Spark.level by 10, Spark.decay to 1.2
+macro Block: Block.level by 6, Block.octave to -2
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Muffle: f1.cutoff to 374
+macro Heat: Drive.amount to 19, Drive.output to -6
+macro Stretch: Face.decay to 9.0, Horn.decay to 6.0
+set Epic 27, Tail 24, Scale 4.9, Clip 35
+set Bass 59, Sub tune 36, Drop 11, Length 0.66, Punch 73
+set Drift 12, Voice spread 14
+set Voices 10
+)",
+R"(Wall Breach
+A ram goes through timber and masonry at once.
+wood, stone, breach, siege
+main -1.4
+layer Beam: Iron / Plate / Wood / Hammer, Hardness 75, Decay 0.5, Damping 55, Size -13, mix 0, level 1.9, amp 0 0.5 0 0.2
+layer Brick: Iron / Plate / Stone / Stick, Hardness 90, Decay 0.25, Damping 70, semitone -5, mix -3, level -0.3, delay 0.015, starts at delay, amp 0 0.25 0 0.1
+layer Ram: Legion / Bass drum, Attack 55, Brightness 35, Decay 58, octave -2, mix 1, level 2.0, amp 0.001 0.7 0 0.15, to direct
+layer Splinters: Iron / Bar / Wood / Mallet, Hardness 95, Decay 0.08, Noise 50, octave 1, mix -9, level -6.4, delay 0.08, starts at delay, amp 0 0.1 0 0.05
+layer Rubble: Legion / Shakers, Object 85, Shake 80, Decay 80, octave -1, mix -8, level -5.3, delay 0.14, starts at delay, amp 0.03 1.4 0 0.3, to effects
+filter 1: State low-pass, cutoff 6500, reso 10
+fx Drive: Tape, amount 6
+fx Compressor: threshold -22, ratio 4, attack 8, release 120, makeup 4
+fx Reverb: Room, size 30, decay 1.4, mix 16
+random 1: rate 3.4, smooth 36, seed 407
+route random 1 > Beam.fine 8, both
+route random 1 > Brick.level 6, both
+route velocity > f1.cutoff 14
+gesture 2: once, key C3
+macro Timber: Beam.Decay to 1.4, Splinters.level by 8
+macro Masonry: Brick.level by 7, Rubble.level by 6
+macro Aftermath: Rubble.decay to 3.5
+macro Ram: Ram.level by 5, Beam.Size to -20
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Muffle: f1.cutoff to 427
+macro Heat: Drive.amount to 23, Drive.output to -6
+macro Stretch: Beam.decay to 1.5, Brick.decay to 0.8
+set Epic 46, Tail 36, Scale 3.5, Clip 35
+set Bass 49, Sub tune 42, Drop 19, Length 0.66, Punch 62
+set Drift 14, Voice spread 9
+set Voices 6
+)",
+R"(Ice Shelf
+A sheet of ice gives way: a glassy tear, a deep knock and the pieces ringing.
+ice, glass, frost, break
+main -3.0
+layer Tear: Iron / Plate / Glass / Stick, Hardness 95, Decay 0.4, Damping 30, Stretch 25, mix -3, level -1.0, amp 0 0.3 0 0.15
+layer Knock: Iron / Drum / Stone / Mallet, Hardness 30, Decay 0.6, Damping 50, Size -16, mix 0, level 2.0, amp 0 0.6 0 0.3
+layer Low: Legion / Bass drum, Attack 25, Brightness 20, Decay 60, octave -2, mix -2, level -0.6, amp 0.001 0.7 0 0.2, to direct
+layer Chime: Codex / Glass Rim / Spectral, Frame 40, Jitter 25, octave 2, mix -11, level -8.9, delay 0.1, amp 0.01 1.4 0 0.8, to effects
+layer Fragments: Legion / Droplets, Scatter 80, Density 75, Chord 90, octave 2, mix -9, level -6.9, delay 0.06, starts at delay, amp 0.002 0.9 0 0.3, to effects
+fx Reverb: Plate, size 40, decay 2.8, mix 22
+filter 1: State low-pass, cutoff 16000
+fx Drive: Tape, amount 2
+random 1: rate 4.1, smooth 58, seed 408
+route random 1 > Tear.fine 8, both
+route random 1 > Knock.level 6, both
+route velocity > f1.cutoff 14
+gesture 2: once, key C3
+macro Shiver: Chime.level by 9, Chime.decay to 3
+macro Deeper: Knock.Size to -22, Low.level by 5
+macro Shatter: Fragments.level by 8, Fragments.decay to 2
+macro Tear: Tear.Decay to 1.5, Tear.decay to 1
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Muffle: f1.cutoff to 341
+macro Heat: Drive.amount to 19, Drive.output to -6
+macro Stretch: Tear.decay to 0.9, Knock.decay to 1.8
+set Epic 27, Tail 37, Scale 4.3, Clip 35
+set Bass 62, Sub tune 37, Drop 19, Length 0.79, Punch 66
+set Drift 10, Voice spread 12
+set Voices 7
+)",
+R"(Body Blow
+A tight, meaty hit for close fighting. Three velocities, three weights.
+punch, flesh, fight, game
+main -2.0
+layer Thwack: Idol, Level 1 0, Noise 100, Colour 0.8, mix -6, level -5.6, amp 0 0.06 0 0.03
+layer Meat: Legion / Hand drum, Skin 60, Hit 70, Damping 85, octave -1, mix -1, level 2.0, amp 0 0.18 0 0.06
+layer Gut: Legion / Bass drum, Attack 50, Brightness 35, Decay 38, octave -1, mix 0, level 0.6, amp 0.001 0.25 0 0.06, to direct
+layer Bone: Iron / Bar / Bone / Stick, Hardness 85, Decay 0.05, Damping 80, mix -12, level -7.9, delay 0.012, starts at delay, amp 0 0.06 0 0.03
+filter 1: State low-pass, cutoff 3200, reso 10
+route velocity > f1.cutoff 30
+route velocity > Gut.level 12
+fx Drive: Tube, amount 8
+fx Transient: Full range, attack 5, sustain -4
+gesture 0.6: once, key C3
+fx Reverb: Room, size 24, decay 1.0, mix 7
+random 1: rate 2.9, smooth 56, seed 409
+route random 1 > Thwack.fine 8, both
+route random 1 > Meat.level 6, both
+macro Crunch: Bone.level by 11
+macro Heavy: Gut.octave to -2, Gut.decay to 0.5
+macro Wet: Meat.Damping to 30, Thwack.decay to 0.18
+macro Crisp: f1.cutoff to 12000
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Heat: Drive.amount to 19, Drive.output to -6
+macro Stretch: Thwack.decay to 0.6, Meat.decay to 0.6
+macro Detune: Thwack.fine to 35, Meat.fine to -30
+set Epic 41, Tail 22, Scale 3.6, Clip 35
+set Bass 38, Sub tune 41, Drop 14, Length 0.49, Punch 68
+set Drift 8, Voice spread 16
+)",
+R"(Crypt Knock
+Something heavy strikes the lid from below, twice.
+knock, crypt, horror, wood
+main 0.0
+layer First: Iron / Plate / Wood / Hammer / Rings on, Hardness 40, Decay 0.9, Damping 55, Size -18, mix 0, level 0.8, amp 0 0.5 0 0.2
+layer Second: Iron / Plate / Wood / Hammer / Rings on, Hardness 55, Decay 1.2, Damping 45, Size -18, mix 1, level 2.0, delay 0.42, starts at delay, amp 0 0.8 0 0.4
+layer Thump: Legion / Bass drum, Attack 25, Brightness 20, Decay 45, octave -2, mix -2, level -1.0, delay 0.42, starts at delay, amp 0.001 0.6 0 0.2, to direct
+layer Under: Legion / Bass drum, Attack 25, Brightness 20, Decay 35, octave -2, semitone 3, mix -5, level -5.0, amp 0.001 0.4 0 0.15, to direct
+layer Dirt: Legion / Shakers, Object 70, Shake 40, Decay 55, mix -15, level -14.0, delay 0.45, starts at delay, amp 0.03 0.7 0 0.2, to effects
+filter 1: State low-pass, cutoff 2400, reso 14
+fx Reverb: Cave, size 25, decay 2, mix 24
+fx Drive: Tape, amount 2
+random 1: rate 1.1, smooth 49, seed 410
+route random 1 > First.fine 8, both
+route random 1 > Second.level 6, both
+route velocity > f1.cutoff 10
+gesture 2: once, key C3
+macro Louder: f1.cutoff to 7000, First.Hardness to 90
+macro Coffin: First.Size to -24, Second.Size to -24
+macro Dirt: Dirt.level by 11
+macro Hollow: First.Damping to 15, Second.Damping to 15
+macro Hall: Reverb.mix to 50, Reverb.decay to 8
+macro Heat: Drive.amount to 23, Drive.output to -6
+macro Stretch: First.decay to 1.5, Second.decay to 2.4
+macro Detune: First.fine to 30, Second.fine to -40
+set Epic 46, Tail 42, Scale 3.4, Clip 35
+set Bass 55, Sub tune 39, Drop 12, Length 0.68, Punch 80
+set Drift 9, Voice spread 14
+set Voices 6
 )",
     };
 }
