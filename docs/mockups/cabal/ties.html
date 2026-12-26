@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabal mockup: Ties</title><link rel="stylesheet" href="cabal.css"><script src="cabal.js"></script>
+<style>
+#A { left:8px; top:46px; width:582px; height:580px; } #B { left:598px; top:46px; width:596px; height:346px; } #C { left:598px; top:398px; width:596px; height:228px; }
+.ring { height:420px; margin:6px 0; } .ring text { font-family:'Fell SC'; fill:var(--fg); }
+.gridm { display:grid; grid-template-columns:92px repeat(8,1fr); gap:3px; font-size:14px; text-align:center; align-items:center; }
+.gridm button { height:48px; background:var(--bg); border:1px solid var(--line); border-radius:2px; font-size:14px; }
+.gridm button.has { background:color-mix(in srgb,var(--c) 30%,var(--bg)); border-color:var(--c); }
+.pat { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+.pat button { height:142px; border:1px solid var(--edge); border-radius:2px; font:400 16px 'Fell SC',serif; }
+.pat button[aria-pressed=true] { border:2px solid var(--accent); }
+.scope { height:64px; margin-top:4px; position:relative; }
+.scope span { position:absolute; top:4px; left:8px; font-size:14px; color:var(--c); } .scope em { position:absolute; top:4px; right:8px; font-size:14px; color:var(--muted); font-style:normal; }
+.scope::after { content:''; position:absolute; left:10px; right:30px; top:40px; height:1px; background:var(--c); }
+.kinds { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; margin:6px 0 2px; }
+.box { height:32px; border:1px solid var(--edge); display:flex; align-items:center; justify-content:center; font-size:14px; flex:1; }
+.tie { display:grid; grid-template-columns:110px 70px 90px 1fr; gap:8px; align-items:center; height:36px; border-bottom:1px solid var(--line); }
+.tie .sl { grid-template-columns:0 1fr 52px; gap:4px; }
+.field { font-size:14px; } .flex .key,.flex .seg button { font-size:14px; padding:0 9px; }
+</style></head>
+<body data-page="main">
+<div id="fit"><div id="win"></div></div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+const { tabs, dials, seg, popup, init } = Cabal;
+const L = [['Iron','Modal','iron'],['Iron','Modal','iron'],['Idol','Analog','idol'],['Idol','Analog','idol'],['Legion','Models','legion-debris'],['Strings','String','strings'],['Idol','Analog','idol'],['Legion','Models','legion-low']];
+const KIND = { Strike:'⚒', Excite:'≈', Vocode:'◎', FM:'∿', Ring:'∞', Duck:'▽' };
+const T = [[3,1,'Strike',90],[4,2,'Strike',90],[7,5,'Strike',60],[3,6,'Strike',50],[1,6,'Excite',40],[3,8,'Strike',75]];
+const c = n => `var(--s${n})`, name = n => `${n} ${L[n-1][0]}`;
+const P = n => { const a = (n-1) * Math.PI/4 - Math.PI/2; return [281 + 158*Math.cos(a), 210 + 158*Math.sin(a)]; };
+const pop = popup('Ties', 'routing');
+pop.insertAdjacentHTML('beforeend', '<section class="abs card panel" id="A"></section><section class="abs card panel" id="B"></section><section class="abs card panel" id="C"></section>');
+
+function circle() {
+  let s = `<circle cx="281" cy="210" r="158" fill="none" stroke="var(--line)"/>`;
+  T.forEach((t, i) => {
+    const [x1,y1] = P(t[0]), [x2,y2] = P(t[1]), mx = (x1+x2)/2 + (281-(x1+x2)/2)*.18, my = (y1+y2)/2 + (210-(y1+y2)/2)*.18;
+    const col = i ? c(t[0]) : 'var(--fg)', d = Math.hypot(x2-mx, y2-my), ex = x2 - (x2-mx)/d*27, ey = y2 - (y2-my)/d*27, ang = Math.atan2(y2-my, x2-mx)*180/Math.PI;
+    const bx = .25*x1+.5*mx+.25*x2, by = .25*y1+.5*my+.25*y2;
+    s += `<path d="M${x1} ${y1}Q${mx} ${my} ${ex} ${ey}" fill="none" stroke="${col}" stroke-width="${i?2:3}"/><path d="M0 0L-11 -5L-11 5Z" fill="${col}" transform="translate(${ex} ${ey}) rotate(${ang})"/>`
+       + `<circle cx="${bx}" cy="${by}" r="13" fill="var(--raised)" stroke="${col}"/><text x="${bx}" y="${by+5}" text-anchor="middle" font-size="15">${KIND[t[2]]}</text><text x="${bx+18}" y="${by+18}" font-size="14" style="fill:${col}">+${t[3]}</text>`;
+  });
+  L.forEach((l, i) => {
+    const [x,y] = P(i+1), right = x > 290, mid = Math.abs(x-281) < 5;
+    s += `<circle cx="${x}" cy="${y}" r="24" fill="#0b0709" stroke="${c(i+1)}" stroke-width="2"/><image href="toys/${l[2]}.png" x="${x-16}" y="${y-17}" width="32" height="34"/>`
+       + `<text x="${mid ? x : right ? x+32 : x-32}" y="${mid ? (y<210 ? y-30 : y+40) : y+5}" text-anchor="${mid ? 'middle' : right ? 'start' : 'end'}" font-size="16">${i+1} ${l[0]}</text>`;
+  });
+  s += `<text x="281" y="214" text-anchor="middle" font-size="14" style="fill:var(--muted)">Drag one spirit onto another to tie them</text>`;
+  return `<div class="flex"><span>${T.length} of 16 ties</span>${seg('All,One spirit')}<span class="lbl">Line width</span>${seg('Signal,Amount')}<button class="key" style="margin-left:auto">Cut all</button></div>
+    <div class="screen ring"><svg width="564" height="420">${s}</svg></div>
+    <div class="flex"><span class="lbl">Order</span>${[3,1,4,2,6,7,5,8].map(n => `<span style="width:22px;height:22px;text-align:center;background:${c(n)};color:var(--bg)">${n}</span>`).join('›')}<span class="muted">No loops</span><span class="lbl" style="margin-left:auto">A new tie is</span><button class="field">Excite ▾</button></div>
+    <div class="hint" style="margin-top:10px">Drag a tag for the amount · double-click resets · Alt-click mutes · right-click changes kind, turns round or removes</div>`;
+}
+function gridm() {
+  let h = '<div class="muted" style="margin-bottom:6px">From, down the side; to, across the top.</div><div class="gridm"><span></span>' + L.map((l,i) => `<span style="color:${c(i+1)}">${i+1}<br>${l[0]}</span>`).join('');
+  L.forEach((l,a) => { h += `<span style="color:${c(a+1)};text-align:left">${name(a+1)}</span>`; L.forEach((_,b) => { const t = T.find(t => t[0] === a+1 && t[1] === b+1); h += `<button class="${t?'has':''}" style="--c:${c(a+1)}" ${a===b?'disabled style="opacity:.3"':''}>${t ? KIND[t[2]] + '<br>+' + t[3] : ''}</button>`; }); });
+  return h + `</div><div class="muted" style="margin-top:8px">${T.length} of 16 ties. Click a square to tie or open; drag up or down for its amount.</div>`;
+}
+function patterns() {
+  const pt = i => { const a = i*Math.PI/4 - Math.PI/2; return [60+42*Math.cos(a), 52+42*Math.sin(a)]; };
+  const sets = [['Chain',[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7]]],['Full circle',[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0]]],['One to all',[1,2,3,4,5,6,7].map(i=>[0,i])],['All to one',[1,2,3,4,5,6,7].map(i=>[i,0])],['Pairs',[[0,1],[2,3],[4,5],[6,7]]],['Two chains',[[0,1],[1,2],[2,3],[4,5],[5,6],[6,7]]],['Mirror',[[1,7],[2,6],[3,5]]],['Tree',[[0,1],[0,2],[1,3],[1,4],[2,5],[2,6],[3,7]]]];
+  return '<div class="pat">' + sets.map((s,k) => `<button aria-pressed="${!k}"><svg width="120" height="104">${s[1].map(e => `<path d="M${pt(e[0])}L${pt(e[1])}" stroke="${c(e[0]+1)}" stroke-width="1.5"/><circle cx="${pt(e[1])[0]*.82+pt(e[0])[0]*.18}" cy="${pt(e[1])[1]*.82+pt(e[0])[1]*.18}" r="2.5" fill="${c(e[0]+1)}"/>`).join('')}${L.map((_,i) => `<circle cx="${pt(i)[0]}" cy="${pt(i)[1]}" r="4" fill="${c(i+1)}"/>`).join('')}</svg><br>${s[0]}</button>`).join('') + '</div>'
+   + `<div class="flex" style="margin-top:16px"><span class="lbl">Start from</span><button class="field">1 Iron ▾</button><span class="lbl">Kind</span><button class="field">Excite ▾</button><span class="lbl">Amount</span><button class="field">+50 % ▾</button></div>
+   <div class="flex" style="margin-top:12px">${seg('Replace,Add')}<span class="muted">Only between layers that have an engine.</span><button class="key" style="margin-left:auto">Apply 7 ties</button></div>`;
+}
+function mixpad() {
+  const q = i => { const a = i*Math.PI/4 - Math.PI/2; return [170+122*Math.cos(a), 160+122*Math.sin(a)]; };
+  return `${seg('By hand,Path,Follow')}<div class="flex" style="align-items:stretch;margin-top:8px"><div class="screen" style="width:340px;height:320px"><svg width="340" height="320">${L.map((l,i) => `<path d="M170 160L${q(i)}" stroke="${c(i+1)}" opacity=".6"/><circle cx="${q(i)[0]}" cy="${q(i)[1]}" r="12" fill="#0b0709" stroke="${c(i+1)}"/><text x="${q(i)[0]}" y="${q(i)[1]+5}" text-anchor="middle" fill="var(--fg)" font-size="14">${i+1}</text>`).join('')}<circle cx="170" cy="160" r="6" fill="var(--fg)"/></svg></div>
+   <div style="flex:1"><div class="lbl">How much of each layer</div>${L.map((l,i) => `<div style="margin-top:8px;font-size:14px" class="flex between"><span style="color:${c(i+1)}">${name(i+1)}</span><span>0.0 dB</span></div><div style="height:4px;width:85%;background:${c(i+1)}"></div>`).join('')}</div></div>
+   <div class="flex around" style="margin-top:16px">${dials('Closeness:0:0 %|Spread:0:0 %|Smooth:.4:120 ms|Floor:0:-inf|Depth:1:100 %','var(--accent)',70)}</div>
+   <div class="hint" style="margin-top:12px">Path moves the light along points you draw; Follow lets two modulators steer it.</div>`;
+}
+const head = () => `<div class="flex"><i class="lamp" style="background:var(--s3)"></i><span class="sc">Tie 1</span><button class="field" style="color:var(--s3)">3 Idol ▾</button><span class="muted">to</span><button class="field" style="color:var(--s1)">1 Iron ▾</button><button class="key">Turn round</button><button class="key" style="margin-left:auto" aria-pressed="false">Mute</button><button class="key">Remove</button></div>
+  <div class="kinds">${Object.entries(KIND).map(([k,g],i) => `<button class="key" style="padding:0" aria-pressed="${!i}">${g} ${k}</button>`).join('')}</div>`;
+const signal = () => head() + [['3 Idol','source','var(--s3)'],['Drive','what reaches the tie','var(--s6)'],['1 Iron','result','var(--s1)']].map(s => `<div class="screen scope" style="--c:${s[2]}"><span>${s[0]} · ${s[1]}</span><em>silent</em></div>`).join('') + '<div class="muted" style="font-size:14px;margin-top:4px">The newest note, 21 ms. Each scope is scaled to its own peak.</div>';
+const response = () => head() + '<div class="screen" style="height:196px;margin-top:4px"><svg width="578" height="194"><path d="M30 150L44 40H548" fill="none" stroke="var(--s3)" stroke-width="2"/><text x="10" y="18" fill="var(--muted)" font-size="14">a hit when it passes the threshold</text><text x="290" y="184" text-anchor="middle" fill="var(--muted)" font-size="14">the source’s level now and in the last second, 0 to full</text></svg></div>';
+const all = () => T.map((t,i) => `<div class="tie"><button style="text-align:left;color:${c(t[0])}">${name(t[0])}</button><span>${KIND[t[2]]} ${t[2]}</span><span style="color:${c(t[1])}">${name(t[1])}</span><div class="sl" data-label="" data-v="${.5+t[3]/200}" data-text="+${t[3]} %" data-min="-100" data-unit="%" data-color="${c(t[0])}" title="Amount"></div></div>`).join('');
+const g = (title, path) => `<div class="screen" style="width:196px;height:146px;flex:none"><svg width="194" height="144"><path d="${path}" fill="none" stroke="var(--fg)" stroke-width="1.5"/><text x="8" y="18" fill="var(--muted)" font-size="14">${title}</text></svg></div>`;
+const bottom = (graph, d) => () => `<div class="flex between" style="align-items:flex-start;margin-top:8px">${graph}<div class="flex around" style="flex:1;margin-top:28px">${dials(d,'var(--accent)',72)}</div></div>`;
+const path = () => `<div class="screen" style="padding:8px"><div class="muted" style="font-size:14px">The way from Idol to Iron</div><div class="flex" style="gap:4px;margin:8px 0">${['Engine','Amp','Filter · passed by','Low cut 20 Hz','Tone 18 kHz','Delay 0 ms','Tie'].map(x => `<span class="box">${x.replace(/ (·|\d).*/,'')}</span>`).join('›')}</div></div>
+  <div class="flex between" style="margin-top:10px">${[['Picked up','After amp ▾'],['Notes','Each its own ▾'],['Stereo','Both ▾'],['Low cut','20 Hz'],['Delay','0 ms']].map(f => `<div><div class="lbl">${f[0]}</div><button class="field">${f[1]}</button></div>`).join('')}</div>`;
+
+const q = +(new URLSearchParams(location.search).get('tab') || 0);
+tabs(document.getElementById('A'), [['CIRCLE',circle],['GRID',gridm],['PATTERNS',patterns],['MIX PAD',mixpad]], q);
+tabs(document.getElementById('B'), [['SIGNAL',signal],['RESPONSE',response],['ALL ' + T.length, all]], q % 3);
+tabs(document.getElementById('C'), [
+  ['DRIVE', bottom(g('What reaches the tie','M8 46H130C160 46 176 52 188 62'),'Amount:.95:+90 %|Tone:.95:18k|Threshold:.45:-34 dB|Response:.5:0')],
+  ['ENVELOPE', bottom(g('How the drive follows','M10 120C20 40 30 36 40 36H100C116 90 140 112 184 114'),'Attack:.1:2.0 ms|Hold:.3:30 ms|Release:.35:30 ms|Velocity:0:0 %')],
+  ['LEVEL', bottom(g('Source, drive, result','M40 40V124M97 40V124M154 40V124'),'Before:.7:+6 dB|After:.5:0.0 dB|Own hits:0:0 %|Width:1:100 %')],
+  ['PATH', path]], q % 4);
+});
+</script>
+</body></html>

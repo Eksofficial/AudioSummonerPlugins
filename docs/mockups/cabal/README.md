@@ -8,6 +8,8 @@ Drawn from the real window of `claude/awesome-keller-x75dpm` (Cabal 1.10.1).
 | `cabal.css`, `cabal.js` | shared: tokens, type, keys, segments, tabs, lamps, dials, sliders, header, pop-up frame |
 | `main.html` | MAIN with the Effects, Macros, Takes, Export and Modulators drawers (`?drawer=effects`, `macros`, `takes`, `export`, `mods`) |
 | `crypt.html` | CRYPT, all ten effects, Toy view. Graph view and the Output tab are stand-ins |
+| `ties.html` | TIES: Circle, Grid, Patterns, Mix pad; a tie's Signal, Response, All; Drive, Envelope, Level, Path (`?tab=n`) |
+| `forces.html` | FORCES: the list and its filters, Grid, Cables, the four row tabs, MIDI, MPE, Voices, Tuning, Quality (`?tab=n`) |
 
 ## Rules for building it
 - Nothing under 14 px (JUCE design units); no text fainter than `muted`. Labels 16 px Fell SC, values Spectral.

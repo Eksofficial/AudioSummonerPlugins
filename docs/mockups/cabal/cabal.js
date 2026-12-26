@@ -1,7 +1,7 @@
 /* Shared mockup behaviour: header, footer, dials, sliders, keys, theme, scaling. No audio. */
 (() => {
 const q = new URLSearchParams(location.search);
-const SCREENS = [['main','Main'],['crypt','Crypt']];   // add a screen here as it is made
+const SCREENS = [['main','Main'],['ties','Ties'],['crypt','Crypt'],['forces','Forces']];   // add a screen here as it is made
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const clamp = v => Math.min(1, Math.max(0, v));
 
@@ -54,7 +54,32 @@ function slider(n) {
   set(+n.dataset.v, true); drag(n, true, set);
 }
 
-window.Cabal = { dial, slider };
+/* Helpers for pages made in script. */
+const init = root => { root.querySelectorAll('.dial').forEach(n => { if (!n.querySelector('svg')) dial(n); }); root.querySelectorAll('.sl').forEach(n => { if (!n.querySelector('.t')) slider(n); }); };
+/* list: [name, () => html, afterFn?]. Extra strips stay clickable; body below. */
+function tabs(box, list, start = 0) {
+  box.innerHTML = '<div class="ptabs" role="tablist"></div><div class="pbody"></div>';
+  const strip = box.firstChild, body = box.lastChild;
+  const open = i => { [...strip.children].forEach((b, k) => b.setAttribute('aria-selected', k === i)); body.innerHTML = list[i][1](); init(body); list[i][2] && list[i][2](body); };
+  list.forEach((l, i) => { const b = el(`<button role="tab">${l[0]}</button>`); b.onclick = () => open(i); strip.appendChild(b); });
+  open(start);
+}
+const dials = (rows, color, size = 66) => rows.split('|').map(r => { const [l, v, ...tx] = r.split(':'); return `<div class="dial" data-label="${l}" data-v="${v}" data-text="${tx.join(':')}" data-color="${color}" data-size="${size}"></div>`; }).join('');
+const seg = (opts, on = 0) => `<span class="seg">${opts.split(',').map((o, i) => `<button aria-pressed="${i === on}">${o}</button>`).join('')}</span>`;
+const SOURCES = 'VEL KEY AT SLD MW ENV1 ENV2 ENV3 ENV4 LFO1 LFO2 LFO3 LFO4 LFO5 LFO6 RND1 RND2 SEQ1 SEQ2 ANG L1 L2 L3 L4 L5 L6 L7 L8 G1 G2 G3 G4 DIST SPD NEAR PL1 PL2 PL3 PL4'.split(' ');
+const fam = s => /^ENV/.test(s) ? 'var(--s6)' : /^LFO/.test(s) ? 'var(--s5)' : /^RND/.test(s) ? 'var(--s1)' : /^SEQ|^PL/.test(s) ? 'var(--s8)' : /^L\d/.test(s) ? `var(--s${s[1]})` : /^G\d/.test(s) ? 'var(--s3)' : 'var(--s2)';
+/* The pop-up over MAIN: title, close and the modulator strip. Returns the pop. */
+function popup(title, sub, extra = '') {
+  const win = document.getElementById('win');
+  win.insertAdjacentHTML('beforeend', `<div class="scrim" style="top:66px"></div><div class="pop"><div class="abs title"><span class="h" style="font-size:25px">${title}</span> <span class="hint">${sub}</span></div>${extra}
+    <a class="abs key sq" style="left:1162px;top:8px;text-decoration:none" href="main.html" aria-label="Close">✕</a>
+    <section class="abs card" id="mods"><div class="tabs"><button role="tab" aria-selected="true">MODULATORS</button><button role="tab" aria-selected="false">MACROS</button><button role="tab" aria-selected="false">KEYBOARD</button></div>
+    <div class="cells">${SOURCES.map(s => `<button style="--c:${fam(s)}" title="Drag onto a dial">${s}</button>`).join('')}</div></section></div>
+    <footer><span>${title}: ${sub}.</span><span style="margin-left:auto"></span><button class="key">Undo: change</button><span>v1.10.1</span></footer>`);
+  return win.querySelector('.pop');
+}
+
+window.Cabal = { dial, slider, init, tabs, dials, seg, popup };
 
 function chrome(win) {
   const page = document.body.dataset.page;
