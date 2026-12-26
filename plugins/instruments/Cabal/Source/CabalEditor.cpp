@@ -21,8 +21,9 @@ namespace cnc::ui
 
     static const char* const kPageName[kPages] = { "Spirits", "Ties", "Crypt", "Forces", "Rites", "Grimoire", "Main" };
     static const char* const kPageSub[kPages] = { "voice", "routing", "effects", "modulation", "sequence", "presets", "the whole sound on one screen" };
-    static const float kPageX[kPages] = { 515, 576, 622, 681, 752, 809, 457 }, kPageW[kPages] = { 60, 45, 58, 70, 56, 76, 57 };
-    static const int kPageOrder[kPages] = { kMain, 0, 1, 2, 3, 4, 5 };                             // as the tabs stand, left to right
+    static const float kPageX[kPages] = { 515, 0, 0, 0, 0, 576, 457 }, kPageW[kPages] = { 60, 45, 58, 70, 56, 76, 57 };
+    static const int kPageOrder[3] = { kMain, 0, 5 };                                              // the tabs, left to right; the other pages open as pop-ups
+    static bool isPop (int i) { return i >= 1 && i <= 4; }
 
     struct PageKey : Ctl
     {
@@ -65,6 +66,19 @@ namespace cnc::ui
         bool keyPressed (const juce::KeyPress& k) override { if (k.isKeyCode (juce::KeyPress::rightKey)) { step (1); return true; } if (k.isKeyCode (juce::KeyPress::leftKey)) { step (-1); return true; } return false; }
     };
 
+    struct PopShade : juce::Component      // behind a page that stands as a pop-up: the rest dimmed, a frame with its name; a click outside it or on the cross closes
+    {
+        PopShade (std::function<void()> f) : close (std::move (f)) { setTitle ("Pop-up"); }
+        std::function<void()> close; R frame; Str name, sub;
+        R cross() const { return { frame.getRight() - 36, frame.getY() + 6, 26, 24 }; }
+        void paint (G& g) override
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillAll(); g.setColour (col (T().panel).darker (0.04f)); g.fillRoundedRectangle (frame, 14); g.setColour (col (T().accent, 0.8f)); g.drawRoundedRectangle (frame, 14, 1.3f);
+            const float w = wide (name, fell (20)); text (g, name, R (frame.getX() + 18, frame.getY() + 6, w + 6, 24), fell (20), col (T().text)); text (g, sub, R (frame.getX() + w + 34, frame.getY() + 7, 400, 24), plex (12), col (T().muted));
+            const auto c = cross(); g.setColour (col (T().line2)); g.drawRoundedRectangle (c, 6, 1); const P2 m = c.getCentre(); g.setColour (col (T().text2)); g.drawLine (m.x - 5, m.y - 5, m.x + 5, m.y + 5, 1.5f); g.drawLine (m.x - 5, m.y + 5, m.x + 5, m.y - 5, 1.5f);
+        }
+        void mouseUp (const juce::MouseEvent& e) override { if (cross().contains (e.position) || ! frame.contains (e.position)) close(); }
+    };
     static void gear (G& g, R r, Col c)
     {
         const auto m = r.getCentre(); juce::Path p; for (int i = 0; i < 16; ++i) { const float a = 6.2831853f * (float) i / 16, q = (i & 1) ? 5.6f : 7.6f; const P2 v (m.x + q * std::sin (a), m.y - q * std::cos (a)); if (i == 0) p.startNewSubPath (v); else p.lineTo (v); } p.closeSubPath(); p.addEllipse (R (4.4f, 4.4f).withCentre (m)); p.setUsingNonZeroWinding (false); g.setColour (c); g.fillPath (p);
@@ -72,7 +86,7 @@ namespace cnc::ui
     Window::Window (CabalProcessor& p) : h (p), worn (&T())
     {
         setOpaque (true); setSize (kW, heightFor (p)); setLookAndFeel (&skin()); h.root = this; h.goTo = [this] (int i) { go (i); }; h.v = {}; p.copyView (h.v);
-        h.page = kMain; page = { makeSpirits (h), makeTies (h), makeCrypt (h), makeForces (h), makeRites (h), makeGrimoire (h), makeMain (h) }; for (auto& q : page) { q->setInterceptsMouseClicks (false, true); addChildComponent (*q); } place();
+        h.page = kMain; page = { makeSpirits (h), makeTies (h), makeCrypt (h), makeForces (h), makeRites (h), makeGrimoire (h), makeMain (h) }; for (auto& q : page) { q->setInterceptsMouseClicks (false, true); addChildComponent (*q); } shade = std::make_unique<PopShade> ([this] { go (base); }); addChildComponent (*shade); place();
         head = std::make_unique<Page> (h); head->setBounds (0, 0, kW, getHeight()); head->setInterceptsMouseClicks (false, true); addAndMakeVisible (*head); auto& t = *head;
         for (int i : kPageOrder) t.add<PageKey> (R (kPageX[i], 19, kPageW[i], 26), i, [this, i] { go (i); });
         t.add<PresetField> (R (217, 13, 224, 39));
@@ -90,7 +104,9 @@ namespace cnc::ui
     void Window::place()
     {
         const int H = getHeight(); const float s = juce::jmin (1.0f, (float) (H - 22 - 66) / 752.0f);
-        for (int i = 0; i < kPages; ++i) if (auto& q = page[(size_t) i]) { if (i == kMain) q->setBounds (0, 0, kW, H); else { q->setBounds (0, 0, kW, kH); q->setTransform (juce::AffineTransform::translation (-(float) kW / 2, -48).scaled (s).translated ((float) kW / 2, 66)); } }
+        const float pop = juce::jmin (0.925f, (float) (H - 22 - 96) / 752.0f);
+        for (int i = 0; i < kPages; ++i) if (auto& q = page[(size_t) i]) { if (i == kMain) q->setBounds (0, 0, kW, H); else { q->setBounds (0, 0, kW, kH); q->setTransform (juce::AffineTransform::translation (-(float) kW / 2, -48).scaled (isPop (i) ? pop : s).translated ((float) kW / 2, isPop (i) ? 92.0f : 66.0f)); } }
+        if (auto* z = static_cast<PopShade*> (shade.get())) { z->setBounds (0, 62, kW, H - 82); const float w = (float) kW * pop + 14; z->frame = R (((float) kW - w) * 0.5f, 2, w, 752 * pop + 36); }
         if (head) head->setBounds (0, 0, kW, H);
     }
     void Window::setTall (bool tall)
@@ -100,6 +116,7 @@ namespace cnc::ui
     void Window::menu()
     {
         juce::PopupMenu m, z;
+        for (int i : { 1, 2, 3, 4 }) m.addItem (Str (kPageName[i]) + ": " + kPageSub[i] + "...", [this, i] { go (i); }); m.addSeparator();
         m.addItem ("Save the sound...", [this] { go (5); if (auto* q = dynamic_cast<Panel*> (page[5]->parts[2].get())) q->open (5); h.status = "Give the sound a name and save it."; });
         m.addItem ("Undo", h.p.canUndo(), false, [this] { step (true); }); m.addItem ("Redo", h.p.canRedo(), false, [this] { step (false); });
         m.addItem (h.p.side() == 0 ? "Change to B" : "Change to A", [this] { h.p.switchSide(); h.status = h.p.side() == 0 ? "This is A." : "This is B."; });
@@ -128,14 +145,15 @@ namespace cnc::ui
     Window::~Window() { stopTimer(); h.p.keys.allNotesOff (0); setLookAndFeel (nullptr); }
     void Window::go (int i)
     {
-        if (i == h.page) return; if (isShowing() && Host::moves()) { old = {}; old = createComponentSnapshot ({ 0, 64, kW, getHeight() - 84 }, true, juce::jmin (1.0f, juce::Component::getApproximateScaleFactorForComponent (this))); oldAt = Host::nowMs(); }
-        Light::dropAll (&h); h.page = i; for (int k = 0; k < kPages; ++k) page[(size_t) k]->setVisible (k == i); page[(size_t) i]->make(); h.status = Str (kPageName[i]) + ": " + kPageSub[i] + "."; for (auto& c : head->parts) c->repaint();
+        if (i == h.page) return; if (! isPop (i) && i == base && isPop (h.page)) old = {}; else if (isShowing() && Host::moves()) { old = {}; old = createComponentSnapshot ({ 0, 64, kW, getHeight() - 84 }, true, juce::jmin (1.0f, juce::Component::getApproximateScaleFactorForComponent (this))); oldAt = Host::nowMs(); }
+        Light::dropAll (&h); picker.reset(); if (! isPop (i)) base = i; h.page = i; for (int k = 0; k < kPages; ++k) page[(size_t) k]->setVisible (k == i || k == base); page[(size_t) i]->make();
+        if (auto* z = static_cast<PopShade*> (shade.get())) { z->setVisible (isPop (i)); if (isPop (i)) { z->name = kPageName[i]; z->sub = kPageSub[i]; z->toFront (false); page[(size_t) i]->toFront (false); z->repaint(); } if (head) head->toFront (false); } h.status = Str (kPageName[i]) + ": " + kPageSub[i] + "."; for (auto& c : head->parts) c->repaint();
     }
     void Window::mouseUp (const juce::MouseEvent&) { picker.reset(); }
     void Window::step (bool back) { const bool did = back ? h.p.undo() : h.p.redo(); h.status = did ? (back ? "Undone." : "Done again.") : back ? "There is nothing to undo." : "There is nothing to redo."; }
     bool Window::keyPressed (const juce::KeyPress& k)
     {
-        const auto m = k.getModifiers(); if (k.isKeyCode (juce::KeyPress::escapeKey) && dynamic_cast<Panel*> (picker.get()) != nullptr) { closeSheet (h); return true; } if (! m.isCommandDown()) return false; const int c = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) k.getKeyCode());
+        const auto m = k.getModifiers(); if (k.isKeyCode (juce::KeyPress::escapeKey) && dynamic_cast<Panel*> (picker.get()) != nullptr) { closeSheet (h); return true; } if (k.isKeyCode (juce::KeyPress::escapeKey) && isPop (h.page)) { go (base); return true; } if (! m.isCommandDown()) return false; const int c = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) k.getKeyCode());
         if (c == 'z') { step (! m.isShiftDown()); return true; } if (c == 'y') { step (false); return true; } if (c == 'c') { h.p.copySound(); h.status = "The whole sound is copied as text."; return true; } if (c == 'v') { if (h.p.pasteSound()) h.status = "The sound from the clipboard is here."; return true; } return false;
     }
     bool Window::isInterestedInFileDrag (const juce::StringArray& f) { for (const auto& p : f) if (h.p.readsFile (p)) return true; return false; }
@@ -157,9 +175,9 @@ namespace cnc::ui
         }
         if (h.rebuild && hold == 0 && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())      // never while something is being dragged: the drag would lose its control
         {
-            h.rebuild = false; page[(size_t) h.page]->make(); if (auto* q = dynamic_cast<Panel*> (picker.get())) q->make();
+            h.rebuild = false; page[(size_t) h.page]->make(); if (isPop (h.page)) page[(size_t) base]->make(); if (auto* q = dynamic_cast<Panel*> (picker.get())) q->make();
         }
-        page[(size_t) h.page]->tick(); head->tick(); if (auto* q = dynamic_cast<Ctl*> (picker.get())) q->tick();
+        page[(size_t) h.page]->tick(); if (isPop (h.page)) page[(size_t) base]->tick(); head->tick(); if (auto* q = dynamic_cast<Ctl*> (picker.get())) q->tick();
         const std::array<int, 6> now { h.sounding ? h.v.voices : 0, juce::roundToInt (h.v.cpu * 100), juce::roundToInt (h.p.uiScale * 100), 0, 0, 0 }; if (now != readout) { readout = now; repaint (1150, 6, 82, 56); for (auto& c : head->parts) if (dynamic_cast<Quiet*> (c.get())) c->repaint(); }
         if (h.status != lastStatus) { lastStatus = h.status; repaint (0, getHeight() - 20, 575, 20); }
     }
@@ -204,7 +222,7 @@ namespace cnc::ui
             text (g, "AUDIO SUMMONER . RITE", R (54, 8, 160, 12), fell (9.5f).withExtraKerningFactor (0.07f), col (T().muted));
             text (g, CABAL_FX ? "Cabal FX" : "Cabal", R (53, 19, 160, 32), fell (33), col (T().text));
         }
-        if (seen (450, 12, 440, 40)) { const R tray (453.5f, 15.5f, 431, 33); g.setColour (&T() == &kLight ? col (T().tabClosed, 0.7f) : col (T().inset, 0.7f)); g.fillRoundedRectangle (tray, 16.5f); g.setColour (col (T().line2, 0.7f)); g.drawRoundedRectangle (tray, 16.5f, 1.0f); }
+        if (seen (450, 12, 440, 40)) { const R tray (453.5f, 15.5f, 202, 33); g.setColour (&T() == &kLight ? col (T().tabClosed, 0.7f) : col (T().inset, 0.7f)); g.fillRoundedRectangle (tray, 16.5f); g.setColour (col (T().line2, 0.7f)); g.drawRoundedRectangle (tray, 16.5f, 1.0f); }
         if (seen (1070, 0, 170, 62))
         {
             text (g, "Weight", R (1073, 46, 44, 13), plex (10), col (T().muted), Just::centred); text (g, "Main", R (1112, 46, 44, 13), plex (10), col (T().muted), Just::centred);
