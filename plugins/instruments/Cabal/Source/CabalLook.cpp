@@ -368,6 +368,12 @@ namespace cnc::ui
     void Ctl::ctlMenu (int c, std::function<void (juce::PopupMenu&)> more)
     {
         static float held = 0; static bool full = false; juce::PopupMenu m; const auto& p = control (c); m.addSectionHeader (h.destName (c)); if (more) more (m); else m.addItem ("Back to default", [this, c] { h.change (c, control (c).def); h.remake(); });
+        if (routable (c)) m.addItem ("Draw its movement on the timeline", [this, c]      // the first lane nothing uses yet, sent to this dial and opened under MAIN's timeline
+        {
+            int at = -1; for (int i = 0; i < 4 && at < 0; ++i) if (h.rowsFrom (mGest1 + i) == 0 && h.st().gesture.lane[(size_t) i].n == 0) at = i;
+            if (at < 0) { h.status = "All four lanes are in use: clear one first, under Lanes."; return; }
+            if (! h.connect (mGest1 + at, c)) return; h.p.desk.lane = 3 + at; h.goTo (6); h.remake(); h.status = "Draw on Lane " + Str (at + 1) + ": it moves " + h.destName (c) + ".";
+        });
         m.addItem ("Copy the value", [this, c] { held = normOf (control (c), h.get (c)); full = true; }); m.addItem ("Paste the value", full, false, [this, c] { h.change (c, valueOf (control (c), held)); h.remake(); });
         const int cc = h.learnt (c); m.addSeparator(); m.addItem (cc == -1 ? Str ("MIDI learn: waiting for a controller") : cc >= 0 ? "MIDI learn: controller " + Str (cc) + ", learn again" : Str ("MIDI learn"), [this, c] { h.edit ([c] (State& s) { for (auto& l : s.learn) if (l.dest == c) l = State::Learn {}; }); h.learn (c); }); if (cc > -2) m.addItem ("Forget the controller", [this, c] { h.edit ([c] (State& s) { for (auto& l : s.learn) if (l.dest == c) l = State::Learn {}; }); h.remake(); });
         if (vary::groupOf (c) >= 0) { const bool all = h.st().lockedGroup (vary::groupOf (c)); m.addItem (all ? Str ("Lock while randomising: ") + vary::kGroupName[vary::groupOf (c)] + " are locked" : Str ("Lock while randomising"), ! all, all || h.st().locked (c), [this, c] { h.edit ([c] (State& s) { s.lock (c, ! s.locked (c)); }); h.status = h.destName (c) + (h.st().locked (c) ? " stays as it is when you randomise." : " may be randomised again."); h.remake(); }); }

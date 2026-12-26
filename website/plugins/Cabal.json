@@ -312,7 +312,7 @@
    ],
    "bullets": [
     "A new connection is **+35 %**. Hold **Alt** as you drop to make it move the other way (-35 %).",
-    "Hold the drag for about half a second over a **tab or page name** to open it, then drop there. **Main**, **Spirits** and **Grimoire** are the tabs; **Ties**, **Crypt**, **Forces** and **Rites** open as pop-ups over them, from the cards at the foot of Main or the gear menu, and Escape closes them. The Compressor can work in **three bands**, each with its own threshold, drive and level.",
+    "Hold the drag for about half a second over a **tab or page name** to open it, then drop there. **Main**, **Spirits** and **Grimoire** are the tabs; **Ties**, **Crypt**, **Forces** and **Rites** open as pop-ups over them, from the cards at the foot of Main or the gear menu, and Escape closes them. **Lanes** over the timeline draws pitch, level and four moving lines under it. The Compressor can work in **three bands**, each with its own threshold, drive and level.",
     "**Alt-drag a dial** to set the depth of the modulator you used last.",
     "**Right-click a dial**: under *Moved by* you can set the amount or choose **Remove**. *Move it with* connects a source without dragging, including the macros.",
     "Hover a dial to read what moves it in the status line at the bottom."
