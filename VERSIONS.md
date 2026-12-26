@@ -66,7 +66,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Slumber | 0.19.1 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.9.2 |
-| | | Hallmark | 1.7.3 |
+| | | Hallmark (retired) | 1.7.3 |
 | | | BellOfSilence | 1.8.1 |
 | | | Aeolus | 1.5.3 |
 | | | Temper | 2.28.1 |
@@ -141,6 +141,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Hallmark retired (2026-12-26)
+Moved to `retired/Hallmark`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, `build-cantrips.yml` and Build Set 2. Last version 1.7.3.
 
 ### Prism 3.0.0 (2026-12-26): one network of eight echoes
 - **A new delay under the same name.** The four lines with twelve controls each are gone. Time, Echoes (1 to 8), Pattern, Feedback, Routing, Reverse, Colour and Delay Mode shape all the echoes together; five lanes (Time, Level, Pitch, Filter, Place) are drawn across them.

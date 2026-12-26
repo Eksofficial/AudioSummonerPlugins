@@ -1,3 +1,4 @@
+# RETIRED: not in CMakeLists.txt, never built.
 # Hallmark: the export guard for the master bus (Cantrip, VST3)
 
 summoner_add_plugin(Hallmark Hlmk "Dynamics|Tools"

@@ -56,7 +56,6 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips/Bramble/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips/SirLongbody/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips/Sieve/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips/Leyline/plugin.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips/Hallmark/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips/Crema/plugin.cmake)
 
 # Cantrips II (Rites: the ritual-circle frame, SkRite.h)

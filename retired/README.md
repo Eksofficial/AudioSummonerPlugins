@@ -36,6 +36,7 @@ Source kept, **not built**. Nothing in this folder is listed in `CMakeLists.txt`
 | Tumbler | Cantrips III | 2026-12-02: retired |
 | Undercroft | Cantrips III | 2026-12-02: retired |
 | Conjure | instrument | 2026-12-02: retired; the instrument layer (`SkInstrument.h`, `summoner_add_instrument`) stays in the kit |
+| Hallmark | cantrip | 2026-12-26: retired (was 1.7.3, free, code `Hlmk`, the master-bus export guard); its doc stays in `docs/CANTRIPS.md`, `website.json` is in its folder. It was what covered Loudmark's export guard, so that job now falls to Apothecary and Downmix Check |
 | Loudmark | standalone | 2026-12-02: retired: Hallmark (export guard, exact passes), Apothecary (Spec Master, loudness, LRA) and Downmix Check cover it; its meters and match are in its folder |
 | Portal | Book II | 2026-12-02: retired: no clear use; Atlas (doors between rooms) and Farcall (through a wall or a corner) do the job |
 | Shroom | Cantrips III | 2026-12-02: folded into Vessel 2.0.0 (per-zone Splash and Pool) and retired |
