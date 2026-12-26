@@ -77,7 +77,7 @@ namespace cnc
             for (int i = 0; i < n; ++i)
             {
                 const double x = phys::clampv (in[i], -8.0f, 8.0f); double y = 0.12 * x;
-                for (int k = 0; k < kBody; ++k) { auto& t = bodyT[k]; const auto& r = body[k]; t.run (x, r); y += 0.6 * kGain[k] * t.bp * r.k; }
+                for (int k = 0; k < kBody; ++k) { auto& t = bodyT[k]; const auto& r = body[k]; t.run (x, r); y += 0.6 * kGain[box][k] * t.bp * r.k; }
                 out[i] = phys::softOut ((float) (y * 2.6));
             }
             for (auto& t : bodyT) { if (std::abs (t.s1) < 1e-15) t.s1 = 0; if (std::abs (t.s2) < 1e-15) t.s2 = 0; }
@@ -122,8 +122,17 @@ namespace cnc
 
     private:
         static constexpr double kLow = 13.0;                          // Hz: the longest loop
-        static constexpr double kBodyHz[kBody] = { 98, 196, 238, 392, 455, 570, 770, 1080, 1620, 2450, 3400 };
-        static constexpr double kGain[kBody] = { 1.3, 1.7, 1.2, 1.4, 1.1, 1.2, 1.0, 0.9, 0.85, 0.75, 0.55 };
+        // the bodies: 0 a wooden box, 1 a skin stretched on a small bowl (rebab, banjo), 2 a round gourd (tanbur, sitar)
+        static constexpr int kBodies = 3;
+        static constexpr double kBodyHz[kBodies][kBody] = { { 98, 196, 238, 392, 455, 570, 770, 1080, 1620, 2450, 3400 },
+                                                            { 220, 350, 470, 505, 583, 642, 694, 770, 1150, 1900, 3100 },
+                                                            { 92, 118, 187, 262, 318, 415, 610, 890, 1350, 2100, 2900 } };
+        static constexpr double kGain[kBodies][kBody] = { { 1.3, 1.7, 1.2, 1.4, 1.1, 1.2, 1.0, 0.9, 0.85, 0.75, 0.55 },
+                                                          { 1.6, 1.5, 1.1, 1.0, 1.2, 0.9, 0.9, 0.8, 1.0, 0.9, 0.6 },
+                                                          { 2.0, 1.4, 1.1, 1.3, 1.0, 0.8, 0.7, 0.6, 0.9, 0.8, 0.5 } };
+        static constexpr double kBodyQ[kBodies][kBody] = { { 9, 12, 16, 14, 14, 12, 10, 8, 6, 5, 4 },
+                                                           { 16, 18, 14, 14, 12, 12, 10, 9, 6, 5, 4 },
+                                                           { 7, 8, 10, 12, 12, 11, 9, 8, 7, 6, 5 } };
         static double fold (double x, double m) { return x < m ? x : m; }
         struct Mat { double bright, t5k, stiff, decay; };
         static const Mat& material (int m)
@@ -202,10 +211,11 @@ namespace cnc
             wasTwo = two;
             // the body, and the strings beside
             const double sz = clampv (b.dial[10], -12.0f, 12.0f);
-            if (sz != size)
+            const int bx = clampv ((int) (b.opt[6] + 0.5f), 0, kBodies - 1);
+            if (sz != size || bx != box)
             {
-                static const double Q[kBody] = { 9, 12, 16, 14, 14, 12, 10, 8, 6, 5, 4 };
-                size = sz; const double r = phys::semis (sz); for (int k = 0; k < kBody; ++k) body[k].set (sr, kBodyHz[k] * r, Q[k]);
+                if (bx != box) { evenHz = 0; for (auto& r : bodyT) r.s1 = r.s2 = 0; }
+                size = sz; box = bx; const double r = phys::semis (sz); for (int k = 0; k < kBody; ++k) body[k].set (sr, kBodyHz[box][k] * r, kBodyQ[box][k]);
             }
             bodyTo = clampv (b.dial[5] * 0.01f, 0.0f, 1.0f); const double sy = clampv (b.dial[11] * 0.01f, 0.0f, 1.0f); symTo = sy * sy * 0.9 + 0.25 * sy; if (first) { bodyMix = bodyTo; symAmt = symTo; }
             static const double kR[kSym] = { 0.5, 1.0017, 1.4983, 2.0035 };
@@ -228,7 +238,7 @@ namespace cnc
             {
                 const double f = n * hz; if (f > sr * 0.45) break;
                 double re = 0.2, im = 0.0;
-                for (int k = 0; k < kBody; ++k) { const double w = std::tan (phys::kPi * f / sr), g = body[k].g, x = w / g - g / w, d = body[k].k, den = d * d + x * x; re += kGain[k] * d * d / den; im -= kGain[k] * d * x / den; }
+                for (int k = 0; k < kBody; ++k) { const double w = std::tan (phys::kPi * f / sr), g = body[k].g, x = w / g - g / w, d = body[k].k, den = d * d + x * x; re += kGain[box][k] * d * d / den; im -= kGain[box][k] * d * x / den; }
                 const double B = std::hypot (1.0 - 0.9 * mix + mix * re, mix * im);
                 const double a = std::sin (phys::kPi * n * q) * std::sin (phys::kPi * n * p) / std::sqrt (1.0 + phys::sq (f / fc)) * B * (top + (1.0 - top) / std::sqrt (1.0 + phys::sq (n / 1.3)));
                 A += a * a;
@@ -243,7 +253,7 @@ namespace cnc
             for (int n = 1; n <= 12; ++n)
             {
                 const double f = n * hz, w = std::sin (phys::kPi * n * p) / n; double re = 0.2, im = 0.0; if (f > sr * 0.45) break;
-                for (int k = 0; k < kBody; ++k) { const double y = f * r / kBodyHz[k], x = y - 1.0 / y, d = body[k].k, den = d * d + x * x; re += kGain[k] * d * d / den; im -= kGain[k] * d * x / den; }
+                for (int k = 0; k < kBody; ++k) { const double y = f * r / kBodyHz[box][k], x = y - 1.0 / y, d = body[k].k, den = d * d + x * x; re += kGain[box][k] * d * d / den; im -= kGain[box][k] * d * x / den; }
                 A += w * w * (phys::sq (1.0 - 0.9 * mix + mix * re) + phys::sq (mix * im)); D += w * w;
             }
             return std::sqrt (A / D);
@@ -417,7 +427,7 @@ namespace cnc
             using spec::V4; struct Q { V4 a1, a2, g, l, r, s1, s2; } bq[3]; const bool boxed = bodyMix > 1.0e-4 || bodyTo > 1.0e-4;
             if (boxed) for (int h = 0; h < 3; ++h)
             {
-                float t[7][4] = {}; for (int q = 0; q < 4 && 4 * h + q < kBody; ++q) { const int k = 4 * h + q; const auto& e = body[k]; const double z = e.k * kGain[k]; t[0][q] = (float) e.a1; t[1][q] = (float) e.a2; t[2][q] = (float) e.g; t[3][q] = (float) (z * (k & 1 ? 1.15 : 0.85)); t[4][q] = (float) (z * (k & 1 ? 0.85 : 1.15)); t[5][q] = (float) e.s1; t[6][q] = (float) e.s2; }
+                float t[7][4] = {}; for (int q = 0; q < 4 && 4 * h + q < kBody; ++q) { const int k = 4 * h + q; const auto& e = body[k]; const double z = e.k * kGain[box][k]; t[0][q] = (float) e.a1; t[1][q] = (float) e.a2; t[2][q] = (float) e.g; t[3][q] = (float) (z * (k & 1 ? 1.15 : 0.85)); t[4][q] = (float) (z * (k & 1 ? 0.85 : 1.15)); t[5][q] = (float) e.s1; t[6][q] = (float) e.s2; }
                 bq[h] = { V4::at (t[0]), V4::at (t[1]), V4::at (t[2]), V4::at (t[3]), V4::at (t[4]), V4::at (t[5]), V4::at (t[6]) };
             }
             const double dc = std::exp (-phys::kTau * 12.0 / sr), inv = 1.0 / kBlock, db = (bodyTo - bodyMix) * inv, ds = (symTo - symAmt) * inv;
@@ -457,7 +467,7 @@ namespace cnc
         struct SymX : Sym { double to = 0; } sym[kSym];
         Svf body[kBody], bodyT[kBody]; phys::Half halfL, halfR; Pulse pulse[8];
         fgd::Rng rng; fgd::Noise nz; phys::Hush hush; phys::Ease ease; phys::Ear ear; float bandE[kBands] {};
-        int mode = -1, mat = -1; double turn = 1; bool ownHit = true, first = true, released = false, choked = false, pending = false, two = false, wasTwo = false, bowUp = false;
+        int mode = -1, mat = -1, box = 0; double turn = 1; bool ownHit = true, first = true, released = false, choked = false, pending = false, two = false, wasTwo = false, bowUp = false;
         int touch = 0; double touchG = 1, apart = 0, detUp = 1, detDn = 1, vel = 1, noteHz = 261.63, size = -99, xg = 1, tens = 0, exLv = 0, agc = 1, placeNow = 0.18, even = 1, evenTo = 1, evenHz = 0, evenP = 0, evenMix = 0, evenSize = -99, norm = 0, lvl = 0;
         double fmTop = 0, bowV = 0, bowT = 0, bowF = 0, bowVel = 1, bowPhase = 0, bowAge = 0, nzS = 0, bodyMix = 0.6, bodyTo = 0.6, symAmt = 0, symTo = 0, dcL = 0, dcR = 0, dxL = 0, dxR = 0;
         double cur[3] = { 0.18, 0.25, 0.18 }, to[3] = { 0.18, 0.25, 0.18 }, viewGain = 1.0; float outPk = 0;

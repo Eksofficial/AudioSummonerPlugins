@@ -12,6 +12,9 @@
 // syllables, vowels, babble, moods and phrases), here six of them. As Mimic they say pieces of the layer's sound, played high from where
 // Position (with Scan and Spray) points, mixed with babble. Density sets how much they talk, Size the length of a syllable, Stereo how far
 // apart they stand. A strike frightens them: a beat late they all shriek, hush, and sometimes one says "ow".
+//
+// Options 6, 7 and 8, a filter for each grain: 6 type (none, low, band, high), 7 cutoff (-50..50, 1 kHz at 0), 8 how far each grain's
+// cutoff strays (%, up to three octaves either way). The Horde does not use them.
 
 #include "SpiritRelic.h"
 #include "GnomicideVoice.h"
@@ -81,7 +84,7 @@ namespace cnc
             const auto* a = static_cast<const dust::Analysis*> (rec->analysis.get()); an = a != nullptr && a->magic == dust::kMagic ? a : nullptr;
             len = (double) rec->L.size(); stereo = ! rec->R.empty() && rec->R.size() >= rec->L.size(); srIn = rec->sr > 1000 ? rec->sr : 48000; root = rec->rootHz > 10 ? rec->rootHz : an != nullptr && an->rootHz > 10 ? an->rootHz : 261.6256;
             gain = an != nullptr ? an->gain : glance();
-            rng.seed (seed); for (auto& g : grain) g.on = false;
+            rng.seed (seed); frng.seed (seed * 2654435761u + 5u); for (auto& g : grain) g.on = false;
             end.start(); ear.reset(); vel = spec::velGain (ni.velocity); lastRand = rng.uni(); travel = 0; next = 0; burst = 0; burstNext = 0; pitchNow = -1000; fresh = true; shape[0] = shape[1] = shape[2] = -1; moving = false; scanAt = 0; blockHz = ni.hz;
             for (int c = 0; c < 2; ++c) dcX[c] = dcY[c] = 0;
             apart = pSum = pApart = 0; even = 1;
@@ -254,7 +257,8 @@ namespace cnc
         std::array<gnm::voice::Speaker, kGnomes> speaker {}; std::array<Gnomeling, kSyl> syl {}; sk::Rng hrng; unsigned int hseed = 1;
         int said = 1; double here = 0, bend = 1, frightIn = -1, frightT = 0, quietT = 0, owT = -1, duck = 1;
 
-        struct Grain { bool on = false, edge = false, few = false; double pos = 0, age = 0, wait = 0; float inc = 0, ratio = 1, dir = 1, gl = 1, gr = 1, amp = 1, pan = 0; };
+        struct Grain { bool on = false, edge = false, few = false; double pos = 0, age = 0, wait = 0; float inc = 0, ratio = 1, dir = 1, gl = 1, gr = 1, amp = 1, pan = 0;
+            int filt = 0; float a1 = 0, a2 = 0, a3 = 0, s[2][2] = {}; };     // filt: 0 none, 1 low-pass, 2 band-pass, 3 high-pass
 
         // the loudness from a few glances, when nobody has read the sound beforehand
         float glance() const
@@ -298,6 +302,13 @@ namespace cnc
             double p = at * len + r0 * 0.5 * std::clamp (b.dial[1], 0.0f, 2000.0f) * 0.001 * srIn; const double room = len - span; if (room > 1) { p -= std::floor (p / len) * len; if (p > room) p = p < len - 0.5 * span ? room : std::fmod (p, room); } else p = 0;
             g->on = true; g->few = busy > dust::kCrowd; g->dir = r7 < spec::pct (b.dial[11]) ? -1.0f : 1.0f; g->pos = g->dir < 0 ? std::min (len - 1, p + span) : p; g->edge = room < span * 0.5 + 64 || p < span * 0.5 || p > len - 1.6 * span; g->age = 0; g->wait = when; g->inc = (float) (wide / span / size); g->ratio = ratio;
             g->amp = vel * gain * level * loud * std::exp (-vary * r6) / std::sqrt (even); g->pan = r8 * spec::pct (b.dial[5]); g->gl = std::sqrt (1 - g->pan); g->gr = std::sqrt (1 + g->pan);
+            // the grain's own filter: Cutoff is the middle (1 kHz at 0), Scatter throws each grain up to three octaves off it. It draws from its own dice.
+            g->filt = std::clamp ((int) std::lround (b.opt[6]), 0, 3);
+            if (g->filt > 0)
+            {
+                const double hz = std::clamp (1000.0 * std::exp2 (std::clamp (b.opt[7], -50.0f, 50.0f) / 12.5 + 3.0 * frng.bip() * spec::pct (b.opt[8])), 30.0, 0.45 * sr), w = std::tan (spec::kPi * hz / sr), k = 0.7;
+                g->a1 = (float) (1.0 / (1.0 + w * (w + k))); g->a2 = (float) w * g->a1; g->a3 = (float) w * g->a2; g->s[0][0] = g->s[0][1] = g->s[1][0] = g->s[1][1] = 0;
+            }
         }
 
         template <int T> void play (Grain& g, const float* sincs, const float* speed, float* L, float* R)
@@ -325,12 +336,22 @@ namespace cnc
                     if (rR == nullptr) { for (int s = 0; s < T; s += 8) { a0 = a0 + V4::at (rL + s) * at (s); a1 = a1 + V4::at (rL + s + 4) * at (s + 4); } yL = yR = spec::sum4 (a0 + a1); }
                     else { for (int s = 0; s < T; s += 4) { const V4 k = at (s); a0 = a0 + V4::at (rL + s) * k; a1 = a1 + V4::at (rR + s) * k; } yL = spec::sum4 (a0); yR = spec::sum4 (a1); }
                 }
+                if (g.filt > 0)
+                {
+                    float* const y[2] = { &yL, &yR };
+                    for (int c = 0; c < 2; ++c)
+                    {
+                        const float x = *y[c], v3 = x - g.s[c][1], v1 = g.a1 * g.s[c][0] + g.a2 * v3, v2 = g.s[c][1] + g.a2 * g.s[c][0] + g.a3 * v3;
+                        g.s[c][0] = 2 * v1 - g.s[c][0]; g.s[c][1] = 2 * v2 - g.s[c][1];
+                        *y[c] = g.filt == 1 ? v2 : g.filt == 2 ? v1 * 1.4f : x - 0.7f * v1 - v2;
+                    }
+                }
                 yL *= a * g.gl; yR *= a * g.gr; L[j] += yL; R[j] += yR; sumApart += yL * yL + yR * yR; g.pos += speed[j] * g.ratio * g.dir; g.age += 1;
             }
             apart += sumApart;
         }
         double sr = 48000, srIn = 48000, len = 1, root = 261.6256, travel = 0, next = 0, burstNext = 0, winPower = 0.375, apart = 0, pSum = 0, pApart = 0; std::shared_ptr<const Recording> fallback; const Recording* rec = nullptr; const dust::Analysis* an = nullptr; const float* sinc = nullptr; const float* sincFew = nullptr;
-        NoteInfo info; spec::Rng rng; spec::Ending end; spec::Ear ear; std::array<Grain, dust::kGrains> grain {}; float win[dust::kWin + 2] = {}, winTo[dust::kWin + 2] = {}, shape[3] = { -1, -1, -1 };
+        NoteInfo info; spec::Rng rng, frng; spec::Ending end; spec::Ear ear; std::array<Grain, dust::kGrains> grain {}; float win[dust::kWin + 2] = {}, winTo[dust::kWin + 2] = {}, shape[3] = { -1, -1, -1 };
         float gain = 1, vel = 1, level = 1, lastRand = 0, pitchNow = 0, scanAt = 0, blockHz = 1, even = 1, dcX[2] = {}, dcY[2] = {}; int burst = 0; bool stereo = false, fresh = true, moving = false;
     };
 }

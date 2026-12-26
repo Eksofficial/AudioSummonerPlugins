@@ -80,6 +80,9 @@ namespace cnc
             using namespace choir; bodyCalls = 0;
             const float hz0 = spec::okHz (b.pitchHz != nullptr ? b.pitchHz[0] : info.hz); hz = hz0; const float count = std::clamp (b.dial[6], 1.0f, 8.0f);
             if (b.strikeAt >= 0 && b.strikeAt < kBlock) { end.strike(); vel = spec::velGain (b.strikeVel > 0 ? b.strikeVel : info.velocity); const int kind = (int) (nextRnd (0) >> 30); for (int k = 0; k < kN; ++k) { auto& s = one[k]; s.con = -0.25f * s.late * std::clamp (b.dial[8], 0.0f, 150.0f) * 0.001f; s.kind = kind; s.hit = 0.4f + 0.6f * std::clamp (b.strikeVel, 0.0f, 1.0f); } }
+            // Consonant: each singer's own note opens with it, when they come in (a tied Strike still brings its own)
+            const int say = std::clamp ((int) std::lround (b.opt[6]), 0, 4);
+            if (fresh && say > 0 && info.ownHit) { const int kind = say < 4 ? say - 1 : (int) (nextRnd (0) % 3u); for (auto& s : one) { s.con = -s.late * std::clamp (b.dial[8], 0.0f, 150.0f) * 0.001f; s.kind = kind; s.hit = 0.4f + 0.6f * std::clamp (info.velocity, 0.0f, 1.0f); } }
             mouth (b, hz0);
             const float air = spec::pct (b.dial[4]), open = spec::pct (b.dial[2]) * (kOpen - 1.001f); if (openNow < 0) openNow = open;
             float tense = spec::pct (b.dial[5]) + effort; const int stop = std::clamp ((int) std::lround (b.opt[4]), 0, 2), style = std::clamp ((int) std::lround (b.opt[5]), 0, 2); const bool chant = style == 1, wail = style == 2;

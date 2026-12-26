@@ -9,6 +9,7 @@
 //
 // Options: 0 sync (osc 1 restarts osc 2), 1 ring (osc 1 becomes osc 1 x osc 2), 2 FM 2 to 1 % (100 % = 4 radians), 3 start phase % of a cycle,
 // 4 body: 0 these oscillators, 1 and up a machine of Springald's or Deadfall's (SpiritIdolBody.h), which uses none of options 0 to 3. Taken at the note's first block.
+// 5 wavefold % on the two oscillators' mix (not on a machine's).
 
 #include "CabalSimd.h"
 #include "CabalSpirit.h"
@@ -398,6 +399,7 @@ namespace cnc
             main.a.next.set (b.dial[0], b.dial[6], hzOs * t.ra); main.b.next.set (b.dial[2], b.dial[8], hzOs * t.rb);
             // a mod index that would throw partials past what the higher rate can hold is held back
             { const float room = (float) (os * sr - 0.5 * sr) * 0.5f, dev = t.fm * 6.2831853f * hz * t.rb * 9.0f * main.a.next.steep(); if (dev > room) t.fm *= room / dev; }
+            t.fold = clampf (b.opt[5], 0, 100) * 0.01f;
             const bool sync = b.opt[0] >= 0.5f; startPhase = clampf (b.opt[3], 0, 100) * 0.01f;
             if (first) { cur = t; first = false; main.begin (startPhase + phaseRandom); }
             ghost.a.next = main.a.next; ghost.b.next = main.b.next;
@@ -435,13 +437,24 @@ namespace cnc
                 const double c = i / 64.0, start = lastSync ? 0.0 : pb0 - pa0 * ratio; double pb = lastSync ? (c - std::floor (c)) * ratio : start + c * ratio, fb = start + c * ratio;
                 pb -= std::floor (pb); fb -= std::floor (fb); const float o2 = sb.value (pb); double pa = c + cur.fm * o2; pa -= std::floor (pa);
                 float o1 = sa.value (pa); o1 += (o1 * o2 * kRing - o1) * cur.ring;
-                v.a[(size_t) i] = kGain * (cur.la * o1 + cur.lb * o2 + cur.ls * subWave ((float) (c * 0.5))) + kNoise * cur.ln * r.bi(); v.b[(size_t) i] = kGain * sb.value (fb);
+                float y = kGain * (cur.la * o1 + cur.lb * o2 + cur.ls * subWave ((float) (c * 0.5))); if (cur.fold > 0) { float z = y / kGain; fold (&y, 1, cur.fold, cur.fold, z); }
+                v.a[(size_t) i] = y + kNoise * cur.ln * r.bi(); v.b[(size_t) i] = kGain * sb.value (fb);
             }
         }
 
     private:
         static constexpr float kGain = 0.40f, kNoise = 0.30f, kRing = 1.3f;
-        struct Set { float ra = 1, rb = 1, la = 0, lb = 0, ls = 0, ln = 0, ring = 0, fm = 0, colour = 1; };
+        struct Set { float ra = 1, rb = 1, la = 0, lb = 0, ls = 0, ln = 0, ring = 0, fm = 0, colour = 1, fold = 0; };
+        // Fold: the oscillators' sum through a sine that turns back on itself; read through its integral, so that it folds little back into the band
+        static void fold (float* x, int n, float from, float to, float& last)
+        {
+            for (int i = 0; i < n; ++i)
+            {
+                const float a = from + (to - from) * (float) (i + 1) / (float) n, u = x[i] / kGain, k = 1.5707963f * (1 + 4 * a), d = u - last, m = 0.5f * (u + last);
+                const float y = std::fabs (d) > 1.0e-3f ? (std::cos (k * last) - std::cos (k * u)) / (k * d) : std::sin (k * m);
+                last = u; x[i] = kGain * (u + (y - u) * std::min (1.0f, a * 6));
+            }
+        }
 
         // The body is taken once a note. A machine that has not been made yet leaves the oscillators in place.
         void latch (const SpiritBlock& b)
@@ -585,7 +598,7 @@ namespace cnc
         };
         struct Core
         {
-            Osc a, b; double base = 0, sub = 0; float m1 = 0, m2 = 0, m3 = 0; osc::Down down;           // base: osc 1 without FM, the clock of the sync
+            Osc a, b; double base = 0, sub = 0; float m1 = 0, m2 = 0, m3 = 0, folded = 0; osc::Down down;           // base: osc 1 without FM, the clock of the sync
             void begin (float p) { p -= std::floor (p); a.phi = b.phi = base = p; sub = p * 0.5; a.sh = a.next; b.sh = b.next; }
             void restart (float p) { const Shape x = a.next, y = b.next; const Osc oa = a, ob = b; const float k1 = m1, k2 = m2, k3 = m3; *this = Core(); a.next = x; b.next = y; a.pm = oa.pm; a.pmNext = oa.pmNext; a.dp = oa.dp; b.pm = ob.pm; b.pmNext = ob.pmNext; b.dp = ob.dp; for (int i = 0; i < 3; ++i) { a.tie[i] = oa.tie[i]; b.tie[i] = ob.tie[i]; } m1 = k1; m2 = k2; m3 = k3; begin (p); }
         };
@@ -620,7 +633,7 @@ namespace cnc
                     c.base += inc[0][i]; if (c.base >= 1) c.base -= 1; float o1 = ba[n]; const float o2 = second ? bb[n] : 0; if (g[3][i] > 0) o1 += (o1 * o2 * kRing - o1) * g[3][i];
                     float y = g[0][i] * o1 + g[1][i] * o2; c.sub += inc[0][i] * 0.5; if (c.sub >= 1) c.sub -= 1; if (under) y += g[2][i] * subWave ((float) c.sub); mix[n] = kGain * y;
                 }
-                std::memcpy (c.a.tail, ba + all, sizeof c.a.tail); std::memcpy (c.b.tail, bb + all, sizeof c.b.tail); c.down.run (mix, out + i0, i1 - i0, os); return;
+                std::memcpy (c.a.tail, ba + all, sizeof c.a.tail); std::memcpy (c.b.tail, bb + all, sizeof c.b.tail); if (cur.fold > 0 || t.fold > 0) fold (mix, all, cur.fold, t.fold, c.folded); c.down.run (mix, out + i0, i1 - i0, os); return;
             }
             for (int i = i0; i < i1; ++i)
             {
@@ -655,7 +668,7 @@ namespace cnc
                     mix[n] = kGain * y;
                 }
             }
-            std::memcpy (c.a.tail, ba + n, sizeof c.a.tail); std::memcpy (c.b.tail, bb + n, sizeof c.b.tail); c.down.run (mix, out + i0, i1 - i0, os);
+            std::memcpy (c.a.tail, ba + n, sizeof c.a.tail); std::memcpy (c.b.tail, bb + n, sizeof c.b.tail); if (cur.fold > 0 || t.fold > 0) fold (mix, n, cur.fold, t.fold, c.folded); c.down.run (mix, out + i0, i1 - i0, os);
         }
 
         void noise (float* x, const Set& t)              // brown, pink, white, blue: each at the same loudness, neighbours mixed at equal power

@@ -627,7 +627,7 @@ namespace cnc::ui
     {
         const auto r = area(); const bool has = ! drawn || drawn(); const auto c = get(); const float s = hot || grab >= 0 || bendAt >= 0 ? 1.0f : 0.7f;
         {
-            glim.take (has && c.n > 0 ? pathOf (c, r) : path ? path (r) : juce::Path()); P2 at[8]; const int m = h.sounding && points ? points (r, at) : 0; const float base = centre ? r.getCentreY() : r.getBottom(); const auto all = getLocalBounds().toFloat(); if (behindKey) glim.mark = (std::uint64_t) (std::int64_t) (behindKey() * 1024);
+            glim.take (has && c.n > 0 ? (shape ? shape (c, r) : pathOf (c, r)) : path ? path (r) : juce::Path()); P2 at[8]; const int m = h.sounding && points ? points (r, at) : 0; const float base = centre ? r.getCentreY() : r.getBottom(); const auto all = getLocalBounds().toFloat(); if (behindKey) glim.mark = (std::uint64_t) (std::int64_t) (behindKey() * 1024);
             glim.curve (h, g, all, r, colour, base, s * (h.sounding ? 0.26f : 0.30f), at, m, ends, [&] (G& q) { plate (q, all, ! behind); if (centre) { q.setColour (col (Scr().line2, 0.7f)); q.fillRect (R (r.getX(), base, r.getWidth(), 0.8f)); } if (behind) behind (q, r); });
         }
         if (under) under (g, r);
@@ -645,7 +645,7 @@ namespace cnc::ui
         if (inHead) return;
         if (e.mods.isPopupMenu()) return; if (drawn && ! drawn()) { if (handles && handles (e, 1)) repaint(); return; }
         auto c = get(); const auto r = area(); float x = juce::jlimit (0.0f, 1.0f, (e.position.x - r.getX()) / r.getWidth()), y = juce::jlimit (0.0f, 1.0f, (r.getBottom() - e.position.y) / r.getHeight());
-        if (grab >= 0 && grab < c.n) { auto& p = c.p[(size_t) grab]; if (e.mods.isShiftDown()) { x = std::round (x * 16) / 16; y = std::round (y * 8) / 8; } if (grab > 0 && grab < c.n - 1) p.x = juce::jlimit (c.p[(size_t) grab - 1].x + 0.001f, c.p[(size_t) grab + 1].x - 0.001f, x); p.y = y; set (c); h.status = Str (juce::roundToInt (p.x * 100)) + " % across, " + Str (juce::roundToInt (p.y * 100)) + " % up."; }
+        if (grab >= 0 && grab < c.n) { auto& p = c.p[(size_t) grab]; if (e.mods.isShiftDown()) { x = std::round (x * 16) / 16; y = std::round (y * 8) / 8; } if (grab > 0 && (grab < c.n - 1 || freeEnd)) p.x = juce::jlimit (c.p[(size_t) grab - 1].x + 0.001f, grab < c.n - 1 ? c.p[(size_t) grab + 1].x - 0.001f : 1.0f, x); p.y = y; set (c); h.status = Str (juce::roundToInt (p.x * 100)) + " % across, " + Str (juce::roundToInt (p.y * 100)) + " % up."; }
         else if (bendAt >= 0) { auto& p = c.p[(size_t) bendAt]; const float up = c.p[(size_t) bendAt + 1].y >= p.y ? 1.0f : -1.0f; p.bend = juce::jlimit (-1.0f, 1.0f, bend0 - up * (float) e.getDistanceFromDragStartY() / 90); set (c); }
         repaint();
     }
@@ -654,7 +654,7 @@ namespace cnc::ui
         if (onHead && e.y < kHead) return;
         if (e.mods.isPopupMenu()) return; bendAt = -1; auto c = get(); const auto r = area(); if ((c.n < 2 || (drawn && ! drawn())) && first) { c = first(); set (c); h.remake(); for (int i = 0; i < c.n; ++i) if (e.position.getDistanceFrom ({ r.getX() + c.p[(size_t) i].x * r.getWidth(), r.getBottom() - c.p[(size_t) i].y * r.getHeight() }) < 9) return; }      // the shape becomes a drawn one, and the point goes where the click was if (c.n < 2) { c.n = 2; c.p[0] = { 0, centre ? 0.5f : 0, 0 }; c.p[1] = { 1, centre ? 0.5f : 1, 0 }; set (c); repaint(); return; }
         for (int i = 1; i < c.n - 1; ++i) if (e.position.getDistanceFrom ({ r.getX() + c.p[(size_t) i].x * r.getWidth(), r.getBottom() - c.p[(size_t) i].y * r.getHeight() }) < 9) { for (int k = i; k + 1 < c.n; ++k) c.p[(size_t) k] = c.p[(size_t) k + 1]; --c.n; grab = -1; set (c); repaint(); return; }
-        if (c.n >= cap) { h.status = "This curve is full: " + Str (cap) + " points."; return; } const float x = juce::jlimit (0.002f, 0.998f, (e.position.x - r.getX()) / r.getWidth()), y = juce::jlimit (0.0f, 1.0f, (r.getBottom() - e.position.y) / r.getHeight()); int at = 1; while (at < c.n - 1 && c.p[(size_t) at].x < x) ++at; for (int k = c.n; k > at; --k) c.p[(size_t) k] = c.p[(size_t) k - 1]; c.p[(size_t) at] = { x, y, 0 }; ++c.n; grab = at; set (c); repaint();
+        if (c.n >= cap) { h.status = "This curve is full: " + Str (cap) + " points."; return; } const float x = juce::jlimit (0.002f, 0.998f, (e.position.x - r.getX()) / r.getWidth()), y = juce::jlimit (0.0f, 1.0f, (r.getBottom() - e.position.y) / r.getHeight()); int at = 1; while (at < (freeEnd ? c.n : c.n - 1) && c.p[(size_t) at].x < x) ++at; for (int k = c.n; k > at; --k) c.p[(size_t) k] = c.p[(size_t) k - 1]; c.p[(size_t) at] = { x, y, 0 }; ++c.n; grab = at; set (c); repaint();
     }
 
     //========================================================================== panel

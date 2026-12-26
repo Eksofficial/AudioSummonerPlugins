@@ -190,10 +190,10 @@ namespace cnc
             for (int k = 0; k < N; ++k) { cr[k] = ci[k] = wL[k] = wR[k] = dL[k] = dR[k] = phi[k] = psi[k] = psiD[k] = fcr[k] = fci[k] = 0.0f; ratio[k] = 1; sig[k] = 1; hz[k] = 0; lev[k] = 0; }
             for (auto& t : tap) t = {};
             rng.seed (seed * 2654435761u + 77u); nz.seed (seed * 1664525u + 991u);
-            jit = rng.sym() * 0.008;
+            jit = rng.sym() * 0.008; bowVel = 0;
             body = -1; side = -1; num = 0; first = true; dirtyFilter = true; hush.reset();
             for (auto& x : last) x = -1.0e9f;
-            released = choked = false; extra = 0; handDamp = 0; glide = 0; fmS = 0; energy = 0; cAmt = 0; nzLp = dirLp = dirHp = 0; exGain = 0; exIn = 0; agc = 1; agcE = 0; outPk = 0;
+            released = choked = false; bowAt = 0; bowT = 0; scrapeLp = scrapeHp = 0; scrapeEnv = 0; scrapeWait = 0; extra = 0; handDamp = 0; glide = 0; fmS = 0; energy = 0; cAmt = 0; nzLp = dirLp = dirHp = 0; exGain = 0; exIn = 0; agc = 1; agcE = 0; outPk = 0;
             pendVel = phys::clampv (n.velocity, 0.0f, 1.0f); pending = n.ownHit && pendVel > 0.0f;
         }
         void release() override { released = true; }
@@ -205,7 +205,9 @@ namespace cnc
         {
             SpiritBlock b = given; ease.run (b.dial, eIron, 0, 0xfb8u, sr);          // not the ones only a strike reads
             control (b);
-            if (pending) { strike (b, 0, pendVel); pending = false; }
+            // Excite: 0 struck (the beater), 1 bowed, 2 scraped. Bow and scrape keep going while the key is down; Hardness is the pressure, Noise the roughness.
+            const int drive = phys::clampv ((int) (b.opt[5] + 0.5f), 0, 2);
+            if (pending) { if (drive == 0) strike (b, 0, pendVel); else { bowVel = pendVel; hush.reset(); } pending = false; }
             if (b.strikeAt >= 0 && b.strikeVel > 0.0f) { choked = false; strike (b, std::min (b.strikeAt, kBlock - 1), phys::clampv (b.strikeVel, 0.0f, 1.0f)); }
 
             // the forces of this block
@@ -219,6 +221,23 @@ namespace cnc
                 }
             else exIn *= 0.8f;
             if (exIn > 1.0e-5f) busy = true;
+            const bool down = drive > 0 && ! released && ! choked && bowVel > 0.0f;
+            const double onA = 1.0 - std::exp (-kBlock / ((down ? 0.05 : 0.03) * sr));
+            bowAt += ((down ? 1.0 : 0.0) - bowAt) * onA; if (bowAt < 1.0e-4) bowAt = 0;
+            if (drive > 0 && bowAt > 0) busy = true;
+            const bool bowing = drive == 1 && bowAt > 0;
+            if (drive == 2 && bowAt > 0)          // a point dragged over a rough face: a hiss with ticks in it, fed in like a tie's Excite
+            {
+                const double rough = phys::clampv (b.dial[2] * 0.01f, 0.0f, 1.0f), hard = phys::clampv (b.dial[0] * 0.01f, 0.0f, 1.0f);
+                const float lp = (float) (1.0 - std::exp (-phys::kTau * (700.0 * std::pow (12.0, hard)) / sr)), hp = (float) (1.0 - std::exp (-phys::kTau * 90.0 / sr));
+                for (int i = 0; i < kBlock; ++i)
+                {
+                    if (--scrapeWait <= 0) { scrapeEnv = 0.4f + (float) rng.next() * 1.6f; scrapeWait = (int) (sr / (25.0 + 375.0 * rough * rough) * (0.4 + 1.2 * rng.next())); }
+                    scrapeEnv *= 0.995f;
+                    const float n = (float) nz(); scrapeLp += lp * (n - scrapeLp); scrapeHp += hp * (scrapeLp - scrapeHp);
+                    F[i] += (scrapeLp - scrapeHp) * (0.35f + scrapeEnv) * (float) (bowAt * (0.35 + 0.65 * bowVel)) * exGain * agc * 0.9f;
+                }
+            }
 
             // the modes, eight at a time
             const int G = (num + 7) / 8;
@@ -226,12 +245,28 @@ namespace cnc
             float peak = 0;
             using spec::V4; const V4 zero = V4::all (0); float outs[2][kBlock];
             auto ends = [&] (int i, V4 l0, V4 l1, V4 r0, V4 r1) { outs[0][i] = spec::sum4 (l0 + l1); outs[1][i] = spec::sum4 (r0 + r1); };
-            if (couple)
+            // the bow: it takes the body's speed under it towards its own, sticking while it can and slipping when it cannot
+            V4 g2v = zero; if (bowing) for (int o = 0; o < G * 8; o += 4) g2v = g2v + V4::at (phi + o) * V4::at (phi + o);
+            const float g2 = std::max (0.05f, spec::sum4 (g2v));
+            const float press = phys::clampv (b.dial[0] * 0.01f, 0.0f, 1.0f), grit = phys::clampv (b.dial[2] * 0.01f, 0.0f, 1.0f);
+            const float speed = 0.09f + 0.16f * bowVel;
+            const float hold = (float) phys::clampv (phys::kTau * (num > 0 ? hz[0] : 261.63) / sr, 0.006, 0.08) * (0.05f + 0.2f * press) * g2 * (float) bowAt;
+            if (couple || bowing)
                 for (int i = 0; i < kBlock; ++i)
                 {
+                    float kickIn = F[i];
+                    if (bowing)
+                    {
+                        V4 v = zero; for (int o = 0; o < G * 8; o += 4) v = v + V4::at (phi + o) * V4::at (U + o);
+                        const float rel = speed - spec::sum4 (v), mag = std::abs (rel), K = hold * std::max (0.0f, 1.0f + (0.2f + 1.2f * grit) * (float) nz());
+                        float dv = rel;                                                          // it sticks
+                        if (mag > K * 0.95f) { const float v0 = 0.12f, B = v0 - mag + K * 0.25f, C = v0 * (K * 0.95f - mag), x = 0.5f * (-B + std::sqrt (std::max (0.0f, B * B - 4 * C))); dv = std::copysign (mag - x, rel); }     // it slips
+                        if (bowT < (int) (0.004 * sr)) { dv += 0.002f; ++bowT; }                              // the catch that starts it
+                        kickIn += dv / g2;
+                    }
                     V4 s0 = zero, s1 = zero; for (int o = 0; o < G * 8; o += 8) { s0 = s0 + V4::at (psiD + o) * V4::at (V + o); s1 = s1 + V4::at (psiD + o + 4) * V4::at (V + o + 4); }
                     const float s = spec::sum4 (s0 + s1), s2 = s * s; cAmt += dc;
-                    const V4 kick = V4::all (-cAmt * s2 * (0.8f + s) / (1.0f + std::abs (s) + s2)), f = V4::all (F[i]), t = V4::all ((float) (i + 1));          // the force of a bent body on itself; it never pulls hard enough to buckle
+                    const V4 kick = V4::all (-cAmt * s2 * (0.8f + s) / (1.0f + std::abs (s) + s2)), f = V4::all (kickIn), t = V4::all ((float) (i + 1));          // the force of a bent body on itself; it never pulls hard enough to buckle
                     V4 l[2] = { zero, zero }, r[2] = { zero, zero };
                     for (int o = 0; o < G * 8; o += 4)
                     {
@@ -596,7 +631,7 @@ namespace cnc
         int ma[N] {}, mb[N] {}, fam[N] {}, body = -1, mt = 0, num = 0; float side = -1;
         float last[7], lastPos[5] {}; bool first = true, moving = false, dirtyFilter = true;
         Tap tap[kTaps]; fgd::Rng rng; fgd::Noise nz; double jit = 0;
-        bool released = false, choked = false, pending = false; float pendVel = 0;
+        bool released = false, choked = false, pending = false; float pendVel = 0, bowVel = 0, scrapeLp = 0, scrapeHp = 0, scrapeEnv = 0; double bowAt = 0; int bowT = 0, scrapeWait = 0;
         double extra = 0, handDamp = 0, glide = 0, fmS = 0, energy = 0, nzLp = 0, dirLp = 0, dirHp = 0;
         double agcE = 0; float cAmt = 0, cTo = 0, cMax = 3, exGain = 0, exIn = 0, agc = 1, fGain = 0, outPk = 0;
         phys::Hush hush; phys::Ease ease;

@@ -68,6 +68,7 @@ namespace cnc
         const float* fm = nullptr;      // tie FM: signed, 1 = the tie's full depth; null when unused
         const float* excite = nullptr;  // tie Excite: a force into the body, about -1..1; null when unused
         int strikeAt = -1; float strikeVel = 0;   // tie Strike: sample 0..31, or -1
+        float bpm = 120;                 // the song's tempo
         float dial[kDials] = {};        // smoothed, modulated, in the dial's own unit (dialInfo)
         float opt[kOpts] = {};          // option values (whole numbers for choices)
         float* outL = nullptr; float* outR = nullptr;   // write, never add

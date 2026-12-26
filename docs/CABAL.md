@@ -119,6 +119,8 @@ Model 40, Water rods, is our own (`SpiritWaterRods.h`): 14 rods of 1, 6.27 and 1
 
 Models 41 to 47 are the physical models of our own instruments (`SpiritOrganic.h`, the code of `ForgedModels.h` and `GurdyEngine.h`): Forged blow, Forged swing, War horns and Forged iron (Forged's strike, swing, brass and rise), and Hurdy-gurdy, Shawm and Old lute (Gurdy). The first dial of the Forged four picks the material, weapon, section or kind in equal steps. Each Legion spirit keeps their delay memory (about 380 KB), made in `prepare()`. `spirit_legion_test level`, `safe`, `pitch`, `ties`, `blend` and the other parts pass for them.
 
+New in 1.18.0 (0 is the sound as before): Dust 7 grain filter (off, low, band, high), 8 cutoff -50..50 (1 kHz at 0), 9 scatter %. Iron 6 excite: struck, bowed, scraped. Strings 7 body: wood, skin, gourd. Breath 6 vibrato speed -50..50 (5.3 Hz at 0). Choir 7 consonant: none, Pah, Tah, Kah, mixed. Idol 6 wavefold %. Witness 5 stretch: grains, smooth (`SpiritStretch.h`). Legion 5 and 6: the model's own controls on 40 to 47, -50..50. Geiger 2 tempo: off, 1/4 to 1/16 triplet. Noise family 4 is Sand.
+
 Further option slots (there are ten; 7 to 10 are written by number): Codex 7 = amount of the second warp in % (100 = full; 0 with a second warp chosen counts as 50). Flame 7 to 10 = Fine of operators 1 to 4, -100 to +100 ct.
 Codex table 99 = drawn by hand, 100 = cut from the sound. Flame operator envelope time = 10 x^3 s; a fixed pitch is Ratio x 100 Hz. Witness slices start at key 36, 16 equal ones when none are set. A tie FM value of 1.0 is 8 radians.
 Strings bowed, lips and flute have their own first six dials: `dialInfo (engine, d, mode)` with mode = option 1.

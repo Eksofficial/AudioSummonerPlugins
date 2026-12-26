@@ -1,6 +1,6 @@
 #pragma once
 
-// Cabal, Codex: wavetables. A table is up to 128 frames, each kept as its 1023 partials (the full content of 2048 points).
+// Cabal, Codex: wavetables. A table is up to 128 frames (256 from a wavetable file), each kept as its 1023 partials (the full content of 2048 points).
 //
 // How it stays clean: a note does not read a stored wave. It works out its own cycle from the partials: frame and morph, then the warps, then tilt, odd / even
 // and the cuts, with exactly as many partials as fit under the top of the band. All warps repeat once per cycle, so a warped cycle is again a plain set of
@@ -30,6 +30,10 @@ namespace cnc
         void setFrames (int n) { frames = n; a.assign ((size_t) (n * kRow), 0); b.assign ((size_t) (n * kRow), 0); gain.assign ((size_t) n, 0.0f); }
         size_t bytes() const { return sizeof (*this) + (a.size() + b.size()) * 2 + gain.size() * 4; }
         static constexpr float kRms = 0.15f, kPeak = 0.45f;
+        void fillGaps (int first)                       // silent places repeat the frame before (or the first one heard)
+        {
+            for (int f = 0, l = first; f < frames; ++f) { if (gain[(size_t) f] > 0) { l = f; continue; } std::copy_n (a.begin() + l * kRow, (int) kRow, a.begin() + f * kRow); std::copy_n (b.begin() + l * kRow, (int) kRow, b.begin() + f * kRow); gain[(size_t) f] = gain[(size_t) l]; }
+        }
         void put (int f, const float* A, const float* B)                // sets the level too: the same RMS for all frames, less for very peaky ones
         {
             float x[2048]; osc::toWave<1024> (A, B, kPartials, x, 2048); double e = 0; float top = 0, pk = 0;
@@ -41,7 +45,7 @@ namespace cnc
         }
     };
 
-    std::shared_ptr<const void> analyseCodex (const Recording&);        // for Recording::codexTable: up to 128 single cycles cut along the sound
+    std::shared_ptr<const void> analyseCodex (const Recording&);        // for Recording::codexTable: a wavetable file frame for frame, else up to 128 single cycles cut along the sound
 
     namespace codex
     {
@@ -473,6 +477,22 @@ namespace cnc
         const int len = (int) r.L.size(); if (len < 64 || ! (r.sr > 1000)) return {};
         std::vector<float> m ((size_t) len); for (int i = 0; i < len; ++i) { const float v = r.R.size() == r.L.size() ? 0.5f * (r.L[(size_t) i] + r.R[(size_t) i]) : r.L[(size_t) i]; m[(size_t) i] = v > -100 && v < 100 ? v : 0.0f; }
         auto at = [&] (double p) { const int i = (int) std::floor (p); if (i < 1 || i + 2 >= len) return i >= 0 && i < len ? m[(size_t) i] : 0.0f; const float f = (float) (p - i), a = m[(size_t) i - 1], b = m[(size_t) i], c = m[(size_t) i + 1], d = m[(size_t) i + 2]; return b + 0.5f * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); };
+        // A wavetable file (whole frames of 2048 samples, as Serum writes them) is read frame for frame: no pitch guess, no windows, no turning.
+        if (len % 2048 == 0 && len / 2048 <= 256)
+        {
+            const int F = len / 2048; bool table = true;
+            if (F > 1)          // neighbours in a wavetable look alike; an ordinary recording that happens to be this long does not
+            {
+                std::vector<float> alike; for (int f = 1; f < F; ++f) { const float *a = m.data() + (size_t) (f - 1) * 2048, *b = m.data() + (size_t) f * 2048; double ab = 0, aa = 0, bb = 0; for (int i = 0; i < 2048; ++i) { ab += (double) a[i] * b[i]; aa += (double) a[i] * a[i]; bb += (double) b[i] * b[i]; } if (aa > 1.0e-9 && bb > 1.0e-9) alike.push_back ((float) (ab / std::sqrt (aa * bb))); }
+                std::sort (alike.begin(), alike.end()); table = ! alike.empty() && alike[alike.size() / 2] > 0.7f;
+            }
+            if (table)
+            {
+                auto t = std::make_shared<CodexTable>(); t->setFrames (F); std::vector<float> A ((size_t) CodexTable::kRow), B (A.size()); int have = -1;
+                for (int f = 0; f < F; ++f) { std::fill (A.begin(), A.end(), 0.0f); std::fill (B.begin(), B.end(), 0.0f); osc::toPartials<1024> (m.data() + (size_t) f * 2048, 2048, A.data(), B.data(), CodexTable::kPartials); t->put (f, A.data(), B.data()); if (have < 0 && t->gain[(size_t) f] > 0) have = f; }
+                if (have >= 0) { t->fillGaps (have); return std::static_pointer_cast<const void> (std::shared_ptr<const CodexTable> (t)); }
+            }
+        }
         // period at a place, by the average difference (YIN); 0 when there is no clear pitch
         const int lagLo = std::max (8, (int) (r.sr / 1500)), lagHi = std::min (len / 3, (int) (r.sr / 40));
         auto period = [&] (int c, double hint) -> double
@@ -502,7 +522,7 @@ namespace cnc
             t->put (f, A.data(), B.data()); if (have < 0) have = f;
         }
         if (have < 0) return {};
-        for (int f = 0, l = have; f < F; ++f) { if (t->gain[(size_t) f] > 0) { l = f; continue; } std::copy_n (t->a.begin() + l * CodexTable::kRow, (int) CodexTable::kRow, t->a.begin() + f * CodexTable::kRow); std::copy_n (t->b.begin() + l * CodexTable::kRow, (int) CodexTable::kRow, t->b.begin() + f * CodexTable::kRow); t->gain[(size_t) f] = t->gain[(size_t) l]; }   // silent places repeat the frame before
+        t->fillGaps (have);
         return std::static_pointer_cast<const void> (std::shared_ptr<const CodexTable> (t));
     }
 }
