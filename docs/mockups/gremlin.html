@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gremlin layout mockup</title>
+<!-- Layout mockup only: no audio. Colours are the Grimoire values of
+     docs/design-system/tokens.json; the dials follow grimoire::sigilKnob. -->
+<style>
+@font-face { font-family: 'Fell SC'; src: url('../../Common/Fonts/IMFellEnglishSC.ttf'); }
+@font-face { font-family: 'Fell It'; src: url('../../Common/Fonts/IMFellEnglishItalic.ttf'); }
+@font-face { font-family: 'Spectral'; src: url('../../Common/Fonts/SpectralRegular.ttf'); }
+@font-face { font-family: 'Cinzel'; src: url('../../Common/Fonts/CinzelBold.ttf'); }
+:root {
+  --bg:#120d0f; --bg-raised:#1a1316; --bg-glow:#2b1915; --line:#3a2a26; --line-soft:#2a1f1d;
+  --fg:#e8dfcd; --muted:#a8977c; --accent:#d9622e; --accent-hi:#f08a52; --accent-2:#c9a46a; --ink:#1a0e08;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+html, body { background:#0b0809; }
+body { font-family:'Spectral', serif; color:var(--fg); -webkit-user-select:none; user-select:none; }
+#fit { margin:0 auto; overflow:hidden; }
+#win { width:760px; height:900px; transform-origin:0 0; position:relative; border:1px solid var(--line);
+  border-radius:2px; background:linear-gradient(var(--bg-glow), var(--bg) 46%); }
+button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+button:focus-visible, [tabindex]:focus-visible { outline:1px solid var(--accent-hi); outline-offset:2px; }
+.abs { position:absolute; }
+.sc { font-family:'Fell SC', serif; letter-spacing:.04em; }
+
+header { height:80px; border-bottom:1px solid var(--line); position:relative; }
+.brand { left:24px; top:26px; font-family:'Cinzel', serif; font-size:21px; letter-spacing:.08em; }
+.mix { left:156px; top:18px; display:flex; align-items:baseline; gap:8px; cursor:ns-resize; touch-action:none; }
+.mix small { color:var(--muted); font-size:15px; } .mix b { font:400 32px 'Fell SC', serif; min-width:56px; }
+.preset { left:268px; top:24px; width:262px; height:32px; display:flex; align-items:center;
+  border:1px solid var(--accent); border-radius:2px; background:var(--bg-raised); }
+.preset svg { margin-left:8px; } .preset .name { flex:1; padding-left:8px; font-size:17px; white-space:nowrap; }
+.preset button { width:28px; height:30px; color:var(--accent); font-size:18px; }
+.preset button:hover { color:var(--accent-hi); }
+.bypass { left:596px; top:24px; width:96px; height:32px; border:1px solid var(--accent); border-radius:2px; font-size:16px; }
+.bypass[aria-pressed=true] { background:var(--accent); color:var(--ink); }
+.help { left:704px; top:24px; width:32px; height:32px; border:1px solid var(--line); border-radius:2px; color:var(--muted); font-size:17px; }
+
+.screen { left:32px; top:104px; width:696px; height:258px; background:#0b0709; border:1px solid var(--line); border-radius:2px;
+  box-shadow:inset 0 0 0 4px var(--bg-raised), inset 0 0 0 5px var(--line-soft); }
+.screen canvas { display:block; }
+
+nav { left:0; top:382px; width:100%; display:flex; justify-content:center; gap:72px; }
+nav button { font-size:19px; color:var(--muted); height:34px; position:relative; letter-spacing:.12em; }
+nav button:hover { color:var(--fg); }
+nav button[aria-selected=true] { color:var(--accent); }
+nav button[aria-selected=true]::after { content:''; position:absolute; bottom:0; left:50%; width:28px; height:2px; margin-left:-14px; background:var(--accent); }
+
+.page { left:32px; top:432px; width:696px; height:310px; }
+.page[hidden] { display:none; }
+.pads { display:flex; justify-content:space-between; }
+.pad { width:80px; display:flex; flex-direction:column; align-items:center; gap:12px; }
+.pad span { width:80px; height:80px; display:flex; align-items:center; justify-content:center; border:1px solid var(--line);
+  border-radius:2px; background:var(--bg-raised); font:400 14px 'Fell SC', serif; letter-spacing:0; position:relative; }
+.pad span::before { content:''; position:absolute; inset:4px; border:1px solid var(--line-soft); }
+.pad:hover span { border-color:var(--accent-hi); }
+.pad i { width:10px; height:10px; border:1px solid var(--muted); transform:rotate(45deg); }
+.pad[aria-pressed=true] span { background:var(--fg); border-color:var(--fg); color:var(--ink); }
+.pad[aria-pressed=true] span::before { border-color:rgba(26,14,8,.35); }
+.pad[aria-pressed=true] i { background:var(--accent); border-color:var(--accent); box-shadow:0 0 8px var(--accent); }
+
+.dials { position:absolute; top:168px; left:0; width:100%; display:flex; justify-content:space-between; align-items:flex-start; }
+.dial { width:74px; text-align:center; cursor:ns-resize; touch-action:none; }
+.dial canvas { display:block; margin:0 auto; }
+.dial label { display:block; font:400 16px 'Fell SC', serif; color:var(--muted); margin-top:4px; cursor:inherit; }
+.dial.big { width:118px; }
+.dial.big b { display:block; font:400 76px/78px 'Fell SC', serif; }
+.dial.big:hover b { color:var(--accent-hi); }
+.page.center .dials { justify-content:center; gap:44px; top:52px; }
+.hint { position:absolute; width:100%; top:240px; text-align:center; font:16px 'Fell It', serif; color:var(--muted); }
+
+.patterns { left:32px; top:772px; width:696px; display:flex; justify-content:space-between; }
+.patterns button { width:34px; display:flex; flex-direction:column; align-items:center; gap:10px; font-size:14px; color:var(--muted); }
+.patterns i { width:11px; height:11px; border:1px solid var(--muted); transform:rotate(45deg); margin-top:3px; }
+.patterns [aria-pressed=true] { color:var(--fg); } .patterns [aria-pressed=true] i { background:var(--fg); border-color:var(--fg); }
+.chain { left:32px; top:832px; width:696px; display:flex; align-items:center; gap:10px; }
+.chain > small { font:400 17px 'Fell SC', serif; color:var(--muted); margin-right:12px; }
+.link { width:30px; height:30px; border:1px solid var(--line); border-radius:2px; font-size:14px; color:var(--muted); }
+.link.on { border-color:var(--accent); color:var(--fg); }
+.arrow { color:var(--muted); opacity:.5; }
+.add { margin-left:auto; width:30px; height:30px; font-size:22px; color:var(--accent); }
+.credit { left:0; bottom:8px; width:100%; text-align:center; font-size:12px; color:var(--muted); opacity:.75; }
+</style>
+</head>
+<body>
+<div id="fit">
+<div id="win">
+  <header>
+    <div class="abs brand">GREMLIN</div>
+    <div class="abs mix" id="mix" tabindex="0" role="slider" aria-label="Mix"><small class="sc">Mix</small><b>100</b></div>
+    <div class="abs preset">
+      <svg id="sigil" width="20" height="20" viewBox="-10 -10 20 20"></svg>
+      <span class="name sc" id="presetName"></span>
+      <button id="prev" aria-label="Previous preset">‹</button><button id="next" aria-label="Next preset">›</button>
+    </div>
+    <button class="abs bypass sc" id="bypass" aria-pressed="false">Bypass</button>
+    <button class="abs help sc" aria-label="Help">?</button>
+  </header>
+
+  <div class="abs screen"><canvas id="scope"></canvas></div>
+
+  <nav class="abs sc" role="tablist">
+    <button role="tab" aria-selected="true" data-page="fire">FIRE</button>
+    <button role="tab" aria-selected="false" data-page="fx">FX</button>
+    <button role="tab" aria-selected="false" data-page="motion">MOTION</button>
+  </nav>
+
+  <section class="abs page" id="fire">
+    <div class="pads" id="pads"></div>
+    <div class="dials" id="fireDials"></div>
+  </section>
+  <section class="abs page center" id="fx" hidden>
+    <div class="dials" id="fxDials"></div>
+    <div class="hint">Placeholder page: the source picture shows only Fire.</div>
+  </section>
+  <section class="abs page center" id="motion" hidden>
+    <div class="dials" id="motionDials"></div>
+    <div class="hint">Placeholder page: the source picture shows only Fire.</div>
+  </section>
+
+  <div class="abs patterns" id="patterns"></div>
+  <div class="abs chain" id="chain"></div>
+  <div class="abs credit">Made by Audio Summoner, with the help of AI</div>
+</div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const C = { fg:'#e8dfcd', muted:'#a8977c', accent:'#d9622e', hi:'#f08a52', gold:'#c9a46a', line:'#3a2a26', raised:'#1a1316' };
+const DPR = Math.max(2, window.devicePixelRatio || 1);
+function canvas(el, w, h) {
+  el.width = w * DPR; el.height = h * DPR; el.style.width = w + 'px'; el.style.height = h + 'px';
+  const g = el.getContext('2d'); g.scale(DPR, DPR); return g;
+}
+
+/* ---------- state ---------- */
+const FX = [['REPEAT','Repeat',1],['REVERSE','Reverse',0],['TAPE','Tape Stop',1],['GATE','Gate',0],
+            ['PITCH','Pitch',0],['CRUSH','Crush',1],['FREEZE','Freeze',1],['SCATTER','Scatter',0]];
+const on = FX.map(f => !!f[2]);
+const PRESETS = ['Breach the Gate','Cursed Reel','Goblin Stutter','The Long Fall'];
+let preset = 0, fired = 2, pattern = 0, chain = [0,1,2,3], step = 0;
+
+/* ---------- dials ---------- */
+function drawDial(el, p, hot) {
+  const g = canvas(el, 68, 68), c = 34, r = 24, a0 = Math.PI * .7, a1 = Math.PI * 2.3, a = a0 + p * (a1 - a0);
+  g.lineCap = 'round';
+  g.strokeStyle = 'rgba(232,223,205,.22)'; g.lineWidth = 1;
+  for (let i = 0; i < 24; i++) {
+    const t = i / 24 * Math.PI * 2, r1 = r + (i % 2 ? 4.5 : 6.5);
+    g.beginPath(); g.moveTo(c + (r+3) * Math.sin(t), c - (r+3) * Math.cos(t));
+    g.lineTo(c + r1 * Math.sin(t), c - r1 * Math.cos(t)); g.stroke();
+  }
+  g.lineWidth = 2; g.strokeStyle = C.line; g.beginPath(); g.arc(c, c, r, a0, a1); g.stroke();
+  if (p > .001) { g.strokeStyle = hot ? C.hi : C.accent; g.beginPath(); g.arc(c, c, r, a0, a); g.stroke(); }
+  g.fillStyle = C.raised; g.beginPath(); g.arc(c, c, r - 5, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(232,223,205,.18)'; g.lineWidth = 1; g.stroke();
+  g.strokeStyle = hot ? C.hi : C.fg; g.lineWidth = 1.8; g.beginPath();
+  g.moveTo(c + 11 * Math.cos(a), c + 11 * Math.sin(a)); g.lineTo(c + 17.5 * Math.cos(a), c + 17.5 * Math.sin(a)); g.stroke();
+  return g;
+}
+
+/* Vertical drag, wheel and arrow keys on any element; double click resets. */
+function draggable(el, get, set) {
+  const def = get(); let y = null, start = 0;
+  el.addEventListener('pointerdown', e => { y = e.clientY; start = get(); el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', e => { if (y !== null) set(start + (y - e.clientY) / 160); });
+  el.addEventListener('pointerup', () => y = null);
+  el.addEventListener('wheel', e => { e.preventDefault(); set(get() - Math.sign(e.deltaY) * .03); }, { passive:false });
+  el.addEventListener('dblclick', () => set(def));
+  el.addEventListener('keydown', e => {
+    const d = { ArrowUp:.02, ArrowRight:.02, ArrowDown:-.02, ArrowLeft:-.02 }[e.key];
+    if (d) { e.preventDefault(); set(get() + d); }
+  });
+}
+
+const clamp = v => Math.min(1, Math.max(0, v));
+function addDial(parent, name, value, fmt, big) {
+  const el = document.createElement('div');
+  el.className = 'dial' + (big ? ' big' : ''); el.tabIndex = 0;
+  el.setAttribute('role', 'slider'); el.setAttribute('aria-label', name);
+  el.innerHTML = (big ? '<b></b>' : '<canvas></canvas>') + `<label>${name}</label>`;
+  parent.appendChild(el);
+  let v = value, hot = false;
+  const paint = () => {
+    el.setAttribute('aria-valuetext', fmt(v));
+    if (big) { el.querySelector('b').textContent = fmt(v); return; }
+    const g = drawDial(el.querySelector('canvas'), v, hot);
+    g.fillStyle = C.fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = "15px 'Spectral'"; g.fillText(fmt(v), 34, 35);
+  };
+  el.onpointerenter = () => { hot = true; paint(); };
+  el.onpointerleave = () => { hot = false; paint(); };
+  draggable(el, () => v, n => { v = clamp(n); paint(); });
+  document.fonts.ready.then(paint);
+  return { get value() { return v; } };
+}
+
+const pick = list => v => list[Math.round(v * (list.length - 1))];
+const pct = v => String(Math.round(v * 100));
+const chance = addDial($('#fireDials'), 'Chance', .64, pct, true);
+addDial($('#fireDials'), 'Time', .5, pick(['×¼','×½','×1','×2','×4']));
+addDial($('#fireDials'), 'Hold', 0, v => String(1 + Math.round(v * 15)));
+addDial($('#fireDials'), 'Loop', 7/15, v => String(1 + Math.round(v * 15)));
+['Decay','Drop','Streak','Stereo'].forEach(n => addDial($('#fireDials'), n, 0, pct));
+[['Repeats',.4],['Pitch',.5],['Crush',.3],['Gate',.6]].forEach(d => addDial($('#fxDials'), d[0], d[1], pct));
+[['Swing',0],['Drift',.25],['Spread',.5],['Smooth',.2]].forEach(d => addDial($('#motionDials'), d[0], d[1], pct));
+
+/* ---------- mix ---------- */
+let mix = 1;
+draggable($('#mix'), () => mix, v => { mix = clamp(v); $('#mix b').textContent = pct(mix); });
+
+/* ---------- pads ---------- */
+FX.forEach((f, i) => {
+  const b = document.createElement('button');
+  b.className = 'pad'; b.setAttribute('aria-pressed', on[i]); b.setAttribute('aria-label', f[1]);
+  b.innerHTML = `<span>${f[0]}</span><i></i>`;
+  b.onclick = () => { on[i] = !on[i]; b.setAttribute('aria-pressed', on[i]); };
+  $('#pads').appendChild(b);
+});
+
+/* ---------- tabs, preset, bypass ---------- */
+document.querySelectorAll('[role=tab]').forEach(t => t.onclick = () => {
+  document.querySelectorAll('[role=tab]').forEach(o => {
+    o.setAttribute('aria-selected', o === t); document.getElementById(o.dataset.page).hidden = o !== t;
+  });
+});
+function showPreset() {
+  const name = PRESETS[preset]; $('#presetName').textContent = name;
+  let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const pt = i => { const a = i / 7 * Math.PI * 2; return [8 * Math.sin(a), -8 * Math.cos(a)]; };
+  let d = `<circle r="8.5" fill="none" stroke="${C.accent}"/><circle r="1.5" fill="${C.accent}"/>`;
+  for (let i = 0; i < 7; i++) if (h >> i & 1) {
+    const [x1,y1] = pt(i), [x2,y2] = pt((i + 3) % 7);
+    d += `<path d="M${x1} ${y1}L${x2} ${y2}M0 0L${x1} ${y1}" stroke="${C.accent}" stroke-width=".8"/>`;
+  }
+  $('#sigil').innerHTML = d;
+}
+$('#prev').onclick = () => { preset = (preset + PRESETS.length - 1) % PRESETS.length; showPreset(); };
+$('#next').onclick = () => { preset = (preset + 1) % PRESETS.length; showPreset(); };
+$('#bypass').onclick = e => {
+  const b = e.currentTarget, v = b.getAttribute('aria-pressed') !== 'true';
+  b.setAttribute('aria-pressed', v); b.textContent = v ? 'Bypassed' : 'Bypass';
+};
+showPreset();
+
+/* ---------- patterns and chain ---------- */
+function showPatterns() {
+  $('#patterns').innerHTML = '';
+  for (let i = 0; i < 12; i++) {
+    const b = document.createElement('button');
+    b.setAttribute('aria-pressed', i === pattern); b.setAttribute('aria-label', 'Pattern ' + (i + 1));
+    b.innerHTML = `<i></i>${i + 1}`; b.onclick = () => { pattern = i; showPatterns(); };
+    $('#patterns').appendChild(b);
+  }
+}
+function showChain() {
+  const el = $('#chain'); el.innerHTML = '<small>Chain</small>';
+  chain.forEach((p, i) => {
+    if (i) el.insertAdjacentHTML('beforeend', '<span class="arrow">›</span>');
+    const b = document.createElement('button');
+    b.className = 'link' + (i === step ? ' on' : ''); b.textContent = p + 1;
+    b.title = 'Click to remove';
+    b.onclick = () => { if (chain.length > 1) { chain.splice(i, 1); step = 0; showChain(); } };
+    el.appendChild(b);
+  });
+  const add = document.createElement('button');
+  add.className = 'add'; add.textContent = '+'; add.setAttribute('aria-label', 'Add pattern to chain');
+  add.onclick = () => { if (chain.length < 12) { chain.push(pattern); showChain(); } };
+  el.appendChild(add);
+}
+showPatterns(); showChain();
+
+/* ---------- screen ---------- */
+const sg = canvas($('#scope'), 694, 256);
+const H = [104,68,92,110,100,66,90,74,98,80,80,88,78,92,64,92];
+function scope(pos, firing) {
+  const g = sg, slice = Math.floor(pos * 16), bypassed = $('#bypass').getAttribute('aria-pressed') === 'true';
+  g.clearRect(0, 0, 694, 256);
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  const active = firing && !bypassed;
+  [['FX', active ? FX[fired][1] : 'none', C.fg], ['Grid','1/16',C.fg], ['Seed','Free',C.fg],
+   ['Status', bypassed ? 'Bypassed' : active ? 'Firing' : 'Waiting', active ? C.accent : C.muted]].forEach((r, i) => {
+    g.font = "16px 'Fell SC'"; g.fillStyle = C.muted; g.fillText(r[0], 22, 42 + i * 30);
+    g.font = "15px 'Spectral'"; g.fillStyle = r[2]; g.fillText(r[1], 82, 42 + i * 30);
+  });
+  g.font = "14px 'Fell It'"; g.fillStyle = C.muted; g.fillText(`Slice ${slice + 1} of 16`, 22, 228);
+  const x0 = 228, w = 22.5, base = 216;
+  g.fillStyle = C.line; g.fillRect(x0 - 8, base + 1, 16 * w + 12, 1);
+  H.forEach((h, i) => {
+    g.fillStyle = i === slice && active ? C.accent : C.fg;
+    g.globalAlpha = i === slice ? 1 : .8;
+    const x = x0 + i * w;
+    if (i === slice && active && fired === 2) {   // tape stop: the slice sags away
+      g.beginPath(); g.moveTo(x, base - h); g.lineTo(x + 16, base); g.lineTo(x, base); g.fill();
+    } else g.fillRect(x, base - h, 16, h);
+  });
+  g.globalAlpha = 1;
+  const px = x0 + pos * 16 * w;
+  g.fillStyle = C.accent; g.fillRect(px, 34, 2, base - 28);
+  g.beginPath(); g.moveTo(px - 4, 34); g.lineTo(px + 6, 34); g.lineTo(px + 1, 41); g.fill();
+  const lit = bypassed ? 0 : Math.round(chance.value * 7);
+  for (let c = 0; c < 3; c++) for (let r = 0; r < 7; r++) {
+    g.fillStyle = 7 - r <= lit ? (r < 3 ? C.gold : C.accent) : C.line;
+    const x = 634 + c * 18, y = 36 + r * 14;
+    g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x + 4, y); g.lineTo(x, y + 4); g.lineTo(x - 4, y); g.fill();
+  }
+}
+
+/* The playhead runs one bar at 120 BPM; a slice may fire by Chance.
+   ?still freezes the frame for screenshots. */
+const still = location.search.includes('still');
+let last = -1, firing = true, t0 = performance.now();
+function frame(now) {
+  const t = (now - t0) / 2000, pos = t % 1, s = Math.floor(t * 16);
+  if (s !== last) {
+    last = s;
+    const live = on.map((v, i) => v ? i : -1).filter(i => i >= 0);
+    firing = live.length > 0 && Math.random() < chance.value;
+    if (firing) fired = live[Math.floor(Math.random() * live.length)];
+    const k = Math.floor(t) % chain.length;
+    if (k !== step) { step = k; showChain(); }
+  }
+  scope(pos, firing); requestAnimationFrame(frame);
+}
+Promise.all(["16px 'Fell SC'", "14px 'Fell It'", "15px 'Spectral'"].map(f => document.fonts.load(f))).then(() =>
+  still ? scope(3.55 / 16, true) : requestAnimationFrame(frame));
+
+/* scale the fixed 760 x 900 window to the viewport */
+function fit() {
+  const s = Math.min(1, innerWidth / 760);
+  $('#win').style.transform = `scale(${s})`;
+  $('#fit').style.width = 760 * s + 'px'; $('#fit').style.height = 900 * s + 'px';
+}
+addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>
