@@ -302,7 +302,26 @@ namespace cnc::ui
     };
     juce::StringArray list (const char* const* n, int count); template <int N> juce::StringArray list (const char* const (&n)[N]) { return list (n, N); }
 
-    inline constexpr int kCryptW = 560, kCryptH = 500;      // the Crypt pop-up: a small window, about a third of the whole
+    inline constexpr int kPopW = 560;                        // Ties, Crypt, Forces and Rites are small windows, about a third of the whole
+    inline int popH (int page) { return page == 4 ? 560 : page == 2 ? 500 : 520; }
+    struct PopFrame : Ctl      // the thin frame inside a small window; rule: an upright line that many from the left
+    {
+        PopFrame (Host& x, float r = 0) : Ctl (x), rule (r) { setInterceptsMouseClicks (false, false); } float rule;
+        void paint (G& g) override { const auto r = getLocalBounds().toFloat().reduced (0.5f); g.setColour (col (T().line2)); g.drawRect (r, 1.0f); if (rule > 0) { g.setColour (col (T().line)); g.fillRect (R (rule, 8, 1, r.getHeight() - 16)); } }
+    };
+    struct PopTab : Ctl        // a small window's tabs: spaced words, the open one underlined
+    {
+        PopTab (Host& x, const Str& n, std::function<bool()> o, std::function<void()> f) : Ctl (x), name (n), open (std::move (o)), go (std::move (f)) { setWantsKeyboardFocus (true); setTitle (n); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+        Str name; std::function<bool()> open; std::function<void()> go;
+        void paint (G& g) override { const auto r = getLocalBounds().toFloat(); const bool o = open(); text (g, name, r.withTrimmedBottom (5), fell (15).withExtraKerningFactor (0.08f), col (o ? T().accent : hot ? T().text : T().muted), Just::centred); if (o) { g.setColour (col (T().accent)); g.fillRect (R (r.getCentreX() - 14, r.getBottom() - 4, 28, 2.0f)); } if (key && hasKeyboardFocus (false)) ring (g, r); }
+        void mouseUp (const juce::MouseEvent& e) override { if (getLocalBounds().contains (e.getPosition())) go(); }
+        bool keyPressed (const juce::KeyPress& k) override { if (! k.isKeyCode (juce::KeyPress::returnKey)) return false; go(); return true; }
+    };
+    void popTabs (Panel&, float y, const juce::StringArray& names, int& cur);                // centred; choosing one rebuilds the window
+    void popStrip (Panel&, float y);                                                         // the modulators, three short rows, to drag onto a dial
+    Panel& popPart (Panel&, R, std::function<void (Panel&)>, float scale = 1);               // a bare panel inside another: R is its own size at x, y
+    void cryptShow (int fx);                                                                 // the effect Crypt opens on
+
     struct Page : juce::Component                                                            // one of the seven
     {
         explicit Page (Host& x) : h (x) {} Host& h; std::vector<std::unique_ptr<Ctl>> parts; std::function<void (G&)> back;
@@ -325,7 +344,7 @@ namespace cnc::ui
     struct TieCircle : Ctl                                                                  // spirits on a ring, ties between them; drag one spirit onto another to tie
     {
         TieCircle (Host&, bool big); bool big, amount = false, onlySel = false; int from = -1, hoverTie = -1, barTie = -1; float bar0 = 0; P2 at; int next = tExcite;
-        P2 spot (int l) const; float ringR() const { return big ? 197.0f : juce::jmin ((float) getWidth() * 0.5f - 34, (centre().y - (float) kHead) - 34); } P2 centre() const { return { (float) getWidth() * 0.5f, big ? (float) getHeight() * 0.5f : ((float) getHeight() + (float) kHead) * 0.5f }; } float node() const { return big ? 21.0f : 14.0f; } juce::Path line (int t, float part = 1) const; int tieAt (P2) const; int spiritAt (P2) const;
+        P2 spot (int l) const; float ringR() const { return big ? juce::jmin (197.0f, (float) getHeight() * 0.5f - 68) : juce::jmin ((float) getWidth() * 0.5f - 34, (centre().y - (float) kHead) - 34); } P2 centre() const { return { (float) getWidth() * 0.5f, big ? (float) getHeight() * 0.5f : ((float) getHeight() + (float) kHead) * 0.5f }; } float node() const { return big ? 21.0f : 14.0f; } juce::Path line (int t, float part = 1) const; int tieAt (P2) const; int spiritAt (P2) const;
         struct Bend { P2 a, c, b; P2 at (float u) const { const float v = 1 - u; return a * (v * v) + c * (2 * u * v) + b * (u * u); } }; Bend bend (int t) const; bool shown (int t) const;
         mutable std::array<P2, kTies> tag {}; mutable std::array<R, kTies> chip {}; void place() const; float disc() const { return big ? 12.0f : 8.5f; }   // the kind on a disc; the amount on a chip beside it
         int dropAt (P2 q) const override { const int t = tieAt (q); return t < 0 ? -1 : tieP (t, yAmount); }

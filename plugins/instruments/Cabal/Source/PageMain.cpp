@@ -423,8 +423,7 @@ namespace cnc::ui
             void paint (G& g) override
             {
                 const auto r = getLocalBounds().toFloat().reduced (1); const Col k = tinted (kCardTint[tint]);
-                g.setColour (col (T().panel).interpolatedWith (k, 0.04f)); g.fillRoundedRectangle (r, 11); g.setColour (k.withAlpha (0.85f)); g.drawRoundedRectangle (r, 11, 1.3f); const R in = r.reduced (5);
-                for (int c = 0; c < 4; ++c) { const float x = c & 1 ? in.getRight() : in.getX(), y = c & 2 ? in.getBottom() : in.getY(), sx = c & 1 ? -1.0f : 1.0f, sy = c & 2 ? -1.0f : 1.0f; g.fillRect (R (juce::jmin (x, x + 9 * sx), y - 0.6f, 9, 1.3f)); g.fillRect (R (x - 0.6f, juce::jmin (y, y + 9 * sy), 1.3f, 9)); }
+                g.setColour (col (T().panel).darker (0.04f)); g.fillRoundedRectangle (r, 14); g.setColour (k.withAlpha (0.85f)); g.drawRoundedRectangle (r, 14, 1.3f);
                 if (name.isNotEmpty()) { g.setColour (col (T().line2)); for (int i = 0; i < 2; ++i) for (int k = 0; k < 6; ++k) g.fillEllipse (r.getCentreX() - 15 + (float) k * 6, 6 + (float) i * 5, 1.8f, 1.8f); text (g, name, R (16, 9, 200, 24), fell (19), col (T().text)); g.setColour (col (T().line2, 0.7f)); g.fillRect (R (14, 38, r.getWidth() - 26, 1)); }
             }
         };
@@ -927,8 +926,7 @@ namespace cnc::ui
                 toggle (R (x + 412, y + 10, 60, 22), "On", [H] { H->edit ([] (State& s) { s.fxBypass = ! s.fxBypass; }); H->remake(); }, [H] { return ! H->st().fxBypass; }, "The whole effect chain in or out.");
                 button (R (x + 498, y + 10, 96, 22), "All of it: Crypt >", [H]
                 {
-                    const int f = juce::jmax (0, H->focusFx); H->goTo (2); juce::Component::SafePointer<juce::Component> root (H->root);
-                    juce::MessageManager::callAsync ([root, f] { if (auto* w = dynamic_cast<Window*> (root.getComponent())) { int k = 0; for (auto& c : w->page[2]->parts) if (auto* q = dynamic_cast<Panel*> (c.get())) { if (k == (f < 6 ? 1 : 2)) q->open (f < 6 ? f : f - 6); ++k; } } });
+                    cryptShow (juce::jmax (0, H->focusFx)); H->goTo (2); H->remake();
                 }, "Every control of each effect, and its graphs.");
                 static const int order[10] = { xDrive, xTransient, xComp, xDelay, xAfter, xChorus, xEq, xTape, xGrain, xReverb };
                 // only the effects in the chain, and the one opened from elsewhere; "Add" brings in any other

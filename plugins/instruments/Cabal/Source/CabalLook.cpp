@@ -696,7 +696,7 @@ namespace cnc::ui
             const Col k = ! frame.isTransparent() ? frame : marks && ! tabs.empty() ? tabs[(size_t) juce::jlimit (0, (int) tabs.size() - 1, cur)].colour : juce::Colours::transparentBlack;
             if (! k.isTransparent())
             {
-                const auto r = getLocalBounds().toFloat(); const R in = r.reduced (5.5f); if (! frame.isTransparent()) { g.setColour (k.withAlpha (0.8f)); g.drawRoundedRectangle (r.reduced (0.8f), 3, 1.3f); }
+                const auto r = getLocalBounds().toFloat(); const R in = r.reduced (5.5f); if (! frame.isTransparent()) { g.setColour (k.withAlpha (0.8f)); g.drawRoundedRectangle (r.reduced (0.8f), 14, 1.3f); }
                 if (frame.isTransparent()) { g.setColour (k.withAlpha (0.9f)); g.fillRect (R (in.getX(), r.getY(), 28, 2)); }      // a marked panel: one short rule in its colour
             }
         }
@@ -711,7 +711,7 @@ namespace cnc::ui
     void Panel::parentHierarchyChanged() { setOpaque (! bare && dynamic_cast<Page*> (getParentComponent()) != nullptr); }
     void Panel::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); auto all = [&] (G& q) { if (! bare) face (q, r, Face::plate, 8, col (T().panel)); if (tabs.size() > 1) { q.setColour (col (T().panelLine, 0.9f)); q.fillRect (R (tray().getX(), tray().getBottom() - 1, tray().getWidth(), 1)); } }; if (! isOpaque()) { all (g); return; }
+        const auto r = getLocalBounds().toFloat(); auto all = [&] (G& q) { if (! frame.isTransparent()) { q.setColour (col (T().panel).darker (0.04f)); q.fillRoundedRectangle (r.reduced (0.8f), 14); } else if (! bare) face (q, r, Face::plate, 8, col (T().panel)); if (tabs.size() > 1) { q.setColour (col (T().panelLine, 0.9f)); q.fillRect (R (tray().getX(), tray().getBottom() - 1, tray().getWidth(), 1)); } }; if (! isOpaque()) { all (g); return; }
         const float z = pixels (g); const auto t = tray(); const auto at = (h.root != nullptr ? h.root->getLocalPoint (this, P2()) : P2()) * z; const P2 in (at.x - std::floor (at.x + 0.001f), at.y - std::floor (at.y + 0.001f)); const std::uint64_t k = stir (stir (stir (stir (stir (stir (stir (T().panel, z), t.getWidth()), t.getX()), r.getWidth()), r.getHeight()), in.x), in.y) + (tabs.size() > 1 ? 1 : 0);      // on a page: one picture of the panel and what is behind its corners, made when it changes
         if (ground.isNull() || k != groundKey) { groundKey = k; ground = juce::Image (juce::Image::RGB, juce::jmax (1, (int) std::ceil (r.getWidth() * z + in.x - 0.001f)), juce::jmax (1, (int) std::ceil (r.getHeight() * z + in.y - 0.001f)), false); G q (ground); q.addTransform (juce::AffineTransform::scale (z).translated (in.x, in.y)); q.fillAll (col (T().bg)); face (q, r, Face::plate, 8, col (T().panel), {}, 1); all (q); }
         g.setOpacity (1); g.drawImageTransformed (ground, juce::AffineTransform::translation (-in.x, -in.y).scaled (1 / z));      // set on whole pixels

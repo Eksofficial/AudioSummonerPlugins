@@ -185,18 +185,23 @@ namespace cnc::ui
     // ---- the pop-up, laid out as the family's pop-ups are: one large display, two tabs, one row of pads, one row of dials
     static int cryptFx = xReverb; static bool cryptRouting = false;
 
-    struct CryptFrame : Ctl      // the frame round the display
+    void popTabs (Panel& p, float y, const juce::StringArray& names, int& cur)
     {
-        using Ctl::Ctl;
-        void paint (G& g) override { const auto r = getLocalBounds().toFloat().reduced (0.5f); g.setColour (col (T().line2)); g.drawRect (r, 1.0f); g.setColour (col (T().line)); g.fillRect (R (151, 8, 1, r.getHeight() - 16)); }
-    };
-    struct CryptTab : Ctl
+        const auto f = fell (15).withExtraKerningFactor (0.08f); std::vector<float> w; float all = 0; for (const auto& n : names) { w.push_back (wide (n, f) + 20); all += w.back(); }
+        float x = ((float) p.getWidth() - all) * 0.5f; for (int i = 0; i < names.size(); ++i) { int* at = &cur; Host& h = p.h; p.add<PopTab> (R (x, y, w[(size_t) i], 27), names[i], [at, i] { return *at == i; }, [at, i, &h] { *at = i; h.remake(); }); x += w[(size_t) i]; }
+    }
+    void popStrip (Panel& p, float y)
     {
-        CryptTab (Host& x, const Str& n, bool r) : Ctl (x), name (n), routing (r) { setWantsKeyboardFocus (true); setTitle (n); } Str name; bool routing;
-        void paint (G& g) override { const auto r = getLocalBounds().toFloat(); const bool o = cryptRouting == routing; text (g, name, r.withTrimmedBottom (5), fell (16).withExtraKerningFactor (0.1f), col (o ? T().accent : hot ? T().text : T().muted), Just::centred); if (o) { g.setColour (col (T().accent)); g.fillRect (R (r.getCentreX() - 14, r.getBottom() - 4, 28, 2.0f)); } if (key && hasKeyboardFocus (false)) ring (g, r); }
-        void mouseUp (const juce::MouseEvent& e) override { if (getLocalBounds().contains (e.getPosition())) { cryptRouting = routing; h.remake(); } }
-        bool keyPressed (const juce::KeyPress& k) override { if (! k.isKeyCode (juce::KeyPress::returnKey)) return false; cryptRouting = routing; h.remake(); return true; }
-    };
+        const auto all = stripSources(); const size_t per = (all.size() + 2) / 3; const float one = 550.0f / (float) per;
+        for (size_t i = 0; i < all.size(); ++i) { auto c = sourceCell (p.h, all[i]); c->setBounds (R (5 + one * (float) (i % per), y + 20.0f * (float) (i / per), one - 2, 18).toNearestInt()); p.addAndMakeVisible (*c); p.kids.push_back (std::move (c)); }
+    }
+    Panel& popPart (Panel& p, R r, std::function<void (Panel&)> make, float scale)
+    {
+        auto& q = p.add<Panel> (R (0, 0, r.getWidth(), r.getHeight()), std::vector<Panel::Tab> { { "", col (T().accent) } }, [make] (Panel& z, int) { make (z); });
+        q.bare = true; q.setTransform (juce::AffineTransform::scale (scale).translated (r.getX(), r.getY())); q.make(); return q;
+    }
+    void cryptShow (int fx) { cryptFx = fx; cryptRouting = false; }
+
     struct FxPads : Ctl      // the effects in their order, two rows: click to open one, its lamp switches it, S hears it alone, drag to reorder
     {
         FxPads (Host& x) : Ctl (x) { tip = "Click a pad to open the effect, its lamp switches it on, drag it to change the order."; setTitle ("Effects"); } int grab = -1; bool moved = false; P2 at; double sig = -1;
@@ -232,7 +237,7 @@ namespace cnc::ui
     static void cryptView (Panel& p)
     {
         Host& h = p.h; const int f = cryptFx; const float tall = f == xEq ? 132.0f : 176.0f;
-        p.add<CryptFrame> (R (2, 2, 556, 186)).setInterceptsMouseClicks (false, false);
+        p.add<PopFrame> (R (2, 2, 556, 186), 151.0f);
         const size_t from = p.kids.size(); effect (p, f);
         // what the effect built, re-seated: names and switches in the left column, its picture beside them, its dials in one row, the rest under them
         std::vector<Knob*> dials; int row = 0;
@@ -240,7 +245,7 @@ namespace cnc::ui
         {
             Ctl* c = p.kids[i].get(); const auto b = c->getBounds().toFloat();
             const auto onDisplay = [&] (float h_) { return R (156 + (b.getX() - 8) * 398 / 613, 8 + (b.getY() - 62) * tall / 282, b.getWidth() * 398 / 613, h_).toNearestInt(); };
-            if (dynamic_cast<Display*> (c) != nullptr || dynamic_cast<BigToy*> (c) != nullptr) { c->setBounds (onDisplay (b.getHeight() * tall / 282).getIntersection (juce::Rectangle<int> (0, 8, kCryptW, (int) tall))); continue; }
+            if (dynamic_cast<Display*> (c) != nullptr || dynamic_cast<BigToy*> (c) != nullptr) { c->setBounds (onDisplay (b.getHeight() * tall / 282).getIntersection (juce::Rectangle<int> (0, 8, kPopW, (int) tall))); continue; }
             if (auto* t = dynamic_cast<SplitTag*> (c)) { c->setBounds (R (t->label == "Clean below" ? (f == xDelay ? 286.0f : 162.0f) : 454.0f, 14, 96, 20).toNearestInt()); continue; }
             if (dynamic_cast<Lamp*> (c) != nullptr) { c->setBounds (R (8, 11, 18, 18).toNearestInt()); continue; }
             if (b.getY() < 60) { if (auto* n = dynamic_cast<Note*> (c)) { n->f = fell (19); c->setBounds (R (28, 8, 122, 24).toNearestInt()); } else c->setBounds (R (6, 36 + 25.0f * (float) row++, 142, 22).toNearestInt()); continue; }
@@ -252,7 +257,7 @@ namespace cnc::ui
         }
         if (cryptRouting) for (size_t i = from; i < p.kids.size(); ++i) { auto* c = p.kids[i].get(); if (c->getY() > 300) c->setVisible (false); }
         else { const float step = juce::jmin (90.0f, 548.0f / (float) juce::jmax (1, (int) dials.size())); for (size_t i = 0; i < dials.size(); ++i) { auto* k = dials[i]; k->rad = 22; k->setBounds (R (280 + step * ((float) i - 0.5f * (float) (dials.size() - 1)) - 38, 316, 76, 90).toNearestInt()); } }
-        p.add<CryptTab> (R (158, 191, 112, 27), "EFFECT", false); p.add<CryptTab> (R (290, 191, 112, 27), "ROUTING", true);
+        p.add<PopTab> (R (158, 191, 112, 27), "EFFECT", [] { return ! cryptRouting; }, [&h] { cryptRouting = false; h.remake(); }); p.add<PopTab> (R (290, 191, 112, 27), "ROUTING", [] { return cryptRouting; }, [&h] { cryptRouting = true; h.remake(); });
         p.add<FxPads> (R (5, 222, 550, 86));
         if (cryptRouting)
         {
@@ -260,14 +265,13 @@ namespace cnc::ui
             for (int i = 0; i < 6; ++i) p.dial (d[i].c, 280 + 90 * ((float) i - 2.5f), 346, 22, d[i].n, col (T().accent));
             auto& by = p.button (R (230, 408, 100, 24), "Bypass all", [&h] { h.edit ([] (State& s) { s.fxBypass = ! s.fxBypass; }); }); by.on = [&h] { return h.st().fxBypass; }; by.fill = col (T().mute);
         }
-        const auto all = stripSources(); const size_t per = (all.size() + 2) / 3; const float one = 550.0f / (float) per;      // the modulators, to drag onto a dial
-        for (size_t i = 0; i < all.size(); ++i) { auto c = sourceCell (h, all[i]); c->setBounds (R (5 + one * (float) (i % per), 439 + 20.0f * (float) (i / per), one - 2, 18).toNearestInt()); p.addAndMakeVisible (*c); p.kids.push_back (std::move (c)); }
+        popStrip (p, 439);
     }
 
     std::unique_ptr<Page> makeCrypt (Host& h)
     {
         auto u = std::make_unique<Page> (h); auto* p = u.get();
-        p->panel (R (0, 50, kCryptW, kCryptH), { { "", col (T().accent) } }, [] (Panel& q, int) { cryptView (q); });
+        p->panel (R (0, 50, kPopW, popH (2)), { { "", col (T().accent) } }, [] (Panel& q, int) { cryptView (q); });
         return u;
     }
 }
