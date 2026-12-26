@@ -39,10 +39,6 @@ on:
         description: 'Leyline'
         type: boolean
         default: false
-      hallmark:
-        description: 'Hallmark'
-        type: boolean
-        default: false
       crema:
         description: 'Crema'
         type: boolean
@@ -118,14 +114,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Leyline
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  hallmark:
-    if: ${{ inputs.hallmark }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Hallmark
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

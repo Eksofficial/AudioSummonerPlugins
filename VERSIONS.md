@@ -66,7 +66,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Slumber | 0.19.1 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.9.2 |
-| | | Hallmark | 1.7.3 |
+| | | Hallmark (retired) | 1.7.3 |
 | | | BellOfSilence | 1.8.1 |
 | | | Aeolus | 1.5.3 |
 | | | Temper | 2.28.1 |
@@ -90,7 +90,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.5.1 |
 | | | Reach | 1.5.1 |
 | | | Delve (retired) | 1.4.0 |
-| | | Prism | 2.32.0 |
+| | | Prism | 3.0.0 |
 | | | Vane | 1.26.1 |
 | | | Chantry | 1.31.0 |
 | | | Chisel | 1.28.0 |
@@ -119,7 +119,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Effigy | 0.3.1 |
 | | | Gradient | 0.1.1 |
 | | | Tank | 0.1.1 |
-| | | Forsaken | 0.1.1 |
+| | | Forsaken | 0.2.0 |
 | | | Deadfall | 0.10.1 |
 | | | Caltrop | 0.8.0 |
 | | | Springald | 0.8.0 |
@@ -133,10 +133,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Pan71 | 1.13.2 | Sieve | 1.14.2 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.1 | | |
-| | | Acolyte | 0.1.0 |
+| | | Acolyte | 0.2.0 |
 
 ## Acolyte
 
+- **0.2.0** (2026-12-26): four melodies per style (56 in all), chosen with the new melody keys, and Cycle to play a style's four in turn.
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
@@ -151,6 +152,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Anvil 1.20.1, Vault 1.16.1, Warden 1.11.1, Crema 2.1.1, Gnomicide 1.14.3, Reaver 2.4.3 (2026-12-26): code shared with Cabal
 - Parts of each engine can now be used by Cabal. Their own sound is unchanged.
+
+### Hallmark retired (2026-12-26)
+Moved to `retired/Hallmark`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, `build-cantrips.yml` and Build Set 2. Last version 1.7.3.
+
+### Prism 3.0.0 (2026-12-26): one network of eight echoes
+- **A new delay under the same name.** The four lines with twelve controls each are gone. Time, Echoes (1 to 8), Pattern, Feedback, Routing, Reverse, Colour and Delay Mode shape all the echoes together; five lanes (Time, Level, Pitch, Filter, Place) are drawn across them.
+- Routing: Parallel, Ping Pong, Cascade (each echo feeds the next, so pitch steps add up) and Adrift. Colour is one effect inside the loop: Dark, Thin, Crush, Warm, Fold, Distort, Stone, Metal, Wood or Ice.
+- **A new pitch shifter** that splices where the waveform lines up: on test tones it lands on the asked pitch (the old one was about 26 cents off).
+- Freeze is now a beat repeat whose length follows Time; Purge empties the delay.
+- Gone: Magic Trail, the second place table and Between, the occlusion wall, Room Size, Swing, the GAME page and the per-line rows.
+- **Old projects and user presets do not sound the same** (MAJOR). 45 new factory presets replace the old 58. New window, with the 3D plates rendered again.
 
 ### Deadfall 0.10.1, Palisade 0.5.1 (2026-12-25): no click on quick repeats
 - Hitting something that still rings no longer makes the sound jump in one sample. Deadfall with "Catch it first" (or a fall) and every Palisade stake now fade out only what the new hit takes away.
@@ -462,6 +474,10 @@ Moved to `retired/CabalFX`; out of `CMakeLists.txt`, `names.cmake`, `description
 - Save the session, or change the sample rate or buffer size, before any audio has run after a drop, and the plugin kept the sound from before. It now keeps the new one (`SkProcessor.h`, `exportMemory`). Reproduced in the real processors, then checked in all 31 (`tools/kit-verify/memory_test.cpp`). The sound is unchanged.
 - Biome 1.4.3, Blinkstep 0.7.1, Bramble 1.11.1, Castbound 1.21.1, Congregation 1.17.3, Corruption 1.18.1, Effigy 0.3.1, Farcall 3.7.1, Forsaken 0.1.1, GoblinGate 1.15.1, Gradient 0.1.1, Grindstone 1.18.1, Hailstone 0.1.1, Horizon 1.5.1, Lich 3.9.1, Loot 3.0.2, Masquerade 2.5.1, Ono 1.15.1, Ouroboros 1.21.1, Reach 1.5.1, Revenant 2.7.1, Siegecraft 2.14.4, SirLongbody 1.16.1, Starchaser 1.7.1, Tank 0.1.1, Temper 2.28.1, Tongues 1.16.1, Vane 1.26.1, Wayfarer 1.14.1. Gradient had a fix of its own for saving, now removed.
 - **Kit, a build fault:** `Spec::panelBottom` (added with the five wide Rites below) stood in the middle of `Spec` and stopped the 21 Rites that fill it in by position from compiling. It is at the end now; no window changes.
+
+### Forsaken 0.2.0 (2026-12-26): the Live screen cuts when clicked
+
+- Clicking the waveform or an ending on the Live screen cuts what is passing, plays the ending and lets the sound back by itself (before, the waveform did nothing and an ending was only selected). The screen says "Click to cut", or "Nothing is passing".
 
 ### Forsaken 0.1.0 (2026-12-23): a new plugin, the sound of a cancelled spell
 - A free Rite 2.0 (group `cantrips3`): cuts a sound at any moment and gives it one of ten endings made from its own last instant (Fizzle, Choke, Drop, Snap Back, Shatter, Gutter, Smother, Backfire, Dispel, Jam). Up to eight exit points, spread evenly or at the sound's own events, exported in up to eight variations as endings that join the source at the time in their name, or as whole cancelled sounds. Live: Cancel by click, automation or MIDI, on mono to 7.1 tracks: every channel stops at the same sample and ends from its own last moment. An optional synthesised thump or spark, off by default. 22 presets. The audition and the files are stereo; the only latency is the limiter's 1.5 ms.

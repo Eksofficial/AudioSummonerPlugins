@@ -36,10 +36,6 @@ on:
         description: '28. Grindstone'
         type: boolean
         default: false
-      hallmark:
-        description: '29. Hallmark'
-        type: boolean
-        default: false
       herald:
         description: '31. Herald'
         type: boolean
@@ -135,14 +131,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Grindstone
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  hallmark:
-    if: ${{ inputs.hallmark }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Hallmark
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

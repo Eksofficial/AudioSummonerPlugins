@@ -57,6 +57,21 @@ int main()
             CHECK (std::abs (back - (mode == 0 ? 80007 : mode == 1 ? 110000 : 50013 + 19200)) < 40, "back at %d", back); CHECK (stepAt (h.L, 50013 + 72, sr) < 2.5, "midi step"); CHECK (rms (h.L, 140000, 170000) > 0.2, "not back");
         }
     }
+    {   // a tap cuts and comes back after its ending, whatever Sound Returns says; Cancel during it takes over and holds
+        const double sr = 48000.0; St s; for (int i = 0; i < 192000; ++i) { const float v = 0.3f * (float) std::sin (6.283185307 * 220.0 * i / sr); s.L.push_back (v); s.R.push_back (v); }
+        for (int mode = 0; mode < kNumRearm; ++mode)
+        {
+            Host h (sr); h.p[pRearm] = (float) mode; h.p[pLength] = 0.4f; h.p[pSpace] = 0; h.p[pReturn] = 5;
+            h.run (s, 0, 160000, 512, [&] (int i) { if (i == 51200) h.d.command (cmdTap); });
+            const double gone = rms (h.L, 56000, 66000), back = rms (h.L, 100000, 160000);
+            printf ("tap, %-18s while ending %.3f, afterwards %.3f\n", kRearmNames[mode], gone, back);
+            CHECK (back > 0.05, "a tap did not come back");
+        }
+        Host h (sr); h.p[pLength] = 0.4f; h.p[pSpace] = 0;
+        h.run (s, 0, 160000, 512, [&] (int i) { if (i == 51200) h.d.command (cmdTap); h.p[pCancel] = i >= 56000; });
+        CHECK (rms (h.L, 100000, 160000) == 0.0, "Cancel did not hold a tapped cut");
+    }
+
     {   // the audition is the file; stopping it does not click
         const St s = makeSound (sSpell, sr); Host h (sr, 4); loadSound (h.d, s); St q = s; std::fill (q.L.begin(), q.L.end(), 0.f); std::fill (q.R.begin(), q.R.end(), 0.f);
         const int cut = 57600, lat = h.d.getLatencySamples(); h.d.event (evAudition, 0.6f, -1, 0); h.run (q, 0, 120000, 480, [] (int) {});

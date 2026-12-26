@@ -53,10 +53,10 @@ hits after it (the loudest 16). Only numbers go into the settings; none of the r
 ## Against Prism
 | | Prism | Hailstone |
 |---|---|---|
-| What repeats | up to 4 lines, each feeding itself | 16 separate echoes, each once |
-| Pitch, filter, place | per line | per echo, drawn |
+| What repeats | a pattern of up to 8 echoes that feeds back | 16 separate echoes, each once |
+| Pitch, filter, place | per echo, drawn | per echo, drawn |
 | Builds up into | washes, shimmer, reversed clouds | nothing: it stays a sequence of events |
-| Times | knobs and notes | drawn, a falling stone, or a recording's rhythm |
+| Times | Time and Pattern, nudged by hand | drawn, a falling stone, or a recording's rhythm |
 | Made for | tails, atmospheres, crystallised pads | hits: ricochets, debris, trails, footfalls |
 
 Hailstone has no shimmer, no reversed grains and no long feedback on purpose. Keep it so.

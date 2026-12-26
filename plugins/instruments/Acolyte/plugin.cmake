@@ -8,5 +8,6 @@ summoner_add_plugin(Acolyte Acly "Tools|Generator"
     ${CMAKE_CURRENT_LIST_DIR}/Source/AcolyteEditor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/AcolyteDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/AcolyteParams.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/AcolyteMelodies.h
 )
 target_compile_definitions(Acolyte PUBLIC SK_LIGHT_PARCHMENT=1)

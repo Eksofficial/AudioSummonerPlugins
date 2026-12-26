@@ -15,7 +15,7 @@ Drop a sound on the screen (or Arm and play one on the track). Drag the blade to
 
 Files: every exit point times Variations. "Ending only" starts exactly at the exit point, so the game stops the source there and starts the file; "Start + ending" is the whole cancelled sound. Exit points fall on whole milliseconds and the name carries the time (`Forsaken - Arcane Charge - 142233-5 - Fizzle from 1250 ms v1.wav`). The kept sound is never trimmed at the front, so times are the source file's own. A set holds at most 240 s of audio: with long whole sounds fewer variations are made and the status line says so. Output and Ceiling apply to the files too: leave Output at 0 dB for an ending that must join the source in the game.
 
-Live: Cancel (a click, automation, any MIDI note) cuts what is passing between two samples. Sound Returns: when released; on the next sound (60 ms of quiet, then something new); after the ending. The only latency is the ceiling limiter's 1.5 ms.
+Live: a click on the waveform or an ending cuts what is passing and lets it back after the ending. Cancel (a click, automation, any MIDI note) cuts what is passing between two samples. Sound Returns: when released; on the next sound (60 ms of quiet, then something new); after the ending. The only latency is the ceiling limiter's 1.5 ms.
 
 Surround: mono, stereo, quad, 5.0, 5.1 and 7.1 tracks (`processMulti`; a mono track feeds both sides). Every channel, the LFE too, passes unchanged, stops at the same sample, ends from its own last moment and comes back with the others. The audition and the files are stereo and play in the front pair. Arm on a surround track keeps a stereo fold (front as it is, centre, sides and rears at -3 dB, no LFE), and so does a surround track into a stereo output.
 

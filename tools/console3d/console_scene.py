@@ -32,7 +32,7 @@ DARK = args.skin == "dark"
 PLATE = args.plate
 
 FONT_MONO = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
-REPO = "/home/claude/audiosummonerplugins"
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FONT_CREDIT = REPO + "/Common/Fonts/IMFellEnglishItalic.ttf"
 if not os.path.exists(FONT_CREDIT):
     FONT_CREDIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "IMFellEnglishItalic.ttf")
