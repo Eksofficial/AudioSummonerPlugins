@@ -332,12 +332,12 @@ void CabalProcessor::importSounds (const juce::StringArray& paths, int l)
 void CabalProcessor::imported (int l, const std::vector<std::uint64_t>& ids)
 {
     tryClose(); const auto n = (size_t) l; const int e = (int) std::lround (st.get (layerS (l, sEngine)));
-    edit ([&] (State& s) { s.nZones[n] = 0; s.zone[n].fill ({}); s.nSlices[n] = 0; s.slice[n].fill (0); s.sound[n] = ids[0]; if (e == eCodex) s.set (layerS (l, sOpt), (float) SpiritCodex::kFromSound);
+    edit ([&] (State& s) { s.nZones[n] = 0; s.zone[n].fill ({}); s.nSlices[n] = 0; s.slice[n].fill (0); s.sliceFx[n].fill ({}); s.sound[n] = ids[0]; if (e == eCodex) s.set (layerS (l, sOpt), (float) SpiritCodex::kFromSound);
         if (e == eWitness && ids.size() > 1) { s.sound[n] = 0; for (size_t i = 0; i < ids.size() && i < kZones; ++i) { auto& z = s.zone[n][i]; z.sound = ids[i]; z.keyLo = z.keyHi = z.root = (std::uint8_t) (36 + i); s.nZones[n] = (int) i + 1; } if (s.get (layerS (l, sOpt)) == 1) s.set (layerS (l, sOpt), 0); } });
     if (message.isEmpty()) say (ids.size() > 1 ? Str ((int) ids.size()) + " sounds are on layer " + Str (l + 1) + ", a key each from 36 up." : soundName (l) + " is on layer " + Str (l + 1) + "."); ++gen;
 }
 void CabalProcessor::cancelImport (int l) { const Lock sl (guard); store.cancel (l); }
-void CabalProcessor::clearSound (int l) { edit ([l] (State& s) { const auto n = (size_t) l; s.sound[n] = 0; s.nZones[n] = 0; s.zone[n].fill ({}); s.nSlices[n] = 0; s.slice[n].fill (0); if (s.get (layerS (l, sEngine)) == (float) eCodex && s.get (layerS (l, sOpt)) == (float) SpiritCodex::kFromSound) s.set (layerS (l, sOpt), 0); }); }
+void CabalProcessor::clearSound (int l) { edit ([l] (State& s) { const auto n = (size_t) l; s.sound[n] = 0; s.nZones[n] = 0; s.zone[n].fill ({}); s.nSlices[n] = 0; s.slice[n].fill (0); s.sliceFx[n].fill ({}); if (s.get (layerS (l, sEngine)) == (float) eCodex && s.get (layerS (l, sOpt)) == (float) SpiritCodex::kFromSound) s.set (layerS (l, sOpt), 0); }); }
 juce::String CabalProcessor::soundName (int l) const { const Lock sl (guard); if (st.nZones[(size_t) l] > 0) return Str (st.nZones[(size_t) l]) + " sounds"; const auto id = st.sound[(size_t) l]; if (id == 0) return {}; const auto* e = store.find (id); return e != nullptr && e->name.isNotEmpty() ? e->name : Str ("a sound"); }
 juce::String CabalProcessor::soundTrouble (int l) const { const Lock sl (guard); if (! cnc::takesSound ((int) std::lround (st.get (layerS (l, sEngine))))) return {}; const int z = st.nZones[(size_t) l]; for (int i = 0; i < juce::jmax (1, z); ++i) if (const auto* e = store.find (z > 0 ? st.zone[(size_t) l][(size_t) i].sound : st.sound[(size_t) l]); e != nullptr && e->lost) return e->why; return {}; }
 std::shared_ptr<const Recording> CabalProcessor::sound (int l) const { const Lock sl (guard); const auto* e = store.find (st.sound[(size_t) l]); return e != nullptr ? e->rec : nullptr; }

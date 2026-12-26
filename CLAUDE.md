@@ -47,8 +47,8 @@ Tune from my listening notes:
 - **Instruments** (Ashes, Caltrop, Carrion, Deadfall, Forged, Gurdy, Pestilence, Springald, Testudo): levels and presets; Testudo's bronze; Deadfall's, Caltrop's, Springald's and Testudo's drawing speed on Windows; Ashes' Likeness default; Carrion's five bodies.
 - **The Muster** (`docs/MUSTER.md`): Deadfall, Caltrop, Springald, Testudo and Palisade play together; name to be picked, Play without the host in a real DAW, how strong the reactions are.
 - **Palisade** 0.1.0 (`docs/PALISADE.md`): preset levels, the stones against the hands, Buzz, the yard; its name and moss green are proposals.
-- **Cabal** 1.6.0: a new layout and look after the owner's mockups, and rebuilt presets; tune the sounds, the swell's length and level, the Chant and Wail voices and the composer. Why it changed: `docs/cabal/AUDIT_2026-12-25.md`.
-  Also Fire, Cloth, Tech and Deep in Flight, dragging out into a DAW, CPU with many notes. 1.1 list: `docs/cabal/HANDOFF.md`.
+- **Cabal** 1.10.0: tune the sounds, the swell, the Chant and Wail voices, the composer, Fire/Cloth/Tech/Deep in Flight and CPU with many notes;
+  check drag-out in a DAW. Surround test fails 2 checks each in 5.1 and 7.1; state and render tests don't build in one go. 1.1 list: `docs/cabal/HANDOFF.md`.
 - **Gradient** 0.1.1 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
 - **Afterimage** (Ashes 0.7.0, Ashes FX; `docs/ASHES.md`): Loss, Smear, levels; its worst settings with 6 notes on Play overrun at 96 kHz.
 - **Hailstone** 0.1.1 (`docs/HAILSTONE.md`): preset levels, Shatter, the surfaces and Terrain's feel; echoes are mono inside.
