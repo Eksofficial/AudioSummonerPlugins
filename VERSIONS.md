@@ -112,7 +112,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.14.1 |
+| | | Cabal | 1.15.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -202,6 +202,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - What is struck is chosen from pictures in groups. The source's dials take the names and units they have on it (an FM's Ratio, a noise's Cutoff in Hz).
 - A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
 - The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
+
+### Cabal 1.15.0 (2026-12-26): the six instruments
+- Whoosh, Creature, Machine, Magic and World join Impact, each with four parts, six controls, six sounds and its own picture with a drag handle. The tabs switch between them, and each keeps its own settings.
+- Every card takes any source: Cabal's 130 source presets, every preset of Testudo, Caltrop, Palisade, Springald and Deadfall, or a file of your own (chosen or dropped on the card).
+- Every card can go through one of the ten effects, by any of its presets, with an Effect amount knob.
+- Machine and World loop: a held key or **Play loop** keeps them going; a Machine ends with its stop. World's exported file is its seamless loop.
+- Sources that were on Impact's cards in 1.14 still load.
 
 ### Cabal 1.14.1 (2026-12-26): no stuck notes
 - A key held while switching to Impact no longer keeps sounding in the Workshop afterwards.

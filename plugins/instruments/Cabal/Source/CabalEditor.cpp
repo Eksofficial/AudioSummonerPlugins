@@ -188,7 +188,7 @@ namespace cnc::ui
         auto& an = t.add<Knob> (R (1078, 6, 34, 44), glob (uWeight), "", col (T().value)); an.rad = 14; an.tip = "Weight: holds the layers together as one full sound.";
         auto& k = t.add<Knob> (R (1117, 6, 34, 44), pMain, "", col (T().value)); k.rad = 14; k.tip = "Main level.";
         auto& mn = t.add<Button> (R (1234, 17, 30, 30), "Menu", [this] { menu(); }); mn.icon = [] (G& g, R r, Col c) { gear (g, r, c); }; mn.tip = "Window size, render, capture, surround and more.";
-        if (! kFxBuild) { auto& back = t.add<Button> (R (868, 17, 112, 30), "< Impact", [this] { h.p.impact().setOn (true); }); back.tip = "Back to Impact, the front of Cabal."; }
+        if (! kFxBuild) { auto& back = t.add<Button> (R (868, 17, 112, 30), "< Instruments", [this] { h.p.impact().setOn (true); }); back.tip = "Back to the instruments, the front of Cabal."; }
         undoKey = &t.add<UndoKey> (R (590, 800, 190, 18), [this] { step (true); }); takeDrag = &t.add<TakeDrag> (R (788, 800, 130, 18));
         place();
         for (auto& c : t.parts) c->tick(); page[(size_t) h.page]->setVisible (true); for (auto& q : page) q->make(); h.p.engine().show (0, 0); startTimerHz (30);
@@ -221,7 +221,7 @@ namespace cnc::ui
         m.addItem ("Save the sound...", [this] { go (5); if (auto* q = dynamic_cast<Panel*> (page[5]->parts[2].get())) q->open (5); h.status = "Give the sound a name and save it."; });
         m.addItem ("Capture: the last ten minutes", [this] { openCapture (h); }); m.addItem ("Render to a file", [this] { openRender (h); }); m.addItem ("Surround: the room", [this] { openSurround (h); });
         m.addItem ("Variations of this sound", [this] { go (5); if (auto* q = dynamic_cast<Panel*> (page[5]->parts[1].get())) q->open (3); }); m.addSeparator();
-        if (! kFxBuild) m.addItem ("Impact", [this] { h.p.impact().setOn (true); });
+        if (! kFxBuild) m.addItem ("Instruments", [this] { h.p.impact().setOn (true); });
         m.addItem ("Settings...", [this] { settings(); }); m.addItem ("Help", [this] { help(); });
         m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> (1207, 44, 30, 2))));
     }
