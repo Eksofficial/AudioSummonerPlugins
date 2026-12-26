@@ -112,7 +112,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.11.0 |
+| | | Cabal | 1.12.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -133,6 +133,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Pan71 | 1.13.2 | Sieve | 1.14.2 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.1 | | |
+| | | Acolyte | 0.1.0 |
+
+## Acolyte
+
+- **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
 
@@ -198,13 +203,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
 - The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
 
-### Cabal 1.11.0 (2026-12-26): 100 new presets, a cleaner and safer low end
+### Cabal 1.12.0 (2026-12-26): 100 new presets, a cleaner and safer low end
 - 100 new factory presets (263 in all). The old ones have more weight in the hits, voice limits where a sound is heavy on the CPU, and new levels.
 - Two switches in Settings, on for factory and new sounds, off in saved projects so they sound as before: **Subsonic filter** (48 dB an octave at 23 Hz) and **Mono bass** (below 120 Hz).
 - The limiter now measures peaks between the samples, so loud sounds stay at the Ceiling.
 - The sub oscillator no longer drops below 25 Hz on low keys, and layer Drive aliases less.
-- Taller window: Grimoire fills it and Spirits sits in the middle. The Mix knob in the effects pop-up no longer crowds the panel under it.
-- Small text is brighter, and number fields show where modulation has moved them.
+- Taller window: Grimoire fills it and Spirits sits in the middle.
+- Number fields show where modulation has moved them.
+
+### Cabal 1.11.0 (2026-12-26): a new look, first step
+
+- The redesign after the owner's mock-up begins: a warm Grimoire palette, square corners, underlined tabs, no corner marks, and no text under 11 point. Dark and Light. Keys, segmented selectors and sliders are squared, sliders take a diamond to hold, the header takes the family lettering, the Main cards carry a lamp, the layer names sit on one line with boxed Mute and Solo, and Epic and Bass show a star behind a larger number. Lamps are diamonds and the numbers in the dials use the serif face. In Crypt the chain boxes carry the lamp and S above the name, the dials are larger and the modulators stand in two rows. In Light, displays, toy tiles and black keys are dark slate instead of black. Crypt is now a small window, about a third of the screen, that can be dragged anywhere: a display, the effects as two rows of pads with lamps (drag to reorder), one row of dials, the modulators, and a Routing tab for sends, returns and output. Ties, Forces and Rites are now the same small window, each with one tab row (Forces: Rows, Grid, Cables, Shape, Hands; Ties: Circle, Grid, Patterns, Mix pad, Tie, All; Rites: its six players). Drawers and sheets share the windows' rounded frame. The keyboard that was at the foot of Rites is on the Keys button of the main screen. Fixed: "All of it: Crypt" opens on the effect you were on.
+
+### Cabal 1.10.1 (2026-12-26): surround level
+
+- In 5.1 and 7.1, Weight now works across the speakers together, so a layer keeps its level wherever it is panned (it moved by about 0.45 dB). Stereo is unchanged.
+- The surround test measures the panner without Weight, Room and Width, and checks separately that Weight keeps the level constant; it passes.
 
 ### Cabal 1.10.0 (2026-12-26): noise, a sub on every layer
 - Noise, a thirteenth engine: Colours, Tape, Vinyl or Space, all synthesised, with a resonant band that can follow the keys and bow or blow other layers through a tie; ten presets, a toy for each family and an Inside view. Three new factory sounds in Textures use it.

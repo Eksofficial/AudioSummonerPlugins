@@ -12,12 +12,13 @@ namespace cnc::ui
 
     // ---- tokens
     const Theme& T();                       // the page's theme
+    const Theme& Scr();                     // what its displays draw with: dark in Dark, slate in Light
     void setLight (bool); bool savedLight(); void saveLight (bool);                         // one choice for every plugin that has a light skin (AudioSummoner/light-mode.txt)
     int savedOpen(); void saveOpen (int);                                                    // which modulator panel on SPIRITS stands open (0..2), -1 none; remembered for this computer
     inline float dimmed() { return &T() == &kDark ? 0.42f : 0.66f; }                       // the strength of a disabled control; on parchment it needs more to stay readable
     Col inkOn (Col fill);                                                                  // the text colour that reads on a filled button, tab or cell
     inline Col col (std::uint32_t rgb, float a = 1) { return Col ((juce::uint8) (rgb >> 16), (juce::uint8) (rgb >> 8), (juce::uint8) rgb, a); }
-    inline Col slotCol (int l, float a = 1) { return col (l == kInput ? kDark.input : kDark.slot[l & 7], a); }         // inside displays
+    inline Col slotCol (int l, float a = 1) { return col (l == kInput ? Scr().input : Scr().slot[l & 7], a); }         // inside displays
     inline Col slotPage (int l, float a = 1) { return col (l == kInput ? T().input : T().slot[l & 7], a); }          // on the page
     Col srcCol (int source, bool page = true);                                             // a modulator's family colour
     Str srcName (int source); Str srcShort (int source);
@@ -34,10 +35,10 @@ namespace cnc::ui
     void snug (const Str&, const juce::Font&, float box);                                  // tells textCheck when a word comes nearer than 4 px to the edge of its box
     juce::Path tile (R, float c = 5);                                                       // a box with round corners
     void corners (G&, R, float c, Col);                                                    // rounds a display off: paints its corners in the colour around it
-    float headLine (G&, R, const Str& name, const Str& live, Col = col (kDark.text));       // the one title line inside a display: its name left, its live value right; returns its foot
+    float headLine (G&, R, const Str& name, const Str& live, Col = col (Scr().text));       // the one title line inside a display: its name left, its live value right; returns its foot
     void plate (G&, R, bool grid = true);                                                  // the dark inset of a display
     void halo (G&, P2, float r, Col, float strength);
-    void meterRow (G&, R, float level, Col, int cells, Col off = col (kDark.line, 0.75f));                                    // little blocks, level 0..1
+    void meterRow (G&, R, float level, Col, int cells, Col off = col (Scr().line, 0.75f));                                    // little blocks, level 0..1
     void tieIcon (G&, int kind, R, Col);
     void curvePath (juce::Path&, const float* y, int n, R, float lo, float hi, bool start = true);
     template <int N> juce::Path pathOf (const Curve<N>& c, R r) { juce::Path p; for (int i = 0; i <= 160; ++i) { const float x = i / 160.0f, y = md::curveAt (c, x); const P2 q (r.getX() + x * r.getWidth(), r.getBottom() - y * r.getHeight()); if (i == 0) p.startNewSubPath (q); else p.lineTo (q); } return p; }
@@ -177,9 +178,10 @@ namespace cnc::ui
     // ---- one material for every surface, the family's (docs/design-system, SkRite2.h). Plate: a panel. Key: a button. Down: a key pushed in. Tray: fields, sliders, segments. Glass: the rim of a display.
     enum class Face { plate, key, down, tray, glass };
     // Buttons are flat and quiet: a plain fill with small corners; on, a wash of its colour and a 2 px line of it along the foot. Only the main action is filled with the accent.
-    constexpr float kBtn = 12.0f;
+    constexpr float kBtn = 2.0f;
     Col keyFill (bool hot, bool down = false); Col quietInk();
     void flatKey (G&, R, bool hot, bool down = false, float alpha = 1);                    // a button that is off; also the tray of a segmented selector
+    void diamond (G&, P2 centre, float r, Col fill, Col edge);                             // the family's lamp and slider thumb
     void flatOn (G&, R, Col, bool hot, bool down = false);                                 // a button that is on
     void chosen (G&, R, Col);                                                              // the chosen segment or tab: the line alone
    Col litCol (Col fill, const juce::Component* in = nullptr); Col litInk (Col);      // the lit outline of what is chosen; fill `sel` means the accent
@@ -220,7 +222,7 @@ namespace cnc::ui
     struct Display : Ctl
     {
         Display (Host& x, std::function<void (G&, R)> f, bool l = true) : Ctl (x), draw (std::move (f)), live (l) {}
-        std::function<void (G&, R)> draw; bool live, grid = true, box = true, lit = false; std::function<void (const juce::MouseEvent&, int)> mouse; Str head; std::function<Str()> says; Col glow = juce::Colours::transparentBlack; Col saysCol = col (kDark.text); std::function<void()> onHead; bool inHead = false;   // head, says: its title line; onHead: a click on that line. int: 0 down, 1 drag, 2 up, 3 double, 4 move. lit: it draws its own plate, with light on it
+        std::function<void (G&, R)> draw; bool live, grid = true, box = true, lit = false; std::function<void (const juce::MouseEvent&, int)> mouse; Str head; std::function<Str()> says; Col glow = juce::Colours::transparentBlack; Col saysCol = col (Scr().text); std::function<void()> onHead; bool inHead = false;   // head, says: its title line; onHead: a click on that line. int: 0 down, 1 drag, 2 up, 3 double, 4 move. lit: it draws its own plate, with light on it
         std::function<void (float)> wheel; std::function<bool()> liveWhen; bool wasSounding = true, wasLive = false;
         void paint (G& g) override { const auto r = getLocalBounds().toFloat(); if (box && ! lit) { g.fillAll (col (T().inset)); plate (g, r, grid); if (! glow.isTransparent()) { g.setGradientFill (juce::ColourGradient (glow.withAlpha (0.13f), r.getCentreX(), r.getCentreY(), glow.withAlpha (0.0f), r.getRight(), r.getBottom(), true)); g.fillRect (r); } } draw (g, r); if (head.isNotEmpty() || says) headLine (g, r, head, says ? says() : Str(), saysCol); if (box) corners (g, r, 5, col (T().panel)); }
         int turn = -1;                                    // 0 or 1: drawn 15 times a second, on even or odd ticks; -1: 30, or 15 while the window draws slowly
@@ -237,7 +239,7 @@ namespace cnc::ui
         CurveBox (Host& x, int most, std::function<C()> g, std::function<void (const C&)> s, Col k) : Ctl (x), cap (most), get (std::move (g)), set (std::move (s)), colour (k) { setOpaque (true); tip = "Double-click to add or remove a point, drag a line to bend it."; }
         int cap; std::function<C()> get; std::function<void (const C&)> set; Col colour; std::function<void (G&, R)> under, over; std::function<juce::Path (R)> path; std::function<int (R, P2*)> points; bool ends = false; Glim glim; bool centre = false, fill = true, live = true; std::function<bool()> drawn; std::function<C()> first; std::function<void()> clear; Str clearName = "Clear the curve"; int grab = -1, bendAt = -1; float bend0 = 0; std::function<bool (const juce::MouseEvent&, int)> handles;   // handles: drags on a curve that is still set by dials
         std::function<void (G&, R)> behind; std::function<float()> behindKey;               // what stands still behind the line, and a number that changes with it
-        float top = 0; Str head; std::function<Str()> says, name; Col saysCol = col (kDark.text); std::function<void()> onHead; bool inHead = false; Str said;       // top: the room of its title line
+        float top = 0; Str head; std::function<Str()> says, name; Col saysCol = col (Scr().text); std::function<void()> onHead; bool inHead = false; Str said;       // top: the room of its title line
         R area() const { return getLocalBounds().toFloat().withTrimmedTop (top).reduced (8, 8); }
         void paint (G&) override; void tick() override { if (says) if (const auto s = says(); s != said) { said = s; repaint(); } if (live && (h.sounding ? ! h.slow || (h.beat & 1) == 0 : wasLive || glim.L.busy())) repaint(); wasLive = h.sounding; } bool wasLive = false;
         void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent& e) override { if (inHead) { inHead = false; if (e.getDistanceFromDragStart() < 4) onHead(); return; } if (handles) handles (e, 2); grab = bendAt = -1; repaint(); } void mouseDoubleClick (const juce::MouseEvent&) override;
@@ -300,6 +302,26 @@ namespace cnc::ui
     };
     juce::StringArray list (const char* const* n, int count); template <int N> juce::StringArray list (const char* const (&n)[N]) { return list (n, N); }
 
+    inline constexpr int kPopW = 560;                        // Ties, Crypt, Forces and Rites are small windows, about a third of the whole
+    inline int popH (int page) { return page == 4 ? 560 : page == 2 ? 500 : 520; }
+    struct PopFrame : Ctl      // the thin frame inside a small window; rule: an upright line that many from the left
+    {
+        PopFrame (Host& x, float r = 0) : Ctl (x), rule (r) { setInterceptsMouseClicks (false, false); } float rule;
+        void paint (G& g) override { const auto r = getLocalBounds().toFloat().reduced (0.5f); g.setColour (col (T().line2)); g.drawRect (r, 1.0f); if (rule > 0) { g.setColour (col (T().line)); g.fillRect (R (rule, 8, 1, r.getHeight() - 16)); } }
+    };
+    struct PopTab : Ctl        // a small window's tabs: spaced words, the open one underlined
+    {
+        PopTab (Host& x, const Str& n, std::function<bool()> o, std::function<void()> f) : Ctl (x), name (n), open (std::move (o)), go (std::move (f)) { setWantsKeyboardFocus (true); setTitle (n); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+        Str name; std::function<bool()> open; std::function<void()> go;
+        void paint (G& g) override { const auto r = getLocalBounds().toFloat(); const bool o = open(); text (g, name, r.withTrimmedBottom (5), fell (15).withExtraKerningFactor (0.08f), col (o ? T().accent : hot ? T().text : T().muted), Just::centred); if (o) { g.setColour (col (T().accent)); g.fillRect (R (r.getCentreX() - 14, r.getBottom() - 4, 28, 2.0f)); } if (key && hasKeyboardFocus (false)) ring (g, r); }
+        void mouseUp (const juce::MouseEvent& e) override { if (getLocalBounds().contains (e.getPosition())) go(); }
+        bool keyPressed (const juce::KeyPress& k) override { if (! k.isKeyCode (juce::KeyPress::returnKey)) return false; go(); return true; }
+    };
+    void popTabs (Panel&, float y, const juce::StringArray& names, int& cur);                // centred; choosing one rebuilds the window
+    void popStrip (Panel&, float y);                                                         // the modulators, three short rows, to drag onto a dial
+    Panel& popPart (Panel&, R, std::function<void (Panel&)>, float scale = 1);               // a bare panel inside another: R is its own size at x, y
+    void cryptShow (int fx);                                                                 // the effect Crypt opens on
+
     struct Page : juce::Component                                                            // one of the seven
     {
         explicit Page (Host& x) : h (x) {} Host& h; std::vector<std::unique_ptr<Ctl>> parts; std::function<void (G&)> back;
@@ -322,7 +344,7 @@ namespace cnc::ui
     struct TieCircle : Ctl                                                                  // spirits on a ring, ties between them; drag one spirit onto another to tie
     {
         TieCircle (Host&, bool big); bool big, amount = false, onlySel = false; int from = -1, hoverTie = -1, barTie = -1; float bar0 = 0; P2 at; int next = tExcite;
-        P2 spot (int l) const; float ringR() const { return big ? 197.0f : juce::jmin ((float) getWidth() * 0.5f - 34, (centre().y - (float) kHead) - 34); } P2 centre() const { return { (float) getWidth() * 0.5f, big ? (float) getHeight() * 0.5f : ((float) getHeight() + (float) kHead) * 0.5f }; } float node() const { return big ? 21.0f : 14.0f; } juce::Path line (int t, float part = 1) const; int tieAt (P2) const; int spiritAt (P2) const;
+        P2 spot (int l) const; float ringR() const { return big ? juce::jmin (197.0f, (float) getHeight() * 0.5f - 68) : juce::jmin ((float) getWidth() * 0.5f - 34, (centre().y - (float) kHead) - 34); } P2 centre() const { return { (float) getWidth() * 0.5f, big ? (float) getHeight() * 0.5f : ((float) getHeight() + (float) kHead) * 0.5f }; } float node() const { return big ? 21.0f : 14.0f; } juce::Path line (int t, float part = 1) const; int tieAt (P2) const; int spiritAt (P2) const;
         struct Bend { P2 a, c, b; P2 at (float u) const { const float v = 1 - u; return a * (v * v) + c * (2 * u * v) + b * (u * u); } }; Bend bend (int t) const; bool shown (int t) const;
         mutable std::array<P2, kTies> tag {}; mutable std::array<R, kTies> chip {}; void place() const; float disc() const { return big ? 12.0f : 8.5f; }   // the kind on a disc; the amount on a chip beside it
         int dropAt (P2 q) const override { const int t = tieAt (q); return t < 0 ? -1 : tieP (t, yAmount); }

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabal mockup: Grimoire</title><link rel="stylesheet" href="cabal.css"><script src="cabal.js"></script>
+<style>
+#T { left:16px; top:74px; width:230px; height:628px; } #B { left:252px; top:74px; width:612px; height:628px; } #D { left:870px; top:74px; width:394px; height:628px; }
+#mods { left:16px; top:706px; width:1248px; height:86px; }
+.type { display:flex; justify-content:space-between; width:100%; height:34px; align-items:center; padding:0 10px; margin-bottom:4px; border:1px solid var(--line); border-radius:2px; font:400 16px 'Fell SC',serif; }
+.type[aria-pressed=true] { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 22%,var(--raised)); }
+.pre { display:block; width:100%; text-align:left; height:44px; padding:3px 10px; border-bottom:1px solid var(--line); position:relative; }
+.pre b { display:block; font:400 17px 'Fell SC',serif; } .pre small { display:block; font-size:14px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pre em { position:absolute; right:10px; top:4px; font-size:14px; color:var(--muted); font-style:normal; }
+.pre[aria-pressed=true] { outline:2px solid var(--accent); background:color-mix(in srgb,var(--accent) 14%,transparent); }
+input { font:15px 'Spectral'; color:var(--fg); background:var(--bg); border:1px solid var(--edge); border-radius:2px; height:30px; padding:0 8px; width:100%; }
+.key,.field,.seg button { font-size:14px; } #B .ptabs { gap:24px; } #D .ptabs { gap:8px; padding:0 6px; } #D .ptabs button { font-size:14px; letter-spacing:0; }
+.lr { display:grid; grid-template-columns:20px 70px 1fr 66px; gap:8px; align-items:center; height:22px; font-size:14px; }
+.lock { display:grid; grid-template-columns:18px 1fr 70px 84px; gap:8px; align-items:center; width:100%; height:25px; margin-bottom:3px; border:1px solid var(--line); border-radius:2px; padding:0 8px; text-align:left; font-size:14px; }
+.cross { display:grid; grid-template-columns:96px 1fr; gap:4px; align-items:center; } .cross .seg { display:grid; grid-template-columns:1fr 1fr 1fr; } .cross .seg button { height:23px; }
+</style></head>
+<body data-page="grimoire">
+<div id="fit"><div id="win">
+<section class="abs card" id="T"></section><section class="abs card panel" id="B"></section><section class="abs card panel" id="D"></section>
+<section class="abs card" id="mods"></section>
+<footer><span>Grimoire: presets.</span><span style="margin-left:auto"></span><button class="key">Undo: change</button><button class="key">⠿ Drag last take</button><span>v1.10.1</span></footer>
+</div></div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+const { tabs, dials, seg, strip } = Cabal; const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s);
+const k = (n,on) => `<button class="key" aria-pressed="${!!on}">${n}</button>`, f = (l,v) => `<button class="field">${l ? `<small>${l}</small>` : ''}${v}</button>`;
+const types = [['All types',164],['Impacts',18],['Whooshes',16],['Creatures',14],['Machines',14],['Weapons',12],['Magic',14],['Ambiences',16],['Interface',12],['Risers and falls',12],['Textures',15],['Drones',8],['Pads',4],['Basses',4],['Keys and plucks',4]];
+$('#T').innerHTML = '<div class="lbl" style="padding:6px 10px">Type</div><div style="padding:0 8px">' + types.map((t,i) => `<button class="type" aria-pressed="${!i}"><span>${t[0]}</span><span>${t[1]}</span></button>`).join('') + '</div>';
+const P = [['Plain',''],['Vault Door','A latch clacks, the hinge grinds, then the slab slams home. Try Weight and Hall.'],['Bone Break','A fibre ticks, the bone snaps over a meaty thud, and splinters follow.'],['Fallen Bell','A great bell hits the floor, rocks once and cracks as it rings.'],['Boulder Drop','A boulder lands, the stone splits, and gravel runs off it.'],['Pane and Shards','A window frame thumps, the pane bursts, and the pieces find the floor.'],['Low Verdict','A trailer hit: a huge drum, a brass braam and a choir rising behind.'],['Frost Anvil','A hammer on frozen steel: the blow, the ring, then ice spraying off.'],['Timber Crash','The beam creaks, snaps, hits the floor, and planks land after it. Try Creak.'],['Hull Strike','Something heavy meets a ship from outside; the plates sing and groan.'],['Wet Blow','A fist into something soft: a tight punch, and a few drops after.']];
+const list = (n, items) => () => `<div class="flex between"><input placeholder="Find by name" style="width:320px"><span class="muted">${n} presets</span></div><div style="margin-top:6px">${items.length ? items.map((p,i) => `<button class="pre" aria-pressed="${p[0]==='Timber Crash'}"><b>${p[0]}</b><small>${p[1]}</small><em>factory</em></button>`).join('') : '<div class="muted" style="text-align:center;margin-top:40px">You have not saved a preset yet</div>'}</div>`;
+const vary = () => `<div class="flex between">${f('How many','16')}${f('How far','30 %')}<span class="muted">Each one plays the gesture, 2.40 s</span></div><div class="flex" style="margin-top:6px"><span class="lbl">Also vary</span>${k('Time',1)}${k('Pitch',1)}${k('Gesture',1)}<span style="margin-left:auto" class="flex">${k('Lock parts')}${f('New seed','1')}</span></div>
+  <div class="screen" style="height:410px;margin-top:8px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px">${[...Array(16)].map((_,i) => `<button style="border:1px solid var(--line);position:relative;font-size:14px;color:var(--muted)">${String(i+1).padStart(2,'0')}</button>`).join('')}</div>
+  <div class="muted" style="font-size:14px;margin-top:4px">Click a take to hear it, its corner rolls it again, Shift-click picks several, right-click uses it as your sound.</div>
+  <div class="flex" style="margin-top:8px"><button class="key" aria-pressed="true" style="width:220px">Make 16</button>${k('⠿ Drag them out')}${k('Drag all')}${k('Save to a folder')}</div>`;
+tabs($('#B'), [['ALL PRESETS',list(164,P)],['FACTORY',list(164,P)],['YOURS',list(0,[])],['VARIATIONS',vary]], +(Q.get('tab') || 0));
+const layers = ['Strings 6.0','Iron -5.6','Iron -2.8','Legion -7.9','Idol -19.3','Legion -7.7','Legion -10.8','Legion -11.3'];
+const preset = () => `<div class="h">Timber Crash</div><div class="muted">The beam creaks, snaps, hits the floor, and planks land after it in a cloud of dust. Try Creak.</div>
+  <div class="screen" style="padding:6px 10px;margin-top:6px">${layers.map((l,i) => { const [n,db] = l.split(' '); return `<div class="lr"><span style="color:var(--s${i+1})">${i+1}</span><span>${n}</span><span style="height:2px;background:var(--s${i+1})"></span><span style="text-align:right">${db} dB</span></div>`; }).join('')}</div>
+  <div class="flex around" style="margin-top:6px;text-align:center">${[['8','Layers'],['0','Ties'],['27','Matrix rows'],['4 %','CPU']].map(x => `<div><b>${x[0]}</b><div class="lbl">${x[1]}</div></div>`).join('')}</div>
+  <div class="lbl" style="margin-top:4px">Macros</div><div style="display:grid;grid-template-columns:repeat(4,1fr)">${dials('Creak:0:0|Planks:0:0|Barn:0:0|Hollow:0:0|Dry rot:0:0|Trunk:0:0|Dust:0:0|Snap:0:0','var(--s4)',56)}</div>`;
+const ties = () => '<div class="muted" style="margin-top:16px">No ties yet. Drag one spirit onto another on the circle.</div>';
+const similar = () => `<div class="flex between"><span class="muted">Most like the sound you have now</span><span class="muted">listening, 100 %</span></div>${['Broken Harp','Vault Door','Hull Strike','Boulder Drop','Bone Break','Wet Blow'].map((n,i) => `<button class="pre"><b>${n}</b><small>${92-i*6} % alike</small></button>`).join('')}<div class="muted" style="font-size:14px;margin-top:8px">Click one to load it; Undo brings yours back.</div>`;
+const cross = () => `<div>Make a new sound out of two</div><div class="flex" style="margin-top:4px"><span class="lay" style="--c:var(--s3);text-align:center">A</span>Timber Crash</div><div class="flex" style="margin-top:4px"><span class="lay" style="--c:var(--s5);text-align:center">B</span>${f('','Choose the other sound ▾')}</div>
+  <div class="sl" style="grid-template-columns:70px 1fr 70px;margin-top:6px" data-label="60 % A" data-v=".4" data-text="40 % B" data-unit="% B" title="How much from A"></div>
+  <div class="cross" style="margin-top:4px">${['Engines','Ties','Filters','Effects','Modulators','Macros'].map(n => `<span class="lbl">${n}</span>${seg('From A,Mix,From B',1)}`).join('')}</div>
+  <div class="screen" style="padding:6px;margin-top:6px">${['A','B','New'].map((r,j) => `<div style="display:grid;grid-template-columns:36px repeat(8,1fr);gap:2px;font-size:14px;margin-bottom:2px"><span>${r}</span>${[1,2,3,4,5,6,7,8].map(n => `<span style="height:20px;background:${j ? 'var(--line)' : `var(--s${n})`}"></span>`).join('')}</div>`).join('')}</div>
+  <div class="flex" style="margin-top:6px"><span class="lbl">Try</span>${seg('1,2,3,4')}<span style="margin-left:auto">${k('Make four more')}</span></div><button class="key" style="width:100%;margin-top:6px">Load number 1</button><div class="muted" style="font-size:14px;margin-top:4px">Output level and tuning stay those of A.</div>`;
+const rand = () => `<div class="flex between"><span class="muted">Click a part to lock it as it is</span><span style="color:var(--accent)">none locked</span></div><div style="margin-top:4px">${[['Engines',135],['Sounds',0],['Filters',23],['Envelopes',88],['LFOs and steps',52],['Matrix',23],['Ties',0],['Effects',13],['Players',6],['Gesture',0],['Macros',8],['Levels, pans, mix pad',23],['Flight',0]].map(x => `<button class="lock" aria-pressed="false"><i class="lamp"></i><span>${x[0]}</span><span style="height:3px;background:var(--s3);width:${Math.min(100,x[1])}%"></span><span class="muted" style="text-align:right">${x[1] ? x[1]+' values' : 'not in use'}</span></button>`).join('')}</div>
+  <div class="sl" data-label="How far" data-v=".35" data-text="35 %" data-unit="%" style="margin-top:2px"></div><div class="flex between muted" style="font-size:14px"><span>a relative</span><span>a new sound</span></div>
+  <div class="flex" style="margin-top:4px;gap:4px"><span class="lbl">Last six</span>${[1,2,3,4,5,6].map(n => '<button class="screen" style="width:44px;height:26px"></button>').join('')}</div><div class="flex" style="margin-top:6px"><button class="key" aria-pressed="true" style="flex:1">Roll</button>${k('Undo')}</div><div class="muted" style="font-size:14px;margin-top:2px">Never touches output level, tuning or MIDI.</div>`;
+const save = () => `<div class="lbl">Name</div><input placeholder="A name for this sound"><div class="lbl" style="margin-top:10px">Type</div>${f('','Impacts ▾')}<div class="lbl" style="margin-top:10px">Tags</div><div class="flex" style="flex-wrap:wrap;gap:4px">${['dark','metal','huge','wet','slow','hit','eerie'].map(t => k(t)).join('')}</div><input value="wood, break, structure, debris" style="margin-top:6px"><div class="lbl" style="margin-top:10px">Made by</div><input placeholder="Your name"><div class="flex" style="margin-top:14px">${k('Delete')}${k('Rename')}<button class="key" aria-pressed="true" style="flex:1">Save</button></div>`;
+tabs($('#D'), [['PRESET',preset],['TIES',ties],['SIMILAR',similar],['CROSS',cross],['RANDOMISE',rand],['SAVE',save]], +(Q.get('side') || 0));
+strip($('#mods'), +(Q.get('strip') || 2));
+});
+</script>
+</body></html>

@@ -8,7 +8,7 @@ namespace
     {
         std::array<std::vector<float>, 8> ch; double p[8] {};
         sk::OutMode mode; double lfe = 0.3;
-        explicit Room (sk::OutMode m) : mode (m) { d->factory = &sines; engine (0, eIron); st.set (glob (uWeight), 0); st.set (glob (uRoom), 0); st.set (glob (uWidth), 0); st.set (filterS (0, gOn), 0); }      // this test is about placing: the weight stage widens the front pair on its own
+        explicit Room (sk::OutMode m) : mode (m) { d->factory = &sines; engine (0, eIron); st.set (filterS (0, gOn), 0); }
         void begin (double sr = 48000) { d->setOutput (mode, lfe); prepare (sr); d->setOutput (mode, lfe); d->service(); }
         void go (int n) { double o[8]; for (int i = 0; i < n; ++i) { d->process (0, 0, o); for (int c = 0; c < 8; ++c) { finite = finite && std::isfinite (o[c]); ch[(size_t) c].push_back ((float) o[c]); } } }
         double power (size_t a) { double t = 0; for (int c = 0; c < 8; ++c) { p[c] = std::pow (rms (ch[(size_t) c], a, ch[(size_t) c].size()), 2); t += p[c]; } return t; }
@@ -18,7 +18,9 @@ namespace
 int main()
 {
     std::printf ("positions, power, fold-down\n");
-    double plain = 0; { Room r (sk::OutMode::stereo); r.begin(); r.on (60); r.go (24000); plain = r.power (12000); }
+    // the panner is measured against stereo with the stages that treat the two differently switched off (Weight, Room and Width: CabalWeight.h)
+    auto bare = [] (Rig& r) { r.st.set (glob (uWeight), 0); r.st.set (glob (uRoom), 0); r.st.set (glob (uWidth), 0); };
+    double plain = 0; { Room r (sk::OutMode::stereo); bare (r); r.begin(); r.on (60); r.go (24000); plain = r.power (12000); }
     for (auto m : { sk::OutMode::surround51, sk::OutMode::surround71 })
     {
         const bool big = m == sk::OutMode::surround71; double lo = 1e9, hi = 0, flo = 1e9, fhi = 0;
@@ -30,11 +32,13 @@ int main()
         }
         for (float w : { 0.0f, 30.0f, 90.0f }) for (int deg = -180; deg < 180; deg += 15)
         {
-            Room r (m); r.st.set (layerS (0, sAzimuth), (float) deg); r.st.set (layerS (0, sWidth), w); r.begin(); r.on (60); r.go (16000); const double t = r.power (10000), f = (std::pow (rms (r.fold (0), 10000, 16000), 2) + std::pow (rms (r.fold (1), 10000, 16000), 2));
+            Room r (m); bare (r); r.st.set (layerS (0, sAzimuth), (float) deg); r.st.set (layerS (0, sWidth), w); r.begin(); r.on (60); r.go (16000); const double t = r.power (10000), f = (std::pow (rms (r.fold (0), 10000, 16000), 2) + std::pow (rms (r.fold (1), 10000, 16000), 2));
             lo = std::min (lo, t); hi = std::max (hi, t); flo = std::min (flo, f); fhi = std::max (fhi, f); CHECK (r.p[3] == 0, "LFE without being asked: %g", r.p[3]); if (! big) CHECK (r.p[6] + r.p[7] == 0, "rears in 5.1");
         }
         std::printf ("  %s: round the circle, widths 0 30 90: %.2f to %.2f dB against stereo; folded down %.2f to %.2f dB\n", big ? "7.1" : "5.1", db (std::sqrt (lo / plain)), db (std::sqrt (hi / plain)), db (std::sqrt (flo / plain)), db (std::sqrt (fhi / plain)));
         CHECK (db (std::sqrt (lo / plain)) > -0.1 && db (std::sqrt (hi / plain)) < 0.1, "power is not constant"); CHECK (db (std::sqrt (flo / plain)) > -3.1 && db (std::sqrt (fhi / plain)) < 3.9, "fold-down level");       // the standard fold-down takes 3 dB off a sound behind, and adds up what two speakers of one side share
+        double wlo = 1e9, whi = 0; for (int deg = -180; deg < 180; deg += 15) { Room r (m); r.st.set (layerS (0, sAzimuth), (float) deg); r.st.set (layerS (0, sWidth), 0); r.begin(); r.on (60); r.go (16000); const double t = r.power (10000); wlo = std::min (wlo, t); whi = std::max (whi, t); }
+        std::printf ("  with Weight as it loads: %.2f dB from the quietest angle to the loudest\n", db (std::sqrt (whi / wlo))); CHECK (db (std::sqrt (whi / wlo)) < 0.1, "Weight changes the level with the angle");
     }
     { double worst = 0; for (int deg : { 20, 60, 130, 180 }) { double q[2]; for (int n = 0; n < 2; ++n) { Room r (sk::OutMode::surround71); r.st.set (layerS (0, sAzimuth), (float) deg); r.begin(); r.on (n ? 115 : 48); r.go (16000); q[n] = rms (r.fold (1), 10000, 16000) / std::sqrt (r.power (10000)); } worst = std::max (worst, std::fabs (db (q[1] / q[0]))); } std::printf ("  tone after the fold-down: %.2f dB between 131 Hz and 6.3 kHz\n", worst); CHECK (worst < 0.1, "fold-down tone"); }
     std::printf ("distance, LFE, effects\n");

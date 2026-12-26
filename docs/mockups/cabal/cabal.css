@@ -1,0 +1,122 @@
+/* Cabal in the Summoner look. Window: 1280 x 820 design units.
+   Dark = Grimoire tokens, Light = parchment (docs/design-system/light-skin.md).
+   Type floor: nothing under 14px; no text fainter than --muted. */
+@font-face { font-family:'Fell SC'; src:url('../../../Common/Fonts/IMFellEnglishSC.ttf'); }
+@font-face { font-family:'Fell It'; src:url('../../../Common/Fonts/IMFellEnglishItalic.ttf'); }
+@font-face { font-family:'Spectral'; src:url('../../../Common/Fonts/SpectralRegular.ttf'); }
+@font-face { font-family:'Cinzel'; src:url('../../../Common/Fonts/CinzelBold.ttf'); }
+
+:root {
+  --bg:#120d0f; --raised:#1a1316; --glow:#2b1915; --line:#3a2a26; --edge:#6a5248; --fg:#e8dfcd; --muted:#a8977c;
+  --accent:#d9622e; --accent-hi:#f08a52; --on-accent:#1a0e08; --on:#e8dfcd; --on-ink:#1a0e08; --tick:rgba(232,223,205,.22);
+  --s1:#f08fb0; --s2:#62a0e0; --s3:#d9b94c; --s4:#b98be0; --s5:#66d0b4; --s6:#e0a04a; --s7:#93a4f4; --s8:#62bd7c;
+}
+body.light {
+  --bg:#f2ebda; --raised:#fbf7ec; --glow:#e6d9ba; --line:#c4b392; --edge:#8c7a58; --fg:#2b2018; --muted:#5c4c38;
+  --tint:58%;
+  --accent:#b04416; --accent-hi:#cc5a22; --on-accent:#fdf6e6; --on:#2b2018; --on-ink:#f2ebda; --tick:rgba(43,32,24,.35);
+  --s1:#a0406a; --s2:#2b5f98; --s3:#7d6312; --s4:#6f3f98; --s5:#126e5a; --s6:#8a500a; --s7:#41519c; --s8:#246a3c;
+}
+/* Displays stay dark in both themes and take the dark tokens back. */
+:root { --screen:#0b0709; --key-black:#120d0f; }
+body.light { --screen:#2a2f36; --key-black:#2a2f36; }
+.screen { --fg:#e8dfcd; --muted:#a8977c; --line:#3a2a26; --raised:#1a1316; --accent:#d9622e; --edge:#6a5248;
+  --s1:#f08fb0; --s2:#62a0e0; --s3:#d9b94c; --s4:#b98be0; --s5:#66d0b4; --s6:#e0a04a; --s7:#93a4f4; --s8:#62bd7c;
+  background:var(--screen); color:var(--fg); border:1px solid var(--line); border-radius:2px; overflow:hidden; }
+
+body.light .screen { --fg:#e9eaed; --muted:#b9bcc2; --line:#434b55; --raised:#343a43; --edge:#6b737e; }
+* { box-sizing:border-box; margin:0; padding:0; }
+html,body { background:#0b0809; }
+body.light, body.light html { background:#d8ceb8; }
+body { font:15px 'Spectral',serif; -webkit-user-select:none; user-select:none; }
+#fit { margin:0 auto; overflow:hidden; }
+#win { width:1280px; height:820px; position:relative; transform-origin:0 0; color:var(--fg); overflow:hidden;
+  border:1px solid var(--line); border-radius:2px; background:linear-gradient(var(--glow),var(--bg) 40%); }
+body.light #win { background:var(--bg); box-shadow:inset 0 0 0 4px var(--bg),inset 0 0 0 5.5px var(--muted); }
+button,select { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+button:focus-visible,[tabindex]:focus-visible { outline:2px solid var(--accent-hi); outline-offset:1px; }
+.abs { position:absolute; }
+.sc { font-family:'Fell SC',serif; letter-spacing:.04em; }
+.hint { font-family:'Fell It',serif; color:var(--muted); font-size:16px; }
+.muted { color:var(--muted); }
+.card { border:1px solid var(--line); border-radius:2px; background:var(--raised); }
+body:not(.light) .card { background:color-mix(in srgb,var(--raised) 85%,transparent); }
+.h { font:400 21px 'Fell SC',serif; letter-spacing:.06em; }
+
+/* keys, segments, tabs */
+a.key { color:var(--fg); }
+.key { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:30px; padding:0 12px; white-space:nowrap;
+  border:1px solid var(--edge); border-radius:2px; background:var(--raised); font:400 16px 'Fell SC',serif; }
+.key:hover { border-color:var(--accent-hi); }
+.key[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+.key.sq { width:30px; padding:0; }
+.field { display:inline-flex; align-items:center; justify-content:space-between; gap:10px; height:30px; padding:0 10px;
+  border:1px solid var(--edge); border-radius:2px; background:var(--raised); white-space:nowrap; }
+.field small { font:400 15px 'Fell SC',serif; color:var(--muted); }
+.seg { display:inline-flex; border:1px solid var(--edge); border-radius:2px; background:var(--raised); }
+.seg button { white-space:nowrap; height:28px; padding:0 14px; font:400 16px 'Fell SC',serif; color:var(--muted); }
+.seg button[aria-pressed=true] { background:var(--accent); color:var(--on-accent); }
+.tabs { display:flex; gap:26px; }
+.tabs button,.tabs a { font:400 19px 'Fell SC',serif; letter-spacing:.1em; color:var(--muted); height:34px; position:relative; text-decoration:none; }
+.tabs [aria-selected=true] { color:var(--accent); }
+.tabs [aria-selected=true]::after { content:''; position:absolute; bottom:0; left:50%; width:28px; height:2px; margin-left:-14px; background:var(--accent); }
+.lamp { width:11px; height:11px; border:1px solid var(--muted); transform:rotate(45deg); flex:none; }
+[aria-pressed=true]>.lamp { background:var(--c,var(--accent)); border-color:var(--c,var(--accent)); box-shadow:0 0 7px var(--c,var(--accent)); }
+
+/* dials and sliders (built by cabal.js) */
+.dial { display:flex; flex-direction:column; align-items:center; cursor:ns-resize; touch-action:none; }
+.dial svg { display:block; overflow:visible; }
+.dial label { font:400 16px 'Fell SC',serif; margin-top:3px; white-space:nowrap; cursor:inherit; }
+.sl { display:grid; grid-template-columns:64px 1fr 62px; align-items:center; gap:8px; height:26px; cursor:ew-resize; touch-action:none; }
+.sl label { font:400 15px 'Fell SC',serif; cursor:inherit; white-space:nowrap; }
+.sl .t { height:7px; border:1px solid var(--edge); background:var(--bg); position:relative; }
+.sl .f { position:absolute; left:0; top:0; bottom:0; background:var(--c,var(--accent)); }
+.sl .d { position:absolute; top:-3px; width:11px; height:11px; margin-left:-5px; background:var(--fg); transform:rotate(45deg); }
+.sl output { font-size:14px; text-align:right; white-space:nowrap; }
+
+/* header and footer */
+header { position:absolute; left:0; top:0; width:100%; height:66px; border-bottom:1px solid var(--line); }
+.brand { left:22px; top:9px; } .brand small { display:block; font:400 14px 'Fell SC',serif; color:var(--muted); }
+.brand b { display:block; font:400 27px/30px 'Cinzel',serif; letter-spacing:.1em; }
+.preset { left:218px; top:14px; width:230px; height:38px; display:flex; align-items:center; border:1px solid var(--accent); border-radius:2px; background:var(--raised); }
+.preset button { width:28px; height:36px; color:var(--accent); font-size:20px; flex:none; }
+.preset .n { flex:1; text-align:center; line-height:17px; } .preset .n b { display:block; font:400 17px 'Fell SC',serif; } .preset .n small { font-size:14px; color:var(--muted); }
+header .tabs { position:absolute; left:474px; top:17px; }
+.play { left:884px; top:17px; width:82px; height:32px; }
+.meters { left:1112px; top:8px; width:116px; font-size:14px; line-height:17px; }
+.gear { left:1232px; top:17px; }
+footer { position:absolute; left:22px; right:22px; bottom:5px; height:22px; display:flex; align-items:center; gap:14px; font-size:14px; color:var(--muted); }
+footer .key { height:22px; font-size:14px; } footer .cr { margin-left:auto; }
+
+/* pop-up over MAIN (Ties, Crypt, Forces, Rites) */
+.scrim { position:absolute; left:0; right:0; top:0; bottom:28px; background:rgba(8,5,6,.62); }
+.pop { position:absolute; left:39px; top:66px; width:1202px; height:726px; background:var(--bg); border:1px solid var(--edge); border-radius:2px; }
+.pop>.top { position:relative; height:52px; border-bottom:1px solid var(--line); }
+.pop>.top .tabs { position:absolute; left:20px; top:10px; }
+.pop>.top .x { position:absolute; right:12px; top:11px; }
+
+/* paged panels (Cabal.tabs) and the pop-ups' modulator strip */
+.panel { position:absolute; }
+.ptabs { display:flex; gap:16px; padding:0 12px; height:34px; white-space:nowrap; }
+.ptabs button { font:400 16px 'Fell SC',serif; color:var(--muted); height:32px; position:relative; }
+.ptabs [aria-selected=true] { color:var(--accent); }
+.ptabs [aria-selected=true]::after { content:''; position:absolute; bottom:0; left:50%; width:28px; height:2px; margin-left:-14px; background:var(--accent); }
+.pbody { position:absolute; left:8px; right:8px; top:38px; bottom:8px; }
+.flex { display:flex; align-items:center; gap:8px; white-space:nowrap; } .between { justify-content:space-between; } .around { justify-content:space-around; }
+.lbl { font:400 15px 'Fell SC',serif; color:var(--muted); }
+#mods { position:absolute; left:8px; top:632px; width:1186px; height:92px; overflow:hidden; }
+#mods .tabs { position:absolute; left:12px; top:0; } #mods .tabs button { height:30px; font-size:17px; }
+.cells { position:absolute; left:8px; right:8px; top:34px; display:grid; grid-template-columns:repeat(20,1fr); gap:3px; }
+.cells button { height:27px; border:1px solid var(--edge); border-bottom:3px solid var(--c); border-radius:2px; font-size:14px; }
+
+.sbody .macros { position:absolute; left:8px; right:8px; top:30px; } .sbody .macros .dial label { margin-top:0; font-size:14px; }
+.sbody .keys { position:absolute; left:8px; right:8px; top:34px; justify-content:space-between; }
+.sbody .keys .key { height:26px; font-size:14px; padding:0 8px; } .sbody .keys .seg button { height:24px; font-size:14px; padding:0 8px; }
+.lay { width:22px; height:22px; border:1px solid var(--c); border-radius:2px; color:var(--c); font-size:14px; }
+.lay[aria-pressed=true] { background:var(--c); color:var(--bg); }
+
+/* bar under the mockup: not part of the plugin */
+#bar { display:flex; gap:14px; justify-content:center; padding:10px; color:#a8977c; flex-wrap:wrap; }
+#bar a { color:#e8dfcd; } #bar button { color:#e8dfcd; border:1px solid #6a5248; padding:2px 10px; }
+#bar button[aria-pressed=true] { background:#d9622e; color:#1a0e08; }
+body.light #bar, body.light #bar a, body.light #bar button:not([aria-pressed=true]) { color:#2b2018; }

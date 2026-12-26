@@ -14,6 +14,7 @@ namespace cnc::ui
     //========================================================================== tokens
     static const Theme* now = &kDark;
     const Theme& T() { return *now; }
+    const Theme& Scr() { return now == &kLight ? kSlate : kDark; }
     void setLight (bool l) { now = l ? &kLight : &kDark; }
     static juce::File lightFile() { return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("AudioSummoner").getChildFile ("light-mode.txt"); }
     bool savedLight() { return lightFile().loadFileAsString().contains ("light=1"); }
@@ -62,7 +63,7 @@ namespace cnc::ui
         static const juce::Typeface::Ptr f[3] = { juce::Typeface::createSystemTypefaceFor (IBMPlexSansCondensedRegular_ttf, (size_t) IBMPlexSansCondensedRegular_ttfSize),
                                                   juce::Typeface::createSystemTypefaceFor (IBMPlexSansCondensedMedium_ttf, (size_t) IBMPlexSansCondensedMedium_ttfSize),
                                                   juce::Typeface::createSystemTypefaceFor (IBMPlexSansCondensedSemiBold_ttf, (size_t) IBMPlexSansCondensedSemiBold_ttfSize) };
-        return juce::Font (juce::FontOptions (f[juce::jlimit (0, 2, w)]).withPointHeight (px));
+        return juce::Font (juce::FontOptions (f[juce::jlimit (0, 2, w)]).withPointHeight (juce::jmax (11.0f, px)));      // nothing smaller than 11
     }
     juce::Font mono (float px)
     {
@@ -130,17 +131,12 @@ namespace cnc::ui
             g.setColour (col (d ? T().line2 : T().panelLine)); g.drawRoundedRectangle (r.reduced (0.2f), cr, 1.1f); return;
         }
         // flat, as the mockups: one fill and one thin line; a large plate carries a mark in each corner
-        cr = juce::jmin (r.getHeight() * 0.5f, f == Face::plate ? juce::jmax (cr, 12.0f) : f == Face::tray ? juce::jmax (cr, 8.0f) : juce::jmax (cr, 11.0f));
+        cr = juce::jmin (r.getHeight() * 0.5f, f == Face::plate ? 3.0f : 2.0f);
         const Col fill = f == Face::tray || f == Face::down ? (d ? body.darker (0.12f) : body.darker (0.04f)) : body;
         g.setColour (fill); g.fillRoundedRectangle (r, cr); g.setColour (col (d ? T().line2 : T().panelLine, f == Face::plate ? (d ? 0.62f : 0.8f) : d ? 0.8f : 0.9f)); g.drawRoundedRectangle (r.reduced (0.5f), cr, 1.0f);
-        if (f == Face::plate && r.getWidth() > 120 && r.getHeight() > 60)
-        {
-            g.setColour (col (d ? T().gold : T().line2)); const R in = r.reduced (5.5f); const float a = 9.0f;
-            for (int c = 0; c < 4; ++c) { const float x = c & 1 ? in.getRight() : in.getX(), y = c & 2 ? in.getBottom() : in.getY(), sx = c & 1 ? -1.0f : 1.0f, sy = c & 2 ? -1.0f : 1.0f; g.fillRect (R (juce::jmin (x, x + a * sx), y - 0.6f, a, 1.3f)); g.fillRect (R (x - 0.6f, juce::jmin (y, y + a * sy), 1.3f, a)); }
-        }
     }
-    static float pill (R r) { return juce::jmin (r.getHeight() * 0.5f, 12.0f); }
-    Col keyFill (bool hot, bool down) { return col (day() ? (down ? 0xd3c5a0u : hot ? 0xddd0aeu : T().tabClosed) : (down ? 0x1c1e23u : hot ? 0x33363fu : 0x23252cu)); }
+    static float pill (R r) { return juce::jmin (r.getHeight() * 0.5f, kBtn); }
+    Col keyFill (bool hot, bool down) { return col (day() ? (down ? 0xd3c5a0u : hot ? 0xddd0aeu : T().tabClosed) : (down ? 0x150f11u : hot ? 0x2b1f22u : 0x1f171au)); }
     Col quietInk() { return day() ? col (T().muted) : col (T().muted).interpolatedWith (col (T().text), 0.25f); }      // a segment or tab that is not chosen
     void flatKey (G& g, R r, bool hot, bool down, float alpha)
     {
@@ -208,7 +204,7 @@ namespace cnc::ui
     }
     float headLine (G& g, R r, const Str& name, const Str& live, Col k)
     {
-        const auto f = mono (11), n = plex (11.5f, 1); const R q (r.getX() + 10, r.getY() + 5, r.getWidth() - 20, 15); const float w = live.isEmpty() ? 0.0f : juce::jmin (q.getWidth(), wide (live, f) + 1); if (w > 0) text (g, live, q.withLeft (q.getRight() - w), f, k, Just::centredRight); if (name.isNotEmpty() && q.getWidth() - w > 24) text (g, name, q.withTrimmedRight (w > 0 ? w + 8 : 0), n, col (kDark.text2)); return q.getBottom();
+        const auto f = mono (11), n = plex (11.5f, 1); const R q (r.getX() + 10, r.getY() + 5, r.getWidth() - 20, 15); const float w = live.isEmpty() ? 0.0f : juce::jmin (q.getWidth(), wide (live, f) + 1); if (w > 0) text (g, live, q.withLeft (q.getRight() - w), f, k, Just::centredRight); if (name.isNotEmpty() && q.getWidth() - w > 24) text (g, name, q.withTrimmedRight (w > 0 ? w + 8 : 0), n, col (Scr().text2)); return q.getBottom();
     }
     void plate (G& g, R r, bool grid)
     {
@@ -244,7 +240,7 @@ namespace cnc::ui
     {
         for (int i = 0; i < n; ++i) { const float v = juce::jlimit (0.0f, 1.0f, (y[i] - lo) / (hi - lo)); const P2 q (r.getX() + r.getWidth() * (float) i / (float) juce::jmax (1, n - 1), r.getBottom() - v * r.getHeight()); if (i == 0 && start) p.startNewSubPath (q); else p.lineTo (q); }
     }
-    void axisHz (G& g, R r, float lo, float hi) { for (float f : { 100.0f, 1000.0f, 10000.0f }) if (f > lo * 1.2f && f < hi * 0.9f) text (g, f >= 1000 ? Str ((int) (f / 1000)) + "k" : Str ((int) f), R (juce::jmin (r.getRight() - 28, r.getX() + r.getWidth() * hzX (f, lo, hi) - 12), r.getBottom() - 14, 24, 12), mono (9.5f), col (kDark.muted), Just::centred); }
+    void axisHz (G& g, R r, float lo, float hi) { for (float f : { 100.0f, 1000.0f, 10000.0f }) if (f > lo * 1.2f && f < hi * 0.9f) text (g, f >= 1000 ? Str ((int) (f / 1000)) + "k" : Str ((int) f), R (juce::jmin (r.getRight() - 28, r.getX() + r.getWidth() * hzX (f, lo, hi) - 12), r.getBottom() - 14, 24, 12), mono (9.5f), col (Scr().muted), Just::centred); }
 
     //========================================================================== envelopes
     EnvPic::EnvPic (const EnvSet& s, R q) : e (s), r (q)
@@ -528,7 +524,7 @@ namespace cnc::ui
         const Just j = side ? Just::centredLeft : Just::centred; const Col name = busy ? accentOf (*this, h) : col (hot ? t.text : t.text2, al), num = busy ? accentOf (*this, h) : col (t.text, al);
         if (side) text (g, label, valueArea().translated (0, -16), plex (12, 1), name, j); else text (g, label.toUpperCase(), R (0, in ? 2 * rad + 29 : 8 + 2 * rad + 6, (float) getWidth(), 15), named (label.toUpperCase(), (float) getWidth(), 11.5f), name, j);
         if (box != nullptr || label.isEmpty() || (resting (shown()) && ! hot && ! busy)) return; if (! in) { text (g, shown(), valueArea(), mono (11), num, j); return; }
-        float px = 11.0f; const auto v = fitValue (shown(), 2 * rad - 15, px); text (g, v, R (2 * q, 16).withCentre (m), mono (juce::jmin (px, 11.0f)), num, Just::centred);
+        float px = 11.0f; const auto v = fitValue (shown(), 2 * rad - 15, px); text (g, v, R (2 * q, 18).withCentre (m), serif (juce::jmin (px, 11.0f) + 0.5f), num, Just::centred);
     }
     void Slim::paint (G& g)
     {
@@ -555,14 +551,17 @@ namespace cnc::ui
     }
     void Slider::mouseDown (const juce::MouseEvent& e) { ValueCtl::mouseDown (e); if (! dragging || e.x > getWidth() - (number ? 46 : 0)) return; dragPx = (float) juce::jmax (30, getWidth() - (number ? 58 : 12)); }
     void Slider::mouseDrag (const juce::MouseEvent& e) { ValueCtl::mouseDrag (e); }
-    void sliderTrack (G& g, R r, float n, float zero, Col colour, bool hot, float alpha)      // a fine line, its value in colour, a round point with a halo
+    void diamond (G& g, P2 c, float r, Col fill, Col edge) { juce::Path p; p.addQuadrilateral (c.x, c.y - r, c.x + r, c.y, c.x, c.y + r, c.x - r, c.y); g.setColour (fill); g.fillPath (p); g.setColour (edge); g.strokePath (p, juce::PathStrokeType (1.0f)); }
+    void sliderTrack (G& g, R r, float n, float zero, Col colour, bool hot, float alpha)      // a boxed track, its value in colour, a diamond to hold
     {
-        const bool dk = &T() == &kDark; const float y = r.getCentreY(), x = r.getX() + r.getWidth() * n;
-        g.setColour (col (dk ? T().line2 : T().line, alpha)); g.fillRoundedRectangle (R (r.getX() - 2, y - 1.0f, r.getWidth() + 4, 2.0f), 1.0f);
-        const float a = r.getX() + r.getWidth() * juce::jmin (n, zero), b = r.getX() + r.getWidth() * juce::jmax (n, zero); g.setColour (colour.withMultipliedAlpha (alpha)); if (b - a > 0.5f) g.fillRoundedRectangle (R (a, y - 1.3f, b - a, 2.6f), 1.3f);
-        const float q = hot ? 5.2f : 4.6f; halo (g, { x, y }, q * (hot ? 3.0f : 2.4f), colour, (hot ? 0.9f : 0.6f) * alpha);
-        g.setColour (col (dk ? 0xfdf8f2u : 0x2b2018u, alpha)); g.fillEllipse (R (2 * q, 2 * q).withCentre ({ x, y }));
+        const bool dk = &T() == &kDark; const float y = r.getCentreY(), x = r.getX() + r.getWidth() * n; const R box (r.getX() - 3, y - 3.5f, r.getWidth() + 6, 7);
+        g.setColour (col (dk ? T().bg : T().panel, alpha)); g.fillRect (box); g.setColour (col (dk ? T().line2 : T().panelLine, alpha)); g.drawRect (box, 1.0f);
+        const float a = r.getX() + r.getWidth() * juce::jmin (n, zero), b = r.getX() + r.getWidth() * juce::jmax (n, zero); g.setColour (colour.withMultipliedAlpha (alpha)); if (b - a > 0.5f) g.fillRect (R (a, box.getY() + 1, b - a, box.getHeight() - 2));
+        if (hot) halo (g, { x, y }, 14, colour, 0.8f * alpha);
+        diamond (g, { x, y }, hot ? 7.0f : 6.2f, col (dk ? 0xf3ead8u : 0x2b2018u, alpha), col (T().bg, alpha));
     }
+    // the family's small capitals on a key; where the word cannot fit at a readable size, the narrow face takes over
+    static juce::Font keyFont (const Str& s, float room, float px) { auto f = fell (px * 1.16f); float q = px * 1.16f; while (q > 11.5f && wide (s, f) > room) { q -= 0.5f; f = fell (q); } return wide (s, f) > room ? plex (px, 1) : f; }
     void Slider::paint (G& g)
     {
         auto r = getLocalBounds().toFloat(); if (number) { const auto at = r.removeFromRight (46); if (! resting (shown()) || hot || dragging) text (g, shown(), at, mono (11), col (T().text), Just::centredRight); r.removeFromRight (4); } r = r.reduced (7, 0);
@@ -572,15 +571,15 @@ namespace cnc::ui
     void Button::tick() { const bool n = on && on(); if (n != was) { was = n; repaint(); } }
     void Button::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); const bool o = on && on(), ok = ! enabled || enabled(); const Col full = dashed ? fill : litCol (fill, this), ink = primary ? col (0xfffaf2, ok ? 1.0f : 0.6f) : o ? (dashed ? inkOn (full) : litInk (full)) : col (hot ? T().text : T().text2, ok ? 1.0f : dimmed());
+        const auto r = getLocalBounds().toFloat(); const bool o = on && on(), ok = ! enabled || enabled(); const Col full = dashed ? fill : litCol (fill, this), ink = primary ? col (0x1a0e08, ok ? 1.0f : 0.6f) : o ? (dashed ? inkOn (full) : inkOn (full)) : col (hot ? T().text : T().text2, ok ? 1.0f : dimmed());
         const bool down = ok && isMouseButtonDown(), over = ok && hot; const R q = r.reduced (1, 1);
         if (primary) { const Col a = col (T().accent); g.setColour ((down ? a.darker (0.12f) : over ? a.brighter (0.14f) : a).withAlpha (ok ? 1.0f : 0.55f)); g.fillPath (tile (q, kBtn)); }
         else if (dashed) { const auto p = tile (r.reduced (0.5f), kBtn); g.setColour (o ? fill : col (T().panel)); g.fillPath (p); g.setColour (col (T().muted)); juce::Path d; const float l[] = { 4, 3 }; juce::PathStrokeType (1).createDashedStroke (d, p, l, 2); g.fillPath (d); }
-        else if (o) flatOn (g, q, full, over, down);
+        else if (o) { g.setColour (over ? full.brighter (0.12f) : full); g.fillPath (tile (q, kBtn)); }
         else if (flat) { if (over) flatKey (g, q, false, down); }                              // a heading that can be clicked: no fill until the mouse is on it
         else flatKey (g, q, over, down, ok ? 1.0f : 0.55f);
         if (onCard && ! o && ! day()) { g.setColour (juce::Colours::white.withAlpha (0.07f)); g.fillPath (tile (q, kBtn)); }      // a layer's card is as light as a key: one step lighter there
-        if (ok && key) ring (g, r, kBtn); if (icon) icon (g, dashed ? r : q, ink); else { snug (label, plex (px, 1), r.getWidth()); text (g, label, (dashed ? r : q).reduced (3, 0), plex (px, 1), dashed && ! o ? col (T().text) : ink, Just::centred); }
+        if (ok && key) ring (g, r, kBtn); if (icon) icon (g, dashed ? r : q, ink); else { const auto f = keyFont (label, r.getWidth() - 8, px); snug (label, f, r.getWidth()); text (g, label, (dashed ? r : q).reduced (3, 0), f, dashed && ! o ? col (T().text) : ink, Just::centred); }
     }
     void Button::mouseDown (const juce::MouseEvent& e) { if (source > 0) h.dragSrc = 0; Ctl::mouseDown (e); repaint(); }
     void Button::mouseDrag (const juce::MouseEvent& e) { h.dragSource (*this, e, source); }
@@ -589,8 +588,8 @@ namespace cnc::ui
     std::unique_ptr<juce::AccessibilityHandler> Button::createAccessibilityHandler() { return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::button, juce::AccessibilityActions().addAction (juce::AccessibilityActionType::press, [this] { if (go) go(); })); }
     void Lamp::paint (G& g)
     {
-        const auto m = getLocalBounds().toFloat().getCentre(); const bool o = get(); face (g, R (12, 12).withCentre (m), Face::tray, 6, col (T().tabClosed)); if (o) { if (&T() == &kDark) halo (g, m, 9, colour, 0.6f); g.setColour (colour); g.fillEllipse (R (8, 8).withCentre (m)); g.setColour (juce::Colours::white.withAlpha (0.55f)); g.fillEllipse (R (3, 3).withCentre (m.translated (-1.4f, -1.6f))); }
-        else { g.setColour (col (T().muted)); g.drawEllipse (R (7, 7).withCentre (m), 1.1f); } if (hot || (key && hasKeyboardFocus (false))) { g.setColour (col (key ? T().value : T().muted, 0.8f)); g.drawEllipse (R (12.5f, 12.5f).withCentre (m), 1); }
+        const auto m = getLocalBounds().toFloat().getCentre(); const bool o = get(); if (o) { if (&T() == &kDark) halo (g, m, 10, colour, 0.7f); diamond (g, m, 6.0f, colour, colour); } else diamond (g, m, 5.5f, col (T().panel), col (T().muted));
+        if (hot || (key && hasKeyboardFocus (false))) diamond (g, m, 7.5f, juce::Colours::transparentBlack, col (key ? T().value : T().muted, 0.8f));
     }
 
     void Menu::paint (G& g)
@@ -619,7 +618,7 @@ namespace cnc::ui
     void Seg::paint (G& g)
     {
         const auto r = getLocalBounds().toFloat(); flatKey (g, r.reduced (0.5f, 0.5f), false); const int n = items.size(), c = get(); const Col lit = litCol (col (T().sel), this);
-        for (int i = 0; i < n; ++i) { const R q = cell (i); snug (items[i], plex (12, 1), q.getWidth()); if (i == over && i != c) flatKey (g, q.reduced (1, 1), true); if (i == c) chosen (g, q.reduced (2.5f, 0.5f), lit); text (g, items[i], q.expanded (1, 0), plex (12, 1), i == c ? litInk (lit) : i == over ? col (T().text) : quietInk(), Just::centred); }
+        for (int i = 0; i < n; ++i) { const R q = cell (i); const auto f = keyFont (items[i], q.getWidth() - 6, 12); snug (items[i], f, q.getWidth()); if (i == over && i != c) flatKey (g, q.reduced (1, 1), true); if (i == c) { g.setColour (lit); g.fillPath (tile (q.reduced (1.5f, 1.5f), kBtn)); } text (g, items[i], q.expanded (1, 0), f, i == c ? inkOn (lit) : i == over ? col (T().text) : quietInk(), Just::centred); }
         if (key && hasKeyboardFocus (false)) ring (g, r, kBtn);
     }
     bool Seg::keyPressed (const juce::KeyPress& k) { const int d = k.isKeyCode (juce::KeyPress::rightKey) ? 1 : k.isKeyCode (juce::KeyPress::leftKey) ? -1 : 0; if (d == 0) return false; set (juce::jlimit (0, items.size() - 1, get() + d)); h.remake(); repaint(); return true; }
@@ -629,7 +628,7 @@ namespace cnc::ui
         const auto r = area(); const bool has = ! drawn || drawn(); const auto c = get(); const float s = hot || grab >= 0 || bendAt >= 0 ? 1.0f : 0.7f;
         {
             glim.take (has && c.n > 0 ? pathOf (c, r) : path ? path (r) : juce::Path()); P2 at[8]; const int m = h.sounding && points ? points (r, at) : 0; const float base = centre ? r.getCentreY() : r.getBottom(); const auto all = getLocalBounds().toFloat(); if (behindKey) glim.mark = (std::uint64_t) (std::int64_t) (behindKey() * 1024);
-            glim.curve (h, g, all, r, colour, base, s * (h.sounding ? 0.26f : 0.30f), at, m, ends, [&] (G& q) { plate (q, all, ! behind); if (centre) { q.setColour (col (kDark.line2, 0.7f)); q.fillRect (R (r.getX(), base, r.getWidth(), 0.8f)); } if (behind) behind (q, r); });
+            glim.curve (h, g, all, r, colour, base, s * (h.sounding ? 0.26f : 0.30f), at, m, ends, [&] (G& q) { plate (q, all, ! behind); if (centre) { q.setColour (col (Scr().line2, 0.7f)); q.fillRect (R (r.getX(), base, r.getWidth(), 0.8f)); } if (behind) behind (q, r); });
         }
         if (under) under (g, r);
         if (has && c.n > 0) for (int i = 0; i < c.n; ++i) { const P2 q (r.getX() + c.p[(size_t) i].x * r.getWidth(), r.getBottom() - c.p[(size_t) i].y * r.getHeight()); g.setColour (i == grab ? colour : col (T().inset)); g.fillEllipse (R (7, 7).withCentre (q)); g.setColour (colour.withAlpha (s)); g.drawEllipse (R (7, 7).withCentre (q), 1.5f); }
@@ -666,9 +665,9 @@ namespace cnc::ui
         void tick() override { const auto& t = p.tabs[(size_t) i]; const bool u = t.used && t.used(); if (u != was) { was = u; repaint(); } }
         void paint (G& g) override
         {
-            const auto& t = p.tabs[(size_t) i]; const bool o = p.cur == i; const auto r = getLocalBounds().toFloat(), z = r.reduced (1, 2); const Str& nm = t.brief.isNotEmpty() ? t.brief : t.name; const Col lit = tabCol (p, i); if (o) chosen (g, r.reduced (2, 0), lit); else if (hot) flatKey (g, r.reduced (1, 1), true);
+            const auto& t = p.tabs[(size_t) i]; const bool o = p.cur == i; const auto r = getLocalBounds().toFloat(), z = r.reduced (1, 2); const Str& nm = t.brief.isNotEmpty() ? t.brief : t.name; const Col lit = tabCol (p, i); if (o) { g.setColour (lit); g.fillRect (R (r.getCentreX() - 14, r.getBottom() - 3, 28, 2)); } else if (hot) { g.setColour (col (T().line2)); g.fillRect (R (r.getCentreX() - 14, r.getBottom() - 3, 28, 1)); }
             if (h.dragSrc > 0 && h.dragOver == this && ! o && h.dragFrom != this) { g.setColour (srcCol (h.dragSrc)); g.fillRect (R (z.getX() + 3, z.getBottom() - 2, (z.getWidth() - 6) * juce::jmin (1.0f, (float) h.dragHeld / 15), 2)); }
-            snug (nm, fell (13), r.getWidth() + 4); text (g, nm, r.translated (0, 0.5f), fell (13), o ? litInk (lit) : hot ? col (T().text) : quietInk(), Just::centred); if (was) { g.setColour (o ? litInk (lit) : t.source > 0 ? srcCol (t.source) : t.colour); g.fillEllipse (R (3.6f, 3.6f).withCentre ({ r.getRight() - 4.5f, r.getY() + 6 })); } if (key && hasKeyboardFocus (false)) ring (g, z, kBtn);
+            snug (nm, fell (13), r.getWidth() + 4); text (g, nm, r.translated (0, 0.5f), fell (13), o ? (day() ? col (T().text) : lit) : hot ? col (T().text) : quietInk(), Just::centred); if (was) { g.setColour (o ? (day() ? col (T().text) : lit) : t.source > 0 ? srcCol (t.source) : t.colour); g.fillEllipse (R (3.6f, 3.6f).withCentre ({ r.getRight() - 4.5f, r.getY() + 6 })); } if (key && hasKeyboardFocus (false)) ring (g, z, kBtn);
         }
         void mouseDown (const juce::MouseEvent&) override { h.dragSrc = 0; }
         void mouseDrag (const juce::MouseEvent& e) override { h.dragSource (*this, e, p.tabs[(size_t) i].source); }
@@ -704,8 +703,8 @@ namespace cnc::ui
             const Col k = ! frame.isTransparent() ? frame : marks && ! tabs.empty() ? tabs[(size_t) juce::jlimit (0, (int) tabs.size() - 1, cur)].colour : juce::Colours::transparentBlack;
             if (! k.isTransparent())
             {
-                const auto r = getLocalBounds().toFloat(); const R in = r.reduced (5.5f); if (! frame.isTransparent()) { g.setColour (k.withAlpha (0.8f)); g.drawRoundedRectangle (r.reduced (0.8f), 12, 1.3f); } g.setColour (k);
-                for (int c = 0; c < 4; ++c) { const float x = c & 1 ? in.getRight() : in.getX(), y = c & 2 ? in.getBottom() : in.getY(), sx = c & 1 ? -1.0f : 1.0f, sy = c & 2 ? -1.0f : 1.0f; g.fillRect (R (juce::jmin (x, x + 10 * sx), y - 0.6f, 10, 1.3f)); g.fillRect (R (x - 0.6f, juce::jmin (y, y + 10 * sy), 1.3f, 10)); }
+                const auto r = getLocalBounds().toFloat(); const R in = r.reduced (5.5f); if (! frame.isTransparent()) { g.setColour (k.withAlpha (0.8f)); g.drawRoundedRectangle (r.reduced (0.8f), 14, 1.3f); }
+                if (frame.isTransparent()) { g.setColour (k.withAlpha (0.9f)); g.fillRect (R (in.getX(), r.getY(), 28, 2)); }      // a marked panel: one short rule in its colour
             }
         }
         if (old.isNull()) return; const float f = juce::jlimit (0.0f, 1.0f, (float) (h.nowMs() - oldAt) / 90); if (f < 1) { g.setOpacity (1 - f); g.drawImage (old, getLocalBounds().withTrimmedTop ((int) foot() + 2).toFloat()); g.setOpacity (1); }
@@ -719,7 +718,7 @@ namespace cnc::ui
     void Panel::parentHierarchyChanged() { setOpaque (! bare && dynamic_cast<Page*> (getParentComponent()) != nullptr); }
     void Panel::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); auto all = [&] (G& q) { if (! bare) face (q, r, Face::plate, 8, col (T().panel)); if (tabs.size() > 1) flatKey (q, tray(), false); }; if (! isOpaque()) { all (g); return; }
+        const auto r = getLocalBounds().toFloat(); auto all = [&] (G& q) { if (! frame.isTransparent()) { q.setColour (col (T().panel).darker (0.04f)); q.fillRoundedRectangle (r.reduced (0.8f), 14); } else if (! bare) face (q, r, Face::plate, 8, col (T().panel)); if (tabs.size() > 1) { q.setColour (col (T().panelLine, 0.9f)); q.fillRect (R (tray().getX(), tray().getBottom() - 1, tray().getWidth(), 1)); } }; if (! isOpaque()) { all (g); return; }
         const float z = pixels (g); const auto t = tray(); const auto at = (h.root != nullptr ? h.root->getLocalPoint (this, P2()) : P2()) * z; const P2 in (at.x - std::floor (at.x + 0.001f), at.y - std::floor (at.y + 0.001f)); const std::uint64_t k = stir (stir (stir (stir (stir (stir (stir (T().panel, z), t.getWidth()), t.getX()), r.getWidth()), r.getHeight()), in.x), in.y) + (tabs.size() > 1 ? 1 : 0);      // on a page: one picture of the panel and what is behind its corners, made when it changes
         if (ground.isNull() || k != groundKey) { groundKey = k; ground = juce::Image (juce::Image::RGB, juce::jmax (1, (int) std::ceil (r.getWidth() * z + in.x - 0.001f)), juce::jmax (1, (int) std::ceil (r.getHeight() * z + in.y - 0.001f)), false); G q (ground); q.addTransform (juce::AffineTransform::scale (z).translated (in.x, in.y)); q.fillAll (col (T().bg)); face (q, r, Face::plate, 8, col (T().panel), {}, 1); all (q); }
         g.setOpacity (1); g.drawImageTransformed (ground, juce::AffineTransform::translation (-in.x, -in.y).scaled (1 / z));      // set on whole pixels
@@ -744,7 +743,7 @@ namespace cnc::ui
     static plant::Set plantSet (Host& h) { return { h.get (glob (uPlantSense)) * 0.01f, h.get (glob (uPlantSmooth)) * 0.01f, (std::uint32_t) h.get (glob (uPlantSeed)) }; }
     void drawSource (G& g, R r, Host& h, int s, Col k, bool live)
     {
-        const State& st = h.st(); juce::Path p; const float now_ = h.v.mod[(size_t) s]; const Col core = k.interpolatedWith (juce::Colours::white.withAlpha (k.getFloatAlpha()), 0.25f); auto lit = [&] (const juce::Path& a) { g.setColour (k.withMultipliedAlpha (0.20f)); g.strokePath (a, juce::PathStrokeType (3.8f)); g.setColour (core); g.strokePath (a, juce::PathStrokeType (1.3f)); }; auto dot = [&] (P2 a) { halo (g, a, 7, k, 0.8f); g.setColour (col (kDark.value)); g.fillEllipse (R (3.6f, 3.6f).withCentre (a)); };
+        const State& st = h.st(); juce::Path p; const float now_ = h.v.mod[(size_t) s]; const Col core = k.interpolatedWith (juce::Colours::white.withAlpha (k.getFloatAlpha()), 0.25f); auto lit = [&] (const juce::Path& a) { g.setColour (k.withMultipliedAlpha (0.20f)); g.strokePath (a, juce::PathStrokeType (3.8f)); g.setColour (core); g.strokePath (a, juce::PathStrokeType (1.3f)); }; auto dot = [&] (P2 a) { halo (g, a, 7, k, 0.8f); g.setColour (col (Scr().value)); g.fillEllipse (R (3.6f, 3.6f).withCentre (a)); };
         if (s <= mWheel || (s >= mLayer1 && s < mGest1))
         {
             const float v = s >= mMacro1 && s < mGest1 ? h.get (pMacros + s - mMacro1) * 0.01f : live && h.sounding ? now_ : 0.0f, u = md::twoSided (s, st) ? 0.5f * (v + 1) : v, y = r.getBottom() - juce::jlimit (0.0f, 1.0f, u) * r.getHeight(); g.setGradientFill (juce::ColourGradient (k.withMultipliedAlpha (0.42f), 0, y, k.withMultipliedAlpha (0.06f), 0, r.getBottom() + 1, false)); g.fillRect (R (r.getX(), y, r.getWidth(), r.getBottom() - y)); const float yl = juce::jmin (y, r.getBottom() - 1.4f); g.setColour (k.withMultipliedAlpha (0.20f)); g.fillRect (R (r.getX(), yl - 1.2f, r.getWidth(), 3.8f).getIntersection (r)); g.setColour (core); g.fillRect (R (r.getX(), yl, r.getWidth(), 1.3f)); return;
@@ -786,11 +785,11 @@ namespace cnc::ui
     void drawPad (G& g, R r, Host& h, bool nm)
     {
         const auto b = padBox (r); const P2 m = b.getCentre(); const float s = b.getWidth() / 2; float gains[kLayers]; const float x = h.sounding ? h.v.padX : h.get (pPadX), y = h.sounding ? h.v.padY : h.get (pPadY); padLevels (x, y, h.get (pCloseness) * 0.01f, h.get (pPadDepth) * 0.01f, h.get (pPadFloor), gains);
-        g.setColour (col (kDark.gold, 0.45f)); g.drawEllipse (b, 0.8f); g.setColour (col (kDark.line)); g.fillRect (R (m.x - s, m.y, 2 * s, 0.7f)); g.fillRect (R (m.x, m.y - s, 0.7f, 2 * s)); const P2 at (m.x + x * s, m.y - y * s);
-        for (int l = 0; l < kLayers; ++l) { float lx, ly; padLayer (l, lx, ly); const P2 q (m.x + lx * s, m.y - ly * s); const bool on = h.engineOf (l) < kEngines; const float a = juce::jlimit (0.0f, 1.0f, gains[l] * 0.5f); const Col k = slotCol (l, on ? 1.0f : 0.35f); if (on) { g.setColour (k.withMultipliedAlpha (0.12f + 0.6f * a)); g.drawLine ({ at, q }, 0.6f + 1.6f * a); halo (g, q, 17, k, a); } g.setColour (col (T().inset)); g.fillEllipse (R (19, 19).withCentre (q)); g.setColour (k); g.drawEllipse (R (19, 19).withCentre (q), 1.6f); text (g, Str (l + 1), R (20, 16).withCentre (q), plex (12, 2), col (kDark.text, on ? 1.0f : 0.5f), Just::centred);
-            if (nm && on) { const float ox = lx > 0.3f ? 14.0f : lx < -0.3f ? -74.0f : -30.0f, oy = std::abs (lx) <= 0.3f ? (ly > 0 ? -26.0f : 12.0f) : -7.0f; text (g, h.layerName (l), R (q.x + ox, q.y + oy, 60, 14), plex (11), col (kDark.text2), lx > 0.3f ? Just::centredLeft : lx < -0.3f ? Just::centredRight : Just::centred); } }
-        if (h.st().nPath > 1) { juce::Path p; for (int i = 0; i <= 120; ++i) { float a, c; padPath (h.st(), (float) i / 120.0f, a, c); const P2 q (m.x + a * s, m.y - c * s); if (i == 0) p.startNewSubPath (q); else p.lineTo (q); } g.setColour (col (kDark.trace, 0.6f)); g.strokePath (p, juce::PathStrokeType (1.2f)); }
-        halo (g, at, 14, col (kDark.value), 0.8f); g.setColour (col (kDark.value)); g.fillEllipse (R (8, 8).withCentre (at));
+        g.setColour (col (Scr().gold, 0.45f)); g.drawEllipse (b, 0.8f); g.setColour (col (Scr().line)); g.fillRect (R (m.x - s, m.y, 2 * s, 0.7f)); g.fillRect (R (m.x, m.y - s, 0.7f, 2 * s)); const P2 at (m.x + x * s, m.y - y * s);
+        for (int l = 0; l < kLayers; ++l) { float lx, ly; padLayer (l, lx, ly); const P2 q (m.x + lx * s, m.y - ly * s); const bool on = h.engineOf (l) < kEngines; const float a = juce::jlimit (0.0f, 1.0f, gains[l] * 0.5f); const Col k = slotCol (l, on ? 1.0f : 0.35f); if (on) { g.setColour (k.withMultipliedAlpha (0.12f + 0.6f * a)); g.drawLine ({ at, q }, 0.6f + 1.6f * a); halo (g, q, 17, k, a); } g.setColour (col (T().inset)); g.fillEllipse (R (19, 19).withCentre (q)); g.setColour (k); g.drawEllipse (R (19, 19).withCentre (q), 1.6f); text (g, Str (l + 1), R (20, 16).withCentre (q), plex (12, 2), col (Scr().text, on ? 1.0f : 0.5f), Just::centred);
+            if (nm && on) { const float ox = lx > 0.3f ? 14.0f : lx < -0.3f ? -74.0f : -30.0f, oy = std::abs (lx) <= 0.3f ? (ly > 0 ? -26.0f : 12.0f) : -7.0f; text (g, h.layerName (l), R (q.x + ox, q.y + oy, 60, 14), plex (11), col (Scr().text2), lx > 0.3f ? Just::centredLeft : lx < -0.3f ? Just::centredRight : Just::centred); } }
+        if (h.st().nPath > 1) { juce::Path p; for (int i = 0; i <= 120; ++i) { float a, c; padPath (h.st(), (float) i / 120.0f, a, c); const P2 q (m.x + a * s, m.y - c * s); if (i == 0) p.startNewSubPath (q); else p.lineTo (q); } g.setColour (col (Scr().trace, 0.6f)); g.strokePath (p, juce::PathStrokeType (1.2f)); }
+        halo (g, at, 14, col (Scr().value), 0.8f); g.setColour (col (Scr().value)); g.fillEllipse (R (8, 8).withCentre (at));
     }
 
     //========================================================================== the foot of every page
@@ -802,7 +801,7 @@ namespace cnc::ui
             const int lit = h.sounding ? h.v.keyLit[(size_t) n] : 0; const Col lc = lit > 0 ? slotCol (lit - 1) : Col(); if (isB (n)) { blacks.push_back ({ R (x - w * 0.31f, r.getY(), w * 0.62f, r.getHeight() * 0.62f), n }); continue; }
             const R k (x, r.getY(), w - 1, r.getHeight()); g.setGradientFill (juce::ColourGradient (lit ? lc : col (0xd9cdb2), 0, r.getY(), lit ? lc.brighter (0.15f) : col (0xefe5cf), 0, r.getBottom(), false)); g.fillRect (k); if (n % 12 == 0 && w > 13) text (g, noteName (n), k.withTrimmedTop (r.getHeight() - 14), plex (10), col (0x3a2c2a), Just::centred); x += w;
         }
-        for (auto& [k, n] : blacks) { const int lit = h.sounding ? h.v.keyLit[(size_t) n] : 0; g.setColour (col (0x0c0d0e)); g.fillRect (k); g.setColour (lit ? slotCol (lit - 1) : col (0x23262c)); g.fillRect (k.reduced (1.2f, 0).withTrimmedBottom (4)); }
+        for (auto& [k, n] : blacks) { const int lit = h.sounding ? h.v.keyLit[(size_t) n] : 0; g.setColour (col (&T() == &kLight ? 0x2a2f36u : 0x0c0d0eu)); g.fillRect (k); g.setColour (lit ? slotCol (lit - 1) : col (0x23262c)); g.fillRect (k.reduced (1.2f, 0).withTrimmedBottom (4)); }
     }
     static int keyAt (P2 p, R r, int lo, int hi)
     {
@@ -829,15 +828,15 @@ namespace cnc::ui
         struct Cell : Display { using Display::Display; int s = 0; void tick() override { if (! h.sounding || ((h.beat + s) & 1) == 0) Display::tick(); }      // 15 a second
             void mouseDown (const juce::MouseEvent&) override { h.dragSrc = 0; } void mouseDrag (const juce::MouseEvent& e) override { h.dragSource (*this, e, s); }
             void mouseUp (const juce::MouseEvent& e) override { if (h.dropSource (*this, e) || ! getLocalBounds().contains (e.getPosition())) return; auto* H = &h; const int q = s; h.lastSrc = q; pickDest (h, *this, [H, q] (int d) { H->connect (q, d); }); } };
-        auto c = std::make_unique<Cell> (h, [&h, s] (G& g, R q) { const int used = h.rowsFrom (s); const Col k = srcCol (s, false).withMultipliedAlpha (used ? 1.0f : 0.5f); g.setColour (k); g.fillRect (q.withHeight (2)); text (g, srcShort (s), R (q.getX() + 2, q.getY() + 3, q.getWidth() - 3, 12), plex (10, 1), col (used ? kDark.text : kDark.muted)); if (used > 1) text (g, Str (used), R (q.getX(), q.getY() + 3, q.getWidth() - 1, 12), plex (10, 1), k, Just::centredRight); drawSource (g, q.withTrimmedTop (q.getHeight() < 40 ? 15.0f : 19.0f).reduced (3, q.getHeight() < 40 ? 2.0f : 3.0f), h, s, k, true); });
+        auto c = std::make_unique<Cell> (h, [&h, s] (G& g, R q) { const int used = h.rowsFrom (s); const Col k = srcCol (s, false).withMultipliedAlpha (used ? 1.0f : 0.5f); if (q.getHeight() < 28) { g.setColour (k); g.fillRect (q.withTrimmedTop (q.getHeight() - 3)); text (g, srcShort (s), q.withTrimmedBottom (2), fell (wide (srcShort (s), fell (13.5f)) > q.getWidth() - 2 ? 11.5f : 13.5f), col (used ? Scr().text : Scr().muted), Just::centred); if (used > 1) text (g, Str (used), q.withTrimmedRight (3).withTrimmedBottom (2), plex (10, 1), srcCol (s, false), Just::centredRight); return; } g.setColour (k); g.fillRect (q.withHeight (2)); text (g, srcShort (s), R (q.getX() + 2, q.getY() + 3, q.getWidth() - 3, 12), plex (10, 1), col (used ? Scr().text : Scr().muted)); if (used > 1) text (g, Str (used), R (q.getX(), q.getY() + 3, q.getWidth() - 1, 12), plex (10, 1), k, Just::centredRight); drawSource (g, q.withTrimmedTop (q.getHeight() < 40 ? 15.0f : 19.0f).reduced (3, q.getHeight() < 40 ? 2.0f : 3.0f), h, s, k, true); });
         c->s = s; c->grid = false; c->tip = "Drag " + srcName (s) + " onto a dial to move it, with Alt the other way, or click it for a list." + (h.rowsFrom (s) == 0 ? Str() : " It moves " + Str (h.rowsFrom (s)) + (h.rowsFrom (s) == 1 ? " control now." : " controls now."));
         return c;
     }
     std::vector<int> stripSources() { std::vector<int> o; for (int s = 1; s < kSources; ++s) if (! (s >= mMacro1 && s < mGest1)) o.push_back (s); return o; }
     static void modStrip (Panel& p)
     {
-        Host& h = p.h; const auto all = stripSources(); const float one = ((float) p.getWidth() - 4) / (float) all.size();
-        for (size_t i = 0; i < all.size(); ++i) { auto c = sourceCell (h, all[i]); c->setBounds (R (2 + one * (float) i, 30, one - 2, (float) p.getHeight() - 33).toNearestInt()); p.addAndMakeVisible (*c); p.kids.push_back (std::move (c)); }
+        Host& h = p.h; const auto all = stripSources(); const size_t row = (all.size() + 1) / 2; const float one = ((float) p.getWidth() - 4) / (float) row, tall = ((float) p.getHeight() - 33) / 2;      // two rows, so that the names are readable
+        for (size_t i = 0; i < all.size(); ++i) { auto c = sourceCell (h, all[i]); c->setBounds (R (2 + one * (float) (i % row), 30 + tall * (float) (i / row), one - 2, tall - 2).toNearestInt()); p.addAndMakeVisible (*c); p.kids.push_back (std::move (c)); }
     }
     Panel& footBar (Page& pg, R r, int openTab, bool six)
     {
@@ -852,16 +851,16 @@ namespace cnc::ui
                 case 0: { const float x0 = p.tray().getRight() + 12, w = ((float) p.getWidth() - 10 - x0 + 6) / 8; for (int m = 0; m < 8; ++m) { const auto& nm = h.st().macroName[(size_t) m]; auto& k = p.add<Knob> (R (x0 + w * (float) m, 3, w - 6, 38), pMacros + m, nm[0] ? Str (nm.data()) : Str (control (pMacros + m).name).fromLastOccurrenceOf (" ", false, false), col (T().accent)); k.side = true; k.rad = 11; k.dragPx = 240; } break; }
                 case 1: keysTab (p, 38); break;
                 case 2: p.lamp (17, 47, glob (uChordOn), sq); p.note (R (30, 39, 96, 16), "Chord player", col (T().text), 12, Just::centredLeft, 1); cap (134, 41, "Key", 34); p.menu (R (168, 37, 118, 21), glob (uKey), list (names::key)); cap (134, 72, "Mode", 34); p.menu (R (168, 68, 118, 21), glob (uMode), list (names::mode)).arrows = false; cap (298, 41, "Chord", 44); p.menu (R (342, 37, 140, 21), glob (uChord), list (names::chord)); cap (298, 72, "Voicing", 44); p.menu (R (342, 68, 140, 21), glob (uVoicing), list (names::voicing));
-                    p.display (R (496, 34, 316, 60), [&h] (G& g, R r) { int o[7]; const int k = 60 + h.geti (glob (uKey)), n = ply::chordOf (h.st(), k, o); text (g, "The key " + noteName (k) + " plays", R (r.getX() + 8, r.getY() + 3, 100, 14), plex (11), col (kDark.muted)); keyboard (g, r.withTrimmedTop (18).reduced (5, 3), h, 48, 95); for (int i = 0; i < n; ++i) text (g, noteName (o[i]), R (r.getX() + 108 + 28.0f * (float) i, r.getY() + 3, 28, 14), plex (12, 1), col (kDark.fam[famSeq])); }).grid = false;
+                    p.display (R (496, 34, 316, 60), [&h] (G& g, R r) { int o[7]; const int k = 60 + h.geti (glob (uKey)), n = ply::chordOf (h.st(), k, o); text (g, "The key " + noteName (k) + " plays", R (r.getX() + 8, r.getY() + 3, 100, 14), plex (11), col (Scr().muted)); keyboard (g, r.withTrimmedTop (18).reduced (5, 3), h, 48, 95); for (int i = 0; i < n; ++i) text (g, noteName (o[i]), R (r.getX() + 108 + 28.0f * (float) i, r.getY() + 3, 28, 14), plex (12, 1), col (Scr().fam[famSeq])); }).grid = false;
                     p.sideDial (glob (uStrum), 824, 64, 19, 106, "Strum", sq); p.sideDial (glob (uChordSpread), 932, 64, 19, 106, "Spread", sq); p.sideDial (glob (uTilt), 1040, 64, 19, 106, "Tilt", sq); p.sideDial (glob (uHuman), 1148, 64, 19, 106, "Human", sq); break;
                 case 3: p.lamp (17, 47, glob (uArpOn), sq); p.note (R (30, 39, 96, 16), "Arpeggiator", col (T().text), 12, Just::centredLeft, 1); cap (134, 41, "Order", 34); p.menu (R (168, 37, 150, 21), glob (uArpOrder), list (names::order)); cap (134, 72, "Rate", 34); p.menu (R (168, 68, 66, 21), glob (uArpRate), list (names::rate)).arrows = false; p.seg (R (240, 68, 78, 21), glob (uArpFeel), { "S", "T", "D" });
-                    p.display (R (330, 35, 330, 58), [&h] (G& g, R r) { const auto& pt = h.st().pattern[(size_t) h.geti (glob (uPattern))]; const int n = juce::jlimit (1, 64, h.geti (glob (uArpSteps))); const float w = r.getWidth() / (float) n; for (int i = 0; i < n; ++i) { const auto& s = pt.step[(size_t) i]; const bool nowS = h.sounding && h.v.arpStep == i; if (s.rest) { g.setColour (col (kDark.muted)); g.fillRect (R (r.getX() + w * ((float) i + 0.3f), r.getCentreY(), w * 0.4f, 1)); continue; } const float v = (float) s.velocity / 127.0f; g.setColour (nowS ? col (kDark.value) : col (kDark.fam[famSeq], s.note >= 0 ? 0.9f : 0.5f)); const float y = r.getBottom() - 4 - v * (r.getHeight() - 10); g.fillRect (R (r.getX() + w * (float) i + 1, y, juce::jmax (1.0f, (w - 2) * juce::jmin (1.0f, (float) s.length / 100.0f)), r.getBottom() - 4 - y)); } });
+                    p.display (R (330, 35, 330, 58), [&h] (G& g, R r) { const auto& pt = h.st().pattern[(size_t) h.geti (glob (uPattern))]; const int n = juce::jlimit (1, 64, h.geti (glob (uArpSteps))); const float w = r.getWidth() / (float) n; for (int i = 0; i < n; ++i) { const auto& s = pt.step[(size_t) i]; const bool nowS = h.sounding && h.v.arpStep == i; if (s.rest) { g.setColour (col (Scr().muted)); g.fillRect (R (r.getX() + w * ((float) i + 0.3f), r.getCentreY(), w * 0.4f, 1)); continue; } const float v = (float) s.velocity / 127.0f; g.setColour (nowS ? col (Scr().value) : col (Scr().fam[famSeq], s.note >= 0 ? 0.9f : 0.5f)); const float y = r.getBottom() - 4 - v * (r.getHeight() - 10); g.fillRect (R (r.getX() + w * (float) i + 1, y, juce::jmax (1.0f, (w - 2) * juce::jmin (1.0f, (float) s.length / 100.0f)), r.getBottom() - 4 - y)); } });
                     p.sideDial (glob (uArpSteps), 676, 64, 19, 120, "Steps", sq); p.sideDial (glob (uArpOct), 800, 64, 19, 120, "Octaves", sq); p.sideDial (glob (uArpGate), 924, 64, 19, 120, "Gate", sq); p.sideDial (glob (uArpSwing), 1048, 64, 19, 120, "Swing", sq); p.toggle (R (1180, 37, 72, 22), "Latch", glob (uLatch)); p.toggle (R (1180, 67, 72, 22), "Retrig", glob (uRetrig)); break;
                 case 4: p.lamp (17, 47, glob (uStutOn), sq); p.note (R (30, 39, 96, 16), "Stutter", col (T().text), 12, Just::centredLeft, 1); { auto& k = p.add<Num> (R (134, 37, 120, 21), glob (uStutKey), "Hold key", sq); k.fmt = [] (float v) { return noteName (juce::roundToInt (v)); }; } p.add<Num> (R (134, 68, 120, 21), glob (uStutBars), "Bars", sq); p.menu (R (262, 37, 120, 21), glob (uStutGrid), list (names::rate)).prefix = "Grid "; p.toggle (R (262, 68, 120, 21), "Next beat", glob (uStutNext));
-                    p.display (R (394, 34, 330, 60), [&h] (G& g, R r) { static const char* const ln[] = { "Repeat", "Reverse", "Tape stop", "Freeze", "Silence" }; for (int l = 0; l < 5; ++l) { const float y = r.getY() + r.getHeight() * (float) l / 5; text (g, ln[l], R (r.getX() + 4, y, 50, r.getHeight() / 5), plex (10), col (kDark.muted)); } const auto& s = h.st(); const float x0 = r.getX() + 52, w = (r.getWidth() - 54) / juce::jmax ((double) 1.0f, (float) h.geti (glob (uStutBars)) * 4 / md::rateBeats (h.geti (glob (uStutGrid)))); for (int i = 0; i < s.nStutter; ++i) { const auto& b = s.stutter[(size_t) i]; g.setColour (col (kDark.fam[famSeq], 0.8f)); g.fillRect (R (x0 + w * b.start, r.getY() + r.getHeight() * b.lane / 5 + 2, juce::jmax (2.0f, w * b.len - 1), r.getHeight() / 5 - 4)); } if (h.v.stutPos >= 0 && h.sounding) { g.setColour (col (kDark.value)); g.fillRect (R (x0 + h.v.stutPos * (r.getWidth() - 54), r.getY(), 1.2f, r.getHeight())); } }).grid = false;
+                    p.display (R (394, 34, 330, 60), [&h] (G& g, R r) { static const char* const ln[] = { "Repeat", "Reverse", "Tape stop", "Freeze", "Silence" }; for (int l = 0; l < 5; ++l) { const float y = r.getY() + r.getHeight() * (float) l / 5; text (g, ln[l], R (r.getX() + 4, y, 50, r.getHeight() / 5), plex (10), col (Scr().muted)); } const auto& s = h.st(); const float x0 = r.getX() + 52, w = (r.getWidth() - 54) / juce::jmax ((double) 1.0f, (float) h.geti (glob (uStutBars)) * 4 / md::rateBeats (h.geti (glob (uStutGrid)))); for (int i = 0; i < s.nStutter; ++i) { const auto& b = s.stutter[(size_t) i]; g.setColour (col (Scr().fam[famSeq], 0.8f)); g.fillRect (R (x0 + w * b.start, r.getY() + r.getHeight() * b.lane / 5 + 2, juce::jmax (2.0f, w * b.len - 1), r.getHeight() / 5 - 4)); } if (h.v.stutPos >= 0 && h.sounding) { g.setColour (col (Scr().value)); g.fillRect (R (x0 + h.v.stutPos * (r.getWidth() - 54), r.getY(), 1.2f, r.getHeight())); } }).grid = false;
                     p.sideDial (glob (uStutTone), 740, 64, 19, 124, "Tone", sq); p.sideDial (glob (uStutFade), 868, 64, 19, 124, "Fade", sq); p.sideDial (glob (uStutStop), 996, 64, 19, 124, "Stop", sq); p.sideDial (glob (uStutMix), 1124, 64, 19, 124, "Mix", sq); break;
                 default: { cap (14, 41, "Play", 56); p.seg (R (72, 37, 220, 21), glob (uPoly), list (names::poly)); cap (14, 72, "When full", 56); p.seg (R (72, 68, 220, 21), glob (uSteal), list (names::steal)); p.add<Num> (R (302, 37, 104, 21), glob (uVoices), "Voices", col (T().value)); p.add<Num> (R (302, 68, 104, 21), glob (uBendUp), "Bend", col (T().value)); cap (418, 41, "Same note", 100); p.menu (R (416, 68, 160, 21), glob (uSameNote), list (names::same));
-                    p.display (R (588, 35, 116, 58), [&h] (G& g, R r) { const int n = juce::jlimit (1, 32, h.geti (glob (uVoices))), v = h.sounding ? h.v.voices : 0; text (g, Str (v) + " of " + Str (n) + " sound", R (r.getX() + 8, r.getY() + 3, r.getWidth() - 12, 14), plex (11), col (kDark.muted)); const float w = (r.getWidth() - 16) / 16; for (int i = 0; i < n; ++i) { const R c (r.getX() + 8 + w * (float) (i % 16), r.getY() + 21 + 16.0f * (float) (i / 16), w - 3, 13); g.setColour (i < v ? col (kDark.trace) : col (kDark.line)); g.fillRect (c); } }).grid = false;
+                    p.display (R (588, 35, 116, 58), [&h] (G& g, R r) { const int n = juce::jlimit (1, 32, h.geti (glob (uVoices))), v = h.sounding ? h.v.voices : 0; text (g, Str (v) + " of " + Str (n) + " sound", R (r.getX() + 8, r.getY() + 3, r.getWidth() - 12, 14), plex (11), col (Scr().muted)); const float w = (r.getWidth() - 16) / 16; for (int i = 0; i < n; ++i) { const R c (r.getX() + 8 + w * (float) (i % 16), r.getY() + 21 + 16.0f * (float) (i / 16), w - 3, 13); g.setColour (i < v ? col (Scr().trace) : col (Scr().line)); g.fillRect (c); } }).grid = false;
                     { const int c[] = { glob (uGlide), glob (uDrift), glob (uAnalog), glob (uSpread), glob (uRoom), glob (uWidth), glob (uA4) }; const char* const n[] = { "Glide", "Drift", "Analog", "Spread", "Room", "Width", "Tuning" }; for (int i = 0; i < 7; ++i) p.dial (c[i], 750 + 76 * i, 45, 12, n[i], col (T().value)); } }
             }
                     if (tab > 0) for (auto& k : p.kids) k->setTopLeftPosition (12 + juce::roundToInt ((float) (k->getX() - 8) * 0.976f), k->getY() + 4);      // laid out for 1264 across
@@ -893,9 +892,9 @@ namespace cnc::ui
         {
             ModuleName (Host& x, int layer_, int fx_) : Ctl (x), layer (layer_), fx (fx_) { setTitle ("Name"); setWantsKeyboardFocus (true); } int layer, fx; Str name; bool asked = false;
             void tick() override { if (! asked && isShowing()) { asked = true; edit(); } }
-            void paint (G& g) override { const auto r = getLocalBounds().toFloat(); g.setColour (col (T().inset)); g.fillRoundedRectangle (r, 7); ring (g, r, 7); if (box == nullptr) text (g, name.isEmpty() ? Str ("Click to type a name") : name, r.reduced (9, 0), plex (12), col (kDark.text)); }
+            void paint (G& g) override { const auto r = getLocalBounds().toFloat(); g.setColour (col (T().inset)); g.fillRoundedRectangle (r, 7); ring (g, r, 7); if (box == nullptr) text (g, name.isEmpty() ? Str ("Click to type a name") : name, r.reduced (9, 0), plex (12), col (Scr().text)); }
             void mouseUp (const juce::MouseEvent&) override { edit(); }
-            void edit() { typeIn (getLocalBounds().toFloat(), name, [this] (const Str& s) -> Str { name = s.trim(); return save(); }); if (box != nullptr) { box->setTextToShowWhenEmpty ("Type a name", col (kDark.muted)); box->onTextChange = [this] { if (box != nullptr) name = box->getText().trim(); }; } }
+            void edit() { typeIn (getLocalBounds().toFloat(), name, [this] (const Str& s) -> Str { name = s.trim(); return save(); }); if (box != nullptr) { box->setTextToShowWhenEmpty ("Type a name", col (Scr().muted)); box->onTextChange = [this] { if (box != nullptr) name = box->getText().trim(); }; } }
             Str save() { if (name.isEmpty()) return "Type a name."; if (! h.p.saveModule (name, layer, fx)) return "This could not be saved."; moduleShown (h, layer, fx) = name; if (fx < 0) h.p.desk.srcEngine[(size_t) layer] = h.engineOf (layer); h.status = name + " is saved."; h.remake(); closeSheet (h); return {}; }
         };
         void saveModuleSheet (Host& h, int layer, int fx)
@@ -976,13 +975,13 @@ namespace cnc::ui
         // where the two dials are set (solid), and where modulation is pushing them right now (ring)
         if (const auto g_ = grabbed(); (g_.dialX >= 0 || g_.dialY >= 0) && ghost != std::array<float, 4> {})
         {
-            const float side = corner ? 38.0f : 56.0f; const R pad (r.getRight() - side - 8, r.getBottom() - side - (corner ? 22.0f : 28.0f), side, side); g.setColour (col (kDark.inset, 0.8f)); g.fillRoundedRectangle (pad, 6); g.setColour (col (kDark.line2)); g.drawRoundedRectangle (pad, 6, 1); const R in = pad.reduced (6);
+            const float side = corner ? 38.0f : 56.0f; const R pad (r.getRight() - side - 8, r.getBottom() - side - (corner ? 22.0f : 28.0f), side, side); g.setColour (col (Scr().inset, 0.8f)); g.fillRoundedRectangle (pad, 6); g.setColour (col (Scr().line2)); g.drawRoundedRectangle (pad, 6, 1); const R in = pad.reduced (6);
             auto at_ = [&] (float x, float y) { return P2 (in.getX() + in.getWidth() * x, in.getBottom() - in.getHeight() * y); }; const P2 set_ = at_ (ghost[0], ghost[1]), now_ = at_ (ghost[2], ghost[3]);
-            g.setColour (col (kDark.value, 0.5f)); g.drawLine ({ set_, now_ }, 1.0f); g.setColour (col (kDark.text)); g.fillEllipse (R (6, 6).withCentre (set_));
-            if (set_.getDistanceFrom (now_) > 1.5f) { g.setColour (col (kDark.value)); g.drawEllipse (R (8, 8).withCentre (now_), 1.6f); }
+            g.setColour (col (Scr().value, 0.5f)); g.drawLine ({ set_, now_ }, 1.0f); g.setColour (col (Scr().text)); g.fillEllipse (R (6, 6).withCentre (set_));
+            if (set_.getDistanceFrom (now_) > 1.5f) { g.setColour (col (Scr().value)); g.drawEllipse (R (8, 8).withCentre (now_), 1.6f); }
         }
         const Str hint = words(); if (hint.isEmpty()) return; if (tip != hint) tip = hint;
-        const float px = corner ? 10.5f : 11.5f; g.setColour (col (kDark.muted)); g.setFont (plex (px)); g.drawFittedText (hint, r.withTrimmedTop (r.getHeight() - (corner ? 17.0f : 20.0f)).translated (0, corner ? -3.0f : -4.0f).reduced (4, 0).toNearestInt(), juce::Justification::centred, 1, 0.8f);
+        const float px = corner ? 10.5f : 11.5f; g.setColour (col (Scr().muted)); g.setFont (plex (px)); g.drawFittedText (hint, r.withTrimmedTop (r.getHeight() - (corner ? 17.0f : 20.0f)).translated (0, corner ? -3.0f : -4.0f).reduced (4, 0).toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }
     void BigToy::mouseDown (const juce::MouseEvent& e)
     {
