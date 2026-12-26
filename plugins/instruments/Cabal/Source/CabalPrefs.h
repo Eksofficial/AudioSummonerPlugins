@@ -1,4 +1,4 @@
-// Cabal: what the window remembers between sessions, for every instance: whether a change is played at once, and the favourite presets.
+// Cabal: what the window remembers between sessions, for every instance: whether a change is played at once, whether it animates, and the favourite presets.
 #pragma once
 #include <juce_data_structures/juce_data_structures.h>
 
@@ -10,6 +10,10 @@ namespace cnc::prefs
     inline bool& hearSlot() { static bool on = file ("cabal-hear.txt").loadFileAsString().trim() != "off"; return on; }
     inline bool hearChanges() { return hearSlot(); }
     inline void setHearChanges (bool on) { hearSlot() = on; write ("cabal-hear.txt", on ? "on" : "off"); }
+
+    inline bool& animationSlot() { static bool on = file ("cabal-animations.txt").loadFileAsString().trim() != "off"; return on; }
+    inline bool animations() { return animationSlot(); }
+    inline void setAnimations (bool on) { animationSlot() = on; write ("cabal-animations.txt", on ? "on" : "off"); }
 
     inline juce::StringArray& favourites()      // one name a line; a preset of the user's own as "user:<name>"
     {

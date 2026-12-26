@@ -1,4 +1,5 @@
 #include "CabalLook.h"
+#include "CabalSparks.h"
 #include "CabalEditor.h"
 #include "CabalModules.h"
 #include "CabalFonts.h"
@@ -456,6 +457,7 @@ namespace cnc::ui
     {
         const float n = norm(); auto &y = h.glide[(size_t) c]; auto &at = h.glideAt[(size_t) c]; const bool fresh = h.beat - at > 3 || at == 0; at = h.beat; if (fresh || dragging || ! Host::moves() || std::abs (n - y) < 0.004f) { if (y != n) { y = n; repaint(); } } else { y += (n - y) * 0.26f; repaint(); }      // 110 ms at 30 a second
         ValueCtl::tick();
+        if (trail == nullptr) trail = std::make_shared<Trail>(); if (trail->push (y)) repaint();
     }
     float dragStep (const juce::MouseEvent& e, P2& last)
     {
@@ -507,7 +509,7 @@ namespace cnc::ui
     {
         const P2 m = mid(); const bool ok = alive(), busy = ok && (dragging || h.touched == c), in = inside(); g.setOpacity (1); const float al = ok ? 1.0f : dimmed(), n = dragging || h.beat - h.glideAt[(size_t) c] > 3 ? norm() : h.glide[(size_t) c], q = in ? rad + 3 : rad - 1; const Theme& t = T();
         int mods = 0; for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c && r.on) ++mods;
-        ringDial (g, m, rad, n, twoSided() ? zero() : 0.0f, colour, ok, hot, busy, in, mods == 0);
+        ringDial (g, m, rad, n, twoSided() ? zero() : 0.0f, colour, ok, hot, busy, in, mods == 0); if (trail != nullptr) trail->draw (g, m, q, busy || plain (colour) ? col (t.accent) : colour);
         int at_ = 0; for (int i = 0; i < kRows && at_ < 2; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c && r.on)
         {
             const float a = h.get (pRows + i) * 0.01f, lo = juce::jlimit (0.0f, 1.0f, r.both ? n - std::abs (a) : juce::jmin (n, n + a)), hi = juce::jlimit (0.0f, 1.0f, r.both ? n + std::abs (a) : juce::jmax (n, n + a)); const float d = q + 4.2f + 3.0f * (float) at_; const Col s = srcCol (r.source); arc (g, m, d, lo, hi, 1.7f, s);
