@@ -373,20 +373,72 @@ namespace cnc::ui
                 if (key && hasKeyboardFocus (false)) ring (g, r);
             }
         };
-        struct ModChip : Ctl      // what moves the dial above it; click to change or remove it
+        std::vector<int> routesOf (Host& h, int c) { std::vector<int> o; for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c) o.push_back (i); return o; }
+        Str depthText (Host& h, int i) { const int a = juce::roundToInt (h.get (pRows + i)); return (a > 0 ? "+" : "") + Str (a); }
+        struct RouteCard : Ctl      // every modulator on one dial: drag its bar for the depth, the cross takes it off
         {
-            ModChip (Host& x, int control_) : Ctl (x), c (control_) { setWantsKeyboardFocus (true); tip = "What moves this dial. Click to change it."; }
-            int c; int row() const { for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c) return i; return -1; }
+            static constexpr float kRow = 22, kWide = 196;
+            RouteCard (Host& x, int control_) : Ctl (x), c (control_) { setTitle ("What moves this dial"); }
+            int c, held = -1; float was = 0; std::uint64_t seen = 0;
+            static int heightFor (Host& h, int c) { return 22 + (int) (kRow * (float) routesOf (h, c).size()) + 4; }
+            void tick() override { std::uint64_t k = 1; for (int i : routesOf (h, c)) k = stir (stir (k, (float) i), h.get (pRows + i)); if (k != seen) { seen = k; repaint(); } }
             void paint (G& g) override
             {
-                const int i = row(); if (i < 0) return; const auto r = getLocalBounds().toFloat(); const int s = h.st().row[(size_t) i].source; flatKey (g, r.reduced (1, 0.5f), hot); if (key) ring (g, r, kBtn);
-                text (g, srcName (s), r.reduced (5, 0).translated (0, -0.5f), plex (10), col (T().text2), Just::centred); g.setColour (srcCol (s)); g.fillRect (R (r.getX() + 10, r.getBottom() - 2.5f, r.getWidth() - 20, 1.8f));
+                const auto r = getLocalBounds().toFloat(); g.setColour (col (T().tabClosed)); g.fillRoundedRectangle (r, 7); g.setColour (col (T().line2)); g.drawRoundedRectangle (r.reduced (0.5f), 7, 1);
+                text (g, "Moves " + h.destName (c), R (8, 3, r.getWidth() - 16, 16), plex (10.5f), col (T().muted)); int n = 0;
+                for (int i : routesOf (h, c))
+                {
+                    const float y = 22 + kRow * (float) n++; const int src = h.st().row[(size_t) i].source; const float a = juce::jlimit (-1.0f, 1.0f, h.get (pRows + i) * 0.01f);
+                    text (g, srcName (src), R (8, y, 62, 18), plex (11, 1), col (T().text)); const R bar (72, y + 7, 70, 4); g.setColour (col (T().line, 0.8f)); g.fillRoundedRectangle (bar, 2); g.setColour (srcCol (src)); g.fillRect (R (bar.getCentreX() + juce::jmin (0.0f, a) * 35, bar.getY(), std::abs (a) * 35, 4)); g.fillEllipse (R (8, 8).withCentre ({ bar.getCentreX() + a * 35, bar.getCentreY() }));
+                    text (g, depthText (h, i), R (142, y, 30, 18), mono (10.5f), col (T().text), Just::centredRight);
+                    const P2 x (r.getWidth() - 12, y + 9); g.setColour (col (T().muted)); g.drawLine (x.x - 3.5f, x.y - 3.5f, x.x + 3.5f, x.y + 3.5f, 1.3f); g.drawLine (x.x - 3.5f, x.y + 3.5f, x.x + 3.5f, x.y - 3.5f, 1.3f);
+                }
+            }
+            int rowAt (float y) const { const auto l = routesOf (h, c); const int n = (int) std::floor ((y - 22) / kRow); return n >= 0 && n < (int) l.size() ? l[(size_t) n] : -1; }
+            void mouseDown (const juce::MouseEvent& e) override
+            {
+                held = -1; const int i = rowAt (e.position.y); if (i < 0) return;
+                if (e.position.x > (float) getWidth() - 22) { h.edit ([i] (State& st) { st.row[(size_t) i] = Row {}; }); h.status = "Taken off."; h.remake(); return; }
+                held = i; was = h.get (pRows + i); h.p.begin (pRows + i);
+            }
+            void mouseDrag (const juce::MouseEvent& e) override { if (held >= 0) { h.p.setValue (pRows + held, juce::jlimit (-100.0f, 100.0f, std::round (was + (float) e.getDistanceFromDragStartX() * 1.4f))); repaint(); } }
+            void mouseUp (const juce::MouseEvent&) override { if (held >= 0) h.p.end (pRows + held); held = -1; }
+            void mouseDoubleClick (const juce::MouseEvent& e) override { if (const int i = rowAt (e.position.y); i >= 0) h.change (pRows + i, 0); }
+        };
+        struct ModChip : Ctl      // what moves the dial above it, and how far: drag for the depth, hover for all of it
+        {
+            ModChip (Host& x, int control_) : Ctl (x), c (control_) { setWantsKeyboardFocus (true); setMouseCursor (juce::MouseCursor::UpDownLeftRightResizeCursor); tip = "Drag for the depth. Click for another modulator."; }
+            int c; float was = 0; bool dragging = false; double near_ = 0; std::unique_ptr<RouteCard> card; std::uint64_t seen = 0;
+            int row() const { const auto l = routesOf (h, c); return l.empty() ? -1 : l.front(); }
+            void tick() override
+            {
+                const int i = row(); const auto k = i < 0 ? 0 : stir (stir (1, h.get (pRows + i)), (float) routesOf (h, c).size() + (hot || dragging ? 0.5f : 0.0f)); if (k != seen) { seen = k; repaint(); }
+                const double now = Host::nowMs(); if (i >= 0 && (hot || dragging || (card != nullptr && (card->isMouseOver (true) || card->held >= 0)))) near_ = now;
+                if (card != nullptr) { if (i < 0 || now - near_ > 300) card.reset(); else card->tick(); }
+                else if (i >= 0 && hot && ! dragging) show_();
+            }
+            void show_()
+            {
+                if (h.root == nullptr) return; card = std::make_unique<RouteCard> (h, c); const int w = (int) RouteCard::kWide, hh = RouteCard::heightFor (h, c); const auto at = h.root->getLocalArea (this, getLocalBounds());
+                card->setBounds (juce::jlimit (4, h.root->getWidth() - w - 4, at.getCentreX() - w / 2), at.getY() - hh - 1, w, hh); h.root->addAndMakeVisible (*card);
+            }
+            void paint (G& g) override
+            {
+                const int i = row(); if (i < 0) return; const auto r = getLocalBounds().toFloat(); const int s = h.st().row[(size_t) i].source; flatKey (g, r.reduced (1, 0.5f), hot || dragging); if (key) ring (g, r, kBtn);
+                const int more = (int) routesOf (h, c).size() - 1; const Str words = hot || dragging ? depthText (h, i) + " %" : srcShort (s) + (more > 0 ? " +" + Str (more) : " " + depthText (h, i));
+                text (g, words, r.reduced (2, 0).translated (0, -0.5f), plex (10), col (T().text2), Just::centred); const float a = juce::jlimit (-1.0f, 1.0f, h.get (pRows + i) * 0.01f), half = r.getWidth() * 0.5f - 6; g.setColour (srcCol (s)); g.fillRect (R (r.getCentreX() + juce::jmin (0.0f, a) * half, r.getBottom() - 2.5f, juce::jmax (2.0f, std::abs (a) * half), 1.8f));
+            }
+            void mouseDown (const juce::MouseEvent& e) override { dragging = false; const int i = row(); if (i >= 0 && ! e.mods.isPopupMenu()) was = h.get (pRows + i); }
+            void mouseDrag (const juce::MouseEvent& e) override
+            {
+                const int i = row(); if (i < 0 || e.mods.isPopupMenu()) return; if (! dragging) { if (e.getDistanceFromDragStart() < 3) return; dragging = true; h.p.begin (pRows + i); }
+                const float v = juce::jlimit (-100.0f, 100.0f, std::round (was + (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) * (e.mods.isShiftDown() ? 0.15f : 0.8f))); h.p.setValue (pRows + i, v); h.status = srcName (h.st().row[(size_t) i].source) + " moves " + h.destName (c) + " by " + depthText (h, i) + " %"; repaint();
             }
             void mouseUp (const juce::MouseEvent& e) override
             {
-                const int i = row(); if (i < 0 || ! getLocalBounds().contains (e.getPosition())) return; juce::PopupMenu m; juce::Component::SafePointer<ModChip> s (this); const int src = h.st().row[(size_t) i].source;
+                const int i = row(); if (dragging) { dragging = false; if (i >= 0) h.p.end (pRows + i); return; } if (i < 0 || ! getLocalBounds().contains (e.getPosition())) return; card.reset(); juce::PopupMenu m; juce::Component::SafePointer<ModChip> s (this); const int src = h.st().row[(size_t) i].source;
                 m.addSectionHeader (srcName (src) + " moves " + h.destName (c)); for (int a : { 100, 50, 25, 10, -10, -25, -50, -100 }) m.addItem ((a > 0 ? "+" : "") + Str (a) + " %", true, juce::roundToInt (h.get (pRows + i)) == a, [s, i, a] { if (s) s->h.change (pRows + i, (float) a); });
-                m.addSeparator(); m.addItem ("Another modulator...", [s, i] { if (s) pickSource (s->h, *s, "None", [s, i] (int v) { if (s && v > 0) { s->h.edit ([i, v] (State& st) { st.row[(size_t) i].source = (std::int16_t) v; }); s->h.remake(); } }); });
+                m.addSeparator(); m.addItem ("Another source for this one...", [s, i] { if (s) pickSource (s->h, *s, "None", [s, i] (int v) { if (s && v > 0) { s->h.edit ([i, v] (State& st) { st.row[(size_t) i].source = (std::int16_t) v; }); s->h.remake(); } }); });
                 m.addItem ("Remove", [s, i] { if (s) { s->h.edit ([i] (State& st) { st.row[(size_t) i] = Row {}; }); s->h.remake(); } });
                 m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withParentComponent (h.root));
             }
@@ -550,7 +602,8 @@ namespace cnc::ui
         //====================================================================== the page
         struct Main : Page
         {
-            Screen* screen = nullptr; std::array<LayerTile*, kLayers> tile {}; std::vector<std::unique_ptr<Ctl>> dyn, focus; std::vector<std::unique_ptr<Ctl>>* into = &dyn; int builtH = 0, shownLayer = -1, shownEngine = -1, shownFx = -1;      // focus: the panel in the middle, built anew by itself
+            Screen* screen = nullptr; std::array<LayerTile*, kLayers> tile {}; std::vector<std::unique_ptr<Ctl>> dyn, focus; std::vector<std::unique_ptr<Ctl>>* into = &dyn; int builtH = 0, shownLayer = -1, shownEngine = -1, shownFx = -1, shownWay = -1;
+            int way() const { return (h.on (layerS (h.layer, sToF1)) ? 1 : 0) + (h.on (layerS (h.layer, sToF2)) ? 2 : 0) + 4 * (h.p.desk.toy != 0 ? 1 : 0); }      // focus: the panel in the middle, built anew by itself
             explicit Main (Host& x) : Page (x) { back = [this] (G& g) { cards (g); }; }
             float extra() const { return (float) (getHeight() - 820); }
             template <class C, class... A> C& put (R r, A&&... a) { auto u = std::make_unique<C> (h, std::forward<A> (a)...); auto& c = *u; c.setBounds (r.toNearestInt()); addAndMakeVisible (c); into->push_back (std::move (u)); return c; }
@@ -568,7 +621,7 @@ namespace cnc::ui
                 text (g, "Epic", R (13, 519 + e, 150, 28), fell (23), ink, Just::centred); text (g, "Bass", R (170, 519 + e, 150, 28), fell (23), ink, Just::centred);
                 const int l = h.layer, f = h.focusFx; g.setColour (f >= 0 ? tinted (kFxTint[f]) : slotPage (l)); g.fillEllipse (R (8, 8).withCentre ({ 341, 408 + e }));
                 if (f >= 0) text (g, kEffect[f], R (350, 398 + e, 180, 21), fell (18), ink);
-                else { const Str t = used (h, l) ? Str (l + 1) + " " + engineWord (h, l) + ", " + (roleOf (h, l) == "hit" ? Str ("the hit") : roleOf (h, l)) : Str (l + 1) + " Empty"; text (g, t, R (350, 398 + e, 240, 21), named (t, 240, 18), ink); }
+                else { const Str t = used (h, l) ? Str (l + 1) + " " + engineWord (h, l) + ", " + (roleOf (h, l) == "hit" ? Str ("the hit") : roleOf (h, l)) : Str (l + 1) + " Empty"; text (g, t, R (350, 398 + e, 248, 21), named (t, 248, 18), ink); }
                 text (g, "Effects", R (816, 397 + e, 100, 22), fell (17), ink); text (g, "Macros", R (1089, 397 + e, 120, 22), fell (17), ink);
                 text (g, "Takes", R (23, 713 + e, 56, 22), fell (19), ink); text (g, Str (juce::jmin (8, juce::jmax (1, h.p.shop().setCount > 0 ? h.p.shop().setCount : 8))) + " performances of the whole event", R (78, 716 + e, 180, 18), plex (10.5f), muted);
                 text (g, "How far", R (260, 715 + e, 44, 18), plex (11.5f), col (T().text2)); text (g, Str (juce::roundToInt (h.st().vary.reach)) + " %", R (408, 715 + e, 40, 18), mono (11), ink); text (g, "Keep", R (450, 715 + e, 30, 18), plex (11.5f), muted);
@@ -622,23 +675,36 @@ namespace cnc::ui
             void layerPanel (int l)
             {
                 Host* H = &h; const float e = extra(); const int en = h.engineOf (l);
-                auto& title = button (R (348, 398 + e, 244, 21), "", [this, H] { openEnginePicker (*H, *this, H->layer); }, "Click to change this layer's engine."); title.flat = true;
+                auto& title = button (R (348, 398 + e, 250, 21), "", [this, H] { openEnginePicker (*H, *this, H->layer); }, "Click to change this layer's engine."); title.flat = true;
                 if (en >= kEngines) { button (R (462, 532 + e, 200, 34), "+ Choose an engine", [this, H] { openEnginePicker (*H, *this, H->layer); }); return; }
                 put<ModulePill> (R (609, 397 + e, 180, 22), l, -1);
-                auto& toy = put<BigToy> (R (335, 424 + e, 454, 148), l); toy.corner = true;
+                // on the left the toy, or what happens inside the engine
+                const R left (335, 424 + e, 224, 148);
+                if (h.p.desk.toy != 0) { auto& toy = put<BigToy> (left, l); toy.corner = true; }
+                else picture (left.withTrimmedTop (21), [l] (Panel& p) { mainInsideView (p, p.getLocalBounds().toFloat(), l); });
+                auto& in = toggle (R (505, 424 + e, 54, 19), "Inside", [H] { H->p.desk.toy ^= 1; H->remake(); }, [H] { return H->p.desk.toy == 0; }, "What happens inside the engine, in place of the toy."); in.px = 11;
+                // on the right the model, the filter and the envelope with their numbers
                 juce::StringArray items; int c = 0; bool redial = false;
-                if (model (l, items, c, redial)) { auto& m = put<Menu> (R (341, 430 + e, 136, 21), items, [H, c] { return H->geti (c); }, [H, c, l, redial] (int v) { H->change (c, (float) v); if (redial) { const int en2 = H->engineOf (l); for (int d = 0; d < kDials; ++d) { const auto& i = dialInfo (en2, d, v); H->change (layerP (l, d), unwarp (i.def, i.lo, i.hi, i.centre)); } } H->audition(); H->remake(); }); m.colour = col (T().text); }
-                button (R (341, 455 + e, 60, 21), "Roll", [this] { roll(); }, "New values for this layer's six source dials.");
-                button (R (683, 430 + e, 100, 21), "Every dial: Spirits >", [H] { H->goTo (0); }, "All of this layer's settings.");
+                if (model (l, items, c, redial)) { auto& m = put<Menu> (R (565, 424 + e, 120, 21), items, [H, c] { return H->geti (c); }, [H, c, l, redial] (int v) { H->change (c, (float) v); if (redial) { const int en2 = H->engineOf (l); for (int d = 0; d < kDials; ++d) { const auto& i = dialInfo (en2, d, v); H->change (layerP (l, d), unwarp (i.def, i.lo, i.hi, i.centre)); } } H->audition(); H->remake(); }); m.colour = col (T().text); }
+                button (R (689, 424 + e, 40, 21), "Roll", [this] { roll(); }, "New values for this layer's six source dials.");
+                button (R (732, 424 + e, 57, 21), "Spirits >", [H] { H->goTo (0); }, "All of this layer's settings.");
+                const int f = h.on (layerS (l, sToF1)) ? 0 : h.on (layerS (l, sToF2)) ? 1 : -1; const float w = 112;
+                auto num = [this, e] (float x, float y, int c2, const char* name) { auto& n = put<Num> (R (x, y + e, 110, 15), c2, name, col (T().value)); n.tip = Str (name) + " of this layer."; return &n; };
+                if (f >= 0) { picture (R (565, 448 + e, 224, 34), [f] (Panel& p) { mainFilterView (p, p.getLocalBounds().toFloat(), f); }); num (565, 483, filterP (f, fCutoff), "Cutoff")->tip = "Filter " + Str (f + 1) + ", for every layer on it."; num (565 + w + 2, 483, filterP (f, fReso), "Reso")->tip = "Filter " + Str (f + 1) + ", for every layer on it."; }
+                else button (R (565, 456 + e, 224, 24), "Past the filters. Send it to Filter 1", [H, l] { H->change (layerS (l, sToF1), 1); H->remake(); }, "This layer does not pass a filter now.");
+                picture (R (565, 501 + e, 224, 34), [l] (Panel& p) { mainEnvView (p, p.getLocalBounds().toFloat(), l); });
+                num (565, 536, layerP (l, lA), "Attack"); num (565 + w + 2, 536, layerP (l, lD), "Decay"); num (565, 555, layerP (l, lOct), "Octave"); num (565 + w + 2, 555, layerP (l, lSemi), "Semitone");
                 const Col own = tinted (kEngineTint[en]);
                 for (int i = 0; i < 6; ++i) { const DialInfo* di = &dialInfo (en, i, h.mode (l)); knob (i, 8, layerP (l, i), di->name, own, di); }
                 knob (6, 8, layerP (l, lLevel), "Level", col (T().value));
                 const bool sync = h.on (layerS (l, sAmpSync)); knob (7, 8, layerS (l, sDelay), "Delay", col (T().value));
                 for (auto it = focus.rbegin(); it != focus.rend(); ++it) if (auto* d = dynamic_cast<Dial*> (it->get())) { d->num = [sync] (float v) { return sync ? Str (v, 2) + " b" : v < 1 ? Str (juce::roundToInt (v * 1000)) + " ms" : Str (v, 2) + " s"; }; break; }
             }
+            // a bare panel to stand one of SPIRITS' pictures in
+            void picture (R r, std::function<void (Panel&)> make_) { auto& p = put<Panel> (r, std::vector<Panel::Tab> { { "", col (T().value) } }, std::function<void (Panel&, int)> ([make_] (Panel& q, int) { make_ (q); })); p.bare = true; p.make(); }
             void buildFocus()
             {
-                focus.clear(); shownLayer = h.layer; shownEngine = h.engineOf (h.layer); shownFx = h.focusFx; into = &focus;
+                focus.clear(); shownLayer = h.layer; shownEngine = h.engineOf (h.layer); shownFx = h.focusFx; shownWay = way(); into = &focus;
                 if (h.focusFx >= 0) effectPanel (h.focusFx); else layerPanel (h.layer);
                 into = &dyn; for (auto& c : focus) c->tick();
             }
@@ -758,7 +824,7 @@ namespace cnc::ui
             }
             void tick() override
             {
-                if (dyn.empty() || getHeight() != builtH) build(); if (h.layer != shownLayer || h.engineOf (h.layer) != shownEngine || h.focusFx != shownFx) { buildFocus(); repaint(); }
+                if (dyn.empty() || getHeight() != builtH) build(); if (h.layer != shownLayer || h.engineOf (h.layer) != shownEngine || h.focusFx != shownFx || way() != shownWay) { buildFocus(); repaint(); }
                 for (auto& c : dyn) c->tick(); for (auto& c : focus) c->tick();
                 const auto now = stir (stir (stir (0, h.st().vary.reach), (float) h.p.shop().setCount), (float) roleOf (h, h.layer).hashCode()); if (now != drawn) { drawn = now; repaint (320, 390 + (int) extra(), 480, 40); repaint (0, 705 + (int) extra(), 460, 34); }
             }

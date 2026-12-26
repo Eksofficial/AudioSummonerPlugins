@@ -8,6 +8,7 @@ struct Hand
     P2 at (juce::Component& c, P2 q) { return top.getLocalPoint (&c, q); }
     void ev (P2 w, int mods, int dt = 16) { clock += dt; MK::currentModifiers = MK (mods); if (auto* p = top.getPeer()) p->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, w, MK (mods), 0.5f, 0, clock); }
     void drag (P2 a, P2 b, int mods = 0, int but = L, int steps = 12, int hold = 0) { ev (a, mods, 1500); ev (a, mods | but); for (int i = 1; i <= steps; ++i) { ev (a + (b - a) * ((float) i / (float) steps), mods | but); pump (8); } if (hold) pump (hold); ev (b, mods); MK::currentModifiers = MK(); pump (90); }
+    void move (P2 a) { ev (a, 0, 100); ev (a + P2 (1, 0), 0); ev (a, 0); pump (120); }
     void click (P2 a, int mods = 0, int but = L) { ev (a, mods, 1500); ev (a, mods | but); ev (a, mods); MK::currentModifiers = MK(); pump (90); }
     void twice (P2 a) { ev (a, 0, 1500); ev (a, L); ev (a, 0); ev (a, L, 90); ev (a, 0); MK::currentModifiers = MK(); pump (90); }
     void wheel (P2 a, float dy, int mods = 0) { ev (a, mods, 1500); MK::currentModifiers = MK (mods); juce::MouseWheelDetails d {}; d.deltaY = dy; clock += 200; if (auto* p = top.getPeer()) p->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, a, clock, d); MK::currentModifiers = MK(); pump (60); }

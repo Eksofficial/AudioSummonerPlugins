@@ -46,12 +46,14 @@ namespace cnc::ui
     struct BigToy : Ctl      // a toy, large: drag it and the two dials it names move, its hint under it. layer >= 0: an engine's; fx >= 0: an effect's
     {
         BigToy (Host&, int layer, int fx = -1);
-        int l, fx; LiveToy toy; int cx = -1, cy = -1; P2 lastAt; bool corner = false;      // corner: the picture takes the whole height, the hint stands bottom left
+        int l, fx; LiveToy toy; int cx = -1, cy = -1; P2 lastAt; bool corner = false;      // corner: in a low panel, the picture larger and the hint smaller
         Str words() const;
         R box() const; toys::Grab grabbed() const; void tick() override; void paint (G&) override; void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent&) override;
     };
     // the modulators as cells to drag from (CabalLook.cpp): the strip at the foot of a page, and on MAIN
     std::unique_ptr<Display> sourceCell (Host&, int source); std::vector<int> stripSources();
+    // the small pictures beside MAIN's dials (PageSpirits.cpp)
+    void mainInsideView (Panel&, R, int layer); void mainFilterView (Panel&, R, int filter); void mainEnvView (Panel&, R, int layer);
     void openKeys (Host&);
     void openBrowser (Host&); void openHelp (Host&);      // the preset browser from the header (PageGrimoire.cpp), and "?"
     void closeSheet (Host&);

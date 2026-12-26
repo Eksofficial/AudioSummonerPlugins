@@ -464,6 +464,55 @@ default:                                                                   // to
         }
         S.L.show (g); axisHz (g, whole, 20, 20000); if (set.on) { const float x = juce::jlimit (0.0f, 1.0f, hzX (set.cutoffHz, 20, 20000)); const P2 c (r.getX() + x * r.getWidth(), yOf (db[(size_t) (int) (x * 127)])); g.setColour (col (T().inset)); g.fillEllipse (R (8, 8).withCentre (c)); g.setColour (col (kDark.value)); g.drawEllipse (R (7, 7).withCentre (c), 1.6f); }
     }
+    //========================================================================== the three small pictures MAIN stands beside its dials
+    void mainInsideView (Panel& p, R r, int l)      // what happens inside the layer's engine, as on SPIRITS
+    {
+        Host& h = p.h; auto stage = std::make_shared<Stage>(); stage->L.owner (&h); auto& pic = p.display (r, [&h, l, stage] (G& g, R q) { drawSpirit (g, q, h, l, false, *stage); }); pic.lit = true; pic.liveWhen = [&h, l, stage] { return stage->wakes (h, l); };
+    }
+    void mainFilterView (Panel& p, R r, int f)      // the filter's response: across for the cutoff, up for the resonance
+    {
+        Host& h = p.h; auto& d = p.display (r, [&h, f] (G& g, R q)
+        {
+            g.setColour (col (T().inset)); g.fillRoundedRectangle (q, 6); const auto set = setOf (h, f); std::array<float, 96> hz, db {}; for (int i = 0; i < 96; ++i) hz[(size_t) i] = 20 * std::pow (1000.0f, (float) i / 95); if (set.on) Filters::response (set, 48000, hz.data(), db.data(), 96);
+            const R in = q.reduced (5, 4); auto y = [in] (float v) { return in.getBottom() - juce::jlimit (0.0f, 1.0f, (v + 42) / 66) * in.getHeight(); }; juce::Path line_; for (int i = 0; i < 96; ++i) { const P2 at (in.getX() + in.getWidth() * (float) i / 95, y (db[(size_t) i])); if (i == 0) line_.startNewSubPath (at); else line_.lineTo (at); }
+            g.setColour (col (kDark.value, set.on ? 0.95f : 0.3f)); g.strokePath (line_, juce::PathStrokeType (1.4f));
+            if (set.on) { const float x = juce::jlimit (0.0f, 1.0f, hzX (set.cutoffHz, 20, 20000)); const P2 c (in.getX() + x * in.getWidth(), y (db[(size_t) (int) (x * 95)])); g.setColour (col (T().inset)); g.fillEllipse (R (7, 7).withCentre (c)); g.setColour (col (kDark.value)); g.drawEllipse (R (6.5f, 6.5f).withCentre (c), 1.5f); }
+            text (g, set.on ? "Filter " + Str (f + 1) : "Filter " + Str (f + 1) + " off", q.reduced (6, 2).removeFromBottom (12), plex (10), col (kDark.muted));
+        });
+        d.grid = false; d.tip = "The filter every layer on it passes: drag across for the cutoff, up for the resonance.";
+        d.mouse = [&h, f] (const juce::MouseEvent& e, int w)
+        {
+            const int c = filterP (f, fCutoff), q = filterP (f, fReso); if (e.mods.isPopupMenu()) return; if (w == 0) { if (! h.on (filterS (f, gOn))) h.change (filterS (f, gOn), 1); h.p.begin (c); h.p.begin (q); }
+            if (w <= 1) { h.p.setValue (c, 20 * std::pow (1000.0f, juce::jlimit (0.0f, 1.0f, ((float) e.x - 5) / (float) juce::jmax (1, e.eventComponent->getWidth() - 10)))); if (w == 1) h.p.setValue (q, juce::jlimit (0.0f, 100.0f, 100 - (float) (e.y - 4) / (float) juce::jmax (1, e.eventComponent->getHeight() - 8) * 100)); h.status = "Cutoff " + show (h.get (c), "Hz", 0, false) + ",   Reso " + show (h.get (q), "%", 0, false); }
+            if (w == 2) { h.p.end (c); h.p.end (q); }
+        };
+    }
+    void mainEnvView (Panel& p, R r, int l)      // the layer's amp envelope; its three points are dragged
+    {
+        Host& h = p.h; auto& d = p.display (r, [&h, l] (G& g, R q)
+        {
+            g.setColour (col (T().inset)); g.fillRoundedRectangle (q, 6); const EnvPic pic (envOf (h, 0, l), q.reduced (6, 5)); const Col k = col (kDark.fam[famEnv]); g.setColour (k); g.strokePath (pic.path(), juce::PathStrokeType (1.4f));
+            for (float at : { 2.0f, 4.0f, 5.0f }) { const auto c = pic.at (juce::jmin (at, 5.0f) - 0.0001f); g.setColour (col (T().inset)); g.fillEllipse (R (6.4f, 6.4f).withCentre (c)); g.setColour (k); g.drawEllipse (R (6.4f, 6.4f).withCentre (c), 1.3f); }
+            text (g, "Envelope", q.reduced (6, 2).removeFromTop (12), plex (10), col (kDark.muted), Just::topRight);
+        });
+        d.grid = false; d.tip = "Drag the first point for the attack, the second for decay and sustain, the last for the release.";
+        struct Grab { int which = -1; P2 at; float time = 0, sus = 0; }; auto gr = std::make_shared<Grab>();
+        d.mouse = [&h, l, gr] (const juce::MouseEvent& e, int w)
+        {
+            const int cs[3] = { layerP (l, lA), layerP (l, lD), layerP (l, lR) }, sus = layerP (l, lS); if (e.mods.isPopupMenu()) return;
+            if (w == 0)
+            {
+                const EnvPic pic (envOf (h, 0, l), e.eventComponent->getLocalBounds().toFloat().reduced (6, 5)); float best = 1.0e9f;
+                for (int i = 0; i < 3; ++i) { const float at = i == 0 ? 2.0f : i == 1 ? 4.0f : 5.0f; const float far_ = std::abs (pic.at (juce::jmin (at, 5.0f) - 0.0001f).x - e.position.x); if (far_ < best) { best = far_; gr->which = i; } }
+                gr->at = e.position; gr->time = normOf (control (cs[gr->which]), h.get (cs[gr->which])); gr->sus = normOf (control (sus), h.get (sus)); h.p.begin (cs[gr->which]); if (gr->which == 1) h.p.begin (sus); return;
+            }
+            if (gr->which < 0) return; const int c = cs[gr->which];
+            if (w == 2) { h.p.end (c); if (gr->which == 1) h.p.end (sus); gr->which = -1; return; }
+            h.p.setValue (c, valueOf (control (c), juce::jlimit (0.0f, 1.0f, gr->time + (e.position.x - gr->at.x) / 200))); h.status = h.destName (c) + ": " + show (h.get (c), control (c).unit, control (c).decimals, false);
+            if (gr->which == 1) { h.p.setValue (sus, valueOf (control (sus), juce::jlimit (0.0f, 1.0f, gr->sus + (gr->at.y - e.position.y) / 80))); h.status << ",   " << h.destName (sus) << ": " << show (h.get (sus), control (sus).unit, control (sus).decimals, false); }
+        };
+    }
+
     static void filters (Panel& p, int tab)
     {
         Host& h = p.h; const Col k = col (T().value); const float W = (float) p.getWidth(), in = W - 2 * kPad, H = (float) p.getHeight();

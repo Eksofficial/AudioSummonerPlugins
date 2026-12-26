@@ -975,7 +975,7 @@ namespace cnc::ui
 {
     BigToy::BigToy (Host& x, int layer, int fx_) : Ctl (x), l (layer), fx (fx_) { setTitle (fx_ >= 0 ? "Toy of the effect" : "Toy of layer " + Str (layer + 1)); setMouseCursor (juce::MouseCursor::DraggingHandCursor); tip = words(); }
     toys::Grab BigToy::grabbed() const { return fx >= 0 ? toys::grabFx (fx) : toys::grab (h.engineOf (l)); }
-    R BigToy::box() const { const float W = (float) getWidth(), H = (float) getHeight() - (corner ? 6.0f : 24.0f), s = juce::jmin (W / 1.05f, H); return R (s * 1.05f, s).withCentre ({ W * 0.5f, (corner ? 3.0f : 6.0f) + H * 0.5f }); }
+    R BigToy::box() const { const float W = (float) getWidth(), H = (float) getHeight() - (corner ? 18.0f : 24.0f), s = juce::jmin (W / 1.05f, H); return R (s * 1.05f, s).withCentre ({ W * 0.5f, (corner ? 1.0f : 6.0f) + H * 0.5f }); }
     Str BigToy::words() const      // "Pull the ribbon: Frame, Morph": the dials by the names they have now, which change with a layer's model
     {
         const auto g = grabbed(); if (g.hint == nullptr) return {}; const Str all (g.hint); const int e = fx >= 0 ? -1 : h.engineOf (l); if (e < 0 || e >= kEngines || g.dialX < 0 || g.dialY < 0 || g.dialX >= kDials || g.dialY >= kDials) return all;
@@ -986,8 +986,7 @@ namespace cnc::ui
     {
         const auto r = getLocalBounds().toFloat(); g.setColour (col (T().inset)); g.fillRoundedRectangle (r, 12); toy.draw (g, box());
         const Str hint = words(); if (hint.isEmpty()) return; if (tip != hint) tip = hint;
-        if (! corner) { text (g, hint, r.withTrimmedTop (r.getHeight() - 20).translated (0, -4), plex (11.5f), col (kDark.muted), Just::centred); return; }
-        const R two = r.reduced (8, 6).removeFromBottom (28); text (g, hint.upToFirstOccurrenceOf (":", true, false), two.withHeight (14), plex (11), col (kDark.muted)); text (g, hint.fromFirstOccurrenceOf (": ", false, false), two.withTrimmedTop (14), plex (11), col (kDark.text2));
+        const float px = corner ? 10.5f : 11.5f; g.setColour (col (kDark.muted)); g.setFont (plex (px)); g.drawFittedText (hint, r.withTrimmedTop (r.getHeight() - (corner ? 17.0f : 20.0f)).translated (0, corner ? -3.0f : -4.0f).reduced (4, 0).toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }
     void BigToy::mouseDown (const juce::MouseEvent& e)
     {
