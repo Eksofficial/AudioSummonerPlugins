@@ -36,7 +36,11 @@ namespace cnc
                         box = clampf (b.dial[8], 0, 100) * 0.01f, coil = clampf (b.dial[9], 0, 100) * 0.01f, width = clampf (b.dial[10], 0, 100) * 0.01f, track = clampf (b.dial[11], 0, 100) * 0.01f;
             const int kind = (int) (b.opt[0] + 0.5f);
             const float fmNow = b.fm ? clampf (b.fm[kBlock - 1], -1, 1) : 0.0f;
-            const float rate = clampf (clampf (b.dial[0], 0.5f, 2000) * exp2f_ (6.643856f * close + 3 * fmNow), 0.25f, 4000.0f);    // 6.64 octaves = 100 times
+            // Tempo: a click on every beat division of the song, counted from the note's start, in place of the random ones
+            static constexpr float kBeats[6] = { 1.0f, 0.5f, 1.0f / 3, 0.25f, 0.125f, 1.0f / 6 };     // 1/4, 1/8, 1/8 triplet, 1/16, 1/32, 1/16 triplet
+            const int locked = std::max (0, std::min (6, (int) (b.opt[1] + 0.5f)));
+            const float rate = locked > 0 ? clampf (b.bpm, 20.0f, 999.0f) / 60.0f / kBeats[locked - 1]
+                                          : clampf (clampf (b.dial[0], 0.5f, 2000) * exp2f_ (6.643856f * close + 3 * fmNow), 0.25f, 4000.0f);    // 6.64 octaves = 100 times
             shownRate = rate;
             const float key = exp2f_ (track * std::log2 (clampf (b.pitchHz[kBlock - 1], 16.0f, 8000.0f) / 261.63f));
             const float tubeHz = clampf (clampf (b.dial[3], 400, 8000) * key, 60.0f, (float) (0.4 * sr));
@@ -61,12 +65,12 @@ namespace cnc
             float peak = 0;
             for (int i = 0; i < kBlock; ++i)
             {
-                if (pendVel >= 0) { click (pendVel, scatter, width, kind); pendVel = -1; due = draw(); }
+                if (pendVel >= 0) { click (pendVel, scatter, width, kind); pendVel = -1; due = locked > 0 ? 1.0f : draw(); }
                 if (i == hitAt) { click (hitVel, scatter, width, kind); cluster = 3 + (int) (6 * hitVel); clusterWait = 0; }
                 due -= step;
                 if (due <= 0)
                 {
-                    click (1.0f, scatter, width, kind); due += draw();
+                    click (1.0f, scatter, width, kind); due += locked > 0 ? 1.0f : draw();
                     if (rng.uni() < 0.5f * bursts) cluster = 2 + (int) (rng.uni() * 6 * bursts);
                 }
                 if (cluster > 0 && --clusterWait <= 0) { click (0.85f, scatter, width, kind); --cluster; clusterWait = (int) (sr * (0.0012 + 0.008 * rng.uni())); }

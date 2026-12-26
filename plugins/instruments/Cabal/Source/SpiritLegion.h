@@ -179,6 +179,11 @@ namespace cnc
             const float deaf = md.flags & mfDeaf ? 0.45f + p.accent : 1.0f; if (deaf != 1) { float& to = md.dial[1][0] == 'S' ? p.timbre : p.morph; to = clampf (to + 0.5f * (p.accent - 0.55f), 0, 1); }
             if (md.dial[0][0] == 'L' && md.dial[1][0] == 'B') { static const float flat[7] = { 9, 7, 9.5f, 14.7f, 13.5f, 12.6f, 9.7f }; const float q = clampf ((p.note - 24) / 12, 0, 5.999f), w = q - (float) (int) q, h = p.harmonics; p.note += 0.01f * ((flat[(int) q] + (flat[(int) q + 1] - flat[(int) q]) * w) * clampf (1 - (h - 0.5f) * 2.6f, 0, 1) + std::max (0.0f, 0.5f - h) * 18 * clampf (q - 2, 0, 1)); p.twist = std::min (0.5f, p.harmonics); p.harmonics = std::max (0.0f, 2 * p.harmonics - 1); }      // Brass, Lip: up to 50 it opens on the played note, above that it climbs the overtones
             e.excite = nullptr; if (exSeen && (md.flags & mfExcite)) { for (int i = 0; i < kChunk; ++i) force[i] = made + i < told ? 0.25f * ex[(from + i) & (kRing - 1)] : 0; e.excite = force; }
+            if (model >= 40)
+            {
+                const float ea = clampf (b.opt[4] / 50.0f, -1, 1), eb = clampf (b.opt[5] / 50.0f, -1, 1);
+                if (model == 40) { auto& w = static_cast<WaterRodsEngine&> (e); w.extraA = ea; w.extraB = eb; } else { auto& o = static_cast<OrganicBase&> (e); o.extraA = ea; o.extraB = eb; }
+            }
             legion_util::Random::Seed (random); bool enveloped = own; do { e.Render (p, x, y, kChunk, &enveloped); p.trigger &= ~legion::TRIGGER_RISING_EDGE; } while (skip-- > 0 && ! own); skip = 0; random = legion_util::Random::state();
 
             if (const int gated = (int) (b.opt[1] + 0.5f); gated > 0)      // the low-pass gate, the same numbers as the model it comes from: blocks of 12 at 48 kHz

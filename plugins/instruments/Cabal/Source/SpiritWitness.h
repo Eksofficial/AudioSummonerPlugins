@@ -6,7 +6,8 @@
 // what would fold; beyond an octave it reads a halved copy. The built-in sound brings those copies with it; for the player's sounds they are made by
 // analyseWitness (off the audio thread, into Recording::witnessAux). Without them it still works, with a longer and costlier sinc of up to 160 points.
 //
-// Options: 0 mode (keys, slices, drums), 1 play (forward, reverse, ping-pong), 2 loop, 3 robin (off, turn, random).
+// Options: 0 mode (keys, slices, drums), 1 play (forward, reverse, ping-pong), 2 loop, 3 robin (off, turn, random),
+//   4 stretch method (grains; smooth = the phase vocoder of SpiritStretch.h, which hands back to grains under an FM tie).
 //   keys: the zone for the key and velocity, tuned by its root. A Recording::rootHz close to the root key fine-tunes it.
 //   slices: key 36 plays the first slice, 37 the second and so on, round again after the last; 16 equal ones when none are set. Not tuned, but bends.
 //   drums: zones by key, each at its own pitch; it always plays to its end.
@@ -16,6 +17,7 @@
 
 #include "CabalSimd.h"
 #include "SpiritIdol.h"
+#include "SpiritStretch.h"
 
 namespace cnc
 {
@@ -37,7 +39,7 @@ namespace cnc
     // Every plain value that belongs to one note. start() replaces it whole, so a used object cannot differ from a fresh one.
     struct WitnessNote
     {
-        int fading = 0, mode = 0, play = 0, turn = 0; mutable int moving = 1; bool first = true; float pendVel = -1, relGain = 1, hit = 1, fmOld = 0, hist[2] {}, pickRandom = 0, speedOld = -1000, velDial = 0.5f, relTime = 10;
+        int fading = 0, mode = 0, play = 0, turn = 0; mutable int moving = 1; bool first = true, useSmooth = false, vocLive = false; float pendVel = -1, relGain = 1, hit = 1, fmOld = 0, hist[2] {}, pickRandom = 0, speedOld = -1000, velDial = 0.5f, relTime = 10;
         float hold = 0, heldL = 0, heldR = 0, low = 0, high = 0, lowWet = 0, highWet = 0, gritNow = 0, velGain = 0, dcXL = 0, dcXR = 0, dcYL = 0, dcYR = 0;
     };
 
@@ -62,7 +64,7 @@ namespace cnc
 
         void prepare (double sampleRate, int) override
         {
-            sr = sampleRate > 1000 ? sampleRate : 48000; table = &sinc(); (void) builtIn(); osc::twiddle(); life.prepare (sr); tap.sr = sr; fadeLen = std::max (8, (int) (0.003 * sr)); grainLen = (int) (0.07 * sr); dcA = (float) std::exp (-2 * osc::kPi * 4.0 / sr); start ({}, nullptr, 1);
+            sr = sampleRate > 1000 ? sampleRate : 48000; table = &sinc(); (void) builtIn(); osc::twiddle(); life.prepare (sr); tap.sr = sr; fadeLen = std::max (8, (int) (0.003 * sr)); vocoder.prepare (sr); grainLen = (int) (0.07 * sr); dcA = (float) std::exp (-2 * osc::kPi * 4.0 / sr); start ({}, nullptr, 1);
         }
         void start (const NoteInfo& ni, const LayerData* layer, std::uint32_t seed) override
         {
@@ -82,17 +84,18 @@ namespace cnc
             auto pitchOf = [&] (int i) { const double hz = clampf (b.pitchHz[i], 1.0f, (float) (0.45 * sr)); return (mode == 0 ? hz / src.root : hz / std::max (1.0, (double) info.hz)) * same; };
             const double clock = stretch ? same * 100.0 / std::max (25.0f, st) : 0.0;       // how fast the place moves on when stretched, before Speed
             if (first) { first = false; main.begin (g, play, sp, stretch); if (! src.ok) main.ended = true; }
-            else if (main.stretched != stretch && ! main.ended && fading <= 0) { ghost = main; fading = fadeLen; main.switchTo (stretch); }
+            else if (main.stretched != stretch && ! main.ended && fading <= 0) { ghost = main; if (vocLive) { ghost.switchTo (true); vocLive = false; } fading = fadeLen; main.switchTo (stretch); }
 
             float x[kBlock], y[kBlock], gx[kBlock], gy[kBlock]; int at = b.strikeAt >= 0 && b.strikeAt < kBlock ? b.strikeAt : -1; if (at >= 0) pendVel = b.strikeVel; int hitAt = -1;
             // FM moves the reading place: an index of 8 at the pitch of the sound itself
             float fmPos[kBlock + 1] {}; float fmMax = 0; const bool fm = b.fm != nullptr || fmOld != 0 || hist[0] != 0 || hist[1] != 0;
             if (fm) { const float k = (float) (kFmCycles * src.rate / src.root); for (int i = 0; i < kBlock; ++i) { const float v = b.fm ? clampf (b.fm[i], -4, 4) * k : 0.0f, u = 0.25f * (hist[1] + 2 * hist[0] + v); hist[1] = hist[0]; hist[0] = v; fmPos[i] = u; fmMax = std::max (fmMax, std::fabs (u - fmOld)); fmOld = u; } if (! b.fm && fmMax < 1.0e-6f) fmOld = hist[0] = hist[1] = 0; }
+            useSmooth = b.opt[4] >= 0.5f && ! fm; if (vocLive && ! useSmooth) { main.switchTo (main.stretched); vocLive = false; }
             for (int i = 0; i < kBlock;)
             {
                 if (pendVel >= 0 && (at < 0 || i >= at) && fading <= 0)
                 {
-                    ghost = main; main = Player(); main.begin (g, play, sp, stretch); main.ended = ! src.ok; fading = fadeLen; hitAt = i; hit = std::max (0.05f, pendVel); pendVel = -1; at = -1; relGain = 1;
+                    ghost = main; if (vocLive) { ghost.switchTo (true); vocLive = false; } main = Player(); main.begin (g, play, sp, stretch); main.ended = ! src.ok; fading = fadeLen; hitAt = i; hit = std::max (0.05f, pendVel); pendVel = -1; at = -1; relGain = 1;
                 }
                 int e = kBlock; if (at > i) e = at; if (fading > 0) e = std::min (e, i + fading);
                 run (main, g, pitchOf, clock, sp, fmPos, fmMax, i, e, x, y);
@@ -107,7 +110,7 @@ namespace cnc
         void view (SpiritView& v) const override
         {
             v = SpiritView(); v.level = life.peak; const double n = std::max (1.0, src.len); v.pos = (float) (main.where() / n); auto put = [&] (double p, float l) { if (v.np < 64) { auto& q = v.pt[(size_t) v.np++]; q.x = osc::clampf ((float) (p / n), 0, 1); q.y = l; q.s = (float) src.zone; } };
-            if (! main.ended && src.ok) { if (main.stretched) for (const auto& q : main.grain) { if (q.on) put (q.pos, life.peak * main.window (q.t)); } else { put (main.pos, life.peak * (1 - main.mixNow)); if (main.mixNow > 0) put (main.partner, life.peak * main.mixNow); } }
+            if (! main.ended && src.ok) { if (main.stretched && ! vocLive) for (const auto& q : main.grain) { if (q.on) put (q.pos, life.peak * main.window (q.t)); } else { put (main.pos, life.peak * (1 - main.mixNow)); if (main.mixNow > 0) put (main.partner, life.peak * main.mixNow); } }
             if (fading > 0 && ! ghost.ended) put (ghost.where(), life.peak * (float) fading / (float) fadeLen);
         }
 
@@ -247,6 +250,7 @@ namespace cnc
                         if (q > 0) { q = clampf (q, 0, 1); float l2, r2; read (o + fm[i], step, l2, r2); const float a = sin1 (0.25f * (1 - q)), b = sin1 (0.25f * q), k = 1 / std::sqrt (1 + 2 * g.blend * a * b); l = (l * a + l2 * b) * k; r = (r * a + r2 * b) * k; p.mixNow = q; p.partner = o; }
                     }
                 }
+                else if (useSmooth && &p == &main) smooth (p, g, pitch, way, step, l, r);
                 else
                 {
                     const float dt = 1.0f / (float) grainLen; for (auto& q : p.grain) if (q.on) { const float w = Player::window (q.t); if (w > 0) { float a, b; read (q.pos + fm[i], step, a, b); l += w * a; r += w * b; } q.pos += pitch * way; q.t += dt; if (q.t >= 1) q.on = false; }
@@ -260,6 +264,28 @@ namespace cnc
                 if (! keep (p, g)) { p.ended = true; for (int k = i + 1; k < i1; ++k) x[k] = y[k] = 0; break; }
             }
             if (i1 == kBlock && &p == &main) speedOld = speed;
+        }
+        // one sample of the smooth stretch. The window laid at p reads on from p at the note's own pitch, so a note opens on the sound as it is.
+        void smooth (const Player& p, const Region& g, double pitch, int way, float step, float& l, float& r)
+        {
+            const int n = vocoder.size(), hop = vocoder.step(); const double ahead = pitch * way * (n / 2);
+            auto lay = [&] (double centre)
+            {
+                vocoder.frame ([&] (int k, float& a, float& b)
+                {
+                    double q = centre + (double) (k - n / 2) * pitch * way;
+                    if (g.loop) { const double len = std::max (1.0, g.le - g.ls); if (way > 0 && q >= g.le) q = g.ls + std::fmod (q - g.ls, len); else if (way < 0 && q < g.ls) q = g.le - std::fmod (g.ls - q, len); }
+                    else if (q < g.s || q >= g.e) { a = b = 0; return; }
+                    read (q, step, a, b);
+                });
+            };
+            if (! vocLive)          // the three windows that would already be sounding
+            {
+                vocoder.reset(); vocLive = true;
+                for (int j = 3; j >= 0; --j) lay (p.pos + ahead - pitch * way * (j * hop));
+            }
+            else if (vocoder.due()) lay (p.pos + ahead);
+            vocoder.next (l, r);
         }
         // where a new grain starts: near `want`, at the place that carries on most smoothly from where the other grain is reading
         double align (double want, double from) const
@@ -307,6 +333,6 @@ namespace cnc
         }
 
         double sr = 48000; int fadeLen = 144, grainLen = 3360; const Sinc* table = nullptr; NoteInfo info; const LayerData* ld = nullptr; osc::Rng rng; osc::Life life; osc::Tap tap;
-        Source src; Player main, ghost; Region seam; Svf lpL, lpR, hpL, hpR; float dcA = 0.999f;
+        Source src; Player main, ghost; Region seam; SmoothStretch vocoder; Svf lpL, lpR, hpL, hpR; float dcA = 0.999f;
     };
 }

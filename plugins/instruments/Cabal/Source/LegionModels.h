@@ -76,5 +76,12 @@ namespace cnc
         { "Shawm",          { "Brightness", "Nasal",      "Breath"    }, mfPitched | mfOneOut, 0.46f, 0.46f, 0 },
         { "Old lute",       { "Tone",       "Body",       "Sustain"   }, mfOwnEnd | mfPitched | mfOneOut, 0.36f, 0.36f, 0 },
     };
+    // Our own models (40 on) have up to two controls more than the three above, stored as -50..50 in options 5 and 6, 0 = as it was
+    inline const char* legionExtra (int m, int k)
+    {
+        static const char* const e[kModels - 40][2] = { { "Bowl", "Ring" }, { "Rattle", "Thump" }, { "Whistle", "Ring" }, { "Bell", "Players" }, { "Range", "Air" },
+                                                        { "Rasp", nullptr }, { "Growl", nullptr }, { "Course", nullptr } };
+        return m >= 40 && m < kModels && k >= 0 && k < 2 ? e[m - 40][k] : nullptr;
+    }
     inline int modelIndex (float v) { return v > 0 ? v < kModels - 1 ? (int) (v + 0.5f) : kModels - 1 : 0; }
 }

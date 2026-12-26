@@ -27,6 +27,7 @@ constexpr float kLowestNote = 36.0f;                // the lowest note the horns
     {
     public:
         fgd::Arena* memory = nullptr;                   // set by the spirit after Init; without it the model is silent
+        float extraA = 0, extraB = 0;                   // the model's two further controls, -1..1, 0 = the plain value
         void Init (legion_util::BufferAllocator*) override { post_processing_settings.resting_twist = 0.5f; }
         void LoadUserData (const uint8_t*) override {}
     };
@@ -57,8 +58,8 @@ constexpr float kLowestNote = 36.0f;                // the lowest note the horns
                 {
                     float l[kMost] = {}, r[kMost] = {}; const int n = (int) std::min (size, (size_t) kMost);
                     model.f = model.cf = model.tf = gdy::mtof (p.note);        // the note can glide and bend
-                    if constexpr (K == okHurdy) { macro[0] = 0.15 + 0.85 * colour; macro[1] = timbre; macro[3] = morph; model.lp.lp (48000, 900 + macro[0] * 7000, 0.7); model.renderHurdy (l, r, n, rng); }
-                    else { macro[0] = 0.15 + 0.85 * colour; macro[2] = morph; model.lp.lp (48000, 1800 + macro[0] * 9000, 0.7); model.renderReed (l, r, n, rng); }
+                    if constexpr (K == okHurdy) { macro[0] = 0.15 + 0.85 * colour; macro[1] = timbre; macro[2] = moved (0.18, extraA); macro[3] = morph; model.lp.lp (48000, 900 + macro[0] * 7000, 0.7); model.renderHurdy (l, r, n, rng); }
+                    else { macro[0] = 0.15 + 0.85 * colour; macro[2] = morph; macro[3] = moved (0.25, extraA); model.lp.lp (48000, 1800 + macro[0] * 9000, 0.7); model.renderReed (l, r, n, rng); }
                     for (int i = 0; i < n; ++i) { out[i] = 0.7f * (l[i] + r[i]); aux[i] = l[i] * 1.4f; }
                     if (model.done) live = false;
                 }
@@ -88,6 +89,8 @@ constexpr float kLowestNote = 36.0f;                // the lowest note the horns
     private:
         static constexpr int kMost = 64;
         static float unit (float v) { return v > 0 ? v < 1 ? v : 1.0f : 0.0f; }
+        // a fixed value moved by an extra control: -1 takes it to 0, +1 to 1
+        static double moved (double at, float x) { return x >= 0 ? at + x * (1.0 - at) : at * (1.0 + x); }
 
         void control() { if constexpr (K == okSwing) model.ctl (dice); else if constexpr (forged) model.ctl(); }
 
@@ -135,26 +138,26 @@ constexpr float kLowestNote = 36.0f;                // the lowest note the horns
                 if constexpr (K == okBlow)
                 {
                     h.type = fgd::tStrike; h.mode = pick (colour, 7);                                    // Steel, Armour, Wood, Stone, Body, Glass, Drum
-                    set ({ 0.45 + 0.5 * press, timbre, 0.3 + 0.65 * press, 0.55, morph, 0.0, 0.1 + 0.3 * morph, 0.05, 0.6, 0.12 });
+                    set ({ 0.45 + 0.5 * press, timbre, 0.3 + 0.65 * press, 0.55, morph, 0.0, moved (0.1 + 0.3 * morph, extraA), 0.05, moved (0.6, extraB), 0.12 });
                     model.init (h, 48000.0, dice, noise, seconds); minLength = 4800;
                 }
                 else if constexpr (K == okSwing)
                 {
                     h.type = fgd::tSwing; h.mode = pick (colour, 6);                                     // Blade, Staff, Chain, Arrow, Cloth, Heavy
-                    set ({ timbre, morph, 0.55, 0.5, 0.5, 0.1, 0.55, 0.12 });
+                    set ({ timbre, morph, 0.55, moved (0.5, extraA), 0.5, 0.1, moved (0.55, extraB), 0.12 });
                     model.init (h, 48000.0, dice, *memory, samples); minLength = (long) samples;
                 }
                 else if constexpr (K == okHorns)
                 {
                     h.type = fgd::tBrass; h.mode = pick (colour, 3);                                     // Low brass, Horns, Machine
                     h.pitch = made - 38.0 - (h.mode == 1 ? 12.0 : 0.0);
-                    set ({ 0.5, 0.3 * (1.0 - press), 0.85, 0.35 + 0.6 * timbre * (0.5 + 0.5 * press), morph, 0.55, 0.0, 0.5, 0.1 });   // a harder hit swells faster
+                    set ({ 0.5, 0.3 * (1.0 - press), 0.85, 0.35 + 0.6 * timbre * (0.5 + 0.5 * press), morph, moved (0.55, extraB), 0.0, moved (0.5, extraA), 0.1 });   // a harder hit swells faster
                     model.init (h, 48000.0, dice, *memory, seconds); minLength = (long) (seconds * 48000.0);
                 }
                 else
                 {
                     h.type = fgd::tRise; h.mode = pick (colour, 4);                                      // Bowed, Spin-up, Spin-down, Suck
-                    set ({ 0.6, 0.5, 0.5, 0.25, morph, timbre, 0.12 });
+                    set ({ 0.6, moved (0.5, extraA), moved (0.5, extraB), 0.25, morph, timbre, 0.12 });
                     model.init (h, 48000.0, dice, *memory, samples); minLength = (long) samples;
                 }
                 level = velocity * std::pow (10.0, fgd::modeGainDb (h.type, h.mode) / 20.0);
@@ -163,11 +166,11 @@ constexpr float kLowestNote = 36.0f;                // the lowest note the horns
             else
             {
                 rng.seed (seed | 1u); const double fr = gdy::mtof (made); velocity = 0.3f + 0.7f * press;
-                if constexpr (K == okHurdy) { macro[0] = 0.15 + 0.85 * colour; macro[1] = timbre; macro[2] = 0.18; macro[3] = morph; model.initHurdy (48000.0, fr, velocity, macro, rng); }
-                else if constexpr (K == okShawm) { macro[0] = 0.15 + 0.85 * colour; macro[1] = timbre; macro[2] = morph; macro[3] = 0.25; model.initReed (48000.0, fr, velocity, macro, false, rng); }
+                if constexpr (K == okHurdy) { macro[0] = 0.15 + 0.85 * colour; macro[1] = timbre; macro[2] = moved (0.18, extraA); macro[3] = morph; model.initHurdy (48000.0, fr, velocity, macro, rng); }
+                else if constexpr (K == okShawm) { macro[0] = 0.15 + 0.85 * colour; macro[1] = timbre; macro[2] = morph; macro[3] = moved (0.25, extraA); model.initReed (48000.0, fr, velocity, macro, false, rng); }
                 else
                 {
-                    macro[0] = colour; macro[1] = timbre; macro[2] = 0.22; macro[3] = morph;
+                    macro[0] = colour; macro[1] = timbre; macro[2] = moved (0.22, extraA); macro[3] = morph;
                     float* a = memory->take (kLuteString); float* b = memory->take (kLuteString); float* raw = memory->take (kLuteRaw);
                     if (a == nullptr || b == nullptr || raw == nullptr) { live = false; return; }
                     model.str[0].buf = a; model.str[1].buf = b; model.str[0].cap = model.str[1].cap = kLuteString;

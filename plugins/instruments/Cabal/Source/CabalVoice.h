@@ -737,7 +737,7 @@ namespace cnc
             for (int o = 0; o < kOpts; ++o) b.opt[o] = v (layerS (l, sOpt + o));
             alignas (32) float base[kBlock], hz[kBlock], ol[kBlock], ork[kBlock];
             for (int i = 0; i < kBlock; ++i) base[i] = hz0 + (y.hz - hz0) * (float) (i + 1) / kBlock;
-            b.fm = in.hasFm ? in.fm : nullptr; b.excite = in.hasEx ? in.ex : nullptr; b.strikeAt = in.strikeAt; b.strikeVel = in.strikeVel;
+            b.fm = in.hasFm ? in.fm : nullptr; b.excite = in.hasEx ? in.ex : nullptr; b.strikeAt = in.strikeAt; b.strikeVel = in.strikeVel; b.bpm = (float) s.bpm;
             for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; ++i) y.pre[c][i] = 0;
             const int n = y.nUni; const float det = n > 1 ? v (layerP (l, lUniDetune)) : 0, bl = v (layerP (l, lUniBlend)) * 0.01f, wd = v (layerP (l, lUniWidth)) * 0.01f;
             float w[8], sum = 0; for (int u = 0; u < n; ++u) { const float q = std::fabs (uniPos (u, n)); w[u] = q <= 1.0f / (float) std::max (1, n - 1) + 1e-3f ? 1.0f : bl;

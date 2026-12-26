@@ -17,6 +17,7 @@ namespace cnc
     class WaterRodsEngine : public legion::Engine
     {
     public:
+        float extraA = 0, extraB = 0;     // Bowl (how much it sounds) and Ring (how long the rods ring), -1..1, 0 = as it was
         static constexpr int kRods = 14, kTwins = 6, kModes = 3 * kRods + kTwins, kBowl = 10;    // modes: rod r, partial k at k * kRods + r; then the twins
 
         void Init (legion_util::BufferAllocator*) override { post_processing_settings.resting_twist = 0.5f; }
@@ -61,7 +62,7 @@ namespace cnc
 
             // the modes: frequency, decay
             const float f0 = legion::NoteToFrequency (p.note);                       // cycles a sample
-            const float ring = 9.0f * legion_util::SemitonesToRatio (-0.35f * limit (p.note - 60, -36, 48));      // s, to -60 dB
+            const float ring = 9.0f * legion_util::SemitonesToRatio (-0.35f * limit (p.note - 60, -36, 48)) * (extraB == 0 ? 1.0f : std::exp2 (1.5f * extraB));      // s, to -60 dB
             for (int r = 0; r < kRods; ++r)
             {
                 const float st = r == 0 ? 0.0f : step (r) + ragged * (jit (r) + 0.3f * spread[r]);
@@ -146,7 +147,7 @@ namespace cnc
                 float a = 0, u = 0; for (int m = 0; m < kModes; ++m) { a += re[m] * take[m]; u += re[m] * other[m]; }
                 float w = 0, x = 0; const float shake = 0.75f * bridge;
                 for (int b = 0; b < kBowl; ++b) { const float c = bC[b] * bRe[b] - bS[b] * bIm[b]; bIm[b] = bS[b] * bRe[b] + bC[b] * bIm[b]; bRe[b] = c + bIn[b] * shake + kBowlHit[b] * knock; w += bRe[b]; x += b & 1 ? bRe[b] : -bRe[b]; }
-                out[i] = a + w; aux[i] = u + x;
+                out[i] = a + w * (1 + extraA); aux[i] = u + x * (1 + extraA);
             }
             // the bowl wakes the neighbours of a bowed rod: they swell slowly towards a share of its size
             if (bowOn > 0.05f && wait == 0)

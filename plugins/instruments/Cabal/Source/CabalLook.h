@@ -238,6 +238,8 @@ namespace cnc::ui
         using C = Curve<32>;
         CurveBox (Host& x, int most, std::function<C()> g, std::function<void (const C&)> s, Col k) : Ctl (x), cap (most), get (std::move (g)), set (std::move (s)), colour (k) { setOpaque (true); tip = "Double-click to add or remove a point, drag a line to bend it."; }
         int cap; std::function<C()> get; std::function<void (const C&)> set; Col colour; std::function<void (G&, R)> under, over; std::function<juce::Path (R)> path; std::function<int (R, P2*)> points; bool ends = false; Glim glim; bool centre = false, fill = true, live = true; std::function<bool()> drawn; std::function<C()> first; std::function<void()> clear; Str clearName = "Clear the curve"; int grab = -1, bendAt = -1; float bend0 = 0; std::function<bool (const juce::MouseEvent&, int)> handles;   // handles: drags on a curve that is still set by dials
+        std::function<juce::Path (const C&, R)> shape;                                      // the line between the points, where the engine bends it its own way
+        bool freeEnd = false;                                                               // the last point moves across too (an envelope whose length is its own)
         std::function<void (G&, R)> behind; std::function<float()> behindKey;               // what stands still behind the line, and a number that changes with it
         float top = 0; Str head; std::function<Str()> says, name; Col saysCol = col (Scr().text); std::function<void()> onHead; bool inHead = false; Str said;       // top: the room of its title line
         R area() const { return getLocalBounds().toFloat().withTrimmedTop (top).reduced (8, 8); }

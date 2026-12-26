@@ -3,7 +3,8 @@
 // Cabal: the noise engine. All synthesised from the layer's seed; no recording ships.
 // Dials: 0 Colour (brown, pink, white, violet), 1 Grain, 2 Movement, 3 Low cut, 4 High cut, 5 Width, 6 Resonance, 7 Tone, 8 Key track, 9 Hum, 10 Wobble, 11 Speed.
 // Option 0, the family: Colours (Grain: a coarse, held dirt; Movement: swells), Tape (dropouts; flutter), Vinyl (crackle; the once-a-turn swish),
-// Space (sparkles; how far two bands of wind wander).
+// Space (sparkles; how far two bands of wind wander),
+// Sand (how thick the grains are; how hard the gusts that drive them; Speed is how often they come).
 
 #include "SpiritIdol.h"       // osc::Rng, Life, Tap and the small maths
 
@@ -12,7 +13,7 @@ namespace cnc
     struct SpiritNoise : Spirit
     {
         static constexpr int kSparks = 32;
-        enum Family { nColours, nTape, nVinyl, nSpace };
+        enum Family { nColours, nTape, nVinyl, nSpace, nSand };
 
         void prepare (double s, int) override { sr = s; life.prepare (s); tap.sr = s; }
         void start (const NoteInfo& ni, const LayerData*, std::uint32_t seed) override
@@ -50,6 +51,8 @@ namespace cnc
                 amp = 1 + move * 0.5f * fl;
             }
             else if (family == nVinyl) amp = 1 + move * 0.7f * std::max (0.0f, std::sin (6.2831853f * turn));
+            const float gust = 0.5f + 0.5f * sw, blow = gust * gust;
+            if (family == nSand) amp = (1 - move) + move * 2.2f * blow;
             amp *= 1 + 0.35f * wow;
 
             const float key = exp2f_ (track * std::log2 (clampf (b.pitchHz[kBlock - 1], 16.0f, 8000.0f) / 261.63f));
@@ -57,7 +60,8 @@ namespace cnc
             const float hpC = 1 - std::exp (-6.2831853f * lowHz / (float) sr), lpC = 1 - std::exp (-6.2831853f * highHz / (float) sr);
             auto svf = [this] (float hz, float q, float& g, float& k, float& a1) { g = std::tan (3.14159265f * clampf (hz, 20.0f, (float) (0.45 * sr)) / (float) sr); k = 1.0f / q; a1 = 1.0f / (1 + g * (g + k)); };
             float rg, rk, ra; svf (clampf (b.dial[7], 40, 8000) * key * exp2f_ (2 * fmNow + 0.5f * wow), 1.5f + 40.0f * reso * reso, rg, rk, ra);
-            float wg[2], wk[2], wa[2]; svf (380.0f * key * exp2f_ (2.2f * move * w0), 4.0f, wg[0], wk[0], wa[0]); svf (1500.0f * key * exp2f_ (1.8f * move * w1), 6.0f, wg[1], wk[1], wa[1]);
+            const bool sand = family == nSand; const float grains = sand ? (60.0f + 6000.0f * grain * grain) * (1 - move + 2 * move * blow) / (float) sr : 0.0f;     // grains a sample
+            float wg[2], wk[2], wa[2]; svf (sand ? 2400.0f * key * exp2f_ (1.4f * move * w0) : 380.0f * key * exp2f_ (2.2f * move * w0), sand ? 1.1f : 4.0f, wg[0], wk[0], wa[0]); svf (sand ? 5600.0f * key * exp2f_ (0.9f * move * w1) : 1500.0f * key * exp2f_ (1.8f * move * w1), sand ? 1.6f : 6.0f, wg[1], wk[1], wa[1]);
             const float dense = std::sqrt ((float) (sr / 48000.0)), slope = (float) (sr / 48000.0);
             auto pole = [this] (float hz) { return 1 - std::exp (-6.2831853f * hz / (float) sr); };
             const float bC = pole (40), p1 = pole (60), p2 = pole (600), p3 = pole (6000), tapeC = pole (1800), humInc = (float) (50.0 / sr);
@@ -112,6 +116,18 @@ namespace cnc
                             z.w1[k] = flush (2 * v1 - z.w1[k]); z.w2[k] = flush (2 * v2 - z.w2[k]); sum += v1 * wk[k] * (k == 0 ? 2.6f : 2.0f);
                         }
                         x = 0.25f * x + sum;
+                    }
+                    else if (family == nSand)
+                    {
+                        float in = 0.3f * x;
+                        if (rng.uni() < grains) { const float u = rng.uni(); in += rng.bi() * (0.6f + 5.0f * u * u * u); }
+                        float sum = 0;
+                        for (int k = 0; k < 2; ++k)
+                        {
+                            const float v3 = in - z.w2[k], v1 = wa[k] * z.w1[k] + wa[k] * wg[k] * v3, v2 = z.w2[k] + wg[k] * v1;
+                            z.w1[k] = flush (2 * v1 - z.w1[k]); z.w2[k] = flush (2 * v2 - z.w2[k]); sum += v1 * wk[k] * (k == 0 ? 1.6f : 1.1f);
+                        }
+                        x = sum;
                     }
                     x = x * amp * (1 + burst) + pop[c] + buzz;
                     if (b.fm) x *= 1 + clampf (b.fm[i], -1, 1);

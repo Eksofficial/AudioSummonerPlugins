@@ -71,7 +71,7 @@ namespace cnc
                     if (hold > 0) --hold;
                     const double aim = blow && hold == 0 ? 1.0 : 0.0; press += (aim - press) * (aim > press ? upA : dnA); if (press < 1.0e-7) press = 0;
                     const double t = age / R; age += 1.0;
-                    vibPh += 5.3 / R; growlPh += growlHz / R; if (vibPh >= 1) vibPh -= 1; if (growlPh >= 1) growlPh -= 1;
+                    vibPh += vibHz / R; growlPh += growlHz / R; if (vibPh >= 1) vibPh -= 1; if (growlPh >= 1) growlPh -= 1;
                     const double fade = clampv ((t - 0.2) / 0.4, 0.0, 1.0), vib = c.vib > 1.0e-3 ? std::sin (phys::kTau * vibPh) * fade : 0.0;
                     const double white = nz(); nzLp += nA * (white - nzLp); nzLp2 += nB * (nzLp - nzLp2); const double air = nzLp - nzLp2;
                     const double gr = c.growl > 1.0e-3 ? c.growl * (0.42 * std::sin (phys::kTau * growlPh) + 0.9 * nzLp2) : 0.0;
@@ -166,6 +166,7 @@ namespace cnc
             const double p = clampv (b.dial[0] * (kind == kFlute ? 6.25f : 1.0f), 0.0f, 10.0f), cone = clampv (b.dial[3] * 0.01f, 0.0f, 1.0f), bell = clampv (b.dial[4], 10.0f, 300.0f) * (kind == kFlute ? 3.0 : 1.0), holes = clampv (b.dial[5], 0.0f, 7.0f);          // (a flute's foot is narrow: 33 mm there is 100 mm here)
             const double tone = clampv (b.dial[6], 0.0f, 1200.0f), open = clampv (b.dial[7], 0.05f, 15.0f), damp = clampv (b.dial[8] * 0.01f, 0.0f, 1.0f), slap = clampv (b.dial[9] * 0.01f, 0.0f, 1.0f);
             const double hiss = clampv (b.dial[10] * 0.01f, 0.0f, 1.0f), growl = clampv (b.dial[11] * 0.01f, 0.0f, 1.0f), tip = clampv (b.opt[3] * 0.01f, 0.0f, 1.0f), mass = clampv (b.opt[4] * 0.01f, 0.0f, 1.0f);
+            vibHz = 5.3 * std::exp2 (clampv (b.opt[5], -50.0f, 50.0f) / 50.0);          // Vibrato speed: an octave either way of 5.3 Hz
             const double force = 0.80 + 0.25 * vel, loud = std::pow (std::max (0.001, vel), 1.1);
 
             d.vib = clampv (b.dial[1], 0.0f, 100.0f); d.growl = growl * growl * 0.9 + growl * 0.1; d.holes = kind == kLip ? 0.0 : holes; d.mute = kind == kLip ? clampv (b.dial[5] * 0.01f, 0.0f, 1.0f) : 0.0; d.knock = slap;
@@ -283,7 +284,7 @@ namespace cnc
 
         double sr = 48000.0, R = 96000.0; int over = 2; std::vector<float> mem; phys::Line bore, side, body, steep[2]; float hist[2048] {}; int hw = 0;
         phys::Half half, half2; phys::Ear ear; phys::Hush hush; phys::Ease ease; fgd::Rng rng; fgd::Noise nz; Svf mute, muteC; Set c, d;
-        int kind = -1, onset = 0, extra = 0, hold = 0; bool on = false, legato = false, released = false, choked = false, first = true, fresh = true, retongue = false;
+        double vibHz = 5.3; int kind = -1, onset = 0, extra = 0, hold = 0; bool on = false, legato = false, released = false, choked = false, first = true, fresh = true, retongue = false;
         double vel = 1, note = 261.63, tubeRatio = 1, tubeNow = 1, slotWas = 1, move = 1, slot = 1, press = 0, rise = 0.004, age = 0, h = 1, hv = 0, bellLp = 0, holeLp = 0, sideLp = 0, away = 0, dcX = 0, dcY = 0, dcR = 0.9995, apX = 0;
         double wake = 0, wakePh = 1, wakeAmp = 0, jetEnv = 0, nzLp = 0, nzLp2 = 0, growlPh = 0, growlHz = 27, vibPh = 0, chiff = 0, click = 0, kick = 0, jetLp = 0, oX = 0, oY = 0, bodyLp = 0, xg = 1, opening = 0, flow = 0, lastMute = -1; float outPk = 0;
     };
