@@ -436,7 +436,7 @@ namespace cnc::ui
             void open (juce::PopupMenu& m, R at, std::function<void (int)> take)
             {
                 juce::Component::SafePointer<Front> safe (this); const int was = cfg.instrument;
-                m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (at.toNearestInt())).withParentComponent (getParentComponent()), [safe, take, was] (int r) { if (safe != nullptr && r > 0 && safe->set.instrument == was) take (r); });
+                m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (at.toNearestInt())).withParentComponent (getParentComponent()), [safe, take, was] (int r) { if (safe != nullptr && r > 0 && safe->cfg.instrument == was) take (r); });
             }
             void sourceMenu (int q)
             {
@@ -485,7 +485,7 @@ namespace cnc::ui
             {
                 chooser = std::make_unique<juce::FileChooser> ("A sound for " + Str (def().part[q]), juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
                 juce::Component::SafePointer<Front> safe (this); const int was = cfg.instrument;
-                chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe, q, was] (const juce::FileChooser& c) { if (safe != nullptr && safe->set.instrument == was && c.getResult().existsAsFile()) safe->takeFile (q, c.getResult()); });
+                chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe, q, was] (const juce::FileChooser& c) { if (safe != nullptr && safe->cfg.instrument == was && c.getResult().existsAsFile()) safe->takeFile (q, c.getResult()); });
             }
             bool isInterestedInFileDrag (const juce::StringArray& files) override { return files.size() == 1 && juce::File (files[0]).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3"); }
             void filesDropped (const juce::StringArray& files, int x, int y) override { if (sending) return; for (int q = 0; q < im::kParts; ++q) if (card (q).contains ((float) x, (float) y)) takeFile (q, juce::File (files[0])); }
