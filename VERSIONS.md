@@ -112,7 +112,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.10.0 |
+| | | Cabal | 1.10.1 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -197,6 +197,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - What is struck is chosen from pictures in groups. The source's dials take the names and units they have on it (an FM's Ratio, a noise's Cutoff in Hz).
 - A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
 - The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
+
+### Cabal 1.10.1 (2026-12-26): surround level
+
+- In 5.1 and 7.1, Weight now works across the speakers together, so a layer keeps its level wherever it is panned (it moved by about 0.45 dB). Stereo is unchanged.
+- The surround test measures the panner without Weight, Room and Width, and checks separately that Weight keeps the level constant; it passes.
 
 ### Cabal 1.10.0 (2026-12-26): noise, a sub on every layer
 - Noise, a thirteenth engine: Colours, Tape, Vinyl or Space, all synthesised, with a resonant band that can follow the keys and bow or blow other layers through a tie; ten presets, a toy for each family and an Inside view. Three new factory sounds in Textures use it.

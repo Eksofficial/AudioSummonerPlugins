@@ -6,7 +6,8 @@
 //           the body and the tail (fast in, slow out, mixed under the dry sound), and a little warmth from saturated lows.
 //   Room    a short, dark room of early reflections (7 to 45 ms, different left and right): it puts the layers in one place and gives width.
 //   Width   wider sides, and a mid that is delayed and set against itself on the sides (it cancels in mono, so mono stays as it was).
-// All three at 0 is bit-identical to no stage. Changes glide over 20 ms. In surround only Weight works, on every channel, its detector linked.
+// All three at 0 is bit-identical to no stage. Changes glide over 20 ms. In surround only Weight works, on every channel, linked: the detector and both saturations read the length of the whole set of channels, so a sound
+// keeps its level wherever it is panned (on one speaker alone it is exactly what a channel by itself would get).
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -47,18 +48,30 @@ namespace cnc
             for (int i = 0; i < n; ++i)
             {
                 w += (weight - w) * glide; r += (room - r) * glide; d += (width - d) * glide;
-                // ---- weight: detector on the loudest channel
-                float peak = 0; for (int c = 0; c < nch; ++c) peak = std::max (peak, std::fabs (ch[c][i]));
+                // ---- weight: detector on the loudest channel (stereo), on all of them together (surround)
+                float peak = 0, lowAll = 0;
+                if (stereo) for (int c = 0; c < nch; ++c) peak = std::max (peak, std::fabs (ch[c][i]));
+                else { for (int c = 0; c < nch; ++c) if (c != kLfe) peak += ch[c][i] * ch[c][i]; peak = std::sqrt (peak); }
+                const float speakers = peak; if (! stereo && nch > kLfe) peak = std::max (peak, std::fabs (ch[kLfe][i]));      // the LFE is not a place in the room: it saturates by itself
                 env += (peak - env) * (peak > env ? atk : rel);
                 const float lvl = 20 * std::log10 (env + 1e-9f), over = std::max (0.0f, lvl - kThresh), gr = over * (1 - 1 / kRatio);
                 const float comp = std::pow (10.0f, (kMakeup - gr) / 20);
                 const float drive = 1 + 6 * w, sat = 0.8f * w, par = 1.1f * w, warm = 1.6f * w, trim = 1 / (1 + 1.4f * w);
+                float bend = 1, hum = 1;                                        // surround: one gain for every channel's saturation and warmth
+                if (! stereo && w > 1e-6f)
+                {
+                    for (int c = 0; c < nch; ++c) { auto& z = lpSat[std::min (c, 7)]; z += (ch[c][i] - z) * lpLow; if (c != kLfe) lowAll += z * z; }
+                    lowAll = std::sqrt (lowAll);
+                    if (speakers > 1e-9f) bend = std::tanh (drive * speakers) / (drive * speakers);
+                    if (lowAll > 1e-9f) hum = std::tanh (2 * lowAll) / (2 * lowAll);
+                }
                 for (int c = 0; c < nch; ++c)
                 {
                     float x = ch[c][i]; if (w > 1e-6f)
                     {
-                        const float s = std::tanh (drive * x) / drive; float y = x + sat * (s - x);
-                        auto& z = lpSat[std::min (c, 7)]; z += (x - z) * lpLow; y += warm * std::tanh (2 * z) * 0.5f;
+                        const bool alone = stereo || c == kLfe;
+                        const float s = alone ? std::tanh (drive * x) / drive : x * bend; float y = x + sat * (s - x);
+                        auto& z = lpSat[std::min (c, 7)]; if (stereo) z += (x - z) * lpLow; y += warm * (alone ? std::tanh (2 * z) : 2 * z * hum) * 0.5f;
                         y += par * x * comp; x = y * trim;
                     }
                     ch[c][i] = x;
@@ -87,7 +100,7 @@ namespace cnc
         }
 
     private:
-        static constexpr int kTaps = 6; static constexpr float kThresh = -34, kRatio = 6, kMakeup = 8;
+        static constexpr int kTaps = 6, kLfe = 3; static constexpr float kThresh = -34, kRatio = 6, kMakeup = 8;
         float read (int which, int back) const { int k = at - back; if (k < 0) k += size; return line[(size_t) (k + which * size)]; }
         double sr = 48000; std::vector<float> line; int size = 1, at = 0, haas = 1, tapL[kTaps] {}, tapR[kTaps] {}; long quiet = 0;
         float glide = 0, atk = 0, rel = 0, lpRoom = 0, hpRoom = 0, lpLow = 0, hpSide = 0, env = 0, w = 0, r = 0, d = 0, fr = 0, fh = 0, lo[2] {}, sh = 0, lpSat[8] {};
