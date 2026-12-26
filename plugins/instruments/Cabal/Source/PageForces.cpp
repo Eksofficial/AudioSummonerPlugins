@@ -52,9 +52,41 @@ namespace cnc::ui
         void mouseDoubleClick (const juce::MouseEvent& e) override { const int n = at (e.position.y); if (n >= 0 && ! e.mods.isPopupMenu() && e.x > 264 && e.x < 470) h.change (pRows + n, 0); }
     };
 
+    // the matrix as cables: what moves things on the left, what is moved on the right, one line each, as thick as it is strong
+    struct CableView : Ctl
+    {
+        CableView (Host& x) : Ctl (x) { setTitle ("Cables"); tip = "Each line is one row: click it to shape it on the right, wheel to change how far it moves, double-click to take it off."; }
+        std::vector<int> from, to; int over = -1; double sig = -1;
+        void gather() { from.clear(); to.clear(); for (const auto& r : h.st().row) if (r.used()) { if (std::find (from.begin(), from.end(), r.source) == from.end()) from.push_back (r.source); if (std::find (to.begin(), to.end(), r.dest) == to.end()) to.push_back (r.dest); } std::sort (from.begin(), from.end()); std::sort (to.begin(), to.end()); }
+        float yOf (const std::vector<int>& v, int x) const { const int i = (int) (std::find (v.begin(), v.end(), x) - v.begin()); const float step = juce::jmin (44.0f, (float) (getHeight() - 16) / (float) juce::jmax (1, (int) v.size())); return 8 + step * ((float) i + 0.5f) + (float) juce::jmax (0.0f, (float) (getHeight() - 16) - step * (float) v.size()) * 0.5f; }
+        juce::Path cable (const Row& r) const { const float x0 = 168, x1 = (float) getWidth() - 208, y0 = yOf (from, r.source), y1 = yOf (to, r.dest), k = (x1 - x0) * 0.5f; juce::Path p; p.startNewSubPath (x0, y0); p.cubicTo (x0 + k, y0, x1 - k, y1, x1, y1); return p; }
+        int at (P2 m) const { int best = -1; float d = 7; for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used()) { P2 q; const auto p = cable (r); p.getNearestPoint (m, q); if (const float n = q.getDistanceFrom (m); n < d) { d = n; best = i; } } return best; }
+        void tick() override { double q = h.row * 1000.0 + over; for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used()) q += (i + 1) * (r.source * 7.0 + r.dest) + h.get (pRows + i) * 0.01 + (r.on ? 0.5 : 0); if (q != sig) { sig = q; repaint(); } }
+        void paint (G& g) override
+        {
+            gather(); if (from.empty()) { text (g, "Nothing is connected yet.", getLocalBounds().toFloat(), plex (13), col (T().muted), Just::centred); return; }
+            const bool light = &T() == &kLight;
+            for (int pass = 0; pass < 2; ++pass) for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used())
+            {
+                const bool lit = i == over || i == h.row; if (lit != (pass == 1)) continue; const float a = std::abs (h.get (pRows + i)) * 0.01f; const Col k = srcCol (r.source); const auto p = cable (r);
+                g.setColour (k.withAlpha (r.on ? (lit ? 1.0f : 0.55f) : 0.2f)); juce::Path line_; juce::PathStrokeType st (1.0f + 4.0f * a, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+                if (h.get (pRows + i) < 0) { const float dash[2] = { 7, 4 }; st.createDashedStroke (line_, p, dash, 2); g.fillPath (line_); } else g.strokePath (p, st);
+                if (lit) { const P2 m = p.getPointAlongPath (p.getLength() * 0.5f); const Str w = (h.get (pRows + i) > 0 ? "+" : "") + Str (juce::roundToInt (h.get (pRows + i))) + " %"; const R b = R (58, 18).withCentre (m); g.setColour (col (T().panel)); g.fillRoundedRectangle (b, 6); g.setColour (k); g.drawRoundedRectangle (b, 6, 1); text (g, w, b, mono (11), col (light ? T().text : T().value), Just::centred); }
+            }
+            for (int s : from) { const float y = yOf (from, s); const Col k = srcCol (s); g.setColour (k); g.fillEllipse (R (8, 8).withCentre ({ 168, y })); text (g, srcName (s), R (6, y - 9, 152, 18), plex (12, 1), col (T().text), Just::centredRight); }
+            for (int c : to) { const float y = yOf (to, c), x = (float) getWidth() - 208; g.setColour (col (T().text2)); g.fillEllipse (R (8, 8).withCentre ({ x, y })); text (g, h.destName (c), R (x + 10, y - 9, 196, 18), plex (12), col (T().text2)); }
+        }
+        void mouseMove (const juce::MouseEvent& e) override { const int n = at (e.position); if (n != over) { over = n; setMouseCursor (n >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor); repaint(); } }
+        void mouseExit (const juce::MouseEvent& e) override { over = -1; Ctl::mouseExit (e); repaint(); }
+        void mouseDown (const juce::MouseEvent& e) override { const int n = at (e.position); if (n >= 0 && n != h.row) { h.row = n; h.remake(); repaint(); } }
+        void mouseDoubleClick (const juce::MouseEvent& e) override { const int n = at (e.position); if (n < 0) return; h.edit ([n] (State& s) { s.row[(size_t) n] = Row {}; }); h.status = "Taken off."; over = -1; h.remake(); }
+        void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { const int n = at (e.position); if (n < 0 || w.deltaY == 0) return; h.change (pRows + n, juce::jlimit (-100.0f, 100.0f, std::round (h.get (pRows + n)) + (w.deltaY > 0 ? 5.0f : -5.0f))); h.status = srcName (h.st().row[(size_t) n].source) + " moves " + h.destName (h.st().row[(size_t) n].dest) + " by " + Str (juce::roundToInt (h.get (pRows + n))) + " %."; repaint(); }
+    };
+
     static void left (Panel& p, int tab)
     {
         Host& h = p.h; const Col m = col (T().muted);
+        if (tab == 7) { p.add<CableView> (R (8, 35, 784, 621)); auto& n = p.note (R (14, 636, 500, 20), "", m, 11.5f); n.live = [&h] { return Str ((int) rowsIn (h, gAll).size()) + " of 64 rows in use. Dashed lines move the other way."; }; return; }
         if (tab == 6)
         {
             auto d = std::make_shared<std::pair<std::vector<int>, std::vector<int>>>(); for (const auto& r : h.st().row) if (r.used()) { if (std::find (d->first.begin(), d->first.end(), r.source) == d->first.end()) d->first.push_back (r.source); if (std::find (d->second.begin(), d->second.end(), r.dest) == d->second.end()) d->second.push_back (r.dest); } std::sort (d->first.begin(), d->first.end()); std::sort (d->second.begin(), d->second.end());
@@ -113,7 +145,7 @@ namespace cnc::ui
     }
     std::unique_ptr<Page> makeForces (Host& h)
     {
-        auto u = std::make_unique<Page> (h); auto& p = *u; const Col a = tinted (kPageTint[3]); auto tabs = [&h, a] { std::vector<Panel::Tab> t; const char* n[] = { "All", "Layers", "Filters", "Ties", "Effects", "Modulators" }; for (int g = 0; g < 6; ++g) t.push_back ({ Str (n[g]) + " " + Str ((int) rowsIn (h, g).size()), a }); t.push_back ({ "Grid", a }); return t; }; auto& l = p.panel (R (8, 50, 800, 664), tabs(), left); l.retab = tabs;
+        auto u = std::make_unique<Page> (h); auto& p = *u; const Col a = tinted (kPageTint[3]); auto tabs = [&h, a] { std::vector<Panel::Tab> t; const char* n[] = { "All", "Layers", "Filters", "Ties", "Effects", "Modulators" }; for (int g = 0; g < 6; ++g) t.push_back ({ Str (n[g]) + " " + Str ((int) rowsIn (h, g).size()), a }); t.push_back ({ "Grid", a }); t.push_back ({ "Cables", a }); return t; }; auto& l = p.panel (R (8, 50, 800, 664), tabs(), left); l.retab = tabs;
         const Col e = tinted (kPageTint[3]); p.panel (R (814, 50, 458, 394), { { "Curve", e }, { "Via", e, 0, [&h] { return h.st().row[(size_t) h.row].via > 0; } }, { "Smooth", e, 0, [&h] { const auto& r = h.st().row[(size_t) h.row]; return r.rise > 0 || r.fall > 0; } }, { "In and out", e } }, oneRow); p.panel (R (814, 450, 458, 264), { { "MIDI learn", e }, { "MPE zone", e, 0, [&h] { return h.geti (glob (uMpe)) > 0; } }, { "Voices", e }, { "Tuning", e }, { "Quality", e } }, hands); footBar (p, R (8, 720, 1264, 78), 0, false); return u;
     }
 }

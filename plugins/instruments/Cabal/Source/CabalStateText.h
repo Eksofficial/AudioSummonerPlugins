@@ -87,7 +87,7 @@ namespace cnc::text
         {
             s.nZones[l] = lim (s.nZones[l], 0, kZones); for (int i = 0; i < kZones; ++i) { auto& z = s.zone[l][(size_t) i]; if (i >= s.nZones[l]) { z = ZoneRef {}; continue; } z.keyLo = lim (z.keyLo, 0, 127); z.keyHi = lim (z.keyHi, 0, 127); z.velLo = lim (z.velLo, 1, 127); z.velHi = lim (z.velHi, 1, 127); z.root = lim (z.root, 0, 127); z.robin = lim (z.robin, 0, 2); if (z.keyLo > z.keyHi) std::swap (z.keyLo, z.keyHi); if (z.velLo > z.velHi) std::swap (z.velLo, z.velHi); }
             cleanCurve (s.layerCurve[l]); for (auto& c : s.opEnv[l]) cleanCurve (c); for (auto& f : s.drawn[l]) for (auto& v : f) v = limF (v, -1, 1, 0);
-            s.nSlices[l] = lim (s.nSlices[l], 0, kSlices); float x = 0; for (int i = 0; i < kSlices; ++i) { auto& v = s.slice[l][(size_t) i]; if (i >= s.nSlices[l]) v = 0; else v = x = std::max (x, limF (v, 0, 1, x)); }
+            s.nSlices[l] = lim (s.nSlices[l], 0, kSlices); for (auto& q : s.sliceFx[l]) { q.gain = limF (q.gain, -24.0f, 12.0f, 0.0f); q.tune = limF (q.tune, -24.0f, 24.0f, 0.0f); q.attack = limF (q.attack, 0.0f, 100.0f, 0.0f); q.release = limF (q.release, 0.0f, 100.0f, 0.0f); } float x = 0; for (int i = 0; i < kSlices; ++i) { auto& v = s.slice[l][(size_t) i]; if (i >= s.nSlices[l]) v = 0; else v = x = std::max (x, limF (v, 0, 1, x)); }
         }
         for (auto& c : s.mpeCurve) cleanCurve (c);
         for (auto& e : s.learn) { if (e.cc < 0 || e.cc > 119 || e.dest < 0 || e.dest >= kNumControls) e = State::Learn {}; else { e.channel = lim (e.channel, 0, 16); e.lo = limF (e.lo, 0, 1, 0); e.hi = limF (e.hi, 0, 1, 1); } }   // an entry still waiting for its controller is not saved
@@ -156,6 +156,7 @@ namespace cnc::text
             many (("zone" + n + ".").c_str(), s.zone[l], d.zone[l], [] (auto& f, ZoneRef& z) { f.hash (z.sound); f (z.keyLo); f (z.keyHi); f (z.velLo); f (z.velHi); f (z.root); f (z.robin); });
             many (("openv" + n + ".").c_str(), s.opEnv[l], d.opEnv[l], curve); many (("drawn" + n + ".").c_str(), s.drawn[l], d.drawn[l], row);
             a ("slices" + n, s, d, [l] (auto& f, State& x) { f (x.nSlices[l]); x.nSlices[l] = lim (x.nSlices[l], 0, kSlices); for (int i = 0; i < x.nSlices[l]; ++i) f (x.slice[l][(size_t) i]); });
+            a ("slfx" + n, s, d, [l] (auto& f, State& x) { int m = 0; for (int i = 0; i < kSlices; ++i) if (! x.sliceFx[l][(size_t) i].flat()) m = i + 1; f (m); m = lim (m, 0, kSlices); for (int i = 0; i < m; ++i) { auto& q = x.sliceFx[l][(size_t) i]; f (q.gain); f (q.tune); f (q.attack); f (q.release); f (q.reverse); } });
         }
         many ("macro", s.macroName, d.macroName, [] (auto& f, auto& w) { f.words (w); });
         a ("gesture", s.gesture, d.gesture, [] (auto& f, Gesture& g) { f (g.on); f (g.keys); f (g.follow); f (g.exact); f (g.ends); f (g.note); f (g.seconds); f (g.pitchRange); });

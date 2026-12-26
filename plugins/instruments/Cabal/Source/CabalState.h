@@ -71,6 +71,7 @@ namespace cnc
         std::array<std::array<char, 16>, 8> macroName {};
         Gesture gesture {};
         Flight flight {};
+        std::array<std::array<SliceFx, kSlices>, kLayers> sliceFx {};
         std::array<std::array<float, kSlices>, kLayers> slice {}; std::array<int, kLayers> nSlices {};   // Witness: where each slice starts, 0..1 of the sound, rising; none = the engine's 16 equal ones
         std::uint32_t lockGroups = 0; std::array<std::uint32_t, (kNumControls + 31) / 32> lockControl {};   // Randomise leaves these alone: enum LockGroup, and single controls. Belongs to the session, not to a preset
         VarySet vary {};

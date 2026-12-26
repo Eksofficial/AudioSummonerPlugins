@@ -129,7 +129,7 @@ namespace cnc
         static const Sinc& sinc() { static const Sinc s; return s; }
 
         struct Source { bool ok = false; const Recording* r = nullptr; const WitnessCopies* c = nullptr; double rate = 48000, root = 261.6, len = 0; int zone = 0; };
-        struct Region { double s = 0, e = 0, ls = 0, le = 0, xf = 0; bool loop = false; float blend = 1; };           // samples of the sound; blend: how alike both sides of the seam are
+        struct Region { double s = 0, e = 0, ls = 0, le = 0, xf = 0; bool loop = false; float blend = 1; double fin = 0, fout = 0; float gain = 1; double ratio = 1; bool rev = false; };           // samples of the sound; blend: how alike both sides of the seam are
 
         struct Grain { bool on = false; double pos = 0; float t = 0; };
         struct Player
@@ -137,7 +137,7 @@ namespace cnc
             double pos = 0, partner = 0; int dir = 1, turns = 0; bool ended = false, stretched = false; float mixNow = 0, in = 1; Grain grain[2]; int clock = 0, next = 0;
             static float window (float t) { return t <= 0 || t >= 1 ? 0.0f : t < 0.5f ? osc::smooth01 (2 * t) : osc::smooth01 (2 - 2 * t); }     // two of them half apart add up to 1
             double where() const { return pos; }
-            void begin (const Region& g, int play, float speed, bool st) { dir = play == 1 ? -1 : 1; const bool back = (speed < 0) != (dir < 0); pos = back ? g.e - 1 : g.s; if (g.s > 0.5 || back) in = 0; switchTo (st); }
+            void begin (const Region& g, int play, float speed, bool st) { dir = (play == 1) != g.rev ? -1 : 1; const bool back = (speed < 0) != (dir < 0); pos = back ? g.e - 1 : g.s; if (g.s > 0.5 || back) in = 0; switchTo (st); }
             void switchTo (bool st) { stretched = st; if (st) { grain[0] = { true, pos, 0.5f }; grain[1] = { true, pos, 0.0f }; next = 0; } }
         };
 
@@ -161,17 +161,18 @@ namespace cnc
 
         Region region (const SpiritBlock& b, bool loop)
         {
-            using osc::clampf; Region g; if (! src.ok) return g; double a = 0, z = src.len;
+            using osc::clampf; Region g; if (! src.ok) return g; double a = 0, z = src.len; SliceFx own;
             if (mode == 1)
             {
-                const int k = info.note - 36; float s0, s1; if (ld && ! ld->slices.empty()) { const int n = (int) ld->slices.size(), i = ((k % n) + n) % n; s0 = ld->slices[(size_t) i]; s1 = i + 1 < n ? ld->slices[(size_t) i + 1] : 1.0f; } else { const int i = ((k % 16) + 16) % 16; s0 = (float) i / 16; s1 = (float) (i + 1) / 16; }
+                const int k = info.note - 36; float s0, s1; if (ld && ! ld->slices.empty()) { const int n = (int) ld->slices.size(), i = ((k % n) + n) % n; if (i < (int) ld->sliceFx.size()) own = ld->sliceFx[(size_t) i]; s0 = ld->slices[(size_t) i]; s1 = i + 1 < n ? ld->slices[(size_t) i + 1] : 1.0f; } else { const int i = ((k % 16) + 16) % 16; s0 = (float) i / 16; s1 = (float) (i + 1) / 16; }
                 a = clampf (s0, 0, 1) * src.len; z = clampf (s1, 0, 1) * src.len; if (z < a + 32) z = std::min (src.len, a + 32);
             }
             const double n = z - a, least = std::min (n, 64.0); g.s = a + n * clampf (b.dial[0], 0, 100) * 0.01; g.e = a + n * clampf (b.dial[1], 0, 100) * 0.01; if (g.s > z - least) g.s = z - least; if (g.e < g.s + least) g.e = g.s + least;
-            g.loop = loop; const double lb = a + n * clampf (b.dial[3], 0, 100) * 0.01, ll = n * clampf (b.dial[4], 0, 100) * 0.01; g.ls = std::min (std::max (g.s, lb), g.e - 16); g.le = ll > 0.01 ? std::min (g.e, g.ls + std::max (16.0, ll)) : g.e;
+            g.loop = loop; if (! own.flat()) { g.rev = own.reverse; g.gain = std::pow (10.0f, clampf (own.gain, -24, 12) / 20); g.ratio = std::pow (2.0, clampf (own.tune, -24, 24) / 12.0); g.fin = (g.e - g.s) * clampf (own.attack, 0, 100) * 0.01; g.fout = (g.e - g.s) * clampf (own.release, 0, 100) * 0.01; }
+            const double lb = a + n * clampf (b.dial[3], 0, 100) * 0.01, ll = n * clampf (b.dial[4], 0, 100) * 0.01; g.ls = std::min (std::max (g.s, lb), g.e - 16); g.le = ll > 0.01 ? std::min (g.e, g.ls + std::max (16.0, ll)) : g.e;
             // The cross-fade needs sound outside the loop. Where there is not enough before it (after it, backwards), the loop itself gives way.
             const double len = g.le - g.ls; g.xf = std::min (clampf (b.dial[5], 0, 2000) * 0.001 * src.rate, 0.5 * len); if (play == 2) g.xf = 0;
-            if (loop && g.xf > 0) { const bool back = (b.dial[2] < 0) != (play == 1); if (! back) { const double lack = g.xf - g.ls; if (lack > 0) g.ls += lack; } else { const double lack = g.le + g.xf - src.len; if (lack > 0) g.le -= lack; } g.xf = std::min (g.xf, 0.9 * (g.le - g.ls)); }
+            if (loop && g.xf > 0) { const bool back = (b.dial[2] < 0) != ((play == 1) != g.rev); if (! back) { const double lack = g.xf - g.ls; if (lack > 0) g.ls += lack; } else { const double lack = g.le + g.xf - src.len; if (lack > 0) g.le -= lack; } g.xf = std::min (g.xf, 0.9 * (g.le - g.ls)); }
             if (loop && g.xf > 1) { if (std::fabs (g.ls - seam.ls) > 0.5 || std::fabs (g.le - seam.le) > 0.5 || std::fabs (g.xf - seam.xf) > 0.5) { g.blend = alike (g); seam = g; } else g.blend = seam.blend; }
             return g;
         }
@@ -236,7 +237,7 @@ namespace cnc
             const float speedFrom = speedOld < -900 ? speed : speedOld;
             for (int i = i0; i < i1; ++i)
             {
-                const float sp = speedFrom + (speed - speedFrom) * (float) (i + 1) / kBlock; const double pitch = pitchOf (i) * std::fabs (sp); const int way = (sp < 0 ? -1 : 1) * p.dir; moving = way; const double move = (p.stretched ? clock * std::fabs (sp) : pitch) * way; const float step = (float) pitch + fmMax; float l = 0, r = 0; p.mixNow = 0;
+                const float sp = speedFrom + (speed - speedFrom) * (float) (i + 1) / kBlock; const double pitch = pitchOf (i) * std::fabs (sp) * g.ratio; const int way = (sp < 0 ? -1 : 1) * p.dir; moving = way; const double move = (p.stretched ? clock * std::fabs (sp) : pitch) * way; const float step = (float) pitch + fmMax; float l = 0, r = 0; p.mixNow = 0;
                 if (! p.stretched)
                 {
                     read (p.pos + fm[i], step, l, r);
@@ -254,6 +255,7 @@ namespace cnc
                 // a cut in the middle of a sound gets a short edge, so that it does not click
                 float e = 1; if (! g.loop) { const double rate = std::max (1.0e-6, std::fabs (move)), left = way > 0 ? g.e - 1 - p.pos : p.pos - g.s; if (! (play == 2 && p.turns == 0)) e = clampf ((float) (left / (rate * 0.002 * sr)), 0, 1); }
                 if (p.in < 1) { e *= smooth01 (p.in); p.in += (float) (1 / (0.0012 * sr)); }
+                if (g.gain != 1 || g.fin > 0 || g.fout > 0) { const double in_ = way > 0 ? p.pos - g.s : g.e - 1 - p.pos, out_ = way > 0 ? g.e - 1 - p.pos : p.pos - g.s; if (g.fin > 0) e *= clampf ((float) (in_ / g.fin), 0, 1); if (g.fout > 0) e *= clampf ((float) (out_ / g.fout), 0, 1); e *= g.gain; }
                 x[i] = l * e; y[i] = r * e; p.pos += move;
                 if (! keep (p, g)) { p.ended = true; for (int k = i + 1; k < i1; ++k) x[k] = y[k] = 0; break; }
             }

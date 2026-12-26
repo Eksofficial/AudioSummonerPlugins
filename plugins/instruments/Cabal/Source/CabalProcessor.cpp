@@ -15,7 +15,7 @@ namespace
     template <int N> bool same (const Curve<N>& a, const Curve<N>& b) { if (a.n != b.n) return false; for (int i = 0; i < a.n && i < N; ++i) { const auto &p = a.p[(size_t) i], &q = b.p[(size_t) i]; if (p.x != q.x || p.y != q.y || p.bend != q.bend) return false; } return true; }
     bool same (const LayerData& a, const LayerData& b)
     {
-        if (a.sound != b.sound || a.zones.size() != b.zones.size() || a.slices != b.slices || a.drawn != b.drawn || ! same (a.curve, b.curve)) return false; for (size_t i = 0; i < 4; ++i) if (! same (a.opEnv[i], b.opEnv[i])) return false;
+        if (a.sound != b.sound || a.zones.size() != b.zones.size() || a.slices != b.slices || a.sliceFx != b.sliceFx || a.drawn != b.drawn || ! same (a.curve, b.curve)) return false; for (size_t i = 0; i < 4; ++i) if (! same (a.opEnv[i], b.opEnv[i])) return false;
         for (size_t i = 0; i < a.zones.size(); ++i) { const auto &x = a.zones[i], &y = b.zones[i]; if (x.sound != y.sound || x.keyLo != y.keyLo || x.keyHi != y.keyHi || x.velLo != y.velLo || x.velHi != y.velHi || x.root != y.root || x.robin != y.robin) return false; } return true;
     }
     juce::String words (const std::string& s) { return juce::String::fromUTF8 (s.c_str(), (int) s.size()); }
@@ -60,7 +60,7 @@ void CabalProcessor::syncLayers()
         {
             if (e == eWitness && st.nZones[n] > 0) { for (int i = 0; i < juce::jmin ((int) kZones, st.nZones[n]); ++i) { const auto& z = st.zone[n][(size_t) i]; if (auto r = store.get (z.sound, e, l, waitingFor)) d->zones.push_back ({ r, z.keyLo, z.keyHi, z.velLo, z.velHi, z.root, z.robin }); } }
             else d->sound = store.get (st.sound[n], e, l, waitingFor);
-            if (waitingFor) continue; if (e == eWitness) d->slices.assign (st.slice[n].begin(), st.slice[n].begin() + juce::jlimit (0, (int) kSlices, st.nSlices[n]));
+            if (waitingFor) continue; if (e == eWitness) { d->slices.assign (st.slice[n].begin(), st.slice[n].begin() + juce::jlimit (0, (int) kSlices, st.nSlices[n])); d->sliceFx.assign (st.sliceFx[n].begin(), st.sliceFx[n].begin() + (std::ptrdiff_t) d->slices.size()); }
         }
         d->curve = st.layerCurve[n]; d->opEnv = st.opEnv[n]; d->drawn = st.drawn[n]; any = d->sound != nullptr || ! d->zones.empty() || ! d->slices.empty() || d->curve.n > 0; for (const auto& c : d->opEnv) any = any || c.n > 0; for (const auto& f : d->drawn) for (float v : f) any = any || v != 0;
         if (! any) d = nullptr; if ((d == nullptr && layerNow[n] == nullptr) || (d != nullptr && layerNow[n] != nullptr && same (*d, *layerNow[n]))) continue;
@@ -342,10 +342,15 @@ juce::String CabalProcessor::soundName (int l) const { const Lock sl (guard); if
 juce::String CabalProcessor::soundTrouble (int l) const { const Lock sl (guard); if (! cnc::takesSound ((int) std::lround (st.get (layerS (l, sEngine))))) return {}; const int z = st.nZones[(size_t) l]; for (int i = 0; i < juce::jmax (1, z); ++i) if (const auto* e = store.find (z > 0 ? st.zone[(size_t) l][(size_t) i].sound : st.sound[(size_t) l]); e != nullptr && e->lost) return e->why; return {}; }
 std::shared_ptr<const Recording> CabalProcessor::sound (int l) const { const Lock sl (guard); const auto* e = store.find (st.sound[(size_t) l]); return e != nullptr ? e->rec : nullptr; }
 
-static void setSlices (State& s, int l, std::vector<float> v) { std::sort (v.begin(), v.end()); if (v.size() > kSlices) v.resize (kSlices); s.slice[(size_t) l].fill (0); std::copy (v.begin(), v.end(), s.slice[(size_t) l].begin()); s.nSlices[(size_t) l] = (int) v.size(); if (s.get (layerS (l, sEngine)) == (float) eWitness) s.set (layerS (l, sOpt), 1); }
+static void setSlices (State& s, int l, std::vector<float> v) { std::sort (v.begin(), v.end()); if (v.size() > kSlices) v.resize (kSlices);
+    {   // a slice that stays where it was keeps its setting
+        const auto was = s.sliceFx[(size_t) l]; const auto at = s.slice[(size_t) l]; const int n = s.nSlices[(size_t) l]; s.sliceFx[(size_t) l].fill ({});
+        for (size_t i = 0; i < v.size(); ++i) for (int k = 0; k < n; ++k) if (std::abs (at[(size_t) k] - v[i]) < 1.0e-4f) { s.sliceFx[(size_t) l][i] = was[(size_t) k]; break; }
+    }
+    s.slice[(size_t) l].fill (0); std::copy (v.begin(), v.end(), s.slice[(size_t) l].begin()); s.nSlices[(size_t) l] = (int) v.size(); if (s.get (layerS (l, sEngine)) == (float) eWitness) s.set (layerS (l, sOpt), 1); }
 void CabalProcessor::sliceHits (int l) { if (auto r = sound (l)) { auto v = findHits (*r); say (Str ((int) v.size()) + (v.size() == 1 ? " slice." : " slices, played from key 36 up.")); edit ([&] (State& s) { setSlices (s, l, v); }); } else say ("There is no sound to slice yet."); }
 void CabalProcessor::sliceEqual (int l, int n) { n = juce::jlimit (1, (int) kSlices, n); std::vector<float> v; for (int i = 0; i < n; ++i) v.push_back ((float) i / (float) n); edit ([&] (State& s) { setSlices (s, l, v); }); }
-void CabalProcessor::clearSlices (int l) { edit ([l] (State& s) { s.slice[(size_t) l].fill (0); s.nSlices[(size_t) l] = 0; }); }
+void CabalProcessor::clearSlices (int l) { edit ([l] (State& s) { s.slice[(size_t) l].fill (0); s.nSlices[(size_t) l] = 0; s.sliceFx[(size_t) l].fill ({}); }); }
 void CabalProcessor::toggleSlice (int l, float at)
 {
     edit ([&] (State& s) { const int n = s.nSlices[(size_t) l]; std::vector<float> v (s.slice[(size_t) l].begin(), s.slice[(size_t) l].begin() + n); if (v.empty()) v.push_back (0); int near = -1; for (int i = 0; i < (int) v.size(); ++i) if (std::abs (v[(size_t) i] - at) < 0.01f) near = i;

@@ -335,6 +335,6 @@ namespace cnc::ui
     inline const char* const kTieName[kTieKinds] = { "Strike", "Excite", "Vocode", "FM", "Ring", "Duck" };
     int tieCount (Host&);
     void openEnginePicker (Host&, juce::Component& over, int layer);
-    void chooseSound (Host&, int layer); void soundMenu (Host&, int layer);                 // the file picker; the menu of a layer that plays a sound
+    void chooseSound (Host&, int layer); void soundMenu (Host&, int layer, int slice = -1); // the file picker; the menu of a layer that plays a sound
     juce::AudioProcessorEditor* makeWindow (CabalProcessor&);
 }

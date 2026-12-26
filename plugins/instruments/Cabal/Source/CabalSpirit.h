@@ -38,6 +38,15 @@ namespace cnc
     struct CurvePt { float x = 0, y = 0, bend = 0; };   // x, y 0..1; bend -1..1 shapes the segment that starts here
     template <int N> struct Curve { int n = 0; std::array<CurvePt, N> p {}; };
 
+    // one slice's own setting (Witness): level in dB, pitch in semitones, fades in % of the slice, played backwards. All zero: as before there were any.
+    struct SliceFx
+    {
+        float gain = 0, tune = 0, attack = 0, release = 0; bool reverse = false;
+        bool flat() const { return gain == 0 && tune == 0 && attack == 0 && release == 0 && ! reverse; }
+        bool operator== (const SliceFx& o) const { return gain == o.gain && tune == o.tune && attack == o.attack && release == o.release && reverse == o.reverse; }
+        bool operator!= (const SliceFx& o) const { return ! (*this == o); }
+    };
+
     // Shared by all voices of a layer, swapped whole; held const during a note.
     struct LayerData
     {
@@ -47,6 +56,7 @@ namespace cnc
         Curve<16> curve;                                        // Relic: over the partials; Flame: see the engine
         std::array<Curve<8>, 4> opEnv {};                       // Flame: an envelope per operator
         std::array<std::array<float, 64>, 8> drawn {};          // Codex: 8 key frames
+        std::vector<SliceFx> sliceFx;                           // beside slices; shorter or empty: the rest are flat
         std::vector<float> slices;                              // Witness: 0..1 positions
     };
 

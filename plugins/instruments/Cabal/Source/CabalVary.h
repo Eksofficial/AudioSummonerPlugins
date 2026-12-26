@@ -25,7 +25,7 @@ namespace cnc::vary
     {
         const auto n = (size_t) l; const int e = s.engine (l); auto d = std::make_shared<LayerData>(); auto find = [&] (std::uint64_t id) -> Rec { if (id == 0 || s.lib == nullptr) return {}; auto i = s.lib->find ({ id, e }); return i == s.lib->end() ? Rec {} : i->second; };
         if (e == eWitness && s.st.nZones[n] > 0) { for (int i = 0; i < std::min ((int) kZones, s.st.nZones[n]); ++i) { const auto& z = s.st.zone[n][(size_t) i]; if (auto r = find (z.sound)) d->zones.push_back ({ r, z.keyLo, z.keyHi, z.velLo, z.velHi, z.root, z.robin }); } } else d->sound = find (s.st.sound[n]);
-        if (e == eWitness) d->slices.assign (s.st.slice[n].begin(), s.st.slice[n].begin() + std::max (0, std::min ((int) kSlices, s.st.nSlices[n]))); d->curve = s.st.layerCurve[n]; d->opEnv = s.st.opEnv[n]; d->drawn = s.st.drawn[n]; return d;
+        if (e == eWitness) { d->slices.assign (s.st.slice[n].begin(), s.st.slice[n].begin() + std::max (0, std::min ((int) kSlices, s.st.nSlices[n]))); d->sliceFx.assign (s.st.sliceFx[n].begin(), s.st.sliceFx[n].begin() + (std::ptrdiff_t) d->slices.size()); } d->curve = s.st.layerCurve[n]; d->opEnv = s.st.opEnv[n]; d->drawn = s.st.drawn[n]; return d;
     }
 
     inline std::shared_ptr<const LayerData> swellData (const Sound& s)                        // the recording before the hit, as syncLayers makes it
@@ -229,7 +229,7 @@ namespace cnc::vary
     inline void copyLayer (Sound& to, int t, const Sound& from, int f)
     {
         const auto a = (size_t) t, b = (size_t) f; for (int i = 0; i < kLayerP; ++i) to.host[(size_t) layerP (t, i)] = from.host[(size_t) layerP (f, i)]; for (int i = 0; i < kLayerS; ++i) to.st.set (layerS (t, i), from.st.get (layerS (f, i)));
-        to.st.sound[a] = from.st.sound[b]; to.st.zone[a] = from.st.zone[b]; to.st.nZones[a] = from.st.nZones[b]; to.st.layerCurve[a] = from.st.layerCurve[b]; to.st.opEnv[a] = from.st.opEnv[b]; to.st.drawn[a] = from.st.drawn[b]; to.st.slice[a] = from.st.slice[b]; to.st.nSlices[a] = from.st.nSlices[b];
+        to.st.sound[a] = from.st.sound[b]; to.st.zone[a] = from.st.zone[b]; to.st.nZones[a] = from.st.nZones[b]; to.st.layerCurve[a] = from.st.layerCurve[b]; to.st.opEnv[a] = from.st.opEnv[b]; to.st.sliceFx[a] = from.st.sliceFx[b]; to.st.drawn[a] = from.st.drawn[b]; to.st.slice[a] = from.st.slice[b]; to.st.nSlices[a] = from.st.nSlices[b];
     }
     inline Sound cross (const Sound& A, const Sound& B, const std::array<int, kParts>& pick, float fromA, std::uint32_t seed, int child)
     {

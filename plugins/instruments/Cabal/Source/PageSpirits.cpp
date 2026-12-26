@@ -351,7 +351,7 @@ default:                                                                   // to
         if (files (e) && h.st().sound[(size_t) l] == 0 && h.st().nZones[(size_t) l] == 0) { const auto b = R (250, 40).withCentre (e == eRelic ? P2 (r.getX() + 140, r.getY() + 46) : r.getCentre().translated (0, own ? 0.0f : H * 0.5f - 28)); if (! own) { text (g, "Drop a sound here", b.withHeight (20), plex (14, 1), ink.withAlpha (0.85f), Just::centred); text (g, "or click to choose; until then a test tone plays", b.withTrimmedTop (20), plex (11), col (kDark.muted), Just::centred); } }
         if (CabalProcessor::takesSound (e))                                                  // what is loaded, what is wrong, how far a new one is
         {
-            if (e == eWitness && ! own && h.geti (layerS (l, sOpt)) == 1) { const int n = h.st().nSlices[(size_t) l], m = n > 0 ? n : 16; for (int i = 0; i < m; ++i) { const float q = n > 0 ? h.st().slice[(size_t) l][(size_t) i] : (float) i / 16, x = r.getX() + 6 + (W - 12) * q; g.setColour (ink.withAlpha (n > 0 ? 0.5f : 0.2f)); g.fillRect (R (x, r.getY() + 16, 0.9f, H - 32)); if (m <= 32) text (g, Str (i + 1), R (x + 2, r.getY() + 14, 20, 12), mono (9.5f), col (kDark.muted)); } }
+            if (e == eWitness && ! own && h.geti (layerS (l, sOpt)) == 1) { const int n = h.st().nSlices[(size_t) l], m = n > 0 ? n : 16; for (int i = 0; i < m; ++i) { const float q = n > 0 ? h.st().slice[(size_t) l][(size_t) i] : (float) i / 16, x = r.getX() + 6 + (W - 12) * q; g.setColour (ink.withAlpha (n > 0 ? 0.5f : 0.2f)); g.fillRect (R (x, r.getY() + 16, 0.9f, H - 32)); if (n > 0 && ! h.st().sliceFx[(size_t) l][(size_t) i].flat()) { g.setColour (col (kDark.value)); g.fillEllipse (R (5, 5).withCentre ({ x + 6, r.getY() + H - 22 })); g.setColour (ink.withAlpha (0.5f)); } if (m <= 32) text (g, Str (i + 1), R (x + 2, r.getY() + 14, 20, 12), mono (9.5f), col (kDark.muted)); } }
             const Str bad = h.p.soundTrouble (l), n = h.p.soundName (l); const float at = h.p.importProgress (l); if (bad.isNotEmpty()) text (g, bad, R (r.getX() + 10, r.getBottom() - 36, W - 20, 16), plex (11.5f, 1), col (kDark.warn), Just::centred); else if (n.isNotEmpty() && ! own && (on || e != eRelic)) text (g, n, R (r.getX() + W * 0.5f, r.getBottom() - 20, W * 0.5f - 10, 14), plex (11.5f), col (kDark.text2), Just::centredRight);
             if (at >= 0) { const R b = R (240, 40).withCentre (r.getCentre()); g.setColour (col (T().inset, 0.92f)); g.fillRect (b); g.setColour (col (kDark.line2)); g.drawRect (b, 1); text (g, "Reading the sound, " + Str (juce::roundToInt (at * 100)) + " %. Click to cancel.", b.withHeight (26), plex (11.5f, 1), ink, Just::centred); g.setColour (k); g.fillRect (R (b.getX() + 10, b.getBottom() - 11, (b.getWidth() - 20) * at, 3)); }
         }
@@ -364,9 +364,41 @@ default:                                                                   // to
         auto fc = std::make_shared<juce::FileChooser> ("Choose a sound for layer " + Str (l + 1), juce::File(), h.p.soundFiles()); auto* p = &h.p; const int many = h.engineOf (l) == eWitness ? juce::FileBrowserComponent::canSelectMultipleItems : 0; juce::Component::SafePointer<juce::Component> root (h.root);
         fc->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | many, [fc, p, l, root] (const juce::FileChooser& c) { if (root == nullptr) return; juce::StringArray f; for (const auto& x : c.getResults()) f.add (x.getFullPathName()); if (! f.isEmpty()) p->importSounds (f, l); });
     }
-    void soundMenu (Host& h, int l)
+    // one slice's own level, pitch, fades and direction: drag a bar, double-click for flat
+    struct SliceBar : Ctl
     {
-        juce::PopupMenu m; const bool has = h.st().sound[(size_t) l] != 0 || h.st().nZones[(size_t) l] > 0, one = h.p.sound (l) != nullptr; m.addItem ("Choose a sound ...", [&h, l] { chooseSound (h, l); }); m.addItem ("Remove the sound", has, false, [&h, l] { h.p.clearSound (l); h.remake(); });
+        SliceBar (Host& x, int l_, int i_, int what_, const Str& n, float lo_, float hi_, const char* unit_) : Ctl (x), l (l_), i (i_), what (what_), name (n), unit (unit_), lo (lo_), hi (hi_) { setTitle (n); setMouseCursor (juce::MouseCursor::LeftRightResizeCursor); }
+        int l, i, what; Str name, unit; float lo, hi;
+        static float& of (SliceFx& q, int w) { return w == 0 ? q.gain : w == 1 ? q.tune : w == 2 ? q.attack : q.release; }
+        float now() const { SliceFx q = h.st().sliceFx[(size_t) l][(size_t) i]; return of (q, what); }
+        void put_ (float v) { v = std::round (juce::jlimit (lo, hi, v)); if (v == now()) return; const int l_ = l, i_ = i, w_ = what; h.edit ([=] (State& s) { of (s.sliceFx[(size_t) l_][(size_t) i_], w_) = v; }); repaint(); }
+        void paint (G& g) override
+        {
+            const auto r = getLocalBounds().toFloat(); const R bar (86, r.getCentreY() - 3, r.getWidth() - 86 - 62, 6); g.setColour (col (T().inset)); g.fillRoundedRectangle (bar, 3);
+            const float v = now(), zero = juce::jlimit (0.0f, 1.0f, -lo / (hi - lo)), at = juce::jlimit (0.0f, 1.0f, (v - lo) / (hi - lo)); g.setColour (col (T().accent)); g.fillRoundedRectangle (R (bar.getX() + bar.getWidth() * juce::jmin (zero, at), bar.getY(), bar.getWidth() * std::abs (at - zero), 6), 3);
+            g.setColour (col (T().text)); g.fillEllipse (R (10, 10).withCentre ({ bar.getX() + bar.getWidth() * at, bar.getCentreY() }));
+            text (g, name, R (0, 0, 80, r.getHeight()), plex (11.5f, 1), col (T().muted)); text (g, (v > 0 && lo < 0 ? "+" : "") + Str (juce::roundToInt (v)) + unit, R (r.getWidth() - 56, 0, 56, r.getHeight()), mono (11.5f), col (T().value), Just::centredRight);
+        }
+        void drag (float x) { const float w = (float) getWidth() - 86 - 62; put_ (lo + (hi - lo) * juce::jlimit (0.0f, 1.0f, (x - 86) / w)); }
+        void mouseDown (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) drag (e.position.x); }
+        void mouseDrag (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) drag (e.position.x); }
+        void mouseUp (const juce::MouseEvent&) override { h.audition(); }
+        void mouseDoubleClick (const juce::MouseEvent&) override { put_ (0); }
+    };
+    static void sliceSheet (Host& h, int l, int i)
+    {
+        sheet (h, R (390, 250, 500, 236), { { "Slice", col (T().accent) } }, [l, i] (Panel& p, int)
+        {
+            Host& H = p.h; sheetHead (p, ("Slice " + Str (i + 1)).toRawUTF8(), "Its own level, pitch, fades and direction.");
+            p.add<SliceBar> (R (16, 46, 468, 24), l, i, 0, "Level", -24.0f, 12.0f, " dB"); p.add<SliceBar> (R (16, 76, 468, 24), l, i, 1, "Pitch", -24.0f, 24.0f, " st");
+            p.add<SliceBar> (R (16, 106, 468, 24), l, i, 2, "Fade in", 0.0f, 100.0f, " %"); p.add<SliceBar> (R (16, 136, 468, 24), l, i, 3, "Fade out", 0.0f, 100.0f, " %");
+            auto& rv = p.button (R (16, 178, 120, 28), "Reverse", [&H, l, i] { H.edit ([l, i] (State& s) { auto& q = s.sliceFx[(size_t) l][(size_t) i]; q.reverse = ! q.reverse; }); H.audition(); H.remake(); }); rv.on = [&H, l, i] { return H.st().sliceFx[(size_t) l][(size_t) i].reverse; };
+            p.button (R (144, 178, 120, 28), "Flat", [&H, l, i] { H.edit ([l, i] (State& s) { s.sliceFx[(size_t) l][(size_t) i] = {}; }); H.audition(); H.remake(); }).tip = "Back to how the slice was cut.";
+        }, 0);
+    }
+    void soundMenu (Host& h, int l, int slice)
+    {
+        juce::PopupMenu m; if (slice >= 0) { m.addItem ("Shape slice " + Str (slice + 1) + " ...", [&h, l, slice] { if (h.st().nSlices[(size_t) l] == 0) h.p.sliceEqual (l, 16); sliceSheet (h, l, slice); }); m.addSeparator(); } const bool has = h.st().sound[(size_t) l] != 0 || h.st().nZones[(size_t) l] > 0, one = h.p.sound (l) != nullptr; m.addItem ("Choose a sound ...", [&h, l] { chooseSound (h, l); }); m.addItem ("Remove the sound", has, false, [&h, l] { h.p.clearSound (l); h.remake(); });
         if (h.engineOf (l) == eWitness) { m.addSeparator(); m.addSectionHeader ("Slices, played from C2 up"); m.addItem ("One for each hit", one, false, [&h, l] { h.p.sliceHits (l); h.remake(); }); for (int n : { 4, 8, 16, 32, 64 }) m.addItem (Str (n) + " equal parts", [&h, l, n] { h.p.sliceEqual (l, n); h.remake(); }); { const bool any = h.st().sound[(size_t) l] != 0; m.addItem ("Spread them over the keys", any, false, [&h, l] { h.p.slicesOverKeys (l); h.remake(); }); m.addItem ("Send each to a layer of its own, up to eight", any, false, [&h, l] { h.p.slicesToLayers (l); h.remake(); }); } m.addItem ("Remove the slices", h.st().nSlices[(size_t) l] > 0, false, [&h, l] { h.p.clearSlices (l); h.remake(); }); }
         m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (h.root));
     }
@@ -376,7 +408,7 @@ default:                                                                   // to
         d->mouse = [&h, l, e, own, held, d] (const juce::MouseEvent& m, int w)
         {
             const float W = (float) d->getWidth() - 12, at = juce::jlimit (0.0f, 1.0f, ((float) m.x - 6) / W); const bool slices = e == eWitness && ! own && h.geti (layerS (l, sOpt)) == 1 && h.p.sound (l) != nullptr;
-            if (w == 0) { *held = -1; if (m.mods.isPopupMenu()) { soundMenu (h, l); return; } if (slices) for (int i = 0; i < h.st().nSlices[(size_t) l]; ++i) if (std::abs (h.st().slice[(size_t) l][(size_t) i] - at) * W < 5) *held = i; }
+            if (w == 0) { *held = -1; if (m.mods.isPopupMenu()) { int hit = -1; if (slices) { const int n = h.st().nSlices[(size_t) l]; if (n == 0) hit = juce::jlimit (0, 15, (int) (at * 16)); for (int i = 0; i < n; ++i) if (h.st().slice[(size_t) l][(size_t) i] <= at) hit = i; } soundMenu (h, l, hit); return; } if (slices) for (int i = 0; i < h.st().nSlices[(size_t) l]; ++i) if (std::abs (h.st().slice[(size_t) l][(size_t) i] - at) * W < 5) *held = i; }
             else if (w == 1) { if (*held >= 0 && m.mouseWasDraggedSinceMouseDown()) h.p.moveSlice (l, *held, at); }
             else if (w == 2) { *held = -1; if (m.mods.isPopupMenu() || m.mouseWasDraggedSinceMouseDown()) return; if (h.p.importProgress (l) >= 0) { h.p.cancelImport (l); h.status = "Reading is cancelled."; } else if (e != eCodex && h.st().sound[(size_t) l] == 0 && h.st().nZones[(size_t) l] == 0) chooseSound (h, l); }
             else if (w == 3 && slices) h.p.toggleSlice (l, at);

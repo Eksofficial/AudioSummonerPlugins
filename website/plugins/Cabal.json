@@ -325,6 +325,8 @@
     "Hold the drag for about half a second over a **tab or page name** to open it, then drop there. **Main**, **Spirits** and **Grimoire** are the tabs; **Ties**, **Crypt**, **Forces** and **Rites** open as pop-ups over them, from the cards at the foot of Main or the gear menu, and Escape closes them. Nothing is dimmed: drag a pop-up or drawer by its title and keep working beside it. **Lanes** over the timeline draws pitch, level and four moving lines under it. The Compressor can work in **three bands**, each with its own threshold, drive and level.",
     "**Alt-drag a dial** to set the depth of the modulator you used last.",
     "**Play amount** under a layer's dials on Main turns all eight into depth dials for velocity, pressure, slide or mod wheel; double-click a dial to take its row off.",
+    "**Forces, Cables**: every connection as a line; click one to shape it, wheel to change its depth, double-click to take it off.",
+    "Right-click a **slice** of a Witness sound to give it its own level, pitch, fades or reverse.",
     "A small square on a toy shows where its two dials are set (dot) and where modulation holds them now (ring).",
     "The bottom line names the last step on its **Undo** key, and **Drag last take** drags what you just played into your DAW as MIDI.",
     "**Right-click a dial**: under *Moved by* you can set the amount or choose **Remove**. *Move it with* connects a source without dragging, including the macros.",

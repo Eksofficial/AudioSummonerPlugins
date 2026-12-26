@@ -138,6 +138,8 @@ A history is 256 points over 4 s, newest last; a spectrum 256 log steps, 20 Hz t
 - **Play amount**: under the layer's dials; each dial becomes the depth of one matrix row (velocity, pressure, slide or mod wheel to that dial). Double-click takes the row off.
 - **Ghost mark**: a small square on a toy shows the two dials' set values (dot) and where modulation holds them now (ring). It appears once something is routed to them.
 - **Finder**: a menu with ten or more entries opens a type-to-find box (`openFinder`). **Dice** (`CabalProcessor::dice`) rolls the chosen lock groups with `vary::roll`. LFO **Shapes...** writes a drawn curve.
+- **Cables** (Forces): one line per matrix row, thickness = amount, dashed = negative; click to select, wheel to change, double-click to remove.
+- **Slices**: right-click a slice for Level, Pitch, Fade in, Fade out, Reverse (`SliceFx`, key `slfx<layer>`, written only when set; a slice keeps its setting while its start stays put).
 - **Capture and Undo** on the bottom line: "Drag last take" drags the last stretch of playing as a MIDI file; click it for Capture.
 
 ## Frequency shifter (25th filter type, agreed 2026-12-23)
