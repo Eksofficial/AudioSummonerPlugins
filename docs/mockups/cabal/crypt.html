@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabal mockup: Crypt</title><link rel="stylesheet" href="cabal.css"><script src="cabal.js"></script>
+<style>
+.pop { left:39px; top:66px; width:1202px; height:726px; }
+.pop .title { left:18px; top:9px; }
+#chain { left:8px; top:46px; width:916px; height:138px; }
+.fxbox { position:absolute; width:74px; height:44px; border:1px solid var(--edge); border-radius:2px; background:var(--raised); }
+.fxbox.open { border:2px solid var(--c); background:color-mix(in srgb,var(--c) 18%,var(--raised)); }
+.fxbox .nm { position:absolute; left:0; right:0; bottom:2px; font:400 14px 'Fell SC',serif; white-space:nowrap; }
+.fxbox button { position:absolute; top:3px; height:18px; }
+.fxbox .on { left:4px; width:18px; } .fxbox .solo { right:3px; width:18px; font-size:14px; color:var(--muted); }
+.fxbox .solo[aria-pressed=true] { background:var(--accent); color:var(--on-accent); }
+.fxbox .on .lamp { display:block; margin:auto; }
+.wire { position:absolute; height:1px; background:var(--muted); }
+#ret { left:930px; top:46px; width:264px; height:138px; }
+.fx { top:188px; width:591px; height:440px; }
+.fx .tabs { position:absolute; left:10px; top:2px; gap:14px; white-space:nowrap; }
+.fx .tabs button { font-size:16px; letter-spacing:0; }
+.head { left:8px; top:40px; right:8px; display:flex; gap:6px; align-items:center; }
+.head .nm { display:flex; align-items:center; gap:7px; width:106px; font:400 17px 'Fell SC',serif; white-space:nowrap; }
+.head .key,.head .field { font-size:15px; height:28px; padding:0 8px; } .head .seg button { padding:0 6px; height:26px; font-size:14px; white-space:nowrap; }
+.head .push { margin-left:auto; }
+.disp { position:absolute; left:8px; right:8px; top:74px; }
+.disp img { position:absolute; left:50%; top:46%; transform:translate(-50%,-50%); max-height:80%; max-width:80%; }
+.disp .split { position:absolute; top:8px; height:24px; padding:0 8px; font:400 14px 'Fell SC',serif; color:var(--muted); border:1px dashed var(--edge); }
+.disp .say { position:absolute; left:0; right:0; bottom:6px; text-align:center; font-size:14px; color:var(--muted); }
+.row { position:absolute; left:8px; right:8px; display:flex; justify-content:space-around; align-items:flex-start; }
+.ex { position:absolute; left:8px; right:8px; bottom:5px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.ex>span { display:flex; align-items:center; gap:6px; white-space:nowrap; } .ex small { font:400 15px 'Fell SC',serif; color:var(--muted); }
+.ex .field { height:28px; font-size:14px; } .ex .seg button { height:26px; font-size:15px; padding:0 10px; }
+.bands { position:absolute; left:8px; right:8px; bottom:5px; display:grid; grid-template-columns:repeat(8,1fr); gap:3px; }
+.bands button { height:42px; border:1px solid var(--edge); border-radius:2px; font-size:14px; line-height:16px; }
+.bands button[aria-pressed=true] { background:var(--c); border-color:var(--c); color:var(--bg); }
+.line { position:absolute; left:6px; width:196px; display:grid; grid-template-columns:18px 88px 44px 30px; gap:4px; align-items:center; font-size:14px; }
+.line b { font:400 17px 'Fell SC',serif; color:var(--c); } .line .field { height:24px; padding:0 5px; }
+.line .sl { grid-column:2 / 5; grid-template-columns:0 1fr 0; height:16px; gap:0; }
+#mods { left:8px; top:632px; width:1186px; height:92px; }
+#mods .tabs { position:absolute; left:12px; top:0; } #mods .tabs button { height:30px; font-size:17px; }
+.cells { position:absolute; left:8px; right:8px; top:34px; display:grid; grid-template-columns:repeat(20,1fr); gap:3px; }
+.cells button { height:27px; border:1px solid var(--edge); border-bottom:3px solid var(--c); border-radius:2px; font-size:14px; }
+</style></head>
+<body data-page="main">
+<div id="fit"><div id="win">
+<div class="scrim" style="top:66px"></div>
+<div class="pop">
+  <div class="abs title"><span class="h" style="font-size:25px">Crypt</span> <span class="hint">effects</span></div>
+  <button class="abs key" aria-pressed="true" style="left:1012px;top:8px">On</button>
+  <span class="abs sc" style="left:1076px;top:12px;font-size:16px">Mix</span><div class="abs dial" style="left:1110px;top:0" data-size="44" data-v="1" data-text=" " title="Effects mix"></div>
+  <a class="abs key sq" style="left:1162px;top:8px;text-decoration:none" href="main.html" aria-label="Close">✕</a>
+  <section class="abs card" id="chain"></section>
+  <section class="abs card" id="ret">
+    <div class="abs tabs" style="left:14px;top:0;gap:18px"><button role="tab" aria-selected="true">RETURNS</button><button role="tab" aria-selected="false">OUTPUT</button></div>
+    <div class="abs row" id="returns" style="top:40px;left:2px;right:2px"></div>
+  </section>
+  <section class="abs card fx" id="L" style="left:8px"></section>
+  <section class="abs card fx" id="R" style="left:603px"></section>
+  <section class="abs card" id="mods"></section>
+</div>
+<footer><span>Reverb high decay: 0.50 x. Drop a modulator here to move it, with Alt the other way.</span><span style="margin-left:auto"></span><button class="key">Undo: change</button><span>v1.10.1</span></footer>
+</div></div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+const TINT = ['#e8692e','#f08cb0','#d8b84a','#5ed8b4','#5ea2e8','#e09a3c','#8ea4ff','#5cc484','#b884f0','#8fd0f2'];
+/* [label, value 0..1, text] */
+const D = s => s.split('|').map(x => x.split(':'));
+const FX = [
+ {n:'Drive', model:'Tape', say:'Turn the wheel: Tone, Drive', d:D('Drive:.2:6.0 dB|Bias:.5:0|Low keep:0:20 Hz|Tone:1:20k|Output:.67:0.0 dB|Mix:1:100 %'),
+  ex:[['seg','Quality','4x,8x,1x'],['seg','Match level','On,Off']]},
+ {n:'Chorus', model:'Ensemble', say:'Pull them apart: Depth, Rate', d:D('Voices:.45:4|Rate:.25:0.4 Hz|Depth:.3:3.0 ms|Delay:.3:9.0 ms|Feedback:.5:0|Mix:.3:30 %'),
+  ex:[['field','Detune','6.0 ct'],['field','Width','100 %']]},
+ {n:'Transient', model:'Lows', say:'Raise the hammer: Sustain, Attack', d:D('Attack:.65:+5 dB|Sustain:.58:+3 dB|Speed:.3:12 ms|Length:.45:180 ms|Output:.67:0.0 dB|Mix:1:100 %'),
+  ex:[['seg','Listens to','L R,Mid'],['seg','Soft clip','Off,On']]},
+ {n:'EQ', say:'Drag a cap: Freq 1, Gain 1', d:D('Freq:.52:720 Hz|Gain:.5:0.0 dB|Q:.3:1.00|Scale:.5:100 %|Output:.5:0.0 dB|Mix:1:100 %')},
+ {n:'Compressor', model:'Key: itself', say:'Turn the screw: Ratio, Threshold', d:D('Threshold:.7:-18 dB|Ratio:.2:3 : 1|Attack:.3:12 ms|Release:.4:140 ms|Makeup:0:0.0 dB|Mix:1:100 %'),
+  ex:[['seg','Bands','1 band,3 bands'],['field','Knee','6.0 dB'],['field','Key low cut','20 Hz']]},
+ {n:'Tape stop', button:'Stop now', say:'Press the reel: Curve, Stop time', d:D('Stop:.7:2 b|Hold:.4:0.5 b|Start:.4:0.5 b|Curve:.65:+30|Mix:1:100 %'),
+  ex:[['field','By itself','Only by hand ▾'],['field','Stop key','none'],['field','Low pass','50 %']]},
+ {n:'Delay', model:'Clean', say:'Pull the bells: Time 1, Level 1', d:D('Feedback:.35:35 %|Low cut:0:20 Hz|High cut:1:20k|Ducking:0:0 dB|Waver:0:0|Width:1:100 %|Mix:.3:30 %'),
+  ex:[['seg','Time','Sync,ms'],['seg','Ping-pong','Off,On']]},
+ {n:'Grain', button:'Freeze', say:'Crank the mill: Size, Density', d:D('Size:.4:90 ms|Density:.45:28 /s|Scatter:.5:300 ms|Octaves:0:0 %|Reverse:0:0 %|Mix:.3:30 %'), ex:[]},
+ {n:'Afterimage', button:'Hold', say:'Move the ghost: Smear, Fade', d:D('Fade:.35:3.00 s|Smear:.4:40 %|Focus:.4:-38 dB|Bend:.5:0.0 ct|Tilt:.5:0.0 dB|Mix:.3:30 %'), ex:[]},
+ {n:'Reverb', model:'Room', say:'Pull the walls: Size, Decay', d:D('Size:.6:30.0 m|Decay:.35:1.10 s|Pre-delay:.25:15 ms|Early:.8:-8 dB|Motion:.2:20 %|Mix:.14:14 %'),
+  ex:[['field','Low decay','1.20 x'],['field','High decay','0.50 x']]},
+];
+const key = n => n.toLowerCase().replace(' ','');
+const on = FX.map(f => f.n === 'Transient' || f.n === 'Reverb');
+const lane = FX.map(() => 'Main'); const toy = FX.map(() => true);
+let open = { L:0, R:9 };
+const $ = s => document.querySelector(s);
+const dialHtml = (d, col, size) => `<div class="dial" data-label="${d[0]}" data-v="${d[1]}" data-text="${d.slice(2).join(':')}" data-color="${col}" data-size="${size}"></div>`;
+const act = (n, f) => n.addEventListener('click', e => { e.stopPropagation(); f(); });
+const init = root => { root.querySelectorAll('.dial').forEach(Cabal.dial); root.querySelectorAll('.sl').forEach(Cabal.slider); };
+
+function chain() {
+  const c = $('#chain');
+  c.innerHTML = '<div class="abs field" style="left:8px;top:14px;width:66px;justify-content:center;font-size:14px">Filters</div>'
+    + '<div class="wire" style="left:74px;top:29px;width:836px"></div><div class="wire" style="left:80px;top:29px;width:1px;height:90px"></div><div class="wire" style="left:904px;top:29px;width:1px;height:90px"></div>'
+    + [['Send A',70],['Send B',104]].map(s => `<div class="wire" style="left:80px;top:${s[1]+15}px;width:824px"></div><div class="abs field" style="left:100px;top:${s[1]}px;width:150px;font-size:14px"><small>${s[0]}</small>-inf dB</div>`).join('')
+    + '<span class="abs hint" style="left:270px;top:92px;font-size:14px;background:var(--raised);padding:0 6px">click to open · lamp switches · S hears it alone · drag to reorder</span>';
+  FX.forEach((f, i) => {
+    const b = document.createElement('div');
+    b.className = 'fxbox' + (i === open.L || i === open.R ? ' open' : ''); b.style.cssText = `left:${92 + i*81}px;top:7px;--c:color-mix(in srgb, ${TINT[i]} var(--tint,100%), #2b2018)`;
+    b.innerHTML = `<button class="on" aria-pressed="${on[i]}" aria-label="${f.n} on"><i class="lamp"></i></button><button class="solo" aria-pressed="false" aria-label="Hear only ${f.n}">S</button><button class="nm" style="top:auto">${f.n}</button>`;
+    act(b.querySelector('.on'), () => { on[i] = !on[i]; all(); });
+    b.addEventListener('click', () => { open[i < 6 ? 'L' : 'R'] = i; all(); });
+    c.appendChild(b);
+  });
+  c.insertAdjacentHTML('beforeend', '<button class="abs key" style="left:8px;top:104px;height:26px;font-size:14px" aria-pressed="false">Bypass all</button>');
+}
+
+function graph(i) {
+  let d = ''; for (let x = 0; x <= 100; x++) { const t = x/100, y = .5 - .28*Math.sin(t*(6+i))*Math.exp(-t*(1.5 + i%3)); d += (x?'L':'M') + (t*560+8) + ' ' + (y*180+10); }
+  return `<svg width="100%" height="100%" viewBox="0 0 576 200" preserveAspectRatio="none"><path d="M8 100H568" stroke="var(--line)"/><path d="${d}" fill="none" stroke="${TINT[i]}" stroke-width="2"/></svg>`;
+}
+
+function panel(side) {
+  const p = $('#' + side), i = open[side], f = FX[i], col = `color-mix(in srgb, ${TINT[i]} var(--tint,100%), #2b2018)`, range = side === 'L' ? [0,6] : [6,10];
+  const eq = f.n === 'EQ', delay = f.n === 'Delay', dh = eq ? 200 : 220;
+  p.style.setProperty('--c', col); p.style.borderTop = `2px solid ${col}`;
+  let h = '<div class="tabs">' + FX.slice(...range).map((g, k) => `<button role="tab" data-i="${k+range[0]}" aria-selected="${k+range[0] === i}">${g.n.toUpperCase()}${on[k+range[0]] ? ' •' : ''}</button>`).join('') + '</div>';
+  h += `<div class="abs head"><span class="nm"><button class="on" aria-pressed="${on[i]}" aria-label="${f.n} on" style="width:18px"><i class="lamp" style="display:block"></i></button>${f.n}</span>`
+    + (f.model ? `<button class="field" style="width:108px">${f.model} <span>‹ ›</span></button>` : '')
+    + (f.button ? `<button class="key" aria-pressed="false">${f.button}</button>` : '')
+    + (eq ? '<span class="seg" title="The analyser"><button aria-pressed="true">Pre</button><button aria-pressed="false">Post</button><button aria-pressed="false">Both</button></span>' : '')
+    + `<button class="key toy" aria-pressed="${toy[i]}" title="Off: the effect's graphs">Toy</button><button class="key" title="Presets">Presets ▾</button>`
+    + `<span class="seg push">${['Main','A','B'].map(l => `<button aria-pressed="${lane[i] === l}" title="${l === 'Main' ? 'Main lane' : 'Send ' + l}">${l === 'Main' ? l : 'Send ' + l}</button>`).join('')}</span><button class="key sq" aria-pressed="false" title="Hear only this effect" style="width:26px">S</button></div>`;
+  const img = toy[i] ? `<img src="toys/fx-${key(f.n)}.png" alt="">` : graph(i);
+  const splits = eq ? '' : `<button class="split" style="left:8px">Clean below</button><button class="split" style="right:8px">Clean above</button>`;
+  const say = toy[i] ? f.say : 'The effect’s own graph (drawn by the plugin)';
+  if (delay) {
+    h += `<div class="screen disp" style="height:${dh}px;left:216px">${img}${splits}<span class="say">${say}</span></div>`;
+    ['1/4','1/8 D','1/8','1/2'].forEach((t, k) => h += `<div class="line" style="top:${76 + k*56}px"><b>${k+1}</b><span class="field"><small class="muted">Time</small>${t}</span><span title="Level">${k ? 'Off' : '80 %'}</span><span title="Pan">C</span><div class="sl" data-label="" data-v="${k ? 0 : .8}" data-text=" " data-color="${col}" title="Line ${k+1} level"></div></div>`);
+  } else h += `<div class="screen disp" style="height:${dh}px">${img}${splits}<span class="say">${say}</span></div>`;
+  if (eq) {
+    h += `<div class="row" style="top:282px;right:166px">${f.d.map(d => dialHtml(d, col, 62)).join('')}</div>`
+      + `<div class="abs" style="right:8px;top:284px;width:154px;display:grid;gap:3px"><button class="field" style="height:26px;font-size:14px">Band 4: Bell <span>▾</span></button><span class="seg"><button aria-pressed="true" style="flex:1;height:24px;padding:0">L R</button><button aria-pressed="false" style="flex:1;height:24px">Mid</button><button aria-pressed="false" style="flex:1;height:24px">Side</button></span><button class="key" aria-pressed="false" style="height:26px;font-size:14px">Hear band 4 alone</button></div>`
+      + '<div class="bands">' + [['30','Low cut'],['110 0.0','Low shelf'],['290 0.0','Bell'],['720 0.0','Bell'],['1.9k 0.0','Bell'],['4.2k 0.0','Bell'],['9.0k 0.0','High shelf'],['16.5k','High cut']].map((b,k) => `<button aria-pressed="${k===3}">${b[0]}<br>${b[1]}</button>`).join('') + '</div>';
+  } else {
+    h += `<div class="row" style="top:${f.ex.length ? 298 : 312}px">${f.d.map(d => dialHtml(d, col, delay ? 66 : 74)).join('')}</div>`;
+    h += '<div class="ex">' + f.ex.map(x => x[0] === 'seg'
+      ? `<span><small>${x[1]}</small><span class="seg">${x[2].split(',').map((o,k) => `<button aria-pressed="${!k}">${o}</button>`).join('')}</span></span>`
+      : `<span><small>${x[1]}</small><button class="field">${x[2]}</button></span>`).join('') + '</div>';
+  }
+  p.innerHTML = h;
+  p.querySelectorAll('[data-i]').forEach(t => act(t, () => { open[side] = +t.dataset.i; all(); }));
+  act(p.querySelector('.head .on'), () => { on[i] = !on[i]; all(); });
+  act(p.querySelector('.toy'), () => { toy[i] = !toy[i]; all(); });
+  p.querySelectorAll('.head .seg.push button').forEach((b,k) => b.addEventListener('click', () => lane[i] = ['Main','A','B'][k]));
+  init(p);
+}
+function all() { chain(); panel('L'); panel('R'); }
+
+$('#returns').innerHTML = [['A send',0,'-inf'],['A return',.8,'0 dB'],['B send',0,'-inf'],['B return',.8,'0 dB']].map(d => dialHtml(d, 'var(--accent)', 60)).join('');
+init($('#returns'));
+const src = 'VEL KEY AT SLD MW ENV1 ENV2 ENV3 ENV4 LFO1 LFO2 LFO3 LFO4 LFO5 LFO6 RND1 RND2 SEQ1 SEQ2 ANG L1 L2 L3 L4 L5 L6 L7 L8 G1 G2 G3 G4 DIST SPD NEAR PL1 PL2 PL3 PL4'.split(' ');
+const fam = s => /^ENV/.test(s) ? 'var(--s6)' : /^LFO/.test(s) ? 'var(--s5)' : /^RND/.test(s) ? 'var(--s1)' : /^SEQ|^PL/.test(s) ? 'var(--s8)' : /^L\d/.test(s) ? 'var(--s' + s[1] + ')' : /^G\d/.test(s) ? 'var(--s3)' : 'var(--s2)';
+$('#mods').innerHTML = '<div class="tabs"><button role="tab" aria-selected="true">MODULATORS</button><button role="tab" aria-selected="false">MACROS</button><button role="tab" aria-selected="false">KEYBOARD</button></div><div class="cells">' + src.map(s => `<button style="--c:${fam(s)}" title="Drag onto a dial">${s}</button>`).join('') + '</div>';
+all();
+});
+</script>
+</body></html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabal mockup: Spirits</title><link rel="stylesheet" href="cabal.css"><script src="cabal.js"></script>
+<style>
+.layers { left:16px; top:72px; width:1248px; display:grid; grid-template-columns:repeat(8,1fr); gap:5px; }
+.lc { position:relative; height:54px; border:1px solid var(--line); border-radius:2px; background:var(--raised); cursor:pointer; }
+.lc[aria-selected=true] { border:2px solid var(--c); background:color-mix(in srgb,var(--c) 16%,var(--raised)); }
+.lc img { background:var(--screen); position:absolute; left:6px; top:9px; width:33px; height:34px; border:1px solid var(--edge); }
+.lc b { position:absolute; left:45px; top:4px; font:400 17px 'Fell SC',serif; white-space:nowrap; } .lc i { position:absolute; right:6px; top:5px; color:var(--c); font-style:normal; font-size:14px; }
+.lc .sl { position:absolute; left:45px; bottom:5px; width:52px; grid-template-columns:0 1fr 0; gap:0; height:20px; }
+.lc button { position:absolute; bottom:4px; width:23px; height:22px; border:1px solid var(--edge); border-radius:2px; font-size:14px; }
+.lc button[aria-pressed=true] { background:var(--accent); color:var(--on-accent); }
+#S { left:16px; top:132px; width:546px; height:440px; } #T { left:568px; top:132px; width:380px; height:440px; } #F { left:954px; top:132px; width:310px; height:440px; }
+#E { left:16px; top:578px; width:330px; height:130px; } #O { left:352px; top:578px; width:390px; height:130px; } #Q { left:748px; top:578px; width:516px; height:130px; }
+#M { left:16px; top:714px; width:1248px; height:80px; }
+.ptabs { gap:11px; padding:0 9px; } .ptabs button { font-size:15px; } #S .ptabs { gap:8px; padding:0 6px; }
+.key,.field,.seg button { font-size:14px; } .seg button { padding:0 8px; height:26px; } .key { height:28px; padding:0 9px; } .field { height:28px; }
+.pbody { left:6px; right:6px; bottom:6px; }
+#M .ptabs { position:absolute; left:4px; top:0; height:24px; } #M .ptabs button { height:23px; } #M .pbody { left:10px; top:26px; bottom:2px; right:10px; }
+#M .flex { height:100%; } #M .dial { min-width:54px; } #M .dial label { font-size:14px; margin:-4px 0 0; }
+.screen svg { display:block; }
+.slices { position:absolute; left:0; right:0; bottom:0; height:100%; }
+</style></head>
+<body data-page="spirits">
+<div id="fit"><div id="win">
+<div class="abs layers" id="layers" role="tablist"></div>
+<section class="abs card panel" id="S"></section><section class="abs card panel" id="T"></section><section class="abs card panel" id="F"></section>
+<section class="abs card panel" id="E"></section><section class="abs card panel" id="O"></section><section class="abs card panel" id="Q"></section>
+<section class="abs card panel" id="M"></section>
+<footer><span>Double-click a layer to change its engine. Drag one onto another to swap them.</span><span style="margin-left:auto"></span><button class="key">Undo: change</button><button class="key">⠿ Drag last take</button><span>v1.10.1</span></footer>
+</div></div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+const { tabs, dials, seg, init } = Cabal;
+const $ = s => document.querySelector(s), c = n => `var(--s${n})`, Q = new URLSearchParams(location.search);
+const L = [['Strings','strings'],['Iron','iron'],['Iron','iron'],['Legion','legion-low'],['Idol','idol'],['Legion','legion-crack'],['Legion','legion-crack'],['Legion','legion-debris']];
+L.forEach((l,i) => $('#layers').insertAdjacentHTML('beforeend', `<div class="lc" style="--c:${c(i+1)}" role="tab" aria-selected="${!i}" tabindex="0"><img src="toys/${l[1]}.png" alt=""><b>${l[0]}</b><i>${i+1}</i><div class="sl" data-label="" data-v=".75" data-text=" " data-color="${c(i+1)}" title="Pan"></div><button aria-pressed="false" style="right:30px" title="Mute">M</button><button aria-pressed="false" style="right:4px" title="Solo">S</button></div>`));
+init($('#layers'));
+document.querySelectorAll('.lc').forEach(n => n.addEventListener('click', e => { if (e.target.closest('button,.sl')) return; document.querySelectorAll('.lc').forEach(m => m.setAttribute('aria-selected', m === n)); }));
+
+const f = (l,v) => `<button class="field">${l ? `<small>${l}</small>` : ''}${v}</button>`, k = (n,on) => `<button class="key" aria-pressed="${!!on}">${n}</button>`;
+const scr = (h, inner, style='') => `<div class="screen" style="height:${h}px;position:relative;${style}">${inner}</div>`;
+const note = (t, r='') => `<div class="flex between" style="padding:4px 8px;font-size:14px;position:absolute;left:0;right:0;top:0"><span class="muted">${t}</span><span>${r}</span></div>`;
+const sv = (w,h,inner) => `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${inner}</svg>`;
+const line = (d,col) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+const dr = (rows, size=58) => `<div class="flex around" style="margin-top:6px;align-items:flex-start;gap:0">${dials(rows, c(1), size)}</div>`;
+
+const engine = `<button class="field" style="position:absolute;right:4px;top:3px;width:92px;padding:0 6px"><small>1</small>Strings ▾</button>`;
+const source = () => { const slices = Q.get('engine') === 'witness';
+  if (slices) { let w = ''; for (let i = 0; i < 260; i++) { const h = 6 + 84*Math.abs(Math.sin(i*.37))*Math.exp(-((i%33)/13)); w += `M${i*2+6} ${110-h}V${110+h}`; }
+    return `<div class="flex between">${seg('Keys,Slices,Drums',1)}<span class="flex">${k('One for each hit',1)}${f('','8 equal parts ▾')}${seg('Inside,Toy')}</span></div>`
+    + scr(236, note('Slices, played from C2 up · right-click a slice to shape it', 'witness.wav') + sv(532,220, `<path d="${w}" stroke="var(--s1)" stroke-width="1.5"/>${[0,1,2,3,4,5,6,7].map(i => `<path d="M${6+i*66} 30V200" stroke="var(--fg)" opacity=".7"/><text x="${10+i*66}" y="214" fill="var(--muted)" font-size="14">${'C2 C#2 D2 D#2 E2 F2 F#2 G2'.split(' ')[i]}</text>`).join('')}<rect x="72" y="30" width="66" height="170" fill="var(--accent)" opacity=".18"/>`), 'margin-top:6px')
+    + `<div class="flex between" style="margin-top:6px"><span class="lbl">Slice 2</span>${f('Level','0 dB')}${f('Pitch','0 st')}${f('Fade in','Flat')}${f('Fade out','Flat')}${k('Reverse')}</div><div class="flex between" style="margin-top:6px">${k('Spread them over the keys')}${k('Remove the slices')}${k('Choose a sound…')}</div>`; }
+  return `<div class="flex between">${seg('Plucked,Bowed',1)}${seg('Down,Up,Turns')}${seg('Inside,Toy',1)}</div>`
+   + scr(266, `<button class="key" style="position:absolute;left:8px;top:8px">‹ Presets ›</button><img src="toys/strings-big.png" alt="" style="position:absolute;left:50%;top:30px;height:200px;transform:translateX(-50%)"><div class="muted" style="position:absolute;bottom:6px;width:100%;text-align:center;font-size:14px">Pluck a string: Place, Force</div>`, 'margin-top:6px')
+   + dr('Place:.08:8.0 %|Force:.95:95 %|Speed:.15:3 cm/s|Rosin:.95:95 %|Pickup:.25:25 %|Body mix:.6:60 %', 66); };
+const stringT = () => `<div class="flex between">${seg('Gut,Steel,Nylon,Wire')}${f('','Two ▾')}${f('By','0 ct')}${k('Ring')}</div>` + scr(266, note('The string, and how far it swings','bow 8 %') + sv(532,266,line('M20 140H512','var(--s3)') + line('M20 110V170M512 110V170','var(--fg)')),'margin-top:6px') + dr('Decay:.5:4 s|Damping:.3:30 %|Stiffness:.15:15 %|Buzz:0:0 %|Size:.4:-8 st|Sympathy:.2:20 %',66);
+const amp = () => `<div class="flex">${k('In beats')}${k('Loop')}</div>` + scr(266, note('How this layer opens and closes','10 ms · 280 ms · 0 % · 30 ms') + sv(532,266,line('M8 250C24 110 50 50 70 34C120 150 200 246 320 250H520','var(--s3)')),'margin-top:6px') + dr('Delay:0:0 ms|Attack:.1:10 ms|Hold:0:0 ms|Decay:.3:280 ms|Sustain:0:0 %|Release:.1:30 ms|Curve:.65:+30|Velocity:.55:55 %',52);
+const unison = () => scr(300, note('Voices: across the detune, up and down the sides','1 voice, 14.0 ct') + sv(532,300,'<path d="M266 30V290" stroke="var(--line)"/><circle cx="266" cy="160" r="6" fill="var(--s1)"/>')) + dr('Voices:0:1|Detune:.14:14 ct|Blend:.6:60 %|Width:.8:80 %',72);
+const mix = () => `<div class="flex">${k('Mute')}${k('Solo')}</div>` + scr(260, note('This layer, after its level and drive','-inf dB') + sv(532,260,line('M8 130H524','var(--s1)')),'margin-top:6px') + `<div class="flex between" style="align-items:flex-end">${dr('Level:.83:+6 dB|Pan:.5:C|Drive:0:0 dB|F1 / F2:0:0',62)}<div><div class="lbl">Goes to</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:3px">${k('Filter 1')}${k('Filter 2')}${k('Effects',1)}${k('Direct')}</div></div></div>`;
+const notes = () => `<div class="flex">${k('Takes notes',1)}</div>` + scr(266, note('Keys across, velocities up that it answers','C-1 to G9') + sv(532,266,'<rect x="8" y="30" width="516" height="206" fill="var(--s1)" opacity=".2" stroke="var(--s1)"/>' + [...Array(11)].map((_,i) => `<text x="${10+i*48}" y="254" fill="var(--muted)" font-size="14">C${i-1}</text>`).join('')),'margin-top:6px') + `<div class="flex between">${dr('Octave:.25:-2|Semitone:.5:0|Fine:.5:0 ct|Key follow:1:100 %',56)}<div style="display:grid;grid-template-columns:auto auto;gap:3px">${f('Root','C4')}<span></span>${f('Low key','C-1')}${f('High','G9')}${f('Softest','1')}${f('Loudest','127')}</div></div>`;
+const sub = () => `<div class="flex between">${seg('Sine,Triangle,Square,Saw')}${seg('1 oct,2 oct,3 oct')}</div>` + scr(266, note('Under the layer’s note','off') + sv(532,266,line('M8 140C90 40 180 40 266 140S440 240 524 140','var(--s3)')),'margin-top:6px') + dr('Sub level:0:0 %|Drive:0:0 dB',72);
+tabs($('#S'), [['SOURCE',source],['STRING',stringT],['AMP',amp],['UNISON',unison],['MIX',mix],['NOTES',notes],['SUB',sub]], +(Q.get('tab') || 0));
+$('#S').insertAdjacentHTML('beforeend', engine);
+
+const P = i => { const a = i*Math.PI/4 - Math.PI/2; return [184+130*Math.cos(a), 188+130*Math.sin(a)]; };
+const nodes = () => L.map((l,i) => { const [x,y] = P(i); return `<circle cx="${x}" cy="${y}" r="15" style="fill:var(--screen)" stroke="${c(i+1)}" stroke-width="2"/><text x="${x}" y="${y+5}" text-anchor="middle" fill="var(--fg)" font-size="14">${i+1}</text><text x="${x}" y="${i === 0 || i === 1 || i === 7 ? y-22 : y+32}" text-anchor="middle" fill="var(--fg)" font-size="14">${l[0]}</text>`; }).join('');
+tabs($('#T'), [
+  ['TIES', () => scr(392, note('No ties yet') + `<svg width="368" height="390"><circle cx="184" cy="188" r="130" fill="none" stroke="var(--line)"/>${nodes()}<text x="184" y="192" text-anchor="middle" fill="var(--muted)" font-size="14">Drag one spirit onto another</text></svg>`) ],
+  ['MIX PAD', () => scr(290, note('Drag the dot between the layers') + `<svg width="368" height="288" viewBox="0 12 368 360">${L.map((l,i) => `<path d="M184 188L${P(i)}" stroke="${c(i+1)}" opacity=".6"/>`).join('')}${nodes()}<circle cx="184" cy="188" r="7" fill="var(--fg)"/></svg>`) + dr('Closeness:0:0 %|Spread:0:0 %|Smooth:.4:120 ms|Depth:1:100 %',62)],
+  ['ALL 0', () => '<div class="muted" style="margin-top:12px">No ties yet. Drag one spirit onto another on the circle.</div>']], +(Q.get('ties') || 0));
+
+const resp = (d, hz) => scr(200, note('Response', hz) + sv(290,200,line(d,'var(--s3)') + '<circle cx="128" cy="100" r="5" fill="none" stroke="var(--fg)" stroke-width="2"/>'),'margin-top:6px');
+const filt = (type, hz, d) => () => `<div class="flex"><button class="field" style="flex:1">${type} <span>‹ ▾ ›</span></button><button class="key sq" aria-pressed="true" title="Filter on">●</button></div>` + resp(d, hz) + dr('Cutoff:.45:420 Hz|Reso:.35:35 %|Drive:0:0.0 dB', 66) + `<div class="flex between" style="margin-top:6px">${[['Open end','40 %'],['Mix','20 %'],['Pan','C'],['Level','0.0 dB']].map(x => `<div style="text-align:center"><button class="field">${x[1]}</button><div class="lbl">${x[0]}</div></div>`).join('')}</div>`;
+tabs($('#F'), [['FILTER 1',filt('Pipe','420 Hz','M4 100H120Q128 84 136 100H170l4-7 4 7h20l4-4 4 4H286')],['FILTER 2',filt('State low-pass','9.00 kHz','M4 90H230C260 92 270 130 280 196')],
+  ['ROUTING', () => seg('Series,Parallel,Left right') + scr(200, sv(290,200,'<path d="M10 100H280" stroke="var(--muted)"/><g fill="var(--raised)" stroke="var(--fg)"><rect x="80" y="84" width="60" height="32"/><rect x="150" y="84" width="60" height="32"/></g><g fill="var(--fg)" font-size="14" text-anchor="middle"><text x="110" y="105">Filter 1</text><text x="180" y="105">Filter 2</text></g>'),'margin-top:6px') + dr('Filter 1:.45:420 Hz|Filter 2:.9:9k|Balance:.5:50 %',66) + `<div class="flex between" style="margin-top:10px">${k('Match level',1)}${f('','Drive: Normal ▾')}</div>`]], +(Q.get('filter') || 0));
+
+const mod = (title, right, d, col, extra='') => scr(extra ? 54 : 84, note(title, `<span style="color:${col}">${right}</span>`) + sv(300,100,line(d,col))) + extra;
+const env = (t) => () => mod(t ? 'Free envelope ' + (t+1) : 'Layer 1 amp', '10ms 280ms 0% 30ms', 'M6 96C16 50 30 34 46 30C80 80 120 94 180 95H294', 'var(--s6)');
+tabs($('#E'), ['ENV 1','2','3','4'].map((n,i) => [n, env(i)]));
+const lfo = i => () => mod('Sine · LFO ' + (i+1), '1.00 Hz, free', 'M4 62C40 20 110 20 150 62S260 104 296 62', 'var(--s5)');
+tabs($('#O'), ['LFO 1','2','3','4','5','6'].map((n,i) => [n, lfo(i)]));
+const bars = (t, names, hi=-1) => () => scr(84, note(t,'free') + `<div style="position:absolute;left:8px;right:8px;bottom:2px;display:flex;gap:4px;align-items:flex-end">${names.map((n,i) => `<span style="flex:1;text-align:center;font-size:14px"><span style="display:block;height:${i===hi?28:10}px;background:${i===hi?'var(--s2)':'var(--line)'}"></span>${n}</span>`).join('')}</div>`);
+const stp = i => () => mod('Steps ' + i, '16 x 1/16, swing 50%', 'M6 86' + 'h14m4 0'.repeat(16), 'var(--s8)');
+const rnd = i => () => mod('Random ' + i, 'seed ' + (i*3), 'M4 60h30V40h30V70h30V50h30V82h30V36h30V62h30V48h30V58h30', 'var(--s1)');
+tabs($('#Q'), [['STEPS 1',stp(1)],['2',stp(2)],['RANDOM 1',rnd(1)],['2',rnd(2)],['HANDS',bars('What the hands do',['Velocity','Key','Pressure','Slide','Mod wheel'],1)],['LAYERS',bars('How loud each layer is','12345678'.split(''))],
+  ['PLANT',() => mod('Ten seconds of the plant','seed 7','M4 60C40 20 60 90 100 50S160 30 200 70S260 40 296 50','var(--s8)',`<div class="flex between" style="margin-top:4px">${['Plant 1','Plant 2','Plant 3','Plant 4','Touch'].map(n => k(n)).join('')}</div>`)]], +(Q.get('mod') || 0));
+for (const id of ['E','O','Q']) $('#'+id).insertAdjacentHTML('beforeend', '<button class="key sq" style="position:absolute;right:4px;top:3px;height:26px;width:26px" title="Open this panel larger">›</button>');
+
+const knobs = (rows, size=30) => `<div class="flex around" style="gap:0">${dials(rows,'var(--s8)',size)}</div>`;
+const row = h => () => `<div class="flex between" style="gap:8px">${h}</div>`;
+tabs($('#M'), [
+  ['MACROS', row(knobs('Creak:0:0|Planks:0:0|Barn:0:0|Hollow:0:0|Dry rot:0:0|Trunk:0:0|Dust:0:0|Snap:0:0').replace('class="flex around"','class="flex around" style="flex:1"'))],
+  ['KEYBOARD', row(`<svg width="560" height="50">${[...Array(31)].map((_,i) => `<rect x="${i*18}" width="17" height="48" fill="#e8dfcd"/>`).join('')}${[...Array(30)].map((_,i) => [2,6].includes(i%7) ? '' : `<rect x="${i*18+12}" width="11" height="30" style="fill:var(--key-black)"/>`).join('')}</svg>${seg('All,Split,Rotate,Random')}`)],
+  ['CHORD', row(`${k('Chord player')}${f('Key','C ▾')}${f('Chord','Triad ▾')}${f('Mode','Ionian ▾')}${f('Voicing','Close ▾')}<span class="flex">${knobs('Strum:0:0|Spread:0:0|Tilt:.5:0|Human:0:0')}</span>`)],
+  ['ARP', row(`${k('Arpeggiator')}${f('Order','Up ▾')}${f('Rate','1/8 ▾')}${seg('S,T,D')}<span class="flex">${knobs('Steps:.25:16|Octaves:0:1|Gate:.8:80|Swing:.5:50')}</span>${k('Latch')}${k('Retrig',1)}`)],
+  ['STUTTER', row(`${k('Stutter')}${f('Hold key','C1')}${f('Grid','1/16 ▾')}${f('Bars','2')}${k('Next beat',1)}<span class="flex">${knobs('Tone:1:20k|Fade:.1:4|Stop:.3:500|Mix:1:100')}</span>`)],
+  ['VOICING', row(`${seg('Poly,Mono,Legato')}${f('Voices','16')}${f('When full','Quietest ▾')}${f('Same note','Restart ▾')}${f('Bend','2')}<span class="flex">${knobs('Glide:0:0|Drift:.1:10|Analog:0:0|Spread:.1:8|Room:.2:20|Width:.3:30|Tune:.5:440')}</span>`)]], +(Q.get('strip') || 0));
+});
+</script>
+</body></html>

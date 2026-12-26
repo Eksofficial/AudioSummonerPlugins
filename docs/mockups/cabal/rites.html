@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabal mockup: Rites</title><link rel="stylesheet" href="cabal.css"><script src="cabal.js"></script>
+<style>
+#A { left:8px; top:46px; width:1186px; height:580px; }
+.key,.field,.seg button { font-size:14px; } .seg button { padding:0 8px; } .flex { gap:6px; }
+.shapes { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; } .shapes button { height:48px; border:1px solid var(--edge); border-radius:2px; font-size:14px; line-height:15px; }
+.tight .seg button { padding:0 6px; }
+.g4 { display:grid; gap:4px; } .g4 .key { padding:0 2px; height:26px; }
+.pad { position:relative; } .pad span { position:absolute; font-size:14px; }
+.bars { display:flex; gap:3px; align-items:flex-end; padding:0 6px 22px; } .bars i { flex:1; position:relative; border-top:2px solid var(--s8); background:color-mix(in srgb,var(--s8) 28%,transparent); font-style:normal; }
+.bars i b { position:absolute; left:0; right:0; bottom:-20px; text-align:center; font:400 14px 'Spectral'; color:var(--muted); }
+</style></head>
+<body data-page="main">
+<div id="fit"><div id="win"></div></div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+const { tabs, dials, seg, popup } = Cabal;
+const pop = popup('Rites', 'sequence');
+pop.insertAdjacentHTML('beforeend', '<section class="abs card panel" id="A"></section>');
+const k = (n, on) => `<button class="key" aria-pressed="${!!on}">${n}</button>`;
+const f = (l, v) => `<button class="field">${l ? `<small>${l}</small>` : ''}${v}</button>`;
+const head = (name, rest) => `<div class="flex"><i class="lamp"></i><span class="h" style="font-size:19px">${name}</span>${rest}</div>`;
+const flight = () => {
+  const shape = ['M8 14H64','M14 6Q30 28 62 22','M36 5a10 10 0 1 0 .1 0','M36 15a3 3 0 1 1 5 0a8 8 0 1 1-13 0','M16 14C16 0 56 28 56 14S16 28 16 14','M10 22L20 6L30 22L40 6L50 22L60 6','M36 24C14 6 58 6 36 24','M34 4L40 24'];
+  const names = 'Fly-by|Swoop|Circle|Spiral in|Figure eight|Zigzag|Boomerang|Incoming'.split('|');
+  return head('Flight', `${k('Play')}${f('Length','3.00 s')}${k('Loop')}${k('Backwards')}${k('Keys start it',1)}${k('Starts with host')}${k('New take')}${k('Clear path')}`) +
+  `<div class="flex" style="align-items:flex-start;margin-top:8px;gap:10px">
+   <div style="width:700px"><div class="screen pad" style="height:390px"><svg width="698" height="388">${[60,120,180].map(r => `<circle cx="349" cy="194" r="${r}" fill="none" stroke="var(--line)"/>`).join('')}<circle cx="349" cy="194" r="8" fill="none" stroke="var(--fg)" stroke-width="2"/><g fill="var(--muted)" font-size="14" text-anchor="middle"><text x="349" y="18">FRONT</text><text x="349" y="380">BEHIND</text><text x="30" y="199">LEFT</text><text x="666" y="199">RIGHT</text><text x="392" y="240">5 m</text><text x="434" y="282">10 m</text><text x="476" y="324">15 m</text></g><text x="349" y="92" text-anchor="middle" fill="var(--fg)" font-size="22">Draw how the sound moves round you.</text><text x="349" y="116" text-anchor="middle" fill="var(--muted)" font-size="15">One stroke is one flight, at the speed of your hand. Or take a shape on the right.</text></svg></div>
+   <div class="screen" style="height:44px;margin-top:6px;text-align:center;line-height:42px;color:var(--muted)">the flight over its time · drag the bright line to move the hit</div></div>
+   <div style="flex:1"><div class="flex between"><span class="lbl">Shapes</span>${k('Hear it when drawn',1)}</div>
+   <div class="shapes" style="margin-top:4px">${names.map((n,i) => `<button><svg width="72" height="28"><path d="${shape[i]}" fill="none" stroke="var(--accent)" stroke-width="2"/></svg><br>${n}</button>`).join('')}</div>
+   <div class="flex between" style="margin-top:6px"><span class="lbl">Material</span><span class="muted" style="font-size:14px">a click makes layer 1 Strings over</span></div>
+   <div class="g4" style="grid-template-columns:repeat(5,1fr)">${['Air','Deep','Cloth','Stick','Blade'].map(n => `<button class="key">${n}</button>`).join('')}</div><div class="g4" style="grid-template-columns:repeat(4,1fr);margin-top:4px">${['Fly-by','Fire','Shimmer','Tech'].map(n => `<button class="key">${n}</button>`).join('')}</div>
+   <div class="flex" style="margin-top:6px;gap:4px"><span class="lbl">Who flies</span>${[1,2,3,4,5,6,7,8].map(n => `<button class="lay" style="--c:var(--s${n});width:34px" aria-pressed="${n<5}">${n}</button>`).join('')}</div>
+   <div class="lbl" style="margin-top:4px">Struck as it passes you</div><div class="g4" style="grid-template-columns:repeat(8,1fr)">${[1,2,3,4,5,6,7,8].map(n => `<button class="key" aria-pressed="false">${n}</button>`).join('')}</div>
+   <div class="flex" style="margin-top:4px">${f('','One layer apart ▾')}<span class="muted" style="font-size:14px">later, turned, farther, own path</span></div>
+   <div class="flex around" style="margin-top:6px">${dials('Speed:.4:x 1|Distance:.4:x 1|Size:.3:30 %|Wildness:0:0|Tone:.5:0|Hit:1:100 %','var(--s4)',52)}</div></div></div>
+   <div class="flex" style="margin-top:4px"><span class="muted">nearest —  ·  passes you at —  ·  fastest —  ·  Doppler — semitones</span><span style="margin-left:auto" class="flex">${k('⠿ Render it')}${k('Save')}</span></div>`;
+};
+const curve = (title, note, w, h, extra = '') => `<div style="width:${w}px"><div class="flex between"><span class="lbl">${title}</span><span class="muted" style="font-size:14px">${note}</span></div><div class="screen" style="height:${h}px"><svg width="100%" height="100%"><line x1="6" x2="100%" y1="50%" y2="50%" stroke="var(--muted)" stroke-dasharray="5 4" opacity=".6"/><text x="50%" y="42%" text-anchor="middle" fill="var(--muted)" font-size="14">not used: double-click to draw</text></svg></div>${extra}</div>`;
+const gesture = () => head('Gesture', `${k('Play')}${f('Length','2.40 s')}${seg('Once,Loop,Hold end')}${k('Keys start it',1)}${k('Starts with host')}${k('Exact length')}${f('Play’s note','C4')}${f('Pitch range','12 st')}`)
+  + `<div class="flex between" style="margin-top:8px">${curve('Pitch','up and down by the pitch range',580,190)}${curve('Level','silent to full',580,190)}</div>
+  <div class="flex between" style="margin-top:10px">${[1,2,3,4].map(n => curve('Lane ' + n,'sent nowhere yet',286,190,`<button class="key" style="width:100%;margin-top:6px;border-style:dashed">Send lane ${n} to a control</button>`)).join('')}</div>`;
+const chords = () => {
+  let p = ''; for (let i = 0; i < 49; i++) p += `<rect x="${i*13.6+6}" y="22" width="12.6" height="58" fill="${[25,27,29].includes(i) ? 'var(--accent)' : 'var(--line)'}"/>`;
+  return head('Chords', `${f('','C ▾')}${f('','Ionian ▾')}${f('','Triad ▾')}${f('','Close ▾')}${seg('Down,Up,Turns,All at once',1)}`)
+  + `<div class="flex" style="margin-top:6px"><div class="screen" style="width:680px;height:88px"><svg width="678" height="86"><text x="8" y="16" fill="var(--muted)" font-size="14">What C4 plays when chords are on</text><text x="668" y="16" text-anchor="end" fill="var(--fg)" font-size="14">C4 E4 G4</text>${p}</svg></div><div class="flex around" style="flex:1">${dials('Strum:0:0 ms|Spread:0:0|Tilt:.5:0|Human:0:0 ms','var(--accent)',60)}</div></div>
+  <div style="border-top:1px solid var(--line);margin-top:8px;padding-top:6px">${head('Arpeggiator', `<span class="tight">${seg('A,B,C,D,E,F,G,H')}</span>${f('','Up ▾')}${f('','1/8 ▾')}${seg('Straight,Triplet,Dotted')}${k('Latch')}${k('Steps by hand')}${k('Chord restarts',1)}${k('Own tempo')}${f('','120.0 bpm')}`)}</div>
+  <div class="flex between" style="margin-top:6px">${seg('Note,Octave,Velocity,Length,Chance,Slide,Layer',2)}<span class="flex">${k('⠿ Drag as MIDI')}${k('Randomise')}${k('Clear pattern')}</span></div>
+  <div class="screen bars" style="height:160px;margin-top:6px">${Array(16).fill('<i style="height:110px"><b>100</b></i>').join('')}</div>
+  <div class="flex" style="margin-top:8px;gap:14px">${dials('Steps:.25:16|Octaves:0:1|Repeat:0:1|Gate:.8:80 %|Swing:.5:50 %','var(--accent)',56)}<div style="margin-left:auto;display:grid;gap:6px;justify-items:end"><span class="flex"><span class="lbl">Notes go to</span>${seg('All,Split,Rotate,Random')}${k('Play chain')}${k('At the next bar',1)}</span><span class="flex"><span class="lbl">Chain</span>${k('Add this pattern')}${k('Clear')}<span class="muted">empty</span></span></div></div>`;
+};
+const steps = n => () => head('Steps ' + n, `${f('','1/16 ▾')}${seg('Straight,Triplet,Dotted')}${seg('One way,Both ways')}${k('Per voice')}<span class="muted">sent nowhere yet</span><span style="margin-left:auto">${seg('Value,Chance,Length,Slide')}</span>`)
+  + `<div class="screen bars" style="height:380px;margin-top:8px">${[...Array(16)].map((_,i) => '<i style="height:2px"><b>0</b></i>').join('')}</div><div class="flex around" style="margin-top:10px">${dials('Steps:.25:16|Depth:1:100 %|Smooth:0:0|Swing:.5:50 %|Phase:0:0 deg','var(--s8)',72)}</div>`;
+const stutter = () => { const n = ['Repeat','Reverse','Tape stop','Freeze','Silence'];
+  return head('Stutter', `${f('Key','C1')}${f('','1/16 ▾')}${f('Bars','2')}${seg('Now,Next beat',1)}${k('Always on')}<span style="margin-left:auto">${k('Clear all')}</span>`)
+  + `<div class="screen" style="height:380px;margin-top:8px"><svg width="1168" height="378">${n.map((x,i) => `<rect x="90" y="${i*70}" width="1078" height="69" fill="var(--raised)" opacity="${i%2 ? .5 : .9}"/><text x="10" y="${i*70+40}" fill="var(--fg)" font-size="15">${x}</text>`).join('')}${[...Array(32)].map((_,i) => `<path d="M${90+i*33.7} 0V350" stroke="var(--line)" opacity="${i%4 ? .5 : 1}"/>` + (i%4 ? '' : `<text x="${94+i*33.7}" y="368" fill="var(--muted)" font-size="14">${i+1}</text>`)).join('')}<text x="630" y="180" text-anchor="middle" fill="var(--muted)" font-size="15">Drag across a lane to put a block there, click a block to remove it</text></svg></div>
+  <div class="flex around" style="margin-top:10px">${dials('Tone:1:20k|Fade:.1:4 ms|Stop time:.3:500 ms|Mix:1:100 %','var(--accent)',72)}</div>`; };
+tabs(document.getElementById('A'), [['FLIGHT',flight],['GESTURE',gesture],['CHORDS AND ARP',chords],['STEPS 1',steps(1)],['STEPS 2',steps(2)],['STUTTER',stutter]], +(new URLSearchParams(location.search).get('tab') || 0));
+});
+</script>
+</body></html>
