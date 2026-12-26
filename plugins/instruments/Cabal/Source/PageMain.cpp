@@ -874,7 +874,7 @@ namespace cnc::ui
                 auto& title = button (R (522, 453 + e, 144, 36), "", [this, H] { openEnginePicker (*H, *this, H->layer); }, "Click to change this layer's engine."); title.flat = true; title.icon = [] (G&, R, Col) {};
                 if (en >= kEngines) { button (R (610, 582 + e, 200, 34), "+ Choose an engine", [this, H] { openEnginePicker (*H, *this, H->layer); }); return; }
                 juce::StringArray items; int c = 0; bool redial = false;
-                if (model (l, items, c, redial)) { auto& m = put<Menu> (R (664, 460 + e, 96, 21), items, [H, c] { return H->geti (c); }, [H, c, l, redial] (int v) { H->change (c, (float) v); if (redial) { const int en2 = H->engineOf (l); for (int d = 0; d < kDials; ++d) { const auto& i = dialInfo (en2, d, v); H->change (layerP (l, d), unwarp (i.def, i.lo, i.hi, i.centre)); } } H->audition(); H->remake(); }); m.colour = col (T().text); }
+                if (model (l, items, c, redial)) { auto& m = put<Menu> (R (664, 460 + e, 96, 21), items, [H, c] { return H->geti (c); }, [H, c, l, redial] (int v) { H->change (c, (float) v); if (redial) { const int en2 = H->engineOf (l); for (int d = 0; d < kDials; ++d) { const auto& i = dialInfo (en2, d, v); H->change (layerP (l, d), unwarp (i.def, i.lo, i.hi, i.centre)); } } H->audition(); H->remake(); }); m.colour = col (T().text); m.arrows = false; }
                 put<ModulePill> (R (763, 459 + e, 95, 22), l, -1);
                 button (R (861, 459 + e, 42, 22), "Roll", [this] { roll(); }, "New values for this layer's six source dials.");
                 const Col own = slotPage (l);
@@ -899,7 +899,9 @@ namespace cnc::ui
             }
             void buildFocus()
             {
-                focus.clear(); shownLayer = h.layer; shownEngine = h.engineOf (h.layer); shownWay = way(); into = &focus;
+                focus.clear(); shownLayer = h.layer; shownEngine = h.engineOf (h.layer); shownWay = way();
+                if (h.p.desk.lane > 0) return;      // the lanes take this room
+                into = &focus;
                 layerPanel (h.layer);
                 into = &dyn; for (auto& c : focus) c->tick();
             }
@@ -1100,12 +1102,12 @@ namespace cnc::ui
             }
             void moveStrip (float e)
             {
-                Host* H = &h; const float top = 436 + e - 156; const R area (29, top, 1219, 152);
+                Host* H = &h; const float top = 440 + e; const R area (29, top, 1219, 264);
                 auto& strip = put<MoveStrip> (area, *screen);
                 static const char* const name[6] = { "Pitch", "Level", "Lane 1", "Lane 2", "Lane 3", "Lane 4" };
                 for (int i = 0; i < 6; ++i) toggle (R (area.getX() + 10 + 62.0f * (float) (i % 3), top + 32 + 25.0f * (float) (i / 3), 60, 22), name[i], [H, i] { H->p.desk.lane = i + 1; H->remake(); }, [H, i] { return H->p.desk.lane == i + 1; }, i < 2 ? "Draw the whole sound's " + Str (name[i]).toLowerCase() + " over time." : "A line that moves any dials you send it to.");
                 if (strip.n >= 2) button (R (area.getX() + 10, top + 88, 184, 22), "Send it to a dial...", [this, H, n = strip.n] { pickDest (*H, *this, [H, n] (int d) { H->connect (mGest1 + n - 2, d); H->remake(); }); }, "Which dial this line moves.");
-                button (R (area.getX() + 150, top + 6, 44, 20), "Close", [H] { H->p.desk.lane = 0; H->remake(); }, "Hide the lanes. What is drawn keeps playing.");
+                button (R (area.getX() + 150, top + 6, 44, 20), "Close", [H] { H->p.desk.lane = 0; H->remake(); }, "Back to the sound. What is drawn keeps playing.");
             }
             void build()
             {
@@ -1116,17 +1118,27 @@ namespace cnc::ui
                 auto& save = button (R (32, 74, 44, 22), "Save", [H] { H->goTo (5); juce::Component::SafePointer<juce::Component> root (H->root); juce::MessageManager::callAsync ([root] { if (auto* w = dynamic_cast<Window*> (root.getComponent())) if (auto* q = dynamic_cast<Panel*> (w->page[5]->parts[2].get())) q->open (5); }); H->status = "Give the sound a name and save it."; }, "Save the sound as a preset of your own."); juce::ignoreUnused (save);
                 for (int i = 0; i < 2; ++i) { auto& u = button (R (80.0f + 27.0f * (float) i, 74, 25, 22), i == 0 ? "Undo" : "Redo", [H, i] { if (auto* w = dynamic_cast<Window*> (H->root)) w->step (i == 0); }, i == 0 ? "Undo the last change." : "Redo what was undone."); u.enabled = [H, i] { return i == 0 ? H->p.canUndo() : H->p.canRedo(); }; u.icon = [i] (G& g, R r, Col k) { const float d = i == 0 ? 1.0f : -1.0f, x = r.getCentreX(), y = r.getCentreY(); juce::Path p; p.addCentredArc (x, y + 1, 5, 4.5f, 0, -1.6f, 1.8f, true); g.setColour (k); g.strokePath (p, juce::PathStrokeType (1.4f)); juce::Path t; t.addTriangle (x - d * 8, y + 1, x - d * 2, y + 1, x - d * 5, y + 5); if (i != 0) { t.clear(); t.addTriangle (x - 8, y + 1, x - 2, y + 1, x - 5, y + 5); } g.fillPath (t); }; }
                 auto& ab = toggle (R (135, 74, 36, 22), "A / B", [H] { H->p.switchSide(); H->status = H->p.side() == 0 ? "This is A." : "This is B."; }, [H] { return H->p.side() == 1; }, "Two versions of the whole sound: click to change to the other. B starts as a copy of A."); ab.icon = [H] (G& g, R r, Col k) { ui::text (g, H->p.side() == 0 ? "A" : "B", r, plex (11.5f, 2), k, Just::centred); };
-                toggle (R (175, 74, 44, 22), "Loop", [H] { H->p.desk.loop = ! H->p.desk.loop; if (H->p.desk.loop) H->p.desk.autoFire = false; H->status = H->p.desk.loop ? "Looping: the sound starts again when it ends." : "Loop is off."; }, [H] { return H->p.desk.loop; }, "Plays the sound again and again.");
-                auto& ig = put<Note> (R (232, 76, 62, 18), "In Game", 13.0f, col (T().muted), Just::centredRight, 0); ig.f = fell (13.5f);
-                toggle (R (302, 74, 92, 22), "Hear changes", [H] { prefs::setHearChanges (! prefs::hearChanges()); H->status = prefs::hearChanges() ? "A new preset, engine or roll is played at once." : "Changes are no longer played: press Play."; }, [] { return prefs::hearChanges(); }, "On: a new preset, engine or roll is played at once.");
-                toggle (R (398, 74, 68, 22), "Auto 3 / s", [H] { H->p.desk.autoFire = ! H->p.desk.autoFire; if (H->p.desk.autoFire) H->p.desk.loop = false; else H->p.playGesture (false); }, [H] { return H->p.desk.autoFire; }, "Plays the sound three times a second, as a game would fire it.");
-                toggle (R (470, 74, 118, 22), "New take each time", [H] { H->change (glob (uSameRandom), H->on (glob (uSameRandom)) ? 0.0f : 1.0f); }, [H] { return ! H->on (glob (uSameRandom)); }, "On: every play draws its random values anew. Off: every play sounds the same.");
-                toggle (R (592, 74, 88, 22), "Behind a wall", [H] { H->p.behindWall = ! H->p.behindWall.load(); }, [H] { return H->p.behindWall.load(); }, "Listen as through a wall. Only what you hear: renders and exports are not changed.");
-                toggle (R (684, 74, 46, 22), "Mono", [H] { H->p.inMono = ! H->p.inMono.load(); }, [H] { return H->p.inMono.load(); }, "Listen in mono. Only what you hear: renders and exports are not changed.");
-                toggle (R (734, 74, 92, 22), "Small speaker", [H] { H->p.smallSpeaker = ! H->p.smallSpeaker.load(); }, [H] { return H->p.smallSpeaker.load(); }, "Listen as from a phone. Only what you hear: renders and exports are not changed.");
-                toggle (R (830, 74, 44, 22), "Keys", [H] { if (auto* w = dynamic_cast<Window*> (H->root)) { if (w->picker != nullptr && H->p.desk.keys) { w->picker.reset(); H->p.desk.keys = false; return; } openKeys (*H); H->p.desk.keys = true; } }, [H] { auto* w = dynamic_cast<Window*> (H->root); return w != nullptr && w->picker != nullptr && H->p.desk.keys; }, "A keyboard to play the sound.");
-                auto& tl = button (R (878, 74, 62, 22), "Taller", [H] { if (auto* w = dynamic_cast<Window*> (H->root)) { juce::Component::SafePointer<juce::Component> root (w); juce::MessageManager::callAsync ([root, tall = ! H->p.desk.tall] { if (auto* q = dynamic_cast<Window*> (root.getComponent())) q->setTall (tall); }); } }, "A taller window: more room for the timeline."); tl.icon = [H] (G& g, R r, Col c) { ui::text (g, H->p.desk.tall ? "Shorter" : "Taller", r, plex (11.5f, 1), c, Just::centred); };
-                toggle (R (944, 74, 54, 22), "Lanes", [H] { H->p.desk.lane = H->p.desk.lane > 0 ? 0 : 1; H->remake(); }, [H] { return H->p.desk.lane > 0; }, "Draw pitch, level and four moving lines under the timeline.");
+                toggle (R (190, 74, 44, 22), "Loop", [H] { H->p.desk.loop = ! H->p.desk.loop; if (H->p.desk.loop) H->p.desk.autoFire = false; H->status = H->p.desk.loop ? "Looping: the sound starts again when it ends." : "Loop is off."; }, [H] { return H->p.desk.loop; }, "Plays the sound again and again.");
+                toggle (R (238, 74, 68, 22), "Auto 3 / s", [H] { H->p.desk.autoFire = ! H->p.desk.autoFire; if (H->p.desk.autoFire) H->p.desk.loop = false; else H->p.playGesture (false); }, [H] { return H->p.desk.autoFire; }, "Plays the sound three times a second, as a game would fire it.");
+                button (R (310, 74, 86, 22), "On play...", [H]
+                {
+                    juce::PopupMenu m;
+                    m.addItem ("Hear changes: play a new preset, engine or roll at once", true, prefs::hearChanges(), [H] { prefs::setHearChanges (! prefs::hearChanges()); H->status = prefs::hearChanges() ? "A new preset, engine or roll is played at once." : "Changes are no longer played: press Play."; });
+                    m.addItem ("New take each time: every play draws its random values anew", true, ! H->on (glob (uSameRandom)), [H] { H->change (glob (uSameRandom), H->on (glob (uSameRandom)) ? 0.0f : 1.0f); });
+                    m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (H->root).withMousePosition());
+                }, "What happens when the sound plays.");
+                auto& ig = put<Note> (R (416, 76, 62, 18), "In Game", 13.0f, col (T().muted), Just::centredRight, 0); ig.f = fell (13.5f);
+                toggle (R (486, 74, 92, 22), "Behind a wall", [H] { H->p.behindWall = ! H->p.behindWall.load(); }, [H] { return H->p.behindWall.load(); }, "Listen as through a wall. Only what you hear: renders and exports are not changed.");
+                toggle (R (582, 74, 46, 22), "Mono", [H] { H->p.inMono = ! H->p.inMono.load(); }, [H] { return H->p.inMono.load(); }, "Listen in mono. Only what you hear: renders and exports are not changed.");
+                toggle (R (632, 74, 92, 22), "Small speaker", [H] { H->p.smallSpeaker = ! H->p.smallSpeaker.load(); }, [H] { return H->p.smallSpeaker.load(); }, "Listen as from a phone. Only what you hear: renders and exports are not changed.");
+                toggle (R (892, 74, 48, 22), "Keys", [H] { if (auto* w = dynamic_cast<Window*> (H->root)) { if (w->picker != nullptr && H->p.desk.keys) { w->picker.reset(); H->p.desk.keys = false; return; } openKeys (*H); H->p.desk.keys = true; } }, [H] { auto* w = dynamic_cast<Window*> (H->root); return w != nullptr && w->picker != nullptr && H->p.desk.keys; }, "A keyboard to play the sound.");
+                toggle (R (944, 74, 54, 22), "View...", [H]
+                {
+                    juce::PopupMenu m;
+                    m.addItem ("Lanes: draw pitch, level and four moving lines", true, H->p.desk.lane > 0, [H] { H->p.desk.lane = H->p.desk.lane > 0 ? 0 : 1; H->remake(); });
+                    m.addItem ("Taller window: more room for the timeline", true, H->p.desk.tall, [H] { if (auto* w = dynamic_cast<Window*> (H->root)) { juce::Component::SafePointer<juce::Component> root (w); juce::MessageManager::callAsync ([root, tall = ! H->p.desk.tall] { if (auto* q = dynamic_cast<Window*> (root.getComponent())) q->setTall (tall); }); } });
+                    m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (H->root).withMousePosition());
+                }, [H] { return H->p.desk.lane > 0; }, "Lanes and window height.");
                 button (R (1002, 74, 64, 22), "Swell...", [H] { openSwell (*H); }, "A swell made from this sound's own hit, rising into it.");
                 button (R (1070, 74, 84, 22), "Dice...", [H] { openComposer (*H); }, "Roll parts of this sound as far as you like, or compose a new one.");
                 auto& dw = put<DragButton> (R (1158, 74, 86, 22), "Drag WAV", [H]

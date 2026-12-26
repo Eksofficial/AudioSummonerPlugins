@@ -373,7 +373,7 @@ namespace cnc::ui
         if (routable (c)) m.addItem ("Draw its movement on the timeline", [this, c]      // the first lane nothing uses yet, sent to this dial and opened under MAIN's timeline
         {
             int at = -1; for (int i = 0; i < 4 && at < 0; ++i) if (h.rowsFrom (mGest1 + i) == 0 && h.st().gesture.lane[(size_t) i].n == 0) at = i;
-            if (at < 0) { h.status = "All four lanes are in use: clear one first, under Lanes."; return; }
+            if (at < 0) { h.status = "All four lanes are in use: clear one first, under View, Lanes."; return; }
             if (! h.connect (mGest1 + at, c)) return; h.p.desk.lane = 3 + at; h.goTo (6); h.remake(); h.status = "Draw on Lane " + Str (at + 1) + ": it moves " + h.destName (c) + ".";
         });
         m.addItem ("Copy the value", [this, c] { held = normOf (control (c), h.get (c)); full = true; }); m.addItem ("Paste the value", full, false, [this, c] { h.change (c, valueOf (control (c), held)); h.remake(); });

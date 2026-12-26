@@ -6,7 +6,7 @@
 
 ## What it is
 
-Cabal is a layered synthesizer for sound design: up to eight layers, twelve engines and ties that let one layer drive another, with filters, drag-and-drop modulation, a drawn flight round the listener, ten effects and variation sets. Stereo, 5.1 and 7.1.
+Cabal is a layered synthesizer for sound design: up to eight layers, thirteen engines and ties that let one layer drive another, with filters, drag-and-drop modulation, a drawn flight round the listener, ten effects and variation sets. Stereo, 5.1 and 7.1.
 
 
 ## Install

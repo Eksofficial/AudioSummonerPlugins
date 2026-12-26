@@ -271,7 +271,7 @@ Not built any more: `retired/CabalFX/plugin.cmake` built the same source with `C
 
 **Three tabs.** Main, Spirits and Grimoire are tabs (`kPageOrder`). Ties, Crypt, Forces and Rites are still pages with their old indices, shown as pop-ups over the tab underneath (`isPop`, `Window::base`, `PopShade`): from the cards at the foot of MAIN, the gear menu, or `Host::goTo`. Escape, the cross and a click outside close them.
 
-**Lanes on MAIN.** `desk.lane` 1..6 shows `MoveStrip` (PageMain.cpp) over the lower timeline: the Gesture's pitch, level and four lanes on the timeline's own time. The first line drawn on a gesture that is off switches it on with Exact length off, so tails are not cut.
+**Lanes on MAIN.** `desk.lane` 1..6 shows `MoveStrip` (PageMain.cpp) in place of the sound panel, so the timeline stays whole: the Gesture's pitch, level and four lanes on the timeline's own time. The first line drawn on a gesture that is off switches it on with Exact length off, so tails are not cut.
 
 ## Compressor in three bands (1.6.0)
 

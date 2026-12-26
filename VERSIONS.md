@@ -209,6 +209,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - "Dice..." replaces "Compose...": roll the parts you pick, a little to wildly, or compose a new sound.
 - A Settings sheet, and a short gear menu. Ready-made LFO shapes, and tag buttons when saving.
 - Forces has a **Cables** view of the whole matrix.
+- Polish: a shorter, grouped timeline toolbar (On play..., View...); the movement lanes no longer cover any layer; no clipped menu names; quieter Forces rows and effect tags.
 - Witness slices can each have their own level, pitch, fade in, fade out and reverse (right-click a slice). Sounds without any are unchanged.
 
 ### Cabal 1.9.0 (2026-12-26): a Geiger counter, a plant, and a wide morphing filter
