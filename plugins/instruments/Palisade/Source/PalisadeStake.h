@@ -57,7 +57,7 @@ namespace pal
         static constexpr int kTrue = 26, kModes = 72, kFingers = 4, kStep = 16;
 
         void prepare (double rate) { sr = rate; h = 1.0 / sr; reset(); }
-        void reset() { re.fill (0); im.fill (0); for (auto& a : air) a = {}; for (auto& f : finger) f = {}; rest = {}; press = pressTo = 0; energy = 0; k = 0; live = 0; hiss1 = hiss2 = buzz1 = buzz2 = 0; fmAmp = 0; ph1 = ph2 = 0; rattle.seed (5, 5); build(); constants(); control(); }
+        void reset() { re.fill (0); im.fill (0); for (auto& a : air) a = {}; for (auto& f : finger) f = {}; rest = {}; press = pressTo = 0; energy = 0; k = 0; live = 0; hiss1 = hiss2 = buzz1 = buzz2 = 0; fmAmp = 0; ph1 = ph2 = 0; last = resid = 0; mend = false; rattle.seed (5, 5); build(); constants(); control(); }
         void setSkin (const Skin& s) { if (s == skin) return; const bool same = s.sameShape (skin); skin = s; if (! same) build(); constants(); refresh(); }
         const Skin& skinNow() const { return skin; }
         double loudness() const { double e = 0; for (size_t i = 0; i < 16; ++i) e += (double) ((re[i] * re[i] + im[i] * im[i]) * out[i] * out[i]); return std::sqrt (e + fmAmp * fmAmp) * kLevel; }
@@ -82,7 +82,8 @@ namespace pal
             dice.seed (b.take, (std::uint32_t) b.stroke + 17u); const int mat = std::clamp (skin.material, 0, kNumMaterials - 1), stroke = std::clamp (b.stroke, 0, kNumStrokes - 1);
             const Touch& t = (mat == hide ? kTouch : kHard)[stroke];
             const double v = std::clamp (b.vel, 0.02, 1.0), st = std::clamp (b.stick, 0.0, 1.0), at = std::clamp ((b.place >= 0 ? b.place : t.place) + 0.3 * skin.lean, 0.02, 0.97);
-            // what the hand finds ringing: the touch itself takes some of it away
+            // what the hand finds ringing: the touch itself takes some of it away. That happens at once, so the step it makes in the sound is faded out (mend)
+            if (! asleep()) mend = true;
             { const float q = (float) std::exp (-0.9 * (1 - 0.6 * st)); for (size_t i = 0; i < kModes; ++i) { re[i] *= q; im[i] *= q; } }
             const int n = st > 0.5 ? 1 : kFingers;
             const double ms = (t.ms * (1 - st) + 0.55 * st) * kGives[mat] * std::clamp (b.soft, 0.3, 8.0) * std::pow (v, -0.28), patch = t.patch * (1 - st) + 0.05 * st;
@@ -128,7 +129,7 @@ namespace pal
     private:
         void piece (float* y, const float* rail, int n)
         {
-            if (asleep() && rail == nullptr) { for (int t = 0; t < n; ++t) y[t] = 0; return; }
+            if (asleep() && rail == nullptr) { for (int t = 0; t < n; ++t) y[t] = 0; last = resid = 0; return; }
             float in[kFingers][kStep], air0[kStep]; const bool any = busy;
             if (any)
             {
@@ -174,6 +175,8 @@ namespace pal
                 double all = v + bd * skin.body + (hiss1 - hiss2) * 0.6;
                 if (skin.buzz > 0)   // it lifts off when the stake moves enough, and rattles at every swing
                 { const double lift = std::max (0.0, std::abs (v) - 1.2), nz = rattle.b() * scaleNoise * std::min (lift, 9.0); buzz1 += (nz - buzz1) * buzzHi; buzz2 += (buzz1 - buzz2) * buzzLo; all += (buzz1 - buzz2) * skin.buzz * 0.9; }
+                if (mend) { resid = last - all; mend = false; }
+                all += resid; resid *= residKeep; last = all;
                 y[t] = (float) all;
             }
             if (! std::isfinite (y[n - 1])) { const int was = k; reset(); k = was; for (int t = 0; t < n; ++t) y[t] = 0; }
@@ -281,7 +284,7 @@ namespace pal
                 lose[i] = 6.91 / std::max (0.004, t60);
                 out[i] = (float) (skin.material != hide ? (i >= count ? 0.0 : std::pow (q, 0.25) * (i > 2 && (i * 7 % 5) < 2 ? -1.0 : 1.0)) : i == 0 ? 0.75 + 0.9 * skin.body : std::pow (q, 0.5) * (i > 3 && (i * 7 % 5) < 2 ? -1.0 : 1.0));   // (small things radiate better; where one listens turns some of them round)
             }
-            msScale = 48000.0 * h; scaleNoise = std::sqrt (sr / 48000.0); eCoef = 1.0 - std::exp (-kStep * h / 0.004); fmAtt = 1.0 - std::exp (-h / 0.0007); buzzHi = 1.0 - std::exp (-kTau * std::min (7000.0, sr * 0.4) * h); buzzLo = 1.0 - std::exp (-kTau * 1900.0 * h);
+            residKeep = std::exp (-h / 0.0015); msScale = 48000.0 * h; scaleNoise = std::sqrt (sr / 48000.0); eCoef = 1.0 - std::exp (-kStep * h / 0.004); fmAtt = 1.0 - std::exp (-h / 0.0007); buzzHi = 1.0 - std::exp (-kTau * std::min (7000.0, sr * 0.4) * h); buzzLo = 1.0 - std::exp (-kTau * 1900.0 * h);
             for (size_t i = 0; i < 8; ++i) hear[i] = out[i] != 0.0f ? (float) (lose[i] * h / std::abs (out[i])) : 0.0f;     // (so that a mode which agrees ends up as loud as what it hears, times the rail) hissHi = 1.0 - std::exp (-kTau * std::min (5200.0, sr * 0.4) * h); hissLo = 1.0 - std::exp (-kTau * 1300.0 * h);
             // hide and tongue have a box with places of its own; wood a hollow near its note; a jar and iron have little
             static constexpr double hz[3] = { 175, 430, 1080 }, box[3] = { 230, 510, 1240 }, hollow[3] = { 0.98, 1.62, 3.3 }, wide[3] = { 60, 130, 420 }, much[3] = { 0.55, 0.40, 0.28 };
@@ -291,5 +294,6 @@ namespace pal
         double sr = 48000, h = 1.0 / 48000; Skin skin; alignas (32) std::array<float, kModes> re {}, im {}, c {}, sn {}, out {}; std::array<Shape, kModes> shape; std::array<double, kModes> ratio {}; std::array<Air, 3> air; std::array<Finger, kFingers> finger;
         std::array<double, kModes> lose {}; double bendWas = 0, pressWas = 0, restWas = 0; bool dirty = true; Rest rest; Rng dice; double press = 0, pressTo = 0, energy = 0, bend = 0, choke = 0, noteHz = 220, msScale = 1, scaleNoise = 1, eCoef = 0, hissHi = 0, hissLo = 0, hiss1 = 0, hiss2 = 0; int k = 0, live = 0, count = kModes; bool busy = false, hears = false, fmRise = false;
         double fmAmp = 0, fmGoal = 0, fmKeep = 1, fmLose = 10, fmRatio = 1, fmIndex = 0, fmIdxFall = 1, fmSweep = 0, fmFall = 1, fmDown = 1, fmAtt = 0, ph1 = 0, ph2 = 0, buzz1 = 0, buzz2 = 0, buzzHi = 0, buzzLo = 0; std::array<float, 8> hear {}; Rng rattle;
+        double last = 0, resid = 0, residKeep = 0; bool mend = false;   // the fade over a hit's step (see strike)
     };
 }
