@@ -143,6 +143,7 @@ namespace fsk
         struct View
         {
             bool cancelled = false, ending = false;        // live: cut, and an ending sounding
+            bool tapped = false;                           // this cut returns by itself after its ending
             int cuts = 0;                                  // live cancels so far
             bool playing = false, playEnding = false;      // the audition: running up to the cut, or in the ending
             float playAt = 0, cutAt = 0;                   // seconds: where it is reading, where the cut is
@@ -175,7 +176,7 @@ namespace fsk
         {
             ring.clear(); for (auto& v : voices) v.stop();
             aud.stop(); capture.reset(); lim.reset();
-            cancelled = false; gate = 1.0; gateStep = 0.0; cuts = 0; lastVoice = 0; midiHeld = 0; wasOn = false; quietN = 0; heardQuiet = false; level.v = 0;
+            cancelled = false; gate = 1.0; gateStep = 0.0; cuts = 0; lastVoice = 0; midiHeld = 0; wasOn = false; tapped = tapWanted = false; quietN = 0; heardQuiet = false; level.v = 0;
             playing = false; mute = 1.0; outG = outT;
         }
 
@@ -203,7 +204,8 @@ namespace fsk
         {
             if (c == cmdArm) { stopAudition(); capture.toggle(); }
             else if (c == cmdStop) stopAudition();
-            else if (c == cmdCancel) cut (lastN);
+            else if (c == cmdCancel) { tapped = false; cut (lastN); }
+            else if (c == cmdTap) tapWanted = true;   // (cut at the next sample, with the settings this block brings)
         }
         void event (int type, float a, float b, float)
         {
@@ -218,7 +220,7 @@ namespace fsk
         void midiEvent (int type, int, int, int d2)
         {
             if (! midiOn) return;
-            if (type == 1 && d2 > 0) { ++midiHeld; cut (lastN); }
+            if (type == 1 && d2 > 0) { ++midiHeld; tapped = false; cut (lastN); }
             else if (type == 2 || (type == 1 && d2 == 0)) midiHeld = std::max (0, midiHeld - 1);
             else if (type == 3) midiHeld = 0;
         }
@@ -250,7 +252,8 @@ namespace fsk
             float x[kMaxCh] = {}; double y[kMaxCh] = {}, loud = 0.0;
             for (int c = 0; c < n; ++c) { const double v = in[c < numIn ? c : 0]; x[c] = std::isfinite (v) ? (float) v : 0.0f; loud = std::max (loud, (double) std::abs (x[c])); }
             // the Cancel setting: its rising edge cuts
-            if (cancelOn != wasOn) { wasOn = cancelOn; if (cancelOn) cut (n); }
+            if (cancelOn != wasOn) { wasOn = cancelOn; if (cancelOn) { tapped = false; cut (n); } }   // (also takes over a tapped cut, and holds it)
+            if (tapWanted) { tapWanted = false; if (! cancelled) { cut (n); tapped = true; } }
             if (cancelled) maybeReturn (loud);
 
             if (gate < 1.0 && ! cancelled) gate = std::min (1.0, gate + gateStep);
@@ -301,7 +304,7 @@ namespace fsk
 
         void fillView (View& v) const
         {
-            v.cancelled = cancelled; v.ending = false; v.endT = 0;
+            v.cancelled = cancelled; v.tapped = cancelled && tapped; v.ending = false; v.endT = 0;
             for (auto& x : voices) if (x.isActive()) v.ending = true;
             v.cuts = cuts; v.playing = playing; v.playEnding = aud.isActive();
             v.playAt = (float) (readPos / sr); v.cutAt = (float) (cutPos / sr);
@@ -335,19 +338,19 @@ namespace fsk
         {
             const double e = level.process (loud);
             bool open = false;
-            if (rearm == raReleased) { if (! cancelOn && midiHeld == 0) { open = true; gateStep = 1.0 / (returnS * sr); } }
-            else if (rearm == raEnding)
+            if (tapped || rearm == raEnding)
             {
                 const auto& v = voices[(size_t) lastVoice];
                 if (! v.isActive() || v.inSpace()) { open = true; gateStep = 1.0 / (returnS * sr); }
             }
+            else if (rearm == raReleased) { if (! cancelOn && midiHeld == 0) { open = true; gateStep = 1.0 / (returnS * sr); } }
             else
             {   // quiet for 60 ms, then something new
                 const double floor = std::max (3.0e-4, cutLevel * 0.03);
                 if (! heardQuiet) { quietN = e < floor ? quietN + 1 : 0; if (quietN > (int) (0.06 * sr)) heardQuiet = true; }
                 else if (e > floor * 1.6) { open = true; gateStep = 1.0 / (0.0005 * sr); }
             }
-            if (open) { cancelled = false; gate = 0.0; }
+            if (open) { cancelled = false; tapped = false; gate = 0.0; }
         }
 
         void derive()
@@ -371,7 +374,7 @@ namespace fsk
         sk::Layout layout;
         int H = 0, nch = 2, lastN = 2, limN = 2, cuts = 0, lastVoice = 0, midiHeld = 0, rearm = 0, quietN = 0;
         std::array<Voice, kVoices> voices;
-        bool stereoOut = false, cancelled = false, cancelOn = false, wasOn = false, midiOn = true, heardQuiet = false;
+        bool stereoOut = false, cancelled = false, cancelOn = false, wasOn = false, midiOn = true, heardQuiet = false, tapped = false, tapWanted = false;
         double gate = 1, gateStep = 0, returnS = 0.008, cutLevel = 0;
         sk::Env level;
         // the kept sound

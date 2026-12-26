@@ -27,7 +27,7 @@ namespace
         "Drop a sound on the screen, or press Arm and play one on the track. The blade is the exit point: drag it. Click one of the ten endings to hear it from there; click anywhere on the waveform to hear the cancel at that spot, and double-click to put another blade there. Right-click a blade to take it away. Points spreads up to eight of them evenly, or finds the sound's own events. Play runs from the start.\n\n"
         "Length and Force are how long and how violent it is, Space the room it dies in. Pitch, Tone and Scatter shape the way down. The ending is made of your sound alone; Layer adds a synthesised thump or spark, and is off until you turn it.\n\n"
         "DRAG THE FILES gives every exit point in several variations. Ending only starts exactly at the exit point: stop the source there and start the file, and they join. The time to stop at is in the file's name. Start + ending is the whole cancelled sound.\n\n"
-        "Live, on a track: Cancel (a click, automation or any MIDI note) cuts whatever is passing and ends it, in every speaker of a surround track. Under the gear: when the sound comes back, how much of the last moment is held (Grab) and how far apart the variations are.";
+        "Live, on a track: click the waveform or an ending to cut what is passing and hear it end; it comes back by itself. Cancel (a click, automation or any MIDI note) cuts whatever is passing and ends it, in every speaker of a surround track. Under the gear: when the sound comes back, how much of the last moment is held (Grab) and how far apart the variations are.";
 
     // each ending as nine bars
     void drawEnding (juce::Graphics& g, int e, juce::Rectangle<float> r, juce::Colour c)
@@ -113,11 +113,12 @@ void ForsakenStage::mouseDown (const juce::MouseEvent& e)
     if (const int en = endingAt (e.position); en >= 0)
     {
         typed.setParamFromUi (pEnding, (float) en);
-        if (! live) audition (place (chosen()), 0.35f);
+        if (live) typed.sendCommand (cmdTap); else audition (place (chosen()), 0.35f);
         return;
     }
     if (secs > 0.0)
         for (int i = 0; i < 2; ++i) if (tab (i).contains (e.position)) { live = i == 1; return; }
+    if (live && e.position.y < 170.0f && passing()) { if (! e.mods.isPopupMenu()) typed.sendCommand (cmdTap); return; }
     if (secs <= 0.0) { if (e.position.y < 150.0f && onBrowse) onBrowse(); return; }
     if (live || ! inWave (e.position)) return;
     const int k = pointAt (e.position);
@@ -182,7 +183,7 @@ juce::String ForsakenStage::getTooltip()
         return what[hoverEnding];
     }
     if (secs <= 0.0) return "Drop a sound here or click to choose one. Without one, Forsaken cuts what passes on the track.";
-    if (live) return "What has passed on the track: lit, heard; grey, cut; ember, the ending made of it.";
+    if (live) return "Click here, or an ending, to cut what is passing. Lit: heard; grey: cut; ember: the ending made of it.";
     if (hoverPoint >= 0) return "An exit point: drag it. Right-click takes it away.";
     return "Click to hear the sound cancelled there. Double-click puts an exit point there.";
 }
@@ -309,6 +310,14 @@ void ForsakenStage::drawSound (juce::Graphics& g)
     }
 }
 
+// is anything coming into the track (the last quarter of a second)?
+bool ForsakenStage::passing() const
+{
+    const int n = (int) frames.size();
+    for (int i = 0; i < 8 && i < n; ++i) if (frames[(size_t) ((head - i + n) % n)].in > 0.002f) return true;
+    return false;
+}
+
 void ForsakenStage::drawLive (juce::Graphics& g)
 {
     using sk::rite::mono;
@@ -337,6 +346,7 @@ void ForsakenStage::drawLive (juce::Graphics& g)
     }
     g.setFont (mono (9.0f, 0.02f)); g.setColour (view.cancelled ? kEmber : P.dim);
     g.drawText (view.cancelled ? (view.ending ? "CUT: ENDING" : "CUT: SILENT") : "PASSING", juce::Rectangle<float> (kX0, kBottom + 4.0f, 150.0f, 12.0f), juce::Justification::centredLeft, false);
+    if (! view.cancelled) g.drawText (passing() ? "CLICK TO CUT" : "NOTHING IS PASSING", juce::Rectangle<float> (kX0, kBottom + 4.0f, kX1 - kX0, 12.0f), juce::Justification::centred, false);
     g.setColour (P.dim); g.drawText ("5 S", juce::Rectangle<float> (kX1 - 60.0f, kBottom + 4.0f, 60.0f, 12.0f), juce::Justification::centredRight, false);
 }
 
@@ -602,7 +612,7 @@ void ForsakenEditor::tick()
         if (changed || captured) readSound();
         if (captured) stage.live = ! stage.hasSound();
         set.poll (changed, sound.hasSound());
-        const juce::String c = v.cancelled && juce::roundToInt (typed.getParam (pRearm)) == raReleased ? "Release" : "Cancel", pl = v.playing || v.playEnding ? "Stop" : "Play";
+        const juce::String c = v.cancelled && ! v.tapped && juce::roundToInt (typed.getParam (pRearm)) == raReleased ? "Release" : "Cancel", pl = v.playing || v.playEnding ? "Stop" : "Play";
         if (cancelPill->getButtonText() != c) cancelPill->setButtonText (c);
         if (playPill->getButtonText() != pl) playPill->setButtonText (pl);
     }
@@ -624,7 +634,7 @@ void ForsakenEditor::status (juce::String& s)
     if (v.armed) { s = "Armed: play the sound on the track"; return; }
     if (v.cancelled && ! v.playing && ! v.playEnding)
     {
-        const int r = juce::roundToInt (typed.getParam (pRearm));
+        const int r = stage.view.tapped ? (int) raEnding : juce::roundToInt (typed.getParam (pRearm));
         s = r == raReleased ? "Cut. Silent until released" : r == raNextSound ? "Cut. Waiting for the next sound" : "Cut. Back after the ending";
         return;
     }

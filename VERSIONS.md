@@ -119,7 +119,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Effigy | 0.3.1 |
 | | | Gradient | 0.1.1 |
 | | | Tank | 0.1.1 |
-| | | Forsaken | 0.1.1 |
+| | | Forsaken | 0.2.0 |
 | | | Deadfall | 0.10.1 |
 | | | Caltrop | 0.8.0 |
 | | | Springald | 0.8.0 |
@@ -452,6 +452,10 @@ Moved to `retired/CabalFX`; out of `CMakeLists.txt`, `names.cmake`, `description
 - Save the session, or change the sample rate or buffer size, before any audio has run after a drop, and the plugin kept the sound from before. It now keeps the new one (`SkProcessor.h`, `exportMemory`). Reproduced in the real processors, then checked in all 31 (`tools/kit-verify/memory_test.cpp`). The sound is unchanged.
 - Biome 1.4.3, Blinkstep 0.7.1, Bramble 1.11.1, Castbound 1.21.1, Congregation 1.17.3, Corruption 1.18.1, Effigy 0.3.1, Farcall 3.7.1, Forsaken 0.1.1, GoblinGate 1.15.1, Gradient 0.1.1, Grindstone 1.18.1, Hailstone 0.1.1, Horizon 1.5.1, Lich 3.9.1, Loot 3.0.2, Masquerade 2.5.1, Ono 1.15.1, Ouroboros 1.21.1, Reach 1.5.1, Revenant 2.7.1, Siegecraft 2.14.4, SirLongbody 1.16.1, Starchaser 1.7.1, Tank 0.1.1, Temper 2.28.1, Tongues 1.16.1, Vane 1.26.1, Wayfarer 1.14.1. Gradient had a fix of its own for saving, now removed.
 - **Kit, a build fault:** `Spec::panelBottom` (added with the five wide Rites below) stood in the middle of `Spec` and stopped the 21 Rites that fill it in by position from compiling. It is at the end now; no window changes.
+
+### Forsaken 0.2.0 (2026-12-26): the Live screen cuts when clicked
+
+- Clicking the waveform or an ending on the Live screen cuts what is passing, plays the ending and lets the sound back by itself (before, the waveform did nothing and an ending was only selected). The screen says "Click to cut", or "Nothing is passing".
 
 ### Forsaken 0.1.0 (2026-12-23): a new plugin, the sound of a cancelled spell
 - A free Rite 2.0 (group `cantrips3`): cuts a sound at any moment and gives it one of ten endings made from its own last instant (Fizzle, Choke, Drop, Snap Back, Shatter, Gutter, Smother, Backfire, Dispel, Jam). Up to eight exit points, spread evenly or at the sound's own events, exported in up to eight variations as endings that join the source at the time in their name, or as whole cancelled sounds. Live: Cancel by click, automation or MIDI, on mono to 7.1 tracks: every channel stops at the same sample and ends from its own last moment. An optional synthesised thump or spark, off by default. 22 presets. The audition and the files are stereo; the only latency is the limiter's 1.5 ms.

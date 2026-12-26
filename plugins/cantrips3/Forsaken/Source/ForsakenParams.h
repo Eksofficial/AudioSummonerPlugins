@@ -38,7 +38,7 @@ namespace fsk
 
     enum Ending { eFizzle = 0, eChoke, eDrop, eSnapBack, eShatter, eGutter, eSmother, eBackfire, eDispel, eJam, kNumEndings };
     enum Rearm { raReleased = 0, raNextSound, raEnding, kNumRearm };
-    enum Command { cmdNone = 0, cmdArm = 1, cmdStop = 2, cmdCancel = 3 };
+    enum Command { cmdNone = 0, cmdArm = 1, cmdStop = 2, cmdCancel = 3, cmdTap = 4 };   // Tap: cut, and back by itself after the ending
     enum Event { evAudition = 1 };   // a = where the cut is (0..1 of the sound), b = seconds of run-up before it (below 0: from the start)
 
     inline const char* const kEndingNames[kNumEndings] = { "Fizzle", "Choke", "Drop", "Snap Back", "Shatter", "Gutter", "Smother", "Backfire", "Dispel", "Jam" };

@@ -71,6 +71,7 @@ private:
     int pointAt (juce::Point<float> p) const;
     void drawSound (juce::Graphics& g);
     void drawLive (juce::Graphics& g);
+    bool passing() const;
     void drawEndings (juce::Graphics& g);
     void shed (float x, float y, int n, bool ember);
 
