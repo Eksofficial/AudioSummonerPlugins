@@ -1,0 +1,658 @@
+[
+ {
+  "group": "Drift",
+  "name": "Tidal Breath",
+  "about": "The filter breathes and the tone leans with it, on two slow tides",
+  "values": {
+   "lfo1s_shape": 1,
+   "lfo1s_mode": 0,
+   "lfo1s_voice": 0,
+   "lfo1_rate": 0.12,
+   "lfo2s_shape": 1,
+   "lfo2s_mode": 0,
+   "lfo2s_voice": 0,
+   "lfo2_rate": 0.07,
+   "f1s_on": 1
+  },
+  "rows": [
+   "lfo1>f1_cutoff=-32",
+   "lfo2>l{n}_tone=12 both"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Drift",
+  "name": "Candle Draught",
+  "about": "Small uneven flickers of pitch, tone and level",
+  "values": {
+   "rnd1s_rate": 0.6,
+   "rnd1s_smooth": 100,
+   "rnd1s_steps": 0,
+   "rnd1s_spread": 100,
+   "rnd1s_bias": 0,
+   "rnd1s_seed": 117,
+   "rnd2s_rate": 1.7,
+   "rnd2s_smooth": 80,
+   "rnd2s_steps": 0,
+   "rnd2s_spread": 100,
+   "rnd2s_bias": 0,
+   "rnd2s_seed": 311
+  },
+  "rows": [
+   "rnd1>l{n}_fine=3 both",
+   "rnd1>l{n}_tone=10 both",
+   "rnd2>l{n}_level=-6"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Drift",
+  "name": "Slow Orbit",
+  "about": "The layers circle the listener while their insides turn over",
+  "values": {
+   "lfo1s_shape": 2,
+   "lfo1s_mode": 0,
+   "lfo1s_voice": 0,
+   "lfo1_rate": 0.08,
+   "lfo2s_shape": 1,
+   "lfo2s_mode": 0,
+   "lfo2s_voice": 0,
+   "lfo2_rate": 0.13
+  },
+  "rows": [
+   "lfo1>l{n}s_az=35 both",
+   "lfo2>l{n}_move=14 both"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Drift",
+  "name": "Moon Phases",
+  "about": "An eight bar sweep that rings a little as it closes",
+  "values": {
+   "lfo1s_shape": 1,
+   "lfo1s_mode": 1,
+   "lfo1s_voice": 1,
+   "lfo1s_sync": 10,
+   "lfo1s_feel": 0,
+   "lfo2s_shape": 1,
+   "lfo2s_mode": 0,
+   "lfo2s_voice": 1,
+   "lfo2s_sync": 9,
+   "lfo2s_feel": 0,
+   "f1s_on": 1
+  },
+  "rows": [
+   "lfo1>f1_cutoff=-48",
+   "lfo1>f1_reso=28",
+   "lfo2>l{n}_width=40 both"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Drift",
+  "name": "Moss Growth",
+  "about": "A held note slowly thickens, brightens and spreads",
+  "values": {
+   "env2_a": 6,
+   "env2_d": 1,
+   "env2_s": 100,
+   "env2_r": 2,
+   "env2_curve": -20,
+   "env2_delay": 0,
+   "env2_hold": 0,
+   "env2_vel": 0,
+   "env2s_loop": 0,
+   "env2s_sync": 0
+  },
+  "rows": [
+   "env2>l{n}_tone=35",
+   "env2>l{n}_detune=25",
+   "env2>l{n}_width=30"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Drift",
+  "name": "Living Vines",
+  "about": "The Plant moves four things at its own pace",
+  "values": {
+   "g_plantrate": 1,
+   "g_plantsense": 65,
+   "g_plantsmooth": 55,
+   "g_plantseed": 7,
+   "f1s_on": 1
+  },
+  "rows": [
+   "plant1>l{n}_tone=28",
+   "plant2>f1_cutoff=-28",
+   "plant3>l{n}_pan=30 both",
+   "plant4>l{n}_fine=4 both"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Pulse",
+  "name": "Ritual Steps",
+  "about": "Sixteen steps open and shut the filter",
+  "values": {
+   "seq1s_steps": 16,
+   "seq1s_rate": 2,
+   "seq1s_swing": 50,
+   "seq1s_smooth": 0,
+   "seq1s_voice": 0,
+   "f1s_on": 1
+  },
+  "rows": [
+   "seq1>f1_cutoff=-55",
+   "seq1>f1_reso=18"
+  ],
+  "steps": {
+   "1": [
+    0,
+    0.8,
+    0.8,
+    0.35,
+    0.1,
+    0.8,
+    0.55,
+    0.8,
+    0,
+    0.8,
+    0.8,
+    0.35,
+    0.2,
+    0.55,
+    0,
+    0.8
+   ]
+  }
+ },
+ {
+  "group": "Pulse",
+  "name": "War Gallop",
+  "about": "A galloping chop of the level",
+  "values": {
+   "seq1s_steps": 8,
+   "seq1s_rate": 2,
+   "seq1s_swing": 50,
+   "seq1s_smooth": 8,
+   "seq1s_voice": 0
+  },
+  "rows": [
+   "seq1>l{n}_level=-30"
+  ],
+  "steps": {
+   "1": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "group": "Pulse",
+  "name": "Side to Side",
+  "about": "Jumps left and right on the beat, softened",
+  "values": {
+   "lfo1s_shape": 4,
+   "lfo1s_mode": 0,
+   "lfo1s_voice": 0,
+   "lfo1s_sync": 6,
+   "lfo1s_feel": 0,
+   "lfo1s_smooth": 25
+  },
+  "rows": [
+   "lfo1>l{n}_pan=45 both"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Pulse",
+  "name": "Tremor",
+  "about": "A sixteenth tremble that creeps in after the hit",
+  "values": {
+   "lfo1s_shape": 1,
+   "lfo1s_mode": 1,
+   "lfo1s_voice": 1,
+   "lfo1s_sync": 3,
+   "lfo1s_feel": 0,
+   "lfo1s_rise": 1.2
+  },
+  "rows": [
+   "lfo1>l{n}_level=-18"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Pulse",
+  "name": "Triplet Chant",
+  "about": "Tone and filter nod in triplets",
+  "values": {
+   "lfo1s_shape": 1,
+   "lfo1s_mode": 1,
+   "lfo1s_voice": 0,
+   "lfo1s_sync": 4,
+   "lfo1s_feel": 1,
+   "f1s_on": 1
+  },
+  "rows": [
+   "lfo1>l{n}_tone=22 both",
+   "lfo1>f1_cutoff=-30"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Pulse",
+  "name": "Stone Sequence",
+  "about": "Eight notes of root, minor third, fifth and octave from one held key",
+  "values": {
+   "seq1s_steps": 8,
+   "seq1s_rate": 3,
+   "seq1s_swing": 50,
+   "seq1s_smooth": 0,
+   "seq1s_voice": 0
+  },
+  "rows": [
+   "seq1>l{n}_semi=50"
+  ],
+  "steps": {
+   "1": [
+    0,
+    0,
+    0.5833,
+    0,
+    1,
+    0.5833,
+    0.25,
+    0
+   ]
+  }
+ },
+ {
+  "group": "Pulse",
+  "name": "Dragged Wob",
+  "about": "A dotted eighth filter wobble",
+  "values": {
+   "lfo1s_shape": 2,
+   "lfo1s_mode": 1,
+   "lfo1s_voice": 1,
+   "lfo1s_sync": 4,
+   "lfo1s_feel": 2,
+   "f1s_on": 1
+  },
+  "rows": [
+   "lfo1>f1_cutoff=-58",
+   "lfo1>f1_reso=30"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Touch",
+  "name": "Soft Hand",
+  "about": "Gentle notes are darker and plainer, hard ones open up",
+  "values": {
+   "f1s_on": 1
+  },
+  "rows": [
+   "vel>f1_cutoff=-50 low=100 high=0",
+   "vel>l{n}_tone=28"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Touch",
+  "name": "Wheel of Omens",
+  "about": "The mod wheel brings in vibrato and turns the engine",
+  "values": {
+   "lfo1s_shape": 1,
+   "lfo1s_mode": 1,
+   "lfo1s_voice": 1,
+   "lfo1_rate": 5.4
+  },
+  "rows": [
+   "lfo1>l{n}_fine=14 both via=wheel",
+   "wheel>l{n}_move=35"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Touch",
+  "name": "Press to Wake",
+  "about": "Aftertouch stirs the tone, swells it and shakes it",
+  "values": {
+   "lfo1s_shape": 1,
+   "lfo1s_mode": 1,
+   "lfo1s_voice": 1,
+   "lfo1_rate": 5.8
+  },
+  "rows": [
+   "press>l{n}_tone=40",
+   "press>l{n}_level=10",
+   "lfo1>l{n}_fine=10 both via=press"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Touch",
+  "name": "Across the Hall",
+  "about": "Low keys sit left and dull, high keys right and bright",
+  "values": {},
+  "rows": [
+   "key>l{n}_pan=90 both",
+   "key>l{n}_tone=40 both"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Touch",
+  "name": "Slide and Lean",
+  "about": "MPE slide turns the engine, pressure makes the filter ring",
+  "values": {
+   "f1s_on": 1
+  },
+  "rows": [
+   "slide>l{n}_move=45",
+   "press>f1_reso=40",
+   "press>f1_cutoff=-35"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Touch",
+  "name": "Strike Hard",
+  "about": "The harder the hit, the bigger the burst of tone and drive",
+  "values": {
+   "env2_a": 0.001,
+   "env2_d": 0.5,
+   "env2_s": 0,
+   "env2_r": 0.4,
+   "env2_curve": 50,
+   "env2_delay": 0,
+   "env2_hold": 0,
+   "env2_vel": 0,
+   "env2s_loop": 0,
+   "env2s_sync": 0
+  },
+  "rows": [
+   "env2>l{n}_tone=50 via=vel",
+   "env2>l{n}_drive=30 via=vel"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Shape",
+  "name": "Slow Bloom",
+  "about": "Starts closed and narrow, opens over a second and a half",
+  "values": {
+   "env2_a": 1.5,
+   "env2_d": 3,
+   "env2_s": 75,
+   "env2_r": 1.5,
+   "env2_curve": 20,
+   "env2_delay": 0,
+   "env2_hold": 0,
+   "env2_vel": 0,
+   "env2s_loop": 0,
+   "env2s_sync": 0,
+   "f1s_on": 1
+  },
+  "rows": [
+   "env2>f1_cutoff=-55 low=100 high=0",
+   "env2>l{n}_width=35"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Shape",
+  "name": "Pluck Shut",
+  "about": "Any sound becomes a short pluck of brightness",
+  "values": {
+   "env2_a": 0.001,
+   "env2_d": 0.28,
+   "env2_s": 0,
+   "env2_r": 0.2,
+   "env2_curve": 60,
+   "env2_delay": 0,
+   "env2_hold": 0,
+   "env2_vel": 0,
+   "env2s_loop": 0,
+   "env2s_sync": 0,
+   "f1s_on": 1
+  },
+  "rows": [
+   "env2>f1_cutoff=-62 low=100 high=0",
+   "env2>l{n}_tone=30"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Shape",
+  "name": "Rising Dread",
+  "about": "Eight seconds of opening, detuning and creeping sharp",
+  "values": {
+   "env2_a": 8,
+   "env2_d": 1,
+   "env2_s": 100,
+   "env2_r": 1,
+   "env2_curve": -40,
+   "env2_delay": 0,
+   "env2_hold": 0,
+   "env2_vel": 0,
+   "env2s_loop": 0,
+   "env2s_sync": 0,
+   "f1s_on": 1
+  },
+  "rows": [
+   "env2>f1_cutoff=-48 low=100 high=0",
+   "env2>l{n}_fine=30",
+   "env2>l{n}_detune=35"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Shape",
+  "name": "Falling Star",
+  "about": "Drops an octave into the note",
+  "values": {
+   "env2_a": 0.001,
+   "env2_d": 0.9,
+   "env2_s": 0,
+   "env2_r": 0.3,
+   "env2_curve": 45,
+   "env2_delay": 0,
+   "env2_hold": 0,
+   "env2_vel": 0,
+   "env2s_loop": 0,
+   "env2s_sync": 0
+  },
+  "rows": [
+   "env2>l{n}_semi=50",
+   "env2>l{n}_tone=30"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Shape",
+  "name": "Swell and Sigh",
+  "about": "Rises, turns away as it settles, sighs out on release",
+  "values": {
+   "env2_a": 1.2,
+   "env2_d": 2.5,
+   "env2_s": 35,
+   "env2_r": 2,
+   "env2_curve": 30,
+   "env2_delay": 0,
+   "env2_hold": 0,
+   "env2_vel": 0,
+   "env2s_loop": 0,
+   "env2s_sync": 0,
+   "env3_a": 1.6,
+   "env3_d": 3,
+   "env3_s": 0,
+   "env3_r": 1.5,
+   "env3_curve": -30,
+   "env3_delay": 0,
+   "env3_hold": 0,
+   "env3_vel": 0,
+   "env3s_loop": 0,
+   "env3s_sync": 0
+  },
+  "rows": [
+   "env2>l{n}_tone=35",
+   "env2>l{n}s_az=25",
+   "env3>l{n}_level=-10"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Shape",
+  "name": "Second Strike",
+  "about": "A second hit of tone a third of a second after the first",
+  "values": {
+   "env2_a": 0.004,
+   "env2_d": 0.35,
+   "env2_s": 0,
+   "env2_r": 0.4,
+   "env2_curve": 40,
+   "env2_delay": 0.35,
+   "env2_hold": 0,
+   "env2_vel": 0,
+   "env2s_loop": 0,
+   "env2s_sync": 0
+  },
+  "rows": [
+   "env2>l{n}_tone=50",
+   "env2>l{n}_level=12"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Shape",
+  "name": "Circling Summons",
+  "about": "An envelope that goes round again, one turn a beat",
+  "values": {
+   "env2_a": 0.5,
+   "env2_d": 0.5,
+   "env2_s": 0,
+   "env2_r": 0.4,
+   "env2_curve": 10,
+   "env2_delay": 0,
+   "env2_hold": 0,
+   "env2_vel": 0,
+   "env2s_loop": 1,
+   "env2s_sync": 1,
+   "f1s_on": 1
+  },
+  "rows": [
+   "env2>l{n}_tone=38",
+   "env2>f1_cutoff=-30"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Chaos",
+  "name": "Restless Spirits",
+  "about": "The tone jumps eight times a second while the place wanders",
+  "values": {
+   "rnd1s_rate": 8,
+   "rnd1s_smooth": 10,
+   "rnd1s_steps": 1,
+   "rnd1s_spread": 100,
+   "rnd1s_bias": 0,
+   "rnd1s_seed": 117,
+   "rnd2s_rate": 1.3,
+   "rnd2s_smooth": 100,
+   "rnd2s_steps": 0,
+   "rnd2s_spread": 100,
+   "rnd2s_bias": 0,
+   "rnd2s_seed": 52
+  },
+  "rows": [
+   "rnd1>l{n}_tone=35 both",
+   "rnd2>l{n}_pan=45 both"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Chaos",
+  "name": "Broken Lantern",
+  "about": "Sudden dropouts and sour little bends, in time",
+  "values": {
+   "rnd1s_rate": 4,
+   "rnd1s_smooth": 0,
+   "rnd1s_steps": 1,
+   "rnd1s_spread": 100,
+   "rnd1s_bias": -60,
+   "rnd1s_seed": 9,
+   "rnd1s_sync": 3,
+   "rnd2s_rate": 4,
+   "rnd2s_smooth": 40,
+   "rnd2s_steps": 1,
+   "rnd2s_spread": 100,
+   "rnd2s_bias": 0,
+   "rnd2s_seed": 640,
+   "rnd2s_sync": 4
+  },
+  "rows": [
+   "rnd1>l{n}_level=-28",
+   "rnd2>l{n}_fine=8 both"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Chaos",
+  "name": "Poltergeist",
+  "about": "Something throws the sound about at a changing speed",
+  "values": {
+   "rnd1s_rate": 2.3,
+   "rnd1s_smooth": 30,
+   "rnd1s_steps": 1,
+   "rnd1s_spread": 100,
+   "rnd1s_bias": 0,
+   "rnd1s_seed": 77,
+   "lfo1s_shape": 2,
+   "lfo1s_mode": 0,
+   "lfo1s_voice": 1,
+   "lfo1_rate": 3.5
+  },
+  "rows": [
+   "rnd1>lfo1_rate=30 both",
+   "lfo1>l{n}_pan=55 both",
+   "lfo1>l{n}_level=-12"
+  ],
+  "steps": {}
+ },
+ {
+  "group": "Chaos",
+  "name": "Swarm",
+  "about": "Two vibratos that never agree, with a wandering angle",
+  "values": {
+   "lfo1s_shape": 1,
+   "lfo1s_mode": 0,
+   "lfo1s_voice": 1,
+   "lfo1_rate": 5.3,
+   "lfo2s_shape": 2,
+   "lfo2s_mode": 0,
+   "lfo2s_voice": 1,
+   "lfo2_rate": 6.9,
+   "rnd1s_rate": 3,
+   "rnd1s_smooth": 100,
+   "rnd1s_steps": 0,
+   "rnd1s_spread": 100,
+   "rnd1s_bias": 0,
+   "rnd1s_seed": 404
+  },
+  "rows": [
+   "lfo1>l{n}_fine=5 both",
+   "lfo2>l{n}_move=10 both",
+   "rnd1>l{n}s_az=25 both"
+  ],
+  "steps": {}
+ }
+]
