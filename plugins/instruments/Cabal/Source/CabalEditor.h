@@ -46,10 +46,14 @@ namespace cnc::ui
     struct BigToy : Ctl      // a toy, large: drag it and the two dials it names move, its hint under it. layer >= 0: an engine's; fx >= 0: an effect's
     {
         BigToy (Host&, int layer, int fx = -1);
-        int l, fx; LiveToy toy; int cx = -1, cy = -1; P2 lastAt;
+        int l, fx; LiveToy toy; int cx = -1, cy = -1; P2 lastAt; bool corner = false;      // corner: the picture takes the whole height, the hint stands bottom left
+        Str words() const;
         R box() const; toys::Grab grabbed() const; void tick() override; void paint (G&) override; void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent&) override;
     };
+    // the modulators as cells to drag from (CabalLook.cpp): the strip at the foot of a page, and on MAIN
+    std::unique_ptr<Display> sourceCell (Host&, int source); std::vector<int> stripSources();
     void openKeys (Host&);
+    void openBrowser (Host&); void openHelp (Host&);      // the preset browser from the header (PageGrimoire.cpp), and "?"
     void closeSheet (Host&);
     // presets of one source (fx -1: the layer's) or of one effect (CabalModules.h)
     void moduleMenu (Host&, juce::Component& at, int layer, int fx);
@@ -67,7 +71,7 @@ namespace cnc::ui
         ~Window() override;
         void paint (G&) override; void paintOverChildren (G&) override;
         void go (int page); void tick(); void step (bool back);
-        static int heightFor (const CabalProcessor&); void place(); void setTall (bool); void menu(); void help(); void transport(); void listen();
+        static int heightFor (const CabalProcessor&); void place(); void setTall (bool); void menu(); void help(); void transport(); void listen(); void playChange();
         Button* lightKey = nullptr; Button* darkKey = nullptr; double fired = 0, stale = 0; ClipPtr heard; float lufs = -120, sub = -90;
         void mouseUp (const juce::MouseEvent&) override; bool keyPressed (const juce::KeyPress&) override;
         bool isInterestedInFileDrag (const juce::StringArray&) override; void filesDropped (const juce::StringArray&, int x, int y) override;

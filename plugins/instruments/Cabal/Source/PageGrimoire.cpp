@@ -1,5 +1,6 @@
 // Cabal: GRIMOIRE, the presets. Names, the user's own files and what is loaded now; and one sound into many: Similar, Cross, Randomise, Variations (the work is CabalRender.h's Shop).
 #include "CabalEditor.h"
+#include "CabalPrefs.h"
 
 namespace cnc::ui
 {
@@ -19,7 +20,7 @@ namespace cnc::ui
             const auto l = listed (h); const float W = (float) getWidth(); if (l.empty()) { text (g, kindShown > 0 ? Str ("No presets here yet") : find.isNotEmpty() ? "Nothing is called \"" + find + "\"" : Str ("You have not saved a preset yet"), getLocalBounds().toFloat().withHeight (120), plex (12.5f), col (T().muted), Just::centred); return; }
             const int n = (int) ((float) getHeight() / kH); top = juce::jlimit (0, juce::jmax (0, (int) l.size() - n), top); for (int i = 0; i < n && top + i < (int) l.size(); ++i) { const int q = l[(size_t) (top + i)]; const R r (0, kH * (float) i, W, kH - 4); const bool on = q == h.p.getPresetIndex(); g.setColour (col (&T() == &kLight ? T().tabClosed : T().inset, on ? 1.0f : 0.75f)); g.fillRect (r); if (on) { g.setColour (tinted (kPageTint[5]).withAlpha (0.16f)); g.fillRect (r); g.setColour (tinted (kPageTint[5])); g.drawRect (r, 1.2f); } const Str about = h.p.presetDescription (q); const R z = r.reduced (14, 0); text (g, h.p.listName (q), about.isEmpty() ? z : z.withHeight (23).translated (0, 3), plex (13.5f, 1), col (T().text)); if (about.isNotEmpty()) { const auto f = plex (11.5f); auto l2 = wrapped (about, f, z.getWidth() - 14); text (g, l2.size() > 1 ? l2[0] + " ..." : about, R (z.getX(), r.getY() + 22, z.getWidth(), 15), f, col (on ? T().text2 : T().muted)); } text (g, h.p.isUserPreset (q) ? "yours" : "factory", about.isEmpty() ? z : z.withHeight (23).translated (0, 3), plex (11.5f), col (T().muted), Just::centredRight); }
         }
-        void mouseUp (const juce::MouseEvent& e) override { const auto l = listed (h); const int i = top + (int) (e.position.y / kH); if (i >= 0 && i < (int) l.size()) { h.p.applyPreset (l[(size_t) i]); h.status = h.p.listName (l[(size_t) i]) + " is loaded."; h.remake(); } } void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { top = juce::jmax (0, top + (w.deltaY > 0 ? -1 : 1)); repaint(); }
+        void mouseUp (const juce::MouseEvent& e) override { const auto l = listed (h); const int i = top + (int) (e.position.y / kH); if (i >= 0 && i < (int) l.size()) { h.p.applyPreset (l[(size_t) i]); h.audition(); h.status = h.p.listName (l[(size_t) i]) + " is loaded."; h.remake(); } } void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { top = juce::jmax (0, top + (w.deltaY > 0 ? -1 : 1)); repaint(); }
     };
     //========================================================================== variation sets
     static Str secs (double s) { return Str (s, s < 10 ? 2 : 1) + " s"; }
@@ -78,7 +79,7 @@ namespace cnc::ui
         std::vector<Shop::Like> shown() const { std::vector<Shop::Like> o; const int now = h.p.getPresetIndex(); for (const auto& l : h.p.shop().like) if (l.preset < h.p.numPresets() && (l.preset != now || h.p.presetIsEdited())) o.push_back (l); return o; }
         void paint (G& g) override { const auto l = shown(); const int rows = getHeight() / (int) kH; top = juce::jlimit (0, juce::jmax (0, (int) l.size() - rows), top); if (l.empty()) { text (g, h.p.shop().likeDone < 1 ? "Listening to the presets." : "There is no other preset yet.", getLocalBounds().toFloat().withHeight (90), plex (12.5f), col (T().muted), Just::centred); return; } for (int i = 0; i < rows && top + i < (int) l.size(); ++i) { const auto& q = l[(size_t) (top + i)]; const R r (0, kH * (float) i, (float) getWidth(), kH - 3); if (i == over) { g.setColour (tinted (kPageTint[5]).withAlpha (0.16f)); g.fillRect (r); } text (g, h.p.listName (q.preset), r.withTrimmedLeft (8).withWidth (190), plex (13, 1), col (T().text)); squares (g, 210, r.getCentreY() - 4, q.layer); text (g, Str (juce::roundToInt (100 * q.alike)) + " %", r.withTrimmedRight (6).withTrimmedBottom (8), plex (12, 1), col (T().value), Just::centredRight); g.setColour (col (T().line2)); g.fillRect (R (330, r.getBottom() - 8, 52, 2.4f)); g.setColour (tinted (kPageTint[5])); g.fillRect (R (330, r.getBottom() - 8, 52 * q.alike, 2.4f)); g.setColour (col (T().line, 0.6f)); g.fillRect (R (0, r.getBottom() + 1, r.getWidth(), 0.8f)); } }
         void mouseMove (const juce::MouseEvent& e) override { const int i = (int) (e.position.y / kH); if (i != over) { over = i; repaint(); } } void mouseExit (const juce::MouseEvent& e) override { over = -1; Ctl::mouseExit (e); } void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { top = juce::jmax (0, top + (w.deltaY > 0 ? -1 : 1)); repaint(); }
-        void mouseUp (const juce::MouseEvent& e) override { const auto l = shown(); const int i = top + (int) (e.position.y / kH); if (i < (int) l.size()) { h.p.applyPreset (l[(size_t) i].preset); h.status = h.p.presetName (l[(size_t) i].preset) + " is loaded."; h.remake(); } }
+        void mouseUp (const juce::MouseEvent& e) override { const auto l = shown(); const int i = top + (int) (e.position.y / kH); if (i < (int) l.size()) { h.p.applyPreset (l[(size_t) i].preset); h.audition(); h.status = h.p.presetName (l[(size_t) i].preset) + " is loaded."; h.remake(); } }
     };
     static void crossTab (Panel& q)
     {
@@ -89,7 +90,7 @@ namespace cnc::ui
         for (int i = 0; i < vary::kParts; ++i) { const float y = 176 + 29.0f * (float) i; q.note (R (12, y, 94, 22), vary::kPartName[i], col (T().text), 12.5f, Just::centredLeft, 1); q.seg (R (108, y, 288, 22), { "From A", "Mix", "From B" }, [w, i] { return w->pick[(size_t) i]; }, [w, i] (int v) { w->pick[(size_t) i] = v; }); }
         auto& d = q.display (R (8, 358, 388, 148), [w, &h] (G& g, R r) { auto row = [&] (float y, const char* s, auto&& used, bool nums) { text (g, s, R (r.getX() + 10, y, 40, 26), plex (12, 1), col (kDark.text2)); for (int l = 0; l < kLayers; ++l) { const R b (r.getX() + 50 + 41.5f * (float) l, y + 2, 39, 22); const int e = used (l); if (e >= kEngines) { g.setColour (col (kDark.line)); g.drawRect (b, 1); continue; } g.setColour (slotCol (l, nums ? 1.0f : 0.75f)); g.fillPath (tile (b, 3)); float px = 11; while (px > 8.5f && wide (names::engine[e], plex (px, 1)) > b.getWidth() - 3) px -= 0.25f; text (g, names::engine[e], b, plex (px, 1), inkOn (slotCol (l)), Just::centred); } }; row (r.getY() + 8, "A", [&h] (int l) { return h.engineOf (l); }, false); row (r.getY() + 38, "B", [w] (int l) { return w->haveB ? w->B.engine (l) : (int) eEmpty; }, false); const auto& c = w->child[(size_t) w->childNow]; row (r.getY() + 68, "New", [&c] (int l) { return c.state == 2 ? c.sound.engine (l) : (int) eEmpty; }, true); const R z (r.getX() + 10, r.getY() + 102, r.getWidth() - 20, 38); if (c.state == 2) drawClip (g, z, c.pic, col (kDark.trace), w->isPlaying (c.clip.get()) ? w->playAt() : -1); else text (g, w->crossing ? "Making four" : w->partner < 0 ? "Choose the other sound above" : w->wrongWay ? "This preset could not be read" : ! w->haveB ? "Reading its sounds" : c.state == 3 ? "Nothing to hear came out of this one" : "", z, plex (12), col (kDark.muted), Just::centred); }); d.grid = false; d.liveWhen = [w] { return w->crossing || w->playAt() > 0 || (w->partner >= 0 && ! w->haveB); }; d.mouse = [w] (const juce::MouseEvent&, int k) { if (k == 2) { const auto& c = w->child[(size_t) w->childNow]; if (c.clip) w->play (c.clip); } }; d.tip = "Click to hear the new sound.";
         q.note (R (12, 516, 30, 24), "Try", m, 11.5f); q.seg (R (42, 516, 160, 24), { "1", "2", "3", "4" }, [w] { return w->childNow; }, [w] (int i) { w->childNow = i; if (const auto& c = w->child[(size_t) i]; c.clip) w->play (c.clip); }).tip = "Four children. A click plays one."; auto& mk = q.button (R (210, 516, 186, 24), "Make four more", [w] { w->makeCross(); }); mk.enabled = [w] { return w->haveB && ! w->crossing; };
-        auto& ld = q.button (R (8, 550, 388, 30), "", [w, &h] { w->useChild(); h.remake(); }); ld.enabled = [w] { return w->child[(size_t) w->childNow].state == 2; }; ld.on = ld.enabled; ld.icon = [w] (G& g, R r, Col k) { text (g, "Load number " + Str (w->childNow + 1), r, plex (13, 2), k, Just::centred); }; q.note (R (12, 588, 380, 20), "Output level and tuning stay those of A.", m, 11.5f);
+        auto& ld = q.button (R (8, 550, 388, 30), "", [w, &h] { w->useChild(); h.audition(); h.remake(); }); ld.enabled = [w] { return w->child[(size_t) w->childNow].state == 2; }; ld.on = ld.enabled; ld.icon = [w] (G& g, R r, Col k) { text (g, "Load number " + Str (w->childNow + 1), r, plex (13, 2), k, Just::centred); }; q.note (R (12, 588, 380, 20), "Output level and tuning stay those of A.", m, 11.5f);
     }
     static void randomise (Panel& q)
     {
@@ -105,6 +106,76 @@ namespace cnc::ui
         auto& go = q.button (R (8, 508, 294, 34), "", [w] { w->roll(); }); go.on = [w] { return ! w->rolling; }; go.icon = [w] (G& g, R r, Col k) { text (g, w->rolling ? "Listening for a good one" : w->rolls.empty() ? "Roll" : "Roll again", r, plex (13.5f, 2), k, Just::centred); }; go.tip = "Every roll is played quietly first: silence and loud surprises are thrown away."; auto& un = q.button (R (310, 508, 86, 34), "Undo", [&h] { h.p.undo(); h.remake(); }); un.enabled = [&h] { return h.p.canUndo(); };
         q.note (R (12, 552, 384, 18), "Never touches output level, tuning or MIDI.", m, 11.5f); if (single > 0) { q.note (R (12, 578, 240, 22), Str (single) + (single == 1 ? " control is locked by hand" : " controls are locked by hand"), m, 11.5f); q.button (R (310, 578, 86, 22), "Free them", [&h] { h.edit ([] (State& x) { x.lockControl.fill (0); }); h.remake(); }); } else q.note (R (12, 572, 384, 18), "Right-click any control to lock just that one.", m, 11.5f);
     }
+    //========================================================================== the browser the header's preset field opens: search, favourites, a click to hear
+    static Str sought; static int shelf = 0, sheetTop = 0;                                   // shelf: 0 all, 1 favourites, 2 yours, then the types
+    static Str favouriteKey (Host& h, int i) { return (h.p.isUserPreset (i) ? "user:" : "") + h.p.listName (i); }
+    static bool onShelf (Host& h, int i, int s) { return s == 0 || (s == 1 ? prefs::isFavourite (favouriteKey (h, i)) : s == 2 ? h.p.isUserPreset (i) : h.p.presetType (i) == s - 3); }
+    static std::vector<int> found (Host& h)
+    {
+        std::vector<int> o; for (int i = 0; i < h.p.numPresets(); ++i) if (onShelf (h, i, shelf) && (sought.isEmpty() || (h.p.listName (i) + " " + h.p.presetTags (i) + " " + h.p.presetAuthor (i)).containsIgnoreCase (sought))) o.push_back (i); return o;
+    }
+    static void take (Host& h, int i) { h.p.applyPreset (i); h.status = h.p.listName (i) + " is loaded."; h.audition(); h.remake(); }
+    struct Shelf : Ctl      // two columns of names, each with its star
+    {
+        static constexpr float kRow = 26; static constexpr int kCols = 2;
+        explicit Shelf (Host& x) : Ctl (x) { setWantsKeyboardFocus (true); setTitle ("Presets"); tip = "Click to load and hear it, double-click to load it and close. The star keeps it with your favourites."; }
+        int over = -1; int seen = -2; size_t many = 0;
+        int rows() const { return juce::jmax (1, (int) ((float) getHeight() / kRow)); }
+        void tick() override { const auto l = found (h); const int now = h.p.getPresetIndex(); if (now != seen || l.size() != many) { seen = now; many = l.size(); repaint(); } }
+        int at (P2 p, const std::vector<int>& l) const { const int c = juce::jlimit (0, kCols - 1, (int) (p.x / ((float) getWidth() / kCols))), r = (int) (p.y / kRow); const int k = (sheetTop + r) * kCols + c; return r < rows() && k < (int) l.size() ? k : -1; }
+        R cell (int k) const { const float w = (float) getWidth() / kCols; return { w * (float) (k % kCols), kRow * (float) (k / kCols - sheetTop), w - 4, kRow - 2 }; }
+        void paint (G& g) override
+        {
+            const auto l = found (h); const int lines = ((int) l.size() + kCols - 1) / kCols; sheetTop = juce::jlimit (0, juce::jmax (0, lines - rows()), sheetTop);
+            if (l.empty()) { text (g, shelf == 1 && sought.isEmpty() ? "No favourites yet. Click the star beside a name." : sought.isNotEmpty() ? "Nothing is called \"" + sought + "\" here." : Str ("No presets here yet."), getLocalBounds().toFloat().withHeight (60), plex (12.5f), col (T().muted), Just::centred); return; }
+            for (int k = sheetTop * kCols; k < (int) l.size() && k < (sheetTop + rows()) * kCols; ++k)
+            {
+                const int i = l[(size_t) k]; const R r = cell (k); const bool now = i == h.p.getPresetIndex(), fav = prefs::isFavourite (favouriteKey (h, i));
+                if (now) flatOn (g, r, col (T().accent), k == over); else if (k == over) flatKey (g, r, true);
+                juce::Path star; star.addStar ({ r.getX() + 13, r.getCentreY() }, 5, 3.4f, 7.6f); if (fav) { g.setColour (col (T().value)); g.fillPath (star); } else { g.setColour (col (T().muted, k == over ? 0.9f : 0.35f)); g.strokePath (star, juce::PathStrokeType (1.0f)); }
+                const int type = h.p.presetType (i); const Str kind = h.p.isUserPreset (i) ? Str ("Yours") : type >= 0 && type < juce::numElementsInArray (kKind) ? Str (kKind[type]) : Str(); const float kw = kind.isEmpty() ? 0.0f : wide (kind, plex (10.5f)) + 8;
+                const Str n = h.p.listName (i); const float room = r.getWidth() - 30 - kw; text (g, n, R (r.getX() + 26, r.getY(), room, r.getHeight()), named (n, room, 14.0f), col (T().text)); text (g, kind, R (r.getRight() - kw - 2, r.getY(), kw, r.getHeight()), plex (10.5f), col (T().muted), Just::centredRight);
+            }
+            if (lines > rows()) { const float all = (float) lines, hh = (float) getHeight(); g.setColour (col (T().line2, 0.8f)); g.fillRoundedRectangle (R ((float) getWidth() - 3, hh * (float) sheetTop / all, 2.5f, hh * (float) rows() / all), 1.2f); }
+        }
+        void mouseMove (const juce::MouseEvent& e) override { const int k = at (e.position, found (h)); if (k != over) { over = k; repaint(); } }
+        void mouseExit (const juce::MouseEvent& e) override { over = -1; Ctl::mouseExit (e); }
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { sheetTop -= w.deltaY > 0 ? 2 : -2; repaint(); }
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu() || ! getLocalBounds().contains (e.getPosition()) || e.getNumberOfClicks() > 1) return; const auto l = found (h); const int k = at (e.position, l); if (k < 0) return; const int i = l[(size_t) k];
+            if (e.position.x - cell (k).getX() < 25) { prefs::toggleFavourite (favouriteKey (h, i)); h.remake(); repaint(); return; }
+            grabKeyboardFocus(); take (h, i); repaint();
+        }
+        void mouseDoubleClick (const juce::MouseEvent& e) override { const auto l = found (h); const int k = at (e.position, l); if (k >= 0 && e.position.x - cell (k).getX() >= 25) closeSheet (h); }
+        bool keyPressed (const juce::KeyPress& k) override
+        {
+            using K = juce::KeyPress; if (k.isKeyCode (K::returnKey)) { closeSheet (h); return true; }
+            const int d = k.isKeyCode (K::rightKey) ? 1 : k.isKeyCode (K::leftKey) ? -1 : k.isKeyCode (K::downKey) ? kCols : k.isKeyCode (K::upKey) ? -kCols : 0; const auto l = found (h); if (d == 0 || l.empty()) return false;
+            const auto was = std::find (l.begin(), l.end(), h.p.getPresetIndex()); const int n = was == l.end() ? 0 : juce::jlimit (0, (int) l.size() - 1, (int) (was - l.begin()) + d);
+            sheetTop = juce::jlimit (n / kCols - rows() + 1, n / kCols, sheetTop); take (h, l[(size_t) n]); repaint(); return true;
+        }
+    };
+    void openBrowser (Host& h)
+    {
+        sheet (h, R (227, 50, 760, 608), { { "Presets", col (T().accent) } }, [] (Panel& q, int)
+        {
+            Host& H = q.h; sheetHead (q, "Presets", "Click one to hear it. The star keeps it with your favourites.");
+            auto& e = q.add<Entry> (R (12, 40, 736, 28), "Search by name, tag or maker", 13.0f); e.e.setText (sought, false);
+            auto& list = q.add<Shelf> (R (174, 78, 576, 520));
+            juce::Component::SafePointer<Shelf> s (&list); auto* hp = &H;
+            e.e.onTextChange = [s, ed = &e.e] { sought = ed->getText(); sheetTop = 0; if (s) s->repaint(); };
+            e.e.onReturnKey = [s, hp] { const auto l = found (*hp); if (! l.empty()) take (*hp, l.front()); };
+            e.e.onEscapeKey = [hp] { closeSheet (*hp); };
+            const int types = juce::numElementsInArray (kKind);
+            for (int i = 0; i < 3 + types; ++i)
+            {
+                int n = 0; for (int k = 0; k < H.p.numPresets(); ++k) n += onShelf (H, k, i); const Str name = i == 0 ? "All" : i == 1 ? "Favourites" : i == 2 ? "Yours" : kKind[i - 3];
+                auto& b = q.button (R (12, 78 + 30.6f * (float) i, 154, 28), name, [hp, i] { shelf = i; sheetTop = 0; hp->remake(); }); b.on = [i] { return shelf == i; }; b.px = 12; b.icon = [name, n] (G& g, R r, Col ink) { text (g, name, r.reduced (8, 0), plex (12, 1), ink); text (g, Str (n), r.reduced (8, 0), mono (10.5f), col (T().muted), Just::centredRight); };
+            }
+        }, 0);
+    }
+
     std::unique_ptr<Page> makeGrimoire (Host& h)
     {
         auto u = std::make_unique<Page> (h); auto& p = *u; const Col a = tinted (kPageTint[5]);

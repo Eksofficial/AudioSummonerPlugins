@@ -112,7 +112,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.4.0 |
+| | | Cabal | 1.5.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -197,6 +197,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - What is struck is chosen from pictures in groups. The source's dials take the names and units they have on it (an FM's Ratio, a noise's Cutoff in Hz).
 - A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
 - The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
+
+### Cabal 1.5.0 (2026-12-26): fewer clicks on MAIN
+- MAIN's middle panel shows the chosen layer's toy, large and draggable, with its dials under it. Click an effect to open it in the same place (its picture switches it).
+- The modulators lie along MAIN, to drag onto any dial.
+- A new preset, engine or roll is played at once; **Hear changes** switches that off.
+- One preset browser from the header: search, types, favourites, click to hear. The header star keeps a favourite.
+- Calmer: only the chosen layer is drawn in colour, and "off" and "0 %" show only under the mouse.
+- Fixed: the toy hint names the dials of the model in the layer; dragging a toy shows both values; "?" opens a page to read; dragging another layer's shape on the screen no longer lets go.
 
 ### Cabal 1.4.0 (2026-12-26): a swell from the hit, clean bands, flat buttons
 - New: **Swell** on MAIN. The sound's own hit, reverbed and turned round, rises into it over 0.5 to 3 seconds; everything else comes later by that length.

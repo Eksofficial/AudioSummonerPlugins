@@ -234,6 +234,12 @@ Not built any more: `retired/CabalFX/plugin.cmake` built the same source with `C
 - Known limits: the swell is a recording, so it keeps its pitch on every key and does not follow later edits (make it again); it plays into the front pair in surround; a Roll leaves the layers' delays alone while there is a swell.
 - **Clean below / above** (every effect but EQ, `fx::BandSplit`): a fourth-order split; what is below or above goes round the effect. Off by default (20 Hz, 20 kHz), and then the sound is bit for bit as before. With "below 200 Hz" a 50 Hz sine reaches the effect 48 dB down (synthetic test).
 
+## MAIN since 1.5.0
+- The middle panel is the chosen layer or, after a click on an effect, that effect (`Host::focusFx`; `Host::look` goes back to the layer). It is rebuilt by itself (`Main::buildFocus`), so a drag on the screen above survives a change of layer.
+- The effect panel shows the dials in the table in `PageMain.cpp` (`six`); CRYPT has the rest.
+- `Host::audition()` marks a change the player made; `Window::playChange` plays it once imports are done. The switch and the favourites are files in the application data folder (`CabalPrefs.h`), shared by every instance.
+- The browser is `openBrowser` in `PageGrimoire.cpp`.
+
 ## Behaviour to know
 - A written WAV of a flown sound has a cue point labelled "Hit" at the flight's nearest moment. Gesture renders last as long as the flight (or the gesture, if longer). "Flight" is a lockable part.
 - Matrix rows can move Random rate, spread, smooth and Steps rate, swing, smooth, depth, one tick late; `routable (c)` says which controls a row may target.

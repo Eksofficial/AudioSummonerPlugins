@@ -61,7 +61,7 @@ namespace cnc::ui
         {
             const bool below = label == "Clean below", in = below ? own() > 20.5f : own() < 19999.0f; const R r = getLocalBounds().toFloat().reduced (0.5f);
             g.setColour (col (kDark.tabClosed).withAlpha (0.9f)); g.fillRoundedRectangle (r, 5); g.setColour (in ? colour : col (kDark.line2)); g.drawRoundedRectangle (r, 5, 1);
-            text (g, label, r.reduced (7, 0), plex (11.3f, 1), col (kDark.muted), Just::centredLeft); text (g, in ? shown() : Str ("off"), r.reduced (7, 0), mono (11.3f), in ? col (kDark.value) : col (kDark.muted), Just::centredRight);
+            text (g, label, r.reduced (7, 0), plex (11.3f, 1), col (kDark.muted), Just::centredLeft); if (in || hot) text (g, in ? shown() : Str ("off"), r.reduced (7, 0), mono (11.3f), in ? col (kDark.value) : col (kDark.muted), Just::centredRight);
             ring (g, r, 5);
         }
         R valueArea() const override { return getLocalBounds().toFloat(); }

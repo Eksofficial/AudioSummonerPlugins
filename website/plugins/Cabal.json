@@ -39,7 +39,7 @@
    "steps": [
     "Copy **Cabal.vst3** into C:\\Program Files\\Common Files\\VST3 (macOS: /Library/Audio/Plug-Ins/VST3).",
     "Rescan plugins in your DAW and put Cabal on an instrument track.",
-    "Open the preset field at the top and choose a sound, or step through them with its arrows. GRIMOIRE shows them by type and lets you search.",
+    "Click the preset name at the top to open the browser: search, choose a type, click a sound to hear it, and click its star to keep it with your favourites. The arrows step through the presets. GRIMOIRE holds saving and the tools that make new sounds from old ones.",
     "Play some keys, or click **Keys** at the top. The **Play** button at the top plays the preset's gesture.",
     "Turn the eight **macros** (in the strip at the foot of the window). A preset can give them its own names, and each does what that sound needs. When a preset has no names of its own they are Light, Swell, Air, Closeness, Age, Grit, Drift and Depths.",
     "**To build your own**, choose the preset **Plain**: one layer is filled with the Idol engine and the others are empty.",
@@ -54,7 +54,7 @@
    "title": "MAIN: the whole sound on one screen",
    "paras": [
     "The dark screen shows the eight layers over time, with the sound of **everything** behind them. Drag a shape to move when it starts, or its right end to change how long it lasts. **HIT** is the moment to line up with a picture: drag its flag to move it and what follows. Show the grid in seconds or in frames at 30 or 60 a second.",
-    "Under the screen, a tile per layer has its animated toy, its role, level, mute and solo. Click a tile and its main dials, engine presets and modulators stand below. **Epic** and **Bass** are the two big dials; their sliders set scale, tail, width, sub drop, grit, length, clip, punch and tune.",
+    "Under the screen, a tile per layer has its toy, its role, level, mute and solo. Only the chosen layer is drawn in colour. Click a tile and that layer stands in the middle: its toy, large, with its six dials, Level and Delay underneath. Drag the toy to move the two dials it names. The model, **Roll** and the engine's presets are beside it. **Epic** and **Bass** are the two big dials; their sliders set scale, tail, width, sub drop, grit, length, clip, punch and tune.", "Click an effect's name and it takes the same place, with its toy, its type and its main dials; click its picture to switch it on or off. The row of **modulators** lies under them: drag one onto any dial. A value that does nothing (off, 0 %) is written only under the mouse.", "**Hear changes**, beside the page tabs, plays the sound as soon as you load a preset, change an engine or press Roll. Switch it off if you would rather press Play.",
     "**Compose** makes a new sound from what it does (slam, break, whoosh and more), what it is made of and how big it is. **Again** gives another of the same kind.",
     "**Swell** makes a rise out of the sound's own hit, 0.5 to 3 seconds long: the hit is reverbed and turned round, and everything else comes later by the same length. It keeps its pitch on every key, so make it again after changing the sound. **Remove the swell**, or Undo, takes it out.",
     "**Takes** are eight variations of the whole event. The star keeps one, the arrow rolls it again, and you can drag it out. **Deliver** names the files, writes them as WAV, AIFF or FLAC in mono, stereo or 7.1, and can write a Wwise import list, an FMOD list and a hit marker.",

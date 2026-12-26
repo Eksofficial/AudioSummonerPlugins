@@ -62,7 +62,9 @@ namespace cnc::ui
     {
         explicit Host (CabalProcessor& q) : p (q) {}
         CabalProcessor& p; View v; bool sounding = false; float light = 1;
-        int layer = 0, tie = 0, row = 0, page = 0; Str status; bool rebuild = false; juce::Component* root = nullptr; std::function<void (int)> goTo;
+        int layer = 0, tie = 0, row = 0, page = 0; int focusFx = -1; Str status;
+        // a change the player made: the sound is played once the engine has it (Window::tick), unless "Hear changes" is off. focusFx: the effect MAIN shows in place of the layer
+        double auditionAt = 0; void audition() { auditionAt = nowMs(); } bool rebuild = false; juce::Component* root = nullptr; std::function<void (int)> goTo;
         int dragSrc = 0; P2 dragAt; int lastSrc = mLfo1;                                    // a modulator on its way to a control
         juce::Component::SafePointer<juce::Component> dragFrom, dragOver; int dragDest = -1, dragHeld = 0; bool dragMinus = false; int touched = -1;   // touched: the control used last
         void dragSource (juce::Component&, const juce::MouseEvent&, int source); bool dropSource (juce::Component&, const juce::MouseEvent&);   // drop: true when a drag was under way
@@ -93,7 +95,7 @@ namespace cnc::ui
             return layerP (l, lMute);
         }
         float level (int l) const { return isInput (l) ? v.inputLevel : v.layerLevel[(size_t) l]; }
-        void look (int l, int t) { if (l != layer || t == tie) onInput = false; layer = l; tie = t; p.engine().show (l, t); remake(); }
+        void look (int l, int t) { focusFx = -1; if (l != layer || t == tie) onInput = false; layer = l; tie = t; p.engine().show (l, t); remake(); }
         int engineOf (int l) const { return isInput (l) ? 0 : geti (layerS (l, sEngine)); }
         int mode (int l) const { const int e = engineOf (l); return e == eStrings || e == eBreath || e == eLegion ? geti (layerS (l, sOpt)) : 0; }
         Str layerName (int l) const { return isInput (l) ? Str ("Input") : names::engine[juce::jlimit (0, (int) eEmpty, engineOf (l))]; }
@@ -126,6 +128,7 @@ namespace cnc::ui
         std::unique_ptr<juce::TextEditor> box;
     };
 
+    inline bool resting (const Str& v) { return v == "off" || v == "0 %" || v == "0%"; }      // a value that does nothing: written only under the mouse
     // a number: drag, wheel, arrows, type, double-click for the default, right-click for the rest
     struct ValueCtl : Ctl
     {

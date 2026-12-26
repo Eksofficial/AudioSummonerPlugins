@@ -27,21 +27,22 @@ static void cue (std::unique_ptr<juce::AudioProcessorEditor>& ed, CabalProcessor
     if (what.contains ("sheets"))
     {
         win().go (kMain); settle (500);
-        menu ("menu-help", { 1254, 28 }, Hand::L); menu ("menu-gear", { 1221, 28 }, Hand::L); menu ("menu-preset", { 366, 28 }, Hand::L); menu ("menu-knob", { 436, 540 }, Hand::Rt);
+        for (const auto& [n, at] : { std::pair<const char*, P2> { "sheet-help", { 1254, 28 } }, { "sheet-presets", { 366, 28 } } }) { hand.click (at); settle (500); if (! win().picker) std::printf ("FAULT no %s\n", n); shot (n); hand.key (juce::KeyPress::escapeKey); settle (300); if (win().picker) { std::printf ("FAULT %s: Escape did not close\n", n); win().picker.reset(); } }
+        menu ("menu-gear", { 1221, 28 }, Hand::L); menu ("menu-knob", { 363, 604 }, Hand::Rt);
         hand.click ({ 1186, 73 }); settle (500); shot ("sheet-keys"); hand.click ({ 1186, 73 }); settle (300); if (win().picker) std::printf ("FAULT keys did not close\n");
         hand.click ({ 1227, 778 }); settle (500); for (int t = 0; t < 6; ++t) { auto* q = dynamic_cast<Panel*> (win().picker.get()); if (! q) { std::printf ("FAULT no render sheet\n"); break; } q->open (t); settle (300); shot ("sheet-render-" + juce::String (t) + "-" + q->tabs[(size_t) t].name); }
         if (auto* q = dynamic_cast<Panel*> (win().picker.get())) { q->open (0); settle (200); hand.click ({ 324 + 98, 120 + 339 }); wait ("bounce", [&] { return ! p.shop().bounce.working && ! p.shop().bounce.files.empty(); }, 60000); settle (300); shot ("sheet-render-done"); hand.click ({ 324 + 540, 120 + 339 }); settle (1500); std::printf ("STATUS %s\n", H().status.toRawUTF8()); hand.click ({ 324 + 631 - 19, 120 + 46 }); settle (300); if (win().picker) std::printf ("FAULT render did not close\n"); }
         openCapture (H()); settle (500); for (int t = 0; t < 2; ++t) { dynamic_cast<Panel&> (*win().picker).open (t); settle (300); shot ("sheet-capture-" + juce::String (t)); } hand.key (juce::KeyPress::escapeKey); settle (300); if (win().picker) std::printf ("FAULT capture: Escape did not close\n");
         openSurround (H()); settle (500); if (auto* q = dynamic_cast<Panel*> (win().picker.get())) for (int t = 0; t < (int) q->tabs.size(); ++t) { q->open (t); settle (400); shot ("sheet-surround-" + juce::String (t)); } closeSheet (H()); settle (300);
         hand.click ({ 65, 255 }); settle (500); shot ("sheet-compose"); closeSheet (H()); settle (300);
-        hand.click ({ 496, 476 }); settle (500); shot ("sheet-engine-picker"); hand.key (juce::KeyPress::escapeKey); settle (300); if (win().picker) std::printf ("FAULT picker: Escape did not close\n");
-        hand.click ({ 688, 475 }); settle (500); { const int py = 475; juce::ignoreUnused (py); auto* m = juce::Component::getCurrentlyModalComponent(); if (m) { const auto b = win().getLocalArea (m, m->getLocalBounds()); std::printf ("module menu %s\n", b.toString().toRawUTF8()); hand.click ({ (float) b.getCentreX(), (float) b.getBottom() - 12 }); settle (500); shot ("sheet-module-save"); if (! win().picker) std::printf ("FAULT no module save sheet\n"); hand.type ("My Source"); settle (500); shot ("sheet-module-saved"); closeSheet (H()); settle (300); } }
+        hand.click ({ 470, 408 }); settle (500); shot ("sheet-engine-picker"); hand.key (juce::KeyPress::escapeKey); settle (300); if (win().picker) std::printf ("FAULT picker: Escape did not close\n");
+        hand.click ({ 699, 408 }); settle (500); { const int py = 408; juce::ignoreUnused (py); auto* m = juce::Component::getCurrentlyModalComponent(); if (m) { const auto b = win().getLocalArea (m, m->getLocalBounds()); std::printf ("module menu %s\n", b.toString().toRawUTF8()); hand.click ({ (float) b.getCentreX(), (float) b.getBottom() - 12 }); settle (500); shot ("sheet-module-save"); if (! win().picker) std::printf ("FAULT no module save sheet\n"); hand.type ("My Source"); settle (500); shot ("sheet-module-saved"); closeSheet (H()); settle (300); } }
         hand.click ({ 535, 28 }); settle (700); shot ("sheet-preset-save"); win().go (kMain); settle (300);
         win().setTall (true); settle (700); shot ("main-tall"); openEnginePicker (H(), win(), 0); settle (300); shot ("tall-picker"); win().picker.reset(); openKeys (H()); settle (300); shot ("tall-keys"); win().picker.reset(); for (int i = 0; i < 6; ++i) { win().go (i); settle (500); shot (juce::String ("tall-") + pn[i]); } win().go (kMain); win().setTall (false); settle (500);
     }
     if (what.contains ("menus"))
     {
-        win().go (kMain); settle (500); menu ("menu-fx", { 862, 501 }, Hand::Rt); menu ("menu-source", { 688, 475 }, Hand::L); menu ("menu-model", { 488, 498 }, Hand::L); menu ("menu-lock", { 720, 723 }, Hand::L); menu ("menu-format", { 898, 749 }, Hand::L); menu ("menu-folder", { 1144, 778 }, Hand::L); menu ("menu-shape", { 230, 300 }, Hand::Rt); menu ("menu-fps", { 66, 141 }, Hand::L); menu ("menu-macro", { 1170, 500 }, Hand::Rt); menu ("menu-epic", { 102, 512 }, Hand::Rt);
+        win().go (kMain); settle (500); menu ("menu-fx", { 873, 438 }, Hand::Rt); menu ("menu-source", { 699, 408 }, Hand::L); menu ("menu-model", { 408, 440 }, Hand::L); menu ("menu-lock", { 720, 723 }, Hand::L); menu ("menu-format", { 898, 749 }, Hand::L); menu ("menu-folder", { 1144, 778 }, Hand::L); menu ("menu-shape", { 230, 300 }, Hand::Rt); menu ("menu-fps", { 66, 141 }, Hand::L); menu ("menu-macro", { 1170, 500 }, Hand::Rt); menu ("menu-epic", { 102, 512 }, Hand::Rt);
     }
     if (what.contains ("export"))
     {
@@ -50,5 +51,14 @@ static void cue (std::unique_ptr<juce::AudioProcessorEditor>& ed, CabalProcessor
         hand.click ({ 937, 778 }); settle (2500); std::printf ("STATUS %s\n", H().status.toRawUTF8()); shot ("main-exported"); hand.click ({ 57, 743 }); settle (300);
         win().go (5); if (auto* q = dynamic_cast<Panel*> (win().page[5]->parts[1].get())) q->open (3); settle (600); shot ("grimoire-variations"); win().go (kMain);
     }
-    if (what.contains ("main")) { win().go (kMain); wait ("everything", [&] { return ! p.shop().all.files.empty() && ! p.shop().all.working; }, 90000); settle (500); shot ("main"); }
+    if (what.contains ("focus"))
+    {
+        win().go (kMain); settle (500); static const int at[10] = { xDrive, xTransient, xComp, xDelay, xAfter, xChorus, xEq, xTape, xGrain, xReverb };
+        for (int i = 0; i < 10; ++i) { const float x = i < 5 ? 873.0f : 1002.0f, y = 438.0f + 35.0f * (float) (i % 5); const bool was = H().on (fxOn (at[i])); hand.click ({ x, y }); settle (500); if (H().focusFx != at[i]) std::printf ("FAULT effect %d did not open\n", i); if (H().on (fxOn (at[i])) != was) std::printf ("FAULT opening %d switched it\n", i); shot ("focus-fx-" + juce::String (i)); }
+        { const bool was = H().on (fxOn (xDrive)); hand.click ({ 823, 438 }); settle (400); if (H().on (fxOn (xDrive)) == was) std::printf ("FAULT the picture did not switch it\n"); hand.click ({ 823, 438 }); settle (400); }
+        hand.click ({ 250, 410 }); hand.click ({ 252, 345 }); settle (500); if (H().focusFx >= 0 || H().layer != 1) std::printf ("FAULT tile 2: layer %d fx %d\n", H().layer, H().focusFx); shot ("focus-layer2");
+        H().setEngine (1, eEmpty); settle (500); shot ("focus-empty"); win().step (true); settle (300);
+        hand.click ({ 366, 28 }); settle (500); { auto* q = dynamic_cast<Panel*> (win().picker.get()); if (! q) std::printf ("FAULT no browser\n"); else { const int was = p.getPresetIndex(); hand.click ({ 227 + 174 + 120, 50 + 78 + 40 }); bool heard = false; for (int t = 0; t < 20; ++t) { settle (60); heard |= p.gestureRunning(); } if (p.getPresetIndex() == was) std::printf ("FAULT a click loaded nothing\n"); if (! heard) std::printf ("FAULT the preset was not played (asked at %.0f)\n", H().auditionAt); hand.click ({ 227 + 174 + 12, 50 + 78 + 40 }); settle (400); hand.click ({ 227 + 89, 50 + 78 + 45 }); settle (500); shot ("browser-favourites"); hand.click ({ 227 + 174 + 12, 50 + 78 + 14 }); settle (400); hand.click ({ 227 + 89, 50 + 78 + 14 }); settle (400); } win().picker.reset(); }
+    }
+    if (what.contains ("main")) { win().go (kMain); wait ("everything", [&] { return ! p.shop().all.files.empty() && ! p.shop().all.working; }, 90000); settle (500); H().status = "Main: the whole sound on one screen."; settle (100); shot ("main"); }
 }

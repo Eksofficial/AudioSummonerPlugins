@@ -1,5 +1,6 @@
 #include "CabalEditor.h"
 #include "CabalPresets.h"
+#include "CabalPrefs.h"
 
 namespace cnc::ui
 {
@@ -38,26 +39,28 @@ namespace cnc::ui
     };
     struct PresetField : Ctl
     {
-        PresetField (Host& x) : Ctl (x) { setWantsKeyboardFocus (true); setTitle ("Preset"); tip = "Click for the list, arrows step through the presets."; }
+        PresetField (Host& x) : Ctl (x) { setWantsKeyboardFocus (true); setTitle ("Preset"); tip = "Click the name to browse and search, the arrows to step, the star to keep a favourite."; }
+        Str key_() const { const int i = h.p.getPresetIndex(); return i >= 0 && i < h.p.numPresets() ? (h.p.isUserPreset (i) ? "user:" : "") + h.p.listName (i) : Str(); }
         Str was; Str name() const { const int i = h.p.getPresetIndex(); return i >= 0 && i < h.p.numPresets() ? h.p.presetName (i) : Str ("No preset"); }
-        void tick() override { const Str n = name() + (h.p.presetIsEdited() ? "*" : ""); if (n != was) { was = n; repaint(); } }
+        void tick() override { const Str n = name() + (h.p.presetIsEdited() ? "*" : "") + (prefs::isFavourite (key_()) ? "+" : ""); if (n != was) { was = n; repaint(); } }
         void paint (G& g) override
         {
             const auto r = getLocalBounds().toFloat(); const R body = r.reduced (1.5f); const Col ink = col (T().text);
             flatKey (g, body, hot); if (key) ring (g, r, kBtn);
             auto arrow = [&] (float x, float d) { juce::Path a; const float y = r.getCentreY(); a.startNewSubPath (x - 2.4f * d, y - 4.5f); a.lineTo (x + 2.4f * d, y); a.lineTo (x - 2.4f * d, y + 4.5f); g.setColour (col (hot ? T().text : T().muted)); g.strokePath (a, juce::PathStrokeType (1.7f)); };
             arrow (17, -1); arrow (r.getRight() - 17, 1);
-            { juce::Path star; star.addStar ({ 41, r.getCentreY() }, 5, 4.0f, 9.0f); g.setColour (col (T().accent)); g.fillPath (star); }
+            { juce::Path star; star.addStar ({ 41, r.getCentreY() }, 5, 4.0f, 9.0f); if (prefs::isFavourite (key_())) { g.setColour (col (T().accent)); g.fillPath (star); } else { g.setColour (col (T().muted, 0.8f)); g.strokePath (star, juce::PathStrokeType (1.2f)); } }
             const int i = h.p.getPresetIndex(); text (g, name(), R (56, 3, r.getWidth() - 96, 17), named (name(), r.getWidth() - 96, 16.0f), ink, Just::centred);
             const int type = h.p.isComposed() ? -1 : h.p.presetType (i);
             Str sub = h.p.isComposed() ? "Composed, not saved" : h.p.isUserPreset (i) ? "Yours" : "Factory"; if (type >= 0 && type < juce::numElementsInArray (factory::kKind)) sub = Str (factory::kKind[type]) + ", " + sub.toLowerCase();
             if (h.p.presetIsEdited()) sub << ", changed"; text (g, sub, R (56, 19, r.getWidth() - 96, 12), plex (10.5f), col (T().muted), Just::centred);
         }
-        void step (int d) { const int n = h.p.numPresets(); if (n > 0) { h.p.applyPreset (((h.p.getPresetIndex() + d) % n + n) % n); h.remake(); } }
+        void step (int d) { const int n = h.p.numPresets(); if (n > 0) { h.p.applyPreset (((h.p.getPresetIndex() + d) % n + n) % n); h.audition(); h.remake(); } }
         void mouseUp (const juce::MouseEvent& e) override
         {
-            if (e.x > getWidth() - 32) { step (1); return; } if (e.x < 30) { step (-1); return; } juce::PopupMenu m; int kind = -2; for (int i = 0; i < h.p.numPresets(); ++i) { if (const int k = h.p.isUserPreset (i) ? 1000 : h.p.presetType (i); k != kind) { kind = k; if (k == 1000 || juce::isPositiveAndBelow (k, juce::numElementsInArray (factory::kKind))) m.addSectionHeader (k == 1000 ? "Yours" : factory::kKind[k]); } m.addItem (h.p.listName (i), true, i == h.p.getPresetIndex() && ! h.p.isComposed(), [this, i] { h.p.applyPreset (i); h.remake(); }); }
-            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withParentComponent (h.root).withMinimumWidth (getWidth()));
+            if (e.mods.isPopupMenu() || ! getLocalBounds().contains (e.getPosition())) return; if (e.x > getWidth() - 32) { step (1); return; } if (e.x < 30) { step (-1); return; }
+            if (e.x < 54) { if (const Str k = key_(); k.isNotEmpty()) { prefs::toggleFavourite (k); h.status = prefs::isFavourite (k) ? "Kept with your favourites." : "No longer a favourite."; repaint(); } return; }
+            openBrowser (h);
         }
         bool keyPressed (const juce::KeyPress& k) override { if (k.isKeyCode (juce::KeyPress::rightKey)) { step (1); return true; } if (k.isKeyCode (juce::KeyPress::leftKey)) { step (-1); return true; } return false; }
     };
@@ -87,12 +90,13 @@ namespace cnc::ui
         auto& qm = t.add<Button> (R (1240, 13, 29, 31), "?", [this] { help(); }); qm.tip = "How this window works."; qm.px = 14;
         auto toggle = [&t] (R r, const Str& name, std::function<void()> go, std::function<bool()> on, const Str& tip) -> Button& { auto& b = t.add<Button> (r, name, std::move (go)); b.on = std::move (on); b.tip = tip; b.px = 12; return b; };
         toggle (R (547, 60, 68, 27), "Taller", [this] { setTall (! h.p.desk.tall); }, [this] { return false; }, "A taller window: more room for the screen on Main, full size for the other pages.").icon = [this] (G& g, R r, Col c) { ui::text (g, h.p.desk.tall ? "Shorter" : "Taller", r.withTrimmedRight (12), plex (12, 1), c, Just::centred); const float x = r.getRight() - 12, y = r.getCentreY(); juce::Path a; a.startNewSubPath (x - 3, y - 2); a.lineTo (x, y - 5); a.lineTo (x + 3, y - 2); a.startNewSubPath (x - 3, y + 2); a.lineTo (x, y + 5); a.lineTo (x + 3, y + 2); g.setColour (c); g.strokePath (a, juce::PathStrokeType (1.3f)); };
-        toggle (R (715, 60, 78, 27), "Auto 3 / s", [this] { h.p.desk.autoFire = ! h.p.desk.autoFire; if (h.p.desk.autoFire) h.p.desk.loop = false; else h.p.playGesture (false); }, [this] { return h.p.desk.autoFire; }, "Plays the sound three times a second, as a game would fire it.");
-        toggle (R (797, 60, 121, 27), "New take each time", [this] { h.change (glob (uSameRandom), h.on (glob (uSameRandom)) ? 0.0f : 1.0f); }, [this] { return ! h.on (glob (uSameRandom)); }, "On: every play draws its random values anew. Off: every play sounds the same.");
-        toggle (R (921, 60, 92, 27), "Behind a wall", [this] { h.p.behindWall = ! h.p.behindWall.load(); }, [this] { return h.p.behindWall.load(); }, "Listen as through a wall. Only what you hear: renders and exports are not changed.");
-        toggle (R (1017, 60, 50, 27), "Mono", [this] { h.p.inMono = ! h.p.inMono.load(); }, [this] { return h.p.inMono.load(); }, "Listen in mono. Only what you hear: renders and exports are not changed.");
-        toggle (R (1071, 60, 90, 27), "Small speaker", [this] { h.p.smallSpeaker = ! h.p.smallSpeaker.load(); }, [this] { return h.p.smallSpeaker.load(); }, "Listen as from a phone. Only what you hear: renders and exports are not changed.");
-        toggle (R (1165, 60, 43, 27), "Keys", [this] { if (picker != nullptr && h.p.desk.keys) { picker.reset(); h.p.desk.keys = false; return; } openKeys (h); h.p.desk.keys = true; }, [this] { return picker != nullptr && h.p.desk.keys; }, "A keyboard to play the sound.");
+        toggle (R (700, 60, 86, 27), "Hear changes", [this] { prefs::setHearChanges (! prefs::hearChanges()); h.status = prefs::hearChanges() ? "A new preset, engine or roll is played at once." : "Changes are no longer played: press Play."; }, [] { return prefs::hearChanges(); }, "On: a new preset, engine or roll is played at once.");
+        toggle (R (789, 60, 70, 27), "Auto 3 / s", [this] { h.p.desk.autoFire = ! h.p.desk.autoFire; if (h.p.desk.autoFire) h.p.desk.loop = false; else h.p.playGesture (false); }, [this] { return h.p.desk.autoFire; }, "Plays the sound three times a second, as a game would fire it.");
+        toggle (R (862, 60, 114, 27), "New take each time", [this] { h.change (glob (uSameRandom), h.on (glob (uSameRandom)) ? 0.0f : 1.0f); }, [this] { return ! h.on (glob (uSameRandom)); }, "On: every play draws its random values anew. Off: every play sounds the same.");
+        toggle (R (979, 60, 86, 27), "Behind a wall", [this] { h.p.behindWall = ! h.p.behindWall.load(); }, [this] { return h.p.behindWall.load(); }, "Listen as through a wall. Only what you hear: renders and exports are not changed.");
+        toggle (R (1068, 60, 44, 27), "Mono", [this] { h.p.inMono = ! h.p.inMono.load(); }, [this] { return h.p.inMono.load(); }, "Listen in mono. Only what you hear: renders and exports are not changed.");
+        toggle (R (1115, 60, 88, 27), "Small speaker", [this] { h.p.smallSpeaker = ! h.p.smallSpeaker.load(); }, [this] { return h.p.smallSpeaker.load(); }, "Listen as from a phone. Only what you hear: renders and exports are not changed.");
+        toggle (R (1206, 60, 42, 27), "Keys", [this] { if (picker != nullptr && h.p.desk.keys) { picker.reset(); h.p.desk.keys = false; return; } openKeys (h); h.p.desk.keys = true; }, [this] { return picker != nullptr && h.p.desk.keys; }, "A keyboard to play the sound.");
         for (int i = 0; i < 2; ++i) { auto& b = toggle (R (579.0f + 61.0f * (float) i, 0, 58, 17), i == 0 ? "Light" : "Dark", [this, i] { juce::Component::SafePointer<Editor> e (findParentComponentOfClass<Editor>()); const bool light = i == 0; juce::MessageManager::callAsync ([e, light] { if (e) e->theme (light); }); }, [i] { return (&T() == &kLight) == (i == 0); }, "The light or the dark theme."); b.px = 11; if (i == 0) lightKey = &b; else darkKey = &b; }
         place();
         for (auto& c : t.parts) c->tick(); page[(size_t) h.page]->setVisible (true); for (auto& q : page) q->make(); h.p.engine().show (0, 0); startTimerHz (30);
@@ -114,21 +118,20 @@ namespace cnc::ui
     {
         juce::PopupMenu m, z; for (int s : { 75, 100, 125, 150, 175, 200 }) z.addItem (Str (s) + " %", true, std::abs (h.p.uiScale - (float) s / 100) < 0.02f, [this, s] { if (auto* e = findParentComponentOfClass<Editor>()) e->setSize (kW * s / 100, getHeight() * s / 100); }); m.addSubMenu ("Window size", z); m.addItem (h.p.side() == 0 ? "Copy A to B" : "Copy B to A", [this] { h.p.copySide(); }); m.addSeparator(); m.addItem ("Capture: the last ten minutes", [this] { openCapture (h); }); m.addItem ("Render to a file", [this] { openRender (h); }); m.addItem ("Surround: the room", [this] { openSurround (h); }); m.addItem ("Variations of this sound", [this] { go (5); if (auto* q = dynamic_cast<Panel*> (page[5]->parts[1].get())) q->open (3); }); m.addSeparator(); m.addItem ("Keep sounds as links", true, h.on (glob (uSaveLink)), [this] { const bool o = ! h.on (glob (uSaveLink)); h.change (glob (uSaveLink), o ? 1.0f : 0.0f); h.status = o ? "Projects and presets now keep only the way to your sound files. Keep the files where they are." : "Projects and presets now hold your sounds themselves."; }); m.addItem ("Light theme", true, &T() == &kLight, [this] { juce::Component::SafePointer<Editor> e (findParentComponentOfClass<Editor>()); juce::MessageManager::callAsync ([e] { if (e) e->theme (&T() != &kLight); }); }); m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> (1207, 44, 30, 2))));
     }
-    void Window::help()
+    void Window::help()      // to be read: a sheet, so that nothing on it looks clickable
     {
-        juce::PopupMenu m; auto say = [&m] (std::initializer_list<const char*> lines) { for (const char* s : lines) m.addItem (s, [] {}); };
-        switch (h.page)
+        static const char* const spirits[] = { "Click a layer at the top to open it; double-click it to change its engine.", "Drag the toy to move the two dials it names. Inside shows the engine at work.", "Drag Env, LFO, Steps or Random onto any dial to make it move that dial." }, *const ties[] = { "Drag one spirit onto another: the first then drives the second.", "Drag a tie's tag for its amount, Alt-click it to mute, Delete cuts it.", "Patterns ties many layers at once." }, *const crypt[] = { "Click a block in the chain to open the effect below, its lamp to switch it on.", "Drag a block to change the order, or down onto Send A or Send B.", "S beside an effect lets you hear it alone." }, *const forces[] = { "Each row is one modulator moving one control. Drag its amount.", "Click a source, a via or a target to change it.", "MIDI learn: click Learn a controller, then move it on your keyboard." }, *const rites[] = { "Flight: draw how the sound moves round you.", "Gesture: draw pitch and level over the time of one Play.", "Chords, arp, steps and stutter play while keys are held." }, *const grimoire[] = { "Click a preset to load it; choose a type at the left, or type part of a name.", "Variations makes a set of related sounds; Cross makes one out of two.", "Save keeps the sound as a preset of your own." }, *const main_[] = { "Drag a layer's shape on the screen to move its start, its right end to change its length.", "Drag the HIT flag to move the hit and everything after it.", "Click a tile to choose a layer: its toy and dials stand below. Drag the toy to move the two dials it names.", "Click an effect to open it in the same place; click its picture to switch it on or off.", "Drag a modulator from the strip onto any dial.", "Takes are variations of the whole event: the star keeps one, the arrow rolls it again.", "Any dial: drag up or down, Shift for fine, double-click for the default, right-click for more.", "A change is played at once; switch Hear changes off if you would rather press Play." };
+        std::vector<std::pair<Str, bool>> lines; auto say = [&lines] (const char* head, const char* const* l, int n) { lines.push_back ({ head, true }); for (int i = 0; i < n; ++i) for (const auto& w : wrapped (l[i], plex (12.5f), 560)) lines.push_back ({ w, false }); };
+#define CABAL_SAY(head, list) say (head, list, juce::numElementsInArray (list))
+        switch (h.page) { case 0: CABAL_SAY ("Spirits", spirits); break; case 1: CABAL_SAY ("Ties", ties); break; case 2: CABAL_SAY ("Crypt", crypt); break; case 3: CABAL_SAY ("Forces", forces); break; case 4: CABAL_SAY ("Rites", rites); break; case 5: CABAL_SAY ("Grimoire", grimoire); break; default: break; }
+        CABAL_SAY ("Main", main_);
+#undef CABAL_SAY
+        float tall = 44; for (const auto& l : lines) tall += l.second ? 28.0f : 19.0f;
+        sheet (h, R (660, 50, 600, tall + 8), { { "Help", col (T().accent) } }, [lines] (Panel& q, int)
         {
-            case 0: m.addSectionHeader ("Spirits"); say ({ "Click a layer at the top to open it; double-click it to change its engine.", "Drag the toy to move the two dials it names. Inside shows the engine at work.", "Drag Env, LFO, Steps or Random onto any dial to make it move that dial." }); break;
-            case 1: m.addSectionHeader ("Ties"); say ({ "Drag one spirit onto another: the first then drives the second.", "Drag a tie's tag for its amount, Alt-click it to mute, Delete cuts it.", "Patterns ties many layers at once." }); break;
-            case 2: m.addSectionHeader ("Crypt"); say ({ "Click a block in the chain to open the effect below, its lamp to switch it on.", "Drag a block to change the order, or down onto Send A or Send B.", "S beside an effect lets you hear it alone." }); break;
-            case 3: m.addSectionHeader ("Forces"); say ({ "Each row is one modulator moving one control. Drag its amount.", "Click a source, a via or a target to change it.", "MIDI learn: click Learn a controller, then move it on your keyboard." }); break;
-            case 4: m.addSectionHeader ("Rites"); say ({ "Flight: draw how the sound moves round you.", "Gesture: draw pitch and level over the time of one Play.", "Chords, arp, steps and stutter play while keys are held." }); break;
-            case 5: m.addSectionHeader ("Grimoire"); say ({ "Click a preset to load it; choose a type at the left, or type part of a name.", "Variations makes a set of related sounds; Cross makes one out of two.", "Save keeps the sound as a preset of your own." }); break;
-            default: break;
-        }
-        m.addSectionHeader ("Main"); say ({ "Drag a layer's shape on the screen to move its start, its right end to change its length.", "Drag the HIT flag to move the hit and everything after it.", "Click a tile to choose a layer; its dials stand below.", "Takes are variations of the whole event: the star keeps one, the arrow rolls it again.", "Any dial: drag up or down, Shift for fine, double-click for the default, right-click for more.", "Drag a modulator from Spirits or Forces onto a dial." });
-        m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> (1240, 44, 30, 2))));
+            sheetHead (q, "Help", "How this window works."); float y = 40;
+            for (const auto& l : lines) { if (l.second) { auto& n = q.note (R (16, y + 6, 570, 20), l.first, col (T().text)); n.f = fell (17); y += 28; } else { q.note (R (16, y, 570, 18), l.first, col (T().text2), 12.5f); y += 19; } }
+        }, 0);
     }
     Window::~Window() { stopTimer(); h.p.keys.allNotesOff (0); setLookAndFeel (nullptr); }
     void Window::go (int i)
@@ -150,7 +153,7 @@ namespace cnc::ui
     {
         if (worn != &T()) { if (auto* e = findParentComponentOfClass<Editor>()) { worn = &T(); juce::Component::SafePointer<Editor> s (e); juce::MessageManager::callAsync ([s] { if (s) s->rebuild(); }); return; } }      // another window of this plugin changed the theme
         if (! old.isNull()) { if (Host::nowMs() - oldAt > 120) old = {}; repaint (0, 92, kW, getHeight() - 112); }
-        transport(); listen();
+        transport(); listen(); playChange();
         h.p.copyView (h.v); bool any = h.v.voices > 0; float m[8]; h.p.copyMeters (m); for (int c = 0; c < 2; ++c) { const float t = juce::jmax (m[c], met[(size_t) c] * 0.926f); if (std::abs (t - met[(size_t) c]) > 1e-4f) { met[(size_t) c] = t; repaint (1050, 8, 20, 38); } any = any || m[c] > 1e-4f; }
         quietTicks = any ? 0 : quietTicks + 1; h.sounding = quietTicks < 60; if (h.sounding) { h.flownAt = (h.flownAt + 1) % Host::kFlown; h.flownMany = juce::jmin ((int) Host::kFlown, h.flownMany + 1); for (int i = 0; i < 4; ++i) h.flown[(size_t) i][(size_t) h.flownAt] = h.v.mod[(size_t) (mFlyAngle + i)]; } else h.flownMany = 0;                // the pictures stand still two seconds after silence
         ++h.beat; if (h.dragSrc > 0 && h.dragOver != nullptr && ++h.dragHeld == 15) if (auto* o = dynamic_cast<Ctl*> (h.dragOver.getComponent())) { o->heldOver(); repaint(); }
@@ -169,6 +172,13 @@ namespace cnc::ui
         if (h.status != lastStatus) { lastStatus = h.status; repaint (0, getHeight() - 20, 575, 20); }
     }
 
+    void Window::playChange()      // a change the player made is played once the engine has it
+    {
+        if (h.auditionAt <= 0) return; const double age = Host::nowMs() - h.auditionAt; auto& d = h.p.desk;
+        if (! prefs::hearChanges() || d.loop || d.autoFire || age > 6000) { h.auditionAt = 0; return; }
+        if (age < 150 || ! h.p.gestureReady() || juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) return; for (int l = 0; l < kLayers; ++l) if (h.p.importProgress (l) >= 0) return;
+        h.auditionAt = 0; h.p.playGesture (true);
+    }
     void Window::transport()      // Auto fires three times a second; Loop starts the sound again when it has ended
     {
         auto& d = h.p.desk; if (! (d.autoFire || d.loop) || ! h.p.gestureReady()) return; const double now = Host::nowMs();
@@ -204,7 +214,7 @@ namespace cnc::ui
         }
         g.setColour (col (T().line)); g.fillRect (13, 53, kW - 26, 1);
         if (seen (12, 58, 540, 32)) flatKey (g, R (13, 59, 527, 29), false);
-        text (g, "In Game", R (622, 60, 80, 27), fell (16), col (T().text), Just::centred);
+        text (g, "In Game", R (620, 60, 78, 27), fell (16), col (T().text), Just::centred);
         if (seen (850, 0, 420, 52))
         {
             text (g, "Weight", R (938, 18, 44, 18), plex (11.5f), col (T().muted)); text (g, "Main", R (1021, 12, 30, 14), plex (11), col (T().muted)); text (g, "dB", R (1021, 25, 30, 14), plex (11), col (T().muted));
