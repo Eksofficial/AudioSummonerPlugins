@@ -11,6 +11,7 @@ Drawn from the real window of `claude/awesome-keller-x75dpm` (Cabal 1.10.1).
 | `ties.html` | TIES: Circle, Grid, Patterns, Mix pad; a tie's Signal, Response, All; Drive, Envelope, Level, Path (`?tab=n`) |
 | `forces.html` | FORCES: the list and its filters, Grid, Cables, the four row tabs, MIDI, MPE, Voices, Tuning, Quality (`?tab=n`) |
 | `rites.html` | RITES: Flight, Gesture, Chords and arp, Steps 1 and 2, Stutter (`?tab=n`; `?strip=n` picks the foot strip) |
+| `spirits.html` | SPIRITS: layer cards, the source tabs (`?tab=n`, `?engine=witness` for sampler slices), ties, filters, env, LFO, steps panels and the bottom strip |
 
 ## Rules for building it
 - Nothing under 14 px (JUCE design units); no text fainter than `muted`. Labels 16 px Fell SC, values Spectral.
