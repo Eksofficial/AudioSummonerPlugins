@@ -793,7 +793,7 @@ namespace cnc::ui
                 box->fill = rest (n) <= 0.01f; box->centre = n == 0; box->tip = "Double-click to add a point, drag a line to bend it. Right-click to clear.";
                 box->drawn = [this] { Gesture g = h.st().gesture; return curve (g, n).n > 0; }; box->clear = [this] { h.edit ([this] (State& q) { curve (q.gesture, n).n = 0; }); };
                 box->first = [this] { CurveBox::C o; o.n = 3; const float r = rest (n); o.p[0] = { 0, r, 0 }; o.p[1] = { 0.5f, r, 0 }; o.p[2] = { 1, r, 0 }; return o; };
-                box->over = [this] (G& g, R q) { if (! box->drawn()) text (g, "double-click to draw", q, plex (11.5f), col (Scr().muted), Just::centred); const float at = h.p.gestureRunning() ? h.p.gestureProgress() : -1.0f; if (at >= 0) { g.setColour (col (Scr().text, 0.30f)); g.fillRect (R (q.getX() + juce::jmin (1.0f, at) * q.getWidth(), q.getY(), 1, q.getHeight())); } };
+                box->over = [this] (G& g, R q) { if (! box->drawn()) cnc::ui::text (g, "double-click to draw", q, plex (11.5f), col (Scr().muted), Just::centred); const float at = h.p.gestureRunning() ? h.p.gestureProgress() : -1.0f; if (at >= 0) { g.setColour (col (Scr().text, 0.30f)); g.fillRect (R (q.getX() + juce::jmin (1.0f, at) * q.getWidth(), q.getY(), 1, q.getHeight())); } };
                 addAndMakeVisible (*box);
             }
             // the first line drawn switches the gesture on, as long as the timeline, with the tails left alone

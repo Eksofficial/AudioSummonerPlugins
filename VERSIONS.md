@@ -112,7 +112,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.12.0 |
+| | | Cabal | 1.12.1 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -202,6 +202,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - What is struck is chosen from pictures in groups. The source's dials take the names and units they have on it (an FM's Ratio, a noise's Cutoff in Hz).
 - A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
 - The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
+
+### Cabal 1.12.1 (2026-12-26): builds on Windows again
+- A name clash that only the Windows compiler refused stopped 1.12.0 from building. Nothing changes in the sound or the window.
 
 ### Cabal 1.12.0 (2026-12-26): 100 new presets, a cleaner and safer low end
 - 100 new factory presets (263 in all). The old ones have more weight in the hits, voice limits where a sound is heavy on the CPU, and new levels.
