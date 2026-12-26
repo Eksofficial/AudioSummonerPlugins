@@ -56,12 +56,12 @@ set Bass 25, Sub tune 36, Drop 8, Length 3.5, Epic 40, Scale 7, Clip 0
 R"(Monk Under Stone
 One man, one note, and the room that has learned it. The wheel lets the overtones out.
 drone, voice, throat, ritual, deep
-main -2.4
-layer Monk: Choir / Bass / Soft / Chant / from O / to E, Count 2, Throat -5, Tension 80, Air 15, Scatter 6, Vibrato 6, velocity 85, mix 0, level -0.9, octave -1, amp 0.7 1 100 1.4, to f1
-layer Chest: Idol, Shape 1 2.3, Level 1 70, Tune 1 -0.05, Shape 2 2, Level 2 60, Tune 2 0.05, Width 1 30, Noise 5, Colour 0.8, Drift 10, velocity 85, mix -3, level -4.8, octave -2, drive 6, amp 0.9 1 100 1.6, to f1
-layer Overtone: Idol, Shape 1 0.1, Level 1 90, Drift 10, mix -8, level -13.1, octave 2, amp 2.2 1 100 1.2, to effects, pan 20
-layer Stone: Iron / Drum / Stone / Hand / Rings on, Hardness 20, Decay 3, Damping 30, Size -5, mix -4, level 2.0, octave -1, amp 1.2 1 100 2.5, to f2, pan -25
-layer Bowl: Codex / Low Monk / Spectral, Frame 40, Spread 2, mix -7, level -9.0, octave -1, amp 2.6 1 100 2.6, voices 3, detune 9, to f2
+main -3.2
+layer Monk: Choir / Bass / Soft / Chant / from O / to E, Count 2, Throat -5, Tension 80, Air 15, Scatter 6, Vibrato 6, velocity 85, mix 0, level -3.4, octave -1, amp 0.7 1 100 1.4, to f1
+layer Chest: Idol, Shape 1 2.3, Level 1 70, Tune 1 -0.05, Shape 2 2, Level 2 60, Tune 2 0.05, Width 1 30, Noise 5, Colour 0.8, Drift 10, velocity 85, mix -3, level -9.7, octave -2, drive 6, amp 0.9 1 100 1.6, to f1
+layer Overtone: Idol, Shape 1 0.1, Level 1 90, Drift 10, mix -8, level -19.6, octave 2, amp 2.2 1 100 1.2, to effects, pan 20
+layer Stone: Iron / Drum / Stone / Hand / Rings on, Hardness 20, Decay 3, Damping 30, Size -5, mix -4, level -1.1, octave -1, amp 1.2 1 100 2.5, to f2, pan -25
+layer Bowl: Codex / Low Monk / Spectral, Frame 40, Spread 2, mix -7, level -14.3, octave -1, amp 2.6 1 100 2.6, voices 3, detune 9, to f2
 tie Monk > Stone excite 80, own 0, after 12
 tie Chest > Monk ring 80, bias 30
 tie Monk > Bowl vocode 60, bands 24
@@ -81,6 +81,7 @@ route lfo 1 > Monk.level 6, both
 route lfo 2 > Chest.level 7, both
 route lfo 1 > Bowl.level 9, both
 route wheel > Overtone.level 18
+route wheel > Wheel.level 14
 route wheel > Monk.Vowel 55
 route wheel > f1.cutoff 15
 filter 1: Vowel Ah to Oh, cutoff 500, reso 30, mix 55, drive 6
@@ -99,9 +100,9 @@ macro Growl: Monk.Tension to 100, Monk.drive to 18, Monk.Throat to -12
 macro Nuns: Monk.octave to 0, Monk.Throat to 3, Bowl.octave to 0
 macro Buried: f1.cutoff to 90, f2.cutoff to 260, Overtone.level by -20, Deep.level by 6, Bass to 55
 macro Sanctum: Reverb.mix to 65, Reverb.decay to 13
-layer Deep: Idol, Shape 1 0, Level 1 100, Shape 2 0, Level 2 45, Tune 2 0.04, Drift 8, octave -2, mix -5, level -12.3, amp 3 1 100 3, to direct
-layer Wheel: Legion / Hurdy-gurdy, Brightness 35, Body 65, Buzz 25, velocity 90, mix -7, level -9.1, octave -1, amp 1.8 1 100 1.6, to f1, pan 25
-layer Rust: Legion / Forged iron, Kind 10, Tone 30, Tension 65, velocity 90, mix -10, level -7.1, octave -1, amp 0.8 1 100 2.0, to effects, pan -35
+layer Deep: Idol, Shape 1 0, Level 1 100, Shape 2 0, Level 2 45, Tune 2 0.04, Drift 8, octave -2, mix -5, level -15.4, amp 3 1 100 3, to direct
+layer Wheel: Legion / Hurdy-gurdy, Brightness 35, Body 65, Buzz 25, velocity 90, mix 8, level -1.3, octave 0, amp 1.8 1 100 1.6, to effects, pan 25
+layer Rust: Legion / Forged iron, Kind 10, Tone 55, Tension 65, velocity 90, mix 2, level 2.0, octave 0, amp 0.8 1 100 2.0, to effects, pan -35
 tie Monk > Wheel vocode 45, bands 24
 route lfo 2 > Deep.level 8, both
 route random 2 > Deep.level 6, both

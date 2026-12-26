@@ -68,10 +68,10 @@ namespace cnc
         { "Water rods",     { "Water",      "Bow",       "Rods"      }, mfOwnEnd | mfExcite | mfFm | mfPitched, 0.26f, 0.26f, 0 },     // our own: SpiritWaterRods.h
 
         // our own instruments' models (SpiritOrganic.h)
-        { "Forged blow",    { "Material",   "Size",       "Ring"      }, mfOwnEnd | mfOneOut, 0.06f, 0.06f, 0 },
+        { "Forged blow",    { "Material",   "Size",       "Ring"      }, mfOwnEnd | mfOneOut, 0.095f, 0.095f, 0 },
         { "Forged swing",   { "Weapon",     "Speed",      "Length"    }, mfOwnEnd | mfOneOut, 0.17f, 0.17f, 0 },
         { "War horns",      { "Section",    "Blow",       "Growl"     }, mfOwnEnd, 0.55f, 0.55f, 0 },
-        { "Forged iron",    { "Kind",       "Tone",       "Tension"   }, mfOwnEnd, 0.5f, 0.5f, 0 },
+        { "Forged iron",    { "Kind",       "Tone",       "Tension"   }, mfOwnEnd, 0.68f, 0.68f, 0 },
         { "Hurdy-gurdy",    { "Brightness", "Body",       "Buzz"      }, mfPitched | mfOneOut, 0.6f, 0.6f, 0 },
         { "Shawm",          { "Brightness", "Nasal",      "Breath"    }, mfPitched | mfOneOut, 0.46f, 0.46f, 0 },
         { "Old lute",       { "Tone",       "Body",       "Sustain"   }, mfOwnEnd | mfPitched | mfOneOut, 0.36f, 0.36f, 0 },

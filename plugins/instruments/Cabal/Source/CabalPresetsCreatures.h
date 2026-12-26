@@ -490,15 +490,15 @@ set Drift 20, Analog 34, Voice spread 9
 R"(Banshee Rise
 A scream that climbs over a low drone until it splits with a blow. Use it sparingly.
 scream, horror, high, sharp
-main -4.4
-layer Scream: Choir / High / Hard / Wail / from A / to E, Count 2, Scatter 25, Tension 100, Air 35, Vibrato 40, Rate 7.5, mix 0, level 2.0, amp 0.05 1 100 0.25
-layer Split: Breath / Reed / Slurred / Overblow 1, Pressure 5, Growl 30, mix -5, level -7.1, octave 1, amp 0.1 1 100 0.2
-layer Edge: Legion / Landscape, Land 60, Radius 55, Offset 40, mix -8, level -5.8, octave 1, amp 0.15 1 100 0.25
-layer Air: Idol, Level 1 0, Noise 100, Colour 1.7, mix -8, level -8.8, amp 0.04 1 100 0.25
-layer Under: Idol, Shape 1 0.6, Level 1 90, Noise 15, Colour 0.2, octave -3, semitone 2, mix -9, level -12.5, amp 1.1 1 100 0.5, to effects
-layer Rend: Legion / Bass drum, Attack 55, Brightness 30, Decay 72, octave -2, velocity 80, mix -4, level -5.7, delay 1.1, starts at delay, amp 0.001 0.9 0 0.3, to direct
-layer Howl: Legion / Shawm, Brightness 65, Nasal 70, Breath 35, mix -8, level -8.2, octave 1, amp 0.2 1 100 0.3, pan -30
-layer Metal: Legion / Forged iron, Kind 10, Tone 65, Tension 85, mix -10, level 6.0, amp 0.05 1 100 0.5, pan 30
+main -0.5
+layer Scream: Choir / High / Hard / Wail / from A / to E, Count 2, Scatter 25, Tension 100, Air 35, Vibrato 40, Rate 7.5, mix 0, level -14.4, amp 0.05 1 100 0.25
+layer Split: Breath / Reed / Slurred / Overblow 1, Pressure 5, Growl 30, mix -5, level -23.2, octave 1, amp 0.1 1 100 0.2
+layer Edge: Legion / Landscape, Land 60, Radius 55, Offset 40, mix -8, level -21.9, octave 1, amp 0.15 1 100 0.25
+layer Air: Idol, Level 1 0, Noise 100, Colour 1.7, mix -8, level -25.0, amp 0.04 1 100 0.25
+layer Under: Idol, Shape 1 0.6, Level 1 90, Noise 15, Colour 0.2, octave -3, semitone 2, mix -9, level -28.7, amp 1.1 1 100 0.5, to effects
+layer Rend: Legion / Bass drum, Attack 55, Brightness 30, Decay 72, octave -2, velocity 80, mix -4, level -21.8, delay 1.1, starts at delay, amp 0.001 0.9 0 0.3, to direct
+layer Howl: Legion / Shawm, Brightness 65, Nasal 70, Breath 35, mix 0, level -16.5, octave 1, amp 0.2 1 100 0.3, pan -30
+layer Metal: Legion / Forged iron, Kind 10, Tone 65, Tension 85, mix 8, level 2.0, octave -1, amp 0.05 1 100 0.5, pan 30
 tie Split > Scream vocode 65, bands 30, formant 1, unvoiced 10
 tie Scream > Edge fm 60, range 7
 tie Scream > Air vocode 80, bands 28

@@ -61,6 +61,15 @@ namespace cnc
         struct Names { DialInfo i[kModels][3]; Names() { for (int m = 0; m < kModels; ++m) for (int k = 0; k < 3; ++k) i[m][k] = { kModel[m].dial[k], 0, 100, 50, "%", 0, 0 }; } };
         static const Names all; return all.i[model < 0 ? 0 : model >= kModels ? kModels - 1 : model][d];
     }
+    // The first dial of Forged's four models picks one of a few things: its name, or nothing for any other dial
+    inline const char* legionWord (const DialInfo* d, float v)
+    {
+        static const char* const blow[] = { "Steel", "Armour", "Wood", "Stone", "Body", "Glass", "Drum" }, * const swing[] = { "Blade", "Staff", "Chain", "Arrow", "Cloth", "Heavy" },
+                               * const horns[] = { "Low brass", "Horns", "Machine" }, * const iron[] = { "Bowed", "Spin up", "Spin down", "Suck" };
+        static const struct { const char* const* name; int n; } list[4] = { { blow, 7 }, { swing, 6 }, { horns, 3 }, { iron, 4 } };
+        for (int m = 0; m < 4; ++m) if (d == &legionDial (kFirstOrganic + m, 0)) return list[m].name[std::max (0, std::min (list[m].n - 1, (int) (v * 0.01f * (float) list[m].n)))];
+        return nullptr;
+    }
     // mode = the layer's option 1 (sOpt + 0), rounded: Strings 0 plucked, 1 bowed; Breath 0 reed, 1 lips, 2 flute; Legion the model; ignored by the others
     inline const DialInfo& dialInfo (int engine, int d, int mode = 0)
     {

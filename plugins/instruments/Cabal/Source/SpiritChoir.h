@@ -99,9 +99,11 @@ namespace cnc
                 const float sway = std::clamp ((t - s.wait) / 0.45f, 0.0f, 1.0f), sine = std::sin ((float) spec::kTau * s.vib); float cents = scatter * (s.tune - mean) + s.drift * (0.5f + 0.16f * scatter) + (chant ? 0.3f : 1.0f) * depth * s.deep * sway * sine - 2.5f * scatter * std::exp (-std::max (0.0f, t) / 0.05f);
                 if (wail)      // up into the note from below; then, now and again, a quick turn above it, and a vibrato that opens wide
                 {
-                    const float u = std::max (0.0f, t), turn = std::fmod (u * s.rate + 0.07f * (float) k, 0.85f);
+                    const float u = std::max (0.0f, t), at = u * s.rate + 0.07f * (float) k, slot = std::floor (at / 0.85f);
+                    const float toss = std::fmod (std::fabs (std::sin (slot * 12.9898f + (float) k * 78.233f)) * 43758.547f, 1.0f);      // each turn comes a little early or late, and some not at all
+                    const float turn = toss < 0.2f ? 1.0f : at - slot * 0.85f - 0.55f * toss;
                     cents += -380.0f * std::exp (-u / 0.13f) + 45.0f * sway * sine;
-                    if (u > 0.45f && turn < 0.22f) cents += (turn < 0.11f ? 210.0f : -90.0f) * std::sin ((float) spec::kPi * std::fmod (turn, 0.11f) / 0.11f);
+                    if (u > 0.45f && turn >= 0 && turn < 0.22f) cents += (turn < 0.11f ? 210.0f : -90.0f) * std::sin ((float) spec::kPi * std::fmod (turn, 0.11f) / 0.11f);
                 }
                 s.cents = cents; inc[k] = (float) std::min (2.0e9, hz0 * std::exp2 (cents / 1200.0) / sr * 4294967296.0);
                 // coming in

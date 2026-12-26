@@ -198,15 +198,15 @@ set Epic 60, Scale 4
 R"(Summoning Circle
 Five strokes of chalk, a name said backwards, and the floor booms and answers in embers. Try Name, and low keys.
 ritual, summon, dark, chant, arrival
-main -0.2
-layer Chalk: Strings / Bowed / Gut, Speed 40, Force 25, Rosin 100, Body mix 10, Stiffness 40, mix -4, level -11.2, octave 1, amp 0.06 0.3 0 0.1, loop, to effects, pan -60
-layer Chant: Choir / Bass / Soft / Chant / from O / to E, Count 5, Throat -5, Tension 65, Scatter 16, mix -4, level -17.0, octave -1, amp 0.5 1 100 0.5
-layer Name: Choir / Tenor / Breath / from E / to U, Count 1, Air 100, Glide 200, mix -2, level -8.4, delay 0.9, amp 0.5 0.03 0 0.05, curve -60, to effects, pan 30
-layer Floor: Legion / Forged blow, Material 93, Size 92, Ring 65, velocity 85, mix 2, level 2.0, octave -1, delay 1.86, starts at delay, amp 0.001 1.6 0 1.6, to effects
-layer Arrival: Legion / War horns, Section 10, Blow 85, Growl 70, velocity 90, mix -1, level -10.5, octave -1, delay 1.9, starts at delay, amp 0.06 1.1 60 1.2
-layer Below: Idol, Shape 1 2, Level 1 80, Shape 2 2, Level 2 80, Tune 2 0.25, Sub 40, Drift 8, mix -9, level -22.0, octave -2, drive 7, amp 1.4 1 100 0.8
-layer Boom: Legion / Bass drum, Attack 20, Brightness 25, Decay 85, velocity 85, mix 1, level -6.5, octave -2, semitone -7, delay 1.86, amp 0 2.5 0 1, to effects
-layer Embers: Legion / Droplets, Scatter 95, Density 80, Chord 30, Blend 100, velocity 85, mix -12, level -14.3, octave 0, delay 2.0, amp 0.05 1.8 0 1.2, to effects
+main -3.7
+layer Chalk: Strings / Bowed / Gut, Speed 40, Force 25, Rosin 100, Body mix 10, Stiffness 40, mix -4, level -8.6, octave 1, amp 0.06 0.3 0 0.1, loop, to effects, pan -60
+layer Chant: Choir / Bass / Soft / Chant / from O / to E, Count 5, Throat -5, Tension 65, Scatter 16, mix -4, level -14.5, octave -1, amp 0.5 1 100 0.5
+layer Name: Choir / Tenor / Breath / from E / to U, Count 1, Air 100, Glide 200, mix -2, level -5.9, delay 0.9, amp 0.5 0.03 0 0.05, curve -60, to effects, pan 30
+layer Floor: Legion / Forged blow, Material 22, Size 75, Ring 75, velocity 85, mix 8, level 2.0, octave -1, delay 1.86, starts at delay, amp 0.001 1.6 0 1.6, to effects
+layer Arrival: Legion / War horns, Section 10, Blow 85, Growl 70, velocity 90, mix 3, level 0.1, octave -1, delay 1.9, starts at delay, amp 0.06 1.1 60 1.2
+layer Below: Idol, Shape 1 2, Level 1 80, Shape 2 2, Level 2 80, Tune 2 0.25, Sub 40, Drift 8, mix -9, level -20.8, octave -2, drive 7, amp 1.4 1 100 0.8
+layer Boom: Legion / Bass drum, Attack 20, Brightness 25, Decay 85, velocity 85, mix 1, level -4.7, octave -2, semitone -7, delay 1.86, amp 0 2.5 0 1, to effects
+layer Embers: Legion / Droplets, Scatter 95, Density 80, Chord 30, Blend 100, velocity 85, mix -12, level -13.3, octave 0, delay 2.0, amp 0.05 1.8 0 1.2, to effects
 tie Chalk > Name vocode 30, bands 20
 tie Chant > Arrival vocode 65, bands 18, release 260
 tie Floor > Chant duck 70, threshold -34, release 500
@@ -226,11 +226,11 @@ route random 2 > f1.cutoff 2.9, both
 fx EQ: High shelf 11000 -4.4 0.7
 macro Name: Name.level by 8, Chant.level by -10, Below.level by -10, Name.delay to 0.5
 macro Chalk: Chalk.level by 13
-macro Chorus: Chant.level by 8, Chant.Count to 8
+macro Chorus: Chant.level by 12, Chant.Count to 8
 macro Beast: Arrival.level by 6, Arrival.octave to -3, f1.mix to 100
-macro Floor: Floor.level by 10, Floor.Material to 22, Floor.Size to 100, Floor.Ring to 100
+macro Floor: Floor.level by 10, Floor.Material to 50, Floor.Size to 100, Floor.Ring to 100
 macro Small thing: Arrival.octave to 0, Floor.Size to 40, Chant.octave to 0
-macro Haste: Chalk.decay to 0.09, Chalk.attack to 0.02, Chalk.level by 10
+macro Haste: Chalk.decay to 0.09, Chalk.attack to 0.02, Chalk.level by 14
 macro Under stone: Reverb.mix to 60, Reverb.decay to 12, f1.cutoff to 170
 set Epic 70, Scale 7
 )",
