@@ -15,7 +15,7 @@
    "kinds of tie"
   ],
   [
-   "163",
+   "263",
    "factory presets"
   ]
  ],
@@ -29,7 +29,7 @@
    "title": "What it is",
    "paras": [
     "Cabal is a synthesizer for sound design: creatures, whooshes, impacts, machines, weapons, magic, ambiences and interface sounds, and pads, basses and keys when you want them. A sound has up to **eight layers**. Each layer runs one of **thirteen engines**, and **ties** let one layer drive another from the inside, so that one can strike, excite, vocode, bend, ring or duck the next.",
-    "Around the layers are two filters, modulators you drop straight onto dials, a drawn flight round the listener with Doppler, ten effects, and tools that turn one sound into a whole set of variations. It runs in stereo, 5.1 and 7.1, and comes with 163 factory presets, an empty one called **Plain**, and 210 presets for single engines and effects.",
+    "Around the layers are two filters, modulators you drop straight onto dials, a drawn flight round the listener with Doppler, ten effects, and tools that turn one sound into a whole set of variations. It runs in stereo, 5.1 and 7.1, and comes with 263 factory presets, an empty one called **Plain**, and 210 presets for single engines and effects.",
     "The header holds the preset, the three pages (**MAIN**, **SPIRITS**, **GRIMOIRE**), **Play**, **Weight**, the main level, the meters and the gear menu. **MAIN** shows the whole sound on one screen. **SPIRITS** is the voice: layers, filters and modulators. **GRIMOIRE** is for presets. Four small windows open over them: **Ties** (the connections between layers), **Crypt** (the effects), **Forces** (modulation, MIDI, voices, tuning and quality) and **Rites** (Flight, Gesture, chords and arpeggiator, steps and stutter)."
    ]
   },
@@ -285,7 +285,8 @@
    "paras": [
     "Each voice has two filters. Filter 1 starts on and Filter 2 off. Route them in **Series**, **Parallel** or **Left, right**, set the balance, and turn **Match level** on to compare types fairly. Drag in the response picture for cutoff and resonance. Under it are Cutoff, Reso, Drive (to 24 dB), Character (named after the type), Mix, Pan, Level and key follow.",
     "The **Weight** knob at the top holds the layers together as one full sound: a soft saturation, a parallel compressor that lifts the body and the tail, and some warmth in the lows. **Room** (a short, dark room) and **Width** (wider sides that leave mono as it was) are on the **Voicing** tab at the bottom, next to **Analog**. They start at 40, 20 and 30 %; at 0 % they change nothing. During a Flight they rest, since the flight places and levels the layers itself.",
-    "**Analog** (on **Voicing**) makes the voices differ from each other, and from themselves a moment later, as in an old polysynth: small wandering differences in pitch, cutoff, resonance, envelope times and level, with a soft saturation on each layer. At 0 % nothing is changed."
+    "**Analog** (on **Voicing**) makes the voices differ from each other, and from themselves a moment later, as in an old polysynth: small wandering differences in pitch, cutoff, resonance, envelope times and level, with a soft saturation on each layer. At 0 % nothing is changed.",
+    "Two switches in the gear menu's **Settings** look after the low end. **Subsonic filter** (48 dB an octave at 23 Hz) takes out what no speaker plays, and **Mono bass** keeps everything under 120 Hz in the middle. Both are on for factory and new sounds, and off in projects saved earlier, so they sound as before. The output limiter measures the peaks between the samples, so loud sounds stay at the Ceiling."
    ],
    "table": {
     "cols": [
