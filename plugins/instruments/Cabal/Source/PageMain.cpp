@@ -334,7 +334,7 @@ namespace cnc::ui
             void paint (G& g) override
             {
                 const P2 m = mid(); const bool ok = alive(), busy = ok && (dragging || h.touched == c); const float al = ok ? 1.0f : dimmed(), n = norm(), q = rad + 3;
-                g.setOpacity (1); ringDial (g, m, rad, n, twoSided() ? zero() : 0.0f, colour, ok, hot, dragging, true, false);
+                g.setOpacity (1); ringDial (g, m, rad, n, twoSided() ? zero() : 0.0f, colour, ok, hot, dragging, true, h.rowsOf (c) == 0);
                 int at = 0; for (int i = 0; i < kRows && at < 2; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c && r.on)
                 {
                     const float a = h.get (pRows + i) * 0.01f, lo_ = juce::jlimit (0.0f, 1.0f, r.both ? n - std::abs (a) : juce::jmin (n, n + a)), hi_ = juce::jlimit (0.0f, 1.0f, r.both ? n + std::abs (a) : juce::jmax (n, n + a)); juce::Path p; const float d = q + 4.0f + 2.8f * (float) at++; p.addCentredArc (m.x, m.y, d, d, 0, -2.3562f + 4.7124f * lo_, -2.3562f + 4.7124f * hi_, true); g.setColour (srcCol (r.source)); g.strokePath (p, juce::PathStrokeType (1.7f));

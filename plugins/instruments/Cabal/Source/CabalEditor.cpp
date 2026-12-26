@@ -43,14 +43,18 @@ namespace cnc::ui
         void tick() override { const Str n = name() + (h.p.presetIsEdited() ? "*" : ""); if (n != was) { was = n; repaint(); } }
         void paint (G& g) override
         {
-            const auto r = getLocalBounds().toFloat(); face (g, r.reduced (1, 1), Face::key, r.getHeight() * 0.5f, col (T().key)); ring (g, r, r.getHeight() * 0.5f);
-            auto arrow = [&] (float x, float d) { juce::Path a; const float y = r.getCentreY(); a.startNewSubPath (x - 2.4f * d, y - 4.5f); a.lineTo (x + 2.4f * d, y); a.lineTo (x - 2.4f * d, y + 4.5f); g.setColour (col (T().text)); g.strokePath (a, juce::PathStrokeType (1.7f)); };
+            const auto r = getLocalBounds().toFloat(); const bool day = &T() == &kLight;      // the family's preset bar: a solid block of the plugin's colour
+            const R body = r.reduced (1.5f).withTrimmedBottom (1.0f); const Col a = col (T().accent).darker (day ? 0.12f : 0.3f), ink = col (0xfdf6e6);
+            g.setColour (juce::Colours::black.withAlpha (day ? 0.20f : 0.45f)); g.fillRoundedRectangle (body.translated (0.3f, 2.0f), 8);
+            g.setGradientFill (juce::ColourGradient (a.brighter (0.16f), 0, body.getY(), a.darker (0.08f), 0, body.getBottom(), false)); g.fillRoundedRectangle (body, 8);
+            g.setColour (a.darker (0.35f)); g.drawRoundedRectangle (body, 8, 1.1f); g.setColour (juce::Colours::white.withAlpha (0.25f)); g.drawRoundedRectangle (body.reduced (1.4f), 7, 0.8f); ring (g, r, 8);
+            auto arrow = [&] (float x, float d) { juce::Path a; const float y = r.getCentreY(); a.startNewSubPath (x - 2.4f * d, y - 4.5f); a.lineTo (x + 2.4f * d, y); a.lineTo (x - 2.4f * d, y + 4.5f); g.setColour (col (0xfdf6e6)); g.strokePath (a, juce::PathStrokeType (1.7f)); };
             arrow (17, -1); arrow (r.getRight() - 17, 1);
-            { juce::Path star; star.addStar ({ 41, r.getCentreY() }, 5, 4.0f, 9.0f); g.setColour (col (T().accent)); g.fillPath (star); }
-            const int i = h.p.getPresetIndex(); text (g, name(), R (56, 3, r.getWidth() - 96, 17), named (name(), r.getWidth() - 96, 16.0f), col (T().text), Just::centred);
+            { juce::Path star; star.addStar ({ 41, r.getCentreY() }, 5, 4.0f, 9.0f); g.setColour (ink); g.fillPath (star); }
+            const int i = h.p.getPresetIndex(); text (g, name(), R (56, 3, r.getWidth() - 96, 17), named (name(), r.getWidth() - 96, 16.0f), ink, Just::centred);
             const int type = h.p.isComposed() ? -1 : h.p.presetType (i);
             Str sub = h.p.isComposed() ? "Composed, not saved" : h.p.isUserPreset (i) ? "Yours" : "Factory"; if (type >= 0 && type < juce::numElementsInArray (factory::kKind)) sub = Str (factory::kKind[type]) + ", " + sub.toLowerCase();
-            if (h.p.presetIsEdited()) sub << ", changed"; text (g, sub, R (56, 19, r.getWidth() - 96, 12), plex (10.5f), col (T().muted), Just::centred);
+            if (h.p.presetIsEdited()) sub << ", changed"; text (g, sub, R (56, 19, r.getWidth() - 96, 12), plex (10.5f), ink.withAlpha (0.82f), Just::centred);
         }
         void step (int d) { const int n = h.p.numPresets(); if (n > 0) { h.p.applyPreset (((h.p.getPresetIndex() + d) % n + n) % n); h.remake(); } }
         void mouseUp (const juce::MouseEvent& e) override
