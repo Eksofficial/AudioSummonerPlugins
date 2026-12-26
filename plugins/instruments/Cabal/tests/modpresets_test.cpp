@@ -87,6 +87,19 @@ int main (int argc, char** argv)
         if (verbose) std::printf ("%s / %s\n%s", m.group, m.name, line.c_str());
     };
     std::vector<std::thread> th; for (int j = 0; j < 4; ++j) th.emplace_back ([&] { for (int i; (i = next++) < modpresets::kFactoryCount;) one (i); }); for (auto& t : th) t.join();
+    // Modulation amount: at 0 the preset's rows do nothing, the macro knobs' rows still work, and the sound's own host setting is what is saved
+    for (size_t k = 0; k < bases.size(); ++k)
+        for (const auto& m : modpresets::kFactory) if (std::string (m.name) == "Candle Draught")
+        {
+            const auto& b = bases[k]; auto h = b.h; State st = b.st; load (m, h, st);
+            auto apart = [&] (const Out& a, const Out& c) { std::vector<float> d (a.x.size()); for (size_t j = 0; j < d.size(); ++j) d[j] = a.x[j] - c.x[j]; return db (rms (d, 0, d.size())) - db (rms (c.x, 0, c.x.size())); };
+            const auto full = play (b, h, st, 2); auto h0 = h; h0[(size_t) pModAmount] = 0; const auto none = play (b, h0, st, 2); auto h2 = h; h2[(size_t) pModAmount] = 200; const auto twice = play (b, h2, st, 2);
+            auto bh = bare[k].first; State bs = bare[k].second; const auto plainly = play (b, bh, bs, 2);
+            const double off = apart (none, plainly), one = apart (full, plainly), two = apart (twice, full);
+            if (! (off < -60 && one > -40 && two > -40)) { ++bad; std::printf ("FAIL amount on %s: against no modulation, 0 %% %.1f dB, 100 %% %.1f dB, 200 %% against 100 %% %.1f dB\n", b.name.c_str(), off, one, two); }
+            const auto saved = modpresets::capture (st, [&] (int c) { return c == pModAmount ? 40.0f : c < kNumParams ? h[(size_t) c] : st.get (c); });
+            auto h3 = bare[k].first; State st3 = bare[k].second; load (saved.preset ("copy", ""), h3, st3); if (std::fabs (h3[(size_t) pModAmount] - 40) > 0.01f) { ++bad; std::printf ("FAIL amount is not kept in a saved preset\n"); }
+        }
     if (bad) std::printf ("%d FAILED\n", bad); else std::printf ("all %d modulation presets passed on %d sounds\n", modpresets::kFactoryCount, (int) bases.size());
     return bad != 0;
 }

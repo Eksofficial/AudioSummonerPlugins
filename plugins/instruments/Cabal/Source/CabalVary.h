@@ -38,6 +38,7 @@ namespace cnc::vary
     inline const char* const kGroupName[kLockGroups] = { "Engines", "Sounds", "Filters", "Envelopes", "LFOs and steps", "Matrix", "Ties", "Effects", "Players", "Gesture", "Macros", "Levels, pans, mix pad", "Flight" };
     inline int groupOf (int c)                                                                // LockGroup, or -1: never rolled (output level, tuning, MIDI, key zones, mute and solo, quality)
     {
+        if (c == pModAmount) return -1;
         if (c < pFilters) { const int p = c % kLayerP; return p < 12 ? gEngines : p == lLevel || p == lPan ? gMixPad : p == lBalance ? gFilters : p == lDrive || (p >= lUniVoices && p <= lUniWidth) ? gEngines : p >= lA && p <= lR ? gEnvelopes : -1; }
         if (c < pMacros) return gFilters; if (c < pPadX) return gMacros; if (c < pFx) return gMixPad; if (c < pSendA) return gEffects; if (c < pEnvs) return -1; if (c < pLfos) return gEnvelopes; if (c < pMain) return gModulators; if (c < pTies) return -1; if (c < pRows) return gTies; if (c < kNumParams) return gMatrix;
         if (c < sFilters) { const int p = (c - sLayers) % kLayerS; return p <= sOpt + kOpts - 1 ? gEngines : p >= sDelay && p <= sAmpLoop ? gEnvelopes : p >= sToF1 && p <= sToDir ? gFilters : p == sStartRand || p >= sSub ? gEngines : -1; }
@@ -106,6 +107,7 @@ namespace cnc::vary
         if (c < pLfos) { static const Span q[kEnvP] = { { 0,0.2f }, { 0.001f,1.5f }, { 0,0.2f }, { 0.08f,4 }, { 0,90 }, { 0.05f,3 }, { -40,70 }, { 0,80 } }; const int p = (c - pEnvs) % kEnvP; return own (q[p].lo, q[p].hi); }
         if (c < pMain) return (c - pLfos) % kLfoP == oRate ? own (0.05f, 8) : own (30, 100);
         if (c < pRows) { const int k = (c - pTies) / kTieP, p = (c - pTies) % kTieP; if (! s.st.tie[(size_t) k].used() || p == yOn) return false; if (p == yTone) return own (1200, 18000); if (p == yAmount) return own (12, 85); o = { 0.15f, 0.85f }; return true; }
+        if (c >= pSpread && c < kNumParams) return false;
         if (c < kNumParams) { const auto& r = s.st.row[(size_t) (c - pRows)]; if (! r.used()) return false; if (r.dest < pFilters && r.dest % kLayerP >= lOct && r.dest % kLayerP <= lKeyFollow) return false; return own (-60, 60); }
         if (c < sFilters) { const int l = (c - sLayers) / kLayerS, p = (c - sLayers) % kLayerS; if (! s.used (l)) return false; switch (p) { case sDelay: return own (0, 0.12f); case sHold: return own (0, 0.2f); case sCurve: return own (-40, 70); case sVel: return own (20, 80); case sStartRand: return own (0, 40); default: return false; } }
         if (c < sLfos) return false; if (c < sRnds) { switch ((c - sLfos) % kLfoS) { case hPhase: return own (0, 360); case hRise: return own (0, 2); case hDelay: return own (0, 1); case hSmooth: return own (0, 55); default: return false; } }

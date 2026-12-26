@@ -112,7 +112,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.18.0 |
+| | | Cabal | 1.20.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -141,6 +141,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Cabal 1.20.0 (2026-12-26): a modulation amount, and Forces tidied
+
+1.19.0 is the Main screen layout, made alongside this on its own branch.
+
+- **Modulation amount:** 0 to 200 % in the Forces title bar, a host parameter (`mod_amount`) on every row a modulation preset owns. Macro, gesture and flight rows are not touched.
+- **Presets retuned:** five that barely changed the sound are stronger (Second Strike, Strike Hard, Moss Growth, Slow Orbit, Swarm).
+- **Your own presets:** rename and delete them (to the computer's bin), and saving over one asks first. A built-in preset's name is refused.
+- **Forces:** rows no longer repeat the source name under its heading, the amount slider is twice as long and easier to see, and the strip shows the modulators in use on one line with the rest behind More.
+- **Fix:** the Shapes button covered the LFO's rate.
 
 ### Cabal 1.18.0 (2026-12-26): more from every source, and three editors
 

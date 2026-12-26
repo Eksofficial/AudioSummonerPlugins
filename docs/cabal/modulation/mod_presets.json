@@ -60,8 +60,8 @@
    "lfo2_rate": 0.13
   },
   "rows": [
-   "lfo1>l{n}s_az=35 both",
-   "lfo2>l{n}_move=14 both"
+   "lfo1>l{n}s_az=70 both",
+   "lfo2>l{n}_move=28 both"
   ],
   "steps": {}
  },
@@ -94,11 +94,11 @@
   "name": "Moss Growth",
   "about": "A held note slowly thickens, brightens and spreads",
   "values": {
-   "env2_a": 6,
+   "env2_a": 3.5,
    "env2_d": 1,
    "env2_s": 100,
    "env2_r": 2,
-   "env2_curve": -20,
+   "env2_curve": 0,
    "env2_delay": 0,
    "env2_hold": 0,
    "env2_vel": 0,
@@ -106,9 +106,10 @@
    "env2s_sync": 0
   },
   "rows": [
-   "env2>l{n}_tone=35",
-   "env2>l{n}_detune=25",
-   "env2>l{n}_width=30"
+   "env2>l{n}_tone=55",
+   "env2>l{n}_detune=40",
+   "env2>l{n}_width=45",
+   "env2>l{n}_drive=30"
   ],
   "steps": {}
  },
@@ -369,10 +370,10 @@
   "about": "The harder the hit, the bigger the burst of tone and drive",
   "values": {
    "env2_a": 0.001,
-   "env2_d": 0.5,
+   "env2_d": 0.9,
    "env2_s": 0,
    "env2_r": 0.4,
-   "env2_curve": 50,
+   "env2_curve": 20,
    "env2_delay": 0,
    "env2_hold": 0,
    "env2_vel": 0,
@@ -380,8 +381,9 @@
    "env2s_sync": 0
   },
   "rows": [
-   "env2>l{n}_tone=50 via=vel",
-   "env2>l{n}_drive=30 via=vel"
+   "env2>l{n}_tone=75 via=vel",
+   "env2>l{n}_drive=70 via=vel",
+   "env2>l{n}_level=24 via=vel"
   ],
   "steps": {}
  },
@@ -516,10 +518,10 @@
   "about": "A second hit of tone a third of a second after the first",
   "values": {
    "env2_a": 0.004,
-   "env2_d": 0.35,
+   "env2_d": 0.6,
    "env2_s": 0,
    "env2_r": 0.4,
-   "env2_curve": 40,
+   "env2_curve": 10,
    "env2_delay": 0.35,
    "env2_hold": 0,
    "env2_vel": 0,
@@ -527,8 +529,9 @@
    "env2s_sync": 0
   },
   "rows": [
-   "env2>l{n}_tone=50",
-   "env2>l{n}_level=12"
+   "env2>l{n}_tone=80",
+   "env2>l{n}_level=45",
+   "env2>l{n}_drive=55"
   ],
   "steps": {}
  },
@@ -649,9 +652,9 @@
    "rnd1s_seed": 404
   },
   "rows": [
-   "lfo1>l{n}_fine=5 both",
-   "lfo2>l{n}_move=10 both",
-   "rnd1>l{n}s_az=25 both"
+   "lfo1>l{n}_fine=9 both",
+   "lfo2>l{n}_move=22 both",
+   "rnd1>l{n}s_az=50 both"
   ],
   "steps": {}
  }

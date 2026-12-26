@@ -108,6 +108,7 @@ namespace cnc::ui
         void setTieKind (int t, int kind);
         void cutTie (int t);
         int rowsOf (int dest) const { int n = 0; for (const auto& r : st().row) n += r.used() && r.dest == dest; return n; }
+        float rowDepth (int i) const { return get (pRows + i) * 0.01f * (md::scaled (st().row[(size_t) i]) ? get (pModAmount) * 0.01f : 1.0f); }      // -2..2: a row's amount as it works, Modulation amount included
         int rowsFrom (int src) const { int n = 0; for (const auto& r : st().row) n += r.used() && r.source == src; return n; }
         Str destName (int dest) const;
     };

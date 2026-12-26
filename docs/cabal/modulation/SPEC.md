@@ -32,6 +32,14 @@ Wired into the window in 1.17.0: the switcher is in the Forces title bar (`ModPi
 - `popPart` panels no longer take clicks themselves: they lay over the Ties tabs and the Forces tabs on Grid and Cables.
 - The player's own presets: `name`, `about`, `values`, `rows`, `steps`, `curves` in `Documents/Cabal/Module Presets/Modulation/<name>.json`.
 
+## Added in 1.20.0
+- `mod_amount` (`pModAmount`, after the filter spreads): `ModVoice::tick` scales a row by it unless a macro, the gesture or the flight drives it (`md::scaled`). A modulation preset owns it, so loading one sets 100 % and saving one keeps it. It is not a matrix target and Dice never rolls it.
+- The player's own: rename and delete from the switcher's menu (`renameModPreset`, `deleteModPreset`); the save sheet asks before writing over one.
+- Forces: `Rows` has no source column (right-click a row for "Another source..."); `forcesStrip` replaces `popStrip` there (Ties and Crypt keep theirs).
+
+## How loud each preset is
+Measured offline on 31 sustained factory sounds as the mean change per third-octave band against no modulation, with wheel, slide and pressure raised and lowered. Second Strike, Strike Hard, Moss Growth, Slow Orbit and Swarm were under or near 1.5 dB and were made stronger (now 1.1 to 2.4 dB, most others 2 to 5 dB; the two struck ones are short, so their average is low). Across the Hall follows the key, so it does nothing at C4 by design. This is a measurement, not a judgement by ear.
+
 ## Checked, and not
 `modpresets_test` loads each preset over five sounds (one layer, two three-layer sets, one factory pad, one factory drone): every name known,
 nothing dropped, the output changes, stays finite and under full scale, the macro rows stay, and `capture` reads back as the same modulation.

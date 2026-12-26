@@ -111,12 +111,14 @@ namespace cnc
     constexpr int pRows = pTies + kTies * kTieP;   // matrix amounts
 #if CABAL_FX
     constexpr int pSpread = pRows + kRows;         // the two filters' stereo spread (the Wide morph type)
-    constexpr int pInput = pSpread + 2;          // the effect's own, after everything the two share: the instrument skips them by their ids
+    constexpr int pModAmount = pSpread + 2;      // how much the modulators move things, all of it at once (added after the spreads)
+    constexpr int pInput = pSpread + 3;          // the effect's own, after everything the two share: the instrument skips them by their ids
     enum { pInLevel = pInput, pInPan, pInFilter, pInMute, pInSolo, pInTrig, pInThresh, pInHold, pInMix, kInputEnd };
     constexpr int kNumParams = kInputEnd;
 #else
     constexpr int pSpread = pRows + kRows;         // the two filters' stereo spread (the Wide morph type)
-    constexpr int kNumParams = pSpread + 2;
+    constexpr int pModAmount = pSpread + 2;        // how much the modulators move things, all of it at once (added after the spreads)
+    constexpr int kNumParams = pSpread + 3;
 #endif
 
     constexpr int layerP (int l, int p) { return pLayers + l * kLayerP + p; }
@@ -188,6 +190,7 @@ namespace cnc
         if (c >= sRnds && c < sSeqs) { const int k = (c - sRnds) % kRndS; return k == rRate || k == rSpread || k == rSmooth; }
         if (c >= sSeqs && c < sTies) { const int k = (c - sSeqs) % kSeqS; return k == qRate || k == qSwing || k == qSmooth || k == qDepth; }
         if (c >= sGlobal + uPlantRate && c <= sGlobal + uPlantSeed) return false;      // the Plant's own settings
+        if (c == pModAmount) return false;                                              // it scales the rows themselves
         return true;
     }
 
