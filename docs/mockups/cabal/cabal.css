@@ -18,10 +18,13 @@ body.light {
   --s1:#a0406a; --s2:#2b5f98; --s3:#7d6312; --s4:#6f3f98; --s5:#126e5a; --s6:#8a500a; --s7:#41519c; --s8:#246a3c;
 }
 /* Displays stay dark in both themes and take the dark tokens back. */
+:root { --screen:#0b0709; --key-black:#120d0f; }
+body.light { --screen:#2a2f36; --key-black:#2a2f36; }
 .screen { --fg:#e8dfcd; --muted:#a8977c; --line:#3a2a26; --raised:#1a1316; --accent:#d9622e; --edge:#6a5248;
   --s1:#f08fb0; --s2:#62a0e0; --s3:#d9b94c; --s4:#b98be0; --s5:#66d0b4; --s6:#e0a04a; --s7:#93a4f4; --s8:#62bd7c;
-  background:#0b0709; color:var(--fg); border:1px solid var(--line); border-radius:2px; overflow:hidden; }
+  background:var(--screen); color:var(--fg); border:1px solid var(--line); border-radius:2px; overflow:hidden; }
 
+body.light .screen { --fg:#e9eaed; --muted:#b9bcc2; --line:#434b55; --raised:#343a43; --edge:#6b737e; }
 * { box-sizing:border-box; margin:0; padding:0; }
 html,body { background:#0b0809; }
 body.light, body.light html { background:#d8ceb8; }

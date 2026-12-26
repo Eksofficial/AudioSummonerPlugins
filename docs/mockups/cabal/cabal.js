@@ -82,7 +82,7 @@ function popup(title, sub, extra = '') {
 function strip(box, start = 0) {
   box.innerHTML = '<div class="tabs">' + ['MODULATORS','MACROS','KEYBOARD'].map(n => `<button role="tab">${n}</button>`).join('') + '</div><div class="sbody"></div>';
   const tb = [...box.querySelectorAll('[role=tab]')], body = box.querySelector('.sbody');
-  const keys = () => { let h = ''; for (let i = 0; i < 43; i++) { h += `<rect x="${i*18}" y="0" width="17" height="52" fill="#e8dfcd"/>`; if (i % 7 === 0) h += `<text x="${i*18+3}" y="49" font-size="11" fill="#1a0e08">C${1+i/7}</text>`; } for (let i = 0; i < 42; i++) if (![2,6].includes(i % 7)) h += `<rect x="${i*18+12}" y="0" width="11" height="32" fill="#120d0f"/>`; return h; };
+  const keys = () => { let h = ''; for (let i = 0; i < 43; i++) { h += `<rect x="${i*18}" y="0" width="17" height="52" fill="#e8dfcd"/>`; if (i % 7 === 0) h += `<text x="${i*18+3}" y="49" font-size="11" fill="#1a0e08">C${1+i/7}</text>`; } for (let i = 0; i < 42; i++) if (![2,6].includes(i % 7)) h += `<rect x="${i*18+12}" y="0" width="11" height="32" style="fill:var(--key-black)"/>`; return h; };
   const pages = [
     () => `<div class="cells">${SOURCES.map(s => `<button style="--c:${fam(s)}" title="Drag onto a dial">${s}</button>`).join('')}</div>`,
     () => `<div class="flex around macros">${'Creak|Planks|Barn|Hollow|Dry rot|Trunk|Dust|Snap'.split('|').map(n => `<div class="dial" data-label="${n}" data-v="0" data-text="0" data-size="38" data-color="var(--s4)"></div>`).join('')}</div>`,

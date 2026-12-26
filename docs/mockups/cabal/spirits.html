@@ -5,7 +5,7 @@
 .layers { left:16px; top:72px; width:1248px; display:grid; grid-template-columns:repeat(8,1fr); gap:5px; }
 .lc { position:relative; height:54px; border:1px solid var(--line); border-radius:2px; background:var(--raised); cursor:pointer; }
 .lc[aria-selected=true] { border:2px solid var(--c); background:color-mix(in srgb,var(--c) 16%,var(--raised)); }
-.lc img { position:absolute; left:6px; top:9px; width:33px; height:34px; border:1px solid var(--edge); }
+.lc img { background:var(--screen); position:absolute; left:6px; top:9px; width:33px; height:34px; border:1px solid var(--edge); }
 .lc b { position:absolute; left:45px; top:4px; font:400 17px 'Fell SC',serif; white-space:nowrap; } .lc i { position:absolute; right:6px; top:5px; color:var(--c); font-style:normal; font-size:14px; }
 .lc .sl { position:absolute; left:45px; bottom:5px; width:52px; grid-template-columns:0 1fr 0; gap:0; height:20px; }
 .lc button { position:absolute; bottom:4px; width:23px; height:22px; border:1px solid var(--edge); border-radius:2px; font-size:14px; }
@@ -64,7 +64,7 @@ tabs($('#S'), [['SOURCE',source],['STRING',stringT],['AMP',amp],['UNISON',unison
 $('#S').insertAdjacentHTML('beforeend', engine);
 
 const P = i => { const a = i*Math.PI/4 - Math.PI/2; return [184+130*Math.cos(a), 188+130*Math.sin(a)]; };
-const nodes = () => L.map((l,i) => { const [x,y] = P(i); return `<circle cx="${x}" cy="${y}" r="15" fill="#0b0709" stroke="${c(i+1)}" stroke-width="2"/><text x="${x}" y="${y+5}" text-anchor="middle" fill="var(--fg)" font-size="14">${i+1}</text><text x="${x}" y="${i === 0 || i === 1 || i === 7 ? y-22 : y+32}" text-anchor="middle" fill="var(--fg)" font-size="14">${l[0]}</text>`; }).join('');
+const nodes = () => L.map((l,i) => { const [x,y] = P(i); return `<circle cx="${x}" cy="${y}" r="15" style="fill:var(--screen)" stroke="${c(i+1)}" stroke-width="2"/><text x="${x}" y="${y+5}" text-anchor="middle" fill="var(--fg)" font-size="14">${i+1}</text><text x="${x}" y="${i === 0 || i === 1 || i === 7 ? y-22 : y+32}" text-anchor="middle" fill="var(--fg)" font-size="14">${l[0]}</text>`; }).join('');
 tabs($('#T'), [
   ['TIES', () => scr(392, note('No ties yet') + `<svg width="368" height="390"><circle cx="184" cy="188" r="130" fill="none" stroke="var(--line)"/>${nodes()}<text x="184" y="192" text-anchor="middle" fill="var(--muted)" font-size="14">Drag one spirit onto another</text></svg>`) ],
   ['MIX PAD', () => scr(290, note('Drag the dot between the layers') + `<svg width="368" height="288" viewBox="0 12 368 360">${L.map((l,i) => `<path d="M184 188L${P(i)}" stroke="${c(i+1)}" opacity=".6"/>`).join('')}${nodes()}<circle cx="184" cy="188" r="7" fill="var(--fg)"/></svg>`) + dr('Closeness:0:0 %|Spread:0:0 %|Smooth:.4:120 ms|Depth:1:100 %',62)],
@@ -91,7 +91,7 @@ const knobs = (rows, size=30) => `<div class="flex around" style="gap:0">${dials
 const row = h => () => `<div class="flex between" style="gap:8px">${h}</div>`;
 tabs($('#M'), [
   ['MACROS', row(knobs('Creak:0:0|Planks:0:0|Barn:0:0|Hollow:0:0|Dry rot:0:0|Trunk:0:0|Dust:0:0|Snap:0:0').replace('class="flex around"','class="flex around" style="flex:1"'))],
-  ['KEYBOARD', row(`<svg width="560" height="50">${[...Array(31)].map((_,i) => `<rect x="${i*18}" width="17" height="48" fill="#e8dfcd"/>`).join('')}${[...Array(30)].map((_,i) => [2,6].includes(i%7) ? '' : `<rect x="${i*18+12}" width="11" height="30" fill="#120d0f"/>`).join('')}</svg>${seg('All,Split,Rotate,Random')}`)],
+  ['KEYBOARD', row(`<svg width="560" height="50">${[...Array(31)].map((_,i) => `<rect x="${i*18}" width="17" height="48" fill="#e8dfcd"/>`).join('')}${[...Array(30)].map((_,i) => [2,6].includes(i%7) ? '' : `<rect x="${i*18+12}" width="11" height="30" style="fill:var(--key-black)"/>`).join('')}</svg>${seg('All,Split,Rotate,Random')}`)],
   ['CHORD', row(`${k('Chord player')}${f('Key','C ▾')}${f('Chord','Triad ▾')}${f('Mode','Ionian ▾')}${f('Voicing','Close ▾')}<span class="flex">${knobs('Strum:0:0|Spread:0:0|Tilt:.5:0|Human:0:0')}</span>`)],
   ['ARP', row(`${k('Arpeggiator')}${f('Order','Up ▾')}${f('Rate','1/8 ▾')}${seg('S,T,D')}<span class="flex">${knobs('Steps:.25:16|Octaves:0:1|Gate:.8:80|Swing:.5:50')}</span>${k('Latch')}${k('Retrig',1)}`)],
   ['STUTTER', row(`${k('Stutter')}${f('Hold key','C1')}${f('Grid','1/16 ▾')}${f('Bars','2')}${k('Next beat',1)}<span class="flex">${knobs('Tone:1:20k|Fade:.1:4|Stop:.3:500|Mix:1:100')}</span>`)],

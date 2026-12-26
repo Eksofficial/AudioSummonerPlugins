@@ -19,7 +19,7 @@ Drawn from the real window of `claude/awesome-keller-x75dpm` (Cabal 1.10.1).
 - Nothing under 14 px (JUCE design units); no text fainter than `muted`. Labels 16 px Fell SC, values Spectral.
 - Square 2 px corners, hairline borders, `edge` on every control. Switched on or chosen = `accent` fill with `on-accent` text.
 - Lamps are diamonds. Dials follow `grimoire::sigilKnob`; tracks and arcs as in `cabal.js`.
-- Displays stay dark in Light. Layer colours stay by slot, effect colours by effect (mixed 58 % with ink on parchment). Toys unchanged.
+- In Light, everything near-black (displays, toy tiles, circle nodes, black keys) is dark slate `#2a2f36`, with lines `#434b55`, raised `#343a43`, text `#e9eaed` and muted `#b9bcc2`. Layer colours stay by slot, effect colours by effect (mixed 58 % with ink on parchment). Toys unchanged.
 
 ## Where controls went (only what moved or changed shape)
 - MAIN toolbar: same items and order. "A" is still A/B. "30 fps" and "hit f0" sit on the ruler row as now.
