@@ -1,5 +1,5 @@
 // Legion on its own: spirit_legion_test <part> [first model] [last model]
-// parts: pitch level safe repeat switch ties cpu rates dials gain water gate blend clips <folder>
+// parts: pitch level safe repeat switch ties cpu rates dials gain water gate blend bend clips <folder>
 // Every number comes from synthetic notes; how it sounds is for the ear.
 #include "CabalEngines.h"
 #include "CabalParams.h"
@@ -117,6 +117,16 @@ int main (int argc, char** argv)
     if (part == "switch") { double worst = 0; int wm = 0; for (int m = m0; m <= m1; ++m) { Note n (48000, m, 48); auto x = n.take (0.3); const int to = (m * 7 + 11) % kModels; n.b.opt[0] = (float) to; auto y = n.take (0.02); float jump = 0, was = x.back(), slope = 0; for (size_t i = x.size() - 4000; i + 1 < x.size(); ++i) slope = std::max (slope, std::fabs (x[i + 1] - x[i])); for (size_t i = 0; i < 130; ++i) { jump = std::max (jump, std::fabs (y[i] - was)); was = y[i]; } const double e = db (jump) - std::max (-30.0, db (slope)); if (e > worst) { worst = e; wm = m; } auto z = n.take (0.4); check (rmsOf (z) > 1e-4, "silent after the switch", kModel[to].name); }
         std::printf ("switch: biggest step in the fade against the wave's own (or -30 dB): %+.1f dB (%s)\n", worst, kModel[wm].name); check (worst < 6, "click"); }
     if (part == "dials") { std::puts ("what each dial changes (dB of difference against the note without it, first half second)"); for (int m = m0; m <= m1; ++m) { std::printf ("  %-15s", kModel[m].name); for (int d = 0; d < kDials; ++d) { const auto& i = dialInfo (eLegion, d, m); double most = -99; for (float v : { i.lo, i.hi }) { if (d == 4 && v == 0) continue; Note a (48000, m, 55), c (48000, m, 55); c.b.dial[d] = v; double e = 0, t = 0; for (int k = 0; k < 750; ++k) { a.step(); c.step(); for (int q = 0; q < kBlock; ++q) { e += std::pow (a.l[q] - c.l[q], 2); t += a.l[q] * a.l[q]; } } most = std::max (most, 10 * std::log10 (e / (t + 1e-12) + 1e-9)); } std::printf (" %4.0f", most); if (most < -50 && d != 7) std::printf ("!"); } std::puts (""); } }
+    if (part == "bend")     // our own models: the pitch is followed after the note has started, and horns and iron last while the key is down
+    {
+        for (int m = std::max (m0, kFirstOrganic); m <= m1; ++m)
+        {
+            const char* w = kModel[m].name; Note a (48000, m, 48), c (48000, m, 48); a.take (0.1); c.take (0.1); for (auto& h : c.hz) h *= 2; const auto x = a.take (0.4), y = c.take (0.4);
+            std::vector<float> d (x.size()); for (size_t i = 0; i < x.size(); ++i) d[i] = x[i] - y[i]; const double moved = db (rmsOf (d)) - db (rmsOf (x)); std::printf ("  %-15s bend %+6.1f", w, moved); check (moved > -12, "the pitch is not followed", w);
+            if (m == kFirstOrganic + 2 || m == kFirstOrganic + 3) { Note n (48000, m, 48); n.take (0.5); const auto early = n.take (1.0); n.take (6.0); const auto late = n.take (1.0); const double held = db (rmsOf (late)) - db (rmsOf (early)); std::printf ("  held after 7 s %+6.1f", held); check (held > -12, "a held key does not hold", w); }
+            std::puts ("");
+        }
+    }
     if (part == "ties") { std::puts ("Strike: level after against before; FM: change of the loudest band when it starts at 0, at 0.0001 (dB), and the whole at 0.25; Excite: the body fed with a 200 Hz tone");
         for (int m = m0; m <= m1; ++m)
         {

@@ -50,6 +50,7 @@ namespace cnc::vary
     // The engine dials whose whole range is not musical, in the dial's own unit. lo > hi: never rolled (it would move the tuning, or cut the player's sound).
     inline bool dialSpan (int e, int mode, int d, Span& s)
     {
+        if (e == eLegion && d == 0 && mode >= kFirstOrganic && mode < kFirstOrganic + 4) return false;      // a material, a weapon, a section, a kind: a take does not swap the instrument
         struct D { int e, d; float lo, hi; }; static const D t[] = {
             { eRelic,0,0,90 }, { eRelic,1,25,200 }, { eRelic,2,0,40 }, { eRelic,3,0,60 }, { eRelic,4,-12,12 }, { eRelic,5,1500,20000 }, { eRelic,6,24,400 }, { eRelic,7,-6,6 }, { eRelic,8,-1.5f,1.5f }, { eRelic,9,0,70 }, { eRelic,10,20,160 }, { eRelic,11,0,70 },
             { eCodex,2,0,16 }, { eCodex,3,0,40 }, { eCodex,4,0,5 }, { eCodex,5,1800,20000 }, { eCodex,6,-70,70 }, { eCodex,7,1,5 }, { eCodex,8,0,60 }, { eCodex,10,-8,4 },

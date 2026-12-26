@@ -418,7 +418,7 @@ namespace cnc::ui
     float ValueCtl::zero() const { if (const float bottom = di ? di->lo : control (c).lo; bottom <= -59.95f && Str (di ? di->unit : control (c).unit) == "dB") return 0; return ! twoSided() ? 0.0f : di ? unwarp (0, di->lo, di->hi, di->centre) : normOf (control (c), 0); }
     Str ValueCtl::shown() const
     {
-        if (fmt) return fmt (own()); if (di) return show (own(), di->unit, di->decimals, twoSided()); const auto& p = control (c);
+        if (fmt) return fmt (own()); if (di) { if (const char* w = legionWord (di, own())) return w; return show (own(), di->unit, di->decimals, twoSided()); } const auto& p = control (c);
         if (p.kind == 2) return p.choices[juce::jlimit (0, p.numChoices - 1, h.geti (c))]; if (p.kind == 1) return h.on (c) ? "On" : "Off"; return show (h.get (c), p.unit, p.decimals, twoSided());
     }
     void ValueCtl::tick() { const float n = norm(), l = h.sounding ? h.v.live[(size_t) c] : 0; const int r = h.rowsOf (c); if (std::abs (n - wasN) > 1e-6f || std::abs (l - wasL) > 0.002f || r != wasRows || wasTouched != (h.touched == c)) { wasTouched = h.touched == c; wasN = n; wasL = l; wasRows = r; repaint(); } }

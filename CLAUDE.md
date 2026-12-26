@@ -78,6 +78,7 @@ Known and left:
 - Text size and window size: `sk::kTextScale` (`Common/Source/SkText.h`) and `sk::kDefaultUiScale` scale every window.
 - Plugins live in `plugins/<group>/<Plugin>/` (list the folder for what is in a group); each group has a workflow `Build <group>`. `console` is sold as Pillars (bundle key `console` 206), `console2` as Pillars II (`console2` 207), both 25 USD a plugin. Retired plugins live in `retired/<Plugin>/`, are never built, and some engines there are still included by live plugins (Farcall, Upmix71, Conflagration), so don't delete them.
 - Ashes FX (`plugins/instruments/AshesFX`) is built from `Ashes/Source`: a change there bumps both VERSION files. The same goes for Cabal FX (`CabalFX`), built from `Cabal/Source`.
+- Cabal and Cabal FX also play Forged's and Gurdy's models (`Cabal/Source/SpiritOrganic.h`): a change that alters their sound bumps `Cabal` and `CabalFX` too.
 - Each plugin: `plugin.cmake`, `VERSION`, `Source/` with
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`
   (traits), `*Editor.h/.cpp` (UI). Add a plugin: its folder, a line in

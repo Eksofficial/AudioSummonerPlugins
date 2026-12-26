@@ -453,14 +453,14 @@ set Drift 9, Voice spread 14
 R"(Choir Slam
 A wall of voices cut by a war drum and left in the vault. Try fifths, and Vowel by hand.
 voices, dark, ritual, tonal
-main -2.3
-layer Drum: Iron / Drum / Skin / Mallet, Hardness 60, Contact 2, Decay 1, Size -9, Noise 25, velocity 80, mix -1, level 1.6, amp 0 1 0 0.5
-layer Punch: Legion / Bass drum, Attack 55, Brightness 35, Decay 62, octave -2, velocity 80, mix 0, level -0.3, amp 0.001 0.6 0 0.1, to direct
-layer Men: Choir / Bass / Hard / Chant / from A / to U, Count 8, Scatter 26, Timing 15, Tension 85, octave -1, mix -2, level 1.3, amp 0.002 1.4 0 0.6, to f1
-layer Women: Choir / Alto / Hard / from E / to A, Count 5, Scatter 18, Air 45, Timing 10, mix -7, level -3.9, amp 0.002 1.0 0 0.5, to f1
-layer Breath: Legion / Snare drum, Noise 95, Shell 55, Decay 60, mix -12, level -10.5, amp 0 0.4 0 0.2
-layer Ghost: Choir / High / Breath / from O / to U, Count 4, Air 80, Glide 700, mix -13, level -11.2, delay 0.5, starts at delay, amp 0.4 1.8 0 0.8, to effects
-layer Horns: Legion / War horns, Section 10, Blow 80, Growl 65, mix -4, level -0.7, octave -1, velocity 80, amp 0.002 1.6 0 0.6, to f1
+main -2.7
+layer Drum: Iron / Drum / Skin / Mallet, Hardness 60, Contact 2, Decay 1, Size -9, Noise 25, velocity 80, mix -1, level 2.0, amp 0 1 0 0.5
+layer Punch: Legion / Bass drum, Attack 55, Brightness 35, Decay 62, octave -2, velocity 80, mix 0, level 0.1, amp 0.001 0.6 0 0.1, to direct
+layer Men: Choir / Bass / Hard / Chant / from A / to U, Count 8, Scatter 26, Timing 15, Tension 85, octave -1, mix -2, level 1.7, amp 0.002 1.4 0 0.6, to f1
+layer Women: Choir / Alto / Hard / from E / to A, Count 5, Scatter 18, Air 45, Timing 10, mix -7, level -3.6, amp 0.002 1.0 0 0.5, to f1
+layer Breath: Legion / Snare drum, Noise 95, Shell 55, Decay 60, mix -12, level -10.1, amp 0 0.4 0 0.2
+layer Ghost: Choir / High / Breath / from O / to U, Count 4, Air 80, Glide 700, mix -13, level -10.9, delay 0.5, starts at delay, amp 0.4 1.8 0 0.8, to effects
+layer Horns: Legion / War horns, Section 10, Blow 80, Growl 65, mix -4, level -0.2, octave -1, velocity 80, amp 0.002 1.6 0 0.6, to f1
 layer War drum: Legion / Forged blow, Material 93, Size 88, Ring 45, mix -1, level 2.0, octave -1, velocity 80, amp 0.001 1.4 0 0.5
 tie Breath > Men vocode 30, bands 28
 tie Drum > Men duck 40, threshold -30, release 120
