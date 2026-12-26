@@ -457,7 +457,7 @@ namespace cnc::ui
     {
         const float n = norm(); auto &y = h.glide[(size_t) c]; auto &at = h.glideAt[(size_t) c]; const bool fresh = h.beat - at > 3 || at == 0; at = h.beat; if (fresh || dragging || ! Host::moves() || std::abs (n - y) < 0.004f) { if (y != n) { y = n; repaint(); } } else { y += (n - y) * 0.26f; repaint(); }      // 110 ms at 30 a second
         ValueCtl::tick();
-        if (trail == nullptr) trail = std::make_shared<Trail>(); if (trail->push (y)) repaint();
+        if (trail == nullptr) trail = std::make_shared<Comet>(); if (trail->push (y)) repaint();
     }
     float dragStep (const juce::MouseEvent& e, P2& last)
     {

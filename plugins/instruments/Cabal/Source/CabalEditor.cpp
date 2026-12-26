@@ -1,6 +1,7 @@
 #include "CabalEditor.h"
 #include "CabalPresets.h"
 #include "CabalPrefs.h"
+#include "CabalSparks.h"
 
 namespace cnc::ui
 {
@@ -151,6 +152,7 @@ namespace cnc::ui
         quietTicks = any ? 0 : quietTicks + 1; h.sounding = quietTicks < 60; if (h.sounding) { h.flownAt = (h.flownAt + 1) % Host::kFlown; h.flownMany = juce::jmin ((int) Host::kFlown, h.flownMany + 1); for (int i = 0; i < 4; ++i) h.flown[(size_t) i][(size_t) h.flownAt] = h.v.mod[(size_t) (mFlyAngle + i)]; } else h.flownMany = 0;                // the pictures stand still two seconds after silence
         ++h.beat; if (h.dragSrc > 0 && h.dragOver != nullptr && ++h.dragHeld == 15) if (auto* o = dynamic_cast<Ctl*> (h.dragOver.getComponent())) { o->heldOver(); repaint(); }
         if (h.dragSrc > 0 && h.dragOver != nullptr && h.dragHeld < 16) h.dragOver->repaint();
+        if (const int n = h.p.presetsPicked(); n != picked) { if (picked >= 0 && sparksOn()) h.ignitedAt = sparkNow(); picked = n; }
         if (const auto m2 = h.p.takeMessage(); m2.isNotEmpty()) h.status = m2; if (const int n = h.p.generation(); n != built) { built = n; h.rebuild = true; }
         {   // nor under an open menu or a field being typed in (a right-click that also selects asks for a rebuild); a menu's action runs one message after it closes, hence two ticks more
             const auto* f = juce::Component::getCurrentlyFocusedComponent(); const auto* c = f != nullptr ? dynamic_cast<const Ctl*> (f->getParentComponent()) : nullptr;

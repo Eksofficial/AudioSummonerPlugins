@@ -1,5 +1,6 @@
 // Cabal: TIES, the routing between spirits. The circle, the 8 x 8 grid, patterns and the mix pad; one tie's signal, response and settings.
 #include "CabalEditor.h"
+#include "CabalSparks.h"
 #include <deque>
 
 namespace cnc::ui
@@ -66,13 +67,17 @@ else text (g, nm, R (c.x - wd / 2, co > 0.1f ? c.y - n - 21 : c.y + n + 5, wd, 1
         }
     }
     // the light of the ties: fine threads that carry the source's own wave towards the target, as strong as it drives; a Strike lands in sparks
+    // how far a tie has drawn itself after a preset was loaded: the i-th one shown, 1 when nothing is lighting
+    static float tieLit (const Host& h, int i) { return igniting (h) ? lit (h, i, 0.45, 0.16, 0.45) : 1.0f; }
     void TieCircle::light (float ms)
     {
+        int order = 0; if (igniting (h)) for (int l = 0; l < kNodes; ++l) if (const float a = lit (h, l, 0.0, 0.07, 0.5); a > 0 && a < 1 && h.engineOf (l) < kEngines) L.point (spot (l), node() * (1.6f + 1.2f * a), Tint (slotCol (l)).main, 0.9f * (1 - a));
         const auto& st = h.st(); const P2 m = centre(); const float dt = L.dt(); for (int l = 0; l < kNodes; ++l) tint[(size_t) l] = Tint (slotCol (l)); auto waveOf = [this] (int l) { return Host::isInput (l) ? h.v.inputWave.data() : h.v.layerWave[(size_t) l].data(); };
         if (const float f = 1 - (float) (Host::nowMs() - h.cutAt) / 150; f > 0 && f <= 1 && h.cutTieWas.used() && Host::moves()) { const P2 a = spot (h.cutTieWas.from), b = spot (h.cutTieWas.to), c = (a + b) * 0.5f; const Bend w { a, c + (m - c) * 0.32f, b }; P2 p[24]; for (int i = 0; i < 24; ++i) p[i] = w.at ((float) i / 23); L.poly (p, 24, tint[(size_t) h.cutTieWas.from].main, f, 1.6f); } juce::ignoreUnused (ms);      // a cut tie fades
         for (int t = 0; t < kTies; ++t)
         {
-            const auto& e = st.tie[(size_t) t]; const auto& v = h.v.tie[(size_t) t]; const bool struck = v.hits != hits[(size_t) t]; hits[(size_t) t] = v.hits; auto& fl = flash[(size_t) t]; fl *= std::exp (-dt * 7); if (! shown (t)) continue; const bool on = live (h, t), sel = t == h.tie; const Tint& k = tint[(size_t) e.from]; const auto way = bend (t); const float grown = Host::moves() ? juce::jlimit (0.02f, 1.0f, (float) (Host::nowMs() - h.born[(size_t) t]) / 200) : 1.0f;
+            const auto& e = st.tie[(size_t) t]; const auto& v = h.v.tie[(size_t) t]; const bool struck = v.hits != hits[(size_t) t]; hits[(size_t) t] = v.hits; auto& fl = flash[(size_t) t]; fl *= std::exp (-dt * 7); if (! shown (t)) continue; const float drawn = tieLit (h, order++); if (drawn <= 0) continue; const bool on = live (h, t), sel = t == h.tie; const Tint& k = tint[(size_t) e.from]; const auto way = bend (t); const float grown = juce::jmin (drawn, Host::moves() ? juce::jlimit (0.02f, 1.0f, (float) (Host::nowMs() - h.born[(size_t) t]) / 200) : 1.0f);
+            if (drawn < 1) { const P2 q = way.at (drawn); L.point (q, 14, k.main, 0.9f); L.point (q, 4, k.hot, 1.6f); }
             const float to = h.sounding && on ? juce::jlimit (0.0f, 1.0f, v.drive) : 0; auto& dr = glow[(size_t) t]; dr += (to - dr) * (to > dr ? 0.6f : 0.25f); if (dr < 0.002f && to <= 0) dr = 0; const float am = std::abs (h.get (tieP (t, yAmount))) * 0.01f, w = amount ? am : dr, dim = on ? 1.0f : 0.3f; const int threads = big ? 7 : 5; const float room = (big ? 3.0f : 2.0f) + (big ? 9.0f : 5.0f) * w; const float* y = waveOf (e.from); float pk = 0.02f; for (int i = 0; i < 96; ++i) pk = juce::jmax (pk, std::abs (y[i]));
             if (struck && on && h.sounding && e.kind == tStrike) { fl = 1; const P2 d = way.b - way.at (0.9f), u = d / juce::jmax (0.1f, d.getDistanceFromOrigin()); for (int i = 0; i < (big ? 42 : 18); ++i) { const bool jet = i % 3 != 0; const float an = (sparks.rnd() - 0.5f) * (jet ? 0.42f : 2.8f), sp = -(40 + (jet ? 330 : 170) * reachOf (sparks.rnd())); const P2 q (u.x * std::cos (an) - u.y * std::sin (an), u.x * std::sin (an) + u.y * std::cos (an)); sparks.add (way.b.x, way.b.y, q.x * sp, q.y * sp, 0.35f + 0.4f * sparks.rnd(), 0.6f + sparks.rnd()).tag = e.from; } }
             constexpr int N = 56; P2 mid_[N], side[N], p[N]; float s[N], lift[N]; for (int i = 0; i < N; ++i) { const float u = grown * (float) i / (N - 1); mid_[i] = way.at (u); const P2 q = way.at (u + 0.02f) - way.at (u - 0.02f); const float len = juce::jmax (0.01f, q.getDistanceFromOrigin()); side[i] = { -q.y / len, q.x / len }; float at_ = (0.45f * u - v.flow) * 95; at_ -= 95 * std::floor (at_ / 95); const int z = juce::jmin (94, (int) at_); lift[i] = dr > 0 ? (y[z] + (y[z + 1] - y[z]) * (at_ - (float) z)) / pk * dr : 0; }
@@ -95,9 +100,10 @@ else text (g, nm, R (c.x - wd / 2, co > 0.1f ? c.y - n - 21 : c.y + n + 5, wd, 1
         place(); const double ms = Host::nowMs(); const auto r = getLocalBounds().toFloat(); const P2 m = centre(); const auto& st = h.st();
         std::uint64_t names = T().inset; for (int l = 0; l < kNodes; ++l) names = names * 1099511628211ull + (std::uint64_t) (h.engineOf (l) * 2 + (h.on (h.muteOf (l)) ? 1 : 0));
         if (L.begin (g, r, h.beat, names, [this] (G& q) { still (q); }, 0.32f, 0.4f)) light ((float) ms); L.show (g, 0.8f);
+        std::array<float, kTies> litBy {}; for (int t = 0, order = 0; t < kTies; ++t) if (shown (t)) litBy[(size_t) t] = tieLit (h, order++);
         for (int pass = 0; pass < 2; ++pass) for (int t = 0; t < kTies; ++t)                  // the arrowheads
         {
-            const auto& e = st.tie[(size_t) t]; if (! shown (t) || (t == h.tie) != (pass == 1)) continue; const float grown = Host::moves() ? juce::jlimit (0.02f, 1.0f, (float) (ms - h.born[(size_t) t]) / 200) : 1.0f; const auto way = bend (t); const Col k = slotCol (e.from, live (h, t) ? 1.0f : 0.35f);
+            const auto& e = st.tie[(size_t) t]; if (! shown (t) || (t == h.tie) != (pass == 1) || litBy[(size_t) t] <= 0.06f) continue; const float grown = juce::jmin (litBy[(size_t) t], Host::moves() ? juce::jlimit (0.02f, 1.0f, (float) (ms - h.born[(size_t) t]) / 200) : 1.0f); const auto way = bend (t); const Col k = slotCol (e.from, live (h, t) ? 1.0f : 0.35f);
             const P2 a = way.at (grown), b = way.at (grown - 0.06f); const P2 d = (a - b) / juce::jmax (0.1f, a.getDistanceFrom (b)), n (-d.y, d.x); juce::Path ar; const float s = big ? 5.0f : 3.8f; const P2 tip_ = a + d * 4.0f; ar.addTriangle (tip_, a - d * s + n * s * 0.8f, a - d * s - n * s * 0.8f); g.setColour (t == h.tie ? k.interpolatedWith (col (kDark.text), 0.45f) : k); g.fillPath (ar);
         }
         for (int l = 0; l < kNodes; ++l)
@@ -114,7 +120,7 @@ else text (g, nm, R (c.x - wd / 2, co > 0.1f ? c.y - n - 21 : c.y + n + 5, wd, 1
         }
         for (int pass = 0; pass < 2; ++pass) for (int t = 0; t < kTies; ++t)                  // the tags above everything: the kind, and the amount where there is room for it
         {
-            if (! shown (t) || (t == h.tie) != (pass == 1)) continue; const auto& e = st.tie[(size_t) t]; const bool sel = t == h.tie, on = live (h, t); const Col k = slotCol (e.from, on ? 1.0f : 0.5f); const P2 c = tag[(size_t) t]; const float q2 = disc(), s = big ? 12.0f : 8.5f; g.setColour (col (kDark.panel)); g.fillEllipse (R (2 * q2, 2 * q2).withCentre (c)); g.setColour (sel ? col (kDark.text) : t == hoverTie ? col (kDark.trace) : k); g.drawEllipse (R (2 * q2, 2 * q2).withCentre (c), sel ? 1.6f : 1.0f); tieIcon (g, e.kind, R (s, s).withCentre (c), k);
+            if (! shown (t) || (t == h.tie) != (pass == 1) || litBy[(size_t) t] < 1) continue; const auto& e = st.tie[(size_t) t]; const bool sel = t == h.tie, on = live (h, t); const Col k = slotCol (e.from, on ? 1.0f : 0.5f); const P2 c = tag[(size_t) t]; const float q2 = disc(), s = big ? 12.0f : 8.5f; g.setColour (col (kDark.panel)); g.fillEllipse (R (2 * q2, 2 * q2).withCentre (c)); g.setColour (sel ? col (kDark.text) : t == hoverTie ? col (kDark.trace) : k); g.drawEllipse (R (2 * q2, 2 * q2).withCentre (c), sel ? 1.6f : 1.0f); tieIcon (g, e.kind, R (s, s).withCentre (c), k);
             const R b = chip[(size_t) t]; if (b.isEmpty()) continue; const float a = h.get (tieP (t, yAmount)); g.setColour (col (T().inset, 0.88f)); g.fillPath (tile (b, 3)); if (sel || t == hoverTie) { g.setColour (sel ? col (kDark.text, 0.8f) : col (kDark.trace)); g.strokePath (tile (b, 3), juce::PathStrokeType (1)); } text (g, (a > 0 ? "+" : "") + Str (juce::roundToInt (a)), b, plex (big ? 12.0f : 11.0f, 1), sel ? col (kDark.text) : k, Just::centred);
         }
         if (from >= 0) { g.setColour (col (kDark.trace)); g.drawLine ({ spot (from), at }, 1.8f); halo (g, at, 12, col (kDark.trace), 0.8f); }
@@ -140,7 +146,7 @@ else text (g, nm, R (c.x - wd / 2, co > 0.1f ? c.y - n - 21 : c.y + n + 5, wd, 1
         if (k.isKeyCode (K::upKey) || k.isKeyCode (K::downKey)) { const int c = tieP (t, yAmount); h.touched = c; h.change (c, juce::jlimit (-100.0f, 100.0f, h.get (c) + (k.isKeyCode (K::upKey) ? 1.0f : -1.0f) * (k.getModifiers().isShiftDown() ? 0.1f : 1.0f))); h.status = tieText (h, t); repaint(); return true; }
         if (k.getTextCharacter() == 'm') { h.change (tieS (t, zMute), h.on (tieS (t, zMute)) ? 0.0f : 1.0f); h.status = tieText (h, t) + (h.on (tieS (t, zMute)) ? " Muted." : " Sounding."); repaint(); return true; } return false;
     }
-    void TieCircle::tick() { const double ms = Host::nowMs(); double last = h.cutAt; for (double b : h.born) last = juce::jmax (last, b); if ((h.sounding && (! h.slow || (h.beat & 1))) || moving != h.sounding || ms - last < 260 || L.busy() || sparks.any()) repaint(); moving = h.sounding; }
+    void TieCircle::tick() { const double ms = Host::nowMs(); double last = h.cutAt; for (double b : h.born) last = juce::jmax (last, b); if ((h.sounding && (! h.slow || (h.beat & 1))) || moving != h.sounding || ms - last < 260 || igniting (h) || std::exchange (lighting, igniting (h)) || L.busy() || sparks.any()) repaint(); moving = h.sounding; }
 
     //========================================================================== the list of all ties
     void tieList (Panel& p, float top, float rowH)

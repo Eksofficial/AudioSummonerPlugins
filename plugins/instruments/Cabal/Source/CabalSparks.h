@@ -9,6 +9,17 @@ namespace cnc::ui
     inline bool sparksOn() { return prefs::animations() && Host::moves(); }
     inline double sparkNow() { return juce::Time::getMillisecondCounterHiRes() * 0.001; }
 
+    // ---- ignite: a preset draws itself in. 0..1 for the i-th thing to light, `delay` after the load, one every `step`, each over `length` seconds
+    inline float lit (const Host& h, int i, double delay, double step, double length) { return (float) juce::jlimit (0.0, 1.0, (sparkNow() - h.ignitedAt - delay - step * i) / length); }
+    inline bool igniting (const Host& h) { return sparksOn() && sparkNow() - h.ignitedAt < 2.4; }
+
+    // ---- heat: the colour of an arc by how far along it is
+    inline Col heat (float u, bool cold)
+    {
+        const Col lo (cold ? 0xff1c3a8au : 0xff8c1410u), mid (cold ? 0xff4f98e6u : 0xffee7034u), hi (cold ? 0xffdcf4ffu : 0xffffe8aeu);
+        return u < 0.5f ? lo.interpolatedWith (mid, 2 * juce::jmax (0.0f, u)) : mid.interpolatedWith (hi, 2 * juce::jmin (1.0f, u) - 1);
+    }
+
     // ---- embers: small squares that rise, waver and die
     struct Embers
     {
@@ -20,6 +31,12 @@ namespace cnc::ui
             if (e.size() >= kMost) return;
             const float pick = r.nextFloat(); const Col k = pick < 0.22f ? c.interpolatedWith (juce::Colour (0xffffd9a0), 0.7f) : pick < 0.4f ? col (T().accent) : c;
             e.push_back ({ at.x + (r.nextFloat() - 0.5f) * spread, at.y + (r.nextFloat() - 0.5f) * 2, (r.nextFloat() - 0.62f) * 14, -10 - r.nextFloat() * 26, 0, 0.45f + r.nextFloat() * 0.85f, r.nextFloat() < 0.15f ? 3.0f : 2.0f, k });
+        }
+        // one thrown outwards, from a point on an arc
+        void fling (P2 at, P2 out, Col c)
+        {
+            if (e.size() >= kMost) return; const float sp = 10 + r.nextFloat() * 34;
+            e.push_back ({ at.x, at.y, out.x * sp + (r.nextFloat() - 0.5f) * 10, out.y * sp - 12, 0, 0.35f + r.nextFloat() * 0.7f, r.nextFloat() < 0.15f ? 3.0f : 2.0f, c });
         }
         // moves them on; the area to repaint, empty when nothing is or was there
         juce::Rectangle<int> step()
@@ -42,7 +59,7 @@ namespace cnc::ui
     };
 
     // ---- a dial's comet and runes
-    struct Trail
+    struct Comet
     {
         static constexpr int N = 10; static constexpr double kRunes = 1.5;
         std::array<float, N> v {}; bool primed = false, was = false; double full = -1.0e9;

@@ -111,7 +111,7 @@ namespace cnc::ui
             }
             std::uint64_t stamp()
             {
-                std::uint64_t k = stir (stir (stir (T().bg, (float) getWidth()), (float) getHeight()), (float) h.p.desk.unit); k = stir (stir (k, keySeconds (h)), h.st().settle); k = stir (k, (float) h.layer); k = stir (stir (k, h.st().gesture.on ? 1.0f : 0.0f), h.st().gesture.exact ? 1.0f + (float) h.st().gesture.ends : 0.0f); k = stir (k, (float) h.p.tempo()); k = stir (k, range); k = stir (k, h.grain != nullptr ? (float) h.grain->mask : 0.0f);
+                std::uint64_t k = stir (stir (stir (T().bg, (float) getWidth()), (float) getHeight()), (float) h.p.desk.unit); k = stir (stir (k, keySeconds (h)), h.st().settle); k = stir (k, (float) h.layer); k = stir (stir (k, h.st().gesture.on ? 1.0f : 0.0f), h.st().gesture.exact ? 1.0f + (float) h.st().gesture.ends : 0.0f); k = stir (k, (float) h.p.tempo()); k = stir (k, range); k = stir (k, h.grain != nullptr ? (float) h.grain->mask : 0.0f); k = stir (k, igniting (h) ? 1.0f : 0.0f);
                 for (int l = 0; l < kLayers; ++l) { k = stir (k, (float) h.engineOf (l)); if (! used (h, l)) continue; for (int c : { layerS (l, sDelay), layerS (l, sHold), layerS (l, sCurve), layerS (l, sAmpSync), layerS (l, sFromDelay), layerP (l, lA), layerP (l, lD), layerP (l, lS), layerP (l, lR), layerP (l, lLevel), layerP (l, lMute), layerP (l, lSolo), layerP (l, lOct) }) k = stir (k, h.get (c)); }
                 return k;
             }
@@ -121,6 +121,7 @@ namespace cnc::ui
                 if (gr.mask != 0 && (gr.part() >= 1 || ! sparksOn())) gr.mask = 0;
                 const auto k = stamp(); if (k != key) { key = k; ground = {}; for (int l = 0; l < kLayers; ++l) gr.to[(size_t) l] = lineOf (l); gr.last = gr.to; repaint(); }
                 if (gr.mask != 0) repaint();
+                if (igniting (h)) { repaint(); for (int l = 0; l < kLayers; ++l) if (const float u = lit (h, l, 0.05, 0.08, 0.65); u > 0 && u < 1 && ! gr.to[(size_t) l].empty()) embers.emit (gr.to[(size_t) l][(size_t) (u * (float) (Grain::N - 1))], slotPage (l), 6); }
                 burn();
                 const float at = h.p.gestureRunning() ? h.p.gestureProgress() : -1.0f; const float now = at < 0 ? -1.0f : xOf (at * keySeconds (h));
                 if (std::abs (now - headAt) > 0.4f) { for (float x : { headAt, now }) if (x >= 0) repaint ((int) x - 3, (int) kTop - 14, 7, getHeight() - (int) kTop + 14); headAt = now; }
@@ -131,6 +132,19 @@ namespace cnc::ui
                 const auto& s = span[(size_t) l]; if (! s.on || s.silent || s.y.empty()) return {}; const float a = xOf (s.start), b = xOf (s.end), yB = base (l), tallest = levelTall (l);
                 Grain::Line p { { a, yB } }; for (int i = 0; i < (int) s.y.size(); ++i) p.push_back ({ a + (b - a) * (float) (i + 1) / (float) s.y.size(), yB - tallest * std::pow (s.y[(size_t) i], 0.55f) });
                 return Grain::even (p);
+            }
+            // a loaded preset: each lane draws itself from its start with a bright tip, then flashes once
+            void drawLighting (G& g) const
+            {
+                for (int l = 0; l < kLayers; ++l)
+                {
+                    const auto& p = h.grain->to[(size_t) l]; const float u = lit (h, l, 0.05, 0.08, 0.65); if (p.empty() || u <= 0) continue; const int n = (int) (u * (float) (p.size() - 1)); const Col k = slotPage (l);
+                    juce::Path line; line.startNewSubPath (p[0]); for (int i = 1; i <= n; ++i) line.lineTo (p[(size_t) i]);
+                    const float flash = u < 1 ? 0.0f : 1.0f - lit (h, l, 0.7, 0.08, 0.5);
+                    if (flash > 0) { g.setColour (k.withAlpha (0.35f * flash)); g.strokePath (line, juce::PathStrokeType (8.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); }
+                    g.setColour (k.interpolatedWith (col (T().value), 0.6f * flash)); g.strokePath (line, juce::PathStrokeType (l == h.layer ? 2.0f : 1.4f, juce::PathStrokeType::curved));
+                    if (u < 1) { const P2 tip = p[(size_t) n]; g.setColour (k.withAlpha (0.35f)); g.fillEllipse (R (18, 18).withCentre (tip)); g.setColour (col (0xfdf8f2u)); g.fillEllipse (R (6, 6).withCentre (tip)); }
+                }
             }
             // embers where the sound is now on each lane: more of them where the layer is louder, so a tail thins as it dies
             Embers embers; double started = -1.0e9; int voices = 0;
@@ -158,7 +172,7 @@ namespace cnc::ui
                 {
                     const auto& s = span[(size_t) l]; const bool sel = l == h.layer; const float yB = base (l);
                     if (sel) { const R band (8, laneY (l) + 0.5f, r.getWidth() - 16, laneH() - 1); g.setColour (slotPage (l, 0.13f)); g.fillRoundedRectangle (band, 7); g.setColour (slotPage (l)); g.fillRoundedRectangle (R (band.getX() + 1, band.getY() + 6, 3, band.getHeight() - 12), 1.5f); }
-                    if (! s.on || (h.grain != nullptr && (h.grain->mask >> l & 1))) continue; if (s.silent) { text (g, "starts after the end", R (x0 + 6, laneY (l), 140, laneH()), plex (10), muted); continue; }
+                    if (! s.on || (h.grain != nullptr && (h.grain->mask >> l & 1)) || igniting (h)) continue; if (s.silent) { text (g, "starts after the end", R (x0 + 6, laneY (l), 140, laneH()), plex (10), muted); continue; }
                     if (s.y.empty()) continue; const bool sounds = marks::heard (get, l); const float a = xOf (s.start), b = xOf (s.end), tallest = levelTall (l); const Col k = slotPage (l, sounds ? 1.0f : 0.35f);
                     auto at = [&] (int i) { return P2 (a + (b - a) * (float) (i + 1) / (float) s.y.size(), yB - tallest * std::pow (s.y[(size_t) i], 0.55f)); };
                     juce::Path line; line.startNewSubPath (a, yB); size_t top = 0; for (int i = 0; i < (int) s.y.size(); ++i) { line.lineTo (at (i)); if (s.y[(size_t) i] > s.y[top] + 1.0e-4f) top = (size_t) i; }
@@ -193,6 +207,7 @@ namespace cnc::ui
                 if (ground.isNull() || ground.getWidth() != juce::roundToInt ((float) getWidth() * z) || textHook != nullptr) { ground = juce::Image (juce::Image::ARGB, juce::roundToInt ((float) getWidth() * z), juce::roundToInt ((float) getHeight() * z), true); G q (ground); q.addTransform (juce::AffineTransform::scale (z)); still (q); }
                 g.drawImageTransformed (ground, juce::AffineTransform::scale (1 / z));
                 if (h.grain != nullptr && h.grain->mask != 0) h.grain->draw (g);
+                else if (h.grain != nullptr && igniting (h)) drawLighting (g);
                 embers.draw (g);
                 if (headAt >= 0) { g.setColour (col (T().value, 0.85f)); g.fillRect (R (headAt - 0.6f, kTop - 12, 1.4f, (float) getHeight() - kTop + 6)); }
                 if (key_ && hasKeyboardFocus (false)) ring (g, getLocalBounds().toFloat(), 12);
@@ -421,15 +436,40 @@ namespace cnc::ui
         //====================================================================== dials and sliders
         struct Dial : ValueCtl      // a soft knob with its number in it; its word under it
         {
-            using ValueCtl::ValueCtl; float rad = 21, numSize = 11.5f, nameSize = 13, lift = 0; bool named_ = true; std::function<Str (float)> num; Trail trail;
-            void tick() override { ValueCtl::tick(); if (trail.push (norm())) repaint(); }
+            using ValueCtl::ValueCtl; float rad = 21, numSize = 11.5f, nameSize = 13, lift = 0; bool named_ = true; std::function<Str (float)> num; Comet trail;
+            // heat (Epic and Bass): the arc burns from deep to pale as it rises, and throws sparks while it moves or the sound plays
+            int heated = 0; Embers embers; float hotN = -1; double hotAt = -1.0e9;      // 1 red to gold, 2 blue to ice
+            static constexpr float kArc0 = -2.3562f, kArc = 4.7124f;
+            void tick() override
+            {
+                ValueCtl::tick(); if (trail.push (norm())) repaint(); if (heated == 0) return;
+                const float n = norm(); const double t = sparkNow(); if (hotN >= 0 && std::abs (n - hotN) > 0.001f) hotAt = t; hotN = n;
+                bool loud = false; for (float v : h.v.layerLevel) loud = loud || v > 2.0e-4f;
+                if (sparksOn() && ((h.sounding && loud) || t - hotAt < 0.6)) for (int i = (int) (n * n * (h.slow ? 0.9f : 1.8f) + embers.r.nextFloat()); --i >= 0;)
+                {
+                    const float u = n * std::pow (embers.r.nextFloat(), 0.45f), a = kArc0 + kArc * u; const P2 out (std::sin (a), -std::cos (a));      // most come from near the tip
+                    embers.fling (mid() + out * (rad + 3), out, heat (u + 0.15f, heated == 2));
+                }
+                if (const auto area = embers.step(); ! area.isEmpty()) repaint (area);
+            }
+            void burn (G& g, P2 m, float q, float n) const
+            {
+                const int parts = juce::jmax (1, (int) (n * 48)); if (n < 0.002f) return;
+                for (int pass = 0; pass < 2; ++pass) for (int i = 0; i < parts; ++i)
+                {
+                    const float a = n * (float) i / (float) parts, b = juce::jmin (n, n * ((float) i + 1.3f) / (float) parts); juce::Path p; p.addCentredArc (m.x, m.y, q, q, 0, kArc0 + kArc * a, kArc0 + kArc * b, true);
+                    const Col k = heat (a, heated == 2); g.setColour (pass == 0 ? k.withAlpha (0.2f) : k); g.strokePath (p, juce::PathStrokeType (pass == 0 ? 13.0f : 4.5f));
+                }
+                const float a = kArc0 + kArc * n; const P2 tip (m.x + q * std::sin (a), m.y - q * std::cos (a)); const Col k = heat (n, heated == 2);
+                g.setColour (k.withAlpha (0.3f)); g.fillEllipse (R (18, 18).withCentre (tip)); g.setColour (col (0xfdf8f2u)); g.fillEllipse (R (7, 7).withCentre (tip));
+            }
             P2 mid() const { return { (float) getWidth() * 0.5f, rad + 9 + lift }; }
             R valueArea() const override { return R (juce::jmax (40.0f, 2 * rad - 6), 17).withCentre (mid()); }
             bool clickTypes() const override { return false; }
             void paint (G& g) override
             {
                 const P2 m = mid(); const bool ok = alive(), busy = ok && (dragging || h.touched == c); const float al = ok ? 1.0f : dimmed(), n = norm(), q = rad + 3;
-                g.setOpacity (1); ringDial (g, m, rad, n, twoSided() ? zero() : 0.0f, colour, ok, hot, dragging, true, h.rowsOf (c) == 0); trail.draw (g, m, q, colour);
+                g.setOpacity (1); ringDial (g, m, rad, n, twoSided() ? zero() : 0.0f, colour, ok, hot, dragging, true, h.rowsOf (c) == 0); if (heated != 0 && ok) { burn (g, m, q, n); embers.draw (g); } trail.draw (g, m, q, heated != 0 ? heat (n, heated == 2) : colour);
                 int at = 0; for (int i = 0; i < kRows && at < 2; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c && r.on)
                 {
                     const float a = h.get (pRows + i) * 0.01f, lo_ = juce::jlimit (0.0f, 1.0f, r.both ? n - std::abs (a) : juce::jmin (n, n + a)), hi_ = juce::jlimit (0.0f, 1.0f, r.both ? n + std::abs (a) : juce::jmax (n, n + a)); juce::Path p; const float d = q + 4.0f + 2.8f * (float) at++; p.addCentredArc (m.x, m.y, d, d, 0, -2.3562f + 4.7124f * lo_, -2.3562f + 4.7124f * hi_, true); g.setColour (srcCol (r.source)); g.strokePath (p, juce::PathStrokeType (1.7f));
@@ -959,7 +999,7 @@ namespace cnc::ui
                 for (int l = 0; l < kLayers; ++l) { const float rowH = (370 + e - 64) / (float) kLayers; tile[(size_t) l] = &put<LayerTile> (R (33, 66 + 58 + rowH * (float) l + 1, 186, rowH - 2), l); }
 
                 // ---- Epic and Bass
-                auto big = [this, e] (float cx, int c, const Str& n, std::uint32_t tint) { auto& d = put<Dial> (R (cx - 62, 458 + e, 124, 120), c, n, col (tint)); d.lift = 8; d.rad = 46; d.numSize = 21; d.named_ = false; d.dragPx = 250; d.num = [] (float v) { return Str (juce::roundToInt (v)); }; d.setTitle (n); d.tip = n + "."; };
+                auto big = [this, e] (float cx, int c, const Str& n, std::uint32_t tint) { auto& d = put<Dial> (R (cx - 80, 446 + e, 160, 136), c, n, col (tint)); d.lift = 20; d.heated = c == glob (uEpic) ? 1 : 2; d.rad = 46; d.numSize = 21; d.named_ = false; d.dragPx = 250; d.num = [] (float v) { return Str (juce::roundToInt (v)); }; d.setTitle (n); d.tip = n + "."; };
                 big (1006, glob (uEpic), "Epic", T().accent); big (1172, glob (uBass), "Bass", 0x5ea2e8);
                 const struct { int c; const char* n; } ep[3] = { { uTailTime, "Scale" }, { uTail, "Tail" }, { uWidth, "Width" } }, bs[3] = { { uSubDrop, "Drop" }, { uSubGrit, "Grit" }, { uSubDecay, "Length" } };
                 for (int i = 0; i < 3; ++i) { slider (R (936, 606 + e + 23.0f * (float) i, 144, 19), glob (ep[i].c), ep[i].n, 40, T().accent); slider (R (1098, 606 + e + 23.0f * (float) i, 148, 19), glob (bs[i].c), bs[i].n, 44, 0x5ea2e8); }

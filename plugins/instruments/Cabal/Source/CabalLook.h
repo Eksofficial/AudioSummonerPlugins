@@ -57,7 +57,7 @@ namespace cnc::ui
     bool readValue (const Str&, const char* unit, float& out);                             // "2k", "1.9 kHz", "-6", "1/8", "C3", "30L", "+7"
 
     //==========================================================================
-    struct Ctl; struct Trail; struct Grain;      // CabalSparks.h
+    struct Ctl; struct Comet; struct Grain;      // CabalSparks.h
     struct Host                                                                            // one per window
     {
         explicit Host (CabalProcessor& q) : p (q) {}
@@ -72,6 +72,7 @@ namespace cnc::ui
         int learnt (int c) const { for (const auto& l : st().learn) if (l.dest == c) return l.cc; return -2; }   // -1 waiting, -2 none
         std::array<float, kNumControls> glide {}; std::array<int, kNumControls> glideAt {}; int beat = 0; bool slow = false; static constexpr int kFlown = 32; std::array<std::array<float, kFlown>, 4> flown {}; int flownAt = 0, flownMany = 0;      // the flight's four sources over the last second
           // dials glide to a value set by a preset
+        double ignitedAt = -1.0e9;                                                              // seconds: when the last preset was loaded (CabalSparks.h)
         std::shared_ptr<Grain> grain;                                                          // the timeline's lanes, kept while the page is built again
         std::array<double, kTies> born {}; Tie cutTieWas; double cutAt = 0;                 // a new tie draws itself, a cut one fades
         static bool moves(); static double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
@@ -152,7 +153,7 @@ namespace cnc::ui
         bool wasTouched = false; P2 lastAt; float from = 0, wasN = -1, wasL = 0, wheelSum = 0; int wasRows = 0, depthRow = -1, clicks = 0; bool dragging = false, moved = false;
     };
     struct Slim : ValueCtl { using ValueCtl::ValueCtl; void paint (G&) override; bool clickTypes() const override { return false; } };      // a macro in the strip: name left, value right, a thin line for how far it is up
-    struct Knob : ValueCtl { using ValueCtl::ValueCtl; float rad = 22; bool side = false; std::shared_ptr<Trail> trail; void tick() override; bool inside() const { return ! side && rad >= 17; } P2 mid() const { return { side ? 9 + rad : (float) getWidth() * 0.5f, (inside() ? 13 : 8) + rad }; }      // inside: the number stands in the ring
+    struct Knob : ValueCtl { using ValueCtl::ValueCtl; float rad = 22; bool side = false; std::shared_ptr<Comet> trail; void tick() override; bool inside() const { return ! side && rad >= 17; } P2 mid() const { return { side ? 9 + rad : (float) getWidth() * 0.5f, (inside() ? 13 : 8) + rad }; }      // inside: the number stands in the ring
         void paint (G&) override; R valueArea() const override; bool clickTypes() const override { return ! inside(); } };
     struct Quiet : ValueCtl { using ValueCtl::ValueCtl; bool last = false; void paint (G&) override; };
     struct Num : ValueCtl { using ValueCtl::ValueCtl; void paint (G&) override; };       // one line: caption left, value right
@@ -323,7 +324,7 @@ namespace cnc::ui
         struct Bend { P2 a, c, b; P2 at (float u) const { const float v = 1 - u; return a * (v * v) + c * (2 * u * v) + b * (u * u); } }; Bend bend (int t) const; bool shown (int t) const;
         mutable std::array<P2, kTies> tag {}; mutable std::array<R, kTies> chip {}; void place() const; float disc() const { return big ? 12.0f : 8.5f; }   // the kind on a disc; the amount on a chip beside it
         int dropAt (P2 q) const override { const int t = tieAt (q); return t < 0 ? -1 : tieP (t, yAmount); }
-        void still (G&) const; void paint (G&) override; void light (float beatMs); void tick() override; bool moving = false; Light L; Motes sparks; std::array<std::uint32_t, kTies> hits {}; std::array<float, kTies> flash {}, glow {}; std::array<Tint, kNodes> tint; std::shared_ptr<void> toys;
+        void still (G&) const; void paint (G&) override; void light (float beatMs); void tick() override; bool moving = false, lighting = false; Light L; Motes sparks; std::array<std::uint32_t, kTies> hits {}; std::array<float, kTies> flash {}, glow {}; std::array<Tint, kNodes> tint; std::shared_ptr<void> toys;
         void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent&) override; void mouseMove (const juce::MouseEvent&) override; void mouseDoubleClick (const juce::MouseEvent&) override; bool keyPressed (const juce::KeyPress&) override;
     };
     void tieList (Panel&, float top, float rowH);

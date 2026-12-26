@@ -140,6 +140,7 @@ public:
     bool gestureRunning() const;                // one that Play started
     double tempo() const { return bpm.load(); }
     Str takeMessage() { const juce::ScopedLock sl (guard); return std::exchange (message, Str()); }   // for the status line
+    int presetsPicked() const { return picked.load(); }      // goes up each time a preset is loaded: the window lights itself up again
     int generation() const { return gen.load(); }   // goes up when undo, a preset or the project replaced everything: build the pages again
 #if CABAL_FX
     // ---- the track's input, the last half minute always kept, for the engines that play a sound
@@ -183,7 +184,7 @@ private:
     std::vector<float> tape[2]; std::atomic<std::int64_t> tapeAt { 0 }; double tapeSr = 0; std::int64_t takeFrom = -1; bool keepInput (std::int64_t from, int layer);
 #endif
     juce::CriticalSection guard;
-    cnc::State st; std::atomic<int> gen { 0 }; int stateGen = 0; Shared lastShot; int lastShotGen = -1; Str message;
+    cnc::State st; std::atomic<int> gen { 0 }, picked { 0 }; int stateGen = 0; Shared lastShot; int lastShotGen = -1; Str message;
     std::array<std::shared_ptr<cnc::LayerData>, cnc::kLayers> layerNow {}; const cnc::Recording* swellNow = nullptr;
     struct Open { bool on = false, dirty = false, soft = false, cc = false; int held = 0, ab = 0; juce::int64 mouse = 0; juce::uint32 last = 0; Values before {}; Shared from; std::bitset<cnc::kNumParams> touched; } step;
     Str composed; std::atomic<bool> hasComposed { false }; mutable std::string composedText; mutable Values composedValues {}; mutable int composedGen = -1; mutable bool composedEdited = false; void setComposed (const Str&);
