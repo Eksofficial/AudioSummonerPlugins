@@ -204,7 +204,7 @@ namespace cnc::ui
             text (g, "AUDIO SUMMONER . RITE", R (54, 8, 160, 12), fell (9.5f).withExtraKerningFactor (0.07f), col (T().muted));
             text (g, CABAL_FX ? "Cabal FX" : "Cabal", R (53, 19, 160, 32), fell (33), col (T().text));
         }
-        if (seen (450, 12, 440, 40)) { const R tray (453.5f, 15.5f, 431, 33); g.setColour (col (T().inset, &T() == &kLight ? 0.5f : 0.7f)); g.fillRoundedRectangle (tray, 16.5f); g.setColour (col (T().line2, 0.7f)); g.drawRoundedRectangle (tray, 16.5f, 1.0f); }
+        if (seen (450, 12, 440, 40)) { const R tray (453.5f, 15.5f, 431, 33); g.setColour (&T() == &kLight ? col (T().tabClosed, 0.7f) : col (T().inset, 0.7f)); g.fillRoundedRectangle (tray, 16.5f); g.setColour (col (T().line2, 0.7f)); g.drawRoundedRectangle (tray, 16.5f, 1.0f); }
         if (seen (1070, 0, 170, 62))
         {
             text (g, "Weight", R (1073, 46, 44, 13), plex (10), col (T().muted), Just::centred); text (g, "Main", R (1112, 46, 44, 13), plex (10), col (T().muted), Just::centred);

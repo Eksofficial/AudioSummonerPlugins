@@ -240,6 +240,12 @@ Not built any more: `retired/CabalFX/plugin.cmake` built the same source with `C
 - `Host::audition()` marks a change the player made; `Window::playChange` plays it once imports are done. The switch and the favourites are files in the application data folder (`CabalPrefs.h`), shared by every instance.
 - The browser is `openBrowser` in `PageGrimoire.cpp`.
 
+## The window since 1.6.0 (the owner's mockups; this replaces the layout notes above where they differ)
+- The header: preset field, the seven page tabs in one tray, Play, Weight, Main, loudness and CPU, gear. Save, undo, redo, A/B, Loop, Hear changes, Taller, the theme and Help are in the gear menu; MAIN's timeline toolbar has them as buttons. The other pages are drawn a little smaller under the header (`Window::place`).
+- MAIN (`PageMain.cpp`): `Screen` (one lane per layer), `LayerTile` (a lane's head), `Waves` (the sound's spectrum over time), the chosen layer's panel (`buildFocus`), Epic and Bass, four `BigCard`s. A card opens a `Drawer` (`buildPop`; `desk.drawer` 1 effects, 2 macros, 3 takes, 4 export, 5 modulators). `desk.view` picks Sound, Toy or Inside.
+- The look is Cabal's own, not the family's carved plates: flat cards with corner marks, dials and sliders that glow in their colour (`CabalLook.cpp`, `kDark` in `CabalColours.h`). The kit and other plugins are unchanged.
+- The harness click points are in `docs/cabal/window-build/cue.h`.
+
 ## Behaviour to know
 - A written WAV of a flown sound has a cue point labelled "Hit" at the flight's nearest moment. Gesture renders last as long as the flight (or the gesture, if longer). "Flight" is a lockable part.
 - Matrix rows can move Random rate, spread, smooth and Steps rate, swing, smooth, depth, one tick late; `routable (c)` says which controls a row may target.
