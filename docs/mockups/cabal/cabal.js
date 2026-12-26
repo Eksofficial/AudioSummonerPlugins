@@ -1,7 +1,7 @@
 /* Shared mockup behaviour: header, footer, dials, sliders, keys, theme, scaling. No audio. */
 (() => {
 const q = new URLSearchParams(location.search);
-const SCREENS = [['main','Main'],['spirits','Spirits'],['grimoire','Grimoire'],['ties','Ties'],['crypt','Crypt'],['forces','Forces'],['rites','Rites']];   // add a screen here as it is made
+const SCREENS = [['main','Main'],['spirits','Spirits'],['grimoire','Grimoire'],['ties','Ties'],['crypt','Crypt'],['forces','Forces'],['rites','Rites'],['sheets','Sheets']];   // add a screen here as it is made
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const clamp = v => Math.min(1, Math.max(0, v));
 

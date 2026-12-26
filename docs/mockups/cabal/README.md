@@ -7,12 +7,13 @@ Drawn from the real window of `claude/awesome-keller-x75dpm` (Cabal 1.10.1).
 |---|---|
 | `cabal.css`, `cabal.js` | shared: tokens, type, keys, segments, tabs, lamps, dials, sliders, header, pop-up frame |
 | `main.html` | MAIN with the Effects, Macros, Takes, Export and Modulators drawers (`?drawer=effects`, `macros`, `takes`, `export`, `mods`) |
-| `crypt.html` | CRYPT, all ten effects, Toy view. Graph view and the Output tab are stand-ins |
+| `crypt.html` | CRYPT, all ten effects, Toy view |
 | `ties.html` | TIES: Circle, Grid, Patterns, Mix pad; a tie's Signal, Response, All; Drive, Envelope, Level, Path (`?tab=n`) |
 | `forces.html` | FORCES: the list and its filters, Grid, Cables, the four row tabs, MIDI, MPE, Voices, Tuning, Quality (`?tab=n`) |
 | `rites.html` | RITES: Flight, Gesture, Chords and arp, Steps 1 and 2, Stutter (`?tab=n`; `?strip=n` picks the foot strip) |
 | `spirits.html` | SPIRITS: layer cards, the source tabs (`?tab=n`, `?engine=witness` for sampler slices), ties, filters, env, LFO, steps panels and the bottom strip |
 | `grimoire.html` | GRIMOIRE: types, preset browser, Variations, and Preset, Ties, Similar, Cross, Randomise, Save (`?tab=n`, `?side=n`) |
+| `sheets.html` | Presets, Render, Capture, Surround, Dice, Settings, Help, Keys, engine picker, save a source, and the menus (`?sheet=`) |
 
 ## Rules for building it
 - Nothing under 14 px (JUCE design units); no text fainter than `muted`. Labels 16 px Fell SC, values Spectral.
@@ -28,3 +29,11 @@ Drawn from the real window of `claude/awesome-keller-x75dpm` (Cabal 1.10.1).
 - CRYPT "Presets": one key with a menu (keep the previous / next arrows if width allows in JUCE).
 - CRYPT Returns: one row labelled A send, A return, B send, B return.
 - CRYPT modulator strip: two rows of 20 cells, so the names are readable.
+- TIES, FORCES, RITES: same sections and tabs as now. Hints that sat under a display are written below it.
+- SPIRITS: the engine menu is a short key at the right of the source tabs. The bottom strip has its tabs on their own row, above the controls.
+- Modulators, Macros and Keyboard strips: the same three, at the foot of every pop-up and of Grimoire.
+
+## Stand-ins: take these from the real window, not the mockup
+- Displays, meters and graphs are drawings of the idea, not the real curves. CRYPT's graph view and Output tab are not drawn.
+- SPIRITS shows the Strings engine only (and the sampler slices). Other engines keep their own dials, views and toys in the same frame.
+- Lists (presets, matrix rows, slices) show sample rows.
