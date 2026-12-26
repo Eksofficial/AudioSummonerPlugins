@@ -175,7 +175,7 @@ namespace cnc::ui
     // ---- one material for every surface, the family's (docs/design-system, SkRite2.h). Plate: a panel. Key: a button. Down: a key pushed in. Tray: fields, sliders, segments. Glass: the rim of a display.
     enum class Face { plate, key, down, tray, glass };
     // Buttons are flat and quiet: a plain fill with small corners; on, a wash of its colour and a 2 px line of it along the foot. Only the main action is filled with the accent.
-    constexpr float kBtn = 3.0f;
+    constexpr float kBtn = 12.0f;
     Col keyFill (bool hot, bool down = false); Col quietInk();
     void flatKey (G&, R, bool hot, bool down = false, float alpha = 1);                    // a button that is off; also the tray of a segmented selector
     void flatOn (G&, R, Col, bool hot, bool down = false);                                 // a button that is on
