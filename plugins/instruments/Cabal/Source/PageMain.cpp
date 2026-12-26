@@ -759,15 +759,35 @@ namespace cnc::ui
         }
 
         //====================================================================== the composer, on its own sheet
+        // one place for chance: roll parts of this sound as far as asked, or compose a new one from what it does, what it is made of and how big it is
         void openComposer (Host& h)
         {
-            sheet (h, R (200, 150, 640, 92), { { "Compose", col (T().accent) } }, [] (Panel& p, int)
+            static int start = 0, far_ = 1; static std::uint32_t parts = (1u << gEngines) | (1u << gSounds) | (1u << gFilters) | (1u << gEnvelopes);
+            sheet (h, R (300, 140, 640, 212), { { "Dice", col (T().accent) } }, [] (Panel& p, int)
             {
-                Host& H = p.h; sheetHead (p, "Compose", "A new event sound from what it does, what it is made of and how big it is.");
-                auto pick = [&p, &H] (float x, float w, juce::StringArray items, int CabalProcessor::* which) { p.menu (R (x, 52, w, 21), std::move (items), [&H, which] { return H.p.*which; }, [&H, which] (int v) { H.p.*which = v; }); };
-                pick (12, 150, list (compose::kAction), &CabalProcessor::composeAction); pick (170, 130, list (compose::kMaterial), &CabalProcessor::composeMaterial); pick (308, 120, list (compose::kSize), &CabalProcessor::composeSize);
-                auto make = [&H] (bool again) { if (again) H.p.composeSeed = (std::uint32_t) (juce::Random::getSystemRandom().nextInt (899999) + 100000); if (H.grain != nullptr) H.grain->ask (-1); if (! H.p.applyComposed()) return; for (int l = 0; l < kLayers; ++l) if (used (H, l)) { H.look (l, 0); break; } H.status = H.p.presetName (H.p.getPresetIndex()) + " is composed."; H.audition(); H.remake(); };
-                auto& a = p.button (R (440, 50, 90, 26), "Compose", [make] { make (false); }); a.primary = true; p.button (R (538, 50, 90, 26), "Again", [make] { make (true); }).tip = "Another one of the same kind.";
+                Host& H = p.h; sheetHead (p, "Dice", "Roll this sound, or make a new one."); const Col m = col (T().muted);
+                auto row = [&p, m] (float y, const char* n) { p.note (R (14, y, 80, 22), n, m, 11.5f, Just::centredLeft, 1); };
+                row (46, "Start from"); p.seg (R (100, 46, 300, 22), { "This sound", "A new sound" }, [] { return start; }, [&H] (int v) { start = v; H.remake(); });
+                if (start == 1)
+                {
+                    row (80, "New one"); auto pick = [&p, &H] (float x, float w, juce::StringArray items, int CabalProcessor::* which) { p.menu (R (x, 80, w, 22), std::move (items), [&H, which] { return H.p.*which; }, [&H, which] (int v) { H.p.*which = v; }); };
+                    pick (100, 190, list (compose::kAction), &CabalProcessor::composeAction); pick (298, 170, list (compose::kMaterial), &CabalProcessor::composeMaterial); pick (476, 150, list (compose::kSize), &CabalProcessor::composeSize);
+                }
+                else
+                {
+                    row (80, "Parts");
+                    static const struct { const char* n; std::uint32_t bits; } part[7] = { { "Sources", (1u << gEngines) | (1u << gSounds) }, { "Filters", 1u << gFilters }, { "Envelopes", 1u << gEnvelopes }, { "Movement", (1u << gModulators) | (1u << gMatrix) }, { "Ties", 1u << gTies }, { "Effects", 1u << gEffects }, { "Levels", 1u << gMixPad } };
+                    for (int i = 0; i < 7; ++i) { const auto bits = part[i].bits; auto& b = p.button (R (100 + 75.5f * (float) i, 80, 72, 22), part[i].n, [&H, bits] { parts ^= bits; H.remake(); }); b.on = [bits] { return (parts & bits) != 0; }; b.px = 11.5f; }
+                    row (114, "How far"); p.seg (R (100, 114, 340, 22), { "A little", "Some", "A lot", "Wild" }, [] { return far_; }, [] (int v) { far_ = v; });
+                }
+                auto make = [&H] (bool again)
+                {
+                    if (H.grain != nullptr) H.grain->ask (-1);
+                    if (start == 1) { if (again) H.p.composeSeed = (std::uint32_t) (juce::Random::getSystemRandom().nextInt (899999) + 100000); if (! H.p.applyComposed()) return; for (int l = 0; l < kLayers; ++l) if (used (H, l)) { H.look (l, 0); break; } H.status = H.p.presetName (H.p.getPresetIndex()) + " is composed."; }
+                    else { static const float reach[4] = { 0.18f, 0.35f, 0.62f, 1.0f }; if (! H.p.dice (parts, reach[juce::jlimit (0, 3, far_)], (std::uint32_t) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u)) { H.status = "Choose at least one part to roll."; return; } H.status = "Rolled. Undo brings the last one back."; }
+                    H.audition(); H.remake();
+                };
+                auto& a = p.button (R (420, 164, 100, 30), "Roll", [make] { make (false); }); a.primary = true; a.tip = "A new result."; p.button (R (528, 164, 98, 30), "Again", [make] { make (true); }).tip = "Another one of the same kind.";
             }, 0);
         }
 
@@ -1108,7 +1128,7 @@ namespace cnc::ui
                 auto& tl = button (R (878, 74, 62, 22), "Taller", [H] { if (auto* w = dynamic_cast<Window*> (H->root)) { juce::Component::SafePointer<juce::Component> root (w); juce::MessageManager::callAsync ([root, tall = ! H->p.desk.tall] { if (auto* q = dynamic_cast<Window*> (root.getComponent())) q->setTall (tall); }); } }, "A taller window: more room for the timeline."); tl.icon = [H] (G& g, R r, Col c) { ui::text (g, H->p.desk.tall ? "Shorter" : "Taller", r, plex (11.5f, 1), c, Just::centred); };
                 toggle (R (944, 74, 54, 22), "Lanes", [H] { H->p.desk.lane = H->p.desk.lane > 0 ? 0 : 1; H->remake(); }, [H] { return H->p.desk.lane > 0; }, "Draw pitch, level and four moving lines under the timeline.");
                 button (R (1002, 74, 64, 22), "Swell...", [H] { openSwell (*H); }, "A swell made from this sound's own hit, rising into it.");
-                button (R (1070, 74, 84, 22), "Compose...", [H] { openComposer (*H); }, "Compose a new event sound: what it does, what it is made of, how big.");
+                button (R (1070, 74, 84, 22), "Dice...", [H] { openComposer (*H); }, "Roll parts of this sound as far as you like, or compose a new one.");
                 auto& dw = put<DragButton> (R (1158, 74, 86, 22), "Drag WAV", [H]
                 {
                     auto& w = H->p.shop(); if (w.all.files.empty() || ! w.allIsNew()) { H->status = "Still listening to the sound: try again in a moment."; if (! w.all.working) w.renderAll(); return juce::StringArray(); }

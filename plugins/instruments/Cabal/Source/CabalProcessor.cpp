@@ -282,6 +282,12 @@ bool CabalProcessor::applyComposed()
     st = *s; changed(); ++gen; step.name = "Compose"; close();
     const auto name = words (made->name); setComposed (name.isEmpty() ? Str ("Composed") : name); return true;
 }
+bool CabalProcessor::dice (std::uint32_t parts, float reach, std::uint32_t seed)
+{
+    const Lock sl (guard); if (parts == 0) return false; auto s = std::make_unique<cnc::vary::Sound> (heard()); const auto locks = st.lockGroups;
+    s->st.lockGroups = locks | ~parts; cnc::vary::roll (*s, seed, reach); s->st.lockGroups = locks;
+    close(); open(); Values v {}; for (int i = 0; i < cnc::kNumParams; ++i) { v[(size_t) i] = s->host[(size_t) i]; step.touched.set ((size_t) i); } replaceAll (v, s->st); step.name = "Dice"; close(); return true;
+}
 bool CabalProcessor::saveUserPreset (const Str& name)
 {
     const Lock sl (guard); const auto clean = name.trim(); const auto file = userPresetFolder().getChildFile (juce::File::createLegalFileName (clean) + kExt); if (clean.isEmpty()) return false;

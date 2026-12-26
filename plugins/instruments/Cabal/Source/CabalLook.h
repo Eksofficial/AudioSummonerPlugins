@@ -194,6 +194,8 @@ namespace cnc::ui
         const Tint& of (Col c) { if (tint.first != c) tint = { c, Tint (c) }; return tint.second; }
         void take (const juce::Path&); void curve (Host&, G&, R whole, R r, Col, float base, float rest, const P2* at, int points, bool ends, const std::function<void (G&)>& still);
     };
+    // a long list to type in: it narrows as you type, Return takes the first, the arrows move (CabalEditor.cpp)
+    void openFinder (Host&, juce::Component& from, const Str& title, juce::StringArray items, int current, std::function<void (int)> take);
     struct Menu : Ctl
     {
         Menu (Host& x, juce::StringArray i, std::function<int()> g, std::function<void (int)> s) : Ctl (x), items (std::move (i)), get (std::move (g)), set (std::move (s)) { setWantsKeyboardFocus (true); }

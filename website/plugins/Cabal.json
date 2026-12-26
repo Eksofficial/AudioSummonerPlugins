@@ -54,14 +54,14 @@
    "title": "MAIN: the whole sound on one screen",
    "paras": [
     "The dark screen shows the eight layers over time, with the sound of **everything** behind them. Drag a shape to move when it starts, or its right end to change how long it lasts. **HIT** is the moment to line up with a picture: drag its flag to move it and what follows. Show the grid in seconds or in frames at 30 or 60 a second.",
-    "The top card is the timeline, one lane for each layer: its toy, name, role, level, mute and solo, then its envelope along the time. Click a lane to choose the layer, drag a shape to move its start or its length, and drag **HIT** to move the hit and what follows. The toolbar above it has Save, undo and redo, **A/B**, Loop, the in-game listening switches, **Swell**, **Compose** and **Drag WAV**.",
+    "The top card is the timeline, one lane for each layer: its toy, name, role, level, mute and solo, then its envelope along the time. Click a lane to choose the layer, drag a shape to move its start or its length, and drag **HIT** to move the hit and what follows. The toolbar above it has Save, undo and redo, **A/B**, Loop, the in-game listening switches, **Swell**, **Dice** and **Drag WAV**.",
         "Below it, the chosen layer: a picture of the sound over time (or the engine's **Toy**, or **Inside**), its filter, envelope and pitch, and eight dials (six of the engine, Level and Delay). The model, its presets and **Roll** are above the dials. **Epic** and **Bass** are the two big dials on the right; their sliders set scale, tail, width, sub drop, grit and length, with clip, punch and tune under them.",
         "Four cards lie along the foot: **Effects**, **Macros**, **Takes** and **Export**. Click one and it opens over the page; click it again, the cross or Escape to close. **Modulators** opens the row of sources, to drag onto any dial.",
         "**Hear changes**, in the toolbar, plays the sound as soon as you load a preset, change an engine or press Roll. Switch it off if you would rather press Play.",
-    "**Compose** makes a new sound from what it does (slam, break, whoosh and more), what it is made of and how big it is. **Again** gives another of the same kind.",
+    "**Dice** rolls the parts of this sound you pick, a little or wildly, or composes a new one from what it does (slam, break, whoosh and more), what it is made of and how big it is. **Again** gives another of the same kind.",
     "**Swell** makes a rise out of the sound's own hit, 0.5 to 3 seconds long: the hit is reverbed and turned round, and everything else comes later by the same length. It keeps its pitch on every key, so make it again after changing the sound. **Remove the swell**, or Undo, takes it out.",
     "**Takes** are eight variations of the whole event. The star keeps one, the arrow rolls it again, and you can drag it out. **Export** names the files, writes them as WAV, AIFF or FLAC in mono, stereo or 7.1, and can write a Wwise import list, an FMOD list and a hit marker.",
-        "**Taller** gives the timeline more room. The **gear** menu has the light theme, and repeats Save, Undo, A/B, Loop and Taller, so they are in reach from every page."
+        "**Taller** gives the timeline more room. The **gear** menu opens Capture, Render, Surround, Variations and **Settings** (A/B, Loop, Hear changes, Taller window, theme, animations, window size)."
    ],
    "bullets": [
     "**Auto 3 / s** fires the sound as a game would; **New take each time** lets every play differ.",
@@ -576,7 +576,7 @@
      ],
      [
       "Window",
-      "Menu, Window size: 75 to 200 %; Light theme"
+      "Gear, Settings: window size 75 to 200 %, theme"
      ]
     ]
    }

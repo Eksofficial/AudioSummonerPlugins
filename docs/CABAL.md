@@ -137,6 +137,7 @@ A history is 256 points over 4 s, newest last; a spectrum 256 log steps, 20 Hz t
 - **Pop-ups** (Ties, Crypt, Forces, Rites) and the Effects, Macros, Takes and Export drawers drag by their title and keep their place while the plugin is open.
 - **Play amount**: under the layer's dials; each dial becomes the depth of one matrix row (velocity, pressure, slide or mod wheel to that dial). Double-click takes the row off.
 - **Ghost mark**: a small square on a toy shows the two dials' set values (dot) and where modulation holds them now (ring). It appears once something is routed to them.
+- **Finder**: a menu with ten or more entries opens a type-to-find box (`openFinder`). **Dice** (`CabalProcessor::dice`) rolls the chosen lock groups with `vary::roll`. LFO **Shapes...** writes a drawn curve.
 - **Capture and Undo** on the bottom line: "Drag last take" drags the last stretch of playing as a MIDI file; click it for Capture.
 
 ## Frequency shifter (25th filter type, agreed 2026-12-23)
@@ -261,7 +262,7 @@ Not built any more: `retired/CabalFX/plugin.cmake` built the same source with `C
 - The browser is `openBrowser` in `PageGrimoire.cpp`.
 
 ## The window since 1.6.0 (the owner's mockups; this replaces the layout notes above where they differ)
-- The header: preset field, the seven page tabs in one tray, Play, Weight, Main, loudness and CPU, gear. Save, undo, redo, A/B, Loop, Hear changes, Taller, the theme and Help are in the gear menu; MAIN's timeline toolbar has them as buttons. The other pages are drawn a little smaller under the header (`Window::place`).
+- The header: preset field, the seven page tabs in one tray, Play, Weight, Main, loudness and CPU, gear. The gear menu is short (the pop-ups, Save, Capture, Render, Surround, Variations, Settings, Help); A/B, Loop, Hear changes, Taller, theme, animations, links and window size are in the Settings sheet (`Window::settings`), and MAIN's timeline toolbar has the common ones as buttons. The other pages are drawn a little smaller under the header (`Window::place`).
 - MAIN (`PageMain.cpp`): `Screen` (one lane per layer), `LayerTile` (a lane's head), `Waves` (the sound's spectrum over time), the chosen layer's panel (`buildFocus`), Epic and Bass, four `BigCard`s. A card opens a `Drawer` (`buildPop`; `desk.drawer` 1 effects, 2 macros, 3 takes, 4 export, 5 modulators). `desk.view` picks Sound, Toy or Inside.
 - The look is Cabal's own, not the family's carved plates: flat cards with corner marks, dials and sliders that glow in their colour (`CabalLook.cpp`, `kDark` in `CabalColours.h`). The kit and other plugins are unchanged.
 - The harness click points are in `docs/cabal/window-build/cue.h`.

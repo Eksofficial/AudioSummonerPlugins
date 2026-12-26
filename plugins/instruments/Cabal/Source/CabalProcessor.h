@@ -92,6 +92,7 @@ public:
     // ---- the composer (CabalCompose.h). What it makes takes the place of Plain until another preset is loaded or it is saved as one of the user's own
     int composeAction = 0, composeMaterial = 0, composeSize = 2; std::uint32_t composeSeed = 1;      // what CUE's pickers show (message thread)
     bool applyComposed();                       // the sound of those four, loaded as a preset is: one step of undo
+    bool dice (std::uint32_t parts, float reach, std::uint32_t seed);      // a roll of this sound: parts = the LockGroups that may move (the player's own locks still hold), reach 0..1. One step of undo
     bool isComposed() const { return getPresetIndex() == 0 && hasComposed.load(); }
     // ---- MAIN's header: how the window plays and looks (message thread; not saved), and what only the loudspeakers hear
     struct Desk { bool autoFire = false, loop = false, keys = false, tall = false; int unit = 1, toy = 1, fxToy = 1, view = 0, drawer = 0, lane = 0, popX = 0, popY = 0, drawerX = 0, drawerY = 0, fxBack = 0, playAmt = 0; std::array<juce::String, 8> srcPreset; std::array<int, 8> srcEngine {}; std::array<juce::String, 10> fxPreset; } desk;      // unit: 0 seconds, 1 30 fps, 2 60 fps; toy: SPIRITS shows the large toy

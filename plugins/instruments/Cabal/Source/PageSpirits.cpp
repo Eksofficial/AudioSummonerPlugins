@@ -588,7 +588,24 @@ default:                                                                   // to
         if (! isOpen (p)) return; const float x = (float) p.getWidth() - 10 - 384, y = kModTop + 25, w = 66; auto at = [x, w] (int i) { return x + w * ((float) i + 0.5f); };
         if (h.geti (lfoS (n, hSync)) > 0) { auto& r = p.dial (lfoS (n, hSync), at (0), y, 17, "Rate", k); r.lo = 1; r.fmt = [] (float v) { return Str (names::rate[juce::jlimit (0, 11, juce::roundToInt (v) - 1)]); }; } else p.dial (lfoP (n, oRate), at (0), y, 17, "Rate", k);
         p.dial (lfoP (n, oDepth), at (1), y, 17, "Depth", k); p.dial (lfoS (n, hRise), at (2), y, 17, "Rise", k); p.dial (lfoS (n, hSmooth), at (3), y, 17, "Smooth", k);
-        const float bx = x + 4 * w + 4, bw = 116; p.menu (R (bx, kModTop, bw, 24), lfoS (n, hShape), list (names::shape)).arrows = false; p.seg (R (bx, kModTop + 30, bw, 24), lfoS (n, hMode), { "Free", "Retrig", "Once" }); auto& b = p.button (R (bx, kModTop + 60, 55, 24), "Beats", [&h, n] { h.change (lfoS (n, hSync), h.geti (lfoS (n, hSync)) > 0 ? 0.0f : 5.0f); h.remake(); }); b.on = [&h, n] { return h.geti (lfoS (n, hSync)) > 0; }; p.toggle (R (bx + 61, kModTop + 60, 55, 24), "Voice", lfoS (n, hPerVoice)).tip = "On: every note has its own LFO.";
+        const float bx = x + 4 * w + 4, bw = 116; p.menu (R (bx, kModTop, bw, 24), lfoS (n, hShape), list (names::shape)).arrows = false;
+        {   // ready-made lines, written into the drawn shape where they can be bent further
+            auto& sh = p.button (R ((float) c.getRight() - 78, (float) c.getY() + 3, 74, 18), "Shapes...", [&h, n]
+            {
+                struct Ready { const char* name; int n; CurvePt at[9]; };
+                static const Ready ready[] = {
+                    { "Swell", 3, { { 0, 0, 0.55f }, { 0.75f, 1, -0.4f }, { 1, 0, 0 } } }, { "Pluck", 2, { { 0, 1, -0.7f }, { 1, 0, 0 } } },
+                    { "Bounce", 7, { { 0, 0, -0.6f }, { 0.22f, 1, 0.6f }, { 0.44f, 0, -0.6f }, { 0.6f, 0.62f, 0.6f }, { 0.76f, 0, -0.6f }, { 0.87f, 0.32f, 0.6f }, { 1, 0, 0 } } },
+                    { "Heartbeat", 9, { { 0, 0, 0 }, { 0.06f, 1, -0.5f }, { 0.16f, 0.05f, 0 }, { 0.24f, 0.05f, 0 }, { 0.29f, 0.65f, -0.5f }, { 0.42f, 0, 0 }, { 0.6f, 0, 0 }, { 0.8f, 0, 0 }, { 1, 0, 0 } } },
+                    { "Stairs up", 8, { { 0, 0, 0 }, { 0.249f, 0, 0 }, { 0.25f, 0.33f, 0 }, { 0.499f, 0.33f, 0 }, { 0.5f, 0.67f, 0 }, { 0.749f, 0.67f, 0 }, { 0.75f, 1, 0 }, { 1, 1, 0 } } },
+                    { "Stutter", 9, { { 0, 1, 0 }, { 0.12f, 1, 0 }, { 0.121f, 0, 0 }, { 0.25f, 0, 0 }, { 0.251f, 1, 0 }, { 0.37f, 1, 0 }, { 0.371f, 0, 0 }, { 0.5f, 0, 0 }, { 1, 0, 0 } } },
+                    { "Ramp and drop", 3, { { 0, 0, 0.3f }, { 0.98f, 1, 0 }, { 1, 0, 0 } } }, { "Wobble", 5, { { 0, 0.5f, -0.5f }, { 0.25f, 1, 0.5f }, { 0.5f, 0.5f, -0.5f }, { 0.75f, 0, 0.5f }, { 1, 0.5f, 0 } } } };
+                juce::PopupMenu m; juce::Component::SafePointer<juce::Component> root (h.root);
+                for (const auto& r : ready) m.addItem (r.name, [&h, n, &r, root] { if (root == nullptr) return; h.edit ([&] (State& s) { Curve<32> c_; c_.n = r.n; for (int i = 0; i < r.n; ++i) c_.p[(size_t) i] = r.at[i]; s.lfo[(size_t) n] = c_; }); h.change (lfoS (n, hShape), 0); h.status = Str (r.name) + " is drawn into LFO " + Str (n + 1) + "."; h.remake(); });
+                m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (h.root).withMousePosition());
+            });
+            sh.px = 10.5f; sh.tip = "Ready-made shapes for this LFO.";
+        } p.seg (R (bx, kModTop + 30, bw, 24), lfoS (n, hMode), { "Free", "Retrig", "Once" }); auto& b = p.button (R (bx, kModTop + 60, 55, 24), "Beats", [&h, n] { h.change (lfoS (n, hSync), h.geti (lfoS (n, hSync)) > 0 ? 0.0f : 5.0f); h.remake(); }); b.on = [&h, n] { return h.geti (lfoS (n, hSync)) > 0; }; p.toggle (R (bx + 61, kModTop + 60, 55, 24), "Voice", lfoS (n, hPerVoice)).tip = "On: every note has its own LFO.";
     }
     static Display& bars (Panel& p, R r, int n, std::function<float (int)> get, std::function<Str (int)> name, std::function<Col (int)> colr)
     {

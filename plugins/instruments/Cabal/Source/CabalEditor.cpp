@@ -112,6 +112,59 @@ namespace cnc::ui
         }
         void mouseUp (const juce::MouseEvent& e) override { if (! sent && getLocalBounds().contains (e.getPosition())) openCapture (h); }
     };
+    struct Finder : juce::Component, juce::TextEditor::Listener, juce::ListBoxModel
+    {
+        Finder (Host& x, const Str& title_, juce::StringArray i, int cur, std::function<void (int)> f) : h (x), title (title_), items (std::move (i)), current (cur), take (std::move (f))
+        {
+            addAndMakeVisible (field); field.addListener (this); field.setTextToShowWhenEmpty ("Type to search", col (T().muted)); field.setFont (plex (13)); field.setTitle ("Search");
+            field.setColour (juce::TextEditor::backgroundColourId, col (T().inset)); field.setColour (juce::TextEditor::textColourId, col (T().text)); field.setColour (juce::TextEditor::outlineColourId, col (T().line2)); field.setColour (juce::TextEditor::focusedOutlineColourId, col (T().accent));
+            list.setModel (this); list.setRowHeight (22); list.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack); addAndMakeVisible (list); filter();
+            list.selectRow (juce::jmax (0, shown.indexOf (current)));
+        }
+        Host& h; Str title; juce::StringArray items; int current; std::function<void (int)> take; juce::TextEditor field; juce::ListBox list; juce::Array<int> shown; R box;
+        void filter()
+        {
+            const Str q = field.getText().trim(); shown.clear(); for (int i = 0; i < items.size(); ++i) if (q.isEmpty() || items[i].containsIgnoreCase (q)) shown.add (i);
+            list.updateContent(); if (q.isNotEmpty()) list.selectRow (0); list.repaint();
+        }
+        int getNumRows() override { return shown.size(); }
+        void paintListBoxItem (int row, G& g, int w, int hh, bool sel) override
+        {
+            if (row < 0 || row >= shown.size()) return; const int i = shown[row]; if (sel) { g.setColour (col (T().accent, 0.28f)); g.fillRoundedRectangle (R (0, 1, (float) w - 2, (float) hh - 2), 5); }
+            if (i == current) { g.setColour (col (T().accent)); g.fillEllipse (R (5, 5).withCentre ({ 8, (float) hh * 0.5f })); }
+            text (g, items[i], R (18, 0, (float) w - 22, (float) hh), plex (12.5f), col (T().text));
+        }
+        void pick (int row) { if (row < 0 || row >= shown.size()) return; const int i = shown[row]; auto f = take; closeSheet (h); juce::MessageManager::callAsync ([f, i] { f (i); }); }
+        void listBoxItemClicked (int row, const juce::MouseEvent&) override { pick (row); }
+        void returnKeyPressed (int row) override { pick (row); }
+        void textEditorTextChanged (juce::TextEditor&) override { filter(); }
+        void textEditorReturnKeyPressed (juce::TextEditor&) override { pick (juce::jmax (0, list.getSelectedRow())); }
+        void textEditorEscapeKeyPressed (juce::TextEditor&) override { closeSheet (h); }
+        bool keyPressed (const juce::KeyPress& k) override
+        {
+            if (k.isKeyCode (juce::KeyPress::escapeKey)) { closeSheet (h); return true; }
+            if (k.isKeyCode (juce::KeyPress::upKey) || k.isKeyCode (juce::KeyPress::downKey)) { list.selectRow (juce::jlimit (0, juce::jmax (0, shown.size() - 1), list.getSelectedRow() + (k.isKeyCode (juce::KeyPress::upKey) ? -1 : 1))); return true; }
+            return false;
+        }
+        void place (juce::Component& from)
+        {
+            const auto at = getLocalArea (&from, from.getLocalBounds()); const int w = juce::jmax (250, at.getWidth()), hh = juce::jlimit (130, 420, 62 + 22 * items.size());
+            const int x = juce::jlimit (8, getWidth() - w - 8, at.getX()), y = at.getBottom() + 4 + hh <= getHeight() - 8 ? at.getBottom() + 4 : juce::jmax (8, at.getY() - 4 - hh);
+            box = R ((float) x, (float) y, (float) w, (float) hh); field.setBounds (x + 10, y + 28, w - 20, 24); list.setBounds (x + 8, y + 58, w - 16, hh - 64);
+        }
+        void paint (G& g) override
+        {
+            for (int k = 5; k > 0; --k) { g.setColour (juce::Colours::black.withAlpha (0.06f)); g.fillRoundedRectangle (box.expanded ((float) k * 2), 12 + (float) k * 2); }
+            g.setColour (col (T().panel)); g.fillRoundedRectangle (box, 12); g.setColour (col (T().accent, 0.8f)); g.drawRoundedRectangle (box, 12, 1.2f); text (g, title, box.withHeight (24).translated (0, 3).reduced (14, 0), fell (16), col (T().text));
+        }
+        void mouseDown (const juce::MouseEvent& e) override { if (! box.contains (e.position)) closeSheet (h); }
+        void parentHierarchyChanged() override { if (isShowing()) field.grabKeyboardFocus(); }
+    };
+    void openFinder (Host& h, juce::Component& from, const Str& title, juce::StringArray items, int current, std::function<void (int)> take)
+    {
+        auto* w = dynamic_cast<Window*> (h.root); if (w == nullptr) return;
+        auto u = std::make_unique<Finder> (h, title, std::move (items), current, std::move (take)); u->setBounds (w->getLocalBounds()); auto* f = u.get(); w->picker = std::move (u); w->addAndMakeVisible (*f); f->place (from); f->field.grabKeyboardFocus();
+    }
     static void gear (G& g, R r, Col c)
     {
         const auto m = r.getCentre(); juce::Path p; for (int i = 0; i < 16; ++i) { const float a = 6.2831853f * (float) i / 16, q = (i & 1) ? 5.6f : 7.6f; const P2 v (m.x + q * std::sin (a), m.y - q * std::cos (a)); if (i == 0) p.startNewSubPath (v); else p.lineTo (v); } p.closeSubPath(); p.addEllipse (R (4.4f, 4.4f).withCentre (m)); p.setUsingNonZeroWinding (false); g.setColour (c); g.fillPath (p);
@@ -160,18 +213,32 @@ namespace cnc::ui
     }
     void Window::menu()
     {
-        juce::PopupMenu m, z;
+        juce::PopupMenu m;
         for (int i : { 1, 2, 3, 4 }) m.addItem (Str (kPageName[i]) + ": " + kPageSub[i] + "...", [this, i] { go (i); }); m.addSeparator();
         m.addItem ("Save the sound...", [this] { go (5); if (auto* q = dynamic_cast<Panel*> (page[5]->parts[2].get())) q->open (5); h.status = "Give the sound a name and save it."; });
-        m.addItem ("Undo", h.p.canUndo(), false, [this] { step (true); }); m.addItem ("Redo", h.p.canRedo(), false, [this] { step (false); });
-        m.addItem (h.p.side() == 0 ? "Change to B" : "Change to A", [this] { h.p.switchSide(); h.status = h.p.side() == 0 ? "This is A." : "This is B."; });
-        m.addItem ("Loop", true, h.p.desk.loop, [this] { h.p.desk.loop = ! h.p.desk.loop; if (h.p.desk.loop) h.p.desk.autoFire = false; });
-        m.addItem ("Hear changes", true, prefs::hearChanges(), [] { prefs::setHearChanges (! prefs::hearChanges()); });
-        m.addItem ("Taller window", true, h.p.desk.tall, [this] { setTall (! h.p.desk.tall); });
-        m.addItem ("Light theme", true, &T() == &kLight, [this] { juce::Component::SafePointer<Editor> e (findParentComponentOfClass<Editor>()); const bool light = &T() != &kLight; juce::MessageManager::callAsync ([e, light] { if (e) e->theme (light); }); });
-        m.addItem ("Animations", Host::moves(), prefs::animations() && Host::moves(), [] { prefs::setAnimations (! prefs::animations()); });
-        m.addItem ("Help", [this] { help(); }); m.addSeparator();
-        for (int s : { 75, 100, 125, 150, 175, 200 }) z.addItem (Str (s) + " %", true, std::abs (h.p.uiScale - (float) s / 100) < 0.02f, [this, s] { if (auto* e = findParentComponentOfClass<Editor>()) e->setSize (kW * s / 100, getHeight() * s / 100); }); m.addSubMenu ("Window size", z); m.addItem (h.p.side() == 0 ? "Copy A to B" : "Copy B to A", [this] { h.p.copySide(); }); m.addSeparator(); m.addItem ("Capture: the last ten minutes", [this] { openCapture (h); }); m.addItem ("Render to a file", [this] { openRender (h); }); m.addItem ("Surround: the room", [this] { openSurround (h); }); m.addItem ("Variations of this sound", [this] { go (5); if (auto* q = dynamic_cast<Panel*> (page[5]->parts[1].get())) q->open (3); }); m.addSeparator(); m.addItem ("Keep sounds as links", true, h.on (glob (uSaveLink)), [this] { const bool o = ! h.on (glob (uSaveLink)); h.change (glob (uSaveLink), o ? 1.0f : 0.0f); h.status = o ? "Projects and presets now keep only the way to your sound files. Keep the files where they are." : "Projects and presets now hold your sounds themselves."; }); m.addItem ("Light theme", true, &T() == &kLight, [this] { juce::Component::SafePointer<Editor> e (findParentComponentOfClass<Editor>()); juce::MessageManager::callAsync ([e] { if (e) e->theme (&T() != &kLight); }); }); m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> (1207, 44, 30, 2))));
+        m.addItem ("Capture: the last ten minutes", [this] { openCapture (h); }); m.addItem ("Render to a file", [this] { openRender (h); }); m.addItem ("Surround: the room", [this] { openSurround (h); });
+        m.addItem ("Variations of this sound", [this] { go (5); if (auto* q = dynamic_cast<Panel*> (page[5]->parts[1].get())) q->open (3); }); m.addSeparator();
+        m.addItem ("Settings...", [this] { settings(); }); m.addItem ("Help", [this] { help(); });
+        m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> (1207, 44, 30, 2))));
+    }
+    void Window::settings()      // what is set once in a while, with its state in sight
+    {
+        juce::Component::SafePointer<Window> w (this);
+        sheet (h, R (700, 56, 560, 296), { { "Settings", col (T().accent) } }, [w] (Panel& p, int)
+        {
+            if (w == nullptr) return; Host& H = p.h; sheetHead (p, "Settings", "How the window works."); const Col m = col (T().muted);
+            auto row = [&p, m] (float y, const char* n) { p.note (R (16, y, 130, 22), n, m, 11.5f, Just::centredLeft, 1); };
+            auto onOff = [&p] (float y, std::function<bool()> get, std::function<void (bool)> set) { p.seg (R (150, y, 130, 22), { "Off", "On" }, [get] { return get() ? 1 : 0; }, [set] (int v) { set (v != 0); }); };
+            row (44, "A and B"); p.seg (R (150, 44, 130, 22), { "A", "B" }, [&H] { return H.p.side(); }, [&H] (int v) { if (v != H.p.side()) { H.p.switchSide(); H.status = v == 0 ? "This is A." : "This is B."; H.remake(); } });
+            p.button (R (288, 44, 130, 22), "Copy to the other", [&H] { H.p.copySide(); });
+            row (74, "Loop"); onOff (74, [&H] { return H.p.desk.loop; }, [&H] (bool o) { H.p.desk.loop = o; if (o) H.p.desk.autoFire = false; });
+            row (104, "Hear changes"); onOff (104, [] { return prefs::hearChanges(); }, [] (bool o) { prefs::setHearChanges (o); });
+            row (134, "Taller window"); onOff (134, [&H] { return H.p.desk.tall; }, [w] (bool o) { if (w != nullptr && o != w->h.p.desk.tall) w->setTall (o); });
+            row (164, "Theme"); p.seg (R (150, 164, 130, 22), { "Dark", "Light" }, [] { return &T() == &kLight ? 1 : 0; }, [w] (int v) { const bool light = v == 1; if (w == nullptr || light == (&T() == &kLight)) return; juce::Component::SafePointer<Editor> e (w->findParentComponentOfClass<Editor>()); juce::MessageManager::callAsync ([e, light] { if (e) e->theme (light); }); });
+            row (194, "Animations"); onOff (194, [] { return prefs::animations() && Host::moves(); }, [] (bool o) { prefs::setAnimations (o); });
+            row (224, "Keep sounds as links"); onOff (224, [&H] { return H.on (glob (uSaveLink)); }, [&H] (bool o) { H.change (glob (uSaveLink), o ? 1.0f : 0.0f); H.status = o ? "Projects and presets now keep only the way to your sound files. Keep the files where they are." : "Projects and presets now hold your sounds themselves."; });
+            row (256, "Window size"); p.seg (R (150, 256, 396, 22), { "75 %", "100 %", "125 %", "150 %", "175 %", "200 %" }, [&H] { static const int at[6] = { 75, 100, 125, 150, 175, 200 }; for (int i = 0; i < 6; ++i) if (std::abs (H.p.uiScale - (float) at[i] / 100) < 0.02f) return i; return -1; }, [w] (int v) { static const int at[6] = { 75, 100, 125, 150, 175, 200 }; if (w == nullptr) return; if (auto* e = w->findParentComponentOfClass<Editor>()) e->setSize (Window::kW * at[v] / 100, w->getHeight() * at[v] / 100); });
+        }, 0);
     }
     void Window::help()      // to be read: a sheet, so that nothing on it looks clickable
     {

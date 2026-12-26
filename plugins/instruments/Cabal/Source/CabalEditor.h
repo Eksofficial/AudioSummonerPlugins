@@ -73,7 +73,7 @@ namespace cnc::ui
         ~Window() override;
         void paint (G&) override; void paintOverChildren (G&) override;
         void go (int page); void tick(); void step (bool back);
-        static int heightFor (const CabalProcessor&); void place(); void setTall (bool); void menu(); void help(); void transport(); void listen(); void playChange();
+        static int heightFor (const CabalProcessor&); void place(); void setTall (bool); void menu(); void settings(); void help(); void transport(); void listen(); void playChange();
         Button* lightKey = nullptr; Button* darkKey = nullptr; juce::Component* undoKey = nullptr; juce::Component* takeDrag = nullptr; double fired = 0, stale = 0; ClipPtr heard; float lufs = -120, sub = -90;
         void mouseUp (const juce::MouseEvent&) override; bool keyPressed (const juce::KeyPress&) override;
         bool isInterestedInFileDrag (const juce::StringArray&) override; void filesDropped (const juce::StringArray&, int x, int y) override;

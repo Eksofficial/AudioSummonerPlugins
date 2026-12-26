@@ -205,6 +205,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Effect panel: "All dials" turns it over for the rest of that effect's controls.
 - MAIN: the filter curve always shows (drag it to send the layer to Filter 1); "Play amount" turns the eight dials into velocity, pressure, slide or mod wheel depths; toys show a second mark where modulation is pushing their two dials.
 - The bottom line has an Undo key that names what it takes back, and "Drag last take" (the last thing you played, as MIDI).
+- Lists of ten or more (wavetables, models, filter types) open a box you can type in, and so does "Find a source..." on a dial's modulation menu.
+- "Dice..." replaces "Compose...": roll the parts you pick, a little to wildly, or compose a new sound.
+- A Settings sheet, and a short gear menu. Ready-made LFO shapes, and tag buttons when saving.
 
 ### Cabal 1.9.0 (2026-12-26): a Geiger counter, a plant, and a wide morphing filter
 - Geiger, a twelfth engine: synthesised clicks at random times from the layer's seed, with Closeness (up to 100 times the rate), bursts, tube pitch and ring, hiss, speaker, coil whine and width; Classic, Scintillator or Alarm; ten presets, a toy and an Inside view.
