@@ -327,8 +327,8 @@ namespace cnc::ui
         //====================================================================== dials and sliders
         struct Dial : ValueCtl      // a soft knob with its number in it; its word under it
         {
-            using ValueCtl::ValueCtl; float rad = 21, numSize = 11.5f, nameSize = 13; bool named_ = true; std::function<Str (float)> num;
-            P2 mid() const { return { (float) getWidth() * 0.5f, rad + 9 }; }
+            using ValueCtl::ValueCtl; float rad = 21, numSize = 11.5f, nameSize = 13, lift = 0; bool named_ = true; std::function<Str (float)> num;
+            P2 mid() const { return { (float) getWidth() * 0.5f, rad + 9 + lift }; }
             R valueArea() const override { return R (juce::jmax (40.0f, 2 * rad - 6), 17).withCentre (mid()); }
             bool clickTypes() const override { return false; }
             void paint (G& g) override
@@ -591,7 +591,7 @@ namespace cnc::ui
                 for (int l = 0; l < kLayers; ++l) { tile[(size_t) l] = &put<LayerTile> (R (21.5f + 154.7f * (float) l, 356 + e, 150, 89), l); }
 
                 // ---- Epic and Bass
-                auto big = [this, e] (float cx, int c, const Str& n, std::uint32_t colour) { auto& d = put<Dial> (R (cx - 55, 512 + e - 49, 110, 98), c, n, col (colour)); d.rad = 40; d.numSize = 21; d.named_ = false; d.dragPx = 250; d.num = [] (float v) { return Str (juce::roundToInt (v)); }; d.setTitle (n); d.tip = n + ".";  };
+                auto big = [this, e] (float cx, int c, const Str& n, std::uint32_t colour) { auto& d = put<Dial> (R (cx - 56, 512 + e - 57, 112, 116), c, n, col (colour)); d.lift = 8; d.rad = 40; d.numSize = 21; d.named_ = false; d.dragPx = 250; d.num = [] (float v) { return Str (juce::roundToInt (v)); }; d.setTitle (n); d.tip = n + ".";  };
                 big (102, glob (uEpic), "Epic", T().accent); big (290, glob (uBass), "Bass", &T() == &kDark ? 0x6fa3e0u : 0x3f72b4u);
                 const std::uint32_t blue = &T() == &kDark ? 0x6fa3e0u : 0x3f72b4u;
                 const struct { int c; const char* n; } ep[3] = { { uTailTime, "Scale" }, { uTail, "Tail" }, { uWidth, "Width" } }, bs[3] = { { uSubDrop, "Drop" }, { uSubGrit, "Grit" }, { uSubDecay, "Length" } };
