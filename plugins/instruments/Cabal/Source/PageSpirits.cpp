@@ -592,16 +592,17 @@ default:                                                                   // to
     static void card (G& g, R r, bool sel) { const R q = r.reduced (1.5f, 1).withTrimmedBottom (2); face (g, q, Face::key, 7, col (sel ? T().panel : T().card)); if (sel) { g.setColour (col (T().accent)); g.strokePath (tile (q.reduced (0.6f), 5.5f), juce::PathStrokeType (1.8f)); } }
     struct Cell : Ctl
     {
-        Cell (Host& x, int n) : Ctl (x), l (n) { setWantsKeyboardFocus (true); setTitle ("Layer " + Str (n + 1)); tip = "Click to open a layer, double-click to change its engine, drag it onto another to swap them."; } int l; bool was = false; Light L; std::pair<Col, Tint> tint;
-        void tick() override { if (h.sounding && was && ((h.beat + l) & 1)) return; if (h.sounding || was || L.busy()) repaint(); was = h.sounding; }
+        Cell (Host& x, int n) : Ctl (x), l (n) { setWantsKeyboardFocus (true); setTitle ("Layer " + Str (n + 1)); tip = "Click to open a layer, double-click to change its engine, drag it onto another to swap them."; } int l; bool was = false; LiveToy toy;
+        R toyBox() const { return { 6, 10, 44, 44 }; }
+        void tick() override { const bool moved = toy.update (h, l, 88, 88); if (h.sounding || was) repaint(); else if (moved) repaint (toyBox().toNearestInt()); was = h.sounding; }
         void paint (G& g) override
         {
             const auto r = getLocalBounds().toFloat(); const int e = h.engineOf (l); const bool sel = h.layer == l && ! h.onInput, mute = h.on (layerP (l, lMute)); const Col k = slotPage (l), kd = slotCol (l);
             if (e >= kEngines) { juce::Path p = tile (r.reduced (1), 6), d; const float q[] = { 4, 4 }; juce::PathStrokeType (1).createDashedStroke (d, p, q, 2); g.setColour (col (sel ? T().accent : hot ? T().muted : T().line2)); g.fillPath (d); ring (g, r, 6); text (g, Str (l + 1) + " Empty", R (12, 7, 80, 16), plex (12.5f, 1), col (sel ? T().accentText : T().muted)); text (g, "+", r, plex (20), col (T().muted), Just::centred); return; }
-            card (g, r, sel); ring (g, r, 6); const float a = mute ? 0.45f : 1.0f; const bool on = h.sounding && h.v.layerLevel[(size_t) l] > 0.0005f && ! mute;
-            if (on && &T() == &kDark) halo (g, { 15, 16 }, 9, k, 0.8f); g.setColour (mute ? col (T().line2) : k); g.fillEllipse (R (8, 8).withCentre ({ 15, 16 })); text (g, Str (l + 1) + " " + names::engine[e], R (24, 7, 82 - kLess, 18), plex (13, 2), col (sel ? T().accentText : T().text, a));
-            const R w (10, 28, 68 - kLess, 28); { const auto& y = h.v.layerWave[(size_t) l]; float pk = 0.02f; for (float x : y) pk = juce::jmax (pk, std::abs (x)); if (tint.first != kd) tint = { kd, Tint (kd) }; L.owner (&h); lightScope (L, g, w, y.data(), 96, pk, tint.second, on ? levelOf (h.v.layerLevel[(size_t) l]) : 0.0f, h.beat, T().inset); }
-            corners (g, w, 4, col (sel ? T().panel : T().card)); meterRow (g, R (87 - kLess, 51, 52, 4), on ? juce::jlimit (0.0f, 1.0f, 1 + juce::Decibels::gainToDecibels (h.v.layerLevel[(size_t) l], -48.0f) / 48) : 0.0f, k, 14, col (T().line2, 0.6f));
+            face (g, r.reduced (0.5f), Face::plate, 10, col (T().panel).interpolatedWith (k, sel ? 0.14f : hot ? 0.06f : 0.0f)); if (sel) { g.setColour (k.withAlpha (0.9f)); g.drawRoundedRectangle (r.reduced (1), 10, 1.3f); } ring (g, r, 8); const float a = mute ? 0.45f : 1.0f; const bool on = h.sounding && h.v.layerLevel[(size_t) l] > 0.0005f && ! mute; juce::ignoreUnused (kd);
+            g.setColour (col (T().inset)); g.fillRoundedRectangle (toyBox(), 7); if (on) halo (g, toyBox().getCentre(), 26, k, 0.7f); g.setOpacity (a); toy.draw (g, toyBox()); g.setOpacity (1);
+            const Str n = names::engine[e]; text (g, n, R (55, 7, r.getWidth() - 74 - kLess * 0.3f, 18), named (n, r.getWidth() - 74, 15), col (T().text, a)); text (g, Str (l + 1), R (r.getRight() - 20, 7, 14, 16), mono (10.5f), k, Just::centredRight);
+            meterRow (g, R (56, 27, 56, 3), on ? juce::jlimit (0.0f, 1.0f, 1 + juce::Decibels::gainToDecibels (h.v.layerLevel[(size_t) l], -48.0f) / 48) : 0.0f, k, 14, col (T().line2, 0.6f));
         }
         void mouseDown (const juce::MouseEvent& e) override
         {
@@ -647,8 +648,8 @@ card (g, r, sel); ring (g, r, 6);
         {
             for (int l = 0; l < kLayers; ++l)
             {
-                const float X = 16 + kCellStep * (float) l - kLess; add<Cell> (R (X + kLess, kCards, kCell, 64), l); auto& m = add<Button> (R (X + 103, kCards + 7, 18, 17), "M", [this, l] { h.change (layerP (l, lMute), h.on (layerP (l, lMute)) ? 0.0f : 1.0f); }); m.on = [this, l] { return h.on (layerP (l, lMute)); }; m.fill = col (T().mute); m.tip = "Mute layer " + Str (l + 1); auto& s = add<Button> (R (X + 123, kCards + 7, 18, 17), "S", [this, l] { h.change (layerP (l, lSolo), h.on (layerP (l, lSolo)) ? 0.0f : 1.0f); }); s.on = [this, l] { return h.on (layerP (l, lSolo)); }; s.fill = col (T().solo); s.tip = "Hear layer " + Str (l + 1) + " alone"; m.px = s.px = 11; m.onCard = s.onCard = true;
-                auto& pan = add<Slider> (R (X + 81, kCards + 30, 64, 16), layerP (l, lPan), "Pan", slotPage (l)); pan.setTitle ("Pan of layer " + Str (l + 1)); side[(size_t) l] = { &m, &s, &pan };
+                const float X = 16 + kCellStep * (float) l - kLess; add<Cell> (R (X + kLess, kCards, kCell, 64), l); auto& m = add<Button> (R (X + kLess + kCell - 42, kCards + 39, 18, 17), "M", [this, l] { h.change (layerP (l, lMute), h.on (layerP (l, lMute)) ? 0.0f : 1.0f); }); m.on = [this, l] { return h.on (layerP (l, lMute)); }; m.fill = col (T().mute); m.tip = "Mute layer " + Str (l + 1); auto& s = add<Button> (R (X + kLess + kCell - 23, kCards + 39, 18, 17), "S", [this, l] { h.change (layerP (l, lSolo), h.on (layerP (l, lSolo)) ? 0.0f : 1.0f); }); s.on = [this, l] { return h.on (layerP (l, lSolo)); }; s.fill = col (T().solo); s.tip = "Hear layer " + Str (l + 1) + " alone"; m.px = s.px = 11; m.onCard = s.onCard = true;
+                auto& pan = add<Slider> (R (X + kLess + 56, kCards + 39, kCell - 104, 16), layerP (l, lLevel), "Level", slotPage (l)); pan.setTitle ("Level of layer " + Str (l + 1)); side[(size_t) l] = { &m, &s, &pan };
             }
 #if CABAL_FX
             {

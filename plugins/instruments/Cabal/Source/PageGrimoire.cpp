@@ -134,7 +134,7 @@ namespace cnc::ui
                 if (now) flatOn (g, r, col (T().accent), k == over); else if (k == over) flatKey (g, r, true);
                 juce::Path star; star.addStar ({ r.getX() + 13, r.getCentreY() }, 5, 3.4f, 7.6f); if (fav) { g.setColour (col (T().value)); g.fillPath (star); } else { g.setColour (col (T().muted, k == over ? 0.9f : 0.35f)); g.strokePath (star, juce::PathStrokeType (1.0f)); }
                 const int type = h.p.presetType (i); const Str kind = h.p.isUserPreset (i) ? Str ("Yours") : type >= 0 && type < juce::numElementsInArray (kKind) ? Str (kKind[type]) : Str(); const float kw = kind.isEmpty() ? 0.0f : wide (kind, plex (10.5f)) + 8;
-                const Str n = h.p.listName (i); const float room = r.getWidth() - 30 - kw; text (g, n, R (r.getX() + 26, r.getY(), room, r.getHeight()), named (n, room, 14.0f), col (T().text)); text (g, kind, R (r.getRight() - kw - 2, r.getY(), kw, r.getHeight()), plex (10.5f), col (T().muted), Just::centredRight);
+                const Str n = h.p.listName (i); const float room = r.getWidth() - 30 - kw; text (g, n, R (r.getX() + 26, r.getY(), room, r.getHeight()), fell (15.5f), col (T().text)); text (g, kind, R (r.getRight() - kw - 2, r.getY(), kw, r.getHeight()), plex (10.5f), col (T().muted), Just::centredRight);
             }
             if (lines > rows()) { const float all = (float) lines, hh = (float) getHeight(); g.setColour (col (T().line2, 0.8f)); g.fillRoundedRectangle (R ((float) getWidth() - 3, hh * (float) sheetTop / all, 2.5f, hh * (float) rows() / all), 1.2f); }
         }
@@ -158,7 +158,7 @@ namespace cnc::ui
     };
     void openBrowser (Host& h)
     {
-        sheet (h, R (227, 50, 760, 608), { { "Presets", col (T().accent) } }, [] (Panel& q, int)
+        sheet (h, R (217, 58, 760, 608), { { "Presets", col (T().accent) } }, [] (Panel& q, int)
         {
             Host& H = q.h; sheetHead (q, "Presets", "Click one to hear it. The star keeps it with your favourites.");
             auto& e = q.add<Entry> (R (12, 40, 736, 28), "Search by name, tag or maker", 13.0f); e.e.setText (sought, false);

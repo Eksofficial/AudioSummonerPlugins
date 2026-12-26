@@ -682,6 +682,14 @@ namespace cnc::ui
     }
     void Panel::paintOverChildren (G& g)                                                     // the tab just left fades over the new one
     {
+        {
+            const Col k = ! frame.isTransparent() ? frame : marks && ! tabs.empty() ? tabs[(size_t) juce::jlimit (0, (int) tabs.size() - 1, cur)].colour : juce::Colours::transparentBlack;
+            if (! k.isTransparent())
+            {
+                const auto r = getLocalBounds().toFloat(); const R in = r.reduced (5.5f); if (! frame.isTransparent()) { g.setColour (k.withAlpha (0.8f)); g.drawRoundedRectangle (r.reduced (0.8f), 12, 1.3f); } g.setColour (k);
+                for (int c = 0; c < 4; ++c) { const float x = c & 1 ? in.getRight() : in.getX(), y = c & 2 ? in.getBottom() : in.getY(), sx = c & 1 ? -1.0f : 1.0f, sy = c & 2 ? -1.0f : 1.0f; g.fillRect (R (juce::jmin (x, x + 10 * sx), y - 0.6f, 10, 1.3f)); g.fillRect (R (x - 0.6f, juce::jmin (y, y + 10 * sy), 1.3f, 10)); }
+            }
+        }
         if (old.isNull()) return; const float f = juce::jlimit (0.0f, 1.0f, (float) (h.nowMs() - oldAt) / 90); if (f < 1) { g.setOpacity (1 - f); g.drawImage (old, getLocalBounds().withTrimmedTop ((int) foot() + 2).toFloat()); g.setOpacity (1); }
     }
     void Panel::grow (float at, float by) { for (auto& k : kids) { auto r = k->getBounds(); if ((float) r.getY() >= at) k->setBounds (r.translated (0, juce::roundToInt (by))); else if ((float) r.getBottom() > at) k->setBounds (r.withHeight (r.getHeight() + juce::roundToInt (by))); } }
@@ -709,7 +717,7 @@ namespace cnc::ui
     Button& Panel::toggle (R r, const Str& s, int c) { auto& b = button (r, s, [this, c] { h.change (c, h.on (c) ? 0.0f : 1.0f); h.remake(); }); b.on = [this, c] { return h.on (c); }; b.ctl = c; return b; }
     Lamp& Panel::lamp (float x, float y, int c, Col k) { auto& l = lamp (x, y, [this, c] { return h.on (c); }, [this, c] (bool o) { h.change (c, o ? 1.0f : 0.0f); }, k); l.ctl = c; return l; }
     Lamp& Panel::lamp (float x, float y, std::function<bool()> a, std::function<void (bool)> b, Col k) { return add<Lamp> (R (18, 18).withCentre ({ x, y }), std::move (a), std::move (b), k); }
-    Display& Panel::display (R r, std::function<void (G&, R)> f, bool live) { return add<Display> (r, std::move (f), live); }
+    Display& Panel::display (R r, std::function<void (G&, R)> f, bool live) { auto& d = add<Display> (r, std::move (f), live); if (! tabs.empty()) d.glow = tabs[(size_t) juce::jlimit (0, (int) tabs.size() - 1, cur)].colour; return d; }
     Note& Panel::note (R r, const Str& s, Col k, float px, Just j, int w) { return add<Note> (r, s, px, k, j, w); }
     juce::StringArray list (const char* const* n, int k) { juce::StringArray a; for (int i = 0; i < k; ++i) a.add (n[i]); return a; }
 
@@ -817,7 +825,7 @@ namespace cnc::ui
             const Col m = col (T().muted); auto cap = [&] (float x, float y, const char* s, float w) { p.note (R (x, y, w, 14), s, m, 11); };
             switch (tab)
             {
-                case 0: { const float x0 = p.tray().getRight() + 12, w = ((float) p.getWidth() - 10 - x0 + 6) / 8; for (int m = 0; m < 8; ++m) { const auto& nm = h.st().macroName[(size_t) m]; p.add<Slim> (R (x0 + w * (float) m, 7, w - 6, 30), pMacros + m, nm[0] ? Str (nm.data()) : Str (control (pMacros + m).name).fromLastOccurrenceOf (" ", false, false), col (T().value)).dragPx = 240; } break; }
+                case 0: { const float x0 = p.tray().getRight() + 12, w = ((float) p.getWidth() - 10 - x0 + 6) / 8; for (int m = 0; m < 8; ++m) { const auto& nm = h.st().macroName[(size_t) m]; auto& k = p.add<Knob> (R (x0 + w * (float) m, 3, w - 6, 38), pMacros + m, nm[0] ? Str (nm.data()) : Str (control (pMacros + m).name).fromLastOccurrenceOf (" ", false, false), col (T().accent)); k.side = true; k.rad = 11; k.dragPx = 240; } break; }
                 case 1: keysTab (p, 38); break;
                 case 2: p.lamp (17, 47, glob (uChordOn), sq); p.note (R (30, 39, 96, 16), "Chord player", col (T().text), 12, Just::centredLeft, 1); cap (134, 41, "Key", 34); p.menu (R (168, 37, 118, 21), glob (uKey), list (names::key)); cap (134, 72, "Mode", 34); p.menu (R (168, 68, 118, 21), glob (uMode), list (names::mode)).arrows = false; cap (298, 41, "Chord", 44); p.menu (R (342, 37, 140, 21), glob (uChord), list (names::chord)); cap (298, 72, "Voicing", 44); p.menu (R (342, 68, 140, 21), glob (uVoicing), list (names::voicing));
                     p.display (R (496, 34, 316, 60), [&h] (G& g, R r) { int o[7]; const int k = 60 + h.geti (glob (uKey)), n = ply::chordOf (h.st(), k, o); text (g, "The key " + noteName (k) + " plays", R (r.getX() + 8, r.getY() + 3, 100, 14), plex (11), col (kDark.muted)); keyboard (g, r.withTrimmedTop (18).reduced (5, 3), h, 48, 95); for (int i = 0; i < n; ++i) text (g, noteName (o[i]), R (r.getX() + 108 + 28.0f * (float) i, r.getY() + 3, 28, 14), plex (12, 1), col (kDark.fam[famSeq])); }).grid = false;

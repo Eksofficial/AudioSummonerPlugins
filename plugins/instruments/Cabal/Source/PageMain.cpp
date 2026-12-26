@@ -694,9 +694,9 @@ namespace cnc::ui
                 auto& title = button (R (522, 453 + e, 144, 36), "", [this, H] { openEnginePicker (*H, *this, H->layer); }, "Click to change this layer's engine."); title.flat = true; title.icon = [] (G&, R, Col) {};
                 if (en >= kEngines) { button (R (610, 582 + e, 200, 34), "+ Choose an engine", [this, H] { openEnginePicker (*H, *this, H->layer); }); return; }
                 juce::StringArray items; int c = 0; bool redial = false;
-                if (model (l, items, c, redial)) { auto& m = put<Menu> (R (668, 460 + e, 108, 21), items, [H, c] { return H->geti (c); }, [H, c, l, redial] (int v) { H->change (c, (float) v); if (redial) { const int en2 = H->engineOf (l); for (int d = 0; d < kDials; ++d) { const auto& i = dialInfo (en2, d, v); H->change (layerP (l, d), unwarp (i.def, i.lo, i.hi, i.centre)); } } H->audition(); H->remake(); }); m.colour = col (T().text); }
-                put<ModulePill> (R (780, 459 + e, 76, 22), l, -1);
-                button (R (860, 459 + e, 42, 22), "Roll", [this] { roll(); }, "New values for this layer's six source dials.");
+                if (model (l, items, c, redial)) { auto& m = put<Menu> (R (664, 460 + e, 96, 21), items, [H, c] { return H->geti (c); }, [H, c, l, redial] (int v) { H->change (c, (float) v); if (redial) { const int en2 = H->engineOf (l); for (int d = 0; d < kDials; ++d) { const auto& i = dialInfo (en2, d, v); H->change (layerP (l, d), unwarp (i.def, i.lo, i.hi, i.centre)); } } H->audition(); H->remake(); }); m.colour = col (T().text); }
+                put<ModulePill> (R (763, 459 + e, 95, 22), l, -1);
+                button (R (861, 459 + e, 42, 22), "Roll", [this] { roll(); }, "New values for this layer's six source dials.");
                 const Col own = slotPage (l);
                 for (int i = 0; i < 6; ++i) { const DialInfo* di = &dialInfo (en, i, h.mode (l)); knob (i, layerP (l, i), di->name, own, di); }
                 knob (6, layerP (l, lLevel), "Level", own);

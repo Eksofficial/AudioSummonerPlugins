@@ -216,9 +216,9 @@ namespace cnc::ui
     struct Display : Ctl
     {
         Display (Host& x, std::function<void (G&, R)> f, bool l = true) : Ctl (x), draw (std::move (f)), live (l) {}
-        std::function<void (G&, R)> draw; bool live, grid = true, box = true, lit = false; std::function<void (const juce::MouseEvent&, int)> mouse; Str head; std::function<Str()> says; Col saysCol = col (kDark.text); std::function<void()> onHead; bool inHead = false;   // head, says: its title line; onHead: a click on that line. int: 0 down, 1 drag, 2 up, 3 double, 4 move. lit: it draws its own plate, with light on it
+        std::function<void (G&, R)> draw; bool live, grid = true, box = true, lit = false; std::function<void (const juce::MouseEvent&, int)> mouse; Str head; std::function<Str()> says; Col glow = juce::Colours::transparentBlack; Col saysCol = col (kDark.text); std::function<void()> onHead; bool inHead = false;   // head, says: its title line; onHead: a click on that line. int: 0 down, 1 drag, 2 up, 3 double, 4 move. lit: it draws its own plate, with light on it
         std::function<void (float)> wheel; std::function<bool()> liveWhen; bool wasSounding = true, wasLive = false;
-        void paint (G& g) override { const auto r = getLocalBounds().toFloat(); if (box && ! lit) { g.fillAll (col (T().inset)); plate (g, r, grid); } draw (g, r); if (head.isNotEmpty() || says) headLine (g, r, head, says ? says() : Str(), saysCol); if (box) corners (g, r, 5, col (T().panel)); }
+        void paint (G& g) override { const auto r = getLocalBounds().toFloat(); if (box && ! lit) { g.fillAll (col (T().inset)); plate (g, r, grid); if (! glow.isTransparent()) { g.setGradientFill (juce::ColourGradient (glow.withAlpha (0.13f), r.getCentreX(), r.getCentreY(), glow.withAlpha (0.0f), r.getRight(), r.getBottom(), true)); g.fillRect (r); } } draw (g, r); if (head.isNotEmpty() || says) headLine (g, r, head, says ? says() : Str(), saysCol); if (box) corners (g, r, 5, col (T().panel)); }
         int turn = -1;                                    // 0 or 1: drawn 15 times a second, on even or odd ticks; -1: 30, or 15 while the window draws slowly
         void tick() override { setOpaque (box); if (h.sounding && (turn >= 0 || h.slow) && ((h.beat + turn) & 1)) return; const bool l = liveWhen && liveWhen(); if ((live && (h.sounding || wasSounding)) || l || wasLive) repaint(); wasSounding = h.sounding; wasLive = l; }
         void mouseDown (const juce::MouseEvent& e) override { inHead = onHead && e.y < kHead && ! e.mods.isPopupMenu(); if (mouse && ! inHead) { mouse (e, 0); repaint(); } } void mouseDrag (const juce::MouseEvent& e) override { if (mouse && ! inHead) { mouse (e, 1); repaint(); } }
@@ -277,7 +277,7 @@ namespace cnc::ui
     {
         struct Tab { Str name; Col colour; int source = 0; std::function<bool()> used; Str brief {}; };      // brief: what the tab shows when its full name is not needed
         Panel (Host& x, std::vector<Tab> t, std::function<void (Panel&, int)> b) : Ctl (x), tabs (std::move (t)), build (std::move (b)) {}
-        std::vector<Tab> tabs; std::function<void (Panel&, int)> build; int cur = 0; std::function<void (int)> onTab; std::function<std::vector<Tab>()> retab; float pad = 8, trayY = 5, trayH = 23, trayW = 0; bool bare = false; std::function<void()> flip;      // the tabs are segments in a tray; bare: no panel behind it
+        std::vector<Tab> tabs; std::function<void (Panel&, int)> build; int cur = 0; std::function<void (int)> onTab; std::function<std::vector<Tab>()> retab; float pad = 8, trayY = 5, trayH = 23, trayW = 0; bool bare = false, marks = false; Col frame = juce::Colours::transparentBlack; std::function<void()> flip;      // the tabs are segments in a tray; bare: no panel behind it
         std::vector<std::unique_ptr<Ctl>> kids; juce::OwnedArray<Ctl> heads;
         void make(); void open (int t); juce::Image ground; std::uint64_t groundKey = 0; void parentHierarchyChanged() override; juce::Image old; double oldAt = 0; int oldCur = 0; void paintOverChildren (G&) override; void grow (float at, float by); R tray() const; float foot() const { return tabs.size() > 1 ? trayY + trayH : 0; }   // grow: what lies below at moves down, what crosses it gets taller
         void paint (G&) override; void tick() override; R tabRect (int i) const;
@@ -322,7 +322,7 @@ namespace cnc::ui
         struct Bend { P2 a, c, b; P2 at (float u) const { const float v = 1 - u; return a * (v * v) + c * (2 * u * v) + b * (u * u); } }; Bend bend (int t) const; bool shown (int t) const;
         mutable std::array<P2, kTies> tag {}; mutable std::array<R, kTies> chip {}; void place() const; float disc() const { return big ? 12.0f : 8.5f; }   // the kind on a disc; the amount on a chip beside it
         int dropAt (P2 q) const override { const int t = tieAt (q); return t < 0 ? -1 : tieP (t, yAmount); }
-        void still (G&) const; void paint (G&) override; void light (float beatMs); void tick() override; bool moving = false; Light L; Motes sparks; std::array<std::uint32_t, kTies> hits {}; std::array<float, kTies> flash {}, glow {}; std::array<Tint, kNodes> tint;
+        void still (G&) const; void paint (G&) override; void light (float beatMs); void tick() override; bool moving = false; Light L; Motes sparks; std::array<std::uint32_t, kTies> hits {}; std::array<float, kTies> flash {}, glow {}; std::array<Tint, kNodes> tint; std::shared_ptr<void> toys;
         void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent&) override; void mouseMove (const juce::MouseEvent&) override; void mouseDoubleClick (const juce::MouseEvent&) override; bool keyPressed (const juce::KeyPress&) override;
     };
     void tieList (Panel&, float top, float rowH);

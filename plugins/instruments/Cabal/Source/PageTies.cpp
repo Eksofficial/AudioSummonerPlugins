@@ -1,5 +1,5 @@
 // Cabal: TIES, the routing between spirits. The circle, the 8 x 8 grid, patterns and the mix pad; one tie's signal, response and settings.
-#include "CabalLook.h"
+#include "CabalEditor.h"
 #include <deque>
 
 namespace cnc::ui
@@ -61,7 +61,7 @@ namespace cnc::ui
         {
             const P2 c = spot (l); const bool has = h.engineOf (l) < kEngines, mute = h.on (h.muteOf (l)); const float a = ! has ? 0.3f : mute ? 0.5f : 1.0f, n = node();
             const float s = std::sin (kTurn * (float) l), co = std::cos (kTurn * (float) l); const float wd = big ? 90.0f : 60.0f; const Str nm = h.layerName (l); const Just j = s > 0.3f ? Just::centredLeft : s < -0.3f ? Just::centredRight : Just::centred;
-            if (big) { const float x = s > 0.3f ? c.x + n + 12 : s < -0.3f ? c.x - n - 12 - wd : c.x - wd / 2, y = std::abs (s) > 0.3f ? c.y - 18 : co > 0 ? c.y - n - 47 : c.y + n + 9; text (g, nm, R (x, y, wd, 16), plex (13.5f, 1), col (kDark.text, a), j); text (g, mute && has ? "muted" : h.isInput (l) ? "the track" : has ? kEngineKind[h.engineOf (l)] : "", R (x, y + 15, wd, 14), plex (11), col (kDark.muted, a), j); }
+            if (big) { const float x = s > 0.3f ? c.x + n + 12 : s < -0.3f ? c.x - n - 12 - wd : c.x - wd / 2, y = std::abs (s) > 0.3f ? c.y - 18 : co > 0 ? c.y - n - 47 : c.y + n + 9; text (g, h.isInput (l) ? nm : h.num (l) + " " + nm, R (x, y, wd, 16), fell (15), col (kDark.text, a), j); text (g, mute && has ? "muted" : h.isInput (l) ? "the track" : has ? kEngineKind[h.engineOf (l)] : "", R (x, y + 15, wd, 14), plex (11), col (kDark.muted, a), j); }
 else text (g, nm, R (c.x - wd / 2, co > 0.1f ? c.y - n - 21 : c.y + n + 5, wd, 16), plex (12, 1), col (kDark.text, a), Just::centred); juce::ignoreUnused (j);
         }
     }
@@ -102,7 +102,13 @@ else text (g, nm, R (c.x - wd / 2, co > 0.1f ? c.y - n - 21 : c.y + n + 5, wd, 1
         }
         for (int l = 0; l < kNodes; ++l)
         {
-            const P2 c = spot (l); const bool has = h.engineOf (l) < kEngines, mute = h.on (h.muteOf (l)); const bool chosen = h.isInput (l) ? h.onInput : h.layer == l && ! h.onInput; const float a = ! has ? 0.3f : mute ? 0.5f : 1.0f, lv = h.sounding && ! mute ? juce::jlimit (0.0f, 1.0f, 1 + juce::Decibels::gainToDecibels (h.level (l), -48.0f) / 48) : 0, n = node(); const Col k = slotCol (l, a); g.setColour (col (T().inset)); g.fillEllipse (R (2 * n, 2 * n).withCentre (c)); if (chosen) { g.setColour (k.withMultipliedAlpha (0.25f)); g.fillEllipse (R (2 * n, 2 * n).withCentre (c)); } g.setColour (k); g.drawEllipse (R (2 * n, 2 * n).withCentre (c), chosen ? 2.6f : 1.7f); if (from == l || (from >= 0 && spiritAt (at) == l)) { g.setColour (col (kDark.trace)); g.drawEllipse (R (2 * n + 7, 2 * n + 7).withCentre (c), 1.6f); } text (g, h.num (l), R (2 * n, 2 * n).withCentre (c), plex (big ? 16.0f : 12.0f, 2), col (kDark.text, a), Just::centred);
+            const P2 c = spot (l); const bool has = h.engineOf (l) < kEngines, mute = h.on (h.muteOf (l)); const bool chosen = h.isInput (l) ? h.onInput : h.layer == l && ! h.onInput; const float a = ! has ? 0.3f : mute ? 0.5f : 1.0f, lv = h.sounding && ! mute ? juce::jlimit (0.0f, 1.0f, 1 + juce::Decibels::gainToDecibels (h.level (l), -48.0f) / 48) : 0, n = node(); const Col k = slotCol (l, a); g.setColour (col (T().inset)); g.fillEllipse (R (2 * n, 2 * n).withCentre (c)); if (chosen) { g.setColour (k.withMultipliedAlpha (0.25f)); g.fillEllipse (R (2 * n, 2 * n).withCentre (c)); } halo (g, c, n * 1.8f, k, chosen ? 0.55f : 0.25f); bool toyed = false;
+            if (big && has && ! h.isInput (l))
+            {
+                auto* all = static_cast<std::array<LiveToy, kNodes>*> (toys.get()); if (all == nullptr) { auto made = std::make_shared<std::array<LiveToy, kNodes>>(); all = made.get(); toys = made; }
+                auto& toy = (*all)[(size_t) l]; const float side = n * 1.55f; toy.update (h, l, juce::roundToInt (side * 2), juce::roundToInt (side * 2)); g.setOpacity (a); toy.draw (g, R (side, side).withCentre (c)); g.setOpacity (1); toyed = true;
+            }
+            g.setColour (k); g.drawEllipse (R (2 * n, 2 * n).withCentre (c), chosen ? 2.6f : 1.7f); if (from == l || (from >= 0 && spiritAt (at) == l)) { g.setColour (col (kDark.trace)); g.drawEllipse (R (2 * n + 7, 2 * n + 7).withCentre (c), 1.6f); } if (! toyed) text (g, h.num (l), R (2 * n, 2 * n).withCentre (c), plex (big ? 16.0f : 12.0f, 2), col (kDark.text, a), Just::centred);
             const float s = std::sin (kTurn * (float) l), co = std::cos (kTurn * (float) l); const float wd = 90;
             if (big) { const float x = s > 0.3f ? c.x + n + 12 : s < -0.3f ? c.x - n - 12 - wd : c.x - wd / 2, y = std::abs (s) > 0.3f ? c.y - 18 : co > 0 ? c.y - n - 47 : c.y + n + 9; if (has) meterRow (g, R (s > 0.3f ? x : s < -0.3f ? x + wd - 54 : c.x - 27, y + 31, 54, 3.4f), lv, slotCol (l), 16); }
         }
@@ -113,7 +119,8 @@ else text (g, nm, R (c.x - wd / 2, co > 0.1f ? c.y - n - 21 : c.y + n + 5, wd, 1
         }
         if (from >= 0) { g.setColour (col (kDark.trace)); g.drawLine ({ spot (from), at }, 1.8f); halo (g, at, 12, col (kDark.trace), 0.8f); }
         if (! big) { const auto& q = st.tie[(size_t) juce::jlimit (0, kTies - 1, h.tie)]; const int n = tieCount (h); headLine (g, r, n == 0 ? Str ("No ties yet") : Str (n) + (n == 1 ? " tie" : " ties"), q.used() ? h.num (q.from) + juce::String::fromUTF8 (" \xe2\x86\x92 ") + h.num (q.to) + "  " + kTieName[q.kind] + " " + show (h.get (tieP (h.tie, yAmount)), "%", 0, true) : Str(), q.used() ? slotCol (q.from) : col (kDark.text)); }
-        corners (g, r, 5, col (T().panel)); if (key && hasKeyboardFocus (false)) ring (g, r, 5); if (tieCount (h) == 0 && from < 0) text (g, "Drag one spirit onto another to tie them", R (r.getX(), m.y - 10, r.getWidth(), 20), plex (12), col (kDark.muted), Just::centred);
+        corners (g, r, 5, col (T().panel)); if (key && hasKeyboardFocus (false)) ring (g, r, 5); if (big && tieCount (h) == 0 && from < 0) { const P2 pm (m.x, m.y - 42); g.setColour (col (kDark.accent, 0.8f)); g.drawEllipse (R (44, 44).withCentre (pm), 1.4f); juce::Path st_; for (int i = 0; i < 6; ++i) { const float ang = 6.2831853f * (float) ((i * 2) % 5) / 5; const P2 v (pm.x + 19 * std::sin (ang), pm.y - 19 * std::cos (ang)); if (i == 0) st_.startNewSubPath (v); else st_.lineTo (v); } g.strokePath (st_, juce::PathStrokeType (1.2f)); }
+        if (tieCount (h) == 0 && from < 0) text (g, "Drag one spirit onto another to tie them", R (r.getX(), m.y - 10, r.getWidth(), 20), plex (12), col (kDark.muted), Just::centred);
     }
     void TieCircle::mouseMove (const juce::MouseEvent& e) { const int t = spiritAt (e.position) < 0 ? tieAt (e.position) : -1; if (t != hoverTie) { hoverTie = t; if (t >= 0) h.status = tieText (h, t) + " Drag its tag to change the amount."; repaint(); } }
     void TieCircle::mouseDown (const juce::MouseEvent& e)
