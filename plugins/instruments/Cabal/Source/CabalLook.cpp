@@ -1003,4 +1003,9 @@ namespace cnc::ui
         if (both.isNotEmpty()) h.status = both;
     }
     void BigToy::mouseUp (const juce::MouseEvent&) { for (int c : { cx, cy }) if (c >= 0) h.p.end (c); cx = cy = -1; }
+    void pickAlgorithm (Host& h, int l, int algorithm)
+    {
+        h.change (layerS (l, sOpt), (float) algorithm);
+        if (h.get (layerP (l, 2)) < 0.0005f && h.get (layerP (l, 3)) < 0.0005f) { h.change (layerP (l, 2), 0.5f); h.change (layerP (l, 3), 0.5f); }      // Level 3 and Level 4 to 50 %
+    }
 }

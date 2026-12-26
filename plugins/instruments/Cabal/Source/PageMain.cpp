@@ -853,16 +853,16 @@ namespace cnc::ui
             void picture (R r, std::function<void (Panel&)> make_) { auto& p = put<Panel> (r, std::vector<Panel::Tab> { { "", col (T().value) } }, std::function<void (Panel&, int)> ([make_] (Panel& q, int) { make_ (q); })); p.bare = true; p.make(); }
             void layerPanel (int l)
             {
-                Host* H = &h; const float e = extra(); const int en = h.engineOf (l); const int view = juce::jlimit (0, 2, h.p.desk.view);
+                Host* H = &h; const float e = extra(); const int en = h.engineOf (l); const int view = juce::jlimit (1, 2, h.p.desk.view);
                 const R pic (31, 453 + e, 475, 180);
-                if (view == 0 || en >= kEngines) put<Waves> (pic);
+                if (en >= kEngines) put<Waves> (pic);
                 else if (view == 1) { auto& toy = put<BigToy> (pic, l); toy.corner = true; }
                 else picture (pic, [l] (Panel& p) { mainInsideView (p, p.getLocalBounds().toFloat(), l); });
-                auto& sv = put<Seg> (R (333, 458 + e, 168, 19), juce::StringArray { "Sound", "Toy", "Inside" }, std::function<int()> ([H] { return H->p.desk.view; }), std::function<void (int)> ([H] (int v) { H->p.desk.view = v; H->remake(); })); sv.tip = "The whole sound as a picture, the engine as a toy to drag, or what happens inside it.";
+                if (en < kEngines) { auto& sv = put<Seg> (R (389, 458 + e, 112, 19), juce::StringArray { "Toy", "Inside" }, std::function<int()> ([H] { return juce::jlimit (1, 2, H->p.desk.view) - 1; }), std::function<void (int)> ([H] (int v) { H->p.desk.view = v + 1; H->remake(); })); sv.tip = "The engine as a toy to drag, or what happens inside it."; }
                 auto& title = button (R (522, 453 + e, 144, 36), "", [this, H] { openEnginePicker (*H, *this, H->layer); }, "Click to change this layer's engine."); title.flat = true; title.icon = [] (G&, R, Col) {};
                 if (en >= kEngines) { button (R (610, 582 + e, 200, 34), "+ Choose an engine", [this, H] { openEnginePicker (*H, *this, H->layer); }); return; }
                 juce::StringArray items; int c = 0; bool redial = false;
-                if (model (l, items, c, redial)) { auto& m = put<Menu> (R (664, 460 + e, 96, 21), items, [H, c] { return H->geti (c); }, [H, c, l, redial] (int v) { H->change (c, (float) v); if (redial) { const int en2 = H->engineOf (l); for (int d = 0; d < kDials; ++d) { const auto& i = dialInfo (en2, d, v); H->change (layerP (l, d), unwarp (i.def, i.lo, i.hi, i.centre)); } } H->audition(); H->remake(); }); m.colour = col (T().text); m.arrows = false; }
+                if (model (l, items, c, redial)) { auto& m = put<Menu> (R (664, 460 + e, 96, 21), items, [H, c] { return H->geti (c); }, [H, c, l, redial] (int v) { if (H->engineOf (l) == eFlame) pickAlgorithm (*H, l, v); else H->change (c, (float) v); if (redial) { const int en2 = H->engineOf (l); for (int d = 0; d < kDials; ++d) { const auto& i = dialInfo (en2, d, v); H->change (layerP (l, d), unwarp (i.def, i.lo, i.hi, i.centre)); } } H->audition(); H->remake(); }); m.colour = col (T().text); m.arrows = false; }
                 put<ModulePill> (R (763, 459 + e, 95, 22), l, -1);
                 button (R (861, 459 + e, 42, 22), "Roll", [this] { roll(); }, "New values for this layer's six source dials.");
                 const Col own = slotPage (l);
@@ -1068,7 +1068,7 @@ namespace cnc::ui
             void modPop()
             {
                 const float e = extra(); const R at (21, 648 + e, 1235, 56); put<Drawer> (at, "", 4);
-                const auto all = stripSources(); const float one = 1219.0f / (float) all.size(); for (size_t i = 0; i < all.size(); ++i) { auto u = sourceCell (h, all[i]); u->setBounds (R (29 + one * (float) i, 658 + e, one - 2, 36).toNearestInt()); addAndMakeVisible (*u); pop.push_back (std::move (u)); }
+                const auto all = stripSources(); const float one = 1193.0f / (float) all.size(); for (size_t i = 0; i < all.size(); ++i) { auto u = sourceCell (h, all[i]); u->setBounds (R (29 + one * (float) i, 658 + e, one - 2, 36).toNearestInt()); addAndMakeVisible (*u); pop.push_back (std::move (u)); }
             }
             void buildPop()
             {
@@ -1077,7 +1077,7 @@ namespace cnc::ui
                 {
                     case 1: effectsPop(); break; case 2: macrosPop(); break; case 3: takesPop(); break; case 4: exportPop(); break; case 5: modPop(); break; default: break;
                 }
-                shownFx = h.focusFx; if (shownDrawer > 0 && shownDrawer < 5) button (R (pop.front()->getRight() - 32.0f, pop.front()->getY() + 10.0f, 22, 22), "x", [this] { h.p.desk.drawer = 0; h.remake(); }, "Close. Escape does the same.");
+                shownFx = h.focusFx; if (shownDrawer > 0) button (R (pop.front()->getRight() - 32.0f, pop.front()->getY() + (shownDrawer == 5 ? 17.0f : 10.0f), 22, 22), "x", [this] { h.p.desk.drawer = 0; h.remake(); }, "Close. Escape does the same.");
                 if (shownDrawer > 0 && shownDrawer < 4) if (auto* d = dynamic_cast<Drawer*> (pop.front().get()))
                 {
                     const auto home = d->getPosition(); const int wide_ = d->getWidth();

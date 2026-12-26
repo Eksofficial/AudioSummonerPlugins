@@ -269,7 +269,7 @@ namespace cnc::ui
     void Window::step (bool back) { const Str what = back ? h.p.undoName() : Str(); const bool did = back ? h.p.undo() : h.p.redo(); h.status = did ? (back ? "Undone: " + what + "." : Str ("Done again.")) : Str (back ? "There is nothing to undo." : "There is nothing to redo."); }
     bool Window::keyPressed (const juce::KeyPress& k)
     {
-        const auto m = k.getModifiers(); if (k.isKeyCode (juce::KeyPress::escapeKey) && dynamic_cast<Panel*> (picker.get()) != nullptr) { closeSheet (h); return true; } if (k.isKeyCode (juce::KeyPress::escapeKey) && isPop (h.page)) { go (base); return true; } if (! m.isCommandDown()) return false; const int c = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) k.getKeyCode());
+        const auto m = k.getModifiers(); if (k.isKeyCode (juce::KeyPress::escapeKey) && dynamic_cast<Panel*> (picker.get()) != nullptr) { closeSheet (h); return true; } if (k.isKeyCode (juce::KeyPress::escapeKey) && isPop (h.page)) { go (base); return true; } if (k.isKeyCode (juce::KeyPress::escapeKey) && h.p.desk.drawer != 0) { h.p.desk.drawer = 0; h.remake(); return true; } if (! m.isCommandDown()) return false; const int c = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) k.getKeyCode());
         if (c == 'z') { step (! m.isShiftDown()); return true; } if (c == 'y') { step (false); return true; } if (c == 'c') { h.p.copySound(); h.status = "The whole sound is copied as text."; return true; } if (c == 'v') { if (h.p.pasteSound()) h.status = "The sound from the clipboard is here."; return true; } return false;
     }
     bool Window::isInterestedInFileDrag (const juce::StringArray& f) { for (const auto& p : f) if (h.p.readsFile (p)) return true; return false; }
