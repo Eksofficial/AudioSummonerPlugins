@@ -302,6 +302,7 @@ namespace cnc::ui
     };
     juce::StringArray list (const char* const* n, int count); template <int N> juce::StringArray list (const char* const (&n)[N]) { return list (n, N); }
 
+    inline constexpr int kCryptW = 560, kCryptH = 500;      // the Crypt pop-up: a small window, about a third of the whole
     struct Page : juce::Component                                                            // one of the seven
     {
         explicit Page (Host& x) : h (x) {} Host& h; std::vector<std::unique_ptr<Ctl>> parts; std::function<void (G&)> back;

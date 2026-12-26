@@ -197,11 +197,16 @@ namespace cnc::ui
     {
         const int H = getHeight(); const float s = juce::jmin (1.0f, (float) (H - 22 - 66) / 752.0f);
         const float pop = juce::jmin (0.925f, (float) (H - 22 - 96) / 752.0f);
-        for (int i = 0; i < kPages; ++i) if (auto& q = page[(size_t) i]) { if (i == kMain) q->setBounds (0, 0, kW, H); else { q->setBounds (0, 0, kW, kH); q->setTransform (juce::AffineTransform::translation (-(float) kW / 2, -48).scaled (isPop (i) ? pop : s).translated ((float) kW / 2, isPop (i) ? 92.0f : 66.0f)); } }
+        for (int i = 0; i < kPages; ++i) if (auto& q = page[(size_t) i]) { if (i == kMain) q->setBounds (0, 0, kW, H); else if (i != 2) { q->setBounds (0, 0, kW, kH); q->setTransform (juce::AffineTransform::translation (-(float) kW / 2, -48).scaled (isPop (i) ? pop : s).translated ((float) kW / 2, isPop (i) ? 92.0f : 66.0f)); } }
         const float w = (float) kW * pop + 14, x0 = ((float) kW - w) * 0.5f, y0 = 64;      // where it opens; the player's own place is kept from there, its title always in reach
         auto& d = h.p.desk; d.popX = juce::jlimit (juce::roundToInt (160 - w - x0), juce::roundToInt ((float) kW - 160 - x0), d.popX); d.popY = juce::jlimit (juce::roundToInt (8 - y0), juce::roundToInt ((float) H - 90 - y0), d.popY);
         for (int i = 1; i <= 4; ++i) if (auto& q = page[(size_t) i]) q->setTransform (juce::AffineTransform::translation (-(float) kW / 2, -48).scaled (pop).translated ((float) kW / 2 + (float) d.popX, y0 + 28 + (float) d.popY));
-        const R frame (x0 + (float) d.popX, y0 + (float) d.popY, w, 752 * pop + 36);
+        R frame (x0 + (float) d.popX, y0 + (float) d.popY, w, 752 * pop + 36);
+        {   // Crypt is a small window of its own size, in the middle until it is moved
+            const float cx = ((float) kW - kCryptW - 14) * 0.5f, cy = 130; const float ox = juce::jlimit (60.0f - cx - kCryptW, (float) kW - 60 - cx, (float) d.popX), oy = juce::jlimit (8 - cy, (float) H - 90 - cy, (float) d.popY);
+            if (auto& q = page[2]) { q->setBounds (0, 0, kCryptW, kCryptH + 50); q->setTransform (juce::AffineTransform::translation (cx + 7 + ox, cy - 20 + oy)); }
+            if (h.page == 2) frame = R (cx + ox, cy + oy, kCryptW + 14, kCryptH + 36);
+        }
         if (auto* z = static_cast<PopShade*> (shade.get())) { z->setBounds (0, 0, kW, H); z->frame = frame; z->repaint(); }
         if (popTools) popTools->setBounds (juce::roundToInt (frame.getRight()) - 176, juce::roundToInt (frame.getY()) + 3, 132, 32);
         if (head) head->setBounds (0, 0, kW, H);
@@ -259,7 +264,7 @@ namespace cnc::ui
     void Window::go (int i)
     {
         if (i == h.page) return; if (! isPop (i) && i == base && isPop (h.page)) old = {}; else if (isShowing() && Host::moves()) { old = {}; old = createComponentSnapshot ({ 0, 64, kW, getHeight() - 84 }, true, juce::jmin (1.0f, juce::Component::getApproximateScaleFactorForComponent (this))); oldAt = Host::nowMs(); }
-        Light::dropAll (&h); picker.reset(); if (! isPop (i)) base = i; h.page = i; for (int k = 0; k < kPages; ++k) page[(size_t) k]->setVisible (k == i || k == base); page[(size_t) i]->make();
+        Light::dropAll (&h); picker.reset(); if (! isPop (i)) base = i; h.page = i; if (isPop (i)) place(); for (int k = 0; k < kPages; ++k) page[(size_t) k]->setVisible (k == i || k == base); page[(size_t) i]->make();
         if (auto* z = static_cast<PopShade*> (shade.get())) { z->setVisible (isPop (i)); if (isPop (i)) { z->name = kPageName[i]; z->sub = kPageSub[i]; z->toFront (false); page[(size_t) i]->toFront (false); popTools->toFront (false); z->repaint(); } popTools->setVisible (i == 2); if (head) head->toFront (false); } h.status = Str (kPageName[i]) + ": " + kPageSub[i] + "."; for (auto& c : head->parts) c->repaint();
     }
     void Window::mouseUp (const juce::MouseEvent&) { picker.reset(); }

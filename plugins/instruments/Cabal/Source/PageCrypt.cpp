@@ -21,41 +21,6 @@ namespace cnc::ui
         L.ribbon (p.data(), o.data(), 161, t.deep, 0.05f, 0.006f); L.poly (p.data(), a.data(), 161, t.main, 1.8f); for (auto& x : a) x = x > 0.5f ? 0.45f : 0.08f; L.poly (p.data(), a.data(), 161, t.hot, 1.1f); if (on) spark (L, at (now), t);
     }
 
-    struct ChainView : Ctl
-    {
-        ChainView (Host& x, std::function<void (int)> o) : Ctl (x), openFx (std::move (o)) { tip = "Click a block to open it below, drag it to change the order or the lane."; } std::function<void (int)> openFx; int grab = -1; P2 at; bool moved = false; std::array<bool, kFx> shown {};
-        std::array<R, kFx> boxes() const
-        {
-            std::array<R, kFx> b {}; int n[3] = {}; for (int f = 0; f < kFx; ++f) ++n[juce::jlimit (0, 2, h.geti (fxS (f, vLane)))]; int at_[3] = {}; for (int i = 0; i < kFx; ++i) { const int f = h.st().fxOrder[(size_t) i], l = juce::jlimit (0, 2, h.geti (fxS (f, vLane))); const float x0 = l == 0 ? 92.0f : 232.0f, w = ((float) getWidth() - x0 - (l == 0 ? 20.0f : 40.0f)) / (float) juce::jmax (1, n[l]), bw = juce::jmin (118.0f, w - 8); b[(size_t) f] = R (x0 + juce::jmin (w, 146.0f) * (float) at_[l]++, l == 0 ? 5.0f : l == 1 ? 68.0f : 107.0f, bw, l == 0 ? 50.0f : 34.0f); } return b;
-        }
-        double sig = -1; void tick() override { double q = h.st().fxSolo; for (int f = 0; f < kFx; ++f) q += (f + 1.37) * ((h.on (fxOn (f)) ? 3 : 0) + 11 * h.geti (fxS (f, vLane))); q += 7 * h.get (pSendA) + 13 * h.get (pSendB); for (int i = 0; i < kFx; ++i) q += 0.01 * (i + 1) * (i + 2) * h.st().fxOrder[(size_t) i] + (shown[(size_t) i] ? 0.003 * (i * i + 1) : 0); const bool s = h.sounding || isMouseButtonDown(); if (s || q != sig) repaint(); sig = s ? -1 : q; }      // still when nothing sounds and nothing has changed
-        void paint (G& g) override
-        {
-            const auto r = getLocalBounds().toFloat(); const auto b = boxes(); const Col w = col (T().muted); auto arrow = [&] (float x0, float x1, float y) { if (x1 > x0 + 2) { g.setColour (w); g.drawArrow ({ x0, y, x1, y }, 1.1f, 6, 6); } }; auto box = [&] (R q, const Str& s) { g.setColour (col (&T() == &kLight ? T().tabClosed : T().inset)); g.fillPath (tile (q, 3)); text (g, s, q, plex (12, 1), col (T().text2), Just::centred); }; box (R (12, 17, 62, 26), "Filters");
-            for (int l = 0; l < 3; ++l)
-            {
-                const float y = l == 0 ? 30.0f : l == 1 ? 85.0f : 124.0f; float x = l == 0 ? 74.0f : 212.0f; if (l > 0) { const int s = l == 1 ? pSendA : pSendB; const R q (100, y - 13, 112, 26); g.setColour (w); g.fillRect (R (84, y - 0.5f, 16, 1)); if (l == 1) g.fillRect (R (84, 30, 1, 94)); box (q, ""); text (g, l == 1 ? "Send A" : "Send B", q.withTrimmedLeft (9), plex (12, 1), col (T().text2)); text (g, show (h.get (s), "dB", 1, false), q.withTrimmedRight (9), plex (12, 1), col (T().value), Just::centredRight); }
-                for (int i = 0; i < kFx; ++i) { const int f = h.st().fxOrder[(size_t) i]; if (juce::jlimit (0, 2, h.geti (fxS (f, vLane))) != l) continue; arrow (x, b[(size_t) f].getX(), y); x = b[(size_t) f].getRight(); } const float end = r.getRight() - (l == 0 ? 10.0f : 30.0f); arrow (x, end, y); if (l > 0) { g.setColour (w); if (l == 2) g.fillRect (R (r.getRight() - 30, 30, 1, 94)); }
-            }
-            for (int f = 0; f < kFx; ++f)
-            {
-                auto q = b[(size_t) f]; if (grab == f && moved) q = q.withCentre (at); const bool on = h.on (fxOn (f)), sel = shown[(size_t) f], solo = h.st().fxSolo == f; const bool tall = q.getHeight() > 40; const Col k = tinted (kFxTint[f]);
-                g.setColour (col (T().panel).interpolatedWith (k, sel ? 0.2f : 0.0f)); g.fillRect (q); g.setColour (sel ? k : col (T().line2)); g.drawRect (q, sel ? 2.0f : 1.0f);
-                const P2 l (q.getX() + 11, tall ? q.getY() + 12 : q.getCentreY() - 1); if (on) { halo (g, l, 9, k, 0.7f); diamond (g, l, 5.5f, k, k); } else diamond (g, l, 5.0f, col (T().panel), col (T().muted));
-                const R s (q.getRight() - 19, tall ? q.getY() + 4 : q.getCentreY() - 9, 15, 16); if (solo) { g.setColour (col (T().solo)); g.fillRect (s); } text (g, "S", s, fell (13), solo ? inkOn (col (T().solo)) : col (T().muted), Just::centred);
-                const R word = tall ? R (q.getX() + 2, q.getY() + 22, q.getWidth() - 4, 21) : R (q.getX() + 19, q.getY(), q.getWidth() - 39, q.getHeight() - 4); auto face_ = fell (15); float px = 15; while (px > 12 && wide (kFxName[f], face_) > word.getWidth()) face_ = fell (px -= 0.5f); Str name (kFxName[f]); if (wide (name, face_) > word.getWidth()) name = f == xComp ? Str ("Comp") : f == xAfter ? Str ("After") : f == xTransient ? Str ("Trans") : f == xTape ? Str ("Tape") : name; text (g, name, word, face_, col (T().text, on ? 1.0f : 0.75f), Just::centred);
-                const float lv = h.sounding && on ? juce::jlimit (0.0f, 1.0f, 1 + juce::Decibels::gainToDecibels (h.v.fxLevel[(size_t) f], -60.0f) / 60) : 0; g.setColour (col (T().line)); g.fillRect (R (q.getX() + 6, q.getBottom() - 5, q.getWidth() - 12, 2)); g.setColour (col (0x74c476)); g.fillRect (R (q.getX() + 6, q.getBottom() - 5, (q.getWidth() - 12) * lv, 2));
-            }
-        }
-        int hit (P2 p) const { const auto b = boxes(); for (int f = 0; f < kFx; ++f) if (b[(size_t) f].contains (p)) return f; return -1; }
-        void mouseDown (const juce::MouseEvent& e) override { grab = hit (e.position); moved = false; } void mouseDrag (const juce::MouseEvent& e) override { if (e.getDistanceFromDragStart() > 6) moved = true; at = e.position; repaint(); }
-        void mouseUp (const juce::MouseEvent& e) override
-        {
-            const int f = grab; grab = -1; if (f < 0) return; const auto b = boxes(); const auto q = b[(size_t) f]; if (! moved) { const bool top = q.getHeight() < 40 || e.position.y < q.getY() + 23; if (top && e.position.x < q.getX() + 22) h.change (fxOn (f), h.on (fxOn (f)) ? 0.0f : 1.0f); else if (top && e.position.x > q.getRight() - 23) h.edit ([f] (State& s) { s.fxSolo = (std::int8_t) (s.fxSolo == f ? -1 : f); }); else openFx (f); return; }
-            const int lane = e.position.y < 63 ? 0 : e.position.y < 104 ? 1 : 2; h.edit ([&] (State& s) { s.set (fxS (f, vLane), (float) lane); std::vector<std::uint8_t> o; for (auto x : s.fxOrder) if (x != f) o.push_back (x); size_t pos = o.size(); for (size_t i = 0; i < o.size(); ++i) if ((int) (s.get (fxS (o[i], vLane)) + 0.5f) == lane && b[o[i]].getCentreX() > e.position.x) { pos = i; break; } o.insert (o.begin() + (std::ptrdiff_t) pos, (std::uint8_t) f); for (size_t i = 0; i < kFx; ++i) s.fxOrder[i] = o[i]; }); h.remake();
-        }
-    };
-
     // the band split: what lies outside passes the effect clean. A tag in a corner of the picture, dragged up or down
     struct SplitTag : ValueCtl
     {
@@ -74,7 +39,7 @@ namespace cnc::ui
     static void effect (Panel& p, int f)
     {
         Host& h = p.h; const Col k = tinted (kFxTint[f]), m = col (T().muted); const auto& A = h.v.fxA[(size_t) f]; const auto& B = h.v.fxB[(size_t) f]; p.lamp (17, 45, fxOn (f), col (T().value)); auto& nm = p.add<Note> (R (31, 35, 104, 21), kFxName[f], 14.0f, col (T().text)); nm.f = plex (15, 2);
-        p.seg (R (447, 35, 148, 21), fxS (f, vLane), list (names::lane)); p.add<ModulePill> (R (296, 34, 146, 23), -1, f); auto& s = p.button (R (599, 35, 22, 21), "S", [&h, f] { h.edit ([f] (State& q) { q.fxSolo = (std::int8_t) (q.fxSolo == f ? -1 : f); }); }); s.on = [&h, f] { return h.st().fxSolo == f; }; s.fill = col (T().solo); s.tip = "Hear only this effect.";
+        p.seg (R (447, 35, 148, 21), fxS (f, vLane), list (names::lane)); p.add<ModulePill> (R (296, 34, 146, 23), -1, f); auto& s = p.button (R (599, 35, 22, 21), "Solo", [&h, f] { h.edit ([f] (State& q) { q.fxSolo = (std::int8_t) (q.fxSolo == f ? -1 : f); }); }); s.on = [&h, f] { return h.st().fxSolo == f; }; s.fill = col (T().solo); s.tip = "Hear only this effect.";
         auto row = [&] (std::vector<std::pair<int, Str>> d, float y, float r) { const float w = 613.0f / (float) d.size(); for (size_t i = 0; i < d.size(); ++i) p.dial (d[i].first, 8 + w * ((float) i + 0.5f), y, r == 25 ? 29.0f : r, d[i].second, k); }; auto menu = [&] (juce::StringArray i) -> Menu& { return p.menu (R (121, 35, 121, 21), fxS (f, vA), std::move (i)); }; const R left (8, 62, 214, 282), right (228, 62, 393, 282), full (8, 62, 613, 282); auto snd = [&h, f] { return h.sounding && h.on (fxOn (f)); }; auto cap = [&] (float x, float w, const char* t) { p.note (R (x, 478, w, 13), t, m, 11, Just::centred); };
         auto off = [&h, f] (G& g, R r) { if (! h.on (fxOn (f))) text (g, "Off: its lamp switches it on", r.translated (0, -14), plex (11.5f), col (Scr().muted), Just::centred); };
         const KeyOf key = [&h, f] { return dialsOf (h, f); };
@@ -127,7 +92,7 @@ namespace cnc::ui
                     Effects::eqResponse (h.st(), host, -1, 0, 48000, E->hz.data(), E->db.data(), 200); for (int i = 0; i < 200; ++i) c[i] = { o[i].x, yOf (q, E->db[(size_t) i]) }; glow (L, c, 200, lightOf (f), q.getCentreY(), 0.46f, 0.03f, 1.8f);
                 },
                 [&h, E] (G& g, R r) { const auto q = inner (r); for (int b = 0; b < 8; ++b) { const float at = hzX (h.get (eqBand (b, 0)), 20, 20000); const P2 c (q.getX() + q.getWidth() * at, yOf (q, E->db[(size_t) juce::jlimit (0, 199, (int) (at * 199))])); const bool me = b == band; if (me) halo (g, c, 17, col (Scr().accent), 0.6f); g.setColour (col (me ? Scr().accent : T().inset)); g.fillEllipse (R (17, 17).withCentre (c)); g.setColour (col (Scr().accentText)); g.drawEllipse (R (17, 17).withCentre (c), me ? 1.6f : 1.2f); text (g, Str (b + 1), R (17, 17).withCentre (c), plex (11, 2), me ? inkOn (col (Scr().accent)) : col (Scr().text), Just::centred); } });
-                d.tip = "Drag a number: across for the frequency, up for the gain."; auto held = std::make_shared<int> (-1); d.mouse = [&h, held] (const juce::MouseEvent& e, int w) { if (w == 0) { float best = 16; *held = -1; for (int b = 0; b < 8; ++b) { const float x = 583 * hzX (h.get (eqBand (b, 0)), 20, 20000); if (std::abs (x - (float) e.x) < best) { best = std::abs (x - (float) e.x); *held = b; } } if (*held >= 0) { if (band != *held) { band = *held; h.remake(); } h.p.begin (eqBand (band, 0)); h.p.begin (eqBand (band, 1)); } } if (w == 1 && *held >= 0) { h.p.setValue (eqBand (*held, 0), 20 * std::pow (1000.0f, juce::jlimit (0.0f, 1.0f, (float) e.x / 583))); h.p.setValue (eqBand (*held, 1), juce::jlimit (-18.0f, 18.0f, (133 - (float) e.y) / 133 * 20)); h.status = "Band " + Str (*held + 1) + ": " + show (h.get (eqBand (*held, 0)), "Hz", 0, false) + ", " + show (h.get (eqBand (*held, 1)), "dB", 1, true); } if (w == 2 && *held >= 0) { h.p.end (eqBand (*held, 0)); h.p.end (eqBand (*held, 1)); *held = -1; } };
+                d.tip = "Drag a number: across for the frequency, up for the gain."; auto held = std::make_shared<int> (-1); Display* const dp = &d; d.mouse = [&h, held, dp] (const juce::MouseEvent& e, int w) { const float W = (float) dp->getWidth() - 30, H2 = ((float) dp->getHeight() - 16) * 0.5f; if (w == 0) { float best = 16; *held = -1; for (int b = 0; b < 8; ++b) { const float x = W * hzX (h.get (eqBand (b, 0)), 20, 20000); if (std::abs (x - (float) e.x) < best) { best = std::abs (x - (float) e.x); *held = b; } } if (*held >= 0) { if (band != *held) { band = *held; h.remake(); } h.p.begin (eqBand (band, 0)); h.p.begin (eqBand (band, 1)); } } if (w == 1 && *held >= 0) { h.p.setValue (eqBand (*held, 0), 20 * std::pow (1000.0f, juce::jlimit (0.0f, 1.0f, (float) e.x / W))); h.p.setValue (eqBand (*held, 1), juce::jlimit (-18.0f, 18.0f, (H2 - (float) e.y) / H2 * 20)); h.status = "Band " + Str (*held + 1) + ": " + show (h.get (eqBand (*held, 0)), "Hz", 0, false) + ", " + show (h.get (eqBand (*held, 1)), "dB", 1, true); } if (w == 2 && *held >= 0) { h.p.end (eqBand (*held, 0)); h.p.end (eqBand (*held, 1)); *held = -1; } };
                 const int b = band; p.dial (eqBand (b, 0), 42.0f, 382, 25, "Freq", k); p.dial (eqBand (b, 1), 114.2f, 382, 25, h.geti (sEqType + b) == 0 || h.geti (sEqType + b) == 5 ? "Slope" : "Gain", k); p.dial (eqBand (b, 2), 187.8f, 382, 25, "Q", k); p.dial (fxP (f, 24), 261.2f, 382, 25, "Scale", k); p.dial (fxP (f, 25), 334.8f, 382, 25, "Output", k); p.dial (fxP (f, 26), 408.2f, 382, 25, "Mix", k); if (h.geti (sEqType + b) == 0 || h.geti (sEqType + b) == 5) dynamic_cast<ValueCtl*> ((p.kids.end() - 5)->get())->fmt = [] (float v) { return Str (Effects::eqSlope (v)) + " dB/oct"; };
                 p.menu (R (463, 357, 158, 21), sEqType + b, list (names::eqType)).prefix = "Band " + Str (b + 1) + ": "; p.seg (R (463, 384, 158, 21), sEqType + 8 + b, list (names::eqChan)); auto& hb = p.button (R (463, 411, 158, 22), "Hear band " + Str (b + 1) + " alone", [&h, b] { h.change (fxS (xEq, vB), h.geti (fxS (xEq, vB)) == b + 1 ? 0.0f : (float) (b + 1)); }); hb.on = [&h, b] { return h.geti (fxS (xEq, vB)) == b + 1; };
                 for (int i = 0; i < 8; ++i) { auto& q = p.button (R (8 + 76.8f * (float) i, 453, 75, 36), "", [&h, i] { band = i; h.remake(); }); q.on = [i] { return band == i; }; q.fill = tinted (kFxTint[xEq]).withAlpha (0.2f); q.icon = [&h, i] (G& g, R r, Col ink) { const bool on = band == i; const float z = h.get (eqBand (i, 0)); const int t = h.geti (sEqType + i); text (g, (z >= 1000 ? Str (z / 1000, 1) + "k" : Str (juce::roundToInt (z))) + (t == 0 || t == 5 ? Str() : "  " + show (h.get (eqBand (i, 1)), "", 1, true)), r.withHeight (20).translated (0, 1), plex (12, 1), on ? ink : col (T().text), Just::centred); text (g, Str (i + 1) + " " + names::eqType[t], r.withTrimmedTop (18).withTrimmedBottom (2), plex (10.5f), on ? ink.withMultipliedAlpha (0.75f) : col (T().muted), Just::centred); }; } break;
@@ -217,11 +182,92 @@ namespace cnc::ui
         }
         if (f != xEq && f != xReverb && f != xDelay) for (auto& c : p.kids) if (auto* d = dynamic_cast<Display*> (c.get()); d != nullptr && d->getWidth() > 300) { auto was = d->draw; d->draw = [was, off] (G& g, R r) { was (g, r); off (g, r); }; break; }
     }
+    // ---- the pop-up, laid out as the family's pop-ups are: one large display, two tabs, one row of pads, one row of dials
+    static int cryptFx = xReverb; static bool cryptRouting = false;
+
+    struct CryptFrame : Ctl      // the frame round the display
+    {
+        using Ctl::Ctl;
+        void paint (G& g) override { const auto r = getLocalBounds().toFloat().reduced (0.5f); g.setColour (col (T().line2)); g.drawRect (r, 1.0f); g.setColour (col (T().line)); g.fillRect (R (151, 8, 1, r.getHeight() - 16)); }
+    };
+    struct CryptTab : Ctl
+    {
+        CryptTab (Host& x, const Str& n, bool r) : Ctl (x), name (n), routing (r) { setWantsKeyboardFocus (true); setTitle (n); } Str name; bool routing;
+        void paint (G& g) override { const auto r = getLocalBounds().toFloat(); const bool o = cryptRouting == routing; text (g, name, r.withTrimmedBottom (5), fell (16).withExtraKerningFactor (0.1f), col (o ? T().accent : hot ? T().text : T().muted), Just::centred); if (o) { g.setColour (col (T().accent)); g.fillRect (R (r.getCentreX() - 14, r.getBottom() - 4, 28, 2.0f)); } if (key && hasKeyboardFocus (false)) ring (g, r); }
+        void mouseUp (const juce::MouseEvent& e) override { if (getLocalBounds().contains (e.getPosition())) { cryptRouting = routing; h.remake(); } }
+        bool keyPressed (const juce::KeyPress& k) override { if (! k.isKeyCode (juce::KeyPress::returnKey)) return false; cryptRouting = routing; h.remake(); return true; }
+    };
+    struct FxPads : Ctl      // the effects in their order, two rows: click to open one, its lamp switches it, S hears it alone, drag to reorder
+    {
+        FxPads (Host& x) : Ctl (x) { tip = "Click a pad to open the effect, its lamp switches it on, drag it to change the order."; setTitle ("Effects"); } int grab = -1; bool moved = false; P2 at; double sig = -1;
+        static constexpr float kStepX = 110, kStepY = 42, kPadW = 106, kPadH = 38;
+        R pad (int i) const { return R (kStepX * (float) (i % 5) + 1, kStepY * (float) (i / 5) + 1, kPadW, kPadH); }
+        void tick() override { double q = h.st().fxSolo + cryptFx * 31; for (int i = 0; i < kFx; ++i) { const int f = h.st().fxOrder[(size_t) i]; q += (i + 1.3) * f + (h.on (fxOn (f)) ? 977.0 * (i + 1) : 0) + 57.0 * (i + 1) * h.geti (fxS (f, vLane)); } if (q != sig) repaint(); sig = q; }
+        void paint (G& g) override
+        {
+            for (int i = 0; i < kFx; ++i)
+            {
+                const int f = h.st().fxOrder[(size_t) i]; R q = pad (i); if (grab == i && moved) q = q.withCentre (at); const bool on = h.on (fxOn (f)), sel = f == cryptFx, solo = h.st().fxSolo == f; const Col k = tinted (kFxTint[f]);
+                const Col face_ = on ? col (&T() == &kLight ? 0x2a2f36u : 0xe8dfcdu) : col (T().panel), ink = on ? col (&T() == &kLight ? 0xe9eaedu : 0x1a0e08u) : col (T().text);
+                g.setColour (face_); g.fillRect (q); g.setColour (col (T().line2)); g.drawRect (q, 1.0f);
+                if (sel) { g.setColour (col (T().accent)); g.drawRect (q.expanded (1), 2.0f); }
+                const P2 l (q.getX() + 11, q.getCentreY()); if (on) { halo (g, l, 9, k, 0.8f); diamond (g, l, 5.5f, k, k); } else diamond (g, l, 5.0f, col (T().bg), col (T().muted));
+                const int lane = h.geti (fxS (f, vLane)); Str name (kFxName[f]); const R w (q.getX() + 20, q.getY() + 1, q.getWidth() - 34, lane > 0 ? 23.0f : q.getHeight() - 2); auto fn = fell (15); float px = 15; while (px > 11.5f && wide (name, fn) > w.getWidth()) fn = fell (px -= 0.5f); text (g, name, w, fn, ink, Just::centred);
+                if (lane > 0) text (g, lane == 1 ? "send A" : "send B", R (w.getX(), q.getBottom() - 15, w.getWidth(), 13), fell (11.5f), ink.withAlpha (0.75f), Just::centred);
+                text (g, "S", R (q.getRight() - 15, q.getCentreY() - 8, 13, 16), fell (13), solo ? col (T().accent) : ink.withAlpha (0.6f), Just::centred);
+            }
+        }
+        int hit (P2 p) const { for (int i = 0; i < kFx; ++i) if (pad (i).contains (p)) return i; return -1; }
+        void mouseDown (const juce::MouseEvent& e) override { grab = hit (e.position); moved = false; at = e.position; }
+        void mouseDrag (const juce::MouseEvent& e) override { if (e.getDistanceFromDragStart() > 6) moved = true; at = e.position; repaint(); }
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            const int i = grab; grab = -1; if (i < 0) return; const int f = h.st().fxOrder[(size_t) i]; const auto q = pad (i);
+            if (! moved) { if (e.position.x < q.getX() + 22) h.change (fxOn (f), h.on (fxOn (f)) ? 0.0f : 1.0f); else if (e.position.x > q.getRight() - 18) h.edit ([f] (State& s) { s.fxSolo = (std::int8_t) (s.fxSolo == f ? -1 : f); }); else { cryptFx = f; } h.remake(); return; }
+            const int to = juce::jlimit (0, 4, (int) (e.position.x / kStepX)) + 5 * juce::jlimit (0, 1, (int) (e.position.y / kStepY));
+            h.edit ([&] (State& s) { std::vector<std::uint8_t> o (s.fxOrder.begin(), s.fxOrder.end()); o.erase (o.begin() + i); o.insert (o.begin() + juce::jlimit (0, (int) o.size(), to), (std::uint8_t) f); for (size_t k = 0; k < kFx; ++k) s.fxOrder[k] = o[k]; }); h.remake();
+        }
+    };
+
+    static void cryptView (Panel& p)
+    {
+        Host& h = p.h; const int f = cryptFx; const float tall = f == xEq ? 132.0f : 176.0f;
+        p.add<CryptFrame> (R (2, 2, 556, 186)).setInterceptsMouseClicks (false, false);
+        const size_t from = p.kids.size(); effect (p, f);
+        // what the effect built, re-seated: names and switches in the left column, its picture beside them, its dials in one row, the rest under them
+        std::vector<Knob*> dials; int row = 0;
+        for (size_t i = from; i < p.kids.size(); ++i)
+        {
+            Ctl* c = p.kids[i].get(); const auto b = c->getBounds().toFloat();
+            const auto onDisplay = [&] (float h_) { return R (156 + (b.getX() - 8) * 398 / 613, 8 + (b.getY() - 62) * tall / 282, b.getWidth() * 398 / 613, h_).toNearestInt(); };
+            if (dynamic_cast<Display*> (c) != nullptr || dynamic_cast<BigToy*> (c) != nullptr) { c->setBounds (onDisplay (b.getHeight() * tall / 282).getIntersection (juce::Rectangle<int> (0, 8, kCryptW, (int) tall))); continue; }
+            if (auto* t = dynamic_cast<SplitTag*> (c)) { c->setBounds (R (t->label == "Clean below" ? (f == xDelay ? 286.0f : 162.0f) : 454.0f, 14, 96, 20).toNearestInt()); continue; }
+            if (dynamic_cast<Lamp*> (c) != nullptr) { c->setBounds (R (8, 11, 18, 18).toNearestInt()); continue; }
+            if (b.getY() < 60) { if (auto* n = dynamic_cast<Note*> (c)) { n->f = fell (19); c->setBounds (R (28, 8, 122, 24).toNearestInt()); } else c->setBounds (R (6, 36 + 25.0f * (float) row++, 142, 22).toNearestInt()); continue; }
+            if (auto* k = dynamic_cast<Knob*> (c); k != nullptr && ! k->side && b.getY() > 340 && b.getY() < 440) { dials.push_back (k); continue; }
+            if (b.getY() < 340) { auto q = onDisplay (b.getHeight()); if (auto* n = dynamic_cast<Num*> (c); n != nullptr && n->label == "Time") n->label = {}; c->setBounds (q); continue; }
+            if (f == xEq && b.getY() < 440 && b.getX() > 450) { const int n = b.getY() < 370 ? 0 : b.getY() < 400 ? 1 : 2; c->setBounds (R (n == 0 ? 6.0f : n == 1 ? 192.0f : 372.0f, 404, n == 0 ? 180.0f : n == 1 ? 174.0f : 182.0f, 22).toNearestInt()); continue; }
+            if (f == xEq && b.getWidth() < 90 && b.getY() > 440) { c->setBounds (R (6 + (b.getX() - 8) / 76.8f * 68.6f, 160, 67, 28).toNearestInt()); continue; }
+            c->setBounds (R (6 + (b.getX() - 8) * 548 / 613, b.getY() - 55, juce::jmin (b.getWidth(), 176.0f), b.getHeight()).toNearestInt());
+        }
+        if (cryptRouting) for (size_t i = from; i < p.kids.size(); ++i) { auto* c = p.kids[i].get(); if (c->getY() > 300) c->setVisible (false); }
+        else { const float step = juce::jmin (90.0f, 548.0f / (float) juce::jmax (1, (int) dials.size())); for (size_t i = 0; i < dials.size(); ++i) { auto* k = dials[i]; k->rad = 22; k->setBounds (R (280 + step * ((float) i - 0.5f * (float) (dials.size() - 1)) - 38, 316, 76, 90).toNearestInt()); } }
+        p.add<CryptTab> (R (158, 191, 112, 27), "EFFECT", false); p.add<CryptTab> (R (290, 191, 112, 27), "ROUTING", true);
+        p.add<FxPads> (R (5, 222, 550, 86));
+        if (cryptRouting)
+        {
+            static const struct { int c; const char* n; } d[6] = { { pSendA, "Send A" }, { pReturnA, "Return A" }, { pSendB, "Send B" }, { pReturnB, "Return B" }, { pFxMix, "Mix" }, { pFxOut, "Output" } };
+            for (int i = 0; i < 6; ++i) p.dial (d[i].c, 280 + 90 * ((float) i - 2.5f), 346, 22, d[i].n, col (T().accent));
+            auto& by = p.button (R (230, 408, 100, 24), "Bypass all", [&h] { h.edit ([] (State& s) { s.fxBypass = ! s.fxBypass; }); }); by.on = [&h] { return h.st().fxBypass; }; by.fill = col (T().mute);
+        }
+        const auto all = stripSources(); const size_t per = (all.size() + 2) / 3; const float one = 550.0f / (float) per;      // the modulators, to drag onto a dial
+        for (size_t i = 0; i < all.size(); ++i) { auto c = sourceCell (h, all[i]); c->setBounds (R (5 + one * (float) (i % per), 439 + 20.0f * (float) (i / per), one - 2, 18).toNearestInt()); p.addAndMakeVisible (*c); p.kids.push_back (std::move (c)); }
+    }
+
     std::unique_ptr<Page> makeCrypt (Host& h)
     {
-        auto u = std::make_unique<Page> (h); auto* p = u.get(); const Col a = col (T().accent), v = col (T().value); auto& frame = p->panel (R (8, 50, 978, 162), { { "", a } }, [] (Panel&, int) {}); auto tabs = [&] (int from, int to) { std::vector<Panel::Tab> t; for (int f = from; f < to; ++f) t.push_back ({ kFxName[f], tinted (kFxTint[f]), 0, [&h, f] { return h.on (fxOn (f)); } }); return t; };
-        auto& L = p->panel (R (8, 218, 629, 496), tabs (0, 6), [] (Panel& q, int t) { effect (q, t); }); L.marks = true; auto& Q = p->panel (R (643, 218, 629, 496), tabs (6, 10), [] (Panel& q, int t) { effect (q, 6 + t); }); L.cur = xEq; Q.cur = 3; auto *l = &L, *q = &Q; frame.build = [l, q, &h] (Panel& f, int) { ChainView* cv = nullptr; auto mark = [l, q] (ChainView& c) { c.shown.fill (false); c.shown[(size_t) l->cur] = c.shown[(size_t) (6 + q->cur)] = true; }; auto& c = f.add<ChainView> (R (2, 2, 974, 158), [l, q] (int x) { if (x < 6) l->open (x); else q->open (x - 6); }); cv = &c; mark (c); l->onTab = [cv, mark] (int) { mark (*cv); }; q->onTab = [cv, mark] (int) { mark (*cv); }; auto& b = f.button (R (12, 128, 72, 22), "Bypass all", [&h] { h.edit ([] (State& s) { s.fxBypass = ! s.fxBypass; }); }); b.on = [&h] { return h.st().fxBypass; }; b.fill = col (T().mute); }; Q.marks = true;
-        p->panel (R (992, 50, 280, 162), { { "Returns", a }, { "Output", a } }, [v] (Panel& r, int t) { if (t == 0) { static const struct { int c; const char* n; } d[4] = { { pSendA, "Send" }, { pReturnA, "Return" }, { pSendB, "Send" }, { pReturnB, "Return" } }; for (int i = 0; i < 4; ++i) { r.dial (d[i].c, 36 + 69.3f * (float) i, 92, 23, d[i].n, v); } r.note (R (8, 34, 128, 16), "Send A", col (T().text), 13, Just::centred); r.note (R (142, 34, 128, 16), "Send B", col (T().text), 13, Just::centred); } else { r.dial (pFxMix, 90, 82, 27, "Mix", v); r.dial (pFxOut, 190, 82, 27, "Output", v); } });
-        footBar (*p, R (8, 720, 1264, 78), 0, false); return u;
+        auto u = std::make_unique<Page> (h); auto* p = u.get();
+        p->panel (R (0, 50, kCryptW, kCryptH), { { "", col (T().accent) } }, [] (Panel& q, int) { cryptView (q); });
+        return u;
     }
 }
