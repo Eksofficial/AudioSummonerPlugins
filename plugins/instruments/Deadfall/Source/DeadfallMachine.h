@@ -117,7 +117,7 @@ namespace dfl
             for (auto& q : x) q = 0.0;
             for (auto& q : v) q = 0.0;
             t = 0.0; k = 0; tHit = -9.0; gx = gv = 0.0; gT = 0.0; ground = false; hammer = lift = touch = fired = hopping = hopLock = gate = false; mode = swinging;
-            d0 = d1 = s0f = s1f = r0f = hp = hum = humPh = lfo = fmS = fmH = splash = splashLp = resid = lastY = 0.0; coilOn = 0; thunk = false;
+            d0 = d1 = s0f = s1f = r0f = hp = hum = humPh = lfo = fmS = fmH = splash = splashLp = resid = lastY = 0.0; coilOn = 0; thunk = false; mend = false;
             fade = 1.0; vin = 1.0; slab = kFar; nGrains = 0; level = 0.0; quiet = 0; awake = false; nEv = 0; w0 = wT = kTau * 49.0;
         }
 
@@ -128,10 +128,11 @@ namespace dfl
             varyTake (p, seed);
             restAfter = (std::int64_t) (0.1 * fs); restC = std::exp (-h / 0.25);
             tuneBodies (p, true);
+            const bool ringing = awake;
             gate = true; awake = true; quiet = 0; level = 1.0;
             if (p.catchIt || mode != swinging || p.fall)
             {
-                resid = lastY;   // the machine stops dead: what it was saying fades over a few milliseconds instead of being cut
+                mend = ringing;  // the machine stops dead: what it was saying fades over a few milliseconds instead of being cut (see mend)
                 for (auto& q : x) q = 0.0;
                 for (auto& q : v) q = 0.0;
             }
@@ -343,6 +344,7 @@ namespace dfl
                 if (p.fold > 0.0) { const double z = y * (0.6 + 6.4 * p.fold * p.fold); y += (0.95 * std::sin (kTau * 0.25 * z) - y) * std::min (1.0, p.fold * 5.0); }   // folded back on itself: the louder, the more folds
                 y = std::tanh (y * p.drive);
                 if (p.clip > 0.0) y += (std::clamp (y * (1.0 + 7.0 * p.clip * p.clip), -0.92, 0.92) - y) * std::min (1.0, p.clip * 8.0);                                // cut flat
+                if (mend) { resid = lastY - y; mend = false; }          // only what the catch took away is faded out: the bodies ring on by themselves
                 lastY = y + resid; y = lastY; resid *= residC;
                 d0 += 0.45 * (y - d0); d1 += 0.45 * (d0 - d1);
                 side = 0.4 * (bodyMix[p.body] * sideB + pk * sideF) + gSide * 3.0;
@@ -510,6 +512,7 @@ namespace dfl
         double restC = 1.0, hx = 0.0, hv = 0.0, slab = kFar, H = 1.0, acc = 0.0, hopH = 0.0, hopAcc = 0.0, hand = 0.0, vin = 1.0, fade = 1.0;
         double gx = 0.0, gv = 0.0, gT = 0.0, hum = 0.0, humPh = 0.0, lfo = 0.0, fmS = 0.0, fmH = 0.0;
         double d0 = 0.0, d1 = 0.0, s0f = 0.0, s1f = 0.0, r0f = 0.0, hp = 0.0, splash = 0.0, splashLp = 0.0, resid = 0.0, lastY = 0.0;
+        bool mend = false;
         static constexpr double residC = 0.9965;   // about 1.5 ms at 192 kHz
         int coilOn = 0;
         std::array<Grain, kGrains> grains; int nGrains = 0; std::uint32_t grainNo = 0, rng = 1;

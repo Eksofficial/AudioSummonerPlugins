@@ -120,11 +120,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.1.1 |
 | | | Tank | 0.1.1 |
 | | | Forsaken | 0.1.1 |
-| | | Deadfall | 0.10.0 |
+| | | Deadfall | 0.10.1 |
 | | | Caltrop | 0.8.0 |
 | | | Springald | 0.8.0 |
 | | | Testudo | 0.8.0 |
-| | | Palisade | 0.5.0 |
+| | | Palisade | 0.5.1 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -135,6 +135,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.5.1 | | |
 
 ## Changelog
+
+### Deadfall 0.10.1, Palisade 0.5.1 (2026-12-25): no click on quick repeats
+- Hitting something that still rings no longer makes the sound jump in one sample. Deadfall with "Catch it first" (or a fall) and every Palisade stake now fade out only what the new hit takes away.
+- A hit from silence sounds as it did. Parameters and presets are unchanged.
 
 ### Deadfall 0.10.0, Caltrop 0.8.0, Springald 0.8.0, Testudo 0.8.0, Palisade 0.5.0 (2026-12-25): eight medieval songs
 - Muster, Songs, under "Medieval": Saltarello, Royal Estampie, Cloister Chant, Tourney Day, Feast Branle, Plague Bell, Watch on the Wall and Green Man Jig. Dorian, minor and phrygian; the four dances are in 12/8 (twelve steps of 1/8 triplets to the bar), the rest in sixteenths. The built-in presets are unchanged.
