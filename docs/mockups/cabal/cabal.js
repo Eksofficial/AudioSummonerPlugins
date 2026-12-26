@@ -54,10 +54,12 @@ function slider(n) {
   set(+n.dataset.v, true); drag(n, true, set);
 }
 
+window.Cabal = { dial, slider };
+
 function chrome(win) {
   const page = document.body.dataset.page;
   if (page !== 'none') {
-    const tabs = ['Main','Spirits','Grimoire'].map(t => `<a href="${t.toLowerCase()}.html" aria-selected="${t.toLowerCase() === page}">${t.toUpperCase()}</a>`).join('');
+    const tabs = ['Main','Spirits','Grimoire'].map(t => `<a ${t === 'Main' ? 'href="main.html"' : ''} aria-selected="${t.toLowerCase() === page}">${t.toUpperCase()}</a>`).join('');
     win.prepend(el(`<header>
       <div class="abs brand"><small>Audio Summoner · Rite</small><b>CABAL</b></div>
       <div class="abs preset"><button aria-label="Previous preset">‹</button><button aria-label="Favourite">☆</button><div class="n"><b>Timber Crash</b><small>Impacts, factory</small></div><button aria-label="Next preset">›</button></div>

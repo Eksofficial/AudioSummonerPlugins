@@ -13,6 +13,7 @@
 }
 body.light {
   --bg:#f2ebda; --raised:#fbf7ec; --glow:#e6d9ba; --line:#c4b392; --edge:#8c7a58; --fg:#2b2018; --muted:#5c4c38;
+  --tint:58%;
   --accent:#b04416; --accent-hi:#cc5a22; --on-accent:#fdf6e6; --on:#2b2018; --on-ink:#f2ebda; --tick:rgba(43,32,24,.35);
   --s1:#a0406a; --s2:#2b5f98; --s3:#7d6312; --s4:#6f3f98; --s5:#126e5a; --s6:#8a500a; --s7:#41519c; --s8:#246a3c;
 }
@@ -50,7 +51,7 @@ a.key { color:var(--fg); }
   border:1px solid var(--edge); border-radius:2px; background:var(--raised); white-space:nowrap; }
 .field small { font:400 15px 'Fell SC',serif; color:var(--muted); }
 .seg { display:inline-flex; border:1px solid var(--edge); border-radius:2px; background:var(--raised); }
-.seg button { height:28px; padding:0 14px; font:400 16px 'Fell SC',serif; color:var(--muted); }
+.seg button { white-space:nowrap; height:28px; padding:0 14px; font:400 16px 'Fell SC',serif; color:var(--muted); }
 .seg button[aria-pressed=true] { background:var(--accent); color:var(--on-accent); }
 .tabs { display:flex; gap:26px; }
 .tabs button,.tabs a { font:400 19px 'Fell SC',serif; letter-spacing:.1em; color:var(--muted); height:34px; position:relative; text-decoration:none; }
@@ -85,7 +86,7 @@ footer { position:absolute; left:22px; right:22px; bottom:5px; height:22px; disp
 footer .key { height:22px; font-size:14px; } footer .cr { margin-left:auto; }
 
 /* pop-up over MAIN (Ties, Crypt, Forces, Rites) */
-.scrim { position:absolute; inset:0; background:rgba(8,5,6,.62); }
+.scrim { position:absolute; left:0; right:0; top:0; bottom:28px; background:rgba(8,5,6,.62); }
 .pop { position:absolute; left:24px; top:24px; width:1232px; height:772px; background:var(--bg); border:1px solid var(--edge); border-radius:2px; }
 .pop>.top { position:relative; height:52px; border-bottom:1px solid var(--line); }
 .pop>.top .tabs { position:absolute; left:20px; top:10px; }

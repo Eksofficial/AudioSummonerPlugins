@@ -1,0 +1,24 @@
+# Cabal in the Summoner look: design mockups
+
+Design only, no audio and no plugin code. 1280 x 820, Dark (Grimoire) and Light (parchment); switch under the window, or `?light` / `?dark`.
+Drawn from the real window of `claude/awesome-keller-x75dpm` (Cabal 1.10.1).
+
+| File | State |
+|---|---|
+| `cabal.css`, `cabal.js` | shared: tokens, type, keys, segments, tabs, lamps, dials, sliders, header, pop-up frame |
+| `main.html` | MAIN. The four drawers are not drawn yet |
+| `crypt.html` | CRYPT, all ten effects, Toy view. Graph view and the Output tab are stand-ins |
+
+## Rules for building it
+- Nothing under 14 px (JUCE design units); no text fainter than `muted`. Labels 16 px Fell SC, values Spectral.
+- Square 2 px corners, hairline borders, `edge` on every control. Switched on or chosen = `accent` fill with `on-accent` text.
+- Lamps are diamonds. Dials follow `grimoire::sigilKnob`; tracks and arcs as in `cabal.js`.
+- Displays stay dark in Light. Layer colours stay by slot, effect colours by effect (mixed 58 % with ink on parchment). Toys unchanged.
+
+## Where controls went (only what moved or changed shape)
+- MAIN toolbar: same items and order. "A" is still A/B. "30 fps" and "hit f0" sit on the ruler row as now.
+- Header: unchanged set; the CPU figure shares a line with the sub level.
+- CRYPT chain: the lamp is at a box's top left and S at its top right; the name is below. Click a box to open it.
+- CRYPT "Presets": one key with a menu (keep the previous / next arrows if width allows in JUCE).
+- CRYPT Returns: one row labelled A send, A return, B send, B return.
+- CRYPT modulator strip: two rows of 20 cells, so the names are readable.
