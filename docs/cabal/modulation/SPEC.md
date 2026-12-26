@@ -1,7 +1,8 @@
 # Cabal: modulation presets
 
 30 presets for the modulation section only, chosen and stored apart from the sound's presets. Written against `main` at 8c2b7e19 (Cabal 1.15.0).
-Nothing in the plugin uses them yet: no existing file was changed, and `VERSION` / `VERSIONS.md` are left for the commit that wires them in.
+Wired into the window in 1.16.0: the switcher is in the Forces title bar (`ModPill`, `PageForces.cpp`), loading and saving are
+`CabalProcessor::applyModPreset` / `saveModPreset`.
 
 | Group | Presets |
 | --- | --- |
@@ -24,22 +25,16 @@ Nothing in the plugin uses them yet: no existing file was changed, and `VERSION`
 - With a nearly full matrix a few rows may not fit (`Result::dropped`); over the 263 factory sounds this happens in 6 of 7890 pairs, 2 rows at most.
 - An empty `Preset` clears the modulation (use it for a "None" entry).
 
-## Wiring it in (like `applyModule`)
-```cpp
-const Lock sl (guard); close(); open();
-const auto res = modpresets::apply (m, st, [this] (int c, float v)
-{
-    v = text::cleanValue (c, v); if (c < kNumParams) { step.touched.set ((size_t) c); step.dirty = true; restore (c, v); } else st.set (c, v);
-});
-changed(); ++gen; close();
-```
-- Picker: a `< name >` pill like `ModulePill`, in the Forces window's title bar, listing by `group`.
-- The player's own: `capture (st, value)` gives four strings. Save them as `name`, `about`, `values`, `rows`, `steps`, `curves` in
-  `Documents/Cabal/Module Presets/Modulation/<name>.json` and load them with `Saved::preset`.
-- A sound preset carries its own modulation, so after loading a sound the pill should read "From the sound".
+## Screen changes in 1.16.0
+- Forces, Source tab: `modulatorEditor` (`PageSpirits.cpp`) shows the same editor as Spirits; a click on a strip cell in Forces opens it (`forcesShowSource`). "+ Add target" keeps the old list.
+- Forces, Rows: one heading for each source (`Rows::items`), click to fold.
+- The small windows' strip: `popStrip` (`PageCrypt.cpp`) puts the sources in use first; `sourceCell (..., true)` outlines the rest.
+- `popPart` panels no longer take clicks themselves: they lay over the Ties tabs and the Forces tabs on Grid and Cables.
+- The player's own presets: `name`, `about`, `values`, `rows`, `steps`, `curves` in `Documents/Cabal/Module Presets/Modulation/<name>.json`.
 
 ## Checked, and not
 `modpresets_test` loads each preset over five sounds (one layer, two three-layer sets, one factory pad, one factory drone): every name known,
 nothing dropped, the output changes, stays finite and under full scale, the macro rows stay, and `capture` reads back as the same modulation.
 The sample engines ran on the generated test tone. The levels and the taste of the presets have not been judged by ear.
-The window and the processor wiring are not built.
+The window was checked in the Linux harness (`docs/cabal/window-build`, light and dark): switching, saving and loading a preset, the strip,
+folding, dragging an amount and a dial on the Source tab. It has not run in a DAW, on Windows or on a Mac.

@@ -696,6 +696,12 @@ default:                                                                   // to
         const float w = big.getWidth() / (float) n; for (int i = 0; i < n; ++i) { auto& t = p.button (R (12 + w * (float) i, big.getBottom() - 22, w - 4, 22), tab == 4 ? count (first + i) : Str (h.rowsFrom (first + i)), [&h, &p, first, i] { h.lastSrc = first + i; pickDest (h, p, [&h, first, i] (int d) { h.connect (first + i, d); }); }); t.px = 11; t.source = first + i; t.tip = srcName (first + i) + ": how many controls it moves. Drag it onto a dial, or click it for a list."; }
     }
 
+    void modulatorEditor (Panel& p, int s)
+    {
+        if (s >= mEnv1 && s < mLfo1) envs (p, s - mEnv1); else if (s >= mLfo1 && s < mRnd1) lfos (p, s - mLfo1); else if (s >= mRnd1 && s < mSeq1) steps (p, 2 + s - mRnd1); else if (s >= mSeq1 && s < mLayer1) steps (p, s - mSeq1);
+        else if (s >= mPlant1) steps (p, 6); else if (s >= mLayer1 && s < mMacro1) steps (p, 5); else if (s >= mVel && s <= mWheel) steps (p, 4);
+    }
+
     // ---- the strip of eight
     static constexpr float kLess = 149.0f - kCell;                                          // how much narrower a card is beside the Input
     static float levelOf (float gain) { return juce::jlimit (0.05f, 1.0f, 1 + juce::Decibels::gainToDecibels (gain, -48.0f) / 48); }

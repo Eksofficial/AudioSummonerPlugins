@@ -1,5 +1,7 @@
 // Cabal: FORCES, the modulation matrix. The list of rows, the grid, one row in full, and the hands: MIDI learn, MPE, voices, tuning, quality.
-#include "CabalLook.h"
+#include "CabalEditor.h"
+#include "CabalModPresets.h"
+#include <algorithm>
 #include <deque>
 
 namespace cnc::ui
@@ -23,30 +25,56 @@ namespace cnc::ui
 
     struct Rows : Ctl
     {
-        Rows (Host& x, int g) : Ctl (x), group (g) { tip = "Drag the amount, click a name to change it. A modulator dragged onto any dial adds a row."; } int group; static inline int top = 0; int grab = -1; float a0 = 0; float kH = 33;
-        double sig = -1; void tick() override { double q = h.row; for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used()) q += (i + 1.37) * (h.get (pRows + i) + 211 * r.dest + 17 * r.source + 7 * r.via + (r.on ? 3 : 0)); for (int m = 0; m < 8; ++m) q += (m + 1.7) * h.get (pMacros + m); const bool s = h.sounding || isMouseButtonDown(); if (s || q != sig) repaint(); sig = s ? -1 : q; }      int seen() const { return (int) ((float) getHeight() / kH); }
+        Rows (Host& x, int g, int only_ = -1) : Ctl (x), group (g), only (only_) { tip = only_ < 0 ? "One heading for each modulator: click it to fold its rows away. Drag the amount, click a name to change it." : "What this modulator moves. Drag the amount, click a name to change it."; }
+        int group, only; static inline int top = 0; int grab = -1; float a0 = 0; float kH = 33; static constexpr float kGroup = 21;
+        static inline std::uint64_t folded = 0;                                       // bits by source: the headings that are closed
+        struct Item { int row, source; };                                             // row -1: a heading
+        std::vector<Item> items() const
+        {
+            std::vector<Item> o;
+            if (only >= 0) { for (const int i : rowsIn (h, gAll)) if (h.st().row[(size_t) i].source == only) o.push_back ({ i, only }); return o; }
+            auto l = rowsIn (h, group); std::stable_sort (l.begin(), l.end(), [this] (int a, int b) { return h.st().row[(size_t) a].source < h.st().row[(size_t) b].source; });
+            int last = -1; for (const int i : l) { const int s = h.st().row[(size_t) i].source; if (s != last) { o.push_back ({ -1, s }); last = s; } if ((folded >> s & 1) == 0) o.push_back ({ i, s }); }
+            return o;
+        }
+        float tallOf (const Item& it) const { return it.row < 0 ? kGroup : kH; }
+        int lastTop (const std::vector<Item>& l) const { float y = 0; int i = (int) l.size(); while (i > 0 && y + tallOf (l[(size_t) (i - 1)]) <= (float) getHeight() + 0.5f) y += tallOf (l[(size_t) --i]); return juce::jmin (i, juce::jmax (0, (int) l.size() - 1)); }
+        int itemAt (const std::vector<Item>& l, float y, float& itemTop) const { float at_ = 0; for (int i = top; i < (int) l.size(); ++i) { const float t = tallOf (l[(size_t) i]); if (y >= at_ && y < at_ + t && at_ + t <= (float) getHeight() + 0.5f) { itemTop = at_; return i; } at_ += t; } return -1; }
+        double sig = -1; void tick() override { double q = h.row + 1.0e-3 * (double) (folded % 1000003ull); for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used()) q += (i + 1.37) * (h.get (pRows + i) + 211 * r.dest + 17 * r.source + 7 * r.via + (r.on ? 3 : 0)); for (int m = 0; m < 8; ++m) q += (m + 1.7) * h.get (pMacros + m); const bool s = h.sounding || isMouseButtonDown(); if (s || q != sig) repaint(); sig = s ? -1 : q; }
         void paint (G& g) override
         {
-            const auto l = rowsIn (h, group); top = juce::jlimit (0, juce::jmax (0, (int) l.size() - seen()), top); if (l.empty()) { text (g, "Nothing here yet. Drag a modulator below onto a dial, or press Add row.", getLocalBounds().toFloat(), plex (12), col (T().muted), Just::centred); return; }
-            for (int i = 0; i < seen() && top + i < (int) l.size(); ++i)
+            const auto l = items(); top = juce::jlimit (0, lastTop (l), top); if (l.empty()) { cnc::ui::text (g, only < 0 ? "Nothing here yet. Drag a modulator below onto a dial, or press Add row." : "It moves nothing yet. Press Add target, or drag it onto a dial.", getLocalBounds().toFloat(), plex (12), col (T().muted), Just::centred); return; }
+            float y = 0; int shownItems = 0;
+            for (int at_ = top; at_ < (int) l.size() && y + tallOf (l[(size_t) at_]) <= (float) getHeight() + 0.5f; y += tallOf (l[(size_t) at_]), ++at_, ++shownItems)
             {
-                const int n = l[(size_t) (top + i)]; const auto& r = h.st().row[(size_t) n]; const R b (0, kH * (float) i, (float) getWidth() - 10, kH - 3); const Col k = srcCol (r.source); const bool sel = n == h.row; g.setColour (col (&T() == &kLight ? T().tabClosed : T().inset, sel ? 1.0f : 0.75f)); g.fillRect (b); if (sel) { g.setColour (tinted (kPageTint[3]).withAlpha (0.14f)); g.fillRect (b); g.setColour (tinted (kPageTint[3])); g.drawRect (b, 1.2f); } g.setColour (k); g.fillRect (b.withWidth (2.4f)); const float al = r.on ? 1.0f : 0.45f, cy = b.getCentreY(); const P2 lp (13, cy); if (r.on) { halo (g, lp, 8, k, 0.6f); g.setColour (k); g.fillEllipse (R (8, 8).withCentre (lp)); } else { g.setColour (col (T().line2)); g.drawEllipse (R (8, 8).withCentre (lp), 1); }
-                text (g, Str (n + 1), R (18, b.getY(), 19, b.getHeight()), plex (11.5f), col (T().muted), Just::centredRight); { const R q (41, b.getY() + 4, 26, b.getHeight() - 8); g.setColour (col (T().inset)); g.fillRect (q); drawSource (g, q.reduced (3, 3), h, r.source, srcCol (r.source, false), true); } text (g, srcName (r.source), R (72, b.getY(), 72, b.getHeight()), plex (11.5f, 1), col (T().text, al)); if (r.via > 0) text (g, srcName (r.via), R (146, b.getY(), 52, b.getHeight()), plex (11.5f), col (T().text2, al));
+                const auto& it = l[(size_t) at_]; if (it.row < 0) { heading (g, it.source, y); continue; }
+                const int n = it.row; const auto& r = h.st().row[(size_t) n]; const R b (0, y, (float) getWidth() - 10, kH - 3); const Col k = srcCol (r.source); const bool sel = n == h.row; g.setColour (col (&T() == &kLight ? T().tabClosed : T().inset, sel ? 1.0f : 0.75f)); g.fillRect (b); if (sel) { g.setColour (tinted (kPageTint[3]).withAlpha (0.14f)); g.fillRect (b); g.setColour (tinted (kPageTint[3])); g.drawRect (b, 1.2f); } g.setColour (k); g.fillRect (b.withWidth (2.4f)); const float al = r.on ? 1.0f : 0.45f, cy = b.getCentreY(); const P2 lp (13, cy); if (r.on) { halo (g, lp, 8, k, 0.6f); g.setColour (k); g.fillEllipse (R (8, 8).withCentre (lp)); } else { g.setColour (col (T().line2)); g.drawEllipse (R (8, 8).withCentre (lp), 1); }
+                text (g, Str (n + 1), R (18, b.getY(), 19, b.getHeight()), plex (11.5f), col (T().muted), Just::centredRight); if (only < 0) text (g, srcName (r.source), R (72, b.getY(), 72, b.getHeight()), plex (11), col (T().muted, al * 0.55f)); else { const R q (41, b.getY() + 4, 26, b.getHeight() - 8); g.setColour (col (T().inset)); g.fillRect (q); drawSource (g, q.reduced (3, 3), h, r.source, srcCol (r.source, false), true); text (g, srcName (r.source), R (72, b.getY(), 72, b.getHeight()), plex (11.5f, 1), col (T().text, al)); } if (r.via > 0) text (g, srcName (r.via), R (146, b.getY(), 52, b.getHeight()), plex (11.5f), col (T().text2, al));
                 const float am = h.get (pRows + n) * 0.01f, x0 = 204, w = 86; g.setColour (col (T().line)); g.fillRect (R (x0, cy - 1.7f, w, 3.4f)); const float mid = x0 + w / 2, x = mid + am * w / 2; g.setColour ((groupOf (r.dest) == gLayers ? slotPage (r.dest < pFilters ? r.dest / kLayerP : (r.dest - sLayers) / kLayerS) : col (T().accent)).withMultipliedAlpha (al)); g.fillRect (R (juce::jmin (mid, x), cy - 1.7f, std::abs (x - mid), 3.4f)); juce::Path d; d.addQuadrilateral (x, cy - 5.4f, x + 5.4f, cy, x, cy + 5.4f, x - 5.4f, cy); g.setColour (col (T().panel)); g.fillPath (d); g.setColour (col (T().value, al)); g.strokePath (d, juce::PathStrokeType (1.4f)); if (box == nullptr || n != h.row) text (g, show (am * 100, "%", 0, true), R (290, b.getY(), 46, b.getHeight()), plex (11.5f, 1), col (T().text, al), Just::centredRight);
                 const int gr = groupOf (r.dest); const Col dk = gr == gLayers ? slotPage (r.dest < pFilters ? r.dest / kLayerP : (r.dest - sLayers) / kLayerS) : col (T().value); g.setColour (dk); g.fillRect (R (342, b.getY() + 7, 2.4f, b.getHeight() - 14)); const bool lives = md::rowLives (r, h.st()); text (g, h.destName (r.dest) + (lives ? "" : " (other engine)"), R (349, b.getY(), 130, b.getHeight()), plex (11.5f, 1), col (lives ? T().text : T().faint, al)); const float out = h.sounding ? h.v.rowOut[(size_t) n] : 0; g.setColour (col (T().line)); g.fillRect (R (484, cy - 1.7f, 30, 3.4f)); g.setColour (k); g.fillRect (R (499 + juce::jmin (0.0f, juce::jlimit (-1.0f, 1.0f, out) * 15), cy - 1.7f, juce::jmin (15.0f, std::abs (out) * 15), 3.4f));
             }
-            if ((int) l.size() > seen()) { const float H = (float) getHeight(), s = H * (float) seen() / (float) l.size(); g.setColour (col (T().line)); g.fillRect (R ((float) getWidth() - 5, 0, 4, H)); g.setColour (col (T().line2)); g.fillRect (R ((float) getWidth() - 5, (H - s) * (float) top / (float) ((int) l.size() - seen()), 4, s)); }
+            if (const int most = lastTop (l); most > 0) { const float H = (float) getHeight(), s = H * (float) juce::jmax (1, shownItems) / (float) l.size(); g.setColour (col (T().line)); g.fillRect (R ((float) getWidth() - 5, 0, 4, H)); g.setColour (col (T().line2)); g.fillRect (R ((float) getWidth() - 5, (H - s) * (float) top / (float) most, 4, s)); }
         }
-        int at (float y) const { const auto l = rowsIn (h, group); const int i = top + (int) (y / kH); return i >= 0 && i < (int) l.size() ? l[(size_t) i] : -1; }
+        void heading (G& g, int source, float y)
+        {
+            const R b (0, y + 1, (float) getWidth() - 10, kGroup - 3); const Col k = srcCol (source); const bool shut = (folded >> source & 1) != 0; g.setColour (col (&T() == &kLight ? T().tabClosed : T().inset, 0.55f)); g.fillRect (b); g.setColour (k); g.fillRect (b.withWidth (2.4f));
+            juce::Path t; const float cx = 13, cy = b.getCentreY(); if (shut) t.addTriangle (cx - 2.5f, cy - 4, cx - 2.5f, cy + 4, cx + 3.5f, cy); else t.addTriangle (cx - 4, cy - 2.5f, cx + 4, cy - 2.5f, cx, cy + 3.5f); g.setColour (col (T().text2)); g.fillPath (t);
+            { const R q (26, b.getY() + 1, 30, b.getHeight() - 2); g.setColour (col (T().inset)); g.fillRect (q); drawSource (g, q.reduced (3, 2), h, source, srcCol (source, false), true); }
+            cnc::ui::text (g, srcName (source), R (64, b.getY(), 90, b.getHeight()), plex (12, 1), col (T().text));
+            juce::StringArray to; for (const int i : rowsIn (h, group)) if (h.st().row[(size_t) i].source == source) to.add (h.destName (h.st().row[(size_t) i].dest));
+            cnc::ui::text (g, shut ? to.joinIntoString (", ") : Str (to.size()) + (to.size() == 1 ? " target" : " targets"), R (158, b.getY(), b.getRight() - 166, b.getHeight()), plex (11), col (T().muted), shut ? Just::centredLeft : Just::centredRight);
+        }
+        int at (float y) const { const auto l = items(); float t = 0; const int i = itemAt (l, y, t); return i >= 0 ? l[(size_t) i].row : -1; }
+        float topOf (float y) const { const auto l = items(); float t = 0; itemAt (l, y, t); return t; }
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { top = juce::jmax (0, top + (w.deltaY > 0 ? -1 : 1)); repaint(); }
         void mouseDown (const juce::MouseEvent& e) override
         {
-            const int n = at (e.position.y); if (n < 0) return; if (n != h.row) { h.row = n; h.remake(); repaint(); } if (e.mods.isPopupMenu()) { juce::PopupMenu m; Host& H = h; const float y = kH * std::floor (e.position.y / kH); m.addSectionHeader ("Row " + Str (n + 1)); m.addItem ("Type an amount", [this, n, y] { typeAmount (n, y); }); m.addItem ("The other way round", [&H, n] { H.change (pRows + n, -H.get (pRows + n)); }); m.addItem ("On", true, h.st().row[(size_t) n].on, [&H, n] { H.edit ([n] (State& s) { s.row[(size_t) n].on = ! s.row[(size_t) n].on; }); H.remake(); }); m.addItem ("Remove", [&H, n] { H.edit ([n] (State& s) { s.row[(size_t) n] = Row {}; }); H.change (pRows + n, 0); H.remake(); }); m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withDeletionCheck (*this).withParentComponent (h.root).withMousePosition()); return; }
+            { const auto l = items(); float t = 0; const int i = itemAt (l, e.position.y, t); if (i >= 0 && l[(size_t) i].row < 0) { folded ^= std::uint64_t (1) << l[(size_t) i].source; h.remake(); repaint(); return; } } const int n = at (e.position.y); if (n < 0) return; if (n != h.row) { h.row = n; h.remake(); repaint(); } if (e.mods.isPopupMenu()) { juce::PopupMenu m; Host& H = h; const float y = topOf (e.position.y); m.addSectionHeader ("Row " + Str (n + 1)); m.addItem ("Type an amount", [this, n, y] { typeAmount (n, y); }); m.addItem ("The other way round", [&H, n] { H.change (pRows + n, -H.get (pRows + n)); }); m.addItem ("On", true, h.st().row[(size_t) n].on, [&H, n] { H.edit ([n] (State& s) { s.row[(size_t) n].on = ! s.row[(size_t) n].on; }); H.remake(); }); m.addItem ("Remove", [&H, n] { H.edit ([n] (State& s) { s.row[(size_t) n] = Row {}; }); H.change (pRows + n, 0); H.remake(); }); m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withDeletionCheck (*this).withParentComponent (h.root).withMousePosition()); return; }
             moved = false; if (e.x > 196 && e.x < 336) { grab = n; a0 = h.get (pRows + n); h.p.begin (pRows + n); } }
         void mouseDrag (const juce::MouseEvent& e) override { if (grab < 0 || (! moved && e.getDistanceFromDragStart() < 3)) return; moved = true; h.p.setValue (pRows + grab, juce::jlimit (-100.0f, 100.0f, a0 + (float) e.getDistanceFromDragStartX() / 0.7f * (e.mods.isShiftDown() ? 0.1f : 1.0f))); h.status = srcName (h.st().row[(size_t) grab].source) + " moves " + h.destName (h.st().row[(size_t) grab].dest) + " by " + show (h.get (pRows + grab), "%", 0, true) + "."; }
         void mouseUp (const juce::MouseEvent& e) override
         {
-            if (e.mods.isPopupMenu()) return; if (grab >= 0) { const int was = grab; h.p.end (pRows + grab); grab = -1; if (! moved && e.x > 290 && e.getNumberOfClicks() == 1) typeAmount (was, kH * std::floor (e.position.y / kH)); return; } const int n = at (e.position.y); if (n < 0) return; Host& H = h; if (e.x < 22) h.edit ([n] (State& s) { s.row[(size_t) n].on = ! s.row[(size_t) n].on; }); else if (e.x < 144) pickSource (h, *this, "", [&H, n] (int v) { H.edit ([=] (State& s) { s.row[(size_t) n].source = (std::int16_t) v; s.row[(size_t) n].both = md::twoSided (v, s); }); H.remake(); }); else if (e.x < 200) pickSource (h, *this, "Nothing", [&H, n] (int v) { H.edit ([=] (State& s) { s.row[(size_t) n].via = (std::int16_t) v; }); H.remake(); }); else if (e.x > 340 && e.x < 482) pickDest (h, *this, [&H, n] (int c) { H.edit ([&] (State& s) { auto& r = s.row[(size_t) n]; r.dest = (std::int16_t) c; r.engine = -1; if (c < pFilters && c % kLayerP < kDials) r.engine = (std::int8_t) s.get (layerS (c / kLayerP, sEngine)); }); H.remake(); });
+            if (e.mods.isPopupMenu()) return; if (grab >= 0) { const int was = grab; h.p.end (pRows + grab); grab = -1; if (! moved && e.x > 290 && e.getNumberOfClicks() == 1) typeAmount (was, topOf (e.position.y)); return; } const int n = at (e.position.y); if (n < 0) return; Host& H = h; if (e.x < 22) h.edit ([n] (State& s) { s.row[(size_t) n].on = ! s.row[(size_t) n].on; }); else if (e.x < 144) pickSource (h, *this, "", [&H, n] (int v) { H.edit ([=] (State& s) { s.row[(size_t) n].source = (std::int16_t) v; s.row[(size_t) n].both = md::twoSided (v, s); }); H.remake(); }); else if (e.x < 200) pickSource (h, *this, "Nothing", [&H, n] (int v) { H.edit ([=] (State& s) { s.row[(size_t) n].via = (std::int16_t) v; }); H.remake(); }); else if (e.x > 340 && e.x < 482) pickDest (h, *this, [&H, n] (int c) { H.edit ([&] (State& s) { auto& r = s.row[(size_t) n]; r.dest = (std::int16_t) c; r.engine = -1; if (c < pFilters && c % kLayerP < kDials) r.engine = (std::int8_t) s.get (layerS (c / kLayerP, sEngine)); }); H.remake(); });
         }
         bool moved = false; void typeAmount (int n, float y) { typeIn (R (288, y + kH / 2 - 11, 52, 19), show (h.get (pRows + n), "%", 0, true), [this, n] (const Str& s) -> Str { float v = 0; if (! readValue (s, "%", v) || std::abs (v) > 100) return "An amount goes from -100 to +100 %."; h.change (pRows + n, v); return {}; }); }
         void mouseDoubleClick (const juce::MouseEvent& e) override { const int n = at (e.position.y); if (n >= 0 && ! e.mods.isPopupMenu() && e.x > 196 && e.x < 290) h.change (pRows + n, 0); }
@@ -93,7 +121,7 @@ namespace cnc::ui
             p.display (R (8, 35, W - 16, H - 43), [&h, d] (G& g, R r) { if (d->first.empty()) { text (g, "The grid fills as you connect modulators.", r, plex (12.5f), col (Scr().muted), Just::centred); return; } const float x0 = r.getX() + 90, y0 = r.getY() + 118, w = juce::jmin (52.0f, (r.getWidth() - 160) / (float) d->second.size()), hh = juce::jmin (34.0f, (r.getHeight() - 128) / (float) d->first.size()); for (size_t c = 0; c < d->second.size(); ++c) { juce::Graphics::ScopedSaveState ss (g); const float x = x0 + w * ((float) c + 0.5f); g.addTransform (juce::AffineTransform::rotation (-1.0f, x, y0 - 8)); text (g, h.destName (d->second[c]), R (x, y0 - 16, 150, 16), plex (11, 1), col (Scr().text2)); } for (size_t a = 0; a < d->first.size(); ++a) { const int s = d->first[a]; const float y = y0 + hh * (float) a; text (g, srcName (s), R (r.getX() + 1, y, 85, hh), plex (12, 1), srcCol (s, false), Just::centredRight); for (size_t c = 0; c < d->second.size(); ++c) { const R q = R (x0 + w * (float) c, y, w, hh).reduced (1.5f); g.setColour (col (Scr().panel, 0.6f)); g.fillRect (q); for (int i = 0; i < kRows; ++i) { const auto& e = h.st().row[(size_t) i]; if (! e.used() || e.source != s || e.dest != d->second[c]) continue; const float am = h.get (pRows + i) * 0.01f, o = h.sounding ? juce::jlimit (0.0f, 1.0f, std::abs (h.v.rowOut[(size_t) i])) : 0; g.setColour (srcCol (s, false).withAlpha (0.18f + 0.5f * std::abs (am) + 0.3f * o)); g.fillRect (q); if (q.getWidth() >= 24) text (g, show (am * 100, "", 0, true), q, plex (11.5f, 1), col (Scr().text), Just::centred); if (i == h.row) { g.setColour (col (Scr().text)); g.drawRect (q, 1.4f); } } } } }).grid = false; return;
         }
         auto& n = p.note (R (14, H - 24, 260, 20), "", m, 11.5f); n.live = [&h] { return Str ((int) rowsIn (h, gAll).size()) + " of 64 rows in use"; }; auto& add = p.button (R (W - 90, 35, 82, 23), "+ Add row", [&h, &p] { pickSource (h, p, "", [&h, &p] (int s) { juce::Component::SafePointer<Panel> q (&p); juce::MessageManager::callAsync ([&h, q, s] { if (q) pickDest (h, *q, [&h, s] (int c) { h.connect (s, c); }); }); }); }); add.on = [] { return true; };
-        for (auto [t, x] : { std::pair<const char*, float> { "Source", 80 }, { "Via", 154 }, { "Amount", 212 }, { "Moves", 357 }, { "Now", 490 } }) p.note (R (x, 66, 60, 16), t, m, 11); p.note (R (14, 38, W - 110, 18), "Drag an amount; click a name to change it.", m, 11); const int count = (int) rowsIn (h, tab).size(); const bool few = count <= 6; const float tall = few ? 38.0f : 30.0f, below = 84 + (count == 0 ? 50.0f : tall * (float) count); auto& rows = p.add<Rows> (R (8, 84, W - 16, few ? below - 84 : H - 116), tab); rows.kH = tall;
+        for (auto [t, x] : { std::pair<const char*, float> { "Source", 80 }, { "Via", 154 }, { "Amount", 212 }, { "Moves", 357 }, { "Now", 490 } }) p.note (R (x, 66, 60, 16), t, m, 11); p.note (R (14, 38, W - 110, 18), "Drag an amount; click a name to change it.", m, 11); const int count = (int) rowsIn (h, tab).size(); std::uint64_t from = 0; int heads = 0; float open_ = 0; for (const int i : rowsIn (h, tab)) { const int src = h.st().row[(size_t) i].source; if ((from >> src & 1) == 0) { from |= std::uint64_t (1) << src; ++heads; } if ((Rows::folded >> src & 1) == 0) open_ += 1; } const bool few = count <= 6 && open_ * 30 + (float) heads * Rows::kGroup <= 220; const float tall = 30.0f, below = 84 + (count == 0 ? 50.0f : tall * open_ + Rows::kGroup * (float) heads); auto& rows = p.add<Rows> (R (8, 84, W - 16, few ? below - 84 : H - 116), tab); rows.kH = tall;
         if (few)                                                                             // room below: the sources that move nothing yet, ready to use
         {
             const float y = below + 8; const Str to = h.touched >= 0 && routable (h.touched) ? h.destName (h.touched) : Str(); p.note (R (14, y, W - 28, 16), to.isEmpty() ? Str ("Not used yet: click one, or drag it onto a dial.") : "Not used yet: click one and it moves " + to + ".", col (T().text2), 11.5f);
@@ -143,10 +171,27 @@ namespace cnc::ui
             default: cap (38, "While playing"); p.seg (R (128, 38, 322, 21), glob (uLive), list (names::over)); cap (68, "Rendering"); p.seg (R (128, 68, 322, 21), glob (uRender), list (names::overRender)); cap (98, "Filters"); p.seg (R (128, 98, 322, 21), glob (uFiltQuality), list (names::over)); cap (128, "Modulation"); p.seg (R (128, 128, 322, 21), glob (uModFine), { "Normal", "Fine" }); p.quiet (R (8, 164, 442, 34), { { glob (uPartials), "Most partials" }, { glob (uCpuLimit), "CPU limit" } }, v); dynamic_cast<ValueCtl*> ((p.kids.end() - 2)->get())->fmt = [] (float x) { return Str (juce::roundToInt (x)); }; p.toggle (R (8, 220, 218, 23), "Stop silent layers", glob (uStopSilent)); p.toggle (R (232, 220, 218, 23), "Same random each play", glob (uSameRandom)); break;
         }
     }
-    static int forceTab = 0, forceGroup = 0, shapeTab = 0, handTab = 0;
+    static int forceTab = 0, forceGroup = 0, shapeTab = 0, handTab = 0, forceSource = mLfo1;
+    void forcesShowSource (Host& h, int s) { forceTab = 5; forceSource = s; Rows::top = 0; h.remake(); }
+    // one modulator: its own picture and dials, and what it moves
+    static void sourceView (Panel& p)
+    {
+        Host& h = p.h; const int s = juce::jlimit (1, kSources - 1, forceSource); const Col m = col (T().muted);
+        auto& which = p.button (R (12, 38, 130, 23), srcName (s) + "  ...", [&h, &p] { pickSource (h, p, "", [&h] (int v) { forcesShowSource (h, v); }); }); which.tip = "Choose the modulator. A click on one in the strip below does the same.";
+        auto& add = p.button (R (456, 38, 96, 23), "+ Add target", [&h, &p, s] { pickDest (h, p, [&h, s] (int c) { h.connect (s, c); }); }); add.on = [] { return true; };
+        const bool own = (s >= mVel && s <= mWheel) || (s >= mEnv1 && s < mMacro1) || s >= mPlant1;
+        if (own) popPart (p, R (4, 32, 660, 176), [s] (Panel& q) { modulatorEditor (q, s); }, 0.835f);
+        else
+        {
+            p.note (R (14, 96, 530, 18), s >= mMacro1 && s < mGest1 ? "A macro is a knob of its own: turn it under Macros on the main screen." : "This one is drawn in Rites.", m, 12, Just::centred);
+            if (s >= mGest1) p.button (R (225, 124, 110, 23), "Open Rites", [&h] { if (h.goTo) h.goTo (4); });
+        }
+        for (auto [t, x] : { std::pair<const char*, float> { "Source", 80 }, { "Via", 154 }, { "Amount", 212 }, { "Moves", 357 }, { "Now", 490 } }) p.note (R (x, 184, 60, 16), t, m, 11);
+        p.add<Rows> (R (8, 201, 544, 228), gAll, s).kH = 30;
+    }
     static void forcesView (Panel& p)
     {
-        Host& h = p.h; popTabs (p, 4, { "ROWS", "GRID", "CABLES", "SHAPE", "HANDS" }, forceTab); p.add<PopFrame> (R (4, 34, 552, 400));
+        Host& h = p.h; popTabs (p, 4, { "ROWS", "GRID", "CABLES", "SHAPE", "HANDS", "SOURCE" }, forceTab); p.add<PopFrame> (R (4, 34, 552, 400));
         if (forceTab == 0)
         {
             popPart (p, R (0, 29, 560, 402), [] (Panel& q) { left (q, forceGroup); });
@@ -156,11 +201,66 @@ namespace cnc::ui
         else if (forceTab == 1) popPart (p, R (0, 3, 560, 431), [] (Panel& q) { left (q, 6); });
         else if (forceTab == 2) popPart (p, R (0, 3, 560, 431), [] (Panel& q) { left (q, 7); });
         else if (forceTab == 3) { popPart (p, R (51, 30, 458, 400), [] (Panel& q) { oneRow (q, shapeTab); }); p.seg (R (100, 38, 360, 21), { "Curve", "Via", "Smooth", "In and out" }, [] { return shapeTab; }, [&h] (int v) { shapeTab = v; h.remake(); }); }
+        else if (forceTab == 5) sourceView (p);
         else { popPart (p, R (51, 34, 458, 264), [] (Panel& q) { hands (q, handTab); }); p.seg (R (51, 38, 458, 21), { "MIDI learn", "MPE zone", "Voices", "Tuning", "Quality" }, [] { return handTab; }, [&h] (int v) { handTab = v; h.remake(); }); }
         popStrip (p, 439);
     }
+    // ---- the modulation presets, apart from the sound's: "< name >" in the title bar
+    static Str modShown (Host& h) { const auto& d = h.p.desk; return d.modPreset.isNotEmpty() && d.modAt == h.p.presetsPicked() ? d.modPreset : Str ("Modulation presets"); }
+    static juce::StringArray modNames() { juce::StringArray o; for (const auto& m : modpresets::kFactory) o.add (m.name); for (const auto& f : CabalProcessor::modPresetFiles()) o.add (f.getFileNameWithoutExtension()); return o; }
+    static void loadMod (Host& h, int index)      // -1: none
+    {
+        const auto all = modNames(); if (index >= all.size()) return;
+        h.p.applyModPreset (index); h.p.desk.modPreset = index < 0 ? Str ("No modulation") : all[index]; h.p.desk.modAt = h.p.presetsPicked(); h.row = 0; Rows::top = 0;
+        h.status = index < 0 ? Str ("Modulation cleared. Macro, gesture and flight rows stay.") : index < modpresets::kFactoryCount ? all[index] + ". " + Str (modpresets::kFactory[index].about) + "." : all[index] + "."; h.audition(); h.remake();
+    }
+    struct ModName : Ctl      // the name of a modulation preset to be saved
+    {
+        ModName (Host& x) : Ctl (x) { setTitle ("Name"); setWantsKeyboardFocus (true); } Str name; bool asked = false;
+        void tick() override { if (! asked && isShowing()) { asked = true; edit(); } }
+        void paint (G& g) override { const auto r = getLocalBounds().toFloat(); g.setColour (col (T().inset)); g.fillRoundedRectangle (r, 7); ring (g, r, 7); if (box == nullptr) cnc::ui::text (g, name.isEmpty() ? Str ("Click to type a name") : name, r.reduced (9, 0), plex (12), col (Scr().text)); }
+        void mouseUp (const juce::MouseEvent&) override { edit(); }
+        void edit() { typeIn (getLocalBounds().toFloat(), name, [this] (const Str& s) -> Str { name = s.trim(); return save(); }); if (box != nullptr) { box->setTextToShowWhenEmpty ("Type a name", col (Scr().muted)); box->onTextChange = [this] { if (box != nullptr) name = box->getText().trim(); }; } }
+        Str save() { if (name.isEmpty()) return "Type a name."; if (! h.p.saveModPreset (name)) return "This could not be saved."; h.p.desk.modPreset = name; h.p.desk.modAt = h.p.presetsPicked(); h.status = name + " is saved."; h.remake(); closeSheet (h); return {}; }
+    };
+    static void saveModSheet (Host& h)
+    {
+        sheet (h, R (390, 200, 500, 88), { { "Save as preset", col (T().accent) } }, [] (Panel& p, int)
+        {
+            Host& H = p.h; sheetHead (p, "Save", "The modulation as it is now, under a name of your own."); auto* n = &p.add<ModName> (R (12, 46, 380, 28)); auto& b = p.button (R (400, 46, 88, 28), "Save", [n, &H] { if (const Str why = n->save(); why.isNotEmpty()) { H.status = why; n->edit(); } }); b.primary = true;
+        }, 0);
+    }
+    static void modMenu (Host& h, juce::Component& at)
+    {
+        juce::PopupMenu m; Host* H = &h; juce::Component::SafePointer<juce::Component> root (h.root); const auto all = modNames(); const Str now = modShown (h);
+        m.addItem ("No modulation", [H, root] { if (root != nullptr) loadMod (*H, -1); });
+        juce::PopupMenu sub; Str group;
+        auto close_ = [&m, &sub, &group] { if (group.isNotEmpty()) m.addSubMenu (group, sub); sub = {}; };
+        for (int i = 0; i < all.size(); ++i) { const Str g = i < modpresets::kFactoryCount ? Str (modpresets::kFactory[i].group) : Str ("Your own"); if (g != group) { close_(); group = g; } sub.addItem (all[i], true, now == all[i], [H, root, i] { if (root != nullptr) loadMod (*H, i); }); }
+        close_(); m.addSeparator(); m.addItem ("Save as preset...", [H, root] { if (root != nullptr) saveModSheet (*H); });
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&at).withParentComponent (h.root));
+    }
+    struct ModPill : Ctl
+    {
+        ModPill (Host& x) : Ctl (x) { setWantsKeyboardFocus (true); setTitle ("Modulation preset"); tip = "Presets of the modulation alone: the sound stays. The arrows step through them."; } Str was;
+        void tick() override { const auto n = modShown (h); if (n != was) { was = n; repaint(); } }
+        void paint (G& g) override
+        {
+            const auto r = getLocalBounds().toFloat(); flatKey (g, r.reduced (1), hot); if (key) ring (g, r, kBtn);
+            for (int side = 0; side < 2; ++side) { const float x = side == 0 ? 11.0f : r.getWidth() - 11, d = side == 0 ? -3.0f : 3.0f, y = r.getCentreY(); juce::Path p; p.startNewSubPath (x - d * 0.5f, y - 4); p.lineTo (x + d * 0.6f, y); p.lineTo (x - d * 0.5f, y + 4); g.setColour (col (hot ? T().text : T().muted)); g.strokePath (p, juce::PathStrokeType (1.4f)); }
+            cnc::ui::text (g, modShown (h), r.reduced (20, 0), plex (11.5f, 1), col (T().text), Just::centred);
+        }
+        void step (int by) { const auto all = modNames(); int at = all.indexOf (modShown (h)); at = at < 0 ? (by > 0 ? 0 : all.size() - 1) : (at + by + all.size()) % all.size(); loadMod (h, at); }
+        void mouseUp (const juce::MouseEvent& e) override { if (! getLocalBounds().contains (e.getPosition())) return; if (e.x < 22) step (-1); else if (e.x > getWidth() - 22) step (1); else modMenu (h, *this); }
+        bool keyPressed (const juce::KeyPress& k) override
+        {
+            if (k.isKeyCode (juce::KeyPress::leftKey) || k.isKeyCode (juce::KeyPress::rightKey)) { step (k.isKeyCode (juce::KeyPress::leftKey) ? -1 : 1); return true; }
+            if (k.isKeyCode (juce::KeyPress::returnKey)) { modMenu (h, *this); return true; }
+            return false;
+        }
+    };
     std::unique_ptr<Page> makeForces (Host& h)
     {
-        auto u = std::make_unique<Page> (h); u->panel (R (0, 50, kPopW, popH (3)), { { "", col (T().accent) } }, [] (Panel& q, int) { forcesView (q); }); return u;
+        auto u = std::make_unique<Page> (h); u->panel (R (0, 50, kPopW, popH (3)), { { "", col (T().accent) } }, [] (Panel& q, int) { forcesView (q); }); u->add<ModPill> (R (306, 26, 214, 24)); return u;
     }
 }

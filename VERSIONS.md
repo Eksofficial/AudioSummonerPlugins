@@ -112,7 +112,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.15.0 |
+| | | Cabal | 1.16.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -214,6 +214,12 @@ Moved to `retired/Hallmark`; out of `CMakeLists.txt`, `names.cmake`, `descriptio
 - What is struck is chosen from pictures in groups. The source's dials take the names and units they have on it (an FM's Ratio, a noise's Cutoff in Hz).
 - A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
 - The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
+
+### Cabal 1.16.0 (2026-12-26): modulation presets, and Forces easier to work in
+
+- **Modulation presets:** 30 of them in five groups (Drift, Pulse, Touch, Shape, Chaos), apart from the sound's presets, on a switcher in the Forces title bar, with your own saved to `Documents/Cabal/Module Presets/Modulation`. Loading one leaves the sound and the macro, gesture and flight rows alone.
+- **Forces:** a Source tab edits the LFO, envelope, steps, random or plant you click in the strip, with what it moves; the rows stand under one heading for each source, which folds; in the small windows' strip the sources in use come first and the rest are outlines.
+- Fixed: the tabs of Ties, and of Forces on Grid and Cables, could not be clicked.
 
 ### Cabal 1.15.0 (2026-12-26): the six instruments
 - Whoosh, Creature, Machine, Magic and World join Impact, each with four parts, six controls, six sounds and its own picture with a drag handle. The tabs switch between them, and each keeps its own settings.

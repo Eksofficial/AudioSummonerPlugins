@@ -99,7 +99,7 @@ public:
     bool dice (std::uint32_t parts, float reach, std::uint32_t seed);      // a roll of this sound: parts = the LockGroups that may move (the player's own locks still hold), reach 0..1. One step of undo
     bool isComposed() const { return getPresetIndex() == 0 && hasComposed.load(); }
     // ---- MAIN's header: how the window plays and looks (message thread; not saved), and what only the loudspeakers hear
-    struct Desk { bool autoFire = false, loop = false, keys = false, tall = false; int unit = 1, toy = 1, fxToy = 1, view = 0, drawer = 0, lane = 0, popX = 0, popY = 0, drawerX = 0, drawerY = 0, fxBack = 0, playAmt = 0; std::array<juce::String, 8> srcPreset; std::array<int, 8> srcEngine {}; std::array<juce::String, 10> fxPreset; } desk;      // unit: 0 seconds, 1 30 fps, 2 60 fps; toy: SPIRITS shows the large toy
+    struct Desk { bool autoFire = false, loop = false, keys = false, tall = false; int unit = 1, toy = 1, fxToy = 1, view = 0, drawer = 0, lane = 0, popX = 0, popY = 0, drawerX = 0, drawerY = 0, fxBack = 0, playAmt = 0; std::array<juce::String, 8> srcPreset; std::array<int, 8> srcEngine {}; std::array<juce::String, 10> fxPreset; juce::String modPreset; int modAt = 0; } desk;      // unit: 0 seconds, 1 30 fps, 2 60 fps; toy: SPIRITS shows the large toy
     std::atomic<bool> behindWall { false }, inMono { false }, smallSpeaker { false };      // on what is played, never on a render
 
     Str presetName (int index) const override;  // index 0 while a composed sound holds it: the composed name
@@ -132,6 +132,11 @@ public:
     static juce::Array<juce::File> moduleFiles (int layerEngine, int fx);
     void applyModule (int engine, int fx, int index, int layer);    // index: 0..9 the factory ten, then the player's files; one step of undo
     bool saveModule (const juce::String& name, int layer, int fx);  // the current source of the layer (fx -1), or the current effect
+    // ---- presets of the modulation alone (CabalModPresets.h): the factory's, then the player's own, one JSON file each
+    static juce::File modPresetFolder();                            // Documents/Cabal/Module Presets/Modulation
+    static juce::Array<juce::File> modPresetFiles();
+    void applyModPreset (int index);                                // -1: none; the factory's, then the files; one step of undo
+    bool saveModPreset (const juce::String& name);
     void applySound (const cnc::vary::Sound&);  // one step of undo; what belongs to the session stays
     void applySwell (const cnc::vary::Sound&, cnc::Store::Rec, cnc::Store::Block);   // the same, with the swell's recording
     bool presetSound (int index, cnc::vary::Sound&, bool& waiting, int use = 0);      // a preset without loading it; waiting: its recordings are still being read, ask again with the same Sound and waiting as it was

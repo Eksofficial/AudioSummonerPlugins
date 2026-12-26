@@ -51,7 +51,9 @@ namespace cnc::ui
         R box() const; toys::Grab grabbed() const; void tick() override; void paint (G&) override; void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent&) override;
     };
     // the modulators as cells to drag from (CabalLook.cpp): the strip at the foot of a page, and on MAIN
-    std::unique_ptr<Display> sourceCell (Host&, int source); std::vector<int> stripSources();
+    std::unique_ptr<Display> sourceCell (Host&, int source, bool quiet = false); std::vector<int> stripSources();    // quiet: a source that moves nothing is drawn as an outline
+    void modulatorEditor (Panel&, int source);      // one modulator's picture and dials, as on SPIRITS (PageSpirits.cpp)
+    void forcesShowSource (Host&, int source);      // FORCES, its Source tab (PageForces.cpp)
     // the small pictures beside MAIN's dials (PageSpirits.cpp)
     void mainInsideView (Panel&, R, int layer); void mainFilterView (Panel&, R, int filter); void mainEnvView (Panel&, R, int layer);
     void openKeys (Host&);

@@ -1,4 +1,5 @@
 #include "CabalProcessor.h"
+#include "CabalModPresets.h"
 #include "CabalModules.h"
 #include "CabalEditor.h"
 #include "CabalCompose.h"
@@ -235,6 +236,40 @@ void CabalProcessor::applyModule (int engine, int fx, int index, int layer)
     });
     if (fx < 0) { modules::curves (m, layer, st); st.layerCurve[(size_t) layer] = amp; }      // the drawn amp curve: none in the factory's
     changed(); ++gen; close();
+}
+juce::File CabalProcessor::modPresetFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Cabal").getChildFile ("Module Presets").getChildFile ("Modulation");
+}
+juce::Array<juce::File> CabalProcessor::modPresetFiles()
+{
+    auto a = modPresetFolder().findChildFiles (juce::File::findFiles, false, "*.json"); a.sort(); return a;
+}
+void CabalProcessor::applyModPreset (int index)
+{
+    modpresets::Saved own; modpresets::Preset m { "", "None", "", "", "", "", "" };
+    if (juce::isPositiveAndBelow (index, modpresets::kFactoryCount)) m = modpresets::kFactory[index];
+    else if (index >= 0)
+    {
+        const auto files = modPresetFiles(); const int at = index - modpresets::kFactoryCount; if (! juce::isPositiveAndBelow (at, files.size())) return;
+        const auto v = juce::JSON::parse (files[at]); if (! v.hasProperty ("rows")) { tell (files[at].getFileName() + " is not a modulation preset."); return; }
+        own = { v.getProperty ("values", "").toString().toStdString(), v.getProperty ("rows", "").toString().toStdString(), v.getProperty ("steps", "").toString().toStdString(), v.getProperty ("curves", "").toString().toStdString() };
+        m = own.preset ("", "");
+    }
+    const Lock sl (guard); close(); open();
+    const auto res = modpresets::apply (m, st, [this] (int c, float v)
+    {
+        v = text::cleanValue (c, v); if (c < kNumParams) { step.touched.set ((size_t) c); step.dirty = true; restore (c, v); } else st.set (c, v);
+    });
+    if (res.dropped > 0) say (juce::String (res.dropped) + " rows did not fit: all 64 matrix rows are in use.");
+    changed(); ++gen; close();
+}
+bool CabalProcessor::saveModPreset (const juce::String& name)
+{
+    const Lock sl (guard); const auto clean = name.trim(); const auto legal = juce::File::createLegalFileName (clean); if (legal.isEmpty()) return false;
+    const auto o = modpresets::capture (st, [this] (int c) { return value (c); });
+    auto* j = new juce::DynamicObject(); j->setProperty ("name", clean); j->setProperty ("about", ""); j->setProperty ("values", juce::String (o.values)); j->setProperty ("rows", juce::String (o.rows)); j->setProperty ("steps", juce::String (o.steps)); j->setProperty ("curves", juce::String (o.curves));
+    const auto folder = modPresetFolder(); folder.createDirectory(); return folder.getChildFile (legal + ".json").replaceWithText (juce::JSON::toString (juce::var (j)), false, false, "\n");
 }
 bool CabalProcessor::saveModule (const juce::String& name, int layer, int fx)
 {

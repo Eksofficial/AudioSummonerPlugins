@@ -192,13 +192,20 @@ namespace cnc::ui
     }
     void popStrip (Panel& p, float y)
     {
-        const auto all = stripSources(); const size_t per = (all.size() + 2) / 3; const float one = 550.0f / (float) per;
-        for (size_t i = 0; i < all.size(); ++i) { auto c = sourceCell (p.h, all[i]); c->setBounds (R (5 + one * (float) (i % per), y + 20.0f * (float) (i / per), one - 2, 18).toNearestInt()); p.addAndMakeVisible (*c); p.kids.push_back (std::move (c)); }
+        // what moves something stands first and full; the rest follow as outlines. More than two rows in use: all in their fixed places
+        std::vector<int> used, free_; for (const int s : stripSources()) (p.h.rowsFrom (s) > 0 ? used : free_).push_back (s);
+        auto lay = [&p, y] (const std::vector<int>& v, int first, int rows, int least)
+        {
+            const int per = juce::jmax (least, ((int) v.size() + rows - 1) / juce::jmax (1, rows)); const float one = 550.0f / (float) juce::jmax (1, per);
+            for (int i = 0; i < (int) v.size(); ++i) { auto c = sourceCell (p.h, v[(size_t) i], true); c->setBounds (R (5 + one * (float) (i % per), y + 20.0f * (float) (first + i / per), one - 2, 18).toNearestInt()); p.addAndMakeVisible (*c); p.kids.push_back (std::move (c)); }
+        };
+        const int top = ((int) used.size() + 12) / 13;
+        if (top == 0 || top > 2) lay (top == 0 ? free_ : stripSources(), 0, 3, 13); else { lay (used, 0, top, 9); lay (free_, top, 3 - top, 13); }
     }
     Panel& popPart (Panel& p, R r, std::function<void (Panel&)> make, float scale)
     {
         auto& q = p.add<Panel> (R (0, 0, r.getWidth(), r.getHeight()), std::vector<Panel::Tab> { { "", col (T().accent) } }, [make] (Panel& z, int) { make (z); });
-        q.bare = true; q.setTransform (juce::AffineTransform::scale (scale).translated (r.getX(), r.getY())); q.make(); return q;
+        q.bare = true; q.setInterceptsMouseClicks (false, true); q.setTransform (juce::AffineTransform::scale (scale).translated (r.getX(), r.getY())); q.make(); return q;
     }
     void cryptShow (int fx) { cryptFx = fx; cryptRouting = false; }
 
