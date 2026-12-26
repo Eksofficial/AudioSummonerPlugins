@@ -112,7 +112,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.17.0 |
+| | | Cabal | 1.18.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -141,6 +141,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Cabal 1.18.0 (2026-12-26): more from every source, and three editors
+
+- **Editors:** draw Codex's own table (eight frames), Relic's curve over the partials, and an envelope for each of Flame's four operators.
+- **New controls, all off or plain unless you turn them:** Choir consonants on any note; Breath vibrato speed; Strings skin and gourd bodies; Dust a filter for each grain (with scatter); Witness a Smooth stretch (phase vocoder); Legion own controls on models 40 to 47; Iron bowed and scraped; Noise a Sand family; Idol wavefolding; Geiger clicks in time with the host.
+- **Codex:** a wavetable file (whole frames of 2048 samples) is now read frame for frame, so such a file sounds different from before.
+- Otherwise the sound is unchanged: the engines render identically with the new controls at rest.
 
 ### Cabal 1.17.0 (2026-12-26): modulation presets, and Forces easier to work in
 
