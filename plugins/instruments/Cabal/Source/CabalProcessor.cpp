@@ -469,8 +469,9 @@ void CabalProcessor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer
     if (front.on() && ! kFxBuild)      // Impact: the hit and nothing else
     {
         if (isNonRealtime()) front.wait();
-        b.clear(); front.process (b, m, getSampleRate()); if (! isNonRealtime()) monitor (b); return;
+        b.clear(); front.process (b, m, getSampleRate()); if (! isNonRealtime()) monitor (b); wasFront = true; return;
     }
+    if (std::exchange (wasFront, false)) for (int ch = 1; ch <= 16; ++ch) m.addEvent (juce::MidiMessage::allSoundOff (ch), 0);      // back from Impact: a key let go while it was up never reached the Workshop
     if (isNonRealtime())   // a render may wait: for sounds still being read, and so that a learned controller moves its control in the block it comes in
     {
         const auto start = juce::Time::getMillisecondCounter(); bool taken = false;
