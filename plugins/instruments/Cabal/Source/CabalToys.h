@@ -82,8 +82,10 @@ namespace cnc::toys
 
         struct Body
         {
-            Mat base = cel (0x3a3f4a), base2 = cel (0x2c3038), iron = cel (0x6b7280), dark = cel (0x23262d), wood = cel (0x8a6440), wood2 = cel (0x6c4c30),
-                brass = cel (0xc2a25e), bone = cel (0xece6d6), leather = cel (0x5a3440), steel = cel (0xc9cdd6), wax = cel (0x4a3226), white = flatMat (0xfff6e8);
+            // the drum machines' palette (Deadfall, Caltrop, art/machine.py): violet stone, warm wood, gold, and the paint colours
+            Mat base = cel (0x4a4363), base2 = cel (0x6a6286), iron = cel (0x545a70), dark = cel (0x383b4e), wood = cel (0x9c623e), wood2 = cel (0x845033),
+                brass = cel (0xe2b862), bone = cel (0xf0e4c8), leather = cel (0x8a3446), steel = cel (0xcfd4e6), wax = cel (0x6c3e34), white = flatMat (0xfff6e8),
+                woad = cel (0x4f8fd0), madder = cel (0xb83f52), verd = cel (0x4fb8a0), ember = cel (0xff7a3c);
         };
         inline const Body& body() { static const Body b; return b; }
 
@@ -495,6 +497,11 @@ namespace cnc::toys
             {
                 c.lathe ({ rn (r, -0.34f), rn (r, -0.14f), rn (r - 0.08f, -0.08f) }, B.base2, 12, { 0, 0, 0 }, {}, false);
                 c.lathe ({ rn (r - 0.16f, -0.14f), rn (r - 0.16f, 0), rn (r - 0.24f, 0.02f) }, B.base, 12, { 0, 0, 0 }, {}, false);
+                for (int i = 0; i < 6; ++i)
+                {
+                    const float a = kTau * (i + 0.25f) / 6;
+                    c.lathe ({ rn (0.10f, -0.08f), rn (0.10f, 0.05f), rn (0.001f, 0.11f) }, B.brass, 8, { (r - 0.14f) * std::cos (a), (r - 0.14f) * std::sin (a), 0 }, {}, false);
+                }
             }
             else
             {
@@ -511,7 +518,8 @@ namespace cnc::toys
             auto& c = t.c; const auto& B = t.B;
             static const float A[9] = { 1.75f, 1.45f, 1.22f, 1.02f, 0.86f, 0.72f, 0.60f, 0.50f, 0.42f };
             static const float Bs[9] = { 0.55f, 1.35f, 0.60f, 1.80f, 0.80f, 1.55f, 0.50f, 1.05f, 0.40f };
-            c.lathe ({ rn (1.50f, 0), rn (1.50f, 0.14f), rn (1.38f, 0.24f) }, B.dark, 12, { 0, 0, 0 }, {}, false);
+            c.lathe ({ rn (1.50f, 0), rn (1.50f, 0.14f), rn (1.38f, 0.24f) }, B.wood2, 12, { 0, 0, 0 }, {}, false);
+            c.lathe ({ rn (1.53f, 0.04f), rn (1.53f, 0.11f) }, B.madder, 12, { 0, 0, 0 }, {}, false);
             const float hx = -1.5f + 3.0f * t.d[0], slide = (t.d[4] - 0.5f) * 5.0f, glint = t.ph (1.0 / 4.2) * 22.0f - 1;
             const float speed = 0.4f + 0.45f * std::fabs (t.d[1] * 8 - 4);
             for (int i = 0; i < 9; ++i)
@@ -596,6 +604,8 @@ namespace cnc::toys
             if (! t.after)
             {
                 c.lathe ({ rn (1.0f, 0), rn (1.0f, 0.16f) }, B.wood, 32, { 0, 0, 0 });
+                c.hoop ({ 0, 0, 0.08f }, {}, 1.01f, 0.045f, B.madder, 8);
+                c.hoop ({ 0, 0, 2.53f }, {}, 1.01f, 0.045f, B.woad, 8);
                 c.lathe ({ rn (0.70f, 2.45f), rn (1.0f, 2.45f), rn (1.0f, 2.61f), rn (0.70f, 2.61f), rn (0.70f, 2.45f) }, B.wood, 32, { 0, 0, 0 }, {}, false, false);
                 for (float q : { 90.0f, 200.0f, 340.0f })
                     c.tube ({ { 0.90f * std::cos (q * kDeg), 0.90f * std::sin (q * kDeg), 0.14f }, { 0.90f * std::cos (q * kDeg), 0.90f * std::sin (q * kDeg), 2.47f } }, 0.06f, B.brass);
@@ -653,6 +663,8 @@ namespace cnc::toys
                     c.box ({ x, 0, 0.09f }, { 0.5f, 0.75f, 0.18f }, B.wood2);
                 }
                 c.box ({ 0, 0, 2.42f }, { 2.75f, 0.36f, 0.26f }, B.wood2);
+                for (float x : { -0.34f, 0.34f }) c.box ({ x, 0, 2.42f }, { 0.20f, 0.40f, 0.30f }, B.madder);
+                for (float x : { -1.3f, 1.3f }) c.box ({ x, 0, 2.42f }, { 0.20f, 0.42f, 0.32f }, B.brass);
                 c.lathe ({ rn (0.92f, 0.42f), rn (0.80f, 0.52f), rn (0.62f, 0.84f), rn (0.50f, 1.30f), rn (0.45f, 1.72f), rn (0.30f, 1.95f), rn (0.001f, 2.02f) }, t.accent, 48, at, R);
                 c.lathe ({ rn (0.86f, 0.405f), rn (0.50f, 0.50f), rn (0.001f, 0.52f) }, B.dark, 40, at, R);
                 c.hoop (at + R * V3 { 0, 0, 0.52f }, R, 0.80f, 0.045f, B.brass, 8);
@@ -675,7 +687,7 @@ namespace cnc::toys
                 const V3 head = G + Q * d;
                 c.tube ({ G, head }, 0.065f, B.wood);
                 const float s = 1.22f - 0.4f * t.d[0];
-                c.lathe ({ rn (0.001f, -0.24f * s), rn (0.17f * s, -0.19f * s), rn (0.19f * s, 0), rn (0.17f * s, 0.19f * s), rn (0.001f, 0.24f * s) }, B.bone, 16, head, Q * RY (-0.6f), false);
+                c.lathe ({ rn (0.001f, -0.24f * s), rn (0.17f * s, -0.19f * s), rn (0.19f * s, 0), rn (0.17f * s, 0.19f * s), rn (0.001f, 0.24f * s) }, B.ember, 16, head, Q * RY (-0.6f), false);
                 return;
             }
             const M3 up = RX (kPi / 2);
@@ -704,7 +716,8 @@ namespace cnc::toys
             if (! t.after)
             {
                 c.box ({ 0, 0, 0.34f }, { 1.9f, 0.66f, 0.62f }, B.wood);
-                c.box ({ 0, -0.34f, 0.34f }, { 1.1f, 0.03f, 0.16f }, B.dark);
+                c.box ({ 0, -0.335f, 0.34f }, { 1.62f, 0.02f, 0.44f }, B.madder);
+                c.box ({ 0, -0.34f, 0.34f }, { 1.1f, 0.04f, 0.16f }, B.dark);
                 for (float s : { -1.0f, 1.0f }) c.tube ({ { s * 0.85f, 0, 0.6f }, { s * 1.12f, 0, 1.25f }, { s * 0.98f, 0, 1.95f }, { s * 1.18f, 0, 2.55f } }, 0.12f, B.wood2, 14);
                 c.tube ({ { -1.3f, 0, 2.30f }, { 1.3f, 0, 2.30f } }, 0.10f, B.brass, 14);
                 for (float x : { -1.0f, 1.0f }) c.lathe ({ rn (0.14f, 0), rn (0.14f, 0.14f) }, t.accent, 16, { x, -0.36f, 0.3f }, RX (90 * kDeg));
@@ -776,6 +789,7 @@ namespace cnc::toys
             if (! t.after)
             {
                 c.box ({ 0.35f, 0.1f, 0.42f }, { 2.1f, 0.9f, 0.34f }, B.wood);
+                c.box ({ 0.35f, -0.36f, 0.42f }, { 1.9f, 0.04f, 0.20f }, B.woad);
                 for (int i = 0; i < 4; ++i)
                 {
                     const float h = pipes[i][0], r = pipes[i][1] * slim, x = -0.4f + 0.5f * i, top = 0.92f + h * 0.85f * len + 0.02f * air * t.osc (7.0, i * 0.3);
@@ -848,6 +862,7 @@ namespace cnc::toys
                 if (! t.after)
                 {
                     c.lathe ({ rn (0.34f, 0), rn (0.30f, 0.18f) }, B.wood2, 24, { x, y, 0 });
+                    c.lathe ({ rn (0.35f, 0.05f), rn (0.35f, 0.11f) }, B.verd, 24, { x, y, 0 });
                     c.lathe ({ { 0.09f, 0.09f, 0.12f }, { 0.10f * waist, 0.10f * waist, hh * 0.40f }, { 0.13f * waist, 0.13f * waist, hh * 0.58f }, { 0.19f * waist, 0.19f * waist, hh * 0.72f },
                                { mix (0.19f, mx, 0.25f), mix (0.19f, my, 0.25f), hh * 0.84f }, { mx * 0.74f, my * 0.74f, hh * 0.93f }, { mx, my, hh } }, t.accent, 40, base, M, true, false);
                     c.lathe ({ { std::max (0.01f, mx - 0.05f), std::max (0.01f, my - 0.05f), hh - 0.004f }, { mx * 0.62f, my * 0.62f, hh - 0.09f }, { mx * 0.25f, my * 0.25f, hh - 0.12f } }, B.leather, 40, base, M, true, false);
@@ -892,7 +907,8 @@ namespace cnc::toys
                 for (int k = 0; k < 4; ++k)
                 {
                     const float x = pos[k][0], y = pos[k][1];
-                    c.lathe ({ rn (0.30f, 0), rn (0.10f, 0.12f), rn (0.09f, 0.55f), rn (0.34f, 0.78f), rn (0.34f, 0.86f) }, B.iron, 16, { x, y, 0 }, {}, false);
+                    c.lathe ({ rn (0.30f, 0), rn (0.10f, 0.12f), rn (0.09f, 0.55f), rn (0.16f, 0.66f) }, B.iron, 16, { x, y, 0 }, {}, false);
+                    c.lathe ({ rn (0.14f, 0.66f), rn (0.34f, 0.78f), rn (0.34f, 0.86f) }, B.brass, 16, { x, y, 0 }, {}, false);
                     const float level = clampf (t.d[k]);
                     const float h = (0.38f + 0.78f * level) * (1 + 0.55f * flare + 0.16f * t.lv);
                     const float quick = 0.6f + 1.6f * t.lv;
@@ -925,7 +941,8 @@ namespace cnc::toys
         {
             if (t.after) return;
             auto& c = t.c; const auto& B = t.B;
-            c.lathe ({ rn (0.62f, 0), rn (0.40f, 0.22f), rn (0.16f, 0.42f), rn (0.14f, 0.62f) }, B.dark, 8, { 0, 0, 0 }, {}, false);
+            c.lathe ({ rn (0.62f, 0), rn (0.40f, 0.22f) }, B.madder, 8, { 0, 0, 0 }, {}, false);
+            c.lathe ({ rn (0.40f, 0.22f), rn (0.16f, 0.42f), rn (0.14f, 0.62f) }, B.brass, 8, { 0, 0, 0 }, {}, false);
             const V3 o { 0, 0, 1.61f };
             const float whirl = t.hit < 1.3f ? kTau * (1 - (1 - t.hit / 1.3f) * (1 - t.hit / 1.3f) * (1 - t.hit / 1.3f)) : 0.0f;
             const float fm = clampf (0.55f * t.d[3] + 0.22f * t.lv * (0.5f + 0.5f * t.osc (0.8)));
@@ -970,6 +987,7 @@ namespace cnc::toys
             if (! t.after)
             {
                 c.box ({ 0, 0, 0.22f }, { 2.7f, 1.1f, 0.4f }, B.wood);
+                c.box ({ 0, -0.555f, 0.22f }, { 2.3f, 0.02f, 0.22f }, B.verd);
                 for (float x : { -1.12f, 1.12f }) c.box ({ x, 0, 0.68f }, { 0.16f, 0.5f, 0.58f }, B.brass);
                 c.lathe ({ rn (0.42f, 0), rn (0.42f, 2.0f) }, B.wax, 48, { -1.0f, 0, 0.9f }, RY (90 * kDeg));
                 for (float x : { start, end })
@@ -1013,7 +1031,7 @@ namespace cnc::toys
             // at rest a token of the chosen family stands at the front; Colour turns the table from there
             const float rest = -kTau * (8 * pick + 3 - 3.5f) / 32 + (t.d[0] - 0.5f) * kTau * 0.6f + 0.07f * t.osc (0.13);
             const float turn = rest + 0.03f * t.lv * t.osc (2.2) - spun * kTau / 4;
-            const Mat* fam[4] = { &t.accent, &B.bone, &B.brass, &B.steel };
+            const Mat* fam[4] = { &t.accent, &B.woad, &B.brass, &B.verd };
             constexpr int N = 32;
             // the token of the picked family nearest the front
             int chosen = -1; float best = 1.0e9f;
@@ -1095,8 +1113,8 @@ namespace cnc::toys
             if (! t.after)
             {
                 c.lathe ({ rn (0.86f, 0.02f), rn (0.80f, 0.25f), rn (0.74f, 1.05f), rn (0.58f, 1.45f), rn (0.30f, 1.70f), rn (0.001f, 1.76f) }, B.iron, 16, { 0, 0, 0 }, {}, false);
-                c.hoop ({ 0, 0, 0.26f }, {}, 0.81f, 0.05f, B.dark, 8);
-                c.hoop ({ 0, 0, 1.02f }, {}, 0.75f, 0.05f, B.dark, 8);
+                c.hoop ({ 0, 0, 0.26f }, {}, 0.81f, 0.05f, B.brass, 8);
+                c.hoop ({ 0, 0, 1.02f }, {}, 0.75f, 0.06f, B.madder, 8);
                 c.tube ({ { 0.3f, 0.35f, 1.5f }, { 0.45f, 0.45f, 2.0f } }, 0.13f, B.dark, 12);
                 c.box ({ 0, -0.78f, 0.62f }, { 0.82f, 0.12f, 0.66f }, B.dark);
                 c.lathe ({ rn (0.41f, 0), rn (0.41f, 0.12f) }, B.dark, 24, { 0, -0.72f, 0.95f }, RX (90 * kDeg));
@@ -1147,7 +1165,7 @@ namespace cnc::toys
                 const float z = 0.05f * std::max (0.0f, std::sin (ph * 2)) * (0.5f + t.lv) + (k == 1 ? 0.20f : 0.0f) + hop;
                 if (! t.after)
                 {
-                    const Mat& robe = k == 1 ? t.accent : B.leather;
+                    const Mat& robe = k == 1 ? t.accent : k == 0 ? B.madder : B.woad;
                     if (k == 1) c.lathe ({ rn (0.46f, 0), rn (0.40f, 0.22f) }, B.wood2, 24, { x, y, 0 });
                     c.lathe ({ rn (0.46f, 0.02f), rn (0.34f, 0.45f), rn (0.22f, 0.92f), rn (0.10f, 1.02f) }, robe, 10, { x, y, z }, {}, false);
                     c.ball ({ x, y, z + 1.20f }, 0.25f, 0.25f, 0.27f, B.bone);
@@ -1187,6 +1205,7 @@ namespace cnc::toys
             if (! t.after)
             {
                 c.lathe ({ rn (0.60f, 0.02f), rn (0.52f, 0.55f), rn (0.56f, 0.62f) }, B.wood, 14, { 0, 0, 0 }, {}, false);
+                c.hoop ({ 0, 0, 0.30f }, {}, 0.57f, 0.055f, B.madder, 8);
                 c.box ({ -0.05f, 0, 0.74f }, { 0.80f, 0.52f, 0.24f }, B.iron);
                 c.box ({ -0.05f, 0, 0.96f }, { 0.46f, 0.40f, 0.22f }, B.iron);
                 c.box ({ 0, 0, 1.19f }, { 1.20f, 0.56f, 0.26f }, B.steel);
@@ -1286,6 +1305,7 @@ namespace cnc::toys
                 if (! squint && ! blink) for (float s : { -1.0f, 1.0f }) c.ball ({ s * 0.19f, fy + 0.02f, ez }, 0.065f, 0.05f, 0.085f, B.dark);
                 c.ball ({ 0, -R * 0.85f * 0.98f, ez - 0.17f }, squint ? 0.12f : 0.08f, 0.03f, squint ? 0.025f : 0.05f, B.dark);
                 c.lathe ({ rn (0.80f, plate), rn (0.80f, plate + 0.16f) }, B.iron, 24, { 0, 0, 0 });
+                c.hoop ({ 0, 0, plate + 0.08f }, {}, 0.81f, 0.045f, B.brass, 8);
                 c.tube ({ { 0, 0, plate + 0.16f }, { 0, 0, 2.54f } }, 0.09f, B.steel, 14);
                 const float a = turn - 2.2f;
                 const V3 e { 0.62f * std::cos (a), 0.62f * std::sin (a), 2.54f }, f { -e.x, -e.y, e.z };
@@ -1336,7 +1356,7 @@ namespace cnc::toys
             if (! t.after)
             {
                 c.box ({ 0, 0.25f, 0.98f }, { 2.85f, 0.40f, 1.86f }, B.wood);
-                c.box ({ 0, 0.04f, 1.00f }, { 2.60f, 0.06f, 1.64f }, B.dark);
+                c.box ({ 0, 0.04f, 1.00f }, { 2.60f, 0.06f, 1.64f }, B.woad);
                 for (float x : { -0.70f, 0.70f })
                 {
                     const V3 o { x, -0.10f, 1.28f };

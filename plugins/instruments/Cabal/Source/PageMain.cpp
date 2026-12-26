@@ -17,7 +17,7 @@ namespace cnc::ui
         toys::Live v; v.time = now; v.level = level; v.hitAge = (float) juce::jmin (1.0e9, now - struck);
         for (int d = 0; d < 6; ++d) v.dial[d] = e < kEngines ? juce::jlimit (0.0f, 1.0f, normOf (control (layerP (l, d)), h.get (layerP (l, d)))) : 0.0f;
         v.option = e < kEngines ? h.geti (layerS (l, sOpt)) : 0;
-        buf.assign ((size_t) (w * hh), 0u); toys::draw (e, v, T().accent, buf.data(), w, hh); return take (w, hh);
+        buf.assign ((size_t) (w * hh), 0u); toys::draw (e, v, kEngineTint[e < kEngines ? e : 0], buf.data(), w, hh); return take (w, hh);
     }
     bool LiveToy::updateFx (Host& h, int f, int w, int hh)
     {
@@ -27,7 +27,7 @@ namespace cnc::ui
         if (img.isValid() && img.getWidth() == w && img.getHeight() == hh && level <= 0 && now - struck > 3 && ++skip < (on ? 4 : 30)) return false; skip = 0;
         toys::Live v; v.time = on ? now : 0.0; v.level = level; v.hitAge = (float) juce::jmin (1.0e9, now - struck);
         for (int d = 0; d < 6 && d < kFxDials[f]; ++d) v.dial[d] = juce::jlimit (0.0f, 1.0f, normOf (control (fxP (f, d)), h.get (fxP (f, d))));
-        v.option = h.geti (fxS (f, vA)); buf.assign ((size_t) (w * hh), 0u); toys::drawFx (f, v, T().accent, buf.data(), w, hh); return take (w, hh);
+        v.option = h.geti (fxS (f, vA)); buf.assign ((size_t) (w * hh), 0u); toys::drawFx (f, v, kFxTint[f], buf.data(), w, hh); return take (w, hh);
     }
     bool LiveToy::take (int w, int hh)      // the new picture into the image, only if it changed
     {
@@ -408,7 +408,7 @@ namespace cnc::ui
             {
                 const auto r = getLocalBounds().toFloat(); const bool on = h.on (fxOn (f)), live = on && ! h.st().fxBypass; face (g, r.reduced (1, 0.5f).withTrimmedBottom (1), Face::key, 8, col (T().key)); ring (g, r, 8);
                 g.setColour (col (T().inset, live ? 1.0f : 0.45f)); g.fillRoundedRectangle (toyBox(), 6); g.setOpacity (live ? 1.0f : 0.4f); toy.draw (g, toyBox()); g.setOpacity (1);
-                if (live) { g.setColour (col (T().accent)); g.fillEllipse (R (5, 5).withCentre ({ r.getWidth() - 8, 8 })); }
+                if (live) { g.setColour (tinted (kFxTint[f])); g.fillEllipse (R (6, 6).withCentre ({ r.getWidth() - 8, 8 })); g.drawRoundedRectangle (toyBox().expanded (0.5f), 6, 1.4f); }
                 text (g, kEffect[f], R (32, 2.5f, r.getWidth() - 40, 12), plex (11.5f, 2), col (T().text, on ? 1.0f : 0.75f)); text (g, words(), R (32, 14, r.getWidth() - 35, 11), plex (10), col (T().muted));
             }
             void mouseUp (const juce::MouseEvent& e) override
@@ -609,13 +609,13 @@ namespace cnc::ui
                     else button (R (398, 488 + e, 180, 21), "Change the engine", [this, H] { openEnginePicker (*H, *this, H->layer); });
                     button (R (586, 488 + e, 52, 21), "Roll", [this] { roll(); }, "New values for this layer's six source dials.");
                     button (R (644, 488 + e, 130, 21), "Every dial: Spirits >", [H] { H->goTo (0); }, "All of this layer's settings.");
-                    const std::uint32_t slot = T().slot[l];
+                    const Col own = en < kEngines ? tinted (kEngineTint[en]) : col (T().slot[l]);
                     for (int i = 0; i < 8; ++i)
                     {
                         const float cx = 436.0f + 99.0f * (float) (i % 4), cy = 540.0f + e + 89.0f * (float) (i / 4);
                         int c2; Str n; const DialInfo* di = nullptr;
                         if (i < 6) { c2 = layerP (l, i); di = &dialInfo (en, i, h.mode (l)); n = di->name; } else if (i == 6) { c2 = layerP (l, lLevel); n = "Level"; } else { c2 = layerS (l, sDelay); n = "Delay"; }
-                        auto& d = put<Dial> (R (cx - 46, cy - 30, 92, 74), c2, n, i < 6 ? col (slot) : col (T().value), di); d.rad = 21; d.setTitle (n);
+                        auto& d = put<Dial> (R (cx - 46, cy - 30, 92, 74), c2, n, i < 6 ? own : col (T().value), di); d.rad = 21; d.setTitle (n);
                         if (i == 7) { const bool sync = h.on (layerS (l, sAmpSync)); d.num = [sync] (float v) { return sync ? Str (v, 2) + " b" : v < 1 ? Str (juce::roundToInt (v * 1000)) + " ms" : Str (v, 2) + " s"; }; }
                         put<ModChip> (R (cx - 34, cy + 45, 68, 13), c2);
                     }
