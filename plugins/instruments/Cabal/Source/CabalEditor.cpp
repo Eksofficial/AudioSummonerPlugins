@@ -329,7 +329,7 @@ namespace cnc::ui
     {
         began = Host::nowMs(); auto seen = [&g] (int x, int y, int w, int hh) { return g.clipRegionIntersects ({ x, y, w, hh }); }; const int H = getHeight();
         g.fillAll (col (T().bg));
-        { g.setColour (col (T().accent, 0.85f)); const float W = (float) kW, HH = (float) H; for (int c = 0; c < 4; ++c) { const float x = c & 1 ? W - 3.7f : 2.3f, y = c & 2 ? HH - 3.7f : 2.3f; g.fillRect (R (c & 1 ? W - 18 : 2.3f, y, 15.7f, 1.4f)); g.fillRect (R (x, c & 2 ? HH - 18 : 3.7f, 1.4f, 14.3f)); } }      // the family's corner marks
+        { const Col glow = col (&T() == &kLight ? 0xe6d9ba : 0x2b1915); g.setGradientFill (juce::ColourGradient (glow, 0, 0, col (T().bg), 0, (float) H * 0.46f, false)); g.fillRect (0, 0, kW, (int) ((float) H * 0.46f) + 1); g.setColour (col (T().line)); g.fillRect (0, 49, kW, 1); }      // the family's warm head, and a rule under it
         if (seen (0, 0, 220, 52))
         {
             pentagram (g, { 28, 28 }, 17.5f, col (T().accent));

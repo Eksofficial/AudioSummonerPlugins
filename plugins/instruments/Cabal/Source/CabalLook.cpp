@@ -62,7 +62,7 @@ namespace cnc::ui
         static const juce::Typeface::Ptr f[3] = { juce::Typeface::createSystemTypefaceFor (IBMPlexSansCondensedRegular_ttf, (size_t) IBMPlexSansCondensedRegular_ttfSize),
                                                   juce::Typeface::createSystemTypefaceFor (IBMPlexSansCondensedMedium_ttf, (size_t) IBMPlexSansCondensedMedium_ttfSize),
                                                   juce::Typeface::createSystemTypefaceFor (IBMPlexSansCondensedSemiBold_ttf, (size_t) IBMPlexSansCondensedSemiBold_ttfSize) };
-        return juce::Font (juce::FontOptions (f[juce::jlimit (0, 2, w)]).withPointHeight (px));
+        return juce::Font (juce::FontOptions (f[juce::jlimit (0, 2, w)]).withPointHeight (juce::jmax (11.0f, px)));      // nothing smaller than 11
     }
     juce::Font mono (float px)
     {
@@ -130,17 +130,12 @@ namespace cnc::ui
             g.setColour (col (d ? T().line2 : T().panelLine)); g.drawRoundedRectangle (r.reduced (0.2f), cr, 1.1f); return;
         }
         // flat, as the mockups: one fill and one thin line; a large plate carries a mark in each corner
-        cr = juce::jmin (r.getHeight() * 0.5f, f == Face::plate ? juce::jmax (cr, 12.0f) : f == Face::tray ? juce::jmax (cr, 8.0f) : juce::jmax (cr, 11.0f));
+        cr = juce::jmin (r.getHeight() * 0.5f, f == Face::plate ? 3.0f : 2.0f);
         const Col fill = f == Face::tray || f == Face::down ? (d ? body.darker (0.12f) : body.darker (0.04f)) : body;
         g.setColour (fill); g.fillRoundedRectangle (r, cr); g.setColour (col (d ? T().line2 : T().panelLine, f == Face::plate ? (d ? 0.62f : 0.8f) : d ? 0.8f : 0.9f)); g.drawRoundedRectangle (r.reduced (0.5f), cr, 1.0f);
-        if (f == Face::plate && r.getWidth() > 120 && r.getHeight() > 60)
-        {
-            g.setColour (col (d ? T().gold : T().line2)); const R in = r.reduced (5.5f); const float a = 9.0f;
-            for (int c = 0; c < 4; ++c) { const float x = c & 1 ? in.getRight() : in.getX(), y = c & 2 ? in.getBottom() : in.getY(), sx = c & 1 ? -1.0f : 1.0f, sy = c & 2 ? -1.0f : 1.0f; g.fillRect (R (juce::jmin (x, x + a * sx), y - 0.6f, a, 1.3f)); g.fillRect (R (x - 0.6f, juce::jmin (y, y + a * sy), 1.3f, a)); }
-        }
     }
-    static float pill (R r) { return juce::jmin (r.getHeight() * 0.5f, 12.0f); }
-    Col keyFill (bool hot, bool down) { return col (day() ? (down ? 0xd3c5a0u : hot ? 0xddd0aeu : T().tabClosed) : (down ? 0x1c1e23u : hot ? 0x33363fu : 0x23252cu)); }
+    static float pill (R r) { return juce::jmin (r.getHeight() * 0.5f, kBtn); }
+    Col keyFill (bool hot, bool down) { return col (day() ? (down ? 0xd3c5a0u : hot ? 0xddd0aeu : T().tabClosed) : (down ? 0x150f11u : hot ? 0x2b1f22u : 0x1f171au)); }
     Col quietInk() { return day() ? col (T().muted) : col (T().muted).interpolatedWith (col (T().text), 0.25f); }      // a segment or tab that is not chosen
     void flatKey (G& g, R r, bool hot, bool down, float alpha)
     {
@@ -659,9 +654,9 @@ namespace cnc::ui
         void tick() override { const auto& t = p.tabs[(size_t) i]; const bool u = t.used && t.used(); if (u != was) { was = u; repaint(); } }
         void paint (G& g) override
         {
-            const auto& t = p.tabs[(size_t) i]; const bool o = p.cur == i; const auto r = getLocalBounds().toFloat(), z = r.reduced (1, 2); const Str& nm = t.brief.isNotEmpty() ? t.brief : t.name; const Col lit = tabCol (p, i); if (o) chosen (g, r.reduced (2, 0), lit); else if (hot) flatKey (g, r.reduced (1, 1), true);
+            const auto& t = p.tabs[(size_t) i]; const bool o = p.cur == i; const auto r = getLocalBounds().toFloat(), z = r.reduced (1, 2); const Str& nm = t.brief.isNotEmpty() ? t.brief : t.name; const Col lit = tabCol (p, i); if (o) { g.setColour (lit); g.fillRect (R (r.getCentreX() - 14, r.getBottom() - 3, 28, 2)); } else if (hot) { g.setColour (col (T().line2)); g.fillRect (R (r.getCentreX() - 14, r.getBottom() - 3, 28, 1)); }
             if (h.dragSrc > 0 && h.dragOver == this && ! o && h.dragFrom != this) { g.setColour (srcCol (h.dragSrc)); g.fillRect (R (z.getX() + 3, z.getBottom() - 2, (z.getWidth() - 6) * juce::jmin (1.0f, (float) h.dragHeld / 15), 2)); }
-            snug (nm, fell (13), r.getWidth() + 4); text (g, nm, r.translated (0, 0.5f), fell (13), o ? litInk (lit) : hot ? col (T().text) : quietInk(), Just::centred); if (was) { g.setColour (o ? litInk (lit) : t.source > 0 ? srcCol (t.source) : t.colour); g.fillEllipse (R (3.6f, 3.6f).withCentre ({ r.getRight() - 4.5f, r.getY() + 6 })); } if (key && hasKeyboardFocus (false)) ring (g, z, kBtn);
+            snug (nm, fell (13), r.getWidth() + 4); text (g, nm, r.translated (0, 0.5f), fell (13), o ? (day() ? col (T().text) : lit) : hot ? col (T().text) : quietInk(), Just::centred); if (was) { g.setColour (o ? (day() ? col (T().text) : lit) : t.source > 0 ? srcCol (t.source) : t.colour); g.fillEllipse (R (3.6f, 3.6f).withCentre ({ r.getRight() - 4.5f, r.getY() + 6 })); } if (key && hasKeyboardFocus (false)) ring (g, z, kBtn);
         }
         void mouseDown (const juce::MouseEvent&) override { h.dragSrc = 0; }
         void mouseDrag (const juce::MouseEvent& e) override { h.dragSource (*this, e, p.tabs[(size_t) i].source); }
@@ -697,8 +692,8 @@ namespace cnc::ui
             const Col k = ! frame.isTransparent() ? frame : marks && ! tabs.empty() ? tabs[(size_t) juce::jlimit (0, (int) tabs.size() - 1, cur)].colour : juce::Colours::transparentBlack;
             if (! k.isTransparent())
             {
-                const auto r = getLocalBounds().toFloat(); const R in = r.reduced (5.5f); if (! frame.isTransparent()) { g.setColour (k.withAlpha (0.8f)); g.drawRoundedRectangle (r.reduced (0.8f), 12, 1.3f); } g.setColour (k);
-                for (int c = 0; c < 4; ++c) { const float x = c & 1 ? in.getRight() : in.getX(), y = c & 2 ? in.getBottom() : in.getY(), sx = c & 1 ? -1.0f : 1.0f, sy = c & 2 ? -1.0f : 1.0f; g.fillRect (R (juce::jmin (x, x + 10 * sx), y - 0.6f, 10, 1.3f)); g.fillRect (R (x - 0.6f, juce::jmin (y, y + 10 * sy), 1.3f, 10)); }
+                const auto r = getLocalBounds().toFloat(); const R in = r.reduced (5.5f); if (! frame.isTransparent()) { g.setColour (k.withAlpha (0.8f)); g.drawRoundedRectangle (r.reduced (0.8f), 3, 1.3f); }
+                if (frame.isTransparent()) { g.setColour (k.withAlpha (0.9f)); g.fillRect (R (in.getX(), r.getY(), 28, 2)); }      // a marked panel: one short rule in its colour
             }
         }
         if (old.isNull()) return; const float f = juce::jlimit (0.0f, 1.0f, (float) (h.nowMs() - oldAt) / 90); if (f < 1) { g.setOpacity (1 - f); g.drawImage (old, getLocalBounds().withTrimmedTop ((int) foot() + 2).toFloat()); g.setOpacity (1); }
@@ -712,7 +707,7 @@ namespace cnc::ui
     void Panel::parentHierarchyChanged() { setOpaque (! bare && dynamic_cast<Page*> (getParentComponent()) != nullptr); }
     void Panel::paint (G& g)
     {
-        const auto r = getLocalBounds().toFloat(); auto all = [&] (G& q) { if (! bare) face (q, r, Face::plate, 8, col (T().panel)); if (tabs.size() > 1) flatKey (q, tray(), false); }; if (! isOpaque()) { all (g); return; }
+        const auto r = getLocalBounds().toFloat(); auto all = [&] (G& q) { if (! bare) face (q, r, Face::plate, 8, col (T().panel)); if (tabs.size() > 1) { q.setColour (col (T().panelLine, 0.9f)); q.fillRect (R (tray().getX(), tray().getBottom() - 1, tray().getWidth(), 1)); } }; if (! isOpaque()) { all (g); return; }
         const float z = pixels (g); const auto t = tray(); const auto at = (h.root != nullptr ? h.root->getLocalPoint (this, P2()) : P2()) * z; const P2 in (at.x - std::floor (at.x + 0.001f), at.y - std::floor (at.y + 0.001f)); const std::uint64_t k = stir (stir (stir (stir (stir (stir (stir (T().panel, z), t.getWidth()), t.getX()), r.getWidth()), r.getHeight()), in.x), in.y) + (tabs.size() > 1 ? 1 : 0);      // on a page: one picture of the panel and what is behind its corners, made when it changes
         if (ground.isNull() || k != groundKey) { groundKey = k; ground = juce::Image (juce::Image::RGB, juce::jmax (1, (int) std::ceil (r.getWidth() * z + in.x - 0.001f)), juce::jmax (1, (int) std::ceil (r.getHeight() * z + in.y - 0.001f)), false); G q (ground); q.addTransform (juce::AffineTransform::scale (z).translated (in.x, in.y)); q.fillAll (col (T().bg)); face (q, r, Face::plate, 8, col (T().panel), {}, 1); all (q); }
         g.setOpacity (1); g.drawImageTransformed (ground, juce::AffineTransform::translation (-in.x, -in.y).scaled (1 / z));      // set on whole pixels
