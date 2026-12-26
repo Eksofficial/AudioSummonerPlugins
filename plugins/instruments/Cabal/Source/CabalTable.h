@@ -24,6 +24,8 @@ namespace cnc
         CNC_LIST (repeat, "Loop","Once","Back and forth")
         CNC_LIST (start, "With host","With note","Free")
         CNC_LIST (lane, "Main","Send A","Send B")
+        CNC_LIST (chSync, "Free","4 bars","2 bars","1 bar","1/2","1/4","1/8","1/16")
+        CNC_LIST (grSync, "Free","1/4","1/8","1/16","1/32")
         CNC_LIST (pick, "Before amp","After amp","After filter")
         CNC_LIST (tieNotes, "Each its own","All together","Newest")
         CNC_LIST (stereo, "Both","Mid only")
@@ -95,9 +97,28 @@ namespace cnc
             c ("in_level", "Input Level", -60, 12, 0, "dB", 1, -8); c ("in_pan", "Input Pan", -100, 100, 0, "%"); c ("in_filter", "Input to filters", 0, 100, 0, "%"); b ("in_mute", "Input Mute", false); b ("in_solo", "Input Solo", false);
             b ("in_trig", "Input strikes notes", false); c ("in_thresh", "Trigger threshold", -60, 0, -24, "dB", 1); c ("in_hold", "Trigger hold", 5, 4000, 120, "ms", 0, 250); c ("in_mix", "Mix", 0, 100, 100, "%");
 #endif
+            fxMore();
             soft();
         }
 
+        void fxMore()      // the effects' later dials, in the order of kFxMore
+        {
+            auto d = [this] (const std::string& id, const std::string& nm, float lo, float hi, float def, const char* u, int dec = 0, float ce = 0) { c ("fx_" + id, nm, lo, hi, def, u, dec, ce); };
+            d ("drive_lowamt", "Drive lows", -24, 24, 0, "dB", 1); d ("drive_midamt", "Drive mids", -24, 24, 0, "dB", 1); d ("drive_highamt", "Drive highs", -24, 24, 0, "dB", 1); d ("drive_x1", "Drive low split", 60, 1000, 250, "Hz", 0, 250); d ("drive_x2", "Drive high split", 1000, 12000, 2500, "Hz", 0, 3000);
+            o ("fx_chorus_sync", "Chorus sync", names::chSync, 0);
+            static const char* const bandN[4] = { "low", "low mid", "high mid", "high" };
+            for (int k = 0; k < 4; ++k) d ("trans_a" + n (k + 1), std::string ("Transient ") + bandN[k] + " attack", -15, 15, 0, "dB", 1);
+            for (int k = 0; k < 4; ++k) d ("trans_s" + n (k + 1), std::string ("Transient ") + bandN[k] + " sustain", -15, 15, 0, "dB", 1);
+            for (int k = 1; k <= 8; ++k) d ("eq" + n (k) + "_range", "EQ " + n (k) + " dynamic range", -18, 18, 0, "dB", 1);
+            for (int k = 1; k <= 8; ++k) d ("eq" + n (k) + "_thresh", "EQ " + n (k) + " dynamic threshold", -60, 0, -24, "dB", 1);
+            b ("fx_comp_auto", "Comp auto makeup", false);
+            d ("tape_spin", "Tape spin back", 0, 100, 0, "%");
+            for (int k = 1; k <= 4; ++k) b ("fx_delay" + n (k) + "_rev", "Delay " + n (k) + " reverse", false);
+            for (int k = 1; k <= 4; ++k) d ("delay" + n (k) + "_tone", "Delay " + n (k) + " tone", -100, 100, 0, "%");
+            d ("grain_pitch", "Grain pitch", -24, 24, 0, "st", 1); d ("grain_fb", "Grain feedback", 0, 95, 0, "%"); o ("fx_grain_sync", "Grain sync", names::grSync, 0);
+            d ("after_noise", "Afterimage noise", 0, 100, 0, "%");
+            b ("fx_rev_freeze", "Reverb freeze", false); d ("rev_shimmer", "Reverb shimmer", 0, 100, 0, "%"); d ("rev_duck", "Reverb ducking", 0, 100, 0, "%");
+        }
         void fx()
         {
             auto on = [this] (const char* id, const char* nm) { b (std::string ("fx_") + id + "_on", std::string (nm) + " on", false); };

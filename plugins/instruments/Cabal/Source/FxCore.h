@@ -72,6 +72,7 @@ namespace cnc { namespace fx
         void clear() { s1 = s2 = 0; } void flush() { s1 = tiny (s1); s2 = tiny (s2); }
         double lp (const SvfC& c, double x) { const double v3 = x - s2, v1 = c.a1 * s1 + c.a2 * v3, v2 = s2 + c.a2 * s1 + c.a3 * v3; s1 = 2 * v1 - s1; s2 = 2 * v2 - s2; return v2; }
         double hp (const SvfC& c, double x) { const double v3 = x - s2, v1 = c.a1 * s1 + c.a2 * v3, v2 = s2 + c.a2 * s1 + c.a3 * v3; s1 = 2 * v1 - s1; s2 = 2 * v2 - s2; return x - c.k * v1 - v2; }
+        double bp (const SvfC& c, double x) { const double v3 = x - s2, v1 = c.a1 * s1 + c.a2 * v3, v2 = s2 + c.a2 * s1 + c.a3 * v3; s1 = 2 * v1 - s1; s2 = 2 * v2 - s2; return c.k * v1; }      // unity at the centre
     };
     inline double poleK (double hz, double sr) { return 1.0 - std::exp (-2.0 * kPi * hz / sr); }
     inline double timeK (double sec, double sr) { return 1.0 - std::exp (-1.0 / (std::max (sec, 1.0e-5) * sr)); }
@@ -108,6 +109,16 @@ namespace cnc { namespace fx
         }
         void flush() { for (auto& c : ch) c.flush(); }
     };
+    // the same split as three parts of their own: low (turned in phase like the other two), middle, high. They add up to the input with its phase turned.
+    inline void split3 (BandSplit::Ch& s, const SvfC& c1, const SvfC& c2, const float* in, float* lo, float* mid, float* hi, int n)
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            double l = s.lo[1].lp (c1, s.lo[0].lp (c1, in[i])); const double rest = s.up[1].hp (c1, s.up[0].hp (c1, in[i]));
+            hi[i] = (float) s.top[1].hp (c2, s.top[0].hp (c2, rest)); mid[i] = (float) s.mid[1].lp (c2, s.mid[0].lp (c2, rest));
+            const double v3 = l - s.turn.s2, v1 = c2.a1 * s.turn.s1 + c2.a2 * v3, v2 = s.turn.s2 + c2.a2 * s.turn.s1 + c2.a3 * v3; s.turn.s1 = 2 * v1 - s.turn.s1; s.turn.s2 = 2 * v2 - s.turn.s2; lo[i] = (float) (l - 2 * c2.k * v1);
+        }
+    }
 
     // ---- 2x up and down: two all-pass chains (polyphase half band, elliptic)
     struct Half
@@ -210,6 +221,7 @@ namespace cnc { namespace fx
         double sr = 48000, bpm = 120, ppq = 0; bool moving = false, send = false; const float* host = nullptr; const State* st = nullptr; const float* const* keyL = nullptr; const float* const* keyR = nullptr; int off = 0, at = 0; bool key = false, tapeKey = false; float k10 = 0.1f;   // k10: 10 ms glide per grid step; off: where in the key buffers this stretch starts; at: samples since the grid point
         float raw (int c) const { const auto& i = control (c); const float x = c < kNumParams ? host[c] : st->get (c); return std::isfinite (x) ? std::clamp (x, i.lo, i.hi) : i.def; }
         float p (int f, int d) const { return raw (fxP (f, d)); }
+        float m (int f, int d) const { return raw (fxM (f, d)); }      // a later dial
         int opt (int f, int k, int top) const { return std::clamp ((int) (raw (fxS (f, vA + k)) + 0.5f), 0, top); }
     };
     struct Unit { int l, r; };                                      // a speaker pair; r = -1: the centre alone

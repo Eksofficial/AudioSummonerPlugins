@@ -231,6 +231,7 @@ void CabalProcessor::applyModule (int engine, int fx, int index, int layer)
         modules::points (v.getProperty ("ampCurve", "").toString().toStdString(), amp); m.values = values.c_str(); m.curves = curves.c_str();
     }
     const Lock sl (guard); close(); open();
+    if (fx >= 0) for (int k = 0; k < kFxMore[fx]; ++k) { const int c = fxM (fx, k); step.touched.set ((size_t) c); step.dirty = true; restore (c, control (c).def); }      // a preset that does not name a later dial means its default
     modules::values (m, juce::jmax (0, layer), [this] (int c, float v)
     {
         v = text::cleanValue (c, v); if (c < kNumParams) { step.touched.set ((size_t) c); step.dirty = true; restore (c, v); } else st.set (c, v);
@@ -284,6 +285,7 @@ bool CabalProcessor::saveModule (const juce::String& name, int layer, int fx)
         const auto found = text::ids().find (id); if (found == text::ids().end()) continue; const int c = found->second; const float v = value (c);
         if (fx < 0 && c == layerS (layer, sEngine)) values->setProperty (juce::Identifier (juce::String (key)), juce::String (kEngineName[engine])); else values->setProperty (juce::Identifier (juce::String (key)), (double) v);
     }
+    if (fx >= 0) for (int k = 0; k < kFxMore[fx]; ++k) { const int c = fxM (fx, k); values->setProperty (juce::Identifier (juce::String (control (c).id)), (double) value (c)); }
     auto* o = new juce::DynamicObject(); o->setProperty ("name", clean); o->setProperty ("about", ""); o->setProperty ("values", juce::var (values));
     if (fx < 0 && engine == eFlame)
     {

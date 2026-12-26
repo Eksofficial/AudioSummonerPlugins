@@ -12,20 +12,27 @@ namespace cnc { namespace fx
         static constexpr int kTones = 96; double sr = 48000; int N = 4096, hop = 1024, half = 2048, since = 0, job = -1, wpos = 0, chs = 2; Fft fft; std::vector<float> win, ring[8], re, im, pow_, amp_[8]; bool held = false;
         struct T { bool on = false; float hz = 0, hzT = 0, a[8] = {}, d[8] = {}, to[8] = {}, top = 0, wander = 0, wT = 0, aged = 0; std::uint32_t ph = 0, inc = 0; } tone[kTones]; Rng rng; std::uint32_t seedV = 1;
         float fade = 3, smear = 0.4f, focus = -38, bend = 0, tilt = 0, loud = 0, inSpec[256] = {}; int count = 0;
+        // Noise: what is left beside the tones (breath, attacks), held as the level of 16 bands of noise that die away with them
+        static constexpr int kBands = 16; static constexpr float kBandQ = 3.5f; static float bandHz (float b) { return 150.0f * std::pow (80.0f, b / (float) kBands); }
+        float noise = 0, nTo[kBands][8] = {}, nA[kBands][8] = {}, nD[kBands][8] = {}; Glide nAmt; SvfC nC[kBands]; Svf nF[kBands][8]; Rng nRng; bool nLive = false; std::vector<char> taken;
+        void clearNoise() { for (int b = 0; b < kBands; ++b) for (int k = 0; k < 8; ++k) { nTo[b][k] = nA[b][k] = nD[b][k] = 0; nF[b][k].clear(); } nLive = false; }
         void prepare (double s, std::uint32_t seed) override
         {
             sr = s; reseed (seed); N = s > 120000 ? 16384 : s > 60000 ? 8192 : 4096; hop = N / 4; half = N / 2; fft.prepare (N); win.resize ((size_t) N); for (int i = 0; i < N; ++i) win[(size_t) i] = (float) ((0.5 - 0.5 * std::cos (2 * kPi * i / N)) * 4.0 / N);
             for (auto& r : ring) r.assign ((size_t) N * 2, 0.0f);
-            for (auto& a : amp_) a.assign ((size_t) half + 1, 0.0f); re.assign ((size_t) N, 0.0f); im = re; pow_.assign ((size_t) half + 1, 0.0f); cand.resize ((size_t) half); reset();
+            for (auto& a : amp_) a.assign ((size_t) half + 1, 0.0f); re.assign ((size_t) N, 0.0f); im = re; pow_.assign ((size_t) half + 1, 0.0f); cand.resize ((size_t) half); taken.assign ((size_t) half + 1, 0);
+            for (int b = 0; b < kBands; ++b) nC[b].set (sr, bandHz ((float) b + 0.5f), kBandQ);
+            reset();
         }
         void reseed (std::uint32_t seed) override { seedV = seed + 131; }
         struct Cand { int k; float p; }; std::vector<Cand> cand;
-        void reset() override { for (auto& t : tone) t = T(); rng.seed (seedV); since = 0; job = -1; wpos = 0; written = 0; loud = 0; held = false; count = 0; std::fill (inSpec, inSpec + 256, 0.0f); }
+        void reset() override { for (auto& t : tone) t = T(); rng.seed (seedV); since = 0; job = -1; wpos = 0; written = 0; loud = 0; held = false; count = 0; std::fill (inSpec, inSpec + 256, 0.0f); clearNoise(); nRng.seed (seedV + 7); nAmt = Glide(); noise = 0; }
         std::int64_t written = 0;
         bool adds() const override { return true; }
         int hold() const override { return 2 * N; }
-        void tick (const Ctx& c, bool) override
+        void tick (const Ctx& c, bool snap) override
         {
+            noise = c.m (xAfter, 0) * 0.01f; nAmt.aim (noise, c.k10, snap);
             at = 0; fade = c.p (xAfter, 0); smear = c.p (xAfter, 1) * 0.01f; focus = c.p (xAfter, 2); bend = c.p (xAfter, 3); tilt = c.p (xAfter, 4); held = c.opt (xAfter, 0, 1) == 1;
             if (job >= 0) work();
             if (since >= hop && job < 0) { since -= hop; job = 0; from = written; }
@@ -38,6 +45,12 @@ namespace cnc { namespace fx
                 t.aged += (1.0f - t.aged) * older; t.top = most; if (most < 6.0e-6f) { bool still = true; for (int k = 0; k < chs; ++k) still = still && t.a[k] < 6.0e-6f; if (still) { t.on = false; continue; } }
                 if (rng.uni() < dt * 3.0f) t.wT = rng.bip(); t.wander += (t.wT - t.wander) * dt * 2.5f; t.hz += (t.hzT - t.hz) * slide;
                 const double z = (smear * smear * 22.0f * t.wander + bend * t.aged) * 0.00057762265; t.inc = (std::uint32_t) std::min (2147483000.0, t.hz * (1.0 + z * (1.0 + z * (0.5 + z * 0.16666667))) / sr * 4294967296.0); ++count;
+            }
+            if (nLive)
+            {
+                bool any = false;
+                for (int b = 0; b < kBands; ++b) { const float l = lean (bandHz ((float) b + 0.5f)); for (int k = 0; k < chs; ++k) { nA[b][k] += nD[b][k] * kBlock; const float e = nTo[b][k] * l - nA[b][k], nx = nA[b][k] + e * (e > 0 ? up : dn); nD[b][k] = (nx - nA[b][k]) / kBlock; nTo[b][k] *= dec; any = any || nTo[b][k] > 6.0e-6f || nx > 6.0e-6f; } }
+                if (! any) clearNoise();
             }
         }
         float lean (float hz) const { return tilt == 0 ? 1.0f : dbToGain (std::clamp (tilt * std::log2 (hz / 700.0f) * 0.25f, -24.0f, 24.0f)); }
@@ -72,12 +85,35 @@ namespace cnc { namespace fx
                
                 T& t = tone[best]; bool louder = false; for (int q = 0; q < chs; ++q) { const float v = q == 3 ? 0 : std::sqrt (amp_[q][(size_t) k]) * pk; if (v >= t.to[q] * 0.98f) { if (v > 1.0e-6f) louder = true; t.to[q] = v; } } if (louder) { t.aged = 0; t.hzT = hz; }
             }
+            if (noise <= 0) return;
+            // what the tones do not explain: the power in each band away from the peaks, as the level of a band of noise with the same power
+            std::fill (taken.begin(), taken.end(), 0); for (int i = 0; i < keep; ++i) for (int k = std::max (0, cand[(size_t) i].k - 2); k <= std::min (half, cand[(size_t) i].k + 2); ++k) taken[(size_t) k] = 1;
+            for (int b = 0; b < kBands; ++b)
+            {
+                const int from_ = std::clamp ((int) (bandHz ((float) b) / bin), 1, half), to_ = std::clamp ((int) (bandHz ((float) b + 1) / bin), from_ + 1, half);
+                for (int q = 0; q < chs; ++q)
+                {
+                    if (q == 3) continue; float sum = 0; for (int k = from_; k < to_; ++k) if (! taken[(size_t) k]) sum += amp_[q][(size_t) k];
+                    const float v = std::sqrt (sum * (float) (sr * kBandQ / (kPi * bandHz ((float) b + 0.5f)))); if (v > 1.0e-6f) nLive = true; if (v >= nTo[b][q] * 0.98f) nTo[b][q] = v;
+                }
+            }
         }
         void run (const Ctx&, float* const* x, int nch, int n) override
         {
             if (nch != chs) { chs = nch; for (auto& t : tone) t = T(); }
             const int m = 2 * N - 1; for (int c = 0; c < nch; ++c) if (c != 3) { float* r = ring[c].data(); for (int i = 0; i < n; ++i) r[(wpos + i) & m] = x[c][i]; std::fill (x[c], x[c] + n, 0.0f); } wpos = (wpos + n) & m; written += n; since += n;
             if (n == kBlock) play (x, nch, std::integral_constant<int, kBlock>()); else play (x, nch, n);
+            if (nLive && (nAmt.v > 0 || nAmt.t > 0))
+            {
+                float white[kBlock];
+                for (int c = 0; c < nch; ++c)
+                {
+                    if (c == 3) continue;
+                    for (int i = 0; i < n; ++i) white[i] = nRng.bip();
+                    for (int b = 0; b < kBands; ++b) { if (nA[b][c] == 0 && nD[b][c] == 0) continue; float v = nAmt.v; for (int i = 0; i < n; ++i) { v += nAmt.d; x[c][i] += (float) nF[b][c].bp (nC[b], white[i]) * (nA[b][c] + nD[b][c] * (float) (at + i + 1)) * v; } }
+                }
+            }
+            nAmt.skip (n);
             at += n;
         }
         // a whole grid step at once has a fixed length, which every compiler turns into vector code
@@ -117,6 +153,7 @@ namespace cnc { namespace fx
         {
             const float size = c.p (xReverb, 0), dec = c.p (xReverb, 1), pre = c.p (xReverb, 2); const room::Kind& K = room::kind (kind);
             room::dials (v, kind, size, dec, pre, c.p (xReverb, 5), c.p (xReverb, 6));
+            v[vlt::pFreeze] = c.m (xReverb, 0) > 0.5f ? 1.0f : 0.0f; v[vlt::pShim] = c.m (xReverb, 1); v[vlt::pDuck] = c.m (xReverb, 2);      // Vault's own, all off at 0
             vault->setBandTimes (c.p (xReverb, 3), c.p (xReverb, 4)); vault->setParams (v);
             if (fresh) { vault->reset(); vault->setParams (v); }       // everything stands at its dial from the first sample
             // a long decay holds more: the input is turned down to match, as before

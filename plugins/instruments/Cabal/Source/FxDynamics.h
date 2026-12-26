@@ -29,7 +29,7 @@ namespace cnc { namespace fx
             for (int b = 0; b < 4; ++b)
             {
                 const float w = focus[range][b] * std::clamp (1.0f + tilt * ((float) b - 1.5f) / 1.5f, 0.0f, 2.0f);
-                v[anv::pAtk0 + b] = std::clamp (100.0f * atk * w, -100.0f, 100.0f); v[anv::pSus0 + b] = std::clamp (100.0f * sus * w, -100.0f, 100.0f);
+                v[anv::pAtk0 + b] = std::clamp (100.0f * atk * w + 100.0f * c.m (xTransient, b) / 15.0f, -100.0f, 100.0f); v[anv::pSus0 + b] = std::clamp (100.0f * sus * w + 100.0f * c.m (xTransient, 4 + b) / 15.0f, -100.0f, 100.0f);      // each band's own on top
                 v[anv::pDrv0 + b] = std::clamp (drive * w, 0.0f, 100.0f); v[anv::pType0 + b] = (float) type;
             }
             v[anv::pX1] = 180; v[anv::pX2] = 900; v[anv::pX3] = 3500; v[anv::pRange] = 15; v[anv::pLfe] = range <= 1 ? 1.0f : 0.0f;
@@ -71,13 +71,15 @@ namespace cnc { namespace fx
         int hold() const override { return (int) (0.05 * sr + 8.0 / std::max (kR, 1.0e-7)); }
         void tick (const Ctx& c, bool snap) override
         {
-            const float k = c.k10; thr.aim (c.p (xComp, 0), k, snap); ratio.aim (c.p (xComp, 1), k, snap); knee.aim (c.p (xComp, 2), k, snap); kA = timeK (c.p (xComp, 3) * 0.001, sr); kR = timeK (c.p (xComp, 4) * 0.001, sr); cK.set (sr, c.p (xComp, 5)); cutOn.aim (std::clamp ((c.p (xComp, 5) - 20.0f) / 4.0f, 0.0f, 1.0f), k, snap); make.aim (dbToGain (c.p (xComp, 6)), k, snap); key = c.opt (xComp, 0, kLayers);
+            const float k = c.k10; thr.aim (c.p (xComp, 0), k, snap); ratio.aim (c.p (xComp, 1), k, snap); knee.aim (c.p (xComp, 2), k, snap); kA = timeK (c.p (xComp, 3) * 0.001, sr); kR = timeK (c.p (xComp, 4) * 0.001, sr); cK.set (sr, c.p (xComp, 5)); cutOn.aim (std::clamp ((c.p (xComp, 5) - 20.0f) / 4.0f, 0.0f, 1.0f), k, snap);
+            const bool autoUp = c.m (xComp, 0) > 0.5f; auto lift = [&c, autoUp] (float t) { return autoUp ? 0.5f * compReduction (0.0f, t, c.p (xComp, 1), c.p (xComp, 2)) : 0.0f; };      // Auto makeup: half of what a full-scale sound loses
+            make.aim (dbToGain (c.p (xComp, 6) + (bands ? 0.0f : lift (c.p (xComp, 0)))), k, snap); key = c.opt (xComp, 0, kLayers);
             if (bands)
             {
                 c1.set (sr, c.p (xComp, 7)); c2.set (sr, c.p (xComp, 8)); mixG.aim (c.send ? 1.0f : c.p (xComp, 18) * 0.01f, k, snap);
                 for (int b = 0; b < 3; ++b)
                 {
-                    const float dr = c.p (xComp, 10 + 3 * b), g = dbToGain (dr); off[b].aim (c.p (xComp, 9 + 3 * b), k, snap); lev[b].aim (dbToGain (c.p (xComp, 11 + 3 * b)), k, snap);
+                    const float dr = c.p (xComp, 10 + 3 * b), g = dbToGain (dr); off[b].aim (c.p (xComp, 9 + 3 * b), k, snap); lev[b].aim (dbToGain (c.p (xComp, 11 + 3 * b) + lift (c.p (xComp, 0) + c.p (xComp, 9 + 3 * b))), k, snap);
                     drG[b].aim (g, k, snap); drN[b].aim (0.5f / softT (0.5f * g), k, snap); drA[b].aim (std::min (1.0f, dr / 6.0f), k, snap);
                 }
                 for (auto& s : ch) { for (auto* f : { s.lo, s.up, s.mid, s.top }) { f[0].flush(); f[1].flush(); } s.turn.flush(); for (auto& o : s.u) o.flush(); s.d.flush(); }

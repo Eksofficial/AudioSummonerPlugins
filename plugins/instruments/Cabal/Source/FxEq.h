@@ -68,10 +68,12 @@ namespace cnc { namespace fx
     {
         double sr = 48000; Glide out, solo; int soloBand = 0; Spectrum spec;
         struct Bank { EqShape c, d; int type = tBell, chan = 0; double z[8][4][2] = {}; bool moving = false; int at = 0; void clear() { std::memset (z, 0, sizeof z); } };
-        struct Band { Bank now, old; float f = 1000, g = 0, q = 1; int slope = 24, fade = 0, flat = 0; bool on = false; } band[8];
+        struct Band { Bank now, old; float f = 1000, g = 0, q = 1; int slope = 24, fade = 0, flat = 0; bool on = false;
+                      float env = 0, range = 0; SvfC cDet; Svf det; } band[8];      // range: how far the band moves when its own part of the sound is loud (0 = still)
+        float kUp = 0, kDn = 0;
         Bank sb;                                     // Hear band alone
-        void prepare (double s, std::uint32_t) override { sr = s; spec.prepare (s); reset(); }
-        void reset() override { for (auto& b : band) { b.now.clear(); b.old.clear(); b.fade = 0; b.flat = 0; b.on = false; } sb.clear(); soloBand = 0; solo = {}; out = {}; spec.reset(); }
+        void prepare (double s, std::uint32_t) override { sr = s; spec.prepare (s); kUp = (float) timeK (0.005, s); kDn = (float) timeK (0.12, s); reset(); }
+        void reset() override { for (auto& b : band) { b.now.clear(); b.old.clear(); b.fade = 0; b.flat = 0; b.on = false; b.env = 0; b.range = 0; b.det.clear(); } sb.clear(); soloBand = 0; solo = {}; out = {}; spec.reset(); }
         bool lfe() const override { return true; }
         int hold() const override { return (int) (0.3 * sr); }
         static constexpr int kSwap = 20;                                    // grid steps of a type change: about 13 ms at 48 kHz
@@ -82,8 +84,16 @@ namespace cnc { namespace fx
             {
                 Band& B = band[b]; const float f = c.p (xEq, b * 3), raw = c.p (xEq, b * 3 + 1), q = c.p (xEq, b * 3 + 2);
                 const int type = std::clamp ((int) (c.raw (sEqType + b) + 0.5f), 0, 5), chan = std::clamp ((int) (c.raw (sEqType + 8 + b) + 0.5f), 0, 2);
-                const bool cut = type == tLowCut || type == tHighCut, gains = type != tNotch && ! cut; const float g = gains ? std::clamp (raw * scale, -36.0f, 36.0f) : 0.0f; const int slope = cut ? eqSlope (raw) : 24;
+                const bool cut = type == tLowCut || type == tHighCut, gains = type != tNotch && ! cut; float g = gains ? std::clamp (raw * scale, -36.0f, 36.0f) : 0.0f; const int slope = cut ? eqSlope (raw) : 24;
                 const bool other = type != B.now.type || chan != B.now.chan || slope != B.slope;
+                // a moving band: Range comes in over the 12 dB above the threshold, going by what its own filter hears
+                B.range = gains ? c.m (xEq, b) * scale : 0.0f;
+                if (B.range != 0)
+                {
+                    B.cDet.set (sr, f, type == tBell ? std::max (0.7f, q) : 0.70710678f); B.det.flush(); B.env = tiny (B.env);
+                    const float over = std::clamp ((gainToDb (B.env) - c.m (xEq, 8 + b)) / 12.0f, 0.0f, 1.0f); g = std::round (std::clamp (g + B.range * over, -36.0f, 36.0f) * 4.0f) * 0.25f;
+                }
+                else B.env = 0;
                 if (snap || ! B.on) { B.on = true; B.now.type = type; B.now.chan = chan; B.slope = slope; B.f = f; B.g = g; B.q = q; B.fade = 0; B.now.clear(); B.now.c = eqDesign (type, f, g, q, slope, sr); B.now.moving = false; B.flat = gains && g == 0 ? 1000000 : 0; }
                 else if (other && B.fade == 0) { B.old = B.now; if (B.old.moving) { B.old.c = B.old.d; B.old.moving = false; } B.now.type = type; B.now.chan = chan; B.slope = slope; B.f = f; B.g = g; B.q = q; B.now.clear(); B.now.c = eqDesign (type, f, g, q, slope, sr); B.now.moving = false; B.fade = kSwap; }
                 else
@@ -96,7 +106,7 @@ namespace cnc { namespace fx
                         go (B.f, f, true); go (B.g, g, false); go (B.q, q, true); B.now.d = eqDesign (B.now.type, B.f, B.g, B.q, B.slope, sr); B.now.moving = true;
                     }
                 }
-                const bool isFlat = gains && g == 0 && B.g == 0 && ! B.now.moving && B.fade == 0; B.flat = isFlat ? std::min (B.flat + 1, 1000000) : 0;
+                const bool isFlat = gains && g == 0 && B.range == 0 && B.g == 0 && ! B.now.moving && B.fade == 0; B.flat = isFlat ? std::min (B.flat + 1, 1000000) : 0;
                 if (B.flat * kBlock > 0.2 * sr) B.now.clear(); else for (auto& a : B.now.z) for (auto& s : a) for (auto& v : s) v = tiny (v);
             }
             const int want = c.opt (xEq, 1, 8); if (want && want != soloBand && solo.v < 0.001f) { soloBand = want; sb.clear(); }
@@ -139,6 +149,16 @@ namespace cnc { namespace fx
         {
             float before[kBlock]; for (int i = 0; i < n; ++i) before[i] = 0.5f * (x[0][i] + x[1][i]);
             float dry[8][kBlock]; if (soloBand) for (int k = 0; k < nch; ++k) std::copy (x[k], x[k] + n, dry[k]);
+            for (auto& B : band)      // the moving bands listen to the sound as it came in
+            {
+                if (B.range == 0) continue;
+                const int t = B.now.type; const float sign = B.now.chan == 2 ? -1.0f : 1.0f;
+                for (int i = 0; i < n; ++i)
+                {
+                    const float in = 0.5f * (x[0][i] + sign * x[1][i]); const float a = std::abs ((float) (t == tBell ? B.det.bp (B.cDet, in) : t == tLowShelf ? B.det.lp (B.cDet, in) : B.det.hp (B.cDet, in)));
+                    B.env += (a - B.env) * (a > B.env ? kUp : kDn);
+                }
+            }
             for (auto& B : band)
             {
                 if (B.flat * kBlock > 0.2 * sr) continue;

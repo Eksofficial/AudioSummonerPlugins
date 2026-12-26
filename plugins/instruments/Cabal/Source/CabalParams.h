@@ -93,6 +93,13 @@ namespace cnc
     enum Fx { xDrive, xChorus, xTransient, xEq, xComp, xTape, xDelay, xGrain, xAfter, xReverb, kFx };
     constexpr int kFxDials[kFx] = { 6, 8, 6, 27, 19, 6, 19, 6, 6, 8 };   // the last dial of each is Mix
     constexpr int fxFirst (int f) { int s = 0; for (int i = 0; i < f; ++i) s += kFxDials[i] + 1; return s; }   // each effect: On, then its dials
+    // The effects' later dials, kept after every older control so that those keep their places. Every default leaves the older sound as it was.
+    //   Drive: low, mid, high drive, low split, high split    Chorus: sync    Transient: attack 1-4, sustain 1-4    EQ: range 1-8, threshold 1-8
+    //   Compressor: auto makeup    Tape stop: spin back    Delay: reverse 1-4, tone 1-4    Grain: pitch, feedback, sync    Afterimage: noise
+    //   Reverb: freeze, shimmer, ducking
+    constexpr int kFxMore[kFx] = { 5, 1, 8, 16, 1, 1, 8, 3, 1, 3 };
+    constexpr int fxMoreFirst (int f) { int s = 0; for (int i = 0; i < f; ++i) s += kFxMore[i]; return s; }
+    constexpr int kFxMoreAll = fxMoreFirst (kFx);
     enum EnvP { nDelay, nA, nHold, nD, nS, nR, nCurve, nVel, kEnvP };
     enum LfoP { oRate, oDepth, kLfoP };
     enum TieP { yOn, yAmount, yTone, yThresh, kTieP };
@@ -113,16 +120,18 @@ namespace cnc
     constexpr int pSpread = pRows + kRows;         // the two filters' stereo spread (the Wide morph type)
     constexpr int pInput = pSpread + 2;          // the effect's own, after everything the two share: the instrument skips them by their ids
     enum { pInLevel = pInput, pInPan, pInFilter, pInMute, pInSolo, pInTrig, pInThresh, pInHold, pInMix, kInputEnd };
-    constexpr int kNumParams = kInputEnd;
+    constexpr int pFxMore = kInputEnd;
 #else
     constexpr int pSpread = pRows + kRows;         // the two filters' stereo spread (the Wide morph type)
-    constexpr int kNumParams = pSpread + 2;
+    constexpr int pFxMore = pSpread + 2;
 #endif
+    constexpr int kNumParams = pFxMore + kFxMoreAll;
 
     constexpr int layerP (int l, int p) { return pLayers + l * kLayerP + p; }
     constexpr int filterP (int f, int p) { return pFilters + f * kFilterP + p; }
     constexpr int fxOn (int f) { return pFx + fxFirst (f); }
     constexpr int fxP (int f, int d) { return pFx + fxFirst (f) + 1 + d; }
+    constexpr int fxM (int f, int d) { return pFxMore + fxMoreFirst (f) + d; }
     constexpr int eqBand (int b, int k) { return fxP (xEq, b * 3 + k); }        // k: freq, gain (slope on the cut bands), Q; then Scale, Output, Mix
     constexpr int delayLine (int n, int k) { return fxP (xDelay, n * 3 + k); }  // k: time, level, pan; then Feedback, Low cut, High cut, Ducking, Waver, Width, Mix
     constexpr int envP (int e, int p) { return pEnvs + (e - 1) * kEnvP + p; }   // e 1..3 = ENV 2..4 (ENV 1 is the layer's own amp envelope)

@@ -36,14 +36,16 @@ namespace cnc { namespace fx
     struct Drive : Module
     {
         double sr = 48000; OsDesign od; int type = 0, stages = 2; bool match = true;
-        struct Ch { Over os; Svf low, tone; double dc = 0; } ch[8];
+        struct Ch { Over os; Svf low, tone; double dc = 0; BandSplit::Ch dryX, wetX; } ch[8];
+        bool banded = false; Glide bandG[3]; float bandDb[3] = {}; SvfC cX1, cX2;      // drive of its own for lows, mids and highs; off while all three are 0
+        static bool wantsBands (const Ctx& c) { return c.m (xDrive, 0) != 0 || c.m (xDrive, 1) != 0 || c.m (xDrive, 2) != 0; }
         Glide gDb, bias, low, tone, mix, comp, out, lowOn, toneOn, rest;   // rest: what the curve makes of silence, taken off, so Bias never thumps
         SvfC cLow, cTone; float aDb = -1, aBias = -9, cT = 1; float wa[256] = {}, wb[256] = {}; int ww = 0; float pk = 0;
         double inE = 0, outE = 0; float trim = 1;      // what goes into the curve and what comes out of it, over the last 0.2 s; the correction
         void prepare (double s, std::uint32_t) override { sr = s; reset(); }
-        void reset() override { for (auto& c : ch) { c.os.clear(); c.low.clear(); c.tone.clear(); c.dc = 0; } aDb = -1; pk = 0; inE = outE = 0; trim = 1; std::fill (wa, wa + 256, 0.0f); std::fill (wb, wb + 256, 0.0f); }
-        int hard (const Ctx& c) const override { return c.opt (xDrive, 0, kDriveTypes - 1) * 8 + c.opt (xDrive, 1, 2) * 2 + c.opt (xDrive, 2, 1); }
-        void apply (const Ctx& c) override { type = c.opt (xDrive, 0, kDriveTypes - 1); static const int st[3] = { 2, 3, 0 }; stages = st[c.opt (xDrive, 1, 2)]; match = c.opt (xDrive, 2, 1) == 0; reset(); }
+        void reset() override { for (auto& c : ch) { c.os.clear(); c.low.clear(); c.tone.clear(); c.dc = 0; c.dryX = {}; c.wetX = {}; } aDb = -1; pk = 0; inE = outE = 0; trim = 1; std::fill (wa, wa + 256, 0.0f); std::fill (wb, wb + 256, 0.0f); }
+        int hard (const Ctx& c) const override { return (wantsBands (c) ? 128 : 0) + c.opt (xDrive, 0, kDriveTypes - 1) * 8 + c.opt (xDrive, 1, 2) * 2 + c.opt (xDrive, 2, 1); }
+        void apply (const Ctx& c) override { type = c.opt (xDrive, 0, kDriveTypes - 1); static const int st[3] = { 2, 3, 0 }; stages = st[c.opt (xDrive, 1, 2)]; match = c.opt (xDrive, 2, 1) == 0; banded = wantsBands (c); reset(); }
         bool ownMix() const override { return true; }
         int hold() const override { return (int) (0.08 * sr); }
         void tick (const Ctx& c, bool snap) override
@@ -51,9 +53,10 @@ namespace cnc { namespace fx
             const float k = c.k10; gDb.aim (dbToGain (c.p (xDrive, 0)), k, snap); bias.aim (c.p (xDrive, 1) * 0.01f, k, snap); low.aim (c.p (xDrive, 2), k, snap); tone.aim (c.p (xDrive, 3), k, snap); out.aim (dbToGain (c.p (xDrive, 4)), k, snap); mix.aim (c.send ? 1.0f : c.p (xDrive, 5) * 0.01f, k, snap);
             lowOn.aim (std::clamp ((c.p (xDrive, 2) - 20.0f) / 4.0f, 0.0f, 1.0f), k, snap); toneOn.aim (std::clamp ((20000.0f - c.p (xDrive, 3)) / 1000.0f, 0.0f, 1.0f), k, snap);
             const double osr = sr * (1 << stages); cLow.set (osr, low.t); cTone.set (osr, tone.t);
+            if (banded) { cX1.set (osr, c.m (xDrive, 3)); cX2.set (osr, c.m (xDrive, 4)); for (int b = 0; b < 3; ++b) { bandDb[b] = c.m (xDrive, b); bandG[b].aim (dbToGain (bandDb[b]), k, snap); } }
             const float d = c.p (xDrive, 0), b = c.p (xDrive, 1) * 0.01f; if (d != aDb || b != aBias) { aDb = d; aBias = b; cT = match ? driveMatch (type, d, b) : 1.0f; } comp.aim (cT * trim, k, snap);
             { const float o = 0; float z; bendBlock (type, &z, &o, 1, 1, 0, bias.t, 0, 2); rest.aim (z, 1, snap); }
-            for (auto& x : ch) { x.os.flush(); x.low.flush(); x.tone.flush(); x.dc = tiny (x.dc); } pk *= 0.985f;
+            for (auto& x : ch) { x.os.flush(); x.low.flush(); x.tone.flush(); x.dc = tiny (x.dc); x.dryX.flush(); x.wetX.flush(); } pk *= 0.985f;
         }
         void run (const Ctx&, float* const* x, int nch, int n) override
         {
@@ -65,9 +68,20 @@ namespace cnc { namespace fx
                 Ch& s = ch[c]; float u[kBlock * 8], lo[kBlock * 8], y[kBlock * 8], t[kBlock * 8];
                 if (c == 0) for (int i = 0; i < n; ++i) { wa[(ww + i) & 255] = x[0][i]; pk = std::max (pk, std::abs (x[0][i])); }
                 s.os.up (od, stages, x[c], u, n);
+                if (banded) { float a[kBlock * 8], b[kBlock * 8], d[kBlock * 8]; split3 (s.dryX, cX1, cX2, u, a, b, d, m); for (int i = 0; i < m; ++i) u[i] = a[i] + b[i] + d[i]; }      // the dry side turns in phase with the three bands
                 if (lowOn.v > 0 || lowOn.t > 0) for (int i = 0; i < m; ++i) { lo[i] = (float) s.low.lp (cLow, u[i]) * (lowOn.v + lowOn.d * r * (float) (i + 1)); y[i] = u[i] - lo[i]; } else { std::fill (lo, lo + m, 0.0f); std::copy (u, u + m, y); }
-                bendBlock (type, t, y, m, gDb.v + gDb.d * r, gDb.d * r, bias.v + bias.d * r, bias.d * r, q);
-                double dc = s.dc; { float z = rest.v; const float zd = rest.d * r; for (int i = 0; i < m; ++i) { z += zd; t[i] -= z; } } float cv = comp.v; const float cd = comp.d * r; for (int i = 0; i < m; ++i) { dc += (t[i] - dc) * kd; cv += cd; const float w = (float) (t[i] - dc); ei += (double) y[i] * y[i]; eo += (double) w * w; t[i] = w * cv + lo[i]; } s.dc = dc;
+                const float shapes = banded ? 3.0f : 1.0f;
+                if (! banded) bendBlock (type, t, y, m, gDb.v + gDb.d * r, gDb.d * r, bias.v + bias.d * r, bias.d * r, q);
+                else
+                {
+                    float band[3][kBlock * 8], one[kBlock * 8]; split3 (s.wetX, cX1, cX2, y, band[0], band[1], band[2], m); std::fill (t, t + m, 0.0f);
+                    for (int b = 0; b < 3; ++b)
+                    {
+                        const float g0 = gDb.v * bandG[b].v, g1 = (gDb.v + gDb.d * (float) n) * (bandG[b].v + bandG[b].d * (float) n), dg = (g1 - g0) / (float) m;
+                        bendBlock (type, one, band[b], m, g0 + dg, dg, bias.v + bias.d * r, bias.d * r, crushSteps (aDb + bandDb[b])); for (int i = 0; i < m; ++i) t[i] += one[i];
+                    }
+                }
+                double dc = s.dc; { float z = rest.v; const float zd = rest.d * r; for (int i = 0; i < m; ++i) { z += zd; t[i] -= z * shapes; } } float cv = comp.v; const float cd = comp.d * r; for (int i = 0; i < m; ++i) { dc += (t[i] - dc) * kd; cv += cd; const float w = (float) (t[i] - dc); ei += (double) y[i] * y[i]; eo += (double) w * w; t[i] = w * cv + lo[i]; } s.dc = dc;
                 if (toneOn.v > 0 || toneOn.t > 0) for (int i = 0; i < m; ++i) t[i] += ((float) s.tone.lp (cTone, t[i]) - t[i]) * (toneOn.v + toneOn.d * r * (float) (i + 1));
                 float mv = mix.v, ov = out.v; const float md = mix.d * r, odv = out.d * r; for (int i = 0; i < m; ++i) { mv += md; ov += odv; t[i] = u[i] + (t[i] * ov - u[i]) * mv; }
                 s.os.down (od, stages, t, x[c], n);
@@ -80,7 +94,7 @@ namespace cnc { namespace fx
                 trim = fresh ? want : want == 1 && std::abs (trim - 1) < 0.002f ? 1.0f : trim + (want - trim) * (float) (1 - std::exp (-(double) n / (0.05 * sr)));
             }
             else { const double keep = std::exp (-(double) n / (0.2 * sr)); inE *= keep; outE *= keep; if (inE < 1.0e-20) inE = outE = 0; }
-            ww = (ww + n) & 255; for (Glide* g : { &gDb, &bias, &low, &tone, &mix, &comp, &out, &lowOn, &toneOn, &rest }) g->skip (n);
+            ww = (ww + n) & 255; for (auto& g : bandG) g.skip (n); for (Glide* g : { &gDb, &bias, &low, &tone, &mix, &comp, &out, &lowOn, &toneOn, &rest }) g->skip (n);
         }
         void view (float* a, float* b, float& pos) const override { for (int i = 0; i < 256; ++i) { a[i] = wa[(ww + i) & 255]; b[i] = wb[(ww + i) & 255]; } pos = std::min (1.0f, pk); }
     };
