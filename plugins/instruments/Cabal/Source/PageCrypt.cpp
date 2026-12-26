@@ -131,6 +131,14 @@ namespace cnc::ui
             case xComp:
             {
                 juce::StringArray ks { "Key: itself" }; for (int l = 0; l < 8; ++l) ks.add ("Key: " + Str (l + 1) + " " + h.layerName (l)); menu (ks);
+                const bool three = h.geti (fxS (xComp, vB)) != 0;
+                if (three) for (int b = 0; b < 3; ++b)
+                {
+                    const float y = 94 + 78.0f * (float) b; p.note (R (14, y + 26, 110, 20), b == 0 ? "Low" : b == 1 ? "Mid" : "High", col (T().text), 15, Just::centredLeft, 2);
+                    for (int d = 0; d < 3; ++d) p.dial (fxP (f, 9 + 3 * b + d), 200 + 150.0f * (float) d, y + 34, 22, d == 0 ? "Threshold" : d == 1 ? "Drive" : "Level", k);
+                }
+                else
+                {
                 lightBox (p.display (left, {}), key, [&h] (G& g, R r) { const auto q = r.reduced (14, 26); g.setColour (col (kDark.faint, 0.7f)); g.drawLine (q.getX(), q.getBottom(), q.getRight(), q.getY(), 0.8f); const float x = q.getX() + q.getWidth() * (h.get (fxP (xComp, 0)) + 60) / 60; g.fillRect (R (x, q.getY(), 0.8f, q.getHeight())); corner (g, r, "out, dB", Just::topLeft); corner (g, r, "in, dB", Just::bottomRight); }, [&h, snd] (Light& L, R r)
                 {
                     const float th = h.get (fxP (xComp, 0)), ra = h.get (fxP (xComp, 1)), kn = h.get (fxP (xComp, 2)), mk = h.get (fxP (xComp, 6)), in = snd() ? juce::jlimit (0.0f, 1.0f, h.v.fxB[xComp][255]) : -1.0f; const auto q = r.reduced (14, 26);
@@ -138,7 +146,12 @@ namespace cnc::ui
                 });
                 lightBox (p.display (R (228, 62, 371, 282), {}), key, {}, [snd, &A, &B, f] (Light& L, R r) { if (! snd()) return; const auto q = r.withTrimmedTop (22); past (L, B.data(), q, cool(), 0.26f, 0.05f, 1.2f); float y[256]; P2 c[256]; for (int i = 0; i < 256; ++i) y[i] = 1 - A[(size_t) i]; glow (L, c, trace (c, y, 256, q, 0, 1), lightOf (f), q.getY(), 0.45f, 0.12f, 1.7f); }, [] (G& g, R r) { corner (g, r, "level in blue; from the top, what it takes away"); });
                 lightBox (p.display (R (604, 62, 17, 282), {}), key, {}, [snd, &h, f] (Light& L, R r) { const float v = snd() ? juce::jlimit (0.0f, 1.0f, h.v.fxPos[xComp]) : 0, y = r.getY() + 4 + (r.getHeight() - 8) * v; if (v < 0.002f) return; L.streak (r.getCentreX(), r.getY() + 4, y, lightOf (f).main, 0.18f, 0.60f, 7); L.streak (r.getCentreX(), y - 1.5f, y, lightOf (f).hot, 0.9f, 0.9f, 7); }, {}, 0.4f, 0.4f).grid = false;
-                row ({ { fxP (f, 0), "Threshold" }, { fxP (f, 1), "Ratio" }, { fxP (f, 3), "Attack" }, { fxP (f, 4), "Release" }, { fxP (f, 6), "Makeup" }, { fxP (f, 7), "Mix" } }, 387, 25); p.quiet (R (8, 454, 613, 34), { { fxP (f, 2), "Knee" }, { fxP (f, 5), "Key low cut" } }, k); break;
+                }
+                row ({ { fxP (f, 0), "Threshold" }, { fxP (f, 1), "Ratio" }, { fxP (f, 3), "Attack" }, { fxP (f, 4), "Release" }, { fxP (f, 6), "Makeup" }, { fxP (f, 18), "Mix" } }, 387, 25);
+                auto& bs = p.seg (R (10, 455, 170, 21), { "1 band", "3 bands" }, [&h, f] { return h.geti (fxS (f, vB)); }, [&h, f] (int v) { h.change (fxS (f, vB), (float) v); h.remake(); }); bs.tip = "Three bands: low, mid and high are each compressed and driven by themselves."; juce::ignoreUnused (bs);
+                if (three) p.quiet (R (188, 454, 433, 34), { { fxP (f, 2), "Knee" }, { fxP (f, 5), "Key low cut" }, { fxP (f, 7), "Low split" }, { fxP (f, 8), "High split" } }, k);
+                else p.quiet (R (188, 454, 433, 34), { { fxP (f, 2), "Knee" }, { fxP (f, 5), "Key low cut" } }, k);
+                break;
             }
             case xTape:
             {
@@ -190,8 +203,8 @@ namespace cnc::ui
                 row ({ { fxP (f, 0), "Size" }, { fxP (f, 1), "Decay" }, { fxP (f, 2), "Pre-delay" }, { fxP (f, 5), "Early" }, { fxP (f, 6), "Motion" }, { fxP (f, 7), "Mix" } }, 387, 25); p.quiet (R (8, 454, 613, 34), { { fxP (f, 3), "Low decay" }, { fxP (f, 4), "High decay" } }, k); break;
         }
         {   // the effect as a toy to drag, where its graphs stand
-            auto& t = p.button (R (246, 35, 46, 21), "Toy", [&h] { h.p.desk.fxToy ^= 1; h.remake(); }); t.on = [&h] { return h.p.desk.fxToy != 0; }; t.tip = "Off: the effect's graphs.";
-            if (h.p.desk.fxToy) { R all; for (auto& c : p.kids) if (dynamic_cast<Display*> (c.get()) != nullptr) { const auto q = c->getBounds().toFloat(); all = all.isEmpty() ? q : all.getUnion (q); c->setVisible (false); } if (! all.isEmpty()) p.add<BigToy> (all, -1, f); }
+            if (! (f == xComp && h.geti (fxS (xComp, vB)) != 0)) { auto& t = p.button (R (246, 35, 46, 21), "Toy", [&h] { h.p.desk.fxToy ^= 1; h.remake(); }); t.on = [&h] { return h.p.desk.fxToy != 0; }; t.tip = "Off: the effect's graphs."; }
+            if (h.p.desk.fxToy && ! (f == xComp && h.geti (fxS (xComp, vB)) != 0)) { R all; for (auto& c : p.kids) if (dynamic_cast<Display*> (c.get()) != nullptr) { const auto q = c->getBounds().toFloat(); all = all.isEmpty() ? q : all.getUnion (q); c->setVisible (false); } if (! all.isEmpty()) p.add<BigToy> (all, -1, f); }
         }
         if (f != xEq) for (int side = 0; side < 2; ++side)      // over the toy or the graphs, so added after them
         {

@@ -694,7 +694,7 @@ namespace cnc::ui
         struct Main : Page
         {
             Screen* screen = nullptr; std::array<LayerTile*, kLayers> tile {}; std::vector<std::unique_ptr<Ctl>> dyn, focus, pop; std::vector<std::unique_ptr<Ctl>>* into = &dyn; int builtH = 0, shownLayer = -1, shownEngine = -1, shownFx = -1, shownWay = -1, shownDrawer = -1;
-            int way() const { return (h.on (layerS (h.layer, sToF1)) ? 1 : 0) + (h.on (layerS (h.layer, sToF2)) ? 2 : 0) + 4 * h.p.desk.view; }      // focus: the chosen layer's panel, built anew by itself; pop: what a card opened
+            int way() const { return (h.on (layerS (h.layer, sToF1)) ? 1 : 0) + (h.on (layerS (h.layer, sToF2)) ? 2 : 0) + 4 * h.p.desk.view + 64 * (h.geti (fxS (xComp, vB)) != 0 ? 1 : 0); }      // focus: the chosen layer's panel, built anew by itself; pop: what a card opened
             explicit Main (Host& x) : Page (x) { back = [this] (G& g) { cards (g); }; }
             float extra() const { return (float) (getHeight() - 820); }
             template <class C, class... A> C& put (R r, A&&... a) { auto u = std::make_unique<C> (h, std::forward<A> (a)...); auto& c = *u; c.setBounds (r.toNearestInt()); addAndMakeVisible (c); into->push_back (std::move (u)); return c; }
@@ -803,7 +803,8 @@ namespace cnc::ui
                 const int f = h.focusFx >= 0 ? h.focusFx : xReverb; h.focusFx = f; const Col own = tinted (kFxTint[f]);
                 auto& toy = put<BigToy> (R (x + 12, y + 114, 224, 146), 0, f); toy.corner = true;
                 toggle (R (x + 244, y + 115, 44, 21), "On", [H, f] { H->change (fxOn (f), H->on (fxOn (f)) ? 0.0f : 1.0f); H->remake(); }, [H, f] { return H->on (fxOn (f)); }, "This effect in or out of the chain.");
-                const R tat (x + 294, y + 115, 150, 21);
+                const bool three = f == xComp && h.geti (fxS (xComp, vB)) != 0; const R tat (x + 294, y + 115, 150.0f, 21);
+                if (f == xComp) toggle (R (x + 450, y + 115, 58, 21), "3 bands", [H, three] { H->change (fxS (xComp, vB), three ? 0.0f : 1.0f); H->remake(); }, [three] { return three; }, "Low, mid and high each compressed and driven by themselves.");
                 auto choose = [this, H, f, tat] (juce::StringArray items, const Str& tip) { auto& m = put<Menu> (tat, std::move (items), [H, f] { return H->geti (fxS (f, vA)); }, [H, f] (int v) { H->change (fxS (f, vA), (float) v); H->audition(); }); m.ctl = fxS (f, vA); m.tip = tip; };
                 auto press = [this, H, f, tat] (const char* name) { toggle (tat.withWidth (90), name, [H, f] { H->change (fxS (f, vA), H->on (fxS (f, vA)) ? 0.0f : 1.0f); }, [H, f] { return H->on (fxS (f, vA)); }, {}); };
                 switch (f)
@@ -819,15 +820,16 @@ namespace cnc::ui
                     case xAfter: press ("Hold"); break;
                     default: break;
                 }
-                put<ModulePill> (R (x + 452, y + 114, 176, 22), -1, f);
+                put<ModulePill> (R (x + (f == xComp ? 514.0f : 452.0f), y + 114, f == xComp ? 114.0f : 176.0f, 22), -1, f);
                 struct Six { int n; int d[8]; const char* name[8]; };
                 static const Six six[kFx] = {
                     { 6, { 0, 1, 2, 3, 4, 5 }, { "Drive", "Bias", "Low keep", "Tone", "Output", "Mix" } }, { 6, { 0, 1, 2, 3, 4, 7 }, { "Voices", "Rate", "Depth", "Delay", "Feedback", "Mix" } },
                     { 6, { 0, 1, 2, 3, 4, 5 }, { "Attack", "Sustain", "Speed", "Length", "Output", "Mix" } }, { 8, {}, { "Band 1", "Band 2", "Band 3", "Band 4", "Band 5", "Band 6", "Band 7", "Band 8" } },
-                    { 6, { 0, 1, 3, 4, 6, 7 }, { "Threshold", "Ratio", "Attack", "Release", "Makeup", "Mix" } }, { 5, { 0, 1, 2, 3, 5 }, { "Stop", "Hold", "Start", "Curve", "Mix" } },
+                    { 6, { 0, 1, 3, 4, 6, 18 }, { "Threshold", "Ratio", "Attack", "Release", "Makeup", "Mix" } }, { 5, { 0, 1, 2, 3, 5 }, { "Stop", "Hold", "Start", "Curve", "Mix" } },
                     { 7, { 12, 13, 14, 15, 16, 17, 18 }, { "Feedback", "Low cut", "High cut", "Ducking", "Waver", "Width", "Mix" } }, { 6, { 0, 1, 2, 3, 4, 5 }, { "Size", "Density", "Scatter", "Octaves", "Reverse", "Mix" } },
                     { 6, { 0, 1, 2, 3, 4, 5 }, { "Fade", "Smear", "Focus", "Bend", "Tilt", "Mix" } }, { 6, { 0, 1, 2, 5, 6, 7 }, { "Size", "Decay", "Pre-delay", "Early", "Motion", "Mix" } } };
-                const auto& k = six[f]; const int across = k.n > 6 ? 4 : 3;
+                static const Six split { 8, { 9, 12, 15, 18, 10, 13, 16, 6 }, { "Low thresh", "Mid thresh", "High thresh", "Mix", "Low drive", "Mid drive", "High drive", "Makeup" } };
+                const auto& k = three ? split : six[f]; const int across = k.n > 6 ? 4 : 3;
                 for (int i = 0; i < k.n; ++i)
                 {
                     const float w = 388.0f / (float) across, cx = x + 240 + w * ((float) (i % across) + 0.5f), cy = y + 162 + 66.0f * (float) (i / across); const int c = f == xEq ? eqBand (i, 1) : fxP (f, k.d[i]);

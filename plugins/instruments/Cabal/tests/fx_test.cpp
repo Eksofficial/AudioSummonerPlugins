@@ -1,4 +1,5 @@
 // Cabal effects. Usage: fx_test [part ...]   parts: dials eq comp delay reverb clicks grid cost quality   (none = all); clips <folder> writes WAV files.
+#include <functional>
 #include "CabalFx.h"
 #include <chrono>
 #include <cstdio>
@@ -91,6 +92,22 @@ static void compTest()
     }
     // keyed by layer 3: the sound itself is steady
     R.clear(); R.on (xComp); R.set (xComp, 0, -40); R.set (xComp, 1, 10); R.opt (xComp, 0, 3); Buf k = make (2, 48000), x = make (2, 48000); for (int i = 0; i < 48000; ++i) { x[0][(size_t) i] = x[1][(size_t) i] = 0.1f; if (i > 24000) k[0][(size_t) i] = k[1][(size_t) i] = 0.5f * (float) std::sin (i * 0.1); } R.key = &k; R.keyLayer = 2; R.all (x); check (std::abs (x[0][23000] - 0.1f) < 1e-4 && x[0][47000] < 0.03f, "keyed compressor: %g then %g", x[0][23000], x[0][47000]); R.key = nullptr;
+    // three bands: flat when nothing is asked of them, each band by itself, the mix in phase, and nothing wild at the extremes
+    {
+        auto run = [&] (double hz, double lv, std::function<void (Rig&)> more) { R.clear(); R.on (xComp); R.set (xComp, 0, 0); R.set (xComp, 1, 1); R.opt (xComp, 1, 1); more (R); const int n = 48000; Buf x = make (2, n); for (int i = 0; i < n; ++i) x[0][(size_t) i] = x[1][(size_t) i] = (float) (std::pow (10.0, lv / 20.0) * std::sin (2 * fx::kPi * hz * i / sr)); R.all (x); double e = 0; for (int i = n - 24000; i < n; ++i) e += (double) x[0][(size_t) i] * x[0][(size_t) i]; return 10 * std::log10 (2 * e / 24000 + 1e-20) - lv; };
+        double flat = 0; for (double hz : { 30.0, 60.0, 150.0, 400.0, 1000.0, 2500.0, 6000.0, 15000.0 }) flat = std::max (flat, std::abs (run (hz, -18, [] (Rig&) {}))); check (flat < 0.15, "three bands untouched: off flat by %.2f dB", flat);
+        const double lo = run (40, -18, [] (Rig& r) { r.set (xComp, 11, -24); }), hi = run (8000, -18, [] (Rig& r) { r.set (xComp, 11, -24); }); check (lo < -22 && std::abs (hi) < 0.15, "low level -24: 40 Hz %.2f, 8 kHz %.2f", lo, hi);
+        auto squash = [] (Rig& r) { r.set (xComp, 0, -10); r.set (xComp, 1, 8); r.set (xComp, 2, 0); r.set (xComp, 9, -30); };
+        const double cl = run (50, -16, squash), ch_ = run (6000, -16, squash); check (cl < -15 && std::abs (ch_) < 0.15, "low threshold -30: 50 Hz %.2f, 6 kHz %.2f", cl, ch_);
+        const double dry = run (50, -16, [&] (Rig& r) { squash (r); r.set (xComp, 18, 0); r.set (xComp, 13, 24); }); check (std::abs (dry) < 0.15, "three bands at mix 0: %.2f dB", dry);
+        const double dr = run (1000, -30, [] (Rig& r) { r.set (xComp, 13, 24); }); check (dr > 12 && dr < 21, "mid drive 24 dB on a quiet tone: %.2f dB", dr);
+        for (double rate : { 44100.0, 96000.0 })
+        {
+            Rig Q (rate); Q.on (xComp); Q.opt (xComp, 1, 1); Q.set (xComp, 0, -60); Q.set (xComp, 1, 20); Q.set (xComp, 3, 0.1f); Q.set (xComp, 4, 5); for (int d : { 10, 13, 16 }) Q.set (xComp, d, 30); for (int d : { 11, 14, 17 }) Q.set (xComp, d, 12); Q.set (xComp, 7, 800); Q.set (xComp, 8, 800);
+            std::mt19937 q (7); Buf x = make (8, 24000); for (auto& c : x) for (auto& v : c) v = (float) ((int) (q() % 2001) - 1000) / 500.0f; Q.all (x); float pk = 0; bool fin = true; for (auto& c : x) for (float v : c) { fin = fin && std::isfinite (v); pk = std::max (pk, std::abs (v)); } check (fin && pk < 40.0f, "three bands, everything up at %.0f Hz: peak %g", rate, pk);
+        }
+    }
+
     std::printf ("comp: static curve within %.2f dB; attack within %.0f %%, release at most %.1f ms late (the 8 ms hold); keyed by a layer works\n", worst, wa * 100, wr);
 }
 

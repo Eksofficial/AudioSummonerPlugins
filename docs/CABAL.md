@@ -246,6 +246,10 @@ Not built any more: `retired/CabalFX/plugin.cmake` built the same source with `C
 - The look is Cabal's own, not the family's carved plates: flat cards with corner marks, dials and sliders that glow in their colour (`CabalLook.cpp`, `kDark` in `CabalColours.h`). The kit and other plugins are unchanged.
 - The harness click points are in `docs/cabal/window-build/cue.h`.
 
+## Compressor in three bands (1.6.0)
+
+`fxS (xComp, vB)` 1 turns it on; the dials are `comp_x1`, `comp_x2` and `comp_lo|mid|hi_thr|drive|gain` (`CabalTable.h`, DSP in `FxDynamics.h`). Linkwitz-Riley splits, drive at twice the rate, and the Mix is made inside so dry and wet have the same phase. Each threshold is an offset from the main one. Variations leave the band dials alone.
+
 ## Behaviour to know
 - A written WAV of a flown sound has a cue point labelled "Hit" at the flight's nearest moment. Gesture renders last as long as the flight (or the gesture, if longer). "Flight" is a lockable part.
 - Matrix rows can move Random rate, spread, smooth and Steps rate, swing, smooth, depth, one tick late; `routable (c)` says which controls a row may target.

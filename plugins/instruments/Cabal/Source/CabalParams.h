@@ -87,7 +87,7 @@ namespace cnc
     enum LayerP { lDial = 0, lLevel = 12, lPan, lBalance, lDrive, lOct, lSemi, lFine, lKeyFollow, lA, lD, lS, lR, lUniVoices, lUniDetune, lUniBlend, lUniWidth, lMute, lSolo, kLayerP };
     enum FilterP { fCutoff, fReso, fDrive, fOwn, fMix, fPan, fLevel, fKey, kFilterP };
     enum Fx { xDrive, xChorus, xTransient, xEq, xComp, xTape, xDelay, xGrain, xAfter, xReverb, kFx };
-    constexpr int kFxDials[kFx] = { 6, 8, 6, 27, 8, 6, 19, 6, 6, 8 };   // the last dial of each is Mix
+    constexpr int kFxDials[kFx] = { 6, 8, 6, 27, 19, 6, 19, 6, 6, 8 };   // the last dial of each is Mix
     constexpr int fxFirst (int f) { int s = 0; for (int i = 0; i < f; ++i) s += kFxDials[i] + 1; return s; }   // each effect: On, then its dials
     enum EnvP { nDelay, nA, nHold, nD, nS, nR, nCurve, nVel, kEnvP };
     enum LfoP { oRate, oDepth, kLfoP };
