@@ -112,7 +112,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.9.0 |
+| | | Cabal | 1.10.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -197,6 +197,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - What is struck is chosen from pictures in groups. The source's dials take the names and units they have on it (an FM's Ratio, a noise's Cutoff in Hz).
 - A tab for each of the three rows, and two pages of dials, Sound and Detail: the source left, the effects right. The gear keeps output, takes and random amounts.
 - The sound is unchanged. Rows 2 and 3 cannot be turned from the dials yet.
+
+### Cabal 1.10.0 (2026-12-26): noise, a sub on every layer
+- Noise, a thirteenth engine: Colours, Tape, Vinyl or Space, all synthesised, with a resonant band that can follow the keys and bow or blow other layers through a tie; ten presets, a toy for each family and an Inside view. Three new factory sounds in Textures use it.
+- Every layer has a sub oscillator on a "Sub" tab: sine, triangle, square or saw, one to three octaves down, with drive. It is off until turned up, so older sounds are unchanged.
+- Pop-ups no longer dim the window: drag them by the title, work on the timeline behind them, and they reopen where you left them. The effects drawer shows the effects that are on, with an add button, and Mix and On in its header.
+- Effect panel: "All dials" turns it over for the rest of that effect's controls.
+- MAIN: the filter curve always shows (drag it to send the layer to Filter 1); "Play amount" turns the eight dials into velocity, pressure, slide or mod wheel depths; toys show a second mark where modulation is pushing their two dials.
+- The bottom line has an Undo key that names what it takes back, and "Drag last take" (the last thing you played, as MIDI).
 
 ### Cabal 1.9.0 (2026-12-26): a Geiger counter, a plant, and a wide morphing filter
 - Geiger, a twelfth engine: synthesised clicks at random times from the layer's seed, with Closeness (up to 100 times the rate), bursts, tube pitch and ring, hiss, speaker, coil whine and width; Classic, Scintillator or Alarm; ten presets, a toy and an Inside view.

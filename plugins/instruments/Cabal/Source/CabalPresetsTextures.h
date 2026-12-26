@@ -623,5 +623,62 @@ route random 2 > Legs.decay 2.5, both
 set Bass 12, Length 1.4, Drop 14, Punch 70, Epic 20, Scale 2.5
 route velocity > f1.cutoff 28
 )",
+R"(Wind Harp
+Strings that nobody plays: a wandering wind draws them. Hold a chord and wait.
+wind, strings, eerie, air
+main -0.3
+layer Wind: Noise / Space, Colour 45, Grain 10, Movement 70, Speed 0.4, mix -14, level -23.0, amp 0.8 1 100 3, mute
+layer Harp: Strings / Bowed / Gut, mix 0, level 2.0, amp 0.6 1 100 4
+layer Air: Noise / Space, Colour 60, Grain 45, Movement 60, High cut 9000, mix -12, level -18.2, amp 1.5 1 100 3
+tie Wind > Harp excite 70
+fx Reverb: Hall, size 45, decay 5, mix 35
+hold 4
+macro Gale: Wind.Movement to 100, Air.level by 6
+macro Bow: Harp.Pickup to 4, Harp.level by 3
+macro Grit: Wind.Grain to 70, Air.Grain to 80
+macro Bright: Harp.Pickup to 45, Wind.Colour to 75
+macro Hall: Reverb.mix to 90, Reverb.size 40
+macro Low: Harp.level by 4, Wind.Colour to 15
+macro Stir: Wind.Speed to 2, Air.Speed to 1.5
+macro Far: Air.level by 6, Reverb.decay 8
+)",
+R"(Rain On The Gate
+Vinyl crackle falls on an iron plate, drop by drop. Low keys make a bigger gate.
+rain, metal, iron, patter
+main 6.7
+layer Rain: Noise / Vinyl, Grain 75, Colour 60, Low cut 400, mix -10, level -13.4, amp 0.3 1 100 1.5, mute
+layer Gate: Iron / Plate, Hardness 60, Decay 1.6, mix 0, level 2.0, amp 0.001 1 100 3
+layer Sheet: Noise / Tape, Colour 55, Grain 5, Low cut 900, mix -16, level -28.6, amp 1 1 100 2
+tie Rain > Gate excite 75
+fx Reverb: Cave, size 30, decay 3, mix 25
+hold 4
+macro Downpour: Rain.Grain to 100, Rain>Gate.amount to 95
+macro Gate: Gate.Decay to 5
+macro Tin: Gate.Size to -14, Gate.Hardness to 95
+macro Hiss: Sheet.level by 9
+macro Muffle: Rain.High cut to 2500, Sheet.High cut to 2500
+macro Cave: Reverb.mix to 85, Reverb.size 60
+macro Storm: Sheet.Movement to 90, Sheet.level by 6
+macro Heavy: Gate.level by 4
+)",
+R"(Furnace Throat
+A brown roar tuned to the key blows a bell until it howls.
+roar, bell, fire, drone
+main 1.7
+layer Roar: Noise / Colours, Colour 8, Movement 60, Resonance 65, Tone 220, Key track 100, mix -8, level -6.5, amp 1 1 100 3
+layer Bell: Iron / Bell / Bronze, Hardness 35, Decay 5, mix -2, level 2.0, amp 0.5 1 100 4
+tie Roar > Bell excite 45
+route lfo 1 > Roar.Tone 8, both
+lfo 1: Sine, rate 0.13
+hold 4
+macro Stoke: Roar.level by 9, Roar.Movement to 100
+macro Howl: Roar.Resonance to 90
+macro Throat: Roar.Tone to 700
+macro Coal: Roar.Grain to 100, Roar.Resonance to 10, Roar.level by 4
+macro Bell: Bell.level by 5
+macro Ring: Bell.Size to -18, Bell.level by 5
+macro Bright: Roar.Colour to 50, Bell.Hardness to 80
+macro Under: Bell.Size to 20
+)",
     };
 }

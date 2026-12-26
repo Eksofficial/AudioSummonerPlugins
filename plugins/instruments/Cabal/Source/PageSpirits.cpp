@@ -249,6 +249,16 @@ namespace cnc::ui
         for (int i = 0; i <= 8; ++i) S.L.line (on ((float) i / 8, 1.0f), on ((float) i / 8, 1.1f), q.t.pale, 0.5f, 0.5f, 1.0f);
         S.L.line (c, on (v.pos, 0.94f), q.t.main, 0.3f, 1.0f, 1.8f); S.L.point (on (v.pos, 0.94f), 3.0f, q.t.main);
     }
+    static void lightNoise (Stage& S, const Shot& q)                                        // the noise itself: its spectrum as a bank of motes that boils, with each crackle and sparkle where it falls
+    {
+        const R r = q.r; const auto& v = q.v; const auto b = r.reduced (8, 22); const float base = b.getBottom(), H = b.getHeight(), W = b.getWidth(); if (q.own) return;
+        const int n = juce::jmin (192, v.na); S.ease (S.a, q.on && n > 1 ? v.a.data() : nullptr, 192, 0.6f, 0.15f); if (! q.on && S.loud <= 0) { calm (S, q, base, b.getX(), b.getRight()); return; }
+        for (int i = 0; i < 192; ++i) S.p[(size_t) i] = P2 (b.getX() + W * (float) i / 191, base - H * 0.86f * juce::jlimit (0.0f, 1.0f, S.a[(size_t) i]));
+        S.L.poly (S.p.data(), 192, q.t.main, 0.85f, 1.5f);
+        const int seed = (int) (juce::Time::getMillisecondCounter() / 60);
+        for (int i = 0; i < 420; ++i) { const int k = (int) (hash (i * 7 + 1) * 191); const float top = juce::jlimit (0.0f, 1.0f, S.a[(size_t) k]), u = hash (i * 131 + seed); if (top <= 0.02f) continue; S.L.point ({ b.getX() + W * (float) k / 191 + (hash (i + seed * 3) - 0.5f) * 4, base - H * 0.86f * top * u * u }, 0.7f + 1.1f * hash (i * 5), q.t.main, 0.15f + 0.45f * u); }
+        for (int i = 0; i < v.np; ++i) { const auto& s = v.pt[(size_t) i]; const P2 at (b.getX() + W * s.x, b.getY() + H * (0.6f - 0.55f * s.y)); if (s.t > 0.5f) S.L.point (at, 1.5f + 5 * s.s, q.t.pale, juce::jmin (1.0f, 3 * s.s)); else S.L.streak (at.x, at.y - 10 * s.s - 2, at.y + 10 * s.s + 2, q.t.pale, 0.2f, juce::jmin (1.0f, 2 * s.s), 1.0f); }
+    }
     static void lightLegion (Stage& S, const Shot& q)                                       // the model's wave, drawn after its family: tones as ribbons, noise as dust, bodies as a sheaf, drums as rings, voices as veils, digital ones as steps
     {
         const R r = q.r; const auto& v = q.v; const auto b = r.reduced (8, 20); const float mid = b.getCentreY(), W = b.getWidth(), H = b.getHeight();
@@ -305,7 +315,7 @@ default:                                                                   // to
         if (S.L.begin (g, r, h.beat, S.mark (h, l) * 31 + (std::uint64_t) (own ? 1 : 0) + (&T() == &kLight ? 2u : 0u), [&] (G& z) { z.fillAll (col (T().inset)); plate (z, r, grid); stillSpirit (z, r, h, l, own); }, trailOf (e), e == eDust ? 0.8f : 0.5f))
         {
             S.loud += (q.loud - S.loud) * (q.loud > S.loud ? 0.5f : 0.12f); if (S.loud < 0.002f && ! on) S.loud = 0; S.rest += ((on ? 0.0f : 1.0f) - S.rest) * (on ? 0.5f : 0.12f); behind (S, q);
-            switch (e) { case eRelic: lightRelic (S, q); break; case eCodex: lightCodex (S, q); break; case eDust: lightDust (S, q); break; case eIron: lightIron (S, q); break; case eStrings: lightStrings (S, q); break; case eGeiger: lightGeiger (S, q); break; case eBreath: lightBreath (S, q); break; case eChoir: lightChoir (S, q); break; case eFlame: lightFlame (S, q); break; case eIdol: lightIdol (S, q); break; case eWitness: lightWitness (S, q); break; case eLegion: lightLegion (S, q); break; default: break; }
+            switch (e) { case eRelic: lightRelic (S, q); break; case eCodex: lightCodex (S, q); break; case eDust: lightDust (S, q); break; case eIron: lightIron (S, q); break; case eStrings: lightStrings (S, q); break; case eGeiger: lightGeiger (S, q); break; case eNoise: lightNoise (S, q); break; case eBreath: lightBreath (S, q); break; case eChoir: lightChoir (S, q); break; case eFlame: lightFlame (S, q); break; case eIdol: lightIdol (S, q); break; case eWitness: lightWitness (S, q); break; case eLegion: lightLegion (S, q); break; default: break; }
         }
         S.L.show (g);
         switch (e)                                                                              // words, handles and the parts of an instrument, over the light
@@ -334,6 +344,7 @@ default:                                                                   // to
                 { const double sec = secondsOf (h, l); name_ (g, r, "The sound", sec <= 0 ? Str() : on ? Str ((double) v.pos * sec, 2) + " of " + Str (sec, 2) + " s" : Str (sec, 2) + " s", h, l); } for (float z : { D (0), D (1) }) { g.setColour (k); g.fillRect (R (r.getX() + 6 + (W - 12) * z, r.getY(), 1.4f, H)); } if (on) for (int i = 0; i < v.np; ++i) { g.setColour (ink.withAlpha (0.25f + 0.75f * juce::jlimit (0.0f, 1.0f, std::sqrt (v.pt[(size_t) i].y)))); g.fillRect (R (r.getX() + 6 + (W - 12) * v.pt[(size_t) i].x - 0.6f, r.getY() + 4, 1.2f, H - 8)); } break;
             }
             case eLegion: { const auto b = r.reduced (8, 20); if (own) for (float hz : { 100.0f, 1000.0f, 10000.0f }) { const float x = b.getX() + b.getWidth() * std::log10 (hz / 20) / 3; g.setColour (col (kDark.line)); g.fillRect (R (x, b.getY(), 0.8f, b.getHeight())); text (g, hz < 1000 ? "100 Hz" : Str (juce::roundToInt (hz / 1000)) + " kHz", R (x + 3, b.getBottom() + 3, 50, 12), plex (10), col (kDark.text2)); } name_ (g, r, kModel[modelIndex (h.get (layerS (l, sOpt)))].name, own ? "its spectrum" : modelIndex (h.get (layerS (l, sOpt))) == 40 ? "the rods that ring" : "the wave now", h, l); break; }
+            case eNoise: { static const char* const fam[] = { "Colours", "Tape", "Vinyl", "Space" }; name_ (g, r, "Spectrum", fam[juce::jlimit (0, 3, h.geti (layerS (l, sOpt)))], h, l); break; }
             case eGeiger: name_ (g, r, "Counts", on && v.np > 0 ? Str (juce::roundToInt (v.pt[0].x)) + " a second" : Str(), h, l); break;
             default: break;
         }
@@ -391,6 +402,7 @@ default:                                                                   // to
             case eIdol: if (! own) { num (R (214, y, 100, 21), 3, "Start", 100, " %"); num (R (320, y, 90, 21), 2, "FM", 100, " %"); } else { p.toggle (R (214, y, 100, 21), "Sync 2 to 1", o (0)); p.toggle (R (320, y, 60, 21), "Ring", o (1)); num (R (386, y, 110, 21), 2, "FM 2 to 1", 100, " %"); } break;
             case eWitness: if (! own) { p.menu (R (214, y, 130, 21), o (1), { "Forward", "Reverse", "Ping-pong" }); p.toggle (R (350, y, 60, 21), "Loop", o (2)); } else { p.seg (R (214, y, 180, 21), o (0), { "Keys", "Slices", "Drums" }); p.menu (R (400, y, 130, 21), o (3), { "No round", "In turn", "Random" }); } break;
             case eGeiger: if (! own) p.seg (R (214, y, 260, 21), o (0), { "Classic", "Scintillator", "Alarm" }).tip = "What each count sounds like: a click, a falling chirp, or clicks with a beeper that quickens as the source gets closer."; break;
+            case eNoise: if (! own) p.seg (R (214, y, 300, 21), o (0), { "Colours", "Tape", "Vinyl", "Space" }).tip = "What kind of noise. Grain is dirt in Colours, dropouts on Tape, crackle on Vinyl and sparkles in Space; Movement is swells, flutter, the turning swish or the wandering wind."; break;
             case eLegion:                                                       // Source: the models by group, one step back and one on beside them; the dials keep their places, so that models can be compared
             if (own)                                                            // the Models tab: the low-pass gate
             {
@@ -411,7 +423,7 @@ default:                                                                   // to
     static float levelOf (float);
     static std::vector<Panel::Tab> spiritTabs (Host& h)
     {
-        const int l = h.layer, e = h.engineOf (l); const Col k = engineAccent (h, l); if (e >= kEngines) return { { "Empty layer", k } }; const char* own = e == eBreath ? kBreathTab[juce::jlimit (0, 2, h.mode (l))] : kOwnTab[e]; return { { "Source", k }, { own, k }, { "Amp", k }, { "Unison", k, 0, [&h, l] { return h.geti (layerP (l, lUniVoices)) > 1; } }, { "Mix", k }, { "Notes", k } };
+        const int l = h.layer, e = h.engineOf (l); const Col k = engineAccent (h, l); if (e >= kEngines) return { { "Empty layer", k } }; const char* own = e == eBreath ? kBreathTab[juce::jlimit (0, 2, h.mode (l))] : kOwnTab[e]; return { { "Source", k }, { own, k }, { "Amp", k }, { "Unison", k, 0, [&h, l] { return h.geti (layerP (l, lUniVoices)) > 1; } }, { "Mix", k }, { "Notes", k }, { "Sub", k, 0, [&h, l] { return h.get (layerS (l, sSub)) > 0; } } };
     }
     static CurveBox& envBox (Panel& p, R r, int e, Col k)
     {
@@ -448,6 +460,22 @@ default:                                                                   // to
                 p.toggle (R (kPad, oy, 56, 24), "Mute", layerP (l, lMute)).fill = col (T().mute); p.toggle (R (kPad + 62, oy, 56, 24), "Solo", layerP (l, lSolo)).fill = col (T().solo);
                 auto L = std::make_shared<Light>(); L->owner (&h); auto& pic = p.display (big, [&h, l, L] (G& g, R r) { const auto& y = h.v.layerWave[(size_t) l]; float pk = 0.02f; for (float x : y) pk = juce::jmax (pk, std::abs (x)); const float lv = h.v.layerLevel[(size_t) l]; lightScope (*L, g, r, y.data(), 96, pk * 1.35f, Tint (slotCol (l)), h.sounding && lv > 0.0005f ? levelOf (lv) : 0.0f, h.beat, T().inset); meterRow (g, R (r.getX() + 8, r.getBottom() - 12, r.getWidth() - 16, 5), h.sounding ? juce::jlimit (0.0f, 1.0f, 1 + juce::Decibels::gainToDecibels (h.v.layerLevel[(size_t) l], -60.0f) / 60) : 0.0f, slotCol (l), 60); name_ (g, r, "This layer, after its level and drive", show (juce::Decibels::gainToDecibels (lv, -80.0f), "dB", 1, false), h, l); }); pic.lit = true; pic.liveWhen = [L] { return L->busy(); };
                 for (int i = 0; i < 4; ++i) { static const struct { int p; const char* n; } d[4] = { { lLevel, "Level" }, { lPan, "Pan" }, { lDrive, "Drive" }, { lBalance, "F1 / F2" } }; p.dial (layerP (l, d[i].p), kPad + in / 6 * ((float) i + 0.5f), cy, 22, d[i].n, k); } const float gx = kPad + in * 0.69f, gw = in * 0.31f; p.note (R (gx, cy - 32, 160, 15), "Goes to", m, 11.5f); static const char* const to[4] = { "Filter 1", "Filter 2", "Effects", "Direct" }; for (int i = 0; i < 4; ++i) p.toggle (R (gx + (gw + 6) / 2 * (float) (i % 2), cy - 12 + 30.0f * (float) (i / 2), (gw - 6) / 2, 24), to[i], layerS (l, sToF1 + i)); break;
+            }
+            case 6:       // the sub oscillator: a plain wave under the layer
+            {
+                p.seg (R (kPad, oy, 250, 24), list (names::subShape), [&h, c = layerS (l, sSubShape)] { return h.geti (c); }, [&h, c = layerS (l, sSubShape)] (int v) { h.change (c, (float) v); });
+                p.seg (R (kPad + 260, oy, 150, 24), { "1 oct", "2 oct", "3 oct" }, [&h, c = layerS (l, sSubOct)] { return h.geti (c) - 1; }, [&h, c = layerS (l, sSubOct)] (int v) { h.change (c, (float) (v + 1)); }).tip = "How far below the layer's note the sub sits.";
+                auto& pic = p.display (big, [&h, l] (G& g, R r)
+                {
+                    const auto b = r.reduced (14, 30); const float lv = h.moved (layerS (l, sSub)) * 0.01f, drive = h.moved (layerS (l, sSubDrive)) * 0.05f; const int shape = h.geti (layerS (l, sSubShape)), oct = h.geti (layerS (l, sSubOct));
+                    g.setColour (col (kDark.text, 0.08f)); g.drawHorizontalLine (juce::roundToInt (b.getCentreY()), b.getX(), b.getRight());
+                    auto wave = [&] (float cycles, float amp, bool sine) { juce::Path p; for (int i = 0; i <= 300; ++i) { const float u = (float) i / 300, q = u * cycles - std::floor (u * cycles); float x = std::sin (6.2831853f * q); if (! sine) { if (shape == 1) x = q < 0.25f ? 4 * q : q < 0.75f ? 2 - 4 * q : 4 * q - 4; else if (shape == 2) x = q < 0.5f ? 0.7f : -0.7f; else if (shape == 3) x = 0.8f * (2 * (q + 0.5f - std::floor (q + 0.5f)) - 1); x = x * (1 + drive) / (1 + drive * std::abs (x)); } const P2 at (b.getX() + u * b.getWidth(), b.getCentreY() - x * amp * b.getHeight() * 0.46f); if (i == 0) p.startNewSubPath (at); else p.lineTo (at); } return p; };
+                    g.setColour (col (kDark.text, 0.18f)); g.strokePath (wave ((float) (2 << oct), 0.55f, true), juce::PathStrokeType (1.0f));      // the layer's note, for scale
+                    g.setColour (own_ (h, l).withAlpha (lv > 0 ? 1.0f : 0.35f)); g.strokePath (wave (2.0f, 0.35f + 0.65f * lv, false), juce::PathStrokeType (1.8f));
+                    headLine (g, r, "Under the layer's note", lv > 0 ? Str (oct) + (oct == 1 ? " octave down" : " octaves down") : Str ("Off"), own_ (h, l));
+                });
+                pic.tip = "The sub follows the layer's pitch, amp envelope and filters.";
+                six ({ { layerS (l, sSub), "Sub level" }, { layerS (l, sSubDrive), "Drive" } }, 22); break;
             }
             default:
             {

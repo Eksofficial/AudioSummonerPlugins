@@ -7,7 +7,8 @@ namespace cnc
     namespace names
     {
         #define CNC_LIST(n, ...) inline const char* const n[] = { __VA_ARGS__ };
-        CNC_LIST (engine, "Relic","Codex","Dust","Iron","Strings","Breath","Choir","Flame","Idol","Witness","Legion","Geiger","Empty")
+        CNC_LIST (engine, "Relic","Codex","Dust","Iron","Strings","Breath","Choir","Flame","Idol","Witness","Legion","Geiger","Noise","Empty")
+        CNC_LIST (subShape, "Sine","Triangle","Square","Saw")
         CNC_LIST (filter, "Ladder low-pass 24","Ladder low-pass 12","Ladder band-pass","Ladder high-pass","OTA low-pass 24","OTA low-pass 12","OTA band-pass","OTA high-pass",
                   "State low-pass","State high-pass","State notch","State low to high","Comb plus","Comb minus","Struck body","Pipe","Vowel, Ah to Oh","Vowel, Ee to Oo","Whisper","Growl","Phaser 4","Phaser 8","Crushed ladder","Telephone","Frequency shifter","Wide morph")
         CNC_LIST (routing, "Series","Parallel","Left, right")
@@ -129,6 +130,7 @@ namespace cnc
                 b (i + "sync", N + "Amp in beats", false); b (i + "loop", N + "Amp loop", false); b (i + "f1", N + "To filter 1", true); b (i + "f2", N + "To filter 2", false); b (i + "fx", N + "To effects", false); b (i + "dir", N + "Direct", false);
                 c (i + "root", N + "Root key", 0, 127, 60); c (i + "rand", N + "Random start", 0, 100, 0, "%"); c (i + "klo", N + "Lowest key", 0, 127, 0); c (i + "khi", N + "Highest key", 0, 127, 127); c (i + "vlo", N + "Lowest velocity", 1, 127, 1); c (i + "vhi", N + "Highest velocity", 1, 127, 127);
                 c (i + "az", N + "Angle", -180, 180, 0, "deg"); c (i + "dist", N + "Distance", 1, 8, 2, "m", 1); c (i + "wide", N + "Place width", 0, 180, 30, "deg"); c (i + "lfe", N + "To LFE", -60, 6, -60, "dB", 1); b (i + "notes", N + "Takes notes", true); b (i + "late", N + "Starts at delay", true);
+                c (i + "sub", N + "Sub level", 0, 100, 0, "%"); c (i + "suboct", N + "Sub octaves down", 1, 3, 1); o (i + "subshape", N + "Sub shape", subShape, 0); c (i + "subdrive", N + "Sub drive", 0, 100, 0, "%");
             }
             for (int f = 1; f <= 2; ++f) { const auto i = "f" + n (f) + "s_"; const auto N = "Filter " + n (f) + " "; b (i + "on", N + "On", f == 1); o (i + "type", N + "Type", filter, f == 1 ? 0 : 16); }
             for (int e = 2; e <= 4; ++e) { const auto i = "env" + n (e) + "s_"; const auto N = "Env " + n (e) + " "; b (i + "sync", N + "In beats", false); b (i + "loop", N + "Loop", false); }

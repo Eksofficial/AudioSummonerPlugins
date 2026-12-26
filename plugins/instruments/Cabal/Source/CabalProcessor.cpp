@@ -82,7 +82,7 @@ void CabalProcessor::open (bool byController)
 }
 void CabalProcessor::close()
 {
-    if (! step.on) return; Step s; s.abFrom = step.ab; s.abTo = ab; s.from = step.from; s.to = step.soft ? shot() : step.from; if (s.to != s.from && text::write (*s.to) == text::write (*s.from)) { bool wait = false; for (size_t i = 0; i < 32; ++i) wait = wait || (waiting[i] != 0 && s.from->learn[i].dest != s.to->learn[i].dest); if (! wait) s.to = s.from; }   // an entry waiting for its controller is not in the text
+    if (! step.on) return; Step s; s.name = step.name; s.abFrom = step.ab; s.abTo = ab; s.from = step.from; s.to = step.soft ? shot() : step.from; if (s.to != s.from && text::write (*s.to) == text::write (*s.from)) { bool wait = false; for (size_t i = 0; i < 32; ++i) wait = wait || (waiting[i] != 0 && s.from->learn[i].dest != s.to->learn[i].dest); if (! wait) s.to = s.from; }   // an entry waiting for its controller is not in the text
     for (int i = 0; i < kNumParams; ++i) if (step.touched[(size_t) i]) { const float a = step.before[(size_t) i], b = getParam (i); if (a != b) s.par.push_back ({ (float) i, a, b }); }
     s.when = juce::Time::getMillisecondCounter(); s.quick = windowUp.load() && ! step.cc && (juce::Time::currentTimeMillis() - step.mouse) > 400; const bool nothing = s.par.empty() && s.from == s.to && s.abFrom == s.abTo; step = {}; if (nothing) return;
     fwd.clear(); if (s.quick && s.par.size() == 1 && s.from == s.to && ! back.empty()) { auto& p = back.back(); if (p.quick && p.par.size() == 1 && p.from == p.to && p.par[0][0] == s.par[0][0] && s.when - p.when < 400) { p.par[0][2] = s.par[0][2]; p.when = s.when; return; } }
@@ -279,7 +279,7 @@ bool CabalProcessor::applyComposed()
     const Lock sl (guard); close(); open(); auto s = std::make_unique<State>(); text::read (text::write (made->st, false), *s); text::keepSetup (st, *s);      // the same road a factory preset takes
     step.touched.set(); Base::applyPreset (0);
     for (int i = 0; i < kNumParams; ++i) if (! sk::presetKeeps<CabalTraits> (i)) restore (i, text::cleanValue (i, made->host[(size_t) i]));
-    st = *s; changed(); ++gen; close();
+    st = *s; changed(); ++gen; step.name = "Compose"; close();
     const auto name = words (made->name); setComposed (name.isEmpty() ? Str ("Composed") : name); return true;
 }
 bool CabalProcessor::saveUserPreset (const Str& name)

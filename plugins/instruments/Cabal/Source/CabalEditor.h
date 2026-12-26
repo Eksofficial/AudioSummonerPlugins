@@ -46,7 +46,7 @@ namespace cnc::ui
     struct BigToy : Ctl      // a toy, large: drag it and the two dials it names move, its hint under it. layer >= 0: an engine's; fx >= 0: an effect's
     {
         BigToy (Host&, int layer, int fx = -1);
-        int l, fx; LiveToy toy; int cx = -1, cy = -1; P2 lastAt; bool corner = false;      // corner: in a low panel, the picture larger and the hint smaller
+        int l, fx; LiveToy toy; int cx = -1, cy = -1; P2 lastAt; bool corner = false; std::array<float, 4> ghost {};      // corner: in a low panel, the picture larger and the hint smaller
         Str words() const;
         R box() const; toys::Grab grabbed() const; void tick() override; void paint (G&) override; void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent&) override;
     };
@@ -74,10 +74,10 @@ namespace cnc::ui
         void paint (G&) override; void paintOverChildren (G&) override;
         void go (int page); void tick(); void step (bool back);
         static int heightFor (const CabalProcessor&); void place(); void setTall (bool); void menu(); void help(); void transport(); void listen(); void playChange();
-        Button* lightKey = nullptr; Button* darkKey = nullptr; double fired = 0, stale = 0; ClipPtr heard; float lufs = -120, sub = -90;
+        Button* lightKey = nullptr; Button* darkKey = nullptr; juce::Component* undoKey = nullptr; juce::Component* takeDrag = nullptr; double fired = 0, stale = 0; ClipPtr heard; float lufs = -120, sub = -90;
         void mouseUp (const juce::MouseEvent&) override; bool keyPressed (const juce::KeyPress&) override;
         bool isInterestedInFileDrag (const juce::StringArray&) override; void filesDropped (const juce::StringArray&, int x, int y) override;
-        Host h; int base = kMain; std::unique_ptr<juce::Component> shade; std::array<std::unique_ptr<Page>, kPages> page; std::unique_ptr<Page> head; std::unique_ptr<juce::Component> picker;
+        Host h; int base = kMain; std::unique_ptr<juce::Component> shade; std::array<std::unique_ptr<Page>, kPages> page; std::unique_ptr<Page> head, popTools; std::unique_ptr<juce::Component> picker;
         static constexpr int kW = 1280, kH = 820, kTaller = 140;
     private:
         void timerCallback() override { tick(); }

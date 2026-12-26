@@ -37,7 +37,7 @@ static void pairs (int k0, int k1)
             for (int t = 0; t < kEngines; ++t)
             {
                 const auto off = tied (f, t, k, 80, false), a = tied (f, t, k, 80, true), b = tied (f, t, k, -80, true); const float x = change (off.x, a.x), y = change (off.x, b.x); std::printf (" %3.0f/%3.0f ", x, y); least = std::min (least, std::min (x, y)); top = std::max (top, std::max (a.inside, b.inside));
-                CHECK (off.ok && a.ok && b.ok, "%s %s > %s not finite", kKind[k], kEngineName[f], kEngineName[t]); CHECK (x > 1 && y > 1, "%s %s > %s changes only %.2f / %.2f dB", kKind[k], kEngineName[f], kEngineName[t], x, y);
+                CHECK (off.ok && a.ok && b.ok, "%s %s > %s not finite", kKind[k], kEngineName[f], kEngineName[t]); /* a Duck turned down opens the target while the source sounds: Noise holds one level, so there it changes next to nothing, as it should */ CHECK (x > 1 && (y > 1 || (k == tDuck && f == eNoise)), "%s %s > %s changes only %.2f / %.2f dB", kKind[k], kEngineName[f], kEngineName[t], x, y);
             }
             std::printf ("\n");
         }

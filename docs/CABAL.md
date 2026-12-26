@@ -1,6 +1,6 @@
 # Cabal (called Conclave until 2026-12-24)
 
-A layered synth: eight layers, twelve engines ("spirits"), and ties that let one layer drive another from the inside, note by note.
+A layered synth: eight layers, thirteen engines ("spirits"), and ties that let one layer drive another from the inside, note by note.
 The full brief is `docs/cabal/BRIEF.txt` (sections by number); drawing coordinates are in `docs/cabal/COORDS.txt`.
 **This file wins over the brief where they differ.** 1.0.0 since 2026-12-24; what is planned for 1.1 is in `docs/cabal/HANDOFF.md`.
 
@@ -80,6 +80,7 @@ struct Dsp { /* the kit's contract, plus: */ void restart();  void setState (con
 | Witness | mode: keys, slices, drums | play: forward, reverse, ping-pong | loop on | robin: off, turn, random | - | - |
 | Legion | model 0-40 (`LegionModels.h`, order fixed) | gate: none, Ping, Held | gate Decay, -50 to 50 from the middle | gate Colour, the same | - | - |
 | Geiger | count: classic, scintillator, alarm | - | - | - | - | - |
+| Noise | family: colours, tape, vinyl, space | - | - | - | - | - |
 
 Legion: the models always run at 48 kHz in blocks of 12 samples, as they were made, and a windowed sinc brings them to the host's rate (nothing is resampled at 48 kHz). One arena a voice
 (51 KB) holds the chosen model; a new one is built in it inside a 3 ms fade. The names of the first three dials come from the model (`legionDial`), and so does what it takes from ties
@@ -125,6 +126,18 @@ A history is 256 points over 4 s, newest last; a spectrum 256 log steps, 20 Hz t
 - **Geiger** (`SpiritGeiger.h`, engine 12): a Poisson process from the layer's seed. Rate 0.5-2000 a second times up to 100 for Closeness, capped at 4000; Bursts adds short clusters. Takes Strike, Excite (into the tube) and FM (the rate).
 - **Plant** (`CabalPlant.h`): four signals, a function of time and seed, so a render repeats. Global Rate, Sense, Smooth and Seed (not modulation targets). Touch adds a bump that dies away. No Scion or other hardware is read; hardware that sends MIDI works through MIDI learn.
 - **Wide morph** (`CabalFilters.h`, `stWide`): two cascaded state-variable stages a side; `f1_spread`, `f2_spread` put left up to an octave above the cutoff and right as far below. At 0 both sides are the same.
+
+## Noise and the sub (1.10.0)
+
+- **Noise** (`SpiritNoise.h`, engine 13): Colour runs brown, pink, white, violet. Grain is a held dirt (Colours), dropouts (Tape), crackle (Vinyl) or sparkles (Space). Takes Strike, Excite (into its band) and FM (the band's pitch).
+- **Sub** (`CabalVoice.h`, `subOsc`; layer controls `sub`, `suboct`, `subshape`, `subdrive`): one per layer, not per unison voice, added before the ties, the amp and the filters, so it follows the layer's envelope. Level 0 costs nothing and changes nothing.
+
+## Working on MAIN (1.10.0)
+
+- **Pop-ups** (Ties, Crypt, Forces, Rites) and the Effects, Macros, Takes and Export drawers drag by their title and keep their place while the plugin is open.
+- **Play amount**: under the layer's dials; each dial becomes the depth of one matrix row (velocity, pressure, slide or mod wheel to that dial). Double-click takes the row off.
+- **Ghost mark**: a small square on a toy shows the two dials' set values (dot) and where modulation holds them now (ring). It appears once something is routed to them.
+- **Capture and Undo** on the bottom line: "Drag last take" drags the last stretch of playing as a MIDI file; click it for Capture.
 
 ## Frequency shifter (25th filter type, agreed 2026-12-23)
 `spShift`, last in the list, family Special. Moves every partial by the same number of Hz (single sideband, a Hilbert pair). Cutoff is called Shift: the dial's 0 to 100 %

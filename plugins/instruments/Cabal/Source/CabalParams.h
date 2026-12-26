@@ -19,9 +19,9 @@ namespace cnc
     // ---- engine dials: host value 0..1, shown and handed to the engine in these units
     struct DialInfo { const char* name; float lo, hi, def; const char* unit; float centre; int decimals; };   // centre: value at 0.5 (0 = linear)
     enum { srcTab = 0, ownTab = 6 };
-    inline const char* const kEngineName[kEngines + 1] = { "Relic", "Codex", "Dust", "Iron", "Strings", "Breath", "Choir", "Flame", "Idol", "Witness", "Legion", "Geiger", "Empty" };
-    inline const char* const kEngineKind[kEngines + 1] = { "Resynth", "Wavetable", "Granular", "Modal", "String", "Wind", "Vocal", "FM", "Analog", "Sampler", "Models", "Counter", "" };
-    inline const char* const kOwnTab[kEngines] = { "Partials", "Warp", "Grain", "Body", "String", "Reed", "Singers", "Operators", "Sync", "Zones", "Shape", "Tube" };
+    inline const char* const kEngineName[kEngines + 1] = { "Relic", "Codex", "Dust", "Iron", "Strings", "Breath", "Choir", "Flame", "Idol", "Witness", "Legion", "Geiger", "Noise", "Empty" };
+    inline const char* const kEngineKind[kEngines + 1] = { "Resynth", "Wavetable", "Granular", "Modal", "String", "Wind", "Vocal", "FM", "Analog", "Sampler", "Models", "Counter", "Noise", "" };
+    inline const char* const kOwnTab[kEngines] = { "Partials", "Warp", "Grain", "Body", "String", "Reed", "Singers", "Operators", "Sync", "Zones", "Shape", "Tube", "Band" };
 
     inline const DialInfo kDial[kEngines][kDials] = {
         { {"Position",0,100,0,"%",0,0},{"Speed",-400,400,100,"%",0,0},{"Jitter",0,100,0,"%",0,0},{"Smooth",0,100,10,"%",0,0},{"Formant",-24,24,0,"st",0,1},{"Tone",100,20000,20000,"Hz",1400,0},
@@ -48,6 +48,8 @@ namespace cnc
           {"Decay",0.02f,20,20,"s",1.5f,2},{"Strike",0,100,80,"%",0,0},{"Grit",0,100,0,"%",0,0},{"Spread",0,100,0,"%",0,0},{"Low cut",10,2000,10,"Hz",150,0},{"High cut",200,20000,20000,"Hz",2000,0} },
         { {"Rate",0.5f,2000,14,"/s",30,0},{"Closeness",0,100,0,"%",0,0},{"Bursts",0,100,15,"%",0,0},{"Tube",400,8000,2200,"Hz",2000,0},{"Ring",0,100,25,"%",0,0},{"Hardness",0,100,65,"%",0,0},
           {"Scatter",0,100,30,"%",0,0},{"Hiss",0,100,15,"%",0,0},{"Speaker",0,100,45,"%",0,0},{"Whine",0,100,0,"%",0,0},{"Width",0,100,30,"%",0,0},{"Key track",0,100,0,"%",0,0} },
+        { {"Colour",0,100,40,"%",0,0},{"Grain",0,100,25,"%",0,0},{"Movement",0,100,30,"%",0,0},{"Low cut",20,2000,20,"Hz",200,0},{"High cut",200,20000,16000,"Hz",3000,0},{"Width",0,100,70,"%",0,0},
+          {"Resonance",0,100,0,"%",0,0},{"Tone",40,8000,600,"Hz",600,0},{"Key track",0,100,0,"%",0,0},{"Hum",0,100,0,"%",0,0},{"Wobble",0,100,0,"%",0,0},{"Speed",0.05f,8,0.7f,"Hz",0.8f,0} },
     };
     // Breath: the last tab by kind (option 1). Same slots, other words and ranges.
     inline const char* const kBreathTab[3] = { "Reed", "Lips", "Jet" };
@@ -129,7 +131,7 @@ namespace cnc
     constexpr int spreadP (int f) { return pSpread + f; }
 
     // ---- soft controls
-    enum LayerS { sEngine, sOpt, sDelay = sOpt + kOpts, sHold, sCurve, sVel, sAmpSync, sAmpLoop, sToF1, sToF2, sToFx, sToDir, sRoot, sStartRand, sKeyLo, sKeyHi, sVelLo, sVelHi, sAzimuth, sDistance, sWidth, sLfe, sRouteNotes, sFromDelay, kLayerS };
+    enum LayerS { sEngine, sOpt, sDelay = sOpt + kOpts, sHold, sCurve, sVel, sAmpSync, sAmpLoop, sToF1, sToF2, sToFx, sToDir, sRoot, sStartRand, sKeyLo, sKeyHi, sVelLo, sVelHi, sAzimuth, sDistance, sWidth, sLfe, sRouteNotes, sFromDelay, sSub, sSubOct, sSubShape, sSubDrive, kLayerS };
     enum FilterS { gOn, gType, kFilterS };
     enum LfoS { hShape, hSync, hFeel, hPhase, hRise, hDelay, hSmooth, hMode, hPerVoice, kLfoS };
     enum RndS { rRate, rSpread, rSmooth, rBias, rSeed, rSteps, rSync, kRndS };

@@ -14,6 +14,7 @@
 #include "SpiritWitness.h"
 #include "SpiritLegion.h"
 #include "SpiritGeiger.h"
+#include "SpiritNoise.h"
 
 namespace cnc
 {
@@ -33,6 +34,7 @@ namespace cnc
             case eWitness: return std::make_unique<SpiritWitness>();
             case eLegion: return std::make_unique<SpiritLegion>();
             case eGeiger:  return std::make_unique<SpiritGeiger>();
+            case eNoise:   return std::make_unique<SpiritNoise>();
             default:       return nullptr;
         }
     }

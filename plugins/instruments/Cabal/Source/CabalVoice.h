@@ -248,7 +248,7 @@ namespace cnc
             float dial[kDials] {}, unit[kDials] {}, seen[kDials] {}; int seenKind = 0; bool snap = true;
             float semis = 60, hz = 261.63f, hzOf = -1, ratio[8] {}, uL[8] {}, uR[8] {};
             float gl = 0, gr = 0, muteG = 1, route[4] {}, pad = 1, padSm = 1; bool gainSnap = true;
-            float level = 0, wave[96] {}; int waveAt = 0; int quiet = 0; int wait = 0;                 // blocks until a layer that starts at its delay begins (0: it has begun)
+            float level = 0, wave[96] {}; int waveAt = 0; float subPh = 0, subG = 0; int quiet = 0; int wait = 0;                 // blocks until a layer that starts at its delay begins (0: it has begun)
             alignas (32) float pre[2][kBlock] {}, post[2][kBlock] {}, filt[2][kBlock] {};
             bool live = false;                          // the three buffers hold sound
         };
@@ -309,7 +309,7 @@ namespace cnc
                 const int v = (int) (velocity * 127 + 0.5f);
                 y.on = ((layers >> l) & 1) && (int) (t.get (layerS (l, sEngine)) + 0.5f) < kEngines && n >= (int) t.get (layerS (l, sKeyLo)) && n <= (int) t.get (layerS (l, sKeyHi))
                        && v >= (int) t.get (layerS (l, sVelLo)) && v <= (int) t.get (layerS (l, sVelHi));
-                y.wait = 0; y.frozen = false; y.swap = 1; y.swapStep = 0; y.snap = y.gainSnap = true; y.level = 0; y.quiet = 0; y.hzOf = -1; y.waveAt = 0;
+                y.wait = 0; y.frozen = false; y.swap = 1; y.swapStep = 0; y.snap = y.gainSnap = true; y.level = 0; y.quiet = 0; y.hzOf = -1; y.waveAt = 0; y.subPh = 0; y.subG = 0;
                 clearLayer (y); y.amp.reset(); y.drive.reset(); for (auto& w : y.wave) w = 0;
                 if (y.on && lit == 0) lit = l + 1;
             }
@@ -545,6 +545,7 @@ namespace cnc
                 if (hitAt >= 0) { if (in.strikeAt < 0 || hitAt < in.strikeAt) in.strikeAt = hitAt; in.strikeVel = std::max (in.strikeVel, s.fly->flight()->hit); }
                 // ---- the engine
                 renderLayer (s, l, v, in);
+                subOsc (s, l, v);
                 const bool shown = sch.tie[(size_t) tieShown].used() && sch.tie[(size_t) tieShown].to == l;
                 // ---- ties, after
                 if (tiedTo[l]) for (int q = 0; q < kTieKinds; ++q) for (int k = 0; k < kTies; ++k)
@@ -686,6 +687,28 @@ namespace cnc
             for (int i = 0; i < 4; ++i) { y.route[i] += (t[i] - y.route[i]) * k; if (std::fabs (y.route[i] - t[i]) < 1e-4f) y.route[i] = t[i]; }
         }
 
+        // the layer's sub oscillator: mono, one to three octaves under the layer's pitch, added before the ties, the amp and the filters
+        template <class G> void subOsc (Shared& s, int l, G&& v)
+        {
+            auto& y = layer[(size_t) l]; const float want = std::max (0.0f, std::min (1.0f, v (layerS (l, sSub)) * 0.01f)), to = want * want * 0.7f;
+            if (y.snap) y.subG = to;
+            if (to <= 0 && y.subG < 1e-5f) { y.subG = 0; return; }
+            const int oct = std::max (1, std::min (3, (int) (v (layerS (l, sSubOct)) + 0.5f))), shape = (int) (s.st->get (layerS (l, sSubShape)) + 0.5f);
+            const float drive = std::max (0.0f, std::min (1.0f, v (layerS (l, sSubDrive)) * 0.01f)) * 5.0f, norm = 1.0f + drive;
+            const float a = hz0 / (float) (1 << oct), b = y.hz / (float) (1 << oct), sr = (float) s.sr, g0 = y.subG; y.subG += (to - y.subG) * 0.2f;
+            auto blep = [] (float t, float d) { if (t < d) { t /= d; return t + t - t * t - 1; } if (t > 1 - d) { t = (t - 1) / d; return t * t + t + t + 1; } return 0.0f; };
+            for (int i = 0; i < kBlock; ++i)
+            {
+                const float at = (float) (i + 1) / kBlock, inc = std::max (0.0f, std::min (0.45f, (a + (b - a) * at) / sr)), p = y.subPh; float x;
+                if (shape == 1) x = p < 0.25f ? 4 * p : p < 0.75f ? 2 - 4 * p : 4 * p - 4;
+                else if (shape == 2) { x = p < 0.5f ? 1.0f : -1.0f; x += blep (p, inc); float q = p + 0.5f; if (q >= 1) q -= 1; x -= blep (q, inc); x *= 0.7f; }
+                else if (shape == 3) { float q = p + 0.5f; if (q >= 1) q -= 1; x = 2 * q - 1 - blep (q, inc); x *= 0.8f; }
+                else x = std::sin (6.2831853f * p);
+                x = x * norm / (1.0f + drive * std::fabs (x));
+                const float out = x * (g0 + (y.subG - g0) * at); y.pre[0][i] += out; y.pre[1][i] += out;
+                y.subPh += inc; if (y.subPh >= 1) y.subPh -= 1;
+            }
+        }
         template <class G> void layerPitch (Shared& s, int l, G&& v)
         {
             auto& y = layer[(size_t) l]; const float to = layerSemis (s, l, v); y.semis = to; hz0 = y.hz;

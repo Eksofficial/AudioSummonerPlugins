@@ -16,7 +16,7 @@ inline const Theme kLight { 0xf2ebda,0xe6dcc2,0xf8f2e3,0xc4b392,0x17120f,0xd6c8a
     { 0xb0466f,0x2f68a8,0x957619,0x7c48a8,0x17806a,0xa35f0e,0x4a5cb0,0x2a7a46 }, { 0xa0406a,0x2b5f98,0x7d6312,0x6f3f98,0x126e5a,0x8a500a,0x41519c,0x246a3c }, 0x17181a,0x735d09,0x17181a,0x00658c, 0x2e2725,0x4a5a6c,0xffffff,0xe6dcc2,0x9c2440, 0xfbf7ec,0xf8f2e3 };   // parchment: the Rite 2.0 family's light skin (docs/design-system/light-skin.md)
 // The toys' own colours (docs/cabal/onescreen): one an engine, in engine order, and one an effect, in effect order. The same colour is the accent
 // wherever that engine or effect has a panel of its own; a layer keeps its slot colour on the timeline, so that two of one engine stay apart.
-inline constexpr std::uint32_t kEngineTint[12] = { 0x62ab85, 0x8ad6bc, 0xe2c04e, 0x5e8ab8, 0xb7ac6c, 0xb08a4e, 0xf0a9c4, 0xb98be0, 0xaec2fc, 0x5fd0f2, 0xd9622e, 0xb8cc3a };
+inline constexpr std::uint32_t kEngineTint[13] = { 0x62ab85, 0x8ad6bc, 0xe2c04e, 0x5e8ab8, 0xb7ac6c, 0xb08a4e, 0xf0a9c4, 0xb98be0, 0xaec2fc, 0x5fd0f2, 0xd9622e, 0xb8cc3a, 0xb6b2d6 };
 inline constexpr std::uint32_t kFxTint[10] = { 0xe8692e, 0xf08cb0, 0xd8b84a, 0x5ed8b4, 0x5ea2e8, 0xe09a3c, 0x8ea4ff, 0x5cc484, 0xb884f0, 0x8fd0f2 };
 // the tabs that are not about one engine or effect: Spirits (when the layer is empty), Ties, Crypt, Forces, Rites, Grimoire, Main (ember)
 inline constexpr std::uint32_t kPageTint[7] = { 0xe8682e, 0x4fb8a0, 0x8ea4ff, 0x5ea2e8, 0xb884f0, 0xd8b84a, 0xe8682e };

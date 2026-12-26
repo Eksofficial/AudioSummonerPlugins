@@ -1590,8 +1590,15 @@ namespace cnc::toys
         }
 
         // Geiger: the counter and its probe, over a stone that glows. Closeness brings the probe to the stone; Rate swings the needle; a lamp flashes with the clicks
+        // a strike: a ring runs out across the plate
+        inline void shock (Toy& t)
+        {
+            if (t.hit < 0 || t.hit > 0.55f) return; const float r = 0.45f + 2.6f * t.hit; std::vector<V3> ring; for (int i = 0; i <= 28; ++i) { const float a = 6.2831853f * (float) i / 28; ring.push_back ({ r * std::cos (a), r * std::sin (a), 0.22f }); }
+            for (int i = 0; i < 28; ++i) { const V3 q[2] = { ring[(size_t) i], ring[(size_t) i + 1] }; t.c.tube ({ q[0], q[1] }, 0.045f * (1.0f - t.hit / 0.6f), t.B.bone); }
+        }
         inline void geiger (Toy& t)
         {
+            shock (t);
             auto& c = t.c; const auto& B = t.B;
             const float close = t.d[1], rate = clampf (t.d[0] * 0.6f + close * 0.55f);
             const V3 rock { 0.95f, -0.25f, 0.34f };
@@ -1626,6 +1633,84 @@ namespace cnc::toys
             }
         }
 
+        // Noise: one thing for each family. Colours a jar of swirling motes, Tape two reels, Vinyl a turning record, Space a ringed world
+        inline void noise (Toy& t)
+        {
+            shock (t);
+            auto& c = t.c; const auto& B = t.B;
+            const float colour = t.d[0], grain = t.d[1], move = t.d[2];
+            const float spin = 0.25f + 1.4f * move + 0.8f * t.lv;
+            auto mote = [] (int i) { const float x = std::sin (i * 12.9898f) * 43758.5453f; return x - std::floor (x); };
+            if (t.option == 1)                  // tape
+            {
+                if (! t.after)
+                {
+                    c.box ({ 0, 0.1f, 0.30f }, { 2.5f, 0.9f, 0.45f }, B.wood);
+                    for (float x : { -0.68f, 0.68f }) { c.lathe ({ rn (0.62f, 0), rn (0.62f, 0.10f) }, B.steel, 24, { x, -0.02f, 1.20f }, RX (90 * kDeg)); c.lathe ({ rn (0.34f, 0), rn (0.34f, 0.05f) }, t.accent, 20, { x, -0.14f, 1.20f }, RX (90 * kDeg)); c.lathe ({ rn (0.09f, 0), rn (0.05f, 0.08f) }, B.dark, 10, { x, -0.19f, 1.20f }, RX (90 * kDeg)); }
+                    c.box ({ 0, -0.32f, 0.55f }, { 0.42f, 0.16f, 0.22f }, B.brass);
+                }
+                else
+                {
+                    for (float x : { -0.68f, 0.68f }) for (int k = 0; k < 3; ++k) { const float a = kTau * (t.ph (spin * 0.35) + k / 3.0f); const V3 q[2] { { x + 0.12f * std::cos (a), -0.24f, 1.20f + 0.12f * std::sin (a) }, { x + 0.30f * std::cos (a), -0.24f, 1.20f + 0.30f * std::sin (a) } }; c.stroke (q, 2, 0.04f, t.mainBand (B.dark)); }
+                    const V3 tape[4] { { -0.68f, -0.2f, 0.60f }, { -0.2f, -0.42f, 0.56f }, { 0.2f, -0.42f, 0.56f }, { 0.68f, -0.2f, 0.60f } }; c.stroke (tape, 4, 0.025f, t.mainBand (B.dark));
+                }
+                return;
+            }
+            if (t.option == 2)                  // vinyl
+            {
+                if (! t.after)
+                {
+                    c.box ({ 0, 0, 0.20f }, { 2.6f, 1.9f, 0.30f }, B.wood2);
+                    c.lathe ({ rn (1.02f, 0), rn (1.02f, 0.07f) }, B.dark, 40, { -0.22f, 0, 0.36f });
+                    c.lathe ({ rn (0.34f, 0), rn (0.34f, 0.03f) }, t.accent, 24, { -0.22f, 0, 0.43f });
+                    c.lathe ({ rn (0.05f, 0), rn (0.02f, 0.12f) }, B.steel, 8, { -0.22f, 0, 0.45f });
+                    c.tube ({ { 1.05f, 0.62f, 0.40f }, { 1.05f, 0.58f, 0.78f }, { 0.80f, -0.05f, 0.74f }, { 0.34f + 0.2f * colour, -0.34f, 0.50f } }, 0.045f, B.steel);
+                    c.ball ({ 0.34f + 0.2f * colour, -0.34f, 0.50f }, 0.09f, 0.09f, 0.07f, B.brass);
+                }
+                else
+                {
+                    for (int k = 0; k < 3; ++k) c.wave ({ -0.22f, 0, 0.45f }, 0.52f + 0.17f * k, t.mainBand (B.iron), 0.012f, RX (0), 0, kTau);
+                    for (int i = 0; i < 4 + (int) (26 * grain); ++i) { const float a = kTau * (mote (i) + t.ph (0.55)), r = 0.42f + 0.55f * mote (i + 50); c.ball ({ -0.22f + r * std::cos (a), r * std::sin (a), 0.47f }, 0.022f, 0.022f, 0.022f, B.white); }
+                }
+                return;
+            }
+            if (t.option == 3)                  // space
+            {
+                const V3 at { 0, 0, 1.05f };
+                if (! t.after)
+                {
+                    c.lathe ({ rn (0.45f, 0), rn (0.12f, 0.20f), rn (0.08f, 0.40f) }, B.brass, 16, { 0, 0, 0 }, {}, false);
+                    const float r = 0.52f + 0.06f * t.lv; c.ball (at, r, r, r, t.accent);
+                    for (int i = 0; i < 2 + (int) (14 * grain); ++i)
+                    {
+                        const float a = kTau * (mote (i) + t.ph (0.04 + 0.1 * spin)), rr = 1.15f + 0.55f * mote (i + 9), z = at.z + (mote (i + 31) - 0.5f) * 1.5f;
+                        const float tw = 0.5f + 0.5f * t.osc (0.7 + mote (i + 3), mote (i)); c.ball ({ rr * std::cos (a), rr * std::sin (a) * 0.6f, z }, 0.025f + 0.03f * tw, 0.025f + 0.03f * tw, 0.025f + 0.03f * tw, B.white);
+                    }
+                }
+                else for (int k = 0; k < 2; ++k) c.wave (at, 0.86f + 0.22f * k + 0.08f * move * t.osc (0.3, k * 0.5f), t.mainBand (k == 0 ? t.glow : B.bone), 0.045f - 0.015f * k, RX (16 * kDeg) * RY (12 * kDeg), 0, kTau);
+                return;
+            }
+            // colours: a jar of motes, their tint from the colour dial
+            const Mat* tint[4] = { &B.leather, &B.madder, &B.white, &B.woad };
+            if (! t.after)
+            {
+                c.lathe ({ rn (0.92f, 0), rn (0.92f, 0.12f), rn (0.80f, 0.20f) }, B.brass, 24, { 0, 0, 0 }, {}, false);
+                const int n = 24 + (int) (60 * grain);
+                for (int i = 0; i < n; ++i)
+                {
+                    const float h = mote (i), a = kTau * (mote (i + 17) + t.ph (spin * 0.12 * (0.5 + h))), r = 0.66f * std::sqrt (mote (i + 71)), z = 0.34f + 1.45f * h + 0.08f * t.lv * t.osc (3.0, h);
+                    const float s = (0.035f + 0.04f * mote (i + 5)) * (1.25f - 0.5f * grain);
+                    c.ball ({ r * std::cos (a), r * std::sin (a), z }, s, s, s, mote (i + 23) < 0.35f ? t.accent : *tint[(int) clampf (colour * 3.99f, 0, 3)]);
+                }
+                c.lathe ({ rn (0.50f, 0), rn (0.42f, 0.14f), rn (0.10f, 0.20f), rn (0.16f, 0.34f), rn (0.001f, 0.40f) }, B.brass, 20, { 0, 0, 1.98f }, {}, false);
+            }
+            else
+            {
+                for (float z : { 0.24f, 1.98f }) c.wave ({ 0, 0, z }, 0.80f, t.mainBand (B.bone), 0.028f, RX (0), 0, kTau);
+                for (float a : { 0.6f, 2.5f, 3.9f, 5.6f }) { const V3 q[2] { { 0.80f * std::cos (a), 0.80f * std::sin (a), 0.24f }, { 0.80f * std::cos (a), 0.80f * std::sin (a), 1.98f } }; c.stroke (q, 2, 0.016f, t.mainBand (B.bone)); }
+            }
+        }
+
         // one picture: the dais, the toy's solid parts, the ink, then its strokes
         using ToyFn = void (*) (Toy&);
         inline void paint (ToyFn toy, const Live& live, std::uint32_t accent, std::uint32_t* pixels, int w, int h)
@@ -1651,7 +1736,7 @@ namespace cnc::toys
     inline void draw (int engine, const Live& live, std::uint32_t accent, std::uint32_t* pixels, int w, int h)
     {
         using namespace detail;
-        static const ToyFn toys[kEngines] = { relic, codex, dust, iron, strings, breath, choir, flame, idol, witness, legion, geiger };
+        static const ToyFn toys[kEngines] = { relic, codex, dust, iron, strings, breath, choir, flame, idol, witness, legion, geiger, noise };
         paint (engine >= 0 && engine < kEngines ? toys[engine] : nullptr, live, accent, pixels, w, h);
     }
 
@@ -1678,6 +1763,7 @@ namespace cnc::toys
             { "Move the collars: Start, End",       0, 1 },     // Witness
             { "Turn the table: the first two dials", 0, 1 },    // Legion
             { "Move the probe: Closeness, Rate", 1, 0 },        // Geiger
+            { "Stir it: Colour, Grain", 0, 1 },                 // Noise
         };
         return engine >= 0 && engine < kEngines ? table[engine] : Grab { "", -1, -1 };
     }

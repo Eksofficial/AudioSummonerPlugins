@@ -63,6 +63,8 @@ public:
     bool canRedo() const { return ! fwd.empty(); }
     bool undo() { return walk (true); }
     bool redo() { return walk (false); }
+    void nameStep (const char* name) { const juce::ScopedLock sl (guard); if (step.on) step.name = name; }      // what the open step did, for the Undo key
+    Str undoName() const { if (step.on && step.dirty && ! step.name.empty()) return step.name; if (step.on && step.dirty) return "change"; return back.empty() ? Str() : nameOf (back.back()); }
     int side() const { return ab; }             // 0 = A, 1 = B
     void switchSide();                          // one step of undo; B starts as a copy of A
     void copySide();                            // the side heard now over the other one
@@ -92,7 +94,7 @@ public:
     bool applyComposed();                       // the sound of those four, loaded as a preset is: one step of undo
     bool isComposed() const { return getPresetIndex() == 0 && hasComposed.load(); }
     // ---- MAIN's header: how the window plays and looks (message thread; not saved), and what only the loudspeakers hear
-    struct Desk { bool autoFire = false, loop = false, keys = false, tall = false; int unit = 1, toy = 1, fxToy = 1, view = 0, drawer = 0, lane = 0; std::array<juce::String, 8> srcPreset; std::array<int, 8> srcEngine {}; std::array<juce::String, 10> fxPreset; } desk;      // unit: 0 seconds, 1 30 fps, 2 60 fps; toy: SPIRITS shows the large toy
+    struct Desk { bool autoFire = false, loop = false, keys = false, tall = false; int unit = 1, toy = 1, fxToy = 1, view = 0, drawer = 0, lane = 0, popX = 0, popY = 0, drawerX = 0, drawerY = 0, fxBack = 0, playAmt = 0; std::array<juce::String, 8> srcPreset; std::array<int, 8> srcEngine {}; std::array<juce::String, 10> fxPreset; } desk;      // unit: 0 seconds, 1 30 fps, 2 60 fps; toy: SPIRITS shows the large toy
     std::atomic<bool> behindWall { false }, inMono { false }, smallSpeaker { false };      // on what is played, never on a render
 
     Str presetName (int index) const override;  // index 0 while a composed sound holds it: the composed name
@@ -163,8 +165,9 @@ public:
 
 private:
     using Values = std::array<float, cnc::kNumParams>; using Shared = std::shared_ptr<const cnc::State>;
-    struct Step { std::vector<std::array<float, 3>> par; Shared from, to; int abFrom = 0, abTo = 0; juce::uint32 when = 0; bool quick = false; };   // par: index, before, after; quick: made without holding the mouse (wheel, arrows)
+    struct Step { std::vector<std::array<float, 3>> par; Shared from, to; int abFrom = 0, abTo = 0; juce::uint32 when = 0; bool quick = false; std::string name; };   // par: index, before, after; quick: made without holding the mouse (wheel, arrows)
     struct Side { Shared st; Values par {}; };
+    static Str nameOf (const Step& s) { if (! s.name.empty()) return s.name; if (s.abFrom != s.abTo) return "A to B"; if (s.par.size() == 1 && s.from == s.to) return cnc::control ((int) s.par[0][0]).name; return "change"; }
     struct About { Str name, tags, author, text, description; int type = -1; juce::File file; };
     struct Cc { std::uint8_t cc, channel, value; };
 
@@ -186,7 +189,7 @@ private:
     juce::CriticalSection guard;
     cnc::State st; std::atomic<int> gen { 0 }, picked { 0 }; int stateGen = 0; Shared lastShot; int lastShotGen = -1; Str message;
     std::array<std::shared_ptr<cnc::LayerData>, cnc::kLayers> layerNow {}; const cnc::Recording* swellNow = nullptr;
-    struct Open { bool on = false, dirty = false, soft = false, cc = false; int held = 0, ab = 0; juce::int64 mouse = 0; juce::uint32 last = 0; Values before {}; Shared from; std::bitset<cnc::kNumParams> touched; } step;
+    struct Open { std::string name; bool on = false, dirty = false, soft = false, cc = false; int held = 0, ab = 0; juce::int64 mouse = 0; juce::uint32 last = 0; Values before {}; Shared from; std::bitset<cnc::kNumParams> touched; } step;
     Str composed; std::atomic<bool> hasComposed { false }; mutable std::string composedText; mutable Values composedValues {}; mutable int composedGen = -1; mutable bool composedEdited = false; void setComposed (const Str&);
     bool applying = false; std::deque<Step> back, fwd; int ab = 0; Side other; bool otherUsed = false;
     std::vector<About> about; mutable std::string editedText; mutable int editedIndex = -2, editedGen = -1, aboutGen = 0, editedAbout = -1; mutable bool edited = false;

@@ -949,10 +949,30 @@ namespace cnc::ui
         const auto g = grabbed(); if (g.hint == nullptr) return {}; const Str all (g.hint); const int e = fx >= 0 ? -1 : h.engineOf (l); if (e < 0 || e >= kEngines || g.dialX < 0 || g.dialY < 0 || g.dialX >= kDials || g.dialY >= kDials) return all;
         return all.upToFirstOccurrenceOf (": ", true, false) + dialInfo (e, g.dialX, h.mode (l)).name + ", " + dialInfo (e, g.dialY, h.mode (l)).name;
     }
-    void BigToy::tick() { const int w = juce::roundToInt (box().getWidth() * 1.5f), hh = juce::roundToInt (box().getHeight() * 1.5f); if (w > 0 && hh > 0 && (fx >= 0 ? toy.updateFx (h, fx, w, hh) : toy.update (h, l, w, hh))) repaint(); }
+    void BigToy::tick()
+    {
+        {   // the pad is shown only when something is routed to one of the two dials
+            const auto g = grabbed(); std::array<float, 4> now {}; bool routed = false; float at_[2] = { 0.5f, 0.5f }, to[2] = { 0.5f, 0.5f };
+            for (int k = 0; k < 2; ++k)
+            {
+                const int d = k == 0 ? g.dialX : g.dialY; if (d < 0 || d >= (fx >= 0 ? juce::jmin (6, kFxDials[fx]) : 6)) continue; const int c = fx >= 0 ? fxP (fx, d) : layerP (l, d);
+                for (const auto& row : h.st().row) routed = routed || (row.used() && row.dest == c);
+                at_[k] = normOf (control (c), h.get (c)); to[k] = juce::jlimit (0.0f, 1.0f, at_[k] + (h.sounding ? h.v.live[(size_t) c] : 0.0f));
+            }
+            if (routed) now = { at_[0], at_[1], to[0], to[1] }; if (now != ghost) { ghost = now; repaint(); }
+        }
+        const int w = juce::roundToInt (box().getWidth() * 1.5f), hh = juce::roundToInt (box().getHeight() * 1.5f); if (w > 0 && hh > 0 && (fx >= 0 ? toy.updateFx (h, fx, w, hh) : toy.update (h, l, w, hh))) repaint(); }
     void BigToy::paint (G& g)
     {
         const auto r = getLocalBounds().toFloat(); g.setColour (col (T().inset)); g.fillRoundedRectangle (r, 12); toy.draw (g, box());
+        // where the two dials are set (solid), and where modulation is pushing them right now (ring)
+        if (const auto g_ = grabbed(); (g_.dialX >= 0 || g_.dialY >= 0) && ghost != std::array<float, 4> {})
+        {
+            const float side = corner ? 38.0f : 56.0f; const R pad (r.getRight() - side - 8, r.getBottom() - side - (corner ? 22.0f : 28.0f), side, side); g.setColour (col (kDark.inset, 0.8f)); g.fillRoundedRectangle (pad, 6); g.setColour (col (kDark.line2)); g.drawRoundedRectangle (pad, 6, 1); const R in = pad.reduced (6);
+            auto at_ = [&] (float x, float y) { return P2 (in.getX() + in.getWidth() * x, in.getBottom() - in.getHeight() * y); }; const P2 set_ = at_ (ghost[0], ghost[1]), now_ = at_ (ghost[2], ghost[3]);
+            g.setColour (col (kDark.value, 0.5f)); g.drawLine ({ set_, now_ }, 1.0f); g.setColour (col (kDark.text)); g.fillEllipse (R (6, 6).withCentre (set_));
+            if (set_.getDistanceFrom (now_) > 1.5f) { g.setColour (col (kDark.value)); g.drawEllipse (R (8, 8).withCentre (now_), 1.6f); }
+        }
         const Str hint = words(); if (hint.isEmpty()) return; if (tip != hint) tip = hint;
         const float px = corner ? 10.5f : 11.5f; g.setColour (col (kDark.muted)); g.setFont (plex (px)); g.drawFittedText (hint, r.withTrimmedTop (r.getHeight() - (corner ? 17.0f : 20.0f)).translated (0, corner ? -3.0f : -4.0f).reduced (4, 0).toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }

@@ -427,12 +427,16 @@ namespace cnc::ui
         struct Drawer : Ctl      // the ground of a pop-up over the page: its frame in its colour, its name, what a click does not fall through
         {
             Drawer (Host& x, const Str& n, int tint_) : Ctl (x), name (n), tint (tint_) { setTitle (n); } Str name; int tint;
+            std::function<void (juce::Point<int>)> dragged; juce::Point<int> was; bool moving = false;      // by its title, out of the way of what it covers
+            void mouseMove (const juce::MouseEvent& e) override { setMouseCursor (dragged && e.y < 38 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor); }
+            void mouseDown (const juce::MouseEvent& e) override { moving = dragged && e.y < 38; was = e.getScreenPosition(); }
+            void mouseDrag (const juce::MouseEvent& e) override { if (! moving) return; const float scale = juce::Component::getApproximateScaleFactorForComponent (this); const auto now = e.getScreenPosition(); const juce::Point<int> by (juce::roundToInt ((float) (now.x - was.x) / scale), juce::roundToInt ((float) (now.y - was.y) / scale)); if (by.isOrigin()) return; was = now; dragged (by); }
             void paint (G& g) override
             {
                 const auto r = getLocalBounds().toFloat().reduced (1); const Col k = tinted (kCardTint[tint]);
                 g.setColour (col (T().panel).interpolatedWith (k, 0.04f)); g.fillRoundedRectangle (r, 11); g.setColour (k.withAlpha (0.85f)); g.drawRoundedRectangle (r, 11, 1.3f); const R in = r.reduced (5);
                 for (int c = 0; c < 4; ++c) { const float x = c & 1 ? in.getRight() : in.getX(), y = c & 2 ? in.getBottom() : in.getY(), sx = c & 1 ? -1.0f : 1.0f, sy = c & 2 ? -1.0f : 1.0f; g.fillRect (R (juce::jmin (x, x + 9 * sx), y - 0.6f, 9, 1.3f)); g.fillRect (R (x - 0.6f, juce::jmin (y, y + 9 * sy), 1.3f, 9)); }
-                if (name.isNotEmpty()) { text (g, name, R (16, 9, 200, 24), fell (19), col (T().text)); g.setColour (col (T().line2, 0.7f)); g.fillRect (R (14, 38, r.getWidth() - 26, 1)); }
+                if (name.isNotEmpty()) { g.setColour (col (T().line2)); for (int i = 0; i < 2; ++i) for (int k = 0; k < 6; ++k) g.fillEllipse (r.getCentreX() - 15 + (float) k * 6, 6 + (float) i * 5, 1.8f, 1.8f); text (g, name, R (16, 9, 200, 24), fell (19), col (T().text)); g.setColour (col (T().line2, 0.7f)); g.fillRect (R (14, 38, r.getWidth() - 26, 1)); }
             }
         };
 
@@ -593,7 +597,7 @@ namespace cnc::ui
                 auto v = [this] (int d) { return h.get (fxP (f, d)); };
                 switch (f) { case xDrive: return "+" + Str (juce::roundToInt (v (0))) + " dB"; case xChorus: return Str (juce::roundToInt (v (0))) + " voices"; case xTransient: return (v (0) >= 0 ? "+" : "") + Str (juce::roundToInt (v (0))) + " attack"; case xEq: return "8 bands"; case xComp: return Str (v (1), 1) + " : 1"; default: return "Mix " + Str (juce::roundToInt (v (kFxDials[f] - 1))) + " %"; }
             }
-            void flip() { h.change (fxOn (f), h.on (fxOn (f)) ? 0.0f : 1.0f); h.remake(); repaint(); }
+            void flip() { const bool was_ = h.on (fxOn (f)); h.change (fxOn (f), was_ ? 0.0f : 1.0f); if (was_ && h.focusFx == f) h.focusFx = -1; h.remake(); repaint(); }
             void open() { h.focusFx = f; h.status = Str (kEffect[f]) + " is open."; h.remake(); repaint(); }
             void tick() override { const bool moved = toy.updateFx (h, f, 48, 48); const Str n = words() + (h.st().fxBypass ? "-" : "") + (h.focusFx == f ? "*" : ""); if (n != was) { was = n; repaint(); } else if (moved) repaint (toyBox().toNearestInt()); }
             void paint (G& g) override
@@ -631,6 +635,40 @@ namespace cnc::ui
         {
             std::vector<float> o; for (const auto& i : items) o.push_back (i.clip != nullptr && i.clip->hit >= 0 ? (float) ((double) i.clip->hit / i.clip->sr) : planned); return o;
         }
+        struct FilterSend : Ctl      // over Filter 1's curve while this layer passes no filter: a drag on it sends the layer there and tunes it
+        {
+            FilterSend (Host& x, int l_) : Ctl (x), l (l_) { setTitle ("Send to Filter 1"); tip = "This layer passes no filter. Drag here: it goes through Filter 1, cutoff across, resonance up."; setMouseCursor (juce::MouseCursor::DraggingHandCursor); }
+            int l; bool sent = false;
+            void paint (G& g) override { if (sent) return; const auto r = getLocalBounds().toFloat(); g.setColour (col (kDark.inset, hot ? 0.55f : 0.72f)); g.fillRoundedRectangle (r, 6); text (g, "Not filtered: drag to send", r, plex (10.5f, 1), col (kDark.value), Just::centred); }
+            void put_ (P2 at) { const float x = juce::jlimit (0.0f, 1.0f, at.x / (float) getWidth()), y = juce::jlimit (0.0f, 1.0f, 1 - at.y / (float) getHeight()); h.change (filterP (0, fCutoff), valueOf (control (filterP (0, fCutoff)), x)); h.change (filterP (0, fReso), valueOf (control (filterP (0, fReso)), y * 0.8f)); }
+            void mouseDown (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu()) return; sent = true; h.change (layerS (l, sToF1), 1); if (! h.on (filterS (0, gOn))) h.change (filterS (0, gOn), 1); h.status = h.nodeName (l) + " now goes through Filter 1."; repaint(); }
+            void mouseDrag (const juce::MouseEvent& e) override { if (sent && e.getDistanceFromDragStart() > 3) put_ (e.position); }
+            void mouseUp (const juce::MouseEvent&) override { if (! sent) return; h.audition(); h.remake(); }
+        };
+        // a layer dial turned into "how far the playing moves it": up or down from the middle, an ordinary matrix row underneath
+        struct AmountKnob : Ctl
+        {
+            AmountKnob (Host& x, int src_, int dest_, const Str& n, Col k) : Ctl (x), src (src_), dest (dest_), name (n), colour (k) { setTitle (n + " amount"); tip = "How far " + srcName (src).toLowerCase() + " moves " + n + ". Drag up or down; double-click takes it off."; setMouseCursor (juce::MouseCursor::UpDownResizeCursor); }
+            int src, dest; Str name; Col colour; float from = 0, was = -999;
+            int rowOf() const { for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.source == src && r.dest == dest) return i; return -1; }
+            float amount() const { const int r = rowOf(); return r < 0 ? 0.0f : h.get (pRows + r); }
+            void tick() override { const float a = amount(); if (a != was) { was = a; repaint(); } }
+            void paint (G& g) override
+            {
+                const auto r = getLocalBounds().toFloat(); const bool can = routable (dest); const float a = can ? amount() : 0.0f; const P2 c (r.getCentreX(), 34); const float rad = 25;
+                g.setColour (col (T().inset)); g.fillEllipse (R (2 * rad, 2 * rad).withCentre (c)); juce::Path track; track.addCentredArc (c.x, c.y, rad + 3, rad + 3, 0, -2.3562f, 2.3562f, true); g.setColour (col (T().line2)); g.strokePath (track, juce::PathStrokeType (2.0f));
+                if (a != 0) { juce::Path arc; arc.addCentredArc (c.x, c.y, rad + 3, rad + 3, 0, 0, 2.3562f * juce::jlimit (-1.0f, 1.0f, a / 100), true); g.setColour (colour); g.strokePath (arc, juce::PathStrokeType (3.0f)); }
+                g.setColour (col (T().line2)); g.drawLine (c.x, c.y - rad - 6, c.x, c.y - rad, 1.5f);
+                text (g, ! can ? Str ("-") : a == 0 ? Str ("0") : (a > 0 ? "+" : "") + Str (juce::roundToInt (a)) + "%", R (c.x - rad, c.y - 8, 2 * rad, 16), mono (11.5f), col (a != 0 ? T().value : T().muted), Just::centred);
+                text (g, name, R (0, 63, r.getWidth(), 15), plex (11.5f), col (T().text2), Just::centred);
+                if (hot && can) { g.setColour (colour.withAlpha (0.7f)); g.drawEllipse (R (2 * rad, 2 * rad).withCentre (c), 1.2f); }
+            }
+            void put_ (float a) { int r = rowOf(); if (r < 0) { if (a == 0 || ! h.connect (src, dest, a)) return; r = rowOf(); } if (r >= 0) h.change (pRows + r, a); }
+            void mouseDown (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu()) return; from = amount(); }
+            void mouseDrag (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu() || ! routable (dest) || e.getDistanceFromDragStart() < 3) return; float a = juce::jlimit (-100.0f, 100.0f, std::round (from - (float) e.getDistanceFromDragStartY() * (e.mods.isShiftDown() ? 0.2f : 0.8f))); if (std::abs (a) < 3) a = 0; put_ (a); h.status = srcName (src) + " moves " + h.destName (dest) + " by " + Str (juce::roundToInt (a)) + " %."; }
+            void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu() && e.getDistanceFromDragStart() >= 3) { h.audition(); h.remake(); } }
+            void mouseDoubleClick (const juce::MouseEvent&) override { const int r = rowOf(); if (r < 0) return; h.edit ([r] (State& s) { s.row[(size_t) r] = Row {}; }); h.status = "Taken off."; h.remake(); }
+        };
         struct DragButton : Ctl      // files to drag into the game's folder or the DAW
         {
             DragButton (Host& x, const Str& t, std::function<juce::StringArray()> f) : Ctl (x), label (t), files (std::move (f)) { setTitle (t); setMouseCursor (juce::MouseCursor::DraggingHandCursor); }
@@ -770,7 +808,7 @@ namespace cnc::ui
         struct Main : Page
         {
             Screen* screen = nullptr; std::array<LayerTile*, kLayers> tile {}; std::vector<std::unique_ptr<Ctl>> dyn, focus, pop; std::vector<std::unique_ptr<Ctl>>* into = &dyn; int builtH = 0, shownLayer = -1, shownEngine = -1, shownFx = -1, shownWay = -1, shownDrawer = -1;
-            int way() const { return (h.on (layerS (h.layer, sToF1)) ? 1 : 0) + (h.on (layerS (h.layer, sToF2)) ? 2 : 0) + 4 * h.p.desk.view + 64 * (h.geti (fxS (xComp, vB)) != 0 ? 1 : 0); }      // focus: the chosen layer's panel, built anew by itself; pop: what a card opened
+            int way() const { return (h.on (layerS (h.layer, sToF1)) ? 1 : 0) + (h.on (layerS (h.layer, sToF2)) ? 2 : 0) + 4 * h.p.desk.view + 64 * (h.geti (fxS (xComp, vB)) != 0 ? 1 : 0) + 128 * h.p.desk.playAmt; }      // focus: the chosen layer's panel, built anew by itself; pop: what a card opened
             explicit Main (Host& x) : Page (x) { back = [this] (G& g) { cards (g); }; }
             float extra() const { return (float) (getHeight() - 820); }
             template <class C, class... A> C& put (R r, A&&... a) { auto u = std::make_unique<C> (h, std::forward<A> (a)...); auto& c = *u; c.setBounds (r.toNearestInt()); addAndMakeVisible (c); into->push_back (std::move (u)); return c; }
@@ -799,6 +837,7 @@ namespace cnc::ui
             void knob (int i, int c, const Str& name, Col colour, const DialInfo* di = nullptr)
             {
                 const float e = extra(), cx = 566.0f + 99.3f * (float) (i % 4), cy = 521.0f + 93.0f * (float) (i / 4) + e;
+                if (const int s = h.p.desk.playAmt; s > 0) { put<AmountKnob> (R (cx - 46, cy - 34, 92, 80), s, c, name, colour); return; }
                 auto& d = put<Dial> (R (cx - 46, cy - 34, 92, 86), c, name, colour, di); d.rad = 25; d.numSize = 12; d.nameSize = 12.5f; d.setTitle (name);
                 put<ModChip> (R (cx - 27, cy + 51, 54, 12), c);
             }
@@ -822,12 +861,17 @@ namespace cnc::ui
                 for (int i = 0; i < 6; ++i) { const DialInfo* di = &dialInfo (en, i, h.mode (l)); knob (i, layerP (l, i), di->name, own, di); }
                 knob (6, layerP (l, lLevel), "Level", own);
                 const bool sync = h.on (layerS (l, sAmpSync)); knob (7, layerS (l, sDelay), "Delay", own);
-                for (auto it = focus.rbegin(); it != focus.rend(); ++it) if (auto* d = dynamic_cast<Dial*> (it->get())) { d->num = [sync] (float v) { return sync ? Str (v, 2) + " b" : v < 1 ? Str (juce::roundToInt (v * 1000)) + " ms" : Str (v, 2) + " s"; }; break; }
+                if (h.p.desk.playAmt == 0) for (auto it = focus.rbegin(); it != focus.rend(); ++it) if (auto* d = dynamic_cast<Dial*> (it->get())) { d->num = [sync] (float v) { return sync ? Str (v, 2) + " b" : v < 1 ? Str (juce::roundToInt (v * 1000)) + " ms" : Str (v, 2) + " s"; }; break; }
+                {   // "Play amount": the eight dials set how far playing moves them
+                    static const int from[4] = { mVel, mPress, mSlide, mWheel }; const bool on = h.p.desk.playAmt > 0;
+                    toggle (R (622, 683 + e, 92, 17), "Play amount", [H] { H->p.desk.playAmt = H->p.desk.playAmt > 0 ? 0 : (int) mVel; H->remake(); }, [H] { return H->p.desk.playAmt > 0; }, "Turn the eight dials into depth settings: how far your playing moves each one.");
+                    if (on) { auto& s = put<Seg> (R (716, 683 + e, 192, 17), juce::StringArray { "Velocity", "Press", "Slide", "Wheel" }, std::function<int()> ([H] { for (int i = 0; i < 4; ++i) if (from[i] == H->p.desk.playAmt) return i; return 0; }), std::function<void (int)> ([H] (int v) { H->p.desk.playAmt = from[juce::jlimit (0, 3, v)]; H->remake(); })); s.tip = "Which way of playing you are setting."; }
+                }
                 // under the picture: the filter and the envelope with their numbers, and the pitch
                 const int f = h.on (layerS (l, sToF1)) ? 0 : h.on (layerS (l, sToF2)) ? 1 : -1;
                 auto num = [this, e] (float x, float y, float w, int c2, const char* name) { auto& n = put<Num> (R (x, y + e, w, 16), c2, name, col (T().value)); n.tip = Str (name) + " of this layer."; return &n; };
                 if (f >= 0) { picture (R (31, 638 + e, 196, 40), [f] (Panel& p) { mainFilterView (p, p.getLocalBounds().toFloat(), f); }); num (31, 681, 108, filterP (f, fCutoff), "Cutoff")->tip = "Filter " + Str (f + 1) + ", for every layer on it."; num (141, 681, 86, filterP (f, fReso), "Reso")->tip = "Filter " + Str (f + 1) + ", for every layer on it."; }
-                else button (R (31, 646 + e, 196, 26), "Send it to Filter 1", [H, l] { H->change (layerS (l, sToF1), 1); H->remake(); }, "This layer does not pass a filter now.");
+                else { picture (R (31, 638 + e, 196, 40), [] (Panel& p) { mainFilterView (p, p.getLocalBounds().toFloat(), 0); }); put<FilterSend> (R (31, 638 + e, 196, 40), l); }
                 picture (R (233, 638 + e, 178, 40), [l] (Panel& p) { mainEnvView (p, p.getLocalBounds().toFloat(), l); });
                 num (233, 681, 90, layerP (l, lA), "Attack"); num (325, 681, 86, layerP (l, lD), "Decay");
                 num (417, 640, 89, layerP (l, lOct), "Oct"); num (417, 660, 89, layerP (l, lSemi), "Semi");
@@ -862,23 +906,33 @@ namespace cnc::ui
             {
                 const int l = h.layer; if (! used (h, l)) return; auto& r = juce::Random::getSystemRandom(); if (h.grain != nullptr) h.grain->ask (l);
                 for (int d = 0; d < 6; ++d) { const int c = layerP (l, d); if (h.st().locked (c)) continue; h.change (c, valueOf (control (c), 0.12f + 0.76f * r.nextFloat())); }
-                h.audition(); h.status = "New dials for " + h.nodeName (l) + ". Undo brings the old ones back.";
+                h.p.nameStep ("Roll"); h.audition(); h.status = "New dials for " + h.nodeName (l) + ". Undo brings the old ones back.";
             }
             void effectsPop()
             {
                 Host* H = &h; const float e = extra(); const R at (21, 404 + e, 640, 300); const float x = at.getX(), y = at.getY();
                 put<Drawer> (at, "Effects", 0);
-                toggle (R (x + 410, y + 10, 82, 22), "Bypass all", [H] { H->edit ([] (State& s) { s.fxBypass = ! s.fxBypass; }); H->remake(); }, [H] { return H->st().fxBypass; }, "The whole effect chain off and on.");
+                slider (R (x + 180, y + 11, 200, 20), pFxMix, "Mix", 30, T().value);
+                toggle (R (x + 412, y + 10, 60, 22), "On", [H] { H->edit ([] (State& s) { s.fxBypass = ! s.fxBypass; }); H->remake(); }, [H] { return ! H->st().fxBypass; }, "The whole effect chain in or out.");
                 button (R (x + 498, y + 10, 96, 22), "All of it: Crypt >", [H]
                 {
                     const int f = juce::jmax (0, H->focusFx); H->goTo (2); juce::Component::SafePointer<juce::Component> root (H->root);
                     juce::MessageManager::callAsync ([root, f] { if (auto* w = dynamic_cast<Window*> (root.getComponent())) { int k = 0; for (auto& c : w->page[2]->parts) if (auto* q = dynamic_cast<Panel*> (c.get())) { if (k == (f < 6 ? 1 : 2)) q->open (f < 6 ? f : f - 6); ++k; } } });
                 }, "Every control of each effect, and its graphs.");
                 static const int order[10] = { xDrive, xTransient, xComp, xDelay, xAfter, xChorus, xEq, xTape, xGrain, xReverb };
-                for (int i = 0; i < 10; ++i) put<FxTile> (R (x + 12 + 124.0f * (float) (i % 5), y + 46 + 33.0f * (float) (i / 5), 120, 30), order[i]);
-                const int f = h.focusFx >= 0 ? h.focusFx : xReverb; h.focusFx = f; const Col own = tinted (kFxTint[f]);
+                // only the effects in the chain, and the one opened from elsewhere; "Add" brings in any other
+                int first = -1; for (const int e_ : order) if (h.on (fxOn (e_))) { first = e_; break; }
+                if (h.focusFx < 0) h.focusFx = first >= 0 ? first : (int) xReverb; const int f = h.focusFx; const Col own = tinted (kFxTint[f]);
+                int shown = 0; for (const int e_ : order) if (h.on (fxOn (e_)) || e_ == f) { put<FxTile> (R (x + 12 + 124.0f * (float) (shown % 5), y + 46 + 33.0f * (float) (shown / 5), 120, 30), e_); ++shown; }
+                if (shown < 10) button (R (x + 12 + 124.0f * (float) (shown % 5), y + 46 + 33.0f * (float) (shown / 5), 120, 30), "+ Add effect", [this, H]
+                {
+                    juce::PopupMenu m; juce::Component::SafePointer<juce::Component> root (H->root);
+                    static const int all[10] = { xDrive, xTransient, xComp, xDelay, xAfter, xChorus, xEq, xTape, xGrain, xReverb };
+                    for (const int e_ : all) if (! H->on (fxOn (e_))) m.addItem (kEffect[e_], [H, e_, root] { if (root == nullptr) return; H->focusFx = e_; H->change (fxOn (e_), 1.0f); H->audition(); H->remake(); });
+                    m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (H->root).withMousePosition());
+                }, "Put another effect in the chain.");
                 auto& toy = put<BigToy> (R (x + 12, y + 114, 224, 146), 0, f); toy.corner = true;
-                toggle (R (x + 244, y + 115, 44, 21), "On", [H, f] { H->change (fxOn (f), H->on (fxOn (f)) ? 0.0f : 1.0f); H->remake(); }, [H, f] { return H->on (fxOn (f)); }, "This effect in or out of the chain.");
+                toggle (R (x + 244, y + 115, 44, 21), "On", [H, f] { const bool was_ = H->on (fxOn (f)); H->change (fxOn (f), was_ ? 0.0f : 1.0f); if (was_) H->focusFx = -1; H->remake(); }, [H, f] { return H->on (fxOn (f)); }, "This effect in or out of the chain.");
                 const bool three = f == xComp && h.geti (fxS (xComp, vB)) != 0; const R tat (x + 294, y + 115, 150.0f, 21);
                 if (f == xComp) toggle (R (x + 450, y + 115, 58, 21), "3 bands", [H, three] { H->change (fxS (xComp, vB), three ? 0.0f : 1.0f); H->remake(); }, [three] { return three; }, "Low, mid and high each compressed and driven by themselves.");
                 auto choose = [this, H, f, tat] (juce::StringArray items, const Str& tip) { auto& m = put<Menu> (tat, std::move (items), [H, f] { return H->geti (fxS (f, vA)); }, [H, f] (int v) { H->change (fxS (f, vA), (float) v); H->audition(); }); m.ctl = fxS (f, vA); m.tip = tip; };
@@ -906,7 +960,19 @@ namespace cnc::ui
                     { 6, { 0, 1, 2, 3, 4, 5 }, { "Fade", "Smear", "Focus", "Bend", "Tilt", "Mix" } }, { 6, { 0, 1, 2, 5, 6, 7 }, { "Size", "Decay", "Pre-delay", "Early", "Motion", "Mix" } } };
                 static const Six split { 8, { 9, 12, 15, 18, 10, 13, 16, 6 }, { "Low thresh", "Mid thresh", "High thresh", "Mix", "Low drive", "Mid drive", "High drive", "Makeup" } };
                 const auto& k = three ? split : six[f]; const int across = k.n > 6 ? 4 : 3;
-                for (int i = 0; i < k.n; ++i)
+                std::vector<int> rest; if (f != xEq) for (int d = 0; d < kFxDials[f]; ++d) { bool seen = false; for (int i = 0; i < k.n; ++i) seen = seen || k.d[i] == d; if (! seen) rest.push_back (d); }
+                const bool back = h.p.desk.fxBack != 0 && ! rest.empty();
+                if (! rest.empty()) toggle (R (x + 14, y + 116, 74, 19), back ? "< Front" : "All dials >", [H] { H->p.desk.fxBack ^= 1; H->remake(); }, [back] { return back; }, "Turn the panel over for the rest of this effect's dials.");
+                if (back)
+                {
+                    toy.setVisible (false);
+                    for (int i = 0; i < (int) rest.size(); ++i)
+                    {
+                        const int c = fxP (f, rest[(size_t) i]); Str n = Str (control (c).name).fromFirstOccurrenceOf (" ", false, false); n = n.substring (0, 1).toUpperCase() + n.substring (1); if (juce::CharacterFunctions::isDigit (n[0])) n = "Tap " + n;
+                        auto& d = put<Dial> (R (x + 14 + 87.0f * (float) (i % 7), y + 138 + 66.0f * (float) (i / 7), 84, 62), c, n, own); d.rad = 17; d.nameSize = 10.5f; d.numSize = 10.5f; d.setTitle (n); d.tip = n + ".";
+                    }
+                }
+                else for (int i = 0; i < k.n; ++i)
                 {
                     const float w = 388.0f / (float) across, cx = x + 240 + w * ((float) (i % across) + 0.5f), cy = y + 162 + 66.0f * (float) (i / across); const int c = f == xEq ? eqBand (i, 1) : fxP (f, k.d[i]);
                     auto& d = put<Dial> (R (cx - 40, cy - 25, 80, 62), c, k.name[i], own); d.rad = 17; d.nameSize = 11; d.numSize = 10.5f; d.setTitle (k.name[i]); d.tip = Str (k.name[i]) + ".";
@@ -1003,6 +1069,13 @@ namespace cnc::ui
                     case 1: effectsPop(); break; case 2: macrosPop(); break; case 3: takesPop(); break; case 4: exportPop(); break; case 5: modPop(); break; default: break;
                 }
                 shownFx = h.focusFx; if (shownDrawer > 0 && shownDrawer < 5) button (R (pop.front()->getRight() - 32.0f, pop.front()->getY() + 10.0f, 22, 22), "x", [this] { h.p.desk.drawer = 0; h.remake(); }, "Close. Escape does the same.");
+                if (shownDrawer > 0 && shownDrawer < 4) if (auto* d = dynamic_cast<Drawer*> (pop.front().get()))
+                {
+                    const auto home = d->getPosition(); const int wide_ = d->getWidth();
+                    auto place_ = [this, home, wide_] (juce::Point<int> to) { auto& k = h.p.desk; k.drawerX = juce::jlimit (6 - home.x, Window::kW - 6 - wide_ - home.x, to.x); k.drawerY = juce::jlimit (50 - home.y, getHeight() - 80 - home.y, to.y); return juce::Point<int> (k.drawerX, k.drawerY); };
+                    const auto at_ = place_ ({ h.p.desk.drawerX, h.p.desk.drawerY }); for (auto& c : pop) c->setTopLeftPosition (c->getPosition() + at_);
+                    d->dragged = [this, place_] (juce::Point<int> by) { const juce::Point<int> from (h.p.desk.drawerX, h.p.desk.drawerY); const auto moved_ = place_ (from + by) - from; for (auto& c : pop) c->setTopLeftPosition (c->getPosition() + moved_); };
+                }
                 into = &dyn; for (auto& c : pop) c->tick();
             }
             void moveStrip (float e)

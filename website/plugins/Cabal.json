@@ -28,8 +28,8 @@
   {
    "title": "What it is",
    "paras": [
-    "Cabal is a synthesizer for sound design: creatures, whooshes, impacts, machines, weapons, magic, ambiences and interface sounds, and pads, basses and keys when you want them. A sound has up to **eight layers**. Each layer runs one of **twelve engines**, and **ties** let one layer drive another from the inside, so that one can strike, excite, vocode, bend, ring or duck the next.",
-    "Around the layers are two filters, modulators you drop straight onto dials, a drawn flight round the listener with Doppler, ten effects, and tools that turn one sound into a whole set of variations. It runs in stereo, 5.1 and 7.1, and comes with 160 factory presets, an empty one called **Plain**, and 210 presets for single engines and effects.",
+    "Cabal is a synthesizer for sound design: creatures, whooshes, impacts, machines, weapons, magic, ambiences and interface sounds, and pads, basses and keys when you want them. A sound has up to **eight layers**. Each layer runs one of **thirteen engines**, and **ties** let one layer drive another from the inside, so that one can strike, excite, vocode, bend, ring or duck the next.",
+    "Around the layers are two filters, modulators you drop straight onto dials, a drawn flight round the listener with Doppler, ten effects, and tools that turn one sound into a whole set of variations. It runs in stereo, 5.1 and 7.1, and comes with 163 factory presets, an empty one called **Plain**, and 210 presets for single engines and effects.",
     "The header holds the preset, seven pages, **Play**, **Weight**, the main level and the gear menu. **MAIN** shows the whole sound on one screen. **SPIRITS** is the voice: layers, filters and modulators. **TIES** holds the connections between layers. **CRYPT** holds the effects. **FORCES** lists the modulation and the settings for MIDI, voices, tuning and quality. **RITES** holds Flight, Gesture, chords, arpeggiator, steps and stutter. **GRIMOIRE** is for presets."
    ]
   },
@@ -43,7 +43,7 @@
     "Play some keys, or click **Keys** in MAIN's toolbar. The **Play** button at the top plays the preset's gesture.",
     "Turn the eight **macros** (on the **Macros** card of MAIN, or in the strip at the foot of the other pages). A preset can give them its own names, and each does what that sound needs. When a preset has no names of its own they are Light, Swell, Air, Closeness, Age, Grit, Drift and Depths.",
     "**To build your own**, choose the preset **Plain**: one layer is filled with the Idol engine and the others are empty.",
-    "On SPIRITS, double-click a layer card to choose its engine, or press **+** on an empty slot. In the engine list you can use the arrows and Enter, the keys 1 to 9, 0, - and =, or Esc to close.",
+    "On SPIRITS, double-click a layer card to choose its engine, or press **+** on an empty slot. In the engine list you can use the arrows and Enter, the keys 1 to 9, 0, -, = and N, or Esc to close.",
     "Shape the chosen layer in its tabs: **Source**, the engine's own tab, **Amp**, **Unison**, **Mix** and **Notes**.",
     "Add a second layer, open **TIES**, and connect the two. An Excite tie from a hard, short layer into a ringing one is a good first try.",
     "Open a modulator panel at the bottom and drag its tab onto a dial.",
@@ -87,7 +87,7 @@
    "title": "Layers, engines and the mix pad",
    "paras": [
     "Each layer card has mute (M), solo (S) and pan. Click a card to open it, double-click it to change its engine, and drag it onto another card to swap the two (their ties and modulation go with them). Right-click offers: choose its engine, mute, hear it alone, or empty it.",
-    "Every layer has its own octave, semitone, fine tune and key follow, its own amp envelope (delay, attack, hold, decay, sustain, release, curve, velocity, and Loop and In beats), up to 8 unison voices with detune, blend and width, and on the Mix tab a level, pan, drive up to 24 dB and its route.",
+    "Every layer has its own octave, semitone, fine tune and key follow, its own amp envelope (delay, attack, hold, decay, sustain, release, curve, velocity, and Loop and In beats), up to 8 unison voices with detune, blend and width, a **sub oscillator** on the Sub tab (sine, triangle, square or saw, one to three octaves down, with drive), and on the Mix tab a level, pan, drive up to 24 dB and its route.",
     "The **Mix pad** places the eight layers round a square and blends them with one point. It can be moved **By hand**, along a drawn **Path**, or **Follow** two modulators. Closeness, Spread, Smooth, Floor and Depth set how the blend behaves. In Path, double-click adds a point, drag moves it and right-click removes it."
    ],
    "table": {
@@ -156,6 +156,11 @@
       "Geiger",
       "Counter",
       "A Geiger counter: clicks and ticks whose rate climbs as the source comes closer, with a scintillator chirp and an alarm."
+     ],
+     [
+      "Noise",
+      "Noise",
+      "Colours, tape, vinyl and space, all synthesised; air and crackle on their own, or a wind that bows Strings and blows Iron through a tie."
      ]
     ]
    }
@@ -317,8 +322,11 @@
    ],
    "bullets": [
     "A new connection is **+35 %**. Hold **Alt** as you drop to make it move the other way (-35 %).",
-    "Hold the drag for about half a second over a **tab or page name** to open it, then drop there. **Main**, **Spirits** and **Grimoire** are the tabs; **Ties**, **Crypt**, **Forces** and **Rites** open as pop-ups over them, from the cards at the foot of Main or the gear menu, and Escape closes them. **Lanes** over the timeline draws pitch, level and four moving lines under it. The Compressor can work in **three bands**, each with its own threshold, drive and level.",
+    "Hold the drag for about half a second over a **tab or page name** to open it, then drop there. **Main**, **Spirits** and **Grimoire** are the tabs; **Ties**, **Crypt**, **Forces** and **Rites** open as pop-ups over them, from the cards at the foot of Main or the gear menu, and Escape closes them. Nothing is dimmed: drag a pop-up or drawer by its title and keep working beside it. **Lanes** over the timeline draws pitch, level and four moving lines under it. The Compressor can work in **three bands**, each with its own threshold, drive and level.",
     "**Alt-drag a dial** to set the depth of the modulator you used last.",
+    "**Play amount** under a layer's dials on Main turns all eight into depth dials for velocity, pressure, slide or mod wheel; double-click a dial to take its row off.",
+    "A small square on a toy shows where its two dials are set (dot) and where modulation holds them now (ring).",
+    "The bottom line names the last step on its **Undo** key, and **Drag last take** drags what you just played into your DAW as MIDI.",
     "**Right-click a dial**: under *Moved by* you can set the amount or choose **Remove**. *Move it with* connects a source without dragging, including the macros.",
     "Hover a dial to read what moves it in the status line at the bottom."
    ],
@@ -586,7 +594,7 @@
   }
  ],
  "readme": {
-  "intro": "Cabal is a layered synthesizer for sound design: up to eight layers, twelve engines and ties that let one layer drive another, with filters, drag-and-drop modulation, a drawn flight round the listener, ten effects and variation sets. Stereo, 5.1 and 7.1.",
+  "intro": "Cabal is a layered synthesizer for sound design: up to eight layers, thirteen engines and ties that let one layer drive another, with filters, drag-and-drop modulation, a drawn flight round the listener, ten effects and variation sets. Stereo, 5.1 and 7.1.",
   "install": [
    "Copy Cabal.vst3 into C:\\Program Files\\Common Files\\VST3 (macOS: /Library/Audio/Plug-Ins/VST3).",
    "Rescan plugins in your DAW and put Cabal on an instrument track."
