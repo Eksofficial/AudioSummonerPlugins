@@ -248,6 +248,8 @@ Not built any more: `retired/CabalFX/plugin.cmake` built the same source with `C
 
 **Three tabs.** Main, Spirits and Grimoire are tabs (`kPageOrder`). Ties, Crypt, Forces and Rites are still pages with their old indices, shown as pop-ups over the tab underneath (`isPop`, `Window::base`, `PopShade`): from the cards at the foot of MAIN, the gear menu, or `Host::goTo`. Escape, the cross and a click outside close them.
 
+**Lanes on MAIN.** `desk.lane` 1..6 shows `MoveStrip` (PageMain.cpp) over the lower timeline: the Gesture's pitch, level and four lanes on the timeline's own time. The first line drawn on a gesture that is off switches it on with Exact length off, so tails are not cut.
+
 ## Compressor in three bands (1.6.0)
 
 `fxS (xComp, vB)` 1 turns it on; the dials are `comp_x1`, `comp_x2` and `comp_lo|mid|hi_thr|drive|gain` (`CabalTable.h`, DSP in `FxDynamics.h`). Linkwitz-Riley splits, drive at twice the rate, and the Mix is made inside so dry and wet have the same phase. Each threshold is an offset from the main one. Variations leave the band dials alone.

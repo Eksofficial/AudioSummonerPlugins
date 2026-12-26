@@ -96,7 +96,7 @@ namespace cnc::ui
             float levelTall (int l) const { return juce::jlimit (0.25f, 1.0f, 1 + h.get (layerP (l, lLevel)) / 30.0f) * (laneH() - 11); }
             void gather()
             {
-                hit = hitSec (h); float end = 0.4f; swing = -1;
+                hit = hitSec (h); float end = h.p.desk.lane > 0 ? juce::jmax (0.4f, h.st().gesture.seconds) : 0.4f; swing = -1;
                 for (int l = 0; l < kLayers; ++l) { auto& s = span[(size_t) l]; s = spanOf (h, l); if (! s.on) continue; end = juce::jmax (end, s.silent ? s.start + 0.1f : s.end); if (s.start > 0.001f && s.start < hit - 0.002f && (swing < 0 || s.start < swing)) swing = s.start; }
                 settle = h.st().settle;
                 if (settle < 0) { auto get = [&h = h] (int c) { return h.get (c); }; const int l = marks::hitLayer (get, h.st(), h.p.tempo()); settle = l < 0 ? hit : hit + juce::jmin (span[(size_t) l].end - hit, span[(size_t) l].e.attack + span[(size_t) l].e.hold + span[(size_t) l].e.decay * 0.5f); }
@@ -649,6 +649,39 @@ namespace cnc::ui
         }
 
         //====================================================================== the page
+        //====================================================================== movement drawn over the sound: the gesture's curves on the timeline's own time
+        struct MoveStrip : Ctl
+        {
+            static constexpr float kSide = 204;
+            static Curve<32>& curve (Gesture& g, int n) { return n == 0 ? g.pitch : n == 1 ? g.level : g.lane[(size_t) (n - 2)]; }
+            static float rest (int n) { return n == 0 ? 0.5f : n == 1 ? 1.0f : 0.0f; }
+            MoveStrip (Host& x, const Screen& s) : Ctl (x), screen (s), n (juce::jlimit (0, 5, x.p.desk.lane - 1))
+            {
+                setTitle ("Movement"); setOpaque (false);
+                box = std::make_unique<CurveBox> (h, 32, [this] { Gesture g = h.st().gesture; return curve (g, n); }, [this] (const CurveBox::C& c) { h.edit ([this, &c] (State& q) { wake (q.gesture); curve (q.gesture, n) = c; }); }, n < 2 ? col (kDark.value) : srcCol (mGest1 + n - 2, false));
+                box->fill = rest (n) <= 0.01f; box->centre = n == 0; box->tip = "Double-click to add a point, drag a line to bend it. Right-click to clear.";
+                box->drawn = [this] { Gesture g = h.st().gesture; return curve (g, n).n > 0; }; box->clear = [this] { h.edit ([this] (State& q) { curve (q.gesture, n).n = 0; }); };
+                box->first = [this] { CurveBox::C o; o.n = 3; const float r = rest (n); o.p[0] = { 0, r, 0 }; o.p[1] = { 0.5f, r, 0 }; o.p[2] = { 1, r, 0 }; return o; };
+                box->over = [this] (G& g, R q) { if (! box->drawn()) text (g, "double-click to draw", q, plex (11.5f), col (kDark.muted), Just::centred); const float at = h.p.gestureRunning() ? h.p.gestureProgress() : -1.0f; if (at >= 0) { g.setColour (col (kDark.text, 0.30f)); g.fillRect (R (q.getX() + juce::jmin (1.0f, at) * q.getWidth(), q.getY(), 1, q.getHeight())); } };
+                addAndMakeVisible (*box);
+            }
+            // the first line drawn switches the gesture on, as long as the timeline, with the tails left alone
+            void wake (Gesture& g) { if (! g.on) { g.on = true; g.exact = false; g.seconds = juce::jlimit (0.05f, 60.0f, screen.range); } }
+            const Screen& screen; int n; std::unique_ptr<CurveBox> box; Str said; int wide_ = -1;
+            void tick() override
+            {
+                const float from = Screen::x0 - 8, W = (float) getWidth() - kSide; const int w = juce::roundToInt (juce::jlimit (60.0f, W, (screen.x1() - Screen::x0) * h.st().gesture.seconds / juce::jmax (0.01f, screen.range))) + 16;
+                if (w != wide_) { wide_ = w; box->setBounds (juce::roundToInt (from) - 8, 4, w, getHeight() - 8); }
+                box->tick(); const Str now = says(); if (now != said) { said = now; repaint(); }
+            }
+            Str says() const { if (n < 2) return n == 0 ? "Up and down by " + Str (juce::roundToInt (h.st().gesture.pitchRange)) + " semitones" : "Silent to full"; const int q = h.rowsFrom (mGest1 + n - 2); return q == 0 ? Str ("Moves nothing yet") : "Moves " + Str (q) + (q == 1 ? " control" : " controls"); }
+            void paint (G& g) override
+            {
+                const auto r = getLocalBounds().toFloat(); face (g, r.reduced (0.5f), Face::plate, 10, col (T().panel).brighter (0.05f)); g.setColour (col (T().accent, 0.7f)); g.drawRoundedRectangle (r.reduced (1), 10, 1.0f);
+                text (g, "Movement", R (12, 6, 120, 20), fell (16), col (T().text)); text (g, said, R (12, getHeight() - 24.0f, kSide - 30, 16), plex (10.5f), col (T().muted));
+            }
+        };
+
         struct Main : Page
         {
             Screen* screen = nullptr; std::array<LayerTile*, kLayers> tile {}; std::vector<std::unique_ptr<Ctl>> dyn, focus, pop; std::vector<std::unique_ptr<Ctl>>* into = &dyn; int builtH = 0, shownLayer = -1, shownEngine = -1, shownFx = -1, shownWay = -1, shownDrawer = -1;
@@ -887,6 +920,15 @@ namespace cnc::ui
                 shownFx = h.focusFx; if (shownDrawer > 0 && shownDrawer < 5) button (R (pop.front()->getRight() - 32.0f, pop.front()->getY() + 10.0f, 22, 22), "x", [this] { h.p.desk.drawer = 0; h.remake(); }, "Close. Escape does the same.");
                 into = &dyn; for (auto& c : pop) c->tick();
             }
+            void moveStrip (float e)
+            {
+                Host* H = &h; const float top = 436 + e - 156; const R area (29, top, 1219, 152);
+                auto& strip = put<MoveStrip> (area, *screen);
+                static const char* const name[6] = { "Pitch", "Level", "Lane 1", "Lane 2", "Lane 3", "Lane 4" };
+                for (int i = 0; i < 6; ++i) toggle (R (area.getX() + 10 + 62.0f * (float) (i % 3), top + 32 + 25.0f * (float) (i / 3), 60, 22), name[i], [H, i] { H->p.desk.lane = i + 1; H->remake(); }, [H, i] { return H->p.desk.lane == i + 1; }, i < 2 ? "Draw the whole sound's " + Str (name[i]).toLowerCase() + " over time." : "A line that moves any dials you send it to.");
+                if (strip.n >= 2) button (R (area.getX() + 10, top + 88, 184, 22), "Send it to a dial...", [this, H, n = strip.n] { pickDest (*H, *this, [H, n] (int d) { H->connect (mGest1 + n - 2, d); H->remake(); }); }, "Which dial this line moves.");
+                button (R (area.getX() + 150, top + 6, 44, 20), "Close", [H] { H->p.desk.lane = 0; H->remake(); }, "Hide the lanes. What is drawn keeps playing.");
+            }
             void build()
             {
                 if (getHeight() < 100) return; builtH = getHeight(); const float e = extra(); pop.clear(); focus.clear(); dyn.clear(); into = &dyn;
@@ -906,6 +948,7 @@ namespace cnc::ui
                 toggle (R (734, 74, 92, 22), "Small speaker", [H] { H->p.smallSpeaker = ! H->p.smallSpeaker.load(); }, [H] { return H->p.smallSpeaker.load(); }, "Listen as from a phone. Only what you hear: renders and exports are not changed.");
                 toggle (R (830, 74, 44, 22), "Keys", [H] { if (auto* w = dynamic_cast<Window*> (H->root)) { if (w->picker != nullptr && H->p.desk.keys) { w->picker.reset(); H->p.desk.keys = false; return; } openKeys (*H); H->p.desk.keys = true; } }, [H] { auto* w = dynamic_cast<Window*> (H->root); return w != nullptr && w->picker != nullptr && H->p.desk.keys; }, "A keyboard to play the sound.");
                 auto& tl = button (R (878, 74, 62, 22), "Taller", [H] { if (auto* w = dynamic_cast<Window*> (H->root)) { juce::Component::SafePointer<juce::Component> root (w); juce::MessageManager::callAsync ([root, tall = ! H->p.desk.tall] { if (auto* q = dynamic_cast<Window*> (root.getComponent())) q->setTall (tall); }); } }, "A taller window: more room for the timeline."); tl.icon = [H] (G& g, R r, Col c) { ui::text (g, H->p.desk.tall ? "Shorter" : "Taller", r, plex (11.5f, 1), c, Just::centred); };
+                toggle (R (944, 74, 54, 22), "Lanes", [H] { H->p.desk.lane = H->p.desk.lane > 0 ? 0 : 1; H->remake(); }, [H] { return H->p.desk.lane > 0; }, "Draw pitch, level and four moving lines under the timeline.");
                 button (R (1002, 74, 64, 22), "Swell...", [H] { openSwell (*H); }, "A swell made from this sound's own hit, rising into it.");
                 button (R (1070, 74, 84, 22), "Compose...", [H] { openComposer (*H); }, "Compose a new event sound: what it does, what it is made of, how big.");
                 auto& dw = put<DragButton> (R (1158, 74, 86, 22), "Drag WAV", [H]
@@ -933,6 +976,7 @@ namespace cnc::ui
                 card (5, 6, "Forces", [H] { int n = 0; for (auto& r : H->st().row) if (r.used()) ++n; return n == 0 ? Str ("Nothing routed") : Str (n) + (n == 1 ? " route" : " routes"); }, 3);
                 card (6, 7, "Rites", [H] { juce::StringArray on; if (H->st().gesture.on) on.add ("Gesture"); if (H->st().flight.on) on.add ("Flight"); if (H->on (glob (uArpOn))) on.add ("Arp"); if (H->on (glob (uStepOn))) on.add ("Steps"); return on.isEmpty() ? Str ("Gesture, flight, arp") : on.joinIntoString (", "); }, 4);
                 auto& md = toggle (R (524, 683 + e, 92, 17), "Modulators", [H] { H->p.desk.drawer = H->p.desk.drawer == 5 ? 0 : 5; H->remake(); }, [H] { return H->p.desk.drawer == 5; }, "The modulators as cells: drag one onto a dial."); md.px = 10.5f;
+                if (h.p.desk.lane > 0) moveStrip (e);      // last: it lies over the lower lanes of the timeline
                 for (auto& c : dyn) c->tick(); buildFocus(); buildPop();
             }
             void tick() override
