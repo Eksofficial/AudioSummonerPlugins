@@ -26,7 +26,9 @@ namespace aco
     inline const char* const kKeyNames[12] = { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
 
     enum ParamIndex { pPlay, pFollow, pKey, pScale, pOctave,      // presets leave these five alone
-                      pStyle, pTempo, pSpace, pLength, pStrength, pVary, pWheel, kNumParams };
+                      pStyle, pTempo, pSpace, pLength, pStrength, pVary, pWheel, pMelody, kNumParams };
+
+    inline const char* const kMelodyChoices[5] = { "1", "2", "3", "4", "Cycle" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -42,6 +44,7 @@ namespace aco
         sk::cont   ("strength", "Strength",    1.0f, 127.0f, 1.0f, 100.0f, 0, ""),
         sk::cont   ("vary",     "Variation",   0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
         sk::cont   ("wheel",    "Wheel",       0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::choice ("melody",   "Melody",      kMelodyChoices, 0),
     };
 
     inline const char* help (int i)
@@ -58,7 +61,8 @@ namespace aco
             "How long each key is held.",
             "How hard the keys are struck (velocity).",
             "How much pitch, velocity, timing and rhythm wander.",
-            "How far the mod wheel swells in the long styles and Pads." };
+            "How far the mod wheel swells in the long styles and Pads.",
+            "Which of the style's four melodies plays. Cycle goes through all four in turn." };
         return i >= 0 && i < kNumParams ? h[i] : "";
     }
 

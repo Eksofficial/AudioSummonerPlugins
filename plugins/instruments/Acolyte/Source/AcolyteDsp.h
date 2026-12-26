@@ -8,6 +8,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "AcolyteParams.h"
+#include "AcolyteMelodies.h"
 #include <algorithm>
 #include <cmath>
 
@@ -17,7 +18,7 @@ namespace aco
     {
     public:
         struct Shown { float age = 0, len = 0; int note = 0, vel = 0; };   // for the window: seconds ago, seconds long
-        struct View { Shown n[48]; int count = 0; int style = 0; bool playing = false; int lastNote = -1; int held = 0; float bpm = 100; };
+        struct View { Shown n[48]; int count = 0; int style = 0; int melody = 0; bool playing = false; int lastNote = -1; int held = 0; float bpm = 100; };
 
         static constexpr int kMaxOut = 512;
 
@@ -40,6 +41,8 @@ namespace aco
         {
             const int st = std::clamp ((int) std::lround (v[pStyle]), 0, kNumStyles - 1);
             if (st != style) { style = st; styleChanged = true; }
+            const int mel = std::clamp ((int) std::lround (v[pMelody]), 0, kMelodies);
+            if (mel != melodySet) { melodySet = mel; styleChanged = true; }
             play = v[pPlay] > 0.5f;
             follow = v[pFollow] > 0.5f;
             key = (int) std::lround (v[pKey]);
@@ -65,7 +68,7 @@ namespace aco
 
         void fillView (View& v) const
         {
-            v.style = style; v.playing = running || oneShot; v.bpm = (float) bpm(); v.lastNote = lastNote;
+            v.style = style; v.melody = melodySet < kMelodies ? melodySet : melodyNow; v.playing = running || oneShot; v.bpm = (float) bpm(); v.lastNote = lastNote;
             v.held = 0; for (auto h : held) if (h > 0) ++v.held;
             v.count = 0;
             for (int i = 0; i < nShown; ++i)
@@ -171,13 +174,40 @@ namespace aco
         void write()
         {
             phraseStart = now;
-            const int k = phrase++;
+            int k = phrase++;
+            melodyNow = melodySet < kMelodies ? melodySet : 0;
+            if (melodySet == kMelodies)
+            {   // Cycle: each melody once through (its own phrases, four of melody 1), then the next
+                int round = 4;
+                for (const auto& m : kMelody[style]) round += m.count;
+                int at = k % round;
+                if (at >= 4) { at -= 4; melodyNow = 1; while (at >= kMelody[style][melodyNow - 1].count) { at -= kMelody[style][melodyNow - 1].count; ++melodyNow; } }
+                k = at;
+            }
             const double b = beat();
             double len = 2.0;           // seconds to the next phrase, before Space
             bool musical = false;
             if (style != sDrones && style != sPads && style != sTextures && style != sMachines && style != sBasses && style != sKeys && wheelSent != 0) add (0.0, 2, 0, 0);
 
-            switch (style)
+            if (melodyNow > 0)
+            {
+                const Melody& m = kMelody[style][melodyNow - 1];
+                const MPhrase& ph = m.p[k % m.count];
+                musical = style == sPads || style == sBasses || style == sKeys;
+                const double unit = musical ? b : 1.0;
+                const int shift = style == sTextures || style == sDrones || style == sBasses ? -1 : (style == sInterface ? 1 : 0);
+                // Variation now and then moves a whole phrase, keeping its intervals
+                const int move = rng.chance (0.5 * vary) ? wander (2) : 0;
+                for (const auto& x : ph.n)
+                {
+                    if (x.dur <= 0.0f) break;
+                    note (x.at * unit, x.dur * unit, deg (x.deg + move, shift), x.vel);
+                }
+                if (ph.swell > 0.0f) swell (ph.len * unit, ph.swell);
+                else if (wheelSent != 0) add (0.0, 2, 0, 0);
+                len = ph.len * unit;
+            }
+            else switch (style)
             {
                 case sImpacts:
                 {
@@ -325,7 +355,7 @@ namespace aco
 
         double sr = 48000.0, hostBpm = 120.0, space = 1.0, length = 1.0, vary = 0.3, wheelDepth = 0.6;
         float tempo = 100.0f;
-        int style = 0, key = 0, scale = 0, octave = 0, strength = 100;
+        int style = 0, melodySet = 0, melodyNow = 0, key = 0, scale = 0, octave = 0, strength = 100;
         bool play = false, follow = false, hostPlaying = false, running = false, oneShot = false, oneShotWanted = false, styleChanged = false;
         unsigned seed = 1;
         sk::Rng rng;

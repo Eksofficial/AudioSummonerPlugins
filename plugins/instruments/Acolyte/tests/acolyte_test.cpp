@@ -11,12 +11,12 @@ static int fails = 0;
 struct E { long long at; int s, a, b; };
 
 // runs `secs` seconds in 256-sample blocks, then switches Play off and runs one more block
-static std::vector<E> run (int style, double secs, unsigned seed, float space = 100, float len = 100, float vary = 30)
+static std::vector<E> run (int style, double secs, unsigned seed, float space = 100, float len = 100, float vary = 30, int melody = 0)
 {
     static Dsp d; d = Dsp();
     d.regenerate (seed); d.prepare (48000);
     float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
-    v[pPlay] = 1; v[pStyle] = (float) style; v[pSpace] = space; v[pLength] = len; v[pVary] = vary;
+    v[pPlay] = 1; v[pStyle] = (float) style; v[pSpace] = space; v[pLength] = len; v[pVary] = vary; v[pMelody] = (float) melody;
     std::vector<E> out; long long t = 0;
     const int blocks = (int) (secs * 48000 / 256);
     for (int b = 0; b <= blocks; ++b)
@@ -56,6 +56,27 @@ int main()
             CHECK (same, "%s: the same seed did not repeat", kStyleNames[st]);
             if (variant == 0) std::printf ("%-17s %4d notes a minute, keys %3d..%3d, up to %d at once\n", kStyleNames[st], ons, lo, hi, maxHeld);
         }
+    // every melody, and Cycle: keys struck once and all let go, no two choices of a style alike
+    for (int st = 0; st < kNumStyles; ++st)
+    {
+        std::vector<std::vector<E>> all;
+        for (int m = 0; m <= kMelodies; ++m)
+        {
+            const auto a = run (st, m == kMelodies ? 200 : 60, 7, 100, 100, 30, m);
+            int held[128] = {}, n = 0, ons = 0;
+            for (const auto& e : a)
+                if (e.s == 0x90) { CHECK (! held[e.a], "%s %d: double", kStyleNames[st], m); held[e.a] = 1; ++n; ++ons; CHECK (e.a >= 24 && e.a <= 100, "%s %d: key %d", kStyleNames[st], m, e.a); }
+                else if (e.s == 0x80) { CHECK (held[e.a], "%s %d: off alone", kStyleNames[st], m); held[e.a] = 0; --n; }
+            CHECK (n == 0 && ons >= 6, "%s melody %d: %d down, %d notes", kStyleNames[st], m, n, ons);
+            for (const auto& o : all)
+            {
+                bool same = o.size() == a.size();
+                for (size_t i = 0; same && i < a.size(); ++i) same = o[i].at == a[i].at && o[i].a == a[i].a;
+                CHECK (! same, "%s: choice %d repeats another", kStyleNames[st], m);
+            }
+            all.push_back (a);
+        }
+    }
     std::printf (fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails ? 1 : 0;
 }

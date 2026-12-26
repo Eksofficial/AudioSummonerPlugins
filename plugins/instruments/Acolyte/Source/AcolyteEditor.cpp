@@ -26,6 +26,7 @@ namespace
         "Acolyte plays the Cabal for you, so you can try its presets with no keyboard.\n\n"
         "Put it in front of Cabal (or any instrument) in the track's effect chain, pick the Style that matches the preset's type "
         "(the preset menu lists them too) and press Play. One Phrase plays a single phrase.\n\n"
+        "Each style has four melodies (the numbered keys); Cycle plays all four in turn.\n\n"
         "Cells: Style, Key and Scale of the notes, Octave, Follow Host (the host's tempo, and only while it plays) and One Phrase. "
         "Dials: Space (time between phrases), Strength (velocity) and Length (how long keys are held). At the foot: Tempo "
         "(Pads, Basses, Keys) and Variation. The mod wheel's swell is under the gear.\n\n"
@@ -53,7 +54,9 @@ void AcolyteStage::paint (juce::Graphics& g)
         g.drawText (noteName (view.lastNote), juce::Rectangle<float> (12.0f, 10.0f, r.getWidth() - 24.0f, 14.0f), juce::Justification::centredRight, false);
     }
     g.setColour (P.dim); g.setFont (mono (8.5f));
-    g.drawFittedText (kStyleAbout[style], juce::Rectangle<int> (12, 26, getWidth() - 24, 26), juce::Justification::topLeft, 2);
+    const int mel = juce::jlimit (0, kMelodies - 1, view.melody);
+    g.drawFittedText (juce::String (mel + 1) + ". " + kMelodyNames[style][mel] + (mel == 0 ? ": " + juce::String (kStyleAbout[style]) : juce::String()),
+                      juce::Rectangle<int> (12, 26, getWidth() - 24, 26), juce::Justification::topLeft, 2);
 
     // the roll: the last eight seconds, keys C1 (36) to C6 (96) from the bottom
     const auto roll = juce::Rectangle<float> (34.0f, 58.0f, r.getWidth() - 46.0f, r.getHeight() - 70.0f);
@@ -101,6 +104,7 @@ AcolyteEditor::AcolyteEditor (AcolyteProcessor& p)
     knob (1, pStrength, "Strength");
     knob (2, pLength, "Length");
 
+    segments ({ { "1", Icon::none }, { "2", Icon::none }, { "3", Icon::none }, { "4", Icon::none }, { "Cycle", Icon::none } }).bindChoice (p, pMelody);
     pill (pPlay, "Play");
 
     footRow (0, pTempo, "Tempo");

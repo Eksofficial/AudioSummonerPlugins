@@ -133,10 +133,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Pan71 | 1.13.2 | Sieve | 1.14.2 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.1 | | |
-| | | Acolyte | 0.1.0 |
+| | | Acolyte | 0.2.0 |
 
 ## Acolyte
 
+- **0.2.0** (2026-12-26): four melodies per style (56 in all), chosen with the new melody keys, and Cycle to play a style's four in turn.
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog

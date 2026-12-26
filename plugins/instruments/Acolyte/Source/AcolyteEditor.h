@@ -5,7 +5,7 @@
 
 // Acolyte's window (a Rite 2.0): the screen shows the keys it has just struck, scrolling left, over a small keyboard.
 // Cells: Style, Key, Scale | Octave, Follow Host, One Phrase. Dials: Space, Strength (larger), Length.
-// The switch row: Play. At the foot: Tempo and Variation. The gear: the Wheel.
+// The switch row: the Melody, Play. At the foot: Tempo and Variation. The gear: the Wheel.
 class AcolyteStage : public juce::Component
 {
 public:
