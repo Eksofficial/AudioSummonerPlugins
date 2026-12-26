@@ -213,6 +213,8 @@ namespace sk
     protected:
         std::atomic<int> outputMode { 0 };
         std::atomic<int> pendingCmd { 0 };
+        juce::MidiBuffer midiMade;                 // SendsMidi only: this block's events
+        bool midiFlush = true, midiMuted = false;  // end every key: at the start, after an engine restart, on bypass
         juce::AbstractFifo evFifo { 512 };
         std::array<UiEvent, 512> evBuf {};
         std::array<std::atomic<float>, envFrames> inEnv {}, outEnv {};
@@ -281,6 +283,11 @@ namespace sk
     // Dsp::midiEvent) while keeping its audio input; its plugin.cmake sets SUMMONER_MIDI_IN_<Name> so the VST3 asks for MIDI.
     template <class X, class = void> struct TakesMidi : std::false_type {};
     template <class X> struct TakesMidi<X, std::void_t<decltype (X::kMidiInput)>> : std::bool_constant<X::kMidiInput> {};
+
+    // Opt-in: Traits `static constexpr bool kMidiOutput = true;` sends MIDI: Dsp::takeMidi (fn) hands over each block's events as
+    // fn (sample offset, status byte, data 1, data 2) on channel 1; its plugin.cmake sets SUMMONER_MIDI_OUT_<Name> (Acolyte).
+    template <class X, class = void> struct SendsMidi : std::false_type {};
+    template <class X> struct SendsMidi<X, std::void_t<decltype (X::kMidiOutput)>> : std::bool_constant<X::kMidiOutput> {};
 
     // Opt-in: an engine with `static constexpr bool kRestartsInPlace = true;` and a public `void restart()` (back to the state after prepare() and regenerate(), no allocation) is restarted in place by Lock
     // Randomness and by kSanitizeInput. The kit then keeps no second, clean copy of it (Cabal: the copy would allocate on the audio thread).
@@ -515,6 +522,7 @@ namespace sk
         //======================================================================
         void prepareToPlay (double sampleRate, int) override
         {
+            if constexpr (SendsMidi<T>::value) { midiMade.ensureSize (8192); midiFlush = true; }
             nag.prepare (sampleRate);
             std::vector<float> keepAudio, keepMeta;
             if constexpr (T::hasMemory)
@@ -663,6 +671,7 @@ namespace sk
             if (restartPending && (! lockAudio || memLocked))
             {
                 restartEngine();
+                midiFlush = true;
                 if constexpr (HasGameDistance<T>::value) distStage.reset();   // its room is part of the sound: without this a locked render began with the last one's tail
                 restartPending = false;
             }
@@ -929,6 +938,25 @@ namespace sk
                 }
             }
 
+            if constexpr (SendsMidi<T>::value)
+            {
+                // the engine's events go out beside whatever came in; bypassed, every key is let go and nothing more is sent
+                midiMade.clear();
+                const bool mute = bypassParam != nullptr && bypassParam->getValue() >= 0.5f;
+                if (midiFlush || (mute && ! midiMuted))
+                {
+                    midiMade.addEvent (juce::MidiMessage::allNotesOff (1), 0);
+                    midiMade.addEvent (juce::MidiMessage::controllerEvent (1, 1, 0), 0);
+                    midiFlush = false;
+                }
+                midiMuted = mute;
+                dsp.takeMidi ([this, n, mute] (int at, int status, int d1, int d2)
+                {
+                    if (! mute) midiMade.addEvent (juce::MidiMessage (status, d1, d2), juce::jlimit (0, n - 1, at));
+                });
+                midi.addEvents (midiMade, 0, n, 0);
+            }
+
             if constexpr (HasLink<T>::value)
                 if (linkSide != nullptr)
                 {
@@ -1014,7 +1042,7 @@ namespace sk
         bool hasEditor() const override { return true; }
         const juce::String getName() const override { return T::name(); }
         bool acceptsMidi() const override { return IsInstrument<T>::value || TakesMidi<T>::value; }
-        bool producesMidi() const override { return false; }
+        bool producesMidi() const override { return SendsMidi<T>::value; }
         bool isMidiEffect() const override { return false; }
         double getTailLengthSeconds() const override { return T::tailSeconds(); }
 

@@ -64,6 +64,10 @@ function(summoner_add_plugin NAME CODE CATEGORY)
     if(SUMMONER_MIDI_IN_${NAME})
         set(_midi_in TRUE)
     endif()
+    set(_midi_out FALSE)   # opt-in: set(SUMMONER_MIDI_OUT_<Name> TRUE) before this call for a plugin that sends MIDI (Traits::kMidiOutput)
+    if(SUMMONER_MIDI_OUT_${NAME})
+        set(_midi_out TRUE)
+    endif()
 
     juce_add_plugin(${NAME}
         VERSION "${_version}"
@@ -75,7 +79,7 @@ function(summoner_add_plugin NAME CODE CATEGORY)
         PLUGIN_NAME "${SUMMONER_NAME_${NAME}}"
         IS_SYNTH FALSE
         NEEDS_MIDI_INPUT ${_midi_in}
-        NEEDS_MIDI_OUTPUT FALSE
+        NEEDS_MIDI_OUTPUT ${_midi_out}
         COPY_PLUGIN_AFTER_BUILD FALSE
         VST3_CATEGORIES Fx ${_cats}
         DESCRIPTION "${SUMMONER_DESC_${NAME}}"
