@@ -390,16 +390,17 @@ namespace cnc { namespace fx
     {
         double sr = 48000; Ring line[8]; static constexpr int kMax = 64; Rng rng; std::uint32_t seedV = 1;
         struct G { std::int64_t at = 0; int half = 0, step2 = 2, age = 0, len = 0; float gl = 1, gr = 1, g = 1; double born = 0, place = 0, ratio = 0; } gr[kMax]; int used = 0;      // ratio: any pitch, read at `place`; 0 = the octave steps
-        float pitch = 0, fbAmt = 0, fbBuf[8][64] = {}; double grid = 0, gridBeats = 0; std::int64_t made = 0;
+        float pitch = 0, fbAmt = 0; std::vector<float> fbBuf[8]; int fbAt = 0, fbBack = 4800; double grid = 0, gridBeats = 0;      // feedback comes round after a grain's length, 0.1 s at least
         double next = 0; float size = 90, dens = 28, scat = 300, oct = 0, rev = 0; Glide norm, rec; bool frozen = false; std::int64_t head = 0; double silentFor = 0; History hi; float inNow = 0;
-        void prepare (double s, std::uint32_t seed) override { sr = s; reseed (seed); for (auto& l : line) l.alloc (4.8 * s); hi.prepare (s); reset(); }
+        void prepare (double s, std::uint32_t seed) override { sr = s; reseed (seed); for (auto& l : line) l.alloc (4.8 * s); for (auto& b : fbBuf) b.assign (1u << 17, 0.0f); hi.prepare (s); reset(); }
         void reseed (std::uint32_t seed) override { seedV = seed + 71; }
-        void reset() override { for (auto& l : line) { l.w = line[0].w; l.reset(); } rng.seed (seedV); used = 0; next = 0; made = 0; for (auto& b : fbBuf) std::fill (b, b + 64, 0.0f); frozen = false; rec.aim (1, 1, true); hi.reset(); inNow = 0; silentFor = 0; }
+        void reset() override { for (auto& l : line) { l.w = line[0].w; l.reset(); } rng.seed (seedV); used = 0; next = 0; fbAt = 0; for (auto& b : fbBuf) std::fill (b.begin(), b.end(), 0.0f); frozen = false; rec.aim (1, 1, true); hi.reset(); inNow = 0; silentFor = 0; }
         bool adds() const override { return true; }
         int hold() const override { return (int) (((frozen ? 0.4 : 0.05) + 0.001 * (scat + size * 2.2) + 2.0 / dens) * sr); }
         void tick (const Ctx& c, bool snap) override
         {
             static const double sync[5] = { 0, 1, 0.5, 0.25, 0.125 };
+            fbBack = std::min ((1 << 17) - 64, (int) (std::max (100.0f, c.p (xGrain, 0)) * 0.001 * sr));
             pitch = c.m (xGrain, 0); fbAmt = c.m (xGrain, 1) * 0.01f; gridBeats = sync[std::clamp ((int) (c.m (xGrain, 2) + 0.5f), 0, 4)]; grid = gridBeats * 60.0 / c.bpm * sr;
             size = c.p (xGrain, 0); dens = std::min (grid > 0 ? (float) (sr / grid) : c.p (xGrain, 1), 52000.0f / size); scat = c.p (xGrain, 2); oct = c.p (xGrain, 3) * 0.01f; rev = c.p (xGrain, 4) * 0.01f;
             const bool f = c.opt (xGrain, 0, 1) == 1;
@@ -411,7 +412,7 @@ namespace cnc { namespace fx
         {
             for (int i = 0; i < n; ++i) inNow = std::max (inNow, std::max (std::abs (x[0][i]), std::abs (x[1][i])));
             const std::int64_t base = line[0].w; const bool write = ! frozen || silentFor < 1.3 * sr; float rv = rec.v;
-            for (int i = 0; i < n; ++i) { rv += rec.d; for (int c = 0; c < nch; ++c) if (c != 3 && write) line[c].push (fbAmt > 0 ? x[c][i] * rv + softLimit (fbBuf[c][(made + i - 32) & 63] * fbAmt, 0.8f, 1.2f) * rv : x[c][i] * rv); }
+            for (int i = 0; i < n; ++i) { rv += rec.d; for (int c = 0; c < nch; ++c) if (c != 3 && write) line[c].push (fbAmt > 0 ? x[c][i] * rv + softLimit (fbBuf[c][(size_t) ((fbAt + i - fbBack) & ((1 << 17) - 1))] * fbAmt, 0.8f, 1.2f) * rv : x[c][i] * rv); }
             rec.skip (n); for (int c = 0; c < nch; ++c) if (c != 3) std::fill (x[c], x[c] + n, 0.0f);
             // new grains, each on its own sample
             float w[kBlock];
@@ -458,8 +459,8 @@ namespace cnc { namespace fx
                 if (g.age >= g.len) gr[k] = gr[--used]; else ++k;
             }
             for (int i = 0; i < n; ++i) { const float m = norm.next(); for (int c = 0; c < nch; ++c) if (c != 3) x[c][i] *= m; }
-            for (int c = 0; c < nch; ++c) if (c != 3) for (int i = 0; i < n; ++i) fbBuf[c][(made + i) & 63] = x[c][i];
-            made += n;
+            for (int c = 0; c < nch; ++c) if (c != 3) for (int i = 0; i < n; ++i) fbBuf[c][(size_t) ((fbAt + i) & ((1 << 17) - 1))] = x[c][i];
+            fbAt = (fbAt + n) & ((1 << 17) - 1);
         }
         void view (float* a, float* b, float& pos) const override
         {

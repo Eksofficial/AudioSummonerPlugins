@@ -142,6 +142,25 @@ A zero is always the plain, useful default. (Relic odd and even: 0 means 100 %, 
 
 A history is 256 points over 4 s, newest last; a spectrum 256 log steps, 20 Hz to 20 kHz, -90..0 dB as 0..1. Curves come from the engine's own `driveCurve`, `compOut`, `eqResponse`, `eqSlope`, `reverbDecay`.
 
+### The effects' later dials (1.20.0)
+
+Host parameters kept after every older id (`pFxMore`, `fxM (f, d)`, counts in `kFxMore`), so older ids and order are unchanged. All are 0 or off by default, and then each effect's output is what it was.
+
+| Effect | d | What |
+|---|---|---|
+| Drive | 0-2, 3-4 | extra drive for lows, mids, highs (dB); the two splits. Any of the three not 0 switches the three-band path (a hard change: it fades out and in) |
+| Chorus | 0 | sync: Free, 4 bars to 1/8 for one sweep |
+| Transient | 0-3, 4-7 | attack and sustain of each band, added to the dials |
+| EQ | 0-7, 8-15 | each band's range (dB) and threshold ("At" in the window); the range comes in over the 12 dB above the threshold |
+| Compressor | 0 | auto makeup: half of what a full-scale sound loses |
+| Tape stop | 0 | spin back: the stop swings into reverse |
+| Delay | 0-3, 4-7 | each line's reverse; tone (below 0 low pass, above 0 high pass). Stones use line 1's tone and have no reverse |
+| Grain | 0, 1, 2 | pitch in semitones; feedback, one grain length late (0.1 s at least); sync 1/4 to 1/32 |
+| Afterimage | 0 | noise: what the tones do not explain, held in 16 bands |
+| Reverb | 0, 1, 2 | Vault's freeze, shimmer, duck |
+
+An effect preset that does not name one of these sets it to its default. Randomise leaves them alone. In the window the single switches stand in the pop-up's left column and the sets on its "More" sheet.
+
 ## Rules between the window, the players and the filters
 - Dropping an LFO, random or key source on a dial sets `both`; a row on an engine's dial or option sets `engine`. Picking a filter type sets its fourth dial to that type's start value (`flt::ownInfo`; 50 % where it is a Size).
 - Choosing Parallel or Left, right turns on "To filter 2" for every layer that goes to filter 1; Series turns it off again for those that go to both. One undo step.

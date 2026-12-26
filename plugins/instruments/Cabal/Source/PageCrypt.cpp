@@ -11,7 +11,7 @@ namespace cnc::ui
     // the two lights of this page: the effect's own colour for what it does, a cool blue for what comes in
     static const Tint& lightOf (int f) { static const std::array<Tint, kFx> t = [] { std::array<Tint, kFx> a; for (int i = 0; i < kFx; ++i) a[(size_t) i] = Tint (col (kFxTint[i])); return a; }(); return t[(size_t) f]; }
     static const Tint& cool() { static const Tint t (col (Scr().trace)); return t; }
-    static std::uint64_t dialsOf (Host& h, int f) { std::uint64_t k = (std::uint64_t) f + 7; for (int c = fxOn (f); c < (f + 1 < kFx ? fxOn (f + 1) : pSendA); ++c) k = stir (k, h.get (c)); for (int o : { vA, vB, vC }) k = stir (k, h.get (fxS (f, o))); return k; }
+    static std::uint64_t dialsOf (Host& h, int f) { std::uint64_t k = (std::uint64_t) f + 7; for (int c = fxOn (f); c < (f + 1 < kFx ? fxOn (f + 1) : pSendA); ++c) k = stir (k, h.get (c)); for (int d = 0; d < kFxMore[f]; ++d) k = stir (k, h.get (fxM (f, d))); for (int o : { vA, vB, vC }) k = stir (k, h.get (fxS (f, o))); return k; }
     // a history or a spectrum of 256 values
     static void past (Light& L, const float* y, R q, const Tint& t, float strength, float fill, float width = 1.5f) { P2 p[256]; glow (L, p, trace (p, y, 256, q, 0, 1), t, q.getBottom(), strength, fill, width); }
     // a transfer curve: x 0..1 across, lit brighter as far as the sound reaches into it, with a point where it is now
@@ -127,7 +127,7 @@ namespace cnc::ui
                 auto& b = p.button (R (138, 35, 80, 21), "Stop now", [&h] { h.change (fxS (xTape, vA), h.on (fxS (xTape, vA)) ? 0.0f : 1.0f); }); b.on = [&h] { return h.on (fxS (xTape, vA)); }; 
                 lightBox (p.display (R (8, 62, 613, 180), {}), key, {}, [snd, &A, f] (Light& L, R r) { if (! snd()) return; const auto q = r.withTrimmedTop (22); P2 c[256]; glow (L, c, trace (c, A.data(), 256, q, 0, 1.05f), lightOf (f), q.getBottom(), 0.44f, 0.09f, 1.7f); spark (L, c[255].translated (-3, 0), lightOf (f)); }, [] (G& g, R r) { corner (g, r, "speed, the last four seconds"); });
                 lightBox (p.display (R (8, 247, 613, 97), {}), key, {}, [snd, &B] (Light& L, R r) { if (snd()) past (L, B.data(), r.withTrimmedTop (18), cool(), 0.32f, 0.08f, 1.4f); }, [] (G& g, R r) { corner (g, r, "level"); });
-                row ({ { fxP (f, 0), "Stop" }, { fxP (f, 1), "Hold" }, { fxP (f, 2), "Start" }, { fxP (f, 3), "Curve" }, { fxP (f, 5), "Mix" } }, 387, 25); p.menu (R (40, 455, 170, 21), fxS (f, vB), { "Only by hand", "Every bar", "Every 2 bars", "Every 4 bars" }); cap (40, 170, "By itself"); auto& q = p.add<Num> (R (232, 455, 150, 21), fxS (f, vC), "Key", k); q.fmt = [] (float v) { return v < 0.5f ? Str ("none") : noteName (23 + juce::roundToInt (v)); }; cap (232, 150, "Hold it to stop"); p.quiet (R (404, 454, 210, 34), { { fxP (f, 4), "Low pass" } }, k); break;
+                row ({ { fxP (f, 0), "Stop" }, { fxP (f, 1), "Hold" }, { fxP (f, 2), "Start" }, { fxP (f, 3), "Curve" }, { fxP (f, 5), "Mix" } }, 387, 25); p.menu (R (40, 455, 170, 21), fxS (f, vB), { "Only by hand", "Every bar", "Every 2 bars", "Every 4 bars" }); cap (40, 170, "By itself"); auto& q = p.add<Num> (R (232, 455, 150, 21), fxS (f, vC), "Key", k); q.fmt = [] (float v) { return v < 0.5f ? Str ("none") : noteName (23 + juce::roundToInt (v)); }; cap (232, 150, "Hold it to stop"); p.quiet (R (404, 454, 210, 34), { { fxP (f, 4), "Low pass" }, { fxM (f, 0), "Spin back" } }, k); break;
             }
             case xDelay:
             {
@@ -166,14 +166,14 @@ namespace cnc::ui
                     if (! snd()) return; const auto q = r.reduced (36, 20).withTrimmedBottom (12); past (L, B.data(), q, cool(), 0.16f, 0.045f, 1.1f); const auto& t = lightOf (f);
                     for (int i = 0; i < 64; ++i) { const float en = juce::jlimit (0.0f, 1.0f, A[(size_t) (4 * i + 2)]); if (en < 0.003f) continue; const float x = q.getRight() - q.getWidth() * juce::jlimit (0.0f, 1.0f, A[(size_t) (4 * i)]), st = 12 * std::log2 (juce::jmax (0.05f, std::abs (A[(size_t) (4 * i + 3)]))); const P2 c (x, q.getCentreY() - st / 12 * q.getHeight() * 0.36f + A[(size_t) (4 * i + 1)] * 16); L.point (c, 4 + 8 * en, t.main, 0.15f + 0.45f * en); L.point (c, 1.6f + 1.6f * en, t.hot, 0.3f + 1.2f * en); }
                 }, [] (G& g, R r) { corner (g, r, "each light is one grain, over the recording's level"); }, 0.7f, 0.6f);
-                row ({ { fxP (f, 0), "Size" }, { fxP (f, 1), "Density" }, { fxP (f, 2), "Scatter" }, { fxP (f, 3), "Octaves" }, { fxP (f, 4), "Reverse" }, { fxP (f, 5), "Mix" } }, 423, 28); break; }
+                row ({ { fxP (f, 0), "Size" }, { fxP (f, 1), "Density" }, { fxP (f, 2), "Scatter" }, { fxP (f, 3), "Octaves" }, { fxP (f, 4), "Reverse" }, { fxM (f, 0), "Pitch" }, { fxM (f, 1), "Feedback" }, { fxP (f, 5), "Mix" } }, 423, 28); break; }
             case xAfter: { auto& b = p.button (R (138, 35, 70, 21), "Hold", [&h] { h.change (fxS (xAfter, vA), h.on (fxS (xAfter, vA)) ? 0.0f : 1.0f); }); b.on = [&h] { return h.on (fxS (xAfter, vA)); }; 
                 lightBox (p.display (R (8, 62, 613, 314), {}), key, [] (G& g, R r) { axisHz (g, r, 20, 20000); }, [snd, &A, &B, f] (Light& L, R r)
                 {
                     if (! snd()) return; const auto q = r.withTrimmedTop (22).withTrimmedBottom (16); past (L, B.data(), q, cool(), 0.20f, 0.05f, 1.1f); const float w = q.getWidth() / 256; const auto& t = lightOf (f);
                     for (int i = 0; i < 256; ++i) if (const float a = juce::jlimit (0.0f, 1.0f, A[(size_t) i]); a > 0.01f) { const float x = q.getX() + w * ((float) i + 0.5f), y = q.getBottom() - a * q.getHeight(); L.streak (x, y, q.getBottom(), t.main, 0.12f + 0.40f * a, 0.02f, 1.7f); L.point ({ x, y }, 1.9f, t.hot, 0.35f + 0.7f * a); }
                 }, [] (G& g, R r) { corner (g, r, "the held tones, over the incoming spectrum in blue"); }, 0.6f, 0.6f);
-                row ({ { fxP (f, 0), "Fade" }, { fxP (f, 1), "Smear" }, { fxP (f, 2), "Focus" }, { fxP (f, 3), "Bend" }, { fxP (f, 4), "Tilt" }, { fxP (f, 5), "Mix" } }, 423, 28); break; }
+                row ({ { fxP (f, 0), "Fade" }, { fxP (f, 1), "Smear" }, { fxP (f, 2), "Focus" }, { fxP (f, 3), "Bend" }, { fxP (f, 4), "Tilt" }, { fxM (f, 0), "Noise" }, { fxP (f, 5), "Mix" } }, 423, 28); break; }
             default:
                 menu ({ "Hall", "Room", "Plate", "Cave", "Spring" }); struct Rv { float top = 1, hot = 0; }; auto V = std::make_shared<Rv>();
                 lightBox (p.display (left, {}), key, [] (G& g, R r) { axisHz (g, r, 40, 16000); }, [&h, snd, &B, V, f] (Light& L, R r)
@@ -182,7 +182,7 @@ namespace cnc::ui
                     const auto q = r.withTrimmedTop (30).withTrimmedBottom (16); P2 p[120]; trace (p, y, 120, q, 0, top * 1.08f); glow (L, p, 120, lightOf (f), q.getBottom(), 0.40f, 0.06f, 1.8f); if (snd()) for (int i = 0; i < 120; ++i) { const int b = juce::jlimit (0, 255, (int) (256 * hzX (40 * std::pow (400.0f, (float) i / 119), 20, 20000))); L.streak (p[i].x, p[i].y, q.getBottom(), lightOf (f).main, 0.15f * juce::jlimit (0.0f, 1.0f, B[(size_t) b]), 0, q.getWidth() / 119); }      // the pitches the tail holds now
                 }, [V] (G& g, R r) { text (g, Str (V->top, 1) + " s", r.reduced (8, 22), plex (10), col (Scr().muted), Just::topLeft); corner (g, r, "decay by pitch"); }, 0.6f, 0.5f);
                 lightBox (p.display (right, {}), key, [] (G& g, R r) { const auto q = r.withTrimmedTop (22); g.setColour (col (Scr().line2)); g.fillRect (R (q.getX(), q.getCentreY(), q.getWidth(), 0.8f)); }, [snd, &A, &B, f] (Light& L, R r) { if (! snd()) return; const auto q = r.withTrimmedTop (22); past (L, A.data(), q.withTrimmedBottom (q.getHeight() * 0.5f), lightOf (f), 0.42f, 0.08f, 1.6f); past (L, B.data(), q.withTrimmedTop (q.getHeight() * 0.5f), cool(), 0.28f, 0.07f, 1.2f); }, [] (G& g, R r) { const auto q = r.withTrimmedTop (22); corner (g, r, "the tail's level, four seconds"); text (g, "the tail's spectrum", R (q.getX(), q.getCentreY() + 4, q.getWidth() - 8, 14), plex (11), col (Scr().muted), Just::centredRight); });
-                row ({ { fxP (f, 0), "Size" }, { fxP (f, 1), "Decay" }, { fxP (f, 2), "Pre-delay" }, { fxP (f, 5), "Early" }, { fxP (f, 6), "Motion" }, { fxP (f, 7), "Mix" } }, 387, 25); p.quiet (R (8, 454, 613, 34), { { fxP (f, 3), "Low decay" }, { fxP (f, 4), "High decay" } }, k); break;
+                row ({ { fxP (f, 0), "Size" }, { fxP (f, 1), "Decay" }, { fxP (f, 2), "Pre-delay" }, { fxP (f, 5), "Early" }, { fxP (f, 6), "Motion" }, { fxP (f, 7), "Mix" } }, 387, 25); p.quiet (R (8, 454, 613, 34), { { fxP (f, 3), "Low decay" }, { fxP (f, 4), "High decay" }, { fxM (f, 1), "Shimmer" }, { fxM (f, 2), "Ducking" } }, k); break;
         }
         {   // the effect as a toy to drag, where its graphs stand
             if (! (f == xComp && h.geti (fxS (xComp, vB)) != 0)) { auto& t = p.button (R (246, 35, 46, 21), "Toy", [&h] { h.p.desk.fxToy ^= 1; h.remake(); }); t.on = [&h] { return h.p.desk.fxToy != 0; }; t.tip = "Off: the effect's graphs."; }
@@ -249,6 +249,46 @@ namespace cnc::ui
         }
     };
 
+    // ---- the later controls (CabalParams.h, kFxMore), in the pop-up's own places: a single switch goes under the others in the left column; the sets of
+    // them are on a sheet, "More", that takes the picture's place. from: the first of the effect's own widgets; row: the next free row on the left
+    static void laterControls (Panel& p, int f, size_t from, int row, float tall)
+    {
+        Host& h = p.h; const Col k = tinted (kFxTint[f]), m = col (T().muted); const R next (6, 36 + 25.0f * (float) row, 142, 22);
+        if (f == xChorus) { auto& q = p.menu (next, fxM (f, 0), list (names::chSync)); q.prefix = "Sync: "; q.tip = "Free: the Rate dial. Otherwise one sweep in this much of the song."; }
+        if (f == xGrain) { auto& q = p.menu (next, fxM (f, 2), list (names::grSync)); q.prefix = "Sync: "; q.tip = "Free: the Density dial. Otherwise a grain on every one of these beats."; }
+        if (f == xComp) { auto& b = p.toggle (next, "Auto makeup", fxM (f, 0)); b.tip = "Gives back half of what a full-scale sound would lose."; }
+        if (f == xReverb) { auto& b = p.toggle (next, "Freeze", fxM (f, 0)); b.tip = "Holds the tail as it is."; }
+        if (f != xDrive && f != xTransient && f != xEq && f != xDelay) return;
+        const bool open = h.p.desk.fxMore != 0;
+        if (open) for (size_t i = from; i < p.kids.size(); ++i) { auto* c = p.kids[i].get(); if (c->getX() >= 150 && c->getY() < 8 + (int) tall) c->setVisible (false); }      // what stood where the sheet goes
+        auto& more = p.button (f == xEq ? R (86, 10, 62, 20) : next, "More",      // the EQ's left column is full: beside its name
+             [&h] { h.p.desk.fxMore ^= 1; h.remake(); }); more.on = [&h] { return h.p.desk.fxMore != 0; };
+        more.tip = f == xDrive ? "Drive of their own for lows, mids and highs." : f == xTransient ? "Attack and sustain of each band by itself." : f == xEq ? "Bands that move with the level." : "Reverse and tone for each line.";
+        if (! open) return;
+        auto title = [&] (float y, const char* t) { p.note (R (156, y, 398, 15), t, m, 11.0f, Just::centred); };
+        if (f == xDrive)
+        {
+            static const char* const n[5] = { "Lows", "Mids", "Highs", "Low split", "High split" }; title (20, "Extra drive for one part of the sound");
+            for (int i = 0; i < 5; ++i) p.dial (fxM (f, i), 156 + 79.6f * ((float) i + 0.5f), 96, 22, n[i], k);
+        }
+        else if (f == xTransient)
+        {
+            static const char* const n[8] = { "Low atk", "Lo-mid atk", "Hi-mid atk", "High atk", "Low sus", "Lo-mid sus", "Hi-mid sus", "High sus" };
+            for (int i = 0; i < 8; ++i) p.dial (fxM (f, i), 156 + 99.5f * ((float) (i % 4) + 0.5f), i < 4 ? 48.0f : 132.0f, 18, n[i], k);
+        }
+        else if (f == xEq)
+        {
+            static const char* const n[16] = { "Range 1", "Range 2", "Range 3", "Range 4", "Range 5", "Range 6", "Range 7", "Range 8", "At 1", "At 2", "At 3", "At 4", "At 5", "At 6", "At 7", "At 8" };
+            for (int b = 0; b < 8; ++b) for (int j = 0; j < 2; ++j) p.add<Num> (R (158 + 99.5f * (float) (b % 4), 12 + 30.0f * (float) (2 * (b / 4) + j) + (b >= 4 ? 8.0f : 0.0f), 95, 22), fxM (f, b + 8 * j), n[b + 8 * j], k);
+        }
+        else
+        {
+            static const char* const rv[4] = { "Reverse 1", "Reverse 2", "Reverse 3", "Reverse 4" }; static const char* const tn[4] = { "Tone 1", "Tone 2", "Tone 3", "Tone 4" };
+            title (14, "Each line's own. Stones have no Reverse.");
+            for (int i = 0; i < 4; ++i) { const float x = 156 + 99.5f * ((float) i + 0.5f); p.toggle (R (x - 42, 40, 84, 22), rv[i], fxM (f, i)); p.dial (fxM (f, 4 + i), x, 108, 22, tn[i], k); }
+        }
+    }
+
     static void cryptView (Panel& p)
     {
         Host& h = p.h; const int f = cryptFx; const float tall = f == xEq ? 132.0f : 176.0f;
@@ -272,6 +312,7 @@ namespace cnc::ui
         }
         if (cryptRouting) for (size_t i = from; i < p.kids.size(); ++i) { auto* c = p.kids[i].get(); if (c->getY() > 300) c->setVisible (false); }
         else { const float step = juce::jmin (90.0f, 548.0f / (float) juce::jmax (1, (int) dials.size())); for (size_t i = 0; i < dials.size(); ++i) { auto* k = dials[i]; k->rad = 22; k->setBounds (R (280 + step * ((float) i - 0.5f * (float) (dials.size() - 1)) - 38, 316, 76, 90).toNearestInt()); } }
+        laterControls (p, f, from, row, tall);
         p.add<PopTab> (R (158, 191, 112, 27), "EFFECT", [] { return ! cryptRouting; }, [&h] { cryptRouting = false; h.remake(); }); p.add<PopTab> (R (290, 191, 112, 27), "ROUTING", [] { return cryptRouting; }, [&h] { cryptRouting = true; h.remake(); });
         p.add<FxPads> (R (5, 222, 550, 86));
         if (cryptRouting)

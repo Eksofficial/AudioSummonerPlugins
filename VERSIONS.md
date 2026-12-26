@@ -142,6 +142,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Cabal 1.20.0 (2026-12-26): more from all ten effects
+
+- **EQ:** each band can move with the level of its own part of the sound (the More sheet: Range, and At for where it starts).
+- **Delay:** Reverse and a Tone filter for each line. **Drive:** extra drive for lows, mids and highs.
+- **Transient:** attack and sustain for each of the four bands. **Compressor:** Auto makeup. **Chorus:** sync to the tempo.
+- **Afterimage:** Noise keeps breath and attacks. **Reverb:** Freeze, Shimmer and Ducking. **Tape stop:** Spin back.
+- **Grain:** any pitch, feedback and sync to the tempo.
+- All of them are off or at zero unless you turn them, and then the effects sound as before.
+
 ### Cabal 1.19.0 (2026-12-26): the One Screen layout is back on Main
 - The Workshop's Main shows all eight layers on one timeline with their tiles under it; Epic, Bass, the chosen layer, Effects and Macros side by side; Takes and Deliver along the bottom.
 - Effects, Macros, Takes and Export no longer open as windows. A click on an effect shows it in the middle panel. Ties, Crypt, Forces and Rites are buttons above the timeline.

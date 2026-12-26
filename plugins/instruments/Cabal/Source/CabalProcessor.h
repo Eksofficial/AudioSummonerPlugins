@@ -99,7 +99,7 @@ public:
     bool dice (std::uint32_t parts, float reach, std::uint32_t seed);      // a roll of this sound: parts = the LockGroups that may move (the player's own locks still hold), reach 0..1. One step of undo
     bool isComposed() const { return getPresetIndex() == 0 && hasComposed.load(); }
     // ---- MAIN's header: how the window plays and looks (message thread; not saved), and what only the loudspeakers hear
-    struct Desk { bool autoFire = false, loop = false, keys = false, tall = false; int unit = 1, toy = 1, fxToy = 1, view = 0, drawer = 0, lane = 0, popX = 0, popY = 0, drawerX = 0, drawerY = 0, fxBack = 0, playAmt = 0; std::array<juce::String, 8> srcPreset; std::array<int, 8> srcEngine {}; std::array<juce::String, 10> fxPreset; juce::String modPreset; int modAt = 0; } desk;      // unit: 0 seconds, 1 30 fps, 2 60 fps; toy: SPIRITS shows the large toy
+    struct Desk { bool autoFire = false, loop = false, keys = false, tall = false; int unit = 1, toy = 1, fxToy = 1, fxMore = 0, view = 0, drawer = 0, lane = 0, popX = 0, popY = 0, drawerX = 0, drawerY = 0, fxBack = 0, playAmt = 0; std::array<juce::String, 8> srcPreset; std::array<int, 8> srcEngine {}; std::array<juce::String, 10> fxPreset; juce::String modPreset; int modAt = 0; } desk;      // unit: 0 seconds, 1 30 fps, 2 60 fps; toy: SPIRITS shows the large toy
     std::atomic<bool> behindWall { false }, inMono { false }, smallSpeaker { false };      // on what is played, never on a render
 
     Str presetName (int index) const override;  // index 0 while a composed sound holds it: the composed name
