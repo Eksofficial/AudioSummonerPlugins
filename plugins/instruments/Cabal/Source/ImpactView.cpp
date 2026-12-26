@@ -257,11 +257,13 @@ namespace cnc::ui
                     const int frame = age >= 0 && age < (kMachineFrames - 1) / kMachineFps ? 1 + (int) (age * kMachineFps) : 0;
                     const float tall = pic.getHeight(), wide = tall * (float) fw / (float) fh;
                     g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+                    g.setOpacity (1.0f);      // an image takes the current colour's alpha, and the coals are faint
                     g.drawImage (s.getClippedImage ({ fw * juce::jmin (frame, kMachineFrames - 1), 0, fw, fh }), R (c.x - wide * 0.5f, pic.getY() + jolt, wide, tall));
                 }
                 else if (toy[(size_t) q].isValid())
                 {
                     g.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
+                    g.setOpacity (1.0f);      // an image takes the current colour's alpha, and the coals are faint
                     g.drawImage (toy[(size_t) q], pic.withSizeKeepingCentre ((float) kToyW, (float) kToyH).translated (0, jolt));
                 }
                 if (age >= 0 && age < 0.45)      // sparks out to both sides

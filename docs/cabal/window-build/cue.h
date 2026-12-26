@@ -21,8 +21,8 @@ static void cue (std::unique_ptr<juce::AudioProcessorEditor>& ed, CabalProcessor
             ask ((n + " tab").toRawUTF8(), p.impact().settings().instrument == in);
             e->theme (false); made(); snap (n.toLowerCase() + "-dark"); e->theme (true); hand.pump (1200); snap (n.toLowerCase() + "-light"); e->theme (false); hand.pump (800);
             hand.click (at (338, 87)); made(); ask ((n + " next preset").toRawUTF8(), p.impact().settings().preset == 1);
-            hand.drag (at (128, 680), at (128, 640)); made(); ask ((n + " big knob").toRawUTF8(), p.impact().settings().big[0] > 0.6f);
-            hand.click (at (610, 536)); made(); ask ((n + " effect key").toRawUTF8(), p.impact().settings().part[1].fx == 0);
+            const float big0 = p.impact().settings().big[0]; hand.drag (at (128, 680), at (128, big0 < 0.7f ? 640.0f : 720.0f)); made(); ask ((n + " big knob").toRawUTF8(), std::abs (p.impact().settings().big[0] - big0) > 0.1f);
+            const int fx0 = p.impact().settings().part[1].fx; hand.click (at (610, 536)); made(); ask ((n + " effect key").toRawUTF8(), p.impact().settings().part[1].fx != fx0);
             hand.click (at (610, 511)); made();
             hand.click (at (95, 788)); const float top = play (60); ask ((n + " play").toRawUTF8(), top > 0.01f);
             const bool loops = in == im::iMachine || in == im::iWorld;
