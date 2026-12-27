@@ -122,7 +122,7 @@ static void cue (std::unique_ptr<juce::AudioProcessorEditor>& ed, CabalProcessor
         auto pop = [&] (int d, const char* name) { p.desk.drawer = d; H().remake(); settle (900); shot (name); };
         pop (9, "ws-layer"); pop (10, "ws-settings"); pop (11, "ws-mods"); pop (6, "ws-weight"); pop (7, "ws-takes"); pop (8, "ws-export"); p.desk.drawer = 0; H().remake();
         win().go (0); settle (900); shot ("ws-modsties"); win().go (kMain); win().go (2); settle (900); shot ("ws-crypt"); win().go (kMain); win().go (4); settle (900); shot ("ws-rites"); win().go (kMain);
-        e->theme (false); settle (900); shot ("ws-dark"); pop (9, "ws-dark-layer"); pop (10, "ws-dark-settings"); p.desk.drawer = 0; H().remake(); win().go (0); settle (900); shot ("ws-dark-modsties"); win().go (kMain); e->theme (true); settle (300);
+        e->theme (false); settle (900); shot ("ws-dark"); openEnginePicker (H(), win(), 0); settle (500); shot ("ws-dark-wheel"); win().picker.reset(); settle (200); pop (9, "ws-dark-layer"); pop (10, "ws-dark-settings"); p.desk.drawer = 0; H().remake(); win().go (0); settle (900); shot ("ws-dark-modsties"); win().go (kMain); e->theme (true); settle (300);
     }
     if (what.contains ("layout")) { win().go (kMain); wait ("everything", [&] { return ! p.shop().all.files.empty() && ! p.shop().all.working; }, 90000); settle (500); shot ("lay-main");
         hand.click ({ 873, 439 }); settle (600); std::printf ("fx %d\n", H().focusFx); shot ("lay-fx"); H().focusFx = -1; p.desk.view = 1; H().remake(); settle (500); shot ("lay-toy"); p.desk.view = 0; hand.click ({ 250, 347 }); settle (500); std::printf ("layer %d\n", H().layer); shot ("lay-tile2");

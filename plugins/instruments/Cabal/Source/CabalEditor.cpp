@@ -336,6 +336,16 @@ namespace cnc::ui
     {
         began = Host::nowMs(); auto seen = [&g] (int x, int y, int w, int hh) { return g.clipRegionIntersects ({ x, y, w, hh }); }; const int H = getHeight();
         g.fillAll (col (T().bg));
+        if (grimoire())
+        {
+            static juce::Image smoke;      // soft plum and wine clouds, made once at a quarter size
+            if (smoke.isNull())
+            {
+                smoke = juce::Image (juce::Image::ARGB, 320, 240, true); juce::Graphics q (smoke); juce::Random rnd (1666);
+                for (int i = 0; i < 46; ++i) { const float x = rnd.nextFloat() * 320, y = rnd.nextFloat() * 240, rr = 18 + rnd.nextFloat() * 46; const Col c = col (i % 3 == 0 ? 0x4a1c2a : i % 3 == 1 ? 0x3a2b52 : 0x05030a, 0.35f); q.setGradientFill (juce::ColourGradient (c, x, y, c.withAlpha (0.0f), x + rr, y, true)); q.fillEllipse (x - rr, y - rr, 2 * rr, 2 * rr); }
+            }
+            g.drawImage (smoke, R (0, 0, (float) kW, (float) H));
+        }
         { const Col glow = col (&T() == &kLight ? 0xe6d9ba : 0x2b1915); g.setGradientFill (juce::ColourGradient (glow, 0, 0, col (T().bg), 0, (float) H * 0.46f, false)); g.fillRect (0, 0, kW, (int) ((float) H * 0.46f) + 1); }      // the family's warm head, and a rule under it
         if (seen (0, 0, 220, 64))      // the maker's mark: the seal, the name, and which side of Cabal this is
         {
@@ -504,7 +514,60 @@ namespace cnc::ui
             const int d = k.isKeyCode (K::rightKey) ? 1 : k.isKeyCode (K::leftKey) ? -1 : k.isKeyCode (K::downKey) ? kAcross : k.isKeyCode (K::upKey) ? -kAcross : 0; if (d == 0) return false; sel = juce::jlimit (0, (int) kEngines, sel + d); repaint(); return true;
         }
     };
-    void openEnginePicker (Host& h, juce::Component&, int layer) { if (auto* w = dynamic_cast<Window*> (h.root)) { w->picker = std::make_unique<EnginePicker> (h, layer); w->addAndMakeVisible (*w->picker); w->picker->grabKeyboardFocus(); } }
+    // ---- the dark theme's picker: an ink wheel, the thirteen sources clockwise from the top, the chosen one's toy in the middle
+    struct InkWheel : juce::Component, private juce::Timer
+    {
+        InkWheel (Host& x, int l) : h (x), layer (l), sel (h.engineOf (l)), seed (juce::Random::getSystemRandom().nextInt64()) { setWantsKeyboardFocus (true); setBounds (0, 0, Window::kW, h.root != nullptr ? h.root->getHeight() : Window::kH); setTitle ("Choose an engine"); startTimerHz (30); }
+        Host& h; int layer, sel; juce::int64 seed; std::vector<std::uint32_t> buf; juce::Image blot; double opened = Host::nowMs();
+        static constexpr float kOuter = 286, kInner = 137;
+        P2 mid() const { return { (float) Window::kW * 0.5f, (float) getHeight() * 0.5f + 14 }; }
+        static float turn (int i) { return 6.2831853f * (float) i / (float) kEngines; }
+        P2 polar (float radius, float a) const { const auto c = mid(); return { c.x + radius * std::sin (a), c.y - radius * std::cos (a) }; }
+        R emptyKey() const { return R (150, 26).withCentre ({ mid().x, mid().y + kOuter + 44 }); }
+        juce::Path wedge (int i) const { const float half = turn (1) * 0.5f - 0.012f; juce::Path p; const auto c = mid(); p.addCentredArc (c.x, c.y, kOuter - 16, kOuter - 16, 0, turn (i) - half, turn (i) + half, true); p.addCentredArc (c.x, c.y, kInner + 14, kInner + 14, 0, turn (i) + half, turn (i) - half, false); p.closeSubPath(); return p; }
+        void makeBlot()      // ink thrown from the middle: a ragged ring, long points and drops, different every time
+        {
+            blot = juce::Image (juce::Image::ARGB, 880, 880, true); juce::Graphics q (blot); juce::Random rnd (seed); const P2 c (440, 440); q.setColour (col (0x07040a, 0.96f));
+            juce::Path p; for (int i = 0; i <= 220; ++i) { const float a = 6.2831853f * (float) (i % 220) / 220; float rr = kOuter + 6 + rnd.nextFloat() * 16; if (i % 7 == 3) rr += rnd.nextFloat() * rnd.nextFloat() * 120; const P2 v (c.x + rr * std::sin (a), c.y - rr * std::cos (a)); if (i == 0) p.startNewSubPath (v); else p.lineTo (v); } p.closeSubPath(); q.fillPath (p);
+            for (int i = 0; i < 90; ++i) { const float a = rnd.nextFloat() * 6.2831853f, rr = kOuter + 14 + rnd.nextFloat() * rnd.nextFloat() * 130, d = 1.5f + rnd.nextFloat() * rnd.nextFloat() * 14; q.fillEllipse (R (d, d).withCentre ({ c.x + rr * std::sin (a), c.y - rr * std::cos (a) })); }
+        }
+        void paint (G& g) override
+        {
+            g.fillAll (col (0x120a18, 0.82f)); if (blot.isNull()) makeBlot(); const auto c = mid(); const float grown = juce::jlimit (0.0f, 1.0f, (float) (Host::nowMs() - opened) / 220);
+            g.drawImageTransformed (blot, juce::AffineTransform::translation (-440, -440).scaled (0.7f + 0.3f * grown).translated (c.x, c.y));
+            const Col gold = col (T().gold), bone = col (T().text);
+            text (g, "Sources", R (c.x - 150, c.y - kOuter - 74, 300, 24), fell (21).withExtraKerningFactor (0.2f), gold, Just::centred); diamondRule (g, c.x - 120, c.x + 120, c.y - kOuter - 40);
+            g.setColour (col (0x0e1110)); g.fillEllipse (R (2 * kOuter, 2 * kOuter).withCentre (c)); g.setColour (gold.withAlpha (0.75f)); g.drawEllipse (R (2 * kOuter, 2 * kOuter).withCentre (c), 1.2f); g.drawEllipse (R (2 * kInner, 2 * kInner).withCentre (c), 1.6f);
+            for (int i = 0; i < kEngines; ++i)
+            {
+                const bool o = i == sel; const auto p = wedge (i); g.setColour (o ? bone : col (0x161a18)); g.fillPath (p); g.setColour (gold.withAlpha (0.35f)); g.strokePath (p, juce::PathStrokeType (1));
+                const Col ink = o ? col (0x17121d) : bone; const auto at = polar ((kOuter + kInner) * 0.5f, turn (i)); enginePicture (g, R (46, 34).withCentre ({ at.x, at.y - 10 }), i, ink); text (g, names::engine[i], R (90, 18).withCentre ({ at.x, at.y + 22 }), fell (15), ink, Just::centred);
+                diamond (g, polar (kOuter, turn (i)), 4.5f, col (kEngineTint[i]), col (kEngineTint[i]));
+            }
+            const bool in = sel < kEngines;
+            { toys::Live v; v.time = Host::nowMs() * 0.001; for (auto& d : v.dial) d = 0.5f; v.hitAge = 10; const int w = 360, hh = 300; buf.assign ((size_t) (w * hh), 0u); toys::draw (sel, v, kEngineTint[in ? sel : 0], buf.data(), w, hh);
+              juce::Image img (juce::Image::ARGB, w, hh, true, juce::SoftwareImageType()); { juce::Image::BitmapData px (img, juce::Image::BitmapData::writeOnly); for (int y = 0; y < hh; ++y) std::memcpy (px.getLinePointer (y), buf.data() + (size_t) y * (size_t) w, (size_t) w * 4); } g.drawImage (img, R (180, 150).withCentre ({ c.x, c.y - 40 })); }
+            text (g, in ? kEngineKind[sel] : "", R (c.x - 100, c.y + 36, 200, 16), fell (13).withExtraKerningFactor (0.2f), gold, Just::centred);
+            text (g, in ? names::engine[sel] : "Empty layer", R (c.x - 110, c.y + 52, 220, 36), fell (32), bone, Just::centred); diamondRule (g, c.x - 80, c.x + 80, c.y + 96, 0.6f);
+            const auto e = emptyKey(); g.setColour (sel == kEngines ? bone : col (0x141614)); g.fillPath (cut (e, 6)); g.setColour (gold.withAlpha (0.65f)); g.strokePath (cut (e, 6), juce::PathStrokeType (1)); text (g, "Empty layer", e, fell (14), sel == kEngines ? col (0x17121d) : bone, Just::centred);
+            text (g, "Layer " + Str (layer + 1) + ".  Click a source.  Keys 1 to 0, -, = and N.  Escape closes.", R (c.x - 300, e.getBottom() + 8, 600, 18), fellItalic (13), col (T().muted), Just::centred);
+        }
+        void timerCallback() override { repaint (R (2 * (kOuter + 160), 2 * (kOuter + 160)).withCentre (mid()).toNearestInt()); }
+        int at (P2 q) const { if (emptyKey().contains (q)) return kEngines; const auto c = mid(); const float d = q.getDistanceFrom (c); if (d < kInner || d > kOuter + 10) return -1; const float a = std::atan2 (q.x - c.x, c.y - q.y); return ((int) std::floor (a / turn (1) + 0.5f) + 2 * kEngines) % kEngines; }
+        void done (int e) { juce::Component::SafePointer<juce::Component> p (getParentComponent()); auto* hp = &h; const int l = layer; juce::MessageManager::callAsync ([p, e, hp, l] { if (p == nullptr) return; if (e >= 0) hp->setEngine (l, e); if (auto* w = dynamic_cast<Window*> (p.getComponent())) w->picker.reset(); }); }
+        void mouseMove (const juce::MouseEvent& e) override { const int i = at (e.position); if (i >= 0 && i != sel) { sel = i; repaint(); } }
+        void mouseDrag (const juce::MouseEvent& e) override { mouseMove (e); }
+        void mouseUp (const juce::MouseEvent& e) override { const int i = at (e.position); if (i >= 0) done (i); else if (e.position.getDistanceFrom (mid()) > kOuter + 10) done (-1); }
+        bool keyPressed (const juce::KeyPress& k) override
+        {
+            using K = juce::KeyPress; if (k.isKeyCode (K::escapeKey)) { done (-1); return true; } if (k.isKeyCode (K::returnKey)) { done (sel); return true; } const int ch = k.getTextCharacter(); if (ch >= '0' && ch <= '9') { done (ch == '0' ? 9 : ch - '1'); return true; } if (ch == '-') { done (eLegion); return true; } if (ch == '=') { done (eGeiger); return true; } if (ch == 'n' || ch == 'N') { done (eNoise); return true; } if (ch == ' ') return false;
+            const int d = k.isKeyCode (K::rightKey) || k.isKeyCode (K::downKey) ? 1 : k.isKeyCode (K::leftKey) || k.isKeyCode (K::upKey) ? -1 : 0; if (d == 0) return false; sel = (sel + d + kEngines + 1) % (kEngines + 1); repaint(); return true;
+        }
+    };
+    void openEnginePicker (Host& h, juce::Component&, int layer)
+    {
+        if (auto* w = dynamic_cast<Window*> (h.root)) { if (grimoire()) w->picker = std::make_unique<InkWheel> (h, layer); else w->picker = std::make_unique<EnginePicker> (h, layer); w->addAndMakeVisible (*w->picker); w->picker->grabKeyboardFocus(); }
+    }
 
     //========================================================================== the host's window
     static CabalProcessor& dressed (CabalProcessor& p) { wear (savedLight()); return p; }

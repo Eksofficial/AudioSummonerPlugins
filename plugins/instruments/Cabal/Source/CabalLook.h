@@ -32,6 +32,9 @@ namespace cnc::ui
     void gilt (G& g, R r, float cr, float inset, float arm, float alpha = 0.95f);      // gilt corners, a diamond at each turn
     void diamondRule (G& g, float x0, float x1, float y, float alpha = 0.8f);          // a fine line with a diamond on it
     void star4 (G& g, P2 c, float r, Col col_);
+    inline bool grimoire() { return &T() == &kDark; }      // the dark theme's own shapes (cut corners, double frames, bone keys)
+    juce::Path cut (R r, float c);                        // a rectangle with its corners cut
+    void hollowDiamond (G& g, P2 c, float r, Col k);
     void seal (G& g, P2 c, float rad);                                                  // Cabal's cover seal, as the website draws it
 
     // ---- drawing

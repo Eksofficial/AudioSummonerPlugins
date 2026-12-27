@@ -112,7 +112,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.25.0 |
+| | | Cabal | 1.26.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -141,6 +141,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Cabal 1.26.0 (2026-12-27): the grimoire, as the new dark mode
+- **Dark:** plum-black ground with smoke, near-black panels with cut corners and a double gold frame, bone for what is pressed or on, Cormorant Garamond (SIL OFL) lettering. Light is unchanged.
+- **Ink wheel:** in the dark, choosing a layer's source opens a wheel of the thirteen sources with the chosen one's toy in the middle.
+- **Loss flash:** in the dark, Room left empties as room is used, and what it loses flashes; a layer dragged down flashes the part of its shape that was lost. Sound unchanged.
 
 ### Cabal 1.25.0 (2026-12-27): the Audio Summoner brand back in the Workshop
 - **Header:** the cover seal and the name, which open the website. Gilt corners on the large panels and pop-ups, diamond rules, an italic credit line.

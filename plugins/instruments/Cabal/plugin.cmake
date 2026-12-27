@@ -15,6 +15,8 @@ target_include_directories(Cabal PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../Ashes/Sour
 juce_add_binary_data(CabalAssets HEADER_NAME CabalFonts.h NAMESPACE CabalFonts
     SOURCES ${CMAKE_CURRENT_LIST_DIR}/../../../Common/Fonts/IBMPlexSansCondensed-Regular.ttf ${CMAKE_CURRENT_LIST_DIR}/../../../Common/Fonts/IBMPlexSansCondensed-Medium.ttf ${CMAKE_CURRENT_LIST_DIR}/../../../Common/Fonts/IBMPlexSansCondensed-SemiBold.ttf
             ${CMAKE_CURRENT_LIST_DIR}/../../../Common/Fonts/IBMPlexMono-Medium.ttf
+            # the dark theme's lettering: Cormorant Garamond (SIL OFL, art/fonts/OFL.txt)
+            ${CMAKE_CURRENT_LIST_DIR}/art/fonts/CormorantGaramond-SemiBold.ttf ${CMAKE_CURRENT_LIST_DIR}/art/fonts/CormorantGaramond-MediumItalic.ttf
             # the living machines on the front's cards (art/impact_machines.py)
             ${CMAKE_CURRENT_LIST_DIR}/art/impact_testudo.png ${CMAKE_CURRENT_LIST_DIR}/art/impact_caltrop.png ${CMAKE_CURRENT_LIST_DIR}/art/impact_palisade.png
             ${CMAKE_CURRENT_LIST_DIR}/art/impact_stones.png ${CMAKE_CURRENT_LIST_DIR}/art/impact_springald.png ${CMAKE_CURRENT_LIST_DIR}/art/impact_deadfall.png)

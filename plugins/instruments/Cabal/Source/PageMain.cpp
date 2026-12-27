@@ -104,6 +104,24 @@ namespace cnc::ui
             float xOf (float t) const { return x0 + (x1() - x0) * t / juce::jmax (0.01f, range); } float tOf (float x) const { return (x - x0) * range / (x1() - x0); }
             int fps() const { return h.p.desk.unit == 1 ? 30 : h.p.desk.unit == 2 ? 60 : 0; }
             float levelTall (int l) const { return juce::jlimit (0.15f, 1.0f, 1 + (h.get (layerP (l, lLevel)) - 6) / 36.0f) * tall(); }
+            // the grimoire's loss flash: what Room left loses, and what a layer dragged down loses, lights bone, cools to ember and goes
+            float roomNow = 1, roomShown = -1, lostTo = 0; double roomAt = 0, shapeAt_ = 0; int shapeLost = -1; float shapeWas = 0;
+            static float fading (double since) { return juce::jlimit (0.0f, 1.0f, 1.0f - (float) (Host::nowMs() - since) / 1000.0f); }
+            Col flashCol (float f) const { return col (0xc23b2b).interpolatedWith (col (0xf6ecd0), juce::jmax (0.0f, f * 2 - 1)).withAlpha (juce::jmin (1.0f, f * 1.6f)); }
+            void drawLoss (G& g)
+            {
+                const R bar (16, 205, 92, 7); if (roomShown < 0) roomShown = roomNow;
+                if (roomNow < roomShown - 0.01f) { lostTo = roomShown; roomAt = Host::nowMs(); } roomShown = roomNow;
+                g.setColour (col (0x141614)); g.fillPath (cut (bar.expanded (1.5f), 4)); g.setColour (col (T().gold, 0.65f)); g.strokePath (cut (bar.expanded (1.5f), 4), juce::PathStrokeType (1));
+                g.setColour (col (T().text)); g.fillRect (R (bar.getX(), bar.getY(), bar.getWidth() * roomNow, bar.getHeight()));
+                if (const float f = fading (roomAt); f > 0 && lostTo > roomNow) { g.setColour (flashCol (f)); g.fillRect (R (bar.getX() + bar.getWidth() * roomNow, bar.getY(), bar.getWidth() * (lostTo - roomNow), bar.getHeight())); }
+                if (const float f = fading (shapeAt_); f > 0 && shapeLost >= 0)
+                {
+                    const auto& q = span[(size_t) shapeLost]; if (q.y.empty()) return; const float a = xOf (q.start), b = xOf (q.end), now_ = levelTall (shapeLost); if (shapeWas <= now_) return;
+                    juce::Path p; const int n = (int) q.y.size(); auto y = [&] (int i, float tall_) { return base() - tall_ * std::pow (q.y[(size_t) i], 0.55f); }; auto x = [&] (int i) { return a + (b - a) * (float) (i + 1) / (float) n; };
+                    p.startNewSubPath (a, base()); for (int i = 0; i < n; ++i) p.lineTo (x (i), y (i, shapeWas)); for (int i = n; --i >= 0;) p.lineTo (x (i), y (i, now_)); p.closeSubPath(); g.setColour (flashCol (f).withMultipliedAlpha (0.6f)); g.fillPath (p);
+                }
+            }
             int axis = 0; float level0 = 0;      // a shape being dragged: 1 along the time, 2 up and down for its level
             void gather()
             {
@@ -127,6 +145,7 @@ namespace cnc::ui
             }
             void tick() override
             {
+                if (grimoire() && (fading (roomAt) > 0 || fading (shapeAt_) > 0 || std::abs (roomNow - roomShown) > 0.01f)) repaint();
                 listen(); gather(); if (h.grain == nullptr) h.grain = std::make_shared<Grain>(); auto& gr = *h.grain;
                 if (gr.mask != 0 && (gr.part() >= 1 || ! sparksOn())) gr.mask = 0;
                 const auto k = stamp(); if (k != key) { key = k; ground = {}; for (int l = 0; l < kLayers; ++l) gr.to[(size_t) l] = lineOf (l); gr.last = gr.to; repaint(); }
@@ -176,8 +195,7 @@ namespace cnc::ui
                 const auto r = getLocalBounds().toFloat(); face (g, r.reduced (0.5f), Face::plate, 12, col (T().panel));
                 if (&T() == &kDark)      // the timeline is a stage of its own, warm from the left
                 {
-                    const R in = r.reduced (3).withTrimmedBottom (3); g.setColour (col (0x171213)); g.fillRoundedRectangle (in, 10);
-                    juce::ColourGradient warm (col (0x3a1c1c, 0.45f), in.getX(), 0, col (0x2a2416, 0.35f), in.getRight(), 0, false); warm.addColour (0.55, col (0x3a2014, 0.4f)); g.setGradientFill (warm); g.fillRoundedRectangle (in, 10);
+                    g.setColour (col (0x0b0d0c)); g.fillPath (cut (r.reduced (6).withTrimmedBottom (3), 7));
                     gilt (g, r.reduced (0.5f).withTrimmedBottom (3.5f), 12, 5, 11, 0.75f);
                 }
                 const int f = fps(); const Col muted = col (T().muted), ink = col (T().text); const float yB = base();
@@ -221,9 +239,9 @@ namespace cnc::ui
                 }
                 if (! peak.empty())      // how far under full scale the whole sound's loudest point stays
                 {
-                    float top_ = 0; for (float v : peak) top_ = juce::jmax (top_, v); const float room = juce::jmax (0.0f, -juce::Decibels::gainToDecibels (top_, -96.0f));
+                    float top_ = 0; for (float v : peak) top_ = juce::jmax (top_, v); const float room = juce::jmax (0.0f, -juce::Decibels::gainToDecibels (top_, -96.0f)); roomNow = top_ > 0 ? juce::jlimit (0.0f, 1.0f, room / 18.0f) : 1.0f;
                     text (g, "Room left", R (16, 168, 120, 14), plex (10.5f), col (T().muted)); text (g, top_ <= 0 ? Str ("-") : Str (room, 1) + " dB", R (16, 182, 120, 20), mono (14), col (room < 0.2f ? T().accent : T().text));
-                    g.setColour (col (T().line2)); g.fillRoundedRectangle (R (16, 206, 92, 5), 2.5f); g.setColour (col (T().accent)); g.fillRoundedRectangle (R (16, 206, 92 * juce::jlimit (0.0f, 1.0f, 1 - room / 18.0f), 5), 2.5f);
+                    if (! grimoire()) { g.setColour (col (T().line2)); g.fillRoundedRectangle (R (16, 206, 92, 5), 2.5f); g.setColour (col (T().accent)); g.fillRoundedRectangle (R (16, 206, 92 * juce::jlimit (0.0f, 1.0f, 1 - room / 18.0f), 5), 2.5f); }
                 }
                 // flags: the hit's line in ember, the others small beside it
                 const float fx[4] = { x0, swing >= 0 ? xOf (swing) : -1, xOf (hit), xOf (settle) }; const char* const fn[4] = { "START", "SWING", "HIT", "SETTLE" };
@@ -250,6 +268,7 @@ namespace cnc::ui
                 const float z = juce::jlimit (1.0f, 4.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
                 if (ground.isNull() || ground.getWidth() != juce::roundToInt ((float) getWidth() * z) || textHook != nullptr) { ground = juce::Image (juce::Image::ARGB, juce::roundToInt ((float) getWidth() * z), juce::roundToInt ((float) getHeight() * z), true); G q (ground); q.addTransform (juce::AffineTransform::scale (z)); still (q); }
                 g.drawImageTransformed (ground, juce::AffineTransform::scale (1 / z));
+                if (grimoire()) drawLoss (g);
                 if (h.grain != nullptr && h.grain->mask != 0) h.grain->draw (g);
                 else if (h.grain != nullptr && igniting (h)) drawLighting (g);
                 embers.draw (g);
@@ -322,6 +341,7 @@ namespace cnc::ui
             }
             void mouseUp (const juce::MouseEvent&) override
             {
+                if (moved && axis == 2 && grab >= 0 && h.get (layerP (grab, lLevel)) < level0 - 0.5f) { shapeLost = grab; shapeWas = juce::jlimit (0.15f, 1.0f, 1 + (level0 - 6) / 36.0f) * tall(); shapeAt_ = Host::nowMs(); }
                 if (moved) { if (grabFlag == 1 || grabFlag == 2) { for (int l = 0; l < kLayers; ++l) if (moving[(size_t) l]) h.p.end (layerS (l, sDelay)); } else if (grab >= 0) { if (stretch) for (int c : { layerP (grab, lD), layerP (grab, lS), layerP (grab, lR) }) h.p.end (c); else if (axis == 2) h.p.end (layerP (grab, lLevel)); else h.p.end (layerS (grab, sDelay)); } }
                 if (moved && ! h.st().gesture.on && grabFlag != 3) { float last = 0; for (int l = 0; l < kLayers; ++l) if (used (h, l)) last = juce::jmax (last, spanOf (h, l).start); if (last + 0.05f >= keySeconds (h)) h.edit ([last] (State& s) { s.gesture.seconds = juce::jmin (60.0f, last + 0.5f); s.gesture.exact = false; }); }      // a plain sound is held long enough for every layer to be heard
                 grab = grabFlag = -1; moved = false; key = 0; tick();
