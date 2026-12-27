@@ -196,6 +196,12 @@ namespace cnc::ui
                     juce::Path fill = line; fill.lineTo (b, yB); fill.closeSubPath(); g.setGradientFill (juce::ColourGradient (k.withMultipliedAlpha (sel ? 0.55f : 0.22f), 0, yB - top_, k.withMultipliedAlpha (sel ? 0.12f : 0.03f), 0, yB, false)); g.fillPath (fill);
                     g.setColour (k.withMultipliedAlpha (sel ? 1.0f : 0.8f)); g.strokePath (line, juce::PathStrokeType (sel ? 2.2f : 1.3f, juce::PathStrokeType::curved));
                 }
+                for (int l = 0; l < kLayers; ++l)      // the dots come first in the list of what a name must keep clear of
+                {
+                    const auto& q = span[(size_t) l]; if (! q.on || q.silent || q.y.empty()) continue;
+                    size_t top = 0; for (size_t i = 1; i < q.y.size(); ++i) if (q.y[i] > q.y[top] + 1.0e-4f) top = i;
+                    tags.push_back (R (13, 13).withCentre ({ xOf (q.start) + (xOf (q.end) - xOf (q.start)) * (float) top / (float) q.y.size(), yB - levelTall (l) * std::pow (q.y[top], 0.55f) }));
+                }
                 for (int l = 0; l < kLayers; ++l)
                 {
                     const auto& q = span[(size_t) l]; if (! q.on) continue;
