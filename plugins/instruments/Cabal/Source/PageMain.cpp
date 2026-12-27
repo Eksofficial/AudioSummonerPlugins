@@ -826,6 +826,28 @@ namespace cnc::ui
                     };
                 }
             }
+            // a layer goes through filter f: the filter on, and in place of the straight way to the effects, not beside it (it would be heard twice)
+            void intoFilter (int l, int f)
+            {
+                if (! h.on (filterS (f, gOn))) h.change (filterS (f, gOn), 1);
+                if (! h.on (layerS (l, sToF1 + f))) { h.change (layerS (l, sToF1 + f), 1); if (h.on (layerS (l, sToFx))) h.change (layerS (l, sToFx), 0); h.remake(); }
+            }
+            void outOfFilter (int l, int f)
+            {
+                h.change (layerS (l, sToF1 + f), 0); if (! h.on (layerS (l, sToF1 + 1 - f)) && ! h.on (layerS (l, sToDir))) h.change (layerS (l, sToFx), 1); h.remake();
+            }
+            bool toEffects (int l) const { return h.on (layerS (l, sToFx)) || h.on (layerS (l, sToF1)) || h.on (layerS (l, sToF2)); }      // the filters end in the effects
+            void effectsKey (int l, R r)
+            {
+                Host* H = &h;
+                toggle (r, "Effects", [this, H, l] { const bool was = toEffects (l); for (int k : { (int) sToF1, (int) sToF2 }) if (was && H->on (layerS (l, k))) H->change (layerS (l, k), 0); H->change (layerS (l, sToFx), was ? 0.0f : 1.0f); H->remake(); }, [this, l] { return toEffects (l); }, "Send this layer to the effects, straight or through the filters.");
+            }
+            // the one big Filter: every layer that passes no filter goes through filter 1 (those sent Direct stay as they are)
+            void filterAll()
+            {
+                if (! h.on (filterS (0, gOn))) h.change (filterS (0, gOn), 1);
+                for (int l = 0; l < kLayers; ++l) if (h.engineOf (l) < kEngines && h.on (layerS (l, sToFx)) && ! h.on (layerS (l, sToF1)) && ! h.on (layerS (l, sToF2))) intoFilter (l, 0);
+            }
             void layerPanel (int l)
             {
                 Host* H = &h; const float e = extra(); const int en = h.engineOf (l);
@@ -838,7 +860,7 @@ namespace cnc::ui
                 juce::StringArray items; int c = 0; bool redial = false;
                 if (model (l, items, c, redial)) { auto& m = put<Menu> (R (332, 674 + e, 190, 21), items, [H, c] { return H->geti (c); }, [H, c, l, redial] (int v) { if (H->engineOf (l) == eFlame) pickAlgorithm (*H, l, v); else H->change (c, (float) v); if (redial) { const int en2 = H->engineOf (l); for (int d = 0; d < kDials; ++d) { const auto& i = dialInfo (en2, d, v); H->change (layerP (l, d), unwarp (i.def, i.lo, i.hi, i.centre)); } } H->audition(); H->remake(); }); m.colour = col (T().text); }
                 shapeKeys (l, 534, 446 + e);
-                toggle (R (534, 524 + e, 90, 22), "Effects", [H, l] { H->change (layerS (l, sToFx), H->on (layerS (l, sToFx)) ? 0.0f : 1.0f); H->remake(); }, [H, l] { return H->on (layerS (l, sToFx)); }, "Send this layer to the effects.");
+                effectsKey (l, R (534, 524 + e, 90, 22));
                 toggle (R (628, 524 + e, 90, 22), "Direct", [H, l] { H->change (layerS (l, sToDir), H->on (layerS (l, sToDir)) ? 0.0f : 1.0f); H->remake(); }, [H, l] { return H->on (layerS (l, sToDir)); }, "Send this layer straight out, past the effects.");
                 slider (R (534, 556 + e, 342, 19), layerP (l, lLevel), "Level", 90, T().value);
                 slider (R (534, 580 + e, 342, 19), layerP (l, lPan), "Pan", 90, T().value);
@@ -1025,12 +1047,12 @@ namespace cnc::ui
                   for (int i = 0; i < 10; ++i) dial (160 + 90.0f * (float) (i % 5), 566 + e + 82.0f * (float) (i / 5), q[i].c, q[i].n); }
                 toggle (R (118, 726 + e, 70, 24), "Mute", [H, l] { H->change (layerP (l, lMute), H->on (layerP (l, lMute)) ? 0.0f : 1.0f); }, [H, l] { return H->on (layerP (l, lMute)); }, "Silence this layer.");
                 toggle (R (194, 726 + e, 70, 24), "Solo", [H, l] { H->change (layerP (l, lSolo), H->on (layerP (l, lSolo)) ? 0.0f : 1.0f); }, [H, l] { return H->on (layerP (l, lSolo)); }, "Hear this layer alone.");
-                head (R (600, 516 + e, 200, 20), "Filter");
-                toggle (R (600, 540 + e, 90, 22), "Filter 1", [H, l] { H->change (layerS (l, sToF1), H->on (layerS (l, sToF1)) ? 0.0f : 1.0f); H->remake(); }, [H, l] { return H->on (layerS (l, sToF1)); }, "Run this layer through filter 1 (shared with other layers).");
-                toggle (R (694, 540 + e, 90, 22), "Filter 2", [H, l] { H->change (layerS (l, sToF2), H->on (layerS (l, sToF2)) ? 0.0f : 1.0f); H->remake(); }, [H, l] { return H->on (layerS (l, sToF2)); }, "Run this layer through filter 2 (shared with other layers).");
-                { const int f = h.on (layerS (l, sToF2)) && ! h.on (layerS (l, sToF1)) ? 1 : 0; dial (642, 604 + e, filterP (f, fCutoff), "Cutoff"); dial (734, 604 + e, filterP (f, fReso), "Reso"); dial (642, 684 + e, filterP (f, fDrive), "Drive"); dial (734, 684 + e, filterP (f, fMix), "Mix"); }
+                head (R (600, 516 + e, 200, 20), h.on (layerS (l, sToF2)) && ! h.on (layerS (l, sToF1)) ? "Filter 2" : "Filter 1");
+                toggle (R (600, 540 + e, 90, 22), "Filter 1", [this, H, l] { if (H->on (layerS (l, sToF1)) && H->on (filterS (0, gOn))) outOfFilter (l, 0); else intoFilter (l, 0); H->remake(); }, [H, l] { return H->on (layerS (l, sToF1)) && H->on (filterS (0, gOn)); }, "Run this layer through filter 1 (shared with every layer sent there).");
+                toggle (R (694, 540 + e, 90, 22), "Filter 2", [this, H, l] { if (H->on (layerS (l, sToF2)) && H->on (filterS (1, gOn))) outOfFilter (l, 1); else intoFilter (l, 1); H->remake(); }, [H, l] { return H->on (layerS (l, sToF2)) && H->on (filterS (1, gOn)); }, "Run this layer through filter 2 (shared with every layer sent there).");
+                { const int f = h.on (layerS (l, sToF2)) && ! h.on (layerS (l, sToF1)) ? 1 : 0; const size_t first = into->size(); dial (642, 604 + e, filterP (f, fCutoff), "Cutoff"); dial (734, 604 + e, filterP (f, fReso), "Reso"); dial (642, 684 + e, filterP (f, fDrive), "Drive"); dial (734, 684 + e, filterP (f, fMix), "Mix"); for (size_t k = first; k < into->size(); ++k) if (auto* v = dynamic_cast<ValueCtl*> ((*into)[k].get())) v->wake = [this, l, f] { intoFilter (l, f); }; }
                 head (R (820, 516 + e, 200, 20), "Goes to");
-                toggle (R (820, 540 + e, 90, 22), "Effects", [H, l] { H->change (layerS (l, sToFx), H->on (layerS (l, sToFx)) ? 0.0f : 1.0f); H->remake(); }, [H, l] { return H->on (layerS (l, sToFx)); }, "Send this layer to the effects.");
+                effectsKey (l, R (820, 540 + e, 90, 22));
                 toggle (R (914, 540 + e, 90, 22), "Direct", [H, l] { H->change (layerS (l, sToDir), H->on (layerS (l, sToDir)) ? 0.0f : 1.0f); H->remake(); }, [H, l] { return H->on (layerS (l, sToDir)); }, "Send this layer straight out, past the effects.");
                 slider (R (820, 580 + e, 340, 20), layerSend (l, 0), "Send A", 90, T().value);
                 slider (R (820, 608 + e, 340, 20), layerSend (l, 1), "Send B", 90, T().value);
@@ -1130,7 +1152,7 @@ namespace cnc::ui
                     big (90, 452, glob (uEpic), "Epic", T().accent, 1)->num = whole;
                     big (236, 452, glob (uBass), "Bass", 0x5ea2e8, 2)->num = whole;
                     big (90, 578, glob (uWeight), "OTT", T().slot[2], 0);
-                    big (236, 578, filterP (0, fCutoff), "Filter", T().slot[7], 0);
+                    big (236, 578, filterP (0, fCutoff), "Filter", T().slot[7], 0)->wake = [this] { filterAll(); };
                     button (R (96, 674 + e, 134, 22), "Weight details", [H] { H->p.desk.drawer = H->p.desk.drawer == 6 ? 0 : 6; H->remake(); }, "Tail, scale, width, drop, grit, length, clip, punch and tune.");
                 }
                 // ---- macros

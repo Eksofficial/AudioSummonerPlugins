@@ -137,7 +137,7 @@ namespace cnc::ui
     struct ValueCtl : Ctl
     {
         ValueCtl (Host&, int control, const Str& label, Col colour, const DialInfo* d = nullptr);
-        int c; Str label; Col colour; const DialInfo* di; bool plusSign = false; std::function<Str (float)> fmt; std::function<bool()> enabled; float dragPx = 300, lo = -1.0e9f, hi = 1.0e9f;
+        int c; Str label; Col colour; const DialInfo* di; bool plusSign = false; std::function<Str (float)> fmt; std::function<bool()> enabled; std::function<void()> wake; float dragPx = 300, lo = -1.0e9f, hi = 1.0e9f;
         float norm() const; void setNorm (float n);
         float own() const { return di ? warp (norm(), di->lo, di->hi, di->centre) : h.get (c); }
         Str shown() const; bool twoSided() const; float zero() const;

@@ -405,7 +405,7 @@ namespace cnc::ui
     void ValueCtl::mouseEnter (const juce::MouseEvent& e) { Ctl::mouseEnter (e); Str s = h.destName (c) + ": " + shown(); int k = 0; for (const auto& r : h.st().row) if (r.used() && r.dest == c) s << (k++ == 0 ? ", moved by " : " and ") << srcName (r.source); if (const int cc = h.learnt (c); cc >= 0) s << ", controller " << cc; h.status = s + (! routable (c) || (enabled && ! enabled()) ? "." : k > 0 ? ". Alt-drag changes how far it is moved." : ". Drop a modulator here to move it, with Alt the other way."); }
     void ValueCtl::mouseDown (const juce::MouseEvent& e)
     {
-        ++clicks; if (e.mods.isPopupMenu()) { menu(); return; } if (! alive()) return; h.touched = c; moved = false; depthRow = -1;
+        ++clicks; if (e.mods.isPopupMenu()) { menu(); return; } if (! alive()) return; if (wake) wake(); h.touched = c; moved = false; depthRow = -1;
         if (e.mods.isAltDown()) { for (int i = 0; i < kRows; ++i) if (const auto& r = h.st().row[(size_t) i]; r.used() && r.dest == c && (depthRow < 0 || r.source == h.lastSrc)) depthRow = i; if (depthRow < 0) { h.status = "Nothing moves " + h.destName (c) + " yet. Drag a modulator onto it first."; return; } }      // Alt: the depth of the modulator used last
         dragging = true; lastAt = e.position; from = depthRow < 0 ? norm() : h.get (pRows + depthRow); h.p.begin (depthRow < 0 ? c : pRows + depthRow);
     }
@@ -424,7 +424,7 @@ namespace cnc::ui
     void ValueCtl::mouseDoubleClick (const juce::MouseEvent& e) { if (alive() && ! e.mods.isPopupMenu()) { box.reset(); reset(); h.status = h.destName (c) + ": " + shown() + ", the default."; } }
     void ValueCtl::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
     {
-        if (! alive() || w.deltaY == 0) return; h.touched = c; const auto& p = control (c); float d = w.deltaY > 0 ? 1.0f : -1.0f; if (w.isSmooth) { wheelSum += w.deltaY * 12; if (std::abs (wheelSum) < 1) return; d = std::trunc (wheelSum); wheelSum -= d; } h.p.begin (c); if (p.step >= 1) h.p.setValue (c, juce::jlimit (lo, hi, h.get (c) + d)); else setNorm (norm() + d * (e.mods.isShiftDown() ? 0.001f : 0.01f)); h.p.end (c); h.status = h.destName (c) + ": " + shown(); repaint();
+        if (! alive() || w.deltaY == 0) return; if (wake) wake(); h.touched = c; const auto& p = control (c); float d = w.deltaY > 0 ? 1.0f : -1.0f; if (w.isSmooth) { wheelSum += w.deltaY * 12; if (std::abs (wheelSum) < 1) return; d = std::trunc (wheelSum); wheelSum -= d; } h.p.begin (c); if (p.step >= 1) h.p.setValue (c, juce::jlimit (lo, hi, h.get (c) + d)); else setNorm (norm() + d * (e.mods.isShiftDown() ? 0.001f : 0.01f)); h.p.end (c); h.status = h.destName (c) + ": " + shown(); repaint();
     }
     bool ValueCtl::keyPressed (const juce::KeyPress& k)
     {
