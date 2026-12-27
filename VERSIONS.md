@@ -112,7 +112,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.23.0 |
+| | | Cabal | 1.24.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -141,6 +141,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Cabal 1.24.0 (2026-12-27): the rest of the Workshop mockup
+- **Workshop timeline:** drag a shape up or down to set its level (Shift for fine), a dot at the top of each shape, and a **Room left** readout.
+- **Workshop:** every layer has its own **Filter** (low-pass to the left, high-pass to the right, off in the middle, so saved sounds do not change). The dice never roll it.
+- **Workshop:** a sixth envelope shape, **Reverse**; dots beside each effect lane for the layers that feed it; a shorter top row, with listening, playing and window choices under **More**.
+- **Both views:** **To Workshop** in Instruments puts the sound on an empty layer as a sample; **Send this sound to Instruments** (under More) puts the Workshop's sound on the first card.
 
 ### Cabal 1.23.0 (2026-12-27): bigger instrument sounds
 - **Instruments:** Epic, Bass and OTT knobs. Epic adds a crack, a falling noise blast and a long ducked tail; Bass a sub that swells without a kick. Saved instrument sounds come out louder and bigger.

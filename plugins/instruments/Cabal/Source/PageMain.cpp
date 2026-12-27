@@ -1152,6 +1152,14 @@ namespace cnc::ui
                     m.addItem ("New take each time", true, ! H->on (glob (uSameRandom)), [H] { H->change (glob (uSameRandom), H->on (glob (uSameRandom)) ? 0.0f : 1.0f); });
                     m.addItem ("Keyboard", [H] { openKeys (*H); H->p.desk.keys = true; });
                     m.addSectionHeader ("Open");
+                    m.addItem ("Send this sound to Instruments, on the first card", [H]
+                    {
+                        auto& w = H->p.shop(); if (w.all.files.empty() || ! w.allIsNew()) { H->status = "Still listening to the sound: try again in a moment."; if (! w.all.working) w.renderAll(); return; }
+                        auto f = w.format; std::vector<FileItem> one { { Shop::eventName (w.name()), w.all.files[0].clip } }; Str why; const auto got = writeFiles (one, impact::folder ("Takes"), f, nullptr, why); if (got.isEmpty()) { H->status = why; return; }
+                        auto& rig = H->p.impact(); auto s = rig.settings(); auto card = s.part[0]; if (! impact::loadFile (card, juce::File (got[0]))) { H->status = "Instruments could not read the file: choose WAV under Export."; return; }
+                        card.fx = -1; card.mute = card.solo = false; card.level = 0.5f; s.part[0] = card; for (int q = 1; q < impact::kParts; ++q) { s.part[(size_t) q].mute = true; s.part[(size_t) q].solo = false; }
+                        s.epic = s.bass = s.ott = 0.0f; s.cut = 0.5f; rig.set (s); rig.setName (w.name()); rig.setOn (true);      // as it sounds here: the knobs add from there
+                    });
                     m.addItem ("The effects in full (Crypt)", [H] { H->goTo (2); });
                     m.addItem ("What the macros and modulators move (Forces)", [H] { H->goTo (3); });
                     m.addItem ("How the layers move each other (Ties)", [H] { H->goTo (1); });

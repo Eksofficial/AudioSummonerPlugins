@@ -53,6 +53,7 @@ namespace cnc::ui
                 if (farTrack.expanded (8).contains (at)) return "How far away it is heard from";
                 if (playKey.contains (at)) return "Play it (space bar)";
                 if (takesKey.contains (at)) return "Save eight versions that differ a little, as files";
+                if (toKey.contains (at)) return "Put this sound on an empty layer of the Workshop, to build on it";
                 if (dragKey.contains (at)) return "Drag the sound from here into your project";
                 if (exportKey.contains (at)) return "Save the sound as a WAV file";
                 if (diceKey.contains (at)) return "Pick sources and settings at random";
@@ -76,7 +77,7 @@ namespace cnc::ui
             static R sourceKey (int q, int which) { const float x = card (q).getX(); return which < 0 ? R (x + 14, 500, 24, 22) : which > 0 ? R (x + 266, 500, 24, 22) : R (x + 42, 500, 220, 22); }
             static R fxKey (int q, int which) { return sourceKey (q, which).translated (0, 25); }
             const R wsKey { 1022, 16, 178, 36 }, gearKey { 1212, 16, 46, 36 }, prevKey { 20, 70, 36, 34 }, nameKey { 62, 70, 250, 34 }, nextKey { 318, 70, 36, 34 }, saveKey { 362, 70, 80, 34 }, diceKey { 448, 70, 110, 34 },
-                    screen { 20, 114, 1240, 232 }, playKey { 20, 768, 150, 40 }, takesKey { 180, 768, 110, 40 }, farTrack { 400, 779, 240, 20 }, dragKey { 1020, 768, 110, 40 }, exportKey { 1140, 768, 120, 40 }, phraseKey { 1022, 114 + 6, 232, 26 };
+                    screen { 20, 114, 1240, 232 }, playKey { 20, 768, 150, 40 }, takesKey { 180, 768, 110, 40 }, farTrack { 400, 779, 240, 20 }, toKey { 862, 768, 146, 40 }, dragKey { 1020, 768, 110, 40 }, exportKey { 1140, 768, 120, 40 }, phraseKey { 1022, 114 + 6, 232, 26 };
             static constexpr float kX0 = 60, kWide = 1170;      // where the picture's time runs
 
             const im::Def& def() const { return im::kDef[cfg.instrument]; }
@@ -132,7 +133,7 @@ namespace cnc::ui
                 { static const char* const n[4] = { "Epic", "Bass", "OTT", "Filter" }; const std::uint32_t c[4] = { T().accent, T().slot[1], T().slot[2], T().slot[7] }; for (int k = im::kBig; k < kBigShown; ++k) knob (g, bigAt (k), 36, bigValue (k), n[k - im::kBig], col (c[k - im::kBig]), true); }
                 if (cfg.instrument == im::iCreature) key (g, phraseKey, "Phrase: " + Str (im::kPhraseName[cfg.phrase]));
                 const auto big = fell (19);
-                key (g, playKey, loops() ? (rig.looping() ? "Stop" : "Play loop") : "Play", true, &big); key (g, takesKey, "8 Takes"); key (g, dragKey, "Drag WAV"); key (g, exportKey, "Export");
+                key (g, playKey, loops() ? (rig.looping() ? "Stop" : "Play loop") : "Play", true, &big); key (g, takesKey, "8 Takes"); key (g, dragKey, "Drag WAV"); key (g, toKey, "To Workshop"); key (g, exportKey, "Export");
                 text (g, "Distance", R (322, 779, 72, 18), fell (15), col (T().muted));
                 const float away = std::log (cfg.distance) / std::log (50.0f), x = farTrack.getX() + away * farTrack.getWidth();
                 g.setColour (col (T().line)); g.fillRoundedRectangle (farTrack.withSizeKeepingCentre (240, 4), 2); g.setColour (col (T().accent)); g.fillRect (R (farTrack.getX(), 787, x - farTrack.getX(), 4));
@@ -438,6 +439,7 @@ namespace cnc::ui
                     open (m, phraseKey, [this] (int r) { cfg.phrase = r - 1; apply(); });
                 }
                 if (exportKey.contains (at)) exportOne();
+                if (toKey.contains (at)) { toWorkshop(); return; }      // (this window may be gone)
                 if (dragKey.contains (at)) say ("Drag this key onto a track or a folder.");
                 for (int q = 0; q < im::kParts; ++q)
                 {
@@ -581,6 +583,17 @@ namespace cnc::ui
                 const auto f = im::folder (def().name).getChildFile (fileName() + ".wav").getNonexistentSibling();
                 if (! im::writeWav (f, *shown)) { say ("The file could not be written."); return; }
                 sending = true; juce::DragAndDropContainer::performExternalDragDropOfFiles ({ f.getFullPathName() }, false, this);
+            }
+            void toWorkshop()      // the hit as it is heard, as a sample on an empty layer
+            {
+                if (! fresh() || ! rig.ready()) { say ("Still making the sound: try again in a moment."); return; }
+                int l = -1; for (int i = kLayers; --i >= 0;) if ((int) std::lround (p.value (layerS (i, sEngine))) >= kEngines) l = i;
+                if (l < 0) { say ("The Workshop's four layers are all in use: empty one there first."); return; }
+                const auto f = im::folder ("Takes").getChildFile (fileName() + ".wav").getNonexistentSibling();
+                if (! im::writeWav (f, *shown)) { say ("The file could not be written."); return; }
+                p.edit ([l] (State& s) { s.set (layerS (l, sEngine), (float) eWitness); for (int i = 0; i < kOpts; ++i) s.set (layerS (l, sOpt + i), 0); });
+                for (int d = 0; d < kDials; ++d) { const auto& i = dialInfo (eWitness, d, 0); p.begin (layerP (l, d)); p.setValue (layerP (l, d), unwarp (i.def, i.lo, i.hi, i.centre)); p.end (layerP (l, d)); }
+                p.importSounds ({ f.getFullPathName() }, l); workshop();
             }
             void exportOne()
             {
