@@ -323,6 +323,7 @@ namespace cnc::ui
     void popTabs (Panel&, float y, const juce::StringArray& names, int& cur);                // centred; choosing one rebuilds the window
     void popStrip (Panel&, float y);                                                         // the modulators, three short rows, to drag onto a dial
     Panel& popPart (Panel&, R, std::function<void (Panel&)>, float scale = 1);               // a bare panel inside another: R is its own size at x, y
+    std::unique_ptr<Panel> makeSynthPanel (Host&); std::unique_ptr<Panel> makeFilterPanel (Host&); std::unique_ptr<Panel> makeModPanel (Host&, int which);      // PageSpirits.cpp, for pop-ups
     void cryptShow (int fx);                                                                 // the effect Crypt opens on
 
     struct Page : juce::Component                                                            // one of the seven

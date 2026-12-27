@@ -305,7 +305,7 @@ namespace cnc::ui
                 m.addItem ("Change the engine...", [s, l] { if (s) openEnginePicker (s->h, *s, l); });
                 m.addItem ("Start at 0", [s, l] { if (s) s->h.change (layerS (l, sDelay), 0); });
                 m.addItem ("Start at the hit", [s, l] { if (s) { s->h.change (layerS (l, sFromDelay), 1); s->h.change (layerS (l, sDelay), s->delayValue (l, hitSec (s->h))); } });
-                m.addItem ("Every dial: Spirits", [s, l] { if (s) { s->h.look (l, s->h.tie); s->h.goTo (0); } });
+                m.addItem ("Every setting", [s, l] { if (s) { s->h.look (l, s->h.tie); s->h.p.desk.drawer = 10; s->h.remake(); } });
                 m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (h.root).withMousePosition());
             }
             bool keyPressed (const juce::KeyPress& k) override
@@ -1002,12 +1002,6 @@ namespace cnc::ui
                 }, "Where the files are written."); fo.icon = [fmt] (G& g, R r, Col k) { const Str n = fmt().place().getFileName(); ui::text (g, ".../" + n + "  v", r.reduced (5, 0), plex (11, 1), k, Just::centred); };
                 button (R (1193, 763 + e, 68, 31), "Render...", [H] { openRender (*H); }, "Render to a file: notes, loops, stems and chords.");
             }
-            void modPop()
-            {
-                const float e = extra(); const R at (21, 648 + e, 1235, 56); put<Drawer> (at, "", 4);
-                const auto all = stripSources(); const float one = 1193.0f / (float) all.size(); for (size_t i = 0; i < all.size(); ++i) { auto u = sourceCell (h, all[i]); u->setBounds (R (29 + one * (float) i, 658 + e, one - 2, 36).toNearestInt()); addAndMakeVisible (*u); into->push_back (std::move (u)); }
-                closeKey (R (1224, 665 + e, 22, 22));
-            }
             // ---- everything about the chosen layer's synth, and nothing else
             void layerPop()
             {
@@ -1042,12 +1036,36 @@ namespace cnc::ui
                 slider (R (820, 608 + e, 340, 20), layerSend (l, 1), "Send B", 90, T().value);
                 slider (R (820, 644 + e, 340, 20), pSendA, "All to A", 90, T().value);
                 slider (R (820, 672 + e, 340, 20), pSendB, "All to B", 90, T().value);
-                button (R (1010, 726 + e, 150, 24), "Every setting >", [H] { H->p.desk.drawer = 0; H->goTo (0); }, "The deep settings of this layer: Spirits.");
+                button (R (1010, 726 + e, 150, 24), "Every setting >", [H] { H->p.desk.drawer = 10; H->remake(); }, "Every setting of this layer's sound, and the two filters.");
+            }
+            // ---- the modulators there are, in a row, to drag onto a dial
+            void sourceRow (float y)
+            {
+                const auto all = stripSources(); const float one = 1040.0f / (float) all.size();
+                for (size_t i = 0; i < all.size(); ++i) { auto u = sourceCell (h, all[i]); u->setBounds (R (118 + one * (float) i, y, one - 2, 36).toNearestInt()); addAndMakeVisible (*u); into->push_back (std::move (u)); }
+            }
+            void deep (std::unique_ptr<Panel> u, R r) { u->setBounds (r.toNearestInt()); addAndMakeVisible (*u); u->make(); into->push_back (std::move (u)); }
+            // ---- every setting of the chosen layer's sound, and the two filters
+            void settingsPop()
+            {
+                const float e = extra() * 0.5f; const int l = h.layer;
+                put<Drawer> (R (100, 76 + e, 1080, 690), "Layer " + Str (l + 1) + ": every setting", l); closeKey (R (1148, 86 + e, 22, 22));
+                button (R (1020, 85 + e, 110, 24), "< Layer", [this] { h.p.desk.drawer = 9; h.remake(); }, "Back to the layer's own pop-up.");
+                deep (makeSynthPanel (h), R (118, 118 + e, 590, 596)); deep (makeFilterPanel (h), R (718, 118 + e, 444, 596));
+                sourceRow (722 + e);
+            }
+            // ---- the envelopes, the LFOs and the rest
+            void modsPop()
+            {
+                const float e = extra() * 0.5f;
+                put<Drawer> (R (100, 76 + e, 1080, 690), "Modulators", 4); closeKey (R (1148, 86 + e, 22, 22));
+                sourceRow (110 + e);
+                for (int i = 0; i < 3; ++i) deep (makeModPanel (h, i), R (118, 154 + e + 202.0f * (float) i, 1044, 196));
             }
             void buildPop()      // what a key opens over the page
             {
-                pop.clear(); shownDrawer = h.p.desk.drawer; if (shownDrawer < 5 || shownDrawer > 9) return; into = &pop;
-                if (shownDrawer == 5) modPop(); else if (shownDrawer == 6) weightPanel(); else if (shownDrawer == 7) takesPanel(); else if (shownDrawer == 8) deliverPanel(); else layerPop();
+                pop.clear(); shownDrawer = h.p.desk.drawer; if (shownDrawer < 6 || shownDrawer > 11) return; into = &pop;
+                if (shownDrawer == 10) settingsPop(); else if (shownDrawer == 11) modsPop(); else if (shownDrawer == 6) weightPanel(); else if (shownDrawer == 7) takesPanel(); else if (shownDrawer == 8) deliverPanel(); else layerPop();
                 into = &dyn; for (auto& c : pop) c->tick();
             }
             void moveStrip (float e)
@@ -1126,7 +1144,7 @@ namespace cnc::ui
                 {
                     static const int few[7] = { mEnv1 + 1, mEnv1 + 2, mLfo1, mLfo1 + 1, mRnd1, mSeq1, mVel };
                     for (int i = 0; i < 7; ++i) { auto u = sourceCell (h, few[i]); u->setBounds (R (23.0f + 75.0f * (float) i, 741 + e, 73, 40).toNearestInt()); addAndMakeVisible (*u); dyn.push_back (std::move (u)); }
-                    button (R (551, 741 + e, 86, 40), "All...", [H] { H->p.desk.drawer = H->p.desk.drawer == 5 ? 0 : 5; H->remake(); }, "Every modulator: drag one onto a dial.");
+                    button (R (551, 741 + e, 86, 40), "Edit...", [H] { H->p.desk.drawer = H->p.desk.drawer == 11 ? 0 : 11; H->remake(); }, "Every envelope, LFO and other modulator: edit them, or drag one onto a dial.");
                 }
 
                 if (h.p.desk.lane > 0) moveStrip (e);      // last: it lies over the middle panels

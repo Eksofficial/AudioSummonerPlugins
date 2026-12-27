@@ -146,6 +146,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Instruments:** Epic, Bass and OTT knobs. Epic adds a crack, a falling noise blast and a long ducked tail; Bass a sub that swells without a kick. Saved instrument sounds come out louder and bigger.
 - **Instruments:** a Filter knob, hover help, six more presets on every tab, and Machine is now **Loop**, with magic and ambient loops as well. In Impact and Magic each card keeps to its own range and moment.
 - **Workshop main screen (first stage):** four big knobs (Epic, Bass, OTT, Filter), one-click envelope shapes, the three effect lanes, a pop-up for one layer's synth, and pop-ups for Takes, Export and the Epic and Bass details.
+- **Workshop:** the Spirits tab is now **Mods & Ties** (ties, mix pad, envelopes, LFOs and the other modulators). Every sound setting and both filters open in a pop-up over Main, and so do the modulators.
 - **Workshop:** every layer has its own Send A and Send B. Both are off to begin with, so saved sounds do not change.
 - Magic's Charge no longer sweeps up like a siren. Creature has six phrases. Distance muffles and quietens clearly.
 - Workshop: Punch now starts at 0.

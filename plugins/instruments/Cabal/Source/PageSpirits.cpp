@@ -810,6 +810,38 @@ default:                                                                   // to
         const float w = big.getWidth() / (float) n; for (int i = 0; i < n; ++i) { auto& t = p.button (R (12 + w * (float) i, big.getBottom() - 22, w - 4, 22), tab == 4 ? count (first + i) : Str (h.rowsFrom (first + i)), [&h, &p, first, i] { h.lastSrc = first + i; pickDest (h, p, [&h, first, i] (int d) { h.connect (first + i, d); }); }); t.px = 11; t.source = first + i; t.tip = srcName (first + i) + ": how many controls it moves. Drag it onto a dial, or click it for a list."; }
     }
 
+    // ---- the deep panels, hosted by the pop-ups on Main: the synth, the two filters, and the three kinds of modulator
+    static int synthTab = 0, filterTab = 0; static std::array<int, 3> modTab {};
+    std::unique_ptr<Panel> makeSynthPanel (Host& h)
+    {
+        auto u = std::make_unique<Panel> (h, spiritTabs (h), spirit); auto* p = u.get(); p->pad = 12; p->trayY = 12; p->trayH = 26; p->trayW = 340; auto* H = &h; p->retab = [H] { return spiritTabs (*H); }; p->cur = synthTab; p->onTab = [] (int t) { synthTab = t; }; return u;
+    }
+    std::unique_ptr<Panel> makeFilterPanel (Host& h)
+    {
+        const Col a = col (T().text2); auto* H = &h;
+        auto u = std::make_unique<Panel> (h, std::vector<Panel::Tab> { { "Filter 1", a, 0, [H] { return H->on (filterS (0, gOn)); } }, { "Filter 2", a, 0, [H] { return H->on (filterS (1, gOn)); } }, { "Routing", a } }, filters);
+        auto* p = u.get(); p->pad = 12; p->trayY = 12; p->trayH = 26; p->cur = filterTab; p->onTab = [] (int t) { filterTab = t; }; return u;
+    }
+    static std::vector<Panel::Tab> modTabs (Host& h, int which)
+    {
+        auto* H = &h; std::vector<Panel::Tab> t;
+        auto add = [&] (const char* n, int count, int first, Col k) { for (int i = 0; i < count; ++i) t.push_back ({ Str (n) + Str (i + 1), k, first + i, [H, s = first + i] { return H->rowsFrom (s) > 0; }, i == 0 ? Str() : Str (i + 1) }); };      // Env 1, 2, 3, 4: the family's name once
+        if (which == 0) add ("Env ", 4, mEnv1, col (T().fam[famEnv]));
+        else if (which == 1) add ("LFO ", 6, mLfo1, col (T().fam[famLfo]));
+        else
+        {
+            add ("Steps ", 2, mSeq1, col (T().fam[famSeq])); add ("Random ", 2, mRnd1, col (T().fam[famRnd]));
+            t.push_back ({ "Hands", col (T().fam[famPlayed]), 0, [H] { for (int s = mVel; s <= mWheel; ++s) if (H->rowsFrom (s)) return true; return false; } });
+            t.push_back ({ "Layers", col (T().fam[famLayer]), 0, [H] { for (int s = mLayer1; s < mMacro1; ++s) if (H->rowsFrom (s)) return true; return false; } });
+            t.push_back ({ "Plant", srcCol (mPlant1), 0, [H] { for (int s = mPlant1; s < kSources; ++s) if (H->rowsFrom (s)) return true; return false; } });
+        }
+        return t;
+    }
+    std::unique_ptr<Panel> makeModPanel (Host& h, int which)
+    {
+        which = juce::jlimit (0, 2, which); auto u = std::make_unique<Panel> (h, modTabs (h, which), which == 0 ? envs : which == 1 ? lfos : steps);
+        auto* p = u.get(); p->pad = 10; p->trayY = 10; p->trayH = 24; p->cur = modTab[(size_t) which]; p->onTab = [which] (int t) { modTab[(size_t) which] = t; }; return u;
+    }
     void modulatorEditor (Panel& p, int s)
     {
         if (s >= mEnv1 && s < mLfo1) envs (p, s - mEnv1); else if (s >= mLfo1 && s < mRnd1) lfos (p, s - mLfo1); else if (s >= mRnd1 && s < mSeq1) steps (p, 2 + s - mRnd1); else if (s >= mSeq1 && s < mLayer1) steps (p, s - mSeq1);
@@ -888,18 +920,16 @@ card (g, r, sel); ring (g, r, 6);
             }
 #endif
             auto roomy = [] (Panel& p) -> Panel& { p.pad = 12; p.trayY = 12; p.trayH = 26; return p; };
-#if CABAL_FX
-            auto& sp = roomy (panel (R (16, kMid, 576, 100), spiritTabs (h), [] (Panel& p, int t) { if (p.h.onInput) inputPanel (p, juce::jmin (t, 2)); else spirit (p, t); })); sp.retab = [this] { return h.onInput ? inputTabs (h) : spiritTabs (h); };
-#else
-            auto& sp = roomy (panel (R (16, kMid, 576, 100), spiritTabs (h), spirit)); sp.retab = [this] { return spiritTabs (h); };
-#endif
-            sp.trayW = 340; const Col a = col (T().text2);
-            auto& ti = roomy (panel (R (604, kMid, 372, 100), { { "Ties", a }, { "Mix pad", a }, { "All 0", a } }, [] (Panel& p, int t)
+            const Col a = col (T().text2);
+            auto& ti = roomy (panel (R (16, kMid, 618, 100), { { "Ties", a }, { "All 0", a } }, [] (Panel& p, int t)
             {
-                Host& H = p.h; const float W = (float) p.getWidth(), hh = (float) p.getHeight(); if (t == 0) p.add<TieCircle> (R (kPad, 47, W - 2 * kPad, hh - 47 - kPad), false); else if (t == 2) tieList (p, 48, 34);
-                else { const R r (kPad, 47, W - 2 * kPad, hh - 47 - 106); auto& d = p.display (r, [&H] (G& g, R q) { drawPad (g, q.withTrimmedTop (18), H, true); }); d.head = "Drag the dot between the layers"; d.mouse = [&H, r] (const juce::MouseEvent& e, int w) { padMouse (H, e.withNewPosition (e.position.translated (0, -18)), w, r.withZeroOrigin().withTrimmedBottom (18)); }; const int c[4] = { pCloseness, pPadSpread, pPadSmooth, pPadDepth }; const char* n[4] = { "Closeness", "Spread", "Smooth", "Depth" }; for (int i = 0; i < 4; ++i) p.dial (c[i], kPad + (W - 2 * kPad) / 4 * ((float) i + 0.5f), hh - 68, 22, n[i], col (T().value)); }
-            })); ti.retab = [this, a] { return std::vector<Panel::Tab> { { "Ties", a }, { "Mix pad", a, 0, [this] { return h.rowsOf (pPadX) + h.rowsOf (pPadY) > 0 || h.get (pPadX) != 0 || h.get (pPadY) != 0; } }, { "All " + Str (tieCount (h)), a } }; };
-            auto& fi = roomy (panel (R (988, kMid, 276, 100), { { "Filter 1", a, 0, [this] { return h.on (filterS (0, gOn)); } }, { "Filter 2", a, 0, [this] { return h.on (filterS (1, gOn)); } }, { "Routing", a } }, filters)); top = { &sp, &ti, &fi };
+                const float W = (float) p.getWidth(), hh = (float) p.getHeight(); if (t == 0) p.add<TieCircle> (R (kPad, 47, W - 2 * kPad, hh - 47 - kPad), false); else tieList (p, 48, 34);
+            })); ti.retab = [this, a] { return std::vector<Panel::Tab> { { "Ties", a }, { "All " + Str (tieCount (h)), a } }; };
+            auto& mp = roomy (panel (R (646, kMid, 618, 100), { { "Mix pad", a, 0, [this] { return h.rowsOf (pPadX) + h.rowsOf (pPadY) > 0 || h.get (pPadX) != 0 || h.get (pPadY) != 0; } } }, [] (Panel& p, int)
+            {
+                Host& H = p.h; const float W = (float) p.getWidth(), hh = (float) p.getHeight();
+                { const R r (kPad, 47, W - 2 * kPad, hh - 47 - 106); auto& d = p.display (r, [&H] (G& g, R q) { drawPad (g, q.withTrimmedTop (18), H, true); }); d.head = "Drag the dot between the layers"; d.mouse = [&H, r] (const juce::MouseEvent& e, int w) { padMouse (H, e.withNewPosition (e.position.translated (0, -18)), w, r.withZeroOrigin().withTrimmedBottom (18)); }; const int c[4] = { pCloseness, pPadSpread, pPadSmooth, pPadDepth }; const char* n[4] = { "Closeness", "Spread", "Smooth", "Depth" }; for (int i = 0; i < 4; ++i) p.dial (c[i], kPad + (W - 2 * kPad) / 4 * ((float) i + 0.5f), hh - 68, 22, n[i], col (T().value)); }
+            })); top = { &ti, &mp };
             auto mod = [this] (const char* n, int count, int first, Col k) { std::vector<Panel::Tab> t; for (int i = 0; i < count; ++i) t.push_back ({ Str (n) + Str (i + 1), k, first + i, [this, s = first + i] { return h.rowsFrom (s) > 0; }, i == 0 ? Str() : Str (i + 1) }); return t; };      // Env 1, 2, 3, 4: the family's name once
             auto low = [this] (int i, std::vector<Panel::Tab> t, std::function<void (Panel&, int)> b) { auto& p = panel (R (16, kMid + 10, 100, 100), std::move (t), std::move (b)); p.pad = 10; p.trayY = 10; p.trayH = 24; p.flip = [this, i] { juce::Component::SafePointer<juce::Component> q (this); juce::MessageManager::callAsync ([q, this, i] { if (q != nullptr) open (opened == i ? -1 : i); }); }; mods[(size_t) i] = &p; };
             auto t = mod ("Steps ", 2, mSeq1, col (T().fam[famSeq])); for (auto& q : mod ("Random ", 2, mRnd1, col (T().fam[famRnd]))) t.push_back (q); t.push_back ({ "Hands", col (T().fam[famPlayed]), 0, [this] { for (int s = mVel; s <= mWheel; ++s) if (h.rowsFrom (s)) return true; return false; } }); t.push_back ({ "Layers", col (T().fam[famLayer]), 0, [this] { for (int s = mLayer1; s < mMacro1; ++s) if (h.rowsFrom (s)) return true; return false; } }); t.push_back ({ "Plant", srcCol (mPlant1), 0, [this] { for (int s = mPlant1; s < kSources; ++s) if (h.rowsFrom (s)) return true; return false; } });
@@ -907,10 +937,10 @@ card (g, r, sel); ring (g, r, 6);
             for (int i = 0; i < 3; ++i) { auto& b = add<Button> (R (0, 0, 24, 24), "Dials", mods[(size_t) i]->flip); b.icon = [this, i] (G& g, R r, Col c) { const bool o = opened == i; const float d = o ? -1.0f : 1.0f, x = r.getCentreX(), y = r.getCentreY(); juce::Path q; q.startNewSubPath (x - 2.4f * d, y - 4.5f); q.lineTo (x + 2.4f * d, y); q.lineTo (x - 2.4f * d, y + 4.5f); g.setColour (c); g.strokePath (q, juce::PathStrokeType (1.6f)); }; static const char* const nm[] = { "Envelope dials", "LFO dials", "Steps dials" }; b.setTitle (nm[i]); b.tip = "Opens and closes the dials. A click on the title line in the picture does the same."; arrow[(size_t) i] = &b; }
             foot = &footBar (*this, R (16, 756, 1248, 44), 0, true); foot->onTab = [this] (int) { layout(); for (auto* p : top) p->make(); for (auto* p : mods) p->make(); }; opened = savedOpen(); layout();
         }
-        static constexpr float kCards = 58, kMid = 134; std::array<Panel*, 3> top {}, mods {}; std::array<Button*, 3> arrow {}; Panel* foot = nullptr; int opened = -1;
+        static constexpr float kCards = 58, kMid = 134; std::array<Panel*, 2> top {}; std::array<Panel*, 3> mods {}; std::array<Button*, 3> arrow {}; Panel* foot = nullptr; int opened = -1;
         void layout()                                                                        // the strip at the foot takes 44, or 104 with a player open; the modulators 136; the displays have the rest
         {
-            const int hf = foot->cur == 0 ? 44 : 104, yf = 798 - hf, hm = 136, ym = yf - 12 - hm; foot->setBounds (16, yf, 1248, hf); for (auto* p : top) p->setBounds (p->getX(), (int) kMid, p->getWidth(), ym - 12 - (int) kMid);
+            const int hf = foot->cur == 0 ? 44 : 104, yf = 798 - hf, hm = 232, ym = yf - 12 - hm; foot->setBounds (16, yf, 1248, hf); for (auto* p : top) p->setBounds (p->getX(), (int) kMid, p->getWidth(), ym - 12 - (int) kMid);
             static const int w[4][3] = { { 392, 392, 440 }, { 674, 244, 306 }, { 244, 674, 306 }, { 275, 275, 674 } }; int x = 16; for (int i = 0; i < 3; ++i) { const int q = w[opened + 1][i]; mods[(size_t) i]->trayW = (float) q - 20 - 28; mods[(size_t) i]->setBounds (x, ym, q, hm); arrow[(size_t) i]->setBounds (x + q - 32, ym + 10, 24, 24); arrow[(size_t) i]->toFront (false); x += q + 12; }
         }
         void open (int m) { opened = m; saveOpen (m); layout(); for (auto* p : mods) p->make(); repaint(); }
