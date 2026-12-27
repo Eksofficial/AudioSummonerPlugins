@@ -209,6 +209,18 @@ static void partB()
         auto turns = [&] (std::vector<float> p) { const auto q = run (chord (sr, 36), p); std::set<std::vector<char>> s; const size_t T = 96000 * 2; for (size_t k = T; k + T <= q.bad.size(); k += T)   /* (from the second turn: the last glitch of a turn may run into the next) */ { std::vector<char> v; for (size_t i = 0; i < T; i += 500) v.push_back (q.bad[k + i + 250]); s.insert (v); } return (double) s.size(); };
         const double v = turns (P ({ { pDamage, 45 }, { pVary, 100 } })), k = turns (P ({ { pDamage, 45 }, { pVary, 100 }, { pKeep, 1 }, { pKept, 4 } })), z = turns (P ({ { pDamage, 45 }, { pVary, 0 } }));
         check (v >= 3 && k == 1 && z == 1, "Vary 100 changes from turn to turn; Keep and Vary 0 repeat one pattern", v, k);
+        // Freeze already on when audio starts (a session opened again, a bounce): it waits until it has a full length of sound
+        {
+            const auto frz = P ({ { pDamage, 0 }, { pFreeze, 1 }, { pFreezeLen, 1 }, { pTicks, 0 } });
+            Sig x ((size_t) (48000 * 8), { 0.0, 0.0 }); const size_t a = 48000 * 2, b = 48000 * 5;
+            for (size_t i = a; i < b; ++i) x[i] = bt[i - a];
+            const auto f = run (x, frz);
+            check (rms (f, b + 48000, x.size()) > 0.02, "Freeze on from the start: two seconds of silence first, the sound is still caught", rms (f, b + 48000, x.size()));
+            double m2 = 0; for (size_t i = b + 48000; i < x.size(); ++i) m2 = std::max (m2, std::abs (f.y[i][0] - f.y[i - 24000][0]));
+            check (m2 < 1e-9, "and what goes round is a full two sectors", m2);
+            double d2 = 0; for (size_t i = a; i < a + 12000; ++i) d2 = std::max (d2, std::abs (f.y[i + (size_t) f.lat][0] - x[i][0]));
+            check (d2 == 0.0, "until it has that much, the sound passes", d2);
+        }
     }
 }
 

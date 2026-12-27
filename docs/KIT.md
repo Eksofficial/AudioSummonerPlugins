@@ -59,7 +59,7 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 
 ## Traits (in `<Plugin>Processor.h`)
 `Dsp`, `View`, `kNumParams`, `hasMemory`, `kCeilingParam` (presets leave it
-alone, -1 none), optional `kKeepFirst` / `kKeepLast` (a run of parameters presets leave alone: Harbinger's Mute / Solo), `params()`, `presets()`, `name()`, `tailSeconds()`,
+alone, -1 none), optional `kKeepFirst` / `kKeepLast` (a run of parameters presets leave alone: Harbinger's Mute / Solo), optional `factoryKeeps (preset, i)` (factory presets only: Trim), `params()`, `presets()`, `name()`, `tailSeconds()`,
 `createEditor()`, optional `help(i)`, optional `product` (licensed; omit = free), optional `kLink` (Summoner Link: Puppeteer can modulate it). Optional `kSnapToggles` (toggles, Bypass, Headphones and Lock are `SnapBool`, always 0 or 1: a host writing 0.26 no longer breaks a state restore; Vessel). Optional `kSanitizeInput` (a NaN or infinite input sample counts as silence, and an engine whose output turns non-finite is restarted from its clean copy: one bad sample from a failing plugin upstream no longer stays in the engine's filters for good; all opt-in, off by default). Optional `EditorSpec::minScale` (the smallest window of a Hand frame as a share of its design size; default 0.7, the old limit; 0.85 keeps the smallest text at 11 px).
 
 ## Dsp contract (plain C++, no JUCE)
@@ -71,7 +71,7 @@ alone, -1 none), optional `kKeepFirst` / `kKeepLast` (a run of parameters preset
 With `hasMemory`: `memSlots()`, `memSlotCap()`, `memAudio()`, `memMeta()` (3
 floats per slot: length, peak, flag), `memorySwapped()`, `setCaptureAllowed()`.
 
-Optional: `memoryReady()` is called at the end of `prepareToPlay`, off the audio thread, once the saved sounds are back. `Kept` with
+Optional: `setOffline (bool)` hears of an offline bounce; a window can read and replace the saved engine state with `extraNow()` / `putExtra()` (Scour's dropped print). Optional: `memoryReady()` is called at the end of `prepareToPlay`, off the audio thread, once the saved sounds are back. `Kept` with
 `keepSwap()` keeps chosen state through a Lock Randomness restart. `Traits::oldId (id)` names what a parameter was called before, so old
 sessions and user presets still load. A plugin's own parameter must never be called `bypass`, `headphones`, `lfe` or `lock`: the kit has those.
 `sk::Fdn8::restart()` is `reset()` plus the wobble, for engines that must repeat exactly.

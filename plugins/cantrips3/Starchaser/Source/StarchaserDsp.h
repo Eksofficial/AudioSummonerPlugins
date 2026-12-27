@@ -626,13 +626,13 @@ namespace stc
 
     public:
         Dsp() = default;
-        Dsp (const Dsp& o) { *this = o; }
+        Dsp (const Dsp& o) { *this = o; nStars = o.nStars; stars = o.stars; }
         Dsp& operator= (const Dsp& o)
         {
             if (this == &o) return *this;
             sr = o.sr; cOut = o.cOut; outG = o.outG; lvl = o.lvl; cap = o.cap; armSlot = -1; memVersion = o.memVersion; rebuildWait = 0;
-            nStars = o.nStars; stagedN = 0; dirty = true; exact = o.exact; playing = false; lastAuto = o.lastAuto; captureAllowed = o.captureAllowed;
-            prm = o.prm; last = o.last; stars = o.stars; stagedStars = o.stagedStars; stagedReady.store (false);
+            dirty = true; exact = o.exact; playing = false; lastAuto = o.lastAuto; captureAllowed = o.captureAllowed;
+            prm = o.prm; last = o.last;   // the stars you placed (and any on their way in) stay: the clean copy has none
             mAudio = o.mAudio; mMeta = o.mMeta; cfg = o.cfg; bed = o.bed; capture = o.capture; limiter = o.limiter;
             bed.setSlots (mAudio.data(), cap);
             bed.stopNow();

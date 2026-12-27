@@ -640,6 +640,8 @@ void GradientEditor::move (int from, int to)
 
 void GradientEditor::arm (int k)
 {
+    // Lock Randomness keeps captured material as it is and restarts the engine on every play, so a take would never land: say so
+    if (stage.view.recState == 0 && typed.getParam (typed.lockParam()) > 0.5f) { say ("Lock Randomness is on (in your DAW's parameter list): turn it off to record"); return; }
     typed.postEvent (evArm, (float) k);
 }
 

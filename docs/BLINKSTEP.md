@@ -28,7 +28,7 @@ Glitches start on a sector to the sample and cut it into even parts (**Cuts**: c
 ## Start On, GLITCH, MIDI, FREEZE
 - Clock: the plan as above. Hits: a hit starts a new sector and may break it (the share of hits follows Damage) and up to 4 sectors after it; nothing breaks in between. MIDI: only notes.
 - GLITCH (a held setting, automatable) breaks it on that very sample, at any Damage, and goes on at every sector while held. A held note does the same in every Start On; its name picks the failure (C to D Skip, D# to F Drag, F# to G# Drop, A to B Corrupt), its velocity the severity.
-- FREEZE stops recording and loops the last 1, 2, 4 or 8 sectors; the plan goes on breaking them.
+- FREEZE stops recording and loops the last 1, 2, 4 or 8 sectors; the plan goes on breaking them. If it is on already when audio starts, it waits until a full length of sound has come in.
 
 ## The takes
 ARM keeps the next sound on the track (up to 10 s, saved with the session), or drop a file on the disc. The chip holds finished 24-bit files at the song's tempo: 4 or 8 takes (each another seed) or the Damage Ladder (one seed at 0, 25, 50, 75, 100: each step keeps the glitches of the one below; matched in loudness to the middle one). A take starts on the sector of the disc that puts the first glitches where the sound is loud. Seamless Loop: 1, 2, 4 or 8 bars, the sound going round, the end faded into the start (20 ms). Take Loudness -23, -18 or -14 LUFS under -1 dB. Mono Takes: no throws. Presets leave these four alone.

@@ -234,15 +234,17 @@ namespace tnk
             if (haveParams && ! fresh && std::equal (v, v + kNumParams, prm.begin())) return;
             int changed = 0;
             for (int i = 0; i < kNumParams; ++i) if (v[i] != prm[(size_t) i]) ++changed;
-            const bool preset = changed >= 5;            // a preset, not a hand: no kick, no crack
+            const bool preset = changed >= 5;            // many at once: a preset, or a lot of automation
+            const float breakWas = prm[pBreak];
             const bool kickWas = prm[pKick] > 0.5f, first = fresh || ! haveParams;
             std::copy (v, v + kNumParams, prm.begin());
             haveParams = true;
             derive();
             if (first) { snap(); return; }
-            if (! preset)
+            // no preset turns Kick on, so off to on always kicks; only a preset jumps Break (automation creeps), and that snaps without a sound
+            if (prm[pKick] > 0.5f && ! kickWas) kick (prm[pForce] * 0.01);
+            if (! (preset && std::abs (prm[pBreak] - breakWas) > 8.0f))
             {
-                if (prm[pKick] > 0.5f && ! kickWas) kick (prm[pForce] * 0.01);
                 if (brokenNow > brokenWas)
                     for (int k = brokenWas; k < brokenNow; ++k) snapSpring (orderOf (k));
             }

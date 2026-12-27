@@ -158,5 +158,24 @@ int main (int argc, char** argv)
             CHECK (more, "1 to 6 springs: %sseparate first echoes", s.c_str());
         }
     }
+    if (part == 0 || part == 2)
+    {
+        std::puts ("-- many controls at once: a preset is silent, automation still kicks and cracks");
+        float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
+        auto d = std::make_unique<Dsp>(); d->prepare (sr); d->regenerate (1); d->setParams (v);
+        double o[8]; for (int i = 0; i < 256; ++i) d->process (0, 0, o);
+        Dsp::View a, b;
+        auto move = [&] (float brk) { v[pBreak] = brk; v[pDecay] += 0.1f; v[pTone] += 1; v[pWidth] -= 1; v[pMix] += 1; v[pChirp] += 1; };
+        move (0); v[pKick] = 1; d->setParams (v); d->fillView (a);
+        CHECK (a.kicks == 1, "Kick automated with five others moving: it kicks (%d)", a.kicks);
+        for (int k = 1; k <= 100; ++k) { move ((float) k); d->setParams (v); }
+        d->fillView (b);
+        CHECK (b.broken > 0 && b.snaps >= b.broken, "Break creeping with others: every spring snaps aloud (%d snaps, %d broken)", b.snaps, b.broken);
+        auto e = std::make_unique<Dsp>(); e->prepare (sr); e->regenerate (1);
+        for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
+        e->setParams (v); for (int i = 0; i < 256; ++i) e->process (0, 0, o);
+        move (100); e->setParams (v); e->fillView (b);
+        CHECK (b.broken > 0 && b.snaps == 0 && b.kicks == 0, "a preset that jumps Break: no crack, no kick (%d snaps)", b.snaps);
+    }
     return finish();
 }

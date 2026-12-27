@@ -55,9 +55,11 @@ namespace scr
 
     inline int fftSizeFor (double sr) { return sr <= 50000.0 ? 2048 : (sr <= 100000.0 ? 4096 : 8192); }
 
-    // a print given as dB per bin of an FFT of srcN at srcSr, read at the bins of dstN at dstSr (power per bin, normalised by the window)
+    // a print given as dB per bin of an FFT of srcN at srcSr, read at the bins of dstN at dstSr (power per bin, normalised by the window).
+    // The same noise reads higher per bin at a higher sample rate (by the ratio of the rates), so the level moves with it.
     inline void mapPrint (const float* srcDb, int srcK, double srcSr, int srcN, double* dstP, int dstK, double dstSr, int dstN)
     {
+        const double rateDb = 10.0 * std::log10 (dstSr / srcSr);
         for (int k = 0; k < dstK; ++k)
         {
             const double f = (double) k * dstSr / dstN, x = f * srcN / srcSr;
@@ -65,7 +67,7 @@ namespace scr
             double d;
             if (i >= srcK - 1) d = srcDb[srcK - 1];
             else { const double fr = x - i; d = srcDb[i] * (1.0 - fr) + srcDb[i + 1] * fr; }
-            dstP[k] = std::pow (10.0, d / 10.0);
+            dstP[k] = std::pow (10.0, (d + rateDb) / 10.0);
         }
     }
 
@@ -140,10 +142,17 @@ namespace scr
                 rtOf[(size_t) k] = std::clamp ((int) std::floor (std::log2 (std::max (1.0, f / 88.4))), 0, kRt - 1);
             }
             lastEsFreq = -1.0;
+            for (auto& s : src) if (s.db.size() < (size_t) kMaxPrint) s.db.resize ((size_t) kMaxPrint, -200.0f);   // (grows once; what it holds stays)
             subLen = std::max (2, (int) std::lround (0.25 / hopT));   // the adaptive tracker: the minimum over six quarter seconds
             esRel = std::exp (-hopT / 0.06);
             reset();
+            wasLearning = false; learnFrames = 0.0;   // (a LEARN that was running starts over: its sum is gone)
+            // the prints were just emptied: put them back from what was captured, at this sample rate
+            if (learnedValid) for (int c = 0; c < 2; ++c) map (c, printL[c].data());
+            if (dropValid) map (2, dropP.data());
         }
+        // Lock Randomness restarts playback from the same state: the sound goes, the prints stay
+        void restart() { reset(); wasLearning = false; learnFrames = 0.0; }
         void reset()
         {
             for (int c = 0; c < 2; ++c)
@@ -188,20 +197,16 @@ namespace scr
         }
 
         // the prints
-        void setDropPrint (const float* db, int srcK, double srcSr, int srcN) { mapPrint (db, srcK, srcSr, srcN, dropP.data(), K, sr, N); dropValid = true; }
-        void setLearnedPrint (int c, const float* db, int srcK, double srcSr, int srcN) { mapPrint (db, srcK, srcSr, srcN, printL[c].data(), K, sr, N); learnedValid = true; }
+        // (db holds srcK = half the FFT size + 1 values, taken at srcSr)
+        void setDropPrint (const float* db, int srcK, double srcSr) { keep (2, db, srcK, srcSr); map (2, dropP.data()); dropValid = true; }
+        void setLearnedPrint (int c, const float* db, int srcK, double srcSr) { keep (c, db, srcK, srcSr); map (c, printL[c].data()); learnedValid = true; }
         void clearPrints (int which) { if (which & 1) learnedValid = false; if (which & 2) dropValid = false; }
         bool learnedValid = false, dropValid = false;
         bool hasLearned() const { return learnedValid; }
-        // dB per bin of a print, for saving (c = 0 or 1: learned; 2: dropped)
-        void printDb (int c, std::vector<float>& out) const
-        {
-            const auto& p = c < 2 ? printL[c] : dropP;
-            out.resize ((size_t) K);
-            for (int k = 0; k < K; ++k) out[(size_t) k] = (float) (10.0 * std::log10 (std::max (1.0e-20, p[(size_t) k])));
-        }
+        // dB per bin of a print as it was captured, for saving (c = 0 or 1: learned; 2: dropped), and the rate it was captured at
+        void printDb (int c, std::vector<float>& out) const { out.assign (src[c].db.begin(), src[c].db.begin() + src[c].k); }
+        double printRate (int c) const { return src[c].sr; }
         int bins() const { return K; }
-        double rate() const { return sr; }
 
         // for the window
         float dIn[kBands] = {}, dOut[kBands] = {}, dRem[3][kBands] = {}, dPrint[kBands] = {};
@@ -211,6 +216,18 @@ namespace scr
         double learnFrames = 0.0;
 
     private:
+        // a print as it was captured (dB per bin, at its own sample rate): prepare() and saving work from this, never from a mapped copy
+        struct Print { std::vector<float> db; int k = 0; double sr = 48000.0; };
+        static constexpr int kMaxPrint = 4097;
+        Print src[3];
+        void keep (int c, const float* db, int k, double rate)
+        {
+            auto& s = src[c];
+            s.k = std::clamp (k, 0, (int) s.db.size()); s.sr = rate;
+            std::copy (db, db + s.k, s.db.begin());
+        }
+        void map (int c, double* to) const { const auto& s = src[c]; if (s.k > 1) mapPrint (s.db.data(), s.k, s.sr, 2 * (s.k - 1), to, K, sr, N); }
+
         static constexpr int kDmax() { return 32; }   // the de-reverb history (frames): 300 ms at a 10.7 ms hop
         static double sqr (double x) { return x * x; }
 
@@ -334,7 +351,12 @@ namespace scr
             if (learnNow && ! wasLearning) { for (int c = 0; c < 2; ++c) std::fill (learnSum[c].begin(), learnSum[c].end(), 0.0); learnFrames = 0.0; }
             if (! learnNow && wasLearning && learnFrames >= 4.0)
             {
-                for (int c = 0; c < 2; ++c) for (int k = 0; k < K; ++k) printL[c][(size_t) k] = learnSum[c][(size_t) k] / learnFrames;
+                for (int c = 0; c < 2; ++c)
+                {
+                    for (int k = 0; k < K; ++k) printL[c][(size_t) k] = learnSum[c][(size_t) k] / learnFrames;
+                    src[c].k = K; src[c].sr = sr;
+                    for (int k = 0; k < K; ++k) src[c].db[(size_t) k] = (float) (10.0 * std::log10 (std::max (1.0e-20, printL[c][(size_t) k])));
+                }
                 learnedValid = true;
             }
             wasLearning = learnNow;

@@ -86,7 +86,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Colosseum | 0.1.0 |
 | | | Hailstone | 0.1.1 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.7.1 |
+| | | Starchaser | 1.7.2 |
 | | | Horizon | 1.5.1 |
 | | | Reach | 1.5.1 |
 | | | Delve (retired) | 1.4.0 |
@@ -107,18 +107,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Forged | 0.7.3 |
 | | | Pestilence | 0.7.3 |
 | | | Carrion | 0.8.3 |
-| | | Blinkstep | 0.7.1 |
+| | | Blinkstep | 0.7.2 |
 | | | Crema | 2.1.1 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
 | | | Cabal | 1.26.0 |
 | | | CabalFX (retired) | 1.3.1 |
-| | | Trim | 0.4.2 |
-| | | Scour | 0.6.2 |
+| | | Trim | 0.4.3 |
+| | | Scour | 0.6.3 |
 | | | Effigy | 0.3.1 |
-| | | Gradient | 0.1.1 |
-| | | Tank | 0.1.1 |
+| | | Gradient | 0.1.2 |
+| | | Tank | 0.1.2 |
 | | | Forsaken | 0.2.0 |
 | | | Deadfall | 0.10.1 |
 | | | Caltrop | 0.8.0 |
@@ -133,7 +133,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Pan71 | 1.13.2 | Sieve | 1.14.2 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.1 | | |
-| | | Acolyte | 0.2.0 |
+| | | Acolyte | 0.2.1 |
 
 ## Acolyte
 
@@ -148,6 +148,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Ink wheel:** choosing a layer's source opens a wheel of the thirteen sources with the chosen one's toy in the middle.
 - **Living book:** the preset name in the header opens the presets as a book: a ribbon a type, turning pages, search, favourites, and a row under it to Save, Similar, Cross and Variations.
 - **Loss flash:** Room left empties as room is used, and what it loses flashes; a layer dragged down flashes the part of its shape that was lost. Sound unchanged.
+
+### Scour 0.6.3, Trim 0.4.3, Blinkstep 0.7.2, Gradient 0.1.2, Tank 0.1.2, Acolyte 0.2.1, Starchaser 1.7.2 (2026-12-27): an audit of the Rite 2 plugins
+- **Scour:** a learned or dropped noise print was emptied when the host prepared the plugin again, and by Lock Randomness on each play; both keep it now. A print made at one sample rate is moved to another (48 kHz at 96 kHz was 3 dB low). Loading a session without a print clears the one in the window. A file dropped while the host runs no audio is no longer lost.
+- **Blinkstep:** Freeze already on when audio starts waits for a full length of sound before it catches it (it went silent or buzzed).
+- **Trim:** true peak is read at eight points between samples (it was up to about 1 dB low). An offline bounce leaves Check out. Factory presets other than "Trim" leave each channel's level and delay and the surround flips as set; your own presets still hold them.
+- **Tank:** automated Kick and Break work while five or more controls move at once.
+- **Gradient:** with Lock Randomness on, ARM INPUT says why it cannot record.
+- **Acolyte:** with Follow Host, Pads, Basses and Keys start on the host's bar lines (four beats to a bar) and start over after a loop or a jump.
+- **Starchaser:** Lock Randomness no longer removes the stars you placed.
+- Kit, opt-in (no other plugin changes): `extraNow` / `putExtra`, `Dsp::setOffline`, `Traits::factoryKeeps`.
+- Tested with the engine tests; the windows and processors have not been compiled.
+
 
 ### Cabal 1.25.0 (2026-12-27): the Audio Summoner brand back in the Workshop
 - **Header:** the cover seal and the name, which open the website. Gilt corners on the large panels and pop-ups, diamond rules, an italic credit line.

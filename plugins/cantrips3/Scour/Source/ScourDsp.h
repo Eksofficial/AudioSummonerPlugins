@@ -150,6 +150,8 @@ namespace scr
             aO = aOT; bC = bCT; for (int m = 0; m < kModules; ++m) { wTm[m] = wTmT[m]; wTg[m] = wTgT[m]; }
             gOut = gOutT; inPk = outPk = 0.0; statN = 0; humCnt = 0;
         }
+        // the sound starts over; what was learned or dropped stays
+        void restart() { reset(); spec.restart(); cached = false; weightsDirty = true; humDirty = true; humCnt = 0; }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
         void command (int) {}
@@ -211,7 +213,7 @@ namespace scr
         {
             if (type == evPrintBegin) { stageSr = a; stageK = std::clamp ((int) b, 2, kMaxBins); std::fill (stage.begin(), stage.end(), -200.0f); }
             else if (type == evPrintData) { const int i = (int) a; if (i >= 0 && i < stageK) stage[(size_t) i] = b; if (i + 1 >= 0 && i + 1 < stageK) stage[(size_t) (i + 1)] = c; }
-            else if (type == evPrintEnd) { if (stageK > 1 && stageSr > 1000.0) spec.setDropPrint (stage.data(), stageK, stageSr, 2 * (stageK - 1)); }
+            else if (type == evPrintEnd) { if (stageK > 1 && stageSr > 1000.0) spec.setDropPrint (stage.data(), stageK, stageSr); }
             else if (type == evClearPrint) spec.clearPrints ((int) a);
         }
 
@@ -224,7 +226,7 @@ namespace scr
             auto line = [&] (const char* tag, int c)
             {
                 std::vector<float> db; spec.printDb (c, db);
-                std::snprintf (buf, sizeof buf, "%s%s %.1f %d", tag, sfx.c_str(), spec.rate(), (int) db.size()); out += buf;
+                std::snprintf (buf, sizeof buf, "%s%s %.1f %d", tag, sfx.c_str(), spec.printRate (c), (int) db.size()); out += buf;
                 for (float x : db) { std::snprintf (buf, sizeof buf, " %.2f", (double) x); out += buf; }
                 out += "\n";
             };
@@ -238,15 +240,15 @@ namespace scr
             if (staged.v.load (std::memory_order_acquire)) return false;    // the last one is not taken in yet: the processor tries again
             std::istringstream is (text);
             std::string tag; is >> tag;
-            if (tag != "scour1") return true;                                   // nothing of ours: take it as empty
-            int got = 0;
-            while (is >> tag)
+            const bool ours = tag == "scour1";                                  // anything else is taken as empty
+            int got = 0; bool hasHum = false;
+            while (ours && is >> tag)
             {
                 if (tag[0] == 'H')   // the learned hum: H[@owner] f0 harmonics
                 {
                     double f = 0.0; int hm = 0; is >> f >> hm;
                     const auto at2 = tag.find ('@'); const int ow = at2 != std::string::npos ? std::atoi (tag.c_str() + at2 + 1) : 0;
-                    if (is && ow == idx && f >= 15.0 && f <= 500.0 && hm >= 1 && hm <= 40) { stHumF0 = f; stHumHarm = hm; pendHum = true; staged.v.store (1, std::memory_order_release); }
+                    if (is && ow == idx && f >= 15.0 && f <= 500.0 && hm >= 1 && hm <= 40) { stHumF0 = f; stHumHarm = hm; hasHum = true; }
                     continue;
                 }
                 double r = 0.0; int k = 0; is >> r >> k;
@@ -260,9 +262,12 @@ namespace scr
                 else if (tag == "L1" && owner == idx) { stL[1] = db; stSr = r; got |= 2; }
                 else if (tag == "D") { stD = db; stDSr = r; got |= 4; }
             }
-            pendLearned = (got & 3) == 3 ? 1 : -1;
-            pendDrop = (got & 4) != 0;
-            if (pendLearned >= 0 || pendDrop) staged.v.store (1, std::memory_order_release);
+            // a state is the whole set: what it does not hold is forgotten (a session without a print loads without one)
+            pendLearned = (got & 3) == 3 ? 1 : 0;
+            pendDrop = (got & 4) != 0 ? 1 : 0;
+            pendHum = hasHum ? 1 : 0;
+            if (got == 0 && ! hasHum && ! spec.learnedValid && ! spec.dropValid && ! humLearned) return true;   // nothing to bring or take away
+            staged.v.store (1, std::memory_order_release);
             return true;
         }
 
@@ -455,14 +460,17 @@ namespace scr
         void applyStaged()
         {
             if (spec.bins() < 2) return;
-            if (pendLearned >= 0 && stL[0].size() > 1 && stL[1].size() > 1)
+            if (pendLearned == 1 && stL[0].size() > 1 && stL[1].size() > 1)
             {
-                spec.setLearnedPrint (0, stL[0].data(), (int) stL[0].size(), stSr, 2 * ((int) stL[0].size() - 1));
-                spec.setLearnedPrint (1, stL[1].data(), (int) stL[1].size(), stSr, 2 * ((int) stL[1].size() - 1));
+                spec.setLearnedPrint (0, stL[0].data(), (int) stL[0].size(), stSr);
+                spec.setLearnedPrint (1, stL[1].data(), (int) stL[1].size(), stSr);
             }
-            if (pendDrop && stD.size() > 1) spec.setDropPrint (stD.data(), (int) stD.size(), stDSr, 2 * ((int) stD.size() - 1));
-            if (pendHum) { learnedF0 = stHumF0; learnedHarm = stHumHarm; humLearned = true; humDirty = true; pendHum = false; }
-            pendLearned = -1; pendDrop = false;
+            else if (pendLearned == 0) spec.clearPrints (1);
+            if (pendDrop == 1 && stD.size() > 1) spec.setDropPrint (stD.data(), (int) stD.size(), stDSr);
+            else if (pendDrop == 0) spec.clearPrints (2);
+            if (pendHum == 1) { learnedF0 = stHumF0; learnedHarm = stHumHarm; humLearned = true; humDirty = true; }
+            else if (pendHum == 0 && humLearned) { humLearned = false; humDirty = true; }
+            pendLearned = pendDrop = pendHum = -1;
             staged.v.store (0, std::memory_order_release);
         }
 
@@ -493,8 +501,8 @@ namespace scr
         double inPk = 0.0, outPk = 0.0, clkRate = 0.0, crkRate = 0.0; int statN = 0;
         // prints coming in
         std::vector<float> stage; double stageSr = 0.0; int stageK = 0;
-        std::vector<float> stL[2], stD; double stSr = 48000.0, stDSr = 48000.0; int pendLearned = -1; bool pendDrop = false;
-        double stHumF0 = 50.0; int stHumHarm = 8; bool pendHum = false;
+        std::vector<float> stL[2], stD; double stSr = 48000.0, stDSr = 48000.0; int pendLearned = -1, pendDrop = -1;   // -1 nothing staged, 0 forget, 1 take
+        double stHumF0 = 50.0; int stHumHarm = 8, pendHum = -1;
         struct Flag   // copyable (the kit copies the engine for Lock Randomness)
         {
             std::atomic<int> v { 0 };
@@ -505,6 +513,30 @@ namespace scr
         Flag staged;
     };
 
+    // The saved text (saveExtra) with its dropped print replaced, or with every print taken out. The window hands these back to the
+    // processor, so a dropped file is kept even when the host is not running audio.
+    inline std::string withoutPrints (const std::string& text, bool learnedToo)
+    {
+        std::istringstream is (text);
+        std::string line, out = "scour1\n";
+        while (std::getline (is, line))
+        {
+            if (line.empty() || line == "scour1") continue;
+            if (line[0] == 'D' || (learnedToo && line[0] == 'L')) continue;
+            out += line; out += '\n';
+        }
+        return out;
+    }
+    inline std::string withDropPrint (const std::string& text, const std::vector<float>& db, double sr)
+    {
+        std::string out = withoutPrints (text, false);
+        char buf[48];
+        std::snprintf (buf, sizeof buf, "D %.1f %d", sr, (int) db.size()); out += buf;
+        for (float x : db) { std::snprintf (buf, sizeof buf, " %.2f", (double) x); out += buf; }
+        out += "\n";
+        return out;
+    }
+
     // the engine the kit sees: a Core for every pair of the track (front, centre, surround, rear), the LFE passing through
     class Dsp
     {
@@ -512,6 +544,10 @@ namespace scr
         using View = Core::View;
         static constexpr int kBands = Core::kBands, kMaxBins = Core::kMaxBins;
         Dsp() { cores.resize (4); for (int i = 0; i < 4; ++i) cores[(size_t) i].idx = i; }
+
+        // Lock Randomness restarts the engine in place: the kit's clean copy held no prints and wiped them
+        static constexpr bool kRestartsInPlace = true;
+        void restart() { for (auto& c : cores) c.restart(); }
 
         void prepare (double sr) { for (auto& c : cores) c.prepare (sr); }
         void reset() { for (auto& c : cores) c.reset(); }

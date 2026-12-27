@@ -77,6 +77,27 @@ int main()
             all.push_back (a);
         }
     }
+    // Follow Host: Pads, Basses and Keys start on the host's bar lines, also from mid-bar and after a loop
+    for (int st : { (int) sPads, (int) sBasses, (int) sKeys })
+    {
+        Dsp d; d.prepare (48000.0); d.regenerate (7);
+        float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
+        v[pStyle] = (float) st; v[pPlay] = 1; v[pFollow] = 1; v[pVary] = 0;
+        const double bpm = 120.0, inc = bpm / 60.0 / 48000.0;
+        double ppq = 1.5; long long t = 0; std::vector<std::pair<double, int>> ons;   // where in the song each note starts
+        size_t moved = 0;
+        for (int blk = 0; blk < 4000; ++blk)
+        {
+            if (blk == 2000) { ppq = 10.75; moved = ons.size(); }   // a locate, mid-bar
+            d.setTransport (bpm, ppq, true); d.setParams (v);
+            double o[8]; for (int i = 0; i < 256; ++i) d.process (0, 0, o);
+            d.takeMidi ([&] (int at, int s, int a, int) { if (s == 0x90) ons.push_back ({ ppq + at * inc, a }); });
+            ppq += 256 * inc; t += 256;
+        }
+        const double first = ons.empty() ? -1.0 : ons.front().first, again = moved < ons.size() ? ons[moved].first : -1.0;
+        CHECK (first > 3.9 && first < 4.1, "%s: started mid-bar, the first note is at beat %g, not the next bar line", kStyleNames[st], first);
+        CHECK (again > 11.9 && again < 12.1, "%s: after a locate the first note is at beat %g, not the next bar line", kStyleNames[st], again);
+    }
     std::printf (fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails ? 1 : 0;
 }
