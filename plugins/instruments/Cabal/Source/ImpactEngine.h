@@ -972,6 +972,7 @@ namespace cnc::impact
             const float top = dsp::peak (x); if (top <= 1.0e-6f) return;
             const int n = (int) x.size() / 2, from = std::clamp ((int) (hitAt * sr), 0, std::max (0, n - 1));
             for (auto& v : x) v *= 0.5f / top;
+            const dsp::Wave dry = s.instrument == iWhoosh ? x : dsp::Wave();      // to keep what is added on the side the pass is on
             if (s.epic > 0.001f)
             {
                 const double e = s.epic, fall = std::exp (-6.9 / ((0.45 + 1.1 * e) * sr)), crack = std::exp (-6.9 / (0.018 * sr));
@@ -999,6 +1000,16 @@ namespace cnc::impact
             }
             if (s.ott > 0.001f) { cnc::Ott o; o.prepare (sr); o.process (ch, 2, s.ott, n); }
             for (int i = 0; i < n; ++i) { x[(size_t) i * 2] = l[(size_t) i]; x[(size_t) i * 2 + 1] = r[(size_t) i]; }
+            if (! dry.empty())
+            {
+                const double k = 1.0 - std::exp (-1.0 / (0.03 * sr)); double el = 0, er = 0;
+                for (size_t i = 0; i < (size_t) n * 2; i += 2)
+                {
+                    el += (dry[i] * dry[i] - el) * k; er += (dry[i + 1] * dry[i + 1] - er) * k;
+                    const double most = std::max (el, er) + 1.0e-12;
+                    x[i] = dry[i] + (x[i] - dry[i]) * (float) std::sqrt ((el + 1.0e-12) / most); x[i + 1] = dry[i + 1] + (x[i + 1] - dry[i + 1]) * (float) std::sqrt ((er + 1.0e-12) / most);
+                }
+            }
         }
 
         static float loudness (const dsp::Wave& x, double sr)      // the loudest 0.4 s, as RMS of the two sides together
