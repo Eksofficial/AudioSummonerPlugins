@@ -105,13 +105,13 @@ namespace cnc::ui
             int fps() const { return h.p.desk.unit == 1 ? 30 : h.p.desk.unit == 2 ? 60 : 0; }
             float levelTall (int l) const { return juce::jlimit (0.15f, 1.0f, 1 + (h.get (layerP (l, lLevel)) - 6) / 36.0f) * tall(); }
             // the grimoire's loss flash: what Room left loses, and what a layer dragged down loses, lights bone, cools to ember and goes
-            float roomNow = 1, roomShown = -1, lostTo = 0; double roomAt = 0, shapeAt_ = 0; int shapeLost = -1; float shapeWas = 0;
+            bool roomKnown = false; float roomNow = 1, roomShown = -1, lostTo = 0; double roomAt = 0, shapeAt_ = 0; int shapeLost = -1; float shapeWas = 0;
             static float fading (double since) { return juce::jlimit (0.0f, 1.0f, 1.0f - (float) (Host::nowMs() - since) / 1000.0f); }
             Col flashCol (float f) const { return col (0xc23b2b).interpolatedWith (col (0xf6ecd0), juce::jmax (0.0f, f * 2 - 1)).withAlpha (juce::jmin (1.0f, f * 1.6f)); }
             void drawLoss (G& g)
             {
-                const R bar (16, 205, 92, 7); if (roomShown < 0) roomShown = roomNow;
-                if (roomNow < roomShown - 0.01f) { lostTo = roomShown; roomAt = Host::nowMs(); } roomShown = roomNow;
+                const R bar (16, 205, 92, 7); if (! roomKnown) roomShown = -1; else if (roomShown < 0) roomShown = roomNow;
+                if (roomKnown) { if (roomNow < roomShown - 0.01f) { lostTo = roomShown; roomAt = Host::nowMs(); } roomShown = roomNow; }
                 g.setColour (col (Scr().inset)); g.fillPath (cut (bar.expanded (1.5f), 4)); g.setColour (col (T().gold, 0.65f)); g.strokePath (cut (bar.expanded (1.5f), 4), juce::PathStrokeType (1));
                 g.setColour (col (Scr().text)); g.fillRect (R (bar.getX(), bar.getY(), bar.getWidth() * roomNow, bar.getHeight()));
                 if (const float f = fading (roomAt); f > 0 && lostTo > roomNow) { g.setColour (flashCol (f)); g.fillRect (R (bar.getX() + bar.getWidth() * roomNow, bar.getY(), bar.getWidth() * (lostTo - roomNow), bar.getHeight())); }
@@ -145,7 +145,7 @@ namespace cnc::ui
             }
             void tick() override
             {
-                if ((fading (roomAt) > 0 || fading (shapeAt_) > 0 || std::abs (roomNow - roomShown) > 0.01f)) repaint();
+                if ((fading (roomAt) > 0 || fading (shapeAt_) > 0 || (roomKnown && std::abs (roomNow - roomShown) > 0.01f))) repaint();
                 listen(); gather(); if (h.grain == nullptr) h.grain = std::make_shared<Grain>(); auto& gr = *h.grain;
                 if (gr.mask != 0 && (gr.part() >= 1 || ! sparksOn())) gr.mask = 0;
                 const auto k = stamp(); if (k != key) { key = k; ground = {}; for (int l = 0; l < kLayers; ++l) gr.to[(size_t) l] = lineOf (l); gr.last = gr.to; repaint(); }
@@ -200,7 +200,7 @@ namespace cnc::ui
                 }
                 gilt (g, r.reduced (0.5f).withTrimmedBottom (3.5f), 12, 5, 11, 0.9f);
                 const int f = fps(); const Col muted = col (T().muted), ink = col (T().text); const float yB = base();
-                text (g, "Timing", R (22, 12, 120, 22), fell (19), ink); diamondRule (g, 22, 114, 32, 0.9f);
+                text (g, "Timing", R (22, 7, 120, 22), fell (19), ink); diamondRule (g, 22, 114, 34, 0.9f);
                 text (g, f > 0 ? "hit: frame " + Str (juce::roundToInt (hit * (float) f)) + ", " + Str (hit, 2) + " s" : "hit: " + Str (hit, 2) + " s", R (15, 60, 160, 18), mono (11), col (T().accentText));
                 text (g, "Everything", R (15, 80, 150, 20), fell (16), ink); text (g, "with the low end under it", R (15, 99, 160, 14), plex (10.5f), muted);
                 for (int i = 0; ; ++i) { const float u = step * (float) i, t = u / (float) (f > 0 ? f : 1); if (t > range * 1.0001f || i > 80) break; const float x = xOf (t); g.setColour (col (Scr().line2, 0.45f)); g.fillRect (R (x, kTop, 1, yB - kTop)); text (g, f > 0 ? Str (juce::roundToInt (u)) : Str (u, step < 1 ? 2 : 0), R (x + 3, 22, 40, 13), mono (9.5f), col (Scr().muted)); }
@@ -240,7 +240,7 @@ namespace cnc::ui
                 }
                 if (! peak.empty())      // how far under full scale the whole sound's loudest point stays
                 {
-                    float top_ = 0; for (float v : peak) top_ = juce::jmax (top_, v); const float room = juce::jmax (0.0f, -juce::Decibels::gainToDecibels (top_, -96.0f)); roomNow = top_ > 0 ? juce::jlimit (0.0f, 1.0f, room / 18.0f) : 1.0f;
+                    float top_ = 0; for (float v : peak) top_ = juce::jmax (top_, v); const float room = juce::jmax (0.0f, -juce::Decibels::gainToDecibels (top_, -96.0f)); roomNow = top_ > 0 ? juce::jlimit (0.0f, 1.0f, room / 18.0f) : 1.0f; roomKnown = top_ > 0;
                     text (g, "Room left", R (16, 168, 120, 14), plex (10.5f), col (T().muted)); text (g, top_ <= 0 ? Str ("-") : Str (room, 1) + " dB", R (16, 182, 120, 20), mono (14), col (room < 0.2f ? T().accent : T().text));
                 }
                 // flags: the hit's line in ember, the others small beside it
@@ -380,17 +380,19 @@ namespace cnc::ui
             void paint (G& g) override
             {
                 const auto r = getLocalBounds().toFloat(); const bool sel = h.layer == l, on = used (h, l);
-                g.setColour (col (T().inset)); g.fillRoundedRectangle (r.reduced (1), 9); g.setColour (sel ? slotPage (l) : col (T().line2, 0.8f)); g.drawRoundedRectangle (r.reduced (1), 9, sel ? 1.8f : 1.0f);
+                // a card of the page: parchment or slate, the chosen one filled with the ink (bone on slate)
+                const bool darkGround = (&T() == &kDark) != sel; const Col ink = col (sel ? T().panel : T().text), quiet = col (sel ? T().panel : T().muted, sel ? 0.75f : 1.0f), layerInk = col ((darkGround ? kDark : kLight).slot[l & 7]);
+                const auto card = cut (r.reduced (1), 8); g.setColour (col (sel ? T().text : T().card)); g.fillPath (card); g.setColour (col (T().gold, sel ? 0.9f : 0.5f)); g.strokePath (card, juce::PathStrokeType (sel ? 1.4f : 1.0f)); diamond (g, { r.getCentreX(), 2.5f }, 3.0f, slotPage (l), slotPage (l));
                 toy.draw (g, toyBox());
-                const float x = 62, W = r.getWidth() - x - 4; const Str n = Str (l + 1) + " " + engineWord (h, l); text (g, n, R (x, 4, W, 18), named (n, W, 14.5f), col (on ? Scr().text : Scr().muted));      // the tile is a display
+                const float x = 62, W = r.getWidth() - x - 4; const Str n = Str (l + 1) + " " + engineWord (h, l); text (g, n, R (x, 4, W, 18), named (n, W, 14.5f), on ? ink : quiet);
                 if (on)
                 {
                     int from; const int t = tieInto (from);
-                    text (g, roleOf (h, l), R (x, 22, t >= 0 ? 52.0f : W, 14), fell (12.5f), slotCol (l)); text (g, Str (juce::roundToInt (h.get (layerP (l, lLevel)))) + " dB", R (x, 41, 38, 15), mono (10), col (Scr().text));
+                    text (g, roleOf (h, l), R (x, 22, t >= 0 ? 52.0f : W, 14), fell (12.5f), layerInk); text (g, Str (juce::roundToInt (h.get (layerP (l, lLevel)))) + " dB", R (x, 41, 38, 15), mono (10), ink);
                     for (int i = 0; i < 2; ++i) { const R q = i == 0 ? mBox() : sBox(); const bool o = h.on (layerP (l, i == 0 ? lMute : lSolo)); const Col c = i == 0 ? col (T().text) : col (T().solo); g.setColour (o ? c : col (T().panel)); g.fillRect (q); g.setColour (col (o ? T().text : T().line2, o ? 0.0f : 1.0f)); g.drawRect (q, 1.0f); text (g, i == 0 ? "M" : "S", q, fell (13), o ? inkOn (c) : col (hot ? T().text : T().muted), Just::centred); }
-                    if (t >= 0) { const R q = tieBox(); g.setColour (slotPage (from, 0.28f)); g.fillRoundedRectangle (q, 6); tieIcon (g, h.st().tie[(size_t) t].kind, R (q.getX() + 4, q.getY() + 2.5f, 10, 10), col (Scr().text)); text (g, Str (from + 1), R (q.getX() + 15, q.getY(), 11, q.getHeight()), mono (10), col (Scr().text), Just::centred); }
+                    if (t >= 0) { const R q = tieBox(); g.setColour (slotPage (from, 0.28f)); g.fillRoundedRectangle (q, 6); tieIcon (g, h.st().tie[(size_t) t].kind, R (q.getX() + 4, q.getY() + 2.5f, 10, 10), ink); text (g, Str (from + 1), R (q.getX() + 15, q.getY(), 11, q.getHeight()), mono (10), ink, Just::centred); }
                 }
-                else text (g, "+ engine", R (x, 27, W, 15), plex (11), col (Scr().muted));
+                else text (g, "+ engine", R (x, 27, W, 15), plex (11), quiet);
                 ring (g, r, 9);
             }
             void mouseUp (const juce::MouseEvent& e) override

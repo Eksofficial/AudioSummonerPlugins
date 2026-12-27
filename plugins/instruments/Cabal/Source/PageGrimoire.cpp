@@ -133,7 +133,7 @@ namespace cnc::ui
         R pages() const { return cover().reduced (16, 14); }
         R leftPage() const { return pages().withWidth (pages().getWidth() * 0.5f); }
         R rightPage() const { return pages().withTrimmedLeft (pages().getWidth() * 0.5f); }
-        R ribbon (int i) const { const float w = 68; return R (pages().getX() + 14 + w * (float) i + (i >= kTypes / 2 ? 20.0f : 0.0f), cover().getY() - (shelf == i + 3 ? 40.0f : 32.0f), w - 6, (shelf == i + 3 ? 54.0f : 46.0f)); }
+        R ribbon (int i) const { const float w = 68; return R (pages().getX() + 14 + w * (float) i + (i >= kTypes / 2 ? 20.0f : 0.0f), cover().getY() - (shelf == i + 3 ? 50.0f : 43.0f), w - 6, (shelf == i + 3 ? 64.0f : 57.0f)); }
         R row (int i) const { const auto p = leftPage(); return R (p.getX() + 34, p.getY() + 118 + 39.0f * (float) i, p.getWidth() - 68, 34); }
         R back() const { const auto p = leftPage(); return R (p.getX() + 24, p.getBottom() - 42, 34, 26); }
         R ahead() const { const auto p = rightPage(); return R (p.getRight() - 58, p.getBottom() - 42, 34, 26); }
@@ -212,8 +212,8 @@ namespace cnc::ui
         }
         void paint (G& g) override
         {
-            g.fillAll (col (0x0c0a12, 0.86f));
-            text (g, "CABAL GRIMOIRE", R (0, top() + 18, (float) getWidth(), 28), fell (22).withExtraKerningFactor (0.25f), col (0xbf9f5f), Just::centred);
+            g.fillAll (col (0x0c0a12, 0.94f));
+            text (g, "CABAL GRIMOIRE", R (0, top() + 16, (float) getWidth(), 28), fell (22).withExtraKerningFactor (0.25f), col (0xbf9f5f), Just::centred);
             static const std::uint32_t silk[5] = { 0x9c2f28, 0x2f5a40, 0x4a3768, 0x2b4c68, 0x7a5a20 };
             for (int i = 0; i < kTypes; ++i)
             {

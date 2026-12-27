@@ -508,7 +508,7 @@ namespace cnc::ui
         }
         void paint (G& g) override
         {
-            g.fillAll (col (&T() == &kLight ? 0x2b2018 : 0x0c0d12, &T() == &kLight ? 0.55f : 0.82f)); if (blot.isNull()) makeBlot(); const auto c = mid(); const float grown = juce::jlimit (0.0f, 1.0f, (float) (Host::nowMs() - opened) / 220);
+            g.fillAll (col (&T() == &kLight ? 0x2b2018 : 0x0c0d12, &T() == &kLight ? 0.8f : 0.85f)); if (blot.isNull()) makeBlot(); const auto c = mid(); const float grown = juce::jlimit (0.0f, 1.0f, (float) (Host::nowMs() - opened) / 220);
             g.drawImageTransformed (blot, juce::AffineTransform::translation (-440, -440).scaled (0.7f + 0.3f * grown).translated (c.x, c.y));
             const Col gold = col (Scr().gold), bone = col (Scr().text), head = col (&T() == &kLight ? T().panel : T().gold);
             text (g, "Sources", R (c.x - 150, c.y - kOuter - 74, 300, 24), fell (21).withExtraKerningFactor (0.2f), head, Just::centred); diamondRule (g, c.x - 120, c.x + 120, c.y - kOuter - 40);
