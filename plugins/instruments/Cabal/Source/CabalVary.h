@@ -43,7 +43,7 @@ namespace cnc::vary
         if (c < pMacros) return gFilters; if (c < pPadX) return gMacros; if (c < pFx) return gMixPad; if (c < pSendA) return gEffects; if (c < pEnvs) return -1; if (c < pLfos) return gEnvelopes; if (c < pMain) return gModulators; if (c < pTies) return -1; if (c < pRows) return gTies; if (c >= pFxMore && c < kNumParams) return gEffects; if (c < kNumParams) return gMatrix;
         if (c < sFilters) { const int p = (c - sLayers) % kLayerS; return p <= sOpt + kOpts - 1 ? gEngines : p >= sDelay && p <= sAmpLoop ? gEnvelopes : p >= sToF1 && p <= sToDir ? gFilters : p == sStartRand || p >= sSub ? gEngines : -1; }
         if (c < sEnvs) return gFilters; if (c < sLfos) return gEnvelopes; if (c < sTies) return gModulators; if (c < sFx) return gTies; if (c < sGlobal) return gEffects;
-        if (c >= sSends) return gEffects;
+        if (c >= sTone) return -1; if (c >= sSends) return gEffects;      // a layer's own filter is never rolled: at an end it can take the layer away
         const int g = c - sGlobal; return g == uRouting ? gFilters : g == uSpread || g == uDrift || g == uAnalog ? gEngines : g >= uPadMode && g <= uPadFollowY ? gMixPad : g >= uChordOn && g <= uStutMix && g != uTempoOwn && g != uTempo && g != uStutKey && g != uKey && g != uMode ? gPlayers : -1;
     }
     // with a swell before the hit (CabalSwell.h) the layers' delays are what keeps the hit behind it
@@ -231,7 +231,7 @@ namespace cnc::vary
     inline const char* const kPartName[kParts] = { "Engines", "Ties", "Filters", "Effects", "Modulators", "Macros" };
     inline void copyLayer (Sound& to, int t, const Sound& from, int f)
     {
-        const auto a = (size_t) t, b = (size_t) f; for (int i = 0; i < kLayerP; ++i) to.host[(size_t) layerP (t, i)] = from.host[(size_t) layerP (f, i)]; for (int i = 0; i < kLayerS; ++i) to.st.set (layerS (t, i), from.st.get (layerS (f, i)));
+        const auto a = (size_t) t, b = (size_t) f; for (int i = 0; i < kLayerP; ++i) to.host[(size_t) layerP (t, i)] = from.host[(size_t) layerP (f, i)]; for (int i = 0; i < kLayerS; ++i) to.st.set (layerS (t, i), from.st.get (layerS (f, i))); for (int k = 0; k < 2; ++k) to.st.set (layerSend (t, k), from.st.get (layerSend (f, k))); to.st.set (layerTone (t), from.st.get (layerTone (f)));
         to.st.sound[a] = from.st.sound[b]; to.st.zone[a] = from.st.zone[b]; to.st.nZones[a] = from.st.nZones[b]; to.st.layerCurve[a] = from.st.layerCurve[b]; to.st.opEnv[a] = from.st.opEnv[b]; to.st.sliceFx[a] = from.st.sliceFx[b]; to.st.drawn[a] = from.st.drawn[b]; to.st.slice[a] = from.st.slice[b]; to.st.nSlices[a] = from.st.nSlices[b];
     }
     inline Sound cross (const Sound& A, const Sound& B, const std::array<int, kParts>& pick, float fromA, std::uint32_t seed, int child)

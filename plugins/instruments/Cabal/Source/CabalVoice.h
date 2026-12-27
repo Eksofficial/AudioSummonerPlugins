@@ -247,7 +247,7 @@ namespace cnc
             float swap = 1; int swapStep = 0;           // engine change: down over 20 ms, then the new engine
             float dial[kDials] {}, unit[kDials] {}, seen[kDials] {}; int seenKind = 0; bool snap = true;
             float semis = 60, hz = 261.63f, hzOf = -1, ratio[8] {}, uL[8] {}, uR[8] {};
-            float gl = 0, gr = 0, muteG = 1, route[4] {}, snd[2] {}, pad = 1, padSm = 1; bool gainSnap = true;
+            float gl = 0, gr = 0, muteG = 1, route[4] {}, snd[2] {}, tone = 0, tz[2][2] {}, pad = 1, padSm = 1; bool gainSnap = true;
             float level = 0, wave[96] {}; int waveAt = 0; float subPh = 0, subG = 0; int quiet = 0; int wait = 0;                 // blocks until a layer that starts at its delay begins (0: it has begun)
             alignas (32) float pre[2][kBlock] {}, post[2][kBlock] {}, filt[2][kBlock] {};
             bool live = false;                          // the three buffers hold sound
@@ -594,6 +594,16 @@ namespace cnc
                 const float n0l = first ? y.gl : gl0, n0r = first ? y.gr : gr0, nm = first ? y.muteG : m0; if (first) for (int i = 0; i < 4; ++i) r0[i] = y.route[i];
                 const bool own = (ownFilter >> l) & 1;
                 { V4 t = t4; for (int i = 0; i < kBlock; i += 4, t = t + step4) { (V4::at (y.post[0] + i) * line (n0l, y.gl, t)).to (a[0] + i); (V4::at (y.post[1] + i) * line (n0r, y.gr, t)).to (a[1] + i); } }
+                // the layer's own filter, before everything it goes to: low-pass to the left, high-pass to the right, off in the middle
+                {
+                    const float want = s.st->get (layerTone (l)) * 0.01f; if (first) { y.tone = want; for (auto& c : y.tz) c[0] = c[1] = 0; } else y.tone += (want - y.tone) * 0.2f; if (std::fabs (y.tone - want) < 1.0e-4f) y.tone = want;
+                    if (std::fabs (y.tone) <= 0.004f) { for (auto& c : y.tz) c[0] = c[1] = 0; }
+                    else
+                    {
+                        const bool hp = y.tone > 0; const float u = std::min (1.0f, std::fabs (y.tone)), at_ = std::min (hp ? 20.0f * std::pow (300.0f, u) : 20000.0f * std::pow (0.006f, u), 0.45f * (float) s.sr), w = std::tan (3.14159265f * at_ / (float) s.sr), k = 1.2f, a1 = 1 / (1 + w * (w + k)), a2 = w * a1, a3 = w * a2;
+                        for (int c = 0; c < 2; ++c) { float z1 = y.tz[c][0], z2 = y.tz[c][1]; for (int i = 0; i < kBlock; ++i) { const float x = a[c][i], v3 = x - z2, v1 = a1 * z1 + a2 * v3, v2 = z2 + a2 * z1 + a3 * v3; z1 = 2 * v1 - z1; z2 = 2 * v2 - z2; a[c][i] = hp ? x - k * v1 - v2 : v2; } y.tz[c][0] = std::fabs (z1) < 1.0e-15f ? 0.0f : z1; y.tz[c][1] = std::fabs (z2) < 1.0e-15f ? 0.0f : z2; }
+                    }
+                }
                 float (*to4[4])[kBlock] = { f1, f2, fx, dr };       // filter 1, filter 2, effects, straight out: only the ones in use
                 for (int q = 0; q < 4; ++q)
                 {

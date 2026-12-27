@@ -176,7 +176,7 @@ namespace cnc
     constexpr int sSends = sGlobal + kGlobal;
 #endif
     // each layer's own Send A and Send B: last in the list, so that nothing before them moved
-    constexpr int kNumControls = sSends + 2 * kLayers;
+    constexpr int sTone = sSends + 2 * kLayers, kNumControls = sTone + kLayers;      // then each layer's own filter
     constexpr int kNumSoft = kNumControls - kNumParams;
 
     constexpr int layerS (int l, int s) { return sLayers + l * kLayerS + s; }
@@ -189,6 +189,7 @@ namespace cnc
     constexpr int fxS (int f, int s) { return sFx + f * kFxS + s; }
     constexpr int glob (int g) { return sGlobal + g; }
     constexpr int layerSend (int l, int k) { return sSends + l * 2 + k; }
+    constexpr int layerTone (int l) { return sTone + l; }
 
     // ---- modulation sources (matrix source and via)
     enum Source { mNone, mVel, mKey, mPress, mSlide, mWheel, mEnv1, mLfo1 = mEnv1 + 4, mRnd1 = mLfo1 + 6, mSeq1 = mRnd1 + 2, mLayer1 = mSeq1 + 2, mMacro1 = mLayer1 + 8, mGest1 = mMacro1 + 8, mFlyAngle = mGest1 + 4, mFlyDistance, mFlySpeed, mFlyCloseness, mPlant1, mPlant4 = mPlant1 + 3, kSources };

@@ -884,11 +884,12 @@ namespace cnc::ui
                 shapeKeys (l, 534, 446 + e);
                 effectsKey (l, R (534, 524 + e, 90, 22));
                 toggle (R (628, 524 + e, 90, 22), "Direct", [H, l] { H->change (layerS (l, sToDir), H->on (layerS (l, sToDir)) ? 0.0f : 1.0f); H->remake(); }, [H, l] { return H->on (layerS (l, sToDir)); }, "Send this layer straight out, past the effects.");
-                slider (R (534, 556 + e, 342, 19), layerP (l, lLevel), "Level", 90, T().value);
-                slider (R (534, 580 + e, 342, 19), layerP (l, lPan), "Pan", 90, T().value);
-                slider (R (534, 604 + e, 342, 19), layerS (l, sDelay), "Delay", 90, T().value);
-                slider (R (534, 640 + e, 342, 19), layerSend (l, 0), "Send A", 90, T().value);
-                slider (R (534, 664 + e, 342, 19), layerSend (l, 1), "Send B", 90, T().value);
+                slider (R (534, 550 + e, 342, 19), layerP (l, lLevel), "Level", 90, T().value);
+                slider (R (534, 572 + e, 342, 19), layerP (l, lPan), "Pan", 90, T().value);
+                slider (R (534, 594 + e, 342, 19), layerS (l, sDelay), "Delay", 90, T().value);
+                slider (R (534, 620 + e, 342, 19), layerTone (l), "Filter", 90, T().value);
+                slider (R (534, 648 + e, 342, 19), layerSend (l, 0), "Send A", 90, T().value);
+                slider (R (534, 672 + e, 342, 19), layerSend (l, 1), "Send B", 90, T().value);
             }
             void buildFocus()
             {
@@ -1078,8 +1079,9 @@ namespace cnc::ui
                 toggle (R (914, 540 + e, 90, 22), "Direct", [H, l] { H->change (layerS (l, sToDir), H->on (layerS (l, sToDir)) ? 0.0f : 1.0f); H->remake(); }, [H, l] { return H->on (layerS (l, sToDir)); }, "Send this layer straight out, past the effects.");
                 slider (R (820, 580 + e, 340, 20), layerSend (l, 0), "Send A", 90, T().value);
                 slider (R (820, 608 + e, 340, 20), layerSend (l, 1), "Send B", 90, T().value);
-                slider (R (820, 644 + e, 340, 20), pSendA, "All to A", 90, T().value);
-                slider (R (820, 672 + e, 340, 20), pSendB, "All to B", 90, T().value);
+                slider (R (820, 640 + e, 340, 20), layerTone (l), "This layer's filter", 110, T().value);
+                slider (R (820, 676 + e, 340, 20), pSendA, "All to A", 90, T().value);
+                slider (R (820, 700 + e, 340, 20), pSendB, "All to B", 90, T().value);
                 button (R (1010, 726 + e, 150, 24), "Every setting >", [H] { H->p.desk.drawer = 10; H->remake(); }, "Every setting of this layer's sound, and the two filters.");
             }
             // ---- the modulators there are, in a row, to drag onto a dial

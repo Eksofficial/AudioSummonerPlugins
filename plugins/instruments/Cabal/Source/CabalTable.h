@@ -195,6 +195,7 @@ namespace cnc
             c ("ins_az", "Input Angle", -180, 180, 0, "deg"); c ("ins_dist", "Input Distance", 1, 8, 2, "m", 1); c ("ins_wide", "Input Place width", 0, 180, 60, "deg"); c ("ins_lfe", "Input To LFE", -60, 6, -60, "dB", 1);
 #endif
             for (int l = 1; l <= kLayers; ++l) for (int k = 0; k < 2; ++k) { const auto i = "l" + n (l) + (k == 0 ? "s_senda" : "s_sendb"); const auto N = "L" + n (l) + (k == 0 ? " Send A" : " Send B"); c (i, N, -60, 6, -60, "dB", 1, -12); }
+            for (int l = 1; l <= kLayers; ++l) c ("l" + n (l) + "s_tone", "L" + n (l) + " Filter", -100, 100, 0, "%");
         }
     };
     inline const Table& table() { static const Table t; return t; }
