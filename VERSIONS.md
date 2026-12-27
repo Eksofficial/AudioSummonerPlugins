@@ -145,6 +145,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ### Cabal 1.23.0 (2026-12-27): bigger instrument sounds
 - **Instruments:** Epic, Bass and OTT knobs. Epic adds a crack, a falling noise blast and a long ducked tail; Bass a sub that swells without a kick. Saved instrument sounds come out louder and bigger.
 - **Instruments:** a Filter knob, hover help, six more presets on every tab, and Machine is now **Loop**, with magic and ambient loops as well. In Impact and Magic each card keeps to its own range and moment.
+- **Workshop main screen (first stage):** four big knobs (Epic, Bass, OTT, Filter), one-click envelope shapes, the three effect lanes, a pop-up for one layer's synth, and pop-ups for Takes, Export and the Epic and Bass details.
 - Magic's Charge no longer sweeps up like a siren. Creature has six phrases. Distance muffles and quietens clearly.
 - Workshop: Punch now starts at 0.
 - Fixed (not yet confirmed on Windows): Reaper kept running after it was closed.
