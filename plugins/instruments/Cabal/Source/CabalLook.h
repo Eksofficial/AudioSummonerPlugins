@@ -28,10 +28,13 @@ namespace cnc::ui
     juce::Font fell (float px);                                                             // the Cabal name and the page titles, nothing else
     juce::Font fellItalic (float px);
     // ---- the Audio Summoner marks
-    inline bool engraved = false;                       // the Workshop is up: in the dark its lettering is the engraved face throughout
+    inline bool engraved = false;                       // the Workshop is up: its lettering is the engraved face throughout
     void gilt (G& g, R r, float cr, float inset, float arm, float alpha = 0.95f);      // gilt corners, a diamond at each turn
     void diamondRule (G& g, float x0, float x1, float y, float alpha = 0.8f);          // a fine line with a diamond on it
     void star4 (G& g, P2 c, float r, Col col_);
+    void inkBlot (G& g, P2 c, float rad, Col k, int seed);      // a thrown blot of ink: a ragged round, a few long points and drops; the same for the same seed
+    juce::Path cut (R r, float c);                        // a rectangle with its corners cut
+    void hollowDiamond (G& g, P2 c, float r, Col k);
     void seal (G& g, P2 c, float rad);                                                  // Cabal's cover seal, as the website draws it
 
     // ---- drawing
@@ -72,6 +75,7 @@ namespace cnc::ui
         CabalProcessor& p; View v; bool sounding = false; float light = 1;
         int layer = 0, tie = 0, row = 0, page = 0; int focusFx = -1; Str status;
         // a change the player made: the sound is played once the engine has it (Window::tick), unless "Hear changes" is off. focusFx: the effect MAIN shows in place of the layer
+        struct Loss { float roomShown = -1, lostTo = 0, shapeWas = 0; double roomAt = 0, shapeAt = 0; int shapeLost = -1; } loss;      // the timeline's loss flash, kept while pages are remade
         double auditionAt = 0; void audition() { auditionAt = nowMs(); } bool rebuild = false; juce::Component* root = nullptr; std::function<void (int)> goTo;
         int dragSrc = 0; P2 dragAt; int lastSrc = mLfo1;                                    // a modulator on its way to a control
         juce::Component::SafePointer<juce::Component> dragFrom, dragOver; int dragDest = -1, dragHeld = 0; bool dragMinus = false; int touched = -1;   // touched: the control used last

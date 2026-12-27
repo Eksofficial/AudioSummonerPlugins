@@ -112,7 +112,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.25.0 |
+| | | Cabal | 1.26.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.5.0 |
 | | | Scour | 0.7.0 |
@@ -147,6 +147,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Light:** parchment, with the screens still dark. Deadfall, Caltrop, Springald, Testudo and Palisade get a light mode for the first time (under the gear).
 - Kit, opt-in (no other plugin changes): `SkGrimoire.h` and `summoner_grimoire(<Name>)`, see `docs/design-system/grimoire-skin.md`.
 
+### Cabal 1.26.0 (2026-12-27): the grimoire look, in Dark and Light
+- **Dark:** slate ground with a trace of smoke, panels with cut corners and a double gold frame, bone for what is pressed or on, Cormorant Garamond (SIL OFL) lettering.
+- **Light:** the same frames, lettering and diamonds on parchment, with a little ink and slate screens.
+- **Ink wheel:** choosing a layer's source opens a wheel of the thirteen sources with the chosen one's toy in the middle.
+- **Living book:** the preset name in the header opens the presets as a book: a ribbon a type, turning pages, search, favourites, and a row under it to Save, Similar, Cross and Variations.
+- **Loss flash:** Room left empties as room is used, and what it loses flashes; a layer dragged down flashes the part of its shape that was lost. Sound unchanged.
+
 ### Scour 0.6.3, Trim 0.4.3, Blinkstep 0.7.2, Gradient 0.1.2, Tank 0.1.2, Acolyte 0.2.1, Starchaser 1.7.2 (2026-12-27): an audit of the Rite 2 plugins
 - **Scour:** a learned or dropped noise print was emptied when the host prepared the plugin again, and by Lock Randomness on each play; both keep it now. A print made at one sample rate is moved to another (48 kHz at 96 kHz was 3 dB low). Loading a session without a print clears the one in the window. A file dropped while the host runs no audio is no longer lost.
 - **Blinkstep:** Freeze already on when audio starts waits for a full length of sound before it catches it (it went silent or buzzed).
@@ -157,6 +164,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Starchaser:** Lock Randomness no longer removes the stars you placed.
 - Kit, opt-in (no other plugin changes): `extraNow` / `putExtra`, `Dsp::setOffline`, `Traits::factoryKeeps`.
 - Tested with the engine tests; the windows and processors have not been compiled.
+
 
 ### Cabal 1.25.0 (2026-12-27): the Audio Summoner brand back in the Workshop
 - **Header:** the cover seal and the name, which open the website. Gilt corners on the large panels and pop-ups, diamond rules, an italic credit line.
