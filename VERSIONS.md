@@ -112,7 +112,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.22.0 |
+| | | Cabal | 1.23.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.4.2 |
 | | | Scour | 0.6.2 |
@@ -141,6 +141,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Cabal 1.23.0 (2026-12-27): bigger instrument sounds
+- **Instruments:** Epic, Bass and OTT knobs. Epic adds a crack, a falling noise blast and a long ducked tail; Bass a sub that swells without a kick. Saved instrument sounds come out louder and bigger.
+- Magic's Charge no longer sweeps up like a siren. Creature has six phrases. Distance muffles and quietens clearly.
+- Workshop: Punch now starts at 0.
+- Fixed (not yet confirmed on Windows): Reaper kept running after it was closed.
 
 ### Cabal 1.22.0 (2026-12-26): the new effect controls on Main, and the Windows build
 - The effects' 1.21.0 controls are in Main's middle panel, under "All dials", as well as in Crypt.

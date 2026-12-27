@@ -2,6 +2,8 @@
 // Cabal's front: six instruments (Impact, Whoosh, Creature, Machine, Magic, World), each one sound made of four parts. A part plays any
 // of Cabal's source presets, any preset of five of the suite's instruments (Testudo, Caltrop, Palisade, Springald, Deadfall) or a WAV
 // file, through any one of Cabal's effects. Plain C++ (no JUCE). A sound is rendered whole, then played back; Machine and World loop.
+#include "CabalEpic.h"
+#include "CabalOtt.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -462,6 +464,8 @@ namespace cnc::impact
     }
 
     // ---------- what the window sets. Amounts are 0..1; 0.5 is as the preset made it, but the effect's (1 = all of it)
+    constexpr int kPhrases = 6;
+    inline const char* const kPhraseName[kPhrases] = { "Huff and roar", "Long roar", "Double bark", "Snarl", "Dying groan", "Chitter" };
     struct PartSet
     {
         Ref source; std::string file; std::shared_ptr<const dsp::Wave> wave; double waveRate = 48000.0;      // file and wave: what "Your file" plays
@@ -472,11 +476,16 @@ namespace cnc::impact
         int instrument = 0, preset = 0; std::array<PartSet, kParts> part; std::array<float, kBig> big { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f };
         float distance = 1.0f, mark = 0.5f;      // metres, 1..50. mark: Whoosh's pass, Creature's bend, Machine's end of the run
         float bend = 0.5f;                       // Whoosh's path: how it curves (see Way)
+        float epic = 0.0f, bass = 0.0f, ott = 0.0f;      // the trailer treatment (trailer()), the sub under it (CabalEpic.h), OTT over it (CabalOtt.h)
+        int phrase = 0;                          // Creature: what it says (kPhraseName)
         void load (int i)
         {
             preset = std::clamp (i, 0, (int) presets (instrument).size() - 1); const auto& p = presets (instrument)[(size_t) preset];
             for (int q = 0; q < kParts; ++q) { auto& c = part[(size_t) q]; const auto& from = p.part[q]; c = {}; c.source = refOf (from.source); c.fx = from.fx; c.fxPreset = from.fxPreset; c.fxAmount = from.fxAmount; c.knob = from.knob; }
             big = p.big; distance = 1.0f; mark = p.mark; bend = p.bend;
+            static constexpr float e[kInstruments] = { 0.6f, 0.5f, 0.3f, 0.2f, 0.55f, 0.0f }, b[kInstruments] = { 0.5f, 0.35f, 0.3f, 0.15f, 0.4f, 0.0f }, o[kInstruments] = { 0.4f, 0.3f, 0.35f, 0.2f, 0.3f, 0.0f };
+            epic = e[instrument]; bass = b[instrument]; ott = o[instrument];
+            phrase = instrument == iCreature ? preset % kPhrases : 0;
         }
         Settings() { load (0); }
         explicit Settings (int which) : instrument (which) { load (0); }
@@ -649,6 +658,8 @@ namespace cnc::impact
                 case iMagic: secs = p.secs * std::pow (2.0, big (5) * 1.4); roomSecs *= std::pow (2.0, big (5)); roomDb += big (5) * 10.0f; want = -11.0f; break;
                 case iWorld: secs = std::clamp (p.secs * std::pow (2.0, big (5) * 1.6), 8.0, 48.0); roomDb += big (0) * 20.0f; roomSecs *= std::pow (2.0, big (0)); want = -22.0f; break;
             }
+            if (in == iImpact || in == iMagic) secs += 1.2 * s.epic;      // room for the long tail
+            double hitAt = in == iWhoosh ? wayPass (s) * secs : in == iCreature ? (s.phrase == 0 ? 0.36 * secs : 0.02 * secs) : 0.0;
             const int n = (int) (secs * sr); const size_t len = (size_t) n * 2;
             std::array<Wave, kParts> bus; for (auto& b : bus) b.assign (len, 0.0f);
             auto hit = std::make_shared<Hit>(); hit->sr = sr; hit->instrument = in;
@@ -721,9 +732,20 @@ namespace cnc::impact
             else if (in == iCreature)
             {
                 const float size = big (0), anger = s.big[1], pitch = big (2), mouth = s.big[3], wet = s.big[4];
-                struct Cry { double at, long_, bend; }; std::vector<Cry> cry = { { 0.02, 0.14, 0.10 }, { 0.20, 0.10, 0.06 }, { 0.36, 0.52, 0.12 + 0.35 * (s.mark - 0.5) } };
+                struct Cry { double at, long_, bend, loud; };
+                const double lean = s.mark - 0.5;
+                std::vector<Cry> cry;
+                switch (s.phrase)
+                {
+                    case 1: cry = { { 0.02, 0.90, 0.10 + 0.35 * lean, 1.0 } }; break;
+                    case 2: cry = { { 0.02, 0.22, 0.22 + 0.3 * lean, 0.9 }, { 0.34, 0.34, 0.30 + 0.3 * lean, 1.0 } }; break;
+                    case 3: for (int i = 0; i < 6; ++i) cry.push_back ({ 0.02 + 0.075 * i, 0.07, 0.05 + 0.3 * lean, 0.55 + 0.05 * i }); cry.push_back ({ 0.50, 0.42, 0.18 + 0.3 * lean, 1.0 }); break;
+                    case 4: cry = { { 0.03, 0.55, -0.28 + 0.3 * lean, 1.0 }, { 0.66, 0.30, -0.35 + 0.3 * lean, 0.55 } }; break;
+                    case 5: for (int i = 0; i < 16; ++i) cry.push_back ({ 0.01 + 0.058 * i + 0.015 * (i % 3), 0.026 + 0.008 * (i % 2), 0.25 * ((i % 4) - 1.5) + lean, i % 5 == 0 ? 1.0 : 0.65 }); break;
+                    default: cry = { { 0.02, 0.14, 0.10, 0.7 }, { 0.20, 0.10, 0.06, 0.7 }, { 0.36, 0.52, 0.12 + 0.35 * lean, 1.0 } }; break;
+                }
                 if (take > 0) for (auto& c : cry) { c.at += (rnd() - 0.5) * 0.03; c.long_ *= 0.85 + 0.3 * rnd(); c.bend += (rnd() - 0.5) * 0.08; }
-                const auto env = [&] (double t) { for (const auto& c : cry) { const double u = (t / secs - c.at) / c.long_; if (u > 0 && u < 1) return std::pow (std::sin (3.14159265 * u), 0.6) * (c.long_ > 0.3 ? 1.0 : 0.7); } return 0.0; };
+                const auto env = [&] (double t) { for (const auto& c : cry) { const double u = (t / secs - c.at) / c.long_; if (u > 0 && u < 1) return std::pow (std::sin (3.14159265 * u), 0.6) * c.loud; } return 0.0; };
                 const auto curve = [&] (double t) { for (const auto& c : cry) { const double u = (t / secs - c.at) / c.long_; if (u > 0 && u < 1) return 1.0 + c.bend * std::sin (3.14159265 * u) - c.bend * 0.8 * u; } return 1.0; };
                 for (int q = 0; q < kParts; ++q)
                 {
@@ -800,15 +822,18 @@ namespace cnc::impact
             else if (in == iMagic)
             {
                 const float power = big (0), purity = s.big[1], spark = s.big[3], dark = s.big[4], tail = big (5);
-                const double go = std::min (secs * 0.7, 0.2 + 2.4 * std::pow ((double) s.big[2], 1.5));
+                const double go = std::min (secs * 0.7, 0.2 + 2.4 * std::pow ((double) s.big[2], 1.5)); hitAt = go;
                 for (int q = 0; q < kParts; ++q)
                 {
                     if (! heard (q)) continue;
                     const float k = knob[(size_t) q]; const float st = semi[(size_t) q] - dark * 7.0f; const float d = db[(size_t) q];
                     if (q == 0)
                     {
-                        Wave x = bent (fill (pitched (*src[0], st), n * 3), n, sr, [&] (double t) { return 0.7 + (0.5 + 1.2 * (k + 0.5)) * std::pow (std::min (1.0, t / go), 2.0); });
-                        shape (x, sr, [&] (double t) { return t < go ? std::pow (t / go, 2.2) : std::exp (-(t - go) * 40.0); }); add (bus[0], x, d);
+                        const double rise = 0.16 * std::clamp (k + 0.5f, 0.0f, 1.0f);
+                        Wave x = bent (fill (pitched (*src[0], st), n * 3), n, sr, [&] (double t) { return 0.97 + rise * std::pow (std::min (1.0, t / go), 2.0); });
+                        Wave dull = x; filter (dull, sr, 500, false);      // it opens as it gathers
+                        for (size_t i = 0; i < x.size(); ++i) { const double u = std::pow (std::min (1.0, (double) (i / 2) / sr / go), 1.6); x[i] = (float) (dull[i] * (1.0 - u) + x[i] * u); }
+                        shape (x, sr, [&] (double t) { if (t >= go) return std::exp (-(t - go) * 40.0); const double u = t / go, beat = 3.0 * t + 4.0 * t * u * u; return std::pow (u, 1.8) * (1.0 - 0.45 * u * (0.5 - 0.5 * std::cos (6.283185307 * beat))); }); add (bus[0], x, d);
                     }
                     if (q == 1)
                     {
@@ -870,11 +895,12 @@ namespace cnc::impact
             {
                 cnc::room::tail (send, sr, (float) roomSecs, p.seed);      // Vault's room (CabalVault.h); the 2.2 dB below: its tail is that much thinner under its peak
                 const float wet = std::pow (10.0f, (roomDb + 2.2f + (float) away * 14.0f) / 20.0f) * dryPeak / (peak (send) + 1.0e-9f);
-                if (away > 0) filter (mix, sr, 18000.0 / (1.0 + (s.distance - 1.0) * 0.25), false);
                 for (size_t i = 0; i < len; ++i) mix[i] = mix[i] * (1.0f - 0.6f * (float) away) + send[i] * wet;
+                if (in != iWorld) trailer (mix, sr, s, hitAt, p.seed + (std::uint32_t) take);
+                if (away > 0) filter (mix, sr, 18000.0 * std::pow (1.0 / 30.0, away), false);
                 filter (mix, sr, 18, true);
                 if (in == iWorld) { const float g = std::pow (10.0f, std::min (want - loudness (mix, sr), -4.0f - 20.0f * std::log10 (peak (mix) + 1.0e-9f)) / 20.0f); for (auto& v : mix) v *= g; }
-                else master (mix, sr, brute, want);
+                else { master (mix, sr, brute, want + 1.5f * s.epic); if (away > 0) { const float g = (float) std::pow (10.0, -9.0 * away / 20.0); for (auto& v : mix) v *= g; } }
             }
             if (in == iWorld)      // the whole of it goes round: its first second and a half is faded into its end
             {
@@ -937,6 +963,42 @@ namespace cnc::impact
                 for (int c = 0; c < 2; ++c) { air[c] += k * (out[c] - air[c]); x[(size_t) (at * 2 + c)] = (float) (air[c] * up * lean[c]); }
             }
             return x;
+        }
+
+        // What a trailer hit has that a struck object has not, laid under the four cards at the moment it lands. Epic: a crack, a blast of
+        // noise that closes as it falls, and the big stage's long ducked tail. Bass: its sub, which swells in without a kick. Then OTT
+        static void trailer (dsp::Wave& x, double sr, const Settings& s, double hitAt, std::uint32_t seed)
+        {
+            const float top = dsp::peak (x); if (top <= 1.0e-6f) return;
+            const int n = (int) x.size() / 2, from = std::clamp ((int) (hitAt * sr), 0, std::max (0, n - 1));
+            for (auto& v : x) v *= 0.5f / top;
+            if (s.epic > 0.001f)
+            {
+                const double e = s.epic, fall = std::exp (-6.9 / ((0.45 + 1.1 * e) * sr)), crack = std::exp (-6.9 / (0.018 * sr));
+                double g = 1, c = 1, z[2][3] = {};
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    dsp::Rand r { seed * 2246822519u + 977u * (std::uint32_t) ch + 1u }; g = c = 1;
+                    for (int i = from; i < n && g > 1.0e-4; ++i, g *= fall, c *= crack)
+                    {
+                        const double t = (i - from) / sr, white = r() * 2.0 - 1.0, k = 1.0 - std::exp (-6.283185307 * (160.0 + 7000.0 * std::exp (-t * 9.0)) / sr);
+                        z[ch][0] += (white - z[ch][0]) * k; z[ch][1] += (z[ch][0] - z[ch][1]) * k; z[ch][2] += (z[ch][1] - z[ch][2]) * 0.012;      // the last one takes the rumble out
+                        const double blast = std::tanh (3.0 * (z[ch][1] - z[ch][2])) * g * std::min (1.0, t / 0.004);
+                        x[(size_t) i * 2 + (size_t) ch] += (float) (e * (0.34 * blast + 0.20 * white * c));
+                    }
+                }
+            }
+            std::vector<float> l ((size_t) n), r ((size_t) n), none ((size_t) n, 0.0f);
+            for (int i = 0; i < n; ++i) { l[(size_t) i] = x[(size_t) i * 2]; r[(size_t) i] = x[(size_t) i * 2 + 1]; }
+            float* ch[8] = { l.data(), r.data(), none.data(), none.data(), none.data(), none.data(), none.data(), none.data() };
+            if (s.epic > 0.001f || s.bass > 0.001f)
+            {
+                cnc::Epic stage; stage.prepare (sr); cnc::Epic::Set e;
+                e.sub = s.bass; e.tune = 46; e.drop = 4; e.decay = 1.0f + 1.8f * s.epic; e.grit = 0.45f; e.punch = 0; e.tail = 0.75f * s.epic; e.tailTime = 3.0f + 2.0f * s.epic;
+                stage.hit (from, 60, 1.0f); stage.process (ch, e, n);
+            }
+            if (s.ott > 0.001f) { cnc::Ott o; o.prepare (sr); o.process (ch, 2, s.ott, n); }
+            for (int i = 0; i < n; ++i) { x[(size_t) i * 2] = l[(size_t) i]; x[(size_t) i * 2 + 1] = r[(size_t) i]; }
         }
 
         static float loudness (const dsp::Wave& x, double sr)      // the loudest 0.4 s, as RMS of the two sides together

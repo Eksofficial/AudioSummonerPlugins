@@ -57,42 +57,46 @@ namespace cnc::ui
         if (s >= mPlant1) return "PL" + Str (s - mPlant1 + 1);
         static const char* const fl[] = { "ANG", "DIST", "SPD", "NEAR" }; return fl[juce::jmin (3, s - mFlyAngle)];
     }
+    // Everything kept between frames that holds a JUCE picture or face lives here and goes when JUCE shuts down. As function statics they went when
+    // Windows unloaded the plugin, under its loader lock, where releasing Direct2D can hang: the host then stayed in the background after it closed.
+    // Words are laid out once and kept: the same few hundred are drawn again in every frame.
+    struct Word { Str s; float h, kern, w, tall; const void* face; int just; bool operator== (const Word& o) const { return h == o.h && w == o.w && tall == o.tall && kern == o.kern && face == o.face && just == o.just && s == o.s; } };
+    struct WordHash { size_t operator() (const Word& k) const { size_t x = k.s.hash(); auto mix = [&x] (float v) { x = x * 1000003u + (size_t) (std::int64_t) (v * 64); }; mix (k.h); mix (k.w); mix (k.tall); mix (k.kern); return x * 31 + (size_t) k.just + ((size_t) k.face >> 4); } };
+    static Word word (const Str& s, const juce::Font& f, float w, float h, int j) { return { s, f.getHeight(), f.getExtraKerningFactor(), w, h, f.getTypefacePtr().get(), j }; }
+    namespace
+    {
+        struct Kept : juce::DeletedAtShutdown
+        {
+            juce::Typeface::Ptr sans[3], mono, fell, serif;
+            std::unordered_map<Word, float, WordHash> known; std::unordered_map<Word, juce::GlyphArrangement, WordHash> laid;
+            std::map<std::tuple<std::uint32_t, int, int, bool>, std::array<juce::Image, 4>> rims; std::map<std::tuple<int, int, int, int, int, std::uint32_t, std::uint32_t, bool>, juce::Image> stamps; std::map<std::pair<std::uint32_t, int>, juce::Image> halos;
+            static inline Kept* one = nullptr;      // a bare pointer: nothing to destroy at unload
+            static Kept& get() { if (one == nullptr) one = new Kept(); return *one; }
+            ~Kept() override { one = nullptr; }
+        };
+        const juce::Typeface::Ptr& lazyFace (juce::Typeface::Ptr& f, const char* data, int size) { if (f == nullptr) f = juce::Typeface::createSystemTypefaceFor (data, (size_t) size); return f; }
+    }
     juce::Font plex (float px, int w)
     {
         using namespace CabalFonts;
-        static const juce::Typeface::Ptr f[3] = { juce::Typeface::createSystemTypefaceFor (IBMPlexSansCondensedRegular_ttf, (size_t) IBMPlexSansCondensedRegular_ttfSize),
-                                                  juce::Typeface::createSystemTypefaceFor (IBMPlexSansCondensedMedium_ttf, (size_t) IBMPlexSansCondensedMedium_ttfSize),
-                                                  juce::Typeface::createSystemTypefaceFor (IBMPlexSansCondensedSemiBold_ttf, (size_t) IBMPlexSansCondensedSemiBold_ttfSize) };
-        return juce::Font (juce::FontOptions (f[juce::jlimit (0, 2, w)]).withPointHeight (juce::jmax (11.0f, px)));      // nothing smaller than 11
+        const int i = juce::jlimit (0, 2, w); const char* const data[3] = { IBMPlexSansCondensedRegular_ttf, IBMPlexSansCondensedMedium_ttf, IBMPlexSansCondensedSemiBold_ttf }; const int size[3] = { IBMPlexSansCondensedRegular_ttfSize, IBMPlexSansCondensedMedium_ttfSize, IBMPlexSansCondensedSemiBold_ttfSize };
+        return juce::Font (juce::FontOptions (lazyFace (Kept::get().sans[i], data[i], size[i])).withPointHeight (juce::jmax (11.0f, px)));      // nothing smaller than 11
     }
-    juce::Font mono (float px)
-    {
-        static const juce::Typeface::Ptr f = juce::Typeface::createSystemTypefaceFor (CabalFonts::IBMPlexMonoMedium_ttf, (size_t) CabalFonts::IBMPlexMonoMedium_ttfSize);
-        return juce::Font (juce::FontOptions (f).withPointHeight (px)).withExtraKerningFactor (-0.03f);
-    }
-    juce::Font fell (float px)
-    {
-        static const juce::Typeface::Ptr f = juce::Typeface::createSystemTypefaceFor (GrimoireFonts::IMFellEnglishSC_ttf, (size_t) GrimoireFonts::IMFellEnglishSC_ttfSize);
-        return juce::Font (juce::FontOptions (f).withPointHeight (px));
-    }
+    juce::Font mono (float px) { return juce::Font (juce::FontOptions (lazyFace (Kept::get().mono, CabalFonts::IBMPlexMonoMedium_ttf, CabalFonts::IBMPlexMonoMedium_ttfSize)).withPointHeight (px)).withExtraKerningFactor (-0.03f); }
+    juce::Font fell (float px) { return juce::Font (juce::FontOptions (lazyFace (Kept::get().fell, GrimoireFonts::IMFellEnglishSC_ttf, GrimoireFonts::IMFellEnglishSC_ttfSize)).withPointHeight (px)); }
 
     juce::Font serif (float px)                                                             // the number inside a dial, as in every Rite
     {
-        static const juce::Typeface::Ptr f = juce::Typeface::createSystemTypefaceFor (GrimoireFonts::SpectralMedium_ttf, (size_t) GrimoireFonts::SpectralMedium_ttfSize);
-        return juce::Font (juce::FontOptions (f).withPointHeight (px));
+        return juce::Font (juce::FontOptions (lazyFace (Kept::get().serif, GrimoireFonts::SpectralMedium_ttf, GrimoireFonts::SpectralMedium_ttfSize)).withPointHeight (px));
     }
     juce::Font named (const Str& s, float room, float px) { auto f = fell (px).withExtraKerningFactor (0.13f); while (px > 8.5f && juce::GlyphArrangement::getStringWidth (f, s) > room - 2) { px -= 0.25f; f = fell (px).withExtraKerningFactor (0.02f); } return f; }      // the old-style lettering of a control's name, as large as fits
     //========================================================================== drawing
     void (*textCheck) (const char*, const Str&, float, float) = nullptr;
     bool (*textHook) (G&, const Str&, R, const juce::Font&, Col, Just) = nullptr;
-    // Words are laid out once and kept: the same few hundred are drawn again in every frame.
-    struct Word { Str s; float h, kern, w, tall; const void* face; int just; bool operator== (const Word& o) const { return h == o.h && w == o.w && tall == o.tall && kern == o.kern && face == o.face && just == o.just && s == o.s; } };
-    struct WordHash { size_t operator() (const Word& k) const { size_t x = k.s.hash(); auto mix = [&x] (float v) { x = x * 1000003u + (size_t) (std::int64_t) (v * 64); }; mix (k.h); mix (k.w); mix (k.tall); mix (k.kern); return x * 31 + (size_t) k.just + ((size_t) k.face >> 4); } };
-    static Word word (const Str& s, const juce::Font& f, float w, float h, int j) { return { s, f.getHeight(), f.getExtraKerningFactor(), w, h, f.getTypefacePtr().get(), j }; }
-    float wide (const Str& s, const juce::Font& f) { static std::unordered_map<Word, float, WordHash> known; if (known.size() > 4000) known.clear(); const auto k = word (s, f, 0, 0, 0); if (const auto i = known.find (k); i != known.end()) return i->second; return known[k] = juce::GlyphArrangement::getStringWidth (f, s); }
+    float wide (const Str& s, const juce::Font& f) { auto& known = Kept::get().known; if (known.size() > 4000) known.clear(); const auto k = word (s, f, 0, 0, 0); if (const auto i = known.find (k); i != known.end()) return i->second; return known[k] = juce::GlyphArrangement::getStringWidth (f, s); }
     void snug (const Str& s, const juce::Font& f, float box) { if (textCheck != nullptr && s.isNotEmpty()) if (const float n = wide (s, f); n + 8 > box) textCheck ("TIGHT", s, n, box); }
     void text (G& g, const Str& s, R r, const juce::Font& f, Col c, Just j) { if (s.isEmpty() || (textHook != nullptr && textHook (g, s, r, f, c, j))) return; if (textCheck != nullptr) if (const float n = wide (s, f); n > r.getWidth() + 0.6f) textCheck ("CUT", s, n, r.getWidth()); 
-        if (! g.clipRegionIntersects (r.getSmallestIntegerContainer())) return; static std::unordered_map<Word, juce::GlyphArrangement, WordHash> laid; if (laid.size() > 2500) laid.clear(); const auto k = word (s, f, r.getWidth(), r.getHeight(), j.getFlags()); auto i = laid.find (k);
+        if (! g.clipRegionIntersects (r.getSmallestIntegerContainer())) return; auto& laid = Kept::get().laid; if (laid.size() > 2500) laid.clear(); const auto k = word (s, f, r.getWidth(), r.getHeight(), j.getFlags()); auto i = laid.find (k);
         if (i == laid.end()) { juce::GlyphArrangement a; a.addCurtailedLineOfText (f, s, 0, 0, r.getWidth(), true); a.justifyGlyphs (0, a.getNumGlyphs(), 0, 0, r.getWidth(), r.getHeight(), j); i = laid.emplace (k, std::move (a)).first; } g.setFont (f); g.setColour (c); i->second.draw (g, juce::AffineTransform::translation (r.getX(), r.getY()));
     }
     juce::Path tile (R r, float c) { juce::Path p; p.addRoundedRectangle (r, c); return p; }
@@ -104,7 +108,7 @@ namespace cnc::ui
     static bool rim (G& g, R r, float cr, Col around)
     {
         const float z = pixels (g); const int S = (int) std::ceil (cr) + 4; auto even = [] (float v) { return std::abs (v - std::round (v)) < 1.0e-3f; }; if (! even (z) || z < 0.9f || ! even (r.getX()) || ! even (r.getY()) || ! even (r.getWidth()) || ! even (r.getHeight()) || r.getWidth() < (float) (2 * S) || r.getHeight() < (float) (2 * S)) return false;
-        static std::map<std::tuple<std::uint32_t, int, int, bool>, std::array<juce::Image, 4>> made; if (made.size() > 60) made.clear(); const int Z = juce::roundToInt (z); auto& m = made[{ around.getARGB(), juce::roundToInt (cr * 8), Z, day() }]; const float w = (float) S;
+        auto& made = Kept::get().rims; if (made.size() > 60) made.clear(); const int Z = juce::roundToInt (z); auto& m = made[{ around.getARGB(), juce::roundToInt (cr * 8), Z, day() }]; const float w = (float) S;
         if (m[0].isNull()) for (int i = 0; i < 4; ++i) { m[(size_t) i] = juce::Image (juce::Image::ARGB, S * Z, S * Z, true); G q (m[(size_t) i]); q.addTransform (juce::AffineTransform::translation (i & 1 ? w - 96 : 0.0f, i & 2 ? w - 96 : 0.0f).scaled (z)); face (q, R (0, 0, 96, 96), Face::glass, cr, {}, around, -1); }
         for (int i = 0; i < 4; ++i) { const P2 c (i & 1 ? r.getRight() - w : r.getX(), i & 2 ? r.getBottom() - w : r.getY()); if (g.clipRegionIntersects (R (c.x, c.y, w, w).toNearestInt())) { g.setOpacity (1); g.drawImageTransformed (m[(size_t) i], juce::AffineTransform::scale (1 / z).translated (c.x, c.y)); } }
         const float W = r.getWidth() - 2 * w, H = r.getHeight() - 2 * w; auto bars = [&] (float from, float to) { const float t = to - from; g.fillRect (R (r.getX() + w, r.getY() + from, W, t)); g.fillRect (R (r.getX() + w, r.getBottom() - to, W, t)); g.fillRect (R (r.getX() + from, r.getY() + w, t, H)); g.fillRect (R (r.getRight() - to, r.getY() + w, t, H)); };
@@ -114,7 +118,7 @@ namespace cnc::ui
     static bool stamp (G& g, R r, Face f, float cr, Col body, Col around)
     {
         const float z = pixels (g); const int Z = juce::roundToInt (z); auto even = [] (float v) { return std::abs (v - std::round (v)) < 1.0e-3f; }; if (! even (z) || Z < 1 || ! even (r.getX()) || ! even (r.getY()) || ! even (r.getWidth()) || ! even (r.getHeight()) || r.getWidth() * r.getHeight() > 20000 || r.isEmpty()) return false;
-        struct Key { int w, h, z, f, c; std::uint32_t a, b; bool d; bool operator< (const Key& o) const { return std::tie (w, h, z, f, c, a, b, d) < std::tie (o.w, o.h, o.z, o.f, o.c, o.a, o.b, o.d); } }; static std::map<Key, juce::Image> made; if (made.size() > 160) made.clear();
+        auto& made = Kept::get().stamps; if (made.size() > 160) made.clear();
         const int w = juce::roundToInt (r.getWidth()), hh = juce::roundToInt (r.getHeight()); auto& m = made[{ w, hh, Z, (int) f, juce::roundToInt (cr * 8), body.getARGB(), around.getARGB(), day() }];
         if (m.isNull()) { m = juce::Image (juce::Image::ARGB, (w + 10) * Z, (hh + 11) * Z, true); G q (m); q.addTransform (juce::AffineTransform::translation (4, 4).scaled (z)); face (q, r.withZeroOrigin(), f, cr, body, around, -1); }
         g.setOpacity (1); g.drawImageTransformed (m, juce::AffineTransform::scale (1 / z).translated (r.getX() - 4, r.getY() - 4)); return true;
@@ -214,7 +218,7 @@ namespace cnc::ui
     void halo (G& g, P2 p, float r, Col c, float s)
     {
         s *= c.getFloatAlpha(); if (s < 0.02f) return; const float z = juce::jmax (0.5f, g.getInternalContext().getPhysicalPixelScaleFactor()); const int n = juce::jmax (2, juce::roundToInt (r * z)); const auto rgb = c.getARGB() & 0xffffffu;
-        static std::map<std::pair<std::uint32_t, int>, juce::Image> made; if (made.size() > 400) made.clear(); auto& i = made[{ rgb, n }];      // one image for each colour and size: no gradient is worked out in a frame
+        auto& made = Kept::get().halos; if (made.size() > 400) made.clear(); auto& i = made[{ rgb, n }];      // one image for each colour and size: no gradient is worked out in a frame
         if (i.isNull()) { i = juce::Image (juce::Image::ARGB, 2 * n, 2 * n, true); juce::Graphics q (i); const float m = (float) n; const Col k (rgb | 0xff000000u); juce::ColourGradient f (k.withAlpha (0.55f), m, m, k.withAlpha (0.0f), 2 * m, m, true); f.addColour (0.45, k.withAlpha (0.20f)); q.setGradientFill (f); q.fillEllipse (0, 0, 2 * m, 2 * m); }
         g.setOpacity (juce::jmin (1.0f, s)); g.drawImageTransformed (i, juce::AffineTransform::scale (1 / z).translated ((std::round (p.x * z) - (float) n) / z, (std::round (p.y * z) - (float) n) / z));
     }

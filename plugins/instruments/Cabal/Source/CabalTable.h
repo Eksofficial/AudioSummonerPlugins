@@ -185,7 +185,7 @@ namespace cnc
             c ("g_weight", "OTT", 0, 100, 25, "%"); c ("g_room", "Room", 0, 100, 20, "%"); c ("g_width", "Width", 0, 100, 30, "%");      // OTT (CabalOtt.h); Room and Width (CabalWeight.h)
             c ("g_epic", "Epic", 0, 100, 0, "%"); c ("g_bass", "Bass", 0, 100, 0, "%");      // the big stage (CabalEpic.h): Epic is how much Tail and Clip, Bass how much Sub and Punch
             c ("g_subgrit", "Grit", 0, 100, 30, "%"); c ("g_subtune", "Sub tune", 25, 90, 45, "Hz", 1, 45); c ("g_subdrop", "Drop", 0, 36, 18, "st", 1); c ("g_subdecay", "Length", 0.1f, 8, 1.4f, "s", 2, 1.4f);
-            c ("g_punch", "Punch", 0, 100, 60, "%"); c ("g_tail", "Tail", 0, 100, 60, "%"); c ("g_tailtime", "Scale", 0.5f, 12, 4, "s", 2, 3.5f); c ("g_clip", "Clip", 0, 100, 40, "%");
+            c ("g_punch", "Punch", 0, 100, 0, "%"); c ("g_tail", "Tail", 0, 100, 60, "%"); c ("g_tailtime", "Scale", 0.5f, 12, 4, "s", 2, 3.5f); c ("g_clip", "Clip", 0, 100, 40, "%");
             c ("g_swellwait", "Swell before the hit", 0, 10, 0, "s", 3, 1);      // CabalSwell.h: the boom and the letting go of a key come this much later
             c ("g_swell", "Swell level", -48, 18, 0, "dB", 1);
             c ("g_plantrate", "Plant rate", 0.05f, 12, 1, "x", 2, 1); c ("g_plantsense", "Plant sensitivity", 0, 100, 50, "%"); c ("g_plantsmooth", "Plant smoothness", 0, 100, 50, "%"); c ("g_plantseed", "Plant seed", 1, 999, 7);

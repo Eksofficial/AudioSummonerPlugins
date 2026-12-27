@@ -32,12 +32,14 @@ namespace cnc::ui
             static R card (int q) { return { 20.0f + 312.0f * (float) q, 358, 304, 254 }; }
             static P2 knobAt (int q, int j) { return { card (q).getX() + 56 + 96.0f * (float) j, 572 }; }
             static R picture (int q) { return { card (q).getX() + 10, 412, 284, 84 }; }
-            static P2 bigAt (int k) { return { 128.0f + 205.0f * (float) k, 680 }; }
+            static constexpr int kBigShown = im::kBig + 3;      // the instrument's six, then Epic, Bass, OTT
+            static P2 bigAt (int k) { return { 89.0f + 137.5f * (float) k + (k >= im::kBig ? 4.0f : 0.0f), 680 }; }
+            float& bigValue (int k) { return k < im::kBig ? cfg.big[(size_t) k] : k == im::kBig ? cfg.epic : k == im::kBig + 1 ? cfg.bass : cfg.ott; }
             static R muteKey (int q, int solo) { return { card (q).getX() + 230 + 32.0f * (float) solo, 370, 26, 26 }; }
             static R sourceKey (int q, int which) { const float x = card (q).getX(); return which < 0 ? R (x + 14, 500, 24, 22) : which > 0 ? R (x + 266, 500, 24, 22) : R (x + 42, 500, 220, 22); }
             static R fxKey (int q, int which) { return sourceKey (q, which).translated (0, 25); }
             const R wsKey { 1022, 16, 178, 36 }, gearKey { 1212, 16, 46, 36 }, prevKey { 20, 70, 36, 34 }, nameKey { 62, 70, 250, 34 }, nextKey { 318, 70, 36, 34 }, saveKey { 362, 70, 80, 34 }, diceKey { 448, 70, 110, 34 },
-                    screen { 20, 114, 1240, 232 }, playKey { 20, 768, 150, 40 }, takesKey { 180, 768, 110, 40 }, farTrack { 400, 779, 240, 20 }, dragKey { 1020, 768, 110, 40 }, exportKey { 1140, 768, 120, 40 };
+                    screen { 20, 114, 1240, 232 }, playKey { 20, 768, 150, 40 }, takesKey { 180, 768, 110, 40 }, farTrack { 400, 779, 240, 20 }, dragKey { 1020, 768, 110, 40 }, exportKey { 1140, 768, 120, 40 }, phraseKey { 1022, 114 + 6, 232, 26 };
             static constexpr float kX0 = 60, kWide = 1170;      // where the picture's time runs
 
             const im::Def& def() const { return im::kDef[cfg.instrument]; }
@@ -89,6 +91,9 @@ namespace cnc::ui
                 g.setColour (col (T().panel)); g.fillRoundedRectangle (R (20, 622, 1240, 136), 14); g.setColour (col (T().line)); g.drawRoundedRectangle (R (20, 622, 1240, 136).reduced (0.5f), 14, 1);
                 const std::uint32_t tint[im::kBig] = { T().accent, T().slot[2], T().slot[0], T().accent, T().slot[7], T().slot[1] };
                 for (int k = 0; k < im::kBig; ++k) knob (g, bigAt (k), 36, cfg.big[(size_t) k], def().big[k], col (tint[k]), true);
+                g.setColour (col (T().line)); g.fillRect (R ((bigAt (im::kBig - 1).x + bigAt (im::kBig).x) * 0.5f, 636, 1, 108));
+                { static const char* const n[3] = { "Epic", "Bass", "OTT" }; const std::uint32_t c[3] = { T().accent, T().slot[1], T().slot[2] }; for (int k = im::kBig; k < kBigShown; ++k) knob (g, bigAt (k), 36, bigValue (k), n[k - im::kBig], col (c[k - im::kBig]), true); }
+                if (cfg.instrument == im::iCreature) key (g, phraseKey, "Phrase: " + Str (im::kPhraseName[cfg.phrase]));
                 const auto big = fell (19);
                 key (g, playKey, loops() ? (rig.looping() ? "Stop" : "Play loop") : "Play", true, &big); key (g, takesKey, "8 Takes"); key (g, dragKey, "Drag WAV"); key (g, exportKey, "Export");
                 text (g, "Distance", R (322, 779, 72, 18), fell (15), col (T().muted));
@@ -348,7 +353,7 @@ namespace cnc::ui
             bool dragging() const { return held != nullptr || screenDrag || farDrag; }
             float* knobUnder (P2 at)
             {
-                for (int k = 0; k < im::kBig; ++k) if (at.getDistanceFrom (bigAt (k)) < 46) return &cfg.big[(size_t) k];
+                for (int k = 0; k < kBigShown; ++k) if (at.getDistanceFrom (bigAt (k)) < 46) return &bigValue (k);
                 for (int q = 0; q < im::kParts; ++q)
                 {
                     auto& s = cfg.part[(size_t) q];
@@ -356,7 +361,7 @@ namespace cnc::ui
                 }
                 return nullptr;
             }
-            float restOf (const float* v) const { for (const auto& s : cfg.part) if (v == &s.fxAmount) return 1.0f; return 0.5f; }
+            float restOf (const float* v) const { im::Settings fresh_ (cfg.instrument); fresh_.load (cfg.preset); if (v == &cfg.epic) return fresh_.epic; if (v == &cfg.bass) return fresh_.bass; if (v == &cfg.ott) return fresh_.ott; for (const auto& s : cfg.part) if (v == &s.fxAmount) return 1.0f; return 0.5f; }
             void mouseMove (const juce::MouseEvent& e) override { mouse = e.position; repaint(); }
             void mouseExit (const juce::MouseEvent&) override { mouse = { -1, -1 }; repaint(); }
             void mouseDown (const juce::MouseEvent& e) override
@@ -390,6 +395,11 @@ namespace cnc::ui
                 if (saveKey.contains (at)) save();
                 if (diceKey.contains (at)) dice();
                 if (takesKey.contains (at)) takes();
+                if (cfg.instrument == im::iCreature && phraseKey.contains (at))
+                {
+                    juce::PopupMenu m; for (int i = 0; i < im::kPhrases; ++i) m.addItem (i + 1, im::kPhraseName[i], true, i == cfg.phrase);
+                    open (m, phraseKey, [this] (int r) { cfg.phrase = r - 1; apply(); });
+                }
                 if (exportKey.contains (at)) exportOne();
                 if (dragKey.contains (at)) say ("Drag this key onto a track or a folder.");
                 for (int q = 0; q < im::kParts; ++q)
