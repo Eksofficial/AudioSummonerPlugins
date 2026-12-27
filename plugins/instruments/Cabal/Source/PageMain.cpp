@@ -290,6 +290,7 @@ namespace cnc::ui
                     moved = true; h.status = (grabFlag == 2 ? "Hit at " : "Swing at ") + Str (to, 2) + " s" + (fps() > 0 ? ", frame " + Str (juce::roundToInt (to * (float) fps())) : Str()) + "."; tick(); return;
                 }
                 const int l = grab;
+                if (! stretch && axis == 0 && e.getDistanceFromDragStart() < 7) return;      // a wobble does not choose the way
                 if (! stretch && axis == 0) axis = std::abs (e.getDistanceFromDragStartY()) > std::abs (e.getDistanceFromDragStartX()) ? 2 : 1;      // the first way it goes is the way it stays
                 if (! stretch && axis == 2)
                 {
@@ -1152,14 +1153,15 @@ namespace cnc::ui
                     m.addItem ("New take each time", true, ! H->on (glob (uSameRandom)), [H] { H->change (glob (uSameRandom), H->on (glob (uSameRandom)) ? 0.0f : 1.0f); });
                     m.addItem ("Keyboard", [H] { openKeys (*H); H->p.desk.keys = true; });
                     m.addSectionHeader ("Open");
-                    m.addItem ("Send this sound to Instruments, on the first card", [H]
+                    m.addItem ("Send this sound to Instruments (first card; mutes the others, Epic, Bass and OTT off)", [H]
                     {
                         auto& w = H->p.shop(); if (w.all.files.empty() || ! w.allIsNew()) { H->status = "Still listening to the sound: try again in a moment."; if (! w.all.working) w.renderAll(); return; }
                         auto f = w.format; std::vector<FileItem> one { { Shop::eventName (w.name()), w.all.files[0].clip } }; Str why; const auto got = writeFiles (one, impact::folder ("Takes"), f, nullptr, why); if (got.isEmpty()) { H->status = why; return; }
                         auto& rig = H->p.impact(); auto s = rig.settings(); auto card = s.part[0]; if (! impact::loadFile (card, juce::File (got[0]))) { H->status = "Instruments could not read the file: choose WAV under Export."; return; }
-                        card.fx = -1; card.mute = card.solo = false; card.level = 0.5f; s.part[0] = card; for (int q = 1; q < impact::kParts; ++q) { s.part[(size_t) q].mute = true; s.part[(size_t) q].solo = false; }
+                        rig.keep(); card.fx = -1; card.mute = card.solo = false; card.level = 0.5f; s.part[0] = card; for (int q = 1; q < impact::kParts; ++q) { s.part[(size_t) q].mute = true; s.part[(size_t) q].solo = false; }
                         s.epic = s.bass = s.ott = 0.0f; s.cut = 0.5f; rig.set (s); rig.setName (w.name()); rig.setOn (true);      // as it sounds here: the knobs add from there
                     });
+                    if (H->p.impact().canPutBack()) m.addItem ("Put Instruments back as before that", [H] { H->p.impact().putBack(); H->status = "Instruments is as it was before the sound was sent."; });
                     m.addItem ("The effects in full (Crypt)", [H] { H->goTo (2); });
                     m.addItem ("What the macros and modulators move (Forces)", [H] { H->goTo (3); });
                     m.addItem ("How the layers move each other (Ties)", [H] { H->goTo (1); });

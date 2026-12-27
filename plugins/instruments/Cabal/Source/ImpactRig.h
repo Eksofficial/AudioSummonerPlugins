@@ -117,6 +117,14 @@ namespace cnc::impact
         void setOn (bool b) { isOn = b; if (b) ask(); else ++silence; }
 
         // ---- message thread. Each instrument keeps its own settings and name
+        // what was there before the Workshop sent a sound over, so that it can be put back (until the window's project closes)
+        void keep() { const juce::ScopedLock sl (lock); before = std::make_unique<Settings> (want); beforeName = userName[(size_t) want.instrument]; }
+        bool canPutBack() const { const juce::ScopedLock sl (lock); return before != nullptr; }
+        void putBack()
+        {
+            { const juce::ScopedLock sl (lock); if (before == nullptr) return; if (before->instrument != want.instrument) bank[(size_t) want.instrument] = want; want = *before; userName[(size_t) want.instrument] = beforeName; before.reset(); }
+            ++silence; ++changes; ask();
+        }
         Settings settings() const { const juce::ScopedLock sl (lock); return want; }
         void set (const Settings& s) { { const juce::ScopedLock sl (lock); want = s; } ++changes; ask(); }
         void choose (int instrument)
@@ -240,7 +248,7 @@ namespace cnc::impact
             }
         }
 
-        juce::CriticalSection lock; Settings want; std::array<Settings, kInstruments> bank; std::array<juce::String, kInstruments> userName;
+        juce::CriticalSection lock; Settings want; std::array<Settings, kInstruments> bank; std::array<juce::String, kInstruments> userName; std::unique_ptr<Settings> before; juce::String beforeName;
         mutable juce::SpinLock swap; std::shared_ptr<const Hit> now; std::vector<std::shared_ptr<const Hit>> kept;
         std::atomic<bool> isOn { CNC_IMPACT_AT_START }, held { false }; std::atomic<int> changes { 1 }, made_ { 0 }, published { 0 }, plays { 0 }, silence { 0 };
         std::atomic<double> sr { 48000.0 }; std::atomic<float> at { -1.0f };

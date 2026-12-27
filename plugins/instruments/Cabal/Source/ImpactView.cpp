@@ -139,7 +139,7 @@ namespace cnc::ui
                 g.setColour (col (T().line)); g.fillRoundedRectangle (farTrack.withSizeKeepingCentre (240, 4), 2); g.setColour (col (T().accent)); g.fillRect (R (farTrack.getX(), 787, x - farTrack.getX(), 4));
                 g.setColour (col (T().text)); g.fillEllipse (R (x, 789, 0, 0).expanded (8));
                 text (g, Str (juce::roundToInt (cfg.distance)) + " m", R (654, 779, 60, 20), mono (13), col (T().text));
-                if (fresh()) text (g, "peak " + Str (shown->peakDb, 1) + " dB  .  loudest " + Str (shown->loudDb, 1) + " dB", R (730, 779, 280, 20), mono (12), col (T().muted), Just::centredRight);
+                if (fresh()) { text (g, "peak " + Str (shown->peakDb, 1) + " dB", R (722, 770, 130, 18), mono (11), col (T().muted), Just::centredRight); text (g, "loudest " + Str (shown->loudDb, 1) + " dB", R (722, 788, 130, 18), mono (11), col (T().muted), Just::centredRight); }
             }
 
             // ---------- the picture
@@ -588,7 +588,7 @@ namespace cnc::ui
             {
                 if (! fresh() || ! rig.ready()) { say ("Still making the sound: try again in a moment."); return; }
                 int l = -1; for (int i = kLayers; --i >= 0;) if ((int) std::lround (p.value (layerS (i, sEngine))) >= kEngines) l = i;
-                if (l < 0) { say ("The Workshop's four layers are all in use: empty one there first."); return; }
+                if (l < 0) { say ("All " + Str (kLayers) + " layers of the Workshop are in use: empty one there first."); return; }
                 const auto f = im::folder ("Takes").getChildFile (fileName() + ".wav").getNonexistentSibling();
                 if (! im::writeWav (f, *shown)) { say ("The file could not be written."); return; }
                 p.edit ([l] (State& s) { s.set (layerS (l, sEngine), (float) eWitness); for (int i = 0; i < kOpts; ++i) s.set (layerS (l, sOpt + i), 0); });
