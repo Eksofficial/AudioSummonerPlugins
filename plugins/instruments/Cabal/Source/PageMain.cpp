@@ -86,7 +86,7 @@ namespace cnc::ui
         //====================================================================== the timeline: one lane a layer, the lane's envelope along the time
         struct Screen : Ctl
         {
-            explicit Screen (Host& x) : Ctl (x) { setTitle ("Timing"); setWantsKeyboardFocus (true); tip = "Drag a shape to move its start, its right end for its length. Drag HIT to move the hit and what follows."; }
+            explicit Screen (Host& x) : Ctl (x) { setTitle ("Timing"); setWantsKeyboardFocus (true); tip = "Drag a shape sideways to move its start, up and down for its level, its right end for its length. Drag HIT to move the hit and what follows."; }
             float extra = 0, range = 1, step = 0.1f; std::array<Span, kLayers> span; float hit = 0, swing = -1, settle = 0; juce::Image ground; std::uint64_t key = 0; float headAt = -1;
             int grab = -1, grabFlag = -1; bool stretch = false, moved = false; float start0 = 0, at0 = 0; std::array<float, kLayers> delay0 {}; std::array<bool, kLayers> moving {};
             static constexpr float x0 = 179, kTop = 24;
@@ -103,7 +103,8 @@ namespace cnc::ui
             float yAt (int l, float x) const { const auto& q = span[(size_t) l]; const float a = xOf (q.start), b = xOf (q.end); if (q.y.empty() || x < a || x > b || b <= a) return base(); return base() - levelTall (l) * std::pow (q.y[(size_t) juce::jlimit (0, (int) q.y.size() - 1, (int) ((x - a) / (b - a) * (float) q.y.size()))], 0.55f); }
             float xOf (float t) const { return x0 + (x1() - x0) * t / juce::jmax (0.01f, range); } float tOf (float x) const { return (x - x0) * range / (x1() - x0); }
             int fps() const { return h.p.desk.unit == 1 ? 30 : h.p.desk.unit == 2 ? 60 : 0; }
-            float levelTall (int l) const { return juce::jlimit (0.2f, 1.0f, 1 + h.get (layerP (l, lLevel)) / 30.0f) * tall(); }
+            float levelTall (int l) const { return juce::jlimit (0.15f, 1.0f, 1 + (h.get (layerP (l, lLevel)) - 6) / 36.0f) * tall(); }
+            int axis = 0; float level0 = 0;      // a shape being dragged: 1 along the time, 2 up and down for its level
             void gather()
             {
                 hit = hitSec (h); float end = h.p.desk.lane > 0 ? juce::jmax (0.4f, h.st().gesture.seconds) : 0.4f; swing = -1;
@@ -201,9 +202,16 @@ namespace cnc::ui
                     if (q.silent || q.y.empty()) { if (q.silent) text (g, Str (l + 1) + " starts after the end", R (juce::jlimit (x0, x1() - 140, xOf (q.start)) + 4, yB - 16, 140, 13), plex (10), slotPage (l, 0.8f)); continue; }
                     const Str n = Str (l + 1) + " " + engineWord (h, l); const auto f2 = fell (13.5f); const float w = wide (n, f2) + 10;
                     size_t top = 0; for (size_t i = 1; i < q.y.size(); ++i) if (q.y[i] > q.y[top] + 1.0e-4f) top = i; const float px = xOf (q.start) + (xOf (q.end) - xOf (q.start)) * (float) top / (float) q.y.size(), py = yB - levelTall (l) * std::pow (q.y[top], 0.55f);
-                    R box (juce::jlimit (x0, x1() - w, px + 6), juce::jlimit (36.0f, yB - 20, py - 17), w, 16);
+                    const float rd = l == h.layer ? 5.0f : 3.8f; g.setColour (inkEdge()); g.fillEllipse (R (2 * rd + 2.6f, 2 * rd + 2.6f).withCentre ({ px, py })); g.setColour (juce::Colours::white); g.fillEllipse (R (2 * rd, 2 * rd).withCentre ({ px, py }));
+                    R box (juce::jlimit (x0, x1() - w, px + 7), juce::jlimit (36.0f, yB - 20, py - 18), w, 16);
                     for (int go = 0; go < 14; ++go) { bool over = false; for (const auto& o : tags) if (o.intersects (box)) { box.setY (o.getBottom() + 1); over = true; } if (! over) break; } tags.push_back (box);
                     g.setColour (col (T().panel, 0.86f)); g.fillRoundedRectangle (box, 5); text (g, n, box, f2, slotPage (l, l == h.layer ? 1.0f : 0.75f), Just::centred);
+                }
+                if (! peak.empty())      // how far under full scale the whole sound's loudest point stays
+                {
+                    float top_ = 0; for (float v : peak) top_ = juce::jmax (top_, v); const float room = juce::jmax (0.0f, -juce::Decibels::gainToDecibels (top_, -96.0f));
+                    text (g, "Room left", R (16, 168, 120, 14), plex (10.5f), col (T().muted)); text (g, top_ <= 0 ? Str ("-") : Str (room, 1) + " dB", R (16, 182, 120, 20), mono (14), col (room < 0.2f ? T().accent : T().text));
+                    g.setColour (col (T().line2)); g.fillRoundedRectangle (R (16, 206, 92, 5), 2.5f); g.setColour (col (T().accent)); g.fillRoundedRectangle (R (16, 206, 92 * juce::jlimit (0.0f, 1.0f, 1 - room / 18.0f), 5), 2.5f);
                 }
                 // flags: the hit's line in ember, the others small beside it
                 const float fx[4] = { x0, swing >= 0 ? xOf (swing) : -1, xOf (hit), xOf (settle) }; const char* const fn[4] = { "START", "SWING", "HIT", "SETTLE" };
@@ -267,7 +275,7 @@ namespace cnc::ui
                 key_ = false; grab = grabFlag = -1; moved = false; if (e.mods.isPopupMenu()) { bool end = false; const int l = shapeAt (e.position, end); if (l >= 0) layerMenu (l); return; }
                 gather(); const int f = flagAt (e.position);
                 if (f >= 1) { grabFlag = f; at0 = f == 1 ? swing : f == 2 ? hit : settle; for (int l = 0; l < kLayers; ++l) { const auto& s = span[(size_t) l]; delay0[(size_t) l] = s.start; moving[(size_t) l] = s.on && (f == 2 ? s.start >= hit - 0.002f : f == 1 && s.start >= swing - 0.002f && s.start < hit - 0.002f); } return; }
-                const int l = shapeAt (e.position, stretch); if (l < 0) return; grab = l; start0 = span[(size_t) l].start; at0 = stretch ? span[(size_t) l].end : start0; if (l != h.layer || h.focusFx >= 0) h.look (l, h.tie);
+                const int l = shapeAt (e.position, stretch); if (l < 0) return; grab = l; axis = 0; level0 = h.get (layerP (l, lLevel)); start0 = span[(size_t) l].start; at0 = stretch ? span[(size_t) l].end : start0; if (l != h.layer || h.focusFx >= 0) h.look (l, h.tie);
             }
             void start (int c) { h.p.begin (c); }
             void mouseDrag (const juce::MouseEvent& e) override
@@ -282,6 +290,12 @@ namespace cnc::ui
                     moved = true; h.status = (grabFlag == 2 ? "Hit at " : "Swing at ") + Str (to, 2) + " s" + (fps() > 0 ? ", frame " + Str (juce::roundToInt (to * (float) fps())) : Str()) + "."; tick(); return;
                 }
                 const int l = grab;
+                if (! stretch && axis == 0) axis = std::abs (e.getDistanceFromDragStartY()) > std::abs (e.getDistanceFromDragStartX()) ? 2 : 1;      // the first way it goes is the way it stays
+                if (! stretch && axis == 2)
+                {
+                    const int c = layerP (l, lLevel); if (! moved) start (c); const float to = juce::jlimit (control (c).lo, control (c).hi, level0 - (float) e.getDistanceFromDragStartY() * (e.mods.isShiftDown() ? 0.1f : 1.0f) * 36.0f / tall());
+                    h.p.setValue (c, to); moved = true; h.status = h.nodeName (l) + " at " + Str (to, 1) + " dB."; tick(); return;
+                }
                 if (! stretch)
                 {
                     const float to = juce::jmax (0.0f, snapped (start0 + dt, e)); const int c = layerS (l, sDelay); if (! moved) { start (c); if (! h.on (layerS (l, sFromDelay))) h.change (layerS (l, sFromDelay), 1); }
@@ -295,7 +309,7 @@ namespace cnc::ui
             }
             void mouseUp (const juce::MouseEvent&) override
             {
-                if (moved) { if (grabFlag == 1 || grabFlag == 2) { for (int l = 0; l < kLayers; ++l) if (moving[(size_t) l]) h.p.end (layerS (l, sDelay)); } else if (grab >= 0) { if (stretch) for (int c : { layerP (grab, lD), layerP (grab, lS), layerP (grab, lR) }) h.p.end (c); else h.p.end (layerS (grab, sDelay)); } }
+                if (moved) { if (grabFlag == 1 || grabFlag == 2) { for (int l = 0; l < kLayers; ++l) if (moving[(size_t) l]) h.p.end (layerS (l, sDelay)); } else if (grab >= 0) { if (stretch) for (int c : { layerP (grab, lD), layerP (grab, lS), layerP (grab, lR) }) h.p.end (c); else if (axis == 2) h.p.end (layerP (grab, lLevel)); else h.p.end (layerS (grab, sDelay)); } }
                 if (moved && ! h.st().gesture.on && grabFlag != 3) { float last = 0; for (int l = 0; l < kLayers; ++l) if (used (h, l)) last = juce::jmax (last, spanOf (h, l).start); if (last + 0.05f >= keySeconds (h)) h.edit ([last] (State& s) { s.gesture.seconds = juce::jmin (60.0f, last + 0.5f); s.gesture.exact = false; }); }      // a plain sound is held long enough for every layer to be heard
                 grab = grabFlag = -1; moved = false; key = 0; tick();
             }
@@ -761,7 +775,7 @@ namespace cnc::ui
         };
 
         struct Shape { const char* name; float a, d, s, r, curve; };      // seconds, seconds, %, seconds, %
-        inline const Shape kShape[5] = { { "Impact", 0.001f, 1.2f, 0, 0.6f, 60 }, { "Tail", 0.12f, 4.0f, 0, 2.5f, 30 }, { "Swell", 1.2f, 1.5f, 80, 1.0f, -30 }, { "Pluck", 0.001f, 0.25f, 0, 0.2f, 70 }, { "Gate", 0.002f, 0.5f, 100, 0.03f, 0 } };
+        inline const Shape kShape[6] = { { "Impact", 0.001f, 1.2f, 0, 0.6f, 60 }, { "Tail", 0.12f, 4.0f, 0, 2.5f, 30 }, { "Swell", 1.2f, 1.5f, 80, 1.0f, -30 }, { "Pluck", 0.001f, 0.25f, 0, 0.2f, 70 }, { "Reverse", 1.6f, 0.005f, 0.0f, 0.05f, -75.0f }, { "Gate", 0.002f, 0.5f, 100, 0.03f, 0 } };
         struct Main : Page
         {
             Screen* screen = nullptr; std::array<LayerTile*, kLayers> tile {}; std::vector<std::unique_ptr<Ctl>> dyn, focus, pop; std::vector<std::unique_ptr<Ctl>>* into = &dyn; int builtH = 0, shownLayer = -1, shownEngine = -1, shownFx = -2, shownWay = -1, shownDrawer = -1;
@@ -786,9 +800,16 @@ namespace cnc::ui
                 else { text (g, "Shape", R (534, 428 + e, 100, 16), plex (11.5f), muted); text (g, "This layer goes to", R (534, 506 + e, 200, 16), plex (11.5f), muted); }
                 const int f = shownEffect(); g.setColour (tinted (kFxTint[f])); g.fillEllipse (R (8, 8).withCentre ({ 909, 516 + e })); text (g, kEffect[f], R (918, 505 + e, 100, 22), fell (17), ink);
                 static const char* const laneName[3] = { "Main", "Send A", "Send B" };
-                float y = 398 + e; for (int lane = 0; lane < 3; ++lane) { text (g, laneName[lane], R (903, y, 52, 22), plex (11.5f), col (T().text2)); y += 25.0f * (float) laneRows (lane); }
+                float y = 398 + e; for (int lane = 0; lane < 3; ++lane)
+                {
+                    text (g, laneName[lane], R (903, y - 2, 52, 18), plex (11.5f), col (T().text2)); int at = 0;
+                    for (int q = 0; q < kLayers; ++q) if (feeds (q, lane)) { g.setColour (slotPage (q)); g.fillEllipse (R (5.5f, 5.5f).withCentre ({ 906.0f + 6.4f * (float) at++, y + 19 })); }
+                    y += 25.0f * (float) laneRows (lane);
+                }
                 text (g, "Modulators", R (23, 713 + e, 110, 22), fell (17), ink); text (g, "drag one onto a dial", R (116, 716 + e, 200, 18), plex (10.5f), muted); text (g, "Macros", R (657, 713 + e, 100, 22), fell (17), ink);
             }
+            // does this layer's sound reach the lane: Main by its own routes, a send by its amount (or the old send of every layer)
+            bool feeds (int l, int lane) const { if (h.engineOf (l) >= kEngines) return false; if (lane == 0) return toEffects (l); return h.get (layerSend (l, lane - 1)) > -59.9f || h.get (lane == 1 ? pSendA : pSendB) > -59.9f; }
             // the effects of a lane, in the order they are run
             std::vector<int> inLane (int lane) const { static const int order[10] = { xDrive, xTransient, xComp, xDelay, xAfter, xChorus, xEq, xTape, xGrain, xReverb }; std::vector<int> o; for (int f : order) if (h.geti (fxS (f, vLane)) == lane) o.push_back (f); return o; }
             int laneRows (int lane) const { return juce::jmax (1, ((int) inLane (lane).size() + 4) / 5); }
@@ -796,15 +817,15 @@ namespace cnc::ui
             int shapeNow (int l) const
             {
                 const auto is = [this, l] (int k, float a, float d, float su, float r) { juce::ignoreUnused (k); return std::abs (h.get (layerP (l, lA)) - a) < 0.02f && std::abs (h.get (layerP (l, lD)) - d) < 0.05f && std::abs (h.get (layerP (l, lS)) - su) < 2.0f && std::abs (h.get (layerP (l, lR)) - r) < 0.05f; };
-                for (int i = 0; i < 5; ++i) if (is (i, kShape[i].a, kShape[i].d, kShape[i].s, kShape[i].r)) return i;
+                for (int i = 0; i < 6; ++i) if (is (i, kShape[i].a, kShape[i].d, kShape[i].s, kShape[i].r)) return i;
                 return -1;
             }
             void shapeKeys (int l, float x, float y)
             {
                 Host* H = &h;
-                for (int i = 0; i < 5; ++i)
+                for (int i = 0; i < 6; ++i)
                 {
-                    auto& b = toggle (R (x + 69.0f * (float) i, y, 65, 52), "", [this, H, l, i]
+                    auto& b = toggle (R (x + 57.5f * (float) i, y, 54.5f, 52), "", [this, H, l, i]
                     {
                         const auto& s = kShape[i]; H->change (layerS (l, sAmpSync), 0); H->change (layerS (l, sHold), 0); H->change (layerP (l, lA), s.a); H->change (layerP (l, lD), s.d); H->change (layerP (l, lS), s.s); H->change (layerP (l, lR), s.r); H->change (layerS (l, sCurve), s.curve);
                         H->p.nameStep ("Shape"); H->audition(); H->remake();
@@ -812,13 +833,14 @@ namespace cnc::ui
                     b.setTitle (kShape[i].name);
                     b.icon = [i] (G& g, R r, Col k)
                     {
-                        const R q = r.reduced (12, 8).withTrimmedBottom (13); juce::Path p; const float x = q.getX(), y = q.getBottom(), w = q.getWidth(), t = q.getHeight(); p.startNewSubPath (x, y);
+                        const R q = r.reduced (9, 8).withTrimmedBottom (13); juce::Path p; const float x = q.getX(), y = q.getBottom(), w = q.getWidth(), t = q.getHeight(); p.startNewSubPath (x, y);
                         switch (i)
                         {
                             case 0: p.lineTo (x + 2, y - t); p.quadraticTo (x + w * 0.25f, y - t * 0.15f, x + w, y); break;
                             case 1: p.lineTo (x + w * 0.12f, y - t * 0.7f); p.quadraticTo (x + w * 0.5f, y - t * 0.2f, x + w, y); break;
                             case 2: p.cubicTo (x + w * 0.4f, y, x + w * 0.45f, y - t, x + w * 0.65f, y - t); p.quadraticTo (x + w * 0.85f, y - t, x + w, y); break;
                             case 3: p.lineTo (x + 2, y - t); p.lineTo (x + w * 0.3f, y - t * 0.1f); p.lineTo (x + w, y); break;
+                            case 4: p.cubicTo (x + w * 0.6f, y, x + w * 0.9f, y - t * 0.35f, x + w * 0.96f, y - t); p.lineTo (x + w, y); break;
                             default: p.lineTo (x + 2, y - t); p.lineTo (x + w * 0.78f, y - t); p.lineTo (x + w * 0.8f, y); break;
                         }
                         g.setColour (k); g.strokePath (p, juce::PathStrokeType (1.6f));
@@ -1109,39 +1131,38 @@ namespace cnc::ui
                 for (int i = 0; i < 2; ++i) { auto& u = button (R (80.0f + 27.0f * (float) i, 74, 25, 22), i == 0 ? "Undo" : "Redo", [H, i] { if (auto* w = dynamic_cast<Window*> (H->root)) w->step (i == 0); }, i == 0 ? "Undo the last change." : "Redo what was undone."); u.enabled = [H, i] { return i == 0 ? H->p.canUndo() : H->p.canRedo(); }; u.icon = [i] (G& g, R r, Col k) { const float d = i == 0 ? 1.0f : -1.0f, x = r.getCentreX(), y = r.getCentreY(); juce::Path p; p.addCentredArc (x, y + 1, 5, 4.5f, 0, -1.6f, 1.8f, true); g.setColour (k); g.strokePath (p, juce::PathStrokeType (1.4f)); juce::Path t; t.addTriangle (x - d * 8, y + 1, x - d * 2, y + 1, x - d * 5, y + 5); if (i != 0) { t.clear(); t.addTriangle (x - 8, y + 1, x - 2, y + 1, x - 5, y + 5); } g.fillPath (t); }; }
                 auto& ab = toggle (R (135, 74, 36, 22), "A / B", [H] { H->p.switchSide(); H->status = H->p.side() == 0 ? "This is A." : "This is B."; }, [H] { return H->p.side() == 1; }, "Two versions of the whole sound: click to change to the other. B starts as a copy of A."); ab.icon = [H] (G& g, R r, Col k) { ui::text (g, H->p.side() == 0 ? "A" : "B", r, plex (11.5f, 2), k, Just::centred); };
                 toggle (R (190, 74, 44, 22), "Loop", [H] { H->p.desk.loop = ! H->p.desk.loop; if (H->p.desk.loop) H->p.desk.autoFire = false; H->status = H->p.desk.loop ? "Looping: the sound starts again when it ends." : "Loop is off."; }, [H] { return H->p.desk.loop; }, "Plays the sound again and again.");
-                toggle (R (238, 74, 68, 22), "Auto 3 / s", [H] { H->p.desk.autoFire = ! H->p.desk.autoFire; if (H->p.desk.autoFire) H->p.desk.loop = false; else H->p.playGesture (false); }, [H] { return H->p.desk.autoFire; }, "Plays the sound three times a second, as a game would fire it.");
-                button (R (310, 74, 86, 22), "On play...", [H]
+                // the everyday ones in sight; the rest under More, which is lit while anything in it changes what is heard
+                button (R (244, 74, 60, 22), "Dice...", [H] { openComposer (*H); }, "Roll parts of this sound as far as you like, or compose a new one.");
+                button (R (308, 74, 64, 22), "Swell...", [H] { openSwell (*H); }, "A swell made from this sound's own hit, rising into it.");
+                button (R (1002, 74, 60, 22), "Rites", [H] { H->goTo (4); }, "The gesture, chords, arp, steps, stutter and flight.");
+                toggle (R (1066, 74, 56, 22), "Takes", [H] { H->p.desk.drawer = H->p.desk.drawer == 7 ? 0 : 7; H->remake(); }, [H] { return H->p.desk.drawer == 7; }, "Eight performances of the whole event.");
+                toggle (R (1126, 74, 58, 22), "Export", [H] { H->p.desk.drawer = H->p.desk.drawer == 8 ? 0 : 8; H->remake(); }, [H] { return H->p.desk.drawer == 8; }, "Names, formats and folder for the files.");
+                toggle (R (1188, 74, 58, 22), "More...", [this, H]
                 {
                     juce::PopupMenu m;
-                    m.addItem ("Hear changes: play a new preset, engine or roll at once", true, prefs::hearChanges(), [H] { prefs::setHearChanges (! prefs::hearChanges()); H->status = prefs::hearChanges() ? "A new preset, engine or roll is played at once." : "Changes are no longer played: press Play."; });
-                    m.addItem ("New take each time: every play draws its random values anew", true, ! H->on (glob (uSameRandom)), [H] { H->change (glob (uSameRandom), H->on (glob (uSameRandom)) ? 0.0f : 1.0f); });
-                    m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (H->root).withMousePosition());
-                }, "What happens when the sound plays.");
-                auto& ig = put<Note> (R (416, 76, 62, 18), "In Game", 13.0f, col (T().muted), Just::centredRight, 0); ig.f = fell (13.5f);
-                toggle (R (486, 74, 92, 22), "Behind a wall", [H] { H->p.behindWall = ! H->p.behindWall.load(); }, [H] { return H->p.behindWall.load(); }, "Listen as through a wall. Only what you hear: renders and exports are not changed.");
-                toggle (R (582, 74, 46, 22), "Mono", [H] { H->p.inMono = ! H->p.inMono.load(); }, [H] { return H->p.inMono.load(); }, "Listen in mono. Only what you hear: renders and exports are not changed.");
-                toggle (R (632, 74, 92, 22), "Small speaker", [H] { H->p.smallSpeaker = ! H->p.smallSpeaker.load(); }, [H] { return H->p.smallSpeaker.load(); }, "Listen as from a phone. Only what you hear: renders and exports are not changed.");
-                toggle (R (898, 74, 42, 22), "Keys", [H] { if (auto* w = dynamic_cast<Window*> (H->root)) { if (w->picker != nullptr && H->p.desk.keys) { w->picker.reset(); H->p.desk.keys = false; return; } openKeys (*H); H->p.desk.keys = true; } }, [H] { auto* w = dynamic_cast<Window*> (H->root); return w != nullptr && w->picker != nullptr && H->p.desk.keys; }, "A keyboard to play the sound.");
-                toggle (R (944, 74, 54, 22), "View...", [H]
-                {
-                    juce::PopupMenu m;
+                    m.addSectionHeader ("Listen (renders and exports are not changed)");
+                    m.addItem ("Behind a wall", true, H->p.behindWall.load(), [H] { H->p.behindWall = ! H->p.behindWall.load(); });
+                    m.addItem ("In mono", true, H->p.inMono.load(), [H] { H->p.inMono = ! H->p.inMono.load(); });
+                    m.addItem ("On a small speaker", true, H->p.smallSpeaker.load(), [H] { H->p.smallSpeaker = ! H->p.smallSpeaker.load(); });
+                    m.addSectionHeader ("Play");
+                    m.addItem ("Three times a second, as a game would", true, H->p.desk.autoFire, [H] { H->p.desk.autoFire = ! H->p.desk.autoFire; if (H->p.desk.autoFire) H->p.desk.loop = false; else H->p.playGesture (false); });
+                    m.addItem ("Hear changes: play a new preset, engine or roll at once", true, prefs::hearChanges(), [H] { prefs::setHearChanges (! prefs::hearChanges()); });
+                    m.addItem ("New take each time", true, ! H->on (glob (uSameRandom)), [H] { H->change (glob (uSameRandom), H->on (glob (uSameRandom)) ? 0.0f : 1.0f); });
+                    m.addItem ("Keyboard", [H] { openKeys (*H); H->p.desk.keys = true; });
+                    m.addSectionHeader ("Open");
+                    m.addItem ("The effects in full (Crypt)", [H] { H->goTo (2); });
+                    m.addItem ("What the macros and modulators move (Forces)", [H] { H->goTo (3); });
+                    m.addItem ("How the layers move each other (Ties)", [H] { H->goTo (1); });
+                    m.addSectionHeader ("Window");
                     m.addItem ("Lanes: draw pitch, level and four moving lines", true, H->p.desk.lane > 0, [H] { H->p.desk.lane = H->p.desk.lane > 0 ? 0 : 1; H->remake(); });
                     m.addItem ("Taller window: more room for the timeline", true, H->p.desk.tall, [H] { if (auto* w = dynamic_cast<Window*> (H->root)) { juce::Component::SafePointer<juce::Component> root (w); juce::MessageManager::callAsync ([root, tall = ! H->p.desk.tall] { if (auto* q = dynamic_cast<Window*> (root.getComponent())) q->setTall (tall); }); } });
                     m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (H->root).withMousePosition());
-                }, [H] { return H->p.desk.lane > 0; }, "Lanes and window height.");
-                button (R (1002, 74, 64, 22), "Swell...", [H] { openSwell (*H); }, "A swell made from this sound's own hit, rising into it.");
-                button (R (1070, 74, 56, 22), "Dice...", [H] { openComposer (*H); }, "Roll parts of this sound as far as you like, or compose a new one.");
-                toggle (R (1130, 74, 56, 22), "Takes", [H] { H->p.desk.drawer = H->p.desk.drawer == 7 ? 0 : 7; H->remake(); }, [H] { return H->p.desk.drawer == 7; }, "Eight performances of the whole event.");
-                toggle (R (1190, 74, 56, 22), "Export", [H] { H->p.desk.drawer = H->p.desk.drawer == 8 ? 0 : 8; H->remake(); }, [H] { return H->p.desk.drawer == 8; }, "Names, formats and folder for the files.");
+                }, [H] { return H->p.behindWall.load() || H->p.inMono.load() || H->p.smallSpeaker.load() || H->p.desk.autoFire || H->p.desk.lane > 0; }, "Listening modes, playing, the other rooms and the window.");
                 auto& dw = put<DragButton> (R (28, 236 + 0, 80, 20), "Drag WAV", [H]
                 {
                     auto& w = H->p.shop(); if (w.all.files.empty() || ! w.allIsNew()) { H->status = "Still listening to the sound: try again in a moment."; if (! w.all.working) w.renderAll(); return juce::StringArray(); }
                     const auto f = w.format; std::vector<FileItem> one { { Shop::eventName (w.name()), w.all.files[0].clip } }; Str why; const auto got = writeFiles (one, f.place(), f, nullptr, why); if (got.isEmpty()) H->status = why; return got;
                 }); dw.tip = "Drag the whole sound out as one file."; dw.px = 11.5f;
-                {   // the other rooms, over the page
-                    const struct { float x, w; const char* n; int page; const char* tip; } room[4] = { { 728, 36, "Ties", 1, "How the layers move each other." }, { 767, 42, "Crypt", 2, "The effects in full." }, { 812, 46, "Forces", 3, "The modulators, macros and what they move." }, { 861, 34, "Rites", 4, "The gesture, the keys and the players." } };
-                    for (const auto& q : room) button (R (q.x, 74, q.w, 22), q.n, [H, to = q.page] { H->goTo (to); }, q.tip);
-                }
                 auto& fps = put<Menu> (R (28, 132, 76, 20), juce::StringArray { "sec", "30 fps", "60 fps" }, [H] { return H->p.desk.unit; }, [H] (int v) { H->p.desk.unit = v; }); fps.arrows = false; fps.colour = col (T().text); fps.tip = "The ruler in seconds or in frames.";
                 for (int l = 0; l < kLayers; ++l) tile[(size_t) l] = &put<LayerTile> (R (21.5f + 154.7f * (float) l, 316 + e, 150, 62), l);
 
@@ -1179,8 +1200,9 @@ namespace cnc::ui
                 if (! held && (h.layer != shownLayer || h.engineOf (h.layer) != shownEngine || h.focusFx != shownFx || way() != shownWay)) { buildFocus(); buildPop(); repaint(); } else if (! held && h.p.desk.drawer != shownDrawer) buildPop();
                 for (auto& c : dyn) c->tick(); for (auto& c : focus) c->tick(); for (auto& c : pop) c->tick();
                 const auto now = stir (stir (0, h.st().vary.reach), (float) roleOf (h, h.layer).hashCode()); if (now != drawn) { drawn = now; repaint (320, 390 + (int) extra(), 480, 40); repaint (0, 705 + (int) extra(), 460, 34); }
+                int dots = 0; for (int l = 0; l < kLayers; ++l) for (int k = 0; k < 3; ++k) dots = dots * 2 + (feeds (l, k) ? 1 : 0); if (dots != shownDots) { shownDots = dots; repaint (893, 390 + (int) extra(), 66, 140); }
             }
-            std::uint64_t drawn = 0;
+            std::uint64_t drawn = 0; int shownDots = -1;
         };
     }
 
