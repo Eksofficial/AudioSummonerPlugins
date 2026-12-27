@@ -2,6 +2,7 @@
 // Cabal: the window. 1280 x 820 at 100 %, 75 to 200 %.
 #include "CabalToys.h"
 #include "CabalLook.h"
+#include "Brand.h"
 namespace cnc::ui
 {
     constexpr int kPages = 7, kMain = 6;                                                     // CUE is the first tab and the last index: the others keep their numbers
@@ -72,6 +73,7 @@ namespace cnc::ui
     struct Window : juce::Component, juce::FileDragAndDropTarget, private juce::Timer
     {
         explicit Window (CabalProcessor&);
+        brand::Hook brandHook { *this };      // the seal and the name open the website
         ~Window() override;
         void paint (G&) override; void paintOverChildren (G&) override;
         void go (int page); void tick(); void step (bool back);

@@ -78,13 +78,19 @@ namespace cnc::ui
     }
     juce::Font plex (float px, int w)
     {
+        if (engraved && &T() == &kDark) return fell (juce::jmax (11.0f, px) * (px > 11 ? 1.02f : 1.06f));
         using namespace CabalFonts;
         const int i = juce::jlimit (0, 2, w); const char* const data[3] = { IBMPlexSansCondensedRegular_ttf, IBMPlexSansCondensedMedium_ttf, IBMPlexSansCondensedSemiBold_ttf }; const int size[3] = { IBMPlexSansCondensedRegular_ttfSize, IBMPlexSansCondensedMedium_ttfSize, IBMPlexSansCondensedSemiBold_ttfSize };
         return juce::Font (juce::FontOptions (lazyFace (Kept::get().sans[i], data[i], size[i])).withPointHeight (juce::jmax (11.0f, px)));      // nothing smaller than 11
     }
-    juce::Font mono (float px) { return juce::Font (juce::FontOptions (lazyFace (Kept::get().mono, CabalFonts::IBMPlexMonoMedium_ttf, CabalFonts::IBMPlexMonoMedium_ttfSize)).withPointHeight (px)).withExtraKerningFactor (-0.03f); }
+    juce::Font mono (float px) { if (engraved && &T() == &kDark) return fell (px * 1.08f); return juce::Font (juce::FontOptions (lazyFace (Kept::get().mono, CabalFonts::IBMPlexMonoMedium_ttf, CabalFonts::IBMPlexMonoMedium_ttfSize)).withPointHeight (px)).withExtraKerningFactor (-0.03f); }
     juce::Font fell (float px) { return juce::Font (juce::FontOptions (lazyFace (Kept::get().fell, GrimoireFonts::IMFellEnglishSC_ttf, GrimoireFonts::IMFellEnglishSC_ttfSize)).withPointHeight (px)); }
 
+    juce::Font fellItalic (float px)
+    {
+        static juce::Typeface::Ptr f; if (f == nullptr) f = juce::Typeface::createSystemTypefaceFor (GrimoireFonts::IMFellEnglishItalic_ttf, (size_t) GrimoireFonts::IMFellEnglishItalic_ttfSize);
+        return juce::Font (juce::FontOptions (f).withPointHeight (px));
+    }
     juce::Font serif (float px)                                                             // the number inside a dial, as in every Rite
     {
         return juce::Font (juce::FontOptions (lazyFace (Kept::get().serif, GrimoireFonts::SpectralMedium_ttf, GrimoireFonts::SpectralMedium_ttfSize)).withPointHeight (px));
@@ -115,6 +121,58 @@ namespace cnc::ui
         g.setColour (juce::Colours::black.withAlpha (0.35f)); bars (0.6f, 2.2f); g.setColour (col (day() ? T().line2 : T().panelLine)); bars (0, 0.75f); return true;
     }
     // A small panel, tray or button: one picture for each size and colour. The soft edge of a large panel: four corners and four bars.
+    void gilt (G& g, R r, float cr, float inset, float arm, float alpha)
+    {
+        const float ri = juce::jmax (3.0f, cr - inset); const Col k = col (T().gold, alpha);
+        for (int c = 0; c < 4; ++c)
+        {
+            const float sx = c & 1 ? -1.0f : 1.0f, sy = c & 2 ? -1.0f : 1.0f, ax = (c & 1 ? r.getRight() : r.getX()) + sx * inset, ay = (c & 2 ? r.getBottom() : r.getY()) + sy * inset;
+            juce::Path p; p.startNewSubPath (ax, ay + sy * (ri + arm)); p.lineTo (ax, ay + sy * ri); p.quadraticTo (ax, ay, ax + sx * ri, ay); p.lineTo (ax + sx * (ri + arm), ay);
+            g.setColour (k); g.strokePath (p, juce::PathStrokeType (1.5f)); const float m = ri * 0.29f + 2.6f; diamond (g, { ax + sx * m, ay + sy * m }, 2.8f, k, k);
+        }
+    }
+    void diamondRule (G& g, float x0, float x1, float y, float alpha)
+    {
+        const float mid = (x0 + x1) * 0.5f; const Col k = col (T().gold, alpha); g.setColour (k); g.fillRect (R (x0, y - 0.5f, mid - 8 - x0, 1)); g.fillRect (R (mid + 8, y - 0.5f, x1 - mid - 8, 1)); diamond (g, { mid, y }, 3.6f, k, k);
+    }
+    void star4 (G& g, P2 c, float r, Col col_)
+    {
+        const float k = r * 0.24f; juce::Path p; p.startNewSubPath (c.x, c.y - r); for (auto v : { P2 (k, -k), P2 (r, 0), P2 (k, k), P2 (0, r), P2 (-k, k), P2 (-r, 0), P2 (-k, -k) }) p.lineTo (c.x + v.x, c.y + v.y); p.closeSubPath(); g.setColour (col_); g.fillPath (p);
+    }
+    void seal (G& g, P2 c, float rad)
+    {
+        const bool dk = &T() == &kDark; const Col grey = col (dk ? 0x6d625c : 0x3a2f2a), orange = col (0xdd6030); const float k = rad / 427.0f, tau = 6.2831853f;
+        auto at = [&] (float rr, float a) { return P2 (c.x + std::cos (a) * rr * k, c.y + std::sin (a) * rr * k); };
+        g.setColour (col (dk ? 0x130f10 : 0xfbf6ec)); g.fillEllipse (R (2 * rad + 3, 2 * rad + 3).withCentre (c));
+        g.setColour (grey); g.drawEllipse (R (2 * rad, 2 * rad).withCentre (c), 1.5f); g.drawEllipse (R (684 * k, 684 * k).withCentre (c), 1.1f);
+        for (int i = 0; i < 18; ++i) { const float a = 0.2f + 0.349f * (float) i + 0.05f * std::sin (7.3f * (float) i); g.drawLine ({ at (342, a), at (427, a) }, 1.0f); }
+        juce::Path star; for (int i = 0; i <= 5; ++i) { const auto v = at (235, -tau / 4 + (float) ((i * 2) % 5) * tau / 5); if (i == 0) star.startNewSubPath (v); else star.lineTo (v); }
+        g.setColour (orange.withAlpha (0.9f)); g.strokePath (star, juce::PathStrokeType (juce::jmax (1.2f, rad * 0.05f)));
+        juce::Path wave; for (int i = 0; i <= 120; ++i) { const float a = (float) i / 120 * tau; const auto v = at (282 + 9 * std::sin (3 * a + 1.1f) + 6 * std::sin (7 * a), a); if (i == 0) wave.startNewSubPath (v); else wave.lineTo (v); }
+        g.setColour (orange); g.strokePath (wave, juce::PathStrokeType (juce::jmax (1.0f, rad * 0.045f)));
+        const float er = juce::jmax (1.0f, rad * 0.05f);
+        for (int i = 0; i < 7; ++i) { const float a = -tau / 4 + (float) i * tau / 7 + 0.45f; const auto p = at (284, a); for (float s : { -1.0f, 1.0f }) g.fillEllipse (R (2 * er, 2 * er).withCentre ({ p.x - s * std::sin (a) * rad * 0.062f, p.y + s * std::cos (a) * rad * 0.062f })); }
+    }
+    // faint engraved signs in the dark panels, the same every time for a panel
+    static void runes (G& g, R r)
+    {
+        juce::Random rnd ((juce::int64) (r.getWidth() * 131 + r.getHeight() * 17)); const int n = juce::jmax (3, (int) (r.getWidth() * r.getHeight() / 17000));
+        for (int i = 0; i < n; ++i)
+        {
+            const float cx = r.getX() + 24 + rnd.nextFloat() * (r.getWidth() - 48), cy = r.getY() + 24 + rnd.nextFloat() * (r.getHeight() - 48), s = 11 + rnd.nextFloat() * 7, u = s * 0.3f, turn = rnd.nextFloat() * 6.2831853f;
+            juce::Path p; p.startNewSubPath (0, -s); p.lineTo (0, s);
+            for (float yy : { -s * 0.55f, s * 0.45f })
+                switch (rnd.nextInt (4))
+                {
+                    case 0: p.addEllipse (-u, yy - u, 2 * u, 2 * u); break;
+                    case 1: p.addTriangle (-u, yy - u, u, yy - u, 0, yy + u); break;
+                    case 2: p.startNewSubPath (-u * 1.4f, yy); p.lineTo (u * 1.4f, yy); break;
+                    default: p.startNewSubPath (-u, yy - u); p.lineTo (0, yy + u * 0.4f); p.lineTo (u, yy - u); break;
+                }
+            const auto t = juce::AffineTransform::rotation (turn).translated (cx, cy);
+            g.setColour (juce::Colours::black.withAlpha (0.3f)); g.strokePath (p, juce::PathStrokeType (1.5f), t); g.setColour (juce::Colours::white.withAlpha (0.035f)); g.strokePath (p, juce::PathStrokeType (1.2f), t.translated (0.8f, 0.9f));
+        }
+    }
     static bool stamp (G& g, R r, Face f, float cr, Col body, Col around)
     {
         const float z = pixels (g); const int Z = juce::roundToInt (z); auto even = [] (float v) { return std::abs (v - std::round (v)) < 1.0e-3f; }; if (! even (z) || Z < 1 || ! even (r.getX()) || ! even (r.getY()) || ! even (r.getWidth()) || ! even (r.getHeight()) || r.getWidth() * r.getHeight() > 20000 || r.isEmpty()) return false;
@@ -138,18 +196,29 @@ namespace cnc::ui
         const bool stands = f == Face::plate || f == Face::key; const float lift = stands ? (f == Face::plate ? 3.5f : 2.5f) : 0.0f; const R q = r.withTrimmedBottom (lift);
         cr = juce::jmin (q.getHeight() * 0.5f, f == Face::plate ? 12.0f : 8.0f);
         const Col fill = f == Face::tray || f == Face::down ? (d ? body.darker (0.12f) : body.darker (0.04f)) : body;
+        const bool big = f == Face::plate && r.getWidth() > 220 && r.getHeight() > 90;
+        if (! d)      // the dark is engraved, not a toy: charcoal panels with a soft shadow, keys ringed in ember
+        {
+            if (f == Face::plate) for (int i = 3; i > 0; --i) { g.setColour (black (0.13f)); g.fillRoundedRectangle (q.expanded ((float) i).translated (0, 1.5f), cr + (float) i); }
+            if (f == Face::plate && body == col (T().panel)) g.setGradientFill (juce::ColourGradient (col (0x2a2627), 0, q.getY(), col (0x201c1d), 0, q.getBottom(), false)); else g.setColour (fill);
+            g.fillRoundedRectangle (q, cr);
+            g.setColour (f == Face::key ? col (T().accent, 0.85f) : col (0x4a3f3e)); g.drawRoundedRectangle (q.reduced (0.7f), cr, 1.3f);
+            if (big) { runes (g, q); gilt (g, q, cr, 5, 11, 0.75f); }
+            return;
+        }
         if (stands) { g.setColour (inkEdge()); g.fillRoundedRectangle (r.withTrimmedTop (lift), cr); }
         g.setColour (fill); g.fillRoundedRectangle (q, cr); g.setColour (inkEdge (stands ? 1.0f : 0.75f)); g.drawRoundedRectangle (q.reduced (0.8f), cr, stands ? 1.8f : 1.4f);
-        if (! d && stands) { g.setColour (col (T().line2, 0.35f)); g.fillRect (R (q.getX() + cr, q.getY() + 1.7f, q.getWidth() - 2 * cr, 0.8f)); }      // on the dark, a lit upper edge parts the card from its ink
+        if (big) gilt (g, q, cr, 5, 11);
     }
     Col inkEdge (float alpha) { return col (day() ? 0x2b2018u : 0x060405u, alpha); }
     static float pill (R r) { return juce::jmin (r.getHeight() * 0.5f, kBtn); }
-    Col keyFill (bool hot, bool down) { return col (day() ? (down ? 0xeadfc2u : hot ? 0xffffffu : 0xfdf9efu) : (down ? 0x201719u : hot ? 0x3d2f33u : 0x2f2427u)); }
+    Col keyFill (bool hot, bool down) { return col (day() ? (down ? 0xeadfc2u : hot ? 0xffffffu : 0xfdf9efu) : (down ? 0x171314u : hot ? 0x2e2627u : 0x1f1b1cu)); }
     Col quietInk() { return day() ? col (T().muted) : col (T().muted).interpolatedWith (col (T().text), 0.25f); }      // a segment or tab that is not chosen
     // the one toy key: its shadow, its face (which goes down onto the shadow when pressed) and its ink edge. Gives the face, for what is written on it
     static R toy (G& g, R r, Col fill, bool down, float alpha = 1)
     {
         const float lift = r.getHeight() < 19 ? 1.6f : 2.6f, sink = down ? lift - 0.8f : 0.0f, cr = juce::jmin (r.getHeight() * 0.5f, 8.0f); const R q = r.withTrimmedBottom (lift).translated (0, sink);
+        if (! day()) { g.setColour (fill); g.fillRoundedRectangle (q, cr); g.setColour (col (T().accent, 0.85f * alpha)); g.drawRoundedRectangle (q.reduced (0.7f), cr, 1.3f); return q; }
         g.setColour (inkEdge (alpha)); g.fillRoundedRectangle (r.withTrimmedTop (lift), cr); g.setColour (fill); g.fillRoundedRectangle (q, cr); g.setColour (inkEdge (alpha)); g.drawRoundedRectangle (q.reduced (0.7f), cr, 1.5f); return q;
     }
     void flatKey (G& g, R r, bool hot, bool down, float alpha) { toy (g, r, keyFill (hot, down).withMultipliedAlpha (alpha), down, alpha); }
@@ -491,7 +560,18 @@ namespace cnc::ui
         const Theme& t = T(); const bool dark = &t == &kDark; const float al = ok ? 1.0f : dimmed(), q = in ? rad + 3 : rad - 1, wd = juce::jlimit (2.6f, 5.5f, rad * 0.17f);
         const Col k = (busy ? col (t.accent) : plain (colour) ? col (t.accent) : colour).withMultipliedAlpha (al);
         const float cap = juce::jmax (4.0f, q - wd * 0.5f - 1.6f), drop = juce::jlimit (1.6f, 3.5f, rad * 0.14f);
-        arc (g, m, q, 0, 1, wd, col (dark ? 0x403035u : 0xe0d3b4u, al));
+        if (dark)
+        {
+            const float rw = rad > 24 ? 3.6f : 2.8f, fr = juce::jmax (4.0f, q - rw * 0.5f - 2.2f);
+            arc (g, m, q, 0, 1, rw, col (0x3a3233, al)); if (const float a = juce::jmin (n, z), b = juce::jmax (n, z); b - a > 0.002f) arc (g, m, q, a, b, rw, hot || busy ? k.brighter (0.15f) : k);
+            if (rad >= 18) { g.setColour (col (0x6a5e57, 0.8f * al)); for (int i = 0; i <= 10; ++i) { const float at = (float) i / 10; g.drawLine ({ onRing (m, q + rw * 0.5f + 1.2f, at), onRing (m, q + rw * 0.5f + 3.4f, at) }, 1.0f); } }
+            g.setColour (col (hot || busy ? 0x2c2627u : 0x221e1fu)); g.fillEllipse (R (2 * fr, 2 * fr).withCentre (m)); g.setColour (col (0x4a4142, al)); g.drawEllipse (R (2 * fr, 2 * fr).withCentre (m), 1.2f);
+            if (rad >= 22) { juce::Path p; for (int i = 0; i <= 5; ++i) { const float a = 6.2831853f * (float) ((i * 2) % 5) / 5; const P2 v (m.x + 0.78f * fr * std::sin (a), m.y - 0.78f * fr * std::cos (a)); if (i == 0) p.startNewSubPath (v); else p.lineTo (v); } g.setColour (k.withMultipliedAlpha (0.28f)); g.strokePath (p, juce::PathStrokeType (1.0f)); }
+            g.setColour (col (0xe8dfcd, al)); g.drawLine ({ onRing (m, fr * 0.68f, n), onRing (m, fr * 0.95f, n) }, 2.2f);
+            const float dr = rad > 18 ? 3.2f : 2.4f; g.setColour (k); g.fillEllipse (R (2 * dr, 2 * dr).withCentre (onRing (m, q, n)));
+            return;
+        }
+        arc (g, m, q, 0, 1, wd, col (0xe0d3b4u, al));
         if (const float a = juce::jmin (n, z), b = juce::jmax (n, z); b - a > 0.002f) arc (g, m, q, a, b, wd, hot || busy ? k.brighter (0.15f) : k);
         g.setColour (inkEdge (al)); g.fillEllipse (R (2 * cap, 2 * cap).withCentre (m.translated (0, drop)));
         g.setColour (col (dark ? (hot || busy ? 0x45363au : 0x382c2fu) : (hot || busy ? 0xffffffu : 0xfdf9efu))); g.fillEllipse (R (2 * cap, 2 * cap).withCentre (m));
@@ -563,7 +643,15 @@ namespace cnc::ui
     void sliderTrack (G& g, R r, float n, float zero, Col colour, bool hot, float alpha)      // a rounded track with an ink edge, its value in colour, a round cap to hold
     {
         const bool dk = &T() == &kDark; const float y = r.getCentreY(), x = r.getX() + r.getWidth() * n; const R box (r.getX() - 4, y - 4.0f, r.getWidth() + 8, 8);
-        g.setColour (col (dk ? 0x403035u : 0xe0d3b4u, alpha)); g.fillRoundedRectangle (box, 4);
+        if (dk)
+        {
+            g.setColour (col (0x3a3233, alpha)); g.fillRoundedRectangle (R (r.getX() - 4, y - 1.5f, r.getWidth() + 8, 3), 1.5f);
+            const float lo_ = r.getX() + r.getWidth() * juce::jmin (n, zero), hi_ = r.getX() + r.getWidth() * juce::jmax (n, zero); g.setColour (colour.withMultipliedAlpha (alpha)); if (hi_ - lo_ > 0.5f) g.fillRoundedRectangle (R (lo_, y - 1.5f, hi_ - lo_, 3), 1.5f);
+            if (r.getHeight() >= 17) { g.setColour (col (0x6a5e57, 0.7f * alpha)); for (int i = 0; i <= 10; ++i) g.fillRect (R (r.getX() + r.getWidth() * (float) i / 10 - 0.5f, y - 8.5f, 1, 3)); }
+            diamond (g, { x, y }, hot ? 8.0f : 7.0f, colour.withMultipliedAlpha (alpha), col (0x151115, alpha));
+            return;
+        }
+        g.setColour (col (0xe0d3b4u, alpha)); g.fillRoundedRectangle (box, 4);
         const float a = r.getX() + r.getWidth() * juce::jmin (n, zero), b = r.getX() + r.getWidth() * juce::jmax (n, zero); g.setColour (colour.withMultipliedAlpha (alpha)); if (b - a > 0.5f) g.fillRoundedRectangle (R (a - 2, box.getY() + 1, b - a + 4, box.getHeight() - 2), 3);
         g.setColour (inkEdge (alpha)); g.drawRoundedRectangle (box.reduced (0.5f), 4, 1.3f);
         const float s = hot ? 7.2f : 6.4f; g.setColour (inkEdge (alpha)); g.fillEllipse (R (2 * s, 2 * s).withCentre ({ x, y + 1.8f }));

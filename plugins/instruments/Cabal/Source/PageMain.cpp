@@ -174,8 +174,14 @@ namespace cnc::ui
             void still (G& g)
             {
                 const auto r = getLocalBounds().toFloat(); face (g, r.reduced (0.5f), Face::plate, 12, col (T().panel));
+                if (&T() == &kDark)      // the timeline is a stage of its own, warm from the left
+                {
+                    const R in = r.reduced (3).withTrimmedBottom (3); g.setColour (col (0x171213)); g.fillRoundedRectangle (in, 10);
+                    juce::ColourGradient warm (col (0x3a1c1c, 0.45f), in.getX(), 0, col (0x2a2416, 0.35f), in.getRight(), 0, false); warm.addColour (0.55, col (0x3a2014, 0.4f)); g.setGradientFill (warm); g.fillRoundedRectangle (in, 10);
+                    gilt (g, r.reduced (0.5f).withTrimmedBottom (3.5f), 12, 5, 11, 0.75f);
+                }
                 const int f = fps(); const Col muted = col (T().muted), ink = col (T().text); const float yB = base();
-                text (g, "Timing", R (15, 10, 120, 22), fell (19), ink);
+                text (g, "Timing", R (15, 10, 120, 22), fell (19), ink); diamondRule (g, 16, 108, 33, 0.9f);
                 text (g, f > 0 ? "hit: frame " + Str (juce::roundToInt (hit * (float) f)) + ", " + Str (hit, 2) + " s" : "hit: " + Str (hit, 2) + " s", R (15, 60, 160, 18), mono (11), col (T().accentText));
                 text (g, "Everything", R (15, 80, 150, 20), fell (16), ink); text (g, "with the low end under it", R (15, 99, 160, 14), plex (10.5f), muted);
                 for (int i = 0; ; ++i) { const float u = step * (float) i, t = u / (float) (f > 0 ? f : 1); if (t > range * 1.0001f || i > 80) break; const float x = xOf (t); g.setColour (col (T().line2, 0.30f)); g.fillRect (R (x, kTop, 1, yB - kTop)); text (g, f > 0 ? Str (juce::roundToInt (u)) : Str (u, step < 1 ? 2 : 0), R (x + 3, 22, 40, 13), mono (9.5f), muted); }
@@ -381,6 +387,7 @@ namespace cnc::ui
         //====================================================================== the picture of the sound: its spectrum over time, the start in front
         inline const std::uint32_t kCardTint[8] = { 0x4cc4a8, 0xb98be0, 0xe2c04e, 0xe8682e, 0x8ea4ff, 0xe86f9a, 0x5ea2e8, 0x8fd06a };      // the drawers' frames
 
+        struct Star : Ctl { explicit Star (Host& x) : Ctl (x) { setInterceptsMouseClicks (false, false); } void paint (G& g) override { star4 (g, getLocalBounds().toFloat().getCentre(), 5.5f, col (&T() == &kDark ? T().accent : T().gold)); } };
         struct Drawer : Ctl      // the ground of a pop-up over the page: its frame in its colour, its name, what a click does not fall through
         {
             Drawer (Host& x, const Str& n, int tint_) : Ctl (x), name (n), tint (tint_) { setTitle (n); } Str name; int tint;
@@ -392,7 +399,8 @@ namespace cnc::ui
             {
                 const auto r = getLocalBounds().toFloat().reduced (1); const Col k = tinted (kCardTint[tint]);
                 g.setColour (inkEdge()); g.fillRoundedRectangle (r.withTrimmedTop (6), 14); g.setColour (col (T().panel)); g.fillRoundedRectangle (r.withTrimmedBottom (5), 14); g.setColour (k.withAlpha (0.9f)); g.drawRoundedRectangle (r.withTrimmedBottom (5).reduced (2.4f), 12, 1.4f); g.setColour (inkEdge()); g.drawRoundedRectangle (r.withTrimmedBottom (5).reduced (0.9f), 14, 2.0f);
-                if (name.isNotEmpty()) { g.setColour (col (T().line2)); for (int i = 0; i < 2; ++i) for (int k = 0; k < 6; ++k) g.fillEllipse (r.getCentreX() - 15 + (float) k * 6, 6 + (float) i * 5, 1.8f, 1.8f); text (g, name, R (16, 9, 200, 24), fell (19), col (T().text)); g.setColour (col (T().line2, 0.7f)); g.fillRect (R (14, 38, r.getWidth() - 26, 1)); }
+                if (name.isNotEmpty()) { g.setColour (col (T().line2)); for (int i = 0; i < 2; ++i) for (int k = 0; k < 6; ++k) g.fillEllipse (r.getCentreX() - 15 + (float) k * 6, 6 + (float) i * 5, 1.8f, 1.8f); text (g, name, R (16, 9, 200, 24), fell (19), col (T().text)); diamondRule (g, 14, r.getWidth() - 12, 38.5f, 0.85f); }
+                gilt (g, r.withTrimmedBottom (5), 14, 8, 30);
             }
         };
 
@@ -813,7 +821,7 @@ namespace cnc::ui
                     for (int q = 0; q < kLayers; ++q) if (feeds (q, lane)) { g.setColour (slotPage (q)); g.fillEllipse (R (5.5f, 5.5f).withCentre ({ 906.0f + 6.4f * (float) at++, y + 19 })); }
                     y += 25.0f * (float) laneRows (lane);
                 }
-                text (g, "Modulators", R (23, 713 + e, 110, 22), fell (17), ink); text (g, "drag one onto a dial", R (116, 716 + e, 200, 18), plex (10.5f), muted); text (g, "Macros", R (657, 713 + e, 100, 22), fell (17), ink);
+                text (g, "Modulators", R (23, 713 + e, 110, 22), fell (17), ink); text (g, "drag one onto a dial", R (116, 716 + e, 200, 18), plex (10.5f), muted); text (g, "Macros", R (657, 713 + e, 100, 22), fell (17), ink); diamondRule (g, 730, 1110, (float) (724 + e), 0.65f);
             }
             // does this layer's sound reach the lane: Main by its own routes, a send by its amount (or the old send of every layer)
             bool feeds (int l, int lane) const { if (h.engineOf (l) >= kEngines) return false; if (lane == 0) return toEffects (l); return h.get (layerSend (l, lane - 1)) > -59.9f || h.get (lane == 1 ? pSendA : pSendB) > -59.9f; }
@@ -1065,7 +1073,7 @@ namespace cnc::ui
                 auto& toy = put<BigToy> (R (118, 140 + e, 300, 330), l); toy.corner = true;
                 juce::StringArray items; int c = 0; bool redial = false;
                 if (model (l, items, c, redial)) { auto& m = put<Menu> (R (118, 478 + e, 300, 22), items, [H, c] { return H->geti (c); }, [H, c, l, redial] (int v) { if (H->engineOf (l) == eFlame) pickAlgorithm (*H, l, v); else H->change (c, (float) v); if (redial) { const int en2 = H->engineOf (l); for (int d = 0; d < kDials; ++d) { const auto& i = dialInfo (en2, d, v); H->change (layerP (l, d), unwarp (i.def, i.lo, i.hi, i.centre)); } } H->audition(); H->remake(); }); m.colour = col (T().text); }
-                auto head = [this] (R r, const char* t) { put<Note> (r, t, 13.0f, col (T().text2), Just::centredLeft, 0).f = fell (16); };
+                auto head = [this] (R r, const char* t) { put<Star> (R (r.getX(), r.getY() + 4, 12, 12)); put<Note> (r.withTrimmedLeft (16), t, 13.0f, col (T().text2), Just::centredLeft, 0).f = fell (16); };
                 auto dial = [this, own] (float cx, float cy, int ctl, const Str& n, const DialInfo* di = nullptr) { auto& d = put<Dial> (R (cx - 42, cy - 30, 84, 74), ctl, n, own, di); d.rad = 21; d.nameSize = 11; d.numSize = 10.5f; d.setTitle (n); d.tip = n + "."; };
                 head (R (440, 140 + e, 200, 20), "Sound");
                 { int at = 0; for (int i = 0; i < kDials; ++i) { const DialInfo& di = dialInfo (en, i, h.mode (l)); const Str n (di.name); if (n.isEmpty() || n == "-") continue; dial (482 + 92.0f * (float) (at % 8), 188 + e + 74.0f * (float) (at / 8), layerP (l, i), n, &di); ++at; } }

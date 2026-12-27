@@ -26,6 +26,13 @@ namespace cnc::ui
     juce::Font mono (float px);                                                             // every number
     juce::Font serif (float px); juce::Font named (const Str&, float room, float px = 13);
     juce::Font fell (float px);                                                             // the Cabal name and the page titles, nothing else
+    juce::Font fellItalic (float px);
+    // ---- the Audio Summoner marks
+    inline bool engraved = false;                       // the Workshop is up: in the dark its lettering is the engraved face throughout
+    void gilt (G& g, R r, float cr, float inset, float arm, float alpha = 0.95f);      // gilt corners, a diamond at each turn
+    void diamondRule (G& g, float x0, float x1, float y, float alpha = 0.8f);          // a fine line with a diamond on it
+    void star4 (G& g, P2 c, float r, Col col_);
+    void seal (G& g, P2 c, float rad);                                                  // Cabal's cover seal, as the website draws it
 
     // ---- drawing
     void text (G&, const Str&, R, const juce::Font&, Col, Just = Just::centredLeft);

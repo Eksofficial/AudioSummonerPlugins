@@ -1,5 +1,6 @@
 #include "CabalEditor.h"
 #include "ImpactView.h"
+#include "Brand.h"
 #include "CabalPresets.h"
 #include "CabalPrefs.h"
 #include "CabalSparks.h"
@@ -335,11 +336,14 @@ namespace cnc::ui
     {
         began = Host::nowMs(); auto seen = [&g] (int x, int y, int w, int hh) { return g.clipRegionIntersects ({ x, y, w, hh }); }; const int H = getHeight();
         g.fillAll (col (T().bg));
-        { const Col glow = col (&T() == &kLight ? 0xe6d9ba : 0x2b1915); g.setGradientFill (juce::ColourGradient (glow, 0, 0, col (T().bg), 0, (float) H * 0.46f, false)); g.fillRect (0, 0, kW, (int) ((float) H * 0.46f) + 1); g.setColour (col (T().line)); g.fillRect (0, 49, kW, 1); }      // the family's warm head, and a rule under it
-        if (seen (0, 0, 220, 52))
+        { const Col glow = col (&T() == &kLight ? 0xe6d9ba : 0x2b1915); g.setGradientFill (juce::ColourGradient (glow, 0, 0, col (T().bg), 0, (float) H * 0.46f, false)); g.fillRect (0, 0, kW, (int) ((float) H * 0.46f) + 1); }      // the family's warm head, and a rule under it
+        if (seen (0, 0, 220, 64))      // the maker's mark: the seal, the name, and which side of Cabal this is
         {
-            text (g, "Audio Summoner . Rite", R (22, 7, 180, 14), fell (11.5f), col (T().muted));
-            text (g, CABAL_FX ? "CABAL FX" : "CABAL", R (21, 19, 180, 30), fell (30).withExtraKerningFactor (0.1f), col (T().text));
+            seal (g, { 36, 34 }, 27);
+            text (g, "Audio Summoner", R (72, 7, 130, 15), fell (13), col (&T() == &kLight ? T().accent : T().muted));
+            text (g, CABAL_FX ? "Cabal FX" : "Cabal", R (71, 20, 140, 30), fell (29), col (T().text));
+            text (g, "Workshop", R (72, 48, 90, 13), fellItalic (10.5f), col (T().muted));
+            brand::mark (brand::Spot::logo, R (9, 7, 54, 54)); brand::mark (brand::Spot::name, R (71, 7, 130, 43));
         }
         if (seen (1070, 0, 170, 62))
         {
@@ -358,7 +362,7 @@ namespace cnc::ui
            #else
             const Str v = "test";
            #endif
-            text (g, "Made by Audio Summoner, with the help of AI  |  v" + v, R (840, (float) H - 19, 414, 17), fell (11.5f), col (T().muted), Just::centredRight);
+            text (g, "Made by Audio Summoner, with the help of AI  |  v" + v, R (840, (float) H - 19, 414, 17), fellItalic (11.5f), col (T().muted), Just::centredRight);
         }
     }
     void Window::paintOverChildren (G& g)
@@ -528,7 +532,7 @@ namespace cnc::ui
     Editor::~Editor() { stopTimer(); front.reset(); keep(); pr.windowUp = false; }
     void Editor::show()
     {
-        const bool impact = ! kFxBuild && pr.impact().on(); const float s = juce::jlimit (0.75f, 2.0f, pr.uiScale); juce::Component::SafePointer<Editor> safe (this);
+        const bool impact = ! kFxBuild && pr.impact().on(); engraved = ! impact; const float s = juce::jlimit (0.75f, 2.0f, pr.uiScale); juce::Component::SafePointer<Editor> safe (this);
         if (impact && front == nullptr)
         {
             front = makeImpactView (pr, [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) { safe->pr.impact().setOn (false); safe->show(); } }); },
