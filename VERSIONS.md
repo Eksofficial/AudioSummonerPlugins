@@ -142,10 +142,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
-### Cabal 1.26.0 (2026-12-27): the grimoire, as the new dark mode
-- **Dark:** plum-black ground with smoke, near-black panels with cut corners and a double gold frame, bone for what is pressed or on, Cormorant Garamond (SIL OFL) lettering. Light is unchanged.
-- **Ink wheel:** in the dark, choosing a layer's source opens a wheel of the thirteen sources with the chosen one's toy in the middle.
-- **Loss flash:** in the dark, Room left empties as room is used, and what it loses flashes; a layer dragged down flashes the part of its shape that was lost. Sound unchanged.
+### Cabal 1.26.0 (2026-12-27): the grimoire look, in Dark and Light
+- **Dark:** slate ground with a trace of smoke, panels with cut corners and a double gold frame, bone for what is pressed or on, Cormorant Garamond (SIL OFL) lettering.
+- **Light:** the same frames, lettering and diamonds on parchment, with a little ink and slate screens.
+- **Ink wheel:** choosing a layer's source opens a wheel of the thirteen sources with the chosen one's toy in the middle.
+- **Loss flash:** Room left empties as room is used, and what it loses flashes; a layer dragged down flashes the part of its shape that was lost. Sound unchanged.
 
 ### Cabal 1.25.0 (2026-12-27): the Audio Summoner brand back in the Workshop
 - **Header:** the cover seal and the name, which open the website. Gilt corners on the large panels and pop-ups, diamond rules, an italic credit line.

@@ -28,11 +28,11 @@ namespace cnc::ui
     juce::Font fell (float px);                                                             // the Cabal name and the page titles, nothing else
     juce::Font fellItalic (float px);
     // ---- the Audio Summoner marks
-    inline bool engraved = false;                       // the Workshop is up: in the dark its lettering is the engraved face throughout
+    inline bool engraved = false;                       // the Workshop is up: its lettering is the engraved face throughout
     void gilt (G& g, R r, float cr, float inset, float arm, float alpha = 0.95f);      // gilt corners, a diamond at each turn
     void diamondRule (G& g, float x0, float x1, float y, float alpha = 0.8f);          // a fine line with a diamond on it
     void star4 (G& g, P2 c, float r, Col col_);
-    inline bool grimoire() { return &T() == &kDark; }      // the dark theme's own shapes (cut corners, double frames, bone keys)
+    void inkBlot (G& g, P2 c, float rad, Col k, int seed);      // a thrown blot of ink: a ragged round, a few long points and drops; the same for the same seed
     juce::Path cut (R r, float c);                        // a rectangle with its corners cut
     void hollowDiamond (G& g, P2 c, float r, Col k);
     void seal (G& g, P2 c, float rad);                                                  // Cabal's cover seal, as the website draws it

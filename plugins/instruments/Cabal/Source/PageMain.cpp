@@ -112,8 +112,8 @@ namespace cnc::ui
             {
                 const R bar (16, 205, 92, 7); if (roomShown < 0) roomShown = roomNow;
                 if (roomNow < roomShown - 0.01f) { lostTo = roomShown; roomAt = Host::nowMs(); } roomShown = roomNow;
-                g.setColour (col (0x141614)); g.fillPath (cut (bar.expanded (1.5f), 4)); g.setColour (col (T().gold, 0.65f)); g.strokePath (cut (bar.expanded (1.5f), 4), juce::PathStrokeType (1));
-                g.setColour (col (T().text)); g.fillRect (R (bar.getX(), bar.getY(), bar.getWidth() * roomNow, bar.getHeight()));
+                g.setColour (col (Scr().inset)); g.fillPath (cut (bar.expanded (1.5f), 4)); g.setColour (col (T().gold, 0.65f)); g.strokePath (cut (bar.expanded (1.5f), 4), juce::PathStrokeType (1));
+                g.setColour (col (Scr().text)); g.fillRect (R (bar.getX(), bar.getY(), bar.getWidth() * roomNow, bar.getHeight()));
                 if (const float f = fading (roomAt); f > 0 && lostTo > roomNow) { g.setColour (flashCol (f)); g.fillRect (R (bar.getX() + bar.getWidth() * roomNow, bar.getY(), bar.getWidth() * (lostTo - roomNow), bar.getHeight())); }
                 if (const float f = fading (shapeAt_); f > 0 && shapeLost >= 0)
                 {
@@ -145,12 +145,12 @@ namespace cnc::ui
             }
             void tick() override
             {
-                if (grimoire() && (fading (roomAt) > 0 || fading (shapeAt_) > 0 || std::abs (roomNow - roomShown) > 0.01f)) repaint();
+                if ((fading (roomAt) > 0 || fading (shapeAt_) > 0 || std::abs (roomNow - roomShown) > 0.01f)) repaint();
                 listen(); gather(); if (h.grain == nullptr) h.grain = std::make_shared<Grain>(); auto& gr = *h.grain;
                 if (gr.mask != 0 && (gr.part() >= 1 || ! sparksOn())) gr.mask = 0;
                 const auto k = stamp(); if (k != key) { key = k; ground = {}; for (int l = 0; l < kLayers; ++l) gr.to[(size_t) l] = lineOf (l); gr.last = gr.to; repaint(); }
                 if (gr.mask != 0) repaint();
-                if (igniting (h)) { repaint(); for (int l = 0; l < kLayers; ++l) if (const float u = lit (h, l, 0.05, 0.08, 0.65); u > 0 && u < 1 && ! gr.to[(size_t) l].empty()) embers.emit (gr.to[(size_t) l][(size_t) (u * (float) (Grain::N - 1))], slotPage (l), 6); }
+                if (igniting (h)) { repaint(); for (int l = 0; l < kLayers; ++l) if (const float u = lit (h, l, 0.05, 0.08, 0.65); u > 0 && u < 1 && ! gr.to[(size_t) l].empty()) embers.emit (gr.to[(size_t) l][(size_t) (u * (float) (Grain::N - 1))], slotCol (l), 6); }
                 burn();
                 const float at = h.p.gestureRunning() ? h.p.gestureProgress() : -1.0f; const float now = at < 0 ? -1.0f : xOf (at * keySeconds (h));
                 if (std::abs (now - headAt) > 0.4f) { for (float x : { headAt, now }) if (x >= 0) repaint ((int) x - 3, (int) kTop - 6, 7, (int) base() - (int) kTop + 14); headAt = now; }
@@ -167,7 +167,7 @@ namespace cnc::ui
             {
                 for (int l = 0; l < kLayers; ++l)
                 {
-                    const auto& p = h.grain->to[(size_t) l]; const float u = lit (h, l, 0.05, 0.08, 0.65); if (p.empty() || u <= 0) continue; const int n = (int) (u * (float) (p.size() - 1)); const Col k = slotPage (l);
+                    const auto& p = h.grain->to[(size_t) l]; const float u = lit (h, l, 0.05, 0.08, 0.65); if (p.empty() || u <= 0) continue; const int n = (int) (u * (float) (p.size() - 1)); const Col k = slotCol (l);
                     juce::Path line; line.startNewSubPath (p[0]); for (int i = 1; i <= n; ++i) line.lineTo (p[(size_t) i]);
                     const float flash = u < 1 ? 0.0f : 1.0f - lit (h, l, 0.7, 0.08, 0.5);
                     if (flash > 0) { g.setColour (k.withAlpha (0.35f * flash)); g.strokePath (line, juce::PathStrokeType (8.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); }
@@ -186,36 +186,37 @@ namespace cnc::ui
                 {
                     const auto& s = span[(size_t) l]; if (! s.on || s.silent || s.y.empty() || h.v.layerLevel[(size_t) l] < 2.0e-4f || t < s.start || t > s.end) continue;
                     const size_t i = juce::jmin (s.y.size() - 1, (size_t) ((t - s.start) / juce::jmax (0.001f, s.end - s.start) * (float) s.y.size())); const float loud = std::pow (s.y[i], 0.55f);
-                    for (int n = (int) (loud * (h.slow ? 1.2f : 2.6f) + embers.r.nextFloat()); --n >= 0;) embers.emit ({ xOf (t), base (l) - levelTall (l) * loud }, slotPage (l), 7);
+                    for (int n = (int) (loud * (h.slow ? 1.2f : 2.6f) + embers.r.nextFloat()); --n >= 0;) embers.emit ({ xOf (t), base (l) - levelTall (l) * loud }, slotCol (l), 7);
                 }
                 if (const auto area = embers.step(); ! area.isEmpty()) repaint (area);
             }
             void still (G& g)
             {
                 const auto r = getLocalBounds().toFloat(); face (g, r.reduced (0.5f), Face::plate, 12, col (T().panel));
-                if (&T() == &kDark)      // the timeline is a stage of its own, warm from the left
-                {
-                    g.setColour (col (0x0b0d0c)); g.fillPath (cut (r.reduced (6).withTrimmedBottom (3), 7));
-                    gilt (g, r.reduced (0.5f).withTrimmedBottom (3.5f), 12, 5, 11, 0.75f);
+                {      // the timeline is a slate screen of its own, a blot of ink behind the hit
+                    const R in (x0 - 10, 18, r.getRight() - 7 - (x0 - 10), base() + 30 - 18); const auto well = cut (in, 8); g.setColour (col (Scr().inset)); g.fillPath (well);
+                    { juce::Graphics::ScopedSaveState keep (g); g.reduceClipRegion (well); inkBlot (g, { juce::jlimit (in.getX(), in.getRight(), xOf (hit)), in.getCentreY() }, in.getHeight() * 0.55f, col (0x000000, 0.16f), 7); }
+                    g.setColour (col (T().gold, 0.55f)); g.strokePath (well, juce::PathStrokeType (1.0f));
                 }
+                gilt (g, r.reduced (0.5f).withTrimmedBottom (3.5f), 12, 5, 11, 0.9f);
                 const int f = fps(); const Col muted = col (T().muted), ink = col (T().text); const float yB = base();
                 text (g, "Timing", R (22, 12, 120, 22), fell (19), ink); diamondRule (g, 22, 114, 32, 0.9f);
                 text (g, f > 0 ? "hit: frame " + Str (juce::roundToInt (hit * (float) f)) + ", " + Str (hit, 2) + " s" : "hit: " + Str (hit, 2) + " s", R (15, 60, 160, 18), mono (11), col (T().accentText));
                 text (g, "Everything", R (15, 80, 150, 20), fell (16), ink); text (g, "with the low end under it", R (15, 99, 160, 14), plex (10.5f), muted);
-                for (int i = 0; ; ++i) { const float u = step * (float) i, t = u / (float) (f > 0 ? f : 1); if (t > range * 1.0001f || i > 80) break; const float x = xOf (t); g.setColour (col (T().line2, 0.30f)); g.fillRect (R (x, kTop, 1, yB - kTop)); text (g, f > 0 ? Str (juce::roundToInt (u)) : Str (u, step < 1 ? 2 : 0), R (x + 3, 22, 40, 13), mono (9.5f), muted); }
+                for (int i = 0; ; ++i) { const float u = step * (float) i, t = u / (float) (f > 0 ? f : 1); if (t > range * 1.0001f || i > 80) break; const float x = xOf (t); g.setColour (col (Scr().line2, 0.45f)); g.fillRect (R (x, kTop, 1, yB - kTop)); text (g, f > 0 ? Str (juce::roundToInt (u)) : Str (u, step < 1 ? 2 : 0), R (x + 3, 22, 40, 13), mono (9.5f), col (Scr().muted)); }
                 if (! peak.empty() && clip != nullptr)
                 {
                     float top = 1.0e-4f; for (float v : peak) top = juce::jmax (top, v); const float mid = waveMid(), amp = 29 + extra * 0.12f;
                     auto most = [] (const std::vector<float>& v, float a, float b) { float m = 0; for (int k = juce::jmax (0, (int) (a * 1000)), z = juce::jmin ((int) v.size(), (int) (b * 1000) + 1); k < z; ++k) m = juce::jmax (m, v[(size_t) k]); return m; };
-                    for (float x = x0; x < x1(); x += 4) { const float a = tOf (x), b = tOf (x + 4), pk = std::sqrt (most (peak, a, b) / top), q = std::sqrt (most (low, a, b) / top); if (pk <= 0.004f) continue; g.setColour (ink.withAlpha (0.16f)); g.fillRect (R (x, mid - amp * pk, 2, 2 * amp * pk)); if (q > 0.01f) { g.setColour (ink.withAlpha (0.30f)); g.fillRect (R (x, mid - amp * q * 0.8f, 2, 2 * amp * q * 0.8f)); } }
+                    for (float x = x0; x < x1(); x += 4) { const float a = tOf (x), b = tOf (x + 4), pk = std::sqrt (most (peak, a, b) / top), q = std::sqrt (most (low, a, b) / top); if (pk <= 0.004f) continue; g.setColour (col (Scr().text, 0.16f)); g.fillRect (R (x, mid - amp * pk, 2, 2 * amp * pk)); if (q > 0.01f) { g.setColour (col (Scr().text, 0.30f)); g.fillRect (R (x, mid - amp * q * 0.8f, 2, 2 * amp * q * 0.8f)); } }
                 }
                 auto get = [&h = h] (int c) { return h.get (c); }; const bool quiet = (h.grain != nullptr && h.grain->mask != 0) || igniting (h);
                 std::vector<int> order; for (int l = 0; l < kLayers; ++l) if (l != h.layer && span[(size_t) l].on) order.push_back (l); if (span[(size_t) h.layer].on) order.push_back (h.layer);      // the chosen one on top
                 int bar = 0; std::vector<R> tags;
-                for (int l = 0; l < kLayers; ++l) { const auto& q = span[(size_t) l]; if (! q.on) continue; g.setColour (slotPage (l, marks::heard (get, l) && ! q.silent ? (l == h.layer ? 1.0f : 0.6f) : 0.2f)); g.fillRoundedRectangle (R (xOf (q.start), yB + 4 + 2.8f * (float) bar++, juce::jmax (4.0f, xOf (q.end) - xOf (q.start)), 1.9f), 1); }
+                for (int l = 0; l < kLayers; ++l) { const auto& q = span[(size_t) l]; if (! q.on) continue; g.setColour (slotCol (l, marks::heard (get, l) && ! q.silent ? (l == h.layer ? 1.0f : 0.6f) : 0.2f)); g.fillRoundedRectangle (R (xOf (q.start), yB + 4 + 2.8f * (float) bar++, juce::jmax (4.0f, xOf (q.end) - xOf (q.start)), 1.9f), 1); }
                 for (int l : order)
                 {
-                    const auto& q = span[(size_t) l]; if (quiet || q.silent || q.y.empty()) continue; const bool sel = l == h.layer; const float a = xOf (q.start), b = xOf (q.end), top_ = levelTall (l); const Col k = slotPage (l, marks::heard (get, l) ? 1.0f : 0.35f);
+                    const auto& q = span[(size_t) l]; if (quiet || q.silent || q.y.empty()) continue; const bool sel = l == h.layer; const float a = xOf (q.start), b = xOf (q.end), top_ = levelTall (l); const Col k = slotCol (l, marks::heard (get, l) ? 1.0f : 0.35f);
                     juce::Path line; line.startNewSubPath (a, yB); for (int i = 0; i < (int) q.y.size(); ++i) line.lineTo (a + (b - a) * (float) (i + 1) / (float) q.y.size(), yB - top_ * std::pow (q.y[(size_t) i], 0.55f));
                     juce::Path fill = line; fill.lineTo (b, yB); fill.closeSubPath(); g.setGradientFill (juce::ColourGradient (k.withMultipliedAlpha (sel ? 0.55f : 0.22f), 0, yB - top_, k.withMultipliedAlpha (sel ? 0.12f : 0.03f), 0, yB, false)); g.fillPath (fill);
                     g.setColour (k.withMultipliedAlpha (sel ? 1.0f : 0.8f)); g.strokePath (line, juce::PathStrokeType (sel ? 2.2f : 1.3f, juce::PathStrokeType::curved));
@@ -229,19 +230,18 @@ namespace cnc::ui
                 for (int l = 0; l < kLayers; ++l)
                 {
                     const auto& q = span[(size_t) l]; if (! q.on) continue;
-                    if (q.silent || q.y.empty()) { if (q.silent) text (g, Str (l + 1) + " starts after the end", R (juce::jlimit (x0, x1() - 140, xOf (q.start)) + 4, yB - 16, 140, 13), plex (10), slotPage (l, 0.8f)); continue; }
+                    if (q.silent || q.y.empty()) { if (q.silent) text (g, Str (l + 1) + " starts after the end", R (juce::jlimit (x0, x1() - 140, xOf (q.start)) + 4, yB - 16, 140, 13), plex (10), slotCol (l, 0.8f)); continue; }
                     const Str n = Str (l + 1) + " " + engineWord (h, l); const auto f2 = fell (13.5f); const float w = wide (n, f2) + 10;
                     size_t top = 0; for (size_t i = 1; i < q.y.size(); ++i) if (q.y[i] > q.y[top] + 1.0e-4f) top = i; const float px = xOf (q.start) + (xOf (q.end) - xOf (q.start)) * (float) top / (float) q.y.size(), py = yB - levelTall (l) * std::pow (q.y[top], 0.55f);
                     const float rd = l == h.layer ? 5.0f : 3.8f; g.setColour (inkEdge()); g.fillEllipse (R (2 * rd + 2.6f, 2 * rd + 2.6f).withCentre ({ px, py })); g.setColour (juce::Colours::white); g.fillEllipse (R (2 * rd, 2 * rd).withCentre ({ px, py }));
                     R box (juce::jlimit (x0, x1() - w, px + 7), juce::jlimit (36.0f, yB - 20, py - 18), w, 16);
                     for (int go = 0; go < 14; ++go) { bool over = false; for (const auto& o : tags) if (o.intersects (box)) { box.setY (o.getBottom() + 1); over = true; } if (! over) break; } tags.push_back (box);
-                    g.setColour (col (T().panel, 0.86f)); g.fillRoundedRectangle (box, 5); text (g, n, box, f2, slotPage (l, l == h.layer ? 1.0f : 0.75f), Just::centred);
+                    g.setColour (col (Scr().panel, 0.9f)); g.fillPath (cut (box, 4)); text (g, n, box, f2, slotCol (l, l == h.layer ? 1.0f : 0.75f), Just::centred);
                 }
                 if (! peak.empty())      // how far under full scale the whole sound's loudest point stays
                 {
                     float top_ = 0; for (float v : peak) top_ = juce::jmax (top_, v); const float room = juce::jmax (0.0f, -juce::Decibels::gainToDecibels (top_, -96.0f)); roomNow = top_ > 0 ? juce::jlimit (0.0f, 1.0f, room / 18.0f) : 1.0f;
                     text (g, "Room left", R (16, 168, 120, 14), plex (10.5f), col (T().muted)); text (g, top_ <= 0 ? Str ("-") : Str (room, 1) + " dB", R (16, 182, 120, 20), mono (14), col (room < 0.2f ? T().accent : T().text));
-                    if (! grimoire()) { g.setColour (col (T().line2)); g.fillRoundedRectangle (R (16, 206, 92, 5), 2.5f); g.setColour (col (T().accent)); g.fillRoundedRectangle (R (16, 206, 92 * juce::jlimit (0.0f, 1.0f, 1 - room / 18.0f), 5), 2.5f); }
                 }
                 // flags: the hit's line in ember, the others small beside it
                 const float fx[4] = { x0, swing >= 0 ? xOf (swing) : -1, xOf (hit), xOf (settle) }; const char* const fn[4] = { "START", "SWING", "HIT", "SETTLE" };
@@ -249,8 +249,8 @@ namespace cnc::ui
                 for (int i = 0; i < 4; ++i)
                 {
                     if (fx[i] < 0) continue; const R q = at[(size_t) i]; if (i == 2) { g.setColour (col (T().accent, 0.85f)); g.fillRect (R (fx[i] - 0.7f, 18, 1.5f, yB + 26 - 18)); }
-                    g.setColour (i == 2 ? col (T().accent, 0.9f) : col (T().tabClosed)); g.fillRoundedRectangle (q, 5); if (i != 2) { g.setColour (col (T().line2)); g.drawRoundedRectangle (q, 5, 0.8f); }
-                    text (g, fn[i], q.translated (0, 0.2f), mono (8.5f), col (i == 2 ? 0xfffaf2u : T().muted), Just::centred);
+                    g.setColour (i == 2 ? col (T().accent) : col (Scr().panel)); g.fillPath (cut (q, 5)); g.setColour (col (T().gold, 0.6f)); g.strokePath (cut (q, 5), juce::PathStrokeType (0.9f));
+                    text (g, fn[i], q.translated (0, 0.2f), mono (8.5f), col (i == 2 ? 0xfffaf2u : Scr().text), Just::centred);
                 }
             }
             // START, SWING, HIT, SETTLE: the hit's flag stands on its line, the others give way to it and to each other
@@ -268,7 +268,7 @@ namespace cnc::ui
                 const float z = juce::jlimit (1.0f, 4.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
                 if (ground.isNull() || ground.getWidth() != juce::roundToInt ((float) getWidth() * z) || textHook != nullptr) { ground = juce::Image (juce::Image::ARGB, juce::roundToInt ((float) getWidth() * z), juce::roundToInt ((float) getHeight() * z), true); G q (ground); q.addTransform (juce::AffineTransform::scale (z)); still (q); }
                 g.drawImageTransformed (ground, juce::AffineTransform::scale (1 / z));
-                if (grimoire()) drawLoss (g);
+                drawLoss (g);
                 if (h.grain != nullptr && h.grain->mask != 0) h.grain->draw (g);
                 else if (h.grain != nullptr && igniting (h)) drawLighting (g);
                 embers.draw (g);
