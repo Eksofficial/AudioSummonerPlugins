@@ -86,8 +86,8 @@ namespace cnc::impact
           { "Speed", "Size", "Closeness", "Doppler", "Turbulence", "Tail" } },
         { "Creature", { "Voice", "Throat", "Chest", "Breath" }, { "What it cries with", "The shape of its mouth", "How big it is", "Between the cries" }, { "Pitch", "Open", "Depth", "Wet" },
           { "Size", "Anger", "Pitch", "Mouth", "Wetness", "Length" } },
-        { "Machine", { "Motor", "Teeth", "Strain", "Rattle" }, { "What drives it", "The regular clicks", "Metal under load", "What has come loose" }, { "Revs", "Rate", "Groan", "Amount" },
-          { "Speed", "Size", "Load", "Wear", "Looseness", "Rhythm" } },
+        { "Loop", { "Drone", "Pulse", "Swell", "Scatter" }, { "What holds it up", "What keeps time", "What breathes", "Small things on top" }, { "Pitch", "Rate", "Breath", "Amount" },
+          { "Speed", "Size", "Intensity", "Wobble", "Scatter", "Swing" } },
         { "Magic", { "Charge", "Release", "Aura", "Sparkle" }, { "The gathering", "The moment it goes", "What hangs in the air", "What it scatters" }, { "Rise", "Snap", "Air", "Amount" },
           { "Power", "Purity", "Charge", "Sparkle", "Darkness", "Tail" } },
         { "World", { "Bed", "Weather", "Near", "Far" }, { "What never stops", "What comes and goes", "Small things close by", "Big things far off" }, { "Colour", "Gusts", "Often", "Often" },
@@ -96,10 +96,14 @@ namespace cnc::impact
     // ---------- presets
     struct PresetPart { const char* source; float semi, db; int fx = -1, fxPreset = 0; float fxAmount = 1.0f, knob = 0.5f; };      // what a card starts with
     struct Preset { const char* name; std::uint32_t seed; float secs; PresetPart part[kParts]; float roomSecs, roomDb; std::array<float, kBig> big { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f }; float mark = 0.5f, bend = 0.5f; };
+}
+#include "ImpactMore.h"
+namespace cnc::impact
+{
     inline const std::vector<Preset>& presets (int instrument)
     {
         // Effects by number: 0 Drive, 1 Chorus, 2 Transient, 3 EQ, 4 Compressor, 5 Tape stop, 6 Delay, 7 Grain, 8 Afterimage, 9 Reverb
-        static const std::vector<Preset> all[kInstruments] = {
+        static std::vector<Preset> all[kInstruments] = {
           { { "Stone Slam", 1, 3.6, { { "m:Testudo:Roof clap", -2, -4, 2, 10, 1, 0.6 },
                 { "m:Springald:Saw pit", -5, -2, 0, 2, 0.6, 0.4 },
                 { "m:Deadfall:Let it fall", 0, 0, 3, 0, 1, 0.6 },
@@ -460,6 +464,8 @@ namespace cnc::impact
                 { "c:Dust:Frozen Choir", 5, -12, 6, 9, 0.3, 0.35 },
                 { "c:Idol:Wind Noise", -7, -8, 3, 0, 1, 0.3 } },
               3.0, -13, {{ 0.74, 0.48, 0.62, 0.3, 0.58, 0.5 }} } } };
+        static const bool more = [] { addPresets (all); return true; }();      // (ImpactMore.h)
+        (void) more;
         return all[std::clamp (instrument, 0, kInstruments - 1)];
     }
 
@@ -477,6 +483,7 @@ namespace cnc::impact
         float distance = 1.0f, mark = 0.5f;      // metres, 1..50. mark: Whoosh's pass, Creature's bend, Machine's end of the run
         float bend = 0.5f;                       // Whoosh's path: how it curves (see Way)
         float epic = 0.0f, bass = 0.0f, ott = 0.0f;      // the trailer treatment (trailer()), the sub under it (CabalEpic.h), OTT over it (CabalOtt.h)
+        float cut = 0.5f;                        // the Filter knob: below the middle a low-pass closes, above it a high-pass opens
         int phrase = 0;                          // Creature: what it says (kPhraseName)
         void load (int i)
         {
@@ -486,6 +493,7 @@ namespace cnc::impact
             static constexpr float e[kInstruments] = { 0.6f, 0.5f, 0.3f, 0.2f, 0.55f, 0.0f }, b[kInstruments] = { 0.5f, 0.35f, 0.3f, 0.15f, 0.4f, 0.0f }, o[kInstruments] = { 0.4f, 0.3f, 0.35f, 0.2f, 0.3f, 0.0f };
             epic = e[instrument]; bass = b[instrument]; ott = o[instrument];
             phrase = instrument == iCreature ? preset % kPhrases : 0;
+            cut = 0.5f;
         }
         Settings() { load (0); }
         explicit Settings (int which) : instrument (which) { load (0); }
@@ -885,6 +893,14 @@ namespace cnc::impact
 
             for (int q = 0; q < kParts; ++q) if (heard (q)) effect (bus[(size_t) q], sr, s.part[(size_t) q]);
 
+            // each layer keeps to its own place and moment: under a hit the lows are the Boom's and the fall comes after; under a spell's release the Aura stands back
+            const auto back = [&] (Wave& x, double at, double secs_, float low)
+            {
+                const int from = (int) (at * sr), length = (int) (secs_ * sr);
+                for (int i = std::max (0, from); i < std::min (n, from + length); ++i) { const float u = (float) (i - from) / (float) length, g = low + (1.0f - low) * u * u; x[(size_t) i * 2] *= g; x[(size_t) i * 2 + 1] *= g; }
+            };
+            if (in == iImpact) { filter (bus[1], sr, 90, true); filter (bus[3], sr, 280, true); back (bus[3], 0.0, 0.35, 0.25f); }
+            if (in == iMagic) { filter (bus[2], sr, 220, true); filter (bus[3], sr, 900, true); back (bus[2], hitAt, 0.45, 0.3f); }
             Wave mix (len, 0.0f), send (len, 0.0f);
             for (int q = 0; q < kParts; ++q) for (size_t i = 0; i < len; ++i) mix[i] += bus[(size_t) q][i];
             const int heavy = in == iImpact ? 2 : -1;      // Impact's Boom stays nearly dry
@@ -898,6 +914,8 @@ namespace cnc::impact
                 for (size_t i = 0; i < len; ++i) mix[i] = mix[i] * (1.0f - 0.6f * (float) away) + send[i] * wet;
                 if (in != iWorld) trailer (mix, sr, s, hitAt, p.seed + (std::uint32_t) take);
                 if (away > 0) filter (mix, sr, 18000.0 * std::pow (1.0 / 30.0, away), false);
+                if (s.cut < 0.48f) filter (mix, sr, 18000.0 * std::pow (150.0 / 18000.0, (0.48 - s.cut) / 0.48), false);
+                if (s.cut > 0.52f) filter (mix, sr, 20.0 * std::pow (200.0, (s.cut - 0.52) / 0.48), true);
                 filter (mix, sr, 18, true);
                 if (in == iWorld) { const float g = std::pow (10.0f, std::min (want - loudness (mix, sr), -4.0f - 20.0f * std::log10 (peak (mix) + 1.0e-9f)) / 20.0f); for (auto& v : mix) v *= g; }
                 else { master (mix, sr, brute, want + 1.5f * s.epic); if (away > 0) { const float g = (float) std::pow (10.0, -9.0 * away / 20.0); for (auto& v : mix) v *= g; } }

@@ -15,7 +15,7 @@ namespace cnc::ui
         constexpr int kToyW = 134, kToyH = 84;      // a pixel toy on its card, drawn at a whole multiple of this
         const char* const kPlace[im::kInstruments] = { "hit", "pass", "call", "machine", "spell", "place" };
 
-        class Front : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer
+        class Front : public juce::Component, public juce::FileDragAndDropTarget, public juce::TooltipClient, private juce::Timer
         {
         public:
             Front (CabalProcessor& q, std::function<void()> w, std::function<void (bool)> t) : p (q), rig (q.impact()), workshop (std::move (w)), theme (std::move (t))
@@ -26,15 +26,52 @@ namespace cnc::ui
             }
             ~Front() override { setLookAndFeel (nullptr); }
 
+            // what is under the mouse, said in a line
+            juce::String getTooltip() override
+            {
+                const P2 at = mouse; if (dragging()) return {};
+                static const char* const help[im::kInstruments][im::kBig] = {
+                    { "How big the thing is: bigger is lower and longer", "How hard the two things are", "How much weight falls under it", "How hard it is driven", "How far apart the pieces land", "How long it takes to die away" },
+                    { "How fast it goes by", "How big the moving thing is", "How close to your ear it passes", "How far the pitch drops as it passes", "How unsteady the air is", "How long the wake lasts" },
+                    { "How big the creature is", "How rough and angry the voice is", "Higher or lower", "How far the mouth opens", "How much spit and gurgle", "How long it goes on" },
+                    { "How fast the loop runs", "Bigger is lower", "How hard it is working", "How unsteady it is", "How many small things fall on top", "How far every other beat is pushed late" },
+                    { "How strong the spell is", "Clean tone or broken", "How long it gathers before it goes", "How much glitter it throws", "How dark it sounds", "How long it hangs after" },
+                    { "How far away the walls are", "How much goes on", "How hard the weather blows", "How much moves close by", "How uneasy it feels", "How long before it comes round" } };
+                static const char* const extra[4] = { "Trailer size: a crack, a blast and a long tail under the sound", "A low note that swells in under it, with no kick", "Squashes it up and down so every detail is loud", "Left of the middle takes the highs away, right takes the lows away" };
+                for (int k = 0; k < kBigShown; ++k) if (at.getDistanceFrom (bigAt (k)) < 46) return k < im::kBig ? help[cfg.instrument][k] : extra[k - im::kBig];
+                for (int q = 0; q < im::kParts; ++q)
+                {
+                    if (at.getDistanceFrom (knobAt (q, 0)) < 22) return Str (def().part[q]) + ": its " + Str (def().knob[q]).toLowerCase();
+                    if (at.getDistanceFrom (knobAt (q, 1)) < 22) return "How loud this card is";
+                    if (cfg.part[(size_t) q].fx >= 0 && at.getDistanceFrom (knobAt (q, 2)) < 22) return "How much of the effect";
+                    if (muteKey (q, 0).contains (at)) return "Silence this card";
+                    if (muteKey (q, 1).contains (at)) return "Hear this card alone";
+                    if (sourceKey (q, 0).contains (at)) return "What makes the sound: pick another, or drag an audio file onto the card";
+                    if (fxKey (q, 0).contains (at)) return "An effect for this card only";
+                    if (card (q).contains (at)) return Str (def().job[q]);
+                }
+                if (farTrack.expanded (8).contains (at)) return "How far away it is heard from";
+                if (playKey.contains (at)) return "Play it (space bar)";
+                if (takesKey.contains (at)) return "Save eight versions that differ a little, as files";
+                if (dragKey.contains (at)) return "Drag the sound from here into your project";
+                if (exportKey.contains (at)) return "Save the sound as a WAV file";
+                if (diceKey.contains (at)) return "Pick sources and settings at random";
+                if (saveKey.contains (at)) return "Keep this as your own preset";
+                if (wsKey.contains (at)) return "The full synth, to design sounds from the ground up";
+                if (screen.contains (at)) return "Click to play. Drag the round handle to shape the sound";
+                return {};
+            }
+
         private:
             // ---------- where everything is
+            juce::TooltipWindow tips { this, 600 };
             static R tab (int i) { return { 232.0f + 112.0f * (float) i, 18, 108, 36 }; }
             static R card (int q) { return { 20.0f + 312.0f * (float) q, 358, 304, 254 }; }
             static P2 knobAt (int q, int j) { return { card (q).getX() + 56 + 96.0f * (float) j, 572 }; }
             static R picture (int q) { return { card (q).getX() + 10, 412, 284, 84 }; }
-            static constexpr int kBigShown = im::kBig + 3;      // the instrument's six, then Epic, Bass, OTT
-            static P2 bigAt (int k) { return { 89.0f + 137.5f * (float) k + (k >= im::kBig ? 4.0f : 0.0f), 680 }; }
-            float& bigValue (int k) { return k < im::kBig ? cfg.big[(size_t) k] : k == im::kBig ? cfg.epic : k == im::kBig + 1 ? cfg.bass : cfg.ott; }
+            static constexpr int kBigShown = im::kBig + 4;      // the instrument's six, then Epic, Bass, OTT, Filter
+            static P2 bigAt (int k) { return { 82.0f + 123.5f * (float) k + (k >= im::kBig ? 5.0f : 0.0f), 680 }; }
+            float& bigValue (int k) { return k < im::kBig ? cfg.big[(size_t) k] : k == im::kBig ? cfg.epic : k == im::kBig + 1 ? cfg.bass : k == im::kBig + 2 ? cfg.ott : cfg.cut; }
             static R muteKey (int q, int solo) { return { card (q).getX() + 230 + 32.0f * (float) solo, 370, 26, 26 }; }
             static R sourceKey (int q, int which) { const float x = card (q).getX(); return which < 0 ? R (x + 14, 500, 24, 22) : which > 0 ? R (x + 266, 500, 24, 22) : R (x + 42, 500, 220, 22); }
             static R fxKey (int q, int which) { return sourceKey (q, which).translated (0, 25); }
@@ -92,7 +129,7 @@ namespace cnc::ui
                 const std::uint32_t tint[im::kBig] = { T().accent, T().slot[2], T().slot[0], T().accent, T().slot[7], T().slot[1] };
                 for (int k = 0; k < im::kBig; ++k) knob (g, bigAt (k), 36, cfg.big[(size_t) k], def().big[k], col (tint[k]), true);
                 g.setColour (col (T().line)); g.fillRect (R ((bigAt (im::kBig - 1).x + bigAt (im::kBig).x) * 0.5f, 636, 1, 108));
-                { static const char* const n[3] = { "Epic", "Bass", "OTT" }; const std::uint32_t c[3] = { T().accent, T().slot[1], T().slot[2] }; for (int k = im::kBig; k < kBigShown; ++k) knob (g, bigAt (k), 36, bigValue (k), n[k - im::kBig], col (c[k - im::kBig]), true); }
+                { static const char* const n[4] = { "Epic", "Bass", "OTT", "Filter" }; const std::uint32_t c[4] = { T().accent, T().slot[1], T().slot[2], T().slot[7] }; for (int k = im::kBig; k < kBigShown; ++k) knob (g, bigAt (k), 36, bigValue (k), n[k - im::kBig], col (c[k - im::kBig]), true); }
                 if (cfg.instrument == im::iCreature) key (g, phraseKey, "Phrase: " + Str (im::kPhraseName[cfg.phrase]));
                 const auto big = fell (19);
                 key (g, playKey, loops() ? (rig.looping() ? "Stop" : "Play loop") : "Play", true, &big); key (g, takesKey, "8 Takes"); key (g, dragKey, "Drag WAV"); key (g, exportKey, "Export");
@@ -361,7 +398,7 @@ namespace cnc::ui
                 }
                 return nullptr;
             }
-            float restOf (const float* v) const { im::Settings fresh_ (cfg.instrument); fresh_.load (cfg.preset); if (v == &cfg.epic) return fresh_.epic; if (v == &cfg.bass) return fresh_.bass; if (v == &cfg.ott) return fresh_.ott; for (const auto& s : cfg.part) if (v == &s.fxAmount) return 1.0f; return 0.5f; }
+            float restOf (const float* v) const { im::Settings fresh_ (cfg.instrument); fresh_.load (cfg.preset); if (v == &cfg.epic) return fresh_.epic; if (v == &cfg.bass) return fresh_.bass; if (v == &cfg.ott) return fresh_.ott; if (v == &cfg.cut) return 0.5f; for (const auto& s : cfg.part) if (v == &s.fxAmount) return 1.0f; return 0.5f; }
             void mouseMove (const juce::MouseEvent& e) override { mouse = e.position; repaint(); }
             void mouseExit (const juce::MouseEvent&) override { mouse = { -1, -1 }; repaint(); }
             void mouseDown (const juce::MouseEvent& e) override

@@ -29,7 +29,7 @@ namespace cnc::impact
     {
         e.setAttribute ("instrument", kDef[s.instrument].name); e.setAttribute ("preset", presets (s.instrument)[(size_t) s.preset].name);
         e.setAttribute ("distance", (double) s.distance); e.setAttribute ("mark", (double) s.mark); e.setAttribute ("bend", (double) s.bend);
-        e.setAttribute ("epic", (double) s.epic); e.setAttribute ("bass", (double) s.bass); e.setAttribute ("ott", (double) s.ott); e.setAttribute ("phrase", s.phrase);
+        e.setAttribute ("epic", (double) s.epic); e.setAttribute ("bass", (double) s.bass); e.setAttribute ("ott", (double) s.ott); e.setAttribute ("phrase", s.phrase); e.setAttribute ("cut", (double) s.cut);
         for (int k = 0; k < kBig; ++k) e.setAttribute (kDef[s.instrument].big[k], (double) s.big[(size_t) k]);
         for (int q = 0; q < kParts; ++q)
         {
@@ -47,14 +47,26 @@ namespace cnc::impact
         what = what == "forge stones" ? juce::String ("Forge row") : what.substring (0, 1).toUpperCase() + what.substring (1);
         return (who == "Palisade" && part == 3 ? "s:Palisade:" + what : "m:" + who + ":" + what).toStdString();
     }
+    inline juce::XmlElement renamed (const juce::XmlElement& e)
+    {
+        juce::XmlElement now (e); now.setAttribute ("instrument", "Loop");
+        static const char* const was[] = { "Motor", "Teeth", "Strain", "Rattle", "Load", "Wear", "Looseness", "Rhythm" };
+        static const char* const is[] = { "Drone", "Pulse", "Swell", "Scatter", "Intensity", "Wobble", "Scatter", "Swing" };
+        static const char* const ends[] = { "", "Source", "File", "Knob", "Level", "Mute", "Solo", "Fx", "FxPreset", "FxAmount" };
+        std::vector<std::pair<juce::String, juce::String>> take;
+        for (int i = 0; i < 8; ++i) for (const char* end : ends) { const auto a = juce::String (was[i]) + end; if (e.hasAttribute (a) && (i < 4 || *end == 0)) take.push_back ({ juce::String (is[i]) + end, e.getStringAttribute (a) }); }
+        for (const auto& t : take) now.setAttribute (t.first, t.second);      // (the Scatter card's level and the Scatter knob have different names: ScatterLevel and Scatter)
+        return now;
+    }
     inline Settings read (const juce::XmlElement& e)
     {
         int in = 0; for (int i = 0; i < kInstruments; ++i) if (e.getStringAttribute ("instrument") == kDef[i].name) in = i;
+        if (e.getStringAttribute ("instrument") == "Machine") { auto now = renamed (e); return read (now); }      // 1.22 and before: the Loop tab's old names
         Settings s (in); const auto want = e.getStringAttribute ("preset");
         for (int i = 0; i < (int) presets (in).size(); ++i) if (want == presets (in)[(size_t) i].name) s.load (i);
         const auto amount = [&e] (const juce::String& n, float def) { const float v = (float) e.getDoubleAttribute (n, def); return std::isfinite (v) ? juce::jlimit (0.0f, 1.0f, v) : def; };
         const float d = (float) e.getDoubleAttribute ("distance", 1.0); s.distance = std::isfinite (d) ? juce::jlimit (1.0f, 50.0f, d) : 1.0f; s.mark = amount ("mark", 0.5f); s.bend = amount ("bend", 0.5f);
-        s.epic = amount ("epic", s.epic); s.bass = amount ("bass", s.bass); s.ott = amount ("ott", s.ott); s.phrase = juce::jlimit (0, kPhrases - 1, e.getIntAttribute ("phrase", s.phrase));
+        s.epic = amount ("epic", s.epic); s.bass = amount ("bass", s.bass); s.ott = amount ("ott", s.ott); s.cut = amount ("cut", 0.5f); s.phrase = juce::jlimit (0, kPhrases - 1, e.getIntAttribute ("phrase", s.phrase));
         for (int k = 0; k < kBig; ++k) s.big[(size_t) k] = amount (kDef[in].big[k], 0.5f);
         for (int q = 0; q < kParts; ++q)
         {
@@ -73,7 +85,7 @@ namespace cnc::impact
     }
     inline bool same (const Settings& a, const Settings& b)
     {
-        if (a.instrument != b.instrument || a.preset != b.preset || a.distance != b.distance || a.mark != b.mark || a.bend != b.bend || a.big != b.big || a.epic != b.epic || a.bass != b.bass || a.ott != b.ott || a.phrase != b.phrase) return false;
+        if (a.instrument != b.instrument || a.preset != b.preset || a.distance != b.distance || a.mark != b.mark || a.bend != b.bend || a.big != b.big || a.epic != b.epic || a.bass != b.bass || a.ott != b.ott || a.phrase != b.phrase || a.cut != b.cut) return false;
         for (int q = 0; q < kParts; ++q)
         {
             const auto &x = a.part[(size_t) q], &y = b.part[(size_t) q];
