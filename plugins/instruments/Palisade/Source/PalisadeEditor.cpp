@@ -280,7 +280,7 @@ void PalisadeStage::render (float phys)
     if (! shift.isOrigin()) put (g, "base");
     const auto world = juce::AffineTransform::translation ((float) -kArea.getX(), (float) -kArea.getY()).scaled (phys).translated ((float) shift.x, (float) shift.y);
     auto draw2 = [&] (auto&& fn) { juce::Graphics::ScopedSaveState s (g); g.addTransform (world); fn(); };
-    const auto& P = sk::rite::pal(); const int sel = ed.chosen();
+    const auto& P = sk::rite::screenPal(); const int sel = ed.chosen();
 
     draw2 ([&]
     {
@@ -507,7 +507,7 @@ PalisadeEditor::PalisadeEditor (PalisadeProcessor& p)
     strip.patternOf = [this] (int i) { showOff (typed.engineForUi().pattern(), i); };
     strip.drawMark = [] (juce::Graphics& g, juce::Rectangle<float> r, bool, float a)
     {   // a stone, in the corner of the step
-        const auto q = juce::Rectangle<float> (7.0f, 6.0f).withCentre ({ r.getRight() - 5.5f, r.getY() + 5.0f }); g.setColour (juce::Colour (0xffcfcad8).withAlpha (a)); g.fillEllipse (q); g.setColour (sk::rite::pal().bg.withAlpha (a)); g.drawEllipse (q, 1.0f);
+        const auto q = juce::Rectangle<float> (7.0f, 6.0f).withCentre ({ r.getRight() - 5.5f, r.getY() + 5.0f }); g.setColour (juce::Colour (0xffcfcad8).withAlpha (a)); g.fillEllipse (q); g.setColour (sk::rite::screenPal().bg.withAlpha (a)); g.drawEllipse (q, 1.0f);
     };
 
     door.open (p, *this, { 18, 56, W - 36, 514 }, typed.engineForUi().pattern(), strip);

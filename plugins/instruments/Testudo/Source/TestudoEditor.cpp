@@ -294,7 +294,7 @@ void TestudoStage::render (float phys)
     if (! shift.isOrigin()) put (g, "base");
     const auto world = juce::AffineTransform::translation ((float) -kArea.getX(), (float) -kArea.getY()).scaled (phys).translated ((float) shift.x, (float) shift.y);
     auto draw2 = [&] (auto&& fn) { juce::Graphics::ScopedSaveState s (g); g.addTransform (world); fn(); };
-    const auto& P = sk::rite::pal(); const int sel = ed.chosen(); const auto rf = roofName(); auto two = [] (int n) { return (n < 10 ? "0" : "") + std::to_string (n); };
+    const auto& P = sk::rite::screenPal(); const int sel = ed.chosen(); const auto rf = roofName(); auto two = [] (int n) { return (n < 10 ? "0" : "") + std::to_string (n); };
 
     // the hall behind the shields: its coals glow with the shield in front of them, and the walls with what is left in the yard
     draw2 ([&]
@@ -532,7 +532,7 @@ TestudoEditor::TestudoEditor (TestudoProcessor& p)
     strip.drawMark = [] (juce::Graphics& g, juce::Rectangle<float> r, bool, float a)
     {   // the roof, in the corner of the step
         const juce::Point<float> c { r.getRight() - 6.5f, r.getY() + 6.0f }; juce::Path p; p.addCentredArc (c.x, c.y, 5.0f, 5.0f, 0.0f, -0.5f * kPiF, 0.5f * kPiF, true); p.closeSubPath();
-        g.setColour (juce::Colour (0xffa9c06c).withAlpha (a)); g.fillPath (p); g.setColour (sk::rite::pal().bg.withAlpha (a)); g.strokePath (p, juce::PathStrokeType (1.0f));
+        g.setColour (juce::Colour (0xffa9c06c).withAlpha (a)); g.fillPath (p); g.setColour (sk::rite::screenPal().bg.withAlpha (a)); g.strokePath (p, juce::PathStrokeType (1.0f));
     };
 
     door.open (p, *this, { 18, 56, W - 36, 514 }, typed.engineForUi().pattern(), strip);

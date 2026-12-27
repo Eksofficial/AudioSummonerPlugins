@@ -369,7 +369,7 @@ void DeadfallStage::render (float phys)
     if (! shift.isOrigin()) put (g, "base");
     const auto world = juce::AffineTransform::translation ((float) -kArea.getX(), (float) -kArea.getY()).scaled (phys).translated ((float) shift.x, (float) shift.y);
     auto draw2 = [&] (auto&& fn) { juce::Graphics::ScopedSaveState s (g); g.addTransform (world); fn(); };
-    const auto& P = sk::rite::pal(); const float zp = -kU * 0.8660254f;
+    const auto& P = sk::rite::screenPal(); const float zp = -kU * 0.8660254f;
 
     draw2 ([&] { ed.drawRunes (g, kArea.toFloat()); });
 

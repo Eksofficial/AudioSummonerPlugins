@@ -378,7 +378,7 @@ void CaltropStage::render (float phys)
     const auto world = juce::AffineTransform::translation ((float) -kArea.getX(), (float) -kArea.getY()).scaled (phys).translated ((float) shift.x, (float) shift.y);
     auto draw2 = [&] (auto&& fn) { juce::Graphics::ScopedSaveState s (g); g.addTransform (world); fn(); };
     auto oval = [&g] (juce::Point<float> c, float r) { g.fillEllipse (c.x - r, c.y - r * 0.5f, 2.0f * r, r); };
-    const auto& P = sk::rite::pal(); const int un = juce::jlimit (0, kNumUnder - 1, choice (pUnder)), lo = juce::jlimit (0, kNumLoose - 1, choice (pThings)); const float am = param (pLoose) * 0.01f;
+    const auto& P = sk::rite::screenPal(); const int un = juce::jlimit (0, kNumUnder - 1, choice (pUnder)), lo = juce::jlimit (0, kNumLoose - 1, choice (pThings)); const float am = param (pLoose) * 0.01f;
     const float h = lift(), dx = shaking * (calm ? 0.9f : 3.5f), skinY = sy (0.0f, art::kSkin), cx = kX + dx;
 
     draw2 ([&]

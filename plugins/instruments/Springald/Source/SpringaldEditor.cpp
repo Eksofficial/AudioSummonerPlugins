@@ -357,7 +357,7 @@ void SpringaldStage::drawStrings (juce::Graphics& g, bool front)
     static const juce::Colour C[kNumStringNames] = { juce::Colour (0xfff0d9a0), juce::Colour (0xffdfe6f5), juce::Colour (0xfff2b189), juce::Colour (0xffe8b45e), juce::Colour (0xfff29aa8), juce::Colour (0xffb4ecf5), juce::Colour (0xffffb04a), juce::Colour (0xffff7a5c), juce::Colour (0xff7fe0ff), juce::Colour (0xff6fc2ff), juce::Colour (0xffa9f0e4),
         juce::Colour (0xffffd36e), juce::Colour (0xffe6b8ff), juce::Colour (0xffb8e986), juce::Colour (0xffff8f8f), juce::Colour (0xffc9d2e8), juce::Colour (0xff9dffb0), juce::Colour (0xffd0b0ff) };
     const auto b = bowAt (drawn); if ((mix (b.ny, b.ty, 1.0f / b.tx) < art::kSkein[1]) != front) return;                // (they pass the posts on one side or the other)
-    const int n = chord().n; const float zN = phase == loosed || phase == fetch ? art::kSkein[2] : zAt (b.ny); const bool full = sk::motion::on(); const auto& P = sk::rite::pal(); const auto col = C[choice (pString, kNumStringNames)];
+    const int n = chord().n; const float zN = phase == loosed || phase == fetch ? art::kSkein[2] : zAt (b.ny); const bool full = sk::motion::on(); const auto& P = sk::rite::screenPal(); const auto col = C[choice (pString, kNumStringNames)];
     for (int k = 0; k < 4; ++k)
     {
         const float dz = ((float) k - 1.5f) * 0.17f; const auto p0 = at3 (-b.tx, b.ty, art::kSkein[2] + dz), p1 = at3 (b.tx, b.ty, art::kSkein[2] + dz), m = at3 (0.0f, b.ny, zN + dz);
@@ -388,7 +388,7 @@ void SpringaldStage::render (float phys)
     g.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
     const auto world = juce::AffineTransform::translation ((float) -kArea.getX(), (float) -kArea.getY()).scaled (phys).translated ((float) shift.x, (float) shift.y);
     auto draw2 = [&] (auto&& fn) { juce::Graphics::ScopedSaveState s (g); g.addTransform (world); fn(); };
-    const auto& P = sk::rite::pal(); const float B = art::kBoard[0], hw = art::kBoard[2];
+    const auto& P = sk::rite::screenPal(); const float B = art::kBoard[0], hw = art::kBoard[2];
 
     if (shift.isOrigin()) { draw2 ([&] { ed.drawRunes (g, kArea.toFloat()); }); if (energy > 0.0f) g.drawImageAt (still, 0, 0); }      // (the runes are behind the target)
     else { draw2 ([&] { ed.drawRunes (g, kArea.toFloat()); }); g.drawImageAt (still, shift.x, shift.y); }
