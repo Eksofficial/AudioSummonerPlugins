@@ -199,7 +199,7 @@ namespace cnc::ui
                     gilt (g, r.reduced (0.5f).withTrimmedBottom (3.5f), 12, 5, 11, 0.75f);
                 }
                 const int f = fps(); const Col muted = col (T().muted), ink = col (T().text); const float yB = base();
-                text (g, "Timing", R (22, 12, 120, 22), fell (19), ink); diamondRule (g, 22, 114, 35, 0.9f);
+                text (g, "Timing", R (22, 12, 120, 22), fell (19), ink); diamondRule (g, 22, 114, 32, 0.9f);
                 text (g, f > 0 ? "hit: frame " + Str (juce::roundToInt (hit * (float) f)) + ", " + Str (hit, 2) + " s" : "hit: " + Str (hit, 2) + " s", R (15, 60, 160, 18), mono (11), col (T().accentText));
                 text (g, "Everything", R (15, 80, 150, 20), fell (16), ink); text (g, "with the low end under it", R (15, 99, 160, 14), plex (10.5f), muted);
                 for (int i = 0; ; ++i) { const float u = step * (float) i, t = u / (float) (f > 0 ? f : 1); if (t > range * 1.0001f || i > 80) break; const float x = xOf (t); g.setColour (col (T().line2, 0.30f)); g.fillRect (R (x, kTop, 1, yB - kTop)); text (g, f > 0 ? Str (juce::roundToInt (u)) : Str (u, step < 1 ? 2 : 0), R (x + 3, 22, 40, 13), mono (9.5f), muted); }
