@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Chisel 1.28.0",
+ "caption": "Chisel with the Neutral preset",
  "cover": {
   "motif": "wave",
   "seed": 26
@@ -153,7 +153,7 @@
      [
       "Character",
       "0–100 %",
-      "0 listens to the input (smooth, modern, exact). 100 listens to its own output (the feedback of an old compressor: it breathes and punches). In between blends them. The Ratio stays what the dial says, except above about 80, where the highest ratios top out (5:1 at 100)."
+      "0 listens to the input (smooth, modern, exact). 100 listens to its own output (the feedback of an old compressor: it breathes and punches). In between blends them."
      ],
      [
       "Sidechain HP",
@@ -323,7 +323,7 @@
      [
       "Loud EQ",
       "0–100 %",
-      "Loud EQ: a second EQ curve for when the sound is loud. The quiet curve is your normal EQ; as the whole sound gets louder, the EQ slides to the loud curve. Use it on sounds that swing between quiet and loud: wind, crowds, engines, long booms. On a steady sound it is just a fixed EQ. 0 is off, 50 goes half-way, 100 goes all the way."
+      "Loud EQ: a second EQ curve for when the sound is loud. The quiet curve is your normal EQ; as the whole sound gets louder, the EQ slides to the loud curve. Use it on sounds that swing between quiet and loud: wind, crowds, engines, long booms."
      ],
      [
       "Quiet Level",
@@ -353,7 +353,7 @@
      [
       "Node 1–6 Loud Gain",
       "-18–18 dB",
-      "Loud gain: this node's gain on the LOUD curve, where it goes when the whole sound is loud. The node's own Gain is where it sits when the sound is quiet. The same as its Gain = this node does not move. It is easier to draw: press LOUD over the main graph and drag the node. A notch and the cuts have no gain, so they do not move."
+      "Loud gain: this node's gain on the LOUD curve, where it goes when the whole sound is loud. The node's own Gain is where it sits when the sound is quiet. The same as its Gain = this node does not move."
      ],
      [
       "All Nodes Mode",
@@ -388,7 +388,7 @@
      [
       "Fix Layer",
       "on / off",
-      "The Fix layer: cuts that LEARN places on its own (Fix mode) for problems that come and go. They work only while a band sticks out. They are not nodes you edit. Off turns them off; the six nodes are untouched."
+      "The Fix layer: cuts that LEARN places on its own (Fix mode) for problems that come and go. They work only while a band sticks out. They are not nodes you edit."
      ],
      [
       "Fix Layer Amount",
@@ -408,7 +408,7 @@
      [
       "Compressor Bands",
       "1 Band / 3 Bands / 4 Bands",
-      "How many bands the compressor works in. 1 Band is the single compressor on the main page. 3 or 4 Bands split the sound at the crossovers and give every band its own threshold, ratio, attack, release and gain (the COMP page). On the main page Ratio, Attack, Release, Side HP and the detector's Tilt are not used then; Threshold moves every band's threshold together (-18 dB leaves them as they are); Knee, Character, Mix, Makeup and Auto still work."
+      "How many bands the compressor works in. 1 Band is the single compressor on the main page. 3 or 4 Bands split the sound at the crossovers and give every band its own threshold, ratio, attack, release and gain (the COMP page)."
      ],
      [
       "Crossover 1–3",
@@ -448,7 +448,7 @@
      [
       "Node 1–6 Chases",
       "Stays / Chases",
-      "Stays: the node keeps the frequency, gain and Q you set. Chases: the node hunts for the peak (for a cut) or the dip (for a boost) near its place, and its gain and Q move with it, within Chase Range and at Chase Speed. Use it for a ring or a whistle that changes pitch. The gain you set is the most it does. Bell and Notch nodes only."
+      "Stays: the node keeps the frequency, gain and Q you set. Chases: the node hunts for the peak (for a cut) or the dip (for a boost) near its place, and its gain and Q move with it, within Chase Range and at Chase Speed. Use it for a ring or a whistle that changes pitch."
      ],
      [
       "Chase Range",
@@ -548,7 +548,7 @@
   ],
   "notes": [
    "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
-   "Version 1.7.0."
+   "Version 1.28.0."
   ]
  }
 }

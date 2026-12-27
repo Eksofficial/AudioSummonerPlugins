@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.29.0",
+   "1.31.0",
    "current version"
   ],
   [
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Chantry 1.8.0",
+ "caption": "Chantry with the Chorus preset",
  "cover": {
   "motif": "wave",
   "seed": 10
@@ -223,7 +223,7 @@
      [
       "Placement",
       "Spread / Pairs / Rear Odd / Rings",
-      "How the lines are laid out in the room: Spread evenly, in Pairs, odd lines Rear (behind you), or Rings that turn in opposite directions."
+      "How the lines are laid out in the room: Spread evenly, in Pairs, odd lines Rear (behind you), or Rings that turn in opposite directions. Only on 5.1 and 7.1 (or with the monitor key on): a stereo track has just its two sides."
      ],
      [
       "Rotate",
@@ -343,9 +343,18 @@
    ]
   },
   {
-   "title": "Presets and version 1.29.0",
+   "title": "New in 1.30 and 1.31",
+   "bullets": [
+    "Tuned lines ring at their note.",
+    "**Glide** takes the time it shows.",
+    "**Distance** stays under the Ceiling.",
+    "The sliders are now lit channels, with no knob."
+   ]
+  },
+  {
+   "title": "Presets and version 1.31.0",
    "paras": [
-    "**65 presets** ship with Chantry 1.29.0."
+    "**65 presets** ship with Chantry 1.31.0."
    ],
    "bullets": [
     "Chorus",
@@ -393,7 +402,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Chantry is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.29.0."
+    "Chantry is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.31.0."
    ]
   }
  ],
@@ -410,7 +419,7 @@
   ],
   "notes": [
    "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
-   "Version 1.8.0."
+   "Version 1.31.0."
   ]
  }
 }

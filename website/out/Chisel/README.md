@@ -23,7 +23,7 @@ An EQ and a compressor built for sound design. Six EQ nodes, each with its own d
 ## Good to know
 
 - Licence key: paste it with the button in the window (starts with AS-); it works offline.
-- Version 1.7.0.
+- Version 1.28.0.
 
 ## More
 

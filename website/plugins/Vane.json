@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.23.0",
+   "1.26.1",
    "current version"
   ],
   [
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Vane 1.5.0",
+ "caption": "Vane with the Vane preset",
  "cover": {
   "motif": "wave",
   "seed": 35
@@ -178,7 +178,7 @@
      [
       "Phase Spread",
       "0–100 %",
-      "Twists the Orbit so the speakers are out of step with each other: 0 is the plain orbit, 100 turns it a full circle further round the room."
+      "How much of the Orbit's turn the speakers share: 0 is the plain orbit, each speaker opening as the spot passes it; higher brings them closer together, and at 100 (Circle, Figure 8) every speaker opens and closes at once. In Ping-pong it puts them out of step instead."
      ],
      [
       "Smooth",
@@ -278,7 +278,7 @@
      [
       "Export Kind",
       "Pass / Sweep / Fly-by",
-      "Pass: your sound goes through the filter once, with the Orbit running at its own Rate (or the song's tempo). Sweep: the Orbit makes exactly Sweep Turns turns over the length of the sound, whatever the Rate. Fly-by: your sound is flown past you once (set on the GAME page) over its Fly Time."
+      "Pass: your sound goes through the filter once, with the Orbit running at its own Rate (or the song's tempo). Sweep: the Orbit makes exactly Sweep Turns turns over the length of the sound, whatever the Rate. Fly-by: your sound is flown past you once over its own length, on the path set on the GAME page (Fly Time is not used)."
      ],
      [
       "Sweep Turns",
@@ -388,9 +388,18 @@
    ]
   },
   {
-   "title": "Presets and version 1.23.0",
+   "title": "New in 1.24 to 1.26",
+   "bullets": [
+    "The headphone preview and export stay under the Ceiling.",
+    "A fly-by export no longer starts with unflown sound.",
+    "**Comb** is in tune.",
+    "The sliders are now lit channels, with no knob."
+   ]
+  },
+  {
+   "title": "Presets and version 1.26.1",
    "paras": [
-    "**48 presets** ship with Vane 1.23.0."
+    "**48 presets** ship with Vane 1.26.1."
    ],
    "bullets": [
     "Vane",
@@ -438,7 +447,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Vane is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.23.0."
+    "Vane is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.26.1."
    ]
   }
  ],
@@ -455,7 +464,7 @@
   ],
   "notes": [
    "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
-   "Version 1.5.0."
+   "Version 1.26.1."
   ]
  }
 }

@@ -2,7 +2,7 @@
 
 *A surround filter*
 
-**48** presets · **29** controls · **1.23.0** current version · **Key** one-time, works offline
+**48** presets · **29** controls · **1.26.1** current version · **Key** one-time, works offline
 
 ## What it is
 
@@ -23,7 +23,7 @@ A surround filter: Conflagration's Filter (OTA, Ladder, Comb and Formant; low-pa
 ## Good to know
 
 - Licence key: paste it with the button in the window (starts with AS-); it works offline.
-- Version 1.5.0.
+- Version 1.26.1.
 
 ## More
 
