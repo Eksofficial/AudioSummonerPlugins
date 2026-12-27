@@ -927,7 +927,7 @@ card (g, r, sel); ring (g, r, 6);
             })); ti.retab = [this, a] { return std::vector<Panel::Tab> { { "Ties", a }, { "All " + Str (tieCount (h)), a } }; };
             auto& mp = roomy (panel (R (646, kMid, 618, 100), { { "Mix pad", a, 0, [this] { return h.rowsOf (pPadX) + h.rowsOf (pPadY) > 0 || h.get (pPadX) != 0 || h.get (pPadY) != 0; } } }, [] (Panel& p, int)
             {
-                Host& H = p.h; const float W = (float) p.getWidth(), hh = (float) p.getHeight();
+                Host& H = p.h; const float W = (float) p.getWidth(), hh = (float) p.getHeight(); p.note (R (kPad + 6, 14, 200, 22), "Mix pad", col (T().text), 12).f = fell (19);
                 { const R r (kPad, 47, W - 2 * kPad, hh - 47 - 106); auto& d = p.display (r, [&H] (G& g, R q) { drawPad (g, q.withTrimmedTop (18), H, true); }); d.head = "Drag the dot between the layers"; d.mouse = [&H, r] (const juce::MouseEvent& e, int w) { padMouse (H, e.withNewPosition (e.position.translated (0, -18)), w, r.withZeroOrigin().withTrimmedBottom (18)); }; const int c[4] = { pCloseness, pPadSpread, pPadSmooth, pPadDepth }; const char* n[4] = { "Closeness", "Spread", "Smooth", "Depth" }; for (int i = 0; i < 4; ++i) p.dial (c[i], kPad + (W - 2 * kPad) / 4 * ((float) i + 0.5f), hh - 68, 22, n[i], col (T().value)); }
             })); top = { &ti, &mp };
             auto mod = [this] (const char* n, int count, int first, Col k) { std::vector<Panel::Tab> t; for (int i = 0; i < count; ++i) t.push_back ({ Str (n) + Str (i + 1), k, first + i, [this, s = first + i] { return h.rowsFrom (s) > 0; }, i == 0 ? Str() : Str (i + 1) }); return t; };      // Env 1, 2, 3, 4: the family's name once

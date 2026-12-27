@@ -926,8 +926,8 @@ namespace cnc::ui
                 const auto& k = six[f];
                 for (int i = 0; i < k.n; ++i)
                 {
-                    const float cx = 956 + 124.0f * (float) (i % 3), cy = 588 + 72.0f * (float) (i / 3) + e; const int c = f == xEq ? eqBand (band[i], 1) : fxP (f, k.d[i]);
-                    auto& d = put<Dial> (R (cx - 46, cy - 30, 92, 70), c, k.name[i], own); d.rad = 20; d.nameSize = 11; d.numSize = 10.5f; d.setTitle (k.name[i]); d.tip = Str (k.name[i]) + ".";
+                    const float cx = 956 + 124.0f * (float) (i % 3), cy = 583 + 70.0f * (float) (i / 3) + e; const int c = f == xEq ? eqBand (band[i], 1) : fxP (f, k.d[i]);
+                    auto& d = put<Dial> (R (cx - 46, cy - 30, 92, 70), c, k.name[i], own); d.rad = 19; d.nameSize = 11; d.numSize = 10.5f; d.setTitle (k.name[i]); d.tip = Str (k.name[i]) + ".";
                 }
             }
             // ---- the pop-ups: the modulators, the weight's details, the takes and the files
@@ -1008,8 +1008,8 @@ namespace cnc::ui
                 Host* H = &h; const int l = h.layer, en = h.engineOf (l); if (en >= kEngines) { h.p.desk.drawer = 0; return; }
                 const float e = extra() * 0.5f; const Col own = slotPage (l);
                 put<Drawer> (R (100, 76 + e, 1080, 690), Str (l + 1) + " " + engineWord (h, l), l); closeKey (R (1148, 86 + e, 22, 22));
-                put<ModulePill> (R (420, 106 + e, 260, 24), l, -1);
-                button (R (690, 106 + e, 60, 24), "Roll", [this] { roll(); }, "New values for the six source dials.");
+                put<ModulePill> (R (420, 90 + e, 260, 24), l, -1);
+                button (R (690, 90 + e, 60, 24), "Roll", [this] { roll(); }, "New values for the six source dials.");
                 auto& toy = put<BigToy> (R (118, 140 + e, 300, 330), l); toy.corner = true;
                 juce::StringArray items; int c = 0; bool redial = false;
                 if (model (l, items, c, redial)) { auto& m = put<Menu> (R (118, 478 + e, 300, 22), items, [H, c] { return H->geti (c); }, [H, c, l, redial] (int v) { if (H->engineOf (l) == eFlame) pickAlgorithm (*H, l, v); else H->change (c, (float) v); if (redial) { const int en2 = H->engineOf (l); for (int d = 0; d < kDials; ++d) { const auto& i = dialInfo (en2, d, v); H->change (layerP (l, d), unwarp (i.def, i.lo, i.hi, i.centre)); } } H->audition(); H->remake(); }); m.colour = col (T().text); }
@@ -1039,10 +1039,10 @@ namespace cnc::ui
                 button (R (1010, 726 + e, 150, 24), "Every setting >", [H] { H->p.desk.drawer = 10; H->remake(); }, "Every setting of this layer's sound, and the two filters.");
             }
             // ---- the modulators there are, in a row, to drag onto a dial
-            void sourceRow (float y)
+            void sourceRow (float y)      // two rows, so that every name is whole
             {
-                const auto all = stripSources(); const float one = 1040.0f / (float) all.size();
-                for (size_t i = 0; i < all.size(); ++i) { auto u = sourceCell (h, all[i]); u->setBounds (R (118 + one * (float) i, y, one - 2, 36).toNearestInt()); addAndMakeVisible (*u); into->push_back (std::move (u)); }
+                const auto all = stripSources(); const size_t half = (all.size() + 1) / 2; const float one = 1044.0f / (float) half;
+                for (size_t i = 0; i < all.size(); ++i) { auto u = sourceCell (h, all[i]); u->setBounds (R (118 + one * (float) (i % half), y + 38.0f * (float) (i / half), one - 2, 36).toNearestInt()); addAndMakeVisible (*u); into->push_back (std::move (u)); }
             }
             void deep (std::unique_ptr<Panel> u, R r) { u->setBounds (r.toNearestInt()); addAndMakeVisible (*u); u->make(); into->push_back (std::move (u)); }
             // ---- every setting of the chosen layer's sound, and the two filters
@@ -1051,16 +1051,16 @@ namespace cnc::ui
                 const float e = extra() * 0.5f; const int l = h.layer;
                 put<Drawer> (R (100, 76 + e, 1080, 690), "Layer " + Str (l + 1) + ": every setting", l); closeKey (R (1148, 86 + e, 22, 22));
                 button (R (1020, 85 + e, 110, 24), "< Layer", [this] { h.p.desk.drawer = 9; h.remake(); }, "Back to the layer's own pop-up.");
-                deep (makeSynthPanel (h), R (118, 118 + e, 590, 596)); deep (makeFilterPanel (h), R (718, 118 + e, 444, 596));
-                sourceRow (722 + e);
+                deep (makeSynthPanel (h), R (118, 116 + e, 590, 562)); deep (makeFilterPanel (h), R (718, 116 + e, 444, 562));
+                sourceRow (682 + e);
             }
             // ---- the envelopes, the LFOs and the rest
             void modsPop()
             {
                 const float e = extra() * 0.5f;
                 put<Drawer> (R (100, 76 + e, 1080, 690), "Modulators", 4); closeKey (R (1148, 86 + e, 22, 22));
-                sourceRow (110 + e);
-                for (int i = 0; i < 3; ++i) deep (makeModPanel (h, i), R (118, 154 + e + 202.0f * (float) i, 1044, 196));
+                sourceRow (108 + e);
+                for (int i = 0; i < 3; ++i) deep (makeModPanel (h, i), R (118, 188 + e + 191.0f * (float) i, 1044, 187));
             }
             void buildPop()      // what a key opens over the page
             {
@@ -1137,7 +1137,7 @@ namespace cnc::ui
                 for (int m = 0; m < 8; ++m)
                 {
                     const auto& nm = h.st().macroName[(size_t) m]; const Str n = nm[0] ? Str (nm.data()) : Str (control (pMacros + m).name).fromLastOccurrenceOf (" ", false, false);
-                    auto& d = put<Dial> (R (652.0f + 76.0f * (float) m, 731 + e, 74, 66), pMacros + m, n, col (T().value)); d.rad = 18; d.numSize = 10; d.nameSize = 11; d.setTitle (n); d.tip = n + ".";
+                    auto& d = put<Dial> (R (652.0f + 76.0f * (float) m, 727 + e, 74, 66), pMacros + m, n, col (T().value)); d.rad = 17; d.numSize = 10; d.nameSize = 11; d.setTitle (n); d.tip = n + ".";
                 }
                 button (R (1150, 712 + e, 108, 18), "What they move", [H] { H->goTo (3); }, "What each macro moves: Forces.");
                 // ---- modulators to drag from

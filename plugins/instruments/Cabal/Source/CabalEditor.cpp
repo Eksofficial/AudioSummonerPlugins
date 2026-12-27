@@ -23,7 +23,7 @@ namespace cnc::ui
 
     static const char* const kPageName[kPages] = { "Mods & Ties", "Ties", "Crypt", "Forces", "Rites", "Grimoire", "Main" };
     static const char* const kPageSub[kPages] = { "modulators, ties and mix pad", "routing", "effects", "modulation", "sequence", "presets", "the whole sound on one screen" };
-    static const float kPageX[kPages] = { 532, 0, 0, 0, 0, 668, 458 }, kPageW[kPages] = { 132, 45, 58, 70, 56, 124, 70 };
+    static const float kPageX[kPages] = { 532, 0, 0, 0, 0, 680, 458 }, kPageW[kPages] = { 144, 45, 58, 70, 56, 124, 70 };
     static const int kPageOrder[3] = { kMain, 0, 5 };                                              // the tabs, left to right; the other pages open as pop-ups
     static bool isPop (int i) { return i >= 1 && i <= 4; }
 
