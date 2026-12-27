@@ -113,7 +113,11 @@ namespace sk::rite::wide
                 g.setColour (on ? P.accent.withAlpha (0.24f) : P.bg.withAlpha (0.8f)); g.fillRoundedRectangle (r, 3.0f);
                 g.setColour (on || over ? P.accent : P.line); g.drawRoundedRectangle (r, 3.0f, on ? 1.6f : 1.0f);
                 g.setColour (on || over ? P.ink : P.dim); g.setFont (cinzel (11.0f).withExtraKerningFactor (0.05f));
+               #ifdef SK_GRIMOIRE_KEEP
+                g.drawFittedText (word (i), r.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.65f);   // squeezed rather than cut off
+               #else
                 g.drawFittedText (word (i), r.toNearestInt().reduced (3, 0), juce::Justification::centred, 1, 0.8f);
+               #endif
             }
         }
         void mouseMove (const juce::MouseEvent& e) override { setHover (at (e.position)); }

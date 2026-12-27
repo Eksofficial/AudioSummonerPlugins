@@ -553,6 +553,7 @@ namespace
     {
         auto s = sk::rite::wide::spec ("Loot", kAbout, drawMark);
         s.gearTip = "Light mode, Trigger, Dry Input, Ceiling and Lock random";
+        s.sub = "pickup and reward sounds for games";
         return s;
     }
 

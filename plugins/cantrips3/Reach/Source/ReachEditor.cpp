@@ -195,6 +195,13 @@ void ReachStage::draw (juce::Graphics& g)
     else if (haveView && view.armed) state = "ARMED: SAY SOMETHING";
     g.drawText (state, juce::Rectangle<float> (plate.getX() + 10.0f, plate.getY() + 7.0f, 220.0f, 10.0f), juce::Justification::centredLeft, false);
 
+    // the lines under the picture lie on the window itself, so they take its ink (on parchment the screen's greys are too pale)
+   #ifdef SK_GRIMOIRE_KEEP
+    const auto below = sk::rite::pal().dim, spark = sk::gm::day() ? sk::rite::pal().ink : kCream;
+   #else
+    const auto below = P.dim, spark = kCream;
+   #endif
+    g.setColour (below);
     g.setFont (mono (8.0f));
     g.drawFittedText ("The machine sees this voice as " + juce::String (juce::roundToInt (param (pBands))) + " bands, " + juce::String (juce::roundToInt (param (pHold))) + " frames wide, in "
                       + juce::String (juce::roundToInt (param (pColours))) + " colours. It speaks at " + juce::String (juce::roundToInt (param (pPitch))) + " Hz.",
@@ -210,12 +217,13 @@ void ReachStage::draw (juce::Graphics& g)
             g.setColour (c);
             if (cross) { g.fillRect (x - 1.0f, y + 4.0f, 9.0f, 3.0f); g.fillRect (x + 2.0f, y + 1.0f, 3.0f, 9.0f); }
             else g.fillRect (x, y + 2.0f, 8.0f, 8.0f);
-            g.setColour (P.dim); g.drawText (text, juce::Rectangle<float> (x + 14.0f, y, 110.0f, 12.0f), juce::Justification::centredLeft, false);
+            g.setColour (below); g.drawText (text, juce::Rectangle<float> (x + 14.0f, y, 110.0f, 12.0f), juce::Justification::centredLeft, false);
             x += 14.0f + g.getCurrentFont().getStringWidthFloat (text) + 18.0f;
         };
-        key (kPink, "THE VOICE", false); key (kPurple, "THE MACHINE", false); key (kCream, "THE SPARK", true);
-        g.setColour (P.dim.withAlpha (0.8f));
-        g.drawText ("ONE BLOCK = ONE BAND FOR " + juce::String (juce::roundToInt (param (pHold))) + " FRAMES", juce::Rectangle<float> (250.0f, y, 248.0f, 12.0f), juce::Justification::centredRight, false);
+        key (kPink, "THE VOICE", false); key (kPurple, "THE MACHINE", false); key (spark, "THE SPARK", true);
+        g.setColour (below.withAlpha (0.8f));
+        const float from = juce::jmax (250.0f, x + 4.0f);   // never into the last key's words
+        g.drawFittedText ("ONE BLOCK = ONE BAND FOR " + juce::String (juce::roundToInt (param (pHold))) + " FRAMES", juce::Rectangle<float> (from, y, 498.0f - from, 12.0f).toNearestInt(), juce::Justification::centredRight, 1, 0.7f);
     }
     g.setColour (P.line);
     g.drawLine (30.0f, 316.0f, 498.0f, 316.0f, 0.8f);
@@ -230,7 +238,7 @@ void ReachStage::draw (juce::Graphics& g)
 
 //==============================================================================
 ReachEditor::ReachEditor (ReachProcessor& p)
-    : Editor (p, { "Reach", kAbout, drawMark }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
+    : Editor (p, { "Reach", kAbout, drawMark, 0, 0, {}, {}, false, 0, "a voice reaches for a machine" }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
       set (p, "Reach", [] (const sk::rite::TakeSet<ReachProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<ReachProcessor>::Out& out)
       {
           const double ratio = s.meta[0] > 1000.0f ? s.meta[0] / s.rate : 1.0;

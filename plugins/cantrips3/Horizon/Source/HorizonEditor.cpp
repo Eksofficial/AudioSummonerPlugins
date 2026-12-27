@@ -224,7 +224,7 @@ void HorizonStage::draw (juce::Graphics& g)
 
 //==============================================================================
 HorizonEditor::HorizonEditor (HorizonProcessor& p)
-    : Editor (p, { "Horizon", kAbout, drawMark }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
+    : Editor (p, { "Horizon", kAbout, drawMark, 0, 0, {}, {}, false, 0, "a sound falls into a black hole" }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
       set (p, "Horizon", [] (const sk::rite::TakeSet<HorizonProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<HorizonProcessor>::Out& out)
       {
           const double ratio = s.meta[0] > 1000.0f ? s.meta[0] / s.rate : 1.0;

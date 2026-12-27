@@ -11,3 +11,4 @@ summoner_add_plugin(Congregation Cong "Generator|Spatial"
 
 # light mode (docs/design-system/light-skin.md)
 target_compile_definitions(Congregation PUBLIC SK_LIGHT_PARCHMENT=1)
+summoner_grimoire_keep(Congregation)

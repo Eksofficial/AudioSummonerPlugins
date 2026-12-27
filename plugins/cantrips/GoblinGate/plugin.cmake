@@ -10,3 +10,4 @@ summoner_add_plugin(GoblinGate Gbgt "Pitch Shift"
 )
 
 target_compile_definitions(GoblinGate PUBLIC SK_LIGHT_PARCHMENT=1)
+summoner_grimoire_cantrip(GoblinGate)

@@ -10,3 +10,4 @@ summoner_add_plugin(Lich Lich "Pitch Shift|Distortion"
 )
 
 target_compile_definitions(Lich PUBLIC SK_LIGHT_PARCHMENT=1)
+summoner_grimoire_hand(Lich)

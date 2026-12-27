@@ -10,3 +10,4 @@ summoner_add_plugin(Loot Loot "Generator|Pitch Shift"
 )
 
 target_compile_definitions(Loot PUBLIC SK_LIGHT_PARCHMENT=1)
+summoner_grimoire_keep(Loot)

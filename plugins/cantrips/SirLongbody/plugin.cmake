@@ -12,3 +12,4 @@ summoner_add_plugin(SirLongbody Slgb "Pitch Shift|Tools"
 )
 
 target_compile_definitions(SirLongbody PUBLIC SK_LIGHT_PARCHMENT=1)
+summoner_grimoire_cantrip(SirLongbody)

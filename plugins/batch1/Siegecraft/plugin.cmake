@@ -11,3 +11,4 @@ summoner_add_plugin(Siegecraft Sgcr "Spatial|Generator"
 )
 
 target_compile_definitions(Siegecraft PUBLIC SK_LIGHT_PARCHMENT=1)
+summoner_grimoire_hand(Siegecraft)

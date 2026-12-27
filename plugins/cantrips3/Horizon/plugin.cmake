@@ -10,3 +10,4 @@ summoner_add_plugin(Horizon Hrzn "Fx|Modulation"
 )
 
 target_compile_definitions(Horizon PUBLIC SK_LIGHT_PARCHMENT=1)
+summoner_grimoire_keep(Horizon)

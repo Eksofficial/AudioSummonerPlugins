@@ -10,3 +10,4 @@ summoner_add_plugin(Orbit Orbt "Fx|Spatial"
 )
 
 target_compile_definitions(Orbit PUBLIC SK_LIGHT_PARCHMENT=1)
+summoner_grimoire_hand(Orbit)

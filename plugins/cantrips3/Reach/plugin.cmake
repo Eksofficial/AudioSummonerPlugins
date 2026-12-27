@@ -11,3 +11,4 @@ summoner_add_plugin(Reach Rech "Fx"
 
 # light mode (docs/design-system/light-skin.md)
 target_compile_definitions(Reach PUBLIC SK_LIGHT_PARCHMENT=1)
+summoner_grimoire_keep(Reach)

@@ -28,20 +28,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.8.0 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.9.0 | Castbound | 1.21.1 |
 | Matterize | 1.15.0 | Leviathan | 1.14.0 |
-| Warband | 2.5.0 | Loot | 3.0.2 |
-| Beastiary | 1.37.0 | Lich | 3.9.1 |
-| Siegecraft | 2.14.4 |  |  |
+| Warband | 2.5.0 | Loot | 3.1.0 |
+| Beastiary | 1.37.0 | Lich | 3.10.0 |
+| Siegecraft | 2.15.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.15.0 |
 | Hearth | 1.5.1 | Mimic | 1.17.0 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.18.0 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.15.1 |
+|  |  | GoblinGate | 1.16.0 |
 |  |  | Bramble | 1.11.1 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.16.1 |
+|  |  | SirLongbody | 1.17.0 |
 | Legion | 3.8.0 | Corruption | 1.19.0 |
-| Inferno | 1.6.0 | Congregation | 1.17.3 |
+| Inferno | 1.6.0 | Congregation | 1.18.0 |
 | Liturgy | 1.20.0 | Ono | 1.15.1 |
 | Harbinger (retired) | 1.24.3 | Grindstone | 1.19.0 |
 | | | Tongues | 1.16.1 |
@@ -81,14 +81,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | |  |  |
 | | | Atlas | 1.28.1 |
 | | | Cataclysm | 2.6.1 |
-| | | Orbit | 1.5.1 |
-| | | Biome | 1.4.3 |
+| | | Orbit | 1.6.0 |
+| | | Biome | 1.5.0 |
 | | | Colosseum | 0.1.0 |
 | | | Hailstone | 0.1.1 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.7.2 |
-| | | Horizon | 1.5.1 |
-| | | Reach | 1.5.1 |
+| | | Horizon | 1.6.0 |
+| | | Reach | 1.6.0 |
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 3.0.0 |
 | | | Vane | 1.26.1 |
@@ -141,6 +141,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Loot 3.1.0, Horizon 1.6.0, Congregation 1.18.0, Reach 1.6.0, Siegecraft 2.15.0, Lich 3.10.0, Orbit 1.6.0, Biome 1.5.0, GoblinGate 1.16.0, SirLongbody 1.17.0 (2026-12-27): the grimoire look on the next three months' releases
+- **Window:** cut-corner panels and keys with fine lines and hollow diamonds, Cormorant Garamond lettering. Controls and sound unchanged.
+- **Dark:** each plugin keeps its own colours. The cantrips keep their pixel scenes.
+- **Light:** parchment. Congregation gets the blot of ink under its dials.
+- Kit, opt-in (no other plugin changes): the existing `_keep`, `_hand` and `_cantrip`, see `docs/design-system/grimoire-skin.md`.
+- Drawn with the screenshot tool on Linux only; not built for a DAW.
+
 ### Aether 1.23.0, Corruption 1.19.0, Grindstone 1.19.0, Ouroboros 1.22.0, Vessel 2.13.0, Gnomicide 1.15.0, Mimic 1.17.0, Bonecrawl 1.18.0, Warband 2.5.0, Matterize 1.15.0, QuickSolo71 1.8.0, Upmix71 2.9.0, DownmixCheck 1.16.0 (2026-12-27): the grimoire look on the released plugins
 - **Window:** cut-corner panels and keys with fine lines and hollow diamonds, Cormorant Garamond lettering. Controls and sound unchanged.
 - **Dark:** each plugin keeps its own colours. Warband keeps its art, and the cantrips keep their pixel scenes.
