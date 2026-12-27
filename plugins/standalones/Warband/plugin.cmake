@@ -51,3 +51,6 @@ target_link_libraries(Warband
 
 # the version shown in the editor (Brand.h)
 target_compile_definitions(Warband PRIVATE "SK_PLUGIN_VERSION=\"${Warband_VERSION}\"")
+
+# The grimoire look (Grimoire.h): cut corners, Cormorant Garamond, the parchment in Light; Dark keeps its colours
+summoner_grimoire_stand(Warband)

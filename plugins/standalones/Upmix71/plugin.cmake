@@ -51,3 +51,6 @@ target_include_directories(Upmix71 PRIVATE
 # the version shown in the editor (Brand.h)
 target_compile_definitions(Upmix71 PRIVATE "SK_PLUGIN_VERSION=\"${Upmix71_VERSION}\"")
 target_compile_definitions(Upmix71 PUBLIC GRIMOIRE_LIGHT=1)
+
+# The grimoire look (Grimoire.h): cut corners, Cormorant Garamond, the parchment in Light; Dark keeps its colours
+summoner_grimoire_stand(Upmix71)

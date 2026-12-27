@@ -25,8 +25,15 @@ namespace sk::gm
     inline const Theme kSlate { 0xff1d2129, 0xff1d2129, 0xff262b35, 0xff101318, 0xff4c4d52, 0xffe8dcbc, 0xffa9a08c, 0xffbf9f5f, 0xffc23b2b, 0xffe8683f, 0xffe0d4b4, 0xff1f2028 };
 
     inline bool day() { return sk::lightmode::on(); }
+   #ifdef SK_GRIMOIRE_KEEP
+    // Dark keeps the plugin's own colours (sk::rite::keepPalette sets them); Light is the parchment, as everywhere.
+    inline Theme& ownDark() { static Theme t = kDark; return t; }
+    inline const Theme& theme() { return day() ? kLight : ownDark(); }
+    inline const Theme& screenTheme() { return day() ? kSlate : ownDark(); }
+   #else
     inline const Theme& theme() { return day() ? kLight : kDark; }
     inline const Theme& screenTheme() { return day() ? kSlate : kDark; }
+   #endif
     inline juce::Colour col (juce::uint32 argb, float alpha = 1.0f) { return juce::Colour (argb).withMultipliedAlpha (alpha); }
     inline juce::Colour gold (float alpha = 1.0f) { return col (theme().gold, alpha); }
     inline juce::Colour ink (float alpha = 1.0f) { return col (theme().ink, alpha); }
@@ -144,7 +151,8 @@ namespace sk::gm
 
     //==========================================================================
     // A thrown blot of ink: a ragged round, long points and drops. The same for the same seed.
-    inline void inkBlot (juce::Graphics& g, juce::Point<float> c, float rad, juce::Colour k, int seed)
+    // topReach below 1 shortens the points and drops that fly upwards, so a big blot stays clear of the header above it.
+    inline void inkBlot (juce::Graphics& g, juce::Point<float> c, float rad, juce::Colour k, int seed, float topReach = 1.0f)
     {
         juce::Random rnd (seed);
         const float tau = juce::MathConstants<float>::twoPi;
@@ -158,7 +166,8 @@ namespace sk::gm
         p.closeSubPath();
         for (int i = 0; i < 22; ++i)   // the points
         {
-            const float a = tau * ((float) i + rnd.nextFloat() * 0.8f) / 22.0f, w = 0.05f + 0.06f * rnd.nextFloat(), len = rad * (1.04f + 0.42f * rnd.nextFloat() * rnd.nextFloat());
+            const float a = tau * ((float) i + rnd.nextFloat() * 0.8f) / 22.0f, w = 0.05f + 0.06f * rnd.nextFloat(), len0 = rad * (1.04f + 0.42f * rnd.nextFloat() * rnd.nextFloat());
+            const float len = rad + (len0 - rad) * (1.0f - (1.0f - topReach) * juce::jmax (0.0f, std::cos (a)));
             auto at = [&] (float rr, float aa) { return juce::Point<float> (c.x + rr * std::sin (aa), c.y - rr * std::cos (aa)); };
             juce::Path s; s.startNewSubPath (at (rad * 0.82f, a - w * 1.6f)); s.quadraticTo (at (rad * 0.98f, a - w * 0.25f), at (len, a));
             s.quadraticTo (at (rad * 0.98f, a + w * 0.25f), at (rad * 0.82f, a + w * 1.6f)); s.closeSubPath();
@@ -167,7 +176,8 @@ namespace sk::gm
         g.setColour (k); g.fillPath (p);
         for (int i = 0; i < 90; ++i)   // the drops
         {
-            const float a = tau * rnd.nextFloat(), rr = rad * (0.96f + 0.42f * rnd.nextFloat() * rnd.nextFloat()), big = rnd.nextFloat();
+            const float a = tau * rnd.nextFloat(), rr0 = rad * (0.96f + 0.42f * rnd.nextFloat() * rnd.nextFloat()), big = rnd.nextFloat();
+            const float rr = rr0 > rad ? rad + (rr0 - rad) * (1.0f - (1.0f - topReach) * juce::jmax (0.0f, std::cos (a))) : rr0;
             const float d = 0.8f + (big > 0.94f ? rad * 0.07f : rad * 0.022f) * rnd.nextFloat();
             g.fillEllipse (juce::Rectangle<float> (d, d).withCentre ({ c.x + rr * std::sin (a), c.y - rr * std::cos (a) }));
         }
@@ -186,6 +196,17 @@ namespace sk::gm
             g.setGradientFill (juce::ColourGradient (c, x, y, c.withAlpha (0.0f), x + r, y, true));
             g.fillEllipse (x - r, y - r, r * 2.0f, r * 2.0f);
         };
+       #ifdef SK_GRIMOIRE_KEEP
+        if (! day())
+        {
+            // the plugin's own ground: a soft rise of its accent in the middle, the edges a little darker
+            cloud (juce::Colour (t.ember).withAlpha (0.07f), w * 0.5f, h * 0.52f, w * 0.72f, 1.0f);
+            juce::ColourGradient edge (juce::Colours::transparentBlack, w * 0.5f, h * 0.5f, juce::Colours::black.withAlpha (0.20f), 0.0f, 0.0f, true);
+            edge.addColour (0.6, juce::Colours::transparentBlack);
+            g.setGradientFill (edge); g.fillRect (0.0f, 0.0f, w, h);
+            return;
+        }
+       #endif
         if (! day())
         {
             // nearly flat slate: a trace of violet and of wine, and the edges a little darker

@@ -33,9 +33,9 @@ namespace
     void drawPanel (juce::Graphics& g, juce::Rectangle<float> r)
     {
         g.setGradientFill (juce::ColourGradient (fab::displayTop, 0.0f, r.getY(), fab::displayBot, 0.0f, r.getBottom(), false));
-        g.fillRoundedRectangle (r, 10.0f);
+        grimoire::fillBox (g, r, 10.0f);
         g.setColour (fab::border);
-        g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), 10.0f, 1.0f);
     }
 
     void drawCaption (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, juce::Justification j = juce::Justification::centredLeft)
@@ -316,18 +316,18 @@ void DownmixCheckAudioProcessorEditor::drawMeters (juce::Graphics& g)
         const bool cancels = (gone & (1u << ch)) != 0;
 
         g.setColour (fab::barBg);
-        g.fillRoundedRectangle (bar, 3.0f);
+        grimoire::fillBox (g, bar, 3.0f);
 
         const float pk = dbFraction (an.inPeakDb[ch]), rms = dbFraction (an.inRmsDb[ch]);
         if (pk > 0.002f)
         {
             g.setColour (col.withAlpha (0.28f));
-            g.fillRoundedRectangle (bar.withTop (bar.getBottom() - h * pk), 3.0f);
+            grimoire::fillBox (g, bar.withTop (bar.getBottom() - h * pk), 3.0f);
         }
         if (rms > 0.002f)
         {
             g.setColour (col);
-            g.fillRoundedRectangle (bar.reduced (4.0f, 0.0f).withTop (bar.getBottom() - h * rms), 2.0f);
+            grimoire::fillBox (g, bar.reduced (4.0f, 0.0f).withTop (bar.getBottom() - h * rms), 2.0f);
         }
         if (grimoire::on())   // meter embers (SkAnim.h): a channel at the clip line throws sparks
             embers.feed ({ cx, bar.getBottom() - h * pk - 2.0f }, an.inPeakDb[ch] > -1.0f ? 1.0f : 0.0f, 0.0f, -1.0f, ch);
@@ -496,7 +496,7 @@ void DownmixCheckAudioProcessorEditor::drawAnalysis (juce::Graphics& g)
                                                   : juce::String (problems) + (problems == 1 ? " PROBLEM TO FIX" : " PROBLEMS TO FIX") + "   -   use the buttons");
     const juce::Rectangle<float> hr (analysisRect.getX() + 14.0f, analysisRect.getY() + 74.0f, analysisRect.getWidth() - 28.0f, 20.0f);
     g.setColour (vc.withAlpha (0.16f));
-    g.fillRoundedRectangle (hr, 5.0f);
+    grimoire::fillBox (g, hr, 5.0f);
     g.setColour (vc);
     g.fillEllipse (hr.getX() + 8.0f, hr.getCentreY() - 5.0f, 10.0f, 10.0f);
     g.setFont (fab::caps (10.5f));
@@ -557,7 +557,7 @@ void DownmixCheckAudioProcessorEditor::drawActivity (juce::Graphics& g)
         const float y = top + rowH * (float) ch;
         const juce::Rectangle<float> row (x0, y + 1.0f, x1 - x0, rowH - 2.0f);
         g.setColour (fab::barBg);
-        g.fillRoundedRectangle (row, 2.0f);
+        grimoire::fillBox (g, row, 2.0f);
         const auto col = speakerColour (ch);
         const uint32_t gone = an.mode[juce::jlimit (0, dmx::kNumModes - 1, an.listenMode)].disappearMask;
         g.setColour ((gone & (1u << ch)) != 0 ? fab::amber : fab::text);
@@ -616,14 +616,14 @@ void DownmixCheckAudioProcessorEditor::drawLowEnd (juce::Graphics& g)
     // the share bar: LFE (violet) and the mains' bass (teal), on the input
     const juce::Rectangle<float> bar (lowRect.getX() + 16.0f, lowRect.getY() + 32.0f, 300.0f, 14.0f);
     g.setColour (fab::barBg);
-    g.fillRoundedRectangle (bar, 4.0f);
+    grimoire::fillBox (g, bar, 4.0f);
     if (! quiet)
     {
         const float w = bar.getWidth() * juce::jlimit (0.0f, 1.0f, an.lfeSharePct / 100.0f);
         g.setColour (fab::teal);
-        g.fillRoundedRectangle (bar, 4.0f);
+        grimoire::fillBox (g, bar, 4.0f);
         g.setColour (fab::violet);
-        if (w > 1.0f) g.fillRoundedRectangle (bar.withWidth (juce::jmax (8.0f, w)), 4.0f);
+        if (w > 1.0f) grimoire::fillBox (g, bar.withWidth (juce::jmax (8.0f, w)), 4.0f);
     }
     g.setColour (fab::text);
     g.setFont (fab::sans (10.5f, true));
@@ -673,11 +673,11 @@ void DownmixCheckAudioProcessorEditor::drawGuardReadout (juce::Graphics& g)
     const juce::Rectangle<float> bar (x, y + 20.0f, w, 8.0f);
     const float fr = juce::jlimit (0.0f, 1.0f, an.lfeGainReductionDb / 12.0f);
     g.setColour (fab::barBg);
-    g.fillRoundedRectangle (bar, 4.0f);
+    grimoire::fillBox (g, bar, 4.0f);
     if (fr > 0.001f)
     {
         g.setColour (fab::amber);
-        g.fillRoundedRectangle (bar.withWidth (juce::jmax (8.0f, bar.getWidth() * fr)), 4.0f);
+        grimoire::fillBox (g, bar.withWidth (juce::jmax (8.0f, bar.getWidth() * fr)), 4.0f);
     }
     g.setColour (fab::amber);
     g.setFont (fab::caps (10.0f));
@@ -686,12 +686,12 @@ void DownmixCheckAudioProcessorEditor::drawGuardReadout (juce::Graphics& g)
     drawCaption (g, "LFE LEVEL (RMS)", { x, y + 56.0f, w, 14.0f });
     const juce::Rectangle<float> bar2 (x, y + 76.0f, w, 8.0f);
     g.setColour (fab::barBg);
-    g.fillRoundedRectangle (bar2, 4.0f);
+    grimoire::fillBox (g, bar2, 4.0f);
     const float lf = dbFraction (an.lfeRmsDb);
     if (lf > 0.002f)
     {
         g.setColour (fab::violet);
-        g.fillRoundedRectangle (bar2.withWidth (juce::jmax (8.0f, bar2.getWidth() * lf)), 4.0f);
+        grimoire::fillBox (g, bar2.withWidth (juce::jmax (8.0f, bar2.getWidth() * lf)), 4.0f);
     }
     g.setColour (fab::text);
     g.setFont (fab::sans (11.0f, true));
@@ -768,9 +768,9 @@ void DownmixCheckAudioProcessorEditor::paint (juce::Graphics& g)
     auto strip = [&] (juce::Rectangle<float> r, std::initializer_list<Section> secs)
     {
         g.setColour (fab::strip);
-        g.fillRoundedRectangle (r, 10.0f);
+        grimoire::fillBox (g, r, 10.0f);
         g.setColour (fab::border);
-        g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), 10.0f, 1.0f);
         for (const auto& s : secs)
         {
             const float x0 = r.getX() + (float) (cell * s.start) + 12.0f;

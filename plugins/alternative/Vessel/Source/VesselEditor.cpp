@@ -84,7 +84,11 @@ namespace
             g.setColour (on ? skc::rust : skc::border);
             g.fillEllipse (led);
             g.setColour (on ? skc::text : skc::dim);
+           #ifdef SK_GRIMOIRE_HAND
+            g.drawFittedText ("Limiter", 146, 0, 46, getHeight(), juce::Justification::centredLeft, 1, 0.75f);
+           #else
             g.drawText ("LIMITER", 148, 0, 44, getHeight(), juce::Justification::centredLeft, false);
+           #endif
         }
     private:
         const VesselMap& map;

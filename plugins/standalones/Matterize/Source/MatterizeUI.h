@@ -306,9 +306,9 @@ public:
         }
 
         g.setColour (mzui::lightTrack);
-        g.fillRoundedRectangle (x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
+        grimoire::fillBox (g, x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
         g.setColour (mzui::lightAccent);
-        g.fillRoundedRectangle (x0, y - 1.5f, x - x0, 3.0f, 1.5f);
+        grimoire::fillBox (g, x0, y - 1.5f, x - x0, 3.0f, 1.5f);
 
         const auto thumb = juce::Rectangle<float> (16.0f, 16.0f).withCentre ({ x, y - lift });
         juce::Path tp;
@@ -379,9 +379,9 @@ public:
         }
         const bool on = getToggleState();
         g.setColour (on ? mzui::amber : (over ? mzui::navyMid.brighter (0.1f) : mzui::navyMid));
-        g.fillRoundedRectangle (b.reduced (0.5f), 4.0f);
+        grimoire::fillBox (g, b.reduced (0.5f), 4.0f);
         g.setColour (on ? mzui::amber : mzui::ice.withAlpha (0.55f));
-        g.drawRoundedRectangle (b.reduced (0.5f), 4.0f, 1.0f);
+        grimoire::drawBox (g, b.reduced (0.5f), 4.0f, 1.0f);
         g.setColour (on ? juce::Colours::black : mzui::text);
         g.setFont (mzui::sans (12.0f, true));
         g.drawText (getButtonText(), b, juce::Justification::centred, false);
@@ -458,9 +458,9 @@ public:
 
         const float rad = grimoire::on() ? 2.0f : 7.0f;
         g.setColour (grimoire::on() ? grimoire::col::bg2 : juce::Colour (0x22000000));
-        g.fillRoundedRectangle (b, rad);
+        grimoire::fillBox (g, b, rad);
         g.setColour (grimoire::on() ? grimoire::col::ember : mzui::ice.withAlpha (0.85f));
-        g.drawRoundedRectangle (b, rad, grimoire::on() ? 1.0f : 1.2f);
+        grimoire::drawBox (g, b, rad, grimoire::on() ? 1.0f : 1.2f);
         if (grimoire::on()) g.setColour (grimoire::col::line);
         g.drawLine (b.getRight() - arrowsW, b.getY(), b.getRight() - arrowsW, b.getBottom(), 1.2f);
         g.drawLine (b.getRight() - arrowsW * 0.5f, b.getY() + 7.0f, b.getRight() - arrowsW * 0.5f, b.getBottom() - 7.0f, 1.0f);

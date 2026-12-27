@@ -161,7 +161,7 @@ void MzSpectrumView::paint (juce::Graphics& g)
 
     g.setGradientFill (juce::ColourGradient (mzui::navyTop, b.getX(), b.getY(),
                                              lightSkin ? juce::Colour (0xff120d0c) : mzui::navyBot, b.getRight(), b.getBottom(), false));
-    g.fillRoundedRectangle (b, 12.0f);
+    grimoire::fillBox (g, b, 12.0f);
 
     juce::Path clipPath;
     clipPath.addRoundedRectangle (b, 12.0f);
@@ -256,9 +256,9 @@ void MzSpectrumView::paint (juce::Graphics& g)
         const float frac = juce::jlimit (0.0f, 1.0f, red / 36.0f);
 
         g.setColour (juce::Colours::black.withAlpha (0.28f));
-        g.fillRoundedRectangle (x0, 14.0f, x1 - x0, 4.0f, 2.0f);
+        grimoire::fillBox (g, x0, 14.0f, x1 - x0, 4.0f, 2.0f);
         g.setColour (bandColour (i));
-        g.fillRoundedRectangle (x1 - (x1 - x0) * frac, 14.0f, (x1 - x0) * frac, 4.0f, 2.0f);
+        grimoire::fillBox (g, x1 - (x1 - x0) * frac, 14.0f, (x1 - x0) * frac, 4.0f, 2.0f);
 
         g.setColour (bandColour (i).brighter (0.2f));
         g.setFont (mzui::sans (9.0f, true));
@@ -301,7 +301,7 @@ void MzSpectrumView::paint (juce::Graphics& g)
     g.restoreState();
 
     g.setColour (mzui::border);
-    g.drawRoundedRectangle (b.reduced (0.5f), 12.0f, 1.0f);
+    grimoire::drawBox (g, b.reduced (0.5f), 12.0f, 1.0f);
 }
 
 void MzSpectrumView::mouseMove (const juce::MouseEvent& e)
@@ -586,10 +586,10 @@ void MatterizeAudioProcessorEditor::paint (juce::Graphics& g)
         // Logo glyph: three bars being squashed
         const float gx = (float) leftPanel.getX() + 26.0f, gy = (float) leftPanel.getY() + 26.0f;
         g.setColour (mzui::lightText);
-        g.fillRoundedRectangle (gx, gy, 22.0f, 3.5f, 1.7f);
-        g.fillRoundedRectangle (gx + 3.0f, gy + 7.0f, 16.0f, 3.5f, 1.7f);
+        grimoire::fillBox (g, gx, gy, 22.0f, 3.5f, 1.7f);
+        grimoire::fillBox (g, gx + 3.0f, gy + 7.0f, 16.0f, 3.5f, 1.7f);
         g.setColour (mzui::lightAccent);
-        g.fillRoundedRectangle (gx + 6.0f, gy + 14.0f, 10.0f, 3.5f, 1.7f);
+        grimoire::fillBox (g, gx + 6.0f, gy + 14.0f, 10.0f, 3.5f, 1.7f);
         brand::mark (brand::logo, { gx - 4.0f, gy - 4.0f, 30.0f, 28.0f });   // the logo is a link to the website
 
         g.setColour (mzui::lightText);
@@ -610,7 +610,7 @@ void MatterizeAudioProcessorEditor::paint (juce::Graphics& g)
                                                  mzui::navyBot, r.getRight(), r.getBottom(), false));
         g.fillPath (p);
         g.setColour (mzui::border);
-        g.drawRoundedRectangle (r.reduced (0.5f), 18.0f, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), 18.0f, 1.0f);
     }
 
     // Section captions

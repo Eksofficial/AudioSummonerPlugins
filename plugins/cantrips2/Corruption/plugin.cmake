@@ -11,3 +11,6 @@ summoner_add_plugin(Corruption Crpt "Distortion|Modulation"
 
 # Light mode in warm parchment (SkLight.h, docs/design-system/light-skin.md)
 target_compile_definitions(Corruption PUBLIC SK_LIGHT_PARCHMENT=1)
+
+# The grimoire look (SkGrimoire.h): cut corners, fine lines, Cormorant Garamond; Dark keeps the plugin's own colours
+summoner_grimoire_keep(Corruption)

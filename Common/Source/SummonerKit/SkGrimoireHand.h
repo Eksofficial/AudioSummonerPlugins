@@ -91,7 +91,7 @@ namespace sk::gm::hand
         const float face = r + 5.0f, ring = r + 10.0f;
         const auto f = juce::Rectangle<float> (face * 2.0f, face * 2.0f).withCentre (c);
         g.setColour (juce::Colours::black.withAlpha (day() ? 0.07f : 0.20f)); g.fillEllipse (f.expanded (3.0f).translated (0.0f, 3.0f));
-        g.setColour (day() ? juce::Colour (kLight.card) : skc::panel); g.fillEllipse (f);
+        g.setColour (skc::parch() ? juce::Colour (kLight.card) : (day() ? juce::Colour (kSlate.card) : skc::panel)); g.fillEllipse (f);   // (a dial on a dark screen takes a dark face)
         g.setColour (lineColour (0.75f)); g.drawEllipse (f, 1.0f);
         g.setColour (lineColour (0.25f)); g.drawEllipse (f.reduced (3.0f), 0.8f);
         juce::Path track, val;

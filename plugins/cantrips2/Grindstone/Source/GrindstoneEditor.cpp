@@ -281,7 +281,7 @@ void GrindstoneStage::stageWheel (juce::Point<float>, const juce::MouseWheelDeta
 
 //==============================================================================
 GrindstoneEditor::GrindstoneEditor (GrindstoneProcessor& p)
-    : Editor (p, { "Grindstone", kAbout, drawMark }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds)
+    : Editor (p, { "Grindstone", kAbout, drawMark, 0, 0, {}, {}, false, 0, "a sound, scrubbed by hand", 280.0f, 272.0f, 196.0f }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds)
 {
     setStage (stage);
 

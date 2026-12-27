@@ -47,3 +47,6 @@ target_link_libraries(Matterize
 # the version shown in the editor (Brand.h)
 target_compile_definitions(Matterize PRIVATE "SK_PLUGIN_VERSION=\"${Matterize_VERSION}\"")
 target_compile_definitions(Matterize PUBLIC GRIMOIRE_LIGHT=1)
+
+# The grimoire look (Grimoire.h): cut corners, Cormorant Garamond, the parchment in Light; Dark keeps its colours
+summoner_grimoire_stand(Matterize)

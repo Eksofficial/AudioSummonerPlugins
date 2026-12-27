@@ -12,3 +12,6 @@ summoner_add_plugin(Aether Aeth "Pitch Shift|Tools"
 
 # Light mode in warm parchment (SkLight.h, docs/design-system/light-skin.md)
 target_compile_definitions(Aether PUBLIC SK_LIGHT_PARCHMENT=1)
+
+# The grimoire look (SkGrimoire.h): cut corners, fine lines, Cormorant Garamond; Dark keeps the plugin's own colours
+summoner_grimoire_keep(Aether)

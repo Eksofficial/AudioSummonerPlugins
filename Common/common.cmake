@@ -51,7 +51,25 @@ endfunction()
 # The same look for a Hand window (SkUI.h, SkGrimoireHand.h): dark keeps the plugin's own colours, light is parchment.
 function(summoner_grimoire_hand NAME)
     summoner_grimoire(${NAME})
-    target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_HAND=1)
+    target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_HAND=1 SK_GRIMOIRE_FONTS=1)
+endfunction()
+
+# The same look on a window that keeps its own colours in Dark (the released Rites): only Light takes the parchment.
+function(summoner_grimoire_keep NAME)
+    summoner_grimoire(${NAME})
+    target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_KEEP=1 SK_GRIMOIRE_FONTS=1)
+endfunction()
+
+# The same look for a cantrip (SkCantrip.h): the window round the pixel scene changes; the scene and its pixel readouts stay.
+function(summoner_grimoire_cantrip NAME)
+    target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_CANTRIP=1 SK_GRIMOIRE_FONTS=1 SK_LIGHT_PARCHMENT=1)
+    target_link_libraries(${NAME} PRIVATE GrimoireSkinFonts)
+endfunction()
+
+# The same look for a window with its own drawing (the standalones): cut corners on its boxes, Cormorant, the grimoire parchment.
+function(summoner_grimoire_stand NAME)
+    target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_STAND=1 SK_GRIMOIRE_FONTS=1)
+    target_link_libraries(${NAME} PRIVATE GrimoireSkinFonts)
 endfunction()
 
 # Plugin descriptions (SUMMONER_DESC_<Name>), used by every plugin.cmake.

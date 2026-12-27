@@ -406,7 +406,7 @@ void WtMap::paintWrap (juce::Graphics& g)
     {
         const juce::Rectangle<float> leg (12.0f, 12.0f, 212.0f, 24.0f);
         g.setColour (wt::bg.withAlpha (0.82f));
-        g.fillRoundedRectangle (leg, 6.0f);
+        grimoire::fillBox (g, leg, 6.0f);
         g.setFont (wt::sans (10.0f));
         float x = leg.getX() + 10.0f;
         auto item = [&] (juce::Colour col, float r, bool ring, const juce::String& t)
@@ -425,13 +425,13 @@ void WtMap::paintWrap (juce::Graphics& g)
 
         const juce::Rectangle<float> hint (b.getRight() - 214.0f, 12.0f, 202.0f, 24.0f);
         g.setColour (wt::bg.withAlpha (0.82f));
-        g.fillRoundedRectangle (hint, 6.0f);
+        grimoire::fillBox (g, hint, 6.0f);
         g.setColour (wt::dim);
         wt::fitText (g, "Drag: up/down distance, sideways width", hint, juce::Justification::centred);
 
         const juce::Rectangle<float> wl (12.0f, b.getBottom() - 36.0f, 150.0f, 24.0f);
         g.setColour (wt::bg.withAlpha (0.82f));
-        g.fillRoundedRectangle (wl, 6.0f);
+        grimoire::fillBox (g, wl, 6.0f);
         g.setColour (wt::brass);
         g.setFont (wt::sans (9.5f, true));
         wt::fitText (g, "SURROUND WRAP " + juce::String (juce::roundToInt (proc.getParam (wb::pWrap))) + " %", wl, juce::Justification::centred);
@@ -439,7 +439,7 @@ void WtMap::paintWrap (juce::Graphics& g)
 
     g.restoreState();
     g.setColour (wt::border);
-    g.drawRoundedRectangle (b.reduced (0.5f), 10.0f, 1.0f);
+    grimoire::drawBox (g, b.reduced (0.5f), 10.0f, 1.0f);
 }
 
 void WtMap::paintFront (juce::Graphics& g)
@@ -646,7 +646,7 @@ void WtMap::paintFront (juce::Graphics& g)
     {
         const juce::Rectangle<float> leg (12.0f, 12.0f, 212.0f, 24.0f);
         g.setColour (wt::bg.withAlpha (0.82f));
-        g.fillRoundedRectangle (leg, 6.0f);
+        grimoire::fillBox (g, leg, 6.0f);
         g.setFont (wt::sans (10.0f));
         float x = leg.getX() + 10.0f;
         auto item = [&] (juce::Colour c, float r, bool ring, const juce::String& t)
@@ -665,14 +665,14 @@ void WtMap::paintFront (juce::Graphics& g)
 
         const juce::Rectangle<float> hint (b.getRight() - 214.0f, 12.0f, 202.0f, 24.0f);
         g.setColour (wt::bg.withAlpha (0.82f));
-        g.fillRoundedRectangle (hint, 6.0f);
+        grimoire::fillBox (g, hint, 6.0f);
         g.setColour (wt::dim);
         wt::fitText (g, "Drag: up/down distance, sideways width", hint, juce::Justification::centred);
     }
 
     g.restoreState();
     g.setColour (wt::border);
-    g.drawRoundedRectangle (b.reduced (0.5f), 10.0f, 1.0f);
+    grimoire::drawBox (g, b.reduced (0.5f), 10.0f, 1.0f);
 }
 
 void WtMap::mouseDown (const juce::MouseEvent& e)
@@ -1156,7 +1156,11 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
         grimoire::title (g, "War", "band", juce::Rectangle<float> (20.0f, 12.0f, 200.0f, 40.0f), 32.0f);
         g.setColour (wt::dim);
         g.setFont (grimoire::italic (16.0f));
+       #ifdef SK_GRIMOIRE_STAND
+        wt::fitText (g, "one voice, summoned into an army", 154, 22, 194, 24, juce::Justification::centredLeft);   // stops short of the layout badge
+       #else
         wt::fitText (g, "one voice, summoned into an army", 158, 22, 260, 24, juce::Justification::centredLeft);
+       #endif
     }
     else
     {
@@ -1175,9 +1179,9 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
         static const char* names[4] = { "STEREO", "BINAURAL", "5.1", "7.1" };
         const auto badge = badgeArea().toFloat().reduced (2.0f);
         g.setColour (wt::brass.withAlpha (0.15f));
-        g.fillRoundedRectangle (badge, 3.0f);
+        grimoire::fillBox (g, badge, 3.0f);
         g.setColour (wt::brass);
-        g.drawRoundedRectangle (badge.reduced (0.5f), 3.0f, 1.0f);
+        grimoire::drawBox (g, badge.reduced (0.5f), 3.0f, 1.0f);
         const bool locked = proc.getParam (wb::pLock) > 0.5f;
         g.setFont (wt::sans (9.5f, true));
         wt::fitText (g, names[juce::jlimit (0, 3, proc.getOutputMode())], badge.withTrimmedRight (locked ? 14.0f : 0.0f),
@@ -1188,7 +1192,7 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
             juce::Path shackle;
             shackle.addCentredArc (lx + 4.0f, ly + 5.0f, 3.0f, 3.5f, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, true);
             g.strokePath (shackle, juce::PathStrokeType (1.3f));
-            g.fillRoundedRectangle (lx, ly + 5.0f, 8.0f, 7.0f, 1.0f);
+            grimoire::fillBox (g, lx, ly + 5.0f, 8.0f, 7.0f, 1.0f);
         }
     }
 
@@ -1199,9 +1203,9 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
     {
         const auto b = musterRect.toFloat().reduced (0.5f);
         g.setColour (wt::light() ? wt::panel.withAlpha (0.55f) : wt::panel.withAlpha (0.7f));
-        g.fillRoundedRectangle (b, 8.0f);
+        grimoire::fillBox (g, b, 8.0f);
         g.setColour (wt::light() ? wt::edge : wt::line);
-        g.drawRoundedRectangle (b, 8.0f, 1.0f);
+        grimoire::drawBox (g, b, 8.0f, 1.0f);
         g.fillRect (musterRect.getX() + 646, musterRect.getY() + 12, 1, musterRect.getHeight() - 24);
     }
 
@@ -1231,7 +1235,7 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (wt::dim.withAlpha (0.55f));
         g.drawRect (juce::Rectangle<float> (9.0f, 9.0f, (float) kW - 18.0f, (float) kH - 18.0f), 0.8f);
         g.setColour (wt::edge);
-        g.drawRoundedRectangle (mapRect.toFloat().reduced (0.5f), 10.0f, 1.0f);
+        grimoire::drawBox (g, mapRect.toFloat().reduced (0.5f), 10.0f, 1.0f);
     }
     else
     {

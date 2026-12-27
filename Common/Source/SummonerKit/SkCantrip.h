@@ -10,6 +10,10 @@
 #include "SkLight.h"
 #include "SkAnim.h"
 #include "SkRenderer.h"
+#ifdef SK_GRIMOIRE_CANTRIP
+ #include "SkGrimoire.h"       // opt-in look (summoner_grimoire_cantrip in plugin.cmake)
+ #include "SkGrimoireHand.h"   // (its keys and rules)
+#endif
 #include <map>
 
 namespace sk::cantrip
@@ -30,12 +34,20 @@ namespace sk::cantrip
         l.panel = juce::Colour (0xfff2ebda); l.edge = juce::Colour (0xff8c7a58); l.gold = juce::Colour (0xff946a12);
         l.ink = juce::Colour (0xff2b2018); l.dim = juce::Colour (0xff5c4c38); l.well = juce::Colour (0xfffbf7ec);
         l.btn = d.btn.darker (0.1f); l.btnInk = juce::Colour (0xfffdf6e6);
+       #ifdef SK_GRIMOIRE_CANTRIP
+        const auto& t = sk::gm::kLight;   // the grimoire parchment
+        l.panel = juce::Colour (t.bg); l.edge = juce::Colour (t.track).darker (0.15f); l.gold = juce::Colour (t.gold);
+        l.ink = juce::Colour (t.ink); l.dim = juce::Colour (t.dim); l.well = juce::Colour (t.card);
+       #endif
         return l;
     }
    #endif
 
     inline juce::Font cinzel (float height)
     {
+       #ifdef SK_GRIMOIRE_CANTRIP
+        return sk::gm::book (height * 1.25f);
+       #endif
        #if SK_HAS_CINZEL
         static const juce::Typeface::Ptr face = juce::Typeface::createSystemTypefaceFor (SkFonts::CinzelBold_ttf, (size_t) SkFonts::CinzelBold_ttfSize);
         height *= sk::kTextScale;   // SkText.h (the pixel scene's own font is not scaled)
@@ -510,6 +522,20 @@ namespace sk::cantrip
         {
             const auto& P = pal();
             auto r = getLocalBounds();
+           #ifdef SK_GRIMOIRE_CANTRIP
+            {
+                // a cut-corner key filled with the plugin's button colour
+                const auto q = r.toFloat().withTrimmedBottom (2.0f).translated (0.0f, down ? 1.0f : 0.0f);
+                g.setColour (juce::Colours::black.withAlpha (0.22f)); g.fillPath (sk::gm::cut (q.translated (0.0f, 2.0f), 8.0f));
+                g.setColour (down ? P.btn.darker (0.3f) : (over ? P.btn.brighter (0.12f) : P.btn)); g.fillPath (sk::gm::cut (q, 8.0f));
+                g.setColour (P.gold.withAlpha (over ? 1.0f : 0.85f)); g.strokePath (sk::gm::cut (q.reduced (0.6f), 8.0f), juce::PathStrokeType (1.2f));
+                g.setColour (P.btnInk.withAlpha (0.28f)); g.strokePath (sk::gm::cut (q.reduced (3.5f), 6.5f), juce::PathStrokeType (0.8f));
+                g.setColour (P.btnInk);
+                g.setFont (cinzel (getHeight() < 34 ? 13.0f : 17.0f));
+                g.drawText (sk::gm::hand::titled (getButtonText()), q, juce::Justification::centred, false);
+                return;
+            }
+           #endif
             g.setColour (P.edge); g.fillRect (r);
             r.reduce (2, 2);
             g.setColour (down ? P.btn.darker (0.3f) : (over ? P.btn.brighter (0.15f) : P.btn));
@@ -530,6 +556,21 @@ namespace sk::cantrip
         void paintButton (juce::Graphics& g, bool over, bool) override
         {
             const auto& P = pal();
+           #ifdef SK_GRIMOIRE_CANTRIP
+            {
+                const auto q = getLocalBounds().toFloat().reduced (0.5f);
+                g.setColour (P.well); g.fillPath (sk::gm::cut (q, 6.0f));
+                g.setColour (P.gold.withAlpha (over ? 1.0f : 0.7f)); g.strokePath (sk::gm::cut (q.reduced (0.5f), 6.0f), juce::PathStrokeType (1.0f));
+                g.setColour (P.ink);
+                if (ch == '*')   // the settings: a diamond in a diamond
+                {
+                    g.strokePath (sk::gm::diamondPath (q.getCentre(), 7.5f), juce::PathStrokeType (1.3f));
+                    g.fillPath (sk::gm::diamondPath (q.getCentre(), 3.0f));
+                }
+                else { g.setFont (cinzel (15.0f)); g.drawText (juce::String::charToString (ch), q, juce::Justification::centred, false); }
+                return;
+            }
+           #endif
             g.setColour (P.edge); g.drawRect (getLocalBounds(), 2);
             drawText (g, juce::String::charToString (ch), getWidth() / 2 - 5, getHeight() / 2 - 7, 2, over ? P.ink : P.dim, false);
         }
@@ -547,13 +588,31 @@ namespace sk::cantrip
         void paint (juce::Graphics& g) override
         {
             const auto& P = pal();
+            const int idx = proc.getPresetIndex();
+            juce::String name = juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom");
+            if (proc.presetIsEdited()) name += "*";
+           #ifdef SK_GRIMOIRE_CANTRIP
+            {
+                const auto q = getLocalBounds().toFloat().reduced (0.5f);
+                g.setColour (P.well); g.fillPath (sk::gm::cut (q, 7.0f));
+                g.setColour (P.gold.withAlpha (0.75f)); g.strokePath (sk::gm::cut (q.reduced (0.5f), 7.0f), juce::PathStrokeType (1.0f));
+                juce::Path arrows;
+                const float cy = q.getCentreY(), w = q.getRight();
+                arrows.addTriangle (13.0f, cy - 4.5f, 13.0f, cy + 4.5f, 6.0f, cy);
+                arrows.addTriangle (w - 13.0f, cy - 4.5f, w - 13.0f, cy + 4.5f, w - 6.0f, cy);
+                g.setColour (P.ink.withAlpha (0.8f)); g.fillPath (arrows);
+                const float iw = (float) getHeight() - 10.0f;
+                sk::sigilui::draw (g, juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom"),
+                                   { 21.0f, 5.0f, iw, iw }, P.gold, 1.0f);
+                g.setColour (P.ink); g.setFont (cinzel (12.0f));
+                g.drawFittedText (name, juce::Rectangle<float> (21.0f + iw, 0.0f, w - 42.0f - iw, (float) getHeight()).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                return;
+            }
+           #endif
             g.setColour (P.well); g.fillRect (getLocalBounds());
             g.setColour (P.edge); g.drawRect (getLocalBounds(), 2);
             drawText (g, "<", 6, getHeight() / 2 - 7, 2, P.dim, false);
             drawText (g, ">", getWidth() - 16, getHeight() / 2 - 7, 2, P.dim, false);
-            const int idx = proc.getPresetIndex();
-            juce::String name = juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom");
-            if (proc.presetIsEdited()) name += "*";
             name = name.toUpperCase();
             // A name that does not fit at full size is drawn at half size (not cut to "APPRENTIC."); only past that is it cut.
             int sc = 2;
@@ -783,8 +842,75 @@ namespace sk::cantrip
             if (underComp != nullptr) underComp->setBounds (294, top + 48, 170, 22);
         }
 
+       #ifdef SK_GRIMOIRE_CANTRIP
+        // the grimoire look: the mark in a diamond, the name, a rule, a cut frame round the scene and the credit under a rule
+        void paintGrimoire (juce::Graphics& g)
+        {
+            const auto& P = pal();
+            const bool day = sk::lightmode::on();
+            if (day) sk::gm::paintGround (g, (float) kW, (float) kH);
+            else
+            {
+                g.fillAll (P.panel);
+                g.setGradientFill (juce::ColourGradient (P.gold.withAlpha (0.07f), kW * 0.5f, kH * 0.55f, P.gold.withAlpha (0.0f), kW * 0.5f + 300.0f, kH * 0.55f, true));
+                g.fillRect (0, 0, kW, kH);
+            }
+            const juce::Point<float> m (33.0f, 26.0f);
+            constexpr float half = 19.0f;
+            g.setColour (P.well); g.fillPath (sk::gm::diamondPath (m, half));
+            g.setColour (P.gold); g.strokePath (sk::gm::diamondPath (m, half), juce::PathStrokeType (1.4f));
+            g.setColour (P.gold.withAlpha (0.35f)); g.strokePath (sk::gm::diamondPath (m, half - 3.0f), juce::PathStrokeType (0.8f));
+            for (float dy : { -half, half }) sk::gm::diamond (g, { m.x, m.y + dy }, 2.4f, P.gold);
+            sk::ui::drawEmblem (g, spec.emblem, juce::Rectangle<float> (15.0f, 15.0f).withCentre (m), P.gold);
+            brand::mark (brand::logo, juce::Rectangle<float> (38.0f, 38.0f).withCentre (m));
+            brand::mark (brand::name, { 60.0f, 35.0f, 150.0f, 14.0f });
+            {
+                const auto vr = juce::Rectangle<float> ((float) kW - 16.0f - 64.0f, 0.0f, 64.0f, 11.0f);
+                g.setColour (P.dim.withAlpha (0.85f)); g.setFont (cinzel (8.5f));
+                g.drawText (brand::versionLabel(), vr, juce::Justification::centredRight, false);
+                brand::mark (brand::versionTag, vr);
+            }
+            g.setColour (P.ink); g.setFont (cinzel (21.0f));
+            g.drawText (sk::gm::hand::titled (spec.title), 59, 6, 200, 28, juce::Justification::centredLeft, false);
+            g.setColour (P.dim); g.setFont (sk::gm::italic (10.5f));
+            g.drawText ("an Audio Summoner cantrip", 60, 34, 200, 14, juce::Justification::centredLeft, false);
+            sk::gm::hand::fadingRule (g, 16.0f, (float) kW - 16.0f, 51.0f, P.gold.withAlpha (0.5f));
+
+            const float fy = (float) kH - 26.0f;
+            sk::gm::hand::fadingRule (g, 16.0f, kW * 0.5f - 8.0f, fy, P.gold.withAlpha (0.6f));
+            sk::gm::hand::fadingRule (g, kW * 0.5f + 8.0f, (float) kW - 16.0f, fy, P.gold.withAlpha (0.6f));
+            sk::gm::hollowDiamond (g, { kW * 0.5f, fy }, 3.8f, P.gold, P.panel);
+            juce::String left, right;
+            footer (left, right);
+            g.setColour (P.dim); g.setFont (sk::gm::italic (11.0f));
+            g.drawText (sk::gm::hand::titled (left), 16, (int) fy + 6, 300, 16, juce::Justification::centredLeft, false);
+            g.drawText (sk::gm::hand::titled (right), kW - 216, (int) fy + 6, 200, 16, juce::Justification::centredRight, false);
+        }
+        // the frame round the scene goes over it: cut corners and a fine line, a diamond on the long edges
+        void paintOverChildren (juce::Graphics& g) override
+        {
+            if (drawer.isVisible() || about.isVisible()) return;
+            const auto& P = pal();
+            const auto r = sceneRect.expanded (2).toFloat();
+            const auto inner = sk::gm::cut (r.reduced (0.5f), 9.0f);
+            {
+                juce::Path corners;   // the scene's square corners, covered with the window's ground
+                corners.addRectangle (r.expanded (0.5f)); corners.addPath (inner); corners.setUsingNonZeroWinding (false);
+                juce::Graphics::ScopedSaveState s (g);
+                if (sk::lightmode::on()) { g.reduceClipRegion (corners); sk::gm::paintGround (g, (float) kW, (float) kH); }
+                else { g.setColour (P.panel); g.fillPath (corners); }
+            }
+            g.setColour (P.gold.withAlpha (0.85f)); g.strokePath (inner, juce::PathStrokeType (1.2f));
+            for (float y : { r.getY() + 0.5f, r.getBottom() - 0.5f }) sk::gm::hollowDiamond (g, { r.getCentreX(), y }, 4.0f, P.gold, P.panel);
+        }
+       #endif
+
         void paint (juce::Graphics& g) override
         {
+           #ifdef SK_GRIMOIRE_CANTRIP
+            paintGrimoire (g);
+            return;
+           #endif
             const auto& P = pal();
             g.fillAll (P.panel);
             g.setColour (P.edge);

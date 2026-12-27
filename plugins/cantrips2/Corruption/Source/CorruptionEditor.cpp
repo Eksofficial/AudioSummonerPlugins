@@ -439,7 +439,7 @@ void StageSet::request()
 
 //==============================================================================
 CorruptionEditor::CorruptionEditor (CorruptionProcessor& p)
-    : Editor (p, { "Corruption", kAbout, drawMark }), typed (p), stage (p), set (p)
+    : Editor (p, { "Corruption", kAbout, drawMark, 0, 0, {}, {}, false, 0, "from clean to cursed", 280.0f, 272.0f, 196.0f }), typed (p), stage (p), set (p)
 {
     setStage (stage);
 

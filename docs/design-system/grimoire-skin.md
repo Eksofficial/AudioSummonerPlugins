@@ -31,4 +31,12 @@ A plugin's accent is a shade deeper on paper (`sk::gm::deeper`).
 ## Hand windows (`SkGrimoireHand.h`)
 `summoner_grimoire_hand(<Name>)` puts a Hand window (`sk::ui::Editor`, soft skin) in the look: cut cards, keys and plate,
 diamond numerals, knobs and slider thumbs, Cormorant in place of the house faces. Dark keeps the plugin's own colours;
-only Light takes the parchment and slate above. On it: Beastiary.
+only Light takes the parchment and slate above. On it: Beastiary, Vessel.
+
+## Released looks that keep their Dark colours
+Three more opt-ins put the grimoire shapes and lettering on windows that already shipped. Dark keeps each plugin's own colours;
+Light is the parchment.
+- `summoner_grimoire_keep(<Name>)`: the vector Rites. On it: Aether, Corruption, Grindstone, Ouroboros.
+- `summoner_grimoire_cantrip(<Name>)`: the pixel cantrips; the scene stays pixel art. On it: Gnomicide, Mimic, Bonecrawl.
+- `summoner_grimoire_stand(<Name>)`: the standalones; draw boxes with `grimoire::fillBox` and `drawBox` so their corners are cut.
+  On it: Warband, Matterize, QuickSolo71, Upmix71, DownmixCheck.

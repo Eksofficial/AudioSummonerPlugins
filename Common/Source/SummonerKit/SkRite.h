@@ -37,11 +37,20 @@ namespace sk::rite
    #else
     inline const Palette& screenOrPal() { return sk::lightmode::on() ? screenPal() : pal(); }   // light mode: a plugin's own dark screen (its dials stay on the paper)
    #endif
+   #ifdef SK_GRIMOIRE_KEEP
+    inline const Palette& cardOrPal() { return sk::lightmode::on() ? screenPal() : pal(); }   // the stage draws on a dark disc in both looks
+    void keepPalette();
+   #else
     inline const Palette& cardOrPal() { return sk::lightmode::on() && dialsOnCard() ? screenPal() : pal(); }
+   #endif
 
     // Light mode (SkLight.h): a plugin calls this last in its palette function; with the mode on the dark greys become light greys (accents stay)
     inline void applyLight()
     {
+       #ifdef SK_GRIMOIRE_KEEP
+        keepPalette();
+        return;
+       #endif
         if (! sk::lightmode::on()) return;
         auto& P = pal();
         screenPal() = P;
@@ -64,6 +73,21 @@ namespace sk::rite
         set (screenPal(), sk::gm::screenTheme(), false);
         screenPal().bg = juce::Colour (sk::gm::screenTheme().panel); screenPal().line = juce::Colour (0xff4a4436);
         set (pal(), sk::gm::theme(), sk::gm::day());
+    }
+   #endif
+
+   #ifdef SK_GRIMOIRE_KEEP
+    // Called (through applyLight) once a plugin has set its own palette: Dark is that palette with the grimoire shapes; Light is the parchment.
+    inline void keepPalette()
+    {
+        const auto own = pal();
+        if (sk::gm::day()) { grimoirePalette (own.accent, own.glow); return; }
+        auto& t = sk::gm::ownDark();
+        const auto argb = [] (juce::Colour c) { return (juce::uint32) c.getARGB(); };
+        t.bg = argb (own.bg); t.panel = argb (own.panel); t.card = argb (own.panel.interpolatedWith (own.line, 0.25f)); t.well = argb (own.bg.darker (0.4f));
+        t.track = argb (own.line); t.ink = argb (own.ink); t.dim = argb (own.dim); t.gold = argb (own.accent.interpolatedWith (own.bg, 0.2f));
+        t.ember = argb (own.accent); t.emberHi = argb (own.glow); t.fill = argb (own.accent); t.fillInk = argb (own.bg);
+        screenPal() = own;
     }
    #endif
 
@@ -203,7 +227,11 @@ namespace sk::rite
        #ifdef SK_GRIMOIRE
         // the dial's size in the grimoire look. number: the value stands in it; else a needle, and the value only under the hand
         float gmR = 22.0f, gmCy = 33.0f, gmLabelY = 71.0f, gmScale = 1.0f;
+       #ifdef SK_GRIMOIRE_KEEP
+        bool gmNumber = true;   // the released Rites keep their value in the dial
+       #else
         bool gmNumber = false;
+       #endif
         void paintGrimoire (juce::Graphics& g)
         {
             const auto& P = pal();
@@ -1068,7 +1096,11 @@ namespace sk::rite
 
         void paint (juce::Graphics& g) override
         {
+           #ifndef SK_GRIMOIRE_KEEP
             if (sk::lightmode::on() && dialsOnCard())
+           #else
+            if (false)
+           #endif
             {
                 // light mode: the ring and the dials sit on a dark card (like Beastiary's plate), drawn with the dark palette
                 const auto& P = screenPal();
@@ -1081,10 +1113,26 @@ namespace sk::rite
                 g.setColour (juce::Colours::white.withAlpha (0.06f)); g.drawRoundedRectangle (card.expanded (0.5f), 18.5f, 1.0f);
             }
             drawBase (g);
+           #ifdef SK_GRIMOIRE_KEEP
+            {
+                // the dark disc the machine's picture stands on, with a fine rim
+                const auto c = centre();
+                const auto& S = screenPal();
+                const auto rim = sk::gm::day() ? juce::Colour (sk::gm::kLight.gold) : S.accent.withAlpha (0.55f);
+                constexpr float d = 140.0f;
+                g.setColour (sk::gm::day() ? S.bg : S.bg.darker (0.25f)); g.fillEllipse (c.x - d, c.y - d, d * 2.0f, d * 2.0f);
+                g.setColour (rim); g.drawEllipse (c.x - d, c.y - d, d * 2.0f, d * 2.0f, 1.4f);
+                g.setColour (rim.withMultipliedAlpha (0.35f)); g.drawEllipse (c.x - d + 4.0f, c.y - d + 4.0f, d * 2.0f - 8.0f, d * 2.0f - 8.0f, 0.8f);
+            }
+           #endif
             draw (g);
             // the rune ring (replaces the meter embers): 24 carved runes all round the circle. They wake clockwise from the top as the output
             // gets louder, the leading rune burns brightest, and the ones asleep flicker slowly in the plugin's own colours.
+           #ifdef SK_GRIMOIRE_KEEP
+            const auto& P = screenPal();   // the ring lies on the blot of ink: the bright colours in both looks
+           #else
             const auto& P = cardOrPal();
+           #endif
             const float level = std::min (1.0f, std::sqrt (proc.envAgo (0.0f, true)) * 1.7f);
             runeLevel += (level - runeLevel) * (level > runeLevel ? 0.35f : 0.06f);
             const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
@@ -1408,7 +1456,11 @@ namespace sk::rite
                 g.setColour (sk::gm::gold (0.34f)); g.drawEllipse (c.x - 228.7f, c.y - 228.7f, 457.4f, 457.4f, 1.0f);
                 g.setColour (sk::gm::gold (0.20f)); g.drawEllipse (c.x - 246.0f, c.y - 246.0f, 492.0f, 492.0f, 1.0f);
             }
+           #ifdef SK_GRIMOIRE_KEEP
+            if (spec.blotR > 0.0f) sk::gm::inkBlot (g, { spec.blotX, spec.blotY }, spec.blotR, sk::gm::blotColour(), spec.title.hashCode(), 0.2f);   // (big enough to lie under the dials)
+           #else
             if (spec.blotR > 0.0f) sk::gm::inkBlot (g, { spec.blotX, spec.blotY }, spec.blotR, sk::gm::blotColour(), spec.title.hashCode());
+           #endif
             if (spec.stripY > 0)   // the pattern stands on a screen: dark in both looks, hollow diamonds on its long edges
             {
                 const auto s = juce::Rectangle<float> (11.0f, (float) spec.stripY - 5.0f, (float) W - 22.0f, 97.0f);
@@ -1668,7 +1720,11 @@ namespace sk::rite
                 juce::Path card;
                 card.startNewSubPath (x0 + k, y0); card.lineTo (x1 - k, y0); card.lineTo (x1, y0 + k); card.lineTo (x1, y1 - k); card.lineTo (x1 - k, y1);
                 card.lineTo (x0 + k, y1); card.lineTo (x0, y1 - k); card.lineTo (x0, y0 + k); card.closeSubPath();
+               #ifdef SK_GRIMOIRE_KEEP
+                const auto& CP = pal();   // the rows write in the window's ink, so the card stays parchment in light
+               #else
                 const auto& CP = cardOrPal();   // light mode: the settings card is a dark card
+               #endif
                 g.setGradientFill (juce::ColourGradient (CP.panel.brighter (0.1f), 0.0f, y0, CP.panel.darker (0.2f), 0.0f, y1, false));
                 g.fillPath (card);
                 g.setColour (CP.line);

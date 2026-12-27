@@ -9,3 +9,6 @@ summoner_add_plugin(Gnomicide Gnmc "Pitch Shift|Generator"
     ${CMAKE_CURRENT_LIST_DIR}/Source/GnomicideParams.h
 )
 target_compile_definitions(Gnomicide PUBLIC SK_LIGHT_PARCHMENT=1)
+
+# The grimoire look round the pixel scene (SkCantrip.h)
+summoner_grimoire_cantrip(Gnomicide)

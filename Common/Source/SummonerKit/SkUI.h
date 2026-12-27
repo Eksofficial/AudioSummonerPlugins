@@ -1333,7 +1333,11 @@ namespace sk::ui
             {
                 g.setFont (skc::sans (11.5f));
                 g.setColour (skc::dim);
+               #ifdef SK_GRIMOIRE_HAND
+                g.drawFittedText (skc::tr (label), 0, 0, getWidth() - valueW, 15, juce::Justification::centredLeft, 1, 0.8f);   // squeezed, not cut off
+               #else
                 g.drawText (skc::tr (label), 0, 0, getWidth() - valueW, 15, juce::Justification::centredLeft, true);
+               #endif
                 g.setColour (skc::text);
                 if (dimmed && note.isNotEmpty())
                 {
@@ -3871,7 +3875,7 @@ namespace sk::ui
             g.setColour (skc::text); g.setFont (skc::title (26.0f));
             g.drawText (spec.grimoireTitleA + spec.grimoireTitleB, juce::Rectangle<float> (74.0f, 6.0f, room, 34.0f), juce::Justification::centredLeft, false);
             g.setColour (skc::dim); g.setFont (grimoire::italic (11.5f));
-            g.drawText (spec.grimoireTagline, juce::Rectangle<float> (75.0f, 38.0f, room, 16.0f), juce::Justification::centredLeft, true);
+            g.drawFittedText (spec.grimoireTagline, juce::Rectangle<float> (75.0f, 38.0f, room, 16.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
             sk::gm::hand::fadingRule (g, 16.0f, r.getWidth() - 16.0f, 57.0f, gold.withAlpha (0.45f));
             sk::gm::hand::fadingRule (g, 16.0f, r.getWidth() - 16.0f, 592.0f, gold.withAlpha (0.4f));
         }

@@ -104,7 +104,7 @@ void QuickSolo71AudioProcessorEditor::paintClassic (juce::Graphics& g)
             g.setColour (juce::Colour::fromFloatRGBA (0.13f, 0.13f, 0.15f, 1.0f));
         else
             g.setColour (juce::Colour::fromFloatRGBA (0.22f, 0.24f, 0.30f, 1.0f));
-        g.fillRoundedRectangle (r, 4.0f);
+        grimoire::fillBox (g, r, 4.0f);
 
         // Level strip on the right edge
         const juce::Rectangle<float> strip (r.getRight() - 12.0f, r.getY() + 6.0f, 6.0f, r.getHeight() - 12.0f);
@@ -120,7 +120,7 @@ void QuickSolo71AudioProcessorEditor::paintClassic (juce::Graphics& g)
         if (proc.isMuted (ch))
         {
             g.setColour (juce::Colour::fromFloatRGBA (0.85f, 0.20f, 0.20f, 0.35f));
-            g.fillRoundedRectangle (r, 4.0f);
+            grimoire::fillBox (g, r, 4.0f);
             g.setColour (juce::Colour::fromFloatRGBA (0.95f, 0.30f, 0.25f, 1.0f));
             g.setFont (13.0f * sk::kTextScale);
             g.drawText ("MUTE", r.withTrimmedRight (12.0f).withHeight (22.0f).translated (0.0f, 4.0f), juce::Justification::centred, false);
@@ -142,7 +142,7 @@ void QuickSolo71AudioProcessorEditor::paintClassic (juce::Graphics& g)
         if (ch >= proc.channelCount())   // a 5.1 track has no such channel
         {
             g.setColour (juce::Colour::fromFloatRGBA (0.0f, 0.0f, 0.0f, 0.7f));
-            g.fillRoundedRectangle (r, 4.0f);
+            grimoire::fillBox (g, r, 4.0f);
         }
     }
 
@@ -150,7 +150,7 @@ void QuickSolo71AudioProcessorEditor::paintClassic (juce::Graphics& g)
     const auto cb = clearBounds();
     g.setColour (any ? juce::Colour::fromFloatRGBA (0.60f, 0.20f, 0.20f, 1.0f)
                      : juce::Colour::fromFloatRGBA (0.20f, 0.20f, 0.24f, 1.0f));
-    g.fillRoundedRectangle (cb, 4.0f);
+    grimoire::fillBox (g, cb, 4.0f);
     g.setColour (juce::Colour::fromFloatRGBA (0.95f, 0.95f, 0.95f, 1.0f));
     g.setFont (14.0f * sk::kTextScale);
     g.drawText ("CLEAR (0)", cb, juce::Justification::centred, false);
@@ -193,20 +193,20 @@ void QuickSolo71AudioProcessorEditor::paintGrimoire (juce::Graphics& g)
         if (on)
         {
             g.setColour (gc::ember);
-            g.fillRoundedRectangle (r, 2.0f);
+            grimoire::fillBox (g, r, 2.0f);
         }
         else
         {
             g.setColour (dimmed ? gc::bg : gc::bg2);
-            g.fillRoundedRectangle (r, 2.0f);
+            grimoire::fillBox (g, r, 2.0f);
             g.setColour (dimmed ? gc::lineSoft : gc::line);
-            g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
+            grimoire::drawBox (g, r.reduced (0.5f), 2.0f, 1.0f);
         }
 
         if (proc.isMuted (ch))
         {
             g.setColour (juce::Colour::fromFloatRGBA (0.80f, 0.20f, 0.15f, 0.30f));
-            g.fillRoundedRectangle (r, 2.0f);
+            grimoire::fillBox (g, r, 2.0f);
             g.setColour (gc::emberHi);
             g.setFont (grimoire::italic (14.0f));
             g.drawText ("muted", r.withHeight (22.0f).translated (0.0f, 30.0f), juce::Justification::centred, false);
@@ -240,7 +240,7 @@ void QuickSolo71AudioProcessorEditor::paintGrimoire (juce::Graphics& g)
         if (ch >= proc.channelCount())   // a 5.1 track has no such channel
         {
             g.setColour (gc::bg.withAlpha (0.75f));
-            g.fillRoundedRectangle (r, 2.0f);
+            grimoire::fillBox (g, r, 2.0f);
         }
     }
 

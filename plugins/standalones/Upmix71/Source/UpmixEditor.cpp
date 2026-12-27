@@ -437,9 +437,9 @@ void Upmix71AudioProcessorEditor::drawSpeaker (juce::Graphics& g, int ch, bool g
     {
         const juce::Rectangle<float> r (c.x - 14.0f, c.y - 14.0f, 28.0f, 28.0f);
         g.setColour (body);
-        g.fillRoundedRectangle (r, 7.0f);
+        grimoire::fillBox (g, r, 7.0f);
         g.setColour (outline);
-        g.drawRoundedRectangle (r.reduced (0.5f), 7.0f, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), 7.0f, 1.0f);
     }
     else
     {
@@ -509,9 +509,9 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
     // ---------- Sound field display ----------
     g.setGradientFill (juce::ColourGradient (fab::displayTop, 0.0f, displayRect.getY(),
                                              fab::displayBot, 0.0f, displayRect.getBottom(), false));
-    g.fillRoundedRectangle (displayRect, 10.0f);
+    grimoire::fillBox (g, displayRect, 10.0f);
     g.setColour (fab::border);
-    g.drawRoundedRectangle (displayRect.reduced (0.5f), 10.0f, 1.0f);
+    grimoire::drawBox (g, displayRect.reduced (0.5f), 10.0f, 1.0f);
 
     // Guide rings
     g.setColour (fab::faint);
@@ -590,11 +590,11 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
 
         const juce::Rectangle<float> barR (gx - 160.0f, gy - 4.0f, 90.0f, 8.0f);
         g.setColour (fab::barBg);
-        g.fillRoundedRectangle (barR, 4.0f);
+        grimoire::fillBox (g, barR, 4.0f);
         if (grFrac > 0.001f)
         {
             g.setColour (fab::amber);
-            g.fillRoundedRectangle (barR.withWidth (juce::jmax (8.0f, barR.getWidth() * grFrac)), 4.0f);
+            grimoire::fillBox (g, barR.withWidth (juce::jmax (8.0f, barR.getWidth() * grFrac)), 4.0f);
         }
 
         g.setColour (fab::dim);
@@ -608,16 +608,16 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
     {
         const auto r = clearSoloBounds();
         g.setColour (fab::solo);
-        g.drawRoundedRectangle (r.reduced (0.5f), 12.0f, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), 12.0f, 1.0f);
         g.setFont (fab::caps (9.0f));
         fab::fitText (g, "CLEAR SOLO", r, juce::Justification::centred);
     }
 
     // ---------- Bottom strip ----------
     g.setColour (fab::strip);
-    g.fillRoundedRectangle (stripRect, 10.0f);
+    grimoire::fillBox (g, stripRect, 10.0f);
     g.setColour (fab::border);
-    g.drawRoundedRectangle (stripRect.reduced (0.5f), 10.0f, 1.0f);
+    grimoire::drawBox (g, stripRect.reduced (0.5f), 10.0f, 1.0f);
 
     struct Section { const char* name; int start; int count; juce::Colour col; };
     const Section upmixSections[] = {

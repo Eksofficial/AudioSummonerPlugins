@@ -12,3 +12,6 @@ summoner_add_plugin(Bonecrawl Bncr "Distortion|Modulation"
 )
 
 target_compile_definitions(Bonecrawl PUBLIC SK_LIGHT_PARCHMENT=1)
+
+# The grimoire look round the pixel scene (SkCantrip.h)
+summoner_grimoire_cantrip(Bonecrawl)

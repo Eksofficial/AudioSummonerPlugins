@@ -141,13 +141,13 @@ namespace wt
     {
         if (down) r = r.translated (0.0f, 1.0f);
         g.setColour (juce::Colours::black.withAlpha (down ? 0.05f : 0.12f));
-        g.fillRoundedRectangle (r.translated (0.0f, 1.6f), radius);
+        grimoire::fillBox (g, r.translated (0.0f, 1.6f), radius);
         const auto top = on ? brass.brighter (over ? 0.25f : 0.12f) : panel.brighter (over ? 0.0f : 0.0f);
         const auto bot = on ? brass.darker (0.12f) : juce::Colour (0xffeee5cf);
         g.setGradientFill (juce::ColourGradient (top, 0.0f, r.getY(), bot, 0.0f, r.getBottom(), false));
-        g.fillRoundedRectangle (r, radius);
+        grimoire::fillBox (g, r, radius);
         g.setColour (on ? brass.darker (0.35f) : (over ? brass : edge));
-        g.drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), radius, 1.0f);
     }
 
     // Light skin: fine paper grain, tiled over the window
@@ -243,14 +243,14 @@ public:
             // an outlined track with a gold fill and a cream diamond (no tick marks)
             const juce::Rectangle<float> track ((float) x, cy - 3.5f, (float) w, 7.0f);
             g.setColour (wt::panel.brighter (0.05f));
-            g.fillRoundedRectangle (track, 3.5f);
+            grimoire::fillBox (g, track, 3.5f);
             if (sliderPos - x0 > 0.5f)
             {
                 g.setColour (s.isMouseOverOrDragging() ? wt::gold.brighter (0.15f) : wt::gold);
-                g.fillRoundedRectangle (track.withRight (juce::jmax (track.getX() + 7.0f, sliderPos)).reduced (1.0f), 2.5f);
+                grimoire::fillBox (g, track.withRight (juce::jmax (track.getX() + 7.0f, sliderPos)).reduced (1.0f), 2.5f);
             }
             g.setColour (wt::edge);
-            g.drawRoundedRectangle (track.reduced (0.5f), 3.5f, 1.0f);
+            grimoire::drawBox (g, track.reduced (0.5f), 3.5f, 1.0f);
             const float tx = sliderPos, ty = cy - lift, r = juce::jmin (8.0f, juce::jmax (3.0f, (float) h * 0.5f - 1.0f) - lift);   // (kept inside the slider's height, or it is cut off while moving)
             juce::Path d;
             d.addQuadrilateral (tx, ty - r, tx + r, ty, tx, ty + r, tx - r, ty);
@@ -265,10 +265,10 @@ public:
         sk::tactile::drawDetents (g, tac, (float) x, (float) (x + w), cy, wt::dim, wt::brass.brighter (0.3f));
 
         g.setColour (wt::border);
-        g.fillRoundedRectangle ((float) x, cy - 2.0f, (float) w, 4.0f, 2.0f);
+        grimoire::fillBox (g, (float) x, cy - 2.0f, (float) w, 4.0f, 2.0f);
 
         g.setColour (s.isMouseOverOrDragging() ? wt::brass.brighter (0.2f) : wt::brass);
-        g.fillRoundedRectangle (x0, cy - 2.0f, juce::jmax (0.0f, sliderPos - x0), 4.0f, 2.0f);
+        grimoire::fillBox (g, x0, cy - 2.0f, juce::jmax (0.0f, sliderPos - x0), 4.0f, 2.0f);
 
         // notch at the default value (double-click returns there)
         if (s.isDoubleClickReturnEnabled())
@@ -412,9 +412,9 @@ public:
             return;
         }
         g.setColour (on ? c.withAlpha (0.35f) : (down ? wt::brass.withAlpha (0.2f) : wt::panel));
-        g.fillRoundedRectangle (b, 3.0f);
+        grimoire::fillBox (g, b, 3.0f);
         g.setColour (on ? c : (over ? wt::dim : wt::border));
-        g.drawRoundedRectangle (b, 3.0f, 1.0f);
+        grimoire::drawBox (g, b, 3.0f, 1.0f);
         g.setColour (on ? c : wt::dim);
         g.setFont (wt::sans (10.0f, true));
         wt::fitText (g, getButtonText(), b, juce::Justification::centred);
@@ -462,9 +462,9 @@ private:
             wasOn = on; seen = true;
             pos.to (on ? 1.0f : 0.0f);
             g.setColour (wt::light() ? (on ? wt::brass : wt::panel.brighter (0.05f)) : (on ? wt::brass.withAlpha (0.35f) : wt::panel));
-            g.fillRoundedRectangle (b, b.getHeight() * 0.5f);
+            grimoire::fillBox (g, b, b.getHeight() * 0.5f);
             g.setColour (wt::light() ? (on ? wt::brass.darker (0.35f) : wt::edge) : (on ? wt::brass : (over ? wt::dim : wt::border)));
-            g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
+            grimoire::drawBox (g, b, b.getHeight() * 0.5f, 1.0f);
             const float d = b.getHeight() - 6.0f;
             const float kx = b.getX() + 3.0f + (b.getWidth() - 6.0f - d) * pos.get();
             if (ring.get() > 0.01f)
@@ -525,9 +525,9 @@ public:
                 continue;
             }
             g.setColour (on ? wt::brass : wt::panel);
-            g.fillRoundedRectangle (r, 4.0f);
+            grimoire::fillBox (g, r, 4.0f);
             g.setColour (on ? wt::brass : (i == hover ? wt::dim : wt::border));
-            g.drawRoundedRectangle (r, 4.0f, 1.0f);
+            grimoire::drawBox (g, r, 4.0f, 1.0f);
             g.setColour (on ? wt::bg : wt::dim);
             g.setFont (wt::sans (10.5f, on));
             wt::fitText (g, wb::kShapeNames[i], r, juce::Justification::centred);
@@ -537,7 +537,7 @@ public:
         {
             const auto b = getLocalBounds().toFloat().reduced (30.0f, 13.0f);
             g.setColour (wt::bg.withAlpha (0.92f));
-            g.fillRoundedRectangle (b, 4.0f);
+            grimoire::fillBox (g, b, 4.0f);
             g.setColour (wt::text);
             g.setFont (wt::sans (11.0f, true));
             g.drawFittedText (note, b.toNearestInt(), juce::Justification::centred, 1, 0.7f);
@@ -630,9 +630,9 @@ public:
         for (auto r : { left, right, mid })
         {
             g.setColour (wt::panel);
-            g.fillRoundedRectangle (r, 6.0f);
+            grimoire::fillBox (g, r, 6.0f);
             g.setColour (wt::line);
-            g.drawRoundedRectangle (r, 6.0f, 1.0f);
+            grimoire::drawBox (g, r, 6.0f, 1.0f);
         }
 
         g.setColour (wt::brass);
@@ -755,9 +755,9 @@ public:
         else
         {
         g.setColour (down ? wt::brass.withAlpha (0.3f) : (over ? wt::panel.brighter (0.1f) : wt::panel));
-        g.fillRoundedRectangle (b, 6.0f);
+        grimoire::fillBox (g, b, 6.0f);
         g.setColour (over ? wt::brass : wt::line);
-        g.drawRoundedRectangle (b, 6.0f, 1.0f);
+        grimoire::drawBox (g, b, 6.0f, 1.0f);
         }
         const auto c = b.getCentre();
         const float d = redo ? -1.0f : 1.0f;
@@ -809,9 +809,9 @@ public:
         if (grimoire::on()) corners.set (over, down);   // four small runes in the corners wake on hover, in Grimoire only (SkTactile.h); drawn last
         juce::ScopeGuard cornersLast { [&] { if (grimoire::on()) corners.paint (g, b, wt::dim, wt::brass, on); } };
         g.setColour (down ? wt::brass.withAlpha (0.3f) : wt::panel);
-        g.fillRoundedRectangle (b, 6.0f);
+        grimoire::fillBox (g, b, 6.0f);
         g.setColour (on ? wt::alert : (over ? wt::brass : wt::line));
-        g.drawRoundedRectangle (b, 6.0f, 1.0f);
+        grimoire::drawBox (g, b, 6.0f, 1.0f);
         g.setColour (on ? wt::alert : wt::brass);
         g.setFont (wt::sans (11.0f, true));
         wt::fitText (g, getButtonText(), b, juce::Justification::centred);

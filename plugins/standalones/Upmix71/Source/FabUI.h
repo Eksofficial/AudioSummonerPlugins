@@ -114,9 +114,9 @@ namespace fab
             const auto r = b.getLocalBounds().toFloat().reduced (0.5f);
             const auto acc = grimoire::on() ? amber : blue;
             g.setColour (down ? acc.withAlpha (0.3f) : (over ? acc.withAlpha (0.14f) : juce::Colours::transparentBlack));
-            g.fillRoundedRectangle (r, 4.0f);
+            grimoire::fillBox (g, r, 4.0f);
             g.setColour (acc);
-            g.drawRoundedRectangle (r, 4.0f, 1.0f);
+            grimoire::drawBox (g, r, 4.0f, 1.0f);
         }
         void drawButtonText (juce::Graphics& g, juce::TextButton& b, bool over, bool) override
         {
@@ -291,7 +291,7 @@ public:
         if (ring.get() > 0.01f)
         {
             g.setColour (accent.withAlpha (0.5f * ring.get()));
-            g.drawRoundedRectangle (pill.expanded ((1.0f - ring.get()) * 6.0f * sk::anim::k()), pillH * 0.5f + (1.0f - ring.get()) * 6.0f, 1.2f);
+            grimoire::drawBox (g, pill.expanded ((1.0f - ring.get()) * 6.0f * sk::anim::k()), pillH * 0.5f + (1.0f - ring.get()) * 6.0f, 1.2f);
         }
 
         if (grimoire::on())
@@ -301,9 +301,9 @@ public:
         }
 
         g.setColour (on ? accent.withAlpha (0.30f) : fab::pillOff);
-        g.fillRoundedRectangle (pill, pillH * 0.5f);
+        grimoire::fillBox (g, pill, pillH * 0.5f);
         g.setColour (on ? accent : (isMouseOver ? fab::dim : fab::border));
-        g.drawRoundedRectangle (pill.reduced (0.5f), pillH * 0.5f, 1.0f);
+        grimoire::drawBox (g, pill.reduced (0.5f), pillH * 0.5f, 1.0f);
 
         const float kd = pillH - 6.0f;
         const float kx = pill.getX() + 3.0f + (pill.getWidth() - 6.0f - kd) * pos.get();
@@ -339,17 +339,17 @@ public:
         const bool grim = grimoire::on();
         const juce::Colour acc = grim ? grimoire::col::ember : fab::blue;
         g.setColour (fab::pillOff);
-        g.fillRoundedRectangle (b, b.getHeight() * 0.5f);
+        grimoire::fillBox (g, b, b.getHeight() * 0.5f);
         g.setColour (fab::border);
-        g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
+        grimoire::drawBox (g, b, b.getHeight() * 0.5f, 1.0f);
 
         const auto part = b.getWidth() / (float) count;
         slide.to ((float) index);   // choice slide (SkAnim.h)
         const juce::Rectangle<float> sel (b.getX() + part * juce::jlimit (0.0f, (float) (count - 1), slide.get()), b.getY(), part, b.getHeight());
         g.setColour (acc.withAlpha (0.30f));
-        g.fillRoundedRectangle (sel.reduced (1.5f), (b.getHeight() - 3.0f) * 0.5f);
+        grimoire::fillBox (g, sel.reduced (1.5f), (b.getHeight() - 3.0f) * 0.5f);
         g.setColour (acc);
-        g.drawRoundedRectangle (sel.reduced (1.5f), (b.getHeight() - 3.0f) * 0.5f, 1.0f);
+        grimoire::drawBox (g, sel.reduced (1.5f), (b.getHeight() - 3.0f) * 0.5f, 1.0f);
 
         g.setFont (fab::caps (9.0f));
         for (int i = 0; i < count; ++i)
@@ -402,16 +402,16 @@ public:
         if (grim)
         {
             g.setColour (grimoire::col::bg2);
-            g.fillRoundedRectangle (b, 2.0f);
+            grimoire::fillBox (g, b, 2.0f);
             g.setColour (grimoire::col::ember);
-            g.drawRoundedRectangle (b, 2.0f, 1.0f);
+            grimoire::drawBox (g, b, 2.0f, 1.0f);
         }
         else
         {
             g.setColour (fab::pillOff);
-            g.fillRoundedRectangle (b, b.getHeight() * 0.5f);
+            grimoire::fillBox (g, b, b.getHeight() * 0.5f);
             g.setColour (fab::border);
-            g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
+            grimoire::drawBox (g, b, b.getHeight() * 0.5f, 1.0f);
         }
 
         g.setColour (grim ? grimoire::col::line : fab::border);

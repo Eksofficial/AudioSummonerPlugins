@@ -29,8 +29,8 @@
  #define GRIMOIRE_DEFAULT_STYLE 0
 #endif
 
-#ifdef SK_GRIMOIRE_HAND
- #include <GrimoireSkinFonts.h>   // Cormorant Garamond in place of the house faces (opt-in, SkGrimoireHand.h)
+#ifdef SK_GRIMOIRE_FONTS
+ #include <GrimoireSkinFonts.h>   // Cormorant Garamond in place of the house faces (opt-in: summoner_grimoire_hand / _keep)
 #endif
 
 #if __has_include (<GrimoireFonts.h>)
@@ -90,6 +90,11 @@ namespace grimoire
             col::fg = juce::Colour (0xff2b2018); col::muted = juce::Colour (0xff66553f); col::ink = juce::Colour (0xfffdf6e6);
             col::ember = juce::Colour (0xffb04416); col::emberHi = juce::Colour (0xffcc5a22);
             col::bone = juce::Colour (0xff80601f); col::blood = juce::Colour (0xff9a3a30);
+           #ifdef SK_GRIMOIRE_STAND
+            col::bg = juce::Colour (0xffeae0c8); col::bg2 = juce::Colour (0xfff4edda); col::glow = juce::Colour (0xfff6efd9);
+            col::line = juce::Colour (0xffb39a66); col::lineSoft = juce::Colour (0xffd6c8a4);
+            col::bone = juce::Colour (0xff946f2b);
+           #endif
         }
        #else
         else
@@ -225,7 +230,7 @@ namespace grimoire
     // Engraved small capitals (headings, labels, buttons)
     inline juce::Font display (float height)
     {
-       #ifdef SK_GRIMOIRE_HAND
+       #ifdef SK_GRIMOIRE_FONTS
         static const auto cg = detail::face (GrimoireSkinFonts::CormorantGaramondSemiBold_ttf, GrimoireSkinFonts::CormorantGaramondSemiBold_ttfSize);
         return fontFrom (cg, height * 1.12f, "Georgia");
        #endif
@@ -240,7 +245,7 @@ namespace grimoire
     // Italic captions and hints
     inline juce::Font italic (float height)
     {
-       #ifdef SK_GRIMOIRE_HAND
+       #ifdef SK_GRIMOIRE_FONTS
         static const auto cg = detail::face (GrimoireSkinFonts::CormorantGaramondMediumItalic_ttf, GrimoireSkinFonts::CormorantGaramondMediumItalic_ttfSize);
         return fontFrom (cg, height * 1.12f, "Georgia");
        #endif
@@ -255,7 +260,7 @@ namespace grimoire
     // Body text and numbers
     inline juce::Font body (float height, bool medium = false)
     {
-       #ifdef SK_GRIMOIRE_HAND
+       #ifdef SK_GRIMOIRE_FONTS
         juce::ignoreUnused (medium);
         static const auto cg = detail::face (GrimoireSkinFonts::CormorantGaramondSemiBold_ttf, GrimoireSkinFonts::CormorantGaramondSemiBold_ttfSize);
         return fontFrom (cg, height * 1.04f, "Georgia");
@@ -272,6 +277,46 @@ namespace grimoire
 
     //==========================================================================
     // Drawing helpers
+
+    // A box with a corner radius. Under the grimoire look (summoner_grimoire_stand) its corners are cut; pills, dots and thin tracks stay
+    // round. Without the look these are fillRoundedRectangle and drawRoundedRectangle.
+    inline juce::Path boxPath (juce::Rectangle<float> r, float radius)
+    {
+        juce::Path p;
+        const float m = juce::jmin (r.getWidth(), r.getHeight());
+       #ifdef SK_GRIMOIRE_STAND
+        if (radius > 0.0f && m >= 10.0f && radius < m * 0.45f)
+        {
+            const float c = juce::jmin (juce::jlimit (3.0f, 10.0f, radius * 1.6f), m * 0.3f);
+            p.startNewSubPath (r.getX() + c, r.getY()); p.lineTo (r.getRight() - c, r.getY()); p.lineTo (r.getRight(), r.getY() + c);
+            p.lineTo (r.getRight(), r.getBottom() - c); p.lineTo (r.getRight() - c, r.getBottom()); p.lineTo (r.getX() + c, r.getBottom());
+            p.lineTo (r.getX(), r.getBottom() - c); p.lineTo (r.getX(), r.getY() + c); p.closeSubPath();
+            return p;
+        }
+       #else
+        juce::ignoreUnused (m);
+       #endif
+        p.addRoundedRectangle (r, radius);
+        return p;
+    }
+    inline void fillBox (juce::Graphics& g, juce::Rectangle<float> r, float radius)
+    {
+       #ifdef SK_GRIMOIRE_STAND
+        g.fillPath (boxPath (r, radius));
+       #else
+        g.fillRoundedRectangle (r, radius);
+       #endif
+    }
+    inline void fillBox (juce::Graphics& g, float x, float y, float w, float h, float radius) { fillBox (g, { x, y, w, h }, radius); }
+    inline void drawBox (juce::Graphics& g, juce::Rectangle<float> r, float radius, float thickness = 1.0f)
+    {
+       #ifdef SK_GRIMOIRE_STAND
+        g.strokePath (boxPath (r, radius), juce::PathStrokeType (thickness));
+       #else
+        g.drawRoundedRectangle (r, radius, thickness);
+       #endif
+    }
+    inline void drawBox (juce::Graphics& g, float x, float y, float w, float h, float radius, float thickness) { drawBox (g, { x, y, w, h }, radius, thickness); }
 
    #ifdef GRIMOIRE_LIGHT
     // The light skin's shared parts (docs/design-system/light-skin.md): paper grain, a double rule, raised keys.
@@ -296,6 +341,10 @@ namespace grimoire
     // a double rule round the window (call after the content, inside the window bounds)
     inline void lightFrame (juce::Graphics& g, juce::Rectangle<float> r)
     {
+       #ifdef SK_GRIMOIRE_STAND
+        juce::ignoreUnused (g, r);
+        return;   // (the look has no frame round the window)
+       #endif
         if (! lightOn()) return;
         g.setColour (col::muted);
         g.drawRect (r.reduced (5.0f), 1.6f);
@@ -307,13 +356,13 @@ namespace grimoire
     {
         if (down) r = r.translated (0.0f, 1.0f);
         g.setColour (juce::Colours::black.withAlpha (down ? 0.05f : 0.12f));
-        g.fillRoundedRectangle (r.translated (0.0f, 1.6f), radius);
+        fillBox (g, r.translated (0.0f, 1.6f), radius);
         const auto top = on ? col::ember.brighter (over ? 0.25f : 0.12f) : col::bg2;
         const auto bot = on ? col::ember.darker (0.12f) : juce::Colour (0xffeee5cf);
         g.setGradientFill (juce::ColourGradient (top, 0.0f, r.getY(), bot, 0.0f, r.getBottom(), false));
-        g.fillRoundedRectangle (r, radius);
+        fillBox (g, r, radius);
         g.setColour (on ? col::ember.darker (0.35f) : (over ? col::ember : juce::Colour (0xff8c7a58)));
-        g.drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f);
+        drawBox (g, r.reduced (0.5f), radius, 1.0f);
     }
    #endif
 
@@ -333,6 +382,18 @@ namespace grimoire
     // A panel: slightly lifted soot with a hairline border.
     inline void panel (juce::Graphics& g, juce::Rectangle<float> r, float radius = 3.0f)
     {
+       #ifdef SK_GRIMOIRE_STAND
+        {
+            // a cut card with a fine line (gold on parchment, with a fainter second one inside)
+            const bool day = ! slate();
+            g.setColour (juce::Colours::black.withAlpha (day ? 0.07f : 0.20f)); fillBox (g, r.translated (0.0f, 2.5f).expanded (1.0f), 7.0f);
+            g.setColour (col::bg2); fillBox (g, r, 7.0f);
+            if (day) { g.setColour (col::bone.withAlpha (0.2f)); drawBox (g, r.reduced (3.5f), 5.5f, 0.8f); }
+            g.setColour (day ? col::bone.withAlpha (0.65f) : col::line); drawBox (g, r.reduced (0.5f), 7.0f, 1.0f);
+            juce::ignoreUnused (radius);
+            return;
+        }
+       #endif
         if (slate())
         {
             // Slate: a rounded charcoal panel with a soft shadow and a faint lit rim (the kit's soft skin)
@@ -481,7 +542,7 @@ namespace grimoire
         if (primary)
         {
             g.setColour (hover ? col::emberHi : col::ember);
-            g.fillRoundedRectangle (r, 2.0f);
+            fillBox (g, r, 2.0f);
             g.setColour (col::ink);
         }
         else
@@ -489,10 +550,10 @@ namespace grimoire
             if (hover)
             {
                 g.setColour (col::ember.withAlpha (0.18f));
-                g.fillRoundedRectangle (r, 2.0f);
+                fillBox (g, r, 2.0f);
             }
             g.setColour (col::ember);
-            g.drawRoundedRectangle (r, 2.0f, 1.0f);
+            drawBox (g, r, 2.0f, 1.0f);
             g.setColour (col::fg);
         }
         g.setFont (display (fontHeight));
@@ -546,6 +607,17 @@ namespace grimoire
     public:
         StyleSwitch() { setRepaintsOnMouseActivity (true); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
 
+        // the switch's corner: a pill in Dark, square in Light; the grimoire look cuts both
+        static float sw (float pill)
+        {
+           #ifdef SK_GRIMOIRE_STAND
+            juce::ignoreUnused (pill);
+            return 3.0f;
+           #else
+            return slate() ? pill : 2.0f;
+           #endif
+        }
+
         void paint (juce::Graphics& g) override
         {
             const auto b = getLocalBounds().toFloat().reduced (0.5f);
@@ -553,9 +625,9 @@ namespace grimoire
             const auto left = b.withWidth (b.getWidth() * 0.5f);
             const auto right = b.withTrimmedLeft (b.getWidth() * 0.5f);
             g.setColour (col::line);
-            g.drawRoundedRectangle (b, slate() ? b.getHeight() * 0.5f : 2.0f, 1.0f);
+            drawBox (g, b, sw (b.getHeight() * 0.5f), 1.0f);
             g.setColour (col::ember);
-            g.fillRoundedRectangle ((grim ? right : left).reduced (2.0f), slate() ? (b.getHeight() - 4.0f) * 0.5f : 2.0f);
+            fillBox (g, (grim ? right : left).reduced (2.0f), sw ((b.getHeight() - 4.0f) * 0.5f));
             g.setFont (display (12.0f));
             g.setColour (grim ? (isMouseOver() ? col::fg : col::muted) : col::ink);
             g.drawText ("Dark", left, juce::Justification::centred, false);

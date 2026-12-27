@@ -25,27 +25,27 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.7.3 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.8.5 | Castbound | 1.21.1 |
-| Matterize | 1.14.4 | Leviathan | 1.14.0 |
-| Warband | 2.4.0 | Loot | 3.0.2 |
+| QuickSolo71 | 1.8.0 | Gauntlet | 1.16.10 |
+| Upmix71 | 2.9.0 | Castbound | 1.21.1 |
+| Matterize | 1.15.0 | Leviathan | 1.14.0 |
+| Warband | 2.5.0 | Loot | 3.0.2 |
 | Beastiary | 1.37.0 | Lich | 3.9.1 |
 | Siegecraft | 2.14.4 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
-| Incant | 1.3.1 | Gnomicide | 1.14.3 |
-| Hearth | 1.5.1 | Mimic | 1.16.3 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.17.3 |
+| Incant | 1.3.1 | Gnomicide | 1.15.0 |
+| Hearth | 1.5.1 | Mimic | 1.17.0 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.18.0 |
 |  |  | ItsComing | 1.4.1 |
 |  |  | GoblinGate | 1.15.1 |
 |  |  | Bramble | 1.11.1 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.16.1 |
-| Legion | 3.8.0 | Corruption | 1.18.1 |
+| Legion | 3.8.0 | Corruption | 1.19.0 |
 | Inferno | 1.6.0 | Congregation | 1.17.3 |
 | Liturgy | 1.20.0 | Ono | 1.15.1 |
-| Harbinger (retired) | 1.24.3 | Grindstone | 1.18.1 |
+| Harbinger (retired) | 1.24.3 | Grindstone | 1.19.0 |
 | | | Tongues | 1.16.1 |
-| | | Ouroboros | 1.21.1 |
+| | | Ouroboros | 1.22.0 |
 | | | Farcall | 3.7.1 |
 | | | Changeling | 1.17.1 |
 | | | Wayfarer | 1.14.1 |
@@ -55,12 +55,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.23.4 |
-| | | Vessel | 2.12.5 |
+| | | Vessel | 2.13.0 |
 | | | Exorcist | 2.4.0 |
 | | | Herald | 1.9.1 |
 | | | Coven | 1.10.1 |
 | | | Masquerade | 2.5.1 |
-| | | Aether | 1.22.3 |
+| | | Aether | 1.23.0 |
 | | | Reaver | 2.4.3 |
 | | | Revenant | 2.7.1 |
 | | | Slumber | 0.19.1 |
@@ -125,7 +125,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Springald | 0.9.0 |
 | | | Testudo | 0.9.0 |
 | | | Palisade | 0.6.0 |
-| DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.16.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
 | Masonry | 1.26.1 | | |
@@ -141,6 +141,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Aether 1.23.0, Corruption 1.19.0, Grindstone 1.19.0, Ouroboros 1.22.0, Vessel 2.13.0, Gnomicide 1.15.0, Mimic 1.17.0, Bonecrawl 1.18.0, Warband 2.5.0, Matterize 1.15.0, QuickSolo71 1.8.0, Upmix71 2.9.0, DownmixCheck 1.16.0 (2026-12-27): the grimoire look on the released plugins
+- **Window:** cut-corner panels and keys with fine lines and hollow diamonds, Cormorant Garamond lettering. Controls and sound unchanged.
+- **Dark:** each plugin keeps its own colours. Warband keeps its art, and the cantrips keep their pixel scenes.
+- **Light:** parchment. The Rites stand their machine on a dark disc, with a blot of ink wide enough to lie under the dials.
+- Kit, opt-in (no other plugin changes): `summoner_grimoire_keep`, `summoner_grimoire_cantrip` and `summoner_grimoire_stand` (Vessel uses `summoner_grimoire_hand`), see `docs/design-system/grimoire-skin.md`.
+- Drawn with the screenshot tool on Linux only; not built for a DAW.
+
 
 ### Beastiary 1.37.0 (2026-12-27): the grimoire look
 - **Window:** cut-corner cards, keys and plate with fine lines and hollow diamonds, Cormorant Garamond lettering, the claw mark in a diamond and a blot of ink under the listener. Controls, colours in Dark and sound unchanged.
