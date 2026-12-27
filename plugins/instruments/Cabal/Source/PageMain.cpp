@@ -105,21 +105,21 @@ namespace cnc::ui
             int fps() const { return h.p.desk.unit == 1 ? 30 : h.p.desk.unit == 2 ? 60 : 0; }
             float levelTall (int l) const { return juce::jlimit (0.15f, 1.0f, 1 + (h.get (layerP (l, lLevel)) - 6) / 36.0f) * tall(); }
             // the grimoire's loss flash: what Room left loses, and what a layer dragged down loses, lights bone, cools to ember and goes
-            bool roomKnown = false; float roomNow = 1, roomShown = -1, lostTo = 0; double roomAt = 0, shapeAt_ = 0; int shapeLost = -1; float shapeWas = 0;
+            bool roomKnown = false; float roomNow = 1;
             static float fading (double since) { return juce::jlimit (0.0f, 1.0f, 1.0f - (float) (Host::nowMs() - since) / 1000.0f); }
             Col flashCol (float f) const { return col (0xc23b2b).interpolatedWith (col (0xf6ecd0), juce::jmax (0.0f, f * 2 - 1)).withAlpha (juce::jmin (1.0f, f * 1.6f)); }
             void drawLoss (G& g)
             {
-                const R bar (16, 205, 92, 7); if (! roomKnown) roomShown = -1; else if (roomShown < 0) roomShown = roomNow;
-                if (roomKnown) { if (roomNow < roomShown - 0.01f) { lostTo = roomShown; roomAt = Host::nowMs(); } roomShown = roomNow; }
+                const R bar (16, 205, 92, 7); if (roomKnown && h.loss.roomShown < 0) h.loss.roomShown = roomNow;
+                if (roomKnown) { if (roomNow < h.loss.roomShown - 0.01f) { h.loss.lostTo = h.loss.roomShown; h.loss.roomAt = Host::nowMs(); } h.loss.roomShown = roomNow; }
                 g.setColour (col (Scr().inset)); g.fillPath (cut (bar.expanded (1.5f), 4)); g.setColour (col (T().gold, 0.65f)); g.strokePath (cut (bar.expanded (1.5f), 4), juce::PathStrokeType (1));
                 g.setColour (col (Scr().text)); g.fillRect (R (bar.getX(), bar.getY(), bar.getWidth() * roomNow, bar.getHeight()));
-                if (const float f = fading (roomAt); f > 0 && lostTo > roomNow) { g.setColour (flashCol (f)); g.fillRect (R (bar.getX() + bar.getWidth() * roomNow, bar.getY(), bar.getWidth() * (lostTo - roomNow), bar.getHeight())); }
-                if (const float f = fading (shapeAt_); f > 0 && shapeLost >= 0)
+                if (const float f = fading (h.loss.roomAt); f > 0 && h.loss.lostTo > roomNow) { g.setColour (flashCol (f)); g.fillRect (R (bar.getX() + bar.getWidth() * roomNow, bar.getY(), bar.getWidth() * (h.loss.lostTo - roomNow), bar.getHeight())); }
+                if (const float f = fading (h.loss.shapeAt); f > 0 && h.loss.shapeLost >= 0)
                 {
-                    const auto& q = span[(size_t) shapeLost]; if (q.y.empty()) return; const float a = xOf (q.start), b = xOf (q.end), now_ = levelTall (shapeLost); if (shapeWas <= now_) return;
+                    const auto& q = span[(size_t) h.loss.shapeLost]; if (q.y.empty()) return; const float a = xOf (q.start), b = xOf (q.end), now_ = levelTall (h.loss.shapeLost); if (h.loss.shapeWas <= now_) return;
                     juce::Path p; const int n = (int) q.y.size(); auto y = [&] (int i, float tall_) { return base() - tall_ * std::pow (q.y[(size_t) i], 0.55f); }; auto x = [&] (int i) { return a + (b - a) * (float) (i + 1) / (float) n; };
-                    p.startNewSubPath (a, base()); for (int i = 0; i < n; ++i) p.lineTo (x (i), y (i, shapeWas)); for (int i = n; --i >= 0;) p.lineTo (x (i), y (i, now_)); p.closeSubPath(); g.setColour (flashCol (f).withMultipliedAlpha (0.6f)); g.fillPath (p);
+                    p.startNewSubPath (a, base()); for (int i = 0; i < n; ++i) p.lineTo (x (i), y (i, h.loss.shapeWas)); for (int i = n; --i >= 0;) p.lineTo (x (i), y (i, now_)); p.closeSubPath(); g.setColour (flashCol (f).withMultipliedAlpha (0.6f)); g.fillPath (p);
                 }
             }
             int axis = 0; float level0 = 0;      // a shape being dragged: 1 along the time, 2 up and down for its level
@@ -145,7 +145,7 @@ namespace cnc::ui
             }
             void tick() override
             {
-                if ((fading (roomAt) > 0 || fading (shapeAt_) > 0 || (roomKnown && std::abs (roomNow - roomShown) > 0.01f))) repaint();
+                if ((fading (h.loss.roomAt) > 0 || fading (h.loss.shapeAt) > 0 || (roomKnown && std::abs (roomNow - h.loss.roomShown) > 0.01f))) repaint();
                 listen(); gather(); if (h.grain == nullptr) h.grain = std::make_shared<Grain>(); auto& gr = *h.grain;
                 if (gr.mask != 0 && (gr.part() >= 1 || ! sparksOn())) gr.mask = 0;
                 const auto k = stamp(); if (k != key) { key = k; ground = {}; for (int l = 0; l < kLayers; ++l) gr.to[(size_t) l] = lineOf (l); gr.last = gr.to; repaint(); }
@@ -341,7 +341,7 @@ namespace cnc::ui
             }
             void mouseUp (const juce::MouseEvent&) override
             {
-                if (moved && axis == 2 && grab >= 0 && h.get (layerP (grab, lLevel)) < level0 - 0.5f) { shapeLost = grab; shapeWas = juce::jlimit (0.15f, 1.0f, 1 + (level0 - 6) / 36.0f) * tall(); shapeAt_ = Host::nowMs(); }
+                if (moved && axis == 2 && grab >= 0 && h.get (layerP (grab, lLevel)) < level0 - 0.5f) { h.loss.shapeLost = grab; h.loss.shapeWas = juce::jlimit (0.15f, 1.0f, 1 + (level0 - 6) / 36.0f) * tall(); h.loss.shapeAt = Host::nowMs(); }
                 if (moved) { if (grabFlag == 1 || grabFlag == 2) { for (int l = 0; l < kLayers; ++l) if (moving[(size_t) l]) h.p.end (layerS (l, sDelay)); } else if (grab >= 0) { if (stretch) for (int c : { layerP (grab, lD), layerP (grab, lS), layerP (grab, lR) }) h.p.end (c); else if (axis == 2) h.p.end (layerP (grab, lLevel)); else h.p.end (layerS (grab, sDelay)); } }
                 if (moved && ! h.st().gesture.on && grabFlag != 3) { float last = 0; for (int l = 0; l < kLayers; ++l) if (used (h, l)) last = juce::jmax (last, spanOf (h, l).start); if (last + 0.05f >= keySeconds (h)) h.edit ([last] (State& s) { s.gesture.seconds = juce::jmin (60.0f, last + 0.5f); s.gesture.exact = false; }); }      // a plain sound is held long enough for every layer to be heard
                 grab = grabFlag = -1; moved = false; key = 0; tick();

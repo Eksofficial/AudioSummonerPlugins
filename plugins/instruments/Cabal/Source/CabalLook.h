@@ -75,6 +75,7 @@ namespace cnc::ui
         CabalProcessor& p; View v; bool sounding = false; float light = 1;
         int layer = 0, tie = 0, row = 0, page = 0; int focusFx = -1; Str status;
         // a change the player made: the sound is played once the engine has it (Window::tick), unless "Hear changes" is off. focusFx: the effect MAIN shows in place of the layer
+        struct Loss { float roomShown = -1, lostTo = 0, shapeWas = 0; double roomAt = 0, shapeAt = 0; int shapeLost = -1; } loss;      // the timeline's loss flash, kept while pages are remade
         double auditionAt = 0; void audition() { auditionAt = nowMs(); } bool rebuild = false; juce::Component* root = nullptr; std::function<void (int)> goTo;
         int dragSrc = 0; P2 dragAt; int lastSrc = mLfo1;                                    // a modulator on its way to a control
         juce::Component::SafePointer<juce::Component> dragFrom, dragOver; int dragDest = -1, dragHeld = 0; bool dragMinus = false; int touched = -1;   // touched: the control used last
