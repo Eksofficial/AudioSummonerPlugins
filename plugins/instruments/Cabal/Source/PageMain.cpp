@@ -765,7 +765,7 @@ namespace cnc::ui
         struct Main : Page
         {
             Screen* screen = nullptr; std::array<LayerTile*, kLayers> tile {}; std::vector<std::unique_ptr<Ctl>> dyn, focus, pop; std::vector<std::unique_ptr<Ctl>>* into = &dyn; int builtH = 0, shownLayer = -1, shownEngine = -1, shownFx = -2, shownWay = -1, shownDrawer = -1;
-            int way() const { int v = (h.on (layerS (h.layer, sToFx)) ? 1 : 0) + (h.on (layerS (h.layer, sToDir)) ? 2 : 0) + 4 * (shapeNow (h.layer) + 1) + 32 * shownEffect(); for (int f = 0; f < kFx; ++f) v = v * 7 + h.geti (fxS (f, vLane)) * 2 + (h.on (fxOn (f)) ? 1 : 0); return v; }      // focus: the chosen layer's panel, built anew by itself; pop: what a card opened
+            int way() const { int v = (h.on (layerS (h.layer, sToFx)) ? 1 : 0) + (h.on (layerS (h.layer, sToDir)) ? 2 : 0) + 4 * shownEffect(); for (int f = 0; f < kFx; ++f) v = v * 7 + h.geti (fxS (f, vLane)) * 2 + (h.on (fxOn (f)) ? 1 : 0); return v; }      // focus: the chosen layer's panel, built anew by itself; pop: what a card opened
             explicit Main (Host& x) : Page (x) { back = [this] (G& g) { cards (g); }; }
             float extra() const { return (float) (getHeight() - 820); }
             template <class C, class... A> C& put (R r, A&&... a) { auto u = std::make_unique<C> (h, std::forward<A> (a)...); auto& c = *u; c.setBounds (r.toNearestInt()); addAndMakeVisible (c); into->push_back (std::move (u)); return c; }
@@ -1175,7 +1175,8 @@ namespace cnc::ui
             void tick() override
             {
                 if (dyn.empty() || getHeight() != builtH) build();
-                if (h.layer != shownLayer || h.engineOf (h.layer) != shownEngine || h.focusFx != shownFx || way() != shownWay) { buildFocus(); buildPop(); repaint(); } else if (h.p.desk.drawer != shownDrawer) buildPop();
+                const bool held = juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown();      // never rebuilt under a drag: it would lose its control
+                if (! held && (h.layer != shownLayer || h.engineOf (h.layer) != shownEngine || h.focusFx != shownFx || way() != shownWay)) { buildFocus(); buildPop(); repaint(); } else if (! held && h.p.desk.drawer != shownDrawer) buildPop();
                 for (auto& c : dyn) c->tick(); for (auto& c : focus) c->tick(); for (auto& c : pop) c->tick();
                 const auto now = stir (stir (0, h.st().vary.reach), (float) roleOf (h, h.layer).hashCode()); if (now != drawn) { drawn = now; repaint (320, 390 + (int) extra(), 480, 40); repaint (0, 705 + (int) extra(), 460, 34); }
             }
