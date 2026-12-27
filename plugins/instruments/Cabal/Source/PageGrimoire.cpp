@@ -106,74 +106,159 @@ namespace cnc::ui
         auto& go = q.button (R (8, 508, 294, 34), "", [w] { w->roll(); }); go.on = [w] { return ! w->rolling; }; go.icon = [w] (G& g, R r, Col k) { text (g, w->rolling ? "Listening for a good one" : w->rolls.empty() ? "Roll" : "Roll again", r, plex (13.5f, 2), k, Just::centred); }; go.tip = "Every roll is played quietly first: silence and loud surprises are thrown away."; auto& un = q.button (R (310, 508, 86, 34), "Undo", [&h] { h.p.undo(); h.remake(); }); un.enabled = [&h] { return h.p.canUndo(); };
         q.note (R (12, 552, 384, 18), "Never touches output level, tuning or MIDI.", m, 11.5f); if (single > 0) { q.note (R (12, 578, 240, 22), Str (single) + (single == 1 ? " control is locked by hand" : " controls are locked by hand"), m, 11.5f); q.button (R (310, 578, 86, 22), "Free them", [&h] { h.edit ([] (State& x) { x.lockControl.fill (0); }); h.remake(); }); } else q.note (R (12, 572, 384, 18), "Right-click any control to lock just that one.", m, 11.5f);
     }
-    //========================================================================== the browser the header's preset field opens: search, favourites, a click to hear
-    static Str sought; static int shelf = 0, sheetTop = 0;                                   // shelf: 0 all, 1 favourites, 2 yours, then the types
+    //========================================================================== the living book the header's preset field opens: a chapter a type, ribbons, turning pages
+    static Str sought; static int shelf = 0, leaf = 0;                                       // shelf: 0 all, 1 favourites, 2 yours, then the types; leaf: the page of the chapter
     static Str favouriteKey (Host& h, int i) { return (h.p.isUserPreset (i) ? "user:" : "") + h.p.listName (i); }
     static bool onShelf (Host& h, int i, int s) { return s == 0 || (s == 1 ? prefs::isFavourite (favouriteKey (h, i)) : s == 2 ? h.p.isUserPreset (i) : h.p.presetType (i) == s - 3); }
-    static std::vector<int> found (Host& h)
+    static std::vector<int> found (Host& h)      // a search looks through every chapter
     {
-        std::vector<int> o; for (int i = 0; i < h.p.numPresets(); ++i) if (onShelf (h, i, shelf) && (sought.isEmpty() || (h.p.listName (i) + " " + h.p.presetTags (i) + " " + h.p.presetAuthor (i)).containsIgnoreCase (sought))) o.push_back (i); return o;
+        std::vector<int> o; for (int i = 0; i < h.p.numPresets(); ++i) if (sought.isEmpty() ? onShelf (h, i, shelf) : (h.p.listName (i) + " " + h.p.presetTags (i) + " " + h.p.presetAuthor (i)).containsIgnoreCase (sought)) o.push_back (i); return o;
     }
     static void take (Host& h, int i) { h.p.applyPreset (i); h.status = h.p.listName (i) + " is loaded."; h.audition(); h.remake(); }
-    struct Shelf : Ctl      // two columns of names, each with its star
+    struct Book : Ctl, private juce::Timer
     {
-        static constexpr float kRow = 26; static constexpr int kCols = 2;
-        explicit Shelf (Host& x) : Ctl (x) { setWantsKeyboardFocus (true); setTitle ("Presets"); tip = "Click to load and hear it, double-click to load it and close. The star keeps it with your favourites."; }
-        int over = -1; int seen = -2; size_t many = 0;
-        int rows() const { return juce::jmax (1, (int) ((float) getHeight() / kRow)); }
-        void tick() override { const auto l = found (h); const int now = h.p.getPresetIndex(); if (now != seen || l.size() != many) { seen = now; many = l.size(); repaint(); } }
-        int at (P2 p, const std::vector<int>& l) const { const int c = juce::jlimit (0, kCols - 1, (int) (p.x / ((float) getWidth() / kCols))), r = (int) (p.y / kRow); const int k = (sheetTop + r) * kCols + c; return r < rows() && k < (int) l.size() ? k : -1; }
-        R cell (int k) const { const float w = (float) getWidth() / kCols; return { w * (float) (k % kCols), kRow * (float) (k / kCols - sheetTop), w - 4, kRow - 2 }; }
+        static constexpr int kRows = 10, kTypes = juce::numElementsInArray (kKind), kKeys = 8;
+        explicit Book (Host& x) : Ctl (x), search (x, "Search by name, tag or maker", 13.0f)
+        {
+            setBounds (0, 0, Window::kW, x.root != nullptr ? x.root->getHeight() : Window::kH); setWantsKeyboardFocus (true); setTitle ("Presets"); setMouseCursor (juce::MouseCursor::NormalCursor);
+            addAndMakeVisible (search); search.setBounds (key (-1).toNearestInt()); search.e.setText (sought, false);
+            search.e.onTextChange = [this] { sought = search.e.getText().trim(); leaf = 0; repaint(); };
+            search.e.onReturnKey = [this] { const auto l = found (h); if (! l.empty()) choose (l.front()); };
+            search.e.onEscapeKey = [this] { closeSheet (h); };
+            showCurrent(); startTimerHz (30);
+        }
+        Entry search; int overRow = -1; juce::Image from, to; double turnAt = 0; int turnWay = 0; std::array<float, 96> seal_ {}; int sealFor = -1; double heardAt = -1.0e9;
+        float top() const { return (float) (getHeight() - Window::kH) * 0.5f; }
+        R cover() const { return R (132, 104 + top(), 1016, 606); }
+        R pages() const { return cover().reduced (16, 14); }
+        R leftPage() const { return pages().withWidth (pages().getWidth() * 0.5f); }
+        R rightPage() const { return pages().withTrimmedLeft (pages().getWidth() * 0.5f); }
+        R ribbon (int i) const { const float w = 68; return R (pages().getX() + 14 + w * (float) i + (i >= kTypes / 2 ? 20.0f : 0.0f), cover().getY() - (shelf == i + 3 ? 40.0f : 32.0f), w - 6, (shelf == i + 3 ? 54.0f : 46.0f)); }
+        R row (int i) const { const auto p = leftPage(); return R (p.getX() + 34, p.getY() + 118 + 39.0f * (float) i, p.getWidth() - 68, 34); }
+        R back() const { const auto p = leftPage(); return R (p.getX() + 24, p.getBottom() - 42, 34, 26); }
+        R ahead() const { const auto p = rightPage(); return R (p.getRight() - 58, p.getBottom() - 42, 34, 26); }
+        R sealBox() const { const auto p = rightPage(); return R (220, 220).withCentre ({ p.getCentreX(), p.getY() + 322 }); }
+        R key (int i) const      // the slim row under the book; -1 is the search field
+        {
+            const float y = cover().getBottom() + 18; if (i < 0) return R (cover().getX(), y, 250, 28);
+            static const float x[kKeys + 1] = { 262, 318, 418, 508, 596, 690, 776, 900, 990 }; return R (cover().getX() + x[i], y, x[i + 1] - x[i] - 6, 28);
+        }
+        static const char* keyName (int i) { static const char* const n[kKeys] = { "All", "Favourites", "Yours", "Save...", "Similar", "Cross", "Variations", "Close" }; return n[i]; }
+        std::vector<int> list() const { return found (h); }
+        int leaves() const { return juce::jmax (1, ((int) list().size() + kRows - 1) / kRows); }
+        void showCurrent() { const auto l = list(); const auto at = std::find (l.begin(), l.end(), h.p.getPresetIndex()); if (at != l.end()) leaf = (int) (at - l.begin()) / kRows; leaf = juce::jlimit (0, leaves() - 1, leaf); }
+        void turn (int way, const std::function<void()>& change)
+        {
+            turnWay = 0; search.setVisible (false); from = createComponentSnapshot (pages().toNearestInt(), true, 1.5f); change(); leaf = juce::jlimit (0, leaves() - 1, leaf);
+            to = createComponentSnapshot (pages().toNearestInt(), true, 1.5f); search.setVisible (true); turnWay = way; turnAt = Host::nowMs(); repaint();
+        }
+        void step (int way)      // the next page, and from a chapter's end into the next chapter
+        {
+            if (way > 0 && leaf + 1 < leaves()) turn (1, [] { ++leaf; }); else if (way < 0 && leaf > 0) turn (-1, [] { --leaf; });
+            else if (sought.isEmpty() && shelf >= 3) turn (way, [this, way] { shelf = 3 + (shelf - 3 + way + kTypes) % kTypes; leaf = way > 0 ? 0 : leaves() - 1; });
+        }
+        void chapter (int s) { if (s == shelf && sought.isEmpty()) return; search.e.setText ({}, false); sought = {}; turn (s > shelf ? 1 : -1, [s] { shelf = s; leaf = 0; }); }
+        void choose (int i) { take (h, i); showCurrent(); repaint(); }
+        void tools (int which)      // Save, Similar, Cross and Variations are the Grimoire page's own
+        {
+            juce::Component::SafePointer<juce::Component> root (h.root); juce::MessageManager::callAsync ([root, which] { auto* w = dynamic_cast<Window*> (root.getComponent()); if (w == nullptr) return; w->picker.reset(); w->go (5);
+                if (auto* q = dynamic_cast<Panel*> (w->page[5]->parts[which == 3 ? 1 : 2].get())) q->open (which == 0 ? 5 : which == 1 ? 2 : which == 2 ? 3 : 3); });
+        }
+        void timerCallback() override
+        {
+            const double now = Host::nowMs(); const int p = h.p.getPresetIndex(); if (p != sealFor) { sealFor = p; seal_ = {}; repaint(); }
+            if (h.sounding && now - heardAt < 4000) { float v = 0; for (int l = 0; l < kLayers; ++l) v = juce::jmax (v, h.v.layerLevel[(size_t) l]); const int i = juce::jlimit (0, 95, (int) ((now - heardAt) / 4000 * 96)); const float u = v > 1.0e-4f ? juce::jlimit (0.0f, 1.0f, 1 + juce::Decibels::gainToDecibels (v, -48.0f) / 48) : 0.0f; if (u > seal_[(size_t) i]) { seal_[(size_t) i] = u; repaint (sealBox().toNearestInt()); } }
+            if (turnWay != 0) { if (now - turnAt > 280) turnWay = 0; repaint (cover().expanded (4).toNearestInt()); }
+        }
+        void hear() { seal_ = {}; heardAt = Host::nowMs(); h.audition(); repaint(); }
+        static Col ink (float a = 1) { return col (0x2b1e16, a); }
+        static Col red() { return col (0x9c2f28); }
+        void rule (G& g, float cx, float y, float half) { g.setColour (ink (0.4f)); g.fillRect (R (cx - half, y, half - 10, 1)); g.fillRect (R (cx + 10, y, half - 10, 1)); diamond (g, { cx, y + 0.5f }, 4.5f, red(), ink (0.6f)); }
+        void leafPaper (G& g, R r)
+        {
+            g.setColour (col (0xe7d8ae)); g.fillRect (r); juce::Random rnd (5); for (int i = 0; i < 26; ++i) { const float x = r.getX() + rnd.nextFloat() * r.getWidth(), y = r.getY() + rnd.nextFloat() * r.getHeight(), d = 8 + rnd.nextFloat() * 36; g.setColour (col (0x8a6a34, 0.045f)); g.fillEllipse (R (d, d).withCentre ({ x, y })); }
+            const R in = r.reduced (16); g.setColour (ink (0.35f)); g.drawRect (in, 1.0f); g.setColour (ink (0.15f)); g.drawRect (in.reduced (5), 1.0f); for (auto c : { in.getTopLeft(), in.getTopRight(), in.getBottomLeft(), in.getBottomRight() }) diamond (g, c, 4.5f, ink (0.55f), ink (0.55f));
+        }
+        void drawPages (G& g)
+        {
+            const auto lp = leftPage(), rp = rightPage(); leafPaper (g, lp); leafPaper (g, rp);
+            { juce::ColourGradient fold (col (0x3a2410, 0.34f), lp.getRight(), 0, col (0x3a2410, 0.0f), lp.getRight() - 40, 0, false); g.setGradientFill (fold); g.fillRect (lp.withTrimmedLeft (lp.getWidth() - 40)); juce::ColourGradient fold2 (col (0x3a2410, 0.34f), rp.getX(), 0, col (0x3a2410, 0.0f), rp.getX() + 40, 0, false); g.setGradientFill (fold2); g.fillRect (rp.withWidth (40)); }
+            const auto l = list(); const int now = h.p.getPresetIndex();
+            const Str head = sought.isNotEmpty() ? Str ("Found") : shelf == 0 ? Str ("Every sound") : shelf == 1 ? Str ("Favourites") : shelf == 2 ? Str ("Yours") : Str (kKind[shelf - 3]);
+            static const char* const roman[] = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV" };
+            if (sought.isEmpty() && shelf >= 3) text (g, Str ("CHAPTER ") + roman[shelf - 3], R (lp.getX(), lp.getY() + 34, lp.getWidth(), 18), fell (14).withExtraKerningFactor (0.18f), red(), Just::centred);
+            text (g, head, R (lp.getX(), lp.getY() + 52, lp.getWidth(), 40), fell (34), ink(), Just::centred); rule (g, lp.getCentreX(), lp.getY() + 100, 120);
+            if (l.empty()) text (g, sought.isNotEmpty() ? "Nothing is called \"" + sought + "\"." : shelf == 1 ? Str ("Click the diamond beside a name to keep it here.") : Str ("This chapter is still blank."), R (lp.getX() + 30, lp.getY() + 140, lp.getWidth() - 60, 30), fellItalic (15), ink (0.7f), Just::centred);
+            for (int i = 0; i < kRows && leaf * kRows + i < (int) l.size(); ++i)
+            {
+                const int q = l[(size_t) (leaf * kRows + i)]; const R r = row (i); const bool on = q == now, fav = prefs::isFavourite (favouriteKey (h, q));
+                if (on) { g.setColour (ink()); g.fillPath (cut (r, 8)); } else if (i == overRow) { g.setColour (ink (0.10f)); g.fillPath (cut (r, 8)); }
+                diamond (g, { r.getX() + 18, r.getCentreY() }, fav ? 6.0f : 3.6f, fav ? col (0xd9622e) : on ? col (0xe7d8ae) : ink (0.55f), fav ? red() : juce::Colours::transparentBlack);
+                const auto tags = h.p.presetTags (q).upToFirstOccurrenceOf (",", false, false).trim(); const Str side = h.p.isUserPreset (q) ? Str ("yours") : tags;
+                text (g, h.p.listName (q), R (r.getX() + 36, r.getY(), r.getWidth() - 130, r.getHeight()), fell (18.5f), on ? col (0xf3e8c8) : ink());
+                text (g, side, R (r.getRight() - 96, r.getY(), 84, r.getHeight()), fellItalic (13.5f), on ? col (0xf3e8c8, 0.8f) : ink (0.65f), Just::centredRight);
+            }
+            text (g, Str ((int) l.size()) + (l.size() == 1 ? " sound" : " sounds") + ".  Page " + Str (leaf + 1) + " of " + Str (leaves()), R (lp.getX() + 60, lp.getBottom() - 40, lp.getWidth() - 120, 22), fellItalic (13), ink (0.7f), Just::centred);
+            for (int s = 0; s < 2; ++s) { const R b = s == 0 ? back() : ahead(); const float d = s == 0 ? -1.0f : 1.0f; juce::Path a; a.startNewSubPath (b.getCentreX() - 4 * d, b.getCentreY() - 7); a.lineTo (b.getCentreX() + 4 * d, b.getCentreY()); a.lineTo (b.getCentreX() - 4 * d, b.getCentreY() + 7); g.setColour (ink (0.75f)); g.strokePath (a, juce::PathStrokeType (1.8f)); }
+            if (now < 0 || now >= h.p.numPresets()) return;
+            text (g, h.p.presetName (now), R (rp.getX() + 28, rp.getY() + 34, rp.getWidth() - 56, 46), fell (36), ink(), Just::centred); rule (g, rp.getCentreX(), rp.getY() + 90, 118);
+            const auto f = fellItalic (15); const auto lines = wrapped (h.p.presetDescription (now), f, (int) rp.getWidth() - 90); for (int i = 0; i < juce::jmin (3, lines.size()); ++i) text (g, lines[i], R (rp.getX() + 30, rp.getY() + 104 + 24.0f * (float) i, rp.getWidth() - 60, 22), f, ink (0.85f), Just::centred);
+            const auto c = sealBox().getCentre(); g.setColour (ink (0.45f)); g.drawEllipse (R (210, 210).withCentre (c), 1.2f); g.setColour (ink (0.2f)); g.drawEllipse (R (194, 194).withCentre (c), 0.8f);
+            for (int i = 0; i < 96; ++i) { const float a = 6.2831853f * (float) i / 96, len = 5 + 42 * seal_[(size_t) i]; g.setColour (ink (0.9f)); g.drawLine ({ { c.x + 46 * std::sin (a), c.y - 46 * std::cos (a) }, { c.x + (46 + len) * std::sin (a), c.y - (46 + len) * std::cos (a) } }, 2.0f); }
+            g.setColour (ink()); g.drawEllipse (R (80, 80).withCentre (c), 1.6f); juce::Path st; for (int i = 0; i <= 5; ++i) { const float a = 6.2831853f * (float) ((i * 2) % 5) / 5; const P2 v (c.x + 40 * std::sin (a), c.y - 40 * std::cos (a)); if (i == 0) st.startNewSubPath (v); else st.lineTo (v); } g.setColour (red()); g.strokePath (st, juce::PathStrokeType (2.0f));
+            juce::StringArray tags; tags.addTokens (h.p.presetTags (now), ",", {}); tags.trim(); tags.removeEmptyStrings(); while (tags.size() > 4) tags.remove (tags.size() - 1);
+            { const auto tf = fell (13.5f); float all = 0; for (auto& t : tags) all += wide (t, tf) + 30; float x = rp.getCentreX() - (all - 8) * 0.5f; for (auto& t : tags) { const R b (x, rp.getY() + 448, wide (t, tf) + 22, 28); g.setColour (ink (0.5f)); g.strokePath (cut (b, 6), juce::PathStrokeType (1)); text (g, t, b, tf, ink(), Just::centred); x = b.getRight() + 8; } }
+            text (g, "Click the seal to hear it", R (rp.getX(), rp.getY() + 486, rp.getWidth(), 20), fellItalic (13), ink (0.65f), Just::centred);
+        }
         void paint (G& g) override
         {
-            const auto l = found (h); const int lines = ((int) l.size() + kCols - 1) / kCols; sheetTop = juce::jlimit (0, juce::jmax (0, lines - rows()), sheetTop);
-            if (l.empty()) { text (g, shelf == 1 && sought.isEmpty() ? "No favourites yet. Click the star beside a name." : sought.isNotEmpty() ? "Nothing is called \"" + sought + "\" here." : Str ("No presets here yet."), getLocalBounds().toFloat().withHeight (60), plex (12.5f), col (T().muted), Just::centred); return; }
-            for (int k = sheetTop * kCols; k < (int) l.size() && k < (sheetTop + rows()) * kCols; ++k)
+            g.fillAll (col (0x0c0a12, 0.86f));
+            text (g, "CABAL GRIMOIRE", R (0, top() + 18, (float) getWidth(), 28), fell (22).withExtraKerningFactor (0.25f), col (0xbf9f5f), Just::centred);
+            static const std::uint32_t silk[5] = { 0x9c2f28, 0x2f5a40, 0x4a3768, 0x2b4c68, 0x7a5a20 };
+            for (int i = 0; i < kTypes; ++i)
             {
-                const int i = l[(size_t) k]; const R r = cell (k); const bool now = i == h.p.getPresetIndex(), fav = prefs::isFavourite (favouriteKey (h, i));
-                if (now) flatOn (g, r, col (T().accent), k == over); else if (k == over) flatKey (g, r, true);
-                juce::Path star; star.addStar ({ r.getX() + 13, r.getCentreY() }, 5, 3.4f, 7.6f); if (fav) { g.setColour (col (T().value)); g.fillPath (star); } else { g.setColour (col (T().muted, k == over ? 0.9f : 0.35f)); g.strokePath (star, juce::PathStrokeType (1.0f)); }
-                const int type = h.p.presetType (i); const Str kind = h.p.isUserPreset (i) ? Str ("Yours") : type >= 0 && type < juce::numElementsInArray (kKind) ? Str (kKind[type]) : Str(); const float kw = kind.isEmpty() ? 0.0f : wide (kind, plex (10.5f)) + 8;
-                const Str n = h.p.listName (i); const float room = r.getWidth() - 30 - kw; text (g, n, R (r.getX() + 26, r.getY(), room, r.getHeight()), fell (15.5f), col (T().text)); text (g, kind, R (r.getRight() - kw - 2, r.getY(), kw, r.getHeight()), plex (10.5f), col (T().muted), Just::centredRight);
+                const auto r = ribbon (i); juce::Path p; p.startNewSubPath (r.getTopLeft()); p.lineTo (r.getCentreX(), r.getY() + 7); p.lineTo (r.getTopRight()); p.lineTo (r.getBottomRight()); p.lineTo (r.getBottomLeft()); p.closeSubPath();
+                const bool on = sought.isEmpty() && shelf == i + 3; g.setColour (col (silk[i % 5]).brighter (on ? 0.25f : 0.0f)); g.fillPath (p);
+                g.setColour (col (0xf3e8c8, on ? 1.0f : 0.85f)); g.setFont (fell (11.5f)); g.drawFittedText (kKind[i], r.withTrimmedTop (7).withHeight (27).reduced (2, 0).toNearestInt(), juce::Justification::centred, 2, 0.85f);
             }
-            if (lines > rows()) { const float all = (float) lines, hh = (float) getHeight(); g.setColour (col (T().line2, 0.8f)); g.fillRoundedRectangle (R ((float) getWidth() - 3, hh * (float) sheetTop / all, 2.5f, hh * (float) rows() / all), 1.2f); }
+            const auto c = cover(); g.setColour (col (0x1b141d)); g.fillPath (cut (c, 18)); g.setColour (col (0xbf9f5f, 0.6f)); g.strokePath (cut (c, 18), juce::PathStrokeType (1.2f));
+            for (int i = 3; i > 0; --i) { g.setColour (col (i % 2 == 0 ? 0xa89262 : 0xcbb684)); g.fillRect (pages().translated (0, 2.5f * (float) i).expanded (1.5f * (float) i, 0)); }
+            const float t = turnWay == 0 ? 1.0f : juce::jlimit (0.0f, 1.0f, (float) (Host::nowMs() - turnAt) / 260);
+            if (turnWay == 0 || from.isNull() || to.isNull()) drawPages (g);
+            else
+            {      // the old page folds to the spine, then the new one opens from it on the other side
+                const auto pg = pages(); const float half = pg.getWidth() * 0.5f, mid = pg.getCentreX(); const bool fwd = turnWay > 0;
+                auto piece = [&] (const juce::Image& img, bool right, R dest) { const int W = img.getWidth() / 2; g.drawImage (img, (int) dest.getX(), (int) dest.getY(), juce::jmax (1, (int) dest.getWidth()), (int) dest.getHeight(), right ? W : 0, 0, W, img.getHeight()); };
+                piece (fwd ? from : to, false, pg.withWidth (half)); piece (fwd ? to : from, true, pg.withTrimmedLeft (half));
+                if (t < 0.5f) { const float w = half * (1 - 2 * t); piece (from, fwd, fwd ? R (mid, pg.getY(), w, pg.getHeight()) : R (mid - w, pg.getY(), w, pg.getHeight())); g.setColour (col (0x000000, 0.18f * 2 * t)); g.fillRect (fwd ? R (mid, pg.getY(), w, pg.getHeight()) : R (mid - w, pg.getY(), w, pg.getHeight())); }
+                else { const float w = half * (2 * t - 1); piece (to, ! fwd, fwd ? R (mid - w, pg.getY(), w, pg.getHeight()) : R (mid, pg.getY(), w, pg.getHeight())); g.setColour (col (0x000000, 0.18f * (2 - 2 * t))); g.fillRect (fwd ? R (mid - w, pg.getY(), w, pg.getHeight()) : R (mid, pg.getY(), w, pg.getHeight())); }
+            }
+            for (int i = 0; i < kKeys; ++i) { const auto b = key (i); const bool on = i < 3 && sought.isEmpty() && shelf == i; g.setColour (on ? col (0xe8dcbc) : col (0x21252d)); g.fillPath (cut (b, 6)); g.setColour (col (0xbf9f5f, 0.7f)); g.strokePath (cut (b, 6), juce::PathStrokeType (1)); text (g, keyName (i), b, fell (14), on ? col (0x171a21) : col (0xe8dcbc), Just::centred); }
+            text (g, "Arrows choose and turn the page.  A ribbon jumps to its chapter.  The diamond keeps a favourite.  Escape shuts the book.", R (0, key (0).getBottom() + 8, (float) getWidth(), 18), fellItalic (13), col (0xa9a08c), Just::centred);
         }
-        void mouseMove (const juce::MouseEvent& e) override { const int k = at (e.position, found (h)); if (k != over) { over = k; repaint(); } }
-        void mouseExit (const juce::MouseEvent& e) override { over = -1; Ctl::mouseExit (e); }
-        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { sheetTop -= w.deltaY > 0 ? 2 : -2; repaint(); }
+        int rowAt (P2 q) const { const auto l = list(); for (int i = 0; i < kRows && leaf * kRows + i < (int) l.size(); ++i) if (row (i).contains (q)) return i; return -1; }
+        void mouseMove (const juce::MouseEvent& e) override { const int i = rowAt (e.position); if (i != overRow) { overRow = i; repaint (leftPage().toNearestInt()); } }
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { if (turnWay == 0 && w.deltaY != 0) step (w.deltaY > 0 ? -1 : 1); }
+        void mouseDoubleClick (const juce::MouseEvent& e) override { const int i = rowAt (e.position); if (i >= 0 && e.position.x - row (i).getX() >= 30) closeSheet (h); }
         void mouseUp (const juce::MouseEvent& e) override
         {
-            if (e.mods.isPopupMenu() || ! getLocalBounds().contains (e.getPosition()) || e.getNumberOfClicks() > 1) return; const auto l = found (h); const int k = at (e.position, l); if (k < 0) return; const int i = l[(size_t) k];
-            if (e.position.x - cell (k).getX() < 25) { prefs::toggleFavourite (favouriteKey (h, i)); h.remake(); repaint(); return; }
-            grabKeyboardFocus(); take (h, i); repaint();
+            const P2 q = e.position; if (e.getNumberOfClicks() > 1) return; grabKeyboardFocus();
+            if (const int i = rowAt (q); i >= 0) { const int p = list()[(size_t) (leaf * kRows + i)]; if (q.x - row (i).getX() < 30) { prefs::toggleFavourite (favouriteKey (h, p)); h.remake(); leaf = juce::jlimit (0, leaves() - 1, leaf); repaint(); } else { seal_ = {}; heardAt = Host::nowMs(); choose (p); } return; }
+            for (int i = 0; i < kTypes; ++i) if (ribbon (i).contains (q)) { chapter (i + 3); return; }
+            for (int i = 0; i < kKeys; ++i) if (key (i).contains (q)) { if (i < 3) chapter (i); else if (i < 7) tools (i - 3); else closeSheet (h); return; }
+            if (back().expanded (6).contains (q)) step (-1); else if (ahead().expanded (6).contains (q)) step (1); else if (sealBox().contains (q)) hear(); else if (! cover().expanded (6).contains (q)) closeSheet (h);
         }
-        void mouseDoubleClick (const juce::MouseEvent& e) override { const auto l = found (h); const int k = at (e.position, l); if (k >= 0 && e.position.x - cell (k).getX() >= 25) closeSheet (h); }
         bool keyPressed (const juce::KeyPress& k) override
         {
-            using K = juce::KeyPress; if (k.isKeyCode (K::returnKey)) { closeSheet (h); return true; }
-            const int d = k.isKeyCode (K::rightKey) ? 1 : k.isKeyCode (K::leftKey) ? -1 : k.isKeyCode (K::downKey) ? kCols : k.isKeyCode (K::upKey) ? -kCols : 0; const auto l = found (h); if (d == 0 || l.empty()) return false;
-            const auto was = std::find (l.begin(), l.end(), h.p.getPresetIndex()); const int n = was == l.end() ? 0 : juce::jlimit (0, (int) l.size() - 1, (int) (was - l.begin()) + d);
-            sheetTop = juce::jlimit (n / kCols - rows() + 1, n / kCols, sheetTop); take (h, l[(size_t) n]); repaint(); return true;
+            using K = juce::KeyPress; if (k.isKeyCode (K::escapeKey) || k.isKeyCode (K::returnKey)) { closeSheet (h); return true; }
+            if (k.isKeyCode (K::rightKey)) { step (1); return true; } if (k.isKeyCode (K::leftKey)) { step (-1); return true; }
+            const int d = k.isKeyCode (K::downKey) ? 1 : k.isKeyCode (K::upKey) ? -1 : 0; const auto l = list(); if (d == 0 || l.empty()) return false;
+            const auto was = std::find (l.begin(), l.end(), h.p.getPresetIndex()); const int n = was == l.end() ? leaf * kRows : juce::jlimit (0, (int) l.size() - 1, (int) (was - l.begin()) + d); seal_ = {}; heardAt = Host::nowMs(); choose (l[(size_t) n]); return true;
         }
     };
     void openBrowser (Host& h)
     {
-        sheet (h, R (217, 58, 760, 608), { { "Presets", col (T().accent) } }, [] (Panel& q, int)
-        {
-            Host& H = q.h; sheetHead (q, "Presets", "Click one to hear it. The star keeps it with your favourites.");
-            auto& e = q.add<Entry> (R (12, 40, 736, 28), "Search by name, tag or maker", 13.0f); e.e.setText (sought, false);
-            auto& list = q.add<Shelf> (R (174, 78, 576, 520));
-            juce::Component::SafePointer<Shelf> s (&list); auto* hp = &H;
-            e.e.onTextChange = [s, ed = &e.e] { sought = ed->getText(); sheetTop = 0; if (s) s->repaint(); };
-            e.e.onReturnKey = [s, hp] { const auto l = found (*hp); if (! l.empty()) take (*hp, l.front()); };
-            e.e.onEscapeKey = [hp] { closeSheet (*hp); };
-            const int types = juce::numElementsInArray (kKind);
-            for (int i = 0; i < 3 + types; ++i)
-            {
-                int n = 0; for (int k = 0; k < H.p.numPresets(); ++k) n += onShelf (H, k, i); const Str name = i == 0 ? "All" : i == 1 ? "Favourites" : i == 2 ? "Yours" : kKind[i - 3];
-                auto& b = q.button (R (12, 78 + 30.6f * (float) i, 154, 28), name, [hp, i] { shelf = i; sheetTop = 0; hp->remake(); }); b.on = [i] { return shelf == i; }; b.px = 12; b.icon = [name, n] (G& g, R r, Col ink) { text (g, name, r.reduced (8, 0), plex (12, 1), ink); text (g, Str (n), r.reduced (8, 0), mono (10.5f), col (T().muted), Just::centredRight); };
-            }
-        }, 0);
+        if (auto* w = dynamic_cast<Window*> (h.root)) { auto u = std::make_unique<Book> (h); auto* b = u.get(); w->picker = std::move (u); w->addAndMakeVisible (*b); b->grabKeyboardFocus(); }
     }
 
     struct Grimoire : Page                                                                  // in the Taller window the three columns grow and the foot bar moves down
