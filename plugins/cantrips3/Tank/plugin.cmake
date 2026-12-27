@@ -11,5 +11,5 @@ summoner_add_plugin(Tank Tank "Fx|Reverb"
     ${CMAKE_CURRENT_LIST_DIR}/Source/TankParams.h
 )
 
-# light mode (docs/design-system/light-skin.md)
-target_compile_definitions(Tank PUBLIC SK_LIGHT_PARCHMENT=1)
+# the grimoire look, dark and parchment (SkGrimoire.h; docs/design-system/grimoire-skin.md)
+summoner_grimoire(Tank)

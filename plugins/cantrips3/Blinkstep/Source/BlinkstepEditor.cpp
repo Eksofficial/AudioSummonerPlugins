@@ -270,7 +270,7 @@ void BlinkstepStage::drawHub (juce::Graphics& g)
 
 //==============================================================================
 BlinkstepEditor::BlinkstepEditor (BlinkstepProcessor& p)
-    : Editor (p, { "Blinkstep", kAbout, drawMark }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
+    : Editor (p, { "Blinkstep", kAbout, drawMark, "breaks a sound in time with your project" }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
       set (p, "Blinkstep", [this] (const sk::rite::TakeSet<BlinkstepProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<BlinkstepProcessor>::Out& out)
       {
           if (s.meta.size() < 5 || (int) s.params.size() < kNumParams) return false;

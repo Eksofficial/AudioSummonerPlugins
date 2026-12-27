@@ -18,3 +18,6 @@ summoner_add_instrument(Caltrop Clrp "Instrument|Drum|Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/CaltropSprites.h
 )
 target_link_libraries(Caltrop PRIVATE CaltropAssets)
+
+# the grimoire look, dark and parchment (SkGrimoire.h; docs/design-system/grimoire-skin.md)
+summoner_grimoire(Caltrop)

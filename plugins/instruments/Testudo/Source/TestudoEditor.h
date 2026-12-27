@@ -39,6 +39,9 @@ private:
 class TestudoStage : public sk::rite::Stage
 {
 public:
+   #ifdef SK_GRIMOIRE
+    void relight() { backdrop = {}; repaint(); }   // the look changed: the window behind the machine is drawn again
+   #endif
     static inline const juce::Rectangle<int> kArea { 72, 50, 416, 442 };   // in the window; the drawing below is in the window's coordinates
 
     TestudoStage (TestudoProcessor&, TestudoEditor&);

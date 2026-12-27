@@ -17,3 +17,6 @@ summoner_add_instrument(Testudo Tstd "Instrument|Drum|Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/TestudoSprites.h
 )
 target_link_libraries(Testudo PRIVATE TestudoAssets)
+
+# the grimoire look, dark and parchment (SkGrimoire.h; docs/design-system/grimoire-skin.md)
+summoner_grimoire(Testudo)

@@ -20,3 +20,6 @@ summoner_add_instrument(Palisade Plsd "Instrument|Drum|Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/PalisadeSprites.h
 )
 target_link_libraries(Palisade PRIVATE PalisadeAssets)
+
+# the grimoire look, dark and parchment (SkGrimoire.h; docs/design-system/grimoire-skin.md)
+summoner_grimoire(Palisade)

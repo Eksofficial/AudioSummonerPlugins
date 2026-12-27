@@ -107,24 +107,24 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Forged | 0.7.3 |
 | | | Pestilence | 0.7.3 |
 | | | Carrion | 0.8.3 |
-| | | Blinkstep | 0.7.2 |
+| | | Blinkstep | 0.8.0 |
 | | | Crema | 2.1.1 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
 | | | Cabal | 1.25.0 |
 | | | CabalFX (retired) | 1.3.1 |
-| | | Trim | 0.4.3 |
-| | | Scour | 0.6.3 |
-| | | Effigy | 0.3.1 |
-| | | Gradient | 0.1.2 |
-| | | Tank | 0.1.2 |
-| | | Forsaken | 0.2.0 |
-| | | Deadfall | 0.10.1 |
-| | | Caltrop | 0.8.0 |
-| | | Springald | 0.8.0 |
-| | | Testudo | 0.8.0 |
-| | | Palisade | 0.5.1 |
+| | | Trim | 0.5.0 |
+| | | Scour | 0.7.0 |
+| | | Effigy | 0.4.0 |
+| | | Gradient | 0.2.0 |
+| | | Tank | 0.2.0 |
+| | | Forsaken | 0.3.0 |
+| | | Deadfall | 0.11.0 |
+| | | Caltrop | 0.9.0 |
+| | | Springald | 0.9.0 |
+| | | Testudo | 0.9.0 |
+| | | Palisade | 0.6.0 |
 | DownmixCheck | 1.15.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -133,7 +133,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Pan71 | 1.13.2 | Sieve | 1.14.2 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.1 | | |
-| | | Acolyte | 0.2.1 |
+| | | Acolyte | 0.3.0 |
 
 ## Acolyte
 
@@ -141,6 +141,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Trim 0.5.0, Scour 0.7.0, Effigy 0.4.0, Forsaken 0.3.0, Gradient 0.2.0, Tank 0.2.0, Blinkstep 0.8.0, Acolyte 0.3.0, Deadfall 0.11.0, Caltrop 0.9.0, Springald 0.9.0, Testudo 0.9.0, Palisade 0.6.0 (2026-12-27): the grimoire look
+- **Window:** the grimoire look on nearly flat slate: cut-corner panels and keys with a fine gold line, a blot of ink behind the screen or the machine, Cormorant Garamond lettering, a line under each name. The controls and what they do are unchanged, and so is the sound.
+- **Light:** parchment, with the screens still dark. Deadfall, Caltrop, Springald, Testudo and Palisade get a light mode for the first time (under the gear).
+- Kit, opt-in (no other plugin changes): `SkGrimoire.h` and `summoner_grimoire(<Name>)`, see `docs/design-system/grimoire-skin.md`.
 
 ### Scour 0.6.3, Trim 0.4.3, Blinkstep 0.7.2, Gradient 0.1.2, Tank 0.1.2, Acolyte 0.2.1, Starchaser 1.7.2 (2026-12-27): an audit of the Rite 2 plugins
 - **Scour:** a learned or dropped noise print was emptied when the host prepared the plugin again, and by Lock Randomness on each play; both keep it now. A print made at one sample rate is moved to another (48 kHz at 96 kHz was 3 dB low). Loading a session without a print clears the one in the window. A file dropped while the host runs no audio is no longer lost.

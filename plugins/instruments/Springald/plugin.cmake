@@ -18,3 +18,6 @@ summoner_add_instrument(Springald Sprg "Instrument|Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/SpringaldSprites.h
 )
 target_link_libraries(Springald PRIVATE SpringaldAssets)
+
+# the grimoire look, dark and parchment (SkGrimoire.h; docs/design-system/grimoire-skin.md)
+summoner_grimoire(Springald)

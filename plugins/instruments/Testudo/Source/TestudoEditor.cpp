@@ -20,11 +20,22 @@ namespace
         P.accent = juce::Colour (0xffeab04e);
         P.accent2 = juce::Colour (0xfff3e6cb);
         P.glow = juce::Colour (0xffeab04e);
+       #ifdef SK_GRIMOIRE
+        sk::rite::grimoirePalette (P.accent, P.glow);   // the grimoire look: its greys round the machine's own colour
+       #endif
     }
 
     // the mark beside the title: a tortoise shell on its legs
     void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
     {
+       #ifdef SK_GRIMOIRE
+    {
+        const auto m = r.getCentre();
+        const auto a = sk::rite::pal().accent, k = sk::gm::ink();
+        juce::ignoreUnused (k); for (auto d : { juce::Point<float> (0.0f, -4.6f), juce::Point<float> (4.6f, 0.0f), juce::Point<float> (0.0f, 4.6f), juce::Point<float> (-4.6f, 0.0f) }) sk::gm::diamond (g, m + d, 3.4f, a);
+        return;
+    }
+       #endif
         const auto m = r.getCentre().translated (0.0f, 4.0f); g.setColour (c); juce::Path p; p.addCentredArc (m.x, m.y, 11.0f, 11.0f, 0.0f, -0.5f * kPiF, 0.5f * kPiF, true); p.closeSubPath();
         p.startNewSubPath (m.x - 4.0f, m.y - 10.2f); p.lineTo (m.x - 4.0f, m.y - 5.0f); p.lineTo (m.x, m.y - 2.0f); p.lineTo (m.x + 4.0f, m.y - 5.0f); p.lineTo (m.x + 4.0f, m.y - 10.2f); p.startNewSubPath (m.x, m.y - 2.0f); p.lineTo (m.x, m.y);
         p.startNewSubPath (m.x - 8.0f, m.y + 1.0f); p.lineTo (m.x - 8.0f, m.y + 4.0f); p.startNewSubPath (m.x + 8.0f, m.y + 1.0f); p.lineTo (m.x + 8.0f, m.y + 4.0f); g.strokePath (p, juce::PathStrokeType (1.7f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
@@ -451,13 +462,19 @@ void TestudoEditor::drawRunes (juce::Graphics& g, juce::Rectangle<float> area) c
         const float on = juce::jlimit (0.0f, 1.0f, lead - (float) i + 0.5f), head = level > 0.02f ? juce::jlimit (0.0f, 1.0f, 1.0f - std::abs (lead - 0.5f - (float) i) * 0.7f) : 0.0f;
         if (head > 0.2f) glow (g, c, 13.0f, P.glow, 0.28f * head);
         g.setColour ((on > 0.3f ? P.accent2 : P.accent).withAlpha (juce::jlimit (0.0f, 1.0f, 0.34f + 0.4f * on + 0.26f * head)));
+       #ifdef SK_GRIMOIRE
+        if (i % 3 == 1) sk::gm::hollowDiamond (g, c, 4.6f + 1.4f * head, sk::gm::gold (0.45f + 0.45f * on), juce::Colours::transparentBlack);
+        else sk::gm::diamond (g, c, 2.6f + 1.4f * head, (on > 0.3f ? P.accent : sk::gm::gold()).withAlpha (juce::jlimit (0.0f, 1.0f, 0.45f + 0.4f * on + 0.15f * head)));
+        juce::ignoreUnused (a);
+       #else
         sk::rite::drawRuneGlyph (g, c, 5.0f + 1.4f * head, i, a);
+       #endif
     }
 }
 
 //==============================================================================
 TestudoEditor::TestudoEditor (TestudoProcessor& p)
-    : Editor (p, { "Testudo", kAbout, drawMark, 560, kHeight }), typed (p), runes (p, *this), stage (p, *this), strip (p, p.engineForUi().pattern())
+    : Editor (p, { "Testudo", kAbout, drawMark, 560, kHeight, {}, {}, false, 0, "a legion clapping its shields", 280.0f, 312.0f, 150.0f, true, kStripY }), typed (p), runes (p, *this), stage (p, *this), strip (p, p.engineForUi().pattern())
 {
     setStage (stage);
     addAndMakeVisible (runes); runes.toBack(); sel = presetShield (juce::jmax (0, p.getPresetIndex())); single = option ("oneShield", 0) != 0;
@@ -526,6 +543,10 @@ TestudoEditor::TestudoEditor (TestudoProcessor& p)
     chip.onClick = [this] { renderTakes(); };
     chip.setTooltip ("Click to render takes of the shield you struck last (how many and in what format is under the gear). Then drag this into your project. Right-click to save copies or open the folder.");
     relabel(); showPage (0); resized();
+   #ifdef SK_GRIMOIRE
+    cast->gmFramed = true; chip.gmPrimary = true;
+    enableLightMode ([this] { testudoPalette(); stage.relight(); });
+   #endif
 }
 
 TestudoEditor::~TestudoEditor()
@@ -552,6 +573,9 @@ void TestudoEditor::resized()
 void TestudoEditor::paint (juce::Graphics& g)
 {
     Editor::paint (g);
+   #ifdef SK_GRIMOIRE
+    return;   // (the rings and the blot: SkRite.h groundArt)
+   #endif
     // the ritual ring, wide enough to stand round the wall; it passes behind the title and the buttons
     juce::Graphics::ScopedSaveState s (g); g.reduceClipRegion (6, 54, W - 12, 440);
     const auto& P = sk::rite::pal(); const juce::Point<float> c (280.0f, 269.6f);
@@ -570,6 +594,14 @@ void TestudoEditor::showPage (int to)
 
 void TestudoEditor::Tabs::paint (juce::Graphics& g)
 {
+   #ifdef SK_GRIMOIRE
+    {
+        const int under = isMouseOver() ? at (getMouseXYRelative()) : -1;
+        for (int i = 0; i < 7; ++i)
+            sk::gm::tab (g, place (i).toFloat().reduced (1.0f), i < 5 ? juce::String (i + 1) : juce::String (i == 5 ? "Sound" : "Detail"), i < 5 ? ed.sel == i : ed.page == i - 5, under == i);
+        return;
+    }
+   #endif
     const auto& P = sk::rite::pal(); const int over = isMouseOver() ? at (getMouseXYRelative()) : -1;
     for (int i = 0; i < 7; ++i)
     {

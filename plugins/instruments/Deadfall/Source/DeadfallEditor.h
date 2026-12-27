@@ -41,6 +41,9 @@ private:
 class DeadfallStage : public sk::rite::Stage
 {
 public:
+   #ifdef SK_GRIMOIRE
+    void relight() { backdrop = {}; repaint(); }   // the look changed: the window behind the machine is drawn again
+   #endif
     static inline const juce::Rectangle<int> kArea { 80, 50, 400, 442 };   // in the window; the drawing below is in the window's coordinates
 
     DeadfallStage (DeadfallProcessor&, DeadfallEditor&);

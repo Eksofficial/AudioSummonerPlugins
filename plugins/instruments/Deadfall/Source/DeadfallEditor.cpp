@@ -21,6 +21,9 @@ namespace
         P.accent = juce::Colour (0xff4fcab4);
         P.accent2 = juce::Colour (0xfff3e6cb);
         P.glow = juce::Colour (0xff4fcab4);
+       #ifdef SK_GRIMOIRE
+        sk::rite::grimoirePalette (P.accent, P.glow);   // the grimoire look: its greys round the machine's own colour
+       #endif
     }
 
     // the mark beside the title: the weight on its line over the floor
@@ -615,13 +618,19 @@ void DeadfallEditor::drawRunes (juce::Graphics& g, juce::Rectangle<float> area) 
         const float on = juce::jlimit (0.0f, 1.0f, lead - (float) i + 0.5f), head = level > 0.02f ? juce::jlimit (0.0f, 1.0f, 1.0f - std::abs (lead - 0.5f - (float) i) * 0.7f) : 0.0f;
         if (head > 0.2f) glow (g, c, 13.0f, P.glow, 0.28f * head);
         g.setColour ((on > 0.3f ? P.accent2 : P.accent).withAlpha (juce::jlimit (0.0f, 1.0f, 0.34f + 0.4f * on + 0.26f * head)));
+       #ifdef SK_GRIMOIRE
+        if (i % 3 == 1) sk::gm::hollowDiamond (g, c, 4.6f + 1.4f * head, sk::gm::gold (0.45f + 0.45f * on), juce::Colours::transparentBlack);
+        else sk::gm::diamond (g, c, 2.6f + 1.4f * head, (on > 0.3f ? P.accent : sk::gm::gold()).withAlpha (juce::jlimit (0.0f, 1.0f, 0.45f + 0.4f * on + 0.15f * head)));
+        juce::ignoreUnused (a);
+       #else
         sk::rite::drawRuneGlyph (g, c, 5.0f + 1.4f * head, i, a);
+       #endif
     }
 }
 
 //==============================================================================
 DeadfallEditor::DeadfallEditor (DeadfallProcessor& p)
-    : Editor (p, { "Deadfall", kAbout, drawMark, 560, kHeight }), typed (p), runes (p, *this), stage (p, *this), strip (p, p.engineForUi().pattern())
+    : Editor (p, { "Deadfall", kAbout, drawMark, 560, kHeight, {}, {}, false, 0, "a falling weight that drums", 280.0f, 312.0f, 150.0f, true, kStripY }), typed (p), runes (p, *this), stage (p, *this), strip (p, p.engineForUi().pattern())
 {
     setStage (stage);
     addAndMakeVisible (runes); runes.toBack();
@@ -682,6 +691,10 @@ DeadfallEditor::DeadfallEditor (DeadfallProcessor& p)
     chip.onClick = [this] { renderTakes(); };
     chip.setTooltip ("Click to render takes of this sound (how many and in what format is under the gear). Then drag this into your project. Right-click to save copies or open the folder.");
     relabel(); showPage (0); resized();
+   #ifdef SK_GRIMOIRE
+    cast->gmFramed = true; chip.gmPrimary = true;
+    enableLightMode ([this] { deadfallPalette(); stage.relight(); });
+   #endif
 }
 
 DeadfallEditor::~DeadfallEditor()
@@ -711,6 +724,9 @@ void DeadfallEditor::resized()
 void DeadfallEditor::paint (juce::Graphics& g)
 {
     Editor::paint (g);
+   #ifdef SK_GRIMOIRE
+    return;   // (the rings and the blot: SkRite.h groundArt)
+   #endif
     // the ritual ring, wide enough to stand round the tower; it passes behind the title and the buttons
     juce::Graphics::ScopedSaveState s (g); g.reduceClipRegion (6, 54, W - 12, 440);
     const auto& P = sk::rite::pal(); const juce::Point<float> c (280.0f, 269.6f);
@@ -728,6 +744,14 @@ void DeadfallEditor::showPage (int to)
 
 void DeadfallEditor::Tabs::paint (juce::Graphics& g)
 {
+   #ifdef SK_GRIMOIRE
+    {
+        const int at = isMouseOver() ? getMouseXYRelative().x * 2 / juce::jmax (1, getWidth()) : -1;
+        for (int i = 0; i < 2; ++i)
+            sk::gm::tab (g, juce::Rectangle<int> (i * getWidth() / 2, 0, getWidth() / 2, getHeight()).toFloat().reduced (1.0f), i == 0 ? "Sound" : "Detail", ed.page == i, at == i);
+        return;
+    }
+   #endif
     const auto& P = sk::rite::pal(); const int over = isMouseOver() ? getMouseXYRelative().x * 2 / juce::jmax (1, getWidth()) : -1;
     for (int i = 0; i < 2; ++i)
     {

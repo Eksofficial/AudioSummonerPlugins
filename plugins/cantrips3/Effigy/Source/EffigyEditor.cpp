@@ -95,8 +95,10 @@ void EffigyStage::buildBackdrop()
     g.addTransform (juce::AffineTransform::scale (2.0f));
     juce::Random r (41);
     const juce::Point<float> vp (148.0f, 104.0f);
+   #ifndef SK_GRIMOIRE
     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff141b24), vp.x, vp.y - 12.0f, juce::Colour (0xff030405), 0.0f, 0.0f, true));
     g.fillRect (0.0f, 0.0f, W, H);
+   #endif
     // the far doorway
     g.setGradientFill (juce::ColourGradient (juce::Colour (0x66708ca8), vp.x, vp.y, juce::Colour (0x00708ca8), vp.x + 58.0f, vp.y, true));
     g.fillRect (vp.x - 60.0f, vp.y - 70.0f, 120.0f, 130.0f);
@@ -122,8 +124,10 @@ void EffigyStage::buildBackdrop()
         }
     // the wet floor: broken reflections, amber to the left, cold blue to the right
     const float horizon = vp.y + 44.0f;
+   #ifndef SK_GRIMOIRE
     g.setGradientFill (juce::ColourGradient (juce::Colour (0x00000000), 0.0f, horizon - 8.0f, juce::Colour (0xee040506), 0.0f, horizon + 14.0f, false));
     g.fillRect (0.0f, horizon - 8.0f, W, H - horizon + 8.0f);
+   #endif
     for (int i = 0; i < 1500; ++i)
     {
         const float t = r.nextFloat(), y = horizon + t * (H - horizon), lane = r.nextFloat();
@@ -136,8 +140,10 @@ void EffigyStage::buildBackdrop()
         g.fillRect (x, y, 1.0f + r.nextFloat() * (3.0f + 9.0f * t), 0.7f + 0.6f * t);
     }
     // grime: dark at the edges
+   #ifndef SK_GRIMOIRE   // (the grimoire look keeps the figure on the screen's own ground and its blot)
     g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, vp.x, vp.y, juce::Colour (0xd9000000), 0.0f, 0.0f, true));
     g.fillRect (0.0f, 0.0f, W, H);
+   #endif
 }
 
 void EffigyStage::throwSpray (float x, float y, int n, float force)
@@ -329,7 +335,9 @@ void EffigyStage::paint (juce::Graphics& g)
     const juce::Rectangle<float> all = getLocalBounds().toFloat(), plate = all.withHeight (213.0f);
     const float t = (float) time;
 
+   #ifndef SK_GRIMOIRE
     g.setColour (juce::Colour (0xff06070a)); g.fillRoundedRectangle (all, 9.0f);
+   #endif
     g.saveState();
     {
         juce::Path clip; clip.addRoundedRectangle (plate, 9.0f);
@@ -396,7 +404,11 @@ void EffigyStage::paint (juce::Graphics& g)
     {
         const auto r = socket (i);
         const bool full = haveView && view.sampleLen[(size_t) i] > 0, hover = dropping && dropAt == i;
+       #ifdef SK_GRIMOIRE
+        g.setColour (juce::Colour (sk::gm::screenTheme().card)); g.fillRoundedRectangle (r, 4.0f);
+       #else
         g.setColour (juce::Colour (0xff120e0d)); g.fillRoundedRectangle (r, 4.0f);
+       #endif
         g.setColour (hover ? kEmber : full ? kEmber.withAlpha (0.35f + 0.55f * blend) : P.line);
         g.drawRoundedRectangle (r, 4.0f, hover ? 2.0f : 1.2f);
         g.setFont (mono (8.0f));
@@ -428,7 +440,7 @@ void EffigyStage::paint (juce::Graphics& g)
 
 //==============================================================================
 EffigyEditor::EffigyEditor (EffigyProcessor& p)
-    : Editor (p, { "Effigy", kAbout, drawMark }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
+    : Editor (p, { "Effigy", kAbout, drawMark, "your voice moves a figure of steel, stone, flesh or fire" }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
       set (p, "Effigy", [] (const sk::rite::TakeSet<EffigyProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<EffigyProcessor>::Out& out)
       {
           if (s.meta.size() < 5) return false;
@@ -586,7 +598,7 @@ void EffigyEditor::footer (juce::String& left, juce::String& right)
     for (int len : stage.view.sampleLen) if (len > 0) ++n;
     left = juce::String (kMaterialNames[juce::jlimit (0, kNumMaterials - 1, juce::roundToInt (typed.getParam (pMaterial)))]).toUpperCase()
          + "   .   " + juce::String (n) + (n == 1 ? " SAMPLE" : " SAMPLES");
-    right = "NO LATENCY";
+    right = sk::gm::layout (proc.getTotalNumOutputChannels()) + "   .   no latency";
 }
 
 void EffigyEditor::status (juce::String& s)

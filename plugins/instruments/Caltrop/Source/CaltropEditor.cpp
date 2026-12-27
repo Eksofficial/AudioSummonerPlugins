@@ -22,11 +22,23 @@ namespace
         P.accent = juce::Colour (0xff6db8f2);
         P.accent2 = juce::Colour (0xfff3e6cb);
         P.glow = juce::Colour (0xff6db8f2);
+       #ifdef SK_GRIMOIRE
+        sk::rite::grimoirePalette (P.accent, P.glow);   // the grimoire look: its greys round the machine's own colour
+       #endif
     }
 
     // the mark beside the title: a caltrop, three spikes and a fourth towards you
     void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
     {
+       #ifdef SK_GRIMOIRE
+    {
+        const auto m = r.getCentre();
+        const auto a = sk::rite::pal().accent, k = sk::gm::ink();
+        g.setColour (a); for (float t : { 0.0f, 2.094f, 4.189f }) g.drawLine ({ m, { m.x + 7.2f * std::sin (t), m.y - 7.2f * std::cos (t) } }, 1.7f);
+        g.setColour (k); g.fillEllipse (m.x - 2.2f, m.y - 2.2f, 4.4f, 4.4f);
+        return;
+    }
+       #endif
         const auto m = r.getCentre().translated (0.0f, 1.5f); g.setColour (c);
         for (float a : { 0.0f, 0.36f * kTwoPi, 0.64f * kTwoPi })
         {
@@ -617,13 +629,19 @@ void CaltropEditor::drawRunes (juce::Graphics& g, juce::Rectangle<float> area) c
         const float on = juce::jlimit (0.0f, 1.0f, lead - (float) i + 0.5f), head = level > 0.02f ? juce::jlimit (0.0f, 1.0f, 1.0f - std::abs (lead - 0.5f - (float) i) * 0.7f) : 0.0f;
         if (head > 0.2f) glow (g, c, 13.0f, P.glow, 0.28f * head);
         g.setColour ((on > 0.3f ? P.accent2 : P.accent).withAlpha (juce::jlimit (0.0f, 1.0f, 0.34f + 0.4f * on + 0.26f * head)));
+       #ifdef SK_GRIMOIRE
+        if (i % 3 == 1) sk::gm::hollowDiamond (g, c, 4.6f + 1.4f * head, sk::gm::gold (0.45f + 0.45f * on), juce::Colours::transparentBlack);
+        else sk::gm::diamond (g, c, 2.6f + 1.4f * head, (on > 0.3f ? P.accent : sk::gm::gold()).withAlpha (juce::jlimit (0.0f, 1.0f, 0.45f + 0.4f * on + 0.15f * head)));
+        juce::ignoreUnused (a);
+       #else
         sk::rite::drawRuneGlyph (g, c, 5.0f + 1.4f * head, i, a);
+       #endif
     }
 }
 
 //==============================================================================
 CaltropEditor::CaltropEditor (CaltropProcessor& p)
-    : Editor (p, { "Caltrop", kAbout, drawMark, 560, kHeight }), typed (p), runes (p, *this), stage (p, *this), strip (p, p.engineForUi().pattern())
+    : Editor (p, { "Caltrop", kAbout, drawMark, 560, kHeight, {}, {}, false, 0, "iron on a drum skin", 280.0f, 312.0f, 150.0f, true, kStripY }), typed (p), runes (p, *this), stage (p, *this), strip (p, p.engineForUi().pattern())
 {
     setStage (stage);
     addAndMakeVisible (runes); runes.toBack();
@@ -703,6 +721,10 @@ CaltropEditor::CaltropEditor (CaltropProcessor& p)
     chip.onClick = [this] { renderTakes(); };
     chip.setTooltip ("Click to render takes of this sound (how many and in what format is under the gear). Then drag this into your project. Right-click to save copies or open the folder.");
     relabel(); showPage (0); resized();
+   #ifdef SK_GRIMOIRE
+    cast->gmFramed = true; chip.gmPrimary = true;
+    enableLightMode ([this] { caltropPalette(); stage.relight(); });
+   #endif
 }
 
 CaltropEditor::~CaltropEditor()
@@ -731,6 +753,9 @@ void CaltropEditor::resized()
 void CaltropEditor::paint (juce::Graphics& g)
 {
     Editor::paint (g);
+   #ifdef SK_GRIMOIRE
+    return;   // (the rings and the blot: SkRite.h groundArt)
+   #endif
     // the ritual ring, wide enough to stand round the tower; it passes behind the title and the buttons
     juce::Graphics::ScopedSaveState s (g); g.reduceClipRegion (6, 54, W - 12, 440);
     const auto& P = sk::rite::pal(); const juce::Point<float> c (280.0f, 269.6f);
@@ -748,6 +773,19 @@ void CaltropEditor::showPage (int to)
 
 void CaltropEditor::Tabs::paint (juce::Graphics& g)
 {
+   #ifdef SK_GRIMOIRE
+    {
+        const int under = isMouseOver() ? at (getMouseXYRelative()) : -1;
+        for (int i = 0; i < 5; ++i)
+        {
+            const auto r = place (i).toFloat().reduced (1.0f);
+            if (i >= 3) { sk::gm::tab (g, r, i == 3 ? "Sound" : "Detail", ed.page == i - 3, under == i); continue; }
+            const int un = juce::roundToInt (i == 0 ? ed.typed.getParam (pUnder) : ed.typed.engineForUi().rowValue (i, pUnder)), pre = i == 0 ? ed.typed.getPresetIndex() : ed.typed.engineForUi().rowPreset (i);
+            sk::gm::tab (g, r, pre >= 0 && pre < kNumPresets ? juce::String (presets()[(size_t) pre].name) : juce::String (kUnderNames[juce::jlimit (0, kNumUnder - 1, un)]), ed.strip.pen == i, under == i, "ROW " + juce::String (i + 1));
+        }
+        return;
+    }
+   #endif
     const auto& P = sk::rite::pal(); const int over = isMouseOver() ? at (getMouseXYRelative()) : -1;
     for (int i = 0; i < 5; ++i)
     {

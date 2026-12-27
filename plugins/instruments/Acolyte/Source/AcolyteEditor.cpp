@@ -14,6 +14,16 @@ namespace
     // the mark beside the title: a note
     void acolyteMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
     {
+       #ifdef SK_GRIMOIRE
+    {
+        const auto m = r.getCentre();
+        const auto a = sk::rite::pal().accent, k = sk::gm::ink();
+        g.setColour (k); g.fillRoundedRectangle (m.x - 1.6f, m.y - 2.0f, 3.2f, 9.0f, 1.2f);
+        juce::Path flame; flame.startNewSubPath (m.x, m.y - 8.5f); flame.quadraticTo (m.x + 3.6f, m.y - 3.6f, m.x, m.y - 3.0f); flame.quadraticTo (m.x - 3.6f, m.y - 3.6f, m.x, m.y - 8.5f);
+        g.setColour (a); g.fillPath (flame);
+        return;
+    }
+       #endif
         g.setColour (c);
         const float x = r.getCentreX(), y = r.getCentreY();
         g.fillEllipse (x - 6.0f, y + 2.0f, 8.0f, 6.0f);
@@ -84,7 +94,7 @@ void AcolyteStage::paint (juce::Graphics& g)
 
 //==============================================================================
 AcolyteEditor::AcolyteEditor (AcolyteProcessor& p)
-    : Editor (p, { "Acolyte", kAbout, acolyteMark }), typed (p)
+    : Editor (p, { "Acolyte", kAbout, acolyteMark, "plays test phrases into your instrument" }), typed (p)
 {
     setStage (stage);
 

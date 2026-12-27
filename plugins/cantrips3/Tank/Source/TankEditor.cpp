@@ -96,6 +96,15 @@ void TankStage::buildPan()
     g.addTransform (juce::AffineTransform::scale (2.0f));
     juce::Random r (23);
     const juce::Rectangle<float> all (kPanX, 8.0f, kPanW, kPanH), in = all.reduced (11.0f, 10.0f);
+   #ifdef SK_GRIMOIRE
+    const auto gold = sk::gm::col (sk::gm::screenTheme().gold);
+    g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillPath (sk::gm::cut (all.translated (0.0f, 3.0f).expanded (1.5f), 11.0f));
+    g.setColour (juce::Colour (0xff333941)); g.fillPath (sk::gm::cut (all, 10.0f));
+    g.setColour (gold.withAlpha (0.85f)); g.strokePath (sk::gm::cut (all.reduced (0.6f), 10.0f), juce::PathStrokeType (1.2f));
+    g.setColour (juce::Colour (0xff0e1114)); g.fillPath (sk::gm::cut (in, 8.0f));
+    g.saveState();
+    g.reduceClipRegion (sk::gm::cut (in, 8.0f));
+   #else
     g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRoundedRectangle (all.translated (0.0f, 4.0f).expanded (2.0f), 8.0f);
     // the rim, lit from above
     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff59626a), 0.0f, all.getY(), juce::Colour (0xff23282d), 0.0f, all.getBottom(), false));
@@ -106,6 +115,7 @@ void TankStage::buildPan()
     g.fillRoundedRectangle (in, 4.0f);
     g.saveState();
     { juce::Path c; c.addRoundedRectangle (in, 4.0f); g.reduceClipRegion (c); }
+   #endif
     for (int i = 0; i < 900; ++i)   // brushed steel, scratches, rust
     {
         const float x = in.getX() + r.nextFloat() * in.getWidth(), y = in.getY() + r.nextFloat() * in.getHeight();
@@ -361,7 +371,9 @@ void TankStage::paint (juce::Graphics& g)
     const auto& P = sk::rite::screenOrPal();
     const auto all = getLocalBounds().toFloat();
     const int n = springs(), mat = juce::jlimit (0, kNumMaterials - 1, juce::roundToInt (param (pMaterial)));
+   #ifndef SK_GRIMOIRE
     g.setColour (juce::Colour (0xff08090b)); g.fillRoundedRectangle (all, 9.0f);
+   #endif
     g.saveState();
     { juce::Path c; c.addRoundedRectangle (all, 9.0f); g.reduceClipRegion (c); }
 
@@ -401,7 +413,7 @@ void TankStage::paint (juce::Graphics& g)
 
 //==============================================================================
 TankEditor::TankEditor (TankProcessor& p)
-    : Editor (p, { "Tank", kAbout, drawMark }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
+    : Editor (p, { "Tank", kAbout, drawMark, "a spring tank you can kick, pull and break" }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
       takes (p, "Tank", [] (const sk::rite::TakeSet<TankProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<TankProcessor>::Out& out)
       {
           juce::ScopedNoDenormals nd;
@@ -446,9 +458,9 @@ TankEditor::TankEditor (TankProcessor& p)
     auto& kick = actionCell (true, 0, "Kick", Icon::none, [this] { typed.sendCommand (cmdKick); }, "Kicks the tank with the Kick Force under the gear. A MIDI note does the same, with its velocity as the force; the Kick switch does it from automation.");
     kick.iconFn = iconKick;
     kick.litFn = [this] { return stage.haveView && (stage.view.s[0].slap > 0.15f || stage.view.s[1].slap > 0.15f); };
-    kick.valueFn = [this] { return "FORCE " + juce::String (juce::roundToInt (typed.getParam (pForce))); };
+    kick.valueFn = [this] { return "Force " + juce::String (juce::roundToInt (typed.getParam (pForce))); };
     cell (true, 1, pPull, "Pull").iconFn = iconPull;
-    cells.back()->valueFn = [this] { return typed.getParam (pPull) > 0.5f ? juce::String ("LET GO") : juce::String ("PULL"); };
+    cells.back()->valueFn = [this] { return typed.getParam (pPull) > 0.5f ? juce::String ("Let go") : juce::String ("Pull"); };
     cell (true, 2, pRattle, "Rattle", Icon::click);
 
     knob (0, pChirp, "Chirp");
@@ -532,8 +544,8 @@ void TankEditor::tick()
 void TankEditor::footer (juce::String& left, juce::String& right)
 {
     Editor::footer (left, right);
-    right = stage.haveView && stage.view.reduction < 0.98f ? "LIMITING " + juce::String (juce::Decibels::gainToDecibels (stage.view.reduction), 1) + " DB"
-          : stage.haveView && stage.view.asleep ? juce::String ("AT REST") : juce::String ("RINGING");
+    right = stage.haveView && stage.view.reduction < 0.98f ? "Limiting " + juce::String (juce::Decibels::gainToDecibels (stage.view.reduction), 1) + " dB"
+          : sk::gm::layout (proc.getTotalNumOutputChannels()) + "   .   no latency";
 }
 
 void TankEditor::status (juce::String& s)

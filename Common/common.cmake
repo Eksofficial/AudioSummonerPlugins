@@ -31,6 +31,23 @@ target_include_directories(SummonerKit INTERFACE ${CMAKE_CURRENT_LIST_DIR}/Sourc
 target_link_libraries(SummonerKit INTERFACE AudioSummonerCommon SummonerKitFonts)
 target_compile_definitions(SummonerKit INTERFACE GRIMOIRE_DEFAULT_STYLE=1 GRIMOIRE_NO_CLASSIC=1)   # (the standalones link AudioSummonerCommon only and keep Classic)
 
+# ---------------------------------------------------------------------------
+# The grimoire skin (SkGrimoire.h): cut-corner gold frames, parchment or flat slate, Cormorant Garamond.
+# Opt-in: call summoner_grimoire(<Name>) after summoner_add_plugin / summoner_add_instrument. A plugin without the call is unchanged.
+# The skin has its own light look, so it also turns the kit's parchment light switch on.
+juce_add_binary_data(GrimoireSkinFonts
+    HEADER_NAME GrimoireSkinFonts.h
+    NAMESPACE GrimoireSkinFonts
+    SOURCES
+        ${CMAKE_CURRENT_LIST_DIR}/Fonts/CormorantGaramond-SemiBold.ttf
+        ${CMAKE_CURRENT_LIST_DIR}/Fonts/CormorantGaramond-MediumItalic.ttf
+)
+
+function(summoner_grimoire NAME)
+    target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE=1 SK_LIGHT_PARCHMENT=1)
+    target_link_libraries(${NAME} PRIVATE GrimoireSkinFonts)
+endfunction()
+
 # Plugin descriptions (SUMMONER_DESC_<Name>), used by every plugin.cmake.
 include(${CMAKE_CURRENT_LIST_DIR}/descriptions.cmake)
 # The browser name of each plugin, 'Name - Category'.

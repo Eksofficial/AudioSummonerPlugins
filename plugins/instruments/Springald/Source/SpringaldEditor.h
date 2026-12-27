@@ -41,6 +41,9 @@ private:
 class SpringaldStage : public sk::rite::Stage
 {
 public:
+   #ifdef SK_GRIMOIRE
+    void relight() { backdrop = {}; repaint(); }   // the look changed: the window behind the machine is drawn again
+   #endif
     static inline const juce::Rectangle<int> kArea { 76, 52, 408, 442 };   // in the window; the drawing below is in the window's coordinates
 
     SpringaldStage (SpringaldProcessor&, SpringaldEditor&);

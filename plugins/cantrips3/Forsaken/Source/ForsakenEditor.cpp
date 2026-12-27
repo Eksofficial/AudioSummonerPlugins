@@ -13,6 +13,16 @@ namespace
     // the mark beside the title: a thread, cut
     void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
     {
+       #ifdef SK_GRIMOIRE
+    {
+        const auto m = r.getCentre();
+        const auto a = sk::rite::pal().accent, k = sk::gm::ink();
+        g.setColour (k); g.fillRoundedRectangle (m.x - 5.5f, m.y - 3.5f, 1.6f, 7.0f, 0.8f); g.fillRoundedRectangle (m.x - 2.5f, m.y - 6.0f, 1.6f, 12.0f, 0.8f);
+        g.setColour (a); g.fillRoundedRectangle (m.x + 0.8f, m.y - 7.0f, 1.8f, 14.0f, 0.9f);
+        g.setColour (k); g.fillEllipse (m.x + 4.6f, m.y - 3.0f, 1.9f, 1.9f); g.fillEllipse (m.x + 4.6f, m.y + 1.2f, 1.9f, 1.9f);
+        return;
+    }
+       #endif
         g.setColour (c);
         const auto m = r.getCentre();
         juce::Path p;
@@ -409,7 +419,7 @@ void ForsakenStage::paint (juce::Graphics& g)
 
 //==============================================================================
 ForsakenEditor::ForsakenEditor (ForsakenProcessor& p)
-    : Editor (p, { "Forsaken", kAbout, drawMark }), typed (p), preview (std::make_shared<ForsakenPreview>()), stage (p, preview), sound (p, Dsp::kMaxSeconds),
+    : Editor (p, { "Forsaken", kAbout, drawMark, "cancels a sound and gives it an ending" }), typed (p), preview (std::make_shared<ForsakenPreview>()), stage (p, preview), sound (p, Dsp::kMaxSeconds),
       set (p, "Forsaken", [pre = preview] (const sk::rite::TakeSet<ForsakenProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<ForsakenProcessor>::Out& out)
       {
           if (s.meta.size() < 5) return false;
@@ -623,7 +633,7 @@ void ForsakenEditor::tick()
 void ForsakenEditor::footer (juce::String& left, juce::String& right)
 {
     left = juce::String (kEndingNames[juce::jlimit (0, kNumEndings - 1, juce::roundToInt (typed.getParam (pEnding)))]) + "   .   " + juce::String (stage.points()) + (stage.points() == 1 ? " exit" : " exits");
-    right = "Latency 1.5 ms";
+    right = sk::gm::layout (proc.getTotalNumOutputChannels()) + "   .   1.5 ms latency";
 }
 
 void ForsakenEditor::status (juce::String& s)

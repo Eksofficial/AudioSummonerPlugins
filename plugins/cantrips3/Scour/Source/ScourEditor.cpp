@@ -85,6 +85,18 @@ void ScourStage::chain (juce::Graphics& g, juce::Rectangle<float> r)
         const auto col = kModCol[m];
         const float R = 12.0f;
         if (on) sk::rite2::glow (g, c, 22.0f, col, 0.35f);
+       #ifdef SK_GRIMOIRE
+        {
+            const auto shape = sk::gm::diamondPath (c, R + 2.5f);
+            g.setColour (on ? col.withAlpha (0.26f).overlaidWith (juce::Colour (sk::gm::screenTheme().panel)) : juce::Colour (sk::gm::screenTheme().card)); g.fillPath (shape);
+            g.setColour (on ? col : P.line.brighter (0.25f)); g.strokePath (shape, juce::PathStrokeType (on ? 1.5f : 1.0f));
+            if (picked) { g.setColour (P.ink); g.strokePath (sk::gm::diamondPath (c, R + 6.0f), juce::PathStrokeType (1.0f)); }
+            sk::gm::diamond (g, c, 4.2f, on ? col : P.dim);
+            g.setColour (picked ? P.ink : P.dim); g.setFont (sk::gm::book (9.5f));
+            g.drawText (juce::String (byp ? "Bypass" : (kept ? "Keep" : kModShort[m])), juce::Rectangle<float> (c.x - 24.0f, c.y + R + 5.0f, 48.0f, 12.0f), juce::Justification::centred, false);
+            continue;
+        }
+       #endif
         g.setColour (on ? col.withAlpha (0.22f).overlaidWith (P.bg) : P.bg);
         g.fillEllipse (c.x - R, c.y - R, R * 2.0f, R * 2.0f);
         g.setColour (on ? col : P.line.brighter (0.2f));
@@ -214,7 +226,7 @@ void ScourStage::paint (juce::Graphics& g)
 
 //==============================================================================
 ScourEditor::ScourEditor (ScourProcessor& p)
-    : Editor (p, { "Scour", kAbout, scourMark }), typed (p), stage (p)
+    : Editor (p, { "Scour", kAbout, scourMark, "cleans noise, rooms, clicks and hum" }), typed (p), stage (p)
 {
     setStage (stage);
     stage.onPick = [this] (int m) { pick (m); };
@@ -243,7 +255,11 @@ ScourEditor::ScourEditor (ScourProcessor& p)
 
     // the switch: the modules; the pill: Learn
     std::vector<sk::rite2::Segments::Seg> segs;
+   #ifdef SK_GRIMOIRE
+    for (int m = 0; m < kModules; ++m) segs.push_back ({ kModShort[m], kModIcon[m], kModCol[m] });
+   #else
     for (int m = 0; m < kModules; ++m) segs.push_back ({ {}, kModIcon[m], kModCol[m] });   // (icons only: eight names do not fit; the chain and the On cell name the module)
+   #endif
     auto& sw = segments (segs);
     sw.get = [this] { return sel; };
     sw.set = [this] (int m) { pick (m); };
@@ -482,5 +498,5 @@ void ScourEditor::status (juce::String& s)
 void ScourEditor::footer (juce::String& left, juce::String& right)
 {
     Editor::footer (left, right);
-    right = stage.haveView ? "Latency " + juce::String (stage.view.latencyMs, 0) + " ms" : juce::String();
+    right = sk::gm::layout (proc.getTotalNumOutputChannels()) + (stage.haveView ? "   .   " + juce::String (stage.view.latencyMs, 0) + " ms latency" : juce::String());
 }

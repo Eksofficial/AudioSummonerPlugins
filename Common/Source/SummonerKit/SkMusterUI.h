@@ -310,6 +310,10 @@ namespace sk { namespace muster
         }
         void paint (juce::Graphics& g) override
         {
+           #ifdef SK_GRIMOIRE
+            sk::gm::tab (g, getLocalBounds().toFloat().reduced (1.0f), "Muster" + (many > 1 ? " " + juce::String (many) : juce::String()), panel != nullptr, isMouseOver());
+            return;
+           #endif
             const auto& P = rite::pal(); const auto r = getLocalBounds().toFloat().reduced (1.0f); const bool lit = panel != nullptr, over = isMouseOver(); g.setColour (lit ? P.accent.withAlpha (0.28f) : over ? P.accent.withAlpha (0.12f) : P.bg.withAlpha (0.9f)); g.fillRoundedRectangle (r, 4.0f); g.setColour (lit || over ? P.accent : P.line); g.drawRoundedRectangle (r, 4.0f, 1.2f);
             g.setColour (lit || over ? P.ink : P.accent2.withAlpha (0.85f)); g.setFont (rite::cinzel (10.0f).withExtraKerningFactor (0.1f)); g.drawText ("MUSTER" + (many > 1 ? " " + juce::String (many) : juce::String()), r, juce::Justification::centred, false);
         }

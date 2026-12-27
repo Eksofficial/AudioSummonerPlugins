@@ -21,11 +21,22 @@ namespace
         P.accent = juce::Colour (0xff9cc65a);
         P.accent2 = juce::Colour (0xffe6f0c4);
         P.glow = juce::Colour (0xff9cc65a);
+       #ifdef SK_GRIMOIRE
+        sk::rite::grimoirePalette (P.accent, P.glow);   // the grimoire look: its greys round the machine's own colour
+       #endif
     }
 
     // the mark beside the title: three pointed stakes and a stone above them
     void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
     {
+       #ifdef SK_GRIMOIRE
+    {
+        const auto m = r.getCentre();
+        const auto a = sk::rite::pal().accent, k = sk::gm::ink();
+        juce::ignoreUnused (k); g.setColour (a); const float h[4] = { 8.0f, 11.0f, 9.5f, 13.0f }; for (int i = 0; i < 4; ++i) g.fillRoundedRectangle (m.x - 6.6f + 3.7f * (float) i, m.y + 6.5f - h[i], 2.2f, h[i], 1.0f);
+        return;
+    }
+       #endif
         const auto m = r.getCentre().translated (0.0f, 2.0f); g.setColour (c); juce::Path p;
         for (int i = -1; i < 2; ++i) { const float x = m.x + 7.0f * (float) i, t = m.y - 2.0f - (i == 1 ? 4.0f : i == 0 ? 1.0f : -1.0f); p.startNewSubPath (x - 2.4f, m.y + 9.0f); p.lineTo (x - 2.4f, t); p.lineTo (x, t - 4.0f); p.lineTo (x + 2.4f, t); p.lineTo (x + 2.4f, m.y + 9.0f); }
         p.startNewSubPath (m.x - 11.5f, m.y + 5.0f); p.lineTo (m.x + 11.5f, m.y + 5.0f); g.strokePath (p, juce::PathStrokeType (1.6f, juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
@@ -421,13 +432,19 @@ void PalisadeEditor::drawRunes (juce::Graphics& g, juce::Rectangle<float> area) 
         const float on = juce::jlimit (0.0f, 1.0f, lead - (float) i + 0.5f), head = level > 0.02f ? juce::jlimit (0.0f, 1.0f, 1.0f - std::abs (lead - 0.5f - (float) i) * 0.7f) : 0.0f;
         if (head > 0.2f) glow (g, c, 13.0f, P.glow, 0.28f * head);
         g.setColour ((on > 0.3f ? P.accent2 : P.accent).withAlpha (juce::jlimit (0.0f, 1.0f, 0.34f + 0.4f * on + 0.26f * head)));
+       #ifdef SK_GRIMOIRE
+        if (i % 3 == 1) sk::gm::hollowDiamond (g, c, 4.6f + 1.4f * head, sk::gm::gold (0.45f + 0.45f * on), juce::Colours::transparentBlack);
+        else sk::gm::diamond (g, c, 2.6f + 1.4f * head, (on > 0.3f ? P.accent : sk::gm::gold()).withAlpha (juce::jlimit (0.0f, 1.0f, 0.45f + 0.4f * on + 0.15f * head)));
+        juce::ignoreUnused (a);
+       #else
         sk::rite::drawRuneGlyph (g, c, 5.0f + 1.4f * head, i, a);
+       #endif
     }
 }
 
 //==============================================================================
 PalisadeEditor::PalisadeEditor (PalisadeProcessor& p)
-    : Editor (p, { "Palisade", kAbout, drawMark, 560, kHeight }), typed (p), runes (p, *this), stage (p, *this), strip (p, p.engineForUi().pattern())
+    : Editor (p, { "Palisade", kAbout, drawMark, 560, kHeight, {}, {}, false, 0, "eight drums on eight stakes", 280.0f, 312.0f, 150.0f, true, kStripY }), typed (p), runes (p, *this), stage (p, *this), strip (p, p.engineForUi().pattern())
 {
     setStage (stage);
     addAndMakeVisible (runes); runes.toBack(); sel = presetStake (juce::jmax (0, p.getPresetIndex())); single = option ("oneStake", 0) != 0;
@@ -501,6 +518,10 @@ PalisadeEditor::PalisadeEditor (PalisadeProcessor& p)
     chip.onClick = [this] { renderTakes(); };
     chip.setTooltip ("Click to render takes of the stake you struck last (how many and in what format is under the gear). Then drag this into your project. Right-click to save copies or open the folder.");
     relabel(); showPage (0); resized();
+   #ifdef SK_GRIMOIRE
+    cast->gmFramed = true; chip.gmPrimary = true;
+    enableLightMode ([this] { palisadePalette(); stage.relight(); });
+   #endif
 }
 
 PalisadeEditor::~PalisadeEditor()
@@ -527,6 +548,9 @@ void PalisadeEditor::resized()
 void PalisadeEditor::paint (juce::Graphics& g)
 {
     Editor::paint (g);
+   #ifdef SK_GRIMOIRE
+    return;   // (the rings and the blot: SkRite.h groundArt)
+   #endif
     // the ritual ring, wide enough to stand round the wall; it passes behind the title and the buttons
     juce::Graphics::ScopedSaveState s (g); g.reduceClipRegion (6, 54, W - 12, 440);
     const auto& P = sk::rite::pal(); const juce::Point<float> c (280.0f, 269.6f);
@@ -546,6 +570,14 @@ void PalisadeEditor::showPage (int to)
 
 void PalisadeEditor::Tabs::paint (juce::Graphics& g)
 {
+   #ifdef SK_GRIMOIRE
+    {
+        const int under = isMouseOver() ? at (getMouseXYRelative()) : -1;
+        for (int i = 0; i < 10; ++i)
+            sk::gm::tab (g, place (i).toFloat().reduced (1.0f), i < 8 ? juce::String (i + 1) : juce::String (i == 8 ? "Sound" : "Detail"), i < 8 ? ed.sel == i : ed.page == i - 8, under == i);
+        return;
+    }
+   #endif
     const auto& P = sk::rite::pal(); const int over = isMouseOver() ? at (getMouseXYRelative()) : -1;
     for (int i = 0; i < 10; ++i)
     {

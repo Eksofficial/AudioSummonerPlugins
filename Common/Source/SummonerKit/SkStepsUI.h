@@ -75,13 +75,37 @@ namespace sk { namespace steps
             }
         }
 
+        static juce::Colour stepInk (const rite::Palette& P, float alpha)   // what is written on a lit step
+        {
+           #ifdef SK_GRIMOIRE
+            return P.ink.withAlpha (alpha);
+           #else
+            return P.bg.withAlpha (alpha);
+           #endif
+        }
         void paint (juce::Graphics& g) override
         {
-            const auto& P = rite::pal(); const int n = shownSteps(), len = pat.length.load(), now = pat.now.load();
+           #ifdef SK_GRIMOIRE
+            const auto& P = rite::screenPal();
+           #else
+            const auto& P = rite::pal();
+           #endif
+            const int n = shownSteps(), len = pat.length.load(), now = pat.now.load();
             // the settings line
+           #ifdef SK_GRIMOIRE
+            const auto& S = rite::screenPal();
+           #endif
             auto text = [&] (int c, const juce::String& name, const juce::String& value, bool lit)
             {
                 const auto r = cell (c); const bool over = hover == c;
+               #ifdef SK_GRIMOIRE
+                g.setColour (juce::Colour (sk::gm::screenTheme().card).withAlpha (over || lit ? 1.0f : 0.75f)); g.fillPath (sk::gm::cut (r, 4.0f));
+                g.setColour (lit ? S.accent : sk::gm::col (sk::gm::screenTheme().gold, over ? 0.9f : 0.34f)); g.strokePath (sk::gm::cut (r.reduced (0.5f), 4.0f), juce::PathStrokeType (1.0f));
+                if (value.isEmpty()) { g.setColour (lit ? S.ink : S.dim); g.setFont (sk::gm::book (11.5f)); g.drawFittedText (name, r.toNearestInt(), juce::Justification::centred, 1, 0.7f); return; }
+                g.setColour (sk::gm::col (sk::gm::screenTheme().gold)); g.setFont (sk::gm::book (9.0f).withExtraKerningFactor (0.06f)); g.drawText (name.toUpperCase(), r.reduced (6.0f, 0.0f), juce::Justification::centredLeft, false);
+                g.setColour (S.ink); g.setFont (sk::gm::book (12.0f)); g.drawText (value, r.reduced (6.0f, 0.0f), juce::Justification::centredRight, false);
+                return;
+               #endif
                 g.setColour (over ? P.accent.withAlpha (0.12f) : P.panel.withAlpha (0.45f)); g.fillRoundedRectangle (r, 3.0f);
                 g.setColour (lit || over ? P.accent.withAlpha (0.8f) : P.line); g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
                 g.setFont (rite::cinzel (9.5f).withExtraKerningFactor (0.08f)); g.setColour (P.dim);
@@ -93,7 +117,7 @@ namespace sk { namespace steps
                 const auto r = cell (cPlay); const bool lit = now >= 0 || pat.play.load(), over = hover == cPlay; const auto c = r.getCentre();
                 g.setColour (lit ? P.accent.withAlpha (0.28f) : over ? P.accent.withAlpha (0.12f) : P.panel.withAlpha (0.45f)); g.fillRoundedRectangle (r, 3.0f);
                 g.setColour (lit || over ? P.accent : P.line); g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
-                g.setColour (lit ? P.ink : P.accent2);
+                g.setColour (lit ? P.ink : P.accent2);   // (play)
                 if (pat.play.load()) g.fillRect (juce::Rectangle<float> (7.0f, 7.0f).withCentre (c));
                 else { juce::Path t; t.addTriangle (c.x - 3.0f, c.y - 4.5f, c.x - 3.0f, c.y + 4.5f, c.x + 4.5f, c.y); g.fillPath (t); }
             }
@@ -116,26 +140,50 @@ namespace sk { namespace steps
             {
                 const auto r = stepBox (i), s = sliderBox (i); const int k = cellOf (i); const bool in = i < len, on = pat.on[k].load() != 0, dark = (i / 4) % 2 != 0, playing = i == now; const float v = (float) pat.velocity[k].load() / 127.0f;
                 const int chance = pat.chance[k].load(), times = pat.repeats[k].load(); const float a = (in ? 1.0f : 0.28f) * (on ? 0.45f + 0.0055f * (float) chance : 1.0f); const auto stone = dark ? P.line.interpolatedWith (juce::Colour (0xff8a3a55), 0.35f) : P.line.brighter (0.12f);
+               #ifdef SK_GRIMOIRE
+                juce::ignoreUnused (stone, dark);
+                const auto hue = i == 0 ? juce::Colour (sk::gm::screenTheme().ember) : P.accent;
+                const float wide = juce::jmin (17.0f, r.getWidth() - 2.5f);
+                const auto slot = juce::Rectangle<float> (r.getCentreX() - wide * 0.5f, r.getY(), wide, s.getBottom() - r.getY());
+                {
+                    const float set = sliders == 0 ? v : sliders == 1 ? (float) chance * 0.01f : (float) (times - 1) / (float) (kRepeats - 1);
+                    const float y = juce::jlimit (s.getY() + 2.0f, s.getBottom() - 3.0f, s.getBottom() - s.getHeight() * set), rr = juce::jmin (5.0f, wide * 0.4f);
+                    if (playing && in) rite::glow (g, slot.getCentre(), slot.getHeight() * 0.6f, P.glow, on ? 0.45f : 0.2f);
+                    g.setColour (juce::Colour (sk::gm::screenTheme().card).withMultipliedAlpha (in ? 1.0f : 0.4f)); g.fillRoundedRectangle (slot, rr);
+                    if (on)
+                    {
+                        juce::Graphics::ScopedSaveState ss (g);
+                        juce::Path clip; clip.addRoundedRectangle (slot, rr); g.reduceClipRegion (clip);
+                        g.setColour (hue.withMultipliedAlpha (a)); g.fillRect (slot.withTop (y).reduced (juce::jmax (1.5f, wide * 0.14f), 0.0f));
+                    }
+                    g.setColour (playing ? P.ink : hoverStep == i ? P.accent : sk::gm::col (sk::gm::screenTheme().gold, (i % 4 == 0 ? 0.6f : 0.2f) * (in ? 1.0f : 0.4f)));
+                    g.drawRoundedRectangle (slot.reduced (0.5f), rr, playing ? 1.4f : 0.9f);
+                    if (on) sk::gm::diamond (g, { slot.getCentreX(), y }, juce::jmin (4.6f, wide * 0.42f), P.ink.withMultipliedAlpha (a));
+                }
+               #else
                 const auto body = on ? P.accent.interpolatedWith (P.bg, 0.45f * (1.0f - v)) : stone;
                 if (playing && in) rite::glow (g, r.getCentre(), r.getWidth() * 0.95f, P.glow, on ? 0.55f : 0.25f);
                 g.setGradientFill (juce::ColourGradient (body.brighter (on ? 0.25f : 0.1f).withMultipliedAlpha (a), r.getX(), r.getY(), body.darker (0.25f).withMultipliedAlpha (a), r.getX(), r.getBottom(), false)); g.fillRoundedRectangle (r, 2.5f);
                 g.setColour ((playing ? P.accent2 : on ? P.accent2.withAlpha (0.55f) : hoverStep == i ? P.accent : P.bg.brighter (0.05f)).withMultipliedAlpha (a)); g.drawRoundedRectangle (r.reduced (0.5f), 2.5f, playing ? 1.5f : 1.0f);
+               #endif
                 if (pat.slide[k].load() && on) { g.setColour (P.accent2.withMultipliedAlpha (a)); g.fillRoundedRectangle (juce::Rectangle<float> (r.getX() - r.getWidth() * 0.55f, r.getCentreY() - 1.5f, r.getWidth() * 0.75f, 3.0f), 1.5f); }
                 if (pat.voices > 0)
                 {
                     int q = 0; for (int l = 0; l < pat.lanes(); ++l) if (l != row()) { const float w = juce::jmin (3.4f, r.getWidth() / (float) pat.lanes()); if (pat.plays (Pattern::cell (l, i))) { g.setColour (P.accent2.withMultipliedAlpha (in ? (on ? 1.0f : 0.8f) : 0.25f)); g.fillEllipse (juce::Rectangle<float> (w, w).withCentre ({ r.getX() + r.getWidth() * ((float) q + 1.0f) / (float) pat.lanes(), r.getBottom() - 3.4f })); } ++q; }
                 }
-                if (pat.voices > 0 && pat.strokes > 0 && on && pat.row[k].load() > 0 && strokeNames) { g.setColour (P.bg.withAlpha (0.9f * a)); g.setFont (rite::mono (n > 16 ? 8.0f : 10.0f)); g.drawText (strokeNames (pat.row[k].load()).substring (0, 1), r.translated (0.0f, -1.0f), juce::Justification::centred, false); }
-                else if (pat.voices <= 0 && pat.tuned && on) { g.setColour (P.bg.withAlpha (0.85f * a)); g.setFont (rite::mono (n > 16 ? 6.5f : 8.5f)); g.drawText (noteName (pat.noteOf (k)), r.expanded (2.0f, 0.0f), juce::Justification::centred, false); }
+                if (pat.voices > 0 && pat.strokes > 0 && on && pat.row[k].load() > 0 && strokeNames) { g.setColour (stepInk (P, 0.9f * a)); g.setFont (rite::mono (n > 16 ? 8.0f : 10.0f)); g.drawText (strokeNames (pat.row[k].load()).substring (0, 1), r.translated (0.0f, -1.0f), juce::Justification::centred, false); }
+                else if (pat.voices <= 0 && pat.tuned && on) { g.setColour (stepInk (P, 0.85f * a)); g.setFont (rite::mono (n > 16 ? 6.5f : 8.5f)); g.drawText (noteName (pat.noteOf (k)), r.expanded (2.0f, 0.0f), juce::Justification::centred, false); }
                 if (i % 4 == 0 && ! on) { g.setColour (P.dim.withAlpha (0.7f * a)); g.setFont (rite::mono (8.0f)); g.drawText (juce::String (i + 1), r, juce::Justification::centred, false); }
                 if (on && times > 1) { const float w = juce::jmin (3.0f, (r.getWidth() - 4.0f) / (float) times); for (int q = 0; q < times; ++q) { g.setColour (P.ink.withMultipliedAlpha (0.9f * a)); g.fillRect (juce::Rectangle<float> (w * 0.6f, 4.0f).withCentre ({ r.getCentreX() + w * ((float) q - 0.5f * (float) (times - 1)), r.getY() + 4.0f })); } }
                 if (pat.mark[k].load() && drawMark) drawMark (g, r, on, a);
                 else if (pat.mark[k].load() && markName.isNotEmpty()) { const float d = juce::jmin (9.0f, r.getWidth() * 0.5f); g.setColour ((on ? P.ink : P.dim).withMultipliedAlpha (a)); g.drawEllipse (juce::Rectangle<float> (d, d).withCentre (r.getCentre()), 1.5f); }
 
+               #ifndef SK_GRIMOIRE
                 const auto track = s.withSizeKeepingCentre (juce::jlimit (4.0f, 8.0f, s.getWidth() * 0.32f), s.getHeight()); const float set = sliders == 0 ? v : sliders == 1 ? (float) chance * 0.01f : (float) (times - 1) / (float) (kRepeats - 1), y = track.getBottom() - track.getHeight() * set; const auto fill = sliders == 0 ? P.accent : P.accent2;
                 g.setColour (P.bg.brighter (0.08f).withMultipliedAlpha (a)); g.fillRoundedRectangle (track, 2.0f); g.setColour (P.line.withMultipliedAlpha (a)); g.drawRoundedRectangle (track.reduced (0.25f), 2.0f, 0.8f);
                 g.setColour ((on ? fill : P.dim.withAlpha (0.45f)).withMultipliedAlpha (a)); g.fillRoundedRectangle (track.withTop (y).reduced (1.0f, 0.0f), 1.5f);
                 g.setColour ((on ? P.accent2 : P.dim).withMultipliedAlpha (a)); g.fillRoundedRectangle (juce::Rectangle<float> (juce::jmin (s.getWidth() - 2.0f, track.getWidth() + 5.0f), 2.5f).withCentre ({ track.getCentreX(), juce::jlimit (track.getY() + 1.25f, track.getBottom() - 1.25f, y) }), 1.2f);
+               #endif
             }
             if (sayStep >= 0)
             {

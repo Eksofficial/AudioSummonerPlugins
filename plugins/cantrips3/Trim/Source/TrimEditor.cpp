@@ -64,12 +64,21 @@ void TrimStage::meters (juce::Graphics& g, juce::Rectangle<float> r, bool out)
     {
         const int c = ch[i];
         const float x = a.getX() + bw * (float) i + 0.5f, w = juce::jmax (1.5f, bw - 1.5f);
+       #ifdef SK_GRIMOIRE
+        g.setColour (juce::Colours::black.withAlpha (0.62f)); g.fillRect (x, a.getY(), w, a.getHeight());
+        g.setColour (sk::gm::col (sk::gm::screenTheme().gold, 0.3f)); g.drawRect (juce::Rectangle<float> (x, a.getY(), w, a.getHeight()), 0.8f);
+       #else
         g.setColour (juce::Colours::white.withAlpha (0.05f)); g.fillRect (x, a.getY(), w, a.getHeight());
+       #endif
         const float pkLin = haveView ? (out ? view.outPk[c] : view.inPk[c]) : 0.0f;
         const float rms = haveView && out ? meterPos (view.outRms[c]) : 0.0f, pk = meterPos (pkLin);
         loudest = juce::jmax (loudest, pkLin);
         if (out) { g.setColour (P.accent.withAlpha (0.8f)); g.fillRect (x, a.getBottom() - a.getHeight() * rms, w, a.getHeight() * rms); }
+       #ifdef SK_GRIMOIRE
+        else { g.setColour (P.accent.withAlpha (0.8f)); g.fillRect (x, a.getBottom() - a.getHeight() * pk, w, a.getHeight() * pk); }
+       #else
         else { g.setColour (P.dim.withAlpha (0.55f)); g.fillRect (x, a.getBottom() - a.getHeight() * pk, w, a.getHeight() * pk); }
+       #endif
         g.setColour (pk >= 0.999f ? juce::Colour (0xffff5a4a) : P.ink); g.fillRect (x, a.getBottom() - a.getHeight() * pk - 1.0f, w, 2.0f);
     }
     g.setColour (P.dim); g.setFont (mono (7.5f));
@@ -83,8 +92,19 @@ void TrimStage::gonio (juce::Graphics& g, juce::Rectangle<float> r)
     const float side = juce::jmin (r.getWidth(), r.getHeight());
     const auto sq = juce::Rectangle<float> (side, side).withCentre (r.getCentre());
     const float cx = sq.getCentreX(), cy = sq.getCentreY(), R = side * 0.5f - 4.0f;
+   #ifdef SK_GRIMOIRE
+    {
+        const auto disc = juce::Rectangle<float> (R * 2.0f + 8.0f, R * 2.0f + 8.0f).withCentre ({ cx, cy });
+        const auto gold = sk::gm::col (sk::gm::screenTheme().gold);
+        g.setColour (juce::Colour (0xff0b0e0e)); g.fillEllipse (disc);
+        g.setColour (gold.withAlpha (0.75f)); g.drawEllipse (disc, 1.2f);
+        g.setColour (gold.withAlpha (0.25f)); g.drawEllipse (disc.reduced (5.0f), 0.8f);
+        sk::rite2::tickRing (g, { cx, cy }, R - 1.0f, 48, 2.6f, gold.withAlpha (0.45f), 0.0f, 6, 0.9f);
+    }
+   #else
     g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillEllipse (sq.reduced (2.0f));
     sk::rite2::tickRing (g, { cx, cy }, R, 48, 3.0f, P.line.withAlpha (0.8f), 0.0f, 6, 1.0f);
+   #endif
     g.setColour (P.line.withAlpha (0.6f));
     g.drawLine (cx - R, cy, cx + R, cy, 1.0f); g.drawLine (cx, cy - R, cx, cy + R, 1.0f);
     g.drawLine (cx - R * 0.7071f, cy - R * 0.7071f, cx + R * 0.7071f, cy + R * 0.7071f, 0.8f); g.drawLine (cx - R * 0.7071f, cy + R * 0.7071f, cx + R * 0.7071f, cy - R * 0.7071f, 0.8f);
@@ -122,7 +142,11 @@ void TrimStage::paint (juce::Graphics& g)
     meters (g, { 10.0f, 10.0f, 34.0f, 220.0f }, false);
     meters (g, { r.getRight() - 44.0f, 10.0f, 34.0f, 220.0f }, true);
     const bool pair = hasSlot (0) && hasSlot (1);
+   #ifdef SK_GRIMOIRE
+    const auto mid = juce::Rectangle<float> (52.0f, 8.0f, r.getWidth() - 104.0f, 196.0f);   // on the blot of ink (Editor::paint)
+   #else
     const auto mid = juce::Rectangle<float> (52.0f, 8.0f, r.getWidth() - 104.0f, 214.0f);
+   #endif
     if (! pair)
     {
         g.setColour (P.dim); g.setFont (mono (9.0f));
@@ -161,7 +185,7 @@ void TrimStage::paint (juce::Graphics& g)
 
 //==============================================================================
 TrimEditor::TrimEditor (TrimProcessor& p)
-    : Editor (p, { "Trim", kAbout, trimMark }), typed (p), stage (p)
+    : Editor (p, { "Trim", kAbout, trimMark, "gain, polarity, mid and side", 280.0f, 171.0f, 100.0f }), typed (p), stage (p)
 {
     setStage (stage);
 

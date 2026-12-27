@@ -20,11 +20,23 @@ namespace
         P.accent = juce::Colour (0xfff2788c);
         P.accent2 = juce::Colour (0xfff3e6cb);
         P.glow = juce::Colour (0xfff2788c);
+       #ifdef SK_GRIMOIRE
+        sk::rite::grimoirePalette (P.accent, P.glow);   // the grimoire look: its greys round the machine's own colour
+       #endif
     }
 
     // the mark beside the title: a drawn bow and its bolt
     void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
     {
+       #ifdef SK_GRIMOIRE
+    {
+        const auto m = r.getCentre();
+        const auto a = sk::rite::pal().accent, k = sk::gm::ink();
+        juce::Path bow; bow.startNewSubPath (m.x - 7.5f, m.y + 0.5f); bow.quadraticTo (m.x, m.y - 9.0f, m.x + 7.5f, m.y + 0.5f); g.setColour (a); g.strokePath (bow, juce::PathStrokeType (1.6f));
+        g.setColour (k); g.drawLine (m.x, m.y - 5.0f, m.x, m.y + 7.5f, 1.4f); juce::Path head; head.addTriangle (m.x, m.y - 8.5f, m.x - 2.8f, m.y - 3.8f, m.x + 2.8f, m.y - 3.8f); g.fillPath (head);
+        return;
+    }
+       #endif
         const auto m = r.getCentre(); g.setColour (c);
         g.drawLine (m.x, m.y + 9.5f, m.x, m.y - 8.0f, 1.6f); g.drawLine (m.x - 3.4f, m.y - 4.6f, m.x, m.y - 9.0f, 1.6f); g.drawLine (m.x + 3.4f, m.y - 4.6f, m.x, m.y - 9.0f, 1.6f);
         juce::Path b; b.startNewSubPath (m.x - 9.0f, m.y + 3.5f); b.quadraticTo (m.x, m.y - 8.0f, m.x + 9.0f, m.y + 3.5f); g.strokePath (b, juce::PathStrokeType (1.6f));
@@ -601,13 +613,19 @@ void SpringaldEditor::drawRunes (juce::Graphics& g, juce::Rectangle<float> area)
         const float on = juce::jlimit (0.0f, 1.0f, lead - (float) i + 0.5f), head = level > 0.02f ? juce::jlimit (0.0f, 1.0f, 1.0f - std::abs (lead - 0.5f - (float) i) * 0.7f) : 0.0f;
         if (head > 0.2f) glow (g, c, 13.0f, P.glow, 0.28f * head);
         g.setColour ((on > 0.3f ? P.accent2 : P.accent).withAlpha (juce::jlimit (0.0f, 1.0f, 0.34f + 0.4f * on + 0.26f * head)));
+       #ifdef SK_GRIMOIRE
+        if (i % 3 == 1) sk::gm::hollowDiamond (g, c, 4.6f + 1.4f * head, sk::gm::gold (0.45f + 0.45f * on), juce::Colours::transparentBlack);
+        else sk::gm::diamond (g, c, 2.6f + 1.4f * head, (on > 0.3f ? P.accent : sk::gm::gold()).withAlpha (juce::jlimit (0.0f, 1.0f, 0.45f + 0.4f * on + 0.15f * head)));
+        juce::ignoreUnused (a);
+       #else
         sk::rite::drawRuneGlyph (g, c, 5.0f + 1.4f * head, i, a);
+       #endif
     }
 }
 
 //==============================================================================
 SpringaldEditor::SpringaldEditor (SpringaldProcessor& p)
-    : Editor (p, { "Springald", kAbout, drawMark, 560, kHeight }), strip (p, p.engineForUi().pattern()), typed (p), runes (p, *this), stage (p, *this)
+    : Editor (p, { "Springald", kAbout, drawMark, 560, kHeight, {}, {}, false, 0, "a siege bow that plays bass", 280.0f, 312.0f, 150.0f, true, kStripY }), strip (p, p.engineForUi().pattern()), typed (p), runes (p, *this), stage (p, *this)
 {
     setStage (stage);
     addAndMakeVisible (runes); runes.toBack();
@@ -660,6 +678,10 @@ SpringaldEditor::SpringaldEditor (SpringaldProcessor& p)
     chip.onClick = [this] { renderFiles(); };
     chip.setTooltip ("Click to render the pattern as a loop, or takes of one shot (which, how many and in what format is under the gear). Then drag this into your project. Right-click to save copies or open the folder.");
     relabel(); showPage (0); resized();
+   #ifdef SK_GRIMOIRE
+    cast->gmFramed = true; chip.gmPrimary = true;
+    enableLightMode ([this] { springaldPalette(); stage.relight(); });
+   #endif
 }
 
 SpringaldEditor::~SpringaldEditor()
@@ -688,6 +710,9 @@ void SpringaldEditor::resized()
 void SpringaldEditor::paint (juce::Graphics& g)
 {
     Editor::paint (g);
+   #ifdef SK_GRIMOIRE
+    return;   // (the rings and the blot: SkRite.h groundArt)
+   #endif
     // the ritual ring, wide enough to stand round the target; it passes behind the title and the buttons
     juce::Graphics::ScopedSaveState s (g); g.reduceClipRegion (6, 54, W - 12, 440);
     const auto& P = sk::rite::pal(); const juce::Point<float> c (280.0f, kRingY);
@@ -724,6 +749,14 @@ void SpringaldEditor::showPage (int to)
 
 void SpringaldEditor::Tabs::paint (juce::Graphics& g)
 {
+   #ifdef SK_GRIMOIRE
+    {
+        const int at = isMouseOver() ? getMouseXYRelative().x * 2 / juce::jmax (1, getWidth()) : -1;
+        for (int i = 0; i < 2; ++i)
+            sk::gm::tab (g, juce::Rectangle<int> (i * getWidth() / 2, 0, getWidth() / 2, getHeight()).toFloat().reduced (1.0f), i == 0 ? "Sound" : "Detail", ed.page == i, at == i);
+        return;
+    }
+   #endif
     const auto& P = sk::rite::pal(); const int over = isMouseOver() ? getMouseXYRelative().x * 2 / juce::jmax (1, getWidth()) : -1;
     for (int i = 0; i < 2; ++i)
     {

@@ -24,6 +24,14 @@ namespace
     // the mark beside the title: a stair that becomes a slope
     void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
     {
+       #ifdef SK_GRIMOIRE
+    {
+        const auto m = r.getCentre();
+        const auto a = sk::rite::pal().accent, k = sk::gm::ink();
+        for (int i = 0; i < 3; ++i) { g.setColour (i == 2 ? a : k); g.fillRoundedRectangle (m.x - 5.5f + 4.5f * (float) i, m.y + 5.5f - 4.0f * (float) (i + 1), 2.0f, 4.0f * (float) (i + 1), 1.0f); }
+        return;
+    }
+       #endif
         g.setColour (c);
         const float x = r.getX(), b = r.getBottom(), w = r.getWidth(), h = r.getHeight();
         juce::Path p;
@@ -480,7 +488,7 @@ int GradientExport::copyTo (const juce::File& dir)
 
 //==============================================================================
 GradientEditor::GradientEditor (GradientProcessor& p)
-    : Editor (p, { "Gradient", kAbout, drawMark }), typed (p), stage (p), out (p)
+    : Editor (p, { "Gradient", kAbout, drawMark, "one smooth ramp from a few sounds" }), typed (p), stage (p), out (p)
 {
     using sk::rite2::Icon;
     setStage (stage);
@@ -717,7 +725,7 @@ void GradientEditor::footer (juce::String& left, juce::String& right)
     int n = 0; for (int len : stage.view.length) if (len > 0) ++n;
     left = juce::String (n) + (n == 1 ? " LAYER" : " LAYERS");
     if (stage.set != nullptr && ! stage.set->loops.empty()) left << "   .   " << (int) stage.set->loops.size() << " LOOPS";
-    right = "NO LATENCY";
+    right = sk::gm::layout (proc.getTotalNumOutputChannels()) + "   .   no latency";
 }
 
 void GradientEditor::status (juce::String& s)

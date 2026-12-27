@@ -52,8 +52,41 @@ namespace sk::rite
                              [safe = juce::Component::SafePointer<Pick> (this)] (int r) { if (safe != nullptr && r > 0) safe->choose (r - 1); });
         }
 
+       #ifdef SK_GRIMOIRE
+        // tall: a panel with its name in gold at the left and the choice large at the right; low: a key with "name . choice"
+        void paintGrimoire (juce::Graphics& g)
+        {
+            const auto& P = pal(); const auto b = getLocalBounds().toFloat().reduced (1.5f).withTrimmedBottom (1.0f);
+            const bool over = isMouseOver() && isEnabled(), on = lit && value() > 0; const float a = isEnabled() ? 1.0f : 0.42f;
+            const int v = value(); const auto s = show ? show (v) : text (v);
+            if (b.getHeight() >= 30.0f)
+            {
+                sk::gm::panel (g, b, 7.0f, juce::Colour (sk::gm::theme().panel), over ? 0.95f : 0.62f * a, 0.22f * a, on ? P.accent : juce::Colour(), false);
+                auto t = b.reduced (10.0f, 0.0f);
+                g.setFont (sk::gm::book (10.0f).withExtraKerningFactor (0.1f));
+                const float nw = name.isEmpty() ? 0.0f : juce::jmin (t.getWidth() * 0.45f, juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), name.toUpperCase()) + 4.0f);
+                g.setColour (sk::gm::gold (a));
+                if (nw > 0.0f) g.drawText (name.toUpperCase(), t.withWidth (nw), juce::Justification::centredLeft, false);
+                g.setColour (P.ink.withMultipliedAlpha (a)); g.setFont (sk::gm::book (16.5f));
+                g.drawFittedText (s, t.withTrimmedLeft (nw + 3.0f).toNearestInt(), name.isEmpty() ? juce::Justification::centred : juce::Justification::centredRight, 1, 0.6f);
+            }
+            else
+            {
+                sk::gm::key (g, b, false, over, false, a);
+                if (on) { g.setColour (P.accent.withAlpha (0.85f * a)); g.strokePath (sk::gm::cut (b.reduced (2.2f), 5.0f), juce::PathStrokeType (1.2f)); }
+                const juce::String word = name.isEmpty() ? s : name + "  " + juce::String::charToString ((juce::juce_wchar) 0xb7) + "  " + s;
+                g.setColour (P.ink.withMultipliedAlpha (a)); g.setFont (sk::gm::book (12.5f));
+                g.drawFittedText (word, b.reduced (5.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+            }
+        }
+       #endif
+
         void paint (juce::Graphics& g) override
         {
+           #ifdef SK_GRIMOIRE
+            paintGrimoire (g);
+            return;
+           #endif
             const auto& P = pal(); const auto b = getLocalBounds().toFloat().reduced (1.5f); const bool over = isMouseOver() && isEnabled(), on = lit && value() > 0; const float dim = isEnabled() ? 1.0f : 0.4f;
             g.setColour (on ? P.accent.withAlpha (0.2f * dim) : P.bg.withAlpha (0.9f)); g.fillRoundedRectangle (b, 4.0f);
             g.setColour ((on || over ? P.accent : P.line).withMultipliedAlpha (dim)); g.drawRoundedRectangle (b, 4.0f, on ? 1.8f : 1.2f);
@@ -100,6 +133,21 @@ namespace sk::rite
         void poll() { const float v = val(); if (v != seen) { seen = v; repaint(); } }
         void paint (juce::Graphics& g) override
         {
+           #ifdef SK_GRIMOIRE
+            {
+                const auto& P = pal(); const auto b = getLocalBounds().toFloat().reduced (1.5f).withTrimmedBottom (1.0f); const bool over = isMouseOverOrDragging() && isEnabled(); const float a = isEnabled() ? 1.0f : 0.42f, v = val();
+                sk::gm::key (g, b, false, over, false, a);
+                const juce::String word = name + "  " + juce::String::charToString ((juce::juce_wchar) 0xb7) + "  " + (show ? show (v) : skc::formatValue (proc.info (index), v));
+                g.setColour (P.ink.withMultipliedAlpha (a)); g.setFont (sk::gm::book (12.5f));
+                g.drawFittedText (word, b.reduced (5.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                if (over && q() != nullptr)   // under the hand: how far along its travel it is
+                {
+                    const auto l = b.reduced (12.0f, 0.0f).withTop (b.getBottom() - 4.5f).withHeight (1.5f);
+                    g.setColour (P.line); g.fillRect (l); g.setColour (P.accent); g.fillRect (l.withWidth (l.getWidth() * norm()));
+                }
+                return;
+            }
+           #endif
             const auto& P = pal(); const auto b = getLocalBounds().toFloat().reduced (1.5f); const bool over = isMouseOverOrDragging() && isEnabled(); const float dim = isEnabled() ? 1.0f : 0.4f, u = q() != nullptr ? norm() : 0.0f, v = val();
             g.setColour (P.bg.withAlpha (0.9f)); g.fillRoundedRectangle (b, 4.0f); g.setColour ((over ? P.accent : P.line).withMultipliedAlpha (dim)); g.drawRoundedRectangle (b, 4.0f, 1.2f);
             const auto t = b.reduced (9.0f, 0.0f).withTrimmedBottom (4.0f); const auto f = cinzel (10.5f).withExtraKerningFactor (0.08f); g.setFont (f);

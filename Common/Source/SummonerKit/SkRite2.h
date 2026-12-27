@@ -36,6 +36,13 @@ namespace sk::rite2
     inline juce::Colour& well() { static juce::Colour c { 0xff0d0f12 }; return c; }   // the screen's ground
     inline void slate (juce::Colour accent, juce::Colour accent2, juce::Colour glowCol, juce::Colour screen = juce::Colour (0xff0d0f12))
     {
+       #ifdef SK_GRIMOIRE
+        juce::ignoreUnused (screen);   // the grimoire look has one screen ground, and the plugin's own accent
+        sk::rite::grimoirePalette (accent, glowCol);
+        sk::rite::screenPal().accent2 = accent2;
+        well() = juce::Colour (sk::gm::screenTheme().panel);
+        return;
+       #endif
         auto& P = pal();
         P.bg = juce::Colour (0xff15171b); P.panel = juce::Colour (0xff1f2228); P.line = juce::Colour (0xff363b44);
         P.ink = juce::Colour (0xffeceae6); P.dim = juce::Colour (0xff8e939d);
@@ -235,8 +242,62 @@ namespace sk::rite2
             return info != nullptr && (mode == toggle) && proc.getParam (index) > 0.5f;
         }
 
+        juce::String valueText()
+        {
+            if (valueFn) return valueFn();
+            if (info == nullptr) return {};
+            const float x = proc.getParam (index);
+            if (mode == drag) return skc::formatValue (*info, getValue());
+            if (mode == toggle) return x > 0.5f ? "On" : "Off";
+            const int i = juce::jlimit (0, juce::jmax (0, info->numChoices - 1), (int) std::lround (x));
+            return info->choices != nullptr ? juce::String (info->choices[i]) : juce::String (i);
+        }
+       #ifdef SK_GRIMOIRE
+        // the name, a small rule, the value, and a line under it; lit, the inner line takes the accent
+        void paintGrimoire (juce::Graphics& g)
+        {
+            const auto& P = pal();
+            const auto ac = tint.isTransparent() ? P.accent : (sk::gm::day() ? sk::gm::deeper (tint) : tint);
+            const auto b = getLocalBounds().toFloat().reduced (0.5f);
+            const bool hot = isMouseOverOrDragging(), lit = on(), grey = greyFn && greyFn();
+            const float fa = grey ? 0.45f : 1.0f, cx = b.getCentreX();
+            sk::gm::panel (g, b, 8.0f, juce::Colour (sk::gm::theme().panel).withAlpha (sk::gm::day() ? 0.92f : 0.82f), hot ? 0.95f : 0.55f, 0.16f, lit ? ac : juce::Colour(), false);
+            g.setColour (sk::gm::gold (fa));
+            g.setFont (sk::gm::book (12.5f).withExtraKerningFactor (0.03f));
+            g.drawFittedText (labelFn ? labelFn() : name, juce::Rectangle<int> (6, 11, getWidth() - 12, 17), juce::Justification::centred, 1, 0.7f);
+            sk::gm::rule (g, 16.0f, (float) getWidth() - 16.0f, 31.5f, 0.45f * fa, 2.6f);
+            const auto v = valueText();
+            vtick.changed (v);
+            g.setColour (vtick.colour (P.ink.withMultipliedAlpha (fa), P.ink));
+            const bool hasSub = (bool) subFn && subFn().isNotEmpty();
+            g.setFont (sk::gm::book (19.5f));
+            g.drawFittedText (v, juce::Rectangle<float> (6.0f, 40.0f + vtick.offset(), (float) getWidth() - 12.0f, 25.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+            if (hasSub)
+            {
+                g.setColour (P.dim.withMultipliedAlpha (fa));
+                g.setFont (sk::gm::italic (10.5f));
+                g.drawFittedText (subFn(), juce::Rectangle<int> (5, 66, getWidth() - 10, 15), juce::Justification::centred, 1, 0.6f);
+            }
+            if (hot && (mode == menu || menuFn)) sk::gm::diamond (g, { cx, b.getBottom() - 9.0f }, 3.0f, sk::gm::gold());
+            if (hot && mode == drag && info != nullptr)
+            {
+                const auto bar = juce::Rectangle<float> (b.getX() + 16.0f, b.getBottom() - 10.0f, b.getWidth() - 32.0f, 2.0f);
+                g.setColour (P.line.withAlpha (0.8f)); g.fillRect (bar);
+                const float n = (float) valueToProportionOfLength (getValue());
+                const float z = info->lo < 0.0f && info->hi > 0.0f ? (float) valueToProportionOfLength (0.0) : 0.0f;
+                const float a0 = bar.getX() + bar.getWidth() * juce::jmin (z, n), a1 = bar.getX() + bar.getWidth() * juce::jmax (z, n);
+                g.setColour (ac); g.fillRect (a0, bar.getY(), juce::jmax (2.0f, a1 - a0), bar.getHeight());
+                sk::gm::diamond (g, { bar.getX() + bar.getWidth() * n, bar.getCentreY() }, 3.4f, P.ink);
+            }
+        }
+       #endif
+
         void paint (juce::Graphics& g) override
         {
+           #ifdef SK_GRIMOIRE
+            paintGrimoire (g);
+            return;
+           #endif
             const auto& P = pal();
             const auto ac = tint.isTransparent() ? P.accent : tint;
             const auto b = getLocalBounds().toFloat().reduced (1.0f);
@@ -373,8 +434,45 @@ namespace sk::rite2
             sk::help::setTipTitle (*this, juce::String (p.info (param).name));
         }
 
+       #ifdef SK_GRIMOIRE
+        // a key for each, the chosen one filled; with tints (Scour's modules) each key has its diamond over the word
+        void paintGrimoire (juce::Graphics& g)
+        {
+            const auto& P = pal();
+            const auto b = getLocalBounds().toFloat().reduced (1.0f);
+            const int n = juce::jmax (1, (int) segs.size()), cur = get ? get() : 0;
+            const float gap = n > 6 ? 1.5f : 3.0f, w = (b.getWidth() - gap * (float) (n - 1)) / (float) n;
+            for (int i = 0; i < (int) segs.size(); ++i)
+            {
+                const auto& s = segs[(size_t) i];
+                const auto r = juce::Rectangle<float> (b.getX() + (w + gap) * (float) i, b.getY(), w, b.getHeight() - 1.5f);
+                const bool sel = i == cur;
+                sk::gm::key (g, r, sel, i == hover);
+                g.setColour (sk::gm::keyInk (sel));
+                if (! s.tint.isTransparent())
+                {
+                    const auto tc = sel ? sk::gm::deeper (s.tint) : (sk::gm::day() ? sk::gm::deeper (s.tint) : s.tint);
+                    sk::gm::diamond (g, { r.getCentreX(), r.getY() + 9.0f }, 4.2f, tc);
+                    g.setColour (sk::gm::keyInk (sel));
+                    g.setFont (sk::gm::book (10.0f));
+                    g.drawFittedText (s.text, r.withTrimmedTop (13.0f).reduced (1.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                }
+                else
+                {
+                    g.setFont (sk::gm::book (14.0f));
+                    g.drawFittedText (s.text, r.reduced (3.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                }
+            }
+            juce::ignoreUnused (P);
+        }
+       #endif
+
         void paint (juce::Graphics& g) override
         {
+           #ifdef SK_GRIMOIRE
+            paintGrimoire (g);
+            return;
+           #endif
             const auto& P = pal();
             const auto b = getLocalBounds().toFloat().reduced (1.0f);
             const float rr = b.getHeight() * 0.5f;
@@ -457,6 +555,16 @@ namespace sk::rite2
             const auto b = getLocalBounds().toFloat().reduced (1.0f);
             const float rr = b.getHeight() * 0.5f;
             const bool on = litFn ? litFn() : getToggleState();
+           #ifdef SK_GRIMOIRE
+            {
+                const auto q = b.withTrimmedBottom (1.5f);
+                sk::gm::key (g, q, on, over, down);
+                g.setColour (sk::gm::keyInk (on));
+                g.setFont (sk::gm::book (14.0f));
+                g.drawFittedText (getButtonText(), q.reduced (6.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                return;
+            }
+           #endif
             g.setColour (on ? ac.withAlpha (0.22f).overlaidWith (P.panel.withAlpha (0.7f)) : (down ? P.panel.brighter (0.1f) : P.panel));
             g.fillRoundedRectangle (b, rr);
             g.setColour (on ? ac : (over ? P.line.brighter (0.3f) : P.line));
@@ -480,6 +588,10 @@ namespace sk::rite2
     // The screen's ground: a dark well with a faint dot grid (a Stage can call it first).
     inline void drawWell (juce::Graphics& g, juce::Rectangle<float> r)
     {
+       #ifdef SK_GRIMOIRE
+        juce::ignoreUnused (g, r);   // the panel and the blot of ink are under the stage (Editor::paint)
+        return;
+       #endif
         const auto& P = sk::rite::screenOrPal();
         g.setColour (well());
         g.fillRoundedRectangle (r, 9.0f);
@@ -496,6 +608,8 @@ namespace sk::rite2
         juce::String title;
         juce::String about;                                                               // shown when you press "?"
         std::function<void (juce::Graphics&, juce::Rectangle<float>, juce::Colour)> mark; // the little sigil beside the title
+        juce::String sub {};                                                              // the grimoire look: a line under the name
+        float blotX = 280.0f, blotY = 178.0f, blotR = 98.0f;                              // and where its blot of ink falls (blotR 0: none)
     };
 
     //==========================================================================
@@ -566,8 +680,15 @@ namespace sk::rite2
             if (n != nullptr) removeChildComponent (n.get());
             n = std::make_unique<sk::rite::Node> (proc, param, label);
             addAndMakeVisible (*n);
+           #ifdef SK_GRIMOIRE
+            const juce::Point<int> c (slot == 0 ? 104 : (slot == 1 ? 280 : 456), slot == 1 ? 402 : 408);
+            n->gmNumber = true; n->gmR = 35.0f; n->gmCy = 40.0f;
+            n->gmScale = slot == 1 ? 1.45f : 1.0f; n->gmLabelY = slot == 1 ? 83.0f : 88.0f;
+            n->setBounds (c.x - 48, c.y - 40, 96, slot == 1 ? 92 : 96);
+           #else
             const juce::Point<int> c (slot == 0 ? 104 : (slot == 1 ? 280 : 456), slot == 1 ? 404 : 410);
             n->setBounds (c.x - 42, c.y - 42, 84, 84);
+           #endif
             if (slot == 1) n->setTransform (juce::AffineTransform::scale (1.45f, 1.45f, (float) c.x, (float) c.y));
             if (knobGrey[(size_t) slot]) n->setAlpha (knobGrey[(size_t) slot]() ? 0.4f : 1.0f);
             return *n;
@@ -606,6 +727,9 @@ namespace sk::rite2
         {
             foot[(size_t) juce::jlimit (0, 1, row)] = std::make_unique<sk::rite::Row> (proc, param, label);
             auto& r = *foot[(size_t) juce::jlimit (0, 1, row)];
+           #ifdef SK_GRIMOIRE
+            r.gmX0 = 100.0f;
+           #endif
             addAndMakeVisible (r);
             r.setBounds (30, 526 + 30 * juce::jlimit (0, 1, row), kW - 60, 24);
             return r;
@@ -677,8 +801,40 @@ namespace sk::rite2
             layoutRow();
         }
 
+       #ifdef SK_GRIMOIRE
+        void paintGrimoire (juce::Graphics& g)
+        {
+            const auto& P = pal();
+            sk::gm::ground (g, kW, kH, 2, [this] (juce::Graphics& q)
+            {
+                const auto sr = screenRect.toFloat();
+                sk::gm::panel (q, sr, 12.0f, juce::Colour (sk::gm::screenTheme().panel), 0.66f, 0.18f);
+                if (spec.blotR > 0.0f) sk::gm::inkBlot (q, { spec.blotX, spec.blotY }, spec.blotR, sk::gm::blotColour(), spec.title.hashCode());
+                for (float y : { sr.getY() + 0.5f, sr.getBottom() - 0.5f }) sk::gm::hollowDiamond (q, { sr.getCentreX(), y }, 4.0f, sk::gm::gold (0.85f), juce::Colour (sk::gm::screenTheme().panel));
+            });
+            sk::gm::header (g, spec.title, spec.sub, spec.mark, P.accent, (float) (chip.getX() - 65 - 8));
+            brand::mark (brand::logo, { 16.0f, 10.0f, 42.0f, 40.0f });
+            brand::mark (brand::name, {});
+            brand::mark (brand::versionTag, {});
+            sk::gm::rule (g, 18.0f, (float) kW - 18.0f, 56.5f, 0.42f, 0.0f);
+            sk::gm::rule (g, 18.0f, (float) kW - 18.0f, (float) kH - 64.0f, 0.45f);
+            juce::String st;
+            status (st);
+            g.setColour (P.dim);
+            g.setFont (sk::gm::book (12.0f));
+            g.drawFittedText (sk::gm::tidy (st), juce::Rectangle<int> (18, kH - 52, kW - 36, 17), juce::Justification::centred, 1, 0.7f);
+            juce::String left, right;
+            footer (left, right);
+            sk::gm::footer (g, (float) kW, (float) kH - 19.0f, sk::gm::tidy (right));
+        }
+       #endif
+
         void paint (juce::Graphics& g) override
         {
+           #ifdef SK_GRIMOIRE
+            paintGrimoire (g);
+            return;
+           #endif
             const auto& P = pal();
             g.fillAll (P.bg);
             g.setGradientFill (juce::ColourGradient (P.panel.withAlpha (0.55f), (float) kW * 0.5f, 220.0f, P.bg, 0.0f, (float) kH, true));
@@ -824,10 +980,14 @@ namespace sk::rite2
             void paint (juce::Graphics& g) override
             {
                 const auto& P = pal();
+               #ifdef SK_GRIMOIRE
+                sk::gm::panel (g, getLocalBounds().toFloat().reduced (0.5f), 12.0f, juce::Colour (sk::gm::theme().panel), 0.75f, 0.25f, {}, false);
+               #else
                 g.setColour (P.bg);
                 g.fillRoundedRectangle (getLocalBounds().toFloat(), 10.0f);
                 g.setColour (P.line);
                 g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 10.0f, 1.0f);
+               #endif
                 g.setColour (P.accent);
                 g.setFont (cinzel (13.0f).withExtraKerningFactor (0.3f));
                 const auto t = titles[(size_t) page].isNotEmpty() ? titles[(size_t) page] : juce::String (page == 0 ? "SETTINGS" : "MORE SETTINGS");
@@ -872,13 +1032,22 @@ namespace sk::rite2
 
         struct About : public juce::Component
         {
+           #ifdef SK_GRIMOIRE
+            static juce::Font aboutFont (float size) { return sk::gm::book (size * 0.93f); }
+           #else
+            static juce::Font aboutFont (float size) { return juce::Font (juce::FontOptions (size)); }
+           #endif
             void paint (juce::Graphics& g) override
             {
                 const auto& P = pal();
+               #ifdef SK_GRIMOIRE
+                sk::gm::panel (g, getLocalBounds().toFloat().reduced (0.5f), 12.0f, juce::Colour (sk::gm::theme().panel), 0.75f, 0.25f, {}, false);
+               #else
                 g.setColour (P.bg);
                 g.fillRoundedRectangle (getLocalBounds().toFloat(), 10.0f);
                 g.setColour (P.line);
                 g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 10.0f, 1.0f);
+               #endif
                 g.setColour (P.accent);
                 g.setFont (cinzel (13.0f).withExtraKerningFactor (0.3f));
                 g.drawText ("ABOUT THIS RITE", 20, 14, 300, 18, juce::Justification::centredLeft, false);
@@ -888,10 +1057,10 @@ namespace sk::rite2
                 for (; size > 9.0f; size -= 0.5f)
                 {
                     juce::GlyphArrangement ga;
-                    ga.addFittedText (juce::Font (juce::FontOptions (size)), text, (float) area.getX(), (float) area.getY(), (float) area.getWidth(), 10000.0f, juce::Justification::topLeft, 200, 1.0f);
+                    ga.addFittedText (aboutFont (size), text, (float) area.getX(), (float) area.getY(), (float) area.getWidth(), 10000.0f, juce::Justification::topLeft, 200, 1.0f);
                     if (ga.getBoundingBox (0, -1, true).getBottom() <= (float) area.getBottom()) break;
                 }
-                g.setFont (juce::Font (juce::FontOptions (size)));
+                g.setFont (aboutFont (size));
                 g.drawFittedText (text, area, juce::Justification::topLeft, 200, 1.0f);
             }
             void mouseDown (const juce::MouseEvent&) override { setVisible (false); }

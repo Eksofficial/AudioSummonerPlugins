@@ -17,3 +17,6 @@ summoner_add_instrument(Deadfall Dfal "Instrument|Drum|Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/DeadfallSprites.h
 )
 target_link_libraries(Deadfall PRIVATE DeadfallAssets)
+
+# the grimoire look, dark and parchment (SkGrimoire.h; docs/design-system/grimoire-skin.md)
+summoner_grimoire(Deadfall)
