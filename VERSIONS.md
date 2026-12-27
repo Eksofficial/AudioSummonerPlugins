@@ -146,6 +146,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Dark:** slate ground with a trace of smoke, panels with cut corners and a double gold frame, bone for what is pressed or on, Cormorant Garamond (SIL OFL) lettering.
 - **Light:** the same frames, lettering and diamonds on parchment, with a little ink and slate screens.
 - **Ink wheel:** choosing a layer's source opens a wheel of the thirteen sources with the chosen one's toy in the middle.
+- **Living book:** the preset name in the header opens the presets as a book: a ribbon a type, turning pages, search, favourites, and a row under it to Save, Similar, Cross and Variations.
 - **Loss flash:** Room left empties as room is used, and what it loses flashes; a layer dragged down flashes the part of its shape that was lost. Sound unchanged.
 
 ### Cabal 1.25.0 (2026-12-27): the Audio Summoner brand back in the Workshop
