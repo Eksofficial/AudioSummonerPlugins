@@ -27,7 +27,7 @@ Corruption takes any sound from clean to cursed in five stages: Wither, Whisper,
 
 - Free, no key needed. 13 factory presets.
 - A bound sound can be up to 10 seconds. The stage files (Clean, I to V and the current dial) are rendered in the background.
-- Turn on Lock random in the settings (gear button) before you bounce.
+- Turn on Lock random in the settings (the diamond button) before you bounce.
 - Reports about 1.5 ms of latency to the host and asks for up to an 8 second tail.
 
 ## More

@@ -20,7 +20,7 @@ Bonecrawl is an effect that plays like a game. A cultist fights in a crypt, loot
 1. Pick the Veteran's Kit preset and press play.
 2. Watch the cultist fight. Louder parts send more monsters.
 3. Click loot in the bag to equip it, or right-click to sell it.
-4. Raise Battle Sounds in the gear drawer to hear the fight too.
+4. Raise Battle Sounds in the settings drawer to hear the fight too.
 
 ## Good to know
 

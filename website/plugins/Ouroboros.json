@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Ouroboros with the Machine Pulse preset, before a sound is loaded",
+ "caption": "Ouroboros with the Whole, Joined preset, before a sound is loaded",
  "cover": {
   "motif": "wave",
   "seed": 17
@@ -62,7 +62,7 @@
   {
    "title": "The controls",
    "paras": [
-    "The window is 560 × 612: the preset chip with arrows, the gear (settings drawer) and **?** at the top; six dials on the ring; three buttons along the bottom; a status line and a footer. The window also accepts a dropped audio file.",
+    "The window is 560 × 612: the preset chip with arrows, the diamond button (settings drawer) and **?** at the top; six dials on the ring; three buttons along the bottom; a status line and a footer. The window also accepts a dropped audio file.",
     "**Note:** with **Pass input** off (the default) the track itself is silent through Ouroboros; you hear only the loop. Turn Pass input on in the drawer to hear the track as well."
    ],
    "table": {
@@ -157,7 +157,7 @@
    ]
   },
   {
-   "title": "Presets and version 1.20.6",
+   "title": "Presets and version 1.22.0",
    "paras": [
     "**27 presets** ship with Ouroboros 1.20.6."
    ],
@@ -194,13 +194,13 @@
   {
    "title": "Dark and Light",
    "paras": [
-    "The window has two looks, Dark and Light. Light is warm parchment with dark brown ink; the dials sit on a dark card so they read the same. Turn it on with the Light mode row at the top of the settings (the gear). The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
+    "The window has two looks, Dark and Light. Light is warm parchment with dark brown ink; the dials sit over a splash of dark ink. Turn it on with the Light mode row at the top of the settings (the diamond button). The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Ouroboros is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.16.0."
+    "Ouroboros is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.22.0."
    ]
   }
  ],

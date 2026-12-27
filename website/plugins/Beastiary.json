@@ -54,13 +54,13 @@
    ],
    "paras": [
     "Each creature is a pitch-shifted copy of your voice with its own size, delay, grit and place on the map. The pack is placed around you by the Formation, then each creature is made quieter and duller by its distance and sent into the shared reverb. At the end a look-ahead limiter holds the Ceiling.",
-    "In the Formation list the choice Brood puts the pack overhead, with an extra height cue. LFE Send in the gear popup is dimmed unless the output is 5.1 or 7.1. Headphones (Binaural) is dimmed on a surround output."
+    "In the Formation list the choice Brood puts the pack overhead, with an extra height cue. LFE Send in the settings popup is dimmed unless the output is 5.1 or 7.1. Headphones (Binaural) is dimmed on a surround output."
    ]
   },
   {
    "title": "The controls",
    "paras": [
-    "The window is a wide plate with five cards under it. On the plate, **Formation** is a list on the left, the map is in the middle and **Harmony** is a list on the right. The small gear in the plate corner opens the listening settings and the pack's extra behaviours. The top bar holds the preset menu with its arrows, Undo, Redo and BYPASS. Each card (The Pack, The Hunger, The Hunt, The Den, The Howl) has a small picture that follows its settings."
+    "The window is a wide plate with five cards under it. On the plate, **Formation** is a list on the left, the map is in the middle and **Harmony** is a list on the right. The small diamond button in the plate corner opens the listening settings and the pack's extra behaviours. The top bar holds the preset menu with its arrows, Undo, Redo and BYPASS. Each card (The Pack, The Hunger, The Hunt, The Den, The Howl) has a small picture that follows its settings."
    ],
    "table": {
     "cols": [
@@ -218,8 +218,8 @@
     "**A choir.** Set Harmony to Octaves, Fifths or Minor with Size Variety at 0 and a long Reverb Decay for a choir of beasts (Wolf Choir, Choir of Beasts).",
     "**Far away.** Raise Distance and Pack Depth, lower Follow Input, add Reverb and Air Damping, and raise Pack Level to make up the level (Distant Pack, Howling Cliffs).",
     "**On a clip, use Dry.** For a pack that answers a live voice in a mix, raise Dry and lower Pack Level (Pack at the Gate).",
-    "**Headphones.** Turn on Headphones (Binaural) in the gear popup to hear Behind and Brood properly. Turn it off for speakers.",
-    "**Answers, charges and fly-bys.** The three pack behaviours in the gear popup are off by default and no preset uses them. Try Answer Each Other at 60 % on a single growl, Charge / Flee to the right with a loud source, or automate the Fly-by switch for a pass at a chosen moment."
+    "**Headphones.** Turn on Headphones (Binaural) in the settings popup to hear Behind and Brood properly. Turn it off for speakers.",
+    "**Answers, charges and fly-bys.** The three pack behaviours in the settings popup are off by default and no preset uses them. Try Answer Each Other at 60 % on a single growl, Charge / Flee to the right with a loud source, or automate the Fly-by switch for a pass at a chosen moment."
    ],
    "note": "Presets set every setting except Ceiling, Headphones, LFE Send, Lock Randomness and the pack behaviours (Answer, Charge, Fly-by)."
   },
@@ -238,12 +238,12 @@
    "title": "New in 1.32.0",
    "bullets": [
     "No more clicks going into or out of Brood.",
-    "Obsidian cards that wake when the sound is loud, with embers. One ON / OFF switch in the gear turns the card effects off (on by default). The sound is unchanged.",
+    "Obsidian cards that wake when the sound is loud, with embers. One ON / OFF switch in the settings turns the card effects off (on by default). The sound is unchanged.",
     "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
    ]
   },
   {
-   "title": "Presets and version 1.36.2",
+   "title": "Presets and version 1.37.0",
    "paras": [
     "**42 presets** ship with Beastiary 1.36.2."
    ],
@@ -293,7 +293,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Beastiary is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.32.0."
+    "Beastiary is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.37.0."
    ]
   }
  ],
@@ -309,11 +309,11 @@
    "Play a growl or a roar through the track.",
    "Raise Pack Size and change Formation on the plate.",
    "Drag the map up and down for distance, sideways for prowl.",
-   "Open the gear for Answer Each Other, Charge / Flee and the Fly-by button."
+   "Open the settings (the diamond button) for Answer Each Other, Charge / Flee and the Fly-by button."
   ],
   "notes": [
    "Needs a licence key. Without one it works fully but mutes for 5 seconds in every 50.",
-   "Output is stereo, 5.1 or 7.1. Use Headphones (Binaural) in the gear popup for a headphone mix.",
+   "Output is stereo, 5.1 or 7.1. Use Headphones (Binaural) in the settings popup for a headphone mix.",
    "Latency is 1.5 ms. The tail is 8 seconds."
   ]
  }

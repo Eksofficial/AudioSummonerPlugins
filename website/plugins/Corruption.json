@@ -19,7 +19,7 @@
    "no key needed"
   ]
  ],
- "caption": "Corruption with the The Hunger Below preset",
+ "caption": "Corruption with the Cursed Relic preset",
  "cover": {
   "motif": "hollow",
   "seed": 41
@@ -63,7 +63,7 @@
   {
    "title": "The controls",
    "paras": [
-    "**On the main window:** the eclipse and its readout in the middle, the five stage dials and Clean Bleed on the ring, a preset bar (arrows, name and menu), a gear button for settings, a **?** button that explains the plugin, and the drag chip at the lower right. A status line and a footer sit at the bottom. The footer shows the preset name and the output mode (Stereo, 5.1 or 7.1)."
+    "**On the main window:** the eclipse and its readout in the middle, the five stage dials and Clean Bleed on the ring, a preset bar (arrows, name and menu), a diamond button for settings, a **?** button that explains the plugin, and the drag chip at the lower right. A status line and a footer sit at the bottom. The footer shows the preset name and the output mode (Stereo, 5.1 or 7.1)."
    ],
    "table": {
     "cols": [
@@ -161,7 +161,7 @@
    ]
   },
   {
-   "title": "Presets and version 1.16.2",
+   "title": "Presets and version 1.19.0",
    "paras": [
     "**13 presets** ship with Corruption 1.16.2."
    ],
@@ -184,13 +184,13 @@
   {
    "title": "Dark and Light",
    "paras": [
-    "The window has two looks, Dark and Light. Light is warm parchment with dark brown ink; the dials sit on a dark card so they read the same. Turn it on with the Light mode row at the top of the settings (the gear). The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
+    "The window has two looks, Dark and Light. Light is warm parchment with dark brown ink; the dials sit over a splash of dark ink. Turn it on with the Light mode row at the top of the settings (the diamond button). The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Corruption is free: no key is needed. Version 1.15.0."
+    "Corruption is free: no key is needed. Version 1.19.0."
    ]
   }
  ],
@@ -211,7 +211,7 @@
   "notes": [
    "Free, no key needed. 13 factory presets.",
    "A bound sound can be up to 10 seconds. The stage files (Clean, I to V and the current dial) are rendered in the background.",
-   "Turn on Lock random in the settings (gear button) before you bounce.",
+   "Turn on Lock random in the settings (the diamond button) before you bounce.",
    "Reports about 1.5 ms of latency to the host and asks for up to an 8 second tail."
   ]
  }

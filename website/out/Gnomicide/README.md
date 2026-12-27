@@ -20,7 +20,7 @@ Gnomicide fills your track with a horde of tiny gnomes made of your own sound. T
 1. Pick the Garden Party preset and play your track.
 2. Raise Horde for a crowd and Mimic to hear your words repeated, tiny.
 3. Press SMASH, or right-click a gnome. Click a gnome to make it happy.
-4. Open the gear for Distance, Output, Ceiling and Lock random.
+4. Open the settings (the diamond button) for Distance, Output, Ceiling and Lock random.
 
 ## Good to know
 

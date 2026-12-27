@@ -39,7 +39,7 @@
     "Rescan plugins in your DAW.",
     "Insert Bonecrawl on a mono or stereo track (or bus). Music or loops work best, because the cultist reacts to the level of what you play. Stereo, 5.1 and 7.1 outputs are supported.",
     "Pick the preset **Veteran's Kit** and press play. You hear its drive, echo and reverb straight away. Watch the cultist fight.",
-    "Click a piece of loot in the **BAG** (right of the five gear slots) to equip it. Right-click it to sell it. Then raise **Battle Sounds** in the gear drawer if you want to hear the fight as well."
+    "Click a piece of loot in the **BAG** (right of the five gear slots) to equip it. Right-click it to sell it. Then raise **Battle Sounds** in the settings drawer if you want to hear the fight as well."
    ]
   },
   {
@@ -64,7 +64,7 @@
    "title": "The window",
    "paras": [
     "**At camp,** three stalls can be clicked in the scene: the **merchant** sells a potion, the **chest** gambles for a gear piece (Uncommon or better; your bag must be empty) and the **anvil** raises one worn piece a rarity. Prices rise with the floor.",
-    "**Under the scene:** level and experience, the **gear row** (five slots and the bag; tooltips show each piece), gold and health, the big **REST AT CAMP** button and **POTION** (heals half; you carry five at most, and the cultist drinks one when low). Right-click a worn piece to reroll it for gold. The **gear** button in the top bar opens the drawer; **?** opens help."
+    "**Under the scene:** level and experience, the **gear row** (five slots and the bag; tooltips show each piece), gold and health, the big **REST AT CAMP** button and **POTION** (heals half; you carry five at most, and the cultist drinks one when low). Right-click a worn piece to reroll it for gold. The **diamond** button in the top bar opens the settings drawer; **?** opens help."
    ]
   },
   {
@@ -179,7 +179,7 @@
     ]
    },
    "paras": [
-    "**The gear drawer** (the gear button) holds Effect, Battle Sounds, Output, Ceiling, Lock random, the output options (Stereo, Binaural, 5.1, 7.1) and two buttons. **New Run** starts over. **Restore Run Progress** brings back the gear you last chose yourself, so you can try presets and return. After New Run it also brings back the run you left, until you pick new gear."
+    "**The settings drawer** (the diamond button) holds Effect, Battle Sounds, Output, Ceiling, Lock random, the output options (Stereo, Binaural, 5.1, 7.1) and two buttons. **New Run** starts over. **Restore Run Progress** brings back the gear you last chose yourself, so you can try presets and return. After New Run it also brings back the run you left, until you pick new gear."
    ]
   },
   {
@@ -220,7 +220,7 @@
    ]
   },
   {
-   "title": "Presets and version 1.17.3",
+   "title": "Presets and version 1.18.0",
    "paras": [
     "**8 presets** ship with Bonecrawl 1.17.3."
    ],
@@ -244,7 +244,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Bonecrawl is free: no key is needed. Version 1.17.3."
+    "Bonecrawl is free: no key is needed. Version 1.18.0."
    ]
   }
  ],
@@ -259,7 +259,7 @@
    "Pick the Veteran's Kit preset and press play.",
    "Watch the cultist fight. Louder parts send more monsters.",
    "Click loot in the bag to equip it, or right-click to sell it.",
-   "Raise Battle Sounds in the gear drawer to hear the fight too."
+   "Raise Battle Sounds in the settings drawer to hear the fight too."
   ],
   "notes": [
    "Free, no key needed. 8 presets.",

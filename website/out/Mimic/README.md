@@ -27,7 +27,7 @@ Mimic is a small loot-game effect. Open chests, wear what you find, and each ite
 
 - One-time key, works offline. No factory presets: the item is the sound.
 - Four chests, six rarities, 15 effect types. Echo follows the host tempo.
-- Turn on Lock random in the drawer (gear button) before you bounce.
+- Turn on Lock random in the drawer (the diamond button) before you bounce.
 - Reports a short latency to the host and asks for up to an 8 second tail.
 
 ## More

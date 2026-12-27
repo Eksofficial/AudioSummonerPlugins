@@ -62,7 +62,7 @@
   {
    "title": "The controls",
    "paras": [
-    "The window is 480 x 420: the garden on top, four bars (Horde, React, Squeak, Mix) and the big **SMASH** button. At the top are the preset chip, the gear button for the drawer and **?** for help.",
+    "The window is 480 x 420: the garden on top, four bars (Horde, React, Squeak, Mix) and the big **SMASH** button. At the top are the preset chip, the diamond button for the settings drawer and **?** for help.",
     "**In the garden:** click a gnome to make it happy; right-click one to smash it. The three mushrooms scatter the gnomes. The footer shows the gnome count and the mood."
    ],
    "table": {
@@ -175,7 +175,7 @@
    ]
   },
   {
-   "title": "Presets and version 1.14.0",
+   "title": "Presets and version 1.15.0",
    "paras": [
     "**12 presets** ship with Gnomicide 1.14.0."
    ],
@@ -203,7 +203,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Gnomicide is free: no key is needed. Version 1.13.0."
+    "Gnomicide is free: no key is needed. Version 1.15.0."
    ]
   }
  ],
@@ -218,7 +218,7 @@
    "Pick the Garden Party preset and play your track.",
    "Raise Horde for a crowd and Mimic to hear your words repeated, tiny.",
    "Press SMASH, or right-click a gnome. Click a gnome to make it happy.",
-   "Open the gear for Distance, Output, Ceiling and Lock random."
+   "Open the settings (the diamond button) for Distance, Output, Ceiling and Lock random."
   ],
   "notes": [
    "Free, no key needed. It works live and does not render a file.",

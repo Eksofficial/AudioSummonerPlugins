@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Grindstone with the Backwards Walk preset, before a sound is loaded",
+ "caption": "Grindstone with the Scrub preset, before a sound is loaded",
  "cover": {
   "motif": "wave",
   "seed": 21
@@ -38,7 +38,7 @@
     "Copy **Grindstone.vst3** into C:\\Program Files\\Common Files\\VST3.",
     "Rescan plugins in your DAW.",
     "Put Grindstone as an insert on a track. It makes its sound from a stored recording, so you first give it one.",
-    "Press **ARM INPUT**, then play something on the track (a hit, a word, a phrase). Recording starts on the first sound and stops when you go quiet, or after 30 seconds. Or drop an audio file on the ring, or use **LOAD FILE** in the settings drawer (gear button).",
+    "Press **ARM INPUT**, then play something on the track (a hit, a word, a phrase). Recording starts on the first sound and stops when you go quiet, or after 30 seconds. Or drop an audio file on the ring, or use **LOAD FILE** in the settings drawer (the diamond button).",
     "Drag round the ring, or turn **Position**, and listen to the slice under the flame. Press **RUN** to let the playhead move by itself."
    ]
   },
@@ -61,7 +61,7 @@
   {
    "title": "The controls",
    "paras": [
-    "**On the main window:** nine dials sit round the ring (Position at the top, then clockwise Slice, Pitch, Moths, Wander, Glide, Speed, Stairs, Climb). In the middle you see the time in seconds and the state: SCRUBBING, RUNNING, CLIMBING or FALLING, with the pitch shift. Below are three buttons and a status line. A preset chip (arrows and a small sigil), a gear button for the settings drawer and a **?** help button sit at the top. You can also drag round the ring itself or use the mouse wheel over it to move the playhead."
+    "**On the main window:** nine dials sit round the ring (Position at the top, then clockwise Slice, Pitch, Moths, Wander, Glide, Speed, Stairs, Climb). In the middle you see the time in seconds and the state: SCRUBBING, RUNNING, CLIMBING or FALLING, with the pitch shift. Below are three buttons and a status line. A preset chip (with arrows), a diamond button for the settings drawer and a **?** help button sit at the top. You can also drag round the ring itself or use the mouse wheel over it to move the playhead."
    ],
    "table": {
     "cols": [
@@ -171,7 +171,7 @@
    ]
   },
   {
-   "title": "Presets and version 1.17.5",
+   "title": "Presets and version 1.19.0",
    "paras": [
     "**28 presets** ship with Grindstone 1.17.5."
    ],
@@ -209,13 +209,13 @@
   {
    "title": "Dark and Light",
    "paras": [
-    "The window has two looks, Dark and Light. Light is warm parchment with dark brown ink; the dials sit on a dark card so they read the same. Turn it on with the Light mode row at the top of the settings (the gear). The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
+    "The window has two looks, Dark and Light. Light is warm parchment with dark brown ink; the dials sit over a splash of dark ink. Turn it on with the Light mode row at the top of the settings (the diamond button). The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Grindstone is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.15.0."
+    "Grindstone is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.19.0."
    ]
   }
  ],
@@ -235,7 +235,7 @@
   "notes": [
    "One-time key, works offline. 28 presets. Stores up to 30 seconds of sound, saved with the project.",
    "It is silent until a sound is stored. Your track is heard only with Pass input on.",
-   "Turn on Lock random (gear button) before you bounce, so the moths repeat.",
+   "Turn on Lock random (the diamond button) before you bounce, so the moths repeat.",
    "Reports 1.5 ms latency to the host and asks for a 3 second tail."
   ]
  }
