@@ -90,12 +90,27 @@ namespace sk::help
             const bool on = enabled();
             const float d = (float) juce::jmin (getWidth(), getHeight()) - 2.0f;
             const auto r = juce::Rectangle<float> (d, d).withCentre (getLocalBounds().toFloat().getCentre());
+           #ifdef SK_GRIMOIRE_HAND
+            // a cut-corner key, as the rest of the window's (SkGrimoireHand.h)
+            juce::Path p;
+            const float k = 6.0f;
+            p.startNewSubPath (r.getX() + k, r.getY()); p.lineTo (r.getRight() - k, r.getY()); p.lineTo (r.getRight(), r.getY() + k);
+            p.lineTo (r.getRight(), r.getBottom() - k); p.lineTo (r.getRight() - k, r.getBottom()); p.lineTo (r.getX() + k, r.getBottom());
+            p.lineTo (r.getX(), r.getBottom() - k); p.lineTo (r.getX(), r.getY() + k); p.closeSubPath();
+            g.setColour (on ? accent() : (down ? accent().withAlpha (0.3f) : fill()));
+            g.fillPath (p);
+            g.setColour (over || on ? accent() : accent().withAlpha (0.6f));
+            g.strokePath (p, juce::PathStrokeType (1.0f));
+            g.setColour (on ? fill() : ink());
+            g.setFont (grimoire::display (d * 0.66f));
+           #else
             g.setColour (on ? accent() : (down ? accent().withAlpha (0.3f) : fill()));
             g.fillEllipse (r);
             g.setColour (on ? accent() : (over ? accent() : edge()));
             g.drawEllipse (r, 1.2f);
             g.setColour (on ? fill() : (over ? ink() : ink().withAlpha (0.75f)));
             g.setFont (juce::Font (juce::FontOptions (d * 0.66f, juce::Font::bold)));
+           #endif
             g.drawText ("?", r.translated (0.0f, 0.5f), juce::Justification::centred, false);
         }
 

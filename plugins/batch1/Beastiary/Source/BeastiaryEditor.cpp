@@ -134,6 +134,15 @@ void BeastMap::paint (juce::Graphics& g)
         g.fillEllipse (c.x - kRx - 15.0f, c.y - kRy - 10.0f, (kRx + 15.0f) * 2.0f, (kRy + 10.0f) * 2.0f);
     }
 
+   #ifdef SK_GRIMOIRE_HAND
+    {
+        // the blot of ink under the listener, flattened like the ground it lies on
+        juce::Graphics::ScopedSaveState s (g);
+        g.addTransform (juce::AffineTransform::scale (1.0f, 0.62f, c.x, c.y));
+        sk::gm::inkBlot (g, c, 52.0f, juce::Colour (0xff08070a).withAlpha (0.9f), 61);
+    }
+   #endif
+
     // cross hairs, then the distance rings as ellipses
     {
         const float dots[] = { 1.0f, 5.0f };
@@ -154,7 +163,11 @@ void BeastMap::paint (juce::Graphics& g)
     }
     g.setColour (skc::brass.withAlpha (0.5f));
     g.setFont (grimoire::on() ? grimoire::display (11.0f) : skc::title (9.5f));
+   #ifdef SK_GRIMOIRE_HAND
+    g.drawText ("Front", juce::Rectangle<float> (c.x - 40.0f, 10.0f, 80.0f, 14.0f), juce::Justification::centred, false);
+   #else
     g.drawText ("FRONT", juce::Rectangle<float> (c.x - 40.0f, 5.0f, 80.0f, 14.0f), juce::Justification::centred, false);
+   #endif
 
     // overhead: the flyers keep to an arch above you
     if (brood)
@@ -246,8 +259,13 @@ void BeastMap::paint (juce::Graphics& g)
     // the hint, bottom centre
     g.setColour (skc::dim);
     g.setFont (grimoire::on() ? grimoire::italic (12.0f) : skc::sans (10.0f));
+   #ifdef SK_GRIMOIRE_HAND
+    const int hintTop = getHeight() - 43;   // clear of the diamond on the plate's lower edge
+   #else
+    const int hintTop = getHeight() - 38;
+   #endif
     g.drawFittedText ("Drag the plate: up and down for distance,\nsideways for prowl.",
-                      juce::Rectangle<int> ((int) c.x - 170, getHeight() - 38, 340, 34), juce::Justification::centredBottom, 2, 0.8f);
+                      juce::Rectangle<int> ((int) c.x - 170, hintTop, 340, 34), juce::Justification::centredBottom, 2, 0.8f);
 
     if (! haveView || proc.getEnvFrameCount() == 0)
         infoBox (g, { c.x - 130.0f, 26.0f, 260.0f, 22.0f }, "Feed it a growl, roar or screech");
@@ -270,6 +288,12 @@ void BeastMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pDist
 //==============================================================================
 void BeastCaption::paint (juce::Graphics& g)
 {
+   #ifdef SK_GRIMOIRE_HAND
+    g.setColour (sk::lightmode::on() ? juce::Colour (sk::gm::kSlate.gold) : skc::brass);
+    g.setFont (grimoire::display (13.0f).withExtraKerningFactor (0.1f));
+    g.drawText (sk::gm::hand::titled (text), getLocalBounds(), juce::Justification::centredLeft, false);
+    return;
+   #endif
     g.setColour (skc::brass);
     g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.18f));
     g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
@@ -280,6 +304,13 @@ void BeastGear::paintButton (juce::Graphics& g, bool over, bool down)
     const auto c = getLocalBounds().toFloat().getCentre();
     const auto col = down ? skc::text : (over ? skc::text.withAlpha (0.9f) : skc::brass);
     g.setColour (col);
+   #ifdef SK_GRIMOIRE_HAND
+    const auto gear = sk::lightmode::on() && ! down && ! over ? juce::Colour (sk::gm::kSlate.gold) : col;
+    g.setColour (gear);
+    g.strokePath (sk::gm::diamondPath (c, 9.0f), juce::PathStrokeType (1.4f));
+    g.fillPath (sk::gm::diamondPath (c, 3.6f));
+    return;
+   #endif
     for (int i = 0; i < 8; ++i)
     {
         const float a = (float) i / 8.0f * juce::MathConstants<float>::twoPi;

@@ -11,3 +11,6 @@ summoner_add_plugin(Beastiary Bsty "Pitch Shift|Modulation"
 
 # Light mode in warm parchment (SkLight.h), like Warband's Light skin
 target_compile_definitions(Beastiary PUBLIC SK_LIGHT_PARCHMENT=1)
+
+# The grimoire look (SkGrimoireHand.h): cut corners, fine lines, Cormorant Garamond; dark keeps the moss and wine
+summoner_grimoire_hand(Beastiary)

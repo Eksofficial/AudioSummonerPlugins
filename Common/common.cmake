@@ -48,6 +48,12 @@ function(summoner_grimoire NAME)
     target_link_libraries(${NAME} PRIVATE GrimoireSkinFonts)
 endfunction()
 
+# The same look for a Hand window (SkUI.h, SkGrimoireHand.h): dark keeps the plugin's own colours, light is parchment.
+function(summoner_grimoire_hand NAME)
+    summoner_grimoire(${NAME})
+    target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_HAND=1)
+endfunction()
+
 # Plugin descriptions (SUMMONER_DESC_<Name>), used by every plugin.cmake.
 include(${CMAKE_CURRENT_LIST_DIR}/descriptions.cmake)
 # The browser name of each plugin, 'Name - Category'.

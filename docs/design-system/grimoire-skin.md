@@ -27,3 +27,8 @@ A plugin's accent is a shade deeper on paper (`sk::gm::deeper`).
 - Palette: `sk::rite::grimoirePalette (accent, glow)`; `sk::rite::screenPal()` is what a screen draws with in both looks.
 - A window says what stands behind it in its `Spec`: `sub` (the line under the name), `blotX/Y/R`, and for the machines `rings`, `stripY`.
   A machine stage keeps a picture of the window behind it, so its editor calls `stage.relight()` when the look changes.
+
+## Hand windows (`SkGrimoireHand.h`)
+`summoner_grimoire_hand(<Name>)` puts a Hand window (`sk::ui::Editor`, soft skin) in the look: cut cards, keys and plate,
+diamond numerals, knobs and slider thumbs, Cormorant in place of the house faces. Dark keeps the plugin's own colours;
+only Light takes the parchment and slate above. On it: Beastiary.

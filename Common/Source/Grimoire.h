@@ -29,6 +29,10 @@
  #define GRIMOIRE_DEFAULT_STYLE 0
 #endif
 
+#ifdef SK_GRIMOIRE_HAND
+ #include <GrimoireSkinFonts.h>   // Cormorant Garamond in place of the house faces (opt-in, SkGrimoireHand.h)
+#endif
+
 #if __has_include (<GrimoireFonts.h>)
  #include <GrimoireFonts.h>
  #define GRIMOIRE_HAS_FONTS 1
@@ -221,6 +225,10 @@ namespace grimoire
     // Engraved small capitals (headings, labels, buttons)
     inline juce::Font display (float height)
     {
+       #ifdef SK_GRIMOIRE_HAND
+        static const auto cg = detail::face (GrimoireSkinFonts::CormorantGaramondSemiBold_ttf, GrimoireSkinFonts::CormorantGaramondSemiBold_ttfSize);
+        return fontFrom (cg, height * 1.12f, "Georgia");
+       #endif
        #if GRIMOIRE_HAS_FONTS
         static const auto t = detail::face (GrimoireFonts::IMFellEnglishSC_ttf, GrimoireFonts::IMFellEnglishSC_ttfSize);
        #else
@@ -232,6 +240,10 @@ namespace grimoire
     // Italic captions and hints
     inline juce::Font italic (float height)
     {
+       #ifdef SK_GRIMOIRE_HAND
+        static const auto cg = detail::face (GrimoireSkinFonts::CormorantGaramondMediumItalic_ttf, GrimoireSkinFonts::CormorantGaramondMediumItalic_ttfSize);
+        return fontFrom (cg, height * 1.12f, "Georgia");
+       #endif
        #if GRIMOIRE_HAS_FONTS
         static const auto t = detail::face (GrimoireFonts::IMFellEnglishItalic_ttf, GrimoireFonts::IMFellEnglishItalic_ttfSize);
        #else
@@ -243,6 +255,11 @@ namespace grimoire
     // Body text and numbers
     inline juce::Font body (float height, bool medium = false)
     {
+       #ifdef SK_GRIMOIRE_HAND
+        juce::ignoreUnused (medium);
+        static const auto cg = detail::face (GrimoireSkinFonts::CormorantGaramondSemiBold_ttf, GrimoireSkinFonts::CormorantGaramondSemiBold_ttfSize);
+        return fontFrom (cg, height * 1.04f, "Georgia");
+       #endif
        #if GRIMOIRE_HAS_FONTS
         static const auto reg = detail::face (GrimoireFonts::SpectralRegular_ttf, GrimoireFonts::SpectralRegular_ttfSize);
         static const auto med = detail::face (GrimoireFonts::SpectralMedium_ttf, GrimoireFonts::SpectralMedium_ttfSize);

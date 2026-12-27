@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.8.5 | Castbound | 1.21.1 |
 | Matterize | 1.14.4 | Leviathan | 1.14.0 |
 | Warband | 2.4.0 | Loot | 3.0.2 |
-| Beastiary | 1.36.4 | Lich | 3.9.1 |
+| Beastiary | 1.37.0 | Lich | 3.9.1 |
 | Siegecraft | 2.14.4 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.14.3 |
@@ -141,6 +141,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Beastiary 1.37.0 (2026-12-27): the grimoire look
+- **Window:** cut-corner cards, keys and plate with fine lines and hollow diamonds, Cormorant Garamond lettering, the claw mark in a diamond and a blot of ink under the listener. Controls, colours in Dark and sound unchanged.
+- **Light:** parchment with slate screens.
+- Kit, opt-in (no other plugin changes): `SkGrimoireHand.h` and `summoner_grimoire_hand(<Name>)`, see `docs/design-system/grimoire-skin.md`.
+- Drawn with the screenshot tool on Linux only; not built for a DAW.
 
 ### Trim 0.5.0, Scour 0.7.0, Effigy 0.4.0, Forsaken 0.3.0, Gradient 0.2.0, Tank 0.2.0, Blinkstep 0.8.0, Acolyte 0.3.0, Deadfall 0.11.0, Caltrop 0.9.0, Springald 0.9.0, Testudo 0.9.0, Palisade 0.6.0 (2026-12-27): the grimoire look
 - **Window:** the grimoire look on nearly flat slate: cut-corner panels and keys with a fine gold line, a blot of ink behind the screen or the machine, Cormorant Garamond lettering, a line under each name. The controls and what they do are unchanged, and so is the sound.

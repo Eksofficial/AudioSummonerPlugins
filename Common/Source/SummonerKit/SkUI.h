@@ -139,6 +139,12 @@ namespace skc
         }();
         return img;
     }
+}
+#ifdef SK_GRIMOIRE_HAND
+ #include "SkGrimoireHand.h"   // the grimoire look for a Hand window (opt-in)
+#endif
+namespace skc
+{
     // the double rule round a window (replaces the gilt corners)
     inline void parchFrame (juce::Graphics& g, juce::Rectangle<float> r)
     {
@@ -154,6 +160,18 @@ namespace skc
         // boxes) stay dark in the plugin's own colours with their light text
         screenBg = bg; screenText = text; screenDim = dim;
         screenPanel = panel; screenBorder = border; screenLine = line; screenBrass = brass;
+       #ifdef SK_GRIMOIRE_HAND
+        {
+            const auto& L = sk::gm::kLight; const auto& S = sk::gm::kSlate;
+            screenBg = juce::Colour (S.bg); screenText = juce::Colour (S.ink); screenDim = juce::Colour (S.dim);
+            screenPanel = juce::Colour (S.card); screenBorder = juce::Colour (S.track); screenLine = juce::Colour (S.track);
+            bg = juce::Colour (L.bg); panel = juce::Colour (L.card); border = juce::Colour (L.track); line = juce::Colour (L.track);
+            menuBg = juce::Colour (L.panel); menuHi = juce::Colour (L.card).darker (0.08f);
+            text = juce::Colour (L.ink); dim = juce::Colour (L.dim); tree = sk::lightmode::toLight (tree);
+            brass = sk::gm::deeper (brass); alert = sk::gm::deeper (alert);
+            return;
+        }
+       #endif
         tree = sk::lightmode::toLight (tree);
         bg = sk::lightmode::tone (0.66f); panel = sk::lightmode::tone (0.80f); border = sk::lightmode::tone (0.50f); line = sk::lightmode::tone (0.55f);
         menuBg = sk::lightmode::tone (0.80f); menuHi = sk::lightmode::tone (0.68f);
@@ -318,6 +336,11 @@ namespace skc
     // The soft skin's two surfaces: a matt grey panel standing on the window (a soft shadow, a faint lit rim) and a dark screen set into it.
     inline void softPanel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 24.0f, bool runes = true, bool shadow = true)
     {
+       #ifdef SK_GRIMOIRE_HAND
+        juce::ignoreUnused (runes);
+        sk::gm::hand::card (g, r, juce::jmin (rad, 11.0f), sk::gm::day() ? panel : panel.darker (0.03f), shadow);
+        return;
+       #endif
         if (shadow)   // (ArtBox, SkUI.h, paints the panel's face alone: translucent shadows would pile up on whatever was there before)
         for (int i = 4; i >= 1; --i)
         {
@@ -337,6 +360,12 @@ namespace skc
     }
     inline void softInset (juce::Graphics& g, juce::Rectangle<float> r, float rad = 16.0f)
     {
+       #ifdef SK_GRIMOIRE_HAND
+        const auto p = sk::gm::cut (r, juce::jmin (rad, 6.0f));
+        g.setColour (sk::gm::day() ? juce::Colour (sk::gm::kSlate.bg) : juce::Colour (0xff0f1112)); g.fillPath (p);
+        g.setColour (sk::gm::day() ? juce::Colour (sk::gm::kLight.gold).withAlpha (0.6f) : juce::Colours::black.withAlpha (0.55f)); g.strokePath (p, juce::PathStrokeType (1.0f));
+        return;
+       #endif
         g.setColour (softTheme == 1 ? juce::Colour (0xff15171b) : juce::Colour (0xff131416)); g.fillRoundedRectangle (r, rad);
         g.setColour (juce::Colours::black.withAlpha (0.5f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.2f);
         g.setColour (juce::Colours::white.withAlpha (0.05f)); g.drawRoundedRectangle (r.expanded (0.5f), rad + 0.5f, 1.0f);
@@ -345,6 +374,9 @@ namespace skc
     // A faint texture in the accent, a different one for each Book (I contour waves, II chevrons, III a dot grid, IV hatching): the screens' character.
     inline void softTexture (juce::Graphics& g, juce::Rectangle<float> r, int book)
     {
+       #ifdef SK_GRIMOIRE_HAND
+        if (sk::lightmode::on()) return;   // the light look's screens are flat slate
+       #endif
         juce::Graphics::ScopedSaveState ss (g);
         g.reduceClipRegion (r.toNearestInt());
         g.setColour (brass.withAlpha (0.07f));
@@ -1098,6 +1130,15 @@ namespace sk::ui
             {
                 // Batch II: a hairline track, a gilt fill and a diamond thumb
                 if (sk::fx::stoneControls()) { slider3d (g, x, w, cy, sliderPos, minPos, lift, s); return; }
+               #ifdef SK_GRIMOIRE_HAND
+                {
+                    const auto range = s.getRange();
+                    float from = minPos;
+                    if (range.getStart() < 0.0 && range.getEnd() > 0.0) from = (float) s.getPositionOfValue (0.0);
+                    sk::gm::hand::slider (g, (float) x, (float) w, cy - lift, sliderPos, from, juce::jmin (s.isMouseOverOrDragging() ? 6.4f : 5.6f, room - lift));
+                    return;
+                }
+               #endif
                 if (skc::parch())
                 {
                     // parchment: an outlined track, the accent as the fill (from zero for a bipolar range) and a cream diamond
@@ -1198,6 +1239,10 @@ namespace sk::ui
                 ~RuneOverlay() { sk::tactile::drawRunes (g, st, c, r, juce::MathConstants<float>::pi * 1.2f, juce::MathConstants<float>::pi * 2.8f, 11.0f, skc::brass, skc::text); }
             } runeOverlay { g, tac, c, r };
 
+           #ifdef SK_GRIMOIRE_HAND
+            sk::gm::hand::knob (g, c, r, pos, hot);
+            return;
+           #endif
             if (skc::codex)
             {
                 ringKnob (g, c, r, pos, hot);
@@ -1305,7 +1350,11 @@ namespace sk::ui
             }
             g.setFont (skc::sans (11.5f));
             g.setColour (skc::dim);
+           #ifdef SK_GRIMOIRE_HAND
+            g.drawFittedText (skc::tr (label), 0, 0, labelW - 2, getHeight(), juce::Justification::centredLeft, 1, 0.8f);   // squeezed, not cut off
+           #else
             g.drawText (skc::tr (label), 0, 0, labelW - 6, getHeight(), juce::Justification::centredLeft, true);
+           #endif
             g.setColour (skc::text);
             if (dimmed && note.isNotEmpty())
             {
@@ -1584,6 +1633,26 @@ namespace sk::ui
             const auto right = b.withTrimmedLeft (b.getWidth() - 30.0f).reduced (0.5f);
             const auto mid = b.withTrimmedLeft (38.0f).withTrimmedRight (38.0f).reduced (0.5f);
             const bool pc = skc::parch();
+           #ifdef SK_GRIMOIRE_HAND
+            {
+                for (auto r : { left, right, mid }) sk::gm::hand::key (g, r.withTrimmedBottom (1.0f), false, false, false);
+                g.setColour (skc::text);
+                juce::Path l, r, d;
+                l.addTriangle (left.getCentreX() + 4, left.getCentreY() - 5.5f, left.getCentreX() + 4, left.getCentreY() + 4.5f, left.getCentreX() - 4, left.getCentreY() - 0.5f);
+                r.addTriangle (right.getCentreX() - 4, right.getCentreY() - 5.5f, right.getCentreX() - 4, right.getCentreY() + 4.5f, right.getCentreX() + 4, right.getCentreY() - 0.5f);
+                d.addTriangle (mid.getRight() - 18, mid.getCentreY() - 3, mid.getRight() - 8, mid.getCentreY() - 3, mid.getRight() - 13, mid.getCentreY() + 3);
+                g.fillPath (l); g.fillPath (r); g.fillPath (d);
+                juce::String name = juce::isPositiveAndBelow (index, proc.numPresets()) ? skc::tr (proc.presetName (index)) : juce::String ("Custom");
+                if (edited) name << " *";
+                const float iconW = mid.getHeight() - 8.0f;
+                sk::sigilui::draw (g, juce::isPositiveAndBelow (index, proc.numPresets()) ? proc.presetName (index) : juce::String ("Custom"),
+                                   { mid.getX() + 8.0f, mid.getY() + 3.0f, iconW, iconW }, skc::brass, 1.0f);
+                g.setColour (skc::text);
+                g.setFont (skc::title (13.0f));
+                g.drawText (name, mid.withTrimmedLeft (16.0f + iconW).withTrimmedRight (24.0f).withTrimmedBottom (1.0f), juce::Justification::centredLeft, true);
+                return;
+            }
+           #endif
             if (pc) { skc::raisedKey (g, left, 6.0f, false, false, false); skc::raisedKey (g, right, 6.0f, false, false, false); skc::raisedKey (g, mid, 6.0f, true, false, false); }
             else
             for (auto r : { left, right, mid })
@@ -1722,6 +1791,16 @@ namespace sk::ui
             if (tab) turn.to (on ? 1.0f : 0.0f);   // tab turn (SkAnim.h): the underline grows from the middle, in 0.15 s
             const float tu = turn.get();
             if (! tab) corners.set (over, down);   // four small runes in the corners wake on hover (SkTactile.h); drawn last
+           #ifdef SK_GRIMOIRE_HAND
+            if (! tab)
+            {
+                sk::gm::hand::key (g, b.withTrimmedBottom (1.0f), on, over, down);
+                g.setColour (sk::gm::hand::keyInk (on));
+                g.setFont (skc::title (11.5f));
+                g.drawFittedText (sk::gm::hand::titled (skc::tr (getButtonText())), b.toNearestInt().reduced (8, 0), juce::Justification::centred, 1, 0.75f);
+                return;
+            }
+           #endif
             juce::ScopeGuard cornersLast { [&] { if (! tab && ! skc::parch()) corners.paint (g, b, skc::dim, skc::brass, on); } };
             if (tab && skc::codex)
             {
@@ -1963,7 +2042,14 @@ namespace sk::ui
             const float ir = skc::softRadius * 0.6f;
             skc::softInset (g, box, ir);
             juce::Graphics::ScopedSaveState ss (g);
+           #ifdef SK_GRIMOIRE_HAND
+            const auto kept = std::make_tuple (skc::bg, skc::text, skc::dim, skc::brass);
+            const juce::ScopeGuard giveBack { [&] { std::tie (skc::bg, skc::text, skc::dim, skc::brass) = kept; } };
+            if (sk::lightmode::on()) { skc::bg = skc::screenBg; skc::text = skc::screenText; skc::dim = skc::screenDim; skc::brass = skc::screenBrass; }
+            const auto clip = sk::gm::cut (box.reduced (1.0f), 5.0f);
+           #else
             juce::Path clip; clip.addRoundedRectangle (box.reduced (1.0f), ir - 1.0f);
+           #endif
             g.reduceClipRegion (clip);
             if (skc::softPlate) skc::softTexture (g, box, skc::bookNo);
             // the picture glows a little (a soft bloom in the accent): drawn off screen at 2x, blurred and laid over itself
@@ -2118,12 +2204,21 @@ namespace sk::ui
                 const auto num = romanNumeral (number);
                 const float nw = juce::GlyphArrangement::getStringWidth (nf, num), cx = r.getCentreX(), ny = r.getY() + 15.0f;
                 const juce::Rectangle<float> tb (cx - 40.0f, ny - 9.0f, 80.0f, 18.0f);
+               #ifdef SK_GRIMOIRE_HAND
+                juce::ignoreUnused (tb);
+                sk::gm::diamond (g, { cx - nw * 0.5f - 11.0f, ny }, 3.4f, skc::brass);
+                sk::gm::diamond (g, { cx + nw * 0.5f + 11.0f, ny }, 3.4f, skc::brass);
+                g.setFont (nf);
+                g.setColour (sk::gm::day() ? juce::Colour (sk::gm::kLight.gold) : skc::brass);
+                g.drawText (num, juce::Rectangle<float> (cx - 40.0f, ny - 9.0f, 80.0f, 18.0f), juce::Justification::centred, false);
+               #else
                 bookPip (g, { cx - nw * 0.5f - 11.0f, ny }, 6.0f, skc::brass.withAlpha (0.8f));
                 bookPip (g, { cx + nw * 0.5f + 11.0f, ny }, 6.0f, skc::brass.withAlpha (0.8f));
                 g.setFont (nf);
                 g.setColour (juce::Colours::white.withAlpha (0.13f)); g.drawText (num, tb.translated (0.0f, 1.0f), juce::Justification::centred, false);
                 g.setColour (juce::Colours::black.withAlpha (0.55f)); g.drawText (num, tb.translated (0.0f, -0.6f), juce::Justification::centred, false);
                 g.setColour (skc::brass.darker (0.15f)); g.drawText (num, tb, juce::Justification::centred, false);
+               #endif
             }
             if (c.art && ! c.hasArtBox)
             {
@@ -2146,6 +2241,10 @@ namespace sk::ui
                 g.addTransform (juce::AffineTransform::scale (0.5f).translated (box.getX(), box.getY()));
                 glow.applyEffect (img, g, 2.0f, 1.0f);
             }
+           #ifdef SK_GRIMOIRE_HAND
+            sk::gm::hand::cardFoot (g, r, skc::tr (c.name), skc::tr (c.sub));
+            return;
+           #endif
             g.setColour (skc::text);
             g.setFont (skc::sans (11.0f).withExtraKerningFactor (0.14f));
             g.drawFittedText (skc::softTheme >= 1 ? skc::tr (c.name).toLowerCase() : skc::tr (c.name).toUpperCase(), juce::Rectangle<float> (r.getX() + 8.0f, r.getBottom() - 36.0f, r.getWidth() - 16.0f, 16.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
@@ -2709,7 +2808,11 @@ namespace sk::ui
         void beginClip (juce::Graphics& g)
         {
             juce::Path clip;
+           #ifdef SK_GRIMOIRE_HAND
+            clip = sk::gm::cut (getLocalBounds().toFloat(), 14.0f);
+           #else
             clip.addRoundedRectangle (getLocalBounds().toFloat(), skc::codex ? 3.0f : 10.0f);
+           #endif
             g.saveState();
             g.reduceClipRegion (clip);
             g.setColour (skc::mapBg);
@@ -2723,6 +2826,16 @@ namespace sk::ui
                 skc::bg = skc::screenBg; skc::panel = skc::screenPanel; skc::border = skc::screenBorder; skc::line = skc::screenLine; skc::brass = skc::screenBrass;
                #endif
             }
+           #ifdef SK_GRIMOIRE_HAND
+            if (sk::lightmode::on())
+            {
+                const auto b = getLocalBounds().toFloat();
+                g.setColour (skc::screenBg); g.fillRect (b);
+                g.setGradientFill (juce::ColourGradient (skc::brass.withAlpha (0.13f), b.getCentreX(), b.getCentreY(), skc::brass.withAlpha (0.0f), b.getCentreX() + 190.0f, b.getCentreY(), true));
+                g.fillRect (b);
+            }
+            else
+           #endif
             if (skc::softPlate)
             {
                 const auto b = getLocalBounds().toFloat();
@@ -2747,6 +2860,21 @@ namespace sk::ui
             if (sk::fx::plateWanted() && ! sk::fx::wakeOnly())
                 if (const int m = sk::fx::mode(); m != sk::fx::off) plateFx.over (g, getLocalBounds().toFloat(), inSm, m == sk::fx::calm);
             g.restoreState();
+           #ifdef SK_GRIMOIRE_HAND
+            {
+                // the plate's frame: a cut line, warmer with the output, and a hollow diamond on each long edge
+                const auto b = getLocalBounds().toFloat();
+                const bool day = sk::lightmode::on();
+                const auto edge = day ? juce::Colour (sk::gm::kLight.gold) : skc::brass;
+                g.setColour (edge.withAlpha (juce::jlimit (0.0f, 1.0f, 0.6f + 0.4f * (sk::motion::on() ? outSm : 0.0f))));
+                g.strokePath (sk::gm::cut (b.reduced (0.6f), 14.0f), juce::PathStrokeType (1.1f));
+                g.setColour (edge.withAlpha (0.18f));
+                g.strokePath (sk::gm::cut (b.reduced (4.0f), 12.0f), juce::PathStrokeType (0.8f));
+                for (float y : { 4.6f, b.getHeight() - 4.6f })
+                    sk::gm::hollowDiamond (g, { b.getCentreX(), y }, 4.2f, edge, day ? skc::screenBg : skc::bg);
+                return;
+            }
+           #endif
             if (sk::motion::on() && outSm > 0.04f)
             {
                 // the frame warms with the output level
@@ -2843,8 +2971,14 @@ namespace sk::ui
         // A dark box with text (hints) at the given rectangle.
         void infoBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& text, bool centred = true)
         {
+           #ifdef SK_GRIMOIRE_HAND
+            g.setColour (sk::lightmode::on() ? juce::Colour (sk::gm::kSlate.well) : skc::bg.withAlpha (0.9f));
+            g.fillPath (sk::gm::cut (r, 6.0f));
+            g.setColour (sk::gm::hand::lineColour (0.6f)); g.strokePath (sk::gm::cut (r.reduced (0.5f), 6.0f), juce::PathStrokeType (1.0f));
+           #else
             g.setColour (skc::bg.withAlpha (0.82f));
             g.fillRoundedRectangle (r, 6.0f);
+           #endif
             g.setColour (skc::dim);
             g.setFont (skc::sans (10.0f));
             g.drawFittedText (text, r.toNearestInt().reduced (8, 0), centred ? juce::Justification::centred : juce::Justification::centredLeft, 2, 0.8f);
@@ -2957,6 +3091,9 @@ namespace sk::ui
         void paintButton (juce::Graphics& g, bool over, bool down) override
         {
             const auto b = getLocalBounds().toFloat().reduced (0.5f);
+           #ifdef SK_GRIMOIRE_HAND
+            sk::gm::hand::key (g, b.withTrimmedBottom (1.0f), false, over, down, isEnabled() ? 1.0f : 0.75f);
+           #else
             if (skc::parch()) skc::raisedKey (g, b, 6.0f, false, over, down);
             else if (grimoire::on())
             {
@@ -2971,6 +3108,7 @@ namespace sk::ui
                 g.setColour (skc::border);
                 g.drawRoundedRectangle (b, 5.0f, 1.0f);
             }
+           #endif
             const auto c = b.getCentre();
             const float d = redo ? -1.0f : 1.0f;   // mirror for Redo
             auto P = [&] (float x, float y) { return juce::Point<float> (c.x + d * x, c.y + y); };
@@ -2982,7 +3120,11 @@ namespace sk::ui
             arc.lineTo (P (-3.0f, 6.5f));
             juce::Path head;
             head.addTriangle (P (-8.5f, -3.5f), P (-3.5f, -8.0f), P (-3.5f, 1.0f));
+           #ifdef SK_GRIMOIRE_HAND
+            g.setColour (skc::text.withAlpha (isEnabled() ? 1.0f : skc::dimmedAlpha (0.35f)));
+           #else
             g.setColour (((grimoire::on() && ! skc::parch()) ? skc::brass : skc::text).withAlpha (isEnabled() ? 1.0f : skc::dimmedAlpha (0.3f)));
+           #endif
             g.strokePath (arc, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             g.fillPath (head);
         }
@@ -3642,6 +3784,10 @@ namespace sk::ui
 
         void paintSoftChrome (juce::Graphics& g)
         {
+           #ifdef SK_GRIMOIRE_HAND
+            paintHandChrome (g);
+            return;
+           #endif
             const auto r = getLocalBounds().toFloat();
             g.setColour (skc::bg); g.fillRect (r);
             if (skc::softBackTint)
@@ -3695,6 +3841,41 @@ namespace sk::ui
             if (skc::wideHand) bookCorners (g, sceneRect().toFloat().expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);
             }
         }
+
+       #ifdef SK_GRIMOIRE_HAND
+        // the grimoire look: the ground (dark keeps the Book's colours, light is parchment), the mark, the name and a fading rule
+        void paintHandChrome (juce::Graphics& g)
+        {
+            const auto r = getLocalBounds().toFloat();
+            const bool day = sk::lightmode::on();
+            if (day) sk::gm::paintGround (g, r.getWidth(), r.getHeight());
+            else
+            {
+                const auto tint = skc::softBackColour.getAlpha() > 0 ? skc::softBackColour : skc::grimoireAccent().accent.darker (0.65f);
+                juce::ColourGradient grad (skc::bg, 0.0f, 0.0f, skc::bg.interpolatedWith (tint, 0.5f), 0.0f, r.getHeight(), false);
+                grad.addColour (0.42, skc::bg);
+                g.setGradientFill (grad); g.fillRect (r);
+                g.setColour (tint.brighter (0.9f).withAlpha (0.025f));
+                for (float x = -r.getHeight(); x < r.getWidth(); x += 13.0f) { g.drawLine (x, 0.0f, x + r.getHeight(), r.getHeight(), 1.0f); g.drawLine (x + r.getHeight(), 0.0f, x, r.getHeight(), 1.0f); }
+            }
+            const auto gold = day ? juce::Colour (sk::gm::kLight.gold) : skc::brass;
+            const juce::Point<float> m (43.0f, 32.0f);
+            const float half = 21.0f;
+            g.setColour (day ? juce::Colour (sk::gm::kLight.panel) : juce::Colour (0xff1c2025)); g.fillPath (sk::gm::diamondPath (m, half));
+            g.setColour (gold.withAlpha (0.95f)); g.strokePath (sk::gm::diamondPath (m, half), juce::PathStrokeType (1.4f));
+            g.setColour (gold.withAlpha (0.35f)); g.strokePath (sk::gm::diamondPath (m, half - 3.2f), juce::PathStrokeType (0.8f));
+            for (float dy : { -half, half }) sk::gm::diamond (g, { m.x, m.y + dy }, 2.5f, gold);
+            g.setColour (skc::text.withAlpha (0.85f)); g.drawEllipse (m.x - 11.0f, m.y - 11.0f, 22.0f, 22.0f, 1.1f);
+            drawEmblem (g, spec.emblem, juce::Rectangle<float> (16.0f, 16.0f).withCentre (m), skc::brass);
+            const float room = licenseButton.isVisible() && licenseButton.getX() > 160 ? (float) licenseButton.getX() - 83.0f : 300.0f;
+            g.setColour (skc::text); g.setFont (skc::title (26.0f));
+            g.drawText (spec.grimoireTitleA + spec.grimoireTitleB, juce::Rectangle<float> (74.0f, 6.0f, room, 34.0f), juce::Justification::centredLeft, false);
+            g.setColour (skc::dim); g.setFont (grimoire::italic (11.5f));
+            g.drawText (spec.grimoireTagline, juce::Rectangle<float> (75.0f, 38.0f, room, 16.0f), juce::Justification::centredLeft, true);
+            sk::gm::hand::fadingRule (g, 16.0f, r.getWidth() - 16.0f, 57.0f, gold.withAlpha (0.45f));
+            sk::gm::hand::fadingRule (g, 16.0f, r.getWidth() - 16.0f, 592.0f, gold.withAlpha (0.4f));
+        }
+       #endif
 
         void paintCodexChrome (juce::Graphics& g)
         {
@@ -3888,6 +4069,9 @@ namespace sk::ui
             for (int i = 0; i < labels.size() && x < (skc::wideHand ? 290 : 410); ++i)
             {
                 g.setColour (skc::dim);
+               #ifdef SK_GRIMOIRE_HAND
+                labels.set (i, sk::gm::hand::titled (labels[i]));
+               #endif
                 g.drawText (labels[i], x, fy + fo, 200, 22, juce::Justification::centredLeft, false);
                 const int lw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), labels[i]);
                 g.setColour (skc::text);
@@ -3901,12 +4085,21 @@ namespace sk::ui
                 const juce::String fmtName = names[juce::jlimit (0, 3, proc.getOutputMode())];
                 const float badgeX = wide ? (float) (kW - 20 - 62) : 586.0f;   // (a wide page keeps the footer band for its strip)
                 const juce::Rectangle<float> badge (badgeX, (float) fy + fo + 2.0f, 62.0f, 18.0f);
+               #ifdef SK_GRIMOIRE_HAND
+                sk::gm::hand::key (g, badge, false, false, false);
+                g.setColour (skc::text);
+               #else
                 g.setColour (skc::brass.withAlpha (0.15f));
                 g.fillRoundedRectangle (badge, 3.0f);
                 g.setColour (skc::brass);
                 g.drawRoundedRectangle (badge.reduced (0.5f), 3.0f, 1.0f);
+               #endif
                 g.setFont (skc::sans (9.5f, true));
+               #ifdef SK_GRIMOIRE_HAND
+                g.drawText (sk::gm::hand::titled (fmtName), badge, juce::Justification::centred, false);
+               #else
                 g.drawText (fmtName, badge, juce::Justification::centred, false);
+               #endif
                 if (locked())
                 {
                     // a small padlock: renders repeat exactly
@@ -3921,6 +4114,9 @@ namespace sk::ui
             }
             if (rv.isNotEmpty())
             {
+               #ifdef SK_GRIMOIRE_HAND
+                rl = sk::gm::hand::titled (rl);
+               #endif
                 const int vw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), rv) + 1;
                 g.setColour (skc::brass);
                 g.drawText (rv, kW - 20 - vw, fy + fo, vw, 22, juce::Justification::centredRight, false);
@@ -3962,8 +4158,12 @@ namespace sk::ui
             void paintButton (juce::Graphics& g, bool over, bool down) override
             {
                 const auto b = getLocalBounds().toFloat().reduced (1.0f);
+               #ifdef SK_GRIMOIRE_HAND
+                sk::gm::hand::key (g, b.withTrimmedBottom (1.0f), false, over, down);
+               #else
                 g.setColour (skc::panel.withAlpha (down ? 1.0f : 0.85f)); g.fillEllipse (b);
                 g.setColour (over ? skc::brass : (skc::parch() ? skc::parchEdge() : skc::line)); g.drawEllipse (b.reduced (0.5f), 1.0f);
+               #endif
                 const auto d = b.reduced (7.0f);
                 g.setColour (skc::text); g.drawEllipse (d, 1.4f);
                 juce::Path half; half.addPieSegment (d, juce::MathConstants<float>::pi, juce::MathConstants<float>::twoPi, 0.0f);
