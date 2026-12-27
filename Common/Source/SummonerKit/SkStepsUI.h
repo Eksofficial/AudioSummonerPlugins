@@ -102,8 +102,13 @@ namespace sk { namespace steps
                 g.setColour (juce::Colour (sk::gm::screenTheme().card).withAlpha (over || lit ? 1.0f : 0.75f)); g.fillPath (sk::gm::cut (r, 4.0f));
                 g.setColour (lit ? S.accent : sk::gm::col (sk::gm::screenTheme().gold, over ? 0.9f : 0.34f)); g.strokePath (sk::gm::cut (r.reduced (0.5f), 4.0f), juce::PathStrokeType (1.0f));
                 if (value.isEmpty()) { g.setColour (lit ? S.ink : S.dim); g.setFont (sk::gm::book (11.5f)); g.drawFittedText (name, r.toNearestInt(), juce::Justification::centred, 1, 0.7f); return; }
-                g.setColour (sk::gm::col (sk::gm::screenTheme().gold)); g.setFont (sk::gm::book (9.0f).withExtraKerningFactor (0.06f)); g.drawText (name.toUpperCase(), r.reduced (6.0f, 0.0f), juce::Justification::centredLeft, false);
-                g.setColour (S.ink); g.setFont (sk::gm::book (12.0f)); g.drawText (value, r.reduced (6.0f, 0.0f), juce::Justification::centredRight, false);
+                // a long value ("Open", "F#1") shrinks the word beside it, so the two never run into each other
+                const auto inner = r.reduced (5.0f, 0.0f);
+                const auto valueFont = sk::gm::book (12.0f);
+                const float valueW = juce::GlyphArrangement::getStringWidth (valueFont, value) + 3.0f;
+                g.setColour (sk::gm::col (sk::gm::screenTheme().gold)); g.setFont (sk::gm::book (9.0f).withExtraKerningFactor (0.06f));
+                g.drawFittedText (name.toUpperCase(), inner.withTrimmedRight (valueW).toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
+                g.setColour (S.ink); g.setFont (valueFont); g.drawText (value, inner, juce::Justification::centredRight, false);
                 return;
                #endif
                 g.setColour (over ? P.accent.withAlpha (0.12f) : P.panel.withAlpha (0.45f)); g.fillRoundedRectangle (r, 3.0f);
