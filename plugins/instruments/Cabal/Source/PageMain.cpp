@@ -843,8 +843,8 @@ namespace cnc::ui
                 slider (R (534, 556 + e, 342, 19), layerP (l, lLevel), "Level", 90, T().value);
                 slider (R (534, 580 + e, 342, 19), layerP (l, lPan), "Pan", 90, T().value);
                 slider (R (534, 604 + e, 342, 19), layerS (l, sDelay), "Delay", 90, T().value);
-                slider (R (534, 640 + e, 342, 19), pSendA, "Send A, all", 90, T().value);
-                slider (R (534, 664 + e, 342, 19), pSendB, "Send B, all", 90, T().value);
+                slider (R (534, 640 + e, 342, 19), layerSend (l, 0), "Send A", 90, T().value);
+                slider (R (534, 664 + e, 342, 19), layerSend (l, 1), "Send B", 90, T().value);
             }
             void buildFocus()
             {
@@ -1038,8 +1038,10 @@ namespace cnc::ui
                 head (R (820, 516 + e, 200, 20), "Goes to");
                 toggle (R (820, 540 + e, 90, 22), "Effects", [H, l] { H->change (layerS (l, sToFx), H->on (layerS (l, sToFx)) ? 0.0f : 1.0f); H->remake(); }, [H, l] { return H->on (layerS (l, sToFx)); }, "Send this layer to the effects.");
                 toggle (R (914, 540 + e, 90, 22), "Direct", [H, l] { H->change (layerS (l, sToDir), H->on (layerS (l, sToDir)) ? 0.0f : 1.0f); H->remake(); }, [H, l] { return H->on (layerS (l, sToDir)); }, "Send this layer straight out, past the effects.");
-                slider (R (820, 580 + e, 340, 20), pSendA, "Send A, all", 90, T().value);
-                slider (R (820, 608 + e, 340, 20), pSendB, "Send B, all", 90, T().value);
+                slider (R (820, 580 + e, 340, 20), layerSend (l, 0), "Send A", 90, T().value);
+                slider (R (820, 608 + e, 340, 20), layerSend (l, 1), "Send B", 90, T().value);
+                slider (R (820, 644 + e, 340, 20), pSendA, "All to A", 90, T().value);
+                slider (R (820, 672 + e, 340, 20), pSendB, "All to B", 90, T().value);
                 button (R (1010, 726 + e, 150, 24), "Every setting >", [H] { H->p.desk.drawer = 0; H->goTo (0); }, "The deep settings of this layer: Spirits.");
             }
             void buildPop()      // what a key opens over the page

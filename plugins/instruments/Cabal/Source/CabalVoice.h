@@ -201,7 +201,7 @@ namespace cnc
         Bus input[2]; std::array<bool, kLayers> toInput {};         // the track's sound as it came in, and after its level and pan; the layers that a tie takes to it
         const Bus& inputAt (int pick) const { return input[pick > 0 ? 1 : 0]; }
 #endif
-        Bus sumFx, sumDir, fx[kLayers], dir[kLayers], key[kLayers], all[kLayers][3], newOne[kLayers][3];
+        Bus sumFx, sumDir, fx[kLayers], dir[kLayers], key[kLayers], all[kLayers][3], newOne[kLayers][3], send[2];      // send: what the layers' own Send A and B add
         TieIn in; std::array<int, kLayers> turn {};     // notes each layer has started since restart()
         std::uint32_t bad = 0;                          // blocks thrown away because they were not finite
         static void shift (Bus& b) { if (! b.any) return; bool some = false; for (int i = 0; i < 2 * kBlock; ++i) { b.l[i] = b.l[i + kBlock]; b.r[i] = b.r[i + kBlock]; some = some || b.l[i] != 0 || b.r[i] != 0; } for (int i = 2 * kBlock; i < kLen; ++i) b.l[i] = b.r[i] = 0; b.any = some; }
@@ -209,7 +209,7 @@ namespace cnc
 #if CABAL_FX
             f (input[0]); f (input[1]);
 #endif
-            f (sumFx); f (sumDir); for (int l = 0; l < kLayers; ++l) { f (fx[l]); f (dir[l]); f (key[l]); for (int p = 0; p < 3; ++p) { f (all[l][p]); f (newOne[l][p]); } } }
+            f (send[0]); f (send[1]); f (sumFx); f (sumDir); for (int l = 0; l < kLayers; ++l) { f (fx[l]); f (dir[l]); f (key[l]); for (int p = 0; p < 3; ++p) { f (all[l][p]); f (newOne[l][p]); } } }
         void nextBlock() { buses ([] (Bus& b) { shift (b); }); }
         void clear() { buses ([] (Bus& b) { b = Bus {}; }); }
         static void add (Bus& b, int at, const float* l, const float* r) { float* x = b.l + kBlock + at; float* y = b.r + kBlock + at; for (int i = 0; i < kBlock; ++i) { x[i] += l[i]; y[i] += r[i]; } b.any = true; }
@@ -247,7 +247,7 @@ namespace cnc
             float swap = 1; int swapStep = 0;           // engine change: down over 20 ms, then the new engine
             float dial[kDials] {}, unit[kDials] {}, seen[kDials] {}; int seenKind = 0; bool snap = true;
             float semis = 60, hz = 261.63f, hzOf = -1, ratio[8] {}, uL[8] {}, uR[8] {};
-            float gl = 0, gr = 0, muteG = 1, route[4] {}, pad = 1, padSm = 1; bool gainSnap = true;
+            float gl = 0, gr = 0, muteG = 1, route[4] {}, snd[2] {}, pad = 1, padSm = 1; bool gainSnap = true;
             float level = 0, wave[96] {}; int waveAt = 0; float subPh = 0, subG = 0; int quiet = 0; int wait = 0;                 // blocks until a layer that starts at its delay begins (0: it has begun)
             alignas (32) float pre[2][kBlock] {}, post[2][kBlock] {}, filt[2][kBlock] {};
             bool live = false;                          // the three buffers hold sound
@@ -613,6 +613,13 @@ namespace cnc
                     else for (int c = 0; c < 2; ++c) for (int i = 0; i < kBlock; ++i) y.filt[c][i] = a[c][i];
                 }
                 else if (toF) { any = true; for (int c = 0; c < 2; ++c) for (int q = 0; q < 2; ++q) if (r0[q] > 0 || y.route[q] > 0) { float* o = (c ? inR : inL)[q]; const float* f = to4[q][c]; for (int i = 0; i < kBlock; i += 4) (V4::at (o + i) + V4::at (f + i)).to (o + i); } }
+                for (int k = 0; k < 2; ++k)      // the layer's own sends: after its level and pan, before the filters
+                {
+                    const float db = s.st->get (layerSend (l, k)), want = db <= -59.95f ? 0.0f : dbGain (db), was = first ? want : y.snd[k]; y.snd[k] = was + (want - was) * 0.2f; if (std::fabs (y.snd[k] - want) < 1e-4f) y.snd[k] = want;
+                    if (was <= 0 && y.snd[k] <= 0) continue;
+                    alignas (32) float q[2][kBlock]; for (int c = 0; c < 2; ++c) { V4 t = t4; for (int i = 0; i < kBlock; i += 4, t = t + step4) (V4::at (a[c] + i) * line (was, y.snd[k], t) * line (nm, y.muteG, t) * line (fadeA, fadeB, t) * V4::at (gestG + i)).to (q[c] + i); }
+                    Shared::add (s.send[k], at, q[0], q[1]);
+                }
                 if (r0[2] > 0 || y.route[2] > 0) out (s, l, at, fx, false);
                 if (r0[3] > 0 || y.route[3] > 0) out (s, l, at, dr, true);
                 if (audible) { for (int c = 0; c < 2; ++c) { V4 t = t4; for (int i = 0; i < kBlock; i += 4, t = t + step4) (V4::at (a[c] + i) * line (nm, y.muteG, t) * line (fadeA, fadeB, t) * V4::at (gestG + i)).to (a[c] + i); } Shared::add (s.key[l], at, a[0], a[1]); }

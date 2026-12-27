@@ -586,6 +586,7 @@ namespace cnc
             hostMod = hostBlock;
             if (s.newest >= 0 && voices[(size_t) s.newest].active) { const auto& m = voices[(size_t) s.newest].mod; for (int c = pFx; c < pEnvs; ++c) if (m.moved (c)) hostMod[(size_t) c] = m.value (c); if (m.moved (pMain)) hostMod[(size_t) pMain] = m.value (pMain); }
             const float* kl[8]; const float* kr[8]; for (int l = 0; l < kLayers; ++l) { kl[l] = s.key[l].any ? s.key[l].l + kBlock : nullptr; kr[l] = s.key[l].any ? s.key[l].r + kBlock : nullptr; }
+            for (int k = 0; k < 2; ++k) { fx.extra[k][0] = s.send[k].any ? s.send[k].l + kBlock : nullptr; fx.extra[k][1] = s.send[k].any ? s.send[k].r + kBlock : nullptr; }
             fx.process (ch, nch, kl, kr, st, hostMod.data(), bpm, ppq, kBlock);
             swellPlay.process (ch, swellHeld != nullptr && swellHeld->data != nullptr ? swellHeld->data->sound.get() : nullptr, std::pow (10.0f, st.get (glob (uSwellLevel)) * 0.05f), sr, kBlock);
             { const float on = flying ? 0.0f : 0.01f; weight.process (ch, nch, st.get (glob (uRoom)) * on, st.get (glob (uWidth)) * on, kBlock); }      // the layers in one place (CabalWeight.h); a flight places the layers itself

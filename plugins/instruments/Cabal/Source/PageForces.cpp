@@ -7,7 +7,7 @@
 namespace cnc::ui
 {
     enum Group { gAll, gLayers, gFilters, gTies, gFx, gMods };
-    static int groupOf (int d) { if (d < pFilters || (d >= sLayers && d < sFilters)) return gLayers; if (d <= pFilterBalance || (d >= sFilters && d < sEnvs)) return gFilters; if ((d >= pTies && d < pRows) || (d >= sTies && d < sFx)) return gTies; if ((d >= pFx && d < pEnvs) || (d >= pFxMore && d < kNumParams) || (d >= sFx && d < sGlobal)) return gFx; return gMods; }
+    static int groupOf (int d) { if (d >= sSends || d < pFilters || (d >= sLayers && d < sFilters)) return gLayers; if (d <= pFilterBalance || (d >= sFilters && d < sEnvs)) return gFilters; if ((d >= pTies && d < pRows) || (d >= sTies && d < sFx)) return gTies; if ((d >= pFx && d < pEnvs) || (d >= pFxMore && d < kNumParams) || (d >= sFx && d < sGlobal)) return gFx; return gMods; }
     static std::vector<int> rowsIn (Host& h, int g) { std::vector<int> r; for (int i = 0; i < kRows; ++i) if (h.st().row[(size_t) i].used() && (g == gAll || groupOf (h.st().row[(size_t) i].dest) == g)) r.push_back (i); return r; }
     static juce::StringArray sources (const char* none) { juce::StringArray s { none }; for (int i = 1; i < kSources; ++i) s.add (srcName (i)); return s; }
 

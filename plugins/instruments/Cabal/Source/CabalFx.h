@@ -54,6 +54,8 @@ namespace cnc
         void note (int n, bool down) { if (n >= 0 && n < 128) { keys[(size_t) n] = down; if (down) hit[(size_t) n] = true; } }    // every note on and off, for Tape stop's key
         void allNotesOff() { keys = {}; }
 
+        // what the layers' own sends add to the two send buses, for the next process(): [send][left, right]
+        const float* extra[2][2] = {};
         void process (float* const ch[8], int numCh, const float* const keyL[8], const float* const keyR[8], const State& st, const float* host, double bpm, double ppq, int n)
         {
             const int nc = numCh >= 8 ? 8 : numCh >= 6 ? 6 : 2; if (nc != chans) { const bool was = chans != 0; chans = nc; if (was) for (int f = 0; f < kFx; ++f) { mod[f]->reset(); slot[f].asleep = true; slot[f].wake = true; } }
@@ -202,7 +204,7 @@ namespace cnc
             {
                 for (int k = 0; k < 2; ++k) if (send[k].at == p && send[k].any)
                 {
-                    Send& d = send[k]; float g = d.g; for (int i = 0; i < n; ++i) { g = std::clamp (g + d.dir, 0.0f, 1.0f); float l = x[0][i], r = x[1][i]; if (nc >= 6) { const float m = 0.70710678f * x[2][i]; l += m + 0.70710678f * x[4][i]; r += m + 0.70710678f * x[5][i]; } if (nc >= 8) { l += 0.70710678f * x[6][i]; r += 0.70710678f * x[7][i]; } const float v = d.in.next() * g; bus[k][0][i] = l * v; bus[k][1][i] = r * v; }
+                    Send& d = send[k]; float g = d.g; for (int i = 0; i < n; ++i) { g = std::clamp (g + d.dir, 0.0f, 1.0f); float l = x[0][i], r = x[1][i]; if (nc >= 6) { const float m = 0.70710678f * x[2][i]; l += m + 0.70710678f * x[4][i]; r += m + 0.70710678f * x[5][i]; } if (nc >= 8) { l += 0.70710678f * x[6][i]; r += 0.70710678f * x[7][i]; } const float v = d.in.next() * g; bus[k][0][i] = l * v; bus[k][1][i] = r * v; if (extra[k][0] != nullptr) { bus[k][0][i] += extra[k][0][c.off + i] * g; bus[k][1][i] += extra[k][1][c.off + i] * g; } }
                     if (! d.fed) { std::fill (bus[k][0], bus[k][0] + n, 0.0f); std::fill (bus[k][1], bus[k][1] + n, 0.0f); }      // empty: only the bed rings out
                     float* y[8] = { bus[k][0], bus[k][1] }; for (int j = 0; j < kFx; ++j) if (lane[order[j]] == k + 1) one (order[j], c, y, 2, n);
                 }

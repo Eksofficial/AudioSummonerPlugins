@@ -170,11 +170,13 @@ namespace cnc
     constexpr int sGlobal = sEqType + 16;
 #if CABAL_FX
     enum InputS { iNote, iPitch, iVel, iAzimuth, iDistance, iWidth, iLfe, kInputS };
-    constexpr int sInput = sGlobal + kGlobal, kNumControls = sInput + kInputS;
+    constexpr int sInput = sGlobal + kGlobal, sSends = sInput + kInputS;
     constexpr int inputS (int s) { return sInput + s; }
 #else
-    constexpr int kNumControls = sGlobal + kGlobal;
+    constexpr int sSends = sGlobal + kGlobal;
 #endif
+    // each layer's own Send A and Send B: last in the list, so that nothing before them moved
+    constexpr int kNumControls = sSends + 2 * kLayers;
     constexpr int kNumSoft = kNumControls - kNumParams;
 
     constexpr int layerS (int l, int s) { return sLayers + l * kLayerS + s; }
@@ -186,6 +188,7 @@ namespace cnc
     constexpr int tieS (int t, int s) { return sTies + t * kTieS + s; }
     constexpr int fxS (int f, int s) { return sFx + f * kFxS + s; }
     constexpr int glob (int g) { return sGlobal + g; }
+    constexpr int layerSend (int l, int k) { return sSends + l * 2 + k; }
 
     // ---- modulation sources (matrix source and via)
     enum Source { mNone, mVel, mKey, mPress, mSlide, mWheel, mEnv1, mLfo1 = mEnv1 + 4, mRnd1 = mLfo1 + 6, mSeq1 = mRnd1 + 2, mLayer1 = mSeq1 + 2, mMacro1 = mLayer1 + 8, mGest1 = mMacro1 + 8, mFlyAngle = mGest1 + 4, mFlyDistance, mFlySpeed, mFlyCloseness, mPlant1, mPlant4 = mPlant1 + 3, kSources };
@@ -199,6 +202,7 @@ namespace cnc
         if (c >= sRnds && c < sSeqs) { const int k = (c - sRnds) % kRndS; return k == rRate || k == rSpread || k == rSmooth; }
         if (c >= sSeqs && c < sTies) { const int k = (c - sSeqs) % kSeqS; return k == qRate || k == qSwing || k == qSmooth || k == qDepth; }
         if (c >= sGlobal + uPlantRate && c <= sGlobal + uPlantSeed) return false;      // the Plant's own settings
+        if (c >= sSends) return false;                                                  // read as they stand: nothing moves them
         if (c == pModAmount) return false;                                              // it scales the rows themselves
         return true;
     }
