@@ -75,6 +75,16 @@ namespace trm
             pkFall = std::pow (10.0, -1.0 / sr);                   // 20 dB a second
             gonioStep = std::max (1, (int) std::lround (sr / 12000.0));
             cached = false; monoBelow = surrMono = -1.0;
+            for (int p = 0; p < kTpPhases; ++p)   // the true-peak reader: a windowed sinc at each eighth of a sample
+            {
+                double sum = 0.0; const double frac = (double) (p + 1) / (double) (kTpPhases + 1);
+                for (int k = 0; k < kTpTaps; ++k)
+                {
+                    const double x = (double) (k - kTpTaps / 2 + 1) - frac, a = 0.5 * twoPi * x, w = 2.0 * x / kTpTaps;
+                    tpFir[p][k] = std::sin (a) / a * (0.42 + 0.5 * std::cos (0.5 * twoPi * w) + 0.08 * std::cos (twoPi * w)); sum += tpFir[p][k];
+                }
+                for (int k = 0; k < kTpTaps; ++k) tpFir[p][k] /= sum;
+            }
             reset();
         }
 
@@ -89,8 +99,8 @@ namespace trm
             for (auto& m : meterLd) m.reset();
             balEst = 0.0; balSeen = false; balCnt = 0; balG[0] = balG[1] = 1.0; balN = 0; balP[0] = balP[1] = 0.0; balX[0] = balX[1] = balY[0] = balY[1] = 0.0;
             for (auto& r : dring) std::fill (r.begin(), r.end(), 0.0);
-            dwpos = 0; limG = 1.0; limRed = 0.0; tpHold = 0.0;
-            for (int c = 0; c < 8; ++c) { gl[c] = glT[c]; dc[c] = dcT[c]; for (int k = 0; k < 4; ++k) hist[c][k] = 0.0; }
+            dwpos = 0; limG = 1.0; limRed = 0.0; tpHold = 0.0; tpAt = 0;
+            for (int c = 0; c < 8; ++c) { gl[c] = glT[c]; dc[c] = dcT[c]; for (auto& h : tpRing[c]) h = 0.0; }
             for (auto& p : hpSurr) for (auto& b : p) b.reset();
             monitor.reset();
             gIn = gInT; gFad = gFadT; gMid = gMidT; gSide = gSideT; swLR = swLRT; swMS = swMST; dcMix = dcMixT; monoMix = monoMixT; surrMix = surrOn ? 1.0 : 0.0;
@@ -106,6 +116,7 @@ namespace trm
         void command (int) {}
         int getLatencySamples() const { return 0; }
         void setLayoutMask (int m) { mask = m == 0 ? 3 : m; }
+        void setOffline (bool b) { offline = b; }   // the host is bouncing faster than real time: Check is for listening and stays out of it
 
         void setParams (const float* v)
         {
@@ -155,7 +166,7 @@ namespace trm
                 gIn = gInT; gFad = gFadT; gMid = gMidT; gSide = gSideT; swLR = swLRT; swMS = swMST; dcMix = dcMixT; dL = dLT; dR = dRT;
                 monoMix = monoMixT; surrMix = surrOn ? 1.0 : 0.0;
                 for (int c = 0; c < 8; ++c) { sg[c] = sgT[c]; gl[c] = glT[c]; dc[c] = dcT[c]; }
-                mode = modeT; checkMode = checkT;
+                mode = modeT; checkMode = offline ? 0 : checkT;
             }
         }
 
@@ -285,20 +296,25 @@ namespace trm
                 double s = (mask >> c) & 1 ? x[c] * g * limG : 0.0;
                 if (limOn) s = std::clamp (s, -ceilLin, ceilLin);
                 o[c] = s;
-                {   // true peak: three Hermite points between the last two samples
-                    double* h = hist[c]; h[0] = h[1]; h[1] = h[2]; h[2] = h[3]; h[3] = s;
-                    double t = std::abs (h[2]);
-                    for (int k = 1; k < 4; ++k)
-                    {
-                        const double f = 0.25 * k, c1 = 0.5 * (h[2] - h[0]), c2 = h[0] - 2.5 * h[1] + 2.0 * h[2] - 0.5 * h[3], c3 = 0.5 * (h[3] - h[0]) + 1.5 * (h[1] - h[2]);
-                        t = std::max (t, std::abs (((c3 * f + c2) * f + c1) * f + h[1]));
-                    }
-                    tpNow = std::max (tpNow, t);
+                {   // true peak: the newest 32 samples (written twice, so they always lie in a row), read at seven places between the middle two
+                    double* h = tpRing[c];
+                    h[tpAt] = h[tpAt + kTpTaps] = s;
+                    const double* x = h + tpAt + 1;
+                    const double near = std::max (std::max (std::abs (x[kTpTaps / 2 - 2]), std::abs (x[kTpTaps / 2 - 1])), std::max (std::abs (x[kTpTaps / 2]), std::abs (x[kTpTaps / 2 + 1])));
+                    tpNow = std::max (tpNow, std::abs (x[kTpTaps / 2 - 1]));
+                    if (near * 3.0 > std::max (tpNow, tpHold * pkFall))   // (anything quieter cannot reach the held peak between samples)
+                        for (int p = 0; p < kTpPhases; ++p)
+                        {
+                            double y = 0.0;
+                            for (int k = 0; k < kTpTaps; ++k) y += tpFir[p][k] * x[k];
+                            tpNow = std::max (tpNow, std::abs (y));
+                        }
                 }
                 const double a = std::abs (s);
                 pk[c] = std::max (a, pk[c] * pkFall); rms[c] += (s * s - rms[c]) * c300ms; op = std::max (op, a);
             }
             tpHold = std::max (tpNow, tpHold * pkFall); tpNow = 0.0;
+            tpAt = (tpAt + 1) % kTpTaps;
             feedMeters (meterLd, o);
             if (pair)
             {
@@ -312,7 +328,8 @@ namespace trm
             }
             inPkAll = std::max (ip, inPkAll * 0.9997); outPkAll = std::max (op, outPkAll * 0.9997);
             // Check: monitoring only, after the meters
-            if (checkT != checkMode) { checkFade -= 1.0 / (0.01 * sr); if (checkFade <= 0.0) { checkFade = 0.0; checkMode = checkT; monitor.reset(); } }
+            const int wantCheck = offline ? 0 : checkT;
+            if (wantCheck != checkMode) { checkFade -= 1.0 / (0.01 * sr); if (checkFade <= 0.0) { checkFade = 0.0; checkMode = wantCheck; monitor.reset(); } }
             else if (checkFade < 1.0) checkFade = std::min (1.0, checkFade + 1.0 / (0.01 * sr));
             if (pair && checkMode != 0)
             {
@@ -431,7 +448,10 @@ namespace trm
         std::array<std::vector<double>, 8> dring; int dwpos = 0;
         bool surrOn = false; double surrMono = -1.0; sk::Biquad hpSurr[2][2];
         bool limOn = false; double ceilLin = 0.89, limG = 1.0, limRed = 0.0, cLimRel = 0.001;
-        double hist[8][4] = {}, tpHold = 0.0, tpNow = 0.0;
+        static constexpr int kTpTaps = 32, kTpPhases = 7;
+        double tpFir[kTpPhases][kTpTaps] = {}, tpRing[8][2 * kTpTaps] = {}; int tpAt = 0;
+        double tpHold = 0.0, tpNow = 0.0;
+        bool offline = false;
         std::array<sk::LoudMeter, 4> meterLd;
         // meters
         double pk[8] = {}, rms[8] = {}, inPkS[8] = {}, pkFall = 0.9999, inPkAll = 0.0, outPkAll = 0.0;

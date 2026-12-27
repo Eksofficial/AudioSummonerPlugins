@@ -15,6 +15,8 @@ struct TrimTraits
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;
     static constexpr int kKeepParam = trm::pCheck;  // presets leave the monitoring Check alone
+    // factory presets other than the first ("Trim", the clean start) leave each channel's level and delay and the surround flips as set
+    static constexpr bool factoryKeeps (int preset, int i) { return preset > 0 && ((i >= trm::pFlip2 && i <= trm::pFlip7) || (i >= trm::pLvl0 && i <= trm::pDly7)); }
     static const sk::ParamInfo* params() { return trm::kParams; }
     static const std::vector<sk::Preset>& presets() { return trm::presets(); }
     static const char* name() { return "Trim"; }

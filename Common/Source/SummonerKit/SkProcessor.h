@@ -11,6 +11,7 @@
 //       static constexpr int kCeilingParam = ...;  // left alone by presets (-1 = none)
 //       static constexpr int kKeepParam = ...;     // optional: a second parameter presets leave alone
 //       static constexpr int kKeepFirst = ..., kKeepLast = ...;  // optional: a range of parameters presets leave alone (Harbinger's Mute / Solo)
+//       static constexpr bool factoryKeeps (int preset, int i);  // optional: what a factory preset leaves alone and a user preset still sets (Trim)
 //       static const sk::ParamInfo* params();
 //       static const std::vector<sk::Preset>& presets();
 //       static const char* name();
@@ -32,6 +33,7 @@
 // Optional: setPlayhead (long long samplePos, bool valid), called once per block with the
 // host's timeline position (in samples) of the block's first sample; valid = playing or
 // recording and the host gave a position (Herald's scanned map).
+// Optional: setOffline (bool), before every setParams: the host is bouncing faster than real time (Trim's Check stays out of it).
 // Optional: maxLatencySamples(): the engine's latency may change at run time
 // (getLatencySamples() is checked every block, never above this); the host
 // is told on the message thread.
@@ -89,6 +91,11 @@ namespace sk
     template <class X, class = void> struct KeepRange { static constexpr int first = 0, last = -1; };
     template <class X> struct KeepRange<X, std::void_t<decltype (X::kKeepFirst), decltype (X::kKeepLast)>> { static constexpr int first = X::kKeepFirst, last = X::kKeepLast; };
     template <class X> constexpr bool presetKeeps (int i) { return i == X::kCeilingParam || i == KeepParam<X>::value || (i >= KeepRange<X>::first && i <= KeepRange<X>::last); }
+
+    // Optional Traits static bool factoryKeeps (int preset, int i): parameters a factory preset leaves alone, while the user's own presets
+    // still set them (Trim's level and delay for every channel).
+    template <class X, class = void> struct FactoryKeeps { static constexpr bool get (int, int) { return false; } };
+    template <class X> struct FactoryKeeps<X, std::void_t<decltype (X::factoryKeeps (0, 0))>> { static constexpr bool get (int p, int i) { return X::factoryKeeps (p, i); } };
 
     //==========================================================================
     // What the shared editor needs from any Summoner Kit processor.
@@ -336,6 +343,10 @@ namespace sk
     template <class D, class = void> struct KeptOf { struct type {}; static constexpr bool has = false; };
     template <class D>
     struct KeptOf<D, std::void_t<typename D::Kept>> { using type = typename D::Kept; static constexpr bool has = true; };
+
+    // Does the engine want to know about an offline bounce? (optional Dsp::setOffline (bool), before every setParams)
+    template <class D, class = void> struct HasOffline : std::false_type {};
+    template <class D> struct HasOffline<D, std::void_t<decltype (std::declval<D&>().setOffline (true))>> : std::true_type {};
 
     // Does the engine want a call at the end of prepareToPlay, once its saved sounds are back in memory? (optional Dsp::memoryReady(),
     // not on the audio thread: slow work on the sounds, so that a render starts with it done)
@@ -730,6 +741,8 @@ namespace sk
                     linked = linkSide->target.beginBlock (currentSr, playing, bpm, ppq);
                     if (linked) linkSide->target.modulate (v, vMod, 0);
                 }
+            if constexpr (HasOffline<Dsp>::value)
+                dsp.setOffline (isNonRealtime());
             dsp.setParams (linked ? vMod : v);
             if constexpr (HasExtra<Dsp>::value)
             {
@@ -1016,6 +1029,32 @@ namespace sk
             return true;
         }
 
+        // The engine's extra state (Dsp::saveExtra) as it would be saved now, and a new one put in from the window
+        // (message thread): what the window worked out is kept even when the host is not running audio.
+        std::string extraNow()
+        {
+            if constexpr (HasExtra<Dsp>::value)
+            {
+                const juce::SpinLock::ScopedLockType lock (memoryLock);
+                // a restore the engine has not taken in yet is saved as it came
+                return extraState.load() == 0 ? dsp.saveExtra() : extraText;
+            }
+            else return {};
+        }
+        void putExtra (const std::string& s)
+        {
+            if constexpr (HasExtra<Dsp>::value)
+            {
+                // the engine stages it; it lands at the next block (or, if an earlier one
+                // is still waiting, a moment later: see ExtraRetry)
+                const juce::SpinLock::ScopedLockType lock (memoryLock);
+                extraText = s;
+                if (dsp.loadExtra (s)) extraState.store (1);
+                else { extraState.store (2); extraRetry.startTimer (50); }
+            }
+            else juce::ignoreUnused (s);
+        }
+
         // Opt-in, read only: the engine itself, for an editor that reads something the engine hands over on
         // the message thread (Coven's captured bounce). Only call members that are safe against the audio thread.
         const Dsp& engineForUi() const { return dsp; }
@@ -1159,7 +1198,7 @@ namespace sk
             const auto v = user ? userValues[(size_t) (index - numFactoryPresets())] : presetValues (T::presets()[(size_t) index], T::params(), N);
             for (int i = 0; i < N; ++i)
             {
-                if (presetKeeps<T> (i)) continue;
+                if (presetKeeps<T> (i) || (! user && FactoryKeeps<T>::get (index, i))) continue;
                 if (auto* p = apvts.getParameter (T::params()[i].id))
                 {
                     const float nv = p->convertTo0to1 (v[(size_t) i]);
@@ -1209,7 +1248,7 @@ namespace sk
             const auto& v = editedCache;
             for (int i = 0; i < N; ++i)
             {
-                if (presetKeeps<T> (i)) continue;
+                if (presetKeeps<T> (i) || (! isUserPreset (idx) && FactoryKeeps<T>::get (idx, i))) continue;
                 const float span = T::params()[i].hi - T::params()[i].lo;
                 if (std::abs (raw[(size_t) i]->load() - v[(size_t) i]) > span * 0.002f) return true;
             }
@@ -1386,12 +1425,7 @@ namespace sk
 
             if constexpr (HasExtra<Dsp>::value)
             {
-                std::string extra;
-                {
-                    const juce::SpinLock::ScopedLockType lock (memoryLock);
-                    // a restore the engine has not taken in yet is saved as it came
-                    extra = extraState.load() == 0 ? dsp.saveExtra() : extraText;
-                }
+                const std::string extra = extraNow();
                 if (! extra.empty())
                     st.setProperty ("extra", juce::String::fromUTF8 (extra.c_str(), (int) extra.size()), nullptr);
             }
@@ -1447,13 +1481,7 @@ namespace sk
 
             if constexpr (HasExtra<Dsp>::value)
             {
-                // the engine stages it; it lands at the next block (or, if an earlier restore
-                // is still waiting, a moment later: see ExtraRetry)
-                const std::string s = extra.toStdString();
-                const juce::SpinLock::ScopedLockType lock (memoryLock);
-                extraText = s;
-                if (dsp.loadExtra (s)) extraState.store (1);
-                else { extraState.store (2); extraRetry.startTimer (50); }
+                putExtra (extra.toStdString());
             }
             else
             {

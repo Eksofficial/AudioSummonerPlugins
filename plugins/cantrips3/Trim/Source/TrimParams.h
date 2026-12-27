@@ -131,7 +131,7 @@ namespace trm
             case pMidSolo:   return "Listen to the Mid alone.";
             case pSideSolo:  return "Listen to the Side alone.";
             case pMonoBelow: return "A low cut on the Side only (24 dB an octave): everything below this frequency becomes mono. 0 is off.";
-            case pCheck:     return "Monitoring only (presets leave it alone): hear the output as Mono (a phone or a TV), Lt/Rt (the Dolby Surround matrix fold, surrounds shifted 90 degrees) or Lo/Ro (the standard stereo fold-down), the same folds as Downmix Check. The meters keep showing the real output. Set it to Off before you bounce.";
+            case pCheck:     return "Monitoring only (presets leave it alone): hear the output as Mono (a phone or a TV), Lt/Rt (the Dolby Surround matrix fold, surrounds shifted 90 degrees) or Lo/Ro (the standard stereo fold-down), the same folds as Downmix Check. The meters keep showing the real output. An offline bounce leaves it out; set it to Off before a real-time one.";
             case pDc:        return "Removes DC offset (a 5 Hz high-pass on every channel).";
             case pSwapLR:    return "Swaps left and right (on a surround track every left and right pair: the fronts, the surrounds and the rears).";
             case pSwapMS:    return "Swaps the Mid and the Side: what was in the middle goes to the sides, what was wide goes to the middle. A cheap way to make weird stereo; mono sounds come out on the sides only.";
@@ -141,9 +141,9 @@ namespace trm
             case pCeil:      return "The most the limiter lets through, in dB below full scale.";
             case pSurrMs:    return "Also run the mid/side tools (Mid Gain, Side Gain, Width, Mono Below, mutes, solos, Swap M/S) on the surround pair and the rear pair of a 5.1 or 7.1 track. Off: only the front pair.";
             case pLvl0: case pLvl1: case pLvl2: case pLvl3: case pLvl4: case pLvl5: case pLvl6: case pLvl7:
-                             return "A level for this channel alone, after the polarity flip (a quiet centre, a LFE trim, a rear pair brought down).";
+                             return "A level for this channel alone, after the polarity flip (a quiet centre, a LFE trim, a rear pair brought down). Factory presets other than Trim leave it as set.";
             case pDly2: case pDly3: case pDly4: case pDly5: case pDly6: case pDly7:
-                             return "Delays this channel, in ms, up to 10: line the surrounds up with the front. The front pair has Nudge.";
+                             return "Delays this channel, in ms, up to 10: line the surrounds up with the front. The front pair has Nudge. Factory presets other than Trim leave it as set.";
             case pBalRange:  return "The most Auto Balance may move left against right, in dB (half of it on each side). A side that is further off than this is brought this much closer.";
             default:         return "";
         }

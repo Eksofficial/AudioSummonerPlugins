@@ -96,7 +96,7 @@ namespace bks
             envFast.v = envSlow.v = levEnv.v = 0.0;
             ppq = 0.0; stepPos = 0.0; stepNo = 0; lastStep = INT64_MIN; openSteps = 0; hits = 0; holdoff = 0; presses = 0;
             midiHeld = 0; midiFam = -1; glitchWas = false; forcing = false;
-            frozen = false; fzStart = 0; fzLen = 1; fzT = 0; fzMore = 0;
+            frozen = false; fzStart = 0; fzLen = 1; fzT = 0; fzMore = 0; heard = -1;
             lastPos = 0.0; lastRate = 1.0; prevPos = 0.0; prevRate = 1.0; fadeLeft = 0; prevGain = headGain = wasGain = 1.0; headRes.clear(); holdRes.clear(); headL = headR = heldL = heldR = 0.0; holdFade = 0; sinceJump = 1 << 20; primed = false;
             tk1 = tk2 = tkGain = 0.0;
             gate = 1.0; hx = 0.0; qx = 0.0; dSeen = -1; holdT = 0; corClear();
@@ -165,7 +165,9 @@ namespace bks
             if (capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
 
             // ---- the buffer: recording, or (Freeze) the last few sectors going round
-            if (freezeT != frozen) setFrozen (freezeT);
+            // (a Freeze that is on already, in a session opened again or a bounce, waits until it has a full length of sound to catch)
+            if (heard < 0 && std::max (std::abs (inL), std::abs (inR)) > 1.0e-3) heard = widx;
+            if (freezeT != frozen && (! freezeT || (heard >= 0 && widx - heard >= freezeLength()))) setFrozen (freezeT);
             if (! frozen || fzMore > 0)   // (a moment more after the freeze, so the seam of the loop has sound to fade into)
             {
                 if (frozen) --fzMore;
@@ -668,15 +670,19 @@ namespace bks
 
         double wrapFrozen (double p) const { const double d = p - (double) fzStart; return (double) fzStart + d - (double) fzLen * std::floor (d / (double) fzLen); }
 
+        int64_t freezeLength() const
+        {
+            int64_t n = (int64_t) std::llround (secLen * (1 << freezeIx));
+            while (n > (int64_t) (0.8 * ringN)) n /= 2;
+            return std::max<int64_t> (64, n);
+        }
         void setFrozen (bool on)
         {
             frozen = on; head.on = false; headGain = 1.0;
             if (on)
             {
                 const int64_t room = std::min<int64_t> (widx, (int64_t) ringN - 64);
-                fzLen = (int64_t) std::llround (secLen * (1 << freezeIx));
-                while (fzLen > (int64_t) (0.8 * ringN)) fzLen /= 2;
-                fzLen = std::max<int64_t> (64, std::min (fzLen, std::max<int64_t> (64, room)));
+                fzLen = std::max<int64_t> (64, std::min (freezeLength(), std::max<int64_t> (64, room)));
                 fzStart = widx - fzLen; fzT = 0; fzMore = (int) (0.006 * sr);
             }
         }
@@ -972,7 +978,7 @@ namespace bks
         Ev head, drop, cor;
         double lastPos = 0.0, lastRate = 1.0, prevPos = 0.0, prevRate = 1.0, prevGain = 1.0, headGain = 1.0, wasGain = 1.0, headL = 0.0, headR = 0.0, heldL = 0.0, heldR = 0.0; Residue headRes, holdRes; int holdFade = 0, holdFadeN = 1; int fadeLeft = 0, fadeLen = 64, sinceJump = 0, jumps = 0; bool primed = false;
         double tk1 = 0.0, tk2 = 0.0, tkA = 0.0, tkB = 0.0, tkQ = 0.0, tkGain = 0.0;
-        bool frozen = false; int64_t fzStart = 0, fzLen = 1, fzT = 0; int fzMore = 0;
+        bool frozen = false; int64_t fzStart = 0, fzLen = 1, fzT = 0, heard = -1; int fzMore = 0;
         double gate = 1.0, hx = 0.0, holdGain = 1.0; int frameLen = 480, framePre = 1, holdT = 0, dSeen = -1; std::vector<float> frL, frR;
         double qx = 0.0, shAcc = 1.0, shL = 0.0, shR = 0.0, flip = 1.0, lpL = 0.0, lpR = 0.0, lpC = 0.5, ePre = 0.0, ePost = 0.0, corHold = 1.0, corBits = 8.0; int corStep = -1, frDelay = 0; bool frRev = false;
         // the place

@@ -536,6 +536,42 @@ int main()
         double e = 0.0; for (int i = 2 * 48000; i < 3 * 48000; ++i) e += (ol[(size_t) i] - x[(size_t) i]) * (ol[(size_t) i] - x[(size_t) i]);
         check (db (e / energy (x, 2 * 48000, 3 * 48000)) < -60.0, "stereo track, Ghost Out 3-4: the Ghost is in the mix", db (e / energy (x, 2 * 48000, 3 * 48000)));
     }
+    // 0.6.3: the prints stay through a second prepare() and a Lock Randomness restart, move with the sample rate, and a state without them clears them
+    {
+        const auto nz = noise (3 * 48000, 0.05);
+        auto left = [&] (Rig& r, const std::vector<double>& x) { std::vector<double> a, b; r.render (x, x, a, b); const int n = (int) x.size(); return db (energy (a, n / 2, n) / energy (x, n / 2, n)); };
+        auto learn = [&] (Rig& r, const std::vector<double>& x) { r.set (pNzSource, 1.0f); r.set (pNzRemove, 200.0f); r.set (pNzFloor, -60.0f); r.set (pNzLearn, 1.0f); left (r, x); r.set (pNzLearn, 0.0f); left (r, x); };
+        Rig r; learn (r, nz);
+        const double was = left (r, nz); const std::string saved = r.d.saveExtra();
+        r.d.prepare (48000.0); r.d.setParams (r.v);
+        check (std::abs (left (r, nz) - was) < 1.0, "a second prepare keeps the learned print", left (r, nz), was);
+        check (r.d.saveExtra() == saved, "a second prepare saves the same print");
+        r.d.restart(); r.d.setParams (r.v);
+        std::vector<double> a1, b1; r.render (nz, nz, a1, b1);
+        r.d.restart(); r.d.setParams (r.v);
+        std::vector<double> a2, b2; r.render (nz, nz, a2, b2);
+        check (a1 == a2 && b1 == b2, "two restarts give the same samples");
+        check (r.d.saveExtra() == saved, "a restart keeps the print");
+        // the same noise at 96 kHz (band-limited to what 48 kHz held): the 48 kHz print takes out as much as at home
+        std::vector<float> f48 (nz.begin(), nz.end()), f96 (2 * nz.size()); sk::resampleSinc (f48.data(), (int) f48.size(), 0.5, f96.data(), (int) f96.size());
+        const std::vector<double> x96 (f96.begin(), f96.end());
+        r.d.prepare (96000.0); r.d.setParams (r.v); const double moved = left (r, x96);
+        Rig h (96000.0); learn (h, x96); const double home = left (h, x96);
+        check (std::abs (moved - home) < 3.0, "a 48 kHz print works at 96 kHz", moved, home);
+        check (r.d.saveExtra() == saved, "and is saved as it was captured");
+        // a state without prints clears them
+        r.d.prepare (48000.0); r.d.setParams (r.v);
+        r.d.loadExtra ("scour1\n"); r.d.setParams (r.v);
+        Dsp::View vw; r.d.fillView (vw); check (! vw.learnedValid && ! vw.droppedValid, "a state without prints clears them");
+        r.d.loadExtra (saved); r.d.setParams (r.v); r.d.fillView (vw); check (vw.learnedValid, "and one with a print brings it back");
+        r.d.loadExtra (""); r.d.setParams (r.v); r.d.fillView (vw); check (! vw.learnedValid, "no saved text at all clears them too");
+        // the window's way of handing over a dropped print, and of clearing
+        std::vector<float> nf (nz.begin(), nz.end()); const auto prn = printFromSound (nf.data(), (int) nf.size(), 48000.0);
+        Rig d; d.set (pNzSource, 2.0f); d.d.loadExtra (withDropPrint (saved, prn, 48000.0)); d.d.setParams (d.v); left (d, nz); d.d.fillView (vw);
+        check (vw.learnedValid && vw.droppedValid && vw.source == 2, "a dropped print joins the learned one", vw.source);
+        d.d.loadExtra (withoutPrints (d.d.saveExtra(), true)); d.d.setParams (d.v); d.d.fillView (vw);
+        check (! vw.learnedValid && ! vw.droppedValid, "Clear prints clears both");
+    }
     std::printf ("%d checks, %d failed\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }

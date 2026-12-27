@@ -279,7 +279,7 @@ ScourEditor::ScourEditor (ScourProcessor& p)
     setting (pHmWidth, "Hum notch width");
     settingButton ("Clear prints", [this]
     {
-        typed.postEvent (evClearPrint, 3.0f);
+        typed.putExtra (withoutPrints (typed.extraNow(), true));
         typed.setParamFromUi (pNzSource, 0.0f);
         flash ("PRINTS CLEARED", 90);
     })->setTooltip ("Forget the learned and the dropped prints (Denoise goes back to Adaptive).");
@@ -433,7 +433,7 @@ void ScourEditor::filesDropped (const juce::StringArray& files, int, int)
             juce::MessageManager::callAsync ([safe, print = std::move (print), sr, name]() mutable
             {
                 if (safe == nullptr) return;
-                safe->pendingPrint = std::move (print); safe->pendingSr = sr; safe->sendPos = -1;
+                safe->typed.putExtra (withDropPrint (safe->typed.extraNow(), print, sr));   // (kept even while the host runs no audio)
                 safe->flash ("PRINT: " + name, 120);
                 safe->typed.setParamFromUi (pNzSource, 2.0f);
                 safe->typed.setParamFromUi (pNzOn, 1.0f);
@@ -467,18 +467,6 @@ void ScourEditor::tick()
         }
     }
     stage.repaint();
-    // the dropped print goes over a piece at a time (the event queue holds 512)
-    if (! pendingPrint.empty())
-    {
-        const int K = (int) pendingPrint.size();
-        if (sendPos < 0) { if (typed.postEvent (evPrintBegin, (float) pendingSr, (float) K, 0.0f)) sendPos = 0; }
-        for (int sent = 0; sendPos >= 0 && sendPos < K && sent < 120; ++sent)
-        {
-            if (! typed.postEvent (evPrintData, (float) sendPos, pendingPrint[(size_t) sendPos], sendPos + 1 < K ? pendingPrint[(size_t) sendPos + 1] : -200.0f)) break;
-            sendPos += 2;
-        }
-        if (sendPos >= K && typed.postEvent (evPrintEnd)) { pendingPrint.clear(); sendPos = -1; }
-    }
 }
 
 void ScourEditor::status (juce::String& s)

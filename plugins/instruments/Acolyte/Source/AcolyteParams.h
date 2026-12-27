@@ -51,7 +51,7 @@ namespace aco
     {
         static const char* const h[kNumParams] = {
             "Play phrases into the instrument after Acolyte on this track.",
-            "On: the host's tempo, and phrases only while the host plays. Off: Acolyte's own tempo, also with the transport stopped.",
+            "On: the host's tempo, and phrases only while the host plays; Pads, Basses and Keys also start on its bar lines (four beats to a bar) and start over after a loop or a jump. Off: Acolyte's own tempo, also with the transport stopped.",
             "The key the phrases are written in. C3 is Cabal's middle key.",
             "The scale the notes come from.",
             "Moves everything up or down by octaves.",

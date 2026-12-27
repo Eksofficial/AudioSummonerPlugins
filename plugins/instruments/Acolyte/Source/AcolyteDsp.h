@@ -28,6 +28,7 @@ namespace aco
             rng.seed (seed);
             nEv = 0; nOut = 0; blockPos = 0; now = 0; phraseStart = phraseEnd = 0; phrase = 0;
             running = oneShot = false; wheelSent = 0;
+            beatPos = lastPpq = 0.0; hostRan = jumped = false;
             for (auto& h : held) h = 0;
             nShown = 0; showAt = 0;
         }
@@ -35,7 +36,12 @@ namespace aco
         void setOutput (sk::OutMode, double) {}
         int getLatencySamples() const { return 0; }
         void command (int c) { if (c == 0) oneShotWanted = true; }
-        void setTransport (double bpm, double, bool playing) { hostBpm = bpm; hostPlaying = playing; }
+        void setTransport (double bpm, double ppq, bool playing)
+        {
+            // a loop or a locate (a host that gives no position says the same one every block: that is not a jump)
+            if (playing && hostRan && ppq != lastPpq && std::abs (ppq - beatPos) > 0.05) jumped = true;
+            hostBpm = bpm; hostPlaying = hostRan = playing; beatPos = lastPpq = ppq;
+        }
 
         void setParams (const float* v)
         {
@@ -44,6 +50,7 @@ namespace aco
             const int mel = std::clamp ((int) std::lround (v[pMelody]), 0, kMelodies);
             if (mel != melodySet) { melodySet = mel; styleChanged = true; }
             play = v[pPlay] > 0.5f;
+            if (v[pFollow] > 0.5f && ! follow) jumped = true;   // switched on while playing: get in step
             follow = v[pFollow] > 0.5f;
             key = (int) std::lround (v[pKey]);
             scale = std::clamp ((int) std::lround (v[pScale]), 0, kNumScales - 1);
@@ -106,8 +113,10 @@ namespace aco
         void tick()
         {
             const bool want = play && (! follow || hostPlaying);
-            if (styleChanged) { styleChanged = false; release(); phrase = 0; phraseEnd = now; }
-            if (want && ! running) { release(); rng.seed (seed); phrase = 0; phraseEnd = now; running = true; oneShot = false; }
+            if (styleChanged) { styleChanged = false; release(); phrase = 0; phraseEnd = now + toBar(); }
+            if (want && ! running) { release(); rng.seed (seed); phrase = 0; phraseEnd = now + toBar(); running = true; oneShot = false; }
+            else if (want && jumped && lined()) { release(); rng.seed (seed); phrase = 0; phraseEnd = now + toBar(); }   // the song moved: in step with it again
+            jumped = false;
             if (! want && running) { running = false; release(); }
             if (oneShotWanted) { oneShotWanted = false; if (! running) { release(); write(); oneShot = true; } }
             if (running && now >= phraseEnd) write();
@@ -134,6 +143,16 @@ namespace aco
                     }
                 }
             ++now; ++blockPos;
+            if (hostPlaying) beatPos += std::max (20.0, hostBpm) / (60.0 * sr);
+        }
+
+        // Follow Host: Pads, Basses and Keys keep to the host's bars (four beats to a bar: no time signature reaches the engine)
+        bool lined() const { return follow && hostPlaying && (style == sPads || style == sBasses || style == sKeys); }
+        long long toBar() const
+        {
+            if (! lined()) return 0;
+            const double into = beatPos - 4.0 * std::floor (beatPos / 4.0);
+            return into < 0.05 || into > 3.95 ? 0 : (long long) std::llround ((4.0 - into) * beat() * sr);
         }
 
         //======================================================================
@@ -351,6 +370,11 @@ namespace aco
             // Space stretches the time between phrases; musical styles stay in time
             const double s = musical ? 1.0 : space;
             phraseEnd = phraseStart + std::max (1LL, (long long) (len * s * sr));
+            if (lined())
+            {   // end on the beat grid, so that rounding and small tempo moves do not add up
+                const double end = beatPos + (double) (phraseEnd - now) / (beat() * sr), grid = std::round (end * 4.0) / 4.0;
+                if (std::abs (grid - end) < 0.1) phraseEnd = now + std::max (1LL, (long long) std::llround ((grid - beatPos) * beat() * sr));
+            }
         }
 
         double sr = 48000.0, hostBpm = 120.0, space = 1.0, length = 1.0, vary = 0.3, wheelDepth = 0.6;
@@ -360,6 +384,8 @@ namespace aco
         unsigned seed = 1;
         sk::Rng rng;
         long long now = 0, phraseStart = 0, phraseEnd = 0;
+        double beatPos = 0.0, lastPpq = 0.0;                    // the host's position in beats at the sample being made, and as last told
+        bool hostRan = false, jumped = false;
         int phrase = 0, blockPos = 0, wheelSent = 0, lastNote = -1;
         Ev ev[kMaxEv] {}; int nEv = 0;
         Out out[kMaxOut] {}; int nOut = 0;

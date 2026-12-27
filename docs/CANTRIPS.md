@@ -795,7 +795,7 @@ no STFT, no look-ahead, latency 0. Every layout the host offers (LFE only, mono,
 - **Auto Gain**: Matterize's K-weighted 400 ms match (`sk::LoudMeter`, four BS.1770 pairs, the LFE left out): the loudness after the mid/side stage is held at the
   loudness before it (up or down, at most 24 dB, about half a second, holds on silence), so Width and the side tools change the image, not the level. Input Gain,
   Trim and the Fader still set the level.
-- **Check** (monitoring only; presets leave it alone): Mono, Lt/Rt or Lo/Ro onto the front pair, the kit's `SkMonitor.h` folds (Downmix Check's coefficients:
+- **Check** (monitoring only; presets leave it alone; an offline bounce leaves it out): Mono, Lt/Rt or Lo/Ro onto the front pair, the kit's `SkMonitor.h` folds (Downmix Check's coefficients:
   centre and surrounds -3 dB, the Lt/Rt surrounds shifted 90 degrees, out of phase between Lt and Rt). The CHECK cell's menu; the meters keep reading the real output.
 - **Meters**: peak and RMS of every channel, in (thin bar) and out; a goniometer (Side across, Mid up); the phase correlation of the front pair; the Side/Mid
   balance; the safe-mono check (what a mono fold loses: SAFE above -3.5 dB, CHECK to -6 dB, LOSS below).

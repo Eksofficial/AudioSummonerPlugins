@@ -53,5 +53,4 @@ private:
     ScourStage stage;
     int sel = 0, lastHumSerial = -1;
     sk::rite2::Cell *onCell = nullptr, *keepCell = nullptr, *setA = nullptr, *setB = nullptr;
-    std::vector<float> pendingPrint; double pendingSr = 0.0; int sendPos = -1;   // a dropped sound's print, sent to the engine a piece at a time
 };

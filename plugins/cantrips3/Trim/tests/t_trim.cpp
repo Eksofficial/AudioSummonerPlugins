@@ -382,6 +382,20 @@ int main()
         Rig r2 (48000.0, 0x03); r2.v[pLvl0] = -24.0f; r2.d.reset(); r2.d.setParams (r2.v); double o[8], in[8] = { 0.5, 0.5 }; r2.run (in, o);
         check (std::abs (o[0] / 0.5 - std::pow (10.0, -24.0 / 20.0)) < 1.0e-6, "Level of a first setting is taken at once", o[0]);
     }
+    // 0.4.3: true peak near a quarter of the sample rate; an offline bounce leaves Check out
+    {
+        for (double f : { 12000.0, 11025.0, 7000.0 })
+        {
+            Rig r; double o[8]; Dsp::View vw;
+            for (int i = 0; i < 48000; ++i) { const double s = std::sin (6.283185307179586 * f * i / sr + 0.7853981633974483); double in[8] = { s, s }; r.run (in, o); }
+            r.d.fillView (vw); check (std::abs (vw.tpDb) < 0.1, "true peak reads a full-scale sine between samples", vw.tpDb, f);
+        }
+        Rig b; b.d.setOffline (true); b.set (pCheck, 1.0f); double o[8], in[8] = { 0.4, -0.2 };
+        for (int i = 0; i < 4800; ++i) b.run (in, o);
+        check (std::abs (o[0] - 0.4) < 1.0e-9 && std::abs (o[1] + 0.2) < 1.0e-9, "an offline bounce is not folded by Check", o[0], o[1]);
+        b.d.setOffline (false); for (int i = 0; i < 4800; ++i) b.run (in, o);
+        check (std::abs (o[0] - 0.1) < 1.0e-9 && std::abs (o[1] - 0.1) < 1.0e-9, "and listening folds it again", o[0], o[1]);
+    }
     std::printf ("%d checks, %d failed\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }

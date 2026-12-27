@@ -290,6 +290,16 @@ int main()
         for (int i = 0; i < v.nDots; ++i) { CHECK (v.dots[(size_t) i].x >= 0.0f && v.dots[(size_t) i].x <= 1.0f); if (v.dots[(size_t) i].star) ++st; }
         CHECK (st == 1);
     }
+    // 1.7.2: Lock Randomness restarts the engine from a clean copy; the stars you placed stay
+    {
+        auto d = std::make_unique<Dsp>(); d->prepare (48000.0);
+        float v[kNumParams]; const sk::ParamInfo* tab = paramTable(); for (int i = 0; i < kNumParams; ++i) v[i] = tab[i].def;
+        d->setParams (v); d->loadExtra ("stars 0.25000,0,2.00 0.50000,1,-3.00"); d->setParams (v);
+        const std::string placed = d->saveExtra();
+        auto clean = std::make_unique<Dsp>(); clean->prepare (48000.0);
+        *d = *clean; d->setParams (v);
+        CHECK (placed.size() > 20 && d->saveExtra() == placed);
+    }
     std::printf ("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
