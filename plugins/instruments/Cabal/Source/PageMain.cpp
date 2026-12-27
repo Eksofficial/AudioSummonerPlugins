@@ -370,7 +370,7 @@ namespace cnc::ui
             void paint (G& g) override
             {
                 const auto r = getLocalBounds().toFloat().reduced (1); const Col k = tinted (kCardTint[tint]);
-                g.setColour (col (T().panel).darker (0.04f)); g.fillRoundedRectangle (r, 14); g.setColour (k.withAlpha (0.85f)); g.drawRoundedRectangle (r, 14, 1.3f);
+                g.setColour (inkEdge()); g.fillRoundedRectangle (r.withTrimmedTop (6), 14); g.setColour (col (T().panel)); g.fillRoundedRectangle (r.withTrimmedBottom (5), 14); g.setColour (k.withAlpha (0.9f)); g.drawRoundedRectangle (r.withTrimmedBottom (5).reduced (2.4f), 12, 1.4f); g.setColour (inkEdge()); g.drawRoundedRectangle (r.withTrimmedBottom (5).reduced (0.9f), 14, 2.0f);
                 if (name.isNotEmpty()) { g.setColour (col (T().line2)); for (int i = 0; i < 2; ++i) for (int k = 0; k < 6; ++k) g.fillEllipse (r.getCentreX() - 15 + (float) k * 6, 6 + (float) i * 5, 1.8f, 1.8f); text (g, name, R (16, 9, 200, 24), fell (19), col (T().text)); g.setColour (col (T().line2, 0.7f)); g.fillRect (R (14, 38, r.getWidth() - 26, 1)); }
             }
         };

@@ -189,6 +189,7 @@ namespace cnc::ui
     // the toys' colours as accents (CabalColours.h): one made readable on the theme's panels; a layer's engine; a tab; and where a component stands
     Col tinted (std::uint32_t); Col engineAccent (const Host&, int layer); Col tabAccent (const Host&, int page); Col accentOf (const juce::Component&, const Host&);
     void face (G&, R, Face, float corner, Col body, Col around = {}, int rings = 0);
+    Col inkEdge (float alpha = 1);                                                          // the ink every toy part is edged and shadowed with
     // A small curve as light, quieter than the main displays: the moving point leaves a trail along the line, and `flash` relights all of it.
     struct Glim
     {
