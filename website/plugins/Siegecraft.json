@@ -35,7 +35,7 @@
   {
    "title": "Getting started",
    "steps": [
-    "Windows: copy **Siegecraft.vst3** into C:\\Program Files\\Common Files\\VST3, then rescan plugins in your DAW.",
+    "Windows: copy **Siegecraft.vst3** from the Windows folder into C:\\Program Files\\Common Files\\VST3, then rescan plugins in your DAW. macOS (beta, Apple silicon): copy **Siegecraft.vst3** from the macOS folder into ~/Library/Audio/Plug-Ins/VST3, and see \"macOS - read me first.txt\".",
     "Put Siegecraft on a stereo track as an insert. Mono, stereo, 5.1 and 7.1 inputs are accepted; the output may be stereo, 5.1 or 7.1. The track can be silent: the battle plays by itself once the banks have sounds.",
     "First test: choose the preset **The Battle Unfolds**, then press **YOUR SOUNDS...**. Drop a few sound files on the Steel row, the Drums row and the Ambience row, or press **FOLDER...** and pick a folder of your own sounds: Siegecraft sorts them into the banks by their names and by how they sound. To try it before you have sounds, press **STARTER SOUNDS**. Then close the popup.",
     "Press play. The map shows each sound as it happens. Raise **Fury** to make the whole battle fiercer, or drag a regiment on the map to move it. The small map shows only the essentials; press the expand button in its corner for the full map with distances, legend and gauges.",
@@ -370,19 +370,13 @@
     "**Latency:** about 1.5 ms (the limiter's look-ahead), reported to the host.",
     "**Channels:** mono, stereo, 5.1 or 7.1 in; stereo, 5.1 or 7.1 out. Stereo output can be binaural.",
     "**Tail:** up to 10 seconds of reverb is reported to the host.",
+    "Voices: up to 128 sounds at once. When every voice is busy the quietest one fades out.",
+    "Each bank says which regiments use it, and the play mark on a full tile plays that sound on its own.",
     "**Automation:** every control is automatable, including Bypass. Bypass passes the input through, delay-matched.",
     "**Saved with the project:** all settings and the sounds you loaded or built, with the window size.",
     "**Licence:** needs a licence key. Without one it works fully, but the sound goes silent for 5 seconds every 50 seconds. Enter the key with the button in the window. One key unlocks Siegecraft, and a bundle or all-plugins key does too.",
     "**Your sounds are checked and matched** (2.2): each sound you give is cleaned (a DC offset taken off, the head and tail faded so there is no click, the silence at the start and end trimmed), and every sound in a bank is brought to the bank's median loudness, so no file stands out. The files on disk are never changed.",
     "**Loudness** (2.3): each bank is also matched by a loudness check close to LUFS (a K-weighted measure that counts the lows less and the highs a little more), so the files in a bank sit at about the same loudness whatever their peak level. The sounds that run all the time under the hits are premixed per bank."
-   ]
-  },
-  {
-   "title": "New in 2.12.0",
-   "bullets": [
-    "128 voices instead of 80. When every voice is busy the quietest one fades out, instead of the oldest being cut off. Your sounds are read with a better filter, so re-pitched sounds are cleaner.",
-    "Distance Haze darkens more than it quietens. The map rings go to 300 m, and your Army Roar and Murmur sounds can be 8 s long and play longer pieces. Each bank of your sounds says which regiments use it, with a play mark to hear one sound on its own.",
-    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
    ]
   },
   {
@@ -425,7 +419,19 @@
     "Arena Gladiators",
     "March To The Gates",
     "Uniform Drilled Line",
-    "Ragged Mob, Wild Pitch"
+    "Ragged Mob, Wild Pitch",
+    "Flank Left, Slow Walk",
+    "Flank Right, Short Dash",
+    "Pushed Back",
+    "Advance of the Host",
+    "Siege From The Rear",
+    "Whisper Before Dawn",
+    "Close and Clear",
+    "Short Wave, Fast Battle",
+    "One Long Campaign",
+    "Battle Under Your Sound",
+    "Loaded Sounds Only",
+    "Safe Ceiling"
    ]
   },
   {
@@ -444,7 +450,8 @@
  "readme": {
   "intro": "Siegecraft builds a battle that never repeats from your own sounds and lets you walk through it. Four regiments, drums, horns and a roaring ambience act on their own around you. It is a tool for foley and ambience: it makes no voices.",
   "install": [
-   "Copy Siegecraft.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Windows: copy Siegecraft.vst3 from the Windows folder into C:\\Program Files\\Common Files\\VST3.",
+   "macOS (beta, Apple silicon): copy Siegecraft.vst3 from the macOS folder into ~/Library/Audio/Plug-Ins/VST3, and see \"macOS - read me first.txt\".",
    "Rescan plugins in your DAW.",
    "Insert it on a stereo track (5.1 and 7.1 outputs work too)."
   ],
