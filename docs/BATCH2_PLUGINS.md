@@ -113,59 +113,7 @@ Loudness: about nine takes in ten are within 1.5 dB of PLAY over all presets; Co
 catches a quiet moment.
 
 ## Lich - your voice, undead
-(1.18: mix-ready. **Polish** (adaptive noise expander, band-limited airy layers, soft top), **Leveler**, **Glue** and **Weight** (gear popup), K-weighted Auto Level that lands 2 dB above you, bass-safe limiter (latency about 48 ms), Rot default 0; 36 presets remade, named by creature, level within 2.2 dB of each other. See VERSIONS.md.)
-(1.14: **Pitch Tracking** (Input pane, default On = unchanged). Off skips the YIN detector and everything that follows it: Voice mode is treated as Instrument (plain overlapping grains, Throat on the spectral shifter), Pitch/Second/Harmony/Doubles are fixed semitone offsets from the input as it is, the sub is the shifted input (no synthesised sine), the Construct no longer retunes to its monotone, the pulse marks use a fixed 8 ms period, and the pitch readout is blank. Output does not depend on the played pitch.)
-(1.13: Bark removed. **Creature** (0 bypasses the creature voice, your own goes through), **Clarity** (your own consonants back over it) and the Matterize-style **Slam** stage (Slam, Squash, Punch, Crunch, in the gear's pop-up).)
-Pick a **Creature**: Ghoul, Wraith, Lich, Banshee, Revenant, Demon, Dragon,
-Orc/Troll, Goblin, Insectoid (a buzzing voice), Eldritch (many mouths) or
-Construct (a dead monotone, tuned to your pitch). Each has its own throat,
-growl, voices of the dead and decay. Your pitch is tracked, so shifts stay
-clean (every pulse is re-spoken, 1.4.0) and the sub, the Death Growl and the
-Construct follow it. **Input** (Voice or Instrument, OUTPUT page) says what you
-feed it; the engine has a fixed 40 ms latency. **Pitch**
-moves the voice and its throat together; **Throat** moves the voice's own
-shape (a 20-band formant shifter: down = bigger, without sounding slowed
-down). The **Ribcage** is a hollow chest it rings in, **Rasp** is grit, **The
-Dead** four detuned echoes of you around the room. The skull's jaw moves with
-you, each creature has its own skull; drag up/down for pitch, sideways for
-rot. Works in stereo, binaural and 5.1/7.1. 32 presets (Undead, Demonic,
-Beast, Eldritch, Machine).
-- **CREATURE**: creature, Ribcage, Rasp, and **Growl** (Vocal Fry, Death
-  Growl, Roar, Gargle, Hiss).
-- **VOICES**: **Sub** (one or two octaves down; synthesised from your
-  tracked pitch while you sing), **Doubles** (1 to 8 copies, **Looseness**
-  from a tight double-track to a ragged crowd; drawn as ghost skulls),
-  **Harmony** (-Octave, -Fifth, Tritone, Minor 3rd, Fifth, Octave) and
-  **Spirit** (an airy ghost an octave up).
-- **SPELLS**: **Chorus**, **Tremble**, **Hex** (ring modulation) and **Grave
-  Echo**.
-- **BEYOND**: **Second Voice** (another creature under the first, with its
-  own pitch and level; drawn as a second skull), **Pre-Whisper** (your words
-  reversed and whispered, swelling in just before you say them; while it's on
-  the plugin reports 0.4 s more latency and the DAW compensates),
-  **Possession** (pitch jumps, octave drops and stutters, more and wilder
-  with the amount; the skull shakes) and **Rot** (tape wow and flutter,
-  dropouts, lost bits; **Rot Over Time** lets it creep in, RESTORE brings it
-  back).
-- **GAME** (1.5.0), made for sound design: **Barks** (Attack, Pain, Death, Alert,
-  Taunt: a pitch, throat, growl and rot gesture that plays when a word starts
-  after a silence, or on FIRE BARK), **Variation** (every phrase is a slightly
-  different take; RESEED changes the sequence), **Size** (Small to Colossal) and
-  **Tier** (Minion, Elite, Boss: more weight, the Dead, doubles, a lower second
-  voice), **Distance** (quieter, duller, more room) with an **Environment**
-  (Tomb, Cave, Hall, Forest, Open), and **Idle** (Breath, Wheeze, Purr, Snore
-  while you are silent, through the same throat; needs no input).
-- **OUT**: **Input** (Voice or Instrument), **Pitch Tracking** (On/Off), **Clean Input** (Gate, De-Ess, **Auto
-  Level**, which keeps the creature about as loud as you whatever the settings),
-  then the output.
-- The look (1.5.0) is a woodcut: black ink and one vermilion, a cowled figure
-  with a single burning eye between hatched hills, in a halo of runes. The eye
-  opens with your voice, the fur bristles with the growl, the Dead are rings of
-  runes, rot chips it away; each creature has its own head, the room and the
-  distance show in the scene.
-- 1.1.0 removed Whisper (the breathy double) and its BREATH page.
-- Kit: an engine can now change its latency while it runs (optional
-  `Dsp::maxLatencySamples()`); the host is told on the message thread.
+Version 4 is a new engine and window: see `docs/LICH.md`.
 
 ## Portal - cross from our world into another
 A 3D panner: direction, height, distance, air, time of flight (true doppler)
