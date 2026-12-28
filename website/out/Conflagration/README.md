@@ -25,7 +25,7 @@ A patch rack you can set on fire. Join effects, movement and rhythm with fuses, 
 
 - Free: no key.
 - Start playback before the strike: a burn is not picked up from the middle.
-- Version 0.18.0.
+- Version 0.18.1.
 
 ## More
 

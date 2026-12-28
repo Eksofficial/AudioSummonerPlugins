@@ -551,7 +551,7 @@
      ],
      [
       "Nave",
-      "Any sound into a 7.1 room: the centre, the ambience behind you, the low end to the LFE. Canopy's upmixer inside the rack. Put the track on 7.1."
+      "Any sound into a 7.1 room: the centre, the ambience behind you, the low end to the LFE. Put the track on 7.1."
      ]
     ]
    }
@@ -613,7 +613,7 @@
     "It is free: no key needed.",
     "It is a plain VST3: no installer, no account."
    ],
-   "note": "Version 0.18.0."
+   "note": "Version 0.18.1."
   }
  ],
  "readme": {
@@ -631,7 +631,7 @@
   "notes": [
    "Free: no key.",
    "Start playback before the strike: a burn is not picked up from the middle.",
-   "Version 0.18.0."
+   "Version 0.18.1."
   ]
  }
 }

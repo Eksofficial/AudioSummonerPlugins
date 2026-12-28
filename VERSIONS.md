@@ -103,7 +103,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.17.0 |
 | | | Thud | 1.17.0 |
 | | | Throng | 1.3.1 |
-| | | Conflagration | 0.18.0 |
+| | | Conflagration | 0.18.1 |
 | | | Sanctum | 0.16.0 |
 | | | Gurdy | 0.8.0 |
 | | | Forged | 0.8.0 |
@@ -198,6 +198,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Fixed: Auto Align could stay stuck on a shift that no longer fitted.
 - Window: with the Role on Master, three cards (the match, the glue, the out); a layer says what its Master does, and its own Capture is in the gear.
 - A Master from an older session or preset opens with Match and Glue off and sounds bit for bit as before. The manual's text is new; its PDF is not printed yet.
+
+### Conflagration 0.18.1 (2026-12-28): the Nave card's help
+- The help of the Nave no longer names a retired plugin. The sound is the same.
 
 ### Conflagration 0.18.0 (2026-12-28): twenty patches made to burn
 - **Voices:** Burning Litany, Radio Martyr, Possession, Ash Whisper.
