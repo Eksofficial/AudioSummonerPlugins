@@ -42,7 +42,7 @@ before opening its headers; open only the parts a task needs.
 One line each, two at most; detail goes in `docs/OPEN_ITEMS.md` (search it by plugin name, don't read it whole), `VERSIONS.md` or the plugin's doc. Delete a line when it is done.
 
 Tune from my listening notes:
-- **Rooms** (Masonry, Hollow, Atlas): Masonry 1.28.0's quieter Room (10 dB; its manual PDF and Hollow's need a rebuild), materials, After Masonry's amount, the surface tone, Coupling, the drier object scenes. Atlas CPU at 96 kHz: `docs/ATLAS_CPU_HANDOFF.md`. After Masonry does not read Masonry's Mix, Exaggerate or Reflect.
+- **Rooms** (Masonry, Hollow, Atlas): Masonry 1.28.0's quieter Room (10 dB), materials, After Masonry's amount, the surface tone, Coupling, the drier object scenes. Atlas CPU at 96 kHz: `docs/ATLAS_CPU_HANDOFF.md`. After Masonry does not read Masonry's Mix, Exaggerate or Reflect.
 - **Pillars** (Anvil, Nimbus, Prism, Chisel, Vane) and **Pillars II** (Fray, Temper, Thud, Vault, Warden): the 2026-12-22 audits, Distance, shimmer level, the auto keys.
 - **Chantry 2** 2.0.0 (`docs/CHANTRY2.md`): the ten effects, the 33 presets and their levels, the Moves and the dice by ear; its PDF manual and cover. It replaced Chantry and Conflux.
 - **Instruments** (Ashes, Caltrop, Carrion, Deadfall, Forged, Gurdy, Pestilence, Springald, Testudo): levels and presets; Testudo's bronze; Deadfall's, Caltrop's, Springald's and Testudo's drawing speed on Windows; Ashes' Likeness default; Carrion's five bodies.
