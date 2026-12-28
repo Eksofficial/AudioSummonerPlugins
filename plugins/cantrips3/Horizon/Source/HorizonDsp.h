@@ -16,13 +16,16 @@
 //   - Decay: erosion (a held, lower sample rate, fewer bits, holes) that grows with u^3 and stays at the end;
 //   - Tidal Sub: a low note that swells and sinks.
 //
+// (1.7.0) Live: the track itself falls, in every speaker: HorizonLive.h.
+//
 // One sample at a time (Voice::next), so the audition on the track and the file render are the same code, and nothing allocates
 // while playing. A take is the whole thing, the fall only (up to the horizon) or the last echo only (from the horizon).
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SkCapture.h"
-#include "HorizonParams.h"
+#include "HorizonSettings.h"
+#include "HorizonLive.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -32,25 +35,6 @@
 
 namespace hzn
 {
-    enum Part { partWhole = 0, partFall = 1, partEcho = 2 };
-    static constexpr double kSubRef = 0.1;   // (1.2.0) a sound at least this loud (gated rms, -20 dB) gets the full tidal sub
-
-    struct Settings
-    {
-        double length = 8.0, pull = 2.2, redshift = 0.6, lens = 0.55, decay = 0.45, darkHz = 700.0, disc = 0.4, orbitHz = 2.5, sub = 0.3, after = 4.0;
-        double echoG = 1.0, outG = 1.0;
-        bool loop = true;
-
-        static Settings from (const float* p)
-        {
-            Settings s;
-            s.length = p[pLength]; s.pull = std::max (1.0f, p[pPull]); s.redshift = p[pRedshift] * 0.01; s.lens = p[pLens] * 0.01; s.decay = p[pDecay] * 0.01;
-            s.darkHz = p[pDark]; s.disc = p[pDisc] * 0.01; s.orbitHz = p[pOrbit]; s.sub = p[pSub] * 0.01; s.after = p[pAfter];
-            s.echoG = sk::dbToLin (p[pEchoLvl]); s.outG = sk::dbToLin (p[pOutput]); s.loop = p[pLoop] > 0.5f;
-            return s;
-        }
-    };
-
     //==========================================================================
     class Voice
     {
@@ -402,6 +386,11 @@ namespace hzn
             float level = 0.0f, pos = 0.0f, u = 0.0f, rate = 1.0f, erode = 0.0f, theta = 0.0f, lengthSec = 8.0f, afterSec = 4.0f;
             int memVersion = 0, captures = 0;
             bool hasSound = false, armed = false, recording = false, playing = false, after = false;
+            // live: the track is falling (or gone); the fall itself or its last echo is heard; a note is held
+            bool cut = false, falling = false, sounding = false, midi = false;
+            float liveU = 0.0f, liveRate = 1.0f, liveErode = 0.0f, liveTheta = 0.0f, liveLeft = 0.0f;   // liveLeft: seconds to the horizon
+            float nextSeconds = 8.0f, nextBeats = 0.0f;   // how long the one that falls lasts, or the next one (beats: 0 = in seconds)
+            int falls = 0;
         };
 
         void prepare (double sampleRate)
@@ -409,9 +398,11 @@ namespace hzn
             sr = sampleRate;
             capture.prepare (sr, kMaxSeconds); capture.setTidy (true);
             voice.prepare (sr);
+            live.prepare (sr);
             prm.fill (0.0f);
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
-            derive();
+            const bool on = fallOn; derive(); fallOn = on;     // (what the host said last is not a new press)
+            rolling = false;
             cap = (int) (kMaxSeconds * sr);
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
@@ -421,21 +412,46 @@ namespace hzn
         void reset()
         {
             capture.reset(); playing = false; startPending = false; mix = 0.0; lvl = 0.0; hist.fill (0.0f); histMax = 0.0; histTick = 0;
+            live.clear(); notes = 0;
         }
 
-        void regenerate (unsigned int s) { seed = s ? s : 1u; }
-        void setOutput (sk::OutMode, double) {}
-        void setTransport (double, double, bool) {}
+        // Back to the first state for Lock Randomness, in place (the kit keeps no second copy: the live memory is 24 s of every speaker).
+        // The kept sound stays, and so does what the host said last (is it playing, is Fall on).
+        static constexpr bool kRestartsInPlace = true;
+        void restart() { reset(); }
+
+        void regenerate (unsigned int s) { seed = s ? s : 1u; live.setSeed (seed); }
+        void setOutput (sk::OutMode m, double) { stereoOut = m == sk::OutMode::stereo || m == sk::OutMode::binaural; surround51 = m == sk::OutMode::surround51; }
+        static constexpr bool kMonoAsStereo = true;       // a mono track is heard on both sides
+        void setLayoutMask (int mask) { live.setSpeakers (mask); }
+
+        // Stop lets a fall go; Play starts clean, so the same passage falls the same way every time.
+        void setTransport (double bpm, double ppq, bool isPlaying)
+        {
+            if (rolling && ! isPlaying) { live.hush300(); notes = 0; holdOn(); }
+            if (! rolling && isPlaying) { live.clear(); notes = 0; if (fallOn) live.start (false); }   // (Fall on at Play: it falls, every time)
+            rolling = isPlaying; tempo = bpm;
+            live.transport (bpm, ppq, isPlaying);
+        }
+        void midiEvent (int type, int, int, int d2)
+        {
+            if (type == 1 && d2 > 0) { if (midiOn) { ++notes; letFall (false); } }
+            else if (type == 2 || (type == 1 && d2 == 0)) notes = std::max (0, notes - 1);
+            else if (type == 3) notes = 0;
+            holdOn();
+        }
         int getLatencySamples() const { return 0; }
         int maxLatencySamples() const { return 0; }
 
         void command (int c)
         {
             if (c == cmdArm) { playing = false; capture.toggle(); }
+            else if (c == cmdFall) { if (live.isCut()) live.comeBack(); else letFall (true); }
             else if (c == cmdPlay)
             {
                 if (playing || startPending) { playing = false; startPending = false; return; }   // (the audition fades out over 10 ms)
                 if (mMeta.size() < 3 || mMeta[0] < 512.0f || capture.recording) return;
+                live.comeBack();
                 if (mix > 0.0) { startPending = true; return; }   // still fading out: start once it is silent
                 startVoice();
             }
@@ -465,10 +481,18 @@ namespace hzn
             derive();
         }
 
-        inline void process (double inL, double inR, double* out)
+        void process (double inL, double inR, double* out) { const double x[2] = { inL, inR }; processMulti (x, 2, out); }
+
+        // in and out in the kit's order: L R C LFE Ls Rs Lsr Rsr
+        void processMulti (const double* in, int numIn, double* out)
         {
-            if (! std::isfinite (inL)) inL = 0.0;
-            if (! std::isfinite (inR)) inR = 0.0;
+            const auto& sp = live.speakers();
+            double x[kLiveCh] = {}, y[kLiveCh] = {};
+            for (int k = 0; k < sp.count; ++k) { const int c = sp.list[k]; const double v = c < numIn ? in[c] : numIn == 1 && c == 1 ? in[0] : 0.0; x[c] = std::isfinite (v) ? v : 0.0; }
+            // what is kept (ARM INPUT) is the sound folded to left and right, as the kit folds it
+            const double inL = ! sp.surround ? x[0] : 0.7 * x[0] + 0.5 * (x[2] + x[4]) + 0.4 * x[6];
+            const double inR = ! sp.surround ? x[1] : 0.7 * x[1] + 0.5 * (x[2] + x[5]) + 0.4 * x[7];
+            live.process (x, y);
             if (capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
             // the sound's loudness for the next audition, measured a little at a time (1.2.0: was all at once on AUDITION)
             if (scanVer != memVersion) { scanVer = memVersion; scanPos = 0; scanE = 0.0; scanCnt = 0; scanLen = -1; }
@@ -480,7 +504,13 @@ namespace hzn
                     const double v = (double) mAudio[(size_t) scanPos] * mAudio[(size_t) scanPos];
                     if (v > 1e-5) { scanE += v; ++scanCnt; }
                 }
-            double l = inL, r = inR;                       // not auditioning: the track passes straight through
+            if (stereoOut && sp.surround)
+            {   // a surround track into two speakers
+                y[0] = 0.7 * y[0] + 0.5 * (y[2] + y[4]) + 0.4 * y[6]; y[1] = 0.7 * y[1] + 0.5 * (y[2] + y[5]) + 0.4 * y[7];
+                for (int c = 2; c < kLiveCh; ++c) y[c] = 0.0;
+            }
+            else if (surround51 && sp.has[6]) { y[4] += 0.7071 * y[6]; y[5] += 0.7071 * y[7]; y[6] = y[7] = 0.0; }   // 7.1 into 5.1
+            double l = y[0], r = y[1];                     // not auditioning, not falling: the track passes straight through
             if (playing || mix > 0.0)
             {
                 // (1.2.0) the audition fades in and out of the track over 10 ms
@@ -489,11 +519,12 @@ namespace hzn
                 if (playing && voice.done()) playing = false;
                 const double step = 1.0 / (0.01 * sr);
                 mix = playing ? std::min (1.0, mix + step) : std::max (0.0, mix - step);
-                l = inL + (vl - inL) * mix; r = inR + (vr - inR) * mix;
+                l += (vl - l) * mix; r += (vr - r) * mix;
+                for (int c = 2; c < kLiveCh; ++c) y[c] *= 1.0 - mix;
             }
             else if (startPending) { startPending = false; startVoice(); }
             out[0] = l; out[1] = r;
-            for (int k = 2; k < 8; ++k) out[k] = 0.0;
+            for (int k = 2; k < 8; ++k) out[k] = y[k];
             lvl = std::max (lvl * 0.9997, std::abs (l) + std::abs (r));
             histMax = std::max (histMax, std::abs (l) + std::abs (r));
             if (++histTick >= (int) (sr * 0.05))
@@ -506,6 +537,12 @@ namespace hzn
 
         void fillView (View& v) const
         {
+            const auto& f = live.current();
+            v.cut = live.isCut(); v.falling = live.falling(); v.sounding = live.sounding(); v.midi = notes > 0; v.falls = live.count();
+            v.liveU = f.on ? (float) f.u() : 0.0f; v.liveRate = v.cut ? (float) f.rateNow() : 1.0f; v.liveErode = f.on ? (float) f.eroded() : 0.0f; v.liveTheta = (float) f.angle(); v.liveLeft = (float) live.secondsLeft();
+            double beats = live.lengthBeats(), secs = live.lengthSeconds();
+            if (! v.falling) secs = Live::secondsFor (cfg, tempo, &beats);
+            v.nextSeconds = (float) secs; v.nextBeats = (float) beats;
             v.hist = hist; v.level = (float) std::min (1.0, lvl * 1.5);
             v.lengthSec = (float) cfg.length; v.afterSec = (float) cfg.after;
             v.memVersion = memVersion; v.hasSound = mMeta.size() >= 3 && mMeta[0] >= 512.0f;
@@ -520,7 +557,21 @@ namespace hzn
         }
 
     private:
-        void derive() { cfg = Settings::from (prm.data()); }
+        void derive()
+        {
+            cfg = Settings::from (prm.data());
+            live.set (cfg);
+            midiOn = prm[pMidi] > 0.5f; if (! midiOn) notes = 0;
+            const bool on = prm[pFall] > 0.5f;
+            if (on != fallOn)
+            {
+                fallOn = on;
+                if (on) letFall (false);
+            }
+            holdOn();
+        }
+        void letFall (bool byClick) { playing = startPending = false; live.start (byClick); }
+        void holdOn() { live.hold (fallOn || notes > 0); }
 
         void startVoice()
         {
@@ -529,6 +580,10 @@ namespace hzn
             playing = voice.begin (mAudio.data(), len, cfg, seed, partWhole, hint);
         }
 
+        Live live;
+        bool stereoOut = false, rolling = false, midiOn = false, fallOn = false, surround51 = false;
+        int notes = 0;
+        double tempo = 120.0;
         double sr = 48000.0, lvl = 0.0, histMax = 0.0;
         int cap = 0, memVersion = 0, histTick = 0;
         unsigned seed = 1u;

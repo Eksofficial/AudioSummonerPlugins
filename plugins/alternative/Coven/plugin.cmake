@@ -8,6 +8,8 @@ summoner_add_plugin(Coven Covn "Mastering|EQ|Analyzer"
     ${CMAKE_CURRENT_LIST_DIR}/Source/CovenDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CovenAnalysis.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CovenLink.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/CovenMaster.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/CovenMemory.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CovenParams.h
 )
 

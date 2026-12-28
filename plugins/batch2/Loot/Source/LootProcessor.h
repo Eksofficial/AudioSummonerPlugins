@@ -35,6 +35,8 @@ public:
     std::vector<LootSnap> undone, done;              // redo and undo, newest last
     LootSnap now;                                    // what the history last saw
     std::array<int, 4> namedCaptures {};             // recordings the window has named, per slot (a take made while it was closed is named when it opens)
+    std::vector<unsigned int> takes;                 // the takes heard so far, oldest first (the first is the one you started with)
+    int takeAt = 0;                                  // which of them is playing
     std::atomic<int> stateGen { 0 };                 // the host restored a session: the history starts again
 
     void setStateInformation (const void* data, int size) override

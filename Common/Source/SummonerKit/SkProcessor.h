@@ -318,6 +318,9 @@ namespace sk
     template <class X, class = void> struct IsInstrument : std::false_type {};
     template <class X> struct IsInstrument<X, std::void_t<decltype (X::isInstrument)>> : std::bool_constant<X::isInstrument> {};
     // Opt-in: a Traits type may declare `static constexpr float kDefaultUiScale = 2.0f;` to open its window larger by default
+    // opt-in: Traits::tailFor (const float* values, double bpm): the tail with the settings as they are, instead of tailSeconds() (Horizon's fall is 2 to 30 s)
+    template <class X, class = void> struct HasTailFor : std::false_type {};
+    template <class X> struct HasTailFor<X, std::void_t<decltype (X::tailFor ((const float*) nullptr, 120.0))>> : std::true_type {};
     // opt-in: Traits `static constexpr bool kLatencyFromParams = true; static int latencyFor (const float* params, double sr);`: the latency depends on
     // parameters, and the host is told the right one before audio runs (prepareToPlay, a loaded session, a change from the window) (Forsaken).
     // The engine gets its parameters once in prepareToPlay for that, right after its own prepare().
@@ -413,6 +416,10 @@ namespace sk
     // Does the engine want to know about an offline bounce? (optional Dsp::setOffline (bool), before every setParams)
     template <class D, class = void> struct HasOffline : std::false_type {};
     template <class D> struct HasOffline<D, std::void_t<decltype (std::declval<D&>().setOffline (true))>> : std::true_type {};
+
+    // Does the engine want to know that Lock Randomness or Bypass is on? (optional Dsp::setHostFlags (bool locked, bool bypassed), before every setParams)
+    template <class D, class = void> struct HasHostFlags : std::false_type {};
+    template <class D> struct HasHostFlags<D, std::void_t<decltype (std::declval<D&>().setHostFlags (true, true))>> : std::true_type {};
 
     // Does the engine want a call at the end of prepareToPlay, once its saved sounds are back in memory? (optional Dsp::memoryReady(),
     // not on the audio thread: slow work on the sounds, so that a render starts with it done)
@@ -883,6 +890,8 @@ namespace sk
                 }
             if constexpr (HasOffline<Dsp>::value)
                 dsp.setOffline (isNonRealtime());
+            if constexpr (HasHostFlags<Dsp>::value)
+                dsp.setHostFlags (locked, bypassParam != nullptr && bypassParam->getValue() >= 0.5f);
             dsp.setParams (linked ? vMod : v);
             if constexpr (HasExtra<Dsp>::value)
             {
@@ -1226,7 +1235,15 @@ namespace sk
         bool acceptsMidi() const override { return IsInstrument<T>::value || TakesMidi<T>::value; }
         bool producesMidi() const override { return SendsMidi<T>::value; }
         bool isMidiEffect() const override { return false; }
-        double getTailLengthSeconds() const override { return T::tailSeconds(); }
+        double getTailLengthSeconds() const override
+        {
+            if constexpr (HasTailFor<T>::value)
+            {
+                float v[N > 0 ? N : 1]; for (int i = 0; i < N; ++i) v[i] = raw[(size_t) i]->load();
+                return T::tailFor (v, hostBpm.load (std::memory_order_relaxed));
+            }
+            else return T::tailSeconds();
+        }
 
         // Host programs are the factory presets only (their number never changes).
         int getNumPrograms() override { return numFactoryPresets(); }
@@ -1645,6 +1662,9 @@ namespace sk
         void reroll() override { pendingSeed.store ((unsigned int) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u); }
         // A seed of your choice (a plugin that shares sounds as codes uses it); taken in at the next block, saved like any other.
         void setSeed (unsigned int s) { pendingSeed.store ((s & 0x7fffffffu) | 1u); }
+
+        // The seed as it is, all 32 bits (opt-in: Loot marks its new takes with the top bit). 0 is ignored.
+        void setWholeSeed (unsigned int s) { if (s != 0u) pendingSeed.store (s); }
 
         //======================================================================
         void getStateInformation (juce::MemoryBlock& destData) override

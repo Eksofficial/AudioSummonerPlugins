@@ -104,6 +104,14 @@ Undo lives in `LootProcessor` (settings, seed, sounds), so it survives closing t
 stream from the seed (it equals the dragged file); Input Hits run on. Left as they are: Input Hits have no velocity or
 sensitivity, 8-Bit does little under 20 %, own sounds are not tuned or levelled by ear.
 
+**3.2.0, takes (`LootTake.h`):** a seed with its top bit set is a new take: one of eight melodies per Kind (`melody()`), four rhythms
+(`when()`), five colours (`Dsp::lookOf()`: what leads, note length, an octave on top) and three places for the sparkle. Seeds without
+the bit (all from before) play the old way, to the sample. So pass a Loot seed with `setWholeSeed()`, never `setSeed()`, which clears
+the bit. `take::eight()` makes the set for 8 TAKES, `take::next()` the seed for ANOTHER TAKE. Rules a melody keeps: the same number of
+notes and last note; Level Up, Menu and Power-Up climb, Heal never repeats a note, Error falls (`tests/t_takes.cpp` checks them).
+Loudness: about nine takes in ten are within 1.5 dB of PLAY over all presets; Corrupted ones can fall up to 5 dB when the stutter
+catches a quiet moment.
+
 ## Lich - your voice, undead
 (1.18: mix-ready. **Polish** (adaptive noise expander, band-limited airy layers, soft top), **Leveler**, **Glue** and **Weight** (gear popup), K-weighted Auto Level that lands 2 dB above you, bass-safe limiter (latency about 48 ms), Rot default 0; 36 presets remade, named by creature, level within 2.2 dB of each other. See VERSIONS.md.)
 (1.14: **Pitch Tracking** (Input pane, default On = unchanged). Off skips the YIN detector and everything that follows it: Voice mode is treated as Instrument (plain overlapping grains, Throat on the spectral shifter), Pitch/Second/Harmony/Doubles are fixed semitone offsets from the input as it is, the sub is the shifted input (no synthesised sine), the Construct no longer retunes to its monotone, the pulse marks use a fixed 8 ms period, and the pitch readout is blank. Output does not depend on the played pitch.)

@@ -15,6 +15,13 @@ struct ExorcistTraits
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = exo::pCeiling;
     static constexpr int kKeepParam = exo::pListen;   // presets leave Listen alone
+    // a factory preset that names no voice type leaves yours alone
+    static bool factoryKeeps (int preset, int i)
+    {
+        if (i != exo::pVoiceType) return false;
+        for (const auto& kv : exo::presets()[(size_t) preset].values) if (kv.first == exo::pVoiceType) return false;
+        return true;
+    }
     static const sk::ParamInfo* params() { return exo::kParams; }
     static const std::vector<sk::Preset>& presets() { return exo::presets(); }
     static const char* name() { return "Exorcist"; }
