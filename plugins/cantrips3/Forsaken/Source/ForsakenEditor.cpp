@@ -37,7 +37,7 @@ namespace
         "Drop a sound on the screen, or press Arm and play one on the track. The blade is the exit point: drag it. Click one of the ten endings to hear it from there; click anywhere on the waveform to hear the cancel at that spot, and double-click to put another blade there. Right-click a blade to take it away. Points spreads up to eight of them evenly, or finds the sound's own events. Play runs from the start.\n\n"
         "Length and Force are how long and how violent it is, Space the room it dies in. Pitch, Tone and Scatter shape the way down. The ending is made of your sound alone; Layer adds a synthesised thump or spark, and is off until you turn it.\n\n"
         "DRAG THE FILES gives every exit point in several variations. Ending only starts exactly at the exit point: stop the source there and start the file, and they join. The time to stop at is in the file's name. Start + ending is the whole cancelled sound.\n\n"
-        "Live, on a track: click the waveform or an ending to cut what is passing and hear it end; it comes back by itself. Cancel (a click, automation or any MIDI note) cuts whatever is passing and ends it, in every speaker of a surround track. Under the gear: when the sound comes back, how much of the last moment is held (Grab) and how far apart the variations are.";
+        "Live, on a track: click the waveform or an ending to cut what is passing and hear it end; it comes back by itself. Cancel (a click, automation or any MIDI note) cuts whatever is passing and ends it, in every speaker of a surround track. The three keys at the top of the live screen say where: Exact cuts on the spot. Best spot hears the track a little early and cuts at the best place just before you asked, never later. By itself needs no hands: it lets a while of every new sound through and then cuts it once. Look-ahead, under the gear, is how far ahead those two hear: longer finds better places, and your hands feel it. For rhythmic cuts, and for a note in a pause that must leave the word before it whole, use Exact. Under the gear: when the sound comes back, how much of the last moment is held (Grab) and how far apart the variations are.";
 
     // each ending as nine bars
     void drawEnding (juce::Graphics& g, int e, juce::Rectangle<float> r, juce::Colour c)
@@ -119,7 +119,7 @@ int ForsakenStage::pointAt (juce::Point<float> p) const
 
 void ForsakenStage::mouseDown (const juce::MouseEvent& e)
 {
-    dragging = -1; moved = false;
+    dragging = -1; moved = dragThrough = false;
     if (const int en = endingAt (e.position); en >= 0)
     {
         typed.setParamFromUi (pEnding, (float) en);
@@ -128,6 +128,11 @@ void ForsakenStage::mouseDown (const juce::MouseEvent& e)
     }
     if (secs > 0.0)
         for (int i = 0; i < 2; ++i) if (tab (i).contains (e.position)) { live = i == 1; return; }
+    if (live)
+    {
+        if (const int w = wayAt (e.position); w >= 0) { typed.setParamFromUi (pWay, (float) w); return; }
+        if (way() == wayItself && throughBox().contains (e.position)) { dragThrough = true; throughFrom = typed.getParam (pThrough); return; }
+    }
     if (live && e.position.y < 170.0f && passing()) { if (! e.mods.isPopupMenu()) typed.sendCommand (cmdTap); return; }
     if (secs <= 0.0) { if (e.position.y < 150.0f && onBrowse) onBrowse(); return; }
     if (live || ! inWave (e.position)) return;
@@ -152,6 +157,12 @@ void ForsakenStage::mouseDown (const juce::MouseEvent& e)
 
 void ForsakenStage::mouseDrag (const juce::MouseEvent& e)
 {
+    if (dragThrough)
+    {   // up or right: longer; a hundredth of a second at a time while it is short
+        const float d = (e.position.x - e.mouseDownPosition.x) - (e.position.y - e.mouseDownPosition.y);
+        typed.setParamFromUi (pThrough, juce::jlimit (0.05f, 10.0f, std::round (100.0f * throughFrom * std::exp2 (d / 60.0f)) * 0.01f));
+        return;
+    }
     if (dragging < 0 || (! moved && e.getDistanceFromDragStart() < 2)) return;
     moved = true;
     const float w = whereOf (e.position.x);
@@ -161,11 +172,12 @@ void ForsakenStage::mouseDrag (const juce::MouseEvent& e)
 void ForsakenStage::mouseUp (const juce::MouseEvent&)
 {
     if (dragging >= 0) audition (place (dragging), 0.35f);
-    dragging = -1;
+    dragging = -1; dragThrough = false;
 }
 
 void ForsakenStage::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if (live && way() == wayItself && throughBox().contains (e.position)) { typed.setParamFromUi (pThrough, kParams[pThrough].def); return; }
     if (live || secs <= 0.0 || ! inWave (e.position) || pointAt (e.position) >= 0) return;
     const int n = points();
     if (n >= kMaxPoints) { if (onSay) onSay ("Eight exit points at most"); return; }
@@ -178,7 +190,8 @@ void ForsakenStage::mouseMove (const juce::MouseEvent& e)
 {
     hoverEnding = endingAt (e.position);
     hoverPoint = pointAt (e.position);
-    setMouseCursor (hoverPoint >= 0 ? juce::MouseCursor::LeftRightResizeCursor
+    hoverWay = live ? wayAt (e.position) : -1; hoverThrough = live && way() == wayItself && throughBox().contains (e.position);
+    setMouseCursor (hoverThrough ? juce::MouseCursor::UpDownLeftRightResizeCursor : hoverWay >= 0 ? juce::MouseCursor::PointingHandCursor : hoverPoint >= 0 ? juce::MouseCursor::LeftRightResizeCursor
                   : hoverEnding >= 0 || (secs <= 0.0 && e.position.y < 150.0f) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
 }
 
@@ -192,6 +205,10 @@ juce::String ForsakenStage::getTooltip()
             "Smother: a hand over it, and a dull tail.", "Backfire: it swells, holds its breath and bursts.", "Dispel: it lifts away, thinner and higher.", "Jam: its sharpest moment slams, slower each time, and locks." };
         return what[hoverEnding];
     }
+    if (hoverWay == wayExact) return "Exact: the cut falls on the very next sample. No added latency.";
+    if (hoverWay == wayBest) return "Best spot: you ask, and the cut goes to the best place just before that, never later. It adds the Look-ahead to the latency (under the gear).";
+    if (hoverWay == wayItself) return "By itself: every new sound is let through for a while and then cut once, at a good place. It adds the Look-ahead to the latency (under the gear).";
+    if (hoverThrough) return "How long a new sound is heard before it is cut. Drag it; double-click puts it back. A shorter sound plays whole.";
     if (secs <= 0.0) return "Drop a sound here or click to choose one. Without one, Forsaken cuts what passes on the track.";
     if (live) return "Click here, or an ending, to cut what is passing. Lit: heard; grey: cut; ember: the ending made of it.";
     if (hoverPoint >= 0) return "An exit point: drag it. Right-click takes it away.";
@@ -216,7 +233,9 @@ void ForsakenStage::update()
     if (view.cuts != lastCuts) { if (view.cuts > lastCuts) { flash = 1.0f; if (live) shed (kX1 - 6.0f, kMid, 26, true); } lastCuts = view.cuts; }
     flash *= 0.88f;
     head = (head + 1) % (int) frames.size();
-    float in = 0, out = 0; for (float ms : { 0.0f, 10.0f, 20.0f }) { in = juce::jmax (in, typed.envAgo (ms, false)); out = juce::jmax (out, typed.envAgo (ms, true)); }
+    // (what comes in is heard after the latency: both are drawn at the moment they are heard)
+    const float late = typed.getSampleRate() > 0.0 ? (float) (1000.0 * view.latency / typed.getSampleRate()) : 0.0f;
+    float in = 0, out = 0; for (float ms : { 0.0f, 10.0f, 20.0f }) { in = juce::jmax (in, typed.envAgo (ms + late, false)); out = juce::jmax (out, typed.envAgo (ms, true)); }
     frames[(size_t) head] = { in, out, view.cancelled };
 
     // the endings the render thread has made
@@ -335,17 +354,22 @@ void ForsakenStage::drawLive (juce::Graphics& g)
     const auto& P = sk::rite::screenOrPal();
     const int n = (int) frames.size();
     const float w = (kX1 - kX0) / (float) n;
+    const int ways = way();
+    const bool close = ways != wayExact && view.way != wayExact && view.spots > 0;   // the last cut close up, and the track beside it
+    const juce::Rectangle<float> box (kX0, 26.0f, 134.0f, 122.0f);
     float heard = 0.0f;
     for (int i = 0; i < n; ++i)
     {
         const auto& f = frames[(size_t) ((head + 1 + i) % n)];
+        if (close && kX0 + w * (float) i < box.getRight() + 6.0f) continue;
         const float x = kX0 + w * (float) i, hi = juce::jmin (1.0f, std::pow (f.in, 0.6f)) * kHalf, ho = juce::jmin (1.0f, std::pow (f.out, 0.6f)) * kHalf;
         heard = juce::jmax (heard, hi, ho);
         if (hi > 0.5f && f.cut) { g.setColour (kAsh.withAlpha (0.32f)); g.fillRect (x, kMid - hi, w * 0.7f, 2.0f * hi); }
         if (ho > 0.5f) { g.setColour (f.cut ? kEmber.withAlpha (0.88f) : P.accent.withAlpha (0.75f)); g.fillRect (x, kMid - ho, w * 0.7f, 2.0f * ho); }
         if (f.cut && ! frames[(size_t) ((head + i) % n)].cut && i > 0) { g.setColour (juce::Colours::white.withAlpha (0.85f)); g.fillRect (x - 0.8f, kTop, 1.6f, kBottom - kTop); }
     }
-    g.setColour (P.line.withAlpha (0.6f)); g.fillRect (kX0, kMid - 0.35f, kX1 - kX0, 0.7f);
+    { const float from = close ? box.getRight() + 6.0f : kX0; g.setColour (P.line.withAlpha (0.6f)); g.fillRect (from, kMid - 0.35f, kX1 - from, 0.7f); }
+    if (close) drawClose (g, box);
     if (secs <= 0.0 && heard < 2.0f)
     {
         g.setColour (kPale); g.setFont (cinzel (14.0f).withExtraKerningFactor (0.16f));
@@ -355,9 +379,53 @@ void ForsakenStage::drawLive (juce::Graphics& g)
         g.drawText ("or just Cancel what is passing", juce::Rectangle<float> (0.0f, 110.0f, 314.0f, 13.0f), juce::Justification::centred, false);
     }
     g.setFont (mono (9.0f, 0.02f)); g.setColour (view.cancelled ? kEmber : P.dim);
-    g.drawText (view.cancelled ? (view.ending ? "CUT: ENDING" : "CUT: SILENT") : "PASSING", juce::Rectangle<float> (kX0, kBottom + 4.0f, 150.0f, 12.0f), juce::Justification::centredLeft, false);
-    if (! view.cancelled) g.drawText (passing() ? "CLICK TO CUT" : "NOTHING IS PASSING", juce::Rectangle<float> (kX0, kBottom + 4.0f, kX1 - kX0, 12.0f), juce::Justification::centred, false);
-    g.setColour (P.dim); g.drawText ("5 S", juce::Rectangle<float> (kX1 - 60.0f, kBottom + 4.0f, 60.0f, 12.0f), juce::Justification::centredRight, false);
+    g.drawText (view.cancelled ? (view.ending ? "CUT: ENDING" : view.waiting ? "CUT: WAITING FOR QUIET" : "CUT: SILENT") : "PASSING", juce::Rectangle<float> (kX0, kBottom + 4.0f, 170.0f, 12.0f), juce::Justification::centredLeft, false);
+    if (! view.cancelled && ways != wayItself) g.drawText (passing() ? "CLICK TO CUT" : "NOTHING IS PASSING", juce::Rectangle<float> (kX0, kBottom + 4.0f, kX1 - kX0, 12.0f), juce::Justification::centred, false);
+    if (ways == wayItself)
+    {
+        g.setColour (hoverThrough || dragThrough ? juce::Colours::white : kPale);
+        g.drawText ("LETS " + juce::String (typed.getParam (pThrough), 2) + " S THROUGH", juce::Rectangle<float> (kX1 - 130.0f, kBottom + 4.0f, 130.0f, 12.0f), juce::Justification::centredRight, false);
+    }
+    else { g.setColour (P.dim); g.drawText (close ? "2.6 S" : "5 S", juce::Rectangle<float> (kX1 - 60.0f, kBottom + 4.0f, 60.0f, 12.0f), juce::Justification::centredRight, false); }
+    static const char* const names[kNumWays] = { "EXACT", "BEST SPOT", "BY ITSELF" };
+    for (int i = 0; i < kNumWays; ++i)
+    {
+        const auto r = wayKey (i); const bool on = i == ways, hot = i == hoverWay;
+        g.setColour (on ? P.accent.withAlpha (0.26f) : juce::Colours::white.withAlpha (hot ? 0.08f : 0.0f)); g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (on ? P.accent : P.line.withAlpha (hot ? 1.0f : 0.75f)); g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 0.8f);
+        g.setColour (on || hot ? kPale : P.dim); g.setFont (mono (8.5f, 0.02f)); g.drawText (names[i], r, juce::Justification::centred, false);
+    }
+}
+
+// The last cut the look-ahead placed: half a second of the track, where it was asked for (gold), where it cut (white), how far ahead it hears
+void ForsakenStage::drawClose (juce::Graphics& g, juce::Rectangle<float> box)
+{
+    using sk::rite::mono;
+    const auto& P = sk::rite::screenOrPal();
+    const juce::Colour gold (0xffbf9f5f);
+    const auto in = box.reduced (4.0f, 0.0f); const float mid = box.getY() + 56.0f, high = 46.0f;
+    auto X = [&] (float s) { return in.getX() + in.getWidth() * juce::jlimit (0.0f, 1.0f, s / 0.5f); };
+    const float cut = X (view.chosen), asked = X (view.asked); const bool alone = view.way == wayItself;
+    if (! alone) { g.setColour (P.accent.withAlpha (0.13f)); const float a = X (view.asked - view.look); g.fillRect (a, box.getY() + 4.0f, asked - a, 102.0f); }
+    float top = 0.02f; for (float v : view.close) top = juce::jmax (top, v);
+    const float w = in.getWidth() / (float) view.close.size();
+    for (size_t i = 0; i < view.close.size(); ++i)
+    {
+        const float x = in.getX() + w * (float) i, h = juce::jmax (0.5f, std::pow (view.close[i] / top, 0.75f) * high);
+        g.setColour (x + 0.5f * w < cut ? P.accent.withAlpha (0.95f) : kAsh.withAlpha (0.5f)); g.fillRect (x, mid - h, w * 0.72f, 2.0f * h);
+    }
+    g.setColour (juce::Colours::white.withAlpha (0.92f)); g.fillRect (cut - 0.7f, box.getY() + 4.0f, 1.4f, 102.0f);
+    const float off = view.asked - view.chosen;                                    // above 0: earlier than asked
+    if (view.asked >= 0.0f && view.asked <= 0.5f && std::abs (off) >= 0.002f)
+    {
+        g.setColour (gold); for (float y = box.getY() + 10.0f; y < box.getY() + 104.0f; y += 5.0f) g.fillRect (asked - 0.5f, y, 1.0f, 3.0f);
+        juce::Path d; d.addQuadrilateral (asked, box.getY() + 2.5f, asked + 3.5f, box.getY() + 6.0f, asked, box.getY() + 9.5f, asked - 3.5f, box.getY() + 6.0f); g.strokePath (d, juce::PathStrokeType (1.0f));
+    }
+    const auto ms = juce::String (juce::roundToInt (std::abs (off) * 1000.0f));
+    g.setColour (kPale); g.setFont (mono (8.5f, 0.0f));
+    g.drawText (alone && off <= -0.002f ? ms + " MS LATER THAN SET" : alone ? juce::String ("WHERE IT WAS DUE") : off >= 0.002f ? ms + " MS EARLIER" : juce::String ("WHERE YOU ASKED"),
+                juce::Rectangle<float> (box.getX(), box.getBottom() - 13.0f, box.getWidth(), 11.0f), juce::Justification::centred, false);
+    g.setColour (gold.withAlpha (0.75f)); g.drawRect (box, 0.8f);
 }
 
 void ForsakenStage::drawEndings (juce::Graphics& g)
@@ -399,7 +467,7 @@ void ForsakenStage::paint (juce::Graphics& g)
     {
         g.setColour (P.dim); g.setFont (mono (9.0f, 0.0f));
         const auto name = typed.state->state.getProperty ("soundName", "").toString();
-        g.drawText ((name.isNotEmpty() ? name : juce::String ("Your sound")) + "  " + juce::String (secs, 2) + " s", juce::Rectangle<float> (kX0 + 2.0f, 5.0f, 206.0f, 13.0f), juce::Justification::centredLeft, true);
+        if (! live) g.drawText ((name.isNotEmpty() ? name : juce::String ("Your sound")) + "  " + juce::String (secs, 2) + " s", juce::Rectangle<float> (kX0 + 2.0f, 5.0f, 206.0f, 13.0f), juce::Justification::centredLeft, true);
         for (int i = 0; i < 2; ++i)
         {
             const auto r = tab (i); const bool on = (i == 1) == live;
@@ -407,7 +475,6 @@ void ForsakenStage::paint (juce::Graphics& g)
             g.setColour (on ? kPale : P.dim); g.setFont (mono (8.5f, 0.02f)); g.drawText (i == 0 ? "SOUND" : "LIVE", r, juce::Justification::centred, false);
         }
     }
-    else { g.setColour (P.dim); g.setFont (mono (9.0f, 0.02f)); g.drawText ("LIVE", juce::Rectangle<float> (kX0 + 2.0f, 5.0f, 60.0f, 13.0f), juce::Justification::centredLeft, false); }
 
     if (dropping)
     {
@@ -510,6 +577,7 @@ ForsakenEditor::ForsakenEditor (ForsakenProcessor& p)
     segments ({ { "Ending only", Icon::none }, { "Start + ending", Icon::none } }).bindChoice (p, pExport);
     cancelPill = &actionPill ("Cancel", [this] { return stage.view.cancelled; }, [this]
     {
+        if (stage.view.waiting && typed.getParam (pCancel) < 0.5f) { typed.sendCommand (cmdOpen); return; }   // (By itself: hear the rest of it)
         if (juce::roundToInt (typed.getParam (pRearm)) == raReleased)
         {
             const bool on = typed.getParam (pCancel) > 0.5f;
@@ -539,7 +607,7 @@ ForsakenEditor::ForsakenEditor (ForsakenProcessor& p)
     stage.onBrowse = [this] { browse(); };
     stage.onSay = [this] (const juce::String& s) { say (s); };
 
-    for (auto [param, label] : { std::pair<int, const char*> { pGrab, "Grab" }, { pVary, "Vary" }, { pRearm, "Sound returns" }, { pReturn, "Return fade" }, { pMidi, "MIDI notes cancel" }, { pOutput, "Output" }, { pCeiling, "Ceiling" } })
+    for (auto [param, label] : { std::pair<int, const char*> { pGrab, "Grab" }, { pVary, "Vary" }, { pRearm, "Sound returns" }, { pReturn, "Return fade" }, { pLook, "Look-ahead" }, { pThrough, "By itself lets through" }, { pMidi, "MIDI notes cancel" }, { pOutput, "Output" }, { pCeiling, "Ceiling" } })
         setting (param, label);
     settingButton ("LOAD SOUND", [this] { browse(); });
     settingButton ("FORGET SOUND", [this] { typed.sendCommand (cmdStop); sound.forget(); readSound(); });
@@ -584,7 +652,7 @@ void ForsakenEditor::readSound()
 {
     std::vector<float> a, m;
     typed.readLatestMemory (a, m);   // (a load shows at once, also while the host is not running audio)
-    events.clear();
+    events.clear(); spotted.clear();
     const int n = m.size() >= 5 ? juce::jmin ((int) a.size(), (int) m[2]) : 0;
     if (n < 256) { stage.setSound ({}, 0.0); return; }
     const float* R = m.size() >= 8 && m[5] >= m[2] && (int) a.size() >= 2 * n ? a.data() + n : nullptr;
@@ -598,6 +666,7 @@ void ForsakenEditor::readSound()
 void ForsakenEditor::pointsMenu (juce::PopupMenu& m)
 {
     m.addItem (20, events.empty() ? juce::String ("At its own events (none found)") : "At its own events (" + juce::String ((int) events.size()) + ")", ! events.empty());
+    m.addItem (21, "Move to the best spots", stage.hasSound());
     m.addSeparator();
     for (int i = 1; i <= kMaxPoints; ++i) m.addItem (i, i == 1 ? juce::String ("1, in the middle") : juce::String (i) + ", spread evenly", true, false);
 }
@@ -605,6 +674,17 @@ void ForsakenEditor::pointsMenu (juce::PopupMenu& m)
 void ForsakenEditor::pickPoints (int r)
 {
     if (r == 20) { stage.setPlaces (events); return; }
+    if (r == 21)
+    {
+        std::vector<float> at; for (int i = 0; i < stage.points(); ++i) at.push_back (stage.place (i));
+        bool same = at.size() == spotted.size(); for (size_t i = 0; same && i < at.size(); ++i) same = std::abs (at[i] - spotted[i]) < 2.0e-5f;
+        if (same) { say ("They are on the best spots already"); return; }
+        std::vector<float> a, m; typed.readLatestMemory (a, m);
+        const int n = m.size() >= 5 ? juce::jmin ((int) a.size(), (int) m[2]) : 0; if (n < 256) return;
+        spotted = bestSpots (a.data(), m.size() >= 8 && m[5] >= m[2] && (int) a.size() >= 2 * n ? a.data() + n : nullptr, n, m[0] > 1000.0f ? m[0] : 48000.0, at);
+        stage.setPlaces (spotted); set.renderNow();
+        return;
+    }
     std::vector<float> at; for (int i = 0; i < r; ++i) at.push_back ((float) (i + 1) / (float) (r + 1));
     stage.setPlaces (at);
 }
@@ -622,7 +702,7 @@ void ForsakenEditor::tick()
         if (changed || captured) readSound();
         if (captured) stage.live = ! stage.hasSound();
         set.poll (changed, sound.hasSound());
-        const juce::String c = v.cancelled && ! v.tapped && juce::roundToInt (typed.getParam (pRearm)) == raReleased ? "Release" : "Cancel", pl = v.playing || v.playEnding ? "Stop" : "Play";
+        const juce::String c = v.waiting || (v.cancelled && ! v.tapped && juce::roundToInt (typed.getParam (pRearm)) == raReleased) ? "Release" : "Cancel", pl = v.playing || v.playEnding ? "Stop" : "Play";
         if (cancelPill->getButtonText() != c) cancelPill->setButtonText (c);
         if (playPill->getButtonText() != pl) playPill->setButtonText (pl);
     }
@@ -633,22 +713,25 @@ void ForsakenEditor::tick()
 void ForsakenEditor::footer (juce::String& left, juce::String& right)
 {
     left = juce::String (kEndingNames[juce::jlimit (0, kNumEndings - 1, juce::roundToInt (typed.getParam (pEnding)))]) + "   .   " + juce::String (stage.points()) + (stage.points() == 1 ? " exit" : " exits");
-    right = sk::gm::layout (proc.getTotalNumOutputChannels()) + "   .   1.5 ms latency";
+    std::vector<float> prm ((size_t) kNumParams); for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = typed.getParam (i);
+    const double sr = typed.getSampleRate() > 0.0 ? typed.getSampleRate() : 48000.0, late = 1000.0 * ForsakenTraits::latencyFor (prm.data(), sr) / sr;
+    right = sk::gm::layout (proc.getTotalNumOutputChannels()) + "   .   " + (late < 10.0 ? juce::String (late, 1) : juce::String (juce::roundToInt (late))) + " ms latency";
 }
 
 void ForsakenEditor::status (juce::String& s)
 {
     if (msgTicks > 0 && msg.isNotEmpty()) { s = msg; return; }
     const auto& v = stage.view;
+    const int way = juce::roundToInt (typed.getParam (pWay));
     if (v.recording) { s = "Recording... (it stops when it goes quiet)"; return; }
     if (v.armed) { s = "Armed: play the sound on the track"; return; }
     if (v.cancelled && ! v.playing && ! v.playEnding)
     {
         const int r = stage.view.tapped ? (int) raEnding : juce::roundToInt (typed.getParam (pRearm));
-        s = r == raReleased ? "Cut. Silent until released" : r == raNextSound ? "Cut. Waiting for the next sound" : "Cut. Back after the ending";
+        s = v.waiting && r != raEnding ? "Cut. Waiting for quiet" : r == raReleased ? "Cut. Silent until released" : r == raNextSound ? "Cut. Waiting for the next sound" : "Cut. Back after the ending";
         return;
     }
-    if (! stage.hasSound()) { s = "Passing the track through until you cancel it"; return; }
+    if (! stage.hasSound() || (stage.live && way == wayItself)) { s = way == wayItself ? "Lets " + juce::String (typed.getParam (pThrough), 2) + " s of each new sound through, then cuts it" : juce::String ("Passing the track through until you cancel it"); return; }
     std::vector<float> prm ((size_t) kNumParams); for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = typed.getParam (i);
     const int want = juce::roundToInt (prm[pVariations]), fit = variationsThatFit (prm.data(), stage.seconds());
     s = set.busy() ? juce::String ("Making the endings...") : juce::String (set.takeCount()) + (set.takeCount() == 1 ? " file ready" : " files ready");

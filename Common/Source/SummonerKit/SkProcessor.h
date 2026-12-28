@@ -310,7 +310,14 @@ namespace sk
     // opt-in: Traits::tailFor (const float* values, double bpm): the tail with the settings as they are, instead of tailSeconds() (Horizon's fall is 2 to 30 s)
     template <class X, class = void> struct HasTailFor : std::false_type {};
     template <class X> struct HasTailFor<X, std::void_t<decltype (X::tailFor ((const float*) nullptr, 120.0))>> : std::true_type {};
-
+    // opt-in: Traits `static constexpr bool kLatencyFromParams = true; static int latencyFor (const float* params, double sr);`: the latency depends on
+    // parameters, and the host is told the right one before audio runs (prepareToPlay, a loaded session, a change from the window) (Forsaken).
+    // The engine gets its parameters once in prepareToPlay for that, right after its own prepare().
+    template <class X, class = void> struct LatencyFromParams : std::false_type {};
+    template <class X> struct LatencyFromParams<X, std::void_t<decltype (X::kLatencyFromParams)>> : std::bool_constant<X::kLatencyFromParams> {};
+    // opt-in: Traits `static constexpr int kLinkKeepFirst = ..., kLinkKeepLast = ...;`: parameters Summoner Link never moves (Forsaken).
+    template <class X, class = void> struct LinkKeeps : std::false_type { static constexpr int first = 0, last = -1; };
+    template <class X> struct LinkKeeps<X, std::void_t<decltype (X::kLinkKeepFirst), decltype (X::kLinkKeepLast)>> : std::true_type { static constexpr int first = X::kLinkKeepFirst, last = X::kLinkKeepLast; };
     // opt-in: Traits::upgradeState (ValueTree&) fills in what an older session lacks, before it is loaded
     template <class X, class = void> struct HasUpgradeState : std::false_type {};
     template <class X> struct HasUpgradeState<X, std::void_t<decltype (X::upgradeState (std::declval<juce::ValueTree&>()))>> : std::true_type {};
@@ -677,6 +684,7 @@ namespace sk
                 if constexpr (HasMemoryReady<Dsp>::value) dsp.memoryReady();
             }
 
+            if constexpr (LatencyFromParams<T>::value) { float v[N]; for (int i = 0; i < N; ++i) v[i] = raw[(size_t) i]->load(); dsp.setParams (v); }
             latency = dsp.getLatencySamples();
             setLatencySamples (latency);
             int maxLat = latency;
@@ -844,6 +852,7 @@ namespace sk
                     linked = linkSide->target.beginBlock (currentSr, playing, bpm, ppq);
                     if (linked) linkSide->target.modulate (v, vMod, 0);
                     if constexpr (TwoSides<T>::value) if (linked) vMod[TwoSides<T>::param] = v[TwoSides<T>::param];
+                    if constexpr (LinkKeeps<T>::value) if (linked) for (int k = LinkKeeps<T>::first; k <= LinkKeeps<T>::last; ++k) vMod[k] = v[k];
                 }
             if constexpr (HasOffline<Dsp>::value)
                 dsp.setOffline (isNonRealtime());
@@ -920,6 +929,7 @@ namespace sk
                     {
                         linkSide->target.modulate (v, vMod, i);
                         if constexpr (TwoSides<T>::value) vMod[TwoSides<T>::param] = v[TwoSides<T>::param];
+                        if constexpr (LinkKeeps<T>::value) for (int k = LinkKeeps<T>::first; k <= LinkKeeps<T>::last; ++k) vMod[k] = v[k];
                         dsp.setParams (vMod);
                         if constexpr (HasGameDistance<T>::value) distT = juce::jlimit (0.0, 1.0, (double) vMod[T::kGameDistance] / 100.0);
                         if constexpr (GameDistanceCeiling<T>::value >= 0) distCeil = sk::dbToLin ((double) vMod[GameDistanceCeiling<T>::value]);
@@ -1288,6 +1298,13 @@ namespace sk
                 p->setValueNotifyingHost (p->convertTo0to1 (plain));
                 p->endChangeGesture();
             }
+            tellLatency();
+        }
+        // (kLatencyFromParams) the host hears of the latency the parameters ask for, also while no audio runs
+        void tellLatency()
+        {
+            if constexpr (LatencyFromParams<T>::value)
+                if (prepared) { float v[N]; for (int i = 0; i < N; ++i) v[i] = raw[(size_t) i]->load(); setLatencySamples (T::latencyFor (v, currentSr)); }
         }
 
         int numFactoryPresets() const override { return (int) T::presets().size(); }
@@ -1652,6 +1669,7 @@ namespace sk
                             if (auto c = tree.getChildWithProperty ("id", old); c.isValid()) c.setProperty ("id", T::params()[i].id, nullptr);
             if constexpr (HasUpgradeState<T>::value) T::upgradeState (tree);
             apvts.replaceState (tree);
+            tellLatency();
             undoStack.clear(); redoStack.clear(); undoSnap.clear();
             rolled = false;                                      // (the dice's Undo and the steps' belong to what was there before)
             if constexpr (HasMuster<T>::value) { dsp.pattern().forgetUndo(); musterSide->forgetSong(); }

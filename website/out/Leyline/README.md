@@ -2,7 +2,7 @@
 
 *Voice leveler that listens ahead*
 
-**7** presets · **8** controls · **1.8.0** current version · **Key** one-time, works offline
+**7** presets · **8** controls · **1.11.0** current version · **Key** one-time, works offline
 
 ## What it is
 
@@ -23,7 +23,7 @@ Voice leveler that listens ahead: set a loudness and every voice is brought to i
 ## Good to know
 
 - Licence key: paste it with the button in the window (starts with AS-); it works offline.
-- Version 1.2.0.
+- Version 1.11.0.
 
 ## More
 

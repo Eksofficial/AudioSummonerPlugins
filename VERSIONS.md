@@ -121,7 +121,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Effigy (retired) | 0.4.0 |
 | | | Gradient | 0.3.1 |
 | | | Tank | 0.2.2 |
-| | | Forsaken | 0.3.2 |
+| | | Forsaken | 0.4.0 |
 | | | Deadfall | 0.12.2 |
 | | | Caltrop | 0.10.2 |
 | | | Springald | 0.10.2 |
@@ -150,6 +150,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Old sessions:** the kept sound, its audition and its takes are bit-identical to 1.6.2. The one difference is on surround tracks: Horizon folded them into the front pair even at rest; now every speaker passes untouched, and all of them fall.
 - The host is told how long a fall and its echo last (kit, opt-in: `Traits::tailFor` and `TakeSet::ignoreParams`; no other plugin changes).
 - `tests/t_live.cpp` on generated sounds: every layout, joins, landing on the beat, the ways back, loops, random settings, cost. Window compiled with JUCE 8.0.6 and drawn on Linux in both looks; not built for a DAW.
+
+### Forsaken 0.4.0 (2026-12-28): it chooses where to cut
+From the first review round ("a lookahead in live mode so it automatically chooses where to cut").
+- **Three ways to cut, on the live screen.** Exact: on the very next sample, as before. **Best spot**: you ask, and the cut goes to the best place just before that, never later. **By itself**: every new sound is let through for a while (0.60 s, drag it) and then cut once, with nobody pressing anything; 0.4 s of quiet lies between two sounds.
+- **Look-ahead** (gear): 60, 120 or 250 ms, reported to the host. A good place is loud next to the last 0.4 s, not in the attack of a hit, steady for 0.1 s and close to where it was asked for. Settings and automation travel with the sound; a cut has the settings of the moment it was asked for.
+- **A close-up of the last cut**: where it was asked for (gold), where it cut (white) and how far apart they are. The footer shows the latency there is.
+- **Points > Move to the best spots** does the same for the exit points of a kept sound.
+- A new Forsaken starts on Best spot with 120 ms. A session from before opens in Exact and sounds the same, sample for sample; presets leave the three new parameters (at the end of the list) alone.
+- Kit, opt-in, only Forsaken uses it: `SkCutSpot.h` (the chooser), `kLatencyFromParams` / `latencyFor` (the host knows the latency before audio runs), `kLinkKeepFirst` / `kLinkKeepLast` (parameters Puppeteer leaves alone).
+- Checked with generated sounds (`tests/t_look.cpp`) and in the real window on Linux: passing and bypass exact, playback and render on the same sample, 7.1, quick notes, room tone, jumps, changes while playing. In generated words, cuts with little left to end went from 49 % to 23 % (120 ms) and 5 % (250 ms). They do not say that it sounds better.
 
 ### Masonry 1.28.0, Hollow 1.27.0 (2026-12-28): Room is 10 dB quieter
 - **Masonry:** Room's reflections and its Bass Modes are 10 dB lower in new instances: over 47 presets they stood about 5 dB above the dry sound in 7.1 and 8 dB above it on headphones (synthetic voice, loudness weighted). Slapback, the dry sound, Mix and Reflect are unchanged; Mix 100 on a send is 10 dB lower too.

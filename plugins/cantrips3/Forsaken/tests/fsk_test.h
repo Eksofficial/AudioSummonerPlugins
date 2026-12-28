@@ -36,7 +36,7 @@ inline St makeSound (int k, double sr, double secs = 2.0)
     }
     return s;
 }
-inline std::vector<float> defaults() { std::vector<float> p; for (auto& i : kParams) p.push_back (i.def); return p; }
+inline std::vector<float> defaults() { std::vector<float> p; for (auto& i : kParams) p.push_back (i.def); p[pWay] = wayExact; return p; }   // (Exact: what 0.3.1 was; the look-ahead: t_look)
 inline double db (double x) { return 20 * std::log10 (x + 1e-9); }
 inline double rms (const Buf& x, int a, int b) { a = std::max (a, 0); b = std::min (b, (int) x.size()); double e = 0; for (int i = a; i < b; ++i) e += (double) x[(size_t) i] * x[(size_t) i]; return std::sqrt (e / std::max (1, b - a)); }
 // power spectrum centroid (log-free, Hann), Hz
