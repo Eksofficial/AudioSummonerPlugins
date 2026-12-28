@@ -87,6 +87,18 @@ static void order()
         }
     }
 }
+static void orderLead()
+{   // the order line and a kick whose hits start early (Deadfall's falling weight): it changes over before the bar, and is not sent back
+    static constexpr int line[4] = { 0, 1, 2, 3 };
+    for (int host = 0; host < 2; ++host) for (int block : { 64, 700, 2048 })
+    {
+        auto bus = newBus(); Plug a (*bus, kKick, 1), b (*bus, kHats, 2); a.lead = 0.5; Host h; h.p = { &a, &b }; h.plays = host; h.n = block; h.late = 0.02;
+        for (auto* q : { &a, &b }) for (int s = 0; s < steps::kSlots; ++s) { auto& page = s == 0 ? static_cast<steps::Page&> (q->pat) : q->pat.kept[s]; page.wipe(); page.length = 16; page.on[0] = 1; page.on[4 + s] = 1; }
+        auto* g = a.side.line(); for (int i = 0; i < 4; ++i) g->section[i] = line[i]; g->sections = 4; g->ordered = 1; if (! host) { h.go (.2); a.pat.play = true; }
+        h.go (17.0); int right = 0; for (std::size_t i = 0; i < a.hits.size() && i < b.hits.size() && a.hits[i].second == b.hits[i].second && (i == 0 || std::labs (b.hits[i].first - a.hits[i].first - 12000) < 2); ++i) ++right;
+        check (right >= 16, std::string (host ? "with the host" : "without the host") + ", hits that start early keep to the order line, blocks of " + std::to_string (block) + " (hits right)", right);
+    }
+}
 static void reactions()
 {
     for (int host = 0; host < 2; ++host) for (int block : { 64, 700 })
@@ -130,4 +142,4 @@ static void left()
     set (*d.line()); d.setGroup (6); d.setGroup (5); check (d.line()->sections == 0 || c.line()->sections == 4, "a group that was left empty forgets too", d.line()->sections.load());
     Side e; e.attach (*bus, 6, kBolt, "e", 9, 3000); steps::Pattern p; p.on[0] = p.on[2] = 1; e.publish (p); const int slot = p.slot.load(); p.slide[2] = 1; e.publish (p); check (e.self()->page[slot].slide[2] == 1, "a slide alone reaches the others", e.self()->page[slot].slide[2].load());
 }
-int main (int n, char** a) { const std::string p = n > 1 ? a[1] : "all"; if (p == "all" || p == "start") start(); if (p == "all" || p == "slots") slots(); if (p == "all" || p == "order") order(); if (p == "all" || p == "left") left(); if (p == "all" || p == "reactions") reactions(); if (p == "all" || p == "blocks") blocks(); if (p == "all" || p == "table") table(); std::printf ("%s: %d failed\n", p.c_str(), fails); return fails; }
+int main (int n, char** a) { const std::string p = n > 1 ? a[1] : "all"; if (p == "all" || p == "start") start(); if (p == "all" || p == "slots") slots(); if (p == "all" || p == "order") { order(); orderLead(); } if (p == "all" || p == "left") left(); if (p == "all" || p == "reactions") reactions(); if (p == "all" || p == "blocks") blocks(); if (p == "all" || p == "table") table(); std::printf ("%s: %d failed\n", p.c_str(), fails); return fails; }

@@ -38,10 +38,9 @@ namespace tst
             for (int s = 0; s < std::min (kShields, p.lanes()); ++s) lay (p, s, l[(std::size_t) s], c, r, false);
             guard (p);
         }
-        if (c.what & kPitch) for (int s = 0; s < kShields; ++s)
-        {
-            const int id = at (s, oTune); const float to = (float) b.offset();
-            set (v, kParams, id, c.strength == kNew ? to : c.strength == kVary ? std::round ((v[id] + to) * 0.5f) : v[id] + (to > v[id] ? 1.0f : to < v[id] ? -1.0f : 0.0f));
+        if (c.what & kPitch)
+        {   // all shields together, so that a kit keeps the steps between them
+            const float by = keyStep (v[at (0, oTune)], c, b); for (int s = 0; s < kShields; ++s) { const int id = at (s, oTune); set (v, kParams, id, v[id] + by); }
         }
         if (c.what & kSounds)
         {
@@ -66,6 +65,7 @@ namespace tst
     inline void playSong (const sk::songs::Song& s, float* v, sk::steps::Pattern& p)
     {
         using sk::roll::set;
-        sk::songs::writeAll (p, s.part[3], false, s.swing); for (int i = 0; i < kShields; ++i) set (v, kParams, at (i, oTune), (float) sk::songs::bandOf (s).offset());
+        sk::songs::writeAll (p, s.part[3], false, s.swing);
+        const float by = sk::roll::intoKey (v[at (0, oTune)], sk::songs::bandOf (s)); for (int i = 0; i < kShields; ++i) set (v, kParams, at (i, oTune), v[at (i, oTune)] + by);
     }
 }

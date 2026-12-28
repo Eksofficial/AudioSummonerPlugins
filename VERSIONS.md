@@ -120,10 +120,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.2.0 |
 | | | Tank | 0.2.0 |
 | | | Forsaken | 0.3.0 |
-| | | Deadfall | 0.11.0 |
-| | | Caltrop | 0.9.0 |
+| | | Deadfall | 0.11.1 |
+| | | Caltrop | 0.9.1 |
 | | | Springald | 0.9.0 |
-| | | Testudo | 0.9.0 |
+| | | Testudo | 0.9.1 |
 | | | Palisade | 0.6.0 |
 | DownmixCheck | 1.16.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -141,6 +141,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Deadfall 0.11.1, Caltrop 0.9.1, Testudo 0.9.1 (2026-12-28): songs play the right sections and keep their sounds' tuning
+- Deadfall with a fall in time (1/8 to 1 bar): the Muster's order line no longer sends it back to the section before when it changes over early for its first hit.
+- Songs and the dice's Pitch: Caltrop and Testudo move into the key the short way from where their sound is tuned. Low gongs stay low, high hats high, and Testudo's shields keep the steps between them (before, every shield got the same tuning). Songs sound different where a preset has a tuning of its own.
+
 ### Prism 4.0.1 (2026-12-28): Purge no longer clicks, and only Times From hands the times to the stone
 - Purge on a sound that is still playing: the echoes come back faded in instead of with a click.
 - Purge now also clears a frozen loop and what Repeat was about to play again.

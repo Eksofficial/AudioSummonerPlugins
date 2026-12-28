@@ -182,8 +182,12 @@ namespace sk { namespace muster
             {
                 const double len = steps::kBar * std::clamp (bars, 1, 4), here_ = std::max (0.0, with ? ppq : mine_); const auto part = (std::int64_t) std::floor ((here_ + 1.0e-6) / len);
                 auto letter = [&] (std::int64_t k) { return std::clamp (g->section[(int) (k % many)].load(), 0, steps::kSlots - 1); };
-                if (p.slot.load() != letter (part)) p.change (letter (part));
-                if (letter (part + 1) != letter (part)) p.want (letter (part + 1), (double) (part + 1) * len); else { p.next.store (-1); p.nextAt.store (-1.0); }
+                // (hits that start early have changed over already, a lead before the end of the section: that is not to be taken back)
+                const bool ahead = lead > 0.0 && p.slot.load() == letter (part + 1) && here_ >= (double) (part + 1) * len - lead - 1.0e-6;
+                if (ahead) { p.next.store (-1); p.nextAt.store (-1.0); }
+                else if (p.slot.load() != letter (part)) p.change (letter (part));
+                if (ahead) {}
+                else if (letter (part + 1) != letter (part)) p.want (letter (part + 1), (double) (part + 1) * len); else { p.next.store (-1); p.nextAt.store (-1.0); }
             }
             const double pos = hostPlaying ? ppq : mine_; m.runs.store (with ? 2 : plays ? 1 : 0); m.pos.store (pos); m.slot.store (p.slot.load()); m.next.store (p.next.load()); m.nextAt.store (p.nextAt.load()); m.step.store (p.now.load());
 

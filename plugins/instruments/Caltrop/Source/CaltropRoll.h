@@ -36,8 +36,7 @@ namespace clt
         }
         if (c.what & kPitch)
         {
-            sk::roll::Rng r = rngOf (c, me, 1); const float to = (float) b.offset();
-            set (v, kParams, pTune, c.strength == kNew ? to : c.strength == kVary ? std::round ((v[pTune] + to) * 0.5f) : v[pTune] + (to > v[pTune] ? 1.0f : to < v[pTune] ? -1.0f : 0.0f));
+            set (v, kParams, pTune, v[pTune] + keyStep (v[pTune], c, b));
         }
         if (c.what & kSounds)
         {
@@ -51,7 +50,7 @@ namespace clt
     inline void playSong (const sk::songs::Song& s, float* v, sk::steps::Pattern& p)
     {
         using sk::roll::set;
-        sk::songs::writeAll (p, s.part[1], false, s.swing); set (v, kParams, pTune, (float) sk::songs::bandOf (s).offset());
+        sk::songs::writeAll (p, s.part[1], false, s.swing); set (v, kParams, pTune, v[pTune] + sk::roll::intoKey (v[pTune], sk::songs::bandOf (s)));
         // the pad row 1 strikes is the song's preset's, not what was there before
         for (int i = 0; i < kNumPresets; ++i) if (std::string (presets()[(std::size_t) i].name) == s.part[1].preset) { p.note.store (keyOf (presetExtra (i).pad)); p.keyChosen.store (true); }
     }

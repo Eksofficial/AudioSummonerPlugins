@@ -134,6 +134,16 @@ namespace sk { namespace roll
         else if (c.strength == kVary) { if (r.chance (0.5f)) set (v, info, id, fresh); }
         else if (! source && v[id] > info[id].lo) set (v, info, id, v[id] + (r.nextFloat() - 0.5f) * 0.08f * (info[id].hi - info[id].lo));
     }
+    // how far an untuned machine is moved into the key, in semitones: the short way from where its sound is tuned, so that a low gong stays low and
+    // a high hat high. stayNear: what would end more than an octave from the middle, and further out than it was, goes the other way
+    inline float intoKey (float now, const Band& b, bool stayNear = false)
+    {
+        float d = std::fmod ((float) b.offset() - std::round (now), 12.0f); if (d > 6.0f) d -= 12.0f; else if (d < -5.0f) d += 12.0f;
+        const float to = std::round (now) + d; if (stayNear && std::abs (to) > 12.0f && std::abs (to) > std::abs (now)) d += to > 0.0f ? -12.0f : 12.0f;
+        return std::round (now) + d - now;
+    }
+    // the same for a roll's strength: all of it, half of it, or one semitone
+    inline float keyStep (float now, const Choice& c, const Band& b) { const float d = intoKey (now, b, true); return c.strength == kNew ? d : c.strength == kVary ? std::round (0.5f * d) : d > 0.5f ? 1.0f : d < -0.5f ? -1.0f : 0.0f; }
     // the random amounts and Vary
     inline void loose (float* v, const ParamInfo* info, const Choice& c, Rng& r, int vary, int first, int count)
     {

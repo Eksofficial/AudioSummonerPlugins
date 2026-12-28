@@ -111,6 +111,25 @@ static void songsOf (const char* name, int part, const sk::ParamInfo* info, int 
     }
 }
 
+// a song and the dice move an untuned machine into the key the short way: its own tuning, and the steps between Testudo's shields, stay
+static void keys()
+{
+    for (int i = 0; i < sk::songs::kSongs; ++i)
+    {
+        const auto& s = sk::songs::song (i); const auto b = sk::songs::bandOf (s); const auto near = [&] (float was, float is) { const float cls = std::fmod (is - (float) b.offset() + 120.0f, 12.0f); return std::abs (is - was) <= 6.5f && (cls < 0.01f || cls > 11.99f); };
+        for (const auto& q : clt::presets()) if (std::string (q.name) == s.part[1].preset) { auto v = sk::presetValues (q, clt::kParams, clt::kNumParams); const float was = v[clt::pTune]; auto d = std::make_unique<clt::Dsp>(); clt::playSong (s, v.data(), d->pattern()); check (near (was, v[clt::pTune]), std::string (s.name) + ": Caltrop keeps its sound's tuning"); }
+        for (const auto& q : tst::presets()) if (std::string (q.name) == s.part[3].preset)
+        {
+            auto v = sk::presetValues (q, tst::kParams, tst::kNumParams); const auto was = v; auto d = std::make_unique<tst::Dsp>(); tst::playSong (s, v.data(), d->pattern()); const int one = tst::at (0, tst::oTune); check (near (was[(std::size_t) one], v[(std::size_t) one]), std::string (s.name) + ": Testudo keeps its sound's tuning");
+            for (int k = 1; k < tst::kShields; ++k) { const auto id = (std::size_t) tst::at (k, tst::oTune); check (std::abs ((v[id] - v[(std::size_t) one]) - (was[id] - was[(std::size_t) one])) < 0.01f, std::string (s.name) + ": Testudo keeps the steps between its shields"); }
+        }
+    }
+    for (const float start : { -9.0f, 0.0f, 7.0f, 19.0f })
+    {   // rolled again and again it does not wander off
+        float t = start; for (std::uint32_t k = 1; k <= 500; ++k) { sk::roll::Choice c; c.seed = k * 7919u; c.strength = sk::roll::kNew; t += sk::roll::keyStep (t, c, sk::roll::band (c.seed)); check (std::abs (t) <= std::max (12.0f, std::abs (start) + 0.01f), "a roll's tuning stays near"); }
+    }
+}
+
 int main (int argc, char** argv)
 {
     const std::string which = argc > 1 ? argv[1] : "";
@@ -126,6 +145,7 @@ int main (int argc, char** argv)
         [] (const std::vector<float>& v, int i) { pal::render::Job j; j.params = v; j.maxSec = 1.5; j.stake = i % pal::kStakes; return pal::render::take (j, 0); }, false);
     if (which == "songs")
     {
+        keys();
         songsOf<dfl::Dsp> ("Deadfall", 0, dfl::kParams, dfl::kNumParams, dfl::presets(), dfl::playSong);
         songsOf<clt::Dsp> ("Caltrop", 1, clt::kParams, clt::kNumParams, clt::presets(), clt::playSong);
         songsOf<spr::Dsp> ("Springald", 2, spr::kParams, spr::kNumParams, spr::presets(), spr::playSong);
