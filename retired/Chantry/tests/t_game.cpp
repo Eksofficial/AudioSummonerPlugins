@@ -1,5 +1,5 @@
 // Chantry GAME page engine test (Crowd, Menace).
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Chantry/Source plugins/console/Chantry/tests/t_game.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Chantry/Source retired/Chantry/tests/t_game.cpp
 #include "ChantryDsp.h"
 #include <cstdio>
 #include <functional>

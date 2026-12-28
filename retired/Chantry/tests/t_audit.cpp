@@ -1,4 +1,4 @@
-// Chantry audit test (synthetic sound). g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Chantry/Source plugins/console/Chantry/tests/t_audit.cpp
+// Chantry audit test (synthetic sound). g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Chantry/Source retired/Chantry/tests/t_audit.cpp
 #include "ChantryDsp.h"
 #include <cstdio>
 #include <limits>

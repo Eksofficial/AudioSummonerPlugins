@@ -166,7 +166,7 @@ Console-based modules take the console's engine with fewer controls; new ones ar
 | Brand | Saturator | Fray / Anvil | 6 types, Drive, Tone, Mix, Auto Gain |
 | Strike | Transient | Anvil / Temper | Attack, Sustain, Speed |
 | Undertow | Weight | Thud | Weight, Tune, Make Room |
-| Choir | Chorus / Doubler | Chantry | Voices, Width, Rate, Mix |
+| Choir | Chorus / Doubler | Chantry (retired) | Voices, Width, Rate, Mix |
 | Echoes | Delay | Prism | Time / Sync, Feedback, Tone, Ping Pong, Mix |
 | Apse | Reverb | Vault | Room (`< >`: Chamber, Small Hall, Cathedral, Plate, Crypt, Forest), Size, Decay, Pre-delay, Mix, Duck, Freeze, decay window |
 | Gilding | Colour EQ | new | Low Boost / Atten / Freq, High Boost / Atten / Freq |

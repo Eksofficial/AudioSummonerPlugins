@@ -1,5 +1,5 @@
 // Chantry Send: Channel (a line goes whole to one channel / speaker) against Pan (the older cosine-law pan).
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Chantry/Source plugins/console/Chantry/tests/t_send.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Chantry/Source retired/Chantry/tests/t_send.cpp
 #define private public
 #include "ChantryDsp.h"
 #undef private

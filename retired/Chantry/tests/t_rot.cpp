@@ -1,5 +1,5 @@
 // Chantry Rotate on a stereo track.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Chantry/Source plugins/console/Chantry/tests/t_rot.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Chantry/Source retired/Chantry/tests/t_rot.cpp
 #include "ChantryDsp.h"
 #include <cstdio>
 #include <random>

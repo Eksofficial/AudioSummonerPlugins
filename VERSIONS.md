@@ -54,7 +54,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.12.3 |
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
-| | | Conflux | 1.23.4 |
+| | | Conflux (retired) | 1.23.4 |
 | | | Vessel | 2.13.0 |
 | | | Exorcist | 2.4.0 |
 | | | Herald | 1.9.1 |
@@ -93,7 +93,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 4.0.2 |
 | | | Vane | 1.26.1 |
-| | | Chantry | 1.31.0 |
+| | | Chantry 2 | 2.0.0 |
+| | | Chantry (retired) | 1.31.0 |
 | | | Chisel | 1.28.0 |
 | | | Nimbus | 1.24.1 |
 | | | Anvil | 1.21.0 |
@@ -117,7 +118,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.5.0 |
 | | | Scour | 0.7.0 |
-| | | Effigy | 0.4.0 |
+| | | Effigy (retired) | 0.4.0 |
 | | | Gradient | 0.2.0 |
 | | | Tank | 0.2.0 |
 | | | Forsaken | 0.3.0 |
@@ -126,7 +127,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Springald | 0.10.0 |
 | | | Testudo | 0.10.0 |
 | | | Palisade | 0.7.0 |
-| DownmixCheck | 1.16.0 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.16.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.11.0 | | |
 | Masonry | 1.26.1 | | |
@@ -161,6 +162,24 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Fixed:** a patch of your own is saved in your preset; undo after loading a session no longer empties the patch; UNDO and REDO are greyed out when they should be (TIDY and UNDO were); MY PRESETS and ROLL open their menus under the right buttons; a dial jump after an edit; the star by a preset's name shows an edited patch. Solo Vigil and Gated Pad let their pad through.
 - Sessions saved before this sound the same (63 old presets compared, bit for bit, offline).
 - Kit, opt-in, nothing else changes: `kExtraLive`, `startPreset`, `presetGroupTitle` (`docs/KIT.md`).
+
+### Chantry 2 2.0.0 (2026-12-28): a simple multi-effect, in place of Chantry and Conflux
+Four effects in a row, ten to choose from: Reverb, Shimmer, Echo, Stutter, Grains, Dirt, Strings, Choir, Sweep and Filter. Details in `docs/CHANTRY2.md`.
+- Each effect has one **Amount**, two dials of its own and a **Move** (Still, Breathes, Follows the sound, Answers the effect before it). **Intensity** moves all four Amounts; **Duck** is one dial, without a pop-up.
+- The dice: **Roll** picks a new chain, **Nudge** makes a small variation, and a locked place is left alone. UNDO takes the last one back.
+- 33 presets for music, voice and game sounds. The window is one page on 3D plates, in light and dark.
+- A new plugin id (`Chn2`) and preset folder: projects with the first Chantry are not touched. It opens with a Chantry key or a Pillars key.
+- **Chantry and Conflux are retired** (last versions 1.31.0 and 1.23.4): moved to `retired/`, and out of CMake, the names, descriptions, workflows, tags and lists. Their licence products stay.
+- **Kit, opt-in** (no other plugin changes): a console `Dial` can stand for a chosen parameter (`Dial::pick`, `pickLabel`).
+- REAPER Conjurer: its ten chains with Chantry now use Chantry 2.
+- Tests: `t_chantry2.cpp`, `t_presets.cpp`, `level.cpp` (made-up sounds); the window drawn and clicked on Linux. Not built as a VST3.
+
+### DownmixCheck 1.16.1 (2026-12-28): no inversion buttons on ACTIVITY
+- The small inversion buttons sat on top of ACTIVITY's first row. They now show only on LEVELS, where they sit above each meter; a channel you inverted stays inverted. The sound is unchanged.
+
+### Effigy retired (2026-12-28)
+Moved to `retired/Effigy`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, `build-cantrips3.yml` and Build Set 5. Last version 0.4.0.
+
 ### Anvil 1.21.0 (2026-12-28): all four bands at once, three colours, and a meter for every speaker
 - **ALL BANDS**, a strip under the graph: one key sets the saturator of all four bands (it reads MIXED while they differ, and PUT THE FOUR BACK undoes it), and **Drive All** adds to every band's Drive. The bands' own dials stay where they are; each shows its total and a mark, MAX at 100.
 - What Drive All adds is held to about the same loudness: at 60 a drum loop, a chord and a quiet chord move by about 2.5 dB at most (by up to 14 dB without it). At 100 a loop can rise 3 to 5 dB, Fold the most. A band's own Drive sounds as before.

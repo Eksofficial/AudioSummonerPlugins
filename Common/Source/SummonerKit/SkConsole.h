@@ -1,6 +1,6 @@
 #pragma once
 
-// The console: the retro control-room window of Temper and Prism, as a kit base class for the plugins that follow them (Vane, Chantry, Chisel).
+// The console: the retro control-room window of Temper and Prism, as a kit base class for the plugins that follow them (Vane, Chantry 2, Chisel).
 // Cream plastic and dark CRT screens with a DARK key that turns it into the family's slate (SkSlate.h: nails, runes, the haunting).
 // A plugin derives from `Console`, adds panels and captions, makes keys, dials and screens, and overrides tick() and levels().
 // Temper and Prism keep their own copies of these widgets for now.
@@ -223,6 +223,8 @@ namespace sk::con
     public:
         // opt-in: while altOn() is true the dial stands for another parameter (altIndex) under altLabel (Vane: Orbit Rate becomes One Turn when Sync is on)
         int altIndex = -1; juce::String altLabel; std::function<bool()> altOn;
+        // opt-in: the dial stands for whatever parameter pick() returns (-1 = keep the last one), under pickLabel() (Chantry 2: the effect chosen on a card)
+        std::function<int()> pick; std::function<juce::String()> pickLabel;
         std::function<bool()> enabledIf;                       // opt-in: while it returns false the dial is greyed out and takes no mouse (Fray: Mid / High Drive in 1 Band)
         bool active() const { return ! enabledIf || enabledIf(); }
         // opt-in: while greyOn() is true the dial is drawn dimmed (the setting is not used right now); it still takes the mouse (Vane: Fly Position while Auto is on)
@@ -241,10 +243,11 @@ namespace sk::con
         void follow()
         {
             const bool a = altIndex >= 0 && altOn && altOn();
-            const int want = a ? altIndex : baseIndex;
+            const int chosen = pick ? pick() : -1, want = pick ? (chosen >= 0 ? chosen : index) : (a ? altIndex : baseIndex);
+            if (pick && pickLabel && label != pickLabel()) { label = pickLabel(); repaint(); }
             if (want == index) return;
             if (dragging && prm != nullptr) prm->endChangeGesture();
-            dragging = false; index = want; label = a ? altLabel : baseLabel;
+            dragging = false; index = want; if (! (pick && pickLabel)) label = a ? altLabel : baseLabel;
             prm = proc.state->getParameter (proc.info (index).id); setTooltip (proc.paramHelp (index));
             sk::help::setTipTitle (*this, juce::String (proc.info (index).name));   // the tip card's heading
             lastValue = -1.0e9f; repaint();
@@ -416,8 +419,8 @@ namespace sk::con
             const juce::Rectangle<float> vr (b.getCentreX() - vw * 0.5f, b.getBottom() - valueH, vw, valueH);
             if (! dark) { g.setColour (kScreen); g.fillRoundedRectangle (vr, 3.0f); }
             g.setColour (hw ? kInkDim : kText); g.setFont (mono (9.5f));
-            g.drawText (skc::formatValue (proc.info (index), proc.getParam (index)), vr, juce::Justification::centred, true);
-            if (! active()) { g.setColour (kCream.withAlpha (0.66f)); g.fillRect (b.expanded (0.0f)); }
+            g.drawText (pick && ! active() ? juce::String ("-") : skc::formatValue (proc.info (index), proc.getParam (index)), vr, juce::Justification::centred, true);
+            if (! active() && ! pick) { g.setColour (kCream.withAlpha (0.66f)); g.fillRect (b.expanded (0.0f)); }
         }
     private:
         void timerCallback() override

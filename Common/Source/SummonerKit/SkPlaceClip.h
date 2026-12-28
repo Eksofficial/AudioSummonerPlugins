@@ -1,6 +1,6 @@
 #pragma once
 // Copy and paste a place between consoles (the preset menu's PLACE section): the settings that mean the same on every console that has them.
-//   gdist      Distance (SkDistance.h)                       Anvil, Chantry, Nimbus, Prism, Vane, Fray, Temper, Thud, Vault
+//   gdist      Distance (SkDistance.h)                       Anvil, Chantry 2, Nimbus, Prism, Vane, Fray, Temper, Thud, Vault
 //   distance   Radius (how far out on the speaker ring)      Nimbus, Prism, Temper (Thud's "distance" is its far hit: not copied)
 //   rearlvl    Rear Level                                    Chantry, Nimbus, Prism, Temper
 //   occ, occside, occwidth, occleak   the wall               Prism, Vane, Vault
