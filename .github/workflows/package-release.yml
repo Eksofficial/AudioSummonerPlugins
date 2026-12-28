@@ -46,6 +46,19 @@ jobs:
             gh run download "$id" -R "$GITHUB_REPOSITORY" -p '*-VST3-macOS' -D "$RUNNER_TEMP/mac/$id" || echo "::warning::No Mac builds in run $id"
           done
           mkdir -p "$RUNNER_TEMP/mac"
+          # a later run id wins: drop the same plugin's build from the earlier runs (a rebuilt plugin replaces the old one)
+          ids=($RUN_IDS)
+          for side in win mac; do
+            declare -A seen=()
+            for ((i=${#ids[@]}-1; i>=0; i--)); do
+              for d in "$RUNNER_TEMP/$side/${ids[$i]}"/*-v*-VST3-*; do
+                [ -d "$d" ] || continue
+                b=$(basename "$d"); name=${b%-v*}
+                if [ -n "${seen[$name]:-}" ]; then echo "$side: $b replaced by ${seen[$name]}"; rm -rf "$d"; else seen[$name]=$b; fi
+              done
+            done
+            unset seen
+          done
 
       - name: Zip
         run: |
