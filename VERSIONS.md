@@ -147,7 +147,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ### Horizon 1.7.0 (2026-12-28): a live mode
 - **LIVE tab:** the track itself falls into the hole, with no delay, and comes back at the horizon over its last echo. A click on the plate, LET IT FALL, the new **Fall** setting or a MIDI note starts it; a second click brings the track back at once. SOUND is the window as it was.
 - **Fall Length** (Fall Time, or 4 to 32 beats of the host: it lands on the beat, through tempo changes and loops), **Track Returns** (at the horizon, when released, on the next sound), **MIDI Notes Start It** (under the gear, off by default). Presets leave the four new settings alone.
-- **Old sessions:** the kept sound, its audition and its takes are bit-identical to 1.6.1. The one difference is on surround tracks: Horizon folded them into the front pair even at rest; now every speaker passes untouched, and all of them fall.
+- **Old sessions:** the kept sound, its audition and its takes are bit-identical to 1.6.2. The one difference is on surround tracks: Horizon folded them into the front pair even at rest; now every speaker passes untouched, and all of them fall.
 - The host is told how long a fall and its echo last (kit, opt-in: `Traits::tailFor` and `TakeSet::ignoreParams`; no other plugin changes).
 - `tests/t_live.cpp` on generated sounds: every layout, joins, landing on the beat, the ways back, loops, random settings, cost. Window compiled with JUCE 8.0.6 and drawn on Linux in both looks; not built for a DAW.
 
