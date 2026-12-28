@@ -13,3 +13,6 @@ summoner_add_plugin(Anvil Anvl "Fx|Dynamics"
     ${CMAKE_CURRENT_LIST_DIR}/Source/AnvilParams.h
 )
 target_link_libraries(Anvil PRIVATE AnvilAssets)
+
+# The grimoire lettering and the diamond on the dials; the window stays 3D (docs/design-system/grimoire-skin.md)
+summoner_grimoire_lettering(Anvil)

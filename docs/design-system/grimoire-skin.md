@@ -43,6 +43,12 @@ On `_cards`: Exorcist, Coven, Colosseum, Glacier, Gurdy, Herald, Liturgy, Slumbe
 On `_rite`: Crema, Ono, Throng, Tongues, Revenant, Starchaser, Wayfarer, Farcall, and Sanctum's frame (with `SK_NO_LIGHT`: it has no Light mode).
 On `_window`: Atlas, Hollow, Masonry, Pan71, Scribe, Apothecary.
 
+## Pillars: the lettering only
+The Pillars keep their rendered 3D windows (Kristoff: never port them to the flat look). `summoner_grimoire_lettering(<Name>)` gives a console window
+(`SkConsole.h`, and Temper's own copy) Cormorant on the panels, the keys and the name plate, and a diamond on the dials (`sk::slate::letter`, `titled`,
+`namePlate`, `dialDiamond` in `SkSlate.h`). What stands on a screen stays in the console's mono face.
+On it: Anvil, Chantry 2, Nimbus, Prism, Vane, Fray, Temper, Thud, Vault, Warden. Not Chisel: it has a window of its own.
+
 ## Digits
 The two Cormorant files in `Common/Fonts` have the font's own lining figures in place of the old-style ones (OFL; no reserved name), so numbers
 stand at full height. They are about 6% wider: use `drawFittedText` for values in tight boxes.

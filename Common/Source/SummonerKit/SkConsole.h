@@ -131,6 +131,12 @@ namespace sk::con
     }
     inline void caption (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, juce::Colour c, juce::Justification j = juce::Justification::centredLeft)
     {
+        if (sk::slate::kBook)
+        {
+            const auto t2 = sk::slate::titled (t);
+            g.setColour (dark ? c : c.darker (0.7f)); sk::slate::letter (g, dark ? sk::slate::corrupt (t2, r.getX() > 0 ? (int) r.getX() * 31 + (int) r.getY() : 0) : t2, r.expanded (0.0f, 2.0f), r.getHeight() < 12.5f ? 11.5f : 13.0f, j);
+            return;
+        }
         g.setColour (c); g.setFont (dark ? sk::slate::font (9.5f).withExtraKerningFactor (0.1f) : mono (9.5f)); g.drawText (dark ? sk::slate::corrupt (t.toUpperCase(), r.getX() > 0 ? (int) r.getX() * 31 + (int) r.getY() : 0) : t, r, j, false);
     }
 
@@ -180,6 +186,7 @@ namespace sk::con
                 const auto cap = b.reduced (0.8f, 0.0f).withTrimmedTop (0.4f).withTrimmedBottom (1.8f);
                 if (down || over) { g.setColour (down ? juce::Colours::black.withAlpha (0.16f) : juce::Colours::white.withAlpha (0.07f)); g.fillRoundedRectangle (cap, 4.5f); }
                 g.setColour (on ? (dark ? sk::slate::bg : litInk.getARGB() != 0 ? litInk : lc.darker (0.9f)) : (dark ? sk::slate::ink : kInk));
+                if (sk::slate::kBook) { if (! dark) g.setColour (on ? lc.darker (2.4f) : kInk.darker (0.7f)); sk::slate::letter (g, sk::slate::titled (text), cap.reduced (2.0f, 0.0f).translated (0.0f, down ? 1.0f : 0.0f), sk::slate::bookPx (font), juce::Justification::centred); return; }
                 g.setFont (dark ? sk::slate::font (font * 0.95f).withExtraKerningFactor (0.06f) : mono (font));
                 g.drawText (dark ? text.toUpperCase() : text, cap.reduced (2.0f, 0.0f).translated (0.0f, down ? 1.0f : 0.0f), juce::Justification::centred, true);
                 return;
@@ -193,6 +200,7 @@ namespace sk::con
             g.fillRoundedRectangle (face, 4.5f);
             g.setColour (juce::Colours::black.withAlpha (0.18f)); g.drawRoundedRectangle (face, 4.5f, 1.0f);
             g.setColour (on ? (litInk.getARGB() != 0 ? litInk : lc.darker (0.9f)) : kInk);
+            if (sk::slate::kBook) { g.setColour (on ? lc.darker (2.4f) : kInk.darker (0.7f)); sk::slate::letter (g, sk::slate::titled (text), face.reduced (2.0f, 0.0f), sk::slate::bookPx (font), juce::Justification::centred); return; }
             g.setFont (mono (font));
             g.drawText (text, face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
         }
@@ -352,8 +360,12 @@ namespace sk::con
                     }
                     g.setColour (grimoire::col::fg);
                     g.drawLine (cx + ir * 0.25f * std::sin (ang), cy - ir * 0.25f * std::cos (ang), cx + ir * 0.92f * std::sin (ang), cy - ir * 0.92f * std::cos (ang), 1.8f);
-                    g.setColour (sk::slate::ember);
-                    g.fillEllipse (cx + (ir + 0.5f) * std::sin (ang) - 2.0f, cy - (ir + 0.5f) * std::cos (ang) - 2.0f, 4.0f, 4.0f);
+                    if (sk::slate::kBook) sk::slate::dialDiamond (g, { cx, cy }, r, ang, grimoire::col::fg);
+                    else
+                    {
+                        g.setColour (sk::slate::ember);
+                        g.fillEllipse (cx + (ir + 0.5f) * std::sin (ang) - 2.0f, cy - (ir + 0.5f) * std::cos (ang) - 2.0f, 4.0f, 4.0f);
+                    }
                 }
                 else
                 {
@@ -370,9 +382,14 @@ namespace sk::con
                     g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f + 0.8f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f + 0.8f, 3.0f);
                     g.setColour (col (0xff4a5668));
                     g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f, 3.0f);
+                    if (sk::slate::kBook) sk::slate::dialDiamond (g, { cx, cy }, ringR, juce::degreesToRadians (-135.0f + 270.0f * n), kCreamHi);
                 }
             }
-            else if (dark) grimoire::sigilKnob (g, { cx, cy }, R - 9.0f, n, false, false, sk::slate::ember);          // Matterize's knob
+            else if (dark)
+            {
+                grimoire::sigilKnob (g, { cx, cy }, R - 9.0f, n, false, false, sk::slate::ember);          // Matterize's knob
+                if (sk::slate::kBook) sk::slate::dialDiamond (g, { cx, cy }, R - 9.0f, juce::MathConstants<float>::pi * (1.2f + 1.6f * juce::jlimit (0.0f, 1.0f, n)), grimoire::col::fg);
+            }
             else
             {
                 const float ringR = R * 0.80f, ringW = R * 0.17f, capR = R * 0.62f;
@@ -400,13 +417,14 @@ namespace sk::con
                 const auto d = dir (n);
                 g.setColour (col (0xff4a5668));
                 g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f, 3.0f);
+                if (sk::slate::kBook) sk::slate::dialDiamond (g, { cx, cy }, ringR, juce::degreesToRadians (-135.0f + 270.0f * n), kCreamHi);
             }
             if (! fader && linkOff != 0.0f) sk::ui::drawLinkArc (g, cx, cy, R + 1.0f, n, linkOff);   // Summoner Link: how far Puppeteer moves it
             if (! fader) caption (g, label.toUpperCase(), { 0.0f, kb.getBottom() + 1.0f, b.getWidth(), labelH }, kInk, juce::Justification::centred);
             if (dark && ! fader)
             {
                 // a small rune before the name, and runes rising off the dial when it is at its maximum
-                const float lw = sk::slate::font (9.5f).withExtraKerningFactor (0.1f).getStringWidthFloat (label.toUpperCase());
+                const float lw = sk::slate::nameWidth (label);
                 const float rx = b.getCentreX() - lw * 0.5f - 7.0f;
                 if (rx > 3.0f) sk::slate::rune (g, { rx, kb.getBottom() + 1.0f + labelH * 0.5f }, (int) label.hashCode() & 0x7fffffff, 0.45f, sk::slate::ember.withAlpha (0.6f));
                 const auto tip = juce::Point<float> (cx + std::sin (juce::degreesToRadians (135.0f)) * (R - 8.0f), cy - std::cos (juce::degreesToRadians (135.0f)) * (R - 8.0f));
@@ -619,6 +637,7 @@ namespace sk::con
 
             brand.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r)
             {
+                if (sk::slate::kBook) { sk::slate::namePlate (g, r, name, sub, kText, kTextDim); return; }
                 g.setColour (kText); g.setFont (mono (17.0f)); g.drawText (name.toUpperCase(), r.withTrimmedLeft (12.0f).withTrimmedBottom (8.0f), juce::Justification::centredLeft, false);
                 g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText (sub.toUpperCase(), r.withTrimmedLeft (13.0f).withTrimmedTop (r.getHeight() - 11.0f), juce::Justification::centredLeft, false);
             };
