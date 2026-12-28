@@ -44,10 +44,6 @@ on:
         description: '15. Castbound'
         type: boolean
         default: false
-      changeling:
-        description: '16. Changeling'
-        type: boolean
-        default: false
       conflux:
         description: '17. Conflux'
         type: boolean
@@ -139,14 +135,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Castbound
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  changeling:
-    if: ${{ inputs.changeling }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Changeling
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

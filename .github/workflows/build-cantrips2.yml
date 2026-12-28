@@ -35,10 +35,6 @@ on:
         description: 'Farcall'
         type: boolean
         default: false
-      changeling:
-        description: 'Changeling'
-        type: boolean
-        default: false
       wayfarer:
         description: 'Wayfarer'
         type: boolean
@@ -106,14 +102,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Farcall
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  changeling:
-    if: ${{ inputs.changeling }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Changeling
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

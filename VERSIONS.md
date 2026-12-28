@@ -47,7 +47,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tongues | 1.16.1 |
 | | | Ouroboros | 1.22.0 |
 | | | Farcall | 3.7.1 |
-| | | Changeling | 1.17.1 |
+| | | Changeling (retired) | 1.17.1 |
 | | | Wayfarer | 1.14.1 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -143,6 +143,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Changeling retired (2026-12-28)
+Moved to `retired/Changeling`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-cantrips2.yml` and Build Set 1. Last version 1.17.1. Its licence product stays in `SkLicense.h` and `tools/keygen.py`.
+
 ### Bramble and Bell of Silence retired (2026-12-28)
 Moved to `retired/Bramble` and `retired/BellOfSilence`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-cantrips.yml`, `build-cantrips3.yml` and Build Set 1. Last versions 1.11.1 and 1.8.1.
 

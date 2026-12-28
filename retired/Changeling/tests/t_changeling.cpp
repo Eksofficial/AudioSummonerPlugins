@@ -1,5 +1,5 @@
 // Changeling offline test.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips2/Changeling/Source plugins/cantrips2/Changeling/tests/t_changeling.cpp -o <out>
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Changeling/Source retired/Changeling/tests/t_changeling.cpp -o <out>
 #include "ChangelingDsp.h"
 #include <chrono>
 #include <cstdio>

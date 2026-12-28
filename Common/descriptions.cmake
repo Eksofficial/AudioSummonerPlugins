@@ -29,7 +29,6 @@ set(SUMMONER_DESC_Grindstone "Scrub through a sound by hand and turn a slice int
 set(SUMMONER_DESC_Ono "Creature voices for games: pick a creature and a sound, get takes")
 set(SUMMONER_DESC_Tongues "Your voice re-spoken in an invented fantasy language")
 set(SUMMONER_DESC_Ouroboros "Seamless loops from any sound")
-set(SUMMONER_DESC_Changeling "Repetition killer for game audio: every hit of a repeated one-shot comes out slightly different")
 set(SUMMONER_DESC_Wayfarer "Footstep generator for games and film: surfaces, footwear and gaits, walking by itself or triggered by your track")
 set(SUMMONER_DESC_Conflagration "A patch rack: draw fuses between sources, modulators, sequencers and effects (a Morse-code sequencer, a candle that burns down, a Lorenz butterfly, an endless stair, echo, reverb, pitch) and automate any dial through sixteen host Slots")
 set(SUMMONER_DESC_Starchaser "An ambience bed built from your own one-shots, scattered over a day: eight sounds, each with a habit (dawn, midday, dusk, night), a rate, a level, a random pitch, place and distance, flurries, and a night sky you can place stars on; the bed loops without a seam and is exported as files")
