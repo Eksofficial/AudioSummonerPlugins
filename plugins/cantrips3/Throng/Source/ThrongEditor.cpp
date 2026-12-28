@@ -103,9 +103,9 @@ void ThrongStage::draw (juce::Graphics& g)
     const auto& P = sk::rite::cardOrPal();
     const juce::Rectangle<float> plate (22.0f, 16.0f, 476.0f, 208.0f);
 
-    g.setColour (juce::Colour (0xff120d0a)); g.fillRoundedRectangle (plate, 5.0f);
+    g.setColour (sk::lightmode::on() ? P.bg : juce::Colour (0xff120d0a)); grimoire::fillBox (g, plate, 5.0f);
     g.saveState();
-    juce::Path clip; clip.addRoundedRectangle (plate, 5.0f);
+    juce::Path clip; clip = grimoire::boxPath (plate, 5.0f);
     g.reduceClipRegion (clip);
 
     // a vault of light over the loft
@@ -131,7 +131,7 @@ void ThrongStage::draw (juce::Graphics& g)
     }
 
     g.restoreState();
-    g.setColour (P.line.withAlpha (0.9f)); g.drawRoundedRectangle (plate, 5.0f, 1.2f);
+    g.setColour (P.line.withAlpha (0.9f)); grimoire::drawBox (g, plate, 5.0f, 1.2f);
 
     // captions in small type
     g.setFont (mono (8.5f)); g.setColour (P.dim);
@@ -152,11 +152,14 @@ void ThrongStage::draw (juce::Graphics& g)
         bar ("ESS", view.sibCut, y0); bar ("POP", view.plosiveCut, y0 + 11.0f);
     }
 
+    // under the plate everything stands on the window itself (paper in Light)
+    const auto& Q = sk::rite::pal();
+    g.setColour (Q.dim);
     g.setFont (mono (8.0f));
     g.drawFittedText ("Your voice is cleaned (s and p softened), copied to " + juce::String (people) + (people == 1 ? " person" : " people") + ", and each one is a little different: when they speak, how they are tuned, how big their voice is."
                       + (hm != 0 ? juce::String ("  The blue ones sing ") + juce::String (kHarmonyNames[juce::jlimit (0, 4, hm)]).toLowerCase() + "." : juce::String()),
                       juce::Rectangle<int> (30, 236, 460, 26), juce::Justification::topLeft, 2);
-    g.setColour (P.line);
+    g.setColour (Q.line);
     g.drawLine (30.0f, 316.0f, 498.0f, 316.0f, 0.8f);
     {   // a small legend
         g.setFont (mono (8.5f));
@@ -164,18 +167,23 @@ void ThrongStage::draw (juce::Graphics& g)
         auto key = [&] (juce::Colour c, const juce::String& text)
         {
             g.setColour (c); g.fillEllipse (x, y + 2.0f, 8.0f, 8.0f);
-            g.setColour (P.dim); g.drawText (text, juce::Rectangle<float> (x + 14.0f, y, 150.0f, 12.0f), juce::Justification::centredLeft, false);
+            g.setColour (Q.dim); g.drawText (text, juce::Rectangle<float> (x + 14.0f, y, 150.0f, 12.0f), juce::Justification::centredLeft, false);
             x += 14.0f + g.getCurrentFont().getStringWidthFloat (text) + 18.0f;
         };
         key (kGold, "A PERSON"); key (kBlue, "SINGS A HARMONY");
-        g.setColour (P.dim.withAlpha (0.8f));
+        g.setColour (Q.dim.withAlpha (0.8f));
         g.drawText (surround ? "ALL ROUND YOU" : "ACROSS THE FRONT", juce::Rectangle<float> (250.0f, y, 248.0f, 12.0f), juce::Justification::centredRight, false);
     }
 }
 
 //==============================================================================
 ThrongEditor::ThrongEditor (ThrongProcessor& p)
-    : Editor (p, { "Throng", kAbout, drawMark }), typed (p), stage (p)
+    : Editor (p, []
+      {
+          sk::rite::Spec s { "Throng", kAbout, drawMark };
+          s.sub = "one voice becomes a crowd";
+          return s;
+      }()), typed (p), stage (p)
 {
     setStage (stage);
     sk::rite::dialsOnCard() = true;

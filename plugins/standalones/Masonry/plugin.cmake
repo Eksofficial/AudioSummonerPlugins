@@ -51,3 +51,6 @@ target_include_directories(Masonry PRIVATE ${CMAKE_SOURCE_DIR}/Common/Source/Sum
 
 # light mode (docs/design-system/light-skin.md)
 target_compile_definitions(Masonry PUBLIC GRIMOIRE_LIGHT=1)
+
+# The grimoire look (Grimoire.h): cut corners, Cormorant Garamond, the grimoire parchment in Light
+summoner_grimoire_window(Masonry)

@@ -55,9 +55,9 @@ namespace
             const bool o = isLit(), d = isDim && isDim();
             const auto r = getLocalBounds().toFloat().reduced (0.5f);
             const auto hot = lit.isTransparent() ? skc::brass : lit;
-            g.setColour (o ? hot.withMultipliedAlpha (d ? 0.35f : 1.0f) : over ? skc::panel.interpolatedWith (skc::brass, down ? 0.30f : 0.16f) : skc::panel.darker (0.12f));
-            g.fillRoundedRectangle (r, 4.0f);
-            if (! o) { g.setColour (skc::line.withMultipliedAlpha (d ? 0.4f : 0.9f)); g.drawRoundedRectangle (r, 4.0f, 1.0f); }
+            g.setColour (o ? hot.withMultipliedAlpha (d ? 0.35f : 1.0f) : over ? skc::panel.interpolatedWith (skc::brass, down ? 0.30f : 0.16f) : sk::lightmode::on() ? skc::panel.brighter (0.25f) : skc::panel.darker (0.12f));
+            grimoire::fillBox (g, r, 4.0f);
+            if (! o) { g.setColour (skc::line.withMultipliedAlpha (d ? 0.4f : 0.9f)); grimoire::drawBox (g, r, 4.0f, 1.0f); }
             const auto ink = o ? (sk::lightmode::on() ? juce::Colour (0xfffbf5e6) : juce::Colour (0xff1a1409)) : skc::text.withMultipliedAlpha (d ? 0.42f : over ? 1.0f : 0.86f);
             g.setColour (ink);
             if (icon == 1) { juce::Path p; const float c = r.getCentreX(), m = r.getCentreY(); p.addTriangle (c - 3.0f, m - 4.0f, c - 3.0f, m + 4.0f, c + 4.0f, m); g.fillPath (p); return; }
@@ -83,11 +83,11 @@ namespace
         {
             const auto r = getLocalBounds().toFloat().reduced (0.5f); const float x = (float) valueToProportionOfLength (getValue()), z = info.lo < 0.0f ? (float) valueToProportionOfLength (0.0) : 0.0f;
             const bool hot = isMouseOverOrDragging();
-            g.setColour (well()); g.fillRoundedRectangle (r, 3.0f);
+            g.setColour (well()); grimoire::fillBox (g, r, 3.0f);
             const float a = r.getX() + juce::jmin (x, z) * r.getWidth(), b = r.getX() + juce::jmax (x, z) * r.getWidth();
             g.setColour (skc::brass.withAlpha (hot ? 0.36f : 0.24f)); g.fillRect (a, r.getY() + 1.0f, juce::jmax (0.0f, b - a), r.getHeight() - 2.0f);
             g.setColour (skc::brass); g.fillRect (juce::jlimit (r.getX() + 1.0f, r.getRight() - 3.0f, r.getX() + x * r.getWidth() - 1.0f), r.getY() + 2.0f, 2.0f, r.getHeight() - 4.0f);
-            g.setColour (hot ? skc::brass.withAlpha (0.7f) : skc::line); g.drawRoundedRectangle (r, 3.0f, 1.0f);
+            g.setColour (hot ? skc::brass.withAlpha (0.7f) : skc::line); grimoire::drawBox (g, r, 3.0f, 1.0f);
             g.setFont (skc::sans (11.0f)); g.setColour (skc::text); g.drawText (label, getLocalBounds().withTrimmedLeft (8), juce::Justification::centredLeft, false);
             const double v = getValue(); g.drawText ((info.signedDisplay && v > 0.0 ? "+" : "") + juce::String (v, info.decimals) + " " + info.unit, getLocalBounds().withTrimmedRight (8), juce::Justification::centredRight, false);
         }
@@ -127,8 +127,8 @@ namespace
         {
             const auto r = getLocalBounds().toFloat(); const bool chosen = m.lane == lane, uses = m.plan->uses[lane], quiet = m.on (pMute + lane);
             const auto tint = laneColour (lane);
-            if (over) { g.setColour (skc::brass.withAlpha (0.30f)); g.fillRoundedRectangle (r.reduced (1.0f, 0.5f), 4.0f); }
-            else if (chosen) { g.setColour (skc::brass.withAlpha (0.13f)); g.fillRoundedRectangle (r.reduced (1.0f, 0.5f), 4.0f); }
+            if (over) { g.setColour (skc::brass.withAlpha (0.30f)); grimoire::fillBox (g, r.reduced (1.0f, 0.5f), 4.0f); }
+            else if (chosen) { g.setColour (skc::brass.withAlpha (0.13f)); grimoire::fillBox (g, r.reduced (1.0f, 0.5f), 4.0f); }
             g.setColour (tint.withMultipliedAlpha (uses ? 1.0f : 0.35f)); g.fillRoundedRectangle (4.0f, 4.0f, 3.0f, r.getHeight() - 8.0f, 1.5f);
             int ready = 0, loading = 0, wrong = 0; for (const auto& e : m.files[(size_t) lane]) { if (e.status == Status::ready) ++ready; else if (e.status == Status::loading) ++loading; else ++wrong; }
             g.setFont (skc::sans (11.5f, chosen)); g.setColour (uses || chosen ? skc::text : skc::dim.withMultipliedAlpha (0.75f));
@@ -138,7 +138,7 @@ namespace
 
             // the time side
             const float x0 = (float) kHead, y0 = 1.5f, h = r.getHeight() - 3.0f;
-            g.setColour (well()); g.fillRoundedRectangle (x0, y0, r.getWidth() - x0 - 2.0f, h, 3.0f);
+            g.setColour (well()); grimoire::fillBox (g, x0, y0, r.getWidth() - x0 - 2.0f, h, 3.0f);
             juce::Graphics::ScopedSaveState clip (g); g.reduceClipRegion (juce::Rectangle<float> (x0, y0, r.getWidth() - x0 - 2.0f, h).toNearestInt());
             for (int k = 0; k < m.plan->n; ++k) if (m.plan->ev[k].lane == lane) block (g, m.plan->ev[k], tint, y0, h, k == hovered);
             // the hits
@@ -221,7 +221,7 @@ namespace
         {
             const float a = secToX (m.plan->hitTime + e.begin), b = juce::jmax (a + 3.0f, secToX (m.plan->hitTime + e.end));
             const juce::Rectangle<float> r (a, y0 + 1.0f, b - a, h - 2.0f);
-            g.setColour (tint.withAlpha (hot ? 0.34f : 0.17f)); g.fillRoundedRectangle (r, 2.5f);
+            g.setColour (tint.withAlpha (hot ? 0.34f : 0.17f)); grimoire::fillBox (g, r, 2.5f);
             if (e.stand)
             {
                 juce::Graphics::ScopedSaveState s (g); g.reduceClipRegion (r.toNearestInt()); g.setColour (tint.withAlpha (0.28f));
@@ -343,7 +343,7 @@ namespace
             g.setColour (laneColour (m.lane)); g.setFont (disp (14.0f)); g.drawText (juce::String (kLane[m.lane].name).toUpperCase(), 12, 4, 140, 18, juce::Justification::centredLeft, false);
             const int n = (int) m.files[(size_t) m.lane].size();
             g.setColour (skc::dim); g.setFont (skc::sans (10.5f)); g.drawText (juce::String (n) + (n == 1 ? " file" : " files"), getWidth() - 72, 5, 60, 16, juce::Justification::centredRight, false);
-            g.setColour (over ? skc::brass.withAlpha (0.25f) : well()); g.fillRoundedRectangle (list.getBounds().toFloat(), 4.0f);
+            g.setColour (over ? skc::brass.withAlpha (0.25f) : well()); grimoire::fillBox (g, list.getBounds().toFloat(), 4.0f);
             if (n == 0)
             {
                 g.setColour (skc::dim); g.setFont (skc::sans (11.0f));
@@ -369,7 +369,7 @@ namespace
         {
             if (r < 0 || r >= getNumRows()) return;
             const auto& e = files()[(size_t) r]; const bool hot = list.isMouseOver (true) && list.getRowContainingPosition (list.getMouseXYRelative().x, list.getMouseXYRelative().y) == r;
-            if (sel || hot) { g.setColour (skc::brass.withAlpha (hot ? 0.20f : 0.12f)); g.fillRoundedRectangle (1.0f, 0.5f, w - 2.0f, h - 1.0f, 3.0f); }
+            if (sel || hot) { g.setColour (skc::brass.withAlpha (hot ? 0.20f : 0.12f)); grimoire::fillBox (g, 1.0f, 0.5f, w - 2.0f, h - 1.0f, 3.0f); }
             const bool bad = e.status == Status::missing || e.status == Status::failed;
             g.setColour (bad ? juce::Colour (0xffe4765a) : e.status == Status::loading ? skc::dim : skc::text); g.setFont (skc::sans (11.0f));
             const juce::String tail = e.status == Status::loading ? "loading" : e.status == Status::missing ? "missing" : e.status == Status::failed ? "unreadable" : ! e.note.empty() ? "note" : "";
@@ -551,9 +551,9 @@ namespace
         void paint (juce::Graphics& g) override
         {
             const auto r = getLocalBounds().toFloat().reduced (0.5f); const int n = files().size(); const bool b = busy();
-            g.setColour (n > 0 && isMouseOver() ? skc::panel.interpolatedWith (skc::brass, 0.2f) : skc::panel.darker (0.15f)); g.fillRoundedRectangle (r, 5.0f);
-            if (b) { g.setColour (skc::brass.withAlpha (0.35f)); g.fillRoundedRectangle (r.withWidth (r.getWidth() * (float) juce::jlimit (0.03, 1.0, out->progress.load())), 5.0f); }
-            g.setColour (n > 0 ? skc::brass : skc::line); g.drawRoundedRectangle (r, 5.0f, 1.0f);
+            g.setColour (n > 0 && isMouseOver() ? skc::panel.interpolatedWith (skc::brass, 0.2f) : skc::panel.darker (0.15f)); grimoire::fillBox (g, r, 5.0f);
+            if (b) { g.setColour (skc::brass.withAlpha (0.35f)); grimoire::fillBox (g, r.withWidth (r.getWidth() * (float) juce::jlimit (0.03, 1.0, out->progress.load())), 5.0f); }
+            g.setColour (n > 0 ? skc::brass : skc::line); grimoire::drawBox (g, r, 5.0f, 1.0f);
             g.setColour (n > 0 || b ? skc::text : skc::dim); g.setFont (skc::sans (11.0f, n > 0)); g.drawFittedText (b ? "Exporting " + juce::String (juce::roundToInt (out->progress.load() * 100.0)) + " %" : n > 0 ? "Drag out " + juce::String (n) + (n == 1 ? " file" : " files") : juce::String ("Nothing exported"), getLocalBounds().reduced (6, 0), juce::Justification::centred, 1, 0.8f);
         }
         void mouseEnter (const juce::MouseEvent&) override { repaint(); }
@@ -599,7 +599,7 @@ namespace
         void paint (juce::Graphics& g) override
         {
             g.setColour (skc::dim); g.setFont (skc::sans (10.0f)); g.drawText ("SEED", 288, 4, 78, 12, juce::Justification::centred, false);
-            g.setColour (skc::line); g.drawRoundedRectangle (seed.getBounds().toFloat().reduced (0.5f), 3.0f, 1.0f);
+            g.setColour (skc::line); grimoire::drawBox (g, seed.getBounds().toFloat().reduced (0.5f), 3.0f, 1.0f);
             g.setColour (bad ? juce::Colour (0xfff08a6a) : skc::text); g.setFont (skc::sans (11.0f)); g.drawFittedText (message.isNotEmpty() ? message : idle(), 374, 2, 180, 36, juce::Justification::centredLeft, 3, 0.85f);
         }
         void say (const juce::String& t, bool wrong) { message = t; bad = wrong; left = 80; repaint(); }

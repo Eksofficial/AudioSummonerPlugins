@@ -88,9 +88,9 @@ void HeraldSpecBox::paint (juce::Graphics& g)
 {
     const auto b = getLocalBounds().toFloat().reduced (0.5f);
     g.setColour (skc::panel);
-    g.fillRoundedRectangle (b, 3.0f);
+    grimoire::fillBox (g, b, 3.0f);
     g.setColour (hover ? skc::brass : skc::border);
-    g.drawRoundedRectangle (b, 3.0f, 1.0f);
+    grimoire::drawBox (g, b, 3.0f, 1.0f);
     const int s = juce::jlimit (0, kNumSpecs - 1, (int) std::lround (proc.getParam (pSpec)));
     g.setColour (s == kSpecCustom ? skc::dim : skc::text);
     g.setFont (skc::sans (10.5f));
@@ -573,9 +573,9 @@ void HeraldMap::paint (juce::Graphics& g)
     if (dropHover)
     {
         g.setColour (skc::alert.withAlpha (0.8f));
-        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (3.0f), 8.0f, 2.0f);
+        grimoire::drawBox (g, getLocalBounds().toFloat().reduced (3.0f), 8.0f, 2.0f);
         g.setColour (skc::bg.withAlpha (0.7f));
-        g.fillRoundedRectangle (300.0f, 80.0f, 260.0f, 36.0f, 6.0f);
+        grimoire::fillBox (g, 300.0f, 80.0f, 260.0f, 36.0f, 6.0f);
         g.setColour (skc::text);
         g.setFont (skc::sans (11.0f, true));
         g.drawText ("Drop the take: it is leveled line by line", 300, 80, 260, 36, juce::Justification::centred, false);
@@ -656,9 +656,9 @@ void HeraldMap::paintLines (juce::Graphics& g)
     // ---- the strip
     const auto S = strip;
     g.setColour (skc::bg.withAlpha (0.55f));
-    g.fillRoundedRectangle (S, 3.0f);
+    grimoire::fillBox (g, S, 3.0f);
     g.setColour (skc::line.withAlpha (0.6f));
-    g.drawRoundedRectangle (S, 3.0f, 1.0f);
+    grimoire::drawBox (g, S, 3.0f, 1.0f);
 
     if (src == Src::none)
     {
@@ -737,7 +737,7 @@ void HeraldMap::paintLines (juce::Graphics& g)
         {
             const float pulse = 0.5f + 0.5f * std::sin ((float) time * 5.0f);
             g.setColour (c.withAlpha (0.12f + 0.12f * pulse));
-            g.fillRoundedRectangle (r.expanded (3.0f, 3.0f), 3.0f);
+            grimoire::fillBox (g, r.expanded (3.0f, 3.0f), 3.0f);
         }
         // brighter = louder
         const float bright = juce::jlimit (0.0f, 1.0f, h / full);

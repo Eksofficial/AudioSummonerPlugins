@@ -84,8 +84,8 @@ void StarchaserStage::draw (juce::Graphics& g)
 
     // the sky
     g.setGradientFill (juce::ColourGradient (P.panel.brighter (0.08f), sky.getX(), sky.getY(), P.bg, sky.getX(), sky.getBottom(), false));
-    g.fillRoundedRectangle (sky, 5.0f);
-    g.setColour (P.line.withAlpha (0.8f)); g.drawRoundedRectangle (sky, 5.0f, 1.0f);
+    grimoire::fillBox (g, sky, 5.0f);
+    g.setColour (P.line.withAlpha (0.8f)); grimoire::drawBox (g, sky, 5.0f, 1.0f);
     // faint dust (fixed, from a tiny hash)
     for (int i = 0; i < 90; ++i)
     {
@@ -211,9 +211,9 @@ void StarRow::paint (juce::Graphics& g)
     const auto& P = pal();
     const auto col = skc::parch() ? StarchaserStage::slotColour (slot).darker (0.55f) : StarchaserStage::slotColour (slot);
     const auto b = juce::Rectangle<float> (0.0f, 1.0f, (float) kName, (float) getHeight() - 2.0f);
-    g.setColour (P.bg.withAlpha (0.75f)); g.fillRoundedRectangle (b, 3.0f);
-    if (state.selected || state.dropHere || state.level > 0.02f) { g.setColour (col.withAlpha (state.dropHere ? 0.35f : (state.selected ? 0.14f : 0.0f) + 0.3f * state.level)); g.fillRoundedRectangle (b, 3.0f); }
-    g.setColour (state.selected ? col : P.line); g.drawRoundedRectangle (b.reduced (0.5f), 3.0f, state.selected ? 1.6f : 1.0f);
+    g.setColour (P.bg.withAlpha (0.75f)); grimoire::fillBox (g, b, 3.0f);
+    if (state.selected || state.dropHere || state.level > 0.02f) { g.setColour (col.withAlpha (state.dropHere ? 0.35f : (state.selected ? 0.14f : 0.0f) + 0.3f * state.level)); grimoire::fillBox (g, b, 3.0f); }
+    g.setColour (state.selected ? col : P.line); grimoire::drawBox (g, b.reduced (0.5f), 3.0f, state.selected ? 1.6f : 1.0f);
     const float cy = b.getCentreY();
     if (state.filled)
     {
@@ -228,8 +228,8 @@ void StarRow::paint (juce::Graphics& g)
 
     const auto hr = habitRect().toFloat();
     const float a = state.filled ? 1.0f : 0.42f;
-    g.setColour (P.bg.withAlpha (0.8f)); g.fillRoundedRectangle (hr, 3.0f);
-    g.setColour (P.line.withMultipliedAlpha (a)); g.drawRoundedRectangle (hr.reduced (0.5f), 3.0f, 1.0f);
+    g.setColour (P.bg.withAlpha (0.8f)); grimoire::fillBox (g, hr, 3.0f);
+    g.setColour (P.line.withMultipliedAlpha (a)); grimoire::drawBox (g, hr.reduced (0.5f), 3.0f, 1.0f);
     g.setColour (P.ink.withMultipliedAlpha (a)); g.setFont (cinzel (10.0f).withExtraKerningFactor (0.04f));
     g.drawFittedText (juce::String (kHabitNames[juce::jlimit (0, 9, juce::roundToInt (typed.getParam (pHabit0 + slot)))]).toUpperCase(), habitRect().reduced (4, 0), juce::Justification::centred, 1, 0.8f);
 }
@@ -253,7 +253,7 @@ void StarRow::habitMenu()
 
 //==============================================================================
 StarchaserEditor::StarchaserEditor (StarchaserProcessor& p)
-    : Window (p, sk::rite::wide::spec ("Starchaser", kAbout, drawMark)), typed (p), stage (p),
+    : Window (p, sk::rite::wide::spec ("Starchaser", kAbout, drawMark, "a day made of your own sounds")), typed (p), stage (p),
       set (p, "Starchaser", [] (const sk::rite::TakeSet<StarchaserProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<StarchaserProcessor>::Out& out)
       {
           // the whole bed, once for each variation (each from the next seed); a loop is exactly Day Length long

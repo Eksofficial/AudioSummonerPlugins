@@ -149,8 +149,8 @@ void RevenantModes::paint (juce::Graphics& g)
     {
         const auto r = tile (i);
         const bool on = i == cur, over = i == hover;
-        g.setColour (on ? P.accent.withAlpha (0.26f) : P.panel); g.fillRoundedRectangle (r, 5.0f);
-        g.setColour (on || over ? P.accent : P.line); g.drawRoundedRectangle (r, 5.0f, on ? 1.8f : 1.0f);
+        g.setColour (on ? P.accent.withAlpha (0.26f) : P.panel); grimoire::fillBox (g, r, 5.0f);
+        g.setColour (on || over ? P.accent : P.line); grimoire::drawBox (g, r, 5.0f, on ? 1.8f : 1.0f);
         g.setColour (on || over ? P.ink : P.dim); g.setFont (sk::rite::cinzel (14.0f).withExtraKerningFactor (0.14f));
         g.drawText (juce::String (kModeNames[i]).toUpperCase(), r.withHeight (28.0f), juce::Justification::centred, false);
         g.setColour (on ? P.accent2 : P.dim); g.setFont (sk::rite::mono (10.5f, 0.0f));
@@ -160,7 +160,7 @@ void RevenantModes::paint (juce::Graphics& g)
 
 //==============================================================================
 RevenantEditor::RevenantEditor (RevenantProcessor& p)
-    : Window (p, sk::rite::wide::spec ("Revenant", kAbout, drawMark)), typed (p), modes (p), stage (p), sound (p, Dsp::kMaxSeconds),
+    : Window (p, sk::rite::wide::spec ("Revenant", kAbout, drawMark, "the reverb arrives first")), typed (p), modes (p), stage (p), sound (p, Dsp::kMaxSeconds),
       set (p, "Revenant", [&p] (const sk::rite::TakeSet<RevenantProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<RevenantProcessor>::Out& out)
       {
           const double ratio = s.meta[0] > 1000.0f ? s.meta[0] / s.rate : 1.0;

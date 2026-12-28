@@ -16,3 +16,7 @@ summoner_add_plugin(Sanctum Sanc "Fx|Tools"
     ${CMAKE_CURRENT_LIST_DIR}/Source/SanctumParams.h
 )
 target_link_libraries(Sanctum PRIVATE SanctumAssets)
+
+# The grimoire look for the frame round the rack (the header, the keys, the footer); the rendered cards stay as they are, and there is no Light mode
+summoner_grimoire_rite(Sanctum)
+target_compile_definitions(Sanctum PUBLIC SK_NO_LIGHT=1)

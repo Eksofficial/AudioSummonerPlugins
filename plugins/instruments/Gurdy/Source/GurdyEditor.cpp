@@ -44,11 +44,12 @@ namespace
     int melIndex (int v) { for (int i = 0; i < 12; ++i) if (kMelOrder[i] == v) return i; return 1; }
 
     // a soft cell: rounded, a fill and a hairline
+    juce::Colour keyFill() { return sk::lightmode::on() && skc::panel.getPerceivedBrightness() > 0.5f ? skc::panel.brighter (0.25f) : skc::panel.darker (0.25f); }   // (paper keys are lighter than their card, dark ones deeper)
     void cellBox (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour fill, juce::Colour edge, float rad = 2.5f)
     {
         g.setColour (fill);
-        g.fillRoundedRectangle (r, rad);
-        if (edge.getAlpha() > 0) { g.setColour (edge); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f); }
+        grimoire::fillBox (g, r, rad);
+        if (edge.getAlpha() > 0) { g.setColour (edge); grimoire::drawBox (g, r.reduced (0.5f), rad, 1.0f); }
     }
 
     void caption (juce::Graphics& g, const juce::String& t, juce::Rectangle<int> r, juce::Justification j = juce::Justification::centredLeft)
@@ -80,10 +81,10 @@ void HoldPad::paint (juce::Graphics& g)
     const bool hover = isMouseOver();
     if (on)
     {
-        g.setColour (skc::brass.withAlpha (0.18f)); g.fillRoundedRectangle (r.expanded (1.5f), 4.0f);
+        g.setColour (skc::brass.withAlpha (0.18f)); grimoire::fillBox (g, r.expanded (1.5f), 4.0f);
         cellBox (g, r, skc::brass.withAlpha (0.85f), skc::alert, 3.0f);
     }
-    else cellBox (g, r, hover ? skc::panel.brighter (0.12f) : skc::panel.darker (0.25f), hover ? skc::brass.withAlpha (0.8f) : skc::line, 3.0f);
+    else cellBox (g, r, hover ? skc::panel.brighter (0.12f) : keyFill(), hover ? skc::brass.withAlpha (0.8f) : skc::line, 3.0f);
     const auto t = text ? text() : juce::String();
     const auto s = sub ? sub() : juce::String();
     g.setColour (on ? skc::bg : skc::text);
@@ -147,7 +148,7 @@ void ValueBox::paint (juce::Graphics& g)
     const bool live = ! follow && (isMouseOverOrDragging());
     cellBox (g, r, skc::panel.darker (live ? 0.05f : 0.3f), live ? skc::brass : skc::line, 3.0f);
     g.setFont (sans (10.0f)); g.setColour (skc::dim);
-    g.drawText (follow ? label + ", host" : label, 6, 0, getWidth() - 8, getHeight(), juce::Justification::centredLeft, false);
+    g.drawText (follow ? juce::String ("Host") : label, 6, 0, getWidth() - 8, getHeight(), juce::Justification::centredLeft, false);
     g.setFont (sans (11.5f, true)); g.setColour (follow ? skc::dim : skc::text);
     juce::String v;
     if (param == pTempo) { const double b = follow ? bpm : getValue(); v = juce::String (juce::roundToInt (b)); }
@@ -222,7 +223,7 @@ void SeqGrid::paint (juce::Graphics& g)
     {
         const auto top = cell (0, step % 16), bot = cell (12, step % 16);
         g.setColour (skc::brass.withAlpha (0.12f));
-        g.fillRoundedRectangle (juce::Rectangle<int> (top.getX() - 1, 0, top.getWidth() + 2, bot.getBottom() + 1).toFloat(), 3.0f);
+        grimoire::fillBox (g, juce::Rectangle<int> (top.getX() - 1, 0, top.getWidth() + 2, bot.getBottom() + 1).toFloat(), 3.0f);
     }
     // the pages: the one on show lit, the one playing marked, the ones past the length faint
     for (int k = 0; k < 4; ++k)
@@ -531,7 +532,7 @@ void DragOut::paint (juce::Graphics& g)
     const auto r = getLocalBounds().toFloat().reduced (0.5f);
     const bool ok = ! ready || ready();
     const bool hot = ok && (dragging || isMouseOver());
-    cellBox (g, r, hot ? skc::brass.withAlpha (0.2f) : skc::panel.darker (0.25f), skc::brass.withAlpha (ok ? (hot ? 1.0f : 0.7f) : 0.25f), 3.0f);
+    cellBox (g, r, hot ? skc::brass.withAlpha (0.2f) : keyFill(), skc::brass.withAlpha (ok ? (hot ? 1.0f : 0.7f) : 0.25f), 3.0f);
     // a little scroll, the house's sign for "drag me out"
     const float sx = r.getX() + 7.0f, sy = r.getCentreY() - 7.0f;
     g.setColour (vellum().withAlpha (ok ? 0.9f : 0.3f));
@@ -958,7 +959,7 @@ void PatternPlate::paint (juce::Graphics& g)
     const int x = 10, w = stripW();
     // a faint panel behind the strip, a hairline between it and the grid
     g.setColour (skc::bg.withAlpha (0.25f));
-    g.fillRoundedRectangle (juce::Rectangle<float> (4.0f, 4.0f, (float) w + 12.0f, (float) getHeight() - 8.0f), 8.0f);
+    grimoire::fillBox (g, juce::Rectangle<float> (4.0f, 4.0f, (float) w + 12.0f, (float) getHeight() - 8.0f), 8.0f);
     g.setColour (skc::line.withAlpha (0.6f));
     g.drawVerticalLine (x + w + 7, 12.0f, (float) getHeight() - 12.0f);
 

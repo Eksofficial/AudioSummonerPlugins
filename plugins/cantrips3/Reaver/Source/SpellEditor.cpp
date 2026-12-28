@@ -174,7 +174,7 @@ namespace
         {
             g.setColour (skc::brass);
             g.setFont (grimoire::on() ? grimoire::display (13.0f).withExtraKerningFactor (0.1f) : skc::title (10.5f));
-            g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
+            g.drawFittedText (text, getLocalBounds(), juce::Justification::centredLeft, 1, 0.7f);
         }
     private:
         juce::String text;
@@ -558,7 +558,7 @@ void SpellMap::paint (juce::Graphics& g)
     if (dropping)
     {
         g.setColour (skc::alert.withAlpha (0.08f));
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), 3.0f);
+        g.fillPath (rvl::boxPath (getLocalBounds().toFloat(), 8.0f));
     }
 }
 

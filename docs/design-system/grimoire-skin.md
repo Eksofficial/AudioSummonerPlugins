@@ -39,6 +39,10 @@ card pictures, and the footer's right text stopping short of the format key. It 
 would change the plugins above; new windows take the `_cards`, `_rite` and `_window` forms.
 Anything on the plate must draw with `skc::screenText` and its kind, or inside `beginClip` / `endClip` (both: a missing `endClip` draws the light mode key inside the plate).
 
+On `_cards`: Exorcist, Coven, Colosseum, Glacier, Gurdy, Herald, Liturgy, Slumber, Puppeteer, Reaver, Ashes, AshesFX, Carrion, Forged, Pestilence.
+On `_rite`: Crema, Ono, Throng, Tongues, Revenant, Starchaser, Wayfarer, and Sanctum's frame (with `SK_NO_LIGHT`: it has no Light mode).
+On `_window`: Atlas, Hollow, Masonry, Pan71, Scribe, Apothecary.
+
 ## Digits
 The two Cormorant files in `Common/Fonts` have the font's own lining figures in place of the old-style ones (OFL; no reserved name), so numbers
 stand at full height. They are about 6% wider: use `drawFittedText` for values in tight boxes.

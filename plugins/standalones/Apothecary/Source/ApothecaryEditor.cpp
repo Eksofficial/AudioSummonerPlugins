@@ -845,7 +845,7 @@ void ApothecaryAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
     g.setColour (apui::okColour().withAlpha ((float) juce::jlimit (0.0, 1.0, left / 600.0)));
     for (const auto& c : proc.getLastFix())
         if (auto* k = byParam[c.param]; k != nullptr && k->isVisible() && tabOf (c.param) == tab && proc.setByDoctor (c.param))
-            g.drawRoundedRectangle (k->getBounds().toFloat().expanded (4.0f, 3.0f), 4.0f, 1.6f);
+            grimoire::drawBox (g, k->getBounds().toFloat().expanded (4.0f, 3.0f), 4.0f, 1.6f);
 }
 
 void ApothecaryAudioProcessorEditor::paintDoctor (juce::Graphics& g)
@@ -903,15 +903,15 @@ void ApothecaryAudioProcessorEditor::paintDoctor (juce::Graphics& g)
         const Issue& is = vd.issue[i];
         const auto row = rowArea (d, i);
         g.setColour (fab::bg.withAlpha (0.45f));
-        g.fillRoundedRectangle (row, 4.0f);
+        grimoire::fillBox (g, row, 4.0f);
         const juce::Colour c = is.level >= 2 ? apui::badColour() : apui::lookColour();
         // severity bar: 1..2 worth a look, 2..10 problem
         const juce::Rectangle<float> bar (row.getX() + 3.0f, row.getY() + 3.0f, 5.0f, row.getHeight() - 6.0f);
         g.setColour (fab::track);
-        g.fillRoundedRectangle (bar, 2.0f);
+        g.fillRoundedRectangle (bar, 1.0f);
         const float f = juce::jlimit (0.15f, 1.0f, is.severity / 6.0f);
         g.setColour (c);
-        g.fillRoundedRectangle (bar.withTop (bar.getBottom() - bar.getHeight() * f), 2.0f);
+        g.fillRoundedRectangle (bar.withTop (bar.getBottom() - bar.getHeight() * f), 1.0f);
 
         const float right = is.hasFix ? row.getRight() - kFixW - 14.0f : row.getRight() - 6.0f;
         const juce::Rectangle<float> tr (row.getX() + 16.0f, row.getY(), right - row.getX() - 16.0f, row.getHeight());
@@ -933,8 +933,8 @@ void ApothecaryAudioProcessorEditor::paintDoctor (juce::Graphics& g)
     if (d.card)   // what the last fix did, and what it changed
     {
         const juce::Rectangle<float> card (kRowX, d.cardY, kRowW, kCardH);
-        g.setColour (nc.withAlpha (0.07f)); g.fillRoundedRectangle (card, 4.0f);
-        g.setColour (nc.withAlpha (0.5f));  g.drawRoundedRectangle (card.reduced (0.5f), 4.0f, 1.0f);
+        g.setColour (nc.withAlpha (0.07f)); grimoire::fillBox (g, card, 4.0f);
+        g.setColour (nc.withAlpha (0.5f));  grimoire::drawBox (g, card.reduced (0.5f), 4.0f, 1.0f);
         g.setColour (nc);
         g.setFont (fab::sans (10.5f, true));
         fab::fitText (g, news, { card.getX() + 12.0f, card.getY() + 4.0f, card.getWidth() - 24.0f, 21.0f }, juce::Justification::centredLeft, 0.7f);
@@ -1019,7 +1019,7 @@ void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g)
         {
             const juce::Colour c = flag[b] >= 2 ? apui::badColour() : apui::lookColour();
             g.setColour (c.withAlpha (0.12f));
-            g.fillRoundedRectangle (juce::Rectangle<float> (plot.getX() + bw * (float) b + 1.0f, plot.getY(), bw - 2.0f, plot.getHeight() + 36.0f), 3.0f);
+            g.fillRoundedRectangle (juce::Rectangle<float> (plot.getX() + bw * (float) b + 1.0f, plot.getY(), bw - 2.0f, plot.getHeight() + 36.0f), 1.0f);
             juce::Path tri;
             const float cx = xOf (b), ty = plot.getY() + 2.0f;
             tri.addTriangle (cx - 5.0f, ty, cx + 5.0f, ty, cx, ty + 6.0f);
@@ -1066,7 +1066,7 @@ void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g)
             const float dev = post.bandDevDb[b];
             const float y0 = yOf (tg (b)), y1 = yOf (tg (b) + dev);
             g.setColour (flag[b] >= 2 ? apui::badColour() : (flag[b] == 1 ? apui::lookColour() : quiet));
-            g.fillRoundedRectangle (juce::Rectangle<float> (xOf (b) - bw * 0.28f, juce::jmin (y0, y1), bw * 0.56f, juce::jmax (2.0f, std::abs (y1 - y0))), 2.0f);
+            g.fillRoundedRectangle (juce::Rectangle<float> (xOf (b) - bw * 0.28f, juce::jmin (y0, y1), bw * 0.56f, juce::jmax (2.0f, std::abs (y1 - y0))), 1.0f);
         }
         if (before)   // the spectrum as it was when the last fix was applied (shown until its result is old)
         {
@@ -1134,9 +1134,9 @@ namespace
     void meterBar (juce::Graphics& g, juce::Rectangle<float> b, float f, juce::Colour c)
     {
         g.setColour (fab::track);
-        g.fillRoundedRectangle (b, 2.0f);
+        g.fillRoundedRectangle (b, 1.0f);
         g.setColour (c);
-        if (f > 0.0f) g.fillRoundedRectangle (b.withWidth (juce::jmax (2.0f, b.getWidth() * juce::jmin (1.0f, f))), 2.0f);
+        if (f > 0.0f) g.fillRoundedRectangle (b.withWidth (juce::jmax (2.0f, b.getWidth() * juce::jmin (1.0f, f))), 1.0f);
     }
     // name on the left, value on the right
     void reading (juce::Graphics& g, const juce::String& label, const juce::String& value, juce::Rectangle<float> r, float labelW, float labelPt, float valuePt, juce::Colour c)
@@ -1179,8 +1179,8 @@ void ApothecaryAudioProcessorEditor::paintTone (juce::Graphics& g)
 
     const juce::Rectangle<float> curve (216.0f, 506.0f, 520.0f, 92.0f);
     g.setColour (fab::displayBot);
-    g.fillRoundedRectangle (curve, 4.0f);
-    if (grimoire::lightOn()) { g.setColour (fab::border); g.drawRoundedRectangle (curve.reduced (0.5f), 4.0f, 1.0f); }
+    grimoire::fillBox (g, curve, 4.0f);
+    if (grimoire::lightOn()) { g.setColour (fab::border); grimoire::drawBox (g, curve.reduced (0.5f), 4.0f, 1.0f); }
     apDrawEqCurve (g, curve.reduced (2.0f, 2.0f), proc, toneGroup, 15.0f, true);
 
     const std::pair<const char*, int> bands[4] = { { "LOW SHELF", gfLowDb }, { "LOW-MID BELL", gfB1Db }, { "HIGH-MID BELL", gfB2Db }, { "HIGH SHELF", gfHighDb } };
@@ -1290,10 +1290,10 @@ void ApothecaryAudioProcessorEditor::paintLoudness (juce::Graphics& g)
     {
         auto xo = [&] (float v) { return x + w * frac01 (v, -36.0f, -6.0f); };
         const float target = on ? s.target : proc.value (pTarget), tol = s.tolerance;
-        g.setColour (fab::track); g.fillRoundedRectangle (x, 546.0f, w, 12.0f, 3.0f);
+        g.setColour (fab::track); g.fillRoundedRectangle (x, 546.0f, w, 12.0f, 1.0f);
         const float a = on ? 1.0f : 0.45f;
         g.setColour (apui::okColour().withAlpha (0.35f * a)); g.fillRect (xo (target - tol), 542.0f, juce::jmax (2.0f, xo (target + tol) - xo (target - tol)), 20.0f);
-        if (s.outLoudness > -70.0f) { g.setColour ((on ? apui::accent() : fab::dim).withAlpha (on ? 1.0f : 0.6f)); g.fillRoundedRectangle (x, 548.5f, juce::jmax (2.0f, xo (s.outLoudness) - x), 7.0f, 2.0f); }
+        if (s.outLoudness > -70.0f) { g.setColour ((on ? apui::accent() : fab::dim).withAlpha (on ? 1.0f : 0.6f)); g.fillRoundedRectangle (x, 548.5f, juce::jmax (2.0f, xo (s.outLoudness) - x), 7.0f, 1.0f); }
         g.setColour (apui::okColour().withAlpha (a)); g.fillRect (xo (target) - 0.75f, 540.0f, 1.5f, 24.0f);
         g.setColour (fab::dim); g.setFont (fab::sans (9.0f));
         for (int v : { -36, -26, -16, -6 })
@@ -1361,13 +1361,13 @@ void ApothecaryAudioProcessorEditor::paintMeters (juce::Graphics& g)
         const float c = mono ? 1.0f : juce::jlimit (-1.0f, 1.0f, t.frontCorr);
         reading (g, "CORRELATION", t.valid ? signedStr (c, 2) : wait, { x, 615.0f, 212.0f, 18.0f }, 110.0f, 9.5f, 10.5f, fab::text);
         const juce::Rectangle<float> bar (x, 638.0f, 212.0f, 8.0f);
-        g.setColour (fab::track); g.fillRoundedRectangle (bar, 3.0f);
+        g.setColour (fab::track); g.fillRoundedRectangle (bar, 1.0f);
         g.setColour (fab::border); g.fillRect (bar.getCentreX() - 0.5f, bar.getY() - 2.0f, 1.0f, bar.getHeight() + 4.0f);
         if (t.valid)
         {
             const float xc = bar.getX() + bar.getWidth() * (c + 1.0f) * 0.5f;
             g.setColour (c < 0.0f ? apui::badColour() : (c < 0.2f ? apui::lookColour() : apui::okColour()));
-            g.fillRoundedRectangle (juce::Rectangle<float> (juce::jmin (xc, bar.getCentreX()), bar.getY(), std::abs (xc - bar.getCentreX()) + 1.0f, bar.getHeight()), 3.0f);
+            g.fillRoundedRectangle (juce::Rectangle<float> (juce::jmin (xc, bar.getCentreX()), bar.getY(), std::abs (xc - bar.getCentreX()) + 1.0f, bar.getHeight()), 1.0f);
             g.fillEllipse (xc - 4.0f, bar.getCentreY() - 4.0f, 8.0f, 8.0f);
         }
     }

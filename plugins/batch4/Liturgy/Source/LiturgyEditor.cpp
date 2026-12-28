@@ -687,9 +687,9 @@ void LiturgyMap::paintPage2 (juce::Graphics& g)
             const auto r = rectOf (col, row);
             const float v = juce::jlimit (0.0f, 1.0f, b.v);
             g.setColour (skc::bg);
-            g.fillRoundedRectangle (r, 3.0f);
+            grimoire::fillBox (g, r, 3.0f);
             g.setColour (skc::line);
-            g.drawRoundedRectangle (r, 3.0f, 1.0f);
+            grimoire::drawBox (g, r, 3.0f, 1.0f);
             g.setColour (skc::text);
             g.setFont (skc::sans (9.0f, true).withExtraKerningFactor (0.05f));
             g.drawText (b.name, r.withTrimmedLeft (6.0f).withHeight (17.0f), juce::Justification::centredLeft, false);

@@ -1442,6 +1442,7 @@ void snc::ui::sanctumPalette()
     P.accent = juce::Colour (0xffe0642b);
     P.accent2 = juce::Colour (0xffffe2b8);
     P.glow = juce::Colour (0xffff9a55);
+    sk::rite::applyLight();   // (the grimoire frame takes these colours; Sanctum has no Light mode: SK_NO_LIGHT)
 }
 
 static void drawSanctumMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour col)
@@ -1462,7 +1463,7 @@ RackEditor::RackEditor (SanctumProcessor& p)
     : sk::rite::Editor (p, { "Sanctum", "A rack of mixing cards in a lunchbox: any of 22 cards in any of eight bays, left to right, with the Side Chapel running beside the chain.\n\n"
                               "The preset at the top is a whole chain (the cards, in their bays, set). Each card has its own presets on the bar above it, and you can save your own for both.\n\n"
                               "Six of the eight bays show at a time: BAYS < > or the wheel scroll to the others. Drag the window's corner to make it all bigger. Click a card's name on its plate for the cards menu; drag a plate onto another bay to swap.",
-                              drawSanctumMark, kDesignW, kDesignH }),
+                              drawSanctumMark, kDesignW, kDesignH, {}, {}, false, 0, "a rack of mixing cards" }),
       typed (p), win (p)
 {
     addAndMakeVisible (win);

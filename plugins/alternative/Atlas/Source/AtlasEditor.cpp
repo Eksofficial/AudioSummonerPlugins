@@ -8,6 +8,55 @@ namespace
 {
     inline juce::Colour materialColour (int m) { return sk::matart::colour (m); }
 
+    // the look of that small window: the lists, the slider, the switch and the box itself in the window's own colours (they were the system's blue)
+    class PopupLook : public fab::Lnf
+    {
+    public:
+        PopupLook& fresh()
+        {
+            refresh();
+            setColour (juce::ComboBox::textColourId, fab::text);
+            setColour (juce::Slider::textBoxTextColourId, fab::text);
+            setColour (juce::Slider::textBoxOutlineColourId, fab::border);
+            setColour (juce::Slider::textBoxBackgroundColourId, fab::bg);
+            return *this;
+        }
+        void drawComboBox (juce::Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox& box) override
+        {
+            const auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) w, (float) h).reduced (0.5f);
+            g.setColour (fab::pillOff); grimoire::fillBox (g, r, 4.0f);
+            g.setColour (box.isMouseOver (true) ? atui::gold() : fab::border); grimoire::drawBox (g, r, 4.0f, 1.0f);
+            juce::Path t; const float x = (float) w - 13.0f, y = (float) h * 0.5f; t.addTriangle (x - 4.0f, y - 2.0f, x + 4.0f, y - 2.0f, x, y + 3.0f);
+            g.setColour (atui::gold()); g.fillPath (t);
+        }
+        juce::Font getComboBoxFont (juce::ComboBox&) override { return fab::sans (11.0f); }
+        void positionComboBoxText (juce::ComboBox& box, juce::Label& l) override { l.setBounds (4, 0, box.getWidth() - 26, box.getHeight()); l.setFont (getComboBoxFont (box)); }
+        void drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float, float, juce::Slider::SliderStyle, juce::Slider&) override
+        {
+            const float cy = (float) y + (float) h * 0.5f;
+            g.setColour (fab::track); g.fillRect ((float) x, cy - 1.5f, (float) w, 3.0f);
+            g.setColour (atui::gold()); g.fillRect ((float) x, cy - 1.5f, pos - (float) x, 3.0f);
+            juce::Path d; d.addQuadrilateral (pos, cy - 6.0f, pos + 6.0f, cy, pos, cy + 6.0f, pos - 6.0f, cy); g.fillPath (d);
+        }
+        juce::Label* createSliderTextBox (juce::Slider& s) override { auto* l = fab::Lnf::createSliderTextBox (s); l->setFont (fab::sans (10.5f)); return l; }
+        void drawTickBox (juce::Graphics& g, juce::Component&, float x, float y, float w, float h, bool ticked, bool, bool over, bool) override
+        {
+            const auto r = juce::Rectangle<float> (x, y, w, h).withSizeKeepingCentre (15.0f, 15.0f);
+            g.setColour (fab::bg); grimoire::fillBox (g, r, 2.0f);
+            g.setColour (over || ticked ? atui::gold() : fab::border); grimoire::drawBox (g, r, 2.0f, 1.1f);
+            if (! ticked) return;
+            juce::Path d; const auto c = r.getCentre(); d.addQuadrilateral (c.x, c.y - 4.4f, c.x + 4.4f, c.y, c.x, c.y + 4.4f, c.x - 4.4f, c.y);
+            g.fillPath (d);
+        }
+        void drawCallOutBoxBackground (juce::CallOutBox&, juce::Graphics& g, const juce::Path& path, juce::Image&) override
+        {
+            g.setColour (fab::strip); g.fillPath (path);
+            g.setColour (atui::gold().withAlpha (0.8f)); g.strokePath (path, juce::PathStrokeType (1.2f));
+        }
+        float getCallOutBoxCornerSize (const juce::CallOutBox&) override { return 2.0f; }
+    };
+    PopupLook& popupLook() { static PopupLook l; return l.fresh(); }
+
     // a small window of the numbers of one thing in the scene: sliders, switches and lists wired straight to the parameters
     class ParamPopup : public juce::Component
     {
@@ -420,7 +469,7 @@ void AtlasMap::fanSources()
 void AtlasMap::tag (juce::Graphics& g, juce::Point<float> c, const juce::String& text, juce::Colour ink) const
 {
     const float w = std::max (13.0f, fTiny.getStringWidthFloat (text) + 7.0f), h = 13.0f; const juce::Rectangle<float> r (c.x - w * 0.5f, c.y - h * 0.5f, w, h);
-    g.setColour (fab::bg.withAlpha (0.88f)); g.fillRoundedRectangle (r, 3.0f);
+    g.setColour (fab::bg.withAlpha (0.88f)); grimoire::fillBox (g, r, 3.0f);
     g.setColour (ink); g.setFont (fTiny); g.drawText (text, r, juce::Justification::centred, false);
 }
 
@@ -544,8 +593,8 @@ void AtlasMap::chip (juce::Graphics& g, juce::Point<float> at, const juce::Strin
     juce::Rectangle<float> r (at.x - w * 0.5f, above ? at.y - h - 6.0f : at.y + 6.0f, w, h);
     r = r.withPosition (juce::jlimit (viewR.getX() + 2.0f, std::max (viewR.getX() + 2.0f, viewR.getRight() - w - 2.0f), r.getX()),
                         juce::jlimit (viewR.getY() + 2.0f, std::max (viewR.getY() + 2.0f, viewR.getBottom() - h - 2.0f), r.getY()));
-    g.setColour (fab::bg.withAlpha (0.92f)); g.fillRoundedRectangle (r, 5.0f);
-    g.setColour (accent.withAlpha (0.9f)); g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.0f);
+    g.setColour (fab::bg.withAlpha (0.92f)); grimoire::fillBox (g, r, 5.0f);
+    g.setColour (accent.withAlpha (0.9f)); grimoire::drawBox (g, r.reduced (0.5f), 5.0f, 1.0f);
     g.setColour (fab::text); g.setFont (fSmall); g.drawText (text, r, juce::Justification::centred, false);
 }
 
@@ -670,7 +719,7 @@ void AtlasMap::drawGuides (juce::Graphics& g)
     g.drawDashedLine (juce::Line<float> (p.x, viewR.getY(), p.x, viewR.getBottom()), dd, 2, 1.0f);
     auto edgeLabel = [&] (const juce::String& t, juce::Rectangle<float> r)
     {
-        g.setColour (fab::bg.withAlpha (0.9f)); g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (fab::bg.withAlpha (0.9f)); grimoire::fillBox (g, r, 3.0f);
         g.setColour (atui::goldHi()); g.setFont (fTiny); g.drawText (t, r, juce::Justification::centred, false);
     };
     edgeLabel ("x " + juce::String (w.x, 2), juce::Rectangle<float> (juce::jlimit (viewR.getX(), viewR.getRight() - 56.0f, p.x - 28.0f), viewR.getBottom() - 14.0f, 56.0f, 13.0f));
@@ -716,7 +765,7 @@ void AtlasMap::paint (juce::Graphics& g)
             gi.drawImage (sprites.vignette, getLocalBounds().toFloat());
             grid (gi);
         }
-        g.saveState(); scratch.clear(); scratch.addRoundedRectangle (getLocalBounds().toFloat(), 8.0f); g.reduceClipRegion (scratch);
+        g.saveState(); scratch.clear(); scratch.addPath (grimoire::boxPath (getLocalBounds().toFloat(), 8.0f)); g.reduceClipRegion (scratch);
         g.drawImage (bgImg, getLocalBounds().toFloat()); g.restoreState();
     }
 
@@ -819,11 +868,11 @@ void AtlasMap::paint (juce::Graphics& g)
             {
                 const juce::Rectangle<float> chipR (box.getRight() - 12.0f - 12.0f * (float) (2 - i), box.getBottom() - 14.0f, 9.0f, 9.0f);
                 sk::matart::fill (g, chipR, mats[i], 1.0f, 0.3f);
-                g.setColour (fab::bg.withAlpha (0.8f)); g.drawRoundedRectangle (chipR, 2.0f, 1.0f);
+                g.setColour (fab::bg.withAlpha (0.8f)); grimoire::drawBox (g, chipR, 2.0f, 1.0f);
             }
             const juce::Rectangle<float> bar (box.getRight() - 46.0f, box.getY() + 9.0f, 38.0f, 3.5f);
-            g.setColour (fab::faint.withAlpha (0.8f)); g.fillRoundedRectangle (bar, 1.7f);
-            g.setColour (atui::gold()); g.fillRoundedRectangle (bar.withWidth (std::max (2.0f, bar.getWidth() * roomS[r])), 1.7f);
+            g.setColour (fab::faint.withAlpha (0.8f)); grimoire::fillBox (g, bar, 1.7f);
+            g.setColour (atui::gold()); grimoire::fillBox (g, bar.withWidth (std::max (2.0f, bar.getWidth() * roomS[r])), 1.7f);
         }
     }
 
@@ -883,7 +932,7 @@ void AtlasMap::paint (juce::Graphics& g)
         if (nWarp > 0)
         {
             const juce::Rectangle<float> pill (viewR.getCentreX() - 105.0f, viewR.getBottom() - 25.0f, 210.0f, 18.0f);
-            g.setColour (impossible().withAlpha (0.92f)); g.fillRoundedRectangle (pill, 9.0f);
+            g.setColour (impossible().withAlpha (0.92f)); grimoire::fillBox (g, pill, 9.0f);
             g.setColour (juce::Colour (0xff1a1230)); g.setFont (fCaps);
             g.drawText (juce::String ("IMPOSSIBLE DOORS ON: ") + list, pill, juce::Justification::centred, false);
         }
@@ -1435,7 +1484,7 @@ void AtlasMap::materialsPopup()
         if (typed.getParam (pPortal (q, qfOn)) > 0.5f) items.push_back ({ pDoorMat (q), "Door " + juce::String (q + 1) });
     if (items.empty()) return;   // nothing to set yet
     auto content = std::make_unique<ParamPopup> (typed, "MATERIALS", std::move (items), nullptr);
-    juce::CallOutBox::launchAsynchronously (std::move (content), localAreaToGlobal (materialsButton.getBounds()), nullptr);
+    juce::CallOutBox::launchAsynchronously (std::move (content), localAreaToGlobal (materialsButton.getBounds()), nullptr).setLookAndFeel (&popupLook());
 }
 
 void AtlasMap::cycleSnap()
@@ -1534,7 +1583,7 @@ void AtlasMap::beginClip (juce::Graphics& g)
 void AtlasMap::endClip (juce::Graphics& g)
 {
     g.restoreState();
-    g.setColour (atui::gold().withAlpha (0.55f)); g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 8.0f, 1.0f);
+    g.setColour (atui::gold().withAlpha (0.55f)); grimoire::drawBox (g, getLocalBounds().toFloat().reduced (0.5f), 8.0f, 1.0f);
 }
 void AtlasMap::grid (juce::Graphics& g)
 {
@@ -1612,8 +1661,8 @@ void AtMini::paint (juce::Graphics& g)
     if (reason.isNotEmpty()) vt = reason;   // a control that does not apply says why in the value slot
     g.setFont (fab::sans (10.0f, reason.isEmpty()));
     const float vw = juce::jmin (top.getWidth() * 0.55f, juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), vt) + 2.0f);
-    g.setColour (reason.isEmpty() ? fab::text : fab::dim); fab::fitText (g, vt, top.withTrimmedLeft (top.getWidth() - vw), juce::Justification::centredRight, 0.75f);
-    g.setColour (fab::dim); g.setFont (fab::caps (9.5f)); fab::fitText (g, label, top.withTrimmedRight (vw + 4.0f), juce::Justification::centredLeft, 0.7f);
+    g.setColour (reason.isEmpty() ? fab::text : fab::dim); fab::fitText (g, vt, top.withTrimmedLeft (top.getWidth() - vw), juce::Justification::centredRight, 0.62f);
+    g.setColour (fab::dim); g.setFont (fab::caps (9.5f)); fab::fitText (g, label, top.withTrimmedRight (vw + 4.0f), juce::Justification::centredLeft, 0.6f);
     const float y = b.getBottom() - 7.0f, x0 = b.getX() + 5.0f, x1 = b.getRight() - 5.0f, xv = x0 + pos * (x1 - x0);
     // ten detents: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
     auto& tac = sk::tactile::of (*this);
@@ -1621,8 +1670,8 @@ void AtMini::paint (juce::Graphics& g)
     sk::tactile::drawDetents (g, tac, x0, x1, y, fab::dim, fab::text);
     const float lift = tac.bump * 2.2f;
     const auto acc = atui::gold();
-    g.setColour (fab::track); g.fillRoundedRectangle (x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
-    g.setColour (isMouseOverOrDragging() ? acc.brighter (0.25f) : acc); g.fillRoundedRectangle (x0, y - 1.5f, xv - x0, 3.0f, 1.5f);
+    g.setColour (fab::track); grimoire::fillBox (g, x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
+    g.setColour (isMouseOverOrDragging() ? acc.brighter (0.25f) : acc); grimoire::fillBox (g, x0, y - 1.5f, xv - x0, 3.0f, 1.5f);
     juce::Path d; d.addQuadrilateral (xv, y - lift - 5.0f, xv + 5.0f, y - lift, xv, y - lift + 5.0f, xv - 5.0f, y - lift); g.fillPath (d);   // a diamond thumb
 }
 
@@ -1638,10 +1687,10 @@ void AtToggle::paintButton (juce::Graphics& g, bool over, bool down)
 {
     const auto b = getLocalBounds().toFloat().reduced (0.5f);
     const bool on = getToggleState(); const auto acc = atui::gold();
-    g.setColour (fab::pillOff); g.fillRoundedRectangle (b, 4.0f);
-    if (on) { g.setColour (acc.withAlpha (down ? 0.4f : 0.25f)); g.fillRoundedRectangle (b, 4.0f); }
-    else if (over) { g.setColour (acc.withAlpha (0.1f)); g.fillRoundedRectangle (b, 4.0f); }
-    g.setColour (on ? acc : fab::border); g.drawRoundedRectangle (b, 4.0f, 1.0f);
+    g.setColour (fab::pillOff); grimoire::fillBox (g, b, 4.0f);
+    if (on) { g.setColour (acc.withAlpha (down ? 0.4f : 0.25f)); grimoire::fillBox (g, b, 4.0f); }
+    else if (over) { g.setColour (acc.withAlpha (0.1f)); grimoire::fillBox (g, b, 4.0f); }
+    g.setColour (on ? acc : fab::border); grimoire::drawBox (g, b, 4.0f, 1.0f);
     g.setColour (on && reason.isEmpty() ? fab::text : fab::dim); g.setFont (reason.isEmpty() ? fab::caps (10.0f) : fab::sans (10.0f));
     auto t = b.reduced (4.0f, 0.0f);
     if (reason.isNotEmpty())   // 1.23.0: the name stays, the reason under it (it used to replace the name)
@@ -1662,8 +1711,8 @@ void AtChoice::paint (juce::Graphics& g)
 {
     const auto& in = proc.info (param);
     const auto b = getLocalBounds().toFloat().reduced (0.5f);
-    g.setColour (isMouseOver() ? fab::pillOff.brighter (0.08f) : fab::pillOff); g.fillRoundedRectangle (b, 4.0f);
-    g.setColour (isMouseOver() ? atui::gold() : fab::border); g.drawRoundedRectangle (b, 4.0f, 1.0f);
+    g.setColour (isMouseOver() ? fab::pillOff.brighter (0.08f) : fab::pillOff); grimoire::fillBox (g, b, 4.0f);
+    g.setColour (isMouseOver() ? atui::gold() : fab::border); grimoire::drawBox (g, b, 4.0f, 1.0f);
     juce::Path tri; const float cx = b.getRight() - 10.0f, cy = b.getCentreY();
     tri.addTriangle (cx - 3.5f, cy - 2.0f, cx + 3.5f, cy - 2.0f, cx, cy + 2.8f); g.setColour (atui::gold()); g.fillPath (tri);
     g.setColour (fab::dim); g.setFont (fab::caps (9.0f));
@@ -1687,8 +1736,8 @@ void AtChoice::mouseDown (const juce::MouseEvent&)
 void AtPresets::paint (juce::Graphics& g)
 {
     const auto b = getLocalBounds().toFloat().reduced (0.5f); const float arrowsW = 56.0f; const auto acc = atui::gold();
-    g.setColour (grimoire::on() ? fab::strip : fab::pillOff); g.fillRoundedRectangle (b, grimoire::on() ? 2.0f : b.getHeight() * 0.5f);
-    g.setColour (acc); g.drawRoundedRectangle (b, grimoire::on() ? 2.0f : b.getHeight() * 0.5f, 1.0f);
+    g.setColour (grimoire::on() ? fab::strip : fab::pillOff); grimoire::fillBox (g, b, grimoire::on() ? 2.0f : b.getHeight() * 0.5f);
+    g.setColour (acc); grimoire::drawBox (g, b, grimoire::on() ? 2.0f : b.getHeight() * 0.5f, 1.0f);
     g.setColour (fab::border); g.fillRect (b.getRight() - arrowsW, b.getY() + 4.0f, 1.0f, b.getHeight() - 8.0f);
     juce::Path l, r; const float cy = b.getCentreY(), lx = b.getRight() - arrowsW * 0.72f, rx = b.getRight() - arrowsW * 0.28f;
     l.addTriangle (lx + 4.0f, cy - 5.0f, lx + 4.0f, cy + 5.0f, lx - 4.0f, cy); r.addTriangle (rx - 4.0f, cy - 5.0f, rx - 4.0f, cy + 5.0f, rx + 4.0f, cy);
@@ -1816,12 +1865,12 @@ void AtScene::paint (juce::Graphics& g)
         const auto& c = chips[i]; const bool o = (int) i == over; const auto r = c.r.reduced (0.5f);
         if (c.on)
         {
-            g.setColour (o ? atui::gold().withAlpha (0.18f) : fab::pillOff); g.fillRoundedRectangle (r, 4.0f);
-            g.setColour (o ? atui::gold() : fab::border.interpolatedWith (fab::text, 0.25f)); g.drawRoundedRectangle (r, 4.0f, 1.0f);
+            g.setColour (o ? atui::gold().withAlpha (0.18f) : fab::pillOff); grimoire::fillBox (g, r, 4.0f);
+            g.setColour (o ? atui::gold() : fab::border.interpolatedWith (fab::text, 0.25f)); grimoire::drawBox (g, r, 4.0f, 1.0f);
         }
         else
         {
-            juce::Path p, d; p.addRoundedRectangle (r, 4.0f); const float dd[2] = { 3.0f, 3.0f }; juce::PathStrokeType (1.0f).createDashedStroke (d, p, dd, 2);
+            juce::Path p, d; p.addPath (grimoire::boxPath (r, 4.0f)); const float dd[2] = { 3.0f, 3.0f }; juce::PathStrokeType (1.0f).createDashedStroke (d, p, dd, 2);
             g.setColour (o ? atui::gold() : fab::dim.withAlpha (0.6f)); g.fillPath (d);
         }
         g.setColour (c.on || o ? fab::text : fab::dim); g.setFont (fab::sans (10.5f, c.on));
@@ -1882,12 +1931,12 @@ void AtWalk::mouseDoubleClick (const juce::MouseEvent& e)
 void AtWalk::paint (juce::Graphics& g)
 {
     const auto b = getLocalBounds().toFloat(); const bool on = proc.getParam (pPathOn) > 0.5f; const float a = on ? 1.0f : grimoire::dimmed (sk::metrics::kDimAlpha);
-    g.setColour (fab::strip); g.fillRoundedRectangle (b, 8.0f); g.setColour (fab::border); g.drawRoundedRectangle (b.reduced (0.5f), 8.0f, 1.0f);
+    g.setColour (fab::strip); grimoire::fillBox (g, b, 8.0f); g.setColour (fab::border); grimoire::drawBox (g, b.reduced (0.5f), 8.0f, 1.0f);
     g.setColour (atui::gold().interpolatedWith (fab::dim, 0.2f)); g.setFont (fab::caps (10.0f));
     fab::fitText (g, "TIMELINE", { 12.0f, on ? 8.0f : 1.0f, 84.0f, 20.0f }, juce::Justification::centredLeft, 0.7f);
     if (! on) { g.setColour (fab::dim); g.setFont (fab::sans (10.0f)); g.drawText ("WALK Off", juce::Rectangle<float> (12.0f, 19.0f, 84.0f, 13.0f), juce::Justification::centredLeft, false); }
     const int n = map.waypoints(), sel = map.selected().kind == AtlasMap::kWaypoint ? map.selected().idx : -1;
-    g.setColour (fab::track.withMultipliedAlpha (a)); g.fillRoundedRectangle (kLeft, kY - 1.5f, b.getWidth() - kLeft - kRight, 3.0f, 1.5f);
+    g.setColour (fab::track.withMultipliedAlpha (a)); grimoire::fillBox (g, kLeft, kY - 1.5f, b.getWidth() - kLeft - kRight, 3.0f, 1.5f);
     g.setColour (atui::bone().withAlpha (0.6f * a)); g.fillRect (xOf (timeOf (0)), kY - 1.0f, xOf (timeOf (n - 1)) - xOf (timeOf (0)), 2.0f);
     if (play >= 0.0) { g.setColour (atui::goldHi()); g.fillRect (xOf (play) - 1.0f, 4.0f, 2.0f, b.getHeight() - 8.0f); }
     float lastX = -100.0f;
@@ -1944,8 +1993,8 @@ void AtHeard::paint (juce::Graphics& g)
         const bool on = r < kRooms ? W.room[r].on : proc.getParam (pOutdoor) > 0.5f; const float x = x0 + cw * (float) r, y = rh * 1.5f;
         g.setColour (on ? fab::text : fab::dim.withAlpha (0.5f)); g.setFont (fab::sans (9.5f, on)); g.drawText (r < kRooms ? juce::String (r + 1) : juce::String ("out"), juce::Rectangle<float> (x, y - 7.0f, 16.0f, 14.0f), juce::Justification::centredLeft, false);
         const juce::Rectangle<float> bar (x + (r < kRooms ? 10.0f : 19.0f), y - 2.5f, cw - (r < kRooms ? 16.0f : 20.0f), 5.0f);
-        g.setColour (fab::track.withMultipliedAlpha (on ? 1.0f : 0.5f)); g.fillRoundedRectangle (bar, 2.5f);
-        if (on && tail[r] > 0.01f) { g.setColour (atui::gold()); g.fillRoundedRectangle (bar.withWidth (std::max (4.0f, bar.getWidth() * tail[r])), 2.5f); }
+        g.setColour (fab::track.withMultipliedAlpha (on ? 1.0f : 0.5f)); grimoire::fillBox (g, bar, 2.5f);
+        if (on && tail[r] > 0.01f) { g.setColour (atui::gold()); grimoire::fillBox (g, bar.withWidth (std::max (4.0f, bar.getWidth() * tail[r])), 2.5f); }
     }
     name (2, "OUT");
     const auto mode = (sk::OutMode) proc.getOutputMode(); const int n = mode == sk::OutMode::surround71 ? 8 : mode == sk::OutMode::surround51 ? 6 : 2;

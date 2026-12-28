@@ -42,13 +42,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | SirLongbody | 1.17.1 |
 | Legion | 3.8.0 | Corruption | 1.19.1 |
 | Inferno | 1.6.0 | Congregation | 1.18.1 |
-| Liturgy | 1.20.0 | Ono | 1.15.1 |
+| Liturgy | 1.21.0 | Ono | 1.16.0 |
 | Harbinger (retired) | 1.24.3 | Grindstone | 1.19.1 |
-| | | Tongues | 1.16.1 |
+| | | Tongues | 1.17.0 |
 | | | Ouroboros | 1.22.1 |
 | | | Farcall | 3.7.1 |
 | | | Changeling (retired) | 1.17.1 |
-| | | Wayfarer | 1.14.1 |
+| | | Wayfarer | 1.15.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.12.3 |
@@ -56,14 +56,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Undercroft | 1.10.3 |
 | | | Conflux (retired) | 1.23.4 |
 | | | Vessel | 2.13.1 |
-| | | Exorcist | 2.5.0 |
-| | | Herald | 1.9.1 |
-| | | Coven | 1.11.0 |
+| | | Exorcist | 2.5.1 |
+| | | Herald | 1.10.0 |
+| | | Coven | 1.11.1 |
 | | | Masquerade | 2.5.1 |
 | | | Aether | 1.24.2 |
-| | | Reaver | 2.5.0 |
-| | | Revenant | 2.7.1 |
-| | | Slumber | 0.19.1 |
+| | | Reaver | 2.6.0 |
+| | | Revenant | 2.8.0 |
+| | | Slumber | 0.20.0 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.10.0 |
 | | | Hallmark (retired) | 1.7.3 |
@@ -77,17 +77,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Dwindling | 1.7.12 |
 | | | Shellshock | 2.2.0 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.10.3 |
+| | | Puppeteer | 1.11.0 |
 | | |  |  |
-| | | Atlas | 1.29.0 |
+| | | Atlas | 1.30.0 |
 | | | Cataclysm | 3.0.1 |
 | | | Orbit | 1.6.1 |
 | | | Biome | 1.7.1 |
-| | | Colosseum | 0.1.0 |
-| | | Glacier | 0.1.0 |
+| | | Colosseum | 0.2.0 |
+| | | Glacier | 0.2.0 |
 | | | Hailstone (retired) | 0.1.1 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.7.2 |
+| | | Starchaser | 1.8.0 |
 | | | Horizon | 1.6.1 |
 | | | Reach | 1.6.1 |
 | | | Delve (retired) | 1.4.0 |
@@ -102,18 +102,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Fray | 1.15.0 |
 | | | Vault | 1.16.1 |
 | | | Thud | 1.16.0 |
-| | | Throng | 1.2.2 |
+| | | Throng | 1.3.0 |
 | | | Conflagration | 0.13.4 |
-| | | Sanctum | 0.15.3 |
-| | | Gurdy | 0.7.4 |
-| | | Forged | 0.7.3 |
-| | | Pestilence | 0.7.3 |
-| | | Carrion | 0.8.3 |
+| | | Sanctum | 0.16.0 |
+| | | Gurdy | 0.8.0 |
+| | | Forged | 0.8.0 |
+| | | Pestilence | 0.8.0 |
+| | | Carrion | 0.9.0 |
 | | | Blinkstep | 0.8.1 |
-| | | Crema | 2.3.0 |
+| | | Crema | 2.3.1 |
 | | | Thalassa | 1.1.0 |
-| | | Ashes | 0.7.0 |
-| | | AshesFX | 0.7.0 |
+| | | Ashes | 0.8.0 |
+| | | AshesFX | 0.8.0 |
 | | | Cabal | 1.26.1 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.5.1 |
@@ -127,14 +127,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Springald | 0.10.1 |
 | | | Testudo | 0.10.1 |
 | | | Palisade | 0.7.1 |
-| DownmixCheck | 1.16.2 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.16.3 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
-| Apothecary | 1.11.0 | | |
-| Masonry | 1.26.1 | | |
-| Hollow | 1.25.1 | | |
-| Pan71 | 1.13.2 | Sieve | 1.15.0 |
+| Apothecary | 1.12.0 | | |
+| Masonry | 1.27.0 | | |
+| Hollow | 1.26.0 | | |
+| Pan71 | 1.14.0 | Sieve | 1.15.0 |
 | Conjure | 1.16.9 | | |
-| Scribe | 1.5.1 | | |
+| Scribe | 1.6.0 | | |
 | | | Acolyte | 0.3.1 |
 | | | Deathwatch | 0.1.2 |
 
@@ -144,6 +144,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Exorcist 2.5.1, Coven 1.11.1, Crema 2.3.1 (2026-12-28): pop-ups in the window's colours
+- The boxes behind the gears were framed in dark blue, in Light too; they now match the window. Crema's boxes have a smaller cut on small keys. The sound is unchanged.
+
+### Colosseum 0.2.0, Glacier 0.2.0, Gurdy 0.8.0, Herald 1.10.0, Liturgy 1.21.0, Slumber 0.20.0, Puppeteer 1.11.0, Reaver 2.6.0, Ashes 0.8.0, AshesFX 0.8.0, Carrion 0.9.0, Forged 0.8.0, Pestilence 0.8.0, Ono 1.16.0, Throng 1.3.0, Tongues 1.17.0, Revenant 2.8.0, Starchaser 1.8.0, Wayfarer 1.15.0, Atlas 1.30.0, Hollow 1.26.0, Masonry 1.27.0, Pan71 1.14.0, Scribe 1.6.0, Apothecary 1.12.0, Sanctum 0.16.0 (2026-12-28): the grimoire look
+- Cut corners, fine lines, Cormorant Garamond and full-height numbers, as in Testudo and Cabal. Dark keeps each plugin's own colours, Light is the parchment. Every control is where it was and the sound is unchanged. In Sanctum only the frame round the rack changes: the cards stay as rendered, and there is no Light mode.
+- Faults this puts right:
+  - Slumber's light mode key sat inside the picture; it is back in the header.
+  - Light: the cards of Ashes and Ashes FX, Puppeteer's plate and Scribe's lists and boxes were dark on dark. Carrion's and Forged's pad name, and Throng's captions, could hardly be read.
+  - Names that were cut off now fit: Blend and Likeness in Ashes, Headphones and RUN in Pestilence, Look-ahead in Revenant, Level Variation in Starchaser, Wall Materials and Outside Level in Hollow.
+  - Atlas's small materials box and Scribe's scrollbar and tick boxes were drawn in the system's blue and type.
+  - The pop-ups behind the gears were framed in dark blue, in Light too; they now take the window's own colours, and so do the scrollbars. Slumber's Wobble Shape keys have the room they need, and the Whorl title fits.
+- Kit: `skc::screenText` and its kind are set in Dark too; `SK_NO_LIGHT` for a window without a Light mode; `grimoire::fillBox` and `drawBox` cut their corners in every window that joins from now on.
+
+### DownmixCheck 1.16.3 (2026-12-28): the peaks under the meters are whole decibels
+- They showed five decimals ("-8.28968") in a space for three characters. The sound is unchanged.
+
 ### Aether 1.24.2 (2026-12-28): it compiles on Windows
 - The Mode menu's code did not compile with Microsoft's compiler, so 1.24.0 and 1.24.1 never had a Windows build. Sound and window are the same.
 - Manual, readme, screenshots and the website page are brought up to 1.24: Voice, the chord on the dial, LISTEN, 38 presets, 4 modes.

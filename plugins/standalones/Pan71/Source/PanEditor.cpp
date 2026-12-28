@@ -17,9 +17,9 @@ namespace
     void drawDisplay (juce::Graphics& g, juce::Rectangle<float> r)
     {
         g.setGradientFill (juce::ColourGradient (fab::displayTop, 0.0f, r.getY(), fab::displayBot, 0.0f, r.getBottom(), false));
-        g.fillRoundedRectangle (r, 10.0f);
+        grimoire::fillBox (g, r, 10.0f);
         g.setColour (fab::border);
-        g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), 10.0f, 1.0f);
     }
 
     void caption (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r)
@@ -197,7 +197,7 @@ void PanFieldView::paint (juce::Graphics& g)
         const juce::String t = (m < 10.0f ? juce::String (m, 1) : juce::String (juce::roundToInt (m))) + " m";   // (String (m, 0) prints every digit: "10.6826")
         const juce::Rectangle<float> tr (p.x - 18.0f, p.y - 6.0f, 36.0f, 12.0f);
         g.setColour (fab::displayBot.withAlpha (0.85f));
-        g.fillRoundedRectangle (tr.reduced (4.0f, 0.0f), 3.0f);
+        grimoire::fillBox (g, tr.reduced (4.0f, 0.0f), 3.0f);
         g.setColour (fab::dim);
         g.drawText (t, tr, juce::Justification::centred, false);
     }
@@ -503,6 +503,7 @@ PanAudioProcessorEditor::PanAudioProcessorEditor (PanAudioProcessor& p)
     licenseButton.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
     proc.gate.recheck();
     licenseButton.setVisible (! proc.gate.isOk());
+    licenseButton.setLookAndFeel (&fab::lnf());
     addChildComponent (licenseButton);
     addChildComponent (storeLink);
     setWantsKeyboardFocus (true);
@@ -732,9 +733,9 @@ void PanAudioProcessorEditor::paint (juce::Graphics& g)
     auto panel = [&g] (juce::Rectangle<float> r, const char* name)
     {
         g.setColour (fab::strip);
-        g.fillRoundedRectangle (r, 10.0f);
+        grimoire::fillBox (g, r, 10.0f);
         g.setColour (fab::border);
-        g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), 10.0f, 1.0f);
         caption (g, name, { r.getX() + 12.0f, r.getY() + 6.0f, r.getWidth() - 24.0f, 16.0f });
     };
     panel (panelSpk, "SPEAKERS  AND  READOUT");
@@ -750,9 +751,9 @@ void PanAudioProcessorEditor::paint (juce::Graphics& g)
             const juce::Rectangle<float> r (x, panelSpk.getY() + 26.0f, 14.0f, 60.0f);
             const float f = juce::jlimit (0.0f, 1.0f, (view.outPeakDb[c] + 60.0f) / 60.0f);
             g.setColour (fab::barBg);
-            g.fillRoundedRectangle (r, 2.0f);
+            g.fillRoundedRectangle (r, 1.0f);
             g.setColour (outColour (c));
-            g.fillRoundedRectangle (r.withTop (r.getBottom() - std::max (2.0f, r.getHeight() * f)), 2.0f);
+            g.fillRoundedRectangle (r.withTop (r.getBottom() - std::max (2.0f, r.getHeight() * f)), 1.0f);
             const float gdb = 20.0f * std::log10 (std::max (view.gain[c], 1.0e-4f));
             const float fg = juce::jlimit (0.0f, 1.0f, (gdb + 60.0f) / 60.0f);
             g.setColour (fab::text);
@@ -791,7 +792,7 @@ void PanAudioProcessorEditor::paint (juce::Graphics& g)
         {
             const juce::Rectangle<float> bar (rx - 56.0f, panelMot.getY() + 12.0f, 56.0f, 4.0f);
             g.setColour (fab::barBg);
-            g.fillRoundedRectangle (bar, 2.0f);
+            g.fillRoundedRectangle (bar, 1.0f);
             if (mode != pan71::ModeRandom)
             {
                 g.setColour (view.moving ? acc : fab::dim);
@@ -822,9 +823,9 @@ void PanAudioProcessorEditor::paint (juce::Graphics& g)
 
     // ---------- Bottom strip ----------
     g.setColour (fab::strip);
-    g.fillRoundedRectangle (stripRect, 10.0f);
+    grimoire::fillBox (g, stripRect, 10.0f);
     g.setColour (fab::border);
-    g.drawRoundedRectangle (stripRect.reduced (0.5f), 10.0f, 1.0f);
+    grimoire::drawBox (g, stripRect.reduced (0.5f), 10.0f, 1.0f);
 
     struct Section { const char* name; int start; int count; juce::Colour col; };
     const Section sections[] = { { "POSITION", 0, 2, fab::blue }, { "SHAPE", 2, 3, fab::teal },

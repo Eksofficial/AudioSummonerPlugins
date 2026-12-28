@@ -104,7 +104,7 @@ void GlacierMap::paint (juce::Graphics& g)
     const float x0 = r.getX() + start * r.getWidth(), x1 = x0 + len * r.getWidth(), mid = r.getCentreY();
 
     // the block of ice
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff17222c), 0, r.getY(), kNight, 0, r.getBottom(), false)); g.fillRoundedRectangle (r, 6.0f);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff17222c), 0, r.getY(), kNight, 0, r.getBottom(), false)); grimoire::fillBox (g, r, 6.0f);
     g.setGradientFill (juce::ColourGradient (kIce.withAlpha (0.20f), x0, r.getY(), kIce.withAlpha (0.05f), x1, r.getBottom(), false)); g.fillRect (x0, r.getY(), x1 - x0, r.getHeight());
     for (size_t i = 0; i < peaks.size(); ++i)
     {
@@ -119,7 +119,7 @@ void GlacierMap::paint (juce::Graphics& g)
         juce::Path a; const float y = r.getBottom() - 10.0f, from = rev ? x1 - 8.0f : x0 + 8.0f, to = rev ? juce::jmax (x0 + 8.0f, x1 - 38.0f) : juce::jmin (x1 - 8.0f, x0 + 38.0f);
         a.addArrow ({ from, y, to, y }, 1.2f, 7.0f, 7.0f); g.setColour (kPale.withAlpha (0.7f)); g.fillPath (a);
     }
-    g.setColour (juce::Colour (0xff93a7b0).withAlpha (0.45f)); g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
+    g.setColour (juce::Colour (0xff93a7b0).withAlpha (0.45f)); grimoire::drawBox (g, r.reduced (0.5f), 6.0f, 1.0f);
 
     // the frozen moment (on the slab it lies where it lies in the sound)
     const float moment = frozen && haveView ? view.moment : typed.getParam (pMoment) * 0.01f;
@@ -136,8 +136,8 @@ void GlacierMap::paint (juce::Graphics& g)
     for (int i = 0; i < 3; ++i)
     {
         const auto k = keyRect (i); const bool on = (i == 1 && arm) || (i == 2 && playing), over = k.contains (hover);
-        g.setColour (on ? kIce.withAlpha (0.25f) : juce::Colour (0xff10171d)); g.fillRoundedRectangle (k, 3.0f);
-        g.setColour (over || on ? kIce : juce::Colour (0xff93a7b0).withAlpha (0.6f)); g.drawRoundedRectangle (k.reduced (0.5f), 3.0f, 1.0f);
+        g.setColour (on ? kIce.withAlpha (0.25f) : juce::Colour (0xff10171d)); grimoire::fillBox (g, k, 3.0f);
+        g.setColour (over || on ? kIce : juce::Colour (0xff93a7b0).withAlpha (0.6f)); grimoire::drawBox (g, k.reduced (0.5f), 3.0f, 1.0f);
         g.setColour (kPale.withAlpha (i == 2 && ! sounds.has (1) ? 0.45f : 1.0f)); g.setFont (skc::sans (12.0f)); g.drawText (names[i], k, juce::Justification::centred, false);
     }
     if (haveView && view.recording) { g.setColour (kWarm); g.fillRect (r.getX(), r.getBottom() - 3.0f, r.getWidth() * view.progress, 3.0f); }
@@ -152,7 +152,7 @@ void GlacierMap::paint (juce::Graphics& g)
         for (int i = 0; i < 2; ++i)
         {
             const auto q = i == 0 ? lf : rt; const bool on = q.contains ((float) dropX, q.getCentreY());
-            g.setColour (kNight.withAlpha (0.93f)); g.fillRoundedRectangle (q, 6.0f); g.setColour (on ? kIce : juce::Colour (0xff93a7b0)); g.drawRoundedRectangle (q.reduced (1.0f), 6.0f, on ? 2.5f : 1.0f);
+            g.setColour (kNight.withAlpha (0.93f)); grimoire::fillBox (g, q, 6.0f); g.setColour (on ? kIce : juce::Colour (0xff93a7b0)); grimoire::drawBox (g, q.reduced (1.0f), 6.0f, on ? 2.5f : 1.0f);
             g.setColour (kPale); g.setFont (skc::title (17.0f)); g.drawText (i == 0 ? "MAKE IT THE ICE" : "SEND IT IN", q.withTrimmedBottom (q.getHeight() * 0.42f), juce::Justification::centredBottom, false);
             g.setColour (juce::Colour (0xff93a7b0)); g.setFont (skc::sans (12.5f)); g.drawText (i == 0 ? "your input rings inside it" : "for Play and for exporting variations", q.withTrimmedTop (q.getHeight() * 0.6f), juce::Justification::centredTop, false);
         }
@@ -221,7 +221,7 @@ public:
     explicit SoundBox (GlacierEditor& e) : ed (e) { setTooltip ("A sound to send through the ice: drop a file here, or click to choose one."); }
     void paint (juce::Graphics& g) override
     {
-        const auto b = getLocalBounds().toFloat().reduced (0.5f); g.setColour (juce::Colour (0xff10171d)); g.fillRoundedRectangle (b, 4.0f); g.setColour (drag || isMouseOver() ? kIce : skc::line); g.drawRoundedRectangle (b, 4.0f, drag ? 2.0f : 1.0f);
+        const auto b = getLocalBounds().toFloat().reduced (0.5f); g.setColour (juce::Colour (0xff10171d)); grimoire::fillBox (g, b, 4.0f); g.setColour (drag || isMouseOver() ? kIce : skc::line); grimoire::drawBox (g, b, 4.0f, drag ? 2.0f : 1.0f);
         const auto w = b.reduced (10.0f, 24.0f); const auto& a = ed.sounds.audio[1];
         if (! a.empty())
         {
@@ -252,7 +252,7 @@ public:
         for (int i = 0; i <= 8; ++i)
         {
             const auto r = tile (i); const bool ready = i < 8 ? (size_t) i < files.size() : ! files.empty(), over = r.contains (getMouseXYRelative().toFloat());
-            g.setColour (juce::Colour (0xff10171d)); g.fillRoundedRectangle (r, 4.0f); g.setColour (ready && over ? kIce : skc::line); g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, 1.0f); g.setColour (kPale.withAlpha (ready ? 1.0f : 0.5f));
+            g.setColour (juce::Colour (0xff10171d)); grimoire::fillBox (g, r, 4.0f); g.setColour (ready && over ? kIce : skc::line); grimoire::drawBox (g, r.reduced (0.5f), 4.0f, 1.0f); g.setColour (kPale.withAlpha (ready ? 1.0f : 0.5f));
             if (i == 8) { g.setFont (skc::title (14.0f)); g.drawFittedText (! has ? "LOAD OR ARM A SOUND FIRST" : busy && ! ready ? "FREEZING ..." : "DRAG ALL EIGHT", r.toNearestInt(), juce::Justification::centred, 1, 0.8f); continue; }
             g.setFont (skc::title (18.0f)); g.drawText (juce::String (i + 1), r, juce::Justification::centred, false);
         }

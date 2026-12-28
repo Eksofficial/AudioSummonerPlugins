@@ -65,16 +65,13 @@ namespace
             : wobble (p, pWobble, 2), loopSrc (p, pLoopSrc, 2), loopPost (p, pLoopPost, 2)
         {
             for (juce::Component* c : { (juce::Component*) &wobble, (juce::Component*) &loopSrc, (juce::Component*) &loopPost }) addAndMakeVisible (c);
-            setSize (360, 10 + 3 * 66 + 10);
+            setSize (360, 206);
         }
         void resized() override
         {
-            int y = 26;
-            for (juce::Component* c : { (juce::Component*) &wobble, (juce::Component*) &loopSrc, (juce::Component*) &loopPost })
-            {
-                c->setBounds (10, y, getWidth() - 20, 40);
-                y += 66;
-            }
+            wobble.setBounds (10, 28, getWidth() - 20, 62);   // (three rows of two: they need the height)
+            loopSrc.setBounds (10, 118, getWidth() - 20, 26);
+            loopPost.setBounds (10, 172, getWidth() - 20, 26);
         }
         void paint (juce::Graphics& g) override
         {
@@ -82,7 +79,8 @@ namespace
             g.setColour (skc::brass);
             g.setFont (captionFont());
             const char* names[3] = { "WOBBLE SHAPE", "THE LOOP RECORDS", "THE LOOP PLAYS" };
-            for (int i = 0; i < 3; ++i) g.drawText (names[i], 10, 8 + i * 66, getWidth() - 20, 16, juce::Justification::centredLeft, false);
+            const int tops[3] = { 8, 98, 152 };
+            for (int i = 0; i < 3; ++i) g.drawText (names[i], 10, tops[i], getWidth() - 20, 16, juce::Justification::centredLeft, false);
         }
 
     private:
@@ -118,7 +116,7 @@ namespace
             g.fillAll (skc::bg);
             g.setColour (skc::brass);
             g.setFont (captionFont());
-            g.drawText ("WHORL: THE REST (SOURCES AND THE MODULATION MATRIX)", 10, 6, getWidth() - 20, 16, juce::Justification::centredLeft, false);
+            g.drawFittedText ("WHORL: THE REST (SOURCES AND THE MODULATION MATRIX)", 10, 6, getWidth() - 20, 16, juce::Justification::centredLeft, 1, 0.65f);
         }
     private:
         juce::Viewport vp;
@@ -325,6 +323,7 @@ void SlumberMap::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xffffb3a8).withAlpha (0.8f * o));
         g.fillEllipse (c.x - pr * 0.55f, c.y - pr * 0.75f, pr * 0.45f, pr * 0.45f);
     }
+    endClip (g);   // (without it the light mode key was drawn inside the plate)
 }
 
 //==============================================================================

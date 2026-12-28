@@ -26,9 +26,9 @@ namespace
     void drawDisplay (juce::Graphics& g, juce::Rectangle<float> r)
     {
         g.setGradientFill (juce::ColourGradient (fab::displayTop, 0.0f, r.getY(), fab::displayBot, 0.0f, r.getBottom(), false));
-        g.fillRoundedRectangle (r, 10.0f);
+        grimoire::fillBox (g, r, 10.0f);
         g.setColour (fab::border);
-        g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), 10.0f, 1.0f);
     }
 
     void caption (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r)
@@ -407,9 +407,9 @@ void RtView::paint (juce::Graphics& g)
         {
             const juce::Rectangle<float> bar (88.0f, y + 4.0f, 40.0f, 5.0f);
             g.setColour (fab::barBg);
-            g.fillRoundedRectangle (bar, 2.0f);
+            g.fillRoundedRectangle (bar, 1.0f);
             g.setColour (col);
-            g.fillRoundedRectangle (bar.withWidth (std::max (2.0f, bar.getWidth() * juce::jlimit (0.0f, 1.0f, value / maxRt))), 2.0f);
+            g.fillRoundedRectangle (bar.withWidth (std::max (2.0f, bar.getWidth() * juce::jlimit (0.0f, 1.0f, value / maxRt))), 1.0f);
             g.setColour (fab::text);
             g.setFont (fab::sans (10.0f, true));
             fab::fitText (g, secText (value), juce::Rectangle<float> (b.getRight() - 52.0f, y, 42.0f, 13.0f), juce::Justification::centredRight);
@@ -463,9 +463,9 @@ void SpeakerView::paint (juce::Graphics& g)
         const float cx = 12.0f + cell * ((float) i + 0.5f);
         const juce::Rectangle<float> bar (cx - 9.0f, 24.0f, 18.0f, 34.0f);
         g.setColour (fab::barBg);
-        g.fillRoundedRectangle (bar, 3.0f);
+        g.fillRoundedRectangle (bar, 1.0f);
         g.setColour (i < 3 ? fab::blue : (i < 5 ? fab::teal : fab::violet));
-        if (exists (i)) g.fillRoundedRectangle (bar.withTop (bar.getBottom() - std::max (2.0f, bar.getHeight() * f)), 3.0f);
+        if (exists (i)) g.fillRoundedRectangle (bar.withTop (bar.getBottom() - std::max (2.0f, bar.getHeight() * f)), 1.0f);
         g.setColour (exists (i) ? fab::dim : fab::dim.withAlpha (0.35f));
         g.setFont (fab::caps (8.5f));
         g.drawText (spks[i].name, juce::Rectangle<float> (cx - cell * 0.5f, 60.0f, cell, 14.0f), juce::Justification::centred, false);
@@ -543,6 +543,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     licenseButton.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
     proc.gate.recheck();
     licenseButton.setVisible (! proc.gate.isOk());
+    licenseButton.setLookAndFeel (&fab::lnf());
     addChildComponent (licenseButton);
     addChildComponent (storeLink);
     setWantsKeyboardFocus (true);
@@ -892,9 +893,9 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
     auto panel = [&g] (juce::Rectangle<float> r, const char* name, juce::Colour col)
     {
         g.setColour (fab::strip);
-        g.fillRoundedRectangle (r, 10.0f);
+        grimoire::fillBox (g, r, 10.0f);
         g.setColour (fab::border);
-        g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), 10.0f, 1.0f);
         g.setColour (col.interpolatedWith (fab::dim, 0.35f));
         g.setFont (fab::caps (10.0f));
         g.drawText (name, juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 6.0f, r.getWidth() - 24.0f, 16.0f),
@@ -908,8 +909,8 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setFont (fab::sans (10.0f));
     g.setColour (fab::dim);
-    g.drawText ("WALL MATERIALS", juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 104.0f, 84.0f, 14.0f),
-                juce::Justification::centredLeft, false);
+    fab::fitText (g, "WALL MATERIALS", juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 104.0f, 84.0f, 14.0f),
+                juce::Justification::centredLeft, 0.65f);
 
     if (statusText.isNotEmpty())
     {
@@ -954,9 +955,9 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
 
     // ---------- Bottom strip ----------
     g.setColour (fab::strip);
-    g.fillRoundedRectangle (stripRect, 10.0f);
+    grimoire::fillBox (g, stripRect, 10.0f);
     g.setColour (fab::border);
-    g.drawRoundedRectangle (stripRect.reduced (0.5f), 10.0f, 1.0f);
+    grimoire::drawBox (g, stripRect.reduced (0.5f), 10.0f, 1.0f);
 
     struct Section { const char* name; int start; int count; juce::Colour col; };
     const Section sections[] = { { "TIMING", 0, 2, fab::blue }, { "TAIL", 2, 2, fab::teal }, { "DECAY SHAPE", 4, 4, fab::violet }, { "OUTPUT", 8, 2, fab::amber } };

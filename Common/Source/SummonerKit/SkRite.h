@@ -1494,7 +1494,11 @@ namespace sk::rite
             status (st);
             g.setColour (P.dim);
             g.setFont (sk::gm::italic (11.0f));
+           #ifdef SK_GRIMOIRE_R2
+            g.drawFittedText (sk::gm::tidy (st), juce::Rectangle<int> (18, H - 71, W - 36, 16), juce::Justification::centredLeft, 1, 0.7f);   // (nothing stands beside it)
+           #else
             g.drawFittedText (sk::gm::tidy (st), juce::Rectangle<int> (18, H - 71, 244, 16), juce::Justification::centredLeft, 2, 0.8f);
+           #endif
             sk::gm::rule (g, 18.0f, (float) W - 18.0f, (float) H - 37.5f, 0.45f);
             juce::String left, right;
             footer (left, right);

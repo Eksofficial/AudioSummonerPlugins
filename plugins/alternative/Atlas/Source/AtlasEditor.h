@@ -31,9 +31,9 @@ namespace atui
     inline void panel (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& name)
     {
         g.setColour (fab::strip);
-        g.fillRoundedRectangle (r, 8.0f);
+        grimoire::fillBox (g, r, 8.0f);
         g.setColour (fab::border);
-        g.drawRoundedRectangle (r.reduced (0.5f), 8.0f, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), 8.0f, 1.0f);
         g.setColour (gold().interpolatedWith (fab::dim, 0.2f));
         g.setFont (fab::caps (10.0f));
         fab::fitText (g, name, { r.getX() + 12.0f, r.getY() + 4.0f, r.getWidth() - 24.0f, 20.0f }, juce::Justification::centredLeft, 0.7f);
@@ -53,9 +53,9 @@ public:
         if (grimoire::on()) corners.set (over, down);   // four small runes in the corners wake on hover, in Grimoire only (SkTactile.h); drawn last
         juce::ScopeGuard cornersLast { [&] { if (grimoire::on()) corners.paint (g, b, fab::dim, acc, getToggleState()); } };
         g.setColour (down ? acc.withAlpha (0.3f) : (over ? acc.withAlpha (0.14f) : juce::Colours::transparentBlack));
-        g.fillRoundedRectangle (b, 4.0f);
+        grimoire::fillBox (g, b, 4.0f);
         g.setColour (acc);
-        g.drawRoundedRectangle (b, 4.0f, 1.0f);
+        grimoire::drawBox (g, b, 4.0f, 1.0f);
         g.setColour (over ? fab::text : acc.interpolatedWith (fab::text, 0.3f));
         g.setFont (fab::sans (11.0f, true));
         g.drawFittedText (getButtonText(), b.reduced (3.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);

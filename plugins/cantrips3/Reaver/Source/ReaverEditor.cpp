@@ -21,7 +21,7 @@ namespace
         {
             g.setColour (skc::brass);
             g.setFont (captionFont());
-            g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
+            g.drawFittedText (text, getLocalBounds(), juce::Justification::centredLeft, 1, 0.7f);
         }
     private:
         juce::String text;

@@ -463,14 +463,15 @@ void OnoStage::draw (juce::Graphics& g)
         }
     }
 
+    const auto& Q = sk::rite::pal();   // the name, the sounds and the source stand on the window, not on the stage's dark disc
     // who and what
-    g.setColour (P.ink);
+    g.setColour (Q.ink);
     g.setFont (cinzel (19.0f).withExtraKerningFactor (0.14f));
     const int shown = (hover >= 0 && hover < 100) ? hover : cr;
     g.drawText (juce::String (kCreatureNames[shown]).toUpperCase(), juce::Rectangle<float> (c.x - 120.0f, 348.0f, 240.0f, 22.0f), juce::Justification::centred, false);
-    g.setColour (P.bg.withAlpha (0.9f));
-    g.fillRoundedRectangle (c.x - 128.0f, 370.0f, 256.0f, 14.0f, 3.0f);
-    g.setColour (P.dim);
+    g.setColour (Q.bg.withAlpha (0.9f));
+    grimoire::fillBox (g, c.x - 128.0f, 370.0f, 256.0f, 14.0f, 3.0f);
+    g.setColour (Q.dim);
     g.setFont (mono (9.5f));
     g.drawText ((juce::String (kSoundNames[snd]) + "  -  " + kSoundBlurb[snd]).toUpperCase(), juce::Rectangle<float> (c.x - 130.0f, 370.0f, 260.0f, 14.0f), juce::Justification::centred, false);
 
@@ -483,14 +484,14 @@ void OnoStage::draw (juce::Graphics& g)
         const bool active = view.playing && view.playSlot == i + 1;
         const bool hov = hover == 200 + i;
         g.setColour (P.bg.withAlpha (0.92f));
-        g.fillRoundedRectangle (r, 3.0f);
+        grimoire::fillBox (g, r, 3.0f);
         if (have)
         {
             const auto& inf = infos[(size_t) i];
             if (active)
             {
                 g.setColour (P.accent.withAlpha (0.28f));
-                g.fillRoundedRectangle (r.withWidth (r.getWidth() * juce::jlimit (0.02f, 1.0f, view.pos)), 3.0f);
+                grimoire::fillBox (g, r.withWidth (r.getWidth() * juce::jlimit (0.02f, 1.0f, view.pos)), 3.0f);
             }
             g.setColour (active ? P.accent2 : P.accent.withAlpha (hov ? 1.0f : 0.8f));
             for (int k = 0; k < 14; ++k)
@@ -509,7 +510,7 @@ void OnoStage::draw (juce::Graphics& g)
             g.fillRect (r.getX() + 6.0f, r.getCentreY() - 0.5f, r.getWidth() - 12.0f, 1.0f);
         }
         g.setColour (active ? P.accent2 : (hov ? P.accent : (i < want ? P.line.brighter (0.2f) : P.line.withAlpha (0.4f))));
-        g.drawRoundedRectangle (r, 3.0f, active ? 1.6f : 1.0f);
+        grimoire::drawBox (g, r, 3.0f, active ? 1.6f : 1.0f);
     }
 
     // the six sounds
@@ -520,13 +521,13 @@ void OnoStage::draw (juce::Graphics& g)
         if (sel)
         {
             glow (g, r.getCentre(), 40.0f, P.glow, 0.18f + 0.25f * lv);
-            g.setColour (P.accent.withAlpha (0.22f));
-            g.fillRoundedRectangle (r, 4.0f);
+            g.setColour (Q.accent.withAlpha (0.22f));
+            grimoire::fillBox (g, r, 4.0f);
         }
-        else { g.setColour (P.bg.withAlpha (0.7f)); g.fillRoundedRectangle (r, 4.0f); }
-        g.setColour (sel ? P.accent : (hov ? P.accent2.withAlpha (0.7f) : P.line));
-        g.drawRoundedRectangle (r, 4.0f, sel ? 1.6f : 1.0f);
-        g.setColour (sel ? P.ink : (hov ? P.accent2 : P.dim));
+        else { g.setColour (Q.bg.withAlpha (0.7f)); grimoire::fillBox (g, r, 4.0f); }
+        g.setColour (sel ? Q.accent : (hov ? Q.accent2.withAlpha (0.7f) : Q.line));
+        grimoire::drawBox (g, r, 4.0f, sel ? 1.6f : 1.0f);
+        g.setColour (sel ? Q.ink : (hov ? Q.accent2 : Q.dim));
         g.setFont (cinzel (8.5f));
         g.drawFittedText (juce::String (kSoundNames[i]).toUpperCase(), r.reduced (3.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.75f);
     }
@@ -536,17 +537,17 @@ void OnoStage::draw (juce::Graphics& g)
     {
         const auto r = pillRect (i);
         const bool sel = i == src, hov = hover == 300 + i;
-        g.setColour (sel ? P.accent.withAlpha (0.25f) : P.bg.withAlpha (0.7f));
-        g.fillRoundedRectangle (r, 3.0f);
-        g.setColour (sel ? P.accent : (hov ? P.accent2.withAlpha (0.7f) : P.line));
-        g.drawRoundedRectangle (r, 3.0f, sel ? 1.5f : 1.0f);
-        g.setColour (sel ? P.ink : P.dim);
+        g.setColour (sel ? Q.accent.withAlpha (0.25f) : Q.bg.withAlpha (0.7f));
+        grimoire::fillBox (g, r, 3.0f);
+        g.setColour (sel ? Q.accent : (hov ? Q.accent2.withAlpha (0.7f) : Q.line));
+        grimoire::drawBox (g, r, 3.0f, sel ? 1.5f : 1.0f);
+        g.setColour (sel ? Q.ink : Q.dim);
         g.setFont (cinzel (8.5f).withExtraKerningFactor (0.08f));
         g.drawText (i == 0 ? "AUTO VOICE" : "YOUR VOICE", r, juce::Justification::centred, false);
     }
     if (src == 1 && ! set.hasSound())
     {
-        g.setColour (P.accent2.withAlpha (0.6f + 0.4f * std::sin (t * 3.0f)));
+        g.setColour (Q.accent2.withAlpha (0.6f + 0.4f * std::sin (t * 3.0f)));
         g.setFont (mono (9.0f));
         g.drawText ("ARM INPUT OR DROP A SOUND", juce::Rectangle<float> (12.0f, 30.0f, 200.0f, 12.0f), juce::Justification::centredLeft, false);
     }
@@ -852,7 +853,12 @@ void TakeSet::request()
 
 //==============================================================================
 OnoEditor::OnoEditor (OnoProcessor& p)
-    : Editor (p, { "ONO", kAbout, drawMark }), typed (p), set (p), stage (p, set)
+    : Editor (p, []
+      {
+          sk::rite::Spec s { "ONO", kAbout, drawMark };
+          s.sub = "creature voices for games";
+          return s;
+      }()), typed (p), set (p), stage (p, set)
 {
     setStage (stage);
     sk::rite::dialsOnCard() = true;
