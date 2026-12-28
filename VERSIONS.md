@@ -65,7 +65,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Revenant | 2.8.1 |
 | | | Slumber | 0.20.0 |
 | | | Canopy | 1.13.1 |
-| | | Leyline | 1.10.0 |
+| | | Leyline | 1.11.0 |
 | | | Hallmark (retired) | 1.7.3 |
 | | | BellOfSilence (retired) | 1.8.1 |
 | | | Aeolus | 1.5.3 |
@@ -103,7 +103,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.16.1 |
 | | | Thud | 1.16.0 |
 | | | Throng | 1.3.1 |
-| | | Conflagration | 0.13.4 |
+| | | Conflagration | 0.17.0 |
 | | | Sanctum | 0.16.0 |
 | | | Gurdy | 0.8.0 |
 | | | Forged | 0.8.0 |
@@ -121,7 +121,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Effigy (retired) | 0.4.0 |
 | | | Gradient | 0.3.1 |
 | | | Tank | 0.2.2 |
-| | | Forsaken | 0.3.2 |
+| | | Forsaken | 0.4.0 |
 | | | Deadfall | 0.12.2 |
 | | | Caltrop | 0.10.2 |
 | | | Springald | 0.10.2 |
@@ -152,11 +152,55 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - ANOTHER TAKE could now and then play the old take once, when the press fell between two steps of the engine; it waits for the new one now.
 - Kit: `setWholeSeed()` (opt-in, only Loot uses it).
 
+### Conflagration 0.17.0 (2026-12-28): the grimoire window
+- The window is in the grimoire look, dark or on paper (the Light key). The sound, the presets and every control are the same.
+- **Fire you can see:** flames stand on every card that has caught, and a ball of fire runs along the fuse to the next one.
+- **The strip:** the match, the bars, what comes after, the road of the fire, and Fire and Mix as dials.
+- **Readable cards:** bigger names in sentence case. The name of a jack stands over it and is no longer cut off.
+- **Header:** Add a card, Roll, Undo, Redo and Fit. Tidy, the fuse matrix, the Slots and your own presets are under More.
+- Kit, opt-in: `Spec::chipR` says where a Rite window's preset chip stands.
+
+### Conflagration 0.16.0 (2026-12-28): the match
+- **Strike the match** and the fire climbs by itself: it starts on the next bar line and reaches the Out on a bar line, over 1, 2, 4, 8 or 16 bars (or 2, 5 or 10 seconds, at once). Click it again to put it out.
+- **Then:** Drop back (your patch, on the bar line), Burn out (silence over one bar) or Stay lit. Stopping the host ends it.
+- **In the window:** the strip under the patch shows the flame running past the name of every card it will reach.
+- New host parameters: Strike, Burn length, Then. Automate Strike on where the burn should start; it can go off again at any time.
+- Kit, opt-in: an engine can ask for the host's bar lines (`setMeter`), so 3/4 and the like land right.
+
+### Conflagration 0.15.0 (2026-12-28): the Fire knob, and patches that work on your sound
+- **Fire** (new knob, automatable): a flame runs along the fuses toward the Out and every card it reaches goes wild. The dials, the saved patch, undo and the Slots are not touched; back at 0 the patch is as it was, with the old tails cut short for a clean drop. Right-click a card to keep the fire off it.
+- **Five patches made to burn**: Tape Pyre, Kindling Drums, Choir on Fire, Iron Rain, Last Breath. New instances open on Tape Pyre, which works on the track (the old one played by itself).
+- **Mix** (new knob): how much of the whole patch is heard against the track, in time with it.
+- **Menu**: Made to burn, On your sound, Plays by itself, Learn the cards. Preset numbers do not move.
+- **Loudness**: every preset and every Roll carries its own level correction, at rest and along the burn (it was 24 dB from the quietest to the loudest).
+- **Roll** starts with effects for the track; rolled voices stay in one scale.
+- **Fixed:** a patch of your own is saved in your preset; undo after loading a session no longer empties the patch; UNDO and REDO are greyed out when they should be (TIDY and UNDO were); MY PRESETS and ROLL open their menus under the right buttons; a dial jump after an edit; the star by a preset's name shows an edited patch. Solo Vigil and Gated Pad let their pad through.
+- Sessions saved before this sound the same (63 old presets compared, bit for bit, offline).
+- Kit, opt-in, nothing else changes: `kExtraLive`, `startPreset`, `presetGroupTitle` (`docs/KIT.md`).
+
+### Forsaken 0.4.0 (2026-12-28): it chooses where to cut
+From the first review round ("a lookahead in live mode so it automatically chooses where to cut").
+- **Three ways to cut, on the live screen.** Exact: on the very next sample, as before. **Best spot**: you ask, and the cut goes to the best place just before that, never later. **By itself**: every new sound is let through for a while (0.60 s, drag it) and then cut once, with nobody pressing anything; 0.4 s of quiet lies between two sounds.
+- **Look-ahead** (gear): 60, 120 or 250 ms, reported to the host. A good place is loud next to the last 0.4 s, not in the attack of a hit, steady for 0.1 s and close to where it was asked for. Settings and automation travel with the sound; a cut has the settings of the moment it was asked for.
+- **A close-up of the last cut**: where it was asked for (gold), where it cut (white) and how far apart they are. The footer shows the latency there is.
+- **Points > Move to the best spots** does the same for the exit points of a kept sound.
+- A new Forsaken starts on Best spot with 120 ms. A session from before opens in Exact and sounds the same, sample for sample; presets leave the three new parameters (at the end of the list) alone.
+- Kit, opt-in, only Forsaken uses it: `SkCutSpot.h` (the chooser), `kLatencyFromParams` / `latencyFor` (the host knows the latency before audio runs), `kLinkKeepFirst` / `kLinkKeepLast` (parameters Puppeteer leaves alone).
+- Checked with generated sounds (`tests/t_look.cpp`) and in the real window on Linux: passing and bypass exact, playback and render on the same sample, 7.1, quick notes, room tone, jumps, changes while playing. In generated words, cuts with little left to end went from 49 % to 23 % (120 ms) and 5 % (250 ms). They do not say that it sounds better.
+
 ### Masonry 1.28.0, Hollow 1.27.0 (2026-12-28): Room is 10 dB quieter
 - **Masonry:** Room's reflections and its Bass Modes are 10 dB lower in new instances: over 47 presets they stood about 5 dB above the dry sound in 7.1 and 8 dB above it on headphones (synthetic voice, loudness weighted). Slapback, the dry sound, Mix and Reflect are unchanged; Mix 100 on a send is 10 dB lower too.
 - **Room Level** (Masonry's options menu, new parameter `roomLevel`): Normal, or As before 1.28. A session from before this version opens with the old level, bit for bit the old sound. Presets leave it alone.
 - **Hollow:** After Masonry follows Masonry's Room Level. A linked Masonry tells it which one it plays (`SkRoomLevel.h`, the spare word of `SkRoomLink.h`) and Hollow keeps the last answer with the session; not linked, a new Hollow expects the quieter Room and an older session the louder one. The tail stays within 1 dB of its level in the six rooms tested; without this it came out up to 8 dB too quiet.
 - Tests: `Masonry/tests/level_test.cpp`, `Hollow/tests/pair_test.cpp`; the session cases in `Hollow/tests/link_test.cpp` need JUCE.
+
+### Leyline 1.11.0 (2026-12-28): it lands closer to the Level
+- **Whole takes** read about 0.3 dB under the Level on a loudness meter, not 0.75: a small fixed correction by Look-ahead and Speed, measured on 25 takes (18 real recordings, 7 computer voices). At the new default Speed 23 of them are within 1 dB.
+- **A quiet voice right after a loud one** is no longer kept down: a jump in level after a gap of 0.1 s or more is a new speaker (20 dB apart with 0.3 s between them: 0.4 dB low on average, 3.8 before).
+- **Pauses** get the gain of the whole line, not of its fading last word, so room noise rises no more than the voice. **Files cut tight** on a short sound are levelled (they could keep their own level).
+- **A mono track** plays on both sides: the 2026-12-22 fix sat on the inner engine, where the kit does not look. **Surround:** the side speakers count 1.41, as on a meter.
+- **Speed starts at 75** in new copies (50 before), and Streaming -16, Broadcast -23 and Game Dialogue -24 use Strength 100, so they reach their numbers. Saved sessions keep their settings; their lines come out about 0.5 dB louder.
+- The line at the bottom adds "held by Range" when Range keeps a take away from the Level. The help says "usually within 1 dB", not "exactly", and explains mono files.
 
 ### Chisel 1.29.0 (2026-12-28): one window that shows everything that acts on the sound
 - **The graph tells the whole story:** the EQ as you set it (dashed) and the EQ right now (white), with the nodes, the auto cuts (squares A1 to A8: click, drag, remove), the Loud EQ and the room given to another track drawn on it. The cuts Learn adds used to be hidden from the main page.
@@ -393,7 +437,6 @@ From the first review round (the window was too busy to know where to look). The
 - Kit, opt-in (no other plugin changes): `summoner_grimoire_keep`, `summoner_grimoire_cantrip` and `summoner_grimoire_stand` (Vessel uses `summoner_grimoire_hand`), see `docs/design-system/grimoire-skin.md`.
 - Drawn with the screenshot tool on Linux only; not built for a DAW.
 
-
 ### Beastiary 1.37.0 (2026-12-27): the grimoire look
 - **Window:** cut-corner cards, keys and plate with fine lines and hollow diamonds, Cormorant Garamond lettering, the claw mark in a diamond and a blot of ink under the listener. Controls, colours in Dark and sound unchanged.
 - **Light:** parchment with slate screens.
@@ -422,7 +465,6 @@ From the first review round (the window was too busy to know where to look). The
 - **Starchaser:** Lock Randomness no longer removes the stars you placed.
 - Kit, opt-in (no other plugin changes): `extraNow` / `putExtra`, `Dsp::setOffline`, `Traits::factoryKeeps`.
 - Tested with the engine tests; the windows and processors have not been compiled.
-
 
 ### Cabal 1.25.0 (2026-12-27): the Audio Summoner brand back in the Workshop
 - **Header:** the cover seal and the name, which open the website. Gilt corners on the large panels and pop-ups, diamond rules, an italic credit line.

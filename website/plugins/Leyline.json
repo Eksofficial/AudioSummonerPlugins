@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.8.0",
+   "1.11.0",
    "current version"
   ],
   [
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Leyline 1.2.0",
+ "caption": "Leyline 1.11.0",
  "cover": {
   "motif": "meter",
   "seed": 3
@@ -53,17 +53,17 @@
      [
       "Level",
       "-40–-6 LUFS",
-      "The loudness every voice is brought to, in LUFS (how loud it reads on a loudness meter, speech only). Games and film dialogue sit around -24, streaming around -16."
+      "The loudness every voice is brought to, in LUFS (how loud it reads on a loudness meter, speech only). Games and film dialogue sit around -24, streaming around -16. A mono file reads 3 dB lower than the same voice from two speakers, so set it 3 dB higher for mono files."
      ],
      [
       "Strength",
       "0–100 %",
-      "How much of the way to Level it goes. 100% puts every voice exactly there; 50% closes half the gap and keeps some of the difference between takes."
+      "How much of the way to Level it goes. 100% brings every voice to Level, usually within 1 dB; 50% closes half the gap and keeps some of the difference between takes."
      ],
      [
       "Range",
       "0–24 dB",
-      "The most it will turn anything up or down. Keeps a whisper or a shout from being dragged all the way, and stops a noise-only take being lifted."
+      "The most it will turn anything up or down. Keeps a whisper or a shout from being dragged all the way, and stops a noise-only take being lifted. When it holds a take away from Level, the line at the bottom says so."
      ],
      [
       "Speed",
@@ -94,9 +94,9 @@
    }
   },
   {
-   "title": "Presets and version 1.8.0",
+   "title": "Presets and version 1.11.0",
    "paras": [
-    "**7 presets** ship with Leyline 1.8.0."
+    "**7 presets** ship with Leyline 1.11.0."
    ],
    "bullets": [
     "Leyline",
@@ -111,7 +111,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Leyline is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.0."
+    "Leyline is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.11.0."
    ]
   }
  ],
@@ -128,7 +128,7 @@
   ],
   "notes": [
    "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
-   "Version 1.2.0."
+   "Version 1.11.0."
   ]
  }
 }

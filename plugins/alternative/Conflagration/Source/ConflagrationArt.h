@@ -10,7 +10,7 @@ namespace cfl
     inline void drawModuleArt (juce::Graphics& g, const std::string& type, juce::Rectangle<float> r)
     {
         using sk::rite::kPi;
-        const auto& P = sk::rite::pal();
+        const auto& P = sk::rite::screenPal();
         const float x = r.getX(), y = r.getY(), w = r.getWidth(), h = r.getHeight(), cx = r.getCentreX(), cy = r.getCentreY();
         const juce::PathStrokeType thin (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded), thick (2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
         auto line = [&] (const juce::Path& p, juce::Colour c, bool thk = false) { g.setColour (c); g.strokePath (p, thk ? thick : thin); };

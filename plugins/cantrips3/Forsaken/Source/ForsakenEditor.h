@@ -39,7 +39,7 @@ public:
     void mouseUp (const juce::MouseEvent& e) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override;
     void mouseMove (const juce::MouseEvent& e) override;
-    void mouseExit (const juce::MouseEvent&) override { hoverEnding = hoverPoint = -1; }
+    void mouseExit (const juce::MouseEvent&) override { hoverEnding = hoverPoint = hoverWay = -1; hoverThrough = false; }
     juce::String getTooltip() override;
 
     void update();                                                   // from the editor's timer (30 a second)
@@ -64,6 +64,10 @@ private:
     static constexpr float kX0 = 8.0f, kX1 = 306.0f, kTop = 24.0f, kBottom = 150.0f, kMid = 87.0f, kHalf = 56.0f;
     static juce::Rectangle<float> endingBox (int e) { return { 6.0f + 60.6f * (float) (e % 5), 176.0f + 49.0f * (float) (e / 5), 58.6f, 46.0f }; }
     static juce::Rectangle<float> tab (int i) { return { 222.0f + 43.0f * (float) i, 5.0f, 41.0f, 14.0f }; }
+    static juce::Rectangle<float> wayKey (int i) { static const float x[4] = { 8.0f, 54.0f, 117.0f, 176.0f }; return { x[i], 5.0f, x[i + 1] - x[i] - 3.0f, 14.0f }; }   // Exact, Best spot, By itself
+    static juce::Rectangle<float> throughBox() { return { 180.0f, 152.0f, 128.0f, 16.0f }; }   // (By itself: the time let through, dragged)
+    int way() const { return juce::roundToInt (typed.getParam (fsk::pWay)); }
+    static int wayAt (juce::Point<float> p) { for (int i = 0; i < fsk::kNumWays; ++i) if (wayKey (i).contains (p)) return i; return -1; }
     static int endingAt (juce::Point<float> p) { for (int e = 0; e < fsk::kNumEndings; ++e) if (endingBox (e).contains (p)) return e; return -1; }
     bool inWave (juce::Point<float> p) const { return p.y > kTop - 4.0f && p.y < 170.0f; }
     float xOf (double seconds) const { return kX0 + (float) (seconds / juce::jmax (0.05, span)) * (kX1 - kX0); }
@@ -71,6 +75,7 @@ private:
     int pointAt (juce::Point<float> p) const;
     void drawSound (juce::Graphics& g);
     void drawLive (juce::Graphics& g);
+    void drawClose (juce::Graphics& g, juce::Rectangle<float> box);
     bool passing() const;
     void drawEndings (juce::Graphics& g);
     void shed (float x, float y, int n, bool ember);
@@ -82,12 +87,13 @@ private:
     float waveTop = 1.0f;
     int previewVersion = -1;
     double secs = 0.0, span = 1.0, spanTo = 1.0, time = 0.0;
-    int sel = 0, dragging = -1, hoverEnding = -1, hoverPoint = -1, lastCuts = 0;
+    int sel = 0, dragging = -1, hoverEnding = -1, hoverPoint = -1, hoverWay = -1, lastCuts = 0;
     float ghost = -1.0f, flash = 0.0f;            // the last place clicked; a cut just made
     std::array<Ash, 110> ash {};
     std::array<Frame, 150> frames {};
     int head = 0;
-    bool dropping = false, moved = false;
+    bool dropping = false, moved = false, hoverThrough = false, dragThrough = false;
+    float throughFrom = 0.6f;
     juce::Random rnd { 11 };
 };
 
@@ -120,6 +126,7 @@ private:
     sk::rite2::Pill* playPill = nullptr;
     sk::rite2::Cell* armCell = nullptr;
     std::unique_ptr<juce::FileChooser> chooser;
+    std::vector<float> spotted;                   // where Move to the best spots last put the exit points
     std::vector<float> events;                    // where the sound's own events would cut it (0..1)
     int lastCaptures = -1;
     juce::String msg;

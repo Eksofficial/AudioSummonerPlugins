@@ -125,6 +125,7 @@ void LeylineEditor::footer (juce::String& left, juce::String& right)
     if (typed.copyView (v))
     {
         left = (v.gain >= 0.0f ? "Lifting " : "Cutting ") + juce::String (std::abs (v.gain), 1) + " dB";
+        if (v.shortBy > 0.5f) left += ", held by Range";
         right = v.floorDb > -100.0f ? "Noise floor " + juce::String ((int) std::lround (v.floorDb)) : juce::String();
     }
 }
