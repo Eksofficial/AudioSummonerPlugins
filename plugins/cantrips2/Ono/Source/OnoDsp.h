@@ -6,11 +6,16 @@
 // engine's memory (slot 0: your performance, slots 1..8: the takes), so they
 // come back with the session. This engine plays a take on command (audition),
 // records your performance on ARM INPUT, and reports a scope for the editor.
+//
+// Slot 0 holds up to eight grunts one after another, with silence between them (splitGrunts() finds them again, so an
+// older session's single sound is simply one grunt). Each ARM INPUT adds one and stays armed for the next until you
+// have been quiet for a while. In Retro (Ono 1) a new performance replaces the old one, as it always did.
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SkCapture.h"
 #include "OnoParams.h"
+#include "OnoTake.h"
 #include <array>
 #include <cmath>
 
@@ -26,8 +31,8 @@ namespace ono
         struct View
         {
             float level = 0.0f, pos = 0.0f, seconds = 0.0f, recProgress = 0.0f;
-            bool playing = false, armed = false, recording = false, hasSource = false;
-            int playSlot = 0, captures = 0, memVersion = 0;
+            bool playing = false, armed = false, recording = false, hasSource = false, more = false;   // more: still armed for another grunt
+            int playSlot = 0, captures = 0, memVersion = 0, grunts = 0;
             std::array<float, kScope> scope {};
         };
 
@@ -38,6 +43,8 @@ namespace ono
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             capture.prepare (sr, 8.0); capture.setTidy (true);
+            cBuf.assign ((size_t) (8.2 * sr), 0.0f);
+            more = 0; grunts = 0;
             limiter.prepare (sr);
             spatial.prepare (sr);
             spatial.place (panC, 0.0, 0.0, 0.7071, 0.7071);
@@ -49,7 +56,7 @@ namespace ono
         void reset()
         {
             limiter.reset();
-            capture.reset();
+            capture.reset(); more = 0;
             playing = false; playPos = 0; playSlot = 0;
             dcS = 0.0; outLvl = 0.0; gainS = gainT = 1.0; ctl = 0;
             scopeAcc = 0.0; scopeCount = 0; scopeHead = 0;
@@ -63,7 +70,7 @@ namespace ono
         void command (int c)
         {
             if (c == cmdStop) playing = false;
-            else if (c == cmdArm) capture.toggle();
+            else if (c == cmdArm) { capture.toggle(); more = 0; }
             else if (c >= cmdTake0 && c < cmdTake0 + kMaxTakes) startPlay (1 + (c - cmdTake0));
         }
 
@@ -81,6 +88,7 @@ namespace ono
                 mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             }
             playing = false;
+            countGrunts();
             ++memVersion;
         }
         bool finished() const { return ! playing; }
@@ -88,6 +96,7 @@ namespace ono
         void setParams (const float* v)
         {
             gainT = sk::dbToLin ((double) v[pOutput]);
+            retro = v[pRetro] > 0.5f;
             limiter.setCeiling (sk::dbToLin ((double) v[pCeiling]));
         }
 
@@ -95,8 +104,8 @@ namespace ono
         {
             // ARM INPUT: the next thing you play on the track becomes your performance (slot 0)
             const double liveMono = 0.5 * (inL + inR);
-            if (capture.process (liveMono, captureAllowed, mAudio.data(), mMeta.data(), cap))
-                ++memVersion;
+            if (capture.process (liveMono, captureAllowed, cBuf.data(), cMeta.data(), (int) cBuf.size())) keepGrunt();
+            else if (more > 0 && ! capture.recording && --more == 0 && capture.armed) capture.toggle();   // quiet for a while: that was all of them
 
             double x = 0.0;
             if (playing)
@@ -134,13 +143,63 @@ namespace ono
             v.pos = (playing && len > 0) ? (float) playPos / (float) len : 0.0f;
             v.armed = capture.armed; v.recording = capture.recording;
             v.hasSource = mMeta.size() >= 3 && mMeta[0] >= 64.0f;
-            v.captures = capture.captures; v.memVersion = memVersion;
+            v.captures = captures; v.memVersion = memVersion;
+            v.grunts = grunts; v.more = more > 0;
             v.recProgress = capture.progress();
             v.seconds = mMeta.size() >= 3 ? (float) (mMeta[0] / sr) : 0.0f;
             for (int i = 0; i < kScope; ++i) v.scope[(size_t) i] = scopeBuf[(size_t) ((scopeHead + i) % kScope)];
         }
 
     private:
+        static constexpr double kGap = 0.3, kWait = 2.5;   // seconds: between two grunts; armed for another after the last one
+
+        void countGrunts()
+        {
+            Grunt g[kMaxGrunts];
+            grunts = mMeta.size() >= 3 && mMeta[2] > 0.5f ? splitGrunts (mAudio.data(), std::min (cap, (int) mMeta[0]), sr, g) : 0;
+        }
+
+        // The recording that just ended becomes the performance (Retro), or joins the grunts already there.
+        void keepGrunt()
+        {
+            const int n = std::min ({ cap, (int) cBuf.size(), (int) cMeta[0] });
+            if (retro)
+            {
+                std::copy (cBuf.begin(), cBuf.begin() + n, mAudio.begin());
+                mMeta[0] = (float) n; mMeta[1] = cMeta[1]; mMeta[2] = 1.0f;
+                countGrunts();
+                ++captures; ++memVersion;
+                return;
+            }
+            if (capture.armed) return;   // a lone quiet blip: the capture itself waits for the sound that was meant
+            Grunt g[kMaxGrunts];
+            if (splitGrunts (cBuf.data(), n, sr, g) == 0) return;
+            int len = mMeta[2] > 0.5f ? std::min (cap, (int) mMeta[0]) : 0;
+            const int have = len > 0 ? splitGrunts (mAudio.data(), len, sr, g) : 0, gap = (int) (kGap * sr);
+            // full: the oldest make room
+            int drop = std::max (0, have - (kMaxGrunts - 1));
+            while (drop < have && len - g[drop].start + gap + n > cap) ++drop;
+            if (drop >= have) len = 0;
+            else if (drop > 0)
+            {
+                std::copy (mAudio.begin() + g[drop].start, mAudio.begin() + len, mAudio.begin());
+                len -= g[drop].start;
+            }
+            if (len > 0)
+            {
+                const int z = std::min (gap, cap - len);
+                std::fill (mAudio.begin() + len, mAudio.begin() + len + z, 0.0f);
+                len += z;
+            }
+            const int m = std::min (n, cap - len);
+            const float gain = 0.8f / std::max (1.0e-4f, cMeta[1]);   // a quiet grunt beside a loud one still counts
+            for (int i = 0; i < m; ++i) mAudio[(size_t) (len + i)] = cBuf[(size_t) i] * gain;
+            mMeta[0] = (float) (len + m); mMeta[1] = 0.8f; mMeta[2] = 1.0f;
+            countGrunts();
+            ++captures; ++memVersion;
+            if (grunts < kMaxGrunts && len + m + gap < cap) { capture.toggle(); more = (int) (kWait * sr); }
+        }
+
         void startPlay (int slot)
         {
             if (slot < 0 || slot >= SLOTS || mMeta.size() < (size_t) SLOTS * 3 || mMeta[(size_t) slot * 3] < 64.0f) return;
@@ -149,7 +208,10 @@ namespace ono
 
         double sr = 48000.0, dcC = 0.999, dcS = 0.0, gainS = 1.0, gainT = 1.0, outLvl = 0.0, scopeAcc = 0.0;
         int cap = 480000, ctl = 0, scopeLen = 576, scopeCount = 0, scopeHead = 0;
-        bool captureAllowed = true, playing = false;
+        bool captureAllowed = true, playing = false, retro = false;
+        int more = 0, grunts = 0, captures = 0;
+        std::vector<float> cBuf;
+        std::array<float, 3> cMeta {};
         int playPos = 0, playSlot = 0, memVersion = 0;
         std::vector<float> mAudio, mMeta;
         std::array<float, kScope> scopeBuf {};

@@ -42,12 +42,15 @@ namespace
         "Demon, Wraith, Beast, Dragon, Gargoyle) and what it does underneath (Spawn, Hit, Death, Attack Light, Attack Strong, Idle). "
         "A moment later you have a set of takes, each a different length and pitch. Click a take to hear it; drag the whole set out of the chip "
         "into your DAW or game project.\n\n"
-        "AUTO VOICE: the plugin performs the sound itself. YOUR VOICE: grunt into the track (ARM INPUT, then play or speak) or drop a file on the "
-        "circle, and the creature re-speaks your performance, keeping your timing.\n\n"
-        "The dials set Size (bigger = longer throat, lower voice), Pitch, Pitch Spread (how far apart the takes are), Length, Rasp and Body. "
+        "YOUR VOICE sounds the most real. Press ARM INPUT and grunt, shout or growl up to eight times, or drop files on the circle. Pause for "
+        "a moment and the creature answers. Every take is built from one of your grunts, so eight different grunts give eight different takes. "
+        "Record close and dry: a room or a noise becomes part of the creature. Right-click one of the eight marks to remove that grunt.\n\n"
+        "AUTO VOICE needs no recording: a simulated throat performs the sound. RETRO is the voice of the first Ono, for low-poly and retro games; "
+        "older sessions open with it on.\n\n"
+        "The dials set Size (bigger = longer throat, lower voice), Pitch, Pitch Spread (how far apart the takes are), Length, Rasp (the growl) and Body. "
         "The settings drawer holds Breath, Variation and the number of Takes. SUMMON renders a fresh batch.\n\n"
-        "Under the hood it analyses pitch and the spectral envelope, then re-speaks the voice through a new throat with glottal pulses, so a "
-        "troll is a bigger throat rather than a slowed-down recording.";
+        "Under the hood your grunt stays your recording: it is played through a longer throat, lowered cycle by cycle and gated by a second pair of "
+        "folds, while a simulated throat follows it underneath and carries on where it ends.";
 
     //--------------------------------------------------------------------------
     void drawEyeShape (juce::Graphics& g, juce::Point<float> c, float w, float open, juce::Colour col, float glowA)
@@ -269,7 +272,9 @@ namespace
     juce::Point<float> sigilPos (int i) { return sk::rite::onCircle (sk::rite::Stage::centre(), 164.0f, kTwoPi * (210.0f + 300.0f * (float) i / (float) (kCreatures - 1)) / 360.0f); }
     juce::Rectangle<float> chipRect (int i) { return { 10.0f + 84.0f * (float) i, 394.0f, 80.0f, 24.0f }; }
     juce::Rectangle<float> cardRect (int i) { return { 196.0f + 32.0f * (float) (i % 4), 262.0f + 42.0f * (float) (i / 4), 28.0f, 28.0f }; }
-    juce::Rectangle<float> pillRect (int i) { return { 12.0f + 80.0f * (float) i, 8.0f, 76.0f, 20.0f }; }
+    juce::Rectangle<float> pillRect (int i) { return i < 2 ? juce::Rectangle<float> (12.0f + 80.0f * (float) i, 8.0f, 76.0f, 20.0f) : juce::Rectangle<float> (172.0f, 8.0f, 42.0f, 20.0f); }
+    // one mark per grunt, under the switch
+    juce::Point<float> markPos (int i) { return { 18.0f + 10.0f * (float) i, 37.0f }; }
 }
 
 OnoStage::OnoStage (OnoProcessor& p, TakeSet& s) : Stage (p), typed (p), set (s)
@@ -291,12 +296,14 @@ void OnoStage::filesDropped (const juce::StringArray& files, int, int)
 {
     dropping = false;
     for (auto& f : files)
-        if (sk::render::isAudioFile (f)) { if (onFile) onFile (juce::File (f)); return; }
+        if (sk::render::isAudioFile (f)) { if (onFiles) onFiles (files); return; }
 }
 
 int OnoStage::hitTest (juce::Point<float> p) const
 {
-    for (int i = 0; i < 2; ++i) if (pillRect (i).contains (p)) return 300 + i;
+    for (int i = 0; i < 3; ++i) if (pillRect (i).contains (p)) return 300 + i;
+    if (set.grunts() > 0 && param (pSource) > 0.5f && param (pRetro) < 0.5f)
+        for (int i = 0; i < kMaxGrunts; ++i) if (p.getDistanceFrom (markPos (i)) < 5.0f) return 500 + i;
     for (int i = 0; i < kSounds; ++i) if (chipRect (i).contains (p)) return 100 + i;
     for (int i = 0; i < kMaxTakes; ++i) if (cardRect (i).contains (p)) return 200 + i;
     for (int i = 0; i < kCreatures; ++i) if (p.getDistanceFrom (sigilPos (i)) < 18.0f) return i;
@@ -310,10 +317,15 @@ void OnoStage::stageMove (juce::Point<float> p)
     if (h != hover) { hover = h; setMouseCursor (h >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor); }
 }
 
-void OnoStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
+void OnoStage::stageDown (juce::Point<float> p, const juce::MouseEvent& e)
 {
     const int h = hitTest (p);
     if (h < 0) return;
+    if (h >= 500)
+    {
+        if (e.mods.isPopupMenu() && onForget && h - 500 < set.grunts()) onForget (h - 500);
+        return;
+    }
     if (h < 100) setParam (pCreature, (float) h);
     else if (h < 200) setParam (pSound, (float) (h - 100));
     else if (h < 300)
@@ -321,6 +333,7 @@ void OnoStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
         lastTake = h - 200;
         if (onTake) onTake (lastTake);
     }
+    else if (h == 302) setParam (pRetro, param (pRetro) > 0.5f ? 0.0f : 1.0f);
     else if (h < 400) setParam (pSource, (float) (h - 300));
     else if (onTake) onTake (lastTake);
 }
@@ -502,6 +515,14 @@ void OnoStage::draw (juce::Graphics& g)
             }
             g.setColour (P.dim);
             g.setFont (mono (8.0f, 0.0f));
+            if (inf.grunt >= 0)   // which grunt it was built from
+            {
+                g.setColour (P.bg.withAlpha (0.85f));
+                g.fillRect (r.getX() + 1.5f, r.getY() + 1.5f, 7.0f, 8.5f);
+                g.setColour (active ? P.accent2 : P.ink.withAlpha (0.85f));
+                g.drawText (juce::String (inf.grunt + 1), juce::Rectangle<float> (r.getX() + 1.5f, r.getY() + 1.0f, 7.0f, 9.0f), juce::Justification::centred, false);
+                g.setColour (P.dim);
+            }
             g.drawText (juce::String (inf.seconds, 1) + "s", r.translated (-2.0f, 30.0f).withHeight (10.0f).withWidth (r.getWidth() + 4.0f), juce::Justification::centred, false);
         }
         else if (i < want)
@@ -533,23 +554,38 @@ void OnoStage::draw (juce::Graphics& g)
     }
 
     // the source switch
-    for (int i = 0; i < 2; ++i)
+    const bool retro = param (pRetro) > 0.5f;
+    for (int i = 0; i < 3; ++i)
     {
         const auto r = pillRect (i);
-        const bool sel = i == src, hov = hover == 300 + i;
+        const bool sel = i == 2 ? retro : i == src, hov = hover == 300 + i;
         g.setColour (sel ? Q.accent.withAlpha (0.25f) : Q.bg.withAlpha (0.7f));
         grimoire::fillBox (g, r, 3.0f);
         g.setColour (sel ? Q.accent : (hov ? Q.accent2.withAlpha (0.7f) : Q.line));
         grimoire::drawBox (g, r, 3.0f, sel ? 1.5f : 1.0f);
         g.setColour (sel ? Q.ink : Q.dim);
-        g.setFont (cinzel (8.5f).withExtraKerningFactor (0.08f));
-        g.drawText (i == 0 ? "AUTO VOICE" : "YOUR VOICE", r, juce::Justification::centred, false);
+        g.setFont (cinzel (i == 2 ? 7.8f : 8.5f).withExtraKerningFactor (i == 2 ? 0.04f : 0.08f));
+        g.drawText (i == 0 ? "AUTO VOICE" : (i == 1 ? "YOUR VOICE" : "RETRO"), r, juce::Justification::centred, false);
     }
     if (src == 1 && ! set.hasSound())
     {
         g.setColour (Q.accent2.withAlpha (0.6f + 0.4f * std::sin (t * 3.0f)));
         g.setFont (mono (9.0f));
         g.drawText ("ARM INPUT OR DROP A SOUND", juce::Rectangle<float> (12.0f, 30.0f, 200.0f, 12.0f), juce::Justification::centredLeft, false);
+    }
+    else if (src == 1 && ! retro)   // the grunts you have, and the room left
+    {
+        const int have = set.grunts();
+        for (int i = 0; i < kMaxGrunts; ++i)
+        {
+            const auto c0 = markPos (i);
+            const float q = hover == 500 + i && i < have ? 4.4f : 3.4f;
+            juce::Path d;
+            d.startNewSubPath (c0.x, c0.y - q); d.lineTo (c0.x + q, c0.y); d.lineTo (c0.x, c0.y + q); d.lineTo (c0.x - q, c0.y); d.closeSubPath();
+            if (i < have) { g.setColour (hover == 500 + i ? Q.accent2 : Q.accent); g.fillPath (d); }
+            g.setColour (i < have ? Q.accent : Q.dim.withAlpha (i == have && view.more ? 0.5f + 0.5f * std::sin (t * 5.0f) : 0.55f));
+            g.strokePath (d, juce::PathStrokeType (0.9f));
+        }
     }
 
     if (view.recording)
@@ -565,7 +601,7 @@ void OnoStage::draw (juce::Graphics& g)
         g.fillEllipse (c.x - 150.0f, c.y - 150.0f, 300.0f, 300.0f);
         g.setColour (P.accent2);
         g.setFont (cinzel (13.0f).withExtraKerningFactor (0.2f));
-        g.drawText ("DROP A SOUND TO BE RE-SPOKEN", juce::Rectangle<float> (c.x - 150.0f, c.y - 10.0f, 300.0f, 20.0f), juce::Justification::centred, false);
+        g.drawText ("DROP YOUR GRUNTS", juce::Rectangle<float> (c.x - 150.0f, c.y - 10.0f, 300.0f, 20.0f), juce::Justification::centred, false);
     }
 }
 
@@ -587,9 +623,15 @@ TakeSet::~TakeSet()
 void TakeSet::refresh()
 {
     std::vector<float> a, m;
-    proc.readMemory (a, m);
+    proc.readLatestMemory (a, m);
     hasOwn = m.size() >= 5 && m[2] > 0.0f;
     secs = hasOwn && m[0] > 0.0f ? m[2] / m[0] : 0.0;
+    gruntCount = 0;
+    if (hasOwn && m[0] > 1000.0f)
+    {
+        Grunt g[kMaxGrunts];
+        gruntCount = splitGrunts (a.data(), (int) juce::jmin ((size_t) m[2], a.size()), (double) m[0], g);
+    }
     // a cheap fingerprint of your performance, so our own writes of the takes never look like a change
     juce::uint64 h = 1469598103934665603ull;
     if (hasOwn)
@@ -617,14 +659,101 @@ void TakeSet::captured()
     pendingPlay = true;
 }
 
-bool TakeSet::load (const juce::File& f, juce::String& error)
+int TakeSet::load (const juce::StringArray& files, juce::String& error)
 {
-    if (! sk::render::loadFileToSlot (proc, f, 0, ono::Dsp::kMaxSeconds, error, true)) return false;
-    proc.state->state.setProperty ("soundName", f.getFileNameWithoutExtension(), nullptr);
+    const bool retro = proc.getParam (pRetro) > 0.5f;
+    const double rate = proc.engineSampleRate() > 1000.0 ? proc.engineSampleRate() : 48000.0;
+    const size_t cap = (size_t) (ono::Dsp::kMaxSeconds * rate), gap = (size_t) (0.3 * rate);
+
+    // the grunts that are here already, then the new ones (Retro: only the first file, in place of what was there)
+    std::vector<std::vector<float>> all;
+    if (! retro)
+    {
+        std::vector<float> a, m;
+        proc.readLatestMemory (a, m);
+        if (m.size() >= 5 && m[2] > 0.0f)
+        {
+            Grunt g[kMaxGrunts];
+            const int c = splitGrunts (a.data(), (int) juce::jmin ((size_t) m[2], a.size()), (double) m[0], g);
+            for (int i = 0; i < c; ++i) all.emplace_back (a.begin() + g[i].start, a.begin() + g[i].end);
+        }
+    }
+    int kept = 0;
+    juce::String last;
+    for (const auto& path : files)
+    {
+        const juce::File f (path);
+        if (! sk::render::isAudioFile (path)) continue;
+        if (retro)
+        {
+            if (! sk::render::loadFileToSlot (proc, f, 0, ono::Dsp::kMaxSeconds, error, true)) return 0;
+            last = f.getFileNameWithoutExtension(); kept = 1;
+            break;
+        }
+        std::vector<float> fa, fm;
+        if (! sk::render::loadPacked (f, ono::Dsp::kMaxSeconds, fa, fm, error, true)) continue;
+        const double ratio = (double) fm[0] / rate;
+        std::vector<float> x ((size_t) ((double) fa.size() / ratio));
+        sk::resampleSinc (fa.data(), (int) fa.size(), ratio, x.data(), (int) x.size());
+        Grunt g[kMaxGrunts];
+        const int c = splitGrunts (x.data(), (int) x.size(), rate, g);
+        if (c == 0) { error = "Nothing in that file is long enough to be a grunt."; continue; }
+        for (int i = 0; i < c; ++i)
+        {
+            std::vector<float> one (x.begin() + g[i].start, x.begin() + g[i].end);
+            float pk = 1.0e-5f;
+            for (float v : one) pk = juce::jmax (pk, std::abs (v));
+            for (float& v : one) v *= 0.8f / pk;
+            all.push_back (std::move (one));
+            ++kept;
+        }
+        last = f.getFileNameWithoutExtension();
+    }
+    if (kept == 0) { if (error.isEmpty()) error = "That file isn't an audio format I can read."; return 0; }
+    if (! retro)
+    {
+        // full: the oldest make room
+        auto total = [&] { size_t n = 0; for (const auto& x : all) n += x.size() + gap; return n; };
+        while (all.size() > (size_t) kMaxGrunts || (all.size() > 1 && total() > cap)) all.erase (all.begin());
+        kept = juce::jmin (kept, (int) all.size());
+        store (all, rate);
+    }
+    error.clear();
+    proc.state->state.setProperty ("soundName", kept > 1 ? juce::String() : last, nullptr);
     refresh();
     dirty = true;
     pendingPlay = true;
-    return true;
+    return kept;
+}
+
+// Puts the grunts into the engine's memory, with silence between them.
+void TakeSet::store (const std::vector<std::vector<float>>& all, double rate)
+{
+    std::vector<float> x;
+    float pk = 0.0f;
+    for (const auto& one : all)
+    {
+        if (! x.empty()) x.insert (x.end(), (size_t) (0.3 * rate), 0.0f);
+        x.insert (x.end(), one.begin(), one.end());
+    }
+    for (float v : x) pk = juce::jmax (pk, std::abs (v));
+    sk::render::setMemorySlot (proc, 0, x, rate, pk);
+}
+
+void TakeSet::removeGrunt (int i)
+{
+    std::vector<float> a, m;
+    proc.readLatestMemory (a, m);
+    if (m.size() < 5 || m[2] <= 0.0f) return;
+    Grunt g[kMaxGrunts];
+    const int c = splitGrunts (a.data(), (int) juce::jmin ((size_t) m[2], a.size()), (double) m[0], g);
+    if (i < 0 || i >= c) return;
+    if (c == 1) { forget(); return; }
+    std::vector<std::vector<float>> all;
+    for (int k = 0; k < c; ++k) if (k != i) all.emplace_back (a.begin() + g[k].start, a.begin() + g[k].end);
+    store (all, (double) m[0]);
+    refresh();
+    dirty = true;
 }
 
 void TakeSet::forget()
@@ -638,13 +767,14 @@ void TakeSet::forget()
 void TakeSet::browse (std::function<void (const juce::String&)> done)
 {
     chooser = std::make_unique<juce::FileChooser> ("Choose a sound", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a");
-    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
         [this, done] (const juce::FileChooser& fc)
         {
-            const auto f = fc.getResult();
-            if (f == juce::File()) return;
+            juce::StringArray picked;
+            for (const auto& f : fc.getResults()) picked.add (f.getFullPathName());
+            if (picked.isEmpty()) return;
             juce::String err;
-            load (f, err);
+            load (picked, err);
             if (done) done (err);
         });
 }
@@ -699,7 +829,7 @@ juce::uint64 TakeSet::hash (juce::uint64& look) const
     mixIn (&r, sizeof r);
     if (proc.getParam (pSource) > 0.5f) mixIn (&srcStamp, sizeof srcStamp);
     juce::uint64 l = 1469598103934665603ull;
-    for (int i : { (int) pCreature, (int) pSound, (int) pSource })
+    for (int i : { (int) pCreature, (int) pSound, (int) pSource, (int) pRetro })
     {
         const float v = proc.getParam (i);
         l = (l ^ (juce::uint64) (v + 0.5f)) * 1099511628211ull;
@@ -726,7 +856,7 @@ Params TakeSet::currentParams (OnoProcessor& p)
     return q;
 }
 
-void TakeSet::poll (int memVersion)
+void TakeSet::poll (int memVersion, bool wait)
 {
     if (memVersion != lastMem)
     {
@@ -744,7 +874,7 @@ void TakeSet::poll (int memVersion)
         dirty = true; quiet = 0;
     }
     else ++quiet;
-    if (dirty && quiet > 3)   // a moment after the last change
+    if (dirty && quiet > 3 && ! wait)   // a moment after the last change
     {
         dirty = false;
         request();
@@ -771,18 +901,23 @@ namespace
 void TakeSet::request()
 {
     std::vector<float> a, m;
-    proc.readMemory (a, m);
+    proc.readLatestMemory (a, m);
     const Params prm = currentParams (proc);
     const bool haveSrc = m.size() >= 5 && m[2] > 0.0f;
     std::vector<float> srcAudio;
-    float srcPeak = 0.0f, srcFlag = 0.0f;
     if (haveSrc)
     {
         const size_t len = juce::jmin ((size_t) m[2], a.size());
         srcAudio.assign (a.begin(), a.begin() + (long) len);
-        srcPeak = m[3]; srcFlag = m[4];
     }
-    if (prm.source == 1 && srcAudio.empty()) return;   // nothing to re-speak yet
+    const bool retro = proc.getParam (pRetro) > 0.5f;
+    if (prm.source == 1 && (srcAudio.empty() || (! retro && gruntCount == 0))) return;   // nothing to re-speak yet
+    if (retro && gruntCount > 1)   // Ono 1 re-speaks one performance: the newest
+    {
+        Grunt g[kMaxGrunts];
+        if (const int c = splitGrunts (srcAudio.data(), (int) srcAudio.size(), (double) m[0], g); c > 1)
+            srcAudio = std::vector<float> (srcAudio.begin() + g[c - 1].start, srcAudio.begin() + g[c - 1].end);
+    }
     const unsigned int sd = proc.currentSeed() ^ ((unsigned int) batch * 2654435761u);
     const double rate = proc.engineSampleRate() > 1000.0 ? proc.engineSampleRate() : 48000.0;
     const auto folder = sk::render::renderFolder ("ONO");
@@ -791,10 +926,16 @@ void TakeSet::request()
                                                        + " - " + juce::Time::getCurrentTime().formatted ("%H%M%S") + "-" + juce::String (++renderCount));
     auto sess = session;
     auto* procPtr = &proc;
-    renderer.request ([prm, srcAudio, srcPeak, srcFlag, sd, rate, folder, base, sess, procPtr] (juce::File& out, const std::atomic<bool>& cancel)
+    renderer.request ([prm, srcAudio, retro, sd, rate, folder, base, sess, procPtr] (juce::File& out, const std::atomic<bool>& cancel)
     {
-        std::vector<Take> takes;
-        if (! renderTakes (prm, srcAudio.empty() ? nullptr : srcAudio.data(), (int) srcAudio.size(), rate, sd, takes, &cancel)) return false;
+        std::vector<NewTake> takes;
+        if (retro)
+        {
+            std::vector<Take> old;
+            if (! renderTakes (prm, srcAudio.empty() ? nullptr : srcAudio.data(), (int) srcAudio.size(), rate, sd, old, &cancel)) return false;
+            for (auto& t : old) { NewTake n; static_cast<Take&> (n) = std::move (t); takes.push_back (std::move (n)); }
+        }
+        else if (! renderNewTakes (prm, srcAudio.empty() ? nullptr : srcAudio.data(), (int) srcAudio.size(), rate, sd, takes, &cancel)) return false;
 
         std::vector<juce::File> files;
         std::vector<TakeInfo> infos;
@@ -804,6 +945,7 @@ void TakeSet::request()
             inf.have = true;
             inf.seconds = takes[i].seconds;
             inf.f0 = takes[i].f0;
+            inf.grunt = takes[i].grunt;
             const size_t n = takes[i].audio.size();
             for (size_t b = 0; b < inf.peaks.size(); ++b)
             {
@@ -819,8 +961,16 @@ void TakeSet::request()
 
         // into the engine's memory: your performance (slot 0) and the takes, so they can be auditioned and saved
         {
-            std::vector<float> na = srcAudio, nm { (float) rate, (float) ono::Dsp::SLOTS };
-            nm.push_back ((float) srcAudio.size()); nm.push_back (srcAudio.empty() ? 0.0f : srcPeak); nm.push_back (srcAudio.empty() ? 0.0f : srcFlag);
+            // (your performance as it is now: you may have added a grunt while this was rendering)
+            std::vector<float> la, lm, na, nm { (float) rate, (float) ono::Dsp::SLOTS };
+            procPtr->readLatestMemory (la, lm);
+            if (lm.size() >= 5 && lm[2] > 0.0f && std::abs ((double) lm[0] - rate) < 1.0)
+            {
+                na.assign (la.begin(), la.begin() + (long) juce::jmin ((size_t) lm[2], la.size()));
+                nm.push_back ((float) na.size()); nm.push_back (lm[3]); nm.push_back (lm[4]);
+            }
+            else if (lm.size() >= 5 && lm[2] > 0.0f) return false;   // the session's rate changed under it: a new render is on its way
+            else { nm.push_back (0.0f); nm.push_back (0.0f); nm.push_back (0.0f); }
             for (int s = 0; s < kMaxTakes; ++s)
             {
                 if ((size_t) s < takes.size())
@@ -875,7 +1025,7 @@ OnoEditor::OnoEditor (OnoProcessor& p)
     summonButton = button ("SUMMON", [this] { set.summon(); });
     summonButton->setTooltip ("Render a fresh batch of takes for this creature and sound, and play the first.");
     armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
-    armButton->setTooltip ("Arm, then grunt or play something on the track: it is recorded as your performance and the creature re-speaks it. Click again to cancel.");
+    armButton->setTooltip ("Arm, then grunt up to eight times into the track, with a short pause between them. Stay quiet for a moment (or click again) and the creature answers. More grunts are added to the ones you have; a ninth takes the place of the oldest.");
 
     chip.readyText = "DRAG THE TAKES";
     chip.busyText = "SUMMONING...";
@@ -886,13 +1036,14 @@ OnoEditor::OnoEditor (OnoProcessor& p)
     setDragSet (chip);
 
     stage.onTake = [this] (int i) { typed.sendCommand (cmdTake0 + i); };
-    stage.onFile = [this] (const juce::File& f)
+    stage.onFiles = [this] (const juce::StringArray& f)
     {
         juce::String err;
-        if (set.load (f, err)) { setChoice (pSource, 1); msg = "Re-speaking: " + f.getFileNameWithoutExtension(); }
+        if (const int n = set.load (f, err); n > 0) { setChoice (pSource, 1); msg = n == 1 ? juce::String ("1 grunt added") : juce::String (n) + " grunts added"; }
         else msg = err;
         msgTicks = 30;
     };
+    stage.onForget = [this] (int i) { set.removeGrunt (i); msg = "Grunt " + juce::String (i + 1) + " removed"; msgTicks = 30; };
 
     setting (pTakes, "Takes");
     setting (pBreath, "Breath");
@@ -900,7 +1051,7 @@ OnoEditor::OnoEditor (OnoProcessor& p)
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     outputSettings();
-    settingButton ("LOAD FILE", [this]
+    settingButton ("LOAD FILES", [this]
     {
         set.browse ([this] (const juce::String& e)
         {
@@ -927,17 +1078,17 @@ void OnoEditor::tick()
     const auto& v = stage.view;
     if (stage.haveView)
     {
-        set.poll (v.memVersion);
+        set.poll (v.memVersion, v.recording || v.more);
         if (lastCaptures >= 0 && v.captures != lastCaptures)
         {
             set.captured();
             setChoice (pSource, 1);
-            msg = "Performance recorded";
+            msg = v.grunts > 1 ? juce::String (v.grunts) + " grunts kept" : juce::String ("Performance recorded");
             msgTicks = 30;
         }
         lastCaptures = v.captures;
         armButton->setToggleState (v.armed || v.recording, juce::dontSendNotification);
-        armButton->setButtonText (v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
+        armButton->setButtonText (v.recording ? "RECORDING" : (v.more ? "GRUNT AGAIN..." : (v.armed ? "ARMED..." : "ARM INPUT")));
         summonButton->busy = set.busy();
         const int done = set.doneCount();
         if (done != lastDone)
@@ -958,9 +1109,14 @@ void OnoEditor::status (juce::String& s)
         s = stage.view.recording ? juce::String ("Recording...") : (stage.view.armed ? juce::String ("Armed: grunt, or play something on the track") : juce::String ("Your voice: arm input, or drop a sound on the circle"));
         return;
     }
+    const bool retro = typed.getParam (pRetro) > 0.5f;
+    if (user && ! retro && set.grunts() == 0) { s = "Too short or too quiet to be a grunt: try again"; return; }
+    if (user && ! retro && stage.view.more) { s = juce::String (set.grunts()) + (set.grunts() == 1 ? " grunt" : " grunts") + " kept. Another, or stay quiet and it answers"; return; }
+    if (const int h = stage.hoveredGrunt(); h >= 0) { s = "Grunt " + juce::String (h + 1) + ": right-click to remove it"; return; }
     const auto infos = set.infos();
     const juce::String who = juce::String (kCreatureNames[juce::jlimit (0, kCreatures - 1, juce::roundToInt (typed.getParam (pCreature)))]) + " "
                            + kSoundNames[juce::jlimit (0, kSounds - 1, juce::roundToInt (typed.getParam (pSound)))];
     if (set.busy()) { s = "Summoning " + who + "..."; return; }
-    s = who + (user ? "  from " + set.soundName() : juce::String ("  (auto voice)")) + "   .   " + juce::String ((int) infos.size()) + " takes ready: click one to hear it";
+    s = who + (user ? (! retro && set.grunts() > 1 ? "  from " + juce::String (set.grunts()) + " grunts" : "  from " + set.soundName()) : juce::String ("  (auto voice)"))
+      + (retro ? ", retro" : "") + "   .   " + juce::String ((int) infos.size()) + " takes ready: click one to hear it";
 }

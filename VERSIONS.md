@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | SirLongbody | 1.17.1 |
 | Legion | 3.8.0 | Corruption | 1.19.2 |
 | Inferno | 1.6.0 | Congregation | 1.18.2 |
-| Liturgy | 1.21.0 | Ono | 1.16.1 |
+| Liturgy | 1.21.0 | Ono | 2.0.0 |
 | Harbinger (retired) | 1.24.3 | Grindstone | 1.19.2 |
 | | | Tongues | 1.17.1 |
 | | | Ouroboros | 1.22.2 |
@@ -144,12 +144,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Ono 2.0.0 (2026-12-28): takes built from your own grunts, a simulated throat, and Retro
+- **Your Voice** keeps up to eight grunts (ARM INPUT stays armed for the next one; or drop files) and builds every take from one of them: your recording through a longer throat, lowered cycle by cycle, with a growl and a second voice. Before, it was analysed and rebuilt, which smeared its detail.
+- **Auto Voice** is a new simulated throat (`OnoThroat.h`); every take gets its own body, mouth and gesture. The takes differ about four times as much as before, and seven times with eight different grunts.
+- **Retro** (new key, parameter `retro`) is Ono 1 unchanged. Sessions and user presets from before 2.0.0 open with it on.
+- The level is held to Ono 1's loudness (measured on the 17 presets, within about 3 dB). A take that is cancelled while recording no longer spoils the sound that was there, and a grunt recorded during a render is kept.
+- First tests: `t_takes`, `t_grunts`. Drawn and run in the real window on Linux (record, drop, remove, save, reopen, old session); not built as a VST3. Tuned by measurement on game recordings, not by ear.
+
 ### Prism 4.2.0 (2026-12-28): one Drawn / Terrain switch, and a truer stone
 - **What makes the echoes** is one switch, in the same place on MAIN and EXTRAS, and the glass only shows the one in charge: Terrain puts the ground and the falling stone on MAIN, Drawn takes them off both pages (EXTRAS then has Cast). The switch replaces the Times From cell and the TERRAIN and CAST tabs; the host still calls it Times From.
 - **The stone** has a size, a shape (new: Shape, round to jagged) and a spin, and each surface bounces, grips and slides in its own way. Harder hits give back less. Checked against published measurements (`docs/PRISM.md`). The loudest landings are heard, and a long fall runs out instead of stopping dead.
 - The window draws the throw heard last, also with Humanise (it used to draw one that was never heard), and marks the landings that Grid or Tighten have moved.
 - **Sessions and presets saved with 4.0 and 4.1 keep the old stone** and sound the same (43 presets, bit for bit). A key on the ground changes to the new one and back.
 - The eight terrain presets are retuned for the new stone and keep their level.
+
 
 ### Lich 4.0.0 (2026-12-28): a clean voice, and a smaller plugin
 - The buzz and grit came from the pitch shift, not the effects: its pulse marks jumped between the two sides of the wave and its pitch came 20 ms late. Both are fixed. On the low test voice, 5 semitones down, there is about 8 dB less noise between the harmonics (-11.3 dB, it was -3.6).

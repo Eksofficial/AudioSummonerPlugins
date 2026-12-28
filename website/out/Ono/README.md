@@ -21,12 +21,12 @@ ONO makes creature voices for games: pick one of ten creatures and one of six so
 2. Click a card to hear a take. Press SUMMON for a fresh batch.
 3. Turn Size, Pitch, Rasp and Body to shape the voice.
 4. Drag the DRAG THE TAKES chip into your DAW or game project (mono 24-bit WAVs).
-5. For your own voice: switch to Your Voice, press ARM INPUT and grunt, or drop a sound file on the circle.
+5. For the most real sound: press ARM INPUT and grunt up to eight times, or drop sound files on the circle. Each take is built from one of your grunts.
 
 ## Good to know
 
 - One-time key, works offline. 17 presets.
-- It writes the voice from scratch; it is not a pitch shifter.
+- Your Voice builds every take from your own grunts; Auto Voice needs no recording; Retro is the voice of the first ONO.
 - The track's sound is not passed through: you only hear the take you click.
 - Takes are saved in your user data folder (Audio Summoner / Renders / ONO).
 
