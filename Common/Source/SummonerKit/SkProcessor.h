@@ -1561,6 +1561,9 @@ namespace sk
         // A seed of your choice (a plugin that shares sounds as codes uses it); taken in at the next block, saved like any other.
         void setSeed (unsigned int s) { pendingSeed.store ((s & 0x7fffffffu) | 1u); }
 
+        // The seed as it is, all 32 bits (opt-in: Loot marks its new takes with the top bit). 0 is ignored.
+        void setWholeSeed (unsigned int s) { if (s != 0u) pendingSeed.store (s); }
+
         //======================================================================
         void getStateInformation (juce::MemoryBlock& destData) override
         {

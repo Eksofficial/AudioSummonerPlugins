@@ -59,7 +59,7 @@
    ],
    "paras": [
     "Kind and Rarity decide which notes play. Root transposes them and Step sets the time between them. Your sound is pitched to each note, folded into an octave so it keeps its character, and rings. The layers sit on top. The Shine tail and the Width spread are shared by everything. Your track's own sound is mixed in with **Dry Input**, and a look-ahead limiter holds the **Ceiling**.",
-    "It plays when you press PLAY or click the loot card, or on every hit of the input if **Trigger** (in the settings, the diamond button) is set to *Input Hits*. PLAY always gives the same take, the one you drag out; **ANOTHER TAKE** rolls a new one. **ARM** is off while **Lock Random** is on."
+    "It plays when you press PLAY or click the loot card, or on every hit of the input if **Trigger** (in the settings, the diamond button) is set to *Input Hits*. PLAY always gives the same take, the one you drag out; **ANOTHER TAKE** makes a new one, with another melody and rhythm. **ARM** is off while **Lock Random** is on."
    ]
   },
   {
@@ -97,7 +97,7 @@
      [
       "ANOTHER TAKE",
       "button",
-      "Rolls a new take with the same settings and plays it."
+      "Makes a new take with the same settings and plays it: another melody and rhythm, and something else in front. The arrows under the notes go back to a take you liked."
      ],
      [
       "DRAG THIS LOOT",
@@ -112,7 +112,7 @@
      [
       "8 TAKES",
       "drag",
-      "Eight takes of this loot, so a game does not repeat the same file. The first is the one PLAY gives."
+      "Eight takes of this loot, each with its own melody, so a game does not repeat the same file. The first is the one PLAY gives."
      ],
      [
       "Gear: Trigger",

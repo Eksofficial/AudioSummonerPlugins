@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.9.1 | Castbound | 1.22.0 |
 | Matterize | 1.15.1 | Leviathan | 1.14.0 |
-| Warband | 2.5.1 | Loot | 3.1.1 |
+| Warband | 2.5.1 | Loot | 3.2.0 |
 | Beastiary | 1.37.1 | Lich | 3.10.1 |
 | Siegecraft | 2.15.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -144,6 +144,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Loot 3.2.0 (2026-12-28): takes you can tell apart
+- **ANOTHER TAKE** only moved the tuning, timing, levels and brightness a little, so it sounded like PLAY. Now each take has its own melody (eight per Kind), rhythm, leading layer and sparkle. The Kind, the key, the number of notes, the last note and the closing chord stay. It never repeats one of the last five melodies.
+- **8 TAKES** are eight different melodies; the first is still the one PLAY gives. Input Hits rolls a new melody on every hit, once the take is a new one.
+- **The window:** the notes under the card show the take's melody and rhythm, and from the second take on two arrows step through the takes you have heard. The list lasts while the plugin is loaded.
+- Old sessions, presets and seeds sound the same until you press ANOTHER TAKE. Exporting 8 TAKES again from an old session gives the same first file and seven new ones.
+- ANOTHER TAKE could now and then play the old take once, when the press fell between two steps of the engine; it waits for the new one now.
+- Kit: `setWholeSeed()` (opt-in, only Loot uses it).
+
 ### Gradient 0.3.0 (2026-12-28): the layer you hear stands out
 - **Cards:** the layer you hear is a solid pale card with dark words. A bar on each card shows how much of the sound it is, levels included; a layer that fades in or out has a pale outline, and two about equal ones are both solid. The others step back. Stopped, the nearest layer has only the outline. Before, only a thin outline changed, and a single sound was never marked.
 - **Ladder:** the same layers have a pale diamond with their number, and the curves that sound turn pale.

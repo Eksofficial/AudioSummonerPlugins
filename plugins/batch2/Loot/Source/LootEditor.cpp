@@ -53,7 +53,7 @@ namespace
     const char* const kAbout =
         "Loot turns any short sound into a pickup, a level-up, a menu blip, a power-up, a heal, an unlock or an error. It plays your sound (or a built-in tink) up a pattern of notes, with a chime, sparkle and shine layered on, a thump under it, and an 8-bit mode.\n\n"
         "Choose the Kind at the top: it sets the pattern and the colour of the window. Under it, the Rarity runs from Common to Mythic: the higher, the further the pattern climbs and the bigger it gets. Drag between two gems to stop between them. Legendary lands on a chord; Mythic lands twice, and its last notes answer an octave up.\n\n"
-        "Click the card or press PLAY to hear it. PLAY always gives the same take, the one you drag out; ANOTHER TAKE rolls a new one.\n\n"
+        "Click the card or press PLAY to hear it. PLAY always gives the same take, the one you drag out. ANOTHER TAKE makes a new one: the same Kind, key and last note, but another melody, another rhythm and something else in front. The arrows under the notes go back to a take you liked.\n\n"
         "Layers: each has a level, and can be your own sound. ARM, then hit the input to record it; LOAD a file, or drop one on the row; RESET goes back to the built-in one. A file dropped anywhere else becomes Your Sound.\n\n"
         "Flavour is what has touched the loot. The dials set the key (Root), the time between notes (Step), Thump, 8-Bit, Width and Loot Level.\n\n"
         "Drag out this loot, all six rarities of it, or eight takes. For the last two, point at the scroll for a moment while the files are made.\n\n"
@@ -319,6 +319,27 @@ namespace lootui
     };
 
     //==========================================================================
+    // One step back or on through the takes heard so far.
+    class TakeArrow : public juce::Button
+    {
+    public:
+        explicit TakeArrow (bool goesOn) : juce::Button (goesOn ? "Next take" : "Previous take"), on (goesOn) {}
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto& P = pal();
+            const auto b = getLocalBounds().toFloat().reduced (1.5f);
+            const float a = isEnabled() ? 1.0f : 0.35f;
+            if (down) { g.setColour (P.accent.withAlpha (0.25f)); g.fillEllipse (b); }
+            g.setColour ((over && isEnabled() ? P.accent : P.line).withMultipliedAlpha (a)); g.drawEllipse (b, 1.2f);
+            const auto c = b.getCentre(); const float d = on ? 1.0f : -1.0f;
+            juce::Path v; v.startNewSubPath (c.x - d * 1.8f, c.y - 4.0f); v.lineTo (c.x + d * 2.2f, c.y); v.lineTo (c.x - d * 1.8f, c.y + 4.0f);
+            g.setColour ((skc::parch() ? P.ink : P.accent2).withMultipliedAlpha (a)); g.strokePath (v, juce::PathStrokeType (1.5f));
+        }
+    private:
+        bool on;
+    };
+
+    //==========================================================================
     // A set of files made when you point at it: the six rarities of this loot, or eight takes. Each set has a folder of its own;
     // one that never went to the DAW is deleted when a newer one is made or the window closes.
     class SetChip : public DragSet
@@ -411,7 +432,8 @@ void LootStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
 bool LootStage::wantsRepaint()
 {
     const juce::String key = juce::String (param (pKind)) + "," + juce::String (rarityOf (typed)) + "," + juce::String (param (pFlavour)) + "," + juce::String ((int) cardHover)
-                           + "," + juce::String (view.current) + juce::String ((int) view.active) + caption + juce::String ((int) sk::lightmode::on());
+                           + "," + juce::String (view.current) + juce::String ((int) view.active) + caption + juce::String ((int) sk::lightmode::on())
+                           + "," + juce::String (param (pSpeed)) + "," + juce::String (view.take.melody * 10 + view.take.rhythm);
     const bool wants = moving || captionLit || key != drawn;
     drawn = key;
     return wants;
@@ -491,13 +513,19 @@ void LootStage::draw (juce::Graphics& g)
         std::array<float, Dsp::MAXN> notes {};
         bool chord = false;
         const int n = Dsp::pattern (kind, juce::jmin (4, rarity), notes, chord), ans = Dsp::answersFor (kind, rarity);
+        const float landing = notes[(size_t) (n - 1)];   // (the closing chord is the same in every take)
+        const auto tk = haveView ? view.take : take::of (typed.currentSeed());
+        take::melody (kind, tk.melody, n, notes);
+        const double stepS = param (pSpeed) * 0.001;
         const float up = kind == 7 ? 0.0f : 12.0f;
         float lo = 0.0f, hi = 12.0f;
         for (int i = 0; i < n; ++i) { lo = juce::jmin (lo, notes[(size_t) i]); hi = juce::jmax (hi, notes[(size_t) i] + (ans > 0 ? up : 0.0f)); }
         const int cn = n + (chord ? 1 : 0), all = cn + ans;
         auto at = [&] (int i, float semi)
         {
-            return juce::Point<float> (lr.getX() + 8.0f + (lr.getWidth() - 16.0f) * (all > 1 ? (float) i / (float) (all - 1) : 0.5f),
+            // (a take's rhythm shows as the space between the notes; of two notes, the second stays inside the frame)
+            const float x = i < n ? (float) juce::jmin ((double) juce::jmax (1, all - 1), take::when (tk.rhythm, i, n, stepS)) : (float) i;
+            return juce::Point<float> (lr.getX() + 8.0f + (lr.getWidth() - 16.0f) * (all > 1 ? x / (float) (all - 1) : 0.5f),
                                        lr.getY() + 8.0f + (lr.getHeight() - 16.0f) * (1.0f - (semi - lo) / juce::jmax (1.0f, hi - lo)));
         };
         auto gem = [&] (juce::Point<float> p, bool lit, float size)
@@ -516,7 +544,7 @@ void LootStage::draw (juce::Graphics& g)
         for (int i = 0; i < n; ++i) gem (at (i, notes[(size_t) i]), view.active && i <= view.current, 4.5f);
         if (chord)
         {
-            const auto p = at (n, notes[(size_t) (n - 1)]);
+            const auto p = at (n, landing);
             for (int k = 0; k < 3; ++k)
             {
                 g.setColour (view.active && view.current >= n ? rc : onPaper.withAlpha (0.5f));
@@ -597,8 +625,8 @@ LootEditor::LootEditor (LootProcessor& p)
 
     playButton = button ("PLAY", [this] { typed.sendCommand (cmdPlay); });
     playButton->setTooltip ("Play the loot now (or click the card). It is always the take you drag out.");
-    takeButton = button ("ANOTHER TAKE", [this] { typed.reroll(); typed.sendCommand (cmdPlay); });
-    takeButton->setTooltip ("Roll another take and hear it: its timing, tuning, balance, sparkles and stutter are new, the settings stay. Undo goes back.");
+    takeButton = button ("ANOTHER TAKE", [this] { anotherTake(); });
+    takeButton->setTooltip ("Make another take and hear it: another melody and rhythm, and something else in front. The Kind, the key and your settings stay. The arrows under the notes go back.");
 
     drag.readyText = "DRAG THIS LOOT";
     drag.busyText = "MINTING...";
@@ -643,17 +671,27 @@ LootEditor::LootEditor (LootProcessor& p)
         return o;
     };
     takeSet = std::make_unique<lootui::SetChip> ("8 TAKES");
-    takeSet->setTooltip ("Eight takes of this loot, so it does not sound the same every time in the game. The first is the one PLAY gives. Point at it while they are made, then drag them out together. Right-click to save copies.");
+    takeSet->setTooltip ("Eight takes of this loot, each with its own melody, so it does not sound the same every time in the game. The first is the one PLAY gives. Point at it while they are made, then drag them out together. Right-click to save copies.");
     takeSet->key = [key] { return key (false); };
     takeSet->order = [this, key, common]
     {
         lootui::SetChip::Order o; std::vector<float> v; juce::String n; common (o, v, n); o.key = key (false);
         n << " " << kRarities[juce::jlimit (0, 5, (int) std::lround (rarityOf (typed)))];
-        for (int k = 0; k < 8; ++k) o.items.push_back ({ v, k == 0 ? typed.currentSeed() : (typed.currentSeed() ^ ((unsigned int) k * 0x9e3779b9u)), n + " take " + juce::String (k + 1) });
+        const auto seeds = take::eight (typed.currentSeed());
+        for (int k = 0; k < 8; ++k) o.items.push_back ({ v, seeds[(size_t) k], n + " take " + juce::String (k + 1) });
         return o;
     };
     addAndMakeVisible (*raritySet);
     addAndMakeVisible (*takeSet);
+
+    takeBack = std::make_unique<lootui::TakeArrow> (false);
+    takeOn = std::make_unique<lootui::TakeArrow> (true);
+    takeBack->setTooltip ("Go back to the take before this one, and hear it. The first is the one you started with.");
+    takeOn->setTooltip ("Go to the next take, and hear it.");
+    takeBack->onClick = [this] { goToTake (typed.takeAt - 1); };
+    takeOn->onClick = [this] { goToTake (typed.takeAt + 1); };
+    addChildComponent (*takeBack);
+    addChildComponent (*takeOn);
 
     undoButton = std::make_unique<sk::rite::wide::Arrow> (false);
     redoButton = std::make_unique<sk::rite::wide::Arrow> (true);
@@ -693,6 +731,8 @@ void LootEditor::resized()
     flavourAmount->setBounds (kFlavourR.getRight() - 12 - 160, kFlavourR.getY() + 20, 160, 27);
     for (int i = 0; i < (int) dials.size(); ++i)
         dials[(size_t) i]->setBounds (kShapeR.getX() + kShapeR.getWidth() * (2 * i + 1) / 12 - 42, kShapeR.getY() + 10, 84, 84);
+    takeBack->setBounds (kStageR.getX() + 26, kStageR.getY() + 316, 22, 22);
+    takeOn->setBounds (kStageR.getX() + 202, kStageR.getY() + 316, 22, 22);
     undoButton->setBounds (sk::rite::wide::kUndoR);
     redoButton->setBounds (sk::rite::wide::kRedoR);
     int x = 20;
@@ -873,7 +913,7 @@ void LootEditor::step (bool back)
     to.push_back (typed.now);
     for (int i = 0; i < (int) t.params.size(); ++i)
         if (t.params[(size_t) i] != typed.getParam (i)) typed.setParamFromUi (i, t.params[(size_t) i]);
-    if (t.seed != typed.currentSeed()) typed.setSeed (t.seed);
+    if (t.seed != typed.currentSeed()) { seedWanted = 0; typed.setWholeSeed (t.seed); }
     if (t.sound != nullptr && t.sound != typed.now.sound)
     {
         typed.loadMemory (t.sound->audio, t.sound->meta);
@@ -884,6 +924,55 @@ void LootEditor::step (bool back)
     typed.now = t;
     for (int i = 0; i < (int) t.params.size(); ++i) typed.now.params[(size_t) i] = typed.getParam (i);
     tick();
+}
+
+//==============================================================================
+void LootEditor::playSeed (unsigned int seed)
+{
+    seedWanted = seed; seedTicks = 0;
+    typed.setWholeSeed (seed);
+    typed.sendCommand (cmdPlayTake);
+}
+
+// A take whose melody is none of the last five heard.
+void LootEditor::anotherTake()
+{
+    followTakes();
+    unsigned int avoid = 0;
+    const int n = (int) typed.takes.size();
+    for (int i = juce::jmax (0, n - 5); i < n; ++i) avoid |= 1u << take::of (typed.takes[(size_t) i]).melody;
+    const auto now = typed.takes[(size_t) typed.takeAt];
+    avoid |= 1u << take::of (now).melody;
+    const auto s = take::next ((unsigned int) juce::Random::getSystemRandom().nextInt(), avoid, take::of (now));
+    if (n >= 200) typed.takes.erase (typed.takes.begin() + 1);   // (the one you started with stays)
+    typed.takes.push_back (s);
+    typed.takeAt = (int) typed.takes.size() - 1;
+    playSeed (s);
+    tick();
+}
+
+void LootEditor::goToTake (int index)
+{
+    followTakes();
+    if (index < 0 || index >= (int) typed.takes.size()) return;
+    typed.takeAt = index;
+    playSeed (typed.takes[(size_t) index]);
+    tick();
+}
+
+// The list keeps up with a seed that came another way: Undo, a preset of yours, a session.
+void LootEditor::followTakes()
+{
+    const auto now = typed.currentSeed();
+    if (seedWanted != 0)
+    {
+        if (now != seedWanted && ++seedTicks < 20) return;   // on its way (the host may be asleep: give up after 2 s)
+        seedWanted = 0;
+    }
+    auto& t = typed.takes;
+    if (! t.empty() && typed.takeAt < (int) t.size() && t[(size_t) typed.takeAt] == now) return;
+    for (int i = 0; i < (int) t.size(); ++i) if (t[(size_t) i] == now) { typed.takeAt = i; return; }
+    t.assign (1, now); typed.takeAt = 0;
 }
 
 bool LootEditor::keyPressed (const juce::KeyPress& k)
@@ -905,6 +994,7 @@ void LootEditor::tick()
     {   // the host restored a session
         gen = g;
         typed.done.clear(); typed.undone.clear(); touch = 0;
+        typed.takes.clear(); typed.takeAt = 0; seedWanted = 0;
         typed.now = snapshot();
         readSound (false);
     }
@@ -934,8 +1024,13 @@ void LootEditor::tick()
 
     static const char* target[4] = { "your sound", "the chime", "the sparkle", "the shine" };
     const juce::String into = target[juce::jlimit (0, 3, v.armSlot)];
+    followTakes();
+    const int heard = (int) typed.takes.size();
+    const bool takesShown = heard > 1 && state == 0;
+    takeBack->setVisible (takesShown); takeOn->setVisible (takesShown);
+    takeBack->setEnabled (typed.takeAt > 0); takeOn->setEnabled (typed.takeAt < heard - 1);
     stage.captionLit = state != 0;
-    stage.caption = state == 2 ? "Recording " + into : (state == 1 ? "Hit the input: " + into : juce::String());
+    stage.caption = state == 2 ? "Recording " + into : (state == 1 ? "Hit the input: " + into : takesShown ? "Take " + juce::String (typed.takeAt + 1) + " of " + juce::String (heard) : juce::String());
 
     const int f = (int) std::lround (typed.getParam (pFlavour));
     if (f != shownFlavour) { shownFlavour = f; setEnabledLook (*flavourAmount, f > 0); repaint (kFlavourR); }
