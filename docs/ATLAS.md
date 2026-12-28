@@ -106,3 +106,13 @@ The cause was the loop: A's reverb into B's, B's back into A's. A Hollow reverb 
 ## 1.28.0: scenes for the newer settings (`tests/scenes_1_28_test.cpp`; synthetic only)
 
 Six scenes at the end of the list. White noise, the setting against its default: Thin Motel Wall is 10.6 dB louder than at 100 % thickness; Behind the Curtain 13.6 dB louder than a wooden door; Bank Vault's metal door 9.6 dB quieter than wood (its thick walls change the level by only 0.5 dB: the door is the weak point); Low Cover drops 8.8 dB and dulls when you crouch (Listener Height 0.8); Round the Guard falls 8.8 dB behind the voice, 0.9 dB without Focus. Objects are placed by their north-west corner, not their middle.
+
+## 1.29.0: rooms in the way, and an outdoor air of its own (`tests/rooms_block_test.cpp`; synthetic only)
+
+- **Rooms in the way** (`geo::aroundRooms`): a leg that is outdoors is tested against every room, a leg in a room against the rooms drawn wholly inside it. `World::nav` holds the boxes, the seams between rooms that touch (30 cm) and which corners see each other; it is worked out again only when a room changes, and each leg's answer is remembered. The two shortest ways, one on each side of the thickest room met, and the taut string over the roofs each lose Maekawa's figure at 250 Hz and 2 kHz (at most 20 and 25 dB, eased in over 12 cm of detour) and add as power; the gain and the two one-poles are set to give both. Above 4 kHz it is darker than life, on purpose.
+- **Never blocking:** open-air walls, a room that overlaps the one the leg is in without lying wholly in it, a room that holds an end of the leg. Doors up to 40 cm off their wall are taken at the wall.
+- **Voices:** each of a source's two direct voices keeps its way (its doors) when the louder one changes; a way round and a way through two doors blend as power. The wall voice plays only when a wall is in the way.
+- **Outdoor air** (`AtlasAir.h`): what blocks the direct sound takes half its dB, and the same low-pass, off what the source sends to the air (a choice for the ear, not physics).
+- **Object echoes:** x min (1, face / first Fresnel zone at 1 kHz), and blocked by rooms like everything else.
+- Measured: the share of the tail's resonances that stay put from one quarter second to the next, 0.4 to 0.55 before, under 0.15 now. Walking 2 cm at a time past one room, no step over 1.6 dB; past four scattered rooms, 22 steps in 490 000 are over 1.5 dB (at most 3.5, over the 30 ms Smoothing).
+- **Limits:** wood, plaster and stone houses sound within 0.6 dB of each other from outside (the way round decides); a gap between two rooms opens at 30 cm; Mix under 100 and Keep Level make the drop smaller.

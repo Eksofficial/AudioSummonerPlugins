@@ -714,7 +714,7 @@ namespace atl
         static thread_local std::string s;
         if (p >= pRoomBase && p < pPortalBase)
         {
-            static const char* const t[kRF] = { "Puts this room in the scene.", "Where the room's west wall is (metres).", "Where the room's north wall is (metres).", "Width, west to east.", "Depth, north to south.", "Ceiling height.",
+            static const char* const t[kRF] = { "Puts this room in the scene. A room that stands between you and a sound muffles it: the sound goes round it and over its roof, quieter and duller, and a little comes through its walls.", "Where the room's west wall is (metres).", "Where the room's north wall is (metres).", "Width, west to east.", "Depth, north to south.", "Ceiling height.",
                                                 "The material of the four walls. Its absorption (shared with Hollow and Masonry) sets the room's decay and what its reflections lose; it also decides how much of a sound gets through the wall to the next room.",
                                                 "The floor's material.", "The ceiling's material." };
             return t[(p - pRoomBase) % kRF];
@@ -735,9 +735,9 @@ namespace atl
             return t[(p - pTwistBase) % kTW];
         }
         if (p >= pDensityBase && p < pKeepLevel)
-            return "How dense this object is. 1 is what its material is (a stone block stops 45 dB, wood 22). Higher stops more sound (a thick, heavy thing) and bounces more of it back; lower lets more through (a thin screen, a crowd). The sound that goes round its corners is shadowed deeper the denser it is.";
+            return "How dense this object is. 1 is what its material is (a stone block 1.5 m thick stops 30 dB in the mids, wood 14). Higher stops more sound (a thick, heavy thing) and bounces more of it back; lower lets more through (a thin screen, a crowd). The sound that goes round its corners is shadowed deeper the denser it is.";
         if (p == pMix)
-            return "The dry track against the scene. 100 is the scene alone. Below that the track itself comes in, untouched and in time, with the echoes and reverb around it: the travel time and Doppler are left out, so the two line up. 0 is the dry track.";
+            return "The dry track against the scene. 100 is the scene alone. Below that the track itself comes in, untouched and in time, with the echoes and reverb around it: the travel time and Doppler are left out, so the two line up. 0 is the dry track. The dry track is not stopped by anything, so walls and rooms in the way are heard most at 100.";
         if (p == pCoupling)
             return "How much the rooms feed each other through their open doors. 0 is as before: you hear another room's tail through the door but it never excites the room you are in. Up, the reverberant sound of a room flows through each open door (by its area and how open it is) into its neighbour's reverb, and that room's own walls shape it: a cathedral heard from a closet makes the closet ring, and a dead room beside a live one gets a second, slower decay. 100 is the physical amount; it cannot run away (the energy given on is always less than the room loses through the doors).";
         if (p == pTailPos)
@@ -760,10 +760,10 @@ namespace atl
             return t[(p - pAimBase) % kAF];
         }
         if (p == pKeepLevel)
-            return "On: the sound is never louder than what went in. A small hard room piles the direct sound, echoes and reverb on top of each other and can come out 10 dB louder than it went in; this holds that down (slowly, so it does not pump) and leaves everything quieter than the input alone. Off: the physical level, which may clip.";
+            return "On: the sound is never louder than what went in. A small hard room piles the direct sound, echoes and reverb on top of each other and can come out 10 dB louder than it went in; this holds that down (slowly, so it does not pump) and leaves everything quieter than the input alone. Off: the physical level, which may clip. It can hide part of what a room in the way takes off.";
         if (p >= pObstacleBase && p < pListenerBase)
         {
-            static const char* const t[kOF] = { "Puts an object in the scene: a pillar, a car, a wall segment, a crowd. Sound that has to pass it is stopped by its material and bends round its corners.", "Where its west side is.", "Where its north side is.", "Its width, west to east.", "Its depth, north to south.", "What it is made of: how much it stops (stone 45 dB, wood 22, tapestry 6, ...)." };
+            static const char* const t[kOF] = { "Puts an object in the scene: a pillar, a car, a wall segment, a crowd. Sound that has to pass it is stopped by its material and bends round its corners.", "Where its west side is.", "Where its north side is.", "Its width, west to east.", "Its depth, north to south.", "What it is made of: how much it stops (at 1.5 m thick: stone 30 dB, wood 14, tapestry 4, ...)." };
             return t[(p - pObstacleBase) % kOF];
         }
         if (p >= pSourceBase && p < pObstacleBase)
@@ -797,7 +797,7 @@ namespace atl
             case pSmooth: return "How fast gains, tones and places follow a change (a door moving, a source dragged, you walking): short is quick, long is smooth.";
             case pEarlyOrder: return "How many bounces the early echoes follow in the room you are in (1 to 3).";
             case pScatter: return "How much of each early echo is scattered by a rough wall instead of mirrored: 0 is smooth mirrors, 1 is the material's own roughness, 2 doubles it.";
-            case pOutdoor: return "The air outdoors: a faint tail for the open (a courtyard, a canyon, a forest, open air) when the sound and you are outside, also heard through doors from inside.";
+            case pOutdoor: return "The air outdoors: a faint tail for the open (a courtyard, a canyon, a forest, open air) when the sound and you are outside, also heard through doors from inside. A room or a big object between you and the sound dulls it too.";
             case pOutdoorLevel: return "The level of the outdoor tail.";
             case pEchoRefl: return "How much of the sound each distant surface returns.";
             case pOutput: return "Output level.";

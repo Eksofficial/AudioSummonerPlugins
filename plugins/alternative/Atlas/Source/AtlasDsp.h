@@ -15,6 +15,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "AtlasGeo.h"
+#include "AtlasAir.h"
 #include "../../../standalones/Hollow/Source/HollowDsp.h"
 // 1.21.2: the voices' smoothing, panning and sample reads run two numbers at a time (SSE2 or 64-bit NEON; plain C++ elsewhere)
 #if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
@@ -111,7 +112,7 @@ namespace atl
     class Dsp
     {
     public:
-        struct SourceView { float x = 0, y = 0, z = 0; int room = kOutside; float meterDb = -120; float distance = 0; float directDb = -120; int hops = 0; bool through = false; bool active = false; int via[3] = { -1, -1, -1 }; };   // via: the doors it comes through, from the source to you
+        struct SourceView { float x = 0, y = 0, z = 0; int room = kOutside; float meterDb = -120; float distance = 0; float directDb = -120; int hops = 0; bool through = false; bool active = false; int via[3] = { -1, -1, -1 }; int round = -1; };   // round: the room in the way that it goes round; via: the doors it comes through, from the source to you
         struct View
         {
             float lisX = 0, lisY = 0, heading = 0, speed = 0;
@@ -140,7 +141,8 @@ namespace atl
             for (auto& r : st->roomRingR2) r.assign ((size_t) ringLen, 0.0f);
             spatial.prepare (sr); spatial.setMode (mode);
             limiter.prepare (sr);
-            for (int r = 0; r < kRN; ++r) st->hollow[r].prepare (sr, kHollowBlock);
+            for (int r = 0; r < kRooms; ++r) st->hollow[r].prepare (sr, kHollowBlock);
+            st->air.prepare (sr);
             st->v.fill (-1.0e9f); dirty = true; prepared = true;
             st->imgHash.assign ((size_t) kSources * 7 * 7 * 7, 0.0);
             for (int s = 0; s < kSources; ++s) for (int nx = -3; nx <= 3; ++nx) for (int ny = -3; ny <= 3; ++ny) for (int nz = -3; nz <= 3; ++nz)
@@ -157,7 +159,8 @@ namespace atl
             for (auto& r : st->roomRingL2) std::fill (r.begin(), r.end(), 0.0f);
             for (auto& r : st->roomRingR2) std::fill (r.begin(), r.end(), 0.0f);
             for (auto& vo : st->voice) vo = Voice();
-            for (int r = 0; r < kRN; ++r) { st->hollow[r].reset(); st->hollowIn[(size_t) r].fill (0.0f); st->roomOut[(size_t) r].fill (0.0f); st->wDiffuse[r] = 0.0; st->hollowKey[(size_t) r].fill (-1.0e9f); }
+            st->air.reset();
+            for (int r = 0; r < kRN; ++r) { if (r < kRooms) st->hollow[r].reset(); st->hollowIn[(size_t) r].fill (0.0f); st->roomOut[(size_t) r].fill (0.0f); st->wDiffuse[r] = 0.0; st->hollowKey[(size_t) r].fill (-1.0e9f); }
             st->hollowFill = 0; st->wpos = 0; st->ctl = 0; st->pathT = 0.0; st->haveHeading = false;
             st->lisX = st->lisY = 0.0; st->first = true; st->geomChanged = true;
             st->heading = 0.0; st->velHeading = 0.0; st->speed = 0.0; st->pathU = 0.0; st->walking = false; st->sinceHost = 0; st->soundingNow = 0;   // 1.17.1: the heading and the walking state were kept, so a reset scene turned its head from where the last run left it
@@ -166,6 +169,8 @@ namespace atl
             limiter.reset(); outG = tOut; inP = outP = 0.0; klG = 1.0;
             mixG = tMix; duck = duckT = 1.0; alignKnown = snapDelays = false;
             for (auto& z : st->feedZ) z = 0.0;
+            for (int s = 0; s < kSources; ++s) { st->airG[s] = st->airGT[s] = st->airLp[s] = st->airLpT[s] = 1.0; st->airZ[s] = st->airY[s] = 0.0; st->wayKey[s][0] = st->wayKey[s][1] = -2; st->srcRound[s] = -1; }
+            st->airSnap = true;
             for (auto& on : st->srcOn) on = false; for (auto& on : st->roomOn) on = false;   // 1.25.0: kept, a reset scene fed its reverbs before the first control step, unlike a fresh one
             for (auto& row : st->cpl) for (auto& x : row) x = 0.0;
             for (auto& row : st->cplT) for (auto& x : row) x = 0.0;
@@ -247,6 +252,11 @@ namespace atl
                     // 1.18.0: a focused source puts less sound into the room in all, and less of the highs (Focus 0: exactly what it was)
                     double xr = x;
                     if (aimed) { S.feedZ[s] += (x - S.feedZ[s]) * S.feedLp[s]; xr = S.feedZ[s] * S.feedG[s]; }
+                    if (node == kOutside)
+                    {
+                        S.airG[s] += (S.airGT[s] - S.airG[s]) * kS; S.airLp[s] += (S.airLpT[s] - S.airLp[s]) * kS;
+                        S.airZ[s] += (xr - S.airZ[s]) * S.airLp[s]; S.airY[s] += (S.airZ[s] - S.airY[s]) * S.airLp[s]; xr = S.airY[s] * S.airG[s];
+                    }
                     if (room) S.hollowIn[(size_t) node][(size_t) (S.hollowFill + j)] += (float) (xr * S.srcLin[s]);
                 }
                 S.meter[(size_t) s] = me;
@@ -362,7 +372,8 @@ namespace atl
                 {
                     if (! S.roomOn[r]) { S.hollowIn[(size_t) r].fill (0.0f); continue; }
                     float* o[8]; for (int c = 0; c < 8; ++c) o[c] = S.roomOut[(size_t) r].data() + (size_t) (c * kHollowBlock);
-                    S.hollow[r].process (S.hollowIn[(size_t) r].data(), nullptr, o, kHollowBlock);
+                    if (r == kRooms) S.air.process (S.hollowIn[(size_t) r].data(), o, kHollowBlock);
+                    else S.hollow[r].process (S.hollowIn[(size_t) r].data(), nullptr, o, kHollowBlock);
                     S.hollowIn[(size_t) r].fill (0.0f);
                 }
             }
@@ -430,7 +441,7 @@ namespace atl
             {
                 auto& o = vw.src[s]; o.x = (float) S.srcX[s]; o.y = (float) S.srcY[s]; o.z = (float) S.srcZ[s]; o.room = S.srcRoom[s];
                 o.meterDb = (float) (20.0 * std::log10 (S.meter[(size_t) s] + 1.0e-9)); o.distance = (float) S.srcDist[s]; o.directDb = (float) S.srcDirectDb[s]; o.hops = S.srcHops[s];
-                o.through = S.srcThrough[s]; o.active = S.srcOn[s] && s < S.numIn; for (int k = 0; k < 3; ++k) o.via[k] = S.srcVia[s][k];
+                o.through = S.srcThrough[s]; o.active = S.srcOn[s] && s < S.numIn; for (int k = 0; k < 3; ++k) o.via[k] = S.srcVia[s][k]; o.round = S.srcRound[s];
             }
             for (int r = 0; r < kRN; ++r) vw.roomWeight[r] = (float) S.wDiffuse[r];
             for (int c = 0; c < 8; ++c) vw.outPeakDb[c] = (float) (20.0 * std::log10 (S.peak[(size_t) c] + 1.0e-9));
@@ -475,7 +486,10 @@ namespace atl
             std::array<std::vector<float>, kSources> srcRing;
             std::array<std::vector<float>, kRN> roomRingL, roomRingR;
             std::array<std::vector<float>, kRN> roomRingL2, roomRingR2;   // 1.21.0: a second, uncorrelated pair of mixes of the same reverb (for the second way of Routes)
-            hollow::Engine hollow[kRN];
+            hollow::Engine hollow[kRooms];
+            OutdoorAir air;                // 1.29.0: the outdoors has a tail of its own (it was a fifth Hollow)
+            double airG[kSources], airGT[kSources], airLp[kSources], airLpT[kSources], airZ[kSources], airY[kSources]; bool airSnap = true;   // what a room or an object in the way takes off what a source sends to the air outdoors
+            int wayKey[kSources][2] = {}, srcRound[kSources] = {};   // which way (its doors) each of a source's two direct voices is playing; the room the sound goes round
             std::array<std::array<float, kHollowBlock>, kRN> hollowIn {};
             std::array<std::array<float, 8 * kHollowBlock>, kRN> roomOut {};
             std::array<std::array<float, 22>, kRN> hollowKey {};
@@ -912,7 +926,7 @@ namespace atl
                 if (! S.srcOn[s])
                 {
                     for (int k = 0; k < kVoicesPerSource; ++k) setVoice (base + k, false, 0, s, 0, 0, 0, 0);
-                    S.srcDist[s] = 0.0; S.srcDirectDb[s] = -120.0; S.srcHops[s] = 0; S.srcThrough[s] = false;
+                    S.srcDist[s] = 0.0; S.srcDirectDb[s] = -120.0; S.srcHops[s] = 0; S.srcThrough[s] = false; S.srcRound[s] = -1; S.wayKey[s][0] = S.wayKey[s][1] = -2;
                     continue;
                 }
                 const geo::V2 src { S.srcX[s], S.srcY[s] };
@@ -922,6 +936,14 @@ namespace atl
                 geo::Route rt[2]; const int nrt = geo::findRoutes (S.world, src, A, lis, B, rt, wallScale, 2, S.srcZ[s], S.lisZ);
                 S.srcDist[s] = straight; S.srcHops[s] = nrt > 0 ? rt[0].n : -1; for (int k = 0; k < 3; ++k) S.srcVia[s][k] = nrt > 0 && k < rt[0].n ? rt[0].portalIdx[k] : -1;
                 double Lref = straight;
+                // 1.29.0: what stands between two points outdoors (a room, a big object) takes half its dB, and the same highs, off what the source sends to the air: the rest
+                // of the forest still answers, but the house no longer changes nothing
+                {
+                    const bool out = A == kOutside && B == kOutside && nrt > 0; const double k = out ? rt[0].ifc : 0.0;
+                    S.airGT[s] = out ? std::sqrt (std::min (1.0, rt[0].gain)) : 1.0;
+                    S.airLpT[s] = k > 1.0e-9 ? 1.0 - std::exp (-2.0 * geo::kPi * std::min (1.0 / std::sqrt (k), 0.45 * sr) / sr) : 1.0;
+                    if (S.airSnap) { S.airG[s] = S.airGT[s]; S.airLp[s] = S.airLpT[s]; }
+                }
                 // an object in the way takes the room's first echoes too, by half its dB (they come by other ways, so a free-standing block takes little of them
                 // and one from wall to wall takes most)
                 const double earlyOcc = nrt > 0 ? std::sqrt (std::min (1.0, rt[0].gain)) : 1.0;
@@ -930,15 +952,21 @@ namespace atl
                 double w1 = 1.0;
                 if (nrt == 2) { const double a = std::pow (rt[0].score, 4.0), b = std::pow (rt[1].score, 4.0); w1 = a / std::max (a + b, 1.0e-30); }
                 S.srcDirectDb[s] = -120.0;
+                S.srcRound[s] = nrt > 0 && rt[0].n == 0 ? rt[0].round : -1;
+                // 1.29.0: a voice stays with its way (its doors), whichever of the two is louder now: when they changed places the two voices swapped delays and directions
+                auto keyOf = [&rt] (int k) { int q = 0; for (int i = 0; i < rt[k].n; ++i) q = q * (kPortals + 1) + rt[k].portalIdx[i] + 1; return q; };
+                int slotOf[2] = { 0, 1 };
+                if (nrt > 0 && (S.wayKey[s][1] == keyOf (0) || (nrt == 2 && S.wayKey[s][0] == keyOf (1)))) { slotOf[0] = 1; slotOf[1] = 0; }
+                S.wayKey[s][slotOf[0]] = nrt > 0 ? keyOf (0) : -2; S.wayKey[s][slotOf[1]] = nrt == 2 && w1 < 0.999 ? keyOf (1) : -2;
                 for (int k = 0; k < 2; ++k)
                 {
-                    const int slot = k == 0 ? base : base + kVoicesPerSource - 1;
+                    const int slot = slotOf[k] == 0 ? base : base + kVoicesPerSource - 1;
                     if (k < nrt && (k == 0 || w1 < 0.999))
                     {
                         const auto& r = rt[k];
                         const double L = std::sqrt (r.len * r.len + dz * dz);
                         if (k == 0) Lref = L;
-                        const double wgt = k == 0 ? w1 : 1.0 - w1;
+                        const double wgt = A == B ? std::sqrt (k == 0 ? w1 : 1.0 - w1) : k == 0 ? w1 : 1.0 - w1;   // (round a room or through it: two different ways, added as power)
                         double g = S.srcLin[s] * distGain (L) * r.gain * wgt, ifcB = 0.0;
                         { const geo::V2 first = r.n > 0 ? r.pt[0] : lis; beam (S.beam[s], first.x - src.x, first.y - src.y, r.n > 0 ? 0.0 : -dz, g, ifcB); }
                         const double az = azimuthOf (r.firstFromEnd.x - lis.x, r.firstFromEnd.y - lis.y, S.heading);
@@ -951,7 +979,8 @@ namespace atl
                 // through the walls
                 // 1.11.1: whether the line crosses a wall is asked at Wall Loss 1, so Wall Loss 0 lets everything through (it used to switch the voice off,
                 // as if the wall were not there at all: Behind the Wall was silent whatever the setting)
-                int nWalls = 0; const double tl1 = (A == B && A != kOutside) ? 0.0 : geo::wallLossDb (S.world, src, lis, 1.0, nullptr, nullptr, &nWalls);
+                const bool same = A == B && ! geo::aroundRooms (S.world, A, src, lis, S.srcZ[s], S.lisZ).blocked;   // 1.29.0: nothing in the way (or the line goes over it): there is no wall to come through
+                int nWalls = 0; const double tl1 = same ? 0.0 : geo::wallLossDb (S.world, src, lis, 1.0, nullptr, nullptr, &nWalls);
                 const bool crosses = nWalls > 0;   // 1.26.0: a wall that stops nothing (open air) lets the sound through; it was silent
                 const double tl = tl1 * wallScale;
                 double wallIfc = 0.0, wallGain = 1.0; if (crosses) geo::wallLossDb (S.world, src, lis, wallScale, &wallIfc, &wallGain);
@@ -1035,6 +1064,12 @@ namespace atl
                             const double vx = img.x - lis.x, vy = img.y - lis.y;
                             const double dd = std::max (0.3, std::sqrt (vx * vx + vy * vy + dz * dz));
                             double g = S.srcLin[s] * distGain (dd) * refl * earlyLin, ifcB = 0.0;
+                            // 1.29.0: a face smaller than the patch a mirror needs (the first Fresnel zone at 1 kHz) sends back less: a tree trunk is not a wall
+                            const double D = std::hypot (lis.x - img.x, lis.y - img.y), zone = 2.0 * std::sqrt (geo::kSound / 1000.0 * D * t * (1.0 - t));
+                            g *= std::min (1.0, (vert ? O.d : O.w) / std::max (zone, 1.0e-6));
+                            // and a room in the way takes its share
+                            const geo::V2 at = vert ? geo::V2 { c, hit } : geo::V2 { hit, c }; const double zAt = S.srcZ[s] + (S.lisZ - S.srcZ[s]) * t;
+                            for (int leg = 0; leg < 2; ++leg) { const auto rb = leg == 0 ? geo::aroundRooms (S.world, A, src, at, S.srcZ[s], zAt) : geo::aroundRooms (S.world, A, at, lis, zAt, S.lisZ); if (rb.blocked) { g *= rb.gain; ifcB += rb.ifc; } }
                             beam (S.beam[s], vert ? vx : -vx, vert ? -vy : vy, dz, g, ifcB);
                             cand[nc++] = { g, dd, airIfc (dd) + 1.0 / ((double) ps.cutoffHz * ps.cutoffHz) + ifcB, azimuthOf (vx, vy, S.heading), 0.0, 0.0 };
                         }
@@ -1065,6 +1100,10 @@ namespace atl
                             const double ix = src.x - 2.0 * ds * nxv, iy = src.y - 2.0 * ds * nyv;
                             const double vx = ix - lis.x, vy = iy - lis.y, Le = std::sqrt (vx * vx + vy * vy + dz * dz);
                             double g = S.srcLin[s] * distGain (Le) * echoLin, ifcB = 0.0;
+                            {   // 1.29.0: a room between you, or the source, and the far surface
+                                const double t = ds / std::min (ds + dl, -1.0e-9); const geo::V2 at { ix + (lis.x - ix) * t, iy + (lis.y - iy) * t }; const double zAt = S.srcZ[s] + (S.lisZ - S.srcZ[s]) * t;
+                                for (int leg = 0; leg < 2; ++leg) { const auto rb = leg == 0 ? geo::aroundRooms (S.world, kOutside, src, at, S.srcZ[s], zAt) : geo::aroundRooms (S.world, kOutside, at, lis, zAt, S.lisZ); if (rb.blocked) { g *= rb.gain; ifcB += rb.ifc; } }
+                            }
                             { const double ox = -vx, oy = -vy, on = ox * nxv + oy * nyv; beam (S.beam[s], ox - 2.0 * on * nxv, oy - 2.0 * on * nyv, dz, g, ifcB); }
                             const double delay = doppler ? Le / geo::kSound * sr : std::max (0.0, Le - Lref) / geo::kSound * sr;
                             setVoice (base + 2 + kEarly + e, true, 0, s, delay, g, airIfc (Le) + 1.0 / (3000.0 * 3000.0) + ifcB, azimuthOf (vx, vy, S.heading));
@@ -1085,7 +1124,8 @@ namespace atl
             {
                 const bool isOut = r == kRooms;
                 const auto& R = S.world.room[std::min (r, kRooms - 1)];
-                const bool on = isOut ? outdoor > 0 : R.on;
+                if (isOut) S.air.set (outdoor - 1, v[pOutdoorLevel]);
+                const bool on = isOut ? S.air.sounding() : R.on;   // (switched off, it fades out first)
                 S.roomOn[r] = on;
                 const int vi = kSources * kVoicesPerSource + 2 * r;
                 S.rOpen[r] = 0.0;
@@ -1111,29 +1151,21 @@ namespace atl
                     }
                 for (auto& x : objA) x = std::round (x * 50.0f) * 0.02f;   // (so moving an object about a room does not set the reverb again for a rounding error)
                 S.rObj[r] = (double) objA[3];
-                std::array<float, 22> key = isOut ? std::array<float, 22> { 1000.f, (float) outdoor, v[pOutdoorLevel], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
-                                                          : std::array<float, 22> { (float) R.w, (float) R.d, (float) R.h, (float) R.wall, (float) R.floor, (float) R.ceil, openness, v[pReverb], autoT ? 1.f : 0.f, tScale, 0, 0, 0, 0 };
+                std::array<float, 22> key { (float) R.w, (float) R.d, (float) R.h, (float) R.wall, (float) R.floor, (float) R.ceil, openness, v[pReverb], autoT ? 1.f : 0.f, tScale, 0, 0, 0, 0 };
                 std::copy (objA.begin(), objA.end(), key.begin() + 14); key[21] = ch;
                 // 2026-12-22 (CPU): a room's reverb is set again only when what it is made of changes (it used to be set again at every parameter change, whatever changed)
-                if (key != S.hollowKey[(size_t) r])
+                if (! isOut && key != S.hollowKey[(size_t) r])
                 {
                     hollow::Params hp;
-                    if (isOut)
-                    {
-                        hp.outsideType = outdoor - 1; hp.outsideLevelDb = v[pOutdoorLevel]; hp.tailLevelDb = -60.f; hp.openness = 1.f; hp.openSpeed = 0.05f; hp.seed = 200;
-                    }
-                    else
-                    {
-                        hp.roomW = (float) R.w; hp.roomD = (float) R.d; hp.roomH = (float) R.h;
-                        hp.srcX = (float) (0.5 * R.w - 0.5); hp.srcY = (float) (0.5 * R.d); hp.srcZ = (float) std::min (1.5, R.h);   // 1 m apart: the tail relative to the direct sound at 1 m
-                        hp.lisX = (float) (0.5 * R.w + 0.5); hp.lisY = hp.srcY; hp.lisZ = hp.srcZ;
-                        for (int w = 0; w < 4; ++w) hp.material[w] = R.wall;
-                        hp.material[4] = R.floor; hp.material[5] = R.ceil;
-                        hp.natural = 1; hp.character = ch; hp.seed = 100 + r; hp.openness = openness; hp.outsideLevelDb = -60.f;
-                        for (int b = 0; b < 7; ++b) hp.extraAbsorb[b] = objA[(size_t) b];
-                        hp.tailLevelDb = v[pReverb];
-                        hp.autoTiming = autoT ? 1 : 0; hp.preDelayMs = autoT ? 10.f * tScale : 6.f; hp.onsetMs = autoT ? 40.f * tScale : 30.f;
-                    }
+                    hp.roomW = (float) R.w; hp.roomD = (float) R.d; hp.roomH = (float) R.h;
+                    hp.srcX = (float) (0.5 * R.w - 0.5); hp.srcY = (float) (0.5 * R.d); hp.srcZ = (float) std::min (1.5, R.h);   // 1 m apart: the tail relative to the direct sound at 1 m
+                    hp.lisX = (float) (0.5 * R.w + 0.5); hp.lisY = hp.srcY; hp.lisZ = hp.srcZ;
+                    for (int w = 0; w < 4; ++w) hp.material[w] = R.wall;
+                    hp.material[4] = R.floor; hp.material[5] = R.ceil;
+                    hp.natural = 1; hp.character = ch; hp.seed = 100 + r; hp.openness = openness; hp.outsideLevelDb = -60.f;
+                    for (int b = 0; b < 7; ++b) hp.extraAbsorb[b] = objA[(size_t) b];
+                    hp.tailLevelDb = v[pReverb];
+                    hp.autoTiming = autoT ? 1 : 0; hp.preDelayMs = autoT ? 10.f * tScale : 6.f; hp.onsetMs = autoT ? 40.f * tScale : 30.f;
                     S.hollow[r].setParams (hp);
                     S.hollowKey[(size_t) r] = key;
                 }
@@ -1218,7 +1250,7 @@ namespace atl
                 }
             }
             controlRooms2 (lis, wallScale);
-            S.geomChanged = false; snapDelays = false;
+            S.geomChanged = false; snapDelays = false; S.airSnap = false;
         }
 
         std::unique_ptr<State> st;

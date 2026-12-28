@@ -68,10 +68,10 @@ int main (int argc, char** argv)
     const bool explore = argc > 1 && std::strcmp (argv[1], "explore") == 0;
     (void) explore;
 
-    // ---- 0. reference renders: scenes with nothing in the way are still 1.20.1's; 1, 7, 20, 33 and 45 were re-recorded at 1.26.0 (walls and objects filter anew) ----------------------------------------------------------------------------------
+    // ---- 0. reference renders: scenes with nothing in the way are still 1.20.1's; 1, 7, 20, 33 and 45 were re-recorded at 1.26.0 (walls and objects filter anew), 33 and 45 again at 1.29.0 (the outdoor air) ----------------------------------------------------------------------------------
     {
         const size_t ks[] = { 0, 1, 3, 4, 7, 12, 20, 33, 45 };
-        const uint64_t want[] = { 0xb127e9ba89bb484dull, 0x473f007632916664ull, 0x996f2aa5f285f562ull, 0x43598bc8f94c4533ull, 0xf5254d84470fa71bull, 0x8336f0810bef5e64ull, 0x6c3b1a77d22cb56bull, 0x648fb0932dd6e1e3ull, 0xb23ec4cb15aec82ull };
+        const uint64_t want[] = { 0xb127e9ba89bb484dull, 0x473f007632916664ull, 0x996f2aa5f285f562ull, 0x43598bc8f94c4533ull, 0xf5254d84470fa71bull, 0x8336f0810bef5e64ull, 0x6c3b1a77d22cb56bull, 0x51ae4d61724b8976ull, 0x37229077f810a6d6ull };
         int same = 0;
         for (size_t i = 0; i < 9; ++i) { const bool ok = fnv (renderScene (ks[i], 3.0)) == want[i]; same += ok; CHECK (ok, "scene %zu (%s) no longer renders as recorded", ks[i], presets()[ks[i]].name); if (! ok) std::printf ("   now 0x%llxull\n", (unsigned long long) fnv (renderScene (ks[i], 3.0))); }
         std::printf ("0. defaults: %d of 9 scenes are bit for bit what is recorded (Coupling 0, Tail Position 0, Routes 1)\n", same);

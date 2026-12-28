@@ -1463,8 +1463,13 @@ void AtlasMap::addRoom (int which)
         if ((which < 0 || which == r) && typed.getParam (pRoom (r, rfOn)) < 0.5f)
         {
             updateView();
-            typed.setParamFromUi (pRoom (r, rfX), (float) snap (cx - 0.5 * typed.info (pRoom (r, rfW)).def));
-            typed.setParamFromUi (pRoom (r, rfY), (float) snap (cy - 0.5 * typed.info (pRoom (r, rfD)).def));
+            // 1.29.0: not with a wall exactly on you or on a source (you would count as inside it)
+            const double w = typed.info (pRoom (r, rfW)).def, d = typed.info (pRoom (r, rfD)).def;
+            geo::V2 who[kSources + 1]; int n = 0;
+            who[n++] = { (double) typed.getParam (pLisX), (double) typed.getParam (pLisY) };
+            for (int s = 0; s < kSources; ++s) if (typed.getParam (pSource (s, sfOn)) > 0.5f) who[n++] = { (double) typed.getParam (pSource (s, sfX)), (double) typed.getParam (pSource (s, sfY)) };
+            const geo::V2 at = geo::clearSpot ({ snap (cx - 0.5 * w), snap (cy - 0.5 * d) }, w, d, who, n);
+            typed.setParamFromUi (pRoom (r, rfX), (float) at.x); typed.setParamFromUi (pRoom (r, rfY), (float) at.y);
             typed.setParamFromUi (pRoom (r, rfW), typed.info (pRoom (r, rfW)).def); typed.setParamFromUi (pRoom (r, rfD), typed.info (pRoom (r, rfD)).def);
             typed.setParamFromUi (pRoom (r, rfOn), 1.0f);
             select ({ kRoomBody, r });
@@ -1925,7 +1930,8 @@ void AtHeard::paint (juce::Graphics& g)
     else
     {
         const auto& q = v.src[s]; juce::String t;
-        if (AtlasMap::walled (q)) t = "through a wall";
+        if (q.round >= 0) t = "round Room " + juce::String (q.round + 1) + ", muffled";
+        else if (AtlasMap::walled (q)) t = "through a wall";
         else if (q.hops > 0) { t = q.hops == 1 ? "through door " : "through doors "; for (int k = 0; k < 3; ++k) if (q.via[k] >= 0) t << (k ? ", " : "") << (q.via[k] + 1); }
         else t = q.room < kRooms ? "straight, in Room " + juce::String (q.room + 1) : juce::String ("straight, outside");
         g.setColour (fab::text); fab::fitText (g, t, { x0, 0.0f, w - x0 - 100.0f, rh }, juce::Justification::centredLeft, 0.7f);

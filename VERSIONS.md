@@ -79,7 +79,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.10.3 |
 | | |  |  |
-| | | Atlas | 1.28.1 |
+| | | Atlas | 1.29.0 |
 | | | Cataclysm | 2.6.1 |
 | | | Orbit | 1.6.0 |
 | | | Biome | 1.5.0 |
@@ -143,6 +143,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Atlas 1.29.0 (2026-12-28): the forest no longer rings, and a room in the way is heard
+From your notes on Forest Clearing. Measured on synthetic signals; `tests/rooms_block_test.cpp`, `docs/ATLAS.md` "1.29.0".
+- **The metallic sound** was the Outdoor Air, not the trunks: it used Hollow's exterior tail, 8 short delay lines whose resonances stood up to 15 dB over what lay between them, and seven fixed slaps. Atlas has its own air now (`AtlasAir.h`: 16 longer lines, 64 scattered echoes a speaker) for all four types, at about the same loudness and decay. A change of type, level or Off fades. Hollow is unchanged (its Outside still has the old one).
+- **A room between you and a sound, both outdoors, did nothing** (the straight line was never tested against rooms). Now the sound goes round it on both sides and over the roof, quieter and duller: a 6 x 5 x 3 m wooden house takes 10 dB off a voice, 19 dB at 4 kHz. In by one open door and out by another is a way too. Rooms that touch are one building; walls of open air block nothing. The same inside a room, round a smaller room drawn wholly in it.
+- **What hid it:** the outdoor air, the far echoes and the echoes off objects now lose their share too, behind a room or a big object.
+- **Trunks and other small faces** echo by their size (a 0.8 m trunk about 9 dB less); it was as if they were endless walls.
+- + ROOM keeps its walls off you and the sources; HEARD NOW says "round Room 1, muffled"; the object help gave old figures (now stone 30 dB, wood 14).
+- **Old sessions** open with the new sound. Scenes: 41 of 58 bit for bit the same; the outdoor ones move under 1 dB on average (Low Cover +1.0; Street Corner 1.6 dB quieter in its first seconds). CPU: a scene like Forest Clearing as before; 8 sources outside among 4 rooms and 6 doors in 7.1, walking: 8 to 15 % at 48 kHz. Latency as before.
+
 ### Changeling retired (2026-12-28)
 Moved to `retired/Changeling`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-cantrips2.yml` and Build Set 1. Last version 1.17.1. Its licence product stays in `SkLicense.h` and `tools/keygen.py`.
 

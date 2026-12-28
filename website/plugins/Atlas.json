@@ -214,12 +214,12 @@
      [
       "Material",
       "Stone / Wood / Plaster / Tapestry / Glass / Flagstone / Vaulted stone / Open air / Carpet / Metal / Earth / Water",
-      "What it is made of: how much it stops (stone 45 dB, wood 22, tapestry 6, ...)."
+      "What it is made of: how much it stops (at 1.5 m thick: stone 30 dB, wood 14, tapestry 4, ...)."
      ],
      [
       "Density",
       "0.1–4 x",
-      "How dense this object is. 1 is what its material is (a stone block stops 45 dB, wood 22)."
+      "How dense this object is. 1 is what its material is (a stone block 1.5 m thick stops 30 dB in the mids, wood 14)."
      ],
      [
       "Width",
@@ -374,7 +374,7 @@
      [
       "Outdoor Air",
       "None / Courtyard / Canyon / Forest / Open air",
-      "The air outdoors: a faint tail for the open (a courtyard, a canyon, a forest, open air) when the sound and you are outside, also heard through doors from inside."
+      "The air outdoors: a faint tail for the open (a courtyard, a canyon, a forest, open air) when the sound and you are outside, also heard through doors from inside. A room or a big object between you and the sound dulls it too."
      ],
      [
       "Air Level",

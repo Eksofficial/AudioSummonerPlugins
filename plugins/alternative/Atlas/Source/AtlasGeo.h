@@ -34,17 +34,37 @@ namespace geo
         V2 e0, e1;                 // the two jambs
         bool warp = false;         // an impossible door: it joins the room it stands in (a) and a room it does not touch (b); the sound comes out at 'exit'
         V2 exitPt;                 // where it comes out, inside room b
+        double onWall = 0.0;       // where that wall is (y or x): the door may stand up to 40 cm off it
+        V2 atWall (V2 p) const { return horizontal ? V2 { p.x, onWall } : V2 { onWall, p.y }; }
         double area() const { return width * height; }
         V2 pointIn (int node) const { return warp && node == b ? exitPt : V2 { x, y }; }   // where the door is, as seen from a room
     };
     struct Obstacle { bool on = false; double h = 1.0e9; double x = 0, y = 0, w = 1, d = 1; int mat = 0; double density = 1.0;
                       double x1() const { return x + w; } double y1() const { return y + d; } };
 
+    // 1.29.0: what stands in the way in one node (outdoors: the rooms; in a room: the rooms drawn wholly inside it), and which of its corners see each other
+    struct Nav
+    {
+        struct Box { double x0, y0, x1, y1; };
+        int nb = 0, np = 0, rooms[kRooms] = {}, nr = 0;
+        Box box[kRooms + kRooms * (kRooms - 1) / 2];   // the rooms, then the seams between rooms that touch
+        V2 pt[4 * kRooms]; bool sees[4 * kRooms][4 * kRooms] = {};
+        bool hits (V2 a, V2 b) const;
+        bool inside (V2 p) const { for (int i = 0; i < nb; ++i) if (p.x > box[i].x0 && p.x < box[i].x1 && p.y > box[i].y0 && p.y < box[i].y1) return true; return false; }
+    };
+    // A way round (and over) the rooms between two points
+    struct Around { bool blocked = false; double gain = 1.0, ifc = 0.0, extra = 0.0; V2 from; int room = -1; unsigned met = 0; };   // met: every room the line meets, a bit each
+
     struct World
     {
         Room room[kRooms];
         Portal portal[kPortals];
         Obstacle obstacle[kObstacles];
+        Nav nav[kRooms + 1];
+        struct Memo { bool ok = false; int node = 0; double k[6] = {}; Around r; };
+        mutable Memo memo[256];  // the ways round worked out for these rooms: most legs do not move from one control step to the next (one thread uses a World)
+        double navKey[kRooms * 7] = {}; bool navOk = false;
+        void buildNav();
 
         void read (const float* v)
         {
@@ -93,7 +113,9 @@ namespace geo
                 const double hw = 0.5 * P.width;
                 P.e0 = P.horizontal ? V2 { P.x - hw, P.y } : V2 { P.x, P.y - hw };
                 P.e1 = P.horizontal ? V2 { P.x + hw, P.y } : V2 { P.x, P.y + hw };
+                P.onWall = P.horizontal ? (dN <= dS ? R.y : R.y1()) : (dW <= dE ? R.x : R.x1());
             }
+            buildNav();
         }
         // the room a point is in (kOutside when none; the first on room wins where boxes overlap)
         int roomAt (double px, double py) const { for (int r = 0; r < kRooms; ++r) if (room[r].contains (px, py)) return r; return kOutside; }
@@ -213,6 +235,173 @@ namespace geo
         return r;
     }
 
+    // ---- rooms in the way (1.29.0) ---------------------------------------------------------------------------------------
+    // A whole room between two points that are both outside it. Before, the line between them was never tested against rooms: outdoors, a house between you and
+    // a sound changed nothing. Now the sound goes round it on both sides (the shortest way past the corners of every room it meets) and over the roof. Each way
+    // loses what an edge takes (Maekawa) at 250 Hz and at 2 kHz, eased in over the first 12 cm of detour; the ways add as power, and the level and the low-pass
+    // are set to give both figures. What comes through the walls is the wall voice's business, as before. Rooms that touch (30 cm) are one building.
+    // Not in the way: a room with open-air walls, a room that overlaps the one the leg is in without lying wholly inside it, and any room that holds an end of the leg.
+    inline bool Nav::hits (V2 a, V2 b) const
+    {
+        const double L = dist (a, b); double t0, t1;
+        for (int i = 0; i < nb; ++i) if (clipBoxXY (box[i].x0, box[i].y0, box[i].x1, box[i].y1, a, b, t0, t1) && (t1 - t0) * L > 0.005) return true;
+        return false;
+    }
+    inline void World::buildNav()
+    {
+        double key[kRooms * 7];
+        for (int r = 0; r < kRooms; ++r) { const auto& R = room[r]; const double k[7] = { R.on ? 1.0 : 0.0, R.x, R.y, R.w, R.d, R.h, (double) R.wall }; std::copy (k, k + 7, key + 7 * r); }
+        if (navOk && std::equal (key, key + kRooms * 7, navKey)) return;   // (you, a source or a door moved: the rooms stand where they stood)
+        std::copy (key, key + kRooms * 7, navKey); navOk = true;
+        for (auto& m : memo) m.ok = false;
+        for (int node = 0; node <= kRooms; ++node)
+        {
+            Nav& N = nav[node]; N.nb = N.np = N.nr = 0;
+            if (node < kRooms && ! room[node].on) continue;
+            for (int r = 0; r < kRooms; ++r)
+            {
+                const auto& R = room[r];
+                if (r == node || ! R.on || kTransmissionLossDb[std::clamp (R.wall, 0, sk::room::kNumMaterials - 1)] <= 0.0f) continue;
+                if (node < kRooms) { const auto& H = room[node]; if (R.x < H.x - 1.0e-6 || R.y < H.y - 1.0e-6 || R.x1() > H.x1() + 1.0e-6 || R.y1() > H.y1() + 1.0e-6 || R.w * R.d >= H.w * H.d) continue; }
+                const double e = 0.01;
+                N.rooms[N.nr++] = r; N.box[N.nb++] = { R.x + e, R.y + e, R.x1() - e, R.y1() - e };
+            }
+            for (int i = 0; i < N.nr; ++i) for (int k = i + 1; k < N.nr; ++k)
+            {
+                const auto& A = room[N.rooms[i]]; const auto& B = room[N.rooms[k]];
+                const double x0 = std::max (A.x, B.x), x1 = std::min (A.x1(), B.x1()), y0 = std::max (A.y, B.y), y1 = std::min (A.y1(), B.y1());   // (x0 > x1: the gap between them)
+                if (x0 - x1 > 0.3 || y0 - y1 > 0.3) continue;
+                if (x1 - x0 < 0.1 && y1 - y0 < 0.1) continue;   // corner to corner: no wall is shared
+                const double p = 0.04; Nav::Box b { std::min (x0, x1), std::min (y0, y1), std::max (x0, x1), std::max (y0, y1) };
+                if (x1 - x0 < 0.1) { b.x0 -= p; b.x1 += p; b.y0 += 0.01; b.y1 -= 0.01; } else if (y1 - y0 < 0.1) { b.y0 -= p; b.y1 += p; b.x0 += 0.01; b.x1 -= 0.01; } else continue;   // (they overlap: the two boxes meet already)
+                N.box[N.nb++] = b;
+            }
+            for (int i = 0; i < N.nr; ++i)
+            {
+                const auto& R = room[N.rooms[i]]; const double c = 0.3;   // (the corners themselves; in a room, only where 30 cm are left to pass)
+                const V2 corner[4] = { { R.x, R.y }, { R.x1(), R.y }, { R.x1(), R.y1() }, { R.x, R.y1() } }, probe[4] = { { R.x - c, R.y - c }, { R.x1() + c, R.y - c }, { R.x1() + c, R.y1() + c }, { R.x - c, R.y1() + c } };
+                for (int k = 0; k < 4; ++k) if (! N.inside (corner[k]) && (node == kRooms || room[node].contains (probe[k].x, probe[k].y))) N.pt[N.np++] = corner[k];
+            }
+            for (int i = 0; i < N.np; ++i) for (int k = i; k < N.np; ++k) N.sees[i][k] = N.sees[k][i] = i != k && ! N.hits (N.pt[i], N.pt[k]);
+        }
+    }
+
+    inline double edgeLossDb (double delta, double hz)
+    { return std::min (hz < 500.0 ? 20.0 : 25.0, 10.0 * std::log10 (3.0 + 40.0 * std::max (delta, 0.0) * hz / kSound)) * std::clamp (delta / 0.12, 0.0, 1.0); }
+
+    inline Around findAround (const World& w, int node, V2 a, V2 b, double za, double zb)
+    {
+        Around r; r.from = a;
+        const Nav& N = w.nav[node];
+        const double L = dist (a, b);
+        if (N.nb == 0 || L < 1.0e-6 || N.inside (a) || N.inside (b)) return r;
+        // the rooms the line meets, by the height it has there; and the way over their roofs (the taut string in the upright plane through both points)
+        struct U { double s, z; }; constexpr int kUp = 2 * (int) (sizeof (N.box) / sizeof (N.box[0])) + 2; U up[kUp]; int nu = 0; up[nu++] = { 0.0, za };
+        double uc = 0.0, chord = 0.0, roofTop = 0.0;
+        for (int i = 0; i < N.nb; ++i)
+        {
+            double t0, t1; const auto& B = N.box[i];
+            if (! clipBoxXY (B.x0, B.y0, B.x1, B.y1, a, b, t0, t1) || (t1 - t0) * L <= 0.005) continue;
+            double h = 1.0e9; int rm = -1;
+            if (i < N.nr) { rm = N.rooms[i]; h = w.room[rm].h; }
+            else for (int k = 0; k < N.nr; ++k) { const auto& R = w.room[N.rooms[k]]; if (R.x < B.x1 && R.x1() > B.x0 && R.y < B.y1 && R.y1() > B.y0) { h = std::min (h, R.h); rm = N.rooms[k]; } }   // a seam is as low as the lower of its rooms
+            if (std::min (za + (zb - za) * t0, za + (zb - za) * t1) >= h) continue;
+            if (rm >= 0) r.met |= 1u << rm;
+            r.blocked = true; roofTop = std::max (roofTop, h);
+            if (t1 - t0 > chord) { chord = t1 - t0; uc = 0.5 * (t0 + t1) * L; r.room = rm; }
+            up[nu++] = { t0 * L, h }; up[nu++] = { t1 * L, h };
+        }
+        if (! r.blocked) return r;
+        // round it: the shortest way that passes the thickest room on the one side, and on the other
+        constexpr int kMax = 4 * kRooms + 2;
+        const int A = N.np, Bn = N.np + 1, n = N.np + 2;
+        double u[kMax], v[kMax]; bool sa[kMax] = {}, sb[kMax] = {};
+        const double ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+        auto at = [&] (int i) { return i == A ? a : i == Bn ? b : N.pt[i]; };
+        for (int i = 0; i < n; ++i) { const V2 p = at (i); u[i] = (p.x - a.x) * ux + (p.y - a.y) * uy; v[i] = (p.y - a.y) * ux - (p.x - a.x) * uy; }
+        for (int i = 0; i < N.np; ++i) { sa[i] = ! N.hits (a, N.pt[i]); sb[i] = ! N.hits (N.pt[i], b); }
+        double p250 = 0.0, p2k = 0.0, best = 1.0e18, vx = 0.0, vy = 0.0;
+        auto add = [&] (double delta, V2 last)
+        {
+            const double g1 = std::pow (10.0, -edgeLossDb (delta, 250.0) / 10.0), g2 = std::pow (10.0, -edgeLossDb (delta, 2000.0) / 10.0), dl = std::max (dist (last, b), 1.0e-6);
+            p250 += g1; p2k += g2; vx += g1 * g1 * (last.x - b.x) / dl; vy += g1 * g1 * (last.y - b.y) / dl; best = std::min (best, delta);   // it comes from where most of it comes from
+        };
+        for (int side = 0; side < 2; ++side)
+        {
+            auto open = [&] (int i, int k)   // a step may not pass the room on the other side
+            {
+                if ((u[i] < uc) == (u[k] < uc)) return true;
+                const double cross = v[i] + (v[k] - v[i]) * (uc - u[i]) / (u[k] - u[i]);
+                return side == 0 ? cross > 0.0 : cross < 0.0;
+            };
+            double d[kMax]; int from[kMax]; bool done[kMax] = {};
+            for (int i = 0; i < n; ++i) { d[i] = 1.0e18; from[i] = -1; }
+            d[A] = 0.0;
+            for (;;)
+            {
+                int c = -1; for (int i = 0; i < n; ++i) if (! done[i] && d[i] < 1.0e17 && (c < 0 || d[i] < d[c])) c = i;
+                if (c < 0 || c == Bn) break;
+                done[c] = true;
+                for (int k = 0; k < n; ++k)
+                {
+                    if (done[k] || k == A || (c == A && k == Bn)) continue;
+                    if (! (c == A ? sa[k] : k == Bn ? sb[c] : N.sees[c][k]) || ! open (c, k)) continue;
+                    const double nd = d[c] + dist (at (c), at (k)); if (nd < d[k]) { d[k] = nd; from[k] = c; }
+                }
+            }
+            if (d[Bn] < 1.0e17) add (std::max (0.0, d[Bn] - L), at (from[Bn]));
+        }
+        const double ceiling = node < kRooms ? w.room[node].h : 1.0e9;
+        if (roofTop < ceiling - 0.05)
+        {
+            up[nu++] = { L, zb };
+            std::sort (up + 1, up + nu - 1, [] (const U& p, const U& q) { return p.s < q.s; });
+            U hull[kUp]; int nh = 0;
+            for (int i = 0; i < nu; ++i)
+            {
+                while (nh >= 2 && (hull[nh - 1].z - hull[nh - 2].z) * (up[i].s - hull[nh - 2].s) <= (up[i].z - hull[nh - 2].z) * (hull[nh - 1].s - hull[nh - 2].s)) --nh;
+                hull[nh++] = up[i];
+            }
+            double len = 0.0; for (int i = 1; i < nh; ++i) len += std::hypot (hull[i].s - hull[i - 1].s, hull[i].z - hull[i - 1].z);
+            add (std::max (0.0, len - std::hypot (L, zb - za)), a);
+        }
+        if (best > 1.0e17) { r.gain = 0.0; return r; }   // from wall to wall and up to the ceiling: only what comes through it
+        const double g250 = std::min (1.0, std::sqrt (p250)), g2k = std::min (g250, std::sqrt (p2k)), q = std::max (g2k / g250, 0.05);
+        const double k = (1.0 - q) / std::max (4.0 * q - 0.0625, 0.01);   // 1 / fc^2 (kHz) of the two one-poles that give q between 250 Hz and 2 kHz
+        r.gain = std::min (1.0, g250 * (1.0 + 0.0625 * k)); r.ifc = k * 1.0e-6; r.extra = best;
+        const double vl = std::hypot (vx, vy);
+        if (vl > 1.0e-9) r.from = { b.x + vx / vl * std::max (1.0, L), b.y + vy / vl * std::max (1.0, L) };
+        return r;
+    }
+    inline Around aroundRooms (const World& w, int node, V2 a, V2 b, double za, double zb)
+    {
+        if (node < 0 || node > kRooms || w.nav[node].nb == 0) { Around r; r.from = a; return r; }
+        const double k[6] = { a.x, a.y, b.x, b.y, za, zb };
+        double h = (double) node; for (double x : k) h = h * 1.37 + x * 7.13;
+        auto& m = w.memo[(size_t) ((long long) std::floor (std::abs (std::isfinite (h) ? std::min (std::abs (h), 1.0e12) : 0.0) * 16.0) & 255)];
+        if (m.ok && m.node == node && std::equal (k, k + 6, m.k)) return m.r;
+        m.ok = true; m.node = node; std::copy (k, k + 6, m.k);
+        return m.r = findAround (w, node, a, b, za, zb);
+    }
+
+    // Where + ROOM puts a room of w x d metres near (x, y): the nearest place (half metres) with nobody within 40 cm of a wall line. A wall exactly on you counts as inside.
+    inline V2 clearSpot (V2 at, double w, double d, const V2* who, int n)
+    {
+        V2 best = at; double bd = 1.0e18;
+        for (int i = -6; i <= 6; ++i) for (int k = -6; k <= 6; ++k)
+        {
+            const V2 p { at.x + 0.5 * i, at.y + 0.5 * k }; const double away = std::hypot (0.5 * i, 0.5 * k); if (away >= bd - 1.0e-9) continue;
+            bool ok = true;
+            for (int j = 0; j < n && ok; ++j)
+            {
+                const double in = std::min (std::min (who[j].x - p.x, p.x + w - who[j].x), std::min (who[j].y - p.y, p.y + d - who[j].y));   // how far inside (under 0: outside)
+                ok = std::abs (in) >= 0.4;
+            }
+            if (ok) { best = p; bd = away; }
+        }
+        return best;
+    }
+
     // ---- routes ----------------------------------------------------------------------------------------------------
     struct Route
     {
@@ -227,6 +416,8 @@ namespace geo
         double score = 0.0;        // gain / length: which route is the louder
         V2 firstFromEnd;           // the point the end sees the sound arrive from (the last opening; the start itself when n = 0)
         double bendAtEnd = 0.0;
+        int round = -1;            // the room it goes round on its last leg (-1: none)
+        unsigned met = 0;          // every room in the way on that leg
     };
 
     // where the leg prev -> next goes through the opening of portal P: the crossing of the line where it falls inside the jambs, else the nearer jamb
@@ -254,8 +445,8 @@ namespace geo
             if (nc >= 24) return;
             Route r; r.n = n; r.ok = true;
             // which way each opening is taken: an impossible door is entered at its door and left at its exit, or the other way round
-            bool wp[3] = { false, false, false };
-            { int node = nodeA; for (int k = 0; k < n; ++k) { const Portal& P = w.portal[idx[k]]; wp[k] = P.warp; r.portalIdx[k] = idx[k];
+            bool wp[3] = { false, false, false }; int legNode[3] = { nodeA, nodeA, nodeA };
+            { int node = nodeA; for (int k = 0; k < n; ++k) { legNode[k] = node; const Portal& P = w.portal[idx[k]]; wp[k] = P.warp; r.portalIdx[k] = idx[k];
                                  r.pt[k] = P.warp && node == P.b ? P.exitPt : V2 { P.x, P.y }; r.out[k] = P.warp ? (node == P.b ? V2 { P.x, P.y } : P.exitPt) : r.pt[k]; node = w.portalOtherSide (P, node); } }
             for (int it = 0; it < 3; ++it)   // where the sound goes through each opening depends on its neighbours: settle it
                 for (int k = 0; k < n; ++k)
@@ -264,7 +455,8 @@ namespace geo
                     const V2 prev = k == 0 ? from : r.out[k - 1], next = k == n - 1 ? to : r.pt[k + 1];
                     r.pt[k] = passPoint (w.portal[idx[k]], prev, next); r.out[k] = r.pt[k];
                 }
-            V2 prev = from; r.len = 0.0; r.gain = 1.0; r.ifc = 0.0;
+            V2 prev = from, prevW = from; r.len = 0.0; r.gain = 1.0; r.ifc = 0.0;   // (prevW: the same place on the wall itself, for the rooms in the way)
+            auto rooms = [&] (int node, V2 a, V2 b, double z0, double z1) { const auto rb = aroundRooms (w, node, a, b, z0, z1); if (rb.blocked) { r.len += rb.extra; r.gain *= rb.gain; r.ifc += rb.ifc; } return rb; };
             for (int k = 0; k < n; ++k)
             {
                 const Portal& P = w.portal[idx[k]];
@@ -272,16 +464,30 @@ namespace geo
                 const double delta = wp[k] ? 0.0 : dist (prev, r.pt[k]) + dist (r.pt[k], next) - dist (prev, next);   // 0 where the line goes through the opening
                 const auto ob = obstruct (w, prev, r.pt[k], lossScale, k == 0 ? za : 0.5 * (za + zb), 0.5 * (za + zb));
                 r.len += dist (prev, r.pt[k]) + ob.extra; r.gain *= apertureGain (P.open, doorLeak (P)) * edgeGain (delta) * ob.gain; r.ifc += edgeIfc (delta, P.open, doorCut (P)) + ob.ifc;
+                rooms (legNode[k], prevW, wp[k] && legNode[k] == P.b ? r.pt[k] : P.atWall (r.pt[k]), k == 0 ? za : 0.5 * (za + zb), 0.5 * (za + zb));
+                prevW = wp[k] && legNode[k] != P.b ? r.out[k] : P.atWall (r.out[k]);
                 prev = r.out[k];   // through an impossible door the way goes on from its exit: nothing is counted between the two
             }
             const auto ob = obstruct (w, prev, to, lossScale, n == 0 ? za : 0.5 * (za + zb), zb);
             r.len += dist (prev, to) + ob.extra; r.gain *= ob.gain; r.ifc += ob.ifc;
             r.firstFromEnd = n > 0 ? r.out[n - 1] : from;
+            { const auto rb = rooms (nodeB, prevW, to, n == 0 ? za : 0.5 * (za + zb), zb); if (rb.blocked) { r.round = rb.room; r.met = rb.met; if (rb.gain > 0.0) r.firstFromEnd = rb.from; } }
             r.bendAtEnd = n > 0 ? angleAt (n > 1 ? r.out[n - 2] : from, r.out[n - 1], to) : 0.0;
             r.score = r.gain / std::max (1.0, r.len);
             cand[nc++] = r;
         };
-        if (nodeA == nodeB) { consider (0, nullptr); }
+        if (nodeA == nodeB)
+        {
+            consider (0, nullptr);
+            if (cand[0].round >= 0)   // a room is in the way: in by one of its doors and out by another is a way too
+                for (int i = 0; i < kPortals; ++i) for (int j = 0; j < kPortals; ++j)
+                {
+                    if (i == j || ! w.portal[i].on || ! w.portal[j].on) continue;
+                    const int mid = w.portalOtherSide (w.portal[i], nodeA);
+                    if (mid < 0 || mid >= kRooms || mid == nodeA || (cand[0].met >> mid & 1u) == 0 || w.portalOtherSide (w.portal[j], mid) != nodeB) continue;
+                    const int idx[2] = { i, j }; consider (2, idx);
+                }
+        }
         else
             for (int i = 0; i < kPortals; ++i)
             {
