@@ -1,11 +1,17 @@
-# Reaver: your own sound thrown past you, a melee swing designer that is an effect only (Rite, VST3)
+# Reaver: your own sound swung past you (Swing), or cast as a spell (Spell, Castbound until 2.5.0) (VST3)
 
-summoner_add_plugin(Reaver Reav "Spatial|Modulation"
+summoner_add_plugin(Reaver Reav "Spatial|Generator"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ReaverProcessor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ReaverProcessor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ReaverEditor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ReaverEditor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/SpellEditor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/SpellEditor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ReaverLook.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ReaverModes.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ReaverDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/SpellDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/SpellParams.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ReaverParams.h
 )
 

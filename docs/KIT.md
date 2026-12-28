@@ -62,6 +62,8 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 alone, -1 none), optional `kKeepFirst` / `kKeepLast` (a run of parameters presets leave alone: Harbinger's Mute / Solo), optional `factoryKeeps (preset, i)` (factory presets only: Trim), `params()`, `presets()`, `name()`, `tailSeconds()`,
 `createEditor()`, optional `help(i)`, optional `product` (licensed; omit = free), optional `kLink` (Summoner Link: Puppeteer can modulate it). Optional `kSnapToggles` (toggles, Bypass, Headphones and Lock are `SnapBool`, always 0 or 1: a host writing 0.26 no longer breaks a state restore; Vessel). Optional `kSanitizeInput` (a NaN or infinite input sample counts as silence, and an engine whose output turns non-finite is restarted from its clean copy: one bad sample from a failing plugin upstream no longer stays in the engine's filters for good; all opt-in, off by default). Optional `EditorSpec::minScale` (the smallest window of a Hand frame as a share of its design size; default 0.7, the old limit; 0.85 keeps the smallest text at 11 px).
 
+Two modes in one plugin (opt-in; Reaver): `kSideParam` (a two-way choice), `paramSide (i)` (0, 1, or -1 for shared) and `presetSide (i)`. A preset turns its side on and leaves the other's parameters alone, each side remembers its preset, the preset menu and arrows stay on the side that is on, undo starts afresh, and the Summoner Link cannot move the switch. `importsFrom()` with `importId (id)` offers another plugin's user presets in the menu. `kClearMemory`: a session saved without a sound clears the one that is loaded.
+
 ## Dsp contract (plain C++, no JUCE)
 `prepare(sr)`, `reset()`, `regenerate(seed)`, `setParams(const float*)`
 (called every block: cache and skip if unchanged), `setOutput(OutMode, lfe)`,
@@ -92,6 +94,9 @@ Engines without both functions compile exactly as before. Gauntlet (takes,
 best scores).
 
 Cantrips and rites no longer show Headphones or LFE send in the drawer (the parameters remain). Traits may set an optional `kKeepParam`, a second parameter presets leave alone (ONO: Source).
+
+`Capture::setScratch (true)` records into a buffer of its own and keeps the old sound until the take is done; `sk::render::OneShot::saveSound()` saves the sound as a WAV (Castbound, Reaver).
+Open a gear pop-up through a `sk::ui::GearPopup` member, not `CallOutBox::launchAsynchronously`: with the bare box, a host that removes the plugin while it is open can crash or hang.
 
 The processor also adds `bypass`, `headphones`, `lfe`, `lock` after the
 plugin's own parameters (`headphonesParam()`, `lfeParam()`, `lockParam()`).

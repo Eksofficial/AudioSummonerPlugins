@@ -64,6 +64,8 @@ render refreshes by itself a moment after you change anything.
 - Your sound is saved with the session. With none loaded a built-in spark is used.
 - ARM INPUT records from the first sound after you arm it until you go quiet
   (up to 6 s). With Lock Randomness on, nothing is recorded.
+- **SAVE SOUND...** in the gear saves your sound as a WAV (1.22.0).
+- Since Reaver 2.5.0 all of this is also Reaver's Spell mode (`docs/REAVER.md`); Castbound stays until it is retired.
 
 ## Leviathan - one sound below the surface
 The input under water (depth darkens and muffles it, a pressure pump squeezes,

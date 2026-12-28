@@ -282,6 +282,7 @@ namespace sk::lic
         if (keyProd == everything || keyProd == (int) mine) return true;
         switch (keyProd)
         {
+            case castbound:       return mine == reaver;   // Castbound went into Reaver 2.5.0 (its Spell mode)
             case bundleConsole:   return mine == prism || mine == vane || mine == chantry || mine == chisel || mine == nimbus || mine == anvil;
             case bundleConsole2:  return mine == temper || mine == warden || mine == vault || mine == fray || mine == thud;
             default:              return false;

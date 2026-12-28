@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.8.0 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.9.0 | Castbound | 1.21.1 |
+| Upmix71 | 2.9.0 | Castbound | 1.22.0 |
 | Matterize | 1.15.0 | Leviathan | 1.14.0 |
 | Warband | 2.5.0 | Loot | 3.1.0 |
 | Beastiary | 1.37.0 | Lich | 3.10.0 |
@@ -61,7 +61,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Coven | 1.10.1 |
 | | | Masquerade | 2.5.1 |
 | | | Aether | 1.23.0 |
-| | | Reaver | 2.4.3 |
+| | | Reaver | 2.5.0 |
 | | | Revenant | 2.7.1 |
 | | | Slumber | 0.19.1 |
 | | | Canopy | 1.13.1 |
@@ -162,6 +162,23 @@ From listening notes: sounds started and stopped abruptly, repeated and felt out
 - Old sessions open and sound different (levels, times, cuts). Their beds keep their 8 s loop until the file is loaded again. A project with every tile full is up to about 49 MB at 48 kHz (29 before). Presets are as loud as before on average; one of them on one set of sounds may be up to 4 dB away, because loudness is now matched sound by sound (Jungle Dawn's Level is 2 dB up and Ruined Temple's 2.5 dB down to stay near).
 - **Kit, opt-in** (no other plugin changes): `MemPrep` and `readyForSwap()` (`SkProcessor.h`), `TileLoader` and a slot's flag (`SkRender.h`), `loadFn` and `partsFn` (`SkBank.h`, `SkFolderUI.h`).
 - Tests: `tests/t_biome.cpp`, `tests/t_biome_cuts.cpp` (made-up sounds). Not built as a VST3.
+
+### Reaver 2.5.0 (2026-12-28): Castbound is its second mode
+A **Swing | Spell** switch under the name. Swing is Reaver 2.4.3 and Spell is Castbound 1.22.0, both sample for sample (560 renders: every preset, stereo to 7.1, 44.1 to 96 kHz, with a sound of your own, tempo sync). Details in `docs/REAVER.md`.
+- 70 presets (Swing's 42, then Spell's 28; Castbound's Init is **Init Spell**). A preset turns its mode on and leaves the other mode's controls alone; each mode remembers its preset. Castbound's user presets can be brought in from the preset menu.
+- The 34 old parameters keep their ids and order; Mode (not automatable) and Spell's 20 (`sp...`) follow. Older sessions open in Swing with every value as it was.
+- A switch fades over 20 ms. Your sound stays with the plugin while Swing is on; undo starts afresh.
+- A line on each field says how the mode works and what the track does. The weapon list is headed WEAPON (was SWING), and headphones, LFE and Lock Randomness are in Swing's gear.
+- Fixed: Swing's Note Length caption lined up with its list, and the light key sat 62 px too low on the plate.
+- A Castbound licence key opens Reaver. The tail hosts are told is 20 s in both modes.
+- Kit, all opt-in, no other plugin changes: `TwoSides`, `Imports`, `ClearsMemory` (`SkProcessor.h`), sides in the preset menu, `GearPopup` (`SkUI.h`).
+
+### Castbound 1.22.0 (2026-12-28): safe recording and SAVE SOUND
+- ARM INPUT keeps your sound until the new take is finished: a take that is cut short (stop, a session load, Lock Randomness) no longer leaves half a recording in its place (`Capture::setScratch`, opt-in).
+- **SAVE SOUND...** in the gear saves the sound you loaded or recorded as a WAV (`OneShot::saveSound`).
+- A stopped spell leaves nothing behind for the next one (grains, filters and levels start fresh). Every preset sounds as it did.
+- Fixed: removing the plugin with the gear's pop-up open could crash or hang the host (`sk::ui::GearPopup`).
+- The Impact card says what it does: your sound, slowed down and driven hard.
 
 ### Changeling retired (2026-12-28)
 Moved to `retired/Changeling`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-cantrips2.yml` and Build Set 1. Last version 1.17.1. Its licence product stays in `SkLicense.h` and `tools/keygen.py`.

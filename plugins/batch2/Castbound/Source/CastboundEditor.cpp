@@ -245,15 +245,19 @@ namespace
     class ExtrasPanel : public juce::Component, private juce::Timer
     {
     public:
-        explicit ExtrasPanel (CastboundProcessor& p)
+        ExtrasPanel (CastboundProcessor& p, std::function<void()> saveSound, bool hasSound)
             : proc (p), distance (p, pDistance, "Distance"), angle (p, pAngle, "Angle"),
               phones (p, p.headphonesParam(), "Headphones (Binaural)"), lfe (p, p.lfeParam(), "LFE Send"),
               lock (p, p.lockParam(), "Lock Randomness (repeatable)"), reseed ("RESEED")
         {
             reseed.onClick = [&p] { p.reroll(); };
             reseed.setTooltip ("Roll new random grains and flutter for the spell.");
+            save.onClick = std::move (saveSound);
+            save.setEnabled (hasSound);
+            save.setAlpha (hasSound ? 1.0f : 0.45f);
+            save.setTooltip (hasSound ? "Saves the sound you loaded or recorded as a WAV file, to use anywhere." : "Load or record a sound first.");
             for (juce::Component* c : { (juce::Component*) &distance, (juce::Component*) &angle, (juce::Component*) &phones,
-                                        (juce::Component*) &lfe, (juce::Component*) &lock, (juce::Component*) &reseed })
+                                        (juce::Component*) &lfe, (juce::Component*) &lock, (juce::Component*) &reseed, (juce::Component*) &save })
                 addAndMakeVisible (c);
             setSize (320, 10 + 26 * 5 + 28 + 10);
             timerCallback();
@@ -268,7 +272,8 @@ namespace
                 c->setBounds (10, y, getWidth() - 20, 22);
                 y += 26;
             }
-            reseed.setBounds (10, y, getWidth() - 20, 28);
+            reseed.setBounds (10, y, 146, 28);
+            save.setBounds (164, y, getWidth() - 174, 28);
         }
         void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
 
@@ -286,7 +291,7 @@ namespace
         sk::ui::ToggleRow phones;
         sk::ui::Row lfe;
         sk::ui::ToggleRow lock;
-        sk::ui::TextButton reseed;
+        sk::ui::TextButton reseed, save { "SAVE SOUND..." };
     };
 }
 
@@ -637,6 +642,14 @@ void CastMap::browse()
     });
 }
 
+void CastMap::saveSound()
+{
+    shot.saveSound ([safe = juce::Component::SafePointer<CastMap> (this)] (const juce::String& err)
+    {
+        if (safe != nullptr && err.isNotEmpty()) safe->showError (err);
+    });
+}
+
 void CastMap::forget() { shot.forget(); repaint(); }
 
 bool CastMap::isInterestedInFileDrag (const juce::StringArray& files)
@@ -726,7 +739,7 @@ CastboundEditor::CastboundEditor (CastboundProcessor& p)
     list (pTrigger, 1, { 686, 94, 164, 48 });
     {
         auto gear = std::make_unique<GearButton>();
-        gear->setTooltip ("More: the target's exact distance and angle, headphones (binaural), LFE send, lock randomness and RESEED.");
+        gear->setTooltip ("More: the target's exact distance and angle, headphones (binaural), LFE send, lock randomness, RESEED and SAVE SOUND.");
         gear->onClick = [this] { openExtras(); };
         gearButton = plate (std::move (gear), { 830, 5, 22, 22 });
     }
@@ -756,7 +769,7 @@ CastboundEditor::CastboundEditor (CastboundProcessor& p)
     wideCard (0, "THE IMPACT", "it lands", [el, pv] (juce::Graphics& g, juce::Rectangle<float> r) { artImpact (g, r, el(), pv); });
     dial (0, pImpact, "Impact", d);
     row (0, pImpactSize, "Size");
-    limited (note (0, "Slowed and driven, with a body thump and a crack.", 3));
+    limited (note (0, "Your sound, slowed down and driven hard.", 3));
 
     wideCard (0, "THE AURA", "what lingers", [el, pv] (juce::Graphics& g, juce::Rectangle<float> r) { artAura (g, r, el(), pv); });
     dial (0, pAura, "Aura", d);
@@ -778,7 +791,8 @@ CastboundEditor::CastboundEditor (CastboundProcessor& p)
 void CastboundEditor::openExtras()
 {
     if (gearButton == nullptr) return;
-    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), getLocalArea (gearButton, gearButton->getLocalBounds()), this);
+    popup.open (std::make_unique<ExtrasPanel> (typed, [safe = juce::Component::SafePointer<CastMap> (&map)] { if (safe != nullptr) safe->saveSound(); }, map.hasSound()),
+                                            getLocalArea (gearButton, gearButton->getLocalBounds()), this);
 }
 
 void CastboundEditor::tick()

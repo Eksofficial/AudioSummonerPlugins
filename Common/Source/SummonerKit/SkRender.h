@@ -119,6 +119,19 @@ namespace sk::render
         return w->writeFromFloatArrays (chans, 2, (int) L.size());
     }
 
+    inline bool writeMono (const juce::File& f, const std::vector<float>& x, double sr)
+    {
+        f.deleteFile();
+        std::unique_ptr<juce::OutputStream> os (f.createOutputStream().release());
+        if (os == nullptr) return false;
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), sr, 1, 24, {}, 0));
+        if (w == nullptr) return false;
+        os.release();   // the writer owns the stream now
+        const float* chans[1] = { x.data() };
+        return w->writeFromFloatArrays (chans, 1, (int) x.size());
+    }
+
     //==========================================================================
     // Runs a private copy of an engine offline and collects one whole shot.
     // 'memAudio' / 'memMeta' are the packed memory (as readMemory gives it).
@@ -568,6 +581,25 @@ namespace sk::render
                     juce::String err;
                     load (f, err);
                     if (done) done (err);
+                });
+        }
+
+        // Your sound (slot 0) as a mono WAV, where the person says: a recorded one lives only in the session otherwise.
+        void saveSound (std::function<void (const juce::String& error)> done)
+        {
+            std::vector<float> a, m;
+            detail::readLatest (proc, a, m, 0);
+            if (m.size() < 5 || m[2] < 1.0f || (size_t) m[2] > a.size()) { if (done) done ("There is no sound to save yet."); return; }
+            a.resize ((size_t) m[2]);
+            const auto name = juce::File::createLegalFileName (soundName().isNotEmpty() ? soundName() : juce::String ("Your sound")) + ".wav";
+            chooser = std::make_unique<juce::FileChooser> ("Save your sound", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (name), "*.wav");
+            chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                [a = std::move (a), rate = (double) m[0], done] (const juce::FileChooser& fc)
+                {
+                    const auto f = fc.getResult();
+                    if (f == juce::File()) return;
+                    const bool ok = writeMono (f.withFileExtension ("wav"), a, rate);
+                    if (done) done (ok ? juce::String() : juce::String ("That file could not be written."));
                 });
         }
 

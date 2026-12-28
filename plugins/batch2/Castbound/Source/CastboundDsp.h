@@ -76,7 +76,7 @@ namespace cbd
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             makeStarter();
-            capture.prepare (sr, 6.0); capture.setTidy (true);
+            capture.prepare (sr, 6.0); capture.setTidy (true); capture.setScratch (true);   // (a take that is cut short leaves your sound as it was)
             moverRing.init ((int) (0.4 * sr) + 64);
             shimRing.init ((int) (0.25 * sr));
             reverb.prepare (sr, 2.2, 31337u);
@@ -97,12 +97,23 @@ namespace cbd
 
         void reset()
         {
-            moverRing.clear(); shimRing.clear(); reverb.reset(); limiter.reset(); objMover.reset();
+            // back to the state after prepare(): nothing of an earlier cast is left (a grain, a filter, a level)
+            moverRing.clear(); shimRing.clear(); reverb.restart(); limiter.reset(); objMover.reset();
             for (auto& g : cloud) g.on = false;
             for (auto& g : trail) g.on = false;
-            castT = -1; holdoff = 0; ctl = 0; delayNow = 0.0;
-            capture.reset();
+            for (auto& g : tex) g.on = false;
+            castT = -1; holdoff = 0; ctl = 0; delayNow = delayTgt = 0.0;
+            capture.reset(); spatial.reset();
             for (auto& r : tinkle) r.reset();
+            for (auto* b : { &riserBp, &whooshBp, &trailBp, &crackHp, &tilt, &crackBp }) b->reset();
+            for (auto* l : { &airL, &zapHp, &choirLp, &rumbleLp, &shimHp }) l->s = 0.0;
+            fastEnv.v = slowEnv.v = 0.0;
+            shimSh.phi = 0.0;
+            cloudAcc = trailAcc = bodyPh = riserLevel = toneS = texMover = texSend = lastTex = riserPos = speedNow = tailLevel = outLevel = 0.0;
+            riserJump = 0; texBurst = false; fadeGain = 1.0; srcX = 0.0; srcY = 0.8; distGain = 1.0; airC = 0.1;
+            panNow = panTgt = sk::Pan();
+            for (auto& l : stageLvl) l = 0.0f;
+            glPrimed = false;
             dirty = true;
         }
 

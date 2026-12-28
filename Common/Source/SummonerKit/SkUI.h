@@ -1414,6 +1414,35 @@ namespace sk::ui
         sk::anim::ValueTick vtick { *this };
     };
 
+    // A gear pop-up that lets go in time (opt-in): keep one as a member of the editor and open() its panel. JUCE deletes a CallOutBox a moment
+    // after its window: with the pop-up open while the host removes the plugin, the rows in it would let go of parameters that are gone (a crash
+    // or a hang). Here the panel itself goes with the editor, and only an empty box is left for JUCE to delete.
+    class GearPopup
+    {
+    public:
+        ~GearPopup() { close(); }
+        void open (std::unique_ptr<juce::Component> panel, juce::Rectangle<int> area, juce::Component* parent)
+        {
+            auto h = std::make_unique<Holder>();
+            h->setSize (panel->getWidth(), panel->getHeight());
+            h->addAndMakeVisible (*panel);
+            h->panel = std::move (panel);
+            close();
+            holder = h.get();
+            juce::CallOutBox::launchAsynchronously (std::move (h), area, parent);
+        }
+        void close()
+        {
+            if (holder == nullptr) return;
+            holder->panel.reset();
+            if (auto* box = holder->findParentComponentOfClass<juce::CallOutBox>()) box->dismiss();
+        }
+
+    private:
+        struct Holder : public juce::Component { std::unique_ptr<juce::Component> panel; };
+        juce::Component::SafePointer<Holder> holder;
+    };
+
     //==========================================================================
     class ToggleRow : public juce::Component, public juce::SettableTooltipClient
     {
@@ -1693,7 +1722,10 @@ namespace sk::ui
             {
                 const int step = e.x < 34 ? -1 : 1;
                 const int from = juce::isPositiveAndBelow (index, n) ? index : (step > 0 ? -1 : 0);
-                if (onSelect && n > 0) onSelect ((from + step + n) % n);
+                int to = n > 0 ? (from + step + n) % n : 0;
+                if (const int side = proc.side(); side >= 0)   // a plugin with two sides: the arrows stay on the one that is on
+                    for (int k = 0; k < n && proc.presetSideOf (to) != side; ++k) to = (to + step + n) % n;
+                if (onSelect && n > 0) onSelect (to);
                 return;
             }
 
@@ -1703,12 +1735,36 @@ namespace sk::ui
             const bool onUser = proc.isUserPreset (cur);
 
             juce::PopupMenu menu;
+            if (const int side = proc.side(); side >= 0)
+            {
+                // a plugin with two sides: the presets of the one that is on, and the other's in a menu of their own
+                juce::PopupMenu other;
+                for (int s : { side, 1 - side })
+                {
+                    auto& m = s == side ? menu : other;
+                    m.addSectionHeader (proc.sideName (s) + " presets");
+                    for (int i = 0; i < f; ++i) if (proc.presetSideOf (i) == s) sk::sigilui::menuItem (m, i + 1, skc::tr (proc.presetName (i)), i == cur, skc::brass, proc.presetName (i));
+                    bool first = true;
+                    for (int i = f; i < total; ++i)
+                        if (proc.presetSideOf (i) == s)
+                        {
+                            if (first) m.addSectionHeader ("Your " + proc.sideName (s) + " presets");
+                            first = false;
+                            sk::sigilui::menuItem (m, i + 1, skc::tr (proc.presetName (i)), i == cur, skc::brass, proc.presetName (i));
+                        }
+                }
+                menu.addSeparator();
+                menu.addSubMenu (proc.sideName (1 - side) + " presets", other);
+            }
+            else
+            {
             menu.addSectionHeader ("Factory");
             for (int i = 0; i < f; ++i) sk::sigilui::menuItem (menu, i + 1, skc::tr (proc.presetName (i)), i == cur, skc::brass, proc.presetName (i));
             if (total > f)
             {
                 menu.addSectionHeader ("Your presets");
                 for (int i = f; i < total; ++i) sk::sigilui::menuItem (menu, i + 1, skc::tr (proc.presetName (i)), i == cur, skc::brass, proc.presetName (i));
+            }
             }
             menu.addSeparator();
             menu.addItem (kSaveAs, "Save as new preset...");
@@ -1717,6 +1773,7 @@ namespace sk::ui
                 menu.addItem (kSaveOver, "Save over \"" + proc.presetName (cur) + "\"");
                 menu.addItem (kDelete, "Delete \"" + proc.presetName (cur) + "\"...");
             }
+            if (const int k = proc.importablePresets(); k > 0) menu.addItem (kImport, "Bring in " + proc.importName() + " presets (" + juce::String (k) + ")");
             menu.addItem (kReveal, "Show presets folder");
 
             menu.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
@@ -1728,7 +1785,7 @@ namespace sk::ui
         }
 
     private:
-        enum { kSaveAs = 100001, kSaveOver, kDelete, kReveal };
+        enum { kSaveAs = 100001, kSaveOver, kDelete, kReveal, kImport };
 
         void menuChosen (int result)
         {
@@ -1736,6 +1793,7 @@ namespace sk::ui
             if (result == kSaveAs) askName();
             else if (result == kSaveOver) { proc.saveUserPreset (proc.presetName (cur)); repaint(); }
             else if (result == kDelete) confirmDelete (cur);
+            else if (result == kImport) { proc.importPresets(); repaint(); }
             else if (result == kReveal)
             {
                 auto folder = proc.userPresetFolder();

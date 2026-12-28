@@ -101,6 +101,23 @@ namespace sk
     template <class X, class = void> struct FactoryKeeps { static constexpr bool get (int, int) { return false; } };
     template <class X> struct FactoryKeeps<X, std::void_t<decltype (X::factoryKeeps (0, 0))>> { static constexpr bool get (int p, int i) { return X::factoryKeeps (p, i); } };
 
+    // Opt-in: one plugin with two sides (Reaver: Swing and Spell). Traits `static constexpr int kSideParam` (a choice of two: which side is on),
+    // `static int paramSide (int i)` (0 or 1 = the side a parameter belongs to, -1 = both) and `static int presetSide (int factoryPreset)`.
+    // A preset then sets its own side's controls and turns that side on, and leaves the other side's alone; each side remembers its preset; the
+    // preset menu shows the side that is on first, and its arrows stay on it; undo starts afresh when the side changes; Puppeteer cannot move it.
+    // A user preset without the side parameter (saved before the plugin had two) belongs to side 0.
+    template <class X, class = void> struct TwoSides : std::false_type { static constexpr int param = -1; };
+    template <class X> struct TwoSides<X, std::void_t<decltype (X::kSideParam), decltype (X::paramSide (0)), decltype (X::presetSide (0))>> : std::true_type { static constexpr int param = X::kSideParam; };
+
+    // Opt-in: user presets of another plugin that this one took in. Traits `static const char* importsFrom()` (its name and preset folder) and
+    // `static const char* importId (const char* id)` (what a parameter of it is called here, null = drop it): the preset menu offers to bring them in.
+    template <class X, class = void> struct Imports : std::false_type {};
+    template <class X> struct Imports<X, std::void_t<decltype (X::importsFrom()), decltype (X::importId (""))>> : std::true_type {};
+
+    // Opt-in: Traits `static constexpr bool kClearMemory = true;`: a state saved without a sound (an older version had no memory) empties the memory.
+    template <class X, class = void> struct ClearsMemory : std::false_type {};
+    template <class X> struct ClearsMemory<X, std::void_t<decltype (X::kClearMemory)>> : std::bool_constant<X::kClearMemory> {};
+
     //==========================================================================
     // What the shared editor needs from any Summoner Kit processor.
     template <class T, class = void> struct hasHelp : std::false_type {};
@@ -160,6 +177,17 @@ namespace sk
         virtual void refreshUserPresets() = 0;
         virtual bool saveUserPreset (const juce::String& name) = 0;
         virtual bool deleteUserPreset (int index) = 0;
+
+        // Two sides (opt-in, see TwoSides): -1 = the plugin has one
+        virtual int side() const { return -1; }
+        virtual int presetSideOf (int index) const { juce::ignoreUnused (index); return -1; }
+        virtual juce::String sideName (int s) const { juce::ignoreUnused (s); return {}; }
+        virtual void setSide (int s) { juce::ignoreUnused (s); }          // from the window: turns a side on
+        virtual bool followSide() { return false; }                       // message thread, often: true when the side changed since the last call (whoever changed it)
+        // Presets of a plugin this one took in (opt-in, see Imports): how many files are waiting, what it was called, and bring them in (how many came)
+        virtual int importablePresets() const { return 0; }
+        virtual juce::String importName() const { return {}; }
+        virtual int importPresets() { return 0; }
 
         virtual void reroll() = 0;
 
@@ -484,6 +512,7 @@ namespace sk
             licensed.store (licensedFor<T>());
             if constexpr (HasDefaultUiScale<T>::value) uiScale = T::kDefaultUiScale;
             state = &apvts;
+            if constexpr (TwoSides<T>::value) otherPreset = firstPresetOf (1);
             for (int i = 0; i < N + 3; ++i)
                 raw[(size_t) i] = apvts.getRawParameterValue (info (i).id);
             refreshUserPresets();
@@ -765,6 +794,7 @@ namespace sk
                 {
                     linked = linkSide->target.beginBlock (currentSr, playing, bpm, ppq);
                     if (linked) linkSide->target.modulate (v, vMod, 0);
+                    if constexpr (TwoSides<T>::value) if (linked) vMod[TwoSides<T>::param] = v[TwoSides<T>::param];
                 }
             if constexpr (HasOffline<Dsp>::value)
                 dsp.setOffline (isNonRealtime());
@@ -840,6 +870,7 @@ namespace sk
                     if (linked && i > 0 && (i % sk::link::kSub) == 0)
                     {
                         linkSide->target.modulate (v, vMod, i);
+                        if constexpr (TwoSides<T>::value) vMod[TwoSides<T>::param] = v[TwoSides<T>::param];
                         dsp.setParams (vMod);
                         if constexpr (HasGameDistance<T>::value) distT = juce::jlimit (0.0, 1.0, (double) vMod[T::kGameDistance] / 100.0);
                         if constexpr (GameDistanceCeiling<T>::value >= 0) distCeil = sk::dbToLin ((double) vMod[GameDistanceCeiling<T>::value]);
@@ -1221,9 +1252,20 @@ namespace sk
             sk::motion::presetLoaded();   // the dials glide slowly to the new preset (SkMotion.h)
             const bool user = isUserPreset (index);
             const auto v = user ? userValues[(size_t) (index - numFactoryPresets())] : presetValues (T::presets()[(size_t) index], T::params(), N);
+            [[maybe_unused]] const int onSide = presetSideOf (index);
+            if constexpr (TwoSides<T>::value)
+            {
+                followSide();
+                if (onSide != seenSide)   // a preset of the other side: this side remembers the one it had
+                {
+                    otherPreset = currentPreset.load(); otherUserName = currentUserName; seenSide = onSide;
+                    undoStack.clear(); redoStack.clear(); undoSnap.clear();
+                }
+            }
             for (int i = 0; i < N; ++i)
             {
                 if (presetKeeps<T> (i) || (! user && FactoryKeeps<T>::get (index, i))) continue;
+                if constexpr (TwoSides<T>::value) if (T::paramSide (i) >= 0 && T::paramSide (i) != onSide) continue;
                 if (auto* p = apvts.getParameter (T::params()[i].id))
                 {
                     const float nv = p->convertTo0to1 (v[(size_t) i]);
@@ -1249,6 +1291,57 @@ namespace sk
         }
 
         int getPresetIndex() const override { return currentPreset.load(); }
+
+        //======================================================================
+        // Two sides (opt-in, see TwoSides)
+        int side() const override
+        {
+            if constexpr (TwoSides<T>::value) return raw[(size_t) TwoSides<T>::param]->load() > 0.5f ? 1 : 0;
+            else return -1;
+        }
+        int presetSideOf (int index) const override
+        {
+            if constexpr (TwoSides<T>::value)
+            {
+                if (juce::isPositiveAndBelow (index, numFactoryPresets())) return T::presetSide (index);
+                if (isUserPreset (index)) return userValues[(size_t) (index - numFactoryPresets())][(size_t) TwoSides<T>::param] > 0.5f ? 1 : 0;
+            }
+            juce::ignoreUnused (index);
+            return -1;
+        }
+        juce::String sideName (int s) const override
+        {
+            if constexpr (TwoSides<T>::value) return T::params()[TwoSides<T>::param].choices[juce::jlimit (0, 1, s)];
+            else { juce::ignoreUnused (s); return {}; }
+        }
+        void setSide (int s) override
+        {
+            if constexpr (TwoSides<T>::value)
+            {
+                if (s != side()) setParamFromUi (TwoSides<T>::param, (float) juce::jlimit (0, 1, s));
+                followSide();
+            }
+            else juce::ignoreUnused (s);
+        }
+        bool followSide() override
+        {
+            if constexpr (TwoSides<T>::value)
+            {
+                if (side() == seenSide) return false;
+                seenSide = side();
+                const int was = currentPreset.load();
+                currentPreset.store (otherPreset); otherPreset = was;
+                std::swap (currentUserName, otherUserName);
+                undoStack.clear(); redoStack.clear(); undoSnap.clear();   // (undo never crosses from one side to the other)
+                return true;
+            }
+            else return false;
+        }
+
+        // Presets of a plugin this one took in (opt-in, see Imports). A file is brought in once: the copy says where it came from.
+        juce::String importName() const override { if constexpr (Imports<T>::value) return T::importsFrom(); else return {}; }
+        int importablePresets() const override { return walkImports (nullptr); }
+        int importPresets() override { const int n = walkImports (this); if (n > 0) refreshUserPresets(); return n; }
         char presetGroup (int index) const override
         {
             if constexpr (HasPresetGroups<T>::value)
@@ -1274,6 +1367,7 @@ namespace sk
             for (int i = 0; i < N; ++i)
             {
                 if (presetKeeps<T> (i) || (! isUserPreset (idx) && FactoryKeeps<T>::get (idx, i))) continue;
+                if constexpr (TwoSides<T>::value) if (T::paramSide (i) != presetSideOf (idx)) continue;
                 const float span = T::params()[i].hi - T::params()[i].lo;
                 if (std::abs (raw[(size_t) i]->load() - v[(size_t) i]) > span * 0.002f) return true;
             }
@@ -1327,6 +1421,11 @@ namespace sk
                 const int u = userNames.indexOf (currentUserName);
                 currentPreset.store (u >= 0 ? numFactoryPresets() + u : -1);
             }
+            if (otherUserName.isNotEmpty())
+            {
+                const int u = userNames.indexOf (otherUserName);
+                otherPreset = u >= 0 ? numFactoryPresets() + u : -1;
+            }
         }
 
         bool saveUserPreset (const juce::String& name) override
@@ -1344,6 +1443,7 @@ namespace sk
             xml.setAttribute ("seed", juce::String ((juce::int64) seed));
             for (int i = 0; i < N; ++i)
             {
+                if constexpr (TwoSides<T>::value) if (T::paramSide (i) >= 0 && T::paramSide (i) != side()) continue;   // (only the side that is on)
                 auto* e = xml.createNewChildElement ("Param");
                 e->setAttribute ("id", T::params()[i].id);
                 e->setAttribute ("value", (double) raw[(size_t) i]->load());
@@ -1428,6 +1528,16 @@ namespace sk
         {
             apvts.state.setProperty ("preset", isUserPreset (currentPreset.load()) ? -1 : currentPreset.load(), nullptr);
             apvts.state.setProperty ("userPreset", currentUserName, nullptr);
+            if constexpr (TwoSides<T>::value)
+            {
+                // (as followSide() will have it: a host that saves with no window open may have changed the side unseen)
+                const bool moved = side() != seenSide;
+                const int cur = moved ? otherPreset : currentPreset.load(), oth = moved ? currentPreset.load() : otherPreset;
+                apvts.state.setProperty ("preset", isUserPreset (cur) ? -1 : cur, nullptr);
+                apvts.state.setProperty ("userPreset", moved ? otherUserName : currentUserName, nullptr);
+                apvts.state.setProperty ("otherPreset", isUserPreset (oth) ? -1 : oth, nullptr);
+                apvts.state.setProperty ("otherUserPreset", moved ? currentUserName : otherUserName, nullptr);
+            }
             apvts.state.setProperty ("seed", (int) seed, nullptr);
             auto st = apvts.copyState();
             st.setProperty ("uiScale", uiScale, nullptr);
@@ -1491,6 +1601,13 @@ namespace sk
             apvts.state.removeProperty ("distLink", nullptr);   // (the Distance track link of 1.x sessions is gone)
             monitor.store (juce::jlimit (0, sk::mon::kModes - 1, (int) apvts.state.getProperty ("monitor", (bool) apvts.state.getProperty ("binaural", false) ? 1 : 0)));
             currentUserName = apvts.state.getProperty ("userPreset", "").toString();
+            if constexpr (TwoSides<T>::value)
+            {
+                seenSide = side();
+                otherPreset = (int) apvts.state.getProperty ("otherPreset", firstPresetOf (1 - seenSide));
+                otherUserName = apvts.state.getProperty ("otherUserPreset", "").toString();
+                if (currentUserName.isEmpty() && otherUserName.isNotEmpty()) refreshUserPresets();
+            }
             if (currentUserName.isNotEmpty()) refreshUserPresets();
             if (const int s = (int) apvts.state.getProperty ("seed", 0); s != 0)
             {
@@ -1502,6 +1619,8 @@ namespace sk
             {
                 if (auto* mb = mem.getBinaryData())
                     importMemory (*mb);
+                else if constexpr (ClearsMemory<T>::value)
+                    loadMemory ({}, { (float) currentSr, 1.0f, 0.0f, 0.0f, 0.0f });
             }
 
             if constexpr (HasExtra<Dsp>::value)
@@ -1535,6 +1654,66 @@ namespace sk
         std::unique_ptr<sk::muster::Host> musterSide;   // (only made with Traits kMuster)
         std::unique_ptr<sk::roomlink::Side> roomSide;   // (only made with Traits kRoomLink)
         float linkLvlIn = 0.0f, linkLvlOut = 0.0f;
+        // Two sides: the side last seen on the message thread, and the preset the other one had
+        int seenSide = 0, otherPreset = -1;
+        juce::String otherUserName;
+        int firstPresetOf (int s) const
+        {
+            if constexpr (TwoSides<T>::value) for (int i = 0; i < numFactoryPresets(); ++i) if (T::presetSide (i) == s) return i;
+            juce::ignoreUnused (s);
+            return -1;
+        }
+
+        // Counts the preset files that wait to be brought in (into == nullptr), or writes them into this plugin's folder under the names its parameters have here
+        int walkImports (SkProcessor* into) const
+        {
+            if constexpr (Imports<T>::value)
+            {
+                int n = 0;
+                const auto folder = userPresetFolder(), from = folder.getParentDirectory().getChildFile (T::importsFrom());
+                for (const auto& f : from.findChildFiles (juce::File::findFiles, false, "*" + juce::String (presetExt)))
+                {
+                    auto in = juce::XmlDocument::parse (f);
+                    if (in == nullptr || ! in->hasTagName ("AudioSummonerPreset") || in->getStringAttribute ("plugin") != T::importsFrom()) continue;
+                    const auto wanted = in->getStringAttribute ("name", f.getFileNameWithoutExtension());
+                    // a name that is taken by another preset gets a number; one that was brought in before is left alone
+                    juce::String name; bool have = false;
+                    for (int k = 1; k < 100 && name.isEmpty() && ! have; ++k)
+                    {
+                        const auto tryName = k == 1 ? wanted : wanted + " " + juce::String (k);
+                        const auto file = folder.getChildFile (juce::File::createLegalFileName (tryName + presetExt));
+                        if (! file.existsAsFile()) { name = tryName; break; }
+                        if (auto x = juce::XmlDocument::parse (file); x != nullptr && x->getStringAttribute ("from") == juce::String (T::importsFrom()) + "/" + f.getFileName()) have = true;
+                    }
+                    if (name.isEmpty()) continue;
+                    if (into == nullptr) { ++n; continue; }
+                    juce::XmlElement out ("AudioSummonerPreset");
+                    out.setAttribute ("plugin", T::name());
+                    out.setAttribute ("name", name);
+                    out.setAttribute ("version", 1);
+                    out.setAttribute ("from", juce::String (T::importsFrom()) + "/" + f.getFileName());
+                    out.setAttribute ("seed", in->getStringAttribute ("seed", "0"));
+                    if constexpr (TwoSides<T>::value)
+                    {
+                        auto* m = out.createNewChildElement ("Param");
+                        m->setAttribute ("id", T::params()[TwoSides<T>::param].id);
+                        m->setAttribute ("value", 1.0);
+                    }
+                    for (auto* e : in->getChildWithTagNameIterator ("Param"))
+                        if (const char* id = T::importId (e->getStringAttribute ("id").toRawUTF8()))
+                        {
+                            auto* o = out.createNewChildElement ("Param");
+                            o->setAttribute ("id", id);
+                            o->setAttribute ("value", e->getDoubleAttribute ("value"));
+                        }
+                    if (folder.createDirectory() && out.writeTo (folder.getChildFile (juce::File::createLegalFileName (name + presetExt)))) ++n;
+                }
+                return n;
+            }
+            juce::ignoreUnused (into);
+            return 0;
+        }
+
         static bool isOldId (const juce::String& id, int i)
         {
             if constexpr (HasOldId<T>::value) { if (const char* old = T::oldId (T::params()[i].id)) return id == old; }

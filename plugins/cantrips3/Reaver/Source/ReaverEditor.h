@@ -1,19 +1,18 @@
 #pragma once
 
-#include "ReaverProcessor.h"
-#include "SkUI.h"
+#include "ReaverLook.h"
 #include <array>
 
 //==============================================================================
-// The plate of the wide Hand (860 x 212), an old card: the arena seen from above. You are the small mark in the middle
+// Swing's window, the plate of the wide Hand (860 x 212): the arena seen from above. You are the small mark in the middle
 // and up is ahead. The path is a curve through four nodes: drag them (start, two bends, end). The bright dot is where
 // your sound is right now; it leaves a fading trail, and a swing that has just started flashes the start node. Left:
-// the Swing and Trigger lists, TEMPO SYNC and SWING NOW. Right: the Note Length list. Under the plate three cards:
+// the weapons (the Swing parameter) and Trigger lists, TEMPO SYNC, SWING NOW and a line on what the track does. Right: the Note Length list. Under the plate three cards:
 // TIMING, THE SOUND, THE HIT.
-class ReaverMap : public sk::ui::MapBase
+class SwingMap : public sk::ui::MapBase
 {
 public:
-    explicit ReaverMap (ReaverProcessor& p);
+    explicit SwingMap (ReaverProcessor& p);
 
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
@@ -42,22 +41,45 @@ private:
     int trailN = 0;
     float levelSm = 0.0f, hitSm = 0.0f;
     int dragNode = -1, hoverNode = -1, lastSeq = 0;
-    juce::Image card;
 };
 
 //==============================================================================
-class ReaverEditor : public sk::ui::Editor
+class SwingEditor : public sk::ui::Editor
 {
 public:
-    explicit ReaverEditor (ReaverProcessor& p);
+    explicit SwingEditor (ReaverProcessor& p);
 
 private:
     void tick() override;
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+    void openExtras();
 
     ReaverProcessor& typed;
-    ReaverMap map;
+    SwingMap map;
+    rvl::ModeSwitch modes;
+    juce::Component* gearButton = nullptr;
+    sk::ui::GearPopup popup;
     sk::ui::TextButton* syncButton = nullptr;
     juce::Component *divGrid = nullptr, *divCaption = nullptr;   // Note Length: only with Tempo Sync on
     sk::ui::Row* timeRow = nullptr;                             // Swing Time: not used with Tempo Sync on
+};
+
+//==============================================================================
+// The plugin's window: Swing's or Spell's, whichever mode is on. It looks at the mode itself, so a preset, an undo in the host or a session that
+// changes the mode changes the window too. Only one of the two exists at a time (two would both keep the undo history).
+class ReaverEditor : public juce::Component, private juce::Timer
+{
+public:
+    explicit ReaverEditor (ReaverProcessor& p);
+    ~ReaverEditor() override { stopTimer(); }
+    float minScale() const { return inner->minScale(); }
+    void paint (juce::Graphics&) override { rvl::wear (rvl::lookOf (typed, shown)); }   // (runs before anything in the window is drawn)
+    void resized() override { if (inner != nullptr) inner->setBounds (getLocalBounds()); }
+
+private:
+    void timerCallback() override;
+    void build();
+    ReaverProcessor& typed;
+    std::unique_ptr<sk::ui::Editor> inner;
+    int shown = -1;
 };

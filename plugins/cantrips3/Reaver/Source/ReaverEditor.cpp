@@ -1,21 +1,14 @@
 #include "ReaverEditor.h"
-#include "SkCard.h"
+#include "SpellEditor.h"
 #include <algorithm>
 #include <cmath>
 
 using namespace rvr;
 
-// Reaver 1.4: the wide Hand (frame 3) on a card: the arena and the option lists on the plate, three cards under it
-// (TIMING, THE SOUND, THE HIT). Every control the old window had is here, nothing is in a gear: the path nodes are dragged on the
-// arena as before. Syntax-checked only (no JUCE here); not seen in a build yet.
+// Swing's window, and the one that shows Swing's or Spell's (SpellEditor.cpp).
 
 namespace
 {
-    void reaverPalette()
-    {
-        skc::grimoireAccent() = { juce::Colour (0xffe0566a), juce::Colour (0xfff7d9a8), juce::Colour (0xffb08c8c), juce::Colour (0xff1c1416) };
-    }
-
     juce::Font captionFont() { return (grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.1f); }
 
     using PV = std::function<float (int)>;
@@ -109,21 +102,90 @@ namespace
         g.setColour (skc::brass.withAlpha (fat > 0.0f ? 0.9f : 0.3f));
         g.fillRect (x0, base + 6.0f, w * juce::jlimit (0.0f, 1.0f, tire), 6.0f);
     }
+
+    //==========================================================================
+    // how a swing starts now, and what the track does between swings
+    class TrackNote : public juce::Component, private juce::Timer
+    {
+    public:
+        explicit TrackNote (ReaverProcessor& p) : proc (p) { setInterceptsMouseClicks (false, false); timerCallback(); startTimerHz (10); }
+        void paint (juce::Graphics& g) override { rvl::drawFieldNote (g, getLocalBounds().toFloat(), a, b); }
+    private:
+        void timerCallback() override
+        {
+            const int trig = juce::roundToInt (proc.getParam (pTrigger)), mix = juce::roundToInt (proc.getParam (pMix));
+            const juce::String na = trig == tLoop ? "Live: your track is swung over and over as it plays."
+                                  : (trig == tFire ? "Live: a hit on your track starts a swing." : "Live: press SWING NOW to swing your track.");
+            const juce::String nb = mix >= 100 ? juce::String ("Between swings the track is silent (Mix 100 %).")
+                                  : "Between swings you hear " + juce::String (100 - mix) + " % of your track (Mix " + juce::String (mix) + " %).";
+            if (na != a || nb != b) { a = na; b = nb; repaint(); }
+        }
+        ReaverProcessor& proc;
+        juce::String a, b;
+    };
+
+    // the gear: headphones, LFE send, lock randomness
+    class ExtrasPanel : public rvl::PanelBase
+    {
+    public:
+        explicit ExtrasPanel (ReaverProcessor& p) : PanelBase (p)
+        {
+            int y = 10;
+            stack ({ &phones, &lfe, &lock }, y);
+            setSize (320, y + 6);
+            timerCallback();
+            startTimerHz (5);
+        }
+    };
 }
 
 juce::AudioProcessorEditor* ReaverTraits::createEditor (sk::SkProcessorBase& p)
 {
-    reaverPalette();
     skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<ReaverEditor> (static_cast<ReaverProcessor&> (p));
 }
 
 //==============================================================================
-ReaverMap::ReaverMap (ReaverProcessor& p) : MapBase (p), typed (p) {}
-
-void ReaverMap::tick()
+ReaverEditor::ReaverEditor (ReaverProcessor& p) : typed (p)
 {
-    if (typed.copyView (view)) haveView = true;
+    build();
+    startTimerHz (20);
+}
+
+void ReaverEditor::build()
+{
+    typed.followSide();
+    shown = typed.side();
+    const bool focus = inner != nullptr && inner->hasKeyboardFocus (true);
+    inner.reset();                                       // (the old one first: both would write the undo history)
+    if (shown == rvm::mSpell)
+    {
+        rvl::wear ({ rvm::mSpell, juce::roundToInt (typed.getParam (rvm::sp::pElement)) });
+        inner = std::make_unique<SpellEditor> (typed);
+    }
+    else
+    {
+        rvl::wear ({ rvm::mSwing, 0 });
+        inner = std::make_unique<SwingEditor> (typed);
+    }
+    addAndMakeVisible (*inner);
+    resized();
+    if (focus) inner->grabKeyboardFocus();
+}
+
+void ReaverEditor::timerCallback()
+{
+    typed.followSide();
+    if (typed.side() == shown || juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) return;   // (not under a drag)
+    build();
+}
+
+//==============================================================================
+SwingMap::SwingMap (ReaverProcessor& p) : MapBase (p), typed (p) {}
+
+void SwingMap::tick()
+{
+    if (rvm::Dsp::View all; typed.copyView (all) && all.mode == rvm::mSwing) { view = all.swing; haveView = true; }
     levelSm += (view.level - levelSm) * 0.3f;
     hitSm = juce::jmax (hitSm * 0.9f, view.hit);
     if (view.seq != lastSeq) { lastSeq = view.seq; trailN = 0; }
@@ -138,12 +200,10 @@ void ReaverMap::tick()
     repaint();
 }
 
-void ReaverMap::paint (juce::Graphics& g)
+void SwingMap::paint (juce::Graphics& g)
 {
+    rvl::wear ({ rvm::mSwing, 0 });
     beginClip (g);
-    if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff0c0809), juce::Colour (0xffa83a4a), 4409u);
-    if (! skc::softPlate) g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));   // (the soft skin's plate is a textured screen, SkUI.h)
-
     const juce::Point<float> c (kCx, kCy);
     const auto accent = skc::brass, light = skc::text, dim = skc::dim;
 
@@ -236,9 +296,10 @@ void ReaverMap::paint (juce::Graphics& g)
         g.setColour (light);
         g.fillEllipse (q.x - 4.0f, q.y - 4.0f, 8.0f, 8.0f);
     }
+    endClip (g);   // (it was missing: whatever was drawn after the plate, the light mode key, landed 62 px too low)
 }
 
-int ReaverMap::nodeAt (juce::Point<float> p) const
+int SwingMap::nodeAt (juce::Point<float> p) const
 {
     int n = -1;
     float best = 14.0f;
@@ -250,7 +311,7 @@ int ReaverMap::nodeAt (juce::Point<float> p) const
     return n;
 }
 
-void ReaverMap::gesture (int n, bool begin)
+void SwingMap::gesture (int n, bool begin)
 {
     for (int k = 0; k < 2; ++k)
         if (auto* p = typed.state->getParameter (typed.info (pN0x + 2 * n + k).id))
@@ -259,13 +320,13 @@ void ReaverMap::gesture (int n, bool begin)
         }
 }
 
-float ReaverMap::eff (int i) const
+float SwingMap::eff (int i) const
 {
     if (param (pPathMode) > 0.5f) return param (pN0x + i);
     return kWeaponPath[juce::jlimit (0, (int) kNumSwings - 1, juce::roundToInt (param (pSwing)))][i];
 }
 
-void ReaverMap::setNode (int n, juce::Point<float> px)
+void SwingMap::setNode (int n, juce::Point<float> px)
 {
     if (param (pPathMode) < 0.5f)   // dragging a point starts a custom path from the weapon's own
     {
@@ -279,41 +340,43 @@ void ReaverMap::setNode (int n, juce::Point<float> px)
             p->setValueNotifyingHost (p->convertTo0to1 (k == 0 ? x : y));
 }
 
-void ReaverMap::mouseDown (const juce::MouseEvent& e)
+void SwingMap::mouseDown (const juce::MouseEvent& e)
 {
     dragNode = nodeAt (e.position);
     if (dragNode >= 0) gesture (dragNode, true);
 }
 
-void ReaverMap::mouseDrag (const juce::MouseEvent& e)
+void SwingMap::mouseDrag (const juce::MouseEvent& e)
 {
     if (dragNode >= 0) setNode (dragNode, e.position);
 }
 
-void ReaverMap::mouseUp (const juce::MouseEvent&)
+void SwingMap::mouseUp (const juce::MouseEvent&)
 {
     if (dragNode >= 0) gesture (dragNode, false);
     dragNode = -1;
 }
 
-void ReaverMap::mouseMove (const juce::MouseEvent& e)
+void SwingMap::mouseMove (const juce::MouseEvent& e)
 {
     const int h = nodeAt (e.position);
     if (h != hoverNode) { hoverNode = h; setMouseCursor (h >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor); }
 }
 
-void ReaverMap::mouseDoubleClick (const juce::MouseEvent& e)
+void SwingMap::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const int n = nodeAt (e.position);
     if (n >= 0) resetParams ({ pN0x + 2 * n, pN0y + 2 * n });
 }
 
 //==============================================================================
-ReaverEditor::ReaverEditor (ReaverProcessor& p)
-    : Editor (p, { "Rea", "ver", "throws your sound past you",
+SwingEditor::SwingEditor (ReaverProcessor& p)
+    : Editor (p, { "Rea", "ver", "",
                    "REAVER", "MELEE SWING DESIGNER", { "SWING" }, sk::ui::Emblem::sword, 3, "BOOK III", 3, 4 }),
-      typed (p), map (p)
+      typed (p), map (p), modes (p)
 {
+    modes.setBounds (rvl::kSwitchX, rvl::kSwitchY, rvl::kSwitchW, rvl::kSwitchH);
+    addAndMakeVisible (modes);
     setMap (map);
     setTightRows();   // six rows (or a dial and three) fit a card only at 30 px apart
 
@@ -325,7 +388,7 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
         plate (std::move (cg), r);
     };
     const int rowH = 24;
-    plate (std::make_unique<Caption> ("SWING"),       { 16, 8, 120, 18 });
+    plate (std::make_unique<Caption> ("WEAPON"),       { 16, 8, 120, 18 });
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pSwing, 2);   // ten swings, two columns
         cg->setListStyle (true);
@@ -349,10 +412,17 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
     {
         auto b = std::make_unique<sk::ui::TextButton> ("SWING NOW");
         b->setTooltip ("Start one swing now (in Manual mode this is the only way a swing starts; in On Hit mode it adds one).");
-        b->onClick = [this] { typed.sendCommand (cmdFire); };
+        b->onClick = [this] { typed.sendCommand (rvm::cmdFire); };
         plate (std::move (b), { 222, 142, 100, 28 });
     }
-    divCaption = plate (std::make_unique<Caption> ("NOTE LENGTH (SYNC)"), { 712, 8, 140, 18 });
+    plate (std::make_unique<TrackNote> (typed), { 12, 176, 310, 31 });
+    {
+        auto gear = std::make_unique<rvl::GearButton>();
+        gear->setTooltip ("More: headphones (binaural), LFE send and lock randomness.");
+        gear->onClick = [this] { openExtras(); };
+        gearButton = plate (std::move (gear), { 830, 5, 22, 22 });
+    }
+    divCaption = plate (std::make_unique<Caption> ("NOTE LENGTH"), { 712, 8, 112, 18 });
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pDiv, 1);
         cg->setListStyle (true);
@@ -366,6 +436,7 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
     {
         return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, pv, which] (juce::Graphics& g, juce::Rectangle<float> box)
         {
+            rvl::wear ({ rvm::mSwing, 0 });
             const Dsp::View* v = map.hasView() ? &map.currentView() : nullptr;
             if (which == 0) artTiming (g, box, pv, v);
             else if (which == 1) artSound (g, box, pv, v);
@@ -407,8 +478,15 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
     finish();
 }
 
-void ReaverEditor::tick()
+void SwingEditor::openExtras()
 {
+    if (gearButton == nullptr) return;
+    popup.open (std::make_unique<ExtrasPanel> (typed), getLocalArea (gearButton, gearButton->getLocalBounds()), this);
+}
+
+void SwingEditor::tick()
+{
+    if (isMouseOver (true)) rvl::wear ({ rvm::mSwing, 0 });   // (menus and pop-ups take the colours that are on)
     const bool sync = typed.getParam (pSync) > 0.5f;
     if (syncButton != nullptr) syncButton->setToggleState (sync, juce::dontSendNotification);
     // Note Length only counts with Tempo Sync on; Swing Time only counts with it off
@@ -417,7 +495,7 @@ void ReaverEditor::tick()
     if (timeRow != nullptr) timeRow->setDimmed (sync, "Tempo Sync is on: Note Length sets it");
 }
 
-void ReaverEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
+void SwingEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
     const auto& v = map.currentView();
     labels.add ("SWINGS");  values.add (juce::String (v.seq));

@@ -34,6 +34,8 @@ public:
 
     void browse();
     void forget();
+    void saveSound();                       // your sound as a WAV file
+    bool hasSound() const { return shot.hasSound(); }
     juce::String soundLabel() const;
     int armState() const { return view.recording ? 2 : (view.armed ? 1 : 0); }
 
@@ -80,4 +82,5 @@ private:
     void openExtras();
     int lastEl = -1;
     juce::Component* gearButton = nullptr;
+    sk::ui::GearPopup popup;
 };

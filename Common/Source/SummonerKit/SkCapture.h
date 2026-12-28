@@ -20,7 +20,9 @@
 
 #include "SkDsp.h"
 #include "SkTake.h"
+#include <algorithm>
 #include <array>
+#include <vector>
 
 namespace sk
 {
@@ -50,12 +52,34 @@ namespace sk
 
         void setTidy (bool b) { tidy = b; }
 
+        // Opt-in, after prepare(): a take is built in a buffer of its own and only reaches the slot when it is finished, so a take that is
+        // cut short (disarmed, or the engine reset) leaves the sound that was loaded as it was. Without it the slot is written as it records.
+        void setScratch (bool b) { if (b) scratch.assign ((size_t) maxLen + (size_t) (0.02 * sr) + 1, 0.0f); else std::vector<float>().swap (scratch); }
+
         void toggle() { armed = ! armed; recording = false; held = 0; }
 
         // Feed every input sample. audio: slot 0 of the engine's memory (cap
         // samples); meta: its 3 values (length, peak, flag). Returns true when
         // a recording has just finished and the slot holds the new sound.
         bool process (double x, bool allowed, float* audio, float* meta, int cap)
+        {
+            if (scratch.empty()) return listen (x, allowed, audio, meta, cap);
+            if (! listen (x, allowed, scratch.data(), meta, std::min (cap, (int) scratch.size()))) return false;
+            std::copy (scratch.begin(), scratch.begin() + std::min (cap, (int) meta[0]), audio);
+            return true;
+        }
+
+        // True on the sample an input hit starts (for "Input Hits" triggers).
+        bool onset() const { return onsetNow; }
+
+        // 0..1 of the longest recording, for the UI.
+        float progress() const { return recording ? (float) std::min (1.0, (double) recLen / std::max (1, maxLen)) : 0.0f; }
+
+        bool armed = false, recording = false;
+        int captures = 0;
+
+    private:
+        bool listen (double x, bool allowed, float* audio, float* meta, int cap)
         {
             if (tidy) x = std::isfinite (x) ? std::max (-100.0, std::min (100.0, x)) : 0.0;   // (always listening: a broken sample must not stay)
             pre.push (x);
@@ -93,16 +117,6 @@ namespace sk
             return false;
         }
 
-        // True on the sample an input hit starts (for "Input Hits" triggers).
-        bool onset() const { return onsetNow; }
-
-        // 0..1 of the longest recording, for the UI.
-        float progress() const { return recording ? (float) std::min (1.0, (double) recLen / std::max (1, maxLen)) : 0.0f; }
-
-        bool armed = false, recording = false;
-        int captures = 0;
-
-    private:
         void startTake (float* audio, int cap)
         {
             recording = true;
@@ -185,6 +199,7 @@ namespace sk
         std::array<double, 20> chunks {};   // (1e30: not measured yet)
         int chunkLen = 4800, chunkIdx = 0, chunkN = 0, warm = 0;
         Ring pre;
+        std::vector<float> scratch;   // (setScratch: the take being recorded)
         std::vector<float> hold;   // input held through blocks without the memory lock
         Env fast, slow, rec;
     };
