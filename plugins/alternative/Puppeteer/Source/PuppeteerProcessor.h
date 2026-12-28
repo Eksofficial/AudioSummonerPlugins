@@ -112,7 +112,7 @@ private:
     void store();
     void restoreIfChanged();
     void followMoved (int slot, uint64_t was, uint64_t now, const juce::String& plugin);
-    void learnNames();
+    void learnNames(); void storeNames();
     void findCopy();
     int buildRoutes (int slot, sk::link::Route* r) const;
 

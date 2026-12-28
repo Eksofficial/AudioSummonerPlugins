@@ -3,7 +3,7 @@
 // its traits (kLink); Warband and Matterize do it by hand. Values move once per block: these engines rebuild a room when its size changes.
 //
 //   sk::sa::PuppetStrings link { *this, apvts, "Hollow", hp::ids, hp::Count, { "seed", "preview" } };   // the last: what Puppeteer never moves
-//   audio thread, once per block:   link.begin (getPlayHead(), sampleRate, buffer, numIn);  ... link.at (i, host value) ...  link.end (buffer);
+//   audio thread, once per block:   link.begin (getPlayHead(), sampleRate, buffer, numIn);  ... link.at (i, host value) ...  link.end (buffer, sampleRate);
 //
 // Host parameters, presets, the window's dials and the room link always see the host's own values.
 #include <initializer_list>

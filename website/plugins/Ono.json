@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "ONO with the Goblin Mob preset (Goblin, Attack Strong)",
+ "caption": "ONO with the Warchief preset, eight takes built from five recorded grunts",
  "cover": {
   "motif": "beast",
   "seed": 62
@@ -29,8 +29,8 @@
    "title": "What it is",
    "paras": [
     "ONO makes creature voices: roars, grunts, snarls and breath, for games, films and sound design. You pick **who** is speaking from a ring of ten creatures, and **what it does** from six sounds. A moment later you have up to eight different takes. Click a take to hear it, then drag the whole set out of the plugin as WAV files.",
-    "It is a sound maker, not an effect. It does not process your track. The only sound it plays is the take you click. It does not pitch-shift a recording: it writes a voice from scratch and speaks it through a throat of the size you choose, so a bigger troll has a longer throat, not a slowed-down sample.",
-    "You can also let a creature re-speak **your own** performance. Grunt or speak into the track, or drop a sound file on the circle, and the creature says it with its own voice, keeping your timing."
+    "It is a sound maker, not an effect. It does not process your track. The only sound it plays is the take you click.",
+    "The most real creatures come from **Your Voice**: grunt, shout or growl up to eight times, and every take is built from one of your own grunts, played through a longer throat, lowered and torn by a growl. With **Auto Voice** you need no recording: a simulated throat performs the sound. **Retro** is the voice of the first ONO, for low-poly and retro games."
    ]
   },
   {
@@ -41,23 +41,24 @@
     "Put ONO on any track. Stereo is the normal setup. It is listed as a generator, but it needs no MIDI.",
     "Click a creature on the ring, then a sound under it. After a short pause the takes appear as eight small cards inside the circle, and the first one plays.",
     "Click a card to hear another take. Press **SUMMON** for a fresh batch of the same creature and sound.",
-    "When you like the set, drag the **DRAG THE TAKES** chip at the bottom right into your DAW or game project. Each take arrives as a mono 24-bit WAV."
+    "When you like the set, drag the **DRAG THE TAKES** chip at the bottom right into your DAW or game project. Each take arrives as a mono 24-bit WAV.",
+    "For the most real sound, press **ARM INPUT** and grunt up to eight times into the track, with a short pause between them. Stay quiet for a moment and the creature answers."
    ]
   },
   {
    "title": "How the sound flows",
    "flow": [
     "Creature + sound",
-    "Drawn gesture",
-    "Throat and voice",
+    "Your grunts, or the simulated throat",
+    "Size, pitch, growl",
+    "The voice underneath",
     "Takes (1 to 8)",
-    "Click to audition",
-    "Output + limiter"
+    "Click to audition"
    ],
    "paras": [
-    "Each sound type is a drawn gesture over time: how the pitch moves, how loud it is, how hard the creature is pushing, how much is voiced and which vowel. A Hit is short and has a punch. A Spawn is long and rises. The creature gives the voice its throat size, pitch range, grit and breath. The dials then change that voice.",
+    "Each sound type is a gesture over time: how hard the creature pushes, how the pitch moves, how rough and how breathy it is, and what the mouth does. A Hit is short and hard. A Spawn is long and rises. The creature gives the voice its throat, pitch, growl and breath. The dials then change that voice.",
     "Every take is rolled with its own length and pitch, spread evenly across the range, so a set always covers short to long and low to high. **Pitch Spread** sets how far apart the pitches are and **Variation** sets how different the takes are in timing, vowel, throat and effort.",
-    "In **Your Voice** mode the plugin reads the pitch, loudness and voiced or unvoiced parts of your sound, and the creature re-speaks it with the sound type's loudness shape, pitch gesture and length. Your timing and a little of your intonation are kept.",
+    "In **Your Voice** mode ONO finds the separate grunts in what you recorded (they need about a fifth of a second of quiet between them) and gives each take a different one. The small marks under the switch show how many you have; right-click a mark to remove that grunt. The number in the corner of a take says which grunt it came from. The creature keeps your recording: a bigger body plays it through a longer throat, the rest of the pitch is moved cycle by cycle, a second pair of folds flaps in time with it, and the simulated throat follows underneath and carries on where your grunt ends.",
     "Takes are rendered in the background, a moment after you stop changing a setting, and written as WAV files in your user data folder under Audio Summoner / Renders / ONO. They are also stored in the plugin so they can be clicked again and come back when you reopen the project. The audition plays through **Output** and a look-ahead limiter at the **Ceiling**, centred in the stereo field."
    ]
   },
@@ -86,7 +87,7 @@
      [
       "Source",
       "Auto Voice / Your Performance",
-      "Auto Voice: the plugin performs the sound itself. Your Performance: your own grunt (ARM INPUT or drop a file) is re-spoken by the creature, keeping your timing."
+      "Auto Voice: the plugin performs the sound itself, with no recording. Your Voice (called Your Performance in your DAW): every take is built from one of your own grunts (ARM INPUT or drop files, up to eight)."
      ],
      [
       "Takes",
@@ -116,17 +117,17 @@
      [
       "Rasp",
       "0–100 %",
-      "Grit: pitch roughness, doubled periods, saturation."
+      "Grit: how hard the growl flaps in the throat, how uneven the voice is, and a little heat."
      ],
      [
       "Breath",
       "0–100 %",
-      "Air in the voice."
+      "Air in the voice: the breath before, under and after it."
      ],
      [
       "Body",
       "0–100 %",
-      "Chest resonance and the second, lower voice under big creatures."
+      "The chest, and the bigger voice underneath."
      ],
      [
       "Variation",
@@ -142,6 +143,11 @@
       "Ceiling",
       "-12–0 dB",
       "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Retro",
+      "Off / On",
+      "The voice of the first ONO. Projects and presets from before version 2 open with it on, so they sound the same. In Retro a new recording replaces the old one."
      ]
     ]
    }
@@ -149,18 +155,19 @@
   {
    "title": "Presets and tips",
    "paras": [
-    "ONO has **17** presets: Cave Troll, Hill Troll Small, Bridge Troll, Goblin Scout, Goblin Mob, Grave Walker, Rotting Husk, Warchief, Ogre Slam, Pit Demon, Banshee Ghost, Dire Wolf, Elder Wyrm, Wyrmling, Stone Gargoyle, Quiet Lair and Death Throes. Each sets a creature, a sound and a few dials, and every dial it does not name goes back to its default (including Takes, back to 8). A preset never changes the Auto Voice / Your Voice switch or the Ceiling."
+    "ONO has **17** presets: Cave Troll, Hill Troll Small, Bridge Troll, Goblin Scout, Goblin Mob, Grave Walker, Rotting Husk, Warchief, Ogre Slam, Pit Demon, Banshee Ghost, Dire Wolf, Elder Wyrm, Wyrmling, Stone Gargoyle, Quiet Lair and Death Throes. Each sets a creature, a sound and a few dials, and every dial it does not name goes back to its default (including Takes, back to 8). A preset never changes the Auto Voice / Your Voice switch, Retro or the Ceiling."
    ],
    "bullets": [
     "Start from a preset that is close, then change **Size** first. It changes the character the most.",
     "Make a whole sound set from one creature: use SUMMON on each of the six sounds and drag each set out in turn.",
     "Use **Pitch Spread** and **Variation** for sets that repeat in a game: more of both gives takes that feel different on every hit.",
-    "For your own voice, do the sound type you want. A short grunt for a Hit or Attack Light, a long breath for Idle, and keep the sound close to the microphone with little noise.",
+    "For your own voice, perform the sound type you want: short grunts for a Hit or Attack Light, long roars for Attack Strong. Give it several different ones, because eight takes from one grunt stay alike.",
+    "Record close to the microphone in a quiet, dry room. A room or a noise in the recording becomes part of the creature.",
     "Turn **Rasp** up for demons, undead and gargoyles. Turn **Breath** up for wraiths and the dead.",
     "Turn **Body** up for ogres and dragons: the second, lower voice makes them feel big.",
     "Turn **Lock random** on once you have a performance you want to keep, so a stray ARM INPUT cannot replace it."
    ],
-   "note": "The presets were written from the engine's settings and have not all been auditioned yet."
+   "note": "The levels were matched to the first ONO by measurement."
   },
   {
    "title": "Good to know",
@@ -170,15 +177,15 @@
     "**Tail:** the plugin tells the host to expect 0.5 seconds of tail.",
     "**CPU:** the takes are rendered in the background, so the audio thread stays light. A big batch can take a few seconds to appear.",
     "**Files:** takes are written to your user data folder, Audio Summoner / Renders / ONO. While the plugin is open, only the newest few sets that never went to your DAW are kept. Dragged ones are kept.",
-    "**Saved with the project:** all settings, your performance, the takes and the batch number.",
-    "**Automation:** the creature, sound, source, Size, Pitch, Pitch Spread, Length, Rasp, Breath, Body, Variation, Takes, Output and Ceiling are parameters your host can see.",
+    "**Saved with the project:** all settings, your grunts (ten seconds in all), the takes and the batch number.",
+    "**Automation:** the creature, sound, source, Size, Pitch, Pitch Spread, Length, Rasp, Breath, Body, Variation, Takes, Output, Ceiling and Retro are parameters your host can see.",
     "**Licence:** one-time key, entered in the window (works offline)."
    ]
   },
   {
-   "title": "Presets and version 1.12.0",
+   "title": "Presets and version 2.0.0",
    "paras": [
-    "**17 presets** ship with ONO 1.12.0."
+    "**17 presets** ship with ONO 2.0.0."
    ],
    "bullets": [
     "Cave Troll",
@@ -203,7 +210,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "ONO is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.12.0."
+    "ONO is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.0.0."
    ]
   }
  ],
@@ -219,11 +226,11 @@
    "Click a card to hear a take. Press SUMMON for a fresh batch.",
    "Turn Size, Pitch, Rasp and Body to shape the voice.",
    "Drag the DRAG THE TAKES chip into your DAW or game project (mono 24-bit WAVs).",
-   "For your own voice: switch to Your Voice, press ARM INPUT and grunt, or drop a sound file on the circle."
+   "For the most real sound: press ARM INPUT and grunt up to eight times, or drop sound files on the circle. Each take is built from one of your grunts."
   ],
   "notes": [
    "One-time key, works offline. 17 presets.",
-   "It writes the voice from scratch; it is not a pitch shifter.",
+   "Your Voice builds every take from your own grunts; Auto Voice needs no recording; Retro is the voice of the first ONO.",
    "The track's sound is not passed through: you only hear the take you click.",
    "Takes are saved in your user data folder (Audio Summoner / Renders / ONO)."
   ]

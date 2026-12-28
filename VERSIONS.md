@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | SirLongbody | 1.17.1 |
 | Legion | 3.8.0 | Corruption | 1.19.2 |
 | Inferno | 1.6.0 | Congregation | 1.18.2 |
-| Liturgy | 1.21.0 | Ono | 1.16.1 |
+| Liturgy | 1.21.0 | Ono | 2.0.0 |
 | Harbinger (retired) | 1.24.3 | Grindstone | 1.19.2 |
 | | | Tongues | 1.17.1 |
 | | | Ouroboros | 1.22.2 |
@@ -103,7 +103,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.17.0 |
 | | | Thud | 1.17.0 |
 | | | Throng | 1.3.1 |
-| | | Conflagration | 0.18.0 |
+| | | Conflagration | 0.18.1 |
 | | | Sanctum | 0.16.0 |
 | | | Gurdy | 0.8.0 |
 | | | Forged | 0.8.0 |
@@ -165,12 +165,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **What Puppeteer can move in Cabal** is chosen: 381 controls, now with Main, Ceiling, the reverb, Env 2 to 4, the LFOs and the effects' later dials. Left out: the matrix amounts and the ties (Cabal's own ways of moving things), and what is set once per sound: a layer's octave, key follow, unison voices, mute and solo, the effects' On (use their Mix) and the finer dials of the EQ, the compressor, the transient shaper and the envelopes.
 - Kit, opt-in, only Cabal uses it: `linkSkips` in the traits (`docs/KIT.md`). Test: `Cabal/tests/link_test.cpp`.
 
+### Ono 2.0.0 (2026-12-28): takes built from your own grunts, a simulated throat, and Retro
+- **Your Voice** keeps up to eight grunts (ARM INPUT stays armed for the next one; or drop files) and builds every take from one of them: your recording through a longer throat, lowered cycle by cycle, with a growl and a second voice. Before, it was analysed and rebuilt, which smeared its detail.
+- **Auto Voice** is a new simulated throat (`OnoThroat.h`); every take gets its own body, mouth and gesture. The takes differ about four times as much as before, and seven times with eight different grunts.
+- **Retro** (new key, parameter `retro`) is Ono 1 unchanged. Sessions and user presets from before 2.0.0 open with it on.
+- The level is held to Ono 1's loudness (measured on the 17 presets, within about 3 dB). A take that is cancelled while recording no longer spoils the sound that was there, and a grunt recorded during a render is kept.
+- First tests: `t_takes`, `t_grunts`. Drawn and run in the real window on Linux (record, drop, remove, save, reopen, old session); not built as a VST3. Tuned by measurement on game recordings, not by ear.
+
 ### Prism 4.2.0 (2026-12-28): one Drawn / Terrain switch, and a truer stone
 - **What makes the echoes** is one switch, in the same place on MAIN and EXTRAS, and the glass only shows the one in charge: Terrain puts the ground and the falling stone on MAIN, Drawn takes them off both pages (EXTRAS then has Cast). The switch replaces the Times From cell and the TERRAIN and CAST tabs; the host still calls it Times From.
 - **The stone** has a size, a shape (new: Shape, round to jagged) and a spin, and each surface bounces, grips and slides in its own way. Harder hits give back less. Checked against published measurements (`docs/PRISM.md`). The loudest landings are heard, and a long fall runs out instead of stopping dead.
 - The window draws the throw heard last, also with Humanise (it used to draw one that was never heard), and marks the landings that Grid or Tighten have moved.
 - **Sessions and presets saved with 4.0 and 4.1 keep the old stone** and sound the same (43 presets, bit for bit). A key on the ground changes to the new one and back.
 - The eight terrain presets are retuned for the new stone and keep their level.
+
 
 ### Lich 4.0.0 (2026-12-28): a clean voice, and a smaller plugin
 - The buzz and grit came from the pitch shift, not the effects: its pulse marks jumped between the two sides of the wave and its pitch came 20 ms late. Both are fixed. On the low test voice, 5 semitones down, there is about 8 dB less noise between the harmonics (-11.3 dB, it was -3.6).
@@ -226,6 +234,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Fixed: Auto Align could stay stuck on a shift that no longer fitted.
 - Window: with the Role on Master, three cards (the match, the glue, the out); a layer says what its Master does, and its own Capture is in the gear.
 - A Master from an older session or preset opens with Match and Glue off and sounds bit for bit as before. The manual's text is new; its PDF is not printed yet.
+
+### Conflagration 0.18.1 (2026-12-28): the Nave card's help
+- The help of the Nave no longer names a retired plugin. The sound is the same.
 
 ### Conflagration 0.18.0 (2026-12-28): twenty patches made to burn
 - **Voices:** Burning Litany, Radio Martyr, Possession, Ash Whisper.

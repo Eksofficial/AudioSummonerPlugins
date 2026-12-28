@@ -41,7 +41,7 @@ namespace cfl
             { "vigil",    "Ducks its input while a key sound is loud, and opens again after a hold." },
             { "offering", "Four inputs in one, with a tithe sent to a second output." },
             { "sunder",   "Splits one sound in three: lows, mids and highs; or hits and body; or loud and quiet. They add back to the original." },
-            { "nave",     "Any sound into a 7.1 room: the centre, the ambience behind you, the low end to the LFE. Canopy's upmixer inside the rack. Put the track on 7.1." },
+            { "nave",     "Any sound into a 7.1 room: the centre, the ambience behind you, the low end to the LFE. Put the track on 7.1." },
             { "atten",    "A tiny attenuator for a control or gate signal: turn it down on its way. Fits between modules." },
             { "invert",   "A tiny inverter: a control signal turned over; in Gate mode, on becomes off. Fits between modules." },
             { "gathering", "A four channel mixer: level and balance, two sends, two returns." },

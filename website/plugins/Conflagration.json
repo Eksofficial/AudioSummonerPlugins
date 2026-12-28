@@ -1,51 +1,55 @@
 {
  "name": "Conflagration",
- "tagline": "A patch rack",
+ "tagline": "A patch rack you can set on fire: strike the match, and your sound burns card by card until the drop.",
  "stats": [
   [
-   "62",
+   "88",
    "presets"
   ],
   [
-   "10",
-   "window parts"
+   "25",
+   "made to burn"
   ],
   [
-   "0.11.1",
-   "current version"
+   "37",
+   "cards to patch"
   ],
   [
    "Free",
    "no key needed"
   ]
  ],
- "caption": "Conflagration 0.10.0",
+ "caption": "Conflagration with Tape Pyre: three cards burning and the fire on its way to the fourth",
  "cover": {
-  "motif": "wave",
+  "motif": "flame",
   "seed": 32
  },
  "sections": [
   {
    "title": "What it is",
    "paras": [
-    "Conflagration is a patch rack. Modules are cards; fuses join them. Burn a fuse by dragging from a jack to a jack. The sound goes along the fuses that glow; a module with no road to an Out does nothing and its fuses are dark.",
-    "Four kinds of fuse: audio (flame red, a solid line, a round jack), control (gold when it is above zero and blue below, dashed, a diamond), gate (violet, dotted, a square) and clock (pale, dot and dash, a ringed jack). Audio can feed a control jack (it is followed), a gate can feed a control jack and a clock can feed a gate jack. A loop needs a Return in it.",
-    "Control signals run both ways, below and above zero. A small bar by each control jack shows the signal now (up is above zero, down is below), and a badge on the fuse says the number. Every fuse has an amount from -1 to 1: scroll over a fuse to change it, or set it in the matrix. A negative amount turns the signal over.",
-    "ADD opens the sidebar: drag a module into the canvas. FUSES opens the matrix of every fuse and its amount. SLOTS gives the dial you touched last to one of the 16 host Slots, which your host can automate (also from Puppeteer). The presets are the starter patches. Hover anything to read what it does."
+    "Conflagration is a rack of effects, movement and rhythm that you join with cords. Every module is a **card**, and every cord is a **fuse**. Your track goes in on the left and comes out on the right, and the presets give you a finished patch to start from.",
+    "Then you light it. **Strike** the match and a flame runs along the fuses toward the Out. Every card it reaches goes wild: filters open and scream, distortion catches, echoes pile up. It lands on a bar line and your patch drops back to exactly how you set it. It makes builds, breakdowns and transitions out of the sound you already have."
    ]
   },
   {
    "title": "Getting started",
    "steps": [
-    "Copy **Conflagration.vst3** into C:\\Program Files\\Common Files\\VST3.",
-    "Rescan plugins in your DAW.",
-    "Put it on a track that has sound playing: it is an effect and needs audio.",
-    "Open the preset menu and try **a preset**, then move the dials.",
-    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+    "Windows: copy **Conflagration.vst3** into C:\\Program Files\\Common Files\\VST3, then rescan plugins in your DAW.",
+    "Put it on a track that has sound, and press play.",
+    "Open the preset menu and pick a patch made for your sound: a voice, drums and hits, an instrument, a pad or texture, a loop or a mix.",
+    "Pick **4** bars and press **Strike**. The fire starts on the next bar line and reaches the Out four bars later.",
+    "Choose what happens **Then**: Drop back, Burn out or Stay lit.",
+    "Turn any dial on any card. The fire never changes your dials: it leans on them and lets go."
    ]
   },
   {
-   "title": "The controls",
+   "title": "The fire",
+   "paras": [
+    "There are two ways to burn a patch. The **match** does it by itself, in time with your song. The **Fire** dial does it by hand, or from automation in your host. If both are at work, the higher one counts.",
+    "The road in the strip under the patch shows which cards will burn, in what order, and how far the flame has come. Right-click a card and untick **Let the fire burn this card** to keep it as it is. The fire never touches clocks, delay times or the pitch of a voice, so a burning patch stays in time and in tune.",
+    "Every preset is levelled at rest and along the whole burn, so lighting it does not blow up your mix. When the fire drops at once, the burning echoes stop too, and the next beat is clean."
+   ],
    "table": {
     "cols": [
      "Control",
@@ -54,57 +58,580 @@
     ],
     "rows": [
      [
-      "Slot 1–16",
-      "on / off",
-      "A Slot moves one dial in the patch. In the window, turn a dial, then choose SLOTS and a Slot number to give that dial to the Slot; then automate the Slot in your host. A Slot does nothing until it is assigned, and it moves the dial only when its own value changes."
+      "Strike",
+      "off / on",
+      "Strikes the match, or puts the fire out. To place a burn in your song, automate Strike on where it should start. It can go off again at any time: a burn that has started runs on."
+     ],
+     [
+      "Burn length",
+      "1, 2, 4, 8 or 16 bars; 2, 5 or 10 seconds",
+      "How long the fire takes to reach the Out. In bars it starts and lands on bar lines. In seconds it starts at once."
+     ],
+     [
+      "Then",
+      "Drop back / Burn out / Stay lit",
+      "Drop back: your patch is as you set it, on the bar line. Burn out: everything fades to silence over one bar, until you put it out, strike again or stop the host. Stay lit: it burns until you put it out."
+     ],
+     [
+      "Fire",
+      "0–100 %",
+      "How far the fire has come. At 0 your patch plays as you set it. Automate it to draw your own build, and bring it to 0 on the drop."
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      "How much of the patch you hear against the sound that came in. At 0 the track passes untouched."
      ],
      [
       "Output",
       "-24–12 dB",
-      "Output level."
+      "The level of everything, behind the gear."
+     ],
+     [
+      "Slots 1–16",
+      "0–1",
+      "Each Slot can move one dial of any card from your host. See Automation below."
      ]
     ]
    },
-   "paras": [
-    "Almost everything in Conflagration is a card in the rack, and each card has its own dials. These are the parts of the window itself."
+   "figures": [
+    {
+     "src": "Conflagration/light.png",
+     "caption": "The same burn on paper: Light and Dark are one key apart"
+    }
    ]
   },
   {
-   "title": "Presets",
+   "title": "Patching",
    "paras": [
-    "Conflagration ships with 62 starting patches: a showcase for each module, then longer ones. You can also keep your own patches (MY PRESETS) and roll a new one (ROLL)."
+    "Drag from a jack to a jack to join them. The sound travels along the fuses that glow. A card with no road to an Out does nothing, and its fuses are dark. An input takes one fuse; to bring several sounds together, use an **Offering** or a **Gathering**."
    ],
-   "bullets": []
+   "table": {
+    "cols": [
+     "Fuse",
+     "Looks like",
+     "What it carries"
+    ],
+    "rows": [
+     [
+      "Audio",
+      "Red, a solid line, round jacks",
+      "Sound. It can also feed a control jack, which then follows its loudness."
+     ],
+     [
+      "Control",
+      "Gold above zero and blue below, dashed, diamond jacks",
+      "A moving value for a dial or a CV jack. Every dial has its own small diamond: drop a fuse on it to move that dial."
+     ],
+     [
+      "Gate",
+      "Violet, dotted, square jacks",
+      "On or off. It can also feed a control jack."
+     ],
+     [
+      "Clock",
+      "Pale, dot and dash, ringed jacks",
+      "Ticks. It can also feed a gate jack."
+     ]
+    ]
+   },
+   "bullets": [
+    "**Amount:** scroll over a fuse to change how much gets through, from -1 to 1. A negative amount turns the signal over. Hold Shift for small steps.",
+    "**Swing:** right-click a fuse to give it some Swing, then drag the cord and let go. It springs back, and the sound moves with it.",
+    "**Remove:** double-click a fuse, or select a card and press Delete.",
+    "**Loops:** a loop of fuses needs a **Return** card in it.",
+    "**Moving around:** scroll to zoom, drag the empty table to move it, and press **Fit** to see everything."
+   ]
+  },
+  {
+   "title": "The window",
+   "paras": [
+    "The keys at the top, and what is under them:"
+   ],
+   "table": {
+    "cols": [
+     "Key",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Add a card",
+      "Opens a sidebar with a picture of every card. Drag one into the patch, or click it."
+     ],
+     [
+      "Roll",
+      "Builds a new patch for you: effects for your track, or a drone, rhythm, pad, drums or something wild that plays by itself. Pick small, medium or large, roll again with Ctrl+R, or breed your patch with a preset. Select a card and press L to keep it when you roll."
+     ],
+     [
+      "Undo, Redo",
+      "Every change, a preset included, is one step."
+     ],
+     [
+      "Fit",
+      "Fits the whole patch in the window."
+     ],
+     [
+      "More",
+      "Tidy the cards, the matrix of every fuse and its amount, the Slots, and your own presets."
+     ],
+     [
+      "Light, Dark",
+      "Paper or slate. It is kept for every Audio Summoner plugin that has both."
+     ],
+     [
+      "Gear",
+      "The output level, and copy, paste or clear the whole patch."
+     ]
+    ]
+   },
+   "figures": [
+    {
+     "src": "Conflagration/sidebar.png",
+     "caption": "Add a card: drag one into the patch"
+    }
+   ]
+  },
+  {
+   "title": "Shortcuts",
+   "table": {
+    "cols": [
+     "Do this",
+     "To"
+    ],
+    "rows": [
+     [
+      "Double-click a dial",
+      "Set it back to its default"
+     ],
+     [
+      "Right-click a card",
+      "Duplicate, copy, lock, power off, collapse, keep the fire off, remove"
+     ],
+     [
+      "Ctrl+Z, Ctrl+Shift+Z",
+      "Undo, redo"
+     ],
+     [
+      "Ctrl+D",
+      "Duplicate the selected card"
+     ],
+     [
+      "Ctrl+C, Ctrl+V",
+      "Copy and paste a card"
+     ],
+     [
+      "Ctrl+R",
+      "Roll again"
+     ],
+     [
+      "L",
+      "Lock or unlock the selected card"
+     ],
+     [
+      "Delete",
+      "Remove the selected card"
+     ]
+    ]
+   },
+   "note": "On a Mac, use Cmd in place of Ctrl."
+  },
+  {
+   "title": "Automation",
+   "paras": [
+    "**Strike**, **Fire**, **Mix**, **Burn length** and **Then** are in your host's list like any control. For the dials on the cards there are sixteen **Slots**: turn a dial, choose **More**, then **Slots**, and pick a number. Now that Slot in your host moves that dial. A Slot does nothing until it has a dial, and it moves the dial only when its own value changes.",
+    "Puppeteer can move the Slots too."
+   ]
+  },
+  {
+   "title": "Patches made to burn",
+   "paras": [
+    "These 25 start with a card that changes the sound at once, so you hear the fire from the first bar."
+   ],
+   "table": {
+    "cols": [
+     "Patch",
+     "Made for",
+     "What burns"
+    ],
+    "rows": [
+     [
+      "Burning Litany",
+      "Voices",
+      "The throat closes into a vowel, the words distort, and a backwards room breathes them in."
+     ],
+     [
+      "Radio Martyr",
+      "Voices",
+      "A clean voice shrinks to a small radio, breaks up, and its last words repeat in time with your song."
+     ],
+     [
+      "Possession",
+      "Voices",
+      "A second voice an octave down steps out from under the first, then falls lower with every echo."
+     ],
+     [
+      "Ash Whisper",
+      "Voices",
+      "The body burns away, and only air is left, turning in a cloud of repeats."
+     ],
+     [
+      "Kindling Drums",
+      "Drums, hits",
+      "A closed filter bursts open, the compressor crushes, distortion and a short echo turn the loop into a furnace."
+     ],
+     [
+      "Iron Rain",
+      "Drums, hits",
+      "The top end flares up, then the hits ring in a tangle of delays while the body is torn by distortion."
+     ],
+     [
+      "Powder Keg",
+      "Drums, hits",
+      "The hits go through distortion and the body through short echoes, and both blow up at the end."
+     ],
+     [
+      "Hammer and Embers",
+      "Drums, hits",
+      "The loop breaks up and is crushed flat, then sixteenth notes pile up in time with your song like a drum roll."
+     ],
+     [
+      "Chain Gang",
+      "Drums, hits",
+      "A tuned metal pipe rings along with every hit, until the whole kit is chains."
+     ],
+     [
+      "Sparks off the Anvil",
+      "Drums, hits",
+      "The lows stay heavy while the highs fly off, an octave up at a time."
+     ],
+     [
+      "Meteor",
+      "Drums, hits",
+      "An octave falls in under the hit, the ground tears open, and the crater rings on."
+     ],
+     [
+      "Coal Seam",
+      "Instruments",
+      "The lows stay clean and in the middle, and everything over them growls, tears and spreads."
+     ],
+     [
+      "Amp on Fire",
+      "Instruments",
+      "A warm amp is pushed until it screams, then the stage and the hall catch too."
+     ],
+     [
+      "Molten Strings",
+      "Instruments",
+      "A tuned comb melts the notes into each other, with an octave under them."
+     ],
+     [
+      "Wick and Wire",
+      "Instruments",
+      "Echoes in dotted time climb in octaves, then blur into a bright tangle."
+     ],
+     [
+      "Organ of Hell",
+      "Instruments",
+      "Slow vowels move through the chord, the pipes start to roar, and the church answers."
+     ],
+     [
+      "Choir on Fire",
+      "Pads",
+      "A high voice joins, an echo climbs in fifths, and the reverb swallows it all."
+     ],
+     [
+      "Last Breath",
+      "Pads",
+      "A dark, slowly moving filter begins to howl, a low voice rises under it, and long tails take over."
+     ],
+     [
+      "Slow Cremation",
+      "Pads",
+      "A warm, dark filter opens slowly, and one room after another lights up behind it."
+     ],
+     [
+      "Pilgrim's Torch",
+      "Pads",
+      "A rhythm in time with your song flickers in the filter, brighter and wilder as it burns."
+     ],
+     [
+      "Melting Windows",
+      "Pads",
+      "A glassy octave over the chord starts to drip and turns backwards."
+     ],
+     [
+      "Tape Pyre",
+      "Loops, mixes",
+      "The filter opens and screams, the drive catches, then the repeats pile up into a huge room."
+     ],
+     [
+      "Scorched Earth",
+      "Loops, mixes",
+      "The bass drains away and the rest washes into a hall. When the fire drops, everything slams back."
+     ],
+     [
+      "Burn the Bridge",
+      "Loops, mixes",
+      "The song sinks behind a door, its last beats caught in an echo in time. Made for the end of a section."
+     ],
+     [
+      "Final Judgement",
+      "Loops, mixes",
+      "It swells at both ends, pumps harder and harder, starts to distort, and ends in a cathedral."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The other presets",
+   "paras": [
+    "**More on your sound** holds 14 more patches for your track. **Plays by itself** holds 15 that make their own sound: drones, rhythms and machines. **Learn the cards** holds 34 small patches that each show one card. You can light any of them too.",
+    "Your own patches are saved with **Save as new preset** at the end of the menu, or under **More**, **My presets**."
+   ]
+  },
+  {
+   "title": "The cards: sources",
+   "table": {
+    "cols": [
+     "Card",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Input",
+      "The track you put the plugin on."
+     ],
+     [
+      "Siren",
+      "A plain tone: sine, triangle, saw, square or pulse. A gate makes it play notes. Try the rack with it."
+     ],
+     [
+      "Static",
+      "Noise from white through pink to brown, with crackle."
+     ],
+     [
+      "Stair",
+      "A tone that climbs (or sinks) forever."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The cards: movement",
+   "table": {
+    "cols": [
+     "Card",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Tide",
+      "A slow wave that wanders, wanes and can follow the host's bar."
+     ],
+     [
+      "Hound",
+      "Follows the loudness, bites at every hit and howls the pitch."
+     ],
+     [
+      "Bones",
+      "Dice with a mood, and the Lorenz butterfly as three moving values."
+     ],
+     [
+      "Relics",
+      "Six macros and two buttons, Light and Snuff, that you turn by hand."
+     ],
+     [
+      "Ember",
+      "Two envelopes: Cycle, AR or ASR, an end pulse for each, and a blend between them. From two milliseconds to a minute."
+     ],
+     [
+      "Sigil",
+      "A wave you draw. Loop it as an LFO, fire it once as an envelope, or let a gate scrub through it."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The cards: rhythm",
+   "table": {
+    "cols": [
+     "Card",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Candle",
+      "A clock that burns down: it slows as the flame gutters."
+     ],
+     [
+      "Morse",
+      "Type a word and it is sent as a gate, a pitch for each letter."
+     ],
+     [
+      "Beads",
+      "A rosary rhythm: some beads are prayers, and Doubt skips some."
+     ],
+     [
+      "Bell",
+      "A clock, divided by 2, 3, 4, 8 and N, and multiplied by 2, 3 and 4 with swing."
+     ],
+     [
+      "Runes",
+      "Four channels of eight steps: a gate and a CV on each, glide per step, a scale to keep the notes right. Click and drag to write."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The cards: tone",
+   "table": {
+    "cols": [
+     "Card",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Filter",
+      "Four filters (OTA, Ladder, Comb, Formant) and four modes, with drive, phase, ping and a low-pass gate."
+     ],
+     [
+      "Drive",
+      "Heat: tanh saturation that keeps its level."
+     ],
+     [
+      "Altar",
+      "A DJ-style three band EQ (turn a band down all the way and it is gone) and a compressor you can push into saturation."
+     ],
+     [
+      "Scorch",
+      "Three distortions (soft clip, wavefolder, RAT-style) blended by Character, a low cut, +12 dB and a DJ filter after."
+     ],
+     [
+      "Pitch",
+      "Moves the pitch without changing the length (Aether's engine)."
+     ],
+     [
+      "Sunder",
+      "Splits one sound in three: lows, mids and highs; or hits and body; or loud and quiet. They add back to the original."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The cards: echo and space",
+   "table": {
+    "cols": [
+     "Card",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Echo",
+      "Repeats with a tone control; Wow makes it a tape."
+     ],
+     [
+      "Reverb",
+      "A dark room (an eight-line feedback network)."
+     ],
+     [
+      "Labyrinth",
+      "Eight delay lines that tangle: with the Plexus down they are separate echoes, with it up they are one reverb."
+     ],
+     [
+      "Mimic",
+      "A stereo repeater in four zones, from a plucked-string ring to a ten second loop. Skew, halo, color, and a reverse."
+     ],
+     [
+      "Canticle",
+      "An echo with a pitch shifter in its feedback, two octaves either way, a saturating loop, a freeze and tempo sync."
+     ],
+     [
+      "Crypt",
+      "A reverb with no presets: from a coffin to the heavens, to infinite decay, with absorption, modulation, tilt and a reversed tail."
+     ],
+     [
+      "Nave",
+      "Any sound into a 7.1 room: the centre, the ambience behind you, the low end to the LFE. Put the track on 7.1."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The cards: level and routing",
+   "table": {
+    "cols": [
+     "Card",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Scythe",
+      "A stereo compressor with a key input, a key filter, a Warm mode and a ratio that goes past infinity, which reshapes a hit."
+     ],
+     [
+      "Vigil",
+      "Ducks its input while a key sound is loud, and opens again after a hold."
+     ],
+     [
+      "Shroud",
+      "Two VCAs with attenuverters. A fast slew takes the clicks out, and the gain pushes it into saturation or a hard limit."
+     ],
+     [
+      "Offering",
+      "Four inputs in one, with a tithe sent to a second output."
+     ],
+     [
+      "Gathering",
+      "A four channel mixer: level and balance, two sends, two returns."
+     ],
+     [
+      "Atten",
+      "A tiny attenuator for a control or gate signal: turn it down on its way. Fits between modules."
+     ],
+     [
+      "Invert",
+      "A tiny inverter: a control signal turned over; in Gate mode, on becomes off. Fits between modules."
+     ],
+     [
+      "Return",
+      "Delays by one sample: the way to make a loop of fuses."
+     ],
+     [
+      "Out",
+      "The world: what you hear. A module with no road to an Out does nothing."
+     ]
+    ]
+   }
   },
   {
    "title": "Good to know",
    "bullets": [
+    "The match follows your host's bars while it plays. Stopping the host puts the fire out, and a burn is not picked up from the middle, so start playback before the strike.",
+    "Some cards, such as Pitch, need a moment to work. Your DAW lines this up by itself, and the window shows the delay at the bottom right.",
+    "Loud peaks are held about 1 dB under full scale.",
+    "For the **Nave**, put the track on 7.1. In stereo it is folded down.",
     "It is free: no key needed.",
-    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+    "It is a plain VST3: no installer, no account."
    ],
-   "note": "Version 0.10.0."
-  },
-  {
-   "title": "Your licence key",
-   "paras": [
-    "Conflagration is free: no key is needed. Version 0.11.1."
-   ]
+   "note": "Version 0.18.1."
   }
  ],
  "readme": {
-  "intro": "A patch rack: draw fuses between sources, modulators, sequencers and effects (a Morse-code sequencer, a candle that burns down, a Lorenz butterfly, an endless stair, echo, reverb, pitch) and automate any dial through sixteen host Slots",
+  "intro": "A patch rack you can set on fire. Join effects, movement and rhythm with fuses, then strike the match: a flame runs along them on your song's bars, every card it reaches goes wild, and your patch drops back exactly as you set it.",
   "install": [
    "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
    "Rescan plugins in your DAW."
   ],
   "quickstart": [
-   "Put it on a track with sound.",
-   "Try the preset .",
-   "Open the gear for more settings."
+   "Put it on a track with sound and press play.",
+   "Pick a patch for your sound in the preset menu.",
+   "Pick 4 bars and press Strike.",
+   "Choose what happens then: Drop back, Burn out or Stay lit."
   ],
   "notes": [
    "Free: no key.",
-   "Version 0.10.0."
+   "Start playback before the strike: a burn is not picked up from the middle.",
+   "Version 0.18.1."
   ]
  }
 }

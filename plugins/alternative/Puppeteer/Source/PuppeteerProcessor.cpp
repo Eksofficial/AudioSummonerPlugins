@@ -119,6 +119,7 @@ void PuppeteerProcessor::repoint (uint64_t from, uint64_t to)
         if (has && ! twice) { t.target = to; --room; }
     }
     fromState = false;
+    learnNames();
     store();
     pushRoutes();
 }
@@ -232,6 +233,16 @@ void PuppeteerProcessor::store()
     juce::StringArray er;
     for (auto& e : ears) er.add (juce::String::toHexString ((juce::int64) e.target) + "|" + e.signal);
     const auto th = rows.joinIntoString (";"), es = er.joinIntoString (";");
+    storeNames();
+    apvts.state.setProperty ("threads", th, nullptr);
+    apvts.state.setProperty ("ears", es, nullptr);
+    lastSaved = th + "#" + es;
+    // the threads live in the state tree, not in parameters: tell the host the session has changed (it offers to save)
+    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+}
+
+void PuppeteerProcessor::storeNames()
+{
     // the names of what the connections move, for a day when it is not here ("threads" itself keeps the form older versions read)
     juce::StringArray kn;
     const auto plain = [] (const juce::String& s) { return s.removeCharacters ("|;=\n"); };
@@ -242,11 +253,6 @@ void PuppeteerProcessor::store()
         if (! ps.isEmpty()) kn.add (juce::String::toHexString ((juce::int64) id) + "|" + plain (k.plugin) + "|" + plain (k.track) + "|" + juce::String::toHexString ((int) k.colour.getARGB()) + "|" + ps.joinIntoString ("|"));
     }
     apvts.state.setProperty ("names", kn.joinIntoString (";"), nullptr);
-    apvts.state.setProperty ("threads", th, nullptr);
-    apvts.state.setProperty ("ears", es, nullptr);
-    lastSaved = th + "#" + es;
-    // the threads live in the state tree, not in parameters: tell the host the session has changed (it offers to save)
-    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
 }
 
 void PuppeteerProcessor::restoreIfChanged()
@@ -290,6 +296,7 @@ void PuppeteerProcessor::restoreIfChanged()
     }
     fromState = ! routes.empty() && (int) apvts.state.getProperty ("copyKept", 0) == 0; pushed = false; heldBy = 0;
     cancelLearn();
+    learnNames();   // of the plugins that are already here
 }
 
 // the plugins the connections point at, by name: kept up to date while they are here
@@ -302,6 +309,8 @@ void PuppeteerProcessor::learnNames()
             k.plugin = l->plugin; k.track = l->track; k.colour = l->colour;
             for (auto& p : l->params) if (p.first == t.param) k.params[t.param] = p.second;
         }
+    // saved at once (a project from before 2.0 has no names); not over a state that has just been loaded and is not read yet
+    if (apvts.state.getProperty ("threads").toString() + "#" + apvts.state.getProperty ("ears").toString() == lastSaved) storeNames();
 }
 
 // A linked plugin took on another id while it stayed where it is: a preset saved by the host in another instance carries that one's id. The connections go

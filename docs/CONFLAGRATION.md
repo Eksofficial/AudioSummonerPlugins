@@ -148,4 +148,4 @@ A sink of eight channels. `NaveModule` (`ConflagrationSurround.h`) runs Canopy's
 ## 0.18.0 (2026-12-28): twenty patches made to burn
 `ConflagrationBurns2.h`, `loadBurn2`. The menu groups them by sound (`kBurnGroups`, one letter a patch). Each has its own hot places, and its first card is the loudest change. An input takes one fuse, so a split sound (Sunder) comes back together in an Offering. Echoes in time follow a Candle with Follow on, which never burns. `gen_trims.cpp` lifts the burn of the six patches for hits and lows by 2 to 3.5 dB, because the chord in the test sound feeds a burn more than drums do. The output limiter reads its peaks exactly (`preciseTruePeak`) and holds them at 0.89; its 16 samples come out of the 1.5 ms look-ahead, so the latency did not change. `t_fire` and `t_starters` take `part parts` to run in several processes.
 
-**Next.** The release work (key, manual, page).
+**Next.** Price, bundle and key. The manual, cover, pictures and readme are for 0.18.1 (`website/plugins/Conflagration.json`; the emblem has its own `flame` motif in `build.mjs`).

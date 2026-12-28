@@ -406,23 +406,26 @@ puts them (near in a tight ring, far out in the dark), each with a candle that f
 **Your Voice**: drop a recording of a voice on the circle (or LOAD VOICE in the drawer) and the congregation sings it. The recording is read in 20 ms hops (level and pitch), the steadiest voiced stretch (about 0.8 s) becomes a seamless loop (a phase-matched crossfade), and every person reads that loop through their own pitch shifter at the ratio of their note to the voice's pitch (folded near it, then their own octave, and since 1.4.0 everyone at least an octave under the recording and nobody above it, so it is low and creepy), with a slow chorus drift. Whisper stays breath, murmur is the voice in syllables, chant is it held; Fervour, Swell, Cadence, Distance, Discord, Key and Scale work as before. **Your Voice** (drawer, default 100%) is how much of the chant is yours (0 = the invented voices); Vowel does not apply to it. A held vowel or hum works best. The recording is saved with the session (up to 20 s) and BIND LOOP renders with it.
 
 ## ONO - creature voices for games: pick who and what, get the takes
-(Shown as ONO; 1.5.3; 17 presets; free.) Ten **creatures** stand on the ring (Undead, Troll, Goblin, Orc, Ogre, Demon, Wraith, Beast,
+(Shown as ONO; 2.0.0; 17 presets; free.) Ten **creatures** stand on the ring (Undead, Troll, Goblin, Orc, Ogre, Demon, Wraith, Beast,
 Dragon, Gargoyle); under the circle are six **sounds**: Spawn, Hit, Death, Attack Light, Attack Strong, Idle. Choose both
 and a moment later there are up to eight **takes** (cards inside the circle), each a different length and pitch. Click one to
 hear it; drag them all out of the chip (DRAG THE TAKES) as mono 24-bit WAVs. **SUMMON** renders a fresh batch. It makes sound, it does not process your track: you hear only the take you click.
-- **Source** (top left of the circle): **Auto Voice** writes the performance itself (a drawn gesture per sound: pitch, effort,
-  loudness, vowel, with natural wander). **Your Voice** (the parameter is called Your Performance): ARM INPUT and grunt (or drop a file on the circle, up to 10 s) and the creature
-  re-speaks your performance keeping a little of your intonation; the **sound type** draws the loudness (attack, sustain, release; a Hit gets a punch and a burst of noise), the pitch gesture, the voicing and the vowel, and sets the length. Pitch also moves the throat size, and Body is stronger.
-- **Dials** (six, in the corners of the circle): **Size** (a longer throat and a lower voice), **Pitch** (-12 to +12 st), **Pitch Spread** (how far apart the takes are: up to 4.5 semitones each way with Auto Voice, up to 12 with Your Voice),
-  **Length**, **Rasp** (grit: jitter, doubled periods, saturation), **Body** (chest resonance and the second, lower voice
-  under big creatures). **Drawer**: **Takes** (1 to 8, default 8), **Breath**, **Variation** (default 60%), **Output** and **Ceiling** (these two act on the audition only, not the WAV files), LOAD FILE and FORGET VOICE.
-  Lock Randomness keeps your recorded performance: while it is on, ARM INPUT does not replace it. Presets keep your Source choice.
-- **How it sounds real**: it is not a pitch shifter. The voice is analysed (pitch, spectral envelope, voicing) and re-spoken
-  through a new throat: formants move with throat length, pitch is its own contour with jitter and shimmer, roars double their
-  period, low voices fry, big ones get a second voice an octave down in a bigger throat, and breath is noise shaped by the same
-  envelope. No fixed vibrato, no bit-crushing.
-- Takes are kept in the session (memory slots) and rendered again whenever a setting changes. Changing the creature, the sound
-  or the source plays the first take when it is ready. Tail 0.5 s; latency 1.5 ms.
+- **Your Voice** (the parameter is Source, "Your Performance"): the most real one. Up to **eight grunts** (ten seconds in all): ARM INPUT stays armed until 2.5 s of quiet, or drop
+  files (each is split at 180 ms of quiet). A ninth takes the place of the oldest. Marks under the switch show them (right-click removes one); the number on a card is the grunt it was
+  built from. Every take is one grunt (`OnoTake.h`): played slower for a longer throat (17.5 cm against the creature's), the rest of the pitch moved by PSOLA, gated by false folds at a half or a third of its own
+  pitch, with the simulated throat following underneath (dark, under 900 Hz) and carrying on where the grunt is quiet or over. The sound type sets the length (0.7 to 1.5 times), leans on pitch (45%) and loudness, and says where the grunt stands (a Spawn ends on it, an Attack Strong breathes in first).
+- **Auto Voice**: no recording. `OnoThroat.h`: two unequal vocal folds (two-mass), false folds pulled towards a fraction of the voice, 44 tube sections whose areas follow the mouth, a nose, noise only while air moves. Every take gets its own body, mouth and gesture.
+- **Retro** (the RETRO key, parameter `retro`): Ono 1 as it was (`OnoVoice.h`, which **Tongues** shares: do not change it for Ono). A session or user preset without `retro` opens with it on; factory presets leave it alone. In Retro one performance is kept, and with several in memory it re-speaks the newest.
+- **Dials** (six, in the corners of the circle): **Size** (a longer throat and a lower voice), **Pitch** (-12 to +12 st), **Pitch Spread** (5 semitones each way at 100% with Auto Voice, 7 with Your Voice),
+  **Length**, **Rasp** (the growl, unevenness, heat), **Body** (chest and the bigger voice underneath). **Drawer**: **Takes** (1 to 8, default 8), **Breath**, **Variation** (default 60%), **Output** and **Ceiling** (these two act on the audition only, not the WAV files), LOAD FILES and FORGET VOICE.
+  Lock Randomness keeps your grunts: while it is on, ARM INPUT does not add to them. Presets keep your Source choice.
+- **Measured, not heard** (round 1, 2026-12-28; `ono-round1` in the project files): the average tone of two takes differed by 0.6 dB in Ono 1, 2.3 in Auto Voice and 4.2 with eight different grunts (separate real recordings: 8 to 9.5). The throat's constants
+  come from a search against 20 animal and creature recordings from free games (0 A.D., Wesnoth, Tux Paint; none of them is in the plugin). Expect Orc, Goblin, Undead, Ogre, Troll and Demon to hold up best; Beast and Dragon stretch a human grunt far; Wraith and Gargoyle stay stylised.
+- **Weak spots**: a noisy or echoing recording gives a noisy or echoing creature; a very rough shout can fool the pitch reading by an octave; one grunt for eight takes stays alike.
+- Takes are kept in the session (memory slots; slot 0 holds the grunts with silence between them) and rendered again whenever a setting changes. Changing the creature, the sound, the source
+  or Retro plays the first take when it is ready. Tail 0.5 s; latency 1.5 ms. Eight long takes render in about two seconds.
+- Tests: `tests/t_takes.cpp` (every creature and sound in both new voices, dial ends, seeds, silence, whisper; about 30 s), `tests/t_grunts.cpp` (ARM INPUT, the ninth, a full memory, Retro). Build with `-lpthread`.
+- Next, if wanted: grunts of its own for Auto Voice (about 60, recorded by you; roughly 5 MB).
 - Presets: Cave Troll, Hill Troll Small, Bridge Troll, Goblin Scout, Goblin Mob, Grave Walker, Rotting Husk, Warchief, Ogre Slam, Pit Demon, Banshee Ghost, Dire Wolf, Elder
   Wyrm, Wyrmling, Stone Gargoyle, Quiet Lair, Death Throes.
 
@@ -460,7 +463,7 @@ mono 24-bit WAVs (DRAG THE TAKES). **SUMMON** makes a fresh batch. Made for NPC 
   **Mumble** (crisp syllables to a slur), **Rasp**, **Chirp** (every syllable becomes a short pitched blip on its own note, with a gap after it, like the babble of characters in cosy games; try Critter at 100%), **Variety** (how different the takes are: 0 = the same
   words every time; default 70%). Drawer: **Takes** (1 to 8, default 6), **Output**, **Ceiling**, LOAD FILE and FORGET SPEECH. Lock Randomness keeps your recorded speech as it is
   (arming will not replace it). Changing a dial re-renders the takes, so automate with care. Presets change the language and the dials and keep your speech.
-- **How it works**: it uses ONO's source-filter engine. Your speech is analysed (pitch, loudness, voiced / unvoiced) and a new voice is rendered
+- **How it works**: it uses the source-filter engine of ONO 1 (`OnoVoice.h`). Your speech is analysed (pitch, loudness, voiced / unvoiced) and a new voice is rendered
   from it; each loudness peak is a syllable and gets a vowel from the language (formants gliding into the next), and every unvoiced stretch
   becomes one of the language's consonants. It does not turn your words into other words: it changes what the mouth is doing.
 - Presets: Elven Courtier, Elven Whisper, Dwarf Foreman, Dwarf Tavern Song, Orc Warchief, Orc Grunt Chatter, Goblin Haggler, Goblin Gossip, Dragon Speech, Elder Wyrm, Ghost

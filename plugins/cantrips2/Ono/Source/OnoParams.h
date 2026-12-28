@@ -12,7 +12,7 @@ namespace ono
     {
         pCreature, pSound, pSource, pTakes,
         pSize, pPitch, pSpread, pLength, pRasp, pBreath, pBody, pVariation,
-        pOutput, pCeiling,
+        pOutput, pCeiling, pRetro,
         kNumParams
     };
 
@@ -48,6 +48,7 @@ namespace ono
         sk::cont   ("variation", "Variation",  0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
         sk::cont   ("output",    "Output",    -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",   "Ceiling",   -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::toggle ("retro",     "Retro",      false),   // the voice of Ono 1; a session or preset saved before 2.0.0 opens with it on (OnoProcessor.h)
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -81,16 +82,17 @@ namespace ono
         {
             case pCreature:  return "Who is speaking: its throat size, pitch range, grit and breath.";
             case pSound:     return "What it does: Spawn, Hit, Death, Attack Light, Attack Strong or Idle. Each is a drawn gesture of pitch, loudness and effort.";
-            case pSource:    return "Auto Voice: the plugin performs the sound itself. Your Performance: your own grunt (ARM INPUT or drop a file) is re-spoken by the creature, keeping your timing.";
+            case pSource:    return "Auto Voice: the plugin performs the sound itself, with no recording. Your Voice: every take is built from one of your own grunts (ARM INPUT or drop files, up to eight), which sounds the most real.";
             case pTakes:     return "How many different takes to render (1 to 8), each with its own length and pitch.";
             case pSize:      return "Bigger is a longer throat and a lower voice; smaller is higher and tighter.";
             case pPitch:     return "Moves every take up or down, in semitones.";
             case pSpread:    return "How far apart the takes' pitches are.";
             case pLength:    return "Shorter or longer takes overall.";
-            case pRasp:      return "Grit: pitch roughness, doubled periods, saturation.";
-            case pBreath:    return "Air in the voice.";
-            case pBody:      return "Chest resonance and the second, lower voice under big creatures.";
+            case pRasp:      return "Grit: how hard the growl flaps in the throat, how uneven the voice is, and a little heat.";
+            case pBreath:    return "Air in the voice: the breath before, under and after it.";
+            case pBody:      return "The chest, and the bigger voice underneath.";
             case pVariation: return "How different every take is from the next (timing, vowel, throat, effort).";
+            case pRetro:     return "The voice of Ono 1, for low-poly and retro games. Sessions from before Ono 2 open with it on, so they sound the same.";
             case pOutput:    return "Output level.";
             case pCeiling:   return "Maximum output level (look-ahead limiter).";
             default:         return "";

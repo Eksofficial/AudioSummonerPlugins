@@ -15,7 +15,7 @@ Output goes to `website/out/<Name>/`. Only Playwright's Chromium is needed (no p
  "tagline": "one italic sentence",
  "stats": [["4×","oversampled"],["3","bands"],["19","presets"],["Free","no key needed"]],   // exactly four [big, small] pairs
  "caption": "Matterize with the Heavy Punch preset",       // under the screenshot
- "cover": { "motif": "impact", "seed": 3 },                // motifs: wave army speakers solo impact hollow meter room pan fold beast siege
+ "cover": { "motif": "impact", "seed": 3 },                // motifs: wave army speakers solo impact hollow meter flame room pan fold beast siege
  "sections": [                                              // numbered I, II, ... in order
    { "title": "What it is", "paras": ["text with **bold** and *italic*"] },
    { "title": "Getting started", "steps": ["...", "..."] },

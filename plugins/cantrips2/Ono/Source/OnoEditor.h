@@ -10,6 +10,7 @@
 struct TakeInfo
 {
     double seconds = 0.0, f0 = 0.0;
+    int grunt = -1;   // which of your grunts it came from
     std::array<float, 28> peaks {};
     bool have = false;
 };
@@ -24,7 +25,7 @@ public:
     explicit TakeSet (OnoProcessor& p);
     ~TakeSet();
 
-    void poll (int memVersion);                  // from the editor's timer
+    void poll (int memVersion, bool wait);       // from the editor's timer; wait: more grunts are still coming in
     void summon();                                // a fresh batch (new variation)
     std::vector<juce::File> files() const;
     std::vector<TakeInfo> infos() const;
@@ -32,7 +33,9 @@ public:
     int doneCount() const { return renderer.doneCount(); }
     void keep (const std::vector<juce::File>& f);
 
-    bool load (const juce::File& f, juce::String& error);
+    int load (const juce::StringArray& files, juce::String& error);   // how many were kept
+    void removeGrunt (int i);
+    int grunts() const { return gruntCount; }
     void forget();
     void browse (std::function<void (const juce::String&)> done);
     bool hasSound() const { return hasOwn; }
@@ -44,6 +47,7 @@ public:
 
 private:
     void refresh();
+    void store (const std::vector<std::vector<float>>& all, double rate);
     juce::uint64 hash (juce::uint64& look) const;
     void request();
     static ono::Params currentParams (OnoProcessor& p);
@@ -53,6 +57,7 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
     bool hasOwn = false, dirty = true, pendingPlay = false;
     double secs = 0.0;
+    int gruntCount = 0;
     int lastMem = -1, quiet = 0, renderCount = 0, batch = 0;
     juce::uint64 lastHash = 0, lookHash = 0, srcStamp = 0;
     struct Session
@@ -79,11 +84,13 @@ public:
     void fileDragEnter (const juce::StringArray&, int, int) override { dropping = true; }
     void fileDragExit (const juce::StringArray&) override { dropping = false; }
 
-    std::function<void (const juce::File&)> onFile;
+    std::function<void (const juce::StringArray&)> onFiles;
+    std::function<void (int)> onForget;            // right-click on a grunt's mark
     std::function<void (int)> onTake;
     ono::Dsp::View view {};
     bool haveView = false;
     int lastTake = 0;
+    int hoveredGrunt() const { return hover >= 500 && hover - 500 < set.grunts() ? hover - 500 : -1; }
 
 private:
     void update (float dt) override;
@@ -91,7 +98,7 @@ private:
     void stageDown (juce::Point<float> p, const juce::MouseEvent& e) override;
     void stageMove (juce::Point<float> p) override;
 
-    int hitTest (juce::Point<float> p) const;    // 0..9 creature, 100.. sound, 200.. take, 300.. source, 400 figure
+    int hitTest (juce::Point<float> p) const;    // 0..9 creature, 100.. sound, 200.. take, 300.. source and Retro, 400 figure, 500.. grunt marks
     struct Ember { float x, y, vx, vy, life; };
     struct Hatch { float x, y, len, ph; };
     struct Rune { float a, r, len, ph; int kind; };

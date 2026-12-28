@@ -1,12 +1,12 @@
 # Conflagration
 
-*A patch rack*
+*A patch rack you can set on fire: strike the match, and your sound burns card by card until the drop.*
 
-**62** presets · **10** window parts · **0.11.1** current version · **Free** no key needed
+**88** presets · **25** made to burn · **37** cards to patch · **Free** no key needed
 
 ## What it is
 
-A patch rack: draw fuses between sources, modulators, sequencers and effects (a Morse-code sequencer, a candle that burns down, a Lorenz butterfly, an endless stair, echo, reverb, pitch) and automate any dial through sixteen host Slots
+A patch rack you can set on fire. Join effects, movement and rhythm with fuses, then strike the match: a flame runs along them on your song's bars, every card it reaches goes wild, and your patch drops back exactly as you set it.
 
 
 ## Install
@@ -16,14 +16,16 @@ A patch rack: draw fuses between sources, modulators, sequencers and effects (a 
 
 ## First minute
 
-1. Put it on a track with sound.
-2. Try the preset .
-3. Open the gear for more settings.
+1. Put it on a track with sound and press play.
+2. Pick a patch for your sound in the preset menu.
+3. Pick 4 bars and press Strike.
+4. Choose what happens then: Drop back, Burn out or Stay lit.
 
 ## Good to know
 
 - Free: no key.
-- Version 0.10.0.
+- Start playback before the strike: a burn is not picked up from the middle.
+- Version 0.18.1.
 
 ## More
 
