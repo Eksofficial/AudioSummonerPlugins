@@ -35,7 +35,7 @@
   {
    "title": "Getting started",
    "steps": [
-    "Windows: copy **Siegecraft.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
+    "Windows: copy **Siegecraft.vst3** into C:\\Program Files\\Common Files\\VST3, then rescan plugins in your DAW.",
     "Put Siegecraft on a stereo track as an insert. Mono, stereo, 5.1 and 7.1 inputs are accepted; the output may be stereo, 5.1 or 7.1. The track can be silent: the battle plays by itself once the banks have sounds.",
     "First test: choose the preset **The Battle Unfolds**, then press **YOUR SOUNDS...**. Drop a few sound files on the Steel row, the Drums row and the Ambience row, or press **FOLDER...** and pick a folder of your own sounds: Siegecraft sorts them into the banks by their names and by how they sound. To try it before you have sounds, press **STARTER SOUNDS**. Then close the popup.",
     "Press play. The map shows each sound as it happens. Raise **Fury** to make the whole battle fiercer, or drag a regiment on the map to move it. The small map shows only the essentials; press the expand button in its corner for the full map with distances, legend and gauges.",
@@ -350,7 +350,7 @@
   {
    "title": "Presets and tips",
    "paras": [
-    "32 factory presets, plus your own (save, save over, delete in the preset menu). Examples: Shield Wall Clash, Arrow Storm, Cavalry Charge, Duel, Castle Breach, Trebuchet Barrage, The Battle Unfolds, Rout, Arena Gladiators."
+    "47 factory presets, plus your own (save, save over, delete in the preset menu). Examples: Shield Wall Clash, Arrow Storm, Cavalry Charge, Duel, Castle Breach, Trebuchet Barrage, The Battle Unfolds, Rout, Arena Gladiators."
    ],
    "bullets": [
     "Load sounds first, or press STARTER SOUNDS. With empty banks there is nothing to hear.",
@@ -386,9 +386,9 @@
    ]
   },
   {
-   "title": "Presets and version 2.14.1",
+   "title": "Presets and version 2.15.0",
    "paras": [
-    "**47 presets** ship with Siegecraft 2.14.1."
+    "**47 presets** ship with Siegecraft 2.15.0."
    ],
    "bullets": [
     "Init",
@@ -437,7 +437,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Siegecraft is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.12.0."
+    "Siegecraft is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.15.0."
    ]
   }
  ],

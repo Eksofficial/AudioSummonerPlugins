@@ -36,7 +36,7 @@
   {
    "title": "Getting started",
    "steps": [
-    "Windows: copy **Loot.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
+    "Windows: copy **Loot.vst3** into C:\\Program Files\\Common Files\\VST3, then rescan plugins in your DAW.",
     "Put Loot as an insert on a track. Mono, stereo, 5.1 and 7.1 inputs work. The output can be stereo, 5.1 or 7.1. A surround input is folded to one signal for the engine.",
     "Load the preset **Rare Gem**. Click the loot card, or press **PLAY**. You hear the notes with the built-in tink.",
     "Press **ARM** in the Your Sound row, then hit the input: a clap, a click, a short note. That hit is now your sound, with the silence around it cut off. Press PLAY again.",
@@ -59,13 +59,13 @@
    ],
    "paras": [
     "Kind and Rarity decide which notes play. Root transposes them and Step sets the time between them. Your sound is pitched to each note, folded into an octave so it keeps its character, and rings. The layers sit on top. The Shine tail and the Width spread are shared by everything. Your track's own sound is mixed in with **Dry Input**, and a look-ahead limiter holds the **Ceiling**.",
-    "It plays when you press PLAY or click the loot card, or on every hit of the input if **Trigger** (in the gear) is set to *Input Hits*. PLAY always gives the same take, the one you drag out; **ANOTHER TAKE** rolls a new one. **ARM** is off while **Lock Random** is on."
+    "It plays when you press PLAY or click the loot card, or on every hit of the input if **Trigger** (in the settings, the diamond button) is set to *Input Hits*. PLAY always gives the same take, the one you drag out; **ANOTHER TAKE** rolls a new one. **ARM** is off while **Lock Random** is on."
    ]
   },
   {
    "title": "The window",
    "paras": [
-    "At the top are the eight **Kinds** and the **Rarity** track. On the left is the **loot card**: click it to hear the loot. Under it are the notes it climbs. On the right are the four **layers**, the **Flavour** and six dials. The buttons and the things to drag out are at the bottom. The window takes the colours of the Kind. Drop a sound file on a layer to load it there; dropped anywhere else it becomes Your Sound. The gear holds Light mode, Trigger, Dry Input, Ceiling and Lock Random (and, on a surround output, the LFE send)."
+    "At the top are the eight **Kinds** and the **Rarity** track. On the left is the **loot card**: click it to hear the loot. Under it are the notes it climbs. On the right are the four **layers**, the **Flavour** and six dials. The buttons and the things to drag out are at the bottom. The window takes the colours of the Kind. Drop a sound file on a layer to load it there; dropped anywhere else it becomes Your Sound. The settings (the diamond button) hold Light mode, Trigger, Dry Input, Ceiling and Lock Random (and, on a surround output, the LFE send)."
    ],
    "table": {
     "cols": [
@@ -248,7 +248,7 @@
     "**Tail:** the plugin asks the host for a 10 second tail, so the loot rings out after the transport stops.",
     "**Channels:** input mono, stereo, 5.1 or 7.1 (a surround input is folded to left and right). Output stereo, 5.1 or 7.1.",
     "**CPU:** light. Only a short burst of notes plays at a time.",
-    "**Automation:** every dial and every setting in the gear can be automated.",
+    "**Automation:** every dial and every setting in the settings can be automated.",
     "**Saved with the project:** the settings and the sounds you loaded or recorded, so the project reopens the same.",
     "**Licence:** one-time key, entered in the window (works offline)."
    ]
@@ -263,9 +263,9 @@
    ]
   },
   {
-   "title": "Presets and version 3.0.0",
+   "title": "Presets and version 3.1.0",
    "paras": [
-    "**39 presets** ship with Loot 3.0.0."
+    "**39 presets** ship with Loot 3.1.0."
    ],
    "bullets": [
     "Init",
@@ -312,13 +312,13 @@
   {
    "title": "Dark and Light",
    "paras": [
-    "The window has two looks, Dark and Light. Light is warm parchment with dark brown ink; the loot card stays dark. Turn it on with the Light mode button in the settings (the gear). The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
+    "The window has two looks, Dark and Light. Light is warm parchment with dark brown ink; the loot card stays dark. Turn it on with the Light mode button in the settings (the diamond button). The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Loot is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 3.0.0."
+    "Loot is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 3.1.0."
    ]
   }
  ],
