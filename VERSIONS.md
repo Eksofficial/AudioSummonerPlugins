@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.9.1 | Castbound | 1.22.0 |
 | Matterize | 1.15.1 | Leviathan | 1.14.0 |
 | Warband | 2.5.1 | Loot | 3.1.2 |
-| Beastiary | 1.37.1 | Lich | 3.10.1 |
+| Beastiary | 1.37.1 | Lich | 4.0.0 |
 | Siegecraft | 2.15.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.15.1 |
@@ -144,6 +144,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Lich 4.0.0 (2026-12-28): a clean voice, and a smaller plugin
+- The buzz and grit came from the pitch shift, not the effects: its pulse marks jumped between the two sides of the wave and its pitch came 20 ms late. Both are fixed. On the low test voice, 5 semitones down, there is about 8 dB less noise between the harmonics (-11.3 dB, it was -3.6).
+- 34 controls instead of 66: Pitch, Size, Chest, Alive; Growl (four kinds) and Breath; Under and Pack; Room, Distance, Echo; the Beast, the takes and the breathing between words. Rot, Rasp, Hex, The Dead, Possession, Tier, Slam and the rest are gone; `docs/LICH.md` lists where each one went.
+- Growl is made in the voice's own pulses and leaves the note steady. Under is a larger throat an octave or two down, not a sine. Pack is up to six throats. No creature's tone rings.
+- 30 presets, all new, each with its own mix of parts instead of growl on everything; within about 2 dB of the input's level, but for Distant Warning.
+- A new window: WHAT YOU HEAR shows each part with a bar and an on/off dot, and four cards hold the rest. The Beast and the takes open in the same panel.
+- Latency is 74 ms (it was 48). A 3.x session opens with its settings translated to the nearest new ones, so it does not sound the same.
 ### Forsaken 0.4.0 (2026-12-28): it chooses where to cut
 From the first review round ("a lookahead in live mode so it automatically chooses where to cut").
 - **Three ways to cut, on the live screen.** Exact: on the very next sample, as before. **Best spot**: you ask, and the cut goes to the best place just before that, never later. **By itself**: every new sound is let through for a while (0.60 s, drag it) and then cut once, with nobody pressing anything; 0.4 s of quiet lies between two sounds.

@@ -63,6 +63,7 @@ Tune from my listening notes:
 - **Forsaken** 0.4.0 (`docs/FORSAKEN.md`): Best spot and By itself on real recordings, the 0.4 s between two sounds; the ten endings, preset levels (Overload is about +7 dB), and how the endings sit in surround.
 - **Reaver** 2.5.0 (`docs/REAVER.md`): the two modes in a DAW. Castbound stays until I say to retire it; then its licence note, website page and Reaver's manual and picture. The gear pop-ups of the other kit plugins still open without `GearPopup` (`docs/KIT.md`).
 - **Farcall** 4.0.0 (`docs/CANTRIPS.md`): the angle in stereo, headphones and surround, how far the place leans, The Abyss without its storm.
+- **Lich** 4.0.0 (`docs/LICH.md`): the new voice on your own recordings, the four growls, the 30 presets and their levels, how strong Under and Pack are.
 - **Cataclysm** 3.0.0 (`docs/CATACLYSM.md`): the one dial by ear on real hits, voices and full mixes, and an old 2.x session opened in a DAW.
 - **Scour, Trim, Throng, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings.
 

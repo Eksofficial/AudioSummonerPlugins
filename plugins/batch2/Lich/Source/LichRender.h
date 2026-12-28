@@ -156,7 +156,7 @@ namespace lch::render
         d->setParams (params.data());
         d->setPitchTrack (&tr.f0, &tr.voiced, tr.hop);
         const int lat = d->getLatencySamples();
-        const double echoS = params[(size_t) pEcho] > 0.5f ? params[(size_t) pEchoTime] * 0.001 * (1.0 + 6.0 * params[(size_t) pEchoFb] / 100.0) : 0.0;
+        const double echoS = params[(size_t) pEcho] > 0.5f ? params[(size_t) pEchoTime] * 0.001 * (1.0 + 6.0 * params[(size_t) pEchoRepeats] / 100.0) : 0.0;
         // 3.2.2: the tail runs at least 1.5 s (and the echo), then on until 0.1 s stays 60 dB under the peak, at most 8 s more
         // (an idle-breathing creature ends between two breaths, not in the middle of one)
         const int minTail = (int) ((1.5 + std::min (6.0, echoS)) * sr), maxTail = minTail + (int) (8.0 * sr);
