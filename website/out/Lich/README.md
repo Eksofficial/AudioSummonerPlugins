@@ -2,11 +2,11 @@
 
 *Your voice, undead: speak into it and a ghoul, wraith, demon or dragon answers.*
 
-**12** creatures · **12** chain modules · **46** presets, Init included · **Key** one-time, works offline
+**12** creatures · **34** controls · **30** presets, and Init · **Key** one-time, works offline
 
 ## What it is
 
-Lich turns a voice into a creature: ghoul, wraith, demon, dragon and seven more. Your pitch is tracked, then a chain of twelve modules adds growls, doubles, harmony, echoes, rot and possession. Creature and Clarity blend your own voice back in.
+Lich turns a voice into a creature: ghoul, wraith, demon, dragon and eight more. Your voice is spoken again from another throat; add growl, breath, a deeper voice under yours, a pack beside you and a place to stand in.
 
 
 ## Install
@@ -19,17 +19,16 @@ Lich turns a voice into a creature: ghoul, wraith, demon, dragon and seven more.
 
 1. Load the preset Lich: Archlich.
 2. Speak or play a dialogue line through the track.
-3. Drag the skull up and down for Pitch, sideways for Rot.
-4. Click a module on the chain to open it in the Spell card.
+3. Drag the figure up and down for Pitch, sideways for Size.
+4. Under What you hear, click a dot to switch a part off and on, or drag its bar.
 
 ## Good to know
 
 - One-time key, works offline.
-- Latency is about 48 ms. Pre-whisper adds about 0.4 s while it is on, and your DAW compensates.
-- Output is stereo, 5.1 or 7.1. Headphones (Binaural) is in the gear popup.
-- 36 presets (Init plus 35).
-- Optional Slam stage (gear popup): Slam, Squash, Punch, Crunch.
-- Mix-ready: Polish closes the gaps, Leveler steadies your level, Auto Level lands the creature a little above you.
+- Latency is 74 ms, and your DAW compensates.
+- Output is stereo, 5.1 or 7.1. Headphones (Binaural) is behind the gear.
+- 30 presets, and Init.
+- A project made with version 3 opens with its settings moved to the nearest new ones, and will sound different.
 
 ## More
 
