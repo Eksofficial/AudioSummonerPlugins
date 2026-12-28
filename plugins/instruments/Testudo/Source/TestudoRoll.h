@@ -57,6 +57,9 @@ namespace tst
                 }
                 else if (! among (id, { pVolume, pWidth, pVary })) turn (v, kParams, id, q.second, c, r, false);
             }
+            // the level that goes with the new walls, so that rolls come out about as loud as each other (on Vary, when most shields changed)
+            int taken = 0; for (bool q : whole) taken += q ? 1 : 0;
+            if (c.strength == kNew || (c.strength == kVary && 2 * taken > kShields)) for (const auto& q : l) if (q.first == pVolume) set (v, kParams, pVolume, q.second);
         }
         if (c.what & kFeel) { sk::roll::Rng r = rngOf (c, me, 4); feel (p, c, b, r); loose (v, kParams, c, r, pVary, pRandom, pRandomEnd - pRandom); }
     }

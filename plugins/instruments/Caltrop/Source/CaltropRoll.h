@@ -42,6 +42,8 @@ namespace clt
         {
             sk::roll::Rng r = rngOf (c, me, 2), from = rngOf (c, me, 3); sk::roll::Lots l; lots (from, l);
             for (const auto& q : l) if (! among (q.first, { pVolume, pWidth, pVary, pTune })) turn (v, kParams, q.first, q.second, c, r, among (q.first, { pUnder, pThings, pRoll, pRate, pHexKind }));
+            // the level that goes with the new source, so that rolls come out about as loud as each other
+            if (c.strength != kNudge) { float un = -1.0f, level = v[pVolume]; for (const auto& q : l) if (q.first == pUnder) un = q.second; else if (q.first == pVolume) level = q.second; if (v[pUnder] == un) set (v, kParams, pVolume, level); }
         }
         if (c.what & kFeel) { sk::roll::Rng r = rngOf (c, me, 4); feel (p, c, b, r); loose (v, kParams, c, r, pVary, pRandom, pRandomEnd - pRandom); }
     }

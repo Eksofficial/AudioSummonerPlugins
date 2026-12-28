@@ -781,7 +781,8 @@ void CaltropEditor::Tabs::paint (juce::Graphics& g)
             const auto r = place (i).toFloat().reduced (1.0f);
             if (i >= 3) { sk::gm::tab (g, r, i == 3 ? "Sound" : "Detail", ed.page == i - 3, under == i); continue; }
             const int un = juce::roundToInt (i == 0 ? ed.typed.getParam (pUnder) : ed.typed.engineForUi().rowValue (i, pUnder)), pre = i == 0 ? ed.typed.getPresetIndex() : ed.typed.engineForUi().rowPreset (i);
-            sk::gm::tab (g, r, pre >= 0 && pre < kNumPresets ? juce::String (presets()[(size_t) pre].name) : juce::String (kUnderNames[juce::jlimit (0, kNumUnder - 1, un)]), ed.strip.pen == i, under == i, "ROW " + juce::String (i + 1));
+            sk::gm::tab (g, r, pre >= 0 && pre < kNumPresets ? juce::String (presets()[(size_t) pre].name) : juce::String (kUnderNames[juce::jlimit (0, kNumUnder - 1, un)]), ed.strip.pen == i, under == i, "ROW " + juce::String (i + 1),
+                         sk::rite::pal().accent, [un] (juce::Graphics& to, juce::Rectangle<float> area, juce::Colour ink, juce::Colour second) { drawSource (to, un, area, ink, second); });
         }
         return;
     }

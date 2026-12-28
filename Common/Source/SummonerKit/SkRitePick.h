@@ -62,6 +62,16 @@ namespace sk::rite
             if (b.getHeight() >= 30.0f)
             {
                 sk::gm::panel (g, b, 7.0f, juce::Colour (sk::gm::theme().panel), over ? 0.95f : 0.62f * a, 0.22f * a, on ? P.accent : juce::Colour(), false);
+                if (picture)
+                {   // the picture at the left, the name small over the choice
+                    picture (g, v, b.withWidth (b.getHeight()).reduced (3.5f).translated (3.0f, 0.0f), P.ink.withMultipliedAlpha (a), P.accent.withMultipliedAlpha (a));
+                    const auto w = b.withTrimmedLeft (b.getHeight() + 4.0f).withTrimmedRight (6.0f);
+                    g.setColour (sk::gm::gold (a)); g.setFont (sk::gm::book (9.0f).withExtraKerningFactor (0.1f));
+                    g.drawText (name.toUpperCase(), w.withHeight (10.0f).translated (0.0f, 3.0f), juce::Justification::centredLeft, false);
+                    g.setColour (P.ink.withMultipliedAlpha (a)); g.setFont (sk::gm::book (15.0f));
+                    g.drawFittedText (s, w.withTrimmedTop (11.0f).withTrimmedBottom (1.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
+                    return;
+                }
                 auto t = b.reduced (10.0f, 0.0f);
                 g.setFont (sk::gm::book (10.0f).withExtraKerningFactor (0.1f));
                 const float nw = name.isEmpty() ? 0.0f : juce::jmin (t.getWidth() * 0.45f, juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), name.toUpperCase()) + 4.0f);

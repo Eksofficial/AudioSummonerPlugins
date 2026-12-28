@@ -120,11 +120,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.2.0 |
 | | | Tank | 0.2.0 |
 | | | Forsaken | 0.3.0 |
-| | | Deadfall | 0.11.1 |
-| | | Caltrop | 0.9.1 |
-| | | Springald | 0.9.0 |
-| | | Testudo | 0.9.1 |
-| | | Palisade | 0.6.0 |
+| | | Deadfall | 0.12.0 |
+| | | Caltrop | 0.10.0 |
+| | | Springald | 0.10.0 |
+| | | Testudo | 0.10.0 |
+| | | Palisade | 0.7.0 |
 | DownmixCheck | 1.16.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.10.2 | | |
@@ -142,6 +142,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Deadfall 0.12.0, Caltrop 0.10.0, Springald 0.10.0, Testudo 0.10.0, Palisade 0.7.0 (2026-12-28): the pictures are back on the buttons
+- The source buttons show a picture of what is chosen again, and so do Caltrop's rows, Testudo's shields and Palisade's stakes, in dark and light. The small "Row 1" on Caltrop's tabs no longer touches the edge.
+- Caltrop and Testudo: the dice's Sounds also set the volume that goes with the new sound, as Cast lots does, so rolls come out closer in level (4 in 5 within about 7 dB, before about 9). A Nudge leaves the volume alone.
+
 ### Deadfall 0.11.1, Caltrop 0.9.1, Testudo 0.9.1 (2026-12-28): songs play the right sections and keep their sounds' tuning
 - Deadfall with a fall in time (1/8 to 1 bar): the Muster's order line no longer sends it back to the section before when it changes over early for its first hit.
 - Songs and the dice's Pitch: Caltrop and Testudo move into the key the short way from where their sound is tuned. Low gongs stay low, high hats high, and Testudo's shields keep the steps between them (before, every shield got the same tuning). Songs sound different where a preset has a tuning of its own.

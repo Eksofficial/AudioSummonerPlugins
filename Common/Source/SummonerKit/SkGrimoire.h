@@ -149,6 +149,24 @@ namespace sk::gm
         g.drawFittedText (word, t.toNearestInt(), juce::Justification::centred, 1, 0.7f);
     }
 
+    // the same with a picture at the left (picture (g, area, ink, second colour)); the small line sits clear of the key's edge
+    template <class Picture>
+    inline void tab (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& word, bool chosen, bool over, const juce::String& small, juce::Colour accent, Picture&& picture)
+    {
+        const auto q = r.withTrimmedBottom (1.5f); const auto ink = keyInk (chosen);
+        key (g, q, chosen, over);
+        picture (g, q.withWidth (q.getHeight()).reduced (2.5f).translated (3.0f, 0.0f), ink, chosen ? ink.withAlpha (0.6f) : accent);
+        auto t = q.withTrimmedLeft (q.getHeight() + 3.0f).withTrimmedRight (4.0f);
+        if (small.isNotEmpty())
+        {
+            g.setColour (ink.withAlpha (0.7f)); g.setFont (book (8.0f).withExtraKerningFactor (0.1f));
+            g.drawText (small, t.withHeight (9.0f).translated (0.0f, 3.0f), juce::Justification::centredLeft, false);
+            t = t.withTrimmedTop (10.0f).withTrimmedBottom (1.0f);
+        }
+        g.setColour (ink); g.setFont (book (small.isNotEmpty() ? 12.5f : 13.5f));
+        g.drawFittedText (word, t.toNearestInt(), small.isNotEmpty() ? juce::Justification::centredLeft : juce::Justification::centred, 1, 0.7f);
+    }
+
     //==========================================================================
     // A thrown blot of ink: a ragged round, long points and drops. The same for the same seed.
     // topReach below 1 shortens the points and drops that fly upwards, so a big blot stays clear of the header above it.
