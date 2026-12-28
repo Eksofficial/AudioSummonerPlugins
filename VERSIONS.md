@@ -90,11 +90,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.6.0 |
 | | | Reach | 1.6.0 |
 | | | Delve (retired) | 1.4.0 |
-| | | Prism | 4.0.1 |
+| | | Prism | 4.0.2 |
 | | | Vane | 1.26.1 |
 | | | Chantry | 1.31.0 |
 | | | Chisel | 1.28.0 |
-| | | Nimbus | 1.24.0 |
+| | | Nimbus | 1.24.1 |
 | | | Anvil | 1.20.1 |
 | | | Warden | 1.11.1 |
 | | | Fray | 1.15.0 |
@@ -142,6 +142,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Prism 4.0.2, Nimbus 1.24.1 (2026-12-28): echoes that never died, and clicks
+- **Prism:** with Feedback and Repeat Dry both high the echoes never died away; Repeat now goes round a record of its own. Freeze keeps the loop length it started with (changing Length under it could click). Changing Feeds Back or Echoes under Feedback no longer ticks.
+- **Nimbus:** Reverb Time, Shimmer Mod and Room Size no longer click when they change while sound plays: all three glide sample by sample. A shrinking room bends the pitch up while it glides.
+- Both: the factory presets sound exactly as before.
+
 ### Prism 4.0.1 (2026-12-28): Purge no longer clicks, and only Times From hands the times to the stone
 - Purge on a sound that is still playing: the echoes come back faded in instead of with a click.
 - Purge now also clears a frozen loop and what Repeat was about to play again.

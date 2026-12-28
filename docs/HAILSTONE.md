@@ -51,15 +51,7 @@ hits after it (the loudest 16). Only numbers go into the settings; none of the r
 - The export uses at least 30 % Humanise, so that eight seeds give eight different files.
 
 ## Against Prism
-| | Prism | Hailstone |
-|---|---|---|
-| What repeats | a pattern of up to 8 echoes that feeds back | 16 separate echoes, each once |
-| Pitch, filter, place | per echo, drawn | per echo, drawn |
-| Builds up into | washes, shimmer, reversed clouds | nothing: it stays a sequence of events |
-| Times | Time and Pattern, nudged by hand | drawn, a falling stone, or a recording's rhythm |
-| Made for | tails, atmospheres, crystallised pads | hits: ricochets, debris, trails, footfalls |
-
-Hailstone has no shimmer, no reversed grains and no long feedback on purpose. Keep it so.
+Prism 4.0 is built on a copy of this engine and does everything Hailstone does (`docs/PRISM.md`), so Hailstone is to be replaced by another plugin.
 
 ## Tests (`tests/`)
 `t_terrain` (landings against closed forms and an independent stepped integration), `t_core` (echo times to the sample, pitch, speakers, silence,

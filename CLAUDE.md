@@ -51,10 +51,10 @@ Tune from my listening notes:
 - **Deathwatch** 0.1.1 (`docs/DEATHWATCH.md`): preset levels, the food sounds and the four woods by ear; free for now.
 - **Cabal** 1.16.0: the six front instruments' sounds by ear (presets, controls, loops); a knob on World takes a few seconds to redraw. Workshop: tune the sounds (100 are new), the swell, the Chant and Wail voices, the composer, Fire/Cloth/Tech/Deep in Flight and CPU with many notes;
   check drag-out in a DAW; state and render tests don't build in one go. 1.1 list: `docs/cabal/HANDOFF.md`.
-- **Prism** 4.0.0 (`docs/PRISM.md`): on Hailstone's engine; preset levels, Feedback and Reverse by ear; Hailstone to be retired later (Cabal includes its patterns).
+- **Prism** 4.0.2 (`docs/PRISM.md`): preset levels, Feedback and Reverse by ear.
 - **Gradient** 0.1.1 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
 - **Afterimage** (Ashes 0.7.0, Ashes FX; `docs/ASHES.md`): Loss, Smear, levels; its worst settings with 6 notes on Play overrun at 96 kHz.
-- **Hailstone** 0.1.1 (`docs/HAILSTONE.md`): preset levels, Shatter, the surfaces and Terrain's feel; echoes are mono inside.
+- **Hailstone** 0.1.1: Prism covers it; to be replaced by a new plugin that keeps its colours (pick one; Cabal includes its patterns, so its code goes to `retired/`).
 - **Tank** 0.1.1 (`docs/TANK.md`): the kick's force curve and level, the six spring sets, Heat's howl, preset levels.
 - **Forsaken** 0.2.0 (`docs/FORSAKEN.md`): the ten endings, preset levels (Overload is about +7 dB), and how the endings sit in surround.
 - **Effigy, Scour, Trim, Throng, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings.

@@ -71,6 +71,7 @@ namespace prm
             xf = (int) std::lround (0.001 * sr);
             tape.init ((int) ((kMaxSeconds * 2.05 + 1.6) * sr) + 4096);      // twice the longest pattern: Freeze looks one length further back
             soft.init ((int) ((kMaxSeconds * 2.05 + 1.6) * sr) + 4096);
+            clean.init ((int) ((kMaxSeconds * 1.02 + 1.6) * sr) + 4096);     // what Repeat reads: the sound and its repeats, never the echoes fed back
             coarse.assign ((size_t) (tape.size / 8), 0.0f);
             pre.init (ahead + 64);
             fir.assign (kFir, 0.0);
@@ -93,7 +94,7 @@ namespace prm
 
         void reset()
         {
-            tape.clear(); soft.clear(); pre.clear(); std::fill (coarse.begin(), coarse.end(), 0.0f); coarseSum = 0;
+            tape.clear(); soft.clear(); clean.clear(); pre.clear(); std::fill (coarse.begin(), coarse.end(), 0.0f); coarseSum = 0;
             w = 0; evHead = 0; repHead = repTail = 0; lastLoud = -1; fast = slow = 0; hold = 0; gate = 0; fbLp = fbHp = 0; variation = 0; openFrom = openTo = -1; baseStamp = 0; softDue = 0; lastHit = -1000000; tapeEnv = 0;
             for (auto& s : patStamp) s = 0;
             for (auto& s : patVar) s = 0xffffffffu;
@@ -200,19 +201,21 @@ namespace prm
             double fb = 0.0;
             if (repeatNow > 1.0e-4)
             {
-                const double r = past (periodSmp) * repeatNow;
+                const double r = (w - periodSmp < floorW ? 0.0 : clean.readInt (periodSmp - 1)) * repeatNow;
                 fbLp += (r - fbLp) * fbC; fbHp += (fbLp - fbHp) * fbH; fb = fbLp - fbHp;
             }
             // ---- Purge: the echoes fade out, what the tape holds is forgotten, and they fade in again
             if (purgeStage == 1) { purgeGain -= 1.0 / (0.004 * sr); if (purgeGain <= 0.0) { purgeGain = 0.0; empty(); purgeStage = 2; purgeRise = 0; } }
             else if (purgeStage == 2) { purgeGain += 1.0 / (0.004 * sr); if (purgeGain >= 1.0) { purgeGain = 1.0; purgeStage = 0; } }
             double tw = xd + fb + loopIn;
+            // Repeat goes round a record of its own, so that it cannot add its gain to Feedback's (together they never died away)
+            double cw = (xd + fb) * (1.0 - holdG);
             // ---- Freeze: the last pattern length goes round; its seam is crossfaded on the first pass, then stays
             holdG = held ? std::min (1.0, holdG + 1.0 / (0.006 * sr)) : std::max (0.0, holdG - 1.0 / (0.006 * sr));
             if (holdG > 0.0)
             {
-                if (holdAt < 0) holdAt = w;
-                const int per = periodSmp;
+                if (holdAt < 0) { holdAt = w; holdPer = periodSmp; }   // the length it froze at: changing Length or the tempo leaves the loop alone
+                const int per = holdPer;
                 double loop = past (per);
                 const int fadeN = std::min (per / 4, (int) (0.008 * sr)), k = (int) ((w - holdAt) % per);
                 if (k >= per - fadeN && 2 * per < tape.size - 8) { const double u = (double) (k - (per - fadeN) + 1) / fadeN; loop += u * (past (2 * per) - loop); }
@@ -220,8 +223,9 @@ namespace prm
             }
             else holdAt = -1;
             // after a Purge the tape starts again from nothing: faded in, so that a sound still playing comes back without a click
-            if (purgeRise < 1.0) { purgeRise = std::min (1.0, purgeRise + 1.0 / (0.006 * sr)); tw *= purgeRise * purgeRise * (3.0 - 2.0 * purgeRise); }
+            if (purgeRise < 1.0) { purgeRise = std::min (1.0, purgeRise + 1.0 / (0.006 * sr)); const double up = purgeRise * purgeRise * (3.0 - 2.0 * purgeRise); tw *= up; cw *= up; }
             tape.push (tw);
+            clean.push (cw);
             if (std::abs (tw) > 1.0e-6) lastLoud = w;
             coarseSum += tw; if ((w & 7) == 7) { coarse[(size_t) ((w >> 3) & (int64_t) (coarse.size() - 1))] = (float) (coarseSum * 0.125); coarseSum = 0; }
             // the soft tape lags the tape by half its filter; its readers know
@@ -251,7 +255,7 @@ namespace prm
             // ---- Feedback: what goes back to the tape with the next sample
             loopGain += (feedback - loopGain) * 0.002;
             {
-                loopLp += (back * backTrim - loopLp) * loopC;
+                loopLp += (back - loopLp) * loopC;
                 loopHp += (loopLp - loopHp) * fbH;
                 double y = (loopLp - loopHp) * loopGain;
                 if (std::abs (y) > 0.8) y = std::copysign (0.8 + 0.2 * std::tanh ((std::abs (y) - 0.8) * 5.0), y);
@@ -347,9 +351,9 @@ namespace prm
             sk::Pan pan, tPan; bool panSet = false; double az = 0, el = 0, dist = 1;
             sk::BinObj bin; int tail = 0; uint32_t stamp = 0; bool on = false;
             double mute = 1, dip = 1; bool dipping = false; int surf = 0;
-            double rv = 0, rvT = 0, gph = 0, grainLen = 1000, fbTrim = 1;   // backwards: how much, the piece's place and length; what Feedback takes
+            double rv = 0, rvT = 0, gph = 0, grainLen = 1000, fbTrim = 1, fbW = 0, fbWT = 0;   // backwards: how much, the piece's place and length; what Feedback takes
             double gDelay[2] = {}, gSpan[2] = {}, gRate[2] = { 1, 1 }, gWas[2] = { 1, 1 };   // each backwards piece keeps what it started with, so a change makes no click
-            void reset() { a = b = 0; fade = 0; next = 0; lastEv = -1; landed = 0; dueOf = -1; dueStamp = 0; muted = false; gain = 0; f.reset(); for (auto& p : part) p.reset(); b1 = b2 = 0; panSet = false; tail = 0; stamp = 0; on = false; mute = 1; dip = 1; dipping = false; surf = 0; dTape = 0; var = 0; rv = rvT = 0; gph = 0; grainLen = 1000; fbTrim = 1; gSpan[0] = gSpan[1] = 0; gWas[0] = gWas[1] = 1; bin.reset(); }
+            void reset() { a = b = 0; fade = 0; next = 0; lastEv = -1; landed = 0; dueOf = -1; dueStamp = 0; muted = false; gain = 0; f.reset(); for (auto& p : part) p.reset(); b1 = b2 = 0; panSet = false; tail = 0; stamp = 0; on = false; mute = 1; dip = 1; dipping = false; surf = 0; dTape = 0; var = 0; rv = rvT = 0; gph = 0; grainLen = 1000; fbTrim = 1; fbW = fbWT = 0; gSpan[0] = gSpan[1] = 0; gWas[0] = gWas[1] = 1; bin.reset(); }
         };
         struct Shard { bool on = false, dying = false; double r = 0, rate = 1, env = 0, dec = 0.999, att = 0, attC = 1, g = 0, plain = 1; Svf f, ring; int type = 2; double ringG = 0; sk::Pan pan; double lv = 0; int left = 0; };
         struct Pend { int64_t due = 0, pos = 0; int echo = 0; double rate = 1, g = 0, tau = 0.05, az = 0, el = 0, dist = 1, hz = 500; bool soft = false; float roll = 0; };
@@ -438,7 +442,13 @@ namespace prm
                 sum += std::max (0.0, v.tGain);
                 if (v.dTape > lt) { lt = v.dTape; latest = i; }
             }
-            backTrim = feedAll ? 1.0 / std::max (1.0, sum) : latest >= 0 ? 1.0 / std::max (1.0, voice[latest].tGain) : 0.0;
+            const double backTrim = feedAll ? 1.0 / std::max (1.0, sum) : latest >= 0 ? 1.0 / std::max (1.0, voice[latest].tGain) : 0.0;
+            for (int i = 0; i < kEchoes; ++i)
+            {
+                auto& v = voice[i];
+                v.fbWT = (feedAll ? v.on && v.dTape >= (int) (0.01 * sr) : i == latest) ? backTrim : 0.0;
+                if (first) v.fbW = v.fbWT;
+            }
             first = false;
         }
 
@@ -610,7 +620,7 @@ namespace prm
             v.gain += (v.tGain - v.gain) * 0.008; v.plain += (v.tPlain - v.plain) * 0.004; v.partMix += (v.tPartMix - v.partMix) * 0.004;
             if (v.bright < 1.0) { v.b1 += (x - v.b1) * v.bright; v.b2 += (v.b1 - v.b2) * v.bright; x = v.b2; } else v.b1 = v.b2 = x;
             if (! v.open) x = v.f.process (x, v.type) * v.fComp;
-            if (feedback > 0.0 && (feedAll ? v.dTape >= (int) (0.01 * sr) : i == latest)) back += x * v.gain * v.fbTrim * v.dip;
+            if (feedback > 0.0) { v.fbW += (v.fbWT - v.fbW) * 0.002; if (std::abs (v.fbWT - v.fbW) < 1.0e-6) v.fbW = v.fbWT; back += x * v.gain * v.fbTrim * v.dip * v.fbW; }   // (who is fed back changes over about 10 ms: no tick)
             double y = x * v.plain;
             if (v.partMix > 1.0e-4) { double s = 0; for (int k = 0; k < v.nPart; ++k) { double lp, bp; v.part[k].run (x, lp, bp); s += bp * v.part[k].k * v.partG[k]; } y += s * v.partMix; }
             if (v.dipping) v.dip = std::max (0.0, v.dip - dipStep); else if (v.dip < 1.0) v.dip = std::min (1.0, v.dip + dipStep);
@@ -756,7 +766,7 @@ namespace prm
         float par[kNumParams] = {}; bool havePar = false, first = true;
         unsigned int seed = 1; uint32_t stamp = 1, variation = 0;
 
-        sk::Ring tape, soft, pre; std::vector<float> coarse; double coarseSum = 0; std::vector<double> fir; bool needSoft = false;
+        sk::Ring tape, soft, pre, clean; std::vector<float> coarse; double coarseSum = 0; std::vector<double> fir; bool needSoft = false;
         int64_t w = 0, lastLoud = -1, softDue = 0, lastHit = -1000000; double tapeEnv = 0;
         double fast = 0, slow = 0, fastRel = 0, slowUp = 0, slowDn = 0, ratio = 2, floorLvl = 0.001; int hold = 0, hits = 0;
         double gate = 0, gateRel = 0.01, dipStep = 0.01; int64_t openFrom = -1, openTo = -1; int gateLen = 0; bool onHits = false;
@@ -774,8 +784,8 @@ namespace prm
         sk::Spatial spatial; sk::Limiter limiter;
         std::vector<float> memAudio_, memMeta_; int slotCap = 0, memVersion = 0, playPos = -1; bool captureAllowed = false; sk::Capture capture;
         // Feedback, Freeze, Purge, Wobble
-        double feedback = 0, loopGain = 0, loopIn = 0, loopLp = 0, loopHp = 0, loopC = 1, back = 0, backTrim = 1; int latest = -1; bool feedAll = false;
-        bool held = false, purgeWas = false; double holdG = 0, purgeGain = 1, purgeRise = 1; int purgeStage = 0; int64_t holdAt = -1, floorW = 0;
+        double feedback = 0, loopGain = 0, loopIn = 0, loopLp = 0, loopHp = 0, loopC = 1, back = 0; int latest = -1; bool feedAll = false;
+        bool held = false, purgeWas = false; double holdG = 0, purgeGain = 1, purgeRise = 1; int purgeStage = 0; int64_t holdAt = -1, floorW = 0; int holdPer = 1;
         double wobPh = 0, wobInc = 0, wobDepth = 0, wobTarget = 0;
         std::shared_ptr<CastTake> cast;
     };

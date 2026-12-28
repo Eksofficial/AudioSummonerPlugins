@@ -26,7 +26,7 @@ namespace prm
             case pGrain:    return "How long a piece each reversed echo plays backwards.";
             case pWobble:   return "Tape wow: every echo's time drifts a little, on its own.";
             case pWobRate:  return "How fast the wobble moves.";
-            case pHold:     return "Stops new sound going in and repeats the last pattern length of the delay until you switch it off.";
+            case pHold:     return "Stops new sound going in and repeats the last pattern length of the delay until you switch it off. The loop keeps the length it started with.";
             case pPurge:    return "Empties the delay.";
             case pDuckAtk:  return "How fast Duck turns the echoes down.";
             case pDuckRel:  return "How fast the echoes come back after the sound stops.";

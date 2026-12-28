@@ -150,8 +150,8 @@ namespace nmb
                 qualityNow = q; bufLen = newLen; stereoBuf = kQualityStereo[q]; lofiLvl = kQualityLofi[q]; lofi = lofiLvl > 0; holdN = 0;
             }
             rev = v[pReverb] * 0.01;
-            revSizeT = v[pRevSize] * 0.01 * 1.3; revTimeV = v[pRevTime]; revDampHz = 20000.0 * std::pow (0.07, v[pRevDamp] * 0.01); revModV = 0.3 + 2.4 * v[pRevMod] * 0.01;
-            if (! gSnap || ! ran) revSizeS = revSizeT;
+            revSizeT = v[pRevSize] * 0.01 * 1.3; revTimeT = v[pRevTime]; revDampHz = 20000.0 * std::pow (0.07, v[pRevDamp] * 0.01); revModT = 0.3 + 2.4 * v[pRevMod] * 0.01;
+            if (! gSnap || ! ran) { revSizeS = revSizeT; revTimeV = revTimeT; revModV = revModT; }
             setFdn();
             for (auto& f : fdn) f.setDiffusion (0.72);
             preSamples = v[pRevPre] * 0.001 * sr;
@@ -338,8 +338,14 @@ namespace nmb
             // 1.19.0, after Clouds: a frozen buffer cannot take feedback, so Feedback opens the reverb instead (the freeze blooms, over about 1.5 s)
             freezeLp += ((frozen ? 1.0 : 0.0) - freezeLp) * freezeK;
             revS = glide (revS, std::min (1.0, rev + feedback * (2.0 - feedback) * freezeLp)); rvWidthS = glide (rvWidthS, rvWidth); rvDuckS = glide (rvDuckS, rvDuck);
-            if (revSizeS != revSizeT) { revSizeS += (revSizeT - revSizeS) * sizeK; if (std::abs (revSizeT - revSizeS) < 1.0e-5) revSizeS = revSizeT; if ((tick & 15) == 0 || revSizeS == revSizeT) setFdn(); }
-            if (revS > 0.001) revHold = (int) ((1.5 * revTimeV + 0.5) * sr);
+            // Room Size, Reverb Time and Shimmer Mod glide sample by sample (a step in any of them clicked)
+            if (revSizeS != revSizeT || revTimeV != revTimeT || revModV != revModT)
+            {
+                auto to = [this] (double& x, double t) { x += (t - x) * sizeK; if (std::abs (t - x) < 1.0e-5) x = t; };
+                const double was = revSizeS, most = 0.25 / (0.11 * sr);     // no line changes length by more than a quarter of a sample in a sample
+                to (revSizeS, revSizeT); revSizeS = std::max (was - most, std::min (was + most, revSizeS)); to (revTimeV, revTimeT); to (revModV, revModT); setFdn();
+            }
+            if (revS > 0.001) revHold = (int) ((1.5 * revTimeT + 0.5) * sr);
             else if (revHold > 0 && --revHold == 0) { for (auto& f : fdn) f.reset(); for (auto& r : pre) r.clear(); }
             double wet[8]; for (int k = 0; k < 8; ++k) wet[k] = acc[k] * (1.0 - 0.35 * revS);
             if (revS > 0.001 || revHold > 0)
@@ -1003,7 +1009,7 @@ namespace nmb
         double position = 0.4, size = 0.45, pitch = 0.0, density = 0.55, texture = 0.3, scatter = 0.15, jitter = 0.0, reverseP = 0.0, spread = 0.5, inG = 1.0,
                feedback = 0.0, mix = 0.5, rev = 0.25, preSamples = 0.0, outG = 1.0;
         double inPk = 0.0, outPk = 0.0; float fireView = 0.0f; double mixS = 0.5, outS = 1.0, smK = 0.002; bool gSnap = false, ran = false; int lastReg = -1;
-        double inGS = 1.0, fbS = 0.0, revS = 0.25, rvWidthS = 1.0, rvDuckS = 0.0, revSizeT = 1.3, revSizeS = 1.3, sizeK = 0.0004, revTimeV = 3.0, revDampHz = 7000.0, revModV = 1.0; bool frozenWas = false;
+        double inGS = 1.0, fbS = 0.0, revS = 0.25, rvWidthS = 1.0, rvDuckS = 0.0, revSizeT = 1.3, revSizeS = 1.3, sizeK = 0.0004, revTimeV = 3.0, revDampHz = 7000.0, revModV = 1.0, revTimeT = 3.0, revModT = 1.0; bool frozenWas = false;
         void setFdn() { fdn[0].set (revSizeS, revTimeV, revDampHz, revModV); fdn[1].set (revSizeS * 1.07, revTimeV, revDampHz, revModV); }
         double stability = 0.0, charge = 0.0, dischargeSpread = 0.0; float chargeTime = 0.0f, dischAmt = 0.6f, dischView = 0.0f; bool dischAuto = true, dischargeReq = false, dischargeActive = false; int dischargeLeft = 0, dischargeCd = 0;
     };

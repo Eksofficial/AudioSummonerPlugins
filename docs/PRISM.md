@@ -2,7 +2,7 @@
 
 A delay of 16 separate echoes that you draw, or that a falling stone or a recording's rhythm makes. In Pillars (`plugins/console/Prism`, paid,
 plugin code `Prsm`). Mono, stereo, binaural, 5.1, 7.1 and the monitor key. 4.0.0 is a rebuild on Hailstone's engine (`docs/HAILSTONE.md`, copied
-into Prism under the namespace `prm`); sessions from 3.x and earlier do not load the same. Hailstone is to be retired later.
+into Prism under the namespace `prm`); sessions from 3.x and earlier do not load the same. Hailstone is to be replaced by another plugin.
 
 ## The three pages
 **MAIN.** The glass: the echoes on a time line (drag a stone for one echo's time and level), and under it one lane at a time, chosen by the keys
@@ -31,7 +31,9 @@ Ceiling.
 - **Reverse** reads an echo backwards in two half-overlapped pieces of Grain length. Each piece keeps the time it started with, so a change makes
   no click. An echo too close to the sound plays shorter pieces.
 - **Wobble** delays each echo by up to 6 ms in a slow sine, each at its own phase.
-- **Freeze** stops the input and copies the last pattern length of the tape round, crossfaded at the seam. No new hits are taken.
+- **Freeze** stops the input and copies the last pattern length of the tape round, crossfaded at the seam. No new hits are taken. The loop keeps the
+  length it froze at, whatever Length or the tempo do afterwards.
+- **Repeat Dry** reads its own record of the clean sound and its repeats, not the tape, so it cannot add its gain to Feedback's.
 - **Purge** fades the echoes out, forgets what the tape holds and fades them in again.
 - The game Distance is the kit's (`SkDistance.h`).
 
@@ -43,4 +45,3 @@ sounds: they show that it does what it says, not that it sounds good.
 - Each echo is mono: the input is folded, as in Hailstone.
 - Feedback does not carry a surface's ring or the shards of Shatter, only the echoes themselves.
 - Preset levels were set by numbers, for tuning by ear.
-- The manual, readme and web page still describe 3.0.

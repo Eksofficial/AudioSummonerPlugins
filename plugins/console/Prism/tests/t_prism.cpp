@@ -77,6 +77,23 @@ int main()
         CHECK (rms (o, 0.02, 1.0) < 1.0e-5 && r.step < 0.05, "purge: %.2g left, largest step %.4f", rms (o, 0.02, 1.0), r.step);
         r.set (pPurge, 0); auto q = r.run (1.0, burst (400, 1.1 + 1.0, 1.1 + 1.3)); (void) q; CHECK (r.finite, "and it takes sound again");
     }
+    {   // Feedback and Repeat Dry together still die away (each had its own loop on one tape, and their gains added up)
+        for (int feed = 0; feed < 2; ++feed)
+        {
+            P p = one (300); p[pFeedback] = 95; p[pRepeat] = 75; p[pFeed] = (float) feed; p[pFbTone] = 18000;
+            Rig r (p); r.run (0.25, burst (200, 0.0, 0.25, 0.5)); auto a = r.run (10.0, silence); r.run (50.0, silence); auto b = r.run (10.0, silence);
+            CHECK (rms (b, 0.0, 10.0) < 0.001 && rms (b, 0.0, 10.0) < 0.01 * rms (a, 0.0, 10.0), "feedback 95 with repeat 75 (%s): %.2g, after a minute %.2g", feed ? "all" : "last", rms (a, 0.0, 10.0), rms (b, 0.0, 10.0));
+        }
+    }
+    {   // Freeze keeps the length it started with: changing Length under it does not click
+        P p = one (600); Rig r (p); r.run (3.0, burst (220, 0.0, 9.0)); r.set (pHold, 1); r.run (2.0, silence); r.step = 0; r.run (2.0, silence); const double steady = r.step;
+        r.step = 0; r.set (pLength, 370); r.run (2.0, silence); CHECK (r.step < 3.0 * steady + 0.001, "frozen, 600 to 370 ms: largest step %.4f (%.4f)", r.step, steady);
+    }
+    {   // changing what is fed back, or how many echoes there are, under Feedback: no tick
+        P p = defaults(); p[pMix] = 100; p[pLength] = 600; p[pFeedback] = 70; const auto tone = burst (220, 0.0, 99.0);
+        Rig a (p); a.run (3.0, tone); a.step = 0; a.set (pFeed, 1); a.run (1.0, tone); Rig b (p); b.run (3.0, tone); b.step = 0; b.set (pCount, 5); b.run (1.0, tone);
+        CHECK (a.step < 0.004 && b.step < 0.004, "Feeds Back to all: step %.4f; Echoes 16 to 5: %.4f", a.step, b.step);
+    }
     {   // Wobble moves the pitch, and at 0 changes nothing
         P p = one (300); Rig a (p); auto x = a.run (2.0, burst (600, 0.0, 9.0)); p[pWobble] = 100; p[pWobRate] = 2; Rig b (p); auto y = b.run (2.0, burst (600, 0.0, 9.0));
         double lo = 1e9, hi = 0; for (double t = 0.5; t < 1.9; t += 0.1) { const double f = crossings (y, t, t + 0.1); lo = std::min (lo, f); hi = std::max (hi, f); }
