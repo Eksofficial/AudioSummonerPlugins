@@ -42,8 +42,8 @@ jobs:
         run: |
           for id in $RUN_IDS; do
             [[ "$id" =~ ^[0-9]+$ ]] || { echo "::error::Not a run id: $id"; exit 1; }
-            gh run download "$id" -R "$GITHUB_REPOSITORY" -p '*-VST3-Windows' -d "$RUNNER_TEMP/win/$id"
-            gh run download "$id" -R "$GITHUB_REPOSITORY" -p '*-VST3-macOS' -d "$RUNNER_TEMP/mac/$id" || echo "::warning::No Mac builds in run $id"
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -p '*-VST3-Windows' -D "$RUNNER_TEMP/win/$id"
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -p '*-VST3-macOS' -D "$RUNNER_TEMP/mac/$id" || echo "::warning::No Mac builds in run $id"
           done
           mkdir -p "$RUNNER_TEMP/mac"
 
