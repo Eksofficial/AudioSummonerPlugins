@@ -1,17 +1,17 @@
 {
  "name": "Nimbus",
- "tagline": "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a pitch Quantize. Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer.",
+ "tagline": "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a choice of scale or chord (Notes). Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer.",
  "stats": [
   [
    "68",
    "presets"
   ],
   [
-   "60",
+   "62",
    "controls"
   ],
   [
-   "1.24.0",
+   "1.26.0",
    "current version"
   ],
   [
@@ -28,7 +28,7 @@
   {
    "title": "What it is",
    "paras": [
-    "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a pitch Quantize. Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer."
+    "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a choice of scale or chord (Notes). Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer."
    ]
   },
   {
@@ -88,7 +88,7 @@
      [
       "Pitch Jitter",
       "0–100 %",
-      "A random pitch for every grain, up to an octave either way. With Quantize on, each grain lands on a note of the scale."
+      "A random pitch for every grain, up to an octave either way. With Notes on, each grain lands on one of those notes."
      ],
      [
       "Reverse",
@@ -96,9 +96,9 @@
       "The chance that a grain plays backwards. 100 plays them all in reverse."
      ],
      [
-      "Quantize",
-      "Off / Semitones / Octaves / Fifths / Pentatonic / Major / Minor",
-      "Snaps every grain's pitch (Pitch plus Jitter) to the notes of a scale, counted up from the unshifted sound."
+      "Notes",
+      "Off / Semitones / Octaves / Fifths / Pentatonic / Major, Minor Scale / Major, Minor, Sus4, Maj 7, Min 7, Dim Chord",
+      "The notes the grains may play. A scale moves each grain (Pitch plus Jitter) to its nearest note; a chord gives each grain one of the chord's notes, and in Stretch, Looping Delay and Spectral you hear the whole chord. They are built on every note you play, or, with In a Key on (EXTRAS), all land in the key you pick."
      ],
      [
       "Spread",
@@ -228,7 +228,7 @@
      [
       "Rhythm",
       "Off / Sync / Free / On Play",
-      "Plays the grains on a beat instead of by Density. Sync follows the song's tempo and position; Free runs at the song's tempo from the moment it starts; On Play restarts the pattern when the song starts. Off leaves the grains to Density."
+      "Opens and closes the cloud on a beat, in every mode. Sync follows the song's tempo and position; Free runs at the song's tempo from the moment it starts; On Play restarts the pattern when the song starts. With the song stopped, the pattern runs on by itself."
      ],
      [
       "Steps",
@@ -238,7 +238,7 @@
      [
       "Pulses",
       "0–32",
-      "How many of the steps play a grain, spread as evenly as possible (a Euclidean pattern)."
+      "How many of the steps play, spread as evenly as possible (a Euclidean pattern)."
      ],
      [
       "Rotate Steps",
@@ -249,6 +249,16 @@
       "Step Length",
       "1/16 / 1/8T / 1/8 / 1/4T / 1/4 / 1/2 / 1 Bar",
       "The length of one step."
+     ],
+     [
+      "Rhythm Length",
+      "0–100 %",
+      "How long each pulse keeps the cloud open, as a share of a step. At 0, Granular plays one single grain on each pulse."
+     ],
+     [
+      "Pulse the Dry Too",
+      "on / off",
+      "Lowers the dry sound by 12 dB between the pulses, so the beat is heard at any Mix. Off leaves the dry sound alone."
      ],
      [
       "Swing",
@@ -263,7 +273,7 @@
      [
       "Follow Amount",
       "0–100 %",
-      "How much the level of the input drives the target (Follow Drives)."
+      "How far the level of the input moves the target. The amber dot shows where it is now, here and on MAIN."
      ],
      [
       "Follow Attack",
@@ -276,7 +286,7 @@
       "How fast the follower rises and falls with the input."
      ],
      [
-      "Follow Threshold",
+      "Hit Level",
       "-60–0 dB",
       "The level that counts as a hit for the Transient Trigger."
      ],
@@ -286,29 +296,29 @@
       "What the input level drives: Density, Size or Position."
      ],
      [
+      "Auto Range",
+      "on / off",
+      "On: quiet parts pull the target below its setting and loud parts push it above, whatever your level. Off: the level only pushes it up, as before 1.26.0."
+     ],
+     [
       "Transient Trigger",
       "Off / On a Hit / Gate",
       "Off; On a Hit fires a burst of grains each time the input crosses the threshold; Gate lets grains play only while the input is above it."
      ],
      [
-      "Chord",
-      "Off / Major / Minor / Fifths / Sus4 / Maj7 / Min7 / Diminished",
-      "Gives every grain a note of a chord (random from the chord), above the Root."
-     ],
-     [
-      "Chord Root",
+      "Root",
       "C / C# / D / D# / E / F / F# / G / G# / A / A# / B",
-      "The root of the chord."
+      "The key: the root of the scale or chord. It counts while In a Key is on."
      ],
      [
-      "Chord Octaves",
+      "Note Octaves",
       "0–100 %",
-      "Lets the chord notes fall in other octaves, up to two either way."
+      "Lets the notes of a chord fall in other octaves, up to two either way."
      ],
      [
-      "Follow Pitch",
-      "0–100 %",
-      "Listens to the pitch of the input and builds the chord over it, so the cloud stays in tune with a melody. 0 assumes the input is a C."
+      "In a Key",
+      "on / off",
+      "On: Nimbus listens to the note you play, and the grains land in the key you pick, so a melody turns into one scale or chord. It follows one note at a time, so it suits a voice or a lead. Off: the scale or chord is built on every note you play."
      ],
      [
       "Reverb Width",
@@ -394,7 +404,7 @@
     "It is free: no key needed.",
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
-   "note": "Version 1.24.0."
+   "note": "Version 1.26.0."
   },
   {
    "title": "New in 1.22.0",
@@ -403,6 +413,15 @@
     "Changing **Quality** keeps what is recorded. Five more Quality modes (Stereo 2 s, 4 s and 8 s, and two crushed ones), 14 new presets, and Freeze is off in every preset.",
     "A new window, the same sound, on rendered 3D plates in both skins: the buffer and its grains on a glass screen, with cards for the cloud, the mode, the buffer and the reverb. New after Clouds: a **Clouds Texture** key, **Delay Glide** (the Looping Delay bends in pitch as its time moves), a grain-count level that keeps bursts from hitting the limiter, a feedback high-pass and a freeze bloom. The Distance track link is gone.",
     "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+   ]
+  },
+  {
+   "title": "New in 1.26.0",
+   "bullets": [
+    "**Notes** is one control for scales and chords, in place of Quantize and the chord. With **In a Key** on, a melody lands in the key you pick.",
+    "**Rhythm** plays in all four modes, keeps running while the song is stopped, and the dry sound can pulse with it.",
+    "**Follow** shows what it moves with an amber dot, on EXTRAS and on MAIN, and **Auto Range** makes it move both ways.",
+    "Sessions from before keep their sound, except chords that used Follow Pitch, which now land on the right notes."
    ]
   },
   {
@@ -415,9 +434,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.24.0",
+   "title": "Presets and version 1.26.0",
    "paras": [
-    "**68 presets** ship with Nimbus 1.24.0."
+    "**68 presets** ship with Nimbus 1.26.0."
    ],
    "bullets": [
     "Init Cloud",
@@ -465,12 +484,12 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Nimbus is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.24.0."
+    "Nimbus is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.26.0."
    ]
   }
  ],
  "readme": {
-  "intro": "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a pitch Quantize. Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer.",
+  "intro": "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a choice of scale or chord (Notes). Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer.",
   "install": [
    "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
    "Rescan plugins in your DAW."
@@ -482,7 +501,7 @@
   ],
   "notes": [
    "Free: no key.",
-   "Version 1.24.0."
+   "Version 1.26.0."
   ]
  }
 }

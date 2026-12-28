@@ -96,7 +96,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Chantry 2 | 2.1.0 |
 | | | Chantry (retired) | 1.31.0 |
 | | | Chisel | 1.29.0 |
-| | | Nimbus | 1.25.0 |
+| | | Nimbus | 1.26.0 |
 | | | Anvil | 1.22.0 |
 | | | Warden | 1.12.0 |
 | | | Fray | 1.16.0 |
@@ -144,6 +144,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Nimbus 1.26.0 (2026-12-28): one control for notes, Rhythm in every mode, a Follow you can see
+- **Notes** takes the place of Quantize and of the chord, which switched Quantize off without saying so: seven scales as before, plus Major, Minor, Sus4, Maj 7, Min 7 and Dim chords. Jitter only moves between those notes. Stretch, Looping Delay and Spectral play every note of the chord at once (Spectral had no chord). **In a Key** (it was the Follow Pitch dial, which only worked as a switch) puts everything in the key of Root.
+- **The note it listens to** is now kept with the sound in the buffer: grains read older sound, but went by the note heard now, so many missed the chord. In an A minor chord over a test melody, the energy on A, C and E went from 34 to 61 % (Granular), 25 to 73 % (Stretch), 48 to 67 % (Looping Delay) and 42 to 49 % (Spectral). It follows one note at a time.
+- **Rhythm** did nothing in three modes, and in Granular each pulse was one quiet grain. It now opens and closes the cloud in all four, before the reverb and after the feedback. New: **Length** (0 is one grain a pulse, as before) and **Pulse the Dry Too** (the dry sound dips by 12 dB in the rests, on by default). At the default Mix the pulses stand 10 dB or more over the rests. Sync and On Play run on by themselves while the song is stopped.
+- **Follow** shows the setting, how far it can go and where it is now, on EXTRAS and as an amber dot on MAIN's cells (which shows the LFOs and the Walk too). New: **Auto Range** swings it both ways round the setting, whatever your level. Follow Threshold is named Hit Level, since only the hit trigger uses it.
+- **Old sessions and user presets** (`nmb::upgradeOld`) load with the new behaviour off and keep their old chord. Of 140 old presets and random sessions, 135 render bit for bit as before while the song plays; three used Follow Pitch (fixed above), and two a chord with Quantize in Looping Delay, where a pitched-up echo can come a moment earlier or later.
+- Ten presets moved to the new controls at matched levels (the five chord ones and the five with Rhythm). `tests/t_notes.cpp` (new) on generated sounds. New 3D plates for EXTRAS. Kit: `GlassCell::live` (opt-in; no other plugin changes).
+
 ### Exorcist 2.6.0 (2026-12-28): clip starts, silence between clips, dropped files, the fix buttons
 - **A clip that starts on a word** keeps it: the first half second was learned as noise and came out about 20 dB down. Nothing is taken away now until a noise has been heard (0.1 s of steady sound that is not a voice, or the quietest moments of the first 1.5 s). So the very start of a fresh play can hold a short piece of hiss.
 - **Silence between clips** (digital, dither, a gate's floor) no longer makes the hiss come back (SFX hits still starts afresh after each gap, because there every clip is its own sound). What it learned also stays when the host prepares the plugin again at the same rate, as some do before a bounce.

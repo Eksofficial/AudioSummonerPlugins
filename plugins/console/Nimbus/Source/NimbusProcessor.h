@@ -24,6 +24,26 @@ struct NimbusTraits
     static double tailSeconds() { return 30.0; }   // the reverb (up to 20 s) and the echoes ring out (1.18.0: was 20 s; Ghost Echoes was still at -65 dB after 25 s)
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
     static const char* help (int i) { return nmb::help (i); }
+    // before 1.26.0 Quantize and the chord were two controls, Rhythm was single grains (Granular only) and Follow had one range: those sessions and user
+    // presets keep their sound (nmb::upgradeOld)
+    static void upgradeState (juce::ValueTree& tree)
+    {
+        if (tree.getChildWithProperty ("id", nmb::kParams[nmb::pRhLen].id).isValid()) return;
+        float v[nmb::kNumParams];
+        for (int i = 0; i < nmb::kNumParams; ++i) { const auto c = tree.getChildWithProperty ("id", nmb::kParams[i].id); v[i] = c.isValid() ? (float) (double) c.getProperty ("value", (double) nmb::kParams[i].def) : nmb::kParams[i].def; }
+        nmb::upgradeOld (v);
+        for (int i : { (int) nmb::pQuant, (int) nmb::pChord, (int) nmb::pFollowPitch, (int) nmb::pRhMode, (int) nmb::pRhLen, (int) nmb::pFolAuto, (int) nmb::pRhDry })
+        {
+            auto c = tree.getChildWithProperty ("id", nmb::kParams[i].id);
+            if (! c.isValid()) { c = juce::ValueTree ("PARAM"); c.setProperty ("id", nmb::kParams[i].id, nullptr); tree.appendChild (c, nullptr); }
+            c.setProperty ("value", (double) v[i], nullptr);
+        }
+    }
+    static void upgradePreset (const juce::XmlElement& xml, float* v)
+    {
+        for (auto* e : xml.getChildIterator()) if (e->getStringAttribute ("id") == nmb::kParams[nmb::pRhLen].id) return;
+        nmb::upgradeOld (v);
+    }
 };
 
 using NimbusProcessor = sk::SkProcessor<NimbusTraits>;

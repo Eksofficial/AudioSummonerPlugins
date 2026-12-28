@@ -54,6 +54,7 @@ Tune from my listening notes:
   check drag-out in a DAW; state and render tests don't build in one go. 1.1 list: `docs/cabal/HANDOFF.md`.
 - **Aether** 1.24.0 (`docs/AETHER.md`): the new Voice on real singers (against PSOLA with Keep Formants), its consonants, and Listen on real guitar and amp.
 - **Prism** 4.0.2 (`docs/PRISM.md`): preset levels, Feedback and Reverse by ear.
+- **Nimbus** 1.26.0 (`docs/CANTRIPS.md`): Notes and In a Key on a real voice or lead, how hard Rhythm pulses (12 dB on the dry sound), Follow's Auto Range.
 - **Gradient** 0.1.1 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
 - **Afterimage** (Ashes 0.7.0, Ashes FX; `docs/ASHES.md`): Loss, Smear, levels; its worst settings with 6 notes on Play overrun at 96 kHz.
 - **Glacier** 0.1.0 (`docs/GLACIER.md`): preset levels, the five built-in ices, Freeze and the Current by ear; name of its website page and price.
