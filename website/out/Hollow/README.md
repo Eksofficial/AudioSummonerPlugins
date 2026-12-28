@@ -2,7 +2,7 @@
 
 *The late tail of a room you build: size and stone decide how long it rings, doors and chambers bend it.*
 
-**8** outputs, 7.1 · **12** wall materials · **43** presets · **1.22.2** current version
+**8** outputs, 7.1 · **12** wall materials · **52** presets · **1.27.0** current version
 
 ## What it is
 

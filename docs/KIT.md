@@ -54,6 +54,7 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 | `SkOutStage.h` | Plain C++: the standalones' output stage (engine 8-ch kit order -> L R C LFE Lb Rb Ls Rs, Mix law, trim, 5.1 fold, headphone preview). Test: `tests/outstage_test.cpp`. |
 | `SkStandalone.h` | JUCE side for own-code standalones: `layoutOk`, `readTransport`, `saveState` / `loadState`, `applyAsOneUndo`, `SK_STANDALONE_ENTRY(Class)` (defines `createPluginFilter()`). Masonry, Pan71, Hollow; DownmixCheck and Loudmark use state + entry only. |
 | `SkRoom.h` | Plain C++ `.room` file (Masonry / Hollow room link): `RoomData`, materials, `toText` / `fromText`, `fitShelves` (a surface as two shelves), `earlyEnergy`. |
+| `SkRoomLevel.h` | Plain C++. How loud Masonry's Room is (as before 1.28, or 10 dB lower) and the word in the shared room by which a linked Masonry tells Hollow. |
 | `SkLicense.h` / `SkLicenseUI.h` | Offline Ed25519 keys (public key only), products, the key dialog. |
 | `../Grimoire.h` | The Grimoire style (fonts, colours). |
 

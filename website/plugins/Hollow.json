@@ -11,11 +11,11 @@
    "wall materials"
   ],
   [
-   "43",
+   "52",
    "presets"
   ],
   [
-   "1.22.2",
+   "1.27.0",
    "current version"
   ]
  ],
@@ -120,7 +120,7 @@
      [
       "After Masonry",
       "on / off",
-      "Turn it on when Hollow comes after Masonry on the same track. The tail is then also fed by Masonry's reflections, which makes it several dB too loud (more in hard rooms and at a distance); this turns the feed down by just that much, worked out from the room, for Masonry at Mix 50% and Reflect 100%. Leave it off when the two are on parallel sends."
+      "Turn it on when Hollow comes after Masonry on the same track. The tail is then also fed by Masonry's reflections, which makes it several dB too loud (more in hard rooms and at a distance); this turns the feed down by just that much, worked out from the room, for Masonry at Mix 50% and Reflect 100%. Link the two, and it also follows Masonry's Room Level. Leave it off when the two are on parallel sends."
      ]
     ]
    }
@@ -370,7 +370,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Hollow is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button at the top of the window. It is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. This manual describes version 1.22.2."
+    "Hollow is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button at the top of the window. It is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. This manual describes version 1.27.0."
    ]
   }
  ],

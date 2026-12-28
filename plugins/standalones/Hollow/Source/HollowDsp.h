@@ -166,6 +166,7 @@ struct Params
     int   natural = 0;               // 1: the tail sits where physics puts it for the source-listener distance (dry = 1/r), see View.naturalDb and View.criticalDistance
     int   afterMasonry = 0;          // the input already carries Masonry's reflections (inserts in series): it is turned down by their energy, so the tail keeps the
                                      //   level the dry sound alone would give. 0 off, 1 a stereo track (the whole ring arrives on L and R), 2 a surround track (only the front pair does)
+    float masonryLevel = 1.0f;       // 1.27: the level of that Masonry's Room (its Params::roomLevel): 1 as before its 1.28, 0.316 since (SkRoomLevel.h)
     float lfeSend = 0.0f;            // 0..1 share of the 120 Hz low-passed tail sent to LFE
     float trimDb = 0.0f;             // -24..+12 dB output trim (everything)
     float character = 0.0f;          // 0..1: the materials as measured (0) to as a game would have them (SkRoom.h)
@@ -775,6 +776,7 @@ public:
         q.trimDb = fin (q.trimDb, 0.f, -24.f, 12.f);
 
         q.afterMasonry = std::clamp (q.afterMasonry, 0, 2);
+        q.masonryLevel = std::isfinite (q.masonryLevel) ? std::clamp (q.masonryLevel, 0.f, 1.f) : 1.f;
         if (hasParams_ && std::memcmp (&q, &p_, sizeof (Params)) == 0) return;   // nothing moved: the model and the filters stand
 
         // the shares are measured (tests/pair_test.cpp): how much of the reflections reaches the tail through (L + R) / 2 of a stereo track, and of a surround track, where most of them sit in other channels
@@ -782,7 +784,7 @@ public:
         if (q.afterMasonry != 0)
         {
             sk::room::RoomData rd; q.toRoom (rd);
-            inT_ = 1.f / std::sqrt (1.f + (q.afterMasonry == 1 ? 0.38f : 0.08f) * sk::room::earlyEnergy (rd));
+            inT_ = 1.f / std::sqrt (1.f + (q.afterMasonry == 1 ? 0.38f : 0.08f) * q.masonryLevel * q.masonryLevel * sk::room::earlyEnergy (rd));
         }
 
         const bool geom = ! hasParams_ || q.roomW != p_.roomW || q.roomD != p_.roomD || q.roomH != p_.roomH

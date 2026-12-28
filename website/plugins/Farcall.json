@@ -67,7 +67,7 @@
    "title": "The controls",
    "paras": [
     "**Along the top:** eight places, each with a small picture. One click sets the space, the barrier and the haunting; then tune. On the left the **disc** is the field from above: you stand in the middle, you face up, the rings are metres, and you drag the puck to where the sound is. Shift-drag only turns it, Ctrl or Cmd-drag only moves it nearer or farther, and a double-click puts it straight ahead. Click **Angle** in the corner to type a number. With a Motion chosen, the disc draws the path and where GO starts it. Under it **Motion** (Still, Approach, Recede, Pass By) with Speed, Closest, Doppler and the **GO** button.",
-    "**On the right:** **Place** (Space, Ground, Scatter, Jitter), **Barrier** (the barrier, its Material, Amount, Opening and Body) and **Haunting** (Echoes, Whispers, Presence), and under them the dials for Distance, Range, Air, Room, Make-up and Output, with the **MATCH** button. What does nothing right now is dimmed. The gear holds Light mode, Ceiling, Headphones and Lock random; undo, redo, the presets and **?** help are at the top."
+    "**On the right:** **Place** (Space, Ground, Scatter, Jitter), **Barrier** (the barrier, its Material, Amount, Opening and Body) and **Haunting** (Echoes, Whispers, Presence), and under them the dials for Distance, Range, Air, Room, Make-up and Output, with the **MATCH** button. What does nothing right now is dimmed. The settings (the diamond at the top) hold Light mode, Ceiling, Headphones and Lock random; undo, redo, the presets and **?** help are at the top."
    ],
    "table": {
     "cols": [
@@ -83,7 +83,7 @@
      ],
      [
       "Angle",
-      "-180–180°",
+      "-180 to 180°",
       "Where the sound is round you: 0 is straight ahead, 90 on your right, -90 on your left, 180 behind. In stereo it pans left and right, and behind only sounds a little duller; in surround and on headphones it is all round you. A Pass By turns with it. Factory presets leave it alone; your own presets store it."
      ],
      [
@@ -212,7 +212,13 @@
       "Holds the output at the loudness of the sound that comes in, whatever the distance, the barrier and the place take off. The distance stays in the tone and the space, so you, or your game engine, can do the fading. Off by default."
      ]
     ]
-   }
+   },
+   "figures": [
+    {
+     "src": "Farcall/passby.png",
+     "caption": "Pass By: the disc draws the path and where GO starts it"
+    }
+   ]
   },
   {
    "title": "Good to know",
@@ -225,66 +231,27 @@
    ]
   },
   {
-   "title": "New in 4.0.0",
+   "title": "New in 4.0.0 and 4.1.0",
    "bullets": [
     "The disc is a panner: the side you drag the puck to is the side you hear.",
     "Surround and headphones place the sound all round you, and the place comes from every side. **Older surround and headphone projects will sound different**; stereo projects stay as they were.",
     "Weather is gone. An older project that used it opens with the weather silent.",
     "GO no longer starts with a dip in pitch when Doppler is on, and the pitch settles after a move.",
-    "The disc draws the path of a Motion, and the puck travels along it."
+    "The disc draws the path of a Motion, and the puck travels along it.",
+    "The window has the new grimoire look, in Dark and Light."
    ]
   },
   {
-   "title": "Presets and version 4.0.0",
+   "title": "Presets and version 4.1.0",
    "paras": [
-    "**39 presets** ship with Farcall 4.0.0."
-   ],
-   "bullets": [
-    "Across the Field",
-    "Just Over There",
-    "Far Horn",
-    "Forest Edge",
-    "Canyon Call",
-    "Next Room",
-    "Behind the Door",
-    "Around the Corner",
-    "Cave Passage",
-    "Under the Lake",
-    "Deep Water",
-    "Whisper of Distance",
-    "Right Beside You",
-    "Car Approaching",
-    "Car Passing By",
-    "Footsteps Leaving",
-    "Train Passing",
-    "Bullet Whizz",
-    "Monster Closing In",
-    "Behind the Wall, Moving",
-    "Crypt Across the Field",
-    "Cathedral Far Away",
-    "Something in the Cave",
-    "Voices in the Catacombs",
-    "The Abyss",
-    "Open Ground, Far",
-    "Heat Haze Horn",
-    "Wind on the Field",
-    "Car Passing, Open Road",
-    "Dungeon Wall",
-    "Iron Portcullis",
-    "Oak Door, Ajar",
-    "Through the Hide",
-    "Eldritch Veil",
-    "Cathedral Window",
-    "Keyhole Whistle",
-    "Crack in the Stone",
-    "No Doppler, Heavy Wall",
-    "Fast Pass, Full Doppler"
+    "**39 presets** ship with Farcall 4.1.0.",
+    "Across the Field · Just Over There · Far Horn · Forest Edge · Canyon Call · Next Room · Behind the Door · Around the Corner · Cave Passage · Under the Lake · Deep Water · Whisper of Distance · Right Beside You · Car Approaching · Car Passing By · Footsteps Leaving · Train Passing · Bullet Whizz · Monster Closing In · Behind the Wall, Moving · Crypt Across the Field · Cathedral Far Away · Something in the Cave · Voices in the Catacombs · The Abyss · Open Ground, Far · Heat Haze Horn · Wind on the Field · Car Passing, Open Road · Dungeon Wall · Iron Portcullis · Oak Door, Ajar · Through the Hide · Eldritch Veil · Cathedral Window · Keyhole Whistle · Crack in the Stone · No Doppler, Heavy Wall · Fast Pass, Full Doppler."
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Farcall is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 4.0.0."
+    "Farcall is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 4.1.0."
    ]
   }
  ],
@@ -299,13 +266,13 @@
    "Start playback and drag the puck out across the disc.",
    "Click a place along the top, or pick a Barrier and set Amount.",
    "Set Motion and press GO to send the sound along a path.",
-   "The gear holds Light mode, Ceiling, Headphones and Lock random."
+   "The settings (the diamond at the top) hold Light mode, Ceiling, Headphones and Lock random."
   ],
   "notes": [
    "One-time key, works offline. 39 factory presets.",
    "Eight one-click places, six barriers, five spaces and six hauntings.",
    "Reports a short latency (the look-ahead limiter) and asks for a 6 second tail.",
-   "Turn on Lock random in the gear before you bounce a haunted preset."
+   "Turn on Lock random in the settings before you bounce a haunted preset."
   ]
  }
 }

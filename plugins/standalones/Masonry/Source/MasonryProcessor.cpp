@@ -1,6 +1,7 @@
 #include "MasonryProcessor.h"
 #include "MasonryEditor.h"
 #include "SummonerKit/SkRoom.h"
+#include "SummonerKit/SkRoomLevel.h"
 #include "SummonerKit/SkRoomPresets.h"
 #include <string>
 #include <cmath>
@@ -302,7 +303,8 @@ juce::String MasonryAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "exaggerate")  return "EXAGGERATE: makes the room more obvious than physics says. The quiet reflections are lifted most and everything gets a little louder, so even a small or soft room reads as a space. 0 is the physical room.";
     if (id == "brightness")  return "BRIGHTNESS: darker to the left, brighter to the right. Moves the cutoff of every reflection's filter, on top of what the materials and the air do.";
     if (id == "giant")       return "GIANT: makes the same room sound that many times bigger by stretching every reflection's delay (up to 10 times), without changing the levels or the tail window. For impossible halls and canyons.";
-    if (id == "reflectPct")  return "Level of all reflections against the direct sound. 100% is the physical level of the room.";
+    if (id == "reflectPct")  return "Level of all reflections against the dry sound. 100% is the room as it is meant to sound; the options menu has Room Level, for the louder rooms of versions before 1.28.";
+    if (id == "roomLevel")   return "ROOM LEVEL: how loud Room mode is against the dry sound. Normal is 10 dB lower than Masonry was before version 1.28. As before 1.28 is the old level: projects saved with an older version open with it, so their mix does not change. Slapback is the same in both.";
     if (id == "diffuse")     return "Roughens the walls: each reflection gets a small random delay and level change, and the first ones get extra small echoes. 0 is a perfect, mathematical room.";
     if (id == "seed")        return "Picks the random layout of the roughness. The same number always sounds the same. 0 puts the walls exactly where they are drawn; any other number nudges each wall by up to 1.5%. Diffuse still scatters the echoes whatever the seed.";
     if (id == "matW")        return "Material of the west wall (left of the plan). " + materials;
@@ -333,7 +335,7 @@ juce::String MasonryAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "slap2On")     return "Adds a second, further wall with its own echoes.";
     if (id == "slap2DistM")  return "Distance to the second wall, in metres.";
     if (id == "slap2LevelDb") return "Level of the first echo of the second wall, in dB.";
-    if (id == "mix")         return "Balance between the dry sound and the reflections. At 50% both are at their natural level; above, the dry sound fades out; 100% is reflections only (for a send).";
+    if (id == "mix")         return "Balance between the dry sound and the reflections. At 50% both are at full level; above, the dry sound fades out; 100% is reflections only (for a send).";
     if (id == "stereoTrack") return "What a stereo track gets. Headphones: the dry sound is untouched and the room goes round your head. Speakers: the dry sound is untouched and the surround channels are folded into left and right. Headphones, dry too: the way it was before (the dry sound passes the headphone model as well, about 6 dB quieter), kept for older sessions. No effect on a surround track.";
     if (id == "feedAll")     return "Off: the room hears the front left and right of a surround track. On: it hears the centre and the surrounds too (3 dB down, never the LFE). Either way the other channels stay in the track as dry sound.";
     if (id == "preview")     return "Hear the surround result on headphones: all the speakers are rendered binaurally to outputs 1 and 2. For checking only, turn it off to render.";
@@ -437,6 +439,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MasonryAudioProcessor::creat
     addB (mp::FeedAll, "Hear All Channels", false);
     addF (mp::BassModes, "Bass Modes", 0.0f, 200.0f, 1.0f, 0.0f, "%");
     addF (mp::Character, "Material Character", 0.0f, 100.0f, 1.0f, 100.0f, "%");
+    addC (mp::Level, "Room Level", { "As before 1.28", "Normal" }, sk::room::kLevelLower);
 
     return layout;
 }
@@ -463,6 +466,7 @@ MasonryAudioProcessor::MasonryAudioProcessor()
     roomSide = std::make_unique<sk::roomlink::Side> (apvts.state,
         [this] (sk::room::RoomData& rd) { const float o = rd.occupancy, p = rd.openness; currentRoom (pv, rd); rd.occupancy = o; rd.openness = p; },
         [this] (const sk::room::RoomData& rd) { applyRoom (rd, true); });
+    roomSide->levelToSay = [this] { return (int) std::lround (raw (mp::Level)); };   // Hollow's After Masonry follows it
 }
 
 bool MasonryAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -496,6 +500,7 @@ masonry::Params MasonryAudioProcessor::readParams() const
     p.physical = n (mp::Physical);
     p.bassModes = f (mp::BassModes) * 0.01f;
     p.character = f (mp::Character) * 0.01f;
+    p.roomLevel = sk::room::roomLevelGain (n (mp::Level));
     p.stereoSources = n (mp::Stereo);
     p.moveMode = n (mp::Move); p.moveSpeed = f (mp::Speed); p.moveLoop = n (mp::Loop);
     p.lineAx = f (mp::LineAx); p.lineAy = f (mp::LineAy); p.lineBx = f (mp::LineBx); p.lineBy = f (mp::LineBy);
@@ -663,6 +668,8 @@ void MasonryAudioProcessor::setStateInformation (const void* data, int sizeInByt
         if (auto* q = param (mp::StereoWet)) q->setValueNotifyingHost (0.0f);
     if (! sk::sa::stateHasParam (data, sizeInBytes, mp::ids[mp::Character]))   // and one from before the game materials keeps the measured ones
         if (auto* q = param (mp::Character)) q->setValueNotifyingHost (0.0f);
+    if (! sk::sa::stateHasParam (data, sizeInBytes, mp::ids[mp::Level]))   // and one from before the quieter Room keeps its level
+        if (auto* q = param (mp::Level)) q->setValueNotifyingHost (0.0f);
 }
 
 SK_STANDALONE_ENTRY (MasonryAudioProcessor)

@@ -29,6 +29,7 @@ namespace mp
         StereoWet, FeedAll,          // 1.23: what a stereo track gets, and whether the room hears every input channel
         BassModes,                   // 1.24: the room's own bass resonances
         Character,                   // 1.25: how the materials sound: measured (0) to the game table (100)
+        Level,                       // 1.28: how loud Room is: as before (0) or 10 dB lower (1), sk::room::RoomLevel
         Count
     };
 
@@ -43,7 +44,8 @@ namespace mp
         "exaggerate", "brightness", "giant",
         "physical",
         "stereoTrack", "feedAll",
-        "bassModes", "character"
+        "bassModes", "character",
+        "roomLevel"
     };
 }
 

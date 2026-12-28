@@ -11,3 +11,6 @@ summoner_add_plugin(Farcall Frcl "Spatial|Filter|Reverb"
 
 # light mode (docs/design-system/light-skin.md)
 target_compile_definitions(Farcall PUBLIC SK_LIGHT_PARCHMENT=1)
+
+# The grimoire look: cut corners, fine lines, Cormorant Garamond; dark keeps its own colours
+summoner_grimoire_rite(Farcall)

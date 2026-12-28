@@ -142,6 +142,7 @@ namespace sk::con
         juce::String text;
         std::function<bool()> isOn;
         std::function<void()> onClick;
+        juce::Colour litInk = col (0);                                                 // opt-in: the text of a lit key in the light skin (0: a darker lit colour); Chisel's is the panel's ink, easier to read
         juce::Colour lit = col (0);                                                    // 0: the plugin's colour (kLit)
         float font = 11.0f;
         bool screenStyle = false;                                                      // drawn as part of a CRT (the title screen's page key)
@@ -178,7 +179,7 @@ namespace sk::con
                 if (on) drawLitPlate (g, *this, getLocalBounds().toFloat());
                 const auto cap = b.reduced (0.8f, 0.0f).withTrimmedTop (0.4f).withTrimmedBottom (1.8f);
                 if (down || over) { g.setColour (down ? juce::Colours::black.withAlpha (0.16f) : juce::Colours::white.withAlpha (0.07f)); g.fillRoundedRectangle (cap, 4.5f); }
-                g.setColour (on ? (dark ? sk::slate::bg : lc.darker (0.9f)) : (dark ? sk::slate::ink : kInk));
+                g.setColour (on ? (dark ? sk::slate::bg : litInk.getARGB() != 0 ? litInk : lc.darker (0.9f)) : (dark ? sk::slate::ink : kInk));
                 g.setFont (dark ? sk::slate::font (font * 0.95f).withExtraKerningFactor (0.06f) : mono (font));
                 g.drawText (dark ? text.toUpperCase() : text, cap.reduced (2.0f, 0.0f).translated (0.0f, down ? 1.0f : 0.0f), juce::Justification::centred, true);
                 return;
@@ -191,7 +192,7 @@ namespace sk::con
             g.setGradientFill (juce::ColourGradient (top, face.getX(), face.getY(), bot, face.getX(), face.getBottom(), false));
             g.fillRoundedRectangle (face, 4.5f);
             g.setColour (juce::Colours::black.withAlpha (0.18f)); g.drawRoundedRectangle (face, 4.5f, 1.0f);
-            g.setColour (on ? lc.darker (0.9f) : kInk);
+            g.setColour (on ? (litInk.getARGB() != 0 ? litInk : lc.darker (0.9f)) : kInk);
             g.setFont (mono (font));
             g.drawText (text, face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
         }
@@ -892,11 +893,17 @@ namespace sk::con
         void label (const juce::String& t, juce::Rectangle<float> r, bool dim = false, juce::Justification j = juce::Justification::centredLeft) { caps.push_back ({ t, r, dim, j, building }); }
         // PAGES. Everything made after beginPage (n) belongs to page n (0 = main, 1 = extras); reg() adds a component of your own to the current page.
         void beginPage (int p) { building = p; }
-        void reg (juce::Component& c) { pageOf.push_back ({ &c, building }); c.setVisible (building == page); }
+        void reg (juce::Component& c) { pageOf.push_back ({ &c, building }); c.setVisible (shows (building)); }
+        // opt-in: pages that are tabs of one main page. What is made after beginPage (kTabs) shows on each of tabPages (fill it first, in the constructor),
+        // so the graph over the tabs is one component; each tab still has its own plate, panels and RND (Chisel)
+        static constexpr int kTabs = 100; std::vector<int> tabPages;
+        bool isTab (int p) const { return std::find (tabPages.begin(), tabPages.end(), p) != tabPages.end(); }
+        bool shows (int p) const { return p == page || (p == kTabs && isTab (page)); }
+        virtual bool rndShared() const { return true; }                                        // does RND move what the tabs share while this tab is open?
         void setPage (int p)
         {
             page = p; panelCache = {}; closePop();
-            for (auto& e : pageOf) e.c->setVisible (e.page == page);
+            for (auto& e : pageOf) e.c->setVisible (shows (e.page));
             for (auto* k : { &pageKey1, &pageKey2, &thirdKey }) k->refresh();
             repaint();
         }
@@ -1028,7 +1035,7 @@ namespace sk::con
             std::vector<int> out;
             for (auto& e : pageOf)
             {
-                if (e.page != page) continue;
+                if (! shows (e.page) || (e.page == kTabs && ! rndShared())) continue;
                 if (auto* d = dynamic_cast<Dial*> (e.c)) { if (d->active()) out.push_back (d->currentIndex()); continue; }
                 if (auto* h = dynamic_cast<GlassHit*> (e.c)) { if (h->rnd && h->paramIndex() >= 0) out.push_back (h->paramIndex()); continue; }
                 if (auto* f = dynamic_cast<Fader*> (e.c)) { if (f->rnd) out.push_back (f->currentIndex()); continue; }
@@ -1180,7 +1187,7 @@ namespace sk::con
         void paint (juce::Graphics& g) override
         {
             const auto b = getLocalBounds().toFloat();
-            auto draw = [this] (juce::Graphics& gg) { for (const auto& p : panels) { if (p.page != -1 && p.page != page) continue; if (p.isWell) well (gg, p.r); else cream (gg, p.r); } };
+            auto draw = [this] (juce::Graphics& gg) { for (const auto& p : panels) { if (p.page != -1 && ! shows (p.page)) continue; if (p.isWell) well (gg, p.r); else cream (gg, p.r); } };
             if (show3D())
             {   // the 3D look: the rendered plate (scaled once to the screen's pixels and kept), then the live parts on top
                 const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
@@ -1189,7 +1196,7 @@ namespace sk::con
                 {
                     plateCache = juce::Image (juce::Image::RGB, pw, ph, false);
                     juce::Graphics ig (plateCache); ig.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-                    ig.drawImage (plates (page).base, juce::Rectangle<float> (0.0f, 0.0f, (float) pw, (float) ph));
+                    drawPlate (ig, &Plates::base, page, (float) pw, (float) ph);
                     plateCacheDark = dark; plateCachePage = page;
                 }
                 g.setOpacity (1.0f); g.drawImage (plateCache, b);
@@ -1226,7 +1233,7 @@ namespace sk::con
                 g.fillRect (b);
                 draw (g);
             }
-            for (const auto& c : caps) if (c.page == -1 || c.page == page) caption (g, c.text, c.r, c.dim ? (hw ? kInkDim : kTextDim) : kInk, c.j);
+            for (const auto& c : caps) if (c.page == -1 || shows (c.page)) caption (g, c.text, c.r, c.dim ? (hw ? kInkDim : kTextDim) : kInk, c.j);
             grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) getHeight() - 28.0f, (float) getWidth() - 40.0f, 18.0f), hw ? col (0xff6b7580) : (dark ? sk::slate::dim : col (0xff8a8272)), juce::Justification::centred);
         }
 
@@ -1234,7 +1241,7 @@ namespace sk::con
         // with the plugin's own juce_add_binary_data getter (e.g. AnvilAssets::getNamedResource) and the plugin's name as its tag.
         // Plates are plate_<light|dark>_<base|lit|sheen>[_p<page>].<jpg|png> (MAIN has no _p); a page without plates stays drawn.
         struct Plates { juce::Image base, lit, sheen; bool tried = false; };
-        struct PlateStore { Plates light[8], dark[8]; };                                // shared by the plugin's open windows
+        struct PlateStore { Plates light[10], dark[10]; };                                // shared by the plugin's open windows
         void enable3D (std::function<const char* (const char*, int&)> getResource, const juce::String& tag)
         {
             plateRes = std::move (getResource); plateTag = tag;
@@ -1251,7 +1258,7 @@ namespace sk::con
         const Plates& plates (int pg)
         {
             static const Plates none;
-            if (plateStore == nullptr || ! juce::isPositiveAndBelow (pg, 8)) return none;
+            if (plateStore == nullptr || ! juce::isPositiveAndBelow (pg, 10)) return none;
             auto& p = (dark ? (*plateStore)->dark : (*plateStore)->light)[(size_t) pg];
             if (! p.tried)
             {
@@ -1266,6 +1273,18 @@ namespace sk::con
                 p.base = img ("base", "jpg"); p.lit = img ("lit", "jpg"); p.sheen = img ("sheen", "png");
             }
             return p;
+        }
+        // opt-in: the tabs' plates hold only the part that differs from page bandPage's: a band of the window from bandTop down (as tall as the picture);
+        // the rest is drawn from bandPage's plate, so a window with many tabs stays small on disk and in memory (Chisel)
+        int bandPage = -1; float bandTop = 0.0f;
+        bool banded (int pg) const { return bandPage >= 0 && pg != bandPage && isTab (pg); }
+        void drawPlate (juce::Graphics& g, juce::Image Plates::* kind, int pg, float w, float h)
+        {
+            const auto& img = plates (pg).*kind;
+            if (! banded (pg)) { g.drawImage (img, { 0.0f, 0.0f, w, h }); return; }
+            const float top = std::round (bandTop / (float) getHeight() * h), tall = std::round ((float) img.getHeight() * w / (float) juce::jmax (1, img.getWidth()));
+            { juce::Graphics::ScopedSaveState ss (g); g.excludeClipRegion (juce::Rectangle<float> (0.0f, top, w, tall).toNearestInt()); g.drawImage (plates (bandPage).*kind, { 0.0f, 0.0f, w, h }); }
+            g.drawImage (img, { 0.0f, top, w, tall });
         }
         void set3D (bool on)
         {
@@ -1308,7 +1327,7 @@ namespace sk::con
             rd->setProperty ("page", page); rd->setProperty ("w", getWidth()); rd->setProperty ("h", getHeight()); rd->setProperty ("dark", dark);
             rd->setProperty ("plugin", proc.getName()); rd->setProperty ("klit", (int) (kLit.getARGB() & 0xffffff));
             juce::Array<juce::var> pan, ks, ds, ss, fs;
-            for (const auto& p : panels) if (p.page == -1 || p.page == page) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (p.r)); o.getDynamicObject()->setProperty ("well", p.isWell); pan.add (o); }
+            for (const auto& p : panels) if (p.page == -1 || shows (p.page)) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (p.r)); o.getDynamicObject()->setProperty ("well", p.isWell); pan.add (o); }
             auto addKey = [&] (const Key& k)
             {
                 if (! k.plated || ! shown (k)) return;
@@ -1344,7 +1363,7 @@ namespace sk::con
             {
                 sheenCache = juce::Image (juce::Image::ARGB, pw, ph, true); sheenCachePage = page; sheenCacheDark = dark;
                 juce::Graphics ig (sheenCache); ig.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-                ig.drawImage (sh, juce::Rectangle<float> (0.0f, 0.0f, (float) pw, (float) ph));
+                drawPlate (ig, &Plates::sheen, page, (float) pw, (float) ph);
             }
             g.setOpacity (1.0f); g.drawImage (sheenCache, b);
         }
@@ -1453,7 +1472,9 @@ namespace sk::con
     {
         auto* con = dynamic_cast<Console*> (c.getParentComponent());
         if (con == nullptr) return;
-        const auto& img = con->plates (con->getPage()).lit;
+        const int pg = con->getPage(); const bool band = con->banded (pg);
+        const bool inBand = band && (float) c.getY() + shift.y >= con->bandTop;                                       // which picture holds it
+        const auto& img = con->plates (band && ! inBand ? con->bandPage : pg).lit; if (inBand) shift.y -= con->bandTop;
         if (! img.isValid()) return;
         const auto at = c.getPosition().toFloat() + shift;                          // where c's top left sits on the plate
         const float k = (float) con->getWidth() / (float) img.getWidth();          // window px per plate px
