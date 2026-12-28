@@ -1,12 +1,12 @@
 # Chisel
 
-*An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own MOVES key (fixed, moving with loudness, or chasing a peak that changes pitch), a Loud EQ (a second curve the EQ slides to when the sound gets loud), plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 59 presets.*
+*An EQ and a compressor built for sound design, in a window that shows everything that acts on the sound: a dashed curve for the EQ as you set it, a white one for the EQ right now. Six nodes, each its own type (bell, low or high shelf, notch, low cut, high cut), that stay put, react to how loud their band is, or chase a peak that changes pitch. Learn: press LISTEN, play a sound, press APPLY, and Chisel places the nodes, the auto cuts for what comes and goes, and the compressor; everything it adds is on the graph and UNDO takes it back. Loud EQ: a second curve the EQ slides to when the sound gets loud. Make room: pick another track by name and this one dips where that one is loud. A compressor whose Character runs from listening to the input to listening to its own output, before or after the EQ, in 1, 3 or 4 bands. Each part has its own switch. Stereo, middle or sides, 5.1 and 7.1. 59 presets.*
 
-**59** presets · **48** controls · **1.28.0** current version · **Key** one-time, works offline
+**59** presets · **49** controls · **1.29.0** current version · **Key** one-time, works offline
 
 ## What it is
 
-An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own MOVES key (fixed, moving with loudness, or chasing a peak that changes pitch), a Loud EQ (a second curve the EQ slides to when the sound gets loud), plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 59 presets.
+An EQ and a compressor built for sound design, in a window that shows everything that acts on the sound: a dashed curve for the EQ as you set it, a white one for the EQ right now. Six nodes, each its own type (bell, low or high shelf, notch, low cut, high cut), that stay put, react to how loud their band is, or chase a peak that changes pitch. Learn: press LISTEN, play a sound, press APPLY, and Chisel places the nodes, the auto cuts for what comes and goes, and the compressor; everything it adds is on the graph and UNDO takes it back. Loud EQ: a second curve the EQ slides to when the sound gets loud. Make room: pick another track by name and this one dips where that one is loud. A compressor whose Character runs from listening to the input to listening to its own output, before or after the EQ, in 1, 3 or 4 bands. Each part has its own switch. Stereo, middle or sides, 5.1 and 7.1. 59 presets.
 
 
 ## Install
@@ -23,7 +23,7 @@ An EQ and a compressor built for sound design. Six EQ nodes, each with its own d
 ## Good to know
 
 - Licence key: paste it with the button in the window (starts with AS-); it works offline.
-- Version 1.28.0.
+- Version 1.29.0.
 
 ## More
 

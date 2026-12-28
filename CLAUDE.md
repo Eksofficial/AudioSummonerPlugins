@@ -71,7 +71,7 @@ Tune from my listening notes:
 - **Scour, Trim, Throng, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings.
 
 Still to build or decide:
-- **The grimoire look** (`docs/design-system/grimoire-skin.md`): done; the Pillars stay 3D with its lettering. Website pictures, covers and manuals of the plugins that moved are still the old look, except those redone with a later version.
+- **The grimoire look** (`docs/design-system/grimoire-skin.md`): done; the Pillars stay 3D with its lettering. Covers and manuals show the new windows, except Cabal and Conflagration (their manual text is behind too); 22 more manuals still describe an older version (`docs/OPEN_ITEMS.md`, "Manuals behind").
 - Cabal, later: borrow more from Pillars' own code (Anvil transients, Temper's split, Vault's reverb, Vane in surround, Fray's drives, Warden's limiter).
 - **The five drum machines' rework** (`docs/MACHINES_REWORK.md`): all four parts built; tune the songs, the dice's taste and their levels from my notes. Cabal: a similar workflow later.
 - Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling).

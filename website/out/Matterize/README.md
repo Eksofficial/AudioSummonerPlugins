@@ -2,7 +2,7 @@
 
 *Punch, crunch and sub, summoned: makes every hit heavier and keeps it round and warm however hard you push.*
 
-**4×** oversampled · **3** bands · **20** presets, Init included · **Key** one-time, works offline
+**4×** oversampled · **3** bands · **30** presets, Init included · **Key** one-time, works offline
 
 ## What it is
 
@@ -26,8 +26,8 @@ Matterize makes hits heavier: punches, stomps, gore, blades and booms. It squash
 
 - Mono or stereo only. One-time key, works offline.
 - Runs at 4x oversampling and reports its latency to the host.
-- 20 presets (Init plus 19). Your own presets live in %APPDATA%\Audio Summoner\Presets\Matterize.
-- Wet Only plays only the processed sound, with no dry in it.
+- 30 presets (Init plus 29). Your own presets live in %APPDATA%\Audio Summoner\Presets\Matterize.
+- Added Only plays only what Matterize adds, without your original. It replaces Wet Only: a session saved with Wet Only on opens with Dry / Wet at 100, which is the same sound.
 
 ## More
 
