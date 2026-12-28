@@ -208,6 +208,20 @@ namespace cnc
         return true;
     }
 
+    // Summoner Link carries 384 controls (SkLink.h) and Cabal has 615: what Puppeteer cannot move. The matrix amounts and the ties (Cabal's own ways of
+    // moving things), and what is set once per sound: a layer's octave, key follow, unison voices, mute and solo, the effects' On (their Mix is carried),
+    // and the finer dials of the EQ, the compressor, the transient shaper and Env 2 to 4.
+    inline bool linkSkips (int c)
+    {
+        if (c < pFilters) { const int k = c % kLayerP; return k == lOct || k == lKeyFollow || k == lUniVoices || k == lMute || k == lSolo; }
+        if (c >= pTies && c < pSpread) return true;
+        if (c >= pEnvs && c < pLfos) { const int k = (c - pEnvs) % kEnvP; return k == nDelay || k == nHold || k == nCurve || k == nVel; }
+        for (int f = 0; f < kFx; ++f) if (c == fxOn (f)) return true;
+        if (c >= fxP (xComp, 7) && c < fxP (xComp, 18)) return true;       // the two splits and the three bands
+        if (c >= fxM (xDrive, 3) && c < fxM (xComp, 1)) return true;       // the drive's splits, chorus sync, the transient's bands, the EQ's ranges and thresholds, auto makeup
+        return (c >= fxM (xDelay, 0) && c < fxM (xDelay, 4)) || c == fxM (xGrain, 2);      // reverse, grain sync
+    }
+
     const sk::ParamInfo* controls();                        // CabalTable.h: kNumControls entries
     inline const sk::ParamInfo& control (int i) { return controls()[i]; }
 }

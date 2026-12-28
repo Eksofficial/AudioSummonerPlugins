@@ -327,6 +327,9 @@ namespace sk
     template <class X, class = void> struct LatencyFromParams : std::false_type {};
     template <class X> struct LatencyFromParams<X, std::void_t<decltype (X::kLatencyFromParams)>> : std::bool_constant<X::kLatencyFromParams> {};
     // opt-in: Traits `static constexpr int kLinkKeepFirst = ..., kLinkKeepLast = ...;`: parameters Summoner Link never moves (Forsaken).
+    // opt-in: Traits `static bool linkSkips (int param);`: a plugin with more parameters than the link carries (sk::link::kParams) says which it leaves out (Cabal).
+    template <class X, class = void> struct LinkSkips : std::false_type {};
+    template <class X> struct LinkSkips<X, std::void_t<decltype (X::linkSkips (0))>> : std::true_type {};
     template <class X, class = void> struct LinkKeeps : std::false_type { static constexpr int first = 0, last = -1; };
     template <class X> struct LinkKeeps<X, std::void_t<decltype (X::kLinkKeepFirst), decltype (X::kLinkKeepLast)>> : std::true_type { static constexpr int first = X::kLinkKeepFirst, last = X::kLinkKeepLast; };
     // opt-in: Traits::upgradeState (ValueTree&) fills in what an older session lacks, before it is loaded
@@ -604,7 +607,9 @@ namespace sk
                 if constexpr (HasLinkSignals<Dsp>::value)
                     for (int k = 0; k < 2; ++k)
                         if (const char* nm = Dsp::linkSignalName (k)) sigNames[nSig++] = nm;
-                linkSide = std::make_unique<sk::link::LinkSide> (*this, apvts, T::name(), T::params(), N, sigNames, nSig);
+                std::vector<int16_t> pick;
+                if constexpr (LinkSkips<T>::value) for (int i = 0; i < N; ++i) if (! T::linkSkips (i)) pick.push_back ((int16_t) i);
+                linkSide = std::make_unique<sk::link::LinkSide> (*this, apvts, T::name(), T::params(), N, sigNames, nSig, pick);
                 if constexpr (HasLinkBeat<T, Dsp, juce::AudioProcessorValueTreeState>::value)
                     linkSide->onBeat = [this] { T::linkBeat (dsp, apvts, linkSide->target.linkId(), linkSide->origin(), linkSide->track()); };
             }

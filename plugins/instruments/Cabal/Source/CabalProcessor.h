@@ -32,6 +32,7 @@ struct CabalTraits
     static constexpr float kDefaultUiScale = 1.0f;
     static constexpr int kNumParams = cnc::kNumParams, kCeilingParam = cnc::pCeiling;
     static const sk::ParamInfo* params() { return cnc::controls(); }
+    static bool linkSkips (int p) { return cnc::linkSkips (p); }
     static const std::vector<sk::Preset>& presets();      // Plain, then the factory presets of CabalPresets.h
     static const char* name() { return cnc::kFxBuild ? "CabalFX" : "Cabal"; }
     static const char* oldName() { return cnc::kFxBuild ? "Cabal" : "CabalFX"; }      // the other of the two: each opens the other's projects and presets. What only the effect has is skipped by the instrument

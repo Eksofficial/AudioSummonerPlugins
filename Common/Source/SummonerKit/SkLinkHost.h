@@ -62,10 +62,11 @@ namespace sk::link
     {
     public:
         LinkSide (juce::AudioProcessor& p, juce::AudioProcessorValueTreeState& s, const char* pluginName,
-                  const ParamInfo* params, int numParams, const char* const* signalNames, int numSignals)
+                  const ParamInfo* params, int numParams, const char* const* signalNames, int numSignals,
+                  const std::vector<int16_t>& pick = {})   // pick: see Target::attach
             : proc (p), state (s)
         {
-            if (auto* b = mapBus()) target.attach (b, newId(), pluginName, params, numParams, signalNames, numSignals);
+            if (auto* b = mapBus()) target.attach (b, newId(), pluginName, params, numParams, signalNames, numSignals, pick.empty() ? nullptr : pick.data(), (int) pick.size());
             proc.addListener (this);
             startTimerHz (4);
         }

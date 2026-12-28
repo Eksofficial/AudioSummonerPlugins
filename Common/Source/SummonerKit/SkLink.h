@@ -23,6 +23,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 #include "SkParams.h"
 
 namespace sk::link
@@ -321,16 +322,28 @@ namespace sk::link
         Target (const Target&) = delete;
         Target& operator= (const Target&) = delete;
 
-        // the plugin's parameters (the first n of its table) and the names of the signals it publishes
-        bool attach (Bus* b, uint64_t newId, const char* pluginName, const ParamInfo* p, int n, const char* const* sigNames, int nSig)
+        // the plugin's parameters and the names of the signals it publishes. The bus carries kParams of them: `pick` (opt-in, for a plugin
+        // with more) lists the ones it carries, by their place in the plugin's own table, in rising order; without it, the first kParams.
+        // Everything outside this class counts parameters by the plugin's own table; inside, and on the bus, by their place in the list.
+        bool attach (Bus* b, uint64_t newId, const char* pluginName, const ParamInfo* p, int n, const char* const* sigNames, int nSig,
+                     const int16_t* pick = nullptr, int nPick = 0)
         {
             detach();
             bus = b;
             if (bus == nullptr) return false;
             initBus (*bus);
             id = newId;
-            plugin = pluginName; params = p; numP = n < kParams ? n : kParams; sigs = sigNames; numSig = nSig < kSignals - 2 ? nSig : kSignals - 2;
-            for (int i = 0; i < numP; ++i) { descs[i] = descOf (params[i]); skews[i] = skewOf (descs[i]); grown[i] = params[i].grownFrom; }
+            plugin = pluginName; params = p; numAll = n; sigs = sigNames; numSig = nSig < kSignals - 2 ? nSig : kSignals - 2;
+            const int have = pick != nullptr ? nPick : n;
+            numP = have < kParams ? have : kParams;
+            place.assign ((size_t) numAll, (int16_t) -1);
+            for (int i = 0; i < numP; ++i)
+            {
+                own[i] = (int16_t) (pick != nullptr ? pick[i] : i);
+                place[(size_t) own[i]] = (int16_t) i;
+                const auto& q = params[own[i]];
+                descs[i] = descOf (q); skews[i] = skewOf (descs[i]); grown[i] = q.grownFrom;
+            }
             return claim();
         }
         void detach()
@@ -375,9 +388,9 @@ namespace sk::link
 
         void touched (int param)
         {
-            const int s = slot.load();
-            if (bus == nullptr || s < 0 || param < 0 || param >= numP) return;
-            bus->t[s].touchParam.store (param);
+            const int s = slot.load(), at = placeOf (param);
+            if (bus == nullptr || s < 0 || at < 0) return;
+            bus->t[s].touchParam.store (at);
             bus->t[s].touchCount.fetch_add (1u);
         }
 
@@ -461,10 +474,11 @@ namespace sk::link
         }
 
         // the values for the engine at sample `i` of the block (call at i = 0, 32, 64 ...): base = the host's
-        // values (numP of them), out = base with the offsets added
+        // values (all of the plugin's own, also those the bus does not carry), out = base with the offsets added
         void modulate (const float* base, float* out, int i)
         {
-            for (int k = 0; k < numP; ++k) { out[k] = base[k]; off[k] = 0.0f; }
+            for (int k = 0; k < numAll; ++k) out[k] = base[k];
+            for (int k = 0; k < numP; ++k) off[k] = 0.0f;
             if (nRoutes == 0) return;
             const double dt = (double) (i - blockPos) / sr;
             blockPos = i;
@@ -496,9 +510,10 @@ namespace sk::link
             for (int k = 0; k < numP; ++k)
             {
                 if (! touchedP[k]) { if (i == 0) ringOff[k].store (0.0f, std::memory_order_relaxed); continue; }
-                const double b01 = grown[k] > 1 ? grownPlace (grown[k], base[k]) : to01 (descs[k], skews[k], base[k]);
+                const float b = base[own[k]];
+                const double b01 = grown[k] > 1 ? grownPlace (grown[k], b) : to01 (descs[k], skews[k], b);
                 const double m01 = std::fmin (1.0, std::fmax (0.0, b01 + off[k]));
-                out[k] = grown[k] > 1 ? (float) grownIndex (grown[k], descs[k].numChoices, m01) : (float) from01 (descs[k], skews[k], m01);
+                out[own[k]] = grown[k] > 1 ? (float) grownIndex (grown[k], descs[k].numChoices, m01) : (float) from01 (descs[k], skews[k], m01);
                 ringOff[k].store ((float) (m01 - b01), std::memory_order_relaxed);
             }
         }
@@ -526,10 +541,11 @@ namespace sk::link
         }
 
         // the editor: how far the modulation moves a parameter now (normalised, signed)
-        float offsetOf (int param) const { return param >= 0 && param < numP ? ringOff[param].load (std::memory_order_relaxed) : 0.0f; }
+        float offsetOf (int param) const { const int at = placeOf (param); return at >= 0 ? ringOff[at].load (std::memory_order_relaxed) : 0.0f; }
         int numParams() const { return numP; }
 
     private:
+        int placeOf (int param) const { return param >= 0 && param < numAll ? place[(size_t) param] : -1; }
         bool claim()
         {
             const int s = claimTarget (*bus, id);
@@ -565,7 +581,9 @@ namespace sk::link
         const char* plugin = "";
         const ParamInfo* params = nullptr;
         const char* const* sigs = nullptr;
-        int numP = 0, numSig = 0;
+        int numP = 0, numSig = 0, numAll = 0;
+        int16_t own[kParams] {};         // a place in the list -> the plugin's own table
+        std::vector<int16_t> place;      // and back: -1 = the bus does not carry it
         ParamDesc descs[kParams] {};
         double skews[kParams] {};
         int grown[kParams] {};       // a choice list that grew: its old places (sk::choiceGrown)

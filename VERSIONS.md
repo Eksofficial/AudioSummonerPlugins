@@ -114,7 +114,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.8.0 |
 | | | AshesFX | 0.8.0 |
-| | | Cabal | 1.26.2 |
+| | | Cabal | 1.26.3 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.5.2 |
 | | | Scour | 0.7.2 |
@@ -144,6 +144,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Cabal 1.26.3 (2026-12-28): Puppeteer moves it properly
+- **Fixed:** with Puppeteer connected, 231 of Cabal's 615 controls got random values (from the reverb on: Main and Ceiling too), so moving one dial could change or silence the whole sound. Every control now has its real value.
+- **What Puppeteer can move in Cabal** is chosen: 381 controls, now with Main, Ceiling, the reverb, Env 2 to 4, the LFOs and the effects' later dials. Left out: the matrix amounts and the ties (Cabal's own ways of moving things), and what is set once per sound: a layer's octave, key follow, unison voices, mute and solo, the effects' On (use their Mix) and the finer dials of the EQ, the compressor, the transient shaper and the envelopes.
+- Kit, opt-in, only Cabal uses it: `linkSkips` in the traits (`docs/KIT.md`). Test: `Cabal/tests/link_test.cpp`.
+
 ### Prism 4.2.0 (2026-12-28): one Drawn / Terrain switch, and a truer stone
 - **What makes the echoes** is one switch, in the same place on MAIN and EXTRAS, and the glass only shows the one in charge: Terrain puts the ground and the falling stone on MAIN, Drawn takes them off both pages (EXTRAS then has Cast). The switch replaces the Times From cell and the TERRAIN and CAST tabs; the host still calls it Times From.
 - **The stone** has a size, a shape (new: Shape, round to jagged) and a spin, and each surface bounces, grips and slides in its own way. Harder hits give back less. Checked against published measurements (`docs/PRISM.md`). The loudest landings are heard, and a long fall runs out instead of stopping dead.
